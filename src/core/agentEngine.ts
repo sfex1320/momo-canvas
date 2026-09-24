@@ -24,7 +24,7 @@ import { assetUrl } from "./services/assetFiles";
 import { clamp, errMsg, isTauri, parseJsonLoose, uid } from "./utils";
 import { beginTask, endTask, isAbortError } from "./runControl";
 import { chatCaps, familyPresets, gptSize, imageFamily, nearestAspect, parseRatio, scalePresetToTier } from "./modelMeta";
-import { normalizeAgentAction, type AgentAction } from "./agentProtocol";
+import { normalizeAgentAction, previewAgentReply, type AgentAction } from "./agentProtocol";
 import { executeCapability, agentToolHint, getCapability } from "./capability";
 // 内置能力的注册副作用：应用加载本模块时完成（必须由消费方触发——index.ts 若直接
 // import builtin 会被静态提升，在 index 自己求值前执行注册，撞上 const registry 的 TDZ）
@@ -119,7 +119,7 @@ function sizingToNodeData(sizing: { aspect?: string; resolution?: string; size?:
 }
 
 /** 会话历史 → LLM 上下文（助手消息压缩成一句话摘要，附工具反馈） */
-function buildContext(scratch: string[], includeGeneratedImages = false): ChatMsg[] {
+function buildContext(scratch: string[], includeGeneratedImages = false, excludeId?: string): ChatMsg[] {
   const st = useAgent.getState();
   const msgs = st.messages;
   const ctx: ChatMsg[] = [];
@@ -130,7 +130,9 @@ function buildContext(scratch: string[], includeGeneratedImages = false): ChatMs
       text: `【前情摘要】以下是更早对话的要点（供你延续上下文，不必向用户复述）：\n${st.summary}`,
     });
   }
-  const recent = msgs.slice(-14);
+  // 只有成功写入摘要的消息才可裁掉。后台压缩延迟/失败时，不能静默丢失中间讨论。
+  const start = st.summary && st.summaryUpto > 0 && st.summaryUpto < msgs.length ? st.summaryUpto : 0;
+  const recent = msgs.slice(start).filter(m => m.id !== excludeId);
   const lastVisualMsgId = includeGeneratedImages
     ? [...recent].reverse().find((m) => m.results?.some((r) => r.kind === "image"))?.id
     : undefined;
@@ -287,6 +289,11 @@ async function agentLoop(asstId: string, signal: AbortSignal, editOnly = false) 
   const ask = (id: string, question: string, options: string[]) => waitAgentTurn(useAgent.getState().askQuestion(id, question, options), signal);
   const st = () => useAgent.getState();
   const scratch: string[] = [];
+  const onText = (full: string) => {
+    if (signal.aborted) return;
+    const text = previewAgentReply(full);
+    if (text !== undefined) st().updateMsg(asstId, { text });
+  };
   /** 最近生成的图片（视频动作的首帧来源） */
   let lastGenImages: string[] = [];
   /** 本轮已确认的成图规格：确认一次后所有 image 动作复用，不再反复问 */
@@ -329,6 +336,8 @@ async function agentLoop(asstId: string, signal: AbortSignal, editOnly = false) 
       raw = (
         await chatStream(card, buildContext(scratch, chatCaps(card).vision), {
           signal,
+          conversationId: st().conversationId,
+          onText,
           system,
           builtinSearch: useBuiltin,
           disableThinking: !st().thinkingOn, // 思考模式开关（仅创作助手生效）
@@ -350,6 +359,8 @@ async function agentLoop(asstId: string, signal: AbortSignal, editOnly = false) 
         raw = (
           await chatStream(card, buildContext(scratch, chatCaps(card).vision), {
             signal,
+            conversationId: st().conversationId,
+            onText,
             system: AGENT_SYSTEM + agentToolHint() + (replyAudited && !executableActionSeen ? ACTION_AUDIT_HINT : ""),
             builtinSearch: false,
             disableThinking: !st().thinkingOn,
@@ -381,11 +392,11 @@ async function agentLoop(asstId: string, signal: AbortSignal, editOnly = false) 
       }
     }
 
-    /* 第二轮修改后的关键兜底不猜用户用了什么“口令”：让对话模型根据完整上下文重新做语义路由。
-       reply 可以用于讨论，但不能一边承诺生成一边不输出 image/video；审计只做一次，避免正常聊天循环。 */
-    if (hasEarlierGeneration && !executableActionSeen && !replyAudited && (!act || act.action === "reply")) {
+    /* 协议外文字可能只口头承诺制作，再做一次语义复核；有效 reply 已完成路由，
+       不因历史生成过图片就把每次普通讨论再请求一遍。 */
+    if (hasEarlierGeneration && !executableActionSeen && !replyAudited && !act) {
       replyAudited = true;
-      const candidate = act?.action === "reply" ? act.text : raw;
+      const candidate = raw;
       scratch.push(
         `（动作审计）当前对话已经交付过图片或视频。请重新理解用户最新消息与完整上下文，并检查你刚才准备给用户的回复：\n「${candidate.slice(0, 800)}」\n` +
           "如果用户只想讨论、询问或继续修改方案，可以继续输出 reply/ask；如果用户是在要求制作、按修改方案重新制作、继续生成或立即执行，就必须输出真正的 image/edit/video 动作。不要用 reply 承诺稍后或下一轮生成，因为 reply 不会调用工具。仍然只输出一个 JSON 动作。",
@@ -849,26 +860,30 @@ const COMPRESS_STRIDE = 8;
 
 /** 写进 reasoning 的进度占位语：流式结束后要清掉，别留成假的「思考过程」 */
 const REASONING_PLACEHOLDERS = ["正在使用", "正在联网搜索"];
+const compressingEpochs = new Set<number>();
 
 /** 超出上下文窗口的较早对话自动压缩成前情摘要（模型自行压缩；失败不阻塞聊天，下次再试） */
 async function maybeCompressHistory(card: ReturnType<typeof resolveModelCard>) {
   const st = useAgent.getState();
   const { messages, summary, summaryUpto, epoch } = st;
   const upto = messages.length - KEEP_RECENT;
-  if (upto <= 0 || upto - summaryUpto < COMPRESS_STRIDE) return;
-  const seg = messages
-    .slice(summaryUpto, upto)
-    .map((m) => `${m.role === "user" ? "用户" : "助手"}：${m.text || (m.images?.length ? "（发了参考图）" : "…")}`)
-    .join("\n");
-  const { text } = await chatStream(card, [
-    {
-      role: "user",
-      text: `${summary ? `已有的前情摘要：\n${summary}\n\n` : ""}以下是后续的一段对话记录，请把它${summary ? "与已有摘要合并" : "压缩"}成一段简洁的前情摘要（200 字以内，保留用户的创作目标、已确定的风格/主体/色调等关键决定、已产出/交付的内容）：\n\n${seg}`,
-    },
-  ]);
-  // 压缩期间用户点了「清空对话」→ 代次已变，这份摘要连同它的下标都已失效，直接丢弃
-  if (useAgent.getState().epoch !== epoch || useAgent.getState().summaryUpto > upto) return;
-  useAgent.getState().setSummary(text.trim(), upto);
+  if (upto <= 0 || upto - summaryUpto < COMPRESS_STRIDE || compressingEpochs.has(epoch)) return;
+  compressingEpochs.add(epoch);
+  try {
+    const seg = messages
+      .slice(summaryUpto, upto)
+      .map((m) => `${m.role === "user" ? "用户" : "助手"}：${m.text || (m.images?.length ? "（发了参考图）" : "…")}`)
+      .join("\n");
+    const { text } = await chatStream(card, [
+      {
+        role: "user",
+        text: `${summary ? `已有的前情摘要：\n${summary}\n\n` : ""}以下是后续的一段对话记录，请把它${summary ? "与已有摘要合并" : "压缩"}成一段简洁的前情摘要（200 字以内，保留用户的创作目标、已确定的风格/主体/色调等关键决定、已产出/交付的内容）：\n\n${seg}`,
+      },
+    ], { conversationId: `${st.conversationId}:summary` });
+    // 压缩期间用户点了「清空对话」→ 代次已变，这份摘要连同它的下标都已失效，直接丢弃
+    if (useAgent.getState().epoch !== epoch || useAgent.getState().summaryUpto > upto) return;
+    if (text.trim()) useAgent.getState().setSummary(text.trim(), upto);
+  } finally { compressingEpochs.delete(epoch); }
 }
 
 /** 聊天模式发送：历史 + 附件（视觉输入）直发对话模型，流式写回；联网优先用模型自带搜索（不支持则内置搜索兜底） */
@@ -909,25 +924,13 @@ export async function sendSideChat() {
         useAgent.getState().updateMsg(asstId, { reasoning: "" });
       }
     }
-    const { summary, summaryUpto, messages: allMsgs } = useAgent.getState();
-    if (summary) parts.push(`【前情摘要】以下是更早对话的要点（供你延续上下文，不必向用户复述）：\n${summary}`);
-    // 面板消息 → LLM 上下文（摘要之后的近期消息原样带上；助手只带文本，用户消息带图）
-    // 下标兜底：摘要下标万一超出当前消息数（清空/删改后），退回最近 14 条，绝不切成空数组
-    const useSum = summary && summaryUpto < allMsgs.length;
-    const history: ChatMsg[] = useAgent
-      .getState()
-      .messages.slice(useSum ? summaryUpto : -14)
-      .filter((m) => m.id !== asstId)
-      .map((m) => ({
-        role: m.role,
-        text: m.text || (m.images?.length ? "（参考图）" : "…"),
-        images: m.role === "user" ? m.images : undefined,
-      }));
+    const history = buildContext([], caps.vision, asstId);
     // 压缩在后台进行：本轮用旧摘要/近期消息已足够，结果留给下一轮
     void maybeCompressHistory(card).catch(() => {});
     const stream = (useBuiltin: boolean) =>
       chatStream(card, history, {
         signal: turn.signal,
+        conversationId: st.conversationId,
         system: parts.join("\n\n"),
         builtinSearch: useBuiltin,
         disableThinking: !useAgent.getState().thinkingOn, // 思考模式开关（仅创作助手生效）

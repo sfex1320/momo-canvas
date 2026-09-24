@@ -8,6 +8,14 @@ export type AgentAction =
   | { action: "tool"; tool: string; args?: Record<string, unknown> }
   | { action: "reply"; text: string };
 
+/** 只预览协议已明确的 reply 正文，动作参数与未完成的转义序列不显示到聊天气泡。 */
+export function previewAgentReply(raw: string): string | undefined {
+  const match = raw.match(/^\s*(?:```(?:json)?\s*)?\{\s*"action"\s*:\s*"reply"\s*,\s*"text"\s*:\s*"((?:[^"\\]|\\.)*)/);
+  if (!match) return undefined;
+  const text = match[1].replace(/\\(?:u[0-9a-fA-F]{0,3})?$/, "");
+  try { return JSON.parse(`"${text}"`) as string; } catch { return undefined; }
+}
+
 export function normalizeAgentAction(j: Record<string, unknown> | null): AgentAction | null {
   if (!j) return null;
   const useRefs = j.useRefs === true || j.useRefs === "true";

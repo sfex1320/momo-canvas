@@ -538,19 +538,6 @@ export function Titlebar() {
       </div>
       <BoardTabs />
       <div className="spacer" data-tauri-drag-region />
-      <button
-        className={`icon-btn ${agentOpen ? "on" : ""}`}
-        title={
-          (agentOpen ? "收起创作助手" : "创作助手：侧边聊天完善想法/提示词（可附图/联网/语音通话），或 Agent 自动搜资料出图出片") +
-          hk("agent")
-        }
-        onClick={() => setAgentOpen(!agentOpen)}
-      >
-        <IcSparkles size={19} />
-      </button>
-      <RunLogCenter />
-      <ErrCenter />
-      <MemFreeBtn />
       <ComfyLaunchButton />
       {(() => {
         // Comfy 同步入口（规格 §6.1：状态点 灰=未配置 绿=正常 蓝=有新 黄=警告 红=失败）
@@ -573,6 +560,16 @@ export function Titlebar() {
           </button>
         );
       })()}
+      <MemFreeBtn />
+      <RunLogCenter />
+      <ErrCenter />
+      <button
+        className={`icon-btn ${agentOpen ? "on" : ""}`}
+        title={(agentOpen ? "收起创作助手" : "创作助手") + hk("agent")}
+        onClick={() => setAgentOpen(!agentOpen)}
+      >
+        <IcSparkles size={19} />
+      </button>
       <button className={`icon-btn ${libOpen ? "on" : ""}`} title={`资产库${hk("assets")}`} onClick={() => setLibOpen(!libOpen)}>
         <IcLibrary size={19} />
       </button>

@@ -12,6 +12,7 @@
  */
 import type { ChatMsg, ModelCard } from "../types";
 import { xfetch, trimBase } from "./http";
+import { readStreamLines, streamPayload } from "./streamLines";
 
 /** Ollama /api/tags 返回的单个模型条目（只取我们关心的字段） */
 export type OllamaModelInfo = {
@@ -125,21 +126,14 @@ export async function streamOllamaChat(
   if (!resp.body) throw new Error("Ollama 未返回流式响应");
 
   // NDJSON：逐行解析 JSON
-  const reader = resp.body.getReader();
-  const decoder = new TextDecoder();
-  let buf = "";
   let text = "";
   let reasoning = "";
 
   const handleLine = (line: string) => {
     const s = line.trim();
     if (!s) return;
-    let j: any;
-    try {
-      j = JSON.parse(s);
-    } catch {
-      return; /* 忽略无法解析的行 */
-    }
+    const j = streamPayload(s);
+    if (!j) return;
     // Ollama 3.x thinking 字段（推理模型的思考链）
     const thinkDelta: string = j.thinking ?? j.message?.thinking ?? "";
     const contentDelta: string = j.message?.content ?? "";
@@ -151,17 +145,10 @@ export async function streamOllamaChat(
       text += contentDelta;
       opts.onText?.(text, contentDelta);
     }
+    return j.done === true;
   };
 
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buf += decoder.decode(value, { stream: true });
-    const lines = buf.split("\n");
-    buf = lines.pop() ?? "";
-    for (const line of lines) handleLine(line);
-  }
-  if (buf) handleLine(buf);
+  await readStreamLines(resp, handleLine, opts.signal);
 
   return { text, reasoning };
 }
@@ -276,4 +263,3 @@ export function generateOllamaImportSteps(p: ModelfileParams): { modelfile: stri
   ].join("\n");
   return { modelfile, steps };
 }
-

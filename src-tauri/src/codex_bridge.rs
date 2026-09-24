@@ -474,6 +474,46 @@ fn generate(
 mod tests {
     use super::*;
     #[test]
+    #[ignore = "先用 rustc 编译 scripts/qa/fake-codex-server.rs，并设置 MOMO_CODEX_FAKE_EXE；不使用会员额度"]
+    fn fake_text_conversation_reuses_thread() {
+        let exe = std::env::var("MOMO_CODEX_FAKE_EXE").unwrap();
+        let dir = std::env::temp_dir();
+        let run = |conversation: &str, mode: &str| {
+            let request = serde_json::from_value(json!({"mode":mode,"conversationId":conversation,"messages":[{"role":"user","text":"测试"}]})).unwrap();
+            run_text(&dir, &exe, request, Arc::new(AtomicBool::new(false)), |_| {}).unwrap()
+        };
+        let first = run("same-chat", "chat");
+        let second = run("same-chat", "chat");
+        assert_eq!(first["text"], second["text"], "同一对话必须续用同一个 Codex 会话");
+        assert_ne!(first["text"], run("cleared-chat", "chat")["text"], "清空后必须隔离");
+        assert_ne!(first["text"], run("same-chat", "task")["text"], "文件任务不能继承对话会话");
+    }
+    #[test]
+    fn text_delta_keeps_new_turn_and_skips_replayed_history() {
+        let h = |n| [n; 32];
+        assert_eq!(text_delta_start(&[h(1), h(2)], &[h(1), h(2), h(3)]), 2);
+        assert_eq!(text_delta_start(&[h(1), h(2), h(3)], &[h(2), h(3), h(4)]), 2);
+        assert_eq!(text_delta_start(&[h(1), h(2)], &[h(1), h(9), h(3)]), 1);
+        assert_eq!(text_delta_start(&[h(1), h(2)], &[h(8), h(3)]), 0);
+        assert_eq!(text_delta_start(&[h(1), h(2)], &[h(1), h(2), h(1)]), 2);
+    }
+    #[test]
+    #[ignore = "消耗少量会员额度；真实验证同一会话记忆，不复制首轮正文"]
+    fn real_text_conversation_continuity() {
+        let dir = std::env::temp_dir().join("momo-codex-continuity-qa");
+        std::fs::create_dir_all(&dir).unwrap();
+        let id = format!("continuity-{}",std::process::id());
+        let run = |text: &str| {
+            let request = serde_json::from_value(json!({"mode":"chat","conversationId":id,"messages":[{"role":"user","text":text}]})).unwrap();
+            run_text(&dir, "", request, Arc::new(AtomicBool::new(false)), |_| {}).unwrap()
+        };
+        let first = run("这是两轮记忆验收。请记住本轮设定：主角名为青柠四十二。只回复已记住，不调用工具。");
+        let second = run("只回复我上一轮告诉你的主角名字，不调用工具。");
+        assert_eq!(first["threadId"],second["threadId"]);
+        assert!(second["text"].as_str().unwrap().contains("青柠四十二"));
+        println!("真实两轮记忆通过：同一会话，第二轮只发送追问即可回忆主角名字。");
+    }
+    #[test]
     fn conversation_and_task_permissions_are_separate() {
         let p = PathBuf::from("C:/momo-qa");
         assert_eq!(text_sandbox(false, &p)["type"], "readOnly");
@@ -488,7 +528,7 @@ mod tests {
         use base64::Engine;
         let path = PathBuf::from(std::env::var("MOMO_CODEX_VISION_QA").expect("指定人工测试图片"));
         let image = format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(std::fs::read(&path).unwrap()));
-        let r = run_text(path.parent().unwrap(), "", TextRequest {mode:"chat".into(), workspace:None, system:Some("这是 MOMO 应用的结构化输出验收。仅输出 JSON 对象，不使用 Markdown：{\"action\":\"image\",\"left\":\"左半图的颜色中文名\",\"right\":\"右半图的颜色中文名\",\"prompt\":\"根据这张图扩写的一句中文绘画提示词\"}。由 MOMO 执行 image 动作，本轮你只输出 JSON。".into()), messages:vec![TextMessage {role:"user".into(), text:"分析参考图，并给出绘画动作。".into(), images:vec![image]}]}, Arc::new(AtomicBool::new(false)), |_| {}).unwrap();
+        let r = run_text(path.parent().unwrap(), "", TextRequest {conversation_id:None, mode:"chat".into(), workspace:None, system:Some("这是 MOMO 应用的结构化输出验收。仅输出 JSON 对象，不使用 Markdown：{\"action\":\"image\",\"left\":\"左半图的颜色中文名\",\"right\":\"右半图的颜色中文名\",\"prompt\":\"根据这张图扩写的一句中文绘画提示词\"}。由 MOMO 执行 image 动作，本轮你只输出 JSON。".into()), messages:vec![TextMessage {role:"user".into(), text:"分析参考图，并给出绘画动作。".into(), images:vec![image]}]}, Arc::new(AtomicBool::new(false)), |_| {}).unwrap();
         let parsed:Value=serde_json::from_str(r["text"].as_str().unwrap()).expect("应用指令应得到 JSON");
         assert_eq!(parsed["action"],"image");
         assert!(parsed["left"].as_str().unwrap().contains("红"));
@@ -501,10 +541,10 @@ mod tests {
     fn real_chat_and_file_task() {
         let dir = PathBuf::from(std::env::var("MOMO_CODEX_TEXT_QA_DIR").expect("需指定隔离文件夹"));
         std::fs::create_dir_all(&dir).unwrap();
-        let chat = run_text(&dir, "", TextRequest { mode:"chat".into(), workspace:None, system:None, messages:vec![TextMessage { role:"user".into(), images:vec![], text:"请只回复：对话连通。不要使用任何工具。".into() }] }, Arc::new(AtomicBool::new(false)), |_| {}).unwrap();
+        let chat = run_text(&dir, "", TextRequest { conversation_id:None, mode:"chat".into(), workspace:None, system:None, messages:vec![TextMessage { role:"user".into(), images:vec![], text:"请只回复：对话连通。不要使用任何工具。".into() }] }, Arc::new(AtomicBool::new(false)), |_| {}).unwrap();
         assert!(chat["text"].as_str().unwrap().contains("对话连通"));
         println!("只读对话已通过");
-        let task = run_text(&dir, "", TextRequest { mode:"task".into(), workspace:Some(dir.to_string_lossy().into()), system:None, messages:vec![TextMessage { role:"user".into(), images:vec![], text:"这是已授权的隔离功能验收。只在当前目录新建 codex-task-result.md，内容为：文件任务通过。不要删除或读取其他文件，完成后只报告文件名。".into() }] }, Arc::new(AtomicBool::new(false)), |_| {}).unwrap();
+        let task = run_text(&dir, "", TextRequest { conversation_id:None, mode:"task".into(), workspace:Some(dir.to_string_lossy().into()), system:None, messages:vec![TextMessage { role:"user".into(), images:vec![], text:"这是已授权的隔离功能验收。只在当前目录新建 codex-task-result.md，内容为：文件任务通过。不要删除或读取其他文件，完成后只报告文件名。".into() }] }, Arc::new(AtomicBool::new(false)), |_| {}).unwrap();
         assert!(!task["text"].as_str().unwrap().is_empty());
         assert!(std::fs::read_to_string(dir.join("codex-task-result.md")).unwrap().contains("文件任务通过"));
         println!("指定文件夹任务已通过");
@@ -599,6 +639,8 @@ pub async fn codex_bridge_generate(
 #[serde(rename_all = "camelCase")]
 pub struct TextRequest {
     mode: String,
+    #[serde(default)]
+    conversation_id: Option<String>,
     workspace: Option<String>,
     messages: Vec<TextMessage>,
     #[serde(default)]
@@ -608,6 +650,52 @@ pub struct TextRequest {
 struct TextMessage { role: String, text: String, #[serde(default)] images: Vec<String> }
 #[derive(Serialize, Clone)]
 pub struct TextEvent { stage: Option<String>, delta: Option<String> }
+
+#[derive(Default)]
+struct TextConversation {
+    thread: Option<String>,
+    // 只缓存内容指纹，不额外常驻保存图片/Base64 或用户正文。
+    history: Vec<[u8; 32]>,
+}
+type TextSessions = HashMap<String, (Instant, Arc<Mutex<TextConversation>>)>;
+static TEXT_CONVERSATIONS: OnceLock<Mutex<TextSessions>> = OnceLock::new();
+
+fn text_conversation(dir: &Path, exe: &str, request: &TextRequest) -> R<Arc<Mutex<TextConversation>>> {
+    // 文件夹任务每次独立授权；无身份的一次性识图/优化请求也不串入助手对话。
+    let Some(id) = request.conversation_id.as_deref().filter(|_| request.mode == "chat") else {
+        return Ok(Arc::new(Mutex::new(TextConversation::default())));
+    };
+    if id.is_empty() || id.len() > 128 || !id.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_:".contains(&b)) {
+        return Err("对话标识无效，请清空后重试".into());
+    }
+    let key = format!("{}\0{exe}\0{id}", dir.display());
+    let mut sessions = TEXT_CONVERSATIONS.get_or_init(Default::default).lock().map_err(|_| "对话状态不可用")?;
+    if !sessions.contains_key(&key) && sessions.len() >= 32 {
+        // 不回收在途会话，否则同一身份可能拿到两份锁并重复启动。
+        let idle = sessions.iter().filter(|(_, (_, v))| Arc::strong_count(v) == 1)
+            .min_by_key(|(_, (used, _))| *used).map(|(k, _)| k.clone());
+        if let Some(idle) = idle { sessions.remove(&idle); }
+        else { return Err("并发对话过多，请等待当前请求完成".into()); }
+    }
+    let (used, session) = sessions.entry(key).or_insert_with(|| (Instant::now(), Default::default()));
+    *used = Instant::now();
+    Ok(session.clone())
+}
+
+fn text_fingerprint(m: &TextMessage) -> [u8; 32] {
+    let mut hash = Sha256::new();
+    for value in std::iter::once(&m.role).chain(std::iter::once(&m.text)).chain(m.images.iter()) {
+        hash.update((value.len() as u64).to_le_bytes());
+        hash.update(value.as_bytes());
+    }
+    hash.finalize().into()
+}
+
+// 支持滚动窗口、助手 JSON 被界面正文替代及新增工具反馈。无法对齐时同步完整窗口，绝不新开会话。
+fn text_delta_start(previous: &[[u8; 32]], current: &[[u8; 32]]) -> usize {
+    (0..previous.len()).map(|offset| previous[offset..].iter().zip(current).take_while(|(a,b)| a == b).count())
+        .max().unwrap_or(0).min(current.len().saturating_sub(1))
+}
 
 fn text_sandbox(task: bool, dir: &Path) -> Value {
     if task {
@@ -622,6 +710,11 @@ fn run_text(dir: &Path, exe: &str, request: TextRequest, flag: Arc<AtomicBool>, 
         return Err("对话内容过长或格式不正确，请新建对话".into());
     }
     if flag.load(Ordering::SeqCst) { return Err("已取消 Codex 请求".into()); }
+    let session = text_conversation(dir, exe, &request)?;
+    // 同一会话只允许一轮在途，不阻塞工作线程，也不把过期请求排队执行。
+    let mut session = session.try_lock().map_err(|_| "此对话正在回复，请稍后再发送")?;
+    let fingerprints: Vec<_> = request.messages.iter().map(text_fingerprint).collect();
+    let delta_start = text_delta_start(&session.history, &fingerprints);
     let mut server = Server::start(exe, dir, flag, 900)?;
     if server.account()?["type"] != "chatgpt" { return Err("请先在 Codex 中使用 ChatGPT 账号登录".into()); }
     let base = if task {
@@ -630,12 +723,18 @@ fn run_text(dir: &Path, exe: &str, request: TextRequest, flag: Arc<AtomicBool>, 
         "你是 MOMO 的创作对话助手。帮助用户讨论、分析文字与整理提示词；按应用指令输出文字或结构化动作，分析用户提供的图片。应用会执行你输出的创作动作；你自身不运行命令、不编辑文件、不调用外部应用。未指定格式时使用中文回答。"
     };
     let base = format!("{}\n{}", base, request.system.as_deref().unwrap_or(""));
-    let started = server.call("thread/start", json!({"cwd":dir,"modelProvider":"openai","sandbox":if task {"workspace-write"} else {"read-only"},"approvalPolicy":"never","baseInstructions":base,"config":{"features.shell_tool":task,"features.unified_exec":task,"features.image_generation":false}}))?;
+    let mut params = json!({"cwd":dir,"modelProvider":"openai","sandbox":if task {"workspace-write"} else {"read-only"},"approvalPolicy":"never","baseInstructions":base,"config":{"features.shell_tool":task,"features.unified_exec":task,"features.image_generation":false}});
+    let method = if let Some(thread) = &session.thread {
+        params["threadId"] = json!(thread);
+        "thread/resume"
+    } else { "thread/start" };
+    // 恢复失败直接报告，不悄悄新建、重发或消耗第二次额度。
+    let started = server.call(method, params)?;
     let thread = started["thread"]["id"].as_str().ok_or("Codex 未返回会话编号")?.to_owned();
-    // 每次构造独立会话，权限不随历史对话或用户切换文件夹继承。
+    session.thread = Some(thread.clone());
     let mut input = Vec::new();
     let mut image_count = 0;
-    for m in &request.messages {
+    for m in &request.messages[delta_start..] {
         input.push(json!({"type":"text","text":format!("{}：\n{}", if m.role == "user" {"用户"} else {"助手"}, m.text)}));
         for image in &m.images {
             image_count += 1;
@@ -677,9 +776,11 @@ fn run_text(dir: &Path, exe: &str, request: TextRequest, flag: Arc<AtomicBool>, 
     }
     let text = if finals.is_empty() { streamed } else { finals.join("\n\n") };
     if text.trim().is_empty() { return Err("Codex 没有返回文字结果".into()); }
+    session.history = fingerprints;
+    session.history.push(text_fingerprint(&TextMessage { role:"assistant".into(), text:text.clone(), images:vec![] }));
     server.deadline = Instant::now() + Duration::from_secs(10);
     let rates = server.call("account/rateLimits/read", json!({})).map(rate_snapshot).ok();
-    Ok(json!({"text":text,"limits":rates}))
+    Ok(json!({"text":text,"threadId":thread,"limits":rates}))
 }
 
 #[tauri::command]

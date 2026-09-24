@@ -15,20 +15,15 @@ try {
 } catch {}
 $appUp = [bool](Get-Process 'momo-canvas' -ErrorAction SilentlyContinue)
 
-if ($serverUp -and $appUp) { exit 0 }
+if ($appUp) { exit 0 }
 
-# Something is down: clear leftovers, then relaunch.
-# 清理只匹配本项目路径：本机还有别的 Tauri 项目（弹宠, 端口1420）在跑，
-# 不能用 'tauri dev' 这种宽泛特征误杀它的进程
-Get-Process 'momo-canvas', 'MOMO-Canvas' -ErrorAction SilentlyContinue | Stop-Process -Force
+# 前端短暂重载或探活失败不能成为强杀应用的理由；已有 dev 宿主自行负责热更新。
 $projEsc = [regex]::Escape($proj)
-Get-CimInstance Win32_Process -Filter "Name = 'node.exe'" |
-    Where-Object { $_.CommandLine -match $projEsc } |
-    ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
-Get-CimInstance Win32_Process -Filter "Name = 'cmd.exe'" |
-    Where-Object { $_.CommandLine -match 'pnpm tauri dev' -and $_.CommandLine -match $projEsc } |
-    ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
-Start-Sleep -Milliseconds 800
+$devHostUp = Get-CimInstance Win32_Process -Filter "Name = 'node.exe'" |
+    Where-Object { $_.CommandLine -match $projEsc -and $_.CommandLine -match 'tauri|vite' }
+if ($serverUp -or $devHostUp) { exit 0 }
+
+# 应用与开发宿主都已退出时才补启动，不强杀任何进程。
 
 Start-Process -FilePath 'cmd.exe' -ArgumentList '/c', "pnpm tauri dev > `"$log`" 2>&1" `
     -WorkingDirectory $proj -WindowStyle Hidden

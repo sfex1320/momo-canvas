@@ -12,6 +12,8 @@ import { shrinkForVision } from "../utils";
 import { builtinSearchTools, anthropicWebSearchTools } from "../modelMeta";
 import { streamOllamaChat } from "./ollama";
 import { ensureRunningFromCard, isLocalGgufCard } from "./localLlm";
+import { readStreamLines, streamPayload } from "./streamLines";
+import { cleanPromptOutput, PROMPT_OUTPUT_RULE } from "../promptOutput";
 
 export type StreamCallbacks = {
   onText?: (full: string, delta: string) => void;
@@ -20,6 +22,8 @@ export type StreamCallbacks = {
 };
 
 type StreamOpts = StreamCallbacks & {
+  /** 有状态后端的会话身份；无状态协议仍按完整消息历史续聊。 */
+  conversationId?: string;
   system?: string;
   /** 使用模型请求内的服务端联网能力（GLM/混元等，按家族注入 tools 请求体） */
   builtinSearch?: boolean;
@@ -34,27 +38,17 @@ type StreamOpts = StreamCallbacks & {
 type StreamResult = { text: string; reasoning: string };
 
 /* ---------------- SSE 流读取 ---------------- */
-async function readSse(resp: Response, onData: (payload: string) => void) {
-  if (!resp.body) throw new Error("模型未返回流式响应");
-  const reader = resp.body.getReader();
-  const decoder = new TextDecoder();
-  let buf = "";
-  const handleLine = (line: string) => {
+async function readSse(resp: Response, onData: (payload: string) => void, signal?: AbortSignal) {
+  await readStreamLines(resp, (line: string) => {
     const s = line.trim();
     if (!s.startsWith("data:")) return;
     const payload = s.slice(5).trim();
-    if (!payload || payload === "[DONE]") return;
+    if (!payload) return;
+    if (payload === "[DONE]") return true;
+    const parsed = streamPayload(payload);
     onData(payload);
-  };
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buf += decoder.decode(value, { stream: true });
-    const lines = buf.split("\n");
-    buf = lines.pop() ?? "";
-    for (const line of lines) handleLine(line);
-  }
-  if (buf) handleLine(buf);
+    return parsed?.type === "message_stop" || parsed?.candidates?.some((c: { finishReason?: string }) => !!c.finishReason);
+  }, signal);
 }
 
 function splitDataUrl(dataUrl: string): { mime: string; b64: string } {
@@ -134,7 +128,7 @@ async function streamOpenAI(card: ModelCard, msgs: ChatMsg[], opts: StreamOpts):
     } catch {
       /* 忽略无法解析的行 */
     }
-  });
+  }, opts.signal);
   return { text, reasoning };
 }
 
@@ -195,7 +189,7 @@ async function streamAnthropic(card: ModelCard, msgs: ChatMsg[], opts: StreamOpt
     } catch {
       /* 忽略 */
     }
-  });
+  }, opts.signal);
   return { text, reasoning };
 }
 
@@ -246,7 +240,7 @@ async function streamGemini(card: ModelCard, msgs: ChatMsg[], opts: StreamOpts):
     } catch {
       /* 忽略 */
     }
-  });
+  }, opts.signal);
   return { text, reasoning };
 }
 
@@ -256,7 +250,7 @@ export async function chatStream(card: ModelCard, msgs: ChatMsg[], opts: StreamO
     const { codexText } = await import("../codexBridge");
     const messages = await Promise.all(msgs.map(async m => ({ ...m, images: m.images?.length ? await Promise.all(m.images.map(shrinkForVision)) : undefined })));
     let full = "";
-    const result = await codexText({ mode: "chat", system: opts.system, messages }, opts.signal ?? new AbortController().signal, event => {
+    const result = await codexText({ mode: "chat", conversationId: opts.conversationId, system: opts.system, messages }, opts.signal ?? new AbortController().signal, event => {
       if (event.delta) { full += event.delta; opts.onText?.(full, event.delta); }
     });
     if (result.text !== full) opts.onText?.(result.text, "");
@@ -291,6 +285,12 @@ export async function chatStream(card: ModelCard, msgs: ChatMsg[], opts: StreamO
 export async function chatOnce(card: ModelCard, system: string, user: string): Promise<string> {
   const { text } = await chatStream(card, [{ role: "user", text: user }], { system });
   return text.trim();
+}
+
+/** 提示词加工只交付最终正文：缓冲完整响应，思考内容不进入输入框或节点结果。 */
+export async function chatPromptResult(card: ModelCard, msgs: ChatMsg[], system: string, signal?: AbortSignal): Promise<string> {
+  const result = await chatStream(card, msgs, { system: `${system}\n\n${PROMPT_OUTPUT_RULE}`, disableThinking: true, signal });
+  return cleanPromptOutput(result.text);
 }
 
 export const OPTIMIZE_SYSTEM = `你是一位顶级 AI 绘画提示词专家。用户会给你一段绘画意图或粗糙提示词，请把它优化为一段高质量的中文绘画提示词：补充主体细节、构图、光影、风格、质感、镜头信息；保持原意；只输出优化后的提示词本身，不要任何解释。`;

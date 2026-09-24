@@ -5,6 +5,7 @@
  */
 import type { ModelCard } from "../types";
 import { xfetch, trimBase, readErrorBody } from "./http";
+import { transcribeLocal } from "./localAsr";
 
 export type AsrReq = {
   /** 录音数据（MediaRecorder 产出的 webm/mp4 等） */
@@ -28,6 +29,7 @@ function extOf(b: Blob): string {
 }
 
 export async function transcribe(card: ModelCard, req: AsrReq): Promise<string> {
+  if (card.protocol === "local-asr") return transcribeLocal(card.model, req);
   if (!card.baseUrl) throw new Error(`语音识别模型「${card.name}」缺少 Base URL`);
   if (!card.model) throw new Error(`语音识别模型「${card.name}」缺少模型名称`);
   const base = trimBase(card.baseUrl);

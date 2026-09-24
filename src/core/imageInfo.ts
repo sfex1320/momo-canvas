@@ -7,6 +7,15 @@ import { useEffect, useState } from "react";
 
 export type ImgDims = { w: number; h: number };
 
+/** 请求规格与真实像素分别核验；提示不触发重试，避免重复付费。 */
+export function imageSizeNotice(requested: string | undefined, actual: ImgDims | null): string | undefined {
+  const match = requested?.match(/^(\d+)x(\d+)$/i);
+  if (!match || !actual) return;
+  const w = Number(match[1]), h = Number(match[2]);
+  if (w === actual.w && h === actual.h) return;
+  return `请求 ${w}×${h}，实际 ${actual.w}×${actual.h}。服务商返回尺寸与请求不一致，已保留原图；可更换通道或使用高清工具。`;
+}
+
 const CACHE_MAX = 600;
 const cache = new Map<string, ImgDims>();
 const pending = new Map<string, Promise<ImgDims | null>>();

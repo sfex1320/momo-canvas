@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { modelKey, splitModelKey, providersOfRole } from "../core/stores/settingsStore";
 import { useSettings } from "../core/stores/settingsStore";
 import { useLocalGguf } from "../core/stores/localGgufStore";
+import { useLocalAsr } from "../core/stores/localAsrStore";
 import type { ModelRole } from "../core/types";
 import { PopSelect, type PopOption } from "./PopSelect";
 import { IcBrain, IcImage, IcMic, IcMusic, IcSparkles, IcVideo } from "./icons";
@@ -37,12 +38,16 @@ export function ModelPicker({
   const grouped=useSettings(s=>s.settings.modelPickerMode==="provider");
   // 本地 GGUF 注册表增删也触发刷新（providersOfRole 内部注入虚拟服务商）
   useLocalGguf((s) => s.models);
+  const asr = useLocalAsr(s => s.status);
   const providers = providersOfRole(role);
 
   const entries = providers.flatMap((p) =>
-    (p.models[role]?.models ?? []).map((m) => ({ key: modelKey(p.id, m), model: m==="codex-image"?"Codex 生图":m, provider: p.name })),
+    (p.models[role]?.models ?? []).map((m) => ({ key: modelKey(p.id, m), model: p.id === "local-asr" ? (asr?.models.find(v => v.id === m)?.name ?? m) : m==="codex-image"?"Codex 生图":m, provider: p.name })),
   );
-  const defEntry = entries.find((e) => e.key === defaults[role]) ?? entries[0];
+  const defEntry = entries.find((e) => e.key === defaults[role]) ??
+    (role === "asr" && splitModelKey(defaults.asr).pid === "local-asr"
+      ? { key: defaults.asr!, model: "本地 ASR（未就绪）", provider: "请检查本地语音识别配置" }
+      : entries[0]);
 
   // 旧数据只存了服务商 id → 映射到该服务商的第一个模型，保证能正确回显
   let current = value ?? "";

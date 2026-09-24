@@ -720,7 +720,14 @@ export type ChatProtocol = "codex" | "openai" | "anthropic" | "gemini" | "ollama
 export type ImageProtocol = "openai" | "gemini";
 export type VideoProtocol = "zhipu" | "siliconflow" | "openai" | "ark" | "dashscope" | "google";
 export type AudioProtocol = "openai";
-export type AsrProtocol = "openai";
+export type AsrProtocol = "openai" | "local-asr";
+
+/** 本地 ASR 注册表由 Rust 独立持久化，设置只保留默认模型复合键。 */
+export type LocalAsrModel = { id: string; name: string; path: string; ready: boolean };
+export type LocalAsrPreset = { id: string; name: string; file: string; bytes: number; sha256: string; note: string };
+export type LocalAsrStatus = { root: string; executable?: string; engineReady: boolean; models: LocalAsrModel[]; presets: LocalAsrPreset[] };
+export type LocalAsrProgress = { stage: string; received: number; total: number };
+export type LocalAsrScan = { candidates: { kind: "engine" | "model"; path: string }[]; truncated: boolean };
 export type AnyProtocol = ChatProtocol | ImageProtocol | VideoProtocol | AudioProtocol | AsrProtocol;
 /** 协议标识：内置协议，或自定义协议 "custom:<id>"（协议执行器） */
 export type ProtocolId = AnyProtocol | (string & {});

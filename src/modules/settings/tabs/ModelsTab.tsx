@@ -3,6 +3,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { CodexBridgeCard } from "../CodexBridgeCard";
+import { LocalAsrCard } from "../LocalAsrCard";
 import { ModelCatalogTools } from "../ModelCatalogTools";
 import { fetchProviderCatalog } from "../../../core/modelCatalog";
 import { createPortal } from "react-dom";
@@ -206,12 +207,13 @@ export function ModelsTab() {
 
       {/* 默认模型：五类用途各选一个，节点/面板不单独指定时全用这里的 */}
       <CodexBridgeCard />
+      <LocalAsrCard />
       <ModelCatalogTools />
       {testPrice && <p className="set-card" style={{ whiteSpace: "pre-wrap" }} role="status">{testPrice}</p>}
       <div className="set-card">
-        <div className="set-card-h">模型列表切换模式</div>
-        <Row><Switch on={grouped} onChange={v=>useSettings.getState().update("modelPickerMode",v?"provider":"flat")}/><span>按中转站合并模型</span></Row>
-        <div className="set-hint" style={{marginTop:8}}>关闭时平铺全部模型；开启后先显示中转站，悬停或点击展开侧边模型列表。所有模型选择器同步切换。</div>
+        <div className="set-card-h">模型列表显示</div>
+        <Row><Switch on={grouped} onChange={v=>useSettings.getState().update("modelPickerMode",v?"provider":"flat")}/><span>按服务商分组</span></Row>
+        <div className="set-hint" style={{marginTop:8}}>开启后先选择服务商，再选择模型；关闭后直接显示全部模型。适用于所有模型选择器。</div>
       </div>
       <div className="set-card">
         <div className="set-card-h">

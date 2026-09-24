@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { codexText, type CodexTextMessage } from "../../core/codexBridge";
-import { isTauri, errMsg } from "../../core/utils";
+import { isTauri, errMsg, uid } from "../../core/utils";
 import { IcClose, IcFolder, IcSend, IcStop } from "../../ui/icons";
 import "./codex-console.css";
 
@@ -11,6 +11,7 @@ export function CodexConsole({ onClose }: { onClose: () => void }) {
   const [folder, setFolder] = useState("");
   const [draft, setDraft] = useState("");
   const [messages, setMessages] = useState<CodexTextMessage[]>([]);
+  const [conversationId, setConversationId] = useState(() => uid(18));
   const [live, setLive] = useState("");
   const [stage, setStage] = useState("");
   const [error, setError] = useState("");
@@ -19,6 +20,7 @@ export function CodexConsole({ onClose }: { onClose: () => void }) {
   const transcript = useRef<HTMLDivElement>(null);
   const mask = useRef<HTMLDivElement>(null);
   const draftInput = useRef<HTMLTextAreaElement>(null);
+  const resetConversation = () => { setConversationId(uid(18)); setMessages([]); setLive(""); setError(""); };
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
     const background = Array.from(document.body.children).filter((el): el is HTMLElement => el instanceof HTMLElement && el !== mask.current && !el.inert);
@@ -37,7 +39,7 @@ export function CodexConsole({ onClose }: { onClose: () => void }) {
     try {
       const { open } = await import("@tauri-apps/plugin-dialog");
       const p = await open({ directory: true, title: "选择允许 Codex 修改的任务文件夹" });
-      if (typeof p === "string") { setFolder(p); setMessages([]); }
+      if (typeof p === "string") { setFolder(p); resetConversation(); }
     } catch (e) { setError(errMsg(e)); }
   };
   const run = async () => {
@@ -46,7 +48,7 @@ export function CodexConsole({ onClose }: { onClose: () => void }) {
     setMessages(next); setDraft(""); setLive(""); setError(""); setRunning(true); setStage("连接本机 Codex…");
     const abort = new AbortController(); controller.current = abort;
     try {
-      const result = await codexText({ mode, workspace: mode === "task" ? folder : undefined, messages: next.slice(-12) }, abort.signal, event => {
+      const result = await codexText({ mode, conversationId: mode === "chat" ? conversationId : undefined, workspace: mode === "task" ? folder : undefined, messages: next.slice(-12) }, abort.signal, event => {
         if (event.delta) setLive(v => v + event.delta);
         if (event.stage) setStage(event.stage);
       });
@@ -65,9 +67,9 @@ export function CodexConsole({ onClose }: { onClose: () => void }) {
   }}>
     <section className="codex-console" role="dialog" aria-modal="true" aria-label="Codex 助手">
       <header><div><b>Codex 助手</b><span>本机会员 · 共享额度</span></div><button className="icon-btn" aria-label="关闭 Codex 助手" disabled={running} onClick={onClose}><IcClose size={18} /></button></header>
-      <div className="cc-tools"><div className="cc-modes">{(["chat", "task"] as const).map(m => <button key={m} className={mode === m ? "on" : ""} disabled={running} onClick={() => { setMode(m); setMessages([]); setLive(""); setError(""); }}>{m === "chat" ? "对话" : "任务"}</button>)}</div>
-        <button className="btn sm" disabled={running || !messages.length} onClick={() => { setMessages([]); setLive(""); setError(""); }}>新对话</button></div>
-      {mode === "task" ? <div className="cc-scope"><button className="btn sm" disabled={running || !isTauri} onClick={() => void chooseFolder()}><IcFolder size={15} />任务文件夹</button><span title={folder}>{folder || "先选择文件夹，再描述任务"}</span><small>执行可修改此文件夹并运行命令；不开放网络。需要额外交互授权时会停止。</small></div> : <p className="cc-note">讨论方案、整理提示词与分析文字。使用最近 12 条消息作为上下文；关闭窗口会清空本次对话。</p>}
+      <div className="cc-tools"><div className="cc-modes">{(["chat", "task"] as const).map(m => <button key={m} className={mode === m ? "on" : ""} disabled={running} onClick={() => { if (m !== mode) { setMode(m); resetConversation(); } }}>{m === "chat" ? "对话" : "任务"}</button>)}</div>
+        <button className="btn sm" disabled={running || !messages.length} onClick={resetConversation}>新对话</button></div>
+      {mode === "task" ? <div className="cc-scope"><button className="btn sm" disabled={running || !isTauri} onClick={() => void chooseFolder()}><IcFolder size={15} />任务文件夹</button><span title={folder}>{folder || "先选择文件夹，再描述任务"}</span><small>执行可修改此文件夹并运行命令；不开放网络。需要额外交互授权时会停止。</small></div> : <p className="cc-note">讨论方案、整理提示词与分析文字。连续发送会延续同一个 Codex 会话；关闭窗口会清空本次对话。</p>}
       <div className="cc-transcript" ref={transcript} aria-live="polite">
         {!messages.length && <div className="cc-empty"><b>{mode === "chat" ? "从一个想法开始" : "让 Codex 处理项目文件"}</b><p>{mode === "chat" ? "例如：帮我把文化墙设计需求整理成绘图提示词。" : "例如：整理本文件夹中的素材清单，生成一份 Markdown 报告。"}</p></div>}
         {messages.map((m, i) => <article key={i} className={`cc-message ${m.role}`}><small>{m.role === "user" ? "你" : "Codex"}</small><div>{m.text}</div></article>)}

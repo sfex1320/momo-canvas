@@ -34,6 +34,8 @@ function savePrefs(get: () => AgentState) {
 }
 
 type AgentState = {
+  /** 当前对话的稳定身份；切换模型保持，清空时更换，与文件任务/图片会话隔离。 */
+  conversationId: string;
   messages: AgentMsg[];
   draft: string;
   /** 待发送的参考图（dataURL） */
@@ -88,6 +90,7 @@ type AgentState = {
 };
 
 export const useAgent = create<AgentState>((set, get) => ({
+  conversationId: uid(18),
   messages: [],
   draft: "",
   attachments: [],
@@ -151,6 +154,7 @@ export const useAgent = create<AgentState>((set, get) => ({
   setSummary: (summary, upto) => set({ summary, summaryUpto: upto }),
   clear: () =>
     set((s) => ({
+      conversationId: uid(18),
       messages: [],
       draft: "",
       attachments: [],

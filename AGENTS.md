@@ -23,6 +23,7 @@ MOMO 智能画布：Tauri 2 (Rust 壳) + React 19 + TypeScript + React Flow (@xy
 - ComfyUI 启动器支持目录自动识别（Rust `comfy_launcher`）：唯一候选直接绑定，多候选共用全局 `ComfyLauncherPicker`，取消保留原配置。识别明确脚本端口时同步共享服务地址；GUI 启动器端口不猜测。只读有界扫描，排除更新/安装脚本和模型目录，手动绑定仍保留。
 - 创作助手图片/视频失败后清确认并结束本次执行，不沿用确认自动重试；助手图片参考冻结为 ImageGenData.referenceImages，画布重试保留输入，不新增参考图副本节点。
 - 2026-09-19 助手恢复一个连续对话入口，不再展示对话/生图/编辑标签；内部按本轮语义选择 reply/image/edit/video，文字和语音同路。编辑直传本轮修改原文与原图，不经过对话扩写/品牌词注入；节点持久化 `imageOperation` 与 `referenceImages`，执行、预检、引用缩略图、输入审阅同源，显式新上游图优先。Codex 编辑强制新图片会话，避免旧生成词污染。模型从统一选择器切换，文件夹任务收进助手更多菜单。回归：`node scripts/test-agent-routing.mjs` 与 `scripts/qa/agent-references.html`。
+- 2026-09-19 连续性补修：创作助手及独立 Codex 对话窗口用稳定 `conversationId` 续用文字会话（`thread/resume`，失败不静默新建）；文件任务、图片编辑仍隔离。只裁去已压缩历史，有效 reply 不重复审计并流式显示；SSE/NDJSON 显式错误与停止共用 `streamLines`。开发 hook 不因 Vite 短暂掉线强杀应用；生命周期诊断存 AppData/runtime.log。测试及本地 ASR/TTS 兼容边界见 `docs/助手连续对话与退出排查-2026-09-19.md`。
 - 画布图片/生成结果/放大结果可拖入或右键加入助手；整组展开成员，拖入后原子恢复位置及父组。ComfyUI 依赖检查区分前端备注/虚拟节点与后端节点，递归检查已使用子图，未改动工作流也刷新依赖警告；不要把 MarkdownNote 误报成缺插件。
 - 模型列表 `settings.modelPickerMode` 默认 flat，normalize 加载/导入兜底；设置→模型配置可切 provider。统一 ModelPicker/PopSelect 支持服务商二级菜单、侧向翻转，所有调用入口共享配置。
 - ComfyUI 直启检测便携 Python + main.py，保存 `directRoot`，通过 `comfy_launch_direct` 启动完整服务并写 AppData/comfy-startup.log；同目录旧绘世绑定找到唯一运行环境时自动升级。保持自定义节点开启，不使用 H3 简版的 disable-all-custom-nodes；探活等待最多 5 分钟。安装包依赖与节点兼容性仍以启动日志为准。
@@ -67,6 +68,8 @@ src-tauri/              Rust 壳：插件配置（dialog/fs/http/store/opener + 
 - 节点上的「生成/运行」按钮统一走 `runFlow(id)`：DFS 后序把上游可运行节点按依赖顺序先跑一遍再跑自己；`runAllFlows()` 按连通分量并行、分量内串行。可自动运行的节点类型登记在 `RUNNERS` 表。
 
 ### 模型配置（改动设置结构必看）
+
+- 本地 ASR：`localAsrStore` + Rust `local_asr` 管理独立 `AppData/local-asr/registry.json`（version=1）；`local-asr::<id>` 虚拟 ASR 服务商共用现有麦克风。默认键归一化必须保留，模型缺失不许转云端。自动安装只取固定官方 whisper.cpp/多语言 GGML 文件并核验 SHA-256；手选/有限扫描不移动原文件；录音 WebAudio 转 16kHz PCM，取消/退出回收子进程与临时音频。说明及测试见 `docs/本地ASR配置与验证-2026-09-20.md`。
 
 - 创作助手创建生成节点时，`modelId` 必须显式写入（包括 `undefined` 跟随默认），覆盖 `genPrefFor` 的旧模型记忆。不能用条件展开省略该字段，否则“默认 Codex”会意外请求旧中转站。自定义生图结果先用 `normalizeImageResult` 识别裸 Base64，再解析相对 URL；错误统一经 `compactError` 限长，禁止把图像编码写进错误状态或日志。
 

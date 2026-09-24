@@ -2,6 +2,8 @@ mod app_shortcuts;
 mod comfy_launcher;
 mod enhance2;
 mod codex_bridge;
+mod runtime_log;
+mod local_asr;
 mod flat_art;
 mod export;
 mod face;
@@ -141,10 +143,17 @@ pub fn run() {
         .manage(sysmon::SysmonState::new())
         // 本地桥前端事件需要主窗口句柄
         .setup(|app| {
+            runtime_log::install(app.handle());
             let _ = eagle_plugin_server::APP_HANDLE.set(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            local_asr::local_asr_status,
+            local_asr::local_asr_bind,
+            local_asr::local_asr_scan,
+            local_asr::local_asr_install,
+            local_asr::local_asr_transcribe,
+            local_asr::local_asr_cancel,
             codex_bridge::codex_bridge_status,
             codex_bridge::codex_bridge_generate,
             codex_bridge::codex_bridge_text,
@@ -228,7 +237,17 @@ pub fn run() {
         // ExitRequested：窗口请求关闭时；Exit：应用真正退出时（含 app.exit / 系统关机）
         // 两个都处理，确保任何退出路径都清理子进程
         match event {
-            tauri::RunEvent::ExitRequested { .. } | tauri::RunEvent::Exit => {
+            tauri::RunEvent::ExitRequested { code, .. } => {
+                local_asr::stop_all();
+                runtime_log::record(&format!("请求退出 code={code:?}"));
+                local_llm::stop_all();
+                codex_bridge::stop_all();
+                eagle_plugin_server::cleanup_on_exit(&_app_handle);
+                comfy_bridge::cleanup_on_exit();
+            }
+            tauri::RunEvent::Exit => {
+                local_asr::stop_all();
+                runtime_log::record("进程退出");
                 local_llm::stop_all();
                 codex_bridge::stop_all();
                 eagle_plugin_server::cleanup_on_exit(&_app_handle);

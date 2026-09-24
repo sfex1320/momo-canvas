@@ -207,10 +207,11 @@ function ParallelChip({ parallel, onChange }: { parallel: number; onChange: (n: 
     <PopSelect
       up
       className="gd-count"
-      layerClassName="align-right"
-      title="并行条数：同参数同时发多条请求（中转站普遍支持并发），结果一起回来挑"
+      layerClassName="align-right gd-parallel-pop"
+      title="同时生成"
+      triggerIcon
       value={String(parallel)}
-      options={[1, 2, 3].map((n) => ({ value: String(n), label: `并行 ×${n}` }))}
+      options={[1, 2, 3].map((n) => ({ value: String(n), label: `${n} 路`, icon: <IcLayers size={14}/>, desc: n === 1 ? "单次请求" : `同时发送 ${n} 次请求，分别计费` }))}
       onChange={(v) => onChange(Number(v))}
     />
   );
@@ -672,7 +673,7 @@ export function GenConfigPanel() {
               ) : family === "gpt" ? (
                 <>
                   <div className="gp-sec-title">
-                    比例<span className="gp-hint">当前 {d.width && d.height ? `${d.width}×${d.height}` : "自动"}</span>
+                    画面比例<span className="gp-hint">{d.width && d.height ? `${d.width}×${d.height} 像素` : "自动"}</span>
                   </div>
                   <div className="gp-grid ratios">
                     {GPT_RATIOS.map((r) => (
@@ -687,7 +688,7 @@ export function GenConfigPanel() {
                       onClick={() => patch({ width: undefined, height: undefined, aspect: undefined, size: "default" })}
                     >
                       <ArIcon ratio="auto" />
-                      auto
+                      自动
                     </button>
                   </div>
                   <div className="gp-sec-title">分辨率</div>
@@ -703,7 +704,7 @@ export function GenConfigPanel() {
                       </button>
                     ))}
                   </div>
-                  <div className="gp-sec-title">质量<span className="gp-hint">{qualityNoticeForKey(d.modelId) || gptImageVariant(d.modelId ?? models.defaults.image) || "按模型支持的档位发送"}</span></div>
+                  <div className="gp-sec-title">生成质量<span className="gp-hint">{qualityNoticeForKey(d.modelId) || gptImageVariant(d.modelId ?? models.defaults.image) || "可用档位因服务商而异"}</span></div>
                   <div className="gp-seg">
                     {gptQualities(d.modelId ?? models.defaults.image).map((q) => (
                       <button disabled={Boolean(qualityNoticeForKey(d.modelId))} key={q.value} className={(d.quality ?? "auto") === q.value ? "on" : ""} onClick={() => patch({ quality: q.value })}>
@@ -712,11 +713,11 @@ export function GenConfigPanel() {
                     ))}
                   </div>
                   <div className="gp-sec-title">
-                    自定义<span className="gp-hint">宽高 16 的倍数 · 比例 1:3~3:1 · 长边 ≤3840</span>
+                    自定义尺寸<span className="gp-hint">16 的倍数 · 长边不超过 3840</span>
                   </div>
                   <div className="gp-wh inline">
                     <label>
-                      W
+                      宽
                       <input
                         className="input nodrag"
                         type="number"
@@ -729,7 +730,7 @@ export function GenConfigPanel() {
                       />
                     </label>
                     <label>
-                      H
+                      高
                       <input
                         className="input nodrag"
                         type="number"
@@ -823,7 +824,7 @@ export function GenConfigPanel() {
               ) : null}
               <div className="gp-sec-title">
                 随机种子
-                <span className="gp-hint">锁定后同提示词+同参数可复现（不支持的家族会被忽略）</span>
+                <span className="gp-hint">留空随机，仅支持的模型生效</span>
               </div>
               <div className="gp-seed">
                 <input
@@ -838,7 +839,7 @@ export function GenConfigPanel() {
                   title="掷一个随机种子锁定"
                   onClick={() => patch({ seed: Math.floor(Math.random() * 1_000_000_000) })}
                 >
-                  掷骰
+                  随机
                 </button>
                 {d.seed !== undefined ? (
                   <button className="btn sm nodrag" title="解除锁定，每次随机" onClick={() => patch({ seed: undefined })}>
@@ -848,7 +849,7 @@ export function GenConfigPanel() {
               </div>
               <div className="gp-sec-title" style={{ marginTop: 8 }}>
                 负向提示词
-                <span className="gp-hint">不想出现的内容（仅支持的家族生效）</span>
+                <span className="gp-hint">排除不想出现的内容，仅部分模型支持</span>
               </div>
               <textarea
                 className="textarea nodrag"
@@ -858,7 +859,7 @@ export function GenConfigPanel() {
                 style={{ width: "100%", minHeight: 46, fontSize: 12.5, resize: "vertical" }}
               />
               <div className="gp-foot">
-                参考图：已接入 {refCount} 路 · 最多 {familyMaxRef(family)} 张 · {FAMILY_LABEL[family]}
+                参考图 {refCount} 张 / 上限 {familyMaxRef(family)} 张 · {FAMILY_LABEL[family]}
               </div>
             </ParamsPop>
             <TierRow kind="imageGen" family={family} aspect={d.aspect} selId={selId} />

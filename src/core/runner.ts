@@ -8,7 +8,7 @@ import { useComfy } from "./stores/comfyStore";
 import { pushError, toast, useUi } from "./stores/uiStore";
 import { useAssets } from "./stores/assetStore";
 import { usePromptHist } from "./stores/promptHistStore";
-import { chatStream, chatOnce, OPTIMIZE_SYSTEM } from "./services/llm";
+import { chatStream, chatOnce, chatPromptResult, OPTIMIZE_SYSTEM } from "./services/llm";
 import { brandPrompt } from "./stores/designStore";
 import { generateImage } from "./services/imageGen";
 import { generateVideo } from "./services/videoGen";
@@ -18,7 +18,7 @@ import { runComfyTemplate, effectiveParams, freeComfyMemory } from "./services/c
 import { autoSaveImage } from "./services/imageSaver";
 import { chatCaps, familyMaxCount, familyMaxRef, gptSize, imageFamily, nearestAspect, parseRatio } from "./modelMeta";
 import { videoFamily, videoMeta } from "./videoMeta";
-import { imageDims } from "./imageInfo";
+import { imageDims, imageSizeNotice } from "./imageInfo";
 import { buildAnglePrompt, buildRelightPrompt } from "./cameraLight";
 import { charAnalysisSystem, DELIV_LABEL, DELIV_VARIATIONS } from "./charPresets";
 import { ecomAnalysisSystem, h5AnalysisSystem, parseEcomAnalysis } from "./ecomPresets";
@@ -785,9 +785,13 @@ export async function runImageGen(id: string) {
         const firstErr = settled.find((r) => r.status === "rejected");
         throw (firstErr as PromiseRejectedResult | undefined)?.reason ?? new Error("生成失败：未返回任何图片");
       }
-      return { settled, results };
+      const notices = await Promise.all(results.map(async (src) => imageSizeNotice(size, await imageDims(src))));
+      return { settled, results, notices };
     });
-    const { settled, results } = batch;
+    const { settled, results, notices } = batch;
+    for (const notice of new Set(notices.filter((s): s is string => Boolean(s)))) {
+      pushError("生成尺寸核验", `${usedCard.name} · ${usedCard.model}：${notice}`);
+    }
     // 部分失败：保留已成功结果，但失败原因要能查（进报错中心，不是一句裸 toast 就没了）
     const rejected = settled.filter((r): r is PromiseRejectedResult => r.status === "rejected");
     if (rejected.length) {
@@ -1797,12 +1801,11 @@ export async function llmTextTransform(
   const caption = isCaptionOp(op);
   const system =
     op === "custom" ? customEditSystem((custom ?? "").trim() || "在不改变原意的前提下理顺文本") : LLM_TEXT_SYSTEMS[op];
-  const { text: out } = await chatStream(
+  return chatPromptResult(
     card,
     [{ role: "user", text: caption ? "请分析这张图片。" : text, images: caption && image ? [image] : undefined }],
-    { system },
+    system,
   );
-  return out.trim();
 }
 
 export async function runLlmText(id: string) {
@@ -1828,14 +1831,11 @@ export async function runLlmText(id: string) {
       data.op === "custom"
         ? customEditSystem((data.custom ?? "").trim() || "在不改变原意的前提下理顺文本")
         : LLM_TEXT_SYSTEMS[data.op];
-    const { text } = await chatStream(
+    const text = await chatPromptResult(
       card,
       [{ role: "user", text: caption ? "请分析这张图片。" : input, images: caption ? [images[0]] : undefined }],
-      {
-        system,
-        signal: taskSignal(id),
-        onText: (full) => upd(id, { result: full }),
-      },
+      system,
+      taskSignal(id),
     );
     upd(id, { status: "done", result: text.trim() });
   } catch (e) {

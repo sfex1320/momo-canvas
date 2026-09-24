@@ -19,6 +19,7 @@ import { loadJSON, saveJSON } from "../persist";
 import { isTauri, uid } from "../utils";
 import { PROTO_PRESETS, presetProtoId } from "../protoPresets";
 import { useLocalGguf } from "./localGgufStore";
+import { useLocalAsr } from "./localAsrStore";
 import { toast } from "./uiStore";
 import { grsaiGptRoute } from "../modelMeta";
 import { normalizeHotkeys } from "../hotkeys";
@@ -86,6 +87,9 @@ async function decryptKeysFromDisk(s: Settings): Promise<Settings> {
 const LOCAL_GGUF_PROVIDER_ID = "local-gguf";
 
 function injectLocalGgufProviders(providers: ProviderCard[]): ProviderCard[] {
+  const asr = useLocalAsr.getState().status;
+  providers = providers.filter(p => p.id !== "local-asr");
+  if (asr?.models.length) providers.push({ id: "local-asr", name: "本地语音识别 · 离线", baseUrl: "", apiKey: "", models: { asr: { protocol: "local-asr", models: asr.models.map(m => m.id) } } });
   providers = [...providers.filter(p => p.id !== "codex-membership"), {id:"codex-membership",name:"Codex 会员 · 本机桥接",baseUrl:"",apiKey:"",models:{chat:{protocol:"codex",models:["codex-chat"]},image:{protocol:"codex",models:["codex-image"]}}}];
   const localModels = useLocalGguf.getState().models;
   if (!localModels.length) return providers;
@@ -291,6 +295,7 @@ function fixDefaults(cfg: ModelsCfg): ModelsCfg {
   const defaults = { ...cfg.defaults };
   for (const role of ROLES) {
     const { pid, model } = splitModelKey(defaults[role]);
+    if (role === "asr" && pid === "local-asr") continue;
     if (role === "chat" && pid === "codex-membership") { defaults[role] = "codex-membership::codex-chat"; continue; }
     if (role === "image" && pid === "codex-membership") { defaults[role] = "codex-membership::codex-image"; continue; }
     const p = cfg.providers.find((x) => x.id === pid && x.models[role]?.models.length);
@@ -373,6 +378,7 @@ export const useSettings = create<SettingsState>((set, get) => {
       (initOnce ??= (async () => {
         // 先初始化本地 GGUF 模型注册表（resolveModelCard 会在内存注入虚拟服务商）
         void useLocalGguf.getState().init();
+        void useLocalAsr.getState().init();
         let merged: Settings | null = null;
         // v4 = v3 + eagle 资产桥配置；v4 不存在时走老链路加载（normalize 自动补 eagle 默认值）
         const v4 = await loadJSON<Partial<Settings>>("settings.json", "v4");
@@ -400,10 +406,17 @@ export const useSettings = create<SettingsState>((set, get) => {
           }
         }
         // 加载后把 dpapi: 密文 Key 解回明文（换机器/用户解不开 → 保留密文 + toast 提示重填）
-        const final = (merged ? await decryptKeysFromDisk(merged) : null) ?? DEFAULT_SETTINGS;
+        let final = (merged ? await decryptKeysFromDisk(merged) : null) ?? DEFAULT_SETTINGS;
+        // 首次没有任何 ASR 默认时，可直接使用已在本机安装的模型；不改已有网络/本地选择。
+        await useLocalAsr.getState().init();
+        const localAsrModels = useLocalAsr.getState().status?.models ?? [];
+        const readyAsr = localAsrModels.find(m => m.ready && m.id === "whisper-base") ?? localAsrModels.find(m => m.ready);
+        const adoptLocalAsr = !final.models.defaults.asr && !!readyAsr;
+        if (adoptLocalAsr) final = { ...final, models: { ...final.models, defaults: { ...final.models.defaults, asr: modelKey("local-asr", readyAsr!.id) } } };
         applyTheme(final.theme);
         applyGpu(final.gpuBoost);
         set({ settings: final, loaded: true });
+        if (adoptLocalAsr) commit(final);
         // 每次启动写一份备份（同样加密落盘），任何升级/迁移出问题都能从备份找回
         if (merged) void encryptKeysForDisk(final).then((d) => saveJSON("settings.backup.json", "v4", d));
       })()),
@@ -474,6 +487,13 @@ export function resolveModelCard(role: ModelRole, key?: string): ModelCard {
   const all = injectLocalGgufProviders(providers);
   const sel = splitModelKey(key);
   const def = splitModelKey(defaults[role]);
+  const wanted = sel.pid ? sel : def;
+  if (role === "asr" && wanted.pid === "local-asr") {
+    const local = useLocalAsr.getState();
+    if (!local.loaded) throw new Error("本地语音识别配置正在加载，请稍候");
+    const model = local.status?.models.find(m => m.id === wanted.model);
+    if (!model?.ready) throw new Error("本地 ASR 引擎或模型未就绪，请到设置 → 模型配置修复；录音不会上传");
+  }
   const hasRole = (x: ProviderCard) => !!x.models[role]?.models.length;
   let p: ProviderCard | undefined;
   let model: string | undefined;

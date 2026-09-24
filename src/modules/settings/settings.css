@@ -1424,10 +1424,29 @@
   flex-shrink: 0;
 }
 .codex-bridge-card{padding:18px;border:1px solid var(--border);border-radius:14px;background:var(--panel);margin-bottom:20px}
+.local-asr-card{padding:18px;border:1px solid var(--border);border-radius:14px;background:var(--panel);margin-bottom:20px}
+.local-asr-card p,.local-asr-card small,.local-asr-actions>span{color:var(--text-2);font-size:12px;line-height:1.7}
+.local-asr-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0}
+.local-asr-presets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
+@media(max-width:720px){.local-asr-presets{grid-template-columns:1fr}}
+.local-asr-presets>small{grid-column:1/-1}
+.local-asr-preset{display:flex;flex-direction:column;gap:10px;padding:12px;border:1px solid var(--border);border-radius:10px}
+.local-asr-preset button{margin-top:auto}
+.local-asr-installed{margin-top:18px}
+.local-asr-file{display:flex;align-items:center;gap:12px;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)}
+.local-asr-file>span{min-width:0;overflow-wrap:anywhere;font-size:12px}
+.local-asr-file small{display:block}
+.local-asr-file button{flex-shrink:0}
+.local-asr-card>p{overflow-wrap:anywhere}
+.local-asr-result{padding:12px;border:1px solid var(--border);border-radius:8px;white-space:pre-wrap}
 .codex-bridge-card>div:first-child{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
 .codex-bridge-card p,.codex-bridge-card small,.codex-bridge-card span{color:var(--text-2);font-size:12px;line-height:1.7}
 .codex-bridge-actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
 .codex-quota{display:flex;gap:24px;margin:12px 0}.codex-quota>div{display:grid;gap:5px;min-width:190px}.codex-quota progress{width:100%;accent-color:var(--accent)}
 
 .codex-bridge-card { position: relative; }
+.model-catalog-tools > summary { cursor: pointer; font-size: var(--fs-sm); font-weight: 500; color: var(--text-2); }
+.model-catalog-tools > summary .set-hint { margin-left: 12px; }
+.model-catalog-content { display: grid; gap: 12px; margin-top: 14px; }
+.model-catalog-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .codex-bridge-drawer { position: absolute; z-index: 20; top: calc(100% - 2px); left: 0; right: 0; padding: 20px; border: 1px solid var(--border); border-radius: 16px; background: var(--panel-solid); box-shadow: var(--panel-shadow); max-height: 60vh; overflow: auto; }

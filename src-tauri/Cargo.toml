@@ -39,6 +39,9 @@ serde_json = "1"
 anyhow = "1"
 # Eagle 资产桥：大文件流式 SHA-256 指纹（版本与 Cargo.lock 既有条目一致，无需新下载）
 sha2 = "0.10.9"
+reqwest = { version = "0.12.28", default-features = false, features = ["rustls-tls"] }
+tokio = { version = "1", features = ["rt", "time"] }
+zip = { version = "4.6.1", default-features = false, features = ["deflate"] }
 # Comfy 工作流无感同步：跨平台目录监听（Windows 后端 = ReadDirectoryChangesW，UNC 断链时会报错，前端退化为复扫）
 notify = "8"
 # DPAPI（API Key 落盘加密）：版本与 Cargo.lock 既有传递依赖一致，无需新下载
