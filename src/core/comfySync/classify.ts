@@ -1,3 +1,4 @@
+import { isComfyDisplayOnlyNode } from "../comfyFrontendKinds.ts";
 /**
  * Comfy 工作流同步 · 纯逻辑：分类 / 语义哈希 / 结构指纹 / 忽略规则 / 版本保留策略
  *
@@ -231,7 +232,7 @@ export function dependencyWarnings(
   const collect = (list: DependencyNode[]) => {
     for (const n of list) {
       if (!n || typeof n.type !== "string") continue;
-      if (n.mode === 2 || n.mode === 4 || FRONTEND_ONLY_NODE_TYPES.has(n.type)) continue;
+      if (n.mode === 2 || n.mode === 4 || FRONTEND_ONLY_NODE_TYPES.has(n.type) || isComfyDisplayOnlyNode(n.type)) continue;
       const subgraph = definitions.get(n.type);
       if (subgraph) {
         if (!visited.has(subgraph.id)) {

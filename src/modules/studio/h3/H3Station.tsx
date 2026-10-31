@@ -1,3 +1,4 @@
+import { NumberInput } from "../../../ui/NumberInput";
 import {H3AuthoringPanel} from "./H3AuthoringPanel";
 import { LocalRevisionPanel } from "./LocalRevisionPanel";
 /**
@@ -19,7 +20,7 @@ import { useComfy } from "../../../core/stores/comfyStore";
 import { useDirectorCtx, monitorTake } from "../../../core/directorContext";
 import { approveTake, removeSegment, removeTake } from "../../../core/directorEngine";
 import { precheckBatch } from "../../../core/directorPrecheck";
-import { runBatch, stopBatchHard, cancelBatch, previewSegmentPrompt, collectBatchTasks, runBatchUpscale } from "../../../core/directorQueue";
+import { runBatch, stopBatchHard, cancelBatch, previewSegmentPrompt, collectBatchTasks, runBatchUpscale, queryDirectorPinnedTake, recoverDirectorPinnedComfyTake } from "../../../core/directorQueue";
 import { refineSegmentPrompts, analyzeSegmentsWithLLM, unrefinedSegments } from "../../../core/directorEngine";
 import { exportH3Package } from "../../../core/directorPackageExport";
 import { importCatalogFromDirectory, importCatalogFromFileList, catalogSourceNote } from "../../../core/directorAssetCatalog";
@@ -36,6 +37,7 @@ import { useUi } from "../../../core/stores/uiStore";
 import { errMsg } from "../../../core/utils";
 import { DockPanel, InspectorGroup } from "../shared/DockPanel";
 import { SkillBindingCard } from "../shared/SkillBindingCard";
+import { AgentStyleBibleVersionControls } from "../characters/MaterialStation";
 import { RecipeSelect } from "../../director/RecipeSelect";
 import { SegmentRefEditor } from "../../director/SegmentRefEditor";
 import { AskCard } from "../../director/AskCard";
@@ -57,6 +59,15 @@ const STATUS_FILTERS: Array<{ value: string; label: string }> = [
   { value: "missing", label: "缺分镜" },
   { value: "stale", label: "来源过期" },
 ];
+
+/** 数量预览保留待核保护，但必须让原任务恢复入口继续可见。执行仍走原严格队列。 */
+function batchTaskCounts(project: DirectorProject) {
+  try { return { missing: collectBatchTasks(project, "missing").length, failed: collectBatchTasks(project, "failed").length, blocked: "" }; }
+  catch (error) {
+    if (!error || typeof error !== "object" || !("pinTakeProtected" in error) || error.pinTakeProtected !== true) throw error;
+    return { missing: 0, failed: 0, blocked: errMsg(error) };
+  }
+}
 
 export function H3Station({ project, index }: { project: DirectorProject; index: ObjectIndex }) {
   const ctx = useDirectorCtx();
@@ -190,8 +201,8 @@ export function H3Station({ project, index }: { project: DirectorProject; index:
     }
   };
 
-  const missingCount = useMemo(() => collectBatchTasks(project, "missing").length, [project]);
-  const failedCount = useMemo(() => collectBatchTasks(project, "failed").length, [project]);
+  const batchCounts = useMemo(() => batchTaskCounts(project), [project]);
+  const missingCount = batchCounts.missing, failedCount = batchCounts.failed;
   const skillBound = (project.skillBindings ?? []).some((b) => b.enabled);
   const unrefinedCount = useMemo(() => unrefinedSegments(project).length, [project]);
   const batchRef = useRef<HTMLDivElement>(null);
@@ -301,6 +312,7 @@ export function H3Station({ project, index }: { project: DirectorProject; index:
         max={360}
         headExtra={
           <div ref={batchRef} style={{ marginLeft: "auto", display: "flex", gap: 4 }}>
+            {batchCounts.blocked ? <span className="st-hint" title={batchCounts.blocked}>有原任务待核对</span> : null}
             {missingCount ? (
               <button className="st-btn sm primary" title={`补齐 ${missingCount} 个缺片段（批量生成）`} disabled={busy} onClick={batchMissing}>
                 补缺 {missingCount}
@@ -507,6 +519,41 @@ function StatusPill({ status }: { status: SegmentStatus }) {
 }
 
 /* ================= 中栏：暗色舞台 ================= */
+
+function ComfyTakeRecoveryControls({project,segment}:{project:DirectorProject;segment:DirectorSegment}) {
+  const [operation,setOperation]=useState<{takeId:string;kind:'query'|'recover'}|null>(null),[message,setMessage]=useState('');
+  const controller=useRef<AbortController|null>(null),mounted=useRef(true);
+  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;controller.current?.abort();};},[]);
+  const takes=(segment.takes??[]).filter(t=>t.bibleInput&&t.status==='unknown');
+  const run=async(takeId:string,kind:'query'|'recover')=>{
+    if(controller.current)return;
+    const abort=new AbortController();controller.current=abort;setOperation({takeId,kind});setMessage(kind==='query'?'正在查询原任务…':'正在取回原任务结果并保存图库…');
+    try {
+      if(kind==='query'){
+        const evidence=await queryDirectorPinnedTake(project.id,segment.id,takeId,abort.signal);
+        if(mounted.current&&!abort.signal.aborted)setMessage('state' in evidence?`原任务状态：${({pending:'排队中',running:'执行中',succeeded:'已成功，可取回结果',failed:'执行失败',missing:'服务暂未找到原任务'} as Record<string,string>)[evidence.state]??evidence.state}`:'已查询原远程任务；此通道尚不支持结果恢复，请保留原ID核对');
+      }else{
+        const result=await recoverDirectorPinnedComfyTake(project.id,segment.id,takeId,abort.signal);
+        if(mounted.current&&!abort.signal.aborted)setMessage(result.reused?'已复用原图库结果；保持当前采用版本':'原结果已保存图库，等待选片采用');
+      }
+    }catch(error){if(mounted.current)setMessage(abort.signal.aborted?'已停止本次查询/取回，保留原任务与已保存结果':errMsg(error));}
+    finally{if(controller.current===abort)controller.current=null;if(mounted.current)setOperation(null);}
+  };
+  if(!takes.length&&!message)return null;
+  return <div className="st-hint" aria-label="中断任务恢复" style={{padding:8}}>
+    {takes.map((t,i)=>{
+      const job=t.bibleSubmission?.providerJob,remote=t.bibleSubmission?.remoteProviderJob,supported=!!job?.workflowSHA256&&!!(job.outputNodeIds?.length||job.outputNodeId)&&!!job.workflowNodeIds?.length&&!remote&&!t.bibleInput?.remoteRequest;
+      return <div key={t.id} style={{display:'flex',alignItems:'center',gap:8,flexWrap:'wrap',marginBottom:4}}>
+        <span>待核对 Take {i+1} · {t.id}</span>
+        <button className="st-btn sm" disabled={!!operation||!job&&!remote} onClick={()=>void run(t.id,'query')}>{operation?.takeId===t.id&&operation.kind==='query'?'查询中…':'查询原任务'}</button>
+        <button className="st-btn sm" disabled={!!operation||!supported} onClick={()=>void run(t.id,'recover')}>{operation?.takeId===t.id&&operation.kind==='recover'?'正在取回…':'取回已有结果'}</button>
+        {!supported?<span>{remote?'此远程通道暂不支持结果恢复':job?'旧回执缺原提交SHA或输出范围，不能补造来源':'缺原任务回执，不能自动恢复'}</span>:null}
+      </div>;
+    })}
+    {operation?<button className="st-btn sm" onClick={()=>controller.current?.abort()}>停止本次读取</button>:null}
+    {message?<p role="status" style={{margin:'4px 0'}}>{message}</p>:null}
+  </div>;
+}
 
 function MonitorStage({
   project,
@@ -761,6 +808,8 @@ function MonitorStage({
         })}
       </div>
 
+      {seg?<ComfyTakeRecoveryControls key={`${project.id}:${seg.id}`} project={project} segment={seg}/>:null}
+
       {/* 22 帧微参考条（§6.5 闭环：来源 · 预览 · 过期 · 重建） */}
       <MicroRefStrip project={project} seg={seg} capsule={capsule} hasPrev={!!prev} />
 
@@ -894,6 +943,7 @@ function Inspector({
     return (
       <DockPanel className="h3-right" title="检查器" width={ui?.panelWidths?.h3Right ?? 320} projectId={project.id} widthKey="h3Right">
         <div className="st-empty">
+          <AgentStyleBibleVersionControls project={project} busy={busy}/>
           <b>{noSegments ? "项目还没有片段" : "未选中片段"}</b>
           <span>{noSegments ? "先用 AI 导演共创或剧本库导入并「送入项目」，拆分后在这里逐段配置与生成。" : "在左侧片段树点选一个片段，检查器会同步它。"}</span>
           {noSegments ? (
@@ -951,7 +1001,7 @@ function Inspector({
         <div className="st-row">
           <div className="st-field" style={{ flex: 1 }}>
             <label>时长（秒）</label>
-            <input
+            <NumberInput
               className="st-input"
               type="number"
               min={2}
@@ -1234,6 +1284,7 @@ function Inspector({
             placeholder="如：胶片质感、暖调低对比、自然光"
           />
         </div>
+        <AgentStyleBibleVersionControls project={project} busy={busy}/>
         <div className="st-field">
           <label>负向规则（编译时以「负向：」拼接）</label>
           <div className="st-row" style={{ gap: 10, flexWrap: "wrap" }}>

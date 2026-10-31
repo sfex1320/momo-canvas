@@ -1,0 +1,84 @@
+{
+  "id": "36",
+  "name": "腕表与青色光晕",
+  "scene": "一只无品牌银色腕表直立在哑光深蓝台面，表盘与完整金属表带作为一件产品。腕表背后有明显青蓝色柔和圆形光晕，底部有自然接触阴影。表带和光晕边界清楚。真实商业摄影。",
+  "copy": [
+    "光影之间",
+    "精工腕表",
+    "限时价 ¥899"
+  ],
+  "width": 1536,
+  "height": 2048,
+  "seed": 202609263600,
+  "vision": "k3（MiniMax-M3 独立对照）",
+  "generation": "本地 Qwen Image 2.1",
+  "completion": "本地 Qwen Image 2.1",
+  "segmentation": "SAM 2.1 CPU + GrabCut",
+  "layers": [
+    {
+      "id": "watch",
+      "name": "手表主体",
+      "role": "subject",
+      "zIndex": 4,
+      "file": "layer-0.png",
+      "completion": "complete-0.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-1",
+      "name": "原文字 · 光影之间",
+      "role": "text",
+      "zIndex": 6,
+      "file": "layer-1.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-2",
+      "name": "原文字 · 限时价￥899",
+      "role": "text",
+      "zIndex": 6,
+      "file": "layer-2.png",
+      "adopted": false
+    },
+    {
+      "id": "ground_shadow",
+      "name": "地面倒影阴影",
+      "role": "decoration",
+      "zIndex": 2,
+      "effect": "shadow",
+      "productId": "watch",
+      "file": "layer-3.png",
+      "adopted": false
+    },
+    {
+      "id": "cyan_halo",
+      "name": "青色光环",
+      "role": "decoration",
+      "zIndex": 3,
+      "effect": "glow",
+      "productId": "watch",
+      "file": "layer-4.png",
+      "adopted": false
+    },
+    {
+      "id": "background",
+      "name": "深蓝渐变背景",
+      "role": "background",
+      "zIndex": 0,
+      "file": "layer-5.png",
+      "adopted": false
+    }
+  ],
+  "textLayers": 2,
+  "psdReopened": true,
+  "visualPass": null,
+  "notes": [
+    "文字经过校对；原像素字与替代字体原生字分别交付",
+    "效果为估计，透明材质为候选，不代表自动质量达标"
+  ],
+  "audit": [
+    "腕表与光晕、投影已分开并联动",
+    "原像素主体较完整，保留原物；补齐候选可切换对比"
+  ],
+  "visualStatus": "经人工校对和候选择优，供逐层审阅"
+}

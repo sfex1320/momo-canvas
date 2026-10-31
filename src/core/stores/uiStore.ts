@@ -123,6 +123,8 @@ type UiState = {
   /** 全屏图片分层工作台当前来源节点；不创建处理节点 */
   layerEditorNodeId: string | null;
   planarSheetNodeId: string | null;
+  /** 矢量重建面板（VEC-04）当前来源节点；核心草稿由 core/vectorRebuild 管理 */
+  vectorRebuildNodeId: string | null;
   /** 打开中的「上游传入」预览弹窗（节点 id 列表） */
   upPop: string[];
   /** 弹窗锁定：锁定后预览弹窗不因点击画布/其他节点而收起（全局生效） */
@@ -166,6 +168,7 @@ type UiState = {
   closeMediaEdit: () => void;
   setLayerEditorNodeId: (id: string | null) => void;
   setPlanarSheetNodeId: (id: string | null) => void;
+  setVectorRebuildNodeId: (id: string | null) => void;
   addGallery: (item: Omit<GalleryItem, "id" | "time">) => void;
   toast: (msg: string, type?: Toast["type"]) => void;
   /** 记录一次报错：进报错中心 + 弹可点击的错误弹窗 */
@@ -212,6 +215,7 @@ export const useUi = create<UiState>((set) => ({
   mediaEdit: null,
   layerEditorNodeId: null,
   planarSheetNodeId: null,
+  vectorRebuildNodeId: null,
   upPop: [],
   popLock: false,
   searchOpen: false,
@@ -289,6 +293,8 @@ export const useUi = create<UiState>((set) => ({
   closeMediaEdit: () => set({ mediaEdit: null }),
   setLayerEditorNodeId: (id) => set({ layerEditorNodeId: id, mediaEdit: null }),
   setPlanarSheetNodeId: (id) => set({ planarSheetNodeId: id, mediaEdit: null }),
+  // 进入矢量重建同样结束图上编辑会话：面板只读节点已确认的主图，不混用未确认的编辑预览
+  setVectorRebuildNodeId: (id) => set({ vectorRebuildNodeId: id, mediaEdit: null }),
 
   addGallery: (item) =>
     set((s) => ({ gallery: [{ ...item, id: uid(), time: Date.now() }, ...s.gallery].slice(0, 200) })),

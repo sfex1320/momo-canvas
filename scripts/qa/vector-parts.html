@@ -1,0 +1,22 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8"><title>I2 部件识别 · 隔离验收</title></head><body><div id="root"></div>
+<script type="module">
+  // 只在隔离来源加载真实组件和假命令；不创建 Tauri 应用，不下载模型。
+  if (location.hostname !== '[::1]') throw Error('仅允许隔离验收来源');
+  import {createRoot} from 'react-dom/client';
+  import {createElement as h,useState} from 'react';
+  import {VectorPartsCard} from '../../src/modules/settings/VectorPartsCard';
+  import {VectorRebuildEditor} from '../../src/modules/canvas/VectorRebuildPanel';
+  import {useVectorParts} from '../../src/core/stores/vectorPartsStore';
+  import {useUi} from '../../src/core/stores/uiStore';
+  import '../../src/styles/theme.css';
+  import '../../src/styles/base.css';
+  import '../../src/modules/settings/settings.css';
+  import '../../src/modules/canvas/canvas.css';
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=256;
+  const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,256,256);ctx.fillStyle='#111';ctx.fillRect(80,50,100,160);
+  const source=canvas.toDataURL();
+  const fixture={draft:{schemaVersion:1,id:'i2-fixture',nodeId:'i2-node',boardId:'i2-board',source:{src:source,hash:'a'.repeat(64),width:256,height:256,revision:1},config:{engine:'structured-redraw',protectDetails:false,tolerance:1,lockedPalette:[]},execution:'idle',attachment:'draft',candidates:[],protectedRegions:[],selectedObjectIds:[],operationRevision:0}};
+  window.vectorPartQA={store:useVectorParts,ui:useUi,setStatus(state){window.__partsHost.state=state;useVectorParts.setState({status:{state,modelVersion:'locked-qa'},error:undefined});}};
+  function App(){const [mode,setMode]=useState('settings');window.vectorPartQA.setMode=setMode;return mode==='panel'?h(VectorRebuildEditor,{nodeId:'i2-node',fixture,onClose:()=>setMode('settings')}):h('main',{className:'set-page',style:{maxWidth:900,margin:'40px auto',padding:20}},h('div',{className:'set-page-h'},h('div',{className:'set-page-t'},'模型配置'),h('div',{className:'set-page-d'},'本地模型管理 · I2 隔离组件验收')),h(VectorPartsCard));}
+  createRoot(document.getElementById('root')).render(h(App));
+</script></body></html>

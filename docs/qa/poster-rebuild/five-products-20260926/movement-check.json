@@ -1,0 +1,99 @@
+[
+  {
+    "id": "26",
+    "associated": [
+      "ribbon",
+      "shadow"
+    ],
+    "links": {
+      "product": 1,
+      "ribbon": 1,
+      "shadow": 1
+    },
+    "deltaOutputPixels": {
+      "x": -92.16,
+      "y": -81.92
+    },
+    "allAssociatedMoved": true,
+    "backgroundAndTextStayed": true,
+    "note": "生产联动与合成测试；若背景/文字层夹带产品或效果，残留会原地留下，不能因此判整张通过"
+  },
+  {
+    "id": "27",
+    "associated": [
+      "flower",
+      "shadow"
+    ],
+    "links": {
+      "product": 1,
+      "flower": 1,
+      "shadow": 1
+    },
+    "deltaOutputPixels": {
+      "x": -92.16,
+      "y": -81.92
+    },
+    "allAssociatedMoved": true,
+    "backgroundAndTextStayed": true,
+    "note": "生产联动与合成测试；若背景/文字层夹带产品或效果，残留会原地留下，不能因此判整张通过"
+  },
+  {
+    "id": "28",
+    "associated": [
+      "glow",
+      "shadow"
+    ],
+    "links": {
+      "product": 1,
+      "glow": 1,
+      "shadow": 1
+    },
+    "deltaOutputPixels": {
+      "x": -92.16,
+      "y": -81.92
+    },
+    "allAssociatedMoved": true,
+    "backgroundAndTextStayed": true,
+    "note": "生产联动与合成测试；若背景/文字层夹带产品或效果，残留会原地留下，不能因此判整张通过"
+  },
+  {
+    "id": "29",
+    "associated": [
+      "flower",
+      "ribbon",
+      "shadow"
+    ],
+    "links": {
+      "product": 1,
+      "flower": 1,
+      "ribbon": 1,
+      "shadow": 1
+    },
+    "deltaOutputPixels": {
+      "x": -92.16,
+      "y": -81.92
+    },
+    "allAssociatedMoved": true,
+    "backgroundAndTextStayed": true,
+    "note": "生产联动与合成测试；若背景/文字层夹带产品或效果，残留会原地留下，不能因此判整张通过"
+  },
+  {
+    "id": "30",
+    "associated": [
+      "reflection",
+      "glow"
+    ],
+    "links": {
+      "product": 1,
+      "reflection": 1,
+      "glow": 1
+    },
+    "deltaOutputPixels": {
+      "x": -92.16,
+      "y": -81.92
+    },
+    "allAssociatedMoved": true,
+    "backgroundAndTextStayed": true,
+    "note": "生产联动与合成测试；若背景/文字层夹带产品或效果，残留会原地留下，不能因此判整张通过"
+  }
+]

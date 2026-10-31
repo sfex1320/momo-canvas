@@ -21,6 +21,7 @@ const ENGINE_HASH: &str = "d824b1e37599f882b396e73f1ee0bfd5d0529f700314c48311dcb
 const ENGINE_BYTES: u64 = 3968674;
 static TASKS: LazyLock<Mutex<HashMap<String, Arc<AtomicBool>>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
+static SHUTTING_DOWN: AtomicBool = AtomicBool::new(false);
 static CHILDREN: LazyLock<Mutex<HashMap<String, Arc<Mutex<std::process::Child>>>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 static REGISTRY: Mutex<()> = Mutex::new(());
@@ -173,25 +174,46 @@ fn probe_engine(path: &Path) -> bool {
         use std::os::windows::process::CommandExt;
         command.creation_flags(0x08000000);
     }
-    let Ok(mut child) = command.spawn() else {
+    probe_process(&CHILDREN, &SHUTTING_DOWN, Duration::from_secs(5), || command.spawn())
+}
+// 与转写共用退出登记门；内部ID含冒号，不与允许的外部转写task_id重合。
+fn probe_process(
+    children: &crate::owned_process_cleanup::Registry,
+    closing: &AtomicBool,
+    limit: Duration,
+    spawn: impl FnOnce() -> std::io::Result<std::process::Child>,
+) -> bool {
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let id = format!("asr-probe::{}", NEXT.fetch_add(1, Ordering::Relaxed));
+    let Ok(child) = crate::owned_process_cleanup::spawn_registered(children, closing, id.clone(), spawn) else {
         return false;
     };
-    let start = Instant::now();
+    let deadline = Instant::now() + limit;
     let ready = loop {
-        match child.try_wait() {
-            Ok(Some(exit)) => break exit.success(),
-            Err(_) => break false,
-            Ok(None) => {}
+        if closing.load(Ordering::Acquire) { break false; }
+        match child.try_lock() {
+            Ok(mut process) => match process.try_wait() {
+                Ok(Some(exit)) => break exit.success(),
+                Err(_) => break false,
+                Ok(None) => {},
+            },
+            Err(std::sync::TryLockError::Poisoned(_)) => break false,
+            Err(std::sync::TryLockError::WouldBlock) => {},
         }
-        if start.elapsed() > Duration::from_secs(5) {
-            break false;
-        }
-        std::thread::sleep(Duration::from_millis(30));
+        if Instant::now() >= deadline { break false; }
+        std::thread::sleep(Duration::from_millis(30).min(deadline.saturating_duration_since(Instant::now())));
     };
-    let _ = child.kill();
-    let _ = child.wait();
-    ready
+    let cleanup = crate::owned_process_cleanup::stop_child(&child, crate::owned_process_cleanup::CLEANUP_LIMIT);
+    if cleanup.complete() {
+        if let Ok(mut entries) = children.try_lock() {
+            if entries.get(&id).is_some_and(|entry| Arc::ptr_eq(entry, &child)) { entries.remove(&id); }
+        }
+    } else {
+        crate::runtime_log::record(&format!("ASR探针回收未确认 {cleanup:?}"));
+    }
+    ready && cleanup.complete() && !closing.load(Ordering::Acquire)
 }
+
 fn status(root: &Path) -> Result<Status, String> {
     fs::create_dir_all(root).map_err(|e| format!("无法创建本地 ASR 配置目录：{e}"))?;
     let mut registry = load(root)?;
@@ -274,6 +296,7 @@ struct Task {
 }
 impl Task {
     fn start(id: String) -> Result<Self, String> {
+        if SHUTTING_DOWN.load(Ordering::Acquire) { return Err("应用正在退出，未启动新的本地语音任务".into()); }
         if id.len() > 80
             || id.is_empty()
             || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
@@ -281,6 +304,7 @@ impl Task {
             return Err("无效的识别任务编号".into());
         }
         let mut tasks = TASKS.lock().map_err(|_| "任务锁不可用")?;
+        if tasks.get(&id).is_some_and(|flag| !flag.load(Ordering::Relaxed)) { return Err("同ID本地语音任务仍在执行".into()); }
         let cancelled = tasks
             .entry(id.clone())
             .or_insert_with(|| Arc::new(AtomicBool::new(false)))
@@ -288,7 +312,7 @@ impl Task {
         Ok(Self { id, cancelled })
     }
     fn check(&self) -> Result<(), String> {
-        if self.cancelled.load(Ordering::Relaxed) {
+        if SHUTTING_DOWN.load(Ordering::Acquire) || self.cancelled.load(Ordering::Relaxed) {
             Err("已取消本地语音任务".into())
         } else {
             Ok(())
@@ -303,20 +327,12 @@ impl Drop for Task {
     }
 }
 pub fn stop_all() {
-    if let Ok(tasks) = TASKS.lock() {
-        for flag in tasks.values() {
-            flag.store(true, Ordering::Relaxed);
-        }
-    }
-    // 应用退出不等异步任务轮询，立即回收本模块启动的子进程。
-    if let Ok(children) = CHILDREN.lock() {
-        for child in children.values() {
-            if let Ok(mut child) = child.lock() {
-                let _ = child.kill();
-                let _ = child.wait();
-            }
-        }
-    }
+    SHUTTING_DOWN.store(true, Ordering::Release);
+    if let Ok(tasks) = TASKS.try_lock() {
+        for flag in tasks.values() { flag.store(true, Ordering::Relaxed); }
+    } else { crate::runtime_log::record("本地识别退出：任务表忙，继续回收已登记子进程"); }
+    let report = crate::owned_process_cleanup::stop_registered(&CHILDREN, crate::owned_process_cleanup::CLEANUP_LIMIT);
+    crate::runtime_log::record(&format!("本地识别退出回收 {report:?}"));
 }
 #[tauri::command]
 pub fn local_asr_cancel(task_id: String) {
@@ -746,12 +762,7 @@ fn recognize(
         command.creation_flags(0x08000000);
     }
     task.check()?;
-    let child = Arc::new(Mutex::new(command.spawn().map_err(|e| {
-        format!("无法启动本地识别引擎，请检查 whisper-cli.exe 与 DLL：{e}")
-    })?));
-    if let Ok(mut children) = CHILDREN.lock() {
-        children.insert(task.id.clone(), child.clone());
-    }
+    let child = crate::owned_process_cleanup::spawn_registered(&CHILDREN, &SHUTTING_DOWN, task.id.clone(), || command.spawn())?;
     let start = Instant::now();
     let result = loop {
         if let Err(e) = task.check() {
@@ -781,14 +792,12 @@ fn recognize(
             Err(e) => break Err(format!("识别进程异常：{e}")),
         }
     };
-    if let Ok(mut child) = child.lock() {
-        let _ = child.kill();
-        let _ = child.wait();
-    }
-    if let Ok(mut children) = CHILDREN.lock() {
-        children.remove(&task.id);
-    }
+    let cleanup = crate::owned_process_cleanup::stop_child(&child, crate::owned_process_cleanup::CLEANUP_LIMIT);
+    if cleanup.complete() {
+        if let Ok(mut children) = CHILDREN.lock() { children.remove(&task.id); }
+    } else { crate::runtime_log::record(&format!("本地识别回收未确认 {cleanup:?}")); }
     task.check()?;
+    if !cleanup.complete() { return Err("本地识别子进程回收未确认，保留追踪，未采用识别结果".into()); }
     result
 }
 #[tauri::command]
@@ -920,6 +929,88 @@ mod tests {
         assert!(result.unwrap_err().contains("校验失败"));
         assert_eq!(fs::read(&path).unwrap(), b"keep existing model");
         assert!(!path.with_extension("part").exists());
+    }
+    // 只启动本测试的隐藏短命辅助进程，不调用模型或真实ASR安装。
+    #[cfg(windows)]
+    fn probe_fixture(script: &str) -> std::io::Result<std::process::Child> {
+        use std::os::windows::process::CommandExt;
+        Command::new("powershell.exe").args(["-NoProfile", "-NonInteractive", "-Command", script])
+            .creation_flags(0x08000000).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn()
+    }
+    #[cfg(windows)]
+    fn finish_probe_fixture(child: &Arc<Mutex<std::process::Child>>) {
+        let mut process = child.lock().unwrap(); let _ = process.kill(); let _ = process.wait();
+    }
+    #[test]
+    fn probe_closed_gate_does_not_spawn() {
+        let children = Mutex::new(HashMap::new()); let closing = AtomicBool::new(true); let called = AtomicBool::new(false);
+        let ready = probe_process(&children, &closing, Duration::from_millis(20), || {
+            called.store(true, Ordering::SeqCst); Err(std::io::Error::other("不应启动"))
+        });
+        assert!(!ready && !called.load(Ordering::SeqCst)); assert!(children.lock().unwrap().is_empty());
+    }
+    #[cfg(windows)]
+    #[test]
+    fn probe_requires_actual_success_and_reaps_only_self() {
+        let children = Mutex::new(HashMap::new()); let closing = AtomicBool::new(false);
+        let success = probe_process(&children, &closing, Duration::from_secs(3), || probe_fixture("exit 0"));
+        let failure = probe_process(&children, &closing, Duration::from_secs(3), || probe_fixture("exit 7"));
+        let absent = probe_process(&children, &closing, Duration::from_secs(3), || Err(std::io::Error::other("缺失")));
+        let empty = children.lock().unwrap().is_empty();
+        // 任何失败断言之前仍回收本fixture的登记进程。
+        for child in children.lock().unwrap().values() { finish_probe_fixture(child); }
+        assert!(success); assert!(!failure && !absent); assert!(empty);
+    }
+    #[cfg(windows)]
+    #[test]
+    fn probe_timeout_keeps_unconfirmed_child_tracked() {
+        let children = Arc::new(Mutex::new(HashMap::new())); let closing = Arc::new(AtomicBool::new(false));
+        let registry = children.clone(); let state = closing.clone();
+        let (finished, response) = std::sync::mpsc::channel();
+        let worker = std::thread::spawn(move || {
+            let ready = probe_process(&registry, &state, Duration::from_millis(50), || probe_fixture("Start-Sleep -Seconds 30"));
+            let _ = finished.send(ready);
+        });
+        let deadline = Instant::now() + Duration::from_secs(3);
+        let child = loop {
+            if let Some(child) = children.lock().unwrap().values().next().cloned() { break Some(child); }
+            if Instant::now() >= deadline { break None; } std::thread::sleep(Duration::from_millis(1));
+        };
+        let held = child.as_ref().map(|child| child.lock().unwrap());
+        let result = response.recv_timeout(Duration::from_secs(2));
+        let tracked = child.as_ref().is_some_and(|child| children.lock().unwrap().values().any(|entry| Arc::ptr_eq(entry, child)));
+        // 先释放阻塞条件并回收，测试失败也不能把worker永远留在join。
+        drop(held); closing.store(true, Ordering::Release);
+        for child in children.lock().unwrap().values() { finish_probe_fixture(child); }
+        if let Some(child) = child { finish_probe_fixture(&child); }
+        worker.join().unwrap();
+        assert!(matches!(result, Ok(false)) && tracked);
+    }
+    #[cfg(windows)]
+    #[test]
+    fn concurrent_probes_close_without_crossing_recognition_scope() {
+        let recognition = Arc::new(Mutex::new(probe_fixture("Start-Sleep -Seconds 30").unwrap()));
+        let outside = Arc::new(Mutex::new(probe_fixture("Start-Sleep -Seconds 30").unwrap()));
+        let children = Arc::new(Mutex::new(HashMap::from([("recognition".into(), recognition.clone())])));
+        let closing = Arc::new(AtomicBool::new(false)); let mut workers = Vec::new();
+        for _ in 0..2 {
+            let registry = children.clone(); let state = closing.clone();
+            workers.push(std::thread::spawn(move || probe_process(&registry, &state, Duration::from_secs(5), || probe_fixture("Start-Sleep -Seconds 30"))));
+        }
+        let deadline = Instant::now() + Duration::from_secs(3);
+        let registered = loop {
+            let entries = children.lock().unwrap();
+            if entries.len() == 3 { break entries.keys().filter(|id| id.starts_with("asr-probe::")).count() == 2; }
+            drop(entries); if Instant::now() >= deadline { break false; } std::thread::sleep(Duration::from_millis(2));
+        };
+        closing.store(true, Ordering::Release);
+        let results: Vec<_> = workers.into_iter().map(|worker| worker.join().unwrap()).collect();
+        let own_alive = recognition.lock().unwrap().try_wait().unwrap().is_none();
+        let outside_alive = outside.lock().unwrap().try_wait().unwrap().is_none();
+        let preserved = { let entries = children.lock().unwrap(); entries.len() == 1 && Arc::ptr_eq(entries.get("recognition").unwrap(), &recognition) };
+        for child in children.lock().unwrap().values() { finish_probe_fixture(child); }
+        finish_probe_fixture(&outside);
+        assert!(registered && results.iter().all(|ready| !ready)); assert!(own_alive && outside_alive && preserved);
     }
     #[test]
     #[ignore = "真实下载默认模型并在本机离线识别，显式运行"]

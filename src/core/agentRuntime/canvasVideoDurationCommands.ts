@@ -1,0 +1,13 @@
+import type {AgentRuntimeRun,AgentVideoDurationValue,AgentVideoDurationUpdateRecord} from '../types';
+import {validateAgentVideoDuration} from './videoDurationPolicy';
+export const AGENT_CANVAS_VIDEO_DURATION_UPDATE_SCHEMA={type:'object',additionalProperties:false,required:['runId','boardId','taskId','baseRevision','timing','reason'],properties:{runId:{type:'string',minLength:1,maxLength:128},boardId:{type:'string',minLength:1,maxLength:128},taskId:{type:'string',minLength:1,maxLength:128},baseRevision:{type:'integer',minimum:1},timing:{type:'object',additionalProperties:false,properties:{duration:{type:'string',pattern:'^[1-9]\\d{0,2}$',maxLength:3}}},reason:{type:'string',minLength:1,maxLength:1200},reversesId:{type:'string',minLength:1,maxLength:128}}} as const;
+type Request={runId:string;boardId:string;taskId:string;baseRevision:number;timing:AgentVideoDurationValue;reason:string;reversesId?:string};
+export function validateAgentCanvasVideoDurationUpdate(value:unknown):Request{
+ if(!value||typeof value!=='object'||Array.isArray(value)||![Object.prototype,null].includes(Object.getPrototypeOf(value)))throw Error('时长命令须为普通结构对象');const v=value as Record<string,unknown>;
+ if(Object.keys(v).some(k=>!Object.prototype.hasOwnProperty.call(AGENT_CANVAS_VIDEO_DURATION_UPDATE_SCHEMA.properties,k))||!Number.isSafeInteger(v.baseRevision)||Number(v.baseRevision)<1)throw Error('时长命令字段或原版本无效');
+ for(const k of ['runId','boardId','taskId','reason','reversesId']){if(k==='reversesId'&&v[k]===undefined)continue;const x=v[k];if(typeof x!=='string'||!x.trim()||x.length>(k==='reason'?1200:128)||/[\u0000-\u001f]/u.test(x)||/^data:/iu.test(x))throw Error('时长命令标识或原因无效');}validateAgentVideoDuration(v.timing);return structuredClone(v) as unknown as Request;
+}
+/** 仅复用原Runtime预览和明确采用，不创建执行器或模型调用。 */
+export function createAgentCanvasVideoDurationCommands(p:{getRun:(id:string)=>AgentRuntimeRun;previewOriginal:(id:string,taskId:string,value:AgentVideoDurationValue,reason:string,signal:AbortSignal,reversesId?:string)=>Promise<AgentVideoDurationUpdateRecord>;applyOriginal:(record:AgentVideoDurationUpdateRecord,signal?:AbortSignal)=>Promise<unknown>}){
+ return {async preview(value:unknown,signal:AbortSignal){const v=validateAgentCanvasVideoDurationUpdate(value),check=()=>{const r=p.getRun(v.runId);if(r.boardId!==v.boardId||r.revision!==v.baseRevision||!r.tasks.some(t=>t.id===v.taskId))throw Error('原时长任务版本或归属已变化');};signal.throwIfAborted();check();const record=await p.previewOriginal(v.runId,v.taskId,v.timing,v.reason,signal,v.reversesId);check();signal.throwIfAborted();return record;},apply:(record:AgentVideoDurationUpdateRecord,signal?:AbortSignal)=>{signal?.throwIfAborted();return p.applyOriginal(record,signal);}};
+}

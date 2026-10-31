@@ -1,0 +1,36 @@
+import type { AgentRuntimeRun } from '../types';
+type Row = { key: string; role: 'chat' | 'image' | 'video' };
+type Preferences = { modelId?: string | null; imageModelId?: string | null; videoModelId?: string | null };
+/** 只投影本轮观测目录；不更改注册表、默认值、选模结果或调用/费用权限。 */
+export function scopeAgentGoalModelRegistry<T extends Row>(registry: ReadonlyArray<T>, run: Pick<AgentRuntimeRun, 'tasks' | 'goalSupervisor'>, preferences: Preferences, prohibited: ReadonlySet<string>) {
+  const frozenModels: Row[] = [], pinned = new Set<string>(), pair = (role: Row['role'], key: string) => `${role}\0${key}`;
+  const keep = (role: Row['role'], key: string) => {
+    if (!registry.some(row => row.role === role && row.key === key)) throw Error('总控或已冻结任务模型目录已失效，未隐藏旧模型或选择备用服务');
+    if (!pinned.has(pair(role, key))) { pinned.add(pair(role, key)); frozenModels.push({ role, key }); }
+  };
+  const goal = run.goalSupervisor;
+  if (!goal?.enabled || typeof goal.modelKey !== 'string' || !goal.modelKey) throw Error('原持久目标模型身份缺失');
+  keep('chat', goal.modelKey);
+  for (const task of run.tasks) {
+    const key = task.data.modelId; if (key === undefined || key === null || key === '') continue;
+    if (typeof key !== 'string') throw Error('已冻结任务模型身份无效');
+    const role = task.kind === 'llmText' ? 'chat' : task.kind === 'imageGen' ? 'image' : task.kind === 'videoGen' ? 'video' : undefined;
+    if (role) keep(role, key);
+    else {
+      const existing = registry.filter(row => row.key === key); if (!existing.length) throw Error('已冻结任务模型目录已失效');
+      for (const row of existing) keep(row.role, key);
+    }
+  }
+  const futureCandidates: Record<Row['role'], string[]> = { chat: [], image: [], video: [] };
+  for (const role of ['chat', 'image', 'video'] as const) {
+    // 与原目标范围门相同：禁用的新媒体角色不广告；旧冻结行仍保留供核对。
+    if (role !== 'chat' && prohibited.has(role)) continue;
+    const preferred = role === 'chat' ? preferences.modelId : role === 'image' ? preferences.imageModelId : preferences.videoModelId;
+    if (preferred !== undefined && preferred !== null && typeof preferred !== 'string') throw Error('助手该角色的显式选模无效，未回退全部目录');
+    if (preferred && !registry.some(row => row.role === role && row.key === preferred)) throw Error('助手该角色指定模型已失效，禁止静默切换供应商');
+    futureCandidates[role] = registry.filter(row => row.role === role && (!preferred || row.key === preferred)).map(row => row.key);
+  }
+  return { registry: registry.filter(row => pinned.has(pair(row.role, row.key)) || futureCandidates[row.role].includes(row.key)),
+    modelSelectionScope: { futureCandidates, frozenModels,
+      references: 'futureCandidates是本轮未来任务的选模交集；frozenModels只供原总控与已有任务核对，禁止角色不开放新生成。注册表、选路、权限和预算均不变。' } };
+}

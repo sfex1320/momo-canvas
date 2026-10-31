@@ -1,0 +1,10 @@
+.error-feedback{display:grid;justify-items:center;align-content:center;gap:10px;min-width:0;text-align:center}
+.error-feedback-message{margin:0;padding:14px 28px;min-width:0;width:100%;border-radius:var(--r-full);border:1px solid var(--border);background:var(--panel-solid);color:var(--danger);font-size:13px;font-weight:400;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;max-height:40vh;overflow-y:auto}
+.error-feedback-message[role=status]{color:var(--text-2)}
+.error-feedback .error-feedback-close{min-width:88px;width:auto;justify-self:center;border-radius:var(--r-full);justify-content:center}
+.error-dialog-overlay{position:fixed;inset:0;z-index:1600;display:grid;place-items:center;padding:24px;background:color-mix(in srgb,var(--bg-canvas) 70%,transparent)}
+.error-dialog{width:min(640px,100%);min-width:0}
+:is(.mnode,.mnode.media) .mnode-err.error-feedback{position:absolute;top:50%;left:50%;right:auto;transform:translate(-50%,-50%);width:calc(100% - 24px);margin:0;padding:0;border:0;border-radius:0;max-height:none;overflow:visible;background:transparent;z-index:10}
+.mnode-err .error-feedback-message{font-size:12px;padding:12px 22px;max-height:180px;box-shadow:var(--node-shadow)}
+.error-feedback.dialog-error{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:min(620px,calc(100vw - 48px));z-index:1602}
+

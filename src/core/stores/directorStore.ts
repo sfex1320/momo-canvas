@@ -13,6 +13,7 @@ import { uid } from "../utils";
 import { migrateDirectorProjects, DIRECTOR_SCHEMA_VERSION } from "../directorMigration";
 import { DEFAULT_UI_STATE } from "../directorContext";
 import type { DirectorProject } from "../types";
+import { directorProjectSignature, directorAssetSignature } from "../directorDeliveryInputs";
 
 type PersistShape = {
   projects: DirectorProject[];
@@ -50,6 +51,65 @@ type DirectorState = {
 
 let saveSeq = 0;
 let initOnce: Promise<void> | null = null;
+let saveChain: Promise<void> = Promise.resolve();
+
+/** 同一撤销核对供新失效和已落盘旧残留复用；只撤销当前URL唯一对应且有资产签名的stale成片。 */
+async function revokeDirectorOutput(project: DirectorProject, deliveryId?: string): Promise<void> {
+  const [{ useBoard }, { useAssets }] = await Promise.all([import("./boardStore"), import("./assetStore")]);
+  const live = useDirector.getState().getById(project.id);
+  if (!live || live.boardId !== project.boardId || live.nodeId !== project.nodeId || live.exportAssetId) return;
+  const b = useBoard.getState(), nodes = b.activeId === project.boardId ? b.nodes : b.boards[project.boardId]?.nodes;
+  const node = nodes?.find(n => n.id === project.nodeId && n.type === "director" && n.data.projectId === project.id);
+  if (!node?.data.outputUrl) return;
+  const assets = useAssets.getState(), items = [...assets.items, ...assets.trash];
+  const matches = live.deliveries?.filter(d => {
+    if (d.status !== "stale" || !d.outputAssetSignature) return false;
+    const sources = items.filter(a => a.id === d.assetId);
+    return sources.length === 1 && sources[0].kind === "video" && sources[0].path === node.data.outputUrl
+      && directorAssetSignature([d.assetId], sources) === d.outputAssetSignature;
+  }) ?? [];
+  if (matches.length !== 1 || deliveryId && matches[0].id !== deliveryId) return;
+  // 原updateData按nodeId定位；跨板ID歧义时不冒认当前板或其他板的节点。
+  const locations = [b.activeId, ...Object.keys(b.boards).filter(id => id !== b.activeId)]
+    .filter(id => (id === b.activeId ? b.nodes : b.boards[id]?.nodes)?.some(n => n.id === project.nodeId));
+  if (locations.length !== 1 || locations[0] !== project.boardId) return;
+  b.updateData(project.nodeId, { outputUrl: undefined }, { result: true });
+}
+
+/** 冷恢复旧缺口只核现场，不回填旧凭证、不改Take/媒体/交付历史。 */
+export async function reconcileDirectorOutput(projectId: string): Promise<void> {
+  const project = useDirector.getState().getById(projectId);
+  if (!project || project.exportAssetId) return;
+  await revokeDirectorOutput(project);
+}
+
+/** 原采用/裁切/音轨/字幕等所有现有入口共享失效逻辑，候选与界面状态不影响当前成片。 */
+function invalidateChangedDelivery(project: DirectorProject, previous?: DirectorProject): DirectorProject {
+  const current = project.deliveries?.find(d => d.status === "current" && d.assetId === project.exportAssetId);
+  const prior = previous?.deliveries?.find(d => d.status === "current" && d.assetId === previous.exportAssetId);
+  const changed = current && current.projectSignature !== directorProjectSignature(project);
+  // 原Bridge已明确撤销export并把旧交付标stale，仍须撤销原画布成片指针。
+  const revoked = prior && !project.exportAssetId && previous?.id === project.id && previous.nodeId === project.nodeId && previous.boardId === project.boardId
+    && project.deliveries?.some(d => d.id === prior.id && d.assetId === prior.assetId && d.status === "stale");
+  const withdrawn = changed ? current : revoked ? prior : undefined;
+  if (!withdrawn) return project;
+  void revokeDirectorOutput(project, withdrawn.id);
+  return changed ? { ...project, exportAssetId: undefined, deliveries: project.deliveries?.map(d => d.id === withdrawn.id ? { ...d, status: "stale" } : d) } : project;
+}
+
+function saveSnapshot(state: { projects: DirectorProject[]; archived: DirectorProject[]; mediaTool?: { ffmpegPath?: string; ffprobePath?: string } }) {
+  const data = { projects: state.projects, archived: state.archived, mediaTool: state.mediaTool, schemaVersion: DIRECTOR_SCHEMA_VERSION };
+  const pending = saveChain.catch(() => {}).then(() => saveJSON("director-projects.json", "v1", data, { throwOnError: true }));
+  saveChain = pending;
+  return pending;
+}
+
+/** 跨账本绑定前必须等原导演项目真正保存；失败交由调用方保留待审。 */
+export async function flushDirectorProjects(): Promise<void> {
+  await useDirector.getState().init();
+  ++saveSeq;
+  await saveSnapshot(useDirector.getState());
+}
 
 function persist(state: { projects: DirectorProject[]; archived: DirectorProject[]; mediaTool?: { ffmpegPath?: string; ffprobePath?: string } }) {
   const mySeq = ++saveSeq;
@@ -63,7 +123,7 @@ function persist(state: { projects: DirectorProject[]; archived: DirectorProject
   // 用 setTimeout(0) 让出微任务，等同步代码里可能触发的后续 persist 都 ++saveSeq 后再检查。
   setTimeout(() => {
     if (mySeq !== saveSeq) return; // 已有更新的保存发起，丢弃这一份
-    void saveJSON("director-projects.json", "v1", data);
+    void saveSnapshot(data).catch(e => console.warn("[导演台] 保存失败", e));
   }, 0);
 }
 
@@ -152,7 +212,7 @@ export const useDirector = create<DirectorState>((set, get) => ({
 
   updateProject: (id, patch) => {
     const s = get();
-    const projects = s.projects.map((p) => (p.id === id ? { ...p, ...patch, updatedAt: Date.now() } : p));
+    const projects = s.projects.map((p) => (p.id === id ? invalidateChangedDelivery({ ...p, ...patch, updatedAt: Date.now() }, p) : p));
     set({ projects });
     persist(get());
   },
@@ -162,14 +222,14 @@ export const useDirector = create<DirectorState>((set, get) => ({
     const projects = s.projects.map((p) =>
       p.id !== projectId
         ? p
-        : {
+        : invalidateChangedDelivery({
             ...p,
             updatedAt: Date.now(),
             scenes: p.scenes.map((sc) => ({
               ...sc,
               segments: sc.segments.map((seg) => (seg.id === segmentId ? { ...seg, ...patch } : seg)),
             })),
-          },
+          }, p),
     );
     set({ projects });
     persist(get());

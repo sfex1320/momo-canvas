@@ -1,0 +1,5 @@
+{
+  "checks": [],
+  "errors": [],
+  "error": "AssertionError [ERR_ASSERTION]: 弹窗打开后图片到达会重新读取原图\n\n0 !== 1\n"
+}

@@ -18,6 +18,7 @@ function context(p:DirectorProject,s:DirectorSegment){return JSON.stringify([s.d
 async function refsFor(p:DirectorProject,s:DirectorSegment){const expected=effectiveSlots(p,s).reduce((n,x)=>n+x.assetIds.length,0);const m=await resolveSlotMedia(p,s);if(expected!==(m?.images.orderedAll.length??0)+(m?.videos.length??0)+(m?.audios.length??0))throw Error("参考素材缺失或无法读取，请先修复素材槽");return{counts:{Picture:m?.images.orderedAll.length??0,Video:m?.videos.length??0,Audio:m?.audios.length??0},note:m?.images.entries.map((e,i)=>`<Picture ${i+1}>: ${e.slot.label??e.slot.semantic}`).join("\n")??""};}
 const jobs=new Set<string>();
 export async function draftEnglishH3(pid:string,sid:string,signal:AbortSignal){
+  if(current(pid,sid).seg.shots.some(sh=>sh.biblePins))throw Error('本镜已钉资料版本；首批H3排版旁路不支持，保留旧稿且未调用模型');
   const key=`${pid}:${sid}`;if(jobs.has(key))throw Error("该片段正在排版翻译");jobs.add(key);
   try{
     const {project,seg}=current(pid,sid),input=seg.h3Authoring;
@@ -38,6 +39,7 @@ export async function draftEnglishH3(pid:string,sid:string,signal:AbortSignal){
 }
 export async function adoptEnglishH3(pid:string,sid:string){
   const {project,seg}=current(pid,sid),a=seg.h3Authoring;
+  if(seg.shots.some(sh=>sh.biblePins))throw Error('本镜已钉资料版本；不能采用未绑定实际pin输入的H3稿');
   if(!a?.enDraft||!a.reviewDraft)throw Error("先生成中英文待审稿");
   if(isExecutionLocked(seg)||seg.locks?.reviewZh)throw Error("请先解锁英文执行稿与中文审阅稿");
   if(context(project,seg)!==a.context||(seg.promptOverride??"")!==a.baseEn)throw Error("文案、素材或执行稿已变化，请重新排版翻译");

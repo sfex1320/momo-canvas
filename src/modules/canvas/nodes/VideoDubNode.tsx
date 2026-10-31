@@ -72,7 +72,7 @@ export const VideoDubNode = memo(function VideoDubNode({ id, data, selected }: N
             {d.progress}
           </div>
         ) : null}
-        {d.resultUrl && !running ? <VideoThumb className="img-main" src={d.resultUrl} /> : null}
+        {d.resultUrl && !running ? <VideoThumb className="img-main" previewOnClick={false} src={d.resultUrl} /> : null}
       </div>
       <PortIn />
       <PortOut kind="video" />

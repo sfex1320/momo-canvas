@@ -1,0 +1,22 @@
+// 以本轮真实规划回执复现首节点内容丢失；无模型请求。
+import fs from 'node:fs/promises';
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {pathToFileURL} from 'node:url';
+import path from 'node:path';
+const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
+const out=path.resolve(process.argv[2]);await fs.mkdir(out,{recursive:true});
+const source=await fs.readFile('src/core/agentRuntime/runtime.ts','utf8');
+const start=source.indexOf('if (t.id === goalPromptId)'),end=source.indexOf('\n      else if',start);assert(start>0&&end>start);
+const branch=source.slice(start,end),fixture=JSON.parse(await fs.readFile('work/agent-runs/20261025-authorized-real-acceptance/p0/actual-result.json','utf8'));
+const r=fixture.runs[0],planned=JSON.parse(r.planningReceipts.find(x=>x.status==='accepted').responseText).tasks.find(t=>t.kind==='prompt');
+const code=`import * as plan from './src/core/agentRuntime/plan';const composeAgentGoalPrompt=plan.composeAgentGoalPrompt;export function apply(goalText,original){const t={id:'first'},goalPromptId='first',data={text:original},safeAgentText=(x,max=12000)=>x.slice(0,max);${branch};return data.text;}export {plan};`;
+const compiled=await build({stdin:{contents:code,resolveDir:process.cwd()},bundle:true,format:'esm',platform:'node',write:false});
+const file=path.join(out,'actual-consumer.mjs');await fs.writeFile(file,compiled.outputFiles[0].contents,{flag:'wx'});const api=await import(pathToFileURL(file));
+const actual=api.apply(r.goal,planned.data.text);
+assert(actual.startsWith(r.goal),'原始需求必须完整优先保留');
+assert(actual.includes(planned.data.text),'模型已返回的完整三镜正文被首prompt覆盖');
+assert.equal(api.apply(r.goal,r.goal),r.goal,'相同原文不得重复拼接');
+assert.throws(()=>api.apply('原'.repeat(11999),'完整模型正文'),/12000|过长|超过/,'不得静默截断正文');
+await fs.writeFile(path.join(out,'result.json'),JSON.stringify({status:'PASS',checks:4,sourceRun:r.id,newModelCalls:0})+'\n',{flag:'wx'});
+console.log('PASS 4：实际首节点消费路径保留原目标与真实规划全文、无重复、不截断');

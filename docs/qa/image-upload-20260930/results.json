@@ -1,0 +1,96 @@
+{
+  "checks": [
+    {
+      "name": "旧配置迁移为600秒且压缩关闭",
+      "passed": true
+    },
+    {
+      "name": "导入异常值归一化",
+      "passed": true
+    },
+    {
+      "name": "关闭压缩原字节保留",
+      "passed": true
+    },
+    {
+      "name": "全零限制原字节保留",
+      "passed": true
+    },
+    {
+      "name": "已达标不重编码",
+      "passed": true
+    },
+    {
+      "name": "第1张同时符合体积像素最长边",
+      "passed": true
+    },
+    {
+      "name": "第1张保持比例",
+      "passed": true
+    },
+    {
+      "name": "第2张同时符合体积像素最长边",
+      "passed": true
+    },
+    {
+      "name": "第2张保持比例",
+      "passed": true
+    },
+    {
+      "name": "透明图保持PNG",
+      "passed": true
+    },
+    {
+      "name": "透明背景Alpha保持0",
+      "passed": true
+    },
+    {
+      "name": "原图蒙版尺寸完全一致且均满足体积限制",
+      "passed": true
+    },
+    {
+      "name": "拒绝错位蒙版",
+      "passed": true
+    },
+    {
+      "name": "取消不继续压缩",
+      "passed": true
+    },
+    {
+      "name": "自动输出尺寸取压缩前原图",
+      "passed": true
+    },
+    {
+      "name": "真实HTTP收到设置的240秒时限",
+      "passed": true
+    },
+    {
+      "name": "预设提交透传独立时限",
+      "passed": true
+    },
+    {
+      "name": "真实本机超时可区分且密钥脱敏",
+      "passed": true
+    },
+    {
+      "name": "主动停止不误报超时",
+      "passed": true
+    }
+  ],
+  "outputs": [
+    {
+      "mime": "data:image/jpeg",
+      "bytes": 68316
+    },
+    {
+      "mime": "data:image/png",
+      "bytes": 49995
+    }
+  ],
+  "settingsPersisted": true,
+  "adapters": [
+    "openai",
+    "gemini"
+  ],
+  "errors": []
+}

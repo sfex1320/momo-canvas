@@ -1,0 +1,13 @@
+[package]
+name="native-bright-island-band-generator"
+version="0.0.0"
+edition="2024"
+publish=false
+[workspace]
+exclude=["vendor/width","vendor/ridge"]
+[dependencies]
+ridge={package="native-local-ridge-proposals",path="vendor/ridge"}
+width={package="native-finite-band-width",path="vendor/width"}
+serde={version="=1.0.228",features=["derive"]}
+serde_json={version="=1.0.150",features=["float_roundtrip"]}
+sha2="=0.10.9"

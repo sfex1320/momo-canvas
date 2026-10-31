@@ -660,3 +660,58 @@
   font-family: var(--font-mono);
   line-height: 1.5;
 }
+/* 目录浏览：搜索置前、单组展开，操作收在行尾。 */
+.cfs-panel { width: min(1120px, calc(100vw - 40px)); height: min(820px, calc(100vh - 40px)); }
+.cfs-head { flex-wrap: wrap; }
+.cfs-head-acts { flex-wrap: wrap; }
+.cfs-guide { margin: 10px 18px 0; font-size: 11.5px; color: var(--text-3); line-height: 1.6; }
+.cfs-sources { max-height: 190px; overflow: auto; flex: none; }
+.cfs-source { background: var(--input-bg); }
+.cfs-source-main { flex-wrap: wrap; gap: 8px; }
+.cfs-source-main .cfs-path { flex: 1; min-width: 120px; }
+.cfs-source-edit label:not(.cfs-switch) { align-items: flex-start; }
+.cfs-ignore-row .textarea { flex: 1; min-width: 0; }
+.cfs-list-bar { flex-wrap: wrap; gap: 8px; }
+.cfs-search { flex: 1 1 300px; min-width: 0; }
+.cfs-search .input { width: 100%; min-width: 0; }
+.cfs-result-count { font-size: 11.5px; color: var(--text-3); padding: 0 2px 8px; }
+.cfs-view-toggle { display: flex; padding: 3px; gap: 3px; border-radius: 9px; background: var(--input-bg); }
+.cfs-view-toggle button { display: flex; align-items: center; gap: 5px; padding: 5px 9px; border-radius: 7px; color: var(--text-2); font-size: 12.5px; }
+.cfs-view-toggle button[aria-pressed="true"] { color: var(--accent); background: var(--panel); box-shadow: 0 1px 3px var(--border); }
+.cfs-folder-group { border-bottom: 1px solid var(--border); }
+.cfs-folder-head { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 14px; text-align: left; color: var(--text-2); }
+.cfs-folder-head:hover, .cfs-folder-head[aria-expanded="true"] { background: var(--hover); }
+.cfs-folder-head > span:first-of-type { display: grid; min-width: 0; flex: 1; gap: 3px; }
+.cfs-folder-head b { font-size: 13px; font-weight: 600; overflow-wrap: anywhere; color: var(--text-1); }
+.cfs-folder-head small { font-size: 11.5px; color: var(--text-3); }
+.cfs-folder-head em { font-size: 11.5px; font-style: normal; color: var(--text-3); }
+.cfs-folder-body { border-top: 1px solid var(--border); background: var(--panel); padding: 0 8px; }
+.cfs-row { gap: 10px; min-height: 62px; background: var(--panel); }
+.cfs-row > svg { flex: none; color: var(--text-3); }
+.cfs-row .cfs-acts { gap: 5px; flex-wrap: wrap; justify-content: flex-end; }
+.cfs-row-more { font-size: 12px; }
+.cfs-row-more > summary { padding: 5px 9px; cursor: pointer; border-radius: 7px; list-style: none; font-weight: 700; }
+.cfs-row-more[open] { flex-basis: 100%; }
+.cfs-row-menu { display: flex; flex-wrap: wrap; gap: 5px; max-width: 310px; padding: 6px; border-radius: 8px; background: var(--input-bg); }
+.cfs-row-menu button { display: flex; align-items: center; gap: 5px; padding: 5px; color: var(--text-2); font-size: 11.5px; }
+.cfs-events { display: flex; gap: 12px; align-items: start; }
+.cfs-events > details { flex: 1; min-width: 0; }
+.cfs-events summary { cursor: pointer; font-size: 12.5px; color: var(--text-2); }
+.cfs-event > span { overflow-wrap: anywhere; }
+.cfs-diff p { font-size: 12px; overflow-wrap: anywhere; }
+.cfs-candidate { width: 100%; overflow-wrap: anywhere; text-align: left; color: var(--text-2); }
+@media (max-width: 700px) {
+ .cfs-panel { width: calc(100vw - 16px); height: calc(100vh - 16px); }
+ .cfs-head { padding: 12px; } .cfs-head-acts { margin-left: 0; }
+ .cfs-sources, .cfs-list { padding-left: 10px; padding-right: 10px; }
+ .cfs-row { flex-wrap: wrap; } .cfs-row-main { flex-basis: 65%; }
+ .cfs-row .cfs-acts { width: 100%; } .cfs-events { flex-wrap: wrap; }
+}
+
+/* 更多操作悬浮在列表上，不再撑开工作流行。 */
+.cfs-more-trigger { font-size:18px; letter-spacing:2px; }
+.cfs-action-menu { width:210px; max-width:calc(100vw - 24px); padding:6px; }
+.cfs-action-menu > div { display:grid; gap:2px; }
+.cfs-action-menu button { display:flex; align-items:center; gap:9px; border:0; background:transparent; padding:10px; border-radius:var(--r-sm); text-align:left; color:var(--text-2); font-size:13px; cursor:pointer; }
+.cfs-action-menu button:hover:not(:disabled) { background:var(--hover); color:var(--text-1); }
+.cfs-action-menu button:disabled { opacity:.45; cursor:default; }

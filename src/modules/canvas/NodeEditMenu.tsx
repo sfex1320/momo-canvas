@@ -14,8 +14,9 @@ import { collectUpstreamParts } from "../../core/runner";
 import { imageDims } from "../../core/imageInfo";
 import { PopLayer, PopSelect } from "../../ui/PopSelect";
 import { NumInput } from "../../ui/kit";
+import {SemanticCutoutCard} from './SemanticCutoutCard';
 import {
-  IcPoster, IcToolbox, IcRefresh, IcArrowL, IcBox, IcBrush, IcCheck, IcChevronD, IcClose, IcCrop, IcDub, IcEnhance, IcExpand, IcGrid, IcIdCard, IcImage, IcLayers, IcLoading, IcOrbit, IcPerson, IcPose, IcResize, IcScan, IcTag, IcText, IcTimer, IcTrash, IcUndo, IcUpscale, IcVector, IcWand,
+  IcScissors, IcPoster, IcToolbox, IcRefresh, IcArrowL, IcBox, IcBrush, IcCheck, IcChevronD, IcClose, IcCrop, IcDub, IcEnhance, IcExpand, IcGrid, IcIdCard, IcImage, IcLayers, IcLoading, IcOrbit, IcPerson, IcPose, IcResize, IcScan, IcTag, IcText, IcTimer, IcTrash, IcUndo, IcUpscale, IcVector, IcWand,
 } from "../../ui/icons";
 import type { EditChannel, ImageData, NodeKind, OutpaintPads, ResizeParams } from "../../core/types";
 
@@ -28,7 +29,10 @@ export function NodeEditMenu({ id }: { id: string }) {
     return n ? outPortType(n.type as NodeKind, n.data as Record<string, unknown>) : null;
   });
   const hasImage = useBoard((s) => !!nodeMainImage(s.nodes.find((n) => n.id === id)));
+  const isComposite = useBoard((s) => s.nodes.find(n => n.id === id)?.type === "sceneComposite");
 
+  // 合成输出由可编辑几何决定；通用原位重绘会破坏图层与结果的一致性。
+  if (isComposite) return null;
   if (me?.mode === "crop") return <CropBar id={id} />;
   if (me?.mode === "gridsplit") return <GridSplitBar id={id} />;
   if (me?.mode === "inpaint") return <InpaintBar id={id} />;
@@ -60,7 +64,7 @@ function VideoDubButton({ id }: { id: string }) {
 
 /* ================= 图片：编辑菜单 + 参数卡 ================= */
 
-type View = "menu" | "quality" | "enhance" | "outpaint" | "resize" | "gridAI" | "elemRedraw" | "elemText";
+type View = "menu" | "quality" | "enhance" | "outpaint" | "resize" | "gridAI" | "elemRedraw" | "elemText" | "cutout";
 
 function EditMenuButton({ id }: { id: string }) {
   const [open, setOpen] = useState(false);
@@ -86,9 +90,10 @@ function EditMenuButton({ id }: { id: string }) {
             <div className="ne-tools">
               <div className="ne-section-label">创作</div>
               <div className="ne-menu2">
-                <EditTool label="元素" desc="识别、拆解与高清重绘" icon={<IcLayers />} onClick={() => { close(); useUi.getState().setLayerEditorNodeId(id); }} />
+                <EditTool label="元素" desc="拆层、局部补齐、OCR 与分层输出" icon={<IcLayers />} onClick={() => { close(); useUi.getState().setLayerEditorNodeId(id); }} />
                 <EditTool label="高清" desc="本地放大或模型重绘" icon={<IcEnhance />} onClick={() => setView("quality")} />
                 <EditTool label="局部重绘" desc="涂选区域，修改画面" icon={<IcBrush />} onClick={() => { close(); openMediaEdit(id, "inpaint"); }} />
+                <EditTool label="抠图" desc="输入人物、物品等关键词，保留透明主体" icon={<IcScissors />} onClick={() => setView('cutout')} />
                 <EditTool label="创意模板" desc="分镜、机位与设定图" icon={<IcPoster />} onClick={() => setView("gridAI")} />
                 {elemMeta && <EditTool label="重绘元素" desc="重画当前透明图层" icon={<IcRefresh />} onClick={() => setView("elemRedraw")} />}
                 {elemMeta?.role === "text" && elemMeta.text && <EditTool label="改字" desc="模型重绘字形，保留风格" icon={<IcText />} onClick={() => setView("elemText")} />}
@@ -104,12 +109,12 @@ function EditMenuButton({ id }: { id: string }) {
                 <summary><IcToolbox size={14} /> 更多工具 <IcChevronD size={12} /></summary>
                 <div className="ne-menu2">
                   <EditTool label="尺寸" desc="调整像素，不增加细节" icon={<IcResize />} onClick={() => setView("resize")} />
-                  <EditTool label="矢量" desc="描摹轮廓，清理色块" icon={<IcVector />} onClick={() => { close(); useBoard.getState().spawnEdit(id, "vectorize"); }} />
+                  <EditTool label="矢量重建" desc="几何重建实验候选，可导出 SVG" icon={<IcVector />} onClick={() => { close(); useUi.getState().setVectorRebuildNodeId(id); }} />
                   <EditTool label="平面稿" desc="立体转平面 · 实验功能" icon={<IcBox />} onClick={() => { close(); useUi.getState().setPlanarSheetNodeId(id); }} />
                 </div>
               </details>
             </div>
-          ) : view === "quality" ? (
+          ) : view === 'cutout' ? <SemanticCutoutCard id={id} onBack={()=>setView('menu')} onDone={close}/> : view === "quality" ? (
             <><CardHead title="高清" onBack={() => setView("menu")} /><div className="ne-quality">
               <EditTool label="本地放大" desc="超分模型放大，生成新节点" icon={<IcUpscale />} onClick={() => { close(); useBoard.getState().spawnEdit(id, "enhanceLocal"); }} />
               <EditTool label="模型重绘" desc="绘图模型补细节，可能改变外观" icon={<IcEnhance />} onClick={() => setView("enhance")} />

@@ -1,0 +1,74 @@
+{
+  "id": "40",
+  "name": "蓝色精华与花饰投影",
+  "scene": "一只无字深蓝色半透明玻璃滴管精华瓶，银色瓶颈和黑色滴管头，细粉色丝带和一朵白色五瓣小花固定在瓶颈，作为瓶子包装整体。浅灰蓝台面，后方柔和暖金色光晕，瓶底向右投下灰色阴影。细节清晰，只有一只瓶子。",
+  "copy": [
+    "凝光焕采",
+    "清润精华",
+    "30mL / ¥199"
+  ],
+  "width": 1536,
+  "height": 2048,
+  "seed": 202609263604,
+  "vision": "k3（MiniMax-M3 独立对照）",
+  "generation": "本地 Qwen Image 2.1",
+  "completion": "本地 Qwen Image 2.1",
+  "segmentation": "SAM 2.1 CPU + GrabCut",
+  "layers": [
+    {
+      "id": "bottle_subject",
+      "name": "蓝色滴管瓶主体",
+      "role": "subject",
+      "zIndex": 3,
+      "file": "layer-0.png",
+      "completion": "complete-0.png",
+      "adopted": true
+    },
+    {
+      "id": "original-text-1",
+      "name": "原文字 · 凝光焕采",
+      "role": "text",
+      "zIndex": 5,
+      "file": "layer-1.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-2",
+      "name": "原文字 · 30ml/￥199",
+      "role": "text",
+      "zIndex": 5,
+      "file": "layer-2.png",
+      "adopted": false
+    },
+    {
+      "id": "bottle_shadow",
+      "name": "瓶身投影",
+      "role": "decoration",
+      "zIndex": 2,
+      "effect": "shadow",
+      "productId": "bottle_subject",
+      "file": "layer-3.png",
+      "adopted": false
+    },
+    {
+      "id": "background",
+      "name": "背景",
+      "role": "background",
+      "zIndex": 0,
+      "file": "layer-4.png",
+      "adopted": false
+    }
+  ],
+  "textLayers": 2,
+  "psdReopened": true,
+  "visualPass": null,
+  "notes": [
+    "文字经过校对；原像素字与替代字体原生字分别交付",
+    "效果为估计，透明材质为候选，不代表自动质量达标"
+  ],
+  "audit": [
+    "瓶盖、丝带、小花随瓶整体；外溢色块已修正",
+    "重画瓶子的背景候选已拒绝，移动后没有第二只瓶子"
+  ],
+  "visualStatus": "经人工校对和候选择优，供逐层审阅"
+}

@@ -1,0 +1,1371 @@
+{
+  "samples": 20,
+  "reusedQwenSources": true,
+  "candidateExports": 20,
+  "photoshopRoundtrips": 20,
+  "nativeTextLayers": 78,
+  "manualCalibrationCases": 9,
+  "manualRepairCases": 3,
+  "residualClear": 20,
+  "residualPending": 0,
+  "outsideMaskExact": true,
+  "repairPatchCount": 83,
+  "allSourcesUnchanged": true,
+  "automatic98PercentProven": false,
+  "cases": [
+    {
+      "id": 1,
+      "ok": true,
+      "sourceHash": "637e994d65e216af55f3c42965e8ba73b50f750675df7c11bd6f5baa27eb14e4",
+      "layers": 5,
+      "nativeTexts": 4,
+      "fitIssues": [],
+      "calibrations": [],
+      "visualAccepted": false,
+      "note": "源图复测与底层导出候选，不等于完整链路验收",
+      "manualCalibration": false,
+      "sourceUnchanged": true,
+      "photoshopRoundtrip": true,
+      "photoshopEvidence": "PASS 1790393774000|18622153|regenerate-v2\nNative text layers: 4\nPSD → Photoshop PDF → edit text → PSD reopen\nPhotoshop 27.7.0\nVisual acceptance is separate.",
+      "residualCheck": {
+        "id": 1,
+        "ok": true,
+        "recognized": 8,
+        "issues": [],
+        "note": "仅证明 OCR 未命中待替换区域，视觉修补质量另审"
+      },
+      "repairPatches": [
+        {
+          "task": "repair-1",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-2",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-3",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-4",
+          "outsideMaskExact": true
+        }
+      ],
+      "pdfs": [
+        {
+          "file": "poster.pdf",
+          "pageCount": 1,
+          "widthPt": 367.20001220703125,
+          "heightPt": 489.6000061035156,
+          "valid": true
+        },
+        {
+          "file": "MOMO可编辑海报.pdf",
+          "pageCount": 1,
+          "widthPt": 367.20001220703125,
+          "heightPt": 489.6000061035156,
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "ok": true,
+      "sourceHash": "cb1efc1523841ac69a87e96abc2017f20b0a6bb923e0873494c5cacee7419de9",
+      "layers": 5,
+      "nativeTexts": 4,
+      "fitIssues": [],
+      "calibrations": [],
+      "visualAccepted": false,
+      "note": "源图复测与底层导出候选，不等于完整链路验收",
+      "manualCalibration": false,
+      "sourceUnchanged": true,
+      "photoshopRoundtrip": true,
+      "photoshopEvidence": "PASS 1790393779000|19806801|regenerate-v2\nNative text layers: 4\nPSD → Photoshop PDF → edit text → PSD reopen\nPhotoshop 27.7.0\nVisual acceptance is separate.",
+      "residualCheck": {
+        "id": 2,
+        "ok": true,
+        "recognized": 8,
+        "issues": [],
+        "note": "仅证明 OCR 未命中待替换区域，视觉修补质量另审"
+      },
+      "repairPatches": [
+        {
+          "task": "repair-1",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-2",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-3",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-4",
+          "outsideMaskExact": true
+        }
+      ],
+      "pdfs": [
+        {
+          "file": "poster.pdf",
+          "pageCount": 1,
+          "widthPt": 368.6400146484375,
+          "heightPt": 491.5199890136719,
+          "valid": true
+        },
+        {
+          "file": "MOMO可编辑海报.pdf",
+          "pageCount": 1,
+          "widthPt": 368.6400146484375,
+          "heightPt": 491.5199890136719,
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "ok": true,
+      "sourceHash": "6b5090a8f77053a26a72b8d3ecc6415458207ababce512d92560a71bc0ab2bba",
+      "layers": 5,
+      "nativeTexts": 4,
+      "fitIssues": [],
+      "calibrations": [
+        {
+          "id": "copy-3",
+          "box": [
+            72,
+            384,
+            380,
+            224
+          ],
+          "reason": "人工目视修正 OCR 外框过大，不计自动通过"
+        },
+        {
+          "id": "copy-3",
+          "reason": "保留原图两行结构"
+        }
+      ],
+      "visualAccepted": false,
+      "note": "源图复测与底层导出候选，不等于完整链路验收",
+      "manualCalibration": true,
+      "sourceUnchanged": true,
+      "photoshopRoundtrip": true,
+      "photoshopEvidence": "PASS 1790393784000|15972281|regenerate-v2\nNative text layers: 4\nPSD → Photoshop PDF → edit text → PSD reopen\nPhotoshop 27.7.0\nVisual acceptance is separate.",
+      "residualCheck": {
+        "id": 3,
+        "ok": true,
+        "recognized": 4,
+        "issues": [],
+        "note": "仅证明 OCR 未命中待替换区域，视觉修补质量另审"
+      },
+      "repairPatches": [
+        {
+          "task": "repair-1",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-2",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-3",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-4",
+          "outsideMaskExact": true
+        }
+      ],
+      "pdfs": [
+        {
+          "file": "poster.pdf",
+          "pageCount": 1,
+          "widthPt": 489.6000061035156,
+          "heightPt": 306.0,
+          "valid": true
+        },
+        {
+          "file": "MOMO可编辑海报.pdf",
+          "pageCount": 1,
+          "widthPt": 489.6000061035156,
+          "heightPt": 306.0,
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "ok": true,
+      "sourceHash": "b9c830f5edbdd96fa23962b124ea2db85d74c5d81d2d3e0d69b16feea81ebba2",
+      "layers": 5,
+      "nativeTexts": 4,
+      "fitIssues": [],
+      "calibrations": [],
+      "visualAccepted": false,
+      "note": "源图复测与底层导出候选，不等于完整链路验收",
+      "manualCalibration": false,
+      "sourceUnchanged": true,
+      "photoshopRoundtrip": true,
+      "photoshopEvidence": "PASS 1790393788000|27696468|regenerate-v2\nNative text layers: 4\nPSD → Photoshop PDF → edit text → PSD reopen\nPhotoshop 27.7.0\nVisual acceptance is separate.",
+      "residualCheck": {
+        "id": 4,
+        "ok": true,
+        "recognized": 0,
+        "issues": [],
+        "note": "仅证明 OCR 未命中待替换区域，视觉修补质量另审"
+      },
+      "repairPatches": [
+        {
+          "task": "repair-1",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-2",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-3",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-4",
+          "outsideMaskExact": true
+        }
+      ],
+      "pdfs": [
+        {
+          "file": "poster.pdf",
+          "pageCount": 1,
+          "widthPt": 491.5199890136719,
+          "heightPt": 491.5199890136719,
+          "valid": true
+        },
+        {
+          "file": "MOMO可编辑海报.pdf",
+          "pageCount": 1,
+          "widthPt": 491.5199890136719,
+          "heightPt": 491.5199890136719,
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "ok": true,
+      "sourceHash": "4e5f7f4e659ff8de61d6742dbd247389390984328dd25aa62b5d324663babdb4",
+      "layers": 5,
+      "nativeTexts": 4,
+      "fitIssues": [],
+      "calibrations": [
+        {
+          "id": "copy-1",
+          "box": [
+            92,
+            350,
+            565,
+            254
+          ],
+          "reason": "人工目视修正 OCR 外框过大，不计自动通过"
+        }
+      ],
+      "visualAccepted": false,
+      "note": "源图复测与底层导出候选，不等于完整链路验收",
+      "manualCalibration": true,
+      "sourceUnchanged": true,
+      "photoshopRoundtrip": true,
+      "photoshopEvidence": "PASS 1790393794000|17166859|regenerate-v2\nNative text layers: 4\nPSD → Photoshop PDF → edit text → PSD reopen\nPhotoshop 27.7.0\nVisual acceptance is separate.",
+      "residualCheck": {
+        "id": 5,
+        "ok": true,
+        "recognized": 2,
+        "issues": [],
+        "note": "仅证明 OCR 未命中待替换区域，视觉修补质量另审"
+      },
+      "repairPatches": [
+        {
+          "task": "repair-1",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-2",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-3",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-4",
+          "outsideMaskExact": true
+        }
+      ],
+      "pdfs": [
+        {
+          "file": "poster.pdf",
+          "pageCount": 1,
+          "widthPt": 367.20001220703125,
+          "heightPt": 489.6000061035156,
+          "valid": true
+        },
+        {
+          "file": "MOMO可编辑海报.pdf",
+          "pageCount": 1,
+          "widthPt": 367.20001220703125,
+          "heightPt": 489.6000061035156,
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "ok": true,
+      "sourceHash": "a696bf02fa00d12e94c6c5c62d18b625a6c2bd0a3f804552944b63af7db97511",
+      "layers": 5,
+      "nativeTexts": 3,
+      "fitIssues": [],
+      "calibrations": [],
+      "visualAccepted": false,
+      "note": "源图复测与底层导出候选，不等于完整链路验收",
+      "manualCalibration": false,
+      "sourceUnchanged": true,
+      "photoshopRoundtrip": true,
+      "photoshopEvidence": "PASS 1790393798000|18530575|regenerate-v2\nNative text layers: 3\nPSD → Photoshop PDF → edit text → PSD reopen\nPhotoshop 27.7.0\nVisual acceptance is separate.",
+      "residualCheck": {
+        "id": 6,
+        "ok": true,
+        "recognized": 9,
+        "issues": [],
+        "note": "仅证明 OCR 未命中待替换区域，视觉修补质量另审"
+      },
+      "repairPatches": [
+        {
+          "task": "repair-1",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-2",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-3",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-4",
+          "outsideMaskExact": true
+        }
+      ],
+      "pdfs": [
+        {
+          "file": "poster.pdf",
+          "pageCount": 1,
+          "widthPt": 368.6400146484375,
+          "heightPt": 491.5199890136719,
+          "valid": true
+        },
+        {
+          "file": "MOMO可编辑海报.pdf",
+          "pageCount": 1,
+          "widthPt": 368.6400146484375,
+          "heightPt": 491.5199890136719,
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "ok": true,
+      "sourceHash": "09939ece988cd6dba38c1989079d90fe3e6a8e30ace1b4ef68f109a5cff9ef00",
+      "layers": 5,
+      "nativeTexts": 4,
+      "fitIssues": [],
+      "calibrations": [
+        {
+          "id": "copy-1",
+          "box": [
+            480,
+            180,
+            1080,
+            224
+          ],
+          "reason": "人工目视修正 OCR 外框过大，不计自动通过"
+        }
+      ],
+      "visualAccepted": false,
+      "note": "源图复测与底层导出候选，不等于完整链路验收",
+      "manualCalibration": true,
+      "sourceUnchanged": true,
+      "photoshopRoundtrip": true,
+      "photoshopEvidence": "PASS 1790393802000|17797869|regenerate-v2\nNative text layers: 4\nPSD → Photoshop PDF → edit text → PSD reopen\nPhotoshop 27.7.0\nVisual acceptance is separate.",
+      "residualCheck": {
+        "id": 7,
+        "ok": true,
+        "recognized": 10,
+        "issues": [],
+        "note": "仅证明 OCR 未命中待替换区域，视觉修补质量另审"
+      },
+      "repairPatches": [
+        {
+          "task": "repair-1",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-2",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-3",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-4",
+          "outsideMaskExact": true
+        }
+      ],
+      "pdfs": [
+        {
+          "file": "poster.pdf",
+          "pageCount": 1,
+          "widthPt": 491.5199890136719,
+          "heightPt": 307.20001220703125,
+          "valid": true
+        },
+        {
+          "file": "MOMO可编辑海报.pdf",
+          "pageCount": 1,
+          "widthPt": 491.5199890136719,
+          "heightPt": 307.20001220703125,
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "ok": true,
+      "sourceHash": "e30719b6f95ff4137be43e73eb2598b1cede3c5691945b9c1cffd941b4f37114",
+      "layers": 5,
+      "nativeTexts": 4,
+      "fitIssues": [],
+      "calibrations": [],
+      "visualAccepted": false,
+      "note": "源图复测与底层导出候选，不等于完整链路验收",
+      "manualRepairs": [
+        {
+          "method": "telea",
+          "boxes": [
+            [
+              1017,
+              1631,
+              1140,
+              1674
+            ]
+          ],
+          "reason": "目视发现补底后残笔画，局部遮罩修补，不计自动成功"
+        }
+      ],
+      "manualCalibration": false,
+      "sourceUnchanged": true,
+      "photoshopRoundtrip": true,
+      "photoshopEvidence": "PASS 1790393806000|25045229|regenerate-v2\nNative text layers: 4\nPSD → Photoshop PDF → edit text → PSD reopen\nPhotoshop 27.7.0\nVisual acceptance is separate.",
+      "residualCheck": {
+        "id": 8,
+        "ok": true,
+        "recognized": 4,
+        "issues": [],
+        "note": "仅证明 OCR 未命中待替换区域，视觉修补质量另审"
+      },
+      "repairPatches": [
+        {
+          "task": "manual-repair",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-1",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-2",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-3",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-4",
+          "outsideMaskExact": true
+        }
+      ],
+      "pdfs": [
+        {
+          "file": "poster.pdf",
+          "pageCount": 1,
+          "widthPt": 491.5199890136719,
+          "heightPt": 491.5199890136719,
+          "valid": true
+        },
+        {
+          "file": "MOMO可编辑海报.pdf",
+          "pageCount": 1,
+          "widthPt": 491.5199890136719,
+          "heightPt": 491.5199890136719,
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "ok": true,
+      "sourceHash": "1601441df885229cbc6c5dbb11a88df6d63b5ba255f9085f764b82c0137fba4c",
+      "layers": 5,
+      "nativeTexts": 4,
+      "fitIssues": [],
+      "calibrations": [],
+      "visualAccepted": false,
+      "note": "源图复测与底层导出候选，不等于完整链路验收",
+      "manualCalibration": false,
+      "sourceUnchanged": true,
+      "photoshopRoundtrip": true,
+      "photoshopEvidence": "PASS 1790393811000|25497817|regenerate-v2\nNative text layers: 4\nPSD → Photoshop PDF → edit text → PSD reopen\nPhotoshop 27.7.0\nVisual acceptance is separate.",
+      "residualCheck": {
+        "id": 9,
+        "ok": true,
+        "recognized": 28,
+        "issues": [],
+        "note": "仅证明 OCR 未命中待替换区域，视觉修补质量另审"
+      },
+      "repairPatches": [
+        {
+          "task": "repair-1",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-2",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-3",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-4",
+          "outsideMaskExact": true
+        }
+      ],
+      "pdfs": [
+        {
+          "file": "poster.pdf",
+          "pageCount": 1,
+          "widthPt": 489.6000061035156,
+          "heightPt": 489.6000061035156,
+          "valid": true
+        },
+        {
+          "file": "MOMO可编辑海报.pdf",
+          "pageCount": 1,
+          "widthPt": 489.6000061035156,
+          "heightPt": 489.6000061035156,
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "ok": true,
+      "sourceHash": "6c32b8dba38d00b0421e33329944b682f661c65a25df73e2720e852f47ff7914",
+      "layers": 5,
+      "nativeTexts": 4,
+      "fitIssues": [],
+      "calibrations": [],
+      "visualAccepted": false,
+      "note": "源图复测与底层导出候选，不等于完整链路验收",
+      "manualCalibration": false,
+      "sourceUnchanged": true,
+      "photoshopRoundtrip": true,
+      "photoshopEvidence": "PASS 1790393815000|16934418|regenerate-v2\nNative text layers: 4\nPSD → Photoshop PDF → edit text → PSD reopen\nPhotoshop 27.7.0\nVisual acceptance is separate.",
+      "residualCheck": {
+        "id": 10,
+        "ok": true,
+        "recognized": 62,
+        "issues": [],
+        "note": "仅证明 OCR 未命中待替换区域，视觉修补质量另审"
+      },
+      "repairPatches": [
+        {
+          "task": "repair-1",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-2",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-3",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-4",
+          "outsideMaskExact": true
+        }
+      ],
+      "pdfs": [
+        {
+          "file": "poster.pdf",
+          "pageCount": 1,
+          "widthPt": 491.5199890136719,
+          "heightPt": 307.20001220703125,
+          "valid": true
+        },
+        {
+          "file": "MOMO可编辑海报.pdf",
+          "pageCount": 1,
+          "widthPt": 491.5199890136719,
+          "heightPt": 307.20001220703125,
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "ok": true,
+      "sourceHash": "59b466b4386e8546564e69a922b6be4f43a33f1a73d5b8ec0aa6a311c5ccf1be",
+      "layers": 5,
+      "nativeTexts": 4,
+      "fitIssues": [],
+      "calibrations": [],
+      "visualAccepted": false,
+      "note": "源图复测与底层导出候选，不等于完整链路验收",
+      "manualCalibration": false,
+      "sourceUnchanged": true,
+      "photoshopRoundtrip": true,
+      "photoshopEvidence": "PASS 1790393819000|16261410|regenerate-v2\nNative text layers: 4\nPSD → Photoshop PDF → edit text → PSD reopen\nPhotoshop 27.7.0\nVisual acceptance is separate.",
+      "residualCheck": {
+        "id": 11,
+        "ok": true,
+        "recognized": 9,
+        "issues": [],
+        "note": "仅证明 OCR 未命中待替换区域，视觉修补质量另审"
+      },
+      "repairPatches": [
+        {
+          "task": "repair-1",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-2",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-3",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-4",
+          "outsideMaskExact": true
+        }
+      ],
+      "pdfs": [
+        {
+          "file": "poster.pdf",
+          "pageCount": 1,
+          "widthPt": 367.20001220703125,
+          "heightPt": 489.6000061035156,
+          "valid": true
+        },
+        {
+          "file": "MOMO可编辑海报.pdf",
+          "pageCount": 1,
+          "widthPt": 367.20001220703125,
+          "heightPt": 489.6000061035156,
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "ok": true,
+      "sourceHash": "51e125b30bd6396b4f76963239d184ea4921aa4d752eda26b89b0d42011e0aa8",
+      "layers": 5,
+      "nativeTexts": 4,
+      "fitIssues": [],
+      "calibrations": [
+        {
+          "id": "copy-1",
+          "polygon": [
+            [
+              104,
+              103
+            ],
+            [
+              1115,
+              103
+            ],
+            [
+              1115,
+              262
+            ],
+            [
+              104,
+              262
+            ]
+          ],
+          "reason": "人工目视原图校准，非自动 OCR 成功"
+        },
+        {
+          "id": "copy-2",
+          "polygon": [
+            [
+              122,
+              305
+            ],
+            [
+              1335,
+              228
+            ],
+            [
+              1335,
+              453
+            ],
+            [
+              122,
+              547
+            ]
+          ],
+          "reason": "人工目视原图校准，非自动 OCR 成功"
+        }
+      ],
+      "visualAccepted": false,
+      "note": "源图复测与底层导出候选，不等于完整链路验收",
+      "manualCalibration": true,
+      "sourceUnchanged": true,
+      "photoshopRoundtrip": true,
+      "photoshopEvidence": "PASS 1790393823000|28529897|regenerate-v2\nNative text layers: 4\nPSD → Photoshop PDF → edit text → PSD reopen\nPhotoshop 27.7.0\nVisual acceptance is separate.",
+      "residualCheck": {
+        "id": 12,
+        "ok": true,
+        "recognized": 5,
+        "issues": [],
+        "note": "仅证明 OCR 未命中待替换区域，视觉修补质量另审"
+      },
+      "repairPatches": [
+        {
+          "task": "repair-1",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-2",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-3",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-4",
+          "outsideMaskExact": true
+        }
+      ],
+      "pdfs": [
+        {
+          "file": "poster.pdf",
+          "pageCount": 1,
+          "widthPt": 491.5199890136719,
+          "heightPt": 491.5199890136719,
+          "valid": true
+        },
+        {
+          "file": "MOMO可编辑海报.pdf",
+          "pageCount": 1,
+          "widthPt": 491.5199890136719,
+          "heightPt": 491.5199890136719,
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "ok": true,
+      "sourceHash": "99cc7130a80ff72f7364b4aafb2cba402a21c570a2131f456ce6b99aa91ac3aa",
+      "layers": 5,
+      "nativeTexts": 4,
+      "fitIssues": [],
+      "calibrations": [
+        {
+          "id": "copy-1",
+          "box": [
+            125,
+            202,
+            678,
+            514
+          ],
+          "reason": "人工目视修正 OCR 外框过大，不计自动通过"
+        }
+      ],
+      "visualAccepted": false,
+      "note": "源图复测与底层导出候选，不等于完整链路验收",
+      "manualCalibration": true,
+      "sourceUnchanged": true,
+      "photoshopRoundtrip": true,
+      "photoshopEvidence": "PASS 1790393828000|19207967|regenerate-v2\nNative text layers: 4\nPSD → Photoshop PDF → edit text → PSD reopen\nPhotoshop 27.7.0\nVisual acceptance is separate.",
+      "residualCheck": {
+        "id": 13,
+        "ok": true,
+        "recognized": 180,
+        "issues": [],
+        "note": "仅证明 OCR 未命中待替换区域，视觉修补质量另审"
+      },
+      "repairPatches": [
+        {
+          "task": "repair-1",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-2",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-3",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-4",
+          "outsideMaskExact": true
+        }
+      ],
+      "pdfs": [
+        {
+          "file": "poster.pdf",
+          "pageCount": 1,
+          "widthPt": 367.20001220703125,
+          "heightPt": 489.6000061035156,
+          "valid": true
+        },
+        {
+          "file": "MOMO可编辑海报.pdf",
+          "pageCount": 1,
+          "widthPt": 367.20001220703125,
+          "heightPt": 489.6000061035156,
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "ok": true,
+      "sourceHash": "5b2bbc7fb5655948ebd309862f606bada26aa134c19658cf2b33d8099082eeff",
+      "layers": 5,
+      "nativeTexts": 4,
+      "fitIssues": [],
+      "calibrations": [
+        {
+          "id": "copy-1",
+          "polygon": [
+            [
+              472,
+              146
+            ],
+            [
+              1440,
+              112
+            ],
+            [
+              1455,
+              337
+            ],
+            [
+              472,
+              386
+            ]
+          ],
+          "reason": "人工四角校准标题，保留斜排"
+        }
+      ],
+      "visualAccepted": false,
+      "note": "源图复测与底层导出候选，不等于完整链路验收",
+      "manualRepairs": [
+        {
+          "method": "telea",
+          "boxes": [
+            [
+              935,
+              1640,
+              1170,
+              1785
+            ]
+          ],
+          "reason": "目视发现补底后残笔画，局部遮罩修补，不计自动成功"
+        }
+      ],
+      "manualCalibration": true,
+      "sourceUnchanged": true,
+      "photoshopRoundtrip": true,
+      "photoshopEvidence": "PASS 1790393832000|27664225|regenerate-v2\nNative text layers: 4\nPSD → Photoshop PDF → edit text → PSD reopen\nPhotoshop 27.7.0\nVisual acceptance is separate.",
+      "residualCheck": {
+        "id": 14,
+        "ok": true,
+        "recognized": 110,
+        "issues": [],
+        "note": "仅证明 OCR 未命中待替换区域，视觉修补质量另审"
+      },
+      "repairPatches": [
+        {
+          "task": "manual-repair",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-1",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-2",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-3",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-4",
+          "outsideMaskExact": true
+        }
+      ],
+      "pdfs": [
+        {
+          "file": "poster.pdf",
+          "pageCount": 1,
+          "widthPt": 491.5199890136719,
+          "heightPt": 491.5199890136719,
+          "valid": true
+        },
+        {
+          "file": "MOMO可编辑海报.pdf",
+          "pageCount": 1,
+          "widthPt": 491.5199890136719,
+          "heightPt": 491.5199890136719,
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "ok": true,
+      "sourceHash": "5b660c27d8e4ece5ca6936f9926c2224412b4a478ef0018c26b94c26367a786d",
+      "layers": 5,
+      "nativeTexts": 3,
+      "fitIssues": [],
+      "calibrations": [
+        {
+          "id": "copy-1",
+          "box": [
+            245,
+            205,
+            1080,
+            333
+          ],
+          "reason": "人工目视修正 OCR 外框过大，不计自动通过"
+        }
+      ],
+      "visualAccepted": false,
+      "note": "源图复测与底层导出候选，不等于完整链路验收",
+      "manualCalibration": true,
+      "sourceUnchanged": true,
+      "photoshopRoundtrip": true,
+      "photoshopEvidence": "PASS 1790393838000|20635260|regenerate-v2\nNative text layers: 3\nPSD → Photoshop PDF → edit text → PSD reopen\nPhotoshop 27.7.0\nVisual acceptance is separate.",
+      "residualCheck": {
+        "id": 15,
+        "ok": true,
+        "recognized": 2,
+        "issues": [],
+        "note": "仅证明 OCR 未命中待替换区域，视觉修补质量另审"
+      },
+      "repairPatches": [
+        {
+          "task": "repair-1",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-2",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-3",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-4",
+          "outsideMaskExact": true
+        }
+      ],
+      "pdfs": [
+        {
+          "file": "poster.pdf",
+          "pageCount": 1,
+          "widthPt": 367.20001220703125,
+          "heightPt": 489.6000061035156,
+          "valid": true
+        },
+        {
+          "file": "MOMO可编辑海报.pdf",
+          "pageCount": 1,
+          "widthPt": 367.20001220703125,
+          "heightPt": 489.6000061035156,
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "ok": true,
+      "sourceHash": "421c61064c4ef19614a6726f994f09590f50f811f8c6d2afc96dbb679b8e1f6a",
+      "layers": 5,
+      "nativeTexts": 4,
+      "fitIssues": [],
+      "calibrations": [],
+      "visualAccepted": false,
+      "note": "源图复测与底层导出候选，不等于完整链路验收",
+      "manualCalibration": false,
+      "sourceUnchanged": true,
+      "photoshopRoundtrip": true,
+      "photoshopEvidence": "PASS 1790393841000|21235918|regenerate-v2\nNative text layers: 4\nPSD → Photoshop PDF → edit text → PSD reopen\nPhotoshop 27.7.0\nVisual acceptance is separate.",
+      "residualCheck": {
+        "id": 16,
+        "ok": true,
+        "recognized": 0,
+        "issues": [],
+        "note": "仅证明 OCR 未命中待替换区域，视觉修补质量另审"
+      },
+      "repairPatches": [
+        {
+          "task": "repair-1",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-2",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-3",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-4",
+          "outsideMaskExact": true
+        }
+      ],
+      "pdfs": [
+        {
+          "file": "poster.pdf",
+          "pageCount": 1,
+          "widthPt": 368.6400146484375,
+          "heightPt": 491.5199890136719,
+          "valid": true
+        },
+        {
+          "file": "MOMO可编辑海报.pdf",
+          "pageCount": 1,
+          "widthPt": 368.6400146484375,
+          "heightPt": 491.5199890136719,
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "ok": true,
+      "sourceHash": "6a4a21985e277905c5d3b8f009e0e5e93648a18157f42888f78e1e70ef7d977b",
+      "layers": 5,
+      "nativeTexts": 4,
+      "fitIssues": [],
+      "calibrations": [],
+      "visualAccepted": false,
+      "note": "源图复测与底层导出候选，不等于完整链路验收",
+      "manualCalibration": false,
+      "sourceUnchanged": true,
+      "photoshopRoundtrip": true,
+      "photoshopEvidence": "PASS 1790393845000|18718259|regenerate-v2\nNative text layers: 4\nPSD → Photoshop PDF → edit text → PSD reopen\nPhotoshop 27.7.0\nVisual acceptance is separate.",
+      "residualCheck": {
+        "id": 17,
+        "ok": true,
+        "recognized": 12,
+        "issues": [],
+        "note": "仅证明 OCR 未命中待替换区域，视觉修补质量另审"
+      },
+      "repairPatches": [
+        {
+          "task": "repair-1",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-2",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-3",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-4",
+          "outsideMaskExact": true
+        }
+      ],
+      "pdfs": [
+        {
+          "file": "poster.pdf",
+          "pageCount": 1,
+          "widthPt": 367.20001220703125,
+          "heightPt": 489.6000061035156,
+          "valid": true
+        },
+        {
+          "file": "MOMO可编辑海报.pdf",
+          "pageCount": 1,
+          "widthPt": 367.20001220703125,
+          "heightPt": 489.6000061035156,
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "ok": true,
+      "sourceHash": "aeaca5c3bc3fb91aa4edf205e940f9581cf7ae77984a05f3984271b3ddec7c2c",
+      "layers": 5,
+      "nativeTexts": 4,
+      "fitIssues": [],
+      "calibrations": [
+        {
+          "id": "copy-1",
+          "box": [
+            65,
+            112,
+            1150,
+            290
+          ],
+          "reason": "人工目视修正 OCR 外框过大，不计自动通过"
+        }
+      ],
+      "visualAccepted": false,
+      "note": "源图复测与底层导出候选，不等于完整链路验收",
+      "manualRepairs": [
+        {
+          "method": "telea",
+          "boxes": [
+            [
+              32,
+              335,
+              257,
+              525
+            ],
+            [
+              995,
+              85,
+              1087,
+              168
+            ],
+            [
+              576,
+              354,
+              646,
+              460
+            ],
+            [
+              902,
+              351,
+              1037,
+              439
+            ],
+            [
+              772,
+              377,
+              835,
+              413
+            ],
+            [
+              1190,
+              275,
+              1260,
+              330
+            ]
+          ],
+          "reason": "目视发现补底后残笔画，局部遮罩修补，不计自动成功"
+        }
+      ],
+      "manualCalibration": true,
+      "sourceUnchanged": true,
+      "photoshopRoundtrip": true,
+      "photoshopEvidence": "PASS 1790393849000|18571918|regenerate-v2\nNative text layers: 4\nPSD → Photoshop PDF → edit text → PSD reopen\nPhotoshop 27.7.0\nVisual acceptance is separate.",
+      "residualCheck": {
+        "id": 18,
+        "ok": true,
+        "recognized": 0,
+        "issues": [],
+        "note": "仅证明 OCR 未命中待替换区域，视觉修补质量另审"
+      },
+      "repairPatches": [
+        {
+          "task": "manual-repair",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-1",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-2",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-3",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-4",
+          "outsideMaskExact": true
+        }
+      ],
+      "pdfs": [
+        {
+          "file": "poster.pdf",
+          "pageCount": 1,
+          "widthPt": 491.5199890136719,
+          "heightPt": 307.20001220703125,
+          "valid": true
+        },
+        {
+          "file": "MOMO可编辑海报.pdf",
+          "pageCount": 1,
+          "widthPt": 491.5199890136719,
+          "heightPt": 307.20001220703125,
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": 19,
+      "ok": true,
+      "sourceHash": "1e57d493f09c9b8b46355d5915d175b88bd729a917331354d0e88555ad0d15ef",
+      "layers": 5,
+      "nativeTexts": 4,
+      "fitIssues": [],
+      "calibrations": [
+        {
+          "id": "copy-1",
+          "box": [
+            52,
+            345,
+            955,
+            248
+          ],
+          "reason": "人工目视修正 OCR 外框过大，不计自动通过"
+        }
+      ],
+      "visualAccepted": false,
+      "note": "源图复测与底层导出候选，不等于完整链路验收",
+      "manualCalibration": true,
+      "sourceUnchanged": true,
+      "photoshopRoundtrip": true,
+      "photoshopEvidence": "PASS 1790393852000|19655783|regenerate-v2\nNative text layers: 4\nPSD → Photoshop PDF → edit text → PSD reopen\nPhotoshop 27.7.0\nVisual acceptance is separate.",
+      "residualCheck": {
+        "id": 19,
+        "ok": true,
+        "recognized": 27,
+        "issues": [],
+        "note": "仅证明 OCR 未命中待替换区域，视觉修补质量另审"
+      },
+      "repairPatches": [
+        {
+          "task": "repair-1",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-2",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-3",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-4",
+          "outsideMaskExact": true
+        }
+      ],
+      "pdfs": [
+        {
+          "file": "poster.pdf",
+          "pageCount": 1,
+          "widthPt": 367.20001220703125,
+          "heightPt": 489.6000061035156,
+          "valid": true
+        },
+        {
+          "file": "MOMO可编辑海报.pdf",
+          "pageCount": 1,
+          "widthPt": 367.20001220703125,
+          "heightPt": 489.6000061035156,
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": 20,
+      "ok": true,
+      "sourceHash": "74b10b9214af890fea89568800098d0a5380e3d7af2a2568eb2cd9b6ab1fcb8f",
+      "layers": 5,
+      "nativeTexts": 4,
+      "fitIssues": [],
+      "calibrations": [],
+      "visualAccepted": false,
+      "note": "源图复测与底层导出候选，不等于完整链路验收",
+      "manualCalibration": false,
+      "sourceUnchanged": true,
+      "photoshopRoundtrip": true,
+      "photoshopEvidence": "PASS 1790393856000|21667238|regenerate-v2\nNative text layers: 4\nPSD → Photoshop PDF → edit text → PSD reopen\nPhotoshop 27.7.0\nVisual acceptance is separate.",
+      "residualCheck": {
+        "id": 20,
+        "ok": true,
+        "recognized": 2,
+        "issues": [],
+        "note": "仅证明 OCR 未命中待替换区域，视觉修补质量另审"
+      },
+      "repairPatches": [
+        {
+          "task": "repair-1",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-2",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-3",
+          "outsideMaskExact": true
+        },
+        {
+          "task": "repair-4",
+          "outsideMaskExact": true
+        }
+      ],
+      "pdfs": [
+        {
+          "file": "poster.pdf",
+          "pageCount": 1,
+          "widthPt": 491.5199890136719,
+          "heightPt": 491.5199890136719,
+          "valid": true
+        },
+        {
+          "file": "MOMO可编辑海报.pdf",
+          "pageCount": 1,
+          "widthPt": 491.5199890136719,
+          "heightPt": 491.5199890136719,
+          "valid": true
+        }
+      ],
+      "transparentFractionInPhotoshop": 0.21715450286865234
+    }
+  ]
+}

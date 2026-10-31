@@ -1,0 +1,21 @@
+{
+  "provider": "momo本地",
+  "requestedModel": "MiniMax-M3",
+  "returnedModel": "MiniMax-M3",
+  "requestId": "0706b6ea82f19d2a0930fcd4f6134f63",
+  "usage": {
+    "total_tokens": 6198,
+    "total_characters": 0,
+    "prompt_tokens": 3043,
+    "completion_tokens": 3155,
+    "completion_tokens_details": {
+      "reasoning_tokens": 2013
+    },
+    "prompt_tokens_details": {
+      "cached_tokens": 543
+    }
+  },
+  "seconds": 12.178,
+  "sourceSha256": "54781feb67489ed4d86d77b85d9a8c0542e42d0d8767295386e6cf9bab8edd24",
+  "reasoningSaved": false
+}

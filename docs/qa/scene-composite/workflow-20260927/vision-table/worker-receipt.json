@@ -1,0 +1,33 @@
+{
+  "elapsedMs": 33118,
+  "regions": [
+    {
+      "id": "coffee_table_top",
+      "quad": [
+        [
+          0.31640625,
+          0.7451171875
+        ],
+        [
+          0.59837406517094,
+          0.7451171875
+        ],
+        [
+          0.6222031592933832,
+          0.824774444995024
+        ],
+        [
+          0.2502990306346072,
+          0.8220778309403082
+        ]
+      ],
+      "method": "SAM 2.1 Small CPU + 像素棱线",
+      "snappedEdges": 4,
+      "visibleFraction": 0.016590118408203125,
+      "width": 1536,
+      "height": 1024,
+      "needsReview": true
+    }
+  ],
+  "desktopUiTested": false
+}

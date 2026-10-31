@@ -19,6 +19,8 @@ function cleanData(kind: NodeKind, data: Record<string, unknown>): Record<string
   delete d.progress;
   delete d.progressPct;
   delete d.ignored;
+  delete d.vectorRebuild;
+  delete d.vectorRebuildHistory;
   if ("picked" in d) d.picked = 0;
   if ("results" in d) d.results = Array.isArray(d.results) ? [] : {};
   delete d.result;

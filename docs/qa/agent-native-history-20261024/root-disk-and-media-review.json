@@ -1,0 +1,28 @@
+{
+  "at": "2026-10-24T16:30:57.592Z",
+  "primaryBoardDifferences": [
+    {
+      "path": "/v1/boards/8NSOcqKn/meta/updatedAt",
+      "beforeType": "number",
+      "afterType": "number"
+    },
+    {
+      "path": "/v1/boards/Db5Y6FQg/meta/updatedAt",
+      "beforeType": "number",
+      "afterType": "number"
+    }
+  ],
+  "onlyUpdatedAt": true,
+  "physical": [
+    {
+      "id": "nIF9cX59jK",
+      "path": "C:\\Users\\96311\\AppData\\Roaming\\site.jinpengi.momo\\assets\\1792162996248_2jmY8s.png",
+      "sha256": "b9e2bd827302150686b419d33534472b3d955ab987d2241f65c50a7d166c0d25"
+    },
+    {
+      "id": "Cb_NO9L4tC",
+      "path": "C:\\Users\\96311\\AppData\\Roaming\\site.jinpengi.momo\\assets\\1792161866615_z17aCI.png",
+      "sha256": "6e1cbad7620c91fac4629005582c83a2554a03716864b9bb61d3b2b3d1d09186"
+    }
+  ]
+}

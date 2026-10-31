@@ -279,7 +279,7 @@ function ErrCenter() {
       });
       setAna((s) => ({ ...s, [e.id]: { busy: false, text } }));
     } catch (err) {
-      setAna((s) => ({ ...s, [e.id]: { busy: false, text: `分析失败：${errMsg(err)}` } }));
+      setAna((s) => ({ ...s, [e.id]: { busy: false, text: /\b401\b|Invalid token/i.test(errMsg(err)) ? "分析失败：默认对话模型的 API Key 被服务商拒绝（401）。请在设置 → 模型中检查对话服务商的密钥。此错误属于 AI 分析，与原来的生图超时不是同一请求。" : `分析失败：${errMsg(err)}` } }));
     }
   };
 

@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><title>ComfyUI 往返编辑隔离验证</title><body>
+<script type="module">
+const enc = new TextEncoder();
+let nextRid = 1;
+const requests = new Map();
+const replies = new Map();
+const sent = [];
+const existing = {
+  '1': { class_type: 'CLIPTextEncode', inputs: { text: '旧提示词' } },
+  '2': { class_type: 'LoraLoader', inputs: { lora_name: '新加入.safetensors', strength_model: 0.75, strength_clip: 0.75 } },
+};
+let stored = JSON.stringify(existing);
+window.__TAURI_INTERNALS__ = {
+  async invoke(command, args = {}) {
+    if (command === 'plugin:http|fetch') {
+      const rid = nextRid++;
+      requests.set(rid, args.clientConfig);
+      sent.push({ method: args.clientConfig.method, url: args.clientConfig.url });
+      return rid;
+    }
+    if (command === 'plugin:http|fetch_send') {
+      const req = requests.get(args.rid);
+      const url = new URL(req.url);
+      let status = 200;
+      let body = '';
+      if (decodeURIComponent(url.pathname) === '/userdata/workflows/MOMO_测试模板.json') {
+        if (req.method === 'POST') { stored = new TextDecoder().decode(new Uint8Array(req.data)); body = '{}'; }
+        else if (stored === null) status = 404;
+        else body = stored;
+      }
+      else if (url.pathname === '/object_info') body = JSON.stringify({ CLIPTextEncode: { input: { required: { text: ['STRING', { multiline: true }] } }, output: ['CONDITIONING'] } });
+      else if (url.pathname === '/extensions/momo_sync_bridge/momo_bridge.js') body = '// MOMO_BOUND_OPEN_V2';
+      else status = 404;
+      const rid = nextRid++;
+      replies.set(rid, { data: enc.encode(body), sent: false });
+      return { status, statusText: status === 200 ? 'OK' : 'Not Found', url: req.url, headers: [['content-type', 'application/json']], rid };
+    }
+    if (command === 'plugin:http|fetch_read_body') {
+      const reply = replies.get(args.rid);
+      if (!reply.sent) { reply.sent = true; return [...reply.data, 0]; }
+      return [1];
+    }
+    if (command === 'plugin:opener|open_url') {
+      window.openedComfyUrl = args.url;
+      return null;
+    }
+    if (command === 'plugin:dialog|open') return 'C:\\qa\\另存版本.json';
+    if (command === 'plugin:fs|read_text_file') return [...enc.encode(JSON.stringify(existing))];
+    return null;
+  },
+};
+window.runRoundTripQA = async (mode = 'existing') => {
+  stored = mode === 'new' ? null : JSON.stringify(existing);
+  sent.length = 0;
+  const [{ useSettings }, { useComfy }, { startComfyRoundTrip }] = await Promise.all([
+    import('/src/core/stores/settingsStore.ts'),
+    import('/src/core/stores/comfyStore.ts'),
+    import('/src/modules/comfy/templateIO.ts'),
+  ]);
+  const template = { id: 'qa-template', name: '测试模板', workflow: { '1': existing['1'] }, params: [], createdAt: 1 };
+  useSettings.setState((s) => ({ settings: { ...s.settings, comfy: { ...s.settings.comfy, host: 'http://127.0.0.1:8909' } }, loaded: true }));
+  useComfy.setState({ templates: [template], loaded: true });
+  const result = await startComfyRoundTrip(template);
+  const current = useComfy.getState().templates.find((x) => x.id === template.id);
+  return { ...result, nodeCount: Object.keys(current.workflow).length, lora: current.workflow['2']?.inputs?.lora_name, requests: [...sent], savedFormat: stored === null ? 'none' : Array.isArray(JSON.parse(stored).nodes) ? 'frontend' : 'api', openedUrl: window.openedComfyUrl };
+};
+window.qaSimulateComfySave = async () => {
+  stored = JSON.stringify(existing);
+  await new Promise((resolve) => setTimeout(resolve, 2300));
+  const { useComfy } = await import('/src/core/stores/comfyStore.ts');
+  return Object.keys(useComfy.getState().templates.find((x) => x.id === 'qa-template').workflow).length;
+};
+window.qaManualRecover = async () => {
+  stored = null;
+  const [{ useSettings }, { syncFromComfyEditor }] = await Promise.all([
+    import('/src/core/stores/settingsStore.ts'),
+    import('/src/modules/comfy/templateIO.ts'),
+  ]);
+  useSettings.setState((s) => ({ settings: { ...s.settings, comfy: { ...s.settings.comfy, host: 'http://127.0.0.1:8909' } }, loaded: true }));
+  const template = { id: 'qa-template', name: '测试模板', workflow: { '1': existing['1'] }, params: [], createdAt: 1 };
+  const result = await syncFromComfyEditor(template);
+  return { nodeCount: Object.keys(result.merged.workflow).length, lora: result.merged.workflow['2']?.inputs?.lora_name };
+};
+</script></body></html>

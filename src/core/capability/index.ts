@@ -83,20 +83,20 @@ export async function executeCapability(
   // 扣费类：统一预算闸（block 直接拦；confirm 阈值并入确认话术）
   let gateNote = "";
   if (def.risk === "spend" && def.estimate) {
-    const est = def.estimate(args);
+    const est = def.estimate(args, ctx);
     if (est) {
       const gate = budgetGate(est.cost, est.label);
       if (gate.block) return { kind: "blocked", reason: gate.block };
       if (gate.confirm) gateNote = `\n${gate.confirm}`;
     }
   }
-  const policy = def.confirm(ctx.channel, args);
+  const policy = def.confirm(ctx.channel, args, ctx);
   // inline 确认：没带 confirmed 就先把方案（含预算话术）递出去问用户
   if (policy.type === "inline" && !opts?.confirmed) {
     return { kind: "confirm", prompt: `${policy.prompt}${gateNote}` };
   }
   // 幂等：同键重复调用直接复用（「用户已确认」的重放不重复执行）
-  const rawKey = def.idemKey?.(args);
+  const rawKey = def.idemKey?.(args, ctx);
   const key = rawKey ? `${id}:${ctx.projectId ?? ""}:${rawKey}` : undefined;
   if (key) {
     const prev = idemLedger.get(key);
@@ -137,7 +137,7 @@ export function agentToolHint(): string {
       return `- ${c.id}：${spendNote}${c.description}${params.length ? `（参数：${params.join("、")}）` : "（无参数）"}`;
     })
     .join("\n");
-  return `\n\n【工作区能力——tool 动作】用户的问题涉及 MOMO 工作区现状（导演台项目与片段进度、画布节点、ComfyUI 模板、待审提案）时，必须先用 tool 动作查询再回答，不要虚构工作区状态；用户要求实际执行（补缺生成、跑本地工作流）时也用 tool 动作发起：\n{"action":"tool","tool":"能力id","args":{}}\n可用能力：\n${lines}\n规则：tool 只读、提交待审提案、或经用户确认后执行扣费操作；只读结果下一轮返回，提案提交后交用户在导演台·AI 导演工位审核生效（你在回复里说明这一点即可，不要声称已改）；带【扣费】标记的能力执行前程序会向用户确认，确认后直接执行，你不要重发。`;
+  return `\n\n【工作区能力——tool 动作】用户的问题涉及 MOMO 工作区现状（导演台项目与片段进度、画布节点、ComfyUI 模板、待审提案）时，必须先用 tool 动作查询再回答，不要虚构工作区状态；用户要求实际执行（补缺生成、跑本地工作流）时也用 tool 动作发起：\n{"action":"tool","tool":"能力id","args":{}}\n可用能力：\n${lines}\n规则：tool 只读、提交待审提案、或经用户确认后执行扣费操作；只读结果下一轮返回，提案按工具结果指定位置审核：canvas.propose_branches 在创作助手计划卡应用，导演提示词提案在当前对话预览并确认采用，其他导演提案在原工位审核；不要声称已改或已生成；带【扣费】标记的能力执行前程序会向用户确认，确认后直接执行，你不要重发。`;
 }
 
 /* 注册时机说明：本模块必须保持无环（只依赖 types/budget）。内置能力的注册由

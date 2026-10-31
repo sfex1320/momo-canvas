@@ -1,0 +1,96 @@
+{
+  "structuralChecks": true,
+  "photoshopGuiExecuted": false,
+  "records": [
+    {
+      "id": "41",
+      "psds": [
+        {
+          "file": "original-text.psd",
+          "layers": 30,
+          "nativeText": 0
+        },
+        {
+          "file": "editable.psd",
+          "layers": 45,
+          "nativeText": 15
+        }
+      ],
+      "pdfPages": 1,
+      "completionCandidates": 1,
+      "visualPass": false
+    },
+    {
+      "id": "42",
+      "psds": [
+        {
+          "file": "original-text.psd",
+          "layers": 12,
+          "nativeText": 0
+        },
+        {
+          "file": "editable.psd",
+          "layers": 18,
+          "nativeText": 6
+        }
+      ],
+      "pdfPages": 1,
+      "completionCandidates": 1,
+      "visualPass": false
+    },
+    {
+      "id": "43",
+      "psds": [
+        {
+          "file": "original-text.psd",
+          "layers": 26,
+          "nativeText": 0
+        },
+        {
+          "file": "editable.psd",
+          "layers": 41,
+          "nativeText": 15
+        }
+      ],
+      "pdfPages": 1,
+      "completionCandidates": 1,
+      "visualPass": false
+    },
+    {
+      "id": "44",
+      "psds": [
+        {
+          "file": "original-text.psd",
+          "layers": 21,
+          "nativeText": 0
+        },
+        {
+          "file": "editable.psd",
+          "layers": 30,
+          "nativeText": 9
+        }
+      ],
+      "pdfPages": 1,
+      "completionCandidates": 1,
+      "visualPass": false
+    },
+    {
+      "id": "45",
+      "psds": [
+        {
+          "file": "original-text.psd",
+          "layers": 31,
+          "nativeText": 0
+        },
+        {
+          "file": "editable.psd",
+          "layers": 42,
+          "nativeText": 11
+        }
+      ],
+      "pdfPages": 1,
+      "completionCandidates": 1,
+      "visualPass": false
+    }
+  ]
+}

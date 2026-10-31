@@ -1,0 +1,12 @@
+{
+  "oldWorkerSHA256": "231bdbe443b6393b17d08bddd744a8650bfbdba0249f33e1bb99e9fcf25bd1e8",
+  "originalPNG": "d0ae4443624784fd119f15cca070d7e6539b5c54f520f82c70cb01f37bbbe180",
+  "request": "2cb36ab8f84372187dff2966c07dd7697d6182f7903c9786f0aff65e2e9dc4e3",
+  "response": "6af23f4c4e188d0501c0849fed4967fac5b3f247b01c2db9c66327744aca48ac",
+  "marker": {
+    "version": 1,
+    "recipe": "native-alpha-bounded-edge-v1",
+    "protectedRegions": []
+  },
+  "trueFrozenOldWorkerOutput": true
+}

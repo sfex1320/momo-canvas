@@ -3,7 +3,9 @@
  * 解决大图（数 MB dataURL）直接塞进 <img> 导致画布拖动/缩放掉帧的问题。
  */
 import { useEffect, useState, type CSSProperties } from "react";
-import { useImageDims } from "../core/imageInfo";
+import { imageDimsSync, useImageDims } from "../core/imageInfo";
+import { useAssets } from "../core/stores/assetStore";
+import { assetUrl } from "../core/services/assetFiles";
 
 /** 低于此字节数的 dataURL 直接原样显示，不值得降采样 */
 const SMALL_ENOUGH = 120_000;
@@ -129,19 +131,28 @@ export function Thumb({
   title?: string;
   res?: boolean;
 }) {
-  const [t, setT] = useState<string | null>(() => thumbSync(src));
+  const main = className?.split(/[ \t\n\f\r]+/).includes("img-main");
+  const assets = useAssets(s => main && s.loaded ? s.items : undefined);
+  // 只用当前src真实解码缓存或唯一登记图片的像素；加载前就保留比例，不使用模型请求尺寸。
+  useImageDims(main ? src : undefined);
+  const matches = assets?.filter(a => !a.deletedAt && a.kind === "image" && (a.path === src || assetUrl(a.path) === src));
+  const registered = matches?.length === 1 ? matches[0] : undefined;
+  const dims = main ? imageDimsSync(src) ?? (registered && Number.isSafeInteger(registered.width) && Number.isSafeInteger(registered.height) && registered.width! > 0 && registered.height! > 0 ? { w: registered.width!, h: registered.height! } : null) : null;
+  const imageStyle = main ? { ...style, aspectRatio: style?.aspectRatio ?? (dims ? `auto ${dims.w} / ${dims.h}` : undefined) } : style;
+  const [thumb, setThumb] = useState(() => ({ src, value: thumbSync(src) }));
+  const t = thumb.src === src ? thumb.value : thumbSync(src);
   useEffect(() => {
     let on = true;
-    setT(thumbSync(src));
+    setThumb({ src, value: thumbSync(src) });
     void makeThumb(src).then((r) => {
-      if (on) setT(r);
+      if (on) setThumb({ src, value: r });
     });
     return () => {
       on = false;
     };
   }, [src]);
-  if (!t) return <div className={`${className ?? ""} thumb-ph`} style={style} title={title} />;
-  const img = <img className={className} style={style} src={t} alt={alt} onClick={onClick} title={title} loading="lazy" draggable={false} />;
+  if (!t) return <div className={`${className ?? ""} thumb-ph`} style={dims ? { minHeight: 0, ...imageStyle } : imageStyle} title={title} />;
+  const img = <img className={className} style={imageStyle} src={t} alt={alt} onClick={onClick} title={title} loading={main ? "eager" : "lazy"} draggable={false} />;
   if (!res) return img;
   return (
     <span className="thumb-wrap">

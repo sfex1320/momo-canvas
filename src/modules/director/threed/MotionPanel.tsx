@@ -1,3 +1,4 @@
+import { NumberInput } from "../../../ui/NumberInput";
 import { useEffect, useRef, useState } from "react";
 import type { DirectorProject, PrevizEntity } from "../../../core/types";
 import { motionFrame, motionPreset, putMotionKey, sampleMotion } from "../../../core/previzMotion";
@@ -40,7 +41,7 @@ export function MotionPanel({project,entities,selected,time,onTime,onChange,engi
     {entity&&<SkeletonPanel entity={entity} engine={engine} time={time} disabled={playing||recording} onChange={change}/>}
     <div className="ds3d-motion-row"><b>动态预演</b><button className="btn sm" disabled={recording} onClick={()=>{if(time>=duration)onTime(0);setPlaying(!playing);}}>{playing?"暂停":"播放"}</button>
       <input aria-label="预演时间" type="range" min={0} max={duration} step={0.05} value={time} disabled={recording} onChange={e=>{setPlaying(false);onTime(Number(e.target.value));}}/><span>{time.toFixed(2)}s</span>
-      <label>时长 <input aria-label="预演时长" type="number" min={1} max={120} value={duration} disabled={recording||playing} onChange={e=>{const v=Math.max(1,Math.min(120,Number(e.target.value)||1));setDuration(v);onTime(Math.min(time,v));}}/>秒</label>
+      <label>时长 <NumberInput aria-label="预演时长" type="number" min={1} max={120} value={duration} disabled={recording||playing} onChange={e=>{const v=Math.max(1,Math.min(120,Number(e.target.value)||1));setDuration(v);onTime(Math.min(time,v));}}/>秒</label>
       <button className="btn sm" disabled={recording||playing||!entity} onClick={()=>entity&&change(putMotionKey(entity,motionFrame(entity,time)))}>记录关键帧</button>
       <button className="btn sm" disabled={recording||playing||!entity} onClick={()=>entity&&change({...entity,motion:entity.motion?.filter(k=>Math.abs(k.time-time)>0.025)})}>删除当前帧</button>
       {recording?<button className="btn sm" onClick={()=>ctrl.current?.abort()}>停止录制</button>:<button className="btn sm" onClick={()=>void record()}>导出动态参考</button>}

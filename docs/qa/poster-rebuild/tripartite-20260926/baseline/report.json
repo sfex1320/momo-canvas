@@ -1,0 +1,2392 @@
+{
+  "scope": "20张本地模型生成复杂海报，非客户盲测；MOMO使用生产OCR/渲染/PSD代码接口，Photoshop使用真实公开脚本接口，不冒充桌面逐按钮验收。",
+  "summary": {
+    "qwen": 20,
+    "ming": 20,
+    "layerValidation": 9,
+    "momo": 18,
+    "photoshop": 18,
+    "pixels": 15,
+    "total": 20,
+    "textLayers": 70,
+    "sourceWorkflowsUnchanged": true
+  },
+  "workflow": {
+    "source": "G:\\ciomfyui AI\\ComfyUI-aki-v3\\Qwen21_PE插件_20260922\\t2i_full_api.json",
+    "sha256": "64a563989fd23667599af93ec74c36ee574269efaa4e2829e638111c42c187cd",
+    "uiSource": "G:\\ComfyUI-aki-v2\\ComfyUI\\user\\default\\workflows\\Qwen Image 2.1\\00_统一工作台_比例与原生2K.json",
+    "uiSha256": "d4017eadb824d3eb6254f3626a756dcc9ac95e6795a409d28e0c9049e7e3f248",
+    "localOnly": true,
+    "unchangedAtEnd": true
+  },
+  "rows": [
+    {
+      "id": 1,
+      "name": "咖啡促销",
+      "task": "文生图",
+      "references": [],
+      "qwen": true,
+      "ming": true,
+      "momo": true,
+      "photoshop": true,
+      "pixels": true,
+      "pixelDetails": [
+        {
+          "id": "copy-1",
+          "momo": [
+            65,
+            405,
+            850,
+            593
+          ],
+          "photoshop": [
+            65,
+            405,
+            850,
+            593
+          ],
+          "dx": 0.0,
+          "dy": 0.0,
+          "iou": 1.0,
+          "ok": true
+        },
+        {
+          "id": "copy-2",
+          "momo": [
+            67,
+            699,
+            590,
+            798
+          ],
+          "photoshop": [
+            66,
+            698,
+            590,
+            797
+          ],
+          "dx": 0.5,
+          "dy": 1.0,
+          "iou": 0.97815,
+          "ok": true
+        },
+        {
+          "id": "copy-3",
+          "momo": [
+            77,
+            812,
+            676,
+            907
+          ],
+          "photoshop": [
+            77,
+            812,
+            676,
+            908
+          ],
+          "dx": 0.0,
+          "dy": 0.5,
+          "iou": 0.98958,
+          "ok": true
+        },
+        {
+          "id": "copy-4",
+          "momo": [
+            76,
+            1000,
+            423,
+            1038
+          ],
+          "photoshop": [
+            76,
+            1000,
+            423,
+            1038
+          ],
+          "dx": 0.0,
+          "dy": 0.0,
+          "iou": 1.0,
+          "ok": true
+        }
+      ],
+      "copy": [
+        "山岚咖啡",
+        "第二杯半价",
+        "限定套餐 ¥29",
+        "活动至 2026.10.07"
+      ],
+      "visual": {
+        "sourceCopy": "extra",
+        "note": "主文案可读；左上品牌重复，另有英文品牌。"
+      },
+      "residualOcr": [],
+      "rasterTitle": false,
+      "textCount": 4,
+      "outputSize": {
+        "width": 1530,
+        "height": 2040
+      },
+      "qwenSeconds": 74.55,
+      "mingSeconds": 52.51,
+      "errors": [],
+      "layerValidation": false,
+      "layerDetails": [
+        {
+          "file": "ming-0.png",
+          "ok": true
+        },
+        {
+          "file": "ming-1.png",
+          "ok": false,
+          "error": "Error: 图层几乎没有可见内容，请检查分层归属或重新拆层"
+        },
+        {
+          "file": "ming-2.png",
+          "ok": true
+        }
+      ],
+      "sourceTransparentFraction": 0.0,
+      "sourceNonOpaqueFraction": 9.5367431640625e-07
+    },
+    {
+      "id": 2,
+      "name": "香水新品",
+      "task": "文生图",
+      "references": [],
+      "qwen": true,
+      "ming": true,
+      "momo": true,
+      "photoshop": true,
+      "pixels": true,
+      "pixelDetails": [
+        {
+          "id": "copy-1",
+          "momo": [
+            99,
+            200,
+            693,
+            340
+          ],
+          "photoshop": [
+            99,
+            200,
+            694,
+            340
+          ],
+          "dx": 0.5,
+          "dy": 0.0,
+          "iou": 0.99832,
+          "ok": true
+        },
+        {
+          "id": "copy-2",
+          "momo": [
+            109,
+            415,
+            307,
+            463
+          ],
+          "photoshop": [
+            109,
+            415,
+            307,
+            462
+          ],
+          "dx": 0.0,
+          "dy": 0.5,
+          "iou": 0.97917,
+          "ok": true
+        },
+        {
+          "id": "copy-3",
+          "momo": [
+            112,
+            623,
+            593,
+            699
+          ],
+          "photoshop": [
+            112,
+            623,
+            593,
+            699
+          ],
+          "dx": 0.0,
+          "dy": 0.0,
+          "iou": 1.0,
+          "ok": true
+        },
+        {
+          "id": "copy-4",
+          "momo": [
+            114,
+            763,
+            488,
+            798
+          ],
+          "photoshop": [
+            114,
+            762,
+            489,
+            798
+          ],
+          "dx": 0.5,
+          "dy": 0.5,
+          "iou": 0.96963,
+          "ok": true
+        }
+      ],
+      "copy": [
+        "晨雾香氛",
+        "新品上市",
+        "50mL / ¥299",
+        "寻找清晨的第一缕香气"
+      ],
+      "visual": {
+        "sourceCopy": "extra",
+        "note": "四条主文案可读；左下额外两行乱码。"
+      },
+      "residualOcr": [],
+      "rasterTitle": false,
+      "textCount": 4,
+      "outputSize": {
+        "width": 1536,
+        "height": 2048
+      },
+      "qwenSeconds": 32.19,
+      "mingSeconds": 44.53,
+      "errors": [],
+      "layerValidation": false,
+      "layerDetails": [
+        {
+          "file": "ming-0.png",
+          "ok": true
+        },
+        {
+          "file": "ming-1.png",
+          "ok": false,
+          "error": "Error: 前景层没有有效透明区域，请先校准分层或人工精修"
+        },
+        {
+          "file": "ming-2.png",
+          "ok": true
+        }
+      ],
+      "sourceTransparentFraction": 0.0,
+      "sourceNonOpaqueFraction": 0.0
+    },
+    {
+      "id": 3,
+      "name": "运动跑鞋",
+      "task": "文生图",
+      "references": [],
+      "qwen": true,
+      "ming": true,
+      "momo": true,
+      "photoshop": true,
+      "pixels": true,
+      "pixelDetails": [
+        {
+          "id": "copy-1",
+          "momo": [
+            80,
+            86,
+            646,
+            229
+          ],
+          "photoshop": [
+            80,
+            87,
+            646,
+            229
+          ],
+          "dx": 0.0,
+          "dy": 0.5,
+          "iou": 0.99301,
+          "ok": true
+        },
+        {
+          "id": "copy-2",
+          "momo": [
+            66,
+            234,
+            782,
+            352
+          ],
+          "photoshop": [
+            66,
+            234,
+            782,
+            353
+          ],
+          "dx": 0.0,
+          "dy": 0.5,
+          "iou": 0.9916,
+          "ok": true
+        },
+        {
+          "id": "copy-3",
+          "momo": [
+            72,
+            384,
+            447,
+            450
+          ],
+          "photoshop": [
+            72,
+            383,
+            447,
+            449
+          ],
+          "dx": 0.0,
+          "dy": 1.0,
+          "iou": 0.97015,
+          "ok": true
+        },
+        {
+          "id": "copy-4",
+          "momo": [
+            75,
+            608,
+            442,
+            635
+          ],
+          "photoshop": [
+            75,
+            608,
+            442,
+            636
+          ],
+          "dx": 0.0,
+          "dy": 0.5,
+          "iou": 0.96429,
+          "ok": true
+        }
+      ],
+      "copy": [
+        "向风而跑",
+        "轻量竞速系列",
+        "新品价 ¥399",
+        "RUN WITH THE WIND"
+      ],
+      "visual": {
+        "sourceCopy": "extra",
+        "note": "主文案可读；左下额外标识与乱码。价格两级字号。"
+      },
+      "residualOcr": [],
+      "rasterTitle": false,
+      "textCount": 4,
+      "outputSize": {
+        "width": 2040,
+        "height": 1275
+      },
+      "qwenSeconds": 24.48,
+      "mingSeconds": 44.86,
+      "errors": [],
+      "layerValidation": false,
+      "layerDetails": [
+        {
+          "file": "ming-0.png",
+          "ok": true
+        },
+        {
+          "file": "ming-1.png",
+          "ok": false,
+          "error": "Error: 前景层没有有效透明区域，请先校准分层或人工精修"
+        },
+        {
+          "file": "ming-2.png",
+          "ok": true
+        }
+      ],
+      "sourceTransparentFraction": 0.0,
+      "sourceNonOpaqueFraction": 0.0
+    },
+    {
+      "id": 4,
+      "name": "中秋礼盒",
+      "task": "文生图",
+      "references": [],
+      "qwen": true,
+      "ming": true,
+      "momo": true,
+      "photoshop": true,
+      "pixels": true,
+      "pixelDetails": [
+        {
+          "id": "copy-1",
+          "momo": [
+            345,
+            271,
+            1231,
+            482
+          ],
+          "photoshop": [
+            345,
+            271,
+            1231,
+            482
+          ],
+          "dx": 0.0,
+          "dy": 0.0,
+          "iou": 1.0,
+          "ok": true
+        },
+        {
+          "id": "copy-2",
+          "momo": [
+            383,
+            574,
+            824,
+            645
+          ],
+          "photoshop": [
+            383,
+            574,
+            823,
+            644
+          ],
+          "dx": 0.5,
+          "dy": 0.5,
+          "iou": 0.98368,
+          "ok": true
+        },
+        {
+          "id": "copy-3",
+          "momo": [
+            355,
+            736,
+            606,
+            779
+          ],
+          "photoshop": [
+            355,
+            736,
+            606,
+            779
+          ],
+          "dx": 0.0,
+          "dy": 0.0,
+          "iou": 1.0,
+          "ok": true
+        },
+        {
+          "id": "copy-4",
+          "momo": [
+            393,
+            1015,
+            609,
+            1040
+          ],
+          "photoshop": [
+            393,
+            1016,
+            609,
+            1040
+          ],
+          "dx": 0.0,
+          "dy": 0.5,
+          "iou": 0.96,
+          "ok": true
+        }
+      ],
+      "copy": [
+        "月满好礼",
+        "中秋限定礼盒",
+        "六枚装 ¥168",
+        "团圆时刻 共尝美好"
+      ],
+      "visual": {
+        "sourceCopy": "punctuation",
+        "note": "主标题多句号；价格和补充文案拆成多行。"
+      },
+      "residualOcr": [],
+      "rasterTitle": false,
+      "textCount": 4,
+      "outputSize": {
+        "width": 2048,
+        "height": 2048
+      },
+      "qwenSeconds": 48.42,
+      "mingSeconds": 46.18,
+      "errors": [],
+      "layerValidation": false,
+      "layerDetails": [
+        {
+          "file": "ming-0.png",
+          "ok": true
+        },
+        {
+          "file": "ming-1.png",
+          "ok": false,
+          "error": "Error: 图层几乎没有可见内容，请检查分层归属或重新拆层"
+        },
+        {
+          "file": "ming-2.png",
+          "ok": true
+        }
+      ],
+      "sourceTransparentFraction": 0.0,
+      "sourceNonOpaqueFraction": 0.0
+    },
+    {
+      "id": 5,
+      "name": "艺术展览",
+      "task": "文生图",
+      "references": [],
+      "qwen": true,
+      "ming": true,
+      "momo": true,
+      "photoshop": true,
+      "pixels": true,
+      "pixelDetails": [
+        {
+          "id": "copy-1",
+          "momo": [
+            46,
+            312,
+            700,
+            525
+          ],
+          "photoshop": [
+            46,
+            312,
+            700,
+            525
+          ],
+          "dx": 0.0,
+          "dy": 0.0,
+          "iou": 1.0,
+          "ok": true
+        },
+        {
+          "id": "copy-2",
+          "momo": [
+            90,
+            634,
+            397,
+            695
+          ],
+          "photoshop": [
+            91,
+            633,
+            397,
+            694
+          ],
+          "dx": 0.5,
+          "dy": 1.0,
+          "iou": 0.96464,
+          "ok": true
+        },
+        {
+          "id": "copy-3",
+          "momo": [
+            93,
+            747,
+            480,
+            783
+          ],
+          "photoshop": [
+            93,
+            748,
+            480,
+            783
+          ],
+          "dx": 0.0,
+          "dy": 0.5,
+          "iou": 0.97222,
+          "ok": true
+        },
+        {
+          "id": "copy-4",
+          "momo": [
+            104,
+            1834,
+            458,
+            1867
+          ],
+          "photoshop": [
+            105,
+            1834,
+            458,
+            1867
+          ],
+          "dx": 0.5,
+          "dy": 0.0,
+          "iou": 0.99718,
+          "ok": true
+        }
+      ],
+      "copy": [
+        "形与光",
+        "当代设计展",
+        "2026.10.01—10.30",
+        "城市艺术中心 / 免费预约"
+      ],
+      "visual": {
+        "sourceCopy": "pass-semantic",
+        "note": "主文案与日期可读，建筑玻璃雕塑背景复杂。"
+      },
+      "residualOcr": [],
+      "rasterTitle": false,
+      "textCount": 4,
+      "outputSize": {
+        "width": 1530,
+        "height": 2040
+      },
+      "qwenSeconds": 64.36,
+      "mingSeconds": 48.02,
+      "errors": [],
+      "layerValidation": true,
+      "layerDetails": [
+        {
+          "file": "ming-0.png",
+          "ok": true
+        },
+        {
+          "file": "ming-1.png",
+          "ok": true
+        },
+        {
+          "file": "ming-2.png",
+          "ok": true
+        }
+      ],
+      "sourceTransparentFraction": 0.0,
+      "sourceNonOpaqueFraction": 5.7220458984375e-06
+    },
+    {
+      "id": 6,
+      "name": "音乐艺术字",
+      "task": "文生图",
+      "references": [],
+      "qwen": true,
+      "ming": true,
+      "momo": true,
+      "photoshop": true,
+      "pixels": true,
+      "pixelDetails": [
+        {
+          "id": "copy-2",
+          "momo": [
+            445,
+            866,
+            1153,
+            956
+          ],
+          "photoshop": [
+            445,
+            866,
+            1154,
+            956
+          ],
+          "dx": 0.5,
+          "dy": 0.0,
+          "iou": 0.99859,
+          "ok": true
+        },
+        {
+          "id": "copy-3",
+          "momo": [
+            325,
+            1839,
+            775,
+            1906
+          ],
+          "photoshop": [
+            325,
+            1839,
+            775,
+            1907
+          ],
+          "dx": 0.0,
+          "dy": 0.5,
+          "iou": 0.98529,
+          "ok": true
+        },
+        {
+          "id": "copy-4",
+          "momo": [
+            852,
+            1840,
+            1248,
+            1909
+          ],
+          "photoshop": [
+            852,
+            1840,
+            1248,
+            1910
+          ],
+          "dx": 0.0,
+          "dy": 0.5,
+          "iou": 0.98571,
+          "ok": true
+        }
+      ],
+      "copy": [
+        "城市声浪",
+        "2026 城市音乐节",
+        "10.24 / 19:30",
+        "早鸟票 ¥199"
+      ],
+      "visual": {
+        "sourceCopy": "pass-semantic",
+        "note": "艺术标题双行、倾斜副标题；标题保像素测试，日期和票价同一行。"
+      },
+      "residualOcr": [
+        "2026城市音乐节",
+        "10.24 /",
+        "19:30",
+        "早鸟票￥199",
+        "10.24 / 19:30"
+      ],
+      "rasterTitle": true,
+      "textCount": 3,
+      "outputSize": {
+        "width": 1536,
+        "height": 2048
+      },
+      "qwenSeconds": 66.42,
+      "mingSeconds": 58.3,
+      "errors": [],
+      "layerValidation": false,
+      "layerDetails": [
+        {
+          "file": "ming-0.png",
+          "ok": true
+        },
+        {
+          "file": "ming-1.png",
+          "ok": false,
+          "error": "Error: 图层几乎没有可见内容，请检查分层归属或重新拆层"
+        },
+        {
+          "file": "ming-2.png",
+          "ok": true
+        },
+        {
+          "file": "ming-3.png",
+          "ok": true
+        }
+      ],
+      "sourceTransparentFraction": 0.0,
+      "sourceNonOpaqueFraction": 5.054473876953125e-05
+    },
+    {
+      "id": 7,
+      "name": "山野旅行",
+      "task": "文生图",
+      "references": [],
+      "qwen": true,
+      "ming": true,
+      "momo": false,
+      "photoshop": false,
+      "pixels": false,
+      "pixelDetails": [],
+      "copy": [
+        "去山野呼吸",
+        "秋日轻徒步",
+        "两天一夜 ¥699",
+        "每周六出发"
+      ],
+      "visual": {
+        "sourceCopy": "extra",
+        "note": "主文案可读；价格及出发信息下方多了乱码。"
+      },
+      "residualOcr": [],
+      "rasterTitle": false,
+      "textCount": 0,
+      "outputSize": null,
+      "qwenSeconds": 24.3,
+      "mingSeconds": 44.21,
+      "errors": [
+        "AssertionError [ERR_ASSERTION]: 前景没有真实透明像素"
+      ],
+      "layerValidation": false,
+      "layerDetails": [
+        {
+          "file": "ming-0.png",
+          "ok": true
+        },
+        {
+          "file": "ming-1.png",
+          "ok": false,
+          "error": "Error: 前景层没有有效透明区域，请先校准分层或人工精修"
+        },
+        {
+          "file": "ming-2.png",
+          "ok": true
+        }
+      ],
+      "sourceTransparentFraction": 0.0,
+      "sourceNonOpaqueFraction": 3.0517578125e-06
+    },
+    {
+      "id": 8,
+      "name": "气泡饮品",
+      "task": "文生图",
+      "references": [],
+      "qwen": true,
+      "ming": true,
+      "momo": true,
+      "photoshop": true,
+      "pixels": false,
+      "pixelDetails": [
+        {
+          "id": "copy-1",
+          "momo": [
+            775,
+            1287,
+            1237,
+            1400
+          ],
+          "photoshop": [
+            775,
+            1287,
+            1237,
+            1400
+          ],
+          "dx": 0.0,
+          "dy": 0.0,
+          "iou": 1.0,
+          "ok": true
+        },
+        {
+          "id": "copy-2",
+          "momo": [
+            868,
+            1429,
+            1181,
+            1490
+          ],
+          "photoshop": [
+            868,
+            1429,
+            1180,
+            1491
+          ],
+          "dx": 0.5,
+          "dy": 0.5,
+          "iou": 0.98078,
+          "ok": true
+        },
+        {
+          "id": "copy-3",
+          "momo": [
+            930,
+            1526,
+            1166,
+            1564
+          ],
+          "photoshop": [
+            930,
+            1524,
+            1215,
+            1569
+          ],
+          "dx": 24.5,
+          "dy": 1.5,
+          "iou": 0.69926,
+          "ok": false
+        },
+        {
+          "id": "copy-4",
+          "momo": [
+            881,
+            1650,
+            1248,
+            1706
+          ],
+          "photoshop": [
+            881,
+            1650,
+            1248,
+            1706
+          ],
+          "dx": 0.0,
+          "dy": 0.0,
+          "iou": 1.0,
+          "ok": true
+        }
+      ],
+      "copy": [
+        "橙意满满",
+        "鲜活气泡水",
+        "330mL × 6瓶",
+        "尝鲜价 ¥39.90"
+      ],
+      "visual": {
+        "sourceCopy": "extra-price-error",
+        "note": "瓶身主文案倾斜；价格附近多行乱码、重复小数字9/90，价格未规范呈现39.90。"
+      },
+      "residualOcr": [],
+      "rasterTitle": false,
+      "textCount": 4,
+      "outputSize": {
+        "width": 2048,
+        "height": 2048
+      },
+      "qwenSeconds": 46.61,
+      "mingSeconds": 44.92,
+      "errors": [],
+      "layerValidation": true,
+      "layerDetails": [
+        {
+          "file": "ming-0.png",
+          "ok": true
+        },
+        {
+          "file": "ming-1.png",
+          "ok": true
+        },
+        {
+          "file": "ming-2.png",
+          "ok": true
+        }
+      ],
+      "sourceTransparentFraction": 0.0,
+      "sourceNonOpaqueFraction": 0.00019073486328125
+    },
+    {
+      "id": 9,
+      "name": "餐厅菜单",
+      "task": "文生图",
+      "references": [],
+      "qwen": true,
+      "ming": true,
+      "momo": true,
+      "photoshop": true,
+      "pixels": true,
+      "pixelDetails": [
+        {
+          "id": "copy-1",
+          "momo": [
+            226,
+            21,
+            1589,
+            290
+          ],
+          "photoshop": [
+            226,
+            21,
+            1589,
+            290
+          ],
+          "dx": 0.0,
+          "dy": 0.0,
+          "iou": 1.0,
+          "ok": true
+        },
+        {
+          "id": "copy-2",
+          "momo": [
+            1447,
+            1621,
+            1942,
+            1703
+          ],
+          "photoshop": [
+            1447,
+            1622,
+            1942,
+            1704
+          ],
+          "dx": 0.0,
+          "dy": 1.0,
+          "iou": 0.9759,
+          "ok": true
+        },
+        {
+          "id": "copy-3",
+          "momo": [
+            1324,
+            1718,
+            1944,
+            1789
+          ],
+          "photoshop": [
+            1324,
+            1719,
+            1944,
+            1789
+          ],
+          "dx": 0.0,
+          "dy": 0.5,
+          "iou": 0.98592,
+          "ok": true
+        },
+        {
+          "id": "copy-4",
+          "momo": [
+            1284,
+            1805,
+            1951,
+            1905
+          ],
+          "photoshop": [
+            1284,
+            1805,
+            1951,
+            1905
+          ],
+          "dx": 0.0,
+          "dy": 0.0,
+          "iou": 1.0,
+          "ok": true
+        }
+      ],
+      "copy": [
+        "炭火好滋味",
+        "双人分享套餐",
+        "烤鸡 + 沙拉 + 饮品",
+        "午市特惠 ¥128"
+      ],
+      "visual": {
+        "sourceCopy": "extra",
+        "note": "右上出现大量额外菜单小字；主文案在上下角，食物与细线背景。"
+      },
+      "residualOcr": [],
+      "rasterTitle": false,
+      "textCount": 4,
+      "outputSize": {
+        "width": 2040,
+        "height": 2040
+      },
+      "qwenSeconds": 48.28,
+      "mingSeconds": 46.36,
+      "errors": [],
+      "layerValidation": false,
+      "layerDetails": [
+        {
+          "file": "ming-0.png",
+          "ok": true
+        },
+        {
+          "file": "ming-1.png",
+          "ok": false,
+          "error": "Error: 前景层没有有效透明区域，请先校准分层或人工精修"
+        },
+        {
+          "file": "ming-2.png",
+          "ok": true
+        }
+      ],
+      "sourceTransparentFraction": 0.0,
+      "sourceNonOpaqueFraction": 0.0
+    },
+    {
+      "id": 10,
+      "name": "建筑论坛",
+      "task": "文生图",
+      "references": [],
+      "qwen": true,
+      "ming": true,
+      "momo": true,
+      "photoshop": true,
+      "pixels": true,
+      "pixelDetails": [
+        {
+          "id": "copy-1",
+          "momo": [
+            58,
+            34,
+            765,
+            171
+          ],
+          "photoshop": [
+            58,
+            34,
+            765,
+            172
+          ],
+          "dx": 0.0,
+          "dy": 0.5,
+          "iou": 0.99275,
+          "ok": true
+        },
+        {
+          "id": "copy-2",
+          "momo": [
+            70,
+            218,
+            411,
+            266
+          ],
+          "photoshop": [
+            70,
+            218,
+            411,
+            266
+          ],
+          "dx": 0.0,
+          "dy": 0.0,
+          "iou": 1.0,
+          "ok": true
+        },
+        {
+          "id": "copy-3",
+          "momo": [
+            71,
+            283,
+            445,
+            315
+          ],
+          "photoshop": [
+            71,
+            282,
+            445,
+            315
+          ],
+          "dx": 0.0,
+          "dy": 0.5,
+          "iou": 0.9697,
+          "ok": true
+        },
+        {
+          "id": "copy-4",
+          "momo": [
+            1554,
+            69,
+            1985,
+            112
+          ],
+          "photoshop": [
+            1554,
+            69,
+            1985,
+            112
+          ],
+          "dx": 0.0,
+          "dy": 0.0,
+          "iou": 1.0,
+          "ok": true
+        }
+      ],
+      "copy": [
+        "未来的居所",
+        "建筑与生活论坛",
+        "ARCHITECTURE / LIFE",
+        "2026.11.08 14:00"
+      ],
+      "visual": {
+        "sourceCopy": "extra",
+        "note": "主文案可读；右上日期分行，底部与日期下方有额外乱码。"
+      },
+      "residualOcr": [],
+      "rasterTitle": false,
+      "textCount": 4,
+      "outputSize": {
+        "width": 2048,
+        "height": 1280
+      },
+      "qwenSeconds": 24.91,
+      "mingSeconds": 44.55,
+      "errors": [],
+      "layerValidation": true,
+      "layerDetails": [
+        {
+          "file": "ming-0.png",
+          "ok": true
+        },
+        {
+          "file": "ming-1.png",
+          "ok": true
+        },
+        {
+          "file": "ming-2.png",
+          "ok": true
+        }
+      ],
+      "sourceTransparentFraction": 0.0,
+      "sourceNonOpaqueFraction": 1.79290771484375e-05
+    },
+    {
+      "id": 11,
+      "name": "护肤浅色字",
+      "task": "文生图",
+      "references": [],
+      "qwen": true,
+      "ming": true,
+      "momo": true,
+      "photoshop": true,
+      "pixels": true,
+      "pixelDetails": [
+        {
+          "id": "copy-1",
+          "momo": [
+            363,
+            173,
+            1129,
+            362
+          ],
+          "photoshop": [
+            363,
+            174,
+            1129,
+            362
+          ],
+          "dx": 0.0,
+          "dy": 0.5,
+          "iou": 0.99471,
+          "ok": true
+        },
+        {
+          "id": "copy-2",
+          "momo": [
+            352,
+            365,
+            1130,
+            557
+          ],
+          "photoshop": [
+            352,
+            365,
+            1130,
+            556
+          ],
+          "dx": 0.0,
+          "dy": 0.5,
+          "iou": 0.99479,
+          "ok": true
+        },
+        {
+          "id": "copy-3",
+          "momo": [
+            404,
+            593,
+            724,
+            642
+          ],
+          "photoshop": [
+            404,
+            592,
+            724,
+            642
+          ],
+          "dx": 0.0,
+          "dy": 0.5,
+          "iou": 0.98,
+          "ok": true
+        },
+        {
+          "id": "copy-4",
+          "momo": [
+            850,
+            594,
+            1216,
+            638
+          ],
+          "photoshop": [
+            850,
+            594,
+            1216,
+            638
+          ],
+          "dx": 0.0,
+          "dy": 0.0,
+          "iou": 1.0,
+          "ok": true
+        }
+      ],
+      "copy": [
+        "水光新生",
+        "保湿精华",
+        "30mL / ¥259",
+        "轻盈补水 温和呵护"
+      ],
+      "visual": {
+        "sourceCopy": "extra",
+        "note": "主文案可读；瓶身额外品牌小字，玻璃与水纹需检查。"
+      },
+      "residualOcr": [],
+      "rasterTitle": false,
+      "textCount": 4,
+      "outputSize": {
+        "width": 1530,
+        "height": 2040
+      },
+      "qwenSeconds": 32.21,
+      "mingSeconds": 45.44,
+      "errors": [],
+      "layerValidation": true,
+      "layerDetails": [
+        {
+          "file": "ming-0.png",
+          "ok": true
+        },
+        {
+          "file": "ming-1.png",
+          "ok": true
+        },
+        {
+          "file": "ming-2.png",
+          "ok": true
+        }
+      ],
+      "sourceTransparentFraction": 0.0,
+      "sourceNonOpaqueFraction": 6.357828776041666e-07
+    },
+    {
+      "id": 12,
+      "name": "宠物双主体",
+      "task": "文生图",
+      "references": [],
+      "qwen": true,
+      "ming": true,
+      "momo": true,
+      "photoshop": true,
+      "pixels": true,
+      "pixelDetails": [
+        {
+          "id": "copy-1",
+          "momo": [
+            226,
+            63,
+            1219,
+            226
+          ],
+          "photoshop": [
+            226,
+            63,
+            1219,
+            226
+          ],
+          "dx": 0.0,
+          "dy": 0.0,
+          "iou": 1.0,
+          "ok": true
+        },
+        {
+          "id": "copy-2",
+          "momo": [
+            52,
+            162,
+            1404,
+            426
+          ],
+          "photoshop": [
+            52,
+            161,
+            1404,
+            426
+          ],
+          "dx": 0.0,
+          "dy": 0.5,
+          "iou": 0.99623,
+          "ok": true
+        },
+        {
+          "id": "copy-3",
+          "momo": [
+            95,
+            594,
+            681,
+            710
+          ],
+          "photoshop": [
+            95,
+            594,
+            681,
+            710
+          ],
+          "dx": 0.0,
+          "dy": 0.0,
+          "iou": 1.0,
+          "ok": true
+        },
+        {
+          "id": "copy-4",
+          "momo": [
+            108,
+            734,
+            622,
+            801
+          ],
+          "photoshop": [
+            108,
+            735,
+            622,
+            801
+          ],
+          "dx": 0.0,
+          "dy": 0.5,
+          "iou": 0.98507,
+          "ok": true
+        }
+      ],
+      "copy": [
+        "一起好好生活",
+        "宠物生活节",
+        "满199减30",
+        "10.01—10.07"
+      ],
+      "visual": {
+        "sourceCopy": "pass-semantic",
+        "note": "四条主文案可读，猫犬毛发；OCR漏识标题开头“一”，人工按原图校对。"
+      },
+      "residualOcr": [],
+      "rasterTitle": false,
+      "textCount": 4,
+      "outputSize": {
+        "width": 2048,
+        "height": 2048
+      },
+      "qwenSeconds": 49.3,
+      "mingSeconds": 46.18,
+      "errors": [],
+      "layerValidation": true,
+      "layerDetails": [
+        {
+          "file": "ming-0.png",
+          "ok": true
+        },
+        {
+          "file": "ming-1.png",
+          "ok": true
+        },
+        {
+          "file": "ming-2.png",
+          "ok": true
+        }
+      ],
+      "sourceTransparentFraction": 0.0,
+      "sourceNonOpaqueFraction": 0.0
+    },
+    {
+      "id": 13,
+      "name": "活动小字",
+      "task": "文生图",
+      "references": [],
+      "qwen": true,
+      "ming": true,
+      "momo": true,
+      "photoshop": true,
+      "pixels": true,
+      "pixelDetails": [
+        {
+          "id": "copy-1",
+          "momo": [
+            83,
+            153,
+            844,
+            303
+          ],
+          "photoshop": [
+            82,
+            152,
+            844,
+            303
+          ],
+          "dx": 0.5,
+          "dy": 0.5,
+          "iou": 0.99207,
+          "ok": true
+        },
+        {
+          "id": "copy-2",
+          "momo": [
+            134,
+            755,
+            603,
+            822
+          ],
+          "photoshop": [
+            134,
+            754,
+            603,
+            821
+          ],
+          "dx": 0.0,
+          "dy": 1.0,
+          "iou": 0.97059,
+          "ok": true
+        },
+        {
+          "id": "copy-3",
+          "momo": [
+            138,
+            924,
+            524,
+            957
+          ],
+          "photoshop": [
+            138,
+            924,
+            524,
+            958
+          ],
+          "dx": 0.0,
+          "dy": 0.5,
+          "iou": 0.97059,
+          "ok": true
+        },
+        {
+          "id": "copy-4",
+          "momo": [
+            132,
+            975,
+            548,
+            1014
+          ],
+          "photoshop": [
+            132,
+            975,
+            549,
+            1014
+          ],
+          "dx": 0.5,
+          "dy": 0.0,
+          "iou": 0.9976,
+          "ok": true
+        }
+      ],
+      "copy": [
+        "周末读书会",
+        "阅读让生活发光",
+        "10月18日 15:00—17:00",
+        "城南书屋 二层 / 限30人"
+      ],
+      "visual": {
+        "sourceCopy": "extra",
+        "note": "左下多段额外小字；主标题双行，书脊亦含模型小字。"
+      },
+      "residualOcr": [],
+      "rasterTitle": false,
+      "textCount": 4,
+      "outputSize": {
+        "width": 1530,
+        "height": 2040
+      },
+      "qwenSeconds": 32.12,
+      "mingSeconds": 45.62,
+      "errors": [],
+      "layerValidation": true,
+      "layerDetails": [
+        {
+          "file": "ming-0.png",
+          "ok": true
+        },
+        {
+          "file": "ming-1.png",
+          "ok": true
+        },
+        {
+          "file": "ming-2.png",
+          "ok": true
+        }
+      ],
+      "sourceTransparentFraction": 0.0,
+      "sourceNonOpaqueFraction": 0.0001125335693359375
+    },
+    {
+      "id": 14,
+      "name": "书籍双语",
+      "task": "文生图",
+      "references": [],
+      "qwen": true,
+      "ming": true,
+      "momo": true,
+      "photoshop": true,
+      "pixels": false,
+      "pixelDetails": [
+        {
+          "id": "copy-1",
+          "momo": [
+            427,
+            61,
+            1490,
+            310
+          ],
+          "photoshop": [
+            427,
+            61,
+            1491,
+            311
+          ],
+          "dx": 0.5,
+          "dy": 0.5,
+          "iou": 0.99506,
+          "ok": true
+        },
+        {
+          "id": "copy-2",
+          "momo": [
+            481,
+            377,
+            905,
+            436
+          ],
+          "photoshop": [
+            481,
+            377,
+            905,
+            436
+          ],
+          "dx": 0.0,
+          "dy": 0.0,
+          "iou": 1.0,
+          "ok": true
+        },
+        {
+          "id": "copy-3",
+          "momo": [
+            493,
+            461,
+            733,
+            507
+          ],
+          "photoshop": [
+            493,
+            461,
+            978,
+            506
+          ],
+          "dx": 122.5,
+          "dy": 0.5,
+          "iou": 0.48946,
+          "ok": false
+        },
+        {
+          "id": "copy-4",
+          "momo": [
+            924,
+            1527,
+            1229,
+            1574
+          ],
+          "photoshop": [
+            924,
+            1527,
+            1230,
+            1574
+          ],
+          "dx": 0.5,
+          "dy": 0.0,
+          "iou": 0.99673,
+          "ok": true
+        }
+      ],
+      "copy": [
+        "看见设计",
+        "SEE DESIGN",
+        "新书分享 / BOOK TALK",
+        "预约入场 ¥39"
+      ],
+      "visual": {
+        "sourceCopy": "extra",
+        "note": "大量额外乱码和价格1093；整幅文字随纸张倾斜/透视，本轮水平字体替换不等于透视还原。"
+      },
+      "residualOcr": [],
+      "rasterTitle": false,
+      "textCount": 4,
+      "outputSize": {
+        "width": 2048,
+        "height": 2048
+      },
+      "qwenSeconds": 48.03,
+      "mingSeconds": 46.48,
+      "errors": [],
+      "layerValidation": true,
+      "layerDetails": [
+        {
+          "file": "ming-0.png",
+          "ok": true
+        },
+        {
+          "file": "ming-1.png",
+          "ok": true
+        },
+        {
+          "file": "ming-2.png",
+          "ok": true
+        }
+      ],
+      "sourceTransparentFraction": 0.0,
+      "sourceNonOpaqueFraction": 9.5367431640625e-07
+    },
+    {
+      "id": 15,
+      "name": "茶叶书法字",
+      "task": "文生图",
+      "references": [],
+      "qwen": true,
+      "ming": true,
+      "momo": true,
+      "photoshop": true,
+      "pixels": true,
+      "pixelDetails": [
+        {
+          "id": "copy-2",
+          "momo": [
+            545,
+            563,
+            980,
+            646
+          ],
+          "photoshop": [
+            545,
+            563,
+            980,
+            646
+          ],
+          "dx": 0.0,
+          "dy": 0.0,
+          "iou": 1.0,
+          "ok": true
+        },
+        {
+          "id": "copy-3",
+          "momo": [
+            543,
+            1813,
+            985,
+            1888
+          ],
+          "photoshop": [
+            543,
+            1812,
+            986,
+            1888
+          ],
+          "dx": 0.5,
+          "dy": 0.5,
+          "iou": 0.98461,
+          "ok": true
+        },
+        {
+          "id": "copy-4",
+          "momo": [
+            554,
+            1909,
+            994,
+            1957
+          ],
+          "photoshop": [
+            554,
+            1908,
+            994,
+            1957
+          ],
+          "dx": 0.0,
+          "dy": 0.5,
+          "iou": 0.97959,
+          "ok": true
+        }
+      ],
+      "copy": [
+        "一盏春山",
+        "高山乌龙茶",
+        "100g / ¥128",
+        "慢下来 品一口山野"
+      ],
+      "visual": {
+        "sourceCopy": "pass-semantic",
+        "note": "四条主文案可读，书法标题保像素，茶叶细节与纸纹背景。"
+      },
+      "residualOcr": [
+        "一盏春山",
+        "高山乌龙茶",
+        "100g / ¥128",
+        "慢下来",
+        "品一口山野"
+      ],
+      "rasterTitle": true,
+      "textCount": 3,
+      "outputSize": {
+        "width": 1530,
+        "height": 2040
+      },
+      "qwenSeconds": 70.33,
+      "mingSeconds": 58.24,
+      "errors": [],
+      "layerValidation": false,
+      "layerDetails": [
+        {
+          "file": "ming-0.png",
+          "ok": true
+        },
+        {
+          "file": "ming-1.png",
+          "ok": false,
+          "error": "Error: 图层几乎没有可见内容，请检查分层归属或重新拆层"
+        },
+        {
+          "file": "ming-2.png",
+          "ok": true
+        },
+        {
+          "file": "ming-3.png",
+          "ok": true
+        }
+      ],
+      "sourceTransparentFraction": 0.0,
+      "sourceNonOpaqueFraction": 3.178914388020833e-07
+    },
+    {
+      "id": 16,
+      "name": "单图改价",
+      "task": "单图编辑",
+      "references": [
+        1
+      ],
+      "qwen": true,
+      "ming": true,
+      "momo": true,
+      "photoshop": true,
+      "pixels": false,
+      "pixelDetails": [
+        {
+          "id": "copy-1",
+          "momo": [
+            43,
+            319,
+            912,
+            536
+          ],
+          "photoshop": [
+            42,
+            319,
+            912,
+            536
+          ],
+          "dx": 0.5,
+          "dy": 0.0,
+          "iou": 0.99885,
+          "ok": true
+        },
+        {
+          "id": "copy-2",
+          "momo": [
+            57,
+            667,
+            737,
+            779
+          ],
+          "photoshop": [
+            57,
+            667,
+            737,
+            779
+          ],
+          "dx": 0.0,
+          "dy": 0.0,
+          "iou": 1.0,
+          "ok": true
+        },
+        {
+          "id": "copy-3",
+          "momo": [
+            71,
+            813,
+            718,
+            921
+          ],
+          "photoshop": [
+            70,
+            813,
+            718,
+            921
+          ],
+          "dx": 0.5,
+          "dy": 0.0,
+          "iou": 0.99846,
+          "ok": true
+        },
+        {
+          "id": "copy-4",
+          "momo": [
+            72,
+            1008,
+            399,
+            1045
+          ],
+          "photoshop": [
+            72,
+            1007,
+            399,
+            1046
+          ],
+          "dx": 0.0,
+          "dy": 0.0,
+          "iou": 0.94872,
+          "ok": false
+        }
+      ],
+      "copy": [
+        "山岚咖啡",
+        "新品早鸟优惠",
+        "限定套餐 ¥25",
+        "活动至 2026.10.15"
+      ],
+      "visual": {
+        "sourceCopy": "pass-semantic",
+        "note": "单图编辑正确改为早鸟文案、25元及10月15日，并去掉旧品牌小标；杯形/光影有重绘变化。"
+      },
+      "residualOcr": [],
+      "rasterTitle": false,
+      "textCount": 4,
+      "outputSize": {
+        "width": 1536,
+        "height": 2048
+      },
+      "qwenSeconds": 139.47,
+      "mingSeconds": 45.8,
+      "errors": [],
+      "layerValidation": true,
+      "layerDetails": [
+        {
+          "file": "ming-0.png",
+          "ok": true
+        },
+        {
+          "file": "ming-1.png",
+          "ok": true
+        },
+        {
+          "file": "ming-2.png",
+          "ok": true
+        }
+      ],
+      "sourceTransparentFraction": 0.0,
+      "sourceNonOpaqueFraction": 1.2715657552083333e-06
+    },
+    {
+      "id": 17,
+      "name": "单图改色",
+      "task": "单图编辑",
+      "references": [
+        2
+      ],
+      "qwen": true,
+      "ming": true,
+      "momo": true,
+      "photoshop": true,
+      "pixels": true,
+      "pixelDetails": [
+        {
+          "id": "copy-1",
+          "momo": [
+            91,
+            190,
+            693,
+            331
+          ],
+          "photoshop": [
+            90,
+            190,
+            694,
+            332
+          ],
+          "dx": 0.0,
+          "dy": 0.5,
+          "iou": 0.98967,
+          "ok": true
+        },
+        {
+          "id": "copy-2",
+          "momo": [
+            110,
+            500,
+            315,
+            548
+          ],
+          "photoshop": [
+            110,
+            500,
+            315,
+            548
+          ],
+          "dx": 0.0,
+          "dy": 0.0,
+          "iou": 1.0,
+          "ok": true
+        },
+        {
+          "id": "copy-3",
+          "momo": [
+            108,
+            637,
+            588,
+            713
+          ],
+          "photoshop": [
+            108,
+            636,
+            588,
+            712
+          ],
+          "dx": 0.0,
+          "dy": 1.0,
+          "iou": 0.97403,
+          "ok": true
+        },
+        {
+          "id": "copy-4",
+          "momo": [
+            110,
+            761,
+            448,
+            806
+          ],
+          "photoshop": [
+            110,
+            761,
+            449,
+            806
+          ],
+          "dx": 0.5,
+          "dy": 0.0,
+          "iou": 0.99705,
+          "ok": true
+        }
+      ],
+      "copy": [
+        "晨雾香氛",
+        "秋日限定",
+        "50mL / ¥329",
+        "把晨雾留在身边"
+      ],
+      "visual": {
+        "sourceCopy": "extra-old-text",
+        "note": "单图编辑完成紫色背景及329元；仍残留旧“新品上市”和左下乱码，说明需检查未要求保留的旧文字。"
+      },
+      "residualOcr": [],
+      "rasterTitle": false,
+      "textCount": 4,
+      "outputSize": {
+        "width": 1530,
+        "height": 2040
+      },
+      "qwenSeconds": 54.75,
+      "mingSeconds": 45.59,
+      "errors": [],
+      "layerValidation": false,
+      "layerDetails": [
+        {
+          "file": "ming-0.png",
+          "ok": true
+        },
+        {
+          "file": "ming-1.png",
+          "ok": false,
+          "error": "Error: 图层几乎没有可见内容，请检查分层归属或重新拆层"
+        },
+        {
+          "file": "ming-2.png",
+          "ok": true
+        }
+      ],
+      "sourceTransparentFraction": 0.0,
+      "sourceNonOpaqueFraction": 9.5367431640625e-06
+    },
+    {
+      "id": 18,
+      "name": "多图融合",
+      "task": "多图编辑",
+      "references": [
+        1,
+        15
+      ],
+      "qwen": true,
+      "ming": true,
+      "momo": true,
+      "photoshop": true,
+      "pixels": true,
+      "pixelDetails": [
+        {
+          "id": "copy-1",
+          "momo": [
+            26,
+            2,
+            1278,
+            297
+          ],
+          "photoshop": [
+            26,
+            2,
+            1278,
+            297
+          ],
+          "dx": 0.0,
+          "dy": 0.0,
+          "iou": 1.0,
+          "ok": true
+        },
+        {
+          "id": "copy-2",
+          "momo": [
+            269,
+            421,
+            595,
+            498
+          ],
+          "photoshop": [
+            269,
+            420,
+            594,
+            498
+          ],
+          "dx": 0.5,
+          "dy": 0.5,
+          "iou": 0.98419,
+          "ok": true
+        },
+        {
+          "id": "copy-3",
+          "momo": [
+            137,
+            574,
+            656,
+            655
+          ],
+          "photoshop": [
+            137,
+            574,
+            656,
+            655
+          ],
+          "dx": 0.0,
+          "dy": 0.0,
+          "iou": 1.0,
+          "ok": true
+        },
+        {
+          "id": "copy-4",
+          "momo": [
+            142,
+            766,
+            475,
+            803
+          ],
+          "photoshop": [
+            142,
+            766,
+            476,
+            803
+          ],
+          "dx": 0.5,
+          "dy": 0.0,
+          "iou": 0.99701,
+          "ok": true
+        }
+      ],
+      "copy": [
+        "咖啡与茶",
+        "秋日双享",
+        "双杯套餐 ¥45",
+        "两种风味 一起分享"
+      ],
+      "visual": {
+        "sourceCopy": "pass-semantic",
+        "note": "双参考融合得到咖啡杯及茶壶/茶叶，四条文案可读；背景重新合成，书法标题本例测试替代字体。"
+      },
+      "residualOcr": [],
+      "rasterTitle": false,
+      "textCount": 4,
+      "outputSize": {
+        "width": 2048,
+        "height": 1280
+      },
+      "qwenSeconds": 133.68,
+      "mingSeconds": 44.28,
+      "errors": [],
+      "layerValidation": false,
+      "layerDetails": [
+        {
+          "file": "ming-0.png",
+          "ok": true
+        },
+        {
+          "file": "ming-1.png",
+          "ok": false,
+          "error": "Error: 前景层没有有效透明区域，请先校准分层或人工精修"
+        },
+        {
+          "file": "ming-2.png",
+          "ok": true
+        }
+      ],
+      "sourceTransparentFraction": 0.0,
+      "sourceNonOpaqueFraction": 0.0
+    },
+    {
+      "id": 19,
+      "name": "多图运动建筑",
+      "task": "多图编辑",
+      "references": [
+        3,
+        10
+      ],
+      "qwen": true,
+      "ming": true,
+      "momo": true,
+      "photoshop": true,
+      "pixels": true,
+      "pixelDetails": [
+        {
+          "id": "copy-1",
+          "momo": [
+            10,
+            309,
+            1047,
+            514
+          ],
+          "photoshop": [
+            10,
+            309,
+            1047,
+            514
+          ],
+          "dx": 0.0,
+          "dy": 0.0,
+          "iou": 1.0,
+          "ok": true
+        },
+        {
+          "id": "copy-2",
+          "momo": [
+            48,
+            614,
+            823,
+            743
+          ],
+          "photoshop": [
+            48,
+            614,
+            823,
+            743
+          ],
+          "dx": 0.0,
+          "dy": 0.0,
+          "iou": 1.0,
+          "ok": true
+        },
+        {
+          "id": "copy-3",
+          "momo": [
+            47,
+            826,
+            449,
+            893
+          ],
+          "photoshop": [
+            47,
+            826,
+            449,
+            893
+          ],
+          "dx": 0.0,
+          "dy": 0.0,
+          "iou": 1.0,
+          "ok": true
+        },
+        {
+          "id": "copy-4",
+          "momo": [
+            56,
+            1113,
+            463,
+            1163
+          ],
+          "photoshop": [
+            56,
+            1113,
+            463,
+            1162
+          ],
+          "dx": 0.0,
+          "dy": 0.5,
+          "iou": 0.98,
+          "ok": true
+        }
+      ],
+      "copy": [
+        "跑过这座城",
+        "城市夜跑计划",
+        "每周五 20:00",
+        "报名免费 / 限50人"
+      ],
+      "visual": {
+        "sourceCopy": "extra",
+        "note": "双参考融合保留鞋款及混凝土语汇，但未完整保留建筑造型；左下多出乱码。时间被拆成两行。"
+      },
+      "residualOcr": [],
+      "rasterTitle": false,
+      "textCount": 4,
+      "outputSize": {
+        "width": 1530,
+        "height": 2040
+      },
+      "qwenSeconds": 62.75,
+      "mingSeconds": 45.48,
+      "errors": [],
+      "layerValidation": false,
+      "layerDetails": [
+        {
+          "file": "ming-0.png",
+          "ok": true
+        },
+        {
+          "file": "ming-1.png",
+          "ok": false,
+          "error": "Error: 前景层没有有效透明区域，请先校准分层或人工精修"
+        },
+        {
+          "file": "ming-2.png",
+          "ok": true
+        }
+      ],
+      "sourceTransparentFraction": 0.0,
+      "sourceNonOpaqueFraction": 0.0
+    },
+    {
+      "id": 20,
+      "name": "透明素材海报",
+      "task": "文生图",
+      "references": [],
+      "qwen": true,
+      "ming": true,
+      "momo": false,
+      "photoshop": false,
+      "pixels": false,
+      "pixelDetails": [],
+      "copy": [
+        "清透每一天",
+        "保湿护理系列",
+        "30mL / ¥259",
+        "温和呵护 自在呼吸"
+      ],
+      "visual": {
+        "sourceCopy": "pass-semantic",
+        "note": "四条文案可读；真实Alpha透明比例49.95%，玻璃瓶与水珠。本例需继续检查拆层/PSD是否保持外部透明。"
+      },
+      "residualOcr": [],
+      "rasterTitle": false,
+      "textCount": 0,
+      "outputSize": null,
+      "qwenSeconds": 47.25,
+      "mingSeconds": 46.24,
+      "errors": [
+        "Error: 第1条文字无法可靠定位，需要人工框选：清透每一天"
+      ],
+      "layerValidation": true,
+      "layerDetails": [
+        {
+          "file": "ming-0.png",
+          "ok": true
+        },
+        {
+          "file": "ming-1.png",
+          "ok": true
+        },
+        {
+          "file": "ming-2.png",
+          "ok": true
+        }
+      ],
+      "sourceTransparentFraction": 0.49951767921447754,
+      "sourceNonOpaqueFraction": 0.5049605369567871,
+      "transparentRequestPass": true
+    }
+  ]
+}

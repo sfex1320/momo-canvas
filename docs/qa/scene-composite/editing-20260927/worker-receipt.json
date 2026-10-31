@@ -1,0 +1,16 @@
+{
+  "elapsedMs": 14159,
+  "regions": [
+    {
+      "id": "object1",
+      "quad": null,
+      "method": "SAM 2.1 Small CPU + 像素棱线",
+      "snappedEdges": 0,
+      "visibleFraction": 0.4307454427083333,
+      "width": 576,
+      "height": 1024,
+      "needsReview": true
+    }
+  ],
+  "desktopUiTested": false
+}

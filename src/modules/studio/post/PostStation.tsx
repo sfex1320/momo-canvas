@@ -1,3 +1,4 @@
+import { NumberInput } from "../../../ui/NumberInput";
 /**
  * 成片交付工位（导演台 3.0 · 方案 §6.7）— 全屏后期工位，替换卡片仪表盘
  *
@@ -18,7 +19,8 @@ import { useDirectorCtx } from "../../../core/directorContext";
 import { assetUrl } from "../../../core/services/assetFiles";
 import { errMsg, isTauri } from "../../../core/utils";
 import { buildPostTimeline, clipOverrideOf, patchClipOverride } from "../../../core/directorTimeline";
-import { buildRenderPlan, renderToMp4, EXPORT_PRESETS, locateFfmpeg, cancelRender, type RenderProgress } from "../../../core/directorRender";
+import { buildRenderPlan, EXPORT_PRESETS, locateFfmpeg, cancelRender, type RenderProgress } from "../../../core/directorRender";
+import { renderDirectorDelivery, isDirectorDeliveryCurrent } from "../../../core/directorDelivery";
 import { probeApprovedTakes } from "../../../core/directorQuality";
 import { checkContinuity } from "../../../core/directorAnalysis";
 import { exportProjectPackage } from "../../../core/directorProjectIO";
@@ -44,9 +46,22 @@ export function PostStation({ project }: { project: DirectorProject }) {
   const [ffOk, setFfOk] = useState<boolean | null>(null);
   const [tab, setTab] = useState<"props" | "mix" | "subs">("props");
   const renderTaskRef = useRef<string | null>(null);
+  const renderAbortRef = useRef<AbortController | null>(null);
 
-  const view = useMemo(() => buildPostTimeline(project), [project]);
-  const plan = useMemo(() => buildRenderPlan(project, preset), [project, preset]);
+  const prepared = useMemo(() => {
+    try {
+      return { view: buildPostTimeline(project), render: buildRenderPlan(project, preset), error: "" };
+    } catch (e) {
+      // 用户正在编辑入出点时保留工位，明确显示问题，不能让一次无效草稿导致整页崩溃。
+      let fallback: ReturnType<typeof buildPostTimeline> = { clips: [], titleCards: [], subtitles: [], audio: [], totalSec: 0, fit: "contain" };
+      try { fallback = buildPostTimeline({ ...project, postTimeline: { ...(project.postTimeline ?? { titleCards: [], subtitles: [], fit: "contain" }), clipOverrides: {} } }); } catch { /* 原素材时长也无效时只展示问题。 */ }
+      return { view: fallback,
+        render: { plan: { clips: [], audio: [], titles: [], srt: "", width: 0, height: 0, fps: 30, fit: "contain" as const, totalSec: 0, assetCount: 0 }, skipped: 0, missing: [] }, error: errMsg(e) };
+    }
+  }, [project, preset]);
+  const view = prepared.view;
+  const plan = prepared.render;
+  const deliveryCurrent = isDirectorDeliveryCurrent(project);
   const ctxSegId = useDirectorCtx((s) => s.segId);
   const currentClip = view.clips.find((c) => c.segment.id === ctxSegId) ?? view.clips[0];
   const override: PostClipOverride = currentClip ? clipOverrideOf(project, currentClip.segment.id) : { segmentId: "" };
@@ -56,9 +71,12 @@ export function PostStation({ project }: { project: DirectorProject }) {
     const list: Array<{ level: "error" | "warning" | "info"; title: string; detail: string; segId?: string }> = [];
     for (const seg of project.scenes.flatMap((s) => s.segments)) {
       if (!seg.approvedTakeId) {
-        list.push({ level: "warning", title: `缺片：${seg.summary.slice(0, 20)}`, detail: "尚未采用 Take，不会进入成片", segId: seg.id });
+        list.push({ level: "error", title: `缺片：${seg.summary.slice(0, 20)}`, detail: "尚未采用已完成视频；补齐后才能交付", segId: seg.id });
       }
+      if (seg.agentSource?.pending) list.push({ level: "error", title: `待返工：${seg.summary.slice(0, 20)}`, detail: "新版本尚未完成，旧片不能作为本次交付", segId: seg.id });
     }
+    if (prepared.error) list.push({ level: "error", title: "时间线输入无效", detail: prepared.error });
+    for (const missing of plan.missing) list.push({ level: "error", title: "交付输入不完整", detail: missing });
     for (const r of project.qualityReports ?? []) {
       for (const i of r.issues ?? []) {
         if (i.level === "info") continue;
@@ -71,7 +89,7 @@ export function PostStation({ project }: { project: DirectorProject }) {
       list.push({ level: c.level === "error" ? "error" : "warning", title: c.message, detail: "连续性检查", segId: c.segmentId });
     }
     return list;
-  }, [project]);
+  }, [project, plan.missing, prepared.error]);
 
   // 预演条目与导出同源：同一份采用 Take + 入出点（转场除外）
   const previewItems = useMemo(() => {
@@ -108,6 +126,10 @@ export function PostStation({ project }: { project: DirectorProject }) {
   };
 
   const doRender = () => {
+    if (prepared.error) return toast(prepared.error, "err");
+    if (plan.missing.length) return toast(`交付输入不完整：${plan.missing.join("；")}`, "err");
+    if (project.scenes.some((s) => s.segments.some((seg) => seg.agentSource?.pending))) return toast("仍有片段等待返工，完成后才能导出", "err");
+    if (!isTauri) return toast("正式成片交付需要桌面端 FFmpeg", "err");
     if (!plan.plan.clips.length) return toast("还没有可渲染的采用片段", "err");
     setAsk({
       text: (
@@ -115,8 +137,7 @@ export function PostStation({ project }: { project: DirectorProject }) {
           <b>导出 MP4 成片</b>
           <div className="ds-gi-confirm-line">预设：{EXPORT_PRESETS.find((p) => p.id === preset)?.label}（{plan.plan.width}×{plan.plan.height}）</div>
           <div className="ds-gi-confirm-line">{plan.plan.clips.length} 段 · {plan.plan.audio.length} 条音频轨 · {plan.plan.totalSec.toFixed(1)}s</div>
-          {plan.skipped ? <div className="ds-gi-confirm-line warn">⚠ {plan.skipped} 个片段资产不可读，将跳过</div> : null}
-          {!isTauri ? <div className="ds-gi-confirm-line warn">浏览器预览模式：降级实时拼接（不含入出点/字幕/混音）</div> : null}
+          <div className="ds-gi-confirm-line">保留旧成片；输出文件已存在时请使用新文件名。</div>
         </div>
       ),
       run: () => {
@@ -126,13 +147,15 @@ export function PostStation({ project }: { project: DirectorProject }) {
           const job = jobCenter.begin({ projectId: project.id, kind: "render", label: "成片导出 MP4" });
           const id = `render_${Date.now()}`;
           renderTaskRef.current = id;
+          const abort = new AbortController();
+          renderAbortRef.current = abort;
           try {
             let outPath = `momo_render_${Date.now()}.mp4`;
             if (isTauri) {
               const { save } = await import("@tauri-apps/plugin-dialog");
               const picked = await save({
                 title: "导出 MP4 成片",
-                defaultPath: `${project.name.replace(/[^\w-]/g, "_")}_${preset}.mp4`,
+                defaultPath: `${project.name.replace(/[\\/:*?"<>|]/g, "_")}_${preset}_${new Date().toISOString().replace(/[:.]/g, "-")}.mp4`,
                 filters: [{ name: "MP4 视频", extensions: ["mp4"] }],
               });
               if (!picked || typeof picked !== "string") {
@@ -143,36 +166,37 @@ export function PostStation({ project }: { project: DirectorProject }) {
               }
               outPath = picked;
             }
-            const r = await renderToMp4(plan.plan, outPath, (p) => {
+            const delivery = await renderDirectorDelivery(project.id, outPath, preset, (p) => {
               setProg(p);
               job.stage(p.msg, p.pct);
-            }, id);
-            if (r.path && isTauri) {
-              const asset = await useAssets.getState().collect({
-                src: r.path,
-                kind: "video",
-                prompt: `${project.name} 成片`,
-                director: { projectId: project.id, role: "export" },
-              });
-              if (asset) {
-                void import("../../../core/studio/projectAssetRouter").then(({ mirrorProjectAsset }) =>
-                  mirrorProjectAsset({ projectId: project.id, category: "export", assetId: asset.id }),
-                );
-                useDirector.getState().updateProject(project.id, { exportAssetId: asset.id });
-                const useBoard = (await import("../../../core/stores/boardStore")).useBoard;
-                useBoard.getState().updateData(project.nodeId, { outputUrl: asset.path });
-              }
+            }, id, abort.signal);
+            if (delivery.status === "current") {
+              job.done("成片已导出并通过媒体检查");
+              toast(`成片已导出：${outPath}`, "ok");
+            } else if (delivery.status === "stale") {
+              job.block("渲染期间输入已变更，本次结果保留为历史版本");
+              toast("项目输入已变更，已保留历史成片，请重新导出当前版本", "info");
+            } else {
+              const problems = delivery.quality.filter((q) => !q.passed).map((q) => q.evidence).join("；");
+              job.fail(`成片媒体检查未通过：${problems}`);
+              toast(`成片已保留，但媒体检查未通过：${problems}`, "err");
             }
-            job.done(`成片已导出（${r.engine === "ffmpeg" ? "ffmpeg" : "降级拼接"}）`);
-            toast(r.engine === "ffmpeg" ? `成片已导出：${r.path}` : "浏览器降级拼接完成", "ok");
           } catch (e) {
-            job.fail(errMsg(e));
-            toast(`渲染失败：${errMsg(e)}`, "err");
+            if (abort.signal.aborted) {
+              job.cancel();
+              toast("已取消成片交付，旧成片保留", "info");
+            } else {
+              job.fail(errMsg(e));
+              toast(`渲染失败：${errMsg(e)}`, "err");
+            }
           } finally {
             setRendering(false);
             setProg(null);
+            if (renderTaskRef.current === id) {
+              renderTaskRef.current = null;
+              renderAbortRef.current = null;
+            }
           }
-          void id;
         })();
       },
     });
@@ -243,11 +267,11 @@ export function PostStation({ project }: { project: DirectorProject }) {
         </div>
         {/* 多轨时间线（V1/T1/D1/N1/S1/A1/M1/SUB） */}
         <div style={{ flex: 1, minHeight: 0, overflow: "auto", background: "var(--studio-panel)" }}>
-          <PostTimeline project={project} />
+          {prepared.error ? <div className="st-hint" role="alert" style={{ padding: 12, color: "var(--danger)" }}>{prepared.error}</div> : <PostTimeline project={project} />}
           <AudioSetup project={project}/>
           <div style={{ display: "flex", gap: 0, borderTop: "1px solid var(--studio-border)" }}>
             <div style={{ flex: 1, minWidth: 0 }}>{tab !== "props" ? <AudioMixer project={project} /> : null}</div>
-            <div style={{ flex: 1, minWidth: 0 }}>{tab !== "props" ? <SubtitleEditor project={project} /> : null}</div>
+            <div style={{ flex: 1, minWidth: 0 }}>{tab !== "props" && !prepared.error ? <SubtitleEditor project={project} /> : null}</div>
           </div>
         </div>
       </section>
@@ -267,12 +291,12 @@ export function PostStation({ project }: { project: DirectorProject }) {
               <div className="st-row">
                 <div className="st-field" style={{ flex: 1 }}>
                   <label>入点（秒）</label>
-                  <input className="st-input" type="number" step="0.1" min={0} value={override.inSec ?? 0}
+                  <NumberInput className="st-input" type="number" step="0.1" min={0} value={override.inSec ?? 0}
                     onChange={(e) => patchClipOverride(project.id, currentClip.segment.id, { inSec: Math.max(0, Number(e.target.value) || 0) })} />
                 </div>
                 <div className="st-field" style={{ flex: 1 }}>
                   <label>出点（秒）</label>
-                  <input className="st-input" type="number" step="0.1" value={override.outSec ?? currentClip.durSec}
+                  <NumberInput className="st-input" type="number" step="0.1" value={override.outSec ?? currentClip.durSec}
                     onChange={(e) => patchClipOverride(project.id, currentClip.segment.id, { outSec: Number(e.target.value) || currentClip.durSec })} />
                 </div>
               </div>
@@ -341,7 +365,10 @@ export function PostStation({ project }: { project: DirectorProject }) {
             {rendering ? (
               <div className="st-row">
                 <span className="st-hint" style={{ flex: 1 }}><IcLoading size={12} /> {prog?.msg}{prog?.pct !== undefined ? ` ${Math.round(prog.pct)}%` : ""}</span>
-                <button className="st-btn sm" title="取消渲染（不影响已有成片）" onClick={() => renderTaskRef.current && void cancelRender(renderTaskRef.current)}>
+                <button className="st-btn sm" title="取消渲染（不影响已有成片）" onClick={() => {
+                  renderAbortRef.current?.abort();
+                  if (renderTaskRef.current) void cancelRender(renderTaskRef.current).catch((e) => toast(errMsg(e), "err"));
+                }}>
                   <IcStop size={11} />
                 </button>
               </div>
@@ -371,6 +398,26 @@ export function PostStation({ project }: { project: DirectorProject }) {
             {isTauri && <div className="st-row" style={{flexWrap:"wrap"}}><button className="st-btn sm" disabled={exportBusy} onClick={()=>void exportEditor("premiere")}>{exportBusy?"导出中…":"PR 工程"}</button><button className="st-btn sm" disabled={exportBusy} onClick={()=>void exportEditor("jianying")}>剪映草稿</button><button className="st-btn sm" disabled={exportBusy} onClick={()=>void chooseEditingPython().catch(e=>toast(errMsg(e),"err"))}>剪映环境</button></div>}
           </div>
         </div>
+        {(project.deliveries?.length || project.exportAssetId) ? <div className="st-group">
+          <div className="st-group-h" style={{ cursor: "default" }}>成片版本</div>
+          <div className="st-group-b">
+            <span className="st-hint" role="status" style={{ color: deliveryCurrent ? "var(--ok)" : "var(--warn)" }}>
+              {deliveryCurrent ? "当前成片已通过媒体检查" : "旧成片已过期或尚未校验，请重新导出当前版本"}
+            </span>
+            {(project.deliveries ?? []).map((delivery) => {
+              const asset = assets.find((a) => a.id === delivery.assetId);
+              const status = delivery.status === "failed" ? "检查未通过" : delivery.status === "current" && delivery.assetId === project.exportAssetId && deliveryCurrent ? "当前版本" : "历史版本 · 已过期";
+              return <button key={delivery.id} className="st-btn sm" disabled={!asset} title={delivery.quality.map((q) => `${q.passed ? "通过" : "未通过"} ${q.rule}：${q.evidence}`).join("\n")}
+                onClick={() => asset && useUi.getState().setSeqPreview([{ url: assetUrl(asset.path) }])}>
+                <IcPlay size={11} /> {new Date(delivery.createdAt).toLocaleString()} · {status}
+              </button>;
+            })}
+            {!project.deliveries?.length && project.exportAssetId ? <button className="st-btn sm" onClick={() => {
+              const asset = assets.find((a) => a.id === project.exportAssetId);
+              if (asset) useUi.getState().setSeqPreview([{ url: assetUrl(asset.path) }]);
+            }}><IcPlay size={11} /> 查看旧版成片</button> : null}
+          </div>
+        </div> : null}
         <div className="st-group">
           <div className="st-group-h" style={{ cursor: "default" }}>
             <IcRotate size={12} /> 交付说明
@@ -378,7 +425,7 @@ export function PostStation({ project }: { project: DirectorProject }) {
           <div className="st-group-b">
             <span className="st-hint" style={{ lineHeight: 1.7 }}>
               预演与导出共用同一份时间线数据：入出点、转场、镜像/旋转、音量与字幕全部真实进入 MP4。
-              缺片片段不进入成片，可在左侧问题列表点击定位。
+              所有片段都须采用有效视频，缺片或待返工时会阻止交付。每次导出保留独立成片和来源版本。
             </span>
           </div>
         </div>

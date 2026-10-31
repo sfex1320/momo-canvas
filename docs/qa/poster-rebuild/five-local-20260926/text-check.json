@@ -1,0 +1,85 @@
+{
+  "note": "只统计本批15条指定文案，不代表广泛OCR准确率；包装字经人工区分；符号和物体粘连另作目视检查",
+  "rows": [
+    {
+      "id": "21",
+      "sourceMatched": [
+        "绿意新生",
+        "轻润保湿",
+        "100mL / ¥129"
+      ],
+      "sourceMissing": [],
+      "textLayerMatched": [
+        "绿意新生",
+        "轻润保湿",
+        "100mL / ¥129"
+      ],
+      "textLayerMissing": [],
+      "foreign": []
+    },
+    {
+      "id": "22",
+      "sourceMatched": [
+        "晨露香氛",
+        "白兰限定",
+        "50mL / ¥299"
+      ],
+      "sourceMissing": [],
+      "textLayerMatched": [
+        "晨露香氛",
+        "白兰限定",
+        "50mL / ¥299"
+      ],
+      "textLayerMissing": [],
+      "foreign": []
+    },
+    {
+      "id": "23",
+      "sourceMatched": [
+        "夜阑祈愿",
+        "东方香器",
+        "限定价 ¥168"
+      ],
+      "sourceMissing": [],
+      "textLayerMatched": [
+        "夜阑祈愿",
+        "东方香器",
+        "限定价 ¥168"
+      ],
+      "textLayerMissing": [],
+      "foreign": []
+    },
+    {
+      "id": "24",
+      "sourceMatched": [
+        "礼遇金秋",
+        "心意珍藏",
+        "礼盒价 ¥188"
+      ],
+      "sourceMissing": [],
+      "textLayerMatched": [
+        "礼遇金秋",
+        "心意珍藏",
+        "礼盒价 ¥188"
+      ],
+      "textLayerMissing": [],
+      "foreign": []
+    },
+    {
+      "id": "25",
+      "sourceMatched": [
+        "橙意满满",
+        "鲜活每一天",
+        "330mL / ¥19"
+      ],
+      "sourceMissing": [],
+      "textLayerMatched": [
+        "橙意满满",
+        "鲜活每一天",
+        "330mL / ¥19"
+      ],
+      "textLayerMissing": [],
+      "foreign": []
+    }
+  ]
+}

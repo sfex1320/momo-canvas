@@ -33,6 +33,8 @@ try {
   assert.equal(imageSizeNotice('auto', { w: 941, h: 1672 }), undefined);
   assert.equal(imageSizeNotice(undefined, { w: 941, h: 1672 }), undefined);
   assert.equal(imageSizeNotice('2160x3840', null), undefined);
+  assert.match(imageSizeNotice(undefined, { w: 1024, h: 1024 }, '4K'), /4K.*1024×1024.*低于/);
+  assert.equal(imageSizeNotice(undefined, { w: 4096, h: 2304 }, '4K'), undefined);
   console.log('通过：思考标签、嵌套、缺失标签、正文围栏、最终正文边界、空输出与实际尺寸核验');
   const qa = { response: '', request: null };
   globalThis.__promptQa = qa;
@@ -55,6 +57,12 @@ try {
   qa.response = sse(['<thi', 'nk>秘密推理</think>', '<final_prompt>一只白猫</final_prompt>']);
   const card = { protocol:'openai', model:'test', baseUrl:'http://local' };
   assert.equal(await chatPromptResult(card, [{role:'user',text:'猫'}], '优化提示词'), '一只白猫');
+  let diagnostic;
+  await chatPromptResult(card, [{role:'user',text:'猫'}], '优化提示词', undefined, d => diagnostic = d);
+  assert.equal(diagnostic.reasoningChars, 12);
+  assert.equal(diagnostic.removedThinking, true);
+  assert.equal(diagnostic.outputChars, 4);
+  assert.ok(!JSON.stringify(diagnostic).includes('秘密推理'));
   assert.match(qa.request.messages[0].content, /不.*思考|不要输出思考/);
   qa.response = sse(['<think>只分析，没有正文']);
   await assert.rejects(()=>chatPromptResult(card, [{role:'user',text:'猫'}], '优化'), /未返回可用正文/);

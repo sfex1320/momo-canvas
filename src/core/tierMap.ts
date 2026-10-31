@@ -11,9 +11,9 @@ export type GenTierIntent = "draft" | "standard" | "refine";
 
 export const TIER_LABEL: Record<GenTierIntent, string> = { draft: "草稿", standard: "标准", refine: "精修" };
 export const TIER_DESC: Record<GenTierIntent, string> = {
-  draft: "小尺寸、1 张、便宜：快速试稿",
-  standard: "中等尺寸、2 张：日常出图",
-  refine: "高清大图、3 张：精修成稿",
+  draft: "较低质量或像素规格；保持当前数量与并发",
+  standard: "中等质量或像素规格；保持当前数量与并发",
+  refine: "较高质量或像素规格；保持当前数量与并发",
 };
 
 /** 草稿/标准/精修 → 图片家族参数（banana 存 resolution、gpt 存 quality、通用家族存 width/height） */
@@ -25,6 +25,7 @@ export function imageTierToParams(
   const resolution = intent === "draft" ? "1K" : intent === "standard" ? "2K" : "4K";
   if (family === "banana") return { resolution };
   if (family === "gpt") return { quality: intent === "draft" ? "low" : intent === "standard" ? "medium" : "high" };
+  if (aspect === 'auto') return { resolution, aspect, width: undefined, height: undefined, size: 'default' };
   // seedream/flux/qwen/kolors/generic：按当前比例的预设 × 清晰度档放大
   const r = aspect ? parseRatio(aspect) ?? 1 : 1;
   const presets = familyPresets(family);

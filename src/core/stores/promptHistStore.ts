@@ -1,6 +1,6 @@
 /**
  * 提示词历史/收藏：生成成功时自动记录用过的提示词；可收藏置顶、搜索、一键回填。
- *  普通历史保留最近 200 条（重复文本只提升时间），收藏的不淘汰。
+ *  保留最近 10 条（重复文本只提升时间），收藏仅在这十条中置顶。
  */
 import { create } from "zustand";
 import { loadJSON, saveJSON } from "../persist";
@@ -13,7 +13,7 @@ export type PromptHistItem = {
   pin: boolean;
 };
 
-const KEEP = 200;
+export const PROMPT_HISTORY_LIMIT = 10;
 
 type PromptHistState = {
   items: PromptHistItem[];
@@ -36,7 +36,13 @@ export const usePromptHist = create<PromptHistState>((set, get) => ({
   init: () =>
     (initOnce ??= (async () => {
       const saved = await loadJSON<PromptHistItem[]>("prompt-history.json", "v1");
-      set({ items: saved ?? [], loaded: true });
+      const items = [...(saved ?? [])].sort((a, b) => b.ts - a.ts).slice(0, PROMPT_HISTORY_LIMIT);
+      if (saved && saved.length > PROMPT_HISTORY_LIMIT) {
+        // 收紧旧历史前留一份本机备份，避免旧收藏无法找回。
+        await saveJSON("prompt-history-before-limit.json", "v1", saved);
+        await saveJSON("prompt-history.json", "v1", items);
+      }
+      set({ items, loaded: true });
     })()),
 
   record: (text) => {
@@ -49,12 +55,8 @@ export const usePromptHist = create<PromptHistState>((set, get) => ({
       next = [{ ...hit, ts: Date.now() }, ...items.filter((i) => i.id !== hit.id)];
     } else {
       next = [{ id: uid(8), text: t, ts: Date.now(), pin: false }, ...items];
-      const plain = next.filter((i) => !i.pin);
-      if (plain.length > KEEP) {
-        const drop = new Set(plain.slice(KEEP).map((i) => i.id));
-        next = next.filter((i) => !drop.has(i.id));
-      }
     }
+    next = next.sort((a, b) => b.ts - a.ts).slice(0, PROMPT_HISTORY_LIMIT);
     set({ items: next });
     save(next);
   },

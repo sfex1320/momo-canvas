@@ -1,0 +1,15 @@
+{
+  "tasks": 27,
+  "generatedPosters": 5,
+  "decompositions": 5,
+  "layerCompletionCandidates": 16,
+  "additionalControl": 1,
+  "verifiedOriginalPngs": 43,
+  "modelTaskSeconds": 1608.51,
+  "sourceCopyDetected": 15,
+  "textLayerCopyDetected": 15,
+  "fullSetAccepted": 0,
+  "galleryImageLinksVerified": 11,
+  "sourceWorkflowUnchanged": true,
+  "note": "文件核验与指定文案检出不等于视觉合格；总体质量结论逐张保留"
+}

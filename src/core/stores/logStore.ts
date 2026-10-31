@@ -2,7 +2,7 @@ import { compactError } from "../errorText";
 /**
  * 运行日志：每一次对外网络请求的请求体/响应体/耗时/状态。
  *  - http.ts 的 xfetch 自动上报（脱敏：不存鉴权头；请求/响应体截断，base64 折叠）
- *  - 同 URL 同状态的连续请求（异步任务轮询）合并为一条并累计次数
+ *  - 无请求体的同 URL/状态 GET 轮询合并；每次 POST 等提交独立留痕
  *  - 保留最近 200 条，最近 120 条落盘（重启后仍可查上次的失败请求）
  */
 import { create } from "zustand";
@@ -69,8 +69,8 @@ export const useRunLog = create<LogState>((set, get) => ({
     e = { ...e, url: compactError(e.url), error: e.error ? compactError(e.error) : e.error };
     const list = get().entries;
     const head = list[0];
-    // 轮询合并：紧邻的同方法同 URL 同状态 → 累计次数、刷新时间与响应
-    if (head && head.method === e.method && head.url === e.url && head.status === e.status && !e.error && !head.error) {
+    // POST即使同体也可能是第二次实际提交，不能沿用旧请求体配上新响应。
+    if (head && e.method === "GET" && e.reqBody === undefined && head.reqBody === undefined && head.method === e.method && head.url === e.url && head.status === e.status && !e.error && !head.error) {
       const merged: RunLogEntry = { ...head, ts: e.ts, durMs: e.durMs, respBody: e.respBody ?? head.respBody, count: head.count + 1 };
       const next = [merged, ...list.slice(1)];
       set({ entries: next });
@@ -138,5 +138,5 @@ export function sanitizeBody(text: string): string {
 
 /** 这些地址是高频探活/轮询/静态资源，不进日志 */
 export function shouldSkipLog(url: string): boolean {
-  return /\/system_stats|\/object_info|\/queue\b|\/history\/|\/view\?|\/ws\b/.test(url);
+  return /\/system_stats|\/object_info|\/queue\b|\/history\/|\/view\?|\/ws\b|\/extensions\/momo_sync_bridge\/momo_bridge\.js/.test(url);
 }

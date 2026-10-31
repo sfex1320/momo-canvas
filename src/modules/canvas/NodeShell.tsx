@@ -1,4 +1,3 @@
-import { compactError } from "../../core/errorText";
 /**
  * 节点外壳：统一卡片、端口、上游传入提示。
  * 节点本体保持干净：头部只有「图标 + 名称」；所有操作按钮（含各节点 headExtra 注入的动作）
@@ -7,17 +6,19 @@ import { compactError } from "../../core/errorText";
  * （框选裁剪/蒙版重绘/扩图/尺寸/增强），会话期间工具条整体切换为对应的编辑工具条。
  * media 变体：图片/视频节点无边框，预览充满整个节点。
  */
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Handle, Position, useReactFlow } from "@xyflow/react";
 import { useShallow } from "zustand/react/shallow";
 import { NODE_INPUTS, useBoard } from "../../core/stores/boardStore";
 import { useUi } from "../../core/stores/uiStore";
 import { collectUpstream, collectUpstreamParts, isNodeDirty } from "../../core/runner";
 import { NodeEditMenu } from "./NodeEditMenu";
-import { IcClose, IcCopy, IcEyeOff, IcLink, IcStop, IcTrash } from "../../ui/icons";
+import { IcScan, IcClose, IcCopy, IcEyeOff, IcLink, IcStop, IcTrash } from "../../ui/icons";
 import { abortNode, useRunTasks } from "../../core/runControl";
 import { Thumb } from "../../ui/Thumb";
 import type { NodeKind, RunStatus } from "../../core/types";
+import { nodePreviewMedia } from "../../core/nodePreview";
+import {ErrorNotice} from '../../ui/ErrorNotice';
 
 /** 上游脏标记角标：上游内容已变更（改了提示词/换了参考图/重排了组成员）时显示「待更新」，
  *  提示用户运行本节点会重新计算。订阅整个 board：任何上游编辑都会让 isNodeDirty 重算 */
@@ -189,6 +190,8 @@ export function NodeShell({  id,
   const duplicateNode = useBoard((s) => s.duplicateNode);
   const removeNode = useBoard((s) => s.removeNode);
   const updateData = useBoard((s) => s.updateData);
+  const [errorClosed,setErrorClosed]=useState(false);
+  useEffect(()=>setErrorClosed(false),[status,error]);
   const ignored = useBoard(
     (s) => !!((s.nodes.find((n) => n.id === id)?.data as Record<string, unknown> | undefined)?.ignored),
   );
@@ -220,7 +223,10 @@ export function NodeShell({  id,
             {hasInputs && !hideUpstream ? <UpstreamTool id={id} /> : null}
             {headExtra}
             <NodeEditMenu id={id} />
+          </>
+        )}
             <span className="nt-sep" />
+            <NodePreview id={id} />
             <button
               className={`icon-btn ${ignored ? "on-warn" : ""}`}
               title={ignored ? "恢复此节点（重新向下游传递）" : "忽略此节点（半透明，不向下游传递）"}
@@ -235,11 +241,9 @@ export function NodeShell({  id,
             <button className="icon-btn danger" title="删除 (Del)" aria-label="删除 (Del)" onClick={() => removeNode(id)}>
               <IcTrash size={16} />
             </button>
-          </>
-        )}
       </div>
       {children}
-      {status === "error" && error ? <div className="mnode-err nodrag nowheel">{compactError(error)}</div> : null}
+      {status === "error" && error && !errorClosed ? <ErrorNotice className="mnode-err nodrag nowheel" message={error} onClose={()=>setErrorClosed(true)}/> : null}
     </div>
   );
 }
@@ -300,3 +304,16 @@ export const PortTextIn = PortIn;
 export const PortImageIn = PortIn;
 export const PortVideoIn = PortIn;
 export const PortAudioIn = PortIn;
+
+/** 统一主结果预览入口，和选择节点/打开参数面板分离。 */
+function NodePreview({ id }: { id: string }) {
+  const node = useBoard(s => s.nodes.find(n => n.id === id));
+  if (!node) return null;
+  const media = nodePreviewMedia(node);
+  if (!media) return null;
+  return <button className="nt-btn nodrag nopan" title={media.kind === "video" ? "预览视频" : "预览图片"} onClick={(event) => {
+    event.stopPropagation();
+    if (media.images && media.images.length > 1) useUi.getState().setLightboxList(media.images);
+    else useUi.getState().setLightbox(media.src, media.compareUpstream ? collectUpstream(id).images[0] : null, media.kind);
+  }}><IcScan size={15} />预览</button>;
+}

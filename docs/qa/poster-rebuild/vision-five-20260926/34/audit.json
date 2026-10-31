@@ -1,0 +1,99 @@
+{
+  "id": "34",
+  "sourceSize": [
+    1536,
+    2048
+  ],
+  "selectedSourceFiles": [
+    "owned-object-0.png",
+    "cpu-object-1.png"
+  ],
+  "humanCandidateReview": true,
+  "originalRgbExact": true,
+  "foregroundPairOverlapPixels": 0,
+  "layers": [
+    {
+      "file": "object-0.png",
+      "width": 1536,
+      "height": 2048,
+      "visible": 407764,
+      "fractionalAlpha": 16460,
+      "sha256": "909f3964448585daa7ce0adee95b46d17a7412446d25905ea481acf89503c356"
+    },
+    {
+      "file": "object-1.png",
+      "width": 1536,
+      "height": 2048,
+      "visible": 89720,
+      "fractionalAlpha": 8492,
+      "sha256": "73787887f064e3fa7e5e20345601a0168e400bac22b7b6d82367066186964952"
+    },
+    {
+      "file": "effect-0.png",
+      "width": 1536,
+      "height": 2048,
+      "visible": 940405,
+      "fractionalAlpha": 718829,
+      "sha256": "5d3c33158e420a82d19b27c56c0d8b7a85763acd26441bb22ac6de319e980c00"
+    },
+    {
+      "file": "effect-1.png",
+      "width": 1536,
+      "height": 2048,
+      "visible": 12612,
+      "fractionalAlpha": 12612,
+      "sha256": "11783315f3481083abdd2d89bdce9b13d074299973c8b2a84537568993ef1c38"
+    }
+  ],
+  "effects": {
+    "effects": [
+      {
+        "file": "effect-soft-0.png",
+        "visibleOnly": "effect-visible-0.png",
+        "type": "glow",
+        "description": "产品后方暖黄色圆形光晕，中心最亮，向边缘柔和渐变至背景色",
+        "reconstruction": "根据原图可见柔光拟合椭圆高斯光场，重新生成渐变；不是原光晕逐像素复制",
+        "softPixelFraction": 0.22850958506266275,
+        "alphaArea": 940405,
+        "note": "依赖Qwen背景正确性；差值估计不是精确物理分解，遮挡区为CPU推断，需目视审阅"
+      },
+      {
+        "file": "effect-soft-1.png",
+        "visibleOnly": "effect-visible-1.png",
+        "type": "shadow",
+        "description": "瓶底下方淡灰色软投影，向两侧自然过渡",
+        "reconstruction": "基于亮度衰减估计软灰影并扣除背景色差基线；不复制矩形台面像素",
+        "softPixelFraction": 0.004009246826171875,
+        "alphaArea": 12612,
+        "note": "依赖Qwen背景正确性；差值估计不是精确物理分解，遮挡区为CPU推断，需目视审阅"
+      }
+    ],
+    "effectGeometryAdjustments": [
+      {
+        "type": "shadow",
+        "before": [
+          0.245,
+          0.83,
+          0.685,
+          0.87
+        ],
+        "after": [
+          0.245,
+          0.7839453125,
+          0.685,
+          0.8239453125
+        ],
+        "rule": "接触效果以实际产品蒙版底边校正视觉坐标，镜面倒影下缘延续到画布底部"
+      }
+    ],
+    "background": "masked-background/source.png",
+    "method": "已选择原像素主体＋Qwen整层背景替换候选＋光场差值/遮挡区CPU外推；局部硬合并版另存merged.png，存在边界色差，不作为这里的底图",
+    "textNotRetyped": true,
+    "movement": [
+      -138,
+      -72
+    ],
+    "qualityPassed": null
+  },
+  "review": "面霜罐与独立绿叶分开；罐盖保留，叶子在联动测试中保持位置。光晕和接触阴影独立，文字遮挡区域通过光场重建补回。遮挡处罐体未专门重绘，光晕形态与原图可能有差异。"
+}

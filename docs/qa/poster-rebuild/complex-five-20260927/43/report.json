@@ -1,0 +1,315 @@
+{
+  "id": "43",
+  "name": "三产品与价格栏 · 护肤对比",
+  "scene": "竖版护肤品三栏比较海报，浅薄荷背景，三个彼此独立无字产品从左到右摆放：左边透明蓝色滴管精华瓶，中间乳白矮圆面霜罐，右边高挑浅绿按压乳液瓶。中间产品略靠前，投影分别落在台面。下半部三个整齐价格和功效信息栏，对应三个产品。顶部主标题和横向副标题；细线与圆角小色块作为平面设计背景，产品本身没有商标字。",
+  "copy": [
+    "早晚养护三重奏",
+    "按肤况搭配你的日常",
+    "01 精华",
+    "02 面霜",
+    "03 乳液",
+    "补水透亮",
+    "锁水修护",
+    "轻盈保湿",
+    "¥159 / 30mL",
+    "¥199 / 50g",
+    "¥129 / 120mL"
+  ],
+  "width": 1536,
+  "height": 2048,
+  "seed": 202609270043,
+  "recognitionContext": "原稿中错字和乱码按 OCR 原样归属文字层，不擅自改成预期文案。产品表面标识属于产品自身。实体与独立光效如超过六层，明确报告未覆盖内容，禁止将不同实体混成同一层。",
+  "vision": "k3（MiniMax-M3 独立对照）",
+  "generation": "本地 Qwen Image 2.1",
+  "completion": "本地 Qwen Image 2.1",
+  "segmentation": "SAM 2.1 CPU + GrabCut",
+  "layers": [
+    {
+      "id": "product_serum",
+      "name": "精华瓶",
+      "role": "subject",
+      "zIndex": 5,
+      "file": "layer-0.png",
+      "completion": "complete-0.png",
+      "adopted": false
+    },
+    {
+      "id": "product_cream",
+      "name": "面霜罐",
+      "role": "subject",
+      "zIndex": 4,
+      "file": "layer-1.png",
+      "adopted": false
+    },
+    {
+      "id": "product_lotion",
+      "name": "乳液瓶",
+      "role": "subject",
+      "zIndex": 3,
+      "file": "layer-2.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-1",
+      "name": "原文字 · 早晚养护三重奏",
+      "role": "text",
+      "zIndex": 7,
+      "file": "layer-3.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-2",
+      "name": "原文字 · 早晚养护三重奏",
+      "role": "text",
+      "zIndex": 7,
+      "file": "layer-4.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-3",
+      "name": "原文字 · 按肤况搭配你的日常",
+      "role": "text",
+      "zIndex": 7,
+      "file": "layer-5.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-4",
+      "name": "原文字 · 精华",
+      "role": "text",
+      "zIndex": 7,
+      "file": "layer-6.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-5",
+      "name": "原文字 · 面霜",
+      "role": "text",
+      "zIndex": 7,
+      "file": "layer-7.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-6",
+      "name": "原文字 · 乳液",
+      "role": "text",
+      "zIndex": 7,
+      "file": "layer-8.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-7",
+      "name": "原文字 · 03",
+      "role": "text",
+      "zIndex": 7,
+      "file": "layer-9.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-8",
+      "name": "原文字 · 01",
+      "role": "text",
+      "zIndex": 7,
+      "file": "layer-10.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-9",
+      "name": "原文字 · 02",
+      "role": "text",
+      "zIndex": 7,
+      "file": "layer-11.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-10",
+      "name": "原文字 · 补水透亮",
+      "role": "text",
+      "zIndex": 7,
+      "file": "layer-12.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-11",
+      "name": "原文字 · 轻盈保湿",
+      "role": "text",
+      "zIndex": 7,
+      "file": "layer-13.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-12",
+      "name": "原文字 · 锁水修护",
+      "role": "text",
+      "zIndex": 7,
+      "file": "layer-14.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-13",
+      "name": "原文字 · 言",
+      "role": "text",
+      "zIndex": 7,
+      "file": "layer-15.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-14",
+      "name": "原文字 · 我氏",
+      "role": "text",
+      "zIndex": 7,
+      "file": "layer-16.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-15",
+      "name": "原文字 · 糍椎湿/膩大",
+      "role": "text",
+      "zIndex": 7,
+      "file": "layer-17.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-16",
+      "name": "原文字 · 团拿庆/可差大",
+      "role": "text",
+      "zIndex": 7,
+      "file": "layer-18.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-17",
+      "name": "原文字 · ￥199 / 50g",
+      "role": "text",
+      "zIndex": 7,
+      "file": "layer-19.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-18",
+      "name": "原文字 · ￥129 / 120mL",
+      "role": "text",
+      "zIndex": 7,
+      "file": "layer-20.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-19",
+      "name": "原文字 · ￥159/30mL",
+      "role": "text",
+      "zIndex": 7,
+      "file": "layer-21.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-20",
+      "name": "原文字 · 凭赢健 斗捶垒",
+      "role": "text",
+      "zIndex": 7,
+      "file": "layer-22.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-21",
+      "name": "原文字 · 凭赢健/斗捶兰",
+      "role": "text",
+      "zIndex": 7,
+      "file": "layer-23.png",
+      "adopted": false
+    },
+    {
+      "id": "effect_shadows",
+      "name": "产品投影",
+      "role": "decoration",
+      "zIndex": 2,
+      "effect": "shadow",
+      "productId": "product_serum",
+      "file": "layer-24.png",
+      "adopted": false
+    },
+    {
+      "id": "background",
+      "name": "背景",
+      "role": "background",
+      "zIndex": 0,
+      "file": "layer-25.png",
+      "adopted": false
+    }
+  ],
+  "textLayers": 15,
+  "psdReopened": true,
+  "visualPass": false,
+  "notes": [
+    "仅明确读清的文字生成原生字；乱码保留像素并列为未通过",
+    "效果为估计，透明材质为候选，不代表自动质量达标"
+  ],
+  "audit": [
+    "三个产品实体的独立轮廓相对最好；人工把瓶身商标文字留在产品上",
+    "原稿出现重复主标题和多行乱码；底图还有未识别小字",
+    "三个产品投影被归为一层且只关联第一个瓶子，不能独立移动；透明瓶仍偏实底",
+    "Qwen 精华瓶候选去掉了右侧小块残影，但透明材质和原始细节仍需复核"
+  ],
+  "commercialReady": false,
+  "manualReview": "OCR 去重与明确文案复核；未人工描边美化自动分割",
+  "testOutcome": "完整成稿未通过",
+  "completionAutoAdopted": false,
+  "receipts": [
+    {
+      "stage": "43",
+      "status": "success",
+      "seconds": 32.83,
+      "promptId": "f3ce741a-a862-4289-abe1-7b1a5cc152f8",
+      "files": [
+        {
+          "file": "source.png",
+          "width": 1536,
+          "height": 2048,
+          "mode": "RGBA",
+          "alpha": [
+            244,
+            255
+          ],
+          "sha256": "58d5c28f5288cd6917d002def8a25b5bc1672b6297008fb97868afa83be80067"
+        }
+      ]
+    },
+    {
+      "stage": "background",
+      "status": "success",
+      "seconds": 54.01,
+      "promptId": "96bead8a-cc3f-4903-af26-315cbb499c48",
+      "files": [
+        {
+          "file": "source.png",
+          "width": 1536,
+          "height": 2048,
+          "mode": "RGBA",
+          "alpha": [
+            250,
+            255
+          ],
+          "sha256": "e4d38de9a892e4913fac7247e6b9c07fa7e6d0469b1363463becb73f77130059"
+        }
+      ]
+    },
+    {
+      "stage": "complete-product_serum",
+      "status": "success",
+      "seconds": 8.02,
+      "promptId": "87980ac4-3d8b-4df7-95d5-40c1dcb16b34",
+      "files": [
+        {
+          "file": "source.png",
+          "width": 416,
+          "height": 928,
+          "mode": "RGBA",
+          "alpha": [
+            0,
+            255
+          ],
+          "sha256": "b74887ddc1d01467cec10e0f17833cac55319b07a2ad066decd89250b3e2b834"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "date": "2026-09-27",
+  "newPosters": 5,
+  "sourcePixels": [
+    1536,
+    2048
+  ],
+  "generationAndCompletion": "本地 Qwen Image 2.1",
+  "psdReadable": 10,
+  "previewPdfReadable": 5,
+  "nativeTextLayers": 8,
+  "frontendBuild": "通过",
+  "nativeSamBridge": "通过",
+  "nativeCancellation": "通过",
+  "pixelEngineTests": "通过",
+  "pipelineAndModelTests": "通过",
+  "realPanelControls": "通过",
+  "galleryInteraction": "通过",
+  "photoshopGuiExecuted": false,
+  "automaticSuccessRate": null,
+  "manualCalibration": true
+}

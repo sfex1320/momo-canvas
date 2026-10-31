@@ -6,10 +6,10 @@
 import { memo, useRef } from "react";
 import type { NodeProps } from "@xyflow/react";
 import { mediaNodeWidth, NodeShell, PortOut } from "../NodeShell";
-import { IcDownload, IcScan, IcUpload, IcVideo } from "../../../ui/icons";
+import { IcDownload, IcUpload, IcVideo } from "../../../ui/icons";
 import { useBoard } from "../../../core/stores/boardStore";
 import { useSettings } from "../../../core/stores/settingsStore";
-import { toast, useUi } from "../../../core/stores/uiStore";
+import { toast } from "../../../core/stores/uiStore";
 import { useAssets } from "../../../core/stores/assetStore";
 import { assetUrl } from "../../../core/services/assetFiles";
 import { saveVideoAs } from "../../../core/services/imageSaver";
@@ -29,7 +29,6 @@ export async function importVideoFile(f: File): Promise<{ src: string; dur: numb
 export const VideoNode = memo(function VideoNode({ id, data, selected }: NodeProps) {
   const d = data as VideoData;
   const upd = useBoard((s) => s.updateData);
-  const setLightbox = useUi((s) => s.setLightbox);
   const fileRef = useRef<HTMLInputElement>(null);
   // 宽度随视频比例自适应（竖屏窄、横屏宽）
   const dims = useVideoDims(d.src);
@@ -68,9 +67,7 @@ export const VideoNode = memo(function VideoNode({ id, data, selected }: NodePro
       headExtra={
         d.src ? (
           <>
-            <button className="nt-btn" title="放大播放" onClick={() => setLightbox(d.src!, null, "video")}>
-              <IcScan size={14} /> 放大
-            </button>
+            
             <button className="nt-btn" title="替换视频" onClick={() => fileRef.current?.click()}>
               <IcUpload size={14} /> 替换
             </button>
@@ -83,7 +80,7 @@ export const VideoNode = memo(function VideoNode({ id, data, selected }: NodePro
     >
       <div className="mnode-body">
         {d.src ? (
-          <VideoThumb className="img-main" src={d.src} />
+          <VideoThumb className="img-main" previewOnClick={false} src={d.src} />
         ) : d.status === "running" ? (
           /* 导入中：status 已 running 但 src 未写入，不能继续显示「点击导入视频」空态 */
           <div className="skeleton">

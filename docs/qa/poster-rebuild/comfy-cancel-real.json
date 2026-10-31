@@ -1,0 +1,468 @@
+{
+  "promptId": "87ef0df6-8d0b-445c-b5c7-ec7e018d8152",
+  "cancelResponse": {
+    "cancelled": true
+  },
+  "history": {
+    "prompt": [
+      7,
+      "87ef0df6-8d0b-445c-b5c7-ec7e018d8152",
+      {
+        "1": {
+          "class_type": "UNETLoader",
+          "inputs": {
+            "unet_name": "ming_image_0.1_design_layer_int8_convrot.safetensors",
+            "weight_dtype": "default"
+          },
+          "_meta": {
+            "title": "Ming 图像模型 INT8"
+          }
+        },
+        "2": {
+          "class_type": "CLIPLoader",
+          "inputs": {
+            "clip_name": "ming_image_0.1_ling_mini_2.0_layer_int8_convrot.safetensors",
+            "type": "qwen_image",
+            "device": "default"
+          },
+          "_meta": {
+            "title": "Ming 专用文本/视觉编码器 INT8"
+          }
+        },
+        "3": {
+          "class_type": "VAELoader",
+          "inputs": {
+            "vae_name": "ming_image_vae_bf16.safetensors"
+          },
+          "_meta": {
+            "title": "Ming RGBA VAE"
+          }
+        },
+        "4": {
+          "class_type": "LoadImage",
+          "inputs": {
+            "image": "momo_poster_fixture.png"
+          },
+          "_meta": {
+            "title": "选择要拆层的图片（附示例）"
+          }
+        },
+        "5": {
+          "class_type": "ResizeImageMaskNode",
+          "inputs": {
+            "input": [
+              "4",
+              0
+            ],
+            "resize_type": "scale total pixels",
+            "resize_type.megapixels": 1.0,
+            "scale_method": "lanczos"
+          },
+          "_meta": {
+            "title": "按比例缩放到约 1024² 像素"
+          }
+        },
+        "6": {
+          "class_type": "ResizeImageMaskNode",
+          "inputs": {
+            "input": [
+              "5",
+              0
+            ],
+            "resize_type": "scale to multiple",
+            "resize_type.multiple": 16,
+            "scale_method": "lanczos"
+          },
+          "_meta": {
+            "title": "尺寸对齐到 16 像素"
+          }
+        },
+        "7": {
+          "class_type": "GetImageSize",
+          "inputs": {
+            "image": [
+              "6",
+              0
+            ]
+          },
+          "_meta": {
+            "title": "读取工作尺寸"
+          }
+        },
+        "8": {
+          "class_type": "PrimitiveInt",
+          "inputs": {
+            "value": 2
+          },
+          "_meta": {
+            "title": "拆层数量 N（不含合成图）"
+          }
+        },
+        "9": {
+          "class_type": "ComfyMathExpression",
+          "inputs": {
+            "expression": "4*a+1",
+            "values.a": [
+              "8",
+              0
+            ]
+          },
+          "_meta": {
+            "title": "N 自动转换为 latent 长度"
+          }
+        },
+        "10": {
+          "class_type": "PrimitiveStringMultiline",
+          "inputs": {
+            "value": "1. All original typography on transparency.\n2. Pale blue-gray background without lettering."
+          },
+          "_meta": {
+            "title": "各层内容（换图时按需改写）"
+          }
+        },
+        "11": {
+          "class_type": "StringFormat",
+          "inputs": {
+            "values.a": [
+              "8",
+              0
+            ],
+            "values.b": [
+              "10",
+              0
+            ],
+            "f_string": "Decompose this image into {a} layers.\nNumber of layers: {a}\n{b}"
+          },
+          "_meta": {
+            "title": "自动组合层数与分层要求"
+          }
+        },
+        "12": {
+          "class_type": "TextEncodeMingImageEdit",
+          "inputs": {
+            "clip": [
+              "2",
+              0
+            ],
+            "vae": [
+              "3",
+              0
+            ],
+            "prompt": [
+              "11",
+              0
+            ],
+            "images.image_1": [
+              "6",
+              0
+            ]
+          },
+          "_meta": {
+            "title": "按参考图和要求编码"
+          }
+        },
+        "13": {
+          "class_type": "ConditioningZeroOut",
+          "inputs": {
+            "conditioning": [
+              "12",
+              0
+            ]
+          },
+          "_meta": {
+            "title": "负向条件：特征归零"
+          }
+        },
+        "14": {
+          "class_type": "EmptyHunyuanLatentVideo",
+          "inputs": {
+            "width": [
+              "7",
+              0
+            ],
+            "height": [
+              "7",
+              1
+            ],
+            "length": [
+              "9",
+              1
+            ],
+            "batch_size": 1
+          },
+          "_meta": {
+            "title": "同时生成合成图和 N 个层"
+          }
+        },
+        "15": {
+          "class_type": "ModelSamplingFlux",
+          "inputs": {
+            "model": [
+              "1",
+              0
+            ],
+            "max_shift": 1.35,
+            "base_shift": 1.35,
+            "width": [
+              "7",
+              0
+            ],
+            "height": [
+              "7",
+              1
+            ]
+          },
+          "_meta": {
+            "title": "采样时间步"
+          }
+        },
+        "16": {
+          "class_type": "KSampler",
+          "inputs": {
+            "model": [
+              "15",
+              0
+            ],
+            "seed": 202609261234,
+            "steps": 12,
+            "cfg": 3.0,
+            "sampler_name": "euler",
+            "scheduler": "simple",
+            "positive": [
+              "12",
+              0
+            ],
+            "negative": [
+              "13",
+              0
+            ],
+            "latent_image": [
+              "14",
+              0
+            ],
+            "denoise": 1.0
+          },
+          "_meta": {
+            "title": "12步；标准 CFG 3 对应官方公式的 2"
+          }
+        },
+        "17": {
+          "class_type": "LatentCutToBatch",
+          "inputs": {
+            "samples": [
+              "16",
+              0
+            ],
+            "dim": "t",
+            "slice_size": 1
+          },
+          "_meta": {
+            "title": "各层独立解码，避免当成视频帧插值"
+          }
+        },
+        "18": {
+          "class_type": "VAEDecodeTiled",
+          "inputs": {
+            "samples": [
+              "17",
+              0
+            ],
+            "vae": [
+              "3",
+              0
+            ],
+            "tile_size": 512,
+            "overlap": 64,
+            "temporal_size": 8,
+            "temporal_overlap": 4
+          },
+          "_meta": {
+            "title": "解码 RGBA 图片层"
+          }
+        },
+        "19": {
+          "class_type": "ImageFromBatch",
+          "inputs": {
+            "image": [
+              "18",
+              0
+            ],
+            "batch_index": 0,
+            "length": 1
+          },
+          "_meta": {
+            "title": "第0张：模型合成图"
+          }
+        },
+        "20": {
+          "class_type": "ImageFromBatch",
+          "inputs": {
+            "image": [
+              "18",
+              0
+            ],
+            "batch_index": 1,
+            "length": [
+              "8",
+              0
+            ]
+          },
+          "_meta": {
+            "title": "第1张起：N个独立透明层"
+          }
+        },
+        "21": {
+          "class_type": "SaveImage",
+          "inputs": {
+            "images": [
+              "19",
+              0
+            ],
+            "filename_prefix": "MING/layers_1024/composite"
+          },
+          "_meta": {
+            "title": "保存合成图"
+          }
+        },
+        "22": {
+          "class_type": "SaveImage",
+          "inputs": {
+            "images": [
+              "20",
+              0
+            ],
+            "filename_prefix": "MING/layers_1024/layer"
+          },
+          "_meta": {
+            "title": "保存各层 PNG（按生成顺序编号）"
+          }
+        }
+      },
+      {
+        "client_id": "momo-poster-cancel-qa",
+        "create_time": 1790356295606
+      },
+      [
+        "21",
+        "22"
+      ]
+    ],
+    "outputs": {},
+    "status": {
+      "status_str": "error",
+      "completed": false,
+      "messages": [
+        [
+          "execution_start",
+          {
+            "prompt_id": "87ef0df6-8d0b-445c-b5c7-ec7e018d8152",
+            "timestamp": 1790356295608
+          }
+        ],
+        [
+          "execution_cached",
+          {
+            "nodes": [
+              "1",
+              "2",
+              "3",
+              "4",
+              "5",
+              "6",
+              "7",
+              "8",
+              "9",
+              "14",
+              "15"
+            ],
+            "prompt_id": "87ef0df6-8d0b-445c-b5c7-ec7e018d8152",
+            "timestamp": 1790356295622
+          }
+        ],
+        [
+          "execution_interrupted",
+          {
+            "prompt_id": "87ef0df6-8d0b-445c-b5c7-ec7e018d8152",
+            "node_id": "12",
+            "node_type": "TextEncodeMingImageEdit",
+            "executed": [
+              "11",
+              "10"
+            ],
+            "timestamp": 1790356299739
+          }
+        ]
+      ]
+    },
+    "meta": {}
+  },
+  "systemAfter": {
+    "system": {
+      "os": "win32",
+      "ram_total": 68628193280,
+      "ram_free": 33598468096,
+      "comfyui_version": "0.37.0",
+      "required_frontend_version": "1.53.6",
+      "installed_templates_version": "0.11.66",
+      "required_templates_version": "0.11.66",
+      "comfy_package_versions": [
+        {
+          "name": "comfyui-frontend-package",
+          "installed": "1.53.6",
+          "required": "1.53.6"
+        },
+        {
+          "name": "comfyui-workflow-templates",
+          "installed": "0.11.66",
+          "required": "0.11.66"
+        },
+        {
+          "name": "comfyui-embedded-docs",
+          "installed": "0.5.12",
+          "required": "0.5.12"
+        },
+        {
+          "name": "comfy-kitchen",
+          "installed": "0.2.35",
+          "required": "0.2.35"
+        },
+        {
+          "name": "comfy-aimdo",
+          "installed": "0.5.5",
+          "required": "0.5.5"
+        }
+      ],
+      "python_version": "3.13.11 (tags/v3.13.11:6278944, Dec  5 2025, 16:26:58) [MSC v.1944 64 bit (AMD64)]",
+      "pytorch_version": "2.9.1+cu130",
+      "embedded_python": false,
+      "deploy_environment": "local-git",
+      "argv": [
+        "G:\\ciomfyui AI\\ComfyUI-aki-v3\\ComfyUI\\main.py",
+        "--port",
+        "8909",
+        "--disable-auto-launch"
+      ]
+    },
+    "devices": [
+      {
+        "name": "cuda:0 NVIDIA GeForce RTX 5090 : cudaMallocAsync",
+        "type": "cuda",
+        "index": 0,
+        "vram_total": 34162016256,
+        "vram_free": 6821351132,
+        "torch_vram_total": 67108864,
+        "torch_vram_free": 46247644
+      }
+    ]
+  },
+  "globalInterruptUsed": false,
+  "remainingQueue": {
+    "queue_running": [],
+    "queue_pending": []
+  },
+  "recovery": {
+    "promptId": "6caf47b0-8c90-44d9-bc27-b27b8115f2ff",
+    "seconds": 34.18290569999954,
+    "status": "success"
+  }
+}

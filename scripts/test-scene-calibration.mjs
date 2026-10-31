@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {mergeSceneCalibration} from '../src/core/sceneComposite/calibration.ts';
+const region={id:'wall',name:'墙面',semantic:'墙',quad:[[.1,.1],[.9,.1],[.9,.9],[.1,.9]],polygon:[[.1,.1],[.9,.1],[.9,.9],[.1,.9]],holes:[]};
+const original={regions:[region],summary:'室内',warnings:[]};
+const quad=[[.1,-.2],[.9,-.4],[.9,.9],[.1,.7]];
+const checked=mergeSceneCalibration(original,{regions:[{...region,quad},{...region,id:'extra'}]});
+assert.equal(checked.regions.length,1,'第二模型不得增加碎片');
+assert.deepEqual(checked.regions[0].quad,quad,'画外支撑面保持消失方向');
+const missing=mergeSceneCalibration(original,{regions:[{...region,id:'unrelated'}]});
+assert.deepEqual(missing.regions[0],region);assert.equal(missing.warnings.length,1);
+const uncertain=mergeSceneCalibration(original,{regions:[{...region,quad:undefined}]});
+assert.equal(uncertain.regions[0].quad,undefined,'不能确定的透视不以矩形兜底');
+assert.equal(uncertain.warnings.length,1);
+console.log('双模型按区域校准、画外透视与失败保留通过');

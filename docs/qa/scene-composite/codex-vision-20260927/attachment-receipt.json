@@ -1,0 +1,33 @@
+{
+  "failedSessionAttachments": [
+    {
+      "session": "rollout-2026-09-27T02-03-50-01a0dee3-3fcd-7d01-97a1-16f554b3476a.jsonl",
+      "width": 1,
+      "height": 1,
+      "bytes": 761
+    },
+    {
+      "session": "rollout-2026-09-27T00-56-34-01a0dea5-ac91-7ae2-bc5e-e61432cb16dd.jsonl",
+      "width": 1,
+      "height": 1,
+      "bytes": 761
+    }
+  ],
+  "verifiedImages": [
+    {
+      "file": "background.png",
+      "width": 1536,
+      "height": 1024
+    },
+    {
+      "file": "person.jpg",
+      "width": 576,
+      "height": 1024
+    },
+    {
+      "file": "returned-image.png",
+      "width": 1536,
+      "height": 1024
+    }
+  ]
+}

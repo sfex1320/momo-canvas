@@ -1,0 +1,42 @@
+{
+  "template": "00_统一工作台_比例与原生2K · 定制",
+  "optionalImageSlots": [
+    "image_1",
+    "image_2",
+    "image_3",
+    "image_4",
+    "image_5",
+    "image_6",
+    "image_7",
+    "image_8",
+    "image_9",
+    "image_10"
+  ],
+  "checks": [
+    {
+      "images": 0,
+      "task": "文生图",
+      "uploads": 0,
+      "passed": true
+    },
+    {
+      "images": 1,
+      "task": "单图编辑",
+      "uploads": 1,
+      "passed": true
+    },
+    {
+      "images": 3,
+      "task": "多图编辑",
+      "uploads": 3,
+      "passed": true
+    },
+    {
+      "images": 10,
+      "task": "多图编辑",
+      "uploads": 10,
+      "passed": true
+    }
+  ],
+  "submittedToComfy": false
+}

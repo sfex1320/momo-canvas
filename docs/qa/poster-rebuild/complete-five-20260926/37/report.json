@@ -1,0 +1,74 @@
+{
+  "id": "37",
+  "name": "透明香水与镜面倒影",
+  "scene": "一只无字透明玻璃方形香水瓶，少量淡金色液体，银色瓶盖，真实通透玻璃边缘和折射。摆在浅灰微反光台面，下方清楚镜面倒影，背景淡灰暖光。只有一个瓶子，没有重复瓶子。真实商业摄影。",
+  "copy": [
+    "清透之境",
+    "纯净香氛",
+    "50mL / ¥269"
+  ],
+  "width": 1536,
+  "height": 2048,
+  "seed": 202609263601,
+  "vision": "k3（MiniMax-M3 独立对照）",
+  "generation": "本地 Qwen Image 2.1",
+  "completion": "本地 Qwen Image 2.1",
+  "segmentation": "SAM 2.1 CPU + GrabCut",
+  "layers": [
+    {
+      "id": "perfume_bottle",
+      "name": "香水瓶主体",
+      "role": "subject",
+      "zIndex": 3,
+      "file": "layer-0.png",
+      "completion": "complete-0.png",
+      "adopted": true
+    },
+    {
+      "id": "original-text-1",
+      "name": "原文字 · 清透之境",
+      "role": "text",
+      "zIndex": 6,
+      "file": "layer-1.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-2",
+      "name": "原文字 · 50mL / ￥269",
+      "role": "text",
+      "zIndex": 6,
+      "file": "layer-2.png",
+      "adopted": false
+    },
+    {
+      "id": "bottle_reflection",
+      "name": "倒影与台面折射光纹",
+      "role": "decoration",
+      "zIndex": 2,
+      "effect": "reflection",
+      "productId": "perfume_bottle",
+      "file": "layer-3.png",
+      "adopted": false
+    },
+    {
+      "id": "background",
+      "name": "背景",
+      "role": "background",
+      "zIndex": 0,
+      "file": "layer-4.png",
+      "adopted": false
+    }
+  ],
+  "textLayers": 2,
+  "psdReopened": true,
+  "visualPass": null,
+  "notes": [
+    "文字经过校对；原像素字与替代字体原生字分别交付",
+    "效果为估计，透明材质为候选，不代表自动质量达标"
+  ],
+  "audit": [
+    "采用透明补齐，浅色和深色底可见透光",
+    "倒影与台面光纹另做人工背景校准；换底光色仍需审阅"
+  ],
+  "visualStatus": "经人工校对和候选择优，供逐层审阅"
+}

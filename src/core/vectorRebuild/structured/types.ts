@@ -1,0 +1,138 @@
+/** P1/P2c 结构化绘制协议。坐标均为源图像素；不依赖宿主、文件系统或 store。 */
+export type Point = number[];
+export type NumericArray = ArrayLike<number> & Iterable<number>;
+export interface RasterPixels { rgba: Uint8ClampedArray; width: number; height: number }
+export interface RasterBackend {
+  decode(bytes: Uint8Array, mimeType?: string): Promise<RasterPixels>;
+  renderToPixels(svg: string, width: number, height: number): Promise<RasterPixels>;
+}
+export interface PartMask {
+  label: string;
+  score: number;
+  bbox: number[];
+  mask: Uint8Array;
+  /** 可选稳定来源，测试导入时保留原型 gsam-组/序号。 */
+  source?: string;
+}
+/** 按类型与检测框中心距离定位，不依赖检测顺序或内部 id。 */
+export interface PartRef { part: string; near: [number, number] }
+/** 可序列化的人工结构校对；source 必须说明来源。坐标为源图像素。 */
+export type StructureCorrection = { source: string } & (
+  | { kind: 'ownershipLine'; partA: PartRef; partB: PartRef; line: [[number, number], [number, number]]; sideA: 'left' | 'right' }
+  | { kind: 'laceRegion'; shoe: PartRef; box: [number, number, number, number] }
+);
+export interface StructuredOptions { tolerance?: number }
+export interface StructuredRedrawInput extends RasterPixels { masks?: PartMask[]; options?: StructuredOptions; structureCorrections?: StructureCorrection[] }
+export const STRUCTURED_STAGES = ['主色', '部件', '几何', '笔触', '鞋带', '层序', '补全', '输出'] as const;
+export type StructuredStage = typeof STRUCTURED_STAGES[number];
+export interface StructuredProgress { stage: StructuredStage; completed: number; total: number }
+export type ProgressListener = (progress: StructuredProgress) => void;
+export interface PaletteColor { id: string; rgb: number[]; lab: number[]; hex: string; pixels: number; share: number }
+export interface Purified {
+  labels: Int16Array; coverages: Float32Array[]; palette: PaletteColor[];
+  diagnostics: { stablePixels: number; mixedPixels: number; candidates: { k: number; labMse: number }[]; selected: number; selection: string; alphaPolicy: string };
+}
+export interface Region { index: number; color: number; pixels: number[]; area: number; bbox: number[]; firstPixel: number }
+export interface Components { ids: Int32Array; regions: Region[] }
+export interface GraphPath { points: Point[]; pixels: number[]; from: number | null; to: number | null; closed: boolean }
+export interface GraphNode { id: number; position: Point; pixels: number[]; type: string }
+export interface SkeletonGraph { nodes: GraphNode[]; endpoints: GraphNode[]; junctions: GraphNode[]; paths: GraphPath[] }
+export interface Anchor { position: Point; type: string; angle: number | null; handleIn: Point | null; handleOut: Point | null }
+export interface Segment {
+  type: 'line' | 'curve'; p0: Point; p1: Point; c1?: Point; c2?: Point;
+  from?: number; to?: number; geometry?: string; error?: number; loss?: number; fitMax?: number;
+}
+export interface Deviation { max: number; mean: number; samples: number; samplingStep?: number; reference?: string; method?: string }
+export interface SidedDeviation { inward: number; outward: number; samplingStep: number; limit: number }
+export interface Primitive { type: string; center?: Point; rx?: number; ry?: number; rotation?: number; residual?: number; radius?: number; sweep?: number }
+export interface FitOptions { tolerance?: number; sidePolicy?: string; materialSide?: number; bias?: number; signedDistance?: ((p: Point) => number) | null }
+export interface FitPath {
+  closed: boolean; anchors: Anchor[]; segments: Segment[]; primitive: Primitive | null; sourcePointCount: number;
+  deviation: Deviation; sidedDeviation?: SidedDeviation; g1: { checked?: number; maxSin: number };
+  optimizer: { method: string; candidateStep: number; tolerance: number; smoothing: string; cornerWindowPx: number; cornerTurn: number; sidePolicy?: string | null; fitBias?: number; signedCheckStep?: number; limitedSide?: number; feasibilityMargin?: number };
+}
+export interface WidthCandidate { width: number; xor: number; coverageLoss: number }
+export interface WidthCalibration {
+  width: number; method: string; samples: number; xor: number; coverageLoss?: number; candidates: WidthCandidate[]; localWidths: number[]; variation: number; paintMode: string;
+}
+export interface Stroke {
+  id: string; sourceStrokeIndex: number; role: string; points: Point[]; closed: boolean; edgeIds: number[];
+  width: number; startWidth: number; endWidth: number; calibration: WidthCalibration; widthPolicy: string; sourcePixelCount: number;
+}
+export interface HiddenExtension { node: number; from: Point; to: Point; length: number; basis: string }
+export interface Crossing {
+  node: number; position: Point; edgeIds: number[]; pairs: number[][]; unpaired: number[]; tangentCost: number;
+  strokeIds: number[]; upperStroke: number; basis: string; evidence: { upperStroke: number; note: string } | null;
+  orderConflicts?: StrokeConflict[]; originalUpperStroke?: number; hiddenCompletion?: (HiddenExtension & { stroke: number })[]; orderResolved?: boolean;
+}
+export interface StrokeConflict { lower: number; upper: number; node: number; reason: string }
+export interface StrokeDetail { strokes: Stroke[]; crossings: Crossing[]; inkMask: Uint8Array }
+export interface LaceEntry { stroke: Stroke; index: number; mask: Uint8Array; centerline: Point[]; hiddenExtensions: HiddenExtension[] }
+export interface Detection {
+  label: string; score: number; box_xyxy: number[]; mask_pixels: number; source: string; mask: Uint8Array;
+  part: string; semanticNote?: string; mergeInto?: string; fallbackOnly?: boolean;
+}
+export interface SuppressedDetection { label: string; source: string; reason: string; kept: string }
+export interface Part {
+  id: string; index: number; part: string; label: string;
+  detection: { source: string; score: number; box: number[]; area: number } | null;
+  semanticNotes: string[]; pixels?: number; z?: number; parentShoe?: string; parentId?: string; semantic?: boolean;
+  subparts?: { id: string; label: string; detection: Part['detection'] }[];
+}
+export interface Face extends Region { owner: number; voteCounts: Record<string, number>; voteConfidence: number }
+export interface PartState {
+  parts: Part[]; allParts: Part[]; owners: Int16Array; votes: Int16Array; faces: Face[]; foreground: Uint8Array; background: Uint8Array;
+  black: number; white: number; ties: number[][]; cc: Components;
+  diagnostics: { foregroundCount: number; fallbackOnlyMasks: string[]; bodyGroups: number; maskPixelsWithoutVote: number; unassignedBlack: number; boundary: string };
+}
+export interface LayerEvidence {
+  position: Point; barPart: string; stemPart: string; confidence: number; contourOcclusionConfirmed?: boolean;
+  straightness?: number; perpendicularity?: number; branchRadii?: number[]; note?: string;
+}
+export interface LayerRelation {
+  lower: string; upper: string; confidence: number; basis: string; evidence: LayerEvidence[];
+  boundaryPixels?: number; rule?: string; rejectedReason?: string;
+}
+export interface LayerOrder { ordered: (Part & { z: number })[]; accepted: LayerRelation[]; rejected: LayerRelation[]; evidence?: LayerEvidence[]; graph?: SkeletonGraph }
+export interface DrawingGeometry { role: string; color: string; points: Point[]; closed: boolean; materialSide?: number; paintMode?: string; description?: string; sourceStrokeIndices?: number[] }
+export interface DrawingSource extends Part {
+  bbox: number[]; geometries: DrawingGeometry[]; laceEntries: (Omit<LaceEntry, 'mask'> & { mask?: undefined; contours: { points: Point[]; materialSide: number }[] })[];
+  laceColor: string; crossings: Crossing[]; strokeCalibrations: Omit<Stroke, 'points'>[]; hasFaces: boolean;
+}
+export interface DrawingPathMetadata {
+  id: string; role: string; color: string; materialSide?: number; paintMode?: string; description?: string; sourceStrokeIndices?: number[];
+  laceIndex?: number; width?: number; startWidth?: number; endWidth?: number; calibration?: WidthCalibration;
+  centerline?: Point[]; start?: Point; end?: Point; hiddenExtensions?: HiddenExtension[]; over?: string[]; under?: string[];
+  occlusionUpper?: string; jointLower?: string;
+}
+export interface DrawingPath extends FitPath, DrawingPathMetadata { subpaths?: FitPath[] }
+export interface DrawingPart extends Part { bbox: number[]; paths: DrawingPath[]; crossings: Crossing[]; strokeCalibrations: Omit<Stroke, 'points'>[]; hasFaces: boolean; laceColor: string }
+export interface OcclusionRecord {
+  id: string; lower: string; upper: string; depth: number; overlap: number; interfaceCenter: Point; tangent: Point;
+  contactSamples: number; paths: string[]; anchors: number; hiddenPixels: number; basis: string;
+}
+export interface VariantSummary { tolerance: number; anchors: number; paths: number; maxDeviation: number; meanDeviation: number; overTolerance: number; g1MaxSin: number }
+export interface DrawingPlan {
+  schema: 'momo-part-redraw-p2'; schemaVersion: 2; name: string; width: number; height: number; sourceSha256: string;
+  options: { tolerance: number; scoreThreshold: number; nmsThreshold: number }; palette: PaletteColor[]; white: number; black: number;
+  structureCorrections?: StructureCorrection[];
+  parts: DrawingPart[]; occlusion: OcclusionRecord[]; variants: VariantSummary[];
+  layers: { accepted: LayerRelation[]; rejected: LayerRelation[]; evidence: LayerEvidence[] };
+  segmentation: { sources: { source: string }[]; missingDefaultGroups: number[]; suppressed: SuppressedDetection[]; detections: Omit<Detection, 'mask'>[]; diagnostics: PartState['diagnostics']; noise: { regions: number; pixels: number; minArea: number } };
+}
+export interface CoreBlackMetrics { blackPixels: number; renderMissingBlackPixels: number; renderMissingBlackRatio: number; coreBlackPixels: number; coreColorPixels: number; coreMissingBlackPixels: number; coreExtraBlackPixels: number; coreMissingBlackRatio: number; coreExtraBlackRatio: number; method: string }
+export interface PixelMetrics {
+  color: { maeRGB: number; rmseRGB: number; maxChannelError: number; range: string };
+  edge: { mean: number; max: number; directional: { mean: number; max: number; pixels: number }[]; threshold: number; method: string };
+}
+export interface StructuredPart {
+  id: string; name: string; z: number; parentId: string | null; semantic: boolean; anchors: number;
+  paths: { id: string; d: string; role: '剪影' | '面' | '笔触' | '鞋带'; sourceRole: string; color: string; anchors: number }[];
+}
+export interface StructuredRedrawResult {
+  svg: string; parts: StructuredPart[]; plan: DrawingPlan;
+  metrics: PixelMetrics & { anchors: { total: number; paper: number; byPart: { id: string; part: string; z: number; anchors: number; silhouetteAnchors: number }[] }; shoelaceStrokes: number; core: CoreBlackMetrics };
+  timings: Record<StructuredStage | 'total', number>;
+}
+export type WorkerRequest = { type: 'run'; input: StructuredRedrawInput };
+export type WorkerResponse = { type: 'progress'; progress: StructuredProgress } | { type: 'result'; result: StructuredRedrawResult } | { type: 'error'; error: string };

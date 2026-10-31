@@ -1,0 +1,5 @@
+import type {AgentRuntimeRun} from '../../core/types';
+export function AgentPlanningReceipts({run}:{run:AgentRuntimeRun}){
+ const rows=run.planningReceipts??[],labels={intent:'提交意图已保存',received:'已返回，待计划校验',invalid:'计划未通过校验',accepted:'计划通过本地校验',unknown:'原结果未知，未自动重投',unsubmitted:'已确认未提交，原意图保留'};
+ return <details className="ar-log"><summary>规划调用原始记录（{rows.length}）</summary><small>记录原模型选择、请求和响应。计划校验通过后，任务执行与成品仍须分别验收。</small>{!rows.length?<p>此历史规划没有保存原始回执；现有摘要与任务继续保留。</p>:rows.map(r=><details key={r.id}><summary>{new Date(r.startedAt).toLocaleString()} · {labels[r.status]} · 版本 {r.revision}</summary><small>{r.model} · {r.protocol} · {r.id}</small><details><summary>原规划请求</summary><pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{JSON.stringify(r.request,null,2)}</pre></details>{r.responseText!==undefined?<details><summary>原模型响应</summary><pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{r.responseText}</pre></details>:null}{r.error?<p role="status">{r.error}</p>:null}</details>)}</details>;
+}

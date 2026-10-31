@@ -6,6 +6,7 @@ import {codexStatus,codexExecutable,saveCodexExecutable,type CodexStatus,type Co
 import {errMsg,isTauri} from "../../core/utils";
 import {openExternal} from "../../core/external";
 import {useSettings} from "../../core/stores/settingsStore";
+import {CodexOriginalTasks} from './CodexOriginalTasks';
 
 export function CodexBridgeCard(){
  const [expanded,setExpanded]=useState(false);
@@ -21,6 +22,7 @@ export function CodexBridgeCard(){
  return <section className="codex-bridge-card" onMouseLeave={()=>setExpanded(false)} onKeyDown={e=>{if(e.key==="Escape")setExpanded(false);}}><div><b>Codex 会员</b><button className="btn sm" onClick={()=>{selectCodexCreation();useUi.getState().closeSettings();useUi.getState().setAgentOpen(true);}}>打开助手</button><button className="btn sm" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>连接与额度 {expanded?"收起":"展开"}</button></div>
  {consoleOpen&&<CodexConsole onClose={()=>setConsoleOpen(false)}/>}
  {expanded&&<div className="codex-bridge-drawer"><button className="btn sm" onClick={()=>setConsoleOpen(true)}>文件任务</button>
+ <CodexOriginalTasks/>
  <p>使用本机 Codex 的 ChatGPT 登录与共享额度。画布按需启动后台进程，无需保持 Codex 窗口开启。网络沿用本机环境；不自动切换付费 API。</p>
  <p>换电脑：先在新电脑安装 Codex 并用 ChatGPT 登录，再点“绑定本机”，连接成功后选择“用于对话与生图”。账号额度跟随登录账号，项目文件需另外迁移。</p>
  <div className="codex-bridge-actions"><button className="btn sm" disabled={busy||!isTauri} title="清除旧电脑的程序路径，自动检测本机 Codex；不退出或更换 Codex 账号" onClick={()=>void bindLocal()}>绑定本机</button><button className="btn sm" disabled={status?.account.type!=="chatgpt"} onClick={()=>{useSettings.getState().setDefault("chat","codex-membership::codex-chat");useSettings.getState().setDefault("image","codex-membership::codex-image");}}>用于对话与生图</button><button className="btn sm" disabled={busy||!isTauri} onClick={()=>void refresh()}>{busy?"连接中…":"检查连接与额度"}</button><button className="btn sm" disabled={busy||!isTauri} onClick={()=>void choose().catch(e=>setError(errMsg(e)))}>选择 Codex 程序</button><button className="btn sm" onClick={()=>void openExternal("https://learn.chatgpt.com/docs/auth")}>登录说明</button><button className="btn sm" disabled={status?.account.type!=="chatgpt"||defaults.image==="codex-membership::codex-image"} onClick={()=>useSettings.getState().setDefault("image","codex-membership::codex-image")}>{defaults.image==="codex-membership::codex-image"?"已用于默认生图":"设为默认生图"}</button></div>

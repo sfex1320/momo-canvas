@@ -1,0 +1,276 @@
+{
+  "layers": [
+    {
+      "id": "background",
+      "name": "背景",
+      "role": "background",
+      "description": "Full-canvas pale mint background with two thin vertical divider lines separating the three product columns. Remove all foreground products, all text/labels, and any shadows or reflections currently present. Restore the clean gradient and flat surface that the three products and their shadows are obscuring.",
+      "box": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "transparentMaterial": false
+    },
+    {
+      "id": "text_block",
+      "name": "海报文案",
+      "role": "text",
+      "description": "All OCR-confirmed text in a single semantic layer. Includes the three headline strips at top, the three product category labels with numeric badges (01/02/03), the three sub-benefit phrases, the corrupted/garbled character lines, the three price lines, and the three trailing tag lines at the bottom. OCR entries that appear as garbled or mistyped characters (e.g. '言', '我氏', '糍椎湿/膩大', '团拿庆/可差大', '凭赢健 斗捶垒', '凭赢健/斗捶兰') are kept verbatim and not auto-corrected.",
+      "box": [
+        0.04,
+        0.04,
+        0.92,
+        0.9
+      ],
+      "text": "早晚养护三重奏\n早晚养护三重奏\n按肤况搭配你的日常\n精华\n面霜\n乳液\n03\n01\n02\n补水透亮\n轻盈保湿\n锁水修护\n言\n我氏\n糍椎湿/膩大\n团拿庆/可差大\n￥199 / 50g\n￥129 / 120mL\n￥159/30mL\n凭赢健 斗捶垒\n凭赢健/斗捶兰",
+      "productId": null
+    },
+    {
+      "id": "subject_serum",
+      "name": "精华瓶",
+      "role": "subject",
+      "description": "Transparent blue glass dropper bottle, cap included (silver collar + white rubber dropper bulb), filled with blue liquid. Includes the on-bottle surface marking/logo text as part of the bottle itself. Excludes any independent shadow, glow, or reflection underneath it.",
+      "box": [
+        0.06,
+        0.18,
+        0.22,
+        0.5
+      ],
+      "positivePoints": [
+        [
+          0.17,
+          0.27
+        ],
+        [
+          0.17,
+          0.4
+        ],
+        [
+          0.17,
+          0.55
+        ],
+        [
+          0.21,
+          0.45
+        ],
+        [
+          0.13,
+          0.45
+        ],
+        [
+          0.19,
+          0.34
+        ],
+        [
+          0.15,
+          0.5
+        ]
+      ],
+      "negativePoints": [
+        [
+          0.02,
+          0.1
+        ],
+        [
+          0.95,
+          0.1
+        ],
+        [
+          0.5,
+          0.1
+        ],
+        [
+          0.5,
+          0.95
+        ],
+        [
+          0.35,
+          0.4
+        ],
+        [
+          0.6,
+          0.4
+        ],
+        [
+          0.07,
+          0.78
+        ]
+      ],
+      "transparentMaterial": true,
+      "attachments": [
+        "滴管瓶盖",
+        "瓶身表面标识"
+      ]
+    },
+    {
+      "id": "subject_cream",
+      "name": "面霜罐",
+      "role": "subject",
+      "description": "Short cylindrical cream jar with frosted/translucent body and white lid (lid removed in the photo, jar is open with a swirl of white cream on top). Includes the on-jar surface marking/logo text as part of the jar itself. Excludes any independent shadow beneath it.",
+      "box": [
+        0.4,
+        0.42,
+        0.2,
+        0.26
+      ],
+      "positivePoints": [
+        [
+          0.5,
+          0.48
+        ],
+        [
+          0.5,
+          0.58
+        ],
+        [
+          0.43,
+          0.55
+        ],
+        [
+          0.57,
+          0.55
+        ],
+        [
+          0.45,
+          0.5
+        ],
+        [
+          0.55,
+          0.5
+        ],
+        [
+          0.5,
+          0.62
+        ]
+      ],
+      "negativePoints": [
+        [
+          0.05,
+          0.1
+        ],
+        [
+          0.95,
+          0.1
+        ],
+        [
+          0.3,
+          0.3
+        ],
+        [
+          0.7,
+          0.3
+        ],
+        [
+          0.5,
+          0.95
+        ],
+        [
+          0.2,
+          0.7
+        ],
+        [
+          0.8,
+          0.7
+        ]
+      ],
+      "transparentMaterial": true,
+      "attachments": [
+        "罐口白色面霜旋涡",
+        "罐身表面标识"
+      ]
+    },
+    {
+      "id": "subject_lotion",
+      "name": "乳液瓶",
+      "role": "subject",
+      "description": "Tall cylindrical pump bottle with matte light-green body and white pump dispenser head. Includes the on-bottle surface marking/logo text as part of the bottle itself. Excludes any independent shadow beneath it.",
+      "box": [
+        0.74,
+        0.16,
+        0.2,
+        0.52
+      ],
+      "positivePoints": [
+        [
+          0.84,
+          0.22
+        ],
+        [
+          0.84,
+          0.32
+        ],
+        [
+          0.84,
+          0.45
+        ],
+        [
+          0.84,
+          0.55
+        ],
+        [
+          0.78,
+          0.4
+        ],
+        [
+          0.9,
+          0.4
+        ],
+        [
+          0.84,
+          0.6
+        ]
+      ],
+      "negativePoints": [
+        [
+          0.05,
+          0.1
+        ],
+        [
+          0.95,
+          0.1
+        ],
+        [
+          0.5,
+          0.1
+        ],
+        [
+          0.5,
+          0.95
+        ],
+        [
+          0.4,
+          0.4
+        ],
+        [
+          0.6,
+          0.4
+        ],
+        [
+          0.95,
+          0.78
+        ]
+      ],
+      "transparentMaterial": false,
+      "attachments": [
+        "按压头泵嘴",
+        "瓶身表面标识"
+      ]
+    },
+    {
+      "id": "decoration_shadows",
+      "name": "产品投影组",
+      "role": "decoration",
+      "description": "Three soft contact shadows on the ground plane directly beneath the three products (one under each bottle/jar). Soft semi-transparent edges, no hard outlines. Effect: shadow. Linked to the corresponding subject so they move together. Excludes the products themselves and any environmental light.",
+      "box": [
+        0.06,
+        0.62,
+        0.88,
+        0.07
+      ],
+      "productId": "subject_serum"
+    }
+  ],
+  "notes": "Six-layer cap reached. Three product subjects (serum / cream / lotion) are separated as required. Shadows are bundled into one decoration layer with productId linked to the serum layer as the carrier, but the same shadow plate visually contains shadow regions under all three products; if each product's shadow must move independently when the subject is repositioned, split this into three separate decoration layers (serum_shadow / cream_shadow / lotion_shadow) and remove the productId so each shadow stays with its own subject. There are no other large auxiliary entities in this image (no leaves, petals, talismans, halos, or detached reflections), so no further separation is required."
+}

@@ -78,10 +78,10 @@ export const useComfySync = create<ComfySyncState>((set, get) => ({
       const saved = await loadJSON<PersistShape>(INDEX_FILE, INDEX_KEY);
       set({
         sources: (saved?.sources ?? []).map((s) => ({
-        ...s,
+        ...s, allowWriteBack: false, defaultPolicy: "comfy_master", autoTrackNewWorkflows: true,
         ignorePatterns: s.ignorePatterns?.length ? s.ignorePatterns : [...DEFAULT_IGNORE_PATTERNS],
         })),
-        workflows: saved?.workflows ?? [],
+        workflows: (saved?.workflows ?? []).map(w => ({ ...w, policy: "comfy_master" })),
         conflicts: saved?.conflicts ?? [],
         loaded: true,
       });

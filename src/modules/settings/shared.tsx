@@ -9,13 +9,7 @@ import { PROTOCOLS, type AnyProtocol, type ModelRole, type ProviderCard, type Ro
  * 分区说明按钮：正文里不再铺一大段说明，收进标题右侧的「?」，
  * 鼠标移上去（或键盘聚焦）弹出小浮窗，移开即收。
  */
-export function SecHelp({ children }: { children: React.ReactNode }) {
-  return (
-    <span className="sec-help" tabIndex={0} role="button" aria-label="查看说明">
-      ?<span className="sec-help-pop">{children}</span>
-    </span>
-  );
-}
+export { InfoTip as SecHelp } from "../../ui/InfoTip";
 
 /* ================= 模型配置（服务商卡片） ================= */
 

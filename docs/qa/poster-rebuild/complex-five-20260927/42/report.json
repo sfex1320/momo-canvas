@@ -1,0 +1,197 @@
+{
+  "id": "42",
+  "name": "多元素遮挡 · 香氛礼物",
+  "scene": "复杂高端香氛产品海报，奶油灰背景。一只大型透明琥珀香水瓶，瓶颈系有一条连贯酒红丝带和蝴蝶结，蝴蝶结是产品附属品。瓶后左侧一支独立带叶尤加利枝，被瓶身遮住部分枝干；右前方一朵完整浅粉玫瑰遮住瓶底小部分；左下方一只独立金色圆盖。四个实体，空间层次明确，玻璃透亮，真实柔和投影，瓶后有微弱金色产品光晕。标题与两列说明排在空白处。",
+  "copy": [
+    "香遇秋光",
+    "限定香氛礼盒",
+    "前调 · 柑橘",
+    "中调 · 玫瑰",
+    "后调 · 雪松",
+    "50mL / ¥299"
+  ],
+  "width": 1536,
+  "height": 2048,
+  "seed": 202609270042,
+  "recognitionContext": "原稿中错字和乱码按 OCR 原样归属文字层，不擅自改成预期文案。产品表面标识属于产品自身。实体与独立光效如超过六层，明确报告未覆盖内容，禁止将不同实体混成同一层。",
+  "vision": "k3（MiniMax-M3 独立对照）",
+  "generation": "本地 Qwen Image 2.1",
+  "completion": "本地 Qwen Image 2.1",
+  "segmentation": "SAM 2.1 CPU + GrabCut",
+  "layers": [
+    {
+      "id": "perfume_bottle",
+      "name": "香水瓶主体",
+      "role": "subject",
+      "zIndex": 6,
+      "file": "layer-0.png",
+      "completion": "complete-0.png",
+      "adopted": false
+    },
+    {
+      "id": "eucalyptus_branch",
+      "name": "尤加利枝叶",
+      "role": "decoration",
+      "zIndex": 5,
+      "file": "layer-1.png",
+      "adopted": false
+    },
+    {
+      "id": "pink_rose",
+      "name": "粉色玫瑰花",
+      "role": "decoration",
+      "zIndex": 4,
+      "file": "layer-2.png",
+      "adopted": false
+    },
+    {
+      "id": "gold_cap",
+      "name": "金色小圆盖",
+      "role": "decoration",
+      "zIndex": 3,
+      "file": "layer-3.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-1",
+      "name": "原文字 · 香遇秋光",
+      "role": "text",
+      "zIndex": 8,
+      "file": "layer-4.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-2",
+      "name": "原文字 · 限定香氛礼盒",
+      "role": "text",
+      "zIndex": 8,
+      "file": "layer-5.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-3",
+      "name": "原文字 · 前调·柑橘",
+      "role": "text",
+      "zIndex": 8,
+      "file": "layer-6.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-4",
+      "name": "原文字 · 中调·玫瑰",
+      "role": "text",
+      "zIndex": 8,
+      "file": "layer-7.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-5",
+      "name": "原文字 · 后调·雪松",
+      "role": "text",
+      "zIndex": 8,
+      "file": "layer-8.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-6",
+      "name": "原文字 · 50mL/￥299",
+      "role": "text",
+      "zIndex": 8,
+      "file": "layer-9.png",
+      "adopted": false
+    },
+    {
+      "id": "halo_ring",
+      "name": "瓶盖光环",
+      "role": "decoration",
+      "zIndex": 2,
+      "effect": "glow",
+      "productId": "perfume_bottle",
+      "file": "layer-10.png",
+      "adopted": false
+    },
+    {
+      "id": "background",
+      "name": "背景",
+      "role": "background",
+      "zIndex": 0,
+      "file": "layer-11.png",
+      "adopted": false
+    }
+  ],
+  "textLayers": 6,
+  "psdReopened": true,
+  "visualPass": false,
+  "notes": [
+    "仅明确读清的文字生成原生字；乱码保留像素并列为未通过",
+    "效果为估计，透明材质为候选，不代表自动质量达标"
+  ],
+  "audit": [
+    "四个实体和光环已列层，丝带与香水瓶保持同层；六条文案均读清",
+    "瓶内仍夹带枝叶，透过玻璃的旧背景没有正确解混；光环存在主体形状缺口，底图留有影子和花枝尾部",
+    "补齐候选更透明，但玫瑰遮挡处没有完整恢复，部分瓶身细节损失；不采用"
+  ],
+  "commercialReady": false,
+  "manualReview": "OCR 去重与明确文案复核；未人工描边美化自动分割",
+  "testOutcome": "完整成稿未通过",
+  "completionAutoAdopted": false,
+  "receipts": [
+    {
+      "stage": "42",
+      "status": "success",
+      "seconds": 32.16,
+      "promptId": "fdc061c8-1ed2-48e5-86c8-afe34722983e",
+      "files": [
+        {
+          "file": "source.png",
+          "width": 1536,
+          "height": 2048,
+          "mode": "RGBA",
+          "alpha": [
+            250,
+            255
+          ],
+          "sha256": "0d64e6b6e5d0099dbf68d389eb75a522e5ad784961621a4213d8d4f1299e4e28"
+        }
+      ]
+    },
+    {
+      "stage": "background",
+      "status": "success",
+      "seconds": 54.27,
+      "promptId": "3b810b49-6d7c-4557-a01d-bc61fd49d1ab",
+      "files": [
+        {
+          "file": "source.png",
+          "width": 1536,
+          "height": 2048,
+          "mode": "RGBA",
+          "alpha": [
+            254,
+            255
+          ],
+          "sha256": "ddb60bcf0e4604cd65b739102490ca1d4b6c5c1adccce382a5988714974900ea"
+        }
+      ]
+    },
+    {
+      "stage": "complete-perfume_bottle",
+      "status": "success",
+      "seconds": 17.64,
+      "promptId": "3c5dbffa-076e-4da1-9b35-156dca529d4f",
+      "files": [
+        {
+          "file": "source.png",
+          "width": 928,
+          "height": 1632,
+          "mode": "RGBA",
+          "alpha": [
+            0,
+            255
+          ],
+          "sha256": "429d59d758eb58af20b5b69009792c193ed680f7bc72bbbda831bbe7dba964da"
+        }
+      ]
+    }
+  ]
+}

@@ -1,4 +1,14 @@
+import {AGENT_VIDEO_DURATION_FIELDS,validateAgentVideoDuration,readAgentVideoDuration,applyAgentVideoDuration,validateAgentVideoAspect,readAgentVideoAspect,applyAgentVideoAspect,validateAgentVideoAudio,readAgentVideoAudio,applyAgentVideoAudio} from '../agentRuntime/videoDurationPolicy';
+import {AGENT_IMAGE_SIZE_FIELDS,validateAgentImageSize,readAgentImageSize,applyAgentImageSize,validateAgentImageCount,readAgentImageCount,applyAgentImageCount} from '../agentRuntime/imageSizePolicy';
 import { compactError } from "../errorText";
+import { workbenchBoardFingerprint, materializeWorkbenchTransaction, type WorkbenchTransaction } from '../agentRuntime/canvasLayout';
+import {agentComfyMapData,validateAgentComfyMappedSwap} from '../agentRuntime/inputReferenceScope';
+import {validateAgentComfyReferenceSwap,agentComfyConfigurationData} from '../agentRuntime/inputConfiguration';
+import {agentOutputGroupScope} from '../canvasTask/outputGroupScope';
+import {agentFingerprint} from '../agentRuntime/fingerprint';
+import { normalizeScene } from '../sceneComposite/state';
+import { recoverPosterJob } from '../poster/state';
+import { expandProductMoves } from '../poster/products';
 import { create } from "zustand";
 import {
   applyNodeChanges,
@@ -9,7 +19,8 @@ import {
   type EdgeChange,
   type Connection,
 } from "@xyflow/react";
-import type { AppNode, BoardMeta, GroupData, NodeKind, PortType } from "../types";
+import type { AppNode, BoardMeta, GroupData, GroupLayoutMode, NodeKind, PortType, AgentInputGroupScopeProof } from "../types";
+import { absoluteNodePosition, GROUP_BODY_TOP, GROUP_PADDING as GP_PAD, groupNodeSize, isOrdinaryGroup, layoutGroupMembers, shrinkGroupGeometry } from "../groupLayout";
 import { uid } from "../utils";
 import { loadJSON, loadJSONChecked, saveJSON } from "../persist";
 import { externalizeBoards, gcBlobs, hydrateBoards } from "../blobStore";
@@ -54,6 +65,8 @@ export function defaultData(kind: NodeKind): Record<string, unknown> {
       return { status: "idle", op: "optimize", custom: "", result: "" };
     case "combine":
       return { status: "idle", separator: "comma", extra: "" };
+    case "sceneComposite":
+      return normalizeScene({});
     case "stylePreset":
       return { status: "idle", category: STYLE_CATEGORIES[0], selected: [] };
     case "note":
@@ -99,14 +112,19 @@ export function outPortType(kind: NodeKind, data?: Record<string, unknown>): Por
     case "image":
     case "imageGen":
     case "enhanceLocal":
+    case "sceneComposite":
       return "image";
     case "vectorize":
       return null; // 矢量产物是 SVG（导出用），不作位图串到下游（避免 SVG 喂超分解码失败）
     case "comfy": {
-      // 最近一次只产出视频（如 SeedVR2 放大）→ 视频出口；否则图片出口
+      // 最近一次只产出视频（如 SeedVR2 放大）→ 视频出口；只产出文本（如 Qwen 文本工作流）→ 文本出口；
+      // 有图片或图文混合 → 图片出口（文本仍随统一端口下传）；无产出保持图片出口（缺省形态）
       const vids = (data?.videoResults as string[] | undefined)?.length ?? 0;
       const imgs = (data?.results as string[] | undefined)?.length ?? 0;
-      return vids && !imgs ? "video" : "image";
+      const text = (data?.textOut as string | undefined)?.trim();
+      if (vids && !imgs) return "video";
+      if (!imgs && !vids && text) return "text";
+      return "image";
     }
     case "relight":
     case "multiAngle":
@@ -152,6 +170,7 @@ export const NODE_INPUTS: Record<NodeKind, { text?: boolean; image?: boolean; vi
   comfy: { text: true, image: true, video: true },
   llmText: { text: true, image: true },
   combine: { text: true },
+  sceneComposite: { image: true },
   group: {},
   relight: { text: true, image: true },
   multiAngle: { text: true, image: true },
@@ -173,6 +192,7 @@ const KIND_RANK: Record<NodeKind, number> = {
   chat: 3,
   llmText: 5,
   combine: 6,
+  sceneComposite: 6.2,
   storyboard: 6.5,
   imageGen: 7,
   relight: 8,
@@ -206,6 +226,7 @@ export const NODE_LABEL: Record<NodeKind, string> = {
   comfy: "ComfyUI",
   llmText: "文本处理",
   combine: "拼接文本",
+  sceneComposite: "智能合成",
   stylePreset: "风格预设",
   note: "备注",
   group: "组",
@@ -232,6 +253,7 @@ type PersistShape = {
 type Snapshot = { nodes: AppNode[]; edges: Edge[] };
 
 type BoardState = {
+  applyWorkbenchTransaction:(boardId:string,expectedFingerprint:string,transaction:WorkbenchTransaction)=>void;
   compactErrors: () => void;
   loaded: boolean;
   boards: Record<string, BoardRecord>;
@@ -249,12 +271,25 @@ type BoardState = {
   onNodesChange: (changes: NodeChange<AppNode>[]) => void;
   onEdgesChange: (changes: EdgeChange[]) => void;
   onConnect: (conn: Connection) => void;
+  /** 显式输入更新：精确CAS、一次强撤销，只替换一个入边来源。 */
+  replaceNodeInputEdges: (boardId: string, targetId: string, expected: Edge[], replacement: Edge[], groupScope?:AgentInputGroupScopeProof,mappedScope?:import('../types').AgentComfyMappedInputScope,referenceTransition?:import('../types').AgentInputRebindRecord) => void;
+  /** 显式消费者集合：全部核对后，一个同步CAS和一个撤销快照，不逐项产生部分成功。 */
+  replaceConsumerInputEdges: (boardId:string, changes:Array<{targetId:string;consumerKind?:'imageGen'|'videoGen';expected:Edge[];replacement:Edge[];mappedScope?:import('../types').AgentComfyMappedInputScope}>)=>void;
+  replaceAgentNodeOutputs:(boardId:string,nodeId:string,before:Record<string,unknown>,after:Record<string,unknown>,groupConsumerIds?:string[])=>void;
+  replaceAgentGroupReference:(boardId:string,proof:import('../types').AgentGroupReferenceReplacement)=>void;
+  replaceAgentVideoDuration:(boardId:string,nodeId:string,before:import('../types').AgentVideoDurationValue,after:import('../types').AgentVideoDurationValue)=>void;
+  replaceAgentVideoAspect:(boardId:string,nodeId:string,before:import('../types').AgentVideoAspectValue,after:import('../types').AgentVideoAspectValue)=>void;
+  replaceAgentVideoAudio:(boardId:string,nodeId:string,before:import('../types').AgentVideoAudioValue,after:import('../types').AgentVideoAudioValue)=>void;
+  replaceAgentImageSize:(boardId:string,nodeId:string,before:import('../types').AgentImageSizeValue,after:import('../types').AgentImageSizeValue)=>void;
+  replaceAgentImageCount:(boardId:string,nodeId:string,before:import('../types').AgentImageCountValue,after:import('../types').AgentImageCountValue)=>void;
+  replaceAgentImageSeed:(boardId:string,nodeId:string,before:import('../types').AgentSeedValue,after:import('../types').AgentSeedValue)=>void;
   addNode: (kind: NodeKind, pos: { x: number; y: number }, init?: Record<string, unknown>) => string;
   /** 悬浮工具条「编辑处理」：在该节点下游新建一个处理节点（尺寸/裁剪/增强/扩图/重绘…）并连线、选中 */
   spawnEdit: (srcId: string, kind: NodeKind) => void;
   /** 插入一段现成子图（模板实例化/播种用）：一次快照、整体入画布并选中 */
-  insertFragment: (nodes: AppNode[], edges: Edge[]) => void;
-  updateData: (id: string, patch: Record<string, unknown>, opts?: { commit?: boolean; result?: boolean; bumpRev?: boolean }) => void;
+  insertFragment: (nodes: AppNode[], edges: Edge[], options?: { expectedBoardId: string; preserveSelection: true }) => void;
+  applyPosterNodes: (boardId:string, groupId:string, nodes:AppNode[])=>void;
+  updateData: (id: string, patch: Record<string, unknown>, opts?: { commit?: boolean; result?: boolean; bumpRev?: boolean; historyStep?: boolean; boardId?: string }) => void;
   removeNode: (id: string) => void;
   duplicateNode: (id: string) => void;
   /** Alt+拖拽复制：整体复制给定节点（选中组时成员一并复制、组内互相连线保留、跨选集连线不带），
@@ -267,10 +302,14 @@ type BoardState = {
   groupSelected: () => void;
   /** 在画布指定区域建组：区域内节点入组并自动排布 */
   groupInRect: (rect: { x: number; y: number; w: number; h: number }) => void;
-  /** 重排组内成员（瀑布流）并重算组框尺寸——成员拖动/尺寸变化后自适应 */
+  /** 普通组按已持久化模式重排；特殊组保持各自专用布局。 */
   relayoutGroup: (gid: string) => void;
-  /** 组框自适应成员（只扩不缩）：成员拖动/尺寸变化后由组节点自动调用，解决「元素过大被固定区域关住」 */
-  fitGroupToMembers: (gid: string) => void;
+  /** 普通组切换自动/行/列/规则网格，一次撤销并持久化。 */
+  setGroupLayout: (gid: string, mode: GroupLayoutMode, columns?: 2 | 3) => void;
+  /** 普通组原子重归属并排布；拖动已有快照时 recordUndo=false。 */
+  addNodesToGroup: (gid: string, ids: string[], options?: { recordUndo?: boolean }) => boolean;
+  /** 自动适应保持只扩不缩；显式 shrink 可收紧四边且保持成员绝对位置。 */
+  fitGroupToMembers: (gid: string, options?: { shrink?: boolean; recordUndo?: boolean }) => void;
   /** 图层组原位摆放：按「成员 id → 组内坐标」映射写成员位置并设定组框尺寸（元素拆解「位置即语义」布局） */
   placeGroupMembers: (gid: string, pos: Record<string, { x: number; y: number }>, size: { w: number; h: number }, recordUndo?: boolean) => void;
   /** 忽略/恢复所选节点（忽略的节点半透明，不向下游传递数据） */
@@ -281,7 +320,7 @@ type BoardState = {
   selectEdgesInRect: (rect: { x: number; y: number; w: number; h: number }) => void;
   /** 解散所选的组（成员保留） */
   ungroupSelected: () => void;
-  snapshot: () => void;
+  snapshot: (force?: boolean) => void;
   undo: () => void;
   /** 导演台 undo/redo 恢复：把快照里 director 节点的项目从归档移回 */
   restoreDirectorProjects: (nodes: AppNode[]) => void;
@@ -309,6 +348,7 @@ const BACKUP_ROLLING = "boards.backup.rolling.json";
 const BACKUP_STARTUP = "boards.backup.startup.json";
 /** 落盘序号：externalize 是异步深走，慢的旧快照不能覆盖新快照 */
 let saveSeq = 0;
+let boardSaveChain: Promise<void> = Promise.resolve();
 /** 拖动最后一帧的吸附偏移：松手那次 position 变更要复用它，否则节点弹回未吸附坐标 */
 let lastSnap: { ids: Set<string>; dx: number; dy: number } | null = null;
 let initOnce: Promise<void> | null = null;
@@ -347,6 +387,11 @@ function sanitizeNodes(nodes: AppNode[], markInterrupted = true): { nodes: AppNo
     if (REMOVED_KINDS.has(n.type as string)) continue;
     let type = n.type;
     let d = { ...(n.data as Record<string, unknown>) };
+    if (type === 'sceneComposite') {
+      d = { ...d, ...normalizeScene(d) };
+      if (markInterrupted && d.analysisStatus === 'running') { d.analysisStatus = 'idle'; d.analysisAttempt = undefined; }
+    }
+    if(markInterrupted)for(const key of ['posterJob','posterDraft'])if(d[key])d[key]=recoverPosterJob(d[key] as import('../types').PosterJob);
     if (typeof d.error === "string") d.error = compactError(d.error);
     // 反推描述已并入文本处理：mode → op（节点 id 不变，连线保留）
     if (type === ("caption" as string)) {
@@ -378,7 +423,8 @@ function sanitizeNodes(nodes: AppNode[], markInterrupted = true): { nodes: AppNo
     if ((type === "video" || type === "audio") && typeof d.src === "string" && d.src.startsWith("blob:")) d.src = undefined;
     if (Array.isArray(d.videoResults)) {
       const keep = (d.videoResults as string[]).filter((u) => typeof u === "string" && !u.startsWith("blob:"));
-      d.videoResults = keep.length ? keep : undefined;
+      // 明确的空槽也是原事务冻结的数据；仅清除失效引用，不丢掉原有空数组。
+      d.videoResults = keep.length || d.videoResults.length === 0 ? keep : undefined;
     }
     out.push({ ...n, type, data: d });
   }
@@ -503,14 +549,6 @@ const PROX_GAP_MAX = 24; // 左右贴近的最大间距（需要接触或几乎�
 const PROX_V_OVERLAP = 32; // 需要的最小纵向重叠
 const PROX_SNAP_GAP = 48; // 覆盖放置后自动摆开的间距
 
-/* 组节点瀑布流排布常量（3 列最短列优先，成员按高度填充最矮列） */
-const GP_PAD = 28; // 组内左右内边距
-const GP_HEAD = 44; // 标题栏预留高度
-const GP_GAP_X = 24; // 列间距（横向，防撞车）
-const GP_GAP_Y = 26; // 行间距（纵向）
-const GP_COL_W = 280; // 固定列宽
-const GP_COLS_MAX = 3; // 最大列数
-
 type ProxPair = { up: AppNode; down: AppNode; sourceHandle: string; targetHandle: string; overlap: boolean; dist: number };
 
 /** up→down 是否可连（单口统一：up 能产出、down 有输入、尚无同款边、不会成环） */
@@ -583,58 +621,49 @@ export function findProximityPair(
   return best;
 }
 
-/** 组成员瀑布流排布（最短列优先，最多 3 列，超宽成员跨 2 列）；返回成员相对组的位置 + 组尺寸 */
-function layoutMembers(members: AppNode[]): { placed: { id: string; position: { x: number; y: number } }[]; groupW: number; groupH: number } {
-  const cols = Math.min(GP_COLS_MAX, Math.max(1, Math.ceil(Math.sqrt(members.length))));
-  const colX = Array.from({ length: cols }, (_, i) => GP_PAD + i * (GP_COL_W + GP_GAP_X));
-  const colBottomY = new Array(cols).fill(GP_HEAD + GP_GAP_Y);
-  const placed: { id: string; position: { x: number; y: number } }[] = [];
-  for (const n of members) {
-    const w = n.measured?.width ?? 260;
-    const h = n.measured?.height ?? 140;
-    const spans = w > GP_COL_W * 1.4 && cols >= 2 ? 2 : 1; // 超宽成员跨 2 列
-    let bestCol = 0;
-    let bestY = Infinity;
-    for (let c = 0; c <= cols - spans; c++) {
-      if (colBottomY[c] < bestY) { bestY = colBottomY[c]; bestCol = c; }
-    }
-    placed.push({ id: n.id, position: { x: colX[bestCol], y: colBottomY[bestCol] } });
-    const newBottom = colBottomY[bestCol] + h + GP_GAP_Y;
-    for (let c = bestCol; c < bestCol + spans; c++) colBottomY[c] = newBottom;
+async function saveBoardSnapshot(strict: boolean): Promise<void> {
+  const { boards, order, activeId, archived, nodes, edges, loaded } = useBoard.getState();
+  if (!loaded || !boards[activeId] || protectMode) {
+    if (strict) throw Error(protectMode ? "画布处于保护模式，不能写盘或确认保存完成" : !loaded ? "画布尚未加载，不能确认保存完成" : "活动画布不存在，不能确认保存完成");
+    return;
   }
-  const groupW = GP_PAD * 2 + cols * GP_COL_W + (cols - 1) * GP_GAP_X;
-  const groupH = Math.max(...colBottomY) - GP_GAP_Y + GP_PAD;
-  return { placed, groupW, groupH };
+  const cur = boards[activeId];
+  const next: PersistShape = { order, activeId, archived,
+    boards: { ...boards, [activeId]: { ...cur, meta: { ...cur.meta, updatedAt: Date.now() }, nodes, edges } } };
+  const frozen = structuredClone(next);
+  useBoard.setState({ boards: next.boards });
+  const mySeq = ++saveSeq;
+  const pending = boardSaveChain.catch(() => {}).then(async () => {
+    // 普通后台快照可让位给新请求；严格flush必须真实写入自己的调用时快照。
+    if (!strict && mySeq !== saveSeq) return;
+    if (protectMode) throw Error("画布处于保护模式，保存已停止");
+    const out = await externalizeBoards(frozen);
+    if (!strict && mySeq !== saveSeq) return;
+    if (protectMode) throw Error("画布处于保护模式，保存已停止");
+    await saveJSON("boards.json", "v1", out, { throwOnError: true });
+    // 仍按原规则最多10分钟一份；只有备份成功才推进节流时间，失败可重试。
+    if (Date.now() - lastRollingBackup > 10 * 60_000) {
+      await saveJSON(BACKUP_ROLLING, "v1", out, { throwOnError: true });
+      lastRollingBackup = Date.now();
+    }
+  });
+  boardSaveChain = pending;
+  await pending;
+}
+
+/** 取消本模块防抖，等待当前active节点/边、外置媒体、主文件及到期备份；不自动初始化。 */
+export async function flushBoards(): Promise<void> {
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = null;
+  await saveBoardSnapshot(true);
 }
 
 export const useBoard = create<BoardState>((set, get) => {
   const persist = () => {
     if (saveTimer) clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
-      const { boards, order, activeId, archived, nodes, edges, loaded } = get();
-      if (!loaded) return;
-      const cur = boards[activeId];
-      if (!cur) return;
-      const next: PersistShape = {
-        order,
-        activeId,
-        archived,
-        boards: { ...boards, [activeId]: { ...cur, meta: { ...cur.meta, updatedAt: Date.now() }, nodes, edges } },
-      };
-      set({ boards: next.boards });
-      // 大 dataURL 外置成文件引用后再落盘：否则 4K 图内联进 JSON，每次保存都全量序列化几十 MB 卡死主线程
-      // 序号守卫：externalize 耗时随图量波动，慢的旧快照不能覆盖已经落盘的新快照
-      const mySeq = ++saveSeq;
-      void externalizeBoards(next).then(async (out) => {
-        if (mySeq !== saveSeq) return; // 已有更新的保存发起，丢弃这一份
-        if (protectMode) return; // 保护模式：数据现场保持原样，等用户手工处理
-        await saveJSON("boards.json", "v1", out);
-        // 滚动备份：跟着主保存走、10 分钟节流一份（外置大图只存引用壳，备份几乎不占空间）
-        if (Date.now() - lastRollingBackup > 10 * 60_000) {
-          lastRollingBackup = Date.now();
-          void saveJSON(BACKUP_ROLLING, "v1", out);
-        }
-      });
+      saveTimer = null;
+      void saveBoardSnapshot(false).catch(e => console.warn("[boards] save failed", e));
     }, 700);
   };
 
@@ -665,10 +694,10 @@ export const useBoard = create<BoardState>((set, get) => {
     });
   };
 
-  const snapshot = () => {
+  const snapshot = (force=false) => {
     // 同一动作可能触发多个变更回调（如删节点连带删边），300ms 内合并为一步
     const now = Date.now();
-    if (now - lastSnapAt < 300) return;
+    if (!force && now - lastSnapAt < 300) return;
     lastSnapAt = now;
     past.push({ nodes: get().nodes, edges: get().edges });
     if (past.length > 60) past.shift();
@@ -690,6 +719,12 @@ export const useBoard = create<BoardState>((set, get) => {
   };
 
   return {
+    applyWorkbenchTransaction:(boardId,expectedFingerprint,transaction)=>{
+      const s=get();if(!s.loaded||s.activeId!==boardId||workbenchBoardFingerprint(s.nodes,s.edges)!==expectedFingerprint)throw Error('排版前画布来源已变化');
+      const nodes=materializeWorkbenchTransaction(s.nodes,s.edges,transaction);
+      if(!transaction.patches.length&&!transaction.groups?.length)return;
+      snapshot(true);set({nodes});persist();
+    },
     loaded: false,
     boards: {},
     order: [],
@@ -789,6 +824,8 @@ export const useBoard = create<BoardState>((set, get) => {
       const { boards, activeId } = get();
       const cur = boards[activeId];
       if (!cur) return;
+      const current = cur.meta.viewport;
+      if (current && current.x === vp.x && current.y === vp.y && current.zoom === vp.zoom) return;
       set({ boards: { ...boards, [activeId]: { ...cur, meta: { ...cur.meta, viewport: vp } } } });
       persist();
     },
@@ -869,6 +906,7 @@ export const useBoard = create<BoardState>((set, get) => {
           );
         }
       }
+      changes = expandProductMoves(nodes, changes);
       // 拖动吸附对齐：被拖节点（多选时取包围盒）的 边/中线 靠近其他顶层节点的 边/中线 时吸过去并画参考线
       const dragChanges = changes.filter(
         (c): c is Extract<NodeChange<AppNode>, { type: "position" }> =>
@@ -882,6 +920,8 @@ export const useBoard = create<BoardState>((set, get) => {
           if (!n?.parentId || !c.position) continue;
           const g = nodes.find((gg) => gg.id === n.parentId && gg.type === "group");
           if (!g) continue;
+          // 产品联动不能因某张卡片先越界而拆散；在海报面板解除归属后可独立拖出。
+          if (g.data.posterJob && n.data.posterProductId) continue;
           const gw = Number(g.style?.width) || g.measured?.width || 0;
           const gh = Number(g.style?.height) || g.measured?.height || 0;
           const w = n.measured?.width ?? 0;
@@ -981,7 +1021,8 @@ export const useBoard = create<BoardState>((set, get) => {
         useUi.getState().setAlignGuides(null);
       }
       set({ nodes: applyNodeChanges(changes, nodes) });
-      persist();
+      // 被动测量只回填内存；主动缩放（含结束帧）和其他业务变化仍沿原保存队列。
+      if (!changes.length || !changes.every(c => c.type === "dimensions" && c.resizing === undefined && c.setAttributes === undefined)) persist();
     },
 
     onEdgesChange: (changes) => {
@@ -996,6 +1037,130 @@ export const useBoard = create<BoardState>((set, get) => {
       set({
         edges: addEdge({ ...conn, id: `e_${uid(8)}`, className: "", interactionWidth: 28 }, get().edges),
       });
+      persist();
+    },
+
+    replaceAgentVideoAspect:(boardId,nodeId,before,after)=>{
+      const b=get(),node=b.nodes.find(n=>n.id===nodeId);validateAgentVideoAspect(before);validateAgentVideoAspect(after);
+      if(!b.loaded||protectMode||b.activeId!==boardId||!b.boards[boardId]||!node||node.type!=='videoGen'||node.parentId||node.data.ignored||node.data.status==='running')throw Error('原视频画幅目标不可更新');
+      const same=(x:import('../types').AgentVideoAspectValue,y:import('../types').AgentVideoAspectValue)=>x.present===y.present&&(!x.present||y.present&&x.value===y.value);
+      if(!same(readAgentVideoAspect(node.data),before)||same(before,after))throw Error('原视频画幅已有新编辑或没有变化，拒绝旧预览覆盖');
+      snapshot(true);set({nodes:b.nodes.map(n=>n.id===nodeId?{...n,data:applyAgentVideoAspect(n.data,after)}:n)});persist();
+    },
+    replaceAgentVideoAudio:(boardId,nodeId,before,after)=>{
+      const b=get(),node=b.nodes.find(n=>n.id===nodeId);validateAgentVideoAudio(before);validateAgentVideoAudio(after);
+      if(!b.loaded||protectMode||b.activeId!==boardId||!b.boards[boardId]||!node||node.type!=='videoGen'||node.parentId||node.data.ignored||node.data.status==='running')throw Error('原视频生成音频目标不可更新');
+      const same=(x:import('../types').AgentVideoAudioValue,y:import('../types').AgentVideoAudioValue)=>x.present===y.present&&(!x.present||y.present&&x.value===y.value);
+      if(!same(readAgentVideoAudio(node.data),before)||same(before,after))throw Error('原视频生成音频已有新编辑或没有变化，拒绝旧预览覆盖');
+      snapshot(true);set({nodes:b.nodes.map(n=>n.id===nodeId?{...n,data:applyAgentVideoAudio(n.data,after)}:n)});persist();
+    },
+    replaceAgentVideoDuration:(boardId,nodeId,before,after)=>{
+      const b=get(),node=b.nodes.find(n=>n.id===nodeId);validateAgentVideoDuration(before);validateAgentVideoDuration(after);
+      if(!b.loaded||protectMode||b.activeId!==boardId||!b.boards[boardId]||!node||node.type!=='videoGen'||node.parentId||node.data.ignored||node.data.status==='running')throw Error('原视频时长目标不可更新');
+      const same=(x:unknown,y:unknown)=>JSON.stringify(AGENT_VIDEO_DURATION_FIELDS.map(k=>(x as Record<string,unknown>)[k]))===JSON.stringify(AGENT_VIDEO_DURATION_FIELDS.map(k=>(y as Record<string,unknown>)[k]));
+      if(!same(readAgentVideoDuration(node.data),before)||same(before,after))throw Error('原视频时长已有新编辑或没有变化，拒绝旧预览覆盖');
+      snapshot(true);set({nodes:b.nodes.map(n=>n.id===nodeId?{...n,data:applyAgentVideoDuration(n.data,after)}:n)});persist();
+    },
+    replaceAgentImageCount:(boardId,nodeId,before,after)=>{
+      const b=get(),node=b.nodes.find(n=>n.id===nodeId);validateAgentImageCount(before);validateAgentImageCount(after);
+      if(!b.loaded||protectMode||b.activeId!==boardId||!b.boards[boardId]||!node||node.type!=='imageGen'||node.parentId||node.data.ignored||node.data.status==='running')throw Error('原绘画数量目标不可更新');
+      const same=(x:import('../types').AgentImageCountValue,y:import('../types').AgentImageCountValue)=>x.present===y.present&&(!x.present||y.present&&x.value===y.value);
+      if(!same(readAgentImageCount(node.data),before)||same(before,after))throw Error('原数量已有新编辑或没有变化，拒绝旧预览覆盖');
+      snapshot(true);set({nodes:b.nodes.map(n=>n.id===nodeId?{...n,data:applyAgentImageCount(n.data,after)}:n)});persist();
+    },
+    replaceAgentImageSize:(boardId,nodeId,before,after)=>{
+      const b=get(),node=b.nodes.find(n=>n.id===nodeId);validateAgentImageSize(before);validateAgentImageSize(after);
+      if(!b.loaded||protectMode||b.activeId!==boardId||!b.boards[boardId]||!node||node.type!=='imageGen'||node.parentId||node.data.ignored||node.data.status==='running')throw Error('原绘画尺寸目标不可更新');
+      const same=(x:unknown,y:unknown)=>JSON.stringify(AGENT_IMAGE_SIZE_FIELDS.map(k=>(x as Record<string,unknown>)[k]))===JSON.stringify(AGENT_IMAGE_SIZE_FIELDS.map(k=>(y as Record<string,unknown>)[k]));
+      if(!same(readAgentImageSize(node.data),before)||same(before,after))throw Error('原尺寸已有新编辑或没有变化，拒绝旧预览覆盖');
+      snapshot(true);set({nodes:b.nodes.map(n=>n.id===nodeId?{...n,data:applyAgentImageSize(n.data,after)}:n)});persist();
+    },
+    replaceAgentImageSeed:(boardId,nodeId,before,after)=>{
+      const b=get(),node=b.nodes.find(n=>n.id===nodeId),valid=(v:import('../types').AgentSeedValue)=>v&&typeof v==='object'&&Object.keys(v).every(k=>k==='present'||v.present&&k==='value')&&(v.present===false||v.present===true&&Number.isSafeInteger(v.value)&&v.value>=0);
+      if(!b.loaded||protectMode||b.activeId!==boardId||!b.boards[boardId]||!node||node.type!=='imageGen'||node.parentId||node.data.ignored||node.data.status==='running'||!valid(before)||!valid(after))throw Error('原生绘画种子目标或值不可更新');
+      const current=node.data.seed;
+      if(before.present?current!==before.value:current!==undefined)throw Error('原种子已有新编辑，拒绝旧预览覆盖');
+      if(before.present===after.present&&(!before.present||after.present&&before.value===after.value))throw Error('种子未变化');
+      const data={...node.data};if(after.present)data.seed=after.value;else delete data.seed;
+      // 只改原节点种子；不写全局生成偏好或旧输出，不调用运行器。
+      snapshot(true);set({nodes:b.nodes.map(n=>n.id===nodeId?{...n,data}:n)});persist();
+    },
+    replaceAgentGroupReference:(boardId,proof)=>{
+      const b=get(),before=proof.beforeNode,after=proof.afterNode,node=b.nodes.find(n=>n.id===before.id),fingerprint=()=>agentFingerprint({activeId:b.activeId,nodes:b.nodes,edges:b.edges});
+      if(!b.loaded||protectMode||b.activeId!==boardId||!b.boards[boardId]||proof.schemaVersion!==1||proof.kind!=='static-image-reference'||proof.request.boardId!==boardId||before.id!==proof.request.nodeId||before.parentId!==proof.request.groupId||before.type!=='image'||node?.type!=='image'||node.data.ignored||node.data.status==='running'||after.id!==before.id||typeof after.data.src!=='string'||after.data.src===before.data.src||fingerprint()!==proof.beforeBoardFingerprint||agentFingerprint(node)!==agentFingerprint(before)||agentFingerprint({...after,data:{...after.data,src:before.data.src}})!==agentFingerprint(before))throw Error('原组图片/完整画布已变化，拒绝旧换图覆盖');
+      const next=b.nodes.map(n=>n.id===before.id?structuredClone(after):n);
+      if(agentFingerprint({activeId:b.activeId,nodes:next,edges:b.edges})!==proof.afterBoardFingerprint)throw Error('组参考新画布与原完整预览不一致');
+      snapshot(true);set({nodes:next});persist();
+    },
+    replaceAgentNodeOutputs:(boardId,nodeId,before,after,groupConsumerIds)=>{
+      const b=get(),node=b.nodes.find(n=>n.id===nodeId),keys=Object.keys(before),isStatic=['prompt','note'].includes(node?.type??''),allowed=isStatic?['text']:['results','picked','resultUrl','videoResults'];
+      if(!b.loaded||protectMode||b.activeId!==boardId||!b.boards[boardId]||!node||!['prompt','note','imageGen','videoGen','comfy'].includes(node.type??'')||node.data.ignored||node.data.status==='running'||!keys.length||keys.some(k=>!allowed.includes(k))||JSON.stringify(keys.sort())!==JSON.stringify(Object.keys(after).sort())||isStatic&&(typeof before.text!=='string'||typeof after.text!=='string'||after.text.length>12000||!after.text.trim()))throw Error('原生产节点输出不可更新');
+      agentOutputGroupScope(b,nodeId,groupConsumerIds);
+      for(const k of keys)if(JSON.stringify((node.data as Record<string,unknown>)[k])!==JSON.stringify(before[k]))throw Error('节点当前输出已变化，拒绝旧预览覆盖');
+      snapshot(true);set({nodes:b.nodes.map(n=>n.id===nodeId?{...n,data:{...n.data,...structuredClone(after)}}:n)});persist();
+    },
+    replaceConsumerInputEdges: (boardId, changes) => {
+      const b=get(),targets=new Set(changes.map(c=>c.targetId));
+      if(!b.loaded||protectMode||b.activeId!==boardId||!b.boards[boardId]||changes.length<2||changes.length>8||targets.size!==changes.length||new Set(b.edges.map(e=>e.id)).size!==b.edges.length)throw Error('批量输入集合/画布不可更新');
+      const signature=(edges:Edge[])=>JSON.stringify(edges.map(e=>[e.id,e.source,e.target,e.sourceHandle??null,e.targetHandle??null]));
+      const replacements=new Map<string,string>();
+      for(const {targetId,consumerKind,expected,replacement,mappedScope} of changes){
+        const target=b.nodes.find(n=>n.id===targetId),actual=b.edges.filter(e=>e.target===targetId);
+        if(!target||!['comfy','imageGen','videoGen'].includes(consumerKind??'comfy')||target.type!==(consumerKind??'comfy')||target.parentId||target.data.ignored||target.data.status==='running'||b.edges.some(e=>e.source===targetId)||!expected.length||expected.length!==replacement.length||signature(actual)!==signature(expected)||new Set(expected.map(e=>e.id)).size!==expected.length)throw Error('批量目标/入边已变化');
+        let changed=0;
+        for(let i=0;i<expected.length;i++){
+          const before=expected[i],after=replacement[i];
+          if(after.target!==targetId||JSON.stringify([before.id,before.target,before.sourceHandle??null,before.targetHandle??null])!==JSON.stringify([after.id,after.target,after.sourceHandle??null,after.targetHandle??null]))throw Error('批量重绑不能重构边或端口');
+          if(before.source!==after.source){
+            changed++;const old=b.nodes.find(n=>n.id===before.source),next=b.nodes.find(n=>n.id===after.source);
+            if(!old||!next||[old,next].some(n=>n.type!=='image'||n.parentId||n.data.ignored||n.data.status==='running'||typeof n.data.src!=='string'||!n.data.src||/^(data:|blob:)/i.test(n.data.src)||b.edges.some(e=>e.target===n.id)))throw Error('批量来源必须为独立静态图片');
+            replacements.set(before.id,after.source);
+          }
+        }
+        if(changed!==1||new Set(replacement.map(e=>e.source)).size!==replacement.length)throw Error('每个消费者必须恰好替换一个既有输入');
+        if(mappedScope)validateAgentComfyMappedSwap(mappedScope,b,target,expected,replacement);
+      }
+      const next=b.edges.map(e=>replacements.has(e.id)?{...e,source:replacements.get(e.id)!}:e);
+      for(const c of changes)for(const e of next.filter(e=>e.target===c.targetId))if(wouldCycle(next.filter(x=>x.id!==e.id),e.source,e.target,b.nodes))throw Error('批量输入替换会成环');
+      snapshot(true);set({edges:next,...(changes.some(c=>c.mappedScope)?{nodes:b.nodes.map(n=>{const c=changes.find(c=>c.targetId===n.id);return c?.mappedScope?{...n,data:agentComfyMapData(n.data as Record<string,unknown>,c.mappedScope.afterMap)} as AppNode:n})}:{})});persist();
+    },
+    replaceNodeInputEdges: (boardId, targetId, expected, replacement, groupScope,mappedScope,referenceTransition) => {
+      const b = get(), target = b.nodes.find(n => n.id === targetId);
+      if (!b.loaded || protectMode || b.activeId !== boardId || !b.boards[boardId] || !target || !["comfy","imageGen","videoGen"].includes(target.type!) || target.data.ignored || target.data.status === "running") throw Error("原画布或目标不可更新");
+      if(target.parentId){
+        if(target.type!=='comfy'||!groupScope||Object.keys(groupScope).some(k=>!['signature','consumerNodeIds'].includes(k))||typeof groupScope.signature!=='string'||!groupScope.signature||groupScope.signature.length>16384||!Array.isArray(groupScope.consumerNodeIds)||!groupScope.consumerNodeIds.length||groupScope.consumerNodeIds.length>32||new Set(groupScope.consumerNodeIds).size!==groupScope.consumerNodeIds.length||groupScope.consumerNodeIds.some(id=>typeof id!=='string'||!id||!b.nodes.some(n=>n.id===id)))throw Error('组内输入更新缺少原明确Comfy组scope');
+        if(agentOutputGroupScope({...b,edges:b.edges.filter(e=>e.target!==targetId)},targetId,groupScope.consumerNodeIds)!==groupScope.signature)throw Error('原组结构、位置或消费者已变化');
+      }else if(groupScope!==undefined)throw Error('顶层输入不得借用其他组scope');
+      const stable = (v: unknown): string => JSON.stringify(order(v));
+      const order = (v: unknown): unknown => Array.isArray(v) ? v.map(order) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).sort(([a], [c]) => a.localeCompare(c)).map(([k, x]) => [k, order(x)])) : v;
+      for (const edges of [b.edges, expected, replacement]) if (new Set(edges.map(e => e.id)).size !== edges.length) throw Error("边ID重复，拒绝重绑");
+      const execution = (e: Edge) => ({ id: e.id, source: e.source, target: e.target, sourceHandle: e.sourceHandle ?? null, targetHandle: e.targetHandle ?? null });
+      const actual = b.edges.filter(e => e.target === targetId), outside = b.edges.filter(e => e.target !== targetId);
+      if (stable(actual.map(execution)) !== stable(expected.map(execution)) || !expected.length) throw Error("目标连线已变化");
+      if(referenceTransition){
+        if(groupScope||mappedScope||target.parentId||target.type!=='comfy')throw Error('首尾图转换不得借用组/映射范围');
+        validateAgentComfyReferenceSwap(referenceTransition,b,target,expected,replacement);
+        const added=replacement[replacement.length-1];if(outside.some(e=>e.id===added.id)||new Set(replacement.map(e=>e.source)).size!==replacement.length||replacement.some(e=>wouldCycle(outside,e.source,targetId,b.nodes)))throw Error('首尾图转换新增边重复或成环');
+        snapshot(true);set({edges:[...outside,...actual,structuredClone(added)],nodes:b.nodes.map(n=>n.id===targetId?{...n,data:agentComfyConfigurationData(n.data as Record<string,unknown>,referenceTransition.comfyReferenceTransition!.afterConfig)} as AppNode:n)});persist();return;
+      }
+      if(expected.length!==replacement.length)throw Error("目标连线已变化");
+      let changed = 0;
+      for (let index = 0; index < expected.length; index++) {
+        const before = expected[index], after = replacement[index], source = b.nodes.find(n => n.id === after.source);
+        if (after.target !== targetId || !source || !after.id || outside.some(e => e.id === after.id) || stable({ ...execution(before), source: after.source }) !== stable(execution(after))) throw Error("仅允许保留原边并替换图片来源");
+        if (before.source !== after.source) {
+          changed++;
+          const oldSource = b.nodes.find(n => n.id === before.source);
+          if (!oldSource || oldSource.type !== "image" || oldSource.parentId || b.edges.some(e => e.target === oldSource.id)) throw Error("原来源不再是独立图片输入");
+          if (source.type !== "image" || source.parentId || source.data.ignored || source.data.status === "running" || typeof source.data.src !== "string" || !source.data.src || /^(data:|blob:)/i.test(source.data.src) || b.edges.some(e => e.target === source.id) || outPortType(source.type, source.data) !== "image" || !NODE_INPUTS[target.type!].image) throw Error("新来源必须是独立静态图片");
+        }
+      }
+      // 只替换source，保留调用时现场边的选择/样式等显示属性。
+      const next = [...outside, ...actual.map((e, index) => ({ ...e, source: replacement[index].source }))];
+      if (changed !== 1 || new Set(replacement.map(e => e.source)).size !== replacement.length || replacement.some(e => wouldCycle(outside, e.source, targetId, b.nodes))) throw Error("重绑必须只改一个输入且不重复、不成环");
+      if(mappedScope)validateAgentComfyMappedSwap(mappedScope,b,target,expected,replacement);
+      snapshot(true);
+      set({ edges: next,...(mappedScope?{nodes:b.nodes.map(n=>n.id===targetId?{...n,data:agentComfyMapData(n.data as Record<string,unknown>,mappedScope.afterMap)} as AppNode:n)}:{}) });
       persist();
     },
 
@@ -1045,7 +1210,7 @@ export const useBoard = create<BoardState>((set, get) => {
           a.position.y - b.position.y ||
           a.position.x - b.position.x,
       );
-      const { placed, groupW, groupH } = layoutMembers(sorted);
+      const { placed, groupW, groupH } = layoutGroupMembers(sorted);
       const posById = new Map(placed.map((p) => [p.id, p.position]));
       const placedNodes = sorted.map((n) => ({
         ...n,
@@ -1057,8 +1222,8 @@ export const useBoard = create<BoardState>((set, get) => {
       const group: AppNode = {
         id: gid,
         type: "group",
-        position: { x: minX - GP_PAD, y: minY - GP_PAD - GP_HEAD },
-        data: { status: "idle" },
+        position: { x: minX - GP_PAD, y: minY - GROUP_BODY_TOP },
+        data: { status: "idle", layoutMode: "auto" },
         style: { width: groupW, height: groupH },
         selected: true,
       };
@@ -1076,49 +1241,175 @@ export const useBoard = create<BoardState>((set, get) => {
 
     relayoutGroup: (gid) => {
       const { nodes } = get();
-      const g = nodes.find((n) => n.id === gid && n.type === "group");
-      if (!g) return;
-      // 图层组的 y 序就是图层 z 序，瀑布流重排（kindRank 优先）会打乱层序——直接跳过
-      if ((g.data as GroupData).layerGroup) return;
+      const g = nodes.find((n) => n.id === gid);
+      if (!isOrdinaryGroup(g)) return;
+      const data = g.data as GroupData;
       const members = nodes
         .filter((n) => n.parentId === gid)
         .sort(
           (a, b) =>
             kindRank(a.type as NodeKind) - kindRank(b.type as NodeKind) ||
             a.position.y - b.position.y ||
-            a.position.x - b.position.x,
+            a.position.x - b.position.x ||
+            a.id.localeCompare(b.id),
         );
       if (!members.length) return;
-      const { placed, groupW, groupH } = layoutMembers(members);
+      const { placed, groupW, groupH } = layoutGroupMembers(members, data.layoutMode ?? "auto", data.layoutColumns ?? 2);
       const posById = new Map(placed.map((p) => [p.id, p.position]));
+      const changed = Number(g.style?.width) !== groupW || Number(g.style?.height) !== groupH ||
+        members.some((n) => {
+          const position = posById.get(n.id);
+          return !!position && (n.position.x !== position.x || n.position.y !== position.y);
+        });
+      if (!changed) return;
       set({
         nodes: nodes.map((n) => {
           if (n.id === gid) return { ...n, style: { ...n.style, width: groupW, height: groupH } };
-          const np = posById.get(n.id);
-          return np && (n.position.x !== np.x || n.position.y !== np.y) ? { ...n, position: np } : n;
+          const position = posById.get(n.id);
+          return position ? { ...n, position } : n;
         }),
       });
       persist();
     },
 
-    fitGroupToMembers: (gid) => {
+    setGroupLayout: (gid, mode, columns) => {
+      const { nodes } = get();
+      const g = nodes.find((n) => n.id === gid);
+      if (!isOrdinaryGroup(g) || !["auto", "row", "column", "grid"].includes(mode)) return;
+      const data = g.data as GroupData;
+      const nextColumns = mode === "grid" ? columns ?? data.layoutColumns ?? 2 : data.layoutColumns;
+      if (nextColumns !== undefined && nextColumns !== 2 && nextColumns !== 3) return;
+      const members = nodes
+        .filter((n) => n.parentId === gid)
+        .sort((a, b) => kindRank(a.type as NodeKind) - kindRank(b.type as NodeKind) ||
+          a.position.y - b.position.y || a.position.x - b.position.x || a.id.localeCompare(b.id));
+      const layout = members.length ? layoutGroupMembers(members, mode, nextColumns ?? 2) : null;
+      const posById = new Map(layout?.placed.map((p) => [p.id, p.position]) ?? []);
+      const modeChanged = data.layoutMode !== mode || mode === "grid" && data.layoutColumns !== nextColumns;
+      const geometryChanged = !!layout && (Number(g.style?.width) !== layout.groupW || Number(g.style?.height) !== layout.groupH ||
+        members.some((n) => {
+          const position = posById.get(n.id);
+          return !!position && (n.position.x !== position.x || n.position.y !== position.y);
+        }));
+      if (!modeChanged && !geometryChanged) return;
+      snapshot(true);
+      set({
+        nodes: nodes.map((n) => {
+          if (n.id === gid) return {
+            ...n,
+            data: { ...n.data, layoutMode: mode, ...(mode === "grid" ? { layoutColumns: nextColumns ?? 2 } : {}) },
+            ...(layout ? { style: { ...n.style, width: layout.groupW, height: layout.groupH } } : {}),
+          };
+          const position = posById.get(n.id);
+          return position ? { ...n, position } : n;
+        }),
+      });
+      persist();
+    },
+
+    addNodesToGroup: (gid, ids, options) => {
+      const { nodes, edges } = get();
+      const g = nodes.find((n) => n.id === gid);
+      const uniqueIds = [...new Set(ids)];
+      if (!isOrdinaryGroup(g) || !ids.length || uniqueIds.length !== ids.length) return false;
+      const moving = uniqueIds.map((id) => nodes.find((n) => n.id === id));
+      if (moving.some((n): n is undefined => !n)) return false;
+      const validMoving = moving as AppNode[];
+      if (validMoving.every((n) => n.parentId === gid)) return false;
+      for (const n of validMoving) {
+        if (n.id === gid || n.type === "group") return false;
+        if (n.parentId) {
+          const parent = nodes.find((candidate) => candidate.id === n.parentId);
+          if (!isOrdinaryGroup(parent)) return false;
+        }
+      }
+      const absolute = new Map(validMoving.map((n) => [n.id, absoluteNodePosition(nodes, n)]));
+      const movingIds = new Set(uniqueIds);
+      const reparented = nodes.map((n) => {
+        if (!movingIds.has(n.id)) return n;
+        const position = absolute.get(n.id)!;
+        return {
+          ...n,
+          parentId: gid,
+          extent: undefined,
+          position: { x: position.x - g.position.x, y: position.y - g.position.y },
+        };
+      });
+      const members = reparented
+        .filter((n) => n.parentId === gid)
+        .sort((a, b) => kindRank(a.type as NodeKind) - kindRank(b.type as NodeKind) ||
+          a.position.y - b.position.y || a.position.x - b.position.x || a.id.localeCompare(b.id));
+      const data = g.data as GroupData;
+      const { placed, groupW, groupH } = layoutGroupMembers(members, data.layoutMode ?? "auto", data.layoutColumns ?? 2);
+      const posById = new Map(placed.map((p) => [p.id, p.position]));
+      const laidOutNodes = reparented.map((n) => {
+        if (n.id === gid) return { ...n, style: { ...n.style, width: groupW, height: groupH } };
+        const position = posById.get(n.id);
+        return position ? { ...n, position } : n;
+      });
+      // React Flow 要求父节点先于子节点；只移动目标组，其他节点相对顺序与成员排序语义不变。
+      const withoutGroup = laidOutNodes.filter((n) => n.id !== gid);
+      let insertAt = withoutGroup.findIndex((n) => n.parentId === gid);
+      if (insertAt < 0) insertAt = withoutGroup.length;
+      let ancestorId = g.parentId;
+      const seen = new Set<string>();
+      while (ancestorId && !seen.has(ancestorId)) {
+        seen.add(ancestorId);
+        const ancestorIndex = withoutGroup.findIndex((n) => n.id === ancestorId);
+        if (ancestorIndex >= 0) insertAt = Math.max(insertAt, ancestorIndex + 1);
+        ancestorId = withoutGroup[ancestorIndex]?.parentId;
+      }
+      const nextNodes = [...withoutGroup.slice(0, insertAt), laidOutNodes.find((n) => n.id === gid)!, ...withoutGroup.slice(insertAt)];
+      // 组→成员与成员→组都是隐式数据边；只拒绝本次重归属新造成的环，兼容既有坏数据。
+      for (const edge of edges) {
+        const without = edges.filter((candidate) => candidate.id !== edge.id);
+        if (wouldCycle(without, edge.source, edge.target, nextNodes) &&
+          !wouldCycle(without, edge.source, edge.target, nodes)) return false;
+      }
+      if (options?.recordUndo !== false) snapshot(true);
+      set({ nodes: nextNodes });
+      persist();
+      return true;
+    },
+
+    fitGroupToMembers: (gid, options) => {
       const { nodes } = get();
       const g = nodes.find((n) => n.id === gid && n.type === "group");
-      if (!g || (g.data as GroupData).artboard) return;
+      if (!g || (g.data as GroupData).artboard || (options?.shrink && !isOrdinaryGroup(g))) return;
       const members = nodes.filter((n) => n.parentId === gid);
+      const currentW = Number(g.style?.width) || g.measured?.width || 0;
+      const currentH = Number(g.style?.height) || g.measured?.height || 0;
+      if (options?.shrink) {
+        const { dx, dy, width, height } = shrinkGroupGeometry(g, members);
+        const changed = dx !== 0 || dy !== 0 || currentW !== width || currentH !== height;
+        if (!changed) return;
+        if (options.recordUndo || options.shrink) snapshot(true);
+        set({
+          nodes: nodes.map((n) => {
+            if (n.id === gid) return {
+              ...n,
+              position: { x: n.position.x + dx, y: n.position.y + dy },
+              style: { ...n.style, width, height },
+            };
+            return n.parentId === gid ? { ...n, position: { x: n.position.x - dx, y: n.position.y - dy } } : n;
+          }),
+        });
+        persist();
+        return;
+      }
       if (!members.length) return;
       let maxX = 0;
       let maxY = 0;
-      for (const m of members) {
-        maxX = Math.max(maxX, m.position.x + (m.measured?.width ?? 0));
-        maxY = Math.max(maxY, m.position.y + (m.measured?.height ?? 0));
+      for (const member of members) {
+        const size = groupNodeSize(member);
+        maxX = Math.max(maxX, member.position.x + size.width);
+        maxY = Math.max(maxY, member.position.y + size.height);
       }
-      const w = Math.max(Number(g.style?.width) || 0, Math.ceil(maxX + GP_PAD));
-      const h = Math.max(Number(g.style?.height) || 0, Math.ceil(maxY + GP_PAD));
-      const cw = g.style?.width as number | undefined;
-      const ch = g.style?.height as number | undefined;
-      if (w === cw && h === ch) return;
-      set({ nodes: nodes.map((n) => (n.id === gid ? { ...n, style: { ...n.style, width: w, height: h } } : n)) });
+      const width = Math.max(currentW, Math.ceil(maxX + GP_PAD));
+      const height = Math.max(currentH, Math.ceil(maxY + GP_PAD));
+      if (width === currentW && height === currentH) return;
+      if (options?.recordUndo) snapshot(true);
+      set({ nodes: nodes.map((n) => n.id === gid ? { ...n, style: { ...n.style, width, height } } : n) });
       persist();
     },
 
@@ -1149,7 +1440,7 @@ export const useBoard = create<BoardState>((set, get) => {
       const gid = `n_${uid(8)}`;
       // 成员按原位置（上→下、左→右）排序后，瀑布流排布
       const sorted = [...inside].sort((a, b) => a.position.y - b.position.y || a.position.x - b.position.x);
-      const { placed, groupW, groupH } = layoutMembers(sorted);
+      const { placed, groupW, groupH } = layoutGroupMembers(sorted);
       const posById = new Map(placed.map((p) => [p.id, p.position]));
       const placedNodes = sorted.map((n) => ({
         ...n,
@@ -1164,7 +1455,7 @@ export const useBoard = create<BoardState>((set, get) => {
         id: gid,
         type: "group",
         position: { x: rect.x, y: rect.y },
-        data: { status: "idle" },
+        data: { status: "idle", layoutMode: "auto" },
         style: { width: w, height: h },
         selected: true,
       };
@@ -1285,30 +1576,54 @@ export const useBoard = create<BoardState>((set, get) => {
       persist();
     },
 
-    insertFragment: (nodes, edges) => {
+    insertFragment: (nodes, edges, options) => {
+      if (options && (get().activeId !== options.expectedBoardId || !get().loaded)) throw Error('原画布已变化或尚未加载');
+      if (options && (new Set(nodes.map(n => n.id)).size !== nodes.length || nodes.some(n => get().nodes.some(old => old.id === n.id)) || new Set(edges.map(e => e.id)).size !== edges.length || edges.some(e => get().edges.some(old => old.id === e.id)))) throw Error('批量附件节点或边 ID 重复冲突');
       if (!nodes.length) return;
-      snapshot();
+      snapshot(options ? true : undefined);
       set({
-        nodes: [...get().nodes.map((n) => ({ ...n, selected: false })), ...nodes],
+        nodes: [...(options?.preserveSelection ? get().nodes : get().nodes.map((n) => ({ ...n, selected: false }))), ...nodes],
         edges: [...get().edges, ...edges],
       });
       persist();
     },
 
+    applyPosterNodes: (boardId, groupId, nodes) => {
+      if(get().activeId!==boardId)throw Error('请返回原画布后采用海报结果');
+      if(!nodes.length||nodes[0].id!==groupId)throw Error('海报组结构无效');
+      snapshot();
+      const remove=new Set(get().nodes.filter(n=>n.id===groupId||n.parentId===groupId).map(n=>n.id));
+      const keepIds=new Set(nodes.map(n=>n.id));
+      set({nodes:[...get().nodes.filter(n=>!remove.has(n.id)).map(n=>({...n,selected:false})),...nodes],edges:get().edges.filter(e=>(!remove.has(e.source)||keepIds.has(e.source))&&(!remove.has(e.target)||keepIds.has(e.target)))});
+      persist();
+    },
+
     updateData: (id, patch, opts) => {
+      // 显式范围不猜全库同ID；先核目标，再做任何历史/配置或持久写入。
+      if(opts?.boardId!==undefined){
+        const s=get(),bid=opts.boardId,b=s.boards[bid],nodes=s.activeId===bid?s.nodes:b?.nodes;
+        if(!bid||!b||s.archived[bid]||!nodes?.some(n=>n.id===id))throw Error('原指定画布/节点不存在或已归档，停止定向写回');
+      }
       if (typeof patch.error === "string") patch = { ...patch, error: compactError(patch.error) };
       // commit:true = 用户主动编辑（提示词文本等），入历史栈可撤销；运行结果等程序化写入默认不入
-      if (opts?.commit) snapshotSoft();
+      if (opts?.commit) { if(opts.historyStep)snapshot(true);else snapshotSoft(); }
       // rev：脏标记计数器。result=true（runner 写回 status/results/progress/inputSig 等）不增；
       // bumpRev=true 强制 +1；缺省（UI 改提示词/参数）+1。下游据此判断「上游是否已变更」
       const merge = (oldData: Record<string, unknown>): Record<string, unknown> => {
         const d: Record<string, unknown> = { ...oldData, ...patch };
-        if (opts?.bumpRev || (opts?.result !== true && Object.keys(patch).length)) {
+        if (opts?.bumpRev === true || (opts?.bumpRev !== false && opts?.result !== true && Object.keys(patch).length)) {
           if (!("rev" in patch)) d.rev = ((oldData.rev as number) ?? 0) + 1;
         }
         return d;
       };
       const s = get();
+      if(opts?.boardId!==undefined){
+        const bid=opts.boardId,b=s.boards[bid],nodes=s.activeId===bid?s.nodes:b.nodes;
+        if(opts.result!==true){const kind=nodes.find(n=>n.id===id)?.type as NodeKind|undefined;if(kind)useGenPref.getState().remember(kind,patch,defaultData(kind));}
+        if(s.activeId===bid)set({nodes:nodes.map(n=>n.id===id?{...n,data:merge(n.data as Record<string,unknown>)}:n)});
+        else set({boards:{...s.boards,[bid]:{...b,meta:{...b.meta,updatedAt:Date.now()},nodes:nodes.map(n=>n.id===id?{...n,data:merge(n.data as Record<string,unknown>)}:n)}}});
+        persist();return;
+      }
       // 配置记忆：用户主动修改（非 runner 结果写回）时按节点类型记「上次设置」，
       // 新建同类节点由 addNode 的 genPrefFor(kind) 落地；内容/运行态字段在 remember 内过滤
       if (opts?.result !== true) {
@@ -1323,7 +1638,11 @@ export const useBoard = create<BoardState>((set, get) => {
       // 节点不在当前画布：用户在任务运行期间切走了画布。写回它所属的那张画布，
       // 否则生成结果（已扣费）会静默丢失，切回去还只剩一个「任务中断」的红节点
       const bid = Object.keys(s.boards).find((k) => s.boards[k].nodes.some((n) => n.id === id));
-      if (!bid) return;
+      if (!bid) {
+        const archivedId=Object.keys(s.archived).find(k=>s.archived[k].nodes.some(n=>n.id===id));
+        if(archivedId&&patch.posterDraft){const board=s.archived[archivedId];set({archived:{...s.archived,[archivedId]:{...board,nodes:board.nodes.map(n=>n.id===id?{...n,data:merge(n.data as Record<string,unknown>)}:n)}}});persist();}
+        return;
+      }
       const b = s.boards[bid];
       set({
         boards: {

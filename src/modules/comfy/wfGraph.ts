@@ -209,6 +209,21 @@ const INPUT_ZH: Record<string, string> = {
   prompt: "提示词",
   width: "宽",
   height: "高",
+  custom_width: "自定义宽度",
+  custom_height: "自定义高度",
+  aspect_ratio: "比例",
+  alignment: "对齐倍数",
+  task_type: "任务类型",
+  target_size: "目标尺寸",
+  output_format: "输出格式",
+  preserve_alpha: "保留透明通道",
+  use_cache: "使用缓存",
+  enable_cache: "启用缓存",
+  negative_prompt: "负面提示词",
+  positive_prompt: "正面提示词",
+  max_tokens: "最大输出长度",
+  temperature: "随机性",
+  top_p: "采样范围",
   batch_size: "出图张数",
   image: "图片",
   image_1: "图片 1",
@@ -360,9 +375,27 @@ export function zhNode(node: ComfyWfNode): string {
   return CLASS_ZH[node.class_type] ?? node.class_type;
 }
 
-/** 输入名中文（词典没有的保留原名） */
-export function zhInput(name: string): string {
-  return INPUT_ZH[name] ?? name;
+/** 节点提供的中文名优先；英文名称按常用词典转中文，原始键保留用于协议。 */
+export function zhInput(name: string, displayName?: string): string {
+  const display = displayName?.trim();
+  if (display && /[\u3400-\u9fff]/.test(display)) return display;
+  return INPUT_ZH[name] ?? (display ? INPUT_ZH[display.toLowerCase().replace(/\s+/g, "_")] ?? display : name);
+}
+
+const OPTION_ZH: Record<string, string> = {
+  auto: "自动", custom: "自定义", enabled: "开启", enable: "开启", disabled: "关闭", disable: "关闭",
+  true: "是", false: "否", fixed: "固定", random: "随机", randomize: "随机", increment: "递增", decrement: "递减",
+  text2image: "文生图", text_to_image: "文生图", t2i: "文生图", image2image: "图生图", image_to_image: "图生图", i2i: "图生图",
+  image_edit: "图片编辑", edit: "编辑", inpaint: "局部重绘", outpaint: "扩图", upscale: "放大",
+  nearest: "最近邻", "nearest-exact": "最近邻（精确）", bilinear: "双线性", bicubic: "双三次", lanczos: "Lanczos 高质量", area: "区域平均",
+  center: "居中", none: "无", fit: "完整适配", fill: "铺满", stretch: "拉伸", crop: "裁剪", keep: "保持",
+  horizontal: "水平", vertical: "垂直", normal: "标准", simple: "简单", linear: "线性", transparent: "透明", black: "黑色", white: "白色",
+};
+
+/** 仅翻译固定枚举的显示文字，提交的原始选项值保持不变。 */
+export function zhOption(value: string | number | boolean): string {
+  const text = String(value);
+  return OPTION_ZH[text.toLowerCase()] ?? text;
 }
 
 /* ---------------- 自动布局 ---------------- */

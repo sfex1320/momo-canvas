@@ -1,0 +1,10 @@
+{
+  "description": "由用户授权生成的公开美陈测试图，经实际MOMO标准CLI得到的原Source4文档；非客户素材",
+  "originalPNG_SHA256": "3ea0a2d25e3a32184eba397814e4e3d7fc408a18fd64b480e29cf720616d26d5",
+  "actualCLIOutputSHA256": "fd0876e5f20e95f46983064cc503a560040f535b907e88ce35965220d5f9a38c",
+  "decodedDocumentSHA256": "ef189c4f8c07b18e38891f25008a9d04cdc50aaf0e6f2e35e25f61e92031c051",
+  "decodedBytes": 10114650,
+  "compressedSHA256": "4097eed54b17d0060aa2350dca0ed91d08307efbefc25da8eadc8a48effac309",
+  "customerMaterialIncluded": false,
+  "unitTestsOnly": true
+}

@@ -20,6 +20,9 @@ export type CallerCtx = {
   channel: CapabilityChannel;
   /** 发起方绑定的导演台项目 id（能力自行决定是否采用） */
   projectId?: string;
+  /** 本轮开始时冻结的画布与选区；不得在等待期间改用新活动画布。 */
+  boardId?: string;
+  selectedNodeIds?: string[];
   /** 取消信号（复用 runControl 的停止通道） */
   signal?: AbortSignal;
 };
@@ -72,11 +75,11 @@ export type CapabilityDef<A = Record<string, unknown>, R = CapabilityResult> = {
   /** 运行时校验：吃 unknown 吐类型化 args；失败抛带中文信息的 Error */
   validate: (args: unknown) => A;
   /** 确认策略（read → none；write → proposal；spend → inline/immediate 由通道决定） */
-  confirm: (channel: CapabilityChannel, args: A) => ConfirmPolicy;
+  confirm: (channel: CapabilityChannel, args: A, ctx?: CallerCtx) => ConfirmPolicy;
   /** 扣费预估（risk=spend 必填；进统一预算闸） */
-  estimate?: (args: A) => { cost: number; label: string } | null;
+  estimate?: (args: A, ctx?: CallerCtx) => { cost: number; label: string } | null;
   /** 幂等键（写/扣费类必填）：同键重复调用直接返回上次结果，防重放 */
-  idemKey?: (args: A) => string;
+  idemKey?: (args: A, ctx?: CallerCtx) => string;
   /** 实际执行（已过闸门与确认） */
   run: (args: A, ctx: CallerCtx) => Promise<R> | R;
   /** 完成验证：返回问题文案数组，空 = 通过。写/扣费类建议提供 */

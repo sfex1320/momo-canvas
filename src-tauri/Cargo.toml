@@ -35,7 +35,7 @@ tauri-plugin-drag = "2"
 tauri-plugin-updater = "2"
 tauri-plugin-process = "2"
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde_json = { version = "1", features = ["float_roundtrip"] }
 anyhow = "1"
 # Eagle 资产桥：大文件流式 SHA-256 指纹（版本与 Cargo.lock 既有条目一致，无需新下载）
 sha2 = "0.10.9"
@@ -46,7 +46,8 @@ zip = { version = "4.6.1", default-features = false, features = ["deflate"] }
 notify = "8"
 # DPAPI（API Key 落盘加密）：版本与 Cargo.lock 既有传递依赖一致，无需新下载
 # Win32_UI_Shell / Win32_UI_WindowsAndMessaging / Win32_System_Com：便携版桌面快捷方式（IShellLink COM）
-windows = { version = "0.61", features = ["Win32_Security_Cryptography", "Win32_Foundation", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_System_Com", "Win32_Storage_FileSystem", "Win32_System_WindowsProgramming"] }
+# Win32_System_Registry：读系统代理设置（死代理检测，见 sysproxy.rs）
+windows = { version = "0.61", features = ["Win32_Security_Cryptography", "Win32_Foundation", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_System_Com", "Win32_Storage_FileSystem", "Win32_System_WindowsProgramming", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_System_Pipes", "Win32_System_Registry"] }
 
 # —— 本地超分（阶段一）——
 # ort 2.x，DirectML 执行提供者（download-binaries/copy-dylibs 默认开，
@@ -63,6 +64,12 @@ visioncortex = "0.8.10"
 # 矢量候选评分（批次5）：SVG → 位图渲染对比原图。纯 Rust（tiny-skia），无系统依赖；
 # 只用 resvg 一个 crate——它内部 re-export usvg 与 tiny_skia，版本天然对齐。
 resvg = "0.45"
+# 图片编辑·矢量重建（VEC-03~05）：SVG allowlist 结构校验（完整 XML 解析，非正则黑名单）。
+# 版本与 usvg 0.45 的依赖树一致（Cargo.lock 已有条目，不引入新包）。
+roxmltree = "0.20"
+svgtypes = "=0.15.3"
+# 文字恢复真实字体cmap/缺字检查；沿用Cargo.lock既有版本，不分发字体文件。
+ttf-parser = "=0.25.1"
 # 分层 TIFF：同尺寸 RGBA 图层写为多页 TIFF，并写入图层名与 DPI 元数据。
 tiff = "0.11.3"
 # 读取 JPEG/PNG/WebP 容器中的原始 ICC 配置，并原样写回生产输出。

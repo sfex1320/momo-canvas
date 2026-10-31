@@ -7,20 +7,44 @@
 //       便携版 = 内嵌前端资源的 release 主 exe，依赖系统 WebView2，拷走即用。
 //       超清模型经 tauri.conf.json bundle.resources 内嵌（NSIS 释放到 exe 同级 models/）；
 //       便携 zip 不走安装器，由本脚本把 models/sr 塞到 exe 同级，保持同一 resourceDir 约定。
-//       APP/ 每次整体重建，只保留最新一次构建的产物（老版本自动覆盖，不留残留）。
+//       输出只允许尚不存在的新目录，旧APP和已有输出一律保留。
 // 用法：
-//   pnpm app:dist   → tauri build 完成后自动调用本脚本
-//   node scripts/collect-app.mjs  → 仅收集已存在的产物
+//   Tauri构建成功后提供本次EXE/DLL/安装器SHA证据，再显式收集。
+//   node scripts/collect-app.mjs --out-dir <项目G盘新目录> --build-evidence <本次JSON> [--portable-only]
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { writeFileSync, readFileSync, existsSync, readdirSync, statSync, rmSync, mkdirSync, copyFileSync } from 'node:fs'
-import { join, resolve, relative, dirname } from 'node:path'
+import { writeFileSync, readFileSync, existsSync, readdirSync, statSync, lstatSync, mkdirSync, copyFileSync } from 'node:fs'
+import { join, resolve, relative, dirname, isAbsolute } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const rootDir = resolve(fileURLToPath(import.meta.url), '..', '..')
 const bundleDir = join(rootDir, 'src-tauri', 'target', 'release', 'bundle')
 const releaseDir = join(rootDir, 'src-tauri', 'target', 'release')
-const appDir = join(rootDir, 'APP')
+// 显式本次产物身份和新输出目录；不删除任何旧APP/输出。
+const options = {}
+for (let i = 2; i < process.argv.length; i++) {
+  const flag = process.argv[i]
+  if (flag === '--portable-only') {
+    if (options.portableOnly) throw new Error('参数重复：--portable-only')
+    options.portableOnly = true
+  } else if (flag === '--out-dir' || flag === '--build-evidence') {
+    const key = flag === '--out-dir' ? 'outDir' : 'evidence'
+    if (options[key] || !process.argv[i + 1] || process.argv[i + 1].startsWith('--')) throw new Error('参数缺失或重复：' + flag)
+    options[key] = process.argv[++i]
+  } else throw new Error('未知收集参数：' + flag)
+}
+if (!options.evidence) throw new Error('必须提供本次成功构建的--build-evidence；不自动认领旧同版本产物')
+const appDir = options.outDir ? resolve(options.outDir) : join(rootDir, 'APP')
+const under = (parent, child) => { const rel = relative(parent, child); return rel !== '' && !isAbsolute(rel) && !rel.startsWith('..') && !/^[A-Za-z]:/.test(rel) }
+if (!/^[gG]:[\\/]/.test(appDir) || !under(rootDir, appDir)) throw new Error('输出须在本项目G盘内的新目录')
+const noLinks = path => {
+  for (let cursor = resolve(path); ; cursor = dirname(cursor)) {
+    if (existsSync(cursor) && lstatSync(cursor).isSymbolicLink()) throw new Error('拒绝链接/重解析目录：' + cursor)
+    if (dirname(cursor) === cursor) break
+  }
+}
+noLinks(appDir)
+if (existsSync(appDir)) throw new Error('输出目录已存在，保留旧内容并拒绝收集：' + appDir)
 
 const conf = JSON.parse(readFileSync(join(rootDir, 'src-tauri', 'tauri.conf.json'), 'utf8'))
 const productName = conf.productName || 'app'
@@ -29,7 +53,7 @@ const dataDir = conf.identifier || 'app'
 // 仓库坐标取自 updater.ts 的 GH_REPO（换仓库时只改那一处，本脚本跟随）
 const ghRepo = (readFileSync(join(rootDir, 'src', 'core', 'services', 'updater.ts'), 'utf8').match(/GH_REPO\s*=\s*"([^"]+)"/) || [])[1] || 'owner/repo'
 
-if (!existsSync(bundleDir)) {
+if (!options.portableOnly && !existsSync(bundleDir)) {
   console.error(`[收集] 未找到打包目录：${relative(rootDir, bundleDir)}`)
   console.error('[收集] 请先运行 pnpm app:dist（或 pnpm tauri build）进行打包。')
   process.exit(1)
@@ -39,26 +63,64 @@ if (!existsSync(bundleDir)) {
 const listFiles = (dir, base = dir, acc = []) => {
   for (const name of readdirSync(dir)) {
     const p = join(dir, name)
+    if (lstatSync(p).isSymbolicLink()) throw new Error('拒绝收集链接资源：' + p)
     if (statSync(p).isDirectory()) listFiles(p, base, acc)
     else acc.push({ src: p, rel: relative(base, p) })
   }
   return acc
 }
 
-// 删除前核验绝对路径严格为仓库内 APP，拒绝异常路径。
-if (resolve(appDir) !== resolve(rootDir, 'APP') || dirname(appDir) !== rootDir) throw new Error('发行目录越界')
-// 每次重建 APP，保证目录永远等于最新一次构建的产物（不留旧版本残留）
-if (existsSync(appDir)) rmSync(appDir, { recursive: true, force: true })
-mkdirSync(appDir, { recursive: true })
+// 所有本次身份/资源预检必须在创建输出之前完成。
+const evidenceBytes = readFileSync(resolve(options.evidence))
+const evidence = JSON.parse(evidenceBytes.toString('utf8'))
+if (evidence.schemaVersion !== 1 || evidence.version !== version || evidence.productName !== productName || !Array.isArray(evidence.files)) throw new Error('本次构建证据格式/版本/产品不符')
+const bindings = new Map()
+const digest = src => createHash('sha256').update(readFileSync(src)).digest('hex')
+for (const row of evidence.files) {
+  if (typeof row.path !== 'string' || /^[\\/]|:/.test(row.path) || row.path.replaceAll('\\', '/').split('/').includes('..') || !Number.isSafeInteger(row.bytes) || row.bytes < 0 || !/^[0-9a-f]{64}$/.test(row.sha256)) throw new Error('本次构建证据路径/哈希无效')
+  const src = resolve(rootDir, row.path)
+  if (!under(rootDir, src) || bindings.has(src)) throw new Error('本次构建证据路径越界或重复')
+  noLinks(src)
+  if (!existsSync(src) || !statSync(src).isFile() || statSync(src).size !== row.bytes || digest(src) !== row.sha256) throw new Error('本次构建产物SHA/大小不符：' + row.path)
+  bindings.set(src, row)
+}
+const checkBinary = src => { if (/\.(exe|dll)$/i.test(src) && !bindings.has(resolve(src))) throw new Error('EXE/DLL不在本次构建证据：' + relative(rootDir, src)) }
+const pkgName = (readFileSync(join(rootDir, 'src-tauri', 'Cargo.toml'), 'utf8').match(/^\s*name\s*=\s*"([^"]+)"/m) || [])[1] || productName
+const expectedExe = join(releaseDir, pkgName.toLowerCase() + '.exe')
+if (!existsSync(expectedExe)) throw new Error('本次主程序缺失')
+checkBinary(expectedExe)
+for (const name of readdirSync(releaseDir).filter(n => /\.dll$/i.test(n))) checkBinary(join(releaseDir, name))
+const preflightModels = JSON.parse(readFileSync(join(rootDir, 'scripts', 'production-models.json'), 'utf8'))
+for (const model of preflightModels.models) {
+  const src = join(rootDir, 'models', 'sr', model.fileName)
+  if (!existsSync(src) || statSync(src).size !== model.size || digest(src) !== model.sha256) throw new Error('生产模型SHA/大小不符：' + model.fileName)
+}
+for (const [source, destination] of Object.entries(conf.bundle?.resources || {})) {
+  const resource = resolve(rootDir, 'src-tauri', source), target = resolve(appDir, 'portable-check', destination)
+  if (!under(resolve(appDir, 'portable-check'), target)) throw new Error('资源目标越界：' + destination)
+  noLinks(resource)
+  if (!existsSync(resource)) throw new Error('发行资源缺失：' + source)
+  for (const file of statSync(resource).isDirectory() ? listFiles(resource) : [{ src: resource }]) {
+    noLinks(file.src); checkBinary(file.src)
+  }
+}
+const selectedInstallers = options.portableOnly ? [] : [...bindings.keys()]
+  .filter(src => under(bundleDir, src) && /\.(msi|exe|sig)$/i.test(src))
+  .map(src => ({ src, rel: relative(bundleDir, src) }))
+if (!options.portableOnly && !selectedInstallers.some(row => /\.(msi|exe)$/i.test(row.src))) throw new Error('本次构建证据没有安装器；拒绝回取旧同版本NSIS/MSI')
+mkdirSync(appDir, { recursive: false })
 
 const copyOne = (src, dst) => {
+  const sourceDigest = digest(src), binding = bindings.get(resolve(src))
+  if (binding && (sourceDigest !== binding.sha256 || statSync(src).size !== binding.bytes)) throw new Error('本次产物在收集期间改变：' + src)
   mkdirSync(dirname(dst), { recursive: true })
   copyFileSync(src, dst)
+  if (sourceDigest !== digest(dst)) throw new Error('复制后SHA不符：' + dst)
   return (statSync(src).size / 1024 / 1024).toFixed(2)
 }
 
 // ① 安装包：msi / nsis（连带 .sig 签名）。bundle 目录会累积历次版本，按当前版本号过滤，确保 APP/ 只留本次
-const bundleFiles = listFiles(bundleDir).filter(({ rel }) => !version || rel.includes(version))
+const bundleFiles = selectedInstallers
 console.log('[收集] 安装包：')
 for (const { src, rel } of bundleFiles) {
   const size = copyOne(src, join(appDir, rel))
@@ -126,11 +188,12 @@ if (portableExes.length > 0) {
   for (const [source, destination] of Object.entries(conf.bundle?.resources || {})) {
     const resource = resolve(rootDir, 'src-tauri', source)
     if (!existsSync(resource)) throw new Error(`发行资源缺失：${source}`)
-    if (!statSync(resource).isDirectory()) continue
     const target = resolve(portableDir, destination)
-    if (relative(portableDir, target).startsWith('..')) throw new Error(`资源目标越界：${destination}`)
-    for (const file of listFiles(resource)) copyOne(file.src, join(target, file.rel))
-    console.log(`  - ${relative(appDir, portableDir)}/${destination}/`)
+    if (!under(portableDir, target)) throw new Error(`资源目标越界：${destination}`)
+    if (statSync(resource).isDirectory()) {
+      for (const file of listFiles(resource)) copyOne(file.src, join(target, file.rel))
+    } else copyOne(resource, target)
+    console.log(`  - ${relative(appDir, portableDir)}/${destination}`)
   }
   // 便携版使用说明
   const readme = [
@@ -191,6 +254,12 @@ if (msiSig && nsisSig && msiEntry && nsisEntry) {
   console.warn('[收集] 警告：缺少 .sig 签名（tauri.conf.json createUpdaterArtifacts 未生效？），跳过 latest.json')
 }
 
+// 只保留本次明确证据；portable-only不会生成旧installer/签名/latest。
+writeFileSync(join(appDir, 'BUILD-EVIDENCE.json'), JSON.stringify({
+  schemaVersion: 1, productName, version, portableOnly: !!options.portableOnly,
+  sourceEvidenceSHA256: createHash('sha256').update(evidenceBytes).digest('hex'),
+  files: listFiles(appDir).map(({ src, rel }) => ({ path: rel.replaceAll('\\', '/'), bytes: statSync(src).size, sha256: digest(src) }))
+}, null, 2) + '\n', 'utf8')
 // ⑤ BUILD-NOTES.md：逐文件中文备注 + 本版变更（摘自 CHANGELOG，避免两处手工同步）
 writeFileSync(join(appDir, 'BUILD-NOTES.md'), buildReadme(), 'utf8')
 console.log('[收集] BUILD-NOTES.md（含逐文件中文备注）')
@@ -222,11 +291,11 @@ function buildReadme() {
 
 - 版本号：${version}（package.json / src-tauri/tauri.conf.json 同步）
 - 构建时间：${time}
-- 构建命令：\`pnpm app:dist\`（models:prepare 模型校验 → tauri build → collect-app 收集）
+- 构建命令：先运行Tauri构建；成功后用本次build-evidence及新的G盘out-dir显式收集（可选portable-only）
 - 签名环境（缺了 .sig/latest.json 不生成，且无终端时 CLI 挂起等密码）：
   \`TAURI_SIGNING_PRIVATE_KEY_PASSWORD="" pnpm app:dist\`（私钥在 ~/.tauri/momo-canvas.key，空密码加密格式；安装包已产出只缺签名时，可用 \`pnpm tauri signer sign --private-key-path %USERPROFILE%\\.tauri\\momo-canvas.key --password "" <安装包>\` 单独补）
 - 故障排查：NSIS 阶段报 "mis-hashed files / Downloading nsis_tauri_utils.dll timeout" 时，用可用 IP 手动下载该 DLL 放回 %LOCALAPPDATA%\\tauri\\NSIS\\Plugins\\x86-unicode\\ 即可续跑
-- 本目录（APP/）每次构建整体重建，只保留最新一次的产物，历史版本已自动清除
+- 本目录是本次显式新建的交付目录，旧APP及其他历史输出保留，不自动覆盖
 
 ## 本版变更（摘自 CHANGELOG.md）
 

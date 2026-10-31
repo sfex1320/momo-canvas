@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {join} from 'node:path';
+import {mkdir} from 'node:fs/promises';
+const require=createRequire(import.meta.url),{chromium}=require(join(process.env.MOMO_QA_NODE_MODULES,'playwright'));
+const browser=await chromium.launch({channel:'msedge',headless:true});
+try{
+ const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[],remote=[];
+ page.on('pageerror',e=>errors.push(e.message));
+ page.on('request',r=>{if(!new URL(r.url()).hostname.match(/^(\[::1\]|localhost)$/))remote.push(r.url());});
+ await page.goto('http://[::1]:1430/scripts/qa/poster-recognition.html');
+ const section=page.locator('.poster-recognition-config');await section.waitFor();
+ assert.equal(await section.locator('.model-picker').count(),1);
+ await section.getByRole('button',{name:'添加交叉识别模型'}).click();
+ assert.equal(await section.locator('.model-picker').count(),2);
+ const check=section.getByRole('checkbox');await check.check();assert.equal(await check.isChecked(),true);
+ await page.getByPlaceholder('例如：瓶盖、彩带、固定花饰').fill('彩带、花饰、瓶盖');
+ assert.equal(await check.isChecked(),false,'附属品变化后规划确认失效');
+ await section.getByRole('button',{name:'采用此识别计划，继续校准'}).nth(1).click();
+ assert.equal(await page.getByPlaceholder('例如：瓶盖、彩带、固定花饰').inputValue(),'彩带');
+ await section.getByRole('button',{name:'移除此复核模型'}).click();
+ assert.equal(await section.locator('.model-picker').count(),1);
+ const effect=page.locator('.poster-plan').filter({has:page.locator('input[value="产品光晕"]')});
+ await effect.getByText('独立光晕',{exact:true}).click();await page.getByText('独立投影',{exact:true}).click();
+ assert.ok(await effect.getByText('独立投影',{exact:true}).count());
+ await section.getByRole('button',{name:'AI 规划（可能计费）'}).click();
+ assert.equal(remote.length,0,'隔离夹具不调用付费或本地模型');
+ await page.getByText('MING 原有分层',{exact:true}).click();await page.getByText('视觉＋SAM 2.1 · CPU',{exact:true}).click();
+ assert.equal(await page.getByText('1024 拆层',{exact:true}).count(),0);
+ await page.locator('.poster-row').getByRole('button',{name:'背景',exact:true}).first().click();
+ await page.locator('.poster-repair-config .pop-trigger').first().click();await page.getByText('本地 Qwen Image 2.1 · 补齐/透明材质',{exact:true}).click();
+ assert.equal(await page.locator('.poster-repair-config .model-picker').count(),0);
+
+ await mkdir('.codex/poster-recognition-20260926',{recursive:true});
+ await section.scrollIntoViewIfNeeded();await page.screenshot({path:'.codex/poster-recognition-20260926/controls.png'});
+ await page.setViewportSize({width:800,height:900});
+ assert.equal(await page.locator('.poster-dialog').count(),1);
+ await page.screenshot({path:'.codex/poster-recognition-20260926/controls-narrow.png'});
+ assert.deepEqual(errors,[]);
+ console.log('通过：真实元素面板增删复核模型、采用候选、附属品修改失效、光效分类、宽窄窗口，未调用模型');
+}finally{await browser.close();}

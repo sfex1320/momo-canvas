@@ -1,4 +1,5 @@
-import {saveComfyRuntime} from "../comfyRuntime";
+import { editableWorkflowCopy } from "./catalog";
+import {loadComfyRuntime, saveComfyRuntime, useComfyRuntime} from "../comfyRuntime";
 /**
  * Comfy 工作流无感同步引擎（插件规格 v1.0 · M1：ComfyUI 主控单向同步）
  *
@@ -41,7 +42,8 @@ import {
   replaceDependencyWarnings,
   type DependencyWorkflow,
 } from "./classify";
-import { normRel, normAbs, matchRenames, type NewFileRecord } from "./identity";
+import { normRel, normAbs, matchRenames, userdataWorkflowRelCandidates, type NewFileRecord } from "./identity";
+import { readUnderDeadline } from "./deadlineRead";
 import { applyParamPatches, detectPatchConflicts, injectStableNodeIds, patchesFromValues, type ParamPatch, type UiGraph } from "./writeBack";
 import { diffUiWorkflows, diffSummary } from "./workflowDiff";
 
@@ -78,16 +80,18 @@ const deleteRevisions = (workflowId: string, keep: number[]) =>
   invoke<number>("comfy_sync_delete_revisions", { workflowId, keep });
 const deleteWorkflowFiles = (workflowId: string) =>
   invoke<void>("comfy_sync_delete_workflow", { workflowId });
-const writeSourceFile = (root: string, path: string, text: string) =>
-  invoke<{ sha256: string; size: number; mtimeMs: number }>("comfy_sync_write_source", { root, path, text });
+const writeSourceFile = async (root: string, path: string, text: string): Promise<{ sha256: string; size: number; mtimeMs: number }> => {
+  void root; void path; void text;
+  throw new Error("源目录工作流只读，请导入模板副本后编辑");
+};
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 /* ---------------- 引擎内部状态 ---------------- */
 
 const DEBOUNCE_MS = 750; // 规格 FR-004：防抖 750ms
-const LOCAL_RESCAN_MS = 5 * 60 * 1000; // 本地完整复扫 5 分钟
-const NET_RESCAN_MS = 60 * 1000; // 网络/移动盘快速复扫 60 秒
+const LOCAL_RESCAN_MS = 15 * 1000; // 事件监听为主，15 秒补扫兜底
+const NET_RESCAN_MS = 30 * 1000; // 网络/移动盘 30 秒补扫
 const OFFLINE_BACKOFF_STEPS = [5, 10, 20, 40, 60]; // 离线退避（秒，规格 FR-012 指数退避封顶 60s）
 const OBJECT_INFO_TTL = 60_000;
 
@@ -136,6 +140,16 @@ async function objectInfoCached(): Promise<Record<string, any> | null> {
 export async function startEngine(): Promise<void> {
   if (!isTauri || st.started) return;
   await sync().init();
+  await useComfy.getState().init();
+  if (st.started || useSettings.getState().settings.comfy.syncV2Enabled === false) return;
+  // 旧版允许直接编辑同步模板：先保留独立副本，再将运行缓存交回源目录管理。
+  for (const tpl of useComfy.getState().templates) {
+    if (tpl.workflowId && !tpl.sourceManaged) {
+      useComfy.getState().upsert(editableWorkflowCopy(tpl, uid(8), `${tpl.name} · 旧版定制备份`));
+      useComfy.getState().upsert({ ...tpl, sourceManaged: true });
+      sync().patchWorkflow(tpl.workflowId, { statMtimeMs: undefined, sourceHash: "" });
+    }
+  }
   if (useSettings.getState().settings.comfy.syncV2Enabled === false) return; // 功能开关（规格 §16.3）
   st.started = true;
   sync().setRunning(true);
@@ -251,18 +265,19 @@ export async function resumeSource(id: string): Promise<void> {
   else await scanSource(id);
 }
 
-/** 删除来源：工作流改挂 detached（保留正文/模板/画布实例，规格 FR-001） */
+/** 移除来源与运行缓存；保留源文件、历史快照及独立定制模板。 */
 export async function removeSource(id: string): Promise<void> {
   await deactivateSource(id);
-  sync().removeSource(id); // store 内部会把该来源的工作流标 detached
-  log({ sourceId: id, level: "info", event: "source_removed", message: "来源已删除，已同步的工作流保留为本地副本" });
+  for (const w of sync().workflows.filter(w => w.sourceId === id)) removeMissingWorkflow(w);
+  sync().removeSource(id);
+  log({ sourceId: id, level: "info", event: "source_removed", message: "来源已移除，源文件与独立模板保留" });
 }
 
 async function activateSource(id: string): Promise<void> {
   const src = sync().sources.find((s) => s.id === id);
   if (!src || !src.enabled) return;
   st.backoffStep.delete(id);
-  // 周期复扫：本地 5 分钟，网络/移动盘 60 秒（规格 FR-004）
+  // 监听驱动 + 本地 15 秒、网络盘 30 秒补扫
   clearInterval(st.periodic.get(id));
   st.periodic.set(
     id,
@@ -327,7 +342,6 @@ function scheduleOfflineRetry(sourceId: string): void {
 async function scanSource(sourceId: string): Promise<void> {
   const src = sync().sources.find((s) => s.id === sourceId);
   if (!src || !src.enabled) return;
-  const firstScan = src.lastScanAt === undefined;
   // ComfyUI 上线补派生（派生失败的工作流重试一次，规格 §5.2）
   await rederivePending();
   await refreshDependencyWarnings(sourceId);
@@ -378,15 +392,11 @@ async function scanSource(sourceId: string): Promise<void> {
       gone.push(w);
       continue;
     }
-    if (w.status === "untracked") continue; // 未勾选的只列不改
-    if (e.size === w.statSize && e.mtimeMs === w.statMtimeMs && w.sourceHash) {
+    if (w.status === "untracked") { await syncOne(w.workflowId, e); continue; }
+    if (e.size === w.statSize && e.mtimeMs === w.statMtimeMs && w.sourceHash && useComfy.getState().templates.some(t => t.workflowId === w.workflowId)) {
       // 来源恢复在线且内容没变：把离线标记收敛回 synced
       if (w.status === "source_offline") sync().patchWorkflow(w.workflowId, { status: "synced" });
       continue; // 没动
-    }
-    if (w.policy === "manual") {
-      if (w.status !== "source_changed") sync().patchWorkflow(w.workflowId, { status: "source_changed" });
-      continue; // 手动模式只标记（规格 §8）
     }
     await syncOne(w.workflowId, e);
   }
@@ -438,27 +448,20 @@ async function scanSource(sourceId: string): Promise<void> {
       });
     }
     for (const g of goneTracked.filter((x) => !matchedIds.has(x.workflowId))) {
-      // 真删了：快照/模板/画布全保留（规格 FR-011）
-      if (g.status !== "source_deleted") {
-        sync().patchWorkflow(g.workflowId, { status: "source_deleted" });
-        log({ workflowId: g.workflowId, sourceId, level: "warn", event: "source_deleted", message: `「${g.displayName}」的源文件已被删除（MOMO 数据保留，可恢复历史版本）` });
-      }
+      removeMissingWorkflow(g);
     }
     fresh = fresh.filter((f) => !matchedRels.has(normRel(f.rel)));
   } else if (goneTracked.length) {
     for (const g of goneTracked) {
-      if (g.status !== "source_deleted") {
-        sync().patchWorkflow(g.workflowId, { status: "source_deleted" });
-        log({ workflowId: g.workflowId, sourceId, level: "warn", event: "source_deleted", message: `「${g.displayName}」的源文件已被删除（MOMO 数据保留）` });
-      }
+      removeMissingWorkflow(g);
     }
   }
 
-  // 4) 新增文件：首扫一律只列候选；此后新增按 autoTrack 决定（规格 FR-003）
+  // 新文件先识别是否为工作流；首次扫描与后续保存均自动建立只读运行缓存。
   for (const f of fresh) {
     const exists = sync().workflows.some((w) => w.sourceId === sourceId && normRel(w.relativePath) === normRel(f.rel));
     if (exists) continue;
-    const auto = !firstScan && src.autoTrackNewWorkflows;
+    if (!await signalsOfPath(f.path)) continue;
     const rec: ComfySyncedWorkflow = {
       workflowId: `wf_${uid(10)}`,
       sourceId,
@@ -466,8 +469,8 @@ async function scanSource(sourceId: string): Promise<void> {
       absolutePath: f.path,
       displayName: displayNameOfRel(f.rel),
       format: "ui_v04", // 占位，syncOne 后修正
-      policy: src.defaultPolicy,
-      status: auto ? "pending_import" : "untracked",
+      policy: "comfy_master",
+      status: "pending_import",
       sourceHash: "",
       baseHash: "",
       revision: 0,
@@ -477,8 +480,50 @@ async function scanSource(sourceId: string): Promise<void> {
       warnings: [],
     };
     sync().upsertWorkflow(rec);
-    if (auto) await syncOne(rec.workflowId, f);
+    await syncOne(rec.workflowId, f);
   }
+}
+
+/** 仅在目录成功完整扫描后调用；离线或读取失败不得推断删除。 */
+function removeMissingWorkflow(w: ComfySyncedWorkflow): void {
+  const templates = useComfy.getState();
+  for (const tpl of templates.templates.filter(t => t.workflowId === w.workflowId)) {
+    if (!tpl.sourceManaged) templates.upsert(editableWorkflowCopy(tpl, uid(8), `${tpl.name} · 保留副本`));
+    templates.remove(tpl.id);
+  }
+  sync().removeWorkflow(w.workflowId);
+  log({ workflowId: w.workflowId, sourceId: w.sourceId, level: "info", event: "source_deleted", message: `「${w.displayName}」已随源目录移除，独立定制模板不受影响` });
+}
+
+/** 导入后完全断开同步关联，后续修改不会触碰源文件。 */
+export async function importWorkflowTemplate(workflowId: string): Promise<ComfyTemplate> {
+  const rec = sync().workflows.find(w => w.workflowId === workflowId);
+  if (!rec) throw new Error("源工作流已不存在，请重新扫描");
+  let tpl = useComfy.getState().templates.find(t => t.workflowId === workflowId);
+  if (!tpl) { await trackWorkflows([workflowId]); tpl = useComfy.getState().templates.find(t => t.workflowId === workflowId); }
+  if (!tpl) throw new Error("工作流尚未转换完成，请确认 ComfyUI 在线并检查同步提示");
+  const copy = editableWorkflowCopy(tpl, uid(8));
+  useComfy.getState().upsert(copy);
+  return copy;
+}
+
+/** 历史版本仅导入为独立模板，不改当前源目录缓存或源文件。 */
+export async function importWorkflowRevision(workflowId: string, revision: number): Promise<ComfyTemplate> {
+  const rec = sync().workflows.find(w => w.workflowId === workflowId);
+  if (!rec) throw new Error("工作流不存在");
+  const text = await readRevisionFile(workflowId, revision);
+  if (!text) throw new Error("版本快照不存在");
+  const cls = classifyWorkflowText(text);
+  let workflow: Record<string, ComfyWfNode>;
+  if (cls.format === "api_only") workflow = cls.json as Record<string, ComfyWfNode>;
+  else if (cls.format === "ui_v04") {
+    const info = await objectInfoCached();
+    if (!info) throw new Error("请先连接 ComfyUI 以转换历史工作流");
+    workflow = convertFrontendWorkflow(cls.json as any, info).workflow;
+  } else throw new Error("历史快照不是有效工作流");
+  const copy: ComfyTemplate = { id: uid(8), name: `${rec.displayName} · v${revision} 定制`, workflow: applyComfyLayout(workflow), params: paramsFromExpose(workflow, autoExposeMap(listWorkflowInputs(workflow))), outputNodeId: guessOutputNode(workflow), createdAt: Date.now() };
+  useComfy.getState().upsert(copy);
+  return copy;
 }
 
 /** 读文件提取身份信号（改名对账用；读不动返回 null） */
@@ -519,16 +564,22 @@ async function syncOne(workflowId: string, entry: ScanEntry): Promise<void> {
       sync().patchWorkflow(workflowId, { status: "synced", statSize: stat.size, statMtimeMs: stat.mtimeMs });
       return;
     }
-    if (stat.sha256 === w0.sourceHash && w0.sourceHash) {
+    const cached = useComfy.getState().templates.find(t => t.workflowId === workflowId);
+    if (stat.sha256 === w0.sourceHash && w0.sourceHash && cached) {
       // 内容与基线一致（可能只是 touch / 离线恢复 / 文件从损坏回到上一次正常版本）。
       // derive_failed 必须保持（派生还没成功，等 rederivePending 补）；
       // invalid 清除并清警告（内容已回到正常基线）；其余收敛为 synced
       sync().patchWorkflow(workflowId, {
         status: w0.status === "derive_failed" ? "derive_failed" : "synced",
         warnings: w0.status === "invalid" ? [] : w0.warnings,
+        relativePath: entry.rel,
+        absolutePath: entry.path,
+        displayName: displayNameOfRel(entry.rel),
         statSize: stat.size,
         statMtimeMs: stat.mtimeMs,
       });
+      const name = displayNameOfRel(entry.rel);
+      if (cached.name !== name) useComfy.getState().upsert({ ...cached, name });
       return;
     }
     // 读取 + 分类；invalid 按 300/600/1200ms 重试（规格 FR-005）
@@ -638,7 +689,7 @@ async function deriveAndApplyTemplate(
   const warnings: string[] = [];
   if (format === "api_only") {
     apiWf = json as Record<string, ComfyWfNode>;
-    warnings.push("API 格式文件：无画布布局信息（API-only，不可写回）");
+    // API 格式缺省布局会自动补全，无需作为运行警告。
     apiWf = applyComfyLayout(apiWf);
   } else {
     const info = await objectInfoCached();
@@ -671,6 +722,7 @@ async function deriveAndApplyTemplate(
       outputNodeId: guessOutputNode(apiWf),
       createdAt: Date.now(),
       workflowId,
+      sourceManaged: true,
     };
     note = "已创建画布模板";
   } else {
@@ -682,44 +734,18 @@ async function deriveAndApplyTemplate(
   return { ok: true, templateId: tpl.id, warnings, note, baseParamValues };
 }
 
-/**
- * 同步模板合并（规格 FR-009 实例参数保护 + FR-015 三方语义）：
- *  - workflow / 参数定义来源换新；失效输入（节点没了 / 输入转成连线）剔除
- *  - 参数 value：用户没改过（=== 旧基线）→ 跟随源文件新值；改过 → 保留用户值（成为待写回补丁）
- *  - variants 是用户手工配置的分支：default 分支跟随源整体更新，自定义分支只剔除失效节点
- *  - 画布实例（ComfyData.params）完全不经手——覆盖值天然保留
- */
+/** 源运行缓存只跟随源文件；用户定制和画布参数覆盖独立存储。 */
 function mergeSyncedTemplate(
   tpl: ComfyTemplate,
   apiWf: Record<string, ComfyWfNode>,
   displayName: string,
   baseValues: Record<string, unknown>,
 ): { tpl: ComfyTemplate; droppedParams: number } {
-  const params: ComfyTemplate["params"] = [];
-  let dropped = 0;
-  for (const p of tpl.params) {
-    const n = apiWf[p.nodeId];
-    const cur = n?.inputs?.[p.input];
-    if (!n || !(p.input in (n.inputs ?? {})) || Array.isArray(cur)) {
-      dropped++; // 节点没了 / 输入转成连线：定义移除（孤儿由画布侧灰显提示）
-      continue;
-    }
-    const base = baseValues[p.key];
-    const userChanged = base !== undefined && JSON.stringify(p.value) !== JSON.stringify(base);
-    params.push(userChanged ? p : { ...p, value: cur as typeof p.value });
-  }
-  const outputNodeId = tpl.outputNodeId && apiWf[tpl.outputNodeId] ? tpl.outputNodeId : guessOutputNode(apiWf);
-  const disabledNodes = tpl.disabledNodes?.filter((id) => apiWf[id]);
-  // 分支节点集：default 分支跟随源文件整体更新（nodeIds/outputNodeIds/params 与顶层同步，同 normalizeTemplate 语义）；
-  // 用户自定义分支保守剔除失效 id（新增节点由用户自己决定是否加入）
-  const variants = tpl.variants?.map((v) => {
-    if (v.id !== "default") return { ...v, nodeIds: v.nodeIds.filter((id) => apiWf[id]) };
-    return { ...v, nodeIds: Object.keys(apiWf), outputNodeIds: outputNodeId ? [outputNodeId] : [], params, disabledNodes };
-  });
-  return {
-    tpl: { ...tpl, name: displayName, workflow: apiWf, params, outputNodeId, disabledNodes, ...(variants ? { variants } : {}) },
-    droppedParams: dropped,
-  };
+  void baseValues;
+  const params = paramsFromExpose(apiWf, autoExposeMap(listWorkflowInputs(apiWf)));
+  const outputNodeId = guessOutputNode(apiWf);
+  return { tpl: { ...tpl, sourceManaged: true, name: displayName, workflow: apiWf, params, outputNodeId, disabledNodes: undefined, variants: undefined }, droppedParams: tpl.params.filter(p => !apiWf[p.nodeId]?.inputs || !(p.input in apiWf[p.nodeId].inputs)).length };
+
 }
 
 /* ---------------- 用户操作（同步中心 UI 调用） ---------------- */
@@ -812,12 +838,8 @@ export function keepLocalCopy(workflowId: string): void {
 
 /** 把同步工作流绑定到现有模板（旧数据迁移入口，规格 §16.2 流程 4） */
 export async function bindWorkflowToTemplate(workflowId: string, templateId: string): Promise<void> {
-  const w = sync().workflows.find((x) => x.workflowId === workflowId);
-  const tpl = useComfy.getState().templates.find((t) => t.id === templateId);
-  if (!w || !tpl) return;
-  useComfy.getState().upsert({ ...tpl, workflowId });
-  sync().patchWorkflow(workflowId, { templateId });
-  log({ workflowId, level: "info", event: "bound", message: `「${w.displayName}」已关联模板「${tpl.name}」，此后源文件更新会自动跟` });
+  void workflowId; void templateId;
+  throw new Error("定制模板不能绑定源文件，请使用导入副本");
 }
 
 /** 立即扫描某来源（同步中心「立即扫描」） */
@@ -891,16 +913,12 @@ function joinPath(root: string, rel: string): string {
 /* ================= M2：双向写回（规格 FR-010 / §11.3 / §11.4） ================= */
 
 const isWriteAllowed = (w: ComfySyncedWorkflow, src?: ComfySyncSource): boolean =>
-  (w.policy === "bidirectional" || w.policy === "momo_master") && !!src && src.allowWriteBack;
+  (void w, void src, false); // 源目录只读；旧入口亦不得写回
 
 /** 开启双向（用户在同步中心确认后调用）：工作流转 bidirectional + 来源授权写回 */
 export async function enableBidirectional(workflowId: string): Promise<void> {
-  const w = sync().workflows.find((x) => x.workflowId === workflowId);
-  if (!w) return;
-  sync().patchWorkflow(workflowId, { policy: "bidirectional" });
-  const src = sync().sources.find((s) => s.id === w.sourceId);
-  if (src && !src.allowWriteBack) sync().patchSource(src.id, { allowWriteBack: true });
-  log({ workflowId, sourceId: w.sourceId, level: "info", event: "bidirectional_on", message: `「${w.displayName}」已开启双向同步：MOMO 里保存参数会写回源文件` });
+  void workflowId;
+  throw new Error("源目录工作流只读，请导入独立模板后定制");
 }
 
 /**
@@ -1156,43 +1174,170 @@ export async function bridgeInstalledInComfy(): Promise<boolean> {
 
 /** 一键安装同步桥扩展：用户选 ComfyUI 根目录 / custom_nodes 目录 → Rust 写入扩展文件（嵌端口+token） */
 export async function installBridge(): Promise<string> {
-  const { open } = await import("@tauri-apps/plugin-dialog");
-  const picked = await open({
-    directory: true,
-    title: "选择 ComfyUI 根目录或 custom_nodes 目录（同步桥扩展会装到 custom_nodes/momo_sync_bridge）",
-  });
-  if (!picked || typeof picked !== "string") throw new Error("已取消");
-  const dir = await invoke<string>("comfy_bridge_install", { comfyDir: picked });
+  await loadComfyRuntime();
+  const remembered = useComfyRuntime.getState().bridgeDir;
+  const { exists } = await import("@tauri-apps/plugin-fs");
+  let target = remembered && await exists(`${remembered.replace(/[\\/]+$/, "")}\\js\\momo_bridge.js`) ? remembered : undefined;
+  if (!target) {
+    const { open } = await import("@tauri-apps/plugin-dialog");
+    const picked = await open({
+      directory: true,
+      title: "选择 ComfyUI 根目录或 custom_nodes 目录（同步桥扩展会装到 custom_nodes/momo_sync_bridge）",
+    });
+    if (!picked || typeof picked !== "string") throw new Error("已取消");
+    target = picked;
+  }
+  const dir = await invoke<string>("comfy_bridge_install", { comfyDir: target });
   await saveComfyRuntime({bridgeDir:dir});
-  log({ level: "info", event: "bridge_installed", message: `同步桥扩展已安装到 ${dir}——重启 ComfyUI 后生效（保存即时同步 / 在 ComfyUI 中打开）` });
+  log({ level: "info", event: "bridge_installed", message: `同步桥扩展已安装到 ${dir}；首次安装需重启 ComfyUI，更新已有桥请保存工作并刷新 ComfyUI 页面` });
   return dir;
 }
 
+/** xfetch 适配 readUnderDeadline 的两参形状：timeoutMs 置 null 关掉「只护响应头」的
+ *  内部超时，请求头 + 正文全程由 readUnderDeadline 自管的 AbortSignal 兜底 */
+const deadlineFetch = (url: string, init?: RequestInit): Promise<Response> => xfetch(url, init, { timeoutMs: null });
+
 /**
- * 在 ComfyUI 中打开指定工作流（尽力版）：桥已装时把当前正文放进待打开队列（ComfyUI 里的
- * 扩展 2s 内轮询到并 loadGraphData），再打开 ComfyUI 页面；桥未装/不在线则退化为只开页面并提示。
+ * 桥扩展是否支持 `?momoWorkflow=workflows%2F…` 定向打开（MOMO_BOUND_OPEN_V2 起）：
+ * 旧版桥没有该机制（只有全局一次性队列），直接拉扩展 JS 文本核对标记，不猜。
+ * 5 秒总时限护「响应头 + 正文」全程——200 后正文挂起也不能把按钮吊死。
+ */
+async function bridgeSupportsDirectedOpen(host: string): Promise<boolean> {
+  try {
+    return await readUnderDeadline(
+      deadlineFetch,
+      `${host}/extensions/momo_sync_bridge/momo_bridge.js?t=${Date.now()}`,
+      5000,
+      async (r) => r.ok && (await r.text()).includes("MOMO_BOUND_OPEN_V2"),
+    );
+  } catch {
+    return false; // 拉不到扩展脚本（连接失败/读取超时/桥未装）一律视为不支持定向打开，回退手动指引
+  }
+}
+
+type LibraryRel =
+  | { ok: true; rel: string }
+  | { ok: false; reason: "absent" | "mismatch" | "unverified"; detail?: string };
+
+/** 单个 userdata 候选的实读结果：404/非 ok 不读正文（保持原行为），ok 才取全文逐字比对 */
+type UserdataProbe = { kind: "notfound" } | { kind: "http"; status: number } | { kind: "text"; text: string };
+
+/**
+ * 解析源文件是否位于当前 ComfyUI 的工作流库（`user/<用户名>/workflows`）：
+ * 先由绝对路径/来源相对路径得出结构性候选（`identity.userdataWorkflowRelCandidates`），
+ * 再经 `/userdata/<整体编码路径>` 实读验证——存在且内容与源文件逐字一致才算库文件，
+ * 防「设置里连的是另一台 ComfyUI、其库里有同名文件」时 Ctrl+S 写错地方。
+ * 每个候选的「响应头 + 正文」共用 8 秒总时限：200 后正文挂起也不能把按钮吊死。
+ */
+async function resolveLibraryRel(host: string, w: ComfySyncedWorkflow, localText: string | null): Promise<LibraryRel> {
+  if (localText === null) return { ok: false, reason: "unverified", detail: "源文件当前不可读（来源离线？）" };
+  const candidates = userdataWorkflowRelCandidates(w.absolutePath, w.relativePath);
+  let mismatch: string | null = null;
+  for (const rel of candidates) {
+    const probe = await readUnderDeadline<UserdataProbe>(
+      deadlineFetch,
+      `${host}/userdata/${encodeURIComponent(rel)}?t=${Date.now()}`,
+      8000,
+      async (r) =>
+        r.status === 404 ? { kind: "notfound" }
+        : r.ok ? { kind: "text", text: await r.text() }
+        : { kind: "http", status: r.status },
+    );
+    if (probe.kind === "notfound") continue;
+    if (probe.kind === "http") {
+      mismatch = mismatch ?? `读取工作流库返回 HTTP ${probe.status}`;
+      continue;
+    }
+    if (probe.text === localText) return { ok: true, rel };
+    mismatch = "工作流库里该路径的内容与源文件不一致（可能连接的是另一台 ComfyUI）";
+  }
+  return mismatch ? { ok: false, reason: "mismatch", detail: mismatch } : { ok: false, reason: "absent" };
+}
+
+/**
+ * 在 ComfyUI 中打开指定工作流：
+ *  - 源文件在其工作流库（`user/<用户名>/workflows`）且桥支持定向打开：走
+ *    `?momoWorkflow=<整体编码的 workflows/…>` 定向 URL——只有新开的标签消费该参数，
+ *    已有标签抢不走；画布绑定库内原文件，Ctrl+S 保存回原文件。
+ *  - 其余情况不再使用全局一次性队列（旧 ComfyUI 标签会抢先取走且无法确认结果），改为
+ *    打开页面并给明确的手动操作指引（库内文件在左侧列表点开；库外文件拖入画布）。
+ * 任何一步失败都如实提示原因，不乐观提示「已打开工作流」。
  */
 export async function openInComfy(workflowId: string): Promise<void> {
   const w = sync().workflows.find((x) => x.workflowId === workflowId);
   if (!w) throw new Error("工作流不存在");
-  const host = useSettings.getState().settings.comfy.host;
-  if (!host) {
-    toast("先在 设置 → ComfyUI 里配置服务地址，才能打开 ComfyUI", "err");
-    return;
+  const hostCfg = useSettings.getState().settings.comfy.host;
+  if (!hostCfg) throw new Error("先在 设置 → ComfyUI 里配置服务地址，才能打开 ComfyUI");
+  const host = normalizeHost(hostCfg);
+  let base: URL;
+  try {
+    base = new URL(host);
+  } catch {
+    throw new Error(`服务地址无效：${host}`);
   }
   const { openExternal } = await import("../external");
-  const installed = await bridgeInstalledInComfy();
-  if (installed) {
-    const text = (await readWorkflowFile(workflowId)) ?? "";
-    if (text) {
-      await invoke<void>("comfy_bridge_set_pending_open", { path: w.absolutePath, text });
-      await openExternal(normalizeHost(host));
-      toast(`已在 ComfyUI 打开「${w.displayName}」（扩展会自动载入画布，2 秒内生效）`, "ok");
-      return;
+  const openPage = async (url: string) => {
+    try {
+      await openExternal(url);
+    } catch (e) {
+      throw new Error(`调用系统浏览器失败：${errMsg(e)}`);
+    }
+  };
+
+  // ComfyUI 页面画布只认前端格式（nodes/links）：API 格式点开是空白画布，如实拦下
+  const localText = await readFileText(w.absolutePath).catch(() => null);
+  let isUi = w.format === "ui_v04";
+  if (localText !== null) {
+    try {
+      isUi = isFrontendWorkflow(JSON.parse(localText));
+    } catch {
+      isUi = false;
     }
   }
-  await openExternal(normalizeHost(host));
-  toast(installed ? "已打开 ComfyUI（正文读取失败，请在左侧工作流列表手动点开）" : "已打开 ComfyUI——安装「同步桥」后可一键直达该工作流（同步中心顶栏）", "info");
+  if (!isUi) throw new Error(`「${w.displayName}」是 API 格式导出，ComfyUI 页面无法直接打开（页面画布只认前端格式）`);
+
+  let lib: LibraryRel;
+  try {
+    lib = await resolveLibraryRel(host, w, localText);
+  } catch (e) {
+    // 超时≠服务未启动：ComfyUI 在线时 /userdata 静态响应也可能挂起，不能笼统归因地址错误
+    const msg = errMsg(e);
+    throw new Error(msg.includes("超时")
+      ? `读取 ComfyUI 工作流库超时（${host}）：ComfyUI 可能在线但工作流库接口未响应，请重启 ComfyUI 后重试`
+      : `读取 ComfyUI 工作流库失败（${host}）：${msg}——请确认 ComfyUI 已启动、服务地址正确`);
+  }
+
+  if (lib.ok) {
+    if (await bridgeSupportsDirectedOpen(host)) {
+      base.searchParams.set("momoWorkflow", lib.rel); // searchParams 对值整体编码（斜杠→%2F、中文→百分号转义）
+      // openExternal 只能证明标签已拉起，桥是否真的载入工作流 MOMO 无法确认，按「已发送请求」如实提示
+      await openPage(base.href);
+      toast(`已向新标签发送打开「${w.displayName}」的请求；若页面未载入工作流，请在 ComfyUI 左侧「工作流」列表点开「${lib.rel}」（载入库内原文件后，Ctrl+S 才会保存回该文件）`, "info");
+      return;
+    }
+    // 库内文件但桥缺失/过旧（无定向打开机制）：页面照开，指引在左侧列表点开同名文件（仍是库内原文件）
+    await openPage(host);
+    toast(`已打开 ComfyUI：请在左侧「工作流」列表点开「${w.displayName}」；安装或更新同步桥（同步中心顶栏）后可一键直达`, "info");
+    return;
+  }
+
+  // 非库文件（或无法核实为库文件）：定位源文件并指引用户手动拖入画布——
+  // 拖入为临时副本，Ctrl+S 不写回源文件；旧队列路径已有标签会抢，弃用
+  await openPage(host);
+  let revealed = false;
+  try {
+    const { revealItemInDir } = await import("@tauri-apps/plugin-opener");
+    await revealItemInDir(w.absolutePath);
+    revealed = true;
+  } catch {
+    /* 定位失败时 toast 带完整源路径，供用户手动打开，不虚报「已定位」 */
+  }
+  const why = lib.reason === "unverified" ? `；${lib.detail ?? "源文件不可读"}，未能核对工作流库`
+    : lib.reason === "mismatch" ? `；${lib.detail ?? "库内同名文件与源文件不一致"}`
+    : "";
+  toast(revealed
+    ? `已打开 ComfyUI，并在资源管理器定位了源文件——把它拖入 ComfyUI 画布即可打开（临时副本，Ctrl+S 不会写回源文件${why}）`
+    : `已打开 ComfyUI；未能定位源文件，请手动打开后拖入 ComfyUI 画布（临时副本，Ctrl+S 不会写回源文件${why}）——源文件路径：${w.absolutePath}`, "info");
 }
 
 /* ================= 重新关联（规格 FR-011：源删除后的恢复选项之一） ================= */

@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "name": "flo_curves",
+  "version": "0.3.1",
+  "declaredLicense": "Apache-2.0",
+  "officialCommit": "fccd933942532562557be2a61a706ebc0a1f1888",
+  "crateSource": "https://static.crates.io/crates/flo_curves/flo_curves-0.3.1.crate",
+  "crateSHA256": "1c227ffb4f98baa9073c033e23243089d0ed3dd1f5cd620894452074db48a29b",
+  "upstreamManifestURL": "https://raw.githubusercontent.com/Logicalshift/flo_curves/fccd933942532562557be2a61a706ebc0a1f1888/Cargo.toml",
+  "canonicalLicenseURL": "https://www.apache.org/licenses/LICENSE-2.0.txt",
+  "licenseTextKind": "Standard Apache-2.0 full text copied from already hash-verified kurbo0.13.1 LICENSE-APACHE; flo0.3.1 archive omitted LICENSE. This is not claimed to be an original flo license file or byte-identical to Apache website response.",
+  "textBytesSource": {
+    "crate": "https://static.crates.io/crates/kurbo/kurbo-0.13.1.crate",
+    "crateSHA256": "4b60dfc32f652b926df6192e55525b16d186c69d47876c3ead4da5cc9f8450e2",
+    "path": "LICENSE-APACHE",
+    "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+  },
+  "earlierAttempts": "Owned evidence1 urllib Apache SSLEOF and evidence2 curl schannel close_notify failures; no TLS verification disabled, no global network changes, no retry loop.",
+  "filesSHA256": {
+    "LICENSE-APACHE-2.0.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "upstream-cargo-vcs-info.json": "29e6954d3ff02366325c8ffa46ba79f5aafec356dee6079667cae43b501c8f32",
+    "upstream-Cargo.toml": "0181b64f1d403f9436baa74dd23e3baa8eedf36ed2263080390e703e756bb1ad"
+  }
+}

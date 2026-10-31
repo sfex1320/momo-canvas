@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {join} from 'node:path';
+import {mkdir} from 'node:fs/promises';
+const require=createRequire(import.meta.url),{chromium}=require(join(process.env.MOMO_QA_NODE_MODULES,'playwright'));
+const browser=await chromium.launch({channel:'msedge',headless:true});
+try{
+ const page=await browser.newPage({viewport:{width:1440,height:1100}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto((process.env.MOMO_QA_ORIGIN??'http://[::1]:1430')+'/scripts/qa/poster-rebuild.html');
+ await page.getByRole('button',{name:'连续补齐示例',exact:true}).click();
+ await page.getByRole('button',{name:'连续补齐测试',exact:true}).click();
+ await page.waitForFunction(()=>document.querySelector('.poster-mask')?.width===128);
+ const selected=await page.locator('.poster-stage img').getAttribute('src');
+ const choose=async(label,option)=>{await page.locator('label').filter({hasText:label}).filter({has:page.locator('.pop-trigger')}).first().locator('.pop-trigger').first().click();await page.getByText(option,{exact:true}).last().click();};
+ await choose('编辑基底','最初拆分图层');await page.waitForFunction(()=>document.querySelector('.poster-mask')?.width===64);
+ assert.notEqual(await page.locator('.poster-stage img').getAttribute('src'),selected);
+ await choose('编辑基底','当前候选 · 继续修改');await page.waitForFunction(()=>document.querySelector('.poster-mask')?.width===128);
+ assert.equal(await page.locator('.poster-stage img').getAttribute('src'),selected);
+ await choose('操作范围','重新设计元素（生成新候选）');
+ await page.getByPlaceholder('例如：补齐纸张边缘和阴影，保持产品外形').fill('将香水瓶换成白色陶罐');
+ assert.equal(await page.getByRole('button',{name:'生成新元素候选',exact:true}).isEnabled(),true);
+ await page.getByRole('button',{name:'确认采用修补',exact:true}).click();
+ await page.getByRole('button',{name:'撤销调整',exact:true}).click();
+ await page.waitForFunction(()=>document.querySelector('.poster-mask')?.width===128);
+ await page.getByRole('button',{name:'收起候选（保留历史）',exact:true}).click();
+ await page.waitForFunction(()=>document.querySelector('.poster-mask')?.width===64);
+ await choose('历史版本','候选 1 · 测试模型');await page.waitForFunction(()=>document.querySelector('.poster-mask')?.width===128);
+ await page.getByRole('button',{name:'确认采用修补',exact:true}).click();
+ assert.equal(await page.getByRole('button',{name:'确认采用修补',exact:true}).count(),0);
+ await choose('历史版本','最初拆分图层');await page.waitForFunction(()=>document.querySelector('.poster-mask')?.width===64);
+ await mkdir('.codex/poster-repair-versions-20260927',{recursive:true});
+ await page.screenshot({path:'.codex/poster-repair-versions-20260927/desktop.png',fullPage:true});
+ await page.setViewportSize({width:820,height:1000});
+ await choose('操作范围','蒙版内补齐');
+ assert.equal(await page.getByRole('button',{name:'局部修补候选',exact:true}).count(),1);
+ await page.screenshot({path:'.codex/poster-repair-versions-20260927/narrow.png',fullPage:true});
+ assert.deepEqual(errors,[]);console.log('通过：真实面板候选/原层切换与蒙版尺寸同步、重新设计、采用/撤销、历史恢复，未调用付费模型');
+}finally{await browser.close();}

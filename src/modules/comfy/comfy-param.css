@@ -1,0 +1,14 @@
+/* 模板默认值与画布实例共用的 ComfyUI 参数控件。 */
+.cf-widget-control { width: 100%; min-width: 0; }
+.cf-widget-control > .input, .cf-widget-control > .textarea, .cf-widget-control > .pop-wrap { width: 100%; min-width: 0; }
+.cf-widget-control .pop-trigger { width: 100%; min-width: 0; min-height: 30px; }
+.cf-widget-control .pt-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cf-widget-control .pt-ic, .cf-widget-control .pop-trigger > svg { flex-shrink: 0; }
+.cf-widget-control > .textarea { resize: vertical; line-height: 1.65; min-height: 126px; max-height: 260px; }
+.cf-widget-numeric { display: flex; align-items: center; gap: 8px; }
+.cf-widget-numeric > .input { flex: 1; min-width: 0; width: 0; }
+.cf-widget-numeric > .icon-btn { flex: none; }
+.cf-widget-numeric.has-slider > .input { flex: 0 0 88px; width: 88px; }
+.cf-widget-slider { appearance: auto; -webkit-appearance: auto; accent-color: var(--accent); flex: 1; min-width: 0; width: 0; height: 30px; cursor: pointer; }
+.cf-widget-toggle { display: flex; align-items: center; gap: 9px; min-height: 30px; }
+.cf-widget-toggle > span { color: var(--text-3); font-size: 11.5px; }

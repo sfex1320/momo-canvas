@@ -43,7 +43,18 @@ models/*
 !models/THIRD_PARTY_MODELS.txt
 
 # 本地推理引擎（llama.cpp 等第三方二进制，数百 MB 不入库；AppData 探测位有同名软链）
-tools/
+tools/*
+!tools/vector/
+tools/vector/worker/target/
+!tools/poster/
+tools/poster/*
+!tools/poster/*.py
+!tools/poster/*.ps1
+!tools/poster/*.json
+!tools/poster/*.txt
+!tools/poster/*.md
+# 部件识别锁定数据与 worker（Rust include_str! 编译期读取，必须入库）
+!tools/vector-parts/
 
 # AI 助手工具的本地临时目录（会话产物，不入库）
 .codex-tmp/
@@ -67,3 +78,24 @@ quality-baseline/report_assets/
 .codex/model-refresh/
 .codex/vector-research/
 __pycache__/
+
+# 海报模型验收的本机中间产物（证据摘要在 docs/qa）
+.codex/poster-final/
+.codex/poster-ocr/
+.codex/poster-real/
+.codex/poster-tripartite-20260926/
+
+# 原图分层修复的本机海报、模型补丁及 Photoshop 验收副本
+.codex/poster-repair-20260926/
+# 矢量专项：可复现构建的原生运行文件不进入源码检查点。
+src-tauri/resources/vector/*.exe
+
+tools/vector/cache/
+
+# 2026-10-25：G 盘项目本地可重生成构建缓存。
+/work/build-cache/
+/src-tauri/target/
+/tools/vector/worker/target/
+
+# 2026-10-25：已获授权迁入的历史工作树和编译证据，不进入主仓库。
+/work/migrated-c-worktrees/

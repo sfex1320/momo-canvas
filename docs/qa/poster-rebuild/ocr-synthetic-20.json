@@ -1,0 +1,555 @@
+{
+  "kind": "合成开发回归集，不替代20张真实海报盲测",
+  "count": 20,
+  "cer": 0.15213358070500926,
+  "editDistance": 82,
+  "unicodeChars": 539,
+  "rules": "按原图y/x排序；实际mergeOcrCandidates空间去重；保留空格/换行/全半角标点；不人工修正",
+  "samples": [
+    {
+      "id": 0,
+      "size": 2040,
+      "expected": [
+        "秋日设计展",
+        "价格 ¥99.00",
+        "2026.09.01"
+      ],
+      "recognized": [
+        "2026.09.01",
+        "价格￥99.00",
+        "秋日设计展"
+      ],
+      "exactLines": 2,
+      "seconds": 26.234730399999535,
+      "exitCode": 0,
+      "kind": "synthetic-ground-truth",
+      "rawRecognized": "秋日设计展\n价格￥99.00\n2026.09.01",
+      "unicodeChars": 26,
+      "editDistance": 2,
+      "cer": 0.07692307692307693,
+      "ocrBoxCount": 3,
+      "license": "自行生成文案/排版，仅使用本机已安装字体渲染；不分发字体",
+      "manualCorrections": null,
+      "holdout": false,
+      "scope": "普通横排中文/价格/日期；简单背景、小字、浅字、描边、切片边界"
+    },
+    {
+      "id": 1,
+      "size": 2048,
+      "expected": [
+        "秋日设计展",
+        "价格 ¥100.00",
+        "2026.09.02"
+      ],
+      "recognized": [
+        "2026.09.02",
+        "价格￥100.00",
+        "秋日设计展"
+      ],
+      "exactLines": 2,
+      "seconds": 24.675867600002675,
+      "exitCode": 0,
+      "kind": "synthetic-ground-truth",
+      "rawRecognized": "秋日设计展\n价格￥100.00\n2026.09.02",
+      "unicodeChars": 27,
+      "editDistance": 2,
+      "cer": 0.07407407407407407,
+      "ocrBoxCount": 3,
+      "license": "自行生成文案/排版，仅使用本机已安装字体渲染；不分发字体",
+      "manualCorrections": null,
+      "holdout": false,
+      "scope": "普通横排中文/价格/日期；简单背景、小字、浅字、描边、切片边界"
+    },
+    {
+      "id": 2,
+      "size": 2040,
+      "expected": [
+        "秋日设计展",
+        "价格 ¥101.00",
+        "2026.09.03"
+      ],
+      "recognized": [
+        "2026.09.03",
+        "价格¥101.00",
+        "价格￥101.00",
+        "秋日设计展"
+      ],
+      "exactLines": 2,
+      "seconds": 25.67666029999964,
+      "exitCode": 0,
+      "kind": "synthetic-ground-truth",
+      "rawRecognized": "秋日设计展\n价格￥101.00\n价格¥101.00\n2026.09.03",
+      "unicodeChars": 27,
+      "editDistance": 10,
+      "cer": 0.37037037037037035,
+      "ocrBoxCount": 4,
+      "license": "自行生成文案/排版，仅使用本机已安装字体渲染；不分发字体",
+      "manualCorrections": null,
+      "holdout": false,
+      "scope": "普通横排中文/价格/日期；简单背景、小字、浅字、描边、切片边界"
+    },
+    {
+      "id": 3,
+      "size": 2048,
+      "expected": [
+        "秋日设计展",
+        "价格 ¥102.00",
+        "2026.09.04"
+      ],
+      "recognized": [
+        "2026.09.04",
+        "价格 ¥102.00",
+        "秋日设计展"
+      ],
+      "exactLines": 3,
+      "seconds": 25.917710499998066,
+      "exitCode": 0,
+      "kind": "synthetic-ground-truth",
+      "rawRecognized": "秋日设计展\n价格 ¥102.00\n2026.09.04",
+      "unicodeChars": 27,
+      "editDistance": 0,
+      "cer": 0,
+      "ocrBoxCount": 3,
+      "license": "自行生成文案/排版，仅使用本机已安装字体渲染；不分发字体",
+      "manualCorrections": null,
+      "holdout": false,
+      "scope": "普通横排中文/价格/日期；简单背景、小字、浅字、描边、切片边界"
+    },
+    {
+      "id": 4,
+      "size": 2040,
+      "expected": [
+        "秋日设计展",
+        "价格 ¥103.00",
+        "2026.09.05"
+      ],
+      "recognized": [
+        "2026.09.05",
+        "价格￥103.00",
+        "日设计展"
+      ],
+      "exactLines": 1,
+      "seconds": 28.553747900004964,
+      "exitCode": 0,
+      "kind": "synthetic-ground-truth",
+      "rawRecognized": "日设计展\n价格￥103.00\n2026.09.05",
+      "unicodeChars": 27,
+      "editDistance": 3,
+      "cer": 0.1111111111111111,
+      "ocrBoxCount": 3,
+      "license": "自行生成文案/排版，仅使用本机已安装字体渲染；不分发字体",
+      "manualCorrections": null,
+      "holdout": false,
+      "scope": "普通横排中文/价格/日期；简单背景、小字、浅字、描边、切片边界"
+    },
+    {
+      "id": 5,
+      "size": 2048,
+      "expected": [
+        "秋日设计展",
+        "价格 ¥104.00",
+        "2026.09.06"
+      ],
+      "recognized": [
+        "2026.09.06",
+        "价格￥104.00",
+        "秋日设计展"
+      ],
+      "exactLines": 2,
+      "seconds": 29.227188600008958,
+      "exitCode": 0,
+      "kind": "synthetic-ground-truth",
+      "rawRecognized": "秋日设计展\n价格￥104.00\n2026.09.06",
+      "unicodeChars": 27,
+      "editDistance": 2,
+      "cer": 0.07407407407407407,
+      "ocrBoxCount": 3,
+      "license": "自行生成文案/排版，仅使用本机已安装字体渲染；不分发字体",
+      "manualCorrections": null,
+      "holdout": false,
+      "scope": "普通横排中文/价格/日期；简单背景、小字、浅字、描边、切片边界"
+    },
+    {
+      "id": 6,
+      "size": 2040,
+      "expected": [
+        "秋日设计展",
+        "价格 ¥105.00",
+        "2026.09.07"
+      ],
+      "recognized": [
+        "2026.09.07",
+        "价格￥105.00",
+        "秋日设计展"
+      ],
+      "exactLines": 2,
+      "seconds": 25.736971799997264,
+      "exitCode": 0,
+      "kind": "synthetic-ground-truth",
+      "rawRecognized": "秋日设计展\n价格￥105.00\n2026.09.07",
+      "unicodeChars": 27,
+      "editDistance": 2,
+      "cer": 0.07407407407407407,
+      "ocrBoxCount": 3,
+      "license": "自行生成文案/排版，仅使用本机已安装字体渲染；不分发字体",
+      "manualCorrections": null,
+      "holdout": false,
+      "scope": "普通横排中文/价格/日期；简单背景、小字、浅字、描边、切片边界"
+    },
+    {
+      "id": 7,
+      "size": 2048,
+      "expected": [
+        "秋日设计展",
+        "价格 ¥106.00",
+        "2026.09.08"
+      ],
+      "recognized": [
+        "2026.09.08",
+        "价格 ¥106.00",
+        "价格 ￥106.00",
+        "秋日设计展"
+      ],
+      "exactLines": 3,
+      "seconds": 27.05999310000334,
+      "exitCode": 0,
+      "kind": "synthetic-ground-truth",
+      "rawRecognized": "秋日设计展\n价格 ￥106.00\n价格 ¥106.00\n2026.09.08",
+      "unicodeChars": 27,
+      "editDistance": 11,
+      "cer": 0.4074074074074074,
+      "ocrBoxCount": 4,
+      "license": "自行生成文案/排版，仅使用本机已安装字体渲染；不分发字体",
+      "manualCorrections": null,
+      "holdout": false,
+      "scope": "普通横排中文/价格/日期；简单背景、小字、浅字、描边、切片边界"
+    },
+    {
+      "id": 8,
+      "size": 2040,
+      "expected": [
+        "秋日设计展",
+        "价格 ¥107.00",
+        "2026.09.09"
+      ],
+      "recognized": [
+        "2026.09.09",
+        "价格￥107.00",
+        "秋日设计展"
+      ],
+      "exactLines": 2,
+      "seconds": 24.998146400001133,
+      "exitCode": 0,
+      "kind": "synthetic-ground-truth",
+      "rawRecognized": "秋日设计展\n价格￥107.00\n2026.09.09",
+      "unicodeChars": 27,
+      "editDistance": 2,
+      "cer": 0.07407407407407407,
+      "ocrBoxCount": 3,
+      "license": "自行生成文案/排版，仅使用本机已安装字体渲染；不分发字体",
+      "manualCorrections": null,
+      "holdout": false,
+      "scope": "普通横排中文/价格/日期；简单背景、小字、浅字、描边、切片边界"
+    },
+    {
+      "id": 9,
+      "size": 2048,
+      "expected": [
+        "秋日设计展",
+        "价格 ¥108.00",
+        "2026.09.10"
+      ],
+      "recognized": [
+        "2026.09.10",
+        "价格￥108.00",
+        "日设计展"
+      ],
+      "exactLines": 1,
+      "seconds": 25.228520299991942,
+      "exitCode": 0,
+      "kind": "synthetic-ground-truth",
+      "rawRecognized": "日设计展\n价格￥108.00\n2026.09.10",
+      "unicodeChars": 27,
+      "editDistance": 3,
+      "cer": 0.1111111111111111,
+      "ocrBoxCount": 3,
+      "license": "自行生成文案/排版，仅使用本机已安装字体渲染；不分发字体",
+      "manualCorrections": null,
+      "holdout": false,
+      "scope": "普通横排中文/价格/日期；简单背景、小字、浅字、描边、切片边界"
+    },
+    {
+      "id": 10,
+      "size": 2040,
+      "expected": [
+        "秋日设计展",
+        "价格 ¥109.00",
+        "2026.09.11"
+      ],
+      "recognized": [
+        "2026.09.11",
+        "价格￥109.00",
+        "秋日设计展"
+      ],
+      "exactLines": 2,
+      "seconds": 24.488516099998378,
+      "exitCode": 0,
+      "kind": "synthetic-ground-truth",
+      "rawRecognized": "秋日设计展\n价格￥109.00\n2026.09.11",
+      "unicodeChars": 27,
+      "editDistance": 2,
+      "cer": 0.07407407407407407,
+      "ocrBoxCount": 3,
+      "license": "自行生成文案/排版，仅使用本机已安装字体渲染；不分发字体",
+      "manualCorrections": null,
+      "holdout": false,
+      "scope": "普通横排中文/价格/日期；简单背景、小字、浅字、描边、切片边界"
+    },
+    {
+      "id": 11,
+      "size": 2048,
+      "expected": [
+        "秋日设计展",
+        "价格 ¥110.00",
+        "2026.09.12"
+      ],
+      "recognized": [
+        "2026.09.12",
+        "价格 ¥110.00",
+        "秋日设计展"
+      ],
+      "exactLines": 3,
+      "seconds": 28.817387199989753,
+      "exitCode": 0,
+      "kind": "synthetic-ground-truth",
+      "rawRecognized": "秋日设计展\n价格 ¥110.00\n2026.09.12",
+      "unicodeChars": 27,
+      "editDistance": 0,
+      "cer": 0,
+      "ocrBoxCount": 3,
+      "license": "自行生成文案/排版，仅使用本机已安装字体渲染；不分发字体",
+      "manualCorrections": null,
+      "holdout": false,
+      "scope": "普通横排中文/价格/日期；简单背景、小字、浅字、描边、切片边界"
+    },
+    {
+      "id": 12,
+      "size": 2040,
+      "expected": [
+        "秋日设计展",
+        "价格 ¥111.00",
+        "2026.09.13"
+      ],
+      "recognized": [
+        "2026.09.13",
+        "价格￥111.00",
+        "秋日设计展"
+      ],
+      "exactLines": 2,
+      "seconds": 25.51250309999159,
+      "exitCode": 0,
+      "kind": "synthetic-ground-truth",
+      "rawRecognized": "秋日设计展\n价格￥111.00\n2026.09.13",
+      "unicodeChars": 27,
+      "editDistance": 2,
+      "cer": 0.07407407407407407,
+      "ocrBoxCount": 3,
+      "license": "自行生成文案/排版，仅使用本机已安装字体渲染；不分发字体",
+      "manualCorrections": null,
+      "holdout": false,
+      "scope": "普通横排中文/价格/日期；简单背景、小字、浅字、描边、切片边界"
+    },
+    {
+      "id": 13,
+      "size": 2048,
+      "expected": [
+        "秋日设计展",
+        "价格 ¥112.00",
+        "2026.09.14"
+      ],
+      "recognized": [
+        "2026.09.14",
+        "价格¥112.00",
+        "价格￥112.00",
+        "秋日设计展"
+      ],
+      "exactLines": 2,
+      "seconds": 24.73175180000544,
+      "exitCode": 0,
+      "kind": "synthetic-ground-truth",
+      "rawRecognized": "秋日设计展\n价格¥112.00\n价格￥112.00\n2026.09.14",
+      "unicodeChars": 27,
+      "editDistance": 11,
+      "cer": 0.4074074074074074,
+      "ocrBoxCount": 4,
+      "license": "自行生成文案/排版，仅使用本机已安装字体渲染；不分发字体",
+      "manualCorrections": null,
+      "holdout": false,
+      "scope": "普通横排中文/价格/日期；简单背景、小字、浅字、描边、切片边界"
+    },
+    {
+      "id": 14,
+      "size": 2040,
+      "expected": [
+        "秋日设计展",
+        "价格 ¥113.00",
+        "2026.09.15"
+      ],
+      "recognized": [
+        "2026.09.15",
+        "价格￥113.00",
+        "日设计展"
+      ],
+      "exactLines": 1,
+      "seconds": 29.859400300003472,
+      "exitCode": 0,
+      "kind": "synthetic-ground-truth",
+      "rawRecognized": "日设计展\n价格￥113.00\n2026.09.15",
+      "unicodeChars": 27,
+      "editDistance": 3,
+      "cer": 0.1111111111111111,
+      "ocrBoxCount": 3,
+      "license": "自行生成文案/排版，仅使用本机已安装字体渲染；不分发字体",
+      "manualCorrections": null,
+      "holdout": false,
+      "scope": "普通横排中文/价格/日期；简单背景、小字、浅字、描边、切片边界"
+    },
+    {
+      "id": 15,
+      "size": 2048,
+      "expected": [
+        "秋日设计展",
+        "价格 ¥114.00",
+        "2026.09.16"
+      ],
+      "recognized": [
+        "2026.09.16",
+        "价格¥114.00",
+        "价格￥114.00",
+        "秋日设计展"
+      ],
+      "exactLines": 2,
+      "seconds": 28.794680799997877,
+      "exitCode": 0,
+      "kind": "synthetic-ground-truth",
+      "rawRecognized": "秋日设计展\n价格￥114.00\n价格¥114.00\n2026.09.16",
+      "unicodeChars": 27,
+      "editDistance": 10,
+      "cer": 0.37037037037037035,
+      "ocrBoxCount": 4,
+      "license": "自行生成文案/排版，仅使用本机已安装字体渲染；不分发字体",
+      "manualCorrections": null,
+      "holdout": false,
+      "scope": "普通横排中文/价格/日期；简单背景、小字、浅字、描边、切片边界"
+    },
+    {
+      "id": 16,
+      "size": 2040,
+      "expected": [
+        "秋日设计展",
+        "价格 ¥115.00",
+        "2026.09.17"
+      ],
+      "recognized": [
+        "2026.09.17",
+        "价格￥115.00",
+        "秋日设计展"
+      ],
+      "exactLines": 2,
+      "seconds": 27.545868000001065,
+      "exitCode": 0,
+      "kind": "synthetic-ground-truth",
+      "rawRecognized": "秋日设计展\n价格￥115.00\n2026.09.17",
+      "unicodeChars": 27,
+      "editDistance": 2,
+      "cer": 0.07407407407407407,
+      "ocrBoxCount": 3,
+      "license": "自行生成文案/排版，仅使用本机已安装字体渲染；不分发字体",
+      "manualCorrections": null,
+      "holdout": false,
+      "scope": "普通横排中文/价格/日期；简单背景、小字、浅字、描边、切片边界"
+    },
+    {
+      "id": 17,
+      "size": 2048,
+      "expected": [
+        "秋日设计展",
+        "价格 ¥116.00",
+        "2026.09.18"
+      ],
+      "recognized": [
+        "2026.09.18",
+        "价格￥116.00",
+        "秋日设计展"
+      ],
+      "exactLines": 2,
+      "seconds": 24.257247299989103,
+      "exitCode": 0,
+      "kind": "synthetic-ground-truth",
+      "rawRecognized": "秋日设计展\n价格￥116.00\n2026.09.18",
+      "unicodeChars": 27,
+      "editDistance": 2,
+      "cer": 0.07407407407407407,
+      "ocrBoxCount": 3,
+      "license": "自行生成文案/排版，仅使用本机已安装字体渲染；不分发字体",
+      "manualCorrections": null,
+      "holdout": false,
+      "scope": "普通横排中文/价格/日期；简单背景、小字、浅字、描边、切片边界"
+    },
+    {
+      "id": 18,
+      "size": 2040,
+      "expected": [
+        "秋日设计展",
+        "价格 ¥117.00",
+        "2026.09.19"
+      ],
+      "recognized": [
+        "2026.09.19",
+        "价格 ¥117.00",
+        "价格￥117.00",
+        "秋日设计展"
+      ],
+      "exactLines": 3,
+      "seconds": 24.392853700002888,
+      "exitCode": 0,
+      "kind": "synthetic-ground-truth",
+      "rawRecognized": "秋日设计展\n价格￥117.00\n价格 ¥117.00\n2026.09.19",
+      "unicodeChars": 27,
+      "editDistance": 10,
+      "cer": 0.37037037037037035,
+      "ocrBoxCount": 4,
+      "license": "自行生成文案/排版，仅使用本机已安装字体渲染；不分发字体",
+      "manualCorrections": null,
+      "holdout": false,
+      "scope": "普通横排中文/价格/日期；简单背景、小字、浅字、描边、切片边界"
+    },
+    {
+      "id": 19,
+      "size": 2048,
+      "expected": [
+        "秋日设计展",
+        "价格 ¥118.00",
+        "2026.09.20"
+      ],
+      "recognized": [
+        "2026.09.20",
+        "价格￥118.00",
+        "日设计展"
+      ],
+      "exactLines": 1,
+      "seconds": 24.255264499995974,
+      "exitCode": 0,
+      "kind": "synthetic-ground-truth",
+      "rawRecognized": "日设计展\n价格￥118.00\n2026.09.20",
+      "unicodeChars": 27,
+      "editDistance": 3,
+      "cer": 0.1111111111111111,
+      "ocrBoxCount": 3,
+      "license": "自行生成文案/排版，仅使用本机已安装字体渲染；不分发字体",
+      "manualCorrections": null,
+      "holdout": false,
+      "scope": "普通横排中文/价格/日期；简单背景、小字、浅字、描边、切片边界"
+    }
+  ]
+}

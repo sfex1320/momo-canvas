@@ -1,0 +1,6 @@
+# 仅本专项Windows CPython3.14 QA环境的新增依赖；不进入MOMO运行期。
+# 既有numpy/scipy/Pillow复用版本见QA记录；重建本QA venv时仍须核验它们。
+scikit_image==0.26.0 --hash=sha256:0660b83968c15293fd9135e8d860053ee19500d52bf55ca4fb09de595a1af650
+imageio==2.38.1 --hash=sha256:36d23eb7423d2fb63f637098758edb3d2df3687f7125e0a5ce8596572022dcf9
+tifffile==2026.10.15 --hash=sha256:3dcf6c56731a45c1f85c81e90dad922b0a380a2d639e77f71207e010f8ef0f7b
+lazy_loader==0.6 --hash=sha256:77253be3391b06124a0e16105bd663b6c54470af1a9ca8e1cf026f38d58ed056

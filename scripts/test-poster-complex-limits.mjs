@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {validatePosterPlan} from '../src/core/poster/skillContract.ts';
+import {recognitionFingerprint,recognitionReviewFingerprint} from '../src/core/poster/recognition.ts';
+const entity=i=>({id:`p${i}`,name:`产品${i}`,role:'subject',description:'Independent product',box:[.1,.1,.2,.2]});
+const background={id:'bg',name:'背景',role:'background',description:'Empty background',box:[0,0,1,1]};
+const raw={layers:[...Array.from({length:6},(_,i)=>entity(i)),background]};
+assert.equal(validatePosterPlan(raw,[],'sam2').ok,true,'SAM 应接受七个独立语义层');
+assert.equal(validatePosterPlan(raw,[],'grabcut').ok,true);
+assert.equal(validatePosterPlan(raw,[],'ming').ok,false,'MING 仍最多六层');
+assert.equal(validatePosterPlan(raw,[]).ok,false,'旧草稿维持 MING 限制');
+assert.equal(validatePosterPlan({layers:[...Array.from({length:16},(_,i)=>entity(i)),background]},[],'sam2').ok,false);
+const job={sourceHash:'a',sourceSize:{width:100,height:100},texts:[],plan:raw.layers,splitEngine:'sam2'};
+assert.notEqual(recognitionFingerprint(job,[],'rules'),recognitionFingerprint({...job,splitEngine:'ming'},[],'rules'),'切换引擎不能复用旧规划缓存');
+assert.notEqual(recognitionReviewFingerprint(job),recognitionReviewFingerprint({...job,splitEngine:'ming'}),'切换引擎须重新审阅规划');
+console.log('通过：蒙版16层、MING6层、旧稿兼容、切换引擎缓存与审阅失效');

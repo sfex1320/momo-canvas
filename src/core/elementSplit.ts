@@ -13,7 +13,7 @@ import { resolveModelCard } from "./stores/settingsStore";
 import { pushError, toast } from "./stores/uiStore";
 import { chatCaps, imageFamily, nearestAspect } from "./modelMeta";
 import { chatStream } from "./services/llm";
-import { generateImage } from "./services/imageGen";
+import { generateImage } from "./imageGeneration";
 import { estimateCost } from "./pricing";
 import { budgetGate } from "./capability/budget";
 import { useUsage } from "./stores/usageStore";
@@ -320,8 +320,19 @@ export async function composeLayerGroup(groupId: string): Promise<void> {
 /** 图层组导出准备：成员按层序读成图层数组（box 供 PSD 原位放置）+ 本地合成预览（PSD 需要 composite 底图） */
 export async function layerGroupForExport(
   groupId: string,
-): Promise<{ layers: Array<{ name: string; src: string; box?: [number, number, number, number] }>; composite: string; width: number; height: number } | null> {
-  const s = useBoard.getState();
+  ): Promise<{ layers: Array<{ name: string; src: string; box?: [number, number, number, number] }>; composite: string; width: number; height: number; posterJob?:import('./types').PosterJob; posterRenderer?:import('./poster/export').PosterRenderer } | null> {
+    const s = useBoard.getState();
+    const posterJob=(s.nodes.find(n=>n.id===groupId)?.data as GroupData|undefined)?.posterJob;
+    if(posterJob){
+      const {verifyAdoptedPoster}=await import('./poster/adopted');
+      verifyAdoptedPoster(posterJob,groupId,s.nodes);
+      const {posterFonts}=await import('./services/posterLocal');
+      const {fontRenderer}=await import('./poster/textLayout');
+      const {renderPosterComposite}=await import('./poster/export');
+      const posterRenderer=fontRenderer(await posterFonts());
+      const canvas=await renderPosterComposite(posterJob,posterRenderer);
+      return {layers:[...posterJob.layers].filter(l=>l.visible).sort((a,b)=>a.zIndex-b.zIndex).map(l=>({name:l.name,src:l.src,box:l.box})),composite:canvas.toDataURL('image/png'),...posterJob.outputSize,posterJob,posterRenderer};
+    }
   const members = s.nodes.filter((n) => n.parentId === groupId);
   type LayerEntry = { name: string; src: string; box?: [number, number, number, number] };
   const layers = members

@@ -1,0 +1,9 @@
+[package]
+name = "momo-overlay-topology-probe"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+
+[dependencies]
+i_overlay = { version = "=9.0.0", default-features = false }

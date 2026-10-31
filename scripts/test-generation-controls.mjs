@@ -1,0 +1,27 @@
+// 只运行纯参数逻辑，不发生成请求。
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { readFile } from 'node:fs/promises';
+const require = createRequire(import.meta.url);
+const { build } = createRequire(require.resolve('vite/package.json'))('esbuild');
+const entry = await readFile('src/core/imageTierControls.ts', 'utf8').catch(() => 'export {};');
+const bundle = await build({ stdin: { contents: entry, resolveDir: process.cwd() + '/src/core', loader: 'ts' }, bundle: true, platform: 'node', format: 'cjs', write: false });
+const mod = { exports: {} };
+new Function('module', 'exports', bundle.outputFiles[0].text)(mod, mod.exports);
+const { imageTierControl, imageMultiplicityPatch } = mod.exports;
+assert.equal(typeof imageTierControl, 'function', '档位必须按实际协议判断能否发送');
+const card = { id: 'api', name: '测试', model: 'gpt-image-1', protocol: 'openai', baseUrl: 'https://example.com/v1', apiKey: '' };
+assert.equal(imageTierControl({ ...card, protocol: 'codex' }, []).tiers.length, 0);
+assert.equal(imageTierControl({ ...card, protocol: 'custom:fixed' }, [{ id: 'fixed', submit: { url: '', body: '{"size":"{{size}}"}' } }]).tiers.length, 0);
+assert.deepEqual(imageTierControl(card, []).tiers.map(t => t.patch), [{ quality: 'low' }, { quality: 'medium' }, { quality: 'high' }]);
+const gemini = imageTierControl({ ...card, model: 'gemini-image', protocol: 'gemini' }, []);
+assert.deepEqual(gemini.tiers.map(t => t.patch), [{ resolution: '1K' }, { resolution: '2K' }, { resolution: '4K' }]);
+assert.equal(imageTierControl({ ...card, model: 'nano-banana' }, []).tiers.length, 0, '仅有分辨率且自动比例时，OpenAI适配器不会折算size');
+assert.equal(imageTierControl({ ...card, model: 'nano-banana' }, [], '16:9').tiers.length, 3);
+const autoQwen=imageTierControl({...card,model:'qwen-image'},[],'auto').tiers;
+assert.deepEqual(autoQwen.map(t=>t.patch.resolution),['1K','2K','4K']);
+assert.ok(autoQwen.every(t=>t.patch.aspect==='auto'&&!t.patch.width&&!t.label.includes('undefined')),'自动档位不应写死方图');
+assert.deepEqual(imageMultiplicityPatch({ ...card, protocol: 'codex' }, { count: 4, parallel: 3 }), { count: 1, parallel: 1 });
+assert.deepEqual(imageMultiplicityPatch({ ...card, protocol: 'codex' }, { count: 1, parallel: 1 }), {});
+assert.deepEqual(imageMultiplicityPatch(card, { count: 4, parallel: 3 }), {});
+console.log('通过：协议档位、实际字段、自动比例边界与Codex旧数量归一化。');

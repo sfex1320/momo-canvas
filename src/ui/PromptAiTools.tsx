@@ -21,6 +21,7 @@ const OPS: { op: LlmTextOp; label: string; desc: string }[] = [
   { op: "expand", label: "丰富细节", desc: "保持原意，补充场景与氛围描写" },
   { op: "shorten", label: "精简压缩", desc: "保留核心信息，删去冗余" },
   { op: "zh2en", label: "译成英文", desc: "翻成地道的英文绘画提示词" },
+  { op: "en2zh", label: "译成中文", desc: "忠实翻成中文，保留参数、引用与专名" },
   { op: "capPrompt", label: "反推提示词", desc: "从图片反推一段可复现的绘画提示词" },
   { op: "capDetail", label: "详细描述", desc: "分段描述图片内容、风格与细节" },
   { op: "capTags", label: "反推标签", desc: "输出英文标签词（danbooru 风格，逗号分隔）" },
@@ -138,7 +139,7 @@ function PromptAiMenu({
       <button
         className={`btn sm nodrag ${open ? "on" : ""}`}
         disabled={!!busy || disabled}
-        title="AI 文本工具：优化 / 扩写 / 精简 / 译英 / 图片反推 —— 结果就地替换当前文本"
+        title="AI 文本工具：优化 / 扩写 / 精简 / 中英翻译 / 图片反推"
         onClick={() => setOpen((v) => !v)}
       >
         {busy ? <IcLoading size={15} /> : <IcSparkles size={15} />}
@@ -302,7 +303,7 @@ export function PromptAiTools(props: { value: string; image?: string; onApply: (
   };
   return <><button className={`btn sm nodrag ${props.className ?? ""}`} onClick={() => { session.current++; setDraft(props.value); setBusy(false); setOpen(true); }}><IcSparkles size={14}/>调整</button>
     {open && createPortal(<Modal title="调整提示词" width={800} onClose={close} footer={<><button className="btn" disabled={busy} onClick={() => setDraft(props.value)}>还原原文</button><button className="btn primary" disabled={busy} onClick={() => { props.onApply(draft); close(); }}>保存调整</button></>}>
-      <div className="prompt-adjust-toolbar" style={{marginBottom:12}}>{OPS.slice(0,4).map(o=><button className="btn sm" key={o.op} disabled={busy} onClick={()=>void transform(o.op)}>{o.label}</button>)}</div>
+      <div className="prompt-adjust-toolbar" style={{marginBottom:12}}>{OPS.filter(o=>!isCaptionOp(o.op)&&o.op!=="custom").map(o=><button className="btn sm" key={o.op} disabled={busy} onClick={()=>void transform(o.op)}>{o.label}</button>)}</div>
       <div className="prompt-adjust-toolbar" style={{marginBottom:12}}><input className="input" style={{flex:1}} value={instruction} disabled={busy} onChange={e=>setInstruction(e.target.value)} placeholder="自定义调整，例如：改为暖色，保留人物和构图"/><button className="btn sm" disabled={busy||!instruction.trim()} onClick={()=>void transform("custom")}>{busy?"处理中…":"按指令调整"}</button></div>
       <div className="prompt-adjust-toolbar"><PromptAiMenu value={draft} image={props.image} disabled={busy} onApply={text=>{if(activeSession===session.current)setDraft(text);}} onBusyChange={value=>{if(activeSession===session.current)setBusy(value);}}/><span className="hint">图片反推与 Skill 在 AI 工具中；也可直接修改下方文字。</span></div>
       <textarea className="textarea nodrag nowheel" aria-label="提示词草稿" rows={12} disabled={busy} value={draft} onChange={e => setDraft(e.target.value)} style={{width:"100%", marginTop:12, maxHeight:"48vh"}}/>

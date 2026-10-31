@@ -1,0 +1,92 @@
+{
+  "id": "39",
+  "name": "面霜光晕与独立绿叶",
+  "scene": "一个无字白色陶瓷面霜罐，金色盖，正面完整。柔和淡金色光晕位于罐后方，右侧独立摆放一片绿色叶子，叶尖轻微遮挡罐边，但叶子不是包装附属物，必须保持可辨别边界。浅米色台面和背景，底部接触阴影。真实商业摄影。",
+  "copy": [
+    "柔润新生",
+    "细腻呵护",
+    "50g / ¥199"
+  ],
+  "width": 1536,
+  "height": 2048,
+  "seed": 202609263603,
+  "vision": "k3（MiniMax-M3 独立对照）",
+  "generation": "本地 Qwen Image 2.1",
+  "completion": "本地 Qwen Image 2.1",
+  "segmentation": "SAM 2.1 CPU + GrabCut",
+  "layers": [
+    {
+      "id": "product_jar",
+      "name": "面霜主体",
+      "role": "subject",
+      "zIndex": 5,
+      "file": "layer-0.png",
+      "completion": "complete-0.png",
+      "adopted": true
+    },
+    {
+      "id": "green_leaf",
+      "name": "绿叶装饰",
+      "role": "decoration",
+      "zIndex": 4,
+      "file": "layer-1.png",
+      "completion": "complete-1.png",
+      "adopted": true
+    },
+    {
+      "id": "original-text-1",
+      "name": "原文字 · 柔润新生",
+      "role": "text",
+      "zIndex": 7,
+      "file": "layer-2.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-2",
+      "name": "原文字 · 50g/￥199",
+      "role": "text",
+      "zIndex": 7,
+      "file": "layer-3.png",
+      "adopted": false
+    },
+    {
+      "id": "floor_shadow",
+      "name": "台面投影",
+      "role": "decoration",
+      "zIndex": 2,
+      "effect": "shadow",
+      "productId": "product_jar",
+      "file": "layer-4.png",
+      "adopted": false
+    },
+    {
+      "id": "halo_ring",
+      "name": "背景光环",
+      "role": "decoration",
+      "zIndex": 3,
+      "effect": "glow",
+      "file": "layer-5.png",
+      "adopted": false
+    },
+    {
+      "id": "background",
+      "name": "米色背景",
+      "role": "background",
+      "zIndex": 0,
+      "file": "layer-6.png",
+      "adopted": false
+    }
+  ],
+  "textLayers": 2,
+  "psdReopened": true,
+  "visualPass": null,
+  "notes": [
+    "文字经过校对；原像素字与替代字体原生字分别交付",
+    "效果为估计，透明材质为候选，不代表自动质量达标"
+  ],
+  "audit": [
+    "罐体和叶片分开；聚焦補齐已恢复右下罐壁缺口",
+    "光环判为环境光，不随产品；接触阴影估计仍需审阅"
+  ],
+  "visualStatus": "经人工校对和候选择优，供逐层审阅"
+}

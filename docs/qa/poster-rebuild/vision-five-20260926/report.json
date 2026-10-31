@@ -1,0 +1,603 @@
+{
+  "cases": [
+    {
+      "id": "31",
+      "sourceSize": [
+        1536,
+        2048
+      ],
+      "selectedSourceFiles": [
+        "object-0-parts.png"
+      ],
+      "humanCandidateReview": true,
+      "originalRgbExact": true,
+      "foregroundPairOverlapPixels": 0,
+      "layers": [
+        {
+          "file": "object-0.png",
+          "width": 1536,
+          "height": 2048,
+          "visible": 355266,
+          "fractionalAlpha": 6358,
+          "sha256": "36e57b8824b05df24bafacaea777b24c12a7542914df5d72dc1fba29d9908c4d"
+        },
+        {
+          "file": "effect-0.png",
+          "width": 1536,
+          "height": 2048,
+          "visible": 1657457,
+          "fractionalAlpha": 1375101,
+          "sha256": "b00781abdc5018f5908a3c27ac27e8ac3331cf22a5f23027825bb40ee4d6002c"
+        },
+        {
+          "file": "effect-1.png",
+          "width": 1536,
+          "height": 2048,
+          "visible": 0,
+          "fractionalAlpha": 0,
+          "sha256": "f8c4e97ff98a2859a6c7429bae19cc02614c0b232cb854bae8ff8d3c4add95f8"
+        },
+        {
+          "file": "effect-2.png",
+          "width": 1536,
+          "height": 2048,
+          "visible": 148305,
+          "fractionalAlpha": 148305,
+          "sha256": "7c4345f7882780616f4a1dc67099b10dee25a99065e990fc33bed1975f495658"
+        }
+      ],
+      "effects": {
+        "effects": [
+          {
+            "file": "effect-soft-0.png",
+            "visibleOnly": "effect-visible-0.png",
+            "type": "glow",
+            "description": "深蓝背景中表盘后方圆形浅蓝色光晕，呈径向渐变，中心最亮，向四周过渡至深蓝",
+            "reconstruction": "根据原图可见柔光拟合椭圆高斯光场，重新生成渐变；不是原光晕逐像素复制",
+            "softPixelFraction": 0.4371328353881836,
+            "alphaArea": 1657457,
+            "note": "依赖Qwen背景正确性；差值估计不是精确物理分解，遮挡区为CPU推断，需目视审阅"
+          },
+          {
+            "file": "effect-soft-1.png",
+            "visibleOnly": "effect-visible-1.png",
+            "type": "shadow",
+            "description": "表带下方深色接触阴影，落在水平台面上",
+            "reconstruction": "基于亮度衰减估计软灰影并扣除背景色差基线；不复制矩形台面像素",
+            "softPixelFraction": 0.0,
+            "alphaArea": 0,
+            "note": "依赖Qwen背景正确性；差值估计不是精确物理分解，遮挡区为CPU推断，需目视审阅"
+          },
+          {
+            "file": "effect-soft-2.png",
+            "visibleOnly": "effect-visible-2.png",
+            "type": "reflection",
+            "description": "表面微弱的镜面倒影",
+            "reconstruction": "原图/背景残差与遮挡区平滑外推",
+            "softPixelFraction": 0.04714488983154297,
+            "alphaArea": 148305,
+            "note": "依赖Qwen背景正确性；差值估计不是精确物理分解，遮挡区为CPU推断，需目视审阅"
+          }
+        ],
+        "effectGeometryAdjustments": [
+          {
+            "type": "shadow",
+            "before": [
+              0.38,
+              0.94,
+              0.62,
+              0.99
+            ],
+            "after": [
+              0.38,
+              0.84130859375,
+              0.62,
+              0.89130859375
+            ],
+            "rule": "接触效果以实际产品蒙版底边校正视觉坐标，镜面倒影下缘延续到画布底部"
+          },
+          {
+            "type": "reflection",
+            "before": [
+              0.35,
+              0.94,
+              0.65,
+              1.0
+            ],
+            "after": [
+              0.35,
+              0.84130859375,
+              0.65,
+              1.0
+            ],
+            "rule": "接触效果以实际产品蒙版底边校正视觉坐标，镜面倒影下缘延续到画布底部"
+          }
+        ],
+        "background": "masked-background/source.png",
+        "method": "已选择原像素主体＋Qwen整层背景替换候选＋光场差值/遮挡区CPU外推；局部硬合并版另存merged.png，存在边界色差，不作为这里的底图",
+        "textNotRetyped": true,
+        "movement": [
+          -138,
+          -72
+        ],
+        "qualityPassed": null
+      },
+      "review": "腕表与光晕已分为独立层，表盘和表带原像素保留。初次直接让Qwen提光效会复制腕表，失败候选保留。最终柔光为原图约束下的参数重建，不能当作原光晕逐像素提取；接触效果按真实表带底边校正。"
+    },
+    {
+      "id": "32",
+      "sourceSize": [
+        1536,
+        2048
+      ],
+      "selectedSourceFiles": [
+        "cpu-object-0.png"
+      ],
+      "humanCandidateReview": true,
+      "originalRgbExact": true,
+      "foregroundPairOverlapPixels": 0,
+      "layers": [
+        {
+          "file": "object-0.png",
+          "width": 1536,
+          "height": 2048,
+          "visible": 663612,
+          "fractionalAlpha": 28549,
+          "sha256": "b3e180879c02db9fbfff04a5ba49519fbe6a195bdf1fa0362f995cf3eaad0f61"
+        },
+        {
+          "file": "effect-0.png",
+          "width": 1536,
+          "height": 2048,
+          "visible": 225313,
+          "fractionalAlpha": 225312,
+          "sha256": "38019bbbd66bd97c7dcd257abee6bd079c346f679c8b87a61d503421315d7308"
+        },
+        {
+          "file": "effect-1.png",
+          "width": 1536,
+          "height": 2048,
+          "visible": 16889,
+          "fractionalAlpha": 16889,
+          "sha256": "f20bee04bdb361366f627cd450f69476a1921a35d0ec746b8df0307e6902c82e"
+        }
+      ],
+      "effects": {
+        "effects": [
+          {
+            "file": "effect-soft-0.png",
+            "visibleOnly": "effect-visible-0.png",
+            "type": "reflection",
+            "description": "瓶身正下方大理石台面上的镜像倒影，垂直镜像，由近及远亮度渐弱，至图像底端几乎消失",
+            "reconstruction": "原图/背景残差与遮挡区平滑外推",
+            "softPixelFraction": 0.071624755859375,
+            "alphaArea": 225313,
+            "note": "依赖Qwen背景正确性；差值估计不是精确物理分解，遮挡区为CPU推断，需目视审阅"
+          },
+          {
+            "file": "effect-soft-1.png",
+            "visibleOnly": "effect-visible-1.png",
+            "type": "shadow",
+            "description": "瓶底接触面周围的柔和接触阴影，深灰色，沿底边横向延展",
+            "reconstruction": "基于亮度衰减估计软灰影并扣除背景色差基线；不复制矩形台面像素",
+            "softPixelFraction": 0.005368868509928386,
+            "alphaArea": 16889,
+            "note": "依赖Qwen背景正确性；差值估计不是精确物理分解，遮挡区为CPU推断，需目视审阅"
+          }
+        ],
+        "effectGeometryAdjustments": [
+          {
+            "type": "reflection",
+            "before": [
+              0.255,
+              0.95,
+              0.755,
+              1.0
+            ],
+            "after": [
+              0.255,
+              0.8553515625,
+              0.755,
+              1.0
+            ],
+            "rule": "接触效果以实际产品蒙版底边校正视觉坐标，镜面倒影下缘延续到画布底部"
+          },
+          {
+            "type": "shadow",
+            "before": [
+              0.22,
+              0.94,
+              0.79,
+              0.985
+            ],
+            "after": [
+              0.22,
+              0.8453515625,
+              0.79,
+              0.8903515625
+            ],
+            "rule": "接触效果以实际产品蒙版底边校正视觉坐标，镜面倒影下缘延续到画布底部"
+          }
+        ],
+        "background": "masked-background/source.png",
+        "method": "已选择原像素主体＋Qwen整层背景替换候选＋光场差值/遮挡区CPU外推；局部硬合并版另存merged.png，存在边界色差，不作为这里的底图",
+        "textNotRetyped": true,
+        "movement": [
+          -138,
+          -72
+        ],
+        "qualityPassed": null
+      },
+      "review": "CPU精修保住瓶盖与瓶身。普通原像素层内部仍带原背景色；Qwen透明材质候选在深色和蓝色底上能透出背景，但玻璃内部细节发生变化。倒影属于单独候选，位置已按瓶底校正，仍需核对强度、底边与漂浮感。"
+    },
+    {
+      "id": "33",
+      "sourceSize": [
+        1536,
+        2048
+      ],
+      "selectedSourceFiles": [
+        "cpu-object-0.png"
+      ],
+      "humanCandidateReview": true,
+      "originalRgbExact": true,
+      "foregroundPairOverlapPixels": 0,
+      "layers": [
+        {
+          "file": "object-0.png",
+          "width": 1536,
+          "height": 2048,
+          "visible": 1010971,
+          "fractionalAlpha": 24795,
+          "sha256": "89b606aeecc3f0ffa379d25f8cc5076a2414fee4c68a4239757add5e17eb1875"
+        },
+        {
+          "file": "effect-0.png",
+          "width": 1536,
+          "height": 2048,
+          "visible": 563959,
+          "fractionalAlpha": 563959,
+          "sha256": "a39916b9fceec18c13c784868e1c07c0d0bf9e197bb0617effcb6675658072ba"
+        }
+      ],
+      "effects": {
+        "effects": [
+          {
+            "file": "effect-soft-0.png",
+            "visibleOnly": "effect-visible-0.png",
+            "type": "shadow",
+            "description": "盒体右下方淡紫灰色柔和投影，向右下渐变变淡",
+            "reconstruction": "基于亮度衰减估计软灰影并扣除背景色差基线；不复制矩形台面像素",
+            "softPixelFraction": 0.17927773793538412,
+            "alphaArea": 563959,
+            "note": "依赖Qwen背景正确性；差值估计不是精确物理分解，遮挡区为CPU推断，需目视审阅"
+          }
+        ],
+        "effectGeometryAdjustments": [],
+        "background": "masked-background/source.png",
+        "method": "已选择原像素主体＋Qwen整层背景替换候选＋光场差值/遮挡区CPU外推；局部硬合并版另存merged.png，存在边界色差，不作为这里的底图",
+        "textNotRetyped": true,
+        "movement": [
+          -138,
+          -72
+        ],
+        "qualityPassed": null
+      },
+      "review": "Kimi比首次MiniMax给出的礼盒范围更完整，CPU切割保留了盒体、彩带和花饰整体。SAM候选曾漏掉花饰，因此没有只按SAM分数采用。盒底两侧仍有浅色阴影残留，移动后需继续精修。原图生成没有出现要求的文案，本轮不记作完整海报合格。"
+    },
+    {
+      "id": "34",
+      "sourceSize": [
+        1536,
+        2048
+      ],
+      "selectedSourceFiles": [
+        "owned-object-0.png",
+        "cpu-object-1.png"
+      ],
+      "humanCandidateReview": true,
+      "originalRgbExact": true,
+      "foregroundPairOverlapPixels": 0,
+      "layers": [
+        {
+          "file": "object-0.png",
+          "width": 1536,
+          "height": 2048,
+          "visible": 407764,
+          "fractionalAlpha": 16460,
+          "sha256": "909f3964448585daa7ce0adee95b46d17a7412446d25905ea481acf89503c356"
+        },
+        {
+          "file": "object-1.png",
+          "width": 1536,
+          "height": 2048,
+          "visible": 89720,
+          "fractionalAlpha": 8492,
+          "sha256": "73787887f064e3fa7e5e20345601a0168e400bac22b7b6d82367066186964952"
+        },
+        {
+          "file": "effect-0.png",
+          "width": 1536,
+          "height": 2048,
+          "visible": 940405,
+          "fractionalAlpha": 718829,
+          "sha256": "5d3c33158e420a82d19b27c56c0d8b7a85763acd26441bb22ac6de319e980c00"
+        },
+        {
+          "file": "effect-1.png",
+          "width": 1536,
+          "height": 2048,
+          "visible": 12612,
+          "fractionalAlpha": 12612,
+          "sha256": "11783315f3481083abdd2d89bdce9b13d074299973c8b2a84537568993ef1c38"
+        }
+      ],
+      "effects": {
+        "effects": [
+          {
+            "file": "effect-soft-0.png",
+            "visibleOnly": "effect-visible-0.png",
+            "type": "glow",
+            "description": "产品后方暖黄色圆形光晕，中心最亮，向边缘柔和渐变至背景色",
+            "reconstruction": "根据原图可见柔光拟合椭圆高斯光场，重新生成渐变；不是原光晕逐像素复制",
+            "softPixelFraction": 0.22850958506266275,
+            "alphaArea": 940405,
+            "note": "依赖Qwen背景正确性；差值估计不是精确物理分解，遮挡区为CPU推断，需目视审阅"
+          },
+          {
+            "file": "effect-soft-1.png",
+            "visibleOnly": "effect-visible-1.png",
+            "type": "shadow",
+            "description": "瓶底下方淡灰色软投影，向两侧自然过渡",
+            "reconstruction": "基于亮度衰减估计软灰影并扣除背景色差基线；不复制矩形台面像素",
+            "softPixelFraction": 0.004009246826171875,
+            "alphaArea": 12612,
+            "note": "依赖Qwen背景正确性；差值估计不是精确物理分解，遮挡区为CPU推断，需目视审阅"
+          }
+        ],
+        "effectGeometryAdjustments": [
+          {
+            "type": "shadow",
+            "before": [
+              0.245,
+              0.83,
+              0.685,
+              0.87
+            ],
+            "after": [
+              0.245,
+              0.7839453125,
+              0.685,
+              0.8239453125
+            ],
+            "rule": "接触效果以实际产品蒙版底边校正视觉坐标，镜面倒影下缘延续到画布底部"
+          }
+        ],
+        "background": "masked-background/source.png",
+        "method": "已选择原像素主体＋Qwen整层背景替换候选＋光场差值/遮挡区CPU外推；局部硬合并版另存merged.png，存在边界色差，不作为这里的底图",
+        "textNotRetyped": true,
+        "movement": [
+          -138,
+          -72
+        ],
+        "qualityPassed": null
+      },
+      "review": "面霜罐与独立绿叶分开；罐盖保留，叶子在联动测试中保持位置。光晕和接触阴影独立，文字遮挡区域通过光场重建补回。遮挡处罐体未专门重绘，光晕形态与原图可能有差异。"
+    },
+    {
+      "id": "35",
+      "sourceSize": [
+        1536,
+        2048
+      ],
+      "selectedSourceFiles": [
+        "kimi/object-0.png"
+      ],
+      "humanCandidateReview": true,
+      "originalRgbExact": true,
+      "foregroundPairOverlapPixels": 0,
+      "layers": [
+        {
+          "file": "object-0.png",
+          "width": 1536,
+          "height": 2048,
+          "visible": 672403,
+          "fractionalAlpha": 10125,
+          "sha256": "ab276df35a6912939844e9ad5e2d88795850a763d3098310c5e1fe6493e0cd74"
+        },
+        {
+          "file": "effect-0.png",
+          "width": 1536,
+          "height": 2048,
+          "visible": 205111,
+          "fractionalAlpha": 205111,
+          "sha256": "edeb6fef4eb6b75589eca01e867b17cd0d3a6a37ff816374775a01e300479d1d"
+        }
+      ],
+      "effects": {
+        "effects": [
+          {
+            "file": "effect-soft-0.png",
+            "visibleOnly": "effect-visible-0.png",
+            "type": "shadow",
+            "description": "瓶底右下方桌面上的深灰色投影，向右延伸并逐渐变淡",
+            "reconstruction": "基于亮度衰减估计软灰影并扣除背景色差基线；不复制矩形台面像素",
+            "softPixelFraction": 0.06520303090413411,
+            "alphaArea": 205111,
+            "note": "依赖Qwen背景正确性；差值估计不是精确物理分解，遮挡区为CPU推断，需目视审阅"
+          }
+        ],
+        "effectGeometryAdjustments": [
+          {
+            "type": "shadow",
+            "before": [
+              0.352,
+              0.815,
+              0.998,
+              0.949
+            ],
+            "after": [
+              0.352,
+              0.81191015625,
+              0.998,
+              0.94591015625
+            ],
+            "rule": "接触效果以实际产品蒙版底边校正视觉坐标，镜面倒影下缘延续到画布底部"
+          }
+        ],
+        "background": "smooth-background/source.png",
+        "method": "已选择原像素主体＋Qwen整层背景替换候选＋光场差值/遮挡区CPU外推；局部硬合并版另存merged.png，存在边界色差，不作为这里的底图",
+        "textNotRetyped": true,
+        "movement": [
+          -138,
+          -72
+        ],
+        "qualityPassed": null
+      },
+      "review": "Kimi规划＋SAM保住瓶体、瓶盖、彩带、花饰整体，外部投影独立。首次背景补齐残留多边形折痕，另做一次平滑参考背景候选；需检查修正后的台面质感。原图没有按提示出现文案，不记作完整海报合格。"
+    }
+  ],
+  "visionCallsWithReceipts": [
+    {
+      "provider": "momo本地",
+      "requestedModel": "MiniMax-M3",
+      "returnedModel": "MiniMax-M3",
+      "requestId": "0706b6ea82f19d2a0930fcd4f6134f63",
+      "usage": {
+        "total_tokens": 6198,
+        "total_characters": 0,
+        "prompt_tokens": 3043,
+        "completion_tokens": 3155,
+        "completion_tokens_details": {
+          "reasoning_tokens": 2013
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 543
+        }
+      },
+      "seconds": 12.178,
+      "sourceSha256": "54781feb67489ed4d86d77b85d9a8c0542e42d0d8767295386e6cf9bab8edd24",
+      "reasoningSaved": false
+    },
+    {
+      "provider": "momo本地",
+      "requestedModel": "MiniMax-M3",
+      "returnedModel": "MiniMax-M3",
+      "requestId": "0706b6f7b0a1554bcb05c169b9aaf447",
+      "usage": {
+        "total_tokens": 5283,
+        "total_characters": 0,
+        "prompt_tokens": 3043,
+        "completion_tokens": 2240,
+        "completion_tokens_details": {
+          "reasoning_tokens": 822
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 543
+        }
+      },
+      "seconds": 10.838,
+      "sourceSha256": "8e7dc84b5e8e1596e99bdf66b9aee732efbecbd962ab0fe0e1419df1f4673523",
+      "reasoningSaved": false
+    },
+    {
+      "provider": "momo本地",
+      "requestedModel": "MiniMax-M3",
+      "returnedModel": "MiniMax-M3",
+      "requestId": "0706b758c87f263aec08da19941d2384",
+      "usage": {
+        "total_tokens": 3570,
+        "total_characters": 0,
+        "prompt_tokens": 3030,
+        "completion_tokens": 540,
+        "prompt_tokens_details": {
+          "cached_tokens": 128
+        }
+      },
+      "seconds": 4.761,
+      "sourceSha256": "f4547bb52632b737604fab8f60369c5bb7733c6763052883f932986ba03519db",
+      "reasoningSaved": false
+    },
+    {
+      "provider": "momo本地",
+      "requestedModel": "k3",
+      "returnedModel": "k3",
+      "requestId": "chatcmpl-3h6nPhBAkOqytaUiXDVcmia4",
+      "usage": {
+        "prompt_tokens": 2914,
+        "completion_tokens": 680,
+        "total_tokens": 3594
+      },
+      "seconds": 16.948,
+      "sourceSha256": "f4547bb52632b737604fab8f60369c5bb7733c6763052883f932986ba03519db",
+      "reasoningSaved": false
+    },
+    {
+      "provider": "momo本地",
+      "requestedModel": "MiniMax-M3",
+      "returnedModel": "MiniMax-M3",
+      "requestId": "0706b75e874e32a7d8973e5871f0d2ae",
+      "usage": {
+        "total_tokens": 3891,
+        "total_characters": 0,
+        "prompt_tokens": 3030,
+        "completion_tokens": 861,
+        "prompt_tokens_details": {
+          "cached_tokens": 529
+        }
+      },
+      "seconds": 6.448,
+      "sourceSha256": "0693de4dfcea56445d546ad65b5c325edd148ba1a1c721171b027c86812f3298",
+      "reasoningSaved": false
+    },
+    {
+      "provider": "momo本地",
+      "requestedModel": "MiniMax-M3",
+      "returnedModel": "MiniMax-M3",
+      "requestId": "0706b7651fc43315d7da967b0aad4c82",
+      "usage": {
+        "total_tokens": 5002,
+        "total_characters": 0,
+        "prompt_tokens": 3030,
+        "completion_tokens": 1972,
+        "prompt_tokens_details": {
+          "cached_tokens": 529
+        }
+      },
+      "seconds": 9.275,
+      "sourceSha256": "368d7ccd1758881a5dc57c3cf89717a843a9d32328d913fef7b22aeb90b1eadd",
+      "reasoningSaved": false
+    },
+    {
+      "provider": "momo本地",
+      "requestedModel": "k3",
+      "returnedModel": "k3",
+      "requestId": "chatcmpl-tvBydfA2hoyrHJyCy0OWhY0d",
+      "usage": {
+        "prompt_tokens": 2914,
+        "completion_tokens": 843,
+        "total_tokens": 3757,
+        "cached_tokens": 408,
+        "prompt_tokens_details": {
+          "cached_tokens": 408
+        }
+      },
+      "seconds": 27.303,
+      "sourceSha256": "368d7ccd1758881a5dc57c3cf89717a843a9d32328d913fef7b22aeb90b1eadd",
+      "reasoningSaved": false
+    }
+  ],
+  "notProven": [
+    "未测原生4K输入质量",
+    "非完整自动化UI验收",
+    "没有准确率标注真值",
+    "未验证98%或99%成功率",
+    "没有证明成本最低"
+  ],
+  "failures": [
+    "momo公网地址首次TLS握手失败，改用软件已配置momo本地中转站",
+    "MiniMax33首次未返回可解析JSON，关闭思考后重试成功",
+    "Kimi通道32返回HTTP403，未自动重试",
+    "整图参考Qwen直提光效夹带产品，停止此支路后续提交；已提交任务正常结束"
+  ]
+}

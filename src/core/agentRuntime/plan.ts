@@ -1,0 +1,145 @@
+import { AGENT_IMAGE_MAX_COUNT } from "../imageCount";
+import { pendingAgentImageRequests, recoverAgentImageRequests } from "./imageRequestLedger";
+import type { AgentPlanDraft, AgentRole, AgentRuntimeRun, AgentTaskDraft, AgentTaskKind } from "../types";
+import { recoverAgentGoalRuns } from "./goalPlan";
+
+export const AGENT_ROLES: Record<AgentRole, string> = { supervisor: "总协调", planner: "规划", creative: "创意", script: "编剧", storyboard: "分镜", production: "素材生产", quality: "质检", repair: "修复" };
+export const AGENT_FIELDS: Record<AgentTaskKind, string[]> = {
+  prompt: ["text"], note: ["text"], llmText: ["op", "custom", "modelId", "customMode"],
+  imageGen: ["prompt", "modelId", "count", "size", "aspect", "resolution", "quality", "width", "height", "negative", "seed"],
+  videoGen: ["prompt", "modelId", "aspect", "resolution", "duration", "negative", "seed", "audio", "useTail", "refMode"],
+  comfy: ["templateId", "variantId", "params"],
+};
+export const DEFAULT_AGENT_LIMITS = { maxCalls: 12, maxCost: 10, maxRetries: 1, maxParallel: 2, perModelParallel: 1, timeoutMs: 600_000, allowUnknownCost: false };
+
+/** 原目标是约束真源；首个prompt也可能承载模型已经完成的分镜，不能覆盖丢弃。 */
+export function composeAgentGoalPrompt(goal: string, planned: unknown): string {
+  const text = typeof planned === "string" ? planned : "";
+  const result = text.trim() && text !== goal
+    ? `${goal}\n\n本节点模型规划内容（须遵守上面的原始需求和硬性约束）：\n${text}` : goal;
+  if (result.length > 12000) throw Error("完整目标与本节点规划正文超过12000字，未截断或覆盖模型产物");
+  return result;
+}
+
+/** 对支持原生结构化输出的适配器约束解码；返回后仍执行完整本地校验。 */
+export function agentPlanJsonSchema(skillIds?: string[], contextIds?: string[]): Record<string, unknown> {
+  const text = { type: "string", maxLength: 12000 }, ids = { type: "array", items: { type: "string" }, maxItems: 32 };
+  const inputs = contextIds === undefined ? ids : contextIds.length ? { ...ids, items: { type: "string", enum: contextIds } } : { ...ids, maxItems: 0 };
+  const variants = Object.entries(AGENT_FIELDS).map(([kind, fields]) => ({ type: "object", additionalProperties: false,
+    required: ["id", "goal", "kind", "data", "dependsOn", "inputs", "agent", "skills"],
+    properties: { id: { type: "string", pattern: "^[A-Za-z][A-Za-z0-9_-]*$" }, goal: text, kind: { const: kind }, dependsOn: kind === "prompt" || kind === "note" ? { ...ids, maxItems: 0 } : ids, inputs: kind === "prompt" || kind === "note" ? { ...ids, maxItems: 0 } : inputs, agent: { enum: Object.keys(AGENT_ROLES) }, skills: { ...ids, maxItems: 6 }, priority: { type: "integer", minimum: 0, maximum: 100 },
+      data: { type: "object", additionalProperties: false, required: kind === "prompt" || kind === "note" ? ["text"] : kind === "llmText" ? ["op"] : kind === "videoGen" ? ["duration"] : kind === "comfy" ? ["templateId"] : [],
+        properties: Object.fromEntries(fields.map(field => [field, field === "params" ? { type: "object", additionalProperties: { type: ["string", "number", "boolean"] } } : field === "audio" ? { type: "boolean", description: "本任务显式选择模型是否生成音频；不推断对白、配乐或环境音合同。" } : field === "useTail" ? { type: "boolean", description: "本任务显式选择第二路上游图是否作为尾帧；适配能力仍由原执行器核验。" } : field === "refMode" ? { enum: ["frame"], description: "仅原首尾帧模式，来源顺序与模型适配保护保持。" } : field === "count" ? { type: "integer", minimum: 1, maximum: AGENT_IMAGE_MAX_COUNT, description: "图片总张数，缺省1；必须符合所选通道本地数量边界，费用按总张数，逐实际请求占用原调用上限。" } : ["width", "height", "seed"].includes(field) ? { type: "integer", minimum: field === "seed" ? 0 : 64, maximum: field === "seed" ? Number.MAX_SAFE_INTEGER : 16384 } : field === "op" ? { enum: ["optimize", "en2zh", "zh2en", "expand", "shorten", "custom", "capPrompt", "capDetail", "capTags"] } : text])),
+      },
+    },
+  }));
+  if (skillIds) for (const variant of variants) variant.properties.skills = skillIds.length ? { ...ids, items: { type: "string", enum: skillIds } as { type: string }, maxItems: 6 } : { ...ids, maxItems: 0 };
+  const taskVariants = variants.flatMap<Record<string, unknown>>(variant => {
+    if (variant.properties.kind.const !== "llmText") return [variant];
+    const data = variant.properties.data;
+    return [
+      { ...variant, properties: { ...variant.properties, data: { ...data, required: ["op", "custom"], properties: { ...data.properties, op: { const: "custom" }, custom: { type: "string", minLength: 1, maxLength: 12000 } } } } },
+      { ...variant, properties: { ...variant.properties, data: { ...data, properties: { ...data.properties, op: { enum: ["optimize", "en2zh", "zh2en", "expand", "shorten", "capPrompt", "capDetail", "capTags"] } } } } },
+    ];
+  });
+  return { type: "object", additionalProperties: false, required: ["summary", "assumptions", "questions", "tasks"], properties: { summary: text, assumptions: { type: "array", items: text, maxItems: 12 }, questions: { type: "array", maxItems: 3, items: { type: "object", additionalProperties: false, required: ["id", "text", "options"], properties: { id: text, text, options: { type: "array", items: text, maxItems: 4 } } } }, tasks: { type: "array", minItems: 1, maxItems: 32, items: { anyOf: taskVariants } } } };
+}
+
+/** 结构合法仍须引用本轮真实资源；错误进入有上限的规划校正，不在落图时才暴露。 */
+export function validateAgentPlanResources<T extends Pick<AgentPlanDraft, "tasks">>(draft: T, resources: { skills: string[]; comfyTemplates: Array<{ id: string; params?: Array<{ key: string }>; variants?: Array<{ id: string; params?: Array<{ key: string }> }> }> }): T {
+  for (const task of draft.tasks) {
+    if (task.skills.some(id => !resources.skills.includes(id))) throw Error("计划引用了不存在或已停用的技能，请仅使用本轮列出的技能ID");
+    if (task.kind !== "comfy") continue;
+    const template = resources.comfyTemplates.find(t => t.id === task.data.templateId);
+    if (!template) throw Error("计划引用了不存在的ComfyUI模板");
+    const variant = template.variants?.find(v => v.id === task.data.variantId);
+    if (task.data.variantId && !variant) throw Error("计划引用了不存在的ComfyUI分支");
+    const params = new Set((variant?.params ?? template.params ?? []).map(p => p.key));
+    if (Object.keys(task.data.params ?? {}).some(key => !params.has(key))) throw Error("计划引用了模板未暴露的ComfyUI参数");
+  }
+  return draft;
+}
+
+/** 已答问题保留为用户要求；模型不能覆盖答案或循环询问同一问题。 */
+export function validateAgentFollowupQuestions(draft: Pick<AgentPlanDraft, "questions">, answered: AgentPlanDraft["questions"]) {
+  const normalize = (text: string) => text.replace(/[\s？?！!：:，,。.（）()]/g, "");
+  if (draft.questions.some(q => answered.some(a => a.id === q.id || normalize(a.text) === normalize(q.text)))) throw Error("计划重复询问已回答的问题，请使用本轮已确认答案，不得再次追问");
+  if (draft.questions.length + answered.length > 3) throw Error("本目标关键问题累计最多三项，请使用已确认答案和普通创意假设继续");
+}
+const object = (v: unknown): Record<string, unknown> => { if (!v || typeof v !== "object" || Array.isArray(v)) throw Error("计划字段必须是对象"); return v as Record<string, unknown>; };
+function keys(v: Record<string, unknown>, allow: string[]) { const unknown = Object.keys(v).filter(k => !allow.includes(k)); if (unknown.length) throw Error(`计划包含未授权字段或工具权限：${unknown.slice(0, 6).map(k => k.slice(0, 64)).join("、")}；允许字段：${allow.join("、")}`); }
+function str(v: unknown, label: string, max = 12000) { if (typeof v !== "string" || !v.trim() || v.length > max || /data:[^;]+;base64,/i.test(v)) throw Error(`${label}为空、过长或含媒体编码`); return v.trim(); }
+function list(v: unknown, label: string, max = 32): string[] { if (!Array.isArray(v) || v.length > max) throw Error(`${label}数量无效`); const a = v.map(x => str(x, label, 100)); if (new Set(a).size !== a.length) throw Error(`${label}重复`); return a; }
+
+/** 不修剪坏边、不接受模型命令或结果地址；坏计划整体拒绝。 */
+export function validateAgentPlan(value: unknown, contextIds: string[]): AgentPlanDraft {
+  const raw = object(value); keys(raw, ["summary", "assumptions", "questions", "tasks"]);
+  if (!Array.isArray(raw.tasks) || !raw.tasks.length || raw.tasks.length > 32) throw Error("任务计划需要 1–32 个真实节点");
+  const ids = new Set<string>();
+  const tasks = raw.tasks.map((item): AgentTaskDraft => {
+    const t = object(item); keys(t, ["id", "goal", "kind", "data", "dependsOn", "inputs", "agent", "skills", "priority"]);
+    const id = str(t.id, "任务 ID", 48);
+    if (!/^[A-Za-z][A-Za-z0-9_-]*$/.test(id) || ids.has(id) || contextIds.includes(id)) throw Error("任务 ID 非法或重复"); ids.add(id);
+    if (typeof t.kind !== "string" || !Object.prototype.hasOwnProperty.call(AGENT_FIELDS, t.kind)) throw Error("任务类型或工具尚未开放");
+    if (typeof t.agent !== "string" || !Object.prototype.hasOwnProperty.call(AGENT_ROLES, t.agent)) throw Error("任务角色未注册");
+    const kind = t.kind as AgentTaskKind, data = object(t.data); keys(data, AGENT_FIELDS[kind]);
+    for (const [field, v] of Object.entries(data)) {
+      if (field === "audio" || field === "useTail") {
+        if (typeof v !== "boolean") throw Error(`${field} 须为本任务显式布尔选择`);
+      } else if (field === "refMode") {
+        if (v !== "frame") throw Error("自主视频目前仅开放原首尾帧模式 frame");
+      } else if (field === "params") {
+        const p = object(v); if (Object.keys(p).length > 100 || Object.values(p).some(x => !["string", "boolean", "number"].includes(typeof x) || typeof x === "number" && !Number.isFinite(x) || typeof x === "string" && (x.length > 12000 || /^data:/i.test(x)))) throw Error("ComfyUI 参数字段无效");
+      } else if (["width", "height", "seed", "count"].includes(field)) {
+        if (typeof v !== "number" || !Number.isSafeInteger(v) || v < 0 || v > (field === "seed" ? Number.MAX_SAFE_INTEGER : 16384) || field === "count" && (v < 1 || v > AGENT_IMAGE_MAX_COUNT) || ["width", "height"].includes(field) && v < 64) throw Error(`${field} 数值无效；图片数量须为1–10整数且符合所选模型能力`);
+      } else if (typeof v !== "string" || v.length > 12000 || /data:[^;]+;base64,/i.test(v)) throw Error(`${field} 字段无效`);
+    }
+    if ((kind === "prompt" || kind === "note") && !String(data.text ?? "").trim()) throw Error("文本节点不能为空");
+    if (kind === "llmText" && !["optimize", "en2zh", "zh2en", "expand", "shorten", "custom", "capPrompt", "capDetail", "capTags"].includes(String(data.op))) throw Error("文本处理操作无效");
+    if (kind === "llmText" && data.op === "custom" && !String(data.custom ?? "").trim()) throw Error("自定义文本任务缺少创作要求");
+    if (data.customMode !== undefined && !["edit", "create"].includes(String(data.customMode))) throw Error("文本自定义模式无效");
+    if (kind === "comfy") str(data.templateId, "ComfyUI 模板 ID", 128);
+    if (kind === "videoGen" && (!Number.isFinite(Number(data.duration)) || Number(data.duration) <= 0 || Number(data.duration) > 60)) throw Error("视频须指定当前模型支持的单段时长，不能直接生成整部影片");
+    if (data.aspect && !(kind === 'imageGen' && data.aspect === 'auto') && !/^\d{1,2}:\d{1,2}$/.test(String(data.aspect))) throw Error("画幅比例字段无效");
+    const priority = t.priority === undefined ? 50 : Number(t.priority);
+    if (!Number.isInteger(priority) || priority < 0 || priority > 100) throw Error("任务优先级无效");
+    return { id, goal: str(t.goal, "任务目标", 500), kind, data: { ...data, ...(kind === "imageGen" ? { count: data.count ?? 1 } : {}) }, dependsOn: list(t.dependsOn, "任务依赖"), inputs: list(t.inputs, "画布输入"), agent: t.agent as AgentRole, skills: list(t.skills, "所需技能", 6), priority };
+  });
+  for (const t of tasks) {
+    const invalidDependencies = t.dependsOn.filter(d => !ids.has(d) || d === t.id);
+    if (invalidDependencies.length) throw Error(`任务 ${t.id} 的 dependsOn 引用不存在或自身：${invalidDependencies.slice(0, 6).join("、")}；可用任务ID：${[...ids].join("、")}`);
+    const invalidInputs = t.inputs.filter(d => !contextIds.includes(d));
+    if (invalidInputs.length) throw Error(`任务 ${t.id} 的 inputs 引用了不存在的画布节点：${invalidInputs.slice(0, 6).join("、")}；可用节点ID：${contextIds.join("、") || "无，inputs应为[]"}。资产ID与任务ID不能作为inputs`);
+    if ([...t.dependsOn.map(id => tasks.find(n => n.id === id)!)].some(n => n.kind === "note")) throw Error("便签没有输出端口，不能作为生成依赖");
+    if (t.kind === "llmText" && !t.dependsOn.length && !t.inputs.length) throw Error("文本任务需连接目标/素材文本或参考图片");
+    if ((t.kind === "prompt" || t.kind === "note") && (t.dependsOn.length || t.inputs.length)) throw Error(`静态任务 ${t.id}（${t.kind}）没有输入端口，dependsOn和inputs必须都是[]；后续文本生产应使用llmText`);
+  }
+  const done = new Set<string>(), visiting = new Set<string>();
+  const visit = (id: string) => { if (visiting.has(id)) throw Error("任务 DAG 存在循环依赖"); if (done.has(id)) return; visiting.add(id); tasks.find(t => t.id === id)!.dependsOn.forEach(visit); visiting.delete(id); done.add(id); };
+  tasks.forEach(t => visit(t.id));
+  if (!Array.isArray(raw.questions) || raw.questions.length > 3) throw Error("关键问题最多三项");
+  const questions = raw.questions.map(q => { const v = object(q); keys(v, ["id", "text", "options"]); return { id: str(v.id, "问题 ID", 48), text: str(v.text, "关键问题", 600), options: list(v.options, "回答选项", 4) }; });
+  if (new Set(questions.map(q => q.id)).size !== questions.length) throw Error("问题 ID 重复");
+  if (!Array.isArray(raw.assumptions) || raw.assumptions.length > 12) throw Error("假设清单无效");
+  return { summary: str(raw.summary, "决策摘要", 2400), assumptions: raw.assumptions.map(v => str(v, "假设", 600)), questions, tasks };
+}
+
+export function affectedAgentTasks(tasks: Pick<AgentTaskDraft, "id" | "dependsOn">[], id: string): string[] {
+  if (!tasks.some(t => t.id === id)) throw Error("返工任务不存在");
+  const affected = new Set([id]); let changed = true;
+  while (changed) { changed = false; for (const t of tasks) if (!affected.has(t.id) && t.dependsOn.some(d => affected.has(d))) { affected.add(t.id); changed = true; } }
+  return [...affected];
+}
+
+/** 恢复仅改变本地状态，不自动向远端再次提交。 */
+export function recoverAgentRuns(runs: AgentRuntimeRun[]): AgentRuntimeRun[] {
+  return recoverAgentGoalRuns(runs.map(run => ({ ...run, authorization: undefined,
+    ...(run.planningReceipts?{planningReceipts:run.planningReceipts.map(r=>r.status==='intent'?{...r,status:'unknown' as const,finishedAt:Date.now(),error:'应用中断；原规划结果未知，不自动重投'}:r)}:{}),
+    elapsedMs: Math.min(run.limits.timeoutMs, (run.elapsedMs ?? 0) + (run.activeSince ? Math.max(0, Date.now() - run.activeSince) : 0)), activeSince: undefined,
+    status: ["running", "ready", "planning"].includes(run.status) ? "paused" : run.status,
+    tasks: run.tasks.map(t => ({ ...t,
+      status: t.contentReviewPending || t.attempts.some(a => a.status === "submitted" || pendingAgentImageRequests(a)) ? "needs_review" : ["running", "ready"].includes(t.status) ? "pending" : t.status,
+      attempts: t.attempts.map(a => ({ ...(a.status === "submitted" ? { ...a, status: "unknown" as const, error: "应用中断，远端结果待核对；禁止自动重新提交" } : a), ...(a.imageRequests ? { imageRequests: recoverAgentImageRequests(a) } : {}), ...(a.contentReviews ? { contentReviews: a.contentReviews.map(v => v.status === "submitted" ? { ...v, status: "unknown" as const, error: "应用中断，正文已保留；仅审核待恢复，不重投生成" } : v) } : {}) })),
+    })),
+  })));
+}

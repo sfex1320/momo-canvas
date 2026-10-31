@@ -1,3 +1,4 @@
+import { NumberInput } from "../../ui/NumberInput";
 import {useEffect,useRef,useState} from "react";
 import {createPortal} from "react-dom";
 import {useBoard} from "../../core/stores/boardStore";
@@ -10,6 +11,7 @@ import type {ImageData} from "../../core/types";
 import {ModelPicker} from "../../ui/ModelPicker";
 import {Thumb} from "../../ui/Thumb";
 import {IcClose} from "../../ui/icons";
+import {ErrorNotice} from '../../ui/ErrorNotice';
 import "./designTools.css";
 
 export function PlanarSheetPanel(){
@@ -29,9 +31,9 @@ export function PlanarSheetPanel(){
     <ol className="planar-steps"><li>效果图</li><li>平面总稿</li><li>拆件 / 局部重绘</li><li>色块清理 → SVG / PDF</li></ol>
     <div className="planar-previews"><figure><figcaption>输入参考</figcaption>{source&&<Thumb src={source}/>}</figure><figure><figcaption>平面部件总稿 · 栅格预览</figcaption>{result?<Thumb src={result}/>:<p>生成后在这里核对：完全正视、无厚度阴影、各件完整分离。</p>}</figure></div>
     <label>平面化提示词<textarea className="textarea" rows={7} value={prompt} disabled={busy} onChange={e=>setPrompt(e.target.value)}/></label>
-    <div className="planar-settings"><ModelPicker role="image" value={model} onChange={setModel}/><label>目标宽 px<input type="number" min={256} max={4096} value={width} disabled={busy} onChange={e=>setWidth(+e.target.value)}/></label><label>目标高 px<input type="number" min={256} max={4096} value={height} disabled={busy} onChange={e=>setHeight(+e.target.value)}/></label></div>
+    <div className="planar-settings"><ModelPicker role="image" value={model} onChange={setModel}/><label>目标宽 px<NumberInput type="number" min={256} max={4096} value={width} disabled={busy} onChange={e=>setWidth(+e.target.value)}/></label><label>目标高 px<NumberInput type="number" min={256} max={4096} value={height} disabled={busy} onChange={e=>setHeight(+e.target.value)}/></label></div>
     <p className="design-hint">目标尺寸由模型能力决定。绘画模型的“矢量风格图”仍是图片。下一步使用本地描摹生成含路径的 SVG。图中文字、被遮挡内容和生产尺寸请核对。</p>
     <div className="planar-actions"><button className="btn primary" disabled={busy||!source} onClick={()=>void run()}>{busy?"处理中…":result?"重新生成总稿":"生成平面总稿"}</button><button className="btn" disabled={busy||!result||!isTauri} onClick={()=>void vector()}>清理色块并转 SVG</button><button className="btn" disabled={busy||!result} onClick={()=>{close();useUi.getState().setLayerEditorNodeId(draft!);}}>原图拆件 / 模糊件重绘</button>{busy&&<button className="btn" onClick={()=>{abortNode(`planar-sheet:${meta?.sourceNodeId??id}`);if(vectorTask.current)abortNode(vectorTask.current);}}>停止生成</button>}</div>
-    {error&&<p role="alert">{error}</p>}
+    {error&&<ErrorNotice className="dialog-error" message={error} onClose={()=>setError('')}/>}
   </section></div>,document.body);
 }

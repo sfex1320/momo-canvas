@@ -1,0 +1,37 @@
+/** I2 假宿主合同测试；检测转换仍交给实际结构化管线验证。 */
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {build, loadCore, backend, out} from './vector-structured-test-utils.mjs';
+const source='src/core/vectorRebuild/structured/partDetection.ts';
+assert.ok(await fs.stat(source).catch(()=>false),'I2 必须提供部件识别适配器');
+const bundle=await build({stdin:{contents:"export * from './src/core/vectorRebuild/structured/partDetection';export * from './src/core/vectorRebuild/structuredCandidate';",resolveDir:process.cwd()},bundle:true,write:false,format:'esm',platform:'node',plugins:[{name:'host',setup(b){b.onResolve({filter:/core\/utils$/},()=>({path:'host',namespace:'mock'}));b.onLoad({filter:/.*/,namespace:'mock'},()=>({contents:'export const isTauri=false; export const uid=()=>"parts-test";'}));}}]});
+const file=path.join(out,'parts-detection.mjs');await fs.writeFile(file,bundle.outputFiles[0].text);
+const api=await import(pathToFileURL(file).href+'?'+Date.now());
+let calls=[];
+const host=(state,result)=>({desktop:true,invoke:async(cmd,args)=>{calls.push([cmd,args]);if(cmd==='vector_parts_status')return {state,modelVersion:'locked-test'};if(cmd==='vector_parts_detect')return result;},listen:async()=>()=>{}});
+assert.equal((await api.detectParts(new Uint8Array(),{width:8,height:8},undefined,{desktop:false})).available,false);
+assert.equal((await api.detectParts(new Uint8Array(),{width:8,height:8},undefined,host('notInstalled'))).available,false);
+assert.ok(calls.every(([cmd])=>cmd!=='vector_parts_install'&&cmd!=='vector_parts_detect'));
+const result={width:8,height:8,modelVersion:'locked-test',detections:[{label:'hand',score:.9,box_xyxy:[1,1,7,7],group:1,index:1,sam_iou:.95,mask:{format:'rle',counts:[9,6,2,6,2,6,2,6,2,6,2,6,9]}}]};
+const found=await api.detectParts(new Uint8Array([137,80]),{width:8,height:8},undefined,host('installed',result));
+assert.equal(found.semantic,true);assert.equal(found.modelVersion,'locked-test');assert.equal(found.masks[0].mask.length,64);assert.equal(found.masks[0].mask.reduce((a,b)=>a+b,0),36);
+const core=await loadCore(),rgba=new Uint8ClampedArray(8*8*4).fill(255);
+for(let y=1;y<7;y++)for(let x=1;x<7;x++){const p=(y*8+x)*4;rgba[p]=rgba[p+1]=rgba[p+2]=0;}
+const drawing=await core.structuredRedraw({width:8,height:8,rgba,masks:found.masks},backend);
+assert.ok(drawing.plan.segmentation.detections.some(d=>d.label==='hand'),'假命令掩码进入实际管线');
+const candidate={...api.compactStructuredResult(drawing,1),semantic:found.semantic,modelVersion:found.modelVersion};
+assert.equal(api.validateStructured(JSON.parse(JSON.stringify(candidate))).modelVersion,'locked-test');
+assert.equal(api.validateStructured({...candidate,semantic:false}).semantic,false);
+assert.throws(()=>api.validateStructured({...candidate,semantic:'true'}),/布尔/);
+await assert.rejects(api.detectParts(new Uint8Array(),{width:8,height:8},undefined,host('installed',{...result,width:9})),/尺寸/);
+await assert.rejects(api.detectParts(new Uint8Array(),{width:8,height:8},undefined,host('installed',{...result,error:'部件识别模型损坏'})),/模型损坏/);
+const invalid=structuredClone(result);invalid.detections[0].mask.counts=[1,2];
+await assert.rejects(api.detectParts(new Uint8Array(),{width:8,height:8},undefined,host('installed',invalid)),/尺寸/);
+calls=[];const abort=new AbortController();let resolveDetection;
+const pendingHost=host('installed');pendingHost.invoke=async(cmd,args)=>{calls.push([cmd,args]);if(cmd==='vector_parts_status')return {state:'installed'};if(cmd==='vector_parts_detect')return new Promise(r=>{resolveDetection=r;});};
+const pending=api.detectParts(new Uint8Array(),{width:8,height:8},abort.signal,pendingHost);
+await new Promise(r=>setTimeout(r,10));abort.abort();await assert.rejects(pending,/取消|abort/i);
+assert.equal(calls.filter(([cmd])=>cmd==='vector_parts_cancel').length,1);resolveDetection?.(result);
+console.log('PASS I2：浏览器/未安装回退、零自动安装、RLE原尺寸转换、掩码进入实际管线、错误和取消');

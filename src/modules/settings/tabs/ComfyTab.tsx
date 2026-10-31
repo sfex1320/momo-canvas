@@ -24,7 +24,7 @@ export function ComfyTab() {
   const online = useComfy((s) => s.online);
   const onlineInfo = useComfy((s) => s.onlineInfo);
   const test = useComfy((s) => s.test);
-  const templates = useComfyTemplates();
+  const templates = useComfyTemplates().filter(t => !t.workflowId);
   const removeTpl = useComfy((s) => s.remove);
   const setTemplateMgr = useUi((s) => s.setTemplateMgr);
   const setComfySyncOpen = useUi((s) => s.setComfySyncOpen);
@@ -55,9 +55,9 @@ export function ComfyTab() {
           工作流无感同步
           <span className="sec-h-tail">
             <SecHelp>
-              配置一次 ComfyUI 工作流目录后：ComfyUI 里新建、保存、改名工作流，MOMO 自动同步更新；
+              配置一次 ComfyUI 工作流目录后：ComfyUI 里新建、保存、改名或删除工作流，MOMO 自动同步更新；
               完整工作流 JSON（布局/分组/子图）原样入库，API 格式自动派生，不再需要手工导出导入。
-              默认 ComfyUI 主控：MOMO 对源目录只读，绝不写回。画布节点上改的参数不受同步影响。
+              同步目录只读：可直接放到画布使用。需要调整节点或参数定义时，先导入独立定制模板；模板修改不影响源文件。
             </SecHelp>
           </span>
         </div>
@@ -83,7 +83,7 @@ export function ComfyTab() {
           </button>
         </Row>
         <div className="set-hint" style={{ marginTop: 6 }}>
-          同步中心入口也在顶部工具栏（工作流图标按钮，带状态点）。{syncUntracked ? `当前有 ${syncUntracked} 套新发现的工作流待勾选。` : ""}
+          同步中心入口也在顶部工具栏（工作流图标按钮，带状态点）。{syncUntracked ? `当前有 ${syncUntracked} 套工作流等待自动转换。` : ""}
         </div>
       </div>
 
@@ -163,7 +163,7 @@ export function ComfyTab() {
 
       <div className="set-card">
         <div className="set-card-h">
-          工作流模板（{templates.length}）
+          独立工作流模板（{templates.length}）
           <span className="sec-h-tail">
             <SecHelp>
               模板管理器支持选文件 / 直接拖入 / Ctrl+V 粘贴 ComfyUI「API 格式」工作流 JSON，自由勾选要暴露的输入/参数/输出节点保存为模板；

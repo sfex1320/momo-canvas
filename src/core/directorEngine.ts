@@ -998,20 +998,7 @@ export function clearDirectorChat(projectId: string): void {
 export function rebuildTimeline(projectId: string): void {
   const proj = useDirector.getState().getById(projectId);
   if (!proj) return;
-  const entries: DirectorTimelineEntry[] = [];
-  for (const scene of proj.scenes) {
-    for (const seg of scene.segments) {
-      if (!seg.approvedTakeId) continue;
-      const take = (seg.takes ?? []).find((t) => t.id === seg.approvedTakeId);
-      if (!take || take.status !== "done") continue;
-      entries.push({
-        segmentId: seg.id,
-        takeId: take.id,
-        durationSec: seg.durationSec,
-      });
-    }
-  }
-  useDirector.getState().updateProject(projectId, { timeline: entries });
+  useDirector.getState().updateProject(projectId, { timeline: deriveTimeline(proj) });
 }
 
 /**
@@ -1024,11 +1011,16 @@ export function deriveTimeline(project: DirectorProject): DirectorTimelineEntry[
     for (const seg of scene.segments) {
       if (!seg.approvedTakeId) continue;
       const take = (seg.takes ?? []).find((t) => t.id === seg.approvedTakeId);
-      if (!take || take.status !== "done") continue;
+      if (!take || take.status !== "done" || take.kind !== "video" || take.target !== "clip" || !take.assetId) continue;
+      // 实测只接受同片段、同版本、同资产的有效报告；旧资产或损坏报告不能改变成片时长。
+      const probe = (project.qualityReports ?? [])
+        .filter((r) => r.segmentId === seg.id && r.takeId === take.id && r.assetId === take.assetId
+          && !r.corrupt && Number.isFinite(r.durationSec) && r.durationSec! > 0 && Number.isFinite(r.probedAt))
+        .sort((a, b) => b.probedAt - a.probedAt)[0];
       entries.push({
         segmentId: seg.id,
         takeId: take.id,
-        durationSec: seg.durationSec,
+        durationSec: probe?.durationSec ?? seg.durationSec,
       });
     }
   }

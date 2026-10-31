@@ -3,10 +3,10 @@ import type { NodeProps } from "@xyflow/react";
 import { NodeShell, PortIn, PortOut } from "../NodeShell";
 import { mediaNodeWidth } from "../../../core/imageInfo";
 import { EditSurface } from "../EditSurface";
-import { IcDownload, IcImage, IcScan, IcUpload } from "../../../ui/icons";
+import { IcDownload, IcImage, IcUpload } from "../../../ui/icons";
 import { useBoard } from "../../../core/stores/boardStore";
 import { useSettings } from "../../../core/stores/settingsStore";
-import { toast, useUi } from "../../../core/stores/uiStore";
+import { toast } from "../../../core/stores/uiStore";
 import { fileToDataUrl, errMsg } from "../../../core/utils";
 import { saveImageAs } from "../../../core/services/imageSaver";
 import { useImageDims } from "../../../core/imageInfo";
@@ -16,7 +16,6 @@ import type { ImageData } from "../../../core/types";
 export const ImageNode = memo(function ImageNode({ id, data, selected }: NodeProps) {
   const d = data as ImageData;
   const upd = useBoard((s) => s.updateData);
-  const setLightbox = useUi((s) => s.setLightbox);
   const fileRef = useRef<HTMLInputElement>(null);
   // 宽度随图片比例自适应（竖图窄、横图宽）
   const dims = useImageDims(d.src);
@@ -65,9 +64,7 @@ export const ImageNode = memo(function ImageNode({ id, data, selected }: NodePro
       headExtra={
         d.src ? (
           <>
-            <button className="nt-btn" title="放大预览" onClick={() => setLightbox(d.src!)}>
-              <IcScan size={14} /> 放大
-            </button>
+            
             <button className="nt-btn" title="替换图片" onClick={() => fileRef.current?.click()}>
               <IcUpload size={14} /> 替换
             </button>
@@ -81,7 +78,7 @@ export const ImageNode = memo(function ImageNode({ id, data, selected }: NodePro
       <div className="mnode-body">
         {d.src ? (
           <EditSurface id={id} src={d.src}>
-            <Thumb className="img-main" src={d.src} alt={d.name} res={!d.storyTile} style={d.storyTile && d.tileSize ? { height: d.tileSize.h, objectFit: "fill" } : undefined} onClick={() => setLightbox(d.src!)} />
+            <Thumb className="img-main" src={d.src} alt={d.name} res={!d.storyTile} style={d.storyTile && d.tileSize ? { height: d.tileSize.h, objectFit: "fill" } : !d.storyTile && dims ? { aspectRatio: `${dims.w} / ${dims.h}` } : undefined} />
           </EditSurface>
         ) : (
           <div

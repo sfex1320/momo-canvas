@@ -1,0 +1,847 @@
+[
+  {
+    "id": "26",
+    "name": "香水与飘带投影",
+    "original": {
+      "width": 1536,
+      "height": 2048,
+      "visibleFraction": 1.0,
+      "transparentFraction": 0.0,
+      "bbox": [
+        0,
+        0,
+        1536,
+        2048
+      ]
+    },
+    "layers": [
+      {
+        "id": "text",
+        "role": "text",
+        "name": "海报文字",
+        "productId": null,
+        "split": {
+          "width": 880,
+          "height": 1168,
+          "visibleFraction": 0.057,
+          "transparentFraction": 0.9558,
+          "bbox": [
+            285,
+            92,
+            769,
+            667
+          ]
+        }
+      },
+      {
+        "id": "ribbon",
+        "role": "decoration",
+        "name": "瓶颈粉色飘带",
+        "productId": "product",
+        "split": {
+          "width": 880,
+          "height": 1168,
+          "visibleFraction": 0.0369,
+          "transparentFraction": 0.9652,
+          "bbox": [
+            349,
+            408,
+            770,
+            668
+          ]
+        },
+        "completed": {
+          "width": 1536,
+          "height": 2048,
+          "visibleFraction": 0.0378,
+          "transparentFraction": 0.9635,
+          "bbox": [
+            606,
+            713,
+            1345,
+            1173
+          ]
+        }
+      },
+      {
+        "id": "product",
+        "role": "subject",
+        "name": "琥珀香水瓶",
+        "productId": null,
+        "split": {
+          "width": 880,
+          "height": 1168,
+          "visibleFraction": 0.2142,
+          "transparentFraction": 0.7904,
+          "bbox": [
+            219,
+            356,
+            637,
+            1011
+          ]
+        },
+        "completed": {
+          "width": 1536,
+          "height": 2048,
+          "visibleFraction": 0.2156,
+          "transparentFraction": 0.7869,
+          "bbox": [
+            379,
+            622,
+            1110,
+            1770
+          ]
+        }
+      },
+      {
+        "id": "shadow",
+        "role": "decoration",
+        "name": "香水投影",
+        "productId": "product",
+        "split": {
+          "width": 880,
+          "height": 1168,
+          "visibleFraction": 1.0,
+          "transparentFraction": 1.0,
+          "bbox": [
+            0,
+            0,
+            880,
+            1168
+          ]
+        },
+        "completed": {
+          "width": 1536,
+          "height": 2048,
+          "visibleFraction": 0.1027,
+          "transparentFraction": 1.0,
+          "bbox": [
+            170,
+            825,
+            1079,
+            1670
+          ]
+        }
+      },
+      {
+        "id": "background",
+        "role": "background",
+        "name": "干净背景",
+        "productId": null,
+        "split": {
+          "width": 880,
+          "height": 1168,
+          "visibleFraction": 1.0,
+          "transparentFraction": 0.0,
+          "bbox": [
+            0,
+            0,
+            880,
+            1168
+          ]
+        },
+        "completed": {
+          "width": 1536,
+          "height": 2048,
+          "visibleFraction": 1.0,
+          "transparentFraction": 0.0,
+          "bbox": [
+            0,
+            0,
+            1536,
+            2048
+          ]
+        }
+      }
+    ],
+    "review": {
+      "split": "瓶子与粉色丝带分开，但文字层又复制了一份丝带；投影层为整幅灰雾，真正投影仍留在背景。",
+      "source": "指定产品、粉色飘带、投影及三条文案均存在。",
+      "status": "整组未通过；部分图层可继续精修",
+      "accepted": false,
+      "completion": "单参考补齐后，瓶子和彩带仍独立，背景已去掉原投影且没有重新带回产品；但阴影候选只剩一团弱灰雾，未恢复原右侧投影。文字层里的重复彩带仍在，直接合成不合格。"
+    }
+  },
+  {
+    "id": "27",
+    "name": "花饰礼瓶与投影",
+    "original": {
+      "width": 1536,
+      "height": 2048,
+      "visibleFraction": 1.0,
+      "transparentFraction": 0.0,
+      "bbox": [
+        0,
+        0,
+        1536,
+        2048
+      ]
+    },
+    "layers": [
+      {
+        "id": "text",
+        "role": "text",
+        "name": "海报文字",
+        "productId": null,
+        "split": {
+          "width": 880,
+          "height": 1168,
+          "visibleFraction": 0.1726,
+          "transparentFraction": 0.9915,
+          "bbox": [
+            261,
+            60,
+            621,
+            1035
+          ]
+        }
+      },
+      {
+        "id": "flower",
+        "role": "decoration",
+        "name": "瓶颈黄色花饰",
+        "productId": "product",
+        "split": {
+          "width": 880,
+          "height": 1168,
+          "visibleFraction": 0.0137,
+          "transparentFraction": 0.9873,
+          "bbox": [
+            270,
+            379,
+            420,
+            554
+          ]
+        },
+        "completed": {
+          "width": 1536,
+          "height": 2048,
+          "visibleFraction": 0.0139,
+          "transparentFraction": 0.9868,
+          "bbox": [
+            469,
+            662,
+            733,
+            973
+          ]
+        }
+      },
+      {
+        "id": "product",
+        "role": "subject",
+        "name": "白色香薰瓶",
+        "productId": null,
+        "split": {
+          "width": 880,
+          "height": 1168,
+          "visibleFraction": 0.1567,
+          "transparentFraction": 0.8462,
+          "bbox": [
+            269,
+            319,
+            592,
+            1037
+          ]
+        },
+        "completed": {
+          "width": 1536,
+          "height": 2048,
+          "visibleFraction": 0.1567,
+          "transparentFraction": 0.8451,
+          "bbox": [
+            469,
+            560,
+            1034,
+            1815
+          ]
+        }
+      },
+      {
+        "id": "shadow",
+        "role": "decoration",
+        "name": "香薰投影",
+        "productId": "product",
+        "split": {
+          "width": 880,
+          "height": 1168,
+          "visibleFraction": 1.0,
+          "transparentFraction": 0.0,
+          "bbox": [
+            0,
+            0,
+            880,
+            1168
+          ]
+        },
+        "completed": {
+          "width": 1536,
+          "height": 2048,
+          "visibleFraction": 0.0375,
+          "transparentFraction": 1.0,
+          "bbox": [
+            605,
+            1660,
+            1536,
+            1836
+          ]
+        }
+      },
+      {
+        "id": "background",
+        "role": "background",
+        "name": "干净背景",
+        "productId": null,
+        "split": {
+          "width": 880,
+          "height": 1168,
+          "visibleFraction": 0.0019,
+          "transparentFraction": 1.0,
+          "bbox": [
+            270,
+            322,
+            591,
+            1038
+          ]
+        },
+        "completed": {
+          "width": 1536,
+          "height": 2048,
+          "visibleFraction": 1.0,
+          "transparentFraction": 0.0,
+          "bbox": [
+            0,
+            0,
+            1536,
+            2048
+          ]
+        }
+      }
+    ],
+    "review": {
+      "split": "小黄花与瓶子主体基本分开，但瓶颈仍留绿色细带；文字层出现瓶形灰影。投影层夹带整幅薄荷背景，背景层反而接近空白灰雾。",
+      "source": "瓶颈花饰与接触投影存在，三条文案存在。",
+      "status": "整组未通过；阴影补齐有改善",
+      "accepted": false,
+      "completion": "花朵与瓶子保持独立，投影由整幅绿色背景改善成独立半透明阴影；但背景候选重新生成一只绿色瓶子，色调也改变。文字层的瓶形灰影未解决。"
+    }
+  },
+  {
+    "id": "28",
+    "name": "腕表与光晕投影",
+    "original": {
+      "width": 1536,
+      "height": 2048,
+      "visibleFraction": 1.0,
+      "transparentFraction": 0.0,
+      "bbox": [
+        0,
+        0,
+        1536,
+        2048
+      ]
+    },
+    "layers": [
+      {
+        "id": "text",
+        "role": "text",
+        "name": "海报文字",
+        "productId": null,
+        "split": {
+          "width": 880,
+          "height": 1168,
+          "visibleFraction": 0.9824,
+          "transparentFraction": 0.9809,
+          "bbox": [
+            0,
+            0,
+            880,
+            1168
+          ]
+        }
+      },
+      {
+        "id": "product",
+        "role": "subject",
+        "name": "银色腕表",
+        "productId": null,
+        "split": {
+          "width": 880,
+          "height": 1168,
+          "visibleFraction": 0.0846,
+          "transparentFraction": 0.9173,
+          "bbox": [
+            309,
+            491,
+            589,
+            983
+          ]
+        },
+        "completed": {
+          "width": 1536,
+          "height": 2048,
+          "visibleFraction": 0.0846,
+          "transparentFraction": 0.9167,
+          "bbox": [
+            539,
+            860,
+            1029,
+            1721
+          ]
+        }
+      },
+      {
+        "id": "glow",
+        "role": "decoration",
+        "name": "腕表青色光晕",
+        "productId": "product",
+        "split": {
+          "width": 880,
+          "height": 1168,
+          "visibleFraction": 1.0,
+          "transparentFraction": 0.0082,
+          "bbox": [
+            0,
+            0,
+            880,
+            1168
+          ]
+        },
+        "completed": {
+          "width": 1536,
+          "height": 2048,
+          "visibleFraction": 0.2078,
+          "transparentFraction": 0.8388,
+          "bbox": [
+            266,
+            787,
+            1263,
+            1739
+          ]
+        }
+      },
+      {
+        "id": "shadow",
+        "role": "decoration",
+        "name": "腕表底部投影",
+        "productId": "product",
+        "split": {
+          "width": 880,
+          "height": 1168,
+          "visibleFraction": 0.5123,
+          "transparentFraction": 0.9184,
+          "bbox": [
+            0,
+            429,
+            880,
+            1168
+          ]
+        },
+        "completed": {
+          "width": 1536,
+          "height": 2048,
+          "visibleFraction": 0.4065,
+          "transparentFraction": 1.0,
+          "bbox": [
+            0,
+            693,
+            1536,
+            2046
+          ]
+        }
+      },
+      {
+        "id": "background",
+        "role": "background",
+        "name": "干净背景",
+        "productId": null,
+        "split": {
+          "width": 880,
+          "height": 1168,
+          "visibleFraction": 1.0,
+          "transparentFraction": 0.0,
+          "bbox": [
+            0,
+            0,
+            880,
+            1168
+          ]
+        },
+        "completed": {
+          "width": 1536,
+          "height": 2048,
+          "visibleFraction": 1.0,
+          "transparentFraction": 0.0,
+          "bbox": [
+            0,
+            0,
+            1536,
+            2048
+          ]
+        }
+      }
+    ],
+    "review": {
+      "split": "腕表主体单独分出，但文字层夹带半透明腕表和底部灰雾；光晕层带整幅深蓝背景，投影层变成直立腕表的黑色剪影；背景退成灰白色并留残影。",
+      "source": "完整腕表、青色椭圆光晕、底部接触投影及三条文案存在。",
+      "status": "整组未通过；光晕和投影补齐失败",
+      "accepted": false,
+      "completion": "腕表主体保持独立，背景候选恢复为无物体的深蓝场景；但光晕成为带表带状突起的青色实体块，投影被放大成腕表形状的灰色剪影，位置和形态均不对。文字层的腕表残影仍在。"
+    }
+  },
+  {
+    "id": "29",
+    "name": "礼盒与彩带花饰投影",
+    "original": {
+      "width": 1536,
+      "height": 2048,
+      "visibleFraction": 1.0,
+      "transparentFraction": 0.0,
+      "bbox": [
+        0,
+        0,
+        1536,
+        2048
+      ]
+    },
+    "layers": [
+      {
+        "id": "text",
+        "role": "text",
+        "name": "海报文字",
+        "productId": null,
+        "split": {
+          "width": 880,
+          "height": 1168,
+          "visibleFraction": 0.9986,
+          "transparentFraction": 0.9926,
+          "bbox": [
+            0,
+            0,
+            880,
+            1168
+          ]
+        }
+      },
+      {
+        "id": "flower",
+        "role": "decoration",
+        "name": "礼盒粉色花饰",
+        "productId": "product",
+        "split": {
+          "width": 880,
+          "height": 1168,
+          "visibleFraction": 1.0,
+          "transparentFraction": 0.0,
+          "bbox": [
+            0,
+            0,
+            880,
+            1168
+          ]
+        },
+        "completed": {
+          "width": 1536,
+          "height": 2048,
+          "visibleFraction": 0.0265,
+          "transparentFraction": 0.9742,
+          "bbox": [
+            867,
+            618,
+            1257,
+            939
+          ]
+        }
+      },
+      {
+        "id": "ribbon",
+        "role": "decoration",
+        "name": "礼盒酒红丝带",
+        "productId": "product",
+        "split": {
+          "width": 880,
+          "height": 1168,
+          "visibleFraction": 0.0598,
+          "transparentFraction": 0.9457,
+          "bbox": [
+            178,
+            382,
+            691,
+            914
+          ]
+        },
+        "completed": {
+          "width": 1536,
+          "height": 2048,
+          "visibleFraction": 0.0615,
+          "transparentFraction": 0.9421,
+          "bbox": [
+            310,
+            668,
+            1536,
+            2047
+          ]
+        }
+      },
+      {
+        "id": "product",
+        "role": "subject",
+        "name": "奶油白礼盒",
+        "productId": null,
+        "split": {
+          "width": 880,
+          "height": 1168,
+          "visibleFraction": 0.3216,
+          "transparentFraction": 0.6818,
+          "bbox": [
+            63,
+            357,
+            797,
+            1029
+          ]
+        },
+        "completed": {
+          "width": 1536,
+          "height": 2048,
+          "visibleFraction": 0.323,
+          "transparentFraction": 0.681,
+          "bbox": [
+            110,
+            624,
+            1536,
+            2048
+          ]
+        }
+      },
+      {
+        "id": "shadow",
+        "role": "decoration",
+        "name": "礼盒投影",
+        "productId": "product",
+        "split": {
+          "width": 880,
+          "height": 1168,
+          "visibleFraction": 0.2808,
+          "transparentFraction": 1.0,
+          "bbox": [
+            79,
+            490,
+            880,
+            1040
+          ]
+        },
+        "completed": {
+          "width": 1536,
+          "height": 2048,
+          "visibleFraction": 0.3262,
+          "transparentFraction": 1.0,
+          "bbox": [
+            97,
+            825,
+            1536,
+            1952
+          ]
+        }
+      },
+      {
+        "id": "background",
+        "role": "background",
+        "name": "干净背景",
+        "productId": null,
+        "split": {
+          "width": 880,
+          "height": 1168,
+          "visibleFraction": 1.0,
+          "transparentFraction": 0.0,
+          "bbox": [
+            0,
+            0,
+            880,
+            1168
+          ]
+        },
+        "completed": {
+          "width": 1536,
+          "height": 2048,
+          "visibleFraction": 1.0,
+          "transparentFraction": 0.0,
+          "bbox": [
+            0,
+            0,
+            1536,
+            2048
+          ]
+        }
+      }
+    ],
+    "review": {
+      "split": "丝带与盒子分别分出，但花饰层包含礼盒、阴影和整幅紫背景，未独立成花朵；投影层呈盒体黑色剪影；文字层有全幅灰雾，背景也残留盒形轮廓。",
+      "source": "礼盒、酒红色丝带、粉玫瑰、投影及三条文案存在。",
+      "status": "整组未通过；花饰补齐有改善",
+      "accepted": false,
+      "completion": "玫瑰候选已去掉夹带的盒体和背景，丝带保持独立；盒盖接缝与边缘细节仍有损失。投影仍呈盒体形状，背景中的盒形轮廓没有去掉，直接合成会重复。文字层全幅灰雾仍在。"
+    }
+  },
+  {
+    "id": "30",
+    "name": "精华瓶与倒影光晕",
+    "original": {
+      "width": 1536,
+      "height": 2048,
+      "visibleFraction": 1.0,
+      "transparentFraction": 0.0,
+      "bbox": [
+        0,
+        0,
+        1536,
+        2048
+      ]
+    },
+    "layers": [
+      {
+        "id": "text",
+        "role": "text",
+        "name": "海报文字",
+        "productId": null,
+        "split": {
+          "width": 880,
+          "height": 1168,
+          "visibleFraction": 0.9998,
+          "transparentFraction": 0.9931,
+          "bbox": [
+            0,
+            0,
+            880,
+            1168
+          ]
+        }
+      },
+      {
+        "id": "product",
+        "role": "subject",
+        "name": "蓝色精华瓶",
+        "productId": null,
+        "split": {
+          "width": 880,
+          "height": 1168,
+          "visibleFraction": 0.6064,
+          "transparentFraction": 0.8772,
+          "bbox": [
+            0,
+            260,
+            880,
+            1168
+          ]
+        },
+        "completed": {
+          "width": 1536,
+          "height": 2048,
+          "visibleFraction": 0.0766,
+          "transparentFraction": 0.9246,
+          "bbox": [
+            603,
+            568,
+            925,
+            1527
+          ]
+        }
+      },
+      {
+        "id": "reflection",
+        "role": "decoration",
+        "name": "精华瓶台面倒影",
+        "productId": "product",
+        "split": {
+          "width": 880,
+          "height": 1168,
+          "visibleFraction": 0.349,
+          "transparentFraction": 0.893,
+          "bbox": [
+            136,
+            276,
+            743,
+            1168
+          ]
+        },
+        "completed": {
+          "width": 1536,
+          "height": 2048,
+          "visibleFraction": 0.1733,
+          "transparentFraction": 0.8999,
+          "bbox": [
+            312,
+            627,
+            1305,
+            2045
+          ]
+        }
+      },
+      {
+        "id": "glow",
+        "role": "decoration",
+        "name": "精华瓶金色光晕",
+        "productId": "product",
+        "split": {
+          "width": 880,
+          "height": 1168,
+          "visibleFraction": 0.7883,
+          "transparentFraction": 1.0,
+          "bbox": [
+            0,
+            132,
+            880,
+            1152
+          ]
+        },
+        "completed": {
+          "width": 1536,
+          "height": 2048,
+          "visibleFraction": 0.0008,
+          "transparentFraction": 1.0,
+          "bbox": [
+            549,
+            1418,
+            921,
+            1432
+          ]
+        }
+      },
+      {
+        "id": "background",
+        "role": "background",
+        "name": "干净背景",
+        "productId": null,
+        "split": {
+          "width": 880,
+          "height": 1168,
+          "visibleFraction": 1.0,
+          "transparentFraction": 0.0,
+          "bbox": [
+            0,
+            0,
+            880,
+            1168
+          ]
+        },
+        "completed": {
+          "width": 1536,
+          "height": 2048,
+          "visibleFraction": 1.0,
+          "transparentFraction": 0.0,
+          "bbox": [
+            0,
+            0,
+            1536,
+            2048
+          ]
+        }
+      }
+    ],
+    "review": {
+      "source": "蓝色精华瓶、下方镜面倒影、金色圆形光晕及三条文案均存在。",
+      "split": "主体层同时包含瓶子和倒影，还带周围灰雾；标为倒影的层实际输出金色光晕；标为光晕的层只有底部散光。文字层带全幅灰雾，背景仍有光晕反光。语义层与输出内容错配。",
+      "status": "整组未通过；倒影与光晕语义错位未解决",
+      "accepted": false,
+      "completion": "瓶子本体已去掉倒影和周围灰雾，背景也基本去掉了产品反光；但倒影候选仍是金色光晕，真正倒影没有恢复。光晕候选接近透明空层。文字层全幅灰雾仍在，文字 OCR 将“焕”识别成“煥”，需人工逐字核对。"
+    }
+  }
+]

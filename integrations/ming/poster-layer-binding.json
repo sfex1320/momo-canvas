@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "modelRevision": "Kijai/MING-INT8@3c2e51454e2887e7500797ab534abdafa594d14c",
+  "comfyPreviewCommit": "7f073028b38ded617e6df3c21d0fd6cafa9b1988",
+  "templates": [
+    {
+      "tier": 512,
+      "file": "poster-512.json",
+      "sha256": "099b0cf8e16358a658d2691c3862b8e873e8f89d84acaede386bb6a06b0df17f",
+      "source": "G:\\Project\\自动排版\\ming-workflow\\workflows\\04_图片拆层_512.api.json",
+      "sourceSha256": "099b0cf8e16358a658d2691c3862b8e873e8f89d84acaede386bb6a06b0df17f",
+      "sourceManaged": false,
+      "mapping": {
+        "image": "4.image",
+        "count": "8.value",
+        "descriptions": "10.value",
+        "seed": "16.seed",
+        "composite": "21",
+        "layers": "22"
+      }
+    },
+    {
+      "tier": 1024,
+      "file": "poster-1024.json",
+      "sha256": "8af276340abb81ae93213465fe6d54b9af9b3945e92511e2eb1bbfff7555223f",
+      "source": "G:\\Project\\自动排版\\ming-workflow\\workflows\\05_图片拆层_1024.api.json",
+      "sourceSha256": "8af276340abb81ae93213465fe6d54b9af9b3945e92511e2eb1bbfff7555223f",
+      "sourceManaged": false,
+      "mapping": {
+        "image": "4.image",
+        "count": "8.value",
+        "descriptions": "10.value",
+        "seed": "16.seed",
+        "composite": "21",
+        "layers": "22"
+      }
+    }
+  ]
+}

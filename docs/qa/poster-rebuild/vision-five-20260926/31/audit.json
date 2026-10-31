@@ -1,0 +1,124 @@
+{
+  "id": "31",
+  "sourceSize": [
+    1536,
+    2048
+  ],
+  "selectedSourceFiles": [
+    "object-0-parts.png"
+  ],
+  "humanCandidateReview": true,
+  "originalRgbExact": true,
+  "foregroundPairOverlapPixels": 0,
+  "layers": [
+    {
+      "file": "object-0.png",
+      "width": 1536,
+      "height": 2048,
+      "visible": 355266,
+      "fractionalAlpha": 6358,
+      "sha256": "36e57b8824b05df24bafacaea777b24c12a7542914df5d72dc1fba29d9908c4d"
+    },
+    {
+      "file": "effect-0.png",
+      "width": 1536,
+      "height": 2048,
+      "visible": 1657457,
+      "fractionalAlpha": 1375101,
+      "sha256": "b00781abdc5018f5908a3c27ac27e8ac3331cf22a5f23027825bb40ee4d6002c"
+    },
+    {
+      "file": "effect-1.png",
+      "width": 1536,
+      "height": 2048,
+      "visible": 0,
+      "fractionalAlpha": 0,
+      "sha256": "f8c4e97ff98a2859a6c7429bae19cc02614c0b232cb854bae8ff8d3c4add95f8"
+    },
+    {
+      "file": "effect-2.png",
+      "width": 1536,
+      "height": 2048,
+      "visible": 148305,
+      "fractionalAlpha": 148305,
+      "sha256": "7c4345f7882780616f4a1dc67099b10dee25a99065e990fc33bed1975f495658"
+    }
+  ],
+  "effects": {
+    "effects": [
+      {
+        "file": "effect-soft-0.png",
+        "visibleOnly": "effect-visible-0.png",
+        "type": "glow",
+        "description": "深蓝背景中表盘后方圆形浅蓝色光晕，呈径向渐变，中心最亮，向四周过渡至深蓝",
+        "reconstruction": "根据原图可见柔光拟合椭圆高斯光场，重新生成渐变；不是原光晕逐像素复制",
+        "softPixelFraction": 0.4371328353881836,
+        "alphaArea": 1657457,
+        "note": "依赖Qwen背景正确性；差值估计不是精确物理分解，遮挡区为CPU推断，需目视审阅"
+      },
+      {
+        "file": "effect-soft-1.png",
+        "visibleOnly": "effect-visible-1.png",
+        "type": "shadow",
+        "description": "表带下方深色接触阴影，落在水平台面上",
+        "reconstruction": "基于亮度衰减估计软灰影并扣除背景色差基线；不复制矩形台面像素",
+        "softPixelFraction": 0.0,
+        "alphaArea": 0,
+        "note": "依赖Qwen背景正确性；差值估计不是精确物理分解，遮挡区为CPU推断，需目视审阅"
+      },
+      {
+        "file": "effect-soft-2.png",
+        "visibleOnly": "effect-visible-2.png",
+        "type": "reflection",
+        "description": "表面微弱的镜面倒影",
+        "reconstruction": "原图/背景残差与遮挡区平滑外推",
+        "softPixelFraction": 0.04714488983154297,
+        "alphaArea": 148305,
+        "note": "依赖Qwen背景正确性；差值估计不是精确物理分解，遮挡区为CPU推断，需目视审阅"
+      }
+    ],
+    "effectGeometryAdjustments": [
+      {
+        "type": "shadow",
+        "before": [
+          0.38,
+          0.94,
+          0.62,
+          0.99
+        ],
+        "after": [
+          0.38,
+          0.84130859375,
+          0.62,
+          0.89130859375
+        ],
+        "rule": "接触效果以实际产品蒙版底边校正视觉坐标，镜面倒影下缘延续到画布底部"
+      },
+      {
+        "type": "reflection",
+        "before": [
+          0.35,
+          0.94,
+          0.65,
+          1.0
+        ],
+        "after": [
+          0.35,
+          0.84130859375,
+          0.65,
+          1.0
+        ],
+        "rule": "接触效果以实际产品蒙版底边校正视觉坐标，镜面倒影下缘延续到画布底部"
+      }
+    ],
+    "background": "masked-background/source.png",
+    "method": "已选择原像素主体＋Qwen整层背景替换候选＋光场差值/遮挡区CPU外推；局部硬合并版另存merged.png，存在边界色差，不作为这里的底图",
+    "textNotRetyped": true,
+    "movement": [
+      -138,
+      -72
+    ],
+    "qualityPassed": null
+  },
+  "review": "腕表与光晕已分为独立层，表盘和表带原像素保留。初次直接让Qwen提光效会复制腕表，失败候选保留。最终柔光为原图约束下的参数重建，不能当作原光晕逐像素提取；接触效果按真实表带底边校正。"
+}

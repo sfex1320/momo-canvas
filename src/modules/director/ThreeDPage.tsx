@@ -1,3 +1,4 @@
+import { NumberInput } from "../../ui/NumberInput";
 /**
  * 导演台·3D 导演台 — three.js 实时 3D 站位（复刻 LibLib 三体导演台交互）
  *
@@ -841,7 +842,7 @@ function NumField({ axis, value, step, onCommit }: { axis: string; value: number
   return (
     <label className={`ds3d-num ax-${axis.toLowerCase()}`}>
       <em>{axis}</em>
-      <input
+      <NumberInput
         className="nodrag"
         type="number"
         step={step}

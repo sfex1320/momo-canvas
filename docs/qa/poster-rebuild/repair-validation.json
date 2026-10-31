@@ -1,0 +1,21 @@
+[
+  {
+    "method": "inpaint",
+    "seconds": 0.7404781999939587,
+    "outsideMaskExact": true,
+    "maskedMaeOnSyntheticGradient": 1.4407309293746948
+  },
+  {
+    "method": "inpaint_lama",
+    "seconds": 13.858595400000922,
+    "outsideMaskExact": true,
+    "maskedMaeOnSyntheticGradient": 2.638568878173828
+  },
+  {
+    "method": "erase_alpha",
+    "seconds": 1.0704014000075404,
+    "outsideMaskExact": true,
+    "maskedMaeOnSyntheticGradient": null,
+    "maskAlphaZero": true
+  }
+]

@@ -1,3 +1,4 @@
+import { NumberInput } from "../../ui/NumberInput";
 import { useEffect, useState } from "react";
 import { productionPrefs, productionRun, saveProductionPrefs, type ProductionPrefs } from "../../core/productionTools";
 import { useBoard } from "../../core/stores/boardStore";
@@ -35,7 +36,7 @@ export function ProductionPanel(){
     <b>印刷颜色分离</b><p>将 sRGB 画板按所选 ICC 转为 CMYK TIFF，嵌入配置文件并保留 DPI。颜色预览仍为屏幕 RGB，生产前按印厂要求校样。</p>
     {nodes.filter(n=>n.type==="group"&&(n.data as GroupData).artboard).map(n=><button className="btn" disabled={busy||!isTauri} key={n.id} onClick={()=>void act(()=>exportCmyk(n.id))}>导出 {String((n.data as GroupData).title)} · CMYK</button>)}
     <b>透明元素刀线</b><p>沿透明度 50% 的像素边缘追踪闭合轮廓，保留孔洞；成品宽高按轮廓外接框计算，忽略外围透明留白。SVG 使用毫米及 CutContour 图层，输出不自动补偿刀具、公差。</p>
-    <label>成品宽 mm<input className="input" type="number" min={1} value={width} onChange={e=>setWidth(+e.target.value)}/></label><label>成品高 mm<input className="input" type="number" min={1} value={height} onChange={e=>setHeight(+e.target.value)}/></label>
+    <label>成品宽 mm<NumberInput className="input" type="number" min={1} value={width} onChange={e=>setWidth(+e.target.value)}/></label><label>成品高 mm<NumberInput className="input" type="number" min={1} value={height} onChange={e=>setHeight(+e.target.value)}/></label>
     <button className="btn" disabled={busy||!selected||!isTauri} onClick={()=>void act(exportCut)}>导出所选透明元素的刀线</button>{message&&<p role="status">{message}</p>}{busy&&<p>正在处理…</p>}
   </div>;
 }

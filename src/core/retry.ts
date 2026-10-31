@@ -88,9 +88,10 @@ export async function runGenWithFallback<T>(
   primary: ModelCard,
   signal: AbortSignal | undefined,
   run: (card: ModelCard) => Promise<T>,
+  opts: { singleSubmit?: boolean } = {},
 ): Promise<{ result: T; card: ModelCard; usedFallback: boolean }> {
   // 会员任务不能因网络错误悄悄重复扣额度，更不能改走用户的付费 API。
-  if (primary.protocol === "codex") {
+  if (opts.singleSubmit || primary.protocol === "codex") {
     signal?.throwIfAborted();
     return {result:await run(primary),card:primary,usedFallback:false};
   }

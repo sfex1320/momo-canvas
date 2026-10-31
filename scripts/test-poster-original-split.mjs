@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {join,resolve} from 'node:path';
+import {mkdir,writeFile} from 'node:fs/promises';
+const require=createRequire(import.meta.url),{createCanvas,loadImage}=require(join(process.env.MOMO_QA_NODE_MODULES,'@napi-rs/canvas'));
+const {build}=createRequire(require.resolve('vite/package.json'))('esbuild');
+const built=await build({entryPoints:['src/core/poster/originalSplit.ts'],bundle:true,platform:'node',format:'cjs',write:false});
+await mkdir('node_modules/.cache/poster-qa',{recursive:true});const path=resolve('node_modules/.cache/poster-qa/original.cjs');await writeFile(path,built.outputFiles[0].contents);
+const {splitOriginalText}=require(path),r={createCanvas,loadImage};
+const source=createCanvas(100,100),sc=source.getContext('2d');sc.fillStyle='white';sc.fillRect(0,0,100,100);sc.fillStyle='red';sc.fillRect(20,20,30,10);
+const job={sourceSrc:source.toDataURL('image/png'),sourceSize:{width:100,height:100},sourceHash:'original',texts:[{id:'t',confirmed:true,confirmedText:'测试',sourceBox:[18,18,34,14],sourcePolygon:[[18,18],[52,18],[52,32],[18,32]]}]};
+let called=0;
+const layers=await splitOriginalText(job,r,async(src,mask)=>{called++;assert.equal(src,job.sourceSrc);const image=await loadImage(mask);assert.equal(image.width,100);const background=createCanvas(100,100);background.getContext('2d').fillStyle='white';background.getContext('2d').fillRect(0,0,100,100);return background.toDataURL('image/png');},new AbortController().signal,()=>{});
+assert.equal(called,1);assert.equal(layers[1].sourceTextId,'t');assert.equal(layers[0].role,'background');
+const merged=createCanvas(100,100),mc=merged.getContext('2d');for(const l of layers)mc.drawImage(await loadImage(l.src),0,0);
+assert.deepEqual(mc.getImageData(0,0,100,100).data,sc.getImageData(0,0,100,100).data,'保留原文字时合成逐像素一致');
+await assert.rejects(()=>splitOriginalText({...job,texts:[{...job.texts[0],confirmed:false}]},r,async()=>'',new AbortController().signal,()=>{}),/校对/);
+console.log('通过：原图区域分层、独立旧字关联、像素保真及未确认拦截');

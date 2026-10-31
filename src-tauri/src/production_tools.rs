@@ -13,7 +13,7 @@ pub fn production_detect(roots:Vec<String>)->Vec<String> {
 #[tauri::command]
 pub async fn production_run(task_id:String,python_path:String,request:Value)->Result<Value,String> {
     if !PathBuf::from(&python_path).is_absolute()||!PathBuf::from(&python_path).is_file(){return Err("请在设计工具中选择有效的 Python 环境（需要 Pillow 与 OpenCV）".into());}
-    if !matches!(request.get("op").and_then(Value::as_str),Some("probe"|"segment"|"semantic"|"cmyk"|"video_info"|"lossless"|"jianying")){return Err("未知生产操作".into());}
+    if !matches!(request.get("op").and_then(Value::as_str),Some("probe"|"segment"|"semantic"|"poster_segment"|"poster_effects"|"cmyk"|"video_info"|"lossless"|"jianying")){return Err("未知生产操作".into());}
     let flag=Arc::new(AtomicBool::new(false));
     {let mut map=tasks().lock().unwrap();if map.contains_key(&task_id){return Err("此任务正在执行".into());}map.insert(task_id.clone(),flag.clone());}
     let result=tauri::async_runtime::spawn_blocking(move||run_python(&python_path,request,&flag)).await.map_err(|e|format!("生产任务异常：{e}"));
@@ -40,10 +40,13 @@ fn run_python(path:&str,mut request:Value,flag:&AtomicBool)->Result<Value,String
       std::fs::create_dir(&folder).map_err(|e|e.to_string())?;
       request["scratch"]=Value::String(folder.to_string_lossy().into_owned());Some(Scratch(folder))
     } else {None};
-    let mut cmd=Command::new(path);cmd.env("PYTHONUTF8","1").env("PYTHONIOENCODING","utf-8").args(["-c",include_str!("production_tools.py")]).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    let script=format!("{}\n{}",include_str!("poster_masks.py"),include_str!("production_tools.py"));
+    // 固定脚本经标准输入送入，避免 Windows 命令行长度限制；用户请求不作为代码执行。
+    let bootstrap="import sys,json,contextlib\np=json.load(sys.stdin)\ntry:\n with contextlib.redirect_stdout(sys.stderr):\n  ns={'__name__':'momo_production'};exec(p['script'],ns);r=ns['run'](p['request'])\n print(json.dumps(r,ensure_ascii=True))\nexcept Exception as e:\n print(json.dumps({'error':str(e)},ensure_ascii=True));sys.exit(1)";
+    let mut cmd=Command::new(path);cmd.env("PYTHONUTF8","1").env("PYTHONIOENCODING","utf-8").args(["-c",bootstrap]).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
     #[cfg(windows)] {use std::os::windows::process::CommandExt;cmd.creation_flags(0x08000000);}
     let mut child=cmd.spawn().map_err(|e|format!("Python 启动失败：{e}"))?;
-    let mut stdin=child.stdin.take().unwrap();let bytes=serde_json::to_vec(&request).map_err(|e|e.to_string())?;
+    let mut stdin=child.stdin.take().unwrap();let bytes=serde_json::to_vec(&serde_json::json!({"request":request,"script":script})).map_err(|e|e.to_string())?;
     let writer=std::thread::spawn(move||stdin.write_all(&bytes));
     let mut stdout=child.stdout.take().unwrap();let mut stderr=child.stderr.take().unwrap();
     let output=std::thread::spawn(move||{let mut b=Vec::new();let _=stdout.read_to_end(&mut b);b});
@@ -61,14 +64,24 @@ mod tests {
     use super::*;
     // 本机集成测试显式提供已有 Python 环境，不在测试中安装软件。
     #[test]
-    fn production_native_json_and_cancel() {
+      fn production_native_json_and_cancel() {
       let Ok(python)=std::env::var("MOMO_QA_PYTHON") else {return;};
       let flag=AtomicBool::new(false);
       let result=run_python(&python,serde_json::json!({"op":"probe"}),&flag).unwrap();
       assert_eq!(result["PIL"],true);assert_eq!(result["cv2"],true);
       flag.store(true,Ordering::SeqCst);
       assert!(run_python(&python,serde_json::json!({"op":"probe"}),&flag).unwrap_err().contains("停止"));
-    }
+      }
+      #[test]
+      fn production_poster_segment_roundtrip() {
+        let (Ok(python),Ok(source))=(std::env::var("MOMO_QA_PYTHON"),std::env::var("MOMO_QA_POSTER")) else {return;};
+        use base64::Engine;
+        let bytes=std::fs::read(source).unwrap();
+        let result=run_python(&python,serde_json::json!({"op":"poster_segment","engine":"sam2","image":format!("data:image/png;base64,{}",base64::engine::general_purpose::STANDARD.encode(bytes)),"texts":[],"plan":[{"id":"watch","name":"腕表","role":"subject","box":[0.338,0.302,0.348,0.545],"positivePoints":[[0.5,0.5],[0.5,0.35],[0.5,0.78]],"negativePoints":[[0.3,0.5],[0.7,0.5]]},{"id":"bg","name":"背景","role":"background","box":[0,0,1,1]}]}),&AtomicBool::new(false)).unwrap();
+        assert_eq!(result["engine"],"sam2");
+        assert!(result["layers"][0]["src"].as_str().unwrap().starts_with("data:image/png;base64,"));
+        assert!(result["layers"][0].get("productId").is_none());
+      }
     #[test]
     fn production_cancel_cleans_scratch() {
       let (Ok(python),Ok(probe),Ok(source))=(std::env::var("MOMO_QA_PYTHON"),std::env::var("MOMO_QA_FFPROBE"),std::env::var("MOMO_QA_VIDEO")) else {return;};

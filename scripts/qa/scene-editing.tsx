@@ -1,0 +1,27 @@
+import {applyScenePixels} from '../../src/core/sceneComposite/refinement';
+import type {SceneRegion} from '../../src/core/types';
+import type {ScenePixelResult} from '../../src/core/services/posterLocal';
+import {useEffect,useState} from 'react';
+import {createRoot} from 'react-dom/client';
+import type {AppNode,SceneCompositeData} from '../../src/core/types';
+import {useBoard} from '../../src/core/stores/boardStore';
+import {normalizeScene,createSceneLayer} from '../../src/core/sceneComposite/state';
+import {composeSemanticMask} from '../../src/core/semanticMask';
+import {SceneEditor} from '../../src/modules/canvas/sceneComposite/SceneEditor';
+import {NodeEditMenu} from '../../src/modules/canvas/NodeEditMenu';
+import '../../src/styles/theme.css';
+import '../../src/styles/base.css';
+const root='/docs/qa/scene-composite/',src=root+'editing-20260927/portrait.jpg';
+const bg={src:root+'interior-trial/interior.png',label:'室内背景',nodeId:'bg',slot:'main'};
+const person={src,label:'汉服人物',nodeId:'person',slot:'main'};
+const paper={src:root+'interior-trial/wallpaper.png',label:'植物墙布',nodeId:'paper',slot:'main'};
+function App(){const [ready,setReady]=useState(false),[open,setOpen]=useState(false),[result,setResult]=useState(''),[status,setStatus]=useState('');
+ const edges=useBoard(s=>s.edges);
+ const data=useBoard(s=>s.nodes.find(n=>n.id==='scene')?.data as SceneCompositeData);
+ useEffect(()=>{const nodes:AppNode[]=[{id:'bg',type:'image',position:{x:0,y:0},data:{src:bg.src,status:'done'}},{id:'person',type:'image',position:{x:0,y:400},data:{src,status:'done'}},{id:'paper',type:'image',position:{x:0,y:800},data:{src:paper.src,status:'done'}},{id:'scene',type:'sceneComposite',position:{x:400,y:0},data:normalizeScene({background:bg,layers:[{...createSceneLayer(person,576/1024,1.5),manual:true},{...createSceneLayer(paper,1,1.5),manual:true,hidden:true}],autoAnalyze:false,autoPlace:false,inputsBound:true,regions:[{id:'table',name:'咖啡桌面（旧稿复现）',semantic:'桌面',manual:true,quad:[[.3104,.7347],[.6015,.7386],[.623,.8324],[.2505,.8255]],polygon:[[.28,.66],[.62,.66],[.62,.78],[.28,.78]],holes:[]},{id:'wall',name:'主墙（人工验收基准）',semantic:'墙面',quad:[[.17,.1],[.88,.1],[.88,.53],[.17,.53]],polygon:[[.17,.1],[.88,.1],[.88,.53],[.17,.53]],holes:[],manual:true}]})}];useBoard.setState({nodes,edges:[{id:'bg-s',source:'bg',target:'scene'},{id:'p-s',source:'person',target:'scene'},{id:'w-s',source:'paper',target:'scene'}]});setReady(true);},[]);
+ const replay=async()=>{setStatus('合成真实模型蒙版…');try{const masks=await(await fetch(root+'editing-20260927/mask-result.json')).json();const out=await composeSemanticMask(src,masks.regions.filter((r:{src?:string})=>r.src),new AbortController().signal);setResult(out.src);setStatus(`透明结果 ${out.width}×${out.height}；真实模型定位 + 生产 SAM worker，未人工校准`);}catch(e){setStatus(String(e));}};
+ const realTable=async()=>{const base=root+'workflow-20260927/vision-table/';const plan=await(await fetch(base+'plan.json')).json();const masks=await(await fetch(base+'mask-result.json')).json();useBoard.getState().updateData('scene',{regions:plan.regions.map((r:SceneRegion)=>{const m=masks.regions.find((m:ScenePixelResult&{id:string})=>m.id===r.id);return m?.src?applyScenePixels(r,m):r;})});setStatus('本轮真实 Codex 视觉 + SAM 桌面区域，未人工校准');setOpen(true);};
+ const adopt=()=>{const state=useBoard.getState();state.updateData('person',{src:result});const scene=state.nodes.find(n=>n.id==='scene')!.data as SceneCompositeData;state.updateData('scene',{...scene,layers:scene.layers.map(l=>l.source.nodeId==='person'?{...l,source:{...l.source,src:result}}:l)});setOpen(true);};
+ return <main style={{padding:24,color:'var(--text-1)'}}><h2>编辑与关键词抠图实测</h2><p>生产视觉桥接、SAM worker 返回结果回放；浏览器不冒充桌面调用。</p><div style={{display:'flex',gap:12}}><button className="btn" disabled={!ready} onClick={()=>setOpen(true)}>打开合成编辑</button><button className="btn" onClick={()=>void realTable()}>载入本轮真实桌面识别</button><button className="btn" onClick={()=>void replay()}>生成真实蒙版透明图</button>{ready&&<NodeEditMenu id="person"/>}{result&&<button className="btn" onClick={adopt}>透明人物进入合成</button>}</div><p role="status">{status}</p><output aria-label="操作结果">连线 {edges.length} · {data?.layers.map(l=>`${l.name}：${l.mode}/${l.regionId??'自由'}`).join('；')} · 顶点 {data?.regions.map(r=>r.polygon.length).join(',')}</output><div style={{display:'flex',gap:24}}><img src={src} alt="用户人物原图" style={{height:600}}/>{result&&<div><img className="sc-cutout-preview" src={result} alt="真实人物透明抠图" style={{height:600,maxHeight:600}}/><a download="portrait-cutout.png" href={result}>下载透明结果</a></div>}</div>{data?.result&&<figure><figcaption>生产编辑器实际合成输出</figcaption><img src={data.result} alt="实际合成输出" style={{maxWidth:900}}/></figure>}{open&&data&&<SceneEditor id="scene" data={data} onClose={()=>setOpen(false)}/>}</main>;
+}
+document.documentElement.dataset.theme='light';const rootNode=createRoot(document.getElementById('root')!);rootNode.render(<App/>);import.meta.hot?.dispose(()=>rootNode.unmount());

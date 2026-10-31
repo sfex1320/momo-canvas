@@ -1,3 +1,4 @@
+import { CursorStylePicker } from "../CursorStylePicker";
 /**
  * 设置面板 · 外观主题页
  */
@@ -42,6 +43,8 @@ export function AppearanceTab() {
           </div>
         </div>
       </div>
+
+      <CursorStylePicker />
 
       <div className="set-card">
         <div className="set-card-h">性能</div>

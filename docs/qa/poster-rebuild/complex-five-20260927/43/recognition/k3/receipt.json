@@ -1,0 +1,17 @@
+{
+  "model": "k3",
+  "returnedModel": "k3",
+  "provider": "momo",
+  "usage": {
+    "prompt_tokens": 4557,
+    "completion_tokens": 2228,
+    "total_tokens": 6785,
+    "cached_tokens": 1024,
+    "prompt_tokens_details": {
+      "cached_tokens": 1024
+    }
+  },
+  "requestId": "chatcmpl-RgejNJpFrPjyjlGY1kU7sId7",
+  "seconds": 46.10049557685852,
+  "reasoningSaved": false
+}

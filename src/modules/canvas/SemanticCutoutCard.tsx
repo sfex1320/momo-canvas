@@ -1,0 +1,34 @@
+import {useEffect,useRef,useState} from 'react';
+import {semanticCutout} from '../../core/semanticCutout';
+import {useBoard} from '../../core/stores/boardStore';
+import {nodeMainImage} from '../../core/nodeImages';
+import {ModelPicker} from '../../ui/ModelPicker';
+import {sceneUiError} from './sceneComposite/useScenePreview';
+import {useAssets} from '../../core/stores/assetStore';
+import {toast} from '../../core/stores/uiStore';
+import './sceneComposite/sceneComposite.css';
+
+export function SemanticCutoutCard({id,onBack,onDone}:{id:string;onBack:()=>void;onDone:()=>void}){
+  const src=useBoard(s=>nodeMainImage(s.nodes.find(n=>n.id===id))),boardId=useBoard(s=>s.activeId);
+  const [word,setWord]=useState('人物'),[model,setModel]=useState<string>(),[busy,setBusy]=useState(false),[progress,setProgress]=useState(''),[error,setError]=useState('');
+  const [result,setResult]=useState<{src:string;source:string;keyword:string;model?:string;warnings:string[]}>();
+  const task=useRef<AbortController|undefined>(undefined);
+  useEffect(()=>()=>{task.current?.abort();},[]);
+  useEffect(()=>{task.current?.abort();setResult(undefined);setError('');setBusy(false);},[src,boardId]);
+  const run=async()=>{if(!src)return;task.current?.abort();const c=new AbortController();task.current=c;setBusy(true);setError('');setResult(undefined);
+    try{const out=await semanticCutout(src,word,model,c.signal,setProgress);if(c.signal.aborted)return;setResult({...out,source:src,keyword:word,model});}
+    catch(e){if(!c.signal.aborted)setError(sceneUiError(e));}finally{if(task.current===c)setBusy(false);}};
+  const adopt=()=>{if(!result||result.source!==src||result.keyword!==word||result.model!==model)return;
+    const s=useBoard.getState(),n=s.nodes.find(n=>n.id===id);if(!n||s.activeId!==boardId)return;
+    const parent=s.nodes.find(p=>p.id===n.parentId),nid=s.addNode('image',{x:n.position.x+(parent?.position.x??0)+(n.measured?.width??300)+80,y:n.position.y+(parent?.position.y??0)},
+      {src:result.src,name:`${word} · 透明抠图`,status:'done'});s.connectNodes(id,nid,'in','out');void useAssets.getState().collect({src:result.src,kind:'image',prompt:`关键词抠图：${word}`,model:'视觉定位 + SAM 2.1'});toast('已生成透明图片节点，原图保留','ok');onDone();};
+  const valid=!!result&&result.source===src&&result.keyword===word&&result.model===model;
+  return <div className="sc-cutout"><div className="pop-title"><button className="btn sm" onClick={onBack}>返回</button> 关键词抠图</div>
+    <label className="sc-field"><span>保留什么</span><input aria-label="抠图关键词" className="input" placeholder="人物、沙发、桌面…" value={word} onChange={e=>setWord(e.target.value)}/></label>
+    <details><summary>识别模型</summary><ModelPicker role="chat" value={model} onChange={setModel}/></details>
+    <p className="sc-hint">所选视觉模型定位关键词对象，再由本地 SAM 2.1 分割边缘；输出原尺寸透明 PNG，细边可继续用蒙版修正。</p>
+    <div className="sc-actions"><button className="btn primary" disabled={!src||!word.trim()||busy} onClick={()=>void run()}>开始抠图</button>{busy&&<button className="btn" onClick={()=>{task.current?.abort();setBusy(false);}}>停止</button>}</div>
+    {busy&&<p role="status">{progress}</p>}{error&&<p role="alert" className="sc-error">{error}</p>}
+    {valid&&<><img className="sc-cutout-preview" src={result.src} alt="透明抠图预览"/>{result.warnings.map((w,i)=><p className="sc-hint" key={i}>{w}</p>)}<button className="btn primary" onClick={adopt}>生成图片节点</button></>}
+  </div>;
+}

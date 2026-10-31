@@ -103,12 +103,14 @@ export function VideoThumb({
   style,
   title,
   onClick,
+  previewOnClick = true,
 }: {
   src: string;
   className?: string;
   style?: CSSProperties;
   title?: string;
   onClick?: () => void;
+  previewOnClick?: boolean;
 }) {
   const [p, setP] = useState<Poster | null>(() => cache.get(src) ?? null);
   useEffect(() => {
@@ -121,12 +123,12 @@ export function VideoThumb({
       on = false;
     };
   }, [src]);
-  const open = onClick ?? (() => useUi.getState().setLightbox(src, null, "video"));
+  const open = onClick ?? (previewOnClick ? () => useUi.getState().setLightbox(src, null, "video") : undefined);
   return (
     <div
       className={`vthumb ${className ?? ""}`}
       style={style}
-      title={title ?? "点击放大播放"}
+      title={title ?? (previewOnClick ? "点击放大播放" : "在顶部工具栏预览")}
       onClick={open}
     >
       {p?.poster ? (

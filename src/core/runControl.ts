@@ -30,7 +30,10 @@ export function beginTask(id: string, kind: string): AbortSignal {
   return ctrl.signal;
 }
 
-export function endTask(id: string) {
+export function endTask(id: string, expectedSignal?: AbortSignal) {
+  // expectedSignal（可选，vector 重建独占）：只有注册的还是本任务的信号才删除，
+  // 防止旧任务的 finally 把同节点新任务的注册删掉。旧调用不传参，行为不变。
+  if (expectedSignal && ctrls.get(id)?.signal !== expectedSignal) return;
   ctrls.delete(id);
   useRunTasks.setState((s) => {
     const t = { ...s.tasks };

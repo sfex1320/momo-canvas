@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {readFile} from 'node:fs/promises';
+const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
+const b=await build({entryPoints:['src/core/sceneComposite/analysis.ts'],bundle:true,platform:'node',format:'cjs',write:false});
+const mod={exports:{}};new Function('module','exports','require',b.outputFiles[0].text)(mod,mod.exports,require);
+const {parseSceneJson,parseSceneAnalysis}=mod.exports;
+assert.deepEqual(parseSceneJson('{"regions":[{"id":"a"}'),{regions:[{id:'a'}]});
+assert.equal(parseSceneJson('{"regions":[{"id":"a'),null);
+assert.equal(parseSceneJson('{"regions":[{"x":0.'),null);
+assert.equal(parseSceneJson('{"regions":[{"id":]}'),null);
+const raw=JSON.parse(await readFile('docs/qa/scene-composite/editing-20260927/vision-response.json','utf8'));
+assert.equal(parseSceneAnalysis(parseSceneJson(raw.text)).regions.length,1);
+console.log('模型缺失闭合符容错通过；截断字符串、数值和错配结构拒绝');

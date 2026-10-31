@@ -104,8 +104,9 @@ export function AIDirectorStation({ project }: { project: DirectorProject }) {
       // 视觉审片走专用通道（抽帧 + vision 模型，P4 最小实现）
       if (!segView) return void useUi.getState().toast?.("请先在 H3 工位选中一个片段", "err");
       setStreamText("");
+      abortRef.current = new AbortController();
       try {
-        await runVisualReview(project.id, segView.segment.id, { onText: setStreamText });
+        await runVisualReview(project.id, segView.segment.id, { onText: setStreamText, signal: abortRef.current.signal });
       } catch (e) {
         useUi.getState().toast?.(errMsg(e), "err");
       } finally {
@@ -493,8 +494,11 @@ function ExternalProposalCard({ projectId, proposal: p, onGoto }: { projectId: s
           applyShotProposal(projectId, p.targetId, { summary: p.after });
         }
       } else if (kind === "prompt" && p.targetId) {
-        const { applyPromptProposal } = await import("../../../core/studio/agentGateway");
-        applyPromptProposal(projectId, p.targetId, p.after);
+        const { applyReviewedPromptProposal, promptProposalIdentity } = await import("../../../core/studio/agentGateway");
+        if (p.projectId !== projectId) throw Error("提示词提案的目标项目已变化");
+        await applyReviewedPromptProposal(p.id, promptProposalIdentity(p), new AbortController().signal);
+        useUi.getState().toast?.("提示词提案已采用并保存", "ok");
+        return;
       }
       decide(p.id, true);
       useUi.getState().toast?.("外部提案已应用（锁定最终稿不受影响）", "ok");
@@ -517,8 +521,8 @@ function ExternalProposalCard({ projectId, proposal: p, onGoto }: { projectId: s
         </div>
       </details>
       <div className="st-row">
-        <button className="st-btn sm primary" onClick={() => void apply(p.kind)}><IcCheck size={12} /> 应用</button>
-        <button className="st-btn sm" onClick={() => decide(p.id, false)}><IcClose size={12} /> 驳回</button>
+        <button className="st-btn sm primary" disabled={p.promptSaveState === "saving"} onClick={() => void apply(p.kind)}><IcCheck size={12} /> {p.promptSaveState === "unconfirmed" ? "确认保存" : "应用"}</button>
+        <button className="st-btn sm" disabled={p.promptSaveState === "saving" || p.promptSaveState === "unconfirmed"} onClick={() => decide(p.id, false)}><IcClose size={12} /> 驳回</button>
         {p.targetId ? (
           <button className="st-btn sm ghost" title="定位目标片段" onClick={() => onGoto(p.targetId)}><IcClapper size={11} /> 定位</button>
         ) : null}

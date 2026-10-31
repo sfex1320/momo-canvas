@@ -16,6 +16,10 @@ use std::{
     time::{Duration, Instant},
 };
 use tauri::{ipc::Channel, Manager};
+#[path = "codex_image_prompt.rs"]
+mod image_prompt;
+#[path = "codex_recovery.rs"]
+mod recovery;
 
 type R<T> = Result<T, String>;
 static TASKS: OnceLock<Mutex<HashMap<String, Arc<AtomicBool>>>> = OnceLock::new();
@@ -25,6 +29,102 @@ static GENERATION: Mutex<()> = Mutex::new(());
 fn tasks() -> &'static Mutex<HashMap<String, Arc<AtomicBool>>> {
     TASKS.get_or_init(Default::default)
 }
+// BEGIN RECOVERY_QUERY_CANCEL
+// 恢复查询专用、仅内存有界状态；锁顺序为 recovery_queries -> saturated_until / tasks，无反向持锁。
+// 活动项不回收；取消先到/已结束项保留十分钟，期间拒绝重复编号（并非永久唯一）。
+const RECOVERY_QUERY_CAPACITY: usize = 1024;
+const RECOVERY_QUERY_RETENTION: Duration = Duration::from_secs(600);
+enum RecoveryQueryState {
+    PendingCancel(Instant),
+    Active(Arc<AtomicBool>),
+    Finished(Instant),
+}
+static RECOVERY_QUERIES: OnceLock<Mutex<HashMap<String, RecoveryQueryState>>> = OnceLock::new();
+// 满表未知取消无法再存编号，保留一个有界拒绝窗口，避免腾出槽后漏掉先到的取消。
+static RECOVERY_QUERY_SATURATED_UNTIL: Mutex<Option<Instant>> = Mutex::new(None);
+fn recovery_queries() -> &'static Mutex<HashMap<String, RecoveryQueryState>> {
+    RECOVERY_QUERIES.get_or_init(Default::default)
+}
+fn recovery_query_id(id: &str) -> bool {
+    id.strip_prefix("codex_recovery_").is_some_and(|suffix| {
+        suffix.len() == 24 && suffix.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+    })
+}
+fn prune_recovery_queries(rows: &mut HashMap<String, RecoveryQueryState>, now: Instant) {
+    rows.retain(|_, state| match state {
+        RecoveryQueryState::Active(_) => true,
+        RecoveryQueryState::PendingCancel(at) | RecoveryQueryState::Finished(at) =>
+            now.saturating_duration_since(*at) < RECOVERY_QUERY_RETENTION,
+    });
+}
+struct RecoveryQueryOwner {
+    id: String,
+    flag: Arc<AtomicBool>,
+}
+impl RecoveryQueryOwner {
+    fn register(id: String, original_id: &str) -> R<Self> {
+        if !recovery_query_id(&id) || id == original_id {
+            return Err("恢复查询取消编号无效，不能使用原生成任务编号".into());
+        }
+        let now = Instant::now();
+        let mut rows = recovery_queries().lock().unwrap();
+        prune_recovery_queries(&mut rows, now);
+        {
+            let mut until = RECOVERY_QUERY_SATURATED_UNTIL.lock().unwrap();
+            if until.is_some_and(|at| now < at) {
+                return Err("恢复查询状态已达上限，取消保护窗口内不能开始新查询".into());
+            }
+            *until = None;
+        }
+        match rows.get(&id) {
+            Some(RecoveryQueryState::PendingCancel(_)) => {
+                rows.insert(id, RecoveryQueryState::Finished(now));
+                return Err("已取消 Codex 恢复查询，未开始读取".into());
+            }
+            Some(_) => return Err("恢复查询编号正在使用或已结束，请使用新编号".into()),
+            None => {}
+        }
+        if rows.len() >= RECOVERY_QUERY_CAPACITY {
+            return Err("恢复查询状态已达上限，请稍后重试；活动查询未被清理".into());
+        }
+        let mut active = tasks().lock().unwrap();
+        if active.contains_key(&id) {
+            return Err("恢复查询编号已被占用".into());
+        }
+        let flag = Arc::new(AtomicBool::new(false));
+        active.insert(id.clone(), flag.clone());
+        rows.insert(id.clone(), RecoveryQueryState::Active(flag.clone()));
+        Ok(Self { id, flag })
+    }
+}
+impl Drop for RecoveryQueryOwner {
+    fn drop(&mut self) {
+        let mut rows = recovery_queries().lock().unwrap();
+        if matches!(rows.get(&self.id), Some(RecoveryQueryState::Active(flag)) if Arc::ptr_eq(flag, &self.flag)) {
+            let mut active = tasks().lock().unwrap();
+            if active.get(&self.id).is_some_and(|flag| Arc::ptr_eq(flag, &self.flag)) {
+                active.remove(&self.id);
+            }
+            rows.insert(self.id.clone(), RecoveryQueryState::Finished(Instant::now()));
+        }
+    }
+}
+fn cancel_recovery_query(id: &str) {
+    if !recovery_query_id(id) { return; }
+    let now = Instant::now();
+    let mut rows = recovery_queries().lock().unwrap();
+    prune_recovery_queries(&mut rows, now);
+    match rows.get(id) {
+        Some(RecoveryQueryState::Active(flag)) => flag.store(true, Ordering::SeqCst),
+        Some(_) => {},
+        None if rows.len() < RECOVERY_QUERY_CAPACITY => {
+            rows.insert(id.into(), RecoveryQueryState::PendingCancel(now));
+        }
+        // 已满时不驱逐活动项；即使随后旧项过期，也不漏掉这次先到的取消。
+        None => *RECOVERY_QUERY_SATURATED_UNTIL.lock().unwrap() = Some(now + RECOVERY_QUERY_RETENTION),
+    }
+}
+// END RECOVERY_QUERY_CANCEL
 fn hidden(c: &mut Command) {
     #[cfg(windows)]
     {
@@ -233,6 +333,10 @@ pub async fn codex_bridge_status(app: tauri::AppHandle, executable: String) -> R
 }
 #[tauri::command]
 pub fn codex_bridge_cancel(task_id: String) {
+    if task_id.starts_with("codex_recovery_") {
+        cancel_recovery_query(&task_id);
+        return;
+    }
     tasks()
         .lock()
         .unwrap()
@@ -240,7 +344,7 @@ pub fn codex_bridge_cancel(task_id: String) {
         .or_insert_with(|| Arc::new(AtomicBool::new(false)))
         .store(true, Ordering::SeqCst);
 }
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct ImageRequest {
     pub operation: Option<String>,
@@ -251,6 +355,8 @@ pub struct ImageRequest {
     pub background: Option<String>,
     #[serde(default)]
     pub new_conversation: bool,
+    #[serde(default)]
+    pub recovery_scope: Option<recovery::Scope>,
 }
 #[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -301,6 +407,9 @@ fn generate(
     flag: Arc<AtomicBool>,
     event: impl Fn(&str),
 ) -> R<Value> {
+    generate_tracked(dir, exe, request, flag, event, None)
+}
+fn generate_tracked(dir:&Path,exe:&str,request:ImageRequest,flag:Arc<AtomicBool>,event:impl Fn(&str),mut original:Option<recovery::Journal>)->R<Value>{
     let waiting = Instant::now();
     event("等待 Codex 图片通道");
     let _guard = loop {
@@ -380,24 +489,24 @@ fn generate(
         .as_str()
         .ok_or("Codex 没有返回会话编号")?
         .to_owned();
-    let prompt=if request.operation.as_deref()==Some("edit") {
-        if request.refs.is_empty(){return Err("编辑图片必须提供原图".into());}
-        format!("任务：编辑所附原图。只执行下面的修改要求，未提及部分保持原样；不要重写成整图生成方案。直接调用图片工具返回一张编辑结果。\n修改要求原文：\n{}",request.prompt)
-    } else {
-        format!("任务：生成新图片。\n{}\n请直接调用内置生图工具，仅生成一张图片。目标尺寸：{}（若不能精确满足请保留比例）。背景：{}。",request.prompt,request.size.as_deref().unwrap_or("自动"),request.background.as_deref().unwrap_or("遵照用户要求"))
-    };
+    let prompt=image_prompt::build(request.operation.as_deref(), &request.prompt, !request.refs.is_empty(), request.size.as_deref(), request.background.as_deref())?;
     input.insert(0, json!({"type":"text","text":prompt}));
     // turn/start 的回复可能与早到的通知交错，必须先发请求再统一读，不能丢弃结果条目。
     s.seq += 1;
     let start_id = s.seq;
-    s.write(
-        json!({"id":start_id,"method":"turn/start","params":{"threadId":thread,"input":input}}),
-    )?;
+    let wire=json!({"id":start_id,"method":"turn/start","params":{"threadId":thread,"input":input}});
+    if let Some(j)=&mut original { j.dispatch(&thread,&wire)?; }
+    if s.cancelled.load(Ordering::SeqCst){return Err("已取消；原任务提交意图保留，禁止自动重发".into());}
+    s.write(wire)?;
     event(if request.operation.as_deref()==Some("edit"){"Codex 正在编辑图片，可随时停止。\n无需保持 Codex 桌面窗口开启。"}else{"Codex 正在生成图片，可随时停止。\n无需保持 Codex 桌面窗口开启。"});
     let mut images = Vec::new();
     let mut failure = None;
+    // start回复前的通知只暂存；收到本次原turn凭证后才允许图片、结束通知参与返回与落盘。
+    let mut early = std::collections::VecDeque::new();
+    let mut verified = std::collections::VecDeque::new();
+    let mut early_bytes = 0usize;
     loop {
-        let next = s.next();
+        let next = if let Some(v)=verified.pop_front(){Ok(v)}else{s.next()};
         if next.is_err() {
             if !images.is_empty() && !s.cancelled.load(Ordering::SeqCst) {break;}
             if let Some((tid, turn)) = &s.active {
@@ -417,6 +526,19 @@ fn generate(
         {
             continue;
         }
+        let result_notification=v["method"]=="item/completed"||v["method"]=="turn/completed";
+        if let Some(j)=&original {
+            if result_notification {
+                if let Some(turn)=j.record.turn_id.as_deref(){
+                    let notified=if v["method"]=="item/completed"{v["params"]["turnId"].as_str()}else{v["params"]["turn"]["id"].as_str()};
+                    if v["params"]["threadId"]!=thread||notified!=Some(turn){continue;}
+                }else{
+                    early_bytes=early_bytes.saturating_add(v.to_string().len());
+                    if early.len()>=64||early_bytes>64*1024*1024{return Err("原turn凭证前通知超过上限；原提交保留待核对，不自动重投".into());}
+                    early.push_back(v);continue;
+                }
+            }
+        }
         let turn_id = if v["id"] == start_id {
             v["result"]["turn"]["id"].as_str()
         } else if v["method"] == "turn/started" {
@@ -424,12 +546,17 @@ fn generate(
         } else {
             None
         };
-        if let Some(id) = turn_id {
+        if let Some(id) = turn_id.filter(|_|original.is_none()||v["id"]==start_id) {
             s.active = Some((thread.clone(), id.into()));
+            // 只把本次start响应当原turn凭证，不能借早到/外来通知猜原任务。
+            if v["id"]==start_id { if let Some(j)=&mut original {j.provider(id)?;verified.append(&mut early);} }
         }
         if v["method"] == "item/completed" {
             let i = &v["params"]["item"];
             if i["type"] == "imageGeneration" {
+                if let Some(j)=&mut original {
+                    if j.record.turn_id.as_deref().is_some_and(|id|v["params"]["turnId"]==id) && v["params"]["threadId"]==thread {j.image(i)?;}
+                }
                 if let Some(raw) = i["result"].as_str().filter(|x| !x.is_empty()) {
                     let b = decode_image(raw)?;
                     let hash = fingerprint(&b)?;
@@ -446,6 +573,7 @@ fn generate(
         }
         if v["method"] == "turn/completed" {
             let turn = &v["params"]["turn"];
+            if let Some(j)=&mut original {if j.record.turn_id.as_deref().is_some_and(|id|turn["id"]==id) && v["params"]["threadId"]==thread {j.complete(turn["status"].as_str().unwrap_or("unknown"))?;}}
             if turn["status"] != "completed" && images.is_empty() {
                 return Err(format!(
                     "Codex 生成未完成：{}",
@@ -496,6 +624,18 @@ mod tests {
         assert_eq!(text_delta_start(&[h(1), h(2)], &[h(1), h(9), h(3)]), 1);
         assert_eq!(text_delta_start(&[h(1), h(2)], &[h(8), h(3)]), 0);
         assert_eq!(text_delta_start(&[h(1), h(2)], &[h(1), h(2), h(1)]), 2);
+    }
+    #[test]
+    #[ignore = "使用 MOMO_CODEX_FAKE_EXE 验证后台请求不会保存新对话"]
+    fn fake_background_vision_is_ephemeral() {
+        let exe=std::env::var("MOMO_CODEX_FAKE_EXE").unwrap();
+        let run=|id:Option<&str>,mode:&str| {
+            let request=serde_json::from_value(json!({"mode":mode,"conversationId":id,"messages":[{"role":"user","text":"识别场景"}]})).unwrap();
+            run_text(&std::env::temp_dir(),&exe,request,Arc::new(AtomicBool::new(false)), |_| {}).unwrap()
+        };
+        assert!(run(None,"chat")["text"].as_str().unwrap().starts_with("ephemeral:"),"无对话身份的识图请求应为临时会话");
+        assert!(run(Some("visible-qa-chat"),"chat")["text"].as_str().unwrap().starts_with("persistent:"),"用户连续对话仍须保存");
+        assert!(run(None,"task")["text"].as_str().unwrap().starts_with("persistent:"),"文件任务保留记录");
     }
     #[test]
     #[ignore = "消耗少量会员额度；真实验证同一会话记忆，不复制首轮正文"]
@@ -556,6 +696,34 @@ mod tests {
         assert!(!valid_id("../../auth.json"));
     }
     #[test]
+    #[ignore = "使用当前会员视觉通道验证场景/关键词结构；显式指定隔离目录"]
+    fn real_scene_keyword_regions() {
+        let dir=PathBuf::from(std::env::var("MOMO_SCENE_VISION_QA_DIR").expect("指定场景验收目录"));
+        let input:Value=serde_json::from_str(&std::fs::read_to_string(dir.join("request.json")).unwrap()).unwrap();
+        let image_name=input["image"].as_str().unwrap_or("portrait.jpg");
+        let mime=if image_name.ends_with(".png"){"image/png"}else{"image/jpeg"};
+        let image=format!("data:{mime};base64,{}",STANDARD.encode(std::fs::read(dir.join(image_name)).unwrap()));
+        let response=run_text(&dir,"",TextRequest{conversation_id:None,mode:"chat".into(),workspace:None,
+            system:Some(input["system"].as_str().unwrap().into()),messages:vec![TextMessage{role:"user".into(),
+            text:input["prompt"].as_str().unwrap().into(),images:vec![image]}]},Arc::new(AtomicBool::new(false)), |_| {}).unwrap();
+        std::fs::write(dir.join("vision-response.json"),serde_json::to_vec_pretty(&json!({"text":response["text"],"threadId":response["threadId"],"ephemeral":true,"channel":"codex-chat","desktopUiTested":false})).unwrap()).unwrap();
+        assert!(!response["text"].as_str().unwrap().is_empty());
+        println!("实际视觉桥接返回已保存，仍需解析与像素分割验收");
+    }
+    #[test]
+    #[ignore = "一次真实会员改图验收；显式指定 MOMO_SCENE_VISION_QA_DIR"]
+    fn real_scene_image_return() {
+        let dir=PathBuf::from(std::env::var("MOMO_SCENE_VISION_QA_DIR").expect("指定隔离验收目录"));
+        let bytes=std::fs::read(dir.join("background.png")).unwrap();
+        let result=generate(&dir,"",ImageRequest{operation:Some("edit".into()),prompt:"只把前景咖啡桌的上表面改成浅绿色，保留原图其余全部内容、构图、沙发、器物和光照。".into(),refs:vec![format!("data:image/png;base64,{}",STANDARD.encode(&bytes))],size:None,background:None,new_conversation:true,recovery_scope:None},Arc::new(AtomicBool::new(false)),|s|println!("{s}")).unwrap();
+        let outputs=result["images"].as_array().expect("应返回图片数组");assert_eq!(outputs.len(),1);
+        let output=decode_image(outputs[0].as_str().unwrap()).unwrap();
+        assert_ne!(fingerprint(&bytes).unwrap(),fingerprint(&output).unwrap(),"不能把输入图当作生成结果");
+        let image=image::load_from_memory(&output).unwrap();assert!(image.width()>256&&image.height()>256);
+        std::fs::write(dir.join("returned-image.png"),output).unwrap();
+        std::fs::write(dir.join("image-receipt.json"),serde_json::to_vec_pretty(&json!({"images":outputs.len(),"width":image.width(),"height":image.height(),"threadId":result["threadId"],"channel":"codex-image","desktopUiTested":false})).unwrap()).unwrap();
+    }
+    #[test]
     fn status_omits_account_and_reset_ids() {
         let r = rate_snapshot(
             json!({"accountId":"private","rateLimitResetCredits":{"credits":[{"id":"secret"}]},"rateLimits":{"primary":{"usedPercent":25}}}),
@@ -577,7 +745,7 @@ mod tests {
             PathBuf::from(std::env::var("MOMO_CODEX_ACCEPTANCE_DIR").expect("须指定隔离验收目录"));
         std::fs::create_dir_all(&dir).unwrap();
         let input = std::fs::read(dir.join("image.png")).expect("先放入验收参考图");
-        let first=generate(&dir,"",ImageRequest{operation:Some("edit".into()),prompt:"保留参考图的红圆、蓝方块、绿星星，清理颜色噪点，做成完全纯色的平面图。不得改变形状。".into(),refs:vec![format!("data:image/png;base64,{}",STANDARD.encode(input))],size:Some("1024x1024".into()),background:None,new_conversation:true},Arc::new(AtomicBool::new(false)),|s|println!("{s}")).unwrap();
+        let first=generate(&dir,"",ImageRequest{operation:Some("edit".into()),prompt:"保留参考图的红圆、蓝方块、绿星星，清理颜色噪点，做成完全纯色的平面图。不得改变形状。".into(),refs:vec![format!("data:image/png;base64,{}",STANDARD.encode(input))],size:Some("1024x1024".into()),background:None,new_conversation:true,recovery_scope:None},Arc::new(AtomicBool::new(false)),|s|println!("{s}")).unwrap();
         let src = first["images"][0].as_str().unwrap();
         std::fs::write(dir.join("bridge-first.png"), decode_image(src).unwrap()).unwrap();
         let second = generate(
@@ -592,6 +760,7 @@ mod tests {
                 background: None,
                 operation: Some("edit".into()),
                 new_conversation: false,
+                recovery_scope: None,
             },
             Arc::new(AtomicBool::new(false)),
             |s| println!("{s}"),
@@ -615,24 +784,38 @@ pub async fn codex_bridge_generate(
     request: ImageRequest,
     on_event: Channel<BridgeEvent>,
 ) -> R<Value> {
-    let flag = tasks()
-        .lock()
-        .unwrap()
-        .entry(task_id.clone())
-        .or_insert_with(|| Arc::new(AtomicBool::new(false)))
-        .clone();
+    let flag = {let mut active=tasks().lock().map_err(|_|"Codex任务锁不可用")?;if active.contains_key(&task_id){return Err("原Codex任务仍在本机运行，禁止重复调用".into())}let flag=Arc::new(AtomicBool::new(false));active.insert(task_id.clone(),flag.clone());flag};
     let id = task_id.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
-        generate(&root(&app)?, &executable, request, flag, |stage| {
+        let dir=root(&app)?;
+        let original=recovery::Journal::create(&dir,&task_id,&executable,&request)?;
+        generate_tracked(&dir, &executable, request, flag, |stage| {
             let _ = on_event.send(BridgeEvent {
                 stage: stage.into(),
             });
-        })
+        },Some(original))
     })
     .await
     .map_err(|e| e.to_string());
     tasks().lock().unwrap().remove(&id);
     result?
+}
+
+#[tauri::command]
+pub async fn codex_original_tasks(app:tauri::AppHandle)->R<Value>{
+    tauri::async_runtime::spawn_blocking(move||recovery::list(&root(&app)?)).await.map_err(|e|e.to_string())?
+}
+#[tauri::command]
+pub async fn codex_recover_original(app:tauri::AppHandle,task_id:String,request_sha256:String,query:bool,recovery_task_id:Option<String>)->R<Value>{
+    let owner = recovery_task_id.map(|id| RecoveryQueryOwner::register(id, &task_id)).transpose()?;
+    // owner 必须随阻塞查询存活；异步调用方结束不能提前回收仍在读取的查询。
+    tauri::async_runtime::spawn_blocking(move|| {
+        let flag = owner.as_ref().map(|o| o.flag.clone()).unwrap_or_else(|| Arc::new(AtomicBool::new(false)));
+        if flag.load(Ordering::SeqCst) { return Err("已取消 Codex 恢复查询，未开始读取".into()); }
+        let result = recovery::recover(&root(&app)?,&task_id,&request_sha256,query,flag);
+        drop(owner);
+        result
+    }).await.map_err(|e|e.to_string())?
 }
 
 #[derive(Deserialize)]
@@ -727,7 +910,11 @@ fn run_text(dir: &Path, exe: &str, request: TextRequest, flag: Arc<AtomicBool>, 
     let method = if let Some(thread) = &session.thread {
         params["threadId"] = json!(thread);
         "thread/resume"
-    } else { "thread/start" };
+    } else {
+        // 后台识图/提示词优化没有对话身份，使用官方临时会话，不保存为桌面任务。
+        params["ephemeral"] = json!(!task && request.conversation_id.is_none());
+        "thread/start"
+    };
     // 恢复失败直接报告，不悄悄新建、重发或消耗第二次额度。
     let started = server.call(method, params)?;
     let thread = started["thread"]["id"].as_str().ok_or("Codex 未返回会话编号")?.to_owned();

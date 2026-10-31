@@ -1,11 +1,11 @@
 /**
  * 球面方位编辑器（LibLib 式大球） — 打光（光源）与多角度（机位）节点共用
  *  中央大圆内嵌上游参考图（= 主体所在的「星球」），太阳/相机图标在球面轨道上环绕；
- *  轨迹球交互：按住任意处拖动即可 360° 环绕，垂直拖动调俯仰；绕到背面时图标缩小变淡。
+ *  轨迹球交互：从当前角度连续拖动，Shift 精调；点击在当前半球定位，可切换前后半球。
  *  light 模式额外做「打光实时预演」：光色从光源方向晕染到画面上、亮度压暗/提亮、逆光或轮廓光时亮边。
  *  camera 模式额外做「取景预演」：景别驱动画面推拉（特写放大 / 远景缩小）+ 视线锥。
  */
-import { useId, useRef } from "react";
+import { useId, useRef, useState } from "react";
 import { useThumb } from "./Thumb";
 
 const R = 96; // 球面轨道半径
@@ -48,7 +48,8 @@ export function SpherePad({
   onChange: (az: number, el: number) => void;
 }) {
   const ref = useRef<SVGSVGElement>(null);
-  const drag = useRef<{ az: number; el: number; x: number; y: number; sign: 1 | -1 } | null>(null);
+  const drag = useRef<{ pointerId: number; az: number; el: number; x: number; y: number; moved: boolean; marker: boolean; fine: boolean } | null>(null);
+  const [dragging, setDragging] = useState(false);
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
   const thumb = useThumb(image);
 
@@ -69,47 +70,58 @@ export function SpherePad({
   const showRim = mode === "light" && (rim || !front);
   const zoom = mode === "camera" ? (SHOT_SCALE[shot ?? 2] ?? 1) : 1;
 
-  /* 交互（点击落点 + 快速环绕）：
-     按下：指针位置直接映射到球面（前半球反投影），标记即刻落到指到的地方——粗调一步到位、精准跟手；
-     拖动：以落点为基准做增量环绕，横向满幅 540°（约三分之一幅即绕到背面），纵向调俯仰。
-     方向锁定在按下时的半球，松手重按即按新半球生效；双击复位正面。 */
+  // 按下不改角度，区分拖动和点击，避免抓住已有标记时跳回前面。
+  const limitEl = mode === "camera" ? 60 : 85;
+  const wrap = (v: number) => ((v + 180) % 360 + 360) % 360 - 180;
+  const oppositeAz = Math.round(Math.abs(az) === 90 ? az + Math.sign(az) : az >= 0 ? 180 - az : -180 - az);
   const toVb = (e: React.PointerEvent<SVGSVGElement>) => {
     const b = ref.current!.getBoundingClientRect();
     return { x: ((e.clientX - b.left) / b.width) * 240 - 120, y: ((e.clientY - b.top) / b.height) * 240 - 120 };
   };
   const onDown = (e: React.PointerEvent<SVGSVGElement>) => {
-    if (e.button !== 0) return;
+    e.stopPropagation();
+    if (e.button !== 0 || drag.current) return;
+    e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
-    const p = toVb(e);
-    // 球面反投影：俯仰由高度决定，方位由横向占比决定（球外点击按方向钳到赤道圈上）
-    const len = Math.hypot(p.x, p.y) || 1;
-    const k = Math.min(1, len / R);
-    const px = (p.x / len) * k * R;
-    const py = (p.y / len) * k * R;
-    const el = Math.max(-85, Math.min(85, -Math.asin(Math.max(-1, Math.min(1, py / R))) / RAD));
-    const cosE = Math.cos(el * RAD) || 1e-6;
-    const az = Math.asin(Math.max(-1, Math.min(1, px / R / cosE))) / RAD;
-    drag.current = { az, el, x: e.clientX, y: e.clientY, sign: 1 };
-    onChange(Math.round(az), Math.round(el));
+    drag.current = { pointerId: e.pointerId, az, el, x: e.clientX, y: e.clientY, moved: false, marker: !!(e.target as Element).closest(".sp-mark"), fine: e.shiftKey };
+    setDragging(true);
   };
   const onMove = (e: React.PointerEvent<SVGSVGElement>) => {
     const d = drag.current;
     const b = ref.current?.getBoundingClientRect();
-    if (!d || !b?.width) return;
-    let naz = d.az + d.sign * ((e.clientX - d.x) / b.width) * 540;
-    naz = ((naz + 540) % 360) - 180;
-    const nel = Math.max(-85, Math.min(85, d.el - ((e.clientY - d.y) / b.height) * 300));
+    if (!d || d.pointerId !== e.pointerId || !b?.width) return;
+    e.stopPropagation();
+    const dx = e.clientX - d.x, dy = e.clientY - d.y;
+    if (!d.moved && Math.hypot(dx, dy) < 3) return;
+    d.moved = true;
+    const speed = d.fine ? 0.25 : 1;
+    const naz = wrap(d.az + (dx / b.width) * 300 * speed);
+    const nel = Math.max(-limitEl, Math.min(limitEl, d.el - (dy / b.height) * 180 * speed));
     onChange(Math.round(naz), Math.round(nel));
   };
-  const onUp = () => {
+  const onUp = (e: React.PointerEvent<SVGSVGElement>) => {
+    const d = drag.current;
+    if (!d || d.pointerId !== e.pointerId) return;
+    e.stopPropagation();
     drag.current = null;
+    setDragging(false);
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+    if (e.type !== "pointerup" || d.moved || d.marker) return;
+    const p = toVb(e), length = Math.hypot(p.x, p.y) || 1;
+    const k = Math.min(1, R / length);
+    const nextEl = Math.max(-limitEl, Math.min(limitEl, -Math.asin(Math.max(-1, Math.min(1, p.y * k / R))) / RAD));
+    const nearAz = Math.asin(Math.max(-1, Math.min(1, p.x * k / R / (Math.cos(nextEl * RAD) || 1e-6)))) / RAD;
+    const nextAz = Math.cos(d.az * RAD) >= 0 ? nearAz : nearAz >= 0 ? 180 - nearAz : -180 - nearAz;
+    onChange(Math.round(nextAz), Math.round(nextEl));
   };
 
   const mark = (
-    <g transform={`translate(${x},${y}) scale(${front ? 1 : 0.68})`} className={`sp-mark ${mode} ${front ? "" : "back"}`}>
+    <g transform={`translate(${x},${y}) scale(${front ? 1 : 0.9})`} className={`sp-mark ${mode} ${front ? "" : "back"}`}>
       <title>
         {`${mode === "light" ? "光源" : "机位"} · 水平 ${az}° / 垂直 ${el}°${front ? "" : "（背面）"} —— 按住拖动可 360° 环绕`}
       </title>
+      <circle r={17} className="sp-hit" />
+      {!front ? <circle r={14} className="sp-back-ring" /> : null}
       {mode === "light" ? (
         <>
           {front ? <circle r={17} fill={`url(#spHalo${uid})`} /> : null}
@@ -137,16 +149,22 @@ export function SpherePad({
   );
 
   return (
+    <div className="sphere-control nodrag nopan nokey" data-node-interactive>
+    <div className="sp-status"><span>{mode === "light" ? "光源方位" : "相机机位"}</span><b className={`sp-side${front ? "" : " back"}`} aria-live="polite">{front ? "前面" : mode === "light" ? "背面 · 逆光" : "背面 · 拍摄背影"}</b></div>
     <svg
       ref={ref}
       className={`sphere-pad nodrag nopan ${dimmed ? "dim" : ""}`}
       viewBox="-120 -120 240 240"
-      style={{ cursor: drag.current ? "grabbing" : "grab", touchAction: "none" }}
+      style={{ cursor: dragging ? "grabbing" : "grab", touchAction: "none" }}
+      aria-label={mode === "light" ? "拖动调整光源方位" : "拖动调整相机机位"}
+      data-dragging={dragging || undefined}
       onPointerDown={onDown}
       onPointerMove={onMove}
       onPointerUp={onUp}
-      onPointerLeave={onUp}
-      onDoubleClick={() => onChange(0, 0)}
+      onPointerCancel={onUp}
+      onLostPointerCapture={onUp}
+      onMouseDown={(e) => e.stopPropagation()}
+      onDoubleClick={(e) => { e.stopPropagation(); onChange(0, 0); }}
     >
       <defs>
         <clipPath id={`spClip${uid}`}>
@@ -180,9 +198,8 @@ export function SpherePad({
       <ellipse rx={R * 0.32} ry={R} className="sp-grid" />
       <circle r={(R + CORE) / 2} className="sp-grid soft" />
 
-      {/* 背面： tether 虚线 + 图标画在画面之下（「绕到了后面」） */}
+      {/* 背面使用虚线；标记始终置顶，避免被参考图完全遮住。 */}
       {!front ? <line x1={x} y1={y} x2={tx} y2={ty} className="sp-tether back" /> : null}
-      {!front ? mark : null}
 
       {/* 中央画面（主体星球） */}
       <g clipPath={`url(#spClip${uid})`}>
@@ -213,7 +230,9 @@ export function SpherePad({
           className="sp-cone"
         />
       ) : null}
-      {front ? mark : null}
+      {mark}
     </svg>
+    <div className="sp-hemispheres"><button type="button" className={`chip${front ? " on" : ""}`} onClick={() => !front && onChange(oppositeAz, el)}>前面</button><button type="button" className={`chip${front ? "" : " on"}`} onClick={() => front && onChange(oppositeAz, el)}>背面</button><span>拖动环绕 · 按住 Shift 精调</span></div>
+    </div>
   );
 }

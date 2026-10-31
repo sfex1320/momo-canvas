@@ -19,10 +19,11 @@ import {
   dependencyWarnings,
   replaceDependencyWarnings,
 } from "./classify.ts";
-import { normRel, matchRenames } from "./identity.ts";
+import { normRel, matchRenames, userdataWorkflowRelCandidates } from "./identity.ts";
 import { applyParamPatches, detectPatchConflicts, injectStableNodeIds, patchesFromValues, readWidgetValue, isLinked } from "./writeBack.ts";
 import { diffUiWorkflows, diffSummary } from "./workflowDiff.ts";
 import { widgetLayoutOf } from "./widgetLayout.ts";
+import { readUnderDeadline } from "./deadlineRead.ts";
 
 let failed = 0;
 const eq = (name: string, got: unknown, want: unknown) => {
@@ -253,6 +254,81 @@ const mkUi = () => ({
   eq("子图循环不会无限递归", dependencyWarnings({ nodes: [{ id: 1, type: "loop" }], definitions: { subgraphs: [{ id: "loop", nodes: [{ id: 2, type: "loop" }] }] } }, oi), []);
   eq("刷新移除旧依赖警告且保留转换警告", replaceDependencyWarnings(["SYNC_MISSING_NODE: 旧误报", "疑似缺失模型：旧模型", "嵌套子图未展开"], []), ["嵌套子图未展开"]);
   eq("刷新保留真实缺失并去重", replaceDependencyWarnings(["其他警告"], ["真实缺失", "真实缺失"]), ["其他警告", "真实缺失"]);
+}
+
+/* ---------------- 「在 ComfyUI 打开」：源文件 → 工作流库 userdata 相对路径候选 ---------------- */
+{
+  eq("标准 user/default/workflows 布局", userdataWorkflowRelCandidates("G:/ciomfyui AI/ComfyUI-aki-v3/user/default/workflows/热气球.json", "热气球.json"), ["workflows/热气球.json"]);
+  eq("反斜杠 + 嵌套中文目录", userdataWorkflowRelCandidates("G:\\ComfyUI\\user\\default\\workflows\\我的收藏\\测试 工作流.json", "我的收藏\\测试 工作流.json"), ["workflows/我的收藏/测试 工作流.json"]);
+  eq("来源根是 user 目录（relativePath 自带 workflows/ 前缀）", userdataWorkflowRelCandidates("G:/ComfyUI/user/default/workflows/x.json", "workflows/x.json"), ["workflows/x.json"]);
+  eq("库内再嵌 workflows 目录：离文件最近的布局优先（同名假候选留给实读验证淘汰）", userdataWorkflowRelCandidates("G:/c/user/default/workflows/workflows/f.json", "workflows/f.json"), ["workflows/workflows/f.json", "workflows/f.json"]);
+  eq("自定义 user 目录（不在 user/ 命名下）仍有 relPath 兜底候选", userdataWorkflowRelCandidates("D:/mydata/default/workflows/f.json", "f.json"), ["workflows/f.json"]);
+  eq("普通目录来源也给候选（由 /userdata 实读验证淘汰同名假文件）", userdataWorkflowRelCandidates("D:/素材库/工作流/flow.json", "flow.json"), ["workflows/flow.json"]);
+  eq("relPath 越界段不产生候选", userdataWorkflowRelCandidates("D:/a/user/b/workflows/f.json", "../escape.json"), ["workflows/f.json"]);
+  eq("多用户目录取离文件最近的", userdataWorkflowRelCandidates("G:/c/user/a/workflows/x/user/b/workflows/f.json", "f.json"), ["workflows/f.json", "workflows/x/user/b/workflows/f.json"]);
+  // 定向 URL 的线上契约：searchParams 对值整体编码（斜杠→%2F、中文→百分号），桥端 searchParams.get 自动解码
+  const u = new URL("http://127.0.0.1:8909/");
+  u.searchParams.set("momoWorkflow", "workflows/我的收藏/热气球.json");
+  eq("定向 URL 整体编码", u.search, "?momoWorkflow=workflows%2F%E6%88%91%E7%9A%84%E6%94%B6%E8%97%8F%2F%E7%83%AD%E6%B0%94%E7%90%83.json");
+  eq("桥端按整体编码读 userdata（与 engine 校验同构）", `/userdata/${encodeURIComponent("workflows/我的收藏/热气球.json")}`, "/userdata/workflows%2F%E6%88%91%E7%9A%84%E6%94%B6%E8%97%8F%2F%E7%83%AD%E6%B0%94%E7%90%83.json");
+}
+
+/* ---------------- 「在 ComfyUI 打开」读取总时限（deadlineRead.ts） ---------------- */
+// 真实场景：本机 ComfyUI /userdata 静态响应 200 + Content-Length 已到、正文流停住，
+// xfetch 的 timeoutMs 只护响应头，r.text() 原本会无限等待。这里用永不 close 的流模拟，不依赖真实 ComfyUI。
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+{
+  // 200 后正文挂起：响应头正常返回，正文写一半就停
+  let seenSignal: AbortSignal | null = null;
+  const hangAfterHeaders = (_url: string, init?: RequestInit) =>
+    new Promise<Response>((resolve) => {
+      seenSignal = init?.signal ?? null;
+      resolve(new Response(
+        new ReadableStream({
+          start(c) {
+            c.enqueue(new TextEncoder().encode("MOMO_BOUND_"));
+            // 不 close 不 error：r.text() 永不 resolve
+          },
+        }),
+        { status: 200, headers: { "content-type": "text/javascript", "content-length": "4096" } },
+      ));
+    });
+  const t0 = Date.now();
+  let err: unknown = null;
+  const outcome = await Promise.race([
+    readUnderDeadline(hangAfterHeaders, "http://127.0.0.1:8188/extensions/momo_sync_bridge/momo_bridge.js", 150, (r) => r.text()).then(
+      () => "done",
+      (e) => { err = e; return "rejected"; },
+    ),
+    sleep(4000).then(() => "hung"), // 兜底：若仍无限等待，测试自身不挂死而判失败
+  ]);
+  ok("正文挂起：总时限内 reject（不再无限等待）", outcome === "rejected");
+  ok("正文挂起：错误为中文「超时」且不含取消/abort 字样", err instanceof Error && err.message.includes("超时") && !/取消|abort/i.test(err.message));
+  ok("正文挂起：在时限附近返回（≤2 秒）", Date.now() - t0 < 2000);
+  ok("正文挂起：signal 已传给底层请求并触发 abort（尽量中止）", seenSignal?.aborted === true);
+}
+{
+  // 响应头都不到（连接挂起）：总时限同样兜底
+  const hangForever = (_url: string, _init?: RequestInit) => new Promise<Response>(() => {});
+  let err: unknown = null;
+  await readUnderDeadline(hangForever, "http://127.0.0.1:8188/userdata/workflows%2Fa.json", 120, (r) => r.text()).then(
+    () => { ok("响应头挂起：不应成功", false); },
+    (e) => { err = e; },
+  );
+  ok("响应头挂起：总时限内 reject 且为超时错误", err instanceof Error && err.message.includes("超时"));
+}
+{
+  // 正常读取不受影响；读取错误原样透传（不误转超时）
+  const fine = async (_url: string, _init?: RequestInit) => new Response("MOMO_BOUND_OPEN_V2", { status: 200 });
+  const text = await readUnderDeadline(fine, "http://127.0.0.1:8188/extensions/momo_sync_bridge/momo_bridge.js", 2000, (r) => r.text());
+  eq("正常读取：完整返回", text, "MOMO_BOUND_OPEN_V2");
+  const boom = new Error("连接被重置");
+  let passed: unknown = null;
+  await readUnderDeadline(fine, "http://127.0.0.1:8188/extensions/momo_sync_bridge/momo_bridge.js", 2000, async () => { throw boom; }).then(
+    () => {},
+    (e) => { passed = e; },
+  );
+  ok("非超时错误原样透传（不误转超时）", passed === boom);
 }
 
 /* ---------------- 汇总 ---------------- */

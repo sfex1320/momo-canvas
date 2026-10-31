@@ -1,4 +1,5 @@
 import {PLANAR_SHEET_RULES} from "../planarSheetPrompt";
+import POSTER_REBUILD_RULES from '../../../skills/poster-reconstruction/SKILL.md?raw';
 import {H3_AUTHOR_RULES} from "../studio/h3AuthoringCore";
 /**
  * Skill Store — 安装 / 更新 / 启停 / 收藏 / 独立持久化
@@ -10,6 +11,7 @@ import { loadJSON, saveJSON } from "../persist";
 import { uid } from "../utils";
 import type { MomoSkill } from "../skillTypes";
 import {mergeSkillCatalog} from "../skillCatalog";
+import { agentRuntimeSkillSeeds } from "../agentRuntime/skillSeeds";
 
 type PersistShape = { skills: MomoSkill[]; deletedBuiltinIds?: string[]; schemaVersion: 1 | 2 };
 
@@ -34,6 +36,8 @@ let initOnce: Promise<void> | null = null;
 function builtinSkills(): MomoSkill[] {
   const now = Date.now();
   return [
+    ...agentRuntimeSkillSeeds(),
+    {id:'builtin-poster-reconstruction',name:'海报可编辑重建',version:'1.0.0',source:'builtin',kind:'workflow',description:'仅在可编辑海报入口规划图层，保留已校对文案和产品 Logo。',contexts:['poster.layout'],phase:'analyze',output:'poster-plan',instructions:POSTER_REBUILD_RULES,variables:[],enabled:true,createdAt:now,updatedAt:now},
     {id:"builtin-planar-sheet",name:"立体转平面矢量",version:"1.0.0",source:"builtin",kind:"workflow",description:"整张立体效果图重建为平面部件总稿，再转 SVG、原图拆件与模糊件重绘。",contexts:["prompt.image","studio.image","agent.image"],phase:"authoring",purpose:"compile-image-prompt",output:"text",instructions:PLANAR_SHEET_RULES,variables:[],enabled:true,createdAt:now,updatedAt:now},
     {id:"builtin-h3-bilingual-author",name:"H3 中文排版与英文执行",version:"1.0.0",source:"builtin",kind:"workflow",description:"中文文案按 H3 模式排版，翻译英文描述，保留原语对白、可见文字与参考编号。",contexts:["prompt.video","director.segment","agent.video"],phase:"authoring",purpose:"compile-video-prompt",output:"text",instructions:H3_AUTHOR_RULES,variables:[],enabled:true,createdAt:now,updatedAt:now},
     {

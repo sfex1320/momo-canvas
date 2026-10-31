@@ -8,6 +8,7 @@ import type { Edge } from "@xyflow/react";
 import { externalizeToMap, hydrateFromMap } from "./blobStore";
 import type { AppNode, BoardTemplate, CustomProtocol, ModelRole, MomoflowPayload, MomoflowRequires, NodeKind, TemplateEdge, TemplateNode } from "./types";
 import { uid } from "./utils";
+import { inlineVectorMedia } from "./vectorRebuild/media";
 
 /** 模板数据清洗。keepMedia=false（存量模板/仅结构导出）丢运行结果与大图；true（含素材导出）保留 */
 export function cleanData(kind: NodeKind, data: Record<string, unknown>, keepMedia = false): Record<string, unknown> {
@@ -17,8 +18,10 @@ export function cleanData(kind: NodeKind, data: Record<string, unknown>, keepMed
   delete d.progress;
   delete d.progressPct;
   delete d.ignored;
-  if ("picked" in d) d.picked = 0;
+  if ("picked" in d && (!keepMedia || !d.vectorRebuild)) d.picked = 0;
   if (!keepMedia) {
+    delete d.vectorRebuild;
+    delete d.vectorRebuildHistory;
     if ("results" in d) d.results = Array.isArray(d.results) ? [] : {};
     delete d.result;
     delete d.resultUrl;
@@ -121,14 +124,14 @@ export async function buildPayload(
   const requires = await extractRequires(tpl);
   if (!withMedia) return { app: "momo-canvas", type: "boardflow", version: 2, template: tpl, requires };
   const assets = new Map<string, string>();
-  const externalized = await externalizeToMap(tpl, assets);
+  const externalized = await externalizeToMap(await inlineVectorMedia(tpl), assets);
   return { app: "momo-canvas", type: "boardflow", version: 2, template: externalized, assets: Object.fromEntries(assets), requires };
 }
 
 /** 预估含素材导出的体积（字节）——给 UI 的「含素材/仅结构」开关参考 */
 export async function estimateMediaBytes(nodes: AppNode[]): Promise<number> {
   const assets = new Map<string, string>();
-  await externalizeToMap({ nodes }, assets);
+  await externalizeToMap(await inlineVectorMedia({ nodes }), assets);
   let sum = 0;
   for (const v of assets.values()) sum += v.length;
   return sum;
@@ -144,6 +147,6 @@ export async function wrapTemplatePayload(tpl: BoardTemplate, withMedia: boolean
   const requires = await extractRequires(tpl);
   if (!withMedia) return { app: "momo-canvas", type: "boardflow", version: 2, template: tpl, requires };
   const assets = new Map<string, string>();
-  const externalized = await externalizeToMap(tpl, assets);
+  const externalized = await externalizeToMap(await inlineVectorMedia(tpl), assets);
   return { app: "momo-canvas", type: "boardflow", version: 2, template: externalized, assets: Object.fromEntries(assets), requires };
 }

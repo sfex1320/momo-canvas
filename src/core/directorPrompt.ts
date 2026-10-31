@@ -12,6 +12,7 @@
  *  - 编译后的实际请求提示词（Take 快照里存的）
  *  - 生成时的配方、工作流指纹、参数和素材顺序快照（Take 快照里存的）
  */
+import {resolveShotBiblePins} from './agentRuntime/shotBiblePins';
 import type {
   DirectorCharacter,
   DirectorProject,
@@ -279,6 +280,7 @@ export function appearingCharacters(
   project: DirectorProject,
   segment: DirectorSegment,
 ): DirectorCharacter[] {
+  const pinned=resolveShotBiblePins(project,segment); if(pinned)return pinned.characters;
   const all = project.characters ?? [];
   if (segment.characterIds) return all.filter(c => segment.characterIds!.includes(c.id));
   if (!all.length) return [];
@@ -300,13 +302,14 @@ export function appearingCharacters(
 export function segmentShotContexts(project: DirectorProject, segment: DirectorSegment): ShotContext[] {
   const scene = project.scenes.find((s) => s.id === segment.sceneId);
   if (!scene) return [];
+  const pinned=resolveShotBiblePins(project,segment);
   const chars = appearingCharacters(project, segment);
   return segment.shots.map((shot) => ({
     segment,
     shot,
-    scene,
+    scene: pinned ? {...scene,location:pinned.definitions.filter(d=>d.kind==='scene').map(d=>d.description).join('；')} : scene,
     characters: chars,
-    ruleSet: project.ruleSet,
+    ruleSet: pinned ? {...project.ruleSet,name:project.ruleSet?.name??'本镜明确资料',positive:{style:pinned.style},negative:project.ruleSet?.negative??{},generation:project.ruleSet?.generation??{}} : project.ruleSet,
   }));
 }
 
@@ -324,6 +327,8 @@ export type PromptSourcePart = {
  * 项目风格 / 角色连续性 / 片段镜头 / 用户修改 / Skill / 负向规则 / 参考编号。
  */
 export function promptSourceMap(project: DirectorProject, segment: DirectorSegment, finalText: string): PromptSourcePart[] {
+  const pinned=resolveShotBiblePins(project,segment);
+  if(pinned)return [{key:'shot-bible',label:'本镜明确资料版本（非全局active）',text:pinned.text},...pinned.pins.receipts.map(r=>({key:r.selection.entityId,label:r.selection.versionId,text:`来源 ${r.version.source.runId}/${r.version.source.attemptId}；审核 ${r.reviewId}`}))];
   const parts: PromptSourcePart[] = [];
   const gStyle = project.ruleSet?.positive.style?.trim();
   if (gStyle) parts.push({ key: "style", label: "项目风格", text: gStyle });

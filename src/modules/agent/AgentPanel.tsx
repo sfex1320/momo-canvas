@@ -5,8 +5,11 @@
  *   Agent：描述需求，AI 内部搜索/抉择/出图出片，结果一键发到画布。
  * 面板停靠在画布右侧，聊天与画布操作互不遮挡；支持把图片（作参考图）、视频（落画布）、文字直接拖入。
  */
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { CodexConsole } from "./CodexConsole";
+import { CanvasPlanCards } from "./CanvasPlanCards";
+import { AgentRunFeed } from "./AgentRunFeed";
+import { VoiceDraftReview } from "./VoiceDraftReview";
 import { useAgent } from "../../core/stores/agentStore";
 import { generationRefs } from "../../core/agentTurn";
 import { canvasReferenceImages } from "../../core/nodeImages";
@@ -17,13 +20,9 @@ import { stopAssistant, answerAgentQuestion, canvasCenterPos, genImageOnCanvas, 
 import { assetToDataUrl, assetUrl } from "../../core/services/assetFiles";
 import { videoDuration } from "../../core/videoEdit";
 import { errMsg, fileToDataUrl } from "../../core/utils";
-import { chatCaps } from "../../core/modelMeta";
-import { canUseMiniMaxSearch } from "../../core/services/webSearch";
-import { resolveModelCard } from "../../core/stores/settingsStore";
 import { startVoiceCall, stopVoiceCall, subscribeVoice, voiceInputOnce, voiceState, type VoiceState } from "../../core/voiceChat";
 import { getNativeDragAsset } from "../assets/dragState";
 import { importVideoFile } from "../canvas/nodes/VideoNode";
-import { ModelPicker } from "../../ui/ModelPicker";
 import { Thumb } from "../../ui/Thumb";
 import { ContextMenu, type CmItem } from "../canvas/ContextMenu";
 import {
@@ -33,6 +32,7 @@ import {
   IcClose,
   IcCopy,
   IcGlobe,
+  IcGear,
   IcImage,
   IcLoading,
   IcMic,
@@ -60,6 +60,7 @@ const VOICE_PHASE_TEXT: Record<VoiceState["phase"], string> = {
   idle: "已挂断",
   listening: "在听，请说…",
   recognizing: "识别中…",
+  polishing: "纠错整理中…",
   thinking: "助手思考中…",
   speaking: "助手在说（开口即可打断）",
 };
@@ -226,7 +227,6 @@ function ChatAssistantMsg({ m }: { m: AgentMsg }) {
 }
 
 function AgentAssistantMsg({ m }: { m: AgentMsg }) {
-  const [custom, setCustom] = useState("");
   const pendingQ = m.question && !m.question.answer ? m.question : null;
   return (
     <div className="ag-msg assistant">
@@ -254,20 +254,6 @@ function AgentAssistantMsg({ m }: { m: AgentMsg }) {
                   </button>
                 ))}
               </div>
-              <div className="ag-q-custom">
-                <input
-                  className="input"
-                  placeholder="或者输入你自己的想法…"
-                  value={custom}
-                  onChange={(e) => setCustom(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && custom.trim()) answerAgentQuestion(m.id, custom.trim());
-                  }}
-                />
-                <button className="btn sm primary" disabled={!custom.trim()} onClick={() => answerAgentQuestion(m.id, custom.trim())}>
-                  确定
-                </button>
-              </div>
             </>
           ) : (
             <div className="ag-q-answer">
@@ -292,24 +278,20 @@ function AgentAssistantMsg({ m }: { m: AgentMsg }) {
 export function AgentPanel() {
   const [codexOpen, setCodexOpen] = useState(false);
   const messages = useAgent((s) => s.messages);
+  const linkedRuns = new Map<string, string>();
+  for (const message of messages) {
+    const runId = (message as AgentMsg & { agentRunId?: string }).agentRunId;
+    if (message.role === "assistant" && runId) linkedRuns.set(runId, message.id);
+  }
+  const messageRuns = new Map([...linkedRuns].map(([runId, messageId]) => [messageId, runId]));
   const draft = useAgent((s) => s.draft);
   const attachments = useAgent((s) => s.attachments);
   const referenceMode = useAgent(s => s.referenceMode);
   const inheritedRefs = generationRefs([...messages, { role: "user", images: [] }]);
   const running = useAgent((s) => s.running);
-  const modelId = useAgent((s) => s.modelId);
-  const imageModelId = useAgent((s) => s.imageModelId);
-  const videoModelId = useAgent((s) => s.videoModelId);
-  const webSearchOn = useAgent((s) => s.webSearch);
-  const thinkingOn = useAgent((s) => s.thinkingOn);
-  const toggleThinking = useAgent((s) => s.toggleThinking);
   const setDraft = useAgent((s) => s.setDraft);
   const addAttachments = useAgent((s) => s.addAttachments);
   const removeAttachment = useAgent((s) => s.removeAttachment);
-  const setModelId = useAgent((s) => s.setModelId);
-  const setImageModelId = useAgent((s) => s.setImageModelId);
-  const setVideoModelId = useAgent((s) => s.setVideoModelId);
-  const toggleWebSearch = useAgent((s) => s.toggleWebSearch);
   const clear = useAgent((s) => s.clear);
   const awaiting = useAgent((s) => !!s.resolver);
   const listRef = useRef<HTMLDivElement>(null);
@@ -355,7 +337,7 @@ export function AgentPanel() {
     const nodeIds = e.dataTransfer.getData("momo/node-id").split(",").filter(Boolean);
     if (nodeIds.length) {
       const nodes = useBoard.getState().nodes;
-      addAttachments(canvasReferenceImages(nodes, nodes.filter(n => nodeIds.includes(n.id))));
+      addAttachments(canvasReferenceImages(nodes, nodes.filter(n => nodeIds.includes(n.id)), useBoard.getState().edges));
       return;
     }
     // 多选拖拽负载取第一张（创作助手按单图理解）
@@ -394,20 +376,8 @@ export function AgentPanel() {
     }
   };
 
-  const send = () => void sendAgentMessage();
+  const send = () => { if (voice.mode === "dictation" && voice.phase !== "idle") stopVoiceCall(); void sendAgentMessage(); };
   const suggestions = AGENT_SUGGESTIONS;
-  let searchTitle = "联网：需要时搜索资料，关闭后仅使用已有知识";
-  let capsNote: string | undefined;
-  try {
-    const card = resolveModelCard("chat", modelId);
-    const caps = chatCaps(card);
-    capsNote = caps.note;
-    if (canUseMiniMaxSearch(card)) searchTitle = `联网搜索：使用「${card.name} · ${card.model}」的 MiniMax Coding Plan 搜索`;
-    else if (caps.builtinSearch) searchTitle = `联网搜索：优先用「${card.name} · ${card.model}」自带的联网搜索，失败自动降级为内置搜索`;
-    else searchTitle = "联网：当前模型没有自带联网，Agent 仍会用内置搜索接口查资料";
-  } catch {
-    /* 未配置对话模型时按默认提示 */
-  }
 
   return (
     <div
@@ -426,25 +396,12 @@ export function AgentPanel() {
         <IcSparkles size={18} />
         <b>创作助手</b>
         <span style={{ flex: 1 }} />
-        <button className={`icon-btn ${webSearchOn ? "on" : ""}`} title={searchTitle} onClick={toggleWebSearch}>
-          <IcGlobe size={16} />
-        </button>
-        <button
-          className={`icon-btn ${thinkingOn ? "on" : ""}`}
-          title={
-            thinkingOn
-              ? "思考模式：已开启。点一下关闭——Ollama / 本地 GGUF 等支持思考的模型将跳过思考直接回答（仅创作助手生效，画布其他节点不受影响）"
-              : "思考模式：已关闭。点一下开启——模型会先输出思考过程再回答（仅创作助手生效）"
-          }
-          onClick={toggleThinking}
-        >
-          <IcBrain size={16} />
-        </button>
+        <button className="icon-btn" title="创作助手设置" aria-label="创作助手设置" onClick={() => useUi.getState().openSettings("agent")}><IcGear size={17} /></button>
         <button
           className={`icon-btn ${inCall ? "on" : ""}`}
           title={
             inCall
-              ? "挂断语音通话"
+              ? voice.mode === "dictation" ? "取消本次听写" : "挂断语音通话"
               : "语音通话：像打电话一样说话，说完自动识别并交给助手，回复会朗读出来（需在设置里配好「语音识别」模型）"
           }
           onClick={() => (inCall ? stopVoiceCall() : void startVoiceCall())}
@@ -460,24 +417,6 @@ export function AgentPanel() {
           <IcTrash size={17} />
         </button>
       </div>
-      <div className="ag-models">
-        <span className="ag-mslot" title={`对话模型（对话/生图规划使用）${capsNote ? ` · 能力：${capsNote}` : ""}`}>
-          <IcBrain size={13} />
-          <small>对话</small>
-          <ModelPicker role="chat" value={modelId} onChange={setModelId} />
-        </span>
-        <span className="ag-mslot" title="绘画模型：Agent 出图、聊天「在画布生图」都用它">
-          <IcImage size={13} />
-          <small>绘画</small>
-          <ModelPicker role="image" value={imageModelId} onChange={setImageModelId} />
-        </span>
-        <span className="ag-mslot" title="视频模型：Agent 出片用">
-          <IcVideo size={13} />
-          <small>视频</small>
-          <ModelPicker role="video" value={videoModelId} onChange={setVideoModelId} />
-        </span>
-      </div>
-
       <div className="ag-msgs" ref={listRef}>
         {messages.length === 0 ? (
           <div className="ag-welcome">
@@ -493,7 +432,7 @@ export function AgentPanel() {
             </div>
           </div>
         ) : (
-          messages.map((m) =>
+          messages.map((m) => <Fragment key={m.id}>{
             m.role === "user" ? (
               <div key={m.id} className="ag-msg user">
                 {m.images?.length ? (
@@ -505,17 +444,22 @@ export function AgentPanel() {
                 ) : null}
                 {m.text ? <div className="ag-bubble">{m.text}</div> : null}
               </div>
-            ) : // 按消息产生时的模式渲染（不看当前面板模式），切标签不会让轨迹/待答问题/结果消失
+            ) : // 按消息产生时的模式渲染，保留原轨迹、问题、结果与编辑入口。
             (m.kind ?? "agent") === "chat" && !m.steps?.length && !m.question && !m.results?.length ? (
               <ChatAssistantMsg key={m.id} m={m} />
             ) : (
               <AgentAssistantMsg key={m.id} m={m} />
-            ),
+            )}
+            {messageRuns.has(m.id) ? <AgentRunFeed runId={messageRuns.get(m.id)} /> : null}
+            </Fragment>,
           )
         )}
+        <AgentRunFeed excludeRunIds={[...linkedRuns.keys()]} />
+        <CanvasPlanCards />
       </div>
 
-      {inCall ? <VoiceCallOverlay v={voice} onHangup={stopVoiceCall} /> : null}
+      {inCall && voice.mode === "call" ? <VoiceCallOverlay v={voice} onHangup={stopVoiceCall} /> : null}
+      <VoiceDraftReview />
 
       <div className="ag-input-wrap">
         {!running && !attachments.length && inheritedRefs.length > 0 ? <div className="ag-reference-plan">
@@ -542,7 +486,7 @@ export function AgentPanel() {
             <button
               className="icon-btn"
               disabled={inCall || running}
-              title="语音输入：说一句话自动转成文字填进输入框（说完停顿即结束录音）"
+              title="长段听写：点击结束后自动转简体并纠错整理，原文可恢复"
               onClick={() => void voiceInputOnce()}
             >
               <IcMic size={17} />

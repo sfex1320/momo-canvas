@@ -1,975 +1,129 @@
-import { ComfyLaunchButton } from "../../ui/ComfyLaunchButton";
-import {discoverComfyBridge,useComfyRuntime} from "../../core/comfyRuntime";
-/**
- * Comfy 工作流同步中心（插件规格 v1.0 · §6）
- *  - 顶部入口按钮的状态点用 syncHealthOf 计算（灰/绿/蓝/黄/红）
- *  - 全屏层 z-index 460（高于导演台 450；版本历史子浮层 465）
- *  - 普通同步成功不打扰：只在列表与状态点刷新；失败/冲突/离线走事件记录（规格 §6.5）
- */
-import { useEffect, useMemo, useState } from "react";
-import type { ComfySyncSource, ComfySyncedWorkflow } from "../../core/types";
+/** 源目录只读浏览；运行缓存随文件变化，定制修改在独立模板进行。 */
+import { useEffect, useMemo, useState, useRef, type ReactNode } from "react";
+import type { ComfySyncedWorkflow } from "../../core/types";
 import { useComfySync } from "../../core/stores/comfySyncStore";
+import { useComfy, useComfyTemplates } from "../../core/stores/comfyStore";
+import { useBoard } from "../../core/stores/boardStore";
 import { useUi, toast } from "../../core/stores/uiStore";
 import { useSettings } from "../../core/stores/settingsStore";
 import { isTauri, errMsg } from "../../core/utils";
-import {
-  addSource,
-  detectWorkflowDirs,
-  removeSource,
-  rescanSourceNow,
-  resumeSource,
-  pauseSource,
-  updateSource,
-  trackWorkflows,
-  untrackWorkflow,
-  setWorkflowPolicy,
-  enableBidirectional,
-  resolveConflict,
-  writeFullWorkflowSource,
-  diffSourceVsLocal,
-  diffRevisionVsCurrent,
-  installBridge,
-  bridgeInstalledInComfy,
-  openInComfy,
-  reassociateWorkflow,
-  bindWorkflowToTemplate,
-  type DiffView,
-  togglePinRevision,
-  restoreRevision,
-  listWorkflowRevisions,
-  keepLocalCopy,
-} from "../../core/comfySync/engine";
-import { useComfyTemplates } from "../../core/stores/comfyStore";
-import { PopSelect } from "../../ui/PopSelect";
-import { Switch } from "../../ui/kit";
-import {
-  IcCheck,
-  IcClose,
-  IcDiff,
-  IcEdit,
-  IcFilter,
-  IcFlow,
-  IcFolder,
-  IcGear,
-  IcGlobe,
-  IcHistory,
-  IcLink,
-  IcLoading,
-  IcPause,
-  IcPlay,
-  IcPlus,
-  IcRefresh,
-  IcSearch,
-  IcStar,
-  IcTrash,
-  IcUpload,
-} from "../../ui/icons";
-import "./comfySync.css";
-
+import { loadJSON, saveJSON } from "../../core/persist";
+import { addSource, detectWorkflowDirs, removeSource, rescanSourceNow, resumeSource, pauseSource, updateSource, trackWorkflows, importWorkflowTemplate, importWorkflowRevision, openInComfy, listWorkflowRevisions, togglePinRevision, diffRevisionVsCurrent, type DiffView, startEngine, installBridge, bridgeInstalledInComfy } from "../../core/comfySync/engine";
+import { isCatalogWorkflow, matchesWorkflow, workflowFolder, workflowFolderKey } from "../../core/comfySync/catalog";
 import { syncHealthOf } from "../../core/comfySync/health";
+import { ComfyLaunchButton } from "../../ui/ComfyLaunchButton";
+import { PopLayer, PopSelect } from "../../ui/PopSelect";
+import { Switch } from "../../ui/kit";
+import { IcClose, IcDiff, IcEdit, IcFlow, IcFolder, IcGear, IcGlobe, IcHistory, IcLoading, IcPause, IcPlay, IcPlus, IcRefresh, IcSearch, IcStar, IcTrash, IcRows } from "../../ui/icons";
+import "./comfySync.css";
 export { syncHealthOf } from "../../core/comfySync/health";
-
-const STATUS_META: Record<ComfySyncedWorkflow["status"], { label: string; cls: string }> = {
-  untracked: { label: "新发现", cls: "dim" },
-  pending_import: { label: "待入库", cls: "dim" },
-  syncing: { label: "同步中", cls: "info" },
-  synced: { label: "已同步", cls: "ok" },
-  source_changed: { label: "源有改动", cls: "info" },
-  invalid: { label: "文件无效", cls: "err" },
-  source_offline: { label: "来源离线", cls: "warn" },
-  source_deleted: { label: "源已删除", cls: "warn" },
-  detached: { label: "本地副本", cls: "dim" },
-  paused: { label: "已暂停", cls: "dim" },
-  derive_failed: { label: "待派生", cls: "warn" },
-};
-
-const SOURCE_STATUS: Record<ComfySyncSource["status"], { label: string; cls: string }> = {
-  online: { label: "目录可读取", cls: "ok" },
-  offline: { label: "目录离线", cls: "warn" },
-  permission_denied: { label: "无权限", cls: "err" },
-  scanning: { label: "扫描中", cls: "info" },
-};
-
-const KIND_LABEL: Record<ComfySyncSource["kind"], string> = {
-  local: "本机",
-  removable: "移动盘",
-  mapped_drive: "映射盘",
-  unc: "网络共享",
-};
-
-function fmtAgo(ts?: number): string {
-  if (!ts) return "—";
-  const d = Date.now() - ts;
-  if (d < 60_000) return "刚刚";
-  if (d < 3600_000) return `${Math.floor(d / 60_000)} 分钟前`;
-  if (d < 86400_000) return `${Math.floor(d / 3600_000)} 小时前`;
-  return new Date(ts).toLocaleDateString();
-}
-
+const STATUS: Record<ComfySyncedWorkflow["status"], string> = { untracked:"待同步", pending_import:"同步中", syncing:"同步中", synced:"可使用", source_changed:"待更新", invalid:"文件无效", source_offline:"来源离线", source_deleted:"源已删除", detached:"本地副本", paused:"已暂停", derive_failed:"待转换" };
 export function SyncCenter() {
-  const open = useUi((s) => s.comfySyncOpen);
-  const setOpen = useUi((s) => s.setComfySyncOpen);
-  if (!open) return null;
-  return <SyncCenterBody onClose={() => setOpen(false)} />;
+  const open = useUi(s => s.comfySyncOpen);
+  return open ? <SyncCenterBody onClose={() => useUi.getState().setComfySyncOpen(false)} /> : null;
 }
-
-function SyncCenterBody({ onClose }: { onClose: () => void }) {
-  const bridgeDir = useComfyRuntime(s=>s.bridgeDir);
-  const host = useSettings(s=>s.settings.comfy.host);
-  const sources = useComfySync((s) => s.sources);
-  const workflows = useComfySync((s) => s.workflows);
-  const events = useComfySync((s) => s.events);
-  const running = useComfySync((s) => s.running);
-  const [adding, setAdding] = useState<null | { candidates: string[]; picked: string; name: string }>(null);
-  const [historyFor, setHistoryFor] = useState<ComfySyncedWorkflow | null>(null);
-
-  // 打开同步中心时引擎没在跑（HMR 重建 / 开关刚打开）就拉起来——同步中心自己就是恢复入口
-  useEffect(() => {
-    if (!running && isTauri && useSettings.getState().settings.comfy.syncV2Enabled !== false) {
-      void import("../../core/comfySync/engine").then((m) => m.startEngine());
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const [query, setQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
-  const [sourceFilter, setSourceFilter] = useState("all");
-  const [policyFilter, setPolicyFilter] = useState("all");
-  const [checked, setChecked] = useState<Set<string>>(new Set());
-  const [editSrc, setEditSrc] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [diffView, setDiffView] = useState<DiffView | null>(null);
-  const [bindFor, setBindFor] = useState<ComfySyncedWorkflow | null>(null);
-  const [bridgeChecked, setBridgeChecked] = useState<"unknown" | "installed" | "missing">("unknown");
-  // ⚠️ zustand v5 selector 禁止返回 filter/map 的新数组——快照不稳定会触发
-  // useSyncExternalStore 无限重渲染（Maximum update depth → 整树卸载白屏）。
-  // 先订阅原数组，再 useMemo 派生。
-  const conflicts = useComfySync((s) => s.conflicts);
-  const openConflicts = useMemo(() => conflicts.filter((c) => c.status === "open"), [conflicts]);
+export function SyncCenterBody({ onClose }: { onClose: () => void }) {
+  const { sources, workflows, events, running } = useComfySync();
   const templates = useComfyTemplates();
-
-  useEffect(()=>{void discoverComfyBridge(sources.map(s=>s.rootPath)).catch(()=>{});},[sources]);
-  // 打开时顺带探测同步桥是否已装进 ComfyUI（用于按钮文案）
-  useEffect(() => {
-    if (!isTauri) return;
-    void bridgeInstalledInComfy().then((ok) => setBridgeChecked(ok ? "installed" : "missing"));
-  }, [host]);
-
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return workflows.filter((w) => {
-      if (statusFilter !== "all" && w.status !== statusFilter) return false;
-      if (sourceFilter !== "all" && w.sourceId !== sourceFilter) return false;
-      if (policyFilter !== "all" && w.policy !== policyFilter) return false;
-      if (q && !w.displayName.toLowerCase().includes(q) && !w.relativePath.toLowerCase().includes(q)) return false;
-      return true;
-    });
-  }, [workflows, query, statusFilter, sourceFilter, policyFilter]);
-
-  const untrackedIds = useMemo(() => filtered.filter((w) => w.status === "untracked").map((w) => w.workflowId), [filtered]);
-  const allChecked = untrackedIds.length > 0 && untrackedIds.every((id) => checked.has(id));
-
-  const toggleAll = () => {
-    setChecked(allChecked ? new Set() : new Set(untrackedIds));
-  };
-  const toggleOne = (id: string) => {
-    setChecked((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
-
-  const startAdd = async () => {
-    try {
-      const { open } = await import("@tauri-apps/plugin-dialog");
-      const picked = await open({
-        directory: true,
-        title: "选择 ComfyUI 根目录或 workflows 目录（只需要选这一次）",
-      });
-      if (!picked || typeof picked !== "string") return;
-      const dirs = await detectWorkflowDirs(picked);
-      const candidates = dirs.length ? dirs : [picked];
-      setAdding({ candidates, picked: candidates[0], name: "" });
-    } catch (e) {
-      toast(`选择目录失败：${errMsg(e)}`, "err");
-    }
-  };
-
-  const confirmAdd = async () => {
-    if (!adding) return;
-    setBusy(true);
-    try {
-      await addSource({ rootPath: adding.picked, name: adding.name.trim() || undefined });
-      setAdding(null);
-    } catch (e) {
-      toast(`添加来源失败：${errMsg(e)}`, "err");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  if (!isTauri) {
-    return (
-      <div className="cfs-mask" onClick={onClose}>
-        <div className="cfs-panel" onClick={(e) => e.stopPropagation()}>
-          <header className="cfs-head">
-            <h2>
-              <IcFlow size={18} /> Comfy 工作流同步
-            </h2>
-            <button className="icon-btn" title="关闭" onClick={onClose}>
-              <IcClose size={18} />
-            </button>
-          </header>
-          <div className="cfs-empty">工作流同步需要桌面应用（浏览器预览模式下不可用）。</div>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="cfs-mask" onClick={onClose}>
-      <div className="cfs-panel" onClick={(e) => e.stopPropagation()}>
-        <header className="cfs-head">
-          <h2>
-            <IcFlow size={18} /> Comfy 工作流同步
-            <span className={`cfs-dot cfs-dot-${syncHealthOf(sources, workflows, running)}`} title={running ? "同步服务运行中" : "同步服务未运行"} />
-          </h2>
-          <div className="cfs-head-acts">
-            <ComfyLaunchButton/><button className="btn sm" onClick={()=>{onClose();useUi.getState().openSettings("comfy");}}><IcGear size={15}/>ComfyUI 设置</button>
-            {openConflicts.length ? (
-              <span className="cfs-conflict-pill" title={`有 ${openConflicts.length} 个写回冲突待处理（双方都改了同一参数），见下方冲突区`}>
-                ⚠ {openConflicts.length} 个写回冲突
-              </span>
-            ) : null}
-            <button
-              className="btn sm"
-              disabled={busy}
-              title={
-                bridgeChecked === "installed"
-                  ? "同步桥已装进 ComfyUI：保存工作流即时同步（不等复扫）、可一键在 ComfyUI 中打开工作流"
-                  : "一键安装 ComfyUI 同步桥扩展：保存即时同步 + 在 ComfyUI 中打开指定工作流（装完需重启 ComfyUI）"
-              }
-              onClick={async () => {
-                setBusy(true);
-                try {
-                  if(bridgeDir && bridgeChecked!=="installed"){const {exists}=await import("@tauri-apps/plugin-fs");if(await exists(`${bridgeDir}/js/momo_bridge.js`)){const enabled=await bridgeInstalledInComfy();setBridgeChecked(enabled?"installed":"unknown");toast(enabled?"同步桥已启用":"同步桥文件已安装，启动或重启 ComfyUI 后生效，无需重复安装","info");return;}}
-                  const dir = await installBridge();
-                  toast(`同步桥已安装到 ${dir}——重启 ComfyUI 后生效`, "ok");
-                  setBridgeChecked("unknown"); // 已安装状态另行持久化，离线不当作未安装
-                } catch (e) {
-                  if (errMsg(e) !== "已取消") toast(`安装失败：${errMsg(e)}`, "err");
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            >
-              <IcGlobe size={15} /> {bridgeChecked === "installed" ? "同步桥已启用" : bridgeDir ? "同步桥已安装 · 检查/修复" : "安装同步桥（仅首次）"}
-            </button>
-            <button className="btn sm" onClick={() => void startAdd()}>
-              <IcPlus size={15} /> 添加来源
-            </button>
-            <button
-              className="btn sm"
-              disabled={busy || !sources.length}
-              onClick={async () => {
-                setBusy(true);
-                try {
-                  for (const s of sources.filter((x) => x.enabled)) await rescanSourceNow(s.id);
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            >
-              {busy ? <IcLoading size={15} /> : <IcRefresh size={15} />} 立即扫描
-            </button>
-            <button className="icon-btn" title="关闭" onClick={onClose}>
-              <IcClose size={18} />
-            </button>
-          </div>
-        </header>
-
-        {!running ? (
-          <div className="cfs-empty">
-            同步服务未运行——到 设置 → ComfyUI 打开「工作流无感同步」开关后，这里会自动恢复监听；已同步的数据不受影响。
-          </div>
-        ) : !sources.length ? (
-          <div className="cfs-empty">
-            还没有配置来源。点「添加来源」选择 ComfyUI 的工作流目录（通常在 ComfyUI 目录下的
-            <code>user\default\workflows</code>），之后在 ComfyUI 里新建、保存、改名工作流，MOMO 都会自动跟上，不再需要导出 API JSON。
-          </div>
-        ) : null}
-
-        {/* 写回冲突（规格 FR-015）：双方都改了同一参数，绝不静默覆盖 */}
-        {openConflicts.length ? (
-          <section className="cfs-conflicts">
-            <b>⚠ 写回冲突（{openConflicts.length}）</b>
-            {openConflicts.map((c) => {
-              const cw = workflows.find((w) => w.workflowId === c.workflowId);
-              return (
-                <div key={c.id} className="cfs-conflict-card">
-                  <div className="cfs-conflict-head">
-                    <b>{cw?.displayName ?? c.workflowId}</b>
-                    <span className="cfs-hint">{new Date(c.createdAt).toLocaleString()} · 基线版本 #{c.baseRevision}</span>
-                  </div>
-                  {c.fields.map((f) => (
-                    <div key={f.key} className="cfs-conflict-field">
-                      <span className="cfs-fname">{f.label ?? f.key}</span>
-                      <span className="cfs-fval src" title="ComfyUI 源文件里的当前值">
-                        ComfyUI：{JSON.stringify(f.sourceValue)}
-                      </span>
-                      <span className="cfs-fval momo" title="你在 MOMO 里改的值">
-                        MOMO：{JSON.stringify(f.momoValue)}
-                      </span>
-                    </div>
-                  ))}
-                  <div className="cfs-conflict-acts">
-                    <button className="btn sm" title="放弃 MOMO 的改动，以 ComfyUI 源文件为准重新同步" onClick={() => void resolveConflict(c.id, "source")}>
-                      使用 ComfyUI 版本
-                    </button>
-                    <button className="btn sm primary" title="把 MOMO 的值强制写回源文件（覆盖 ComfyUI 侧的改动）" onClick={() => void resolveConflict(c.id, "momo")}>
-                      使用 MOMO 值
-                    </button>
-                    <button className="btn sm" title="把「基线 + MOMO 改动」另存为新 JSON 文件，源文件不动" onClick={() => void resolveConflict(c.id, "exported")}>
-                      另存为新文件
-                    </button>
-                    <button className="btn sm" title="保留冲突记录，稍后处理" onClick={() => void resolveConflict(c.id, "later")}>
-                      稍后处理
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </section>
-        ) : null}
-
-        {/* 来源卡列表（规格 §6.2） */}
-        {sources.length ? (
-          <section className="cfs-sources">
-            {sources.map((s) => {
-              const editing = editSrc === s.id;
-              return (
-                <div key={s.id} className={`cfs-source ${editing ? "editing" : ""}`}>
-                  <div className="cfs-source-main">
-                    <span className={`cfs-badge ${SOURCE_STATUS[s.status].cls}`}>
-                      <i /> {SOURCE_STATUS[s.status].label}
-                    </span>
-                    <b className="cfs-source-name">{s.name}</b>
-                    <span className="cfs-ktag">{KIND_LABEL[s.kind]}</span>
-                    <span className="cfs-path" title={s.rootPath}>
-                      {s.rootPath}
-                    </span>
-                    <span className="cfs-hint">上次扫描 {fmtAgo(s.lastScanAt)}</span>
-                    <span className="cfs-acts">
-                      <button className="icon-btn" title="立即扫描此来源" onClick={() => void rescanSourceNow(s.id)}>
-                        <IcRefresh size={16} />
-                      </button>
-                      {s.enabled ? (
-                        <button className="icon-btn" title="暂停（停监听，数据保留）" onClick={() => void pauseSource(s.id)}>
-                          <IcPause size={16} />
-                        </button>
-                      ) : (
-                        <button className="icon-btn" title="恢复同步" onClick={() => void resumeSource(s.id)}>
-                          <IcPlay size={16} />
-                        </button>
-                      )}
-                      <button className="icon-btn" title="来源设置" onClick={() => setEditSrc(editing ? null : s.id)}>
-                        <IcGear size={16} />
-                      </button>
-                      <button
-                        className="icon-btn danger"
-                        title="删除来源（已同步的工作流保留为本地副本，画布不受影响）"
-                        onClick={() => {
-                          if (confirm(`删除来源「${s.name}」？已同步的工作流会保留为 MOMO 本地副本，不会丢数据。`)) void removeSource(s.id);
-                        }}
-                      >
-                        <IcTrash size={16} />
-                      </button>
-                    </span>
-                  </div>
-                  {editing ? (
-                    <div className="cfs-source-edit">
-                      <label>
-                        名称
-                        <input
-                          className="input sm"
-                          value={s.name}
-                          onChange={(e) => void updateSource(s.id, { name: e.target.value })}
-                        />
-                      </label>
-                      <label className="cfs-switch">
-                        <Switch on={s.enabled} onChange={(v) => void (v ? resumeSource(s.id) : pauseSource(s.id))} />
-                        启用同步
-                      </label>
-                      <label className="cfs-switch">
-                        <Switch
-                          on={s.includeSubdirectories}
-                          onChange={(v) => void updateSource(s.id, { includeSubdirectories: v })}
-                        />
-                        包含子目录
-                      </label>
-                      <label className="cfs-switch">
-                        <Switch
-                          on={s.autoTrackNewWorkflows}
-                          onChange={(v) => void updateSource(s.id, { autoTrackNewWorkflows: v })}
-                        />
-                        自动同步新增工作流
-                      </label>
-                      <label className="cfs-switch">
-                        <Switch
-                          on={s.allowWriteBack}
-                          onChange={(v) => void updateSource(s.id, { allowWriteBack: v })}
-                        />
-                        允许写回源文件
-                      </label>
-                      <label>
-                        新工作流默认模式
-                        <PopSelect
-                          className="cfs-policy"
-                          value={s.defaultPolicy}
-                          triggerIcon
-                          title="该来源新增工作流的默认同步模式"
-                          options={[
-                            { value: "comfy_master", label: "Comfy 主控", desc: "只读同步，绝不写回", icon: <IcFlow size={14} /> },
-                            { value: "manual", label: "手动", desc: "源变化只标记", icon: <IcPause size={14} /> },
-                          ]}
-                          onChange={(v) => void updateSource(s.id, { defaultPolicy: v as ComfySyncSource["defaultPolicy"] })}
-                        />
-                      </label>
-                      <label className="cfs-ignore-row">
-                        忽略规则
-                        <textarea
-                          className="textarea sm cfs-ignore-input"
-                          rows={2}
-                          value={s.ignorePatterns.join("\n")}
-                          onChange={(e) =>
-                            void updateSource(s.id, {
-                              ignorePatterns: e.target.value.split(/\r?\n/).map((x) => x.trim()).filter(Boolean),
-                            })
-                          }
-                        />
-                      </label>
-                      <p className="cfs-hint">
-                        首次扫描只会列出候选，勾选后才入库；「自动同步新增」只对之后新建的工作流生效。忽略规则每行一条
-                        （*.tmp 后缀 / backup 目录 / **​/任意层级），下次扫描生效。「允许写回」只是来源级授权——每个工作流还要单独开启「双向」才会真的写。
-                      </p>
-                    </div>
-                  ) : null}
-                </div>
-              );
-            })}
-          </section>
-        ) : null}
-
-        {/* 工作流表 */}
-        <section className="cfs-list">
-          <div className="cfs-list-bar">
-            <label className="cfs-checkall">
-              <input type="checkbox" checked={allChecked} onChange={toggleAll} />
-              全选新发现（{untrackedIds.length}）
-            </label>
-            <button
-              className="btn sm primary"
-              disabled={!checked.size}
-              onClick={async () => {
-                // 勾选集同时服务「同步新发现」与「批量暂停」；这里只同步 untracked 的
-                const ids = filtered.filter((w) => w.status === "untracked" && checked.has(w.workflowId)).map((w) => w.workflowId);
-                setChecked(new Set());
-                await trackWorkflows(ids);
-              }}
-            >
-              <IcCheck size={15} /> 同步所选（{checked.size}）
-            </button>
-            <button
-              className="btn sm"
-              disabled={!checked.size}
-              title="批量暂停：所选工作流改为「手动」模式（源变化只标记不自动更新，可随时恢复）"
-              onClick={async () => {
-                for (const id of checked) await setWorkflowPolicy(id, "manual");
-                toast(`已把 ${checked.size} 套工作流改为手动模式`, "info");
-                setChecked(new Set());
-              }}
-            >
-              <IcPause size={14} /> 批量暂停（{checked.size}）
-            </button>
-            <span className="spacer" />
-            <div className="cfs-search">
-              <IcSearch size={15} />
-              <input className="input sm" placeholder="搜索工作流…" value={query} onChange={(e) => setQuery(e.target.value)} />
-            </div>
-            <PopSelect
-              value={policyFilter}
-              triggerIcon
-              title="按同步模式过滤"
-              options={[
-                { value: "all", label: "全部模式", icon: <IcFlow size={15} /> },
-                { value: "comfy_master", label: "Comfy 主控", icon: <IcFlow size={15} /> },
-                { value: "bidirectional", label: "双向", icon: <IcLink size={15} /> },
-                { value: "manual", label: "手动", icon: <IcPause size={15} /> },
-              ]}
-              onChange={(v) => setPolicyFilter(v)}
-            />
-            <PopSelect
-              value={sourceFilter}
-              triggerIcon
-              options={[
-                { value: "all", label: "全部来源", icon: <IcFlow size={15} /> },
-                ...sources.map((s) => ({ value: s.id, label: s.name, icon: <IcFolder size={15} /> })),
-              ]}
-              onChange={(v) => setSourceFilter(v)}
-            />
-            <PopSelect
-              value={statusFilter}
-              triggerIcon
-              options={[
-                { value: "all", label: "全部状态", icon: <IcFlow size={15} /> },
-                ...Object.entries(STATUS_META).map(([k, m]) => ({ value: k, label: m.label, icon: <IcFilter size={15} /> })),
-              ]}
-              onChange={(v) => setStatusFilter(v)}
-            />
-          </div>
-
-          <div className="cfs-rows">
-            {filtered.length ? (
-              filtered.map((w) => {
-                const meta = STATUS_META[w.status];
-                const src = sources.find((s) => s.id === w.sourceId);
-                return (
-                  <div key={w.workflowId} className="cfs-row" data-status={w.status}>
-                    <input
-                      type="checkbox"
-                      disabled={w.status === "syncing" || w.status === "detached"}
-                      checked={checked.has(w.workflowId)}
-                      onChange={() => toggleOne(w.workflowId)}
-                    />
-                    <div className="cfs-row-main">
-                      <b title={w.absolutePath}>{w.displayName}</b>
-                      <span className="cfs-hint" title={w.relativePath}>
-                        {src ? src.name : "本地副本"} · {w.relativePath}
-                      </span>
-                      {w.warnings.length ? (
-                        <span className="cfs-warn" title={w.warnings.join("\n")}>
-                          ⚠ {w.warnings[0]}
-                        </span>
-                      ) : null}
-                    </div>
-                    <span className="cfs-cell">{w.format === "api_only" ? "API-only" : "完整工作流"}</span>
-                    <span className="cfs-cell">
-                      {(() => {
-                        // 模式切换（规格 §8）：Comfy 主控 / 双向（写回需确认）/ 手动
-                        return (
-                          <PopSelect
-                            className="cfs-policy"
-                            value={w.policy}
-                            triggerIcon
-                            title="同步模式"
-                            options={[
-                              { value: "comfy_master", label: "Comfy 主控", desc: "源文件自动同步进 MOMO，绝不写回", icon: <IcFlow size={14} /> },
-                              {
-                                value: "bidirectional",
-                                label: "双向",
-                                desc: w.format === "api_only" ? "API-only 文件没有画布布局，不能写回" : "MOMO 里保存参数会写回源文件",
-                                icon: <IcLink size={14} />,
-                                disabled: w.format === "api_only",
-                              },
-                              { value: "manual", label: "手动", desc: "源变化只标记，不自动更新", icon: <IcPause size={14} /> },
-                            ]}
-                            onChange={(v) => {
-                              if (v === w.policy) return;
-                              if (v === "bidirectional") {
-                                if (
-                                  confirm(
-                                    `为「${w.displayName}」开启双向同步？\n\n开启后：你在 MOMO 模板里保存的参数改动会写回 ComfyUI 源文件（原子替换，双向冲突时会先征求你的选择，绝不静默覆盖）。\n不想 MOMO 碰源文件就保持「Comfy 主控」。`,
-                                  )
-                                )
-                                  void enableBidirectional(w.workflowId);
-                                return;
-                              }
-                              void setWorkflowPolicy(w.workflowId, v as ComfySyncedWorkflow["policy"]);
-                            }}
-                          />
-                        );
-                      })()}
-                    </span>
-                    <span className={`cfs-badge ${meta.cls}`}>
-                      {w.status === "syncing" ? <IcLoading size={12} /> : <i />}
-                      {meta.label}
-                    </span>
-                    <span className="cfs-cell" title={`文件修改：${w.sourceModifiedAt ? new Date(w.sourceModifiedAt).toLocaleString() : "—"}\n上次同步：${w.syncedAt ? new Date(w.syncedAt).toLocaleString() : "—"}`}>
-                      {fmtAgo(w.syncedAt)}
-                    </span>
-                    <span className="cfs-acts">
-                      {w.status === "source_changed" || w.policy === "manual" ? (
-                        <button
-                          className="icon-btn"
-                          title="立即同步"
-                          onClick={() => void trackWorkflows([w.workflowId])}
-                        >
-                          <IcUpload size={16} />
-                        </button>
-                      ) : null}
-                      <button
-                        className="icon-btn"
-                        title="在 ComfyUI 中打开（需已装同步桥并启动 ComfyUI；未装时仅打开 ComfyUI 首页）"
-                        onClick={() => void openInComfy(w.workflowId).catch((e) => toast(errMsg(e), "err"))}
-                      >
-                        <IcGlobe size={16} />
-                      </button>
-                      {w.templateId && templates.some((t) => t.id === w.templateId) ? (
-                        <button
-                          className="icon-btn"
-                          title="配置模板：暴露哪些参数/图片入口、哪个节点作输出（打开模板编辑器）"
-                          onClick={() => {
-                            useUi.getState().setComfySyncOpen(false);
-                            useUi.getState().setTemplateMgr(true, w.templateId);
-                          }}
-                        >
-                          <IcEdit size={16} />
-                        </button>
-                      ) : null}
-                      {w.templateId && !templates.some((t) => t.id === w.templateId) ? (
-                        <button
-                          className="icon-btn"
-                          title="关联的画布模板已不存在——重新关联一个模板（旧模板被删的迁移场景）"
-                          onClick={() => setBindFor(w)}
-                        >
-                          <IcLink size={16} />
-                        </button>
-                      ) : null}
-                      <button
-                        className="icon-btn"
-                        title="查看差异：MOMO 当前 ←→ 源文件（节点/参数/连线/布局/分组）"
-                        onClick={async () => {
-                          try {
-                            setDiffView(await diffSourceVsLocal(w.workflowId));
-                          } catch (e) {
-                            toast(errMsg(e), "err");
-                          }
-                        }}
-                      >
-                        <IcDiff size={16} />
-                      </button>
-                      <button
-                        className="icon-btn"
-                        title={w.policy === "manual" ? "恢复自动同步（ComfyUI 主控）" : "改为手动（源变化只标记，不自动更新）"}
-                        onClick={() => void setWorkflowPolicy(w.workflowId, w.policy === "manual" ? "comfy_master" : "manual")}
-                      >
-                        {w.policy === "manual" ? <IcPlay size={16} /> : <IcPause size={16} />}
-                      </button>
-                      <button className="icon-btn" title="版本历史（查看 / 恢复 / 对比）" onClick={() => setHistoryFor(w)}>
-                        <IcHistory size={16} />
-                      </button>
-                      <button
-                        className="icon-btn"
-                        title="打开所在目录"
-                        onClick={async () => {
-                          const { revealItemInDir } = await import("@tauri-apps/plugin-opener");
-                          await revealItemInDir(w.absolutePath);
-                        }}
-                      >
-                        <IcFolder size={16} />
-                      </button>
-                      {w.status === "source_deleted" || w.status === "detached" ? (
-                        <>
-                          <button
-                            className="icon-btn"
-                            title="重新关联：为它指定来源目录里的新文件（改名/移动后找回）"
-                            onClick={() => void reassociateWorkflow(w.workflowId).then(
-                              () => toast(`「${w.displayName}」已重新关联并同步`, "ok"),
-                              (e) => errMsg(e) !== "已取消" && toast(errMsg(e), "err"),
-                            )}
-                          >
-                            <IcRefresh size={16} />
-                          </button>
-                          <button className="icon-btn" title="保留为 MOMO 本地副本（不再等源文件回来）" onClick={() => keepLocalCopy(w.workflowId)}>
-                            <IcCheck size={16} />
-                          </button>
-                        </>
-                      ) : null}
-                      <button
-                        className="icon-btn danger"
-                        title="解除关联（删本地同步数据；模板与画布实例保留）"
-                        onClick={() => {
-                          if (confirm(`解除「${w.displayName}」的同步关联？本地版本历史会删除，画布模板与实例参数保留。`))
-                            void untrackWorkflow(w.workflowId);
-                        }}
-                      >
-                        <IcTrash size={16} />
-                      </button>
-                    </span>
-                  </div>
-                );
-              })
-            ) : (
-              <div className="cfs-empty sm">
-                {sources.length ? "没有符合条件的工作流。在 ComfyUI 里保存一个工作流，或点「立即扫描」。" : "先添加来源。"}
-              </div>
-            )}
-          </div>
-        </section>
-
-        {/* 最近事件（规格 NFR-005） */}
-        <section className="cfs-events">
-          <b>同步记录</b>
-          <div className="cfs-event-list">
-            {events.length ? (
-              events.slice(0, 8).map((e) => (
-                <div key={e.id} className={`cfs-event lv-${e.level}`}>
-                  <span className="cfs-hint">{new Date(e.createdAt).toLocaleTimeString()}</span>
-                  <span>{e.message}</span>
-                </div>
-              ))
-            ) : (
-              <div className="cfs-hint">暂无事件。</div>
-            )}
-          </div>
-        </section>
-
-        {/* 添加来源：目录探测确认（规格 §6.3） */}
-        {adding ? (
-          <div className="cfs-sublayer" onClick={() => setAdding(null)}>
-            <div className="cfs-subpanel" onClick={(e) => e.stopPropagation()}>
-              <h3>确认工作流目录</h3>
-              <p className="cfs-hint">在所选目录里找到这些候选，确认要同步哪个（一般是 user\default\workflows）：</p>
-              {adding.candidates.map((c) => (
-                <label key={c} className={`cfs-candidate ${adding.picked === c ? "on" : ""}`}>
-                  <input
-                    type="radio"
-                    checked={adding.picked === c}
-                    onChange={() => setAdding((a) => (a ? { ...a, picked: c } : a))}
-                  />
-                  <span className="cfs-path">{c}</span>
-                </label>
-              ))}
-              <label className="cfs-name-row">
-                来源名称
-                <input
-                  className="input sm"
-                  placeholder="默认自动命名"
-                  value={adding.name}
-                  onChange={(e) => setAdding((a) => (a ? { ...a, name: e.target.value } : a))}
-                />
-              </label>
-              <p className="cfs-hint">
-                首次扫描只列出候选工作流，由你勾选入库；默认 ComfyUI 主控（MOMO 对源目录只读，绝不写回）。
-              </p>
-              <div className="cfs-sub-acts">
-                <button className="btn sm" onClick={() => setAdding(null)}>
-                  取消
-                </button>
-                <button className="btn sm primary" disabled={busy} onClick={() => void confirmAdd()}>
-                  {busy ? <IcLoading size={15} /> : <IcPlus size={15} />} 添加并扫描
-                </button>
-              </div>
-            </div>
-          </div>
-        ) : null}
-
-        {/* 版本历史（规格 FR-013） */}
-        {historyFor ? <RevisionPanel wf={historyFor} onClose={() => setHistoryFor(null)} /> : null}
-
-        {/* 差异视图（规格 FR-014） */}
-        {diffView ? (
-          <div className="cfs-sublayer" onClick={() => setDiffView(null)}>
-            <div className="cfs-subpanel wide" onClick={(e) => e.stopPropagation()}>
-              <DiffRowsView view={diffView} onClose={() => setDiffView(null)} />
-            </div>
-          </div>
-        ) : null}
-
-        {/* 关联到现有画布模板（规格 §16.2 迁移：旧模板绑定同步工作流） */}
-        {bindFor ? (
-          <div className="cfs-sublayer" onClick={() => setBindFor(null)}>
-            <div className="cfs-subpanel" onClick={(e) => e.stopPropagation()}>
-              <h3>
-                关联模板 · {bindFor.displayName}
-                <button className="icon-btn" title="关闭" onClick={() => setBindFor(null)}>
-                  <IcClose size={17} />
-                </button>
-              </h3>
-              <p className="cfs-hint">选择一个已有画布模板接收该工作流的后续更新（画布节点引用不变，实例参数不受影响）：</p>
-              <div className="cfs-rev-list">
-                {templates.length ? (
-                  templates.map((t) => (
-                    <button
-                      key={t.id}
-                      className={`cfs-candidate ${bindFor.templateId === t.id ? "on" : ""}`}
-                      onClick={async () => {
-                        await bindWorkflowToTemplate(bindFor.workflowId, t.id);
-                        toast(`已关联模板「${t.name}」，下次同步起自动跟随源文件`, "ok");
-                        setBindFor(null);
-                      }}
-                    >
-                      <IcFlow size={15} />
-                      <span>
-                        {t.name}
-                        {t.workflowId ? "（已关联其它工作流，将改为关联本工作流）" : ""}
-                      </span>
-                    </button>
-                  ))
-                ) : (
-                  <div className="cfs-hint">还没有模板。</div>
-                )}
-              </div>
-            </div>
-          </div>
-        ) : null}
-      </div>
-    </div>
-  );
-}
-
-/** 版本历史子面板：列表 + 对比 + 恢复 + 固定保留。恢复默认只回滚 MOMO 本地（comfy_master 只读）；
- *  已开启双向的工作流额外提供「写回源文件」（完整 UI Workflow 替换，FR-010 第二项） */
-function RevisionPanel({ wf, onClose }: { wf: ComfySyncedWorkflow; onClose: () => void }) {
-  const [revs, setRevs] = useState<Array<{ revision: number; origin: string; createdAt: number; size: number; pinned: boolean }> | null>(null);
+  const syncEnabled = useSettings(s => s.settings.comfy.syncV2Enabled !== false);
+  const [query, setQuery] = useState("");
+  const [sourceFilter, setSourceFilter] = useState("all");
+  const [view, setView] = useState<"list" | "folders">("folders");
+  const [viewLoaded, setViewLoaded] = useState(false);
+  const [folder, setFolder] = useState<string | null>(null);
+  const [editSource, setEditSource] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [bridge, setBridge] = useState(false);
+  const [candidates, setCandidates] = useState<string[]>([]);
+  const [history, setHistory] = useState<ComfySyncedWorkflow | null>(null);
+  const [revisions, setRevisions] = useState<Awaited<ReturnType<typeof listWorkflowRevisions>>>([]);
   const [diff, setDiff] = useState<DiffView | null>(null);
-  const sources = useComfySync((s) => s.sources);
-  const src = sources.find((s) => s.id === wf.sourceId);
-  const bidirectional = (wf.policy === "bidirectional" || wf.policy === "momo_master") && !!src?.allowWriteBack;
+  const action = async (fn: () => Promise<unknown>) => {
+    setBusy(true);
+    try { await fn(); } catch (e) { if (errMsg(e) !== "已取消") toast(errMsg(e), "err"); }
+    finally { setBusy(false); }
+  };
   useEffect(() => {
-    void listWorkflowRevisions(wf.workflowId).then(setRevs).catch(() => setRevs([]));
-  }, [wf.workflowId]);
-  const originLabel: Record<string, string> = { source: "ComfyUI 保存", restore: "手动恢复", momo: "MOMO 写回", merge: "合并", migration: "迁移" };
-  return (
-    <div className="cfs-sublayer" onClick={onClose}>
-      <div className="cfs-subpanel wide" onClick={(e) => e.stopPropagation()}>
-        <h3>
-          版本历史 · {wf.displayName}
-          <button className="icon-btn" title="关闭" onClick={onClose}>
-            <IcClose size={17} />
-          </button>
-        </h3>
-        {revs === null ? (
-          <div className="cfs-empty sm">
-            <IcLoading size={16} />
-          </div>
-        ) : revs.length ? (
-          <div className="cfs-rev-list">
-            {[...revs].reverse().map((r) => (
-              <div key={r.revision} className={`cfs-rev ${r.revision === wf.revision ? "cur" : ""}`}>
-                <b>#{r.revision}</b>
-                <span>{originLabel[r.origin] ?? r.origin}</span>
-                <span className="cfs-hint">{new Date(r.createdAt).toLocaleString()}</span>
-                <span className="cfs-hint">{(r.size / 1024).toFixed(1)} KB</span>
-                <span className="cfs-acts">
-                  <button
-                    className={`icon-btn ${r.pinned ? "on" : ""}`}
-                    title={r.pinned ? "取消永久保留" : "永久保留此版本（清理策略不动它）"}
-                    onClick={() => {
-                      void togglePinRevision(wf.workflowId, r.revision);
-                      setRevs((list) => (list ?? []).map((x) => (x.revision === r.revision ? { ...x, pinned: !x.pinned } : x)));
-                    }}
-                  >
-                    <IcStar size={15} />
-                  </button>
-                  <button
-                    className="icon-btn"
-                    title="对比：此版本 ←→ 当前"
-                    onClick={async () => {
-                      try {
-                        setDiff(await diffRevisionVsCurrent(wf.workflowId, r.revision));
-                      } catch (e) {
-                        toast(errMsg(e), "err");
-                      }
-                    }}
-                  >
-                    <IcDiff size={15} />
-                  </button>
-                  <button
-                    className="btn sm"
-                    disabled={busy || r.revision === wf.revision}
-                    title={r.revision === wf.revision ? "这是当前版本" : "把 MOMO 侧回滚到此版本（不改动源文件）"}
-                    onClick={async () => {
-                      setBusy(true);
-                      try {
-                        await restoreRevision(wf.workflowId, r.revision);
-                        toast(`已恢复「${wf.displayName}」到版本 #${r.revision}（源文件未改动）`, "ok");
-                        const list = await listWorkflowRevisions(wf.workflowId);
-                        setRevs(list);
-                      } catch (e) {
-                        toast(errMsg(e), "err");
-                      } finally {
-                        setBusy(false);
-                      }
-                    }}
-                  >
-                    恢复
-                  </button>
-                </span>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div className="cfs-empty sm">还没有历史版本（同步一次之后，每次内容变化都会自动留档：最近 20 个 + 7 天内 + 你标记保留的）。</div>
-        )}
-        {bidirectional ? (
-          <div className="cfs-rev-writeback">
-            <button
-              className="btn sm"
-              disabled={busy}
-              title="把 MOMO 当前正文完整写回源文件（覆盖 ComfyUI 侧内容；一般用于恢复版本后让源文件也跟上）"
-              onClick={async () => {
-                if (!confirm(`把「${wf.displayName}」的 MOMO 当前版本完整写回源文件？\n源文件里 ComfyUI 侧的未同步改动会被覆盖。`)) return;
-                setBusy(true);
-                try {
-                  await writeFullWorkflowSource(wf.workflowId);
-                  toast("已完整写回源文件 ✓", "ok");
-                } catch (e) {
-                  toast(errMsg(e), "err");
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            >
-              <IcUpload size={14} /> 写回源文件
-            </button>
-            <span className="cfs-hint">双向模式：把 MOMO 当前版本完整替换源文件</span>
-          </div>
-        ) : null}
-        {diff ? <DiffRowsView view={diff} onClose={() => setDiff(null)} /> : null}
-      </div>
+    if (isTauri && syncEnabled) void startEngine();
+    void loadJSON<string>("comfy-sync-view.json", "mode").then(v => { if (v === "list" || v === "folders") setView(v); setViewLoaded(true); });
+    if (isTauri) void bridgeInstalledInComfy().then(setBridge).catch(() => undefined);
+  }, [syncEnabled]);
+  useEffect(() => { if (viewLoaded) void saveJSON("comfy-sync-view.json", "mode", view); }, [view, viewLoaded]);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") { if (document.querySelector(".pop-layer")) return; if (history) setHistory(null); else onClose(); } };
+    window.addEventListener("keydown", key); return () => window.removeEventListener("keydown", key);
+  }, [onClose, history]);
+  const visible = useMemo(() => workflows.filter(w => isCatalogWorkflow(w) && sources.some(s => s.id === w.sourceId)), [workflows, sources]);
+  const filtered = useMemo(() => visible.filter(w => (sourceFilter === "all" || w.sourceId === sourceFilter) && matchesWorkflow(w, query, sources.find(s => s.id === w.sourceId)?.name)).sort((a,b) => a.relativePath.localeCompare(b.relativePath, "zh-CN", {numeric:true})), [visible, query, sourceFilter, sources]);
+  const groups = useMemo(() => {
+    const map = new Map<string, {key:string; name:string; source:string; items:ComfySyncedWorkflow[]}>();
+    for (const w of filtered) {
+      const key = workflowFolderKey(w);
+      if (!map.has(key)) map.set(key, {key, name:workflowFolder(w), source:sources.find(s => s.id === w.sourceId)?.name ?? "", items:[]});
+      map.get(key)!.items.push(w);
+    }
+    return [...map.values()];
+  }, [filtered, sources]);
+  useEffect(() => { if (folder && !groups.some(g => g.key === folder)) setFolder(null); }, [groups, folder]);
+  const add = () => action(async () => {
+    const { open } = await import("@tauri-apps/plugin-dialog");
+    const root = await open({directory:true,title:"选择 ComfyUI 工作流目录或安装目录"});
+    if (typeof root !== "string") return;
+    const dirs = await detectWorkflowDirs(root);
+    if (dirs.length > 1) setCandidates(dirs);
+    else await addSource({rootPath:dirs[0] ?? root});
+  });
+  const addWorkflowToCanvas = (w: ComfySyncedWorkflow) => action(async () => {
+    if (!w.templateId) await trackWorkflows([w.workflowId]);
+    const tpl = useComfy.getState().templates.find(t => t.workflowId === w.workflowId);
+    if (!tpl) throw new Error("工作流尚未就绪，请启动 ComfyUI 并检查同步提示");
+    const board = useBoard.getState();
+    const vp = board.boards[board.activeId]?.meta.viewport;
+    const pos = vp ? {x:(240-vp.x)/vp.zoom,y:(180-vp.y)/vp.zoom} : {x:120,y:120};
+    board.addNode("comfy", pos, {templateId:tpl.id});
+    onClose(); toast(`已添加「${w.displayName}」到画布`, "ok");
+  });
+  const importCopy = (w: ComfySyncedWorkflow) => action(async () => {
+    const copy = await importWorkflowTemplate(w.workflowId);
+    onClose(); useUi.getState().setTemplateMgr(true, copy.id);
+    toast("已导入独立模板，修改不会影响源文件", "ok");
+  });
+  const showHistory = (w: ComfySyncedWorkflow) => action(async () => { setRevisions(await listWorkflowRevisions(w.workflowId)); setDiff(null); setHistory(w); });
+  const rows = (items: ComfySyncedWorkflow[]) => items.map(w => <div className="cfs-row" key={w.workflowId} data-status={w.status}>
+    <IcFlow size={18}/><div className="cfs-row-main"><b title={w.displayName}>{w.displayName}</b><span className="cfs-hint" title={w.absolutePath}>{w.relativePath}</span>{w.warnings.length > 0 && <span className="cfs-warn" title={w.warnings.join("\n")}>{w.warnings[0].replace(/^SYNC_[A-Z_]+:\s*/, "")}</span>}</div>
+    <span className={`cfs-badge ${w.status === "synced" ? "ok" : "warn"}`}><i/>{STATUS[w.status]}</span>
+    <div className="cfs-acts">
+      <button className="btn sm" disabled={busy || !isTauri || !templates.some(t => t.workflowId === w.workflowId)} onClick={() => void addWorkflowToCanvas(w)} title="添加到画布，按源文件工作流运行"><IcPlus size={14}/>使用</button>
+      <button className="btn sm" disabled={busy || !isTauri} onClick={() => void importCopy(w)} title="复制到工作流模板，独立调整节点和参数"><IcEdit size={14}/>导入定制</button>
+      <WorkflowMenu name={w.displayName}>
+        <button disabled={!isTauri || busy} onClick={() => void action(() => openInComfy(w.workflowId))}><IcGlobe size={14}/>在 ComfyUI 打开</button>
+        <button disabled={!isTauri || busy} onClick={() => void showHistory(w)}><IcHistory size={14}/>版本记录</button>
+        <button disabled={!isTauri || busy} onClick={() => void action(() => trackWorkflows([w.workflowId]))}><IcRefresh size={14}/>重新同步</button>
+        <button disabled={!isTauri} onClick={() => void action(async () => { const {revealItemInDir}=await import("@tauri-apps/plugin-opener"); await revealItemInDir(w.absolutePath); })}><IcFolder size={14}/>打开所在目录</button>
+      </WorkflowMenu>
     </div>
-  );
+  </div>);
+  return <div className="cfs-mask" onClick={onClose}><div className="cfs-panel" role="dialog" aria-modal="true" aria-label="Comfy 工作流同步" onClick={e => e.stopPropagation()}>
+    <header className="cfs-head"><h2><IcFlow size={18}/>Comfy 工作流同步<span className={`cfs-dot cfs-dot-${syncHealthOf(sources, visible, running)}`}/></h2><div className="cfs-head-acts"><ComfyLaunchButton/><button className="btn sm" onClick={() => {onClose();useUi.getState().openSettings("comfy");}}><IcGear size={15}/>设置</button><button className="btn sm" disabled={busy || !isTauri} onClick={() => void add()}><IcPlus size={15}/>添加来源</button><button className="btn sm" disabled={busy || !isTauri || !sources.length} onClick={() => void action(async () => {for (const s of sources.filter(s => s.enabled)) await rescanSourceNow(s.id);})}>{busy ? <IcLoading size={15}/> : <IcRefresh size={15}/>}扫描</button><button className="icon-btn" title="关闭" onClick={onClose}><IcClose size={18}/></button></div></header>
+    <p className="cfs-guide">源目录实时同步 · 可直接使用，定制请导入模板副本。删除源文件后列表自动移除，独立模板保留。</p>
+    {!isTauri && <p className="cfs-guide">浏览器可预览界面；目录监听与工作流操作需在桌面应用中使用。</p>}
+    {!syncEnabled && <p className="cfs-guide">目录同步已关闭。<button className="btn sm" onClick={() => useSettings.getState().update("comfy", {...useSettings.getState().settings.comfy,syncV2Enabled:true})}>开启实时同步</button></p>}
+    <section className="cfs-sources">{sources.map(s => <div className="cfs-source" key={s.id}><div className="cfs-source-main"><IcFolder size={16}/><b className="cfs-source-name">{s.name}</b><span className="cfs-path" title={s.rootPath}>{s.rootPath}</span><span className="cfs-badge">{!s.enabled ? "已暂停" : s.status === "online" ? "实时监听" : s.status === "scanning" ? "扫描中" : "目录不可用"}</span><div className="cfs-acts"><button className="icon-btn" disabled={!isTauri || busy} title={s.enabled ? "暂停来源监听" : "恢复来源监听"} onClick={() => void action(() => s.enabled ? pauseSource(s.id) : resumeSource(s.id))}>{s.enabled ? <IcPause size={15}/> : <IcPlay size={15}/>}</button><button className="icon-btn" title="来源设置" onClick={() => setEditSource(editSource === s.id ? null : s.id)}><IcGear size={15}/></button><button className="icon-btn" title="移除来源，保留独立模板" disabled={!isTauri || busy} onClick={() => {if (confirm(`移除来源「${s.name}」？源文件和独立模板会保留。`)) void action(() => removeSource(s.id));}}><IcTrash size={15}/></button></div></div>
+      {editSource === s.id && <div className="cfs-source-edit"><label>来源名称<input className="input sm" value={s.name} onChange={e => void updateSource(s.id,{name:e.target.value})}/></label><label><Switch on={s.includeSubdirectories} onChange={v => void updateSource(s.id,{includeSubdirectories:v})}/>扫描子目录</label><label className="cfs-ignore-row">忽略规则<textarea className="textarea sm" value={s.ignorePatterns.join("\n")} onChange={e => void updateSource(s.id,{ignorePatterns:e.target.value.split(/\r?\n/).filter(Boolean)})}/></label><span className="cfs-hint">文件保存、改名、删除触发扫描；本机每 15 秒补扫。源文件始终只读。</span></div>}
+    </div>)}</section>
+    <section className="cfs-list"><div className="cfs-list-bar"><div className="cfs-search"><IcSearch size={16}/><input className="input sm" aria-label="搜索工作流" placeholder={'搜索名称、文件夹；空格组合，双引号精确匹配'} value={query} onChange={e => setQuery(e.target.value)}/>{query && <button className="icon-btn" title="清空搜索" onClick={() => setQuery("")}><IcClose size={14}/></button>}</div><PopSelect value={sourceFilter} triggerIcon title="来源筛选" options={[{value:"all",label:"全部来源",icon:<IcFlow size={14}/>},...sources.map(s=>({value:s.id,label:s.name,icon:<IcFolder size={14}/>}))]} onChange={setSourceFilter}/><div className="cfs-view-toggle" role="group" aria-label="工作流展示方式"><button aria-pressed={view === "list"} onClick={() => setView("list")}><IcRows size={15}/>列表</button><button aria-pressed={view === "folders"} onClick={() => setView("folders")}><IcFolder size={15}/>文件夹</button></div></div>
+    <div className="cfs-result-count">{query ? `找到 ${filtered.length} / ${visible.length} 个工作流` : `${filtered.length} 个工作流`}</div>
+    <div className="cfs-rows">{!filtered.length ? <div className="cfs-empty sm">{query ? "没有匹配的工作流，请检查关键词或清空筛选。" : sources.length ? "正在识别目录中的工作流；请确认目录内存在工作流 JSON。" : "添加 ComfyUI 工作流目录后，自动识别并实时同步。"}</div> : view === "list" || query.trim() ? rows(filtered) : groups.map(g => <section className="cfs-folder-group" key={g.key}><button className="cfs-folder-head" aria-expanded={folder === g.key} onClick={() => setFolder(folder === g.key ? null : g.key)}><IcFolder size={19}/><span><b>{g.name}</b><small>{g.source}</small></span><em>{g.items.length} 个工作流</em><span aria-hidden="true">{folder === g.key ? "−" : "+"}</span></button>{folder === g.key && <div className="cfs-folder-body">{rows(g.items)}</div>}</section>)}</div></section>
+    <footer className="cfs-events"><details><summary>同步记录 · {events.length}</summary><div className="cfs-event-list">{events.length ? events.slice(0,30).map(e => <div key={e.id} className={`cfs-event lv-${e.level}`}><time>{new Date(e.createdAt).toLocaleTimeString()}</time><span>{e.message}</span></div>) : <span className="cfs-hint">暂无记录</span>}</div></details><button className="btn sm" disabled={busy || !isTauri} onClick={() => void action(async () => {await installBridge();setBridge(await bridgeInstalledInComfy());toast(bridge ? "同步桥已更新；请保存 ComfyUI 中未保存的内容后刷新页面" : "同步桥已安装；首次安装请重启 ComfyUI","ok");})}><IcGlobe size={14}/>{bridge ? "更新同步桥" : "安装同步桥（可选）"}</button></footer>
+    {candidates.length > 0 && <div className="cfs-sublayer"><div className="cfs-subpanel"><h3>选择工作流目录</h3>{candidates.map(path => <button key={path} className="cfs-candidate" disabled={busy} onClick={() => void action(async () => {await addSource({rootPath:path});setCandidates([]);})}>{path}</button>)}<button className="btn sm" onClick={() => setCandidates([])}>取消</button></div></div>}
+    {history && <div className="cfs-sublayer"><div className="cfs-subpanel wide"><h3>{history.displayName} · 版本记录<button className="icon-btn" title="关闭版本记录" onClick={() => setHistory(null)}><IcClose size={16}/></button></h3><p className="cfs-hint">源文件只读。此处可查看历史差异、保留快照；定制请导入独立模板。</p><div className="cfs-rev-list">{revisions.map(r => <div className="cfs-rev" key={r.revision}><b>v{r.revision}</b><span>{new Date(r.createdAt).toLocaleString()}</span><div className="cfs-acts"><button className="btn sm" disabled={busy} onClick={() => void action(async () => {const copy = await importWorkflowRevision(history.workflowId,r.revision);onClose();useUi.getState().setTemplateMgr(true,copy.id);})}>导入此版本</button><button className="icon-btn" title="对比当前版本" onClick={() => void action(async () => setDiff(await diffRevisionVsCurrent(history.workflowId,r.revision)))}><IcDiff size={15}/></button><button className="icon-btn" title={r.pinned ? "取消保留" : "保留快照"} onClick={() => void action(async () => {await togglePinRevision(history.workflowId,r.revision);setRevisions(await listWorkflowRevisions(history.workflowId));})}><IcStar size={15}/>{r.pinned ? "已保留" : ""}</button></div></div>)}</div>{diff && <div className="cfs-diff"><b>{diff.title}</b><p>{diff.summary}</p>{diff.rows.map((r,i)=><p key={i} title={r.detail}>{r.text}</p>)}</div>}</div></div>}
+  </div></div>;
 }
 
-/** 差异视图（规格 FR-014） */
-function DiffRowsView({ view, onClose }: { view: DiffView; onClose: () => void }) {
-  const KIND_LABEL: Record<string, string> = {
-    "node+": "新增节点",
-    "node-": "删除节点",
-    param: "参数",
-    move: "位置",
-    resize: "尺寸",
-    link: "连线",
-    group: "分组",
-    meta: "扩展字段",
-  };
-  return (
-    <div className="cfs-diff">
-      <div className="cfs-diff-head">
-        <b>{view.title}</b>
-        <span className="cfs-hint">{view.summary ?? "内容一致"}</span>
-        <button className="icon-btn" title="关闭对比" onClick={onClose}>
-          <IcClose size={16} />
-        </button>
-      </div>
-      {view.rows.length ? (
-        <div className="cfs-diff-list">
-          {view.rows.slice(0, 200).map((r, i) => (
-            <div key={i} className={`cfs-diff-row k-${r.kind}`}>
-              <span className="cfs-diff-kind">{KIND_LABEL[r.kind] ?? r.kind}</span>
-              <span className="cfs-diff-text">{r.text}</span>
-              {r.detail ? <span className="cfs-hint">{r.detail}</span> : null}
-            </div>
-          ))}
-          {view.rows.length > 200 ? <div className="cfs-hint">…还有 {view.rows.length - 200} 条未显示</div> : null}
-        </div>
-      ) : (
-        <div className="cfs-hint">没有差异。</div>
-      )}
-    </div>
-  );
+function WorkflowMenu({ name, children }: { name: string; children: ReactNode }) {
+  const anchor = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  return <><button ref={anchor} className="icon-btn cfs-more-trigger" aria-label={`${name}的更多操作`} aria-expanded={open} onClick={() => setOpen(v => !v)}>···</button>
+    {open && <PopLayer anchorRef={anchor} onClose={() => setOpen(false)} className="cfs-action-menu"><div onClick={() => setOpen(false)}>{children}</div></PopLayer>}
+  </>;
 }

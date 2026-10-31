@@ -1,3 +1,4 @@
+import { isComfyDisplayOnlyNode } from "../../core/comfyFrontendKinds";
 /**
  * ComfyUI 前端格式（graph JSON：nodes/links/definitions）→ API 格式（{nodeId:{class_type,inputs}}）转换器
  *
@@ -58,7 +59,7 @@ const isConnType = (t: unknown): boolean =>
   typeof t === "string" && /^[A-Z][A-Z0-9_]*$/.test(t) && !WIDGET_BASE.has(t);
 
 /** 纯展示节点（无执行意义，剔除） */
-const isNoteNode = (type: string) => /markdownnote|^note$|sticky/i.test(type);
+const isNoteNode = isComfyDisplayOnlyNode;
 
 /**
  * 前端工作流 JSON → API 格式。

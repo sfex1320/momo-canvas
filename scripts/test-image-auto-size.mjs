@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
+const b=await build({entryPoints:['src/core/imageAutoSize.ts'],bundle:true,platform:'node',format:'cjs',write:false});
+const mod={exports:{}};new Function('module','exports','require',b.outputFiles[0].text)(mod,mod.exports,require);
+const {resolveImageSize,imagePixelTierPatch}=mod.exports;
+const card={model:'gpt-image-2',protocol:'openai',size:'1024x1024'};
+const first={w:1536,h:1024};
+assert.deepEqual(resolveImageSize(card,{size:'default'},first),{size:'1536x1024',aspect:'1536:1024'});
+assert.deepEqual(resolveImageSize(card,{size:'default',resolution:'4K'},first),{size:'3520x2352',aspect:'1536:1024'});
+assert.deepEqual(resolveImageSize(card,{size:'default',width:800,height:1200},first),{size:'800x1200'});
+assert.equal(resolveImageSize(card,{size:'default',aspect:'auto',width:1024,height:1024},first).size,'1536x1024');
+assert.deepEqual(imagePixelTierPatch({size:'default'},'2K'),{resolution:'2K',aspect:'auto',width:undefined,height:undefined,size:'default'});
+assert.deepEqual(resolveImageSize(card,{size:'default'},null),{size:'1024x1024'});
+assert.throws(()=>resolveImageSize(card,{size:'auto'},null,true),/第一张/);
+assert.equal(resolveImageSize({...card,model:'nano-banana',protocol:'gemini'},{aspect:'auto'},first).aspect,'3:2');
+assert.equal(resolveImageSize({...card,model:'nano-banana',protocol:'openai'},{aspect:'auto'},first).size,'1536x1024');
+console.log('通过：自动跟首图、原尺寸、切档保留自动、显式尺寸及协议比例');

@@ -1,4 +1,5 @@
 import { prepareNodeDrag } from "../../core/nodeDrag";
+import { absoluteNodePosition, isOrdinaryGroup, ordinaryGroupDropTarget } from "../../core/groupLayout";
 /**
  * 智能画布 — 单一画布范式：
  *  移动工具（V，默认）：左键拖空白平移 · 点击选择 · 长按节点拖动
@@ -31,6 +32,7 @@ import { getNativeDragAsset } from "../assets/dragState";
 import { toast, useUi } from "../../core/stores/uiStore";
 import { useSettings } from "../../core/stores/settingsStore";
 import { useAssets } from "../../core/stores/assetStore";
+import { prepareAgentCanvasAssetRegistration, registerAgentCanvasAsset } from "../../core/agentRuntime/canvasBridge";
 import { assetToDataUrl, assetUrl } from "../../core/services/assetFiles";
 import { videoDuration } from "../../core/videoEdit";
 import { AudioConfigPanel, CharConfigPanel, EcomConfigPanel, GenConfigPanel, VideoConfigPanel } from "./GenConfigPanel";
@@ -38,7 +40,7 @@ import { ComfyConfigPanel } from "./ComfyConfigPanel";
 import { EnhanceConfigPanel, VectorizeConfigPanel } from "./EditPanels";
 import { isVoiceCallActive, startVoiceCall, stopVoiceCall } from "../../core/voiceChat";
 import type { AppNode, BoardTemplate, GroupData, NodeKind } from "../../core/types";
-import { errMsg, fileToDataUrl, matchHotkey } from "../../core/utils";
+import { errMsg, fileToDataUrl, matchHotkey, isTauri } from "../../core/utils";
 import { shouldIgnoreCanvasHotkey } from "../../core/hotkeys";
 import { launchComfy, useComfyRuntime } from "../../core/comfyRuntime";
 import { useComfy } from "../../core/stores/comfyStore";
@@ -60,6 +62,7 @@ import { IcBulb, IcClapper, IcCopy, IcCursor, IcEcom, IcEyeOff, IcFit, IcGrid, I
 import { ErrorBoundary } from "../../ui/ErrorBoundary";
 
 import { ImageNode } from "./nodes/ImageNode";
+import { applySceneNodeDrop, sceneDropTargetAt } from "../../core/sceneComposite/dropRuntime";
 import { PromptNode } from "./nodes/PromptNode";
 import { ChatNode } from "./nodes/ChatNode";
 import { ImageGenNode } from "./nodes/ImageGenNode";
@@ -67,6 +70,7 @@ import { VideoGenNode } from "./nodes/VideoGenNode";
 import { ComfyNode } from "./nodes/ComfyNode";
 import { LlmTextNode } from "./nodes/LlmTextNode";
 import { CombineNode } from "./nodes/CombineNode";
+import { SceneCompositeNode } from "./nodes/SceneCompositeNode";
 import { StylePresetNode } from "./nodes/StylePresetNode";
 import { NoteNode } from "./nodes/NoteNode";
 import { GroupNode } from "./nodes/GroupNode";
@@ -141,6 +145,7 @@ const nodeTypes: NodeTypes = {
   note: NoteNode,
   group: GroupNode,
   relight: RelightNode,
+  sceneComposite: SceneCompositeNode,
   multiAngle: MultiAngleNode,
   charCard: CharCardNode,
   storyboard: StoryboardNode,
@@ -260,7 +265,7 @@ async function exportLayerGroupAs(groupId: string, format: "psd" | "tiff") {
     }
     const path =
       format === "psd"
-        ? await exportLayeredPsd({ width: data.width, height: data.height, composite: data.composite, layers: data.layers })
+        ? await exportLayeredPsd(data)
         : await exportLayeredTiff(data.layers);
     toast(`分层文件已导出 → ${path}`, "ok");
   } catch (e) {
@@ -286,10 +291,69 @@ export function SmartCanvas() {
   const nodes = useBoard((s) => s.nodes);
   const edges = useBoard((s) => s.edges);
   const rawOnNodesChange = useBoard((s) => s.onNodesChange);
+  const ctrlMemberDrag = useRef<{
+    id: string;
+    offset: { x: number; y: number };
+    detached: boolean;
+    native: boolean;
+    viaParentId?: string;
+    originRelative: { x: number; y: number };
+    parentOrigin: { x: number; y: number };
+  } | null>(null);
   // 点击节点内的交互控件不应选中节点、不应弹出底部生成面板：
   // canvas-wrap 的 onClickCapture 会打标记，这里把那次点击产生的 select 变更滤掉，保持节点原选中状态
   const onNodesChange = useCallback(
     (changes: NodeChange<AppNode>[]) => {
+      const ctrl = ctrlMemberDrag.current;
+      if (ctrl && changes.some((c) => c.type === "position")) {
+        const stateNodes = useBoard.getState().nodes;
+        const current = stateNodes.find((n) => n.id === ctrl.id);
+        const direct = changes.find((c): c is Extract<NodeChange<AppNode>, { type: "position" }> =>
+          c.type === "position" && c.id === ctrl.id && !!c.position);
+        const parentChange = !direct && ctrl.viaParentId
+          ? changes.find((c): c is Extract<NodeChange<AppNode>, { type: "position" }> =>
+            c.type === "position" && c.id === ctrl.viaParentId && !!c.position)
+          : undefined;
+        const targetPosition = direct?.position ?? (parentChange?.position ? {
+          x: ctrl.originRelative.x + parentChange.position.x - ctrl.parentOrigin.x,
+          y: ctrl.originRelative.y + parentChange.position.y - ctrl.parentOrigin.y,
+        } : undefined);
+        const targetDragging = direct?.dragging ?? parentChange?.dragging;
+        const first = !ctrl.detached && !!current?.parentId && !!targetPosition;
+        const next: NodeChange<AppNode>[] = [];
+        if (first) {
+          ctrl.detached = true;
+          for (const n of stateNodes) {
+            if (n.id !== ctrl.id && n.selected) next.push({ id: n.id, type: "select", selected: false });
+          }
+        }
+        for (const change of changes) {
+          if (change.type !== "position" && !(first && change.type === "select")) next.push(change);
+        }
+        if (targetPosition && first && current) {
+          next.push({
+            id: ctrl.id,
+            type: "replace",
+            item: {
+              ...current,
+              selected: true,
+              parentId: undefined,
+              extent: undefined,
+              dragging: targetDragging,
+              position: { x: targetPosition.x + ctrl.offset.x, y: targetPosition.y + ctrl.offset.y },
+            },
+          });
+        } else if (targetPosition) {
+          next.push({
+            id: ctrl.id,
+            type: "position",
+            dragging: targetDragging,
+            position: { x: targetPosition.x + ctrl.offset.x, y: targetPosition.y + ctrl.offset.y },
+          });
+        }
+        rawOnNodesChange(next);
+        return;
+      }
       if (clickOnControl.current) {
         clickOnControl.current = false;
         rawOnNodesChange(changes.filter((c) => c.type !== "select"));
@@ -475,14 +539,15 @@ export function SmartCanvas() {
           onClick: () => {
             const b = useBoard.getState();
             const name = b.boards[b.activeId]?.meta.name ?? "画布";
-            const withMedia = window.confirm(
-              "是否包含画布上的图片/视频素材？\n\n• 确定 = 含素材：对方导入即用（文件较大）\n• 取消 = 仅结构：只导出工作流连线与参数，素材需对方自行替换",
-            );
-            void useTemplates
-              .getState()
-              .exportBoard(name, b.nodes, b.edges, withMedia)
-              .then((p) => p && toast(`已导出当前画布 → ${p}`, "ok"))
-              .catch((e) => toast(`导出失败：${errMsg(e)}`, "err"));
+            void (async () => {
+              const message = "是否包含画布上的图片/视频素材？\n\n• 确定 = 含素材：对方导入即用（文件较大）\n• 取消 = 仅结构：只导出工作流连线与参数，素材需对方自行替换";
+              // Tauri 的 window.confirm 被插件改成异步且旧命令已移除；使用当前SDK并等待真实选择。
+              const withMedia = isTauri
+                ? await (await import("@tauri-apps/plugin-dialog")).confirm(message, { title: "导出当前画布" })
+                : window.confirm(message);
+              const path = await useTemplates.getState().exportBoard(name, b.nodes, b.edges, withMedia);
+              if (path) toast(`已导出当前画布 → ${path}`, "ok");
+            })().catch((e) => toast(`导出失败：${errMsg(e)}`, "err"));
           },
         },
         { group: "画布", label: "全部运行", onClick: () => void runAllFlows() },
@@ -519,7 +584,7 @@ export function SmartCanvas() {
       const isIgnored = !!d.ignored;
 
       const items: CmItem[] = [];
-      const assistantImages = canvasReferenceImages(b.nodes, targets);
+      const assistantImages = canvasReferenceImages(b.nodes, targets, b.edges);
       if (assistantImages.length) items.push({ group: "图片", label: "加入创作助手", onClick: () => sendImagesToAgent(assistantImages) });
       if (RUNNABLE.has(kind)) {
         if (isRunning)
@@ -590,16 +655,25 @@ export function SmartCanvas() {
       }
       if (MEDIA.has(kind) && !multi) {
         const src = String(d.src ?? "");
-        if (src)
+        if (src) {
+          // 菜单打开时冻结原图；点击时不能把旧菜单套到换图或切板后的节点。
+          const registration = kind === "image" && !isRunning ? prepareAgentCanvasAssetRegistration(node.id) : undefined;
           items.push({
             group: "运行",
             label: "保存到资产库",
-            onClick: () =>
-              void useAssets.getState().collect({ src, kind: kind as "image" | "video" | "audio", name: String(d.name ?? "") }),
+            disabled: kind === "image" && isRunning,
+            onClick: () => {
+              if (kind === "image") {
+                if (!registration) return;
+                void registerAgentCanvasAsset(registration).then(() => toast("已保存到资产库", "ok")).catch(e => toast(`保存失败：${errMsg(e)}`, "err"));
+              } else void useAssets.getState().collect({ src, kind: kind as "video" | "audio", name: String(d.name ?? "") });
+            },
           });
+        }
       }
       if (!multi && (kind === "image" || kind === "imageGen")) {
         items.push({ group: "编辑处理", label: "打光", icon: <IcBulb size={15} />, onClick: () => b.spawnEdit(node.id, "relight") });
+        items.push({ group: "编辑处理", label: "智能合成", icon: <IcLayers size={15} />, onClick: () => b.spawnEdit(node.id, "sceneComposite") });
         items.push({ group: "编辑处理", label: "多角度", icon: <IcOrbit size={15} />, onClick: () => b.spawnEdit(node.id, "multiAngle") });
         items.push({ group: "编辑处理", label: "超清放大", icon: <IcUpscale size={15} />, onClick: () => b.spawnEdit(node.id, "enhanceLocal") });
         items.push({ group: "编辑处理", label: "智能矢量", icon: <IcVector size={15} />, onClick: () => b.spawnEdit(node.id, "vectorize") });
@@ -1022,7 +1096,7 @@ export function SmartCanvas() {
       } else if (hit("sendToAgent")) {
         e.preventDefault();
         const board = useBoard.getState();
-        sendImagesToAgent(canvasReferenceImages(board.nodes, board.nodes.filter(n => n.selected)));
+        sendImagesToAgent(canvasReferenceImages(board.nodes, board.nodes.filter(n => n.selected), board.edges));
       } else if (hit("errCenter")) {
         e.preventDefault();
         const u = useUi.getState();
@@ -1077,27 +1151,80 @@ export function SmartCanvas() {
     const rect = panel?.getBoundingClientRect();
     return panel && rect && p && p.clientX >= rect.left && p.clientX <= rect.right && p.clientY >= rect.top && p.clientY <= rect.bottom ? panel : null;
   };
+  const groupDropPreview = useRef<HTMLElement | null>(null);
+  const setGroupDropPreview = useCallback((id: string | null) => {
+    groupDropPreview.current?.classList.remove("drop-target");
+    groupDropPreview.current = null;
+    if (!id) return;
+    const host = Array.from(document.querySelectorAll<HTMLElement>(".react-flow__node-group"))
+      .find((element) => element.getAttribute("data-id") === id);
+    const target = host?.querySelector<HTMLElement>(".group-node") ?? null;
+    target?.classList.add("drop-target");
+    groupDropPreview.current = target;
+  }, []);
+  useEffect(() => {
+    const clear = () => setGroupDropPreview(null);
+    window.addEventListener("blur", clear);
+    return () => {
+      window.removeEventListener("blur", clear);
+      clear();
+    };
+  }, [setGroupDropPreview]);
+  const groupDropTargetFor = useCallback((e: MouseEvent | TouchEvent, dragged: AppNode[]) => {
+    if (ctrlMemberDrag.current || !dragged.length || dragged.some((n) => n.type === "group")) return null;
+    const state = useBoard.getState();
+    for (const n of dragged) {
+      if (n.parentId && !isOrdinaryGroup(state.nodes.find((candidate) => candidate.id === n.parentId))) return null;
+    }
+    return ordinaryGroupDropTarget(state.nodes, dragMouse(e), new Set(dragged.map((n) => n.id)));
+  }, [dragMouse]);
   const onNodeDrag = useCallback(
     (e: MouseEvent | TouchEvent, node: AppNode) => {
+      const pointer = "clientX" in e ? e : (e.touches[0] ?? e.changedTouches[0]);
+      const sceneTarget = pointer && sceneDropTargetAt(pointer.clientX, pointer.clientY, new Set([node.id]));
+      if (sceneTarget) { setGroupDropPreview(null); useUi.getState().setProxHint([node.id, sceneTarget.id]); return; }
       const overAssistant = assistantDropTarget(e);
       document.querySelector(".agent-panel")?.classList.toggle("ag-canvas-drag", !!overAssistant);
-      if (overAssistant) { useUi.getState().setProxHint(null); return; }
+      if (overAssistant) { setGroupDropPreview(null); useUi.getState().setProxHint(null); return; }
       const s = useBoard.getState();
+      const dragged = s.nodes.filter((n) => n.dragging);
+      const groupTarget = groupDropTargetFor(e, dragged.length ? dragged : [node]);
+      setGroupDropPreview(groupTarget);
+      if (groupTarget) { useUi.getState().setProxHint(null); return; }
       const pair = findProximityPair(s.nodes, s.edges, node.id, dragMouse(e));
       useUi.getState().setProxHint(pair ? [pair.up.id, pair.down.id] : null);
     },
-    [dragMouse],
+    [dragMouse, groupDropTargetFor, setGroupDropPreview],
   );
 
   /* ---- 拖拽结束：鼠标命中/贴近 自动连线 ---- */
   const onNodeDragStop = useCallback(
-    (e: MouseEvent | TouchEvent, node: AppNode, draggedNodes: AppNode[]) => {
+    async (e: MouseEvent | TouchEvent, node: AppNode, draggedNodes: AppNode[]) => {
       document.querySelector(".agent-panel")?.classList.remove("ag-canvas-drag");
+      setGroupDropPreview(null);
+      const ctrlDraggedId = ctrlMemberDrag.current?.id ?? null;
+      ctrlMemberDrag.current = null;
+      const allDragged = draggedNodes.length ? draggedNodes : [node];
+      const ctrlDragged = ctrlDraggedId ? allDragged.filter((n) => n.id === ctrlDraggedId) : [];
+      const dragged = ctrlDraggedId ? (ctrlDragged.length ? ctrlDragged : [node]) : allDragged;
+      const pointer = "clientX" in e ? e : (e.changedTouches[0] ?? e.touches[0]);
+      const sceneTarget = pointer && sceneDropTargetAt(pointer.clientX, pointer.clientY, new Set(dragged.map(n => n.id)));
+      if (sceneTarget) {
+        const state = useBoard.getState();
+        const restoreIds = state.nodes.filter(n => dragged.some(d => d.id === n.id ||
+          (d.parentId && d.parentId === n.parentId && d.data.posterProductId && d.data.posterProductId === n.data.posterProductId))).map(n => n.id);
+        const result = await applySceneNodeDrop(sceneTarget, dragged.map(n => n.id), assistantDragOrigin.current, restoreIds);
+        useUi.getState().setProxHint(null);
+        toast(result.accepted ? `已引用 ${result.accepted} 张图片到智能合成` : "此节点没有可用图片，或连接会成环", result.accepted ? "ok" : "err");
+        return;
+      }
       if (assistantDropTarget(e)) {
-        const dragged = draggedNodes.length ? draggedNodes : [node];
-        const images = canvasReferenceImages(useBoard.getState().nodes, dragged);
+        const images = canvasReferenceImages(useBoard.getState().nodes, dragged, useBoard.getState().edges);
         // 放进助手是引用操作：把节点恢复原位，不移到侧栏后方，也不触发自动连线。
-        useBoard.getState().onNodesChange(dragged.flatMap(n => {
+        // 产品关联层也被联动移动；引用操作结束时必须一起恢复，不能只把主卡片搬回。
+        const restoreNodes = useBoard.getState().nodes.filter(n => dragged.some(d => d.id === n.id ||
+          (d.parentId && d.parentId === n.parentId && d.data.posterProductId && d.data.posterProductId === n.data.posterProductId)));
+        useBoard.getState().onNodesChange(restoreNodes.flatMap(n => {
           const origin = assistantDragOrigin.current.get(n.id);
           const current = useBoard.getState().nodes.find(x => x.id === n.id);
           return origin && current ? [{ id: n.id, type: "replace" as const, item: { ...current, ...origin, dragging: false } }] : [];
@@ -1106,14 +1233,109 @@ export function SmartCanvas() {
         sendImagesToAgent(images);
         return;
       }
+      const groupTarget = ctrlDraggedId ? null : groupDropTargetFor(e, dragged);
+      if (groupTarget) {
+        // 无论 API 是否接受，组目标都不再落入贴近连线；无效目标不会留下半次重归属。
+        useBoard.getState().addNodesToGroup(groupTarget, dragged.map((n) => n.id), { recordUndo: false });
+        useUi.getState().setProxHint(null);
+        return;
+      }
       proximityConnect(node.id, dragMouse(e));
       useUi.getState().setProxHint(null);
-      // 成员拖完后重排所属组（组框按成员新位置自适应）
-      const parentId = useBoard.getState().nodes.find((n) => n.id === node.id)?.parentId;
-      if (parentId) useBoard.getState().relayoutGroup(parentId);
+      // 普通组保留手工摆放，只扩框；特殊组继续走各自专用收尾。
+      const parent = useBoard.getState().nodes.find((n) => n.id === node.parentId);
+      if (parent) {
+        const parentId = parent.id;
+        if (isOrdinaryGroup(parent)) useBoard.getState().fitGroupToMembers(parentId);
+        else useBoard.getState().relayoutGroup(parentId);
+      }
     },
-    [proximityConnect, dragMouse],
+    [proximityConnect, dragMouse, groupDropTargetFor, setGroupDropPreview],
   );
+
+  /** Ctrl 选择路径会抑制兼容 mousedown；仅为普通组成员补 pointer 拖动，原生 xyflow 起拖时让位。 */
+  const onCtrlMemberPointerDown = useCallback((e: React.PointerEvent) => {
+    if (e.button !== 0 || !e.ctrlKey || e.altKey || prepareNodeDrag(e.target)) return;
+    const host = (e.target as HTMLElement).closest<HTMLElement>(".react-flow__node");
+    const id = host?.getAttribute("data-id");
+    const state = useBoard.getState();
+    const node = state.nodes.find((n) => n.id === id);
+    const parent = state.nodes.find((n) => n.id === node?.parentId);
+    if (!node || !isOrdinaryGroup(parent)) return;
+    const startClient = { x: e.clientX, y: e.clientY };
+    const pointerId = e.pointerId;
+    const startFlow = screenToFlowPosition(startClient);
+    const origin = absoluteNodePosition(state.nodes, node);
+    let started = false;
+    let finished = false;
+    let lastEvent: MouseEvent = e.nativeEvent;
+    let lastPosition = origin;
+    const cleanup = () => {
+      window.removeEventListener("pointermove", move, true);
+      window.removeEventListener("pointerup", stop, true);
+      window.removeEventListener("pointercancel", cancel, true);
+      window.removeEventListener("blur", cancel);
+    };
+    const move = (event: PointerEvent) => {
+      if (finished || event.pointerId !== pointerId) return;
+      if (ctrlMemberDrag.current?.native && ctrlMemberDrag.current.id === node.id) {
+        finished = true;
+        cleanup();
+        return;
+      }
+      lastEvent = event;
+      if (!started && Math.hypot(event.clientX - startClient.x, event.clientY - startClient.y) < 4) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const flow = screenToFlowPosition({ x: event.clientX, y: event.clientY });
+      lastPosition = { x: origin.x + flow.x - startFlow.x, y: origin.y + flow.y - startFlow.y };
+      if (!started) {
+        started = true;
+        snapshot(true);
+        ctrlMemberDrag.current = {
+          id: node.id,
+          offset: { x: 0, y: 0 },
+          detached: true,
+          native: false,
+          originRelative: { ...node.position },
+          parentOrigin: { ...parent.position },
+        };
+        assistantDragOrigin.current = new Map(useBoard.getState().nodes.map(n => [n.id, { position: { ...n.position }, parentId: n.parentId, extent: n.extent }]));
+        useUi.getState().setGenPanelSuppressed(true);
+        const current = useBoard.getState().nodes.find((n) => n.id === node.id);
+        if (!current) { finished = true; cleanup(); return; }
+        rawOnNodesChange([
+          ...useBoard.getState().nodes.filter((n) => n.id !== node.id && n.selected)
+            .map((n): NodeChange<AppNode> => ({ id: n.id, type: "select", selected: false })),
+          { id: node.id, type: "replace", item: { ...current, selected: true, parentId: undefined, extent: undefined, dragging: true, position: lastPosition } },
+        ]);
+      } else {
+        rawOnNodesChange([{ id: node.id, type: "position", dragging: true, position: lastPosition }]);
+      }
+      const current = useBoard.getState().nodes.find((n) => n.id === node.id);
+      if (current) onNodeDrag(event, current);
+    };
+    const stop = (event: PointerEvent) => {
+      if (finished || event.pointerId !== pointerId) return;
+      move(event);
+      if (finished) return;
+      finished = true;
+      cleanup();
+      if (!started) return;
+      rawOnNodesChange([{ id: node.id, type: "position", dragging: false, position: lastPosition }]);
+      const current = useBoard.getState().nodes.find((n) => n.id === node.id);
+      if (current) void onNodeDragStop(lastEvent, current, [current]);
+    };
+    const cancel = (event?: Event) => {
+      if (event && "pointerId" in event && event.pointerId !== pointerId) return;
+      if (started) stop(lastEvent as PointerEvent);
+      else { finished = true; cleanup(); }
+    };
+    window.addEventListener("pointermove", move, true);
+    window.addEventListener("pointerup", stop, true);
+    window.addEventListener("pointercancel", cancel, true);
+    window.addEventListener("blur", cancel);
+  }, [screenToFlowPosition, snapshot, rawOnNodesChange, onNodeDrag, onNodeDragStop]);
 
   /* ---- 建组框画 ---- */
   const finishGroupDraw = () => {
@@ -1210,6 +1432,7 @@ export function SmartCanvas() {
     <div
       className="canvas-wrap"
       ref={wrapRef}
+      onPointerDownCapture={onCtrlMemberPointerDown}
       onTouchStartCapture={(e) => { prepareNodeDrag(e.target); }}
       onClickCapture={(e) => {
         const t = e.target as HTMLElement;
@@ -1251,8 +1474,25 @@ export function SmartCanvas() {
         onPaneContextMenu={onPaneContextMenu}
         onNodeContextMenu={onNodeContextMenu}
         onEdgeContextMenu={onEdgeContextMenu}
-        onNodeDragStart={(_e, _node) => {
-          snapshot();
+        onNodeDragStart={(e, node, draggedNodes) => {
+          snapshot(true);
+          setGroupDropPreview(null);
+          const stateNodes = useBoard.getState().nodes;
+          const parent = stateNodes.find((n) => n.id === node.parentId);
+          const viaParentId = parent && !draggedNodes.some((n) => n.id === node.id) && draggedNodes.some((n) => n.id === parent.id)
+            ? parent.id
+            : undefined;
+          ctrlMemberDrag.current = "ctrlKey" in e && e.ctrlKey && isOrdinaryGroup(parent)
+            ? {
+              id: node.id,
+              offset: absoluteNodePosition(stateNodes, parent),
+              detached: false,
+              native: true,
+              viaParentId,
+              originRelative: { ...node.position },
+              parentOrigin: { ...parent.position },
+            }
+            : null;
           assistantDragOrigin.current = new Map(useBoard.getState().nodes.map(n => [n.id, { position: { ...n.position }, parentId: n.parentId, extent: n.extent }]));
           // 拖动期间不弹生成设置面板（点击节点后才显示）
           useUi.getState().setGenPanelSuppressed(true);

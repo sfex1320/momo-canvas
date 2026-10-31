@@ -4,8 +4,9 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { IcClose } from "./icons";
 
-export function Switch({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) {
-  return <button type="button" className={`switch ${on ? "on" : ""}`} onClick={() => onChange(!on)} />;
+export function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label?: string }) {
+  return <button type="button" role="switch" aria-checked={on} aria-label={label}
+    className={`switch ${on ? "on" : ""}`} onClick={() => onChange(!on)} />;
 }
 
 /** 数字输入框（本地文本态）：编辑期间允许空串/中间态自由输入，失焦或回车按 [min,max] 钳制提交。
@@ -45,6 +46,7 @@ export function NumInput({
     <input
       className={className}
       type="number"
+      onFocus={e => e.currentTarget.select()}
       min={min}
       max={max}
       step={step}

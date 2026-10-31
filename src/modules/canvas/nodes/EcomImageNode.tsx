@@ -231,7 +231,6 @@ export function EcomWorkshop({ id, d, onClose }: { id: string; d: EcomImageData;
 
 export const EcomImageNode = memo(function EcomImageNode({ id, data, selected }: NodeProps) {
   const d = data as EcomImageData;
-  const setLightbox = useUi((s) => s.setLightbox);
   const upd = useBoard((s) => s.updateData);
   const running = d.status === "running";
   const mode = d.outMode ?? "image";
@@ -281,9 +280,7 @@ export const EcomImageNode = memo(function EcomImageNode({ id, data, selected }:
           ) : null}
           {hasResult ? (
             <>
-              <button className="nt-btn" title="放大预览长图" onClick={() => setLightbox(d.result!)}>
-                <IcScan size={14} /> 放大
-              </button>
+              
               <button className="nt-btn" title="保存长图到本地" onClick={save}>
                 <IcDownload size={14} /> 保存
               </button>

@@ -1,18 +1,32 @@
+import { isComfyDisplayOnlyNode } from "../comfyFrontendKinds";
+import { prepareQwenImageInputs, syncQwenImageMode } from "../comfyQwenInputs";
+import { randomComfySeed, comfySubmitError } from "./comfyValidation";
 /**
  * ComfyUI 服务 — HTTP REST 直连
  *  探活 /system_stats · 提交 /prompt · 轮询 /history/{id} · 取图 /view · 传图 /upload/image
  *  进度：/ws WebSocket 实时节点级进度（连不上时静默退回轮询文案）
  */
-import type { ComfyExposedParam, ComfyParamKind, ComfyTemplate, ComfyVariant, ComfyWfNode } from "../types";
+import type { ComfyExposedParam, ComfyParamKind, ComfyTemplate, ComfyVariant, ComfyWfNode, ComfyImageOutput, ComfyTextSource, AgentProviderJob } from "../types";
 import { xfetch, trimBase, readErrorBody } from "./http";
-import { dataUrlToBlob, toDataUrl, uid } from "../utils";
+import { toDataUrl, uid, isTauri } from "../utils";
 import { zhNode } from "../../modules/comfy/wfGraph";
+import { comfyWidgetMeta } from "../comfyWidgetMeta";
+import { downloadComfyImage, downloadComfyVideo, readLocalComfyVideo, comfyOutputSegments, localComfyHost, comfyFileFromView, type ComfyOutputFile } from "../comfyOutput";
+import { analyzeTextInputs, COMFY_SLOT_NONE, type UpstreamTextPart } from "../comfyInputMap";
+import { fetchBytes } from "./assetFiles";
 
 export function normalizeHost(host: string): string {
   let h = host.trim();
   if (!h) return "";
   if (!/^https?:\/\//i.test(h)) h = `http://${h}`;
   return trimBase(h);
+}
+
+/** 重读当前服务的已生成图片，不提交；旧同名本机文件无job/字节证明，不能作为离线替代。 */
+export async function recoverComfyImageUrl(host:string,src:string,_roots:string[]=[],signal?:AbortSignal,_preferLocal=false):Promise<string> {
+  const base=normalizeHost(host),file=comfyFileFromView(src,base);
+  if(!file)throw Error("此图片不是当前 ComfyUI 的已生成结果");
+  return downloadComfyImage(downloadSignal=>toDataUrl(src,(input,init)=>xfetch(input as string,{...init,signal:downloadSignal,cache:'no-store'},{timeoutMs:300000,byteSafeResponseHeaders:true}),"image"),undefined,signal,300000);
 }
 
 export async function pingComfy(host: string): Promise<{ ok: boolean; info?: string; err?: string }> {
@@ -113,8 +127,8 @@ const isConnection = (v: unknown): v is [string, number] =>
 
 export const isImageLoaderClass = (ct: string) => /loadimage/i.test(ct);
 
-/** imageSlotMap 的哨兵值：明确「这个入口不喂图」（区别于 undefined = 走默认顺序分配） */
-export const COMFY_SLOT_NONE = "__none__";
+/** imageSlotMap 的哨兵值：明确「这个入口不喂图」（区别于 undefined = 走默认顺序分配）；定义在纯模块 comfyInputMap */
+export { COMFY_SLOT_NONE };
 export const isOutputClass = (ct: string) => /saveimage|previewimage|save|preview/i.test(ct);
 
 function guessKind(node: ComfyWfNode, input: string, value: unknown): ComfyParamKind {
@@ -159,6 +173,7 @@ export function analyzeCaps(wf: Record<string, ComfyWfNode>): WfCaps {
       if (isConnection(v) || typeof v !== "string") continue;
       const looksText =
         (n.class_type === "CLIPTextEncode" && input === "text") ||
+        (n.class_type === "PrimitiveStringMultiline" && input === "value") ||
         ["text", "prompt", "caption", "positive_prompt", "negative_prompt"].includes(input.toLowerCase());
       if (!looksText) continue;
       const negative =
@@ -375,20 +390,23 @@ export function pruneNodesWithServants(
 
 /* ---------------- object_info（节点类型说明书，用于提交前校验） ---------------- */
 
-const objectInfoCache = new Map<string, Promise<Record<string, any> | null>>();
+const objectInfoCache = new Map<string, {promise:Promise<Record<string, any> | null>;expiresAt:number}>();
 
 /** 拉取并缓存 /object_info；失败返回 null（不阻断运行） */
 export function fetchObjectInfo(host: string): Promise<Record<string, any> | null> {
   const base = normalizeHost(host);
-  let p = objectInfoCache.get(base);
+  const cached=objectInfoCache.get(base);
+  let p = cached && (!cached.expiresAt || cached.expiresAt>Date.now()) ? cached.promise : undefined;
   if (!p) {
     p = xfetch(`${base}/object_info`)
       .then((r) => (r.ok ? (r.json() as Promise<Record<string, any>>) : null))
       .catch(() => null);
-    objectInfoCache.set(base, p);
+    const entry={promise:p,expiresAt:0};objectInfoCache.set(base, entry);
     // 失败的不缓存，下次重试
     void p.then((v) => {
+      if(objectInfoCache.get(base)!==entry)return;
       if (!v) objectInfoCache.delete(base);
+      else entry.expiresAt=Date.now()+60000;
     });
   }
   return p;
@@ -405,12 +423,7 @@ export function comboOptionsFor(
   classType: string,
   input: string,
 ): string[] | undefined {
-  const oi = objectInfo?.[classType]?.input;
-  if (!oi) return undefined;
-  const def = oi.required?.[input] ?? oi.optional?.[input];
-  if (!Array.isArray(def) || !Array.isArray(def[0])) return undefined;
-  const opts = def[0].filter((x: unknown): x is string => typeof x === "string");
-  return opts.length ? opts : undefined;
+  return comfyWidgetMeta(objectInfo, classType, input)?.options?.map(String);
 }
 
 /**
@@ -427,11 +440,13 @@ export async function enrichParamsWithCombo(
   const info = await fetchObjectInfo(host);
   if (!info) return params;
   return params.map((p) => {
-    const opts = comboOptionsFor(info, wf[p.nodeId]?.class_type ?? "", p.input);
-    if (!opts) return p;
+    const meta = comfyWidgetMeta(info, wf[p.nodeId]?.class_type ?? "", p.input);
+    // 在线声明是当前约束；只有离线时才能复用旧选项与范围。
+    const clean={...p};
+    for(const key of ['options','displayName','tooltip','min','max','step','widget','multiline'] as const)delete clean[key];
     // 类型矫正：combo（object_info 定义是选项数组）一律按文本下拉渲染——数字枚举的 combo
     // 会被值类型误判成 number 丢掉下拉；seed/image/toggle 的语义判定不动
-    return { ...p, options: opts, kind: p.kind === "text" || p.kind === "number" ? "text" : p.kind };
+    return { ...clean, ...meta, classType:wf[p.nodeId]?.class_type, kind: meta?.options?.length && (p.kind === "text" || p.kind === "number") ? "text" : p.kind };
   });
 }
 
@@ -495,87 +510,51 @@ function upstreamNodeIds(node: ComfyWfNode): string[] {
 export type ExtractVariantResult = {
   /** 提取后的子工作流（只含白名单节点；连线指向白名单外的会保留，交给 object_info 报错） */
   wf: Record<string, ComfyWfNode>;
-  /** 实际进入白名单的节点 id（含祖先闭包 + 显式共享） */
+  /** 实际提交的节点 id（输出依赖闭包，含必要共享节点） */
   allowed: string[];
-  /** 连线指向了白名单外节点的输入列表（供 UI 提示「依赖未选」） */
+  /** 连线指向缺失依赖节点的输入列表 */
   dangling: Array<{ from: string; input: string; missing: string }>;
 };
 
-/**
- * 按 variant 的 nodeIds + outputNodeIds 反向祖先闭包 + 显式 sharedNodeIds，
- * 从 tpl.workflow 中提取白名单子工作流。
- *
- * allowed 构成（方案 §18.5）：
- *   分支 nodeIds（用户框选的节点，全部保留）
- *   + outputNodeIds 反向无界祖先闭包（输出链上的所有必要上游，含共享的模型/文本前置）
- *   + 显式 sharedNodeIds（不在输出反链上、但分支需要引用的节点，如参数注入）
- *
- * 关于 sharedNodeIds 与闭包的关系：
- * - ComfyUI 工作流的依赖都是连线，输出反链上的共享前置（如 CheckpointLoader）会被
- *   无界闭包自动收编——这是正确的，因为输出链确实需要它们。
- * - sharedNodeIds 的真正作用是：① 供 UI 标记「多分支共享」徽标；② §18.6 的非共享节点
- *   重叠检测；③ 给那些被分支节点引用、但不在任何输出反链上的节点一个显式入口。
- * - dangling（连线指向白名单外）在正常工作流里几乎不会触发，因为闭包已经把反链全收编了；
- *   它只在「分支节点引用了非反链上的外部节点且未声明 shared」时出现，作为防御性兜底。
- *
- * 其他规则：
- * - default 分支（老模板）nodeIds 为空时，等价于整个工作流，保证老行为零回归。
- * - 正式分支（非 default）必须至少有一个 outputNodeIds，否则抛中文错误。
- */
+/** 指定输出及其必要上游；共享模型/编码器沿连接纳入，不含兄弟输出链。 */
+export function workflowOutputDependencies(wf: Record<string, ComfyWfNode>, outputNodeIds: readonly string[]): string[] {
+  const queue=outputNodeIds.filter(id=>!!wf[id]),seen=new Set<string>(queue);
+  for (let i=0;i<queue.length;i++) for (const up of upstreamNodeIds(wf[queue[i]])) {
+    if (wf[up]&&!seen.has(up)) {seen.add(up);queue.push(up);}
+  }
+  return [...seen];
+}
+
+function activeVariant(tpl: ComfyTemplate, variantId?: string): ComfyVariant | undefined {
+  if (variantId) return tpl.variants?.find(v=>v.id===variantId);
+  return tpl.variants?.find(v=>v.id==='default') ?? (tpl.variants?.length===1 ? tpl.variants[0] : undefined);
+}
+
+/** 执行入口必须明确选中一套分支；失效 id 不允许回退成整图。 */
+export function resolveComfyVariantId(tpl: ComfyTemplate, variantId?: string): string | undefined {
+  if (variantId&&!tpl.variants?.some(v=>v.id===variantId)) throw new Error(`子工作流分支「${variantId}」已不存在，请重新选择分支`);
+  const selected=activeVariant(tpl,variantId);
+  if (!selected&&(tpl.variants?.length??0)>1) throw new Error('请先选择要运行的子工作流分支');
+  return selected?.id;
+}
+
+/** 按输出反向提取执行图；nodeIds/sharedNodeIds 是编辑归属，不额外启动其它输出。 */
 export function extractVariantWorkflow(
   tpl: ComfyTemplate,
   variantId: string | undefined,
 ): ExtractVariantResult {
   const wf = tpl.workflow;
   const allIds = Object.keys(wf);
-  // 找 variant：未指定 / 找不到 / 是 default 分支 → 整个工作流（老模板兼容路径）
-  const variant = variantId ? tpl.variants?.find((v) => v.id === variantId) : undefined;
-  const isDefaultFallback = !variant || variant.id === "default";
-
-  // default 分支且 nodeIds 为空（老模板 normalize 出的 default）→ 等价整个工作流
-  const seedNodeIds = variant && variant.nodeIds.length ? variant.nodeIds : isDefaultFallback ? allIds : [];
-
-  // 正式分支（非 default）没有节点：报错
-  if (!seedNodeIds.length) {
-    const msg = variant
-      ? `子工作流分支「${variant.name}」没有归属节点，请先在模板编辑器中框选节点`
-      : "未选择子工作流分支，且模板没有默认分支";
-    throw new Error(msg);
-  }
-
-  // 1. allowed 起点 = 分支 nodeIds + 显式 sharedNodeIds
-  const allowed = new Set<string>(seedNodeIds);
-  if (variant?.sharedNodeIds) for (const id of variant.sharedNodeIds) if (wf[id]) allowed.add(id);
-
-  // 2. 输出反向无界闭包：从 outputNodeIds 出发，沿连线反向收编所有必要上游。
-  //    含共享的模型/文本前置——它们是输出链必须经过的节点，方案 §18.5「反向找到的必要祖先」。
+  const variant=activeVariant(tpl,variantId);
+  // 未定义分支的旧模板，以及未指定输出的旧单 default，继续使用原整图行为。
+  const legacy=!variant||(variant.id==='default'&&tpl.variants?.length===1&&!variant.outputNodeIds.length);
   const outputSeedsRaw = variant?.outputNodeIds?.length ? variant.outputNodeIds : [];
-  if (outputSeedsRaw.length) {
-    const validOutputs = outputSeedsRaw.filter((id) => wf[id]);
-    if (!validOutputs.length) {
-      throw new Error(
-        `子工作流分支「${variant?.name}」的输出节点（${outputSeedsRaw.join(", ")}）在工作流中不存在`,
-      );
-    }
-    const queue = [...validOutputs];
-    const seen = new Set<string>(queue);
-    while (queue.length) {
-      const id = queue.shift()!;
-      allowed.add(id);
-      for (const up of upstreamNodeIds(wf[id])) {
-        if (wf[up] && !seen.has(up)) {
-          seen.add(up);
-          queue.push(up);
-        }
-      }
-    }
-  } else if (!isDefaultFallback) {
-    // 正式分支必须指定输出（方案 §18.6：不允许没有输出的正式分支）
-    throw new Error(`子工作流分支「${variant?.name}」没有指定输出节点`);
-  }
+  if (!outputSeedsRaw.length&&!legacy) throw new Error(`子工作流分支「${variant?.name}」没有指定输出节点`);
+  const missingOutputs=outputSeedsRaw.filter(id=>!wf[id]);
+  if (missingOutputs.length) throw new Error(`子工作流分支「${variant?.name}」的输出节点（${missingOutputs.join(', ')}）在工作流中不存在`);
+  const allowed=new Set(outputSeedsRaw.length?workflowOutputDependencies(wf,outputSeedsRaw):allIds);
 
-  // 3. 过滤工作流：只保留白名单节点；连线指向白名单外的记入 dangling（不删连线、不跨接）
-  //    正常工作流里 dangling 几乎不触发（闭包已收编反链）；它防御「分支引用了非反链外部节点」。
+  // 只保留输出依赖；缺失连线记入 dangling，不删连线或跨接到另一条链。
   //    ⚠️ 必须深拷贝节点：后续 runComfyTemplate 会修改 node.inputs（写提示词/图片名/参数），
   //    不拷贝会污染 store 里的模板本体（P0-1 修复）。
   const out: Record<string, ComfyWfNode> = {};
@@ -583,7 +562,7 @@ export function extractVariantWorkflow(
   for (const id of allowed) {
     const node = wf[id];
     if (!node) continue;
-    out[id] = { ...node, inputs: { ...node.inputs }, _meta: node._meta ? { ...node._meta } : undefined };
+    out[id] = structuredClone(node);
     for (const [input, v] of Object.entries(node.inputs ?? {})) {
       if (isConnection(v) && !allowed.has(v[0])) {
         dangling.push({ from: id, input, missing: v[0] });
@@ -600,33 +579,33 @@ export function extractAndPruneVariant(
   variantId: string | undefined,
 ): { wf: Record<string, ComfyWfNode>; dangling: ExtractVariantResult["dangling"] } {
   const { wf, dangling } = extractVariantWorkflow(tpl, variantId);
-  const variant = variantId ? tpl.variants?.find((v) => v.id === variantId) : undefined;
+  const variant = activeVariant(tpl,variantId);
   const pruned = pruneDisabled(wf, variant?.disabledNodes ?? tpl.disabledNodes);
   return { wf: pruned, dangling };
 }
 
 /** 获取模板的有效参数列表：指定分支优先用分支 params，否则回落顶层 params（老模板兼容） */
 export function effectiveParams(tpl: ComfyTemplate, variantId?: string): ComfyExposedParam[] {
-  if (variantId) {
-    const v = tpl.variants?.find((x) => x.id === variantId);
-    if (v) return v.params;
-  }
-  return tpl.params;
+  const v=activeVariant(tpl,variantId);
+  if (!v) return tpl.params;
+  const allowed=v.outputNodeIds.length?new Set(workflowOutputDependencies(tpl.workflow,v.outputNodeIds)):undefined;
+  const seen=new Set<string>();
+  return v.params.filter(p=>{
+    if ((allowed&&!allowed.has(p.nodeId))||seen.has(p.key)) return false;
+    seen.add(p.key);return true;
+  });
 }
 
 /** 获取模板的有效输出节点：指定分支优先用分支 outputNodeIds[0]，否则回落顶层 outputNodeId */
 export function effectiveOutputNodeId(tpl: ComfyTemplate, variantId?: string): string | undefined {
-  if (variantId) {
-    const v = tpl.variants?.find((x) => x.id === variantId);
-    if (v?.outputNodeIds.length) return v.outputNodeIds[0];
-  }
+  const v=activeVariant(tpl,variantId);
+  if (v?.outputNodeIds.length) return v.outputNodeIds[0];
   return tpl.outputNodeId;
 }
 
 /** 在 tpl 中按 id 查 variant（便利方法，供 UI / runner 使用） */
 export function findVariant(tpl: ComfyTemplate, variantId?: string): ComfyVariant | undefined {
-  if (!variantId) return undefined;
-  return tpl.variants?.find((v) => v.id === variantId);
+  return activeVariant(tpl,variantId);
 }
 
 /**
@@ -638,23 +617,45 @@ export function buildImageEntries(tpl: ComfyTemplate, variantId?: string): { key
   const eff = effectiveParams(tpl, variantId);
   const imgParams = eff.filter((p) => p.kind === "image");
   const occupied = new Set(imgParams.map((p) => p.nodeId));
-  const { wf } = extractVariantWorkflow(tpl, variantId);
+  const { wf: original } = extractVariantWorkflow(tpl, variantId);
+  const wf = structuredClone(original);
+  const qwen = prepareQwenImageInputs(wf);
   const loaders = Object.keys(wf)
     .filter((id) => isImageLoaderClass(wf[id].class_type) && !occupied.has(id))
-    .sort((a, b) => Number(a) - Number(b) || a.localeCompare(b));
+    .sort((a, b) => {
+      const ai=qwen.findIndex(e=>e.id===a), bi=qwen.findIndex(e=>e.id===b);
+      return ai>=0&&bi>=0 ? ai-bi : ai>=0 ? -1 : bi>=0 ? 1 : Number(a)-Number(b)||a.localeCompare(b);
+    });
   return [
     ...imgParams.map((p) => ({ key: p.key, label: p.label })),
-    ...loaders.map((id) => ({ key: `${id}.image`, label: zhNode(wf[id]) })),
+    ...loaders.map((id) => ({ key: `${id}.image`, label: qwen.find(e=>e.id===id)?.label ?? zhNode(wf[id]) })),
   ];
 }
 
 /* ---------------- 运行 ---------------- */
 
+/** 保留底层原因，但让节点明确指出失败发生在素材上传阶段。 */
+async function uploadComfyFile(host: string, body: FormData) {
+  const url = `${normalizeHost(host)}/upload/image`;
+  try { return await xfetch(url, { method: "POST", body }); }
+  catch (error) {
+    if (error instanceof Error && error.name === "AbortError") throw error;
+    throw new Error(`向 ComfyUI 上传素材时连接失败（${normalizeHost(host)}）。请确认 ComfyUI 已启动、端口一致且服务未中断。详情：${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+
+async function comfyUploadBlob(src: string): Promise<Blob> {
+  // 上游既可能是dataURL，也可能是原图库asset协议/绝对路径；统一复用原字节读取层。
+  const { bytes, mime } = await fetchBytes(src);
+  if (!bytes.byteLength) throw new Error("素材读取为空（0字节），已停止上传ComfyUI，请核对原图库文件");
+  return new Blob([new Uint8Array(bytes)], { type: mime });
+}
+
 export async function uploadImageToComfy(host: string, dataUrl: string): Promise<string> {
   const fd = new FormData();
-  fd.append("image", dataUrlToBlob(dataUrl), `momo_${uid(6)}.png`);
+  fd.append("image", await comfyUploadBlob(dataUrl), `momo_${uid(6)}.png`);
   fd.append("overwrite", "true");
-  const resp = await xfetch(`${normalizeHost(host)}/upload/image`, { method: "POST", body: fd });
+  const resp = await uploadComfyFile(host, fd);
   if (!resp.ok) throw new Error(`上传图片到 ComfyUI 失败 ${resp.status}: ${await readErrorBody(resp)}`);
   const j = await resp.json();
   return j.subfolder ? `${j.subfolder}/${j.name}` : j.name;
@@ -664,12 +665,12 @@ export const isVideoLoaderClass = (ct: string) => /loadvideo/i.test(ct);
 
 /** 上传视频到 ComfyUI 的 input 目录（/upload/image 接口对任意文件通用） */
 export async function uploadVideoToComfy(host: string, src: string): Promise<string> {
-  const blob = src.startsWith("data:") ? dataUrlToBlob(src) : await (await xfetch(src)).blob();
+  const blob = await comfyUploadBlob(src);
   const ext = /webm/.test(blob.type) ? "webm" : /quicktime|mov/.test(blob.type) ? "mov" : "mp4";
   const fd = new FormData();
   fd.append("image", blob, `momo_${uid(6)}.${ext}`);
   fd.append("overwrite", "true");
-  const resp = await xfetch(`${normalizeHost(host)}/upload/image`, { method: "POST", body: fd });
+  const resp = await uploadComfyFile(host, fd);
   if (!resp.ok) throw new Error(`上传视频到 ComfyUI 失败 ${resp.status}: ${await readErrorBody(resp)}`);
   const j = await resp.json();
   return j.subfolder ? `${j.subfolder}/${j.name}` : j.name;
@@ -677,19 +678,19 @@ export async function uploadVideoToComfy(host: string, src: string): Promise<str
 
 /** 上传音频到 ComfyUI 的 input 目录（与视频同一通用上传接口） */
 export async function uploadAudioToComfy(host: string, src: string): Promise<string> {
-  const blob = src.startsWith("data:") ? dataUrlToBlob(src) : await (await xfetch(src)).blob();
+  const blob = await comfyUploadBlob(src);
   const ext = /wav/.test(blob.type) ? "wav" : /mpeg|mp3/.test(blob.type) ? "mp3" : /ogg/.test(blob.type) ? "ogg" : /m4a|mp4|aac/.test(blob.type) ? "m4a" : "wav";
   const fd = new FormData();
   fd.append("image", blob, `momo_${uid(6)}.${ext}`);
   fd.append("overwrite", "true");
-  const resp = await xfetch(`${normalizeHost(host)}/upload/image`, { method: "POST", body: fd });
+  const resp = await uploadComfyFile(host, fd);
   if (!resp.ok) throw new Error(`上传音频到 ComfyUI 失败 ${resp.status}: ${await readErrorBody(resp)}`);
   const j = await resp.json();
   return j.subfolder ? `${j.subfolder}/${j.name}` : j.name;
 }
 
 /** images 已回传为 dataURL（显示/下游/资产收录全链路统一）；texts 为 ShowText 等文本输出；videos 为 VHS 合成等视频输出（blob URL） */
-export type ComfyRunResult = { images: string[]; texts: string[]; videos: string[]; videoSpecApplyReport?: VideoSpecApplyReport };
+export type ComfyRunResult = { images: string[]; imageOutputs?: ComfyImageOutput[]; texts: string[]; videos: string[]; videoSpecApplyReport?: VideoSpecApplyReport };
 
 /**
  * 视频规格写入报告（3.5 §6.8）：runComfyTemplate 把 分辨率/帧率/时长 写进工作流后，
@@ -991,12 +992,237 @@ function openProgressSocket(
   };
 }
 
+/** 共享元数据请求可以继续缓存；已停止的任务立即退出等待且不再提交工作流。 */
+function awaitComfyTask<T>(task:Promise<T>,signal?:AbortSignal):Promise<T> {
+  if(!signal)return task;
+  if(signal.aborted)return Promise.reject(signal.reason??new Error('已取消'));
+  return new Promise<T>((resolve,reject)=>{
+    const abort=()=>{signal.removeEventListener('abort',abort);reject(signal.reason??new Error('已取消'));};
+    signal.addEventListener('abort',abort,{once:true});
+    task.then(value=>{signal.removeEventListener('abort',abort);if(signal.aborted)reject(signal.reason??new Error('已取消'));else resolve(value);},error=>{signal.removeEventListener('abort',abort);reject(error);});
+  });
+}
+
+type ComfyOutputReadOptions = {
+  signal?: AbortSignal; localOutputRoots?: string[];
+  /** 导演恢复只读同一任务；每次异步读取后重新核对原目标。 */
+  assertCurrent?: () => void;
+  onProgress?: (msg: string, pct?: number) => void;
+  onGeneratedImages?: (urls: string[], texts: string[]) => void;
+  onImageOutput?: (output: ComfyImageOutput) => Promise<void>;
+};
+export type ComfyJobEvidence = {
+  id: string; host: string; state: "pending" | "running" | "succeeded" | "failed" | "missing";
+  queriedAt: number; outputCount: number;
+};
+/** 回执不携带凭据、工作流正文或任意地址；只接受固定的Comfy任务标识。 */
+export function validateComfyJob(job: AgentProviderJob): void {
+  if (job.kind !== "comfy" || !/^[A-Za-z0-9_-]{1,128}$/.test(job.id) || !Number.isFinite(job.acceptedAt)) throw Error("ComfyUI 任务回执无效");
+  const url = new URL(job.host);
+  if (!["http:", "https:"].includes(url.protocol) || url.username || url.password || url.search || url.hash || normalizeHost(job.host) !== job.host) throw Error("ComfyUI 任务地址无效或包含凭据");
+  for (const ids of [job.outputNodeIds, job.workflowNodeIds]) if (ids && (!Array.isArray(ids) || ids.length > 10000 || ids.some(id => typeof id !== "string" || !/^[A-Za-z0-9_.:-]{1,128}$/.test(id)))) throw Error("ComfyUI 输出范围回执无效");
+  if (job.outputNodeId !== undefined && !/^[A-Za-z0-9_.:-]{1,128}$/.test(job.outputNodeId)) throw Error("ComfyUI 输出节点回执无效");
+  if (job.workflowSHA256 !== undefined && !/^[a-f0-9]{64}$/.test(job.workflowSHA256)) throw Error('ComfyUI 原提交工作流SHA无效');
+}
+async function comfyWorkflowSHA256(workflow: unknown): Promise<string> {
+  const canonical=(v:unknown):unknown=>Array.isArray(v)?v.map(canonical):v&&typeof v==='object'?Object.fromEntries(Object.entries(v).filter(([,v])=>v!==undefined).sort(([a],[b])=>a.localeCompare(b)).map(([k,v])=>[k,canonical(v)])):v;
+  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(canonical(workflow))));
+  return Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
+}
+async function prepareComfySubmission(workflow:Record<string,ComfyWfNode>,clientId:string) {
+  const submitted=structuredClone(workflow),body=JSON.stringify({prompt:submitted,client_id:clientId});
+  const workflowSHA256=await comfyWorkflowSHA256(submitted);
+  return {body,workflowNodeIds:Object.keys(submitted),workflowSHA256};
+}
+async function readComfyJobHistory(job: AgentProviderJob, signal?: AbortSignal) {
+  validateComfyJob(job); signal?.throwIfAborted();
+  const response = await xfetch(`${job.host}/history/${encodeURIComponent(job.id)}`, { signal }, { timeoutMs: 10000 });
+  if (!response.ok) throw Error(`查询原 ComfyUI 任务失败：HTTP ${response.status}`);
+  const data = await response.json();
+  return data?.[job.id];
+}
+/** 仅GET原任务历史/队列，不提交、不清队列，不暴露其他任务的工作流。 */
+export async function queryComfyJob(job: AgentProviderJob, signal?: AbortSignal): Promise<ComfyJobEvidence> {
+  const entry = await readComfyJobHistory(job, signal);
+  const evidence = { id: job.id, host: job.host, queriedAt: Date.now(), outputCount: 0 };
+  if (entry) {
+    const outputs = entry.outputs ?? {}, ids = job.outputNodeIds ?? (job.outputNodeId && outputs[job.outputNodeId] ? [job.outputNodeId] : Object.keys(outputs));
+    evidence.outputCount = ids.reduce((n: number, id: string) => n + ["images", "videos", "gifs", "text", "string", "strings"].reduce((sum, key) => sum + (Array.isArray(outputs[id]?.[key]) ? outputs[id][key].length : 0), 0), 0);
+    return { ...evidence, state: entry.status?.status_str === "error" ? "failed" : "succeeded" };
+  }
+  const response = await xfetch(`${job.host}/queue`, { signal }, { timeoutMs: 10000 });
+  if (!response.ok) throw Error(`查询 ComfyUI 队列失败：HTTP ${response.status}`);
+  const queue = await response.json(), includes = (items: unknown) => Array.isArray(items) && items.some(item => Array.isArray(item) && item[1] === job.id);
+  return { ...evidence, state: includes(queue.queue_running) ? "running" : includes(queue.queue_pending) ? "pending" : "missing" };
+}
+/** 本机0.37支持按job原子取消；旧服务仅删除同ID排队项，绝不降级全局interrupt。 */
+export async function cancelComfyJob(job: AgentProviderJob): Promise<NonNullable<AgentProviderJob["cancellation"]>> {
+  const at = Date.now();
+  try {
+    validateComfyJob(job);
+    const response = await xfetch(`${job.host}/api/jobs/${encodeURIComponent(job.id)}/cancel`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }, { timeoutMs: 10000 });
+    if (response.ok) {
+      const result = await response.json();
+      if (result.cancelled === true) return { at, state: "cancelled", message: "已按原任务ID定向请求取消；退出状态以队列/历史核对为准" };
+      const evidence = await queryComfyJob(job);
+      return { at, state: ["succeeded", "failed"].includes(evidence.state) ? "finished" : "unknown", message: `原任务取消未触发，当前状态：${evidence.state}；未操作其他任务` };
+    }
+    if (![404, 405].includes(response.status)) throw Error(`定向取消返回 HTTP ${response.status}`);
+    const evidence = await queryComfyJob(job);
+    if (evidence.state === "pending") {
+      const removed = await xfetch(`${job.host}/queue`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ delete: [job.id] }) }, { timeoutMs: 10000 });
+      if (!removed.ok) throw Error(`删除本任务排队项返回 HTTP ${removed.status}`);
+      const after = await queryComfyJob(job);
+      return { at, state: after.state === "missing" ? "cancelled" : ["succeeded", "failed"].includes(after.state) ? "finished" : "unknown", message: `仅删除原任务排队项，当前状态：${after.state}；未清空队列` };
+    }
+    return { at, state: ["succeeded", "failed"].includes(evidence.state) ? "finished" : "unsupported", message: `服务不支持原子定向取消，原任务状态：${evidence.state}；未使用全局中断` };
+  } catch { return { at, state: "unknown", message: "原任务定向取消未能确认，请核对原任务；未中断或清理其他任务" }; }
+}
+/** 只读原history并回传已有文件，禁止重新POST/prompt。 */
+export async function recoverComfyJobResult(job: AgentProviderJob, opts: ComfyOutputReadOptions = {}): Promise<ComfyRunResult> {
+  const entry = await readComfyJobHistory(job, opts.signal);
+  if (!entry) throw Error("原 ComfyUI 任务尚无完成历史，请先查询队列；不会重新提交");
+  if (entry.status?.status_str === "error") throw Object.assign(Error("供应商任务失败（原 ComfyUI history.status=error）；不会重新提交"), { providerTaskFailed: true });
+  return readComfyHistoryOutputs(job.host, job.id, entry, job, opts);
+}
+export type ComfyTakeRecoveredResult = {
+  src: string; outputNodeId: string; file: ComfyOutputFile; sha256: string; byteLength: number;
+};
+/** 导演Take只恢复原回执明确记录的单份媒体；不猜输出、不提交、不采用其它分支。 */
+export async function recoverComfyTakeResult(job: AgentProviderJob, kind: 'image'|'video', opts: ComfyOutputReadOptions = {}): Promise<ComfyTakeRecoveredResult> {
+  const guard = () => { opts.signal?.throwIfAborted(); opts.assertCurrent?.(); };
+  guard(); validateComfyJob(job);
+  const ids = job.outputNodeIds ?? (job.outputNodeId ? [job.outputNodeId] : []), workflowIds = job.workflowNodeIds;
+  if (!ids.length || new Set(ids).size !== ids.length || !workflowIds?.length || new Set(workflowIds).size !== workflowIds.length || ids.some(id => !workflowIds.includes(id)) || job.outputNodeId && !ids.includes(job.outputNodeId) || !job.workflowSHA256) throw Error('原Comfy回执缺明确输出/工作流范围或提交SHA，不能补造恢复来源');
+  const entry = await readComfyJobHistory(job, opts.signal); guard();
+  if (!entry || entry.status?.completed !== true || entry.status?.status_str !== 'success') throw Error('原Comfy任务尚未完整成功；只可查询，不重投');
+  if (!Array.isArray(entry.prompt) || entry.prompt[1] !== job.id || !entry.prompt[2] || typeof entry.prompt[2] !== 'object' || Array.isArray(entry.prompt[2]) || JSON.stringify(Object.keys(entry.prompt[2]).sort()) !== JSON.stringify([...workflowIds].sort()) || !Array.isArray(entry.prompt[4]) || ids.some(id => !entry.prompt[4].includes(id))) throw Error('原Comfy历史任务/工作流/输出身份不符，拒绝恢复');
+  const historyWorkflowSHA=await comfyWorkflowSHA256(entry.prompt[2]);guard();
+  if(historyWorkflowSHA!==job.workflowSHA256)throw Error('原Comfy历史工作流不等实际提交SHA，拒绝恢复');
+  const files: Array<{ nodeId: string; file: ComfyOutputFile }> = [];
+  for (const nodeId of ids) {
+    const output = entry.outputs?.[nodeId];
+    if (!output || ['images','videos','gifs'].some(key => output[key] !== undefined && !Array.isArray(output[key]))) throw Error('原Comfy输出节点没有可核对的媒体');
+    for (const file of [...(output.images ?? []), ...(output.videos ?? []), ...(output.gifs ?? [])]) {
+      if (!file || typeof file.filename !== 'string' || (file.type ?? 'output') !== 'output') throw Error('原Comfy结果不是已完成的输出文件');
+      comfyOutputSegments(file);
+      files.push({ nodeId, file: { filename: file.filename, subfolder: file.subfolder ?? '', type: 'output' } });
+    }
+  }
+  const isVideo = (file: ComfyOutputFile) => /\.(mp4|webm|mov|mkv|m4v|avi)$/i.test(file.filename);
+  if (files.length !== 1 || (kind === 'video') !== isVideo(files[0].file)) throw Error('原Comfy输出不是本Take唯一同类媒体，不猜首项');
+  const result = await readComfyHistoryOutputs(job.host, job.id, entry, { ...job, outputNodeIds: ids }, { ...opts, assertCurrent: guard }); guard();
+  const values = kind === 'image' ? result.images : result.videos;
+  if (values.length !== 1) { for (const src of result.videos) if (src.startsWith('blob:')) URL.revokeObjectURL(src); throw Error('原Comfy单份媒体回传不完整'); }
+  const src = values[0];
+  try {
+    const { bytes } = await fetchBytes(src); guard();
+    if (!bytes.byteLength) throw Error('原Comfy输出文件为空');
+    const digest = await crypto.subtle.digest('SHA-256', bytes as BufferSource); guard();
+    return { src, outputNodeId: files[0].nodeId, file: files[0].file, sha256: Array.from(new Uint8Array(digest), n => n.toString(16).padStart(2, '0')).join(''), byteLength: bytes.byteLength };
+  } catch (error) { if (src.startsWith('blob:')) URL.revokeObjectURL(src); throw error; }
+}
+/** 原提交和恢复共用输出筛选/下载，不接受模型伪造的结果地址。 */
+async function readComfyHistoryOutputs(base: string, promptId: string, entry: any, job: AgentProviderJob, opts: ComfyOutputReadOptions, specReport?: VideoSpecApplyReport): Promise<ComfyRunResult> {
+  const branchOutputIds = job.outputNodeIds, outNodeId = job.outputNodeId;
+  // 分支只取选定输出；同链诊断文字可保留，不混入兄弟分支结果。
+  const urls: string[] = [];
+  const origins: Array<{nodeId:string;batchIndex:number;file:{filename:string;subfolder?:string;type?:string}}> = [];
+  const vurls: string[] = [];
+  const vfiles: ComfyOutputFile[] = [];
+  const texts: string[] = [];
+  const outputs = entry.outputs ?? {};
+  if (branchOutputIds) {
+    const missing=branchOutputIds.filter(id=>{
+      const out=outputs[id];
+      return !out||![...(out.images??[]),...(out.gifs??[]),...(out.videos??[]),...(out.text??[]),...(out.string??[]),...(out.strings??[])].some(item=>typeof item==='string'?!!item.trim():!!item?.filename);
+    });
+    if (missing.length) throw new Error(`选定输出节点（${missing.map(id=>`#${id}`).join('、')}）未返回图片、视频或文字，请检查分支输出设置`);
+  }
+  const viewUrl = (f: { filename: string; subfolder?: string; type?: string }) => {
+    const q = new URLSearchParams({ filename: f.filename, subfolder: f.subfolder ?? "", type: f.type ?? "output", momo_job_id: promptId });
+    return `${base}/view?${q.toString()}`;
+  };
+  const nodeIds = branchOutputIds ?? (outNodeId && outputs[outNodeId] ? [outNodeId] : Object.keys(outputs));
+  // 分类按扩展名而非所在键：H3 的自定义 SaveVideo 会把 .mp4 登记在 images 键下，
+  // 只认 videos/gifs 键会漏收视频（应用端报「视频生成未返回结果」，服务端其实已出片）
+  const isVideoFile = (f: { filename: string }) => /\.(mp4|webm|mov|mkv|m4v|avi)$/i.test(f.filename);
+  for (const nid of nodeIds) {
+    for (const [batchIndex,img] of (outputs[nid]?.images ?? []).entries()) {
+      if(isVideoFile(img)){comfyOutputSegments(img);vurls.push(viewUrl(img));vfiles.push(img);}
+      else {urls.push(viewUrl(img));origins.push({nodeId:nid,batchIndex,file:img});}
+    }
+  }
+  for (const nid of Object.keys(outputs).filter(id=>!branchOutputIds||!!job.workflowNodeIds?.includes(id))) {
+    const out = outputs[nid] ?? {};
+    for (const t of [...(out.text ?? []), ...(out.string ?? []), ...(out.strings ?? [])]) {
+      if (typeof t === "string" && t.trim()) texts.push(t.trim());
+    }
+    // VHS_VideoCombine 等视频合成节点的输出叫 gifs（历史命名，内容是视频文件）
+    for (const g of branchOutputIds&&!branchOutputIds.includes(nid)?[]:[...(out.gifs ?? []), ...(out.videos ?? [])]) {
+      if (g?.filename) {comfyOutputSegments(g);vurls.push(viewUrl(g));vfiles.push(g);}
+    }
+  }
+  if (!urls.length && !texts.length && !vurls.length)
+    throw new Error("工作流执行完成，但未在输出节点找到图片、视频或文本");
+  opts.signal?.throwIfAborted();
+  if(urls.length)opts.onGeneratedImages?.(urls,texts);
+
+  // 图片回传 dataURL；视频读取当前服务HTTP的实际字节并回传blob URL，
+  // 进入统一管线（节点显示、下游使用、资产收录、自动保存）
+  const images: string[] = [];
+  const imageOutputs: ComfyImageOutput[]=[];
+  for (const [i, u] of urls.entries()) {
+    opts.signal?.throwIfAborted();
+    opts.onProgress?.(urls.length > 1 ? `回传生成结果 ${i + 1}/${urls.length}…` : "回传生成结果…");
+    images.push(await downloadComfyImage(
+      downloadSignal => toDataUrl(u, (input, init) => xfetch(input as string, {...init,signal:downloadSignal,cache:"no-store"}, {timeoutMs:300000,byteSafeResponseHeaders:true}), "image"),
+      undefined, opts.signal,300000,
+    ));
+    opts.assertCurrent?.();
+    const output={nodeId:origins[i].nodeId,batchIndex:origins[i].batchIndex,promptId,src:images[images.length-1]};
+    imageOutputs.push(output);
+    await opts.onImageOutput?.(output);
+    opts.assertCurrent?.();
+  }
+  const videos: string[] = [];
+  try {
+    for (const [i,u] of vurls.entries()) {
+      opts.signal?.throwIfAborted();
+      opts.onProgress?.("回传视频结果…");
+      const local = isTauri && localComfyHost(base) && opts.localOutputRoots?.length
+        ? (signal:AbortSignal) => readLocalComfyVideo(base,vfiles[i],opts.localOutputRoots!,signal) : undefined;
+      videos.push(await downloadComfyVideo(
+        signal => xfetch(u,{signal,cache:"no-store"},{timeoutMs:300000,byteSafeResponseHeaders:true}),local,opts.signal,
+      ));
+      opts.assertCurrent?.();
+    }
+    opts.signal?.throwIfAborted();
+  } catch (error) {
+    for (const src of videos) if(src.startsWith('blob:'))URL.revokeObjectURL(src);
+    throw error;
+  }
+  return { images, imageOutputs, texts, videos, videoSpecApplyReport: specReport };
+}
+
 export async function runComfyTemplate(
   host: string,
   tpl: ComfyTemplate,
   paramValues: Record<string, string | number | boolean>,
   opts: {
     onProgress?: (msg: string, pct?: number) => void;
+    onPromptId?: (promptId:string)=>void | Promise<void>;
+    /** 受理回执先持久化，之后才开始轮询；取消后仍保留同一任务ID。 */
+    onProviderJob?: (job: AgentProviderJob) => Promise<void>;
+    cancelOnAbort?: boolean;
+    /** 所有准备/上传完成后、紧贴真正提交前持久化意图并复核授权。 */
+    beforeSubmit?: () => Promise<void>;
+    onImageOutput?: (output:ComfyImageOutput)=>Promise<void>;
+    /** 记录服务已生成的文件，下载失败后仍可重读；不代表任务已成功回传。 */
+    onGeneratedImages?: (urls:string[],texts:string[])=>void;
+    strictImageDownload?: boolean;
+    /** 本机启动配置给出的目录，仅用于已生成图片的回传恢复。 */
+    localOutputRoots?: string[];
     signal?: AbortSignal;
     /** 上游图片（dataURL）：自动喂给图片参数 → LoadImage 节点 → 缺失的必填图片输入 */
     upstreamImages?: string[];
@@ -1006,13 +1232,21 @@ export async function runComfyTemplate(
     upstreamVideos?: string[];
     /** 上游音频：自动上传并喂给 LoadAudio 类节点（MiniMax H3 REF2VA 等音频参考工作流） */
     upstreamAudios?: string[];
-    /** 子工作流分支 id；undefined/找不到/default → 走整个工作流（老模板兼容） */
+    /** 子工作流分支 id；缺省只使用明确 default/唯一分支，失效 id 报错。 */
     variantId?: string;
     /**
      * 图片输入精确映射：入口 key（"nodeId.input"，与暴露参数 key 同构）→ 上游图 dataURL。
      * 指定了的入口精确用这张图；未映射的入口仍走默认顺序分配（旧行为零回归）。
+     * 映射绑定的图必须仍在 upstreamImages 里——断线后不悄悄继续上传，提交前报错。
      */
     imageSlotMap?: Record<string, string>;
+    /**
+     * 文本输入映射：可编辑文本参数 key（"nodeId.input"）→ 上游文本来源（指定节点段 / 合并全部 / 不接入）。
+     * 与 upstreamTextParts 配合每轮取实时输出；只覆盖本轮提交副本，手填值不动。
+     */
+    textInputMap?: Record<string, ComfyTextSource>;
+    /** 上游文本段（带来源节点 id，与 upstreamTexts 同序）：文本映射按 nodeId 取段 */
+    upstreamTextParts?: UpstreamTextPart[];
     /**
      * 片段时长（秒）：写入工作流的「时长槽位」——优先标签含 时长/duration/秒 的数字型暴露参数
      * （如 H3 模板的「时长（秒）」PrimitiveFloat），回退到标题含时长的节点上的字面量数字输入。
@@ -1032,21 +1266,33 @@ export async function runComfyTemplate(
     resolution?: { aspect?: string; mp?: number; width?: number; height?: number };
   } = {},
 ): Promise<ComfyRunResult> {
+  opts.signal?.throwIfAborted();
   const base = normalizeHost(host);
   if (!base) throw new Error("请先在「设置 → ComfyUI」中填写服务地址");
 
-  // 1. 提取子工作流分支（include-list + 依赖闭包 + 安全忽略），再写入参数值。
-  //    variantId 为空 / default / 老模板 → extractAndPruneVariant 返回整个工作流，行为零回归。
-  const { wf: wfRaw, dangling } = extractAndPruneVariant(tpl, opts.variantId);
+  // 1. 从选定输出提取依赖闭包，再写入本分支参数；旧无分支模板保留原行为。
+  const variantId=resolveComfyVariantId(tpl,opts.variantId);
+  const variant=activeVariant(tpl,variantId);
+  const branchOutputIds=variant?.outputNodeIds.length?[...new Set(variant.outputNodeIds)]:undefined;
+  const { wf: wfRaw, dangling } = extractAndPruneVariant(tpl, variantId);
   if (dangling.length) {
     const detail = dangling.slice(0, 3).map((d) => `#${d.from}.${d.input} → #${d.missing}`).join("；");
     throw new Error(
-      `子工作流分支有 ${dangling.length} 处依赖未选入分支（如 ${detail}），请在模板编辑器中补全共享节点或重新框选`,
+      `子工作流分支有 ${dangling.length} 处依赖节点不存在（如 ${detail}），请检查缺失节点或重新导入完整工作流`,
     );
   }
-  let wf: Record<string, ComfyWfNode> = wfRaw;
-  const params = effectiveParams(tpl, opts.variantId);
-  const outNodeId = effectiveOutputNodeId(tpl, opts.variantId);
+  // 兼容旧版本已导入的模板：前端分组开关不属于后端执行图。
+  let wf: Record<string, ComfyWfNode> = Object.fromEntries(Object.entries(wfRaw).filter(([, n]) => !isComfyDisplayOnlyNode(n.class_type)));
+  const assertBranchOutputs=()=>{
+    const missing=branchOutputIds?.filter(id=>!wf[id]);
+    if (missing?.length) throw new Error(`选定输出节点（${missing.map(id=>`#${id}`).join('、')}）已被忽略或因缺少素材不可用，请检查分支设置`);
+  };
+  assertBranchOutputs();
+  const params = effectiveParams(tpl, variantId);
+  const qwenInputs = prepareQwenImageInputs(wf);
+  const seedInfo = await awaitComfyTask(fetchObjectInfo(host),opts.signal);
+  const positiveTextEntries=new Set(analyzeCaps(wf).textEntries.filter(entry=>!entry.negative).map(entry=>`${entry.nodeId}.${entry.input}`));
+  const outNodeId = effectiveOutputNodeId(tpl, variantId);
   const nodeTitle = (nid: string) => {
     const n = wf[nid];
     return n ? n._meta?.title ?? n.class_type : nid;
@@ -1054,17 +1300,67 @@ export async function runComfyTemplate(
 
   // 精确映射占用的图从队列扣除，避免同一张图被默认顺序再喂给别的入口
   // （同一张图映射给两个入口是允许的：ensureUploaded 有缓存，不会重复上传；NONE 哨兵不占图）
-  const mappedSrcs = new Set(Object.values(opts.imageSlotMap ?? {}).filter((s) => s !== COMFY_SLOT_NONE));
+  const imageEntryKeys=new Set([
+    ...params.filter(p=>p.kind==='image'&&wf[p.nodeId]).map(p=>p.key),
+    ...Object.keys(wf).filter(id=>isImageLoaderClass(wf[id].class_type)).map(id=>`${id}.image`),
+  ]);
+  // 0. 输入映射对账（提交前）+ 文本覆盖/自动填充目标一次解析：
+  //    参数列表与下方循环同源（当前分支有效 + object_info 在线矫正 combo），UI 覆盖状态与提交行为字面一致；
+  //    图片映射断线 / 文本映射来源失效 → 明确报错，不把旧内容悄悄喂进工作流。
+  //    只对账当前有效入口（imageEntryKeys / 当前分支有效参数），换分支或换模板后的旧键不参与、不误报。
+  const textAnalysis = (() => {
+    const preErrors: string[] = [];
+    if (opts.imageSlotMap && opts.upstreamImages) {
+      const ups = new Set(opts.upstreamImages);
+      for (const [key, src] of Object.entries(opts.imageSlotMap)) {
+        if (src === COMFY_SLOT_NONE || !imageEntryKeys.has(key) || ups.has(src)) continue;
+        // 暴露图片参数有本地手填值时本地值严格优先（见下方参数循环），失效映射是惰性数据——
+        // 不拦截、不上传；面板同步显示「本地值优先 · 来源已断开」中性提示，可在输入映射里清除。
+        const ownMapped = paramValues?.[key];
+        if (ownMapped !== undefined && ownMapped !== "") continue;
+        const nid = key.split(".")[0];
+        preErrors.push(`输入映射「${wf[nid] ? nodeTitle(nid) : key}」绑定的图片已不在当前上游（连线可能已断开），请更新输入映射`);
+      }
+    }
+    // 在线矫正后的可编辑文本判定（与 enrichParamsWithCombo 相同的键清理规则），保证映射解析和循环不各说各话
+    const liveTextParams = params.filter((p) => wf[p.nodeId]).map((p) => {
+      const meta = comfyWidgetMeta(seedInfo, wf[p.nodeId].class_type, p.input);
+      if (!meta) return p;
+      const clean = { ...p };
+      for (const key of ["options", "displayName", "tooltip", "min", "max", "step", "widget", "multiline"] as const) delete clean[key];
+      return { ...clean, ...meta };
+    });
+    const analysis = analyzeTextInputs(
+      liveTextParams,
+      positiveTextEntries,
+      paramValues,
+      opts.upstreamTextParts ?? [],
+      opts.textInputMap,
+      // 导演台等旧调用只传 upstreamTexts：自动填充判定同时认两种形态，映射解析仍只认带来源的 parts
+      { hasUpstreamText: !!(opts.upstreamTextParts?.length || opts.upstreamTexts?.length) },
+    );
+    preErrors.push(...analysis.errors);
+    if (preErrors.length) throw new Error(preErrors.join("\n"));
+    return analysis;
+  })();
+  // 精确映射占用的图先从默认队列扣除；但暴露图片参数有本地手填值时本地值严格优先，
+  // 其映射本轮整体惰性（不报错、不占用绑定图）——绑定图留在队列里，仍可自动分配给其他空图片入口
+  const mappedSrcs = new Set(Object.entries(opts.imageSlotMap ?? {}).filter(([key,src])=>{
+    if (!imageEntryKeys.has(key) || src === COMFY_SLOT_NONE) return false;
+    const own = paramValues?.[key];
+    return own === undefined || own === "";
+  }).map(([,src])=>src));
   const imgQueue = (opts.upstreamImages ?? []).filter((s) => !mappedSrcs.has(s));
   let imagesUsed = 0;
   let lastImageSrc: string | undefined;
   const uploadCache = new Map<string, string>();
   const ensureUploaded = async (dataUrl: string): Promise<string> => {
+    opts.signal?.throwIfAborted();
     lastImageSrc = dataUrl;
     let name = uploadCache.get(dataUrl);
     if (!name) {
       opts.onProgress?.(`上传图片到 ComfyUI…`);
-      name = await uploadImageToComfy(host, dataUrl);
+      name = await awaitComfyTask(uploadImageToComfy(host, dataUrl),opts.signal);
       uploadCache.set(dataUrl, name);
     }
     imagesUsed++;
@@ -1076,7 +1372,6 @@ export async function runComfyTemplate(
   let videosUsed = 0;
   let audiosUsed = 0;
   let hasTextParam = false;
-  let firstTextFilled = false;
   for (const p of params) {
     const node = wf[p.nodeId];
     if (!node) continue; // 节点被忽略/不存在
@@ -1084,10 +1379,10 @@ export async function runComfyTemplate(
     if (p.kind === "image") {
       imageParamNodes.add(p.nodeId);
       let v = own !== undefined && own !== "" ? own : undefined;
-      // 取值优先级：用户手填值 > 精确映射（imageSlotMap[p.key]）> 默认顺序（上游图队列）；NONE 哨兵 = 明确不给图
+      // 取值优先级：用户手填值（含非 data: 的已上传文件名）> 精确映射（imageSlotMap[p.key]）> 默认顺序（上游图队列）；NONE 哨兵 = 明确不给图
       const mapped = opts.imageSlotMap?.[p.key];
       if (typeof v === "string" && v.startsWith("data:")) v = await ensureUploaded(v);
-      else if (mapped && mapped !== COMFY_SLOT_NONE) v = await ensureUploaded(mapped);
+      else if (v === undefined && mapped && mapped !== COMFY_SLOT_NONE) v = await ensureUploaded(mapped);
       else if (v === undefined && imgQueue.length) v = await ensureUploaded(imgQueue.shift()!);
       // 没素材的图片入口：不报错也不喂占位图——标记剔除，「有则生效、无则旁路」
       if (v === undefined) {
@@ -1097,13 +1392,24 @@ export async function runComfyTemplate(
       node.inputs[p.input] = v;
       continue;
     }
+    const meta=comfyWidgetMeta(seedInfo,node.class_type,p.input)??p;
     if (p.kind === "text") {
-      hasTextParam = true;
-      const empty = own === undefined || own === "";
-      if (empty && !firstTextFilled && opts.upstreamTexts?.length) {
-        node.inputs[p.input] = opts.upstreamTexts.join("\n");
-        firstTextFilled = true;
-        continue;
+      // 普通可编辑文本（下拉/组合枚举不参与文本映射，也不能吃自动上游文本）
+      const editable = meta.widget!=="combo" && !meta.options?.length;
+      const isPositive = positiveTextEntries.has(`${p.nodeId}.${p.input}`);
+      if (editable && isPositive) hasTextParam = true;
+      if (editable) {
+        // 文本输入映射：指定来源 / 合并全部 → 覆盖本轮提交值（只写提交副本，手填值留在节点数据）
+        const mapped = textAnalysis.values[p.key];
+        if (mapped !== undefined) {
+          node.inputs[p.input] = mapped;
+          continue;
+        }
+        // 自动上游文本：与 UI 覆盖状态同一次解析（autoKey = 首个留空正向字段；不接入/已映射的不在此列）
+        if (p.key === textAnalysis.autoKey && opts.upstreamTexts?.length) {
+          node.inputs[p.input] = opts.upstreamTexts.join("\n");
+          continue;
+        }
       }
     }
     // 种子：留空 = 每次随机（与 ComfyUI 界面的「随机」同理）；填了数字 = 固定可复现
@@ -1111,14 +1417,18 @@ export async function runComfyTemplate(
       const fixed = own !== undefined && own !== "" ? Number(own) : NaN;
       if (Number.isFinite(fixed)) node.inputs[p.input] = fixed;
       else {
-        const seed = Math.floor(Math.random() * 2 ** 47);
+        const seed = randomComfySeed(seedInfo, node.class_type, p.input);
         node.inputs[p.input] = seed;
         opts.onProgress?.(`随机种子 ${seed} → #${p.nodeId} ${nodeTitle(p.nodeId)}`);
       }
       continue;
     }
     const v = own !== undefined ? own : p.value;
-    node.inputs[p.input] = p.kind === "number" ? Number(v) : v;
+    // 新版数字/布尔枚举按原始类型提交；仅兼容能唯一匹配的旧字符串快照。
+    const exact=meta.options?.find(option=>Object.is(option,v));
+    const legacy=typeof v==='string'?meta.options?.filter(option=>String(option)===v):undefined;
+    const enumValue=exact!==undefined?exact:legacy?.length===1?legacy[0]:v;
+    node.inputs[p.input] = meta.options?.length ? enumValue : p.kind === "number" || meta.widget==='number' || meta.widget==='slider' ? Number(v) : p.kind==='toggle'||meta.widget==='toggle' ? v===true||v===1||v==='true' : v;
   }
 
   // 1a-2. 未暴露成参数的种子输入（noise_seed/seed）也每次随机——模板 JSON 里存的是导出那刻的具体数字，
@@ -1129,7 +1439,7 @@ export async function runComfyTemplate(
       for (const [k, v] of Object.entries(node.inputs ?? {})) {
         if (typeof v !== "number" || !/^(?:noise_)?seed$/i.test(k)) continue;
         if (seedParams.has(`${nid}.${k}`)) continue; // 已由暴露参数处理（固定或随机）
-        const seed = Math.floor(Math.random() * 2 ** 47);
+        const seed = randomComfySeed(seedInfo, node.class_type, k);
         node.inputs[k] = seed;
         opts.onProgress?.(`随机种子 ${seed} → #${nid} ${nodeTitle(nid)}`);
       }
@@ -1141,15 +1451,12 @@ export async function runComfyTemplate(
   //       报告每一项真实命中了哪些节点；没有入口的项进 warnings（调用方转 adjustment，绝不假装已应用）。
   let specReport: VideoSpecApplyReport | undefined;
   if (opts.durationSec || opts.fps || opts.resolution) {
-    const info = opts.resolution?.aspect ? await fetchObjectInfo(host).catch(() => null) : null;
+    const info = opts.resolution?.aspect ? await awaitComfyTask(fetchObjectInfo(host),opts.signal) : null;
     specReport = applyVideoSpecToWorkflow(wf, params, { durationSec: opts.durationSec, fps: opts.fps, resolution: opts.resolution }, {
       onProgress: (m) => opts.onProgress?.(m),
       ...(info
         ? {
-            aspectOptions: (classType: string) => {
-              const spec = info[classType]?.input;
-              return spec?.required?.aspect_ratio?.[0] ?? spec?.optional?.aspect_ratio?.[0];
-            },
+            aspectOptions: (classType: string) => comboOptionsFor(info,classType,'aspect_ratio'),
           }
         : {}),
     });
@@ -1160,7 +1467,10 @@ export async function runComfyTemplate(
     const fedLoaders = new Set<string>(); // 实际分到图的加载节点（其余旁路）
     const loaders = Object.keys(wf)
       .filter((id) => isImageLoaderClass(wf[id].class_type) && !imageParamNodes.has(id))
-      .sort((a, b) => Number(a) - Number(b) || a.localeCompare(b));
+      .sort((a, b) => {
+        const ai=qwenInputs.findIndex(e=>e.id===a), bi=qwenInputs.findIndex(e=>e.id===b);
+        return ai>=0&&bi>=0 ? ai-bi : ai>=0 ? -1 : bi>=0 ? 1 : Number(a)-Number(b)||a.localeCompare(b);
+      });
     for (const id of loaders) {
       const mapped = opts.imageSlotMap?.[`${id}.image`];
       if (mapped && mapped !== COMFY_SLOT_NONE) {
@@ -1169,7 +1479,7 @@ export async function runComfyTemplate(
         continue;
       }
       if (mapped === COMFY_SLOT_NONE) continue; // 明确不给图：入口留空（工作流端自行报错或走默认）
-      if (!imgQueue.length) break;
+      if (!imgQueue.length) continue;
       wf[id].inputs.image = await ensureUploaded(imgQueue.shift()!);
       fedLoaders.add(id);
     }
@@ -1183,6 +1493,8 @@ export async function runComfyTemplate(
     wf = pruneNodesWithServants(wf, unfilledImgNodes);
     opts.onProgress?.(`已旁路 ${unfilledImgNodes.size} 个无素材的图片入口`);
   }
+  syncQwenImageMode(wf, paramValues);
+  if (qwenInputs.length && imgQueue.length) throw new Error('Qwen 2.1 的图片入口不足：每个统一编码器最多接入 10 张参考图，请减少连接或调整输入映射');
 
   // 2a'. 上游视频 → LoadVideo 类节点（VHS_LoadVideo 等；输入名 video / file / video_path）。
   // 实际只保留前 N 个入口：模板里未被本次素材填充的默认 Video 2/3 必须连同拆分链旁路，
@@ -1196,7 +1508,8 @@ export async function runComfyTemplate(
     for (const id of vLoaders) {
       if (!vidQueue.length) break;
       opts.onProgress?.("上传视频到 ComfyUI…");
-      const name = await uploadVideoToComfy(host, vidQueue.shift()!);
+      opts.signal?.throwIfAborted();
+      const name = await awaitComfyTask(uploadVideoToComfy(host, vidQueue.shift()!),opts.signal);
       const inputs = wf[id].inputs;
       const key = ["video", "file", "video_path"].find((k) => k in inputs && !isConnection(inputs[k])) ?? "video";
       inputs[key] = name;
@@ -1226,7 +1539,8 @@ export async function runComfyTemplate(
     for (const id of aLoaders) {
       if (!audQueue.length) break;
       opts.onProgress?.("上传音频到 ComfyUI…");
-      const name = await uploadAudioToComfy(host, audQueue.shift()!);
+      opts.signal?.throwIfAborted();
+      const name = await awaitComfyTask(uploadAudioToComfy(host, audQueue.shift()!),opts.signal);
       const inputs = wf[id].inputs;
       const key = ["audio", "file", "audio_path"].find((k) => k in inputs && !isConnection(inputs[k])) ?? "audio";
       inputs[key] = name;
@@ -1246,6 +1560,7 @@ export async function runComfyTemplate(
     }
   }
   opts.onProgress?.(`参考入口已对齐：图片 ${imagesUsed} 路、视频 ${videosUsed} 路、音频 ${audiosUsed} 路；其余入口已旁路`);
+  assertBranchOutputs();
 
   // 2b. 模板没有文本参数时，把上游文本填入正面提示词入口
   if (!hasTextParam && opts.upstreamTexts?.length) {
@@ -1257,7 +1572,7 @@ export async function runComfyTemplate(
   }
 
   // 2c. 提交前校验（object_info 说明书）：补默认值 / 自动注入图片入口 / 中文报缺
-  const info = await fetchObjectInfo(host);
+  const info = await awaitComfyTask(fetchObjectInfo(host),opts.signal);
   if (info) {
     const problems: string[] = [];
     let inj = 0;
@@ -1315,45 +1630,62 @@ export async function runComfyTemplate(
   }
 
   // 3. 先开 WebSocket（提交前连上才能收到从头开始的执行消息），再提交
+  opts.signal?.throwIfAborted();
   const clientId = `momo-${uid(8)}`;
-  let promptId: string | undefined;
+  // 冻结本次真正发送的最终副本，审核回调或后续对象变化不能改写其SHA含义。
+  const submission=await prepareComfySubmission(wf,clientId);
+  opts.signal?.throwIfAborted();
+  let promptId: string | undefined, providerJob: AgentProviderJob | undefined;
+  let receiptRecorded = false;
   const sock = openProgressSocket(base, clientId, wf, () => promptId, opts.onProgress);
   try {
+    await opts.beforeSubmit?.();
+    opts.signal?.throwIfAborted();
     const resp = await xfetch(`${base}/prompt`, {
+      signal:opts.signal,
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ prompt: wf, client_id: clientId }),
+      body: submission.body,
     });
-    if (!resp.ok) throw new Error(`ComfyUI 任务提交失败 ${resp.status}: ${await readErrorBody(resp)}`);
+    if (!resp.ok) throw new Error(comfySubmitError(resp.status, await readErrorBody(resp)));
     const j = await resp.json();
     if (j.error) throw new Error(`ComfyUI 拒绝了工作流: ${JSON.stringify(j.error).slice(0, 300)}`);
     promptId = j.prompt_id;
     if (!promptId) throw new Error("ComfyUI 未返回 prompt_id");
+    providerJob = { kind: "comfy", host: base, id: promptId, acceptedAt: Date.now(), outputNodeIds: branchOutputIds, outputNodeId: outNodeId, workflowNodeIds: submission.workflowNodeIds, workflowSHA256:submission.workflowSHA256 };
+    validateComfyJob(providerJob);
+    await opts.onProviderJob?.(providerJob);
+    await opts.onPromptId?.(promptId);
+    receiptRecorded = true;
+    opts.signal?.throwIfAborted();
     opts.onProgress?.("已加入队列…");
 
     // 4. 轮询 history 收尾（完成判定始终以 history 为准，WS 只负责进度展示）
     const sleep = (ms: number) =>
       new Promise<void>((res, rej) => {
-        const t = setTimeout(res, ms);
-        opts.signal?.addEventListener("abort", () => {
+        if(opts.signal?.aborted){rej(new Error("已取消"));return;}
+        const abort = () => {
           clearTimeout(t);
           rej(new Error("已取消"));
-        });
+        };
+        const t = setTimeout(()=>{opts.signal?.removeEventListener('abort',abort);res();}, ms);
+        opts.signal?.addEventListener("abort", abort, {once:true});
       });
 
     // 30 分钟上限（2500 × 1.2s）：H3 一段 ~500s，叠加排队等待与「每段后清显存」的模型重载，
     // 旧的 12 分钟上限会在长任务上误判超时 → 报错重试 → 队列越堆越卡（恶性循环）
     for (let i = 0; i < 2500; i++) {
       await sleep(1200);
-      const hr = await xfetch(`${base}/history/${promptId}`);
+      const hr = await xfetch(`${base}/history/${promptId}`,{signal:opts.signal});
       if (!hr.ok) continue;
       const hj = await hr.json();
+      opts.signal?.throwIfAborted();
       const entry = hj[promptId];
       if (!entry) {
         // 尚未完成；WS 不可用时才用队列位置凑合个文案
         if (!sock.live() && i % 4 === 0) {
           try {
-            const q = await (await xfetch(`${base}/queue`)).json();
+            const q = await (await xfetch(`${base}/queue`,{signal:opts.signal})).json();
             const pending = (q.queue_pending ?? []).length;
             const running = (q.queue_running ?? []).length;
             opts.onProgress?.(pending > 0 ? `排队中（前面还有 ${pending} 个任务）` : running > 0 ? "正在生成…" : "等待中…");
@@ -1366,62 +1698,19 @@ export async function runComfyTemplate(
       const status = entry.status?.status_str;
       if (status === "error") {
         const msg = JSON.stringify(entry.status?.messages ?? []).slice(0, 300);
-        throw new Error(`ComfyUI 执行出错: ${msg}`);
+        throw Object.assign(new Error(`供应商任务失败（ComfyUI history.status=error）: ${msg}`), { providerTaskFailed: true });
       }
-      // 收集输出：图片取指定输出节点（未指定则全部）；文本/视频一律扫全部输出节点
-      const urls: string[] = [];
-      const vurls: string[] = [];
-      const texts: string[] = [];
-      const outputs = entry.outputs ?? {};
-      const viewUrl = (f: { filename: string; subfolder?: string; type?: string }) => {
-        const q = new URLSearchParams({ filename: f.filename, subfolder: f.subfolder ?? "", type: f.type ?? "output" });
-        return `${base}/view?${q.toString()}`;
-      };
-      const nodeIds = outNodeId && outputs[outNodeId] ? [outNodeId] : Object.keys(outputs);
-      // 分类按扩展名而非所在键：H3 的自定义 SaveVideo 会把 .mp4 登记在 images 键下，
-      // 只认 videos/gifs 键会漏收视频（应用端报「视频生成未返回结果」，服务端其实已出片）
-      const isVideoFile = (f: { filename: string }) => /\.(mp4|webm|mov|mkv|m4v|avi)$/i.test(f.filename);
-      for (const nid of nodeIds) {
-        for (const img of outputs[nid]?.images ?? []) (isVideoFile(img) ? vurls : urls).push(viewUrl(img));
-      }
-      for (const nid of Object.keys(outputs)) {
-        const out = outputs[nid] ?? {};
-        for (const t of [...(out.text ?? []), ...(out.string ?? []), ...(out.strings ?? [])]) {
-          if (typeof t === "string" && t.trim()) texts.push(t.trim());
-        }
-        // VHS_VideoCombine 等视频合成节点的输出叫 gifs（历史命名，内容是视频文件）
-        for (const g of [...(out.gifs ?? []), ...(out.videos ?? [])]) {
-          if (g?.filename) vurls.push(viewUrl(g));
-        }
-      }
-      if (!urls.length && !texts.length && !vurls.length)
-        throw new Error("工作流执行完成，但未在输出节点找到图片、视频或文本");
-
-      // /view 是临时直链（ComfyUI 重启即失效）：图片回传 dataURL、视频回传 blob URL，
-      // 进入统一管线（节点显示、下游使用、资产收录、自动保存）
-      const images: string[] = [];
-      for (const [i, u] of urls.entries()) {
-        opts.onProgress?.(urls.length > 1 ? `回传生成结果 ${i + 1}/${urls.length}…` : "回传生成结果…");
-        try {
-          images.push(await toDataUrl(u, (i2, init) => xfetch(i2 as string, init)));
-        } catch {
-          images.push(u); // 回传失败保底用直链，至少当场能预览
-        }
-      }
-      const videos: string[] = [];
-      for (const u of vurls) {
-        opts.onProgress?.("回传视频结果…");
-        try {
-          videos.push(URL.createObjectURL(await (await xfetch(u)).blob()));
-        } catch {
-          videos.push(u);
-        }
-      }
-      return { images, texts, videos, videoSpecApplyReport: specReport };
+      return await readComfyHistoryOutputs(base, promptId, entry, providerJob!, opts, specReport);
     }
     throw new Error("ComfyUI 执行超时");
   } finally {
     sock.close();
+    if (opts.cancelOnAbort && providerJob && (opts.signal?.aborted || !receiptRecorded)) {
+      const cancellation = await cancelComfyJob(providerJob);
+      providerJob = { ...providerJob, cancellation };
+      // 保存取消回执不使用已中止的signal；保存失败仍保留原unknown账本，不触发补跑。
+      await opts.onProviderJob?.(providerJob).catch(() => {});
+    }
   }
 }
 

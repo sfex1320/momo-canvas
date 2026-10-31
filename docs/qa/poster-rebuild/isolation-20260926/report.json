@@ -1,0 +1,92 @@
+[
+  {
+    "case": "02",
+    "promptId": "d9f20eac-5fb0-4420-9d81-2806389fb4c6",
+    "seconds": 78.48,
+    "checks": [
+      {
+        "id": "text",
+        "name": "文字",
+        "role": "text",
+        "visible": 1023284,
+        "transparent": 1026879,
+        "alphaPass": true
+      },
+      {
+        "id": "bottle",
+        "name": "香水瓶",
+        "role": "subject",
+        "visible": 245438,
+        "transparent": 797762,
+        "alphaPass": true
+      },
+      {
+        "id": "left-flower",
+        "name": "左侧白花",
+        "role": "decoration",
+        "visible": 196070,
+        "transparent": 841981,
+        "alphaPass": true
+      },
+      {
+        "id": "right-flower",
+        "name": "右侧花枝",
+        "role": "decoration",
+        "visible": 991194,
+        "transparent": 674539,
+        "alphaPass": true
+      },
+      {
+        "id": "background",
+        "name": "背景",
+        "role": "background",
+        "visible": 1027840,
+        "transparent": 0,
+        "alphaPass": true
+      }
+    ],
+    "semanticAccepted": false,
+    "note": "未自动认定语义无粘连；必须逐层目视审阅"
+  },
+  {
+    "case": "11",
+    "promptId": "ef86a86a-fa76-40e4-bfd6-45c2b520a429",
+    "seconds": 69.08,
+    "checks": [
+      {
+        "id": "text",
+        "name": "文字",
+        "role": "text",
+        "visible": 895580,
+        "transparent": 1013665,
+        "alphaPass": true
+      },
+      {
+        "id": "bottle",
+        "name": "精华瓶",
+        "role": "subject",
+        "visible": 126766,
+        "transparent": 928725,
+        "alphaPass": true
+      },
+      {
+        "id": "sphere",
+        "name": "透明球",
+        "role": "decoration",
+        "visible": 63452,
+        "transparent": 965789,
+        "alphaPass": true
+      },
+      {
+        "id": "background",
+        "name": "背景",
+        "role": "background",
+        "visible": 1027840,
+        "transparent": 0,
+        "alphaPass": true
+      }
+    ],
+    "semanticAccepted": false,
+    "note": "未自动认定语义无粘连；必须逐层目视审阅"
+  }
+]

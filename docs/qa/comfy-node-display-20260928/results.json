@@ -1,0 +1,64 @@
+{
+  "passed": true,
+  "checks": [
+    "Comfy 单图无元信息或说明 DOM，媒体尺寸、卡片外框、图片投影与普通生图一致",
+    "选中后浮动工具栏仍可打开编辑菜单与元素入口",
+    "选择态光环和尺寸与普通生图一致，没有额外卡片外框",
+    "纯文字输出保留阅读和复制",
+    "文字输出可在节点内编辑保存并显示手动修改标记"
+  ],
+  "before": {
+    "media": true,
+    "selected": false,
+    "width": 269,
+    "height": 403.5,
+    "shellShadow": "none",
+    "bodyPadding": "0px",
+    "imageShadow": "rgba(24, 32, 56, 0.04) 0px 1px 2px 0px, rgba(24, 32, 56, 0.07) 0px 3px 9px 0px",
+    "summary": false,
+    "textOutput": false,
+    "runInstructions": false,
+    "toolbarOpacity": "0"
+  },
+  "selected": {
+    "media": true,
+    "selected": true,
+    "width": 269,
+    "height": 403.5,
+    "shellShadow": "none",
+    "bodyPadding": "0px",
+    "imageShadow": "rgba(91, 140, 255, 0.42) 0px 0px 0px 2.5px, rgba(24, 32, 56, 0.04) 0px 1px 2px 0px, rgba(24, 32, 56, 0.07) 0px 3px 9px 0px",
+    "summary": false,
+    "textOutput": false,
+    "runInstructions": false,
+    "toolbarOpacity": "1"
+  },
+  "standard": {
+    "media": true,
+    "selected": false,
+    "width": 269,
+    "height": 403.5,
+    "shellShadow": "none",
+    "bodyPadding": "0px",
+    "imageShadow": "rgba(24, 32, 56, 0.04) 0px 1px 2px 0px, rgba(24, 32, 56, 0.07) 0px 3px 9px 0px",
+    "summary": false,
+    "textOutput": false,
+    "runInstructions": false,
+    "toolbarOpacity": "0"
+  },
+  "selectedStandard": {
+    "media": true,
+    "selected": true,
+    "width": 269,
+    "height": 403.5,
+    "shellShadow": "none",
+    "bodyPadding": "0px",
+    "imageShadow": "rgba(91, 140, 255, 0.42) 0px 0px 0px 2.5px, rgba(24, 32, 56, 0.04) 0px 1px 2px 0px, rgba(24, 32, 56, 0.07) 0px 3px 9px 0px",
+    "summary": false,
+    "textOutput": false,
+    "runInstructions": false,
+    "toolbarOpacity": "1"
+  },
+  "errors": [],
+  "remote": []
+}

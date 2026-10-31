@@ -78,7 +78,8 @@ export async function assetsDir(): Promise<string> {
 }
 
 /** 任意来源 → 字节 + mime（dataURL / blob: / http(s) / 已是字节） */
-export async function fetchBytes(src: string): Promise<{ bytes: Uint8Array; mime: string }> {
+export async function fetchBytes(src: string,guard?:{maxBytes:number;assertCurrent:()=>void}): Promise<{ bytes: Uint8Array; mime: string }> {
+  guard?.assertCurrent();
   if (src.startsWith("data:")) {
     const mime = src.match(/^data:([^;]+)/)?.[1] ?? "application/octet-stream";
     return { bytes: dataUrlToBytes(src), mime };
@@ -89,8 +90,10 @@ export async function fetchBytes(src: string): Promise<{ bytes: Uint8Array; mime
   // 错误”。在字节读取入口统一还原绝对路径，直接走 plugin-fs。
   const localPath = isTauri ? localAssetPath(src) : null;
   if (localPath) {
-    const { readFile } = await import("@tauri-apps/plugin-fs");
+    const { readFile,stat } = await import("@tauri-apps/plugin-fs");guard?.assertCurrent();
+    const before=guard?await stat(localPath):undefined;guard?.assertCurrent();if(guard&&(!Number.isSafeInteger(guard.maxBytes)||guard.maxBytes<1||!before?.isFile||before.size<1||before.size>guard.maxBytes))throw Error('本地图片为空或超出有界读取上限');
     const bytes = await readFile(localPath);
+    guard?.assertCurrent();if(guard){const after=await stat(localPath);guard.assertCurrent();if(bytes.length!==before!.size||after.size!==before!.size||after.mtime?.getTime()!==before!.mtime?.getTime())throw Error('读取期间本地图片文件已变化');}
     const ext = localPath.split(/[\\/]/).pop()?.split(".").pop() ?? "";
     return { bytes: new Uint8Array(bytes), mime: mimeFromExt(ext) };
   }
@@ -183,8 +186,34 @@ export function makeVideoThumb(url: string): Promise<{ thumb: string; width: num
   });
 }
 
-/** 把字节写入资产目录并生成缩略图 */
-export async function storeAssetFile(bytes: Uint8Array, ext: string, kind: AssetKind): Promise<StoredFile> {
+export type ControlledImageFile = { boardId:string; sha256:string; assertCurrent:()=>void };
+/** 同板同原始字节的稳定收录身份；不依赖易变化的消息或进程ID。 */
+export async function controlledImageAssetId(boardId:string,sha256:string):Promise<string>{
+  if(!/^[A-Za-z0-9_-]{1,128}$/u.test(boardId)||!/^[a-f0-9]{64}$/u.test(sha256))throw Error('本地图片收录身份无效');
+  const boardHash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(boardId))),v=>v.toString(16).padStart(2,'0')).join('').slice(0,32);return `userref_${boardHash}_${sha256}`;
+}
+/** 原静态登记沿稳定请求ID复用同一文件；原userref仍按同板+SHA，不改普通随机写入。 */
+export type RegisteredCanvasImageFile={assetId:string;assertCurrent:()=>void};
+/** 把字节写入资产目录并生成缩略图；受控图片独占稳定文件，不改普通随机写入。 */
+export async function storeAssetFile(bytes: Uint8Array, ext: string, kind: AssetKind, controlled?:ControlledImageFile|RegisteredCanvasImageFile): Promise<StoredFile> {
+  if(controlled){
+    const assertCurrent=controlled.assertCurrent,identity='assetId' in controlled?{assetId:controlled.assetId}:{boardId:controlled.boardId,sha256:controlled.sha256},snapshot=new Uint8Array(bytes),check=()=>assertCurrent();check();
+    const registration='assetId' in identity;
+    if(!isTauri||kind!=='image'||!snapshot.length||snapshot.length>128*1024*1024)throw Error('受控图片的环境、类型或字节上限无效');
+    if(registration?(!/^canvasreg_[a-f0-9]{32}_[a-f0-9]{32}$/u.test(identity.assetId!)||!['png','jpg','jpeg','webp','gif','avif','bmp','svg','ico','tif','tiff'].includes(ext)):(!['png','jpg','webp'].includes(ext)||sniffExt(snapshot)!==ext))throw Error('受控图片的稳定身份或格式无效');
+    const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',snapshot.buffer)),v=>v.toString(16).padStart(2,'0')).join('');check();if(!registration&&digest!==identity.sha256)throw Error('本轮图片真实字节已变化，未保存');
+    const key=registration?identity.assetId!:await controlledImageAssetId(identity.boardId!,identity.sha256!);check();const fs=await import('@tauri-apps/plugin-fs');check();const{join}=await import('@tauri-apps/api/path');check();const dir=await assetsDir();check();const target=await join(dir,`${key}.${ext}`);check();
+    const blobUrl=URL.createObjectURL(new Blob([snapshot.buffer],{type:mimeFromExt(ext)}));
+    try{
+      const meta=await makeImageThumb(blobUrl);check();const decoded=meta&&Number.isSafeInteger(meta.width)&&Number.isSafeInteger(meta.height)&&meta.width>0&&meta.height>0?meta:null;if(!registration&&!decoded)throw Error('本轮图片无法完整解码，未保存');
+      const verify=async()=>{check();const before=await fs.stat(target);check();if(!before.isFile||before.size!==snapshot.length)throw Error('原稳定图片为空、半写或字节冲突，保留原文件待核对');const actual=await fs.readFile(target);check();const after=await fs.stat(target);check();if(actual.length!==snapshot.length||!actual.every((b,i)=>b===snapshot[i])||after.size!==before.size||after.mtime?.getTime()!==before.mtime?.getTime())throw Error('原稳定图片字节冲突或读取期间变化，未覆盖原文件');};
+      const verifyClaim=async()=>{if(!registration)return;check();const entries=await fs.readDir(dir);check();const claims=entries.filter(e=>e.name.toLowerCase().startsWith(key.toLowerCase()+'.'));if(claims.length>1||claims.some(e=>e.name.toLowerCase()!==(key+'.'+ext).toLowerCase()||!e.isFile))throw Error('原登记请求已有不同格式或冲突文件，保留原文件待核对');};
+      await verifyClaim();const exists=await fs.exists(target);check();if(!exists){try{check();await fs.writeFile(target,snapshot,{createNew:true});check();}catch(error){check();const found=await fs.exists(target);check();if(!found)throw error;}}
+      await verifyClaim();await verify();check();
+      // 原图是持久来源；静态登记允许原缩略失败语义，不再随机落第二份缩略文件。
+      return{path:target,size:snapshot.length,width:decoded?.width,height:decoded?.height};
+    }finally{URL.revokeObjectURL(blobUrl);}
+  }
   const mime = mimeFromExt(ext);
   const blob = new Blob([new Uint8Array(bytes)], { type: mime });
   const blobUrl = URL.createObjectURL(blob);

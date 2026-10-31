@@ -13,7 +13,7 @@ import type { NodeProps } from "@xyflow/react";
 import { NodeShell, PortIn, PortOut } from "../NodeShell";
 import { IcFilmFrame, IcLoading } from "../../../ui/icons";
 import { useBoard } from "../../../core/stores/boardStore";
-import { useDirector } from "../../../core/stores/directorStore";
+import { useDirector, reconcileDirectorOutput } from "../../../core/stores/directorStore";
 import { useAssets } from "../../../core/stores/assetStore";
 import { useUi } from "../../../core/stores/uiStore";
 import { collectUpstream } from "../../../core/runner";
@@ -41,6 +41,13 @@ export const DirectorNode = memo(function DirectorNode({ id, data, selected }: N
       upd(id, { projectId: p.id });
     }
   }, [d.projectId, id, boardId, createProject, upd]);
+
+  // 已保存的旧失效项目可能仍有成片指针；只核对本节点已证明的stale输出。
+  useEffect(() => {
+    if (project && project.nodeId === id && project.boardId === boardId && d.outputUrl && !project.exportAssetId) {
+      void reconcileDirectorOutput(project.id).catch(e => console.warn("[导演台] 旧成片指针核对失败", e));
+    }
+  }, [project?.id, project?.nodeId, project?.boardId, project?.exportAssetId, project?.deliveries, d.outputUrl, id, boardId, assets]);
 
   // 上游接入的素材（端口统一，任意图片/视频/音频节点都能连进来当参考）
   const upstreamMedia = useMemo(() => collectUpstream(id), [id, nodes, edges]);
@@ -112,9 +119,9 @@ export const DirectorNode = memo(function DirectorNode({ id, data, selected }: N
         {/* 成片封面 / 进度：cover 是 poster 图（data:image），是否视频只看 outputUrl */}
         {d.outputUrl ? (
           isVideo ? (
-            <VideoThumb className="img-main" src={d.outputUrl} onClick={() => useUi.getState().setLightbox(d.outputUrl ?? null, undefined, "video")} />
+            <VideoThumb className="img-main" previewOnClick={false} src={d.outputUrl} />
           ) : d.cover ? (
-            <Thumb src={d.cover} onClick={() => useUi.getState().setLightbox(d.cover ?? null)} />
+            <Thumb src={d.cover} />
           ) : null
         ) : (
           <div className="node-hint">剧本到成片的一站式工作台</div>

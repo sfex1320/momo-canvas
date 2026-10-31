@@ -1,0 +1,9 @@
+{
+  "source": "Root public generated 32x32 Source6 protection regression",
+  "requestSha256": "fd1fa15dec55c2381a48b508cbf068ca6d3cc22f0e58613befec1e3232349658",
+  "pngSha256": "538cb8deab517112d6996a38b671e982312cfefacbf6072faca55178645591aa",
+  "referenceReproduction": "G:\\Project\\momo\u667a\u80fd\u753b\u5e03\\work\\agent-runs\\20261021-vector-path-quality\\full-protection-current-worker-root-20261025-1\\REPRODUCTION.json",
+  "sourceApproved": false,
+  "qualityAccepted": false,
+  "productReady": false
+}

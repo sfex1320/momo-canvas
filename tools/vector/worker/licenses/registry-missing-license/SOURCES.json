@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "kind": "fixed-official-license-supplements-no-new-download",
+  "entries": [
+    {
+      "name": "i_key_sort",
+      "version": "0.11.0",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "repository": "https://github.com/iShape-Rust/iKeySort",
+      "declaredLicense": "MIT",
+      "selectedLicense": "MIT",
+      "officialCommit": "d8c914dc29afd4d4824dacd2c134dbc16168e78c",
+      "officialLicenseUrl": "https://raw.githubusercontent.com/iShape-Rust/iKeySort/d8c914dc29afd4d4824dacd2c134dbc16168e78c/LICENSE",
+      "vcsInfoSha256": "a77ad2d1b201e89d3e58a9a5f4e1f8804258e011c9e50709b45226a57216413f",
+      "vcsPath": "iKeySort",
+      "cargoTomlSha256": "52290ea598c807aa7e7370cdd0ec6c8c6170c68ffb0b4fb314eb1f4795bb0780",
+      "crateSha256": "7c6c58d0c60705e66264ce0f788a69a2f21472aeb8188559e7c8c619dbdc10fa",
+      "licenseSha256": "47e00f18b265d350a2860d3899f17dd1c7689b966545e929df8ffa7033f5acdc",
+      "licenseBytes": 1068,
+      "licensePath": "worker/vendor/band-partition/licenses/i_key_sort-0.11.0/LICENSE-MIT-OFFICIAL",
+      "originEvidenceSha256": "30a03fe609bd13f4790d96a33d6662612c2bf0c748f0c1f7a60ef7990c9e30a0"
+    },
+    {
+      "name": "i_overlay",
+      "version": "9.0.0",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "repository": "https://github.com/iShape-Rust/iOverlay",
+      "declaredLicense": "MIT OR Apache-2.0",
+      "selectedLicense": "MIT",
+      "officialCommit": "26782e3b93f9b7d2516e7653f3d56eebc31af798",
+      "officialLicenseUrl": "https://raw.githubusercontent.com/iShape-Rust/iOverlay/26782e3b93f9b7d2516e7653f3d56eebc31af798/LICENSE-MIT",
+      "vcsInfoSha256": "5fd2399c9b5bf98badb4d054713f4d45a6720660a78b2d99d55622de1410d2cc",
+      "vcsPath": "iOverlay",
+      "cargoTomlSha256": "15dc9cf3b1b34fbb1ca1662e18a411581e93ac978e7d5c402c473fb9731b7560",
+      "crateSha256": "a518dce2d7cf7e3758159747e7175c8b86ccdcd8d333dfcb7dbeb3eac2e324fc",
+      "licenseSha256": "260cc580f53a756821a0f35475e2cd6da790f8fed0efc058252fe1bed8f2689e",
+      "licenseBytes": 1068,
+      "licensePath": "worker/vendor/band-partition/licenses/i_overlay-9.0.0/LICENSE-MIT-OFFICIAL",
+      "originEvidenceSha256": "30a03fe609bd13f4790d96a33d6662612c2bf0c748f0c1f7a60ef7990c9e30a0"
+    }
+  ]
+}

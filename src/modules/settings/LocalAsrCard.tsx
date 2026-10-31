@@ -6,6 +6,7 @@ import { useLocalAsr } from "../../core/stores/localAsrStore";
 import { useSettings } from "../../core/stores/settingsStore";
 import { transcribeLocal } from "../../core/services/localAsr";
 import { errMsg, isTauri } from "../../core/utils";
+import { toast } from "../../core/stores/uiStore";
 import type { LocalAsrScan } from "../../core/types";
 
 /** 与助手共用本地 ASR，下载任务保存在 store，关闭设置不丢进度。 */
@@ -45,7 +46,9 @@ export function LocalAsrCard() {
     const preset = state.presets.find(p => p.id === id);
     const installedPath = `${state.root.replace(/\\/g, "/")}/models/${preset?.file}`.toLowerCase();
     const model = state.models.find(m => m.ready && preset && m.path.replace(/\\/g, "/").toLowerCase().endsWith(installedPath));
-    if (model) enable(model.id);
+    if (!model) throw new Error("文件已下载，但识别引擎或模型未就绪，请刷新状态检查");
+    enable(model.id);
+    toast(`已启用 ${model.name}，可以试用麦克风了`, "ok");
   });
   const choose = (kind: "model" | "engine") => run(async () => {
     const path = await open({ title: kind === "model" ? "选择 whisper.cpp GGML 语音模型" : "选择 whisper-cli.exe（同目录需保留 DLL）", filters: [{ name: kind === "model" ? "Whisper 模型" : "Whisper 引擎", extensions: [kind === "model" ? "bin" : "exe"] }] });
@@ -93,7 +96,14 @@ export function LocalAsrCard() {
         {([["default", "默认配置 / 下载"], ["manual", "自己选择"], ["scan", "搜索本地已下载"]] as const).map(([key, label]) => <button key={key} className={`btn sm ${mode === key ? "primary" : ""}`} aria-pressed={mode === key} onClick={() => setMode(key)}>{label}</button>)}
       </div>
       {mode === "default" && <div className="local-asr-presets">
-        {status?.presets.map(p => <div key={p.id} className="local-asr-preset"><b>{p.name}</b><small>{p.note}</small><button className={`btn sm ${p.id === "whisper-base" ? "primary" : ""}`} disabled={blocked || !isTauri} onClick={() => void install(p.id)}>{p.id === "whisper-base" ? "默认配置：下载并启用" : "下载并启用"}</button></div>)}
+        {status?.presets.map(p => {
+          const model = status.models.find(m => m.id === p.id || m.path.replace(/\\/g, "/").toLowerCase().endsWith(`/models/${p.file}`));
+          const enabled = !!model?.ready && defaultKey === `local-asr::${model.id}`;
+          return <div key={p.id} className="local-asr-preset"><b>{p.name}</b><small>{p.note}</small>
+            <span className={`set-badge ${enabled ? "ok" : "dim"}`}>{enabled ? "已启用" : model?.ready ? "已安装 · 可离线使用" : model ? "已下载 · 需修复引擎" : "未安装"}</span>
+            <button className={`btn sm ${p.id === "whisper-base" ? "primary" : ""}`} disabled={blocked || !isTauri || enabled} onClick={() => model?.ready ? enable(model.id) : void install(p.id)}>{enabled ? "已启用" : model?.ready ? "启用已安装模型" : model ? "修复并启用" : "下载并启用"}</button>
+          </div>;
+        })}
         <small>官方来源：ggml-org/whisper.cpp 与 ggerganov/whisper.cpp。首次需要联网，完成后可离线使用。网络不可达时可手动导入。</small>
       </div>}
       {mode === "manual" && <><p className="set-hint">选择 whisper.cpp 的 ggml-*.bin 模型；现有文件保留原位置。其他格式（如 SenseVoice ONNX、PyTorch）不能直接交给此引擎。</p><div className="local-asr-actions"><button className="btn sm" disabled={blocked || !isTauri} onClick={() => void choose("model")}>选择模型文件</button><button className="btn sm" disabled={blocked || !isTauri} onClick={() => void choose("engine")}>选择识别引擎</button><button className="btn sm" disabled={blocked || !isTauri} onClick={() => void install("engine")}>仅下载官方引擎</button></div></>}

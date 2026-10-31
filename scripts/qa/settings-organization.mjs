@@ -1,0 +1,47 @@
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { mkdir } from 'node:fs/promises';
+const require = createRequire(import.meta.url);
+const { chromium } = require('C:/Users/96311/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const browser = await chromium.launch({ headless: true });
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+const errors = [];
+page.on('pageerror', e => errors.push(e.message));
+try {
+  await page.goto('http://[::1]:1430/scripts/qa/settings-organization.html');
+  await page.getByText('模型配置', { exact: true }).first().waitFor();
+  const nav = page.locator('.settings-nav');
+  const labels = await nav.locator('button').allTextContents();
+  assert.equal(labels.indexOf('生成与连接'), labels.indexOf('模型配置') + 1);
+  assert.equal(await page.getByTestId('image-request-settings').count(), 0);
+  assert.equal(await page.getByTestId('model-network-settings').count(), 0);
+  assert.ok((await page.locator('.set-page-t').textContent()).startsWith('模型配置'));
+  const dir = 'docs/qa/settings-organization-20260930';
+  await mkdir(dir, { recursive: true });
+  await page.screenshot({ path: `${dir}/models.png` });
+  await nav.getByRole('button', { name: '生成与连接' }).click();
+  await page.getByTestId('image-request-settings').waitFor();
+  assert.equal(await page.locator('.set-page-t').textContent(), '生成与连接');
+  assert.equal(await page.getByTestId('model-network-settings').count(), 1);
+  assert.equal(await page.getByTestId('model-backup-settings').count(), 1);
+  assert.equal(await page.getByText('请求等待', { exact: true }).count(), 1);
+  const text = await page.getByTestId('image-request-settings').evaluate(e => ({ font: getComputedStyle(e.querySelector('.model-setting-name')).fontSize, width: e.getBoundingClientRect().width, overflow: e.scrollWidth > e.clientWidth }));
+  assert.equal(text.font, '13px');
+  assert.ok(!text.overflow);
+  await page.screenshot({ path: `${dir}/generation-connection.png` });
+  await page.evaluate(() => window.settingsOrganizationQA.useSettings.getState().update('theme', 'light'));
+  await page.screenshot({ path: `${dir}/generation-connection-light.png` });
+  await page.getByLabel('生图等待时限（秒）').fill('360');
+  await page.getByLabel('生图等待时限（秒）').blur();
+  assert.equal(await page.getByLabel('生图等待时限（秒）').inputValue(), '360');
+  await page.getByTestId('model-network-settings').locator('.switch').click();
+  const settings = await page.evaluate(() => window.settingsOrganizationQA.useSettings.getState().settings);
+  assert.equal(settings.imageRequest.timeoutSeconds, 360);
+  assert.equal(typeof settings.network.directAll, 'boolean');
+  await page.setViewportSize({ width: 850, height: 720 });
+  const widths = await page.getByTestId('image-request-settings').evaluate(e => ({ root: e.getBoundingClientRect().width, scroll: e.scrollWidth }));
+  assert.ok(widths.scroll <= widths.root + 1, JSON.stringify(widths));
+  assert.deepEqual(errors, []);
+  console.log('通过：模型配置与生成连接分区、导航顺序、字号、设置更新和窄窗口排版。');
+} finally { await browser.close(); }
+

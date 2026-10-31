@@ -12,10 +12,11 @@
  * 对话基础设施复用通用 chatStream（流式/中断/视觉输入/错误上报，§5.1），
  * 但会话数据独立持久化在 project.directorSession（§5.2 不共享业务状态）。
  */
+import {shotBibleDependency,resolveShotBiblePins} from '../agentRuntime/shotBiblePins';
 import { chatStream } from "../services/llm";
 import { resolveModelCard } from "../stores/settingsStore";
 import { chatCaps } from "../modelMeta";
-import { useDirector } from "../stores/directorStore";
+import { useDirector, flushDirectorProjects } from "../stores/directorStore";
 import { useAssets } from "../stores/assetStore";
 import { projectProgress } from "../directorEngine";
 import { checkContinuity } from "../directorAnalysis";
@@ -27,15 +28,16 @@ import { routeSkillBindings } from "./skillRoute";
 import { recipeCapabilityNote } from "./capabilityProfile";
 import { assetToBlobUrl } from "../services/assetFiles";
 import { grabFrame } from "../videoEdit";
-import { uid } from "../utils";
-import type { DirectorFinding, DirectorMsg, DirectorProject, DirectorProposal, DirectorResponse, DirectorSegment } from "../types";
+import { uid, hashDataUrl } from "../utils";
+import type { DirectorVisualReview, DirectorFinding, DirectorMsg, DirectorProject, DirectorProposal, DirectorResponse, DirectorSegment } from "../types";
 
 /* ---------------- 系统提示词（角色 + 输出契约 + 安全边界） ---------------- */
 
+const DIRECTOR_FINDING_CATEGORIES=['story','continuity','prompt','reference','engine','quality','delivery'] as const;
 const RESPONSE_CONTRACT = `每次回复必须输出一个 JSON 对象（可包在 \`\`\`json 围栏里），结构：
 {
   "reply": "给用户看的导演说明（中文，简洁、有判断，不要客套）",
-  "findings": [{"severity":"info|warning|blocker","category":"story|continuity|prompt|reference|engine|quality|delivery","targetId":"片段/角色/场景 id（可省）","evidence":"依据（引用给出的项目事实）","suggestion":"建议"}],
+  "findings": [{"severity":"info|warning|blocker","category":"${DIRECTOR_FINDING_CATEGORIES.join('|')}","targetId":"片段/角色/场景 id（可省）","evidence":"依据（引用给出的项目事实）","suggestion":"建议"}],
   "proposals": [{"title":"一句话标题","targetType":"script|scene|segment|shot|characterState|prompt|slot|recipe|timeline","targetId":"目标对象 id","reason":"为什么改","evidence":["依据"],"patch":{"字段":"值"}}],
   "plan": [{"action":"analyze|refine|precheck|generate|probe|upscale|bind-ref|manual","title":"步骤说明","targetIds":["片段id"],"note":"补充"}],
   "questions": [{"id":"q1","text":"需要用户拍板的问题","options":["选项A","选项B"]}]
@@ -525,70 +527,131 @@ export const DIRECTOR_TASKS: DirectorTask[] = [
  * 交给具备 vision 的 chat 模型判断角色外观/空间/光线/动作/轴线连续性。
  * 只产出 findings 与提案，不自动重生（§3.5）。
  */
-export async function runVisualReview(projectId: string, segmentId: string, opts: { onText?: (f: string) => void } = {}): Promise<DirectorResponse> {
-  const project = useDirector.getState().getById(projectId);
-  if (!project) throw new Error("项目不存在");
-  const card = resolveModelCard("chat");
-  if (!chatCaps(card).vision) {
-    throw new Error(`当前对话模型「${card.name}」不支持视觉输入——请在设置里为 chat 角色选择 vision 模型（如 GLM-4.5V / Qwen-VL）`);
-  }
-  const flat = project.scenes.flatMap((s) => s.segments);
-  const idx = flat.findIndex((s) => s.id === segmentId);
-  const seg = flat[idx];
-  if (!seg) throw new Error("片段不存在");
-  const prev = flat[idx - 1];
-  const assetOf = (s?: DirectorSegment) => {
-    const done = (s?.takes ?? []).filter((t) => t.status === "done" && t.assetId);
-    const take = done.find((t) => t.id === s?.approvedTakeId) ?? done[done.length - 1];
-    return take?.assetId ? useAssets.getState().items.find((a) => a.id === take.assetId) : undefined;
+/** 既有采用Take的离散帧审片；保存请求/来源/回包，不把静帧推断等同动态或音轨验收。 */
+const visualReviewFlights = new Set<string>();
+function visualReviewTake(s?:DirectorSegment,candidateTakeId?:string){
+ const take=s?.takes?.find(t=>t.id===(candidateTakeId??s.approvedTakeId)&&t.status==='done'&&t.assetId),asset=take?.assetId?useAssets.getState().items.find(a=>a.id===take.assetId&&!a.deletedAt&&a.kind==='video'):undefined;
+ return take&&asset?{take,asset}:undefined;
+}
+/** 与实际审片共用来源投影；候选审片不改变采用关系，单镜不混入上一镜状态。 */
+export function directorVisualReviewSourceSnapshot(projectId:string,segmentId:string,selection:{candidateTakeId?:string;includePrevious?:boolean}={}):string{
+ const p=useDirector.getState().getById(projectId);if(!p)throw Error('项目已变化或删除');const all=p.scenes.flatMap(s=>s.segments),i=all.findIndex(s=>s.id===segmentId);if(i<0)throw Error('片段不存在');
+ const relevant=(selection.includePrevious===false?[all[i]]:[all[i-1],all[i]]).filter((s):s is DirectorSegment=>!!s);
+ return JSON.stringify({projectId:p.id,boardId:p.boardId,script:p.script,ruleSet:p.ruleSet,epoch:p.directorSession?.epoch??1,segments:relevant.map(s=>{const selected=visualReviewTake(s,s.id===segmentId?selection.candidateTakeId:undefined);return{bibleInput:shotBibleDependency(p,s),id:s.id,summary:s.summary,dialogue:s.dialogue,shots:s.shots,durationSec:s.durationSec,continuityIn:s.continuityIn,continuityOut:s.continuityOut,promptOverride:s.promptOverride,promptFinalOverride:s.promptFinalOverride,approvedTakeId:s.approvedTakeId,take:selected?.take,asset:selected?{id:selected.asset.id,path:selected.asset.path,kind:selected.asset.kind,hash:selected.asset.contentHash,boardId:selected.asset.boardId,nodeId:selected.asset.nodeId,director:selected.asset.director}:null};})});
+}
+export function directorVisualReviewIsCurrent(review:DirectorVisualReview):boolean{try{return review.sourceSignature===directorVisualReviewSourceSnapshot(review.projectId,review.segmentId,review)}catch{return false}}
+export function parseDirectorVisualReviewResponse(raw:string,evidence:DirectorVisualReview['frames']):DirectorResponse{
+ const decoded=JSON.parse(raw.replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'')) as DirectorResponse;
+ if(typeof decoded.reply!=='string'||!decoded.reply.trim()||!Array.isArray(decoded.findings)||decoded.findings.length>12)throw Error('审片JSON结构不完整，未记录有效结论');
+ for(const f of decoded.findings){if(!['info','warning','blocker'].includes(f.severity)||!DIRECTOR_FINDING_CATEGORIES.includes(f.category)||typeof f.targetId!=='string'||!evidence.some(e=>e.segmentId===f.targetId)||typeof f.evidence!=='string'||!f.evidence.trim()||typeof f.suggestion!=='string'||!Array.isArray(f.frameIds)||!f.frameIds.length||f.frameIds.some(id=>!evidence.some(e=>e.id===id))||!f.frameIds.some(id=>evidence.some(e=>e.id===id&&e.segmentId===f.targetId))||!Number.isFinite(f.confidence)||f.confidence!<0||f.confidence!>1)throw Error('审片证据引用或JSON格式无效，未放行结论');}
+ return parseDirectorResponse(raw);
+}
+/** 原被拒回包只作本地重验；新增派生回执，旧拒绝/原文/计费记录全部保留。 */
+export async function revalidateDirectorVisualReview(projectId:string,sourceReviewId:string):Promise<DirectorVisualReview>{
+ const p=useDirector.getState().getById(projectId),source=p?.visualReviews?.find(r=>r.id===sourceReviewId);
+ if(!p||!source||source.status!=='rejected'||!source.rawResponseText||!directorVisualReviewIsCurrent(source))throw Error('原拒绝审片已过期或缺实际回包，不重建或调用模型');
+ const response=parseDirectorVisualReviewResponse(source.rawResponseText,source.frames),prior=p.visualReviews?.find(r=>r.sourceReviewId===source.id&&r.validationVersion===2&&r.status==='reviewed');
+ if(prior){if(prior.rawResponseText!==source.rawResponseText||prior.sourceSignature!==source.sourceSignature||!directorVisualReviewIsCurrent(prior))throw Error('原重验派生回执已变化');return prior;}
+ const review:DirectorVisualReview={...structuredClone(source),id:uid(16),status:'reviewed',finishedAt:Date.now(),error:undefined,response,sourceReviewId:source.id,validationVersion:2},messageId=uid(8);
+ useDirector.getState().updateProject(projectId,{visualReviews:[...(p.visualReviews??[]),review],directorSession:{...(p.directorSession??{epoch:1}),messages:[...(p.directorSession?.messages??[]),{id:messageId,at:Date.now(),role:'director',text:`【原视觉回包本地重验·零新调用】${response.reply}`,response,visualReviewId:review.id}]}});
+ try{await flushDirectorProjects();if(!directorVisualReviewIsCurrent(review))throw Error('本地重验保存期间来源变化');return review;}
+ catch(e){const live=useDirector.getState().getById(projectId);if(live){useDirector.getState().updateProject(projectId,{visualReviews:(live.visualReviews??[]).map(r=>r.id===review.id?{...r,status:'rejected',error:String(e).slice(0,800)}:r),directorSession:{...(live.directorSession??{epoch:1}),messages:(live.directorSession?.messages??[]).filter(m=>m.id!==messageId)}});await flushDirectorProjects().catch(()=>{});}throw e;}
+}
+export async function runVisualReview(projectId: string, segmentId: string, opts: {
+  onText?: (f: string) => void; modelId?: string; signal?: AbortSignal;
+  sampleTimesSec?: number[]; timeoutMs?: number; ollamaNumPredict?: number;
+  candidateTakeId?: string; includePrevious?: boolean;
+} = {}): Promise<DirectorResponse> {
+  const key = `${projectId}:${segmentId}`;
+  if (visualReviewFlights.has(key)) throw Error("本片段已有视觉审片，请等待或停止原请求");
+  const timeoutMs = opts.timeoutMs ?? 180000;
+  if (!Number.isInteger(timeoutMs) || timeoutMs < 1000 || timeoutMs > 600000) throw Error("审片超时范围为1–600秒");
+  const outputTokens = opts.ollamaNumPredict ?? 4096;
+  if (!Number.isInteger(outputTokens) || outputTokens < 32 || outputTokens > 16384) throw Error("本轮审片输出token上限须为32–16384整数");
+  if (opts.sampleTimesSec && (!opts.sampleTimesSec.length || opts.sampleTimesSec.length > 7 || opts.sampleTimesSec.some(t => !Number.isFinite(t) || t < 0) || new Set(opts.sampleTimesSec).size !== opts.sampleTimesSec.length)) throw Error("抽帧采样须为1–7个不同的非负秒数");
+  if(opts.candidateTakeId!==undefined&&(typeof opts.candidateTakeId!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(opts.candidateTakeId)))throw Error('指定待审候选ID无效');
+  if(opts.includePrevious!==undefined&&typeof opts.includePrevious!=='boolean')throw Error('跨镜审片选择无效');
+  const candidateTakeId=opts.candidateTakeId,includePrevious=opts.includePrevious!==false,sampleTimes=opts.sampleTimesSec?[...opts.sampleTimesSec]:undefined;
+  opts.signal?.throwIfAborted();
+  const controller = new AbortController(), abort = () => controller.abort(opts.signal?.reason);
+  opts.signal?.addEventListener("abort", abort, { once: true });
+  const timer = setTimeout(() => controller.abort(Error("视觉审片超过本轮时限")), timeoutMs);
+  visualReviewFlights.add(key);
+  let receiptId: string | undefined, rawResponseText: string | undefined, successMessageId: string | undefined;
+  let generatedProposalIds: string[] = [];
+  const saveReceipt = async (patch: Partial<DirectorVisualReview>) => {
+    const p = useDirector.getState().getById(projectId);
+    if (!p || !receiptId) return;
+    useDirector.getState().updateProject(projectId, { visualReviews: (p.visualReviews ?? []).map(r => r.id === receiptId ? { ...r, ...patch } : r) });
+    await flushDirectorProjects();
   };
-  const cur = assetOf(seg);
-  if (!cur || cur.kind !== "video") throw new Error("当前片段还没有采用的视频 Take——先在 H3 工位生成并采用");
-  const src = await assetToBlobUrl(cur.path, cur.mime).catch(() => cur.path);
-  const meta = await grabFrame(src, "last");
-  const frames: string[] = [];
-  const pick = async (t: number, label: string) => {
-    try {
-      const f = await grabFrame(src, "custom", Math.max(0.02, Math.min(t, meta.duration - 0.05)));
-      frames.push(f.dataUrl);
-      return label;
-    } catch {
-      return "";
+  try {
+    const project = useDirector.getState().getById(projectId);
+    if (!project) throw Error("项目不存在");
+    const card = resolveModelCard("chat", opts.modelId), modelId = `${card.id}::${card.model}`;
+    if (opts.modelId && modelId !== opts.modelId) throw Error("指定视觉模型已失效，禁止静默切换");
+    if (!chatCaps(card).vision) throw Error(`当前本轮模型「${card.name}」不支持视觉输入，请选择已配置视觉模型`);
+    const flat = project.scenes.flatMap(s => s.segments), idx = flat.findIndex(s => s.id === segmentId), seg = flat[idx], prev = includePrevious?flat[idx - 1]:undefined;
+    if (!seg) throw Error("片段不存在");
+    const select = (s?: DirectorSegment) => {
+      return visualReviewTake(s,s?.id===segmentId?candidateTakeId:undefined);
+    };
+    const cur = select(seg), previous = select(prev);
+    if (!cur) throw Error(candidateTakeId?'指定待审候选不存在或没有真实完成视频，不能改用其他Take':"当前片段没有实际采用的视频Take，不能以最后候选冒充采用版本");
+    const epoch = project.directorSession?.epoch ?? 1;
+    const snapshot = () => {
+      return directorVisualReviewSourceSnapshot(projectId,segmentId,{candidateTakeId,includePrevious});
+    };
+    const sourceSignature = snapshot();
+    const assertCurrent = () => {
+      controller.signal.throwIfAborted();
+      if (snapshot() !== sourceSignature) throw Error("审片期间剧本、镜头、资产或采用版本已变化，旧结论不得采用");
+      const live = resolveModelCard("chat", modelId);
+      if (`${live.id}::${live.model}` !== modelId || live.protocol !== card.protocol || live.baseUrl !== card.baseUrl || live.apiKey !== card.apiKey) throw Error("审片模型配置已变化，旧结论不得采用");
+    };
+    const frames: string[] = [], evidence: DirectorVisualReview["frames"] = [];
+    const capture = async (s: DirectorSegment, selected: NonNullable<ReturnType<typeof select>>, times: number[] | undefined, prefix: string) => {
+      assertCurrent();
+      const src = await assetToBlobUrl(selected.asset.path, selected.asset.mime);
+      const meta = await grabFrame(src, "last");assertCurrent();
+      if (!Number.isFinite(meta.duration) || meta.duration <= 0) throw Error("视频时长无效，停止审片");
+      const picks = times ?? (prefix === "previous" ? [Math.max(0, meta.duration - 0.25)] : [Math.min(0.05, meta.duration - 0.02), meta.duration / 2, Math.max(0, meta.duration - 0.25)]);
+      if (picks.some(t => t < 0 || t > Math.max(0, meta.duration - 0.02))) throw Error("抽帧秒数超出实际视频范围");
+      for (const [i, timeSec] of picks.entries()) {
+        assertCurrent();const f = await grabFrame(src, "custom", timeSec);assertCurrent();
+        frames.push(f.dataUrl);evidence.push({ id: `${prefix}-${i + 1}`, segmentId: s.id, takeId: selected.take.id, assetId: selected.asset.id, timeSec, durationSec: meta.duration, contentHash: hashDataUrl(f.dataUrl) });
+      }
+    };
+    await capture(seg, cur, sampleTimes, "current");
+    if (prev && previous) await capture(prev, previous, undefined, "previous");
+    const system = `你是审片导演。本轮输入是编号离散静帧，不能据此证明完整动态接触、受力、连续运动或音轨语义。画面太小、遮挡或缺帧时明确报告保留/无法验证，不按剧本补造看见的动作。只报告有帧证据的问题；角色服装、机位轴线、空间纵深、动作状态、画质分别检查。findings的frameIds必须引用本轮提供的帧ID，confidence是0–1证据置信度。没有问题时findings=[]，仍在reply说明采样边界。${RESPONSE_CONTRACT}`;
+    const user = JSON.stringify({ projectId, segmentId, current: { promptSnapshot:cur.take.promptSnapshot, bibleInput:seg.shots.some(sh=>sh.biblePins)?{text:resolveShotBiblePins(project,seg)?.text,request:cur.take.bibleInput?{dependencyFingerprint:cur.take.bibleInput.dependencyFingerprint,prompt:cur.take.bibleInput.prompt,mediaSHA256:cur.take.bibleInput.mediaFingerprints,versions:cur.take.bibleInput.pins.receipts.map(r=>r.selection)}:'UNVERIFIED_OLD_TAKE_NO_PIN_REQUEST'}:undefined,summary: seg.summary, shots: seg.shots.map(sh=>({...sh,biblePins:undefined})), continuityIn: seg.continuityIn, continuityOut: seg.continuityOut }, previous: prev ? { segmentId: prev.id, summary: prev.summary, continuityOut: prev.continuityOut, available: !!previous } : undefined, frames: evidence, scope: "sampled-still-frames，未检查音轨，不代表动态/商业质量通过" });
+    receiptId = uid(16);
+    const receipt: DirectorVisualReview = { schemaVersion: 1, id: receiptId, projectId, segmentId, modelId, startedAt: Date.now(), status: "submitted", sourceSignature, frames: evidence, request: { system, user, ollamaNumPredict: outputTokens }, scope: "sampled-still-frames",...(candidateTakeId?{candidateTakeId}:{}),...(!includePrevious?{includePrevious:false}:{}) };
+    assertCurrent();const live = useDirector.getState().getById(projectId)!;
+    useDirector.getState().updateProject(projectId, { visualReviews: [...(live.visualReviews ?? []), receipt] });
+    await flushDirectorProjects();assertCurrent();
+    let full = "";
+    const result = await chatStream(card, [{ role: "user", text: user, images: frames }], { system, signal: controller.signal, disableThinking: true, ollamaNumPredict: outputTokens,
+      jsonSchema: card.protocol === "ollama" ? { type: "object", additionalProperties: false, required: ["reply", "findings"], properties: { reply: { type: "string", minLength: 1 }, findings: { type: "array", maxItems: 12, items: { type: "object", additionalProperties: false, required: ["severity", "category", "targetId", "evidence", "suggestion", "frameIds", "confidence"], properties: { severity: { enum: ["info", "warning", "blocker"] }, category: { enum: DIRECTOR_FINDING_CATEGORIES }, targetId: { enum: [seg.id, ...(prev ? [prev.id] : [])] }, evidence: { type: "string", minLength: 1 }, suggestion: { type: "string" }, frameIds: { type: "array", minItems: 1, items: { enum: evidence.map(f => f.id) } }, confidence: { type: "number", minimum: 0, maximum: 1 } } } } } } : undefined,
+      onText: f => { full = f; opts.onText?.(f); } });
+    rawResponseText = result.text.trim() || full;
+    await saveReceipt({ status: "received", rawResponseText, outputDiagnostics: { responseCharacters: rawResponseText.length, reasoningCharacters: result.reasoning?.length ?? 0 } });assertCurrent();
+    if (!rawResponseText.trim()) throw Error("审片模型返回空正文，未形成有效审核；原回执及本轮输出预算保留，不自动重试");
+    const response = parseDirectorVisualReviewResponse(rawResponseText,evidence);assertCurrent();
+    const p = useDirector.getState().getById(projectId)!;
+    if ((p.directorSession?.epoch ?? 1) !== epoch) throw Error("导演对话已清空，旧审片不得回写");
+    successMessageId = uid(8);generatedProposalIds = response.proposals?.map(p => p.id) ?? [];
+    useDirector.getState().updateProject(projectId, { visualReviews: (p.visualReviews ?? []).map(r => r.id === receiptId ? { ...r, status: "reviewed", finishedAt: Date.now(), response } : r),
+      directorSession: { ...(p.directorSession ?? { epoch: 1 }), messages: [...(p.directorSession?.messages ?? []), { id: successMessageId, at: Date.now(), role: "director", text: `【视觉审片·离散帧】${response.reply}`, response, images: frames.slice(0, 3), visualReviewId: receiptId }] },
+      ...(response.proposals?.length ? { directorProposals: [...(p.directorProposals ?? []), ...response.proposals] } : {}) });
+    await flushDirectorProjects();assertCurrent();return response;
+  } catch (e) {
+    if (receiptId) {
+      const p = useDirector.getState().getById(projectId);
+      if (p && successMessageId) useDirector.getState().updateProject(projectId, { directorSession: { ...(p.directorSession ?? { epoch: 1 }), messages: (p.directorSession?.messages ?? []).filter(m => m.id !== successMessageId) }, directorProposals: p.directorProposals?.filter(p => !generatedProposalIds.includes(p.id)) });
+      await saveReceipt({ status: rawResponseText !== undefined ? "rejected" : "unknown", finishedAt: Date.now(), ...(rawResponseText !== undefined ? { rawResponseText } : {}), error: String(e).slice(0, 800) }).catch(() => {});
     }
-  };
-  await pick(0.05, "首帧");
-  await pick(meta.duration / 2, "中帧");
-  await pick(meta.duration - 0.25, "尾帧");
-  const prevAsset = assetOf(prev);
-  if (prevAsset?.kind === "video") {
-    const psrc = await assetToBlobUrl(prevAsset.path, prevAsset.mime).catch(() => prevAsset.path);
-    const pm = await grabFrame(psrc, "last");
-    try {
-      frames.push((await grabFrame(psrc, "custom", Math.max(0, pm.duration - 0.25))).dataUrl);
-    } catch { /* 上一段尾帧失败不阻断 */ }
-  }
-  const quality = reportForSegment(project, seg.id);
-  const system = `你是审片导演。给你当前片段的首/中/尾帧${prev ? "与上一段的尾帧" : ""}。请判断：角色外观与服装连续性、空间轴线与机位方向、光线时段、动作衔接、画面质量。只报告有证据的问题，并给出 ${RESPONSE_CONTRACT}`;
-  const user = `当前片段：${seg.summary}\n${seg.continuityIn ? `承接要求：${seg.continuityIn}\n` : ""}${prev ? `上一段：${prev.summary}（结束：${prev.continuityOut ?? "无"}）\n` : ""}${quality?.issues?.length ? `已有质检问题：${quality.issues.map((i) => i.message).join("；")}\n` : ""}请输出审片结论（findings + 如需修改给 proposals：targetType=segment/prompt）。`;
-  let full = "";
-  const { text } = await chatStream(card, [{ role: "user", text: user, images: frames }], {
-    system,
-    onText: (f) => {
-      full = f;
-      opts.onText?.(f);
-    },
-  });
-  const response = parseDirectorResponse(text.trim() || full);
-  const msg = pushDirectorMsg(projectId, {
-    role: "director",
-    text: `【视觉审片】${response.reply}`,
-    response,
-    images: frames.slice(0, 3),
-  });
-  if (response.proposals?.length) {
-    const proj = useDirector.getState().getById(projectId)!;
-    useDirector.getState().updateProject(projectId, { directorProposals: [...(proj.directorProposals ?? []), ...response.proposals] });
-  }
-  void msg;
-  return response;
+    throw e;
+  } finally { clearTimeout(timer);opts.signal?.removeEventListener("abort", abort);visualReviewFlights.delete(key); }
 }

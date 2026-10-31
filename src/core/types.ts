@@ -15,6 +15,7 @@ export type NodeKind =
   | "comfy"
   | "llmText"
   | "combine"
+  | "sceneComposite"
   | "stylePreset"
   | "note"
   | "group"
@@ -29,7 +30,458 @@ export type NodeKind =
 
 export type RunStatus = "idle" | "running" | "done" | "error";
 
+/** 自主任务使用独立版本，旧画布与三广告方案格式保持兼容。 */
+export type AgentRunMode = "autonomous" | "confirm" | "manual";
+export type AgentTaskStatus = "pending" | "waiting_approval" | "ready" | "running" | "succeeded" | "failed" | "canceled" | "blocked" | "needs_review";
+export type AgentTaskKind = "prompt" | "note" | "llmText" | "imageGen" | "videoGen" | "comfy";
+export type AgentRole = "supervisor" | "planner" | "creative" | "script" | "storyboard" | "production" | "quality" | "repair";
+export type AgentQualityCheck = { rule: string; passed: boolean; evidence: string; severity?: "error" | "warning" };
+/** 浏览器实际解码元数据；不从资产缓存或请求参数推断视频尺寸。 */
+export type VideoFileMetadata={durationSec:number;width:number;height:number};
+/** 完整主视频轨及音轨解码的新证据；不代表动作、身份或声音内容质量。 */
+export type AgentVideoFullDecodeProof={schemaVersion:1;requestId:string;sha256:string;byteLength:number;decodedFrames:number;videoScope:'all-moving';audioChecked:true;complete:true};
+/** 原始要求的显式范围；环境音规则不自动禁止对白、配音或背景音乐。 */
+export type AgentAudioTrackCategory='environment-sfx'|'dialogue'|'voiceover'|'singing'|'background-music'|'speech';
+/** 原用户完整明确否定的有界规范化；不代表提交前已冻结的音轨合同。 */
+export type AgentAudioTrackContract={version:1;source:string;rules:Array<{category:AgentAudioTrackCategory;effect:'forbid';source:{text:string;start:number;end:number}}>;unverifiedClauses?:Array<{text:string;start:number;end:number}>};
+export type AgentAudioTrackObservation={criterion:AgentAudioReviewReceipt['conclusions'][number]['criterion'];status:AgentAudioReviewReceipt['conclusions'][number]['status'];rule?:AgentAudioTrackCategory;verdict:'FAIL'|'PASS'|'UNKNOWN';reason:string};
+export type AgentAudioTrackJudgment={verdict:'FAIL'|'PASS'|'UNVERIFIED';checks:Array<{category:AgentAudioTrackCategory;verdict:'FAIL'|'PASS'|'UNKNOWN';reason:string}>;observations:AgentAudioTrackObservation[]};
+export type AgentAudioContractBinding={schemaVersion:1;purpose:'unverified-contract-preview';submissionVerified:false;runId:string;boardId:string;taskId:string;nodeId:string;attemptId:string;sourceRevision:number;attemptSignature:string;source:string;policyFingerprint:string;assetId:string;assetSha256:string;bindingFingerprint:string};
+export type AgentContentPolicy = {
+  version: 1; source: string; referenceAssetIds: string[];
+  audioTrack?: AgentAudioTrackContract;
+  referenceBindings?: Array<{ assetId: string; artifact: AgentTextContract["kind"] | "all"; source: string; replaces?: boolean }>;
+  environmentSound?: { scope: "environment-sfx"; source: string; allowed: string[] };
+  textLength?: { min: number; max: number; unit: "han" | "visible" | "unspecified"; approximate: boolean; source: string };
+};
+export type AgentTextRepair = { sourceAttemptId: string; editableFields: string[]; instruction?: string; structureVersion?: 2; currentSource?: { schemaVersion: 1; runId: string; boardId: string; taskId: string; nodeId: string; revision: number; historyLength: number; signature: string } };
+export type AgentSkillScopeSection = { key: string; startLine: number; endLine: number; text: string; fingerprint: string };
+export type AgentSkillScopeSnapshot = {
+  schemaVersion: 1; selectorVersion: 1; artifact: AgentTextContract["kind"]; selectionInstruction: string;
+  skills: Array<{ skillId: string; name: string; version: string; source: "builtin" | "import"; sourcePath?: string; sourceFingerprint: string;
+    status: "applied" | "not-applicable" | "needs-review"; reason?: string; sections: AgentSkillScopeSection[] }>;
+};
+export type AgentTextContract = { kind: "script" | "character" | "scene" | "storyboard" | "style" | "prop" | "text"; instruction: string; repair?: AgentTextRepair; skillScope?: AgentSkillScopeSnapshot };
+export type AgentTextRequest = { modelSelection?: AgentTextModelSelection; system: string; user: string; outputKind?: AgentTextContract["kind"]; requiredAssetIds?: string[]; environmentSoundAllowed?: string[]; jsonSchema?: Record<string, unknown>; expectedItems?: number; enableThinking?: boolean; ollamaNumPredict?: number; ollamaHeaderTimeoutMs?: number; repairBase?: AgentTextRepair & { modelResponseText: string; sourceRequest?: AgentTextRequest }; contractSnapshot?: AgentTextContract; designLayoutProtocol?: 2; fieldLengthProtocol?: 1; genericTextProtocol?: 1 };
+export type AgentContentReviewAttempt = {
+  id: string; startedAt: number; finishedAt?: number; status: "submitted" | "done" | "unknown";
+  model?: string; estimatedCost: number | null; checks?: AgentQualityCheck[]; error?: string;
+  request?: AgentTextRequest;
+  responseText?: string;
+};
+/** 真人零模型核对：已收到的v1无效负面回包。原unknown及原计费记录永不改写。 */
+export type AgentKnownInvalidContentReviewProof = {
+  schemaVersion: 1; id: string; source: 'explicit-local-review-reconciliation'; outcome: 'received-invalid-rejected';
+  runId: string; boardId: string; conversationId: string; baseRevision: number; checkedAt: number;
+  taskId: string; nodeId: string; attemptId: string; reviewId: string;
+  originalGoalFingerprint: string; generationFingerprint: string; reviewFingerprint: string; scopeFingerprint: string; sourceFingerprint: string;
+  modelKey: string; modelsSignature: string; protocol: 'ollama'; local: true; estimatedCost: 0;
+  rejectionCode: 'v1-duplicate-checks-missing-constraints';
+};
+/** 真人明确封存冗余闭包；不是供应商未产出证明，不退还任何调用。 */
+export type AgentTaskDispositionGrant = {
+  schemaVersion: 1; id: string; source: string; approvedAt: string;
+  runId: string; boardId: string; conversationId: string; baseRevision: number;
+  taskIds: string[]; canonicalTaskIds: string[];
+  action: 'permanently-stop-future-dispatch-and-late-adoption-retain-original-ledgers';
+  preserveUnknown: true; originalCallsUsed: number; expectedOriginalMaxCalls: number; approvedMaxCalls: number;
+  approvedMaxCost: 0; maxRounds: number; modelKey: string;
+  repeatedGenerationOrReviewAuthorized: false; newPaidServicesAuthorized: false;
+};
+export type AgentTaskDispositionProof = {
+  schemaVersion: 1; id: string; source: 'explicit-user-task-disposition';
+  outcome: 'permanently-excluded-retain-ledgers'; checkedAt: number;
+  grant: AgentTaskDispositionGrant; sourceFingerprint: string;
+  originalGoalFingerprint: string; manifestFingerprint: string;
+  originalLimits: AgentRunLimits; originalCalls: number; originalPlanningCalls: number;
+  tasks: Array<{ taskId: string; nodeId: string; fingerprint: string }>;
+  canonical: Array<{ taskId: string; nodeId: string; attemptId: string; reviewId: string; fingerprint: string }>;
+  nodeSources: Array<{ nodeId: string; type: string; dataFingerprint: string }>;
+  initialTopologyFingerprint: string; initialPeersFingerprint: string;
+};
+/** 仅可信协调器事后核对的旧原生执行源；不是原调用已有typed前检。 */
+export type AgentAssetNativeAttestation = {
+  coordinatorSource: Record<string, unknown>;
+  recoveryEpoch:number; beforeCalls:37; afterCalls:38; beforeModelReceiptCount:11; afterModelReceiptCount:12; checkedPlanningCalls:13; parentRound:12; originalModelPrefixFingerprint:string;
+  schemaVersion:1;id:string;source:'explicit-coordinator-posthoc-native-source-audit';conclusion:'before-asset-reuse-write-stage';
+  sourceAuditSha256:string;nativePid:number;pageEpoch:number;formalResumeAt:number;operationSettledAt:number;checkedAt:number;
+  freshOwnedHostSignal:true;coldReviewedSource:true;workspaceReadMayHaveRun:true;
+  reviewedSources:Array<{path:string;sha256:string}>;
+  runId:string;boardId:string;conversationId:string;revision:number;modelReceiptId:string;toolReceiptId:string;oldSearchReceiptId:string;
+  modelFingerprint:string;toolFingerprint:string;searchFingerprint:string;goalFingerprint:string;stopEventId:string;stopEventFingerprint:string;
+};
+export type AgentAssetHandleResolution={schemaVersion:1;transactionId:string;originalSearchReceiptId:string;freshSearchReceiptId:string;assetId:string;originalArgsFingerprint:string;effectiveArgsFingerprint:string};
+export type AgentAssetHandleTransaction={
+  schemaVersion:1;id:string;kind:'legacy-recovery'|'future-refresh';runId:string;boardId:string;conversationId:string;revision:number;
+  modelReceiptId:string;modelFingerprint:string;oldSearchReceiptId:string;searchFingerprint:string;oldToolReceiptId?:string;
+  originalArgs:Record<string,unknown>;query:Record<string,unknown>;assetId:string;assetMetadata:Record<string,unknown>;
+  assetFingerprint:string;assetVersion:string;limitsFingerprint:string;sourceFingerprint:string;
+  attestation?:AgentAssetNativeAttestation;searchReceiptId:string;reuseReceiptId?:string;effectiveArgs?:Record<string,unknown>;
+  phase:'prepared'|'search-intent'|'search-done'|'reuse-intent'|'finished'|'unknown'|'blocked';createdAt:number;updatedAt:number;error?:string;
+};
+/** 真人批准的单次收尾窗口；原预算与历史账本不改，消耗以持久回执后缀计算。 */
+export type AgentGoalContinuationWindow={schemaVersion:1;id:string;grant:Record<string,unknown>;runId:string;boardId:string;conversationId:string;revision:number;createdAt:number;startedAt?:number;closed?:{at:number;reason:string};baseCalls:40;baseRawReceipts:14;basePlanningCalls:15;baseRound:12;maxCalls:45;maxRawReceipts:19;maxNewCalls:5;maxCorrections:1;protectedFingerprint:string;modelPrefixFingerprint:string;toolPrefixFingerprint:string;reviewPrefixFingerprint:string;reviewPrefixLength:number;recoveryPrefixFingerprint:string;recoveryPrefixLength:number;eventPrefixFingerprint:string;eventPrefixLength:number;reuseReceiptId:string;reuseAssetId:string;reuseAssetVersion:string;sourceFingerprint:string};
+/** 新目标可选的本机混合执行范围；不等于费用、执行或质量通过。 */
+export type AgentLocalExecutionPolicy = { schemaVersion: 1; chatModelKey: string; comfyTemplateIds: string[]; maxComfyCalls: number; toolIds?: Array<'assets.search' | 'assets.reuse' | 'canvas.arrange' | 'goal.read_output'> };
+export type AgentLocalExecutionScope = {
+  schemaVersion: 1; runId: string; boardId: string; createdAt: number; originalGoal: string; compiledGoalFingerprint: string; sourceKind: 'public-goal' | 'conversation';
+  policy: AgentLocalExecutionPolicy; modelsSignature: string;
+  chat: { key: string; protocol: 'ollama'; origin: string; fingerprint: string };
+  comfy: { host: string; fingerprint: string; templates: Array<{ id: string; fingerprint: string; template: ComfyTemplate }> };
+  fingerprint: string;
+};
+export type AgentTaskDraft = {
+  id: string; goal: string; kind: AgentTaskKind; data: Record<string, unknown>; dependsOn: string[]; inputs: string[];
+  agent: AgentRole; skills: string[]; priority?: number;
+};
+export type AgentGoalQuestion = { id: string; text: string; options: string[]; answer?: string };
+export type AgentPlanDraft = { summary: string; assumptions: string[]; questions: AgentGoalQuestion[]; tasks: AgentTaskDraft[] };
+/** 一笔实际图片生成提交的原attempt子回执；done只表示产物归属图库，不代表质量通过。 */
+export type AgentImageRequestReceipt = {
+  schemaVersion: 1; id: string; runId: string; boardId: string; taskId: string; nodeId: string; attemptId: string;
+  revision: number; sequence: number; protocol: string; requestSha256: string; requestedImages: number;
+  startedAt: number; estimatedCost: number | null; status: "submitted" | "receiving" | "received" | "done" | "unknown" | "failed";
+  respondedAt?: number; finishedAt?: number; outputCount?: number; assetIds?: string[];
+  /** 多任务响应先保存完整ID集合；部分输出数量只可递增，最终数量核定后锁定。 */
+  providerTaskIds?: string[]; providerAcceptedAt?: number; responseComplete?: boolean;
+  errorCode?: "request-error" | "canceled" | "persistence-error" | "interrupted" | "provider-rejected";
+};
+/** 原Scheduler交给单次图片执行器的私有端口；不进入模型参数或设置。 */
+export type AgentImageRequestHooks = {
+  owner: Pick<AgentImageRequestReceipt, "runId" | "boardId" | "taskId" | "nodeId" | "attemptId" | "revision">;
+  inputAssetIds?: string[];
+  beforeRequest: (request: Pick<AgentImageRequestReceipt, "protocol" | "requestSha256" | "requestedImages">) => Promise<string>;
+  assertCurrent: () => void;
+  assertReceiptOwner: (requestId: string) => void;
+  received: (requestId: string, outputCount: number) => Promise<void>;
+  accepted: (requestId: string, providerTaskIds: string[]) => Promise<void>;
+  progress: (requestId: string, outputCount: number, complete: boolean) => Promise<void>;
+  assets: (requestId: string, assetIds: string[]) => Promise<void>;
+  failed: (requestId: string, code: NonNullable<AgentImageRequestReceipt["errorCode"]>) => Promise<void>;
+};
+/** 本地外部音轨证据仅导入诊断；不冒充已配置Provider审核，也从不自动通过。 */
+export type AgentAudioEvidenceRole='review'|'receipt'|'response'|'positive'|'positiveResponse'|'negative'|'negativeResponse'|'positiveModel'|'negativeModel'|'asr';
+export type AgentAudioReviewImportRequest={sourceSha256:string;files:Partial<Record<AgentAudioEvidenceRole,{path:string;sha256:string}>>};
+export type AgentAudioReviewReceipt={
+ schemaVersion:2;id:string;at:number;runId:string;boardId:string;taskId:string;nodeId:string;attemptId:string;sourceRevision:number;
+ source:{assetId:string;path:string;sha256:string};status:'UNVERIFIED';taskVerdict:'UNVERIFIED';externalReportStatus:string;taskContractBinding:'UNVERIFIED';taskVerdictReason:string;integrity:'VERIFIED'|'UNVERIFIED';
+ provenance:'external-local-audio-caption';configuredProviderReview:false;automaticApproval:false;audioOnly:true;visualSynchronization:'UNVERIFIED';
+ model:{id:string;revision:string};calibration:'VERIFIED'|'UNVERIFIED';
+ files:Array<{role:AgentAudioEvidenceRole;path:string;expectedSha256:string;actualSha256?:string;error?:string}>;
+ conclusions:Array<{criterion:'spokenSpeech'|'singing'|'instrumentalMusic';status:'AUDIBLE'|'NOT_AUDIBLE'|'UNVERIFIED';evidence:string}>;
+ rawResponse:string;issues:string[];bindingFingerprint:string;
+};
+export type AgentOutputRecoveryReceipt={schemaVersion:1;receiptId:string;at:number;reason:string;runId:string;boardId:string;taskId:string;nodeId:string;attemptId:string;providerJob:{id:string;host:string;workflowSHA256?:string};before:{status:'done'|'unknown';finishedAt?:number;assetIds:string[];outputFingerprint?:string};after:{assetIds:string[];outputFingerprint:string;outputs:Array<{assetId:string;sha256:string}>}};
+export type AgentTaskAttempt = {
+  id: string; startedAt: number; finishedAt?: number; signature: string;
+  status: "submitted" | "done" | "failed" | "unknown" | "blocked";
+  estimatedCost: number | null; actualCost?: number; model?: string; error?: string;
+  assetIds?: string[]; outputFingerprint?: string;
+  previousOutputFingerprint?: string;
+  /** 每次真实生成原文单独保留；审核/返工不得覆盖旧候选。 */
+  textOutput?: string; modelResponseText?: string; request?: AgentTextRequest; contentReviews?: AgentContentReviewAttempt[]; contentChecks?: AgentQualityCheck[];
+  /** 服务已受理的任务标识；只用于查询/取消同一任务，恢复绝不重新提交。 */
+  providerJob?: AgentProviderJob;
+  /** 仅新请求记录，旧attempt不回填；父意图与子请求不能双计。 */
+  imageRequests?: AgentImageRequestReceipt[];
+  /** 只关联已验证的原Codex恢复回执；不是新增提交或自动补猜的provider身份。 */
+  codexOriginalReceipt?: AgentCodexOriginalReceipt;
+  /** 原job修复收录的有界追加审计；保留旧输出，不增加生成次数。 */
+  outputRecoveryReceipts?: AgentOutputRecoveryReceipt[];
+  /** 固定原资产/原attempt的有界外部音轨诊断，旧回执只追加。 */
+  audioReviews?: AgentAudioReviewReceipt[];
+};
+export type AgentCodexOriginalReceipt={schemaVersion:1;recordId:string;requestSha256:string;journalRevision:number;scope:CodexOriginalScope;threadId:string|null;turnId:string|null;outputs:Array<{itemId:string;sha256:string;assetId:string}>};
+export type AgentProviderJob = {
+  kind: "comfy"; host: string; id: string; acceptedAt: number;
+  /** 实际提交副本的规范JSON SHA；旧任务不从history回填此凭证。 */
+  workflowSHA256?: string;
+  outputNodeIds?: string[]; outputNodeId?: string; workflowNodeIds?: string[];
+  cancellation?: { at: number; state: "cancelled" | "finished" | "unsupported" | "unknown"; message: string };
+};
+export type AgentRuntimeTask = AgentTaskDraft & {
+  nodeId: string; status: AgentTaskStatus; attempts: AgentTaskAttempt[]; outputAssetIds: string[];
+  quality: AgentQualityCheck[]; error?: string; inputSignature?: string; outputFingerprint?: string;
+  textContract?: AgentTextContract; contentReviewPending?: boolean;
+  /** 新生成的视频先保留候选并等待内容审阅；旧任务缺省沿用原采用行为。 */
+  reviewBeforeAdoption?: boolean;
+  modelSelection?: AgentTextModelSelection;
+  /** 原静态节点实际读取/人工采用的精确文字；不代表模型正文或语义审核。旧任务不补造。 */
+  acceptedStaticText?: { text: string; inputSignature: string; outputFingerprint: string; acceptedAt: number; source: 'canvas-static' | 'manual-adoption'; transactionId?: string };
+  /** 用户明确采用的组聚合输入；原直接逻辑依赖保留，新增成员依赖可在取消聚合时准确撤销。 */
+  groupInputs?: AgentGroupInputState;
+};
+/** 本轮原UI明确启用；缺省不回填，不是QPS/Token/熔断配额。 */
+export type AgentModelAdmissionPolicy={schemaVersion:1;source:'ui-round';intervalMs:number};
+export type AgentAdmissionIdentity={key:string;kind:'model'|'comfy-queue';role:string;protocol:string;configFingerprint:string;resource:string};
+export type AgentAdmissionOwner={runId:string;boardId:string;revision:number;stage:'planning'|'generate'|'review';taskId?:string;intentId?:string};
+export type AgentAdmissionLease={id:string;identity:AgentAdmissionIdentity;owner:AgentAdmissionOwner;intervalMs:number;reservedAt:number;deadlineAt:number;phase:'reserved'|'intent'|'unknown'};
+export type AgentAdmissionLedger={schemaVersion:1;observedAt:number;entries:Array<{identity:AgentAdmissionIdentity;intervalMs:number;notBefore:number;lastTerminalAt?:number;lease?:AgentAdmissionLease}>};
+export type AgentRunLimits = {
+  maxCalls: number; maxCost: number; maxRetries: number; maxParallel: number; perModelParallel: number;
+  timeoutMs: number; allowUnknownCost: boolean;
+};
+export type AgentRuntimeEvent = { id: string; at: number; taskId?: string; type: string; message: string };
+/** 原导演台镜头绑定；稳定ID防止按标题或排列位置误认领。 */
+export type AgentDirectorBinding = {
+  projectId: string; nodeId: string;
+  shots: Array<{ taskId: string; segmentId: string; inputSignature: string; approvedTakeId?: string | null; lastTakeId?: string }>;
+};
+/** 原目标交付项独立于DAG任务；只有显式证据覆盖全部必需项才允许目标完成。 */
+export type AgentGoalDeliverable = { id: string; title: string; source: "original-goal" | "supervisor"; required: true; sourceText: string; kind: "goal" | "text" | "image" | "video" | "assets" | "layout" | "delivery"; minCount?: number; scope?: "board" | "task" };
+export type AgentGoalCoverage = { deliverableId: string; taskIds: string[]; toolReceiptIds?: string[]; evidence: string };
+export type AgentGoalSupervisorReceipt = {
+  id: string; round: number; status: "intent" | "received" | "accepted" | "invalid" | "unknown" | "unsubmitted";
+  startedAt: number; finishedAt?: number; model: string; estimatedCost: number | null;
+  continuationWindowId?:string;
+  request: { system: string; user: string }; responseText?: string; error?: string;
+};
+/** 只追加本机Ollama参数预检未提交证明；原unknown回执和用量不改写。 */
+export type AgentGoalPreflightReconciliation = {
+  schemaVersion: 1; id: string; source: 'local-ollama-header-preflight'; outcome: 'verified-not-submitted';
+  runId: string; boardId: string; conversationId: string; baseRevision: number; receiptId: string; model: string; modelsSignature: string;
+  receiptFingerprint: string; requestFingerprint: string; planningReceiptId: string; planningRequestFingerprint: string; limitsFingerprint: string;
+  protocol: 'ollama'; loopback: true; error: '本轮Ollama响应头等待时限无效'; checkedAt: number;
+  checkedElapsedMs: number; originalTimeoutMs: number; minimumRejectedHeaderTimeoutMs: number; maxHeaderTimeoutMs: 600000;
+};
+/** 原本地reader额外参数同步拒绝的只追加证明；原unknown与accepted账本不改写。 */
+export type AgentGoalToolPreflightReconciliation = {
+  schemaVersion: 1; id: string; source: 'local-goal-read-output-arguments'; outcome: 'verified-not-dispatched';
+  runId: string; boardId: string; conversationId: string; baseRevision: number; toolReceiptId: string; supervisorReceiptId: string;
+  model: string; modelsSignature: string; goalFingerprint: string; toolReceiptFingerprint: string; acceptedReceiptFingerprint: string;
+  responseFingerprint: string; requestFingerprint: string; argsFingerprint: string; decisionFingerprint: string; limitsFingerprint: string;
+  round: number; maxRounds: number; stopEventId: string; stopEventFingerprint: string;
+  error: '正文读取参数无效'; stopReason: '批次执行或增量落图停止：正文读取参数无效';
+  checkedAt: number; checkedElapsedMs: number; checkedPlanningCalls: number;
+};
+export type AgentGoalSupervisorState = {
+  schemaVersion: 1; enabled: true; originalGoal: string; phase: "ready" | "supervising" | "executing" | "waiting_user" | "completed" | "stopped";
+  round: number; maxRounds: number; modelKey: string; modelsSignature: string; deliverables: AgentGoalDeliverable[];
+  receipts: AgentGoalSupervisorReceipt[]; coverage: AgentGoalCoverage[]; reworkCount: number; reworkedTaskIds: string[];
+  preflightReconciliations?: AgentGoalPreflightReconciliation[];
+  toolPreflightReconciliations?: AgentGoalToolPreflightReconciliation[];
+  manifestFrozen?: true;
+  toolReceipts?: Array<{ id: string; round: number; tool: string; args: Record<string, unknown>; argumentResolution?:AgentAssetHandleResolution; continuationWindowId?:string; status: "intent" | "done" | "unknown" | "blocked"; result?: { kind: string; text?: string; data?: unknown; reason?: string; error?: string; prompt?: string }; at: number }>;
+  /** 只对新目标明确启用；用户暂停/取消必须保留，启动恢复不得猜测授权。 */
+  autoResume?: boolean; pauseReason?: "user" | "canceled" | "unknown" | "budget" | "error";
+  /** 真实用户回答只追加；question仅表示当前待答项，不能承担历史约束。 */
+  answerHistory?: AgentGoalQuestion[];
+  lastDecisionFingerprint?: string; lastProgressFingerprint?: string; question?: AgentGoalQuestion; stopReason?: string; createdAt: number; updatedAt: number;
+};
+export type AgentGoalLifecycleState = import("./agentRuntime/goalLifecycleRecords").AgentGoalLifecycleState;
+export type AgentRuntimeRun = {
+  goalContinuationWindow?:AgentGoalContinuationWindow;
+  assetHandleTransactions?:AgentAssetHandleTransaction[];
+  taskDispositions?: AgentTaskDispositionProof[];
+  knownInvalidContentReviews?: AgentKnownInvalidContentReviewProof[];
+  goalLifecycle?: AgentGoalLifecycleState;
+  /** 新自主委托默认开启；旧记录缺省保持固定DAG行为。 */
+  goalSupervisor?: AgentGoalSupervisorState;
+  /** 单对话入口的原始归属；旧记录不补造关联，也不从名称猜测。 */
+  conversationId?: string; sourceMessageId?: string;
+  schemaVersion: 1; id: string; boardId: string; goal: string; mode: AgentRunMode;
+  status: "planning" | "waiting_approval" | "ready" | "running" | "paused" | "succeeded" | "failed" | "canceled" | "needs_review";
+  revision: number; createdAt: number; updatedAt: number; summary: string; assumptions: string[];
+  questions: AgentGoalQuestion[]; tasks: AgentRuntimeTask[]; limits: AgentRunLimits; events: AgentRuntimeEvent[];
+  applied: boolean; applying?: boolean; error?: string; planningCalls?: number; elapsedMs?: number; activeSince?: number;
+  planningReceipts?: AgentPlanningReceipt[];
+  contextSignatures?: Record<string, string>; modelsSignature?: string;
+  authorization?: { revision: number; confirmedAt: number; signatures?: Record<string, string> };
+  inputRebind?: AgentInputRebindRecord;
+  /** 当前配置的显式追加确认；原terminal输入回执永不改写。 */
+  inputConfigurationApprovals?: AgentInputConfigurationApproval[];
+  /** v2显式消费者集合事务；不改写原单目标历史，不自动生成。 */
+  inputRebindBatch?: AgentInputRebindBatchRecord;
+  assetReplacement?: AgentAssetReplacementRecord;
+  /** 跨run生产输出采用的消费者回执；只引用原生产者，不冒充本run生成。 */
+  outputConsumerReceipts?: AgentOutputConsumerReceipt[];
+  staticTextAdoption?: AgentStaticTextAdoptionRecord;
+  /** 明确采用的原生绘画种子更新；旧记录缺省不补造，不触发执行。 */
+  seedUpdate?: AgentSeedUpdateRecord;
+  /** 明确采用的绘画尺寸参数包；同一事务同步节点与task，不触发生成。 */
+  imageSizeUpdate?: AgentImageSizeUpdateRecord;
+  videoDurationUpdate?:AgentVideoParameterUpdateRecord;
+  /** 原Comfy节点所选模板/分支的单公开标量参数事务；不修改源模板或触发执行。 */
+  comfyParameterUpdate?: AgentComfyParameterUpdateRecord;
+  /** 原项目最近一次稳定持久化的恢复凭证；仅关联原ID，不回滚调用或复制旧run。 */
+  projectCheckpoint?: AgentProjectCheckpointReceipt;
+  groupInputAdoption?: AgentGroupInputAdoptionRecord;
+  directorBinding?: AgentDirectorBinding;
+  designBinding?: AgentDesignBinding;
+  /** 当前对话已核对的设计合同；首次执行前绑定，重启后仍沿原ID准备。 */
+  designRequest?: AgentDesignPrepareInput;
+  contentPolicy?: AgentContentPolicy;
+  textRouting?: AgentTextRoutingSnapshot;
+  localExecutionScope?: AgentLocalExecutionScope;
+  modelAdmission?: AgentModelAdmissionPolicy;
+};
+/** 真实规划调用的原始记录；accepted仅指计划通过本地校验，不表示执行或成品通过。 */
+export type AgentPlanningReceipt={
+ schemaVersion:1;id:string;runId:string;boardId:string;revision:number;model:string;protocol:string;startedAt:number;finishedAt?:number;
+ status:'intent'|'received'|'invalid'|'accepted'|'unknown'|'unsubmitted';
+ request:{system:string;messages:Array<{role:string;text:string}>;disableThinking:boolean;ollamaNumPredict:number;ollamaHeaderTimeoutMs:number;jsonSchema?:Record<string,unknown>};
+ requestFingerprint:string;responseText?:string;responseFingerprint?:string;error?:string;
+};
+
+export type AgentSeedValue={present:false}|{present:true;value:number};
+export type AgentSeedUpdateRecord={
+ schemaVersion:1;id:string;runId:string;boardId:string;taskId:string;nodeId:string;
+ phase:'prepared'|'seed_applied'|'board_saved'|'committed'|'abandoned'|'conflict';
+ baseRevision:number;before:AgentSeedValue;after:AgentSeedValue;affected:string[];
+ runSignature:string;boardBeforeSignature:string;boardAfterSignature:string;modelSignature:string;
+ reason:string;preparedAt:number;finishedAt?:number;previous?:AgentSeedUpdateRecord;reversesId?:string;
+};
+export type AgentImageSizeValue=Pick<Partial<ImageGenData>,'size'|'width'|'height'|'aspect'|'resolution'>;
+export type AgentImageCountValue={present:false}|{present:true;value:number};
+export type AgentVideoDurationValue={duration:string};
+export type AgentVideoAudioValue={present:false}|{present:true;value:boolean};
+export type AgentVideoAspectValue={present:false}|{present:true;value:string};
+export type AgentVideoDurationUpdateRecord=Omit<AgentImageSizeUpdateRecord,'before'|'after'|'parameter'|'phase'|'previous'|'targetModelSignature'>&{
+ parameter?:'duration';before:AgentVideoDurationValue;after:AgentVideoDurationValue;targetModelSignature:string;
+ phase:'prepared'|'duration_applied'|'board_saved'|'committed'|'abandoned'|'conflict';previous?:AgentVideoParameterUpdateRecord;
+};
+export type AgentVideoAspectUpdateRecord=Omit<AgentVideoDurationUpdateRecord,'parameter'|'before'|'after'|'phase'|'previous'>&{
+ parameter:'aspect';beforeAspect:AgentVideoAspectValue;afterAspect:AgentVideoAspectValue;aspectPolicySignature:string;
+ phase:'prepared'|'aspect_applied'|'board_saved'|'committed'|'abandoned'|'conflict';previous?:AgentVideoParameterUpdateRecord;
+};
+export type AgentVideoAudioUpdateRecord=Omit<AgentVideoDurationUpdateRecord,'parameter'|'before'|'after'|'phase'|'previous'>&{
+ parameter:'audio';beforeAudio:AgentVideoAudioValue;afterAudio:AgentVideoAudioValue;audioPolicySignature:string;
+ phase:'prepared'|'audio_applied'|'board_saved'|'committed'|'abandoned'|'conflict';previous?:AgentVideoParameterUpdateRecord;
+};
+export type AgentVideoParameterUpdateRecord=AgentVideoDurationUpdateRecord|AgentVideoAspectUpdateRecord|AgentVideoAudioUpdateRecord;
+export type AgentImageSizeUpdateRecord=Omit<AgentSeedUpdateRecord,'before'|'after'|'phase'|'previous'>&{
+ /** 精确选模证明；早期无此字段记录只保留，不回填或用于执行。 */
+ targetModelSignature?:string;
+ phase:'prepared'|'size_applied'|'board_saved'|'committed'|'abandoned'|'conflict';
+ previous?:AgentImageSizeUpdateRecord;
+}&({parameter?:'size';before:AgentImageSizeValue;after:AgentImageSizeValue}|{parameter:'count';before:AgentImageCountValue;after:AgentImageCountValue});
+export type AgentComfyParameterValue={key:string;present:false}|{key:string;present:true;value:string|number|boolean};
+export type AgentComfyParameterUpdateRecord=Omit<AgentSeedUpdateRecord,'before'|'after'|'phase'|'previous'|'modelSignature'>&{
+ templateId:string;variantId?:string;before:AgentComfyParameterValue;after:AgentComfyParameterValue;
+ phase:'prepared'|'parameter_applied'|'board_saved'|'committed'|'abandoned'|'conflict';
+ templateSignature:string;parameterSignature:string;previous?:AgentComfyParameterUpdateRecord;
+};
+
+/** 智能合成：坐标均相对背景归一化，素材裁剪相对素材归一化。 */
+export type ScenePoint = [number, number];
+/** 顺序：左上、右上、右下、左下。 */
+export type SceneQuad = [ScenePoint, ScenePoint, ScenePoint, ScenePoint];
+export type SceneInput = { src: string; label: string; nodeId?: string; slot?: string };
+/** 切线控制点为绝对归一化坐标；左右半宽以背景宽度为单位。 */
+export type ScenePathPoint = { p: ScenePoint; in?: ScenePoint; out?: ScenePoint; left: number; right: number };
+/** cols/rows 是顶点数量，points 按行排列。 */
+export type SceneMesh = { cols: number; rows: number; points: ScenePoint[]; uv?: ScenePoint[] };
+export type SceneStroke = { points: ScenePoint[]; radius: number; erase: boolean; space?: 'source' };
+export type SceneRegion = {
+  id: string; name: string; semantic: string; polygon: ScenePoint[]; holes: ScenePoint[][];
+  quad?: SceneQuad; path?: ScenePathPoint[]; hidden?: boolean;
+  /** 同一墙体或门柱的各朝向面共享分组；手调面不被自动分析覆盖。 */
+  surfaceGroup?: string; manual?: boolean;
+  /** 用户校准的实际面宽/高，单位厘米；模型不得从单照片猜测实测尺寸。 */
+  sizeCm?: ScenePoint;
+  /** 原图坐标的精细可见性蒙版；白色可贴、黑色保留遮挡。 */
+  visibilityMask?: string;
+  refinement?: string;
+  /** 本地透视方向校准版本；人工四角不自动覆盖。 */
+  planeCalibrationVersion?: number;
+  positivePoints?: ScenePoint[]; negativePoints?: ScenePoint[];
+};
+export type SceneLayer = {
+  id: string; name: string; source: SceneInput; mode: "free" | "plane" | "path" | "mesh";
+  quad: SceneQuad; path: ScenePathPoint[]; mesh?: SceneMesh; regionId?: string;
+  hidden: boolean; opacity: number; blend: "normal" | "multiply" | "screen";
+  fill: "contain" | "cover" | "stretch" | "repeat"; repeat: ScenePoint; offset: ScenePoint;
+  /** 单片水平镜像；alternate 为棋盘式正反交替。 */
+  tilePattern?: 'normal' | 'mirror' | 'alternate';
+  surfaceFit?: 'contain' | 'stretch' | 'repeat';
+  /** 相对最近一次赋予或四角校准；几何以 quad 为准。 */
+  editScale?: ScenePoint; editRotation?: number; lockScale?: boolean;
+  /** 重复纹理只在平面内变换，不缩小铺满范围。 */
+  editOffset?: ScenePoint; tileAspect?: number;
+  flipX: boolean; flipY: boolean; crop: [number, number, number, number];
+  brightness: number; temperature: number; feather: number;
+  /** 前景抠图多边形以素材为坐标系；遮挡笔刷以背景为坐标系。 */
+  sourcePolygon?: ScenePoint[]; strokes: SceneStroke[];
+  manual?: boolean; placementKey?: string;
+  /** 完整设计禁止自动裁剪与重复；旧稿缺省保留原有填充行为。 */
+  preserveArtwork?: boolean;
+  /** 同一原稿跨相邻面连续展开；uv 为原稿左右上下边界，不修改源图。 */
+  surfacePatches?: { regionId: string; quad: SceneQuad; uv: [number,number,number,number] }[];
+  suggestion?: { name: string; mode: SceneLayer['mode']; regionId?: string; quad?: SceneQuad; sourcePolygon?: ScenePoint[];
+    fill?: SceneLayer['fill']; repeat?: ScenePoint; blend?: SceneLayer['blend'] };
+};
+export type SceneAnalysis = { regions: SceneRegion[]; summary: string; warnings: string[] };
+export type SceneCompositeData = {
+  schemaVersion: 1; status: RunStatus; error?: string; progress?: string;
+  background?: SceneInput; layers: SceneLayer[]; regions: SceneRegion[];
+  /** 主背景/融合背景上的非破坏蒙版；仅影响本节点输出。 */
+  backgroundStrokes?: SceneStroke[];
+  /** 默认自由摆放，识别背景不再隐式请求产品布局。 */
+  autoPlace?: boolean;
+  /** Delete 移除本地引用；断线后清除，重新连线可重新加入。 */
+  excludedInputs?: string[];
+  /** background 保留旧稿首张背景，其余背景共同参与场景融合。 */
+  extraBackgrounds?: SceneInput[]; backgroundMode?: "fusion" | "layout";
+  backgroundLayout?: "horizontal" | "vertical" | "grid"; fusionModelId?: string;
+  fusedBackground?: { src: string; key: string; width: number; height: number };
+  fusionStatus?: RunStatus; fusionError?: string; fusionAttempt?: string;
+  modelId?: string; autoAnalyze: boolean; analysisKey?: string; analysis?: SceneAnalysis;
+  /** 可选第二视觉模型，检查同一批区域，不叠加区域列表。 */
+  calibrationModelId?: string;
+  analysisStatus?: RunStatus; analysisError?: string; analysisAttempt?: string;
+  /** 默认 auto：较大立体对象遮挡时附带原背景，作为辅助结构参考。 */
+  backgroundReferenceMode?: 'auto'|'always'|'never'; outputBackgroundReference?: string;
+  promptExtra: string; outputPrompt?: string; result?: string; outputKey?: string;
+  /** 最终合成图的视觉复核失败时仍可输出，明确提示使用位置规则说明。 */
+  outputDescriptionWarning?: string;
+  outputSize?: { width: number; height: number }; inputsBound?: boolean;
+  needsCalibration?: boolean;
+};
+
 export type SearchHit = { title: string; url: string; snippet: string };
+
+/** 创作助手首批画布计划：仅普通提示词与生图分支，不代表已生成。 */
+export type CanvasBranchPlan = {
+  summary: string;
+  nodes: { ref: string; kind: "prompt" | "imageGen"; note: string; data: Record<string, unknown> }[];
+  edges: { from: string; to: string; port: "text" | "image" }[];
+  branches: { id: string; title: string; promptRef: string; outputRef: string }[];
+};
+export type CanvasPlanSnapshot = { boardId: string; signatures: Record<string, string> };
+export type CanvasPlanRecord = {
+  schemaVersion: 1;
+  taskId: string;
+  boardId: string;
+  goal: string;
+  planRevision: number;
+  status: "preview" | "applying" | "applied" | "cancelled";
+  createdAt: number;
+  updatedAt: number;
+  plan: CanvasBranchPlan;
+  snapshot: CanvasPlanSnapshot;
+  sourceNodeId: string;
+  model: { key: string; name: string; protocol: string };
+  aspect: string;
+  resolution: string;
+  nodeIds: Record<string, string>;
+  /** 专用 Photoshop 单项编辑；保留真实冻结素材，不扩宽助手的三分支入口。 */
+  origin?: { kind: 'photoshop-image-edit'; jobId: string; inputAssetId: string; inputSha256: string; inputRevision: number; taskType?: 'image-edit'|'subject-mask'|'reference-style'|'texture'; referenceAssetId?:string; referenceSha256?:string };
+  execution?: CanvasExecution;
+  videoStage?: { nodeId: string; referenceId: string; candidateId: string; duration: number };
+};
+
+/** 持久执行账本：提交意图先落盘，未知结果不自动重试。 */
+export type CanvasAttempt = {
+  id: string; nodeId: string; signature: string; startedAt: number;
+  status: "submitted" | "done" | "failed" | "unknown" | "blocked";
+  assetIds: string[]; error?: string;
+};
+export type CanvasCandidate = { id: string; nodeId: string; assetId: string; kind: "image" | "video"; attemptId: string };
+export type CanvasExecution = {
+  status: "running" | "paused" | "review" | "failed" | "unknown";
+  attempts: CanvasAttempt[]; candidates: CanvasCandidate[]; selectedId?: string;
+  authorizations?: { id: string; revision: number; confirmedAt: number; steps: { nodeId: string; signature: string; model: string; cost?: number; subscription: boolean }[] }[];
+};
 
 export type ChatMsg = {
   role: "user" | "assistant";
@@ -57,6 +509,8 @@ export type AgentResult = { kind: "image" | "video"; src: string; prompt?: strin
 export type AgentQuestion = { text: string; options: string[]; answer?: string };
 
 export type AgentMsg = {
+  /** 同一对话委托的原持久任务；进度从原账本读取，不复制一套状态。 */
+  agentRunId?: string;
   id: string;
   role: "user" | "assistant";
   text: string;
@@ -86,7 +540,128 @@ export type ElementFlatOptions = {
   width: number; height: number; unit: "px" | "mm"; dpi: number; modelId?: string;
 };
 
+/** 快速拆件与海报精修分别保存草稿，共用图片节点、模型与资产库。 */
+export type QuickElementConfig = {
+  modelId?: string; resolution: 'original' | '2K' | '4K'; quality: string;
+  view: 'original' | 'front';
+};
+export type ElementAlphaCheck = {
+  kind: 'empty' | 'opaque' | 'soft-only' | 'transparent';
+  transparentFraction: number; visibleFraction: number; message: string;
+};
+export type QuickElementResult = {
+  src: string; rawSrc: string; width: number; height: number;
+  alpha: ElementAlphaCheck; inputFingerprint: string; meetsTarget: boolean;
+  requestedSize?: string; requestedResolution?: string; notice?: string;
+  method: 'crop' | 'redraw'; model?: string; reviewed?: boolean;
+  allowLowerResolution?: boolean; publishedNodeId?: string;
+};
+export type QuickElementItem = {
+  id: string; name: string; role: ElementRole; description: string; text?: string;
+  box: [number, number, number, number]; selected: boolean;
+  status: 'idle' | 'running' | 'done' | 'failed' | 'stopped'; error?: string;
+  config?: Partial<QuickElementConfig>; result?: QuickElementResult;
+  previousResults?: QuickElementResult[];
+};
+export type QuickElementJob = {
+  version: 1; id: string; boardId: string; sourceNodeId: string; sourceSrc: string;
+  sourceSize: {width: number; height: number}; revision: number;
+  requirements: string; recognitionModelId?: string; planError?: string; config: QuickElementConfig;
+  items: QuickElementItem[];
+};
+
+export type PosterSize = { width: number; height: number };
+export type PosterOcrCandidate = {text:string;polygon:Array<[number,number]>;confidence:number|null};
+export type PosterFont = {postScriptName:string;family:string;label:string;weight?:number;style?:'normal'|'italic'};
+export type PosterEffect = 'shadow'|'glow'|'reflection';
+export type PosterPlanLayer = {id:string;name:string;description:string;role:PosterLayer['role'];box:PosterBox;text?:string;productId?:string;effect?:PosterEffect;attachments?:string[];positivePoints?:Array<[number,number]>;negativePoints?:Array<[number,number]>;transparentMaterial?:boolean};
+export type PosterRecognitionConfig = {modelId?:string;reviewerIds?:string[]};
+export type PosterRecognitionModel = {key:string;label:string;revision?:string};
+export type PosterRecognitionReport = {
+  fingerprint:string;
+  candidates:Array<PosterRecognitionModel & {layers?:PosterPlanLayer[];error?:string;inputFingerprint?:string}>;
+  notes:string[];
+};
+export type ComfyImageOutput = {nodeId:string;batchIndex:number;src:string;promptId:string};
+export type PosterBox = [number, number, number, number];
+export type PosterMatrix = [number, number, number, number, number, number];
+export type PosterStage = 'draft' | 'analyzing' | 'review_text' | 'decomposing' | 'repairing' | 'typesetting' | 'review_result' | 'exporting' | 'completed' | 'failed' | 'cancelled';
+export type PosterIssue = { code: string; severity: 'info' | 'review' | 'error'; layerId?: string; message: string; resolved: boolean };
+export type PosterText = {
+  oldPixelsCleared?:boolean;
+  id: string; rawText: string; confirmedText: string; confirmed: boolean;
+  /** 原图像素；不是屏幕或归一化坐标。 */
+  sourceBox: PosterBox; sourcePolygon: Array<[number, number]>; confidence: number | null;
+  fontPostScriptName: string;
+  /** 浏览器使用字体族名，PSD使用PostScript名称；缺省时尝试后者。 */
+  fontFamily?: string; fontWeight?:number; fontStyle?:"normal"|"italic";
+  fontSizePx: number; lineHeightPx: number; letterSpacingPx: number; color: string;
+  align: 'left' | 'center' | 'right'; rotationDeg: number;
+  /** 尺寸及基线均为最终输出像素；transform 为局部文字到输出画布的变换。 */
+  baselinePx: number; transform: PosterMatrix;
+  mode: 'editable' | 'raster-preserved'; fontConfirmed: boolean;
+};
+export type PosterLayer = {
+  /** 光效与实体分开处理；主体附属品默认随主体保留，人工另列层时排除重复。 */
+  effect?:PosterEffect;
+  attachments?:string[];
+  /** 附属层关联的主体 id；保留独立像素，移动与 PSD 图层链接跟随主体。 */
+  productId?:string;
+  /** 独立查看并确认当前像素无夹带、无重复且补齐完整；换图后签名失效。 */
+  isolationReviewed?:string;
+  /** 原像素文字块对应的文字；重建该条文字时只隐藏这一块。 */
+  sourceTextId?:string;
+  visibilityBeforeTextReplacement?:boolean;
+  id: string; name: string; role: 'text' | 'subject' | 'logo' | 'decoration' | 'background';
+  src: string; box: PosterBox; zIndex: number; visible: boolean;
+  origin: 'original' | 'ming' | 'repaired' | 'text-render'; sourceHash: string;
+  inferred: boolean; adopted: boolean; textId?: string;
+};
+export type PosterRepairConfig = { method:'telea'|'lama'|'erase'|'model'|'qwen21'; operation?:'repair'|'replace'|'regenerate'; base?:'layer'|'candidate'|'original'; modelId?:string; resolution:'original'|'2K'|'4K'; quality:string; prompt:string };
+export type PosterRepairCandidate = {src:string;maskSrc:string;method:string;baseSrc?:string;inputSrc?:string;model?:string;diagnostic?:ImageResultDiagnostic;config?:PosterRepairConfig;createdAt?:number};
+export type PosterJob = {
+  splitEngine?:'ming'|'sam2'|'grabcut';
+  splitWarnings?:string[];
+  recognitionConfig?:PosterRecognitionConfig;
+  recognition?:PosterRecognitionReport;
+  recognitionReviewed?:string;
+  separationReviewRequired?:boolean;
+  separationTextFingerprint?:string;
+  layerRepairConfigs?:Record<string,PosterRepairConfig>;
+  repairConfig?:PosterRepairConfig;
+  /** 去字底图与文字区域一致时复用 OCR 复检，任意相关修改都会失效。 */
+  residualCheckFingerprint?:string;
+  /** 保留原透明画布边界，避免模型把透明底变成不透明背景。 */
+  preserveSourceAlpha?:boolean;
+  schemaVersion: 1; id: string; boardId: string; sourceNodeId: string; sourceHash: string;
+  inputRevision: number; revision: number; stage: PosterStage;
+  sourceSize: PosterSize; inferenceSize: PosterSize; outputSize: PosterSize;
+  sourceToInference: PosterMatrix; inferenceToOutput: PosterMatrix;
+  layers: PosterLayer[]; texts: PosterText[]; issues: PosterIssue[];
+  sourceSrc?: string; plan?: PosterPlanLayer[]; seed?: number; promptId?: string;
+  partialOutputs?: ComfyImageOutput[];
+  repairCandidates?: Record<string, PosterRepairCandidate | undefined>;
+  /** 每层首次修补前的像素及后续候选；重拆层时清空，资产不删除。 */
+  repairVersions?:Record<string,PosterRepairCandidate[]>;
+  previewSrc?: string;
+  originalTextCleared?: boolean;
+  inferenceTier?:512|1024;
+  decompositionFingerprint?:string;
+  modelRevision?: string; workflowFingerprint?: string; layerPlanFingerprint?: string;
+  planSkillFingerprint?: string; ocrRevision?: string; repairRevision?: string;
+  completedStages: Partial<Record<PosterStage, { fingerprint: string; assetIds: string[] }>>;
+};
+
 export type ImageData = {
+  /** 首次多步骤委托的上传来源；原图片字节/批次身份随节点保存，不代表模型生成。 */
+  conversationAttachment?: { schemaVersion: 1; boardId: string; conversationId: string; batchId: string; createdNodeIds: string[]; index: number; sha256: string; byteLength: number; mime: string; width: number; height: number };
+  quickElementJob?: QuickElementJob;
+  quickElementSource?: {sourceNodeId: string; itemId: string; width: number; height: number; method: QuickElementResult['method']};
+  /** 文字语义为真源，src 仅为派生的预览缓存；旧节点不补造文字数据。 */
+  posterText?: PosterText;
+  posterLayerId?: string;
+  /** 采用海报后的产品联动标识，仅在同一海报组内生效。 */
+  posterProductId?: string;
   /** 立体转平面矢量的溯源；与抠图图层元数据分开。 */
   planarSheet?: { sourceNodeId: string; prompt: string; modelId?: string; width: number; height: number };
   status: RunStatus;
@@ -167,7 +742,20 @@ export type ChatData = {
 /** 九宫格抽卡整图画幅：N×N 等分网格的每格比例恒等于整图比例，选横屏/竖屏跟随目标视频画幅 */
 export type GridAspect = "16:9" | "9:16" | "1:1";
 
+/** 随一次结果保存，不跟随用户随后修改的参数。 */
+export type ImageResultDiagnostic = {
+  requestedSize?: string; requestedResolution?: string;
+  actual: { w: number; h: number } | null;
+  notice?: string;
+};
+export type PromptOutputDiagnostic = {
+  reasoningChars: number; removedThinking: boolean; outputChars: number;
+};
+
 export type ImageGenData = {
+  /** 智能合成上游的说明默认与本节点手写要求一起发送。 */
+  useScenePrompt?: boolean;
+  resultDiagnostics?: ImageResultDiagnostic[];
   /** 编辑节点保留修改原文，重试不注入整图风格模板。 */
   imageOperation?: "generate" | "edit";
   /** 助手确认时冻结的参考图；重试直接读取，避免复制参考节点或重跑旧生成。显式上游图片优先。 */
@@ -335,6 +923,9 @@ export type GenHistoryEntry = {
   results: string[];
 };
 
+/** 原节点本次上传的安全审计；不是可反序列化授权，不含dataURL/Key/上传URL原文。 */
+export type ApimartFrameUploadAudit={role:'first_frame'|'last_frame';sourceSHA256:string;bytes:number;mime:string;responseSHA256:string;createdAt?:number;uploadedAt:number;urlSHA256?:string;outcome:'validated'|'rejected';httpStatus:number;requestFilename:string;responseFilename?:string};
+export type ApimartFrameUploadReport={schemaVersion:1;slot:number;startedAt:number;state:'uploading'|'prepared'|'dispatched'|'provider-known'|'complete'|'stopped';entries:ApimartFrameUploadAudit[];preparedProof?:DirectorRemotePreparedProof;providerJob?:DirectorRemoteProviderJob};
 export type VideoGenData = {
   status: RunStatus;
   error?: string;
@@ -366,6 +957,8 @@ export type VideoGenData = {
   fallbackModel?: string;
   /** 历次出片记录（最近 10 次） */
   history?: GenHistoryEntry[];
+  /** 仅审计已取得的回执/原任务ID；重启后不能据此授权上传或生成。 */
+  frameUploadReport?: ApimartFrameUploadReport[];
 };
 
 /** 分镜：故事/剧本 → 完善 → 按风格与定调拆分镜（带时间轴），每镜独立输出口接生成节点 */
@@ -398,25 +991,35 @@ export type StoryboardData = {
 };
 
 export type ComfyData = {
+  /** 参数面板列数；缺省按参数数量自适应。 */
+  paramColumns?: 1 | 2 | 3 | 4 | 5 | 6;
   status: RunStatus;
   error?: string;
   templateId?: string;
   /** 当前选中的子工作流分支（多分支模板时选；单分支/老模板留空走 default） */
   variantId?: string;
-  params: Record<string, string | number>;
+  params: Record<string, string | number | boolean>;
   /** 各分支独立的参数记忆（切换分支不丢参数）；键为 variantId，值为该分支的 params */
-  paramsByVariant?: Record<string, Record<string, string | number>>;
+  paramsByVariant?: Record<string, Record<string, string | number | boolean>>;
   /**
    * 输入映射：图片入口 key（"nodeId.input"，与暴露参数 key 同构）→ 上游图 dataURL。
    * 精确指定「哪张上游图进哪个入口」（深度图口 / 图生图口…）；未映射的入口走默认顺序分配（旧行为零回归）。
    */
   imageSlotMap?: Record<string, string>;
+  /**
+   * 输入映射（文本）：可编辑文本参数 key（"nodeId.input"）→ 上游文本来源。
+   * 仅对当前分支有效参数里的普通文本字段生效；来源每轮取实时输出，只覆盖本轮提交值，
+   * 手填值保留在 params 里，取消映射即恢复。
+   */
+  textInputMap?: Record<string, ComfyTextSource>;
   /** 运行结束后自动清理 ComfyUI 显存（/free：卸载模型+释放缓存；大工作流防堆积，代价是下次运行重新加载模型） */
   freeAfter?: boolean;
   results: string[];
   picked: number;
   /** 工作流的文本输出（ShowText 等节点），多段用空行分隔 */
   textOut?: string;
+  /** 用户在画布上编辑过本次文本输出；再次运行工作流后清除。 */
+  textOutEdited?: boolean;
   /** 工作流的视频输出（VHS 合成等，blob URL） */
   videoResults?: string[];
   /** 历次工作流运行记录（最近 10 次） */
@@ -431,6 +1034,7 @@ export type ComfyData = {
 export type LlmTextOp =
   | "optimize"
   | "zh2en"
+  | "en2zh"
   | "expand"
   | "shorten"
   | "custom"
@@ -442,6 +1046,8 @@ export type LlmTextData = {
   error?: string;
   op: LlmTextOp;
   custom: string;
+  /** 旧数据缺省保留提示词编辑；自主剧本/分镜显式生成实际作品。 */
+  customMode?: "edit" | "create";
   result: string;
   modelId?: string;
 };
@@ -472,12 +1078,21 @@ export type NoteData = {
   locked?: boolean;
 };
 
+export type GroupLayoutMode = 'auto' | 'row' | 'column' | 'grid';
+
 /** 组（主节点）：把区域内节点打包，按位置顺序聚合成员的文本/图片输出 */
 export type GroupData = {
+  posterJob?: PosterJob;
+  /** 底到顶的稳定图层 id，不由节点屏幕位置推导。 */
+  posterLayerOrder?: string[];
   artboard?: ArtboardSpec;
   status: RunStatus;
   error?: string;
   title?: string;
+  /** 普通组排布模式；旧组缺省为 auto，只有显式重排才改变成员位置。 */
+  layoutMode?: GroupLayoutMode;
+  /** 规则网格列数；仅 layoutMode=grid 时消费。 */
+  layoutColumns?: 2 | 3;
   /** 图层组：成员创建顺序为底→顶；禁止瀑布流重排，按元素框合成。 */
   layerGroup?: boolean;
   /** 图层组合成与 PSD 的输出倍率；旧图层组缺省保持原尺寸。 */
@@ -902,6 +1517,7 @@ export type ComfyCfg = {
   /** Comfy 工作流无感同步总开关（规格 §16.3 的功能开关；关掉回退旧读取路径，数据不动） */
   syncV2Enabled?: boolean;
 };
+export type CursorStyle = "system" | "ink" | "fine" | "paper" | "volume";
 export type ThemeName = "light" | "dark" | "black";
 
 /* ---------------- 音效提醒 ---------------- */
@@ -920,6 +1536,9 @@ export type SoundCfg = {
 
 /* ---------------- 快捷键 ---------------- */
 export type HotkeyAction =
+  | "vectorStageSelect"
+  | "vectorStageHand"
+  | "vectorStageMove"
   | "moveTool"
   | "group"
   | "ignore"
@@ -971,6 +1590,7 @@ export type HotkeyAction =
   | "addVideoGen"
   | "addComfy"
   | "addRelight"
+  | "addSceneComposite"
   | "addMultiAngle"
   | "addCharCard"
   | "addStoryboard"
@@ -991,6 +1611,9 @@ export type HotkeyAction =
   | "dirPrompt";
 
 export const HOTKEY_LABEL: Record<HotkeyAction, string> = {
+  vectorStageSelect: "矢量预览：选择工具",
+  vectorStageHand: "矢量预览：抓手工具",
+  vectorStageMove: "矢量预览：移动工具（当前候选不支持）",
   moveTool: "移动工具（激活/取消）",
   group: "建组（框画区域 / 打包所选）",
   ignore: "忽略/恢复所选节点",
@@ -1040,6 +1663,7 @@ export const HOTKEY_LABEL: Record<HotkeyAction, string> = {
   addVideoGen: "添加节点：生成视频",
   addComfy: "添加节点：ComfyUI",
   addRelight: "添加节点：打光",
+  addSceneComposite: "添加节点：智能合成",
   addMultiAngle: "添加节点：多角度",
   addCharCard: "添加节点：角色卡",
   addEcomImage: "添加节点：电商长图",
@@ -1061,6 +1685,9 @@ export const HOTKEY_LABEL: Record<HotkeyAction, string> = {
 
 /** 组合键格式：修饰键小写用 + 连接，如 "ctrl+z" / "ctrl+shift+s"；单键直接写键名 */
 export const DEFAULT_HOTKEYS: Record<HotkeyAction, string> = {
+  vectorStageSelect: "shift+v",
+  vectorStageHand: "shift+h",
+  vectorStageMove: "m",
   moveTool: "v",
   group: "g",
   ignore: "i",
@@ -1112,6 +1739,7 @@ export const DEFAULT_HOTKEYS: Record<HotkeyAction, string> = {
   addVideoGen: "9",
   addComfy: "0",
   addRelight: "alt+2",
+  addSceneComposite: "",
   addMultiAngle: "alt+3",
   addCharCard: "alt+4",
   addEcomImage: "alt+6",
@@ -1202,6 +1830,15 @@ export type UnitPrice = {
   perOut1K?: number;
 };
 
+/** 网络出口：公网请求是否强制直连（不跟随 Windows 系统代理） */
+export type NetworkCfg = {
+  directAll: boolean;
+};
+
+/** 绘画上传副本限制；0 表示不限制该项。 */
+export type ImageUploadCfg = { enabled: boolean; maxMB: number; maxEdge: number; maxMP: number };
+export type ImageRequestCfg = { timeoutSeconds: number; upload: ImageUploadCfg };
+
 /** 预算护栏：日预算 / 单次上限 / 确认阈值，0 = 不限制 */
 export type Budget = {
   dailyCap: number;
@@ -1217,6 +1854,7 @@ export type Settings = {
   save: SaveCfg;
   comfy: ComfyCfg;
   theme: ThemeName;
+  cursorStyle: CursorStyle;
   /** 画布 GPU 加速：节点提升为合成层，平移/缩放走 GPU（默认开；遇显卡兼容问题可关） */
   gpuBoost: boolean;
   /** 任务完成/报错音效与语音播报 */
@@ -1239,7 +1877,10 @@ export type Settings = {
   /** MOMO × Eagle 资产桥 */
   eagle: EagleCfg;
   /** MCP 服务器（Streamable HTTP；工具进能力层） */
-  mcp: { servers: McpServerCfg[] };
+  mcp: { servers: McpServerCfg[]; localServer: { enabled: boolean; port: number } };
+  /** 网络出口（公网请求强制直连等） */
+  network: NetworkCfg;
+  imageRequest: ImageRequestCfg;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -1249,6 +1890,7 @@ export const DEFAULT_SETTINGS: Settings = {
   save: { dir: "", format: "png", pattern: "{date}_{time}_{model}", autoSave: false, embedMeta: true },
   comfy: { host: "http://127.0.0.1:8188", syncV2Enabled: true },
   theme: "dark",
+  cursorStyle: "system",
   gpuBoost: true,
   sound: { enabled: true, speak: false, volume: 0.6 },
   hotkeys: DEFAULT_HOTKEYS,
@@ -1260,6 +1902,8 @@ export const DEFAULT_SETTINGS: Settings = {
   pricing: { overrides: {} },
   enhance: { defaultTarget: "4k", tileSize: 0, tileOverlap: 32 },
   localLlm: {},
+  network: { directAll: false },
+  imageRequest: { timeoutSeconds: 600, upload: { enabled: false, maxMB: 8, maxEdge: 4096, maxMP: 16 } },
   // 默认全关：首次启用必须明确目标根文件夹，自动写第三方软件由用户主动开启
   eagle: {
     enabled: false,
@@ -1272,7 +1916,7 @@ export const DEFAULT_SETTINGS: Settings = {
     pollIntervalMs: 5000,
     metadata: { name: "newer", annotation: "newer", tags: "union", rating: "newer" },
   },
-  mcp: { servers: [] },
+  mcp: { servers: [], localServer: { enabled: false, port: 39881 } },
 };
 
 /* ---------------- Eagle 远端 DTO（Web API V2 宽容解析） ---------------- */
@@ -1324,6 +1968,25 @@ export type ComfyWfNode = {
 
 export type ComfyParamKind = "text" | "number" | "seed" | "image" | "toggle";
 
+/** ComfyUI 文本输入映射的来源选择（ComfyData.textInputMap 的值）：
+ *  指定来源 / 合并全部只改本轮提交副本，不写回手填参数；「不接入」保持本地值，不回退自动。 */
+export type ComfyTextSource =
+  | { from: "node"; nodeId: string; index?: number } // 指定上游节点的第 index 段文本（0 起，缺省第 1 段）
+  | { from: "merge" } // 合并全部上游文本（换行分隔）
+  | { from: "none" }; // 明确不接入上游文本
+
+/** ComfyUI 控件元数据；随模板保存，服务离线时仍可选择和输入。 */
+export type ComfyWidgetMeta = {
+  options?: (string | number | boolean)[];
+  displayName?: string;
+  tooltip?: string;
+  min?: number;
+  max?: number;
+  step?: number;
+  widget?: "slider" | "number" | "text" | "toggle" | "combo";
+  multiline?: boolean;
+};
+
 export type ComfyExposedParam = {
   key: string; // `${nodeId}.${input}`
   nodeId: string;
@@ -1331,9 +1994,9 @@ export type ComfyExposedParam = {
   label: string;
   kind: ComfyParamKind;
   value: string | number | boolean;
-  /** combo 类型参数的可选项（来自 ComfyUI /object_info；有则渲染为下拉选择器，否则文本框） */
-  options?: string[];
-};
+  /** 缓存元数据的节点类型；类型变化时不能沿用旧控件约束。 */
+  classType?: string;
+} & ComfyWidgetMeta;
 
 /** 子工作流分支的语义色名（样式通过主题 token + color-mix 生成，不硬编码 rgba） */
 export type ComfyVariantColor = "blue" | "green" | "orange" | "purple" | "cyan" | "pink";
@@ -1417,6 +2080,8 @@ export type ComfyVariant = {
 };
 
 export type ComfyTemplate = {
+  /** 源目录派生的只读运行缓存；定制须复制后清除该标志与 workflowId。 */
+  sourceManaged?: boolean;
   id: string;
   name: string;
   workflow: Record<string, ComfyWfNode>;
@@ -1645,6 +2310,8 @@ export type AssetGenMeta = {
 };
 
 export type AssetItem = {
+  /** 只读取回原Codex图片时的实际原输出身份，不代表新模型调用。 */
+  codexOriginal?: {taskId:string;requestSha256:string;itemId:string;sha256:string};
   id: string;
   kind: AssetKind;
   /** 显示名 */
@@ -1691,6 +2358,8 @@ export type AssetItem = {
   boardId?: string;
   /** 该资产来自哪个画布生成节点（资产卡「定位到画布节点」用；老资产无此字段） */
   nodeId?: string;
+  /** 自主任务来源与输入资产引用；仍在原图库保存，不另建资产系统。 */
+  agentRun?: { runId: string; taskId: string; attemptId: string; inputAssetIds: string[]; version: number };
   /** 同一次生成的多个结果共用；资产库据此折叠成一张组卡片 */
   groupId?: string;
   /** 组卡片标题；同组成员保持一致 */
@@ -1826,6 +2495,8 @@ export type DirectorData = {
 
 /** 导演角色（人物连续性描述） */
 export type DirectorCharacter = {
+  /** 仅明确合同正文的追加式来源版本；缺省旧记录不推断所有权。 */
+  agentBible?: AgentBibleLink;
   id: string;
   name: string;
   /** 外观与服装说明（连续性约束） */
@@ -1854,6 +2525,8 @@ export type DirectorCharacter = {
 
 /** 镜头（片段内的景别/机位/剪辑变化，方案 §5） */
 export type DirectorShot = {
+  /** 本镜显式资料选择；缺省保留旧编译，不按active或姓名补写。 */
+  biblePins?: DirectorShotBiblePins;
   id: string;
   startSec: number;
   endSec: number;
@@ -1869,7 +2542,11 @@ export type DirectorShot = {
 
 /** 生成片段（一次视频模型任务，方案 §5） */
 export type DirectorSegment = {
+  bibleConstraint?: { state: "pending" | "save-unconfirmed"; inputFingerprint: string; at: number };
+  agentStoryboard?: AgentStoryboardSegmentSource;
   id: string;
+  /** Agent只使绑定的受影响镜头待更新；旧Take及其他镜头保留。 */
+  agentSource?: { runId: string; taskId: string; pending: boolean; initialSignature?: string };
   /** 手动选定的出场角色；空数组表示明确无人，旧项目缺省仍按文本识别。 */
   characterIds?: string[];
   definitionIds?: string[];
@@ -1975,11 +2652,25 @@ export type DirectorRecipe = {
 
 /** 版本快照（方案 §7.9，不可变） */
 export type DirectorTake = {
+  /** 只记录本次导演上传准备事实；不保存URL/原图/密钥，不作为重启后的owner授权。 */
+  bibleFramePreparation?:{schemaVersion:1;state:'source-only'|'uploading'|'prepared'|'failed';at:number;entries:ApimartFrameUploadAudit[]};
+  /** 新pin路径实际请求冻结；旧Take不回填。fingerprint不冒充文件SHA。 */
+  bibleInput?: DirectorBibleTakeInput;
+  /** 仅新pin请求：严格提交意图/原服务回执；unknown绝不自动重投。 */
+  bibleSubmission?: { schemaVersion:1; state:"intent"|"accepted"|"unknown"|"complete"|"failed"|"not-submitted"; at:number; intentAt?:number; providerJob?:AgentProviderJob; remoteProviderJob?:DirectorRemoteProviderJob; remoteTerminal?:{source:"remote-provider-status";jobId:string;status:string;responseSHA256:string;at:number}; terminal?:{state:"failed";source:"comfy-history-error";providerJobId:string;at:number}; reason?:string;
+    /** 原job只读回收的实际文件；先保存此凭证再收录，崩溃后按同scope/SHA复用，绝不补造旧历史。 */
+    comfyRecovery?: { schemaVersion:1; jobFingerprint:string; inputFingerprint:string; outputNodeId:string; file:{filename:string;subfolder?:string;type?:string}; sha256:string; byteLength:number; assetId?:string; state:'output-read'|'asset-saved'|'complete'; at:number };
+  };
   id: string;
+  /** 原图库/原执行账本的不可变来源，不由名称推断版本。 */
+  agentSource?: { runId: string; taskId: string; assetId: string; inputSignature: string } & (
+    {kind?:'generated';attemptId:string} |
+    {kind:'manual-replacement';replacementId:string;sha256:string;attemptId?:never}
+  );
   segmentId: string;
   kind: "image" | "video";
   target: "storyboard" | "firstFrame" | "lastFrame" | "clip";
-  status: "queued" | "running" | "done" | "error" | "cancelled";
+  status: "queued" | "running" | "done" | "error" | "cancelled" | "unknown";
   assetId?: string;
   error?: string;
   promptSnapshot: string;
@@ -2199,10 +2890,33 @@ export type DirectorAudioTrack = {
 };
 
 /** 导演项目（保存在 directorStore，不进画布 node.data） */
+/** 成片历史；过期或失败记录不可作为当前交付，但文件不删除。 */
+export type DirectorDelivery = {
+  /** 仅显式Agent后期阶段的新回执；旧手动记录不回填。 */
+  agentPost?: AgentFilmRenderOrigin;
+  id: string; createdAt: number; presetId?: string; projectSignature: string; renderSignature: string;
+  status: "current" | "stale" | "failed"; assetId: string; sourceTakeIds: string[]; sourceAssetIds: string[];
+  parentDeliveryId?: string; quality: AgentQualityCheck[];
+  /** 实际源资产与输出资产的身份/路径/存活/归属快照；旧记录缺省时须重新校验交付。 */
+  sourceAssetSignature?: string;
+  outputAssetSignature?: string;
+};
+
+/** 项目包文件位置映射；原历史来源保持原值，此映射不授予Agent执行/采用权限。 */
+export type DirectorPackageArchive = {
+  schemaVersion: 1; scope: "archive-only"; originProjectId: string;
+  assets: Array<{ sourceAssetId: string; localAssetId?: string; contentHash?: string; status: "available" | "missing" }>;
+};
 export type DirectorProject = {
+  packageArchive?: DirectorPackageArchive;
+  /** 原项目风格的已核来源候选；同步不替换positive.style，明确采用后记录activeVersionId。 */
+  agentStyleBible?: AgentBibleLink;
+  agentStoryboard?: AgentStoryboardAdoptionRecord;
   id: string;
+  /** 采用版本与抽样帧绑定的真实审片账本，未审核/失败记录不作为质量通过。 */
+  visualReviews?: DirectorVisualReview[];
   /** 在素材页统一定义的场景与道具，不自动投喂未选中的片段。 */
-  assetDefinitions?: Array<{ id: string; kind: "scene" | "prop"; name: string; description: string; assetIds: string[] }>;
+  assetDefinitions?: DirectorAssetDefinition[];
   /** 关联的画布节点 id（删除节点时用于定位项目） */
   nodeId: string;
   /** 关联的画布 id（切换画布后结果仍写回正确位置） */
@@ -2278,6 +2992,7 @@ export type DirectorProject = {
   }>;
   /** 导出的成片资产 id */
   exportAssetId?: string;
+  deliveries?: DirectorDelivery[];
   /** 3D 站位实体（持久化，方案 §23.7） */
   threedEntities?: PrevizEntity[];
   /** 项目级 Skill 绑定（作用于所有 Segment，方案 §17.8；3.0 带引擎路由 scope/modelPattern） */
@@ -2414,6 +3129,9 @@ export type ContinuityCapsule = {
   stale?: boolean;
 };
 
+/** 片段局部时间映射点；坐标均相对应用入出点后的片段起点。 */
+export type PostClipTimePoint = { sourceSec: number; targetSec: number };
+
 /** 轻量后期：视频片段覆盖（入出点/转场/原声音量/镜像旋转，按 segmentId 索引；时间线本身由 deriveTimeline 派生） */
 export type PostClipOverride = {
   segmentId: string;
@@ -2432,6 +3150,11 @@ export type PostClipOverride = {
   flipV?: boolean;
   /** 顺时针旋转：0 / 90 / 180 / 270 */
   rotate?: 0 | 90 | 180 | 270;
+  /** 可选局部动作时序；2–16 点，保持片段总时长。 */
+  timeMap?: PostClipTimePoint[];
+  /** 防止采用新 Take/资产后静默复用旧映射。 */
+  timeMapTakeId?: string;
+  timeMapAssetId?: string;
 };
 
 /** 标题卡 / 黑场 / 图片卡（T1 轨，方案 §11.2） */
@@ -2516,6 +3239,8 @@ export type StudioToolKey = "previz" | "assets" | "jobs" | "engine";
 
 /** 剧本库：正式内容库实体（方案 §6.2）——不再是单页大文本框 */
 export type ScriptDocument = {
+  /** 仅明确合同正文的追加式来源版本；缺省旧记录不推断所有权。 */
+  agentBible?: AgentBibleIdentity;
   id: string;
   title: string;
   /** 草稿 / 正式 / 归档 */
@@ -2535,6 +3260,7 @@ export type ScriptDocument = {
 
 /** 剧本版本（不可变快照；正文或结构化分段二选一携带） */
 export type ScriptVersion = {
+  agentSource?: AgentBibleSource;
   id: string;
   label: string;
   body: string;
@@ -2671,6 +3397,22 @@ export type DirectorFinding = {
   targetId?: string;
   evidence: string;
   suggestion: string;
+  frameIds?: string[];
+  confidence?: number;
+};
+
+export type DirectorVisualReview = {
+  schemaVersion: 1; id: string; projectId: string; segmentId: string; modelId: string;
+  startedAt: number; finishedAt?: number; status: "submitted" | "received" | "reviewed" | "rejected" | "unknown";
+  sourceSignature: string; scope: "sampled-still-frames";
+  /** 明确只审候选，不更改采用；缺省仍沿原采用Take与跨镜流程。 */
+  candidateTakeId?:string;includePrevious?:boolean;
+  /** 本地协议重验的派生回执；原被拒回包与原调用不改写、不重复计数。 */
+  sourceReviewId?:string;validationVersion?:2;
+  frames: Array<{ id: string; segmentId: string; takeId: string; assetId: string; timeSec: number; durationSec: number; contentHash: string }>;
+  request: { system: string; user: string; ollamaNumPredict?: number }; rawResponseText?: string; response?: DirectorResponse; error?: string;
+  /** 仅长度诊断，不保存思考正文；旧回执不回填。 */
+  outputDiagnostics?: { responseCharacters: number; reasoningCharacters: number };
 };
 
 /** 对象级提案 patch：targetType 决定 patch 的结构（见 directorAgent.applyDirectorProposal） */
@@ -2735,6 +3477,7 @@ export type DirectorMsg = {
   response?: DirectorResponse;
   /** 视觉审片附帧（dataURL，仅存引用不落库） */
   images?: string[];
+  visualReviewId?: string;
 };
 
 /** 项目级导演会话（3.2 P1-1：按 projectId 持久化 + 前情摘要压缩） */
@@ -2753,3 +3496,622 @@ export interface ComfyLauncherCandidate {
   reason: string;
   port: number | null;
 }
+
+/** T22 声明式原创排版；合并至 src/core/types.ts，未调用模型或原生字体的 CPU 测试不得冒称原生验收。 */
+export type OriginalPosterCopy = { id: string; text: string; minFontSizePx: number };
+export type OriginalPosterAssetRef = { id: string; role: 'logo' | 'image'; sha256: string };
+export type OriginalPosterVariantRule = { id: string; width: number; height: number; safePx: number; bleedPx: 0 };
+export type OriginalPosterContract = {
+  schemaVersion: 1; fixture: boolean; fixtureLabel?: string;
+  requiredCopy: OriginalPosterCopy[]; sourceAssets: OriginalPosterAssetRef[];
+  variants: OriginalPosterVariantRule[];
+};
+export type OriginalPosterElement =
+  | { id: string; type: 'background'; color: string }
+  | { id: string; type: 'image'; assetId: string; fit: 'contain'; x: number; y: number; width: number; height: number }
+  | { id: string; type: 'text'; copyId: string; fontPostScriptName: string; fontSizePx: number; minFontSizePx: number; lineHeightPx: number; color: string; x: number; y: number; width: number; height: number };
+export type OriginalPosterSpec = Omit<OriginalPosterContract, 'variants'> & {
+  variants: Array<OriginalPosterVariantRule & { elements: OriginalPosterElement[] }>;
+};
+export type OriginalPosterAssetBytes = { id: string; bytes: Uint8Array; sha256: string; width: number; height: number };
+export type OriginalPosterCheck = { rule: string; passed: boolean; evidence: string; elementId?: string };
+export type OriginalPosterRenderInput = {
+  spec: OriginalPosterSpec; contract: OriginalPosterContract; variantId: string;
+  identity: { boardId: string; nodeId: string; jobId: string };
+  assets: OriginalPosterAssetBytes[]; fonts: PosterFont[];
+  renderer?: import('./poster/export').PosterRenderer;
+  /** 调用方须按登记的真实 family/weight/style 加载并在无法加载时抛错；不是 fonts.check。 */
+  loadFont: (font: PosterFont, text: string) => Promise<void>;
+  signal: AbortSignal; assertCurrent: () => void;
+};
+export type OriginalPosterRenderResult = {
+  job: PosterJob; png: string; bytes: Uint8Array; sha256: string; signature: string;
+  source: { src: string; bytes: Uint8Array; sha256: string };
+  checks: OriginalPosterCheck[];
+};
+
+// 最终共享定义统一合入src/core/types.ts；依赖已审OriginalPoster*与Poster*类型。
+export type AgentDesignPrepareInput = {
+  requiredCopy: OriginalPosterCopy[];
+  sourceAssetIds: Array<{ id: string; role: "logo" | "image" }>;
+  variants: OriginalPosterVariantRule[];
+  fontPostScriptNames: string[];
+  fixture: boolean; fixtureLabel?: string;
+};
+export type AgentConversationDesignRequest = { contextHandle: string; input: AgentDesignPrepareInput };
+export type AgentDesignSource = { id: string; role: "logo" | "image"; path: string; sha256: string; width: number; height: number };
+export type AgentDesignPart = { key: string; assetId: string; path: string; sha256: string };
+export type AgentDesignDelivery = {
+  id: string; variantId: string; version: number; createdAt: number;
+  attemptId: string; attemptSignature: string; rawSHA256: string;
+  spec: OriginalPosterSpec; status: "pending" | "current" | "historical" | "needs_review";
+  anchorNodeId: string; outputNodeId: string; jobId: string; groupId: string;
+  parts: AgentDesignPart[]; job?: PosterJob; renderSignature?: string;
+  checks?: OriginalPosterCheck[]; boardFingerprint?: string;
+  parentDeliveryId?: string; error?: string;
+};
+export type AgentDesignBinding = {
+  layoutProtocol?: 2;
+  schemaVersion: 1; id: string; runId: string; boardId: string; taskId: string; nodeId: string;
+  createdAt: number; phase: "preparing" | "ready";
+  originalInstruction: string; instruction: string; modelId: string;
+  contract: OriginalPosterContract; sources: AgentDesignSource[]; fonts: PosterFont[];
+  designSkillScope?: AgentDesignSkillScopeSnapshot;
+  configFingerprint: string; deliveries: AgentDesignDelivery[];
+  current: Record<string, string>; acceptedSpec?: OriginalPosterSpec;
+  /** 只约束本修订的一个比例；core和历史attempt原包保持不变。 */
+  variantRework?: { revision: number; variantId: string; base: OriginalPosterSpec; current: Record<string, string> };
+};
+// AgentRuntimeRun 增加可选designBinding?: AgentDesignBinding；旧记录不回填。
+// CollectInput增加agentRun?: AssetItem["agentRun"]，初次构造AssetItem赋值agentRun:input.agentRun。
+
+/** 设计审核格式范围仅指向已验证的同attempt真实content；完整展示正文仍为引用证据真源。 */
+export type AgentDesignReviewSource = { schemaVersion: 1; modelContent: string; envelope: { artifact: "text"; references: string[]; environmentSoundSources: string[] } } | { schemaVersion: 2; modelContent: OriginalPosterSpec; envelope: { artifact: "text"; references: string[]; environmentSoundSources: string[] } };
+
+/** 只重绑现有叶Comfy任务的一个静态图片输入；非终态记录阻止执行/重规划/返工。 */
+export type AgentInputRebindAsset = {
+  id: string; kind: 'image'; path: string; sha256: string; width: number; height: number;
+  boardId?: string; nodeId?: string; director?: AssetItem['director']; agentRun?: AssetItem['agentRun']; lineage?: AssetItem['lineage'];
+};
+export type AgentInputRebindSource = { nodeId: string; semantic: string; src: string; asset: AgentInputRebindAsset };
+/** 原resolver按入口解析的静态图片消费；null明确表示该入口没有上游图。 */
+export type AgentComfyMappedInputState={sourceOrder:string[];assignments:(string|null)[];map?:Record<string,string>;resolvedVariantId?:string};
+export type AgentComfyMappedInputScope={schemaVersion:1;kind:'comfy-mapped';variantId:string;imageParamKeys:string[];selectedNodeIds:string[];before:AgentInputRebindSource[];after:AgentInputRebindSource[];positions:{nodeId:string;position:{x:number;y:number}}[];beforeMap?:Record<string,string>;afterMap?:Record<string,string>;beforeTaskMap?:Record<string,string>;afterTaskMap?:Record<string,string>;priorPolicySignature?:string;beforeAssignments:(string|null)[];afterAssignments:(string|null)[]};
+export type AgentInputReferenceScope={schemaVersion:1;kind:'native-image-ordered';before:AgentInputRebindSource[];after:AgentInputRebindSource[]}|{schemaVersion:1;kind:'native-video-first-last';before:AgentInputRebindSource[];after:AgentInputRebindSource[];positions:{nodeId:string;position:{x:number;y:number}}[]}|{schemaVersion:1;kind:'comfy-default-pair';variantId:string;imageParamKeys:string[];before:AgentInputRebindSource[];after:AgentInputRebindSource[];positions:{nodeId:string;position:{x:number;y:number}}[]}|{schemaVersion:1;kind:'native-image-nested-static-keep';groupId:string;adoptionId:string;before:AgentInputRebindSource[];after:AgentInputRebindSource[];nodes:{nodeId:string;parentId:string|null;position:{x:number;y:number}}[]}|AgentComfyMappedInputScope;
+/** 原UI落图/执行的瞬时审阅命令；不创建第二份计划或持久账本。 */
+export type AgentTextRepairSelector = Pick<AgentTextRepair, 'sourceAttemptId'|'editableFields'>;
+export type AgentCanvasRunCommand = {schemaVersion:1;operation:'materializePlan'|'executeNodes'|'reworkTask';runId:string;boardId:string;baseRevision:number;baseRunSignature:string;baseBoardSignature:string;taskId?:string;instruction?:string;repair?:AgentTextRepairSelector;variantId?:string};
+/** 只连接既有显式输入或采用既有图库输出；具体边/资产与闭包仍由原增量事务冻结。 */
+export type AgentCanvasMediaCommand={schemaVersion:1;runId:string;boardId:string;nodeId:string;baseRevision:number;reason:string}&({operation:'replaceInputConnection';oldNodeId:string;newNodeId:string}|{operation:'adoptOutputAsset';oldAssetId:string;newAssetId:string;outputOperation?:'complete-manual'});
+export type AgentInputRebindEdge = import('@xyflow/react').Edge;
+/** 新中间节点切片显式冻结原同run DAG；缺省旧回执继续只认叶范围。 */
+export type AgentInputDownstreamScope={schemaVersion:1;kind:'same-run-dag';taskIds:string[];topology:string};
+/** 原输入事务给board CAS的组证明；根入边由独立before/afterEdges完整保护。 */
+export type AgentInputGroupScopeProof={signature:string;consumerNodeIds:string[]};
+/** 旧策略缺省Comfy；原生生图只放行已核实的单张显式上游图，不伪造模板参数。 */
+export type AgentInputRebindPolicy={kind?:'comfy';signature:string;variantId:string;imageParamKeys:string[];mapped?:AgentComfyMappedInputState}|{kind:'imageGen';signature:string;referenceSource:'upstream-first';referenceCount:1}|{kind:'imageGen';signature:string;referenceSource:'upstream-ordered';referenceCount:number;referenceOrder:string[];evidence:'request-builder'}|{kind:'videoGen';signature:string;referenceSource:'first-frame';referenceCount:1;evidence:'request-builder'}|{kind:'videoGen';signature:string;referenceSource:'first-last-frame';referenceCount:2;referenceOrder:string[];evidence:'request-builder'};
+export type AgentComfyReferenceConfiguration={templateId:string;variantId?:string;params:Record<string,string|number|boolean>;paramsByVariant?:Record<string,Record<string,string|number|boolean>>};
+/** 明确单首帧→两张独立静态图；旧单图记录不回填。 */
+export type AgentComfyReferenceTransition={bindingFingerprint:string;schemaVersion:1;kind:'single-to-first-last';beforeConfig:AgentComfyReferenceConfiguration;beforeTaskConfig:AgentComfyReferenceConfiguration;afterConfig:AgentComfyReferenceConfiguration;beforePolicySignature:string;variantId:string;imageParamKeys:string[];referenceOrder:string[];positions:{nodeId:string;position:{x:number;y:number}}[]};
+export type AgentInputRebindRecord = {
+  schemaVersion: 1; id: string; runId: string; boardId: string; taskId: string; targetNodeId: string;
+  phase: 'prepared' | 'edges_applied' | 'board_saved' | 'committed' | 'abandoned' | 'conflict';
+  baseRevision: number; runHash: string; protectedSignature: string; policySignature: string; targetSemantic: string;
+  beforeInputs: string[]; afterInputs: string[]; dependsOn: string[]; affected: string[];
+  downstreamScope?:AgentInputDownstreamScope;
+  /** 新原生消费者须显式声明；缺省旧回执始终按Comfy合同处理。 */
+  consumerKind?:'imageGen'|'videoGen';
+  /** 冻结原组采用身份和当时声明；旧回执不回填，后续变化须由原组历史证明。 */
+  groupAdoptionId?: string; groupInputs?: AgentGroupInputState;
+  beforeEdges: AgentInputRebindEdge[]; afterEdges: AgentInputRebindEdge[];
+  oldSource: AgentInputRebindSource; newSource: AgentInputRebindSource;
+  /** 新多参考事务冻结全部有序来源；旧单图凭证不回填。 */
+  referenceScope?:AgentInputReferenceScope;
+  comfyReferenceTransition?:AgentComfyReferenceTransition;
+  reason: string; preparedAt: number; finishedAt?: number;
+  /** 新事务保留上一terminal原记录；旧记录不回填。 */
+  previous?: AgentInputRebindRecord;
+  /** 明确恢复旧输入时指向同task最近有效committed，不代表执行或恢复旧结果。 */
+  reversesId?: string;
+  /** 后续原单目标操作显式衔接已提交v2集合；原父链不改写。 */
+  afterBatchId?: string;
+};
+export type AgentInputConfigurationApproval={schemaVersion:1;id:string;recordId:string;runId:string;boardId:string;taskId:string;baseRevision:number;oldPolicySignature:string;policySignature:string;bindingFingerprint:string;reason:string;at:number};
+/** 仅新batch明确接纳同run已完成独立prompt任务；不改变旧single/静态context策略。 */
+export type AgentInputBatchPromptTaskScope={schemaVersion:1;kind:'same-run-completed-prompt-tasks';consumerTaskId:string;adoptionId:string;policySignature:string;tasks:AgentRuntimeTask[];nodes:Array<Pick<AppNode,'id'|'type'|'parentId'|'position'|'data'>>;edges:AgentInputRebindEdge[]};
+export type AgentComfyMappedPredecessor={id:string;baseRevision:number;policySignature:string;oldNodeId:string;newNodeId:string;scope:AgentInputReferenceScope};
+export type AgentInputRebindBatchMember = Pick<AgentInputRebindRecord,'runId'|'boardId'|'taskId'|'targetNodeId'|'baseRevision'|'policySignature'|'targetSemantic'|'beforeInputs'|'afterInputs'|'dependsOn'|'affected'|'beforeEdges'|'afterEdges'|'oldSource'|'newSource'|'reason'|'groupAdoptionId'|'groupInputs'|'consumerKind'|'referenceScope'>&{promptTaskGroupScope?:AgentInputBatchPromptTaskScope;mappedPrevious?:AgentComfyMappedPredecessor};
+export type AgentInputRebindBatchRecord = {
+  schemaVersion:2; id:string; ownerRunId:string; boardId:string;
+  /** 仅新显式映射集合声明；旧v2缺省保持原解释，不回填。 */
+  mappedInputVersion?:1;
+  phase:'prepared'|'edges_applied'|'board_saved'|'committed'|'abandoned'|'conflict';
+  runIds:string[]; reason:string; preparedAt:number; finishedAt?:number; publishedAt?:number;
+  members:AgentInputRebindBatchMember[];
+  boardBefore:string; boardAfter:string;
+  /** 只保存参与者原run，排除本字段递归；原attempt/raw/预算/旧单目标历史逐值保留。 */
+  beforeRuns:Array<Omit<AgentRuntimeRun,'inputRebindBatch'>>;
+  previous?:AgentInputRebindBatchRecord;
+};
+
+/** 中间媒体资产替换：人工明确采用同kind图库资产替换本run生产任务的当前有效输出；不是模型生成，不新增attempt。 */
+export type AgentAssetReplacementMedia = {
+  id: string; kind: 'image' | 'video' | 'audio'; path: string; sha256: string;
+  /** 图片真实解码尺寸 / 视频真实时长；kind对应元数据必须齐备。 */
+  width?: number; height?: number; durationSec?: number;
+  boardId?: string; nodeId?: string; director?: AssetItem['director']; agentRun?: AssetItem['agentRun']; lineage?: AssetItem['lineage'];
+};
+/** 输出槽位：imageGen/comfy图片=追加results并picked指向；videoGen=替换resultUrl；comfy视频=原位替换videoResults单槽。 */
+export type AgentAssetReplacementSlot =
+  | { field: 'results'; action: 'append-pick' }
+  | { field: 'resultUrl'; action: 'replace' }
+  | { field: 'videoResults'; action: 'replace'; index: number };
+/** 当前输出source的紧凑身份；exact literal只用于本次比对，不把大dataURL另存进账本。 */
+export type AgentOutputSourceIdentity={schemaVersion:1;runId:string;taskId:string;assetId:string;completion:{kind:'attempt'|'asset-replacement';id:string};slot:AgentAssetReplacementSlot;mediaSHA256:string;byteLength:number;sourceIndex?:number;source:{kind:'local'|'data-url';literalSHA256:string;literalLength:number}};
+export type AgentGroupMemberOutputMode='layer-members-v1';
+export type AgentGroupInputTreeNode={groupId:string;parentId:string|null;memberNodeIds:string[];ignored:boolean;outputMode?:AgentGroupMemberOutputMode};
+/** 外部任务不并入本run的dependsOn；只绑定明确选择的同板已完成媒体及版本。 */
+export type AgentGroupForeignSelection={consumerTaskId:string;groupId:string;sources:Array<{runId:string;taskId:string;nodeId:string;revision:number}>};
+export type AgentGroupForeignSource={runId:string;taskId:string;nodeId:string;boardId:string;revision:number;kind:'imageGen'|'videoGen'|'comfy';outputAssetIds:string[];images:string[];videos:string[];taskSignature:string;nodeSignature:string};
+export type AgentGroupForeignScope={schemaVersion:1;kind:'same-board-foreign-group';boardId:string;consumerRunId:string;consumerTaskId:string;consumerNodeId:string;consumerGroupSignature?:string;groupId:string;foreignSources:AgentGroupForeignSource[];groupStructure:{groups:Array<{groupId:string;parentId:string|null;position:{x:number;y:number};ignored:boolean;memberNodeIds:string[];outputMode?:AgentGroupMemberOutputMode}>;members:Array<{nodeId:string;type:string;parentId:string;position:{x:number;y:number};ignored:boolean}>;edges:Array<{id:string;source:string;target:string;sourceHandle:string;targetHandle:string}>};groupSignature:string;signature:string};
+export type AgentGroupForeignFile={runId:string;taskId:string;nodeId:string;revision:number;asset:AgentAssetReplacementMedia;byteLength:number};
+/** 跨任务生产输出采用的组来源镜像；旧组采用凭证保持不可变。 */
+export type AgentGroupOutputBindingChange={taskId:string;groupId:string;before:AgentGroupForeignScope;after:AgentGroupForeignScope};
+/** 只推进原run失效版本和原task签名，绝不声称产生新媒体。 */
+export type AgentGroupSourceAdvance={schemaVersion:1;kind:'invalidation-only';runId:string;taskId:string;nodeId:string;baseRevision:number;revision:number;beforeTaskSignature:string;afterTaskSignature:string};
+export type AgentGroupOutputCascadeRoute={sourceRunId:string;sourceTaskId:string;sourceNodeId:string;sourceGroupId:string;sourceGroupScope:string;consumerRunId:string;consumerTaskId:string;consumerNodeId:string;edgeId:string;sourceHandle:string;targetHandle:string};
+export type AgentGroupOutputRebinding={runId:string;changes:AgentGroupOutputBindingChange[];beforeFiles:AgentGroupForeignFile[];afterFiles:AgentGroupForeignFile[];sourceAdvances?:AgentGroupSourceAdvance[]};
+export type AgentGroupInputBinding = {groupId:string;taskIds:string[];contextNodeIds:string[];groupTree?:AgentGroupInputTreeNode[];foreignScope?:AgentGroupForeignScope};
+export type AgentGroupInputState = {baseDependsOn:string[];bindings:AgentGroupInputBinding[];contextSignatures:Record<string,string>};
+export type AgentGroupInputChange = {taskId:string;before:{dependsOn:string[];groupInputs?:AgentGroupInputState};after:{dependsOn:string[];groupInputs?:AgentGroupInputState}};
+/** 明确替换普通组内原静态图片内容；不移动/复制节点或扩大消费者。 */
+export type AgentGroupReferenceRequest={runId:string;boardId:string;taskId:string;groupId:string;nodeId:string;newAssetId:string;baseRevision:number;reason:string};
+export type AgentGroupReferenceReplacement={schemaVersion:1;kind:'static-image-reference';request:AgentGroupReferenceRequest;beforeNode:AppNode;afterNode:AppNode;beforeBoardSignature:string;beforeBoardFingerprint:string;afterBoardFingerprint:string;beforeFile:AgentGroupInputAdoptionRecord['contextFiles'][number];afterFile:AgentGroupInputAdoptionRecord['contextFiles'][number];videoPolicy?:AgentInputRebindPolicy;ordered?:{schemaVersion:1;policy:AgentInputRebindPolicy;beforeContextFiles:AgentGroupInputAdoptionRecord['contextFiles'];beforeSourceFiles:AgentGroupInputAdoptionRecord['sourceFiles'];beforeOrder:{nodeId:string;src:string}[]}};
+export type AgentGroupInputAdoptionRecord = {
+ schemaVersion:1;id:string;runId:string;boardId:string;baseRevision:number;
+ phase:'prepared'|'board_saved'|'committed'|'abandoned'|'conflict';
+ runHash:string;afterRunHash:string;boardSignature:string;changes:AgentGroupInputChange[];affected:string[];
+ contextFiles:Array<{nodeId:string;asset:AgentAssetReplacementMedia;byteLength:number}>;
+ /** 采用期间冻结消费者实际媒体输入；提交后 owned 生产者可正常产生新版本。 */
+ sourceFiles:Array<{assetId:string;path:string;sha256:string;byteLength:number}>;
+ /** 缺省仍为原手工组采用；显式换图先保存prepared再执行原画布CAS。 */
+ referenceReplacement?:AgentGroupReferenceReplacement;
+ /** 外部已完成任务的明确版本及真实文件；不像本run产物那样自动推进。 */
+ foreignFiles?:AgentGroupForeignFile[];
+ foreignScopes?:AgentGroupForeignScope[];
+ preparedAt:number;finishedAt?:number;previous?:AgentGroupInputAdoptionRecord;
+};
+/** 只读确认稿不是已采用状态；所有来源在原锁内重新核对后才发布。 */
+export type AgentGroupInputPreview = {schemaVersion:1;runId:string;baseRevision:number;boardSignature:string;changes:AgentGroupInputChange[];affected:string[];groups:Array<{id:string;taskIds:string[];contextNodeIds:string[];groupTree?:AgentGroupInputTreeNode[];foreignScope?:AgentGroupForeignScope}>;preserved:string[];prepared:AgentGroupInputAdoptionRecord};
+/** Canvas Bridge静态更新命令：明确原画布/节点/版本，仍经原文字采用事务与UI确认。 */
+export type AgentProjectCheckpointReceipt={schemaVersion:1;scope:'resume-current-project';id:string;runId:string;boardId:string;revision:number;createdAt:number;ledgerSHA256:string;boardSHA256:string;modelsSignature:string;callsUsed:number;elapsedMs:number;limits:AgentRunLimits;taskNodes:Array<{taskId:string;nodeId:string}>;assets:Array<{assetId:string;path:string;sha256:string;byteLength:number}>;director?:{projectId:string;sha256:string}};
+export type AgentCanvasTextUpdateRequest={boardId:string;runId:string;nodeId:string;baseRevision:number;baseNodeSignature:string;text:string;reason:string;reversesId?:string};
+export type AgentCanvasTextUpdatePreview={schemaVersion:1;command:'updateNode';request:AgentCanvasTextUpdateRequest;record:AgentStaticTextAdoptionRecord};
+export type AgentStaticTextAdoptionRecord = {
+  schemaVersion:1; id:string; runId:string; boardId:string; taskId:string; targetNodeId:string;
+  phase:'prepared'|'text_applied'|'board_saved'|'committed'|'abandoned'|'conflict';
+  baseRevision:number; runHash:string; protectedSignature:string; groupScope:string;
+  beforeText:string; observedText:string; afterText:string;
+  beforeSHA256:string; afterSHA256:string;
+  beforeSignature:string; observedSignature:string; afterSignature:string;
+  beforeFingerprint:string; afterFingerprint:string;
+  affected:string[]; reason:string; preparedAt:number; finishedAt?:number;
+  previous?:AgentStaticTextAdoptionRecord; reversesId?:string;
+};
+/** 生产输出的显式物理消费者；与输入换图集合分开，不重写原DAG。 */
+export type AgentOutputConsumerSelection={runId:string;taskId:string};
+export type AgentOutputConsumerRoute={sourceRunId:string;sourceTaskId:string;sourceNodeId:string;consumerRunId:string;consumerTaskId:string;consumerNodeId:string;edgeId:string;sourceHandle:string;targetHandle:string;sourceContextSignature:string};
+export type AgentCurrentOutputProof={schemaVersion:1;assetId:string;sourceRevision:number;sourceTaskSignature:string;sourceNodeSignature:string;outputFingerprint:string;completion:{kind:'attempt'|'asset-replacement';id:string;signature:string;finishedAt:number};contexts:Array<{runId:string;taskId:string;previousContext:string;ownerRunId:string;intentId:string;scopeSignature:string;receiptSignature:string}>};
+/** 仅明确共享人工完成冻结真实pending身份与相关物理快照；不授权普通scope或执行。 */
+export type AgentManualOutputScopeProof={contextRuns?:AgentRuntimeRun[];schemaVersion:1;beforeStatus:'pending';sourceRevision:number;sourceTaskSignature:string;board:{activeId:string;nodes:AppNode[];edges:AgentInputRebindEdge[]}};
+export type AgentOutputConsumerScope={manualOutput?:AgentManualOutputScopeProof;currentOutput?:AgentCurrentOutputProof;
+  schemaVersion:1;boardId:string;producerRunId:string;producerTaskId:string;producerNodeId:string;
+  /** 每个真实直接消费者都必须逐项列出，包括生产者本run已有下游。 */
+  consumers:AgentOutputConsumerSelection[];
+  participants:Array<{runId:string;baseRevision:number;rootTaskIds:string[];affectedTaskIds:string[]}>;
+  /** 原物理输出闭包，含源/目标与端口；不保存或复制用户媒体。 */
+  edges:AgentInputRebindEdge[];
+  groupOutputs?:{producerGroupScope:string;bindings:Array<{runId:string;taskId:string;groupId:string}>;transitive?:{schemaVersion:1;routes:AgentOutputConsumerRoute[]};cascade?:{schemaVersion:1;routes:AgentGroupOutputCascadeRoute[]}};
+  transitive?:{schemaVersion:1;routes:AgentOutputConsumerRoute[]};
+  signature:string;
+};
+export type AgentOutputConsumerReceipt={
+  schemaVersion:1;id:string;ownerRunId:string;ownerTaskId:string;runId:string;boardId:string;
+  baseRevision:number;scopeSignature:string;affectedTaskIds:string[];
+  phase:AgentAssetReplacementRecord['phase'];preparedAt:number;finishedAt?:number;
+  groupRebinding?:AgentGroupOutputRebinding;
+};
+export type AgentSharedOutputParticipants={
+  schemaVersion:1;scope:AgentOutputConsumerScope;
+  ownerBefore:Omit<AgentRuntimeRun,'assetReplacement'>;
+  beforePeers:AgentRuntimeRun[];
+  newContextSignature:string;
+  groupRebindings?:AgentGroupOutputRebinding[];
+};
+/** 明确人工完成的原输入/真实文件与未采用物理出口证明；不生成attempt或豁免视觉检查。 */
+export type AgentManualMediaContext={groupScope:string;allowedConsumerIds:string[];unadoptedConsumers:Array<{runId:string;taskId:string;nodeId:string;revision:number;runSignature:string;taskSignature:string;nodeSignature:string}>;
+  /** 原run已经明确采用的组消费者；复用原闭包失效，不冒充外部未采用者或生成attempt。旧凭证缺省保持原义。 */
+  sameRunConsumers?:Array<{runId:string;taskId:string;nodeId:string;groupId:string;adoptionId:string}>;
+};
+/** 单绑定单镜头的人工视频授权原稿；完整旧项目用于跨await/CAS复核，不是内容质量证明。 */
+export type AgentManualVideoDirectorProof={schemaVersion:1;runId:string;taskId:string;nodeId:string;binding:AgentDirectorBinding;project:DirectorProject;projectSignature:string;shotSignature:string;promptSnapshot:string};
+export type AgentManualVideoCompletionProof={director?:AgentManualVideoDirectorProof;directorMedia?:{durationSec?:number;width?:number;height?:number;fps?:number;hasAudio?:boolean;corrupt?:boolean};schemaVersion:1;request:{duration?:unknown;aspect?:unknown};metadata:VideoFileMetadata;fullDecode:AgentVideoFullDecodeProof};
+export type AgentManualMediaCompletion={initialImport?:true;video?:AgentManualVideoCompletionProof;schemaVersion:1;beforeStatus:'pending';inputSignature:string;outputFingerprint:string;inputFiles:NonNullable<AgentAssetReplacementRecord['sourceFiles']>;media:AgentAssetReplacementMedia;context:AgentManualMediaContext;checks:AgentQualityCheck[];reason:string;preparedAt:number};
+export type AgentAssetReplacementRecord = {
+  operation?:'adopt-current'|'complete-manual';
+  manualCompletion?:AgentManualMediaCompletion;
+  /** 仅明确跨run输出采用才有；复用原输出事务阶段与一次节点CAS。 */
+  sharedOutput?:AgentSharedOutputParticipants;
+  /** 组输出跨任务采用时冻结原指纹算法对afterOutputs的只读预测，发布时核实际值。 */
+  afterOutputFingerprint?:string;
+  /** 提交时普通布局组的原归属/成员与边；旧flat记录不补造。聚合组出口另行映射。 */
+  groupScope?:string;
+  schemaVersion: 1; id: string; runId: string; boardId: string; taskId: string; targetNodeId: string;
+  phase: 'prepared' | 'output_applied' | 'board_saved' | 'committed' | 'abandoned' | 'conflict';
+  baseRevision: number; runHash: string; protectedSignature: string; producerSignature: string;
+  outputKind: 'image' | 'video'; slot: AgentAssetReplacementSlot;
+  oldSrc: string; newSrc: string;
+  /** 新dataURL/momoblob输出事务必需；旧本地路径terminal记录不回填。 */
+  sourceIdentity?:AgentOutputSourceIdentity;
+  sourceEncoding?:'sha256-token-v1';
+  beforeOutputs: Record<string, unknown>; afterOutputs: Record<string, unknown>;
+  /** 新普通输出事务冻结未写媒体族/文字；{}表示原来为空。旧terminal不回填，旧混合pending缺证据不可猜测恢复。 */
+  retainedOutputs?: Record<string, unknown>;
+  beforeOutputAssetIds: string[]; afterOutputAssetIds: string[];
+  /** 仅受影响下游闭包；生产任务自身人工采用后不重新生成、不置pending。 */
+  affected: string[];
+  oldAsset: AgentAssetReplacementMedia; newAsset: AgentAssetReplacementMedia;
+  reason: string; preparedAt: number; finishedAt?: number;
+  /** 新事务逐字保留上一terminal原记录；旧记录不回填。 */
+  previous?: AgentAssetReplacementRecord;
+  /** 恢复旧版本的新事务指向同task最近有效committed；不代表恢复模型生成或通过审核。 */
+  reversesId?: string;
+  /** 旧人工采用之后，由本任务真实新attempt产生下一输出时的衔接；须经原账本校验。 */
+  sourceAttemptId?: string;
+  /** 原生产者实际媒体输入字节；文字与参数仍由producerSignature约束。旧无输入记录缺省空集合。 */
+  sourceFiles?: Array<{assetId:string;path:string;sha256:string;byteLength:number}>;
+};
+
+/** Agent正文到原导演素材的只读来源凭证；fingerprint为现有变更检测，不冒充文件SHA或审核结论。 */
+export type AgentBibleArtifactKind = "script" | "character" | "scene" | "storyboard" | "style" | "prop";
+export type AgentBibleSelection = { kind: "character" | "scene" | "prop" | "style"; entityId: string; versionId: string };
+export type DirectorBibleChoice = { kind: AgentBibleSelection["kind"]; mode: "none" | "versions"; versions: Array<{ entityId: string; versionId: string }> };
+export type DirectorShotBiblePins = {
+  schemaVersion: 1; projectId: string; boardId: string; shotId: string; choices: DirectorBibleChoice[];
+  receipts: Array<{ selection: AgentBibleSelection; version: AgentBibleVersion; reviewId: string; reviewFingerprint: string }>;
+  /** 本次明确采用时实际读取的参考副本；不是历史Bible生成时原文件SHA。 */
+  referencePayloads: Array<{assetId:string;sha256:string;encoding:'data-url-utf8'}>;
+};
+export type DirectorBibleTakeInput = {
+  schemaVersion: 1; projectId: string; segmentId: string; shotId: string; kind: "image" | "video";
+  dependencyFingerprint: string; pins: DirectorShotBiblePins; prompt: string; slots: DirectorSlotValue[];
+  /** 真正发送的dataURL文本UTF-8 SHA256；不是原媒体文件SHA。 */
+  mediaFingerprints: { images: string[]; videos: string[]; audios: string[] }; executionFingerprint: string;
+  remoteRequest?: DirectorRemotePreparedProof;
+};
+/** 仅导演本镜远程pin；不扩大Agent/Comfy任务回执。 */
+export type DirectorRemotePreparedProof = {
+  schemaVersion:1; kind:'image'|'video'; protocol:string; model:string; routeSHA256:string;
+  preparationSHA256:string; sourceMedia:Array<{role:string;sha256:string}>;
+  preparedMedia:Array<{role:string;sha256:string}>;
+  request:{method:string;endpoint:string;endpointSHA256:string;encoding:'json'|'form';sha256:string};
+};
+export type CodexOriginalScope = { boardId:string; nodeId:string; inputSignature:string; runId?:string|null; taskId?:string|null; attemptId?:string|null };
+export type CodexOriginalOutput = { itemId:string; sha256:string; pixelSha256:string; width:number; height:number; bytes:number };
+export type CodexOriginalRecord = {
+  schemaVersion:1; id:string; revision:number; previous:string; createdAt:number; updatedAt:number;
+  requestSha256:string; executable:string; executableSha256:string; prompt:string; scope:CodexOriginalScope|null;
+  state:'prepared'|'dispatched'|'provider-known'|'complete'|'failed'; threadId:string|null; turnId:string|null;
+  dispatchSha256:string|null; outputs:CodexOriginalOutput[];
+};
+export type CodexOriginalResult = { record:CodexOriginalRecord; images:string[]; status:string; newGenerationCalls:0 };
+export type CodexOriginalInventory = {records:CodexOriginalRecord[];errors:Array<{id:string;message:string}>};
+export type DirectorRemoteProviderJob = {
+  kind:'remote'; protocol:string; model:string; routeSHA256:string; id:string; acceptedAt:number;
+  query?:{method:'GET'|'POST';url:string;body?:string};
+};
+export type AgentBibleSource = {
+  schemaVersion: 1; runId: string; boardId: string; taskId: string; nodeId: string; attemptId: string;
+  kind: AgentBibleArtifactKind; attemptSignature: string; requestRevision: number; finishedAt: number;
+  contractFingerprint: string; requestFingerprint: string; responseFingerprint: string; textFingerprint: string;
+  inputAssetIds: string[]; inputAssets: Array<{ id: string; fingerprint: string }>; referenceAssets: Array<{ id: string; fingerprint: string }>;
+  repairSourceAttemptId?: string;
+};
+export type AgentBibleIdentity = { schemaVersion: 1; runId: string; boardId: string; taskId: string; contentPath: string };
+export type AgentBibleVersion = { id: string; name: string; body: string; assetIds: string[]; contentPath: string; source: AgentBibleSource };
+export type AgentBibleLink = AgentBibleIdentity & { versions: AgentBibleVersion[]; activeVersionId?: string };
+export type AgentBibleEntry = { contentPath: string; name: string; body: string; assetIds: string[] };
+export type AgentBibleArtifact = { kind: AgentBibleArtifactKind; title: string; body: string; source: AgentBibleSource; entries: AgentBibleEntry[] };
+export type AgentBibleCompilation = { sources: AgentBibleArtifact[]; unverified: Array<{ taskId: string; reason: string }> };
+export type DirectorAssetDefinition = { id: string; kind: "scene" | "prop"; name: string; description: string; assetIds: string[]; agentBible?: AgentBibleLink };
+
+// 若根采纳，全部共享类型只加入src/core/types.ts；候选本身不写根类型。
+export type AgentDesignSkillContext = Pick<AgentDesignBinding,
+  "schemaVersion" | "id" | "runId" | "boardId" | "taskId" | "nodeId" |
+  "instruction" | "modelId" | "contract" | "sources" | "fonts"
+> & { layoutProtocol: 2; selectedSkillIds: string[] };
+export type AgentDesignSkillScopeSnapshot = {
+  schemaVersion: 1;
+  selectorVersion: 1;
+  scope: "original-poster-layout";
+  artifact: "text";
+  contextFingerprint: string;
+  selectionInstruction: string;
+  skills: AgentSkillScopeSnapshot["skills"];
+};
+// 最小新binding字段（可选；旧无字段绝不回填）：
+// AgentDesignBinding.designSkillScope?: AgentDesignSkillScopeSnapshot;
+// 最终root的AgentDesignBindingCore仅有值时纳入此字段。
+
+/** 自主目标表单的可选流程指引；不增加任务种类、预算或执行权限。 */
+export type AgentWorkflowTemplateId = "custom" | "film-short" | "brand-advert";
+export type AgentWorkflowTemplate = {
+  id: Exclude<AgentWorkflowTemplateId, "custom">;
+  name: string;
+  summary: string;
+  stages: readonly { label: string; support: "agent-dag" | "existing-handoff" }[];
+};
+/** 只含当前选区及既有公开资源元数据，不接收整库资产/认证/工作流正文。 */
+export type AgentWorkflowResources = {
+  nodes: readonly { id: string; kind: string; outputType?: string | null }[];
+  models: readonly { key: string; role: string }[];
+  skills: readonly { id: string; name: string; version: string; enabled: boolean; source: "builtin" | "import" }[];
+  comfyTemplates: readonly { id: string; name: string; variants?: readonly { id: string; name?: string }[] }[];
+};
+
+/** 纯分镜编译的可追溯原文字段；不把代词猜成原导演角色ID。 */
+export type AgentStoryboardShotFacts = {
+  shotId: string; contentPath: string;
+  fields: { 时段: string; 机位: string; 空间: string; 动作: string; 连续性: string };
+  explicitAssetIds: string[]; characterBinding: "unresolved";
+};
+/** 仅是原DirectorShot数据建议；不代表已建片段、模型任务或已验收动态质量。 */
+export type AgentStoryboardCompilation = {
+  status: "compiled"; schemaVersion: 1; timeBasis: "artifact-relative";
+  source: AgentBibleSource; runRevision: number; policyFingerprint: string; totalDurationSec: number;
+  repairSource?: { attemptId: string; signature: string; requestFingerprint: string; responseFingerprint: string; textFingerprint: string };
+  totalDurationSources: Array<{ path: "run.contentPolicy.source" | "attempt.request.user.currentContract"; attemptId?: string; text: string; seconds: number }>;
+  shots: DirectorShot[]; facts: AgentStoryboardShotFacts[];
+  globalAssetReferences: Array<{ id: string; fingerprint: string }>;
+  globalEnvironmentSoundSources: string[];
+  unresolved: Array<"shotSize" | "per-shot-audio" | "character-entity-ids" | "model-parameters">;
+  budget: { maxCalls: number; usedCalls: number; limitsFingerprint: string };
+  fingerprint: string;
+} | { status: "unsupported"; reasons: Array<{ code: string; message: string; contentPath?: string }> };
+
+/** 新明确采用来源；只写新采用，不迁移旧项目。 */
+export type AgentStoryboardAdoptionRecord = {
+ schemaVersion: 1; phase: "pending" | "adopted";
+ source: { runId: string; boardId: string; taskId: string; nodeId: string; runRevision: number; attemptId: string; reviewId: string; reviewFingerprint: string; runFingerprint: string; compilationFingerprint: string };
+ baselineProjectFingerprint: string; expectedProjectFingerprint: string; originalRequirements: string; artifactSource: AgentBibleSource;
+ globalAssetReferences: Array<{ id: string; fingerprint: string }>; globalEnvironmentSoundSources: string[];
+};
+export type AgentStoryboardSegmentSource = {
+ schemaVersion: 1; source: AgentStoryboardAdoptionRecord["source"]; contentPath: string; absoluteRangeSec: [number, number];
+ fields: AgentStoryboardShotFacts["fields"]; explicitAssetIds: string[]; unresolved: Extract<AgentStoryboardCompilation, { status: "compiled" }>["unresolved"];
+};
+// 在 DirectorProject 内新增：agentStoryboard?: AgentStoryboardAdoptionRecord;
+// 在 DirectorSegment 内新增：agentStoryboard?: AgentStoryboardSegmentSource;
+
+/** 视频输入的代码声明；forwarded 只表示实际请求体构造器带上该字段，不能代表后端已验证。 */
+export type VideoInputCapability = {
+  evidence: "request-builder" | "unknown-custom";
+  backendVerification: "not-verified";
+  runnerFrameImages: number;
+  runnerReferenceImages: number;
+  adapter: {
+    firstFrame: "forwarded" | "data-url-only" | "dropped" | "unknown";
+    lastFrame: "forwarded" | "dropped" | "unknown";
+    referenceImages: "all-forwarded" | "first-only" | "dropped" | "unknown";
+    video: "forwarded" | "image-conflict" | "dropped" | "unknown";
+    refAudio: "forwarded" | "dropped" | "unknown";
+  };
+  note: string;
+};
+export type VideoInputPreflight = {
+  images: readonly string[];
+  videos: readonly string[];
+  audios: readonly string[];
+  refMode?: "frame" | "reference";
+  useTail?: boolean;
+};
+export type VideoInputMedia = {
+  image?: string;
+  lastFrame?: string;
+  refImages?: string[];
+  video?: string;
+  refAudio?: string;
+};
+
+export type AgentTextRoutingPolicy = { schemaVersion: 1; planningModelKey: string; allowlist: string[]; lockKey?: string; excludeKeys: string[]; excludeProviders: string[] };
+export type AgentTextRoutingSnapshot = { schemaVersion: 1; policy: AgentTextRoutingPolicy; modelsSignature: string; candidates: Array<{ key: string; protocol: "ollama" | "llamacpp" }>; fingerprint: string };
+export type AgentTextRoutingCompletion = { runId: string; taskId: string; attemptId: string; reviewId: string; key: string; artifact: AgentTextContract["kind"]; fingerprint: string };
+export type AgentTextModelSelection = { schemaVersion: 1; selectorVersion: 1; runId: string; boardId: string; taskId: string; nodeId: string; revision: number; artifact: AgentTextContract["kind"]; key: string; protocol: "ollama" | "llamacpp"; estimatedCost: 0; costBasis: "local-protocol"; routingFingerprint: string; busySources: Array<{ nodeId: string; key: string }>; otherOccupancy: "unknown"; completions: AgentTextRoutingCompletion[]; statistics: Array<{ key: string; knownBusy: number; assignedInRun: number; completedCount: number | null }>; fingerprint: string };
+
+export type AgentFilmRenderOrigin = { schemaVersion: 1; runId: string; phaseId: string; taskId: string; outPath: string };
+export type AgentFilmAudioSource = { trackId: string; assetId: string; kind: DirectorAudioKind; provenance?: "project-generated" | "shared-imported"; statement: string; environmentSoundSources: string[] };
+export type AgentFilmPostOptions = { presetId?: string; audioSources?: AgentFilmAudioSource[] };
+export type AgentFilmFile = { assetId: string; path: string; sha256: string; byteLength: number };
+export type AgentFilmPostPlan = {
+  schemaVersion: 1; id: string; runId: string; boardId: string; projectId: string; nodeId: string; revision: number;
+  scope: "existing-media-post"; newModelCalls: 0; contentAcceptance: "unverified"; options: AgentFilmPostOptions;
+  sourceFingerprint: string; sourceAssetIds: string[]; files: AgentFilmFile[];
+  originalDeliveries: DirectorDelivery[]; originalExportAssetId?: string;
+  stage: "prepared" | "synced" | "checked" | "rendering" | "delivered";
+  status: "ready" | "running" | "paused" | "unknown" | "conflict" | "delivered";
+  outPath?: string; taskId?: string; renderSignature?: string; projectSignature?: string; sourceTakeIds?: string[]; deliveryId?: string; assetId?: string; outputFile?: AgentFilmFile; renderedFile?: AgentFilmFile;
+  createdAt: number; updatedAt: number; elapsedMs: number; error?: string;
+};
+
+/* ---------- 图片编辑 · 矢量重建（VEC-03~05，契约 CONTRACT.md 首轮接口） ---------- */
+
+/** 矢量重建引擎：Inkvec 质量档（真实外部引擎） / VTracer 基线（当前 vec::run_core 行为） */
+export type VectorRebuildEngine = "structured-redraw" | "inkvec-constrained" | "inkvec-quality" | "vtracer-baseline";
+/** 由程序绑定的图像来源；原图和参考图各自保留真实字节哈希与尺寸。 */
+export type VectorStructureSource = { hash: string; width: number; height: number };
+/** 局部结构观察草稿；框与保留说明不构成蒙版、保护区或身份/几何证书。 */
+export type VectorStructurePlan = {
+  schemaVersion: 1;
+  source: VectorStructureSource;
+  subject: string;
+  parts: { id: string; name: string; bbox: [number, number, number, number]; preserve: string[] }[];
+  uncertain: string[];
+  coverage: "partial";
+  identityVerified: false;
+  geometryApproved: false;
+};
+/** 人工结构校对记录；reviewedRevision仅表示该版记录已看过，绝非来源或几何批准。 */
+export type VectorStructureReview = {
+  schemaVersion: 1;
+  source: VectorStructureSource & { revision: number };
+  plan: VectorStructurePlan;
+  contentRevision: number;
+  reviewedRevision?: number;
+  /** 仅表示本机观察来源，不含端点/凭据，亦不提供身份或几何证明；人工修改后清除。 */
+  origin?: { kind: "local-ollama"; model: string; observedAt: number };
+};
+/** 独立高清参考；仅供对照，不是原图替身或结构/身份质量证明。 */
+export type VectorGeneratedReference = {
+  schemaVersion: 1; id: string; src: string; hash: string; width: number; height: number; createdAt?: number;
+  source: VectorStructureSource & { revision: number };
+  requestedScale: 2; coordinateConvention: "pixel-corner";
+  sourceToReference: number[]; referenceToSource: number[];
+  alpha: "resampled";
+  models: { upscale: "nomosuni-span-multijpg-fp32"; dejpeg: "dejpg-realplksr-1x"; verification: "path-present-only" };
+  config: { scale: 4; tileSize: 256; tileOverlap: 32; targetLongEdge: number; detailWeight: 0; dejpeg: "on"; bitDepth: 8; faceRestore: "identity"; outputFormat: "png"; outputDpi: 72; emitAssets: false };
+  dejpeg: { requested: true; observedSuccess: boolean; successEvent?: string };
+};
+/** 用户明确使用原图字节作为参考；没有增强、模型或去压缩证明。 */
+export type VectorSourceImageReference = {
+  schemaVersion: 2; origin: "source-original"; id: string; src: string; hash: string; width: number; height: number; createdAt?: number;
+  source: VectorStructureSource & { revision: number };
+  requestedScale: 1; coordinateConvention: "pixel-corner";
+  sourceToReference: number[]; referenceToSource: number[]; alpha: "original";
+};
+export type VectorRebuildReference = VectorGeneratedReference | VectorSourceImageReference;
+/** 保护区：源图像素坐标，由受约束worker实际执行。 */
+export type VectorRebuildRegion = { id: string; x: number; y: number; width: number; height: number };
+/** 选择对象来自校验后SVG；局部path配合transform映射到最终viewport，UI不再次应用根viewBox。 */
+export type VectorRebuildObject = { id: string; tag: string; path?: string; fill?: string; fillRule?: string; transform?: string; stroke?: string; strokeWidth?: number; strokeLinecap?: "butt" | "round" | "square"; strokeLinejoin?: "miter" | "miter-clip" | "round" | "bevel"; opacity?: number };
+export type VectorRebuildIssue = { code: string; message: string; objectId?: string; bounds?: { x: number; y: number; width: number; height: number } };
+/** 质量报告：本轮只产出 unchecked/NEEDS_REVIEW/FAIL（PASS 留给未来严格 profile，旧 VTracer 门槛仅作对照记录） */
+export type VectorRebuildQuality = { status: "unchecked" | "PASS" | "NEEDS_REVIEW" | "FAIL"; profile: string; issues: VectorRebuildIssue[]; rmse?: number; edgeIou?: number; alphaIou?: number; maxMeasuredBoundaryError?: number; samplingStep?: number };
+/** 图文恢复沿用PosterText；蒙版独立于OCR框，原字形/背景/字体分别确认。 */
+export type VectorTextItem = { text: PosterText; glyphMask?: { src: string; hash: string }; maskConfirmed: boolean; background: string; backgroundConfirmed: boolean; fontLicenseConfirmed: boolean; fontHash?: string };
+export type VectorTextPlan = { schemaVersion: 1; sourceHash: string; enabled: boolean; items: VectorTextItem[] };
+/** 参考重绘首版的显式几何数据；人工声明与数值拟合均不授予质量批准。 */
+export type VectorRedrawPoint = [number, number];
+export type VectorRedrawCurve = [VectorRedrawPoint, VectorRedrawPoint, VectorRedrawPoint, VectorRedrawPoint];
+export type VectorReferenceRedrawPlan = {
+  schemaVersion: 1;
+  source: VectorStructureSource & { revision: number };
+  reference: VectorStructureSource;
+  /** SVG仿射顺序[a,b,c,d,e,f]，参考像素映射到原图像素；不支持透视。 */
+  referenceToSource: [number, number, number, number, number, number];
+  maxResidualPx: number;
+  objects: {
+    id: string;
+    geometry: { kind: "rectangle"; x: number; y: number; width: number; height: number } | { kind: "bezier"; contours: { closed: boolean; segments: VectorRedrawCurve[] }[] };
+    master?: { id: string; version: string; sha256: string; shapeConfirmed: boolean };
+    front: { model: VectorRedrawPoint; reference: VectorRedrawPoint }[];
+    back?: { model: VectorRedrawPoint; reference: VectorRedrawPoint }[];
+    planar: boolean;
+    joins: VectorRedrawPoint[];
+    style: { fill: string; stroke: string; strokeWidth: number; opacity: number };
+    /** 每个mask是明确位于本对象之前的遮挡体投影，rings以evenodd解释。 */
+    occluders: { rings: VectorRedrawPoint[][]; targets?: ("front" | "back" | "join")[] }[];
+  }[];
+};
+/** schema2 编辑数据允许未取点；生成前仍必须经过独立严格几何编译。 */
+export type VectorProjectiveRedrawPoint = { id: string; model: VectorRedrawPoint | null; reference: VectorRedrawPoint | null; role: "fit" | "holdout" | "unused"; source: "measured" | "derived" | "estimated" | "unknown"; uncertaintyPx: number | null; note?: string };
+export type VectorProjectiveLineSample = { id: string; reference: VectorRedrawPoint; source: VectorProjectiveRedrawPoint["source"]; uncertaintyPx: number | null; evidence: string };
+export type VectorProjectiveLineGroup = { id: string; status: "known" | "unknown"; role: "fit" | "holdout" | "unused"; source: VectorProjectiveRedrawPoint["source"]; uncertaintyPx: number | null; evidence: string; reason: string; members: { contour: number; segment: number; samples: VectorProjectiveLineSample[] }[] };
+export type VectorProjectiveVisibleSpan = { id: string; contour: number; segment: number; t0: number; t1: number; status: "visible" | "hidden" | "unknown"; evidence: string; reason: string };
+export type VectorProjectiveConnector = { id: string; fromSurfaceId: string; toSurfaceId: string; anchor: { contour: number; segment: number; t: number }; status: "visible" | "hidden" | "unknown"; t0: number; t1: number; referenceEndpoints: [VectorRedrawPoint, VectorRedrawPoint] | null; uncertaintyPx: [number | null, number | null]; source: VectorProjectiveRedrawPoint["source"]; evidence: string; reason: string };
+export type VectorProjectiveSilhouetteEnd = { kind: "tangent" } | { kind: "reference-termination"; reference: VectorRedrawPoint; uncertaintyPx: number | null };
+export type VectorProjectiveSilhouette = {
+  id: string; fromSurfaceId: string; toSurfaceId: string;
+  segment: { contour: number; segment: number; tBracket: [number, number] };
+  status: "visible" | "hidden" | "unknown";
+  /** 0为正面端A*，1为背面端B*；终止点只提供沿母线的可见边界。 */
+  ends: [VectorProjectiveSilhouetteEnd, VectorProjectiveSilhouetteEnd];
+  samples: { id: string; reference: VectorRedrawPoint; source: "measured"; uncertaintyPx: number | null; evidence: string }[];
+  evidence: string; reason: string;
+};
+export type VectorObservedLinePoint = { id: string; reference: VectorRedrawPoint | null; source: "measured" | "unknown"; uncertaintyPx: number | null; evidence: string };
+/** 只承接手工确认的有限二维线；不能声称已知背面/母版身份。 */
+export type VectorObservedLine = { id: string; inventoryId: string; status: "visible" | "hidden" | "unknown"; origin: "manual-measured"; evidence: string; reason: string; masterStatus: "unknown"; masterReason: string;
+  binding: { source: VectorStructureSource & { revision: number }; reference: VectorStructureSource; referenceToSource: [number,number,number,number,number,number,number,number,number] };
+  roi: [number,number,number,number]; endpoints: [(VectorObservedLinePoint & { kind: "corner" | "T" | "framecut" | "visible-boundary" }),(VectorObservedLinePoint & { kind: "corner" | "T" | "framecut" | "visible-boundary" })] | null;
+  samples: (VectorObservedLinePoint & { role: "fit" | "holdout" })[]; supportDepth: [number,number,number]; incidentFaceIDs: string[] };
+/** 固定六fit/三held的一次单调三次；输入没有自由控制点。 */
+export type VectorObservedCurve = Omit<VectorObservedLine,"endpoints"|"samples"> & { monotoneAxis: "x" | "y"; monotoneSign: 1 | -1; endpoints: [{sampleId:string;kind:"corner"|"T"|"framecut"|"visible-boundary"},{sampleId:string;kind:"corner"|"T"|"framecut"|"visible-boundary"}] | null; samples:(VectorObservedLinePoint & {role:"fit"|"holdout"})[] };
+export type VectorProjectiveRedrawSurface = { id: string; role: "front" | "back" | "side"; status: "known" | "unknown"; reason: string; points: VectorProjectiveRedrawPoint[]; supportDepth: [number, number, number] | null; depthSource: VectorProjectiveRedrawPoint["source"]; incidentFaceIDs: string[]; lineGroups?: VectorProjectiveLineGroup[]; visibleSpans?: VectorProjectiveVisibleSpan[] };
+export type VectorProjectiveRedrawObject = {
+  id: string; label?: string; geometry: VectorReferenceRedrawPlan["objects"][number]["geometry"];
+  master: { id: string; version: string; sha256: string; sourceSha256?: string; adapterVersion?: string; shapeConfirmed: boolean;
+    importInfo?: { viewBox: [number, number, number, number]; unit: "px"; transformBaked: true; elementId: string; elementIndex: number; subpathIds: string[] } };
+  surfaces: VectorProjectiveRedrawSurface[];
+  connectors?: VectorProjectiveConnector[];
+  silhouettes?: VectorProjectiveSilhouette[];
+  observedLines?: VectorObservedLine[];
+  observedCurves?: VectorObservedCurve[];
+  style: import("./vectorRebuild/projectiveVisibility").ProjectiveVisibilityStyle;
+};
+export type VectorProjectiveRedrawPlan = {
+  schemaVersion: 2; route: "projective-surface-v1";
+  source: VectorStructureSource & { revision: number }; reference: VectorStructureSource;
+  /** row-major 单应；只在用户明确尺寸关系时提供默认缩放。 */
+  referenceToSource: [number, number, number, number, number, number, number, number, number];
+  maxResidualPx: number; sourceApproximationPx: number; cameraId: string; frameId: string;
+  objects: VectorProjectiveRedrawObject[];
+  scene: import("./vectorRebuild/projectiveFaces").ProjectiveFaceSceneInput;
+  occlusionPolicies: import("./vectorRebuild/projectiveVisibility").FaceOcclusionDeclaration[];
+};
+export type VectorReferenceRedrawEditor = {
+  schemaVersion: 1; plan: VectorProjectiveRedrawPlan;
+  selectedObjectId?: string; selectedSurfaceId?: string; selectedPointId?: string;
+  /** 仅编辑内容版次；不是质量审阅批准。 */
+  contentRevision?: number;
+  /** 原测点所针对的具体母版，换几何/版本后保留旧绑定，直到显式核对再绑定。 */
+  geometryBindings?: Record<string, { sha256: string; version: string }>;
+};
+export type VectorRebuildCandidate = { structured?: import("./vectorRebuild/structuredCandidate").StructuredCandidate; referenceInput?: { reference: VectorGeneratedReference; paletteColors: number }; outlineSvg?: string; textRecovery?: VectorTextPlan; id: string; engine: VectorRebuildEngine | "reference-calibrated"; referenceRedraw?: { calibration: VectorReferenceRedrawPlan | VectorProjectiveRedrawPlan; reference: VectorRebuildReference; reports: unknown[] }; engineVersion: string; svg: string; preview: string; /** 创建候选时的PNG字节哈希；旧稿无此值须重建后应用 */ previewHash?: string; width: number; height: number; elapsedMs: number; objects: VectorRebuildObject[]; /** 共享边界权威文档，由原生worker逐项验证；不从SVG反推 */ document?: Record<string, unknown>; parameters?: VectorRebuildDraft["config"]; protectedRegions?: VectorRebuildRegion[]; operation?: "trace" | "refit"; parentCandidateId?: string; createdAt?: number; objectsTruncated: boolean; quality: VectorRebuildQuality };
+/** 矢量重建草稿：存 node.data.vectorRebuild（result:true 写回，不增 rev），不触碰 poster/quick 元素草稿 */
+export type VectorProjectiveFailureDiagnostic = {
+  schemaVersion: 1; kind: "projective-calibration-failure"; notCandidate: true;
+  source: { hash: string; width: number; height: number; revision: number };
+  reference: { hash: string; width: number; height: number; revision: number };
+  referenceToSource: [number, number, number, number, number, number, number, number, number];
+  attempt: { draftId: string; boardId: string; nodeId: string; operationRevision: number; taskId: string };
+  /** 严格有界非候选JSON；不得作为calibration或candidate采用。 */
+  reportJson: string;
+};
+export type VectorRebuildDraft = {
+  structureCorrections?: import("./vectorRebuild/structured/types").StructureCorrection[];
+  projectiveFailure?: VectorProjectiveFailureDiagnostic;
+  referenceRedrawEditor?: VectorReferenceRedrawEditor;
+  structureReview?: VectorStructureReview;
+  /** 仅Quality整图参与；其它引擎保留偏好，缺省仍走原路线。 */
+  referenceRebuild?: { enabled: boolean; paletteColors: number };
+  reference?: VectorRebuildReference;
+  textRecovery?: VectorTextPlan;
+  schemaVersion: 1;
+  id: string;
+  boardId: string;
+  nodeId: string;
+  /** 打开面板时冻结的源：主图 + SHA256 + 尺寸 + 节点版本（data.rev） */
+  source: { src: string; hash: string; width: number; height: number; revision: number };
+  /** 当前节点承载图守卫；应用后跟随预览更新，source始终保留原图 */
+  host?: { src: string; hash: string; width: number; height: number; revision: number };
+  config: { engine: VectorRebuildEngine; protectDetails: boolean; tolerance: number; lockedPalette: string[]; flatColors?: number };
+  execution: "idle" | "running" | "done" | "failed" | "canceled" | "interrupted";
+  attachment: "draft" | "applied" | "stale";
+  candidates: VectorRebuildCandidate[];
+  selectedCandidateId?: string;
+  protectedRegions: VectorRebuildRegion[];
+  selectedObjectIds: string[];
+  /** 草稿操作版本（保存 CAS）：每次成功保存 +1；保存时与持久值不一致即冲突拒绝（防陈旧 UI/复制节点/两窗口互踩） */
+  operationRevision: number;
+  error?: string;
+};

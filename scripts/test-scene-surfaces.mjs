@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict';
+import {fitScenePlane,protectSceneArtwork,transformOnScenePlane,mergeSceneSurfaces} from '../src/core/sceneComposite/surface.ts';
+import {quadInverse,mapQuad} from '../src/core/sceneComposite/geometry.ts';
+const q=[[.1,.1],[.9,.2],[.75,.9],[.2,.85]];
+const region={id:'wall',quad:q,polygon:q,holes:[],name:'主墙',semantic:'墙',manual:false};
+const layer={id:'art',preserveArtwork:true,quad:q,crop:[.2,.2,.5,.5],repeat:[5,5],offset:[.4,.3],fill:'repeat',sourcePolygon:[[0,0],[1,0],[.5,1]]};
+const fitted=fitScenePlane(layer,region,3,1.5);
+const measured=fitScenePlane(layer,{...region,sizeCm:[200,100]},1,1.5);
+const measuredUv=quadInverse(q)(measured.quad[0]);
+assert.ok(Math.abs(measuredUv[0]-.25)<1e-8 && Math.abs(measuredUv[1])<1e-8,'用户宽高决定平面比例，不再按投影包围尺寸猜测');
+assert.equal(fitted.mode,'plane');assert.equal(fitted.regionId,'wall');
+assert.deepEqual(fitted.crop,[0,0,1,1]);assert.deepEqual(fitted.repeat,[1,1]);assert.deepEqual(fitted.offset,[0,0]);assert.equal(fitted.sourcePolygon,undefined);
+const inverse=quadInverse(q),uv=fitted.quad.map(inverse);
+assert.ok(uv.every(p=>p.every(v=>v>=-1e-8&&v<=1+1e-8)),'整稿完整位于透视面内');
+assert.ok(Math.abs(uv[0][1]-uv[1][1])<1e-8,'上边沿消失方向对齐');
+assert.ok(Math.abs(uv[2][1]-uv[3][1])<1e-8,'下边沿消失方向对齐');
+const smaller=transformOnScenePlane(fitted.quad,q,[0,0],.5);
+const moved=transformOnScenePlane(smaller,q,[100,-100],1.2).map(inverse);
+assert.ok(moved.every(p=>p.every(v=>v>=-1e-8&&v<=1+1e-8)),'平移缩放不能把完整原稿移出面外');
+assert.ok(Math.abs(moved[0][1]-moved[1][1])<1e-8,'移动保持透视');
+const side={...region,id:'side',quad:[[.9,.2],[.98,.08],[.95,.75],[.75,.9]]};
+const sideFit=fitScenePlane(layer,side,3,1.5);
+assert.ok(sideFit.quad.flat().every(Number.isFinite),'窄侧面可单独贴图');
+assert.throws(()=>fitScenePlane(layer,{...region,quad:undefined},1,1),/透视四角/);
+assert.equal(protectSceneArtwork({...layer,preserveArtwork:false}).fill,'repeat','纹理模式仍允许重复');
+assert.deepEqual(mergeSceneSurfaces([{...region,id:'manual',manual:true},region],[{...region,name:'更新主墙'},side]).map(r=>r.name),['主墙','更新主墙','主墙']);
+for(const p of [[0,0],[.5,.5],[1,1]]){const back=inverse(mapQuad(q,...p));assert.ok(back.every((v,i)=>Math.abs(v-p[i])<1e-8));}
+console.log('分面整稿适配、透视移动缩放、窄面和人工区域保留通过');

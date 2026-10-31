@@ -1,3 +1,4 @@
+import { NumberInput } from "../../ui/NumberInput";
 /**
  * 编辑类节点底部面板 — 与生成节点同款：单选「超清放大 / 智能矢量」节点时出现在画布下方。
  * 参数全部收进面板（节点本体只留预览/进度/空态）；选项图标用文字徽章 / 手绘图标，不再用彩色圆点。
@@ -449,7 +450,7 @@ export function VectorizeConfigPanel() {
         </div>
         {d.svg ? (
           <div className="ed-exports nodrag">
-            <label>宽 mm <input className="input" type="number" min={1} max={20000} style={{width:82}} value={d.exportWidthMm??Math.round((d.resultW??1000)/96*25.4)} onChange={e=>upd(selId,{exportWidthMm:+e.target.value})}/></label>
+            <label>宽 mm <NumberInput className="input" type="number" min={1} max={20000} style={{width:82}} value={d.exportWidthMm??Math.round((d.resultW??1000)/96*25.4)} onChange={e=>upd(selId,{exportWidthMm:+e.target.value})}/></label>
             <PopSelect title="高清 PNG 倍率" triggerIcon value={String(d.exportScale??4)} options={[1,2,4,8].map(v=>({value:String(v),label:`${v} 倍 PNG`,icon:<IcImage size={14}/>}))} onChange={v=>upd(selId,{exportScale:+v})}/>
             <button className="btn sm" title="从矢量路径直接渲染高清 PNG，透明背景保留" onClick={()=>void doExport("png")}>高清 PNG</button>
             <span className="ed-exp-cap">导出</span>

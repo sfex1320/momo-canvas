@@ -138,22 +138,26 @@ export async function composePositionedLayers(layers: ExportLayer[], width: numb
   return canvas.toDataURL("image/png");
 }
 
-export async function layeredPsdBytes(opts: { width: number; height: number; composite: string; layers: ExportLayer[] }, dpi = 300) {
+export async function layeredPsdBytes(opts: { width: number; height: number; composite: string; layers: ExportLayer[]; posterJob?: import('./types').PosterJob; posterRenderer?: import('./poster/export').PosterRenderer }, dpi = 300) {
+  if (opts.posterJob) {
+    const { buildPosterPsd } = await import('./poster/export');
+    return buildPosterPsd(opts.posterJob, opts.composite, dpi, opts.posterRenderer);
+  }
   if (!opts.layers.length) throw new Error("至少保留一个图层");
   const { writePsd } = await import("ag-psd");
   const composite = await canvasFrom(opts.composite);
   const children = [];
   for (const layer of opts.layers) children.push(await positionedLayer(layer, opts.width, opts.height));
-  // ag-psd 的图层顺序为顶→底；输入为底→顶。
+  // ag-psd 的数组与输入均为底→顶；反转会在 Photoshop 重绘时让背景遮住前景。
   return new Uint8Array(writePsd({
-    width: opts.width, height: opts.height, canvas: composite, children: children.reverse(),
+    width: opts.width, height: opts.height, canvas: composite, children,
     imageResources: { resolutionInfo: { horizontalResolution: dpi, horizontalResolutionUnit: "PPI", widthUnit: "Inches", verticalResolution: dpi, verticalResolutionUnit: "PPI", heightUnit: "Inches" } },
   }, { generateThumbnail: true }));
 }
 
 /** 导出分层 PSD：composite 为合成预览底图（可用 stitchCanvas.stackLayers 的结果）；layers 序 = 底→顶 */
 export async function exportLayeredPsd(
-  opts: { width: number; height: number; composite: string; layers: ExportLayer[] },
+  opts: { width: number; height: number; composite: string; layers: ExportLayer[]; posterJob?:import('./types').PosterJob; posterRenderer?:import('./poster/export').PosterRenderer },
   dpi = 300,
 ): Promise<string> {
   const bytes = await layeredPsdBytes(opts, dpi);

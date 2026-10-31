@@ -9,7 +9,7 @@ import { useBoard } from "./stores/boardStore";
 import { resolveModelCard, useSettings } from "./stores/settingsStore";
 import { pushError, toast, useUi } from "./stores/uiStore";
 import { useAssets } from "./stores/assetStore";
-import { generateImage } from "./services/imageGen";
+import { generateImage } from "./imageGeneration";
 import { autoSaveImage } from "./services/imageSaver";
 import { imageDims } from "./imageInfo";
 import { imageFamily, nearestAspect } from "./modelMeta";
@@ -23,6 +23,7 @@ import { elementRedrawSelfPrompt, elementTextPrompt, enhanceInstruct, inpaintIns
 import { errMsg } from "./utils";
 import { notifyDone } from "./sound";
 import { composeMarkedImage } from "./markCanvas";
+import { CHAR_DELIVERABLES } from "./charPresets";
 import type { AppNode, EditChannel, EnhanceParams, ImageData, OutpaintPads, ResizeParams } from "./types";
 
 import { nodeMainImage } from "./nodeImages";
@@ -34,15 +35,44 @@ function writeMainImage(id: string, url: string) {
   const node = s.nodes.find((n) => n.id === id);
   if (!node) return;
   const d = node.data as Record<string, unknown>;
-  if (node.type === "image") {
-    s.updateData(id, { src: url, status: "done", error: undefined }, { commit: true });
-    return;
+  // 合成、矢量和导演台封面由各自数据决定，不能用通用位图编辑覆盖。
+  if (!["image", "imageGen", "comfy", "relight", "multiAngle", "enhanceLocal", "ecomImage", "charCard"].includes(String(node.type)) ||
+      d.outMode === "prompt" || (node.type === "charCard" && d.outMode === undefined && d.genImages === false)) {
+    throw new Error("当前节点不支持原位图片编辑");
   }
-  const results = [...((d.results as string[] | undefined) ?? [])];
-  const picked = (d.picked as number | undefined) ?? 0;
-  if (!results.length) results.push(url);
-  else results[picked] = url;
-  s.updateData(id, { results, status: "done", error: undefined }, { commit: true });
+  const current = nodeMainImage(node, s.nodes, s.edges);
+  if (!current) throw new Error("当前节点没有可编辑的图片");
+  const patch: Record<string, unknown> = { status: "done", error: undefined };
+  if (node.type === "image") patch.src = url;
+  else if (node.type === "enhanceLocal") patch.result = url;
+  else if (node.type === "ecomImage") {
+    if (d.result === current) patch.result = url;
+    else {
+      const slides = Array.isArray(d.slides) ? d.slides : [];
+      const index = slides.findIndex(slide => slide && typeof slide === "object" && slide.img === current);
+      if (index < 0) throw new Error("当前长图切片已变化，请重新打开图片编辑");
+      patch.slides = slides.map((slide, i) => i === index ? { ...slide, img: url } : slide);
+    }
+  } else if (node.type === "charCard") {
+    const selected = Array.isArray(d.deliverables) ? d.deliverables : [];
+    const results = d.results && typeof d.results === "object" && !Array.isArray(d.results) ? d.results as Record<string, unknown> : {};
+    const key = CHAR_DELIVERABLES.find(item => selected.includes(item.value) && Array.isArray(results[item.value]) &&
+      (results[item.value] as unknown[]).includes(current))?.value;
+    if (!key) throw new Error("当前角色素材已变化，请重新打开图片编辑");
+    const images = results[key] as unknown[];
+    const index = images.indexOf(current);
+    patch.results = { ...results, [key]: images.map((src, i) => i === index ? url : src) };
+  } else {
+    const results = Array.isArray(d.results) ? [...d.results] : [];
+    const picked = Number.isInteger(d.picked) ? Number(d.picked) : 0;
+    // 与预览相同：陈旧选择或损坏首项回退到真实保留的图片，不新增隐藏结果。
+    const index = results[picked] === current ? picked : results.indexOf(current);
+    if (index < 0) throw new Error("当前图片已变化，请重新打开图片编辑");
+    results[index] = url;
+    patch.results = results;
+    patch.picked = index;
+  }
+  s.updateData(id, patch, { commit: true });
 }
 
 async function maybeAutoSave(images: string[], meta: { prompt?: string; model?: string }) {
@@ -382,6 +412,16 @@ export async function redrawElementImage(id: string, userPrompt: string) {
 /* ---------- 改字：文字图层换内容保字体风格（白底闭环），写回后同步更新 elemMeta 原文 ---------- */
 export async function retouchElementText(id: string, newText: string) {
   const node = useBoard.getState().nodes.find((n) => n.id === id);
+  if((node?.data as ImageData|undefined)?.posterText){
+    const group=useBoard.getState().nodes.find(n=>n.id===node?.parentId);
+    const job=(group?.data as import('./types').GroupData|undefined)?.posterJob;
+    if(!job||!group){toast('请从原海报图层组打开文字编辑','err');return;}
+    const {editPoster,latestPoster}=await import('./poster/pipeline');
+    const current=latestPoster(job),textId=(node!.data as ImageData).posterText!.id;
+    editPoster(current,{texts:current.texts.map(t=>t.id===textId?{...t,confirmedText:newText,confirmed:false}:t),stage:'repairing',previewSrc:undefined});
+    useUi.getState().setLayerEditorNodeId(group.id);
+    return;
+  }
   const src = nodeMainImage(node);
   const meta = (node?.data as ImageData | undefined)?.elemMeta;
   const orig = meta?.text?.trim();

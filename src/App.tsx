@@ -9,6 +9,7 @@ import { ComfyLauncherPicker } from "./ui/ComfyLaunchButton";
 import { SmartCanvas } from "./modules/canvas/SmartCanvas";
 import { AgentPanel } from "./modules/agent/AgentPanel";
 import { GalleryDock } from "./modules/shell/GalleryDock";
+import { ContextMenu } from "./modules/canvas/ContextMenu";
 const SettingsDialog = lazy(()=>import("./modules/settings/SettingsDialog").then(m=>({default:m.SettingsDialog})));
 const TemplateManager = lazy(()=>import("./modules/comfy/TemplateManager").then(m=>({default:m.TemplateManager})));
 const SyncCenter = lazy(()=>import("./modules/comfySync/SyncCenter").then(m=>({default:m.SyncCenter})));
@@ -17,6 +18,7 @@ const SkillManager = lazy(()=>import("./modules/skills/SkillManager").then(m=>({
 const DirectorStudio = lazy(()=>import("./modules/director/DirectorStudio").then(m=>({default:m.DirectorStudio})));
 import { GgufImportDialog } from "./modules/settings/GgufImportDialog";
 const LocalLlmSetup = lazy(()=>import("./modules/settings/LocalLlmSetup").then(m=>({default:m.LocalLlmSetup})));
+const VectorRebuildPanel = lazy(()=>import("./modules/canvas/VectorRebuildPanel").then(m=>({default:m.VectorRebuildPanel})));
 import { useSettings } from "./core/stores/settingsStore";
 import { useDesign } from "./core/stores/designStore";
 import { useBoard } from "./core/stores/boardStore";
@@ -29,12 +31,15 @@ import { useLocalAsr } from "./core/stores/localAsrStore";
 import { recoverInterruptedTasks } from "./core/directorQueue";
 import { useTemplates } from "./core/stores/templateStore";
 import { useAgent } from "./core/stores/agentStore";
+import { initAgentProposals } from "./core/studio/agentGateway";
 import { useGenPref } from "./core/stores/genPrefStore";
 import { useUsage } from "./core/stores/usageStore";
 import { toast, useUi } from "./core/stores/uiStore";
 import { autoCheckOnStart, isPortable } from "./core/services/updater";
-import { isTauri } from "./core/utils";
-import { IcLogo, IcMin, IcPlus } from "./ui/icons";
+import { copyImageToClipboard } from "./core/services/imageClipboard";
+import { saveImageAs } from "./core/services/imageSaver";
+import { errMsg, isTauri } from "./core/utils";
+import { IcClose, IcCopy, IcDownload, IcFit, IcLogo, IcMin, IcPlus } from "./ui/icons";
 
 function Toasts() {
   const toasts = useUi((s) => s.toasts);
@@ -89,7 +94,7 @@ function CompareWipe({ before, after }: { before: string; after: string }) {
  * 灯箱（全屏预览）— 普通图片支持滚轮缩放（0.5~10 倍，以指针为中心）、放大后拖动平移、
  * 双击 3 倍/复位、Esc 关闭、0 复位、右下角工具条；有「原图」时仍可切换前后对比滑块（对比模式不缩放）。
  */
-function Lightbox() {
+export function Lightbox() {
   const src = useUi((s) => s.lightbox);
   const before = useUi((s) => s.lightboxBefore);
   const kind = useUi((s) => s.lightboxKind);
@@ -103,20 +108,25 @@ function Lightbox() {
   const stageRef = useRef<HTMLDivElement>(null);
   const imgRef = useRef<HTMLImageElement>(null);
   const dragRef = useRef<{ x: number; y: number; tx: number; ty: number } | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   useEffect(() => {
     setComparing(false);
     setScale(1);
     setTx(0);
     setTy(0);
+    setMenu(null);
   }, [src]);
 
-  // Esc 关闭；0 复位缩放
+  // Esc 先关菜单，再关灯箱；0 复位缩放
   useEffect(() => {
     if (!src) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        set(null);
-        setList(null);
+        if (menu) setMenu(null);
+        else {
+          set(null);
+          setList(null);
+        }
       }
       if (e.key === "0") {
         setScale(1);
@@ -126,9 +136,35 @@ function Lightbox() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [src, set, setList]);
+  }, [src, menu, set, setList]);
 
   if (!src) return null;
+  const fit = () => {
+    setScale(1);
+    setTx(0);
+    setTy(0);
+  };
+  const copy = async () => {
+    try {
+      await copyImageToClipboard(src);
+      toast("已复制原图 PNG", "ok");
+    } catch (e) {
+      toast(errMsg(e), "err");
+    }
+  };
+  const save = async () => {
+    try {
+      const galleryItem = useUi.getState().gallery.find((item) => item.kind === "image" && item.src === src);
+      const path = await saveImageAs(src, useSettings.getState().settings.save, {
+        prompt: galleryItem?.prompt,
+        model: galleryItem?.model,
+      });
+      if (path) toast(`已保存 → ${path}`, "ok");
+      else if (!isTauri) toast("已开始下载", "ok");
+    } catch (e) {
+      toast(errMsg(e), "err");
+    }
+  };
   if (list) {
     // 对比视图：同节点多张结果并排（点某张切到单图放大模式；Esc/点背景关闭）
     return (
@@ -233,69 +269,86 @@ function Lightbox() {
   };
 
   return (
-    <div className="lightbox" onClick={() => set(null)}>
-      {before && comparing ? (
-        <CompareWipe before={before} after={src} />
-      ) : (
-        <div
-          ref={stageRef}
-          className="lb-stage"
-          onClick={(e) => e.stopPropagation()}
-          onWheel={onWheel}
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={onPointerUp}
-        >
-          <img
-            ref={imgRef}
-            src={src}
-            alt=""
-            draggable={false}
-            style={{ transform: `translate(${tx}px, ${ty}px) scale(${scale})`, cursor: zoomed ? "grab" : "zoom-in" }}
-            onClick={() => {
-              // 已放大时单击图片不关（拖动结束的 click 会误关）；未放大保持「单击关闭」
-              if (!zoomed) set(null);
-            }}
-            onDoubleClick={onDblClick}
-          />
-        </div>
-      )}
-      {/* 缩放工具条（右下角；对比模式不显示） */}
-      {!(before && comparing) ? (
-        <div className="lb-zoom glass" onClick={(e) => e.stopPropagation()}>
-          <button className="btn sm" title="缩小" onClick={() => zoomBy(1 / 1.2)}>
-            <IcMin size={14} />
-          </button>
-          <span title="当前缩放">{Math.round(scale * 100)}%</span>
-          <button className="btn sm" title="放大" onClick={() => zoomBy(1.2)}>
-            <IcPlus size={14} />
-          </button>
-          <span className="lb-zoom-sep" />
+    <>
+      <div
+        className="lightbox"
+        onClick={() => set(null)}
+        onContextMenu={(event) => {
+          event.preventDefault();
+          setMenu({ x: event.clientX, y: event.clientY });
+        }}
+      >
+        {before && comparing ? (
+          <CompareWipe before={before} after={src} />
+        ) : (
+          <div
+            ref={stageRef}
+            className="lb-stage"
+            onClick={(e) => e.stopPropagation()}
+            onWheel={onWheel}
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={onPointerUp}
+          >
+            <img
+              ref={imgRef}
+              src={src}
+              alt=""
+              draggable={false}
+              style={{ transform: `translate(${tx}px, ${ty}px) scale(${scale})`, cursor: zoomed ? "grab" : "zoom-in" }}
+              onClick={() => {
+                // 已放大时单击图片不关（拖动结束的 click 会误关）；未放大保持「单击关闭」
+                if (!zoomed) set(null);
+              }}
+              onDoubleClick={onDblClick}
+            />
+          </div>
+        )}
+        {/* 缩放工具条（右下角；对比模式不显示） */}
+        {!(before && comparing) ? (
+          <div className="lb-zoom glass" onClick={(e) => e.stopPropagation()}>
+            <button className="btn sm" title="缩小" onClick={() => zoomBy(1 / 1.2)}>
+              <IcMin size={14} />
+            </button>
+            <span title="当前缩放">{Math.round(scale * 100)}%</span>
+            <button className="btn sm" title="放大" onClick={() => zoomBy(1.2)}>
+              <IcPlus size={14} />
+            </button>
+            <span className="lb-zoom-sep" />
+            <button className="btn sm" title="适应窗口（Esc 关闭 · 数字 0 复位）" onClick={fit}>
+              适应
+            </button>
+            <button className="btn sm" title="复制原图 PNG 到系统剪贴板" onClick={() => void copy()}>
+              <IcCopy size={14} /> 复制
+            </button>
+          </div>
+        ) : null}
+        {before ? (
           <button
-            className="btn sm"
-            title="适应窗口（Esc 关闭 · 数字 0 复位）"
-            onClick={() => {
-              setScale(1);
-              setTx(0);
-              setTy(0);
+            className="btn lb-cmp"
+            onClick={(e) => {
+              e.stopPropagation();
+              setComparing(!comparing);
             }}
           >
-            适应
+            {comparing ? "退出对比" : "⟷ 对比原图"}
           </button>
-        </div>
+        ) : null}
+      </div>
+      {menu ? (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          onClose={() => setMenu(null)}
+          items={[
+            { label: "复制图片", icon: <IcCopy size={14} />, onClick: () => void copy() },
+            { label: "另存为…", icon: <IcDownload size={14} />, onClick: () => void save() },
+            { label: "适应窗口", icon: <IcFit size={14} />, onClick: fit },
+            { label: "关闭", icon: <IcClose size={14} />, onClick: () => set(null) },
+          ]}
+        />
       ) : null}
-      {before ? (
-        <button
-          className="btn lb-cmp"
-          onClick={(e) => {
-            e.stopPropagation();
-            setComparing(!comparing);
-          }}
-        >
-          {comparing ? "退出对比" : "⟷ 对比原图"}
-        </button>
-      ) : null}
-    </div>
+    </>
   );
 }
 
@@ -378,7 +431,7 @@ function SeqPlayer() {
 export default function App() {
   const [ready, setReady] = useState(false);
   const agentOpen = useUi((s) => s.agentOpen);
-  const panels = useUi(useShallow(s=>({settingsOpen:s.settingsOpen,templateMgrOpen:s.templateMgrOpen,comfySyncOpen:s.comfySyncOpen,skillMgrOpen:s.skillMgrOpen,directorOpen:s.directorOpen,localLlmSetupOpen:s.localLlmSetupOpen,layerEditorNodeId:s.layerEditorNodeId,planarSheetNodeId:s.planarSheetNodeId})));
+  const panels = useUi(useShallow(s=>({settingsOpen:s.settingsOpen,templateMgrOpen:s.templateMgrOpen,comfySyncOpen:s.comfySyncOpen,skillMgrOpen:s.skillMgrOpen,directorOpen:s.directorOpen,localLlmSetupOpen:s.localLlmSetupOpen,layerEditorNodeId:s.layerEditorNodeId,planarSheetNodeId:s.planarSheetNodeId,vectorRebuildNodeId:s.vectorRebuildNodeId})));
 
   useEffect(() => {
     void Promise.all([
@@ -394,11 +447,22 @@ export default function App() {
       useAssets.getState().init(),
       useTemplates.getState().init(),
       useAgent.getState().initPrefs(),
+      initAgentProposals().catch(() => toast("待确认修改恢复失败，原记录已保留", "err")),
       useGenPref.getState().init(),
       useUsage.getState().init(),
       useDirector.getState().init(),
       useSkills.getState().init(),
-    ]).then(() => {
+    ]).then(async () => {
+      // 已授权新目标注册真实质量/交付门，账本异常不妨碍原工作台打开。
+      try {
+        const [goalHost, goalLifecycle, goalRuns] = await Promise.all([import("./core/agentRuntime/goalSupervisorHost"), import("./core/agentRuntime/goalLifecycleHost"), import("./core/agentRuntime/store")]);
+        goalHost.configureAgentGoalLifecycleHooks({
+          beforeDecision: (run, signal) => goalLifecycle.prepareAgentGoalLifecycle(run.id, signal),
+          verifyDelivery: (run, coverage, signal) => goalLifecycle.verifyAgentGoalDelivery(run.id, coverage, signal),
+        });
+        await goalRuns.loadAgentRuns();
+        void goalLifecycle.resumeAgentGoalLifecycles().catch(() => toast("自主目标恢复待核对，请到创作助手查看原记录", "err"));
+      } catch { toast("自主任务账本读取待核对，原记录已保留", "err"); }
       // 修复历史超长错误及热更新中的内存状态，不删除节点、图像或撤销记录。
       useBoard.getState().compactErrors();
       useUi.setState(s => ({errlog:s.errlog.map(e=>({...e,message:compactError(e.message)})),toasts:s.toasts.map(t=>({...t,msg:compactError(t.msg)}))}));
@@ -408,11 +472,17 @@ export default function App() {
       // 导演台：恢复上次中断的任务（运行中的标中断，不静默重置）
       const n = recoverInterruptedTasks();
       if (n) toast(`导演台：上次有 ${n} 个任务被中断，请到导演台查看`, "info");
+      // 任务中心读取原画布计划账本；侧栏关闭也应展示既有待复核/中断任务。
+      void import('./core/canvasTask/execution').then(m=>m.restoreCanvasPlanJobs()).catch(()=>toast('画布任务恢复未完成，请到创作助手查看原记录', 'err'));
       setReady(true);
+      // Photoshop 专用环回桥；插件发送像素后复用现有资产库，不触发模型任务。
+      void import('./core/photoshopBridge/adapter').then(m=>m.startPhotoshopBridge()).catch(()=>toast('Photoshop 连接服务未能启动，请检查应用目录权限','err'));
       // Comfy 工作流同步：设置就绪后恢复来源与监听（开关关闭/浏览器预览时内部直接返回）
       void import("./core/comfySync/engine").then((m) => m.startEngine());
       // MCP 服务器：设置就绪后连接并把工具注册进能力层（无服务器时同步为空操作）
       void import("./core/capability/mcp").then((m) => m.initMcpSync());
+      // 本机 MCP 服务：独立启停，仅在用户开启后监听环回端口。
+      void import("./core/localMcp/runtime").then((m) => m.initLocalMcp());
       // Eagle 资产桥：设置与资产库都就绪后才连接（未启用时不发任何请求）
       void (async () => {
         try {
@@ -501,6 +571,7 @@ export default function App() {
       <SeqPlayer />
       {panels.planarSheetNodeId && <Suspense fallback={<div role="status">加载中…</div>}><PlanarSheetPanel key={panels.planarSheetNodeId}/></Suspense>}
       {panels.layerEditorNodeId && <Suspense fallback={<div role="status">加载中…</div>}><LayerEditor /></Suspense>}
+      {panels.vectorRebuildNodeId && <Suspense fallback={<div role="status">加载中…</div>}><VectorRebuildPanel /></Suspense>}
       <Toasts />
     </ReactFlowProvider>
   );

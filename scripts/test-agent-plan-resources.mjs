@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {mkdtemp,writeFile,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join,resolve} from 'node:path';
+const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
+const dir=await mkdtemp(join(tmpdir(),'momo-plan-resources-'));
+try{
+ const b=await build({stdin:{contents:"export * from './src/core/agentRuntime/plan';",resolveDir:resolve('.')},bundle:true,platform:'node',format:'cjs',write:false});
+ const file=join(dir,'api.cjs');await writeFile(file,b.outputFiles[0].contents);const api=require(file);
+ const resources={skills:['real-skill'],comfyTemplates:[{id:'real-template',params:[{key:'5.width'}],variants:[{id:'default',params:[{key:'5.width'}]}]}]};
+ const draft={tasks:[{kind:'comfy',skills:['real-skill'],data:{templateId:'real-template',variantId:'default',params:{'5.width':512}}}]};
+ assert.equal(api.validateAgentPlanResources(draft,resources),draft);
+ const badSkill=structuredClone(draft);badSkill.tasks[0].skills=['made-up'];assert.throws(()=>api.validateAgentPlanResources(badSkill,resources),/技能/);
+ const badTemplate=structuredClone(draft);badTemplate.tasks[0].data.templateId='made-up';assert.throws(()=>api.validateAgentPlanResources(badTemplate,resources),/模板/);
+ const badParam=structuredClone(draft);badParam.tasks[0].data.params={'secret.command':'x'};assert.throws(()=>api.validateAgentPlanResources(badParam,resources),/参数/);
+ const badVariant=structuredClone(draft);badVariant.tasks[0].data.variantId='made-up';assert.throws(()=>api.validateAgentPlanResources(badVariant,resources),/分支/);
+ const legacy={...resources,comfyTemplates:[{id:'real-template',params:[{key:'5.width'}]}]};assert.throws(()=>api.validateAgentPlanResources(badVariant,legacy),/分支/);const legacyDraft=structuredClone(draft);delete legacyDraft.tasks[0].data.variantId;assert.equal(api.validateAgentPlanResources(legacyDraft,legacy),legacyDraft);
+ const schema=api.agentPlanJsonSchema(['real-skill']);assert.ok(schema.properties.tasks.items.anyOf.every(v=>JSON.stringify(v.properties.skills).includes('real-skill')));
+ const custom=schema.properties.tasks.items.anyOf.find(v=>v.properties.kind.const==='llmText'&&v.properties.data.properties.op.const==='custom');assert.ok(custom.properties.data.required.includes('custom'));assert.equal(custom.properties.data.properties.custom.minLength,1);
+ const answered=[{id:'title',text:'标题？',options:[],answer:'从此刻，走向明天'}];assert.throws(()=>api.validateAgentFollowupQuestions({questions:[{id:'title',text:'再给标题',options:[]}]},answered),/重复/);assert.throws(()=>api.validateAgentFollowupQuestions({questions:[{id:'new',text:'标题?',options:[]}]},answered),/重复/);api.validateAgentFollowupQuestions({questions:[]},answered);
+ const scopedSchema=api.agentPlanJsonSchema(['real-skill'],['canvas-real']);
+ for(const variant of scopedSchema.properties.tasks.items.anyOf.filter(v=>!['prompt','note'].includes(v.properties.kind.const)))assert.deepEqual(variant.properties.inputs.items.enum,['canvas-real'],'结构化inputs只能选本轮真实画布节点，不接受资产ID或任务ID');
+ const noInputs=api.agentPlanJsonSchema([],[]);assert.ok(noInputs.properties.tasks.items.anyOf.every(v=>v.properties.inputs.maxItems===0),'没有素材时结构化inputs为空');
+ const basic={summary:'正文',assumptions:[],questions:[],tasks:[{id:'brief',goal:'目标',kind:'prompt',data:{text:'原目标'},dependsOn:[],inputs:[],agent:'planner',skills:[]},{id:'text',goal:'正文',kind:'llmText',data:{op:'custom',custom:'创作正文'},dependsOn:['brief'],inputs:[],agent:'script',skills:[]}]};
+ const wrongInput=structuredClone(basic);wrongInput.tasks[1].inputs=['asset-id'];assert.throws(()=>api.validateAgentPlan(wrongInput,['canvas-real']),/inputs.*asset-id/,'校正信息应点明非法素材引用');
+ const wrongDependency=structuredClone(basic);wrongDependency.tasks[1].dependsOn=['ghost'];assert.throws(()=>api.validateAgentPlan(wrongDependency,[]),/dependsOn.*ghost/,'校正信息应点明非法依赖');
+ wrongDependency.tasks[1].dependsOn=['text'];assert.throws(()=>api.validateAgentPlan(wrongDependency,[]),/dependsOn.*text/,'自依赖仍整体拒绝');
+ console.log('通过18项：真实资源/技能/画布输入枚举、旧模板分支、已答问题、自定义正文必填和可定位的非法引用反馈；语义错误进入受限校正。');
+}finally{await rm(dir,{recursive:true,force:true})}

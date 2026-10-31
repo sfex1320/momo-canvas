@@ -1,0 +1,82 @@
+import {agentGoalCurrentPassedTexts} from './goalPlan';
+import {agentTextContract,agentTextExplanationContract} from './content';
+import type {AgentRuntimeRun,AgentGoalCoverage,AppNode,AssetItem} from '../types';
+import {agentFingerprint as fp} from './fingerprint';
+import {isAgentTaskDisposed} from './taskDisposition';
+import {readReusedAssetReceipt,isExactReuseRequirement,expectedReusedAssetKind} from './reusedAssetEvidence';
+import {isReconciledNegativeImageReuse,negativeImageReconciliations} from './goalNegativeImage';
+import {requiresSemanticCanvasSections,verifySemanticCanvasSections} from './semanticCanvasSections';
+import {agentGoalDeliveryLedgerFingerprint,agentGoalDeliveryPacketCore,materializeAgentGoalDeliveryAssessment,type GoalDeliveryCandidate as Candidate,type GoalDeliveryEvidenceRow as EvidenceRow,type GoalDeliveryEvidencePacket,type GoalDeliveryEvidenceDecision} from './goalDeliveryProtocol';
+export {agentGoalDeliveryLedgerFingerprint} from './goalDeliveryProtocol';
+export type {GoalDeliveryAssessment,GoalDeliveryEvidencePacket,GoalDeliveryEvidenceDecision} from './goalDeliveryProtocol';
+
+export type GoalDeliveryEvidenceContext={boardId:string;conversationId:string;nodes:readonly AppNode[];edges:readonly {id?:string;source:string;target:string}[];assets:readonly AssetItem[];assetVersions:Record<string,string>;nodeSourceHashes:Record<string,string>;assetByteHashes:Record<string,string>;reuseSourceHashes:Record<string,string>;taskSources:Record<string,{input:string;output:string;lifecycleSource?:string}>;runs?:readonly AgentRuntimeRun[]};
+const same=(a:unknown,b:unknown)=>fp(a)===fp(b);
+const core=agentGoalDeliveryPacketCore;
+function textRole(title:string,instruction:string){
+ const head=title.split(/必须|需要|应该|包含|含有|出现|需|应/)[0];
+ if(agentTextExplanationContract(head,instruction))return 'explanation';
+ const kind=agentTextContract(head,'')?.kind,source=agentTextContract('',instruction)?.kind;
+ return kind&&kind!=='text'?kind:source&&source!=='text'?source:undefined;
+}
+function eligible(r:AgentRuntimeRun,row:EvidenceRow,c:Candidate):boolean{
+ if(!c.currentSourceVerified||c.runId!==r.id)return false;
+ if(row.kind==='goal'||row.kind==='delivery')return c.kind==='creative';
+ if(row.kind==='text'){const role=textRole(row.title,row.sourceText);return c.kind==='creative'&&(role?c.facts.textRole===role:c.facts.textRole==='text');}
+ if(row.kind==='layout')return c.kind==='layout'&&(row.scope==='board'?c.scope==='board':c.scope==='board'||c.scope==='task');
+ if(['image','video','assets'].includes(row.kind??'')){
+  if(c.kind==='reuse'){const expected=row.kind==='image'?'image':row.kind==='video'?'video':expectedReusedAssetKind(row.sourceText);return c.mediaKind===expected&&(isExactReuseRequirement(row.sourceText)||isReconciledNegativeImageReuse(r,row.id,row.sourceText,c.toolReceiptIds));}
+  if(row.kind==='assets'&&/定义|设定|清单|方案/.test(row.sourceText))return c.kind==='creative';
+  return c.kind==='media'&&(row.kind==='assets'||c.mediaKind===row.kind);
+ }return false;
+}
+/** 只读事实表。候选存在、旧PASS或完整机械表都不是本项语义支持/最终交付通过。 */
+export function buildAgentGoalDeliveryEvidence(r:AgentRuntimeRun,ctx?:GoalDeliveryEvidenceContext):GoalDeliveryEvidencePacket|undefined{
+ const g=r.goalSupervisor;if(!g?.enabled||!g.manifestFrozen)return;
+ const required=g.deliverables.filter(d=>d.required);if(!required.length||required.length>24||new Set(required.map(d=>d.id)).size!==required.length)throw Error('完整证据表的冻结要求无效');
+ const scope=!!ctx&&ctx.boardId===r.boardId&&ctx.conversationId===r.conversationId,candidates:Candidate[]=[];
+ const passedTexts=new Set(agentGoalCurrentPassedTexts(r).map(t=>t.id));
+ for(const t of r.tasks){
+  if(isAgentTaskDisposed(r,t.id)||t.status!=='succeeded'||!t.outputFingerprint||t.contentReviewPending||['prompt','note'].includes(t.kind))continue;
+  const a=t.attempts[t.attempts.length-1];if(!a||a.status!=='done'||a.outputFingerprint!==t.outputFingerprint||a.signature!==t.inputSignature)continue;
+  const actual=ctx?.taskSources[t.id],current=!!scope&&actual?.input===a.signature&&actual.output===a.outputFingerprint;
+  if(t.kind==='llmText'){
+   const review=a.contentReviews?.[a.contentReviews.length-1],body=a.textOutput??'',checks=[...(a.contentChecks??[]),...t.quality];
+   if(!body.trim()||review?.status!=='done'||!review.responseText||!review.checks?.some(c=>c.rule==='semantic-content'&&c.passed)||review.checks.some(c=>!c.passed&&c.severity!=='warning')||checks.some(c=>!c.passed&&c.severity!=='warning'))continue;
+   const node=ctx?.nodes.find(n=>n.id===t.nodeId);
+   if(!passedTexts.has(t.id))continue;
+   if(!review.request||!a.request)continue;
+   try{const input=JSON.parse(review.request.user),gen=JSON.parse(a.request!.user),snap=review.request.contractSnapshot;if(!same(snap,a.request?.contractSnapshot)||!same(snap,t.textContract)||review.model!==a.model||input.originalRequirements!==r.contentPolicy?.source||gen.originalRequirements!==r.contentPolicy?.source||input.currentContract?.kind!==snap?.kind||input.currentContract?.instruction!==snap?.instruction||!node||!['op','customMode','modelId','custom'].every(k=>same(node.data[k],t.data[k])))continue;}catch{continue;}
+   const role=t.textContract?.kind&&t.textContract.kind!=='text'?t.textContract.kind:agentTextExplanationContract(t.goal,t.textContract?.instruction??'')?'explanation':'text';
+   candidates.push({id:`task:${t.id}:${a.id}`,kind:'creative',runId:r.id,taskIds:[t.id],toolReceiptIds:[],assetIds:[],sourceFingerprint:fp({t,a}),currentSourceVerified:current&&node?.data.result===body,facts:{taskId:t.id,attemptId:a.id,nodeId:t.nodeId,textRole:role,taskGoal:t.goal,outputFingerprint:a.outputFingerprint,reviewId:review.id,reviewStatus:'done',reviewScope:'本任务最新正文，尚非逐要求语义支持',text:{content:body,length:body.length,complete:true,sourceRef:{taskId:t.id,attemptId:a.id,outputFingerprint:a.outputFingerprint}}}});
+  }else if(['imageGen','videoGen','comfy'].includes(t.kind))for(const asset of ctx?.assets??[]){
+   if(asset.deletedAt||!t.outputAssetIds.includes(asset.id)||!a.assetIds?.includes(asset.id)||asset.boardId!==r.boardId||asset.agentRun?.runId!==r.id||asset.agentRun.taskId!==t.id||asset.agentRun.attemptId!==a.id)continue;
+   const review=r.goalLifecycle?.reviews.filter(v=>v.taskId===t.id&&v.attemptId===a.id).slice(-1)[0];if(review?.status!=='done'||review.report?.verdict!=='PASS')continue;
+   candidates.push({id:`asset:${asset.id}:${a.id}`,kind:'media',runId:r.id,taskIds:[t.id],toolReceiptIds:[],assetIds:[asset.id],mediaKind:asset.kind,sourceFingerprint:fp({t,a,asset,review}),currentSourceVerified:current&&!!ctx?.assetByteHashes[asset.id]&&ctx?.taskSources[t.id]?.lifecycleSource===review.sourceSnapshot,facts:{taskId:t.id,attemptId:a.id,assetId:asset.id,kind:asset.kind,reviewId:review.id,fileInspection:'仍须S3检查实际字节与当前文件'}});
+  }
+ }
+ for(const tool of g.toolReceipts??[]){
+  if(tool.status!=='done'||tool.result?.kind!=='done')continue;
+  if(tool.tool==='assets.reuse')try{
+   const receipt=readReusedAssetReceipt(r,tool.id),asset=ctx?.assets.filter(a=>a.id===receipt.assetId&&!a.deletedAt),node=ctx?.nodes.find(n=>n.id===receipt.nodeId);
+   candidates.push({id:`reuse:${tool.id}`,kind:'reuse',runId:r.id,taskIds:[],toolReceiptIds:[tool.id],assetIds:[receipt.assetId],mediaKind:receipt.kind,sourceFingerprint:fp({tool,receipt}),currentSourceVerified:!!scope&&asset?.length===1&&ctx?.assetVersions[receipt.assetId]===receipt.assetVersion&&!!node&&ctx?.nodeSourceHashes[receipt.nodeId]===receipt.nodeSourceHash&&ctx?.reuseSourceHashes[tool.id]===receipt.sourceHash,facts:{toolReceiptId:tool.id,assetId:receipt.assetId,nodeId:receipt.nodeId,assetVersion:receipt.assetVersion,nodeSourceHash:receipt.nodeSourceHash,scope:'本目标原样复用，尚非语义/文件验收'}});
+  }catch{/* 未知/错归属回执不进入候选。 */}
+  if(tool.tool==='canvas.arrange'&&tool.args.operation==='apply'){
+   const data=tool.result.data as any,p=data?.receipt;
+   if(data?.applied!==true||p?.schemaVersion!==1||p.boardId!==r.boardId||p.runId!==undefined&&p.runId!==r.id||!['board','task'].includes(p.scope)||p.scope==='task'&&p.runId!==r.id||!Array.isArray(p.nodePositions)||!p.nodePositions.length||new Set(p.nodePositions.map((n:any)=>n.id)).size!==p.nodePositions.length||p.nodePositions.some((n:any)=>typeof n.id!=='string'||!Number.isFinite(n.x)||!Number.isFinite(n.y)))continue;
+   const positions=!!scope&&p.nodePositions.every((n:any)=>ctx!.nodes.some(v=>v.id===n.id&&v.position.x===n.x&&v.position.y===n.y&&v.parentId===n.parentId))&&(p.scope!=='board'||ctx!.nodes.every(n=>p.nodePositions.some((v:any)=>v.id===n.id)));
+   const semantic=!requiresSemanticCanvasSections(r)||!!ctx&&verifySemanticCanvasSections({conversationId:ctx.conversationId,runs:ctx.runs??[r],board:{activeId:ctx.boardId,nodes:ctx.nodes as AppNode[],edges:ctx.edges}},r.id,p.sections,p.sectionSource);
+   candidates.push({id:`layout:${tool.id}`,kind:'layout',runId:r.id,taskIds:[],toolReceiptIds:[tool.id],assetIds:[],scope:p.scope,sourceFingerprint:fp(tool),currentSourceVerified:positions&&semantic,facts:{toolReceiptId:tool.id,boardId:p.boardId,scope:p.scope,...(p.runId!==undefined?{receiptRunId:p.runId}:{}),...(p.sectionSource?.runId?{sectionSourceRunId:p.sectionSource.runId}:{}),nodeCount:p.nodePositions.length,sections:p.sections?.map((s:any)=>s.category),inspection:'同源实际位置/语义分区事实，最终仍须S3'}});
+  }
+ }
+ const rows:EvidenceRow[]=required.map(d=>{const row:EvidenceRow={id:d.id,title:d.title,kind:d.kind,sourceText:d.sourceText??'',...(d.scope?{scope:d.scope}:{}),...(d.minCount!==undefined?{minCount:d.minCount}:{}),effectiveMinCount:d.minCount??1,candidateIds:[],status:'unverified',reasons:[]};if(!row.sourceText||!r.goal.includes(row.sourceText))row.reasons.push('冻结要求原文来源无效');else row.candidateIds=candidates.filter(c=>eligible(r,row,c)).map(c=>c.id);const proof=negativeImageReconciliations(g).find(p=>p.requirementId===row.id&&isReconciledNegativeImageReuse(r,row.id,row.sourceText,p.receipts.map(x=>x.id)));if(proof)row.negativeReconciliation={proofRef:`negative-proof:${fp(proof)}`,positiveRequirementId:proof.positiveRequirementId,receiptIds:proof.receipts.map(x=>x.id)};if(!row.candidateIds.length)row.reasons.push('没有当前完整、同源且类型可用的证据候选');return row;});
+ const p:GoalDeliveryEvidencePacket={schemaVersion:1,runId:r.id,boardId:r.boardId,conversationId:r.conversationId??'',revision:r.revision,ledgerFingerprint:agentGoalDeliveryLedgerFingerprint(r),contextFingerprint:fp(ctx?{board:ctx.boardId,conversation:ctx.conversationId,nodes:ctx.nodes.map(n=>({id:n.id,type:n.type,data:n.data,position:n.position,parentId:n.parentId,width:n.width,height:n.height})),edges:ctx.edges,assets:ctx.assets,assetVersions:ctx.assetVersions,nodeSourceHashes:ctx.nodeSourceHashes,assetByteHashes:ctx.assetByteHashes,reuseSourceHashes:ctx.reuseSourceHashes,taskSources:ctx.taskSources,peers:ctx.runs?.filter(peer=>peer.id!==r.id&&peer.boardId===r.boardId)}:null),sourceFingerprint:'',requiredIds:rows.map(x=>x.id),rows,candidates,assessments:Object.fromEntries(rows.map(x=>[x.id,{candidateIds:[],verdict:'unverified' as const,reason:'尚未进行本项内容判断'}])),authority:'facts-only-not-pass'};p.sourceFingerprint=fp(core(p));return p;
+}
+/** 只接受该次请求冻结的v1包及当前宿主重建包；模型不拥有task/receipt/status/hash字段。 */
+export function resolveAgentGoalDeliveryEvidence(r:AgentRuntimeRun,frozen:GoalDeliveryEvidencePacket,current:GoalDeliveryEvidencePacket|undefined,input:GoalDeliveryEvidenceDecision):{ready:true;coverage:AgentGoalCoverage[]}|{ready:false;todo:string[]}{
+ if(!current||frozen.schemaVersion!==1||current.schemaVersion!==1||frozen.sourceFingerprint!==fp(core(frozen))||current.sourceFingerprint!==fp(core(current))||!same(frozen,current)||current.ledgerFingerprint!==agentGoalDeliveryLedgerFingerprint(r))return{ready:false,todo:['本次证据版本、请求指纹或当前来源已变化，不能采用']};
+ const mapped=materializeAgentGoalDeliveryAssessment(current,input,(row,c)=>eligible(r,row,c));if(!mapped.ready)return mapped;
+ const {coverage}=mapped,todo:string[]=[];
+ for(const row of current.rows){const c=coverage.find(c=>c.deliverableId===row.id);if(c&&isReconciledNegativeImageReuse(r,row.id,row.sourceText,c.toolReceiptIds??[])&&!isReconciledNegativeImageReuse(r,row.id,row.sourceText,c.toolReceiptIds??[],coverage))todo.push(`${row.id}：负约束凭证须与关联正向要求采用同一真实复用回执`);}
+ return todo.length?{ready:false,todo}:{ready:true,coverage};
+}

@@ -1,0 +1,105 @@
+{
+  "source": "Synthetic project fixtures, baseline frozen helper build9, no customer assets",
+  "files": [
+    {
+      "file": "baseline-document.json",
+      "sha256": "7eb0d3ea2456d8c5494286b375ccf854eafcc74bd153833854642b6645da75eb",
+      "bytes": 36569
+    },
+    {
+      "file": "golden/alpha-momo-constrained.json",
+      "sha256": "1daf5446e1d609f887bc13ea8b355281a1e920a9aebaf972ba783fed9c26723f",
+      "bytes": 351816
+    },
+    {
+      "file": "golden/alpha.png",
+      "sha256": "b8b3c89e245f70391ddbbad27fdbbc71e777e71d6cde52f25c83c38a004e911d",
+      "bytes": 4128
+    },
+    {
+      "file": "golden/asymmetric-momo-constrained.json",
+      "sha256": "c2cc1657381c64665bd4e66121a4497f20b804a542b90bbf8e7f4d44d5a796ef",
+      "bytes": 102741
+    },
+    {
+      "file": "golden/asymmetric.png",
+      "sha256": "8a7b6d83c9bdf17e0fa25e5f1baf01e7e6897b77da3ed75ae3bde59f0ac59caa",
+      "bytes": 4154
+    },
+    {
+      "file": "golden/holes-momo-constrained.json",
+      "sha256": "7436211039b73d5d3def90903c7dfd7fbbef4644922a7900ce7c13c2a74b87cf",
+      "bytes": 157389
+    },
+    {
+      "file": "golden/holes.png",
+      "sha256": "3d70e8976b22c342b5749fb2c365b9b1f369f6dc3cac0fca583859f93d0db566",
+      "bytes": 2002
+    },
+    {
+      "file": "golden/junction-momo-constrained.json",
+      "sha256": "72b0fb9599504589fe73ef0a7a71e72b133540442056defa81221afe95a8cea4",
+      "bytes": 45735
+    },
+    {
+      "file": "golden/junction.png",
+      "sha256": "52ff9e8b4803b9297b2bff4db44a577859692676940a3c13e5c19a276f8413b3",
+      "bytes": 2449
+    },
+    {
+      "file": "golden/primitives-momo-constrained.json",
+      "sha256": "0d6a2dabc6ac2eaf88ef4d4b21abebd64c74e5c31fd4ceeec4bb4a17bf088089",
+      "bytes": 367771
+    },
+    {
+      "file": "golden/primitives.png",
+      "sha256": "8ac102750f747bdb5072f7d01b581b1587f052f27c60349738baf3c678bd78ba",
+      "bytes": 4810
+    },
+    {
+      "file": "golden/ribbon-momo-constrained.json",
+      "sha256": "2c7c87644f825bc5b9b9fadaa74f1f3f875e778465d6e87b47c30ce3469a7a7f",
+      "bytes": 649347
+    },
+    {
+      "file": "golden/ribbon.png",
+      "sha256": "2a0584d201c26de64488f9f3093793b52e8068141de0147002a70354ee8a4a02",
+      "bytes": 6515
+    },
+    {
+      "file": "golden/small-features-momo-constrained.json",
+      "sha256": "abd33e643009fd0630b23536fd8b6b755fb8738ccad0c77ec2cbe8f527e6124a",
+      "bytes": 398102
+    },
+    {
+      "file": "golden/small-features.png",
+      "sha256": "a5b907ef6c6f6ffd4ddd0afcc35a83ff9ec24ee8896d87a7596632117f457794",
+      "bytes": 5141
+    },
+    {
+      "file": "golden/wide-windows-momo-constrained.json",
+      "sha256": "b12c634d5a351db38e511364188113a910f8db9c83a17cf87ce8b99cc06fe329",
+      "bytes": 994164
+    },
+    {
+      "file": "golden/wide-windows.png",
+      "sha256": "b1894fe280780397d22a77505dab5a163eefb8851628fd2607d1ada94d9799e5",
+      "bytes": 7768
+    },
+    {
+      "file": "low-alpha-hole.png",
+      "sha256": "756306ce34bd8b9654a42c906bb88e68f7aa199030bb64896cd03294937b9553",
+      "bytes": 377
+    },
+    {
+      "file": "mixed-alpha.png",
+      "sha256": "4b1e33da589d775b4bc95ff9dc91af3d31413509779471f49c5346b42a9bc20a",
+      "bytes": 385
+    },
+    {
+      "file": "unsupported-island.png",
+      "sha256": "be0edc5ae96873e236134b08c077cb742bd19524bc5bd94653474c9d10886207",
+      "bytes": 391
+    }
+  ]
+}

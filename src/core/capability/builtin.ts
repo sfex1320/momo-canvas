@@ -7,14 +7,26 @@
  * 跑稳之后再接入（第三阶段）。
  */
 import { registerCapability } from "./index";
+import "../canvasTask/capabilities";
+import "../agentRuntime/conversationMediaTools";
+import "../agentRuntime/conversationGroupTools";
+import "../agentRuntime/conversationRecoveryTools";
+import "../agentRuntime/workbenchTools";
+import { agentConversationParameterTools } from "../agentRuntime/conversationParameterTools";
+import { agentConversationDesignContextTool } from "../agentRuntime/conversationDesign";
 import type { DirectorProject } from "../types";
 import { useDirector } from "../stores/directorStore";
 import { useUi } from "../stores/uiStore";
 import { useBoard, NODE_LABEL } from "../stores/boardStore";
 import { useComfy } from "../stores/comfyStore";
-import { readProjectContext, useAgentProposals } from "../studio/agentGateway";
+import { readProjectContext, useAgentProposals, capturePromptProposalBase, initAgentProposals, flushAgentProposals } from "../studio/agentGateway";
+import { useAgent, saveAgentConversationIdentity } from "../stores/agentStore";
 import { runBatch, collectBatchTasks, estimateBatchTasks } from "../directorQueue";
 import { runFlow } from "../runner";
+import { setDirectorClipTimeMap, validateDirectorTimeMapArgs } from "../studio/directorTimeMap";
+
+for (const definition of agentConversationParameterTools) registerCapability(definition);
+registerCapability(agentConversationDesignContextTool);
 
 /* ---------- 公共小件 ---------- */
 
@@ -24,13 +36,43 @@ function str(v: unknown, field: string): string {
   return s;
 }
 
-/** 解析目标导演项目：导演台当前打开的 > 调用方绑定的 > 最近一个项目 */
-function currentProject(ctxProjectId?: string): { proj: DirectorProject; viaFallback: boolean } | null {
-  const openId = useUi.getState().directorProjectId;
-  const id = ctxProjectId ?? openId;
-  const proj = (id ? useDirector.getState().getById(id) : undefined) ?? useDirector.getState().projects[0];
-  if (!proj) return null;
-  return { proj, viaFallback: proj.id !== id };
+/** 显式绑定优先；自主选择只读取当前画布唯一、双向一致的真实导演节点。 */
+function currentProject(ctxProjectId?: string, forWrite = false, ctxBoardId?: string): { proj: DirectorProject; viaFallback: boolean } | null {
+  const state = useDirector.getState(), board = useBoard.getState();
+  const hasBoard = board.loaded && !!board.boards[board.activeId];
+  if (ctxBoardId !== undefined && (!hasBoard || !state.loaded || ctxBoardId !== board.activeId)) return null;
+  const mapped = (proj: DirectorProject) => {
+    if (!hasBoard || !state.loaded || proj.boardId !== board.activeId) return false;
+    const nodes = board.nodes.filter(n => n.id === proj.nodeId);
+    return nodes.length === 1 && nodes[0].type === "director" &&
+      (nodes[0].data as { projectId?: string }).projectId === proj.id &&
+      board.nodes.filter(n => n.type === "director" && (n.data as { projectId?: string }).projectId === proj.id).length === 1 &&
+      state.projects.filter(p => p.id === proj.id).length === 1 &&
+      state.projects.filter(p => p.boardId === board.activeId && p.nodeId === proj.nodeId).length === 1;
+  };
+  const id = ctxProjectId ?? useUi.getState().directorProjectId;
+  if (id !== undefined && id !== null) {
+    const matches = state.projects.filter(p => p.id === id), proj = matches.length === 1 ? matches[0] : undefined;
+    return proj && (ctxBoardId === undefined || mapped(proj)) ? { proj, viaFallback: false } : null;
+  }
+  if (hasBoard) {
+    if (!state.loaded) return null;
+    // 多个或悬空节点也属于歧义，不能只过滤掉坏映射再认领剩下的项目。
+    const nodes = board.nodes.filter(n => n.type === "director");
+    if (nodes.length !== 1) return null;
+    const proj = state.projects.find(p => p.id === (nodes[0].data as { projectId?: string }).projectId);
+    return proj && mapped(proj) ? { proj, viaFallback: false } : null;
+  }
+  // 旧的无画布宿主保留原只读标注/唯一项目行为；有冻结画布时绝不跨板兜底。
+  if (ctxBoardId !== undefined || (forWrite && state.projects.length !== 1)) return null;
+  const proj = state.projects[0];
+  return proj ? { proj, viaFallback: true } : null;
+}
+
+/** 原助手在询问批次确认之前冻结目标三元组，确认之后重新核对，避免隐式换项目。 */
+export function captureDirectorCapabilityScope(ctx: { projectId?: string; boardId?: string }) {
+  const proj = currentProject(ctx.projectId, true, ctx.boardId)?.proj;
+  return proj ? { projectId: proj.id, boardId: proj.boardId, nodeId: proj.nodeId } : undefined;
 }
 
 function allSegments(proj: DirectorProject) {
@@ -42,21 +84,23 @@ function allSegments(proj: DirectorProject) {
 registerCapability({
   id: "director.project_summary",
   title: "导演台项目概览",
-  description: "查看当前导演台项目的剧本摘要、角色连续性、片段总数与采用进度、待审提案数",
+  description: "查看当前导演台项目摘要、角色连续性、片段采用进度、待审提案及当前来源的离散帧审片问题；审片不代表音轨/完整动态已验收",
   risk: "read",
   inputSchema: { type: "object", properties: {} },
   validate: () => ({}),
   confirm: () => ({ type: "none" }),
-  run: (_args, ctx) => {
-    const hit = currentProject(ctx.projectId);
-    if (!hit) throw new Error("当前没有可读取的导演台项目（可提示用户先在导演台创建或打开项目）");
-    const { proj, viaFallback } = hit;
+  run: async (_args, ctx) => {
+    const hit = currentProject(ctx.projectId, false, ctx.boardId);
+    if (!hit) throw new Error("当前目标导演台项目不可读取，请先确认项目关联");
+    const originalBoard=useBoard.getState().activeId,reviewer=await import('../studio/directorAgent');ctx.signal?.throwIfAborted();
+    const fresh=currentProject(ctx.projectId,false,ctx.boardId);if(!fresh||fresh.proj.id!==hit.proj.id||fresh.proj.boardId!==hit.proj.boardId||useBoard.getState().activeId!==originalBoard)throw Error('读取审片事实期间画布或项目关联变化，请读取新上下文');
+    const { proj, viaFallback } = fresh;
     const segs = allSegments(proj);
     const approved = segs.filter((s) => s.approvedTakeId).length;
     const pending = useAgentProposals.getState().pendingOf(proj.id).length;
     const text = [
       viaFallback ? `（导演台当前未打开，以下读取的是最近项目「${proj.name}」）` : "",
-      readProjectContext(proj),
+      readProjectContext(proj,reviewer.directorVisualReviewIsCurrent),
       `片段采用进度：${approved}/${segs.length}（未采用 = 缺片或未选版）`,
       pending ? `待审核提案：${pending} 条（在导演台·AI 导演工位审核）` : "待审核提案：无",
     ]
@@ -84,7 +128,7 @@ registerCapability({
   }),
   confirm: () => ({ type: "none" }),
   run: (args, ctx) => {
-    const hit = currentProject(ctx.projectId);
+    const hit = currentProject(ctx.projectId, false, ctx.boardId);
     if (!hit) throw new Error("当前没有可读取的导演台项目");
     const { proj } = hit;
     const segs = allSegments(proj);
@@ -114,6 +158,27 @@ registerCapability({
   },
 });
 
+registerCapability({
+  id: "director.set_clip_time_map",
+  title: "设置导演片段时间映射",
+  description: "仅按原 project/segment/采用Take/asset、当前URL、实测时长、入出点和项目修订写入或清除局部时序；变化时拒绝，不生成、不改素材",
+  risk: "write",
+  inputSchema: {
+    type: "object",
+    required: ["segment_id", "take_id", "asset_id", "asset_url", "asset_duration_sec", "in_sec", "out_sec", "project_revision", "time_map"],
+    properties: {
+      segment_id: { type: "string" }, take_id: { type: "string" }, asset_id: { type: "string" }, asset_url: { type: "string" },
+      asset_duration_sec: { type: "number" }, in_sec: { type: "number" }, out_sec: { type: "number" }, project_revision: { type: "number" },
+      time_map: { type: ["array", "null"], description: "sourceSec→targetSec 的2–16点；null恢复原时钟" },
+    },
+  },
+  validate: validateDirectorTimeMapArgs,
+  confirm: () => ({ type: "none" }),
+  idemKey: (args, ctx) => JSON.stringify([ctx?.projectId, ctx?.boardId, args]),
+  run: (args, ctx) => setDirectorClipTimeMap(args, ctx, c => currentProject(c.projectId, true, c.boardId)),
+  verify: result => (result.data as { saved?: boolean } | undefined)?.saved === true ? [] : ["未确认保存"],
+});
+
 /* ---------- 只读：画布节点清单 ---------- */
 
 registerCapability({
@@ -124,10 +189,12 @@ registerCapability({
   inputSchema: { type: "object", properties: {} },
   validate: () => ({}),
   confirm: () => ({ type: "none" }),
-  run: (_args, _ctx) => {
+  run: (_args, ctx) => {
     const b = useBoard.getState();
+    if (!b.loaded || (ctx.boardId !== undefined && ctx.boardId !== b.activeId)) throw new Error("当前画布尚未就绪或已切换，请重新读取工作区");
     const rec = b.boards[b.activeId];
-    const nodes = rec?.nodes ?? [];
+    if (!rec) throw new Error("当前画布记录不可读取，未使用其他画布作为替代");
+    const nodes = b.nodes;
     if (!nodes.length) return { text: `画布「${rec?.meta.name ?? b.activeId}」是空的` };
     const byKind = new Map<string, number>();
     const running: string[] = [];
@@ -146,7 +213,7 @@ registerCapability({
       if (names.length < 30) names.push(`${label}「${name}」`);
     }
     const text = [
-      `画布「${rec?.meta.name ?? "当前"}」共 ${nodes.length} 个节点、${rec?.edges.length ?? 0} 条连线。`,
+      `画布「${rec?.meta.name ?? "当前"}」共 ${nodes.length} 个节点、${b.edges.length} 条连线。`,
       `类型分布：${[...byKind.entries()].map(([k, v]) => `${k}×${v}`).join("、")}`,
       running.length ? `运行中：${running.join("、")}` : "",
       errors.length ? `错误：${errors.join("、")}` : "",
@@ -184,7 +251,7 @@ registerCapability({
 registerCapability({
   id: "director.propose_prompt",
   title: "提交片段提示词修订提案",
-  description: "为某个片段起草新的提示词并提交修订提案——先经用户在导演台·AI 导演工位审核确认，才会写入 promptOverride（锁定最终稿永不被 AI 改写）",
+  description: "为某个片段提交完整提示词修订提案，在当前对话预览差异并经一次确认后采用；锁定稿、原文漂移或待核任务不覆盖",
   risk: "write",
   inputSchema: {
     type: "object",
@@ -207,10 +274,17 @@ registerCapability({
     };
   },
   confirm: () => ({ type: "proposal" }), // 写类的唯一通道：提案 → 用户审核 → 受控应用器
-  idemKey: (a) => `propose_prompt:${a.segment_index}|${a.prompt.length}|${a.prompt.slice(0, 80)}`,
-  run: (args, ctx) => {
-    const hit = currentProject(ctx.projectId);
-    if (!hit) throw new Error("当前没有可写入的导演台项目");
+  idemKey: (a, ctx) => JSON.stringify([ctx ? captureDirectorCapabilityScope(ctx) : undefined, ctx?.channel, ctx?.boardId, ctx?.channel === "assistant" ? useAgent.getState().conversationId : undefined, ctx?.boardId ? useAgent.getState().messages[useAgent.getState().messages.length - 1]?.id : undefined, a.segment_index, a.prompt, a.reason]),
+  run: async (args, ctx) => {
+    const target = JSON.stringify(captureDirectorCapabilityScope(ctx));
+    const review = ctx.channel === "assistant" && ctx.boardId ? await import("../studio/assistantPromptReview") : undefined;
+    const conversation = review?.captureAssistantPromptConversation(ctx);
+    await initAgentProposals();
+    if (conversation) await saveAgentConversationIdentity();
+    ctx.signal?.throwIfAborted();
+    if (conversation && JSON.stringify(review!.captureAssistantPromptConversation(ctx)) !== JSON.stringify(conversation)) throw Error("准备原提案期间对话或画布已变化");
+    const hit = currentProject(ctx.projectId, true, ctx.boardId);
+    if (!hit || JSON.stringify(captureDirectorCapabilityScope(ctx)) !== target) throw new Error("目标导演台项目失效或存在多个候选，请先明确项目再提交提案");
     const { proj } = hit;
     const segs = allSegments(proj);
     const seg = segs[args.segment_index - 1];
@@ -228,10 +302,14 @@ registerCapability({
       after: args.prompt,
       targetId: seg.id,
       from: "assistant",
+      promptBase: capturePromptProposalBase(proj.id, seg.id),
+      ...(conversation ? { promptConversation: conversation } : {}),
     });
+    await flushAgentProposals(); ctx.signal?.throwIfAborted();
+    if (conversation && JSON.stringify(review!.captureAssistantPromptConversation(ctx)) !== JSON.stringify(conversation)) throw Error("提案已保留，返回前原对话归属发生变化，未自动采用");
     return {
-      text: `已提交片段 ${String(args.segment_index).padStart(2, "0")}「${seg.summary.slice(0, 16)}」的提示词修订提案（提案号 ${proposal.id}）。注意：提案尚未生效，需用户在导演台·AI 导演工位审核确认后才写入；执行稿锁定段不可提案。`,
-      data: { proposalId: proposal.id, segmentId: seg.id },
+      text: `已提交片段 ${String(args.segment_index).padStart(2, "0")}「${seg.summary.slice(0, 16)}」的提示词修订提案（提案号 ${proposal.id}）。注意：提案尚未生效，将在原对话预览差异并确认采用后才写入；执行稿锁定段不可提案。`,
+      data: { kind: "director-prompt-proposal", proposalId: proposal.id, projectId: proj.id, segmentId: seg.id },
     };
   },
   verify: (result) => {
@@ -241,6 +319,14 @@ registerCapability({
     if (!p || p.status === "rejected") return ["提案不在待审列表里（可能刚被拒绝）"];
     return [];
   },
+});
+
+registerCapability({
+  id: "director.review_prompt", title: "恢复原提示词确认", description: "仅按待审上下文原proposalId恢复同一对话中的提示词修改；重新核对完整原稿和归属，再由原对话询问一次必要确认。不重建提案或生成。",
+  risk: "write", inputSchema: { type: "object", required: ["proposal_id"], properties: { proposal_id: { type: "string" } } },
+  validate(value) { if (!value || typeof value !== "object" || Array.isArray(value) || Object.keys(value).some(k => k !== "proposal_id")) throw Error("恢复仅接受原proposal_id"); const id = (value as { proposal_id?: unknown }).proposal_id; if (typeof id !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(id)) throw Error("缺少原提示词提案ID"); return { proposal_id: id }; },
+  confirm: () => ({ type: "none" }),
+  async run(args, ctx) { const { readAssistantPromptProposalReceipt } = await import("../studio/assistantPromptReview"); const data = await readAssistantPromptProposalReceipt(args.proposal_id, ctx); return { text: "已读取原持久提示词提案，尚未采用；在同一对话重新核对并确认。", data }; },
 });
 
 /* ---------- 扣费：导演台批量生成（信封强制内联确认 + 预算 + 重入锁） ---------- */
@@ -281,9 +367,9 @@ registerCapability({
       : undefined;
     return { op, segment_indexes: idx };
   },
-  confirm: (_channel, args) => {
+  confirm: (_channel, args, ctx) => {
     // 确认话术带上实时预估（拿不到项目时退化为朴素文案，run 里自会报错）
-    const hit = currentProject();
+    const hit = currentProject(ctx?.projectId, true, ctx?.boardId);
     if (hit) {
       const segs = allSegments(hit.proj);
       const selectedIds = selectedIdsOf(segs, args.op, args.segment_indexes);
@@ -297,8 +383,8 @@ registerCapability({
     }
     return { type: "inline", prompt: `即将${OP_LABEL[args.op]}（未能预估花费，确认前建议先用 director.project_summary 查看项目）。` };
   },
-  estimate: (args) => {
-    const hit = currentProject();
+  estimate: (args, ctx) => {
+    const hit = currentProject(ctx?.projectId, true, ctx?.boardId);
     if (!hit) return null;
     const segs = allSegments(hit.proj);
     const selectedIds = selectedIdsOf(segs, args.op, args.segment_indexes);
@@ -309,8 +395,9 @@ registerCapability({
   },
   // 不设 idemKey：批次跑完后的同参重跑（补漏/重试）是合法诉求；防重入由 runBatch 内的重入锁 + 确认闸承担
   run: async (args, ctx) => {
-    const hit = currentProject(ctx.projectId);
-    if (!hit) throw new Error("当前没有可操作的导演台项目");
+    if (!ctx.projectId) throw new Error("批次确认目标未冻结，未执行生成；请在确认前绑定原项目");
+    const hit = currentProject(ctx.projectId, true, ctx.boardId);
+    if (!hit) throw new Error("目标导演台项目失效或存在多个候选，请先明确项目再执行");
     const segs = allSegments(hit.proj);
     let selectedIds: string[] | undefined;
     if (args.op === "selected") {

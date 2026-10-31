@@ -11,7 +11,7 @@
     "tauri": "tauri",
     "models:prepare": "node scripts/prepare-release-models.mjs",
     "models:verify": "node scripts/prepare-release-models.mjs --verify-only",
-    "app:dist": "pnpm models:prepare && tauri build && node scripts/collect-app.mjs",
+    "app:dist": "node scripts/build-app-dist.mjs",
     "lint": "eslint src"
   },
   "dependencies": {
@@ -29,6 +29,8 @@
     "ag-psd": "31.0.2",
     "jszip": "^3.10.1",
     "nanoid": "^6.0.0",
+    "opencc-js": "1.4.2",
+    "pdf-lib": "1.17.1",
     "pdfjs-dist": "^6.2.108",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",

@@ -1,3 +1,4 @@
+@import "./cursors.css";
 /* 基础样式 / 重置 */
 * {
   margin: 0;
@@ -747,6 +748,14 @@ button {
   color: var(--text-2);
   padding: 6px 8px 6px;
 }
+.pop-layer.cf-model-layer { width: min(440px, calc(100vw - 24px)); max-height: min(68vh, 580px); }
+.cf-model-head { display: grid; gap: 6px; padding: 6px 8px; font-size: var(--fs-sm); font-weight: 700; color: var(--text-2); }
+.cf-model-search { display: flex; align-items: center; gap: 6px; padding: 0 9px; border: 1px solid var(--panel-border); border-radius: 9px; background: var(--input-bg); }
+.cf-model-search input { width: 100%; min-width: 0; height: 32px; border: 0; outline: 0; background: transparent; color: var(--text-1); font: inherit; }
+.cf-model-breadcrumb { padding: 5px 8px; color: var(--text-3); font-size: var(--fs-xs); overflow-wrap: anywhere; }
+.cf-model-breadcrumb button { border: 0; padding: 0; background: none; color: var(--accent); cursor: pointer; font: inherit; }
+.cf-model-layer .pop-list { min-height: 44px; overflow-y: auto; }
+.cf-model-empty { padding: 12px; color: var(--text-3); font-size: var(--fs-sm); }
 
 /* 提示词 AI 工具弹层（PromptAiTools：优化/扩写/反推/自定义指令） */
 .pop-layer.pa-pop {
@@ -814,29 +823,44 @@ button {
 
 /* 提示词「工具」合并弹窗（AI 工具网格 + 历史列表） */
 .pop-layer.pt-pop {
-  width: 300px;
+  width: 352px;
   max-width: calc(100vw - 40px);
-  gap: 6px;
+  gap: 8px;
+  overflow-x: hidden;
+  max-height: min(620px, calc(100dvh - 24px));
+  overflow-y: auto;
 }
 .pt-ops {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
 }
 .pt-op {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 4px;
-  min-height: 30px;
+  min-height: 32px;
+  min-width: 0;
   padding: 4px 6px;
-  border-radius: var(--r-md);
+  border: 1px solid var(--input-border);
+  border-radius: var(--r-sm);
   background: var(--input-bg);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text-2);
   transition: background var(--t-fast), color var(--t-fast);
 }
+.pt-section-title { display: flex; align-items: center; gap: 6px; }
+.pt-section-title > span, .pt-section-note { font-size: 11.5px; font-weight: 400; color: var(--text-3); }
+.pt-section-title > span { margin-left: auto; }
+.pt-skills { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; max-height: 180px; overflow-y: auto; flex-shrink: 0; }
+.pt-skill-card { display: grid; align-content: start; gap: 4px; min-width: 0; padding: 9px; text-align: left; border: 1px solid var(--input-border); border-radius: var(--r-sm); background: var(--input-bg); }
+.pt-skill-card b { font-size: 12px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pt-skill-card > span { color: var(--text-3); font-size: 11.5px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.pt-skill-card:hover:not(:disabled) { background: var(--hover); border-color: var(--accent); }
+.pt-skill-card:disabled { opacity: .45; cursor: default; }
+.pt-pop .pop-trigger { min-height: 30px; font-size: 12px; }
 .pt-op:hover:not(:disabled) {
   background: var(--hover);
   color: var(--text-1);
@@ -850,6 +874,7 @@ button {
   align-items: center;
   gap: 5px;
   padding-bottom: 0;
+  flex-wrap: wrap;
 }
 .pt-hist-title .icon-btn {
   margin-left: auto;
@@ -898,7 +923,7 @@ button {
   line-height: 1.4;
 }
 .pt-hist-item .star.on {
-  color: #f5a623;
+  color: var(--accent);
 }
 .pop-list {
   display: flex;

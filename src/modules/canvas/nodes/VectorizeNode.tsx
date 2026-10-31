@@ -9,12 +9,10 @@ import { memo } from "react";
 import type { NodeProps } from "@xyflow/react";
 import { NodeShell, PortIn } from "../NodeShell";
 import { IcImage, IcLoading, IcVector } from "../../../ui/icons";
-import { useUi } from "../../../core/stores/uiStore";
 import type { VectorizeData } from "../../../core/types";
 
 export const VectorizeNode = memo(function VectorizeNode({ id, data, selected }: NodeProps) {
   const d = data as VectorizeData;
-  const setLightbox = useUi((s) => s.setLightbox);
   const running = d.status === "running";
   const previewSrc = d.svg ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(d.svg)}` : undefined;
 
@@ -42,7 +40,7 @@ export const VectorizeNode = memo(function VectorizeNode({ id, data, selected }:
         ) : previewSrc ? (
           <div className="media-main">
             {/* SVG 刻意例外不用 Thumb：位图缩略管线会把 SVG 栅格化，全项目唯一 <img> 直塞 */}
-            <img className="img-main vec-preview" src={previewSrc} alt="" title="点击预览" onClick={() => d.result && setLightbox(d.result)} />
+            <img className="img-main vec-preview" src={previewSrc} alt="" title="在顶部工具栏预览" />
             {d.report ? (
               <div className="enh-report" title={d.reportDetail}>
                 {d.report}

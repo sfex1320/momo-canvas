@@ -1,0 +1,1149 @@
+[
+  {
+    "model": "MiniMax-M3",
+    "ok": true,
+    "errors": [],
+    "layers": [
+      {
+        "id": "text_block",
+        "name": "海报文案",
+        "role": "text",
+        "description": "All confirmed OCR text lines in original order, rendered at the exact pixel positions provided. Includes title 香遇秋光 (top-left), 限定香氛礼盒 (top-right), the three fragrance notes 前调·柑橘 / 中调·玫瑰 / 后调·雪松 (left middle column), and spec 50mL/￥299 (below notes). No other layer contains any text.",
+        "box": [
+          0.0573,
+          0.0698,
+          0.8809,
+          0.187
+        ],
+        "text": "香遇秋光\n限定香氛礼盒\n前调·柑橘\n中调·玫瑰\n后调·雪松\n50mL/￥299",
+        "positivePoints": [
+          [
+            0.082,
+            0.099
+          ],
+          [
+            0.082,
+            0.156
+          ],
+          [
+            0.082,
+            0.185
+          ],
+          [
+            0.082,
+            0.214
+          ],
+          [
+            0.082,
+            0.248
+          ],
+          [
+            0.205,
+            0.172
+          ],
+          [
+            0.078,
+            0.135
+          ],
+          [
+            0.078,
+            0.235
+          ]
+        ],
+        "negativePoints": [
+          [
+            0.45,
+            0.1
+          ],
+          [
+            0.55,
+            0.18
+          ],
+          [
+            0.42,
+            0.15
+          ],
+          [
+            0.5,
+            0.22
+          ],
+          [
+            0.46,
+            0.27
+          ],
+          [
+            0.35,
+            0.2
+          ]
+        ],
+        "transparentMaterial": false
+      },
+      {
+        "id": "perfume_bottle",
+        "name": "香水瓶",
+        "role": "subject",
+        "description": "Faceted transparent glass bottle with golden-yellow liquid, centered in the image. Includes the diamond-cut crystal cap and the gold spray nozzle. The bottle displays a brand mark on its shoulder (product surface marking, retained as part of the bottle). All product-fixed attachments (see attachments) belong here. Excludes the burgundy satin bow (separate layer), the circular light halo behind the cap (decoration), the eucalyptus branch (decoration), the pink rose (decoration), the gold cap lid lying on the table (decoration), and the contact shadow on the table (decoration).",
+        "box": [
+          0.357,
+          0.193,
+          0.354,
+          0.595
+        ],
+        "attachments": [
+          "水晶钻石瓶盖",
+          "金色喷头",
+          "瓶身肩部品牌标识"
+        ],
+        "positivePoints": [
+          [
+            0.534,
+            0.218
+          ],
+          [
+            0.534,
+            0.328
+          ],
+          [
+            0.534,
+            0.464
+          ],
+          [
+            0.534,
+            0.625
+          ],
+          [
+            0.534,
+            0.718
+          ],
+          [
+            0.42,
+            0.625
+          ],
+          [
+            0.65,
+            0.625
+          ],
+          [
+            0.47,
+            0.218
+          ],
+          [
+            0.6,
+            0.218
+          ],
+          [
+            0.5,
+            0.205
+          ],
+          [
+            0.5,
+            0.345
+          ],
+          [
+            0.5,
+            0.55
+          ]
+        ],
+        "negativePoints": [
+          [
+            0.2,
+            0.1
+          ],
+          [
+            0.8,
+            0.05
+          ],
+          [
+            0.88,
+            0.3
+          ],
+          [
+            0.88,
+            0.65
+          ],
+          [
+            0.12,
+            0.55
+          ],
+          [
+            0.22,
+            0.2
+          ],
+          [
+            0.78,
+            0.85
+          ],
+          [
+            0.22,
+            0.85
+          ]
+        ],
+        "transparentMaterial": true
+      },
+      {
+        "id": "halo_glow",
+        "name": "光圈光晕",
+        "role": "decoration",
+        "description": "Soft circular luminous halo positioned behind the bottle's cap and shoulder area. A radial warm-white glow ring with soft feathered edges. Effect type: glow. This is an external halo produced by and visually attached to the perfume bottle subject, so productId links movement.",
+        "box": [
+          0.305,
+          0.165,
+          0.385,
+          0.385
+        ],
+        "effect": "glow",
+        "productId": "perfume_bottle",
+        "positivePoints": [],
+        "negativePoints": [],
+        "transparentMaterial": false
+      },
+      {
+        "id": "ribbon_bow",
+        "name": "酒红蝴蝶结丝带",
+        "role": "decoration",
+        "description": "Burgundy satin bow with two loops and two descending tails, tied around the neck of the perfume bottle. Includes the satin ribbon on the bottle's neck. Not baked into the bottle layer. productId links default movement to the bottle subject.",
+        "box": [
+          0.296,
+          0.348,
+          0.452,
+          0.305
+        ],
+        "productId": "perfume_bottle",
+        "positivePoints": [
+          [
+            0.52,
+            0.405
+          ],
+          [
+            0.52,
+            0.5
+          ],
+          [
+            0.43,
+            0.455
+          ],
+          [
+            0.61,
+            0.455
+          ],
+          [
+            0.38,
+            0.46
+          ],
+          [
+            0.66,
+            0.46
+          ],
+          [
+            0.52,
+            0.47
+          ],
+          [
+            0.465,
+            0.605
+          ],
+          [
+            0.575,
+            0.605
+          ]
+        ],
+        "negativePoints": [
+          [
+            0.22,
+            0.2
+          ],
+          [
+            0.8,
+            0.05
+          ],
+          [
+            0.9,
+            0.8
+          ],
+          [
+            0.1,
+            0.85
+          ],
+          [
+            0.534,
+            0.22
+          ],
+          [
+            0.52,
+            0.7
+          ]
+        ],
+        "transparentMaterial": false
+      },
+      {
+        "id": "eucalyptus_branch",
+        "name": "尤加利叶枝",
+        "role": "decoration",
+        "description": "A single eucalyptus sprig with round silver-green leaves on a thin brown stem, positioned to the left of the bottle and overlapping slightly in front of the bottle's left shoulder. The leaves in front of the bottle are kept with this layer, while leaves behind the bottle (none visible) would remain here if present. Independent decoration, not baked into the bottle.",
+        "box": [
+          0.034,
+          0.358,
+          0.348,
+          0.512
+        ],
+        "positivePoints": [
+          [
+            0.155,
+            0.385
+          ],
+          [
+            0.13,
+            0.475
+          ],
+          [
+            0.115,
+            0.555
+          ],
+          [
+            0.185,
+            0.64
+          ],
+          [
+            0.23,
+            0.72
+          ],
+          [
+            0.26,
+            0.795
+          ],
+          [
+            0.18,
+            0.5
+          ],
+          [
+            0.205,
+            0.605
+          ],
+          [
+            0.275,
+            0.68
+          ],
+          [
+            0.195,
+            0.76
+          ]
+        ],
+        "negativePoints": [
+          [
+            0.5,
+            0.1
+          ],
+          [
+            0.88,
+            0.05
+          ],
+          [
+            0.9,
+            0.85
+          ],
+          [
+            0.5,
+            0.95
+          ],
+          [
+            0.02,
+            0.05
+          ]
+        ],
+        "transparentMaterial": false
+      },
+      {
+        "id": "rose_flower",
+        "name": "粉玫瑰花",
+        "role": "decoration",
+        "description": "Single fully bloomed pale pink rose located at the bottom-right of the composition, in front of the bottle's lower-right base. Includes its few visible green sepals/calyx on the right edge. Independent decoration, not baked into the bottle.",
+        "box": [
+          0.52,
+          0.6,
+          0.42,
+          0.32
+        ],
+        "positivePoints": [
+          [
+            0.7,
+            0.665
+          ],
+          [
+            0.7,
+            0.76
+          ],
+          [
+            0.66,
+            0.855
+          ],
+          [
+            0.78,
+            0.815
+          ],
+          [
+            0.84,
+            0.76
+          ],
+          [
+            0.82,
+            0.68
+          ],
+          [
+            0.73,
+            0.625
+          ],
+          [
+            0.64,
+            0.72
+          ]
+        ],
+        "negativePoints": [
+          [
+            0.1,
+            0.05
+          ],
+          [
+            0.9,
+            0.05
+          ],
+          [
+            0.1,
+            0.55
+          ],
+          [
+            0.5,
+            0.55
+          ],
+          [
+            0.055,
+            0.9
+          ],
+          [
+            0.945,
+            0.95
+          ]
+        ],
+        "transparentMaterial": false
+      },
+      {
+        "id": "gold_cap_lid",
+        "name": "金色瓶盖",
+        "role": "decoration",
+        "description": "Small cylindrical gold cap (the bottle's protective outer cap) lying on its side on the table surface to the lower-left of the bottle. Independent decoration, not baked into the bottle layer (no productId, as it sits apart and is not visually attached to the bottle subject in the image).",
+        "box": [
+          0.085,
+          0.815,
+          0.19,
+          0.08
+        ],
+        "positivePoints": [
+          [
+            0.18,
+            0.835
+          ],
+          [
+            0.18,
+            0.875
+          ],
+          [
+            0.115,
+            0.855
+          ],
+          [
+            0.245,
+            0.855
+          ],
+          [
+            0.2,
+            0.825
+          ],
+          [
+            0.2,
+            0.885
+          ]
+        ],
+        "negativePoints": [
+          [
+            0.5,
+            0.1
+          ],
+          [
+            0.9,
+            0.05
+          ],
+          [
+            0.9,
+            0.7
+          ],
+          [
+            0.5,
+            0.55
+          ],
+          [
+            0.02,
+            0.05
+          ]
+        ],
+        "transparentMaterial": false
+      },
+      {
+        "id": "contact_shadow",
+        "name": "瓶体接触阴影",
+        "role": "decoration",
+        "description": "Soft ambient contact shadow on the table surface beneath and around the bottle base, gold cap, and rose. Effect type: shadow. productId links default movement to the perfume bottle subject. Must not be duplicated in background.",
+        "box": [
+          0.08,
+          0.78,
+          0.87,
+          0.13
+        ],
+        "effect": "shadow",
+        "productId": "perfume_bottle",
+        "positivePoints": [],
+        "negativePoints": [],
+        "transparentMaterial": false
+      },
+      {
+        "id": "background",
+        "name": "纯色背景",
+        "role": "background",
+        "description": "Uniform off-white / pale warm-gray seamless backdrop with subtle gradient lighting. Background only and must be cleared of all foreground entities: the perfume bottle, bow, halo, eucalyptus branch, rose, gold cap, contact shadow, and all poster text must be removed. Where the bottle and rose currently occlude the backdrop, the surface is inferred and inpainted with consistent tone (no claim of recovering an original source file).",
+        "box": [
+          0,
+          0,
+          1,
+          1
+        ],
+        "positivePoints": [],
+        "negativePoints": [
+          [
+            0.534,
+            0.218
+          ],
+          [
+            0.534,
+            0.464
+          ],
+          [
+            0.534,
+            0.625
+          ],
+          [
+            0.534,
+            0.718
+          ],
+          [
+            0.18,
+            0.855
+          ],
+          [
+            0.7,
+            0.76
+          ],
+          [
+            0.155,
+            0.475
+          ],
+          [
+            0.52,
+            0.405
+          ],
+          [
+            0.5,
+            0.345
+          ],
+          [
+            0.082,
+            0.099
+          ],
+          [
+            0.205,
+            0.172
+          ]
+        ],
+        "transparentMaterial": false
+      }
+    ]
+  },
+  {
+    "model": "k3",
+    "ok": true,
+    "errors": [],
+    "layers": [
+      {
+        "id": "text_all",
+        "name": "全部文案",
+        "role": "text",
+        "description": "All poster text only: the title '香遇秋光', the top-right line '限定香氛礼盒', and the left info lines '前调·柑橘', '中调·玫瑰', '后调·雪松', '50mL/￥299', each rendered at its confirmed position. Exclude the perfume bottle, ribbon, eucalyptus branch, rose, gold cap, halo ring, shadows and the background wall and table.",
+        "box": [
+          0.057291666666666664,
+          0.06982421875,
+          0.880859375,
+          0.18701171875
+        ],
+        "text": "香遇秋光\n限定香氛礼盒\n前调·柑橘\n中调·玫瑰\n后调·雪松\n50mL/￥299",
+        "positivePoints": [
+          [
+            0.085,
+            0.095
+          ],
+          [
+            0.16,
+            0.098
+          ],
+          [
+            0.24,
+            0.098
+          ],
+          [
+            0.31,
+            0.098
+          ],
+          [
+            0.71,
+            0.106
+          ],
+          [
+            0.8,
+            0.106
+          ],
+          [
+            0.9,
+            0.106
+          ],
+          [
+            0.09,
+            0.155
+          ],
+          [
+            0.16,
+            0.155
+          ],
+          [
+            0.09,
+            0.185
+          ],
+          [
+            0.16,
+            0.185
+          ],
+          [
+            0.09,
+            0.214
+          ],
+          [
+            0.16,
+            0.214
+          ],
+          [
+            0.09,
+            0.247
+          ],
+          [
+            0.19,
+            0.247
+          ]
+        ],
+        "negativePoints": [
+          [
+            0.5,
+            0.1
+          ],
+          [
+            0.5,
+            0.5
+          ],
+          [
+            0.5,
+            0.7
+          ],
+          [
+            0.72,
+            0.77
+          ],
+          [
+            0.2,
+            0.55
+          ],
+          [
+            0.2,
+            0.85
+          ],
+          [
+            0.85,
+            0.5
+          ],
+          [
+            0.5,
+            0.3
+          ]
+        ],
+        "transparentMaterial": false
+      },
+      {
+        "id": "perfume_bottle",
+        "name": "香水瓶主体",
+        "role": "subject",
+        "attachments": [
+          "透明玻璃瓶盖",
+          "银色金属喷头",
+          "酒红色缎带蝴蝶结与飘带"
+        ],
+        "description": "The glass perfume bottle as one whole subject, including its transparent faceted glass cap, the silver metal spray pump, the pale yellow liquid inside, and the burgundy satin ribbon with bow and hanging tails fixed around the bottle neck (fixed attachment, kept with the subject). Exclude the eucalyptus branch on the left, the pink rose at bottom right, the small gold cap at bottom left, the glowing halo ring behind the cap, the bottle's shadow and reflection on the table, all text and the background.",
+        "box": [
+          0.284,
+          0.222,
+          0.414,
+          0.652
+        ],
+        "positivePoints": [
+          [
+            0.5,
+            0.26
+          ],
+          [
+            0.42,
+            0.3
+          ],
+          [
+            0.58,
+            0.3
+          ],
+          [
+            0.5,
+            0.33
+          ],
+          [
+            0.5,
+            0.4
+          ],
+          [
+            0.4,
+            0.44
+          ],
+          [
+            0.62,
+            0.44
+          ],
+          [
+            0.37,
+            0.55
+          ],
+          [
+            0.6,
+            0.56
+          ],
+          [
+            0.45,
+            0.65
+          ],
+          [
+            0.58,
+            0.7
+          ],
+          [
+            0.5,
+            0.83
+          ]
+        ],
+        "negativePoints": [
+          [
+            0.3,
+            0.25
+          ],
+          [
+            0.7,
+            0.25
+          ],
+          [
+            0.25,
+            0.5
+          ],
+          [
+            0.75,
+            0.5
+          ],
+          [
+            0.2,
+            0.7
+          ],
+          [
+            0.78,
+            0.75
+          ],
+          [
+            0.3,
+            0.9
+          ],
+          [
+            0.7,
+            0.9
+          ]
+        ],
+        "transparentMaterial": true
+      },
+      {
+        "id": "eucalyptus_branch",
+        "name": "尤加利枝叶",
+        "role": "decoration",
+        "description": "The whole eucalyptus branch on the left side only: the thin stem and all grey-green oval leaves from the top sprig down to the leaves near the bottle base. It is an independent decoration, not attached to the product. Exclude the perfume bottle, ribbon, rose, gold cap, halo, shadows, text and background; where leaves overlap the bottle, keep only the leaf pixels in front.",
+        "box": [
+          0.097,
+          0.325,
+          0.297,
+          0.47
+        ],
+        "positivePoints": [
+          [
+            0.155,
+            0.345
+          ],
+          [
+            0.135,
+            0.365
+          ],
+          [
+            0.14,
+            0.42
+          ],
+          [
+            0.215,
+            0.405
+          ],
+          [
+            0.14,
+            0.455
+          ],
+          [
+            0.225,
+            0.45
+          ],
+          [
+            0.155,
+            0.505
+          ],
+          [
+            0.26,
+            0.53
+          ],
+          [
+            0.195,
+            0.585
+          ],
+          [
+            0.235,
+            0.625
+          ],
+          [
+            0.27,
+            0.7
+          ],
+          [
+            0.36,
+            0.67
+          ]
+        ],
+        "negativePoints": [
+          [
+            0.5,
+            0.5
+          ],
+          [
+            0.5,
+            0.7
+          ],
+          [
+            0.72,
+            0.77
+          ],
+          [
+            0.2,
+            0.85
+          ],
+          [
+            0.1,
+            0.6
+          ],
+          [
+            0.35,
+            0.4
+          ],
+          [
+            0.85,
+            0.5
+          ],
+          [
+            0.5,
+            0.3
+          ]
+        ],
+        "transparentMaterial": false
+      },
+      {
+        "id": "pink_rose",
+        "name": "粉色玫瑰花",
+        "role": "decoration",
+        "description": "The single pink rose flower at the bottom right only, including all layered petals and the small green stem tip at its lower right. Independent foreground decoration, not part of the product. Exclude the perfume bottle, eucalyptus, gold cap, halo, the rose's own soft shadow on the table, text and background.",
+        "box": [
+          0.545,
+          0.638,
+          0.4,
+          0.265
+        ],
+        "positivePoints": [
+          [
+            0.72,
+            0.68
+          ],
+          [
+            0.62,
+            0.73
+          ],
+          [
+            0.85,
+            0.72
+          ],
+          [
+            0.66,
+            0.79
+          ],
+          [
+            0.79,
+            0.77
+          ],
+          [
+            0.72,
+            0.765
+          ],
+          [
+            0.7,
+            0.85
+          ],
+          [
+            0.82,
+            0.85
+          ],
+          [
+            0.6,
+            0.84
+          ],
+          [
+            0.9,
+            0.8
+          ]
+        ],
+        "negativePoints": [
+          [
+            0.5,
+            0.6
+          ],
+          [
+            0.45,
+            0.75
+          ],
+          [
+            0.3,
+            0.7
+          ],
+          [
+            0.2,
+            0.85
+          ],
+          [
+            0.5,
+            0.95
+          ],
+          [
+            0.95,
+            0.95
+          ],
+          [
+            0.85,
+            0.5
+          ],
+          [
+            0.6,
+            0.5
+          ]
+        ],
+        "transparentMaterial": false
+      },
+      {
+        "id": "gold_cap",
+        "name": "金色小圆盖",
+        "role": "decoration",
+        "description": "The small round gold metal cap standing on the table at the bottom left only, including its brushed gold side and top surface. Independent object, not attached to the bottle. Exclude the bottle, eucalyptus, rose, halo, the cap's own contact shadow and reflection on the table, text and background.",
+        "box": [
+          0.122,
+          0.808,
+          0.165,
+          0.078
+        ],
+        "positivePoints": [
+          [
+            0.16,
+            0.825
+          ],
+          [
+            0.205,
+            0.822
+          ],
+          [
+            0.25,
+            0.825
+          ],
+          [
+            0.145,
+            0.85
+          ],
+          [
+            0.205,
+            0.855
+          ],
+          [
+            0.265,
+            0.85
+          ],
+          [
+            0.16,
+            0.87
+          ],
+          [
+            0.24,
+            0.87
+          ]
+        ],
+        "negativePoints": [
+          [
+            0.35,
+            0.83
+          ],
+          [
+            0.5,
+            0.8
+          ],
+          [
+            0.1,
+            0.9
+          ],
+          [
+            0.3,
+            0.92
+          ],
+          [
+            0.5,
+            0.6
+          ],
+          [
+            0.72,
+            0.77
+          ],
+          [
+            0.1,
+            0.7
+          ],
+          [
+            0.85,
+            0.85
+          ]
+        ],
+        "transparentMaterial": false
+      },
+      {
+        "id": "halo_ring",
+        "name": "瓶盖光环",
+        "role": "decoration",
+        "effect": "glow",
+        "productId": "perfume_bottle",
+        "description": "Only the soft glowing circular halo ring behind the bottle cap, with smooth semi-transparent edges, linked to the perfume bottle subject. Exclude the bottle and cap themselves, ribbon, eucalyptus, rose, gold cap, text and background; the background must be cleaned of this glow to avoid double compositing.",
+        "box": [
+          0.283,
+          0.158,
+          0.391,
+          0.252
+        ]
+      },
+      {
+        "id": "background",
+        "name": "背景",
+        "role": "background",
+        "description": "The full-canvas light grey wall and white glossy table surface only. Remove all foreground objects and effects: the perfume bottle with ribbon, eucalyptus branch, pink rose, gold cap, the halo glow ring, all text, and the soft shadows and reflections cast on the table; inpaint the occluded wall and table areas with clean, consistent light tones. Uncovered this round due to the 6-layer limit: the soft contact shadows and reflections of the bottle, rose and gold cap on the table still need to be separated into independent shadow/reflection decoration layers in a follow-up pass; they are not fully completed here.",
+        "box": [
+          0,
+          0,
+          1,
+          1
+        ],
+        "positivePoints": [
+          [
+            0.5,
+            0.05
+          ],
+          [
+            0.9,
+            0.3
+          ],
+          [
+            0.05,
+            0.5
+          ],
+          [
+            0.9,
+            0.6
+          ],
+          [
+            0.1,
+            0.95
+          ],
+          [
+            0.5,
+            0.95
+          ],
+          [
+            0.9,
+            0.95
+          ],
+          [
+            0.05,
+            0.8
+          ]
+        ],
+        "negativePoints": [
+          [
+            0.5,
+            0.5
+          ],
+          [
+            0.5,
+            0.3
+          ],
+          [
+            0.72,
+            0.77
+          ],
+          [
+            0.2,
+            0.5
+          ],
+          [
+            0.2,
+            0.85
+          ],
+          [
+            0.2,
+            0.1
+          ],
+          [
+            0.8,
+            0.1
+          ],
+          [
+            0.48,
+            0.29
+          ]
+        ],
+        "transparentMaterial": false
+      }
+    ]
+  }
+]

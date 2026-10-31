@@ -11,7 +11,7 @@ import { useUsage } from "./stores/usageStore";
 import { pushError, toast } from "./stores/uiStore";
 import { budgetGate } from "./capability/budget";
 import { estimateCost } from "./pricing";
-import { generateImage } from "./services/imageGen";
+import { generateImage } from "./imageGeneration";
 import { chromaKey, cropByRect, loadImg } from "./maskCanvas";
 import { imageFamily, nearestAspect } from "./modelMeta";
 import { beginTask, endTask, isAbortError } from "./runControl";

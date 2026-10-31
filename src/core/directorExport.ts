@@ -305,48 +305,74 @@ function timelinePositionOf(project: DirectorProject, segId: string): number {
 
 /* ================ 音频 TTS 生成（方案 §23.5） ================ */
 
+const audioTrackFlights = new Set<string>();
+
 /** 为一条音频轨道生成 TTS 朗读 */
 export async function generateAudioTrack(
   projectId: string,
   trackId: string,
+  signal?: AbortSignal,
 ): Promise<void> {
+  signal?.throwIfAborted();
   const proj = useDirector.getState().getById(projectId);
   if (!proj) return;
   const track = (proj.audioTracks ?? []).find((t) => t.id === trackId);
   if (!track) return;
 
+  const key = JSON.stringify([projectId, trackId]);
+  if (audioTrackFlights.has(key)) throw new Error("本音轨正在生成，请等待本次结束");
+  const boardId = proj.boardId, nodeId = proj.nodeId, originalTrack = JSON.stringify(track);
+  const currentTarget = () => {
+    signal?.throwIfAborted();
+    const current = useDirector.getState().getById(projectId);
+    const targets = current?.audioTracks?.filter(t => t.id === trackId) ?? [];
+    if (!current || current.boardId !== boardId || current.nodeId !== nodeId || targets.length !== 1 || JSON.stringify(targets[0]) !== originalTrack) throw new Error("音轨正文、音色或项目归属已变化，未采用迟到结果");
+    if (track.segmentId && !current.scenes.some(s => s.segments.some(g => g.id === track.segmentId)) || track.sceneId && !current.scenes.some(s => s.id === track.sceneId)) throw new Error("音轨绑定的片段或场景已删除，未采用迟到结果");
+    return current;
+  };
+  audioTrackFlights.add(key);
   try {
+    currentTarget();
     const card = resolveModelCard("audio");
     const dataUrl = await generateAudio(card, {
       text: track.text,
       voice: track.voice,
+      signal,
     });
     if (!dataUrl) throw new Error("音频生成未返回结果");
+    currentTarget();
     const asset = await useAssets.getState().collect({
       src: dataUrl,
       kind: "audio",
       prompt: track.text,
       model: card.model,
+      boardId, nodeId,
+      director: { projectId, segmentId: track.segmentId, role: "generated" },
     });
     if (!asset) throw new Error("音频资产收录失败");
-    // 3.5 P2：绑定项目文件夹时镜像到 分段资产库/NN_标题/音频/
-    if (track.segmentId) {
-      const { mirrorProjectAsset } = await import("./studio/projectAssetRouter");
-      const segTitle = useDirector.getState().getById(projectId)?.scenes.flatMap((sc) => sc.segments).find((x) => x.id === track.segmentId)?.summary.slice(0, 20);
-      void mirrorProjectAsset({ projectId, segmentId: track.segmentId, category: "audio", assetId: asset.id, segTitle });
-    }
-    // 写回项目
-    const audioTracks = (proj.audioTracks ?? []).map((t) =>
+    // 每个 await 后核对原目标；只合并本轨，保留其他并发音轨与人工编辑。
+    const current = currentTarget();
+    const audioTracks = (current.audioTracks ?? []).map((t) =>
       t.id === trackId
         ? { ...t, assetId: asset.id, takes: [...(t.takes ?? []), { id: uid(6), assetId: asset.id }] }
         : t,
     );
     useDirector.getState().updateProject(projectId, { audioTracks });
+    // 3.5 P2：绑定项目文件夹时镜像到 分段资产库/NN_标题/音频/
+    if (track.segmentId) {
+      // 可选镜像失败不能将已经采用的音频报成生成失败，诱发重复模型调用。
+      const mirrorError = (e: unknown) => pushError("导演台 · 音频镜像", `音频已采用，项目文件镜像未完成：${e instanceof Error ? e.message : String(e)}`);
+      try {
+        const { mirrorProjectAsset } = await import("./studio/projectAssetRouter");
+        const segTitle = useDirector.getState().getById(projectId)?.scenes.flatMap((sc) => sc.segments).find((x) => x.id === track.segmentId)?.summary.slice(0, 20);
+        void mirrorProjectAsset({ projectId, segmentId: track.segmentId, category: "audio", assetId: asset.id, segTitle }).catch(mirrorError);
+      } catch (e) { mirrorError(e); }
+    }
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     pushError("导演台 · 音频生成", msg);
     throw e;
-  }
+  } finally { audioTrackFlights.delete(key); }
 }
 
 /** 新建一条音频轨道 */

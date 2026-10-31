@@ -1,10 +1,11 @@
+import { editableWorkflowCopy } from "../../core/comfySync/catalog";
 /**
  * ComfyUI 工作流模板管理器
  *  导入 API 格式 JSON（选文件 / 多选批量 / 直接拖入 / Ctrl+V 粘贴）→ 勾选要暴露的输入/参数
  *  → 指定输出节点 → 保存为模板；模板可单个/批量导出为模板包，再导入即恢复
  */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Modal, Field, Row, Switch } from "../../ui/kit";
+import { Modal, Field, Row } from "../../ui/kit";
 import { PopSelect } from "../../ui/PopSelect";
 import { useComfy, useComfyTemplates } from "../../core/stores/comfyStore";
 import { useComfySync } from "../../core/stores/comfySyncStore";
@@ -19,14 +20,16 @@ import {
   guessOutputNode,
   isApiWorkflow,
   listWorkflowInputs,
+  workflowOutputDependencies,
 } from "../../core/services/comfy";
 import { layoutWorkflow, zhInput, zhNode, WFG_H, WFG_W, connectedComponents } from "./wfGraph";
+import { comfyWidgetMeta } from "../../core/comfyWidgetMeta";
+import { ComfyWidgetControl } from "./ComfyParamField";
 import { errMsg, uid } from "../../core/utils";
-import { IcClose, IcDownload, IcEdit, IcFlow, IcLink, IcRefresh, IcTrash, IcUpload } from "../../ui/icons";
+import { IcClose, IcDownload, IcEdit, IcFlow, IcLink, IcPlus, IcRefresh, IcTrash, IcUpload } from "../../ui/icons";
 import {
   applyComfyLayout,
   autoExposeMap,
-  comfyEditFilename,
   importTemplateFilesAuto,
   isTripWatching,
   packTemplates,
@@ -49,6 +52,8 @@ type Draft = {
   disabledNodes: string[];
   /** 子工作流分支（手动编辑用；保存时直接写入模板） */
   variants?: ComfyVariant[];
+  /** 离线编辑保留已同步的控件定义，源工作流仍只读。 */
+  originalParams?: ComfyTemplate["params"];
 };
 
 function draftFromTemplate(t: ComfyTemplate): Draft {
@@ -62,11 +67,13 @@ function draftFromTemplate(t: ComfyTemplate): Draft {
     expose,
     disabledNodes: t.disabledNodes ?? [],
     variants: t.variants,
+    originalParams: t.params,
   };
 }
 
 /** 分支配色循环（语义色名，样式通过主题 token + color-mix 生成，不硬编码 rgba） */
 const VARIANT_COLORS: ComfyVariantColor[] = ["blue", "green", "orange", "purple", "cyan", "pink"];
+const VARIANT_COLOR_ZH: Record<ComfyVariantColor, string> = { blue: "蓝色", green: "绿色", orange: "橙色", purple: "紫色", cyan: "青色", pink: "粉色" };
 
 /**
  * 按连通分量自动生成子工作流分支：工作流里完全断开的处理链各自成为一个分支。
@@ -143,7 +150,7 @@ export function TemplateManager() {
   const open = useUi((s) => s.templateMgrOpen);
   const editId = useUi((s) => s.templateMgrEdit);
   const close = () => useUi.getState().setTemplateMgr(false);
-  const templates = useComfyTemplates();
+  const templates = useComfyTemplates().filter(t => !t.workflowId);
   const upsert = useComfy((s) => s.upsert);
   const remove = useComfy((s) => s.remove);
   const syncWorkflows = useComfySync((s) => s.workflows);
@@ -159,20 +166,12 @@ export function TemplateManager() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const toggleTrip = (t: ComfyTemplate) => {
-    if (tripIds.has(t.id)) {
-      stopTripWatch(t.id);
-      setTripIds((prev) => {
-        const n = new Set(prev);
-        n.delete(t.id);
-        return n;
-      });
-      toast(`已停止「${t.name}」的自动同步监听`, "info");
-      return;
-    }
     void startComfyRoundTrip(t).then(
-      () => {
+      ({ filename, autoOpen, resumed }) => {
         setTripIds((prev) => new Set(prev).add(t.id));
-        toast(`已推送到 ComfyUI 工作流库并打开浏览器：在 ComfyUI 左侧「工作流」列表点开 ${comfyEditFilename(t.name)} 开始编辑，Ctrl+S 保存后这里自动同步`, "ok");
+        toast(autoOpen
+          ? `${resumed ? "已保留并收回 ComfyUI 已保存的修改" : "已上传工作流"}：正在打开 ${filename}，Ctrl+S 后自动同步`
+          : `已打开 ComfyUI。同步桥未安装或版本较旧，请在左侧工作流列表点开 ${filename}；更新同步桥后可自动打开`, autoOpen ? "ok" : "info");
       },
       (e) => toast(`送出失败：${errMsg(e)}`, "err"),
     );
@@ -195,7 +194,7 @@ export function TemplateManager() {
   useEffect(() => {
     if (!open || !editId) return;
     const t = useComfy.getState().templates.find((x) => x.id === editId);
-    if (t) setDraft(draftFromTemplate(t));
+    if (t) setDraft(draftFromTemplate(t.workflowId ? editableWorkflowCopy(t, uid(8)) : t));
     useUi.setState({ templateMgrEdit: null });
   }, [open, editId]);
 
@@ -216,7 +215,7 @@ export function TemplateManager() {
     }
     const tpls = templatesFromJson(json);
     if (!tpls) throw new Error("内容既不是 API 格式工作流，也不是 momo 模板/模板包");
-    for (const t of tpls) upsert(t);
+    for (const t of tpls) upsert(t.workflowId ? editableWorkflowCopy(t, uid(8), t.name) : t);
     return { drafted: false, saved: tpls.length };
   };
 
@@ -285,14 +284,18 @@ export function TemplateManager() {
       toast("请给模板起个名字", "err");
       return;
     }
-    const params = paramsFromExpose(draft.workflow, draft.expose, objectInfo);
+    const params = paramsFromExpose(draft.workflow, draft.expose, objectInfo, draft.originalParams);
     // 分支优先级：draft 手动编辑过的 variants > 自动检测连通分量
     const variants = draft.variants?.length
-      ? draft.variants
+      ? draft.variants.map((variant) => {
+          const outputNodeIds = [...new Set(variant.outputNodeIds.filter(Boolean))];
+          const nodeIds = [...new Set([...variant.nodeIds, ...(variant.sharedNodeIds ?? []), ...workflowOutputDependencies(draft.workflow, outputNodeIds)])];
+          return { ...variant, nodeIds, outputNodeIds, params: params.filter((p) => nodeIds.includes(p.nodeId)) };
+        })
       : autoVariantsFromWorkflow(draft.workflow, params, draft.outputNodeId);
-    const tplId = draft.id;
-    // 保存不丢同步关联：draft 不带 workflowId，从现存模板找回（同步派生模板保存后仍是同步模板）
-    const existing = useComfy.getState().templates.find((t) => t.id === tplId);
+    // 防止旧编辑会话覆盖实时同步缓存：保存为独立新模板。
+    const existing = useComfy.getState().templates.find((t) => t.id === draft.id);
+    const tplId = existing?.workflowId ? uid(8) : draft.id;
     upsert({
       id: tplId,
       name: draft.name.trim(),
@@ -302,7 +305,6 @@ export function TemplateManager() {
       disabledNodes: draft.disabledNodes.length ? draft.disabledNodes : undefined,
       variants,
       createdAt: Date.now(),
-      ...(existing?.workflowId ? { workflowId: existing.workflowId } : {}),
     });
     const branchNote = variants && variants.length > 1 ? ` · ${variants.length} 个分支` : "";
     toast(`模板「${draft.name.trim()}」已保存（${params.length} 个参数${branchNote}）`, "ok");
@@ -420,18 +422,19 @@ export function TemplateManager() {
                   <>
                     <button
                       className={`icon-btn${tripIds.has(t.id) ? " on" : ""}`}
-                      title={
-                        tripIds.has(t.id)
-                          ? "停止自动同步监听（ComfyUI 里的文件保留）"
-                          : "一键 ComfyUI 编辑：模板写进工作流目录并自动打开 ComfyUI（左侧列表点开 MOMO_*.json），改完 Ctrl+S，这里自动同步回模板"
-                      }
+                      title="打开或继续在 ComfyUI 编辑：已有文件优先保留；同步桥已加载时自动打开原工作流，Ctrl+S 后自动收回"
                       onClick={() => toggleTrip(t)}
                     >
-                      {tripIds.has(t.id) ? <IcClose size={17} /> : <IcUpload size={17} />}
+                      <IcUpload size={17} />
                     </button>
+                    {tripIds.has(t.id) && <button className="icon-btn" title="停止监听 ComfyUI 保存（工作流文件仍保留）" onClick={() => {
+                      stopTripWatch(t.id);
+                      setTripIds((prev) => { const next = new Set(prev); next.delete(t.id); return next; });
+                      toast(`已停止「${t.name}」的自动同步监听`, "info");
+                    }}><IcClose size={17} /></button>}
                     <button
                       className="icon-btn"
-                      title="从 ComfyUI 收回：读取 ComfyUI 里保存过的 MOMO_<模板名>.json（前端格式自动转换），更新本模板（保留名称/分支，失效的暴露参数自动剔除）"
+                      title="从 ComfyUI 收回：优先读取 MOMO_<模板名>.json；找不到时可选择另存的工作流 JSON，更新本模板"
                       onClick={() =>
                         void syncFromComfyEditor(t).then(
                           (r) => {
@@ -520,8 +523,8 @@ function TemplateEditor({ draft, setDraft, objectInfo }: { draft: Draft; setDraf
 
   return (
     <>
-      <Row gap={12} style={{ marginBottom: 10 }}>
-        <div style={{ flex: 1 }}>
+      <div className="wfge-editor-head">
+        <div className="wfge-template-name">
           <Field label="模板名称">
             <input className="input" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
           </Field>
@@ -540,7 +543,7 @@ function TemplateEditor({ draft, setDraft, objectInfo }: { draft: Draft; setDraf
           {draft.disabledNodes.length ? <span className="wfge-chip off">已忽略 ×{draft.disabledNodes.length}</span> : null}
           <span className="wfge-chip">已暴露参数 ×{exposedCount}</span>
         </div>
-      </Row>
+      </div>
       <div className="wfge">
         <div
           className="wfge-graph"
@@ -614,6 +617,8 @@ function TemplateEditor({ draft, setDraft, objectInfo }: { draft: Draft; setDraf
                   ].join(" ")}
                   style={{ left: p.x, top: p.y, width: WFG_W, height: WFG_H }}
                   onClick={() => setSel(id)}
+                  data-node-id={id}
+                  aria-label={`节点 #${id}：${zhNode(n)}`}
                   title={`${n.class_type}${off.has(id) ? "（已忽略）" : ""}`}
                 >
                   <span className="wfge-nid">#{id}</span>
@@ -635,9 +640,6 @@ function TemplateEditor({ draft, setDraft, objectInfo }: { draft: Draft; setDraf
         <NodeDetail draft={draft} setDraft={setDraft} sel={sel} off={off} onToggleDisable={toggleDisable} objectInfo={objectInfo} />
       </div>
       <VariantPanel draft={draft} setDraft={setDraft} />
-      <p className="sec-desc" style={{ marginTop: 10 }}>
-        点击示意图中的节点查看/编辑：勾选参数会显示在画布节点上；「图」=图片入口（自动接收上游图片）、「文」=提示词入口（自动接收上游文本）、「出」=取图位置。
-      </p>
     </>
   );
 }
@@ -691,6 +693,15 @@ function VariantPanel({ draft, setDraft }: { draft: Draft; setDraft: (d: Draft) 
     updateVariant(vid, { nodeIds: has ? v.nodeIds.filter((x) => x !== nodeId) : [...v.nodeIds, nodeId] });
   };
 
+  const updateOutputs = (variant: ComfyVariant, index: number, outputId: string) => {
+    const outputs = [...variant.outputNodeIds];
+    if (outputId) outputs[index] = outputId;
+    else outputs.splice(index, 1);
+    const outputNodeIds = [...new Set(outputs)];
+    const nodeIds = [...new Set([...variant.nodeIds, ...(variant.sharedNodeIds ?? []), ...workflowOutputDependencies(wf, outputNodeIds.filter(Boolean))])];
+    updateVariant(variant.id, { outputNodeIds, nodeIds });
+  };
+
   return (
     <div className="wfge-variants">
       <div className="wfge-vars-head">
@@ -701,46 +712,45 @@ function VariantPanel({ draft, setDraft }: { draft: Draft; setDraft: (d: Draft) 
         ) : null}
       </div>
       <div className="sec-desc" style={{ marginBottom: 8, fontSize: 11.5 }}>
-        多分支工作流（如 SeedVR2 图像+视频放大）会在此显示。每个分支可命名、着色、指定输出，运行时只提交该分支的节点。
+        按分支设置输出，运行时自动包含所需上游节点。
         {!variants.length ? " 当前是单分支模板（整个工作流）。" : ""}
       </div>
       <div className="wfge-vars-list">
         {variants.map((v) => (
-          <div key={v.id} className={`wfge-var color-${v.color}`}>
+          <div key={v.id} className={`wfge-var color-${v.color}`} data-variant-id={v.id}>
             <div className="wfge-var-head">
               <span className={`wfge-var-dot dot-${v.color}`} />
               <input
                 className="input sm wfge-var-name nodrag"
+                aria-label="分支名称"
                 value={v.name}
                 onChange={(e) => updateVariant(v.id, { name: e.target.value })}
               />
-              <select
-                className="input sm wfge-var-color-pick nodrag"
+              <PopSelect
+                className="wfge-var-color-pick nodrag"
                 value={v.color}
-                onChange={(e) => updateVariant(v.id, { color: e.target.value as ComfyVariantColor })}
+                onChange={(color) => updateVariant(v.id, { color: color as ComfyVariantColor })}
                 title="分支颜色"
-              >
-                {VARIANT_COLORS.map((c) => (
-                  <option key={c} value={c}>{c}</option>
-                ))}
-              </select>
-              <button className="icon-btn danger" title="删除分支" onClick={() => removeVariant(v.id)}>✕</button>
+                triggerIcon
+                options={VARIANT_COLORS.map((color) => ({ value: color, label: VARIANT_COLOR_ZH[color], icon: <IcFlow size={14} /> }))}
+              />
+              <button className="icon-btn danger wfge-var-remove" title="删除分支" aria-label={`删除分支：${v.name}`} onClick={() => removeVariant(v.id)}>✕</button>
             </div>
             <div className="wfge-var-body">
               {/* 输出节点选择 */}
-              <label className="wfge-var-field">
-                <span className="sec-desc">输出节点</span>
-                <select
-                  className="input sm nodrag"
-                  value={v.outputNodeIds[0] ?? ""}
-                  onChange={(e) => updateVariant(v.id, { outputNodeIds: e.target.value ? [e.target.value] : [] })}
-                >
-                  <option value="">（未指定）</option>
-                  {allNodeIds.map((nid) => (
-                    <option key={nid} value={nid}>#{nid} {zhNode(wf[nid])}</option>
-                  ))}
-                </select>
-              </label>
+              {(v.outputNodeIds.length ? v.outputNodeIds : [""]).map((outputId, index) => <div className="wfge-var-field" key={index} data-output-index={index}>
+                <span className="sec-desc">{index ? `输出 ${index + 1}` : "输出节点"}</span>
+                <PopSelect
+                  className="nodrag"
+                  value={outputId}
+                  onChange={(id) => updateOutputs(v, index, id)}
+                  title="输出节点"
+                  triggerIcon
+                  options={[{ value: "", label: "未指定", icon: <IcFlow size={14} /> }, ...allNodeIds.filter((id) => id === outputId || !v.outputNodeIds.includes(id)).map((id) => ({ value: id, label: `#${id} ${zhNode(wf[id])}`, icon: <IcFlow size={14} /> })), ...(!wf[outputId] && outputId ? [{ value: outputId, label: `#${outputId}（节点已不存在）`, icon: <IcFlow size={14} /> }] : [])]}
+                />
+                {v.outputNodeIds.length > 1 ? <button className="icon-btn danger" title="移除此输出" aria-label={`移除输出 ${index + 1}`} onClick={() => updateOutputs(v, index, "")}><IcClose size={13} /></button> : null}
+              </div>)}
+              <button className="btn sm wfge-var-add-output" disabled={!v.outputNodeIds.length || v.outputNodeIds.includes("") || v.outputNodeIds.length >= allNodeIds.length} onClick={() => updateVariant(v.id, { outputNodeIds: [...v.outputNodeIds, ""] })}><IcPlus size={13} />添加输出</button>
               {/* 归属节点（多选 chip） */}
               <div className="wfge-var-nodes">
                 <span className="sec-desc">归属节点（{v.nodeIds.length}）</span>
@@ -752,6 +762,7 @@ function VariantPanel({ draft, setDraft }: { draft: Draft; setDraft: (d: Draft) 
                         key={nid}
                         className={`wfge-node-chip ${on ? "on" : ""}`}
                         title={`#${nid} ${zhNode(wf[nid])}`}
+                        aria-pressed={on}
                         onClick={() => toggleNodeInVariant(v.id, nid)}
                       >
                         #{nid}
@@ -833,7 +844,7 @@ function NodeDetail({
                 : typeof value === "number"
                   ? "number"
                   : "text";
-      expose[key] = { label: `${zhNode(node)} · ${zhInput(input)}`, kind };
+      expose[key] = { label: `${zhNode(node)} · ${zhInput(input, comfyWidgetMeta(objectInfo, node.class_type, input)?.displayName)}`, kind };
     }
     setDraft({ ...draft, expose });
   };
@@ -869,13 +880,26 @@ function NodeDetail({
           {disabled ? "已忽略（点击恢复）" : "忽略此节点"}
         </button>
       </Row>
+      {/lora.*loader/i.test(node.class_type) && ['lora_name', 'strength_model', 'strength_clip'].some(key => key in node.inputs) ? (
+        <div className="wfge-lora-shortcut">
+          <button className="btn sm" onClick={() => {
+            const expose = { ...draft.expose };
+            for (const input of ['lora_name', 'strength_model', 'strength_clip']) {
+              if (!(input in node.inputs) || expose[`${sel}.${input}`] || isConn(node.inputs[input])) continue;
+              expose[`${sel}.${input}`] = { label: `${zhNode(node)} · ${zhInput(input)}`, kind: input === 'lora_name' ? 'text' : 'number' };
+            }
+            setDraft({ ...draft, expose });
+          }}>暴露 LoRA 文件与强度</button>
+          <span className="sec-desc">勾选参数后还需保存模板；画布节点须选择这份模板。</span>
+        </div>
+      ) : null}
       {conns.length ? (
         <div className="wfge-conns">
           {conns.map(([input, v]) => {
             const srcNode = draft.workflow[v[0]];
             return (
               <div key={input} className="wfge-conn">
-                <span className="k">{zhInput(input)}</span>
+                <span className="k" title={input}>{zhInput(input, comfyWidgetMeta(objectInfo, node.class_type, input)?.displayName)}</span>
                 <span className="v">
                   ← #{v[0]} {srcNode ? zhNode(srcNode) : "（缺失）"}
                 </span>
@@ -889,17 +913,19 @@ function NodeDetail({
           {widgets.map(([input, value]) => {
             const key = `${sel}.${input}`;
             const ex = draft.expose[key];
+            const saved = draft.originalParams?.find((p) => p.key === key && p.classType === node.class_type);
+            const meta = comfyWidgetMeta(objectInfo, node.class_type, input) ?? saved ?? {};
+            const label = zhInput(input, meta.displayName);
             return (
               <div key={input} className={`wfge-widget${ex ? " on" : ""}`}>
                 <div className="wfge-wrow">
-                  <label className="wfge-check" title="勾选后显示在画布节点上，可被上游自动填充">
+                  <label className="wfge-check" title={[`输入键：${input}`, meta.tooltip, "勾选后显示在画布参数区"].filter(Boolean).join("\n")}>
                     <input type="checkbox" checked={!!ex} onChange={() => toggleExpose(input, value)} />
-                    <span className="k">{zhInput(input)}</span>
-                    {zhInput(input) !== input ? <span className="raw">{input}</span> : null}
+                    <span className="k">{label}</span>
                   </label>
                   {ex ? <span className="wfge-exposed">已暴露</span> : null}
-                  <WidgetValue value={value} options={comboOptionsFor(objectInfo, node.class_type, input)} onChange={(v) => setVal(input, v)} />
                 </div>
+                <ComfyWidgetControl value={value} input={input} label={label} meta={meta} kind={ex?.kind} onChange={(v) => setVal(input, v)} />
                 {ex ? (
                   <div className="wfge-wrow sub">
                     <input
@@ -914,12 +940,13 @@ function NodeDetail({
                     <PopSelect
                       style={{ width: 110, flex: "none" }}
                       value={ex.kind}
+                      triggerIcon
                       options={[
-                        { value: "text", label: "文本" },
-                        { value: "number", label: "数值" },
-                        { value: "seed", label: "种子" },
-                        { value: "image", label: "图片" },
-                        { value: "toggle", label: "开关" },
+                        { value: "text", label: meta.options?.length ? "下拉选项" : "文本", icon: <IcFlow size={14} /> },
+                        { value: "number", label: meta.widget === "slider" ? "滑块数值" : "数值", icon: <IcFlow size={14} /> },
+                        { value: "seed", label: "种子", icon: <IcFlow size={14} /> },
+                        { value: "image", label: "图片", icon: <IcFlow size={14} /> },
+                        { value: "toggle", label: "开关", icon: <IcFlow size={14} /> },
                       ]}
                       onChange={(v) =>
                         setDraft({
@@ -939,36 +966,4 @@ function NodeDetail({
       )}
     </div>
   );
-}
-
-/** 按值类型渲染默认值编辑控件（改的是模板里的默认值）；combo（有可选项）优先于值类型——数字枚举的 combo 也渲染下拉 */
-function WidgetValue({ value, onChange, options }: { value: unknown; onChange: (v: unknown) => void; options?: string[] }) {
-  if (options?.length) {
-    const s = String(value ?? "");
-    return (
-      <PopSelect
-        style={{ flex: 1, minWidth: 0 }}
-        title="下拉选项来自 ComfyUI 节点定义（object_info）"
-        value={options.includes(s) ? s : options[0]}
-        options={options.map((o) => ({ value: o, label: o }))}
-        onChange={(v) => onChange(v)}
-      />
-    );
-  }
-  if (typeof value === "boolean") return <Switch on={value} onChange={(b) => onChange(b)} />;
-  if (typeof value === "number") {
-    return (
-      <input
-        className="input num"
-        type="number"
-        value={value}
-        onChange={(e) => onChange(e.target.value === "" ? 0 : Number(e.target.value))}
-      />
-    );
-  }
-  const s = String(value ?? "");
-  if (s.length > 42 || s.includes("\n")) {
-    return <textarea className="textarea" rows={2} value={s} onChange={(e) => onChange(e.target.value)} />;
-  }
-  return <input className="input" type="text" value={s} onChange={(e) => onChange(e.target.value)} />;
 }

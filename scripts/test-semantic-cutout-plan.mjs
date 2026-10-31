@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
+const b=await build({entryPoints:['src/core/semanticCutoutPlan.ts'],bundle:true,platform:'node',format:'cjs',write:false});
+const mod={exports:{}};new Function('module','exports','require',b.outputFiles[0].text)(mod,mod.exports,require);
+const {parseCutoutPlan}=mod.exports;
+const region={id:'dog',name:'狗',box:[.1,.2,.8,.9],positivePoints:[[.4,.5]],negativePoints:[[.9,.1]]};
+const plan=parseCutoutPlan({regions:[region]});
+assert.deepEqual(plan.regions[0].polygon,[[.1,.2],[.8,.2],[.8,.9],[.1,.9]]);
+assert.equal(plan.regions[0].quad,undefined,'目标框不能被当作透视平面');
+assert.throws(()=>parseCutoutPlan({regions:[{...region,positivePoints:[[.95,.95]]}]}),/前景点/);
+assert.throws(()=>parseCutoutPlan({regions:[{...region,box:[10,20,800,900]}]}),/0..1/);
+assert.throws(()=>parseCutoutPlan({regions:[{...region,box:[.8,.2,.1,.9]}]}),/目标框/);
+assert.throws(()=>parseCutoutPlan({regions:[]}),/未找到/);
+assert.throws(()=>parseCutoutPlan({regions:[region,{...region,id:'two',box:null}]}),/目标框/,'不静默丢掉部分目标');
+console.log('通过：SAM 框点定位、前景点验证、拒绝越界和部分无效目标');

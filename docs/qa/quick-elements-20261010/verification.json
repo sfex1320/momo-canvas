@@ -1,0 +1,16 @@
+{
+  "date": "2026-10-10",
+  "workspace": "G:/Project/momo智能画布",
+  "quickElementRules": {"command": "node scripts/test-quick-elements.mjs", "checks": 15, "exitCode": 0},
+  "quickElementRuntime": {"command": "node scripts/test-quick-elements-runtime.mjs", "checks": 34, "exitCode": 0, "modelResponses": "隔离测试图与识图 SSE"},
+  "posterRegressions": {
+    "exitCode": 0,
+    "scripts": ["test-poster-pipeline.mjs", "test-poster-model-repair.mjs", "test-poster-repair-versions.mjs", "test-poster-isolation.mjs", "test-poster-initialization.mjs", "test-poster-original-split.mjs", "test-precision-manual.mjs", "test-poster-planner.mjs"]
+  },
+  "noAutoLaunch": {"command": "pwsh -NoProfile -File scripts/test-no-auto-launch.ps1", "checks": 4, "exitCode": 0},
+  "build": {"command": "pnpm build", "exitCode": 0, "output": "dist/", "log": "build.log", "warnings": ["已有模块混合静态与动态导入", "已有压缩块超过500kB提示"]},
+  "trackedDiffCheck": {"exitCode": 0},
+  "review": {"reproducedIssues": 3, "fixedAndIndependentlyRechecked": 3},
+  "completionState": {"momoProcessCount": 0, "dev1430ListenerCount": 0, "qa1493ListenerCount": 0, "appOpenedOrRestarted": false, "releasePackaged": false},
+  "notValidated": ["真实收费模型的拆解与重绘视觉质量", "原生桌面GUI全流程", "Photoshop回开"]
+}

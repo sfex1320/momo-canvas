@@ -1,3 +1,4 @@
+import { NumberInput } from "../../../ui/NumberInput";
 /**
  * AI MV 工位（导演台 3.0 · 方案 §6.6）
  *
@@ -488,11 +489,11 @@ function RegionInspector({ project, mv, region, onDone, busy }: { project: Direc
       <div className="st-row">
         <div className="st-field" style={{ flex: 1 }}>
           <label>起点（秒）</label>
-          <input className="st-input" type="number" step="0.5" value={region.startSec} onChange={(e) => patch({ startSec: Math.max(0, Number(e.target.value) || 0) })} />
+          <NumberInput className="st-input" type="number" step="0.5" value={region.startSec} onChange={(e) => patch({ startSec: Math.max(0, Number(e.target.value) || 0) })} />
         </div>
         <div className="st-field" style={{ flex: 1 }}>
           <label>终点（秒）</label>
-          <input className="st-input" type="number" step="0.5" value={region.endSec} onChange={(e) => patch({ endSec: Math.max(region.startSec + 2, Number(e.target.value) || region.startSec + 2) })} />
+          <NumberInput className="st-input" type="number" step="0.5" value={region.endSec} onChange={(e) => patch({ endSec: Math.max(region.startSec + 2, Number(e.target.value) || region.startSec + 2) })} />
         </div>
       </div>
       <div className="st-field">

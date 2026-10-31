@@ -2,9 +2,13 @@ import { create } from "zustand";
 import { uid } from "../utils";
 import { loadJSON, saveJSON } from "../persist";
 import type { AgentMsg, AgentStep, AgentStepKind } from "../types";
+import { AGENT_ASSISTANT_ROUTING_ERROR, AGENT_ASSISTANT_LOCAL_SCOPE_ERROR, agentAssistantPreferencesError, normalizeAgentAssistantPreferences, type AgentAssistantPreferences } from "../agentRuntime/preferences";
+import { createAgentConversationJournal } from "../agentRuntime/conversationJournal";
 
-/** 助手面板的模型/模式选择：持久化，重启后延续（对话内容不持久化） */
+/** 助手偏好与对话检查点分别落盘，不把正文混入模型配置。 */
 type AgentPrefs = {
+  /** 仅保存会话身份用于续接原任务，不保存聊天正文。 */
+  conversationId?: string;
   modelId?: string;
   imageModelId?: string;
   videoModelId?: string;
@@ -12,8 +16,11 @@ type AgentPrefs = {
   webSearch?: boolean;
   /** 思考模式（仅创作助手生效；Ollama / 本地 GGUF 等支持思考的模型） */
   thinkingOn?: boolean;
+  autonomousPrefs?: AgentAssistantPreferences;
+  autonomousPrefsError?: string;
 };
 const PREF_FILE = "agent-prefs.json";
+let initPrefsPromise: Promise<void> | undefined;
 
 /**
  * 选择器可能在很短时间内连续改三个角色。saveJSON 在 Tauri 下包含异步外置化与落盘，
@@ -22,21 +29,34 @@ const PREF_FILE = "agent-prefs.json";
 let prefsSaveChain: Promise<void> = Promise.resolve();
 
 /** 写回选择（模型/模式/联网开关/思考开关），对话内容不落盘 */
-function savePrefs(get: () => AgentState) {
-  const { modelId, imageModelId, videoModelId, mode, webSearch, thinkingOn } = get();
-  const snapshot = { modelId, imageModelId, videoModelId, mode, webSearch, thinkingOn } satisfies AgentPrefs;
-  prefsSaveChain = prefsSaveChain.then(
-    () => saveJSON(PREF_FILE, "v1", snapshot),
-    () => saveJSON(PREF_FILE, "v1", snapshot),
-  ).catch(() => {
+function savePrefs(get: () => AgentState, required = false): Promise<void> {
+  const { conversationId, modelId, imageModelId, videoModelId, mode, webSearch, thinkingOn, autonomousPrefs, autonomousPrefsError } = get();
+  const snapshot = { conversationId, modelId, imageModelId, videoModelId, mode, webSearch, thinkingOn, autonomousPrefs: normalizeAgentAssistantPreferences(autonomousPrefs), autonomousPrefsError } satisfies AgentPrefs;
+  const pending = prefsSaveChain.then(
+    () => saveJSON(PREF_FILE, "v1", snapshot, { throwOnError: required }),
+    () => saveJSON(PREF_FILE, "v1", snapshot, { throwOnError: required }),
+  );
+  prefsSaveChain = pending.catch(() => {
     /* 偏好保存失败不打断当前对话；下次选择会继续从新快照写入 */
   });
+  return required ? pending : prefsSaveChain;
+}
+
+/** 待确认原提案前保存会话身份；沿原偏好队列，写失败不能冒称可冷恢复。 */
+export async function saveAgentConversationIdentity(): Promise<void> {
+  const id = useAgent.getState().conversationId;
+  await flushAgentConversation();
+  await savePrefs(useAgent.getState, true);
+  if (useAgent.getState().conversationId !== id) throw Error("保存确认归属期间对话已变化");
 }
 
 type AgentState = {
   /** 当前对话的稳定身份；切换模型保持，清空时更换，与文件任务/图片会话隔离。 */
   conversationId: string;
   messages: AgentMsg[];
+  /** 本地会话加载/保存失败时保留原文件；下一次模型调用前必须核对。 */
+  conversationError?: string;
+  flushConversation: () => Promise<void>;
   draft: string;
   /** 待发送的参考图（dataURL） */
   attachments: string[];
@@ -54,6 +74,10 @@ type AgentState = {
   webSearch: boolean;
   /** 思考模式开关（仅创作助手生效；关闭时给支持思考的模型下发禁用思考指令） */
   thinkingOn: boolean;
+  /** 仅作为新目标的默认值；不回填或修改已有任务。 */
+  autonomousPrefs: AgentAssistantPreferences;
+  /** 显式失效策略的持久阻断；不得静默改用其他模型。 */
+  autonomousPrefsError?: string;
   /** 聊天上下文压缩：旧消息摘要（超出窗口的较早对话由模型自行压缩，保证多轮讨论不断片） */
   summary: string;
   /** 摘要已覆盖到的消息下标（不含）：压缩增量推进 */
@@ -74,6 +98,7 @@ type AgentState = {
   setMode: (m: "chat" | "agent" | "edit") => void;
   toggleWebSearch: () => void;
   toggleThinking: () => void;
+  setAutonomousPrefs: (value: AgentAssistantPreferences) => void;
   setSummary: (s: string, upto: number) => void;
   clear: () => void;
 
@@ -104,10 +129,12 @@ export const useAgent = create<AgentState>((set, get) => ({
   // 不支持的家族走内置搜索接口，未配置时自动降级直接回答。面板上可一键关闭
   webSearch: true,
   thinkingOn: true,
+  autonomousPrefs: normalizeAgentAssistantPreferences(undefined),
   summary: "",
   summaryUpto: 0,
   epoch: 0,
   resolver: null,
+  flushConversation: () => flushAgentConversation(),
 
   setDraft: (v) => set({ draft: v }),
   addAttachments: (imgs) => set((s) => ({ attachments: [...new Set([...s.attachments, ...imgs])].slice(0, 6), referenceMode: "auto" })),
@@ -125,10 +152,19 @@ export const useAgent = create<AgentState>((set, get) => ({
     savePrefs(get);
   },
 
-  initPrefs: async () => {
+  initPrefs: () => initPrefsPromise ??= (async () => {
+    const before = get(), revision = journal.revision();
     const p = await loadJSON<AgentPrefs>(PREF_FILE, "v1");
-    if (!p) return;
-    set({
+    const history = await journal.load();
+    if (!journal.current()) return;
+    if (journal.revision() !== revision || get().epoch !== before.epoch || get().conversationId !== before.conversationId || get().messages !== before.messages) {
+      journal.changed();
+      return;
+    }
+    hydratingJournal = true;
+    try { set({
+      ...(p ? {
+      conversationId: typeof p.conversationId === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(p.conversationId) ? p.conversationId : get().conversationId,
       modelId: p.modelId,
       imageModelId: p.imageModelId,
       videoModelId: p.videoModelId,
@@ -137,8 +173,14 @@ export const useAgent = create<AgentState>((set, get) => ({
       // 只有从未保存过偏好（undefined）才用默认 true；用户显式关过就是 false
       webSearch: p.webSearch ?? true,
       thinkingOn: p.thinkingOn ?? true,
-    });
-  },
+      autonomousPrefs: normalizeAgentAssistantPreferences(p.autonomousPrefs),
+      autonomousPrefsError: agentAssistantPreferencesError(p.autonomousPrefs) ?? (p.autonomousPrefsError === AGENT_ASSISTANT_LOCAL_SCOPE_ERROR ? AGENT_ASSISTANT_LOCAL_SCOPE_ERROR : p.autonomousPrefsError ? AGENT_ASSISTANT_ROUTING_ERROR : undefined),
+      } : {}),
+      ...(history ?? {}),
+      running: false,
+      resolver: null,
+    }); } finally { hydratingJournal = false; }
+  })(),
   setMode: (m) => {
     set({ mode: m });
     savePrefs(get);
@@ -151,8 +193,13 @@ export const useAgent = create<AgentState>((set, get) => ({
     set((s) => ({ thinkingOn: !s.thinkingOn }));
     savePrefs(get);
   },
+  setAutonomousPrefs: (value) => {
+    const error = agentAssistantPreferencesError(value);
+    set(error ? { autonomousPrefsError: error } : { autonomousPrefs: normalizeAgentAssistantPreferences(value), autonomousPrefsError: undefined });
+    savePrefs(get);
+  },
   setSummary: (summary, upto) => set({ summary, summaryUpto: upto }),
-  clear: () =>
+  clear: () => {
     set((s) => ({
       conversationId: uid(18),
       messages: [],
@@ -160,10 +207,13 @@ export const useAgent = create<AgentState>((set, get) => ({
       attachments: [],
       referenceMode: "auto",
       resolver: null,
+      running: false,
       summary: "",
       summaryUpto: 0,
       epoch: s.epoch + 1,
-    })),
+    }));
+    savePrefs(get);
+  },
 
   pushUser: (text, images) =>
     set((s) => ({
@@ -175,6 +225,8 @@ export const useAgent = create<AgentState>((set, get) => ({
     })),
 
   beginAssistant: (kind) => {
+    // 第一次委托前保留同一会话身份；重开应用后无需从名称或其他场景猜原run。
+    savePrefs(get);
     const id = uid();
     set((s) => ({
       messages: [
@@ -236,6 +288,14 @@ export const useAgent = create<AgentState>((set, get) => ({
     r?.(answer);
   },
 }));
+
+let hydratingJournal = false;
+const journal = createAgentConversationJournal(() => useAgent.getState(), conversationError => useAgent.setState({conversationError}));
+useAgent.subscribe((state, previous) => {
+  if (!hydratingJournal && (state.conversationId !== previous.conversationId || state.messages !== previous.messages || state.summary !== previous.summary || state.summaryUpto !== previous.summaryUpto || state.running !== previous.running)) journal.changed();
+});
+/** 模型调用前/本轮结束后等待真实落盘；失败不能当作空会话继续覆盖。 */
+export async function flushAgentConversation(): Promise<void> { await journal.flush(); }
 
 /** 设置卡片与助手顶栏共用的一键选择，模型/模式原子更新并只保存一次。 */
 export function selectCodexCreation() {

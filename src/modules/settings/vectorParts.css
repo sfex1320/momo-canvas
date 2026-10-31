@@ -1,0 +1,10 @@
+.vector-parts-card { scroll-margin: 24px; }
+.vector-parts-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.vector-parts-card .set-card-h { flex-wrap: wrap; }
+.vector-parts-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.vector-parts-actions > label { color: var(--text-2); font-size: var(--fs-sm); }
+.vector-parts-actions .pop-wrap { flex: 0 1 185px; min-width: 150px; }
+.vector-parts-progress { display: grid; gap: 7px; margin-top: 12px; color: var(--text-2); font-size: var(--fs-sm); }
+.vector-parts-progress progress { width: 100%; height: 6px; accent-color: var(--accent); }
+.vector-parts-confirm { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 12px; padding: 10px; border: 1px solid var(--border); border-radius: 8px; color: var(--text-2); font-size: var(--fs-sm); }
+.vector-parts-confirm > span { flex: 1 1 220px; }

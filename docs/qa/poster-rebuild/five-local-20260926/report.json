@@ -1,0 +1,691 @@
+[
+  {
+    "id": "21",
+    "name": "产品与叶子",
+    "original": {
+      "width": 1536,
+      "height": 2048,
+      "visibleFraction": 1.0,
+      "transparentFraction": 0.0,
+      "bbox": [
+        0,
+        0,
+        1536,
+        2048
+      ]
+    },
+    "layers": [
+      {
+        "id": "text",
+        "role": "text",
+        "name": "海报文字",
+        "split": {
+          "width": 880,
+          "height": 1168,
+          "visibleFraction": 0.0287,
+          "transparentFraction": 0.9873,
+          "bbox": [
+            237,
+            76,
+            641,
+            1024
+          ]
+        }
+      },
+      {
+        "id": "bottle",
+        "role": "subject",
+        "name": "乳液瓶",
+        "split": {
+          "width": 880,
+          "height": 1168,
+          "visibleFraction": 0.1536,
+          "transparentFraction": 0.8491,
+          "bbox": [
+            278,
+            393,
+            523,
+            1125
+          ]
+        },
+        "completed": {
+          "width": 1536,
+          "height": 2048,
+          "visibleFraction": 0.1539,
+          "transparentFraction": 0.8477,
+          "bbox": [
+            484,
+            688,
+            1534,
+            2048
+          ]
+        }
+      },
+      {
+        "id": "leaf",
+        "role": "decoration",
+        "name": "独立叶片",
+        "split": {
+          "width": 880,
+          "height": 1168,
+          "visibleFraction": 0.1598,
+          "transparentFraction": 0.8451,
+          "bbox": [
+            344,
+            248,
+            857,
+            1106
+          ]
+        },
+        "completed": {
+          "width": 1536,
+          "height": 2048,
+          "visibleFraction": 0.1609,
+          "transparentFraction": 0.8413,
+          "bbox": [
+            599,
+            436,
+            1535,
+            2048
+          ]
+        }
+      },
+      {
+        "id": "background",
+        "role": "background",
+        "name": "干净背景",
+        "split": {
+          "width": 880,
+          "height": 1168,
+          "visibleFraction": 1.0,
+          "transparentFraction": 0.0,
+          "bbox": [
+            0,
+            0,
+            880,
+            1168
+          ]
+        },
+        "completed": {
+          "width": 1536,
+          "height": 2048,
+          "visibleFraction": 1.0,
+          "transparentFraction": 0.0,
+          "bbox": [
+            0,
+            0,
+            1536,
+            2048
+          ]
+        }
+      }
+    ],
+    "review": {
+      "status": "分离较好；双参考背景补齐不合格",
+      "split": "标题、副标题、价格齐全；乳液瓶和叶片独立，叶片没有粘在瓶子上。瓶身印刷也被移入文字层，和计划要求保留包装字不同。",
+      "completion": "瓶子与叶片保持独立和大致原位；双参考背景补齐却带回瓶子与海报文字。追加单参考对照去掉了物体，但仍保留三条海报文案，两种背景候选均不合格。不能将问题全部归因于双参考输入。",
+      "accepted": false,
+      "acceptedCompletions": [
+        "bottle",
+        "leaf"
+      ]
+    }
+  },
+  {
+    "id": "22",
+    "name": "香水与花枝",
+    "original": {
+      "width": 1536,
+      "height": 2048,
+      "visibleFraction": 1.0,
+      "transparentFraction": 0.0,
+      "bbox": [
+        0,
+        0,
+        1536,
+        2048
+      ]
+    },
+    "layers": [
+      {
+        "id": "text",
+        "role": "text",
+        "name": "海报文字",
+        "split": {
+          "width": 880,
+          "height": 1168,
+          "visibleFraction": 0.9993,
+          "transparentFraction": 0.9808,
+          "bbox": [
+            0,
+            0,
+            880,
+            1168
+          ]
+        }
+      },
+      {
+        "id": "bottle",
+        "role": "subject",
+        "name": "香水瓶",
+        "split": {
+          "width": 880,
+          "height": 1168,
+          "visibleFraction": 0.0858,
+          "transparentFraction": 0.9164,
+          "bbox": [
+            310,
+            634,
+            571,
+            1044
+          ]
+        },
+        "completed": {
+          "width": 1536,
+          "height": 2048,
+          "visibleFraction": 0.0854,
+          "transparentFraction": 0.9174,
+          "bbox": [
+            540,
+            1109,
+            997,
+            1829
+          ]
+        }
+      },
+      {
+        "id": "orchid",
+        "role": "decoration",
+        "name": "白兰花枝",
+        "split": {
+          "width": 880,
+          "height": 1168,
+          "visibleFraction": 0.1109,
+          "transparentFraction": 0.8949,
+          "bbox": [
+            196,
+            318,
+            830,
+            895
+          ]
+        },
+        "completed": {
+          "width": 1536,
+          "height": 2048,
+          "visibleFraction": 0.1147,
+          "transparentFraction": 0.8921,
+          "bbox": [
+            340,
+            558,
+            1451,
+            1570
+          ]
+        }
+      },
+      {
+        "id": "background",
+        "role": "background",
+        "name": "干净背景",
+        "split": {
+          "width": 880,
+          "height": 1168,
+          "visibleFraction": 1.0,
+          "transparentFraction": 0.0,
+          "bbox": [
+            0,
+            0,
+            880,
+            1168
+          ]
+        },
+        "completed": {
+          "width": 1536,
+          "height": 2048,
+          "visibleFraction": 1.0,
+          "transparentFraction": 0.0,
+          "bbox": [
+            0,
+            0,
+            1536,
+            2048
+          ]
+        }
+      }
+    ],
+    "review": {
+      "status": "主体分离较好；文字层污染仍未解决",
+      "split": "海报三条文案齐全，瓶子与白兰花枝分别独立，未见旧02的大块花枝串入瓶子。但文字层存在覆盖整幅的半透明灰雾，背景保留物体光影。",
+      "completion": "香水瓶与花枝保持独立，花梗连续；背景未带回主体和文字，但留有较重的投影。补齐没有解决原文字层灰雾，不能把完整链路判为通过。",
+      "accepted": false,
+      "acceptedCompletions": [
+        "bottle",
+        "orchid"
+      ]
+    }
+  },
+  {
+    "id": "23",
+    "name": "主体与符咒",
+    "original": {
+      "width": 1536,
+      "height": 2048,
+      "visibleFraction": 1.0,
+      "transparentFraction": 0.0,
+      "bbox": [
+        0,
+        0,
+        1536,
+        2048
+      ]
+    },
+    "layers": [
+      {
+        "id": "text",
+        "role": "text",
+        "name": "海报文字",
+        "split": {
+          "width": 880,
+          "height": 1168,
+          "visibleFraction": 0.0195,
+          "transparentFraction": 0.989,
+          "bbox": [
+            0,
+            63,
+            612,
+            1167
+          ]
+        }
+      },
+      {
+        "id": "vessel",
+        "role": "subject",
+        "name": "蓝色香炉",
+        "split": {
+          "width": 880,
+          "height": 1168,
+          "visibleFraction": 0.1374,
+          "transparentFraction": 0.8835,
+          "bbox": [
+            200,
+            772,
+            689,
+            1135
+          ]
+        },
+        "completed": {
+          "width": 1536,
+          "height": 2048,
+          "visibleFraction": 0.1386,
+          "transparentFraction": 0.863,
+          "bbox": [
+            347,
+            1350,
+            1203,
+            1989
+          ]
+        }
+      },
+      {
+        "id": "talisman",
+        "role": "decoration",
+        "name": "金色符咒",
+        "split": {
+          "width": 880,
+          "height": 1168,
+          "visibleFraction": 0.2536,
+          "transparentFraction": 0.749,
+          "bbox": [
+            289,
+            288,
+            593,
+            1168
+          ]
+        },
+        "completed": {
+          "width": 1536,
+          "height": 2048,
+          "visibleFraction": 0.2535,
+          "transparentFraction": 0.7486,
+          "bbox": [
+            503,
+            504,
+            1035,
+            2047
+          ]
+        }
+      },
+      {
+        "id": "background",
+        "role": "background",
+        "name": "干净背景",
+        "split": {
+          "width": 880,
+          "height": 1168,
+          "visibleFraction": 1.0,
+          "transparentFraction": 0.0,
+          "bbox": [
+            0,
+            0,
+            880,
+            1168
+          ]
+        },
+        "completed": {
+          "width": 1536,
+          "height": 2048,
+          "visibleFraction": 1.0,
+          "transparentFraction": 0.0,
+          "bbox": [
+            0,
+            0,
+            1536,
+            2048
+          ]
+        }
+      }
+    ],
+    "review": {
+      "status": "部分前景可用；背景失败",
+      "split": "文字、香炉、符咒各自分出；香炉内口仍有透明孔，符咒向下补到画布边缘，底边不完整。原深蓝背景被生成为近白色，未保留原场景。",
+      "completion": "香炉内口由透明孔补成完整深色内壁；符咒仍过长并触及画布底边。背景候选把香炉和符咒全部带回且放大，发生严重跨层重复。",
+      "accepted": false,
+      "acceptedCompletions": [
+        "vessel"
+      ]
+    }
+  },
+  {
+    "id": "24",
+    "name": "礼盒与丝带",
+    "original": {
+      "width": 1536,
+      "height": 2048,
+      "visibleFraction": 1.0,
+      "transparentFraction": 0.0,
+      "bbox": [
+        0,
+        0,
+        1536,
+        2048
+      ]
+    },
+    "layers": [
+      {
+        "id": "text",
+        "role": "text",
+        "name": "海报文字",
+        "split": {
+          "width": 880,
+          "height": 1168,
+          "visibleFraction": 1.0,
+          "transparentFraction": 0.8858,
+          "bbox": [
+            0,
+            0,
+            880,
+            1168
+          ]
+        }
+      },
+      {
+        "id": "ribbon",
+        "role": "decoration",
+        "name": "金色丝带",
+        "split": {
+          "width": 880,
+          "height": 1168,
+          "visibleFraction": 0.0862,
+          "transparentFraction": 0.9201,
+          "bbox": [
+            0,
+            624,
+            868,
+            1013
+          ]
+        },
+        "completed": {
+          "width": 1536,
+          "height": 2048,
+          "visibleFraction": 0.0864,
+          "transparentFraction": 0.9172,
+          "bbox": [
+            0,
+            1093,
+            1516,
+            1771
+          ]
+        }
+      },
+      {
+        "id": "box",
+        "role": "subject",
+        "name": "红色礼盒",
+        "split": {
+          "width": 880,
+          "height": 1168,
+          "visibleFraction": 0.31,
+          "transparentFraction": 0.6937,
+          "bbox": [
+            96,
+            445,
+            765,
+            1015
+          ]
+        },
+        "completed": {
+          "width": 1536,
+          "height": 2048,
+          "visibleFraction": 0.3098,
+          "transparentFraction": 0.6925,
+          "bbox": [
+            167,
+            779,
+            1336,
+            1774
+          ]
+        }
+      },
+      {
+        "id": "background",
+        "role": "background",
+        "name": "干净背景",
+        "split": {
+          "width": 880,
+          "height": 1168,
+          "visibleFraction": 1.0,
+          "transparentFraction": 0.0,
+          "bbox": [
+            0,
+            0,
+            880,
+            1168
+          ]
+        },
+        "completed": {
+          "width": 1536,
+          "height": 2048,
+          "visibleFraction": 1.0,
+          "transparentFraction": 0.0,
+          "bbox": [
+            0,
+            0,
+            1536,
+            2048
+          ]
+        }
+      }
+    ],
+    "review": {
+      "status": "拆分与背景补齐不合格",
+      "split": "丝带与盒子分别有独立层，但文字层同时带入了完整丝带，产生重复。原红背景变成浅灰白，盒面和标题外观也有变化。",
+      "completion": "盒子与丝带候选仍然各自独立，盒面无丝带残留；背景补齐却带回完整礼盒和丝带，仍未恢复原红背景。文字层重复丝带也未解决。",
+      "accepted": false,
+      "acceptedCompletions": [
+        "box",
+        "ribbon"
+      ]
+    }
+  },
+  {
+    "id": "25",
+    "name": "饮料与水果",
+    "original": {
+      "width": 1536,
+      "height": 2048,
+      "visibleFraction": 1.0,
+      "transparentFraction": 0.0,
+      "bbox": [
+        0,
+        0,
+        1536,
+        2048
+      ]
+    },
+    "layers": [
+      {
+        "id": "text",
+        "role": "text",
+        "name": "海报文字",
+        "split": {
+          "width": 880,
+          "height": 1168,
+          "visibleFraction": 0.1305,
+          "transparentFraction": 0.9825,
+          "bbox": [
+            63,
+            79,
+            456,
+            1097
+          ]
+        }
+      },
+      {
+        "id": "slice",
+        "role": "decoration",
+        "name": "前景橙片",
+        "split": {
+          "width": 880,
+          "height": 1168,
+          "visibleFraction": 0.1018,
+          "transparentFraction": 0.9002,
+          "bbox": [
+            94,
+            732,
+            460,
+            1097
+          ]
+        },
+        "completed": {
+          "width": 1536,
+          "height": 2048,
+          "visibleFraction": 0.1028,
+          "transparentFraction": 0.8993,
+          "bbox": [
+            164,
+            1281,
+            806,
+            1927
+          ]
+        }
+      },
+      {
+        "id": "bottle",
+        "role": "subject",
+        "name": "果汁瓶",
+        "split": {
+          "width": 880,
+          "height": 1168,
+          "visibleFraction": 0.1658,
+          "transparentFraction": 0.8372,
+          "bbox": [
+            344,
+            301,
+            597,
+            1070
+          ]
+        },
+        "completed": {
+          "width": 1536,
+          "height": 2048,
+          "visibleFraction": 0.1665,
+          "transparentFraction": 0.8357,
+          "bbox": [
+            598,
+            528,
+            1044,
+            1873
+          ]
+        }
+      },
+      {
+        "id": "orange",
+        "role": "decoration",
+        "name": "后景整橙",
+        "split": {
+          "width": 880,
+          "height": 1168,
+          "visibleFraction": 0.0753,
+          "transparentFraction": 0.9269,
+          "bbox": [
+            473,
+            705,
+            787,
+            1015
+          ]
+        },
+        "completed": {
+          "width": 1536,
+          "height": 2048,
+          "visibleFraction": 0.0753,
+          "transparentFraction": 0.9257,
+          "bbox": [
+            825,
+            1235,
+            1374,
+            1776
+          ]
+        }
+      },
+      {
+        "id": "background",
+        "role": "background",
+        "name": "干净背景",
+        "split": {
+          "width": 880,
+          "height": 1168,
+          "visibleFraction": 0.576,
+          "transparentFraction": 0.4505,
+          "bbox": [
+            0,
+            0,
+            880,
+            1168
+          ]
+        },
+        "completed": {
+          "width": 1536,
+          "height": 2048,
+          "visibleFraction": 1.0,
+          "transparentFraction": 0.0,
+          "bbox": [
+            0,
+            0,
+            1536,
+            2048
+          ]
+        }
+      }
+    ],
+    "review": {
+      "status": "前景分离较好；文字与背景仍不合格",
+      "split": "果汁瓶、前景橙片、后景整橙已分开，标题和价格齐全；但文字层夹带白色橙片残影，背景存在大面积透明洞。原图自行添加的一行乱码仍在文字层。",
+      "completion": "橙片、果汁瓶、整橙补齐后保持独立，遮挡处轮廓较完整；细小水滴和果皮细节有重绘变化。背景补齐返回了包含全部水果、瓶子和文字的海报，导致跨层重复；文字层橙片残影仍存在。",
+      "accepted": false,
+      "acceptedCompletions": [
+        "slice",
+        "bottle",
+        "orange"
+      ]
+    }
+  }
+]

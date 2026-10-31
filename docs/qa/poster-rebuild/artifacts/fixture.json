@@ -1,0 +1,166 @@
+{
+  "schemaVersion": 1,
+  "id": "fixture",
+  "boardId": "qa",
+  "sourceNodeId": "fixture",
+  "sourceHash": "solid-fixture-v1",
+  "inputRevision": 1,
+  "revision": 1,
+  "stage": "review_result",
+  "sourceSize": {
+    "width": 2048,
+    "height": 2048
+  },
+  "inferenceSize": {
+    "width": 1024,
+    "height": 1024
+  },
+  "outputSize": {
+    "width": 2048,
+    "height": 2048
+  },
+  "sourceToInference": [
+    0.5,
+    0,
+    0,
+    0.5,
+    0,
+    0
+  ],
+  "inferenceToOutput": [
+    2,
+    0,
+    0,
+    2,
+    0,
+    0
+  ],
+  "texts": [
+    {
+      "id": "title",
+      "rawText": "秋日设计展",
+      "confirmedText": "秋日设计展",
+      "confirmed": true,
+      "sourceBox": [
+        160,
+        220,
+        1500,
+        240
+      ],
+      "sourcePolygon": [],
+      "confidence": null,
+      "fontPostScriptName": "MicrosoftYaHei",
+      "fontFamily": "Microsoft YaHei",
+      "fontSizePx": 96,
+      "lineHeightPx": 144,
+      "letterSpacingPx": 0,
+      "color": "#181818",
+      "align": "left",
+      "rotationDeg": 0,
+      "baselinePx": 96,
+      "transform": [
+        1,
+        0,
+        0,
+        1,
+        160,
+        220
+      ],
+      "mode": "editable",
+      "fontConfirmed": true
+    },
+    {
+      "id": "body",
+      "rawText": "价格 ¥99.00\n2026.09.25",
+      "confirmedText": "价格 ¥99.00\n2026.09.25",
+      "confirmed": true,
+      "sourceBox": [
+        160,
+        500,
+        1500,
+        240
+      ],
+      "sourcePolygon": [],
+      "confidence": null,
+      "fontPostScriptName": "MicrosoftYaHei",
+      "fontFamily": "Microsoft YaHei",
+      "fontSizePx": 48,
+      "lineHeightPx": 72,
+      "letterSpacingPx": 0,
+      "color": "#181818",
+      "align": "left",
+      "rotationDeg": 0,
+      "baselinePx": 48,
+      "transform": [
+        1,
+        0,
+        0,
+        1,
+        160,
+        500
+      ],
+      "mode": "editable",
+      "fontConfirmed": true
+    }
+  ],
+  "layers": [
+    {
+      "id": "bg",
+      "name": "背景",
+      "role": "background",
+      "src": "fixture-background.png",
+      "box": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "zIndex": 0,
+      "visible": true,
+      "origin": "original",
+      "sourceHash": "bg",
+      "inferred": false,
+      "adopted": true
+    },
+    {
+      "id": "title",
+      "name": "主标题",
+      "role": "text",
+      "src": "",
+      "box": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "zIndex": 1,
+      "visible": true,
+      "origin": "text-render",
+      "sourceHash": "text",
+      "inferred": false,
+      "adopted": true,
+      "textId": "title"
+    },
+    {
+      "id": "body",
+      "name": "正文",
+      "role": "text",
+      "src": "",
+      "box": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "zIndex": 2,
+      "visible": true,
+      "origin": "text-render",
+      "sourceHash": "text",
+      "inferred": false,
+      "adopted": true,
+      "textId": "body"
+    }
+  ],
+  "issues": [],
+  "completedStages": {}
+}

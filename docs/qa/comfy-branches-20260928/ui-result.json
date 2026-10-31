@@ -1,0 +1,765 @@
+{
+  "checks": [
+    "桌面分支名称保持紧凑宽度",
+    "桌面颜色选择保持紧凑宽度",
+    "桌面输出选择保持紧凑宽度",
+    "末尾操作提示从 DOM 撤掉",
+    "改名保留中文输入",
+    "颜色选择更新当前分支",
+    "同一卡可以配置多个输出",
+    "移除一个输出保留其它输出",
+    "仍可手动多选归属节点",
+    "选择输出自动显示必需上游 #1",
+    "选择输出自动显示必需上游 #5",
+    "选择输出自动显示必需上游 #6",
+    "选择输出自动显示必需上游 #7",
+    "分支可保留待配置的空输出",
+    "删除分支保留其它分支",
+    "真实保存流程捕获三个分支",
+    "多个输出的顺序保存完整",
+    "另外一个分支的输出不受修改影响",
+    "待配置空分支可保存",
+    "共享模型暴露参数被保留",
+    "分支名称与颜色保存完整",
+    "保存回读显示全部输出",
+    "保存回读保持共有模型归属",
+    "light：中等窄窗名称仍保持紧凑",
+    "light：中等窄窗分支卡不横向溢出",
+    "light：窄窗分支卡及弹窗不横向溢出",
+    "light：窄窗示意图保持可选节点空间",
+    "light：窄窗下拉仍可选择",
+    "dark：中等窄窗名称仍保持紧凑",
+    "dark：中等窄窗分支卡不横向溢出",
+    "dark：窄窗分支卡及弹窗不横向溢出",
+    "dark：窄窗示意图保持可选节点空间",
+    "dark：窄窗下拉仍可选择",
+    "black：中等窄窗名称仍保持紧凑",
+    "black：中等窄窗分支卡不横向溢出",
+    "black：窄窗分支卡及弹窗不横向溢出",
+    "black：窄窗示意图保持可选节点空间",
+    "black：窄窗下拉仍可选择",
+    "三主题使用不同的面板主题色",
+    "选中 Comfy 节点仍能打开参数面板",
+    "默认分支显示本分支参数",
+    "默认分支不显示另一分支参数",
+    "默认分支显示共享模型参数",
+    "切换到保存后的另一分支",
+    "新分支只显示输出所需参数",
+    "手选兄弟节点不带入其它分支参数",
+    "新分支显示自己的提示词",
+    "切换后仍显示共享模型参数",
+    "切回主稿恢复对应提示词",
+    "切回主稿恢复对应种子",
+    "再次切换恢复另一分支提示词",
+    "再次切换恢复另一分支种子",
+    "空输出分支在 UI 明确阻止运行",
+    "空分支按钮提供缺失输出原因",
+    "缺省分支选择明确 default",
+    "缺省分支读取自己的参数记忆",
+    "缺省分支编辑写入执行器使用的记忆槽",
+    "没有 default 的多分支要求明确选择",
+    "未选择分支不显示全图参数",
+    "未选择分支不能运行",
+    "唯一分支不需要额外选择",
+    "唯一分支读取其原有参数记忆",
+    "唯一分支编辑写入对应记忆槽",
+    "失效分支不会偷偷选择其它分支",
+    "失效分支不显示全图参数",
+    "失效分支不能运行",
+    "失效分支仍可重新选择有效分支",
+    "来源定制保存为独立模板",
+    "来源副本记录自己的参数输入",
+    "源工作流数据保持只读",
+    "隔离页面无运行错误",
+    "夹具不调用模型或外部服务"
+  ],
+  "failures": [],
+  "errors": [],
+  "remote": [],
+  "sizes": {
+    "card": 1075.623291015625,
+    "name": 259.4267578125,
+    "color": 103.77066040039062,
+    "output": 389.1401672363281
+  },
+  "themeColors": {
+    "light": "rgb(255, 255, 255)",
+    "dark": "rgb(28, 38, 68)",
+    "black": "rgb(32, 34, 36)"
+  },
+  "saved": {
+    "id": "qa-independent",
+    "name": "多分支验收 · 保存回读",
+    "workflow": {
+      "1": {
+        "class_type": "CheckpointLoaderSimple",
+        "inputs": {
+          "ckpt_name": "fixture.safetensors"
+        },
+        "_meta": {
+          "title": "共享主模型"
+        }
+      },
+      "2": {
+        "class_type": "CLIPTextEncode",
+        "inputs": {
+          "text": "海报 A 的原始提示词",
+          "clip": [
+            "1",
+            1
+          ]
+        },
+        "_meta": {
+          "title": "海报 A 提示词"
+        }
+      },
+      "3": {
+        "class_type": "KSampler",
+        "inputs": {
+          "seed": 101,
+          "model": [
+            "1",
+            0
+          ],
+          "positive": [
+            "2",
+            0
+          ]
+        },
+        "_meta": {
+          "title": "海报 A 采样"
+        }
+      },
+      "4": {
+        "class_type": "SaveImage",
+        "inputs": {
+          "images": [
+            "3",
+            0
+          ],
+          "filename_prefix": "poster-a"
+        },
+        "_meta": {
+          "title": "保存海报 A"
+        }
+      },
+      "5": {
+        "class_type": "CLIPTextEncode",
+        "inputs": {
+          "text": "海报 B 的原始提示词",
+          "clip": [
+            "1",
+            1
+          ]
+        },
+        "_meta": {
+          "title": "海报 B 提示词"
+        }
+      },
+      "6": {
+        "class_type": "KSampler",
+        "inputs": {
+          "seed": 202,
+          "model": [
+            "1",
+            0
+          ],
+          "positive": [
+            "5",
+            0
+          ]
+        },
+        "_meta": {
+          "title": "海报 B 采样"
+        }
+      },
+      "7": {
+        "class_type": "SaveImage",
+        "inputs": {
+          "images": [
+            "6",
+            0
+          ],
+          "filename_prefix": "poster-b"
+        },
+        "_meta": {
+          "title": "保存海报 B"
+        }
+      },
+      "8": {
+        "class_type": "PreviewImage",
+        "inputs": {
+          "images": [
+            "3",
+            0
+          ]
+        },
+        "_meta": {
+          "title": "预览海报 A"
+        }
+      }
+    },
+    "params": [
+      {
+        "key": "1.ckpt_name",
+        "nodeId": "1",
+        "input": "ckpt_name",
+        "label": "共享主模型 · 模型",
+        "classType": "CheckpointLoaderSimple",
+        "kind": "text",
+        "value": "fixture.safetensors",
+        "options": [
+          "fixture.safetensors"
+        ],
+        "widget": "combo"
+      },
+      {
+        "key": "2.text",
+        "nodeId": "2",
+        "input": "text",
+        "label": "海报 A 提示词 · 提示词",
+        "classType": "CLIPTextEncode",
+        "kind": "text",
+        "value": "海报 A 的原始提示词",
+        "displayName": "提示词",
+        "widget": "text",
+        "multiline": true
+      },
+      {
+        "key": "3.seed",
+        "nodeId": "3",
+        "input": "seed",
+        "label": "海报 A 采样 · 随机种子",
+        "classType": "KSampler",
+        "kind": "seed",
+        "value": 101,
+        "displayName": "随机种子",
+        "min": 0,
+        "max": 4294967295,
+        "step": 1,
+        "widget": "number"
+      },
+      {
+        "key": "5.text",
+        "nodeId": "5",
+        "input": "text",
+        "label": "海报 B 提示词 · 提示词",
+        "classType": "CLIPTextEncode",
+        "kind": "text",
+        "value": "海报 B 的原始提示词",
+        "displayName": "提示词",
+        "widget": "text",
+        "multiline": true
+      },
+      {
+        "key": "6.seed",
+        "nodeId": "6",
+        "input": "seed",
+        "label": "海报 B 采样 · 随机种子",
+        "classType": "KSampler",
+        "kind": "seed",
+        "value": 202,
+        "displayName": "随机种子",
+        "min": 0,
+        "max": 4294967295,
+        "step": 1,
+        "widget": "number"
+      }
+    ],
+    "outputNodeId": "4",
+    "variants": [
+      {
+        "id": "default",
+        "name": "国庆主稿",
+        "color": "purple",
+        "nodeIds": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "8"
+        ],
+        "outputNodeIds": [
+          "8",
+          "4"
+        ],
+        "params": [
+          {
+            "key": "1.ckpt_name",
+            "nodeId": "1",
+            "input": "ckpt_name",
+            "label": "共享主模型 · 模型",
+            "classType": "CheckpointLoaderSimple",
+            "kind": "text",
+            "value": "fixture.safetensors",
+            "options": [
+              "fixture.safetensors"
+            ],
+            "widget": "combo"
+          },
+          {
+            "key": "2.text",
+            "nodeId": "2",
+            "input": "text",
+            "label": "海报 A 提示词 · 提示词",
+            "classType": "CLIPTextEncode",
+            "kind": "text",
+            "value": "海报 A 的原始提示词",
+            "displayName": "提示词",
+            "widget": "text",
+            "multiline": true
+          },
+          {
+            "key": "3.seed",
+            "nodeId": "3",
+            "input": "seed",
+            "label": "海报 A 采样 · 随机种子",
+            "classType": "KSampler",
+            "kind": "seed",
+            "value": 101,
+            "displayName": "随机种子",
+            "min": 0,
+            "max": 4294967295,
+            "step": 1,
+            "widget": "number"
+          }
+        ],
+        "slots": []
+      },
+      {
+        "id": "poster-b",
+        "name": "中秋横版",
+        "color": "orange",
+        "nodeIds": [
+          "1",
+          "5",
+          "6",
+          "7",
+          "3"
+        ],
+        "outputNodeIds": [
+          "7"
+        ],
+        "params": [
+          {
+            "key": "1.ckpt_name",
+            "nodeId": "1",
+            "input": "ckpt_name",
+            "label": "共享主模型 · 模型",
+            "classType": "CheckpointLoaderSimple",
+            "kind": "text",
+            "value": "fixture.safetensors",
+            "options": [
+              "fixture.safetensors"
+            ],
+            "widget": "combo"
+          },
+          {
+            "key": "3.seed",
+            "nodeId": "3",
+            "input": "seed",
+            "label": "海报 A 采样 · 随机种子",
+            "classType": "KSampler",
+            "kind": "seed",
+            "value": 101,
+            "displayName": "随机种子",
+            "min": 0,
+            "max": 4294967295,
+            "step": 1,
+            "widget": "number"
+          },
+          {
+            "key": "5.text",
+            "nodeId": "5",
+            "input": "text",
+            "label": "海报 B 提示词 · 提示词",
+            "classType": "CLIPTextEncode",
+            "kind": "text",
+            "value": "海报 B 的原始提示词",
+            "displayName": "提示词",
+            "widget": "text",
+            "multiline": true
+          },
+          {
+            "key": "6.seed",
+            "nodeId": "6",
+            "input": "seed",
+            "label": "海报 B 采样 · 随机种子",
+            "classType": "KSampler",
+            "kind": "seed",
+            "value": 202,
+            "displayName": "随机种子",
+            "min": 0,
+            "max": 4294967295,
+            "step": 1,
+            "widget": "number"
+          }
+        ],
+        "slots": []
+      },
+      {
+        "id": "branch_mulhaeb1",
+        "name": "空分支待配置",
+        "color": "orange",
+        "nodeIds": [
+          "7",
+          "6",
+          "1",
+          "5"
+        ],
+        "outputNodeIds": [],
+        "params": [
+          {
+            "key": "1.ckpt_name",
+            "nodeId": "1",
+            "input": "ckpt_name",
+            "label": "共享主模型 · 模型",
+            "classType": "CheckpointLoaderSimple",
+            "kind": "text",
+            "value": "fixture.safetensors",
+            "options": [
+              "fixture.safetensors"
+            ],
+            "widget": "combo"
+          },
+          {
+            "key": "5.text",
+            "nodeId": "5",
+            "input": "text",
+            "label": "海报 B 提示词 · 提示词",
+            "classType": "CLIPTextEncode",
+            "kind": "text",
+            "value": "海报 B 的原始提示词",
+            "displayName": "提示词",
+            "widget": "text",
+            "multiline": true
+          },
+          {
+            "key": "6.seed",
+            "nodeId": "6",
+            "input": "seed",
+            "label": "海报 B 采样 · 随机种子",
+            "classType": "KSampler",
+            "kind": "seed",
+            "value": 202,
+            "displayName": "随机种子",
+            "min": 0,
+            "max": 4294967295,
+            "step": 1,
+            "widget": "number"
+          }
+        ],
+        "slots": []
+      }
+    ],
+    "createdAt": 1790613909327
+  },
+  "copied": {
+    "id": "5J_SZfyL",
+    "name": "源工作流定制副本",
+    "workflow": {
+      "1": {
+        "class_type": "CheckpointLoaderSimple",
+        "inputs": {
+          "ckpt_name": "fixture.safetensors"
+        },
+        "_meta": {
+          "title": "共享主模型"
+        }
+      },
+      "2": {
+        "class_type": "CLIPTextEncode",
+        "inputs": {
+          "text": "定制副本的不同提示词",
+          "clip": [
+            "1",
+            1
+          ]
+        },
+        "_meta": {
+          "title": "海报 A 提示词"
+        }
+      },
+      "3": {
+        "class_type": "KSampler",
+        "inputs": {
+          "seed": 101,
+          "model": [
+            "1",
+            0
+          ],
+          "positive": [
+            "2",
+            0
+          ]
+        },
+        "_meta": {
+          "title": "海报 A 采样"
+        }
+      },
+      "4": {
+        "class_type": "SaveImage",
+        "inputs": {
+          "images": [
+            "3",
+            0
+          ],
+          "filename_prefix": "poster-a"
+        },
+        "_meta": {
+          "title": "保存海报 A"
+        }
+      },
+      "5": {
+        "class_type": "CLIPTextEncode",
+        "inputs": {
+          "text": "海报 B 的原始提示词",
+          "clip": [
+            "1",
+            1
+          ]
+        },
+        "_meta": {
+          "title": "海报 B 提示词"
+        }
+      },
+      "6": {
+        "class_type": "KSampler",
+        "inputs": {
+          "seed": 202,
+          "model": [
+            "1",
+            0
+          ],
+          "positive": [
+            "5",
+            0
+          ]
+        },
+        "_meta": {
+          "title": "海报 B 采样"
+        }
+      },
+      "7": {
+        "class_type": "SaveImage",
+        "inputs": {
+          "images": [
+            "6",
+            0
+          ],
+          "filename_prefix": "poster-b"
+        },
+        "_meta": {
+          "title": "保存海报 B"
+        }
+      },
+      "8": {
+        "class_type": "PreviewImage",
+        "inputs": {
+          "images": [
+            "3",
+            0
+          ]
+        },
+        "_meta": {
+          "title": "预览海报 A"
+        }
+      }
+    },
+    "params": [
+      {
+        "key": "1.ckpt_name",
+        "nodeId": "1",
+        "input": "ckpt_name",
+        "label": "共享主模型 · 模型",
+        "classType": "CheckpointLoaderSimple",
+        "kind": "text",
+        "value": "fixture.safetensors",
+        "options": [
+          "fixture.safetensors"
+        ],
+        "widget": "combo"
+      },
+      {
+        "key": "2.text",
+        "nodeId": "2",
+        "input": "text",
+        "label": "海报 A 提示词 · 提示词",
+        "classType": "CLIPTextEncode",
+        "kind": "text",
+        "value": "定制副本的不同提示词",
+        "displayName": "提示词",
+        "widget": "text",
+        "multiline": true
+      },
+      {
+        "key": "3.seed",
+        "nodeId": "3",
+        "input": "seed",
+        "label": "海报 A 采样 · 随机种子",
+        "classType": "KSampler",
+        "kind": "seed",
+        "value": 101,
+        "displayName": "随机种子",
+        "min": 0,
+        "max": 4294967295,
+        "step": 1,
+        "widget": "number"
+      },
+      {
+        "key": "5.text",
+        "nodeId": "5",
+        "input": "text",
+        "label": "海报 B 提示词 · 提示词",
+        "classType": "CLIPTextEncode",
+        "kind": "text",
+        "value": "海报 B 的原始提示词",
+        "displayName": "提示词",
+        "widget": "text",
+        "multiline": true
+      },
+      {
+        "key": "6.seed",
+        "nodeId": "6",
+        "input": "seed",
+        "label": "海报 B 采样 · 随机种子",
+        "classType": "KSampler",
+        "kind": "seed",
+        "value": 202,
+        "displayName": "随机种子",
+        "min": 0,
+        "max": 4294967295,
+        "step": 1,
+        "widget": "number"
+      }
+    ],
+    "outputNodeId": "4",
+    "variants": [
+      {
+        "id": "default",
+        "name": "海报 A",
+        "color": "blue",
+        "nodeIds": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "8"
+        ],
+        "outputNodeIds": [
+          "4"
+        ],
+        "params": [
+          {
+            "key": "1.ckpt_name",
+            "nodeId": "1",
+            "input": "ckpt_name",
+            "label": "共享主模型 · 模型",
+            "classType": "CheckpointLoaderSimple",
+            "kind": "text",
+            "value": "fixture.safetensors",
+            "options": [
+              "fixture.safetensors"
+            ],
+            "widget": "combo"
+          },
+          {
+            "key": "2.text",
+            "nodeId": "2",
+            "input": "text",
+            "label": "海报 A 提示词 · 提示词",
+            "classType": "CLIPTextEncode",
+            "kind": "text",
+            "value": "定制副本的不同提示词",
+            "displayName": "提示词",
+            "widget": "text",
+            "multiline": true
+          },
+          {
+            "key": "3.seed",
+            "nodeId": "3",
+            "input": "seed",
+            "label": "海报 A 采样 · 随机种子",
+            "classType": "KSampler",
+            "kind": "seed",
+            "value": 101,
+            "displayName": "随机种子",
+            "min": 0,
+            "max": 4294967295,
+            "step": 1,
+            "widget": "number"
+          }
+        ],
+        "slots": []
+      },
+      {
+        "id": "poster-b",
+        "name": "海报 B",
+        "color": "green",
+        "nodeIds": [
+          "1",
+          "5",
+          "6",
+          "7"
+        ],
+        "outputNodeIds": [
+          "7"
+        ],
+        "params": [
+          {
+            "key": "1.ckpt_name",
+            "nodeId": "1",
+            "input": "ckpt_name",
+            "label": "共享主模型 · 模型",
+            "classType": "CheckpointLoaderSimple",
+            "kind": "text",
+            "value": "fixture.safetensors",
+            "options": [
+              "fixture.safetensors"
+            ],
+            "widget": "combo"
+          },
+          {
+            "key": "5.text",
+            "nodeId": "5",
+            "input": "text",
+            "label": "海报 B 提示词 · 提示词",
+            "classType": "CLIPTextEncode",
+            "kind": "text",
+            "value": "海报 B 的原始提示词",
+            "displayName": "提示词",
+            "widget": "text",
+            "multiline": true
+          },
+          {
+            "key": "6.seed",
+            "nodeId": "6",
+            "input": "seed",
+            "label": "海报 B 采样 · 随机种子",
+            "classType": "KSampler",
+            "kind": "seed",
+            "value": 202,
+            "displayName": "随机种子",
+            "min": 0,
+            "max": 4294967295,
+            "step": 1,
+            "widget": "number"
+          }
+        ],
+        "slots": []
+      }
+    ],
+    "createdAt": 1790613915109
+  },
+  "paramsByVariant": {
+    "default": {
+      "2.text": "主稿：蓝色陶罐\n保留产品居中",
+      "3.seed": 779
+    },
+    "poster-b": {
+      "5.text": "横版：同一产品，山河同月",
+      "6.seed": 890
+    }
+  },
+  "boundary": "真实模板/画布组件，独立内存 store，保存仅捕获 fixture 不落盘；不提交工作流、不调用模型、不修改用户数据。"
+}

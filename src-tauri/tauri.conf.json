@@ -5,7 +5,7 @@
   "identifier": "site.jinpengi.momo",
   "build": {
     "beforeDevCommand": "pnpm dev",
-    "devUrl": "http://localhost:1430",
+    "devUrl": "http://localhost:14300",
     "beforeBuildCommand": "pnpm build",
     "frontendDist": "../dist"
   },
@@ -38,6 +38,15 @@
     "targets": "all",
     "createUpdaterArtifacts": true,
     "resources": {
+      "resources/vector/": "vector/",
+      "resources/runtime/prepared/app-local/msvcp140.dll": "msvcp140.dll",
+      "resources/runtime/prepared/app-local/msvcp140_1.dll": "msvcp140_1.dll",
+      "resources/runtime/prepared/app-local/vcruntime140.dll": "vcruntime140.dll",
+      "resources/runtime/prepared/vector-local/vcruntime140.dll": "vector/vcruntime140.dll",
+      "resources/runtime/prepared/app-local/vcruntime140_1.dll": "vcruntime140_1.dll",
+      "resources/runtime/prepared/app-local/DirectML.dll": "DirectML.dll",
+      "resources/runtime/licenses/": "runtime-licenses/",
+      "resources/runtime/prepared/runtime-extras.json": "runtime-licenses/runtime-extras.json",
       "../models/sr/4xNomosWebPhoto_esrgan_fp32_opset17.onnx": "models/4xNomosWebPhoto_esrgan_fp32_opset17.onnx",
       "../models/sr/4xNomosWebPhoto_RealPLKSR_fp32_opset17.onnx": "models/4xNomosWebPhoto_RealPLKSR_fp32_opset17.onnx",
       "../models/sr/4xNomosUni_span_multijpg_fp32_opset17.onnx": "models/4xNomosUni_span_multijpg_fp32_opset17.onnx",

@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {buildScenePrompt,sceneBackgroundReference,sceneOutputImages,finalScenePrompt} from '../src/core/sceneComposite/prompt.ts';
+import {normalizeScene,createSceneLayer} from '../src/core/sceneComposite/state.ts';
+const layer={...createSceneLayer({src:'product.png',label:'exec-b9800acf-5e39-42d0-bc8e-7589c302defc.png'}),name:'exec-b9800acf-5e39-42d0-bc8e-7589c302defc.png',quad:[[.3,.3],[.7,.3],[.7,.8],[.3,.8]]};
+const data=normalizeScene({background:{src:'background.png',label:'室内'},layers:[layer],regions:[]});
+const prompt=buildScenePrompt(data);
+assert.doesNotMatch(prompt,/exec-|\.png|素材[一二三123]|四角|网格/);
+assert.match(prompt,/接触阴影/);assert.match(prompt,/反射|反光/);assert.match(prompt,/预编辑合成稿/);
+assert.equal(sceneBackgroundReference(data),'background.png','较大实体遮挡自动带原背景');
+assert.equal(sceneBackgroundReference({...data,layers:[{...layer,mode:'plane'}]}),'background.png','自由透视后的未绑定实体仍带原背景');
+assert.equal(sceneBackgroundReference({...data,layers:[{...layer,mode:'plane',regionId:'wall'}]}),undefined,'整面墙纸无需再附原墙');
+assert.equal(sceneBackgroundReference({...data,backgroundReferenceMode:'never'}),undefined);
+assert.equal(sceneBackgroundReference({...data,layers:[{...layer,hidden:true}]}),undefined);
+assert.deepEqual(sceneOutputImages({...data,result:'composite.png',outputBackgroundReference:'background.png'}),['composite.png','background.png']);
+assert.deepEqual(sceneOutputImages({...data,result:'composite.png'}),['composite.png']);
+assert.doesNotMatch(finalScenePrompt('将素材1图片 exec-xxx.png 贴到墙上',data),/素材1|exec-/,'模型重新带回文件名或伪图号时不能直传');
+assert.match(finalScenePrompt('左侧窗户透入柔和日光，绿色墙布贴合右侧墙面，白色陶瓷花瓶立于茶几中央。',data),/左侧窗户/);
+console.log('单稿融合语义、文件名过滤、光影约束和原场景参考通过');

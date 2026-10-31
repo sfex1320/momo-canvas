@@ -1,0 +1,18 @@
+{
+  "provider": "momo本地",
+  "requestedModel": "k3",
+  "returnedModel": "k3",
+  "requestId": "chatcmpl-tvBydfA2hoyrHJyCy0OWhY0d",
+  "usage": {
+    "prompt_tokens": 2914,
+    "completion_tokens": 843,
+    "total_tokens": 3757,
+    "cached_tokens": 408,
+    "prompt_tokens_details": {
+      "cached_tokens": 408
+    }
+  },
+  "seconds": 27.303,
+  "sourceSha256": "368d7ccd1758881a5dc57c3cf89717a843a9d32328d913fef7b22aeb90b1eadd",
+  "reasoningSaved": false
+}

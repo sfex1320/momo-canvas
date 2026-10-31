@@ -1,0 +1,17 @@
+{
+  "checks": [
+    {
+      "name": "开关与复制按钮之间保留至少 8px 间距",
+      "actual": false,
+      "expected": true,
+      "passed": false
+    },
+    {
+      "name": "复制按钮下方显示完整指令文本框",
+      "actual": 0,
+      "expected": 1,
+      "passed": false
+    }
+  ],
+  "errors": []
+}

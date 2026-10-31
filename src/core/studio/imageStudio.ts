@@ -11,7 +11,7 @@ import { budgetGate } from "../capability/budget";
 import { estimateCost } from "../pricing";
 import { useUsage } from "../stores/usageStore";
 import { isAbortError } from "../runControl";
-import { generateImage } from "../services/imageGen";
+import { generateImage } from "../imageGeneration";
 import { analyzeCaps, runComfyTemplate } from "../services/comfy";
 import { assetToDataUrl } from "../services/assetFiles";
 import { resolveModelCard } from "../stores/settingsStore";

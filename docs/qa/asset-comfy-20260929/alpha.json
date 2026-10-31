@@ -1,0 +1,21 @@
+{
+  "source": "G:\\ciomfyui AI\\ComfyUI-aki-v3\\ComfyUI\\output\\Qwen21_统一工作台\\图像_00013_.png",
+  "sha256": "af0f474d74d1070277d393ed11007b2f106e529b8d551f4e4320e3bb06e77393",
+  "mode": "RGBA",
+  "size": [
+    1696,
+    2528
+  ],
+  "pixels": 4287488,
+  "alphaRange": [
+    176,
+    255
+  ],
+  "fullyTransparentPixels": 0,
+  "fullyOpaquePixels": 977676,
+  "semitransparentPixels": 3309812,
+  "transparentRequested": [
+    true
+  ],
+  "changedSource": false
+}

@@ -327,7 +327,7 @@ fn percent_decode(s: &str) -> String {
 fn bridge_js(ports: &[u16], token: &str) -> String {
     let ports_js = format!("[{}]", ports.iter().map(|p| p.to_string()).collect::<Vec<_>>().join(", "));
     format!(
-        r#"// MOMO Sync Bridge —— 由 MOMO 智能画布自动生成，请勿手改
+        r##"// MOMO Sync Bridge —— 由 MOMO 智能画布自动生成，请勿手改
 // 保存即通知 MOMO（即时同步）+ 轮询「在 ComfyUI 中打开」请求
 import {{ app }} from "../../scripts/app.js";
 
@@ -371,22 +371,69 @@ app.registerExtension({{
       }} catch (e) {{ /* 通知失败不影响 ComfyUI 自身保存 */ }}
       return res;
     }};
-    // 2) 「在 ComfyUI 中打开」：轮询待打开请求（一次性，取走即加载到画布）
+    // 指定工作流路径时复用 ComfyUI 的已保存对象，确保 Ctrl+S 写回原文件。
+    const openSavedWorkflow = async (path, text) => {{
+      const graph = JSON.parse(text);
+      const normalized = typeof path === "string" ? path.replace(/\\/g, "/") : "";
+      const store = document.querySelector("#vue-app")?.__vue_app__?.config?.globalProperties?.$pinia?._s?.get("workspace")?.workflow;
+      let workflow = null;
+      if (normalized.startsWith("workflows/")) {{
+        if (!store?.syncWorkflows || !store?.getWorkflowByPath) throw new Error("ComfyUI 工作流库尚未就绪");
+        await store.syncWorkflows();
+        workflow = store.getWorkflowByPath(normalized);
+        if (!workflow) throw new Error(`工作流库里没有 ${{normalized}}`);
+        await workflow.load();
+      }}
+      const loaded = await app.loadGraphData(graph, true, true, workflow);
+      if (loaded === false || (workflow && store.activeWorkflow?.path !== normalized))
+        throw new Error(`未能把画布绑定到 ${{normalized || "目标工作流"}}`);
+      console.info("[MOMO Bridge] 已打开工作流", normalized || "临时图");
+    }};
+    // MOMO_BOUND_OPEN_V2：新标签页只响应自己的 URL 请求，避免已有 ComfyUI 标签抢走打开指令。
+    let directPath = new URL(location.href).searchParams.get("momoWorkflow");
+    if (directPath) {{
+      const requested = directPath;
+      let attempts = 0;
+      let opening = false;
+      const timer = setInterval(async () => {{
+        if (!app.canvas || opening) return;
+        opening = true;
+        try {{
+          if (!requested.startsWith("workflows/") || requested.includes("..")) throw new Error("工作流路径无效");
+          const response = await origFetch(`/userdata/${{encodeURIComponent(requested)}}`, {{ cache: "no-store" }});
+          if (!response.ok) throw new Error(`读取工作流失败：HTTP ${{response.status}}`);
+          await openSavedWorkflow(requested, await response.text());
+          clearInterval(timer);
+          directPath = null;
+          const url = new URL(location.href);
+          url.searchParams.delete("momoWorkflow");
+          history.replaceState(history.state, "", url.href);
+        }} catch (e) {{
+          if (++attempts < 12) return;
+          clearInterval(timer);
+          directPath = null;
+          console.error("[MOMO Bridge] 自动打开工作流失败", e);
+        }} finally {{
+          opening = false;
+        }}
+      }}, 500);
+    }}
+    // 2) 「在 ComfyUI 中打开」：尽量复用工作流库里的原文件，保留 Ctrl+S 的保存目标
     setInterval(async () => {{
       try {{
+        if (!app.canvas || directPath) return;
         const u = await bridgeUrl(`/pending-open?token=${{TOKEN}}`);
         if (!u) return;
         const r = await origFetch(u, {{ cache: "no-store" }});
         const j = await r.json();
         if (j && j.text) {{
-          await app.loadGraphData(JSON.parse(j.text));
-          console.info("[MOMO Bridge] 已打开 MOMO 请求的工作流");
+          await openSavedWorkflow(j.path, j.text);
         }}
-      }} catch (e) {{ /* MOMO 不在运行时静默 */ }}
+      }} catch (e) {{ console.error("[MOMO Bridge] 打开工作流失败", e); }}
     }}, 2000);
   }},
 }});
-"#,
+"##,
         ports = ports_js,
         token = token,
     )

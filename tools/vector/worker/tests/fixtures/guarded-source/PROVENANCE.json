@@ -1,0 +1,11 @@
+{
+  "oldWorkerSHA256": "109e27f6a6e5d1320cb768b50e0a18c6797ee07087054a08ab44d36a567fc535",
+  "oldWorkerVersion": "momo-constrained-v1/inkvec-0.3.1-063398552190e9e8a1077338d6cbc4e902c387ed/worker-0.1.0/path-quality-guarded-v3/continuity-local-authority-v2/chain-capacity-v2/source-span-v1/pair-traversal-v1/corner-anchor-coordination-v1",
+  "pngSHA256": "d0ae4443624784fd119f15cca070d7e6539b5c54f520f82c70cb01f37bbbe180",
+  "requestSHA256": "2cb36ab8f84372187dff2966c07dd7697d6182f7903c9786f0aff65e2e9dc4e3",
+  "responseSHA256": "f615f76d883944123df7db59ef5842ddab6291b62e4e01cbe72079cc2e47ba31",
+  "profileVersion": 3,
+  "sourceMeasurementPresent": false,
+  "source": "new own fixed analytic 64x64 band; executed frozen original worker, never stripped marker4",
+  "ownedPids": []
+}

@@ -31,6 +31,52 @@ function ollamaBase(baseUrl: string): string {
   return b;
 }
 
+/** 仅本轮本机模型信息；不推理、不安装，不由名称或旧缓存猜视觉能力。 */
+export async function readLocalOllamaCapabilities(card: ModelCard, signal: AbortSignal): Promise<{ origin: string; model: string; capabilities: string[]; vision: boolean }> {
+  signal.throwIfAborted();
+  let url: URL;
+  try { url = new URL(card.baseUrl); } catch { throw Error("本机Ollama模型信息地址无效"); }
+  if (card.protocol !== "ollama" || !["http:", "https:"].includes(url.protocol) || !["127.0.0.1", "localhost", "[::1]"].includes(url.hostname.toLowerCase()) || url.username || url.password || url.search || url.hash || !/^\/(?:v1\/?)?$/.test(url.pathname)
+    || !/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,159}$/.test(card.model) || card.model.includes("://")) throw Error("只读取显式本机Ollama模型信息，不切换服务");
+  const origin = url.origin, model = card.model, controller = new AbortController();
+  const abort = () => controller.abort(signal.reason ?? Error("本机模型信息读取已取消"));
+  signal.addEventListener("abort", abort, { once: true });
+  const timer = setTimeout(() => controller.abort(Error("本机模型信息读取超时")), 10_000);
+  const wait = <T,>(promise: Promise<T>): Promise<T> => new Promise((resolve, reject) => {
+    const stop = () => reject(controller.signal.reason ?? Error("本机模型信息读取已取消"));
+    promise.then(value => { controller.signal.removeEventListener("abort", stop); resolve(value); }, error => { controller.signal.removeEventListener("abort", stop); reject(error); });
+    if (controller.signal.aborted) stop(); else controller.signal.addEventListener("abort", stop, { once: true });
+  });
+  let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+  try {
+    const response = await wait(xfetch(`${origin}/api/show`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model, verbose: false }), signal: controller.signal, redirect: "error" }, { timeoutMs: 10_000, metadataOnly: true }));
+    controller.signal.throwIfAborted();
+    if (!response.ok || !response.body) { void response.body?.cancel().catch(() => {}); throw Error("本机模型信息不可用"); }
+    reader = response.body.getReader();
+    const chunks: Uint8Array[] = []; let size = 0;
+    for (;;) {
+      const { done, value } = await wait(reader.read()); controller.signal.throwIfAborted();
+      if (done) break;
+      size += value.byteLength;
+      if (size > 524288) throw Error("本机模型信息超过512KiB上限");
+      chunks.push(value);
+    }
+    const bytes = new Uint8Array(size); let offset = 0;
+    for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+    const info: unknown = JSON.parse(new TextDecoder().decode(bytes));
+    const capabilities = info && typeof info === "object" && !Array.isArray(info) ? (info as { capabilities?: unknown }).capabilities : undefined;
+    if (!Array.isArray(capabilities) || capabilities.length > 32 || capabilities.some(v => typeof v !== "string" || !/^[a-z][a-z0-9_-]{0,63}$/.test(v)) || new Set(capabilities).size !== capabilities.length) throw Error("本机模型能力信息无效");
+    controller.signal.throwIfAborted();
+    return { origin, model, capabilities: [...capabilities], vision: capabilities.includes("vision") };
+  } catch {
+    signal.throwIfAborted();
+    throw Error("本机Ollama能力未核实，不调用视觉模型或切换服务");
+  } finally {
+    clearTimeout(timer); signal.removeEventListener("abort", abort);
+    if (reader) { void reader.cancel().catch(() => {}); reader.releaseLock(); }
+  }
+}
+
 /** 拉取 Ollama 本地已安装的模型列表 */
 export async function listOllamaModels(baseUrl: string): Promise<OllamaModelInfo[]> {
   const base = ollamaBase(baseUrl);
@@ -89,8 +135,8 @@ function dataUrlToB64(dataUrl: string): string {
 export async function streamOllamaChat(
   card: ModelCard,
   msgs: ChatMsg[],
-  opts: OllamaStreamCallbacks & { system?: string; keepAlive?: number; think?: boolean },
-): Promise<{ text: string; reasoning: string }> {
+  opts: OllamaStreamCallbacks & { system?: string; keepAlive?: number; think?: boolean; numPredict?: number; headerTimeoutMs?: number; jsonSchema?: Record<string, unknown>; metadataOnly?: boolean; redirect?: "error" },
+): Promise<{ text: string; reasoning: string; completion: { protocol: "ollama"; complete: boolean; doneReason?: "stop" | "length" | "other"; evalCount?: number; promptEvalCount?: number; invalidFields?: Array<"done" | "done_reason" | "eval_count" | "prompt_eval_count"> } }> {
   const base = ollamaBase(card.baseUrl);
   // 构造 messages：system 可选 + 历史（含图片 base64）
   const apiMsgs: { role: string; content: string; images?: string[] }[] = [];
@@ -111,15 +157,26 @@ export async function streamOllamaChat(
   // keep_alive 控制 GPU 驻留；默认不传（用 Ollama 默认 5 分钟），传 0 则用完即释放
   if (opts.keepAlive !== undefined) body.keep_alive = opts.keepAlive;
   // 思考开关：think:false 关闭推理模型的思考链（Qwen3 等支持；不支持的模型自动忽略该字段）
-  if (opts.think === false) body.think = false;
+  if (opts.think !== undefined) body.think = opts.think;
+  if (opts.numPredict !== undefined) {
+    if (!Number.isInteger(opts.numPredict) || opts.numPredict < 32 || opts.numPredict > 32768) throw Error("本轮Ollama输出token上限无效");
+    body.options = { num_predict: opts.numPredict };
+  }
+  if (opts.jsonSchema) body.format = opts.jsonSchema;
+  if (opts.headerTimeoutMs !== undefined && (!Number.isInteger(opts.headerTimeoutMs) || opts.headerTimeoutMs < 1 || opts.headerTimeoutMs > 600000)) throw Error("本轮Ollama响应头等待时限无效");
 
   const resp = await xfetch(`${base}/api/chat`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
     signal: opts.signal,
-  });
+    ...(opts.redirect ? { redirect: opts.redirect } : {}),
+  }, { timeoutMs: opts.headerTimeoutMs, metadataOnly: opts.metadataOnly });
   if (!resp.ok) {
+    if (opts.metadataOnly) {
+      void resp.body?.cancel().catch(() => {});
+      throw new Error(`Ollama 本机请求失败 HTTP ${resp.status}（仅记录元数据）`);
+    }
     const txt = await resp.text().catch(() => "");
     throw new Error(`Ollama 对话失败 ${resp.status}：${txt || "请确认模型已 pull（ollama run/pull）"}`);
   }
@@ -128,6 +185,12 @@ export async function streamOllamaChat(
   // NDJSON：逐行解析 JSON
   let text = "";
   let reasoning = "";
+  // 只保存实际终行的有限诊断，不保存推理、密钥或响应整包；EOF不伪造done。
+  const completion: Awaited<ReturnType<typeof streamOllamaChat>>["completion"] = { protocol: "ollama", complete: false };
+  const invalid = (field: NonNullable<typeof completion.invalidFields>[number]) => {
+    const fields = completion.invalidFields ??= [];
+    if (!fields.includes(field)) fields.push(field);
+  };
 
   const handleLine = (line: string) => {
     const s = line.trim();
@@ -145,12 +208,36 @@ export async function streamOllamaChat(
       text += contentDelta;
       opts.onText?.(text, contentDelta);
     }
-    return j.done === true;
+    if (j.done !== undefined && typeof j.done !== "boolean") invalid("done");
+    if (j.done === true) {
+      completion.complete = true;
+      if (Object.prototype.hasOwnProperty.call(j, "done_reason")) {
+        if (typeof j.done_reason !== "string" || !/^[A-Za-z][A-Za-z0-9_-]{0,39}$/.test(j.done_reason)) invalid("done_reason");
+        else completion.doneReason = j.done_reason === "stop" || j.done_reason === "length" ? j.done_reason : "other";
+      }
+      for (const [field, key] of [["eval_count", "evalCount"], ["prompt_eval_count", "promptEvalCount"]] as const) {
+        if (!Object.prototype.hasOwnProperty.call(j, field)) continue;
+        const value = j[field];
+        if (typeof value === "number" && Number.isSafeInteger(value) && value >= 0 && value <= 1_000_000_000) completion[key] = value;
+        else invalid(field);
+      }
+      return true;
+    }
+    return false;
   };
 
   await readStreamLines(resp, handleLine, opts.signal);
 
-  return { text, reasoning };
+  return { text, reasoning, completion };
+}
+
+/** 仅有限白名单值进入现有错误记录；未知reason只分类，不回显原值或猜测token耗尽。 */
+export function ollamaCompletionDiagnostic(completion?: Awaited<ReturnType<typeof streamOllamaChat>>["completion"]): string {
+  if (!completion) return "";
+  const count = (value: unknown) => typeof value === "number" && Number.isSafeInteger(value) && value >= 0 && value <= 1_000_000_000 ? String(value) : "未给";
+  const reason = completion.doneReason === "stop" || completion.doneReason === "length" || completion.doneReason === "other" ? completion.doneReason : "未给";
+  const fields = ["done", "done_reason", "eval_count", "prompt_eval_count"].filter(field => completion.invalidFields?.some(value => value === field));
+  return `；Ollama结束诊断：complete=${completion.complete === true}；done_reason=${reason}；eval_count=${count(completion.evalCount)}；prompt_eval_count=${count(completion.promptEvalCount)}${fields.length ? `；invalid_fields=${fields.join(",")}` : ""}`;
 }
 
 /* ---------------- GGUF 导入辅助（方案 §21.4） ---------------- */

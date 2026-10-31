@@ -1,0 +1,542 @@
+[
+  {
+    "name": "画板 1",
+    "corrections": false,
+    "before": {
+      "coreMissing": 0.00028509522180408255,
+      "coreExtra": 0.0001405710378934791,
+      "missingPixels": 15,
+      "extraPixels": 88,
+      "mae": 2.0155197712914754
+    },
+    "after": {
+      "coreMissing": 0.00028509522180408255,
+      "coreExtra": 0.00014216843605135954,
+      "missingPixels": 15,
+      "extraPixels": 89,
+      "mae": 2.0241185384962934
+    },
+    "maeDelta": 0.008598767204818003,
+    "parts": [
+      {
+        "id": "part-body-1",
+        "part": "主体",
+        "before": 83,
+        "after": 83,
+        "jointBefore": 0,
+        "jointAfter": 0
+      },
+      {
+        "id": "part-leg-1",
+        "part": "腿",
+        "before": 233,
+        "after": 233,
+        "jointBefore": 0,
+        "jointAfter": 0
+      },
+      {
+        "id": "part-leg-2",
+        "part": "腿",
+        "before": 112,
+        "after": 112,
+        "jointBefore": 0,
+        "jointAfter": 0
+      },
+      {
+        "id": "part-arm-1",
+        "part": "手臂",
+        "before": 116,
+        "after": 116,
+        "jointBefore": 0,
+        "jointAfter": 0
+      },
+      {
+        "id": "part-arm-2",
+        "part": "手臂",
+        "before": 173,
+        "after": 173,
+        "jointBefore": 0,
+        "jointAfter": 0
+      },
+      {
+        "id": "part-sock-1",
+        "part": "袜子",
+        "before": 225,
+        "after": 93,
+        "jointBefore": 173,
+        "jointAfter": 41
+      },
+      {
+        "id": "part-sock-2",
+        "part": "袜子",
+        "before": 149,
+        "after": 69,
+        "jointBefore": 101,
+        "jointAfter": 21
+      },
+      {
+        "id": "part-hand-1",
+        "part": "手",
+        "before": 192,
+        "after": 138,
+        "jointBefore": 73,
+        "jointAfter": 19
+      },
+      {
+        "id": "part-hand-2",
+        "part": "手",
+        "before": 213,
+        "after": 150,
+        "jointBefore": 94,
+        "jointAfter": 31
+      },
+      {
+        "id": "part-shoe-1",
+        "part": "鞋",
+        "before": 153,
+        "after": 153,
+        "jointBefore": 0,
+        "jointAfter": 0
+      },
+      {
+        "id": "part-shoe-2",
+        "part": "鞋",
+        "before": 328,
+        "after": 328,
+        "jointBefore": 0,
+        "jointAfter": 0
+      },
+      {
+        "id": "part-shoelace-1",
+        "part": "鞋带",
+        "before": 215,
+        "after": 215,
+        "jointBefore": 0,
+        "jointAfter": 0
+      },
+      {
+        "id": "part-shoelace-inferred-part-shoe-2",
+        "part": "鞋带",
+        "before": 215,
+        "after": 215,
+        "jointBefore": 0,
+        "jointAfter": 0
+      },
+      {
+        "id": "part-text-1",
+        "part": "文字",
+        "before": 916,
+        "after": 916,
+        "jointBefore": 0,
+        "jointAfter": 0
+      }
+    ]
+  },
+  {
+    "name": "画板 1",
+    "corrections": true,
+    "before": {
+      "coreMissing": 0.0002660888736838104,
+      "coreExtra": 0.0001405710378934791,
+      "missingPixels": 14,
+      "extraPixels": 88,
+      "mae": 2.0367119357492567
+    },
+    "after": {
+      "coreMissing": 0.0002660888736838104,
+      "coreExtra": 0.00014376583420923998,
+      "missingPixels": 14,
+      "extraPixels": 90,
+      "mae": 2.045324576408745
+    },
+    "maeDelta": 0.008612640659488413,
+    "parts": [
+      {
+        "id": "part-body-1",
+        "part": "主体",
+        "before": 83,
+        "after": 83,
+        "jointBefore": 0,
+        "jointAfter": 0
+      },
+      {
+        "id": "part-leg-1",
+        "part": "腿",
+        "before": 138,
+        "after": 138,
+        "jointBefore": 0,
+        "jointAfter": 0
+      },
+      {
+        "id": "part-leg-2",
+        "part": "腿",
+        "before": 59,
+        "after": 59,
+        "jointBefore": 0,
+        "jointAfter": 0
+      },
+      {
+        "id": "part-arm-1",
+        "part": "手臂",
+        "before": 116,
+        "after": 116,
+        "jointBefore": 0,
+        "jointAfter": 0
+      },
+      {
+        "id": "part-arm-2",
+        "part": "手臂",
+        "before": 173,
+        "after": 173,
+        "jointBefore": 0,
+        "jointAfter": 0
+      },
+      {
+        "id": "part-sock-1",
+        "part": "袜子",
+        "before": 289,
+        "after": 236,
+        "jointBefore": 72,
+        "jointAfter": 19
+      },
+      {
+        "id": "part-sock-2",
+        "part": "袜子",
+        "before": 213,
+        "after": 176,
+        "jointBefore": 55,
+        "jointAfter": 18
+      },
+      {
+        "id": "part-hand-1",
+        "part": "手",
+        "before": 192,
+        "after": 138,
+        "jointBefore": 73,
+        "jointAfter": 19
+      },
+      {
+        "id": "part-hand-2",
+        "part": "手",
+        "before": 213,
+        "after": 150,
+        "jointBefore": 94,
+        "jointAfter": 31
+      },
+      {
+        "id": "part-shoe-1",
+        "part": "鞋",
+        "before": 238,
+        "after": 184,
+        "jointBefore": 85,
+        "jointAfter": 31
+      },
+      {
+        "id": "part-shoe-2",
+        "part": "鞋",
+        "before": 470,
+        "after": 374,
+        "jointBefore": 142,
+        "jointAfter": 46
+      },
+      {
+        "id": "part-shoelace-1",
+        "part": "鞋带",
+        "before": 215,
+        "after": 215,
+        "jointBefore": 0,
+        "jointAfter": 0
+      },
+      {
+        "id": "part-shoelace-inferred-part-shoe-2",
+        "part": "鞋带",
+        "before": 148,
+        "after": 148,
+        "jointBefore": 0,
+        "jointAfter": 0
+      },
+      {
+        "id": "part-text-1",
+        "part": "文字",
+        "before": 916,
+        "after": 916,
+        "jointBefore": 0,
+        "jointAfter": 0
+      }
+    ]
+  },
+  {
+    "name": "画板 2",
+    "corrections": false,
+    "before": {
+      "coreMissing": 3.9092277320615315e-05,
+      "coreExtra": 7.466634470115193e-05,
+      "missingPixels": 2,
+      "extraPixels": 47,
+      "mae": 2.640714057462924
+    },
+    "after": {
+      "coreMissing": 3.9092277320615315e-05,
+      "coreExtra": 7.784363596503073e-05,
+      "missingPixels": 2,
+      "extraPixels": 49,
+      "mae": 2.644143575457489
+    },
+    "maeDelta": 0.0034295179945647014,
+    "parts": [
+      {
+        "id": "part-body-1",
+        "part": "主体",
+        "before": 318,
+        "after": 318,
+        "jointBefore": 0,
+        "jointAfter": 0
+      },
+      {
+        "id": "part-leg-1",
+        "part": "腿",
+        "before": 62,
+        "after": 62,
+        "jointBefore": 0,
+        "jointAfter": 0
+      },
+      {
+        "id": "part-leg-2",
+        "part": "腿",
+        "before": 86,
+        "after": 86,
+        "jointBefore": 0,
+        "jointAfter": 0
+      },
+      {
+        "id": "part-arm-1",
+        "part": "手臂",
+        "before": 46,
+        "after": 46,
+        "jointBefore": 0,
+        "jointAfter": 0
+      },
+      {
+        "id": "part-arm-2",
+        "part": "手臂",
+        "before": 134,
+        "after": 134,
+        "jointBefore": 0,
+        "jointAfter": 0
+      },
+      {
+        "id": "part-sock-1",
+        "part": "袜子",
+        "before": 230,
+        "after": 185,
+        "jointBefore": 79,
+        "jointAfter": 34
+      },
+      {
+        "id": "part-sock-2",
+        "part": "袜子",
+        "before": 204,
+        "after": 166,
+        "jointBefore": 66,
+        "jointAfter": 28
+      },
+      {
+        "id": "part-hand-1",
+        "part": "手",
+        "before": 161,
+        "after": 125,
+        "jointBefore": 52,
+        "jointAfter": 16
+      },
+      {
+        "id": "part-hand-2",
+        "part": "手",
+        "before": 222,
+        "after": 147,
+        "jointBefore": 138,
+        "jointAfter": 63
+      },
+      {
+        "id": "part-shoe-1",
+        "part": "鞋",
+        "before": 242,
+        "after": 193,
+        "jointBefore": 80,
+        "jointAfter": 31
+      },
+      {
+        "id": "part-shoe-2",
+        "part": "鞋",
+        "before": 267,
+        "after": 201,
+        "jointBefore": 95,
+        "jointAfter": 29
+      },
+      {
+        "id": "part-shoelace-1",
+        "part": "鞋带",
+        "before": 206,
+        "after": 206,
+        "jointBefore": 0,
+        "jointAfter": 0
+      },
+      {
+        "id": "part-shoelace-2",
+        "part": "鞋带",
+        "before": 249,
+        "after": 249,
+        "jointBefore": 0,
+        "jointAfter": 0
+      },
+      {
+        "id": "part-text-1",
+        "part": "文字",
+        "before": 740,
+        "after": 740,
+        "jointBefore": 0,
+        "jointAfter": 0
+      },
+      {
+        "id": "part-decoration-1",
+        "part": "感叹/装饰",
+        "before": 63,
+        "after": 63,
+        "jointBefore": 0,
+        "jointAfter": 0
+      }
+    ]
+  },
+  {
+    "name": "画板 3",
+    "corrections": false,
+    "before": {
+      "coreMissing": 5.05706049930044e-05,
+      "coreExtra": 0.00027904139546655073,
+      "missingPixels": 3,
+      "extraPixels": 172,
+      "mae": 2.3547234257444147
+    },
+    "after": {
+      "coreMissing": 5.05706049930044e-05,
+      "coreExtra": 0.00028390839655026965,
+      "missingPixels": 3,
+      "extraPixels": 175,
+      "mae": 2.3603185900130548
+    },
+    "maeDelta": 0.0055951642686400405,
+    "parts": [
+      {
+        "id": "part-body-3",
+        "part": "主体",
+        "before": 476,
+        "after": 476,
+        "jointBefore": 0,
+        "jointAfter": 0
+      },
+      {
+        "id": "part-leg-1",
+        "part": "腿",
+        "before": 76,
+        "after": 76,
+        "jointBefore": 0,
+        "jointAfter": 0
+      },
+      {
+        "id": "part-leg-2",
+        "part": "腿",
+        "before": 60,
+        "after": 60,
+        "jointBefore": 0,
+        "jointAfter": 0
+      },
+      {
+        "id": "part-arm-1",
+        "part": "手臂",
+        "before": 49,
+        "after": 49,
+        "jointBefore": 0,
+        "jointAfter": 0
+      },
+      {
+        "id": "part-arm-2",
+        "part": "手臂",
+        "before": 56,
+        "after": 56,
+        "jointBefore": 0,
+        "jointAfter": 0
+      },
+      {
+        "id": "part-sock-1",
+        "part": "袜子",
+        "before": 181,
+        "after": 133,
+        "jointBefore": 63,
+        "jointAfter": 15
+      },
+      {
+        "id": "part-sock-2",
+        "part": "袜子",
+        "before": 197,
+        "after": 150,
+        "jointBefore": 70,
+        "jointAfter": 23
+      },
+      {
+        "id": "part-hand-1",
+        "part": "手",
+        "before": 152,
+        "after": 112,
+        "jointBefore": 57,
+        "jointAfter": 17
+      },
+      {
+        "id": "part-hand-2",
+        "part": "手",
+        "before": 127,
+        "after": 98,
+        "jointBefore": 45,
+        "jointAfter": 16
+      },
+      {
+        "id": "part-shoe-1",
+        "part": "鞋",
+        "before": 241,
+        "after": 202,
+        "jointBefore": 65,
+        "jointAfter": 26
+      },
+      {
+        "id": "part-shoe-2",
+        "part": "鞋",
+        "before": 235,
+        "after": 189,
+        "jointBefore": 70,
+        "jointAfter": 24
+      },
+      {
+        "id": "part-shoelace-1",
+        "part": "鞋带",
+        "before": 206,
+        "after": 206,
+        "jointBefore": 0,
+        "jointAfter": 0
+      },
+      {
+        "id": "part-shoelace-2",
+        "part": "鞋带",
+        "before": 214,
+        "after": 214,
+        "jointBefore": 0,
+        "jointAfter": 0
+      },
+      {
+        "id": "part-text-1",
+        "part": "文字",
+        "before": 509,
+        "after": 509,
+        "jointBefore": 0,
+        "jointAfter": 0
+      }
+    ]
+  }
+]

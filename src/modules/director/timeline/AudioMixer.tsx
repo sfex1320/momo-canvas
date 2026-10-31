@@ -1,3 +1,4 @@
+import { NumberInput } from "../../../ui/NumberInput";
 /**
  * 音频混音器（方案 §11.3 / §12.3）— 成片工作区
  *
@@ -63,7 +64,7 @@ export function AudioMixer({ project }: { project: DirectorProject }) {
                 <i>{Math.round((t.muted ? 0 : (t.volume ?? 1)) * 100)}%</i>
               </label>
               <label className="ds-mixer-fade" title="淡入/淡出秒数">
-                <input
+                <NumberInput
                   className="input sm nodrag"
                   type="number"
                   min={0}
@@ -71,7 +72,7 @@ export function AudioMixer({ project }: { project: DirectorProject }) {
                   value={t.fadeIn ?? 0}
                   onChange={(e) => patchAudioTrack(project.id, t.id, { fadeIn: Math.max(0, Number(e.target.value) || 0) })}
                 />
-                <input
+                <NumberInput
                   className="input sm nodrag"
                   type="number"
                   min={0}

@@ -112,7 +112,14 @@ export function gptSize(ratio: string, tier: string): { w: number; h: number } |
     w = h * r;
   }
   const to16 = (v: number) => Math.max(256, Math.round(v / 16) * 16);
-  return { w: to16(w), h: to16(h) };
+  w = to16(w);
+  h = to16(h);
+  // 两边独立四舍五入可能超过 829 万像素（如 4:3 超清）；缩短长边至合法步长。
+  while (w * h > TIER_AREA["4K"]) {
+    if (w >= h) w -= 16;
+    else h -= 16;
+  }
+  return { w, h };
 }
 
 /** 给定 w/h 数值比，返回列表中最接近的比例档（默认 Banana 档位，跳过 auto） */
@@ -267,6 +274,8 @@ export function chatCaps(card: Pick<ModelCard, "id" | "protocol" | "model">): Ch
   // 协议本身不等于视觉能力（Anthropic 兼容端点也可能承载纯文本模型）。
   // MiniMax Anthropic 官方：M3 支持图/视频，M2.x 仅文本与工具块，因此只能精确放行 M3。
   const vision =
+    // 本机中转站的 Kimi k3 别名已通过真实图像请求验证；不泛化放行 k 系列。
+    m === "k3" ||
     card.protocol === "gemini" ||
     /(claude|gemini)/.test(m) ||
     // 明确带视觉的系列 / 视觉后缀（vl、-v、vision、omni）；纯推理模型（o1/o3）不算。

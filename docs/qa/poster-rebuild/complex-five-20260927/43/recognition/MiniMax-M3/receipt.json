@@ -1,0 +1,17 @@
+{
+  "model": "MiniMax-M3",
+  "returnedModel": "MiniMax-M3",
+  "provider": "momo",
+  "usage": {
+    "total_tokens": 6238,
+    "total_characters": 0,
+    "prompt_tokens": 4641,
+    "completion_tokens": 1597,
+    "prompt_tokens_details": {
+      "cached_tokens": 128
+    }
+  },
+  "requestId": "070727de135ef8f4a9b2b8231005dd5c",
+  "seconds": 13.930836200714111,
+  "reasoningSaved": false
+}

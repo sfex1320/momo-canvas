@@ -379,6 +379,18 @@ pub fn run_core(
     run_core_cancel(input_bytes, None, out_path, cfg, progress, &cancel)
 }
 
+/// vector_rebuild 基线路径专用：与 run_core 完全相同的配置/行为，仅把取消旗标
+/// 交给调用方持有（现有调用不受影响，零行为变化）。
+pub fn run_core_with_cancel(
+    input_bytes: &[u8],
+    out_path: &str,
+    cfg: &VectorizeConfig,
+    progress: &dyn Fn(VecEvent),
+    cancel: &AtomicBool,
+) -> SResult<VectorizeResult> {
+    run_core_cancel(input_bytes, None, out_path, cfg, progress, cancel)
+}
+
 fn run_core_cancel(
     input_bytes: &[u8],
     reference_bytes: Option<&[u8]>,

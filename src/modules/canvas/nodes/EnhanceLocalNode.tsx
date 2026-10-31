@@ -10,7 +10,7 @@ import { memo } from "react";
 import type { NodeProps } from "@xyflow/react";
 import { mediaNodeWidth, NodeShell, PortIn, PortOut } from "../NodeShell";
 import { IcDownload, IcImage, IcUpscale } from "../../../ui/icons";
-import { toast, useUi } from "../../../core/stores/uiStore";
+import { toast } from "../../../core/stores/uiStore";
 import { saveImageAs } from "../../../core/services/imageSaver";
 import { useSettings } from "../../../core/stores/settingsStore";
 import { errMsg } from "../../../core/utils";
@@ -20,7 +20,6 @@ import type { EnhanceLocalData } from "../../../core/types";
 
 export const EnhanceLocalNode = memo(function EnhanceLocalNode({ id, data, selected }: NodeProps) {
   const d = data as EnhanceLocalData;
-  const setLightbox = useUi((s) => s.setLightbox);
   const running = d.status === "running";
   const main = d.result;
   const dims = useImageDims(main);
@@ -50,9 +49,7 @@ export const EnhanceLocalNode = memo(function EnhanceLocalNode({ id, data, selec
       headExtra={
         main ? (
           <>
-            <button className="nt-btn" title="放大预览" onClick={() => setLightbox(main)}>
-              <IcUpscale size={14} /> 放大
-            </button>
+            
             <button className="nt-btn" title="保存到本地" onClick={save}>
               <IcDownload size={14} /> 保存
             </button>
@@ -71,7 +68,7 @@ export const EnhanceLocalNode = memo(function EnhanceLocalNode({ id, data, selec
           </div>
         ) : main ? (
           <div className="media-main">
-            <Thumb className="img-main" src={main} alt="" res onClick={() => setLightbox(main)} />
+            <Thumb className="img-main" src={main} alt="" res />
             {typeof d.fidelityScore === "number" ? (
               <div
                 className={`enh-fidelity ${d.qualityGate ?? "passed"}`}

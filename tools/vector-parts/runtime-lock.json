@@ -1,0 +1,133 @@
+{
+  "schemaVersion": 1,
+  "created": "2026-10-31",
+  "by": "Claude（数据核对，非代码）",
+  "uv": {
+    "version": "0.11.26",
+    "url": "https://github.com/astral-sh/uv/releases/download/0.11.26/uv-x86_64-pc-windows-msvc.zip",
+    "sha256": "4e1278ede866be6c0bf32d2f466cc6de7a9fb399ecf20c9ce2d186e52424be47",
+    "size": 24928660,
+    "binary": "uv.exe"
+  },
+  "python": {
+    "version": "3.11.15",
+    "source": "uv python install（uv 内置校验）"
+  },
+  "packages": {
+    "lockFile": "requirements-lock.txt",
+    "requireHashes": true,
+    "noDeps": true,
+    "indexes": {
+      "official": {
+        "indexUrl": "https://download.pytorch.org/whl/cpu",
+        "extraIndexUrl": "https://pypi.org/simple"
+      },
+      "mirror": {
+        "findLinks": "https://mirrors.aliyun.com/pytorch-wheels/cpu/",
+        "indexUrl": "https://pypi.tuna.tsinghua.edu.cn/simple",
+        "verified": true,
+        "note": "阿里云 pytorch-wheels 为平铺目录，用 --find-links；2026-10-31 Claude 沙箱外不经代理在全新目录实装通过（real_install_and_detect，789 秒，画板1检测与 8 线程参照逐项一致）。--require-hashes 保证字节与官方一致"
+      }
+    },
+    "indexStrategy": "unsafe-best-match",
+    "installedSizeBytesApprox": 697303040
+  },
+  "models": [
+    {
+      "repo": "IDEA-Research/grounding-dino-base",
+      "revision": "12bdfa3120f3e7ec7b434d90674b3396eccf88eb",
+      "files": [
+        {
+          "file": "config.json",
+          "size": 1737,
+          "sha256": "eda416dae6f49419ff831b1c190ec430a060b19aae688dbaf2425a075b650608"
+        },
+        {
+          "file": "model.safetensors",
+          "size": 933400872,
+          "sha256": "5548f844c928c4b6f411fa8cbcc2bfa8dbbba437cb1d513975519f93c2a9ed21"
+        },
+        {
+          "file": "preprocessor_config.json",
+          "size": 457,
+          "sha256": "8454179ba95e2ad22947835aad7b45862a601fc0055ab88bf1ee70892d3aea60"
+        },
+        {
+          "file": "special_tokens_map.json",
+          "size": 125,
+          "sha256": "b6d346be366a7d1d48332dbc9fdf3bf8960b5d879522b7799ddba59e76237ee3"
+        },
+        {
+          "file": "tokenizer.json",
+          "size": 711396,
+          "sha256": "d241a60d5e8f04cc1b2b3e9ef7a4921b27bf526d9f6050ab90f9267a1f9e5c66"
+        },
+        {
+          "file": "tokenizer_config.json",
+          "size": 1237,
+          "sha256": "d40ab645b68211910b9170d22433d43186a6ec8ee6fd10ba170524b25bf4fb56"
+        },
+        {
+          "file": "vocab.txt",
+          "size": 231508,
+          "sha256": "07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3"
+        }
+      ],
+      "urls": {
+        "official": "https://huggingface.co/IDEA-Research/grounding-dino-base/resolve/12bdfa3120f3e7ec7b434d90674b3396eccf88eb/{file}",
+        "mirror": "https://hf-mirror.com/IDEA-Research/grounding-dino-base/resolve/12bdfa3120f3e7ec7b434d90674b3396eccf88eb/{file}",
+        "mirrorVerified": true
+      }
+    },
+    {
+      "repo": "facebook/sam2.1-hiera-small",
+      "revision": "ee5bba1d82bb8749febdf90f45e84b687142ba03",
+      "files": [
+        {
+          "file": "config.json",
+          "size": 5698,
+          "sha256": "97ff9f65b76d107acda4247885f0a5555d0048850ae3c5f97183df289aaecde9"
+        },
+        {
+          "file": "model.safetensors",
+          "size": 184305280,
+          "sha256": "0a4067b11ce1e23d5229203f11c718a823060d15a4b23fa2372a7d4b77cbbc60"
+        },
+        {
+          "file": "preprocessor_config.json",
+          "size": 683,
+          "sha256": "6ebf229ee259368ce4a8d4f2fe893a72b053023710853e257253939e601f583d"
+        },
+        {
+          "file": "processor_config.json",
+          "size": 95,
+          "sha256": "f8a68e865cfad115c1c2763f3d93eca7b1c622da06da2a9273eb437fb2389b6d"
+        },
+        {
+          "file": "video_preprocessor_config.json",
+          "size": 705,
+          "sha256": "9fccfe5f464ec38c2f236d0e6a68e95511c80c22132fc2fa4b9f7b65f24fad95"
+        }
+      ],
+      "urls": {
+        "official": "https://huggingface.co/facebook/sam2.1-hiera-small/resolve/ee5bba1d82bb8749febdf90f45e84b687142ba03/{file}",
+        "mirror": "https://hf-mirror.com/facebook/sam2.1-hiera-small/resolve/ee5bba1d82bb8749febdf90f45e84b687142ba03/{file}",
+        "mirrorVerified": true
+      }
+    }
+  ],
+  "detection": {
+    "device": "cpu",
+    "boxThreshold": 0.3,
+    "textThreshold": 0.25,
+    "promptGroups": [
+      "hand . shoe . shoelace . sock . leg . arm . megaphone . text . exclamation mark",
+      "finger . shoe sole . stripe",
+      "cartoon body . three stripes block . glove . shoelace . sneaker . sock . letter"
+    ]
+  },
+  "validation": {
+    "env": "eval/envs/parts-cpu-lock（由本锁实装）",
+    "result": "三图×三组检测与 C 组合（base+small CPU）逐项一致 9/9；每组约6–7秒/图（12线程）"
+  }
+}

@@ -1,3 +1,4 @@
+import { NumberInput } from "../../../ui/NumberInput";
 /**
  * 轻量时间线（方案 §11.2 / §11.3）— 成片工作区的轨道视图
  *
@@ -196,7 +197,7 @@ export function PostTimeline({ project }: { project: DirectorProject }) {
           </div>
           <label className="ds-tl-field">
             位置（秒）
-            <input
+            <NumberInput
               className="input sm nodrag"
               type="number"
               min={0}
@@ -210,7 +211,7 @@ export function PostTimeline({ project }: { project: DirectorProject }) {
           </label>
           <label className="ds-tl-field">
             时长（秒）
-            <input
+            <NumberInput
               className="input sm nodrag"
               type="number"
               min={0.2}
@@ -275,7 +276,7 @@ function ClipParamPop({
       <div className="ds-tl-fields">
         <label className="ds-tl-field">
           入点（秒）
-          <input
+          <NumberInput
             className="input sm nodrag"
             type="number"
             min={0}
@@ -287,7 +288,7 @@ function ClipParamPop({
         </label>
         <label className="ds-tl-field">
           出点（秒）
-          <input
+          <NumberInput
             className="input sm nodrag"
             type="number"
             min={0}
@@ -312,7 +313,7 @@ function ClipParamPop({
         {ov.transition === "fade" ? (
           <label className="ds-tl-field">
             淡化时长
-            <input
+            <NumberInput
               className="input sm nodrag"
               type="number"
               min={0.1}
@@ -338,7 +339,7 @@ function ClipParamPop({
         </label>
         <label className="ds-tl-field">
           淡入/淡出（秒）
-          <input
+          <NumberInput
             className="input sm nodrag"
             type="number"
             min={0}
@@ -346,7 +347,7 @@ function ClipParamPop({
             value={ov.fadeIn ?? 0}
             onChange={(e) => patch({ fadeIn: Math.max(0, Number(e.target.value) || 0) })}
           />
-          <input
+          <NumberInput
             className="input sm nodrag"
             type="number"
             min={0}

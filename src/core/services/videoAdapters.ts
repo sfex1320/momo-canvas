@@ -20,6 +20,8 @@ import { trimBase } from "./http.ts";
 import type { VideoGenReq, AdapterSpecReport } from "./videoGen";
 import type { ModelCard } from "../types";
 import { xfetch } from "./http.ts";
+import {remoteRequestGuard,reportRemoteJob,reportRemoteTerminal} from './remoteSubmitGuard';
+async function adapterSubmit(card:ModelCard,req:VideoGenReq,url:string,init:RequestInit){const dispatchGuard=req.submitGuard?await remoteRequestGuard(card,'video',req,url,init):undefined;return xfetch(url,init,dispatchGuard?{dispatchGuard}:undefined);}
 
 const sleep = (ms: number, signal?: AbortSignal) =>
   new Promise<void>((res, rej) => {
@@ -57,7 +59,7 @@ export function buildArkSeedanceBody(card: ModelCard, req: VideoGenReq): { body:
   if (req.resolution) body.resolution = req.resolution; // 720p / 1080p
   if (req.aspect) body.ratio = req.aspect;
   if (req.seed !== undefined) body.seed = req.seed;
-  if (req.audio !== undefined && req.audio) body.audio = true; // Seedance 原生同步音频
+  if (req.audio !== undefined) body.generate_audio = req.audio; // Seedance 原生同步音频
   const unapplied: AdapterSpecReport["unapplied"] = [{ field: "fps", reason: "火山方舟协议没有帧率直出参数——未发送 fps" }];
   if (dur !== asked) unapplied.push({ field: "durationSec", reason: `官方 API 整数 4–15 秒——${asked}s 已取整为 ${dur}s` });
   return {
@@ -85,9 +87,34 @@ export function buildDashscopeWanBody(card: ModelCard, req: VideoGenReq): { inpu
   const asked = Number(req.duration) || 5;
   const dur = Math.max(2, Math.min(15, Math.round(asked)));
   const params: Record<string, unknown> = { duration: dur, prompt_extend: true, watermark: false };
+  // 旧文生协议只接已确认的size枚举；2.7/图生协议另用resolution，不能套用此表。
+  const modelResolutions: Record<string, string[]> = {
+    "wan2.6-t2v": ["720p", "1080p"],
+    "wan2.5-t2v-preview": ["480p", "720p", "1080p"],
+    "wan2.2-t2v-plus": ["480p", "1080p"],
+    "wanx2.1-t2v-turbo": ["480p", "720p"],
+    "wanx2.1-t2v-plus": ["720p"],
+  };
+  const supported = modelResolutions[card.model];
+  // 仅已确认的纯文生请求采用新表；其余原多模态/历史型号保留旧协议行为。
+  if (Array.isArray(supported) && !req.image && !req.refImages?.[0] && !req.lastFrame && !req.video && !req.refAudio) {
+  if (req.resolution !== undefined || req.aspect !== undefined) {
+    const resolution = req.resolution?.toLowerCase() ?? "720p";
+    const aspect = req.aspect ?? "16:9";
+    const sizes: Record<string, Record<string, string>> = {
+      "480p": { "16:9": "832*480", "9:16": "480*832", "1:1": "624*624" },
+      "720p": { "16:9": "1280*720", "9:16": "720*1280", "1:1": "960*960", "4:3": "1088*832", "3:4": "832*1088" },
+      "1080p": { "16:9": "1920*1080", "9:16": "1080*1920", "1:1": "1440*1440", "4:3": "1632*1248", "3:4": "1248*1632" },
+    };
+    const size = sizes[resolution]?.[aspect];
+    if (!supported.includes(resolution) || typeof size !== "string") throw new Error(`DashScope 模型 ${card.model} 不支持分辨率 ${req.resolution ?? "720p"} 与画幅 ${aspect} 的组合`);
+    params.size = size;
+  }
+  } else {
   if (req.resolution) params.size = req.resolution === "1080p" ? "1920*1080" : "1280*720";
   if (req.aspect && !req.resolution) {
     params.size = req.aspect === "9:16" ? "720*1280" : req.aspect === "1:1" ? "960*960" : "1280*720";
+  }
   }
   if (req.seed !== undefined) params.seed = req.seed;
   if (req.audio !== undefined) params.audio = req.audio; // 原生音频 / 自动配音
@@ -165,7 +192,7 @@ export async function genArkSeedance(card: ModelCard, req: VideoGenReq): Promise
   const { body, report } = buildArkSeedanceBody(card, req);
   req.onSpecApplied?.(report);
 
-  const create = await xfetch(`${base}/api/v3/contents/generations/tasks`, {
+  const create = await adapterSubmit(card,req,`${base}/api/v3/contents/generations/tasks`, {
     method: "POST",
     headers,
     body: JSON.stringify(body),
@@ -177,6 +204,7 @@ export async function genArkSeedance(card: ModelCard, req: VideoGenReq): Promise
   }
   const created = (await create.json()) as { id?: string };
   if (!created.id) throw new Error("火山方舟未返回任务 id");
+  await reportRemoteJob(card,req,created.id,{method:'GET',url:`${base}/api/v3/contents/generations/tasks/${encodeURIComponent(created.id)}`});
   req.onProgress?.(`已提交（${created.id.slice(0, 12)}…），轮询中`);
 
   // 轮询：queued → running → succeeded/failed（含 cancelled/expired）；中止时尽力取消远端任务
@@ -196,6 +224,7 @@ export async function genArkSeedance(card: ModelCard, req: VideoGenReq): Promise
       return task.content.video_url;
     }
     if (task.status === "failed" || task.status === "cancelled" || task.status === "expired") {
+      if(task.status!=='expired')await reportRemoteTerminal(req,created.id!,task.status,task);
       throw new Error(`火山方舟任务${task.status === "failed" ? "失败" : "已取消/过期"}：${task.error?.message ?? "未给出原因"}${/asset:\/\//.test(task.error?.message ?? "") ? "（火山可信素材需先通过素材库审核，肖像素材需授权）" : ""}`);
     }
     if (i % 6 === 0) req.onProgress?.(`${task.status === "running" ? "生成中" : "排队中"}… ${(i * 5) / 6 | 0}0 秒`);
@@ -227,7 +256,7 @@ export async function genDashscopeWan(card: ModelCard, req: VideoGenReq): Promis
   const built = buildDashscopeWanBody(card, req);
   req.onSpecApplied?.(built.report);
 
-  const create = await xfetch(`${base}/api/v1/services/aigc/video-generation/video-synthesis`, {
+  const create = await adapterSubmit(card,req,`${base}/api/v1/services/aigc/video-generation/video-synthesis`, {
     method: "POST",
     headers,
     body: JSON.stringify({ model: built.model, input: built.input, parameters: built.params }),
@@ -242,6 +271,7 @@ export async function genDashscopeWan(card: ModelCard, req: VideoGenReq): Promis
   const created = (await create.json()) as { output?: { task_id?: string } };
   const taskId = created.output?.task_id;
   if (!taskId) throw new Error("DashScope 未返回 task_id");
+  await reportRemoteJob(card,req,taskId,{method:'GET',url:`${base}/api/v1/tasks/${encodeURIComponent(taskId)}`});
   req.onProgress?.(`已提交（${taskId.slice(0, 12)}…），轮询中`);
 
   const pollLoop = async (): Promise<string> => {
@@ -253,6 +283,7 @@ export async function genDashscopeWan(card: ModelCard, req: VideoGenReq): Promis
     const st = task.output?.task_status;
     if (st === "SUCCEEDED" && task.output?.video_url) return task.output.video_url;
     if (st === "FAILED" || st === "CANCELED" || st === "UNKNOWN") {
+      if(st!=='UNKNOWN')await reportRemoteTerminal(req,taskId,st.toLowerCase(),task);
       throw new Error(`DashScope 任务${st === "FAILED" ? "失败" : "已取消"}：${task.output?.message ?? "未给出原因"}`);
     }
     if (i % 6 === 0) req.onProgress?.(`${st === "RUNNING" ? "生成中" : "排队中"}… ${(i * 5) / 6 | 0}0 秒`);
@@ -275,7 +306,7 @@ export async function genGoogleVideo(card: ModelCard, req: VideoGenReq): Promise
   const built = buildGoogleVideoBody(card, req);
   req.onSpecApplied?.(built.report);
 
-  const create = await xfetch(`${base}/v1beta/models/${built.model}`, {
+  const create = await adapterSubmit(card,req,`${base}/v1beta/models/${built.model}`, {
     method: "POST",
     headers,
     body: JSON.stringify({ instances: [built.instance], parameters: built.parameters }),
@@ -289,6 +320,7 @@ export async function genGoogleVideo(card: ModelCard, req: VideoGenReq): Promise
   }
   const op = (await create.json()) as { name?: string };
   if (!op.name) throw new Error("Google 未返回 operation name");
+  await reportRemoteJob(card,req,op.name,{method:'GET',url:`${base}/v1beta/${op.name}`});
   req.onProgress?.("已提交，轮询 operation…");
 
   const pollLoop = async (): Promise<string> => {
@@ -302,7 +334,7 @@ export async function genGoogleVideo(card: ModelCard, req: VideoGenReq): Promise
       response?: Record<string, unknown>;
     };
     if (task.done) {
-      if (task.error) throw new Error(`Google 生成失败：${task.error.message ?? "未给出原因"}`);
+      if (task.error) {await reportRemoteTerminal(req,op.name!,'failed',task);throw new Error(`Google 生成失败：${task.error.message ?? "未给出原因"}`);}
       const resp = task.response ?? {};
       // 宽容解析：generateVideoResponse.generatedSamples[].video.uri / generatedVideos[].video.uri / RSC 视频
       const uri =

@@ -1,0 +1,84 @@
+{
+  "outputs": [
+    {
+      "id": 26,
+      "mode": "box",
+      "rgbByteExact": true,
+      "sha256": "d39d32fa18402c1e0279a276e8bfa0fde4f8deee549711051c63766fe023266b"
+    },
+    {
+      "id": 26,
+      "mode": "vision",
+      "rgbByteExact": true,
+      "sha256": "658e2e0f7b02bd0c8081fbf8c05aff4ac27077865fc2734a6d3c5f58f1d3ad01"
+    },
+    {
+      "id": 26,
+      "mode": "refined",
+      "rgbByteExact": true,
+      "sha256": "e05a5efcfbe3c05ca48a0faeff79a2f9756828b342637642281f49131922a165"
+    },
+    {
+      "id": 27,
+      "mode": "box",
+      "rgbByteExact": true,
+      "sha256": "fc4ee68c534ce6df559f6181a23e8fe97a73e3403273fdb62f6316bc60222f80"
+    },
+    {
+      "id": 27,
+      "mode": "vision",
+      "rgbByteExact": true,
+      "sha256": "f7694364891aa4ba79cf0bf67b6c99478444c7482c713c94f854050f2db0ec79"
+    },
+    {
+      "id": 28,
+      "mode": "box",
+      "rgbByteExact": true,
+      "sha256": "e5f98067c3561a9a0dd25394db2f89b4695b4b57f997db52636ca766a857b9a6"
+    },
+    {
+      "id": 28,
+      "mode": "vision",
+      "rgbByteExact": true,
+      "sha256": "fcab0dfe1b204bbb6ec3d74adf8637fe1e1cb730d123e2c23f81cb785b5fe3db"
+    },
+    {
+      "id": 28,
+      "mode": "refined",
+      "rgbByteExact": true,
+      "sha256": "c80883cbff17813f3820480606bd2579fb34125edc7d9eaa8f4f14b5e3f8df61"
+    },
+    {
+      "id": 29,
+      "mode": "box",
+      "rgbByteExact": true,
+      "sha256": "eaba57d8dc3d72fcfb0283b2ece65f18b76433e7c0a4ce1df57d8920ec39c149"
+    },
+    {
+      "id": 29,
+      "mode": "vision",
+      "rgbByteExact": true,
+      "sha256": "12c8abaa078582ad72f406f2ac98c6c17b866a624c8ff1e6c089cb4050467f8c"
+    },
+    {
+      "id": 30,
+      "mode": "box",
+      "rgbByteExact": true,
+      "sha256": "d04932d128257943cfde2727997619c7c837946a08639eb43e17d8b66ec18870"
+    },
+    {
+      "id": 30,
+      "mode": "vision",
+      "rgbByteExact": true,
+      "sha256": "dc7a34196eaae40594b1ccb2a2591d0e12348f3b3ba838e4643d7519d02617af"
+    },
+    {
+      "id": 30,
+      "mode": "refined",
+      "rgbByteExact": true,
+      "sha256": "c87034fa2fdda1413c9041f6692ffae183dbaae4381ed445a13d3e2fe0c72caa"
+    }
+  ],
+  "sourceUnchanged": true,
+  "productionCodeChanged": false
+}

@@ -1,0 +1,63 @@
+.poster-dialog{width:min(1440px,96vw);height:94vh;display:flex;flex-direction:column;background:var(--panel);color:var(--text-1);border:1px solid var(--border);border-radius:16px;overflow:hidden;box-shadow:var(--panel-shadow)}
+.poster-head,.poster-footer{display:flex;align-items:center;gap:12px;padding:14px 20px;flex-wrap:wrap;border-bottom:1px solid var(--border)}
+.poster-head>div,.poster-footer>span{flex:1}.poster-head h2{display:flex;align-items:center;gap:8px;margin:0;font-size:18px}.poster-head p,.poster-controls p,.poster-tools p{font-size:12px;color:var(--text-2);margin:6px 0;line-height:1.6}
+.poster-body{display:grid;grid-template-columns:minmax(0,1fr) 400px;min-height:0;flex:1}.poster-preview{padding:16px;min-width:0;overflow:auto;background:var(--bg-canvas)}.poster-stage{position:relative;width:100%;max-height:none;overflow:hidden}.poster-stage>.thumb{width:100%;height:100%;object-fit:contain}.poster-stage img{width:100%;height:100%;object-fit:fill}
+.poster-mask{opacity:.55;position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}.poster-box{position:absolute;border:1px solid var(--accent);background:transparent;cursor:pointer}.poster-box.on{border:3px solid var(--accent)}
+.poster-controls{overflow:auto;padding:12px;border-left:1px solid var(--border)}.poster-controls fieldset{border:0;padding:0;margin:0;min-width:0}.poster-controls details{border-bottom:1px solid var(--border);padding:10px 0}.poster-controls summary{cursor:pointer;font-weight:600;padding:4px 0 12px}.poster-fields{display:grid;gap:8px;padding:10px 0}.poster-fields textarea,.poster-plan textarea{min-height:64px;resize:vertical;width:100%}.poster-numbers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.poster-numbers label{display:flex;flex-direction:column;gap:4px;font-size:12px}.poster-numbers input{width:100%;min-width:0}
+.poster-row{display:flex;align-items:center;gap:8px;width:100%;padding:8px;border:1px solid var(--border);border-radius:8px;background:var(--panel);color:var(--text-1);text-align:left;margin-bottom:6px}.poster-row.on{border-color:var(--accent)}.poster-row>span{flex:1;overflow-wrap:anywhere}.poster-row small{color:var(--text-2);flex-shrink:0}.poster-row>.input{width:60px}.poster-row>.btn{flex:1;white-space:normal}.poster-plan{display:grid;gap:8px;padding:10px;margin:8px 0;border:1px solid var(--border);border-radius:8px}.poster-tools,.poster-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0}.poster-tools label{display:flex;align-items:center;gap:6px}.poster-tools .input{width:70px}.poster-error{color:var(--danger);font-size:13px;overflow-wrap:anywhere}.poster-footer{border-top:1px solid var(--border);border-bottom:0;font-size:12px}.poster-choice{padding:28px;display:flex;gap:16px;flex-wrap:wrap}.poster-choice p{width:100%}
+@media(max-width:850px){.poster-dialog{width:98vw;height:98vh}.poster-body{display:flex;flex-direction:column;overflow:auto}.poster-preview{overflow:visible}.poster-stage{max-height:none}.poster-controls{overflow:visible;border-left:0;border-top:1px solid var(--border)}.poster-footer{padding:10px}.poster-head{padding:10px}}
+
+.poster-box{touch-action:none}.poster-box-handle{position:absolute;right:-5px;bottom:-5px;width:12px;height:12px;background:var(--accent);cursor:nwse-resize}.poster-export-summary{padding:8px 0;color:var(--text-2);font-size:12px;line-height:1.6}.poster-font-preview{font-size:22px;overflow-wrap:anywhere}
+.poster-repair-config{display:grid;gap:8px;width:100%;min-width:0;border:1px solid var(--border);border-radius:8px;padding:10px}.poster-repair-config label{display:flex;flex-direction:column;align-items:stretch}.poster-repair-config .input{width:100%}.poster-repair-config textarea{min-height:64px;resize:vertical}
+.poster-recognition-config{display:grid;gap:8px;width:100%;min-width:0}.poster-recognition-config label{display:flex;flex-direction:column;gap:4px}.poster-recognition-config p,.poster-recognition-config b{overflow-wrap:anywhere}.poster-recognition-config input[type=checkbox]{align-self:flex-start}
+.poster-recognition-config label:has(input[type=checkbox]){flex-direction:row;align-items:flex-start}
+/* 下拉经 portal 放在 body；仅海报面板打开时抬到其 1600 遮罩之上。 */
+body:has(.poster-dialog)>.pop-layer{z-index:1601}
+
+/* 分步面板只展开当前工作，辅助参数保留在各步骤内。 */
+.poster-controls{padding:16px;scrollbar-gutter:stable}
+.poster-flow-step{border-bottom:1px solid var(--border);padding:8px 0}
+.poster-flow-step:last-child{border-bottom:0}
+.poster-step-heading{display:flex;align-items:center;gap:10px;width:100%;padding:12px 4px;border:0;background:transparent;color:var(--text-1);text-align:left;cursor:pointer}
+.poster-step-heading:disabled{cursor:default;color:var(--text-3)}
+.poster-step-heading:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:8px}
+.poster-step-number{display:grid;place-items:center;flex-shrink:0;width:28px;height:28px;border:1px solid var(--border);border-radius:50%;font-size:13px;color:var(--text-2);background:var(--bg-canvas)}
+.poster-flow-step.active .poster-step-number{border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--panel-solid))}
+.poster-step-heading>span:nth-child(2){display:grid;gap:4px;flex:1;min-width:0}
+.poster-step-heading strong{font-size:14px;font-weight:600}
+.poster-step-heading small{font-size:12px;color:var(--text-2);font-weight:400}
+.poster-step-heading:disabled small{color:var(--text-3)}
+.poster-step-indicator{color:var(--text-3);font-size:18px}
+.poster-step-content{display:grid;gap:12px;padding:8px 0 16px;min-width:0}
+.poster-step-content>.poster-tools{margin:0}
+.poster-controls .poster-advanced{border:0;border-radius:8px;padding:0;min-width:0}
+.poster-controls .poster-advanced>summary{color:var(--text-2);font-size:12px;font-weight:500;padding:9px 0}
+.poster-controls .poster-advanced[open]>summary{margin-bottom:4px}
+.poster-controls .poster-plan{display:block;margin:0;padding:0 10px;border:1px solid var(--border);border-radius:8px;background:var(--panel)}
+.poster-controls .poster-plan>summary{padding:12px 0;font-size:13px;font-weight:500}
+.poster-plan>summary small{float:right;color:var(--text-2);font-weight:400}
+.poster-controls .poster-plan[open]{border-color:var(--accent)}
+.poster-plan-overlay{position:absolute;inset:0;pointer-events:none}
+.poster-plan-box{position:absolute;pointer-events:auto;border:1px solid var(--text-3);background:transparent;padding:0;touch-action:none;cursor:move;color:var(--text-1);z-index:1}
+.poster-plan-box.on{border:2px solid var(--accent);background:color-mix(in srgb,var(--accent) 8%,transparent);z-index:2}
+.poster-plan-box:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.poster-plan-box-name{position:absolute;left:0;top:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:var(--panel-solid);border-radius:0 0 5px 0;padding:3px 6px;font-size:11px;pointer-events:none}
+.poster-plan-handle{position:absolute;width:10px;height:10px;background:var(--accent);border:1px solid var(--panel-solid)}
+.poster-plan-handle.nw{left:-5px;top:-5px;cursor:nwse-resize}.poster-plan-handle.ne{right:-5px;top:-5px;cursor:nesw-resize}
+.poster-plan-handle.sw{left:-5px;bottom:-5px;cursor:nesw-resize}.poster-plan-handle.se{right:-5px;bottom:-5px;cursor:nwse-resize}
+.poster-step-content .poster-row{margin-bottom:0;min-width:0}
+.poster-step-content .poster-row>.btn{justify-content:flex-start;text-align:left;background:transparent}
+.poster-step-content .poster-row small{font-size:11px}
+.poster-layer-review{display:grid;gap:10px;padding:12px;border:1px solid var(--border);border-radius:10px;min-width:0}
+.poster-layer-review>b{font-size:13px}
+.poster-step-content label{font-size:12px;line-height:1.6}
+.poster-layer-tools{display:grid;align-items:stretch;gap:10px}
+.poster-layer-tools label{display:flex;align-items:stretch;flex-direction:column;gap:4px}
+.poster-layer-tools label:has(input[type=checkbox]){flex-direction:row;align-items:flex-start}
+.poster-layer-tools .input{width:100%}
+.poster-layer-tools .poster-numbers small{grid-column:1/-1;color:var(--text-2)}
+.poster-layer-tools>small{color:var(--text-2)}
+.poster-layer-review>label{display:flex;align-items:flex-start;gap:5px}
+.poster-layer-review input[type=checkbox]{flex-shrink:0;margin-top:3px}
+.poster-footer .pop-select{max-width:220px}
+@media(max-width:850px){.poster-controls{padding:12px;scrollbar-gutter:auto}.poster-step-content{gap:10px}}

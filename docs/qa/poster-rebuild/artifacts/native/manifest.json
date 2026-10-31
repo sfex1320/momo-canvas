@@ -1,0 +1,87 @@
+{
+  "width": 2048,
+  "version": 1,
+  "layers": [
+    {
+      "file": "layer-0.png",
+      "name": "背景",
+      "visible": true
+    },
+    {
+      "name": "主标题",
+      "visible": true,
+      "text": {
+        "id": "title",
+        "rawText": "秋日设计展",
+        "confirmedText": "秋日设计展",
+        "confirmed": true,
+        "sourceBox": [
+          160,
+          220,
+          1500,
+          240
+        ],
+        "sourcePolygon": [],
+        "confidence": null,
+        "fontPostScriptName": "MicrosoftYaHei",
+        "fontFamily": "Microsoft YaHei",
+        "fontSizePx": 96,
+        "lineHeightPx": 144,
+        "letterSpacingPx": 0,
+        "color": "#181818",
+        "align": "left",
+        "rotationDeg": 0,
+        "baselinePx": 96,
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          160,
+          220
+        ],
+        "mode": "editable",
+        "fontConfirmed": true
+      }
+    },
+    {
+      "name": "正文",
+      "visible": true,
+      "text": {
+        "id": "body",
+        "rawText": "价格 ¥99.00\n2026.09.25",
+        "confirmedText": "价格 ¥99.00\n2026.09.25",
+        "confirmed": true,
+        "sourceBox": [
+          160,
+          500,
+          1500,
+          240
+        ],
+        "sourcePolygon": [],
+        "confidence": null,
+        "fontPostScriptName": "MicrosoftYaHei",
+        "fontFamily": "Microsoft YaHei",
+        "fontSizePx": 48,
+        "lineHeightPx": 72,
+        "letterSpacingPx": 0,
+        "color": "#181818",
+        "align": "left",
+        "rotationDeg": 0,
+        "baselinePx": 48,
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          160,
+          500
+        ],
+        "mode": "editable",
+        "fontConfirmed": true
+      }
+    }
+  ],
+  "height": 2048,
+  "dpi": 300
+}

@@ -186,6 +186,51 @@
   color: var(--danger);
 }
 
+/* 生成与连接：紧凑表单沿用设置页字号和设计令牌。 */
+.model-request-settings { display: flex; flex-direction: column; gap: 14px; }
+.model-runtime-card { min-width: 0; }
+.model-setting-line, .model-setting-toggle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.model-setting-line { justify-content: space-between; }
+.model-setting-toggle > .switch { flex: none; }
+.model-setting-copy { min-width: 0; }
+.model-setting-name {
+  display: block;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--text-1);
+}
+.model-setting-copy .set-hint { margin-top: 3px; }
+.model-setting-number { display: flex; align-items: center; gap: 7px; flex: none; }
+.model-setting-number .input { width: 86px; font-variant-numeric: tabular-nums; }
+.model-setting-number > span, .model-upload-field small {
+  color: var(--text-3);
+  font-size: 11.5px;
+  font-weight: 400;
+}
+.model-setting-footnote { margin-top: 10px; }
+.model-upload-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+.model-upload-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.model-upload-field > span { font-size: var(--fs-sm); font-weight: 600; color: var(--text-2); }
+.model-upload-field .input { width: 100%; font-variant-numeric: tabular-nums; }
+.model-backup-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.model-setting-details { margin-top: 10px; }
+.model-setting-details summary { color: var(--text-3); font-size: 11.5px; cursor: pointer; }
+.model-setting-details[open] .set-hint { margin-top: 7px; max-width: 70ch; }
+@media (max-width: 700px) {
+  .model-upload-fields { grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); }
+}
+
 /* 左侧导航分组小标题 */
 .set-nav-group {
   font-size: 11px;
@@ -1423,8 +1468,8 @@
   gap: 6px;
   flex-shrink: 0;
 }
-.codex-bridge-card{padding:18px;border:1px solid var(--border);border-radius:14px;background:var(--panel);margin-bottom:20px}
-.local-asr-card{padding:18px;border:1px solid var(--border);border-radius:14px;background:var(--panel);margin-bottom:20px}
+.codex-bridge-card{padding:12px 15px;border:1px solid var(--border);border-radius:14px;background:var(--panel);margin-bottom:0}
+.local-asr-card{padding:12px 15px;border:1px solid var(--border);border-radius:14px;background:var(--panel);margin-bottom:0}
 .local-asr-card p,.local-asr-card small,.local-asr-actions>span{color:var(--text-2);font-size:12px;line-height:1.7}
 .local-asr-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0}
 .local-asr-presets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
@@ -1450,3 +1495,23 @@
 .model-catalog-content { display: grid; gap: 12px; margin-top: 14px; }
 .model-catalog-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .codex-bridge-drawer { position: absolute; z-index: 20; top: calc(100% - 2px); left: 0; right: 0; padding: 20px; border: 1px solid var(--border); border-radius: 16px; background: var(--panel-solid); box-shadow: var(--panel-shadow); max-height: 60vh; overflow: auto; }
+
+.local-asr-card > .local-asr-actions:first-child { margin: 0; }
+.model-grouping-row { display: flex; align-items: center; gap: 10px; color: var(--text-1); font-size: var(--fs-sm); font-weight: 500; }
+/* 本机 MCP：沿用设置令牌，小窗口按钮与状态自然换行。 */
+.local-mcp-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.local-mcp-row .set-hint { overflow-wrap: anywhere; }
+.local-mcp-task { border: 1px solid var(--panel-border); border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.local-mcp-task details { font-size: var(--fs-sm); color: var(--text-2); }
+.local-mcp-task pre { margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 240px; overflow-y: auto; font-size: inherit; }
+.local-mcp-connection { font-size: var(--fs-sm); color: var(--text-2); }
+.local-mcp-connection > summary { cursor: pointer; }
+.local-mcp-connection[open] > * + * { margin-top: 10px; }
+.comfy-model-library { display: grid; gap: 9px; }
+.comfy-model-library p { margin: 0; }
+.comfy-model-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.comfy-model-source { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.comfy-model-source > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); }
+.comfy-model-browser { display: grid; gap: 6px; min-width: 0; }
+.comfy-model-browser .cf-model-picker { width: min(420px, 100%); }
+.comfy-model-browser .set-hint { overflow-wrap: anywhere; }

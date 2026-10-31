@@ -4,14 +4,17 @@
  *  - siliconflow 硅基流动：POST /video/submit → POST /video/status
  *  - openai      OpenAI 兼容：POST /videos → GET /videos/{id} → /videos/{id}/content
  */
-import type { CustomProtocol, ModelCard } from "../types";
-import { xfetch, trimBase, readErrorBody } from "./http.ts";
+import type { CustomProtocol, ModelCard, ApimartFrameUploadReport } from "../types";
+import { xfetch, trimBase, readErrorBody, bodyTooLargeHint } from "./http.ts";
 import { absolutize, extractResultStrings, resolveCustomProto, runCustomFlow } from "./customProto.ts";
 import { soraSize, videoFamily, videoWh } from "../videoMeta.ts";
 import { genArkSeedance, genDashscopeWan, genGoogleVideo } from "./videoAdapters.ts";
 import { isAbortError } from "../runControl.ts";
 import { modelAssignmentIssue } from "../modelAssignment.ts";
+import {presetVideoParameters} from './videoProtocolParameters';
+import {APIMART_FRAME_PREPARATION,apimartFrameImages,assertApimartFramePreparation,requireApimartUploadOwner,uploadApimartCanvasFrames,markApimartFrameDispatch,type ApimartFrameUpload,type CanvasFrameUploadContext} from './apimartVideoInputs';
 import type { SpecCapability } from "../studio/videoSpec.ts";
+import {remoteRequestGuard,remoteInputs,REMOTE_SOURCE,captureRemote,assertRemotePreset,assertRemoteProtocol,reportRemoteJob,reportRemoteTerminal,type RemoteSubmitHooks,type RemotePreparedSubmission,type RemoteInput} from './remoteSubmitGuard';
 
 /**
  * 适配器规格报告（3.5 §6.8）：适配器构造完请求体后如实上报「发了什么/没发什么」。
@@ -29,6 +32,11 @@ export type AdapterSpecReport = {
 };
 
 export type VideoGenReq = {
+  /** 仅原runner在budget/submit之后传入；该对象本身不授权，实际flight/回执另核。 */
+  canvasFrameUpload?:Omit<CanvasFrameUploadContext,'onEntries'>&{slot:number;onReport:(report:ApimartFrameUploadReport)=>void};
+  [APIMART_FRAME_PREPARATION]?:readonly ApimartFrameUpload[];
+  submitGuard?:RemoteSubmitHooks;
+  [REMOTE_SOURCE]?:RemoteInput[];
   prompt: string;
   image?: string; // 首帧参考图 dataURL
   /** 尾帧参考图 dataURL（首尾帧过渡；家族支持时才传） */
@@ -112,15 +120,34 @@ function parseVideo(p: CustomProtocol, final: unknown, base = ""): string | null
 /** 预设协议（用途 = 视频生成）：模板执行器跑提交/轮询，结果按视频地址取用 */
 async function genCustomVideo(card: ModelCard, req: VideoGenReq): Promise<string> {
   const proto = await resolveCustomProto(card.protocol, "video");
+  if(req.submitGuard)assertRemotePreset(proto,card.protocol,'video');
+  if(card.protocol==='custom:preset-apimart-video'&&req.lastFrame){
+    assertRemotePreset(proto,card.protocol,'video');
+    if(req.submitGuard&&!req[APIMART_FRAME_PREPARATION])throw Error('APIMart首尾帧缺少本次上传；纯准备/直接提交不得上传');
+    req=await prepareApimartFrames(card,req,()=>req.submitGuard?.assertCurrent(req.submitGuard.expected!));
+  }
   const vars = buildCustomVideoVars(card, req);
   // 3.5：模板实际引用了哪些规格占位符，就报告哪些真实发送（没引用的在 unapplied 里说明）
-  req.onSpecApplied?.(customProtoSpecReport(proto, req, vars));
+  const effective=presetVideoParameters(proto,vars);
+  req.onSpecApplied?.(customProtoSpecReport(effective.proto, req, effective.vars));
   req.onProgress?.("提交任务…");
-  const final = await runCustomFlow(proto, vars, req.onProgress, req.signal);
-  const v = parseVideo(proto, final, trimBase(card.baseUrl));
+  const final = await runCustomFlow(proto, vars, req.onProgress, req.signal,req.submitGuard?{remote:{card,kind:'video',req}}:undefined);
+  const v = card.protocol==='custom:preset-apimart-video'&&req.lastFrame ? final.__apimartFrameVideo as string : parseVideo(proto, final, trimBase(card.baseUrl));
   if (!v)
     throw new Error(`协议「${proto.name}」未取到视频（路径 ${proto.resultPath}）。响应：${JSON.stringify(final).slice(0, 250)}`);
   return v;
+}
+
+/** 纯准备不得上传；仅核本次原flight已产生的私有映射，不接受反序列化回执。 */
+async function prepareApimartFrames(card:ModelCard,req:VideoGenReq,assertCurrent:()=>void):Promise<VideoGenReq>{
+  const check=()=>{req.signal?.throwIfAborted();assertCurrent();};check();apimartFrameImages(req);
+  const proto=await resolveCustomProto(card.protocol,'video');check();
+  presetVideoParameters(proto,buildCustomVideoVars(card,req));
+  if(!req[APIMART_FRAME_PREPARATION])throw Error('APIMart首尾帧缺少本次私有上传所有者；纯准备不上传，禁止以dataURL代替公共URL');
+  await assertApimartFramePreparation(req);check();
+  const source=req[REMOTE_SOURCE],entries=req[APIMART_FRAME_PREPARATION]!;
+  if(!source||source.length!==2||source[0].role!=='firstFrame'||source[1].role!=='lastFrame'||source[0].value!==entries[0].source||source[1].value!==entries[1].source)throw Error('APIMart首尾帧上传源字节未绑定原REMOTE_SOURCE');
+  requireApimartUploadOwner(req,card);return req;
 }
 
 /** 自定义协议占位符取值（纯函数，请求体测试直测）：fps 是否被消费由模板是否引用 {{fps}} 决定 */
@@ -256,8 +283,32 @@ export function buildOpenAiVideoBody(req: VideoGenReq, model: string, family: st
 }
 
 export async function generateVideo(card: ModelCard, req: VideoGenReq): Promise<string> {
+  if(req.submitGuard){assertRemoteProtocol(card,'video');req={...req,refImages:req.refImages?.slice(),[REMOTE_SOURCE]:req[REMOTE_SOURCE]??remoteInputs(req,'video')};}
   const assignmentIssue=modelAssignmentIssue("video",card.model);if(assignmentIssue)throw new Error(assignmentIssue);
   if (!card.baseUrl || !card.model) throw new Error(`模型「${card.name}」缺少 Base URL 或模型名称`);
+  if(card.protocol==='custom:preset-apimart-video'&&req.lastFrame&&req.canvasFrameUpload){
+    if(req.submitGuard)throw Error('APIMart纯capture/准备不得携带上传执行上下文；仅原runner预算/submit后的入口可上传');
+    const ctx=req.canvasFrameUpload,frozenCard=structuredClone(card);
+    const raw:VideoGenReq={...req,canvasFrameUpload:undefined,[REMOTE_SOURCE]:remoteInputs(req,'video')};
+    const report:ApimartFrameUploadReport={schemaVersion:1,slot:ctx.slot,startedAt:Date.now(),state:'uploading',entries:[]};
+    const publish=()=>ctx.onReport(structuredClone(report));
+    const check=()=>{req.signal?.throwIfAborted();ctx.assertCurrent();};
+    try{
+      check();const proto=await resolveCustomProto(frozenCard.protocol,'video');check();assertRemotePreset(proto,frozenCard.protocol,'video');
+      presetVideoParameters(proto,buildCustomVideoVars(frozenCard,raw));publish();
+      const mapped=await uploadApimartCanvasFrames(frozenCard,raw,{...ctx,onEntries:entries=>{report.entries=entries;publish();}});
+      const prepared=await prepareRemoteVideoSubmission(frozenCard,mapped,check);
+      report.preparedProof=prepared.proof;report.state='prepared';publish();
+      const result=await prepared.submit({expected:prepared.proof,
+        beforeSubmit:async()=>{await ctx.revalidate();check();requireApimartUploadOwner(mapped,frozenCard);},
+        assertCurrent:check,
+        onDispatch:()=>{markApimartFrameDispatch(mapped,frozenCard);report.state='dispatched';publish();},
+        // 取消/漂移已发生也先保存已知ID，reportRemoteJob随后才检查current。
+        onProviderJob:async job=>{report.providerJob=structuredClone(job);report.state='provider-known';publish();},
+      });
+      report.state='complete';publish();return result;
+    }catch(error){report.state='stopped';publish();throw error;}
+  }
   if (card.protocol.startsWith("custom:")) return genCustomVideo(card, req);
   // 3.3 §8 官方协议适配器：火山方舟 Seedance / DashScope Wan / Google Omni·Veo
   if (card.protocol === "ark") return genArkSeedance(card, req);
@@ -269,6 +320,11 @@ export async function generateVideo(card: ModelCard, req: VideoGenReq): Promise<
     ...(card.apiKey ? { Authorization: `Bearer ${card.apiKey}` } : {}),
   };
   const progress = (m: string) => req.onProgress?.(m);
+  /** 提交失败统一报错：413 时换体积超限文案（首帧/参考图以 base64 随 JSON 请求体上传，最易触发网关限制） */
+  const submitErr = async (resp: Response): Promise<never> => {
+    if (resp.status === 413) throw new Error(bodyTooLargeHint("首帧/参考图随请求体上传"));
+    throw new Error(`视频任务提交失败 ${resp.status}: ${await readErrorBody(resp)}`);
+  };
   const tick = (i: number) => progress(`生成中… (${Math.floor(((i + 1) * 3) / 60)}分${((i + 1) * 3) % 60}秒)`);
 
   const family = videoFamily(card);
@@ -292,10 +348,11 @@ export async function generateVideo(card: ModelCard, req: VideoGenReq): Promise<
   if (card.protocol === "zhipu") {
     const { body, report } = buildZhipuVideoBody(card, req);
     req.onSpecApplied?.(report);
-    const resp = await xfetch(`${base}/videos/generations`, { method: "POST", headers, body: JSON.stringify(body), signal: req.signal });
-    if (!resp.ok) throw new Error(`视频任务提交失败 ${resp.status}: ${await readErrorBody(resp)}`);
+    const resp = await videoSubmit(card,req,`${base}/videos/generations`, { method: "POST", headers, body: JSON.stringify(body), signal: req.signal });
+    if (!resp.ok) await submitErr(resp);
     const { id } = await resp.json();
     if (!id) throw new Error("视频任务未返回 id");
+    await reportRemoteJob(card,req,id,{method:'GET',url:`${base}/async-result/${encodeURIComponent(id)}`});
     progress("任务已提交，生成中…");
     for (let i = 0; i < 240; i++) {
       await sleep(3000, req.signal);
@@ -306,7 +363,7 @@ export async function generateVideo(card: ModelCard, req: VideoGenReq): Promise<
         if (!url) throw new Error("任务成功但未返回视频地址");
         return url;
       }
-      if (j.task_status === "FAIL") throw new Error("视频生成失败（供应商返回 FAIL）");
+      if (j.task_status === "FAIL") {await reportRemoteTerminal(req,id,'failed',j);throw new Error("视频生成失败（供应商返回 FAIL）");}
       tick(i);
     }
     throw new Error("视频生成超时");
@@ -315,10 +372,11 @@ export async function generateVideo(card: ModelCard, req: VideoGenReq): Promise<
   if (card.protocol === "siliconflow") {
     const { body, report } = buildSiliconflowVideoBody(req, card.model);
     req.onSpecApplied?.(report);
-    const resp = await xfetch(`${base}/video/submit`, { method: "POST", headers, body: JSON.stringify(body), signal: req.signal });
-    if (!resp.ok) throw new Error(`视频任务提交失败 ${resp.status}: ${await readErrorBody(resp)}`);
+    const resp = await videoSubmit(card,req,`${base}/video/submit`, { method: "POST", headers, body: JSON.stringify(body), signal: req.signal });
+    if (!resp.ok) await submitErr(resp);
     const { requestId } = await resp.json();
     if (!requestId) throw new Error("视频任务未返回 requestId");
+    await reportRemoteJob(card,req,requestId,{method:'POST',url:`${base}/video/status`,body:JSON.stringify({requestId})});
     progress("任务已提交，生成中…");
     for (let i = 0; i < 240; i++) {
       await sleep(3000, req.signal);
@@ -329,7 +387,7 @@ export async function generateVideo(card: ModelCard, req: VideoGenReq): Promise<
         if (!url) throw new Error("任务成功但未返回视频地址");
         return url;
       }
-      if (j.status === "Failed") throw new Error(`视频生成失败: ${j.reason ?? "未知原因"}`);
+      if (j.status === "Failed") {await reportRemoteTerminal(req,requestId,'failed',j);throw new Error(`视频生成失败: ${j.reason ?? "未知原因"}`);}
       tick(i);
     }
     throw new Error("视频生成超时");
@@ -339,10 +397,11 @@ export async function generateVideo(card: ModelCard, req: VideoGenReq): Promise<
   {
     const { body, report } = buildOpenAiVideoBody(req, card.model, family);
     req.onSpecApplied?.(report);
-    const resp = await xfetch(`${base}/videos`, { method: "POST", headers, body: JSON.stringify(body), signal: req.signal });
-    if (!resp.ok) throw new Error(`视频任务提交失败 ${resp.status}: ${await readErrorBody(resp)}`);
+    const resp = await videoSubmit(card,req,`${base}/videos`, { method: "POST", headers, body: JSON.stringify(body), signal: req.signal });
+    if (!resp.ok) await submitErr(resp);
     const { id } = await resp.json();
     if (!id) throw new Error("视频任务未返回 id");
+    await reportRemoteJob(card,req,id,{method:'GET',url:`${base}/videos/${encodeURIComponent(id)}`});
     progress("任务已提交，生成中…");
     for (let i = 0; i < 240; i++) {
       await sleep(3000, req.signal);
@@ -355,9 +414,19 @@ export async function generateVideo(card: ModelCard, req: VideoGenReq): Promise<
         const blob = await cr.blob();
         return URL.createObjectURL(blob);
       }
-      if (j.status === "failed") throw new Error(`视频生成失败: ${j.error?.message ?? "未知原因"}`);
+      if (j.status === "failed") {await reportRemoteTerminal(req,id,'failed',j);throw new Error(`视频生成失败: ${j.error?.message ?? "未知原因"}`);}
       progress(`生成中… ${j.progress ?? ""}`);
     }
     throw new Error("视频生成超时");
   }
+}
+async function videoSubmit(card:ModelCard,req:VideoGenReq,url:string,init:RequestInit){const dispatchGuard=req.submitGuard?await remoteRequestGuard(card,'video',req,url,init):undefined;return xfetch(url,init,dispatchGuard?{dispatchGuard}:undefined);}
+export async function prepareRemoteVideoSubmission(card:ModelCard,req:VideoGenReq,assertCurrent:()=>void):Promise<RemotePreparedSubmission<string>>{
+ card=structuredClone(card);assertRemoteProtocol(card,'video');assertCurrent();req.signal?.throwIfAborted();
+ let frozen:VideoGenReq={...req,refImages:req.refImages?.slice()};
+ if(card.protocol==='custom:preset-apimart-video'&&req.lastFrame){
+  const source=(req[REMOTE_SOURCE]??remoteInputs(req,'video')).map(x=>({...x}));
+  frozen=await prepareApimartFrames(card,{...frozen,[REMOTE_SOURCE]:source},assertCurrent);
+ }
+ return captureRemote(hooks=>{assertCurrent();req.signal?.throwIfAborted();return generateVideo(card,{...frozen,submitGuard:hooks});},assertCurrent);
 }

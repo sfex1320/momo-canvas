@@ -6,6 +6,7 @@
  *  （canvas 会被污染），报中文错误提示先保存到本地再拖入。
  */
 
+import type {VideoFileMetadata} from './types';
 const CROSS_HINT = "视频源不允许跨域读取（画面被浏览器保护）。请先把视频保存到本地，再拖回画布作为输入。";
 
 function makeVideo(src: string): HTMLVideoElement {
@@ -292,13 +293,26 @@ export async function dubVideo(
 
 /** 读视频时长（秒），失败返回 0 */
 export async function videoDuration(src: string): Promise<number> {
+  const v = makeVideo(src);
   try {
-    const v = makeVideo(src);
-    const duration=await mediaDuration(v);
-    v.removeAttribute("src");v.load();return duration;
+    return await mediaDuration(v);
   } catch {
     return 0;
-  }
+  } finally {v.pause();v.removeAttribute("src");v.load();}
+}
+
+/** 读原媒体实际时长和像素；纯音频不能作为已解码视频通过，失败也释放加载资源。 */
+export async function readVideoMetadata(src:string):Promise<VideoFileMetadata>{
+  const v=makeVideo(src);
+  try{const durationSec=await mediaDuration(v),width=v.videoWidth,height=v.videoHeight;if(!Number.isFinite(durationSec)||durationSec<=0||!Number.isSafeInteger(width)||width<=0||!Number.isSafeInteger(height)||height<=0)throw Error('媒体没有可解码的视频画面');
+    await new Promise<void>((resolve,reject)=>{
+      if(v.error)return reject(Error('视频首帧无法解码'));if(v.readyState>=2)return resolve();
+      const finish=(error?:Error)=>{clearTimeout(timer);v.onloadeddata=null;v.oncanplay=null;v.onseeked=null;v.onerror=null;error?reject(error):resolve();};
+      const timer=setTimeout(()=>finish(Error('视频首帧读取超时')),15000),ready=()=>{if(v.readyState>=2)finish();};
+      v.onloadeddata=ready;v.oncanplay=ready;v.onseeked=ready;v.onerror=()=>finish(Error('视频首帧无法解码'));
+      try{v.currentTime=Math.min(.05,durationSec/2);}catch{finish(Error('视频首帧无法定位'));}
+    });return{durationSec,width,height};}
+  finally{v.pause();v.removeAttribute('src');v.load();}
 }
 
 /**

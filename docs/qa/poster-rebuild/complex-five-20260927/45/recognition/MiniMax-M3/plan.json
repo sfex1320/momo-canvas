@@ -1,0 +1,261 @@
+{
+  "layers": [
+    {
+      "id": "text",
+      "name": "文字",
+      "role": "text",
+      "description": "MING text layer covering all confirmed poster copy and OCR text blocks; uses RGBA alpha for variable-density ink; preserves pixel-rendered small and special glyphs without inferring missing fonts or content.",
+      "box": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "text": "器物之间\n当代陶艺特展\n2026.10.18—11.08\n鸟界贵康有页这厦概谷模个真卅有\n之微器余，色彻装的餐依气送斑的费肉\n看，地妹心巨忌地、周结篮演。\n以双手感受泥土的温度\n看见日常器物的另一种可能\n手作现场\n02材料实验精士展一物、\n宾顶、理。\nV\n手闹，前撒主指爱响，\n大物陶，三脑广团展游分。\n凸剧可简最我的，生计另商的。\n01一手将前開便，腿上腦手让的自，\n否止属入场/标作负的谢勃的。\n02直国物的远开生，，\n上、海入出语灵针·层+蚀，婆均头拘韵。\n急，看更盛口·一种等手亚施。\n03—贵物磁励土雨毛作的构、物手储果酱，\n十刻责详卒二种可能。\n03—生活美学\n开放时间10:00-18:00\n周一闭馆\n城市艺术中心·二层\n预约入场／免费"
+    },
+    {
+      "id": "card_hands",
+      "name": "照片卡片-双手制坯",
+      "role": "subject",
+      "description": "Single photo card including white border on left half of canvas; depicts weathered hands shaping a clay bowl on a wheel. Keep the card and all internal content (hands, bowl, wheel, background blur) as one indivisible unit; do not split the human figure, the bowl, or the interior scene.",
+      "box": [
+        0.03776041666666667,
+        0.28173828125,
+        0.5319010416666667,
+        0.3798828125
+      ],
+      "positivePoints": [
+        [
+          0.06,
+          0.3
+        ],
+        [
+          0.49,
+          0.3
+        ],
+        [
+          0.27,
+          0.34
+        ],
+        [
+          0.16,
+          0.43
+        ],
+        [
+          0.39,
+          0.46
+        ],
+        [
+          0.1,
+          0.58
+        ],
+        [
+          0.45,
+          0.58
+        ],
+        [
+          0.27,
+          0.62
+        ]
+      ],
+      "negativePoints": [
+        [
+          0.02,
+          0.2
+        ],
+        [
+          0.55,
+          0.2
+        ],
+        [
+          0.02,
+          0.68
+        ],
+        [
+          0.55,
+          0.68
+        ],
+        [
+          0.3,
+          0.27
+        ],
+        [
+          0.3,
+          0.66
+        ]
+      ],
+      "transparentMaterial": false
+    },
+    {
+      "id": "card_glaze",
+      "name": "照片卡片-釉面特写",
+      "role": "subject",
+      "description": "Single photo card including white border on right half; close-up of a glazed ceramic surface with a horizontal rust band. Keep the card and the interior glaze texture as one unit; do not separate the glaze pattern, color bands, or any cropped surface inside.",
+      "box": [
+        0.6106770833333333,
+        0.28173828125,
+        0.3365885416666667,
+        0.3798828125
+      ],
+      "positivePoints": [
+        [
+          0.63,
+          0.3
+        ],
+        [
+          0.93,
+          0.3
+        ],
+        [
+          0.78,
+          0.36
+        ],
+        [
+          0.65,
+          0.47
+        ],
+        [
+          0.92,
+          0.47
+        ],
+        [
+          0.78,
+          0.58
+        ],
+        [
+          0.65,
+          0.65
+        ],
+        [
+          0.92,
+          0.65
+        ]
+      ],
+      "negativePoints": [
+        [
+          0.59,
+          0.2
+        ],
+        [
+          0.96,
+          0.2
+        ],
+        [
+          0.59,
+          0.68
+        ],
+        [
+          0.96,
+          0.68
+        ],
+        [
+          0.78,
+          0.27
+        ],
+        [
+          0.78,
+          0.66
+        ]
+      ],
+      "transparentMaterial": false
+    },
+    {
+      "id": "vase_subject",
+      "name": "白釉壶",
+      "role": "subject",
+      "description": "Standalone ceramic vase in the lower right with cream-white matte glaze; product layer covering vase silhouette, glaze surface, foot ring, and any marks or signatures on the vessel itself. The soft contact shadow under the vase is excluded and lives in its own decoration layer.",
+      "box": [
+        0.572265625,
+        0.60986328125,
+        0.3795572916666667,
+        0.39013671875
+      ],
+      "positivePoints": [
+        [
+          0.62,
+          0.63
+        ],
+        [
+          0.9,
+          0.63
+        ],
+        [
+          0.58,
+          0.72
+        ],
+        [
+          0.94,
+          0.72
+        ],
+        [
+          0.61,
+          0.82
+        ],
+        [
+          0.92,
+          0.82
+        ],
+        [
+          0.69,
+          0.65
+        ],
+        [
+          0.83,
+          0.65
+        ]
+      ],
+      "negativePoints": [
+        [
+          0.56,
+          0.6
+        ],
+        [
+          0.96,
+          0.6
+        ],
+        [
+          0.56,
+          1.0
+        ],
+        [
+          0.96,
+          1.0
+        ],
+        [
+          0.76,
+          0.66
+        ],
+        [
+          0.76,
+          0.99
+        ]
+      ],
+      "transparentMaterial": false
+    },
+    {
+      "id": "vase_shadow",
+      "name": "白釉壶投影",
+      "role": "decoration",
+      "description": "Soft contact shadow cast on the surface beneath the white vase; semi-transparent dark gradient that conforms to the vase base. Keep a soft semi-transparent edge. Independent effect layer, no foreground points; linked for default co-move with the vase.",
+      "box": [
+        0.572265625,
+        0.94384765625,
+        0.3795572916666667,
+        0.05615234375
+      ],
+      "productId": "vase_subject"
+    },
+    {
+      "id": "background",
+      "name": "背景",
+      "role": "background",
+      "description": "Single solid warm-cream background covering the full canvas with a subtle paper texture. Must remove every foreground element including all text, all three photo cards and their internal scenes, the white vase and its surface marks, and the vase's contact shadow. Recover the unobstructed paper surface beneath them; do not bake any object pixels into this layer.",
+      "box": [
+        0,
+        0,
+        1,
+        1
+      ]
+    }
+  ]
+}

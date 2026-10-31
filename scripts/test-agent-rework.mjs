@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {createRequire} from 'node:module';
+const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
+let api={};try{await readFile('src/core/agentRuntime/rework.ts','utf8');const built=await build({entryPoints:['src/core/agentRuntime/rework.ts'],bundle:true,platform:'node',format:'cjs',write:false,logLevel:'silent'});const m={exports:{}};new Function('module','exports','require',built.outputFiles[0].text)(m,m.exports,require);api=m.exports;}catch(e){if(e.code!=='ENOENT')throw e;}
+assert.equal(typeof api.agentReworkPatch,'function','Comfy原参数需要安全的局部修改入口');
+const template={params:[{key:'8.prompt',kind:'text',nodeId:'8',input:'prompt',value:'默认执行稿'},{key:'11.seed',kind:'seed',nodeId:'11',input:'noise_seed'}],workflow:{8:{class_type:'H3Prompt',inputs:{prompt:'默认执行稿'}},19:{class_type:'SaveVideo',inputs:{video:['8',0]}}},variants:[{id:'default',nodeIds:['8','19'],outputNodeIds:['19'],params:[{key:'8.prompt',kind:'text',nodeId:'8',input:'prompt',value:'默认执行稿'}]}]};
+const original={templateId:'t',variantId:'default',params:{'8.prompt':'原稿','11.seed':22},paramsByVariant:{default:{'8.prompt':'分支原稿','11.seed':22},other:{'8.prompt':'别的分支'}}};
+const patch=api.agentReworkPatch('comfy',original,'只修改机位',template);assert.match(patch.params['8.prompt'],/分支原稿/);assert.match(patch.params['8.prompt'],/只修改机位/);assert.equal(patch.params['11.seed'],22);assert.deepEqual(patch.paramsByVariant.other,original.paramsByVariant.other);assert.equal(patch.paramsByVariant.default['8.prompt'],patch.params['8.prompt']);assert.equal(original.params['8.prompt'],'原稿');
+const implicit=api.agentReworkPatch('comfy',{...original,variantId:undefined},'默认分支修改',template);assert.match(implicit.paramsByVariant.default['8.prompt'],/分支原稿[\s\S]*默认分支修改/,'隐式default必须改runner实际读取的分支');
+assert.throws(()=>api.agentReworkPatch('comfy',{},'修改',{params:[],workflow:{}}),/提示词|原节点/);
+assert.throws(()=>api.agentReworkPatch('comfy',{},'修改',{workflow:{a:{class_type:'A',inputs:{prompt:'a'}},b:{class_type:'B',inputs:{prompt:'b'}}},params:[{key:'a.prompt',nodeId:'a',kind:'text',input:'prompt'},{key:'b.prompt',nodeId:'b',kind:'text',input:'prompt'}]}),/提示词|原节点/);
+assert.throws(()=>api.agentReworkPatch('comfy',{variantId:'missing'},'修改',template),/分支/);
+assert.match(api.agentReworkPatch('llmText',{custom:'角色稿'},'只改帽子').custom,/角色稿[\s\S]*只改帽子/);
+assert.match(api.agentReworkPatch('videoGen',{prompt:'运镜'},'向前').prompt,/运镜[\s\S]*向前/);
+assert.deepEqual(api.agentReworkPatch('comfy',original,'  ',template),{});
+const clipTemplate={workflow:{1:{class_type:'CLIPTextEncode',inputs:{text:'模板词'}}},params:[{key:'1.text',nodeId:'1',input:'text',kind:'text',value:'模板词'}]};
+const mapped={params:{'1.text':'手填旧词'},textInputMap:{'1.text':{from:'merge'}}};const upstream={texts:['真正上游正文'],parts:[{nodeId:'text-node',text:'真正上游正文'}]};
+assert.equal(api.agentComfyPromptState(mapped,clipTemplate,upstream).prompt,'真正上游正文');const changed=api.agentReworkPatch('comfy',mapped,'只改机位',clipTemplate,upstream);assert.match(changed.params['1.text'],/真正上游正文[\s\S]*只改机位/);assert.equal(changed.textInputMap['1.text'].from,'none','仅修改该入口并停止旧映射覆盖');
+console.log('通过：原Comfy唯一提示词、分支记忆、参数保留、无白名单扩展及原节点不变的局部修改。');

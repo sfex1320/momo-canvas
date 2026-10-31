@@ -1,3 +1,4 @@
+import { NumberInput } from "../../../ui/NumberInput";
 /**
  * 设置面板 · 用量与稳定性页
  */
@@ -76,7 +77,7 @@ export function UsageTab() {
         <Row gap={12} style={{ alignItems: "center" }}>
           <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13 }}>
             日预算上限 ¥
-            <input
+            <NumberInput
               className="input"
               type="number"
               style={{ width: 100 }}
@@ -86,7 +87,7 @@ export function UsageTab() {
           </label>
           <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13 }}>
             超此花费二次确认 ¥
-            <input
+            <NumberInput
               className="input"
               type="number"
               style={{ width: 100 }}
@@ -105,7 +106,7 @@ export function UsageTab() {
         <Row gap={12} style={{ alignItems: "center" }}>
           <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13 }}>
             幂等请求重试
-            <input
+            <NumberInput
               className="input"
               type="number"
               style={{ width: 70 }}
@@ -116,7 +117,7 @@ export function UsageTab() {
           </label>
           <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13 }}>
             生成类重试
-            <input
+            <NumberInput
               className="input"
               type="number"
               style={{ width: 70 }}

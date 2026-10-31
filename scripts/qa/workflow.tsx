@@ -31,7 +31,7 @@ check("按片段素材复用",selectedDefinitions(project,project.scenes[0].segm
 check("首段不接力、同场接力",!shouldRelay(project,project.scenes[0].segments[0])&&shouldRelay(project,project.scenes[0].segments[1]));
 check("实际提示词含定义和时间",compileSegmentPrompt(project,project.scenes[0].segments[0],"video-t2v").prompt.includes("2.500s")&&compileSegmentPrompt(project,project.scenes[0].segments[0],"video-t2v").prompt.includes("短发"));
 check("Codex 视觉能力",chatCaps({id:"codex-membership",protocol:"codex",model:"codex-chat"}).vision);
-const exportXml=premiereXml({clips:[{path:"C:/素材/蓝色 & #1.mp4",inSec:.5,outSec:2.5,durSec:2,volume:1,muted:false}],audio:[{path:"C:/素材/音乐.wav",atSec:.75,volume:.5,muted:false}],titles:[],srt:"",width:1920,height:1080,fps:30,fit:"contain",totalSec:2,assetCount:2},"测试 & 工程",{"C:/素材/音乐.wav":8});
+const exportXml=premiereXml({clips:[{path:"C:/素材/蓝色 & #1.mp4",inSec:.5,outSec:2.5,durSec:2,volume:1,muted:false}],audio:[{path:"C:/素材/音乐.wav",atSec:.75,volume:.5,muted:false}],titles:[],srt:"",width:1920,height:1080,fps:30,fit:"contain",totalSec:2,assetCount:2},"测试 & 工程",{"C:/素材/音乐.wav":8},{},undefined,{"C:/素材/蓝色 & #1.mp4":{hasAudio:true,audioMetadataVersion:1,audioStreamCount:1,audioSampleRate:32000,audioChannels:2},"C:/素材/音乐.wav":{hasAudio:true,audioMetadataVersion:1,audioStreamCount:1,audioSampleRate:48000,audioChannels:2,audioBitDepth:16}});
 check("PR XML 入出点",exportXml.includes("<in>15</in>")&&exportXml.includes("<out>75</out>")&&exportXml.includes("%23"));
 check("PR XML 可解析",!new DOMParser().parseFromString(exportXml,"text/xml").querySelector("parsererror"));
 check("文件路径编码",editingFileUrl("C:\\甲 乙\\#a.mp4").endsWith("%23a.mp4"));

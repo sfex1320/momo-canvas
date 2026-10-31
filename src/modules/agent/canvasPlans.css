@@ -1,0 +1,31 @@
+.ag-plans:empty { display: none; }
+.ag-plans { display: grid; gap: 12px; margin-top: 12px; }
+.ag-plan { border: 1px solid var(--border); background: var(--panel); border-radius: 12px; padding: 12px; min-width: 0; }
+.ag-plan-head { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ag-plan-head > span, .ag-plan small, .ag-plan-note { font-size: 11.5px; color: var(--text-3); line-height: 1.65; }
+.ag-plan p { font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; margin: 8px 0; }
+.ag-plan-source { display: flex; align-items: center; gap: 10px; margin: 10px 0; }
+.ag-plan-source > img { width: 52px; height: 52px; object-fit: contain; border-radius: 6px; background: var(--bg-canvas); }
+.ag-plan-source small, .ag-plan li > small { display: block; }
+.ag-plan-source b, .ag-plan li > b { font-size: 12px; }
+.ag-plan ol { padding-left: 22px; margin: 10px 0; }
+.ag-plan li { padding-bottom: 8px; }
+.ag-plan details summary { font-size: 11.5px; color: var(--text-3); cursor: pointer; }
+.ag-plan details p { max-height: 180px; overflow-y: auto; }
+.ag-plan-note { padding: 6px 0; }
+.ag-plan-error { font-size: 12px; line-height: 1.6; color: var(--text-1); border-left: 2px solid var(--accent); padding: 6px 8px; }
+.ag-plan-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.ag-execution { border-top: 1px solid var(--border); padding-top: 12px; margin-top: 12px; }
+.ag-plan-attempts { padding-left: 18px; font-size: 12px; }
+.ag-plan-attempts small, .ag-plan-video small, .ag-plan-confirm small { display: block; color: var(--text-2); }
+.ag-plan-candidates { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 12px 0; }
+.ag-plan-candidate { min-width: 0; padding: 5px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); color: var(--text-1); cursor: pointer; }
+.ag-plan-candidate.selected { border-color: var(--accent); }
+.ag-plan-candidate img { width: 100%; aspect-ratio: 1; object-fit: contain; }
+.ag-plan-candidate span { display: block; font-size: 11px; }
+.ag-plan-video { display: grid; gap: 8px; margin-top: 12px; }
+.ag-plan-video label { display: grid; gap: 4px; font-size: 12px; }
+.ag-plan-video-result { width: 100%; margin-top: 10px; }
+.ag-plan-confirm { margin-top: 10px; padding: 10px; border: 1px solid var(--accent); border-radius: 8px; font-size: 12px; }
+.ag-plan-history > summary { color: var(--text-3); font-size: 11.5px; cursor: pointer; }
+.ag-plan-history > div { display: grid; gap: 12px; padding-top: 10px; }

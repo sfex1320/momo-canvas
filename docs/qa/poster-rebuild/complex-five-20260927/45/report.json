@@ -1,0 +1,354 @@
+{
+  "id": "45",
+  "name": "图文混排 · 陶艺展览",
+  "scene": "竖版高端陶艺展览编辑海报，暖灰纸张底，黑色与铁锈红排字。左上是巨大中文标题与日期，右上短说明。中间左侧一张大矩形照片，内容是工作室中双手制作陶碗的特写；右侧一张小矩形照片，是陶瓷釉面纹理微距。两张照片不重叠，矩形图像整体可替换。底部右侧独立抠出的白色不规则陶瓷花瓶，瓶前投下柔和阴影，瓶口无花。左下为展览信息的密集多行文字，带编号、细线与大留白，像专业杂志跨页编辑而不是简单纯色底加字。",
+  "copy": [
+    "器物之间",
+    "当代陶艺特展",
+    "2026.10.18—11.08",
+    "以双手感受泥土的温度",
+    "看见日常器物的另一种可能",
+    "01 手作现场",
+    "02 材料实验",
+    "03 生活美学",
+    "开放时间 10:00—18:00",
+    "周一闭馆",
+    "城市艺术中心 · 二层",
+    "预约入场 / 免费"
+  ],
+  "width": 1536,
+  "height": 2048,
+  "seed": 202609270045,
+  "recognitionContext": "原稿中错字和乱码按 OCR 原样归属文字层，不擅自改成预期文案。产品表面标识属于产品自身。实体与独立光效如超过六层，明确报告未覆盖内容，禁止将不同实体混成同一层。照片卡片（连同白边）是一个完整编辑单元，每张照片分别作为 subject，照片内部的人、山水、建筑或釉面不拆开；在卡片四角内和中心给出正标记，外部给出负标记。",
+  "vision": "k3（MiniMax-M3 独立对照）",
+  "generation": "本地 Qwen Image 2.1",
+  "completion": "本地 Qwen Image 2.1",
+  "segmentation": "SAM 2.1 CPU + GrabCut",
+  "layers": [
+    {
+      "id": "photo_hands_pottery",
+      "name": "陶艺手部照片",
+      "role": "subject",
+      "zIndex": 4,
+      "file": "layer-0.png",
+      "adopted": false
+    },
+    {
+      "id": "photo_glaze_texture",
+      "name": "釉色纹理照片",
+      "role": "subject",
+      "zIndex": 3,
+      "file": "layer-1.png",
+      "adopted": false
+    },
+    {
+      "id": "vase_ceramic",
+      "name": "陶瓷花瓶",
+      "role": "subject",
+      "zIndex": 2,
+      "file": "layer-2.png",
+      "completion": "complete-2.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-1",
+      "name": "原文字 · 器物之间",
+      "role": "text",
+      "zIndex": 6,
+      "file": "layer-3.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-2",
+      "name": "原文字 · 鸟界贵康有页这厦概谷模个真卅有",
+      "role": "text",
+      "zIndex": 6,
+      "file": "layer-4.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-3",
+      "name": "原文字 · 之微器余，色彻装的餐依气送斑的费肉",
+      "role": "text",
+      "zIndex": 6,
+      "file": "layer-5.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-4",
+      "name": "原文字 · 当代陶艺特展",
+      "role": "text",
+      "zIndex": 6,
+      "file": "layer-6.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-5",
+      "name": "原文字 · 看，地妹心巨忌地、周结篮演。",
+      "role": "text",
+      "zIndex": 6,
+      "file": "layer-7.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-6",
+      "name": "原文字 · 以双手感受泥土的温度",
+      "role": "text",
+      "zIndex": 6,
+      "file": "layer-8.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-7",
+      "name": "原文字 · 2026.10.18—11.08",
+      "role": "text",
+      "zIndex": 6,
+      "file": "layer-9.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-8",
+      "name": "原文字 · 看见日常器物的另一种可能",
+      "role": "text",
+      "zIndex": 6,
+      "file": "layer-10.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-9",
+      "name": "原文字 · 手作现场",
+      "role": "text",
+      "zIndex": 6,
+      "file": "layer-11.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-10",
+      "name": "原文字 · 02材料实验精士展一物、",
+      "role": "text",
+      "zIndex": 6,
+      "file": "layer-12.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-11",
+      "name": "原文字 · 宾顶、理。",
+      "role": "text",
+      "zIndex": 6,
+      "file": "layer-13.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-12",
+      "name": "原文字 · V",
+      "role": "text",
+      "zIndex": 6,
+      "file": "layer-14.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-13",
+      "name": "原文字 · 手闹，前撒主指爱响，",
+      "role": "text",
+      "zIndex": 6,
+      "file": "layer-15.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-14",
+      "name": "原文字 · 大物陶，三脑广团展游分。",
+      "role": "text",
+      "zIndex": 6,
+      "file": "layer-16.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-15",
+      "name": "原文字 · 凸剧可简最我的，生计另商的。",
+      "role": "text",
+      "zIndex": 6,
+      "file": "layer-17.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-16",
+      "name": "原文字 · 01一手将前開便，腿上腦手让的自，",
+      "role": "text",
+      "zIndex": 6,
+      "file": "layer-18.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-17",
+      "name": "原文字 · 否止属入场/标作负的谢勃的。",
+      "role": "text",
+      "zIndex": 6,
+      "file": "layer-19.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-18",
+      "name": "原文字 · 02直国物的远开生，，",
+      "role": "text",
+      "zIndex": 6,
+      "file": "layer-20.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-19",
+      "name": "原文字 · 上、海入出语灵针·层+蚀，婆均头拘韵。",
+      "role": "text",
+      "zIndex": 6,
+      "file": "layer-21.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-20",
+      "name": "原文字 · 急，看更盛口·一种等手亚施。",
+      "role": "text",
+      "zIndex": 6,
+      "file": "layer-22.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-21",
+      "name": "原文字 · 03—贵物磁励土雨毛作的构、物手储果酱，",
+      "role": "text",
+      "zIndex": 6,
+      "file": "layer-23.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-22",
+      "name": "原文字 · 十刻责详卒二种可能。",
+      "role": "text",
+      "zIndex": 6,
+      "file": "layer-24.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-23",
+      "name": "原文字 · 03—生活美学",
+      "role": "text",
+      "zIndex": 6,
+      "file": "layer-25.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-24",
+      "name": "原文字 · 开放时间10:00-18:00",
+      "role": "text",
+      "zIndex": 6,
+      "file": "layer-26.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-25",
+      "name": "原文字 · 周一闭馆",
+      "role": "text",
+      "zIndex": 6,
+      "file": "layer-27.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-26",
+      "name": "原文字 · 城市艺术中心·二层",
+      "role": "text",
+      "zIndex": 6,
+      "file": "layer-28.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-27",
+      "name": "原文字 · 预约入场／免费",
+      "role": "text",
+      "zIndex": 6,
+      "file": "layer-29.png",
+      "adopted": false
+    },
+    {
+      "id": "background",
+      "name": "背景",
+      "role": "background",
+      "zIndex": 0,
+      "file": "layer-30.png",
+      "adopted": false
+    }
+  ],
+  "textLayers": 11,
+  "psdReopened": true,
+  "visualPass": false,
+  "notes": [
+    "仅明确读清的文字生成原生字；乱码保留像素并列为未通过",
+    "效果为估计，透明材质为候选，不代表自动质量达标"
+  ],
+  "audit": [
+    "模型识别出两张完整照片和一个独立花瓶；明确读清的标题与信息已另做原生字层",
+    "原稿密集说明文字大多为乱码；自动蒙版漏掉大照片右下角，花瓶夹带白底",
+    "花瓶投影未单列，背景补齐改变了原纸张版式并留有文字",
+    "Qwen 花瓶候选去掉白底，但尺寸和外形略变；不自动采用"
+  ],
+  "commercialReady": false,
+  "manualReview": "OCR 去重与明确文案复核；未人工描边美化自动分割",
+  "testOutcome": "完整成稿未通过",
+  "completionAutoAdopted": false,
+  "receipts": [
+    {
+      "stage": "45",
+      "status": "success",
+      "seconds": 32.63,
+      "promptId": "4a9513ff-6565-4364-a931-1fb7847fbc98",
+      "files": [
+        {
+          "file": "source.png",
+          "width": 1536,
+          "height": 2048,
+          "mode": "RGBA",
+          "alpha": [
+            241,
+            255
+          ],
+          "sha256": "5cca7af7bcb60410ac70eebd901494a4caa1f132b73321febf83ad074b28bc4d"
+        }
+      ]
+    },
+    {
+      "stage": "background",
+      "status": "success",
+      "seconds": 55.45,
+      "promptId": "09e383f1-c9a5-4b1b-8142-6d085d956b50",
+      "files": [
+        {
+          "file": "source.png",
+          "width": 1536,
+          "height": 2048,
+          "mode": "RGBA",
+          "alpha": [
+            252,
+            255
+          ],
+          "sha256": "7fc760d45f282c3cb6405ce077ef3f1a1123c9f2c8cad3736a15416034eaa0c8"
+        }
+      ]
+    },
+    {
+      "stage": "complete-vase_ceramic",
+      "status": "success",
+      "seconds": 8.06,
+      "promptId": "1e97bf08-f8be-4084-89de-f1c9cb0438cd",
+      "files": [
+        {
+          "file": "source.png",
+          "width": 608,
+          "height": 736,
+          "mode": "RGBA",
+          "alpha": [
+            0,
+            255
+          ],
+          "sha256": "5efa5d6e81374f67479689d22fded40b6d16aa8c40c1ee18f6b0f498e9ddca90"
+        }
+      ]
+    }
+  ]
+}

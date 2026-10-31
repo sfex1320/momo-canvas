@@ -1,0 +1,119 @@
+{
+  "note": "本批指定文案检出统计，不代表字符准确率。物体跑入文字层、影子夹带背景等错误需另行目视审阅。",
+  "rows": [
+    {
+      "id": "26",
+      "sourceMatched": [
+        "柔香随行",
+        "缎带限定",
+        "50mL / ¥269"
+      ],
+      "sourceMissing": [],
+      "textLayerMatched": [
+        "柔香随行",
+        "缎带限定",
+        "50mL / ¥269"
+      ],
+      "textLayerMissing": [],
+      "foreign": [],
+      "completionForeign": [],
+      "textLayerRecognized": [
+        "柔香随行",
+        "缎带限定",
+        "50ml/￥269",
+        "50mL /￥269"
+      ]
+    },
+    {
+      "id": "27",
+      "sourceMatched": [
+        "花开此刻",
+        "清雅香薰",
+        "120mL / ¥159"
+      ],
+      "sourceMissing": [],
+      "textLayerMatched": [
+        "花开此刻",
+        "清雅香薰",
+        "120mL / ¥159"
+      ],
+      "textLayerMissing": [],
+      "foreign": [],
+      "completionForeign": [],
+      "textLayerRecognized": [
+        "花开此刻",
+        "清雅香薰",
+        "120mL /¥159"
+      ]
+    },
+    {
+      "id": "28",
+      "sourceMatched": [
+        "光曜时刻",
+        "精密之选",
+        "限时价 ¥899"
+      ],
+      "sourceMissing": [],
+      "textLayerMatched": [
+        "光曜时刻",
+        "精密之选",
+        "限时价 ¥899"
+      ],
+      "textLayerMissing": [],
+      "foreign": [],
+      "completionForeign": [],
+      "textLayerRecognized": [
+        "光曜时刻",
+        "精密之选",
+        "899",
+        "限时价￥899",
+        "一"
+      ]
+    },
+    {
+      "id": "29",
+      "sourceMatched": [
+        "心意成礼",
+        "花语珍藏",
+        "礼盒价 ¥229"
+      ],
+      "sourceMissing": [],
+      "textLayerMatched": [
+        "心意成礼",
+        "花语珍藏",
+        "礼盒价 ¥229"
+      ],
+      "textLayerMissing": [],
+      "foreign": [],
+      "completionForeign": [],
+      "textLayerRecognized": [
+        "心意成礼",
+        "花语珍藏",
+        "礼盒价￥229"
+      ]
+    },
+    {
+      "id": "30",
+      "sourceMatched": [
+        "焕亮新生",
+        "夜间修护",
+        "30mL / ¥199"
+      ],
+      "sourceMissing": [],
+      "textLayerMatched": [
+        "夜间修护",
+        "30mL / ¥199"
+      ],
+      "textLayerMissing": [
+        "焕亮新生"
+      ],
+      "foreign": [],
+      "completionForeign": [],
+      "textLayerRecognized": [
+        "煥亮新生",
+        "夜间修护",
+        "30mL/¥199"
+      ]
+    }
+  ]
+}

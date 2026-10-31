@@ -1,0 +1,259 @@
+{
+  "layers": [
+    {
+      "id": "text_block",
+      "name": "文字层",
+      "role": "text",
+      "description": "All visible typography in the poster: headlines, prices, dates, OCR-corrupted copy, small print, and decorative numerals. Includes the brown '秋日咖啡节' tag, the '把日子 慢慢冲开' oversized serif, the orange '69' and '89' numerals, currency '￥' marks, and every footer caption. Sourced from OCR verbatim; corrupted glyphs kept as-is. Contains no product, coffee bag, cup, or background pixels.",
+      "box": [
+        0.05,
+        0.05,
+        0.9,
+        0.93
+      ],
+      "text": "秋日咖啡节\n欧案送17闪K0个\n日慢对注感\n把日子慢慢冲开\n把日子\n慢慢冲开\n氯三选熙\n第二件半价\n精财口证有\n69\n￥\n手冲单品￥9分\n□/1047X/06月\n精品芦与巷\nIVANPIL\n89\n活动时间\n蓄村後灵\n￥\n预证开顾门\n10.01-10.07\n每日限量100份\n满199包邮\n新客立减20元\n夏洛木分雨两方经具金插闲\n门店与线上同步"
+    },
+    {
+      "id": "coffee_bag",
+      "name": "咖啡豆袋",
+      "role": "subject",
+      "description": "Brown stand-up coffee pouch occupying the right half. Includes the pouch body, top seal seam, side gusset folds, and bottom crease. Surface graphics/text printed on the bag are part of this subject. Excludes the white cup, its shadow/glow, and the background.",
+      "box": [
+        0.56,
+        0.21,
+        0.42,
+        0.74
+      ],
+      "positivePoints": [
+        [
+          0.58,
+          0.22
+        ],
+        [
+          0.78,
+          0.23
+        ],
+        [
+          0.95,
+          0.24
+        ],
+        [
+          0.96,
+          0.45
+        ],
+        [
+          0.95,
+          0.7
+        ],
+        [
+          0.93,
+          0.92
+        ],
+        [
+          0.78,
+          0.94
+        ],
+        [
+          0.6,
+          0.93
+        ],
+        [
+          0.57,
+          0.7
+        ],
+        [
+          0.57,
+          0.45
+        ]
+      ],
+      "negativePoints": [
+        [
+          0.1,
+          0.1
+        ],
+        [
+          0.2,
+          0.1
+        ],
+        [
+          0.3,
+          0.1
+        ],
+        [
+          0.5,
+          0.1
+        ],
+        [
+          0.1,
+          0.5
+        ],
+        [
+          0.5,
+          0.5
+        ],
+        [
+          0.1,
+          0.9
+        ],
+        [
+          0.3,
+          0.9
+        ],
+        [
+          0.5,
+          0.9
+        ],
+        [
+          0.5,
+          0.05
+        ]
+      ],
+      "transparentMaterial": false
+    },
+    {
+      "id": "coffee_cup",
+      "name": "白色咖啡杯",
+      "role": "subject",
+      "description": "White ceramic mug with a side handle sitting in front of the bag. Includes mug body, rim, interior, handle, and ceramic highlights. Excludes the soft shadow on the surface, the bag behind it, and the background.",
+      "box": [
+        0.36,
+        0.49,
+        0.32,
+        0.43
+      ],
+      "positivePoints": [
+        [
+          0.4,
+          0.52
+        ],
+        [
+          0.5,
+          0.5
+        ],
+        [
+          0.62,
+          0.52
+        ],
+        [
+          0.66,
+          0.62
+        ],
+        [
+          0.64,
+          0.78
+        ],
+        [
+          0.55,
+          0.9
+        ],
+        [
+          0.45,
+          0.9
+        ],
+        [
+          0.38,
+          0.78
+        ],
+        [
+          0.37,
+          0.65
+        ],
+        [
+          0.5,
+          0.7
+        ]
+      ],
+      "negativePoints": [
+        [
+          0.1,
+          0.1
+        ],
+        [
+          0.3,
+          0.1
+        ],
+        [
+          0.5,
+          0.1
+        ],
+        [
+          0.7,
+          0.1
+        ],
+        [
+          0.1,
+          0.5
+        ],
+        [
+          0.7,
+          0.5
+        ],
+        [
+          0.1,
+          0.9
+        ],
+        [
+          0.5,
+          0.95
+        ],
+        [
+          0.7,
+          0.95
+        ],
+        [
+          0.85,
+          0.5
+        ]
+      ],
+      "transparentMaterial": false,
+      "productId": null
+    },
+    {
+      "id": "cup_shadow",
+      "name": "杯底投影",
+      "role": "decoration",
+      "description": "Soft drop shadow cast by the white cup onto the table surface and slightly onto the bag base. Keep semi-transparent blurred edge. Do not bake into the cup subject or into the background.",
+      "box": [
+        0.34,
+        0.84,
+        0.42,
+        0.12
+      ],
+      "effect": "shadow",
+      "productId": "coffee_cup"
+    },
+    {
+      "id": "bag_shadow",
+      "name": "豆袋投影",
+      "role": "decoration",
+      "description": "Soft shadow pooled at the base of the brown coffee bag and extending right. Semi-transparent, blurred edge. Independent of cup shadow. Not merged into bag pixels or background.",
+      "box": [
+        0.55,
+        0.88,
+        0.43,
+        0.1
+      ],
+      "effect": "shadow",
+      "productId": "coffee_bag"
+    },
+    {
+      "id": "background",
+      "name": "背景",
+      "role": "background",
+      "description": "Cream/beige studio backdrop covering the full canvas. Must remove all foreground objects (bag, cup, cup shadow, bag shadow) and recover any surface they occlude. No text, logo, or subject pixels remain here.",
+      "box": [
+        0,
+        0,
+        1,
+        1
+      ]
+    }
+  ],
+  "notes": [
+    "All 5 OCR text fragments containing clear Chinese/English ('秋日咖啡节', '把日子慢慢冲开', '第二件半价', '活动时间 10.01-10.07', '新客立减20元', '门店与线上同步', '每日限量100份', '满199包邮') were preserved verbatim. Corrupted OCR strings such as '欧案送17闪K0个', '日慢对注感', '氯三选熙', '精财口证有', '手冲单品￥9分', '□/1047X/06月', '精品芦与巷', 'IVANPIL', '蓄村後灵', '预证开顾门', '夏洛木分雨两方经具金插闲' are kept exactly as recognized; they are not auto-corrected to expected copy per the brief.",
+    "Six layers are used. Subjects: coffee bag + cup. Decorations: cup shadow + bag shadow. Text: one merged text layer. Background: one base layer. Within budget.",
+    "No additional independent entities (leaves, light rings, talismans, ribbons) were detected in this image, so no such items are hidden inside subject or background layers.",
+    "Surface branding on the coffee bag is part of the bag subject; do not separate it.",
+    "Curved serif typography ('把日子慢慢冲开') and the large numeral '69'/'89' retain pixel form pending manual type review; no font name is inferred."
+  ]
+}

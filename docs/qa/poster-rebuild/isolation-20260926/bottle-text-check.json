@@ -1,0 +1,127 @@
+{
+  "case": "02",
+  "width": 880,
+  "height": 1168,
+  "recognized": [
+    {
+      "text": "晨雾香氛",
+      "confidence": 0.9998111724853516,
+      "polygon": [
+        [
+          60,
+          116
+        ],
+        [
+          397,
+          116
+        ],
+        [
+          397,
+          219
+        ],
+        [
+          60,
+          219
+        ]
+      ]
+    },
+    {
+      "text": "50mL/￥299",
+      "confidence": 0.9456188678741455,
+      "polygon": [
+        [
+          61,
+          356
+        ],
+        [
+          341,
+          354
+        ],
+        [
+          342,
+          407
+        ],
+        [
+          61,
+          410
+        ]
+      ]
+    },
+    {
+      "text": "晨雾香氛",
+      "confidence": 0.9990748763084412,
+      "polygon": [
+        [
+          53,
+          108
+        ],
+        [
+          402,
+          108
+        ],
+        [
+          402,
+          221
+        ],
+        [
+          53,
+          221
+        ]
+      ]
+    },
+    {
+      "text": "50mL/￥299",
+      "confidence": 0.9528672695159912,
+      "polygon": [
+        [
+          59,
+          352
+        ],
+        [
+          344,
+          350
+        ],
+        [
+          345,
+          406
+        ],
+        [
+          59,
+          409
+        ]
+      ]
+    }
+  ],
+  "issues": [
+    {
+      "code": "isolation-text:bottle:copy-1",
+      "layerId": "bottle",
+      "severity": "error",
+      "resolved": false,
+      "message": "「香水瓶」夹带海报文字「晨雾香氛」，请擦除或分离后补齐本层"
+    },
+    {
+      "code": "isolation-text:bottle:copy-3",
+      "layerId": "bottle",
+      "severity": "error",
+      "resolved": false,
+      "message": "「香水瓶」夹带海报文字「50mL/￥299」，请擦除或分离后补齐本层"
+    },
+    {
+      "code": "isolation-text:bottle:copy-1",
+      "layerId": "bottle",
+      "severity": "error",
+      "resolved": false,
+      "message": "「香水瓶」夹带海报文字「晨雾香氛」，请擦除或分离后补齐本层"
+    },
+    {
+      "code": "isolation-text:bottle:copy-3",
+      "layerId": "bottle",
+      "severity": "error",
+      "resolved": false,
+      "message": "「香水瓶」夹带海报文字「50mL/￥299」，请擦除或分离后补齐本层"
+    }
+  ],
+  "blocked": true,
+  "note": "真实拆层候选不合格；生产检查函数成功识别标题与价格串入产品层，不代表模型拆分通过"
+}

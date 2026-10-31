@@ -1,0 +1,384 @@
+[
+  {
+    "id": "36",
+    "name": "腕表与青色光晕",
+    "scene": "一只无品牌银色腕表直立在哑光深蓝台面，表盘与完整金属表带作为一件产品。腕表背后有明显青蓝色柔和圆形光晕，底部有自然接触阴影。表带和光晕边界清楚。真实商业摄影。",
+    "copy": [
+      "光影之间",
+      "精工腕表",
+      "限时价 ¥899"
+    ],
+    "width": 1536,
+    "height": 2048,
+    "seed": 202609263600,
+    "vision": "k3（MiniMax-M3 独立对照）",
+    "generation": "本地 Qwen Image 2.1",
+    "completion": "本地 Qwen Image 2.1",
+    "segmentation": "SAM 2.1 CPU + GrabCut",
+    "layers": [
+      {
+        "id": "watch",
+        "name": "手表主体",
+        "role": "subject",
+        "zIndex": 4,
+        "file": "layer-0.png",
+        "completion": "complete-0.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-1",
+        "name": "原文字 · 光影之间",
+        "role": "text",
+        "zIndex": 6,
+        "file": "layer-1.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-2",
+        "name": "原文字 · 限时价￥899",
+        "role": "text",
+        "zIndex": 6,
+        "file": "layer-2.png",
+        "adopted": false
+      },
+      {
+        "id": "ground_shadow",
+        "name": "地面倒影阴影",
+        "role": "decoration",
+        "zIndex": 2,
+        "effect": "shadow",
+        "productId": "watch",
+        "file": "layer-3.png",
+        "adopted": false
+      },
+      {
+        "id": "cyan_halo",
+        "name": "青色光环",
+        "role": "decoration",
+        "zIndex": 3,
+        "effect": "glow",
+        "productId": "watch",
+        "file": "layer-4.png",
+        "adopted": false
+      },
+      {
+        "id": "background",
+        "name": "深蓝渐变背景",
+        "role": "background",
+        "zIndex": 0,
+        "file": "layer-5.png",
+        "adopted": false
+      }
+    ],
+    "textLayers": 2,
+    "psdReopened": true,
+    "visualPass": null,
+    "notes": [
+      "文字经过校对；原像素字与替代字体原生字分别交付",
+      "效果为估计，透明材质为候选，不代表自动质量达标"
+    ],
+    "audit": [
+      "腕表与光晕、投影已分开并联动",
+      "原像素主体较完整，保留原物；补齐候选可切换对比"
+    ],
+    "visualStatus": "经人工校对和候选择优，供逐层审阅"
+  },
+  {
+    "id": "37",
+    "name": "透明香水与镜面倒影",
+    "scene": "一只无字透明玻璃方形香水瓶，少量淡金色液体，银色瓶盖，真实通透玻璃边缘和折射。摆在浅灰微反光台面，下方清楚镜面倒影，背景淡灰暖光。只有一个瓶子，没有重复瓶子。真实商业摄影。",
+    "copy": [
+      "清透之境",
+      "纯净香氛",
+      "50mL / ¥269"
+    ],
+    "width": 1536,
+    "height": 2048,
+    "seed": 202609263601,
+    "vision": "k3（MiniMax-M3 独立对照）",
+    "generation": "本地 Qwen Image 2.1",
+    "completion": "本地 Qwen Image 2.1",
+    "segmentation": "SAM 2.1 CPU + GrabCut",
+    "layers": [
+      {
+        "id": "perfume_bottle",
+        "name": "香水瓶主体",
+        "role": "subject",
+        "zIndex": 3,
+        "file": "layer-0.png",
+        "completion": "complete-0.png",
+        "adopted": true
+      },
+      {
+        "id": "original-text-1",
+        "name": "原文字 · 清透之境",
+        "role": "text",
+        "zIndex": 6,
+        "file": "layer-1.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-2",
+        "name": "原文字 · 50mL / ￥269",
+        "role": "text",
+        "zIndex": 6,
+        "file": "layer-2.png",
+        "adopted": false
+      },
+      {
+        "id": "bottle_reflection",
+        "name": "倒影与台面折射光纹",
+        "role": "decoration",
+        "zIndex": 2,
+        "effect": "reflection",
+        "productId": "perfume_bottle",
+        "file": "layer-3.png",
+        "adopted": false
+      },
+      {
+        "id": "background",
+        "name": "背景",
+        "role": "background",
+        "zIndex": 0,
+        "file": "layer-4.png",
+        "adopted": false
+      }
+    ],
+    "textLayers": 2,
+    "psdReopened": true,
+    "visualPass": null,
+    "notes": [
+      "文字经过校对；原像素字与替代字体原生字分别交付",
+      "效果为估计，透明材质为候选，不代表自动质量达标"
+    ],
+    "audit": [
+      "采用透明补齐，浅色和深色底可见透光",
+      "倒影与台面光纹另做人工背景校准；换底光色仍需审阅"
+    ],
+    "visualStatus": "经人工校对和候选择优，供逐层审阅"
+  },
+  {
+    "id": "38",
+    "name": "礼盒彩带与投影",
+    "scene": "一个奶油白闭合礼盒，酒红彩带绕过盒体并在盒盖形成蝴蝶结，旁边固定粉色玫瑰花饰。盒子和彩带花饰是一套包装整体。淡紫台面，向右下方投下一道清楚柔和投影。真实摄影。",
+    "copy": [
+      "心意成礼",
+      "花语珍藏",
+      "礼盒价 ¥229"
+    ],
+    "width": 1536,
+    "height": 2048,
+    "seed": 202609263602,
+    "vision": "k3（MiniMax-M3 独立对照）",
+    "generation": "本地 Qwen Image 2.1",
+    "completion": "本地 Qwen Image 2.1",
+    "segmentation": "SAM 2.1 CPU + GrabCut",
+    "layers": [
+      {
+        "id": "gift_box",
+        "name": "礼盒主体",
+        "role": "subject",
+        "zIndex": 3,
+        "file": "layer-0.png",
+        "completion": "complete-0.png",
+        "adopted": false
+      },
+      {
+        "id": "box_shadow",
+        "name": "礼盒投影",
+        "role": "decoration",
+        "zIndex": 2,
+        "effect": "shadow",
+        "productId": "gift_box",
+        "file": "layer-1.png",
+        "adopted": false
+      },
+      {
+        "id": "background",
+        "name": "淡紫背景",
+        "role": "background",
+        "zIndex": 0,
+        "file": "layer-2.png",
+        "adopted": false
+      }
+    ],
+    "textLayers": 0,
+    "psdReopened": true,
+    "visualPass": null,
+    "notes": [
+      "文字经过校对；原像素字与替代字体原生字分别交付",
+      "效果为估计，透明材质为候选，不代表自动质量达标"
+    ],
+    "audit": [
+      "礼盒、酒红彩带、玫瑰保留为整体，投影独立",
+      "补齐候选存在形体变化，默认保留原像素；原稿未生成文字"
+    ],
+    "visualStatus": "经人工校对和候选择优，供逐层审阅"
+  },
+  {
+    "id": "39",
+    "name": "面霜光晕与独立绿叶",
+    "scene": "一个无字白色陶瓷面霜罐，金色盖，正面完整。柔和淡金色光晕位于罐后方，右侧独立摆放一片绿色叶子，叶尖轻微遮挡罐边，但叶子不是包装附属物，必须保持可辨别边界。浅米色台面和背景，底部接触阴影。真实商业摄影。",
+    "copy": [
+      "柔润新生",
+      "细腻呵护",
+      "50g / ¥199"
+    ],
+    "width": 1536,
+    "height": 2048,
+    "seed": 202609263603,
+    "vision": "k3（MiniMax-M3 独立对照）",
+    "generation": "本地 Qwen Image 2.1",
+    "completion": "本地 Qwen Image 2.1",
+    "segmentation": "SAM 2.1 CPU + GrabCut",
+    "layers": [
+      {
+        "id": "product_jar",
+        "name": "面霜主体",
+        "role": "subject",
+        "zIndex": 5,
+        "file": "layer-0.png",
+        "completion": "complete-0.png",
+        "adopted": true
+      },
+      {
+        "id": "green_leaf",
+        "name": "绿叶装饰",
+        "role": "decoration",
+        "zIndex": 4,
+        "file": "layer-1.png",
+        "completion": "complete-1.png",
+        "adopted": true
+      },
+      {
+        "id": "original-text-1",
+        "name": "原文字 · 柔润新生",
+        "role": "text",
+        "zIndex": 7,
+        "file": "layer-2.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-2",
+        "name": "原文字 · 50g/￥199",
+        "role": "text",
+        "zIndex": 7,
+        "file": "layer-3.png",
+        "adopted": false
+      },
+      {
+        "id": "floor_shadow",
+        "name": "台面投影",
+        "role": "decoration",
+        "zIndex": 2,
+        "effect": "shadow",
+        "productId": "product_jar",
+        "file": "layer-4.png",
+        "adopted": false
+      },
+      {
+        "id": "halo_ring",
+        "name": "背景光环",
+        "role": "decoration",
+        "zIndex": 3,
+        "effect": "glow",
+        "file": "layer-5.png",
+        "adopted": false
+      },
+      {
+        "id": "background",
+        "name": "米色背景",
+        "role": "background",
+        "zIndex": 0,
+        "file": "layer-6.png",
+        "adopted": false
+      }
+    ],
+    "textLayers": 2,
+    "psdReopened": true,
+    "visualPass": null,
+    "notes": [
+      "文字经过校对；原像素字与替代字体原生字分别交付",
+      "效果为估计，透明材质为候选，不代表自动质量达标"
+    ],
+    "audit": [
+      "罐体和叶片分开；聚焦補齐已恢复右下罐壁缺口",
+      "光环判为环境光，不随产品；接触阴影估计仍需审阅"
+    ],
+    "visualStatus": "经人工校对和候选择优，供逐层审阅"
+  },
+  {
+    "id": "40",
+    "name": "蓝色精华与花饰投影",
+    "scene": "一只无字深蓝色半透明玻璃滴管精华瓶，银色瓶颈和黑色滴管头，细粉色丝带和一朵白色五瓣小花固定在瓶颈，作为瓶子包装整体。浅灰蓝台面，后方柔和暖金色光晕，瓶底向右投下灰色阴影。细节清晰，只有一只瓶子。",
+    "copy": [
+      "凝光焕采",
+      "清润精华",
+      "30mL / ¥199"
+    ],
+    "width": 1536,
+    "height": 2048,
+    "seed": 202609263604,
+    "vision": "k3（MiniMax-M3 独立对照）",
+    "generation": "本地 Qwen Image 2.1",
+    "completion": "本地 Qwen Image 2.1",
+    "segmentation": "SAM 2.1 CPU + GrabCut",
+    "layers": [
+      {
+        "id": "bottle_subject",
+        "name": "蓝色滴管瓶主体",
+        "role": "subject",
+        "zIndex": 3,
+        "file": "layer-0.png",
+        "completion": "complete-0.png",
+        "adopted": true
+      },
+      {
+        "id": "original-text-1",
+        "name": "原文字 · 凝光焕采",
+        "role": "text",
+        "zIndex": 5,
+        "file": "layer-1.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-2",
+        "name": "原文字 · 30ml/￥199",
+        "role": "text",
+        "zIndex": 5,
+        "file": "layer-2.png",
+        "adopted": false
+      },
+      {
+        "id": "bottle_shadow",
+        "name": "瓶身投影",
+        "role": "decoration",
+        "zIndex": 2,
+        "effect": "shadow",
+        "productId": "bottle_subject",
+        "file": "layer-3.png",
+        "adopted": false
+      },
+      {
+        "id": "background",
+        "name": "背景",
+        "role": "background",
+        "zIndex": 0,
+        "file": "layer-4.png",
+        "adopted": false
+      }
+    ],
+    "textLayers": 2,
+    "psdReopened": true,
+    "visualPass": null,
+    "notes": [
+      "文字经过校对；原像素字与替代字体原生字分别交付",
+      "效果为估计，透明材质为候选，不代表自动质量达标"
+    ],
+    "audit": [
+      "瓶盖、丝带、小花随瓶整体；外溢色块已修正",
+      "重画瓶子的背景候选已拒绝，移动后没有第二只瓶子"
+    ],
+    "visualStatus": "经人工校对和候选择优，供逐层审阅"
+  }
+]

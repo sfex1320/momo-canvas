@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>矢量重建面板 · 独立验收</title></head>
+<body><div id="root"></div>
+<script type="module">
+  // VEC-04 面板独立验收页（DEV 装载）：
+  // - 布局预设（0-4）：核心类动作禁用 + 草稿不持久化；视图/缩放/焦点/本地交互保留做真实 UI 行为测试。
+  // - CAS 预设（5）：注入实现合同语义的核心双（save 带 operationRevision CAS、返回新版本），
+  //   验证 UI 的串行保存/返回值采纳/失配回读；run/apply/export 仍禁用——布局验收不等于真实动作验收，
+  //   合同双不是真引擎，不假造引擎成功。
+  if (location.hostname !== "[::1]") throw Error("只能使用独立验收来源");
+  import { createRoot } from "react-dom/client";
+  import { createElement as h, useState } from "react";
+  import { VectorRebuildEditor } from "../../src/modules/canvas/VectorRebuildPanel";
+  import "../../src/styles/theme.css";
+  import "../../src/styles/base.css";
+  import "../../src/modules/canvas/canvas.css";
+
+  const fixtureSvgFor = (w, h) => [
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}">`,
+    `<path d="M0 0H${w}V${h}H0Z" fill="#20408c"/>`,
+    `<path d="M${Math.round(w * 0.3)} ${Math.round(h * 0.25)}h${Math.round(w * 0.35)}v${Math.round(h * 0.5)}h-${Math.round(w * 0.35)}z" fill="#e8b23c"/>`,
+    `</svg>`,
+  ].join("");
+  const contractObjects = (w, h) => [
+    { id: "o1", tag: "背景", path: `M0 0H${w}V${h}H0Z`, fill: "#20408c" },
+    { id: "o2", tag: "主体", path: `M${Math.round(w * 0.3)} ${Math.round(h * 0.25)}h${Math.round(w * 0.35)}v${Math.round(h * 0.5)}h-${Math.round(w * 0.35)}z`, fill: "#e8b23c" },
+    { id: "o3", tag: "evenodd孔洞", path: "M300 40h120v90h-120z M320 60h80v50h-80z", fill: "#3f7fd4", fillRule: "evenodd" },
+    { id: "o4", tag: "nonzero默认", path: "M40 40h120v90h-120z M60 60h80v50h-80z", fill: "#7ad0ff" },
+    { id: "o5", tag: "平移对象", path: "M0 0h60v40h-60z", fill: "#e8636f", transform: "translate(240,200)" },
+    { id: "o6", tag: "描边线段", path: "M40 240 H 200", fill: "none", stroke: "#e8b23c", strokeWidth: 12 },
+    { id: "o7", tag: "无路径对象", fill: "#3f7fd4" },
+    { id: "o8", tag: "无几何对象", path: "M410 150h30v20h-30z", fill: "none", stroke: "none" },
+  ];
+  const mkDraft = (over = {}) => {
+    const w = over.width ?? 480, h = over.height ?? 320;
+    // 保护框/锁色布局默认使用真实支持这些约束的引擎；显式对照预设仍尊重over.engine。
+    const engine = over.engine ?? "inkvec-constrained";
+    const svg = fixtureSvgFor(w, h);
+    const url = "data:image/svg+xml," + encodeURIComponent(svg);
+    const quality = over.qualityStatus
+      ? { status: over.qualityStatus, profile: "flat_strict_v1", issues: over.qualityStatus === "FAIL"
+          ? [{ code: "hole-filled", message: "对象孔洞被错误填实", objectId: "o3" }]
+          : [{ code: "edge-p95", message: "边界 P95 偏差 0.9px，超过 0.75px 门槛", objectId: "o2", bounds: { x: Math.round(w * 0.3), y: Math.round(h * 0.25), width: Math.round(w * 0.35), height: Math.round(h * 0.5) } }], rmse: 1.8, edgeIou: 0.93 }
+      : { status: "unchecked", profile: "flat_strict_v1", issues: [] };
+    return {
+      schemaVersion: 1, id: "qa-draft", boardId: "qa-board", nodeId: "qa-node",
+      source: { src: url, hash: "qa-hash", width: w, height: h, revision: 1 },
+      config: { engine, protectDetails: true, tolerance: 1, lockedPalette: ["#20408c"] },
+      execution: over.execution ?? "done", attachment: "draft",
+      candidates: over.candidates === false ? [] : [{
+        id: "c1", engine, engineVersion: "qa-build", svg, preview: url, width: w, height: h, elapsedMs: 4200,
+        objects: over.objects ?? contractObjects(w, h),
+        document: over.document === null ? undefined : (over.document ?? { sourceHash: "qa-hash", generation: 1, faces: [{}, {}], edges: [{ id: 0, left: 0, right: 1 }] }),
+        objectsTruncated: false,
+        quality,
+      }],
+      selectedCandidateId: over.candidates === false ? undefined : "c1",
+      protectedRegions: [{ id: "r1", x: 24, y: 16, width: 120, height: 90 }],
+      selectedObjectIds: ["o2"],
+      operationRevision: 0,
+    };
+  };
+
+  /* CAS 合同双：实现新合同语义（save 校验 operationRevision、返回新版本、失配 throw），
+     不是真引擎；run/apply 在面板 QA 模式本就禁用。 */
+  const statsEl = () => document.querySelector("[data-qa-cas]");
+  function makeCasCore(initial) {
+    let current = { ...structuredClone(initial), operationRevision: 0 };
+    const stats = { rev: 0, saves: 0, errors: 0, opens: 0 };
+    const paint = () => { const el = statsEl(); if (el) el.textContent = `rev:${stats.rev} | saves:${stats.saves} | errors:${stats.errors}`; };
+    paint();
+    return {
+      core: {
+        openVectorRebuild: async () => { stats.opens += 1; return structuredClone(current); },
+        saveVectorRebuild: (d) => {
+          if ((d.operationRevision ?? 0) !== current.operationRevision) {
+            stats.errors += 1; paint();
+            throw Error("CAS 失配：草稿已在别处修改");
+          }
+          current = { ...structuredClone(d), operationRevision: current.operationRevision + 1 };
+          stats.rev = current.operationRevision; stats.saves += 1; paint();
+          return structuredClone(current);
+        },
+        runVectorRebuild: async () => { throw Error("只读布局入口不能运行引擎"); },
+        runVectorRebuildLocal: async () => { throw Error("只读布局入口不能局部重算"); },
+        cancelVectorRebuild: () => {},
+        applyVectorRebuild: async () => {},
+      },
+      injectExternal: () => {
+        current = { ...current, operationRevision: current.operationRevision + 1, config: { ...current.config, lockedPalette: ["#999999"] } };
+        stats.rev = current.operationRevision; paint();
+      },
+    };
+  }
+  let casPair = null;
+
+  const presets = [
+    ["常规 480×320（对象合同）", () => ({ draft: mkDraft({ qualityStatus: "NEEDS_REVIEW" }) })],
+    ["运行中（冻结输入）", () => ({ draft: mkDraft({ execution: "running", qualityStatus: "NEEDS_REVIEW" }) })],
+    ["质量 FAIL（禁应用）", () => ({ draft: mkDraft({ qualityStatus: "FAIL" }) })],
+    ["竖图 320×480", () => ({ draft: mkDraft({ width: 320, height: 480, qualityStatus: "NEEDS_REVIEW", objects: undefined }) })],
+    ["宽条 2048×128", () => ({ draft: mkDraft({ width: 2048, height: 128, qualityStatus: "NEEDS_REVIEW", objects: undefined }) })],
+    ["CAS 合同双（注入核心）", () => { casPair = makeCasCore(mkDraft({ qualityStatus: "NEEDS_REVIEW" })); return { draft: mkDraft({ qualityStatus: "NEEDS_REVIEW" }), core: casPair.core }; }],
+    ["图文恢复 480×320（仅布局）", () => {
+      const draft=mkDraft({qualityStatus:"NEEDS_REVIEW",engine:"inkvec-constrained"});
+      const text={id:"qa-text",rawText:"布局文字",confirmedText:"布局文字",confirmed:false,sourceBox:[10,10,160,40],sourcePolygon:[[10,10],[170,10],[170,50],[10,50]],confidence:null,fontPostScriptName:"",fontSizePx:24,lineHeightPx:30,letterSpacingPx:0,color:"#181818",align:"left",rotationDeg:0,baselinePx:25,transform:[1,0,0,1,10,10],mode:"editable",fontConfirmed:false};
+      draft.textRecovery={schemaVersion:1,sourceHash:draft.source.hash,enabled:true,items:[{text,maskConfirmed:false,background:"#ffffff",backgroundConfirmed:false,fontLicenseConfirmed:false}]};
+      draft.candidates[0].textRecovery=structuredClone(draft.textRecovery);
+      // 只用于显示额外导出按钮/文字控件，不声称此布局占位SVG含真实转曲文字。
+      draft.candidates[0].outlineSvg=draft.candidates[0].svg;
+      return {draft};
+    }],
+    ["质量运行中（τ冻结）", () => ({ draft: mkDraft({ engine: "inkvec-quality", execution: "running", qualityStatus: "NEEDS_REVIEW" }) })],
+    ["VTracer固定预设（无容差）", () => ({ draft: mkDraft({ engine: "vtracer-baseline", qualityStatus: "NEEDS_REVIEW", document: null }) })],
+    ["初始空态（分步引导）", () => ({ draft: { ...mkDraft({ candidates: false, width: 849, height: 849, execution: "idle" }), protectedRegions: [], selectedObjectIds: [], config: { engine: "inkvec-constrained", protectDetails: true, tolerance: 0.5, lockedPalette: [] } } })],
+    ["引擎缺失（友好报错）", () => ({ draft: mkDraft({ candidates: false, execution: "failed" }), error: "未找到随程序提供的矢量引擎：tools/vector/worker/vector-worker.exe。请检查完整安装目录。原图与草稿已保留。" })],
+  ];
+  function App() {
+    const [i, setI] = useState(0);
+    const [closed, setClosed] = useState(0);
+    const [show, setShow] = useState(true);
+    const pick = (k) => { setI(k); setShow(true); };
+    return h("main", null,
+      h("nav", { "data-qa-navigation": "true", style: { position: "fixed", left: 0, right: 0, top: 0, height: 32, overflowX: "auto", zIndex: 1601, display: "flex", gap: 8, flexWrap: "nowrap", alignItems: "center", whiteSpace: "nowrap" } },
+        presets.map(([name], k) => h("button", {
+          key: k, className: "btn sm", "data-qa-preset": String(k),
+          style: { outline: k === i ? "2px solid var(--accent)" : undefined },
+          onClick: () => pick(k),
+        }, name)),
+        h("button", { className: "btn sm", "data-qa-cas-inject": "1", onClick: () => casPair?.injectExternal() }, "模拟别处保存（CAS 注入）"),
+        h("span", { "data-qa-cas": "rev:0 | saves:0 | errors:0", style: { fontSize: 12 } }, "rev:0 | saves:0 | errors:0"),
+        h("span", { "data-qa-closed": String(closed), style: { fontSize: 12 } }, closed ? `已请求关闭 ×${closed}` : "未关闭")),
+      show ? h(VectorRebuildEditor, {
+        key: `preset-${i}`, nodeId: "qa-node", fixture: presets[i][1](),
+        onClose: () => { setClosed((v) => v + 1); setShow(false); },
+      }) : null);
+  }
+  const root = createRoot(document.getElementById("root"));
+  root.render(h(App));
+  import.meta.hot?.dispose(() => root.unmount());
+</script>
+</body>
+</html>

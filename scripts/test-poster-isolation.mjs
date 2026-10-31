@@ -1,0 +1,27 @@
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {join} from 'node:path';
+import {isolationFingerprint,isolationIssues,isolatedDescription,splitSelectedPixels,foreignPosterTextIssues,separationTextFingerprint} from '../src/core/poster/isolation.ts';
+const layer=(id,role,src)=>({id,name:id,role,src,box:[0,0,1,1],visible:true,zIndex:0});
+let job={separationReviewRequired:true,sourceSize:{width:1000,height:1000},texts:[],layers:[layer('产品','subject','a'),layer('叶子','decoration','b'),layer('背景','background','c')]};
+assert.equal(isolationIssues(job).length,3);
+job.layers=job.layers.map(l=>({...l,isolationReviewed:isolationFingerprint(l)}));assert.equal(isolationIssues(job).length,0);
+assert.ok(isolationIssues(job,true).some(i=>i.code==='isolation:text-check'));job.separationTextFingerprint=separationTextFingerprint(job);assert.equal(isolationIssues(job,true).length,0);
+const copy={id:'title',rawText:'晨雾香氛',confirmedText:'晨雾香氛',sourceBox:[100,100,300,100],sourcePolygon:[[100,100],[400,100],[400,200],[100,200]]};
+const audit={...job,texts:[copy]},ocr=[{text:'晨雾香氛',confidence:.95,polygon:[[10,10],[40,10],[40,20],[10,20]]}];
+assert.equal(foreignPosterTextIssues(audit,job.layers[0],ocr,{width:100,height:100}).length,1,'主体中的海报标题须拦截');
+assert.equal(foreignPosterTextIssues(audit,job.layers[0],[{...ocr[0],text:'另一瓶身文字'}],{width:100,height:100}).length,0,'不能将所有产品文字误报成海报串层');
+assert.equal(isolationIssues({...job,layers:job.layers.map(l=>l.id==='叶子'?{...l,src:'repaired'}:l)}).length,1,'补齐/替换后旧确认失效');
+assert.ok(isolationIssues({...job,layers:[job.layers[0],{...job.layers[1],src:'a'},job.layers[2]]}).some(i=>i.code.includes('duplicate')));
+assert.ok(isolationIssues({...job,layers:[job.layers[2]]}).some(i=>i.code==='isolation:foreground'));
+assert.match(isolatedDescription({...job.layers[0],description:'Product only'},job.layers),/叶子/);
+assert.match(isolatedDescription({...job.layers[2],description:'Scene'},job.layers),/Remove all foreground/);
+const require=createRequire(import.meta.url),{createCanvas,loadImage}=require(join(process.env.MOMO_QA_NODE_MODULES,'@napi-rs/canvas'));
+const original=createCanvas(32,32),ctx=original.getContext('2d');ctx.fillStyle='red';ctx.fillRect(4,4,10,20);ctx.fillStyle='green';ctx.fillRect(18,10,8,6);
+const selected=createCanvas(32,32),sc=selected.getContext('2d');sc.drawImage(original,0,0);sc.clearRect(0,0,16,32);
+const result=await splitSelectedPixels(original.toDataURL(),selected.toDataURL(),{createCanvas,loadImage});
+const a=createCanvas(32,32),b=createCanvas(32,32);a.getContext('2d').drawImage(await loadImage(result.remaining),0,0);b.getContext('2d').drawImage(await loadImage(result.element),0,0);
+const ap=a.getContext('2d').getImageData(0,0,32,32).data,bp=b.getContext('2d').getImageData(0,0,32,32).data,op=ctx.getImageData(0,0,32,32).data;
+for(let i=3;i<ap.length;i+=4){assert.ok(!ap[i]||!bp[i],'分离像素不能同时存在于产品层和叶子层');assert.equal(ap[i]+bp[i],op[i]);}
+await assert.rejects(splitSelectedPixels(original.toDataURL(),original.toDataURL(),{createCanvas,loadImage}),/整张/);
+console.log('通过：逐层验收、换图失效、重复资产拦截、归属描述、产品与叶子像素分离不丢失且不复制');

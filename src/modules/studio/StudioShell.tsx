@@ -1,3 +1,4 @@
+import { NumberInput } from "../../ui/NumberInput";
 import { useComfy } from "../../core/stores/comfyStore";
 import { nextStudioStep } from "../../core/studio/nextStep";
 import { projectDisplayName, projectHasContent } from "../../core/studio/projectDisplay";
@@ -411,7 +412,7 @@ function VideoSpecDefaultsControl({ project }: { project: DirectorProject }) {
       />
       {/* 百万像素（本地模型卡位总像素，精确到 0.01MP，最高 20MP（两千万像素）；右侧实时换算长宽） */}
       <span title={`百万像素（MP）：本地模型（如 H3）按卡位总像素设置，精确到 0.01、最高 20MP；远程模型走左侧分辨率档。当前画幅 ${project.aspect} 换算为 ${size.width}×${size.height}`} style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-        <input
+        <NumberInput
           className="st-input"
           type="number"
           min={0.1}

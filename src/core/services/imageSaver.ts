@@ -5,6 +5,7 @@
 import type { SaveCfg } from "../types";
 import { buildFilename, convertImage, dataUrlToBytes, imageSizeMeta, isTauri, toDataUrl, type FilenameMeta } from "../utils";
 import { xfetch } from "./http";
+import { fetchBytes, localAssetPath } from "./assetFiles";
 
 export type SaveMeta = { prompt?: string; model?: string; seed?: string | number };
 
@@ -96,7 +97,15 @@ export function embedPngMeta(png: Uint8Array, meta: SaveMeta): Uint8Array {
 
 async function ensureDataUrl(src: string): Promise<string> {
   // 已生成的结果图下载放宽超时（慢线路 4K 大图 90 秒可能不够）
-  return toDataUrl(src, (u, i) => xfetch(u as string, i, { timeoutMs: 300_000 }));
+  return toDataUrl(src, async (u, i) => {
+    // 桌面资产协议由本地文件层读取，不能当作远程 HTTP 请求。
+    if (isTauri && localAssetPath(String(u))) {
+      const { bytes, mime } = await fetchBytes(String(u));
+      return new Response(new Uint8Array(bytes), { headers: { "content-type": mime } });
+    }
+    if (String(u).startsWith("blob:")) return fetch(u, i);
+    return xfetch(u as string, i, { timeoutMs: 300_000 });
+  });
 }
 
 /** 自动保存（需已设置保存目录）；返回完整路径。{n} 序号同前缀依次递增 */

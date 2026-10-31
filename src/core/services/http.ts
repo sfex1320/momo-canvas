@@ -7,9 +7,12 @@
  * 浏览器对 localhost 是硬编码绕过代理的，这里给 plugin-http 补上同样的行为——
  * 挂一个"永不命中"的显式代理并把目标主机放进 noProxy：reqwest 见到显式代理就
  * 禁用系统代理，noProxy 又命中目标主机，实际效果 = 直连。
+ * 「设置 → 模型 → 网络」开「公网请求强制直连」后，公网地址（中转站等）也走同样手法。
  */
 import { isTauri, errMsg } from "../utils.ts";
 import { redactSecrets, sanitizeBody, shouldSkipLog, useRunLog } from "../stores/logStore.ts";
+import { useSettings } from "../stores/settingsStore";
+import type { RemoteDispatchGuard } from './remoteSubmitGuard';
 
 let tauriFetch: typeof fetch | null = null;
 
@@ -46,6 +49,7 @@ function report(
   started: number,
   resp: Response | null,
   err?: unknown,
+  metadataOnly = false,
 ) {
   try {
     const rawUrl = String(input);
@@ -59,10 +63,10 @@ function report(
       status: resp?.status,
       ok: resp?.ok,
       durMs: Math.round(performance.now() - started),
-      reqBody: bodyForLog(init?.body),
-      error: err ? errMsg(err) : undefined,
+      reqBody: metadataOnly ? undefined : bodyForLog(init?.body),
+      error: err ? (metadataOnly ? "请求失败（仅记录元数据）" : errMsg(err)) : undefined,
     };
-    if (resp) {
+    if (resp && !metadataOnly) {
       void respForLog(resp).then((respBody) => useRunLog.getState().push({ ...entry, respBody }));
     } else {
       useRunLog.getState().push(entry);
@@ -87,6 +91,62 @@ function privateHost(input: string | URL): string | null {
   }
 }
 
+/* ---------------- 死代理检测 ----------------
+   公网请求网络层秒败最常见的原因：VPN/Clash 已退出，但 Windows 系统代理还开着，
+   指向无人监听的本地端口 —— reqwest 跟随系统代理把请求全送进死端口，表现为
+   「换哪个中转站都报错」。这里在失败现场自动排查并给出可操作提示。 */
+
+let deadProxyCache: { at: number; hint: string | null } | null = null;
+
+/** 本地代理地址判定（127.x / 局域网 / localhost）；远端代理挂了另有原因，不在本提示范围 */
+function isLocalProxyHost(host: string): boolean {
+  return (
+    host === "localhost" ||
+    host === "::1" ||
+    /^(127|10|0)\./.test(host) ||
+    /^192\.168\./.test(host) ||
+    /^169\.254\./.test(host) ||
+    /^172\.(1[6-9]|2\d|3[01])\./.test(host)
+  );
+}
+
+/** 排测一次系统代理是否为「开启且指向死端口」；30 秒内共用一次结果（多请求并发失败时不重复探测） */
+async function detectDeadProxy(): Promise<string | null> {
+  if (deadProxyCache && Date.now() - deadProxyCache.at < 30_000) return deadProxyCache.hint;
+  const hint = await probeDeadProxy();
+  deadProxyCache = { at: Date.now(), hint };
+  return hint;
+}
+
+async function probeDeadProxy(): Promise<string | null> {
+  try {
+    const { invoke } = await import("@tauri-apps/api/core");
+    const p = await invoke<{ enabled: boolean; server: string | null }>("get_system_proxy");
+    if (!p?.enabled || !p.server) return null;
+    // 代理地址形如 host:port（可带协议前缀，也可能只有 host 无端口——无端口不诊断）
+    const m = p.server.replace(/^\w+:\/\//, "").match(/^\[?([^\]]+?)\]?:(\d+)$/);
+    if (!m) return null;
+    const [, proxyHost, port] = m;
+    if (!isLocalProxyHost(proxyHost)) return null;
+    // 探测代理端口是否真有程序监听：活着会返回任意 HTTP 响应（400/404 都算活），死了直接连接被拒。
+    // 探测请求强制直连（noProxy=代理主机），不依赖系统代理自身状态；直接走 tauriFetch 不进运行日志。
+    try {
+      const urlHost = proxyHost.includes(":") ? `[${proxyHost}]` : proxyHost; // IPv6 要包方括号
+      const bypass = { proxy: { all: { url: "http://127.0.0.1:1", noProxy: proxyHost } } };
+      await tauriFetch?.(`http://${urlHost}:${port}/`, { signal: AbortSignal.timeout(2000), ...bypass } as RequestInit);
+    } catch {
+      return (
+        `检测到 Windows 系统代理仍指向 ${proxyHost}:${port}，但没有程序在监听（VPN/代理没开？）。` +
+        `请开启 VPN，或在 Windows 设置 → 网络和 Internet → 代理 中关闭「使用代理服务器」后重试；` +
+        `中转站支持直连时也可在「设置 → 模型 → 网络」开启「公网请求强制直连」。`
+      );
+    }
+    return null;
+  } catch {
+    return null; // 检测自身失败不打扰原始错误
+  }
+}
+
 /** 默认单请求超时（毫秒）：没有这层兜底时，一条挂起的连接（跨境代理/服务端不回包）
  *  会让 await 永久悬挂——生成节点于是永远停在「生成中」，轮询循环里的截止时间也只在请求间隙才检查得到 */
 const DEFAULT_TIMEOUT_MS = 90_000;
@@ -99,7 +159,7 @@ const DEFAULT_TIMEOUT_MS = 90_000;
 export async function xfetch(
   input: string | URL,
   init?: RequestInit,
-  opts?: { timeoutMs?: number | null },
+  opts?: { timeoutMs?: number | null; dispatchGuard?:RemoteDispatchGuard; /** 敏感本机观察只记状态/耗时，不读取或克隆正文。 */ metadataOnly?: boolean; /** 仅媒体GET/HEAD显式保留非Latin-1响应头原字节。 */ byteSafeResponseHeaders?: boolean },
 ): Promise<Response> {
   const started = performance.now();
   const timeoutMs = opts?.timeoutMs === null ? null : (opts?.timeoutMs ?? DEFAULT_TIMEOUT_MS);
@@ -120,14 +180,19 @@ export async function xfetch(
     }, timeoutMs);
     signal = ctrl.signal;
   }
+  const dispatch=()=>{signal?.throwIfAborted();if(timeoutMs!=null&&performance.now()-started>=timeoutMs){timedOut=true;throw Error('远程本镜提交前原请求等待已到期');}opts!.dispatchGuard!.assertDispatch();opts!.dispatchGuard!.onDispatch();};
   try {
     let resp: Response;
     const merged = { ...init, signal } as RequestInit;
     if (isTauri) {
+      // plugin-http不把Request.redirect序列化到Rust；仅本次敏感禁跳转请求补原生限制。
+      if (opts?.metadataOnly && init?.redirect === "error") Object.assign(merged, { maxRedirections: 0 });
       if (!tauriFetch) {
         const mod = await import("@tauri-apps/plugin-http");
         tauriFetch = mod.fetch as unknown as typeof fetch;
       }
+      const selectedFetch=opts?.byteSafeResponseHeaders?(await import("./tauriMediaFetch")).tauriMediaFetch:tauriFetch;
+      if(opts?.dispatchGuard){await opts.dispatchGuard.beforeDispatch();dispatch();}
       const host = privateHost(input);
       if (host) {
         // ① 摘掉 Origin：ComfyUI 等本地服务默认开 DNS-rebinding 防护，见到与 Host 不一致的
@@ -137,23 +202,39 @@ export async function xfetch(
         const headers = new Headers(init?.headers);
         headers.set("Origin", "");
         const bypass = { proxy: { all: { url: "http://127.0.0.1:1", noProxy: host } } };
-        resp = await tauriFetch(input as string, { ...merged, headers, ...bypass } as RequestInit);
+        resp = await selectedFetch(input as string, { ...merged, headers, ...bypass } as RequestInit);
+      } else if (useSettings.getState().settings.network.directAll) {
+        // 「公网请求强制直连」：同一手法套到公网地址，防系统代理残留把请求送进死端口
+        const pubHost = new URL(String(input)).hostname;
+        const bypass = { proxy: { all: { url: "http://127.0.0.1:1", noProxy: pubHost } } };
+        resp = await selectedFetch(input as string, { ...merged, ...bypass } as RequestInit);
       } else {
-        resp = await tauriFetch(input as string, merged);
+        resp = await selectedFetch(input as string, merged);
       }
     } else {
+      if(opts?.dispatchGuard){await opts.dispatchGuard.beforeDispatch();dispatch();}
       resp = await fetch(input, merged);
     }
-    report(input, init, started, resp);
+    report(input, init, started, resp, undefined, opts?.metadataOnly);
     return resp;
   } catch (e) {
     // 超时要抛中文错误：裸的 AbortError 会被上层当成「用户主动停止」静默恢复待机，节点永远查不到病因
     if (timedOut) {
-      const err = new Error(`请求超时（${Math.round(timeoutMs! / 1000)} 秒无响应）：${String(input).slice(0, 120)}`);
-      report(input, init, started, null, err);
+      const err = new Error(`请求超时（达到本机 ${Math.round(timeoutMs! / 1000)} 秒等待上限，尚未收到响应头）：${redactSecrets(String(input)).slice(0, 120)}。服务端可能仍在处理，请先检查任务状态`);
+      report(input, init, started, null, err, opts?.metadataOnly);
       throw err;
     }
-    report(input, init, started, null, e);
+    report(input, init, started, null, e, opts?.metadataOnly);
+    if(opts?.dispatchGuard)throw e;
+    // 公网请求网络层失败：排查「系统代理指向死端口」这一最常见的全站秒败场景，给出可操作提示
+    if (isTauri && !privateHost(input)) {
+      const hint = await detectDeadProxy();
+      if (hint && e instanceof Error) {
+        const wrapped = new Error(`${e.message}\n\n⚠ ${hint}`);
+        wrapped.stack = e.stack;
+        throw wrapped;
+      }
+    }
     throw e;
   } finally {
     if (timer) clearTimeout(timer);
@@ -172,4 +253,12 @@ export async function readErrorBody(resp: Response): Promise<string> {
   } catch {
     return "";
   }
+}
+
+/** 413（请求体过大）中文化：图生图参考图（multipart）/视频首帧（JSON base64）最易触发网关体积限制 */
+export function bodyTooLargeHint(detail = ""): string {
+  return (
+    `请求被网关拒绝（413 请求体过大）${detail ? `：${detail}` : ""}，超过了中转站网关的体积上限（nginx 默认仅 1MB）。` +
+    `自建中转站可在 nginx 配置调大 client_max_body_size；或换用更小的图片后重试。`
+  );
 }

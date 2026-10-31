@@ -1,3 +1,4 @@
+import { NumberInput } from "../../ui/NumberInput";
 /**
  * 添加本地 GGUF 模型 — 一键添加 + 测试，不再让用户碰 Modelfile / 终端命令
  *
@@ -323,7 +324,7 @@ export function GgufImportDialog() {
               </Field>
               <Row gap={12}>
                 <Field label="上下文长度">
-                  <input
+                  <NumberInput
                     className="input sm nodrag"
                     type="number"
                     min={512}

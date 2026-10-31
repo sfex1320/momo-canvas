@@ -10,7 +10,7 @@ import { ModelPicker } from "../../../ui/ModelPicker";
 import { Switch } from "../../../ui/kit";
 import { SpherePad } from "../../../ui/SpherePad";
 import { useBoard } from "../../../core/stores/boardStore";
-import { toast, useUi } from "../../../core/stores/uiStore";
+import { toast } from "../../../core/stores/uiStore";
 import { collectUpstream, runFlow } from "../../../core/runner";
 import { buildRelightPrompt, LIGHT_DIRS, lightPhrase } from "../../../core/cameraLight";
 import { Thumb } from "../../../ui/Thumb";
@@ -22,7 +22,6 @@ const SWATCHES = ["#FFD9A0", "#A8C8FF", "#FF9AA2", "#9AE6D8"];
 export const RelightNode = memo(function RelightNode({ id, data, selected }: NodeProps) {
   const d = data as RelightData;
   const upd = useBoard((s) => s.updateData);
-  const setLightbox = useUi((s) => s.setLightbox);
   const nodes = useBoard((s) => s.nodes);
   const edges = useBoard((s) => s.edges);
   const up = useMemo(() => collectUpstream(id), [nodes, edges, id]);
@@ -30,7 +29,7 @@ export const RelightNode = memo(function RelightNode({ id, data, selected }: Nod
   const mode = d.outMode ?? "image";
   const running = d.status === "running";
   const main = d.results?.[d.picked ?? 0];
-  const promptPreview = mode === "prompt" ? buildRelightPrompt(d, up.texts) : "";
+  const promptPreview = buildRelightPrompt(d, up.texts);
 
   const reset = () =>
     upd(id, { azimuth: 0, elevation: 0, brightness: 50, color: "", rim: false, smart: false });
@@ -63,7 +62,7 @@ export const RelightNode = memo(function RelightNode({ id, data, selected }: Nod
       }
     >
       <div className="mnode-body">
-        <div className="sp-stage nodrag" title="点击球面直接定位光源；按住拖动环绕（绕到背面 = 逆光）；双击复位正面">
+        <div className="sp-stage nodrag nopan" title="拖动从当前光源继续环绕；按住 Shift 精调；点击在当前半球定位；双击复位正面">
           <SpherePad
             mode="light"
             az={d.azimuth}
@@ -149,6 +148,11 @@ export const RelightNode = memo(function RelightNode({ id, data, selected }: Nod
         </div>
         {mode === "image" ? (
           <>
+            <details className="prompt-out prompt-preview nodrag nopan" data-node-interactive>
+              <summary>出图提示词（随参数实时更新）</summary>
+              <div className="po-head"><span>{d.smart ? "智能模式由模型设计布光" : "当前亮度、光色与方向"}</span><button className="icon-btn" title="复制提示词" aria-label="复制提示词" onClick={() => void copyPrompt()}><IcCopy size={14} /></button></div>
+              <textarea className="textarea nowheel" rows={5} readOnly value={promptPreview} />
+            </details>
             <ModelPicker role="image" value={d.modelId} onChange={(v) => upd(id, { modelId: v })} />
             <button className="btn primary nodrag" disabled={running} onClick={() => void runFlow(id)}>
               {running ? <IcLoading size={17} /> : <IcBulb size={17} />}
@@ -156,7 +160,7 @@ export const RelightNode = memo(function RelightNode({ id, data, selected }: Nod
             </button>
             {main ? (
               <EditSurface id={id} src={main}>
-                <Thumb className="img-main" src={main} alt="" res onClick={() => setLightbox(main, upImage)} />
+                <Thumb className="img-main" src={main} alt="" res />
               </EditSurface>
             ) : running ? (
               <div className="skeleton">

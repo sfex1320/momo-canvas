@@ -1,0 +1,20 @@
+// 总控、媒体审核和原节点执行必须使用同一预算，不能重复计费或漏计。
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {resolve} from 'node:path';
+const require=createRequire(import.meta.url);
+const {build}=createRequire(require.resolve('vite/package.json'))('esbuild');
+const entry=process.env.MOMO_BUDGET_ENTRY??resolve('src/core/agentRuntime/imageRequestLedger.ts');
+const built=await build({entryPoints:[entry],bundle:true,platform:'node',format:'cjs',write:false});
+const module={exports:{}};
+new Function('module','exports','require',built.outputFiles[0].text)(module,module.exports,require);
+const {agentCallsWithImageRequests:calls,agentCostWithImageRequests:cost}=module.exports;
+const run={planningCalls:3,tasks:[{attempts:[{estimatedCost:1.5,imageRequests:[{estimatedCost:0.5},{estimatedCost:0.5}],contentReviews:[{estimatedCost:0.25}]}]}],goalSupervisor:{receipts:[{estimatedCost:0.1},{estimatedCost:0.1}]},goalLifecycle:{reviews:[{model:'local-evidence',estimatedCost:0},{model:'provider::vision',status:'done',estimatedCost:0.3},{model:'provider::vision',status:'unknown',estimatedCost:0.4},{model:'provider::vision',status:'intent',estimatedCost:0.5}]}};
+assert.equal(calls(run),9,'总控已在planningCalls中，质检3笔仅追加一次，父图片占位由2笔请求替代');
+assert.ok(Math.abs(cost(run)-3.15)<1e-9,'父/子图片预留取较大值，加一次正文审核、总控和质检成本');
+const legacy={planningCalls:1,tasks:[{attempts:[{estimatedCost:1,contentReviews:[{estimatedCost:0.25}]}]}]};
+assert.equal(calls(legacy),3);assert.equal(cost(legacy),1.25,'旧run不加新调用或成本');
+const free={planningCalls:1,tasks:[],goalSupervisor:{receipts:[{estimatedCost:0}]},goalLifecycle:{reviews:[{model:'local-evidence',estimatedCost:0}]}};
+assert.equal(calls(free),1);assert.equal(cost(free),0);
+const unknown=structuredClone(run);unknown.goalLifecycle.reviews[2].status='done';assert.equal(calls(unknown),calls(run));assert.equal(cost(unknown),cost(run),'未知转已知不能退还或重占原预算');
+console.log('PASS 共享预算：总控/正文/逐POST/媒体质检统一计数，父子不叠加、本地证据不计、未知保留、旧run不变。');

@@ -29,6 +29,14 @@ struct FfStream {
     avg_frame_rate: Option<String>,
     #[serde(default, rename = "codec_name")]
     codec_name: Option<String>,
+    #[serde(default)]
+    sample_rate: Option<String>,
+    #[serde(default)]
+    channels: Option<u32>,
+    #[serde(default)]
+    bits_per_sample: Option<u32>,
+    #[serde(default)]
+    bits_per_raw_sample: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -46,6 +54,25 @@ pub struct ProbeResult {
     pub fps: Option<f64>,
     pub has_audio: Option<bool>,
     pub corrupt: Option<bool>,
+    pub audio_metadata_version: u32,
+    pub audio_stream_count: Option<u32>,
+    pub audio_sample_rate: Option<u32>,
+    pub audio_channels: Option<u32>,
+    pub audio_bit_depth: Option<u32>,
+}
+
+/// 单音轨事实；多轨只报数量，避免把第一轨冒充整个文件。AAC等有损编码不猜原始位深。
+fn audio_source_metadata(streams: &[FfStream]) -> (u32, Option<u32>, Option<u32>, Option<u32>) {
+    let audio: Vec<_> = streams.iter().filter(|s| s.codec_type.as_deref() == Some("audio")).collect();
+    if audio.len() != 1 { return (audio.len() as u32, None, None, None); }
+    let a = audio[0];
+    let rate = a.sample_rate.as_deref().and_then(|v| v.parse::<u32>().ok()).filter(|v| *v > 0);
+    let channels = a.channels.filter(|v| *v > 0);
+    let depth = if a.codec_name.as_deref().map(|c| c.starts_with("pcm_")).unwrap_or(false) {
+        a.bits_per_raw_sample.as_deref().and_then(|v| v.parse::<u32>().ok()).filter(|v| *v > 0 && *v <= 64)
+            .or(a.bits_per_sample.filter(|v| *v > 0 && *v <= 64))
+    } else { None };
+    (1, rate, channels, depth)
 }
 
 /// 解析 "30000/1001" 形式的帧率分数
@@ -134,9 +161,15 @@ pub fn media_probe(input: String, ffprobe_path: Option<String>) -> Result<ProbeR
             fps: None,
             has_audio: None,
             corrupt: Some(true),
+            audio_metadata_version: 1,
+            audio_stream_count: None,
+            audio_sample_rate: None,
+            audio_channels: None,
+            audio_bit_depth: None,
         });
     }
     let parsed: FfprobeOut = serde_json::from_slice(&out.stdout).map_err(|e| format!("ffprobe 输出解析失败：{}", e))?;
+    let (audio_count, audio_rate, audio_channels, audio_depth) = audio_source_metadata(&parsed.streams);
     let video = parsed.streams.iter().find(|s| s.codec_type.as_deref() == Some("video"));
     let audio = parsed
         .streams
@@ -154,5 +187,32 @@ pub fn media_probe(input: String, ffprobe_path: Option<String>) -> Result<ProbeR
         fps: video.and_then(|v| v.avg_frame_rate.as_deref()).and_then(parse_ratio),
         has_audio: Some(audio.is_some()),
         corrupt: Some(false),
+        audio_metadata_version: 1,
+        audio_stream_count: Some(audio_count),
+        audio_sample_rate: audio_rate,
+        audio_channels,
+        audio_bit_depth: audio_depth,
     })
+}
+
+#[cfg(test)]
+mod audio_metadata_tests {
+    use super::*;
+    fn meta(json: &str) -> (u32, Option<u32>, Option<u32>, Option<u32>) {
+        let parsed: FfprobeOut = serde_json::from_str(json).unwrap(); audio_source_metadata(&parsed.streams)
+    }
+    #[test]
+    fn aac_reports_actual_rate_channels_without_invented_depth() {
+        assert_eq!(meta(r#"{"streams":[{"codec_type":"audio","codec_name":"aac","sample_rate":"32000","channels":2,"bits_per_sample":16}]}"#), (1,Some(32000),Some(2),None));
+    }
+    #[test]
+    fn pcm_mono_keeps_measured_depth_and_silence_is_explicit() {
+        assert_eq!(meta(r#"{"streams":[{"codec_type":"audio","codec_name":"pcm_s24le","sample_rate":"48000","channels":1,"bits_per_sample":24}]}"#), (1,Some(48000),Some(1),Some(24)));
+        assert_eq!(meta(r#"{"streams":[]}"#), (0,None,None,None));
+    }
+    #[test]
+    fn unknown_or_multiple_audio_does_not_guess_stereo() {
+        assert_eq!(meta(r#"{"streams":[{"codec_type":"audio","codec_name":"aac"}]}"#), (1,None,None,None));
+        assert_eq!(meta(r#"{"streams":[{"codec_type":"audio"},{"codec_type":"audio"}]}"#), (2,None,None,None));
+    }
 }

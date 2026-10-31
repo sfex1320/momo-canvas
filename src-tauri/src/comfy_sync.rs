@@ -71,24 +71,18 @@ pub fn comfy_sync_scan(root: String, recursive: bool) -> Result<Vec<ScanEntry>, 
 
 fn scan_dir(dir: &Path, rel_prefix: &str, recursive: bool, depth: usize, out: &mut Vec<ScanEntry>) -> Result<(), String> {
     if out.len() >= MAX_SCAN_ENTRIES || depth > MAX_SCAN_DEPTH {
-        return Ok(());
+        return Err("SYNC_SCAN_INCOMPLETE: 扫描达到安全上限，保留原有目录索引".into());
     }
     let rd = match fs::read_dir(dir) {
         Ok(rd) => rd,
         Err(e) => {
-            // 单个子目录被拒（比如权限）不影响其余部分（规格 NFR-003）
-            if depth == 0 {
-                return Err(format!(
-                    "SYNC_PERMISSION_DENIED: 无法读取目录: {} ({})",
-                    dir.display(),
-                    e
-                ));
-            }
-            return Ok(());
+            // 不完整扫描绝不能用于删除对账，否则权限故障会被误判成文件删除。
+            return Err(format!("SYNC_PERMISSION_DENIED: 无法完整读取目录: {} ({})", dir.display(), e));
         }
     };
-    for entry in rd.flatten() {
-        let Ok(ft) = entry.file_type() else { continue };
+    for entry in rd {
+        let entry = entry.map_err(|e| format!("SYNC_SCAN_INCOMPLETE: 读取目录项失败: {e}"))?;
+        let ft = entry.file_type().map_err(|e| format!("SYNC_SCAN_INCOMPLETE: 读取文件类型失败: {e}"))?;
         let name = entry.file_name().to_string_lossy().to_string();
         let rel = if rel_prefix.is_empty() { name.clone() } else { format!("{}{}", rel_prefix, name) };
         if ft.is_dir() {
@@ -97,9 +91,9 @@ fn scan_dir(dir: &Path, rel_prefix: &str, recursive: bool, depth: usize, out: &m
             }
         } else if ft.is_file() {
             if out.len() >= MAX_SCAN_ENTRIES {
-                return Ok(());
+                return Err("SYNC_SCAN_INCOMPLETE: 文件数达到安全上限，保留原有目录索引".into());
             }
-            let Ok(meta) = entry.metadata() else { continue };
+            let meta = entry.metadata().map_err(|e| format!("SYNC_SCAN_INCOMPLETE: 读取文件属性失败: {e}"))?;
             out.push(ScanEntry {
                 path: entry.path().to_string_lossy().to_string(),
                 rel,

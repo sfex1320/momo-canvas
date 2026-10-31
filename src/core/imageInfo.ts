@@ -8,9 +8,16 @@ import { useEffect, useState } from "react";
 export type ImgDims = { w: number; h: number };
 
 /** 请求规格与真实像素分别核验；提示不触发重试，避免重复付费。 */
-export function imageSizeNotice(requested: string | undefined, actual: ImgDims | null): string | undefined {
+export function imageSizeNotice(requested: string | undefined, actual: ImgDims | null, resolution?: string): string | undefined {
   const match = requested?.match(/^(\d+)x(\d+)$/i);
-  if (!match || !actual) return;
+  if (!actual) return;
+  if (!match) {
+    // 档位不是精确宽高，只识别明显低于档位的结果，不能捏造服务端实际参数。
+    const minEdge = resolution === "4K" ? 3840 : resolution === "2K" ? 1920 : 0;
+    if (minEdge && Math.max(actual.w, actual.h) < minEdge)
+      return `请求 ${resolution} 档，实际 ${actual.w}×${actual.h}，长边低于所选档位。已保留原图；可更换通道或使用高清工具。`;
+    return;
+  }
   const w = Number(match[1]), h = Number(match[2]);
   if (w === actual.w && h === actual.h) return;
   return `请求 ${w}×${h}，实际 ${actual.w}×${actual.h}。服务商返回尺寸与请求不一致，已保留原图；可更换通道或使用高清工具。`;

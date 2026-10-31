@@ -1,0 +1,345 @@
+{
+  "id": "41",
+  "name": "多文字层级 · 咖啡促销",
+  "scene": "竖版精品咖啡促销海报，暖白纸张背景，深棕与橙色现代瑞士网格排版。中右部一袋直立无字深棕咖啡豆包装，前方单独一只白色咖啡杯，两者局部遮挡，柔和接触阴影。左侧两栏详细优惠信息与小字，底部细线分隔信息栏。大标题、次标题、巨大价格、说明文字有明显层级。所有文字独立排在物品外面，文字排版占总画面的55%。",
+  "copy": [
+    "秋日咖啡节",
+    "把日子慢慢冲开",
+    "第二件半价",
+    "精品拼配 ¥69",
+    "手冲单品 ¥89",
+    "每日限量100份",
+    "活动时间 10.01—10.07",
+    "满199包邮",
+    "新客立减20元",
+    "门店与线上同步"
+  ],
+  "width": 1536,
+  "height": 2048,
+  "seed": 202609270041,
+  "recognitionContext": "原稿中错字和乱码按 OCR 原样归属文字层，不擅自改成预期文案。产品表面标识属于产品自身。实体与独立光效如超过六层，明确报告未覆盖内容，禁止将不同实体混成同一层。",
+  "vision": "k3（MiniMax-M3 独立对照）",
+  "generation": "本地 Qwen Image 2.1",
+  "completion": "本地 Qwen Image 2.1",
+  "segmentation": "SAM 2.1 CPU + GrabCut",
+  "layers": [
+    {
+      "id": "coffee_bag",
+      "name": "咖啡袋主体",
+      "role": "subject",
+      "zIndex": 4,
+      "file": "layer-0.png",
+      "completion": "complete-0.png",
+      "adopted": false
+    },
+    {
+      "id": "coffee_cup",
+      "name": "白色咖啡杯主体",
+      "role": "subject",
+      "zIndex": 3,
+      "file": "layer-1.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-1",
+      "name": "原文字 · 秋日咖啡节",
+      "role": "text",
+      "zIndex": 6,
+      "file": "layer-2.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-2",
+      "name": "原文字 · 欧案送17闪K0个",
+      "role": "text",
+      "zIndex": 6,
+      "file": "layer-3.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-3",
+      "name": "原文字 · 日慢对注感",
+      "role": "text",
+      "zIndex": 6,
+      "file": "layer-4.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-4",
+      "name": "原文字 · 把日子慢慢冲开",
+      "role": "text",
+      "zIndex": 6,
+      "file": "layer-5.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-5",
+      "name": "原文字 · 把日子",
+      "role": "text",
+      "zIndex": 6,
+      "file": "layer-6.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-6",
+      "name": "原文字 · 慢慢冲开",
+      "role": "text",
+      "zIndex": 6,
+      "file": "layer-7.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-7",
+      "name": "原文字 · 氯三选熙",
+      "role": "text",
+      "zIndex": 6,
+      "file": "layer-8.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-8",
+      "name": "原文字 · 第二件半价",
+      "role": "text",
+      "zIndex": 6,
+      "file": "layer-9.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-9",
+      "name": "原文字 · 精财口证有",
+      "role": "text",
+      "zIndex": 6,
+      "file": "layer-10.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-10",
+      "name": "原文字 · 69",
+      "role": "text",
+      "zIndex": 6,
+      "file": "layer-11.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-11",
+      "name": "原文字 · ￥",
+      "role": "text",
+      "zIndex": 6,
+      "file": "layer-12.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-12",
+      "name": "原文字 · 手冲单品￥9分",
+      "role": "text",
+      "zIndex": 6,
+      "file": "layer-13.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-13",
+      "name": "原文字 · □/1047X/06月",
+      "role": "text",
+      "zIndex": 6,
+      "file": "layer-14.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-14",
+      "name": "原文字 · 精品芦与巷",
+      "role": "text",
+      "zIndex": 6,
+      "file": "layer-15.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-15",
+      "name": "原文字 · IVANPIL",
+      "role": "text",
+      "zIndex": 6,
+      "file": "layer-16.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-16",
+      "name": "原文字 · 89",
+      "role": "text",
+      "zIndex": 6,
+      "file": "layer-17.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-17",
+      "name": "原文字 · 活动时间",
+      "role": "text",
+      "zIndex": 6,
+      "file": "layer-18.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-18",
+      "name": "原文字 · 蓄村後灵",
+      "role": "text",
+      "zIndex": 6,
+      "file": "layer-19.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-19",
+      "name": "原文字 · ￥",
+      "role": "text",
+      "zIndex": 6,
+      "file": "layer-20.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-20",
+      "name": "原文字 · 预证开顾门",
+      "role": "text",
+      "zIndex": 6,
+      "file": "layer-21.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-21",
+      "name": "原文字 · 10.01-10.07",
+      "role": "text",
+      "zIndex": 6,
+      "file": "layer-22.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-22",
+      "name": "原文字 · 每日限量100份",
+      "role": "text",
+      "zIndex": 6,
+      "file": "layer-23.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-23",
+      "name": "原文字 · 满199包邮",
+      "role": "text",
+      "zIndex": 6,
+      "file": "layer-24.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-24",
+      "name": "原文字 · 新客立减20元",
+      "role": "text",
+      "zIndex": 6,
+      "file": "layer-25.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-25",
+      "name": "原文字 · 夏洛木分雨两方经具金插闲",
+      "role": "text",
+      "zIndex": 6,
+      "file": "layer-26.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-26",
+      "name": "原文字 · 门店与线上同步",
+      "role": "text",
+      "zIndex": 6,
+      "file": "layer-27.png",
+      "adopted": false
+    },
+    {
+      "id": "product_shadow",
+      "name": "产品投影",
+      "role": "decoration",
+      "zIndex": 2,
+      "effect": "shadow",
+      "productId": "coffee_bag",
+      "file": "layer-28.png",
+      "adopted": false
+    },
+    {
+      "id": "background",
+      "name": "背景",
+      "role": "background",
+      "zIndex": 0,
+      "file": "layer-29.png",
+      "adopted": false
+    }
+  ],
+  "textLayers": 15,
+  "psdReopened": true,
+  "visualPass": false,
+  "notes": [
+    "仅明确读清的文字生成原生字；乱码保留像素并列为未通过",
+    "效果为估计，透明材质为候选，不代表自动质量达标"
+  ],
+  "audit": [
+    "多级文字与两个产品已输出独立层；原稿部分小字乱码、主副标题重复，属于生成阶段错误",
+    "自动分割把杯子的一部分和白底夹进咖啡袋；大价格字笔画提取不完整，背景补齐又生成了数字与台面",
+    "Qwen 局部补齐去除了袋旁杯片和白边，但改变了袋壁纹理；两个产品的投影合在一层，单独移动不合格"
+  ],
+  "commercialReady": false,
+  "manualReview": "OCR 去重与明确文案复核；未人工描边美化自动分割",
+  "testOutcome": "完整成稿未通过",
+  "completionAutoAdopted": false,
+  "receipts": [
+    {
+      "stage": "41",
+      "status": "success",
+      "seconds": 32.16,
+      "promptId": "34ba93de-04da-46f7-b65d-92d21455ca39",
+      "files": [
+        {
+          "file": "source.png",
+          "width": 1536,
+          "height": 2048,
+          "mode": "RGBA",
+          "alpha": [
+            240,
+            255
+          ],
+          "sha256": "7ffae3964d4a3f28e254d9c50f9b6ccf3d2ac038b72dad9c27e29a30ccd78063"
+        }
+      ]
+    },
+    {
+      "stage": "background",
+      "status": "success",
+      "seconds": 55.16,
+      "promptId": "c73388a7-49a0-4164-b6df-249fd3f68434",
+      "files": [
+        {
+          "file": "source.png",
+          "width": 1536,
+          "height": 2048,
+          "mode": "RGBA",
+          "alpha": [
+            252,
+            255
+          ],
+          "sha256": "0b5bcb9691f3df5840317d87b0d4efe6457a848e0252d6c33fc043945c6e359e"
+        }
+      ]
+    },
+    {
+      "stage": "complete-coffee_bag",
+      "status": "success",
+      "seconds": 10.03,
+      "promptId": "4606813f-2997-487c-b58c-104226dd97ba",
+      "files": [
+        {
+          "file": "source.png",
+          "width": 736,
+          "height": 1280,
+          "mode": "RGBA",
+          "alpha": [
+            0,
+            255
+          ],
+          "sha256": "2b1f6e6b28538bdb8e6f24afab8760fd9a95af65a20006ce6ddbd08b73aec7d5"
+        }
+      ]
+    }
+  ]
+}

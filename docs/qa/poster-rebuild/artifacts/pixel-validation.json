@@ -1,0 +1,122 @@
+[
+  {
+    "dpi": 72,
+    "file": "photoshop-72-regenerated.png",
+    "text": 0,
+    "preview": [
+      162,
+      237,
+      637,
+      328
+    ],
+    "photoshop": [
+      162,
+      237,
+      636,
+      328
+    ],
+    "dx": 0.5,
+    "dy": 0,
+    "iou": 0.9978991596638656
+  },
+  {
+    "dpi": 72,
+    "file": "photoshop-72-regenerated.png",
+    "text": 1,
+    "preview": [
+      161,
+      508,
+      419,
+      619
+    ],
+    "photoshop": [
+      161,
+      508,
+      419,
+      619
+    ],
+    "dx": 0,
+    "dy": 0,
+    "iou": 1
+  },
+  {
+    "dpi": 300,
+    "file": "photoshop-300-regenerated.png",
+    "text": 0,
+    "preview": [
+      162,
+      237,
+      637,
+      328
+    ],
+    "photoshop": [
+      162,
+      237,
+      636,
+      328
+    ],
+    "dx": 0.5,
+    "dy": 0,
+    "iou": 0.9978991596638656
+  },
+  {
+    "dpi": 300,
+    "file": "photoshop-300-regenerated.png",
+    "text": 1,
+    "preview": [
+      161,
+      508,
+      419,
+      619
+    ],
+    "photoshop": [
+      161,
+      508,
+      419,
+      619
+    ],
+    "dx": 0,
+    "dy": 0,
+    "iou": 1
+  },
+  {
+    "dpi": 300,
+    "file": "native/native-preview.png",
+    "text": 0,
+    "preview": [
+      162,
+      237,
+      637,
+      328
+    ],
+    "photoshop": [
+      162,
+      237,
+      636,
+      328
+    ],
+    "dx": 0.5,
+    "dy": 0,
+    "iou": 0.9978991596638656
+  },
+  {
+    "dpi": 300,
+    "file": "native/native-preview.png",
+    "text": 1,
+    "preview": [
+      161,
+      508,
+      419,
+      619
+    ],
+    "photoshop": [
+      161,
+      508,
+      419,
+      619
+    ],
+    "dx": 0,
+    "dy": 0,
+    "iou": 1
+  }
+]

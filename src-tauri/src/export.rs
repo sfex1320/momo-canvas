@@ -2,11 +2,12 @@
 //!
 //! - 检测：reg query HKCR\{Illustrator,CorelDRAW}.Application（不启动应用，最快）。
 //! - 转换：内嵌 VBScript（cscript //nologo 运行）——Illustrator 单例 Open(svg)+SaveAs(.ai)，
-//!   CorelDRAW CreateDocument+ActiveLayer.Import(svg,cdrSVG=1345)+SaveAs(.cdr,Filter=1795)。
-//! - 健壮性：spawn_blocking 不阻塞 UI；超时 taskkill /T /F 杀进程树（避免留挂的 AI/CDR）；
-//!   UserInteractionLevel=-1 / Visible=False 抑制对话框；校验产物存在 + AI 头为 %PDF。
+//!   CorelDRAW CreateDocument+ImportEx(svg,cdrSVG=1345)+Finish+SaveAs(.cdr,Filter=1795)。
+//! - 健壮性：spawn_blocking 不阻塞 UI；超时仅终止本次 cscript，不关闭目标软件；
+//!   正常结束和COM失败均清本次文档、恢复原交互状态；校验产物存在 + AI 头为 %PDF。
 //! - 仅 Windows；未装对应软件时前端禁用按钮（detect 返回 false）。
 use serde::Serialize;
+use std::sync::atomic::{AtomicU8, AtomicU64, Ordering};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
@@ -29,70 +30,217 @@ pub struct ExportResult {
 
 const SVG2AI_VBS: &str = r#"Option Explicit
 Const aiDontDisplayWarnings = -1
-Const aiIllustrator29 = 29
+Const aiDoNotSaveChanges = 2
 If WScript.Arguments.Count < 2 Then WScript.Quit 2
 Dim src, dst
 src = WScript.Arguments(0)
 dst = WScript.Arguments(1)
-Dim app, doc, opt
+Dim app, doc, opt, previousInteraction, hasInteraction
+Set app = Nothing
+Set doc = Nothing
+hasInteraction = False
 On Error Resume Next
+Err.Clear
 Set app = CreateObject("Illustrator.Application")
-If Err.Number <> 0 Then WScript.Quit 3
+If Err.Number <> 0 Then FinishExport "CreateApplication", 3, Err.Number, Err.Description
+Err.Clear
+previousInteraction = app.UserInteractionLevel
+If Err.Number <> 0 Then FinishExport "GetUserInteractionLevel", 3, Err.Number, Err.Description
+hasInteraction = True
 Err.Clear
 app.UserInteractionLevel = aiDontDisplayWarnings
+If Err.Number <> 0 Then FinishExport "SetUserInteractionLevel", 3, Err.Number, Err.Description
+Err.Clear
 Set doc = app.Open(src)
-If Err.Number <> 0 Then WScript.Quit 4
+If Err.Number <> 0 Then FinishExport "Open", 4, Err.Number, Err.Description
 Err.Clear
 Set opt = CreateObject("Illustrator.IllustratorSaveOptions")
-opt.Compatibility = aiIllustrator29
-opt.PDFCompatible = True
-opt.EmbedLinkedFiles = True
-opt.FontSubsetThreshold = 100
-doc.SaveAs dst, opt
-If Err.Number <> 0 Then WScript.Quit 5
+If Err.Number <> 0 Then FinishExport "CreateSaveOptions", 5, Err.Number, Err.Description
 Err.Clear
-doc.Close 1
-WScript.Quit 0
+opt.PDFCompatible = True
+If Err.Number <> 0 Then FinishExport "PDFCompatible", 5, Err.Number, Err.Description
+Err.Clear
+opt.EmbedLinkedFiles = True
+If Err.Number <> 0 Then FinishExport "EmbedLinkedFiles", 5, Err.Number, Err.Description
+Err.Clear
+opt.FontSubsetThreshold = 100
+If Err.Number <> 0 Then FinishExport "FontSubsetThreshold", 5, Err.Number, Err.Description
+Err.Clear
+doc.SaveAs dst, opt
+If Err.Number <> 0 Then FinishExport "SaveAs", 5, Err.Number, Err.Description
+FinishExport "", 0, 0, ""
+
+Sub FinishExport(ByVal stage, ByVal code, ByVal number, ByVal description)
+  On Error Resume Next
+  If code <> 0 Then ReportError stage, number, description
+  If Not doc Is Nothing Then
+    Err.Clear
+    doc.Close aiDoNotSaveChanges
+    If Err.Number <> 0 Then
+      ReportError "Close", Err.Number, Err.Description
+      If code = 0 Then code = 7
+    End If
+    Set doc = Nothing
+  End If
+  If hasInteraction Then
+    Err.Clear
+    app.UserInteractionLevel = previousInteraction
+    If Err.Number <> 0 Then
+      ReportError "RestoreUserInteractionLevel", Err.Number, Err.Description
+      If code = 0 Then code = 7
+    End If
+  End If
+  WScript.Quit code
+End Sub
+
+Sub ReportError(ByVal stage, ByVal number, ByVal description)
+  Dim text, encoded, i, value, character
+  text = Left(CStr(description), 768)
+  encoded = ""
+  For i = 1 To Len(text)
+    character = Mid(text, i, 1)
+    value = AscW(character) And 65535
+    If value < 32 Or value > 126 Or value = 34 Or value = 92 Then
+      encoded = encoded & "\u" & Right("0000" & Hex(value), 4)
+    Else
+      encoded = encoded & character
+    End If
+  Next
+  WScript.StdErr.WriteLine stage & " Err.Number=" & CStr(number) & " Description=""" & encoded & """"
+End Sub
 "#;
 
 const SVG2CDR_VBS: &str = r#"Option Explicit
-Const cdrSVG = 1345, cdrCDR = 1795, cdrAllPages = 0, cdrCurrentVersion = 0
+Const cdrSVG = 1345, cdrCDR = 1795, cdrAllPages = 0, cdrCurrentVersion = 0, cdrMillimeter = 3
 If WScript.Arguments.Count < 4 Then WScript.Quit 2
 Dim src, dst, wMM, hMM
 src = WScript.Arguments(0)
 dst = WScript.Arguments(1)
 wMM = CDbl(WScript.Arguments(2))
 hMM = CDbl(WScript.Arguments(3))
-Dim app, doc, opt
+Dim app, doc, opt, importOptions, importFilter, previousVisible, previousOptimization, hasVisible, hasOptimization
+Set app = Nothing
+Set doc = Nothing
+hasVisible = False
+hasOptimization = False
 On Error Resume Next
+Err.Clear
 Set app = CreateObject("CorelDRAW.Application")
-If Err.Number <> 0 Then WScript.Quit 3
+If Err.Number <> 0 Then FinishExport "CreateApplication", 3, Err.Number, Err.Description
+Err.Clear
+previousVisible = app.Visible
+If Err.Number <> 0 Then FinishExport "GetVisible", 3, Err.Number, Err.Description
+hasVisible = True
+Err.Clear
+previousOptimization = app.Optimization
+If Err.Number <> 0 Then FinishExport "GetOptimization", 3, Err.Number, Err.Description
+hasOptimization = True
 Err.Clear
 app.Visible = False
-app.Optimization = True
-Set doc = app.CreateDocument
-If Err.Number <> 0 Then WScript.Quit 4
+If Err.Number <> 0 Then FinishExport "SetVisible", 3, Err.Number, Err.Description
 Err.Clear
-On Error Resume Next
-doc.Unit = 2
+app.Optimization = True
+If Err.Number <> 0 Then FinishExport "SetOptimization", 3, Err.Number, Err.Description
+Err.Clear
+Set doc = app.CreateDocument
+If Err.Number <> 0 Then FinishExport "CreateDocument", 4, Err.Number, Err.Description
+Err.Clear
+doc.Unit = cdrMillimeter
+If Err.Number <> 0 Then FinishExport "Unit", 5, Err.Number, Err.Description
+Err.Clear
 doc.ActivePage.SizeWidth = wMM
+If Err.Number <> 0 Then FinishExport "PageWidth", 5, Err.Number, Err.Description
+Err.Clear
 doc.ActivePage.SizeHeight = hMM
-doc.ActiveLayer.Import src, cdrSVG
-If Err.Number <> 0 Then WScript.Quit 5
+If Err.Number <> 0 Then FinishExport "PageHeight", 5, Err.Number, Err.Description
+Err.Clear
+Set importOptions = app.CreateStructImportOptions()
+If Err.Number <> 0 Then FinishExport "CreateImportOptions", 5, Err.Number, Err.Description
+Err.Clear
+Set importFilter = doc.ActiveLayer.ImportEx(src, CLng(cdrSVG), importOptions)
+If Err.Number <> 0 Then FinishExport "ImportEx", 5, Err.Number, Err.Description
+Err.Clear
+importFilter.Finish
+If Err.Number <> 0 Then FinishExport "Finish", 5, Err.Number, Err.Description
 Err.Clear
 Set opt = app.CreateStructSaveAsOptions()
-opt.Filter = cdrCDR
-opt.Version = cdrCurrentVersion
-opt.Overwrite = True
-opt.Range = cdrAllPages
-opt.EmbedICCProfile = False
-opt.IncludeCMXData = False
-doc.SaveAs dst, opt
-If Err.Number <> 0 Then WScript.Quit 6
+If Err.Number <> 0 Then FinishExport "CreateSaveOptions", 6, Err.Number, Err.Description
 Err.Clear
-doc.Close
-app.Optimization = False
-WScript.Quit 0
+opt.Filter = cdrCDR
+If Err.Number <> 0 Then FinishExport "Filter", 6, Err.Number, Err.Description
+Err.Clear
+opt.Version = cdrCurrentVersion
+If Err.Number <> 0 Then FinishExport "Version", 6, Err.Number, Err.Description
+Err.Clear
+opt.Overwrite = True
+If Err.Number <> 0 Then FinishExport "Overwrite", 6, Err.Number, Err.Description
+Err.Clear
+opt.Range = cdrAllPages
+If Err.Number <> 0 Then FinishExport "Range", 6, Err.Number, Err.Description
+Err.Clear
+opt.EmbedICCProfile = False
+If Err.Number <> 0 Then FinishExport "EmbedICCProfile", 6, Err.Number, Err.Description
+Err.Clear
+opt.IncludeCMXData = False
+If Err.Number <> 0 Then FinishExport "IncludeCMXData", 6, Err.Number, Err.Description
+Err.Clear
+doc.SaveAs dst, opt
+If Err.Number <> 0 Then FinishExport "SaveAs", 6, Err.Number, Err.Description
+FinishExport "", 0, 0, ""
+
+Sub FinishExport(ByVal stage, ByVal code, ByVal number, ByVal description)
+  On Error Resume Next
+  If code <> 0 Then ReportError stage, number, description
+  If Not doc Is Nothing Then
+    Err.Clear
+    doc.Dirty = False
+    If Err.Number <> 0 Then
+      ReportError "DiscardOwnDocumentChanges", Err.Number, Err.Description
+      If code = 0 Then code = 7
+    Else
+      Err.Clear
+      doc.Close
+      If Err.Number <> 0 Then
+        ReportError "Close", Err.Number, Err.Description
+        If code = 0 Then code = 7
+      End If
+    End If
+    Set doc = Nothing
+  End If
+  If hasOptimization Then
+    Err.Clear
+    app.Optimization = previousOptimization
+    If Err.Number <> 0 Then
+      ReportError "RestoreOptimization", Err.Number, Err.Description
+      If code = 0 Then code = 7
+    End If
+  End If
+  If hasVisible Then
+    Err.Clear
+    app.Visible = previousVisible
+    If Err.Number <> 0 Then
+      ReportError "RestoreVisible", Err.Number, Err.Description
+      If code = 0 Then code = 7
+    End If
+  End If
+  WScript.Quit code
+End Sub
+
+Sub ReportError(ByVal stage, ByVal number, ByVal description)
+  Dim text, encoded, i, value, character
+  text = Left(CStr(description), 768)
+  encoded = ""
+  For i = 1 To Len(text)
+    character = Mid(text, i, 1)
+    value = AscW(character) And 65535
+    If value < 32 Or value > 126 Or value = 34 Or value = 92 Then
+      encoded = encoded & "\u" & Right("0000" & Hex(value), 4)
+    Else
+      encoded = encoded & character
+    End If
+  Next
+  WScript.StdErr.WriteLine stage & " Err.Number=" & CStr(number) & " Description=""" & encoded & """"
+End Sub
 "#;
 
 const SVG2PDF_VBS: &str = r#"Option Explicit
@@ -137,6 +285,120 @@ fn reg_exists(key: &str) -> bool {
         .unwrap_or(false)
 }
 
+// 同一COM单例的交互状态不能交错保存/恢复；不同应用独立占位，不排队启动第二个任务。
+const EXPORT_IDLE: u8 = 0;
+const EXPORT_RUNNING: u8 = 1;
+const EXPORT_INTERRUPTED: u8 = 2;
+static AI_EXPORT_BUSY: AtomicU8 = AtomicU8::new(EXPORT_IDLE);
+static CDR_EXPORT_BUSY: AtomicU8 = AtomicU8::new(EXPORT_IDLE);
+struct ExportApplicationGuard {
+    state: &'static AtomicU8,
+    interrupted: bool,
+}
+impl ExportApplicationGuard {
+    fn acquire(format: &str) -> SResult<Self> {
+        let (flag, app) = match format {
+            "ai" => (&AI_EXPORT_BUSY, "Illustrator"),
+            "cdr" => (&CDR_EXPORT_BUSY, "CorelDRAW"),
+            _ => return Err("无效的COM导出目标".into()),
+        };
+        Self::acquire_for(flag, app)
+    }
+    fn acquire_for(flag: &'static AtomicU8, app: &str) -> SResult<Self> {
+        flag.compare_exchange(
+            EXPORT_IDLE,
+            EXPORT_RUNNING,
+            Ordering::AcqRel,
+            Ordering::Acquire,
+        )
+        .map_err(|state| {
+            if state == EXPORT_INTERRUPTED {
+                format!(
+                    "{} 上次导出被中断。请先核验目标软件的任务、文档和交互状态，再重开MOMO后重试。",
+                    app
+                )
+            } else {
+                format!("{} 正在导出，请等待当前任务完成后重试", app)
+            }
+        })?;
+        Ok(Self {
+            state: flag,
+            interrupted: false,
+        })
+    }
+    fn run_script(&mut self, cmd: Command, timeout: Duration) -> SResult<i32> {
+        let mut interrupted = false;
+        let result = run_with_timeout(cmd, timeout, &mut interrupted);
+        self.interrupted |= interrupted;
+        result
+    }
+}
+impl Drop for ExportApplicationGuard {
+    fn drop(&mut self) {
+        // 客户端中断不能证明COM服务端已结束；只在进程重开时清除此占位。
+        let state = if self.interrupted {
+            EXPORT_INTERRUPTED
+        } else {
+            EXPORT_IDLE
+        };
+        self.state.store(state, Ordering::Release);
+    }
+}
+
+static NEXT_EXPORT_ATTEMPT: AtomicU64 = AtomicU64::new(0);
+struct ExportAttempt {
+    directory: std::path::PathBuf,
+    script: std::path::PathBuf,
+    input: std::path::PathBuf,
+}
+impl ExportAttempt {
+    fn new(script_name: &str, body: &str, svg: &str) -> SResult<Self> {
+        Self::new_in(&std::env::temp_dir(), script_name, body, svg)
+    }
+    fn new_in(parent: &std::path::Path, script_name: &str, body: &str, svg: &str) -> SResult<Self> {
+        use std::io::Write;
+        for _ in 0..8 {
+            let directory = parent.join(format!(
+                "momo-vector-export-{}-{}-{}",
+                std::process::id(),
+                unique_nanos(),
+                NEXT_EXPORT_ATTEMPT.fetch_add(1, Ordering::Relaxed)
+            ));
+            match std::fs::create_dir(&directory) {
+                Ok(()) => {}
+                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                Err(error) => return Err(format!("创建导出临时目录失败：{}", error)),
+            }
+            let attempt = Self {
+                script: directory.join(script_name),
+                input: directory.join("input.svg"),
+                directory,
+            };
+            for (path, bytes, label) in [
+                (&attempt.script, body.as_bytes(), "脚本"),
+                (&attempt.input, svg.as_bytes(), "输入SVG"),
+            ] {
+                std::fs::OpenOptions::new()
+                    .write(true)
+                    .create_new(true)
+                    .open(path)
+                    .and_then(|mut file| file.write_all(bytes))
+                    .map_err(|error| format!("写导出临时{}失败：{}", label, error))?;
+            }
+            return Ok(attempt);
+        }
+        Err("创建独占导出临时目录冲突，请稍后重试".into())
+    }
+}
+impl Drop for ExportAttempt {
+    fn drop(&mut self) {
+        // 只删除本次两个已知文件及空目录，不递归清理、不碰其它attempt。
+        let _ = std::fs::remove_file(&self.script);
+        let _ = std::fs::remove_file(&self.input);
+        let _ = std::fs::remove_dir(&self.directory);
+    }
+}
+
 /// SVG 文本 → 原生 .ai / .cdr。w_mm/h_mm 仅 CorelDRAW 页面尺寸用。
 /// format="eps" 走独立导出（不依赖 AI/CDR，见 run_eps）。
 pub fn run(svg: &str, format: &str, out_path: &str, w_mm: f64, h_mm: f64) -> SResult<ExportResult> {
@@ -145,6 +407,8 @@ pub fn run(svg: &str, format: &str, out_path: &str, w_mm: f64, h_mm: f64) -> SRe
     if format == "eps" {
         return run_eps(svg, out_path);
     }
+    // CDR的SVG文字导入有真实中文字形异常；只能接收独立转曲副本。
+    if format == "cdr" { reject_unverified_live_text(svg)?; }
     let (script_name, body, need_dim): (&str, &str, bool) = match format {
         "ai" => ("momo_svg2ai.vbs", SVG2AI_VBS, false),
         "pdf" => ("momo_svg2pdf.vbs", SVG2PDF_VBS, false),
@@ -157,14 +421,12 @@ pub fn run(svg: &str, format: &str, out_path: &str, w_mm: f64, h_mm: f64) -> SRe
         "Illustrator"
     };
 
-    let script_tmp = std::env::temp_dir().join(script_name);
-    std::fs::write(&script_tmp, body).map_err(|e| format!("写脚本失败：{}", e))?;
-    let svg_tmp = std::env::temp_dir().join(format!("momo_vec_export_{}.svg", unique_nanos()));
-    std::fs::write(&svg_tmp, svg).map_err(|e| format!("写临时 SVG 失败：{}", e))?;
+    let mut application_guard = ExportApplicationGuard::acquire(format)?;
+    let attempt = ExportAttempt::new(script_name, body, svg)?;
 
     let mut cmd = Command::new("cscript");
-    cmd.args(["//nologo", script_tmp.to_str().unwrap()]);
-    cmd.arg(svg_tmp.to_str().unwrap());
+    cmd.args(["//nologo", attempt.script.to_str().unwrap()]);
+    cmd.arg(attempt.input.to_str().unwrap());
     cmd.arg(out_path);
     if need_dim {
         cmd.arg(format!("{}", w_mm));
@@ -172,21 +434,9 @@ pub fn run(svg: &str, format: &str, out_path: &str, w_mm: f64, h_mm: f64) -> SRe
     }
     cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
 
-    let run = run_with_timeout(cmd, Duration::from_secs(180));
-    let _ = std::fs::remove_file(&script_tmp);
-    let _ = std::fs::remove_file(&svg_tmp);
+    let run = application_guard.run_script(cmd, Duration::from_secs(180));
 
-    let code = run?;
-    if code != 0 {
-        let hint = match code {
-            3 => format!("无法启动 {}（确认已安装）", app_name),
-            4 => format!("{} 新建/打开文档失败", app_name),
-            5 => format!("{} 导入/保存失败（SVG 可能含不支持的元素）", app_name),
-            6 => format!("{} SaveAs 失败", app_name),
-            _ => format!("{} 退出码 {}", app_name, code),
-        };
-        return Err(format!("导出失败：{}", hint));
-    }
+    run.map_err(|error| format!("导出失败（{}）：{}", app_name, error))?;
     if !std::path::Path::new(out_path).exists() {
         return Err("导出后未找到输出文件".into());
     }
@@ -212,7 +462,17 @@ pub fn run(svg: &str, format: &str, out_path: &str, w_mm: f64, h_mm: f64) -> SRe
 }
 
 /// 独立矢量 PDF：拒绝会栅格化的滤镜/图片，避免“套壳 PDF”误当生产矢量。
+/// 原生渲染导出不猜测字体或漏掉文字；文字候选须使用已验证的独立转曲副本。
+fn reject_unverified_live_text(svg:&str)->SResult<()> {
+    if svg.len()>64*1024*1024{return Err("SVG超过导出预算".into());}
+    let doc=roxmltree::Document::parse(svg).map_err(|e|format!("SVG解析失败：{e}"))?;
+    if doc.descendants().any(|n|n.is_element()&&["text","tspan"].contains(&n.tag_name().name())) {
+        return Err("含可编辑文字的SVG请先导出文字转曲副本，再转PDF/PNG/EPS/CDR，避免缺字、字体替换或显示异常".into());
+    }
+    Ok(())
+}
 fn run_pdf(svg:&str,out_path:&str,w_mm:f64,h_mm:f64)->SResult<ExportResult>{
+    reject_unverified_live_text(svg)?;
     let lower=svg.to_lowercase();
     if lower.contains("<image")||lower.contains("<filter")||lower.contains("filter="){return Err("纯矢量 PDF 不接受嵌入位图或滤镜，请先转为路径".into());}
     if !w_mm.is_finite()||!h_mm.is_finite()||w_mm<=0.||h_mm<=0.||w_mm>20000.||h_mm>20000.{return Err("导出尺寸必须在 0–20000 mm 之间".into());}
@@ -227,6 +487,7 @@ fn run_pdf(svg:&str,out_path:&str,w_mm:f64,h_mm:f64)->SResult<ExportResult>{
 }
 /// 从矢量曲线直接重新栅格化，不放大原图的马赛克。w_px 是用户指定的输出像素宽。
 fn run_png(svg:&str,out_path:&str,w_px:u32)->SResult<ExportResult>{
+    reject_unverified_live_text(svg)?;
     let mut opts=resvg::usvg::Options::default();opts.image_href_resolver.resolve_string=Box::new(|_,_|None);
     let tree=resvg::usvg::Tree::from_str(svg,&opts).map_err(|e|e.to_string())?;
     let scale=w_px as f32/tree.size().width();let h=(tree.size().height()*scale).round() as u32;
@@ -250,6 +511,7 @@ fn unique_nanos() -> u128 {
 /// 降级约定（印刷应急通道，不是全保真转换器）：
 /// 渐变/图案取首停止色当纯填充；无填充的描边路径以描边色填充；文字/位图跳过（计入日志）。
 pub fn run_eps(svg: &str, out_path: &str) -> SResult<ExportResult> {
+    reject_unverified_live_text(svg)?;
     let opt = resvg::usvg::Options::default();
     let tree =
         resvg::usvg::Tree::from_str(svg, &opt).map_err(|e| format!("解析 SVG 失败：{}", e))?;
@@ -375,34 +637,321 @@ fn walk_eps(group: &resvg::usvg::Group, page_h: f32, ps: &mut String, skipped: &
     }
 }
 
-fn run_with_timeout(mut cmd: Command, timeout: Duration) -> SResult<i32> {
+fn run_with_timeout(mut cmd: Command, timeout: Duration, interrupted: &mut bool) -> SResult<i32> {
+    *interrupted = false;
+    use std::io::Read;
+    // 持续排空管道，但最多保留8KiB诊断，避免COM错误文本阻塞子进程或撑大错误状态。
+    cmd.stdout(Stdio::null()).stderr(Stdio::piped());
     let mut child = cmd
         .spawn()
         .map_err(|e| format!("启动 cscript 失败：{}", e))?;
-    let pid = child.id();
-    let deadline = Instant::now() + timeout;
-    loop {
-        match child.try_wait().map_err(|e| e.to_string())? {
-            Some(status) => return Ok(status.code().unwrap_or(-1)),
-            None => {
-                if Instant::now() > deadline {
-                    let _ = Command::new("taskkill")
-                        .args(["/PID", &pid.to_string(), "/T", "/F"])
-                        .stdout(Stdio::null())
-                        .stderr(Stdio::null())
-                        .status();
-                    return Err("导出超时（180s），已终止进程树。请确认 Illustrator/CorelDRAW 未被弹窗阻塞。".into());
+    let mut stderr = child.stderr.take().ok_or("无法读取 cscript 错误管道")?;
+    let reader = std::thread::spawn(move || {
+        let mut retained = Vec::new();
+        let mut buffer = [0u8; 1024];
+        loop {
+            match stderr.read(&mut buffer) {
+                Ok(0) | Err(_) => break,
+                Ok(count) => {
+                    let keep = count.min(8192 - retained.len());
+                    retained.extend_from_slice(&buffer[..keep]);
                 }
-                std::thread::sleep(Duration::from_millis(200));
             }
         }
+        retained
+    });
+    let deadline = Instant::now() + timeout;
+    let result = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break Ok(status.code().unwrap_or(-1)),
+            Err(error) => break Err(format!("等待 cscript 失败：{}", error)),
+            Ok(None) if Instant::now() >= deadline => {
+                break Err(format!(
+                    "导出超时（{}s），仅终止本次 cscript；目标软件未关闭，若COM调用阻塞请检查本次文档及原交互状态。",
+                    timeout.as_secs_f64()
+                ));
+            }
+            Ok(None) => std::thread::sleep(Duration::from_millis(20)),
+        }
+    };
+    if result.is_err() {
+        *interrupted = true;
+        // 不使用taskkill /T，避免连带终止用户已有或由COM宿主创建的目标软件。
+        let _ = child.kill();
+        let _ = child.wait();
     }
+    let diagnostic = script_diagnostic(&reader.join().unwrap_or_default());
+    let suffix = if diagnostic.is_empty() {
+        String::new()
+    } else {
+        format!("：{}", diagnostic)
+    };
+    match result {
+        Ok(0) => Ok(0),
+        Ok(code) => Err(format!("cscript 退出码 {}{}", code, suffix)),
+        Err(error) => Err(format!("{}{}；本应用导出已保留占位。请先核验目标软件的任务、文档和交互状态，再重开MOMO后重试。", error, suffix)),
+    }
+}
+
+fn script_diagnostic(bytes: &[u8]) -> String {
+    // VBS将描述中的非ASCII字符写成JSON转义，避免系统ANSI代码页损坏真正的COM原因。
+    String::from_utf8_lossy(bytes)
+        .lines()
+        .map(|line| {
+            if let Some((prefix, description)) = line.split_once(" Description=") {
+                if let Ok(decoded) = serde_json::from_str::<String>(description) {
+                    return format!("{} Description={}", prefix, decoded);
+                }
+            }
+            line.to_string()
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 /* ---------------- 单测（只测不启动应用的部分）---------------- */
 #[cfg(test)]
 mod tests {
     use super::*;
+    struct ExportDirectoryFixture(std::path::PathBuf);
+    impl ExportDirectoryFixture {
+        fn new() -> Self {
+            let directory = std::env::temp_dir().join(format!(
+                "momo-export-directory-test-{}-{}",
+                std::process::id(),
+                unique_nanos()
+            ));
+            std::fs::create_dir(&directory).unwrap();
+            Self(directory)
+        }
+        fn count(&self) -> usize {
+            std::fs::read_dir(&self.0).unwrap().count()
+        }
+    }
+    impl Drop for ExportDirectoryFixture {
+        fn drop(&mut self) {
+            // 测试产物只删直接文件，不递归；attempt必须自己回收目录。
+            for entry in std::fs::read_dir(&self.0).unwrap() {
+                let entry = entry.unwrap();
+                if entry.file_type().unwrap().is_file() {
+                    let _ = std::fs::remove_file(entry.path());
+                }
+            }
+            std::fs::remove_dir(&self.0).unwrap();
+        }
+    }
+    #[test]
+    fn concurrent_attempt_cleanup_keeps_other_attempt_files() {
+        let directory = ExportDirectoryFixture::new();
+        let parent = directory.0.clone();
+        let ready = std::sync::Arc::new(std::sync::Barrier::new(2));
+        let worker_ready = ready.clone();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let worker = std::thread::spawn(move || {
+            let a = ExportAttempt::new_in(&parent, "export.vbs", "script A", "input A").unwrap();
+            worker_ready.wait();
+            drop(a);
+            tx.send(()).unwrap();
+        });
+        let b = ExportAttempt::new_in(&directory.0, "export.vbs", "script B", "input B").unwrap();
+        ready.wait();
+        rx.recv().unwrap();
+        worker.join().unwrap();
+        assert_eq!(std::fs::read_to_string(&b.script).unwrap(), "script B");
+        assert_eq!(std::fs::read_to_string(&b.input).unwrap(), "input B");
+        assert_eq!(directory.count(), 1);
+        drop(b);
+        assert_eq!(directory.count(), 0);
+    }
+    #[test]
+    fn attempt_partial_write_failure_only_cleans_own_files() {
+        let directory = ExportDirectoryFixture::new();
+        let retained =
+            ExportAttempt::new_in(&directory.0, "export.vbs", "retained", "retained input")
+                .unwrap();
+        // 第一个写入成功，第二个create_new碰到同名文件而失败，必须回收部分产物。
+        assert!(ExportAttempt::new_in(&directory.0, "input.svg", "partial", "input").is_err());
+        assert_eq!(directory.count(), 1);
+        assert_eq!(
+            std::fs::read_to_string(&retained.script).unwrap(),
+            "retained"
+        );
+        assert_eq!(
+            std::fs::read_to_string(&retained.input).unwrap(),
+            "retained input"
+        );
+        // 首次写脚本失败也不能遗留空attempt目录。
+        assert!(ExportAttempt::new_in(&directory.0, "missing/export.vbs", "x", "x").is_err());
+        assert_eq!(directory.count(), 1);
+        drop(retained);
+        assert_eq!(directory.count(), 0);
+    }
+    #[test]
+    fn application_guard_rejects_same_app_allows_other_app_and_releases_on_errors() {
+        let ai = ExportApplicationGuard::acquire("ai").unwrap();
+        let busy = match ExportApplicationGuard::acquire("ai") {
+            Err(error) => error,
+            Ok(_) => panic!("同一目标应用不应同时进入第二个导出"),
+        };
+        assert!(busy.contains("Illustrator") && busy.contains("正在导出"));
+        let cdr = ExportApplicationGuard::acquire("cdr").unwrap();
+        assert!(ExportApplicationGuard::acquire("cdr").is_err());
+        // 两个COM目标都忙时，现有独立PDF/PNG/EPS仍实际成功，不占应用guard。
+        let directory = ExportDirectoryFixture::new();
+        let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><path d="M0 0H40V20H0Z" fill="red"/></svg>"#;
+        for format in ["pdf", "png", "eps"] {
+            let path = directory.0.join(format!("independent.{format}"));
+            let result = run(svg, format, path.to_str().unwrap(), 10., 5.).unwrap();
+            assert!(result.bytes > 0);
+        }
+        // 实际CDR字体导入存在中文显示异常：拒绝须早于COM占位和临时文件。
+        let live = r#"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><text x="0" y="12">MOMO 中文</text></svg>"#;
+        let blocked = directory.0.join("live-text.cdr");
+        let cdr_error = run(live, "cdr", blocked.to_str().unwrap(), 10., 5.).err().expect("必须拒绝CDR文字");
+        assert!(cdr_error.contains("转曲"), "CDR文字须先拒绝，不能先进入应用占位：{cdr_error}");
+        assert!(!blocked.exists());
+        // 同一helper不应误封AI；两项都会在已持有的guard处返回busy，不触发COM。
+        assert!(run(live,"ai",blocked.to_str().unwrap(),10.,5.).err().expect("应用已有任务须返回busy").contains("正在导出"));
+        assert!(run(svg,"cdr",blocked.to_str().unwrap(),10.,5.).err().expect("应用已有任务须返回busy").contains("正在导出"));
+        drop(ai);
+        drop(cdr);
+        assert!(ExportApplicationGuard::acquire("ai").is_ok());
+        assert!(ExportApplicationGuard::acquire("cdr").is_ok());
+        let result = (|| -> SResult<()> {
+            let _guard = ExportApplicationGuard::acquire("ai")?;
+            // 模拟真实临时输入写入失败的提前返回路径。
+            let _attempt = ExportAttempt::new_in(&directory.0, "input.svg", "partial", "input")?;
+            Ok(())
+        })();
+        assert!(result.is_err());
+        assert!(ExportApplicationGuard::acquire("ai").is_ok());
+        assert!(ExportApplicationGuard::acquire("cdr").is_ok());
+    }
+
+    #[test]
+    fn interrupted_script_keeps_only_own_app_guard_until_restart() {
+        static OWN_FLAG: AtomicU8 = AtomicU8::new(0);
+        static OTHER_FLAG: AtomicU8 = AtomicU8::new(0);
+        let mut guard = ExportApplicationGuard::acquire_for(&OWN_FLAG, "测试应用A").unwrap();
+        let (cmd, _fixture) = export_script("WScript.Sleep 30000");
+        let started = Instant::now();
+        let error = guard
+            .run_script(cmd, Duration::from_millis(200))
+            .unwrap_err();
+        drop(guard);
+        assert!(
+            ExportApplicationGuard::acquire_for(&OWN_FLAG, "测试应用A").is_err(),
+            "脚本中断后不能把应用当作已空闲"
+        );
+        let retry_error = match ExportApplicationGuard::acquire_for(&OWN_FLAG, "测试应用A") {
+            Err(e) => e,
+            Ok(_) => panic!("中断占位必须持续到进程重开"),
+        };
+        for message in [&error, &retry_error] {
+            assert!(
+                message.contains("核验")
+                    && message.contains("文档")
+                    && message.contains("交互状态")
+                    && message.contains("重开MOMO"),
+                "{message}"
+            );
+        }
+        assert!(started.elapsed() < Duration::from_secs(3));
+        let other = ExportApplicationGuard::acquire_for(&OTHER_FLAG, "测试应用B").unwrap();
+        let directory = ExportDirectoryFixture::new();
+        let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><path d="M0 0H40V20H0Z" fill="red"/></svg>"#;
+        for format in ["pdf", "png", "eps"] {
+            let path = directory.0.join(format!("after-interruption.{format}"));
+            assert!(
+                run(svg, format, path.to_str().unwrap(), 10., 5.)
+                    .unwrap()
+                    .bytes
+                    > 0
+            );
+        }
+        drop(other);
+        assert!(ExportApplicationGuard::acquire_for(&OTHER_FLAG, "测试应用B").is_ok());
+    }
+    #[test]
+    fn completed_scripts_release_app_guard_on_success_and_ordinary_error() {
+        static OWN_FLAG: AtomicU8 = AtomicU8::new(0);
+        for (script, success) in [
+            ("WScript.Quit 0", true),
+            (
+                "WScript.StdErr.WriteLine \"SaveAs denied\"\nWScript.Quit 5",
+                false,
+            ),
+        ] {
+            let mut guard = ExportApplicationGuard::acquire_for(&OWN_FLAG, "测试应用").unwrap();
+            let (cmd, _fixture) = export_script(script);
+            let result = guard.run_script(cmd, Duration::from_secs(3));
+            assert_eq!(result.is_ok(), success);
+            drop(guard);
+            assert!(
+                ExportApplicationGuard::acquire_for(&OWN_FLAG, "测试应用").is_ok(),
+                "正常结束和已完成清理的脚本错误不能永久占位"
+            );
+        }
+    }
+
+    struct ExportScriptFixture(std::path::PathBuf);
+    impl Drop for ExportScriptFixture {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_file(&self.0);
+        }
+    }
+    fn export_script(body: &str) -> (Command, ExportScriptFixture) {
+        let path = std::env::temp_dir().join(format!(
+            "momo-export-test-{}-{}.vbs",
+            std::process::id(),
+            unique_nanos()
+        ));
+        std::fs::write(&path, body).unwrap();
+        let mut cmd = Command::new("cscript.exe");
+        cmd.args(["//nologo"]).arg(&path);
+        cmd.stdout(Stdio::null()).stderr(Stdio::piped());
+        (cmd, ExportScriptFixture(path))
+    }
+    #[test]
+    fn script_failure_keeps_exit_code_and_unicode_com_cause() {
+        let (cmd, _fixture) = export_script(
+            r#"WScript.StdErr.WriteLine "SaveAs Err.Number=70 Description=""\u62D2\u7EDD\u4FDD\u5B58"""
+WScript.Quit 5"#,
+        );
+        let error = run_with_timeout(cmd, Duration::from_secs(3), &mut false).unwrap_err();
+        assert!(
+            error.contains("5") && error.contains("SaveAs") && error.contains("70"),
+            "{error}"
+        );
+        assert!(error.contains("拒绝保存"), "{error}");
+    }
+    #[test]
+    fn script_large_stderr_is_drained_but_retained_diagnostic_is_bounded() {
+        let (cmd, _fixture) = export_script(
+            r#"WScript.StdErr.WriteLine "Import Err.Number=6110 Description=""actual import denied"""
+WScript.StdErr.Write String(200000, "x")
+WScript.Quit 5"#,
+        );
+        let started = Instant::now();
+        let error = run_with_timeout(cmd, Duration::from_secs(3), &mut false).unwrap_err();
+        assert!(
+            error.contains("Import") && error.contains("actual import denied"),
+            "{error}"
+        );
+        assert!(error.len() < 9000, "diagnostic bytes={}", error.len());
+        assert!(started.elapsed() < Duration::from_secs(3));
+    }
+    #[test]
+    fn script_timeout_is_error_and_only_owns_script_process() {
+        let (cmd, _fixture) = export_script("WScript.Sleep 30000");
+        let started = Instant::now();
+        let error = run_with_timeout(cmd, Duration::from_millis(200), &mut false).unwrap_err();
+        assert!(
+            error.contains("超时") && error.contains("仅终止本次 cscript"),
+            "{error}"
+        );
+        assert!(started.elapsed() < Duration::from_secs(3));
+    }
     #[test]
     fn independent_pdf_keeps_paths_and_mm(){
         let svg=r#"<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200" viewBox="0 0 400 200"><path d="M10 10H390V190H10Z" fill="red"/></svg>"#;
@@ -411,6 +960,15 @@ mod tests {
         let bytes=std::fs::read(&pdf).unwrap();let text=String::from_utf8_lossy(&bytes);assert!(text.starts_with("%PDF"));assert!(!text.contains("/Subtype /Image"));assert!(text.contains("/MediaBox"));
         let png=format!("{dir}/平面拆件-4x.png");run_png(svg,&png,1600).unwrap();let img=image::open(png).unwrap();assert_eq!((img.width(),img.height()),(1600,800));
         assert!(run_png(svg,"unused.png",32000).is_err());assert!(run_pdf(svg,"unused.pdf",200.,500.).is_err());
+    }
+    #[test]
+    fn live_text_requires_verified_outline_copy_for_native_render_exports(){
+        let svg=r##"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><text font-family="MOMO-MISSING-FONT" font-size="12">AB</text></svg>"##;
+        let dir=ExportDirectoryFixture::new();
+        let png=dir.0.join("out.png");let pdf=dir.0.join("out.pdf");let eps=dir.0.join("out.eps");
+        let results=[run_png(svg,png.to_str().unwrap(),40),run_pdf(svg,pdf.to_str().unwrap(),10.,5.),run_eps(svg,eps.to_str().unwrap())];
+        for result in results{assert!(matches!(result,Err(e) if e.contains("文字")&&e.contains("转曲")));}
+        assert!(!png.exists()&&!pdf.exists()&&!eps.exists());
     }
     #[test]fn pdf_rejects_raster_and_filters(){assert!(run_pdf("<svg><image href='x'/></svg>","unused.pdf",1.,1.).is_err());assert!(run_pdf("<svg><filter/></svg>","unused.pdf",1.,1.).is_err());}
 

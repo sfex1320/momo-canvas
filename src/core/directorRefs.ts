@@ -10,6 +10,7 @@
  *
  * 顺序语义：globalSlots 数组顺序 = 喂给模型的顺序（用户在导演台参考图卡里上下移动调整）。
  */
+import {resolveShotBiblePins} from './agentRuntime/shotBiblePins';
 import { useAssets } from "./stores/assetStore";
 import { useDirector } from "./stores/directorStore";
 import { assetToDataUrl } from "./services/assetFiles";
@@ -137,6 +138,8 @@ async function doSyncRefSlots(projectId: string, upstreamMedia: UpstreamMedia): 
   const nextMem = { ...semMemory };
   const remember = (slots: DirectorSlotValue[]) => {
     for (const s of slots)
+      // 手动槽未被 prune 移除，不写入自动断线记忆，避免节点挂载改写人工/Agent 创建快照。
+      if (s.auto !== false)
       for (const id of s.assetIds)
         if (!upstream.has(id) && nextMem[id] !== s.semantic) {
           nextMem[id] = s.semantic;
@@ -229,6 +232,7 @@ export type ResolvedRefs = {
 
 /** 计算片段生效槽位：全局槽（保序）+ 片段槽（追加在后；首帧/尾帧单例语义片段覆盖全局） */
 export function effectiveSlots(project: DirectorProject, segment: DirectorSegment): DirectorSlotValue[] {
+  const pinned=resolveShotBiblePins(project,segment); if(pinned)return pinned.slots;
   const continuityText = [
     segment.promptFinalOverride,
     segment.promptOverride,
@@ -315,7 +319,10 @@ export type ResolvedMedia = {
 export async function resolveSlotMedia(
   project: DirectorProject,
   segment: DirectorSegment,
+  assertCurrent?: () => void,
 ): Promise<ResolvedMedia | null> {
+  assertCurrent?.();
+  const pinned=resolveShotBiblePins(project,segment);
   const effSlots = effectiveSlots(project, segment);
   if (!effSlots.length) return null;
   const items = useAssets.getState().items;
@@ -325,14 +332,16 @@ export async function resolveSlotMedia(
   for (const slot of effSlots) {
     for (const aid of slot.assetIds) {
       const a = items.find((x) => x.id === aid);
-      if (!a) continue;
+      if (!a || a.deletedAt) {if(pinned)throw Error('本镜版本参考资产缺失');continue;}
       let url: string | null = null;
       try {
         url = await assetToDataUrl(a.path, a.mime);
-      } catch {
-        continue; // 资产文件读不到（被清理/移动）→ 跳过，不阻塞生成
+        assertCurrent?.();
+      } catch(error) {
+        if(pinned)throw error;
+        continue; // 旧路径保持不可用参考跳过规则
       }
-      if (!url) continue;
+      if (!url) {if(pinned)throw Error('本镜版本参考文件不可读取');continue;}
       if (slot.semantic === "referenceVideo") {
         videos.push(url);
         continue;

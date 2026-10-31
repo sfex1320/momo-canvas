@@ -1,0 +1,10 @@
+.ag-voice-draft { margin: 8px 0; padding: 10px; max-height: 45vh; overflow-y: auto; flex-shrink: 0; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--panel); color: var(--text-1); font-size: var(--fs-sm); }
+.ag-voice-draft-heading, .ag-voice-draft-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ag-voice-draft-heading { justify-content: space-between; }
+.ag-voice-draft-progress { display: grid; gap: 8px; }
+.ag-voice-draft-progress > span, .ag-voice-draft-note { color: var(--text-2); }
+.ag-voice-draft details { margin: 8px 0; }
+.ag-voice-draft summary { cursor: pointer; color: var(--text-2); }
+.ag-voice-draft-text { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 160px; overflow: auto; padding: 8px; margin-top: 6px; background: var(--input-bg); border-radius: var(--r-sm); line-height: 1.55; user-select: text; }
+.ag-voice-draft-warning { color: var(--warn); line-height: 1.5; margin: 8px 0; }
+.ag-voice-draft-note { margin: 8px 0 0; line-height: 1.5; }

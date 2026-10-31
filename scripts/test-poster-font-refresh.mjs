@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import ts from 'typescript';
+const source=await readFile('src/core/services/posterLocal.ts','utf8');
+const slice=source.slice(source.indexOf('let fonts:'),source.indexOf('export async function recognizePoster'));
+const js=ts.transpileModule(slice.replace('export function','function'),{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
+const requests=[];const api=new Function('run',js+';return posterFonts;')(()=>new Promise((resolve,reject)=>requests.push({resolve,reject})));
+const a=api();assert.equal(api(),a);assert.equal(requests.length,1);requests[0].resolve({fonts:[{postScriptName:'原字体'}]});await a;
+const b=api(true);assert.notEqual(b,a,'显式复查必须重新读取原生登记，不能复用冻结前缓存');assert.equal(requests.length,2);requests[1].resolve({fonts:[{postScriptName:'新字体'}]});assert.equal((await b)[0].postScriptName,'新字体');assert.equal(api(),b);
+const old=api(true),fresh=api(true),rejection=assert.rejects(old,/旧枚举失败/);requests[2].reject(Error('旧枚举失败'));await rejection;requests[3].resolve({fonts:[]});await fresh;assert.equal(api(),fresh,'旧失败不得清除较新刷新缓存');
+const failed=api(true),failedAssert=assert.rejects(failed,/新枚举失败/);requests[4].reject(Error('新枚举失败'));await failedAssert;const retry=api();assert.equal(requests.length,6);requests[5].resolve({fonts:[]});await retry;
+console.log('通过：缺省缓存、显式真实重枚举、旧请求失败不能清新缓存、当前失败可重试。字体文件同元数据替换不由此测试证明。');

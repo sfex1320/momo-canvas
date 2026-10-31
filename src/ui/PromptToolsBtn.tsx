@@ -3,9 +3,11 @@
  *  与提示词历史（搜索/收藏/回填）收进同一个弹窗；按钮渲染在节点悬浮工具条里（headExtra）。
  */
 import { useEffect, useRef, useState } from "react";
-import { PopLayer } from "./PopSelect";
+import { createPortal } from "react-dom";
+import { Modal } from "./kit";
+import { PopLayer, PopSelect } from "./PopSelect";
 import { PROMPT_AI_OPS, runPromptAiOp } from "./PromptAiTools";
-import { usePromptHist } from "../core/stores/promptHistStore";
+import { PROMPT_HISTORY_LIMIT, usePromptHist } from "../core/stores/promptHistStore";
 import { isCaptionOp } from "../core/runner";
 import { skillsForContext } from "../core/stores/skillStore";
 import { runSkill, defaultSkillValues } from "../core/skillEngine";
@@ -31,6 +33,7 @@ export function PromptToolsBtn({
   const [custom, setCustom] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [kw, setKw] = useState("");
+  const [review, setReview] = useState<{ original: string; draft: string } | null>(null);
   const [activeSkill, setActiveSkill] = useState<MomoSkill | null>(null);
   const [skillVals, setSkillVals] = useState<Record<string, string | number | boolean>>({});
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -55,7 +58,7 @@ export function PromptToolsBtn({
     try {
       const out = await runPromptAiOp(op, custom, value, image);
       if (out) {
-        onApply(out);
+        setReview({ original: value, draft: out });
         close();
       }
     } finally {
@@ -73,7 +76,7 @@ export function PromptToolsBtn({
       }
       const out = await runSkill(activeSkill, skillVals, value, image);
       if (out && out.trim()) {
-        onApply(out);
+        setReview({ original: value, draft: out });
         close();
       } else {
         toast("Skill 返回空结果，未替换文本", "err");
@@ -94,7 +97,7 @@ export function PromptToolsBtn({
   const hist = items
     .filter((i) => !kw || i.text.toLowerCase().includes(kw.toLowerCase()))
     .sort((a, b) => Number(b.pin) - Number(a.pin) || b.ts - a.ts)
-    .slice(0, 30);
+    .slice(0, PROMPT_HISTORY_LIMIT);
 
   return (
     <div ref={wrapRef} className="pop-wrap">
@@ -111,7 +114,7 @@ export function PromptToolsBtn({
         <PopLayer anchorRef={wrapRef} onClose={close} className="pt-pop">
           {view === "main" ? (
             <>
-              <div className="pop-title">AI 工具（结果就地替换当前文本）</div>
+              <div className="pop-title pt-section-title">AI 工具<span>先预览，保存后替换原文</span></div>
               <div className="pt-ops">
                 {PROMPT_AI_OPS.map((o) => {
                   const noImg = isCaptionOp(o.op) && !image;
@@ -131,26 +134,26 @@ export function PromptToolsBtn({
               </div>
               {availableSkills.length ? (
                 <>
-                  <div className="pa-skill-title"><IcWand size={13} /> Skill</div>
+                  <div className="pop-title pt-section-title"><IcWand size={13} /> Skill<span>选择后执行</span></div>
+                  <div className="pt-skills">
                   {availableSkills.map((s) => (
-                    <button key={s.id} className="pop-item" disabled={!!busy} onClick={() => pickSkill(s)}>
-                      <span className="pi-text">
-                        <span className="pi-label">{s.name}</span>
-                        <span className="pi-desc">{s.description || s.instructions.slice(0, 40) + "…"}</span>
-                      </span>
+                    <button key={s.id} className="pt-skill-card" title={`${s.name}\n${s.description}`} disabled={!!busy} onClick={() => pickSkill(s)}>
+                      <b>{s.name}</b>
+                      <span>{s.description || s.instructions.slice(0, 80)}</span>
                     </button>
                   ))}
+                  </div>
                 </>
               ) : null}
               <div className="pop-title pt-hist-title">
-                <IcHistory size={13} /> 历史
+                <IcHistory size={13} /> 提示词历史<span className="pt-section-note">最近 {PROMPT_HISTORY_LIMIT} 条</span>
                 {items.some((i) => !i.pin) ? (
                   <button className="icon-btn" title="清空未收藏的历史" onClick={() => usePromptHist.getState().clear()}>
                     <IcTrash size={12} />
                   </button>
                 ) : null}
               </div>
-              <input className="input" placeholder="搜索提示词…" value={kw} onChange={(e) => setKw(e.target.value)} />
+              <input className="input sm" placeholder="搜索最近的提示词…" value={kw} onChange={(e) => setKw(e.target.value)} />
               <div className="pt-hist">
                 {hist.length === 0 ? (
                   <div className="pt-hist-empty">{items.length ? "没有匹配的提示词" : "暂无历史——生成成功后自动收录"}</div>
@@ -169,7 +172,7 @@ export function PromptToolsBtn({
                       </span>
                       <button
                         className={`star ${i.pin ? "on" : ""}`}
-                        title={i.pin ? "取消收藏" : "收藏置顶"}
+                        title={i.pin ? "取消收藏" : "在最近十条中收藏置顶"}
                         onClick={() => usePromptHist.getState().togglePin(i.id)}
                       >
                         ★
@@ -189,9 +192,7 @@ export function PromptToolsBtn({
                     <div key={v.key} className="pa-skill-var">
                       <label className="pi-desc" style={{ fontWeight: 500 }}>{v.label}</label>
                       {v.type === "select" ? (
-                        <select className="input sm nodrag" value={String(skillVals[v.key] ?? v.default ?? "")} onChange={(e) => setSkillVals((m) => ({ ...m, [v.key]: e.target.value }))}>
-                          {(v.options ?? []).map((o) => <option key={o} value={o}>{o}</option>)}
-                        </select>
+                        <PopSelect className="nodrag" triggerIcon value={String(skillVals[v.key] ?? v.default ?? "")} options={(v.options ?? []).map(o => ({ value: o, label: o, icon: <IcWand size={13} /> }))} onChange={value => setSkillVals(m => ({ ...m, [v.key]: value }))} />
                       ) : v.type === "boolean" ? (
                         <input type="checkbox" className="nodrag" checked={!!skillVals[v.key]} onChange={(e) => setSkillVals((m) => ({ ...m, [v.key]: e.target.checked }))} />
                       ) : (
@@ -233,6 +234,14 @@ export function PromptToolsBtn({
           )}
         </PopLayer>
       ) : null}
+      {review ? createPortal(<Modal title="审阅提示词调整" width={800} onClose={() => setReview(null)} footer={<>
+        <button className="btn" onClick={() => setReview({ ...review, draft: review.original })}>还原原文</button>
+        <button className="btn" onClick={() => setReview(null)}>取消</button>
+        <button className="btn primary" onClick={() => { onApply(review.draft); setReview(null); }}>保存调整</button>
+      </>}>
+        <textarea className="textarea nodrag nowheel" aria-label="提示词调整草稿" rows={12} value={review.draft} onChange={e => setReview({ ...review, draft: e.target.value })} style={{ width: "100%", maxHeight: "48vh" }} />
+        <small className="hint">译文与 AI 调整仅保存在草稿中，保存前不会改动原文。</small>
+      </Modal>, document.body) : null}
     </div>
   );
 }

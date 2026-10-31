@@ -1,0 +1,1483 @@
+[
+  {
+    "id": "41",
+    "name": "多文字层级 · 咖啡促销",
+    "scene": "竖版精品咖啡促销海报，暖白纸张背景，深棕与橙色现代瑞士网格排版。中右部一袋直立无字深棕咖啡豆包装，前方单独一只白色咖啡杯，两者局部遮挡，柔和接触阴影。左侧两栏详细优惠信息与小字，底部细线分隔信息栏。大标题、次标题、巨大价格、说明文字有明显层级。所有文字独立排在物品外面，文字排版占总画面的55%。",
+    "copy": [
+      "秋日咖啡节",
+      "把日子慢慢冲开",
+      "第二件半价",
+      "精品拼配 ¥69",
+      "手冲单品 ¥89",
+      "每日限量100份",
+      "活动时间 10.01—10.07",
+      "满199包邮",
+      "新客立减20元",
+      "门店与线上同步"
+    ],
+    "width": 1536,
+    "height": 2048,
+    "seed": 202609270041,
+    "recognitionContext": "原稿中错字和乱码按 OCR 原样归属文字层，不擅自改成预期文案。产品表面标识属于产品自身。实体与独立光效如超过六层，明确报告未覆盖内容，禁止将不同实体混成同一层。",
+    "vision": "k3（MiniMax-M3 独立对照）",
+    "generation": "本地 Qwen Image 2.1",
+    "completion": "本地 Qwen Image 2.1",
+    "segmentation": "SAM 2.1 CPU + GrabCut",
+    "layers": [
+      {
+        "id": "coffee_bag",
+        "name": "咖啡袋主体",
+        "role": "subject",
+        "zIndex": 4,
+        "file": "layer-0.png",
+        "completion": "complete-0.png",
+        "adopted": false
+      },
+      {
+        "id": "coffee_cup",
+        "name": "白色咖啡杯主体",
+        "role": "subject",
+        "zIndex": 3,
+        "file": "layer-1.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-1",
+        "name": "原文字 · 秋日咖啡节",
+        "role": "text",
+        "zIndex": 6,
+        "file": "layer-2.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-2",
+        "name": "原文字 · 欧案送17闪K0个",
+        "role": "text",
+        "zIndex": 6,
+        "file": "layer-3.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-3",
+        "name": "原文字 · 日慢对注感",
+        "role": "text",
+        "zIndex": 6,
+        "file": "layer-4.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-4",
+        "name": "原文字 · 把日子慢慢冲开",
+        "role": "text",
+        "zIndex": 6,
+        "file": "layer-5.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-5",
+        "name": "原文字 · 把日子",
+        "role": "text",
+        "zIndex": 6,
+        "file": "layer-6.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-6",
+        "name": "原文字 · 慢慢冲开",
+        "role": "text",
+        "zIndex": 6,
+        "file": "layer-7.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-7",
+        "name": "原文字 · 氯三选熙",
+        "role": "text",
+        "zIndex": 6,
+        "file": "layer-8.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-8",
+        "name": "原文字 · 第二件半价",
+        "role": "text",
+        "zIndex": 6,
+        "file": "layer-9.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-9",
+        "name": "原文字 · 精财口证有",
+        "role": "text",
+        "zIndex": 6,
+        "file": "layer-10.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-10",
+        "name": "原文字 · 69",
+        "role": "text",
+        "zIndex": 6,
+        "file": "layer-11.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-11",
+        "name": "原文字 · ￥",
+        "role": "text",
+        "zIndex": 6,
+        "file": "layer-12.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-12",
+        "name": "原文字 · 手冲单品￥9分",
+        "role": "text",
+        "zIndex": 6,
+        "file": "layer-13.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-13",
+        "name": "原文字 · □/1047X/06月",
+        "role": "text",
+        "zIndex": 6,
+        "file": "layer-14.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-14",
+        "name": "原文字 · 精品芦与巷",
+        "role": "text",
+        "zIndex": 6,
+        "file": "layer-15.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-15",
+        "name": "原文字 · IVANPIL",
+        "role": "text",
+        "zIndex": 6,
+        "file": "layer-16.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-16",
+        "name": "原文字 · 89",
+        "role": "text",
+        "zIndex": 6,
+        "file": "layer-17.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-17",
+        "name": "原文字 · 活动时间",
+        "role": "text",
+        "zIndex": 6,
+        "file": "layer-18.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-18",
+        "name": "原文字 · 蓄村後灵",
+        "role": "text",
+        "zIndex": 6,
+        "file": "layer-19.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-19",
+        "name": "原文字 · ￥",
+        "role": "text",
+        "zIndex": 6,
+        "file": "layer-20.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-20",
+        "name": "原文字 · 预证开顾门",
+        "role": "text",
+        "zIndex": 6,
+        "file": "layer-21.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-21",
+        "name": "原文字 · 10.01-10.07",
+        "role": "text",
+        "zIndex": 6,
+        "file": "layer-22.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-22",
+        "name": "原文字 · 每日限量100份",
+        "role": "text",
+        "zIndex": 6,
+        "file": "layer-23.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-23",
+        "name": "原文字 · 满199包邮",
+        "role": "text",
+        "zIndex": 6,
+        "file": "layer-24.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-24",
+        "name": "原文字 · 新客立减20元",
+        "role": "text",
+        "zIndex": 6,
+        "file": "layer-25.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-25",
+        "name": "原文字 · 夏洛木分雨两方经具金插闲",
+        "role": "text",
+        "zIndex": 6,
+        "file": "layer-26.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-26",
+        "name": "原文字 · 门店与线上同步",
+        "role": "text",
+        "zIndex": 6,
+        "file": "layer-27.png",
+        "adopted": false
+      },
+      {
+        "id": "product_shadow",
+        "name": "产品投影",
+        "role": "decoration",
+        "zIndex": 2,
+        "effect": "shadow",
+        "productId": "coffee_bag",
+        "file": "layer-28.png",
+        "adopted": false
+      },
+      {
+        "id": "background",
+        "name": "背景",
+        "role": "background",
+        "zIndex": 0,
+        "file": "layer-29.png",
+        "adopted": false
+      }
+    ],
+    "textLayers": 15,
+    "psdReopened": true,
+    "visualPass": false,
+    "notes": [
+      "仅明确读清的文字生成原生字；乱码保留像素并列为未通过",
+      "效果为估计，透明材质为候选，不代表自动质量达标"
+    ],
+    "audit": [
+      "多级文字与两个产品已输出独立层；原稿部分小字乱码、主副标题重复，属于生成阶段错误",
+      "自动分割把杯子的一部分和白底夹进咖啡袋；大价格字笔画提取不完整，背景补齐又生成了数字与台面",
+      "Qwen 局部补齐去除了袋旁杯片和白边，但改变了袋壁纹理；两个产品的投影合在一层，单独移动不合格"
+    ],
+    "commercialReady": false,
+    "manualReview": "OCR 去重与明确文案复核；未人工描边美化自动分割",
+    "testOutcome": "完整成稿未通过",
+    "completionAutoAdopted": false,
+    "receipts": [
+      {
+        "stage": "41",
+        "status": "success",
+        "seconds": 32.16,
+        "promptId": "34ba93de-04da-46f7-b65d-92d21455ca39",
+        "files": [
+          {
+            "file": "source.png",
+            "width": 1536,
+            "height": 2048,
+            "mode": "RGBA",
+            "alpha": [
+              240,
+              255
+            ],
+            "sha256": "7ffae3964d4a3f28e254d9c50f9b6ccf3d2ac038b72dad9c27e29a30ccd78063"
+          }
+        ]
+      },
+      {
+        "stage": "background",
+        "status": "success",
+        "seconds": 55.16,
+        "promptId": "c73388a7-49a0-4164-b6df-249fd3f68434",
+        "files": [
+          {
+            "file": "source.png",
+            "width": 1536,
+            "height": 2048,
+            "mode": "RGBA",
+            "alpha": [
+              252,
+              255
+            ],
+            "sha256": "0b5bcb9691f3df5840317d87b0d4efe6457a848e0252d6c33fc043945c6e359e"
+          }
+        ]
+      },
+      {
+        "stage": "complete-coffee_bag",
+        "status": "success",
+        "seconds": 10.03,
+        "promptId": "4606813f-2997-487c-b58c-104226dd97ba",
+        "files": [
+          {
+            "file": "source.png",
+            "width": 736,
+            "height": 1280,
+            "mode": "RGBA",
+            "alpha": [
+              0,
+              255
+            ],
+            "sha256": "2b1f6e6b28538bdb8e6f24afab8760fd9a95af65a20006ce6ddbd08b73aec7d5"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "42",
+    "name": "多元素遮挡 · 香氛礼物",
+    "scene": "复杂高端香氛产品海报，奶油灰背景。一只大型透明琥珀香水瓶，瓶颈系有一条连贯酒红丝带和蝴蝶结，蝴蝶结是产品附属品。瓶后左侧一支独立带叶尤加利枝，被瓶身遮住部分枝干；右前方一朵完整浅粉玫瑰遮住瓶底小部分；左下方一只独立金色圆盖。四个实体，空间层次明确，玻璃透亮，真实柔和投影，瓶后有微弱金色产品光晕。标题与两列说明排在空白处。",
+    "copy": [
+      "香遇秋光",
+      "限定香氛礼盒",
+      "前调 · 柑橘",
+      "中调 · 玫瑰",
+      "后调 · 雪松",
+      "50mL / ¥299"
+    ],
+    "width": 1536,
+    "height": 2048,
+    "seed": 202609270042,
+    "recognitionContext": "原稿中错字和乱码按 OCR 原样归属文字层，不擅自改成预期文案。产品表面标识属于产品自身。实体与独立光效如超过六层，明确报告未覆盖内容，禁止将不同实体混成同一层。",
+    "vision": "k3（MiniMax-M3 独立对照）",
+    "generation": "本地 Qwen Image 2.1",
+    "completion": "本地 Qwen Image 2.1",
+    "segmentation": "SAM 2.1 CPU + GrabCut",
+    "layers": [
+      {
+        "id": "perfume_bottle",
+        "name": "香水瓶主体",
+        "role": "subject",
+        "zIndex": 6,
+        "file": "layer-0.png",
+        "completion": "complete-0.png",
+        "adopted": false
+      },
+      {
+        "id": "eucalyptus_branch",
+        "name": "尤加利枝叶",
+        "role": "decoration",
+        "zIndex": 5,
+        "file": "layer-1.png",
+        "adopted": false
+      },
+      {
+        "id": "pink_rose",
+        "name": "粉色玫瑰花",
+        "role": "decoration",
+        "zIndex": 4,
+        "file": "layer-2.png",
+        "adopted": false
+      },
+      {
+        "id": "gold_cap",
+        "name": "金色小圆盖",
+        "role": "decoration",
+        "zIndex": 3,
+        "file": "layer-3.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-1",
+        "name": "原文字 · 香遇秋光",
+        "role": "text",
+        "zIndex": 8,
+        "file": "layer-4.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-2",
+        "name": "原文字 · 限定香氛礼盒",
+        "role": "text",
+        "zIndex": 8,
+        "file": "layer-5.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-3",
+        "name": "原文字 · 前调·柑橘",
+        "role": "text",
+        "zIndex": 8,
+        "file": "layer-6.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-4",
+        "name": "原文字 · 中调·玫瑰",
+        "role": "text",
+        "zIndex": 8,
+        "file": "layer-7.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-5",
+        "name": "原文字 · 后调·雪松",
+        "role": "text",
+        "zIndex": 8,
+        "file": "layer-8.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-6",
+        "name": "原文字 · 50mL/￥299",
+        "role": "text",
+        "zIndex": 8,
+        "file": "layer-9.png",
+        "adopted": false
+      },
+      {
+        "id": "halo_ring",
+        "name": "瓶盖光环",
+        "role": "decoration",
+        "zIndex": 2,
+        "effect": "glow",
+        "productId": "perfume_bottle",
+        "file": "layer-10.png",
+        "adopted": false
+      },
+      {
+        "id": "background",
+        "name": "背景",
+        "role": "background",
+        "zIndex": 0,
+        "file": "layer-11.png",
+        "adopted": false
+      }
+    ],
+    "textLayers": 6,
+    "psdReopened": true,
+    "visualPass": false,
+    "notes": [
+      "仅明确读清的文字生成原生字；乱码保留像素并列为未通过",
+      "效果为估计，透明材质为候选，不代表自动质量达标"
+    ],
+    "audit": [
+      "四个实体和光环已列层，丝带与香水瓶保持同层；六条文案均读清",
+      "瓶内仍夹带枝叶，透过玻璃的旧背景没有正确解混；光环存在主体形状缺口，底图留有影子和花枝尾部",
+      "补齐候选更透明，但玫瑰遮挡处没有完整恢复，部分瓶身细节损失；不采用"
+    ],
+    "commercialReady": false,
+    "manualReview": "OCR 去重与明确文案复核；未人工描边美化自动分割",
+    "testOutcome": "完整成稿未通过",
+    "completionAutoAdopted": false,
+    "receipts": [
+      {
+        "stage": "42",
+        "status": "success",
+        "seconds": 32.16,
+        "promptId": "fdc061c8-1ed2-48e5-86c8-afe34722983e",
+        "files": [
+          {
+            "file": "source.png",
+            "width": 1536,
+            "height": 2048,
+            "mode": "RGBA",
+            "alpha": [
+              250,
+              255
+            ],
+            "sha256": "0d64e6b6e5d0099dbf68d389eb75a522e5ad784961621a4213d8d4f1299e4e28"
+          }
+        ]
+      },
+      {
+        "stage": "background",
+        "status": "success",
+        "seconds": 54.27,
+        "promptId": "3b810b49-6d7c-4557-a01d-bc61fd49d1ab",
+        "files": [
+          {
+            "file": "source.png",
+            "width": 1536,
+            "height": 2048,
+            "mode": "RGBA",
+            "alpha": [
+              254,
+              255
+            ],
+            "sha256": "ddb60bcf0e4604cd65b739102490ca1d4b6c5c1adccce382a5988714974900ea"
+          }
+        ]
+      },
+      {
+        "stage": "complete-perfume_bottle",
+        "status": "success",
+        "seconds": 17.64,
+        "promptId": "3c5dbffa-076e-4da1-9b35-156dca529d4f",
+        "files": [
+          {
+            "file": "source.png",
+            "width": 928,
+            "height": 1632,
+            "mode": "RGBA",
+            "alpha": [
+              0,
+              255
+            ],
+            "sha256": "429d59d758eb58af20b5b69009792c193ed680f7bc72bbbda831bbe7dba964da"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "43",
+    "name": "三产品与价格栏 · 护肤对比",
+    "scene": "竖版护肤品三栏比较海报，浅薄荷背景，三个彼此独立无字产品从左到右摆放：左边透明蓝色滴管精华瓶，中间乳白矮圆面霜罐，右边高挑浅绿按压乳液瓶。中间产品略靠前，投影分别落在台面。下半部三个整齐价格和功效信息栏，对应三个产品。顶部主标题和横向副标题；细线与圆角小色块作为平面设计背景，产品本身没有商标字。",
+    "copy": [
+      "早晚养护三重奏",
+      "按肤况搭配你的日常",
+      "01 精华",
+      "02 面霜",
+      "03 乳液",
+      "补水透亮",
+      "锁水修护",
+      "轻盈保湿",
+      "¥159 / 30mL",
+      "¥199 / 50g",
+      "¥129 / 120mL"
+    ],
+    "width": 1536,
+    "height": 2048,
+    "seed": 202609270043,
+    "recognitionContext": "原稿中错字和乱码按 OCR 原样归属文字层，不擅自改成预期文案。产品表面标识属于产品自身。实体与独立光效如超过六层，明确报告未覆盖内容，禁止将不同实体混成同一层。",
+    "vision": "k3（MiniMax-M3 独立对照）",
+    "generation": "本地 Qwen Image 2.1",
+    "completion": "本地 Qwen Image 2.1",
+    "segmentation": "SAM 2.1 CPU + GrabCut",
+    "layers": [
+      {
+        "id": "product_serum",
+        "name": "精华瓶",
+        "role": "subject",
+        "zIndex": 5,
+        "file": "layer-0.png",
+        "completion": "complete-0.png",
+        "adopted": false
+      },
+      {
+        "id": "product_cream",
+        "name": "面霜罐",
+        "role": "subject",
+        "zIndex": 4,
+        "file": "layer-1.png",
+        "adopted": false
+      },
+      {
+        "id": "product_lotion",
+        "name": "乳液瓶",
+        "role": "subject",
+        "zIndex": 3,
+        "file": "layer-2.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-1",
+        "name": "原文字 · 早晚养护三重奏",
+        "role": "text",
+        "zIndex": 7,
+        "file": "layer-3.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-2",
+        "name": "原文字 · 早晚养护三重奏",
+        "role": "text",
+        "zIndex": 7,
+        "file": "layer-4.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-3",
+        "name": "原文字 · 按肤况搭配你的日常",
+        "role": "text",
+        "zIndex": 7,
+        "file": "layer-5.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-4",
+        "name": "原文字 · 精华",
+        "role": "text",
+        "zIndex": 7,
+        "file": "layer-6.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-5",
+        "name": "原文字 · 面霜",
+        "role": "text",
+        "zIndex": 7,
+        "file": "layer-7.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-6",
+        "name": "原文字 · 乳液",
+        "role": "text",
+        "zIndex": 7,
+        "file": "layer-8.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-7",
+        "name": "原文字 · 03",
+        "role": "text",
+        "zIndex": 7,
+        "file": "layer-9.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-8",
+        "name": "原文字 · 01",
+        "role": "text",
+        "zIndex": 7,
+        "file": "layer-10.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-9",
+        "name": "原文字 · 02",
+        "role": "text",
+        "zIndex": 7,
+        "file": "layer-11.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-10",
+        "name": "原文字 · 补水透亮",
+        "role": "text",
+        "zIndex": 7,
+        "file": "layer-12.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-11",
+        "name": "原文字 · 轻盈保湿",
+        "role": "text",
+        "zIndex": 7,
+        "file": "layer-13.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-12",
+        "name": "原文字 · 锁水修护",
+        "role": "text",
+        "zIndex": 7,
+        "file": "layer-14.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-13",
+        "name": "原文字 · 言",
+        "role": "text",
+        "zIndex": 7,
+        "file": "layer-15.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-14",
+        "name": "原文字 · 我氏",
+        "role": "text",
+        "zIndex": 7,
+        "file": "layer-16.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-15",
+        "name": "原文字 · 糍椎湿/膩大",
+        "role": "text",
+        "zIndex": 7,
+        "file": "layer-17.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-16",
+        "name": "原文字 · 团拿庆/可差大",
+        "role": "text",
+        "zIndex": 7,
+        "file": "layer-18.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-17",
+        "name": "原文字 · ￥199 / 50g",
+        "role": "text",
+        "zIndex": 7,
+        "file": "layer-19.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-18",
+        "name": "原文字 · ￥129 / 120mL",
+        "role": "text",
+        "zIndex": 7,
+        "file": "layer-20.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-19",
+        "name": "原文字 · ￥159/30mL",
+        "role": "text",
+        "zIndex": 7,
+        "file": "layer-21.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-20",
+        "name": "原文字 · 凭赢健 斗捶垒",
+        "role": "text",
+        "zIndex": 7,
+        "file": "layer-22.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-21",
+        "name": "原文字 · 凭赢健/斗捶兰",
+        "role": "text",
+        "zIndex": 7,
+        "file": "layer-23.png",
+        "adopted": false
+      },
+      {
+        "id": "effect_shadows",
+        "name": "产品投影",
+        "role": "decoration",
+        "zIndex": 2,
+        "effect": "shadow",
+        "productId": "product_serum",
+        "file": "layer-24.png",
+        "adopted": false
+      },
+      {
+        "id": "background",
+        "name": "背景",
+        "role": "background",
+        "zIndex": 0,
+        "file": "layer-25.png",
+        "adopted": false
+      }
+    ],
+    "textLayers": 15,
+    "psdReopened": true,
+    "visualPass": false,
+    "notes": [
+      "仅明确读清的文字生成原生字；乱码保留像素并列为未通过",
+      "效果为估计，透明材质为候选，不代表自动质量达标"
+    ],
+    "audit": [
+      "三个产品实体的独立轮廓相对最好；人工把瓶身商标文字留在产品上",
+      "原稿出现重复主标题和多行乱码；底图还有未识别小字",
+      "三个产品投影被归为一层且只关联第一个瓶子，不能独立移动；透明瓶仍偏实底",
+      "Qwen 精华瓶候选去掉了右侧小块残影，但透明材质和原始细节仍需复核"
+    ],
+    "commercialReady": false,
+    "manualReview": "OCR 去重与明确文案复核；未人工描边美化自动分割",
+    "testOutcome": "完整成稿未通过",
+    "completionAutoAdopted": false,
+    "receipts": [
+      {
+        "stage": "43",
+        "status": "success",
+        "seconds": 32.83,
+        "promptId": "f3ce741a-a862-4289-abe1-7b1a5cc152f8",
+        "files": [
+          {
+            "file": "source.png",
+            "width": 1536,
+            "height": 2048,
+            "mode": "RGBA",
+            "alpha": [
+              244,
+              255
+            ],
+            "sha256": "58d5c28f5288cd6917d002def8a25b5bc1672b6297008fb97868afa83be80067"
+          }
+        ]
+      },
+      {
+        "stage": "background",
+        "status": "success",
+        "seconds": 54.01,
+        "promptId": "96bead8a-cc3f-4903-af26-315cbb499c48",
+        "files": [
+          {
+            "file": "source.png",
+            "width": 1536,
+            "height": 2048,
+            "mode": "RGBA",
+            "alpha": [
+              250,
+              255
+            ],
+            "sha256": "e4d38de9a892e4913fac7247e6b9c07fa7e6d0469b1363463becb73f77130059"
+          }
+        ]
+      },
+      {
+        "stage": "complete-product_serum",
+        "status": "success",
+        "seconds": 8.02,
+        "promptId": "87980ac4-3d8b-4df7-95d5-40c1dcb16b34",
+        "files": [
+          {
+            "file": "source.png",
+            "width": 416,
+            "height": 928,
+            "mode": "RGBA",
+            "alpha": [
+              0,
+              255
+            ],
+            "sha256": "b74887ddc1d01467cec10e0f17833cac55319b07a2ad066decd89250b3e2b834"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "44",
+    "name": "三照片重叠拼贴 · 山海旅行",
+    "scene": "横版旅行杂志宣传海报，米白纸张背景，三张独立矩形照片卡片带白边：左侧最大照片为青绿色山谷瀑布；中间照片为海边灯塔，轻微顺时针旋转并遮挡左照片右边；右侧照片为森林木屋，轻微逆时针旋转并遮挡中间照片下角。照片内各自是完整场景，不要把三个场景画成同一全景。卡片之间有轻微纸张投影。上方大标题，下方三列行程介绍与价格，每张照片的内容可以整体替换，文字都在卡片外。",
+    "copy": [
+      "把周末交给山海",
+      "三条路线 · 随心出发",
+      "01 山谷漫步",
+      "02 灯塔日落",
+      "03 森林小住",
+      "两天一夜 ¥699起",
+      "含交通与住宿",
+      "每周五出发"
+    ],
+    "width": 2048,
+    "height": 1536,
+    "seed": 202609270044,
+    "recognitionContext": "原稿中错字和乱码按 OCR 原样归属文字层，不擅自改成预期文案。产品表面标识属于产品自身。实体与独立光效如超过六层，明确报告未覆盖内容，禁止将不同实体混成同一层。照片卡片（连同白边）是一个完整编辑单元，每张照片分别作为 subject，照片内部的人、山水、建筑或釉面不拆开；在卡片四角内和中心给出正标记，外部给出负标记。",
+    "vision": "k3（MiniMax-M3 独立对照）",
+    "generation": "本地 Qwen Image 2.1",
+    "completion": "本地 Qwen Image 2.1",
+    "segmentation": "SAM 2.1 CPU + GrabCut",
+    "layers": [
+      {
+        "id": "photo_card_01",
+        "name": "山谷漫步照片卡",
+        "role": "subject",
+        "zIndex": 7,
+        "file": "layer-0.png",
+        "completion": "complete-0.png",
+        "adopted": false
+      },
+      {
+        "id": "photo_card_02",
+        "name": "灯塔日落照片卡",
+        "role": "subject",
+        "zIndex": 6,
+        "file": "layer-1.png",
+        "adopted": false
+      },
+      {
+        "id": "photo_card_03",
+        "name": "森林小住照片卡",
+        "role": "subject",
+        "zIndex": 5,
+        "file": "layer-2.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-1",
+        "name": "原文字 · 把周末交给山海",
+        "role": "text",
+        "zIndex": 9,
+        "file": "layer-3.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-2",
+        "name": "原文字 · 三条路线·随心出发",
+        "role": "text",
+        "zIndex": 9,
+        "file": "layer-4.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-3",
+        "name": "原文字 · 02灯塔日落",
+        "role": "text",
+        "zIndex": 9,
+        "file": "layer-5.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-4",
+        "name": "原文字 · 03 森林小住",
+        "role": "text",
+        "zIndex": 9,
+        "file": "layer-6.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-5",
+        "name": "原文字 · 01",
+        "role": "text",
+        "zIndex": 9,
+        "file": "layer-7.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-6",
+        "name": "原文字 · 山谷漫步",
+        "role": "text",
+        "zIndex": 9,
+        "file": "layer-8.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-7",
+        "name": "原文字 · 月胃蒸息，来出去商两艳测，",
+        "role": "text",
+        "zIndex": 9,
+        "file": "layer-9.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-8",
+        "name": "原文字 · 三蛊曼缩鱼至生艺满浓大：熏亚伏。",
+        "role": "text",
+        "zIndex": 9,
+        "file": "layer-10.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-9",
+        "name": "原文字 · 展心线的自与交果，离天革，",
+        "role": "text",
+        "zIndex": 9,
+        "file": "layer-11.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-10",
+        "name": "原文字 · 两南半片径：",
+        "role": "text",
+        "zIndex": 9,
+        "file": "layer-12.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-11",
+        "name": "原文字 · 不掌能：层念拉疗者宿统，",
+        "role": "text",
+        "zIndex": 9,
+        "file": "layer-13.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-12",
+        "name": "原文字 · 柱窿锯，使狗升人王黑损沿息，",
+        "role": "text",
+        "zIndex": 9,
+        "file": "layer-14.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-13",
+        "name": "原文字 · 夫弱露底的统建一美。",
+        "role": "text",
+        "zIndex": 9,
+        "file": "layer-15.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-14",
+        "name": "原文字 · 广预进一赢斑素拥他缆闹。",
+        "role": "text",
+        "zIndex": 9,
+        "file": "layer-16.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-15",
+        "name": "原文字 · 两天一夜￥699起",
+        "role": "text",
+        "zIndex": 9,
+        "file": "layer-17.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-16",
+        "name": "原文字 · 每周五出发",
+        "role": "text",
+        "zIndex": 9,
+        "file": "layer-18.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-17",
+        "name": "原文字 · 含交通与住宿",
+        "role": "text",
+        "zIndex": 9,
+        "file": "layer-19.png",
+        "adopted": false
+      },
+      {
+        "id": "background",
+        "name": "背景层",
+        "role": "background",
+        "zIndex": 0,
+        "file": "layer-20.png",
+        "adopted": false
+      }
+    ],
+    "textLayers": 9,
+    "psdReopened": true,
+    "visualPass": false,
+    "notes": [
+      "仅明确读清的文字生成原生字；乱码保留像素并列为未通过",
+      "效果为估计，透明材质为候选，不代表自动质量达标"
+    ],
+    "audit": [
+      "模型理解了三张照片卡片作为三个整体，而非把山水、灯塔、木屋拆为物件",
+      "MiniMax 首次返回无效 JSON，仅 Kimi 规划可用；保留失败记录",
+      "照片卡片白边切割不完整、重叠处形成缺口；背景被补成了台面，原设计色块丢失",
+      "Qwen 卡片候选仍保留右上遮挡缺口，未完成完整矩形补齐"
+    ],
+    "commercialReady": false,
+    "manualReview": "OCR 去重与明确文案复核；未人工描边美化自动分割",
+    "testOutcome": "完整成稿未通过",
+    "completionAutoAdopted": false,
+    "receipts": [
+      {
+        "stage": "44",
+        "status": "success",
+        "seconds": 32.15,
+        "promptId": "d3439275-addf-4d93-ace8-7710726f75a9",
+        "files": [
+          {
+            "file": "source.png",
+            "width": 2048,
+            "height": 1536,
+            "mode": "RGBA",
+            "alpha": [
+              244,
+              255
+            ],
+            "sha256": "f9b9fd6c4a353353e65a7795e1fecf26c89a0ae38446ee6b97dd39b68f2dc676"
+          }
+        ]
+      },
+      {
+        "stage": "background",
+        "status": "success",
+        "seconds": 53.88,
+        "promptId": "96389933-95a9-48b6-b5db-c2a409c48291",
+        "files": [
+          {
+            "file": "source.png",
+            "width": 2048,
+            "height": 1536,
+            "mode": "RGBA",
+            "alpha": [
+              252,
+              255
+            ],
+            "sha256": "d9aad3269a922d5e6fd500162231bdc1614146b33ec231508589d2af231c9759"
+          }
+        ]
+      },
+      {
+        "stage": "complete-photo_card_01",
+        "status": "success",
+        "seconds": 10.07,
+        "promptId": "9a5f7864-a77d-44b3-9515-023db3c417e8",
+        "files": [
+          {
+            "file": "source.png",
+            "width": 928,
+            "height": 1024,
+            "mode": "RGBA",
+            "alpha": [
+              0,
+              255
+            ],
+            "sha256": "e709fd807cbdba94741e6745bddbbb0504fba9b87eb8b2336bba6be9d69f208c"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "45",
+    "name": "图文混排 · 陶艺展览",
+    "scene": "竖版高端陶艺展览编辑海报，暖灰纸张底，黑色与铁锈红排字。左上是巨大中文标题与日期，右上短说明。中间左侧一张大矩形照片，内容是工作室中双手制作陶碗的特写；右侧一张小矩形照片，是陶瓷釉面纹理微距。两张照片不重叠，矩形图像整体可替换。底部右侧独立抠出的白色不规则陶瓷花瓶，瓶前投下柔和阴影，瓶口无花。左下为展览信息的密集多行文字，带编号、细线与大留白，像专业杂志跨页编辑而不是简单纯色底加字。",
+    "copy": [
+      "器物之间",
+      "当代陶艺特展",
+      "2026.10.18—11.08",
+      "以双手感受泥土的温度",
+      "看见日常器物的另一种可能",
+      "01 手作现场",
+      "02 材料实验",
+      "03 生活美学",
+      "开放时间 10:00—18:00",
+      "周一闭馆",
+      "城市艺术中心 · 二层",
+      "预约入场 / 免费"
+    ],
+    "width": 1536,
+    "height": 2048,
+    "seed": 202609270045,
+    "recognitionContext": "原稿中错字和乱码按 OCR 原样归属文字层，不擅自改成预期文案。产品表面标识属于产品自身。实体与独立光效如超过六层，明确报告未覆盖内容，禁止将不同实体混成同一层。照片卡片（连同白边）是一个完整编辑单元，每张照片分别作为 subject，照片内部的人、山水、建筑或釉面不拆开；在卡片四角内和中心给出正标记，外部给出负标记。",
+    "vision": "k3（MiniMax-M3 独立对照）",
+    "generation": "本地 Qwen Image 2.1",
+    "completion": "本地 Qwen Image 2.1",
+    "segmentation": "SAM 2.1 CPU + GrabCut",
+    "layers": [
+      {
+        "id": "photo_hands_pottery",
+        "name": "陶艺手部照片",
+        "role": "subject",
+        "zIndex": 4,
+        "file": "layer-0.png",
+        "adopted": false
+      },
+      {
+        "id": "photo_glaze_texture",
+        "name": "釉色纹理照片",
+        "role": "subject",
+        "zIndex": 3,
+        "file": "layer-1.png",
+        "adopted": false
+      },
+      {
+        "id": "vase_ceramic",
+        "name": "陶瓷花瓶",
+        "role": "subject",
+        "zIndex": 2,
+        "file": "layer-2.png",
+        "completion": "complete-2.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-1",
+        "name": "原文字 · 器物之间",
+        "role": "text",
+        "zIndex": 6,
+        "file": "layer-3.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-2",
+        "name": "原文字 · 鸟界贵康有页这厦概谷模个真卅有",
+        "role": "text",
+        "zIndex": 6,
+        "file": "layer-4.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-3",
+        "name": "原文字 · 之微器余，色彻装的餐依气送斑的费肉",
+        "role": "text",
+        "zIndex": 6,
+        "file": "layer-5.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-4",
+        "name": "原文字 · 当代陶艺特展",
+        "role": "text",
+        "zIndex": 6,
+        "file": "layer-6.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-5",
+        "name": "原文字 · 看，地妹心巨忌地、周结篮演。",
+        "role": "text",
+        "zIndex": 6,
+        "file": "layer-7.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-6",
+        "name": "原文字 · 以双手感受泥土的温度",
+        "role": "text",
+        "zIndex": 6,
+        "file": "layer-8.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-7",
+        "name": "原文字 · 2026.10.18—11.08",
+        "role": "text",
+        "zIndex": 6,
+        "file": "layer-9.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-8",
+        "name": "原文字 · 看见日常器物的另一种可能",
+        "role": "text",
+        "zIndex": 6,
+        "file": "layer-10.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-9",
+        "name": "原文字 · 手作现场",
+        "role": "text",
+        "zIndex": 6,
+        "file": "layer-11.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-10",
+        "name": "原文字 · 02材料实验精士展一物、",
+        "role": "text",
+        "zIndex": 6,
+        "file": "layer-12.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-11",
+        "name": "原文字 · 宾顶、理。",
+        "role": "text",
+        "zIndex": 6,
+        "file": "layer-13.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-12",
+        "name": "原文字 · V",
+        "role": "text",
+        "zIndex": 6,
+        "file": "layer-14.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-13",
+        "name": "原文字 · 手闹，前撒主指爱响，",
+        "role": "text",
+        "zIndex": 6,
+        "file": "layer-15.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-14",
+        "name": "原文字 · 大物陶，三脑广团展游分。",
+        "role": "text",
+        "zIndex": 6,
+        "file": "layer-16.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-15",
+        "name": "原文字 · 凸剧可简最我的，生计另商的。",
+        "role": "text",
+        "zIndex": 6,
+        "file": "layer-17.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-16",
+        "name": "原文字 · 01一手将前開便，腿上腦手让的自，",
+        "role": "text",
+        "zIndex": 6,
+        "file": "layer-18.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-17",
+        "name": "原文字 · 否止属入场/标作负的谢勃的。",
+        "role": "text",
+        "zIndex": 6,
+        "file": "layer-19.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-18",
+        "name": "原文字 · 02直国物的远开生，，",
+        "role": "text",
+        "zIndex": 6,
+        "file": "layer-20.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-19",
+        "name": "原文字 · 上、海入出语灵针·层+蚀，婆均头拘韵。",
+        "role": "text",
+        "zIndex": 6,
+        "file": "layer-21.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-20",
+        "name": "原文字 · 急，看更盛口·一种等手亚施。",
+        "role": "text",
+        "zIndex": 6,
+        "file": "layer-22.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-21",
+        "name": "原文字 · 03—贵物磁励土雨毛作的构、物手储果酱，",
+        "role": "text",
+        "zIndex": 6,
+        "file": "layer-23.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-22",
+        "name": "原文字 · 十刻责详卒二种可能。",
+        "role": "text",
+        "zIndex": 6,
+        "file": "layer-24.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-23",
+        "name": "原文字 · 03—生活美学",
+        "role": "text",
+        "zIndex": 6,
+        "file": "layer-25.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-24",
+        "name": "原文字 · 开放时间10:00-18:00",
+        "role": "text",
+        "zIndex": 6,
+        "file": "layer-26.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-25",
+        "name": "原文字 · 周一闭馆",
+        "role": "text",
+        "zIndex": 6,
+        "file": "layer-27.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-26",
+        "name": "原文字 · 城市艺术中心·二层",
+        "role": "text",
+        "zIndex": 6,
+        "file": "layer-28.png",
+        "adopted": false
+      },
+      {
+        "id": "original-text-27",
+        "name": "原文字 · 预约入场／免费",
+        "role": "text",
+        "zIndex": 6,
+        "file": "layer-29.png",
+        "adopted": false
+      },
+      {
+        "id": "background",
+        "name": "背景",
+        "role": "background",
+        "zIndex": 0,
+        "file": "layer-30.png",
+        "adopted": false
+      }
+    ],
+    "textLayers": 11,
+    "psdReopened": true,
+    "visualPass": false,
+    "notes": [
+      "仅明确读清的文字生成原生字；乱码保留像素并列为未通过",
+      "效果为估计，透明材质为候选，不代表自动质量达标"
+    ],
+    "audit": [
+      "模型识别出两张完整照片和一个独立花瓶；明确读清的标题与信息已另做原生字层",
+      "原稿密集说明文字大多为乱码；自动蒙版漏掉大照片右下角，花瓶夹带白底",
+      "花瓶投影未单列，背景补齐改变了原纸张版式并留有文字",
+      "Qwen 花瓶候选去掉白底，但尺寸和外形略变；不自动采用"
+    ],
+    "commercialReady": false,
+    "manualReview": "OCR 去重与明确文案复核；未人工描边美化自动分割",
+    "testOutcome": "完整成稿未通过",
+    "completionAutoAdopted": false,
+    "receipts": [
+      {
+        "stage": "45",
+        "status": "success",
+        "seconds": 32.63,
+        "promptId": "4a9513ff-6565-4364-a931-1fb7847fbc98",
+        "files": [
+          {
+            "file": "source.png",
+            "width": 1536,
+            "height": 2048,
+            "mode": "RGBA",
+            "alpha": [
+              241,
+              255
+            ],
+            "sha256": "5cca7af7bcb60410ac70eebd901494a4caa1f132b73321febf83ad074b28bc4d"
+          }
+        ]
+      },
+      {
+        "stage": "background",
+        "status": "success",
+        "seconds": 55.45,
+        "promptId": "09e383f1-c9a5-4b1b-8142-6d085d956b50",
+        "files": [
+          {
+            "file": "source.png",
+            "width": 1536,
+            "height": 2048,
+            "mode": "RGBA",
+            "alpha": [
+              252,
+              255
+            ],
+            "sha256": "7fc760d45f282c3cb6405ce077ef3f1a1123c9f2c8cad3736a15416034eaa0c8"
+          }
+        ]
+      },
+      {
+        "stage": "complete-vase_ceramic",
+        "status": "success",
+        "seconds": 8.06,
+        "promptId": "1e97bf08-f8be-4084-89de-f1c9cb0438cd",
+        "files": [
+          {
+            "file": "source.png",
+            "width": 608,
+            "height": 736,
+            "mode": "RGBA",
+            "alpha": [
+              0,
+              255
+            ],
+            "sha256": "5efa5d6e81374f67479689d22fded40b6d16aa8c40c1ee18f6b0f498e9ddca90"
+          }
+        ]
+      }
+    ]
+  }
+]

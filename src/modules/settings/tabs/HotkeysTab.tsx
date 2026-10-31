@@ -35,6 +35,7 @@ function comboLabel(combo: string): string {
 
 /** 快捷键分组（设置页两列排布用；未列入的动作会自动归到「其他」） */
 const HOTKEY_GROUPS: { title: string; actions: HotkeyAction[] }[] = [
+  { title: "矢量重建预览", actions: ["vectorStageSelect", "vectorStageHand", "vectorStageMove"] },
   {
     title: "画布操作",
     actions: ["moveTool", "group", "ignore", "align", "duplicate", "delete", "undo", "redo", "popLock"],
@@ -62,6 +63,7 @@ const HOTKEY_GROUPS: { title: string; actions: HotkeyAction[] }[] = [
       "addAudioGen",
       "addComfy",
       "addRelight",
+      "addSceneComposite",
       "addMultiAngle",
       "addCharCard",
       "addEcomImage",

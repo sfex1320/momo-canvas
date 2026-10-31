@@ -22,6 +22,37 @@ export type IdentitySignals = {
   structureFingerprint?: string;
 };
 
+/**
+ * 把源文件绝对路径映射为 ComfyUI userdata 工作流库相对路径（workflows/…）的候选：
+ *  - 标准 ComfyUI 布局 `…/user/<用户名>/workflows/<库内路径>`（离文件最近的优先，兼容库内再嵌 workflows 目录）
+ *  - 来源根目录本身即 workflows 库 / user 目录（relativePath 直接补 `workflows/` 前缀或原样使用）
+ * 候选只是结构性推断，必须再经 ComfyUI HTTP `/userdata/<整体编码路径>` 验证存在且内容与源文件
+ * 一致才可当库文件使用——绝不把任意同名文件当库文件；嵌套目录与中文路径原样保留。
+ */
+export function userdataWorkflowRelCandidates(absPath: string, relPath: string): string[] {
+  const clean = (segs: string[]) => segs.length > 0 && segs.every((s) => s && s !== "." && s !== "..");
+  const out: string[] = [];
+  const segs = absPath.replace(/\\/g, "/").split("/").filter((s) => s.length > 0);
+  for (let i = segs.length - 2; i >= 2; i--) {
+    if (segs[i].toLowerCase() === "workflows" && segs[i - 2].toLowerCase() === "user") {
+      const rel = segs.slice(i + 1);
+      if (clean(rel)) out.push(`workflows/${rel.join("/")}`);
+    }
+  }
+  const rel = relPath.replace(/\\/g, "/").replace(/^\/+/, "");
+  const relSegs = rel.split("/");
+  if (clean(relSegs) && !/^[a-z]:$/i.test(relSegs[0])) {
+    out.push(rel.toLowerCase().startsWith("workflows/") ? rel : `workflows/${rel}`);
+  }
+  const seen = new Set<string>();
+  return out.filter((p) => {
+    const k = p.toLowerCase(); // Windows 大小写不敏感，去重用
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+}
+
 export type GoneRecord = IdentitySignals & { workflowId: string };
 
 export type NewFileRecord = IdentitySignals & { rel: string };

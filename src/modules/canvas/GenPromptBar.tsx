@@ -9,7 +9,7 @@ import { useBoard } from "../../core/stores/boardStore";
 import { collectUpstream, collectUpstreamParts, runFlow } from "../../core/runner";
 import { Thumb } from "../../ui/Thumb";
 import { PromptAiTools } from "../../ui/PromptAiTools";
-import { usePromptHist } from "../../core/stores/promptHistStore";
+import { PROMPT_HISTORY_LIMIT, usePromptHist } from "../../core/stores/promptHistStore";
 import { AtTextArea, useOwnUpstreamImageRefs, type AtTextAreaHandle } from "../../ui/AtTextArea";
 import { IcClose, IcHistory, IcLoading, IcSend, IcTrash } from "../../ui/icons";
 
@@ -115,7 +115,7 @@ export function GenPromptBar({
                     setUpOpen(false);
                   }}
                 >
-                  <IcHistory size={15} /> 历史
+                  <IcHistory size={15} /> 提示词历史
                 </button>
               ) : null}
             </div>
@@ -123,7 +123,7 @@ export function GenPromptBar({
           <div className="gd-toolbar nodrag">
             {toolbar}
             <span className="gd-toolbar-sp" />
-            {trailing}
+            <div className="gd-run-actions">{trailing}
             <button
               className="gd-send"
               disabled={!!running}
@@ -132,7 +132,7 @@ export function GenPromptBar({
               onClick={() => void runFlow(nodeId)}
             >
               {running ? <IcLoading size={17} /> : <IcSend size={17} />}
-            </button>
+            </button></div>
           </div>
         </div>
       </div>
@@ -152,12 +152,12 @@ function HistPanel({ onPick, onClose }: { onPick: (t: string) => void; onClose: 
   const list = items
     .filter((i) => !kw || i.text.toLowerCase().includes(kw.toLowerCase()))
     .sort((a, b) => Number(b.pin) - Number(a.pin) || b.ts - a.ts)
-    .slice(0, 80);
+    .slice(0, PROMPT_HISTORY_LIMIT);
   return (
     <div className="gd-side-panel glass nodrag nowheel">
       <div className="gd-up-head">
         <b>
-          <IcHistory size={14} /> 提示词历史
+          <IcHistory size={14} /> 提示词历史 · 最近 {PROMPT_HISTORY_LIMIT} 条
         </b>
         <button className="icon-btn" title="关闭" aria-label="关闭" onClick={onClose}>
           <IcClose size={14} />
@@ -182,8 +182,8 @@ function HistPanel({ onPick, onClose }: { onPick: (t: string) => void; onClose: 
               </span>
               <button
                 className={`star ${i.pin ? "on" : ""}`}
-                title={i.pin ? "取消收藏" : "收藏置顶（不被清理）"}
-                aria-label={i.pin ? "取消收藏" : "收藏置顶（不被清理）"}
+                title={i.pin ? "取消收藏" : "在最近十条中收藏置顶"}
+                aria-label={i.pin ? "取消收藏" : "在最近十条中收藏置顶"}
                 onClick={() => usePromptHist.getState().togglePin(i.id)}
               >
                 ★

@@ -1,3 +1,4 @@
+import { NumberInput } from "../../../ui/NumberInput";
 /**
  * 分镜节点 — 故事/剧本 → 完善 → 按风格与定调拆分镜（带时间轴）
  *  每个分镜右侧有独立文本输出口（只输出该镜提示词），可逐镜连生成节点；
@@ -101,7 +102,7 @@ export const StoryboardNode = memo(function StoryboardNode({ id, data, selected 
         </div>
         <div className="ctl-row nodrag">
           <span>分镜数</span>
-          <input
+          <NumberInput
             className="input"
             type="number"
             min={2}
@@ -111,7 +112,7 @@ export const StoryboardNode = memo(function StoryboardNode({ id, data, selected 
             onChange={(e) => upd(id, { count: Math.max(2, Math.min(24, Number(e.target.value) || 4)) })}
           />
           <span>每镜秒数</span>
-          <input
+          <NumberInput
             className="input"
             type="number"
             min={1}

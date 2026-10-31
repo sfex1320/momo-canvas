@@ -1,0 +1,79 @@
+{
+  "at": "2026-10-24T16:30:17.740Z",
+  "historyDomClick": true,
+  "historyScope": "board-candidate",
+  "normalMemoryExact": true,
+  "abnormalMemoryExact": true,
+  "normalStartupBackupExactlyCheckpointPrimary": true,
+  "abnormalStartupBackupExactlyCheckpointPrimary": true,
+  "afterKill16RawExact": true,
+  "userSceneExact": true,
+  "finalRestoredCurrentAndForeignIsolation": true,
+  "sourceBindings": [
+    {
+      "pid": 8284,
+      "modules": 19
+    },
+    {
+      "pid": 39240,
+      "modules": 19
+    },
+    {
+      "pid": 15696,
+      "modules": 19
+    },
+    {
+      "pid": 42104,
+      "modules": 19
+    }
+  ],
+  "sourceMismatches": [],
+  "fixedExeSHA256": "4818ddb5c9e9ead6cce235dda92649efee46b338a15ede6f81361509290eee1f",
+  "normal": {
+    "pid": 8284,
+    "actualProcessAbsent": true,
+    "actualCdpAbsent": true,
+    "reply": null,
+    "childExit": null
+  },
+  "abnormal": {
+    "pid": 39240,
+    "actualProcessAbsent": true,
+    "actualCdpAbsent": true,
+    "childExit": null
+  },
+  "lastCleanup": {
+    "ownViteStopSubmitted": true,
+    "pid": 9784,
+    "processAndPortAbsent": true
+  },
+  "initialServeCleanup": {
+    "ownViteStopSubmitted": true,
+    "pid": 24932,
+    "processAndPortAbsent": true
+  },
+  "finalPreservation": {
+    "liveOriginalBusinessSceneExact": true,
+    "originalPrimaryNonBoardBooksExact": true,
+    "boardSerializationAndBackupChanges": [
+      {
+        "name": "boards.json",
+        "before": "fd4ae67cde67a148fd7a498a7c55e1e0f0ecf663e1351fa72becc80bc893ef03",
+        "after": "3a424c640e6a0c18ac769330e49db6d2f5a90b882eba8aac55cd4fc7407d377a"
+      },
+      {
+        "name": "boards.backup.rolling.json",
+        "before": "fd4ae67cde67a148fd7a498a7c55e1e0f0ecf663e1351fa72becc80bc893ef03",
+        "after": "3a424c640e6a0c18ac769330e49db6d2f5a90b882eba8aac55cd4fc7407d377a"
+      },
+      {
+        "name": "boards.backup.startup.json",
+        "before": "487b00bed7b4c61f105c2a28f07e75d2793109c06c289ffdd59719c3e6a6f5ed",
+        "after": "afb8d43f4547b4902117381c170011882b3e14884aa09526ee10b67d63a8ebfa"
+      }
+    ],
+    "raw16BooksExact": false,
+    "rawRestorationPerformed": false
+  },
+  "newMomoCalls": 0
+}

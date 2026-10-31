@@ -1,0 +1,21 @@
+{
+  "tasks": 31,
+  "generatedPosters": 5,
+  "decompositions": 5,
+  "completionCandidates": 21,
+  "verifiedOriginalPngs": 52,
+  "modelTaskSeconds": 1827.7,
+  "sourceWorkflowUnchanged": true,
+  "sourceCopyDetected": 15,
+  "textLayerCopyDetected": 14,
+  "splitForeignText": 0,
+  "completionForeignText": 0,
+  "productionStructuralCheckPassed": 21,
+  "fullSetAccepted": 0,
+  "productMovementPassed": 5,
+  "galleryLinksVerified": 76,
+  "ownedTasksPending": 0,
+  "queueRunning": 0,
+  "queuePending": 0,
+  "note": "归属联动、尺寸/透明度、OCR与文件成功均不等于语义分离合格；质量结论逐张目视记录"
+}

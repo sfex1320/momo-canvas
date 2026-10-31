@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { createHash } from 'node:crypto';
+const root = process.cwd();
+const out = path.join(root, 'work/agent-runs/20261027-vector-closeout/reference-redraw/media-fix');
+const req = createRequire(path.join(root, 'package.json'));
+const { build } = createRequire(req.resolve('vite/package.json'))('esbuild');
+const runtime = createRequire('C:/Users/96311/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/placeholder.js');
+const sharp = runtime('sharp');
+const built = await build({stdin:{contents:"export * from './src/core/vectorRebuild/draft'; export * from './src/core/vectorRebuild/reference'; export * from './src/core/vectorRebuild/referenceRedraw'; export * from './src/core/vectorRebuild/media';", resolveDir:root},bundle:true,platform:'node',format:'esm',write:false,plugins:[{name:'isolated-local-files',setup(b){b.onResolve({filter:/services[\/]assetFiles$/},()=>({path:'files',namespace:'review'}));b.onLoad({filter:/.*/,namespace:'review'},()=>({contents:'export const localAssetPath=s=>s; export const fetchBytes=async s=>({bytes:globalThis.__reviewFiles[s],mime:"image/png"});',loader:'js'}));}}]});
+const api = await import('data:text/javascript;base64,'+Buffer.from(built.outputFiles[0].text).toString('base64'));
+const hash = bytes => createHash('sha256').update(bytes).digest('hex');
+const pixels = Buffer.alloc(1024*1024*3);
+let state = 1234567;
+for (let i=0;i<pixels.length;i++) {state=(Math.imul(state,1664525)+1013904223)>>>0; pixels[i]=state>>>24;}
+const referenceBytes = new Uint8Array(await sharp(pixels,{raw:{width:1024,height:1024,channels:3}}).png().toBuffer());
+const sourceBytes = new Uint8Array(await sharp({create:{width:512,height:512,channels:3,background:'#ffffff'}}).png().toBuffer());
+globalThis.__reviewFiles={'G:/review-source.png':sourceBytes,'G:/review-reference.png':referenceBytes};
+const source={src:'G:/review-source.png',hash:hash(sourceBytes),width:512,height:512,revision:0};
+const reference={schemaVersion:1,id:'r',src:'G:/review-reference.png',hash:hash(referenceBytes),width:1024,height:1024,source:{hash:source.hash,width:512,height:512,revision:0},requestedScale:2,coordinateConvention:'pixel-corner',sourceToReference:[2,0,0,0,2,0,0,0,1],referenceToSource:[.5,0,0,0,.5,0,0,0,1],alpha:'resampled',models:{...api.VECTOR_REFERENCE_MODELS,verification:'path-present-only'},config:api.vectorReferenceConfig(source),dejpeg:{requested:true,observedSuccess:false}};
+const draft=api.createVectorRebuildDraft({nodeId:'n',boardId:'b',probe:source});
+const plan={schemaVersion:1,source:{hash:source.hash,width:512,height:512,revision:0},reference:{hash:reference.hash,width:1024,height:1024},referenceToSource:[.5,0,0,.5,0,0],maxResidualPx:.5,objects:[{id:'rect',geometry:{kind:'rectangle',x:0,y:0,width:10,height:10},front:[{model:[0,0],reference:[4,4]},{model:[10,0],reference:[24,4]},{model:[0,10],reference:[4,24]}],planar:true,joins:[],style:{fill:'none',stroke:'#1557cc',strokeWidth:1,opacity:1},occluders:[]}]};
+const result=await api.buildReferenceRedraw(plan,source,reference);
+const candidate={id:'c',engine:'reference-calibrated',operation:'trace',engineVersion:'momo-affine-bezier-v1',svg:result.svg,preview:source.src,previewHash:source.hash,width:512,height:512,elapsedMs:0,objects:result.objects,objectsTruncated:false,quality:result.quality,referenceRedraw:{calibration:result.calibration,reference,reports:result.reports}};
+draft.reference=reference; draft.candidates=[candidate]; draft.selectedCandidateId='c';
+const before=api.asVectorRebuildDraft(draft);
+const packed=await api.inlineVectorMedia({vectorRebuild:draft,vectorRebuildHistory:[structuredClone(draft)]});
+const after=api.asVectorRebuildDraft(packed.vectorRebuild);
+const findings={referencePngBytes:referenceBytes.length,receiptCharsBefore:JSON.stringify(candidate.referenceRedraw).length,receiptCharsAfter:JSON.stringify(packed.vectorRebuild.candidates[0].referenceRedraw).length,normalizesBefore:!!before,packSucceeded:true,normalizesAfter:!!after,historyNormalizesAfter:!!api.asVectorRebuildDraft(packed.vectorRebuildHistory[0]),scope:'pure Node; real buildReferenceRedraw/asVectorRebuildDraft/inlineVectorMedia; isolated local-file reader; no app/network/GUI'};
+await fs.writeFile(path.join(out,'media-roundtrip-result.json'),JSON.stringify(findings,null,2));
+console.log(JSON.stringify(findings,null,2));
+
+assert.ok(findings.receiptCharsAfter > 2_000_000); assert.equal(findings.normalizesAfter,true,"合法内联参考不能占用校准几何预算"); assert.equal(findings.historyNormalizesAfter,true,"历史候选内联参考必须能回开");
+const oversized=structuredClone(draft); oversized.candidates[0].referenceRedraw.reports[0].extra="x".repeat(2_000_001); assert.equal(api.asVectorRebuildDraft(oversized),undefined,"校准与报告2M预算保持不变");
+globalThis.__reviewFiles[reference.src]=sourceBytes; await assert.rejects(api.inlineVectorMedia({vectorRebuild:draft}),/哈希|内容/,"参考字节哈希门保持有效"); console.log("PASS large embedded reference roundtrip, geometry budget and media hash");

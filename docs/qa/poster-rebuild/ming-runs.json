@@ -1,0 +1,3454 @@
+[
+  {
+    "promptId": "6361c0b6-c101-481a-aa5c-ea1b8e0a516f",
+    "seconds": 116.60168390000763,
+    "history": {
+      "prompt": [
+        0,
+        "6361c0b6-c101-481a-aa5c-ea1b8e0a516f",
+        {
+          "1": {
+            "class_type": "UNETLoader",
+            "inputs": {
+              "unet_name": "ming_image_0.1_design_layer_int8_convrot.safetensors",
+              "weight_dtype": "default"
+            },
+            "_meta": {
+              "title": "Ming 图像模型 INT8"
+            }
+          },
+          "2": {
+            "class_type": "CLIPLoader",
+            "inputs": {
+              "clip_name": "ming_image_0.1_ling_mini_2.0_layer_int8_convrot.safetensors",
+              "type": "qwen_image",
+              "device": "default"
+            },
+            "_meta": {
+              "title": "Ming 专用文本/视觉编码器 INT8"
+            }
+          },
+          "3": {
+            "class_type": "VAELoader",
+            "inputs": {
+              "vae_name": "ming_image_vae_bf16.safetensors"
+            },
+            "_meta": {
+              "title": "Ming RGBA VAE"
+            }
+          },
+          "4": {
+            "class_type": "LoadImage",
+            "inputs": {
+              "image": "ming_card_example.png"
+            },
+            "_meta": {
+              "title": "选择要拆层的图片（附示例）"
+            }
+          },
+          "5": {
+            "class_type": "ResizeImageMaskNode",
+            "inputs": {
+              "input": [
+                "4",
+                0
+              ],
+              "resize_type": "scale total pixels",
+              "resize_type.megapixels": 1.0,
+              "scale_method": "lanczos"
+            },
+            "_meta": {
+              "title": "按比例缩放到约 1024² 像素"
+            }
+          },
+          "6": {
+            "class_type": "ResizeImageMaskNode",
+            "inputs": {
+              "input": [
+                "5",
+                0
+              ],
+              "resize_type": "scale to multiple",
+              "resize_type.multiple": 16,
+              "scale_method": "lanczos"
+            },
+            "_meta": {
+              "title": "尺寸对齐到 16 像素"
+            }
+          },
+          "7": {
+            "class_type": "GetImageSize",
+            "inputs": {
+              "image": [
+                "6",
+                0
+              ]
+            },
+            "_meta": {
+              "title": "读取工作尺寸"
+            }
+          },
+          "8": {
+            "class_type": "PrimitiveInt",
+            "inputs": {
+              "value": 6
+            },
+            "_meta": {
+              "title": "拆层数量 N（不含合成图）"
+            }
+          },
+          "9": {
+            "class_type": "ComfyMathExpression",
+            "inputs": {
+              "expression": "4*a+1",
+              "values.a": [
+                "8",
+                0
+              ]
+            },
+            "_meta": {
+              "title": "N 自动转换为 latent 长度"
+            }
+          },
+          "10": {
+            "class_type": "PrimitiveStringMultiline",
+            "inputs": {
+              "value": "Layer 1: Central text stack reading \"WORLD\", \"Card Making\", \"DAY\" in mixed gold and red fonts, plus \"7TH OCTOBER\" within a red outline box.\nLayer 2: Illustration at the top right showing hands crafting with paper, scissors, glue, and leaves.\nLayer 3: Illustrations at the bottom left and right corners featuring watercolor palettes, brushes, paint tubes, and splatters.\nLayer 4: Realistic red satin ribbon and bow tied vertically along the left side.\nLayer 5: Dark grey rounded rectangle serving as the main card surface, framed by a textured gold glitter border.\nLayer 6: Solid bright red background."
+            },
+            "_meta": {
+              "title": "各层内容（换图时按需改写）"
+            }
+          },
+          "11": {
+            "class_type": "StringFormat",
+            "inputs": {
+              "values.a": [
+                "8",
+                0
+              ],
+              "values.b": [
+                "10",
+                0
+              ],
+              "f_string": "Decompose this image into {a} layers.\nNumber of layers: {a}\n{b}"
+            },
+            "_meta": {
+              "title": "自动组合层数与分层要求"
+            }
+          },
+          "12": {
+            "class_type": "TextEncodeMingImageEdit",
+            "inputs": {
+              "clip": [
+                "2",
+                0
+              ],
+              "vae": [
+                "3",
+                0
+              ],
+              "prompt": [
+                "11",
+                0
+              ],
+              "images.image_1": [
+                "6",
+                0
+              ]
+            },
+            "_meta": {
+              "title": "按参考图和要求编码"
+            }
+          },
+          "13": {
+            "class_type": "ConditioningZeroOut",
+            "inputs": {
+              "conditioning": [
+                "12",
+                0
+              ]
+            },
+            "_meta": {
+              "title": "负向条件：特征归零"
+            }
+          },
+          "14": {
+            "class_type": "EmptyHunyuanLatentVideo",
+            "inputs": {
+              "width": [
+                "7",
+                0
+              ],
+              "height": [
+                "7",
+                1
+              ],
+              "length": [
+                "9",
+                1
+              ],
+              "batch_size": 1
+            },
+            "_meta": {
+              "title": "同时生成合成图和 N 个层"
+            }
+          },
+          "15": {
+            "class_type": "ModelSamplingFlux",
+            "inputs": {
+              "model": [
+                "1",
+                0
+              ],
+              "max_shift": 1.35,
+              "base_shift": 1.35,
+              "width": [
+                "7",
+                0
+              ],
+              "height": [
+                "7",
+                1
+              ]
+            },
+            "_meta": {
+              "title": "采样时间步"
+            }
+          },
+          "16": {
+            "class_type": "KSampler",
+            "inputs": {
+              "model": [
+                "15",
+                0
+              ],
+              "seed": 2026092600,
+              "steps": 12,
+              "cfg": 3.0,
+              "sampler_name": "euler",
+              "scheduler": "simple",
+              "positive": [
+                "12",
+                0
+              ],
+              "negative": [
+                "13",
+                0
+              ],
+              "latent_image": [
+                "14",
+                0
+              ],
+              "denoise": 1.0
+            },
+            "_meta": {
+              "title": "12步；标准 CFG 3 对应官方公式的 2"
+            }
+          },
+          "17": {
+            "class_type": "LatentCutToBatch",
+            "inputs": {
+              "samples": [
+                "16",
+                0
+              ],
+              "dim": "t",
+              "slice_size": 1
+            },
+            "_meta": {
+              "title": "各层独立解码，避免当成视频帧插值"
+            }
+          },
+          "18": {
+            "class_type": "VAEDecodeTiled",
+            "inputs": {
+              "samples": [
+                "17",
+                0
+              ],
+              "vae": [
+                "3",
+                0
+              ],
+              "tile_size": 512,
+              "overlap": 64,
+              "temporal_size": 8,
+              "temporal_overlap": 4
+            },
+            "_meta": {
+              "title": "解码 RGBA 图片层"
+            }
+          },
+          "19": {
+            "class_type": "ImageFromBatch",
+            "inputs": {
+              "image": [
+                "18",
+                0
+              ],
+              "batch_index": 0,
+              "length": 1
+            },
+            "_meta": {
+              "title": "第0张：模型合成图"
+            }
+          },
+          "20": {
+            "class_type": "ImageFromBatch",
+            "inputs": {
+              "image": [
+                "18",
+                0
+              ],
+              "batch_index": 1,
+              "length": [
+                "8",
+                0
+              ]
+            },
+            "_meta": {
+              "title": "第1张起：N个独立透明层"
+            }
+          },
+          "21": {
+            "class_type": "SaveImage",
+            "inputs": {
+              "images": [
+                "19",
+                0
+              ],
+              "filename_prefix": "MOMO_Poster_QA/composite-0"
+            },
+            "_meta": {
+              "title": "保存合成图"
+            }
+          },
+          "22": {
+            "class_type": "SaveImage",
+            "inputs": {
+              "images": [
+                "20",
+                0
+              ],
+              "filename_prefix": "MOMO_Poster_QA/run-0"
+            },
+            "_meta": {
+              "title": "保存各层 PNG（按生成顺序编号）"
+            }
+          }
+        },
+        {
+          "client_id": "momo-poster-qa-0",
+          "create_time": 1790353871301
+        },
+        [
+          "21",
+          "22"
+        ]
+      ],
+      "outputs": {
+        "21": {
+          "images": [
+            {
+              "filename": "composite-0_00001_.png",
+              "subfolder": "MOMO_Poster_QA",
+              "type": "output"
+            }
+          ]
+        },
+        "22": {
+          "images": [
+            {
+              "filename": "run-0_00001_.png",
+              "subfolder": "MOMO_Poster_QA",
+              "type": "output"
+            },
+            {
+              "filename": "run-0_00002_.png",
+              "subfolder": "MOMO_Poster_QA",
+              "type": "output"
+            },
+            {
+              "filename": "run-0_00003_.png",
+              "subfolder": "MOMO_Poster_QA",
+              "type": "output"
+            },
+            {
+              "filename": "run-0_00004_.png",
+              "subfolder": "MOMO_Poster_QA",
+              "type": "output"
+            },
+            {
+              "filename": "run-0_00005_.png",
+              "subfolder": "MOMO_Poster_QA",
+              "type": "output"
+            },
+            {
+              "filename": "run-0_00006_.png",
+              "subfolder": "MOMO_Poster_QA",
+              "type": "output"
+            }
+          ]
+        }
+      },
+      "status": {
+        "status_str": "success",
+        "completed": true,
+        "messages": [
+          [
+            "execution_start",
+            {
+              "prompt_id": "6361c0b6-c101-481a-aa5c-ea1b8e0a516f",
+              "timestamp": 1790353871303
+            }
+          ],
+          [
+            "execution_cached",
+            {
+              "nodes": [],
+              "prompt_id": "6361c0b6-c101-481a-aa5c-ea1b8e0a516f",
+              "timestamp": 1790353871335
+            }
+          ],
+          [
+            "execution_success",
+            {
+              "prompt_id": "6361c0b6-c101-481a-aa5c-ea1b8e0a516f",
+              "timestamp": 1790353986780
+            }
+          ]
+        ]
+      },
+      "meta": {
+        "21": {
+          "node_id": "21",
+          "display_node": "21",
+          "parent_node": null,
+          "real_node_id": "21"
+        },
+        "22": {
+          "node_id": "22",
+          "display_node": "22",
+          "parent_node": null,
+          "real_node_id": "22"
+        }
+      }
+    },
+    "run": 0
+  },
+  {
+    "promptId": "3aebacb8-bf82-444d-b1c2-bc2d6b1c37c6",
+    "seconds": 39.49031649999961,
+    "history": {
+      "prompt": [
+        1,
+        "3aebacb8-bf82-444d-b1c2-bc2d6b1c37c6",
+        {
+          "1": {
+            "class_type": "UNETLoader",
+            "inputs": {
+              "unet_name": "ming_image_0.1_design_layer_int8_convrot.safetensors",
+              "weight_dtype": "default"
+            },
+            "_meta": {
+              "title": "Ming 图像模型 INT8"
+            }
+          },
+          "2": {
+            "class_type": "CLIPLoader",
+            "inputs": {
+              "clip_name": "ming_image_0.1_ling_mini_2.0_layer_int8_convrot.safetensors",
+              "type": "qwen_image",
+              "device": "default"
+            },
+            "_meta": {
+              "title": "Ming 专用文本/视觉编码器 INT8"
+            }
+          },
+          "3": {
+            "class_type": "VAELoader",
+            "inputs": {
+              "vae_name": "ming_image_vae_bf16.safetensors"
+            },
+            "_meta": {
+              "title": "Ming RGBA VAE"
+            }
+          },
+          "4": {
+            "class_type": "LoadImage",
+            "inputs": {
+              "image": "momo_poster_fixture.png"
+            },
+            "_meta": {
+              "title": "选择要拆层的图片（附示例）"
+            }
+          },
+          "5": {
+            "class_type": "ResizeImageMaskNode",
+            "inputs": {
+              "input": [
+                "4",
+                0
+              ],
+              "resize_type": "scale total pixels",
+              "resize_type.megapixels": 1.0,
+              "scale_method": "lanczos"
+            },
+            "_meta": {
+              "title": "按比例缩放到约 1024² 像素"
+            }
+          },
+          "6": {
+            "class_type": "ResizeImageMaskNode",
+            "inputs": {
+              "input": [
+                "5",
+                0
+              ],
+              "resize_type": "scale to multiple",
+              "resize_type.multiple": 16,
+              "scale_method": "lanczos"
+            },
+            "_meta": {
+              "title": "尺寸对齐到 16 像素"
+            }
+          },
+          "7": {
+            "class_type": "GetImageSize",
+            "inputs": {
+              "image": [
+                "6",
+                0
+              ]
+            },
+            "_meta": {
+              "title": "读取工作尺寸"
+            }
+          },
+          "8": {
+            "class_type": "PrimitiveInt",
+            "inputs": {
+              "value": 2
+            },
+            "_meta": {
+              "title": "拆层数量 N（不含合成图）"
+            }
+          },
+          "9": {
+            "class_type": "ComfyMathExpression",
+            "inputs": {
+              "expression": "4*a+1",
+              "values.a": [
+                "8",
+                0
+              ]
+            },
+            "_meta": {
+              "title": "N 自动转换为 latent 长度"
+            }
+          },
+          "10": {
+            "class_type": "PrimitiveStringMultiline",
+            "inputs": {
+              "value": "1. All original typography on transparent background. Preserve Chinese lettering and numbers exactly.\n2. Complete pale blue-gray background, remove all lettering."
+            },
+            "_meta": {
+              "title": "各层内容（换图时按需改写）"
+            }
+          },
+          "11": {
+            "class_type": "StringFormat",
+            "inputs": {
+              "values.a": [
+                "8",
+                0
+              ],
+              "values.b": [
+                "10",
+                0
+              ],
+              "f_string": "Decompose this image into {a} layers.\nNumber of layers: {a}\n{b}"
+            },
+            "_meta": {
+              "title": "自动组合层数与分层要求"
+            }
+          },
+          "12": {
+            "class_type": "TextEncodeMingImageEdit",
+            "inputs": {
+              "clip": [
+                "2",
+                0
+              ],
+              "vae": [
+                "3",
+                0
+              ],
+              "prompt": [
+                "11",
+                0
+              ],
+              "images.image_1": [
+                "6",
+                0
+              ]
+            },
+            "_meta": {
+              "title": "按参考图和要求编码"
+            }
+          },
+          "13": {
+            "class_type": "ConditioningZeroOut",
+            "inputs": {
+              "conditioning": [
+                "12",
+                0
+              ]
+            },
+            "_meta": {
+              "title": "负向条件：特征归零"
+            }
+          },
+          "14": {
+            "class_type": "EmptyHunyuanLatentVideo",
+            "inputs": {
+              "width": [
+                "7",
+                0
+              ],
+              "height": [
+                "7",
+                1
+              ],
+              "length": [
+                "9",
+                1
+              ],
+              "batch_size": 1
+            },
+            "_meta": {
+              "title": "同时生成合成图和 N 个层"
+            }
+          },
+          "15": {
+            "class_type": "ModelSamplingFlux",
+            "inputs": {
+              "model": [
+                "1",
+                0
+              ],
+              "max_shift": 1.35,
+              "base_shift": 1.35,
+              "width": [
+                "7",
+                0
+              ],
+              "height": [
+                "7",
+                1
+              ]
+            },
+            "_meta": {
+              "title": "采样时间步"
+            }
+          },
+          "16": {
+            "class_type": "KSampler",
+            "inputs": {
+              "model": [
+                "15",
+                0
+              ],
+              "seed": 2026092601,
+              "steps": 12,
+              "cfg": 3.0,
+              "sampler_name": "euler",
+              "scheduler": "simple",
+              "positive": [
+                "12",
+                0
+              ],
+              "negative": [
+                "13",
+                0
+              ],
+              "latent_image": [
+                "14",
+                0
+              ],
+              "denoise": 1.0
+            },
+            "_meta": {
+              "title": "12步；标准 CFG 3 对应官方公式的 2"
+            }
+          },
+          "17": {
+            "class_type": "LatentCutToBatch",
+            "inputs": {
+              "samples": [
+                "16",
+                0
+              ],
+              "dim": "t",
+              "slice_size": 1
+            },
+            "_meta": {
+              "title": "各层独立解码，避免当成视频帧插值"
+            }
+          },
+          "18": {
+            "class_type": "VAEDecodeTiled",
+            "inputs": {
+              "samples": [
+                "17",
+                0
+              ],
+              "vae": [
+                "3",
+                0
+              ],
+              "tile_size": 512,
+              "overlap": 64,
+              "temporal_size": 8,
+              "temporal_overlap": 4
+            },
+            "_meta": {
+              "title": "解码 RGBA 图片层"
+            }
+          },
+          "19": {
+            "class_type": "ImageFromBatch",
+            "inputs": {
+              "image": [
+                "18",
+                0
+              ],
+              "batch_index": 0,
+              "length": 1
+            },
+            "_meta": {
+              "title": "第0张：模型合成图"
+            }
+          },
+          "20": {
+            "class_type": "ImageFromBatch",
+            "inputs": {
+              "image": [
+                "18",
+                0
+              ],
+              "batch_index": 1,
+              "length": [
+                "8",
+                0
+              ]
+            },
+            "_meta": {
+              "title": "第1张起：N个独立透明层"
+            }
+          },
+          "21": {
+            "class_type": "SaveImage",
+            "inputs": {
+              "images": [
+                "19",
+                0
+              ],
+              "filename_prefix": "MOMO_Poster_QA/composite-1"
+            },
+            "_meta": {
+              "title": "保存合成图"
+            }
+          },
+          "22": {
+            "class_type": "SaveImage",
+            "inputs": {
+              "images": [
+                "20",
+                0
+              ],
+              "filename_prefix": "MOMO_Poster_QA/run-1"
+            },
+            "_meta": {
+              "title": "保存各层 PNG（按生成顺序编号）"
+            }
+          }
+        },
+        {
+          "client_id": "momo-poster-qa-1",
+          "create_time": 1790353987944
+        },
+        [
+          "21",
+          "22"
+        ]
+      ],
+      "outputs": {
+        "21": {
+          "images": [
+            {
+              "filename": "composite-1_00001_.png",
+              "subfolder": "MOMO_Poster_QA",
+              "type": "output"
+            }
+          ]
+        },
+        "22": {
+          "images": [
+            {
+              "filename": "run-1_00001_.png",
+              "subfolder": "MOMO_Poster_QA",
+              "type": "output"
+            },
+            {
+              "filename": "run-1_00002_.png",
+              "subfolder": "MOMO_Poster_QA",
+              "type": "output"
+            }
+          ]
+        }
+      },
+      "status": {
+        "status_str": "success",
+        "completed": true,
+        "messages": [
+          [
+            "execution_start",
+            {
+              "prompt_id": "3aebacb8-bf82-444d-b1c2-bc2d6b1c37c6",
+              "timestamp": 1790353987946
+            }
+          ],
+          [
+            "execution_cached",
+            {
+              "nodes": [
+                "1",
+                "2",
+                "3"
+              ],
+              "prompt_id": "3aebacb8-bf82-444d-b1c2-bc2d6b1c37c6",
+              "timestamp": 1790353987972
+            }
+          ],
+          [
+            "execution_success",
+            {
+              "prompt_id": "3aebacb8-bf82-444d-b1c2-bc2d6b1c37c6",
+              "timestamp": 1790354026125
+            }
+          ]
+        ]
+      },
+      "meta": {
+        "21": {
+          "node_id": "21",
+          "display_node": "21",
+          "parent_node": null,
+          "real_node_id": "21"
+        },
+        "22": {
+          "node_id": "22",
+          "display_node": "22",
+          "parent_node": null,
+          "real_node_id": "22"
+        }
+      }
+    },
+    "run": 1
+  },
+  {
+    "promptId": "c754c637-d247-4f38-aba6-93012043fe07",
+    "seconds": 28.17317660000117,
+    "history": {
+      "prompt": [
+        2,
+        "c754c637-d247-4f38-aba6-93012043fe07",
+        {
+          "1": {
+            "class_type": "UNETLoader",
+            "inputs": {
+              "unet_name": "ming_image_0.1_design_layer_int8_convrot.safetensors",
+              "weight_dtype": "default"
+            },
+            "_meta": {
+              "title": "Ming 图像模型 INT8"
+            }
+          },
+          "2": {
+            "class_type": "CLIPLoader",
+            "inputs": {
+              "clip_name": "ming_image_0.1_ling_mini_2.0_layer_int8_convrot.safetensors",
+              "type": "qwen_image",
+              "device": "default"
+            },
+            "_meta": {
+              "title": "Ming 专用文本/视觉编码器 INT8"
+            }
+          },
+          "3": {
+            "class_type": "VAELoader",
+            "inputs": {
+              "vae_name": "ming_image_vae_bf16.safetensors"
+            },
+            "_meta": {
+              "title": "Ming RGBA VAE"
+            }
+          },
+          "4": {
+            "class_type": "LoadImage",
+            "inputs": {
+              "image": "momo_poster_fixture.png"
+            },
+            "_meta": {
+              "title": "选择要拆层的图片（附示例）"
+            }
+          },
+          "5": {
+            "class_type": "ResizeImageMaskNode",
+            "inputs": {
+              "input": [
+                "4",
+                0
+              ],
+              "resize_type": "scale total pixels",
+              "resize_type.megapixels": 1.0,
+              "scale_method": "lanczos"
+            },
+            "_meta": {
+              "title": "按比例缩放到约 1024² 像素"
+            }
+          },
+          "6": {
+            "class_type": "ResizeImageMaskNode",
+            "inputs": {
+              "input": [
+                "5",
+                0
+              ],
+              "resize_type": "scale to multiple",
+              "resize_type.multiple": 16,
+              "scale_method": "lanczos"
+            },
+            "_meta": {
+              "title": "尺寸对齐到 16 像素"
+            }
+          },
+          "7": {
+            "class_type": "GetImageSize",
+            "inputs": {
+              "image": [
+                "6",
+                0
+              ]
+            },
+            "_meta": {
+              "title": "读取工作尺寸"
+            }
+          },
+          "8": {
+            "class_type": "PrimitiveInt",
+            "inputs": {
+              "value": 2
+            },
+            "_meta": {
+              "title": "拆层数量 N（不含合成图）"
+            }
+          },
+          "9": {
+            "class_type": "ComfyMathExpression",
+            "inputs": {
+              "expression": "4*a+1",
+              "values.a": [
+                "8",
+                0
+              ]
+            },
+            "_meta": {
+              "title": "N 自动转换为 latent 长度"
+            }
+          },
+          "10": {
+            "class_type": "PrimitiveStringMultiline",
+            "inputs": {
+              "value": "1. All original typography on transparent background. Preserve Chinese lettering and numbers exactly.\n2. Complete pale blue-gray background, remove all lettering."
+            },
+            "_meta": {
+              "title": "各层内容（换图时按需改写）"
+            }
+          },
+          "11": {
+            "class_type": "StringFormat",
+            "inputs": {
+              "values.a": [
+                "8",
+                0
+              ],
+              "values.b": [
+                "10",
+                0
+              ],
+              "f_string": "Decompose this image into {a} layers.\nNumber of layers: {a}\n{b}"
+            },
+            "_meta": {
+              "title": "自动组合层数与分层要求"
+            }
+          },
+          "12": {
+            "class_type": "TextEncodeMingImageEdit",
+            "inputs": {
+              "clip": [
+                "2",
+                0
+              ],
+              "vae": [
+                "3",
+                0
+              ],
+              "prompt": [
+                "11",
+                0
+              ],
+              "images.image_1": [
+                "6",
+                0
+              ]
+            },
+            "_meta": {
+              "title": "按参考图和要求编码"
+            }
+          },
+          "13": {
+            "class_type": "ConditioningZeroOut",
+            "inputs": {
+              "conditioning": [
+                "12",
+                0
+              ]
+            },
+            "_meta": {
+              "title": "负向条件：特征归零"
+            }
+          },
+          "14": {
+            "class_type": "EmptyHunyuanLatentVideo",
+            "inputs": {
+              "width": [
+                "7",
+                0
+              ],
+              "height": [
+                "7",
+                1
+              ],
+              "length": [
+                "9",
+                1
+              ],
+              "batch_size": 1
+            },
+            "_meta": {
+              "title": "同时生成合成图和 N 个层"
+            }
+          },
+          "15": {
+            "class_type": "ModelSamplingFlux",
+            "inputs": {
+              "model": [
+                "1",
+                0
+              ],
+              "max_shift": 1.35,
+              "base_shift": 1.35,
+              "width": [
+                "7",
+                0
+              ],
+              "height": [
+                "7",
+                1
+              ]
+            },
+            "_meta": {
+              "title": "采样时间步"
+            }
+          },
+          "16": {
+            "class_type": "KSampler",
+            "inputs": {
+              "model": [
+                "15",
+                0
+              ],
+              "seed": 2026092602,
+              "steps": 12,
+              "cfg": 3.0,
+              "sampler_name": "euler",
+              "scheduler": "simple",
+              "positive": [
+                "12",
+                0
+              ],
+              "negative": [
+                "13",
+                0
+              ],
+              "latent_image": [
+                "14",
+                0
+              ],
+              "denoise": 1.0
+            },
+            "_meta": {
+              "title": "12步；标准 CFG 3 对应官方公式的 2"
+            }
+          },
+          "17": {
+            "class_type": "LatentCutToBatch",
+            "inputs": {
+              "samples": [
+                "16",
+                0
+              ],
+              "dim": "t",
+              "slice_size": 1
+            },
+            "_meta": {
+              "title": "各层独立解码，避免当成视频帧插值"
+            }
+          },
+          "18": {
+            "class_type": "VAEDecodeTiled",
+            "inputs": {
+              "samples": [
+                "17",
+                0
+              ],
+              "vae": [
+                "3",
+                0
+              ],
+              "tile_size": 512,
+              "overlap": 64,
+              "temporal_size": 8,
+              "temporal_overlap": 4
+            },
+            "_meta": {
+              "title": "解码 RGBA 图片层"
+            }
+          },
+          "19": {
+            "class_type": "ImageFromBatch",
+            "inputs": {
+              "image": [
+                "18",
+                0
+              ],
+              "batch_index": 0,
+              "length": 1
+            },
+            "_meta": {
+              "title": "第0张：模型合成图"
+            }
+          },
+          "20": {
+            "class_type": "ImageFromBatch",
+            "inputs": {
+              "image": [
+                "18",
+                0
+              ],
+              "batch_index": 1,
+              "length": [
+                "8",
+                0
+              ]
+            },
+            "_meta": {
+              "title": "第1张起：N个独立透明层"
+            }
+          },
+          "21": {
+            "class_type": "SaveImage",
+            "inputs": {
+              "images": [
+                "19",
+                0
+              ],
+              "filename_prefix": "MOMO_Poster_QA/composite-2"
+            },
+            "_meta": {
+              "title": "保存合成图"
+            }
+          },
+          "22": {
+            "class_type": "SaveImage",
+            "inputs": {
+              "images": [
+                "20",
+                0
+              ],
+              "filename_prefix": "MOMO_Poster_QA/run-2"
+            },
+            "_meta": {
+              "title": "保存各层 PNG（按生成顺序编号）"
+            }
+          }
+        },
+        {
+          "client_id": "momo-poster-qa-2",
+          "create_time": 1790354027461
+        },
+        [
+          "21",
+          "22"
+        ]
+      ],
+      "outputs": {
+        "21": {
+          "images": [
+            {
+              "filename": "composite-2_00001_.png",
+              "subfolder": "MOMO_Poster_QA",
+              "type": "output"
+            }
+          ]
+        },
+        "22": {
+          "images": [
+            {
+              "filename": "run-2_00001_.png",
+              "subfolder": "MOMO_Poster_QA",
+              "type": "output"
+            },
+            {
+              "filename": "run-2_00002_.png",
+              "subfolder": "MOMO_Poster_QA",
+              "type": "output"
+            }
+          ]
+        }
+      },
+      "status": {
+        "status_str": "success",
+        "completed": true,
+        "messages": [
+          [
+            "execution_start",
+            {
+              "prompt_id": "c754c637-d247-4f38-aba6-93012043fe07",
+              "timestamp": 1790354027463
+            }
+          ],
+          [
+            "execution_cached",
+            {
+              "nodes": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6",
+                "7",
+                "8",
+                "9",
+                "10",
+                "11",
+                "12",
+                "13",
+                "14",
+                "15"
+              ],
+              "prompt_id": "c754c637-d247-4f38-aba6-93012043fe07",
+              "timestamp": 1790354027477
+            }
+          ],
+          [
+            "execution_success",
+            {
+              "prompt_id": "c754c637-d247-4f38-aba6-93012043fe07",
+              "timestamp": 1790354054929
+            }
+          ]
+        ]
+      },
+      "meta": {
+        "21": {
+          "node_id": "21",
+          "display_node": "21",
+          "parent_node": null,
+          "real_node_id": "21"
+        },
+        "22": {
+          "node_id": "22",
+          "display_node": "22",
+          "parent_node": null,
+          "real_node_id": "22"
+        }
+      }
+    },
+    "run": 2
+  },
+  {
+    "promptId": "d31cd614-a18e-4487-af28-510680b0f670",
+    "seconds": 28.145994599995902,
+    "history": {
+      "prompt": [
+        3,
+        "d31cd614-a18e-4487-af28-510680b0f670",
+        {
+          "1": {
+            "class_type": "UNETLoader",
+            "inputs": {
+              "unet_name": "ming_image_0.1_design_layer_int8_convrot.safetensors",
+              "weight_dtype": "default"
+            },
+            "_meta": {
+              "title": "Ming 图像模型 INT8"
+            }
+          },
+          "2": {
+            "class_type": "CLIPLoader",
+            "inputs": {
+              "clip_name": "ming_image_0.1_ling_mini_2.0_layer_int8_convrot.safetensors",
+              "type": "qwen_image",
+              "device": "default"
+            },
+            "_meta": {
+              "title": "Ming 专用文本/视觉编码器 INT8"
+            }
+          },
+          "3": {
+            "class_type": "VAELoader",
+            "inputs": {
+              "vae_name": "ming_image_vae_bf16.safetensors"
+            },
+            "_meta": {
+              "title": "Ming RGBA VAE"
+            }
+          },
+          "4": {
+            "class_type": "LoadImage",
+            "inputs": {
+              "image": "momo_poster_fixture.png"
+            },
+            "_meta": {
+              "title": "选择要拆层的图片（附示例）"
+            }
+          },
+          "5": {
+            "class_type": "ResizeImageMaskNode",
+            "inputs": {
+              "input": [
+                "4",
+                0
+              ],
+              "resize_type": "scale total pixels",
+              "resize_type.megapixels": 1.0,
+              "scale_method": "lanczos"
+            },
+            "_meta": {
+              "title": "按比例缩放到约 1024² 像素"
+            }
+          },
+          "6": {
+            "class_type": "ResizeImageMaskNode",
+            "inputs": {
+              "input": [
+                "5",
+                0
+              ],
+              "resize_type": "scale to multiple",
+              "resize_type.multiple": 16,
+              "scale_method": "lanczos"
+            },
+            "_meta": {
+              "title": "尺寸对齐到 16 像素"
+            }
+          },
+          "7": {
+            "class_type": "GetImageSize",
+            "inputs": {
+              "image": [
+                "6",
+                0
+              ]
+            },
+            "_meta": {
+              "title": "读取工作尺寸"
+            }
+          },
+          "8": {
+            "class_type": "PrimitiveInt",
+            "inputs": {
+              "value": 2
+            },
+            "_meta": {
+              "title": "拆层数量 N（不含合成图）"
+            }
+          },
+          "9": {
+            "class_type": "ComfyMathExpression",
+            "inputs": {
+              "expression": "4*a+1",
+              "values.a": [
+                "8",
+                0
+              ]
+            },
+            "_meta": {
+              "title": "N 自动转换为 latent 长度"
+            }
+          },
+          "10": {
+            "class_type": "PrimitiveStringMultiline",
+            "inputs": {
+              "value": "1. All original typography on transparent background. Preserve Chinese lettering and numbers exactly.\n2. Complete pale blue-gray background, remove all lettering."
+            },
+            "_meta": {
+              "title": "各层内容（换图时按需改写）"
+            }
+          },
+          "11": {
+            "class_type": "StringFormat",
+            "inputs": {
+              "values.a": [
+                "8",
+                0
+              ],
+              "values.b": [
+                "10",
+                0
+              ],
+              "f_string": "Decompose this image into {a} layers.\nNumber of layers: {a}\n{b}"
+            },
+            "_meta": {
+              "title": "自动组合层数与分层要求"
+            }
+          },
+          "12": {
+            "class_type": "TextEncodeMingImageEdit",
+            "inputs": {
+              "clip": [
+                "2",
+                0
+              ],
+              "vae": [
+                "3",
+                0
+              ],
+              "prompt": [
+                "11",
+                0
+              ],
+              "images.image_1": [
+                "6",
+                0
+              ]
+            },
+            "_meta": {
+              "title": "按参考图和要求编码"
+            }
+          },
+          "13": {
+            "class_type": "ConditioningZeroOut",
+            "inputs": {
+              "conditioning": [
+                "12",
+                0
+              ]
+            },
+            "_meta": {
+              "title": "负向条件：特征归零"
+            }
+          },
+          "14": {
+            "class_type": "EmptyHunyuanLatentVideo",
+            "inputs": {
+              "width": [
+                "7",
+                0
+              ],
+              "height": [
+                "7",
+                1
+              ],
+              "length": [
+                "9",
+                1
+              ],
+              "batch_size": 1
+            },
+            "_meta": {
+              "title": "同时生成合成图和 N 个层"
+            }
+          },
+          "15": {
+            "class_type": "ModelSamplingFlux",
+            "inputs": {
+              "model": [
+                "1",
+                0
+              ],
+              "max_shift": 1.35,
+              "base_shift": 1.35,
+              "width": [
+                "7",
+                0
+              ],
+              "height": [
+                "7",
+                1
+              ]
+            },
+            "_meta": {
+              "title": "采样时间步"
+            }
+          },
+          "16": {
+            "class_type": "KSampler",
+            "inputs": {
+              "model": [
+                "15",
+                0
+              ],
+              "seed": 2026092603,
+              "steps": 12,
+              "cfg": 3.0,
+              "sampler_name": "euler",
+              "scheduler": "simple",
+              "positive": [
+                "12",
+                0
+              ],
+              "negative": [
+                "13",
+                0
+              ],
+              "latent_image": [
+                "14",
+                0
+              ],
+              "denoise": 1.0
+            },
+            "_meta": {
+              "title": "12步；标准 CFG 3 对应官方公式的 2"
+            }
+          },
+          "17": {
+            "class_type": "LatentCutToBatch",
+            "inputs": {
+              "samples": [
+                "16",
+                0
+              ],
+              "dim": "t",
+              "slice_size": 1
+            },
+            "_meta": {
+              "title": "各层独立解码，避免当成视频帧插值"
+            }
+          },
+          "18": {
+            "class_type": "VAEDecodeTiled",
+            "inputs": {
+              "samples": [
+                "17",
+                0
+              ],
+              "vae": [
+                "3",
+                0
+              ],
+              "tile_size": 512,
+              "overlap": 64,
+              "temporal_size": 8,
+              "temporal_overlap": 4
+            },
+            "_meta": {
+              "title": "解码 RGBA 图片层"
+            }
+          },
+          "19": {
+            "class_type": "ImageFromBatch",
+            "inputs": {
+              "image": [
+                "18",
+                0
+              ],
+              "batch_index": 0,
+              "length": 1
+            },
+            "_meta": {
+              "title": "第0张：模型合成图"
+            }
+          },
+          "20": {
+            "class_type": "ImageFromBatch",
+            "inputs": {
+              "image": [
+                "18",
+                0
+              ],
+              "batch_index": 1,
+              "length": [
+                "8",
+                0
+              ]
+            },
+            "_meta": {
+              "title": "第1张起：N个独立透明层"
+            }
+          },
+          "21": {
+            "class_type": "SaveImage",
+            "inputs": {
+              "images": [
+                "19",
+                0
+              ],
+              "filename_prefix": "MOMO_Poster_QA/composite-3"
+            },
+            "_meta": {
+              "title": "保存合成图"
+            }
+          },
+          "22": {
+            "class_type": "SaveImage",
+            "inputs": {
+              "images": [
+                "20",
+                0
+              ],
+              "filename_prefix": "MOMO_Poster_QA/run-3"
+            },
+            "_meta": {
+              "title": "保存各层 PNG（按生成顺序编号）"
+            }
+          }
+        },
+        {
+          "client_id": "momo-poster-qa-3",
+          "create_time": 1790354055636
+        },
+        [
+          "21",
+          "22"
+        ]
+      ],
+      "outputs": {
+        "21": {
+          "images": [
+            {
+              "filename": "composite-3_00001_.png",
+              "subfolder": "MOMO_Poster_QA",
+              "type": "output"
+            }
+          ]
+        },
+        "22": {
+          "images": [
+            {
+              "filename": "run-3_00001_.png",
+              "subfolder": "MOMO_Poster_QA",
+              "type": "output"
+            },
+            {
+              "filename": "run-3_00002_.png",
+              "subfolder": "MOMO_Poster_QA",
+              "type": "output"
+            }
+          ]
+        }
+      },
+      "status": {
+        "status_str": "success",
+        "completed": true,
+        "messages": [
+          [
+            "execution_start",
+            {
+              "prompt_id": "d31cd614-a18e-4487-af28-510680b0f670",
+              "timestamp": 1790354055638
+            }
+          ],
+          [
+            "execution_cached",
+            {
+              "nodes": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6",
+                "7",
+                "8",
+                "9",
+                "10",
+                "11",
+                "12",
+                "13",
+                "14",
+                "15"
+              ],
+              "prompt_id": "d31cd614-a18e-4487-af28-510680b0f670",
+              "timestamp": 1790354055652
+            }
+          ],
+          [
+            "execution_success",
+            {
+              "prompt_id": "d31cd614-a18e-4487-af28-510680b0f670",
+              "timestamp": 1790354083114
+            }
+          ]
+        ]
+      },
+      "meta": {
+        "21": {
+          "node_id": "21",
+          "display_node": "21",
+          "parent_node": null,
+          "real_node_id": "21"
+        },
+        "22": {
+          "node_id": "22",
+          "display_node": "22",
+          "parent_node": null,
+          "real_node_id": "22"
+        }
+      }
+    },
+    "run": 3
+  },
+  {
+    "promptId": "8a16d453-ad2f-43a9-9731-f67c302d4a1d",
+    "seconds": 29.44096680000075,
+    "history": {
+      "prompt": [
+        4,
+        "8a16d453-ad2f-43a9-9731-f67c302d4a1d",
+        {
+          "1": {
+            "class_type": "UNETLoader",
+            "inputs": {
+              "unet_name": "ming_image_0.1_design_layer_int8_convrot.safetensors",
+              "weight_dtype": "default"
+            },
+            "_meta": {
+              "title": "Ming 图像模型 INT8"
+            }
+          },
+          "2": {
+            "class_type": "CLIPLoader",
+            "inputs": {
+              "clip_name": "ming_image_0.1_ling_mini_2.0_layer_int8_convrot.safetensors",
+              "type": "qwen_image",
+              "device": "default"
+            },
+            "_meta": {
+              "title": "Ming 专用文本/视觉编码器 INT8"
+            }
+          },
+          "3": {
+            "class_type": "VAELoader",
+            "inputs": {
+              "vae_name": "ming_image_vae_bf16.safetensors"
+            },
+            "_meta": {
+              "title": "Ming RGBA VAE"
+            }
+          },
+          "4": {
+            "class_type": "LoadImage",
+            "inputs": {
+              "image": "momo_poster_fixture.png"
+            },
+            "_meta": {
+              "title": "选择要拆层的图片（附示例）"
+            }
+          },
+          "5": {
+            "class_type": "ResizeImageMaskNode",
+            "inputs": {
+              "input": [
+                "4",
+                0
+              ],
+              "resize_type": "scale total pixels",
+              "resize_type.megapixels": 1.0,
+              "scale_method": "lanczos"
+            },
+            "_meta": {
+              "title": "按比例缩放到约 1024² 像素"
+            }
+          },
+          "6": {
+            "class_type": "ResizeImageMaskNode",
+            "inputs": {
+              "input": [
+                "5",
+                0
+              ],
+              "resize_type": "scale to multiple",
+              "resize_type.multiple": 16,
+              "scale_method": "lanczos"
+            },
+            "_meta": {
+              "title": "尺寸对齐到 16 像素"
+            }
+          },
+          "7": {
+            "class_type": "GetImageSize",
+            "inputs": {
+              "image": [
+                "6",
+                0
+              ]
+            },
+            "_meta": {
+              "title": "读取工作尺寸"
+            }
+          },
+          "8": {
+            "class_type": "PrimitiveInt",
+            "inputs": {
+              "value": 2
+            },
+            "_meta": {
+              "title": "拆层数量 N（不含合成图）"
+            }
+          },
+          "9": {
+            "class_type": "ComfyMathExpression",
+            "inputs": {
+              "expression": "4*a+1",
+              "values.a": [
+                "8",
+                0
+              ]
+            },
+            "_meta": {
+              "title": "N 自动转换为 latent 长度"
+            }
+          },
+          "10": {
+            "class_type": "PrimitiveStringMultiline",
+            "inputs": {
+              "value": "1. All original typography on transparent background. Preserve Chinese lettering and numbers exactly.\n2. Complete pale blue-gray background, remove all lettering."
+            },
+            "_meta": {
+              "title": "各层内容（换图时按需改写）"
+            }
+          },
+          "11": {
+            "class_type": "StringFormat",
+            "inputs": {
+              "values.a": [
+                "8",
+                0
+              ],
+              "values.b": [
+                "10",
+                0
+              ],
+              "f_string": "Decompose this image into {a} layers.\nNumber of layers: {a}\n{b}"
+            },
+            "_meta": {
+              "title": "自动组合层数与分层要求"
+            }
+          },
+          "12": {
+            "class_type": "TextEncodeMingImageEdit",
+            "inputs": {
+              "clip": [
+                "2",
+                0
+              ],
+              "vae": [
+                "3",
+                0
+              ],
+              "prompt": [
+                "11",
+                0
+              ],
+              "images.image_1": [
+                "6",
+                0
+              ]
+            },
+            "_meta": {
+              "title": "按参考图和要求编码"
+            }
+          },
+          "13": {
+            "class_type": "ConditioningZeroOut",
+            "inputs": {
+              "conditioning": [
+                "12",
+                0
+              ]
+            },
+            "_meta": {
+              "title": "负向条件：特征归零"
+            }
+          },
+          "14": {
+            "class_type": "EmptyHunyuanLatentVideo",
+            "inputs": {
+              "width": [
+                "7",
+                0
+              ],
+              "height": [
+                "7",
+                1
+              ],
+              "length": [
+                "9",
+                1
+              ],
+              "batch_size": 1
+            },
+            "_meta": {
+              "title": "同时生成合成图和 N 个层"
+            }
+          },
+          "15": {
+            "class_type": "ModelSamplingFlux",
+            "inputs": {
+              "model": [
+                "1",
+                0
+              ],
+              "max_shift": 1.35,
+              "base_shift": 1.35,
+              "width": [
+                "7",
+                0
+              ],
+              "height": [
+                "7",
+                1
+              ]
+            },
+            "_meta": {
+              "title": "采样时间步"
+            }
+          },
+          "16": {
+            "class_type": "KSampler",
+            "inputs": {
+              "model": [
+                "15",
+                0
+              ],
+              "seed": 2026092604,
+              "steps": 12,
+              "cfg": 3.0,
+              "sampler_name": "euler",
+              "scheduler": "simple",
+              "positive": [
+                "12",
+                0
+              ],
+              "negative": [
+                "13",
+                0
+              ],
+              "latent_image": [
+                "14",
+                0
+              ],
+              "denoise": 1.0
+            },
+            "_meta": {
+              "title": "12步；标准 CFG 3 对应官方公式的 2"
+            }
+          },
+          "17": {
+            "class_type": "LatentCutToBatch",
+            "inputs": {
+              "samples": [
+                "16",
+                0
+              ],
+              "dim": "t",
+              "slice_size": 1
+            },
+            "_meta": {
+              "title": "各层独立解码，避免当成视频帧插值"
+            }
+          },
+          "18": {
+            "class_type": "VAEDecodeTiled",
+            "inputs": {
+              "samples": [
+                "17",
+                0
+              ],
+              "vae": [
+                "3",
+                0
+              ],
+              "tile_size": 512,
+              "overlap": 64,
+              "temporal_size": 8,
+              "temporal_overlap": 4
+            },
+            "_meta": {
+              "title": "解码 RGBA 图片层"
+            }
+          },
+          "19": {
+            "class_type": "ImageFromBatch",
+            "inputs": {
+              "image": [
+                "18",
+                0
+              ],
+              "batch_index": 0,
+              "length": 1
+            },
+            "_meta": {
+              "title": "第0张：模型合成图"
+            }
+          },
+          "20": {
+            "class_type": "ImageFromBatch",
+            "inputs": {
+              "image": [
+                "18",
+                0
+              ],
+              "batch_index": 1,
+              "length": [
+                "8",
+                0
+              ]
+            },
+            "_meta": {
+              "title": "第1张起：N个独立透明层"
+            }
+          },
+          "21": {
+            "class_type": "SaveImage",
+            "inputs": {
+              "images": [
+                "19",
+                0
+              ],
+              "filename_prefix": "MOMO_Poster_QA/composite-4"
+            },
+            "_meta": {
+              "title": "保存合成图"
+            }
+          },
+          "22": {
+            "class_type": "SaveImage",
+            "inputs": {
+              "images": [
+                "20",
+                0
+              ],
+              "filename_prefix": "MOMO_Poster_QA/run-4"
+            },
+            "_meta": {
+              "title": "保存各层 PNG（按生成顺序编号）"
+            }
+          }
+        },
+        {
+          "client_id": "momo-poster-qa-4",
+          "create_time": 1790354083804
+        },
+        [
+          "21",
+          "22"
+        ]
+      ],
+      "outputs": {
+        "21": {
+          "images": [
+            {
+              "filename": "composite-4_00001_.png",
+              "subfolder": "MOMO_Poster_QA",
+              "type": "output"
+            }
+          ]
+        },
+        "22": {
+          "images": [
+            {
+              "filename": "run-4_00001_.png",
+              "subfolder": "MOMO_Poster_QA",
+              "type": "output"
+            },
+            {
+              "filename": "run-4_00002_.png",
+              "subfolder": "MOMO_Poster_QA",
+              "type": "output"
+            }
+          ]
+        }
+      },
+      "status": {
+        "status_str": "success",
+        "completed": true,
+        "messages": [
+          [
+            "execution_start",
+            {
+              "prompt_id": "8a16d453-ad2f-43a9-9731-f67c302d4a1d",
+              "timestamp": 1790354083806
+            }
+          ],
+          [
+            "execution_cached",
+            {
+              "nodes": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6",
+                "7",
+                "8",
+                "9",
+                "10",
+                "11",
+                "12",
+                "13",
+                "14",
+                "15"
+              ],
+              "prompt_id": "8a16d453-ad2f-43a9-9731-f67c302d4a1d",
+              "timestamp": 1790354083822
+            }
+          ],
+          [
+            "execution_success",
+            {
+              "prompt_id": "8a16d453-ad2f-43a9-9731-f67c302d4a1d",
+              "timestamp": 1790354111998
+            }
+          ]
+        ]
+      },
+      "meta": {
+        "21": {
+          "node_id": "21",
+          "display_node": "21",
+          "parent_node": null,
+          "real_node_id": "21"
+        },
+        "22": {
+          "node_id": "22",
+          "display_node": "22",
+          "parent_node": null,
+          "real_node_id": "22"
+        }
+      }
+    },
+    "run": 4
+  },
+  {
+    "promptId": "e6a18158-fcb1-4a75-b566-50221ebf2c88",
+    "seconds": 30.19281009999395,
+    "history": {
+      "prompt": [
+        5,
+        "e6a18158-fcb1-4a75-b566-50221ebf2c88",
+        {
+          "1": {
+            "class_type": "UNETLoader",
+            "inputs": {
+              "unet_name": "ming_image_0.1_design_layer_int8_convrot.safetensors",
+              "weight_dtype": "default"
+            },
+            "_meta": {
+              "title": "Ming 图像模型 INT8"
+            }
+          },
+          "2": {
+            "class_type": "CLIPLoader",
+            "inputs": {
+              "clip_name": "ming_image_0.1_ling_mini_2.0_layer_int8_convrot.safetensors",
+              "type": "qwen_image",
+              "device": "default"
+            },
+            "_meta": {
+              "title": "Ming 专用文本/视觉编码器 INT8"
+            }
+          },
+          "3": {
+            "class_type": "VAELoader",
+            "inputs": {
+              "vae_name": "ming_image_vae_bf16.safetensors"
+            },
+            "_meta": {
+              "title": "Ming RGBA VAE"
+            }
+          },
+          "4": {
+            "class_type": "LoadImage",
+            "inputs": {
+              "image": "momo_poster_fixture.png"
+            },
+            "_meta": {
+              "title": "选择要拆层的图片（附示例）"
+            }
+          },
+          "5": {
+            "class_type": "ResizeImageMaskNode",
+            "inputs": {
+              "input": [
+                "4",
+                0
+              ],
+              "resize_type": "scale total pixels",
+              "resize_type.megapixels": 1.0,
+              "scale_method": "lanczos"
+            },
+            "_meta": {
+              "title": "按比例缩放到约 1024² 像素"
+            }
+          },
+          "6": {
+            "class_type": "ResizeImageMaskNode",
+            "inputs": {
+              "input": [
+                "5",
+                0
+              ],
+              "resize_type": "scale to multiple",
+              "resize_type.multiple": 16,
+              "scale_method": "lanczos"
+            },
+            "_meta": {
+              "title": "尺寸对齐到 16 像素"
+            }
+          },
+          "7": {
+            "class_type": "GetImageSize",
+            "inputs": {
+              "image": [
+                "6",
+                0
+              ]
+            },
+            "_meta": {
+              "title": "读取工作尺寸"
+            }
+          },
+          "8": {
+            "class_type": "PrimitiveInt",
+            "inputs": {
+              "value": 2
+            },
+            "_meta": {
+              "title": "拆层数量 N（不含合成图）"
+            }
+          },
+          "9": {
+            "class_type": "ComfyMathExpression",
+            "inputs": {
+              "expression": "4*a+1",
+              "values.a": [
+                "8",
+                0
+              ]
+            },
+            "_meta": {
+              "title": "N 自动转换为 latent 长度"
+            }
+          },
+          "10": {
+            "class_type": "PrimitiveStringMultiline",
+            "inputs": {
+              "value": "1. All original typography on transparent background. Preserve Chinese lettering and numbers exactly.\n2. Complete pale blue-gray background, remove all lettering."
+            },
+            "_meta": {
+              "title": "各层内容（换图时按需改写）"
+            }
+          },
+          "11": {
+            "class_type": "StringFormat",
+            "inputs": {
+              "values.a": [
+                "8",
+                0
+              ],
+              "values.b": [
+                "10",
+                0
+              ],
+              "f_string": "Decompose this image into {a} layers.\nNumber of layers: {a}\n{b}"
+            },
+            "_meta": {
+              "title": "自动组合层数与分层要求"
+            }
+          },
+          "12": {
+            "class_type": "TextEncodeMingImageEdit",
+            "inputs": {
+              "clip": [
+                "2",
+                0
+              ],
+              "vae": [
+                "3",
+                0
+              ],
+              "prompt": [
+                "11",
+                0
+              ],
+              "images.image_1": [
+                "6",
+                0
+              ]
+            },
+            "_meta": {
+              "title": "按参考图和要求编码"
+            }
+          },
+          "13": {
+            "class_type": "ConditioningZeroOut",
+            "inputs": {
+              "conditioning": [
+                "12",
+                0
+              ]
+            },
+            "_meta": {
+              "title": "负向条件：特征归零"
+            }
+          },
+          "14": {
+            "class_type": "EmptyHunyuanLatentVideo",
+            "inputs": {
+              "width": [
+                "7",
+                0
+              ],
+              "height": [
+                "7",
+                1
+              ],
+              "length": [
+                "9",
+                1
+              ],
+              "batch_size": 1
+            },
+            "_meta": {
+              "title": "同时生成合成图和 N 个层"
+            }
+          },
+          "15": {
+            "class_type": "ModelSamplingFlux",
+            "inputs": {
+              "model": [
+                "1",
+                0
+              ],
+              "max_shift": 1.35,
+              "base_shift": 1.35,
+              "width": [
+                "7",
+                0
+              ],
+              "height": [
+                "7",
+                1
+              ]
+            },
+            "_meta": {
+              "title": "采样时间步"
+            }
+          },
+          "16": {
+            "class_type": "KSampler",
+            "inputs": {
+              "model": [
+                "15",
+                0
+              ],
+              "seed": 2026092605,
+              "steps": 12,
+              "cfg": 3.0,
+              "sampler_name": "euler",
+              "scheduler": "simple",
+              "positive": [
+                "12",
+                0
+              ],
+              "negative": [
+                "13",
+                0
+              ],
+              "latent_image": [
+                "14",
+                0
+              ],
+              "denoise": 1.0
+            },
+            "_meta": {
+              "title": "12步；标准 CFG 3 对应官方公式的 2"
+            }
+          },
+          "17": {
+            "class_type": "LatentCutToBatch",
+            "inputs": {
+              "samples": [
+                "16",
+                0
+              ],
+              "dim": "t",
+              "slice_size": 1
+            },
+            "_meta": {
+              "title": "各层独立解码，避免当成视频帧插值"
+            }
+          },
+          "18": {
+            "class_type": "VAEDecodeTiled",
+            "inputs": {
+              "samples": [
+                "17",
+                0
+              ],
+              "vae": [
+                "3",
+                0
+              ],
+              "tile_size": 512,
+              "overlap": 64,
+              "temporal_size": 8,
+              "temporal_overlap": 4
+            },
+            "_meta": {
+              "title": "解码 RGBA 图片层"
+            }
+          },
+          "19": {
+            "class_type": "ImageFromBatch",
+            "inputs": {
+              "image": [
+                "18",
+                0
+              ],
+              "batch_index": 0,
+              "length": 1
+            },
+            "_meta": {
+              "title": "第0张：模型合成图"
+            }
+          },
+          "20": {
+            "class_type": "ImageFromBatch",
+            "inputs": {
+              "image": [
+                "18",
+                0
+              ],
+              "batch_index": 1,
+              "length": [
+                "8",
+                0
+              ]
+            },
+            "_meta": {
+              "title": "第1张起：N个独立透明层"
+            }
+          },
+          "21": {
+            "class_type": "SaveImage",
+            "inputs": {
+              "images": [
+                "19",
+                0
+              ],
+              "filename_prefix": "MOMO_Poster_QA/composite-5"
+            },
+            "_meta": {
+              "title": "保存合成图"
+            }
+          },
+          "22": {
+            "class_type": "SaveImage",
+            "inputs": {
+              "images": [
+                "20",
+                0
+              ],
+              "filename_prefix": "MOMO_Poster_QA/run-5"
+            },
+            "_meta": {
+              "title": "保存各层 PNG（按生成顺序编号）"
+            }
+          }
+        },
+        {
+          "client_id": "momo-poster-qa-5",
+          "create_time": 1790354113272
+        },
+        [
+          "21",
+          "22"
+        ]
+      ],
+      "outputs": {
+        "21": {
+          "images": [
+            {
+              "filename": "composite-5_00001_.png",
+              "subfolder": "MOMO_Poster_QA",
+              "type": "output"
+            }
+          ]
+        },
+        "22": {
+          "images": [
+            {
+              "filename": "run-5_00001_.png",
+              "subfolder": "MOMO_Poster_QA",
+              "type": "output"
+            },
+            {
+              "filename": "run-5_00002_.png",
+              "subfolder": "MOMO_Poster_QA",
+              "type": "output"
+            }
+          ]
+        }
+      },
+      "status": {
+        "status_str": "success",
+        "completed": true,
+        "messages": [
+          [
+            "execution_start",
+            {
+              "prompt_id": "e6a18158-fcb1-4a75-b566-50221ebf2c88",
+              "timestamp": 1790354113276
+            }
+          ],
+          [
+            "execution_cached",
+            {
+              "nodes": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6",
+                "7",
+                "8",
+                "9",
+                "10",
+                "11",
+                "12",
+                "13",
+                "14",
+                "15"
+              ],
+              "prompt_id": "e6a18158-fcb1-4a75-b566-50221ebf2c88",
+              "timestamp": 1790354113297
+            }
+          ],
+          [
+            "execution_success",
+            {
+              "prompt_id": "e6a18158-fcb1-4a75-b566-50221ebf2c88",
+              "timestamp": 1790354141489
+            }
+          ]
+        ]
+      },
+      "meta": {
+        "21": {
+          "node_id": "21",
+          "display_node": "21",
+          "parent_node": null,
+          "real_node_id": "21"
+        },
+        "22": {
+          "node_id": "22",
+          "display_node": "22",
+          "parent_node": null,
+          "real_node_id": "22"
+        }
+      }
+    },
+    "run": 5
+  },
+  {
+    "promptId": "8c7855dd-c659-4c3b-93d6-c0bbd3ae0b22",
+    "seconds": 30.299863000007463,
+    "history": {
+      "prompt": [
+        6,
+        "8c7855dd-c659-4c3b-93d6-c0bbd3ae0b22",
+        {
+          "1": {
+            "class_type": "UNETLoader",
+            "inputs": {
+              "unet_name": "ming_image_0.1_design_layer_int8_convrot.safetensors",
+              "weight_dtype": "default"
+            },
+            "_meta": {
+              "title": "Ming 图像模型 INT8"
+            }
+          },
+          "2": {
+            "class_type": "CLIPLoader",
+            "inputs": {
+              "clip_name": "ming_image_0.1_ling_mini_2.0_layer_int8_convrot.safetensors",
+              "type": "qwen_image",
+              "device": "default"
+            },
+            "_meta": {
+              "title": "Ming 专用文本/视觉编码器 INT8"
+            }
+          },
+          "3": {
+            "class_type": "VAELoader",
+            "inputs": {
+              "vae_name": "ming_image_vae_bf16.safetensors"
+            },
+            "_meta": {
+              "title": "Ming RGBA VAE"
+            }
+          },
+          "4": {
+            "class_type": "LoadImage",
+            "inputs": {
+              "image": "momo_poster_fixture.png"
+            },
+            "_meta": {
+              "title": "选择要拆层的图片（附示例）"
+            }
+          },
+          "5": {
+            "class_type": "ResizeImageMaskNode",
+            "inputs": {
+              "input": [
+                "4",
+                0
+              ],
+              "resize_type": "scale total pixels",
+              "resize_type.megapixels": 1.0,
+              "scale_method": "lanczos"
+            },
+            "_meta": {
+              "title": "按比例缩放到约 1024² 像素"
+            }
+          },
+          "6": {
+            "class_type": "ResizeImageMaskNode",
+            "inputs": {
+              "input": [
+                "5",
+                0
+              ],
+              "resize_type": "scale to multiple",
+              "resize_type.multiple": 16,
+              "scale_method": "lanczos"
+            },
+            "_meta": {
+              "title": "尺寸对齐到 16 像素"
+            }
+          },
+          "7": {
+            "class_type": "GetImageSize",
+            "inputs": {
+              "image": [
+                "6",
+                0
+              ]
+            },
+            "_meta": {
+              "title": "读取工作尺寸"
+            }
+          },
+          "8": {
+            "class_type": "PrimitiveInt",
+            "inputs": {
+              "value": 2
+            },
+            "_meta": {
+              "title": "拆层数量 N（不含合成图）"
+            }
+          },
+          "9": {
+            "class_type": "ComfyMathExpression",
+            "inputs": {
+              "expression": "4*a+1",
+              "values.a": [
+                "8",
+                0
+              ]
+            },
+            "_meta": {
+              "title": "N 自动转换为 latent 长度"
+            }
+          },
+          "10": {
+            "class_type": "PrimitiveStringMultiline",
+            "inputs": {
+              "value": "1. All original typography on transparent background. Preserve Chinese lettering and numbers exactly.\n2. Complete pale blue-gray background, remove all lettering."
+            },
+            "_meta": {
+              "title": "各层内容（换图时按需改写）"
+            }
+          },
+          "11": {
+            "class_type": "StringFormat",
+            "inputs": {
+              "values.a": [
+                "8",
+                0
+              ],
+              "values.b": [
+                "10",
+                0
+              ],
+              "f_string": "Decompose this image into {a} layers.\nNumber of layers: {a}\n{b}"
+            },
+            "_meta": {
+              "title": "自动组合层数与分层要求"
+            }
+          },
+          "12": {
+            "class_type": "TextEncodeMingImageEdit",
+            "inputs": {
+              "clip": [
+                "2",
+                0
+              ],
+              "vae": [
+                "3",
+                0
+              ],
+              "prompt": [
+                "11",
+                0
+              ],
+              "images.image_1": [
+                "6",
+                0
+              ]
+            },
+            "_meta": {
+              "title": "按参考图和要求编码"
+            }
+          },
+          "13": {
+            "class_type": "ConditioningZeroOut",
+            "inputs": {
+              "conditioning": [
+                "12",
+                0
+              ]
+            },
+            "_meta": {
+              "title": "负向条件：特征归零"
+            }
+          },
+          "14": {
+            "class_type": "EmptyHunyuanLatentVideo",
+            "inputs": {
+              "width": [
+                "7",
+                0
+              ],
+              "height": [
+                "7",
+                1
+              ],
+              "length": [
+                "9",
+                1
+              ],
+              "batch_size": 1
+            },
+            "_meta": {
+              "title": "同时生成合成图和 N 个层"
+            }
+          },
+          "15": {
+            "class_type": "ModelSamplingFlux",
+            "inputs": {
+              "model": [
+                "1",
+                0
+              ],
+              "max_shift": 1.35,
+              "base_shift": 1.35,
+              "width": [
+                "7",
+                0
+              ],
+              "height": [
+                "7",
+                1
+              ]
+            },
+            "_meta": {
+              "title": "采样时间步"
+            }
+          },
+          "16": {
+            "class_type": "KSampler",
+            "inputs": {
+              "model": [
+                "15",
+                0
+              ],
+              "seed": 2026092606,
+              "steps": 12,
+              "cfg": 3.0,
+              "sampler_name": "euler",
+              "scheduler": "simple",
+              "positive": [
+                "12",
+                0
+              ],
+              "negative": [
+                "13",
+                0
+              ],
+              "latent_image": [
+                "14",
+                0
+              ],
+              "denoise": 1.0
+            },
+            "_meta": {
+              "title": "12步；标准 CFG 3 对应官方公式的 2"
+            }
+          },
+          "17": {
+            "class_type": "LatentCutToBatch",
+            "inputs": {
+              "samples": [
+                "16",
+                0
+              ],
+              "dim": "t",
+              "slice_size": 1
+            },
+            "_meta": {
+              "title": "各层独立解码，避免当成视频帧插值"
+            }
+          },
+          "18": {
+            "class_type": "VAEDecodeTiled",
+            "inputs": {
+              "samples": [
+                "17",
+                0
+              ],
+              "vae": [
+                "3",
+                0
+              ],
+              "tile_size": 512,
+              "overlap": 64,
+              "temporal_size": 8,
+              "temporal_overlap": 4
+            },
+            "_meta": {
+              "title": "解码 RGBA 图片层"
+            }
+          },
+          "19": {
+            "class_type": "ImageFromBatch",
+            "inputs": {
+              "image": [
+                "18",
+                0
+              ],
+              "batch_index": 0,
+              "length": 1
+            },
+            "_meta": {
+              "title": "第0张：模型合成图"
+            }
+          },
+          "20": {
+            "class_type": "ImageFromBatch",
+            "inputs": {
+              "image": [
+                "18",
+                0
+              ],
+              "batch_index": 1,
+              "length": [
+                "8",
+                0
+              ]
+            },
+            "_meta": {
+              "title": "第1张起：N个独立透明层"
+            }
+          },
+          "21": {
+            "class_type": "SaveImage",
+            "inputs": {
+              "images": [
+                "19",
+                0
+              ],
+              "filename_prefix": "MOMO_Poster_QA/composite-6"
+            },
+            "_meta": {
+              "title": "保存合成图"
+            }
+          },
+          "22": {
+            "class_type": "SaveImage",
+            "inputs": {
+              "images": [
+                "20",
+                0
+              ],
+              "filename_prefix": "MOMO_Poster_QA/run-6"
+            },
+            "_meta": {
+              "title": "保存各层 PNG（按生成顺序编号）"
+            }
+          }
+        },
+        {
+          "client_id": "momo-poster-qa-6",
+          "create_time": 1790354988771
+        },
+        [
+          "21",
+          "22"
+        ]
+      ],
+      "outputs": {
+        "21": {
+          "images": [
+            {
+              "filename": "composite-6_00001_.png",
+              "subfolder": "MOMO_Poster_QA",
+              "type": "output"
+            }
+          ]
+        },
+        "22": {
+          "images": [
+            {
+              "filename": "run-6_00001_.png",
+              "subfolder": "MOMO_Poster_QA",
+              "type": "output"
+            },
+            {
+              "filename": "run-6_00002_.png",
+              "subfolder": "MOMO_Poster_QA",
+              "type": "output"
+            }
+          ]
+        }
+      },
+      "status": {
+        "status_str": "success",
+        "completed": true,
+        "messages": [
+          [
+            "execution_start",
+            {
+              "prompt_id": "8c7855dd-c659-4c3b-93d6-c0bbd3ae0b22",
+              "timestamp": 1790354988772
+            }
+          ],
+          [
+            "execution_cached",
+            {
+              "nodes": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6",
+                "7",
+                "8",
+                "9",
+                "10",
+                "11",
+                "12",
+                "13",
+                "14",
+                "15"
+              ],
+              "prompt_id": "8c7855dd-c659-4c3b-93d6-c0bbd3ae0b22",
+              "timestamp": 1790354988788
+            }
+          ],
+          [
+            "execution_success",
+            {
+              "prompt_id": "8c7855dd-c659-4c3b-93d6-c0bbd3ae0b22",
+              "timestamp": 1790355017984
+            }
+          ]
+        ]
+      },
+      "meta": {
+        "21": {
+          "node_id": "21",
+          "display_node": "21",
+          "parent_node": null,
+          "real_node_id": "21"
+        },
+        "22": {
+          "node_id": "22",
+          "display_node": "22",
+          "parent_node": null,
+          "real_node_id": "22"
+        }
+      }
+    },
+    "run": 6
+  },
+  {
+    "promptId": "6caf47b0-8c90-44d9-bc27-b27b8115f2ff",
+    "seconds": 34.18290569999954,
+    "history": {
+      "prompt": [
+        8,
+        "6caf47b0-8c90-44d9-bc27-b27b8115f2ff",
+        {
+          "1": {
+            "class_type": "UNETLoader",
+            "inputs": {
+              "unet_name": "ming_image_0.1_design_layer_int8_convrot.safetensors",
+              "weight_dtype": "default"
+            },
+            "_meta": {
+              "title": "Ming 图像模型 INT8"
+            }
+          },
+          "2": {
+            "class_type": "CLIPLoader",
+            "inputs": {
+              "clip_name": "ming_image_0.1_ling_mini_2.0_layer_int8_convrot.safetensors",
+              "type": "qwen_image",
+              "device": "default"
+            },
+            "_meta": {
+              "title": "Ming 专用文本/视觉编码器 INT8"
+            }
+          },
+          "3": {
+            "class_type": "VAELoader",
+            "inputs": {
+              "vae_name": "ming_image_vae_bf16.safetensors"
+            },
+            "_meta": {
+              "title": "Ming RGBA VAE"
+            }
+          },
+          "4": {
+            "class_type": "LoadImage",
+            "inputs": {
+              "image": "momo_poster_fixture.png"
+            },
+            "_meta": {
+              "title": "选择要拆层的图片（附示例）"
+            }
+          },
+          "5": {
+            "class_type": "ResizeImageMaskNode",
+            "inputs": {
+              "input": [
+                "4",
+                0
+              ],
+              "resize_type": "scale total pixels",
+              "resize_type.megapixels": 1.0,
+              "scale_method": "lanczos"
+            },
+            "_meta": {
+              "title": "按比例缩放到约 1024² 像素"
+            }
+          },
+          "6": {
+            "class_type": "ResizeImageMaskNode",
+            "inputs": {
+              "input": [
+                "5",
+                0
+              ],
+              "resize_type": "scale to multiple",
+              "resize_type.multiple": 16,
+              "scale_method": "lanczos"
+            },
+            "_meta": {
+              "title": "尺寸对齐到 16 像素"
+            }
+          },
+          "7": {
+            "class_type": "GetImageSize",
+            "inputs": {
+              "image": [
+                "6",
+                0
+              ]
+            },
+            "_meta": {
+              "title": "读取工作尺寸"
+            }
+          },
+          "8": {
+            "class_type": "PrimitiveInt",
+            "inputs": {
+              "value": 2
+            },
+            "_meta": {
+              "title": "拆层数量 N（不含合成图）"
+            }
+          },
+          "9": {
+            "class_type": "ComfyMathExpression",
+            "inputs": {
+              "expression": "4*a+1",
+              "values.a": [
+                "8",
+                0
+              ]
+            },
+            "_meta": {
+              "title": "N 自动转换为 latent 长度"
+            }
+          },
+          "10": {
+            "class_type": "PrimitiveStringMultiline",
+            "inputs": {
+              "value": "1. All original typography on transparent background. Preserve Chinese lettering and numbers exactly.\n2. Complete pale blue-gray background, remove all lettering."
+            },
+            "_meta": {
+              "title": "各层内容（换图时按需改写）"
+            }
+          },
+          "11": {
+            "class_type": "StringFormat",
+            "inputs": {
+              "values.a": [
+                "8",
+                0
+              ],
+              "values.b": [
+                "10",
+                0
+              ],
+              "f_string": "Decompose this image into {a} layers.\nNumber of layers: {a}\n{b}"
+            },
+            "_meta": {
+              "title": "自动组合层数与分层要求"
+            }
+          },
+          "12": {
+            "class_type": "TextEncodeMingImageEdit",
+            "inputs": {
+              "clip": [
+                "2",
+                0
+              ],
+              "vae": [
+                "3",
+                0
+              ],
+              "prompt": [
+                "11",
+                0
+              ],
+              "images.image_1": [
+                "6",
+                0
+              ]
+            },
+            "_meta": {
+              "title": "按参考图和要求编码"
+            }
+          },
+          "13": {
+            "class_type": "ConditioningZeroOut",
+            "inputs": {
+              "conditioning": [
+                "12",
+                0
+              ]
+            },
+            "_meta": {
+              "title": "负向条件：特征归零"
+            }
+          },
+          "14": {
+            "class_type": "EmptyHunyuanLatentVideo",
+            "inputs": {
+              "width": [
+                "7",
+                0
+              ],
+              "height": [
+                "7",
+                1
+              ],
+              "length": [
+                "9",
+                1
+              ],
+              "batch_size": 1
+            },
+            "_meta": {
+              "title": "同时生成合成图和 N 个层"
+            }
+          },
+          "15": {
+            "class_type": "ModelSamplingFlux",
+            "inputs": {
+              "model": [
+                "1",
+                0
+              ],
+              "max_shift": 1.35,
+              "base_shift": 1.35,
+              "width": [
+                "7",
+                0
+              ],
+              "height": [
+                "7",
+                1
+              ]
+            },
+            "_meta": {
+              "title": "采样时间步"
+            }
+          },
+          "16": {
+            "class_type": "KSampler",
+            "inputs": {
+              "model": [
+                "15",
+                0
+              ],
+              "seed": 2026092607,
+              "steps": 12,
+              "cfg": 3.0,
+              "sampler_name": "euler",
+              "scheduler": "simple",
+              "positive": [
+                "12",
+                0
+              ],
+              "negative": [
+                "13",
+                0
+              ],
+              "latent_image": [
+                "14",
+                0
+              ],
+              "denoise": 1.0
+            },
+            "_meta": {
+              "title": "12步；标准 CFG 3 对应官方公式的 2"
+            }
+          },
+          "17": {
+            "class_type": "LatentCutToBatch",
+            "inputs": {
+              "samples": [
+                "16",
+                0
+              ],
+              "dim": "t",
+              "slice_size": 1
+            },
+            "_meta": {
+              "title": "各层独立解码，避免当成视频帧插值"
+            }
+          },
+          "18": {
+            "class_type": "VAEDecodeTiled",
+            "inputs": {
+              "samples": [
+                "17",
+                0
+              ],
+              "vae": [
+                "3",
+                0
+              ],
+              "tile_size": 512,
+              "overlap": 64,
+              "temporal_size": 8,
+              "temporal_overlap": 4
+            },
+            "_meta": {
+              "title": "解码 RGBA 图片层"
+            }
+          },
+          "19": {
+            "class_type": "ImageFromBatch",
+            "inputs": {
+              "image": [
+                "18",
+                0
+              ],
+              "batch_index": 0,
+              "length": 1
+            },
+            "_meta": {
+              "title": "第0张：模型合成图"
+            }
+          },
+          "20": {
+            "class_type": "ImageFromBatch",
+            "inputs": {
+              "image": [
+                "18",
+                0
+              ],
+              "batch_index": 1,
+              "length": [
+                "8",
+                0
+              ]
+            },
+            "_meta": {
+              "title": "第1张起：N个独立透明层"
+            }
+          },
+          "21": {
+            "class_type": "SaveImage",
+            "inputs": {
+              "images": [
+                "19",
+                0
+              ],
+              "filename_prefix": "MOMO_Poster_QA/composite-7"
+            },
+            "_meta": {
+              "title": "保存合成图"
+            }
+          },
+          "22": {
+            "class_type": "SaveImage",
+            "inputs": {
+              "images": [
+                "20",
+                0
+              ],
+              "filename_prefix": "MOMO_Poster_QA/run-7"
+            },
+            "_meta": {
+              "title": "保存各层 PNG（按生成顺序编号）"
+            }
+          }
+        },
+        {
+          "client_id": "momo-poster-qa-7",
+          "create_time": 1790356373525
+        },
+        [
+          "21",
+          "22"
+        ]
+      ],
+      "outputs": {
+        "21": {
+          "images": [
+            {
+              "filename": "composite-7_00001_.png",
+              "subfolder": "MOMO_Poster_QA",
+              "type": "output"
+            }
+          ]
+        },
+        "22": {
+          "images": [
+            {
+              "filename": "run-7_00001_.png",
+              "subfolder": "MOMO_Poster_QA",
+              "type": "output"
+            },
+            {
+              "filename": "run-7_00002_.png",
+              "subfolder": "MOMO_Poster_QA",
+              "type": "output"
+            }
+          ]
+        }
+      },
+      "status": {
+        "status_str": "success",
+        "completed": true,
+        "messages": [
+          [
+            "execution_start",
+            {
+              "prompt_id": "6caf47b0-8c90-44d9-bc27-b27b8115f2ff",
+              "timestamp": 1790356373528
+            }
+          ],
+          [
+            "execution_cached",
+            {
+              "nodes": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6",
+                "7",
+                "8",
+                "9",
+                "14",
+                "15"
+              ],
+              "prompt_id": "6caf47b0-8c90-44d9-bc27-b27b8115f2ff",
+              "timestamp": 1790356373545
+            }
+          ],
+          [
+            "execution_success",
+            {
+              "prompt_id": "6caf47b0-8c90-44d9-bc27-b27b8115f2ff",
+              "timestamp": 1790356406422
+            }
+          ]
+        ]
+      },
+      "meta": {
+        "21": {
+          "node_id": "21",
+          "display_node": "21",
+          "parent_node": null,
+          "real_node_id": "21"
+        },
+        "22": {
+          "node_id": "22",
+          "display_node": "22",
+          "parent_node": null,
+          "real_node_id": "22"
+        }
+      }
+    },
+    "run": 7
+  }
+]

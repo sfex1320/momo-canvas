@@ -1,3 +1,5 @@
+import { normalizeImageRequest } from '../imageRequest';
+import { applyCursorStyle, normalizeCursorStyle } from "../cursorTheme";
 import { create } from "zustand";
 import {
   DEFAULT_SETTINGS,
@@ -244,6 +246,7 @@ function normalize(v: Partial<Settings>): Settings {
     save: { ...DEFAULT_SETTINGS.save, ...(v.save ?? {}) },
     comfy: { ...DEFAULT_SETTINGS.comfy, ...(v.comfy ?? {}) },
     theme: v.theme ?? "dark",
+    cursorStyle: normalizeCursorStyle(v.cursorStyle),
     gpuBoost: v.gpuBoost ?? true,
     sound: { ...DEFAULT_SETTINGS.sound, ...(v.sound ?? {}) },
     hotkeys: normalizeHotkeys(v.hotkeys),
@@ -266,6 +269,12 @@ function normalize(v: Partial<Settings>): Settings {
     },
     // MCP 服务器（Streamable HTTP）：老数据无此键 → 空列表；逐项兜底必填字段
     mcp: {
+      // 旧配置仍是外部客户端；缺少本机服务字段时保持关闭。
+      localServer: {
+        enabled: v.mcp?.localServer?.enabled === true,
+        port: Number.isInteger(v.mcp?.localServer?.port) && Number(v.mcp?.localServer?.port) >= 1024 && Number(v.mcp?.localServer?.port) <= 65535
+          ? Number(v.mcp?.localServer?.port) : 39881,
+      },
       servers: (v.mcp?.servers ?? [])
         .filter((s) => s && typeof s.url === "string" && s.url.trim())
         .map((s) => ({
@@ -276,6 +285,9 @@ function normalize(v: Partial<Settings>): Settings {
           headers: s.headers && typeof s.headers === "object" ? s.headers : undefined,
         })),
     },
+    // 网络出口：浅合并默认值，老数据无此键 → 默认跟随系统代理
+    network: { ...DEFAULT_SETTINGS.network, ...(v.network ?? {}) },
+    imageRequest: normalizeImageRequest(v.imageRequest),
   };
 }
 
@@ -414,6 +426,7 @@ export const useSettings = create<SettingsState>((set, get) => {
         const adoptLocalAsr = !final.models.defaults.asr && !!readyAsr;
         if (adoptLocalAsr) final = { ...final, models: { ...final.models, defaults: { ...final.models.defaults, asr: modelKey("local-asr", readyAsr!.id) } } };
         applyTheme(final.theme);
+        applyCursorStyle(final.cursorStyle);
         applyGpu(final.gpuBoost);
         set({ settings: final, loaded: true });
         if (adoptLocalAsr) commit(final);
@@ -425,13 +438,16 @@ export const useSettings = create<SettingsState>((set, get) => {
       if (!raw || typeof raw !== "object") throw new Error("配置文件格式不正确");
       const next = normalize(raw as Partial<Settings>);
       applyTheme(next.theme);
+      applyCursorStyle(next.cursorStyle);
       applyGpu(next.gpuBoost);
       commit(next);
     },
 
     update: (key, value) => {
       const next = { ...get().settings, [key]: value };
-      if (key === "theme") applyTheme(next.theme);
+      if (key === "imageRequest") next.imageRequest = normalizeImageRequest(next.imageRequest);
+      if (key === "cursorStyle") { next.cursorStyle = normalizeCursorStyle(value); applyCursorStyle(next.cursorStyle); }
+      if (key === "theme") { applyTheme(next.theme); applyCursorStyle(next.cursorStyle); }
       if (key === "gpuBoost") applyGpu(next.gpuBoost);
       commit(next);
     },

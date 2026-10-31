@@ -1,3 +1,4 @@
+import { NumberInput } from "../../ui/NumberInput";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useBoard } from "../../core/stores/boardStore";
@@ -33,7 +34,7 @@ export function DesignTools({onClose}:{onClose:()=>void}) {
       <p className="design-hint">标准色、字体和文字规则进入生成提示词。品牌图片在参考建议中显示，由你接受后才投喂；原生可编辑字体仍需排版工具处理。</p>
       <button className="btn primary" onClick={()=>{useDesign.getState().save(boardId,kit);toast("品牌包已保存","ok");}}>保存品牌包</button>
     </div>:<div className="design-fields">
-      <div className="design-grid">{([["widthMm","宽 mm"],["heightMm","高 mm"],["dpi","DPI"],["bleedMm","出血 mm"],["safeMm","安全区 mm"],["scale","缩尺 1:"]] as const).map(([key,label])=><label key={key}>{label}<input className="input sm" type="number" min={key==="bleedMm"||key==="safeMm"?0:1} value={spec[key]} onChange={e=>setSpec({...spec,[key]:Number(e.target.value)})}/></label>)}</div>
+      <div className="design-grid">{([["widthMm","宽 mm"],["heightMm","高 mm"],["dpi","DPI"],["bleedMm","出血 mm"],["safeMm","安全区 mm"],["scale","缩尺 1:"]] as const).map(([key,label])=><label key={key}>{label}<NumberInput className="input sm" type="number" min={key==="bleedMm"||key==="safeMm"?0:1} value={spec[key]} onChange={e=>setSpec({...spec,[key]:Number(e.target.value)})}/></label>)}</div>
       <label>背景<input type="color" value={spec.background} onChange={e=>setSpec({...spec,background:e.target.value})}/></label><p className="design-hint">{size}。创建时将选中的顶层素材放入画板，越界内容导出时裁切；出血区铺背景色。</p>
       <button className="btn primary" onClick={()=>{try{createArtboard(spec);toast("尺寸画板已创建","ok");}catch(e){pushError("尺寸画板",errMsg(e));}}}>创建画板（收纳所选素材）</button>
       {groups.map(g=><div className="design-board-row" key={g.id}><b>{String((g.data as {title?:string}).title)}</b><div>{([['left','左对齐'],['center','居中'],['top','顶对齐'],['distribute','水平分布']] as const).map(([key,label])=><button className="btn sm" key={key} onClick={()=>alignArtboard(g.id,key)}>{label}</button>)}<button className="btn sm primary" onClick={()=>void exportArtboard(g.id).catch(e=>pushError("画板导出",errMsg(e)))}>导出 PNG＋尺寸清单</button></div></div>)}

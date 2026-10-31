@@ -1,0 +1,166 @@
+{
+  "1": {
+    "class_type": "UNETLoader",
+    "inputs": {
+      "unet_name": "qwen_image_2.1_int8_convrot.safetensors",
+      "weight_dtype": "default"
+    }
+  },
+  "2": {
+    "class_type": "CLIPLoader",
+    "inputs": {
+      "clip_name": "qwen3vl_8b_int8_convrot.safetensors",
+      "type": "qwen_image",
+      "device": "default"
+    }
+  },
+  "3": {
+    "class_type": "VAELoader",
+    "inputs": {
+      "vae_name": "qwen_image_2.1_vae_bf16.safetensors"
+    }
+  },
+  "4": {
+    "class_type": "Qwen21UnifiedEncode",
+    "inputs": {
+      "clip": [
+        "2",
+        0
+      ],
+      "vae": [
+        "3",
+        0
+      ],
+      "width": [
+        "9",
+        0
+      ],
+      "height": [
+        "9",
+        1
+      ],
+      "mode": [
+        "13",
+        1
+      ],
+      "transparent": false,
+      "prompt": [
+        "13",
+        0
+      ],
+      "negative_prompt": "",
+      "reference_fit": "完整保留（补白边）",
+      "image_1": [
+        "10",
+        0
+      ],
+      "image_2": [
+        "11",
+        0
+      ]
+    }
+  },
+  "5": {
+    "class_type": "QwenImage21Cache",
+    "inputs": {
+      "model": [
+        "1",
+        0
+      ],
+      "device": "auto",
+      "dtype": "default"
+    }
+  },
+  "6": {
+    "class_type": "KSampler",
+    "inputs": {
+      "model": [
+        "5",
+        0
+      ],
+      "positive": [
+        "4",
+        0
+      ],
+      "negative": [
+        "4",
+        1
+      ],
+      "latent_image": [
+        "9",
+        2
+      ],
+      "seed": 9262101,
+      "steps": 40,
+      "cfg": 1.0,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "denoise": 1.0
+    }
+  },
+  "7": {
+    "class_type": "VAEDecode",
+    "inputs": {
+      "samples": [
+        "6",
+        0
+      ],
+      "vae": [
+        "3",
+        0
+      ]
+    }
+  },
+  "8": {
+    "class_type": "SaveImage",
+    "inputs": {
+      "images": [
+        "7",
+        0
+      ],
+      "filename_prefix": "Qwen21_PE测试/古装诗文_官方PE"
+    }
+  },
+  "9": {
+    "class_type": "Qwen21Canvas",
+    "inputs": {
+      "aspect_ratio": "16:9",
+      "resolution": "2K 原生",
+      "alignment": "32",
+      "megapixels": 4.0,
+      "custom_width": 1920,
+      "custom_height": 1080,
+      "image": [
+        "10",
+        0
+      ]
+    }
+  },
+  "10": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "qwen21_test_cup.png"
+    }
+  },
+  "11": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "qwen21_test_fox.png"
+    }
+  },
+  "13": {
+    "class_type": "Qwen21PEWorkbench",
+    "inputs": {
+      "enabled": true,
+      "task": "文生图",
+      "prompt": "古装成年女子，写实摄影，人物放左侧，右上角分两行写“云想衣裳花想容，春风拂面露花浓。”，自然皮肤与柔和日光。",
+      "protected_text": "",
+      "t2i_model": "qwen3.5_9b_qwen_image_2.1_pe_t2i.int8_convrot.safetensors",
+      "edit_model": "qwen3.5_9b_qwen_image_2.1_pe_i2i.int8_convrot.safetensors",
+      "rewrite_seed": 42,
+      "max_new_tokens": 0,
+      "release_vram": true,
+      "refresh": 0
+    }
+  }
+}

@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {fitPosterText} from '../src/core/poster/textLayout.ts';
+globalThis.document={fonts:{load:async()=>[]},createElement:()=>({getContext:()=>({measureText:()=>({actualBoundingBoxLeft:0,actualBoundingBoxRight:100,actualBoundingBoxAscent:20,actualBoundingBoxDescent:0})})})};
+const text={confirmedText:'测试',fontFamily:'Test',fontSizePx:20,lineHeightPx:25,letterSpacingPx:0,sourceBox:[0,0,200,200],sourcePolygon:[[0,0],[200,0],[200,200],[0,200]]};
+const job={sourceSize:{width:400,height:400},outputSize:{width:400,height:400}};
+const fit=await fitPosterText(text,job);
+assert.deepEqual(fit.transform,[2,0,0,2,0,0],'单行字应保持字形比例，不能纵向拉长到十倍');
+const tilted=await fitPosterText({...text,sourcePolygon:[[20,30],[220,50],[200,250],[0,230]]},job);
+assert.ok(Math.abs(Math.hypot(...tilted.transform.slice(0,2))-Math.hypot(...tilted.transform.slice(2,4)))<1e-9);
+await assert.rejects(fitPosterText({...text,sourcePolygon:[[0,0],[200,0],[120,200],[0,200]]},job),/透视/);
+delete globalThis.document;
+console.log('通过：文字贴框保持字形比例、保留斜排方向、透视框显式拦截');

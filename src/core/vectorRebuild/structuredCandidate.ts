@@ -1,0 +1,212 @@
+/** I3 持久化与受控绘制合同；不改变 I1 算法，不保存可重算的逐段文字。 */
+import type { DrawingPath, FitPath, StructuredRedrawResult } from './structured/types';
+import type { StructureCorrection, PartRef } from './structured/types';
+import { validateStructureCorrections } from './structured/corrections';
+
+export type CompactAnchor = [number, number, number | null, number | null, number | null, number | null, number | null];
+export type CompactPath = { id: string; role: string; closed: boolean; anchors: CompactAnchor[]; segments: ('line' | 'curve')[]; subpaths: { closed: boolean; anchors: CompactAnchor[]; segments: ('line' | 'curve')[] }[]; over: string[]; under: string[]; connectedTo?: string };
+export type PartPaint = { d: string; fill: string; stroke: string; width: number };
+export type CompactPart = { id: string; name: string; z: number; parentId: string | null; semantic: boolean; anchors: number; paths: CompactPath[]; paints: PartPaint[]; notes: string[]; crossings: { upper: number; strokes: number[]; basis: string }[]; reference?: PartRef & { bbox: number[] } };
+export type StructuredCandidate = {
+  semantic?: boolean; modelVersion?: string;
+  schemaVersion: 1; parts: CompactPart[]; paper: string;
+  plan: { lower: string; upper: string; basis: string }[];
+  metrics: { anchors: number; shoelaces: number; coreMissing: number; coreExtra: number; totalMs: number; coreBlackPixels?: number; coreColorPixels?: number };
+  options: { tolerance: number }; corrections: StructureCorrection[]; offsets: Record<string, [number, number]>;
+};
+export const STRUCTURED_CANDIDATE_LIMIT = 5 * 1024 * 1024;
+const escape = (s: string) => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]!));
+const unescape = (s: string) => s.replace(/&(amp|lt|gt|quot|apos);/g, (_, c: string) => ({amp:'&',lt:'<',gt:'>',quot:'"',apos:"'"}[c]!));
+const fit = (p: FitPath) => ({ closed: p.closed, anchors: p.anchors.map(a => [a.position[0], a.position[1], a.type === 'corner' ? a.angle ?? 0 : null, a.handleIn?.[0] ?? null, a.handleIn?.[1] ?? null, a.handleOut?.[0] ?? null, a.handleOut?.[1] ?? null] as CompactAnchor), segments: p.segments.map(s => s.type) });
+export function compactStructuredResult(result: StructuredRedrawResult, tolerance: number): StructuredCandidate {
+  const parts = result.parts.map(p => {
+    const source = result.plan.parts.find(s => s.id === p.id)!;
+    const group = [...result.svg.matchAll(/<g\b([^>]*)>([\s\S]*?)<\/g>/g)].find(m => unescape(m[1].match(/\bid="([^"]*)"/)?.[1] ?? '') === p.id);
+    if (!group) throw Error('结构化部件缺少绘制图层');
+    const paints = [...group[2].matchAll(/<path\b[^>]*\/>/g)].map(([tag]) => {
+      const attr = (name: string) => tag.match(new RegExp(`\\b${name}="([^"]*)"`))?.[1];
+      return { d: attr('d') ?? '', fill: attr('fill') ?? 'none', stroke: attr('stroke') ?? 'none', width: Number(attr('stroke-width') ?? 0) };
+    });
+    const box = source.detection?.box;
+    return { id: p.id, name: p.name, z: p.z, parentId: p.parentId, semantic: p.semantic, anchors: p.anchors, paints,
+      ...(box ? {reference:{part:source.part,near:[(box[0]+box[2])/2,(box[1]+box[3])/2] as [number,number],bbox:[...box]}} : {}),
+      paths: source.paths.map((path: DrawingPath) => ({ id: path.id, role: path.role, ...fit(path), subpaths: (path.subpaths ?? []).map(fit), over: path.over ?? [], under: path.under ?? [], ...(path.jointLower?{connectedTo:path.jointLower}:{}) })),
+      notes: source.semanticNotes, crossings: source.crossings.map(c => ({ upper: c.upperStroke, strokes: c.strokeIds, basis: c.basis })) };
+  });
+  return validateStructured({ schemaVersion: 1, parts:disambiguateParts(parts), paper: result.plan.palette[result.plan.white].hex,
+    plan: result.plan.layers.accepted.map(l => ({ lower: l.lower, upper: l.upper, basis: l.basis })),
+    metrics: { anchors: result.metrics.anchors.total, shoelaces: result.metrics.shoelaceStrokes, coreMissing: result.metrics.core.coreMissingBlackPixels, coreExtra: result.metrics.core.coreExtraBlackPixels, coreBlackPixels:result.metrics.core.coreBlackPixels,coreColorPixels:result.metrics.core.coreColorPixels,totalMs: result.timings.total }, options: { tolerance }, corrections: result.plan.structureCorrections??[], offsets: {} });
+}
+
+/** 精确字段白名单：未知版本/键、坏坐标/路径、悬空引用一律抛出可显示原因。 */
+export function validateStructured(value: unknown): StructuredCandidate {
+  const fail = (why: string): never => { throw Error(`结构化草稿无效：${why}`); };
+  let nodes = 0;
+  const active = new Set<object>();
+  const jsonTree = (v: unknown, depth = 0): void => {
+    if (++nodes > 1_000_000 || depth > 32) fail('JSON结构超限');
+    if (v === null || typeof v === 'string' || typeof v === 'boolean' || typeof v === 'number' && Number.isFinite(v)) return;
+    if (!v || typeof v !== 'object' || active.has(v)) fail('必须为有限JSON树');
+    const object = v as object, array = Array.isArray(object), proto = Object.getPrototypeOf(object);
+    if (array ? proto !== Array.prototype : proto !== Object.prototype && proto !== null) fail('不支持的对象类型');
+    active.add(object);
+    for (const key of Reflect.ownKeys(object)) {
+      if (array && key === 'length') continue;
+      const d = Object.getOwnPropertyDescriptor(object,key)!;
+      if (typeof key !== 'string' || !d.enumerable || !('value' in d) || ['__proto__','prototype','constructor'].includes(key)) fail('含未知字段或访问器');
+      if (array && (!/^(0|[1-9]\d*)$/.test(String(key)) || Number(key) >= (object as unknown[]).length)) fail('数组含未知字段');
+      jsonTree(d.value,depth+1);
+    }
+    active.delete(object);
+  };
+  jsonTree(value);
+  let bytes: number;
+  try { bytes = new TextEncoder().encode(JSON.stringify(value)).byteLength; } catch { return fail('必须为JSON数据'); }
+  if (bytes > STRUCTURED_CANDIDATE_LIMIT) fail('单候选超过5MB，请降低细节');
+  const record = (v: unknown, keys?: string[]): Record<string, unknown> => {
+    if (!v || typeof v !== 'object' || Array.isArray(v) || ![Object.prototype, null].includes(Object.getPrototypeOf(v))) return fail('须为普通对象');
+    const descriptors = Object.getOwnPropertyDescriptors(v), own = Reflect.ownKeys(v);
+    if (own.some(k => typeof k !== 'string' || !descriptors[k].enumerable || !('value' in descriptors[k]) || ['__proto__','constructor','prototype'].includes(k))) fail('含不支持字段或访问器');
+    if (keys && (own.length !== keys.length || keys.some(k => !Object.prototype.hasOwnProperty.call(v, k)))) fail(`字段不认识或缺失（应为 ${keys.join('、')}）`);
+    return v as Record<string, unknown>;
+  };
+  const arr = (v: unknown): unknown[] => Array.isArray(v) && v.length <= 50000 && Object.keys(v).length === v.length ? v : fail('数组无效或超限');
+  const num = (v: unknown): number => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 1e9 ? v : fail('数值不是有限坐标');
+  const count = (v: unknown): number => Number.isInteger(num(v)) && (v as number) >= 0 ? v as number : fail('计数无效');
+  const str = (v: unknown): string => typeof v === 'string' && v.length < 2_000_000 ? v : fail('文字无效');
+  const id = (v: unknown): string => /^[\w.-]{1,160}$/.test(str(v)) ? v as string : fail('标识无效');
+  const color = (v: unknown): string => /^(?:#[\da-fA-F]{6}|none)$/.test(str(v)) ? v as string : fail('颜色无效');
+  const strings = (v: unknown) => arr(v).map(str);
+  const boolean = (v: unknown) => typeof v === 'boolean' ? v : fail('布尔值无效');
+  const geometry = (v: unknown) => {
+    const p = record(v, ['closed','anchors','segments']);
+    return { closed: boolean(p.closed), anchors: arr(p.anchors).map(a => {
+      const row = arr(a); if (row.length !== 7) fail('锚点必须为7项');
+      row.forEach((n, i) => { if (i < 2 || n !== null) num(n); });
+      if ((row[3] === null) !== (row[4] === null) || (row[5] === null) !== (row[6] === null)) fail('手柄坐标不完整');
+      return row.slice() as CompactAnchor;
+    }), segments: arr(p.segments).map(s => s === 'line' || s === 'curve' ? s : fail('未知分段类型')) };
+  };
+  const s = record(value, ['schemaVersion','parts','paper','plan','metrics','options','corrections','offsets',...(value && typeof value==='object' && 'semantic' in value?['semantic']:[]),...(value && typeof value==='object' && 'modelVersion' in value?['modelVersion']:[])]);
+  const detection = {...(s.semantic!==undefined?{semantic:boolean(s.semantic)}:{}),...(s.modelVersion!==undefined?{modelVersion:str(s.modelVersion)}:{})};
+  if (s.schemaVersion !== 1) fail('不支持此版本');
+  const parts = arr(s.parts).map(v => {
+    const p = record(v, ['id','name','z','parentId','semantic','anchors','paths','paints','notes','crossings',...(v && typeof v==='object' && 'reference' in v ? ['reference'] : [])]);
+    let reference: CompactPart['reference'];
+    if(p.reference!==undefined){const r=record(p.reference,['part','near','bbox']),near=arr(r.near).map(num),bbox=arr(r.bbox).map(num);if(near.length!==2||bbox.length!==4||bbox[0]>=bbox[2]||bbox[1]>=bbox[3])fail('检测框无效');reference={part:str(r.part),near:near as [number,number],bbox};}
+    return { id: id(p.id), name: str(p.name), z: count(p.z), parentId: p.parentId === null ? null : id(p.parentId), semantic: boolean(p.semantic), anchors: count(p.anchors), notes: strings(p.notes),...(reference?{reference}:{}),
+      paints: arr(p.paints).map(v => { const paint = record(v, ['d','fill','stroke','width']); const d = str(paint.d); if (!d || !/^[MmLlHhVvCcSsQqTtAaZz\deE+.,\s-]+$/.test(d)) fail('绘制路径含未知内容'); if (num(paint.width) < 0) fail('负线宽'); return { d, fill: color(paint.fill), stroke: color(paint.stroke), width: num(paint.width) }; }),
+      paths: arr(p.paths).map(v => { const path = record(v, ['id','role','closed','anchors','segments','subpaths','over','under',...(v&&typeof v==='object'&&'connectedTo' in v?['connectedTo']:[])]); if (!['silhouette','face','detail','shoelace','lace','occlusion-silhouette','occlusion-face','joint-rim','joint-face'].includes(str(path.role))) fail('未知路径角色'); return { id: id(path.id), role: str(path.role), ...geometry({closed:path.closed,anchors:path.anchors,segments:path.segments}), subpaths: arr(path.subpaths).map(geometry), over: strings(path.over), under: strings(path.under),...(path.connectedTo!==undefined?{connectedTo:id(path.connectedTo)}:{}) }; }),
+      crossings: arr(p.crossings).map(v => { const c = record(v, ['upper','strokes','basis']); return { upper: count(c.upper), strokes: arr(c.strokes).map(count), basis: str(c.basis) }; }) };
+  });
+  const ids = new Set(parts.map(p => p.id));
+  if (!parts.length || ids.size !== parts.length || parts.some(p => p.parentId !== null && (!ids.has(p.parentId)||(p.reference?.part==='鞋带'||p.paths.some(path=>path.role==='lace'))&&p.z<=(parts.find(q=>q.id===p.parentId)?.z??Infinity)) || p.paths.some(path=>path.connectedTo&&!ids.has(path.connectedTo)))) fail('部件为空、重复或父级缺失');
+  const offsets: StructuredCandidate['offsets'] = {};
+  for (const [key, v] of Object.entries(record(s.offsets))) { if (!ids.has(key)) fail('偏移部件不存在'); const pair = arr(v); if (pair.length !== 2) fail('偏移必须为二维'); offsets[key] = [num(pair[0]), num(pair[1])]; }
+  const m=record(s.metrics),metrics = record(s.metrics, ['anchors','shoelaces','coreMissing','coreExtra','totalMs',...['coreBlackPixels','coreColorPixels'].filter(k=>k in m)]), options = record(s.options, ['tolerance']);
+  if (![0.5,1,1.5].includes(num(options.tolerance))) fail('未知细节');
+  const corrections=copyStructureCorrections(s.corrections);
+  const plan = arr(s.plan).map(v => { const l = record(v, ['lower','upper','basis']); if (!ids.has(id(l.lower)) || !ids.has(id(l.upper))) fail('层序引用不存在'); return { lower: id(l.lower), upper: id(l.upper), basis: str(l.basis) }; });
+  if (num(metrics.totalMs) < 0) fail('用时无效');
+  return { schemaVersion: 1, ...detection, parts, paper: color(s.paper), plan, metrics: { anchors: count(metrics.anchors), shoelaces: count(metrics.shoelaces), coreMissing: count(metrics.coreMissing), coreExtra: count(metrics.coreExtra), totalMs: num(metrics.totalMs),...Object.fromEntries(['coreBlackPixels','coreColorPixels'].filter(k=>k in metrics).map(k=>[k,count(metrics[k])])) }, options: { tolerance: num(options.tolerance) }, corrections, offsets };
+}
+export function structuredSvg(s: StructuredCandidate, width: number, height: number): string {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><path id="paper" fill="${s.paper}" d="M0,0L${width},0L${width},${height}L0,${height}Z"/>${s.parts.slice().sort((a,b)=>a.z-b.z).map(p => `<g id="${p.id}" data-part="${escape(p.name)}" data-z="${p.z}"${s.offsets[p.id] ? ` transform="translate(${s.offsets[p.id].join(' ')})"` : ''}>${p.paints.map(paint => `<path d="${paint.d}" fill="${paint.fill}" fill-rule="evenodd" stroke="${paint.stroke}" stroke-width="${paint.width}" stroke-linecap="round" stroke-linejoin="round"/>`).join('')}</g>`).join('')}</svg>`;
+}
+/** 校对采用 I1b 原协议；白名单快照避免未知字段、访问器或过量输入进入草稿。 */
+export function copyStructureCorrections(value: unknown, width=1e9, height=1e9): StructureCorrection[] {
+  const fail=():never=>{throw Error('结构化人工校对无效：字段、数量或坐标越界');};
+  const object=(v:unknown,keys:string[])=>{
+    if(!v||typeof v!=='object'||Array.isArray(v)||![Object.prototype,null].includes(Object.getPrototypeOf(v)))return fail();
+    const ds=Object.getOwnPropertyDescriptors(v),own=Reflect.ownKeys(v);
+    if(own.length!==keys.length||own.some(k=>typeof k!=='string'||!keys.includes(k)||!ds[k].enumerable||!('value' in ds[k])))return fail();
+    return v as Record<string,unknown>;
+  };
+  const point=(v:unknown):[number,number]=>{if(!Array.isArray(v)||v.length!==2||!v.every(n=>typeof n==='number'&&Number.isFinite(n)))return fail();return [v[0],v[1]];};
+  const ref=(v:unknown)=>{const r=object(v,['part','near']);if(typeof r.part!=='string'||r.part.length>200)return fail();return {part:r.part,near:point(r.near)};};
+  if(!Array.isArray(value)||value.length>100)return fail();
+  const result=value.map(v=>{
+    const kind=v&&typeof v==='object'?Object.getOwnPropertyDescriptor(v,'kind')?.value:undefined;
+    const c=object(v,kind==='ownershipLine'?['kind','source','partA','partB','line','sideA']:['kind','source','shoe','box']);
+    if(typeof c.source!=='string'||c.source.length>500)return fail();
+    if(kind==='ownershipLine') {if(!Array.isArray(c.line)||c.line.length!==2)return fail();return {kind,source:c.source,partA:ref(c.partA),partB:ref(c.partB),line:[point(c.line[0]),point(c.line[1])],sideA:c.sideA} as StructureCorrection;}
+    if(kind!=='laceRegion'||!Array.isArray(c.box)||c.box.length!==4)return fail();
+    return {kind,source:c.source,shoe:ref(c.shoe),box:[...point(c.box.slice(0,2)),...point(c.box.slice(2,4))]} as StructureCorrection;
+  });
+  validateStructureCorrections(result,width,height);return result;
+}
+export function partBounds(p:CompactPart):[number,number,number,number] {
+  if(p.reference)return p.reference.bbox as [number,number,number,number];
+  const points=p.paths.flatMap(path=>[path,...path.subpaths].flatMap(g=>g.anchors));
+  return [Math.min(...points.map(a=>a[0])),Math.min(...points.map(a=>a[1])),Math.max(...points.map(a=>a[0])),Math.max(...points.map(a=>a[1]))];
+}
+export function disambiguateParts(parts:CompactPart[]):CompactPart[] {
+  return parts.map(p=>{const same=parts.filter(q=>q.name===p.name).sort((a,b)=>{const x=partBounds(a),y=partBounds(b);return (x[0]+x[2])-(y[0]+y[2])||a.id.localeCompare(b.id);});
+    if(same.length<2)return p;const i=same.findIndex(q=>q.id===p.id);return {...p,name:same.length===2?`${p.name}（${i===0?'左':'右'}）`:`${p.name} ${i+1}`};});
+}
+/** 平均相邻点距在屏幕上达到16px才绘制编号；悬停信息始终可用。 */
+export function anchorLabelsVisible(g:Pick<CompactPath,'anchors'|'closed'>,scale:number):boolean {
+  const n=g.anchors.length,edges=n-(g.closed?0:1);if(edges<1)return true;
+  let distance=0;for(let i=0;i<edges;i++){const a=g.anchors[i],b=g.anchors[(i+1)%n];distance+=Math.hypot(a[0]-b[0],a[1]-b[1]);}
+  return distance/edges*scale>=16;
+}
+export type MoveHistory = { past: StructuredCandidate[]; future: StructuredCandidate[] };
+function commitEdit(s:StructuredCandidate,next:StructuredCandidate,h:MoveHistory):StructuredCandidate {
+  h.past.push(s);if(h.past.length>80)h.past.shift();h.future=[];return next;
+}
+export function commitPartMove(s: StructuredCandidate, id: string, offset: [number,number], history: MoveHistory): StructuredCandidate {
+  if (!s.parts.some(p => p.id === id) || !offset.every(Number.isFinite)) throw Error('结构化移动部件或坐标无效');
+  return commitEdit(s,{...s,offsets:{...s.offsets,[id]:offset}},history);
+}
+export function renameStructuredPart(s:StructuredCandidate,id:string,name:string,h:MoveHistory):StructuredCandidate {
+  name=name.trim();if(!name||name.length>80)throw Error('部件名称须为1–80个字');
+  if(!s.parts.some(p=>p.id===id))throw Error('找不到要改名的部件');
+  if(s.parts.some(p=>p.id!==id&&p.name===name))throw Error('部件名称已存在，请换一个名称');
+  if(s.parts.find(p=>p.id===id)!.name===name)return s;
+  return commitEdit(s,{...s,parts:s.parts.map(p=>p.id===id?{...p,name}:p)},h);
+}
+export function reorderStructuredPart(s:StructuredCandidate,id:string,direction:'up'|'down',h:MoveHistory):StructuredCandidate {
+  const ordered=s.parts.slice().sort((a,b)=>a.z-b.z),i=ordered.findIndex(p=>p.id===id),j=i+(direction==='up'?1:-1);
+  if(i<0)throw Error('找不到要调层的部件');if(j<0||j>=ordered.length)return s;
+  const a=ordered[i],b=ordered[j],z=new Map(s.parts.map(p=>[p.id,p.z]));z.set(a.id,b.z);z.set(b.id,a.z);
+  for(const p of ordered)if(p.parentId&&(p.reference?.part==='鞋带'||p.paths.some(path=>path.role==='lace'))&&(z.get(p.id)!<=z.get(p.parentId)!))throw Error('鞋带必须位于其所属鞋之上，不能这样调层');
+  return commitEdit(s,{...s,parts:s.parts.map(p=>({...p,z:z.get(p.id)!}))},h);
+}
+export function travelPartMove(s: StructuredCandidate, h: MoveHistory, direction: 'undo' | 'redo'): StructuredCandidate {
+  const from=direction==='undo'?h.past:h.future,to=direction==='undo'?h.future:h.past,next=from.pop();
+  if(!next)return s;to.push(s);return next;
+}
+export const hiddenPath=(p:CompactPath)=>p.role.startsWith('occlusion-');
+const roleLabel = (role: string) => ({silhouette:'外轮廓',face:'面',detail:'内部笔触',stroke:'内部笔触',shoelace:'内部笔触',lace:'鞋带','occlusion-silhouette':'遮挡补全外轮廓','occlusion-face':'遮挡补全面','joint-rim':'连接处的黑边','joint-face':'连接处的白面'}[role] ?? role);
+export function sortedPaths(p:CompactPart):CompactPath[] {
+  const rank=(r:string)=>r==='silhouette'?0:r==='face'?1:['detail','shoelace','lace'].includes(r)?2:r.startsWith('joint-')?3:4;
+  return p.paths.slice().sort((a,b)=>rank(a.role)-rank(b.role));
+}
+export function pathSummary(p: CompactPath,_part?:CompactPart,s?:StructuredCandidate): string {
+  // compoundPath的主路径与subpaths[0]是同一几何，不能重复计数。
+  const anchors=(p.subpaths.length?p.subpaths:[p]).flatMap(p=>p.anchors),corners=anchors.filter(a=>a[2]!==null);
+  const lower=s&&p.connectedTo?[s.parts.find(part=>part.id===p.connectedTo)?.name].filter(Boolean):[];
+  const label=p.role.startsWith('joint-')&&lower.length?`与${lower.join('、')}的连接处（${p.role==='joint-rim'?'黑边':'白面'}）`:roleLabel(p.role);
+  return `${label}${hiddenPath(p)?'（不可见，移动部件时才会露出）':''}：${p.closed ? '闭合' : '开放'}路径，${anchors.length} 个点，${corners.length} 个转角${corners.length ? `（${corners.slice(0,8).map(a=>`${a[2]!.toFixed(0)}°`).join('、')}）` : ''}，${anchors.length-corners.length} 个平滑点`;
+}
+export function partSummary(s: StructuredCandidate, p: CompactPart): string {
+  const connected=p.paths.map(path=>path.connectedTo).filter(Boolean);
+  const upper=[...new Set(s.plan.filter(l=>l.upper===p.id&&(!connected.length||connected.includes(l.lower))).filter(l=>(s.parts.find(p=>p.id===l.lower)?.z??Infinity)<p.z).map(l=>s.parts.find(p=>p.id===l.lower)?.name).filter(Boolean))];
+  const outlines=p.paths.filter(path=>path.role==='silhouette'),anchors=outlines.flatMap(path=>(path.subpaths.length?path.subpaths:[path]).flatMap(g=>g.anchors)),corners=anchors.filter(a=>a[2]!==null);
+  const faces=p.paths.filter(path=>path.role==='face').length,strokes=p.paths.filter(path=>['detail','shoelace','lace'].includes(path.role)).length;
+  return `${p.name}（第 ${p.z+1} 层${upper.length ? `，压在${upper.join('、')}上` : ''}）：外轮廓 ${outlines.length} 条，${anchors.length} 个点（${corners.length} 个转角${corners.length?' '+corners.map(a=>a[2]!.toFixed(0)+'°').join('/'):''}，${anchors.length-corners.length} 个平滑点）；面 ${faces} 块；内部笔触 ${strokes} 条。`;
+}
+export function pathInstructions(p: CompactPath): string[] {
+  return (p.subpaths.length?p.subpaths:[p]).flatMap((g,gi)=>g.segments.map((kind,i)=>`${gi ? `子路径 ${gi} · ` : ''}P${i+1}→P${(i+1)%Math.max(1,g.anchors.length)+1} ${kind==='curve'?'曲线':'直线'}${g.anchors[i]?.[2] !== null && g.anchors[i]?.[2] !== undefined ? `，角点 ${g.anchors[i][2]!.toFixed(1)}°` : ''}`));
+}
+export function laceInstructions(p: CompactPath, part: CompactPart): string {
+  const name=(id:string)=>`鞋带 #${Math.max(0,part.paths.filter(path=>path.role==='lace').findIndex(path=>path.id===id))+1}`;
+  return `${name(p.id)}：${p.over.length ? `在 ${p.over.map(name).join('、')} 上方` : '无已记录的下层交叉'}；${p.under.length ? `在 ${p.under.map(name).join('、')} 下方` : '无已记录的上层交叉'}。${part.crossings.map(c=>`交叉根号 ${c.strokes.map(n=>`#${n+1}`).join('/')}，#${c.upper+1} 在上；依据：${c.basis}`).join('；') || '交叉关系未确定，不能视为像素连续证据'}。`;
+}
+export function structuredMarkdown(s: StructuredCandidate): string {
+  const pathText=(path:CompactPath,p:CompactPart)=>`### ${pathSummary(path,p,s)}\n\n${path.role==='lace'?laceInstructions(path,p)+'\n\n':''}${pathInstructions(path).join('\n\n')}`;
+  return `# 结构化重绘绘制说明\n\n状态：待复核${s.corrections.length?` · 含人工校对 ${s.corrections.length} 条`:''}\n\n${s.parts.slice().sort((a,b)=>b.z-a.z).map(p=>{
+    const paths=sortedPaths(p),visible=paths.filter(path=>!hiddenPath(path)),hidden=paths.filter(hiddenPath);
+    return `## ${p.name}\n\n${partSummary(s,p)}\n\n${s.offsets[p.id] ? `手动偏移：${s.offsets[p.id].join(', ')} px\n\n` : ''}${p.notes.join('\n')}\n\n${visible.map(path=>pathText(path,p)).join('\n\n')}${hidden.length?`\n\n<details>\n<summary>遮挡补全（不可见，移动部件时才会露出）</summary>\n\n${hidden.map(path=>pathText(path,p)).join('\n\n')}\n\n</details>`:''}`;
+  }).join('\n\n')}`;
+}

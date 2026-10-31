@@ -43,7 +43,7 @@ export async function loadJSON<T>(file: string, key: string): Promise<T | null> 
   return r.ok ? r.value : null;
 }
 
-export async function saveJSON(file: string, key: string, value: unknown): Promise<void> {
+export async function saveJSON(file: string, key: string, value: unknown, options?: { throwOnError: boolean }): Promise<void> {
   try {
     if (isTauri) {
       const s = await getStore(file);
@@ -54,5 +54,6 @@ export async function saveJSON(file: string, key: string, value: unknown): Promi
     localStorage.setItem(`momo:${file}:${key}`, JSON.stringify(value));
   } catch (e) {
     console.warn("[persist] save failed", file, key, e);
+    if (options?.throwOnError) throw e;
   }
 }

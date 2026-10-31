@@ -1,0 +1,9 @@
+{
+  "channel": "codex-chat",
+  "elapsedSeconds": 30.98,
+  "validJson": true,
+  "promptChars": 468,
+  "imageSha256": "67473953F88218E465F347FB85DF704D722966F2D99E27F03C70335DCA6DC772",
+  "source": "生产编辑器实际输出；生产 Codex 视觉桥接",
+  "desktopUiTested": false
+}

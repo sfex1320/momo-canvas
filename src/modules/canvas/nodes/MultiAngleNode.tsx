@@ -9,16 +9,23 @@ import { IcCopy, IcLoading, IcOrbit, IcRefresh } from "../../../ui/icons";
 import { ModelPicker } from "../../../ui/ModelPicker";
 import { SpherePad } from "../../../ui/SpherePad";
 import { useBoard } from "../../../core/stores/boardStore";
-import { toast, useUi } from "../../../core/stores/uiStore";
+import { toast } from "../../../core/stores/uiStore";
 import { collectUpstream, runFlow } from "../../../core/runner";
 import { ANGLE_PRESETS, buildAnglePrompt, SHOT_LABELS } from "../../../core/cameraLight";
 import { Thumb } from "../../../ui/Thumb";
 import type { MultiAngleData } from "../../../core/types";
 
+/** 预设机位也驱动球面与滑杆；兼容旧稿只保存 preset、未写入角度的情况。 */
+const PRESET_POSITION: Partial<Record<MultiAngleData["preset"], { yaw: number; pitch: number }>> = {
+  back: { yaw: 180, pitch: 0 },
+  topdown: { yaw: 0, pitch: 45 },
+  lowangle: { yaw: 0, pitch: -30 },
+  aerial: { yaw: 0, pitch: 60 },
+};
+
 export const MultiAngleNode = memo(function MultiAngleNode({ id, data, selected }: NodeProps) {
   const d = data as MultiAngleData;
   const upd = useBoard((s) => s.updateData);
-  const setLightbox = useUi((s) => s.setLightbox);
   const nodes = useBoard((s) => s.nodes);
   const edges = useBoard((s) => s.edges);
   const up = useMemo(() => collectUpstream(id), [nodes, edges, id]);
@@ -27,7 +34,8 @@ export const MultiAngleNode = memo(function MultiAngleNode({ id, data, selected 
   const running = d.status === "running";
   const main = d.results?.[d.picked ?? 0];
   const presetMeta = ANGLE_PRESETS.find((p) => p.value === d.preset);
-  const promptPreview = mode === "prompt" ? buildAnglePrompt(d, up.texts) : "";
+  const position = PRESET_POSITION[d.preset] ?? { yaw: d.yaw, pitch: d.pitch };
+  const promptPreview = buildAnglePrompt(d, up.texts);
 
   const copyPrompt = async () => {
     try {
@@ -62,11 +70,11 @@ export const MultiAngleNode = memo(function MultiAngleNode({ id, data, selected 
       }
     >
       <div className="mnode-body">
-        <div className="sp-stage nodrag" title="点击球面直接定位机位；按住拖动环绕（绕到背面 = 拍背面）；双击复位正面">
+        <div className="sp-stage nodrag nopan" title="拖动从当前机位继续环绕；按住 Shift 精调；点击在当前半球定位；双击复位正面">
           <SpherePad
             mode="camera"
-            az={d.yaw}
-            el={d.pitch}
+            az={position.yaw}
+            el={position.pitch}
             image={upImage}
             shot={d.shot}
             onChange={(az, el) => upd(id, { yaw: az, pitch: Math.max(-60, Math.min(60, el)), preset: "custom" })}
@@ -78,7 +86,7 @@ export const MultiAngleNode = memo(function MultiAngleNode({ id, data, selected 
               key={p.value}
               className={`chip ${d.preset === p.value ? "on" : ""}`}
               title={p.prompt || "用上方球面/下方滑杆自定义机位"}
-              onClick={() => upd(id, { preset: p.value })}
+              onClick={() => upd(id, { preset: p.value, ...(PRESET_POSITION[p.value] ?? position) })}
             >
               {p.label}
             </button>
@@ -92,10 +100,10 @@ export const MultiAngleNode = memo(function MultiAngleNode({ id, data, selected 
             min={-180}
             max={180}
             step={5}
-            value={d.yaw}
-            onChange={(e) => upd(id, { yaw: +e.target.value, preset: "custom" })}
+            value={position.yaw}
+            onChange={(e) => upd(id, { yaw: +e.target.value, pitch: position.pitch, preset: "custom" })}
           />
-          <b>{d.yaw}°</b>
+          <b>{position.yaw}°</b>
         </div>
         <div className="slider-row" title="正值俯拍（相机升高），负值仰拍（相机降低）">
           <span>垂直俯仰</span>
@@ -105,10 +113,10 @@ export const MultiAngleNode = memo(function MultiAngleNode({ id, data, selected 
             min={-60}
             max={60}
             step={5}
-            value={d.pitch}
-            onChange={(e) => upd(id, { pitch: +e.target.value, preset: "custom" })}
+            value={position.pitch}
+            onChange={(e) => upd(id, { yaw: position.yaw, pitch: +e.target.value, preset: "custom" })}
           />
-          <b>{d.pitch}°</b>
+          <b>{position.pitch}°</b>
         </div>
         <div className="slider-row" title="取景远近：特写 → 远景">
           <span>景别缩放</span>
@@ -119,7 +127,7 @@ export const MultiAngleNode = memo(function MultiAngleNode({ id, data, selected 
             max={4}
             step={1}
             value={d.shot}
-            onChange={(e) => upd(id, { shot: +e.target.value, preset: "custom" })}
+            onChange={(e) => upd(id, { ...position, shot: +e.target.value, preset: "custom" })}
           />
           <b>{SHOT_LABELS[d.shot] ?? "中景"}</b>
         </div>
@@ -133,6 +141,11 @@ export const MultiAngleNode = memo(function MultiAngleNode({ id, data, selected 
         </div>
         {mode === "image" ? (
           <>
+            <details className="prompt-out prompt-preview nodrag nopan" data-node-interactive>
+              <summary>出图提示词（随参数实时更新）</summary>
+              <div className="po-head"><span>当前机位与景别</span><button className="icon-btn" title="复制提示词" aria-label="复制提示词" onClick={() => void copyPrompt()}><IcCopy size={14} /></button></div>
+              <textarea className="textarea nowheel" rows={5} readOnly value={promptPreview} />
+            </details>
             <ModelPicker role="image" value={d.modelId} onChange={(v) => upd(id, { modelId: v })} />
             <button className="btn primary nodrag" disabled={running} onClick={() => void runFlow(id)}>
               {running ? <IcLoading size={17} /> : <IcOrbit size={17} />}
@@ -140,7 +153,7 @@ export const MultiAngleNode = memo(function MultiAngleNode({ id, data, selected 
             </button>
             {main ? (
               <EditSurface id={id} src={main}>
-                <Thumb className="img-main" src={main} alt="" res onClick={() => setLightbox(main, upImage)} />
+                <Thumb className="img-main" src={main} alt="" res />
               </EditSurface>
             ) : running ? (
               <div className="skeleton">

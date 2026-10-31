@@ -1,0 +1,41 @@
+// 使用独立运行时的 Canvas，项目不新增渲染依赖；输出真实 PSD 供 Photoshop 回开。
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { mkdir, writeFile, readFile } from 'node:fs/promises';
+import { resolve, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+const require=createRequire(import.meta.url);
+const runtime=process.env.MOMO_QA_NODE_MODULES;
+assert.ok(runtime,'请设置 MOMO_QA_NODE_MODULES 为 load_workspace_dependencies 返回的 Node 包目录');
+const canvasLib=require(join(runtime,'@napi-rs/canvas'));
+const {createCanvas,loadImage,GlobalFonts}=canvasLib;
+const {build}=createRequire(require.resolve('vite/package.json'))('esbuild');
+const {readPsd,initializeCanvas}=require('ag-psd');
+initializeCanvas(createCanvas,undefined,(w,h)=>createCanvas(w,h).getContext('2d').createImageData(w,h));
+const dir=resolve('docs/qa/poster-rebuild/artifacts');await mkdir(dir,{recursive:true});
+const bundle=await build({entryPoints:[resolve('src/core/poster/export.ts')],bundle:true,platform:'node',format:'esm',packages:'external',write:false});
+const modulePath=resolve('node_modules/.cache/poster-qa/export.mjs');await mkdir(resolve('node_modules/.cache/poster-qa'),{recursive:true});await writeFile(modulePath,bundle.outputFiles[0].contents);
+const {buildPosterPsd,renderPosterComposite}=await import(pathToFileURL(modulePath).href+'?t='+Date.now());
+assert.ok(GlobalFonts.has('Microsoft YaHei'),'本机缺少夹具所用 Microsoft YaHei');
+const bg=createCanvas(2048,2048);bg.getContext('2d').fillStyle='#e9edf2';bg.getContext('2d').fillRect(0,0,2048,2048);
+const text=(id,copy,x,y,size)=>({id,rawText:copy,confirmedText:copy,confirmed:true,sourceBox:[x,y,1500,240],sourcePolygon:[],confidence:null,fontPostScriptName:'MicrosoftYaHei',fontFamily:'Microsoft YaHei',fontSizePx:size,lineHeightPx:size*1.5,letterSpacingPx:0,color:'#181818',align:'left',rotationDeg:0,baselinePx:size,transform:[1,0,0,1,x,y],mode:'editable',fontConfirmed:true});
+const job={schemaVersion:1,id:'fixture',boardId:'qa',sourceNodeId:'fixture',sourceHash:'solid-fixture-v1',inputRevision:1,revision:1,stage:'review_result',sourceSize:{width:2048,height:2048},inferenceSize:{width:1024,height:1024},outputSize:{width:2048,height:2048},sourceToInference:[.5,0,0,.5,0,0],inferenceToOutput:[2,0,0,2,0,0],texts:[text('title','秋日设计展',160,220,96),text('body','价格 ¥99.00\n2026.09.25',160,500,48)],layers:[{id:'bg',name:'背景',role:'background',src:bg.toDataURL('image/png'),box:[0,0,1,1],zIndex:0,visible:true,origin:'original',sourceHash:'bg',inferred:false,adopted:true},...['title','body'].map((id,i)=>({id,name:i?'正文':'主标题',role:'text',src:'',box:[0,0,1,1],zIndex:i+1,visible:true,origin:'text-render',sourceHash:'text',inferred:false,adopted:true,textId:id}))],issues:[],completedStages:{}};
+const renderer={createCanvas,loadImage,hasFont:name=>name==='MicrosoftYaHei'};
+const preview=await renderPosterComposite(job,renderer);await writeFile(join(dir,'fixture-preview.png'),preview.toBuffer('image/png'));
+for(const dpi of [72,300]) {
+ const bytes=await buildPosterPsd(job,preview.toDataURL('image/png'),dpi,renderer);
+ const psd=readPsd(bytes,{skipLayerImageData:true,skipCompositeImageData:true,skipThumbnail:true});
+ assert.equal(psd.width,2048);assert.equal(psd.height,2048);
+ assert.deepEqual(psd.children.map(l=>l.name),['背景','主标题','正文']);
+ assert.deepEqual(psd.children.filter(l=>l.text).map(l=>l.text.text.replace(/\r/g,'\n')),['秋日设计展','价格 ¥99.00\n2026.09.25']);
+ assert.equal(psd.children[1].text.style.font.name,'MicrosoftYaHei');
+ assert.equal(psd.children[1].text.style.fontSize,96);
+ await writeFile(join(dir,`fixture-${dpi}.psd`),bytes);
+}
+const missing=structuredClone(job);missing.texts[0].fontPostScriptName='MOMO_Fake_Font_Absent';
+await assert.rejects(()=>buildPosterPsd(missing,'',300,renderer),/字体/);
+const unconfirmed=structuredClone(job);unconfirmed.texts[0].confirmed=false;
+await assert.rejects(()=>buildPosterPsd(unconfirmed,'',300,renderer),/校对/);
+await writeFile(join(dir,'fixture.json'),JSON.stringify({...job,layers:job.layers.map(l=>({...l,src:l.id==='bg'?'fixture-background.png':''}))},null,2));
+await writeFile(join(dir,'fixture-background.png'),bg.toBuffer('image/png'));
+console.log('通过：2048混合PSD结构、中文/空格/换行、层序、72/300 DPI、缺字体及未校对拦截；真实Photoshop验收另记');

@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict';
+import {normalizeManualQuad,fitFreeSceneLayer,tileScenePlane} from '../src/core/sceneComposite/surface.ts';
+import {textureUv,prefilterSceneTexture} from '../src/core/sceneComposite/raster.ts';
+import {createSceneLayer} from '../src/core/sceneComposite/state.ts';
+import {withSceneVisionDeadline} from '../src/core/sceneComposite/visionDeadline.ts';
+import {validSceneContour,parseSceneJson,parseSceneAnalysis} from '../src/core/sceneComposite/analysis.ts';
+import {readFileSync} from 'node:fs';
+const q=[[-.2,.1],[1.2,0],[1.1,1.3],[-.1,1]];
+assert.deepEqual(normalizeManualQuad([q[0],q[3],q[2],q[1]]),q,'逆时针和画外四角统一为同一平面');
+assert.equal(normalizeManualQuad([q[0],q[2],q[1],q[3]]),undefined,'交叉角拒绝');
+assert.equal(validSceneContour(q,true),true);
+assert.equal(validSceneContour(q),false,'模型坐标仍严格限制在原图内');
+const layer=createSceneLayer({src:'test',label:'方图'});
+const fit=fitFreeSceneLayer(layer,1,1.5);
+assert.ok(Math.abs((fit.quad[1][0]-fit.quad[0][0])*1.5/(fit.quad[3][1]-fit.quad[0][1])-1)<1e-9,'框与方图比例一致');
+assert.deepEqual(fitFreeSceneLayer(fit,1,1.5),fit,'适配幂等');
+const region={id:'wall',quad:q,polygon:q,holes:[],sizeCm:[200,100]};
+const tiled=tileScenePlane(fit,region,1,1.5,25);
+assert.deepEqual(tiled.repeat,[4,2]);
+assert.deepEqual(tiled.quad,q);
+for(const pattern of ['normal','mirror','alternate']){
+ const l={...tiled,repeat:[2,2],offset:[0,0],tilePattern:pattern};
+ const a=textureUv(l,.1,.1,2,1),b=textureUv(l,.6,.1,2,1),c=textureUv(l,.1,.6,2,1);
+ assert.ok(Math.abs(a[0]-(pattern==='mirror'?.8:.2))<1e-9);
+ assert.ok(Math.abs(b[0]-(pattern==='normal'?.2:.8))<1e-9);
+ assert.ok(Math.abs(c[0]-(pattern==='normal'?.2:.8))<1e-9);
+}
+assert.deepEqual(parseSceneJson('<think>{"regions":[]}</think>{"regions":[{"id":"actual"}]}'),{regions:[{id:'actual'}]},'思考中的示例不参与区域解析');
+assert.equal(parseSceneJson('<think>{"regions":[]}'),null,'未结束的思考不当最终输出');
+let aborted=false;
+await assert.rejects(withSceneVisionDeadline(new AbortController().signal,signal=>new Promise(()=>{signal.addEventListener('abort',()=>{aborted=true;});}),15),/超时/);
+assert.equal(aborted,true,'总时限结束同时取消底层请求');
+const cancel=new AbortController();
+const request=withSceneVisionDeadline(cancel.signal,()=>new Promise(()=>{}),100);
+cancel.abort();await assert.rejects(request,{name:'AbortError'});
+const response=JSON.parse(readFileSync(new URL('../docs/qa/scene-composite/viewport-20260927/scene.json',import.meta.url),'utf8'));
+const analysis=parseSceneAnalysis(parseSceneJson(response.text));
+const checker={width:64,height:64,data:new Uint8ClampedArray(64*64*4)};
+for(let y=0;y<64;y++)for(let x=0;x<64;x++){const i=(y*64+x)*4;checker.data.fill((x+y)%2?255:0,i,i+3);checker.data[i+3]=255;}
+const filtered=prefilterSceneTexture(checker,8,8);
+assert.equal(filtered.width,8);assert.equal(filtered.height,8);
+assert.ok(filtered.data.every((v,i)=>i%4===3?v===255:v>=127&&v<=128),'细密网格缩小应成为均匀灰色，不能混叠成大条纹');
+console.log(`本轮真实 M3 返回 ${analysis.regions.length} 个有效结构，${analysis.warnings.length} 项结构警告（不等于视觉精准度验收）`);
+console.log('比例、画外四角、方向、透视拼贴、思考过滤、超时及停止测试通过');

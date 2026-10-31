@@ -1,5 +1,19 @@
 import type {MomoSkill} from "./skillTypes";
 
+/** 1.0.0 原始内置正文；只认原文和换行差异，用户编辑过的指令保持原样。 */
+const LEGACY_SCRIPT_WRITING_INSTRUCTIONS=`---
+name: script-writing
+description: 目标需要生成剧本、角色设定、场景或镜头文本时使用。
+---
+# 剧本与素材定义
+
+保留用户指定题材、时长、对白和视觉约束。输出故事目标、冲突、因果动作、场景和人物表，再写可执行镜头段落；每镜包含稳定 shot_id、开始/结束毫秒、剧情目的、对白、动作、机位和所需参考素材。总时长要可求和，不以“约两分钟”掩盖不完整段落。
+
+角色设定记录年龄、外观、服装、关键道具、不可变特征；场景记录入口、光源、空间尺度和固定物。分镜引用这些定义，不在不同镜头悄悄变装或改变持物手。素材尚未生成时明确写“待生成”，不能伪造已存在的资产 ID。
+
+修改第三镜时仅重写该镜及确有连续性影响的后续镜头，列明影响理由；保留其余镜头内容。输出作品正文和必要结构数据，不输出私有思维过程。
+`;
+
 /** 删除标记同时过滤内置种子与历史保存项，更新、重启不能复活被删技能。 */
 export function mergeSkillCatalog(builtins:MomoSkill[],installed:MomoSkill[],deletedBuiltinIds:string[]):MomoSkill[]{
   const removed=new Set(deletedBuiltinIds),merged=builtins.filter(s=>!removed.has(s.id));
@@ -10,6 +24,11 @@ export function mergeSkillCatalog(builtins:MomoSkill[],installed:MomoSkill[],del
     const seed=merged[index];
     merged[index]=s.id==="builtin-element-decompose"&&s.source==="builtin"&&s.name==="元素拆解"&&s.version==="1.0.0"
       ? {...s,name:seed.name,version:seed.version,description:seed.description}:s;
+    if(s.id==="builtin-agent-script-writing"&&s.source==="builtin"&&s.version==="1.0.0"
+      &&seed.source==="builtin"&&seed.version==="1.1.0"
+      &&s.instructions.replace(/\r\n/g,"\n")===LEGACY_SCRIPT_WRITING_INSTRUCTIONS){
+      merged[index]={...s,version:seed.version,instructions:seed.instructions};
+    }
     // 仅同步内置项的旧界面名称，保留用户改名、指令与启停设置。
     if(s.source==="builtin"){
       const current=merged[index];

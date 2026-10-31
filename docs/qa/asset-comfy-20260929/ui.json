@@ -1,0 +1,81 @@
+{
+  "checks": [
+    {
+      "name": "资产库可以打开",
+      "passed": true
+    },
+    {
+      "name": "快捷栏内拖拽保持显示",
+      "passed": true
+    },
+    {
+      "name": "快捷栏投放不关闭资产库",
+      "passed": true
+    },
+    {
+      "name": "离开资产库才隐藏",
+      "passed": true
+    },
+    {
+      "name": "任务项显示自动参考模式",
+      "passed": true
+    },
+    {
+      "name": "中断拖拽后重新打开能恢复",
+      "passed": true
+    },
+    {
+      "name": "1440px 运行按钮在首行右上角",
+      "passed": true
+    },
+    {
+      "name": "1440px 瀑布流与运行按钮同行靠右",
+      "passed": true
+    },
+    {
+      "name": "1024px 运行按钮在首行右上角",
+      "passed": true
+    },
+    {
+      "name": "1024px 瀑布流与运行按钮同行靠右",
+      "passed": true
+    },
+    {
+      "name": "700px 运行按钮在首行右上角",
+      "passed": true
+    },
+    {
+      "name": "700px 瀑布流与运行按钮同行靠右",
+      "passed": true
+    },
+    {
+      "name": "无渲染异常",
+      "passed": true
+    },
+    {
+      "name": "参数增多时自动扩宽",
+      "passed": true
+    },
+    {
+      "name": "保留手动六列",
+      "passed": true
+    },
+    {
+      "name": "可恢复自动列宽",
+      "passed": true
+    },
+    {
+      "name": "原生拖影是卡片大小 PNG，资产 id 在投放前保留",
+      "passed": true
+    },
+    {
+      "name": "原生投放复用快捷方式发送并清理状态",
+      "passed": true
+    },
+    {
+      "name": "原生快捷栏投放保持资产库可见",
+      "passed": true
+    }
+  ],
+  "errors": []
+}

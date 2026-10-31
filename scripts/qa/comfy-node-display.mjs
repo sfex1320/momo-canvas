@@ -1,0 +1,64 @@
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
+import { mkdir, writeFile } from 'node:fs/promises';
+
+const require = createRequire(import.meta.url);
+const runtime = process.env.MOMO_QA_NODE_MODULES ?? 'C:/Users/96311/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules';
+const {chromium} = require(join(runtime, 'playwright'));
+const port = process.env.MOMO_QA_PORT ?? '1430';
+const output = 'docs/qa/comfy-node-display-20260928';
+await mkdir(output, {recursive: true});
+const browser = await chromium.launch({headless: true});
+const page = await browser.newPage({viewport: {width: 1420, height: 840}});
+const errors = [], remote = [], checks = [];
+page.on('pageerror', error => errors.push(error.message));
+page.on('request', request => {const url = new URL(request.url()); if(!['data:', 'blob:'].includes(url.protocol) && url.hostname !== '[::1]') remote.push(request.url());});
+const node = id => page.locator(`.react-flow__node[data-id="${id}"]`);
+const inspect = id => node(id).evaluate(element => {
+  const shell = element.querySelector('.mnode'), image = element.querySelector('.img-main'), body = element.querySelector('.mnode-body');
+  const css = getComputedStyle(shell), imgCSS = getComputedStyle(image);
+  return {media: shell.classList.contains('media'), selected: shell.classList.contains('sel'), width: shell.getBoundingClientRect().width, height: shell.getBoundingClientRect().height, shellShadow: css.boxShadow, bodyPadding: getComputedStyle(body).padding, imageShadow: imgCSS.boxShadow, summary: !!element.querySelector('.gen-sum'), textOutput: !!element.querySelector('.comfy-textout'), runInstructions: element.textContent.includes('运行说明'), toolbarOpacity: getComputedStyle(element.querySelector('.mnode-toolbar')).opacity};
+});
+const settleSelection = id => page.waitForFunction(id => {
+  const element = document.querySelector(`.react-flow__node[data-id="${id}"]`);
+  return element.querySelector('.mnode').classList.contains('sel') && getComputedStyle(element.querySelector('.mnode-toolbar')).opacity === '1' && !element.querySelector('.img-main').getAnimations().some(animation => animation.playState === 'running');
+}, id);
+try {
+  await page.goto(`http://[::1]:${port}/scripts/qa/comfy-node-display.html`, {waitUntil: 'networkidle'});
+  await node('qa-comfy-image').locator('.img-main').waitFor();
+  await page.waitForFunction(() => [...document.querySelectorAll('.img-main')].every(image => image.complete && image.naturalWidth > 0) && document.querySelector('.react-flow__node[data-id="qa-comfy-image"] .mnode').getBoundingClientRect().width < 300);
+  const before = await inspect('qa-comfy-image'), standard = await inspect('qa-imagegen');
+  assert.equal(before.media, true); assert.equal(before.summary, false); assert.equal(before.textOutput, false); assert.equal(before.runInstructions, false);
+  assert.equal(before.shellShadow, 'none'); assert.equal(before.bodyPadding, '0px');
+  assert.equal(before.width, standard.width); assert.equal(before.height, standard.height); assert.equal(before.imageShadow, standard.imageShadow);
+  checks.push('Comfy 单图无元信息或说明 DOM，媒体尺寸、卡片外框、图片投影与普通生图一致');
+  await page.screenshot({path: `${output}/single-images.png`});
+  await node('qa-comfy-image').locator('.img-main').click();
+  await settleSelection('qa-comfy-image');
+  const selected = await inspect('qa-comfy-image');
+  assert.equal(selected.selected, true); assert.equal(selected.shellShadow, 'none');
+  await node('qa-comfy-image').getByRole('button', {name: '编辑', exact: true}).click();
+  await page.getByRole('button', {name: /元素.*拆层/}).waitFor();
+  await page.waitForFunction(() => !document.querySelector('.ne-menu-pop').getAnimations().some(animation => animation.playState === 'running'));
+  checks.push('选中后浮动工具栏仍可打开编辑菜单与元素入口');
+  await page.screenshot({path: `${output}/selected-editor.png`});
+  await page.keyboard.press('Escape');
+  await node('qa-imagegen').locator('.img-main').click();
+  await settleSelection('qa-imagegen');
+  const selectedStandard = await inspect('qa-imagegen');
+  assert.equal(selected.imageShadow, selectedStandard.imageShadow); assert.equal(selected.width, selectedStandard.width); assert.equal(selected.height, selectedStandard.height);
+  checks.push('选择态光环和尺寸与普通生图一致，没有额外卡片外框');
+  await node('qa-comfy-text').getByText('纯文字工作流的实际输出仍能阅读和复制。', {exact: true}).waitFor();
+  assert.equal(await node('qa-comfy-text').getByRole('button', {name: '复制文本输出', exact: true}).count(), 1);
+  checks.push('纯文字输出保留阅读和复制');
+  await node('qa-comfy-text').getByRole('button', {name: '编辑文字', exact: true}).click();
+  await node('qa-comfy-text').getByRole('textbox', {name: '编辑文字输出'}).fill('手动改好的下游提示词');
+  await node('qa-comfy-text').getByRole('button', {name: '保存文字', exact: true}).click();
+  assert.equal(await node('qa-comfy-text').locator('.comfy-textout pre').innerText(), '手动改好的下游提示词');
+  assert.match(await node('qa-comfy-text').locator('.comfy-textout summary').innerText(), /已手动修改/);
+  checks.push('文字输出可在节点内编辑保存并显示手动修改标记');
+  assert.deepEqual(errors, []); assert.deepEqual(remote, []);
+  await writeFile(`${output}/results.json`, JSON.stringify({passed: true, checks, before, selected, standard, selectedStandard, errors, remote}, null, 2));
+  console.log(`通过：${checks.length} 项真实浏览器媒体展示检查，截图与记录 ${output}`);
+} finally {await browser.close();}

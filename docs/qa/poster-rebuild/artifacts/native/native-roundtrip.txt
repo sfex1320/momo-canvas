@@ -1,0 +1,2 @@
+source	G:\Project\momo智能画布\docs\qa\poster-rebuild\artifacts\native\MOMO原生文字.psd	650067
+result	PASS	Photoshop 27.7.0	dialogs=NO	2048px	96px	TEXT

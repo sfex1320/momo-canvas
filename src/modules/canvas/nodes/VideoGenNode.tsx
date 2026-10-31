@@ -5,10 +5,10 @@
 import { memo } from "react";
 import type { NodeProps } from "@xyflow/react";
 import { mediaNodeWidth, NodeShell, PortIn, PortOut } from "../NodeShell";
-import { IcDownload, IcLoading, IcScan, IcVideo } from "../../../ui/icons";
+import { IcDownload, IcLoading, IcVideo } from "../../../ui/icons";
 import { useBoard } from "../../../core/stores/boardStore";
 import { resolveModelCard, useSettings } from "../../../core/stores/settingsStore";
-import { toast, useUi } from "../../../core/stores/uiStore";
+import { toast } from "../../../core/stores/uiStore";
 import { runFlow } from "../../../core/runner";
 import { saveVideoAs } from "../../../core/services/imageSaver";
 import { errMsg } from "../../../core/utils";
@@ -18,7 +18,6 @@ import type { VideoGenData } from "../../../core/types";
 export const VideoGenNode = memo(function VideoGenNode({ id, data, selected }: NodeProps) {
   const d = data as VideoGenData;
   const upd = useBoard((s) => s.updateData);
-  const setLightbox = useUi((s) => s.setLightbox);
   const running = d.status === "running";
   // 宽度随结果视频比例自适应（竖屏窄、横屏宽）
   const dims = useVideoDims(d.resultUrl);
@@ -58,9 +57,7 @@ export const VideoGenNode = memo(function VideoGenNode({ id, data, selected }: N
           </button>
           {d.resultUrl ? (
             <>
-              <button className="nt-btn" title="放大播放" onClick={() => setLightbox(d.resultUrl!, null, "video")}>
-                <IcScan size={14} /> 放大
-              </button>
+              
               <button className="nt-btn" title="保存到本地" onClick={save}>
                 <IcDownload size={14} /> 保存
               </button>
@@ -76,7 +73,7 @@ export const VideoGenNode = memo(function VideoGenNode({ id, data, selected }: N
           </div>
         ) : d.resultUrl ? (
           <div className="media-main">
-            <VideoThumb className="img-main" src={d.resultUrl} />
+            <VideoThumb className="img-main" previewOnClick={false} src={d.resultUrl} />
             {(d.resultUrls?.length ?? 0) > 1 ? (
               <div className="media-thumbs nodrag">
                 {d.resultUrls!.map((u, i) => (

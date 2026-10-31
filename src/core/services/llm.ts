@@ -6,14 +6,15 @@
  *  - ollama     本地 Ollama /api/chat（NDJSON 流，支持 thinking + keep_alive）
  *  - llamacpp   本地 GGUF（llama-server，OpenAI 兼容；运行前由 ensureRunning 启动进程）
  */
-import type { ChatMsg, ModelCard } from "../types";
+import type { ChatMsg, ModelCard, PromptOutputDiagnostic } from "../types";
 import { xfetch, trimBase, readErrorBody } from "./http";
 import { shrinkForVision } from "../utils";
 import { builtinSearchTools, anthropicWebSearchTools } from "../modelMeta";
-import { streamOllamaChat } from "./ollama";
+import { ollamaCompletionDiagnostic, streamOllamaChat } from "./ollama";
 import { ensureRunningFromCard, isLocalGgufCard } from "./localLlm";
 import { readStreamLines, streamPayload } from "./streamLines";
-import { cleanPromptOutput, PROMPT_OUTPUT_RULE } from "../promptOutput";
+import { cleanPromptOutput, hasThinkingOutput, PROMPT_OUTPUT_RULE } from "../promptOutput";
+import { withModelRequestScope } from "./modelRequestScope";
 
 export type StreamCallbacks = {
   onText?: (full: string, delta: string) => void;
@@ -34,8 +35,16 @@ type StreamOpts = StreamCallbacks & {
    *  - 其他协议：忽略（远程中转站不冒这个风险）
    */
   disableThinking?: boolean;
+  /** 仅本轮明确设置本地Ollama推理；旧调用缺省行为不变，关闭优先。 */
+  enableThinking?: boolean;
+  /** 本地Ollama输出token上限（含模型推理），不修改模型全局配置。 */
+  ollamaNumPredict?: number;
+  /** 仅本轮Ollama响应头等待；总时限仍由调用方signal控制，旧调用保留90秒。 */
+  ollamaHeaderTimeoutMs?: number;
+  /** 本地 Ollama 可选结构化输出；普通对话和其他适配器保持原协议。 */
+  jsonSchema?: Record<string, unknown>;
 };
-type StreamResult = { text: string; reasoning: string };
+type StreamResult = { text: string; reasoning: string; completion?: Awaited<ReturnType<typeof streamOllamaChat>>["completion"] };
 
 /* ---------------- SSE 流读取 ---------------- */
 async function readSse(resp: Response, onData: (payload: string) => void, signal?: AbortSignal) {
@@ -66,7 +75,10 @@ async function streamOllamaAdapter(card: ModelCard, msgs: ChatMsg[], opts: Strea
     signal: opts.signal,
     system: opts.system,
     // 思考开关：关闭时下发 think:false（不支持该参数的模型自动忽略）
-    think: opts.disableThinking ? false : undefined,
+    think: opts.disableThinking ? false : opts.enableThinking,
+    numPredict: opts.ollamaNumPredict,
+    headerTimeoutMs: opts.ollamaHeaderTimeoutMs,
+    jsonSchema: opts.jsonSchema,
   });
 }
 
@@ -245,10 +257,20 @@ async function streamGemini(card: ModelCard, msgs: ChatMsg[], opts: StreamOpts):
 }
 
 /* ---------------- 统一入口 ---------------- */
+/** 全部视觉协议共用图片预处理；显式传参，避免 map 序号覆盖压缩长边。 */
+export async function prepareVisionMessages(msgs: ChatMsg[]): Promise<ChatMsg[]> {
+  return Promise.all(msgs.map(async m => m.images?.length
+    ? { ...m, images: await Promise.all(m.images.map(src => shrinkForVision(src))) }
+    : m));
+}
 export async function chatStream(card: ModelCard, msgs: ChatMsg[], opts: StreamOpts = {}): Promise<StreamResult> {
+  return withModelRequestScope({ model: `${card.id}::${card.model}`, protocol: card.protocol, system: opts.system, messages: msgs.map(m => ({ role: m.role, text: m.text, imageCount: m.images?.length ?? 0 })) }, () => chatStreamRequest(card, msgs, opts));
+}
+
+async function chatStreamRequest(card: ModelCard, msgs: ChatMsg[], opts: StreamOpts): Promise<StreamResult> {
   if (card.protocol === "codex") {
     const { codexText } = await import("../codexBridge");
-    const messages = await Promise.all(msgs.map(async m => ({ ...m, images: m.images?.length ? await Promise.all(m.images.map(shrinkForVision)) : undefined })));
+    const messages = await prepareVisionMessages(msgs);
     let full = "";
     const result = await codexText({ mode: "chat", conversationId: opts.conversationId, system: opts.system, messages }, opts.signal ?? new AbortController().signal, event => {
       if (event.delta) { full += event.delta; opts.onText?.(full, event.delta); }
@@ -264,11 +286,7 @@ export async function chatStream(card: ModelCard, msgs: ChatMsg[], opts: StreamO
   if (!card.baseUrl && card.protocol !== "gemini") throw new Error(`模型「${card.name}」缺少 Base URL`);
   if (!card.model) throw new Error(`模型「${card.name}」缺少模型名称`);
   // 视觉输入压缩：大图先降采样再发，避免触发各协议的图片大小上限（如 10MB 报 400）
-  const shrunk = await Promise.all(
-    msgs.map(async (m) =>
-      m.images?.length ? { ...m, images: await Promise.all(m.images.map((s) => shrinkForVision(s))) } : m,
-    ),
-  );
+  const shrunk = await prepareVisionMessages(msgs);
   // ollama 的 system 透传（原生协议走 messages[0]=system，由 streamOllamaChat 内部处理）
   const run =
     card.protocol === "anthropic" ? streamAnthropic
@@ -277,7 +295,7 @@ export async function chatStream(card: ModelCard, msgs: ChatMsg[], opts: StreamO
     : streamOpenAI;
   const result = await run(card, shrunk, opts);
   if (!result.text && !result.reasoning)
-    throw new Error(`模型「${card.name}」没有返回内容（请检查 Base URL / 模型名 / 协议是否匹配）`);
+    throw Object.assign(new Error(`模型「${card.name}」没有返回内容（请检查 Base URL / 模型名 / 协议是否匹配）${ollamaCompletionDiagnostic(result.completion)}`), result.completion ? { completion: result.completion, modelResponseText: result.text } : {});
   return result;
 }
 
@@ -288,9 +306,11 @@ export async function chatOnce(card: ModelCard, system: string, user: string): P
 }
 
 /** 提示词加工只交付最终正文：缓冲完整响应，思考内容不进入输入框或节点结果。 */
-export async function chatPromptResult(card: ModelCard, msgs: ChatMsg[], system: string, signal?: AbortSignal): Promise<string> {
+export async function chatPromptResult(card: ModelCard, msgs: ChatMsg[], system: string, signal?: AbortSignal, onDiagnostic?: (report: PromptOutputDiagnostic) => void): Promise<string> {
   const result = await chatStream(card, msgs, { system: `${system}\n\n${PROMPT_OUTPUT_RULE}`, disableThinking: true, signal });
-  return cleanPromptOutput(result.text);
+  const text = cleanPromptOutput(result.text);
+  onDiagnostic?.({ reasoningChars: result.reasoning.length, removedThinking: hasThinkingOutput(result.text), outputChars: text.length });
+  return text;
 }
 
 export const OPTIMIZE_SYSTEM = `你是一位顶级 AI 绘画提示词专家。用户会给你一段绘画意图或粗糙提示词，请把它优化为一段高质量的中文绘画提示词：补充主体细节、构图、光影、风格、质感、镜头信息；保持原意；只输出优化后的提示词本身，不要任何解释。`;

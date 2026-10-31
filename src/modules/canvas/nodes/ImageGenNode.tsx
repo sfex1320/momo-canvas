@@ -6,7 +6,7 @@ import { memo } from "react";
 import type { NodeProps } from "@xyflow/react";
 import { mediaNodeWidth, NodeShell, PortIn, PortOut } from "../NodeShell";
 import { EditSurface } from "../EditSurface";
-import { IcDownload, IcImage, IcLoading, IcRows, IcScan, IcSparkles } from "../../../ui/icons";
+import { IcDownload, IcImage, IcLoading, IcRows, IcSparkles } from "../../../ui/icons";
 import { useBoard } from "../../../core/stores/boardStore";
 import { resolveModelCard, useSettings } from "../../../core/stores/settingsStore";
 import { toast, useUi } from "../../../core/stores/uiStore";
@@ -16,11 +16,11 @@ import { errMsg } from "../../../core/utils";
 import { useImageDims } from "../../../core/imageInfo";
 import { Thumb } from "../../../ui/Thumb";
 import type { ImageGenData } from "../../../core/types";
+import { ImageResultNotice } from "../../../ui/ImageResultNotice";
 
 export const ImageGenNode = memo(function ImageGenNode({ id, data, selected }: NodeProps) {
   const d = data as ImageGenData;
   const upd = useBoard((s) => s.updateData);
-  const setLightbox = useUi((s) => s.setLightbox);
   const running = d.status === "running";
   const main = d.results?.[d.picked ?? 0];
   // 宽度随结果图比例自适应（竖图窄、横图宽）
@@ -61,9 +61,7 @@ export const ImageGenNode = memo(function ImageGenNode({ id, data, selected }: N
           </button>
           {main ? (
             <>
-              <button className="nt-btn" title="放大预览" onClick={() => setLightbox(main)}>
-                <IcScan size={14} /> 放大
-              </button>
+              
               <button className="nt-btn" title="保存到本地" onClick={save}>
                 <IcDownload size={14} /> 保存
               </button>
@@ -80,8 +78,9 @@ export const ImageGenNode = memo(function ImageGenNode({ id, data, selected }: N
         ) : main ? (
           <div className="media-main">
             <EditSurface id={id} src={main}>
-              <Thumb className="img-main" src={main} alt="" res onClick={() => setLightbox(main)} />
+              <Thumb className="img-main" src={main} alt="" res />
             </EditSurface>
+            <ImageResultNotice compact report={d.resultDiagnostics?.[d.picked ?? 0]} />
             {d.results.length > 1 ? (
               <div className="media-thumbs nodrag">
                 {d.results.map((s, i) => (

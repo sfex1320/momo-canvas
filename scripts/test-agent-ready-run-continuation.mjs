@@ -1,0 +1,10 @@
+import fs from 'node:fs/promises';import assert from 'node:assert/strict';
+const source=await fs.readFile('src/modules/agent/AgentRunFeed.tsx','utf8');
+const expression=source.match(/const resumable = ([^;]+);/)[1];
+const can=Function('run','costDecisionPending',`return (${expression})`);
+const r={mode:'autonomous',status:'ready',applied:true,limits:{allowUnknownCost:false}};
+assert.equal(can(r,()=>false),true,'局部采用后已就绪的自主原任务必须可继续');
+assert.equal(can({...r,status:'running'},()=>false),false,'在途任务不能重复继续');
+assert.equal(can({...r,status:'waiting_approval'},()=>true),false,'未知API费用仍须明确授权');
+assert.equal(can({...r,status:'paused'},()=>false),true);
+console.log('PASS 4：真实任务卡就绪恢复、在途防重与费用待批保护');

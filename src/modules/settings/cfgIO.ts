@@ -1,5 +1,5 @@
 /**
- * 配置导出 / 导入（设置面板「模型配置」页用）
+ * 配置导出 / 导入（设置面板「生成与连接」页用）
  */
 import { useSettings } from "../../core/stores/settingsStore";
 import { toast } from "../../core/stores/uiStore";

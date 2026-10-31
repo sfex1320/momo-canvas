@@ -1,3 +1,4 @@
+import { NumberInput } from "../../ui/NumberInput";
 import { CanvasInputReview } from "./CanvasInputReview";
 /**
  * 生成参数栏 — LibLib 式底部生成栏：选中生成节点时出现在画布下方。
@@ -12,7 +13,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useBoard } from "../../core/stores/boardStore";
 import { modelKey, providersOfRole, resolveModelCard, useSettings } from "../../core/stores/settingsStore";
 import { toast, useUi } from "../../core/stores/uiStore";
-import { collectUpstream, collectUpstreamParts, runBatchImages, runBatchPrompts, runFlow, runModelCompare } from "../../core/runner";
+import { collectUpstream, collectUpstreamParts, runBatchImages, runBatchPrompts, runFlow, runModelCompare, scenePromptInputs } from "../../core/runner";
 import { GRID_ASPECTS, GRID_PRESETS, buildGridPrompt, gridDims, gridSizePatch, presetById } from "../../core/gridPresets";
 import type { GridAspect } from "../../core/types";
 import { applyGridSplit } from "../../core/nodeEdit";
@@ -45,8 +46,19 @@ import { GenPromptBar } from "./GenPromptBar";
 import { useGenPref, type GenTierPreset } from "../../core/stores/genPrefStore";
 import { Thumb } from "../../ui/Thumb";
 import { imageTierToParams, TIER_DESC, TIER_LABEL, videoTierToParams } from "../../core/tierMap";
+import { imageMultiplicityPatch, imageTierControl } from "../../core/imageTierControls";
+import { imagePixelTierPatch, isAutoImageSize, resolveImageSize } from '../../core/imageAutoSize';
+import { useImageDims } from '../../core/imageInfo';
+import "./generationControls.css";
 import type { AudioGenData, CharCardData, EcomImageData, GenHistoryEntry, ImageGenData, VideoGenData } from "../../core/types";
 import { videoFamily, videoMeta, type VideoFamily } from "../../core/videoMeta";
+import type {AgentRuntimeRun,AgentVideoAspectValue,AgentVideoAspectUpdateRecord} from '../../core/types';
+import {useAgentRuns,loadAgentRuns} from '../../core/agentRuntime/store';
+import {agentVideoAspectValues,readAgentVideoAspect,agentVideoAspectInputProof,agentVideoAspectDefault} from '../../core/agentRuntime/videoDurationPolicy';
+import {hasPendingAgentVideoDurationUpdate,isAgentVideoAspectUpdate} from '../../core/agentRuntime/videoDurationUpdate';
+import {previewAgentCanvasVideoAspectUpdate,applyAgentCanvasVideoAspectUpdate} from '../../core/agentRuntime/canvasBridge';
+import {inspectAgentVideoAspectUpdate,recoverAgentVideoAspectUpdate} from '../../core/agentRuntime/runtime';
+import {createAgentPreviewGate} from '../../core/agentRuntime/previewGate';
 
 /** 创意度档位说明 */
 function creativityLabel(v: number): string {
@@ -58,9 +70,9 @@ function creativityLabel(v: number): string {
 }
 
 /** 参数弹卡 chip（统一复用 NodeParamsPop）：触发按钮 + 向上弹出的圆角参数卡 */
-function ParamsPop({ icon, label, children }: { icon?: ReactNode; label: string; children: ReactNode }) {
+function ParamsPop({ icon, label, children, layerClassName }: { icon?: ReactNode; label: string; children: ReactNode; layerClassName?: string }) {
   return (
-    <NodeParamsPop icon={icon} label={label} title="生成参数" up>
+    <NodeParamsPop icon={icon} label={label} title={label === "生成输入" ? label : "生成参数"} layerClassName={layerClassName} up>
       {children}
     </NodeParamsPop>
   );
@@ -105,18 +117,21 @@ function TierRow({
   videoFam,
   aspect,
   selId,
+  imageControl,
 }: {
   kind: "imageGen" | "videoGen";
   family?: ImageFamily;
   videoFam?: VideoFamily;
   aspect?: string;
   selId: string;
+  imageControl?: ReturnType<typeof imageTierControl>;
 }) {
   // selector 必须返回稳定引用：filter 会每次产生新数组 → Zustand 误判变化 → 无限重渲染白屏。
   // 改成订阅稳定引用 s.presets，组件内用 useMemo 过滤
   const allPresets = useGenPref((s) => s.presets);
   const activeId = useGenPref((s) => s.activeId[kind]);
-  const presets = useMemo(() => allPresets.filter((p) => p.kind === kind), [allPresets, kind]);
+  const currentData = useBoard(s => s.nodes.find(n => n.id === selId)?.data);
+  const presets = useMemo(() => allPresets.filter((p) => p.kind === kind && (!p.intent || !imageControl || imageControl.tiers.some(t => t.intent === p.intent))), [allPresets, kind, imageControl]);
   const apply = (p: GenTierPreset) => {
     // 运行中的节点不允许切档（updateData 会污染正在发的请求）
     const cur = useBoard.getState().nodes.find((n) => n.id === selId);
@@ -129,10 +144,16 @@ function TierRow({
       // 内置档：按当前家族 + 比例实时翻译（banana=resolution、gpt=quality、通用=width/height）
       data =
         kind === "imageGen"
-          ? imageTierToParams(p.intent, family ?? "generic", aspect)
+          ? imageControl?.tiers.find(t => t.intent === p.intent)?.patch ?? imageTierToParams(p.intent, family ?? "generic", aspect)
           : videoTierToParams(p.intent, videoFam ?? "generic");
     } else {
       data = { ...p.data };
+    }
+    if (kind === "imageGen") {
+      try {
+        const card = resolveModelCard("image", (data.modelId ?? (cur?.data as ImageGenData).modelId) as string | undefined);
+        Object.assign(data, imageMultiplicityPatch(card, { ...(cur?.data as ImageGenData), ...data }));
+      } catch { /* 未配置模型时，执行器给出统一错误。 */ }
     }
     useBoard.getState().updateData(selId, data);
     // remember 已由 updateData 统一挂钩（全节点记忆），这里只记录档位选中态
@@ -140,20 +161,26 @@ function TierRow({
   };
   return (
     <div className="gd-tier-row">
-      {presets.map((p) => (
+      {imageControl?.notice ? <span className="gd-tier-notice">{imageControl.notice}</span> : null}
+      {presets.map((p) => {
+        const tier = p.intent ? imageControl?.tiers.find(t => t.intent === p.intent) : undefined;
+        const selected = tier
+          ? Object.entries(tier.patch).every(([key, value]) => (currentData as Record<string, unknown> | undefined)?.[key] === value)
+          : activeId === p.id;
+        return (
         <button
           key={p.id}
-          className={`gd-tier${activeId === p.id ? " on" : ""}`}
+          className={`gd-tier${selected ? " on" : ""}`}
           title={
             p.intent
-              ? `${TIER_LABEL[p.intent]}：${TIER_DESC[p.intent]}`
+              ? tier?.description ?? `${TIER_LABEL[p.intent]}：${TIER_DESC[p.intent]}`
               : `自定义档「${p.name}」${p.data.modelId ? "（含模型）" : ""}`
           }
           onClick={() => apply(p)}
         >
-          {p.name}
+          {tier?.label || p.name}
         </button>
-      ))}
+      ); })}
     </div>
   );
 }
@@ -168,19 +195,19 @@ function HistoryButton({ selId }: { selId: string }) {
   if (!history?.length) return null;
   const apply = (e: GenHistoryEntry) => {
     // 还原那一次的结果与参数（含 seed），bumpRev 让下游感知内容已变（脏标记触发重算）
-    useBoard.getState().updateData(selId, { status: "done", error: undefined, results: e.results, picked: 0, ...e.params }, { bumpRev: true });
+    useBoard.getState().updateData(selId, { status: "done", error: undefined, results: e.results, picked: 0, resultDiagnostics: undefined, ...e.params }, { bumpRev: true });
     setOpen(false);
     toast(`已回退到 ${new Date(e.ts).toLocaleString()} 的结果与参数`, "ok");
   };
   return (
     <div ref={wrapRef} className="pop-wrap">
       <button className="gd-chip" title="查看本节点历次生成结果，点一条即回退" onClick={() => setOpen((v) => !v)}>
-        历次 {history.length}
+        生成记录 {history.length}
       </button>
       {open ? (
         /* 点击外部 / Esc 关闭走 PopLayer 自带机制（旧 .poplayer-overlay 无 CSS 定义，点击外部从未生效） */
         <PopLayer anchorRef={wrapRef} onClose={() => setOpen(false)} up className="hist-pop">
-          <div className="hist-title">历次结果（点一条回退到该次的结果与参数）</div>
+          <div className="hist-title">生成记录<span>最近 10 次 · 点击恢复结果与参数</span></div>
           {history.map((e, i) => (
             <div key={i} className="hist-row" onClick={() => apply(e)}>
               <div className="hist-thumbs">
@@ -247,7 +274,7 @@ function MorePicker({ nodeId, refCount, currentModel, role }: { nodeId: string; 
                   </span>
                   <span className="pi-text">
                     <span className="pi-label">九宫格抽卡</span>
-                    <span className="pi-desc">一张网格图装 N×N 个关键帧，切分后首尾帧连拍</span>
+                    <span className="pi-desc">生成网格整图 → 预览检查 → 切分图片</span>
                   </span>
                   <IcArrowR size={13} />
                 </button>
@@ -362,7 +389,9 @@ function GridView({ nodeId, onBack, onDone }: { nodeId: string; onBack: () => vo
   // 已抽过卡的节点提示词是包装后的模板全文，不作场景描述初始值；没抽过的带出当前提示词省得重打
   const [desc, setDesc] = useState(() => (d?.gridPresetId ? "" : (d?.prompt ?? "").trim()));
   const running = d?.status === "running";
-  const done = d?.status === "done" && (d?.results?.length ?? 0) > 0;
+  const outputPreset = presetById(d?.gridPresetId ?? "");
+  const preview = d?.results?.[d.picked ?? 0] ?? d?.results?.[0];
+  const done = d?.status === "done" && !!preview && !!outputPreset;
 
   const run = () => {
     // 尺寸按当前模型家族写：非 banana 显式宽高（customSize 优先级最高，参考图自动跟随比例不会覆盖它）
@@ -396,10 +425,11 @@ function GridView({ nodeId, onBack, onDone }: { nodeId: string; onBack: () => vo
   return (
     <>
       <MoreHead title="九宫格抽卡" onBack={onBack} />
-      <div className="gd-more-note">一张网格图装下 N×N 个关键帧（同次生成，主体/风格天然连贯）→ 切分成独立图片 → 框选后右键「首尾帧连拍」成片。</div>
+      <div className="gd-grid-progress"><strong>1 生成整图</strong><span>→</span><strong>2 预览检查</strong><span>→</span><strong>3 切分图片</strong></div>
+      <div className="gd-more-note">先生成一张多格关键帧图，检查人物与构图是否连贯，再切成独立图片。切分后可框选图片，右键「首尾帧连拍」。</div>
       <div className="pop-list">
         {GRID_PRESETS.map((p) => (
-          <button key={p.id} className={`pop-item ${presetId === p.id ? "on" : ""}`} onClick={() => setPresetId(p.id)}>
+          <button key={p.id} disabled={running} className={`pop-item ${presetId === p.id ? "on" : ""}`} onClick={() => setPresetId(p.id)}>
             <span className="pi-icon">
               <IcGrid size={15} />
             </span>
@@ -418,7 +448,7 @@ function GridView({ nodeId, onBack, onDone }: { nodeId: string; onBack: () => vo
       </div>
       <div className="gp-seg">
         {GRID_ASPECTS.map((a) => (
-          <button key={a.value} className={aspect === a.value ? "on" : ""} onClick={() => setAspect(a.value)}>
+          <button key={a.value} disabled={running} className={aspect === a.value ? "on" : ""} onClick={() => setAspect(a.value)}>
             {a.label}
           </button>
         ))}
@@ -428,6 +458,7 @@ function GridView({ nodeId, onBack, onDone }: { nodeId: string; onBack: () => vo
         rows={3}
         placeholder="场景描述：谁、在哪、干什么（各格围绕它展开；有上游参考图会一并参考）"
         value={desc}
+        disabled={running}
         onChange={(e) => setDesc(e.target.value)}
       />
       <button className="btn primary" disabled={running} onClick={run}>
@@ -436,23 +467,25 @@ function GridView({ nodeId, onBack, onDone }: { nodeId: string; onBack: () => vo
             <IcLoading size={15} /> 抽卡生成中…
           </>
         ) : (
-          `开始抽卡（${dims.w}×${dims.h}）`
+          `${done ? "重新生成整图" : "生成网格整图"}（请求 ${dims.w}×${dims.h}）`
         )}
       </button>
       {d?.status === "error" && d.error ? <div className="gd-more-note">上次抽卡失败：{d.error}</div> : null}
-      {done ? (
-        <>
-          <div className="gd-more-note">生成完成。每格约 {Math.round(dims.w / preset.n)}×{Math.round(dims.h / preset.n)}，连拍前可先「超清放大」补分辨率。</div>
+      {done && outputPreset ? (
+        <div className="gd-grid-preview">
+          <button className="btn" onClick={() => useUi.getState().setLightbox(preview!, null, "image")}><IcImage size={15} />预览整图</button>
+          <Thumb src={preview!} alt="网格整图预览，切分前检查每格内容" />
+          <div className="gd-more-note">检查整图确有 {outputPreset.n}×{outputPreset.n} 个等分画面，边界无跨格内容后再切分。切片尺寸取决于实际生成结果；需要更大画面可先超清放大。</div>
           <button
             className="btn"
             onClick={() => {
               onDone();
-              void applyGridSplit(nodeId, preset.n, preset.n);
+              void applyGridSplit(nodeId, outputPreset.n, outputPreset.n);
             }}
           >
-            切分成 {preset.n * preset.n} 张图片节点
+            按预览整图切分成 {outputPreset.n * outputPreset.n} 张图片
           </button>
-        </>
+        </div>
       ) : null}
     </>
   );
@@ -531,11 +564,12 @@ function RatioPair({ current, onApply }: { current?: string; onApply: (r: string
   };
   return (
     <span className="ratio-pair nodrag">
-      <input
-        className="input"
+      <NumberInput
+        className="input sm"
         type="number"
         min={1}
         placeholder="宽比"
+        aria-label="比例宽"
         value={a}
         onChange={(e) => {
           setA(e.target.value);
@@ -543,11 +577,12 @@ function RatioPair({ current, onApply }: { current?: string; onApply: (r: string
         }}
       />
       <i>:</i>
-      <input
-        className="input"
+      <NumberInput
+        className="input sm"
         type="number"
         min={1}
         placeholder="高比"
+        aria-label="比例高"
         value={b}
         onChange={(e) => {
           setB(e.target.value);
@@ -561,7 +596,7 @@ function RatioPair({ current, onApply }: { current?: string; onApply: (r: string
 /** 比例格子的悬停提示：按当前分辨率档换算后的实际宽高 */
 function ratioSizeTitle(ratio: string, tier: string): string {
   const s = gptSize(ratio, tier);
-  return s ? `${ratio} @ ${tier} → ${s.w} × ${s.h}` : ratio;
+  return s ? `${ratio} · ${s.w} × ${s.h} 像素` : ratio;
 }
 
 /** 比例 chip 上的小示意图标（触发按钮用，尺寸略小） */
@@ -584,10 +619,26 @@ export function GenConfigPanel() {
   // 参考图数与 runner 同源（collectUpstream 会展开组成员/角色卡多图），不能自己数边：
   // outPortType("group") 为 null，组接进来会被数成 0，导致创意度滑块消失、尾帧被锁死
   const refCount = useBoard(() => (selId ? collectUpstream(selId).images.length : 0));
+  const firstRef = useBoard(() => selId ? collectUpstream(selId).images[0] : undefined);
+  const firstDims = useImageDims(firstRef);
+  const sceneCount = useBoard(() => selId ? scenePromptInputs(selId).length : 0);
 
   const d = node?.data as ImageGenData | undefined;
   const models = useSettings((s) => s.settings.models);
   const suppressed = useUi((s) => s.genPanelSuppressed);
+  const protocols = useSettings((s) => s.settings.customProtocols);
+  const imageCard = useMemo(() => {
+    try { return resolveModelCard("image", d?.modelId); }
+    catch { return undefined; }
+  }, [d?.modelId, models]);
+  const imageControl = imageTierControl(imageCard, protocols ?? [], d?.aspect);
+  const isCodex = imageCard?.protocol === "codex";
+
+  useEffect(() => {
+    if (!selId || !d || d.status === "running") return;
+    const normalized = imageMultiplicityPatch(imageCard, d);
+    if (Object.keys(normalized).length) upd(selId, normalized);
+  }, [selId, d?.count, d?.parallel, d?.status, imageCard, upd]);
 
   const family: ImageFamily = useMemo(() => {
     if (!d) return "generic";
@@ -600,7 +651,6 @@ export function GenConfigPanel() {
 
   if (!selId || !d || suppressed) return null;
 
-  const isCodex=(d.modelId??models.defaults.image)?.startsWith("codex-membership")??false;
   const maxN = isCodex?1:familyMaxCount(family);
   // remember 由 updateData 统一挂钩，panel 只负责写节点数据
   const patch = (p: Partial<ImageGenData>) => upd(selId, p);
@@ -608,6 +658,15 @@ export function GenConfigPanel() {
 
   /* --- GPT Image：比例 × 分辨率档 → 实际宽高 --- */
   const gptTier = d.resolution ?? "1K";
+  const autoSize = isAutoImageSize(d);
+  const gptRatio = autoSize && firstDims ? `${firstDims.w}:${firstDims.h}` : d.aspect && d.aspect !== "auto" ? d.aspect : d.width && d.height ? `${d.width}:${d.height}` : "1:1";
+  let autoLabel = firstRef ? '读取首图尺寸…' : '模型默认';
+  if (firstDims && imageCard && autoSize) {
+    try { const spec = resolveImageSize(imageCard, d, firstDims); autoLabel = spec.size?.replace('x', '×') ?? spec.aspect ?? '模型默认'; }
+    catch { autoLabel = '比例超出档位范围'; }
+  }
+  const gptPreset = d.aspect ? gptSize(d.aspect, gptTier) : null;
+  const gptPresetActive = gptPreset?.w === d.width && gptPreset?.h === d.height && Boolean(gptPreset);
   const applyGptRatio = (ratio: string) => {
     const s = gptSize(ratio, gptTier);
     if (!s) {
@@ -617,17 +676,15 @@ export function GenConfigPanel() {
     patch({ aspect: ratio.replace(/\s/g, ""), width: s.w, height: s.h, size: "default" });
   };
   const applyGptTier = (tier: string) => {
-    const base = d.aspect ?? (d.width && d.height ? `${d.width}:${d.height}` : undefined);
-    const s = base ? gptSize(base, tier) : null;
-    patch({ resolution: tier, ...(s ? { width: s.w, height: s.h, size: "default" } : {}) });
+    patch(imagePixelTierPatch(d, tier));
   };
 
-  const ratioNow = d.aspect ?? "auto";
+  const ratioNow = d.aspect ?? (family === "gpt" && d.width && d.height ? `${d.width}:${d.height}` : "auto");
   const paramLabel =
     family === "banana"
       ? `${ratioNow === "auto" ? "自动" : ratioNow} · ${d.resolution ?? "1K"}`
       : family === "gpt"
-        ? `${ratioNow === "auto" ? "自动" : ratioNow} · ${gptTier}`
+        ? autoSize ? `自动 · ${autoLabel}` : d.width && d.height ? `${d.width}×${d.height}` : "自动尺寸"
         : d.width && d.height
           ? `${d.width}×${d.height}`
           : "自动尺寸";
@@ -641,8 +698,9 @@ export function GenConfigPanel() {
           <>
             <ModelPicker role="image" value={d.modelId} onChange={(v) => patch({ modelId: v,...((v??models.defaults.image)?.startsWith("codex-membership")?{count:1,parallel:1}:{}) })} up />
             {(d.modelId??useSettings.getState().settings.models.defaults.image)?.startsWith("codex-membership")&&<label className="gd-chip" title="关闭时，引用 Codex 上一张结果会自动延续原对话；开启则只把图片当新参考"><input type="checkbox" checked={d.newConversation??false} onChange={e=>patch({newConversation:e.target.checked})}/>新会话</label>}
-            <ParamsPop icon={<IcImage size={14}/>} label="生成输入"><CanvasInputReview nodeId={selId}/></ParamsPop>
-            <ParamsPop icon={chipAr(ratioNow)} label={paramLabel}>
+            <ParamsPop icon={<IcImage size={14}/>} label="生成输入" layerClassName="input-review-pop"><CanvasInputReview nodeId={selId}/></ParamsPop>
+            {sceneCount > 0 && <label className="gd-chip" title="把上游智能合成的位置、图案与遮挡说明和手写要求一起发送"><input type="checkbox" checked={d.useScenePrompt !== false} onChange={e => patch({useScenePrompt:e.target.checked})}/>使用合成说明</label>}
+            <ParamsPop icon={chipAr(ratioNow)} label={paramLabel} layerClassName="image-params-pop">
               {family === "banana" ? (
                 <>
                   <div className="gp-sec-title">
@@ -673,7 +731,7 @@ export function GenConfigPanel() {
               ) : family === "gpt" ? (
                 <>
                   <div className="gp-sec-title">
-                    画面比例<span className="gp-hint">{d.width && d.height ? `${d.width}×${d.height} 像素` : "自动"}</span>
+                    画面比例
                   </div>
                   <div className="gp-grid ratios">
                     {GPT_RATIOS.map((r) => (
@@ -683,43 +741,46 @@ export function GenConfigPanel() {
                       </button>
                     ))}
                     <button
-                      className={`gp-cell ${!d.width && !d.height && !d.aspect ? "on" : ""}`}
-                      title="自动：有参考图时取第一张图的比例，没有参考图时跟随服务商配置的默认尺寸"
-                      onClick={() => patch({ width: undefined, height: undefined, aspect: undefined, size: "default" })}
+                      className={`gp-cell ${autoSize ? "on" : ""}`}
+                      title="自动：按第一张参考图原尺寸请求；再选像素档位时保持首图比例，无参考图则使用模型默认"
+                      onClick={() => patch({ width: undefined, height: undefined, aspect: 'auto', resolution: undefined, size: "default" })}
                     >
                       <ArIcon ratio="auto" />
                       自动
                     </button>
                   </div>
-                  <div className="gp-sec-title">分辨率</div>
-                  <div className="gp-seg">
+                  <div className="gp-sec-title">像素档位</div>
+                  <div className="gp-seg gp-pixel-tiers">
                     {GPT_TIERS.map((t) => (
                       <button
                         key={t}
-                        title={`按当前比例换算宽高（${t === "1K" ? "约 100 万" : t === "2K" ? "约 400 万" : "约 800 万"}像素）`}
-                        className={gptTier === t ? "on" : ""}
+                        title={`按比例换算，总像素约 ${t === "1K" ? "105 万" : t === "2K" ? "419 万" : "829 万"}`}
+                        className={(gptPresetActive || autoSize && !!d.resolution) && gptTier === t ? "on" : ""}
                         onClick={() => applyGptTier(t)}
                       >
-                        {t}
+                        <span>{t === "1K" ? "标准" : t === "2K" ? "高清" : "超清"}</span>
+                        <small>{(() => { const s=gptSize(gptRatio,t); return s?`${s.w} × ${s.h}`:"自动"; })()}</small>
                       </button>
                     ))}
                   </div>
-                  <div className="gp-sec-title">生成质量<span className="gp-hint">{qualityNoticeForKey(d.modelId) || gptImageVariant(d.modelId ?? models.defaults.image) || "可用档位因服务商而异"}</span></div>
-                  <div className="gp-seg">
+                  <div className="gp-size-summary"><span>尺寸设置</span><b>{autoSize?autoLabel:`${d.width} × ${d.height}`}</b><span>{autoSize?'跟随第一张参考图':'像素'}</span></div>
+                  <div className="gp-foot">自动按首图原尺寸请求；选择像素档位后保持首图比例。超清约 829 万像素，实际结果受模型支持范围限制。</div>
+                  <div className="gp-sec-title">生成质量<span className="gp-hint">{imageControl.notice || qualityNoticeForKey(d.modelId) || gptImageVariant(d.modelId ?? models.defaults.image) || "质量与像素尺寸分别设置"}</span></div>
+                  {!imageControl.notice ? <div className="gp-seg">
                     {gptQualities(d.modelId ?? models.defaults.image).map((q) => (
-                      <button disabled={Boolean(qualityNoticeForKey(d.modelId))} key={q.value} className={(d.quality ?? "auto") === q.value ? "on" : ""} onClick={() => patch({ quality: q.value })}>
+                      <button key={q.value} className={(d.quality ?? "auto") === q.value ? "on" : ""} onClick={() => patch({ quality: q.value })}>
                         {q.label}
                       </button>
                     ))}
-                  </div>
-                  <div className="gp-sec-title">
-                    自定义尺寸<span className="gp-hint">16 的倍数 · 长边不超过 3840</span>
-                  </div>
-                  <div className="gp-wh inline">
+                  </div> : null}
+                  <details className="gp-custom-size">
+                  <summary>自定义尺寸<span>{!d.aspect&&d.width&&d.height?"使用中":"手动调整宽高或比例"}</span><IcChevronD size={13}/></summary>
+                  <div className="gp-foot">边长为 16 的倍数，最长 3840；总像素不超过 829 万。</div>
+                  <div className="gp-wh inline gp-custom-wh">
                     <label>
                       宽
-                      <input
-                        className="input nodrag"
+                      <NumberInput
+                        className="input sm nodrag"
                         type="number"
                         step={16}
                         min={256}
@@ -731,8 +792,8 @@ export function GenConfigPanel() {
                     </label>
                     <label>
                       高
-                      <input
-                        className="input nodrag"
+                      <NumberInput
+                        className="input sm nodrag"
                         type="number"
                         step={16}
                         min={256}
@@ -747,6 +808,7 @@ export function GenConfigPanel() {
                       <RatioPair current={d.aspect} onApply={applyGptRatio} />
                     </label>
                   </div>
+                  </details>
                 </>
               ) : (
                 <>
@@ -765,18 +827,18 @@ export function GenConfigPanel() {
                     })}
                     <button
                       className={`gp-cell ${!d.width && !d.height ? "on" : ""}`}
-                      title="自动：有参考图时取第一张图的比例，没有参考图时跟随服务商配置的默认尺寸"
-                      onClick={() => patch({ width: undefined, height: undefined, aspect: undefined, size: "default" })}
+                      title="自动：按第一张参考图原尺寸请求，选像素档位后保持首图比例"
+                      onClick={() => patch({ width: undefined, height: undefined, aspect: 'auto', resolution: undefined, size: "default" })}
                     >
                       <ArIcon ratio="auto" />
-                      auto
+                      自动
                     </button>
                   </div>
                   <div className="gp-sec-title">自定义宽高</div>
                   <div className="gp-wh inline">
                     <label>
                       W
-                      <input
+                      <NumberInput
                         className="input nodrag"
                         type="number"
                         step={16}
@@ -789,7 +851,7 @@ export function GenConfigPanel() {
                     </label>
                     <label>
                       H
-                      <input
+                      <NumberInput
                         className="input nodrag"
                         type="number"
                         step={16}
@@ -827,7 +889,7 @@ export function GenConfigPanel() {
                 <span className="gp-hint">留空随机，仅支持的模型生效</span>
               </div>
               <div className="gp-seed">
-                <input
+                <NumberInput
                   className="input nodrag"
                   type="number"
                   placeholder="随机"
@@ -862,7 +924,7 @@ export function GenConfigPanel() {
                 参考图 {refCount} 张 / 上限 {familyMaxRef(family)} 张 · {FAMILY_LABEL[family]}
               </div>
             </ParamsPop>
-            <TierRow kind="imageGen" family={family} aspect={d.aspect} selId={selId} />
+            <TierRow kind="imageGen" family={family} aspect={d.aspect} selId={selId} imageControl={imageControl} />
             <HistoryButton selId={selId} />
             <LangChip lang={d.lang} onChange={(l) => patch({ lang: l })} />
             <MorePicker
@@ -882,9 +944,9 @@ export function GenConfigPanel() {
         }
         trailing={
           <>
-            <ParallelChip parallel={d.parallel ?? 1} onChange={(n) => patch({ parallel: n })} />
+            {isCodex ? <span className="gd-chip gd-single-image" title="Codex 会员通道每次只提交一条请求，生成 1 张图片；旧数量设置会自动归一化"><IcImage size={14} />单路 · 1 张</span> : <ParallelChip parallel={d.parallel ?? 1} onChange={(n) => patch({ parallel: n })} />}
             {/* 换模型后旧张数可能超出新家族上限：显示与发送都收敛到合法域，避免 chip 变「请选择…」而请求仍按旧值发 */}
-            <CountChip count={Math.min(d.count ?? 1, maxN)} max={maxN} onChange={(n) => patch({ count: n })} />
+            {!isCodex ? <CountChip count={Math.min(d.count ?? 1, maxN)} max={maxN} onChange={(n) => patch({ count: n })} /> : null}
           </>
         }
       />
@@ -893,6 +955,35 @@ export function GenConfigPanel() {
 }
 
 /** 视频生成参数栏 — 选中「生成视频」节点时出现在画布下方，按模型家族出参数 */
+/** Agent画幅沿原参数事务；草稿选择不直接写节点。 */
+function AgentVideoAspectControls({run,nodeId}:{run:AgentRuntimeRun;nodeId:string}){
+ const active=useBoard(s=>s.activeId),node=useBoard(s=>s.nodes.find(n=>n.id===nodeId)),task=run.tasks.find(t=>t.nodeId===nodeId);
+ const settings=useSettings(s=>s.settings);
+ const [choice,setChoice]=useState('9:16'),[reason,setReason]=useState(''),[preview,setPreview]=useState<AgentVideoAspectUpdateRecord>(),[notice,setNotice]=useState(''),[position,setPosition]=useState(''),[busy,setBusy]=useState(false);
+ const [gate]=useState(()=>createAgentPreviewGate<AgentVideoAspectUpdateRecord>()),clear=()=>{gate.invalidate();setPreview(undefined)};
+ useEffect(()=>{clear();setNotice('');setPosition('');return()=>gate.invalidate()},[gate,run.id,run.revision,run.videoDurationUpdate?.phase,nodeId,active,choice,reason]);
+ useEffect(()=>{const off=[useBoard.subscribe(clear),useAgentRuns.subscribe(clear),useSettings.subscribe(clear)];return()=>{gate.invalidate();off.forEach(f=>f())}},[gate]);
+ if(!task||!node)return <small role="alert">原视频任务或节点已变化，请重新选择。</small>;
+ let actualDefault='';const show=(v:AgentVideoAspectValue)=>v.present?(v.value==='adaptive'?'自适应':v.value):actualDefault?`未指定（原协议默认${actualDefault}）`:'未指定（沿用原模型默认）';
+ let allowed:string[]=[],capabilityError='',current='';try{const card=resolveModelCard('video',node.data.modelId as string|undefined),proto=settings.customProtocols.find(p=>p.id===card.protocol.slice(7)),inputs=card.protocol==='custom:preset-apimart-video'||card.protocol==='dashscope'?agentVideoAspectInputProof(task,run.tasks,useBoard.getState(),collectUpstream(node.id)):undefined;allowed=agentVideoAspectValues(card,proto,node.data,inputs);if(card.protocol==='custom:preset-apimart-video')actualDefault=agentVideoAspectDefault(card);current=show(readAgentVideoAspect(node.data));}catch(e){capabilityError=String(e).replace(/^Error:\s*/u,'');}
+ let latest:AgentVideoAspectUpdateRecord|undefined;for(let i=run.videoDurationUpdate;i;i=i.previous)if(isAgentVideoAspectUpdate(i)&&i.taskId===task.id&&i.phase==='committed'){latest=i;break;}
+ const pending=hasPendingAgentVideoDurationUpdate(run),own=run.videoDurationUpdate?.taskId===task.id&&isAgentVideoAspectUpdate(run.videoDurationUpdate),disabled=busy||active!==run.boardId||!run.applied||['planning','running','canceled'].includes(run.status);
+ const perform=async(fn:()=>Promise<unknown>)=>{setBusy(true);setNotice('');try{await fn()}catch(e){setNotice(String(e).replace(/^Error:\s*/u,''))}finally{setBusy(false)}};
+ const read=async(restore=false)=>{clear();const ticket=gate.begin(),timer=setTimeout(()=>{if(ticket.current()){setNotice('画幅预览超时，请重试');ticket.cancel()}},30000);try{const record=await previewAgentCanvasVideoAspectUpdate({runId:run.id,boardId:run.boardId,taskId:task.id,baseRevision:run.revision,aspect:restore?latest!.beforeAspect:{present:true,value:choice},reason:restore?'明确恢复上一视频画幅':reason,...(restore?{reversesId:latest!.id}:{})},ticket.signal);if(ticket.publish(record))setPreview(record);}finally{clearTimeout(timer)}};
+ return <div className="agent-input-controls">
+ <div className="gp-sec-title">原任务视频画幅</div><small>当前：{current||'请核对原值'}。预览仅显示本项及普通下游影响，采用后待更新；旧视频、尝试和预算保留，本次不生成。</small>
+ {capabilityError?<small role="alert">{capabilityError}</small>:<>
+ <select className="input sm" aria-label="待采用视频画幅" disabled={disabled||pending} value={choice} onChange={e=>{clear();setChoice(e.target.value)}}>{allowed.map(a=><option key={a} value={a}>{a==='adaptive'?'自适应':a}</option>)}</select>
+ <input className="input sm" aria-label="画幅更新原因" placeholder="更新原因" maxLength={1200} value={reason} disabled={disabled||pending} onChange={e=>{clear();setReason(e.target.value)}}/>
+ <button className="btn sm" disabled={disabled||pending||!allowed.includes(choice)||!reason.trim()} onClick={()=>perform(()=>read())}>预览画幅影响</button>
+ {latest?<button className="btn sm" disabled={disabled||pending} onClick={()=>perform(()=>read(true))}>预览恢复上一画幅</button>:null}
+ </>}
+ {preview?<div role="status"><small>{show(preview.beforeAspect)} → {show(preview.afterAspect)}；{preview.affected.length}项待更新。</small><button className="btn sm" disabled={disabled||pending} onClick={()=>{const selected=gate.take(preview);if(!selected)return;setPreview(undefined);void perform(async()=>{await applyAgentCanvasVideoAspectUpdate(selected);setNotice('已保存视频画幅，未生成')})}}>采用画幅更新（不生成）</button></div>:null}
+ {pending&&own?<><small>原画幅更新尚待核对，当前禁止生成。</small><button className="btn sm" disabled={disabled} onClick={()=>perform(async()=>{setPosition((await inspectAgentVideoAspectUpdate(run.id)).position)})}>核对原画幅更新</button>{position==='before'?<><button className="btn sm" disabled={disabled} onClick={()=>perform(async()=>{await recoverAgentVideoAspectUpdate(run.id,'apply-and-finish');setPosition('')})}>明确采用原画幅意图（不生成）</button><button className="btn sm" disabled={disabled} onClick={()=>perform(async()=>{await recoverAgentVideoAspectUpdate(run.id,'abandon');setPosition('')})}>放弃未应用画幅更新</button></>:position==='after'?<button className="btn sm" disabled={disabled} onClick={()=>perform(async()=>{await recoverAgentVideoAspectUpdate(run.id,'finish');setPosition('')})}>完成原画幅保存（不生成）</button>:position==='conflict'?<small role="alert">原画幅或模型已有变化，保留记录等待核对。</small>:null}</>:pending?<small>原视频时长或其他参数事务尚待核对，当前禁止生成。</small>:null}
+ {notice?<small role="status">{notice}</small>:null}
+ </div>;
+}
+
 export function VideoConfigPanel() {
   const selId = useBoard((s) => {
     const sel = s.nodes.filter((n) => n.selected);
@@ -900,6 +991,8 @@ export function VideoConfigPanel() {
   });
   const node = useBoard((s) => (selId ? s.nodes.find((n) => n.id === selId) : undefined));
   const upd = useBoard((s) => s.updateData);
+  const activeBoard=useBoard(s=>s.activeId),agentRuns=useAgentRuns(s=>s.runs),agentRunsLoaded=useAgentRuns(s=>s.loaded);
+  useEffect(()=>{if(selId&&!agentRunsLoaded)void loadAgentRuns().catch(e=>toast(errMsg(e),'err'))},[selId,agentRunsLoaded]);
   // 与 runner 同源计数（组成员/角色卡多图会被展开）；自己数边会把组上游算成 0，尾帧开关被误锁
   const refCount = useBoard(() => (selId ? collectUpstream(selId).images.length : 0));
   const d = node?.data as VideoGenData | undefined;
@@ -922,6 +1015,7 @@ export function VideoConfigPanel() {
   const dur = d.duration ?? meta.defaultDuration;
   const res = d.resolution ?? meta.defaultResolution;
   const asp = d.aspect ?? meta.aspects[0];
+  const agentOwners=agentRuns.filter(r=>r.boardId===activeBoard&&r.tasks.some(t=>t.nodeId===selId));
 
   return (
     <div className="gen-panel">
@@ -956,7 +1050,7 @@ export function VideoConfigPanel() {
                       value={Math.min(Math.max(Number(dur) || meta.durationRange.min, meta.durationRange.min), meta.durationRange.max)}
                       onChange={(e) => patch({ duration: e.target.value })}
                     />
-                    <input
+                    <NumberInput
                       className="input nodrag"
                       type="number"
                       min={1}
@@ -972,7 +1066,7 @@ export function VideoConfigPanel() {
                   </>
                 ) : null}
               </div>
-              {meta.aspects.length ? (
+              {!agentRunsLoaded?<small>正在核对原任务归属，暂不可更新画幅。</small>:agentOwners.length>1?<small role="alert">该节点有重复任务归属，保留原画幅等待核对。</small>:agentOwners.length===1?<AgentVideoAspectControls key={selId} run={agentOwners[0]} nodeId={selId}/>:meta.aspects.length ? (
                 <>
                   <div className="gp-sec-title">宽高比</div>
                   <div className="gp-grid ratios">
@@ -1515,7 +1609,7 @@ export function EcomConfigPanel() {
               随机种子<span className="gp-hint">全片同一 seed → 色调/笔触基底一致（seedream/flux/qwen 有效）</span>
             </div>
             <div className="ecom-seed-row">
-              <input
+              <NumberInput
                 className="input nodrag"
                 type="number"
                 min={0}

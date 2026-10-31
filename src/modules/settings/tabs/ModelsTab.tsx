@@ -4,7 +4,9 @@
 import { useEffect, useRef, useState } from "react";
 import { CodexBridgeCard } from "../CodexBridgeCard";
 import { LocalAsrCard } from "../LocalAsrCard";
+import { VectorPartsCard } from "../VectorPartsCard";
 import { ModelCatalogTools } from "../ModelCatalogTools";
+import { ComfyModelLibrary } from "../ComfyModelLibrary";
 import { fetchProviderCatalog } from "../../../core/modelCatalog";
 import { createPortal } from "react-dom";
 import { Field, Row, Switch } from "../../../ui/kit";
@@ -32,12 +34,10 @@ import {
   IcSearch,
   IcSparkles,
   IcTrash,
-  IcUpload,
   IcWand,
 } from "../../../ui/icons";
 import { PROTOCOLS, ROLE_LABEL, type AnyProtocol, type ModelRole, type ProviderCard, type RoleSlot } from "../../../core/types";
 import { MODEL_PLACEHOLDER, ROLE_ICON, ROLES, ROLE_SHORT, SecHelp, fromDraft, toDraft, type ProviderDraft } from "../shared";
-import { exportCfg, importCfg } from "../cfgIO";
 
 /** 推荐中转站预设卡片：logo / 评分 / 价格 / 官网跳转 / 一键导入（点「选项」生成草稿，弹编辑浮层补 Key） */
 function PresetCard({ p, onPick }: { p: ProviderPreset; onPick: (p: ProviderPreset) => void }) {
@@ -208,11 +208,13 @@ export function ModelsTab() {
       {/* 默认模型：五类用途各选一个，节点/面板不单独指定时全用这里的 */}
       <CodexBridgeCard />
       <LocalAsrCard />
+      <VectorPartsCard />
       <ModelCatalogTools />
+      <ComfyModelLibrary />
       {testPrice && <p className="set-card" style={{ whiteSpace: "pre-wrap" }} role="status">{testPrice}</p>}
       <div className="set-card">
         <div className="set-card-h">模型列表显示</div>
-        <Row><Switch on={grouped} onChange={v=>useSettings.getState().update("modelPickerMode",v?"provider":"flat")}/><span>按服务商分组</span></Row>
+        <div className="model-grouping-row"><Switch on={grouped} onChange={v=>useSettings.getState().update("modelPickerMode",v?"provider":"flat")}/><span>按服务商分组</span></div>
         <div className="set-hint" style={{marginTop:8}}>开启后先选择服务商，再选择模型；关闭后直接显示全部模型。适用于所有模型选择器。</div>
       </div>
       <div className="set-card">
@@ -370,33 +372,6 @@ export function ModelsTab() {
             </div>
           </div>
         ) : null}
-      </div>
-
-      {/* 配置备份与恢复 */}
-      <div className="set-card">
-        <div className="set-card-h">配置备份与恢复</div>
-        <Row gap={8}>
-          <button
-            className="btn sm"
-            title="导出全部设置，API Key 一律抹去（推荐：给别人 / 传网盘都安全，接收方填自己的 Key；自己重新导入时本机 Key 自动保留）"
-            onClick={() => void exportCfg(true)}
-          >
-            <IcDownload size={15} /> 导出配置
-          </button>
-          <button
-            className="btn sm"
-            title="含密钥的加密分享包（.momocfg）：文件里看不到明文密钥，接收方导入即可直接使用。注意：能直接用就意味着密钥也随包给了对方，只发给信任的人"
-            onClick={() => void exportCfg(false)}
-          >
-            <IcDownload size={15} /> 加密分享包
-          </button>
-          <button className="btn sm" title="从导出的配置文件恢复全部设置（支持 .json 与 .momocfg 加密包）" onClick={() => void importCfg()}>
-            <IcUpload size={15} /> 导入配置
-          </button>
-        </Row>
-        <div className="set-hint" style={{ marginTop: 8 }}>
-          配置存在系统用户数据目录并自动备份；「导出配置」不含密钥可安全分享，「加密分享包」含密钥，只发给信任的人。
-        </div>
       </div>
 
       <GgufManageDialog open={ggufMgrOpen} onClose={() => setGgufMgrOpen(false)} />

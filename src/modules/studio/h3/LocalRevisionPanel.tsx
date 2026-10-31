@@ -1,3 +1,4 @@
+import { NumberInput } from "../../../ui/NumberInput";
 import { useEffect, useRef, useState } from "react";
 import type { DirectorProject, DirectorSegment, DirectorTake } from "../../../core/types";
 import { useAssets } from "../../../core/stores/assetStore";
@@ -30,7 +31,7 @@ export function LocalRevisionPanel({project,segment,take,time,duration}:{project
     catch(e){if(c.signal.aborted)job.cancel();else{job.fail(errMsg(e));pushError("局部视频重做",errMsg(e));}}finally{ctrl.current=null;setBusy(false);}
   };
   return <div className="local-revision"><button className="st-btn sm" onClick={()=>setOpen(!open)}>局部重做与版本对照</button>{open&&<div className="local-revision-body">
-    <div className="st-row"><label>起点秒 <input aria-label="替换起点" className="st-input" type="number" min={0} max={duration} step={0.05} value={start} onChange={e=>setStart(Number(e.target.value))}/></label><button className="st-btn sm" onClick={()=>setStart(time)}>取播放位置</button><label>终点秒 <input aria-label="替换终点" className="st-input" type="number" min={0} max={duration} step={0.05} value={end} onChange={e=>setEnd(Number(e.target.value))}/></label><button className="st-btn sm" onClick={()=>setEnd(time)}>取播放位置</button></div>
+    <div className="st-row"><label>起点秒 <NumberInput aria-label="替换起点" className="st-input" type="number" min={0} max={duration} step={0.05} value={start} onChange={e=>setStart(Number(e.target.value))}/></label><button className="st-btn sm" onClick={()=>setStart(time)}>取播放位置</button><label>终点秒 <NumberInput aria-label="替换终点" className="st-input" type="number" min={0} max={duration} step={0.05} value={end} onChange={e=>setEnd(Number(e.target.value))}/></label><button className="st-btn sm" onClick={()=>setEnd(time)}>取播放位置</button></div>
     <PopSelect triggerIcon value={replacement} onChange={setReplacement} options={[{value:"",label:"选择替换视频…",icon:<IcVideo size={13}/>},...choices.map(a=>({value:a.id,label:a.name,icon:<IcVideo size={13}/>}))]}/>
     <label><input type="checkbox" checked={lossless} disabled={busy} onChange={e=>setLossless(e.target.checked)}/>原码流无损拼接（本地 FFmpeg）</label>
     <div className="st-row"><button className="st-btn primary sm" disabled={busy||!replacement} onClick={()=>void execute("apply")}>合成新版本</button><small>{lossless?"输出 MP4；严格检查各素材编码、音轨与关键帧切点。不兼容时明确报错，不自动转为有损。":"兼容模式：保留原版；过长裁至区间，过短阻止合成。输出 WebM / 30fps，实时重编码。"}</small></div>

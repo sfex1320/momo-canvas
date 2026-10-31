@@ -1,0 +1,479 @@
+[
+  {
+    "model": "k3",
+    "ok": true,
+    "errors": [],
+    "layers": [
+      {
+        "id": "headline_text",
+        "name": "标题文字层",
+        "role": "text",
+        "description": "Contains only the main headline '把周末交给山海' and sub-headline '三条路线·随心出发'. Excludes all photographic images, card borders, and background texture.",
+        "box": [
+          0.0185546875,
+          0.042317708333333336,
+          0.390625,
+          0.12630208333333334
+        ],
+        "text": "把周末交给山海\n三条路线·随心出发",
+        "positivePoints": [
+          [
+            0.2,
+            0.08
+          ],
+          [
+            0.1,
+            0.15
+          ],
+          [
+            0.3,
+            0.08
+          ],
+          [
+            0.05,
+            0.1
+          ],
+          [
+            0.35,
+            0.12
+          ],
+          [
+            0.15,
+            0.16
+          ]
+        ],
+        "negativePoints": [
+          [
+            0.5,
+            0.5
+          ],
+          [
+            0.8,
+            0.8
+          ],
+          [
+            0.02,
+            0.02
+          ],
+          [
+            0.9,
+            0.1
+          ],
+          [
+            0.6,
+            0.3
+          ]
+        ],
+        "transparentMaterial": false
+      },
+      {
+        "id": "photo_card_01",
+        "name": "山谷漫步照片卡",
+        "role": "subject",
+        "description": "Contains the leftmost polaroid-style photo card showing the mountain valley with waterfall, including its white border. Excludes text overlays and background texture.",
+        "box": [
+          0.01,
+          0.17,
+          0.4,
+          0.55
+        ],
+        "positivePoints": [
+          [
+            0.2,
+            0.3
+          ],
+          [
+            0.2,
+            0.5
+          ],
+          [
+            0.2,
+            0.65
+          ],
+          [
+            0.05,
+            0.2
+          ],
+          [
+            0.35,
+            0.2
+          ],
+          [
+            0.05,
+            0.68
+          ],
+          [
+            0.35,
+            0.68
+          ],
+          [
+            0.2,
+            0.2
+          ]
+        ],
+        "negativePoints": [
+          [
+            0.5,
+            0.5
+          ],
+          [
+            0.7,
+            0.5
+          ],
+          [
+            0.02,
+            0.05
+          ],
+          [
+            0.9,
+            0.9
+          ],
+          [
+            0.45,
+            0.3
+          ]
+        ],
+        "transparentMaterial": false
+      },
+      {
+        "id": "photo_card_02",
+        "name": "灯塔日落照片卡",
+        "role": "subject",
+        "description": "Contains the middle polaroid-style photo card showing the red and white lighthouse on rocks, including its white border. Excludes text overlays and background texture.",
+        "box": [
+          0.35,
+          0.21,
+          0.3,
+          0.5
+        ],
+        "positivePoints": [
+          [
+            0.5,
+            0.3
+          ],
+          [
+            0.5,
+            0.45
+          ],
+          [
+            0.5,
+            0.65
+          ],
+          [
+            0.37,
+            0.23
+          ],
+          [
+            0.63,
+            0.23
+          ],
+          [
+            0.37,
+            0.68
+          ],
+          [
+            0.63,
+            0.68
+          ],
+          [
+            0.5,
+            0.23
+          ]
+        ],
+        "negativePoints": [
+          [
+            0.2,
+            0.5
+          ],
+          [
+            0.8,
+            0.5
+          ],
+          [
+            0.5,
+            0.1
+          ],
+          [
+            0.5,
+            0.9
+          ],
+          [
+            0.33,
+            0.5
+          ]
+        ],
+        "transparentMaterial": false
+      },
+      {
+        "id": "photo_card_03",
+        "name": "森林小住照片卡",
+        "role": "subject",
+        "description": "Contains the rightmost polaroid-style photo card showing the wooden cabin in the forest, including its white border. Excludes text overlays and background texture.",
+        "box": [
+          0.64,
+          0.2,
+          0.35,
+          0.53
+        ],
+        "positivePoints": [
+          [
+            0.8,
+            0.3
+          ],
+          [
+            0.8,
+            0.45
+          ],
+          [
+            0.8,
+            0.65
+          ],
+          [
+            0.66,
+            0.22
+          ],
+          [
+            0.97,
+            0.22
+          ],
+          [
+            0.66,
+            0.7
+          ],
+          [
+            0.97,
+            0.7
+          ],
+          [
+            0.8,
+            0.22
+          ]
+        ],
+        "negativePoints": [
+          [
+            0.5,
+            0.5
+          ],
+          [
+            0.2,
+            0.5
+          ],
+          [
+            0.8,
+            0.1
+          ],
+          [
+            0.8,
+            0.9
+          ],
+          [
+            0.6,
+            0.5
+          ]
+        ],
+        "transparentMaterial": false
+      },
+      {
+        "id": "route_01_text",
+        "name": "路线一文字层",
+        "role": "text",
+        "description": "Contains only the text block for route 01: '01', '山谷漫步', the garbled description text, and '两天一夜￥699起'. Excludes photographic content and card borders.",
+        "box": [
+          0.041015625,
+          0.7526041666666666,
+          0.19677734375,
+          0.19205729166666666
+        ],
+        "text": "01\n山谷漫步\n展心线的自与交果，离天革，\n柱窿锯，使狗升人王黑损沿息，\n广预进一赢斑素拥他缆闹。\n两天一夜￥699起",
+        "positivePoints": [
+          [
+            0.06,
+            0.78
+          ],
+          [
+            0.15,
+            0.78
+          ],
+          [
+            0.1,
+            0.83
+          ],
+          [
+            0.1,
+            0.86
+          ],
+          [
+            0.1,
+            0.89
+          ],
+          [
+            0.1,
+            0.92
+          ]
+        ],
+        "negativePoints": [
+          [
+            0.3,
+            0.8
+          ],
+          [
+            0.5,
+            0.8
+          ],
+          [
+            0.02,
+            0.5
+          ],
+          [
+            0.02,
+            0.95
+          ],
+          [
+            0.25,
+            0.95
+          ]
+        ],
+        "transparentMaterial": false
+      },
+      {
+        "id": "route_02_text",
+        "name": "路线二文字层",
+        "role": "text",
+        "description": "Contains only the text block for route 02: '02灯塔日落', the garbled description text, and '含交通与住宿'. Excludes photographic content and card borders.",
+        "box": [
+          0.36962890625,
+          0.7526041666666666,
+          0.23193359375,
+          0.1875
+        ],
+        "text": "02灯塔日落\n月胃蒸息，来出去商两艳测，\n两南半片径：\n含交通与住宿",
+        "positivePoints": [
+          [
+            0.45,
+            0.78
+          ],
+          [
+            0.5,
+            0.83
+          ],
+          [
+            0.4,
+            0.86
+          ],
+          [
+            0.42,
+            0.92
+          ],
+          [
+            0.38,
+            0.78
+          ],
+          [
+            0.55,
+            0.78
+          ]
+        ],
+        "negativePoints": [
+          [
+            0.2,
+            0.8
+          ],
+          [
+            0.7,
+            0.8
+          ],
+          [
+            0.35,
+            0.5
+          ],
+          [
+            0.6,
+            0.95
+          ],
+          [
+            0.35,
+            0.95
+          ]
+        ],
+        "transparentMaterial": false
+      },
+      {
+        "id": "route_03_text",
+        "name": "路线三文字层",
+        "role": "text",
+        "description": "Contains only the text block for route 03: '03 森林小住', the garbled description text, and '每周五出发'. Excludes photographic content and card borders.",
+        "box": [
+          0.69287109375,
+          0.75390625,
+          0.2421875,
+          0.1875
+        ],
+        "text": "03 森林小住\n三蛊曼缩鱼至生艺满浓大：熏亚伏。\n不掌能：层念拉疗者宿统，\n夫弱露底的统建一美。\n每周五出发",
+        "positivePoints": [
+          [
+            0.78,
+            0.78
+          ],
+          [
+            0.85,
+            0.78
+          ],
+          [
+            0.8,
+            0.83
+          ],
+          [
+            0.8,
+            0.86
+          ],
+          [
+            0.75,
+            0.89
+          ],
+          [
+            0.75,
+            0.92
+          ]
+        ],
+        "negativePoints": [
+          [
+            0.5,
+            0.8
+          ],
+          [
+            0.2,
+            0.8
+          ],
+          [
+            0.68,
+            0.5
+          ],
+          [
+            0.95,
+            0.95
+          ],
+          [
+            0.68,
+            0.95
+          ]
+        ],
+        "transparentMaterial": false
+      },
+      {
+        "id": "background",
+        "name": "背景层",
+        "role": "background",
+        "description": "Contains only the plain off-white/cream background texture. All foreground elements (photo cards, text blocks) must be removed and the surface restored to a clean uniform texture.",
+        "box": [
+          0,
+          0,
+          1,
+          1
+        ],
+        "positivePoints": [],
+        "negativePoints": [],
+        "transparentMaterial": false
+      }
+    ]
+  }
+]

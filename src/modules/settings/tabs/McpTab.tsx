@@ -11,6 +11,7 @@ import { IcLink, IcCheck, IcClose, IcPlus, IcTrash, IcRefresh } from "../../../u
 import type { McpServerCfg } from "../../../core/types";
 import { uid, errMsg } from "../../../core/utils";
 import { SecHelp } from "../shared";
+import { LocalMcpCard } from "../LocalMcpCard";
 
 export function McpTab() {
   const settings = useSettings((s) => s.settings);
@@ -23,7 +24,7 @@ export function McpTab() {
   const [lastTest, setLastTest] = useState("");
 
   const servers = settings.mcp.servers;
-  const patch = (next: McpServerCfg[]) => update("mcp", { servers: next });
+  const patch = (next: McpServerCfg[]) => update("mcp", { ...settings.mcp, servers: next });
 
   /** 「Authorization: Bearer xxx」单行鉴权头 → headers（写回时也渲染成单行） */
   const headerLine = (s: McpServerCfg) => {
@@ -68,11 +69,12 @@ export function McpTab() {
     <div className="set-page">
       <div className="set-page-h">
         <div className="set-page-t">MCP 工具</div>
-        <div className="set-page-d">添加 MCP 服务器（Streamable HTTP），其工具自动出现在创作助手的 tool 能力目录里。</div>
+        <div className="set-page-d">让外部 Agent 连接 MOMO，或为创作助手接入外部工具。</div>
       </div>
+      <LocalMcpCard />
       <div className="set-card">
         <div className="set-card-h">
-          服务器
+          外部工具服务器
           <span className="sec-h-tail">
             <SecHelp>
               只支持 Streamable HTTP 端点（形如 https://…/mcp 的 URL）；本地 stdio 服务器暂不支持。

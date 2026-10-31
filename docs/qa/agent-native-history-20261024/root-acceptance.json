@@ -1,0 +1,127 @@
+{
+  "at": "2026-10-24T16:36:05.665Z",
+  "status": "PASS_LIMITED_ZERO_GENERATION_REAL_NATIVE_HISTORY_NORMAL_ABNORMAL_AND_RETURN",
+  "reviewer": "Codex",
+  "scope": "现有合法单Comfy生产者历史选择2→1→2，真实单对话media_context与Comfy主图DOM，已保存历史状态的正常/受控异常原生重启，以及归还后的冷读与跨板隔离",
+  "startupResolution": {
+    "status": "PASS_CURRENT_EXECUTION_UNBLOCKED_BY_NORMAL_APPROVAL",
+    "originalExactRejectingRule": null,
+    "normalApprovedViteSession": 31942,
+    "viteReadyMs": 487,
+    "originalRefusalPreserved": "work/agent-runs/20261024-vite-policy-root-cause/original-call-and-response.json",
+    "explanation": "旧拒绝规则未暴露；用户切换后，正式审批的Vite和本轮固定Momo启动/恢复实际成功，不再把旧拒绝当当前阻塞。"
+  },
+  "driverFixes": {
+    "productionFilesChanged": 0,
+    "changes": [
+      "PowerShell子进程显式UTF-8输出，修正中文路径身份误判，不修改全局编码或配置",
+      "续接函数的三个child局部引用改为current.child；仅新驱动做未定义变量检查",
+      "保留前两次只读阶段失败，核原PID/创建时间/二进制SHA后续接同一8284实例，未重复初始启动"
+    ],
+    "failureEvidence": [
+      "work/agent-runs/20261024-approved-native-history/failure.json",
+      "work/agent-runs/20261024-approved-native-history/encoding-resume-failure.json"
+    ],
+    "encodingEvidence": "work/agent-runs/20261024-approved-native-history/encoding-diagnosis.json"
+  },
+  "rootEvidence": [
+    "work/agent-runs/20261024-approved-native-history/root-independent-evidence-review.json",
+    "work/agent-runs/20261024-approved-native-history/root-disk-and-media-review.json",
+    "work/agent-runs/20261024-approved-native-history/normal-recovery.json",
+    "work/agent-runs/20261024-approved-native-history/abnormal-recovery.json",
+    "work/agent-runs/20261024-approved-native-history/final-read/result.json"
+  ],
+  "actualChecks": {
+    "currentToHistoryOldScope": "current-task-output→board-candidate",
+    "restoredCurrentScope": "current-task-output",
+    "originalHistoryDomClicked": true,
+    "mainImageReallyDecodedAndRendered": true,
+    "normalSavedStateExact": true,
+    "abnormalSavedStateExact": true,
+    "afterControlledKillAll16RawExact": true,
+    "normalAndAbnormalStartupBackupMatchesPriorPrimaryExactly": true,
+    "originalBusinessSceneAndSelectionViewportExact": true,
+    "finalReturnedSceneColdReadExact": true,
+    "foreignBoardTaskExcluded": true,
+    "ledgerAssetProjectConversationFingerprintsUnchanged": true,
+    "noDuplicateTasksOrAssets": true,
+    "originalCounts": {
+      "runs": 97,
+      "assets": 626,
+      "boards": 62
+    },
+    "physicalAssetSHAs": [
+      {
+        "id": "nIF9cX59jK",
+        "path": "C:\\Users\\96311\\AppData\\Roaming\\site.jinpengi.momo\\assets\\1792162996248_2jmY8s.png",
+        "sha256": "b9e2bd827302150686b419d33534472b3d955ab987d2241f65c50a7d166c0d25"
+      },
+      {
+        "id": "Cb_NO9L4tC",
+        "path": "C:\\Users\\96311\\AppData\\Roaming\\site.jinpengi.momo\\assets\\1792161866615_z17aCI.png",
+        "sha256": "6e1cbad7620c91fac4629005582c83a2554a03716864b9bb61d3b2b3d1d09186"
+      }
+    ]
+  },
+  "nativeProcesses": {
+    "initial": 8284,
+    "normalReopen": 39240,
+    "abnormalReopen": 15696,
+    "finalReturnedRead": 42104,
+    "allOwnInstancesClosed": true,
+    "ownViteProcessesClosed": [
+      24932,
+      9784
+    ],
+    "otherUserProcessesOperated": false
+  },
+  "persistenceBoundary": {
+    "strictAll16RawUnchangedGate": "NOT_PASSED",
+    "normalRestartChange": [
+      "boards.backup.startup.json"
+    ],
+    "abnormalRestartChange": [
+      "boards.backup.startup.json"
+    ],
+    "originalPrimaryBoardsDifferences": [
+      {
+        "path": "/v1/boards/8NSOcqKn/meta/updatedAt",
+        "beforeType": "number",
+        "afterType": "number"
+      },
+      {
+        "path": "/v1/boards/Db5Y6FQg/meta/updatedAt",
+        "beforeType": "number",
+        "afterType": "number"
+      }
+    ],
+    "onlyPrimaryUpdatedAtChanged": true,
+    "rawBookRestorationPerformed": false,
+    "privateBeforeBackupsRetained": true,
+    "explanation": "重启时原应用把当时主画布完整复制为启动备份；不是16文件字节全不变。主业务状态一致，未降低原严格字节门槛。"
+  },
+  "source": {
+    "exeSHA256": "4818ddb5c9e9ead6cce235dda92649efee46b338a15ede6f81361509290eee1f",
+    "verifiedModulesPerBoot": 19,
+    "sourceMismatches": [],
+    "mediaRawSHA256": "04e034b7813aeba5ce6ab1ff029802279068aa46fcf38e866eb0626ee66c6d28",
+    "rustRebuilt": false
+  },
+  "generationBudget": {
+    "used": 120,
+    "cap": 120,
+    "newCalls": 0,
+    "rawHistoricalCalls": 171
+  },
+  "newKimiGlmCalls": 0,
+  "newAssets": 0,
+  "newProviderQueries": 0,
+  "newUploads": 0,
+  "fullP0P1Complete": false,
+  "limitations": [
+    "当前真实对象是单生产者历史，不替代同批多资产或双独立生产者组专项",
+    "实际分页await漂移未注入，44/44工程回归仍只证明工程覆盖",
+    "旧AutonomousPanel控件未接入生产，不把当前真实单对话通过冒充该旧控件原生通过",
+    "原模型创作/语义质检/视频动作声音/T22及原Codex provider恢复未因此通过"
+  ]
+}

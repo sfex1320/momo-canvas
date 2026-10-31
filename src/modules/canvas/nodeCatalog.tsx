@@ -48,6 +48,7 @@ export const NODE_CATALOG: CatalogItem[] = [
   // 对话：已并入右侧「创作助手」（标题栏图标打开），目录不再提供添加；旧画布上的节点仍可运行
   // 文本处理：功能已并入提示词弹窗的「AI 工具」（就地编辑不新增节点），目录不再提供添加；旧画布上的节点仍可运行
   { kind: "combine", label: "拼接文本", desc: "多路上游文本按位置顺序合并输出（逗号/换行/空格）", icon: <IcMerge size={18} />, group: "智能", hotkey: "addCombine", dockHidden: true },
+  { kind: "sceneComposite", label: "智能合成", desc: "快速组合／快速合成／场景贴合：人物摆放、平面透视、曲线路径与网格贴图，自动识别后手动微调", icon: <IcMerge size={18} />, group: "编辑", hotkey: "addSceneComposite" },
   { kind: "storyboard", label: "分镜", desc: "故事→完善→按风格定调拆分镜（带时间轴），逐镜输出口 + 一键铺生成节点", icon: <IcClapper size={18} />, group: "智能", hotkey: "addStoryboard" },
   { kind: "imageGen", label: "生成图像", desc: "调用绘画模型文生图 / 图生图", icon: <IcSparkles size={18} />, group: "生成", hotkey: "addImageGen" },
   { kind: "ecomImage", label: "电商长图", desc: "产品拍照图 → 视觉分析提属性/写介绍 → 按比例切分统一风格生成 → 拼接成完整长图（H5 / 详情页）", icon: <IcEcom size={18} />, group: "生成", hotkey: "addEcomImage" },

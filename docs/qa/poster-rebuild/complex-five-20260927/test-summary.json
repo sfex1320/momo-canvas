@@ -1,0 +1,12 @@
+{
+  "cases": 5,
+  "generated": 5,
+  "nativeTextLayers": 56,
+  "pixelLayers": 120,
+  "visuallyAccepted": 0,
+  "visualCriteria": "整稿无乱码/漏字、实体无串层、完整补齐、产品与自己的软效果独立联动、背景无残字且保持版式",
+  "notASuccessRateEstimate": true,
+  "photoshopGuiExecuted": false,
+  "model": "本地 Qwen Image 2.1",
+  "scope": "五套合成压力样本，未使用客户稿"
+}

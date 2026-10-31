@@ -4,7 +4,7 @@ import {estimateCost} from "../../src/core/pricing";
 import {runGenWithFallback} from "../../src/core/retry";
 import {budgetGate} from "../../src/core/capability/budget";
 const data=new Map<string,string>();
-Object.defineProperty(globalThis,"document",{value:{documentElement:{setAttribute:()=>{},classList:{toggle:()=>{}},style:{setProperty:()=>{}}}},configurable:true});
+Object.defineProperty(globalThis,"document",{value:{documentElement:{setAttribute:()=>{},classList:{toggle:()=>{}},style:{setProperty:()=>{},removeProperty:()=>""}}},configurable:true});
 Object.defineProperty(globalThis,"localStorage",{value:{getItem:(k:string)=>data.get(k)??null,setItem:(k:string,v:string)=>data.set(k,v),removeItem:(k:string)=>data.delete(k)},configurable:true});
 const card=resolveModelCard("image","codex-membership::codex-image");
 assert.deepEqual(budgetGate(999,"会员图片",{billing:"subscription"}),{},"会员额度不受 API 金额预算阻挡");

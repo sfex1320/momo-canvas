@@ -12,7 +12,7 @@ import type { NodeProps } from "@xyflow/react";
 import { NodeShell, OutModeToggle, PortIn, PortOut } from "../NodeShell";
 import { IcCopy, IcIdCard, IcLoading, IcPlus, IcRefresh, IcSparkles } from "../../../ui/icons";
 import { useBoard } from "../../../core/stores/boardStore";
-import { toast, useUi } from "../../../core/stores/uiStore";
+import { toast } from "../../../core/stores/uiStore";
 import { regenCharDeliverable, runFlow } from "../../../core/runner";
 import { CHAR_DELIVERABLES, DELIV_VARIATIONS } from "../../../core/charPresets";
 import { Thumb } from "../../../ui/Thumb";
@@ -21,7 +21,6 @@ import type { CharCardData } from "../../../core/types";
 export const CharCardNode = memo(function CharCardNode({ id, data, selected }: NodeProps) {
   const d = data as CharCardData;
   const upd = useBoard((s) => s.updateData);
-  const setLightbox = useUi((s) => s.setLightbox);
   const running = d.status === "running";
   const p = d.profile;
   const hasPrompts = Object.values(d.prompts).some((t) => (t ?? "").trim());
@@ -145,7 +144,7 @@ export const CharCardNode = memo(function CharCardNode({ id, data, selected }: N
                   </div>
                   <div className="cc-deliv-imgs">
                     {imgs.map((s, i) => (
-                      <Thumb key={i} src={s} alt="" onClick={() => setLightbox(s)} />
+                      <Thumb key={i} src={s} alt="" />
                     ))}
                   </div>
                 </div>

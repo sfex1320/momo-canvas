@@ -2,9 +2,14 @@
  * 生成协议模板执行器（预设协议运行时）— 模板渲染 + 提交 + 可选异步轮询 + JSON 路径取值
  * （协议来源见 core/protoPresets.ts；图片/视频/音频服务共用）
  */
-import type { CustomProtocol } from "../types";
+import type { CustomProtocol,ModelCard } from "../types";
 import { xfetch } from "./http";
 import { normalizeImageResult } from "./imageResult";
+import {remoteRequestGuard,reportRemoteJob,reportRemoteTerminal,assertRemotePreset,type GuardedRequest} from './remoteSubmitGuard';
+import {presetVideoParameters} from './videoProtocolParameters';
+import {requireApimartUploadOwner,decodeApimartFrameVideo} from './apimartVideoInputs';
+const IMAGE_TASK_RESPONSE: unique symbol = Symbol('原图片任务查询，不提交');
+type RemoteCustom={card:ModelCard;kind:'image'|'video';req:GuardedRequest;proto?:CustomProtocol};
 
 const sleep = (ms: number, signal?: AbortSignal) =>
   new Promise<void>((res, rej) => {
@@ -83,17 +88,23 @@ export async function customFetch(
   cfg: { url: string; method?: string; headers?: Record<string, string>; body?: string },
   vars: Record<string, string>,
   signal?: AbortSignal,
+  timeoutMs?: number,
+  remote?:RemoteCustom,
+  imageSubmitGuard?: (url: string, init: RequestInit) => Promise<import("./remoteSubmitGuard").RemoteDispatchGuard>,
 ): Promise<any> {
   const headers: Record<string, string> = {};
   const src = cfg.headers ?? { "Content-Type": "application/json", Authorization: "Bearer {{apiKey}}" };
   for (const [k, v] of Object.entries(src)) headers[k] = render(v, vars);
   const method = cfg.method ?? (cfg.body ? "POST" : "GET");
-  const resp = await xfetch(render(cfg.url, vars), {
+  const url=render(cfg.url,vars),init:RequestInit={
     method,
     headers,
     ...(signal ? { signal } : {}),
     ...(cfg.body && method !== "GET" ? { body: render(cfg.body, vars) } : {}),
-  });
+  };
+  if (remote && imageSubmitGuard) throw Error('原图片提交守卫归属冲突，未发送');
+  const dispatchGuard=imageSubmitGuard?await imageSubmitGuard(url,init):remote?await remoteRequestGuard(remote.card,remote.kind,remote.req,url,init,remote.proto):undefined;
+  const resp = await xfetch(url,init,{timeoutMs,...(dispatchGuard?{dispatchGuard}:{})});
   // 二进制响应（TTS 最常见的形态就是直接回一段 audio/mpeg 流）：包成 { __binary: dataURL } 交给下游，
   // 不能再无条件 JSON.parse —— 否则任何这类接口都会以「响应不是 JSON：ID3…」死在第一步
   const ct = (resp.headers?.get?.("content-type") ?? "").toLowerCase();
@@ -186,21 +197,37 @@ export function looksLikeAsset(s: string): boolean {
 }
 
 /** 按协议 resultPath 取结果字符串；未命中时按常见字段兜底 */
-export function extractResultStrings(final: any, primary: string, kind: "image" | "video" | "audio"): string[] {
+export function extractResultStrings(final: any, primary: string, kind: "image" | "video" | "audio", originalTaskId?: string): string[] {
+  const assertTask = (container: any) => {
+    if (originalTaskId === undefined || !container || typeof container !== "object") return;
+    for (const key of ['task_id', 'taskId', 'job_id']) {
+      const value = container[key];
+      if (value !== undefined && value !== null && String(value) !== originalTaskId) throw Error('图片结果路径不属于已保存原任务ID，保留原集合待核对');
+    }
+  };
   // 二进制响应（customFetch 已转成 dataURL）：结果就是它本身，不必走路径
-  if (final && typeof final === "object" && typeof final.__binary === "string") return [final.__binary];
-  const tryPath = (p: string) =>
-    jsonPath(final, p)
-      .map((v) => {
-        if (typeof v !== "string") return "";
-        // 字段已明确声明为编码，不把未知图片格式的 Base64 当成相对路径。
-        if (kind === "image" && /b64|base64/i.test(p) && !/^(data:|https?:|blob:)/i.test(v.trim())) {
-          const image = normalizeImageResult(v, "");
-          return image.startsWith("data:") ? image : `data:image/png;base64,${v.replace(/\s/g, "")}`;
-        }
-        return v;
-      })
-      .filter((s) => s.length > 4);
+  if (final && typeof final === "object" && typeof final.__binary === "string") { assertTask(final);return [final.__binary]; }
+  const tryPath = (p: string) => {
+    const normalize = (v: any): string => {
+      if (typeof v !== "string") return "";
+      // 字段已明确声明为编码，不把未知图片格式的 Base64 当成相对路径。
+      if (kind === "image" && /b64|base64/i.test(p) && !/^(data:|https?:|blob:)/i.test(v.trim())) {
+        const image = normalizeImageResult(v, "");
+        return image.startsWith("data:") ? image : `data:image/png;base64,${v.replace(/\s/g, "")}`;
+      }
+      return v;
+    };
+    if (originalTaskId === undefined) return jsonPath(final, p).map(normalize).filter(s => s.length > 4);
+    if (!p || typeof p !== "string") return [];
+    const parts = p.split(".").filter(Boolean);
+    // 复用原路径逐段读取；归一化后有结果才校祖先，空兄弟及未采用路径不参与。
+    const collect = (container: any, index: number): string[] => {
+      const results = index < parts.length ? jsonPath(container, parts[index]).flatMap(value => collect(value, index + 1)) : [normalize(container)].filter(s => s.length > 4);
+      if (results.length) assertTask(container);
+      return results;
+    };
+    return collect(final, 0);
+  };
   const hit = tryPath(primary);
   if (hit.length) return hit;
   for (const p of kind === "video" ? VID_PATHS : kind === "audio" ? AUD_PATHS : IMG_PATHS) {
@@ -214,16 +241,68 @@ export function extractResultStrings(final: any, primary: string, kind: "image" 
   return [];
 }
 
+/** 仅本次内置APIMart请求消费已核模型的画幅，不写回模板/设置或改换模型。
+ * 官方规则核对：2026-10-19，https://docs.apimart.ai/en/api-reference/videos/seedance-2-0/generation
+ * 其他模型可能采用aspect_ratio等字段；缺省及显式16:9保留旧请求，不宣称其支持更新画幅。 */
+function apimartVideoAspectParameters(proto:CustomProtocol,vars:Record<string,string>):CustomProtocol{
+  const aspect=vars.aspect;
+  if(proto.id!=='preset-apimart-video'||aspect===undefined||aspect===''||aspect==='16:9')return proto;
+  if(!['seedance-2.0','seedance-2.0-fast','seedance-2.0-mini'].includes(vars.model))throw Error('该APIMart模型尚未确认通过size消费画幅；仅保留原16:9默认，请核对模型官方协议');
+  if(!['9:16','1:1','4:3','3:4','21:9','adaptive'].includes(aspect))throw Error('该APIMart模型的size不支持此画幅，请使用官方明确比例');
+  const body=proto.submit.body;
+  if(typeof body!=='string'||(body.match(/"size":"16:9"(?=[,}])/gu)??[]).length!==1)throw Error('原APIMart画幅入口已变化，请核对实际内置请求');
+  return{...proto,submit:{...proto.submit,body:body.replace(/"size":"16:9"(?=[,}])/u,'"size":'+JSON.stringify(aspect))}};
+}
+
 /** 完整执行提交（+ 异步轮询）流程，返回包含结果的最终响应 JSON */
 export async function runCustomFlow(
   proto: CustomProtocol,
   vars: Record<string, string>,
   onProgress?: (msg: string) => void,
   signal?: AbortSignal,
+  options?: { submitTimeoutMs?: number; remote?:RemoteCustom; imageSubmitGuard?: (url: string, init: RequestInit) => Promise<import("./remoteSubmitGuard").RemoteDispatchGuard>;
+    imageTasks?: { accepted: (ids: string[]) => Promise<void>; result: (response: unknown, last: boolean) => Promise<void> };
+    [IMAGE_TASK_RESPONSE]?: { response: unknown; taskId: string; multiple: boolean };
+  },
 ): Promise<any> {
-  let final = await customFetch(proto.submit, vars, signal);
+  if(options?.remote){assertRemotePreset(proto,options.remote.card.protocol,options.remote.kind);proto=structuredClone(proto);vars={...vars};}
+  // 先核原模板，再在本次请求副本消费节点时长/合法画幅；不刷新全局配置或旧准备凭证。
+  ({proto,vars}=presetVideoParameters(proto,vars));
+  proto=apimartVideoAspectParameters(proto,vars);
+  if(vars.apimartFramePair==='1')requireApimartUploadOwner(options?.remote?.req as Parameters<typeof requireApimartUploadOwner>[0],options?.remote?.card);
+  if (options?.remote && options.imageTasks) throw Error('原图片任务集合与导演提交归属冲突');
+  let final: any = options?.[IMAGE_TASK_RESPONSE]?.response ?? await customFetch(proto.submit, vars, signal, options?.submitTimeoutMs,options?.remote?{...options.remote,proto}:undefined, options?.imageSubmitGuard);
+  if (options?.imageTasks) {
+    if (roleKind(proto.role) !== 'image') throw Error('只有原图片通道可以收录图片任务集合');
+    let rawIds = proto.taskIdPath ? jsonPath(final, proto.taskIdPath) : [];
+    const synchronous = !rawIds.length && extractResultStrings(final, proto.resultPath, 'image').some(looksLikeAsset) && !PENDING_SET.includes(readStatus(final, 'status').toLowerCase());
+    if (!rawIds.length && !synchronous && proto.taskIdPath) for (const field of ['task_id', 'id', 'job_id', 'request_id', 'requestId', 'data.task_id', 'data.id', 'data.job_id']) {
+      const values = jsonPath(final, field);if (values.length) { rawIds = values;break; }
+    }
+    if (!rawIds.length) {
+      if (proto.taskIdPath && !extractResultStrings(final, proto.resultPath, 'image').length) throw Error('原图片提交缺完整任务ID或同步结果，不只读未知首项');
+      await options.imageTasks.result(final, true);
+    } else {
+      const ids = rawIds.map(value => { if (typeof value !== 'string' && !(typeof value === 'number' && Number.isFinite(value))) throw Error('原图片任务ID类型无效');const id = String(value);if (!id.trim() || id.length > 256 || /[\u0000-\u001f]/u.test(id)) throw Error('原图片任务ID格式无效');return id; });
+      if (ids.length > 16 || new Set(ids).size !== ids.length) throw Error('原图片任务集合超限或重复，不截断/重复认领');
+      await options.imageTasks.accepted(ids);
+      if (ids.length > 1) {
+        if (!proto.poll) throw Error('多图片任务缺逐任务查询配置，已保存原ID集合，不重投');
+        const poll = proto.poll, method = poll.method ?? (poll.body ? 'POST' : 'GET');
+        const targets = ids.map(taskId => { const queryVars = { ...vars, taskId }, url = new URL(render(poll.url, queryVars));url.hash = '';return JSON.stringify([url.toString(), poll.body && method !== 'GET' ? render(poll.body, queryVars) : null]); });
+        if (new Set(targets).size !== ids.length) throw Error('多图片任务查询未消费各自任务ID，已保存原集合，不读取同一旧结果');
+      }
+      for (const [index, taskId] of ids.entries()) {
+        signal?.throwIfAborted();
+        // 私有symbol只绕过同一提交的POST；完整复用原有单任务轮询、超时和有限重试。
+        const response = await runCustomFlow(proto, { ...vars }, onProgress, signal, { ...options, imageTasks: undefined, imageSubmitGuard: undefined, [IMAGE_TASK_RESPONSE]: { response: final, taskId, multiple: ids.length > 1 } });
+        await options.imageTasks.result(response, index === ids.length - 1);
+      }
+    }
+    return { __agentImageTaskResults: true };
+  }
   if (proto.taskIdPath) {
-    let taskId = String(jsonPath(final, proto.taskIdPath)[0] ?? "");
+    let taskId = options?.[IMAGE_TASK_RESPONSE]?.taskId ?? String(jsonPath(final, proto.taskIdPath)[0] ?? "");
     if (!taskId) {
       // 协议里的路径没取到 → 按常见任务 id 字段名兜底再试一轮
       for (const p of ["task_id", "id", "job_id", "request_id", "requestId", "data.task_id", "data.id", "data.job_id"]) {
@@ -237,6 +316,7 @@ export async function runCustomFlow(
     }
     // 拿不到任务 ID 但提交响应里已经有结果 → 服务商这次走了同步通道，直接收货
     if (!taskId && extractResultStrings(final, proto.resultPath, roleKind(proto.role)).length) {
+      if(vars.apimartFramePair==='1')throw Error('APIMart首尾帧未返回原任务ID；不接受未知同步产物或自动重投');
       return final;
     }
     if (!taskId)
@@ -247,6 +327,7 @@ export async function runCustomFlow(
     // 或连续多轮查不到状态/结果（地址错但返回 200）时，自动切换过去，别干等到超时
     let altPoll: string | null = null;
     for (const p of ["status_url", "statusUrl", "data.status_url", "task_url", "query_url"]) {
+      if (options?.[IMAGE_TASK_RESPONSE]?.multiple) break; // 多任务不把全局首项地址借给其他任务。
       const v = jsonPath(final, p)[0];
       if (typeof v === "string" && v) {
         altPoll = v.startsWith("http") ? v : new URL(v, `${vars.baseUrl}/`).toString();
@@ -254,16 +335,18 @@ export async function runCustomFlow(
       }
     }
     if (!proto.poll) {
-      if (!altPoll) throw new Error(`协议「${proto.name}」是异步接口但缺少 poll 轮询配置`);
+      if (!altPoll) {if(options?.remote)await reportRemoteJob(options.remote.card,options.remote.req,taskId);throw new Error(`协议「${proto.name}」是异步接口但缺少 poll 轮询配置`);}
       // 协议没配轮询但服务商给了 status_url：直接按它轮询（宽容执行，别让配置缺口挡住任务）
       // 鉴权沿用 submit 已配好的那套：写死 Bearer 会让 X-API-Key / Token 风格的站点在轮询时必 401
       proto = { ...proto, poll: { url: altPoll, method: "GET", headers: inheritAuthHeaders(proto.submit.headers), intervalMs: 3000, statusPath: "status", doneValue: "completed" } };
       console.info(`[customProto] 协议缺少 poll，已按提交响应的 status_url 轮询：${altPoll}`);
     }
     const pollCfg = { ...proto.poll! };
+    if(options?.remote)await reportRemoteJob(options.remote.card,options.remote.req,taskId,{method:(pollCfg.method??(pollCfg.body?'POST':'GET')) as 'GET'|'POST',url:render(pollCfg.url,vars),...(pollCfg.body?{body:render(pollCfg.body,vars)}:{})});
     let switched = false;
     const switchToAlt = (why: string): boolean => {
       if (!altPoll || switched || render(pollCfg.url, vars) === altPoll) return false;
+      if(options?.remote)throw Error('本镜仅查询已保存原任务地址，不自动采用响应替代URL');
       switched = true;
       pollCfg.url = altPoll;
       pollCfg.method = "GET";
@@ -301,16 +384,20 @@ export async function runCustomFlow(
         if (++consecFail >= 5) throw e;
         continue;
       }
+      if (options?.[IMAGE_TASK_RESPONSE]) {
+        const returned = ['task_id', 'data.task_id', 'job_id', 'data.job_id', 'id', 'data.id'].flatMap(field => jsonPath(pj, field));
+        if (returned.some(value => String(value) !== taskId)) throw Error('图片查询回包不属于原任务ID，保留原集合待核对');
+      }
       const status = readStatus(pj, pollCfg.statusPath);
       const sl = status.toLowerCase();
       if ((pollCfg.failValue && status === pollCfg.failValue) || FAIL_SET.includes(sl))
-        throw new Error(`任务失败（状态 ${status || "未知"}）。响应：${JSON.stringify(pj).slice(0, 250)}`);
+        {if(options?.remote)await reportRemoteTerminal(options.remote.req,taskId,sl,pj);throw new Error(`任务失败（状态 ${status || "未知"}）。响应：${JSON.stringify(pj).slice(0, 250)}`);}
       // 完成判定三重兜底：协议指定值 → 常见完成取值 → 结果字段已经出现。
       // 第三重要收紧：状态明确还在跑时，响应里的 url 多半是任务自链接/回调地址，
       // 认成结果会导致「拿一份没出图的响应去取图」——白等 + 白扣费
-      const resHit = extractResultStrings(pj, proto.resultPath, kind);
+      const resHit = extractResultStrings(pj, proto.resultPath, kind, options?.[IMAGE_TASK_RESPONSE]?.taskId);
       const resSignal = resHit.length && (!PENDING_SET.includes(sl) || resHit.some(looksLikeAsset));
-      if (status === pollCfg.doneValue || DONE_SET.includes(sl) || resSignal) {
+      if (vars.apimartFramePair==='1' ? pj?.data?.status==='completed' : status === pollCfg.doneValue || DONE_SET.includes(sl) || resSignal) {
         final = pj;
         break;
       }
@@ -324,6 +411,8 @@ export async function runCustomFlow(
       onProgress?.(`生成中…（状态 ${status || "等待中"} · 已等待 ${Math.floor(sec / 60)}分${sec % 60}秒）`);
     }
   }
+  // 仅受控兼容两个明确的单URL形状，不宣称官方schema或真实后端已验。
+  if(vars.apimartFramePair==='1')return{...final,__apimartFrameVideo:decodeApimartFrameVideo(final,vars.taskId)};
   return final;
 }
 

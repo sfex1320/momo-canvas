@@ -4,7 +4,7 @@ import { useAssets } from "./stores/assetStore";
 import { resolveModelCard } from "./stores/settingsStore";
 import { useUsage } from "./stores/usageStore";
 import { nodeMainImage } from "./nodeEdit";
-import { generateImage } from "./services/imageGen";
+import { generateImage } from "./imageGeneration";
 import { budgetGate } from "./capability/budget";
 import { estimateCost } from "./pricing";
 import { beginTask, endTask, acquireSlot } from "./runControl";

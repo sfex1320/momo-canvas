@@ -1,0 +1,138 @@
+/** 从本机 P1/P2c 原型移植；数学公式、阈值与遍历顺序保持不变。 */
+import type { Point, NumericArray, Purified, Region, Components, GraphPath, GraphNode, SkeletonGraph } from './types';
+import { signedArea } from './baseGeometry';
+const clamp=(v: number,a=0,b=1)=>Math.min(b,Math.max(a,v));
+const sq=(a: ArrayLike<number>,b: ArrayLike<number>)=>{let sum=0;for(let i=0;i<a.length;i++)sum+=(a[i]-b[i])**2;return sum;};
+export function rgbToLab(rgb: number[]): number[]{
+  const [r,g,b]=rgb.map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;});
+  const f=(t: number)=>t>.008856?Math.cbrt(t):7.787*t+16/116;
+  const x=f((.4124564*r+.3575761*g+.1804375*b)/.95047),y=f(.2126729*r+.7151522*g+.072175*b),z=f((.0193339*r+.119192*g+.9503041*b)/1.08883);
+  return [116*y-16,500*(x-y),200*(y-z)];
+}
+function kmeans(hist: Map<string,{n:number;rgb:number[];lab:number[]}>,k: number){
+  const rows=[...hist.values()],means=[rows.reduce((a,b)=>b.n>a.n?b:a).lab.slice()];
+  while(means.length<k){let best=rows[0],score=-1;for(const r of rows){const s=Math.min(...means.map(m=>sq(m,r.lab)))*Math.sqrt(r.n);if(s>score){score=s;best=r;}}means.push(best.lab.slice());}
+  let assignments: number[]=[];
+  for(let iter=0;iter<30;iter++){
+    const sums=means.map(()=>[0,0,0,0]);assignments=rows.map(r=>{const ds=means.map(m=>sq(m,r.lab)),id=ds.indexOf(Math.min(...ds));for(let j=0;j<3;j++)sums[id][j]+=r.lab[j]*r.n;sums[id][3]+=r.n;return id;});
+    let shift=0;for(let i=0;i<k;i++)if(sums[i][3]){const m=sums[i].slice(0,3).map(v=>v/sums[i][3]);shift+=sq(m,means[i]);means[i]=m;}if(shift<.001)break;
+  }
+  let error=0,n=0;for(let i=0;i<rows.length;i++){error+=sq(rows[i].lab,means[assignments[i]])*rows[i].n;n+=rows[i].n;}
+  // 取簇内最密集的原始颜色，防止平均值被边缘污染成灰黑/灰白。
+  const colors=means.map((m,id)=>{const group=rows.filter((_r,i)=>assignments[i]===id);return (group.length?group.reduce((a,b)=>b.n/(1+sq(b.lab,m)*.02)>a.n/(1+sq(a.lab,m)*.02)?b:a):rows.reduce((a,b)=>sq(b.lab,m)<sq(a.lab,m)?b:a)).rgb;});
+  return {colors,error:error/n};
+}
+export function purify(rgba: NumericArray,w: number,h: number,options: {flatDelta?:number}={}): Purified{
+  const hist=new Map<string,{n:number;rgb:number[];lab:number[]}>(),labs=new Float32Array(w*h*3),rgb=new Uint8Array(w*h*3),stable=new Uint8Array(w*h);
+  for(let i=0;i<w*h;i++){
+    const alpha=rgba[i*4+3]/255,c=[0,1,2].map(j=>Math.round(rgba[i*4+j]*alpha+255*(1-alpha)));rgb.set(c,i*3);labs.set(rgbToLab(c),i*3);
+  }
+  let stableCount=0;
+  for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
+    const i=y*w+x,c=labs.subarray(i*3,i*3+3);let max=0;for(const d of [-1,1,-w,w])max=Math.max(max,sq(c,labs.subarray((i+d)*3,(i+d)*3+3)));
+    if(max>(options.flatDelta??3)**2)continue;stable[i]=1;stableCount++;
+    const color=Array.from(rgb.subarray(i*3,i*3+3)),key=color.map(v=>v>>2).join(',');if(!hist.has(key))hist.set(key,{n:0,rgb:color,lab:rgbToLab(color)});hist.get(key)!.n++;
+  }
+  if(hist.size<3){for(let i=0;i<w*h;i++){const c=Array.from(rgb.subarray(i*3,i*3+3)),key=c.join(',');if(!hist.has(key))hist.set(key,{n:0,rgb:c,lab:rgbToLab(c)});hist.get(key)!.n++;}}
+  const candidates=[];for(let k=Math.min(3,hist.size);k<=Math.min(6,hist.size);k++)candidates.push({k,...kmeans(hist,k)});
+  if(!candidates.length)throw Error('主色样本不足');
+  let chosen=candidates[0];for(let i=1;i<candidates.length;i++){
+    const prev=candidates[i-1],now=candidates[i];if(prev.error<4||(prev.error-now.error)/Math.max(prev.error,1)<.25)break;
+    const ls=now.colors.map(rgbToLab),min=Math.min(...ls.flatMap((a,j)=>ls.slice(j+1).map(b=>Math.sqrt(sq(a,b)))));if(min<14)break;chosen=now;
+  }
+  const colors=chosen.colors.sort((a,b)=>rgbToLab(b)[0]-rgbToLab(a)[0]),paletteLabs=colors.map(rgbToLab),labels=new Int16Array(w*h),coverages=colors.map(()=>new Float32Array(w*h)),counts=colors.map(()=>0);let mixedPixels=0;
+  const nearest=new Int16Array(w*h);for(let i=0;i<w*h;i++){const ds=paletteLabs.map(p=>sq(p,labs.subarray(i*3,i*3+3)));nearest[i]=ds.indexOf(Math.min(...ds));}
+  for(let i=0;i<w*h;i++){
+    const c=Array.from(rgb.subarray(i*3,i*3+3)),lab=labs.subarray(i*3,i*3+3),ds=paletteLabs.map(p=>sq(p,lab));let id=ds.indexOf(Math.min(...ds));
+    let pair: {a:number;b:number;t:number}|null=null,best=Infinity;
+    if(Math.min(...ds)>3**2){
+      const neighborColors=new Set<number>(),x=i%w,y=Math.floor(i/w);for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)if(x+dx>=0&&y+dy>=0&&x+dx<w&&y+dy<h)neighborColors.add(nearest[(y+dy)*w+x+dx]);
+      for(let a=0;a<colors.length;a++)for(let b=a+1;b<colors.length;b++){
+        if(!neighborColors.has(a)||!neighborColors.has(b))continue;
+        const d=colors[b].map((v,j)=>v-colors[a][j]),t=clamp(c.reduce((s,v,j)=>s+(v-colors[a][j])*d[j],0)/(d.reduce((s,v)=>s+v*v,0)||1)),fit=colors[a].map((v,j)=>v+d[j]*t),err=sq(fit,c);
+        if(t>.015&&t<.985&&err<best){best=err;pair={a,b,t};}
+      }
+    }
+    if(pair&&best<45**2){const {a,b,t}=pair;coverages[a][i]=1-t;coverages[b][i]=t;id=t>.5?b:a;mixedPixels++;}
+    else coverages[id][i]=1;
+    labels[i]=id;counts[id]++;
+  }
+  const palette=colors.map((rgb,i)=>({id:`主色-${i+1}`,rgb,lab:paletteLabs[i],hex:'#'+rgb.map(v=>v.toString(16).padStart(2,'0')).join(''),pixels:counts[i],share:counts[i]/(w*h)}));
+  return {labels,coverages,palette,diagnostics:{stablePixels:stableCount,mixedPixels,candidates:candidates.map(c=>({k:c.k,labMse:c.error})),selected:chosen.k,selection:'稳定内区Lab加权KMeans；误差<4或增色收益<25%停止；主色间ΔE>=14；不使用边缘灰增色',alphaPolicy:'RGBA先在白底合成，当前三图按可见白底比较'}};
+}
+export function components(labels: NumericArray,w: number,h: number,ignoreColor?: number): Components{
+  const ids=new Int32Array(w*h).fill(-1),regions=[],queue=new Int32Array(w*h);
+  for(let i=0;i<labels.length;i++)if(ids[i]<0&&labels[i]!==ignoreColor){
+    const id: number=regions.length,color=labels[i],pixels=[];let head=0,tail=0;queue[tail++]=i;ids[i]=id;let x0=w,y0=h,x1=0,y1=0;
+    while(head<tail){const p=queue[head++],x=p%w,y=Math.floor(p/w);pixels.push(p);x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);
+      for(const q of [x>0?p-1:-1,x<w-1?p+1:-1,y>0?p-w:-1,y<h-1?p+w:-1])if(q>=0&&ids[q]<0&&labels[q]===color){ids[q]=id;queue[tail++]=q;}}
+    regions.push({index:id,color,pixels,area:pixels.length,bbox:[x0,y0,x1+1,y1+1],firstPixel:i});
+  }return {ids,regions};
+}
+export function removeNoise(labels: Int16Array,w: number,h: number,minArea=3){
+  const cc=components(labels,w,h);let regions=0,pixels=0;
+  for(const r of cc.regions)if(r.area<minArea){const counts=new Map<number,number>();for(const p of r.pixels){const x=p%w,y=Math.floor(p/w);for(const q of [x>0?p-1:-1,x<w-1?p+1:-1,y>0?p-w:-1,y<h-1?p+w:-1])if(q>=0&&labels[q]!==r.color)counts.set(labels[q],(counts.get(labels[q])!||0)+1);}if(!counts.size)continue;const color=[...counts].sort((a,b)=>b[1]-a[1])[0][0];for(const p of r.pixels)labels[p]=color;regions++;pixels+=r.area;}
+  return {regions,pixels,minArea};
+}
+export function extractContours(region: Region,ids: Int32Array,labels: NumericArray,coverages: (Float32Array|null)[],w: number,h: number): Point[][]{
+  const [x0,y0,x1,y1]=region.bbox,edges: {a:string;b:string;pa:Point;pb:Point}[]=[],adj=new Map<string,number[]>();
+  const val=(x: number,y: number)=>{if(x<0||y<0||x>=w||y>=h)return 0;const i=y*w+x;if(ids[i]===region.index)return Math.max(.500001,coverages?.[region.color]?.[i]??1);if(labels[i]===region.color)return 0;return Math.min(.499999,coverages?.[region.color]?.[i]??0);};
+  const point=(x: number,y: number,e: number,vs: number[])=>{const pairs=[[0,1],[1,2],[3,2],[0,3]],positions=[[x+.5,y+.5],[x+1.5,y+.5],[x+1.5,y+1.5],[x+.5,y+1.5]],[a,b]=pairs[e];const t=clamp((.5-vs[a])/(vs[b]-vs[a]||1));return [positions[a][0]+t*(positions[b][0]-positions[a][0]),positions[a][1]+t*(positions[b][1]-positions[a][1])];};
+  const key=(x: number,y: number,e: number)=>e===0?`h${x},${y}`:e===1?`v${x+1},${y}`:e===2?`h${x},${y+1}`:`v${x},${y}`;
+  const table: Record<number,number[][]>={1:[[3,0]],2:[[0,1]],3:[[3,1]],4:[[1,2]],5:[[3,0],[1,2]],6:[[0,2]],7:[[3,2]],8:[[2,3]],9:[[0,2]],10:[[0,1],[2,3]],11:[[1,2]],12:[[1,3]],13:[[0,1]],14:[[3,0]]};
+  for(let y=y0-1;y<y1;y++)for(let x=x0-1;x<x1;x++){
+    const vs=[val(x,y),val(x+1,y),val(x+1,y+1),val(x,y+1)],code=vs.reduce((s,v,i)=>s+(v>=.5?1<<i:0),0);
+    for(const [a,b] of table[code]||[]){const id=edges.length,edge={a:key(x,y,a),b:key(x,y,b),pa:point(x,y,a,vs),pb:point(x,y,b,vs)};edges.push(edge);for(const k of [edge.a,edge.b]){if(!adj.has(k))adj.set(k,[]);adj.get(k)!.push(id);}}
+  }
+  const seen=new Set<number>(),loops: Point[][]=[];
+  for(let i=0;i<edges.length;i++)if(!seen.has(i)){
+    const loop=[],start=edges[i].a;let id: number|undefined=i,k=start,guard=0;
+    while(!seen.has(id!)&&guard++<=edges.length){seen.add(id!);const e=edges[id!],forward=e.a===k;loop.push(forward?e.pa:e.pb);k=forward?e.b:e.a;if(k===start)break;id=(adj.get(k)!||[]).find(j=>!seen.has(j));if(id===undefined)throw Error('亚像素轮廓不闭合');}
+    if(loop.length>=3)loops.push(loop.map(p=>[clamp(p[0],0,w),clamp(p[1],0,h)]));
+  }
+  return loops.sort((a,b)=>Math.abs(signedArea(b))-Math.abs(signedArea(a)));
+}
+// Felzenszwalb/Huttenlocher一维下包络；两次扫描给出精确欧氏距离。
+function edt1(f: Float64Array){const n=f.length,d=new Float64Array(n),v=new Int32Array(n),z=new Float64Array(n+1);let k=0;v[0]=0;z[0]=-Infinity;z[1]=Infinity;
+  for(let q=1;q<n;q++){let s;do{s=((f[q]+q*q)-(f[v[k]]+v[k]*v[k]))/(2*q-2*v[k]);if(s<=z[k])k--;else break;}while(k>=0);k++;v[k]=q;z[k]=s;z[k+1]=Infinity;}
+  k=0;for(let q=0;q<n;q++){while(z[k+1]<q)k++;d[q]=(q-v[k])**2+f[v[k]];}return d;}
+export function distanceTransform(mask: NumericArray,w: number,h: number,padBackground=true){
+  // 原型相同的两遍下包络与扫描顺序；复用输入行列缓冲，避免每个像素的 from 回调。
+  if(!padBackground){
+    const tmp=new Float64Array(w*h),d=new Float32Array(w*h),row=new Float64Array(w),column=new Float64Array(h);
+    for(let y=0;y<h;y++){for(let x=0;x<w;x++)row[x]=mask[y*w+x]?1e12:0;tmp.set(edt1(row),y*w);}
+    for(let x=0;x<w;x++){for(let y=0;y<h;y++)column[y]=tmp[y*w+x];const r=edt1(column);for(let y=0;y<h;y++)d[y*w+x]=Math.sqrt(r[y]);}
+    return d;
+  }
+  const pw=w+2,ph=h+2,tmp=new Float64Array(pw*ph),d=new Float32Array(w*h);
+  const row=new Float64Array(pw),column=new Float64Array(ph);
+  for(let y=0;y<ph;y++){for(let x=0;x<pw;x++)row[x]=x&&y&&x<=w&&y<=h&&mask[(y-1)*w+x-1]?1e12:0;tmp.set(edt1(row),y*pw);}
+  for(let x=1;x<=w;x++){for(let y=0;y<ph;y++)column[y]=tmp[y*pw+x];const r=edt1(column);for(let y=1;y<=h;y++)d[(y-1)*w+x-1]=Math.sqrt(r[y]);}return d;
+}
+export function skeletonize(mask: NumericArray,w: number,h: number){
+  const m=Uint8Array.from(mask),at=(x: number,y: number)=>x>=0&&y>=0&&x<w&&y<h?m[y*w+x]:0;
+  let changed=true;while(changed){changed=false;for(let phase=0;phase<2;phase++){
+    const remove=[];for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(at(x,y)){
+      const p=[at(x,y-1),at(x+1,y-1),at(x+1,y),at(x+1,y+1),at(x,y+1),at(x-1,y+1),at(x-1,y),at(x-1,y-1)],b=p.reduce((a,b)=>a+b,0),a=p.reduce((s,v,i)=>s+(!v&&p[(i+1)%8]?1:0),0);
+      if(b<2||b>6||a!==1)continue;
+      if(phase===0?p[0]*p[2]*p[4]===0&&p[2]*p[4]*p[6]===0:p[0]*p[2]*p[6]===0&&p[0]*p[4]*p[6]===0)remove.push(y*w+x);
+    }for(const i of remove)m[i]=0;if(remove.length)changed=true;
+  }}return m;
+}
+export function skeletonGraph(skeleton: Uint8Array,w: number,h: number): SkeletonGraph{
+  const points=[];for(let i=0;i<skeleton.length;i++)if(skeleton[i])points.push(i);
+  const neighbors=(p: number)=>{const x=p%w,y=Math.floor(p/w),list=[];for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy||x+dx<0||y+dy<0||x+dx>=w||y+dy>=h)continue;const q=p+dy*w+dx;if(!skeleton[q])continue;if(dx&&dy&&(skeleton[p+dx]||skeleton[p+dy*w]))continue;list.push(q);}return list;};
+  const adjacency=new Map(points.map(p=>[p,neighbors(p)])),nodeOf=new Map<number,number>(),nodes: GraphNode[]=[];
+  for(const p of points)if(adjacency.get(p)!.length!==2&&!nodeOf.has(p)){
+    const cluster=[p],id=nodes.length;nodeOf.set(p,id);if(adjacency.get(p)!.length>2)for(let j=0;j<cluster.length;j++)for(const q of adjacency.get(cluster[j])!)if(adjacency.get(q)!.length>2&&!nodeOf.has(q)){nodeOf.set(q,id);cluster.push(q);}
+    const position=cluster.reduce((a,q)=>[a[0]+q%w+.5,a[1]+Math.floor(q/w)+.5],[0,0]).map(v=>v/cluster.length);nodes.push({id,position,pixels:cluster,type:adjacency.get(p)!.length<=1?'endpoint':'junction'});
+  }
+  const used=new Set<string>(),paths: GraphPath[]=[],edgeKey=(a: number,b: number)=>Math.min(a,b)+','+Math.max(a,b),pos=(p: number): Point=>[p%w+.5,Math.floor(p/w)+.5];
+  const walk=(a: number,b: number,node: number|null)=>{const chain=[node===null?pos(a):nodes[node].position],pixels=[a];let prev=a,p=b,end: number|null=null,closed=false;used.add(edgeKey(a,b));
+    for(let i=0;i<=points.length;i++){
+      pixels.push(p);if(nodeOf.has(p)){end=nodeOf.get(p)!;chain.push(nodes[end].position);break;}chain.push(pos(p));const q=adjacency.get(p)!.find(q=>q!==prev&&!used.has(edgeKey(p,q)));if(q===undefined){if(p===a)closed=true;break;}used.add(edgeKey(p,q));prev=p;p=q;if(p===a&&node===null){closed=true;break;}
+    }if(chain.length>1)paths.push({points:chain,pixels,from:node,to:end,closed});};
+  for(const node of nodes)for(const p of node.pixels)for(const q of adjacency.get(p)!)if(nodeOf.get(q)! !==node.id&&!used.has(edgeKey(p,q)))walk(p,q,node.id);
+  for(const p of points)for(const q of adjacency.get(p)!)if(!used.has(edgeKey(p,q)))walk(p,q,null);
+  return {nodes,endpoints:nodes.filter(n=>n.type==='endpoint'),junctions:nodes.filter(n=>n.type==='junction'),paths};
+}

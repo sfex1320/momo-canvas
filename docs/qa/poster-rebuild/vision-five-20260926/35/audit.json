@@ -1,0 +1,72 @@
+{
+  "id": "35",
+  "sourceSize": [
+    1536,
+    2048
+  ],
+  "selectedSourceFiles": [
+    "kimi/object-0.png"
+  ],
+  "humanCandidateReview": true,
+  "originalRgbExact": true,
+  "foregroundPairOverlapPixels": 0,
+  "layers": [
+    {
+      "file": "object-0.png",
+      "width": 1536,
+      "height": 2048,
+      "visible": 672403,
+      "fractionalAlpha": 10125,
+      "sha256": "ab276df35a6912939844e9ad5e2d88795850a763d3098310c5e1fe6493e0cd74"
+    },
+    {
+      "file": "effect-0.png",
+      "width": 1536,
+      "height": 2048,
+      "visible": 205111,
+      "fractionalAlpha": 205111,
+      "sha256": "edeb6fef4eb6b75589eca01e867b17cd0d3a6a37ff816374775a01e300479d1d"
+    }
+  ],
+  "effects": {
+    "effects": [
+      {
+        "file": "effect-soft-0.png",
+        "visibleOnly": "effect-visible-0.png",
+        "type": "shadow",
+        "description": "瓶底右下方桌面上的深灰色投影，向右延伸并逐渐变淡",
+        "reconstruction": "基于亮度衰减估计软灰影并扣除背景色差基线；不复制矩形台面像素",
+        "softPixelFraction": 0.06520303090413411,
+        "alphaArea": 205111,
+        "note": "依赖Qwen背景正确性；差值估计不是精确物理分解，遮挡区为CPU推断，需目视审阅"
+      }
+    ],
+    "effectGeometryAdjustments": [
+      {
+        "type": "shadow",
+        "before": [
+          0.352,
+          0.815,
+          0.998,
+          0.949
+        ],
+        "after": [
+          0.352,
+          0.81191015625,
+          0.998,
+          0.94591015625
+        ],
+        "rule": "接触效果以实际产品蒙版底边校正视觉坐标，镜面倒影下缘延续到画布底部"
+      }
+    ],
+    "background": "smooth-background/source.png",
+    "method": "已选择原像素主体＋Qwen整层背景替换候选＋光场差值/遮挡区CPU外推；局部硬合并版另存merged.png，存在边界色差，不作为这里的底图",
+    "textNotRetyped": true,
+    "movement": [
+      -138,
+      -72
+    ],
+    "qualityPassed": null
+  },
+  "review": "Kimi规划＋SAM保住瓶体、瓶盖、彩带、花饰整体，外部投影独立。首次背景补齐残留多边形折痕，另做一次平滑参考背景候选；需检查修正后的台面质感。原图没有按提示出现文案，不记作完整海报合格。"
+}

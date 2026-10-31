@@ -1,9 +1,13 @@
+mod store_serialization;
 mod app_shortcuts;
 mod comfy_launcher;
 mod enhance2;
 mod codex_bridge;
 mod runtime_log;
+mod owned_process_cleanup;
 mod local_asr;
+mod vector_parts;
+mod poster_local;
 mod flat_art;
 mod export;
 mod face;
@@ -11,21 +15,29 @@ mod geom;
 mod layer_export;
 mod local_llm;
 mod media_probe;
+mod media_video_decode;
 mod production_tools;
 mod media_render;
+mod media_process;
 mod media_extract;
 mod model_cache;
 mod project_pack;
 mod sr;
 mod vec;
 mod vec_score;
+mod vector_rebuild;
+mod vector_text;
 mod dpapi;
 mod shortcut;
 mod sysmon;
 mod eagle_bridge;
 mod eagle_plugin_server;
+mod photoshop_bridge_server;
 mod comfy_sync;
 mod comfy_bridge;
+mod comfy_models;
+mod mcp_local;
+mod sysproxy;
 
 use tauri::ipc::Channel;
 
@@ -93,13 +105,45 @@ fn vectorize_cancel(task_id: String) {
     vec::request_cancel(&task_id);
 }
 
+/// 图片编辑·矢量重建（VEC-03~05）：位图 → Inkvec 质量档 / VTracer 基线 → 安全 SVG
+/// + 对象列表 + vec_score 回比质量 + resvg 全尺寸 PNG 预览。无任意输出路径：
+/// 任务目录在 app_data_dir/vector/tasks/<validated id> 自建自清。
+#[tauri::command]
+async fn vector_rebuild_image(
+    app: tauri::AppHandle,
+    task_id: String,
+    input_bytes: Vec<u8>,
+    config: vector_rebuild::VectorRebuildConfig,
+    prepared_reference: Option<vector_rebuild::PreparedReference>,
+    on_event: Channel<vector_rebuild::VectorRebuildEvent>,
+) -> Result<vector_rebuild::VectorRebuildResult, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        vector_rebuild::run_with_reference(
+            &app,
+            &task_id,
+            &input_bytes,
+            &config,
+            prepared_reference.as_ref(),
+            &on_event,
+        )
+    })
+    .await
+    .map_err(|e| format!("矢量重建任务异常: {}", e))?
+}
+
+/// 取消矢量重建任务：只终止本任务（Inkvec 子进程 / VTracer 候选边界）。
+#[tauri::command]
+fn vector_rebuild_cancel(task_id: String) -> Result<(), String> {
+    vector_rebuild::request_cancel(&task_id)
+}
+
 /// 探测本机是否安装 Illustrator / CorelDRAW（前端据此显隐 AI/CDR 导出按钮）
 #[tauri::command]
 fn vector_export_apps() -> export::AppsStatus {
     export::detect_apps()
 }
 
-/// SVG → 原生 .ai / .cdr（COM 自动化，spawn_blocking 不阻塞 UI；超时杀进程树）
+/// SVG → 原生 .ai / .cdr（COM 自动化，spawn_blocking 不阻塞 UI；超时只终止本任务 cscript）
 #[tauri::command]
 async fn vector_export(
     svg: String,
@@ -131,7 +175,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_http::init())
-        .plugin(tauri_plugin_store::Builder::new().build())
+        .plugin(tauri_plugin_store::Builder::new().default_serialize_fn(store_serialization::serialize_store).build())
         // 记住窗口大小/位置/最大化状态，下次启动自动恢复
         .plugin(tauri_plugin_window_state::Builder::default().build())
         // 资产原生拖出（拖到资源管理器/第三方软件）
@@ -145,17 +189,41 @@ pub fn run() {
         .setup(|app| {
             runtime_log::install(app.handle());
             let _ = eagle_plugin_server::APP_HANDLE.set(app.handle().clone());
+            let _ = photoshop_bridge_server::APP_HANDLE.set(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            mcp_local::mcp_local_start,
+            mcp_local::mcp_local_stop,
+            mcp_local::mcp_local_status,
+            mcp_local::mcp_local_publish,
+            mcp_local::mcp_local_poll,
+            mcp_local::mcp_local_complete,
+            photoshop_bridge_server::photoshop_bridge_start,
+            photoshop_bridge_server::photoshop_bridge_stop,
+            photoshop_bridge_server::photoshop_bridge_assets,
+            photoshop_bridge_server::photoshop_bridge_read_asset,
+            photoshop_bridge_server::photoshop_bridge_worker,
+            photoshop_bridge_server::photoshop_bridge_model_jobs,
+            photoshop_bridge_server::photoshop_bridge_model_update,
+            photoshop_bridge_server::photoshop_bridge_model_publish,
+            poster_local::poster_local,
+            poster_local::poster_cancel,
             local_asr::local_asr_status,
             local_asr::local_asr_bind,
             local_asr::local_asr_scan,
             local_asr::local_asr_install,
             local_asr::local_asr_transcribe,
             local_asr::local_asr_cancel,
+            vector_parts::vector_parts_status,
+            vector_parts::vector_parts_install,
+            vector_parts::vector_parts_detect,
+            vector_parts::vector_parts_cancel,
+            vector_parts::vector_parts_uninstall,
             codex_bridge::codex_bridge_status,
             codex_bridge::codex_bridge_generate,
+            codex_bridge::codex_original_tasks,
+            codex_bridge::codex_recover_original,
             codex_bridge::codex_bridge_text,
             codex_bridge::codex_bridge_cancel,
             production_tools::production_detect,
@@ -165,6 +233,8 @@ pub fn run() {
             enhance_cancel,
             vectorize_image,
             vectorize_cancel,
+            vector_rebuild_image,
+            vector_rebuild_cancel,
             vector_export_apps,
             vector_export,
             layer_export_tiff,
@@ -196,6 +266,8 @@ pub fn run() {
             // 导演台 2.0：媒体探测/正式渲染（外部 ffmpeg）/可移植项目包
             media_probe::media_locate,
             media_probe::media_probe,
+            media_video_decode::media_video_decode,
+            media_video_decode::media_video_decode_cancel,
             media_render::media_render,
             media_render::media_render_cancel,
             // 导演台 3.0：媒体提取（22 帧微参考/稳定尾帧/缩略图/裁剪，方案 §9.2）
@@ -227,7 +299,11 @@ pub fn run() {
             comfy_bridge::comfy_bridge_start,
             comfy_bridge::comfy_bridge_stop,
             comfy_bridge::comfy_bridge_set_pending_open,
-            comfy_bridge::comfy_bridge_install
+            comfy_bridge::comfy_bridge_install,
+            comfy_models::comfy_model_scan,
+            comfy_models::comfy_model_register,
+            // 系统代理状态（死代理检测：公网请求秒败时排查 VPN 没开但代理残留）
+            sysproxy::get_system_proxy
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application");
@@ -238,20 +314,28 @@ pub fn run() {
         // 两个都处理，确保任何退出路径都清理子进程
         match event {
             tauri::RunEvent::ExitRequested { code, .. } => {
-                local_asr::stop_all();
                 runtime_log::record(&format!("请求退出 code={code:?}"));
+                local_asr::stop_all();
+                vector_parts::stop_all();
+                poster_local::stop_all();
                 local_llm::stop_all();
                 codex_bridge::stop_all();
                 eagle_plugin_server::cleanup_on_exit(&_app_handle);
+                photoshop_bridge_server::stop();
                 comfy_bridge::cleanup_on_exit();
+                mcp_local::cleanup_on_exit();
             }
             tauri::RunEvent::Exit => {
-                local_asr::stop_all();
                 runtime_log::record("进程退出");
+                local_asr::stop_all();
+                vector_parts::stop_all();
+                poster_local::stop_all();
                 local_llm::stop_all();
                 codex_bridge::stop_all();
                 eagle_plugin_server::cleanup_on_exit(&_app_handle);
+                photoshop_bridge_server::stop();
                 comfy_bridge::cleanup_on_exit();
+                mcp_local::cleanup_on_exit();
             }
             _ => {}
         }

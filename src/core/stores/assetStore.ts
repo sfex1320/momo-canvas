@@ -2,11 +2,13 @@ import { create } from "zustand";
 import type { AssetFolder, AssetGenMeta, AssetItem, AssetKind, EagleRemoteItem } from "../types";
 import { loadJSON, saveJSON } from "../persist";
 import { errMsg, hashDataUrl, isTauri, sanitizeFilename, uid, dataUrlToBytes } from "../utils";
-import { assetToBlobUrl, assetsDir, deleteAssetFile, extFromMime, fetchBytes, kindFromExt, makeImageThumb, makeVideoThumb, mimeFromExt, sniffExt, storeAssetFile } from "../services/assetFiles";
+import { assetToBlobUrl, assetsDir, controlledImageAssetId, deleteAssetFile, extFromMime, fetchBytes, kindFromExt, makeImageThumb, makeVideoThumb, mimeFromExt, sniffExt, storeAssetFile } from "../services/assetFiles";
 import { toast } from "./uiStore";
 import { useBoard } from "./boardStore";
 
 export type CollectInput = {
+  /** 在途任务保留原画布归属，即使节点已删除。 */
+  boardId?: string;
   src: string; // dataURL / blob / http(s)
   kind?: AssetKind;
   name?: string;
@@ -28,11 +30,19 @@ export type CollectInput = {
   group?: Pick<AssetItem, "groupId" | "groupLabel" | "groupKind" | "groupSlot" | "groupCover">;
   /** 导演台来源（资产库可按导演项目/片段分组定位，方案 §8.3） */
   director?: AssetItem["director"];
+  /** 生成初次落库即保留真实Agent来源，不能靠事后补丁跨崩溃窗口。 */
+  agentRun?: AssetItem["agentRun"];
+  codexOriginal?: AssetItem['codexOriginal'];
   /** 内容指纹（导演台参考图去重用；传入后写入资产项） */
   contentHash?: string;
   /** 生成耗时（毫秒，画布生成物传入；资产卡角标显示用） */
   durationMs?: number;
 };
+
+/** 原Canvas登记在每个异步边界复核来源；普通生成收录沿用既有行为。 */
+export type AssetCollectGuard = { assertCurrent: () => void; assetId?: string };
+/** 原本地导入的可选严格分支；observer只声明本次同步插入的完整后像。 */
+export type AssetImageImportGuard = { boardId:string;sha256:string;assertCurrent:()=>void;onImporting?:(item:AssetItem)=>void };
 
 /** 回收站保留天数：超过自动彻底清理（删除磁盘文件） */
 const TRASH_DAYS = 30;
@@ -58,11 +68,11 @@ type AssetState = {
   init: () => Promise<void>;
   setOpen: (v: boolean) => void;
   /** 画布生成内容自动收录；返回落盘后的资产项（失败返回 null），视频结果靠它换成持久地址 */
-  collect: (input: CollectInput) => Promise<AssetItem | null>;
+  collect: (input: CollectInput, guard?: AssetCollectGuard) => Promise<AssetItem | null>;
   /** 导入外部文件（File 对象，来自文件选择或拖放） */
   importFiles: (files: File[]) => Promise<void>;
   /** 导入单个文件并返回资产项（视频节点等需要拿到落盘路径时用） */
-  importFileGetItem: (f: File) => Promise<AssetItem | null>;
+  importFileGetItem: (f: File,guard?:AssetImageImportGuard) => Promise<AssetItem | null>;
   /** 删除 → 移入回收站（不删磁盘文件） */
   removeMany: (ids: string[]) => Promise<void>;
   /** 从回收站恢复 */
@@ -98,16 +108,40 @@ let initOnce: Promise<void> | null = null;
 
 type PersistShape = { items: AssetItem[]; folders: AssetFolder[]; trash?: AssetItem[] };
 
+// 与后台persist共用串行写入；慢的旧保存不能落在严格屏障之后。
+let assetSaveChain: Promise<void> = Promise.resolve();
+async function saveAssetSnapshot(snapshot: PersistShape, assertCurrent?: () => void): Promise<void> {
+  const data = structuredClone(snapshot);
+  const pending = assetSaveChain.catch(() => {}).then(() => { assertCurrent?.(); return saveJSON("assets.json", "v1", data, { throwOnError: true }); });
+  assetSaveChain = pending;
+  await pending;
+}
+
+/** 重复静态登记仅确认已保存事实，不用Store缓存或额外flush补造成功。 */
+export async function confirmCollectedAssetPersisted(item:AssetItem,guard:AssetCollectGuard):Promise<void>{
+  const frozen=structuredClone(item),assertCurrent=guard.assertCurrent,assetId=guard.assetId,canonical=(v:unknown)=>JSON.stringify(v,(_key,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.entries(x).filter(([,v])=>v!==undefined).sort(([a],[b])=>a.localeCompare(b))):x),check=()=>{assertCurrent();const state=useAssets.getState(),live=state.items.filter(a=>a.id===frozen.id);if(!state.loaded||assetId!==frozen.id||live.length!==1||live[0].deletedAt||state.trash.some(a=>a.id===frozen.id)||canonical(live[0])!==canonical(frozen))throw Error('原登记资产完整身份已变化');};check();await assetSaveChain;check();
+  let saved:PersistShape|undefined;if(isTauri){const{readFile}=await import('@tauri-apps/plugin-fs');check();const{appDataDir,join}=await import('@tauri-apps/api/path');check();const root=await appDataDir();check();const file=await join(root,'assets.json');check();const bytes=await readFile(file);check();saved=JSON.parse(new TextDecoder().decode(bytes).replace(/^\uFEFF/,''))?.v1;}else{check();const raw=localStorage.getItem('momo:assets.json:v1');saved=raw?JSON.parse(raw):undefined;}check();
+  if(!saved||!Array.isArray(saved.items)||saved.trash!==undefined&&!Array.isArray(saved.trash))throw Error('原图库磁盘索引尚未完整保存');const matches=saved.items.filter(a=>a.id===frozen.id);if(matches.length!==1||matches[0].deletedAt||saved.trash?.some(a=>a.id===frozen.id)||canonical(matches[0])!==canonical(frozen))throw Error('原登记资产尚未真实落盘或磁盘完整项不同');check();
+}
+
+/** 等待已加载图库的当前完整索引落盘；不触发初始化清理或等待尚未完成的collect。 */
+export async function flushAssets(): Promise<void> {
+  const { items, folders, trash, loaded } = useAssets.getState();
+  if (!loaded) throw Error("资产库尚未加载，不能确认保存完成");
+  await saveAssetSnapshot({ items: items.filter(i => !i.path.startsWith("blob:")), folders, trash });
+}
+
 export const useAssets = create<AssetState>((set, get) => {
+  const imageImports=new Set<string>();
   const persist = () => {
     const { items, folders, trash, loaded } = get();
     if (!loaded) return;
     // 浏览器预览模式的 blob 路径重启即失效，不值得持久化
-    void saveJSON("assets.json", "v1", {
+    void saveAssetSnapshot({
       items: items.filter((i) => !i.path.startsWith("blob:")),
       folders,
       trash,
-    } satisfies PersistShape);
+    } satisfies PersistShape).catch(e => console.warn("[assets] save failed", e));
   };
 
   return {
@@ -127,16 +161,18 @@ export const useAssets = create<AssetState>((set, get) => {
         const kept = trash.filter((t) => !expired.includes(t));
         if (expired.length) {
           for (const it of expired) void deleteAssetFile(it.path, it.thumb);
-          void saveJSON("assets.json", "v1", { items: saved?.items ?? [], folders: saved?.folders ?? [], trash: kept } satisfies PersistShape);
+          void saveAssetSnapshot({ items: saved?.items ?? [], folders: saved?.folders ?? [], trash: kept } satisfies PersistShape).catch(e => console.warn("[assets] save failed", e));
         }
         set({ items: saved?.items ?? [], folders: saved?.folders ?? [], trash: kept, loaded: true });
       })()),
 
     setOpen: (v) => set({ open: v }),
 
-    collect: async (input) => {
+    collect: async (input, guard) => {
+      // 受控登记不能在await后读取调用者已改写的载荷。
+      if (guard) { guard = { assetId: guard.assetId, assertCurrent: guard.assertCurrent }; guard.assertCurrent(); if (guard.assetId !== undefined && !/^canvasreg_[a-f0-9]{32}_[a-f0-9]{32}$/u.test(guard.assetId)) throw Error('图库登记稳定键无效'); input = structuredClone(input); }
       const originBoard = useBoard.getState();
-      const boardId = input.nodeId ? (originBoard.nodes.some(n=>n.id===input.nodeId)?originBoard.activeId:Object.values(originBoard.boards).find(b=>b.nodes.some(n=>n.id===input.nodeId))?.meta.id) : originBoard.activeId;
+      const boardId = input.boardId ?? (input.nodeId ? (originBoard.nodes.some(n=>n.id===input.nodeId)?originBoard.activeId:Object.values(originBoard.boards).find(b=>b.nodes.some(n=>n.id===input.nodeId))?.meta.id) : originBoard.activeId);
       try {
         // 导演台参考素材按内容指纹去重：同一张图/一段声音无论复用多少次（拖进多个片段、重复导入文件夹），
         // 只落一份磁盘文件、返回同一个资产条目，杜绝「导演台参考」里堆重复副本。生成结果不去重（内容相同也是新版本）。
@@ -166,12 +202,14 @@ export const useAssets = create<AssetState>((set, get) => {
           }
         }
         const { bytes, mime } = await fetchBytes(input.src);
+        guard?.assertCurrent();
         // mime 不可靠（中转站常给 octet-stream）→ 落盘扩展名以文件头识别为准，避免存成 .bin
         let ext = extFromMime(mime);
         if (kindFromExt(ext) === "other") ext = sniffExt(bytes) ?? (input.kind === "image" ? "png" : ext);
         const kind = input.kind ?? kindFromExt(ext);
         const realMime = kindFromExt(ext) === "other" ? mime : mimeFromExt(ext);
-        const stored = await storeAssetFile(bytes, ext, kind);
+        const stored = await storeAssetFile(bytes, ext, kind, guard?.assetId ? {assetId:guard.assetId,assertCurrent:guard.assertCurrent} : undefined);
+        guard?.assertCurrent();
         // 按当前画布名自动归入同名文件夹（不存在则创建）
         let folderId: string | null = null;
         const b = useBoard.getState();
@@ -180,7 +218,7 @@ export const useAssets = create<AssetState>((set, get) => {
           folderId = get().folders.find((f) => f.name === boardName)?.id ?? get().createFolder(boardName);
         }
         const item: AssetItem = {
-          id: uid(),
+          id: guard?.assetId ?? uid(),
           kind,
           name: input.name ?? (input.prompt ? sanitizeFilename(input.prompt, 32) : `生成_${new Date().toLocaleTimeString("zh-CN", { hour12: false })}`),
           path: stored.path,
@@ -205,6 +243,8 @@ export const useAssets = create<AssetState>((set, get) => {
           nodeId: input.nodeId,
           boardId,
           director: input.director,
+          agentRun: input.agentRun,
+          codexOriginal: input.codexOriginal,
           // dataURL 来源自动写内容指纹：导演台参考图等按内容去重的场景才能跨入口生效
           contentHash: input.contentHash ?? (input.src.startsWith("data:") ? hashDataUrl(input.src) : undefined),
           durationMs: input.durationMs,
@@ -215,19 +255,39 @@ export const useAssets = create<AssetState>((set, get) => {
         const replaced = input.group?.groupId && input.group.groupSlot
           ? get().items.find((i) => i.groupId === input.group!.groupId && i.groupSlot === input.group!.groupSlot)
           : undefined;
+        guard?.assertCurrent();
+        if (guard?.assetId && [...get().items, ...get().trash].some(a => a.id === guard.assetId)) throw Error('原图库登记请求已存在，请核对原资产');
         set((s) => ({ items: [item, ...s.items.filter((i) => i.id !== replaced?.id)] }));
-        persist();
+        if (guard) {
+          const { items, folders, trash } = get();
+          await saveAssetSnapshot({ items: items.filter(i => !i.path.startsWith("blob:")), folders, trash }, () => guard.assertCurrent());
+          guard.assertCurrent();
+        } else persist();
         if (replaced) void deleteAssetFile(replaced.path, replaced.thumb);
         // Eagle 自动推送：只异步入队，绝不等待 Eagle（生成流程零感知；引擎自行离线重试）
         void import("../eagleSyncEngine").then((m) => m.queueEaglePush([item.id], { auto: true }));
         return item;
       } catch (e) {
+        if (guard) throw e;
         console.warn("[assets] collect failed", e);
         return null;
       }
     },
 
-    importFileGetItem: async (f) => {
+    importFileGetItem: async (f,guard) => {
+      if(guard){
+        const{boardId,sha256}=guard,check=()=>{guard.assertCurrent();if(!get().loaded||useBoard.getState().activeId!==boardId)throw Error('本地图片导入期间画布或图库已变化');};check();
+        if(!Number.isSafeInteger(f.size)||f.size<1||f.size>128*1024*1024)throw Error('本轮导入图片为空或超过128MiB');
+        const bytes=new Uint8Array(await f.arrayBuffer());check();const ext=sniffExt(bytes);if(!bytes.length||bytes.length>128*1024*1024||ext!=='png'&&ext!=='jpg'&&ext!=='webp'||f.type&&f.type!==mimeFromExt(ext))throw Error('本轮导入图片实际格式、MIME或大小无效');
+        const id=await controlledImageAssetId(boardId,sha256);check();if(imageImports.has(id))throw Error('此本轮图片正在保存，请先核对原结果');imageImports.add(id);
+        try{
+          const old=[...get().items,...get().trash].filter(a=>a.id===id);if(old.length>1||old[0]&&(old[0].deletedAt||get().trash.some(a=>a.id===id)))throw Error('原本轮图片收录身份冲突或已移入回收站，不重新导入');
+          const stored=await storeAssetFile(bytes,ext,'image',{boardId,sha256,assertCurrent:check});check();
+          let item=old[0];if(item){if(item.kind!=='image'||item.boardId!==boardId||item.path!==stored.path||item.mime!==mimeFromExt(ext)||item.size!==stored.size||item.width!==stored.width||item.height!==stored.height||get().items.find(a=>a.id===id)!==item)throw Error('原收录资产身份、文件或尺寸已变化，未覆盖原记录');}
+          else{if([...get().items,...get().trash].some(a=>a.id===id))throw Error('原收录已由其他操作写入，请重新核对');item={id,kind:'image',name:f.name.replace(/\.[^.]+$/u,''),path:stored.path,mime:mimeFromExt(ext),size:stored.size,width:stored.width,height:stored.height,folderId:null,source:'import',boardId,createdAt:Date.now()};check();guard.onImporting?.(structuredClone(item));check();set(s=>({items:[item!,...s.items]}));}
+          check();const{items,folders,trash}=get();await saveAssetSnapshot({items:items.filter(i=>!i.path.startsWith('blob:')),folders,trash},check);check();return item;
+        }finally{imageImports.delete(id);}
+      }
       const boardId=useBoard.getState().activeId;
       try {
         const bytes = new Uint8Array(await f.arrayBuffer());

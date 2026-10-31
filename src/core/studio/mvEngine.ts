@@ -9,7 +9,7 @@
 import { assetToBlobUrl } from "../services/assetFiles";
 import { useAssets } from "../stores/assetStore";
 import { useDirector } from "../stores/directorStore";
-import { generateImage } from "../services/imageGen";
+import { generateImage } from "../imageGeneration";
 import { resolveModelCard } from "../stores/settingsStore";
 import { generateVideo } from "../services/videoGen";
 import { assetToDataUrl } from "../services/assetFiles";

@@ -15,6 +15,10 @@ def png_of(img):
     return 'data:image/png;base64,' + base64.b64encode(stream.getvalue()).decode()
 
 def run(p):
+    if p['op'] == 'poster_segment':
+        return segment_poster(p)
+    if p['op'] == 'poster_effects':
+        return extract_effects(p)
     if p['op'] == 'jianying':
         return jianying_export(p)
     if p['op'] in ('video_info', 'lossless'):
@@ -135,16 +139,71 @@ def video_tool(p):
         os.replace(ready,output)
     return {'path':output,'duration':actual_duration,'requestedDuration':expected,'mode':'stream-copy'}
 
+def validate_editing_bundle(p, folder):
+    """只消费已核验的物理分段；不重算插卡、混音或字幕时钟。"""
+    import math, hashlib, stat
+    bundle = p.get('editingBundle')
+    if bundle is None:
+        if p['plan'].get('titles'): raise ValueError('带卡工程缺少版本1物理素材包')
+        return None
+    plan = p['plan']
+    def finite(value): return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+    def same(a, b): return finite(a) and finite(b) and abs(a-b) < 1e-7
+    if type(bundle.get('schemaVersion')) is not int or bundle['schemaVersion'] != 1 or not finite(bundle.get('totalSec')) or bundle['totalSec'] <= 0:
+        raise ValueError('工程物理包版本或总时长无效')
+    pieces, stems = bundle.get('pieces'), bundle.get('audioStems')
+    if not isinstance(pieces, list) or not 1 <= len(pieces) <= 512 or not isinstance(stems, list) or len(stems) > 64 or len(plan['clips']) != len(pieces) or len(plan['audio']) != len(stems) or plan.get('titles') or not same(plan['totalSec'], bundle['totalSec']):
+        raise ValueError('工程物理包与时间线集合不符')
+    used, size = set(), 0
+    def file(record):
+        nonlocal size
+        path = os.path.realpath(record['path'])
+        count, expected = record.get('bytes'), record.get('sha256')
+        if os.path.normcase(os.path.commonpath([folder, path])) != os.path.normcase(folder) or os.path.normcase(path) in used or not isinstance(count, int) or isinstance(count, bool) or not 0 < count <= 4*1024**3 or not isinstance(expected, str) or len(expected) != 64:
+            raise ValueError('工程物理素材路径或字节证明无效')
+        before = os.stat(path)
+        if not stat.S_ISREG(before.st_mode) or before.st_size != count: raise ValueError('工程物理素材大小不符')
+        digest = hashlib.sha256()
+        with open(path, 'rb') as stream:
+            for chunk in iter(lambda: stream.read(1024*1024), b''): digest.update(chunk)
+        after = os.stat(path)
+        if digest.hexdigest() != expected or before.st_size != after.st_size or before.st_mtime_ns != after.st_mtime_ns: raise ValueError('工程物理素材SHA或文件时间变化')
+        used.add(os.path.normcase(path)); size += count
+        if size > 16*1024**3: raise ValueError('工程物理素材包超出16GiB')
+    cursor = 0
+    for piece, clip in zip(pieces, plan['clips']):
+        file(piece)
+        if not same(piece.get('atSec'), cursor) or not finite(piece.get('durSec')) or piece['durSec'] <= 0 or piece.get('sourceKind') not in ('clip', 'title') or not isinstance(piece.get('sourceIndex'), int) or piece['sourceIndex'] < 0 or piece['path'] != clip['path'] or not same(clip['inSec'], 0) or not same(clip['outSec'], piece['durSec']) or not same(clip['durSec'], piece['durSec']) or clip.get('volume') != 1 or clip.get('muted') or any(clip.get(k) for k in ('flipH', 'flipV', 'rotate', 'fadeIn', 'fadeOut', 'transition', 'transitionDur')):
+            raise ValueError('工程画面必须完整消费已烘焙分段，不能重复处理')
+        actual = p['durations'].get(piece['path'])
+        if not finite(actual) or not piece['durSec']-.002 <= actual <= piece['durSec']+1/plan['fps']+.002: raise ValueError('工程画面真实时长不符')
+        cursor = piece['atSec'] + piece['durSec']
+    if not same(cursor, bundle['totalSec']): raise ValueError('工程画面物理时钟不完整')
+    indices = set()
+    for stem, audio in zip(stems, plan['audio']):
+        file(stem)
+        if stem.get('processing') != 'baked' or stem.get('atSec') != 0 or not same(stem.get('durSec'), bundle['totalSec']) or not isinstance(stem.get('sourceAudioIndex'), int) or stem['sourceAudioIndex'] < 0 or stem['sourceAudioIndex'] in indices or stem['path'] != audio['path'] or audio.get('atSec') != 0 or audio.get('volume') != 1 or audio.get('muted') or audio.get('fadeIn') or audio.get('fadeOut'):
+            raise ValueError('工程外音必须独立消费已烘焙音轨，不能重复处理')
+        indices.add(stem['sourceAudioIndex'])
+    if bundle.get('srtPath'):
+        if bundle.get('srtBytes', 0) > 8*1024**2: raise ValueError('工程字幕过大')
+        file({'path':bundle['srtPath'], 'bytes':bundle.get('srtBytes'), 'sha256':bundle.get('srtSha256')})
+        with open(bundle['srtPath'], encoding='utf8', newline='') as stream:
+            if stream.read() != plan['srt']: raise ValueError('工程实际字幕内容不符')
+    elif plan.get('srt') or bundle.get('srtBytes') is not None or bundle.get('srtSha256') is not None: raise ValueError('工程缺少实际字幕文件')
+    return bundle
+
 def jianying_export(p):
     """只新建草稿文件，不覆盖剪映已有草稿，不调用 UI 自动化。"""
     import uuid, time
-    import pyJianYingDraft as draft
-    from pyJianYingDraft import assets
     folder = os.path.realpath(p['directory'])
     content_path = os.path.join(folder, 'draft_content.json')
     meta_path = os.path.join(folder, 'draft_meta_info.json')
     if os.path.exists(content_path) or os.path.exists(meta_path):
         raise ValueError('该目录已有剪映草稿，请选择新的导出目录')
+    bundle = validate_editing_bundle(p, folder)
+    import pyJianYingDraft as draft
+    from pyJianYingDraft import assets
     plan = p['plan']
     script = draft.ScriptFile(int(plan['width']), int(plan['height']), round(plan['fps']), False)
     script.append_tracks([draft.TrackSpec(draft.TrackType.video, '画面')])
@@ -153,28 +212,37 @@ def jianying_export(p):
     for i, clip in enumerate(plan['clips']):
         path = os.path.realpath(clip['path'])
         if os.path.commonpath([folder, path]) != folder: raise ValueError('素材不在交付目录内')
-        duration = us(clip['durSec'])
-        segment = draft.VideoSegment(path, draft.Timerange(cursor, duration), source_timerange=draft.Timerange(us(clip['inSec']), duration), volume=0 if clip.get('muted') else clip.get('volume', 1), clip_settings=draft.ClipSettings(flip_horizontal=clip.get('flipH', False), flip_vertical=clip.get('flipV', False), rotation=clip.get('rotate', 0)))
-        if clip.get('transition') == 'fade' and i < len(plan['clips']) - 1:
+        at = us(bundle['pieces'][i]['atSec']) if bundle else cursor
+        duration = us(bundle['pieces'][i]['atSec']+clip['durSec'])-at if bundle else us(clip['durSec'])
+        segment = draft.VideoSegment(path, draft.Timerange(at, duration), source_timerange=draft.Timerange(us(clip['inSec']), duration), volume=1 if bundle else (0 if clip.get('muted') else clip.get('volume', 1)), clip_settings=None if bundle else draft.ClipSettings(flip_horizontal=clip.get('flipH', False), flip_vertical=clip.get('flipV', False), rotation=clip.get('rotate', 0)))
+        if not bundle and clip.get('transition') == 'fade' and i < len(plan['clips']) - 1:
             segment.add_transition(draft.TransitionType.叠化, duration=us(min(clip.get('transitionDur') or .5, clip['durSec']/2, plan['clips'][i+1]['durSec']/2)))
-        if clip.get('fadeIn', 0) > 0: segment.add_animation(draft.IntroType.渐显, duration=us(min(clip['fadeIn'], clip['durSec']/2)))
-        if clip.get('fadeOut', 0) > 0: segment.add_animation(draft.OutroType.渐隐, duration=us(min(clip['fadeOut'], clip['durSec']/2)))
+        if not bundle and clip.get('fadeIn', 0) > 0: segment.add_animation(draft.IntroType.渐显, duration=us(min(clip['fadeIn'], clip['durSec']/2)))
+        if not bundle and clip.get('fadeOut', 0) > 0: segment.add_animation(draft.OutroType.渐隐, duration=us(min(clip['fadeOut'], clip['durSec']/2)))
         script.add_segment(segment, '画面')
-        cursor += duration
+        cursor = at+duration if bundle else cursor+duration
     for i, audio in enumerate(plan['audio']):
         if audio.get('muted'): continue
         path = os.path.realpath(audio['path'])
         if os.path.commonpath([folder, path]) != folder: raise ValueError('音频不在交付目录内')
         material = draft.AudioMaterial(path)
-        duration = min(material.duration, cursor-us(audio['atSec']))
+        duration = us(bundle['audioStems'][i]['durSec']) if bundle else min(material.duration, cursor-us(audio['atSec']))
         if duration <= 0: continue
         name = f'音频 {i+1}'
         script.append_tracks([draft.TrackSpec(draft.TrackType.audio, name)])
-        segment = draft.AudioSegment(material, draft.Timerange(us(audio['atSec']), duration), volume=audio.get('volume', 1))
-        segment.add_fade(min(us(audio.get('fadeIn') or 0),duration//2), min(us(audio.get('fadeOut') or 0),duration//2))
+        segment = draft.AudioSegment(material, draft.Timerange(us(audio['atSec']), duration), source_timerange=draft.Timerange(0,duration) if bundle else None, volume=1 if bundle else audio.get('volume', 1))
+        if not bundle: segment.add_fade(min(us(audio.get('fadeIn') or 0),duration//2), min(us(audio.get('fadeOut') or 0),duration//2))
         script.add_segment(segment, name)
     subtitle = os.path.join(folder, '字幕.srt')
     if os.path.isfile(subtitle): script.import_srt(subtitle, '字幕')
+    if bundle:
+        # 实际SRT以毫秒记录；只裁掉超出同一物理末端的不足1ms量化尾，不改原文件。
+        subtitle_track = script.tracks.get('字幕')
+        for segment in (subtitle_track.segments if subtitle_track else []):
+            if segment.end > cursor:
+                if segment.end-cursor > 1000 or segment.start >= cursor: raise ValueError('工程字幕超过物理时钟，未交付')
+                segment.duration = cursor-segment.start
+        script.duration = max(segment.end for track in script.tracks.values() for segment in track.segments)
     script.content['name'] = p['name']
     script.dump(content_path)
     with open(assets.get_asset_path('DRAFT_META_TEMPLATE'), encoding='utf8') as f: meta = json.load(f)

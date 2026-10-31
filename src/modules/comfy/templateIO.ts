@@ -1,3 +1,4 @@
+import { editableWorkflowCopy } from "../../core/comfySync/catalog";
 /**
  * ComfyUI 模板导入/导出工具 — 模板管理器与设置页共用
  *  - 识别三种 JSON：原始 API 工作流 / 单个模板 / 模板包（数组或 {momoComfyTemplates, templates}）
@@ -5,7 +6,8 @@
  *  - 导出走 Tauri 保存对话框，浏览器预览退回 a[download]
  */
 import type { ComfyExposedParam, ComfyTemplate, ComfyVariant, ComfyWfNode } from "../../core/types";
-import { guessOutputNode, isApiWorkflow, listWorkflowInputs, fetchObjectInfo, normalizeHost, comboOptionsFor, type WfInputInfo } from "../../core/services/comfy";
+import { guessOutputNode, isApiWorkflow, listWorkflowInputs, fetchObjectInfo, normalizeHost, type WfInputInfo } from "../../core/services/comfy";
+import { comfyWidgetMeta, type ComfyWidgetMeta } from "../../core/comfyWidgetMeta";
 import { xfetch } from "../../core/services/http";
 import { isFrontendWorkflow, convertFrontendWorkflow, convertApiToFrontend } from "./frontendConvert";
 import { layoutForComfy } from "./wfGraph";
@@ -28,32 +30,44 @@ export function autoExposeMap(inputs: WfInputInfo[]): ExposeMap {
     else if (i.classType === "PrimitiveStringMultiline" && i.input === "value") map[key] = { label, kind: "text" };
     // 自定义节点的提示词输入（MiniMax H3 FL2VA 子图展开后的 MiniMaxH3ImageToVideo.prompt 等）
     else if (i.input === "prompt" && typeof i.value === "string") map[key] = { label, kind: "text" };
+    // LoRA 模型和倍率成对暴露，避免只看见文件名却无法降低强度作兼容性对照。
+    else if (/lora.*loader/i.test(i.classType) && i.input === "lora_name") map[key] = { label, kind: "text" };
+    else if (/lora.*loader/i.test(i.classType) && /^(?:strength_model|strength_clip)$/.test(i.input)) map[key] = { label, kind: "number" };
     else if (i.kind === "seed") map[key] = { label, kind: "seed" };
     else if (i.kind === "image") map[key] = { label, kind: "image" };
   }
   return map;
 }
 
-/** 暴露表 → 参数列表（保存模板 / 自动建模板共用）；有 object_info 时把 combo 选项随参数存下并矫正 kind（数字枚举 combo 不丢下拉，离线也有选项可用） */
+/** 暴露表 → 参数列表；控件元数据随模板保存，离线仅复用同一类型输入的缓存。 */
 export function paramsFromExpose(
   workflow: Record<string, ComfyWfNode>,
   expose: ExposeMap,
   objectInfo?: Record<string, any> | null,
+  existingParams: ComfyExposedParam[] = [],
 ): ComfyExposedParam[] {
   const params: ComfyExposedParam[] = [];
   for (const i of listWorkflowInputs(workflow)) {
     const key = `${i.nodeId}.${i.input}`;
     const ex = expose[key];
     if (!ex) continue;
-    const options = objectInfo ? comboOptionsFor(objectInfo, i.classType, i.input) : undefined;
+    const previous = existingParams.find((p) => p.key === key && p.input === i.input && p.classType === i.classType);
+    const savedMeta: ComfyWidgetMeta | undefined = previous ? {
+      options: previous.options, displayName: previous.displayName, tooltip: previous.tooltip,
+      min: previous.min, max: previous.max, step: previous.step, widget: previous.widget, multiline: previous.multiline,
+    } : undefined;
+    const meta = comfyWidgetMeta(objectInfo, i.classType, i.input) ?? savedMeta;
+    const generatedLabel = `${i.nodeTitle} · ${i.input}`;
+    const label = !ex.label || ex.label === generatedLabel ? `${i.nodeTitle} · ${meta?.displayName || i.input}` : ex.label;
     params.push({
       key,
       nodeId: i.nodeId,
       input: i.input,
-      label: ex.label || `${i.nodeTitle} · ${i.input}`,
-      kind: options?.length && (ex.kind === "text" || ex.kind === "number") ? "text" : ex.kind,
+      label,
+      classType: i.classType,
+      kind: meta?.options?.length && (ex.kind === "text" || ex.kind === "number") ? "text" : ex.kind,
       value: i.value as string | number | boolean,
-      ...(options?.length ? { options } : {}),
+      ...meta,
     });
   }
   return params;
@@ -73,12 +87,12 @@ export function applyComfyLayout(
 }
 
 /** 原始 API 工作流 → 自动暴露参数的完整模板（批量导入时免手工勾选）；API 格式本身无坐标，用真实尺寸布局估一份存上 */
-export function autoTemplate(workflow: Record<string, ComfyWfNode>, name: string): ComfyTemplate {
+export function autoTemplate(workflow: Record<string, ComfyWfNode>, name: string, objectInfo?: Record<string, any> | null): ComfyTemplate {
   return {
     id: uid(8),
     name,
     workflow,
-    params: paramsFromExpose(workflow, autoExposeMap(listWorkflowInputs(workflow))),
+    params: paramsFromExpose(workflow, autoExposeMap(listWorkflowInputs(workflow)), objectInfo),
     outputNodeId: guessOutputNode(workflow),
     createdAt: Date.now(),
   };
@@ -150,14 +164,14 @@ export async function importTemplateFilesAuto(files: Iterable<File>): Promise<{ 
         if (!info) throw new Error("导入前端格式工作流需要 ComfyUI 在线（用于读取节点定义），请先启动 ComfyUI 并在设置里配置地址");
         const { workflow, warnings } = convertFrontendWorkflow(json, info);
         // 转换已保留节点坐标（含子图展开的内部节点），applyComfyLayout 只兜底缺坐标的
-        upsert(autoTemplate(applyComfyLayout(workflow, info), f.name.replace(/\.json$/i, "")));
+        upsert(autoTemplate(applyComfyLayout(workflow, info), f.name.replace(/\.json$/i, ""), info));
         saved++;
         for (const w of warnings) errs.push(`${f.name}：⚠️ ${w}`);
         continue;
       }
       const tpls = templatesFromJson(json);
       if (!tpls) throw new Error("不是 API 格式工作流，也不是 momo 模板/模板包");
-      for (const t of tpls) upsert(t);
+      for (const t of tpls) upsert(t.workflowId ? editableWorkflowCopy(t, uid(8), t.name) : t);
       saved += tpls.length;
     } catch (e) {
       errs.push(`${f.name}：${errMsg(e)}`);
@@ -214,29 +228,39 @@ function comfyEditPath(tplName: string): string | null {
   return `${dir.replace(/[\\/]+$/, "")}\\${comfyEditFilename(tplName)}`;
 }
 
-/** 把模板工作流写出到目标路径（目录不存在则建），返回写出的文本 */
-async function writeEditFile(path: string, workflow: Record<string, ComfyWfNode>): Promise<string> {
-  const text = JSON.stringify(workflow, null, 2);
-  const { writeTextFile, mkdir, exists } = await import("@tauri-apps/plugin-fs");
-  const dir = path.replace(/[\\/][^\\/]+$/, "");
-  if (!(await exists(dir))) await mkdir(dir, { recursive: true }).catch(() => undefined);
-  await writeTextFile(path, text);
-  return text;
-}
-
 /** ComfyUI userdata 接口 URL：相对路径整体 encodeURIComponent（斜杠必须编码成 %2F 才能命中路由） */
 function comfyUserdataUrl(host: string, relPath: string): string {
   return `${normalizeHost(host)}/userdata/${encodeURIComponent(relPath)}`;
 }
 
-/** 经 ComfyUI userdata 接口把工作流写进它的工作流库（API 格式，界面可直接打开编辑） */
-async function pushWorkflowToComfy(host: string, relPath: string, text: string): Promise<void> {
-  const r = await xfetch(`${comfyUserdataUrl(host, relPath)}?overwrite=true&full_info=false`, {
+/** 经 ComfyUI userdata 接口把前端格式工作流写进工作流库。 */
+async function pushWorkflowToComfy(host: string, relPath: string, text: string): Promise<boolean> {
+  const r = await xfetch(`${comfyUserdataUrl(host, relPath)}?overwrite=false&full_info=false`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: text,
   });
+  if (r.status === 409) return false;
   if (!r.ok) throw new Error(`ComfyUI 拒绝了写入（HTTP ${r.status}）`);
+  return true;
+}
+
+/** 编辑入口只把 404 当成新文件，其他读取失败不能冒险覆盖 ComfyUI 里的修改。 */
+async function readWorkflowForEdit(host: string, relPath: string): Promise<string | null> {
+  const r = await xfetch(`${comfyUserdataUrl(host, relPath)}?t=${Date.now()}`, { cache: "no-store" });
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error(`读取 ComfyUI 工作流失败（HTTP ${r.status}）`);
+  return await r.text();
+}
+
+/** 已安装的桥可能还是旧版；只有支持按 URL 打开并绑定保存路径时才宣称一键打开。 */
+async function canOpenSavedWorkflow(host: string): Promise<boolean> {
+  try {
+    const r = await xfetch(`${normalizeHost(host)}/extensions/momo_sync_bridge/momo_bridge.js?t=${Date.now()}`, { cache: "no-store" }, { timeoutMs: 5000 });
+    return r.ok && (await r.text()).includes("MOMO_BOUND_OPEN_V2");
+  } catch {
+    return false;
+  }
 }
 
 /** 经 userdata 接口读回工作流文本；接口不可用/文件不存在返回 null */
@@ -260,12 +284,11 @@ export async function syncFromComfyEditor(tpl: ComfyTemplate): Promise<{ merged:
   if (host) {
     const text = await pullWorkflowText(host, `workflows/${comfyEditFilename(tpl.name)}`);
     if (text !== null) return mergeWorkflowText(tpl, text);
-    throw new Error("ComfyUI 工作流库里没有这个模板的文件——先点「送 ComfyUI 编辑」推送一次");
   }
   if (!isTauri) throw new Error("浏览器预览模式：请到桌面应用中使用 ComfyUI 往返编辑");
   const dirPath = comfyEditPath(tpl.name);
   let text: string | null = null;
-  if (dirPath) {
+  if (!host && dirPath) {
     const { exists, readTextFile } = await import("@tauri-apps/plugin-fs");
     if (await exists(dirPath)) text = await readTextFile(dirPath);
   }
@@ -273,7 +296,7 @@ export async function syncFromComfyEditor(tpl: ComfyTemplate): Promise<{ merged:
     const { open } = await import("@tauri-apps/plugin-dialog");
     const picked = await open({
       multiple: false,
-      title: `选择「${tpl.name}」在 ComfyUI 里保存的工作流文件（MOMO_*.json）`,
+      title: `选择「${tpl.name}」在 ComfyUI 保存或导出的工作流 JSON（可用其他文件名）`,
       filters: [{ name: "JSON 工作流", extensions: ["json"] }],
       defaultPath: dirPath?.replace(/[\\/][^\\/]+$/, "") || undefined,
     });
@@ -289,12 +312,12 @@ async function mergeWorkflowText(tpl: ComfyTemplate, text: string): Promise<{ me
   const json: unknown = JSON.parse(text);
   let workflow: Record<string, ComfyWfNode>;
   let warnings: string[] = [];
+  const host = useSettings.getState().settings.comfy.host;
+  const info = host ? await fetchObjectInfo(host) : null;
   if (isApiWorkflow(json)) {
     workflow = json;
   } else if (isFrontendWorkflow(json)) {
     // ComfyUI 界面 Ctrl+S 保存的是前端格式：转换需要 ComfyUI 在线（/object_info 提供 widget 名序）
-    const host = useSettings.getState().settings.comfy.host;
-    const info = host ? await fetchObjectInfo(host) : null;
     if (!info) throw new Error("ComfyUI 界面保存的是前端格式，转换需要 ComfyUI 在线，请先启动 ComfyUI");
     const r = convertFrontendWorkflow(json, info);
     workflow = r.workflow;
@@ -309,10 +332,12 @@ async function mergeWorkflowText(tpl: ComfyTemplate, text: string): Promise<{ me
     if (!n.pos && old?.pos) n.pos = old.pos;
     if (!n.size && old?.size) n.size = old.size;
   }
-  const params = tpl.params.filter((p) => {
+  const keptParams = tpl.params.filter((p) => {
     const n = workflow[p.nodeId];
     return !!n && p.input in (n.inputs ?? {});
   });
+  const expose = Object.fromEntries(keptParams.map((p) => [p.key, { label: p.label, kind: p.kind }]));
+  const params = paramsFromExpose(workflow, expose, info, keptParams);
   const outputNodeId = tpl.outputNodeId && workflow[tpl.outputNodeId] ? tpl.outputNodeId : guessOutputNode(workflow);
   return { merged: { ...tpl, workflow, params, outputNodeId }, droppedParams: tpl.params.length - params.length, warnings };
 }
@@ -336,64 +361,51 @@ export function stopTripWatch(tplId: string): void {
 }
 
 /**
- * 确保有可用的 ComfyUI 工作流目录（仅在没配 ComfyUI 地址、走本地文件兜底时用到）：
- * 弹一次目录选择器，选完写回设置永久记住。取消返回 null。
+ * 一键往返编辑：已有 ComfyUI 文件先收回，避免重复点击把尚未同步的修改覆盖；
+ * 首次才推送。新版同步桥已加载时用定向 URL 打开新标签，避免旧标签抢走请求。
  */
-async function ensureWorkflowDir(): Promise<string | null> {
-  const { exists } = await import("@tauri-apps/plugin-fs");
-  const cur = useSettings.getState().settings.comfy.workflowDir?.trim();
-  if (cur && (await exists(cur))) return cur;
-  if (cur) toast("配置的 ComfyUI 工作流目录不存在，请重新选择一次", "info");
-  const { open } = await import("@tauri-apps/plugin-dialog");
-  const picked = await open({
-    directory: true,
-    title: "首次使用：选择 ComfyUI 的工作流目录（通常在 …/ComfyUI/user/default/workflows；选这一次以后全程自动）",
-  });
-  if (!picked || typeof picked !== "string") return null;
-  const s = useSettings.getState().settings;
-  useSettings.getState().update("comfy", { ...s.comfy, workflowDir: picked });
-  if (!/[\\/]workflows$/i.test(picked)) {
-    toast("注意：一般应选 ComfyUI 目录下的 user\\default\\workflows，选错的话 ComfyUI 左侧列表里看不到模板", "info");
-  }
-  return picked;
-}
-
-/**
- * 一键往返编辑（零配置）：模板经 ComfyUI userdata 接口直接写进它的工作流库（MOMO_<模板名>.json，
- * 左侧工作流列表即刻可见）→ 自动在浏览器打开 ComfyUI → 轮询该文件，在 ComfyUI 里 Ctrl+S 保存后
- * 自动转换合并回模板并 toast。没配 ComfyUI 地址时退回本地文件方式（首次选一次目录并记住）。
- */
-export async function startComfyRoundTrip(tpl: ComfyTemplate): Promise<string> {
+export async function startComfyRoundTrip(tpl: ComfyTemplate): Promise<{ filename: string; autoOpen: boolean; resumed: boolean }> {
   if (!isTauri) throw new Error("往返编辑需要在桌面应用里使用");
   const host = useSettings.getState().settings.comfy.host;
+  if (!host) throw new Error("请先在设置 → ComfyUI 配置服务地址并启动 ComfyUI，才能一键打开并收回工作流");
   const filename = comfyEditFilename(tpl.name);
   const relPath = `workflows/${filename}`;
-  let session: TripSession;
-  if (host) {
-    // ComfyUI 工作流库只认前端格式（nodes/links）：API 格式点开是空白画布，先转换再推
+  let text = await readWorkflowForEdit(host, relPath);
+  let resumed = text !== null;
+  if (text !== null) {
+    // 同一模板再次编辑时以 ComfyUI 已保存的文件为准，保留新加的节点。
+    const merged = await mergeWorkflowText(tpl, text);
+    useComfy.getState().upsert(merged.merged);
+  } else {
+    // ComfyUI 工作流库只认前端格式（nodes/links）：API 格式点开是空白画布。
     const info = await fetchObjectInfo(host);
     if (!info) throw new Error("需要 ComfyUI 在线（读取节点定义做格式转换）——请确认 ComfyUI 已启动、设置里的服务地址正确");
-    const text = JSON.stringify(convertApiToFrontend(tpl.workflow, info, { spacing: "comfy", savedPos: true }));
+    text = JSON.stringify(convertApiToFrontend(tpl.workflow, info, { spacing: "comfy", savedPos: true }));
     try {
-      await pushWorkflowToComfy(host, relPath, text);
+      const created = await pushWorkflowToComfy(host, relPath, text);
+      if (!created) resumed = true; // 读取和写入之间出现了同名文件，也必须保留它。
     } catch (e) {
       throw new Error(
         `无法写入 ComfyUI 工作流库（${errMsg(e)}）——请确认 ComfyUI 已启动、设置里的服务地址正确（当前 ${host}）`,
       );
     }
-    await openExternal(normalizeHost(host)).catch(() => undefined);
-    session = { timer: 0, last: text, errShown: false, http: { host, relPath } };
-  } else {
-    const dir = await ensureWorkflowDir();
-    if (!dir) throw new Error("已取消：没有选择 ComfyUI 工作流目录");
-    const path = `${dir.replace(/[\\/]+$/, "")}\\${filename}`;
-    const text = await writeEditFile(path, tpl.workflow);
-    session = { timer: 0, last: text, errShown: false, file: path };
+    const saved = await readWorkflowForEdit(host, relPath);
+    if (saved === null) throw new Error("ComfyUI 已接收上传请求，但回读不到工作流；请检查服务地址和工作流库状态");
+    text = saved;
+    if (resumed) {
+      const merged = await mergeWorkflowText(tpl, saved);
+      useComfy.getState().upsert(merged.merged);
+    }
   }
+  const session: TripSession = { timer: 0, last: text, errShown: false, http: { host, relPath } };
   stopTripWatch(tpl.id);
   session.timer = window.setInterval(() => void pollTrip(tpl.id), 2000);
   tripSessions.set(tpl.id, session);
-  return host ? `ComfyUI 工作流库/${filename}` : session.file!;
+  const autoOpen = await canOpenSavedWorkflow(host);
+  const url = autoOpen ? new URL(normalizeHost(host)) : null;
+  url?.searchParams.set("momoWorkflow", relPath);
+  await openExternal(url?.href ?? normalizeHost(host));
+  return { filename, autoOpen, resumed };
 }
 
 /** 轮询一次：文件内容变了就转换合并回模板（解析失败只提示一次、下轮重试） */

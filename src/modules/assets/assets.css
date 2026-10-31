@@ -651,24 +651,18 @@ img.svg-bg {
   word-break: break-word;
 }
 
-/* ---- 拖拽资产卡：库主体隐身让位（画布可落），右侧快捷栏保留可见可落 ---- */
+/* ---- 指针移出资产面板：整个面板（含右侧快捷栏）隐藏并让出画布落点 ---- */
 .assetlib-mask.drag-out {
   background: transparent;
   backdrop-filter: none;
   pointer-events: none;
 }
 .assetlib-mask.drag-out .assetlib {
+  visibility: hidden;
   background: transparent;
   border-color: transparent;
   box-shadow: none;
   backdrop-filter: none;
-}
-.assetlib-mask.drag-out .assetlib > *:not(.sc-bar) {
-  opacity: 0;
-  transition: opacity 120ms ease;
-}
-.assetlib-mask.drag-out .sc-bar {
-  pointer-events: auto;
 }
 .a-card[draggable="true"] {
   cursor: grab;
@@ -679,6 +673,8 @@ img.svg-bg {
   position: fixed;
   z-index: 500;
   width: 236px;
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
   padding: 6px;
   animation: popIn 130ms var(--ease);
 }
@@ -692,8 +688,12 @@ img.svg-bg {
   color: var(--text-1);
   transition: background var(--t-fast);
 }
-.a-menu .am-row:hover {
+.a-menu .am-row:hover:not(:disabled) {
   background: var(--hover);
+}
+.a-menu .am-row:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 .a-menu .am-row.danger {
   color: var(--danger);

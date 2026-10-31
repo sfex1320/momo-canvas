@@ -1,0 +1,24 @@
+import {createRoot} from "react-dom/client";
+import {useState} from "react";
+import {SyncCenterBody} from "../../src/modules/comfySync/SyncCenter";
+import {useComfySync, newSyncSource} from "../../src/core/stores/comfySyncStore";
+import {useComfy} from "../../src/core/stores/comfyStore";
+import {useLocalAsr} from "../../src/core/stores/localAsrStore";
+import {useSettings} from "../../src/core/stores/settingsStore";
+import {LocalAsrCard} from "../../src/modules/settings/LocalAsrCard";
+import {ParamField} from "../../src/modules/canvas/nodes/ComfyNode";
+import "../../src/styles/theme.css";
+import "../../src/styles/base.css";
+import "../../src/modules/canvas/canvas.css";
+import "../../src/modules/settings/settings.css";
+if (location.hostname !== "[::1]") throw Error("界面验收须使用独立 [::1] 来源");
+document.documentElement.dataset.theme="light";
+window.fetch=async()=>{throw Error("QA 禁止访问真实服务");};
+const source=newSyncSource("C:/测试/workflows","ComfyUI 测试目录","local");
+const items=["FLUX/单图编辑.json","FLUX/双图编辑.json","高清放大/SeedVR2.json","高清放大/4K 放大.json","根目录工作流.json"].map((path,i)=>({workflowId:`wf${i}`,sourceId:source.id,relativePath:path,absolutePath:`C:/测试/workflows/${path}`,displayName:path.split("/").pop()!.replace(/\.json$/,""),format:"api_only" as const,policy:"comfy_master" as const,status:"synced" as const,sourceHash:"",baseHash:"",revision:1,sourceModifiedAt:0,warnings:[]}));
+useComfySync.setState({sources:[source],workflows:items,loaded:true,running:false});
+useComfy.setState({templates:[],loaded:true});
+useLocalAsr.setState({loaded:true,status:{root:"C:/测试/local-asr",executable:"whisper-cli.exe",engineReady:true,models:[{id:"whisper-base",name:"Whisper Base · 均衡",path:"C:/测试/local-asr/models/ggml-base.bin",ready:true}],presets:[{id:"whisper-tiny",name:"轻量",file:"ggml-tiny.bin",bytes:1,sha256:"",note:"速度优先"},{id:"whisper-base",name:"均衡",file:"ggml-base.bin",bytes:1,sha256:"",note:"默认推荐"},{id:"whisper-small",name:"精度优先",file:"ggml-small.bin",bytes:1,sha256:"",note:"精度优先"}]}});
+useSettings.setState(s=>({settings:{...s.settings,models:{...s.settings.models,defaults:{...s.settings.models.defaults,asr:"local-asr::whisper-base"}}}}));
+function Preview(){const [show,setShow]=useState(false);return <><div className="set-page" style={{padding:20,maxWidth:960,margin:"auto"}}><div style={{display:"flex",gap:8}}>{["light","dark","black"].map(t=><button className="btn sm" key={t} onClick={()=>document.documentElement.dataset.theme=t}>{t}</button>)}<button className="btn" onClick={()=>setShow(true)}>打开同步中心</button></div><LocalAsrCard/><div className="cf-params"><ParamField p={{key:"1.image",nodeId:"1",input:"image",label:"加载图像 · image",kind:"image",value:"测试图片.jpg"}} value={undefined} onChange={()=>{}}/><ParamField p={{key:"2.scale",nodeId:"2",input:"scale",label:"缩放图像（比例）· 放大倍数",kind:"number",value:2}} value={undefined} onChange={()=>{}}/></div></div>{show&&<SyncCenterBody onClose={()=>setShow(false)}/>}</>}
+createRoot(document.getElementById("root")!).render(<Preview/>);

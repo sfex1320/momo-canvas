@@ -1,3 +1,4 @@
+import { NumberInput } from "../../../ui/NumberInput";
 /**
  * 字幕编辑器（方案 §11.3 / §12.2）— 成片工作区
  *
@@ -49,7 +50,7 @@ export function SubtitleEditor({ project }: { project: DirectorProject }) {
       <div className="ds-subed-list">
         {subs.map((s) => (
           <div key={s.id} className="ds-subed-row">
-            <input
+            <NumberInput
               className="input sm nodrag ds-subed-t"
               type="number"
               min={0}
@@ -59,7 +60,7 @@ export function SubtitleEditor({ project }: { project: DirectorProject }) {
               onChange={(e) => patchSubtitle(project.id, s.id, { startSec: Math.max(0, Number(e.target.value) || 0) })}
             />
             <span className="ds-hint">→</span>
-            <input
+            <NumberInput
               className="input sm nodrag ds-subed-t"
               type="number"
               min={0}

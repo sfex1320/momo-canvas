@@ -1,0 +1,393 @@
+{
+  "qwenTasks": [
+    {
+      "receipt": "31\\qwen-receipt.json",
+      "promptId": "e47e4bde-87d6-4818-8633-7197e7b2e3a9",
+      "seconds": 32.64,
+      "files": [
+        {
+          "file": "source.png",
+          "width": 1536,
+          "height": 2048,
+          "mode": "RGBA",
+          "alpha": [
+            249,
+            255
+          ],
+          "sha256": "54781feb67489ed4d86d77b85d9a8c0542e42d0d8767295386e6cf9bab8edd24"
+        }
+      ]
+    },
+    {
+      "receipt": "31\\complete-background\\qwen-background-receipt.json",
+      "promptId": "7a40364a-4298-41f6-baa5-73487212cda8",
+      "seconds": 63.91,
+      "files": [
+        {
+          "file": "source.png",
+          "width": 1536,
+          "height": 2048,
+          "mode": "RGBA",
+          "alpha": [
+            249,
+            255
+          ],
+          "sha256": "02150b893f5d8846893da9dd550003812005d2e34ddddf2ffc3cb9336973ea63"
+        }
+      ]
+    },
+    {
+      "receipt": "31\\complete-effect-0\\qwen-effect-receipt.json",
+      "promptId": "9c03c9bb-216b-4cbe-b968-abf97c4ca6ab",
+      "seconds": 62.95,
+      "files": [
+        {
+          "file": "source.png",
+          "width": 1536,
+          "height": 2048,
+          "mode": "RGBA",
+          "alpha": [
+            0,
+            255
+          ],
+          "sha256": "98647aff5ddbbf75d1cd8d92f520dc05f00884f13368c1487d36bc306698fb50"
+        }
+      ]
+    },
+    {
+      "receipt": "31\\complete-effect-1\\qwen-effect-receipt.json",
+      "promptId": "83f37cad-a6f1-4e1c-943c-106a02b443f9",
+      "seconds": 62.93,
+      "files": [
+        {
+          "file": "source.png",
+          "width": 1536,
+          "height": 2048,
+          "mode": "RGBA",
+          "alpha": [
+            0,
+            255
+          ],
+          "sha256": "a0ba67b20d35240a80ab9804e7bddc18e65165af7b0457165a8f49a6984c3290"
+        }
+      ]
+    },
+    {
+      "receipt": "31\\complete-effect-2\\qwen-effect-receipt.json",
+      "promptId": "cd6d066e-3294-42a6-afb3-ef6a40b0ed72",
+      "seconds": 62.23,
+      "files": [
+        {
+          "file": "source.png",
+          "width": 1536,
+          "height": 2048,
+          "mode": "RGBA",
+          "alpha": [
+            0,
+            255
+          ],
+          "sha256": "59aea1331c79487886725a52a416619953a6ae545fffc48ca14d66975084e636"
+        }
+      ]
+    },
+    {
+      "receipt": "31\\masked-background\\qwen-masked-background-receipt.json",
+      "promptId": "d91791f0-7dce-406a-83a6-9ad4d19d12b0",
+      "seconds": 58.27,
+      "files": [
+        {
+          "file": "source.png",
+          "width": 1536,
+          "height": 2048,
+          "mode": "RGBA",
+          "alpha": [
+            254,
+            255
+          ],
+          "sha256": "f37a40a22fd0f1bef251338053ccc2cc69848a0f4e62e58f41c661d03519542c"
+        }
+      ]
+    },
+    {
+      "receipt": "32\\qwen-receipt.json",
+      "promptId": "61a5ae33-0e6a-4e0b-9496-dba6ebb7fb1e",
+      "seconds": 32.4,
+      "files": [
+        {
+          "file": "source.png",
+          "width": 1536,
+          "height": 2048,
+          "mode": "RGBA",
+          "alpha": [
+            250,
+            255
+          ],
+          "sha256": "8e7dc84b5e8e1596e99bdf66b9aee732efbecbd962ab0fe0e1419df1f4673523"
+        }
+      ]
+    },
+    {
+      "receipt": "32\\complete-background\\qwen-background-receipt.json",
+      "promptId": "5a134966-90d6-458a-ad3d-f0b9e5ad7dd5",
+      "seconds": 62.45,
+      "files": [
+        {
+          "file": "source.png",
+          "width": 1536,
+          "height": 2048,
+          "mode": "RGBA",
+          "alpha": [
+            254,
+            255
+          ],
+          "sha256": "18efbd9f91c061267571005c2840ff5e2942eae6da6e462ff44404e9257231d0"
+        }
+      ]
+    },
+    {
+      "receipt": "32\\complete-effect-0\\qwen-effect-receipt.json",
+      "promptId": "9f6fd56e-27b9-4e32-b611-b44611b422a2",
+      "seconds": 65.36,
+      "files": [
+        {
+          "file": "source.png",
+          "width": 1536,
+          "height": 2048,
+          "mode": "RGBA",
+          "alpha": [
+            0,
+            255
+          ],
+          "sha256": "0807dc51462a0ae858a793282e4a4a6cfcaa4a625ed41aa12c02b805c91a77d8"
+        }
+      ]
+    },
+    {
+      "receipt": "32\\complete-effect-1\\qwen-effect-receipt.json",
+      "promptId": "026442dd-29f4-40a3-a24d-112854e33896",
+      "seconds": 62.87,
+      "files": [
+        {
+          "file": "source.png",
+          "width": 1536,
+          "height": 2048,
+          "mode": "RGBA",
+          "alpha": [
+            0,
+            255
+          ],
+          "sha256": "7d00b60794c1c0d14331cf5857947ae797e3f027be264002781dcb7bc1c7f2d1"
+        }
+      ]
+    },
+    {
+      "receipt": "32\\complete-transparency\\qwen-transparency-receipt.json",
+      "promptId": "47f14b02-a3ae-4253-b2a3-832a50eebb10",
+      "seconds": 62.5,
+      "files": [
+        {
+          "file": "source.png",
+          "width": 1536,
+          "height": 2048,
+          "mode": "RGBA",
+          "alpha": [
+            0,
+            255
+          ],
+          "sha256": "3e6da0c10ef508fb6f44ab5ee718621e3cca2cba944a66436882bf623cb94d27"
+        }
+      ]
+    },
+    {
+      "receipt": "32\\masked-background\\qwen-masked-background-receipt.json",
+      "promptId": "91ae78bf-f391-48fa-af8a-9e3ae49e0d96",
+      "seconds": 54.28,
+      "files": [
+        {
+          "file": "source.png",
+          "width": 1536,
+          "height": 2048,
+          "mode": "RGBA",
+          "alpha": [
+            254,
+            255
+          ],
+          "sha256": "1d325882cb411f71d82084fbe214923418d998c35800ce4c59d9fb4a1e943760"
+        }
+      ]
+    },
+    {
+      "receipt": "33\\qwen-receipt.json",
+      "promptId": "e4a504de-3ebf-461f-94e4-541f33ef6a48",
+      "seconds": 34.21,
+      "files": [
+        {
+          "file": "source.png",
+          "width": 1536,
+          "height": 2048,
+          "mode": "RGBA",
+          "alpha": [
+            252,
+            255
+          ],
+          "sha256": "f4547bb52632b737604fab8f60369c5bb7733c6763052883f932986ba03519db"
+        }
+      ]
+    },
+    {
+      "receipt": "33\\complete-background\\qwen-background-receipt.json",
+      "promptId": "89e27abb-d484-450f-bbbd-2cfbbf1b726e",
+      "seconds": 62.61,
+      "files": [
+        {
+          "file": "source.png",
+          "width": 1536,
+          "height": 2048,
+          "mode": "RGBA",
+          "alpha": [
+            251,
+            255
+          ],
+          "sha256": "d08bbd2fc9e074a1c6d96004380a18c0f35bc60483999b8d413e76cd8e3bf1f5"
+        }
+      ]
+    },
+    {
+      "receipt": "33\\complete-effect-0\\qwen-effect-receipt.json",
+      "promptId": "719ab946-907d-4abe-995c-e2f0625cade1",
+      "seconds": 1196.73,
+      "files": [
+        {
+          "file": "source.png",
+          "width": 1536,
+          "height": 2048,
+          "mode": "RGBA",
+          "alpha": [
+            0,
+            255
+          ],
+          "sha256": "97ec78c50d8ac8beaaf683e195eb31497fb89a6144f2a845121d3c3169dc0586"
+        }
+      ]
+    },
+    {
+      "receipt": "33\\masked-background\\qwen-masked-background-receipt.json",
+      "promptId": "1e22f2f3-c43f-4135-872c-e2267bb94fe0",
+      "seconds": 53.86,
+      "files": [
+        {
+          "file": "source.png",
+          "width": 1536,
+          "height": 2048,
+          "mode": "RGBA",
+          "alpha": [
+            254,
+            255
+          ],
+          "sha256": "fe6191b5093117c037b036a98ec3e57cddf9763d47c638abe3a28c27fa04d866"
+        }
+      ]
+    },
+    {
+      "receipt": "34\\qwen-receipt.json",
+      "promptId": "40e35158-ff75-417c-80b0-bc81b7c5fa8d",
+      "seconds": 34.17,
+      "files": [
+        {
+          "file": "source.png",
+          "width": 1536,
+          "height": 2048,
+          "mode": "RGBA",
+          "alpha": [
+            251,
+            255
+          ],
+          "sha256": "0693de4dfcea56445d546ad65b5c325edd148ba1a1c721171b027c86812f3298"
+        }
+      ]
+    },
+    {
+      "receipt": "34\\masked-background\\qwen-masked-background-receipt.json",
+      "promptId": "3c43eefa-654b-483c-90b5-21f522713a20",
+      "seconds": 53.28,
+      "files": [
+        {
+          "file": "source.png",
+          "width": 1536,
+          "height": 2048,
+          "mode": "RGBA",
+          "alpha": [
+            254,
+            255
+          ],
+          "sha256": "43904c31878eb67c9f414b6a9433953ccd1fa0bbcdb606f9e5dec97000a48fd1"
+        }
+      ]
+    },
+    {
+      "receipt": "35\\qwen-receipt.json",
+      "promptId": "8438d04e-e15f-43b6-ae64-ac981a43ff40",
+      "seconds": 33.36,
+      "files": [
+        {
+          "file": "source.png",
+          "width": 1536,
+          "height": 2048,
+          "mode": "RGBA",
+          "alpha": [
+            249,
+            255
+          ],
+          "sha256": "368d7ccd1758881a5dc57c3cf89717a843a9d32328d913fef7b22aeb90b1eadd"
+        }
+      ]
+    },
+    {
+      "receipt": "35\\masked-background\\qwen-masked-background-receipt.json",
+      "promptId": "66b66585-1086-4532-8348-d0252cdb5d18",
+      "seconds": 53.74,
+      "files": [
+        {
+          "file": "source.png",
+          "width": 1536,
+          "height": 2048,
+          "mode": "RGBA",
+          "alpha": [
+            254,
+            255
+          ],
+          "sha256": "7edb1f09d1816c4a8fcfbfa8444e38111f317a650f403eee2ffe209690677e89"
+        }
+      ]
+    },
+    {
+      "receipt": "35\\smooth-background\\qwen-smooth-background-receipt.json",
+      "promptId": "0f755c49-b49f-47fb-8190-882fc5b0f7e3",
+      "seconds": 53.51,
+      "files": [
+        {
+          "file": "source.png",
+          "width": 1536,
+          "height": 2048,
+          "mode": "RGBA",
+          "alpha": [
+            254,
+            255
+          ],
+          "sha256": "de48d9190f5ceefd31270bfe0c4366cac96d30eeaf6800079339bdd65aa875dc"
+        }
+      ]
+    }
+  ],
+  "qwenTaskCount": 21,
+  "qwenTaskSeconds": 2258.26,
+  "workflowSha256": "64a563989fd23667599af93ec74c36ee574269efaa4e2829e638111c42c187cd",
+  "sourceWorkflowUnchanged": true,
+  "samCheckpointSha256": "6d1aa6f30de5c92224f8172114de081d104bbd23dd9dc5c58996f0cad5dc4d38",
+  "samDevice": "cpu",
+  "galleryReferences": 122,
+  "missingLinks": [],
+  "queueEmpty": true,
+  "productionCodeChanged": false,
+  "noQualityAccuracyClaim": true
+}

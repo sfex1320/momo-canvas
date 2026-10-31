@@ -1,0 +1,269 @@
+{
+  "layers": [
+    {
+      "id": "text_all",
+      "name": "全部文字",
+      "role": "text",
+      "description": "All poster text exactly as confirmed by OCR, including garbled or erroneous characters, kept as editable text pixels without font guessing or correction. Excludes the coffee bag, cup, shadows, and background.",
+      "box": [
+        0.05,
+        0.05,
+        0.9,
+        0.88
+      ],
+      "text": "秋日咖啡节\n欧案送17闪K0个\n日慢对注感\n把日子慢慢冲开\n把日子\n慢慢冲开\n氯三选熙\n第二件半价\n精财口证有\n69\n￥\n手冲单品￥9分\n□/1047X/06月\n精品芦与巷\nIVANPIL\n89\n活动时间\n蓄村後灵\n￥\n预证开顾门\n10.01-10.07\n每日限量100份\n满199包邮\n新客立减20元\n夏洛木分雨两方经具金插闲\n门店与线上同步"
+    },
+    {
+      "id": "coffee_bag",
+      "name": "咖啡袋主体",
+      "role": "subject",
+      "description": "Brown coffee bag only, including its fixed zipper seal and any surface branding printed on the bag. Excludes the white cup, ground shadow, background, and any separate decorative elements.",
+      "box": [
+        0.6,
+        0.2,
+        0.36,
+        0.5
+      ],
+      "positivePoints": [
+        [
+          0.62,
+          0.22
+        ],
+        [
+          0.7,
+          0.21
+        ],
+        [
+          0.8,
+          0.21
+        ],
+        [
+          0.9,
+          0.22
+        ],
+        [
+          0.94,
+          0.3
+        ],
+        [
+          0.95,
+          0.45
+        ],
+        [
+          0.95,
+          0.6
+        ],
+        [
+          0.9,
+          0.68
+        ],
+        [
+          0.8,
+          0.69
+        ],
+        [
+          0.7,
+          0.69
+        ],
+        [
+          0.62,
+          0.68
+        ],
+        [
+          0.61,
+          0.5
+        ]
+      ],
+      "negativePoints": [
+        [
+          0.55,
+          0.25
+        ],
+        [
+          0.58,
+          0.35
+        ],
+        [
+          0.58,
+          0.55
+        ],
+        [
+          0.6,
+          0.72
+        ],
+        [
+          0.75,
+          0.75
+        ],
+        [
+          0.92,
+          0.72
+        ],
+        [
+          0.97,
+          0.6
+        ],
+        [
+          0.97,
+          0.4
+        ],
+        [
+          0.97,
+          0.25
+        ],
+        [
+          0.85,
+          0.18
+        ],
+        [
+          0.7,
+          0.18
+        ],
+        [
+          0.5,
+          0.5
+        ]
+      ],
+      "transparentMaterial": false
+    },
+    {
+      "id": "coffee_cup",
+      "name": "白色咖啡杯主体",
+      "role": "subject",
+      "description": "White ceramic coffee cup only, including its handle and rim. Excludes the coffee bag, ground shadow, background, and any separate decorative elements.",
+      "box": [
+        0.41,
+        0.54,
+        0.31,
+        0.17
+      ],
+      "positivePoints": [
+        [
+          0.43,
+          0.58
+        ],
+        [
+          0.45,
+          0.56
+        ],
+        [
+          0.5,
+          0.55
+        ],
+        [
+          0.55,
+          0.55
+        ],
+        [
+          0.6,
+          0.55
+        ],
+        [
+          0.65,
+          0.55
+        ],
+        [
+          0.7,
+          0.56
+        ],
+        [
+          0.71,
+          0.6
+        ],
+        [
+          0.7,
+          0.65
+        ],
+        [
+          0.65,
+          0.69
+        ],
+        [
+          0.55,
+          0.7
+        ],
+        [
+          0.45,
+          0.69
+        ]
+      ],
+      "negativePoints": [
+        [
+          0.4,
+          0.55
+        ],
+        [
+          0.4,
+          0.65
+        ],
+        [
+          0.42,
+          0.72
+        ],
+        [
+          0.5,
+          0.73
+        ],
+        [
+          0.6,
+          0.73
+        ],
+        [
+          0.7,
+          0.72
+        ],
+        [
+          0.73,
+          0.65
+        ],
+        [
+          0.73,
+          0.58
+        ],
+        [
+          0.7,
+          0.53
+        ],
+        [
+          0.6,
+          0.52
+        ],
+        [
+          0.5,
+          0.52
+        ],
+        [
+          0.45,
+          0.53
+        ]
+      ],
+      "transparentMaterial": false
+    },
+    {
+      "id": "product_shadow",
+      "name": "产品投影",
+      "role": "decoration",
+      "effect": "shadow",
+      "productId": "coffee_bag",
+      "description": "Soft ground shadow cast by the coffee bag and cup. Keep semi-transparent edges. Excludes the products themselves, text, and background.",
+      "box": [
+        0.4,
+        0.68,
+        0.56,
+        0.05
+      ]
+    },
+    {
+      "id": "background",
+      "name": "背景",
+      "role": "background",
+      "description": "Clean light background with all foreground objects, text, and shadows removed; restore occluded surface areas behind the coffee bag and cup.",
+      "box": [
+        0.0,
+        0.0,
+        1.0,
+        1.0
+      ]
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+/* 自定义指针仅作用于本窗口；不覆盖 none，不创建跟随层，不注册输入事件。 */
+html[data-cursor-style]:not([data-cursor-style="system"]) body { cursor:var(--momo-cursor-default, default); }
+html[data-cursor-style]:not([data-cursor-style="system"]) :is(textarea,input:not([type]),input[type="text"],input[type="number"],input[type="search"],input[type="password"],input[type="email"],[contenteditable="true"]) { cursor:var(--momo-cursor-text, text); }
+html[data-cursor-style]:not([data-cursor-style="system"]) [style*="cursor: default;"]:not([data-cursor-preview]) { cursor:var(--momo-cursor-default, default) !important; }
+html[data-cursor-style]:not([data-cursor-style="system"]) [style*="cursor: pointer;"]:not([data-cursor-preview]) { cursor:var(--momo-cursor-pointer, pointer) !important; }
+html[data-cursor-style]:not([data-cursor-style="system"]) [style*="cursor: grab;"]:not([data-cursor-preview]) { cursor:var(--momo-cursor-grab, grab) !important; }
+html[data-cursor-style]:not([data-cursor-style="system"]) [style*="cursor: grabbing;"]:not([data-cursor-preview]) { cursor:var(--momo-cursor-grabbing, grabbing) !important; }
+html[data-cursor-style]:not([data-cursor-style="system"]) [style*="cursor: zoom-in;"]:not([data-cursor-preview]) { cursor:var(--momo-cursor-zoom-in, zoom-in) !important; }
+html[data-cursor-style]:not([data-cursor-style="system"]) [style*="cursor: zoom-out;"]:not([data-cursor-preview]) { cursor:var(--momo-cursor-zoom-out, zoom-out) !important; }
+html[data-cursor-style]:not([data-cursor-style="system"]) [style*="cursor: crosshair;"]:not([data-cursor-preview]) { cursor:var(--momo-cursor-crosshair, crosshair) !important; }
+html[data-cursor-style]:not([data-cursor-style="system"]) [style*="cursor: text;"]:not([data-cursor-preview]) { cursor:var(--momo-cursor-text, text) !important; }
+html[data-cursor-style]:not([data-cursor-style="system"]) [style*="cursor: move;"]:not([data-cursor-preview]) { cursor:var(--momo-cursor-move, move) !important; }
+html[data-cursor-style]:not([data-cursor-style="system"]) [style*="cursor: ew-resize;"]:not([data-cursor-preview]) { cursor:var(--momo-cursor-ew-resize, ew-resize) !important; }
+html[data-cursor-style]:not([data-cursor-style="system"]) [style*="cursor: ns-resize;"]:not([data-cursor-preview]) { cursor:var(--momo-cursor-ns-resize, ns-resize) !important; }
+html[data-cursor-style]:not([data-cursor-style="system"]) [style*="cursor: nwse-resize;"]:not([data-cursor-preview]) { cursor:var(--momo-cursor-nwse-resize, nwse-resize) !important; }
+html[data-cursor-style]:not([data-cursor-style="system"]) [style*="cursor: nesw-resize;"]:not([data-cursor-preview]) { cursor:var(--momo-cursor-nesw-resize, nesw-resize) !important; }

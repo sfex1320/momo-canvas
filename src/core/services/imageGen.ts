@@ -1,16 +1,38 @@
+import { requireImageCount } from "../imageCount";
+import { agentImageDispatch, type AgentImageDispatch } from './imageRequestDispatch';
+import { prepareImageUpload } from '../imageUpload';
 import { normalizeImageResult } from "./imageResult";
 /**
  * 绘画模型服务 — 多协议适配，返回统一为 dataURL 列表
  *  - openai  文生图 /images/generations；带参考图 /images/edits（multipart）
  *  - gemini  generateContent（nano banana 系列，支持参考图）
  */
-import type { CustomProtocol, ModelCard } from "../types";
-import { xfetch, trimBase, readErrorBody } from "./http";
+import type { CustomProtocol, ImageResultDiagnostic, ModelCard, ImageUploadCfg } from "../types";
+import { xfetch, trimBase, readErrorBody, bodyTooLargeHint } from "./http";
 import { extractResultStrings, resolveCustomProto, runCustomFlow, render } from "./customProto";
 import { dataUrlToBlob, toDataUrl } from "../utils";
 import { gptSize, grsaiGptRoute } from "../modelMeta";
+import { imageDims } from '../imageInfo';
+import { resolveImageSize } from '../imageAutoSize';
+import {remoteRequestGuard,remoteInputs,REMOTE_SOURCE,REMOTE_PREPARATION,captureRemote,assertRemotePreset,assertRemoteProtocol,reportRemoteJob,reportRemoteTerminal,type RemoteSubmitHooks,type RemotePreparedSubmission,type RemoteInput} from './remoteSubmitGuard';
 
+const AGENT_IMAGE_DISPATCH: unique symbol = Symbol('agent-image-dispatch');
 export type ImageGenReq = {
+  imageRequests?: import('../types').AgentImageRequestHooks;
+  /** 原runner逐笔收录后才返回；不能把整批累计结果再登记一次。 */
+  onRequestImages?: (requestId: string, images: string[], offset?: number) => Promise<void>;
+  [AGENT_IMAGE_DISPATCH]?: AgentImageDispatch;
+  /** 原Codex任务作用域在实际调用前复验；恢复不调用生成。 */
+  codexRecoveryScope?:()=>Promise<import('../types').CodexOriginalScope>;
+  /** 仅传递已保存journal与本次实际PNG相符的原身份；宿主收录时一并持久化，不另发生成。 */
+  onCodexOriginalResult?:(outputs:Array<{src:string;provenance:NonNullable<import('../types').AssetItem['codexOriginal']>}>)=>void|Promise<void>;
+  submitGuard?:RemoteSubmitHooks;
+  /** 原Agent每个持久意图只允许一次实际生成提交；禁止适配器内部兼容重投。 */
+  singleSubmit?:boolean;
+  [REMOTE_SOURCE]?:RemoteInput[];
+  [REMOTE_PREPARATION]?:unknown;
+  timeoutMs?: number;
+  upload?: ImageUploadCfg;
   operation?: "generate" | "edit";
   prompt: string;
   size?: string;
@@ -34,6 +56,8 @@ export type ImageGenReq = {
   signal?: AbortSignal;
   /** Codex 图片通道：阶段提示与主动新建会话。 */
   onProgress?: (stage: string) => void;
+  /** 适配器实际采用的规格，用于结果核验；不把未被协议使用的设置当成已发送。 */
+  onRequestSpec?: (spec: Pick<ImageResultDiagnostic, 'requestedSize' | 'requestedResolution'>) => void;
   newConversation?: boolean;
 };
 
@@ -48,15 +72,17 @@ function extractImageItems(j: any): any[] {
   return [];
 }
 
-async function normalizeResults(j: any): Promise<string[]> {
-  // 结果图是已付费产物：慢线路下载放宽超时（默认 90 秒对 4K 大图偏紧）
-  const fetchUrl = (u: string) => toDataUrl(u, (x, i) => xfetch(x as string, i, { timeoutMs: 300_000 }));
-  const out: string[] = [];
-  for (const item of extractImageItems(j)) {
+async function normalizeResults(j: any, onImage?: (image: string) => Promise<void>, signal?: AbortSignal): Promise<string[]> {
+  // 已付费结果逐图收录；后图等待/失败不能使前图只留在临时数组。
+  const fetchUrl = (u: string) => toDataUrl(u, (x, i) => xfetch(x as string, { ...i, signal }, { timeoutMs: 300_000 }), onImage ? 'image' : undefined);
+  const out: string[] = [], items = extractImageItems(j);
+  const emit = async (image: string) => { signal?.throwIfAborted();out.push(image);if (onImage && items.length > 1) await onImage(image); };
+  for (const item of items) {
+    signal?.throwIfAborted();
     if (typeof item === "string") {
-      if (item.startsWith("http")) out.push(await fetchUrl(item));
-      else if (item.startsWith("data:image")) out.push(item);
-      else if (item.length > 200) out.push(`data:image/png;base64,${item}`);
+      if (item.startsWith("http")) await emit(await fetchUrl(item));
+      else if (item.startsWith("data:image")) await emit(item);
+      else if (item.length > 200) await emit(`data:image/png;base64,${item}`);
       continue;
     }
     const b64 = item?.b64_json ?? item?.b64 ?? item?.image_base64;
@@ -64,10 +90,10 @@ async function normalizeResults(j: any): Promise<string[]> {
       item?.url ??
       (typeof item?.image_url === "string" ? item.image_url : item?.image_url?.url) ??
       (typeof item?.image === "string" && item.image.startsWith("http") ? item.image : undefined);
-    // 部分中转站的 b64_json 里塞的是完整 data URL，直接透传，别再包一层前缀
-    if (b64) out.push(b64.startsWith("data:") ? b64 : `data:image/png;base64,${b64}`);
-    else if (url) out.push(await fetchUrl(url));
-    else if (typeof item?.image === "string" && item.image.length > 200) out.push(`data:image/png;base64,${item.image}`);
+    // 部分中转站的 b64_json 里塞的是完整 data URL，直接透传，别再包一层前缀。
+    if (b64) await emit(b64.startsWith("data:") ? b64 : `data:image/png;base64,${b64}`);
+    else if (url) await emit(await fetchUrl(url));
+    else if (typeof item?.image === "string" && item.image.length > 200) await emit(`data:image/png;base64,${item.image}`);
   }
   return out;
 }
@@ -75,23 +101,52 @@ async function normalizeResults(j: any): Promise<string[]> {
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** 解析响应；没直接给图但给了异步任务信息（status_url）时自动轮询到出图 */
-async function parseImageResponse(resp: Response, ctx: { base: string; headers: Record<string, string>; signal?: AbortSignal }): Promise<string[]> {
+async function parseImageResponse(resp: Response, ctx: { base: string; headers: Record<string, string>; signal?: AbortSignal; card?:ModelCard;req?:ImageGenReq }): Promise<string[]> {
+  const dispatch = ctx.req?.[AGENT_IMAGE_DISPATCH];let partial = false;
   const j = await resp.json();
-  const imgs = await normalizeResults(j);
-  if (imgs.length) return imgs;
+  let taskId = j?.task_id ?? j?.taskId ?? j?.job_id ?? (j?.status && !j?.data ? j?.id : undefined);
+  const statusUrl: string | undefined = typeof j?.status_url === 'string' ? j.status_url : typeof j?.statusUrl === 'string' ? j.statusUrl : undefined;
+  if (dispatch && taskId !== undefined && taskId !== null) {
+    if (typeof taskId !== 'string' && !(typeof taskId === 'number' && Number.isFinite(taskId))) throw Error('原图片异步任务ID类型无效，不查询或重投');
+    taskId = String(taskId);
+    // 即使此时已取消或缺查询地址，也先保全本次已付费原ID。
+    await dispatch.accepted([taskId]);
+  }
+  if(ctx.req?.submitGuard&&ctx.card){const id=j?.task_id??j?.taskId??j?.job_id??(j?.status&&!j?.data?j?.id:undefined),status=j?.status_url??j?.statusUrl;if(id)await reportRemoteJob(ctx.card,ctx.req,String(id),typeof status==='string'?{method:'GET',url:new URL(status,ctx.base+'/').toString()}:undefined);else if(status)throw Error('远程本镜异步响应缺原任务ID，结果未知，不猜ID/重投');ctx.req.submitGuard.assertCurrent(ctx.req.submitGuard.expected!);}
+  const normalize = (response: unknown) => {
+    if (dispatch && taskId !== undefined && taskId !== null) {
+      // 只校本次实际读取的包装/图片条目，且整组先校完；普通图片id不充当任务ID。
+      for (const container of [response, ...extractImageItems(response)]) {
+        if (!container || typeof container !== 'object') continue;
+        for (const key of ['task_id', 'taskId', 'job_id']) {
+          const value = (container as Record<string, unknown>)[key];
+          if (value !== undefined && value !== null && String(value) !== taskId) throw Error('图片结果包装不属于已保存原任务ID，保留原ID待核对');
+        }
+      }
+    }
+    return normalizeResults(response, dispatch ? async image => { await dispatch.partial([image], false);partial = true; } : undefined, ctx.signal);
+  };
+  const finish = async (images: string[]) => { await dispatch?.complete(partial ? [] : images);return images; };
+  const imgs = await normalize(j);
+  if (imgs.length) return finish(imgs);
 
-  const taskId = j?.task_id ?? j?.taskId ?? j?.job_id ?? (j?.status && !j?.data ? j?.id : undefined);
-  const statusUrl: string | undefined =
-    typeof j?.status_url === "string" ? j.status_url : typeof j?.statusUrl === "string" ? j.statusUrl : undefined;
   if (statusUrl) {
     // 中转站把该模型转成了异步任务：按它返回的 status_url 轮询直到出图
-    const url = statusUrl.startsWith("http") ? statusUrl : new URL(statusUrl, `${ctx.base}/`).toString();
+    let url: string;
+    if (dispatch) {
+      if (!taskId) throw Error('原图片异步响应缺任务ID，结果未知，不猜ID/查询或重投');
+      let query: URL, origin: string;
+      try { query = new URL(statusUrl, `${ctx.base}/`);origin = new URL(ctx.base).origin; } catch { throw Error('原图片异步查询地址无效，已保留原ID，不重投'); }
+      if (!['http:', 'https:'].includes(query.protocol) || query.origin !== origin || query.username || query.password) throw Error('原图片异步查询地址不属于原服务，已保留原ID，不转发鉴权');
+      query.hash = '';url = query.toString();
+    } else url = statusUrl.startsWith("http") ? statusUrl : new URL(statusUrl, `${ctx.base}/`).toString();
     const deadline = Date.now() + 10 * 60_000;
     for (;;) {
       await sleep(3000);
       if (ctx.signal?.aborted) throw new Error("已取消");
       if (Date.now() > deadline) throw new Error(`异步生图任务轮询超时（10 分钟），任务 ID：${taskId ?? "未知"}`);
       let pj: unknown;
+      ctx.req?.imageRequests?.assertCurrent();
       try {
         const r = await xfetch(url, { headers: ctx.headers, signal: ctx.signal });
         if (!r.ok) continue;
@@ -99,22 +154,28 @@ async function parseImageResponse(resp: Response, ctx: { base: string; headers: 
       } catch {
         continue; // 单次查询失败不中断（网络抖动），有 10 分钟总超时兜底
       }
+      if (dispatch) {
+        const response = pj as Record<string, any>, data = response?.data;
+        const returned = [response?.task_id, response?.taskId, response?.job_id, response?.id, data?.task_id, data?.taskId, data?.job_id, data?.id].filter(value => value !== undefined && value !== null);
+        if (returned.some(value => String(value) !== taskId)) throw Error('图片查询回包不属于已保存原任务ID，保留原ID待核对');
+      }
       const p = pj as { status?: string; data?: { status?: string }; result?: unknown; output?: unknown };
       const st = String(p?.status ?? p?.data?.status ?? "").toLowerCase();
       if (["failed", "fail", "error", "canceled", "cancelled"].includes(st))
-        throw new Error(`异步生图任务失败（状态 ${st}）。响应：${JSON.stringify(pj).slice(0, 200)}`);
-      const got = await normalizeResults(pj);
-      if (got.length) return got;
+        {await reportRemoteTerminal(ctx.req??{},String(taskId),st,pj);throw new Error(dispatch ? '原图片异步任务失败，已保留原ID，不重投' : `异步生图任务失败（状态 ${st}）。响应：${JSON.stringify(pj).slice(0, 200)}`);}
+      const got = await normalize(pj);
+      if (got.length) return finish(got);
       // 有的站把结果套在 result / output 里
       for (const inner of [p?.result, p?.output]) {
         if (inner && typeof inner === "object") {
-          const g2 = await normalizeResults(inner);
-          if (g2.length) return g2;
+          const g2 = await normalize(inner);
+          if (g2.length) return finish(g2);
         }
       }
     }
   }
 
+  if (dispatch) throw Error(taskId ? '原图片异步任务已保存但缺原查询地址，保持待核对，不重投' : '原图片响应缺有效结果或原任务ID，保持待核对，不重投');
   console.warn("[imageGen] 未解析出图片的完整响应：", j);
   if (taskId)
     throw new Error(
@@ -135,6 +196,7 @@ async function genOpenAI(card: ModelCard, req: ImageGenReq): Promise<string[]> {
     if (s) size = `${s.w}x${s.h}`;
   }
   size = size || "1024x1024";
+  req.onRequestSpec?.({ requestedSize: size });
   const n = req.n ?? 1;
 
   if (req.refImages?.length) {
@@ -150,15 +212,23 @@ async function genOpenAI(card: ModelCard, req: ImageGenReq): Promise<string[]> {
     if (req.negative) fd.append("negative_prompt", req.negative);
     if (req.mask) fd.append("mask", dataUrlToBlob(req.mask), "mask.png");
     refs.forEach((img, i) => {
-      fd.append(refs.length > 1 ? "image[]" : "image", dataUrlToBlob(img), `ref_${i}.png`);
+      const blob = dataUrlToBlob(img);
+      fd.append(refs.length > 1 ? "image[]" : "image", blob, `ref_${i}.${blob.type === "image/jpeg" ? "jpg" : blob.type === "image/webp" ? "webp" : "png"}`);
     });
     // 排查中转站兼容性用：确认蒙版/参考图确实随请求发出（F12 控制台可见）
     console.info(
       `[imageGen] POST ${base}/images/edits · model=${card.model} · 参考图=${refs.length} 张 · mask=${req.mask ? "已附带" : "无"} · size=${size} · n=${n}`,
     );
-    const resp = await xfetch(`${base}/images/edits`, { method: "POST", headers, body: fd, signal: req.signal });
-    if (!resp.ok) throw new Error(`图生图请求失败 ${resp.status}: ${await readErrorBody(resp)}`);
-    return parseImageResponse(resp, { base, headers, signal: req.signal });
+    const resp = await imageSubmit(card,req,`${base}/images/edits`, { method: "POST", headers, body: fd, signal: req.signal });
+    if (!resp.ok) {
+      // 413 = 参考图（multipart）超过网关体积上限（nginx 默认 1MB）：直说原因，别让用户对着裸 HTML 猜
+      if (resp.status === 413) {
+        const bytes = refs.reduce((n, d) => n + Math.floor((d.length - d.indexOf(",") - 1) * 0.75), 0);
+        throw new Error(bodyTooLargeHint(`参考图共 ${refs.length} 张、约 ${(bytes / 1024 / 1024).toFixed(1)} MB`));
+      }
+      throw new Error(`图生图请求失败 ${resp.status}: ${await readErrorBody(resp)}`);
+    }
+    return parseImageResponse(resp, { base, headers, signal: req.signal,card,req });
   }
 
   const body: Record<string, unknown> = { model: card.model, prompt: req.prompt, n };
@@ -169,23 +239,26 @@ async function genOpenAI(card: ModelCard, req: ImageGenReq): Promise<string[]> {
   // 不支持的会忽略未知字段，发了也无害
   if (req.seed !== undefined && Number.isFinite(req.seed)) body.seed = Math.round(req.seed);
   if (req.negative) body.negative_prompt = req.negative;
-  let resp = await xfetch(`${base}/images/generations`, {
+  let resp = await imageSubmit(card,req,`${base}/images/generations`, {
     method: "POST",
     headers: { ...headers, "Content-Type": "application/json" },
     body: JSON.stringify({ ...body, response_format: "b64_json" }),
     signal: req.signal,
   });
-  if (!resp.ok) {
+  if (!resp.ok&&!req.submitGuard&&!req.singleSubmit&&!req.imageRequests) {
     // 部分供应商不接受 response_format，去掉重试一次
     resp = await xfetch(`${base}/images/generations`, {
       method: "POST",
       headers: { ...headers, "Content-Type": "application/json" },
       body: JSON.stringify(body),
       signal: req.signal,
-    });
+    }, { timeoutMs: req.timeoutMs ?? 600_000 });
   }
-  if (!resp.ok) throw new Error(`生图请求失败 ${resp.status}: ${await readErrorBody(resp)}`);
-  return parseImageResponse(resp, { base, headers, signal: req.signal });
+  if (!resp.ok) {
+    if (resp.status === 413) throw new Error(bodyTooLargeHint());
+    throw new Error(`生图请求失败 ${resp.status}: ${await readErrorBody(resp)}`);
+  }
+  return parseImageResponse(resp, { base, headers, signal: req.signal,card,req });
 }
 
 async function genGemini(card: ModelCard, req: ImageGenReq): Promise<string[]> {
@@ -204,12 +277,13 @@ async function genGemini(card: ModelCard, req: ImageGenReq): Promise<string[]> {
   const imageConfig: Record<string, string> = {};
   if (req.aspect && req.aspect !== "auto") imageConfig.aspectRatio = req.aspect;
   if (req.resolution && req.resolution !== "1K") imageConfig.imageSize = req.resolution;
+  req.onRequestSpec?.({ requestedResolution: req.resolution ?? "1K" });
   const payload: Record<string, unknown> = { contents: [{ role: "user", parts }] };
   if (Object.keys(imageConfig).length) payload.generationConfig = { imageConfig };
   const n = Math.min(req.n ?? 1, 4);
   const out: string[] = [];
   for (let i = 0; i < n; i++) {
-    const resp = await xfetch(url, {
+    const resp = await imageSubmit(card,req,url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
@@ -217,10 +291,13 @@ async function genGemini(card: ModelCard, req: ImageGenReq): Promise<string[]> {
     });
     if (!resp.ok) throw new Error(`Gemini 生图失败 ${resp.status}: ${await readErrorBody(resp)}`);
     const j = await resp.json();
+    const images: string[] = [];
     for (const part of j.candidates?.[0]?.content?.parts ?? []) {
       const inline = part.inline_data ?? part.inlineData;
-      if (inline?.data) out.push(`data:${inline.mime_type ?? inline.mimeType ?? "image/png"};base64,${inline.data}`);
+      if (inline?.data) images.push(`data:${inline.mime_type ?? inline.mimeType ?? "image/png"};base64,${inline.data}`);
     }
+    await req[AGENT_IMAGE_DISPATCH]?.complete(images);
+    out.push(...images);
   }
   return out;
 }
@@ -230,6 +307,7 @@ async function genGemini(card: ModelCard, req: ImageGenReq): Promise<string[]> {
 
 async function genCustom(card: ModelCard, req: ImageGenReq): Promise<string[]> {
   const proto = await resolveCustomProto(card.protocol, "image");
+  if(req.submitGuard)assertRemotePreset(proto,card.protocol,'image');
   // 模板能力硬校验：占位符缺失时大声报错，绝不静默丢图/丢蒙版（否则模型只收到提示词，输出会与原图毫无关系）
   const tplText = `${proto.submit.url} ${proto.submit.body ?? ""}`;
   const hasImagePh = ["{{image}}", "{{images}}", "{{image2}}"].some((k) => tplText.includes(k));
@@ -243,7 +321,7 @@ async function genCustom(card: ModelCard, req: ImageGenReq): Promise<string[]> {
       `协议「${proto.name}」的模板不含 {{mask}} 蒙版占位符，真蒙版通道走不通。请把节点上的「通道」切成「指令式」`,
     );
   /** 最终响应 → 图片 dataURL 列表 */
-  const parseImages = async (p: CustomProtocol, final: unknown): Promise<string[]> => {
+  const parseImages = async (p: CustomProtocol, final: unknown, onImage?: (image: string) => Promise<void>): Promise<string[]> => {
     const base = trimBase(card.baseUrl);
     // 相对地址（/files/xx.png）与协议相对地址（//cdn.xx/xx.png）先补成绝对地址，
     // 否则明明取到了结果却被逐条丢弃，报错还会把排查方向引到"resultPath 写错了"
@@ -251,10 +329,13 @@ async function genCustom(card: ModelCard, req: ImageGenReq): Promise<string[]> {
     const out: string[] = [];
     const skipped: string[] = [];
     for (const r of raw) {
-      if (r.startsWith("http")) out.push(await toDataUrl(r, (u, i) => xfetch(u as string, i, { timeoutMs: 300_000 }), "image"));
-      else if (r.startsWith("data:image")) out.push(r);
-      else if (r.length > 200) out.push(`data:image/png;base64,${r}`);
+      req.signal?.throwIfAborted();
+      let image: string | undefined;
+      if (r.startsWith("http")) image = await toDataUrl(r, (u, i) => xfetch(u as string, { ...i, signal: req.signal }, { timeoutMs: 300_000 }), "image");
+      else if (r.startsWith("data:image")) image = r;
+      else if (r.length > 200) image = `data:image/png;base64,${r}`;
       else skipped.push(r.slice(0, 60));
+      if (image) { req.signal?.throwIfAborted();out.push(image);if (onImage && raw.length > 1) await onImage(image); }
     }
     if (!out.length && skipped.length)
       throw new Error(`按路径「${p.resultPath}」取到 ${skipped.length} 条内容，但都不像可用的图片地址：${skipped.join(" / ")}`);
@@ -293,20 +374,54 @@ async function genCustom(card: ModelCard, req: ImageGenReq): Promise<string[]> {
     seed: req.seed !== undefined && Number.isFinite(req.seed) ? String(Math.round(req.seed)) : "",
     negative: JSON.stringify(req.negative ?? "").slice(1, -1),
   };
+  req.onRequestSpec?.({
+    ...(tplText.includes('{{size}}') ? { requestedSize: vars.size } : {}),
+    ...(tplText.includes('{{resolution}}') && vars.resolution ? { requestedResolution: vars.resolution } : {}),
+  });
   // 排查中转站请求体兼容性：F12 控制台可见实际渲染后的请求体（body 前 300 字符，dataURL 在后段不显示）
   console.info(
     `[imageGen:custom] POST ${render(proto.submit.url, vars)} · model=${card.model} · 参考图=${req.refImages?.length ?? 0} 张 · mask=${req.mask ? "已附带" : "无"} · body前300=${render(proto.submit.body ?? "", vars).slice(0, 300)}`,
   );
-  const final = await runCustomFlow(proto, vars, undefined, req.signal);
+  const taskImages: string[] = [];
+  const final = await runCustomFlow(proto, vars, undefined, req.signal, { submitTimeoutMs: req.timeoutMs ?? 600_000, ...(req.imageRequests ? { imageSubmitGuard: (url: string, init: RequestInit) => imageDispatchGuard(card, req, url, init), imageTasks: {
+    accepted: (ids: string[]) => req[AGENT_IMAGE_DISPATCH]!.accepted(ids),
+    result: async (final: unknown, last: boolean) => {
+      const dispatch = req[AGENT_IMAGE_DISPATCH]!;let partial = false;
+      const images = await parseImages(proto, final, async image => { await dispatch.partial([image], false);partial = true; });
+      await dispatch.partial(partial ? [] : images, last);taskImages.push(...images);
+    },
+  } } : {}),...(req.submitGuard?{remote:{card,kind:'image' as const,req}}:{}) });
+  if (req.imageRequests && final?.__agentImageTaskResults === true) return taskImages;
   const out = await parseImages(proto, final);
   if (!out.length)
     throw new Error(`协议「${proto.name}」未取到图片（路径 ${proto.resultPath}）。响应：${JSON.stringify(final).slice(0, 250)}`);
+  await req[AGENT_IMAGE_DISPATCH]?.complete(out);
   return out;
 }
 
-export async function generateImage(card: ModelCard, req: ImageGenReq): Promise<string[]> {
+async function prepareImageRequest(card:ModelCard,req:ImageGenReq,assertCurrent:()=>void){
+  if (req.imageRequests && (!req.singleSubmit || !req.onRequestImages || req.submitGuard)) throw Error("原Agent图片账本缺逐笔收录或与导演提交守卫冲突，未发送");
+  if (req.imageRequests) requireImageCount(card, req.n, card.protocol.startsWith("custom:") ? await resolveCustomProto(card.protocol, "image") : undefined);
+  if (req.singleSubmit && !req.imageRequests && card.protocol === "gemini" && (req.n ?? 1) !== 1) throw Error("严格图片任务一次意图只允许一笔生成请求；原生Gemini多张需要逐请求账本，未提交或上传");
+  req={...req,refImages:req.refImages?.slice(),...(req.submitGuard?{[REMOTE_SOURCE]:remoteInputs(req,'image'),[REMOTE_PREPARATION]:{upload:req.upload,timeoutMs:req.timeoutMs}}:{})};
   if(req.operation==="edit" && !req.refImages?.length)throw Error("编辑图片必须提供原图");
-  card = grsaiGptRoute(card);
+  assertCurrent();
+  // 编辑工具与画布共用自动尺寸语义；不把 auto 留给服务商猜测。
+  if (req.refImages?.length && (!req.size || req.size === 'auto') && (!req.aspect || req.aspect === 'auto')) {
+    req.signal?.throwIfAborted();
+    const first = await imageDims(req.refImages[0]);
+    assertCurrent();
+    req.signal?.throwIfAborted();
+    req = { ...req, ...resolveImageSize(card, { ...req, size: 'auto' }, first, true) };
+  }
+  if (req.upload && req.refImages?.length) {
+    req = { ...req, ...await prepareImageUpload(req.refImages, req.mask, req.upload, req.signal, req.onProgress) };
+    assertCurrent();
+  }
+  return req;
+}
+async function generatePreparedImage(card:ModelCard,req:ImageGenReq):Promise<string[]>{
+  if(req.submitGuard)assertRemoteProtocol(card,'image');
   if (card.protocol === "codex") return (await import("../codexBridge")).codexGenerate(req);
   if (!card.model) throw new Error(`模型「${card.name}」缺少模型名称`);
   if (!card.baseUrl && card.protocol !== "gemini") throw new Error(`模型「${card.name}」缺少 Base URL`);
@@ -317,4 +432,19 @@ export async function generateImage(card: ModelCard, req: ImageGenReq): Promise<
       : await genOpenAI(card, req);
   if (!imgs.length) throw new Error(`模型「${card.name}」没有返回图片`);
   return imgs;
+}
+async function imageDispatchGuard(card: ModelCard, req: ImageGenReq, url: string, init: RequestInit) {
+  if (!req.imageRequests || !req.onRequestImages) throw Error("缺原图片账本/收录端口，未发送");
+  const dispatch = await agentImageDispatch(req.imageRequests, card.protocol, card.protocol === 'gemini' ? 1 : req.n ?? 1, url, init, req.onRequestImages);
+  req[AGENT_IMAGE_DISPATCH] = dispatch;return dispatch.guard;
+}
+async function imageSubmit(card:ModelCard,req:ImageGenReq,url:string,init:RequestInit){const dispatchGuard=req.imageRequests?await imageDispatchGuard(card,req,url,init):req.submitGuard?await remoteRequestGuard(card,'image',req,url,init):undefined;return xfetch(url,init,{timeoutMs:req.timeoutMs??600_000,...(dispatchGuard?{dispatchGuard}:{})});}
+export async function generateImage(card:ModelCard,req:ImageGenReq):Promise<string[]>{card=grsaiGptRoute(card);const prepared=await prepareImageRequest(card,req,()=>{req.signal?.throwIfAborted();req.submitGuard?.assertCurrent(req.submitGuard.expected!);});try { return await generatePreparedImage(card, prepared); } catch (error) {
+  // 回执保存失败保守保留原submitted；不能清空它或重投生成。
+  try { await prepared[AGENT_IMAGE_DISPATCH]?.fail(req.signal?.aborted ? 'canceled' : 'request-error'); } catch { /* 原账本留待冷恢复/核对。 */ }
+  throw error;
+}}
+export async function prepareRemoteImageSubmission(card:ModelCard,req:ImageGenReq,assertCurrent:()=>void):Promise<RemotePreparedSubmission<string[]>>{
+  card=structuredClone(grsaiGptRoute(card));assertRemoteProtocol(card,'image');const source={...req,refImages:req.refImages?.slice(),submitGuard:{beforeSubmit:async()=>{},assertCurrent:()=>assertCurrent(),onDispatch:()=>{},onProviderJob:async()=>{}}},prepared=await prepareImageRequest(card,source,assertCurrent);
+  return captureRemote(hooks=>generatePreparedImage(card,{...prepared,submitGuard:hooks}),assertCurrent);
 }

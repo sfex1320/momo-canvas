@@ -1,0 +1,55 @@
+{
+  "id": "33",
+  "sourceSize": [
+    1536,
+    2048
+  ],
+  "selectedSourceFiles": [
+    "cpu-object-0.png"
+  ],
+  "humanCandidateReview": true,
+  "originalRgbExact": true,
+  "foregroundPairOverlapPixels": 0,
+  "layers": [
+    {
+      "file": "object-0.png",
+      "width": 1536,
+      "height": 2048,
+      "visible": 1010971,
+      "fractionalAlpha": 24795,
+      "sha256": "89b606aeecc3f0ffa379d25f8cc5076a2414fee4c68a4239757add5e17eb1875"
+    },
+    {
+      "file": "effect-0.png",
+      "width": 1536,
+      "height": 2048,
+      "visible": 563959,
+      "fractionalAlpha": 563959,
+      "sha256": "a39916b9fceec18c13c784868e1c07c0d0bf9e197bb0617effcb6675658072ba"
+    }
+  ],
+  "effects": {
+    "effects": [
+      {
+        "file": "effect-soft-0.png",
+        "visibleOnly": "effect-visible-0.png",
+        "type": "shadow",
+        "description": "盒体右下方淡紫灰色柔和投影，向右下渐变变淡",
+        "reconstruction": "基于亮度衰减估计软灰影并扣除背景色差基线；不复制矩形台面像素",
+        "softPixelFraction": 0.17927773793538412,
+        "alphaArea": 563959,
+        "note": "依赖Qwen背景正确性；差值估计不是精确物理分解，遮挡区为CPU推断，需目视审阅"
+      }
+    ],
+    "effectGeometryAdjustments": [],
+    "background": "masked-background/source.png",
+    "method": "已选择原像素主体＋Qwen整层背景替换候选＋光场差值/遮挡区CPU外推；局部硬合并版另存merged.png，存在边界色差，不作为这里的底图",
+    "textNotRetyped": true,
+    "movement": [
+      -138,
+      -72
+    ],
+    "qualityPassed": null
+  },
+  "review": "Kimi比首次MiniMax给出的礼盒范围更完整，CPU切割保留了盒体、彩带和花饰整体。SAM候选曾漏掉花饰，因此没有只按SAM分数采用。盒底两侧仍有浅色阴影残留，移动后需继续精修。原图生成没有出现要求的文案，本轮不记作完整海报合格。"
+}

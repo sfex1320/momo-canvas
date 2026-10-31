@@ -38,13 +38,14 @@ export const LlmTextNode = memo(function LlmTextNode({ id, data, selected }: Nod
       <div className="mnode-body">
         <OptGrid options={OPS} value={d.op} onChange={(v) => upd(id, { op: v as LlmTextData["op"] })} cols={3} />
         {d.op === "custom" ? (
+          <><OptGrid options={[{ value: "edit", label: "编辑提示词", icon: <IcEdit size={14} /> }, { value: "create", label: "创作正文", icon: <IcSparkles size={14} /> }]} value={d.customMode ?? "edit"} onChange={v => upd(id, { customMode: v })} cols={2} />
           <textarea
             className="textarea nodrag nowheel"
             rows={2}
             placeholder="例如：把这段话改写成小红书文案风格"
             value={d.custom}
             onChange={(e) => upd(id, { custom: e.target.value })}
-          />
+          /></>
         ) : null}
         <ModelPicker role="chat" value={d.modelId} onChange={(v) => upd(id, { modelId: v })} />
         <button className="btn primary nodrag" disabled={running} onClick={() => void runFlow(id)}>

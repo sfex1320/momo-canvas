@@ -1,0 +1,270 @@
+{
+  "id": "44",
+  "name": "三照片重叠拼贴 · 山海旅行",
+  "scene": "横版旅行杂志宣传海报，米白纸张背景，三张独立矩形照片卡片带白边：左侧最大照片为青绿色山谷瀑布；中间照片为海边灯塔，轻微顺时针旋转并遮挡左照片右边；右侧照片为森林木屋，轻微逆时针旋转并遮挡中间照片下角。照片内各自是完整场景，不要把三个场景画成同一全景。卡片之间有轻微纸张投影。上方大标题，下方三列行程介绍与价格，每张照片的内容可以整体替换，文字都在卡片外。",
+  "copy": [
+    "把周末交给山海",
+    "三条路线 · 随心出发",
+    "01 山谷漫步",
+    "02 灯塔日落",
+    "03 森林小住",
+    "两天一夜 ¥699起",
+    "含交通与住宿",
+    "每周五出发"
+  ],
+  "width": 2048,
+  "height": 1536,
+  "seed": 202609270044,
+  "recognitionContext": "原稿中错字和乱码按 OCR 原样归属文字层，不擅自改成预期文案。产品表面标识属于产品自身。实体与独立光效如超过六层，明确报告未覆盖内容，禁止将不同实体混成同一层。照片卡片（连同白边）是一个完整编辑单元，每张照片分别作为 subject，照片内部的人、山水、建筑或釉面不拆开；在卡片四角内和中心给出正标记，外部给出负标记。",
+  "vision": "k3（MiniMax-M3 独立对照）",
+  "generation": "本地 Qwen Image 2.1",
+  "completion": "本地 Qwen Image 2.1",
+  "segmentation": "SAM 2.1 CPU + GrabCut",
+  "layers": [
+    {
+      "id": "photo_card_01",
+      "name": "山谷漫步照片卡",
+      "role": "subject",
+      "zIndex": 7,
+      "file": "layer-0.png",
+      "completion": "complete-0.png",
+      "adopted": false
+    },
+    {
+      "id": "photo_card_02",
+      "name": "灯塔日落照片卡",
+      "role": "subject",
+      "zIndex": 6,
+      "file": "layer-1.png",
+      "adopted": false
+    },
+    {
+      "id": "photo_card_03",
+      "name": "森林小住照片卡",
+      "role": "subject",
+      "zIndex": 5,
+      "file": "layer-2.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-1",
+      "name": "原文字 · 把周末交给山海",
+      "role": "text",
+      "zIndex": 9,
+      "file": "layer-3.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-2",
+      "name": "原文字 · 三条路线·随心出发",
+      "role": "text",
+      "zIndex": 9,
+      "file": "layer-4.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-3",
+      "name": "原文字 · 02灯塔日落",
+      "role": "text",
+      "zIndex": 9,
+      "file": "layer-5.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-4",
+      "name": "原文字 · 03 森林小住",
+      "role": "text",
+      "zIndex": 9,
+      "file": "layer-6.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-5",
+      "name": "原文字 · 01",
+      "role": "text",
+      "zIndex": 9,
+      "file": "layer-7.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-6",
+      "name": "原文字 · 山谷漫步",
+      "role": "text",
+      "zIndex": 9,
+      "file": "layer-8.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-7",
+      "name": "原文字 · 月胃蒸息，来出去商两艳测，",
+      "role": "text",
+      "zIndex": 9,
+      "file": "layer-9.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-8",
+      "name": "原文字 · 三蛊曼缩鱼至生艺满浓大：熏亚伏。",
+      "role": "text",
+      "zIndex": 9,
+      "file": "layer-10.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-9",
+      "name": "原文字 · 展心线的自与交果，离天革，",
+      "role": "text",
+      "zIndex": 9,
+      "file": "layer-11.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-10",
+      "name": "原文字 · 两南半片径：",
+      "role": "text",
+      "zIndex": 9,
+      "file": "layer-12.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-11",
+      "name": "原文字 · 不掌能：层念拉疗者宿统，",
+      "role": "text",
+      "zIndex": 9,
+      "file": "layer-13.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-12",
+      "name": "原文字 · 柱窿锯，使狗升人王黑损沿息，",
+      "role": "text",
+      "zIndex": 9,
+      "file": "layer-14.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-13",
+      "name": "原文字 · 夫弱露底的统建一美。",
+      "role": "text",
+      "zIndex": 9,
+      "file": "layer-15.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-14",
+      "name": "原文字 · 广预进一赢斑素拥他缆闹。",
+      "role": "text",
+      "zIndex": 9,
+      "file": "layer-16.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-15",
+      "name": "原文字 · 两天一夜￥699起",
+      "role": "text",
+      "zIndex": 9,
+      "file": "layer-17.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-16",
+      "name": "原文字 · 每周五出发",
+      "role": "text",
+      "zIndex": 9,
+      "file": "layer-18.png",
+      "adopted": false
+    },
+    {
+      "id": "original-text-17",
+      "name": "原文字 · 含交通与住宿",
+      "role": "text",
+      "zIndex": 9,
+      "file": "layer-19.png",
+      "adopted": false
+    },
+    {
+      "id": "background",
+      "name": "背景层",
+      "role": "background",
+      "zIndex": 0,
+      "file": "layer-20.png",
+      "adopted": false
+    }
+  ],
+  "textLayers": 9,
+  "psdReopened": true,
+  "visualPass": false,
+  "notes": [
+    "仅明确读清的文字生成原生字；乱码保留像素并列为未通过",
+    "效果为估计，透明材质为候选，不代表自动质量达标"
+  ],
+  "audit": [
+    "模型理解了三张照片卡片作为三个整体，而非把山水、灯塔、木屋拆为物件",
+    "MiniMax 首次返回无效 JSON，仅 Kimi 规划可用；保留失败记录",
+    "照片卡片白边切割不完整、重叠处形成缺口；背景被补成了台面，原设计色块丢失",
+    "Qwen 卡片候选仍保留右上遮挡缺口，未完成完整矩形补齐"
+  ],
+  "commercialReady": false,
+  "manualReview": "OCR 去重与明确文案复核；未人工描边美化自动分割",
+  "testOutcome": "完整成稿未通过",
+  "completionAutoAdopted": false,
+  "receipts": [
+    {
+      "stage": "44",
+      "status": "success",
+      "seconds": 32.15,
+      "promptId": "d3439275-addf-4d93-ace8-7710726f75a9",
+      "files": [
+        {
+          "file": "source.png",
+          "width": 2048,
+          "height": 1536,
+          "mode": "RGBA",
+          "alpha": [
+            244,
+            255
+          ],
+          "sha256": "f9b9fd6c4a353353e65a7795e1fecf26c89a0ae38446ee6b97dd39b68f2dc676"
+        }
+      ]
+    },
+    {
+      "stage": "background",
+      "status": "success",
+      "seconds": 53.88,
+      "promptId": "96389933-95a9-48b6-b5db-c2a409c48291",
+      "files": [
+        {
+          "file": "source.png",
+          "width": 2048,
+          "height": 1536,
+          "mode": "RGBA",
+          "alpha": [
+            252,
+            255
+          ],
+          "sha256": "d9aad3269a922d5e6fd500162231bdc1614146b33ec231508589d2af231c9759"
+        }
+      ]
+    },
+    {
+      "stage": "complete-photo_card_01",
+      "status": "success",
+      "seconds": 10.07,
+      "promptId": "9a5f7864-a77d-44b3-9515-023db3c417e8",
+      "files": [
+        {
+          "file": "source.png",
+          "width": 928,
+          "height": 1024,
+          "mode": "RGBA",
+          "alpha": [
+            0,
+            255
+          ],
+          "sha256": "e709fd807cbdba94741e6745bddbbb0504fba9b87eb8b2336bba6be9d69f208c"
+        }
+      ]
+    }
+  ]
+}

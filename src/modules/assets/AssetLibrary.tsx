@@ -6,7 +6,7 @@ import {assetAutoGroup,assetVisibleOnBoard} from "../../core/assetOrganization";
  *  卡片拖拽（Tauri 下走 OS 原生拖拽）：可落到画布（变图片节点）、右侧快捷栏、资源管理器、第三方软件；
  *  右键卡片有快捷菜单（放入画布 / 发送到快捷方式 / 打开位置 / 另存为 / 删除）
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useReactFlow } from "@xyflow/react";
 import { useAssets, assetVisibleInProject } from "../../core/stores/assetStore";
 import { useBoard } from "../../core/stores/boardStore";
@@ -17,21 +17,35 @@ import { toast, useUi } from "../../core/stores/uiStore";
 import { useEagle } from "../../core/stores/eagleStore";
 import { PopSelect } from "../../ui/PopSelect";
 import { ScrubVideoThumb } from "../../ui/VideoThumb";
-import { assetToDataUrl, assetToBlob, assetToBlobUrl, assetUrl } from "../../core/services/assetFiles";
+import { assetToDataUrl, assetToBlob, assetToBlobUrl, assetUrl, localAssetPath } from "../../core/services/assetFiles";
+import { copyImageToClipboard } from "../../core/services/imageClipboard";
 import { errMsg, isTauri } from "../../core/utils";
 import { grabFrame } from "../../core/videoEdit";
 import { ShortcutBar, sendAsset } from "./ShortcutBar";
 import { getNativeDragAsset, setNativeDragAsset } from "./dragState";
+import { cachedNativeAssetDragPreview, nativeAssetDragPreview, setBrowserAssetDragImage, warmAssetDragPreview } from "./assetDragPreview";
+import { startDrag } from "@crabnebula/tauri-plugin-drag";
 import type { AssetItem, AssetKind } from "../../core/types";
 
+type DragTrack = {
+  finish: () => void;
+  isValid: () => boolean;
+  markStarted: () => boolean;
+};
+
 /** 原生 OS 拖拽（Tauri 默认）：同一次拖拽可落到画布/快捷栏/资源管理器/第三方软件；多选拖拽 = 拖出全部选中文件 */
-async function nativeDragOut(list: AssetItem[]) {
+async function nativeDragOut(list: AssetItem[], icon: string, track: DragTrack) {
   try {
-    const { startDrag } = await import("@crabnebula/tauri-plugin-drag");
-    await startDrag({ item: list.map((it) => it.path), icon: list[0].thumb || list[0].path });
+    // async 函数在首个 await 前同步执行；缓存命中时本调用发生在 dragstart 内。
+    if (!track.markStarted()) return;
+    await startDrag({ item: list.map((it) => it.path), icon, mode: 'copy' }, track.finish);
   } catch (e) {
-    toast(`拖出失败：${errMsg(e)}`, "err");
+    if (track.isValid()) toast(`拖出失败：${errMsg(e)}`, "err");
   }
+}
+
+function warmDragPreview(item: AssetItem, card: HTMLElement, count: number) {
+  void warmAssetDragPreview(item, card, count).catch(() => {});
 }
 
 /**
@@ -39,22 +53,27 @@ async function nativeDragOut(list: AssetItem[]) {
  * Tauri 走 OS 原生拖出（画布/快捷栏/资源管理器/第三方软件通吃）；
  * 浏览器预览退回 HTML5 dataTransfer（画布/快捷栏）。
  */
-function startAssetDrag(e: React.DragEvent, ids: string[], items: AssetItem[], hooks: { trackDragOut: () => void; endDragTrack: () => void }) {
+function startAssetDrag(e: React.DragEvent, ids: string[], items: AssetItem[], hooks: { trackDragOut: () => DragTrack; endDragTrack: () => void }) {
   const payload = ids.join(",");
+  const dragList = items.filter((x) => ids.includes(x.id));
+  if (!dragList.length) { e.preventDefault(); return; }
+  const card = e.currentTarget as HTMLElement;
   if (isTauri) {
     e.preventDefault();
+    const track = hooks.trackDragOut();
     setNativeDragAsset(payload);
-    hooks.trackDragOut();
-    const dragList = items.filter((x) => ids.includes(x.id));
-    void nativeDragOut(dragList).finally(() => {
-      setNativeDragAsset(null);
-      hooks.endDragTrack();
-    });
+    const cachedIcon = cachedNativeAssetDragPreview(dragList[0], card, dragList.length);
+    void (cachedIcon
+      ? nativeDragOut(dragList, cachedIcon, track)
+      : nativeAssetDragPreview(dragList[0], card, dragList.length).then((icon) => nativeDragOut(dragList, icon, track))
+    ).finally(track.finish);
     return;
   }
   e.dataTransfer.setData("momo/asset-id", payload);
   e.dataTransfer.effectAllowed = "copy";
-  hooks.trackDragOut();
+  setBrowserAssetDragImage(e.dataTransfer, dragList[0], card, dragList.length);
+  const track = hooks.trackDragOut();
+  track.markStarted();
 }
 
 /** 另存为（预览层与右键菜单共用） */
@@ -79,6 +98,25 @@ async function saveAsAsset(item: AssetItem) {
   }
 }
 
+async function copyAssetImage(item: AssetItem) {
+  try {
+    await copyImageToClipboard(item.path, item.mime);
+    toast("已复制原图 PNG", "ok");
+  } catch (e) {
+    toast(errMsg(e), "err");
+  }
+}
+
+async function copyAssetText(text: string, label: string) {
+  try {
+    if (!navigator.clipboard?.writeText) throw new Error("当前环境不支持文本剪贴板");
+    await navigator.clipboard.writeText(text);
+    toast(`已复制${label}`, "ok");
+  } catch (e) {
+    toast(`复制${label}失败：${errMsg(e)}`, "err");
+  }
+}
+
 /** 打开文件位置（预览层与右键菜单共用） */
 async function revealAsset(item: AssetItem) {
   if (!isTauri) return;
@@ -96,6 +134,7 @@ import {
   IcCheckSquare,
   IcClapper,
   IcClose,
+  IcCopy,
   IcDownload,
   IcEagle,
   IcEdit,
@@ -319,7 +358,7 @@ export function AssetLibrary() {
   const [confirmDel, setConfirmDel] = useState(false);
   const [editingFolder, setEditingFolder] = useState<string | null>(null);
   const [batchTag, setBatchTag] = useState("");
-  /** 拖卡片且指针已移出面板区域：资产库隐身让位（快捷栏保留可落） */
+  /** 拖卡片且指针已移出面板区域：整个资产面板（含快捷栏）隐身让位 */
   const [dragOut, setDragOut] = useState(false);
   /** 右键菜单：屏幕坐标 + 目标资产 */
   const [cardMenu, setCardMenu] = useState<{ x: number; y: number; id: string } | null>(null);
@@ -334,24 +373,64 @@ export function AssetLibrary() {
   const fileRef = useRef<HTMLInputElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const dragTrackStop = useRef<(() => void) | null>(null);
+  const dragSession = useRef<object | null>(null);
 
   /** 拖拽期间跟踪指针：留在面板内保持完整可见（方便拖到右侧快捷栏），移出面板才隐身露出画布 */
-  const trackDragOut = () => {
+  const trackDragOut = (): DragTrack => {
+    dragTrackStop.current?.();
+    const session = {};
+    dragSession.current = session;
+    let started = false;
+    setDragOut(false);
     const onOver = (e: DragEvent) => {
       const r = panelRef.current?.getBoundingClientRect();
       if (!r) return;
       const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
       setDragOut(!inside);
     };
-    window.addEventListener("dragover", onOver);
-    dragTrackStop.current = () => {
+    const finish = () => {
+      if (dragTrackStop.current !== finish) return;
       window.removeEventListener("dragover", onOver);
+      window.removeEventListener("drop", onDrop, true);
+      window.removeEventListener("dragend", finish);
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("pointerup", cancelPreparing);
+      window.removeEventListener("mouseup", cancelPreparing);
+      window.removeEventListener("pointercancel", cancelPreparing);
       dragTrackStop.current = null;
+      if (dragSession.current === session) dragSession.current = null;
+      setNativeDragAsset(null);
       setDragOut(false);
+    };
+    // 原生准备阶段松手/取消即作废；OS 拖拽真正开始后仍由原 callback/drop/dragend 收尾。
+    const cancelPreparing = () => { if (!started) finish(); };
+    // 投放目标先读取资产 id，再清理；快捷栏 stopPropagation 也能可靠收尾。
+    const onDrop = () => { window.setTimeout(finish, 0); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') finish(); };
+    window.addEventListener("dragover", onOver);
+    window.addEventListener("drop", onDrop, true);
+    window.addEventListener("dragend", finish);
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("pointerup", cancelPreparing);
+    window.addEventListener("mouseup", cancelPreparing);
+    window.addEventListener("pointercancel", cancelPreparing);
+    dragTrackStop.current = finish;
+    return {
+      finish,
+      isValid: () => dragSession.current === session && dragTrackStop.current === finish,
+      markStarted: () => {
+        if (dragSession.current !== session || dragTrackStop.current !== finish) return false;
+        started = true;
+        return true;
+      },
     };
   };
   const endDragTrack = () => dragTrackStop.current?.();
-  useEffect(() => () => dragTrackStop.current?.(), []);
+  useEffect(() => {
+    dragTrackStop.current?.();
+    setDragOut(false);
+    return () => dragTrackStop.current?.();
+  }, [open]);
 
   // 3.5 §9.5：项目资产视图——从导演台打开资产库时默认「本项目」；用户可手动切到「全部资产」，
   // 切换剧本后回到默认（跟随新 projectId，不闪旧项目资产）。projectOnly = null 表示未手动设置（跟默认）。
@@ -459,12 +538,14 @@ export function AssetLibrary() {
     return () => window.removeEventListener("momo:focus-asset", onFocus);
   }, [filtered, setOpen]);
 
-  /* Esc 关闭；多选模式优先退出多选 */
+  /* Esc 先关菜单，再关预览/多选；切图后菜单不得继续指向旧资产。 */
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        if (previewIdx !== null) setPreviewIdx(null);
+        if (cardMenu) setCardMenu(null);
+        else if (groupMenu) setGroupMenu(null);
+        else if (previewIdx !== null) setPreviewIdx(null);
         else if (focusedGroupId) setFocusedGroupId(null);
         else if (pickMode) {
           setPickMode(false);
@@ -477,7 +558,12 @@ export function AssetLibrary() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, previewIdx, focusedGroupId, filtered.length, setOpen]);
+  }, [open, cardMenu, groupMenu, previewIdx, focusedGroupId, filtered.length, setOpen]);
+
+  useEffect(() => {
+    setCardMenu(null);
+    setGroupMenu(null);
+  }, [previewIdx]);
 
   useEffect(() => {
     if (focusedGroupId && !focusedGroup) setFocusedGroupId(null);
@@ -1074,6 +1160,8 @@ export function AssetLibrary() {
                   data-sel-ids={it.id}
                   title={`${it.prompt || it.name}\n拖拽：落到画布 = 图片节点 · 右侧快捷栏 = 发送 · 资源管理器/第三方软件 = 拖出文件\n右键：更多操作`}
                   draggable
+                  onPointerEnter={(e) => warmDragPreview(it, e.currentTarget, selected.size && selected.has(it.id) ? selected.size : 1)}
+                  onPointerDown={(e) => { if (e.button === 0) warmDragPreview(it, e.currentTarget, selected.size && selected.has(it.id) ? selected.size : 1); }}
                   onMouseDown={(e) => {
                     // 多选模式右键起笔滑选；左键留给点选与拖拽（多选拖一张 = 拖全部选中）
                     if (pickMode && e.button === 2) {
@@ -1086,11 +1174,7 @@ export function AssetLibrary() {
                     const ids = selected.size && selected.has(it.id) ? [...selected] : [it.id];
                     startAssetDrag(e, ids, items, { trackDragOut, endDragTrack });
                   }}
-                  onDragEnd={(e) => {
-                    endDragTrack();
-                    // 成功落到画布上就顺手关掉资产库，让用户看到新节点
-                    if (e.dataTransfer.dropEffect !== "none") setOpen(false);
-                  }}
+                  onDragEnd={endDragTrack}
                   onContextMenu={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
@@ -1283,11 +1367,10 @@ export function AssetLibrary() {
                        画布 / 快捷栏 / 资源管理器 / 第三方软件；浏览器预览退 HTML5） */
                     draggable
                     title={`${member.prompt || member.name}\n拖拽：落到画布 = 节点 · 资源管理器/第三方软件 = 拖出文件\n点击查看大图`}
+                    onPointerEnter={(e) => warmDragPreview(member, e.currentTarget, 1)}
+                    onPointerDown={(e) => { if (e.button === 0) warmDragPreview(member, e.currentTarget, 1); }}
                     onDragStart={(e) => startAssetDrag(e, [member.id], items, { trackDragOut, endDragTrack })}
-                    onDragEnd={(e) => {
-                      endDragTrack();
-                      if (e.dataTransfer.dropEffect !== "none") setOpen(false);
-                    }}
+                    onDragEnd={endDragTrack}
                     onClick={() => {
                       const memberIndex = filtered.findIndex((x) => x.id === member.id);
                       if (memberIndex >= 0) setPreviewIdx(memberIndex);
@@ -1361,6 +1444,7 @@ export function AssetLibrary() {
           onPrev={() => setPreviewIdx((i) => (i ?? 1) - 1)}
           onNext={() => setPreviewIdx((i) => (i ?? 0) + 1)}
           onClose={() => setPreviewIdx(null)}
+          onImageMenu={(x, y) => setCardMenu({ x, y, id: previewItem.id })}
           onDelete={async () => {
             await removeMany([previewItem.id]);
             setPreviewIdx(null);
@@ -1383,9 +1467,26 @@ function CardMenu({ item, x, y, onClose }: { item: AssetItem; x: number; y: numb
   const [confirmDel, setConfirmDel] = useState(false);
   /** 解除绑定是破坏性较弱但需防误触的操作 */
   const [confirmUnlink, setConfirmUnlink] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState({ x, y });
+  const filePath = isTauri ? localAssetPath(item.path) : null;
 
-  const left = Math.min(x, window.innerWidth - 250);
-  const top = Math.min(y, window.innerHeight - 320);
+  useLayoutEffect(() => {
+    const rect = menuRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    setPos({
+      x: Math.max(8, Math.min(x, window.innerWidth - rect.width - 8)),
+      y: Math.max(8, Math.min(y, window.innerHeight - rect.height - 8)),
+    });
+  }, [x, y]);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
   const centerPos = () =>
     screenToFlowPosition({ x: window.innerWidth / 2 - 140, y: window.innerHeight / 2 - 120 });
 
@@ -1443,11 +1544,22 @@ function CardMenu({ item, x, y, onClose }: { item: AssetItem; x: number; y: numb
           onClose();
         }}
       />
-      <div className="a-menu glass" style={{ left, top }}>
+      <div ref={menuRef} className="a-menu glass" style={{ left: pos.x, top: pos.y }}>
         {item.kind === "image" ? (
-          <button className="am-row" onClick={() => void toCanvasImage()}>
-            作为图片节点放入画布
-          </button>
+          <>
+            <button
+              className="am-row"
+              onClick={() => {
+                onClose();
+                void copyAssetImage(item);
+              }}
+            >
+              复制图片
+            </button>
+            <button className="am-row" onClick={() => void toCanvasImage()}>
+              作为图片节点放入画布
+            </button>
+          </>
         ) : null}
         <button
           className="am-row"
@@ -1455,6 +1567,16 @@ function CardMenu({ item, x, y, onClose }: { item: AssetItem; x: number; y: numb
           onClick={toCanvasPrompt}
         >
           作为提示词节点放入画布
+        </button>
+        <button
+          className="am-row"
+          disabled={!item.prompt?.trim()}
+          onClick={() => {
+            onClose();
+            void copyAssetText(item.prompt!, "提示词");
+          }}
+        >
+          复制提示词
         </button>
         {item.gen ? (
           <button
@@ -1540,6 +1662,17 @@ function CardMenu({ item, x, y, onClose }: { item: AssetItem; x: number; y: numb
           </>
         ) : null}
         <div className="am-sep" />
+        {filePath ? (
+          <button
+            className="am-row"
+            onClick={() => {
+              onClose();
+              void copyAssetText(filePath, "文件路径");
+            }}
+          >
+            复制文件路径
+          </button>
+        ) : null}
         {isTauri ? (
           <button
             className="am-row"
@@ -1586,6 +1719,7 @@ function AssetPreview({
   onPrev,
   onNext,
   onClose,
+  onImageMenu,
   onDelete,
 }: {
   item: AssetItem;
@@ -1594,6 +1728,7 @@ function AssetPreview({
   onPrev: () => void;
   onNext: () => void;
   onClose: () => void;
+  onImageMenu: (x: number, y: number) => void;
   onDelete: () => Promise<void>;
 }) {
   const rename = useAssets((s) => s.rename);
@@ -1634,7 +1769,15 @@ function AssetPreview({
     <div className="a-preview" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="ap-stage" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
         {item.kind === "image" ? (
-          <img src={url} alt={item.name} />
+          <img
+            src={url}
+            alt={item.name}
+            onContextMenu={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              onImageMenu(event.clientX, event.clientY);
+            }}
+          />
         ) : item.kind === "vector" ? (
           <img className="svg-bg" src={url} alt={item.name} />
         ) : item.kind === "video" ? (
@@ -1744,6 +1887,11 @@ function AssetPreview({
               抽尾帧
             </button>
           </>
+        ) : null}
+        {item.kind === "image" ? (
+          <button className="btn" onClick={() => void copyAssetImage(item)}>
+            <IcCopy size={16} /> 复制图片
+          </button>
         ) : null}
         <button className="btn" onClick={() => void saveAsAsset(item)}>
           <IcDownload size={16} /> 另存为…

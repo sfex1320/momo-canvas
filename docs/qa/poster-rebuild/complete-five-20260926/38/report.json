@@ -1,0 +1,58 @@
+{
+  "id": "38",
+  "name": "礼盒彩带与投影",
+  "scene": "一个奶油白闭合礼盒，酒红彩带绕过盒体并在盒盖形成蝴蝶结，旁边固定粉色玫瑰花饰。盒子和彩带花饰是一套包装整体。淡紫台面，向右下方投下一道清楚柔和投影。真实摄影。",
+  "copy": [
+    "心意成礼",
+    "花语珍藏",
+    "礼盒价 ¥229"
+  ],
+  "width": 1536,
+  "height": 2048,
+  "seed": 202609263602,
+  "vision": "k3（MiniMax-M3 独立对照）",
+  "generation": "本地 Qwen Image 2.1",
+  "completion": "本地 Qwen Image 2.1",
+  "segmentation": "SAM 2.1 CPU + GrabCut",
+  "layers": [
+    {
+      "id": "gift_box",
+      "name": "礼盒主体",
+      "role": "subject",
+      "zIndex": 3,
+      "file": "layer-0.png",
+      "completion": "complete-0.png",
+      "adopted": false
+    },
+    {
+      "id": "box_shadow",
+      "name": "礼盒投影",
+      "role": "decoration",
+      "zIndex": 2,
+      "effect": "shadow",
+      "productId": "gift_box",
+      "file": "layer-1.png",
+      "adopted": false
+    },
+    {
+      "id": "background",
+      "name": "淡紫背景",
+      "role": "background",
+      "zIndex": 0,
+      "file": "layer-2.png",
+      "adopted": false
+    }
+  ],
+  "textLayers": 0,
+  "psdReopened": true,
+  "visualPass": null,
+  "notes": [
+    "文字经过校对；原像素字与替代字体原生字分别交付",
+    "效果为估计，透明材质为候选，不代表自动质量达标"
+  ],
+  "audit": [
+    "礼盒、酒红彩带、玫瑰保留为整体，投影独立",
+    "补齐候选存在形体变化，默认保留原像素；原稿未生成文字"
+  ],
+  "visualStatus": "经人工校对和候选择优，供逐层审阅"
+}

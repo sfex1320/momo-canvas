@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+
+const require = createRequire(import.meta.url);
+const { build } = createRequire(require.resolve('vite/package.json'))('esbuild');
+const dir = await mkdtemp(join(tmpdir(), 'momo-scene-drop-'));
+try {
+  const out = await build({ stdin: { contents: 'export * from "./src/core/sceneComposite/drop";', resolveDir: resolve('.') }, bundle: true, platform: 'node', format: 'cjs', write: false });
+  const path = join(dir, 'drop.cjs'); await writeFile(path, out.outputFiles[0].contents);
+  const { planSceneNodeDrop, sceneRestoreChanges } = require(path);
+  const node = (id, src, x) => ({ id, type: 'image', data: { src, name: id }, position: { x, y: 0 } });
+  const nodes = [node('material-b', 'b.png', -400), node('photo', 'photo.png', 600), node('material-a', 'a.png', 900), { id: 'scene', type: 'sceneComposite', data: {}, position: { x: 0, y: 0 } }];
+  const noCycle = () => false;
+  const empty = { background: undefined, layers: [], regions: [], autoAnalyze: false, promptExtra: '' };
+  const first = planSceneNodeDrop(nodes, [], 'scene', ['photo'], 'auto', empty, noCycle);
+  assert.equal(first.background.src, 'photo.png'); assert.equal(first.layers.length, 0);
+  assert.deepEqual(first.connections.map(e => [e.source,e.target,e.sourceHandle,e.targetHandle]), [['photo','scene','out','in']]);
+  const second = planSceneNodeDrop(nodes, [{ id:'e1', source:'photo',target:'scene' }], 'scene', ['material-a','material-b'], 'auto', { ...empty, background:first.background }, noCycle);
+  assert.deepEqual(second.layers.map(l => l.source.src), ['a.png','b.png'], '按拖入顺序，不按画布横坐标');
+  const third = planSceneNodeDrop(nodes, [], 'scene', ['material-b'], 'layer', empty, noCycle);
+  assert.equal(third.background, undefined); assert.equal(third.layers[0].source.src, 'b.png');
+  const changed = planSceneNodeDrop(nodes, [], 'scene', ['material-a','material-b'], 'background', { ...empty, background:first.background, layers:second.layers }, noCycle);
+  assert.equal(changed.background.src, 'photo.png'); assert.deepEqual(changed.extraBackgrounds.map(s=>s.src), ['a.png','b.png']); assert.deepEqual(changed.layers.map(l=>l.source.src), [], '角色改变后只保留一张卡片');
+  const appended = planSceneNodeDrop(nodes, [], 'scene', ['photo'], 'background', {...empty,background:changed.background,extraBackgrounds:changed.extraBackgrounds},noCycle);
+  assert.deepEqual(appended.extraBackgrounds.map(s=>s.src), ['a.png','b.png']);
+  const duplicate = planSceneNodeDrop(nodes, [{ id:'e2',source:'material-b',target:'scene' }], 'scene', ['material-b'], 'layer', { ...empty, background:first.background }, noCycle);
+  assert.equal(duplicate.connections.length, 0); assert.equal(duplicate.layers.length, 1);
+  let checked = false;
+  const blocked = planSceneNodeDrop(nodes, [], 'scene', ['material-a'], 'auto', empty, (_edges, source, target, all) => { checked = source==='material-a' && target==='scene' && all===nodes; return true; });
+  assert.equal(checked,true); assert.equal(blocked.accepted.length,0); assert.deepEqual(blocked.rejected,['material-a']);
+  const invalid = planSceneNodeDrop([...nodes, { id:'text',type:'prompt',data:{text:'hello'},position:{x:0,y:0} }], [], 'scene', ['text'], 'auto', empty, noCycle);
+  assert.equal(invalid.accepted.length,0);
+  const moved = { ...nodes[0], position:{x:999,y:888}, parentId:undefined, extent:undefined, dragging:true };
+  const origin = new Map([['material-b',{position:{x:20,y:30},parentId:'group',extent:'parent'}]]);
+  const restored = sceneRestoreChanges([moved],origin,['material-b']);
+  assert.deepEqual(restored[0].item.position,{x:20,y:30}); assert.equal(restored[0].item.parentId,'group'); assert.equal(restored[0].item.extent,'parent'); assert.equal(restored[0].item.dragging,false);
+  console.log('智能合成拖入行为测试通过');
+} finally { await rm(dir,{recursive:true,force:true}); }

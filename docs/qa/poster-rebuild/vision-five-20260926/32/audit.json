@@ -1,0 +1,106 @@
+{
+  "id": "32",
+  "sourceSize": [
+    1536,
+    2048
+  ],
+  "selectedSourceFiles": [
+    "cpu-object-0.png"
+  ],
+  "humanCandidateReview": true,
+  "originalRgbExact": true,
+  "foregroundPairOverlapPixels": 0,
+  "layers": [
+    {
+      "file": "object-0.png",
+      "width": 1536,
+      "height": 2048,
+      "visible": 663612,
+      "fractionalAlpha": 28549,
+      "sha256": "b3e180879c02db9fbfff04a5ba49519fbe6a195bdf1fa0362f995cf3eaad0f61"
+    },
+    {
+      "file": "effect-0.png",
+      "width": 1536,
+      "height": 2048,
+      "visible": 225313,
+      "fractionalAlpha": 225312,
+      "sha256": "38019bbbd66bd97c7dcd257abee6bd079c346f679c8b87a61d503421315d7308"
+    },
+    {
+      "file": "effect-1.png",
+      "width": 1536,
+      "height": 2048,
+      "visible": 16889,
+      "fractionalAlpha": 16889,
+      "sha256": "f20bee04bdb361366f627cd450f69476a1921a35d0ec746b8df0307e6902c82e"
+    }
+  ],
+  "effects": {
+    "effects": [
+      {
+        "file": "effect-soft-0.png",
+        "visibleOnly": "effect-visible-0.png",
+        "type": "reflection",
+        "description": "瓶身正下方大理石台面上的镜像倒影，垂直镜像，由近及远亮度渐弱，至图像底端几乎消失",
+        "reconstruction": "原图/背景残差与遮挡区平滑外推",
+        "softPixelFraction": 0.071624755859375,
+        "alphaArea": 225313,
+        "note": "依赖Qwen背景正确性；差值估计不是精确物理分解，遮挡区为CPU推断，需目视审阅"
+      },
+      {
+        "file": "effect-soft-1.png",
+        "visibleOnly": "effect-visible-1.png",
+        "type": "shadow",
+        "description": "瓶底接触面周围的柔和接触阴影，深灰色，沿底边横向延展",
+        "reconstruction": "基于亮度衰减估计软灰影并扣除背景色差基线；不复制矩形台面像素",
+        "softPixelFraction": 0.005368868509928386,
+        "alphaArea": 16889,
+        "note": "依赖Qwen背景正确性；差值估计不是精确物理分解，遮挡区为CPU推断，需目视审阅"
+      }
+    ],
+    "effectGeometryAdjustments": [
+      {
+        "type": "reflection",
+        "before": [
+          0.255,
+          0.95,
+          0.755,
+          1.0
+        ],
+        "after": [
+          0.255,
+          0.8553515625,
+          0.755,
+          1.0
+        ],
+        "rule": "接触效果以实际产品蒙版底边校正视觉坐标，镜面倒影下缘延续到画布底部"
+      },
+      {
+        "type": "shadow",
+        "before": [
+          0.22,
+          0.94,
+          0.79,
+          0.985
+        ],
+        "after": [
+          0.22,
+          0.8453515625,
+          0.79,
+          0.8903515625
+        ],
+        "rule": "接触效果以实际产品蒙版底边校正视觉坐标，镜面倒影下缘延续到画布底部"
+      }
+    ],
+    "background": "masked-background/source.png",
+    "method": "已选择原像素主体＋Qwen整层背景替换候选＋光场差值/遮挡区CPU外推；局部硬合并版另存merged.png，存在边界色差，不作为这里的底图",
+    "textNotRetyped": true,
+    "movement": [
+      -138,
+      -72
+    ],
+    "qualityPassed": null
+  },
+  "review": "CPU精修保住瓶盖与瓶身。普通原像素层内部仍带原背景色；Qwen透明材质候选在深色和蓝色底上能透出背景，但玻璃内部细节发生变化。倒影属于单独候选，位置已按瓶底校正，仍需核对强度、底边与漂浮感。"
+}

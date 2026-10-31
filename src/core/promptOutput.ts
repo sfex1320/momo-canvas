@@ -1,6 +1,11 @@
 /** 提示词工具的输出约束；最终正文用显式边界，避免模型把分析混在正文前面。 */
 export const PROMPT_OUTPUT_RULE = `只返回可直接使用的最终正文，不要输出思考过程、分析、推理步骤、解释或 think 内容。将完整正文放在 <final_prompt> 与 </final_prompt> 之间；标签之外不输出任何内容。`;
 
+/** 仅记录格式诊断；不保存、回显被过滤的思考正文。 */
+export function hasThinkingOutput(raw: string): boolean {
+  return /<\s*\/?\s*(?:think|thinking|reason|reasoning|reflection|analysis|思考|分析)(?:\s|>|$)|```(?:think|thinking|reasoning|analysis|思考|分析)|<\|(?:channel|im_sep)\|>\s*analysis|^(?:#{1,6}\s*)?(?:\*\*)?(?:思考过程|分析过程|推理过程|Thinking|Reasoning|Analysis)(?:\*\*)?\s*[:：]?\s*$/im.test(raw);
+}
+
 /** 仅用于提示词加工结果，不改变正常对话的思考展示。未闭合思考块全部丢弃。 */
 export function cleanPromptOutput(raw: string): string {
   let text = raw.trim();
