@@ -4,6 +4,8 @@ import { createPortal } from "react-dom";
 import type { NodeProps } from "@xyflow/react";
 import type { SceneCompositeData } from "../../../core/types";
 import { useBoard } from "../../../core/stores/boardStore";
+import {useBoardInputVersion} from '../../../core/stores/boardSelectors';
+import {resolveSceneInputs,sceneSources} from '../../../core/sceneComposite/bindings';
 import { useSettings } from "../../../core/stores/settingsStore";
 import { normalizeScene, sceneSignature } from "../../../core/sceneComposite/state";
 import { analyzeScene, fuseSceneBackground, syncSceneInputs, stopScene } from "../../../core/sceneComposite/runtime";
@@ -13,20 +15,20 @@ import { IcImage } from "../../../ui/icons";
 import { Thumb } from "../../../ui/Thumb";
 import { NodeShell, PortIn, PortOut } from "../NodeShell";
 import { SceneEditor } from "../sceneComposite/SceneEditor";
-import { useResolvedScene, useScenePreview, sceneUiError } from "../sceneComposite/useScenePreview";
+import { useScenePreview, sceneUiError } from "../sceneComposite/useScenePreview";
 import { backgroundSourceKey, hasCurrentFusion, sceneBackgrounds } from "../../../core/sceneComposite/background";
 
 /** 编辑器依附节点；主图点击仍交给 React Flow 选中节点。 */
 export const SceneCompositeNode = memo(function SceneCompositeNode({ id, data, selected }: NodeProps) {
   const stored = useMemo(() => normalizeScene(data as Partial<SceneCompositeData>), [data]);
-  const d = useResolvedScene(id, stored);
-  const nodes = useBoard(s => s.nodes), edges = useBoard(s => s.edges);
+  const inputVersion = useBoardInputVersion(useBoard,id), edges = useBoard(s => s.edges);
+  const d = useMemo(()=>resolveSceneInputs(stored,sceneSources(useBoard.getState().nodes,edges,id),true),[id,stored,inputVersion,edges]);
   const defaults = useSettings(s => s.settings.models.defaults);
   const open=useUi(s=>s.sceneEditorNodeId===id);
   const setOpen=(value:boolean)=>useUi.setState({sceneEditorNodeId:value?id:null});
   const preview = useScenePreview(d);
   const sourceKey = JSON.stringify([backgroundSourceKey(d), d.autoPlace ? d.layers.map(l => [l.id, l.source.src, !!l.manual, !!l.hidden]) : [], d.modelId ?? defaults.chat, d.calibrationModelId, d.fusionModelId ?? defaults.image]);
-  useEffect(() => { syncSceneInputs(id); }, [id, nodes, edges]);
+  useEffect(() => { syncSceneInputs(id); }, [id, inputVersion, edges]);
   useEffect(() => {
     if (!d.autoAnalyze || !d.background?.src) return;
     const timer = window.setTimeout(() => { void analyzeScene(id).catch(error => {

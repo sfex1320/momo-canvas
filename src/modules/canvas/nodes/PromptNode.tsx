@@ -3,6 +3,7 @@ import type { NodeProps } from "@xyflow/react";
 import { NodeShell, PortOut } from "../NodeShell";
 import { IcText } from "../../../ui/icons";
 import { useBoard } from "../../../core/stores/boardStore";
+import {useBoardInputVersion} from '../../../core/stores/boardSelectors';
 import { collectImageRefsFor } from "../../../core/runner";
 import { Thumb } from "../../../ui/Thumb";
 import { PromptToolsBtn } from "../../../ui/PromptToolsBtn";
@@ -11,7 +12,7 @@ import type { PromptData } from "../../../core/types";
 
 /** 与本提示词共同接入同一个下游生成节点的上游图片（供 @ 引用；含组成员图） */
 function useSiblingImages(id: string) {
-  const nodes = useBoard((s) => s.nodes);
+  const inputVersion = useBoardInputVersion(useBoard,id,true);
   const edges = useBoard((s) => s.edges);
   return useMemo(() => {
     const targets = edges.filter((e) => e.source === id).map((e) => e.target);
@@ -26,7 +27,7 @@ function useSiblingImages(id: string) {
       }
     }
     return out;
-  }, [nodes, edges, id]);
+  }, [inputVersion, edges, id]);
 }
 
 export const PromptNode = memo(function PromptNode({ id, data, selected }: NodeProps) {

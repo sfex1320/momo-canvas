@@ -1,9 +1,9 @@
 import {PartTextControls} from './PartTextControls';
 import {visibleBox,placementFromVisible} from '../../../core/partsAssemble';
 import {openPartVector,partMember} from '../../../core/partsVector';
-import {useEffect, useState} from 'react';
+import {useEffect, useMemo, useState} from 'react';
 import type {QuickElementJob, QuickElementItem} from '../../../core/types';
-import {assembleParts, partsAssemblyCurrent, focusPartsAssembly, preparePartsAssembly, partsPreviewLayers} from '../../../core/partsAssembly';
+import {assembleParts, focusPartsAssembly, preparePartsAssembly, partsPreviewLayers} from '../../../core/partsAssembly';
 import {composePositionedLayers} from '../../../core/layering';
 import {layerOutputSize, layerRect} from '../../../core/layerGeometry';
 import {quickElementReady} from '../../../core/quickElementRules';
@@ -14,8 +14,8 @@ import {PosterPlanOverlay} from '../PosterPlanOverlay';
 import {AssemblyPreview} from './AssemblyPreview';
 
 const options = (pairs: [string,string][]) => pairs.map(([value,label]) => ({value,label,icon:<IcLayers size={14}/>}));
-export function AssembleStep({job,busy,onPatch,onAction,onRedraw,onError}: {
-  job: QuickElementJob; busy: boolean; onPatch: (patch: Partial<QuickElementJob>) => void;
+export function AssembleStep({job,current,busy,onPatch,onAction,onRedraw,onError}: {
+  job: QuickElementJob; current: boolean; busy: boolean; onPatch: (patch: Partial<QuickElementJob>) => void;
   onAction: (fn: () => Promise<QuickElementJob | void>) => void; onRedraw: (id: string) => void; onError: (message: string) => void;
 }) {
   const [prepared,setPrepared] = useState<QuickElementJob>(), [preview,setPreview] = useState(''), [selected,setSelected] = useState(''), [loading,setLoading] = useState(true);
@@ -29,8 +29,8 @@ export function AssembleStep({job,busy,onPatch,onAction,onRedraw,onError}: {
   },[job]);
   const c = job.assembly, size = layerOutputSize(job.sourceSize.width,job.sourceSize.height,c?.outputScale ?? 2);
   const limited = size.width < job.sourceSize.width * (c?.outputScale ?? 2) || size.height < job.sourceSize.height * (c?.outputScale ?? 2);
-  const items = prepared?.items.filter(i => i.selected && quickElementReady(prepared,i)) ?? [];
-  const skipped = job.items.filter(i => i.selected && !quickElementReady(job,i));
+  const items = useMemo(()=>prepared?.items.filter(i => i.selected && quickElementReady(prepared,i)) ?? [],[prepared]);
+  const skipped = useMemo(()=>job.items.filter(i => i.selected && !quickElementReady(job,i)),[job]);
   const patchItem = (id: string, patch: Partial<QuickElementItem>) => onPatch({items:(prepared?.items ?? job.items).map(i => i.id===id?{...i,...patch}:i)});
   const config = (patch: Partial<NonNullable<QuickElementJob['assembly']>>) => onPatch({assembly:{outputScale:2,background:'sampled',fingerprint:'',...c,...patch}});
   return <div className="qe-body qe-assemble">
@@ -54,7 +54,7 @@ export function AssembleStep({job,busy,onPatch,onAction,onRedraw,onError}: {
           <div className="qe-config"><label>贴合方式<PopSelect value={p.fit} disabled={busy} options={options([['contain','等比居中'],['stretch','拉伸贴合']])} onChange={v=>patchItem(item.id,{placement:{...p,fit:v as 'contain'|'stretch',manual:false}})}/></label>
           <p className={`qe-hint ${ratio<1?'qe-enlarged':''}`}>有效像素比 {ratio.toFixed(2)}{ratio<1?' · 会被放大':''}</p></div>
           <div className="qe-toolbar"><button className="btn sm" disabled={busy} onClick={()=>patchItem(item.id,{placement:undefined})}>重置位置</button><button className="btn sm" disabled={busy} onClick={()=>onRedraw(item.id)}>重绘本件</button>{p.manual&&<small>已手动微调</small>}</div>
-          <button className="btn sm" disabled={busy||!partsAssemblyCurrent(job)||!partMember(job,item.id)} onClick={()=>{try{openPartVector(job,item.id);}catch(e){onError(errMsg(e));}}}>矢量化</button>
+          <button className="btn sm" disabled={busy||!current||!partMember(job,item.id)} onClick={()=>{try{openPartVector(job,item.id);}catch(e){onError(errMsg(e));}}}>矢量化</button>
           {(selected===item.id||!selected&&item===items[0])&&<PartTextControls sheetMode job={job} item={job.items.find(i=>i.id===item.id)!} busy={busy} onPatch={onPatch} onAction={onAction} onRedraw={()=>onRedraw(item.id)}/>}
         </div>;
       })}</div>

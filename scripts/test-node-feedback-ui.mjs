@@ -21,7 +21,7 @@ const built=await build({stdin:{contents:`import './scripts/qa/node-feedback';im
 }}]});
 const js=built.outputFiles.find(f=>f.path.endsWith('.js')).contents,css=built.outputFiles.find(f=>f.path.endsWith('.css')).contents;
 const server=createServer((req,res)=>{res.setHeader('Cache-Control','no-store');if(req.url==='/app.js'){res.setHeader('Content-Type','text/javascript');res.end(js);}else if(req.url==='/app.css'){res.setHeader('Content-Type','text/css');res.end(css);}else {res.setHeader('Content-Type','text/html');res.end('<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/app.css"><body><div id="root"></div><script type="module" src="/app.js"></script></body></html>');}});
-await new Promise(r=>server.listen(0,'127.0.0.1',r));
+await new Promise(r=>server.listen(Number(process.env.MOMO_QA_PORT??1430),'127.0.0.1',r));
 const browser=await chromium.launch({headless:true}),page=await browser.newPage({viewport:{width:1280,height:900}}),errors=[],checks=[];
 page.on('pageerror',e=>errors.push(e.message));
 const check=(name,actual,expected)=>{assert.deepEqual(actual,expected,name);checks.push(name);};

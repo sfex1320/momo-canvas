@@ -7,42 +7,8 @@
  *  - 指令式降级（Banana/通用）：原图 + 红色高亮标注图，让模型「只改红色区域」
  */
 
-import { compactError } from "./errorText";
-
-function imageSourceHint(src: string) {
-  if (/^data:/i.test(src)) return "内嵌图片";
-  if (/^blob:/i.test(src)) return "本地临时图片";
-  try {
-    const url = new URL(src);
-    return url.hostname === "asset.localhost" || /^(asset|file):$/.test(url.protocol)
-      ? "本地资产" : url.host ? url.host.slice(0, 80) : "图片地址";
-  } catch { return "本地图片"; }
-}
-
-/** 上 canvas 前先取字节，避免资产协议或远程图片污染像素；不依赖图片 CORS 头。 */
-export async function loadImg(src: string): Promise<HTMLImageElement> {
-  let objectUrl: string | undefined;
-  try {
-    let input = src;
-    if (!/^(data|blob):/i.test(src)) {
-      // 延迟引入资产层，data/blob 与纯像素工具不额外初始化网络和 store。
-      const { fetchBytes } = await import("./services/assetFiles");
-      const { bytes, mime } = await fetchBytes(src);
-      input = objectUrl = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: mime }));
-    }
-    return await new Promise<HTMLImageElement>((res, rej) => {
-      const img = new Image();
-      img.onload = () => res(img);
-      img.onerror = () => rej(new Error("图片解码失败"));
-      img.src = input;
-    });
-  } catch (error) {
-    const detail = compactError(error instanceof Error ? error.message : String(error)).slice(0, 320);
-    throw new Error(`读取图片失败（${imageSourceHint(src)}）：${detail}`);
-  } finally {
-    if (objectUrl) URL.revokeObjectURL(objectUrl);
-  }
-}
+import {loadImage as loadImg} from './imagePixels';
+export {loadImg};
 
 function canvasOf(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const c = document.createElement("canvas");

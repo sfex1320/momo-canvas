@@ -1,17 +1,18 @@
 import {partMember,readPartVector} from '../../../core/partsVector';
-import {useEffect,useState} from 'react';
+import {useEffect,useMemo,useState} from 'react';
 import type {QuickElementJob} from '../../../core/types';
-import {partsAssemblyCurrent,partsExportData,exportParts,partsFilename} from '../../../core/partsAssembly';
+import {partsExportData,exportParts,partsFilename} from '../../../core/partsAssembly';
 import {productionPrefs} from '../../../core/productionTools';
 import {errMsg,isTauri} from '../../../core/utils';
 import {NumberInput} from '../../../ui/NumberInput';
 import {AssemblyPreview} from './AssemblyPreview';
 import {quickElementReady} from '../../../core/quickElementRules';
 
-export function ExportStep({job,busy,onAction,onError}: {job:QuickElementJob;busy:boolean;onAction:(fn:()=>Promise<void>)=>void;onError:(message:string)=>void}) {
+export function ExportStep({job,current,busy,onAction,onError}: {job:QuickElementJob;current:boolean;busy:boolean;onAction:(fn:()=>Promise<void>)=>void;onError:(message:string)=>void}) {
   const [dpi,setDpi]=useState(300),[preview,setPreview]=useState(''),[configured,setConfigured]=useState(false);
   const [includeBitmaps,setIncludeBitmaps]=useState(false),[includeBackground,setIncludeBackground]=useState(false);
-  const current=partsAssemblyCurrent(job),reason='请先在 设计工具→生产 配置 Python 与 ICC';
+  const chosen=useMemo(()=>job.items.filter(i=>i.selected&&quickElementReady(job,i)),[job]);
+  const reason='请先在 设计工具→生产 配置 Python 与 ICC';
   useEffect(()=>{let cancel=false;if(!current){setPreview('');return;}
     void partsExportData(job).then(data=>{if(!cancel)setPreview(data.composite);}).catch(e=>{if(!cancel)onError(errMsg(e));});
     void productionPrefs().then(p=>{if(!cancel)setConfigured(!!p.pythonPath&&!!p.iccPath);}).catch(()=>{});
@@ -31,7 +32,7 @@ export function ExportStep({job,busy,onAction,onError}: {job:QuickElementJob;bus
       <small>Photoshop 可直接编辑图层；其他软件只显示合成图</small>
     </div>
     <div className="qe-export-card"><b>原位矢量总稿</b>
-      {job.items.filter(i=>i.selected&&quickElementReady(job,i)).map(i=><p className="qe-hint" key={i.id}>{i.name} · {readPartVector(partMember(job,i.id))?'已矢量化':'未矢量化'}</p>)}
+      {chosen.map(i=><p className="qe-hint" key={i.id}>{i.name} · {readPartVector(partMember(job,i.id))?'已矢量化':'未矢量化'}</p>)}
       <label><input type="checkbox" checked={includeBitmaps} onChange={e=>setIncludeBitmaps(e.target.checked)}/>包含未矢量化部件</label>
       <label><input type="checkbox" checked={includeBackground} onChange={e=>setIncludeBackground(e.target.checked)}/>包含底色层</label>
       <div className="qe-toolbar"><button className="btn" aria-label="导出原位矢量总稿 SVG" onClick={()=>onAction(async()=>{await exportParts(job,'svg',dpi,{includeBitmaps,includeBackground});})}>导出 SVG</button>

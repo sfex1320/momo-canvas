@@ -19,7 +19,7 @@ const bundle=await build({entryPoints:['scripts/qa/poster-p9e.tsx'],bundle:true,
 }}]});
 let css='';for(const f of ['src/styles/theme.css','src/styles/base.css','src/modules/canvas/canvas.css','src/modules/canvas/posterRebuild.css','src/modules/canvas/quickElements.css','src/ui/errorNotice.css']){let file=f;if(process.env.P9E_CSS_SOURCE){const old=join(process.env.P9E_CSS_SOURCE,f);try{await access(old);file=old;}catch{}}css+=await readFile(file,'utf8');}
 const server=http.createServer((req,res)=>{res.setHeader('Content-Type',req.url==='/app.js'?'text/javascript':req.url==='/style.css'?'text/css':'text/html');res.end(req.url==='/app.js'?bundle.outputFiles[0].contents:req.url==='/style.css'?css:'<!doctype html><html data-theme="light"><meta charset="utf-8"><link rel="stylesheet" href="/style.css"><div id="root"></div><script type="module" src="/app.js"></script></html>');});
-await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin=`http://127.0.0.1:${server.address().port}`;
+await new Promise(r=>server.listen(Number(process.env.MOMO_QA_PORT??1430),'127.0.0.1',r));const origin=`http://127.0.0.1:${server.address().port}`;
 const browser=await chromium.launch({headless:true}),page=await browser.newPage({viewport:{width:1280,height:900}}),checks=[],errors=[],requests=[],shots=[];
 page.setDefaultTimeout(6000);page.on('pageerror',e=>errors.push(e.message));
 await page.route('**/*',r=>{if(r.request().url().startsWith(origin)||/^(data:|blob:)/.test(r.request().url()))return r.continue();requests.push(r.request().url());return r.abort();});

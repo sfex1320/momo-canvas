@@ -1,4 +1,5 @@
 import { useBoard } from "../../core/stores/boardStore";
+import {useBoardInputVersion} from '../../core/stores/boardSelectors';
 import { useAssets } from "../../core/stores/assetStore";
 import { useDesign } from "../../core/stores/designStore";
 import { collectImageRefsFor, imagePromptInput } from "../../core/runner";
@@ -14,9 +15,10 @@ import { ImageResultNotice } from "../../ui/ImageResultNotice";
 
 /** 画布连线即参考来源：建议只在用户点选后转成真实素材节点与连线。 */
 export function CanvasInputReview({nodeId}:{nodeId:string}){
-  const nodes=useBoard(s=>s.nodes),boardId=useBoard(s=>s.activeId),assets=useAssets(s=>s.items),brands=useDesign(s=>s.brands);
+  useBoardInputVersion(useBoard,nodeId);
+  const boardId=useBoard(s=>s.activeId),assets=useAssets(s=>s.items),brands=useDesign(s=>s.brands);
   useBoard(s=>s.edges);
-  const node=nodes.find(n=>n.id===nodeId),d=node?.data as ImageGenData|undefined;
+  const node=useBoard.getState().nodes.find(n=>n.id===nodeId),d=node?.data as ImageGenData|undefined;
   const dims=useImageDims(d?.results?.[d.picked??0]);
   if(!node||!d)return null;
   const refs=collectImageRefsFor(nodeId),prompt=imagePromptInput(nodeId),brand=brands[boardId];
@@ -33,7 +35,7 @@ export function CanvasInputReview({nodeId}:{nodeId:string}){
     {d.negative&&<small className="input-review-negative">负向提示词：{d.negative}</small>}</section>
     <section className="input-review-section"><div className="input-review-heading">参考图 <span>{refs.length} 张 · 按发送顺序</span></div>{refs.length>0?<div className="input-review-refs">{refs.map((r,i)=><figure key={`${i}:${r.src}`}><Thumb src={r.src} className="input-review-thumb" alt={r.label}/><figcaption title={r.label}>图{i+1} · {r.label}</figcaption></figure>)}</div>:<small>未添加参考图</small>}</section>
     {candidates.length>0&&<section className="input-review-section"><div className="input-review-heading">建议参考<span>点击添加到画布并连接</span></div><div className="input-review-suggestions">{candidates.map(a=><button key={a.id} className="input-review-suggestion" title={a.name} onClick={()=>{try{
-      const state=useBoard.getState();const parent=node.parentId?state.nodes.find(n=>n.id===node.parentId):undefined;
+      const state=useBoard.getState(),node=state.nodes.find(n=>n.id===nodeId);if(!node)return;const parent=node.parentId?state.nodes.find(n=>n.id===node.parentId):undefined;
       const id=state.addNode("image",{x:node.position.x+(parent?.position.x??0)-400,y:node.position.y+(parent?.position.y??0)+refs.length*100},{src:assetUrl(a.path),name:a.name,status:"done"});
       state.onConnect({source:id,target:nodeId,sourceHandle:"out",targetHandle:"in"});
       useBoard.getState().onNodesChange(useBoard.getState().nodes.map(n=>({type:"select" as const,id:n.id,selected:n.id===nodeId})));

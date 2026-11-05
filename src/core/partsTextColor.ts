@@ -1,4 +1,9 @@
 type RGB = [number,number,number];
+/** 与黑白衬底 OCR、去字合回共用，Worker 只调用纯像素部分。 */
+export const partTextHasTransparency=(data:Uint8ClampedArray)=>data.some((v,i)=>i%4===3&&v<255);
+export function compositePartTextPixels(original:Uint8ClampedArray,repaired:Uint8ClampedArray,mask:Uint8ClampedArray) {
+  const data=original.slice();for(let k=0;k<data.length;k+=4)if(mask[k])data.set(repaired.subarray(k,k+4),k);return data;
+}
 type Region = {polygon?: Array<[number,number]>; box: [number,number,number,number]};
 // 最大通道差：18容纳±6噪声的邻域差12，保留余量而排除明显抗锯齿混色。
 const OPAQUE=200,CORE_DELTA=18,QUANTUM=16,MERGE_DELTA=24,BACKGROUND_DELTA=36;

@@ -4,7 +4,7 @@
  * 2. 剪刀：在未被节点遮挡的连线上悬停片刻，浮出圆形剪刀钮，点击剪断这条连线（可 Ctrl+Z 撤销）；
  * 3. 脉冲：节点被选中时，与它相连的连线出现流光脉冲，方向 = 上游 → 下游。
  */
-import { memo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { BaseEdge, EdgeLabelRenderer, getBezierPath, Position, useStore, useStoreApi, type EdgeProps } from "@xyflow/react";
 import { useBoard } from "../../core/stores/boardStore";
 import { IcScissors } from "../../ui/icons";
@@ -44,8 +44,8 @@ export const FlowEdge = memo(function FlowEdge({
   const [showCuts, setShowCuts] = useState(false);
   // 脉冲开关：任一相连节点被选中即亮（布尔选择器，不变不触发重渲染）
   const pulsing = useBoard((s) => s.nodes.some((n) => n.selected && (n.id === source || n.id === target)));
-  // 订阅 React Flow 节点变化；中间节点拖动或重新测量时也要移动剪刀。
-  const nodes = useStore((s) => s.nodes);
+  // 拖动期间停订整组节点并隐藏剪刀；松手后按最新占位重算，路径仍随端点实时更新。
+  const nodes = useStore((s) => s.nodes.some((node) => node.dragging) ? null : s.nodes);
   const store = useStoreApi();
 
   const [sx, sy] = into(sourceX, sourceY, sourcePosition);
@@ -58,22 +58,25 @@ export const FlowEdge = memo(function FlowEdge({
     targetY: ty,
     targetPosition,
   });
-  const lookup = store.getState().nodeLookup;
-  let cached = obstacleCache.get(nodes);
-  if (!cached || cached.lookup !== lookup) {
-    const obstacles = nodes.flatMap((node) => {
-      if (node.hidden || node.style?.display === "none") return [];
-      const internal = lookup.get(node.id);
-      if (!internal) return [];
-      const width = internal.measured.width ?? internal.width;
-      const height = internal.measured.height ?? internal.height;
-      if (!width || !height) return [];
-      return [{ ...internal.internals.positionAbsolute, width, height }];
-    });
-    cached = { lookup, obstacles };
-    obstacleCache.set(nodes, cached);
-  }
-  const cutPositions = findVisibleEdgeCutPositions(path, { x: labelX, y: labelY }, cached.obstacles);
+  const cutPositions = useMemo(() => {
+    if (!nodes) return [];
+    const lookup = store.getState().nodeLookup;
+    let cached = obstacleCache.get(nodes);
+    if (!cached || cached.lookup !== lookup) {
+      const obstacles = nodes.flatMap((node) => {
+        if (node.hidden || node.style?.display === "none") return [];
+        const internal = lookup.get(node.id);
+        if (!internal) return [];
+        const width = internal.measured.width ?? internal.width;
+        const height = internal.measured.height ?? internal.height;
+        if (!width || !height) return [];
+        return [{ ...internal.internals.positionAbsolute, width, height }];
+      });
+      cached = { lookup, obstacles };
+      obstacleCache.set(nodes, cached);
+    }
+    return findVisibleEdgeCutPositions(path, { x: labelX, y: labelY }, cached.obstacles);
+  }, [nodes, store, path, labelX, labelY]);
 
   const cut = () => {
     useBoard.getState().onEdgesChange([{ type: "remove", id }]);

@@ -28,7 +28,7 @@ Object.assign(q,{
 globalThis.window={confirm:()=>true};
 const dir=await mkdtemp(join(tmpdir(),'momo-scene-runner-'));
 try {
-  const realFiles=new Set(['runner.ts','imageAutoSize.ts','retry.ts','runControl.ts','runnerPolicy.ts','errorText.ts','state.ts','bindings.ts','prompt.ts','runtime.ts','analysis.ts','jobs.ts','background.ts','fusion.ts','modelImages.ts','surface.ts','geometry.ts','continuity.ts','fingerprint.ts','disconnect.ts']);
+  const realFiles=new Set(['runner.ts','imageAutoSize.ts','retry.ts','runControl.ts','runnerPolicy.ts','errorText.ts','state.ts','bindings.ts','prompt.ts','runtime.ts','analysis.ts','jobs.ts','background.ts','fusion.ts','modelImages.ts','surface.ts','geometry.ts','continuity.ts','fingerprint.ts','imageKey.ts','disconnect.ts']);
   const entry=join(dir,'entry.ts');
   await writeFile(entry,`export * from ${JSON.stringify(resolve('src/core/runner.ts'))}; export * from ${JSON.stringify(resolve('src/core/sceneComposite/state.ts'))}; export * from ${JSON.stringify(resolve('src/core/sceneComposite/prompt.ts'))};`);
   const built=await build({entryPoints:[entry],bundle:true,platform:'node',format:'cjs',write:false,plugins:[{name:'隔离外部依赖',setup(b){

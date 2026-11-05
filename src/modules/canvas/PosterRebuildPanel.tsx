@@ -90,11 +90,11 @@ export function PosterRebuildPanel({nodeId,onClose,onBack,fixture}:{nodeId:strin
  const maskRef=useRef<HTMLCanvasElement>(null),drawing=useRef(false),mounted=useRef(true),actionRunning=useRef(false);
  const [history,setHistory]=useState<PosterJob[]>([]),dialog=useRef<HTMLDivElement>(null);
  useEffect(()=>{const el=dialog.current;if(!el)return;el.querySelector<HTMLElement>('button')?.focus();const key=(e:KeyboardEvent)=>{if(e.defaultPrevented||precision)return;if(e.key==='Escape'&&document.querySelector('.pop-layer'))return;if(e.key==='Escape'){e.preventDefault();onClose();}if(e.key==='Tab'){const list=Array.from(el.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled):not([hidden]), textarea:not(:disabled), [tabindex="0"], summary')).filter(item=>item.getClientRects().length>0);if(!list.length)return;const first=list[0],last=list[list.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}};el.addEventListener('keydown',key);return()=>el.removeEventListener('keydown',key);},[job?.id,onClose,precision]);
- const nodes=useBoard(s=>s.nodes),auxiliary=useRef<AbortController|null>(null);
- const sourceNode=nodes.find(node=>node.id===nodeId),sourceImage=nodeMainImage(sourceNode);
- const partsDraft=(sourceNode?.data as {quickElementJob?:QuickElementJob}|undefined)?.quickElementJob;
- const existingDraft=((sourceNode?.data as Record<string,unknown>|undefined)?.posterJob??(sourceNode?.data as Record<string,unknown>|undefined)?.posterDraft) as PosterJob|undefined;
- useEffect(()=>{if(fixture||!job)return;const latest=latestPoster(job);if(latest.revision!==job.revision)setJob(latest);if(posterBusy(job.id))setBusy(true);else if(!auxiliary.current&&!actionRunning.current)setBusy(false);},[nodes,job?.id]);
+ const sourceData=useBoard(s=>s.nodes.find(node=>node.id===nodeId)?.data),auxiliary=useRef<AbortController|null>(null);
+ const sourceImage=useBoard(s=>nodeMainImage(s.nodes.find(node=>node.id===nodeId)));
+ const partsDraft=(sourceData as {quickElementJob?:QuickElementJob}|undefined)?.quickElementJob;
+ const existingDraft=(sourceData?.posterJob??sourceData?.posterDraft) as PosterJob|undefined;
+ useEffect(()=>{if(fixture||!job)return;const latest=latestPoster(job);if(latest.revision!==job.revision)setJob(latest);if(posterBusy(job.id))setBusy(true);else if(!auxiliary.current&&!actionRunning.current)setBusy(false);},[sourceData,job?.id]);
  useEffect(()=>{if(fixture)return;mounted.current=true;let live=true;
   void checkPosterEnvironment().then(value=>{if(live){setEnvironment(value);setFonts(value.fontList);}});
   return()=>{live=false;};

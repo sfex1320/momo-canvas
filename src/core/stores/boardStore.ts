@@ -8,6 +8,7 @@ import {agentOutputGroupScope} from '../canvasTask/outputGroupScope';
 import {agentFingerprint} from '../agentRuntime/fingerprint';
 import { normalizeScene } from '../sceneComposite/state';
 import { recoverPosterJob } from '../poster/state';
+import { compactQuickElementJob } from '../quickElementRules';
 import { expandProductMoves } from '../poster/products';
 import { create } from "zustand";
 import {
@@ -393,6 +394,7 @@ function sanitizeNodes(nodes: AppNode[], markInterrupted = true): { nodes: AppNo
     if (REMOVED_KINDS.has(n.type as string)) continue;
     let type = n.type;
     let d = { ...(n.data as Record<string, unknown>) };
+    if(d.quickElementJob)d.quickElementJob=compactQuickElementJob(d.quickElementJob as import('../types').QuickElementJob);
     if (type === 'sceneComposite') {
       d = { ...d, ...normalizeScene(d) };
       if (markInterrupted && d.analysisStatus === 'running') { d.analysisStatus = 'idle'; d.analysisAttempt = undefined; }
@@ -636,14 +638,25 @@ async function saveBoardSnapshot(strict: boolean): Promise<void> {
   const cur = boards[activeId];
   const next: PersistShape = { order, activeId, archived,
     boards: { ...boards, [activeId]: { ...cur, meta: { ...cur.meta, updatedAt: Date.now() }, nodes, edges } } };
-  const frozen = structuredClone(next);
+  let previous: Promise<void>;
+  let mySeq = 0;
+  const frozen = externalizeBoards(next, async () => {
+    // 状态订阅者可能同步重入 flush；等发布结束后读取本次固定前驱。
+    await Promise.resolve();
+    await previous;
+    if (!strict && mySeq !== saveSeq) throw Error("画布保存已有更新快照");
+    if (protectMode) throw Error("画布处于保护模式，保存已停止");
+  });
+  // 被新序号跳过的后台保存也可能外置失败；先接住拒绝，真正写盘仍在下方队列等待。
+  void frozen.catch(() => {});
   useBoard.setState({ boards: next.boards });
-  const mySeq = ++saveSeq;
-  const pending = boardSaveChain.catch(() => {}).then(async () => {
+  mySeq = ++saveSeq;
+  previous = boardSaveChain.catch(() => {});
+  const pending = previous.then(async () => {
     // 普通后台快照可让位给新请求；严格flush必须真实写入自己的调用时快照。
     if (!strict && mySeq !== saveSeq) return;
     if (protectMode) throw Error("画布处于保护模式，保存已停止");
-    const out = await externalizeBoards(frozen);
+    const out = await frozen;
     if (!strict && mySeq !== saveSeq) return;
     if (protectMode) throw Error("画布处于保护模式，保存已停止");
     await saveJSON("boards.json", "v1", out, { throwOnError: true });
@@ -1581,6 +1594,9 @@ export const useBoard = create<BoardState>((set, get) => {
     },
 
     insertFragment: (nodes, edges, options) => {
+      // 模板 / .momoflow 不经过载入清洗，只迁移拆件指纹，保留其他运行态。
+      nodes=nodes.map(n=>{const job=(n.data as import('../types').ImageData).quickElementJob;
+        const compact=job?compactQuickElementJob(job):job;return compact!==job?{...n,data:{...n.data,quickElementJob:compact}}:n;});
       if(options?.background && options.expectedBoardId!==get().activeId){
         const s=get(),board=s.boards[options.expectedBoardId];
         if(!s.loaded||!board||s.archived[options.expectedBoardId])throw Error('原画布不存在或已归档');

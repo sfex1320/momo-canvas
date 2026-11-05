@@ -4,6 +4,7 @@ import {agentInputPolicySignature} from '../../core/agentRuntime/inputRebindPoli
 import { useEffect, useRef, useState } from "react";
 import type { AgentRuntimeRun, AgentRuntimeTask } from "../../core/types";
 import { useBoard } from "../../core/stores/boardStore";
+import {useBoardContentNodes} from '../../core/stores/boardSelectors';
 import { useAssets } from "../../core/stores/assetStore";
 import { useComfy } from "../../core/stores/comfyStore";
 import { useSettings } from "../../core/stores/settingsStore";
@@ -22,7 +23,7 @@ type ReplacementImpact = Awaited<ReturnType<typeof previewAgentCanvasInputConnec
 type ConsumerImpact = Awaited<ReturnType<typeof previewAgentConsumerAssetReplacement>>;
 type ConsumerInspection = Awaited<ReturnType<typeof inspectAgentConsumerInputRebind>>;
 export function AgentInputControls({ run, task, busy, act }: { run: AgentRuntimeRun; task: AgentRuntimeTask; busy: boolean; act: (fn: () => Promise<unknown>) => void }) {
-  const nodes = useBoard(s => s.nodes), edges = useBoard(s => s.edges), activeId = useBoard(s => s.activeId), assets = useAssets(s => s.items);
+  const nodes = useBoardContentNodes(useBoard), edges = useBoard(s => s.edges), activeId = useBoard(s => s.activeId), assets = useAssets(s => s.items);
   const runs = useAgentRuns(s => s.runs);
   const [open, setOpen] = useState(false), [oldId, setOldId] = useState(""), [newId, setNewId] = useState(""), [reason, setReason] = useState(""), [state, setState] = useState<Inspection>();
   const [impact, setImpact] = useState<ReplacementImpact | null>(null), [impactError, setImpactError] = useState(""), [previewBusy, setPreviewBusy] = useState(false), [applying, setApplying] = useState(false);

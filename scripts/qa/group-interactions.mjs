@@ -2,10 +2,10 @@ import {createRequire} from 'node:module';
 import {mkdir,writeFile} from 'node:fs/promises';
 import path from 'node:path';
 const require=createRequire(import.meta.url),{chromium}=require('C:/Users/96311/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
-const out=path.resolve('work/agent-runs/20261031-group-interactions/qa',process.argv[2]||'baseline');await mkdir(out,{recursive:true});
+const out=path.resolve(process.env.MOMO_QA_EVIDENCE??'work/agent-runs/20261031-group-interactions/qa',process.argv[2]||'baseline');await mkdir(out,{recursive:true});
 const browser=await chromium.launch({headless:true}),page=await browser.newPage({viewport:{width:1700,height:1150}});const errors=[],checks=[];page.on('pageerror',e=>errors.push(e.message));
 try{
- await page.goto('http://[::1]:14431/scripts/qa/group-interactions.html'+(process.env.MOMO_QA_REAL_FIXTURES==='1'?'?real=1':''),{waitUntil:'domcontentloaded',timeout:45000});await page.waitForFunction(()=>window.__groupQA,undefined,{timeout:45000});
+ await page.goto(`http://[::1]:${process.env.MOMO_QA_PORT??1430}/scripts/qa/group-interactions.html`+(process.env.MOMO_QA_REAL_FIXTURES==='1'?'?real=1':''),{waitUntil:'domcontentloaded',timeout:45000});await page.waitForFunction(()=>window.__groupQA,undefined,{timeout:45000});
  const baseline=await page.evaluate(()=>window.__groupQA.baseline());await page.waitForTimeout(700);
  const visual=await page.locator('.react-flow__node-group').evaluate(el=>({background:getComputedStyle(el).backgroundColor,padding:getComputedStyle(el).padding,fitButton:!!el.querySelector('[aria-label="适应内容"]'),templateText:el.textContent.includes('存为模板')}));
  await page.screenshot({path:path.join(out,'group.png')});const result={baseline,visual,errors};await writeFile(path.join(out,'result.json'),JSON.stringify(result,null,2));console.log(JSON.stringify(result,null,2));

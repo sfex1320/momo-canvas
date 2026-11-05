@@ -12,12 +12,33 @@ import { isTauri } from "./utils";
 const BIG = 200_000;
 const REF_PREFIX = "momoblob:";
 
-/** 字符串 → 已算好的 hash（同一引用重复保存时免二次哈希/写盘） */
-const hashCache = new Map<string, string>();
-/** hash → 原文（载入回填后缓存，保存时也用于判断“已写过”） */
-const contentCache = new Map<string, string>();
+/** 两份索引共用字符预算；保守按各自持有的原文长度计费（同文双索引计两份）。 */
+const BLOB_CACHE_CHAR_BUDGET = 256 * 1024 * 1024;
+type CacheEntry = { map: Map<string, CacheEntry>; key: string; value: string; chars: number };
+const hashCache = new Map<string, CacheEntry>();
+const contentCache = new Map<string, CacheEntry>();
+const cacheLRU = new Set<CacheEntry>();
+let cacheChars = 0;
+function cached(map: Map<string, CacheEntry>, key: string): string | undefined {
+  const entry = map.get(key);
+  if (!entry) return undefined;
+  cacheLRU.delete(entry); cacheLRU.add(entry);
+  return entry.value;
+}
+function cache(map: Map<string, CacheEntry>, key: string, value: string, chars: number): void {
+  const old = map.get(key);
+  if (old) { cacheLRU.delete(old); cacheChars -= old.chars; map.delete(key); }
+  if (chars > BLOB_CACHE_CHAR_BUDGET) return;
+  const entry = { map, key, value, chars };
+  map.set(key, entry); cacheLRU.add(entry); cacheChars += chars;
+  while (cacheChars > BLOB_CACHE_CHAR_BUDGET) {
+    const first = cacheLRU.values().next().value!;
+    cacheLRU.delete(first); first.map.delete(first.key); cacheChars -= first.chars;
+  }
+}
 /** 本会话已确认写到磁盘的 hash */
 const written = new Set<string>();
+const writing = new Map<string, Promise<void>>();
 
 let dirCache: string | null = null;
 async function blobsDir(): Promise<string> {
@@ -37,22 +58,29 @@ async function sha256Hex(s: string): Promise<string> {
 
 async function ensureWritten(hash: string, content: string): Promise<void> {
   if (written.has(hash)) return;
-  const { writeTextFile, exists } = await import("@tauri-apps/plugin-fs");
-  const { join } = await import("@tauri-apps/api/path");
-  const path = await join(await blobsDir(), `${hash}.txt`);
-  if (!(await exists(path))) await writeTextFile(path, content);
-  written.add(hash);
-  contentCache.set(hash, content);
+  let pending = writing.get(hash);
+  if (!pending) {
+    pending = (async () => {
+      const { writeTextFile, exists } = await import("@tauri-apps/plugin-fs");
+      const { join } = await import("@tauri-apps/api/path");
+      const path = await join(await blobsDir(), `${hash}.txt`);
+      if (!(await exists(path))) await writeTextFile(path, content);
+      written.add(hash);
+      cache(contentCache, hash, content, content.length);
+    })();
+    writing.set(hash, pending);
+  }
+  try { await pending; } finally { if (writing.get(hash) === pending) writing.delete(hash); }
 }
 
 async function readBlob(hash: string): Promise<string | undefined> {
-  const hit = contentCache.get(hash);
+  const hit = cached(contentCache, hash);
   if (hit !== undefined) return hit;
   try {
     const { readTextFile } = await import("@tauri-apps/plugin-fs");
     const { join } = await import("@tauri-apps/api/path");
     const content = await readTextFile(await join(await blobsDir(), `${hash}.txt`));
-    contentCache.set(hash, content);
+    cache(contentCache, hash, content, content.length);
     written.add(hash);
     return content;
   } catch {
@@ -76,19 +104,66 @@ async function walk(v: unknown, fn: (s: string) => Promise<unknown>): Promise<un
   return v;
 }
 
-/** 保存前调用：大 data: 字符串 → momoblob 引用（内容落盘）。非 Tauri 环境原样返回 */
-export async function externalizeBoards<T>(shape: T): Promise<T> {
-  if (!isTauri) return shape;
-  return (await walk(shape, async (s) => {
-    if (s.length < BIG || !s.startsWith("data:")) return s;
-    let hash = hashCache.get(s);
-    if (!hash) {
-      hash = await sha256Hex(s);
-      hashCache.set(s, hash);
+type BlobSnapshot = { value: unknown; pending: { content: string; put: (ref: string) => void }[]; children: BlobSnapshot[]; done?: Promise<unknown>; publish?: () => void };
+const boardSnapshots = new WeakMap<object, BlobSnapshot>();
+
+/** 当刻同步复制容器；未知大字符串留占位，异步阶段只读待办，不再读源状态。 */
+function capture(v: unknown, root = false, captured = new WeakMap<object, BlobSnapshot>()): BlobSnapshot {
+  const snapshot: BlobSnapshot = { value: undefined, pending: [], children: [] };
+  const copy = (value: unknown, put: (v: unknown) => void, top = false, boards = false): void => {
+    if (typeof value === "string") {
+      if (!isTauri || value.length < BIG || !value.startsWith("data:")) { put(value); return; }
+      const hash = cached(hashCache, value);
+      if (hash && written.has(hash)) { put(REF_PREFIX + hash); return; }
+      put(undefined);
+      snapshot.pending.push({ content: value, put });
+      return;
     }
-    await ensureWritten(hash, s);
-    return REF_PREFIX + hash;
-  })) as T;
+    if (Array.isArray(value)) {
+      const out = new Array(value.length); put(out);
+      for (let i = 0; i < value.length; i++) copy(value[i], v => { out[i] = v; });
+    } else if (value && typeof value === "object") {
+      const out: Record<string, unknown> = {}; put(out);
+      for (const [key, val] of Object.entries(value)) {
+        if (boards && val && typeof val === "object") {
+          let child = boardSnapshots.get(val) ?? captured.get(val);
+          if (!child) {
+            const ready = capture(val, false, captured); child = ready; captured.set(val, ready);
+            // 跨保存只复用成功结果，避免旧失败 Promise 连带拒绝已排队的 strict 快照。
+            ready.publish = () => { boardSnapshots.set(val, ready); };
+          }
+          out[key] = child.value; snapshot.children.push(child);
+        } else copy(val, v => { out[key] = v; }, false, top && (key === "boards" || key === "archived"));
+      }
+    } else put(value);
+  };
+  copy(v, value => { snapshot.value = value; }, root);
+  return snapshot;
+}
+
+function finish(snapshot: BlobSnapshot): Promise<unknown> {
+  return snapshot.done ??= (async () => {
+    // 先让调用方完成状态发布与序号更新，再开始编码/hash/写盘。
+    await Promise.resolve();
+    try {
+      for (const child of snapshot.children) await finish(child);
+      for (const item of snapshot.pending) {
+        let hash = cached(hashCache, item.content);
+        if (!hash) { hash = await sha256Hex(item.content); cache(hashCache, item.content, hash, item.content.length); }
+        await ensureWritten(hash, item.content);
+        item.put(REF_PREFIX + hash);
+      }
+      snapshot.publish?.();
+      return snapshot.value;
+    } finally { snapshot.pending = []; snapshot.children = []; snapshot.publish = undefined; }
+  })();
+}
+
+/** 保存前同步隔离、异步落盘；同引用的不可变画布直接复用外置树。浏览器仅复制容器。 */
+export async function externalizeBoards<T>(shape: T, ready?: () => Promise<void>): Promise<T> {
+  const snapshot = capture(shape, true);
+  await ready?.();
+  return await finish(snapshot) as T;
 }
 
 /** 载入后调用：momoblob 引用 → 原文（文件缺失回填 undefined） */
@@ -97,7 +172,7 @@ export async function hydrateBoards<T>(shape: T): Promise<T> {
   return (await walk(shape, async (s) => {
     if (!s.startsWith(REF_PREFIX)) return s;
     const content = await readBlob(s.slice(REF_PREFIX.length));
-    if (content !== undefined) hashCache.set(content, s.slice(REF_PREFIX.length));
+    if (content !== undefined) cache(hashCache, content, s.slice(REF_PREFIX.length), content.length);
     return content;
   })) as T;
 }
@@ -110,10 +185,10 @@ export async function hydrateBoards<T>(shape: T): Promise<T> {
 export async function externalizeToMap<T>(shape: T, assets: Map<string, string>): Promise<T> {
   return (await walk(shape, async (s) => {
     if (s.length < BIG || !s.startsWith("data:")) return s;
-    let hash = hashCache.get(s);
+    let hash = cached(hashCache, s);
     if (!hash) {
       hash = await sha256Hex(s);
-      hashCache.set(s, hash);
+      cache(hashCache, s, hash, s.length);
     }
     assets.set(hash, s);
     return REF_PREFIX + hash;

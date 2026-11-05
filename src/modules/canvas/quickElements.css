@@ -118,6 +118,15 @@ button.qe-color-swatch{cursor:pointer}
 .qe-list[aria-label="拆件任务清单"] .qe-task{grid-template-columns:auto var(--sp-4) minmax(0,1fr) auto var(--sp-6) var(--sp-6);gap:var(--sp-1)}
 .qe-task input[type=checkbox]{touch-action:none;cursor:pointer}
 .qe-task-status{display:flex;flex-direction:column;align-items:flex-end;gap:var(--sp-1);min-width:0;max-width:calc(var(--sp-8) * 4)}
+.qe-mask-controls{display:grid;gap:var(--sp-2)}
+.qe-mask-params{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp-2)}
+.qe-mask-preview{display:grid;gap:var(--sp-1);margin:0;min-width:0}
+.qe-mask-preview>svg{display:block;width:100%;max-height:calc(var(--sp-8) * 5);background:var(--bg-canvas);border:1px solid var(--border);border-radius:var(--r-sm)}
+.qe-mask-outline>*{fill:none;stroke:var(--accent);stroke-width:2;stroke-dasharray:5 4;vector-effect:non-scaling-stroke}
+.qe-mask-outline{filter:drop-shadow(0 0 1px var(--bg-canvas)) drop-shadow(0 0 1px var(--bg-canvas))}
+.qe-mask-preview figcaption,.qe-mask-hint small{font-size:var(--fs-11);color:var(--text-3)}
+.qe-mask-hint{display:grid;gap:var(--sp-2);padding:var(--sp-2);font-size:var(--fs-12);color:var(--text-2);background:var(--input-bg);border:1px solid var(--border);border-radius:var(--r-sm)}
+.qe-mask-hint .qe-toolbar{flex-wrap:wrap}
 .qe-badge{font-size:var(--fs-11);line-height:1.25;color:var(--text-2);background:var(--input-bg);border:1px solid var(--border);border-radius:var(--r-sm);padding:0 var(--sp-1);white-space:nowrap}
 .qe-task .qe-delete-item{width:var(--sp-6);height:var(--sp-6);padding:var(--sp-1);opacity:0;color:var(--text-3)}
 .qe-task:hover .qe-delete-item,.qe-task:focus-within .qe-delete-item{opacity:1}

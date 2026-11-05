@@ -2,7 +2,8 @@ import type {PosterJob, PosterText, PosterFont, PosterMatrix, PosterOcrCandidate
 import {useBoard} from './stores/boardStore';
 import {nodeMainImage} from './nodeEdit';
 import {recognizePoster, repairPoster, posterFonts} from './services/posterLocal';
-import {loadImg} from './maskCanvas';
+import {imageCanvas,canvasPng} from './imagePixels';
+import {runPartsPixelTask} from './partsPixelClient';
 import {mergeOcrCandidates} from './poster/ocr';
 import {fontRenderer, fitPosterText, matchPosterFonts} from './poster/textLayout';
 import {renderText} from './poster/export';
@@ -15,8 +16,7 @@ import {quickElementReady,quickElementPixelBox,quickElementFingerprint} from './
 import {errMsg,uid} from './utils';
 import {sampleTextColor} from './partsTextColor';
 import {sheetTextsFromOcr,sheetTextToOutput,mergeSheetTextLines} from './partsTextSheet';
-import {alphaBounds,referenceBoundsFor,visibleBox,type PixelBounds} from './partsAssemble';
-import {detectSheetParts} from './partsDetect';
+import {visibleBox,type PixelBounds} from './partsAssemble';
 import {posterModelFiles} from './posterEnv';
 
 /** placement 已经包含 contain/stretch 的最终整件画板，不能再做一次居中。 */
@@ -45,18 +45,17 @@ export async function partsTextAvailability() {
   } catch(e) {return {fonts:[] as PosterFont[],ready:false,ocrReady:false,lamaReady:false,message:errMsg(e)};}
 }
 async function canvasFrom(src:string) {
-  const image=await loadImg(src),c=document.createElement('canvas');c.width=image.naturalWidth;c.height=image.naturalHeight;
-  if(c.width>8192||c.height>8192||c.width*c.height>24_000_000)throw Error('文字处理图片超过安全尺寸');
-  c.getContext('2d',{willReadFrequently:true})!.drawImage(image,0,0);return c;
+  return imageCanvas(src,{sizeError:'文字处理图片超过安全尺寸'});
 }
 /** 黑白衬底各识别一次，合并重叠行；透明原件始终保留。 */
 async function recognize(src:string,signal:AbortSignal) {
-  const c=await canvasFrom(src),ctx=c.getContext('2d')!,pixels=ctx.getImageData(0,0,c.width,c.height);
-  if(!pixels.data.some((v,i)=>i%4===3&&v<255))return recognizePoster(src,signal);
+  const scan=await runPartsPixelTask({type:'textScan',image:{src,sizeError:'文字处理图片超过安全尺寸'}},{signal});
+  if(!scan.transparent)return recognizePoster(src,signal);
+  const c=await canvasFrom(src);
   const items=[];
   for(const color of ['#ffffff','#000000']) {
     signal.throwIfAborted();const b=document.createElement('canvas');b.width=c.width;b.height=c.height;const bc=b.getContext('2d')!;
-    bc.fillStyle=color;bc.fillRect(0,0,b.width,b.height);bc.drawImage(c,0,0);items.push(...await recognizePoster(b.toDataURL('image/png'),signal));
+    bc.fillStyle=color;bc.fillRect(0,0,b.width,b.height);bc.drawImage(c,0,0);items.push(...await recognizePoster(await canvasPng(b),signal));b.width=b.height=1;
   }
   return mergeOcrCandidates(items,{width:c.width,height:c.height});
 }
@@ -168,9 +167,9 @@ export function removePartText(job:QuickElementJob,id:string) {
     const fonts=await posterFonts(true,signal);guard();const renderer=fontRenderer(fonts),adapter=partTextJob({...item,textConversion:{...conversion,source:'result'}}),texts=[];
     let sheetMapping:{ref:PixelBounds;visible:PixelBounds}|undefined;
     if(conversion.source==='sheet'){
-      const sheet=await canvasFrom(conversion.baseSrc),p=sheet.getContext('2d')!.getImageData(0,0,sheet.width,sheet.height),d=detectSheetParts(p.data,p.width,p.height);
-      const result=await canvasFrom(item.result!.src),r=result.getContext('2d')!.getImageData(0,0,result.width,result.height),alpha=alphaBounds(r.data,r.width,r.height);
-      if(!alpha)throw Error('本件没有可见内容');sheetMapping={ref:referenceBoundsFor(p.data,p.width,p.height,item,d.uniform?d.background:null),visible:alpha};guard();
+      const p=await runPartsPixelTask({type:'references',sheet:{src:conversion.baseSrc,sizeError:'文字处理图片超过安全尺寸'},items:[{box:item.box,fgBox:item.fgBox}]},{signal});
+      const r=await runPartsPixelTask({type:'bounds',image:{src:item.result!.src,sizeError:'文字处理图片超过安全尺寸'}},{signal});
+      if(!r.alpha)throw Error('本件没有可见内容');sheetMapping={ref:p.refs[0],visible:r.alpha};guard();
     }
     for(const t of conversion.texts){if(!fonts.some(f=>f.postScriptName===t.fontPostScriptName&&(!t.fontFamily||f.family===t.fontFamily)))throw Error('所选字体已卸载，请重新选择');
       if(sheetMapping){const {ref,visible}=sheetMapping,map=([x,y]:[number,number]):[number,number]=>[visible.x+(x-ref.x)*visible.w/ref.w,visible.y+(y-ref.y)*visible.h/ref.h];
@@ -180,10 +179,8 @@ export function removePartText(job:QuickElementJob,id:string) {
     // 各多边形用 lighten 取并集；黑底不会覆盖先前条目的白色区域。
     mc.globalCompositeOperation='lighten';for(const t of texts)mc.drawImage(posterTextMask({...adapter,texts},t,renderer,mask.width,mask.height,textRepairPadding(t)),0,0);
     const repaired=await repairPoster(item.result!.src,mask.toDataURL('image/png'),signal,'lama');guard();
-    const result=await canvasFrom(repaired.src);if(result.width!==original.width||result.height!==original.height)throw Error('去字候选尺寸变化，未采用');
-    const ctx=original.getContext('2d')!,p=ctx.getImageData(0,0,mask.width,mask.height),r=result.getContext('2d')!.getImageData(0,0,mask.width,mask.height),m=mc.getImageData(0,0,mask.width,mask.height);
-    for(let k=0;k<p.data.length;k+=4)if(m.data[k]){p.data.set(r.data.subarray(k,k+4),k);}
-    ctx.putImageData(p,0,0);const src=original.toDataURL('image/png'),recognized=await recognize(src,signal);guard();
+    const composed=await runPartsPixelTask({type:'textComposite',image:{src:item.result!.src,sizeError:'文字处理图片超过安全尺寸'},repaired:{src:repaired.src,sizeError:'文字处理图片超过安全尺寸'},maskImage:{src:await canvasPng(mask)}},{signal});
+    const src=composed.png,recognized=await recognize(src,signal);guard();
     const normalize=(s:string)=>s.normalize('NFKC').replace(/\s/g,'');
     const residuals=residualTextIssues({...adapter,texts},recognized).map(i=>i.message);
     for(const hit of recognized)if(texts.some(t=>[t.rawText,t.confirmedText].some(copy=>normalize(copy)&&normalize(hit.text).includes(normalize(copy))))){

@@ -16,7 +16,7 @@ const feedDir = resolve(projectRoot, 'src/modules/agent');
 const q = { runs: [], board: {}, agent: {}, calls: [], loaded: true, error: undefined };
 globalThis.__feedKnownPreflight = q;
 const ports = {
-  react: 'export const useEffect=()=>{};export const useRef=v=>({current:v});export const useState=v=>[v,()=>{}];',
+  react: 'export const useEffect=()=>{};export const useMemo=f=>f();export const useRef=v=>({current:v});export const useState=v=>[v,()=>{}];',
   'react/jsx-runtime': 'export const jsx=(type,props,key)=>({type,props,key});export const jsxs=jsx;export const Fragment="fragment";',
   '@xyflow/react': 'export const useReactFlow=()=>({fitView:()=>{}});',
   '../../core/stores/boardStore': 'const q=globalThis.__feedKnownPreflight;export const useBoard=Object.assign(fn=>fn(q.board),{getState:()=>q.board});',

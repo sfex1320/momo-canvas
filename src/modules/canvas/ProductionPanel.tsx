@@ -1,7 +1,8 @@
 import { NumberInput } from "../../ui/NumberInput";
 import { useEffect, useState } from "react";
 import { productionPrefs, productionRun, saveProductionPrefs, type ProductionPrefs } from "../../core/productionTools";
-import { useBoard } from "../../core/stores/boardStore";
+import {useBoardContentNodes} from '../../core/stores/boardSelectors';
+import {useBoard} from '../../core/stores/boardStore';
 import { renderArtboard } from "../../core/artboard";
 import { nodeMainImage } from "../../core/nodeEdit";
 import { loadImg } from "../../core/maskCanvas";
@@ -12,7 +13,7 @@ import type { GroupData } from "../../core/types";
 
 export function ProductionPanel(){
   const [prefs,setPrefs]=useState<ProductionPrefs>({pythonPath:"",iccPath:"",ffmpegPath:""}),[message,setMessage]=useState(""),[busy,setBusy]=useState(false),[width,setWidth]=useState(600),[height,setHeight]=useState(400);
-  const nodes=useBoard(s=>s.nodes),selected=nodes.find(n=>n.selected&&nodeMainImage(n));
+  const nodes=useBoardContentNodes(useBoard),selected=nodes.find(n=>n.selected&&nodeMainImage(n));
   useEffect(()=>{void productionPrefs().then(setPrefs).catch(e=>setMessage(errMsg(e)));},[]);
   const act=async(fn:()=>Promise<void>)=>{if(busy)return;setBusy(true);setMessage("");try{await saveProductionPrefs(prefs);await fn();}catch(e){setMessage(errMsg(e));}finally{setBusy(false);}};
   const pick=async(key:keyof ProductionPrefs)=>{if(!isTauri)return;const {open}=await import("@tauri-apps/plugin-dialog");const path=await open({multiple:false,filters:[{name:key==="iccPath"?"ICC 配置文件":"可执行程序",extensions:key==="iccPath"?["icc","icm"]:["exe"]}]});if(typeof path==="string"){const next={...prefs,[key]:path};setPrefs(next);await saveProductionPrefs(next);}};

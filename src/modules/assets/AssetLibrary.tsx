@@ -438,7 +438,7 @@ export function AssetLibrary() {
   // 切换剧本后回到默认（跟随新 projectId，不闪旧项目资产）。projectOnly = null 表示未手动设置（跟默认）。
   const storedDirectorProjectId = useUi((s) => s.directorProjectId);
   const boardId = useBoard(s=>s.activeId);
-  const boardNodes = useBoard(s=>s.nodes);
+  const boardNodeIds = useBoard(s=>open?JSON.stringify(s.nodes.map(n=>n.id)):'[]');
   const directorOpen = useUi((s) => s.directorOpen);
   const directorProjectId=directorOpen?storedDirectorProjectId:undefined;
   const currentProject = useDirector(s => s.projects.find(p => p.id === directorProjectId));
@@ -449,7 +449,7 @@ export function AssetLibrary() {
     setProjectOnlyManual(null); // 剧本切换：过滤目标跟随新 projectId，手动偏好复位到默认
   }
   const projectOnly = projectOnlyManual ?? true;
-  const scopedItems = useMemo(() => {const ids=new Set(boardNodes.map(n=>n.id));return items.filter(i => !projectOnly || (directorProjectId ? assetVisibleInProject(i,directorProjectId,true) : assetVisibleOnBoard(i,boardId,ids)));}, [items, directorProjectId, projectOnly, boardId, boardNodes]);
+  const scopedItems = useMemo(() => {const ids=new Set<string>(JSON.parse(boardNodeIds));return items.filter(i => !projectOnly || (directorProjectId ? assetVisibleInProject(i,directorProjectId,true) : assetVisibleOnBoard(i,boardId,ids)));}, [items, directorProjectId, projectOnly, boardId, boardNodeIds]);
   useEffect(() => { setSelected(new Set()); setFocusedGroupId(null); setPreviewIdx(null); }, [kind, folderId, tagFilter, keyword, mediaType, projectOnly, directorProjectId, tab, sort, grouped]);
   const filtered = useMemo(() => {
     const kw = keyword.trim().toLowerCase();

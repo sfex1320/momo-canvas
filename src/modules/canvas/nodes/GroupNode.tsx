@@ -6,7 +6,8 @@
  * 分镜组（frameless）：平时只见贴片，悬停显示组框与工具条——重排(每行N格)/拼接/序号/转普通组/解组。
  */
 import "../designTools.css";
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
+import {useShallow} from 'zustand/react/shallow';
 import { Handle, Position, type NodeProps } from "@xyflow/react";
 import { useBoard } from "../../../core/stores/boardStore";
 import { useSettings } from "../../../core/stores/settingsStore";
@@ -21,12 +22,11 @@ import { IcCheck, IcFit, IcGrid, IcGroup, IcImage, IcLayers, IcTag, IcTrash, IcW
 import type { GroupData, GroupLayoutMode } from "../../../core/types";
 
 export const GroupNode = memo(function GroupNode({ id, selected }: NodeProps) {
-  // 订阅整个 nodes 原数组（引用稳定），成员在 useMemo 里派生——避免 selector 返回新引用（zustand v5 禁忌）
-  const nodes = useBoard((s) => s.nodes);
+  // 只订阅本组成员的原引用；保留成员拖动、测量与原自动排版触发条件。
+  const members = useBoard(useShallow(s=>s.nodes.filter(n=>n.parentId===id)));
   const fit = useBoard((s) => s.fitGroupToMembers);
   const relayout = useBoard((s) => s.relayoutGroup);
   const setLayout = useBoard((s) => s.setGroupLayout);
-  const members = useMemo(() => nodes.filter((n) => n.parentId === id), [nodes, id]);
   const count = members.length;
   const removeNode = useBoard((s) => s.removeNode);
   const spotlightKey = useSettings(s => s.settings.hotkeys.spotlight);

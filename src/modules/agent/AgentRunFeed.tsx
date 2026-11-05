@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useReactFlow } from "@xyflow/react";
 import type { AgentRuntimeRun } from "../../core/types";
 import { useBoard } from "../../core/stores/boardStore";
+import {useBoardContentNodes} from '../../core/stores/boardSelectors';
 import { useAgent } from "../../core/stores/agentStore";
 import { loadAgentRuns, getAgentRun, useAgentRuns } from "../../core/agentRuntime/store";
 import { allowAgentUnknownCost, answerAgentGoal, stopAgentRun } from "../../core/agentRuntime/runtime";
@@ -85,7 +86,7 @@ function RunMessage({ run, unavailable }: { run: AgentRuntimeRun; unavailable: b
   const assistantRunning = useAgent(s => s.running);
   const blocked = boardBlock(run) || knownStopReason;
   const questions = run.goalSupervisor?.phase === "waiting_user" && run.goalSupervisor.question && !run.goalSupervisor.question.answer ? [run.goalSupervisor.question] : !run.applied ? run.questions.filter(q => !q.answer).slice(0, 1) : [];
-  const boardNodes = useBoard(s => s.nodes), activeBoardId = useBoard(s => s.activeId);
+  const boardNodes = useBoardContentNodes(useBoard), activeBoardId = useBoard(s => s.activeId);
   const presentation = useMemo(() => deriveAgentRunPresentation(run, { boardId: activeBoardId, nodes: boardNodes }), [run, activeBoardId, boardNodes]);
   const current = () => {
     const latest = getAgentRun(run.id);

@@ -6,6 +6,7 @@
  */
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, type CSSProperties } from "react";
 import { useBoard } from "../core/stores/boardStore";
+import {useBoardInputVersion} from '../core/stores/boardSelectors';
 import { collectImageRefsFor } from "../core/runner";
 import { makeThumb, thumbSync } from "./Thumb";
 
@@ -20,9 +21,9 @@ const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** 生成节点自己的上游参考图（与 runner.resolveAtRefs 同序，含组成员图），供提示词框渲染 @ 胶囊 */
 export function useOwnUpstreamImageRefs(nodeId: string): AtRef[] {
-  const nodes = useBoard((s) => s.nodes);
+  const inputVersion = useBoardInputVersion(useBoard,nodeId);
   const edges = useBoard((s) => s.edges);
-  return useMemo(() => collectImageRefsFor(nodeId), [nodes, edges, nodeId]);
+  return useMemo(() => collectImageRefsFor(nodeId), [inputVersion, edges, nodeId]);
 }
 
 /** DOM → 纯文本（胶囊还原为 @token；<br>/块级元素还原为换行） */

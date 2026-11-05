@@ -5,6 +5,14 @@ import type { CSSProperties, ReactNode } from "react";
 
 type IconProps = { size?: number; className?: string; style?: CSSProperties };
 
+/** 拆件蒙版：原创手绘轮廓，保持全局描边与主题颜色。 */
+export const IcMaskAuto = (p: IconProps) => <I {...p}><path d="M6 5c3-3 4 2 7 0s7 1 6 5 3 5-1 8-5-1-8 1-8-2-6-5-1-6 2-9Z"/><path d="m9 12 2 2 4-5"/></I>;
+export const IcMaskNone = (p: IconProps) => <I {...p}><path d="m4 5 15-1 1 15-15 1-1-15Zm0 0 16 14"/></I>;
+export const IcMaskRect = (p: IconProps) => <I {...p}><path d="m3 6 17-1 1 13-18 1V6Z"/></I>;
+export const IcMaskRoundRect = (p: IconProps) => <I {...p}><path d="M7 5c-3 0-4 1-4 4v6c0 3 1 4 4 4l10-1c3 0 4-1 4-4V9c0-3-1-4-4-4H7Z"/></I>;
+export const IcMaskEllipse = (p: IconProps) => <I {...p}><path d="M21 11c0 5-5 8-10 8S3 16 3 12s5-7 10-7 8 2 8 6Z"/></I>;
+export const IcMaskCircle = (p: IconProps) => <I {...p}><path d="M20 11c1 5-3 10-8 10S3 17 3 12s3-9 8-9 9 3 9 8Z"/></I>;
+
 /** 设计工具：统一线宽，分别用版面、笔尖和镜片区分类别。 */
 /** 按真实画幅绘制比例轮廓，自动画幅使用适配标记。 */
 export const IcAspect = ({ratio,...p}: IconProps & {ratio: string}) => {

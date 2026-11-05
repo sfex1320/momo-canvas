@@ -2,6 +2,7 @@ import { NumberInput } from "../../ui/NumberInput";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useBoard } from "../../core/stores/boardStore";
+import {useBoardContentNodes} from '../../core/stores/boardSelectors';
 import { emptyBrand, useDesign } from "../../core/stores/designStore";
 import { useAssets } from "../../core/stores/assetStore";
 import { createArtboard, artboardSize, alignArtboard, exportArtboard } from "../../core/artboard";
@@ -14,7 +15,7 @@ import { ProductionPanel } from "./ProductionPanel";
 
 export function DesignTools({onClose}:{onClose:()=>void}) {
   useEffect(()=>{const key=(e:KeyboardEvent)=>{if(e.key==="Escape"){e.stopPropagation();onClose();}};document.addEventListener("keydown",key,true);return()=>document.removeEventListener("keydown",key,true);},[onClose]);
-  const boardId=useBoard(s=>s.activeId),brands=useDesign(s=>s.brands),nodes=useBoard(s=>s.nodes),assets=useAssets(s=>s.items);
+  const boardId=useBoard(s=>s.activeId),brands=useDesign(s=>s.brands),nodes=useBoardContentNodes(useBoard),assets=useAssets(s=>s.items);
   const [kit,setKit]=useState(()=>brands[boardId]??emptyBrand());
   const [spec,setSpec]=useState<ArtboardSpec>({widthMm:600,heightMm:400,dpi:150,bleedMm:3,safeMm:10,scale:1,background:"#ffffff"});
   const [tab,setTab]=useState("brand");let size="";try{const p=artboardSize(spec);size=`输出 ${p.w}×${p.h}px（含出血）`;}catch(e){size=errMsg(e);}

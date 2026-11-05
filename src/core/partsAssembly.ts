@@ -3,9 +3,10 @@ import {useBoard} from './stores/boardStore';
 import {nodeMainImage} from './nodeEdit';
 import {quickElementsBusy} from './quickElements';
 import {quickElementReady} from './quickElementRules';
-import {loadImg} from './maskCanvas';
-import {detectSheetParts} from './partsDetect';
-import {alphaBounds, placementFor, referenceBoundsFor} from './partsAssemble';
+import {imageFingerprint,keyedForFingerprint} from './imageKey';
+import {imagePng} from './imagePixels';
+import {runPartsPixelTask,retainPartsPixelSheet} from './partsPixelClient';
+import {placementFor, type referenceBoundsFor} from './partsAssemble';
 import {layerOutputSize, layerRect} from './layerGeometry';
 import {layerGroupForExport} from './elementSplit';
 import {composePositionedLayers, layeredPsdBytes, exportPhotoshopTiff, type ExportLayer} from './layering';
@@ -34,7 +35,20 @@ const configFor = (job: QuickElementJob, opts: AssemblyOptions = {}) => {
 /** 指纹含顺序、源结果、位置和输出设置；不含组ID或人工名称。 */
 export function partsAssemblyFingerprint(job: QuickElementJob) {
   const c = configFor(job);
-  return JSON.stringify([job.sourceSrc, job.sourceSize, chosen(job).map(i => {const placement=i.placement?Object.fromEntries(Object.entries(i.placement).filter(([key])=>key!=='alpha')):undefined;const base=[i.id,i.result?.src,placement],t=partTextState(i);return t?[...base,{baseSrc:t.baseSrc,mode:t.mode,texts:t.texts,candidate:t.candidate}]:base;}), c.outputScale, c.background, c.backgroundColor]);
+  return JSON.stringify(keyedForFingerprint([job.sourceSrc, job.sourceSize, chosen(job).map(i => {const placement=i.placement?Object.fromEntries(Object.entries(i.placement).filter(([key])=>key!=='alpha')):undefined;const base=[i.id,i.result?.src,placement],t=partTextState(i);return t?[...base,{baseSrc:t.baseSrc,mode:t.mode,texts:t.texts,candidate:t.candidate}]:base;}), c.outputScale, c.background, c.backgroundColor]));
+}
+const memberKeys=new WeakMap<object,{id:string;boardId:string;key:unknown}>();
+/** 组装订阅不含画布 position；仍感知顺序、内容、文字、矢量有效性及组设置。 */
+export function partsAssemblyKey(job:QuickElementJob|undefined) {
+  if(!job?.assembly?.groupId)return '';
+  const s=useBoard.getState(),id=job.assembly.groupId,group=s.nodes.find(n=>n.id===id),d=group?.data as GroupData|undefined;
+  const members=s.nodes.filter(n=>n.parentId===id).map(n=>{
+    const hit=memberKeys.get(n.data);if(hit?.id===n.id&&hit.boardId===s.activeId)return hit.key;
+    const data=n.data as ImageData,vector=readPartVector(n);
+    const key=keyedForFingerprint([n.id,data.partsSource?.sourceNodeId,data.partsSource?.itemId,data.elemMeta?.box,data.posterText,imageFingerprint(data.src),imageFingerprint(vector?.draft.source.src)]);
+    memberKeys.set(n.data,{id:n.id,boardId:s.activeId,key});return key;
+  });
+  return JSON.stringify([s.activeId,group?.type,d?.layerGroup,d?.layerOutputScale,d?.layerCanvasSize,members]);
 }
 export function partsAssemblyCurrent(job: QuickElementJob) {
   const s = useBoard.getState(), c = job.assembly, items = chosen(job);
@@ -52,14 +66,6 @@ export function partsAssemblyCurrent(job: QuickElementJob) {
       (e.id === '__background__' || ((d.src === e.src || vector?.draft.source.src===e.src) && JSON.stringify(d.elemMeta?.box) === JSON.stringify(e.box) && JSON.stringify(d.posterText)===JSON.stringify(e.text)));
   });
 }
-async function pixels(src: string) {
-  const image = await loadImg(src), canvas = document.createElement('canvas');
-  canvas.width = image.naturalWidth; canvas.height = image.naturalHeight;
-  if (Math.max(canvas.width, canvas.height) > 8192 || canvas.width * canvas.height > 24_000_000) throw Error('图片超过8192边或2400万像素的组装范围');
-  const ctx = canvas.getContext('2d', {willReadFrequently: true}); if (!ctx) throw Error('无法读取组装像素');
-  ctx.drawImage(image, 0, 0);
-  return {width: canvas.width, height: canvas.height, data: ctx.getImageData(0, 0, canvas.width, canvas.height).data};
-}
 function solid(color: string) {
   const c = document.createElement('canvas'); c.width = c.height = 1;
   const ctx = c.getContext('2d')!; ctx.fillStyle = color; ctx.fillRect(0, 0, 1, 1); return c.toDataURL('image/png');
@@ -69,16 +75,18 @@ export async function preparePartsAssembly(job: QuickElementJob, opts: AssemblyO
   guard(job);
   const targets = chosen(job).filter(i => quickElementReady(job, i));
   if (!targets.length) throw Error('没有可组装的部件，请先勾选并重绘至少一件');
-  const sheet = await pixels(job.sourceSrc), sampled = detectSheetParts(sheet.data, sheet.width, sheet.height);
-  const background = sampled.uniform ? sampled.background : null;
+  const releasePixels=retainPartsPixelSheet(job.sourceSrc),controller=new AbortController(),unsubscribe=useBoard.subscribe(()=>{try{guard(job);}catch{controller.abort();}}),signal=controller.signal;
+  try {
+  const limits={sizeError:'图片超过8192边或2400万像素的组装范围',contextError:'无法读取组装像素'};
+  const {detection:sampled,refs}=await runPartsPixelTask({type:'references',sheet:{src:job.sourceSrc,...limits},items:targets.map(i=>({box:i.box,fgBox:i.fgBox}))},{signal});
   const color = Array.isArray(sampled.background) ? `#${sampled.background.map(v => v.toString(16).padStart(2, '0')).join('')}` : '#ffffff';
   const assembly = configFor(job, opts); assembly.backgroundColor = opts.backgroundColor ?? job.assembly?.backgroundColor ?? color;
   if (!/^#[0-9a-f]{6}$/i.test(assembly.backgroundColor)) throw Error('底色必须是有效的六位颜色');
   const items = [],references=new Map<string,ReturnType<typeof referenceBoundsFor>>();
   for (const item of job.items) {
     if (!targets.includes(item)) {items.push(item); continue;}
-    const hd = await pixels(item.result!.src), hdAlpha = alphaBounds(hd.data, hd.width, hd.height);
-    const ref = referenceBoundsFor(sheet.data, sheet.width, sheet.height, item, background);
+    const hd = await runPartsPixelTask({type:'bounds',image:{src:item.result!.src,...limits}},{signal}), hdAlpha = hd.alpha;
+    const ref = refs[targets.indexOf(item)];
     references.set(item.id,ref);
     const placement = {...placementFor({hdSize: hd, hdAlpha, ref, sheetSize: job.sourceSize, fit: item.placement?.fit ?? 'contain'}),
       alpha: [hdAlpha!.x/hd.width,hdAlpha!.y/hd.height,hdAlpha!.w/hd.width,hdAlpha!.h/hd.height] as [number,number,number,number]};
@@ -90,6 +98,7 @@ export async function preparePartsAssembly(job: QuickElementJob, opts: AssemblyO
   for (let n=0;n<items.length;n++) if(items[n].selected && quickElementReady(job,items[n])) items[n]=await preparePartText(items[n],output,fonts,references.get(items[n].id));
   guard(job);
   return {...job, items, assembly};
+  }finally{unsubscribe();releasePixels();}
 }
 export function partsPreviewLayers(job: QuickElementJob): ExportLayer[] {
   const c = configFor(job);
@@ -176,8 +185,7 @@ async function partsVectorSvg(job: QuickElementJob, data: {width:number;height:n
   const rows: PartVectorRow[]=[];
   for(const item of chosen(job)) {
     const vector=vectors.get(item.id);
-    const image=await loadImg(partBitmapSrc(item)),c=document.createElement('canvas');c.width=image.naturalWidth;c.height=image.naturalHeight;c.getContext('2d')!.drawImage(image,0,0);
-    rows.push({id:item.id,name:item.name,box:item.placement!.box,svg:vector?.svg,bitmap:c.toDataURL('image/png')});
+    rows.push({id:item.id,name:item.name,box:item.placement!.box,svg:vector?.svg,bitmap:await imagePng(partBitmapSrc(item))});
     const conversion=partTextState(item);
     if(partTextActive(item))for(const layer of conversion?.rendered??[])
       rows.push({id:item.id+'::text::'+layer.text.id,name:layer.text.confirmedText,box:layer.box,text:layer.text});
@@ -224,25 +232,22 @@ export async function exportParts(job: QuickElementJob, format: 'psd' | 'tiff' |
     const {default: JSZip} = await import('jszip'), zip = new JSZip(), manifest = [];
     for (const [index, item] of chosen(job).entries()) {
       const r = item.result!, name = `${String(index + 1).padStart(2, '0')}-${sanitizeFilename(item.name)}.png`;
-      const image = await loadImg(partBitmapSrc(item)), c = document.createElement('canvas'); c.width = image.naturalWidth; c.height = image.naturalHeight; c.getContext('2d')!.drawImage(image, 0, 0);
-      zip.file(name, dataUrlToBytes(c.toDataURL('image/png')));
+      zip.file(name, dataUrlToBytes(await imagePng(partBitmapSrc(item))));
       const vector=vectors.get(item.id),svgName=vector?name.replace(/\.png$/i,'.svg'):undefined;
       if(vector&&svgName)zip.file(svgName,vector.svg);
       const conversion=partTextState(item),textLayers=[];
       let originalFilename: string|undefined;
       if(partTextActive(item)){
         originalFilename=name.replace(/\.png$/i,'_原高清.png');
-        const original=await loadImg(r.src),oc=document.createElement('canvas');oc.width=original.naturalWidth;oc.height=original.naturalHeight;oc.getContext('2d')!.drawImage(original,0,0);
-        zip.file(originalFilename,dataUrlToBytes(oc.toDataURL('image/png')));
+        zip.file(originalFilename,dataUrlToBytes(await imagePng(r.src)));
         for(const [textIndex,layer]of (conversion?.rendered??[]).entries()){
           const filename=name.replace(/\.png$/i,`_文字${textIndex+1}.png`);zip.file(filename,dataUrlToBytes(layer.src));textLayers.push({filename,box:layer.box,text:layer.text});
         }
       }
-      manifest.push({vector:svgName?{filename:svgName,status:'已矢量化'}:{status:'未矢量化'},textConversion:conversion?{mode:conversion.mode,texts:conversion.texts,originalFilename,textLayers}:undefined,name: item.name, filename: name, width: r.width, height: r.height, alpha: r.alpha, method: r.method, model: r.model, requestedSize: r.requestedSize,
+      manifest.push({vector:svgName?{filename:svgName,status:'已矢量化'}:{status:'未矢量化'},textConversion:conversion?{mode:conversion.mode,texts:conversion.texts,originalFilename,textLayers}:undefined,name: item.name, filename: name, width: r.width, height: r.height, alpha: r.alpha, mask:r.mask ?? {mode:'auto',inset:0,radius:12,feather:1}, method: r.method, model: r.model, requestedSize: r.requestedSize,
         meetsTarget: r.meetsTarget, acceptedLowerResolution: !!r.allowLowerResolution, placement: {...layerRect(item.placement!.box, data.width, data.height), fit: item.placement!.fit, deviation: item.placement!.deviation, manual: !!item.placement!.manual}});
     }
-    const sheet = await loadImg(job.sourceSrc), c = document.createElement('canvas'); c.width = sheet.naturalWidth; c.height = sheet.naturalHeight; c.getContext('2d')!.drawImage(sheet, 0, 0);
-    zip.file('原总稿.png', dataUrlToBytes(c.toDataURL('image/png'))); zip.file('组装合成图.png', dataUrlToBytes(data.composite));
+    zip.file('原总稿.png', dataUrlToBytes(await imagePng(job.sourceSrc))); zip.file('组装合成图.png', dataUrlToBytes(data.composite));
     zip.file('素材信息.json', JSON.stringify({sourceSize: job.sourceSize, outputSize: {width: data.width, height: data.height}, background: job.assembly!.background, backgroundColor: job.assembly!.backgroundColor, items: manifest}, null, 2));
     const bytes = await zip.generateAsync({type: 'uint8array'}); guardVectors();
     return saveBytes(bytes, `${filename}_素材包.zip`, 'zip', 'application/zip');

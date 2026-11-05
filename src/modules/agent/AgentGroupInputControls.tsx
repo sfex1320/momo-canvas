@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import type {AgentRuntimeRun,AgentGroupInputPreview,AgentGroupForeignSelection} from '../../core/types';
 import {useBoard} from '../../core/stores/boardStore';
+import {useBoardContentNodes} from '../../core/stores/boardSelectors';
 import {useAgentRuns} from '../../core/agentRuntime/store';
 
 /** 组聚合输入确认 UI：只通过 props 事务动作与 useBoard 只读订阅工作，不直写任何 store/节点/连线。 */
@@ -10,7 +11,7 @@ export function AgentGroupInputControls({run,busy,onBoard,act,loadPreview,applyP
   inspectIntent:()=>Promise<{position:string;reason?:string}>;recoverIntent:(action:'finish'|'abandon')=>Promise<unknown>;
 }){
   const [open,setOpen]=useState(false),[preview,setPreview]=useState<AgentGroupInputPreview>(),[error,setError]=useState(''),[reading,setReading]=useState(false),[inspection,setInspection]=useState<string>();
-  const [selected,setSelected]=useState<string[]>([]),nodes=useBoard(s=>s.nodes),edges=useBoard(s=>s.edges),runs=useAgentRuns(s=>s.runs);
+  const [selected,setSelected]=useState<string[]>([]),nodes=useBoardContentNodes(useBoard),edges=useBoard(s=>s.edges),runs=useAgentRuns(s=>s.runs);
   const foreign=run.tasks.flatMap(consumer=>edges.filter(e=>e.target===consumer.nodeId&&nodes.some(n=>n.id===e.source&&n.type==='group')).flatMap(edge=>nodes.filter(n=>['imageGen','videoGen','comfy'].includes(n.type??'')&&!n.data.ignored).flatMap(n=>{let parent=n.parentId;const visited=new Set<string>();while(parent&&parent!==edge.source&&!visited.has(parent)){visited.add(parent);parent=nodes.find(n=>n.id===parent)?.parentId;}if(parent!==edge.source)return [];const owners=runs.filter(r=>r.applied&&r.boardId===run.boardId).flatMap(r=>r.tasks.filter(t=>t.nodeId===n.id).map(t=>({r,t})));if(owners.length!==1||owners[0].r.id===run.id)return [];const {r,t}=owners[0],source={runId:r.id,taskId:t.id,nodeId:n.id,revision:r.revision};return[{consumerTaskId:consumer.id,groupId:edge.source,source,label:t.goal,key:JSON.stringify([consumer.id,edge.source,source])}]})));
   const controller=useRef<AbortController|null>(null);
   const clear=()=>{controller.current?.abort();controller.current=null;setReading(false);setPreview(undefined);setError('')};

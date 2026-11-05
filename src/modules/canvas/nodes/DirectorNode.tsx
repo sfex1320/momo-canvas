@@ -13,6 +13,7 @@ import type { NodeProps } from "@xyflow/react";
 import { NodeShell, PortIn, PortOut } from "../NodeShell";
 import { IcFilmFrame, IcLoading } from "../../../ui/icons";
 import { useBoard } from "../../../core/stores/boardStore";
+import {useBoardInputVersion} from '../../../core/stores/boardSelectors';
 import { useDirector, reconcileDirectorOutput } from "../../../core/stores/directorStore";
 import { useAssets } from "../../../core/stores/assetStore";
 import { useUi } from "../../../core/stores/uiStore";
@@ -27,7 +28,7 @@ export const DirectorNode = memo(function DirectorNode({ id, data, selected }: N
   const d = data as DirectorData;
   const upd = useBoard((s) => s.updateData);
   const boardId = useBoard((s) => s.activeId);
-  const nodes = useBoard((s) => s.nodes);
+  const inputVersion = useBoardInputVersion(useBoard,id);
   const edges = useBoard((s) => s.edges);
   const createProject = useDirector((s) => s.createProject);
   const project = useDirector((s) => s.projects.find((p) => p.id === d.projectId));
@@ -50,7 +51,7 @@ export const DirectorNode = memo(function DirectorNode({ id, data, selected }: N
   }, [project?.id, project?.nodeId, project?.boardId, project?.exportAssetId, project?.deliveries, d.outputUrl, id, boardId, assets]);
 
   // 上游接入的素材（端口统一，任意图片/视频/音频节点都能连进来当参考）
-  const upstreamMedia = useMemo(() => collectUpstream(id), [id, nodes, edges]);
+  const upstreamMedia = useMemo(() => collectUpstream(id), [id, inputVersion, edges]);
   // 内容指纹签名：只有素材内容真的变了才触发同步（collectUpstream 每次返回新数组，不能按引用比较）
   const upstreamSig = useMemo(
     () => [...upstreamMedia.images, ...upstreamMedia.videos, ...upstreamMedia.audios].map(hashDataUrl).join("|"),

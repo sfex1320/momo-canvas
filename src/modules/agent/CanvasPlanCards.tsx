@@ -14,14 +14,13 @@ import "./canvasPlans.css";
 import { CanvasExecutionCard } from "./CanvasExecutionCard";
 
 function PlanCard({ plan }: { plan: CanvasPlanRecord }) {
-  const activeId = useBoard(s => s.activeId), nodes = useBoard(s => s.nodes), boards = useBoard(s => s.boards);
+  const activeId = useBoard(s => s.activeId), boards = useBoard(s => s.boards);
+  const src = useBoard(s=>nodeMainImage((s.activeId===plan.boardId?s.nodes:s.boards[plan.boardId]?.nodes??[]).find(n=>n.id===plan.sourceNodeId)));
+  const missing = useBoard(s=>Object.values(plan.nodeIds).filter(id=>!(s.activeId===plan.boardId?s.nodes:s.boards[plan.boardId]?.nodes??[]).some(n=>n.id===id)).length);
   const running = useAgent(s => s.running);
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
   const { fitView } = useReactFlow();
   const onBoard = activeId === plan.boardId;
-  const boardNodes = onBoard ? nodes : boards[plan.boardId]?.nodes ?? [];
-  const src = nodeMainImage(boardNodes.find(n => n.id === plan.sourceNodeId));
-  const missing = Object.values(plan.nodeIds).filter(id => !boardNodes.some(n => n.id === id)).length;
   const act = async (fn: () => Promise<unknown>) => {
     setBusy(true); setError("");
     try { await fn(); } catch (e) { const message = errMsg(e); setError(message); pushError("画布计划", message); }

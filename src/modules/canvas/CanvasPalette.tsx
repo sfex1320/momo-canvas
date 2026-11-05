@@ -4,7 +4,8 @@
  *  Spotlight（Ctrl+K）：键盘流快速添加节点（后续含画布模板），回车落到视图中心
  * 需在 ReactFlow 上下文内渲染（用到 setCenter / screenToFlowPosition）
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
+import {useBoardContentNodes} from '../../core/stores/boardSelectors';
 import { useReactFlow } from "@xyflow/react";
 import { NODE_LABEL, useBoard } from "../../core/stores/boardStore";
 import { useTemplates } from "../../core/stores/templateStore";
@@ -41,7 +42,7 @@ function nodeSnippet(n: AppNode): string {
   return String(s).replace(/\s+/g, " ").slice(0, 46);
 }
 
-export function CanvasSearch() {
+export const CanvasSearch = memo(function CanvasSearch() {
   const open = useUi((s) => s.searchOpen);
   const setOpen = useUi((s) => s.setSearchOpen);
   const { setCenter, getZoom } = useReactFlow();
@@ -57,7 +58,7 @@ export function CanvasSearch() {
     }
   }, [open]);
 
-  const nodes = useBoard((s) => s.nodes);
+  const nodes = useBoardContentNodes(useBoard,open);
   const hits = useMemo(() => {
     const query = q.trim().toLowerCase();
     const list = nodes.filter((n) => n.type !== "group");
@@ -69,6 +70,7 @@ export function CanvasSearch() {
 
   const jump = (n: AppNode) => {
     const s = useBoard.getState();
+    n=s.nodes.find(node=>node.id===n.id)??n;
     const parent = n.parentId ? s.nodes.find((x) => x.id === n.parentId) : undefined;
     const ax = n.position.x + (parent?.position.x ?? 0) + (n.measured?.width ?? 260) / 2;
     const ay = n.position.y + (parent?.position.y ?? 0) + (n.measured?.height ?? 140) / 2;
@@ -136,7 +138,7 @@ export function CanvasSearch() {
       </div>
     </div>
   );
-}
+});
 
 type SpotItem =
   | { type: "node"; kind: NodeKind; label: string; desc: string; icon: React.ReactNode }

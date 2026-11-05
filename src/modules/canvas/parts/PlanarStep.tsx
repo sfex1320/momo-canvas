@@ -20,9 +20,13 @@ import {ErrorNotice} from '../../../ui/ErrorNotice';
 
 /** 生成会话独立于当前步骤和面板挂载，关闭或返回不会停止请求。 */
 export function PlanarStep({nodeId, onDirect}: {nodeId: string; onDirect: () => void}) {
-  const nodes = useBoard(s => s.nodes), node = nodes.find(n => n.id === nodeId);
+  const node = useBoard(s => s.nodes.find(n => n.id === nodeId));
   const meta = (node?.data as ImageData)?.planarSheet, sourceId = meta?.sourceNodeId ?? nodeId;
-  const latest = [...nodes].reverse().find(n => (n.data as ImageData)?.planarSheet?.sourceNodeId === sourceId) ?? (meta ? node : undefined);
+  const latest = useBoard(s=>{
+    for(let n=s.nodes.length-1;n>=0;n--)if((s.nodes[n].data as ImageData)?.planarSheet?.sourceNodeId===sourceId)return s.nodes[n];
+    return meta?s.nodes.find(n=>n.id===nodeId):undefined;
+  });
+  const sourceNode=useBoard(s=>s.nodes.find(n=>n.id===sourceId));
   const saved = (latest?.data as ImageData)?.planarSheet as (NonNullable<ImageData['planarSheet']> & PlanarSheetSizeMemory) | undefined;
   const {useState, useRef} = useBackgroundSession(`parts-planar:${nodeId}`);
   const [prompt, setPrompt] = useState(saved?.prompt ?? PLANAR_SHEET_RULES), [model, setModel] = useState(saved?.modelId);
@@ -49,7 +53,7 @@ export function PlanarStep({nodeId, onDirect}: {nodeId: string; onDirect: () => 
   const busy = localBusy || !!task;
   const [now, setNow] = useViewState(Date.now());
   useEffect(() => {if (!busy) return; setNow(Date.now()); const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t);}, [busy]);
-  const source = nodeMainImage(nodes.find(n => n.id === sourceId)), result = nodeMainImage(latest);
+  const source = nodeMainImage(sourceNode), result = nodeMainImage(latest);
   const sourceDims = useImageDims(source);
   // 确认只属于当前参数；改回旧值也需要重新取得报价。
   useLayoutEffect(() => {setQuote(undefined);}, [sourceId, source, prompt, model, width, height, aspect, resolution, sizeMultiple, ratio, models]);

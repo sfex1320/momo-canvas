@@ -9,7 +9,7 @@ if(!/^(before|red|after)$/.test(phase))throw Error('阶段无效');
 const dir=resolve('docs/qa/parts-workflow-20261104/p6c',phase);await mkdir(dir,{recursive:true});
 for(const key of ['TEMP','TMP','TMPDIR'])if(!/^G:[\\/]/i.test(process.env[key]??''))throw Error(`${key} 必须在 G 盘`);
 process.env.MOMO_QA_NODE_MODULES??='C:/Users/96311/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules';
-process.env.MOMO_QA_PORT='1488';process.env.npm_config_cache=resolve('work/build-cache/npm');
+process.env.MOMO_QA_PORT??='1488';process.env.npm_config_cache=resolve('work/build-cache/npm');
 const commands=[
  ['rules','node',['scripts/test-quick-elements.mjs']],
  ['runtime','node',['scripts/test-quick-elements-runtime.mjs']],
@@ -23,7 +23,7 @@ const commands=[
  ...(phase==='before'?[]:[['popover','node',['scripts/test-parts-popover-runtime.mjs']],['poster-overlay','node',['scripts/test-poster-overlay-runtime.mjs']]])
 ];
 const results=only?JSON.parse(await readFile(join(dir,'commands.json'),'utf8').catch(()=>'[]')):[];
-const server=await createServer({cacheDir:resolve('node_modules/.cache/p6c-vite'),server:{host:'::1',port:1488,strictPort:true},logLevel:'error'});
+const server=await createServer({cacheDir:resolve('node_modules/.cache/p6c-vite'),server:{host:'::1',port:Number(process.env.MOMO_QA_PORT),strictPort:true},logLevel:'error'});
 try{
  await server.listen();
  for(const [name,bin,args]of commands){

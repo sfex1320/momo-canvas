@@ -1,27 +1,13 @@
-import type {ElementAlphaCheck, ModelCard, QuickElementConfig, QuickElementItem, QuickElementJob} from './types';
+import type {ModelCard, QuickElementConfig, QuickElementItem, QuickElementJob} from './types';
 import type {ImageGenReq} from './services/imageGen';
 import {resolveImageSize} from './imageAutoSize';
 import {imageFamily} from './modelMeta';
 import {composeItemPrompt,partPromptWithoutCopy} from './partsPrompt';
+import {imageFingerprint,keyedForFingerprint} from './imageKey';
 export {composeItemPrompt} from './partsPrompt';
 
-/** 只检查真实像素 Alpha；不把棋盘格或全图半透明当作抠除背景。 */
-export function inspectElementPixels(data: Uint8ClampedArray, width: number, height: number): ElementAlphaCheck {
-  const count = width * height;
-  if (!count || data.length !== count * 4) throw Error('无法读取元素像素');
-  let visible = 0, transparent = 0, soft = 0;
-  for (let p = 3; p < data.length; p += 4) {
-    if (data[p] >= 16) visible++;
-    if (data[p] <= 8) transparent++;
-    if (data[p] < 240) soft++;
-  }
-  const minimum = Math.max(4, Math.ceil(count * .0001));
-  const kind = visible < minimum ? 'empty' : transparent >= minimum ? 'transparent' :
-    soft ? 'soft-only' : 'opaque';
-  const messages = {empty: '空层或前景过少，请重新提取', opaque: '没有透明底，请抠图后检查',
-    'soft-only': '只有半透明像素，未检测到透明底', transparent: '检测到真实透明底，仍需检查边缘和元素完整性'};
-  return {kind, transparentFraction: transparent / count, visibleFraction: visible / count, message: messages[kind]};
-}
+// 扫描与蒙版共用无 store 依赖入口，保留既有规则模块 API。
+export {inspectElementPixels,FULL_BLEED_COLOR_DELTA,FULL_BLEED_EDGE_FRACTION} from './partsMask';
 
 export function quickElementMeetsSize(actual: {w: number; h: number}, requestedSize: string | undefined,
   resolution: QuickElementConfig['resolution'], original: {w: number; h: number}) {
@@ -74,13 +60,45 @@ export function quickElementPixelBox(box: QuickElementItem['box'], source: {widt
   return {x, y, w: right - x, h: bottom - y};
 }
 
+// 草稿与构件均不可变更新；同一轮渲染只计算一次，旧草稿可随引用回收。
+const fingerprints=new WeakMap<QuickElementJob,WeakMap<QuickElementItem,string>>();
 export function quickElementFingerprint(job: QuickElementJob, item: QuickElementItem) {
-  return JSON.stringify([job.sourceSrc, job.sourceSize, job.requirements, {...job.config, ...item.config},
+  let cache=fingerprints.get(job);if(!cache){cache=new WeakMap();fingerprints.set(job,cache);}
+  const hit=cache.get(item);if(hit!==undefined)return hit;
+  const value=JSON.stringify(keyedForFingerprint([job.sourceSrc, job.sourceSize, job.requirements, {...job.config, ...item.config},
     item.name, item.role, item.description, item.text, item.box,
     ...(job.origin ? [{origin: job.origin.src, ref: job.useOriginRef !== false}] : []),
     ...(item.spec ? [{spec: [item.spec.appearance, item.spec.colors, item.spec.shape, item.spec.material,
       item.spec.text, item.spec.completion, item.spec.extra, item.spec.source]}] : []),
-    ...(item.textMode==='editable'?[{textMode:'editable'}]:[])]);
+    ...(item.textMode==='editable'?[{textMode:'editable'}]:[])]));
+  cache.set(item,value);return value;
+}
+
+function compactFingerprint(value:string) {
+  if(typeof value!=='string'||value.startsWith('legacy-invalid:')||!value.includes('"data:'))return value;
+  try {
+    const parsed:unknown=JSON.parse(value);
+    const hasData=(v:unknown):boolean=>typeof v==='string'?v.startsWith('data:')&&v.length>=256:
+      Array.isArray(v)?v.some(hasData):!!v&&typeof v==='object'&&Object.values(v).some(hasData);
+    return hasData(parsed)?JSON.stringify(keyedForFingerprint(parsed)):value;
+  } catch {return 'legacy-invalid:'+imageFingerprint(value);}
+}
+/** 只压缩旧指纹，保留已付费结果和 revision；无变化时不触发保存或重渲染。 */
+export function compactQuickElementJob(job:QuickElementJob):QuickElementJob {
+  let changed=false;
+  const compactResult=(r:NonNullable<QuickElementItem['result']>)=>{
+    const inputFingerprint=compactFingerprint(r.inputFingerprint);
+    return inputFingerprint===r.inputFingerprint?r:{...r,inputFingerprint};
+  };
+  const items=job.items.map(item=>{
+    const result=item.result?compactResult(item.result):item.result;
+    const previous=item.previousResults?.map(compactResult),historyChanged=previous?.some((r,n)=>r!==item.previousResults![n]);
+    if(result===item.result&&!historyChanged)return item;
+    changed=true;return {...item,...(result!==item.result?{result}:{}),...(historyChanged?{previousResults:previous}:{})};
+  });
+  const fingerprint=job.assembly?compactFingerprint(job.assembly.fingerprint):undefined;
+  const assembly=job.assembly&&fingerprint!==job.assembly.fingerprint?{...job.assembly,fingerprint:fingerprint!}:job.assembly;
+  return changed||assembly!==job.assembly?{...job,...(changed?{items}:{}),...(assembly!==job.assembly?{assembly}:{})}:job;
 }
 export function quickElementReady(job: QuickElementJob, item: QuickElementItem) {
   const r = item.result;

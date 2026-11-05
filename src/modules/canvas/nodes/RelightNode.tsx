@@ -11,6 +11,7 @@ import { Switch } from "../../../ui/kit";
 import { SpherePad } from "../../../ui/SpherePad";
 import { PopSelect } from "../../../ui/PopSelect";
 import { useBoard } from "../../../core/stores/boardStore";
+import {useBoardInputVersion} from '../../../core/stores/boardSelectors';
 import { toast } from "../../../core/stores/uiStore";
 import { collectUpstream, runFlow } from "../../../core/runner";
 import { buildRelightPrompt, LIGHT_DIRS, LIGHT_PRESETS, lightLevel, lightPhrase, MAX_AUX_LIGHTS } from "../../../core/cameraLight";
@@ -24,9 +25,9 @@ const lightIcons = {daylight:<IcSun size={14}/>,window:<IcGrid size={14}/>,candl
 export const RelightNode = memo(function RelightNode({ id, data, selected }: NodeProps) {
   const d = data as RelightData;
   const upd = useBoard((s) => s.updateData);
-  const nodes = useBoard((s) => s.nodes);
+  const inputVersion = useBoardInputVersion(useBoard,id);
   const edges = useBoard((s) => s.edges);
-  const up = useMemo(() => collectUpstream(id), [nodes, edges, id]);
+  const up = useMemo(() => collectUpstream(id), [inputVersion, edges, id]);
   const upImage = up.images[0];
   const mode = d.outMode ?? "image";
   const running = d.status === "running";

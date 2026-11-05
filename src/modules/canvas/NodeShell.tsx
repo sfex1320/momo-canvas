@@ -6,7 +6,7 @@
  * （框选裁剪/蒙版重绘/扩图/尺寸/增强），会话期间工具条整体切换为对应的编辑工具条。
  * media 变体：图片/视频节点无边框，预览充满整个节点。
  */
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { memo, useEffect, useRef, useState, type ReactNode } from "react";
 import { Handle, Position, useReactFlow } from "@xyflow/react";
 import { useShallow } from "zustand/react/shallow";
 import { NODE_INPUTS, useBoard } from "../../core/stores/boardStore";
@@ -311,8 +311,12 @@ export const PortVideoIn = PortIn;
 export const PortAudioIn = PortIn;
 
 /** 统一主结果预览入口，和选择节点/打开参数面板分离。 */
-function NodePreview({ id }: { id: string }) {
-  const node = useBoard(s => s.nodes.find(n => n.id === id));
+const NodePreview = memo(function NodePreview({ id }: { id: string }) {
+  // 预览只依赖类型与媒体数据；坐标变化不重算，也不跟随父组件刷新按钮。
+  const node = useBoard(useShallow(s => {
+    const current = s.nodes.find(n => n.id === id);
+    return current ? { type: current.type, data: current.data } : undefined;
+  }));
   if (!node) return null;
   const media = nodePreviewMedia(node);
   if (!media) return null;
@@ -321,7 +325,7 @@ function NodePreview({ id }: { id: string }) {
     if (media.images && media.images.length > 1) useUi.getState().setLightboxList(media.images);
     else useUi.getState().setLightbox(media.src, media.compareUpstream ? collectUpstream(id).images[0] : null, media.kind);
   }}><IcScan size={15} />预览</button>;
-}
+});
 
 function MediaRunStatus({task,id}:{task:RunTask;id:string}){
  const [now,setNow]=useState(Date.now());

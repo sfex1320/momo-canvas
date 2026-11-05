@@ -5,6 +5,7 @@ import {useBackgroundSession} from '../../../core/backgroundSession';
 import {charactersInSegment} from "../../../core/studio/objectIndex";
 import {useState,useEffect} from "react";
 import {useAssets} from '../../../core/stores/assetStore';
+import {useBoardContentNodes} from '../../../core/stores/boardSelectors';
 import {useBoard} from '../../../core/stores/boardStore';
 import {useAgentRuns} from '../../../core/agentRuntime/store';
 import {agentFingerprint} from '../../../core/agentRuntime/models';
@@ -22,11 +23,12 @@ import type {DirectorProject, DirectorSegment, DirectorShot, DirectorBibleChoice
 const kindNames={character:'角色',scene:'场景',prop:'道具',style:'风格'};
 function ShotBiblePinControls({project,segment,shot}:{project:DirectorProject;segment:DirectorSegment;shot:DirectorShot}){
   const {useState,useRef}=useBackgroundSession(`director-pins:${project.id}:${segment.id}:${shot.id}`);
-  const runs=useAgentRuns(s=>s.runs),nodes=useBoard(s=>s.nodes),assets=useAssets(s=>s.items);
+  const runs=useAgentRuns(s=>s.runs),nodes=useBoardContentNodes(useBoard),assets=useAssets(s=>s.items);
   const [choices,setChoices]=useState<DirectorBibleChoice[]>([]),[preview,setPreview]=useState<Awaited<ReturnType<typeof previewDirectorShotBiblePins>>>(),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
   const flight=useRef<AbortController|null>(null);
 
   useEffect(()=>setPreview(undefined),[project,segment,runs,nodes,assets]);
+  useEffect(()=>useBoard.subscribe((state,previous)=>{if(state.nodes!==previous.nodes)setPreview(undefined)}),[setPreview]);
   let reason='',state='未绑定';try{assertShotBibleSupported(project,segment);if(shot.biblePins){resolveShotBiblePins(project,segment,{runs,nodes,assets,fingerprint:agentFingerprint});state=shotBiblePinAdoptionIssue(project.id)?'来源待核对':'已绑定此版本；当前约束待审';}}catch(e){reason=String(e);state=shot.biblePins?'来源待核对':'未绑定';}
   const change=(kind:AgentBibleSelection['kind'],patch:Partial<DirectorBibleChoice>)=>{setPreview(undefined);setChoices(old=>{const current=old.find(c=>c.kind===kind)??{kind,mode:'versions' as const,versions:[]};return [...old.filter(c=>c.kind!==kind),{...current,...patch}];});};
   const act=async(apply:boolean)=>{flight.current?.abort();const controller=new AbortController();flight.current=controller;setBusy(true);setMessage('');const job=jobCenter.begin({projectId:project.id,segmentId:segment.id,kind:'analyze',label:'本镜资料版本',cancellable:true,cancelRun:()=>controller.abort()});try{if(apply){if(!preview)throw Error('请先查看本镜影响');await adoptDirectorShotBiblePins(preview,controller.signal);setPreview(undefined);setMessage('已保存本镜绑定；旧Take与媒体保留，当前约束待审。');}else setPreview(await previewDirectorShotBiblePins(project.id,segment.id,shot.id,choices,controller.signal));job.done();}catch(e){if(controller.signal.aborted)job.cancel();else job.fail(String(e));setMessage(String(e));}finally{setBusy(false);}};

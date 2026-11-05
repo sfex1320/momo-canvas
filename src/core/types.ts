@@ -557,6 +557,8 @@ export type ElementAlphaCheck = {
   transparentFraction: number; visibleFraction: number; message: string;
 };
 export type QuickElementResult = {
+  mask?: {mode: 'auto' | 'none' | 'rect' | 'roundRect' | 'ellipse' | 'circle'; inset: number; radius: number; feather: number};
+  maskHint?: 'full-bleed';
   textResiduals?: string[]; textCheckError?: string;
   src: string; rawSrc: string; width: number; height: number;
   alpha: ElementAlphaCheck; inputFingerprint: string; meetsTarget: boolean;
@@ -565,6 +567,8 @@ export type QuickElementResult = {
   allowLowerResolution?: boolean; publishedNodeId?: string;
 };
 export type QuickElementItem = {
+  /** 蒙版仅作后处理，不参与重绘指纹。 */
+  mask?: {mode: 'auto' | 'none' | 'rect' | 'roundRect' | 'ellipse' | 'circle'; inset?: number; radius?: number; feather?: number};
   id: string; name: string; role: ElementRole; description: string; text?: string;
   /** 缺省保留位图；仅 editable 参与新的重绘指纹。 */
   textMode?: 'raster' | 'editable';

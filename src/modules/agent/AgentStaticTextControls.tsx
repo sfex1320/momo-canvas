@@ -9,12 +9,12 @@ import {semanticSignature} from '../../core/canvasTask/plan';
 import {createAgentPreviewGate} from '../../core/agentRuntime/previewGate';
 
 export function AgentStaticTextControls({run,task,busy,act}:{run:AgentRuntimeRun;task:AgentRuntimeTask;busy:boolean;act:(fn:()=>Promise<unknown>)=>void}){
- const active=useBoard(s=>s.activeId),nodes=useBoard(s=>s.nodes),[open,setOpen]=useState(false),[draft,setDraft]=useState(''),[reason,setReason]=useState(''),[preview,setPreview]=useState<AgentCanvasTextUpdatePreview>(),[notice,setNotice]=useState('');
+ const active=useBoard(s=>s.activeId),current=useBoard(s=>String(s.nodes.find(n=>n.id===task.nodeId)?.data.text??'')),[open,setOpen]=useState(false),[draft,setDraft]=useState(''),[reason,setReason]=useState(''),[preview,setPreview]=useState<AgentCanvasTextUpdatePreview>(),[notice,setNotice]=useState('');
  const [gate]=useState(()=>createAgentPreviewGate<AgentCanvasTextUpdatePreview>()),clear=()=>{gate.invalidate();setPreview(undefined)};
  useEffect(()=>{clear();setNotice('');return()=>gate.invalidate()},[gate,run.id,run.revision,run.staticTextAdoption?.phase,task.id,active,draft,reason,open]);
  useEffect(()=>{const off=[useBoard.subscribe(clear),useAgentRuns.subscribe(clear)];return()=>{gate.invalidate();off.forEach(f=>f())}},[gate]);
  if(!run.applied||!['prompt','note'].includes(task.kind)||task.textContract)return null;
- const pending=hasPendingAgentStaticText(run),own=run.staticTextAdoption?.taskId===task.id,latest=agentCommittedStaticTexts(run.staticTextAdoption).find(i=>i.taskId===task.id),disabled=busy||active!==run.boardId||['running','planning','canceled'].includes(run.status),current=String(nodes.find(n=>n.id===task.nodeId)?.data.text??'');
+ const pending=hasPendingAgentStaticText(run),own=run.staticTextAdoption?.taskId===task.id,latest=agentCommittedStaticTexts(run.staticTextAdoption).find(i=>i.taskId===task.id),disabled=busy||active!==run.boardId||['running','planning','canceled'].includes(run.status);
  const read=async(restore=false)=>{clear();setNotice('');const ticket=gate.begin(),timer=setTimeout(()=>{if(ticket.current()){setNotice('读取文字预览超时，请重试');ticket.cancel()}},30000);try{const b=useBoard.getState(),n=b.nodes.find(n=>n.id===task.nodeId);if(!n)throw Error('原静态节点已不存在');const p=await previewAgentCanvasTextUpdate({runId:run.id,boardId:run.boardId,nodeId:task.nodeId,baseRevision:run.revision,baseNodeSignature:semanticSignature(n,b.edges),text:restore?latest!.beforeText:draft,reason:restore?'明确恢复上一静态文字版本':reason,...(restore?{reversesId:latest!.id}:{})},ticket.signal);if(ticket.publish(p))setPreview(p);}catch(e){if(ticket.current())setNotice(String(e).replace(/^Error:\s*/,''));}finally{clearTimeout(timer);}};
  return <div className="agent-input-controls"><button className="btn sm" onClick={()=>{clear();if(!open)setDraft(current);setOpen(!open)}}>手工定稿</button>{open?<div>
  <small>采用原提示词或便签文字，保留旧稿，只让下游待更新；不生成、不进行模型语义审核。</small>

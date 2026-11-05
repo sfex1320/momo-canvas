@@ -10,13 +10,14 @@ const out=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/parts-workflow-20261104
 const writes=[],invokes=[],dialogs=[],removes=[];let cancel=false,sequence=0,failWrite=0,failInvoke=false,failRemove=false;
 let installedFonts=[{postScriptName:'MicrosoftYaHei',family:'Microsoft YaHei'}];
 const state={nodes:[],edges:[],activeId:'qa',snapshot(){},updateData(id,patch){this.nodes=this.nodes.map(n=>n.id===id?{...n,data:{...n.data,...patch}}:n);}};
-const board={getState:()=>state,setState:patch=>Object.assign(state,patch)};
+const board={getState:()=>state,setState:patch=>Object.assign(state,patch),subscribe:()=>()=>{}};
 globalThis.__partsTest={writes,invokes,dialogs,removes,board,save:opts=>{dialogs.push(opts);return cancel?null:'G:/fixture/output.tif';},load:src=>loadImage(src==='asset://green'?green:src),uid:()=>String(++sequence),
  fonts:()=>installedFonts,
  write:async(path,bytes)=>{assert.ok(bytes instanceof Uint8Array);writes.push({path,bytes:bytes.slice()});if(failWrite&&--failWrite===0)throw Error('测试写入失败');},
  invoke:async(cmd,args)=>{invokes.push({cmd,args});if(failInvoke)throw Error('测试Rust失败');},
  remove:async path=>{removes.push(path);if(failRemove)throw Error('测试删除失败');}};
 globalThis.document={createElement:tag=>{assert.equal(tag,'canvas');return createCanvas(1,1);}};globalThis.Image=Image;
+globalThis.ImageData=ImageData;
 const stubs={
  './stores/localGgufStore':'export const useLocalGguf={getState:()=>({})};',
  './services/assetFiles':'export const assetsDir=async()=>"G:/fixture";',
@@ -34,6 +35,12 @@ const stubs={
  './runControl':'export const beginTask=()=>{};export const endTask=()=>{};export const abortNode=()=>{};export const trackRunCommand=(_a,_b,fn)=>fn();',
  './stitchCanvas':'export const stackLayers=()=>{throw Error("夹具必须具备原位框");};',
  './maskCanvas':'export const loadImg=src=>globalThis.__partsTest.load(src);',
+ './imagePixels':`export const loadImage=src=>globalThis.__partsTest.load(src);export function checkImageSize(w,h,error){if(error&&(Math.max(w,h)>8192||w*h>24000000))throw Error(error);}
+ export async function imageCanvas(src,options={}){const i=await globalThis.__partsTest.load(src),c=document.createElement('canvas');c.width=i.width;c.height=i.height;checkImageSize(c.width,c.height,options.sizeError);c.getContext('2d').drawImage(i,0,0);return c;}
+ export async function readImagePixels(src,options={}){const c=await imageCanvas(src,options);return {width:c.width,height:c.height,data:new Uint8ClampedArray(c.getContext('2d').getImageData(0,0,c.width,c.height).data)};}
+ export const canvasPng=async c=>c.toDataURL('image/png');export const imagePng=async s=>canvasPng(await imageCanvas(s));
+ export async function pixelsPng(i){const c=document.createElement('canvas');c.width=i.width;c.height=i.height;c.getContext('2d').putImageData(new ImageData(i.data,i.width,i.height),0,0);return canvasPng(c);}
+ export const decodeImagePixels=()=>{throw Error('Node测试不启动Worker');};export const imagePixelBytes=decodeImagePixels;`,
  './utils':'export const isTauri=true;export const uid=()=>globalThis.__partsTest.uid();export const errMsg=e=>e.message;export const sanitizeFilename=s=>s;export const dataUrlToBytes=src=>new Uint8Array(Buffer.from(src.split(",")[1],"base64"));',
 };
 async function moduleFor(entry,overrides={}){

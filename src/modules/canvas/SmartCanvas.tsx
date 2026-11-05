@@ -9,7 +9,8 @@ import { absoluteNodePosition, isOrdinaryGroup, ordinaryGroupDropTarget } from "
  *  滚轮缩放 · 右键空白/节点弹快捷菜单 · 双击空白添加节点 · 拖线到空白快速建节点 · 拖入图片/文本 · Ctrl+V 粘贴
  *  拖节点时鼠标悬到目标节点上自动连线（左半=作上游，右半=作下游，虚线框预告）· G 建组 · I 忽略 · Ctrl+Z/Y 撤销重做
  */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
+import { useShallow } from "zustand/react/shallow";
 import {
   ReactFlow,
   Background,
@@ -24,6 +25,7 @@ import {
   type FinalConnectionState,
   type NodeTypes,
   type NodeChange,
+  type OnMove,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import "./canvas.css";
@@ -160,6 +162,8 @@ const nodeTypes: NodeTypes = {
 
 /** 统一走自定义边：端点内伸贴框 + 悬停剪刀 + 选中脉冲 */
 const edgeTypes = { momo: FlowEdge };
+const selectionKeys = ["Shift", "Control"];
+const flowProOptions = { hideAttribution: true };
 
 /** 应用内部发起了拖拽（dragstart 于本窗口内）：onDrop 时据此跳过"文字落地建节点" */
 let internalTextDrag = false;
@@ -297,6 +301,7 @@ function spawnComposeNode(groupId: string) {
 export function SmartCanvas() {
   const nodes = useBoard((s) => s.nodes);
   const edges = useBoard((s) => s.edges);
+  const selectedIds = useBoard(useShallow((s) => s.nodes.filter((n) => n.selected).map((n) => n.id)));
   const rawOnNodesChange = useBoard((s) => s.onNodesChange);
   const ctrlMemberDrag = useRef<{
     id: string;
@@ -537,14 +542,15 @@ export function SmartCanvas() {
   }, []);
 
   /* ---- Ctrl 框选中：被框住的节点之间的连线高亮（多选才亮，单击不亮）；所有连线统一换自定义边类型 ---- */
+  // 拖动不改变选中集合时复用边对象，避免逐帧重建全部连线。
   const displayEdges = useMemo(() => {
-    const sel = new Set(nodes.filter((n) => n.selected).map((n) => n.id));
+    const sel = new Set(selectedIds);
     return edges.map((e) =>
       sel.size >= 2 && sel.has(e.source) && sel.has(e.target)
         ? { ...e, type: "momo", className: `${e.className ?? ""} hl`.trim() }
         : { ...e, type: "momo" },
     );
-  }, [nodes, edges]);
+  }, [selectedIds, edges]);
 
   /* ---- 连线校验：端口统一后不再按类型拒连，只防"同对重复边"和"成环" ---- */
   const isValidConnection = useCallback((conn: Edge | Connection) => {
@@ -1547,6 +1553,44 @@ export function SmartCanvas() {
     [screenToFlowPosition],
   );
 
+  // 保持传给节点包装器的回调引用，避免一次位置更新重渲染所有节点。
+  const onNodeDragStart = useCallback((e: MouseEvent | TouchEvent, node: AppNode, draggedNodes: AppNode[]) => {
+    snapshot(true);
+    setGroupDropPreview(null);
+    const stateNodes = useBoard.getState().nodes;
+    const parent = stateNodes.find((n) => n.id === node.parentId);
+    const viaParentId = parent && !draggedNodes.some((n) => n.id === node.id) && draggedNodes.some((n) => n.id === parent.id)
+      ? parent.id
+      : undefined;
+    ctrlMemberDrag.current = "ctrlKey" in e && e.ctrlKey && isOrdinaryGroup(parent)
+      ? {
+        id: node.id,
+        offset: absoluteNodePosition(stateNodes, parent),
+        detached: false,
+        native: true,
+        viaParentId,
+        originRelative: { ...node.position },
+        parentOrigin: { ...parent.position },
+      }
+      : null;
+    assistantDragOrigin.current = new Map(useBoard.getState().nodes.map(n => [n.id, { position: { ...n.position }, parentId: n.parentId, extent: n.extent }]));
+    // 拖动期间不弹生成设置面板（点击节点后才显示）
+    useUi.getState().setGenPanelSuppressed(true);
+  }, [snapshot, setGroupDropPreview]);
+  const onNodeClick = useCallback((e: ReactMouseEvent) => {
+    // 点的是节点里的按钮/输入控件（如「生成」）→ 不弹设置面板；点节点本体才弹
+    const t = e.target as HTMLElement;
+    if (t.closest("button, select, textarea, input")) return;
+    useUi.getState().setGenPanelSuppressed(false);
+  }, []);
+
+  const onMove = useCallback<OnMove>((_, vp) => setZoomPct(Math.round(vp.zoom * 100)), []);
+  const onMoveEnd = useCallback<OnMove>((_, vp) => {
+    setZoomPct(Math.round(vp.zoom * 100));
+    useBoard.getState().setViewport({ x: vp.x, y: vp.y, zoom: vp.zoom });
+  }, []);
+  const panButtons = useMemo(() => tool === "move" ? [0, 1] : [1], [tool]);
+
   let lastGroup = "";
   return (
     <div
@@ -1598,56 +1642,26 @@ export function SmartCanvas() {
         onPaneContextMenu={onPaneContextMenu}
         onNodeContextMenu={onNodeContextMenu}
         onEdgeContextMenu={onEdgeContextMenu}
-        onNodeDragStart={(e, node, draggedNodes) => {
-          snapshot(true);
-          setGroupDropPreview(null);
-          const stateNodes = useBoard.getState().nodes;
-          const parent = stateNodes.find((n) => n.id === node.parentId);
-          const viaParentId = parent && !draggedNodes.some((n) => n.id === node.id) && draggedNodes.some((n) => n.id === parent.id)
-            ? parent.id
-            : undefined;
-          ctrlMemberDrag.current = "ctrlKey" in e && e.ctrlKey && isOrdinaryGroup(parent)
-            ? {
-              id: node.id,
-              offset: absoluteNodePosition(stateNodes, parent),
-              detached: false,
-              native: true,
-              viaParentId,
-              originRelative: { ...node.position },
-              parentOrigin: { ...parent.position },
-            }
-            : null;
-          assistantDragOrigin.current = new Map(useBoard.getState().nodes.map(n => [n.id, { position: { ...n.position }, parentId: n.parentId, extent: n.extent }]));
-          // 拖动期间不弹生成设置面板（点击节点后才显示）
-          useUi.getState().setGenPanelSuppressed(true);
-        }}
-        onNodeClick={(e) => {
-          // 点的是节点里的按钮/输入控件（如「生成」）→ 不弹设置面板；点节点本体才弹
-          const t = e.target as HTMLElement;
-          if (t.closest("button, select, textarea, input")) return;
-          useUi.getState().setGenPanelSuppressed(false);
-        }}
+        onNodeDragStart={onNodeDragStart}
+        onNodeClick={onNodeClick}
         onNodeDrag={onNodeDrag}
         onNodeDragStop={onNodeDragStop}
         isValidConnection={isValidConnection}
         connectionRadius={80}
-        proOptions={{ hideAttribution: true }}
+        proOptions={flowProOptions}
         minZoom={0.15}
         maxZoom={2.5}
         noDragClassName="momo-node-control"
-        panOnDrag={tool === "move" ? [0, 1] : [1]}
+        panOnDrag={panButtons}
         selectionOnDrag={tool !== "move"}
-        selectionKeyCode={["Shift", "Control"]}
+        selectionKeyCode={selectionKeys}
         selectionMode={SelectionMode.Partial}
         panActivationKeyCode="Space"
         zoomOnDoubleClick={false}
         deleteKeyCode={null}
-        multiSelectionKeyCode={["Shift", "Control"]}
-        onMove={(_, vp) => setZoomPct(Math.round(vp.zoom * 100))}
-        onMoveEnd={(_, vp) => {
-          setZoomPct(Math.round(vp.zoom * 100));
-          useBoard.getState().setViewport({ x: vp.x, y: vp.y, zoom: vp.zoom });
-        }}
+        multiSelectionKeyCode={selectionKeys}
+        onMove={onMove}
+        onMoveEnd={onMoveEnd}
       >
         <Background variant={BackgroundVariant.Dots} gap={30} size={1.2} color="var(--dot)" />
         <EdgeBoxSelect />

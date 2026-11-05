@@ -13,12 +13,15 @@ import {estimateCost} from './pricing';
 import {budgetGate} from './capability/budget';
 import {beginTask, endTask, abortNode, acquireSlot, useRunTasks} from './runControl';
 import {errMsg, parseJsonLoose, sanitizeFilename, uid, isTauri} from './utils';
-import {inspectElementPixels, quickElementFingerprint, quickElementReady, quickElementRequest, quickElementTargets, runQuickQueue, quickElementMeetsSize, quickElementPixelBox} from './quickElementRules';
-import {detectSheetParts, partsDetectionSuspicious} from './partsDetect';
-import {sheetReferenceBounds} from './partsAssemble';
+import {quickElementFingerprint, quickElementReady, quickElementRequest, quickElementTargets, runQuickQueue, quickElementMeetsSize, quickElementPixelBox} from './quickElementRules';
+import {type detectSheetParts, partsDetectionSuspicious} from './partsDetect';
+import {type SheetBackground} from './partsAssemble';
 import {composeItemPrompt,partPromptWithoutCopy} from './partsPrompt';
-import {cleanPartPixels} from './partsClean';
 import {checkPartResultText} from './partsText';
+import {normalizePartMask} from './partsMask';
+import {imageCanvas,imagePng} from './imagePixels';
+import {runPartsPixelTask,retainPartsPixelSheet} from './partsPixelClient';
+import type {PixelInspection} from './partsPixelWorker';
 
 const tasks = new Set<string>();
 const taskId = (job: QuickElementJob) => `quick-elements:${job.id}`;
@@ -102,14 +105,10 @@ function recognitionProgress(started: number, signal: AbortSignal, onProgress: (
   return {stage(value: string) {stage = value; emit();}, stop() {clearInterval(timer);}};
 }
 async function sheetCanvas(src: string, signal: AbortSignal) {
-  signal.throwIfAborted();
-  const image = await loadImg(src); signal.throwIfAborted();
-  const canvas = document.createElement('canvas'); canvas.width = image.naturalWidth; canvas.height = image.naturalHeight;
-  const ctx = canvas.getContext('2d'); if (!ctx) throw Error('无法读取总稿像素');
-  ctx.drawImage(image, 0, 0); return canvas;
+  return imageCanvas(src,{signal,contextError:'无法读取总稿像素'});
 }
-function localParts(canvas: HTMLCanvasElement) {
-  return detectSheetParts(canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height);
+function localParts(src: string, signal: AbortSignal) {
+  return runPartsPixelTask({type:'detect',sheet:{src,contextError:'无法读取总稿像素'}},{signal});
 }
 function localItems(result: ReturnType<typeof detectSheetParts>): QuickElementItem[] {
   return result.parts.map((part, index) => ({id: uid(10), name: `部件 ${index + 1}`, role: 'decoration', description: '',
@@ -180,7 +179,7 @@ export async function planQuickElements(input: QuickElementJob, onProgress: (mes
   let failure:string|undefined;
   try {
     progress.stage('本地检测');
-    const canvas = await sheetCanvas(input.sourceSrc, signal), detected = localParts(canvas);
+    const detected = await localParts(input.sourceSrc, signal), canvas = await sheetCanvas(input.sourceSrc, signal);
     signal.throwIfAborted();
     const local = detected.uniform && detected.parts.length > 0 && !partsDetectionSuspicious(detected.parts) ? localItems(detected) : undefined;
     const reference = recognitionImage(canvas, local);
@@ -227,7 +226,7 @@ export async function detectQuickElementsLocal(input: QuickElementJob, onProgres
   const progress = recognitionProgress(Date.now(), signal, onProgress);
   try {
     progress.stage('本地检测');
-    const result = localParts(await sheetCanvas(input.sourceSrc, signal));
+    const result = await localParts(input.sourceSrc, signal);
     if (!result.uniform) throw Error(`${result.reason}，请改用 AI 识别或手动添加`);
     if (!result.parts.length) throw Error('没有检测到有效部件，请改用 AI 识别或手动添加');
     if (result.diagnostics.warnings.length) progress.stage(`本地检测：${result.diagnostics.warnings.join('；')}`);
@@ -288,21 +287,18 @@ export function quoteQuickElements(job: QuickElementJob, ids?: string[], failure
 }
 
 async function inspectResult(job: QuickElementJob, item: QuickElementItem, src: string, rawSrc: string,
-  method: QuickElementResult['method'], requestedSize?: string, requestedResolution?: string, model?: string): Promise<QuickElementResult> {
-  let width: number, height: number, alpha: QuickElementResult['alpha'];
+  method: QuickElementResult['method'], requestedSize?: string, requestedResolution?: string, model?: string, background?: SheetBackground, signal?:AbortSignal, inspected?:PixelInspection): Promise<QuickElementResult> {
+  let width: number, height: number, alpha: QuickElementResult['alpha'], maskHint: QuickElementResult['maskHint'];
   try {
-    const image = await loadImg(src); width = image.naturalWidth; height = image.naturalHeight;
-    if (width * height > 24_000_000 || Math.max(width, height) > 8192) throw Error('原始素材已保留，但超过8192像素或2400万像素的检查范围');
-    const canvas = document.createElement('canvas'); canvas.width = width; canvas.height = height;
-    const ctx = canvas.getContext('2d')!; ctx.drawImage(image, 0, 0);
-    alpha = inspectElementPixels(ctx.getImageData(0, 0, width, height).data, width, height);
+    ({width,height,alpha,maskHint}=inspected??await runPartsPixelTask({type:'inspect',image:{src,sizeError:'原始素材已保留，但超过8192像素或2400万像素的检查范围'},background},{signal}));
+    if(width*height>24_000_000||Math.max(width,height)>8192)throw Error('原始素材已保留，但超过8192像素或2400万像素的检查范围');
   } catch (error) { throw Error(`读取结果像素失败：${errMsg(error).slice(0, 450)}`); }
   const config = {...job.config, ...item.config};
   // 核验协议实际发送的像素；绝不插值填大画板冒充达标。
   const meetsTarget = quickElementMeetsSize({w: width, h: height}, requestedSize, config.resolution,
     {w: item.box[2] * job.sourceSize.width, h: item.box[3] * job.sourceSize.height});
   const notice = meetsTarget ? undefined : `目标 ${requestedSize ?? config.resolution}，实际 ${width}×${height}。可更换模型、连接超清放大，或明确接受当前像素。`;
-  return {src, rawSrc, width, height, alpha, method, model, requestedSize, requestedResolution, meetsTarget, notice,
+  return {src, rawSrc, width, height, alpha, maskHint, method, model, requestedSize, requestedResolution, meetsTarget, notice,
     inputFingerprint: quickElementFingerprint(job, item)};
 }
 
@@ -311,9 +307,11 @@ export async function runQuickElements(input: QuickElementJob, ids: string[], ac
   if (!current(input) || tasks.has(input.id)) throw Error('原图已变化或有任务正在运行');
   const selected = quickElementTargets(input, ids);
   if (!selected.length) throw Error('请选择至少一个元素');
-  const skipped = action === 'clean' ? selected.filter(i => i.result?.alpha.kind === 'transparent').length : 0;
-  const targets = action === 'clean' ? selected.filter(i => i.result?.alpha.kind !== 'transparent') : selected;
-  if (!targets.length) {onProgress(`跳过 ${skipped} 件已透明`); return input;}
+  const skip = (i: QuickElementItem) => (i.mask?.mode ?? 'auto') === 'auto' && i.result?.alpha.kind === 'transparent';
+  const skipped = action === 'clean' ? selected.filter(skip).length : 0;
+  const targets = action === 'clean' ? selected.filter(i => i.result && !skip(i)) : selected;
+  const counts = {auto:0,none:0,shape:0}, summary = () => `自动 ${counts.auto} 件 · 不抠底 ${counts.none} 件 · 形状 ${counts.shape} 件 · 跳过已透明 ${skipped} 件`;
+  if (!targets.length) {onProgress(summary()); return input;}
   if (action === 'redraw' && (!quote || quote.revision !== input.revision || targets.some(i => !quote.cards.has(i.id))))
     throw Error('请按当前清单重新确认批量重绘');
   if (action === 'redraw') {
@@ -324,6 +322,7 @@ export async function runQuickElements(input: QuickElementJob, ids: string[], ac
   const signal = beginTask(taskId(input), '元素快速拆件',{nodeId:input.sourceNodeId,boardId:input.boardId,editor:'quick'}); tasks.add(input.id);
   const unsubscribe = useBoard.subscribe(() => {if (!current(job)) stopQuickElements(job);});
   const attempt = uid(10);
+  const releasePixels=retainPartsPixelSheet(input.sourceSrc);
   let failure:string|undefined;
   const commit = (id: string, status: QuickElementItem['status'], result?: QuickElementResult, error?: unknown) => {
     if (!current(job, false)) return;
@@ -343,45 +342,41 @@ export async function runQuickElements(input: QuickElementJob, ids: string[], ac
       } catch {originError = '原效果图无法读取，可关闭『附原效果图参考』后重试';}
     }
     signal.throwIfAborted();
-    const sheet = await sheetCanvas(input.sourceSrc, signal);
-    const pixels = action !== 'crop' ? sheet.getContext('2d')!.getImageData(0, 0, sheet.width, sheet.height) : undefined;
-    const detected = pixels ? detectSheetParts(pixels.data, pixels.width, pixels.height) : undefined;
+    const sheet = {src:input.sourceSrc,contextError:'无法读取总稿像素'},detected = await localParts(input.sourceSrc, signal);
     const background = detected?.uniform ? detected.background : null;
     signal.throwIfAborted();
     await runQuickQueue(targets.map(i => i.id), signal, async id => {
       const item = targets.find(i => i.id === id)!, config = {...input.config, ...item.config};
-      onProgress(`${action === 'redraw' ? '重绘' : action === 'crop' ? '提取' : '抠除外缘底色'} ${targets.indexOf(item) + 1}/${targets.length}：${item.name}`);
+      onProgress(`${action === 'redraw' ? '重绘' : action === 'crop' ? '提取' : '应用蒙版'} ${targets.indexOf(item) + 1}/${targets.length}：${item.name}`);
       signal.throwIfAborted();
       if (originError) throw Error(originError);
       if (action === 'clean') {
         if (!item.result || item.result.inputFingerprint !== quickElementFingerprint(input, item)) throw Error('请先生成或提取当前元素');
-        // 总稿按原像素裁片取轮廓；始终从模型原始素材重做，不累计上次抠除。
-        const crop = quickElementPixelBox(item.box, input.sourceSize);
-        const reference = sheet.getContext('2d')!.getImageData(crop.x, crop.y, crop.w, crop.h);
-        const original = await sheetCanvas(item.result.rawSrc, signal), ctx = original.getContext('2d')!;
-        const cleaned = cleanPartPixels(ctx.getImageData(0, 0, original.width, original.height), {data: reference.data, width: crop.w, height: crop.h, background});
-        ctx.putImageData(new ImageData(new Uint8ClampedArray(cleaned.data), original.width, original.height), 0, 0);
-        const png = original.toDataURL('image/png');
-        signal.throwIfAborted();
-        const src = await storeImage(input, png, `${item.name} 抠底候选`, `${attempt}:${id}:clean`);
-        const result = await inspectResult(input, item, src, item.result.rawSrc, item.result.method, item.result.requestedSize, item.result.requestedResolution, item.result.model);
-        return {...result, notice: [result.notice, cleaned.notice].filter(Boolean).join('；') || undefined};
+        const mask = normalizePartMask(item.mask), previous = item.result;
+        let src = previous.rawSrc, notice: string | undefined, inspected:PixelInspection|undefined;
+        if (mask.mode !== 'none') {
+          // 始终从原始素材重做；自动轮廓沿用 P9b，形状允许处理已透明件。
+          const cleaned=await runPartsPixelTask({type:'mask',image:{src:previous.rawSrc},...(mask.mode==='auto'?{sheet,item:{box:item.box}}:{}),mask,background},{signal});
+          notice = cleaned.notice;inspected=cleaned;
+          signal.throwIfAborted();
+          src = await storeImage(input, cleaned.png, `${item.name} 蒙版候选`, `${attempt}:${id}:${mask.mode === 'auto' ? 'clean' : 'mask'}`);
+        }
+        const result = await inspectResult(input, item, src, previous.rawSrc, previous.method, previous.requestedSize, previous.requestedResolution, previous.model, background,signal,inspected);
+        counts[mask.mode === 'auto' ? 'auto' : mask.mode === 'none' ? 'none' : 'shape']++;
+        return {...result, mask, inputFingerprint:previous.inputFingerprint, notice: [result.notice, notice].filter(Boolean).join('；') || undefined};
       }
       const crop = quickElementPixelBox(item.box, input.sourceSize);
-      const canvas = document.createElement('canvas'); canvas.width = crop.w; canvas.height = crop.h;
-      canvas.getContext('2d')!.drawImage(sheet!, crop.x, crop.y, crop.w, crop.h, 0, 0, crop.w, crop.h);
-      const cropSrc = canvas.toDataURL('image/png');
+      const prepared=await runPartsPixelTask({type:'crop',sheet,box:item.box},{signal}),cropSrc=prepared.png;
       signal.throwIfAborted();
       if (action === 'crop') {
         const src = await storeImage(input, cropSrc, `${item.name} 原像素提取`, `${attempt}:${id}:crop`);
-        return inspectResult(input, item, src, src, 'crop', config.resolution === 'original' ? `${crop.w}x${crop.h}` : undefined);
+        return inspectResult(input, item, src, src, 'crop', config.resolution === 'original' ? `${crop.w}x${crop.h}` : undefined, undefined, undefined, background,signal);
       }
       const card = quote!.cards.get(id)!;
       const gate = budgetGate(estimateCost(card.model, {images: 1}), '重绘一件元素', {billing: card.protocol === 'codex' ? 'subscription' : undefined});
       if (gate.block) throw Error(gate.block);
       // 裁片是总稿原像素；在实际裁片的半开范围扫描，避免浮点ceil多读邻列而改变比例。
-      const cropPixels = canvas.getContext('2d')!.getImageData(0, 0, crop.w, crop.h);
-      const referenceBounds = sheetReferenceBounds(cropPixels.data, crop.w, crop.h, [0, 0, 1, 1], background) ?? undefined;
+      const referenceBounds = prepared.reference ?? undefined;
       const req = quickElementRequest(card, config, item, input.sourceSize, {withOrigin, referenceBounds});
       const release = await acquireSlot(signal), started = Date.now(); let received = false;
       let sent: {requestedSize?: string; requestedResolution?: string} = {};
@@ -393,7 +388,7 @@ export async function runQuickElements(input: QuickElementJob, ids: string[], ac
         // 即使切画布/换图，在途付费结果仍入原画布资产；停止后不会写成成功项。
         const rawSrc = await storeImage(input, results[0], `${item.name} 模型原始素材`, `${attempt}:${id}:raw`, req.prompt, card.model);
         signal.throwIfAborted();
-        const result = await inspectResult(input, item, rawSrc, rawSrc, 'redraw', sent.requestedSize ?? req.size, sent.requestedResolution, card.model);
+        const result = await inspectResult(input, item, rawSrc, rawSrc, 'redraw', sent.requestedSize ?? req.size, sent.requestedResolution, card.model, background,signal);
         if (sent.requestedSize && sent.requestedSize !== req.size) result.notice = `通道实际采用 ${sent.requestedSize}；${result.notice ?? `返回 ${result.width}×${result.height}，请核对内容。`}`;
         return checkPartResultText(item,result,signal);
       } catch (error) {
@@ -401,10 +396,10 @@ export async function runQuickElements(input: QuickElementJob, ids: string[], ac
         throw error;
       } finally {release();}
     }, commit);
-    if (skipped) onProgress(`跳过 ${skipped} 件已透明`);
+    if (action === 'clean') onProgress(summary());
     return job;
   } catch(error){failure=errMsg(error);throw error;}
-  finally {unsubscribe(); tasks.delete(input.id); endTask(taskId(input),signal,{error:failure||job.items.filter(i=>targets.some(t=>t.id===i.id)&&i.status==='failed').map(i=>`${i.name}：${i.error||'处理失败'}`).join('；')||undefined});}
+  finally {releasePixels();unsubscribe(); tasks.delete(input.id); endTask(taskId(input),signal,{error:failure||job.items.filter(i=>targets.some(t=>t.id===i.id)&&i.status==='failed').map(i=>`${i.name}：${i.error||'处理失败'}`).join('；')||undefined});}
 }
 
 export async function applyQuickElementMask(input: QuickElementJob, id: string, png: string) {
@@ -459,10 +454,8 @@ export async function downloadQuickElements(input: QuickElementJob, ids?: string
   const manifest = [];
   for (const [index, item] of items.entries()) {
     const r = item.result!, filename = `${String(index + 1).padStart(2, '0')}-${sanitizeFilename(item.name)}.png`;
-    const image = await loadImg(r.src), canvas = document.createElement('canvas');
-    canvas.width = image.naturalWidth; canvas.height = image.naturalHeight; canvas.getContext('2d')!.drawImage(image, 0, 0);
-    zip.file(filename, (await fetchBytes(canvas.toDataURL('image/png'))).bytes);
-    manifest.push({name: item.name, filename, width: r.width, height: r.height, alpha: r.alpha, method: r.method,
+    zip.file(filename, (await fetchBytes(await imagePng(r.src))).bytes);
+    manifest.push({name: item.name, filename, width: r.width, height: r.height, alpha: r.alpha, method: r.method, mask: r.mask ?? normalizePartMask(),
       model: r.model, requestedSize: r.requestedSize, meetsTarget: r.meetsTarget, acceptedLowerResolution: !!r.allowLowerResolution});
   }
   zip.file('素材信息.json', JSON.stringify({sourceSize: input.sourceSize, items: manifest}, null, 2));

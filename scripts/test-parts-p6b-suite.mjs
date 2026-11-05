@@ -9,8 +9,8 @@ if(!/^(before|red|after)$/.test(phase))throw Error('阶段无效');
 const dir=resolve('docs/qa/parts-workflow-20261104/p6b',phase);await mkdir(dir,{recursive:true});
 for(const k of ['TEMP','TMP','TMPDIR']){if(!/^G:[\\/]/i.test(process.env[k]??''))throw Error(`${k} 必须位于G盘`);}
 process.env.MOMO_QA_NODE_MODULES??='C:/Users/96311/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules';
-process.env.MOMO_QA_PORT='1486';process.env.npm_config_cache=resolve('work/build-cache/npm');
-const server=await createServer({cacheDir:resolve('node_modules/.vite'),server:{host:'::1',port:1486,strictPort:true},logLevel:'error'});
+process.env.MOMO_QA_PORT??='1486';process.env.npm_config_cache=resolve('work/build-cache/npm');
+const server=await createServer({cacheDir:resolve('node_modules/.vite'),server:{host:'::1',port:Number(process.env.MOMO_QA_PORT),strictPort:true},logLevel:'error'});
 const commands=[['detect','node',['scripts/test-parts-detect.mjs']],['screenshot','node',['scripts/qa/parts-detect.mjs']],['rules','node',['scripts/test-quick-elements.mjs']],['runtime','node',['scripts/test-quick-elements-runtime.mjs']],['text-vector','node',['scripts/test-parts-text-vector-runtime.mjs']],['cross-origin','node',['scripts/test-parts-cross-origin.mjs']],['types','node',['node_modules/typescript/bin/tsc','--noEmit','-p','tsconfig.json']],['build','npm',['run','build']]];
 const only=process.argv[3];
 const results=only?JSON.parse(await (await import('node:fs/promises')).readFile(join(dir,'commands.json'),'utf8')):[];

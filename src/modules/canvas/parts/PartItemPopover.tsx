@@ -9,6 +9,8 @@ import {InfoTip} from '../../../ui/InfoTip';
 import {PartConfigFields, partOptions} from './PartConfigFields';
 import {PartsPopover} from './PartsPopover';
 import {PartTextControls} from './PartTextControls';
+import {PartMaskControls,PartMaskPreview} from './PartMaskControls';
+import {partMaskHint} from '../../../core/partsMask';
 
 type Spec = NonNullable<QuickElementItem['spec']>;
 // AI 原值随 spec 保存；旧稿没有原值时不显示恢复按钮，不推断已丢失的描述。
@@ -48,9 +50,12 @@ export function PartItemPopover({job, item, step, busy, locked, anchorRef, onClo
       </section>
       {item.error && <p className="qe-task-error" role="status">{item.error}</p>}
       {step === 3 && result && <section className="qe-audit qe-popover-section"><h4>结果检查</h4>
-        <b>{stale ? '要求已修改，请重新处理此件' : result.alpha.message}</b><p>实际 {result.width}×{result.height} · 透明像素 {(result.alpha.transparentFraction * 100).toFixed(1)}%{result.requestedSize ? ` · 目标 ${result.requestedSize}` : ''}</p>
+        <b>{stale ? '要求已修改，请重新处理此件' : result.mask?.mode==='none' ? '保留整图，可直接组装' : result.alpha.message}</b><p>实际 {result.width}×{result.height} · 透明像素 {(result.alpha.transparentFraction * 100).toFixed(1)}%{result.requestedSize ? ` · 目标 ${result.requestedSize}` : ''}</p>
         {result.notice && <p>{result.notice}</p>}
-        <div className="qe-toolbar"><button className="btn sm" disabled={stale || result.alpha.kind === 'transparent'} title={result.alpha.kind === 'transparent' ? '已是透明底，无需抠除' : undefined} onClick={onClean}>抠除外缘底色</button><button className="btn sm" disabled={stale} onClick={onPrecision}>精细蒙版</button><button className="btn sm" disabled={stale || result.alpha.kind === 'empty'} onClick={onEnhance}>连接超清放大</button>
+        {result.maskHint==='full-bleed'&&<div className="qe-mask-hint" role="status"><span>满屏近底色 · {partMaskHint}</span><div className="qe-toolbar">{([['none','不抠底'],['rect','矩形'],['roundRect','圆角矩形'],['ellipse','椭圆']] as const).map(([mode,name])=><button key={mode} className="btn sm" onClick={()=>onPatchItem({mask:{...item.mask,mode}})}>{name}</button>)}</div><small>选择后请点「应用蒙版」。</small></div>}
+        <PartMaskControls value={item.mask} onChange={mask=>onPatchItem({mask})}/>
+        <PartMaskPreview result={result} value={item.mask}/>
+        <div className="qe-toolbar"><button className="btn sm" disabled={stale || (item.mask?.mode ?? 'auto')==='auto' && result.alpha.kind === 'transparent'} title={(item.mask?.mode ?? 'auto')==='auto' && result.alpha.kind === 'transparent' ? '已是透明底，无需抠除' : undefined} onClick={onClean}>应用蒙版</button><button className="btn sm" disabled={stale} onClick={onPrecision}>精细蒙版</button><button className="btn sm" disabled={stale || result.alpha.kind === 'empty'} onClick={onEnhance}>连接超清放大</button>
           <InfoTip label="透明检查说明">外缘抠除适合近似纯色底，浅色主体和棋盘格请用精细蒙版。真实 Alpha 不能代替边缘与内容的人工检查。</InfoTip></div>
         {!result.meetsTarget && <label className="qe-check"><input type="checkbox" checked={!!result.allowLowerResolution} disabled={stale} onChange={e => onPatchItem({result: {...result, allowLowerResolution: e.target.checked, reviewed: false}})}/>接受当前像素，不标记为目标高清</label>}
         <label className="qe-check"><input type="checkbox" disabled={stale} checked={!stale && !!result.reviewed} onChange={e => onPatchItem({result: {...result, reviewed: e.target.checked}})}/>已检查边缘、完整性与实际清晰度</label>

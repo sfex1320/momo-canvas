@@ -17,7 +17,7 @@ const check = async (name, fn) => {
   catch (e) { results.push({ name, ok: false, error: e.message }); console.error(`失败：${name}：${e.message}`); await page.screenshot({ path: `${dir}/failure-${results.length}.png` }); }
 };
 try {
-  await page.goto(`${process.env.MOMO_QA_URL || 'http://[::1]:1430'}/scripts/qa/canvas-hotkeys.html`);
+  await page.goto(`${process.env.MOMO_QA_URL || `http://[::1]:${process.env.MOMO_QA_PORT ?? 1430}`}/scripts/qa/canvas-hotkeys.html`);
   await page.waitForFunction(() => window.__momo?.useBoard.getState().loaded && window.canvasHotkeysQA);
   await page.evaluate(async () => {
     const { useSettings } = await import('/src/core/stores/settingsStore.ts');

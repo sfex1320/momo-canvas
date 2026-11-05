@@ -12,7 +12,7 @@ window.calls=[];window.errors=[];window.writes=[];window.removes=[];window.invok
 const c=document.createElement('canvas');c.width=4;c.height=3;c.getContext('2d').fillRect(0,0,4,3);
 const opts={width:4,height:3,composite:c.toDataURL(),layers:[{name:'透明件',src:c.toDataURL(),box:[0,0,1,1]}]};
 window.runTiff=async()=>{window.expectedLayr=Array.from(extractPsdLayerInfo(await layeredPsdBytes(opts,300)).layerInfo);return exportPhotoshopTiff(opts,300);};
-createRoot(document.getElementById('root')).render(<ExportStep job={{items:[],sourceSrc:'',assembly:{background:'sampled'}}} busy={false} onError={m=>window.errors.push(m)} onAction={fn=>fn().then(()=>window.done=true).catch(e=>window.errors.push(e.message))}/>);`;
+createRoot(document.getElementById('root')).render(<ExportStep current={!location.search.includes('stale')} job={{items:[],sourceSrc:'',assembly:{background:'sampled'}}} busy={false} onError={m=>window.errors.push(m)} onAction={fn=>fn().then(()=>window.done=true).catch(e=>window.errors.push(e.message))}/>);`;
 const stubs={
  partsAssembly:`export const partsAssemblyCurrent=()=>!location.search.includes('stale');export const partsExportData=async()=>({composite:''});export const partsFilename=()=>"P3夹具";export const exportParts=async(job,format,dpi)=>{window.calls.push({format,dpi});await window.runTiff();};`,
  partsVector:`export const partMember=()=>undefined;export const readPartVector=()=>undefined;`,

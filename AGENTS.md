@@ -1,3 +1,7 @@
+> 2026-11-05 P10d：画布保存改同步外置遍历并按对象复用未变画布（去全量 structuredClone，输出逐字节一致），外置缓存改 256M 字符有界 LRU；整组 nodes 订阅改精确选择器（core/stores/boardSelectors.ts，签名不含 position）；FlowEdge 拖动中停订并隐藏剪刀、松手重算。热保存阻塞 72.9→0.2ms，60 节点拖动 P95 144→约 13ms。agent-runtime.json 只做调研未改。证据见 docs/qa/perf-20261104/p10d1/、p10d2/、p10d3/。
+> 2026-11-05 P10c：拆件像素运算移入 module Worker（core/partsPixelWorker.ts + partsPixelClient.ts，字节仍走 P6a fetchBytes，Worker 不可用回退主线程且逐字节一致），图片读取统一 core/imagePixels.ts（maskCanvas.loadImg 重导出）；面板拆出 PartRow/PartsStatusBar/工具栏/预览，秒级进度只刷新状态栏。批量蒙版等流程主线程长任务由最长约 1s 降为 0。证据见 docs/qa/parts-workflow-20261104/p10c1/、p10c2/。
+> 2026-11-04 P10b：拆件逐件蒙版方式（自动/不抠底/矩形/圆角/椭圆/正圆），满屏近底色只提示；蒙版不进重绘指纹。证据见 docs/qa/parts-workflow-20261104/p10b/。
+> 2026-11-04 P10a：拆件指纹改用图片摘要并自动压缩旧数据，修复图层组调整时内存耗尽；面板改精确订阅。证据见 docs/qa/parts-workflow-20261104/p10a/。
 > 2026-11-05 P9f：真实 OCR 重叠同行合并、低置信度忽略与恢复、旋转拉丁文字按 x 轴映射；中文原文剔除不改指纹，去字按字高外扩并保护邻字，模型 repair 增加边界中值色调场与内侧羽化；离线实图、接缝指标与回归边界见 docs/qa/parts-workflow-20261104/p9f/。 P9g：初始化清理恢复 abort，缺省修补也做接缝校正。
 > 2026-11-05 P9e：海报精修保留独立模式，舞台使用原像素等比预览；新增只读环境预检、拆件框导入与 OCR 文案同步，纯色底跳过 Qwen，三处顶部提示改为不占布局的浮层；隔离回归与三主题截图见 docs/qa/p9e/。
 > 2026-11-05 P9d：资产库图片与矢量共用 Lightbox 缩放查看器，组内预览保留展开并按成员顺序循环；三类生成节点共用限宽结果条与溢出网格，证据见 docs/qa/p9d/。

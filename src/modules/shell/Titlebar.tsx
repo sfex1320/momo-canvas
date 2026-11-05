@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {abortNode,abortNodeTasks,useRunTasks,runTaskLabel,trackRunCommand,type RunTask} from "../../core/runControl";
 import {PopLayer} from "../../ui/PopSelect";
 import { useBoard } from "../../core/stores/boardStore";
+import {useBoardContentNodes} from '../../core/stores/boardSelectors';
 import { resolveModelCard, useSettings } from "../../core/stores/settingsStore";
 import { toast, useUi, type ErrLogItem } from "../../core/stores/uiStore";
 import { useAssets } from "../../core/stores/assetStore";
@@ -635,7 +636,7 @@ export function Titlebar() {
 }
 
 export function RunningNodes(){
-  const tasks=useRunTasks(s=>s.tasks),recent=useRunTasks(s=>s.recent),boards=useBoard(s=>s.boards),nodes=useBoard(s=>s.nodes),activeId=useBoard(s=>s.activeId),request=useUi(s=>s.runWindowRequest);
+  const tasks=useRunTasks(s=>s.tasks),recent=useRunTasks(s=>s.recent),boards=useBoard(s=>s.boards),nodes=useBoardContentNodes(useBoard),activeId=useBoard(s=>s.activeId),request=useUi(s=>s.runWindowRequest);
   const [open,setOpen]=useState(false),[now,setNow]=useState(Date.now()),anchor=useRef<HTMLDivElement>(null);
   const entries=useMemo(()=>{
     const grouped=new Map<string,RunTask>();

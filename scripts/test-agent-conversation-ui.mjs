@@ -28,7 +28,7 @@ async function run({root,out,esbuild}) {
  assert(groupStart>0);
 
  const modules={
-  react:host+`export const Fragment='fragment',useState=(...a)=>h().useState(...a),useRef=(...a)=>h().useRef(...a),useEffect=(...a)=>h().useEffect(...a);`,
+  react:host+`export const Fragment='fragment',useMemo=f=>f(),useState=(...a)=>h().useState(...a),useRef=(...a)=>h().useRef(...a),useEffect=(...a)=>h().useEffect(...a);`,
   jsx:`export const jsx=(type,props,key)=>({type,props:props||{},key}),jsxs=jsx,Fragment='fragment';`,
   board:host+`export const useBoard=Object.assign(f=>f(h().board),{getState:()=>h().board});`,
   agent:host+`export const useAgent=Object.assign(f=>f(h().agent),{getState:()=>h().agent,setState:p=>Object.assign(h().agent,p)});`,

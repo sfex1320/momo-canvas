@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import type {AgentRuntimeRun,AgentRuntimeTask} from '../../core/types';
 import {useBoard} from '../../core/stores/boardStore';
+import {useBoardContentNodes} from '../../core/stores/boardSelectors';
 import {useAssets} from '../../core/stores/assetStore';
 import {useAgentRuns} from '../../core/agentRuntime/store';
 import {previewAgentSharedOutputReplacement,type AgentSharedOutputPreview} from '../../core/agentRuntime/incrementalPreview';
@@ -11,10 +12,11 @@ import {agentFingerprint} from '../../core/agentRuntime/fingerprint';
 type Act=(fn:()=>Promise<unknown>)=>void;
 /** 显式选择原生产输出的完整消费者；原单run采用入口保持独立。 */
 export function AgentSharedOutputControls({run,task,oldId,newId,reason,disabled,pending,act,manual=false}:{run:AgentRuntimeRun;task:AgentRuntimeTask;oldId:string;newId:string;reason:string;disabled:boolean;pending:boolean;act:Act;manual?:boolean}){
- const activeId=useBoard(s=>s.activeId),nodes=useBoard(s=>s.nodes),edges=useBoard(s=>s.edges),runs=useAgentRuns(s=>s.runs),[currentMode,setCurrentMode]=useState(false),[selected,setSelected]=useState<string[]>([]),[preview,setPreview]=useState<AgentSharedOutputPreview>(),[error,setError]=useState(''),[reading,setReading]=useState(false),request=useRef<AbortController|null>(null);
+ const activeId=useBoard(s=>s.activeId),nodes=useBoardContentNodes(useBoard),edges=useBoard(s=>s.edges),runs=useAgentRuns(s=>s.runs),[currentMode,setCurrentMode]=useState(false),[selected,setSelected]=useState<string[]>([]),[preview,setPreview]=useState<AgentSharedOutputPreview>(),[error,setError]=useState(''),[reading,setReading]=useState(false),request=useRef<AbortController|null>(null);
  const clear=()=>{request.current?.abort();request.current=null;setPreview(undefined);setReading(false);setError('')};
  useEffect(()=>{clear();return()=>request.current?.abort()},[activeId,nodes,edges,runs,oldId,newId,reason,selected,currentMode,manual]);
  useEffect(()=>{clear();setSelected([]);setCurrentMode(false)},[manual]);
+ useEffect(()=>useBoard.subscribe((state,previous)=>{if(state.nodes!==previous.nodes||state.edges!==previous.edges)clear()}),[]);
  useEffect(()=>useAssets.subscribe(()=>clear()),[]);
  if(manual&&task.kind==='videoGen'&&run.directorBinding)return null;
  if(manual&&!edges.some(e=>e.source===task.nodeId&&runs.some(r=>r.id!==run.id&&r.applied&&r.boardId===run.boardId&&r.tasks.some(t=>t.nodeId===e.target))))return null;
