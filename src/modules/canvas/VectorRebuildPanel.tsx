@@ -30,6 +30,7 @@ import type {
   VectorRebuildRegion,
 } from "../../core/vectorRebuild";
 import { useUi } from "../../core/stores/uiStore";
+import * as vectorHost from '../../core/vectorRebuild/store';
 import { VectorPartsStatus } from './VectorPartsStatus';
 import { openVectorPartsSettings } from '../../core/stores/vectorPartsStore';
 import { asVectorRebuildDraft, constraintRefusal, getVectorRebuildExecutionPlan, normalizeVectorCandidate } from "../../core/vectorRebuild/draft";
@@ -228,6 +229,7 @@ export function VectorRebuildEditor({
   /** 真实模式才按核心能力收敛输入；QA 装载保留交互供行为测试 */
   const closePanel = () => (onClose ? onClose() : useUi.getState().setVectorRebuildNodeId(null));
   const [draft, setDraft] = useState<VectorRebuildDraft | null>(fixture?.draft ?? null);
+  const partTarget=nodeId.startsWith('vector-part@')||!!draft?.partsTarget;
   const gateConstraints = true;
   const [error, setError] = useState(fixture?.error ?? "");
   const [progress, setProgress] = useState("");
@@ -358,8 +360,8 @@ export function VectorRebuildEditor({
       if (!local || local.execution !== "running") return;
       const s = boardState.getState();
       if (s.activeId !== local.boardId) return;
-      const node = s.nodes.find((n) => n.id === local.nodeId);
-      const persisted = asVectorRebuildDraft(node ? (node.data as Record<string, unknown>).vectorRebuild : undefined);
+      const node = local.partsTarget ? vectorHost.currentMainImage(local.nodeId,local.boardId)?.node : s.nodes.find(n=>n.id===local.nodeId);
+      const persisted = local.partsTarget ? vectorHost.readVectorDraft(node) : asVectorRebuildDraft(node ? (node.data as Record<string,unknown>).vectorRebuild : undefined);
       if (!persisted || persisted.id !== local.id || persisted.boardId !== local.boardId || persisted.nodeId !== local.nodeId) return;
       if (persisted.operationRevision <= local.operationRevision || persisted.execution === "running") return;
       // 草稿终态高于组件外缓存；中止过期等待并释放登记，旧回调不得覆盖新任务。
@@ -669,7 +671,7 @@ export function VectorRebuildEditor({
       const fresh = await core.openVectorRebuild(nodeId, controller.signal);
       if (!mounted.current) return;
       authRef.current = fresh; draftRef.current = fresh; setDraft(fresh);
-      setProgress(target === "new-node" ? "已输出为新节点，原图保留；新节点保留 PNG 与可导出的 SVG" : "已替换当前图片，可撤销恢复原图");
+      setProgress(partTarget ? "已应用到拆件草稿，④预览与⑤导出同步更新" : target === "new-node" ? "已输出为新节点，原图保留；新节点保留 PNG 与可导出的 SVG" : "已替换当前图片，可撤销恢复原图");
     } finally { if (runAbort.current === controller) runAbort.current = null; }
   });
   const undoApply = () => void action(async (signal) => {
@@ -1030,7 +1032,7 @@ export function VectorRebuildEditor({
       ? "先完成一次重建并选中候选"
       : running
         ? "重建进行中"
-        : "把当前矢量候选应用为图片新版本（可撤销）";
+        : partTarget ? "应用到拆件草稿，保持原位图" : "把当前矢量候选应用为图片新版本（可撤销）";
   const layoutActionTitle = "QA 布局装载只读：真实重建/取消/应用/导出需核心与真实节点";
   const boxW = fit ? fit.w * zoom : undefined;
   const boxH = fit ? fit.h * zoom : undefined;
@@ -1479,7 +1481,7 @@ export function VectorRebuildEditor({
                 {displayError && showErrorDetails ? <div className="vr-error-details" data-vr-error-raw="true"><strong>错误详情</strong><button className="icon-btn" aria-label="关闭错误详情" onClick={() => setShowErrorDetails(false)}><IcClose size={14} /></button><pre>{errorDetails}</pre></div> : null}
               </div>
               <div className="vr-tool-row">
-                <button className="vr-text-button" disabled={frozen || layoutOnly} title={layoutOnly?layoutActionTitle:frozenReason||"撤销上一步画布操作，图片与草稿一起恢复"} onClick={() => { if(candidate?.structured && moveHistory.current.past.length)travelMove('undo');else undoApply(); }}>撤销</button>
+                <button className="vr-text-button" disabled={frozen || layoutOnly || partTarget&&!(candidate?.structured&&moveHistory.current.past.length)} title={layoutOnly?layoutActionTitle:frozenReason||(partTarget?"撤销本次部件移动":"撤销上一步画布操作，图片与草稿一起恢复")} onClick={() => { if(candidate?.structured && moveHistory.current.past.length)travelMove('undo');else undoApply(); }}>撤销</button>
                 <button className="vr-text-button" onClick={discardDraft} disabled={frozen || !draft.candidates.length} title={frozenReason||(!draft.candidates.length?"尚无候选可放弃":"清空候选与选择，保留参数与保护框")}>{confirmDiscard ? "确认放弃草稿？" : "放弃草稿"}</button>
                 <span className="vr-footer-divider" />
                 <div ref={exportAnchor} className="vr-export-menu">
@@ -1490,8 +1492,8 @@ export function VectorRebuildEditor({
                     {candidate?.outlineSvg?<button role="menuitem" className="pop-item" disabled={layoutOnly||frozen} title={frozenReason||(layoutOnly?layoutActionTitle:"仅导出独立路径副本；工程继续保留可编辑文字，字体文件不打包")} onClick={()=>{setExportOpen(false);void exportSvg(true);}}><IcDownload size={14}/>文字转曲副本</button>:null}
                   </div></PopLayer>:null}
                 </div>
-                <button className="btn" disabled={frozen || !candidate || failBlock || layoutOnly} title={layoutOnly ? layoutActionTitle : frozenReason || applyTitle} onClick={() => apply("replace")}><IcCheck size={14} />替换原图</button>
-                <button className="btn primary" disabled={frozen || !candidate || failBlock || layoutOnly} title={layoutOnly?layoutActionTitle:frozenReason||(!candidate||failBlock?applyTitle:"保留原图，在下游建立独立结果图片节点，SVG 随草稿保留可导出")} onClick={() => apply("new-node")}><IcCheck size={14} />输出为新节点</button>
+                <button className="btn" disabled={frozen || !candidate || failBlock || layoutOnly} title={layoutOnly ? layoutActionTitle : frozenReason || applyTitle} onClick={() => apply("replace")}><IcCheck size={14} />{partTarget?'应用到拆件':'替换原图'}</button>
+                {!partTarget&&<button className="btn primary" disabled={frozen || !candidate || failBlock || layoutOnly} title={layoutOnly?layoutActionTitle:frozenReason||(!candidate||failBlock?applyTitle:"保留原图，在下游建立独立结果图片节点，SVG 随草稿保留可导出")} onClick={() => apply("new-node")}><IcCheck size={14} />输出为新节点</button>}
                 {!candidate || failBlock || layoutOnly ? <InfoTip label="导出与应用条件">{layoutOnly ? layoutActionTitle : applyTitle}</InfoTip> : null}
               </div>
             </footer>

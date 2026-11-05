@@ -14,7 +14,7 @@ import {PartsPopover} from './parts/PartsPopover';
 import {PlanarStep} from './parts/PlanarStep';
 import {AssembleStep} from './parts/AssembleStep';
 import {ExportStep} from './parts/ExportStep';
-import {partsAssemblyCurrent,partsAssemblyKey} from '../../core/partsAssembly';
+import {partsAssemblyCurrent,partsAssemblyKey,cachedPartsAssembly,partsAssemblyFingerprint} from '../../core/partsAssembly';
 import {nodeMainImage} from '../../core/nodeEdit';
 import {uid, errMsg} from '../../core/utils';
 import {newQuickElements, editQuickElements, latestQuickElements, planQuickElements, detectQuickElementsLocal, describeQuickElements, runQuickElements,
@@ -56,6 +56,8 @@ export function QuickElementsPanel({nodeId, onClose, onPoster}: {nodeId: string;
   const [precision, setPrecision] = useState<QuickElementItem>(), [quote, setQuote] = useState<ReturnType<typeof quoteQuickElements>>();
   const [itemPopoverId, setItemPopoverId] = useViewState(''), [batchOpen, setBatchOpen] = useViewState(false), [mergeIds, setMergeIds] = useViewState<string[]>([]);
   const itemAnchor = useViewRef<HTMLElement>(null), batchAnchor = useViewRef<HTMLButtonElement>(null), quoteAnchor = useViewRef<HTMLElement>(null);
+  const [preparedStamp,setPreparedStamp]=useViewState('');
+  const onAssemblyPrepared=useCallback((value:QuickElementJob)=>setPreparedStamp(value.id+':'+partsAssemblyFingerprint(value)),[]);
   const [clearConfirm, setClearConfirm] = useViewState(false), [removed, setRemoved] = useViewState<RemovedParts>();
   const dragCheck = useViewRef<{pointerId:number; target:boolean; y:number; visited:Set<string>} | undefined>(undefined);
   const deleteFromKey = useViewRef<() => void>(() => {});
@@ -128,6 +130,7 @@ export function QuickElementsPanel({nodeId, onClose, onPoster}: {nodeId: string;
     return {chosen,ready,readyIds,unreadyReason};
   },[job]);
   const hasReady = !!ready.length;
+  const outputIds=ready.filter(i=>!job?.assembly?.hidden?.includes(i.id)).map(i=>i.id);
   const begin = (ids?: string[], failuresOnly = false, anchor?: HTMLElement) => {if (!job) return; try {
     const approved = quoteQuickElements(job, ids, failuresOnly); setError('');
     if ([...approved.cards.values()].every(card => card.protocol === 'codex')) void action(() => runQuickElements(job, approved.ids, 'redraw', report, approved), approved.ids);
@@ -174,8 +177,9 @@ export function QuickElementsPanel({nodeId, onClose, onPoster}: {nodeId: string;
   const steps = ['平面总稿', '识别框选', '高清重绘', '原位组装', '导出'];
   const assemblyKey=useBoard(()=>partsAssemblyKey(job));
   const assemblyCurrent = useMemo(()=>!!job&&partsAssemblyCurrent(job),[job,assemblyKey]);
-  const canStep = (n: number) => n === 1 || n === 2 && sheetReady || n === 3 && !!job?.items.length || n === 4 && hasReady || n === 5 && assemblyCurrent;
-  const reason = (n: number) => n === 5 ? '请先在④组装或更新图层组' : n === 2 ? '请先生成总稿或选择已是平面图' : n === 3 ? '请先框选部件' : unreadyReason;
+  const exportReady=useMemo(()=>hasReady&&!!job&&!!cachedPartsAssembly(job),[job,hasReady,preparedStamp]);
+  const canStep = (n: number) => n === 1 || n === 2 && sheetReady || n === 3 && !!job?.items.length || n === 4 && hasReady || n === 5 && exportReady;
+  const reason = (n: number) => n === 5 ? '请先在④准备原位预览，再直接导出' : n === 2 ? '请先生成总稿或选择已是平面图' : n === 3 ? '请先框选部件' : unreadyReason;
   const previewPlan=usePartsPreviewPlan(job?.items);
   // 事件桥只持有当前视图的操作；行的回调引用不随草稿、弹窗或合并选择变化。
   const handlers=useViewRef({selectItem,toggleMerge,patchItem,setChecks,paintChecks,remove,changeBox,add,merge,job,action,report,selected,mergeSelection,itemPopoverId,batchOpen,actualPixels});
@@ -210,7 +214,7 @@ export function QuickElementsPanel({nodeId, onClose, onPoster}: {nodeId: string;
       onDetect={onDetect} onPlan={onPlan} onAdd={onAdd} onMerge={onMerge} onRemove={onRemoveSelection} onDescribe={onDescribe} onClear={onClear}/>}
     {job && clearConfirm && <div className="qe-confirm" role="region" aria-label="确认清空部件"><span>清空全部 {job.items.length} 件？5 秒内可撤销。</span><button className="btn sm" disabled={busy || !!quote} onClick={()=>remove(job.items.map(i=>i.id))}>确认清空</button><button className="btn sm" onClick={()=>setClearConfirm(false)}>取消</button></div>}
     {step === 1 ? <PlanarStep nodeId={nodeId} onDirect={() => {setDirect(true); setStep(2);}}/> : !job ? <div className="qe-loading">{error || '正在读取原图…'}</div> : <>
-      {step === 4 ? <AssembleStep job={job} current={assemblyCurrent} busy={busy} onPatch={patch} onAction={fn=>void action(fn)} onError={fail} onRedraw={id=>{setSelectedId(id);setStep(3);setPreview(job.items.find(i=>i.id===id)?.result?'result':'source');}}/> : step === 5 ? <ExportStep job={job} current={assemblyCurrent} busy={busy} onAction={fn=>void action(fn)} onError={fail}/> : <div className="qe-body">
+      {step === 4 ? <AssembleStep key={job.id} job={job} current={assemblyCurrent} busy={busy} selectedId={selectedId} onSelect={setSelectedId} onPrepared={onAssemblyPrepared} onPatch={patch} onAction={fn=>void action(fn)} onError={fail} onRedraw={id=>{setSelectedId(id);setStep(3);setPreview(job.items.find(i=>i.id===id)?.result?'result':'source');}}/> : step === 5 ? <ExportStep key={job.id} job={job} current={exportReady} busy={busy} onAction={fn=>void action(fn)} onError={fail}/> : <div className="qe-body">
         <PartsPreview plan={previewPlan} sourceSize={job.sourceSize} selectedId={selected?.id ?? ''} result={result} src={src} preview={preview} background={background} actualPixels={actualPixels}
           locked={busy || !!quote} readOnly={step!==2} mergeSelection={mergeSelection} onPreview={onPreview} onBackground={onBackground} onPixels={onPixels} onToggleMerge={onToggleMerge} onSelect={onPreviewSelect} onChange={onChangeBox}/>
         <section className="qe-controls">
@@ -228,7 +232,7 @@ export function QuickElementsPanel({nodeId, onClose, onPoster}: {nodeId: string;
         {busy ? <button className="btn" onClick={() => stopQuickElements(job)}>停止任务</button> : <>
           {step === 3 && <><button className="btn primary" disabled={!chosen.length || !!quote} onClick={e => begin(undefined, false, e.currentTarget)}>批量重绘</button><button className="btn" disabled={!chosen.length || !!quote} onClick={e => begin(undefined, true, e.currentTarget)}>重试未完成</button>
           <button className="btn" disabled={!chosen.some(i => i.result) || !!quote} onClick={() => local('clean')}>批量应用蒙版</button></>}
-          {(step === 3 || step === 4 || step === 5) && <details className="qe-secondary"><summary>更多出口</summary><div className="qe-toolbar"><button className="btn sm" disabled={!hasReady || !!quote} title={!hasReady?reason(4):undefined} onClick={() => {try {setJob(publishQuickElements(job)); info('已将就绪素材送到画布');} catch (e) {fail(errMsg(e));}}}>送到画布</button><button className="btn sm" disabled={!hasReady || !!quote} title={!hasReady?reason(4):undefined} onClick={() => void action(() => downloadQuickElements(job))}>下载 PNG 素材包</button></div></details>}{step === 2 && <button className="btn primary" disabled={!job.items.length || !!quote} onClick={() => setStep(3)}>继续高清重绘</button>}{step === 3 && <button className="btn primary" disabled={!hasReady || !!quote} title={!hasReady ? reason(4) : undefined} onClick={() => setStep(4)}>继续原位组装</button>}{step === 4 && <button className="btn primary" disabled={!assemblyCurrent || !!quote} title={!assemblyCurrent ? reason(5) : undefined} onClick={() => setStep(5)}>继续导出</button>}
+          {(step === 3 || step === 4 || step === 5) && <details className="qe-secondary"><summary>更多出口</summary><div className="qe-toolbar"><button className="btn sm" disabled={!outputIds.length || !!quote} title={!outputIds.length?reason(4):undefined} onClick={() => {try {setJob(publishQuickElements(job,outputIds)); info('已将就绪素材送到画布');} catch (e) {fail(errMsg(e));}}}>送到画布</button><button className="btn sm" disabled={!outputIds.length || !!quote} title={!outputIds.length?reason(4):undefined} onClick={() => void action(() => downloadQuickElements(job,outputIds))}>下载 PNG 素材包</button></div></details>}{step === 2 && <button className="btn primary" disabled={!job.items.length || !!quote} onClick={() => setStep(3)}>继续高清重绘</button>}{step === 3 && <button className="btn primary" disabled={!hasReady || !!quote} title={!hasReady ? reason(4) : undefined} onClick={() => setStep(4)}>继续原位组装</button>}{step === 4 && <button className="btn primary" disabled={!exportReady || !!quote} title={!exportReady ? reason(5) : undefined} onClick={() => setStep(5)}>继续导出</button>}
         </>}
       </div></footer>
     </>}

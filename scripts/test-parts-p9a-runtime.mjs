@@ -74,7 +74,7 @@ try{
  });
  await check('②模型移入批量设置、框选分裂菜单使用图标并说明禁用原因',async()=>{
   await reset(2);assert.equal(await page.locator('.qe-controls').getByText('识图模型',{exact:true}).count(),0);await page.getByRole('button',{name:'批量设置',exact:true}).click();await page.getByRole('dialog',{name:'总体批量设置',exact:true}).locator('label').filter({hasText:/^识图模型/}).locator('.model-picker').waitFor();await page.keyboard.press('Escape');
-  assert.match(await page.getByRole('button',{name:'自动框选（本地·免费）',exact:true}).getAttribute('title'),/已有部件.*清空/);
+  await reset(2,true);const before=(await job()).items.filter(i=>i.id==='A'||i.id==='B');const detect=page.getByRole('button',{name:'自动框选（本地·免费）',exact:true});assert.equal(await detect.getAttribute('title'),'重新框选，保留已锁定件');await detect.click();await page.waitForFunction(()=>window.qeQA.job()?.detection==='local'&&!window.qeQA.engine.quickElementsBusy(window.qeQA.job().id));const after=(await job()).items;assert.deepEqual(after.filter(i=>i.id==='A'||i.id==='B'),before);assert.ok(!after.some(i=>i.id==='C'));assert.ok(after.some(i=>!before.some(old=>old.id===i.id)));
  });
  await check('全选反选取消；拖动以起点切换后状态涂选；不改变行与Shift合并选择，②③均适用',async()=>{
   for(const step of [2,3]){await reset(step);await page.getByRole('button',{name:'取消勾选',exact:true}).click();assert.deepEqual(await chosen(),[]);await page.getByRole('button',{name:'全选',exact:true}).click();assert.equal((await chosen()).length,3);await page.getByRole('button',{name:'反选',exact:true}).click();assert.deepEqual(await chosen(),[]);

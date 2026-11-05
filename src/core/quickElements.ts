@@ -13,7 +13,7 @@ import {estimateCost} from './pricing';
 import {budgetGate} from './capability/budget';
 import {beginTask, endTask, abortNode, acquireSlot, useRunTasks} from './runControl';
 import {errMsg, parseJsonLoose, sanitizeFilename, uid, isTauri} from './utils';
-import {quickElementFingerprint, quickElementReady, quickElementRequest, quickElementTargets, runQuickQueue, quickElementMeetsSize, quickElementPixelBox} from './quickElementRules';
+import {quickElementFingerprint, quickElementReady, quickElementRequest, quickElementTargets, runQuickQueue, quickElementMeetsSize, quickElementPixelBox, partRedrawBackground, quickElementBoxLocked, preserveQuickElementBoxes} from './quickElementRules';
 import {type detectSheetParts, partsDetectionSuspicious} from './partsDetect';
 import {type SheetBackground} from './partsAssemble';
 import {composeItemPrompt,partPromptWithoutCopy} from './partsPrompt';
@@ -22,6 +22,7 @@ import {normalizePartMask} from './partsMask';
 import {imageCanvas,imagePng} from './imagePixels';
 import {runPartsPixelTask,retainPartsPixelSheet} from './partsPixelClient';
 import type {PixelInspection} from './partsPixelWorker';
+import {parsePartsComfyKey, partsComfyUnavailable, partsRedrawCard, runPartsComfy} from './partsComfyEngine';
 
 const tasks = new Set<string>();
 const taskId = (job: QuickElementJob) => `quick-elements:${job.id}`;
@@ -81,6 +82,8 @@ export async function newQuickElements(sourceNodeId: string, src: string, signal
 }
 export function editQuickElements(input: QuickElementJob, patch: Partial<QuickElementJob>) {
   if (quickElementsBusy(input.id) || !current(input)) throw Error('请等待当前任务结束，并使用最新原图草稿');
+  if(patch.items?.some(item=>{const old=input.items.find(i=>i.id===item.id);return old&&quickElementBoxLocked(input,old)&&item.boxUnlocked!==true&&JSON.stringify(old.box)!==JSON.stringify(item.box);}))
+    throw Error('请先解锁已完成部件的识别框，再调整范围');
   const job = {...input, ...patch, revision: input.revision + 1}; save(job); return job;
 }
 function strictCard(role: ModelRole, key?: string): ModelCard {
@@ -152,14 +155,15 @@ function itemSemantics(item: QuickElementItem, value: Record<string, unknown>): 
   next.description = typeof value.description === 'string' ? value.description.trim() : composeItemPrompt(next);
   return next;
 }
-function describeItems(items: QuickElementItem[], values: unknown[]) {
-  const result = items.map(item => canDescribe(item) && !item.spec ? {...item, spec: readItemSpec({})} : item), seen = new Set<number>();
+function describeItems(items: QuickElementItem[], values: unknown[], job?:QuickElementJob) {
+  const editable=(item:QuickElementItem)=>canDescribe(item)&&(!job||!quickElementBoxLocked(job,item));
+  const result = items.map(item => editable(item) && !item.spec ? {...item, spec: readItemSpec({})} : item), seen = new Set<number>();
   for (const value of values) {
     if (!value || typeof value !== 'object' || !('index' in value)) continue;
     const v = value as Record<string, unknown>, index = v.index;
     if (typeof index !== 'number' || !Number.isInteger(index) || index < 1 || index > items.length || seen.has(index)) continue;
     seen.add(index);
-    if (canDescribe(items[index - 1])) result[index - 1] = itemSemantics(items[index - 1], v);
+    if (editable(items[index - 1])) result[index - 1] = itemSemantics(items[index - 1], v);
   }
   return result;
 }
@@ -167,7 +171,6 @@ function describeItems(items: QuickElementItem[], values: unknown[]) {
 /** 视觉模型只给可修改的拆件清单，确认执行前不调用绘画模型。 */
 export async function planQuickElements(input: QuickElementJob, onProgress: (message: string) => void) {
   if (!current(input) || tasks.has(input.id)) throw Error('原图已变化或有任务正在运行');
-  if (input.items.length) throw Error('已有拆件计划，请先清空计划或在现有清单中调整');
   const card = strictCard('chat', input.recognitionModelId);
   if (!chatCaps(card).vision) throw Error('请选择支持识图的对话模型');
   const gate = budgetGate(estimateCost(card.model, {inTok: 5000, outTok: 2500}), '识别元素拆件清单', {billing: card.protocol === 'codex' ? 'subscription' : undefined});
@@ -206,7 +209,7 @@ export async function planQuickElements(input: QuickElementJob, onProgress: (mes
     // 最终写回会推进草稿版本；停止监听，避免将本任务的写回误判为外部修改。
     unsubscribe();
     useUsage.getState().record(card, {ok: true, durMs: Date.now() - started});
-    const job: QuickElementJob = {...input, items, detection: 'ai', planError: undefined, revision: input.revision + 1}; save(job); return job;
+    const job: QuickElementJob = {...input, items:preserveQuickElementBoxes(input,items), detection: 'ai', planError: undefined, revision: input.revision + 1}; save(job); return job;
   } catch (error) {
     failure=errMsg(error);
     unsubscribe();
@@ -219,7 +222,6 @@ export async function planQuickElements(input: QuickElementJob, onProgress: (mes
 /** 纯本地框选不调用模型，也不收录裁片节点。 */
 export async function detectQuickElementsLocal(input: QuickElementJob, onProgress: (message: string) => void) {
   if (!current(input) || tasks.has(input.id)) throw Error('原图已变化或有任务正在运行');
-  if (input.items.length) throw Error('已有拆件计划，请先清空计划或在现有清单中调整');
   const signal = beginTask(taskId(input), '本地检测部件范围', {nodeId: input.sourceNodeId, boardId: input.boardId, editor: 'quick'}); tasks.add(input.id);
   const unsubscribe = useBoard.subscribe(() => {if (!current(input)) stopQuickElements(input);});
   let failure: string | undefined;
@@ -231,7 +233,7 @@ export async function detectQuickElementsLocal(input: QuickElementJob, onProgres
     if (!result.parts.length) throw Error('没有检测到有效部件，请改用 AI 识别或手动添加');
     if (result.diagnostics.warnings.length) progress.stage(`本地检测：${result.diagnostics.warnings.join('；')}`);
     signal.throwIfAborted(); if (!current(input)) throw Error('原图已变化，检测结果未写回');
-    const items = localItems(result);
+    const items = preserveQuickElementBoxes(input,localItems(result));
     unsubscribe();
     const job: QuickElementJob = {...input, items, detection: 'local', planError: undefined, revision: input.revision + 1}; save(job); return job;
   } catch (error) {
@@ -265,7 +267,7 @@ export async function describeQuickElements(input: QuickElementJob, onProgress: 
     signal.throwIfAborted(); if (!current(input)) throw Error('原图已变化，命名结果未写回');
     const raw = parseJsonLoose(response.text) as {elements?: Array<Record<string, unknown>>} | null;
     if (!Array.isArray(raw?.elements)) throw Error('命名结果格式无效，请重试');
-    const items = describeItems(input.items, raw.elements);
+    const items = describeItems(input.items, raw.elements,input);
     unsubscribe();
     useUsage.getState().record(card, {ok: true, durMs: Date.now() - started});
     const job = {...input, items, planError: undefined, revision: input.revision + 1}; save(job); return job;
@@ -280,10 +282,17 @@ export async function describeQuickElements(input: QuickElementJob, onProgress: 
 export function quoteQuickElements(job: QuickElementJob, ids?: string[], failuresOnly = false) {
   const items = quickElementTargets(job, ids, failuresOnly);
   if (!items.length) throw Error(failuresOnly ? '没有需要重试的件' : '请勾选需要处理的元素');
-  const cards = new Map(items.map(item => [item.id, strictCard('image', {...job.config, ...item.config}.modelId)]));
-  const cost = [...cards.values()].reduce((total, card) => total + estimateCost(card.model, {images: 1}), 0);
+  const cards = new Map(items.map(item => {
+    const key = {...job.config, ...item.config}.modelId;
+    const unavailable = partsComfyUnavailable(key); if (unavailable) throw Error(unavailable);
+    if (parsePartsComfyKey(key)) {
+      return [item.id, partsRedrawCard(key)] as const;
+    }
+    return [item.id, strictCard('image', key)] as const;
+  }));
+  const cost = [...cards.values()].reduce((total, card) => total + (parsePartsComfyKey(card.id) ? 0 : estimateCost(card.model, {images: 1})), 0);
   return {ids: items.map(i => i.id), cards, cost, revision: job.revision,
-    models: [...new Set([...cards.values()].map(c => `${c.name} · ${c.model}`))]};
+    models: [...new Set([...cards.values()].map(c => parsePartsComfyKey(c.id) ? c.model : `${c.name} · ${c.model}`))]};
 }
 
 async function inspectResult(job: QuickElementJob, item: QuickElementItem, src: string, rawSrc: string,
@@ -314,8 +323,9 @@ export async function runQuickElements(input: QuickElementJob, ids: string[], ac
   if (!targets.length) {onProgress(summary()); return input;}
   if (action === 'redraw' && (!quote || quote.revision !== input.revision || targets.some(i => !quote.cards.has(i.id))))
     throw Error('请按当前清单重新确认批量重绘');
-  if (action === 'redraw') {
-    const gate = budgetGate(quote!.cost, '元素批量重绘', {skipPerRunCap: true, billing: [...quote!.cards.values()].every(c => c.protocol === 'codex') ? 'subscription' : undefined});
+  if (action === 'redraw' && [...quote!.cards.values()].some(c => !parsePartsComfyKey(c.id))) {
+    const cloudCards = [...quote!.cards.values()].filter(c => !parsePartsComfyKey(c.id));
+    const gate = budgetGate(quote!.cost, '元素批量重绘', {skipPerRunCap: true, billing: cloudCards.every(c => c.protocol === 'codex') ? 'subscription' : undefined});
     if (gate.block) throw Error(gate.block);
   }
   let job = input;
@@ -327,6 +337,7 @@ export async function runQuickElements(input: QuickElementJob, ids: string[], ac
   const commit = (id: string, status: QuickElementItem['status'], result?: QuickElementResult, error?: unknown) => {
     if (!current(job, false)) return;
     job = {...job, revision: job.revision + 1, items: job.items.map(item => item.id !== id ? item : {...item, status,
+      ...(action==='redraw'&&status==='done'&&result?{boxUnlocked:undefined}:{}),
       error: error ? errMsg(error).slice(0, 500) : undefined, ...(result ? {result, previousResults: item.result ? [...(item.previousResults ?? []), item.result].slice(-8) : item.previousResults} : {})})};
     save(job);
   };
@@ -353,14 +364,11 @@ export async function runQuickElements(input: QuickElementJob, ids: string[], ac
       if (action === 'clean') {
         if (!item.result || item.result.inputFingerprint !== quickElementFingerprint(input, item)) throw Error('请先生成或提取当前元素');
         const mask = normalizePartMask(item.mask), previous = item.result;
-        let src = previous.rawSrc, notice: string | undefined, inspected:PixelInspection|undefined;
-        if (mask.mode !== 'none') {
-          // 始终从原始素材重做；自动轮廓沿用 P9b，形状允许处理已透明件。
-          const cleaned=await runPartsPixelTask({type:'mask',image:{src:previous.rawSrc},...(mask.mode==='auto'?{sheet,item:{box:item.box}}:{}),mask,background},{signal});
-          notice = cleaned.notice;inspected=cleaned;
-          signal.throwIfAborted();
-          src = await storeImage(input, cleaned.png, `${item.name} 蒙版候选`, `${attempt}:${id}:${mask.mode === 'auto' ? 'clean' : 'mask'}`);
-        }
+        // 不抠底同样走像素处理：透明原始图需按总稿或组装底色铺成不透明。
+        const cleaned=await runPartsPixelTask({type:'mask',image:{src:previous.rawSrc},sheet,item:{box:item.box},mask,background,assemblyBackgroundColor:input.assembly?.backgroundColor},{signal});
+        const notice=cleaned.notice,inspected=cleaned;
+        signal.throwIfAborted();
+        const src = await storeImage(input, cleaned.png, `${item.name} 蒙版候选`, `${attempt}:${id}:${mask.mode === 'auto' ? 'clean' : 'mask'}`);
         const result = await inspectResult(input, item, src, previous.rawSrc, previous.method, previous.requestedSize, previous.requestedResolution, previous.model, background,signal,inspected);
         counts[mask.mode === 'auto' ? 'auto' : mask.mode === 'none' ? 'none' : 'shape']++;
         return {...result, mask, inputFingerprint:previous.inputFingerprint, notice: [result.notice, notice].filter(Boolean).join('；') || undefined};
@@ -373,26 +381,44 @@ export async function runQuickElements(input: QuickElementJob, ids: string[], ac
         return inspectResult(input, item, src, src, 'crop', config.resolution === 'original' ? `${crop.w}x${crop.h}` : undefined, undefined, undefined, background,signal);
       }
       const card = quote!.cards.get(id)!;
-      const gate = budgetGate(estimateCost(card.model, {images: 1}), '重绘一件元素', {billing: card.protocol === 'codex' ? 'subscription' : undefined});
-      if (gate.block) throw Error(gate.block);
+      const comfy = !!parsePartsComfyKey(card.id);
+      if (!comfy) {
+        const gate = budgetGate(estimateCost(card.model, {images: 1}), '重绘一件元素', {billing: card.protocol === 'codex' ? 'subscription' : undefined});
+        if (gate.block) throw Error(gate.block);
+      }
       // 裁片是总稿原像素；在实际裁片的半开范围扫描，避免浮点ceil多读邻列而改变比例。
       const referenceBounds = prepared.reference ?? undefined;
-      const req = quickElementRequest(card, config, item, input.sourceSize, {withOrigin, referenceBounds});
+      const mask=normalizePartMask(item.mask),redrawBackground=partRedrawBackground(card,mask,prepared.colors);
+      const req = quickElementRequest(card, config, item, input.sourceSize, {withOrigin, referenceBounds,background:redrawBackground});
       const release = await acquireSlot(signal), started = Date.now(); let received = false;
       let sent: {requestedSize?: string; requestedResolution?: string} = {};
       try {
-        const results = await generateImage(card, {...req, prompt: `${req.prompt}\n整体拆件要求：${partPromptWithoutCopy(item,input.requirements)}`, refImages: withOrigin ? [reference, cropSrc, originReference] : [reference, cropSrc],
-          signal, onRequestSpec: value => {sent = value;}});
+        const prompt = `${req.prompt}\n整体拆件要求：${partPromptWithoutCopy(item,input.requirements)}`;
+        const references = withOrigin ? [reference, cropSrc, originReference] : [reference, cropSrc];
+        const results = comfy ? await runPartsComfy(card.id, prompt, references, req.size, signal, onProgress) :
+          await generateImage(card, {...req, prompt, refImages: references, signal, onRequestSpec: value => {sent = value;}});
         if (!results[0]) throw Error('模型未返回元素素材');
-        received = true; useUsage.getState().record(card, {ok: true, images: results.length, durMs: Date.now() - started});
+        received = true; if (!comfy) useUsage.getState().record(card, {ok: true, images: results.length, durMs: Date.now() - started});
         // 即使切画布/换图，在途付费结果仍入原画布资产；停止后不会写成成功项。
         const rawSrc = await storeImage(input, results[0], `${item.name} 模型原始素材`, `${attempt}:${id}:raw`, req.prompt, card.model);
         signal.throwIfAborted();
-        const result = await inspectResult(input, item, rawSrc, rawSrc, 'redraw', sent.requestedSize ?? req.size, sent.requestedResolution, card.model, background,signal);
+        let result = await inspectResult(input, item, rawSrc, rawSrc, 'redraw', sent.requestedSize ?? req.size, sent.requestedResolution, card.model, background,signal);
+        if(mask.mode==='none'||result.alpha.kind==='opaque'||result.alpha.kind==='soft-only'){
+          try {
+            const cleaned=await runPartsPixelTask({type:'mask',image:{src:rawSrc},sheet,item:{box:item.box},mask,background,keyColor:redrawBackground.keyColor,assemblyBackgroundColor:input.assembly?.backgroundColor},{signal});
+            signal.throwIfAborted();
+            const src=await storeImage(input,cleaned.png,`${item.name} 本地蒙版`,`${attempt}:${id}:redraw-mask`);
+            const masked=await inspectResult(input,item,src,rawSrc,'redraw',sent.requestedSize??req.size,sent.requestedResolution,card.model,background,signal,cleaned);
+            result={...masked,mask,notice:[masked.notice,cleaned.notice].filter(Boolean).join('；')||undefined};
+          } catch(error) {
+            signal.throwIfAborted();
+            result.notice=[result.notice,`本地蒙版未完成，模型原始结果已保留：${errMsg(error).slice(0,300)}`].filter(Boolean).join('；');
+          }
+        }
         if (sent.requestedSize && sent.requestedSize !== req.size) result.notice = `通道实际采用 ${sent.requestedSize}；${result.notice ?? `返回 ${result.width}×${result.height}，请核对内容。`}`;
         return checkPartResultText(item,result,signal);
       } catch (error) {
-        if (!received) useUsage.getState().record(card, {ok: false, durMs: Date.now() - started});
+        if (!received && !comfy) useUsage.getState().record(card, {ok: false, durMs: Date.now() - started});
         throw error;
       } finally {release();}
     }, commit);

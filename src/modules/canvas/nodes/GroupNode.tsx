@@ -111,9 +111,11 @@ export const GroupNode = memo(function GroupNode({ id, selected }: NodeProps) {
         <IcGroup size={15} />
         <span className="gn-title">{!artboard && !frameless && !layerGroup && typeof gdata?.title === "string" && gdata.title.trim() ? <><b title={gdata.title}>{gdata.title}</b><small>· {count} 个节点</small></> : artboard ? `画板 · ${artboard.widthMm}×${artboard.heightMm}mm` : frameless ? `分镜组 · ${count} 格` : layerGroup ? `图层组 · ${count} 层` : `组 · ${count} 个节点`}</span>
         {ordinary && <span className="gn-hint">Ctrl 拖出成员</span>}
-        <div className="gn-actions nodrag" data-node-interactive>
+        <div className="gn-actions mnode-toolbar nodrag nowheel" data-node-interactive>
         {ordinary && <PopSelect
-          title="组内排布：只整理节点位置，不合并或缩放图片"
+          triggerTitle="组内排布：只整理节点位置，不合并或缩放图片"
+          aria-label="组内排布"
+          triggerIcon
           value={gdata?.layoutMode === 'grid' ? `grid-${gdata.layoutColumns ?? 2}` : gdata?.layoutMode ?? 'auto'}
           options={[
             {value:'auto',label:'自动排布',icon:<IcGrid size={14}/>},
@@ -128,7 +130,9 @@ export const GroupNode = memo(function GroupNode({ id, selected }: NodeProps) {
         {frameless ? (
           <>
             <PopSelect
-              title="每行格数（按分镜顺序严格网格重排）"
+              triggerTitle="每行格数（按分镜顺序严格网格重排）"
+              aria-label="每行格数"
+              triggerIcon
               value={String(gdata?.storyCols ?? 3)}
               options={[1, 2, 3, 4, 5].map((n) => ({ value: String(n), label: `每行 ${n} 格`, icon: <IcGrid size={14} /> }))}
               onChange={(v) => reflowStoryboardGroup(id, Number(v))}
@@ -140,7 +144,7 @@ export const GroupNode = memo(function GroupNode({ id, selected }: NodeProps) {
               aria-label="拼接切片"
               onClick={() => void stitchStoryboardGroup(id)}
             >
-              <IcImage size={15} />
+              <IcImage size={16} />
             </button>
             <button
               className={`icon-btn nodrag ${showOrder ? "on" : ""}`}
@@ -160,25 +164,27 @@ export const GroupNode = memo(function GroupNode({ id, selected }: NodeProps) {
             </button>
           </>
         ) : null}
-        {gdata?.posterJob&&<button className="btn nodrag" onClick={()=>useUi.getState().setLayerEditorNodeId(id)}>编辑海报 · {gdata.posterJob.outputSize.width}×{gdata.posterJob.outputSize.height}</button>}
+        {gdata?.posterJob&&<button className="nt-btn nodrag" onClick={()=>useUi.getState().setLayerEditorNodeId(id)}>编辑海报 · {gdata.posterJob.outputSize.width}×{gdata.posterJob.outputSize.height}</button>}
         {layerGroup && !frameless && !artboard && !gdata?.posterJob ? (
-          <><PopSelect title="合成与 PSD 输出倍率（受最长边 8192 与总像素 2400 万限制；细节取决于素材）" value={String(gdata?.layerOutputScale ?? 1)} options={[1, 2, 4].map(v => ({ value: String(v), label: v === 1 ? "原尺寸" : `${v} 倍`, icon: <IcImage size={14} /> }))} onChange={v => updateData(id, { layerOutputScale: Number(v) as 1 | 2 | 4 })} className="gn-pop nodrag" />
+          <><PopSelect triggerTitle="合成与 PSD 输出倍率（受最长边 8192 与总像素 2400 万限制；细节取决于素材）" aria-label="合成与 PSD 输出倍率" triggerIcon value={String(gdata?.layerOutputScale ?? 1)} options={[1, 2, 4].map(v => ({ value: String(v), label: v === 1 ? "原尺寸" : `${v} 倍`, icon: <IcImage size={14} /> }))} onChange={v => updateData(id, { layerOutputScale: Number(v) as 1 | 2 | 4 })} className="gn-pop nodrag" />
           <button
             className="icon-btn nodrag"
             title="按元素原图位置与所选倍率合成海报；移动节点卡片不改变海报排版"
             aria-label="合成图层"
             onClick={() => void composeLayerGroup(id)}
           >
-            <IcImage size={15} />
+            <IcImage size={16} />
           </button></>
         ) : null}
-        {ordinary && <button className="gn-action nodrag" title="让组框贴合当前内容，保留成员位置；可撤销" aria-label="适应内容" onClick={() => fit(id, {shrink:true,recordUndo:true})}>
-          <IcFit size={15}/><span>适应内容</span>
+        {ordinary && <button className="gn-action nt-btn nodrag" title="让组框贴合当前内容，保留成员位置；可撤销" aria-label="适应内容" onClick={() => fit(id, {shrink:true,recordUndo:true})}>
+          <IcFit size={14}/><span>适应内容</span>
         </button>}
+        <span className="nt-sep" />
         {naming ? (
           <span className="gn-name nodrag">
             <input
-              className="input"
+              className="input nt-prompt"
+              aria-label="模板名称"
               autoFocus
               placeholder="模板名称"
               value={name}
@@ -189,17 +195,17 @@ export const GroupNode = memo(function GroupNode({ id, selected }: NodeProps) {
               }}
             />
             <button className="icon-btn" title="保存模板" aria-label="保存模板" onClick={save}>
-              <IcCheck size={15} />
+              <IcCheck size={16} />
             </button>
           </span>
         ) : (
           <button
-            className="gn-action nodrag"
+            className="gn-action nt-btn nodrag"
             title={`把整组（节点配置 + 内部连线）存为画布模板，之后 ${spotlightKey.toUpperCase() || '快速添加菜单'} / 双击画布可反复插入`}
             aria-label="把整组存为画布模板"
             onClick={() => setNaming(true)}
           >
-            <IcLayers size={15} />
+            <IcLayers size={14} />
             <span>存为模板</span>
           </button>
         )}
@@ -209,7 +215,7 @@ export const GroupNode = memo(function GroupNode({ id, selected }: NodeProps) {
           aria-label="解散组（成员保留在画布上）"
           onClick={() => removeNode(id)}
         >
-          <IcTrash size={15} />
+          <IcTrash size={16} />
         </button>
         </div>
       </div>

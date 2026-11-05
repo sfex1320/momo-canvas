@@ -1,7 +1,7 @@
 /** 拆件像素协议及执行器；纯算法仍留在原模块，主线程回退共用同一调度。 */
 import {detectSheetParts} from './partsDetect';
-import {cleanPartPixels} from './partsClean';
-import {inspectPartPixels,shapeMaskPixels} from './partsMask';
+import {cleanPartPixels,samplePartEdgeColor} from './partsClean';
+import {fillPartPixels,inspectPartPixels,shapeMaskPixels} from './partsMask';
 import {alphaBounds,referenceBoundsFor,sheetReferenceBounds,type SheetBackground} from './partsAssemble';
 import {partTextHasTransparency,compositePartTextPixels} from './partsTextColor';
 import {checkImageSize,decodeImagePixels,pixelsPng,type ImagePixels,type PixelResource} from './imagePixels';
@@ -12,15 +12,15 @@ export type PartsPixelTasks={
   pixels:{image:PixelResource};detect:{sheet:PixelResource};
   inspect:{image:PixelResource;background?:SheetBackground};bounds:{image:PixelResource};
   crop:{sheet:PixelResource;box:QuickElementItem['box']};references:{sheet:PixelResource;items:Item[]};
-  mask:{image:PixelResource;sheet?:PixelResource;item?:Item;mask:NonNullable<QuickElementItem['mask']>;background?:SheetBackground};
+  mask:{image:PixelResource;sheet?:PixelResource;item?:Item;mask:NonNullable<QuickElementItem['mask']>;background?:SheetBackground;assemblyBackgroundColor?:string;keyColor?:[number,number,number]};
   textScan:{image:PixelResource};textComposite:{image:PixelResource;repaired:PixelResource;maskImage:PixelResource};
 };
 export type PartsPixelResults={
   pixels:ImagePixels;detect:ReturnType<typeof detectSheetParts>;inspect:PixelInspection;
   bounds:{width:number;height:number;alpha:ReturnType<typeof alphaBounds>};
-  crop:{png:string;reference:ReturnType<typeof sheetReferenceBounds>};
+  crop:{png:string;reference:ReturnType<typeof sheetReferenceBounds>;colors?:[number,number,number][]};
   references:{detection:ReturnType<typeof detectSheetParts>;refs:ReturnType<typeof referenceBoundsFor>[]};
-  mask:PixelInspection&{png:string;notice?:string};textScan:{transparent:boolean};textComposite:{png:string};
+  mask:PixelInspection&{png:string;notice?:string;fillColor?:string};textScan:{transparent:boolean};textComposite:{png:string};
 };
 export type PartsPixelTask={[K in keyof PartsPixelTasks]:{type:K}&PartsPixelTasks[K]}[keyof PartsPixelTasks];
 function cropPixels(image:ImagePixels,box:QuickElementItem['box']) {
@@ -28,6 +28,22 @@ function cropPixels(image:ImagePixels,box:QuickElementItem['box']) {
   const x=Math.max(0,Math.min(image.width-1,Math.round(box[0]*image.width))),y=Math.max(0,Math.min(image.height-1,Math.round(box[1]*image.height)));
   const width=Math.max(x+1,Math.min(image.width,Math.round((box[0]+box[2])*image.width)))-x,height=Math.max(y+1,Math.min(image.height,Math.round((box[1]+box[3])*image.height)))-y;
   const data=new Uint8ClampedArray(width*height*4);for(let row=0;row<height;row++)data.set(image.data.subarray(((y+row)*image.width+x)*4,((y+row)*image.width+x+width)*4),row*width*4);return {data,width,height};
+}
+function parseFillColor(value?:string):[number,number,number]|undefined {
+  if(!value||!/^#(?:[\da-f]{3}|[\da-f]{6})$/i.test(value))return;
+  const hex=value.length===4?value.slice(1).split('').map(v=>v+v).join(''):value.slice(1);
+  return [0,2,4].map(p=>parseInt(hex.slice(p,p+2),16)) as [number,number,number];
+}
+/** 有界采样裁片主色，排除透明与均匀底色，供重绘键色选择。 */
+function cropColors(image:ImagePixels,background:SheetBackground):[number,number,number][] {
+  const buckets=new Map<number,{n:number;r:number;g:number;b:number}>(),step=Math.max(1,Math.ceil(image.width*image.height/65_536));
+  for(let pixel=0;pixel<image.width*image.height;pixel+=step){
+    const p=pixel*4,{data}=image;if(data[p+3]<16)continue;
+    if(Array.isArray(background)&&(data[p]-background[0])**2+(data[p+1]-background[1])**2+(data[p+2]-background[2])**2<=24**2)continue;
+    const key=(data[p]>>4)*256+(data[p+1]>>4)*16+(data[p+2]>>4),bucket=buckets.get(key)??{n:0,r:0,g:0,b:0};
+    bucket.n++;bucket.r+=data[p];bucket.g+=data[p+1];bucket.b+=data[p+2];buckets.set(key,bucket);
+  }
+  return [...buckets.values()].sort((a,b)=>b.n-a.n).slice(0,8).map(b=>[Math.round(b.r/b.n),Math.round(b.g/b.n),Math.round(b.b/b.n)]);
 }
 export function createPartsPixelExecutor(decode:(resource:PixelResource)=>Promise<ImagePixels>,capacity=1) {
   const cache=new Map<string,{key:string;image:ImagePixels;detection?:ReturnType<typeof detectSheetParts>}>();let pixelCount=0;
@@ -48,15 +64,21 @@ export function createPartsPixelExecutor(decode:(resource:PixelResource)=>Promis
         case 'inspect':return inspect(await read(task.image),task.background);
         case 'bounds':{const i=await read(task.image);return {width:i.width,height:i.height,alpha:alphaBounds(i.data,i.width,i.height)};}
         case 'references':{const i=await read(task.sheet),d=detect(i);return {detection:d,refs:task.items.map(item=>referenceBoundsFor(i.data,i.width,i.height,item,d.uniform?d.background:null))};}
-        case 'crop':{const i=await read(task.sheet),d=detect(i),crop=cropPixels(i,task.box);return {png:await pixelsPng(crop),reference:sheetReferenceBounds(crop.data,crop.width,crop.height,[0,0,1,1],d.uniform?d.background:null)};}
+        case 'crop':{const i=await read(task.sheet),d=detect(i),crop=cropPixels(i,task.box),background=d.uniform?d.background:null;return {png:await pixelsPng(crop),reference:sheetReferenceBounds(crop.data,crop.width,crop.height,[0,0,1,1],background),colors:cropColors(crop,background)};}
         case 'mask':{
-          const image=await read(task.image);let cleaned:ImagePixels&{notice?:string};
+          const image=await read(task.image);let cleaned:ImagePixels&{notice?:string;fillColor?:string};
           if(task.mask.mode==='auto'){
             const sheet=task.sheet?await read(task.sheet):undefined,reference=sheet&&task.item?{...cropPixels(sheet,task.item.box),background:task.background??null}:undefined;
-            cleaned={...image,...cleanPartPixels(image,reference)};
+            cleaned={...image,...cleanPartPixels(image,reference,task.keyColor)};
+          }else if(task.mask.mode==='none'){
+            let color=Array.isArray(task.background)?task.background:undefined;
+            if(!color&&task.sheet&&task.item&&image.data.some((v,i)=>i%4===3&&v<255))color=samplePartEdgeColor(cropPixels(await read(task.sheet),task.item.box))??undefined;
+            cleaned=fillPartPixels(image,color??parseFillColor(task.assemblyBackgroundColor)??[255,255,255]);
           }else cleaned=shapeMaskPixels(image,task.mask);
           // Alpha 字节不经插值；检查与 PNG 编码共用本次蒙版结果。
-          const png=await pixelsPng(cleaned);return {png,notice:cleaned.notice,...inspect(cleaned,task.background)};
+          const png=await pixelsPng(cleaned),inspection=inspect(cleaned,task.background);
+          if(task.mask.mode==='none')inspection.maskHint=undefined;
+          return {png,notice:cleaned.notice,fillColor:cleaned.fillColor,...inspection};
         }
         case 'textScan':return {transparent:partTextHasTransparency((await read(task.image)).data)};
         case 'textComposite':{const image=await read(task.image),repaired=await read(task.repaired),mask=await read(task.maskImage);if(image.width!==repaired.width||image.height!==repaired.height)throw Error('去字候选尺寸变化，未采用');return {png:await pixelsPng({...image,data:compositePartTextPixels(image.data,repaired.data,mask.data)})};}

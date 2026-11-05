@@ -567,6 +567,8 @@ export type QuickElementResult = {
   allowLowerResolution?: boolean; publishedNodeId?: string;
 };
 export type QuickElementItem = {
+  /** 就绪结果的识别框缺省锁定；显式解锁不参与重绘指纹。 */
+  boxUnlocked?: boolean;
   /** 蒙版仅作后处理，不参与重绘指纹。 */
   mask?: {mode: 'auto' | 'none' | 'rect' | 'roundRect' | 'ellipse' | 'circle'; inset?: number; radius?: number; feather?: number};
   id: string; name: string; role: ElementRole; description: string; text?: string;
@@ -579,6 +581,9 @@ export type QuickElementItem = {
   status: 'idle' | 'running' | 'done' | 'failed' | 'stopped'; error?: string;
   config?: Partial<QuickElementConfig>; result?: QuickElementResult;
   previousResults?: QuickElementResult[];
+  /** 单件矢量草稿以拆件作业为宿主，位图结果及重绘指纹保持独立。 */
+  vectorRebuild?: VectorRebuildDraft;
+  vectorRebuildHistory?: unknown[];
   textConversion?: {baseSrc: string; mode: 'bitmap' | 'editable'; texts: PosterText[]; ignored?: PosterOcrCandidate[]; colorCandidates?: Record<string, string[]>;
     /** 缺省 result 兼容 P4；sheet 的文字坐标为总稿原像素。 */
     source?: 'sheet' | 'result'; sourceSize?: PosterSize; sheetBox?: PosterBox; ocrError?: string;
@@ -592,7 +597,7 @@ export type QuickElementJob = {
   items: QuickElementItem[];
   origin?: {nodeId: string; src: string}; useOriginRef?: boolean;
   detection?: 'local' | 'ai' | 'manual';
-  assembly?: {groupId?: string; outputScale: 1 | 2 | 4; background: 'sampled' | 'transparent'; backgroundColor?: string; fingerprint: string};
+  assembly?: {groupId?: string; outputScale: 1 | 2 | 4; background: 'sampled' | 'transparent'; backgroundColor?: string; fingerprint: string; order?: string[]; hidden?: string[]; warnings?: Record<string,string>};
 };
 
 export type PosterSize = { width: number; height: number };
@@ -4199,6 +4204,8 @@ export type VectorProjectiveFailureDiagnostic = {
   reportJson: string;
 };
 export type VectorRebuildDraft = {
+  /** 拆件宿主 CAS；自身保存同步作业版本，图片逻辑版本保持不变。 */
+  partsTarget?: {sourceNodeId: string; itemId: string; jobId: string; jobRevision: number; resultKey: string};
   structureCorrections?: import("./vectorRebuild/structured/types").StructureCorrection[];
   projectiveFailure?: VectorProjectiveFailureDiagnostic;
   referenceRedrawEditor?: VectorReferenceRedrawEditor;

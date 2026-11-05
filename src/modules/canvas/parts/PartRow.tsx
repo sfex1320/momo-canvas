@@ -1,7 +1,7 @@
 import {memo} from 'react';
 import type {QuickElementItem} from '../../../core/types';
 import {partMaskNames,partMaskHint,isShapeMask} from '../../../core/partsMask';
-import {IcTrash} from '../../../ui/icons';
+import {IcTrash,IcLock} from '../../../ui/icons';
 
 /** 行只消费本件引用和可见状态；拖动手势由列表统一持有，不订阅整份草稿。 */
 export const PartRow = memo(function PartRow({item,index,active,ready,merging,expanded,locked,onSelect,onCheck,onCheckStart,onCheckMove,onCheckEnd,onRemove,onOpen}: {
@@ -16,8 +16,8 @@ export const PartRow = memo(function PartRow({item,index,active,ready,merging,ex
       onPointerDown={e=>{if(e.button!==0||locked)return;e.preventDefault();e.stopPropagation();e.currentTarget.focus();e.currentTarget.setPointerCapture(e.pointerId);onCheckStart(item.id,!item.selected,e.clientY,e.pointerId);}}
       onPointerMove={e=>onCheckMove(e.clientX,e.clientY,e.pointerId)} onPointerUp={e=>{onCheckEnd();if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId);}} onPointerCancel={onCheckEnd} onLostPointerCapture={onCheckEnd}
       onClick={e=>e.stopPropagation()} onChange={e=>{if((e.nativeEvent as MouseEvent).detail===0)onCheck(item.id,e.target.checked);}}/>
-    <span className="qe-task-index">{index+1}</span><button className="qe-task-name" disabled={locked} aria-pressed={merging} title="Shift 点击加入或移出合并选择">{item.name}</button>
-    <span className="qe-task-status" title={item.error||(item.result?`${item.result.width}×${item.result.height}`:undefined)}><small>{status}</small>{ready&&(item.result?.mask?.mode==='none'?<span className="qe-badge">整图</span>:item.result?.mask&&isShapeMask(item.result.mask.mode)?<span className="qe-badge">{partMaskNames[item.result.mask.mode]}</span>:item.result?.alpha.kind!=='transparent'&&<span className="qe-badge">无透明底</span>)}{ready&&item.result?.maskHint==='full-bleed'&&<span className="qe-badge" title={partMaskHint}>满屏近底色</span>}{ready&&!item.result?.meetsTarget&&<span className="qe-badge">低于目标像素</span>}</span>
+    <span className="qe-task-index">{index+1}</span><button className="qe-task-name" disabled={locked} aria-pressed={merging} title="Shift 点击加入或移出合并选择">{ready&&!item.boxUnlocked&&<span className="qe-row-lock" title="已完成重绘，识别框已锁定"><IcLock size={12}/></span>}{item.name}</button>
+    <span className="qe-task-status" title={item.error||(item.result?`${item.result.width}×${item.result.height}`:undefined)}><small>{status}</small>{ready&&(item.result?.mask?.mode==='none'?<span className="qe-badge">不抠底 · 保留整图</span>:item.result?.mask&&isShapeMask(item.result.mask.mode)?<span className="qe-badge">{partMaskNames[item.result.mask.mode]}</span>:item.result?.alpha.kind!=='transparent'&&<span className="qe-badge">无透明底</span>)}{ready&&item.result?.mask?.mode!=='none'&&item.mask?.mode!=='none'&&item.result?.maskHint==='full-bleed'&&<span className="qe-badge" title={partMaskHint}>满屏近底色</span>}{ready&&!item.result?.meetsTarget&&<span className="qe-badge">低于目标像素</span>}</span>
     <button className="qe-delete-item icon-btn" aria-label="删除本件" title="删除本件（Delete），5 秒内可撤销" disabled={locked} onClick={e=>{e.stopPropagation();onRemove(item.id);}}><IcTrash size={14}/></button>
     <button className="qe-item-trigger icon-btn" aria-label={`设置构件：${item.name}`} aria-expanded={expanded} aria-haspopup="dialog" disabled={locked}
       onClick={e=>{e.stopPropagation();onOpen(item.id,e.currentTarget.closest<HTMLElement>('.qe-task')!);}}>▸</button>

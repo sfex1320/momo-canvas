@@ -1,4 +1,4 @@
-/** 图片与applied草稿在同一次boardStore事务提交，撤销一步恢复两者。 */
+/** 画布图片与applied草稿同事务进入撤销；拆件目标只更新作业草稿。 */
 import type { VectorRebuildDraft } from "../types";
 import { useBoard } from "../stores/boardStore";
 import { pushError } from "../stores/uiStore";
@@ -7,10 +7,10 @@ import { localAssetPath } from "../services/assetFiles";
 import { auditSvg } from "./svgAudit";
 import { sourceMatches } from "./draft";
 import { planVectorRebuildPatch } from "./writePlan";
-import { assertHostProbe, assertHostSnapshot, nodeRevision, probeVectorAsset, probeVectorSource, readVectorDraft, requireActiveDraft } from "./store";
+import { assertHostProbe, assertHostSnapshot, nodeRevision, probeVectorAsset, probeVectorSource, readVectorDraft, requireActiveDraft, resolvePartVectorTarget, saveVectorDraft } from "./store";
 const applying = new Map<string, Promise<void>>();
 export function applyVectorRebuild(draft: VectorRebuildDraft, signal?: AbortSignal, target: "replace" | "new-node" = "replace"): Promise<void> {
-  if (!isTauri && target === "replace") return Promise.reject(new Error("矢量重建仅桌面版支持"));
+  if (!isTauri && target === "replace" && !resolvePartVectorTarget(draft.nodeId,draft.boardId)) return Promise.reject(new Error("矢量重建仅桌面版支持"));
   const pending = applying.get(draft.id);
   if (pending) return pending;
   const promise = apply(draft, signal, target).catch((error) => { if (!signal?.aborted) pushError("矢量重建输出", errMsg(error)); throw error; }).finally(() => {
@@ -57,6 +57,12 @@ async function apply(draft: VectorRebuildDraft, signal: AbortSignal | undefined,
   assertHostSnapshot(authority, probe.src, probe.revision);
   const freshNode = requireActiveDraft(authority);
   if (authority.execution === "running") throw new Error("任务运行中不能输出，请等待当前候选完成");
+  if (resolvePartVectorTarget(authority.nodeId,authority.boardId)) {
+    // 单件矢量是位图结果的附加产物；应用只选定候选，不改变重绘就绪与输入指纹。
+    saveVectorDraft({...authority,attachment:"applied",
+      candidates:authority.candidates.map(c=>c.id===candidate.id?{...c,svg:audit.svg,preview:displayPreview}:c)});
+    return;
+  }
   if (target === "new-node") {
     const state = useBoard.getState(), id = `n_${uid(8)}`;
     const parent = freshNode.parentId ? state.nodes.find(n => n.id === freshNode.parentId) : undefined;

@@ -4,19 +4,20 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import {pathToFileURL} from 'node:url';
-const project=path.resolve('.'),out=path.join(project,'work/agent-runs/20261027-vector-closeout/reference-redraw/lifecycle');
-await fs.mkdir(out,{recursive:true});
+const project=path.resolve('.'),out=path.resolve(process.env.MOMO_QA_EVIDENCE??'work/agent-runs/20261027-vector-closeout/reference-redraw/lifecycle');
+const cache=path.join(process.env.TEMP??path.resolve('work/build-cache/p11-w6'),'vector-reference-lifecycle');
+await fs.mkdir(out,{recursive:true});await fs.mkdir(cache,{recursive:true});
 let prelude=(await fs.readFile('scripts/test-vector-reference.mjs','utf8')).split('const rows=[];')[0];
 prelude=prelude.replace("const root=path.resolve(fileURLToPath(new URL('..',import.meta.url)));",`const root=${JSON.stringify(project)};`);
 await fs.writeFile(path.join(out,'protocol.mjs'),prelude+'\nexport {api,reset,protocolEntry,protocolPlugin,build,runtime,a,b,doubled};');
 const h=await import(pathToFileURL(path.join(out,'protocol.mjs')).href);
-const built=await h.build({stdin:{contents:h.protocolEntry,resolveDir:project},bundle:true,platform:'browser',format:'iife',globalName:'pipelineApi',write:false,plugins:[h.protocolPlugin]});
+const built=await h.build({stdin:{contents:h.protocolEntry,resolveDir:project},loader:{'.md':'text'},bundle:true,platform:'browser',format:'iife',globalName:'pipelineApi',write:false,plugins:[h.protocolPlugin]});
 const server=http.createServer((_req,res)=>{res.setHeader('content-type','text/html');res.end('<!doctype html><meta charset="UTF-8"><title>参考校准候选生命周期隔离验证</title>');});
-await new Promise(r=>server.listen(0,'127.0.0.1',r));
+await new Promise(r=>server.listen(Number(process.env.MOMO_QA_PORT??1432),'127.0.0.1',r));
 let browser;const rows=[];
 try{
  const {chromium}=h.runtime('playwright');
- browser=await chromium.launchPersistentContext(path.join(out,'chrome-profile'),{executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--disk-cache-dir='+path.join(out,'chrome-cache')],downloadsPath:path.join(out,'downloads')});
+ browser=await chromium.launchPersistentContext(path.join(cache,'chrome-profile'),{executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--disk-cache-dir='+path.join(cache,'chrome-cache')],downloadsPath:path.join(cache,'downloads')});
  const test=async(name,fn)=>{
   const page=await browser.newPage(),errors=[];page.on('pageerror',e=>errors.push(String(e)));
   try{

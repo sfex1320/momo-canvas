@@ -31,6 +31,20 @@ export function inspectElementPixels(data: Uint8ClampedArray, width: number, hei
 
 type Pixels = {data: Uint8ClampedArray; width: number; height: number};
 type Mask = NonNullable<QuickElementItem['mask']>;
+/** 不抠底时按原 Alpha 合成到底色；不透明前景逐字节保留，不改输入。 */
+export function fillPartPixels(image: Pixels, color: [number,number,number]): Pixels & {notice?:string;fillColor?:string} {
+  const {data:original,width,height}=image;
+  if(!Number.isInteger(width)||!Number.isInteger(height)||width<1||height<1||original.length!==width*height*4)throw Error('蒙版像素或尺寸无效');
+  const data=original.slice();let filled=false;
+  for(let p=0;p<data.length;p+=4){
+    if(original[p+3]===255)continue;
+    const alpha=original[p+3]/255;
+    for(let c=0;c<3;c++)data[p+c]=Math.round(original[p+c]*alpha+color[c]*(1-alpha));
+    data[p+3]=255;filled=true;
+  }
+  const fillColor=filled?'#'+color.map(v=>v.toString(16).padStart(2,'0')).join(''):undefined;
+  return {data,width,height,fillColor,notice:fillColor?`已用底色 ${fillColor} 补满透明区域`:undefined};
+}
 export const partMaskNames = {auto:'自动轮廓',none:'不抠底',rect:'矩形',roundRect:'圆角矩形',ellipse:'椭圆',circle:'正圆'} as const;
 export const partMaskHint = '自动抠底可能误删，建议选择不抠底或形状蒙版';
 export function normalizePartMask(mask?: Mask): Required<Mask> {

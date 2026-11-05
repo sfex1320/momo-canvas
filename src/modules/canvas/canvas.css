@@ -2560,6 +2560,7 @@
   display: flex;
   gap: 5px;
   align-items: center;
+  height: 28px;
   overflow: hidden;
   white-space: nowrap;
 }
@@ -2571,61 +2572,16 @@
 }
 .group-node .gn-title small { flex-shrink: 0; font-size: inherit; }
 .group-node .gn-hint { color: var(--text-3); font-size: 10.5px; font-weight: 400; white-space: nowrap; }
-.group-node .gn-actions {
-  position: absolute;
-  left: 0;
-  bottom: calc(100% + 10px);
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  max-width: calc(100vw - 32px);
-  padding: 5px;
-  border: 1px solid var(--panel-border);
-  border-radius: var(--r-full);
-  background: var(--panel);
-  box-shadow: var(--panel-shadow);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--t-fast);
-  white-space: nowrap;
-  z-index: 12;
-}
+/* 组工具条共用节点的玻璃胶囊、尺寸与位移动效，仅补组的显隐条件。 */
 .group-node:hover .gn-actions,
 .group-node.sel .gn-actions,
 .group-node:focus-within .gn-actions {
   opacity: 1;
   pointer-events: auto;
+  transform: translateX(-50%) translateY(0);
 }
-.group-node .gn-action {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  height: 28px;
-  padding: 0 9px;
-  border-radius: var(--r-full);
-  font-size: 11.5px;
-  color: var(--text-2);
-  cursor: pointer;
-}
-.group-node .gn-action:hover { background: var(--hover); color: var(--text-1); }
 .group-node .gn-action:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.group-node .gn-actions .gn-pop { min-width: 108px; }
-.group-node .gn-actions .gn-name { min-width: 180px; }
 .group-node.drop-target .gn-hint { visibility: hidden; }
-.group-node .gn-head .icon-btn {
-  width: 26px;
-  height: 26px;
-  opacity: 0;
-  transition: opacity var(--t-fast);
-}
-.group-node:hover .gn-head .icon-btn,
-.group-node.sel .gn-head .icon-btn {
-  opacity: 1;
-}
-.group-node .gn-head .icon-btn:focus-visible {
-  opacity: 1;
-}
 /* 无框组（分镜组）：平时只看得到成员贴片，悬停/选中才显出组框与头部 */
 .group-node.frameless {
   border-color: transparent;
@@ -2642,21 +2598,30 @@
   pointer-events: none;
 }
 .group-node.frameless:hover .gn-head,
-.group-node.frameless.sel .gn-head {
+.group-node.frameless.sel .gn-head,
+.group-node.frameless:focus-within .gn-head {
   opacity: 1;
   pointer-events: auto;
 }
-/* 无框组工具条内的小号下拉（每行格数） */
-.group-node .gn-head .gn-pop .pop-trigger {
-  height: 26px;
-  padding: 0 6px;
-  font-size: 12px;
-  gap: 3px;
-}
 .group-node .gn-head .icon-btn.on {
+  background: var(--grad-brand-soft);
   color: var(--accent);
-  opacity: 1;
 }
+/* 图层组默认只见画面；仅当前成员悬停/选中显示内侧标题，避开外置工具条。 */
+.mnode.layer-member .mnode-head {
+  top: 6px;
+  left: 8px;
+  right: 8px;
+  padding: 0 8px;
+  border-radius: var(--r-full);
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--panel-border), 0 2px 8px color-mix(in srgb, var(--accent) 8%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 7;
+}
+.mnode.layer-member:hover .mnode-head,
+.mnode.layer-member.sel .mnode-head { opacity: 1; }
 /* 分镜组序号角标（画在切片节点上，左上角） */
 .mnode-body .tile-order {
   position: absolute;
@@ -4729,13 +4694,6 @@
   gap: 4px;
   flex: 1;
   min-width: 0;
-}
-.group-node .gn-name .input {
-  flex: 1;
-  min-width: 0;
-  height: 24px;
-  font-size: 12.5px;
-  padding: 0 8px;
 }
 
 /* 工具坞加宽后的兜底：窄窗口可横向滚动，不换行不溢出（恢复误删块） */

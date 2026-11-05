@@ -114,8 +114,10 @@ function erodeContour(mask: Uint8Array, w: number, h: number, radius: number) {
   }
   return core;
 }
-function partCleanProtection(image: Pixels, reference?: Reference, coreEnabled = true) {
-  const {width: w, height: h, data: original} = image, key = samplePartEdgeColor(image);
+function partCleanProtection(image: Pixels, reference?: Reference, coreEnabled = true, keyColor?: [number, number, number]) {
+  const {width: w, height: h, data: original} = image;
+  // 显式键色只替代高清底色证据，轮廓对位与核心保护仍走同一算法。
+  const key = keyColor?.length === 3 && keyColor.every(v => Number.isFinite(v) && v >= 0 && v <= 255) ? keyColor : samplePartEdgeColor(image);
   const contour = reference ? partSheetContour(reference) : null;
   let foreground: PixelBounds | null = null;
   if (contour) {
@@ -152,8 +154,9 @@ function partCleanProtection(image: Pixels, reference?: Reference, coreEnabled =
   }
   return {key, protectedPixels, core, coreRadius};
 }
-function cleanPartPixelsInternal(image: Pixels, reference?: Reference, coreEnabled = true) {
-  const {key, protectedPixels} = partCleanProtection(image, reference, coreEnabled);
+function cleanPartPixelsInternal(image: Pixels, reference?: Reference, coreEnabled = true, keyColor?: [number, number, number]) {
+  validate(image);
+  const {key, protectedPixels} = partCleanProtection(image, reference, coreEnabled, keyColor);
   const {width: w, height: h, data: original} = image, data = original.slice();
   const usedReference = !!protectedPixels, notice = usedReference ? undefined : fallbackNotice;
   if (!key) return {data, width: w, height: h, usedReference, notice};
@@ -170,6 +173,6 @@ function cleanPartPixelsInternal(image: Pixels, reference?: Reference, coreEnabl
   return {data, width: w, height: h, usedReference, notice};
 }
 /** 纯像素抠底：核心及校准后的轮廓内 RGBA 原样保留，外缘硬清除与柔边不变。 */
-export function cleanPartPixels(image: Pixels, reference?: Reference) {
-  return cleanPartPixelsInternal(image, reference);
+export function cleanPartPixels(image: Pixels, reference?: Reference, keyColor?: [number, number, number]) {
+  return cleanPartPixelsInternal(image, reference, true, keyColor);
 }

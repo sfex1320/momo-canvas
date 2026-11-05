@@ -1,7 +1,8 @@
 import type {AppNode, ImageData, PosterText, QuickElementJob, QuickElementItem} from './types';
 import {useBoard} from './stores/boardStore';
 import {useUi} from './stores/uiStore';
-import {readVectorDraft} from './vectorRebuild/store';
+import * as vectorStore from './vectorRebuild/store';
+import {quickElementReady} from './quickElementRules';
 import {auditSvg} from './vectorRebuild/svgAudit';
 import {layerRect} from './layerGeometry';
 import {partSvgText} from './partsSvgText';
@@ -13,21 +14,32 @@ export function vectorPlacement(viewBox:number[],rect:{left:number;top:number;wi
   const s=Math.min(rect.width/viewBox[2],rect.height/viewBox[3]);
   return [s,0,0,s,rect.left+(rect.width-viewBox[2]*s)/2-viewBox[0]*s,rect.top+(rect.height-viewBox[3]*s)/2-viewBox[1]*s];
 }
-export function partMember(job:QuickElementJob,itemId:string) {
+/** vectorTarget 可读取未输出到画布的虚拟宿主；缺省仍返回旧画布成员。 */
+export function partMember(job:QuickElementJob,itemId:string,vectorTarget=false) {
   const s=useBoard.getState();if(s.activeId!==job.boardId)return undefined;
-  return s.nodes.find(n=>n.parentId===job.assembly?.groupId&&(n.data as ImageData).partsSource?.sourceNodeId===job.sourceNodeId&&(n.data as ImageData).partsSource?.itemId===itemId);
+  const member=s.nodes.find(n=>n.parentId===job.assembly?.groupId&&(n.data as ImageData).partsSource?.sourceNodeId===job.sourceNodeId&&(n.data as ImageData).partsSource?.itemId===itemId);
+  if(!vectorTarget)return member;
+  // 普通位图不进入矢量宿主解析与草稿归一化，保持组装热路径轻量。
+  if(!job.items.find(i=>i.id===itemId)?.vectorRebuild&&!(member?.data as {vectorRebuild?:unknown}|undefined)?.vectorRebuild)return undefined;
+  return vectorStore.currentMainImage(vectorStore.partVectorTargetId(job.sourceNodeId,itemId),job.boardId)?.node;
 }
 /** 公开读口负责旧稿归一化；只选当前候选，不读未经校验的节点内部值。 */
-export function readPartVector(node:AppNode|undefined) {
-  const draft=readVectorDraft(node),s=useBoard.getState();
-  if(!node||!draft||draft.nodeId!==node.id||draft.boardId!==s.activeId||draft.execution==='running'||(draft.host??draft.source).src!==(node.data as ImageData).src)return undefined;
+export function readPartVector(target:AppNode|QuickElementJob|undefined,itemId?:string) {
+  const job=target&&'items' in target?target:undefined;
+  const node=job?vectorStore.currentMainImage(vectorStore.partVectorTargetId(job.sourceNodeId,itemId!),job.boardId)?.node:target as AppNode|undefined;
+  const draft=vectorStore.readVectorDraft(node),s=useBoard.getState();
+  if(!node||!draft||draft.boardId!==s.activeId||draft.execution==='running')return undefined;
+  const part=job?undefined:vectorStore.resolvePartVectorTarget?.(node.id);
+  if(!job&&!part&&draft.nodeId!==node.id)return undefined;
+  const src=part?.src??(node.data as ImageData).src;
+  if((draft.host??draft.source).src!==src&&!((job||part)&&draft.source.src===src))return undefined;
   const candidate=draft.candidates.find(c=>c.id===draft.selectedCandidateId);if(!candidate||candidate.quality.status==='FAIL')return undefined;
   const audit=auditSvg(candidate.svg);if(!audit.ok)return undefined;
   return {svg:audit.svg,draft,candidate};
 }
 export function openPartVector(job:QuickElementJob,id:string) {
-  const member=partMember(job,id);if(!member)throw Error('请先组装本件到画布');
-  useUi.getState().setVectorRebuildNodeId(member.id);
+  const item=job.items.find(i=>i.id===id);if(!item||!quickElementReady(job,item))throw Error('请先完成本件重绘');
+  useUi.getState().setVectorRebuildNodeId(vectorStore.partVectorTargetId(job.sourceNodeId,id));
 }
 export type PartVectorRow={id:string;name:string;box:NonNullable<QuickElementItem['placement']>['box'];svg?:string;bitmap?:string;text?:PosterText};
 const ns='http://www.w3.org/2000/svg';

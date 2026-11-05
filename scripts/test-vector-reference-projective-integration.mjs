@@ -1,7 +1,8 @@
 /** 实际runner/store/audit/Canvas；仅Tauri协议和磁盘边界隔离，合成校准不计真实候选。 */
 import fs from 'node:fs/promises';import path from 'node:path';import assert from 'node:assert/strict';import http from 'node:http';import{pathToFileURL}from'node:url';
 const root=process.cwd(),out=path.resolve(process.env.VECTOR_PROJECTIVE_INTEGRATION_OUT||'work/agent-runs/20261027-vector-reference-production/t4b/integration');
-const tmp=path.resolve('work/build-cache/tmp');process.env.TEMP=process.env.TMP=process.env.TMPDIR=tmp;await fs.mkdir(out,{recursive:true});
+const tmp=process.env.TEMP??path.resolve('work/build-cache/p11-w6');process.env.TEMP=process.env.TMP=process.env.TMPDIR=tmp;await fs.mkdir(out,{recursive:true});await fs.mkdir(tmp,{recursive:true});
+const cache=path.join(tmp,'vector-projective-integration');await fs.mkdir(cache,{recursive:true});
 let prelude=(await fs.readFile('scripts/test-vector-reference.mjs','utf8')).split('const rows=[];')[0];
 prelude=prelude.replace("const root=path.resolve(fileURLToPath(new URL('..',import.meta.url)));",`const root=${JSON.stringify(root)};`);
 prelude=prelude.replace('export const pushError=(...args)=>globalThis.__q.errors.push(args);','export const pushError=(...args)=>globalThis.__q.errors.push(args);export const toast=()=>{};');
@@ -9,10 +10,10 @@ prelude=prelude.replace('export const isTauri=true;','export const isTauri=true;
 await fs.writeFile(path.join(out,'protocol.mjs'),prelude+'\nexport {api,reset,protocolEntry,protocolPlugin,build,runtime,a,b,doubled};');
 const h=await import(pathToFileURL(path.join(out,'protocol.mjs')).href);
 const entry=h.protocolEntry+"export * from './src/core/vectorRebuild/projectiveRedraw';export * from './src/core/vectorRebuild/referenceRedrawEditor';export * from './src/core/vectorRebuild/svgAudit';export * from './src/core/vectorRebuild/reference';export * from './src/core/momoflow';export * from './src/core/vectorRebuild/apply';";
-const built=await h.build({stdin:{contents:entry,resolveDir:root},bundle:true,platform:'browser',format:'iife',globalName:'pipelineApi',write:false,plugins:[h.protocolPlugin]});
-const server=http.createServer((_q,r)=>{r.setHeader('content-type','text/html');r.end('<!doctype html><meta charset="UTF-8"><title>投影接线合同</title>');});await new Promise(r=>server.listen(0,'127.0.0.1',r));
+const built=await h.build({stdin:{contents:entry,resolveDir:root},loader:{'.md':'text'},bundle:true,platform:'browser',format:'iife',globalName:'pipelineApi',write:false,plugins:[h.protocolPlugin]});
+const server=http.createServer((_q,r)=>{r.setHeader('content-type','text/html');r.end('<!doctype html><meta charset="UTF-8"><title>投影接线合同</title>');});await new Promise(r=>server.listen(Number(process.env.MOMO_QA_PORT??1432),'127.0.0.1',r));
 let context;const rows=[];try{
- context=await h.runtime('playwright').chromium.launchPersistentContext(path.join(out,'chrome-profile'),{headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',downloadsPath:path.join(out,'downloads'),args:['--disk-cache-dir='+path.join(out,'cache')],env:{...process.env,TEMP:tmp,TMP:tmp,TMPDIR:tmp}});
+ context=await h.runtime('playwright').chromium.launchPersistentContext(path.join(cache,'chrome-profile'),{headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',downloadsPath:path.join(cache,'downloads'),args:['--disk-cache-dir='+path.join(cache,'cache')],env:{...process.env,TEMP:tmp,TMP:tmp,TMPDIR:tmp}});
  const test=async(name,fn)=>{const page=await context.newPage();try{await page.goto('http://127.0.0.1:'+server.address().port);await page.addScriptTag({content:built.outputFiles[0].text});const seed=h.reset();await page.evaluate(async({draft,files})=>{
   const q=globalThis.__q={draft,files:Object.fromEntries(Object.entries(files).map(([p,v])=>[p,new Uint8Array(v)])),ids:0,stores:0,invokes:[],deleted:[],errors:[],fetchGates:{},models:new Set()};
   q.dimensions=async bytes=>{const bitmap=await createImageBitmap(new Blob([new Uint8Array(bytes)]));try{return{w:bitmap.width,h:bitmap.height};}finally{bitmap.close();}};

@@ -9,19 +9,19 @@ import {AssemblyPreview} from './AssemblyPreview';
 import {quickElementReady} from '../../../core/quickElementRules';
 
 export function ExportStep({job,current,busy,onAction,onError}: {job:QuickElementJob;current:boolean;busy:boolean;onAction:(fn:()=>Promise<void>)=>void;onError:(message:string)=>void}) {
-  const [dpi,setDpi]=useState(300),[preview,setPreview]=useState(''),[configured,setConfigured]=useState(false);
-  const [includeBitmaps,setIncludeBitmaps]=useState(false),[includeBackground,setIncludeBackground]=useState(false);
-  const chosen=useMemo(()=>job.items.filter(i=>i.selected&&quickElementReady(job,i)),[job]);
+  const [dpi,setDpi]=useState(300),[preview,setPreview]=useState(''),[configured,setConfigured]=useState(false),[loading,setLoading]=useState(false);
+  const [includeBitmaps,setIncludeBitmaps]=useState(true),[includeBackground,setIncludeBackground]=useState(false);
+  const chosen=useMemo(()=>job.items.filter(i=>i.selected&&!job.assembly?.hidden?.includes(i.id)&&quickElementReady(job,i)),[job]);
   const reason='请先在 设计工具→生产 配置 Python 与 ICC';
-  useEffect(()=>{let cancel=false;if(!current){setPreview('');return;}
-    void partsExportData(job).then(data=>{if(!cancel)setPreview(data.composite);}).catch(e=>{if(!cancel)onError(errMsg(e));});
+  useEffect(()=>{let cancel=false;if(!current)return;setLoading(true);
+    void partsExportData(job).then(data=>{if(!cancel)setPreview(data.composite);}).catch(e=>{if(!cancel)onError(errMsg(e));}).finally(()=>{if(!cancel)setLoading(false);});
     void productionPrefs().then(p=>{if(!cancel)setConfigured(!!p.pythonPath&&!!p.iccPath);}).catch(()=>{});
     return()=>{cancel=true;};
   },[job,current]);
   const run=(format:'psd'|'tiff'|'rgb'|'cmyk'|'zip')=>onAction(async()=>{await exportParts(job,format,dpi);});
-  return <div className="qe-body qe-export"><AssemblyPreview src={preview} reference={job.sourceSrc} loading={current}/>
+  return <div className="qe-body qe-export"><AssemblyPreview src={preview} reference={job.sourceSrc} loading={loading}/>
     <section className="qe-controls"><h3>⑤ 导出</h3><p className="qe-hint">{partsFilename(job)}</p>
-    {!current&&<p className="qe-task-error">组装已过期，请返回④更新图层组。</p>}
+    {!current&&<p className="qe-task-error">请返回④准备原位预览，然后直接导出。</p>}
     <fieldset disabled={busy||!current}><label>印刷 DPI<NumberInput className="input sm" value={dpi} min={1} max={2400} step={1} onChange={e=>setDpi(Math.max(1,Math.min(2400,Math.round(Number(e.target.value)||300))))}/></label>
     <div className="qe-export-card"><b>分层 PSD</b><p>透明件独立成层，附隐藏的「原总稿（参考）」。</p><button className="btn primary" onClick={()=>run('psd')}>导出分层 PSD</button></div>
     <div className="qe-export-card"><b>印刷单层 TIF</b><p>{job.assembly?.background==='transparent'?'透明背景将以白色压平。':'合成图压平，写入指定 DPI。'}</p>

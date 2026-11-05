@@ -1,7 +1,7 @@
 import type {ModelCard, QuickElementConfig, QuickElementItem, QuickElementJob} from './types';
 import type {ImageGenReq} from './services/imageGen';
 import {resolveImageSize} from './imageAutoSize';
-import {imageFamily} from './modelMeta';
+import {imageFamily,transparentBackgroundSupport} from './modelMeta';
 import {composeItemPrompt,partPromptWithoutCopy} from './partsPrompt';
 import {imageFingerprint,keyedForFingerprint} from './imageKey';
 export {composeItemPrompt} from './partsPrompt';
@@ -17,17 +17,35 @@ export function quickElementMeetsSize(actual: {w: number; h: number}, requestedS
   return Math.max(actual.w, actual.h) >= (resolution === '4K' ? 4096 : 2048) * .98;
 }
 
+type PartMask = NonNullable<QuickElementItem['mask']>;
+export type PartRedrawBackground = {background:'transparent'|'opaque';localMask:boolean;keyColor?:[number,number,number];prompt:string};
+/** 透明能力与后处理仅在拆件链路决策，不放宽通用生图协议。 */
+export function partRedrawBackground(card: Pick<ModelCard,'protocol'|'model'>, mask?: PartMask, colors: readonly (readonly number[])[] = []): PartRedrawBackground {
+  if ((mask?.mode ?? 'auto') !== 'none' && transparentBackgroundSupport(card).supported)
+    return {background:'transparent',localMask:false,prompt:'输出真正透明 PNG，背景 Alpha 为0。禁止把棋盘格、网格或白色背景画进图片。'};
+  if (mask?.mode === 'none') return {background:'opaque',localMask:true,
+    prompt:'保留图2中本件原有背景并铺满整张画布，输出完全不透明图片，不增加透明边或额外边距。'};
+  const candidates:[number,number,number][]=[[255,255,255],[0,0,0],[0,255,0],[255,0,255],[0,0,255]];
+  const valid=colors.filter(c=>c.length>=3&&c.slice(0,3).every(Number.isFinite));
+  const score=(c:number[])=>valid.length?Math.min(...valid.map(v=>c.reduce((s,n,i)=>s+(n-v[i])**2,0))):0;
+  const keyColor=candidates.reduce((best,c)=>score(c)>score(best)?c:best,candidates[0]);
+  const hex='#'+keyColor.map(v=>v.toString(16).padStart(2,'0')).join('');
+  return {background:'opaque',localMask:true,keyColor,
+    prompt:`背景使用均匀纯键色 ${hex}（RGB ${keyColor.join(', ')}），本件之外全部铺此单一颜色。禁止阴影、光晕、描边、渐变、棋盘格和网格，不增加任何其他物件。输出完全不透明图片，便于本地应用蒙版。`};
+}
 export function quickElementRequest(card: ModelCard, config: QuickElementConfig, item: QuickElementItem,
-  source: {width: number; height: number}, opts?: {withOrigin?: boolean; referenceBounds?: {w: number; h: number}}): ImageGenReq {
+  source: {width: number; height: number}, opts?: {withOrigin?: boolean; referenceBounds?: {w: number; h: number};background?:PartRedrawBackground}): ImageGenReq {
   const crop = opts?.referenceBounds ?? quickElementPixelBox(item.fgBox ?? item.box, source);
   const resolution = config.resolution === 'original' ? undefined : config.resolution;
-  const nativeGemini = imageFamily(card) === 'banana' && card.protocol === 'gemini';
-  const limited = imageFamily(card) === 'gpt' || !!resolution || nativeGemini;
+  // Comfy 卡片的 model 是模板显示名，不能用其中的模型关键词推断通道能力。
+  const sizingCard: ModelCard = card.id?.startsWith('comfy-template:') ? {...card, protocol: 'openai', model: 'parts-local-comfy'} : card;
+  const nativeGemini = imageFamily(sizingCard) === 'banana' && sizingCard.protocol === 'gemini';
+  const limited = imageFamily(sizingCard) === 'gpt' || !!resolution || nativeGemini;
   const upper = nativeGemini ? 21 / 9 : 2.95, lower = nativeGemini ? 9 / 16 : 1 / 2.95;
   const wide = limited && crop.w / crop.h > upper, tall = limited && crop.w / crop.h < lower;
   // 只扩请求画布的短边；裁片仍保留原有上下文，Alpha对位负责消除留白。
   const canvas = {w: tall ? Math.ceil(crop.h * lower) : crop.w, h: wide ? Math.ceil(crop.w / upper) : crop.h};
-  const size = resolveImageSize(card, {size: 'default', resolution}, canvas);
+  const size = resolveImageSize(sizingCard, {size: 'default', resolution}, canvas);
   if ((wide || tall) && size.size) {
     let [w, h] = size.size.split('x').map(Number);
     // 档位的16像素独立取整仍可能吃掉余量，继续向外补齐短边。
@@ -35,7 +53,7 @@ export function quickElementRequest(card: ModelCard, config: QuickElementConfig,
     if (tall && w / h < lower) w = Math.ceil(h * lower / 16) * 16;
     size.size = `${w}x${h}`;
   }
-  const text = item.spec ? item.spec.text : item.text;
+  const text = item.spec ? item.spec.text : item.text, background=opts?.background??partRedrawBackground(card,item.mask), transparent=background.background==='transparent';
   const prompt = [
     '只重绘一件独立素材。图1是完整原图，用于锁定身份、设计风格、配色和组成；图2是局部参考，用于锁定本件元素。',
     ...(opts?.withOrigin ? ['图3是原始立体效果图，只用于核对本件的细节、文字和材质；不得引入透视、厚度、投影，也不得引入图3中的其他物件。'] : []),
@@ -43,11 +61,11 @@ export function quickElementRequest(card: ModelCard, config: QuickElementConfig,
     config.view === 'front' ? '输出正面正投影平面稿，去除透视、厚度及立体投影，不生成展开图或多视图。' : '保持原图的朝向、轮廓、比例和设计关系。',
     item.textMode!=='editable' && item.role === 'text' && text ? `文字逐字使用用户确认的「${text}」，保持原字形风格。` : '不猜测乱码，不增加标签、文字或水印。',
     '本件若包含多个物件，保留其相对位置，作为一组完整素材输出。排除范围之外的独立物件。',
-    '本件外轮廓须铺满画布：最左、最右、最上、最下各贴近画布边缘（约留 1% 透明边），严格保持图2中本件的外轮廓宽高比例，不缩小、不加额外边距。',
-    ...(wide || tall ? [`本件为${wide ? '扁长' : '细长'}素材，主体完整居中，多余区域保持透明；仅沿长轴贴近边缘，不拉伸主体填满补出的区域。`] : []),
-    '输出真正透明 PNG，背景 Alpha 为0。禁止把棋盘格、网格或白色背景画进图片。',
+    `本件外轮廓须铺满画布：最左、最右、最上、最下各贴近画布边缘${transparent?'（约留 1% 透明边）':''}，严格保持图2中本件的外轮廓宽高比例，不缩小、不加额外边距。`,
+    ...(wide || tall ? [`本件为${wide ? '扁长' : '细长'}素材，主体完整居中，多余区域${transparent?'保持透明':'使用上述指定的不透明背景'}；仅沿长轴贴近边缘，不拉伸主体填满补出的区域。`] : []),
+    background.prompt,
   ].join('\n');
-  return {operation: 'edit', prompt, ...size, resolution, quality: config.quality, background: 'transparent', n: 1, newConversation: true};
+  return {operation: 'edit', prompt, ...size, resolution, quality: config.quality, ...(transparent?{background:'transparent' as const}:{}), n: 1, newConversation: true};
 }
 
 /** 精确原像素矩形，最小1px；不补出源图外的透明画布。 */
@@ -108,9 +126,28 @@ export function quickElementTargets(job: QuickElementJob, ids?: string[], failur
   return job.items.filter(item => (ids ? ids.includes(item.id) : item.selected) &&
     (!failuresOnly || !quickElementReady(job, item)));
 }
-export function mergeQuickItems(items: QuickElementItem[], ids: string[]) {
+export const quickElementBoxLocked=(job:QuickElementJob,item:QuickElementItem)=>quickElementReady(job,item)&&item.boxUnlocked!==true;
+/** 重新检测只替换未锁件；任何与锁框相交的新框均排除，防止重复部件。 */
+export function preserveQuickElementBoxes(job:QuickElementJob,detected:QuickElementItem[]) {
+  const locked=job.items.filter(item=>quickElementBoxLocked(job,item));
+  const overlaps=(a:QuickElementItem['box'],b:QuickElementItem['box'])=>Math.min(a[0]+a[2],b[0]+b[2])>Math.max(a[0],b[0])&&Math.min(a[1]+a[3],b[1]+b[3])>Math.max(a[1],b[1]);
+  return [...locked,...detected.filter(item=>!locked.some(old=>overlaps(old.box,item.box)))];
+}
+function lockedWithoutJob(item:QuickElementItem) {
+  if(item.boxUnlocked===true||!item.result||item.result.alpha.kind==='empty')return false;
+  // 旧调用没有总稿上下文，保守核对指纹中的本件字段；明确解锁仍始终允许。
+  try {
+    const old=JSON.parse(item.result.inputFingerprint),fields=[item.name,item.role,item.description,item.text,item.box];
+    if(JSON.stringify(old.slice(4,9))!==JSON.stringify(fields))return false;
+    if(Object.entries(item.config??{}).some(([k,v])=>old[3]?.[k]!==v))return false;
+    const extra=old.slice(9),spec=item.spec?[item.spec.appearance,item.spec.colors,item.spec.shape,item.spec.material,item.spec.text,item.spec.completion,item.spec.extra,item.spec.source]:undefined;
+    return JSON.stringify(extra.find((v:{spec?:unknown})=>v?.spec)?.spec)===JSON.stringify(spec)&&!!extra.find((v:{textMode?:string})=>v?.textMode==='editable')===(item.textMode==='editable');
+  } catch {return false;}
+}
+export function mergeQuickItems(items: QuickElementItem[], ids: string[], job?:QuickElementJob) {
   const selected = items.filter(item => ids.includes(item.id));
   if (selected.length < 2) throw Error('请至少选择两件需要组合的元素');
+  if(selected.some(item=>job?quickElementBoxLocked(job,item):lockedWithoutJob(item)))throw Error('请先解锁已完成部件的识别框，再组合');
   const left = Math.min(...selected.map(i => i.box[0])), top = Math.min(...selected.map(i => i.box[1]));
   const right = Math.max(...selected.map(i => i.box[0] + i.box[2])), bottom = Math.max(...selected.map(i => i.box[1] + i.box[3]));
   const foreground = selected.map(i => i.fgBox);

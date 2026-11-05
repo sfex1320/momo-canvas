@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {createRequire} from 'node:module';
 import {createHash} from 'node:crypto';
 const root=path.resolve(fileURLToPath(new URL('..',import.meta.url)));
-const main=process.env.VECTOR_REFERENCE_PROJECT??'G:/Project/momo智能画布';
+const main=process.env.VECTOR_REFERENCE_PROJECT??root;
 const req=createRequire(path.join(main,'package.json')),{build}=createRequire(req.resolve('vite/package.json'))('esbuild');
 const runtime=createRequire('C:/Users/96311/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/placeholder.js');
 const sharp=runtime('sharp'),hash=bytes=>createHash('sha256').update(bytes).digest('hex');
@@ -56,7 +56,7 @@ const protocolPlugin={name:'候选覆盖与宿主边界',setup(builder){
   }
   return{contents,loader:overlay.endsWith('.tsx')?'tsx':'ts'};});
 }};
-const bundle=await build({stdin:{contents:protocolEntry,resolveDir:main},bundle:true,platform:'node',format:'esm',write:false,plugins:[protocolPlugin]});
+const bundle=await build({stdin:{contents:protocolEntry,resolveDir:main},loader:{'.md':'text'},bundle:true,platform:'node',format:'esm',write:false,plugins:[protocolPlugin]});
 const api=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64'));
 const defer=()=>{let resolve;const promise=new Promise(r=>resolve=r);return{promise,resolve};};
 const tick=()=>new Promise(r=>setTimeout(r,0));

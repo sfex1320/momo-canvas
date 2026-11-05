@@ -200,6 +200,11 @@ export function NodeShell({  id,
     (s) => !!((s.nodes.find((n) => n.id === id)?.data as Record<string, unknown> | undefined)?.ignored),
   );
   const kind = useBoard((s) => s.nodes.find((n) => n.id === id)?.type as NodeKind | undefined);
+  // 只订阅父组类型的布尔值；拖动、组选择不会使所有成员标题刷新。
+  const layerMember = useBoard(s => {
+    const parentId = s.nodes.find(n => n.id === id)?.parentId;
+    return !!parentId && !!(s.nodes.find(n => n.id === parentId)?.data as {layerGroup?: boolean} | undefined)?.layerGroup;
+  });
   const hinted = useUi((s) => (s.proxHint ? s.proxHint.includes(id) : false));
   const hasInputs = kind ? Object.keys(NODE_INPUTS[kind] ?? {}).length > 0 : false;
   // 直接编辑会话（框选裁剪/蒙版涂抹）命中本节点：工具条整体切换为编辑工具条并常显
@@ -209,7 +214,7 @@ export function NodeShell({  id,
   const upPopOpen = useUi((s) => s.upPop.includes(id));
   return (
     <div
-      className={`mnode ${media ? "media" : ""} ${hideHead ? "no-head" : ""} ${task?"running":status} ${selected ? "sel" : ""} ${hinted ? "prox" : ""} ${ignored ? "ign" : ""} ${editing ? "editing" : ""} ${upPopOpen ? "uppop" : ""}`}
+      className={`mnode ${media ? "media" : ""} ${hideHead ? "no-head" : ""} ${layerMember ? "layer-member" : ""} ${task?"running":status} ${selected ? "sel" : ""} ${hinted ? "prox" : ""} ${ignored ? "ign" : ""} ${editing ? "editing" : ""} ${upPopOpen ? "uppop" : ""}`}
       style={{ width }}
     >
       <div className="mnode-head">

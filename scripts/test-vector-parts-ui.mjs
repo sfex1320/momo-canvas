@@ -2,17 +2,17 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import {spawn} from 'node:child_process';
+import {createServer} from 'vite';
 import {pathToFileURL} from 'node:url';
-const root=process.cwd(),out=path.resolve('work/build-cache/vr-i2-shots'),tmp=path.resolve('work/build-cache/tmp');
+const root=process.cwd(),out=path.resolve(process.env.MOMO_QA_EVIDENCE??'work/build-cache/vr-i2-shots'),tmp=process.env.TEMP??path.resolve('work/build-cache/p11-w6'),port=Number(process.env.MOMO_QA_PORT??1432);
 await fs.mkdir(out,{recursive:true});await fs.mkdir(tmp,{recursive:true});
 const env={...process.env,TEMP:tmp,TMP:tmp,TMPDIR:tmp};
 const {chromium}=await import(pathToFileURL('C:/Users/96311/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright/index.mjs').href);
-const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','--host','::1','--port','14402','--strictPort'],{cwd:root,env,windowsHide:true,stdio:['ignore','pipe','pipe']});
-let serverLog='';server.stdout.on('data',d=>serverLog+=d);server.stderr.on('data',d=>serverLog+=d);
+let serverLog='';
+const server=await createServer({root,configLoader:'runner',cacheDir:path.join(tmp,'vector-parts-vite'),optimizeDeps:{entries:['scripts/qa/vector-parts.html']},server:{host:'::1',port,strictPort:true,hmr:false,watch:{ignored:['**/work/**','**/docs/**','**/src-tauri/**']}}});await server.listen();
 let browser;
 try{
-  const url='http://[::1]:14402/scripts/qa/vector-parts.html';let ready=false;
+  const url=`http://[::1]:${port}/scripts/qa/vector-parts.html`;let ready=false;
   for(let i=0;i<80;i++){try{ready=(await fetch(url,{signal:AbortSignal.timeout(1000)})).ok;if(ready)break;}catch{}await new Promise(r=>setTimeout(r,250));}
   assert.ok(ready,serverLog);
   browser=await chromium.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',env});
@@ -107,4 +107,4 @@ try{
   assert.deepEqual(errors,[],'页面不得出现运行错误');
   await fs.writeFile(path.join(out,'results.json'),JSON.stringify({passed:true,screenshots:(await fs.readdir(out)).filter(f=>f.endsWith('.png')).length,calls:await page.evaluate(()=>window.__partsHost.calls.filter(c=>c.cmd.startsWith('vector_parts')).map(c=>({cmd:c.cmd,source:c.args?.source})))},null,2));
   console.log('PASS I2 UI：零自动安装、安装进度/取消、校验错误、修复、卸载二次确认、设置定位、三主题/窄窗口截图');
-}finally{await browser?.close();server.kill();await fs.writeFile(path.join(out,'vite.log'),serverLog);}
+}finally{await browser?.close();await server.close();await fs.writeFile(path.join(out,'vite.log'),serverLog);}

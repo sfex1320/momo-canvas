@@ -136,6 +136,7 @@ export function PopSelect({
   onChange,
   placeholder = "请选择…",
   title,
+  triggerTitle,
   className,
   layerClassName,
   style,
@@ -151,6 +152,8 @@ export function PopSelect({
   placeholder?: string;
   /** 弹层顶部标题（如「模型选择」） */
   title?: string;
+  /** 触发按钮悬停提示，与弹层表头独立；不改变原 title 语义。 */
+  triggerTitle?: string;
   className?: string;
   /** 弹层附加类名（调宽 / 右对齐等） */
   layerClassName?: string;
@@ -178,6 +181,7 @@ export function PopSelect({
         className={`pop-trigger ${open ? "open" : ""}`}
         style={size === "sm" ? { minHeight: 30, padding: "4px 10px", fontSize: "var(--fs-12)" } : undefined}
         aria-label={ariaLabel}
+        title={triggerTitle}
         aria-expanded={open}
         disabled={disabled}
         onClick={() => {setOpen((v) => !v);setGroup(null);}}

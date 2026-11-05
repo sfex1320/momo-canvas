@@ -393,7 +393,7 @@ configureRunTaskNotifications({
     if(typeof document==='undefined')return false;
     if(task.kind==='精细蒙版')return !!task.nodeId&&!!document.querySelector(`[data-precision-node="${CSS.escape(task.nodeId)}"]`);
     if(task.scope==='global')return task.editView==='assistant'?ui.agentOpen:task.editView==='skills'?ui.skillMgrOpen:task.editView==='errors'?ui.errlogOpen:!!task.editView&&ui.settingsOpen&&ui.settingsTab===task.editView;
-    if(task.editor==='vector')return ui.vectorRebuildNodeId===task.nodeId;
+    if(task.editor==='vector')return ui.vectorRebuildNodeId===task.nodeId||!!ui.vectorRebuildNodeId&&ui.vectorRebuildNodeId===task.editView;
     if(task.editor==='quick'||task.editor==='planar'){const step=task.kind==='立体转平面矢量'?1:/识别|命名|检测/.test(task.kind)?2:3;return ui.layerEditorNodeId===task.nodeId&&!!document.querySelector(`.qe-dialog[data-parts-step="${step}"]`);}
     if(task.editor==='poster')return ui.layerEditorNodeId===task.nodeId&&!!document.querySelector('.poster-dialog:not(.qe-dialog)');
     if(task.editor==='scene')return ui.sceneEditorNodeId===task.nodeId;
