@@ -38,11 +38,10 @@
     "targets": "all",
     "createUpdaterArtifacts": true,
     "resources": {
-      "resources/vector/": "vector/",
+      "resources/proxy-core/": "proxy-core/",
       "resources/runtime/prepared/app-local/msvcp140.dll": "msvcp140.dll",
       "resources/runtime/prepared/app-local/msvcp140_1.dll": "msvcp140_1.dll",
       "resources/runtime/prepared/app-local/vcruntime140.dll": "vcruntime140.dll",
-      "resources/runtime/prepared/vector-local/vcruntime140.dll": "vector/vcruntime140.dll",
       "resources/runtime/prepared/app-local/vcruntime140_1.dll": "vcruntime140_1.dll",
       "resources/runtime/prepared/app-local/DirectML.dll": "DirectML.dll",
       "resources/runtime/licenses/": "runtime-licenses/",

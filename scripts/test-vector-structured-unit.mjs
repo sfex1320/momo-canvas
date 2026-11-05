@@ -190,18 +190,16 @@ test('实际鞋带导出每配对链一个独立 path，隐藏上根后下根 X 
 });
 
 
-test('同部件两面间的黑分隔线以填充式笔触在面后绘制，不补成白面',async()=>{
+test('同部件两面间的黑分隔线以实际墨迹在面后绘制，不补成白面',async()=>{
   const w=60,h=44,N=w*h,labels=new Int16Array(N),owners=new Int16Array(N).fill(-1),coverages=[new Float32Array(N),new Float32Array(N)];
   const faces=[{owner:0,color:0,pixels:[]},{owner:0,color:0,pixels:[]}];
   for(let y=4;y<40;y++)for(let x=4;x<56;x++){const i=y*w+x;owners[i]=0;labels[i]=1;if(y>7&&y<36&&(x>7&&x<26||x>33&&x<52)){labels[i]=0;faces[x<30?0:1].pixels.push(i);}}
   for(let i=0;i<N;i++)coverages[labels[i]][i]=1;
-  const palette=[{hex:'#ffffff',rgb:[255,255,255]},{hex:'#000000',rgb:[0,0,0]}],part={index:0,id:'part-test',part:'手',z:1,semanticNotes:[]},state={owners,faces,black:1};
+  const palette=[{hex:'#ffffff',rgb:[255,255,255]},{hex:'#000000',rgb:[0,0,0]}],part={index:0,id:'part-test',part:'手',z:1,semanticNotes:[]},state={owners,faces,black:1,white:0,parts:[]};
   const source=buildDrawingSources({labels,coverages,palette},state,{ordered:[part]},w,h)[0];
-  assert.ok(source.geometries.some(p=>p.role==='detail'&&p.paintMode==='filled'));
-  assert.ok(source.strokeCalibrations.every(s=>s.calibration.method==='pixel-xor'));
+  assert.ok(source.geometries.some(p=>p.role==='silhouette'&&p.description==='原像素墨迹'));
   const parts=fitDrawing([source],1),svg=layeredSvg({width:w,height:h,name:'test',parts,palette,white:0});
-  assert.ok(svg.indexOf('data-role="silhouette"')<svg.indexOf('data-role="face"'));
-  assert.ok(svg.indexOf('data-role="face"')<svg.indexOf('data-role="detail"'));
+  assert.ok(svg.indexOf('data-role="face"')<svg.indexOf('data-role="silhouette"'),'实际墨迹在线色面上方');
   const r=await renderSvg(svg,w,h);assert.ok(r.rgba[(20*w+30)*4]<30);
 });
 
@@ -279,8 +277,9 @@ test('无掩码按几何分组，至少两个部件且只输出合法 path',asyn
   const progress=[],r=await api.structuredRedraw({rgba,width:w,height:h},backend,p=>progress.push(p.stage));
   assert.ok(r.parts.length>=2);assert.ok(r.parts.every(p=>p.semantic===false&&/^部件 \d+$/.test(p.name)));
   assert.ok(!/<(?:image|use|rect|polygon|text)\b/i.test(r.svg));
-  assert.equal((r.svg.match(/<g\b/g)||[]).length,r.parts.length);
-  assert.deepEqual(progress,['主色','部件','鞋带','层序','笔触','几何','补全','输出']);
+  assert.equal((r.svg.match(/data-part-id=/g)||[]).length,r.parts.length,'部件层数量不变，允许内部填色/线条子组');
+  assert.deepEqual(progress.filter((stage,i)=>stage!==progress[i-1]),['主色','部件','鞋带','层序','笔触','几何','补全','输出']);
+  assert.ok(progress.filter(stage=>stage==='几何').length>1,'几何阶段逐轮廓上报，阶段顺序保持不变');
   assert.ok(r.plan.parts.every(p=>p.paths.length>0));assert.ok(JSON.stringify(r).length>0);
   assert.ok((await renderSvg(r.svg,w,h)).rgba.length===w*h*4);
 });
@@ -315,10 +314,9 @@ test('两遍欧氏距离变换与穷举像素距离一致，保留背景补边�
   }
 });
 
-test('直接 RGBA 透明输入按原型白底口径度量，保留调用方像素',async()=>{
+test('全透明 RGBA 不伪造白色部件，明确拒绝且保留调用方像素',async()=>{
   const rgba=new Uint8ClampedArray(16*16*4),snapshot=rgba.slice();
-  const r=await api.structuredRedraw({width:16,height:16,rgba},backend);
-  assert.equal(r.metrics.color.maeRGB,0);
+  await assert.rejects(api.structuredRedraw({width:16,height:16,rgba},backend),/没有 Alpha≥128 的可见前景/);
   assert.deepEqual(rgba,snapshot);
 });
 

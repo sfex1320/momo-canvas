@@ -1,0 +1,258 @@
+[
+  {
+    "name": "多拐弯长轮廓",
+    "sidePolicy": "face",
+    "smoothing": 0,
+    "sha256": "3480ed73d9aed685cd7a6779647036e759d87617fd61c85961f3bff9a7bf4ee9",
+    "calls": 41068,
+    "ms": 1487.5339000000001
+  },
+  {
+    "name": "多拐弯长轮廓",
+    "sidePolicy": "face",
+    "smoothing": 50,
+    "sha256": "9769fb2aeb9c2430df27d0f5f678669d9c664ddbaf0def953dd64338808dcbfc",
+    "calls": 41068,
+    "ms": 1723.2759999999998
+  },
+  {
+    "name": "多拐弯长轮廓",
+    "sidePolicy": "face",
+    "smoothing": 73,
+    "sha256": "b48c45a2261816e456a7f6cb0a9c283d45b0b221478fe54a952cb385942d3ea6",
+    "calls": 40823,
+    "ms": 2086.1163
+  },
+  {
+    "name": "多拐弯长轮廓",
+    "sidePolicy": "face",
+    "smoothing": 100,
+    "sha256": "46c8bbbcece4e090f27b8b8fd957ec410f13ccbdc9728c1155b88ffa5444d28b",
+    "calls": 41068,
+    "ms": 1877.8554000000004
+  },
+  {
+    "name": "多拐弯长轮廓",
+    "sidePolicy": "silhouette",
+    "smoothing": 0,
+    "sha256": "23ee2484f96e65d63021ef560cfe923d59734d3e446eadf63bad47b8449bb7ea",
+    "calls": 41435,
+    "ms": 1904.016599999999
+  },
+  {
+    "name": "多拐弯长轮廓",
+    "sidePolicy": "silhouette",
+    "smoothing": 50,
+    "sha256": "f7f58b1850ed8a40f6ce4a60a70c86fe6edf5d825bbed8132df6e13843b62be0",
+    "calls": 41435,
+    "ms": 1979.814699999999
+  },
+  {
+    "name": "多拐弯长轮廓",
+    "sidePolicy": "silhouette",
+    "smoothing": 73,
+    "sha256": "4bb0eb281aa828522f38a8393134b9a03a8239d07867780f05e0e35c146df51a",
+    "calls": 41421,
+    "ms": 2211.7587999999996
+  },
+  {
+    "name": "多拐弯长轮廓",
+    "sidePolicy": "silhouette",
+    "smoothing": 100,
+    "sha256": "e1655a25709d6b94a972a47977a289cedfd62bbc708bba193e4653c0539c5082",
+    "calls": 41435,
+    "ms": 1985.5526999999984
+  },
+  {
+    "name": "开放波形",
+    "sidePolicy": "face",
+    "smoothing": 0,
+    "sha256": "f71eb8acd7eaf7d3e3856bcab28d4c5866326e4d9ef8cc10f62aa713baf98105",
+    "calls": 12990,
+    "ms": 506.9305999999997
+  },
+  {
+    "name": "开放波形",
+    "sidePolicy": "face",
+    "smoothing": 50,
+    "sha256": "83fff798530c4b988ce7c5b698139cdcc52fa942f3590e9ad24cf89565ebe693",
+    "calls": 12990,
+    "ms": 537.9933000000019
+  },
+  {
+    "name": "开放波形",
+    "sidePolicy": "face",
+    "smoothing": 73,
+    "sha256": "b830a4010ab50cef08b039ed981be3511551536d535fb8f94e7028844be3490b",
+    "calls": 12358,
+    "ms": 546.7115999999987
+  },
+  {
+    "name": "开放波形",
+    "sidePolicy": "face",
+    "smoothing": 100,
+    "sha256": "6aacb971dc0fe48f8b913de2ce1e638f5b2c25f5d3428b291d22633c45a1bde3",
+    "calls": 12990,
+    "ms": 513.9101999999984
+  },
+  {
+    "name": "开放波形",
+    "sidePolicy": "silhouette",
+    "smoothing": 0,
+    "sha256": "c8a63f7b05ac0195b124ade9e9cbc05f171a90b9432d09ccf4dbdb1caba06216",
+    "calls": 13203,
+    "ms": 525.3368999999984
+  },
+  {
+    "name": "开放波形",
+    "sidePolicy": "silhouette",
+    "smoothing": 50,
+    "sha256": "45346b252af23d5bc3edafd5e986d095a0eb53311d0c0ed36a862aec3a0edb33",
+    "calls": 13203,
+    "ms": 536.9323000000004
+  },
+  {
+    "name": "开放波形",
+    "sidePolicy": "silhouette",
+    "smoothing": 73,
+    "sha256": "acefcfbb1d86e72a2a31662bfd5196b1d9a2d65b5721a428935d956c9d66eb8e",
+    "calls": 12746,
+    "ms": 578.4014999999999
+  },
+  {
+    "name": "开放波形",
+    "sidePolicy": "silhouette",
+    "smoothing": 100,
+    "sha256": "272cf8fff59702e5bbf023cabf3ce8a3954c7e578c2fd4f4dd41c3f675db9e64",
+    "calls": 13203,
+    "ms": 533.7443999999996
+  },
+  {
+    "name": "硬角",
+    "sidePolicy": "face",
+    "smoothing": 0,
+    "sha256": "cac28783406444a511c6ce6b5921962a062dda8aeb0986115f064fddac095d4b",
+    "calls": 489,
+    "ms": 14.735000000000582
+  },
+  {
+    "name": "硬角",
+    "sidePolicy": "face",
+    "smoothing": 50,
+    "sha256": "9750442f7f2c487d742da101c2212fc5f51b89ed7d73bc293b89b45b7167e694",
+    "calls": 512,
+    "ms": 14.113000000001193
+  },
+  {
+    "name": "硬角",
+    "sidePolicy": "face",
+    "smoothing": 73,
+    "sha256": "f0a534d725473d1fa8bcd631a54785d915729d6e90873e70154b9570c1869b28",
+    "calls": 491,
+    "ms": 12.333499999997002
+  },
+  {
+    "name": "硬角",
+    "sidePolicy": "face",
+    "smoothing": 100,
+    "sha256": "c64baee30fb328bed4199db1bd480975820911a9cbe06efa28da9277388996af",
+    "calls": 512,
+    "ms": 14.365599999997357
+  },
+  {
+    "name": "硬角",
+    "sidePolicy": "silhouette",
+    "smoothing": 0,
+    "sha256": "e67375fee6152befbbb22e5e70469b79bd99c0ede5b3f4660335ef0fcc2e3b7b",
+    "calls": 489,
+    "ms": 16.417900000000373
+  },
+  {
+    "name": "硬角",
+    "sidePolicy": "silhouette",
+    "smoothing": 50,
+    "sha256": "fd58be9977cecbc5a142b243f408e071b755fa4fb15b8d0e3da2238cbdff28d3",
+    "calls": 579,
+    "ms": 26.892700000000332
+  },
+  {
+    "name": "硬角",
+    "sidePolicy": "silhouette",
+    "smoothing": 73,
+    "sha256": "1e683bc68737249dd7b08f87861ab9fe732e9acccc880afc4bbb3ddad1960ce3",
+    "calls": 498,
+    "ms": 29.0653999999995
+  },
+  {
+    "name": "硬角",
+    "sidePolicy": "silhouette",
+    "smoothing": 100,
+    "sha256": "fe95d68e7c165e88e0443c3ea78260e626c37e7c19eaf4dc1072bdc605be0c9e",
+    "calls": 579,
+    "ms": 23.43449999999939
+  },
+  {
+    "name": "旋转椭圆",
+    "sidePolicy": "face",
+    "smoothing": 0,
+    "sha256": "aefa7769e0aa363898e14d8f588ae0ff9b4ec89e3fe334b6f21045b5ebdb5530",
+    "calls": 0,
+    "ms": 4.883399999998801
+  },
+  {
+    "name": "旋转椭圆",
+    "sidePolicy": "face",
+    "smoothing": 50,
+    "sha256": "73cbf20621ee79b5e6897e7774b45aa7f46bb84f0760972c8bd0b5cf74ba143c",
+    "calls": 0,
+    "ms": 4.045399999999063
+  },
+  {
+    "name": "旋转椭圆",
+    "sidePolicy": "face",
+    "smoothing": 73,
+    "sha256": "e0c2cd79321b96a4092b3ec23857e7f3bf678b213d63bfc11d2fdb420e2b84be",
+    "calls": 0,
+    "ms": 4.224400000002788
+  },
+  {
+    "name": "旋转椭圆",
+    "sidePolicy": "face",
+    "smoothing": 100,
+    "sha256": "e7729256ce8f900a151ae94d145d493c25ba040bcff788287a7dac50c1265ae6",
+    "calls": 0,
+    "ms": 5.143800000001647
+  },
+  {
+    "name": "旋转椭圆",
+    "sidePolicy": "silhouette",
+    "smoothing": 0,
+    "sha256": "1e4897a2b423d8b7edccfc244e3d264922ac57ff3d60ca92df6c83c10fd766ad",
+    "calls": 0,
+    "ms": 5.420200000000477
+  },
+  {
+    "name": "旋转椭圆",
+    "sidePolicy": "silhouette",
+    "smoothing": 50,
+    "sha256": "a16c4aafedc70303ec4aaf1f09d9e8a2814b1c046552cd4ba26d349805f2c476",
+    "calls": 0,
+    "ms": 3.3038000000015018
+  },
+  {
+    "name": "旋转椭圆",
+    "sidePolicy": "silhouette",
+    "smoothing": 73,
+    "sha256": "b2b4b2314bd9027b9ca25e301117f313951328909f9979410ed4104741449342",
+    "calls": 0,
+    "ms": 3.2964000000029046
+  },
+  {
+    "name": "旋转椭圆",
+    "sidePolicy": "silhouette",
+    "smoothing": 100,
+    "sha256": "b6db81f67fc46ae7475d87bbdab7c27aa3d249ecd310c4cf6b7ad955b0ba831e",
+    "calls": 0,
+    "ms": 3.3884999999972933
+  }
+]

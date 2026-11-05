@@ -6,7 +6,7 @@ const require=createRequire(import.meta.url),{createCanvas,loadImage}=require(jo
 const {build}=createRequire(require.resolve('vite/package.json'))('esbuild');
 const bundled=await build({entryPoints:['src/core/poster/modelRepair.ts'],bundle:true,platform:'node',format:'cjs',packages:'external',write:false});
 await mkdir('node_modules/.cache/poster-qa',{recursive:true});const moduleFile=resolve('node_modules/.cache/poster-qa/product-repair.cjs');await writeFile(moduleFile,bundled.outputFiles[0].contents);const {modelRepair}=require(moduleFile);
-const root='.codex/poster-five-products-20260926',cases=JSON.parse(await readFile(join(root,'cases.json'),'utf8'));
+const root=process.env.MOMO_POSTER_QA_DATA??'.codex/poster-five-products-20260926',cases=JSON.parse(await readFile(join(root,'cases.json'),'utf8'));
 const phase=process.argv[2];if(!['prepare','check'].includes(phase))throw Error('必须指定 prepare 或 check');
 const ids=process.argv.slice(3),renderer={createCanvas,loadImage,hasFont:()=>false},rows=[];
 for(const c of cases){

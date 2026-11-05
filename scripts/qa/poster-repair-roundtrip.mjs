@@ -11,7 +11,7 @@ initializeCanvas(createCanvas,undefined,(w,h)=>createCanvas(w,h).getContext('2d'
 const moduleFile=resolve('node_modules/.cache/poster-qa/repair-all.cjs');await mkdir(resolve('node_modules/.cache/poster-qa'),{recursive:true});
 const bundled=await build({stdin:{contents:`export * from './src/core/poster/originalSplit';export * from './src/core/poster/export';export * from './src/core/poster/pdf';export * from './src/core/poster/ocr';export * from './src/core/poster/textLayout';export * from './src/core/poster/baseLayers';export * from './src/core/poster/quality';`,resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',packages:'external',write:false});
 await writeFile(moduleFile,bundled.outputFiles[0].contents);const api=require(moduleFile);
-const base=resolve('.codex/poster-tripartite-20260926'),out=resolve('.codex/poster-repair-20260926');await mkdir(out,{recursive:true});
+const base=resolve('.codex/poster-tripartite-20260926'),out=resolve(process.env.MOMO_POSTER_QA_OUT??'.codex/poster-repair-20260926');await mkdir(out,{recursive:true});
 const read=async p=>JSON.parse(await readFile(p,'utf8')),cases=await read(join(base,'cases.json')),fonts=(await read(join(base,'fonts/result.json'))).fonts;
 const renderer={createCanvas:measuredCanvasFactory(createCanvas),loadImage,hasFont:n=>fonts.some(f=>f.postScriptName===n)};
 globalThis.document={createElement:()=>renderer.createCanvas(1,1),fonts:{load:async()=>[]}};

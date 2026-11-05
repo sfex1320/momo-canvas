@@ -1,5 +1,5 @@
 /**
- * 统一浮层下拉系统 — LibLib 式圆角卡片弹层，全应用替代原生 <select>。
+ * 统一浮层下拉系统 — LibLib 式圆角卡片弹层，全应用替代原生下拉。
  * - PopLayer：通用浮层容器（点击外部 / Esc 关闭，弹性缩放淡入动画，按视口空间自动向上/向下翻转）
  * - PopSelect：通用下拉（触发按钮 = 当前值 + 下拉箭头；弹层列表项 = 图标 + 标题 + 描述 + 选中勾）
  */
@@ -48,7 +48,7 @@ export function PopLayer({
   closeRef.current=onClose;
   const [flipUp, setFlipUp] = useState(up ?? false);
   // 初始放到屏幕外，useLayoutEffect 在首帧绘制前量好坐标，避免闪烁
-  const [pos, setPos] = useState<{ left: number; top: number; minW: number }>({ left: -9999, top: -9999, minW: 200 });
+  const [pos, setPos] = useState<{ left: number; top: number; minW: number; zIndex: number }>({ left: -9999, top: -9999, minW: 200, zIndex: 640 });
 
   // 翻转 + 视口坐标定位，按实测尺寸算；内容变化/缩放/滚动时重算
   useLayoutEffect(() => {
@@ -69,7 +69,13 @@ export function PopLayer({
       if(side){left=r.right+lw+8<window.innerWidth?r.right+4:r.left-lw-4;left=Math.max(8,Math.min(left,window.innerWidth-lw-8));top=r.top;}
       top = Math.max(8, Math.min(top, window.innerHeight - lh - 8));
       // 最小宽度：至少与触发器同宽（兜底 180），替代原先 max(100%,200px)（fixed 下 100%=视口，会撑满）
-      setPos({ left, top, minW: side?220:Math.max(r.width, 180) });
+      // 跟随锚点所属覆盖层；嵌套下拉同样沿父浮层递增，避免逐弹窗补层级。
+      let zIndex = 640;
+      for (let parent = anchorRef.current; parent; parent = parent.parentElement) {
+        const z = Number.parseInt(getComputedStyle(parent).zIndex, 10);
+        if (Number.isFinite(z)) zIndex = Math.max(zIndex, z + 1);
+      }
+      setPos({ left, top, minW: side?220:Math.max(r.width, 180), zIndex });
     };
     measure();
     const ro = new ResizeObserver(measure);
@@ -101,12 +107,13 @@ export function PopLayer({
       closeRef.current();
     };
     window.addEventListener("pointerdown", onDown, true);
-    window.addEventListener("keydown", onKey);
+    // 在 document 上的弹窗焦点圈定/关闭监听之前消费 Esc，只关闭栈顶浮层。
+    window.addEventListener("keydown", onKey, true);
     return () => {
       const i = layerStack.indexOf(ref);
       if (i >= 0) layerStack.splice(i, 1);
       window.removeEventListener("pointerdown", onDown, true);
-      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keydown", onKey, true);
     };
   }, [anchorRef]);
 
@@ -114,7 +121,7 @@ export function PopLayer({
     <div
       ref={ref}
       className={`pop-layer nodrag nowheel ${flipUp ? "up" : "down"} ${className ?? ""}`}
-      style={{ position: "fixed", left: pos.left, top: pos.top, right: "auto", bottom: "auto", minWidth: pos.minW, ...style }}
+      style={{ position: "fixed", left: pos.left, top: pos.top, right: "auto", bottom: "auto", minWidth: pos.minW, ...style, zIndex: Math.max(pos.zIndex, Number(style?.zIndex) || 0) }}
     >
       {children}
     </div>,
@@ -135,6 +142,8 @@ export function PopSelect({
   up,
   disabled,
   triggerIcon,
+  size,
+  "aria-label": ariaLabel,
 }: {
   value: string;
   options: PopOption[];
@@ -150,6 +159,10 @@ export function PopSelect({
   disabled?: boolean;
   /** 触发按钮也显示当前项图标（默认只显示文字） */
   triggerIcon?: boolean;
+  /** 紧凑表单与参数区使用 30px 触发器。 */
+  size?: "sm";
+  /** 无可见标签时的无障碍名称（转发到触发按钮） */
+  "aria-label"?: string;
 }) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -163,12 +176,15 @@ export function PopSelect({
       <button
         type="button"
         className={`pop-trigger ${open ? "open" : ""}`}
+        style={size === "sm" ? { minHeight: 30, padding: "4px 10px", fontSize: "var(--fs-12)" } : undefined}
+        aria-label={ariaLabel}
+        aria-expanded={open}
         disabled={disabled}
         onClick={() => {setOpen((v) => !v);setGroup(null);}}
       >
         {triggerIcon && cur?.icon ? <span className="pt-ic">{cur.icon}</span> : null}
         <span className={`pt-label ${cur ? "" : "ph"}`}>{cur ? cur.label : placeholder}</span>
-        <IcChevronD size={13} />
+        <IcChevronD size={13} className="pt-chevron" />
       </button>
       {open ? (
         <PopLayer anchorRef={wrapRef} onClose={close} up={up} className={layerClassName}>

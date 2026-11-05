@@ -1,5 +1,7 @@
 import type { AgentLocalExecutionPolicy, AgentLocalExecutionScope, AgentRuntimeRun, AgentRuntimeTask, AgentTaskDraft, AssetItem, ComfyTemplate, ModelCard } from '../types';
 import { agentFingerprint as fp } from './fingerprint';
+import {isAgentUnlandedAppendWithdrawal} from './appendLanding';
+import { agentModelsSignature } from './modelsSignature';
 import { useComfy } from '../stores/comfyStore';
 import { useSettings,resolveModelCard } from '../stores/settingsStore';
 import {useAssets} from '../stores/assetStore';
@@ -67,12 +69,23 @@ export function validateAgentLocalExecutionScope(run: Pick<AgentRuntimeRun, 'id'
   if (run.goalSupervisor && run.goalSupervisor.modelKey !== policy.chatModelKey || run.planningReceipts?.some(r => r.model !== policy.chatModelKey || r.protocol !== 'ollama')) throw Error('本地目标规划或总控没有沿原明确Ollama模型');
   assertAgentLocalExecutionTasks(run, run.tasks, true);assertAgentLocalComfyBudget(run);
 }
-export function readAgentLocalExecutionSources(policy: AgentLocalExecutionPolicy): AgentLocalExecutionSources { const comfy = useComfy.getState(); if (!comfy.loaded) throw Error('本地模板Store未加载，不能猜测允许目录'); const settings=useSettings.getState().settings,card=resolveModelCard('chat',policy.chatModelKey);if(card.protocol!=='ollama'||card.id+'::'+card.model!==policy.chatModelKey)throw Error('本地指定模型失效，禁止采用resolver默认回退');const model={id:card.id,model:card.model,protocol:card.protocol,baseUrl:loopback(card.baseUrl)};return {model,modelsSignature:fp({models:settings.models,protocols:settings.customProtocols,comfy:settings.comfy.host}),comfyHost:settings.comfy.host,templates:comfy.templates}; }
+export function readAgentLocalExecutionSources(policy: AgentLocalExecutionPolicy): AgentLocalExecutionSources { const comfy = useComfy.getState(); if (!comfy.loaded) throw Error('本地模板Store未加载，不能猜测允许目录'); const settings=useSettings.getState().settings,card=resolveModelCard('chat',policy.chatModelKey);if(card.protocol!=='ollama'||card.id+'::'+card.model!==policy.chatModelKey)throw Error('本地指定模型失效，禁止采用resolver默认回退');const model={id:card.id,model:card.model,protocol:card.protocol,baseUrl:loopback(card.baseUrl)};return {model,modelsSignature:agentModelsSignature(),comfyHost:settings.comfy.host,templates:comfy.templates}; }
 /** 主助手委托前只核来源，不创建run或代写模型动作。 */
 export function agentLocalExecutionEntry(policyValue:unknown){const policy=parseAgentLocalExecutionPolicy(policyValue),sources=readAgentLocalExecutionSources(policy);const snapshot=createAgentLocalExecutionScope(policy,{id:'entry-source',boardId:'entry-source',createdAt:1,originalGoal:'入口来源核对',compiledGoal:'入口来源核对',sourceKind:'public-goal'},sources);return{modelKey:policy.chatModelKey,fingerprint:snapshot.fingerprint,policy};}
 export function assertAgentLocalExecutionEntryAction(policy:unknown,action:{action:string}){if(policy!==undefined&&!['reply','workflow'].includes(action.action))throw Error('本地混合范围仅允许普通答复或原持久任务，不直接调用图片、视频、搜索或其它工具');}
 export function assertAgentLocalComfyBudget(run:Pick<AgentRuntimeRun,'localExecutionScope'|'tasks'>,phase:'ledger'|'before-intent'|'after-intent'='ledger',taskId?:string){const s=run.localExecutionScope;if(!s)return;const count=run.tasks.filter(t=>t.kind==='comfy').reduce((n,t)=>n+t.attempts.length,0);if(count>s.policy.maxComfyCalls||phase==='before-intent'&&count>=s.policy.maxComfyCalls)throw Error('达到本目标原Comfy调用子预算；未知、失败和完成均不退款');if(phase==='after-intent'){const task=run.tasks.find(t=>t.id===taskId),last=task?.attempts[task.attempts.length-1];if(task?.kind!=='comfy'||last?.status!=='submitted')throw Error('Comfy运输没有当前已持久化提交意图');}}
-export function assertAgentLocalExecutionScopeLive(run: Pick<AgentRuntimeRun, 'id' | 'boardId' | 'goal' | 'localExecutionScope' | 'textRouting' | 'tasks' | 'goalSupervisor' | 'planningReceipts'>): void { if (!run.localExecutionScope) return; validateAgentLocalExecutionScope(run); const s = run.localExecutionScope, current = createAgentLocalExecutionScope(s.policy, { id: run.id, boardId: run.boardId, createdAt: s.createdAt,originalGoal:s.originalGoal,compiledGoal:run.goal,sourceKind:s.sourceKind }, readAgentLocalExecutionSources(s.policy)); if (!same(s, current)) throw Error('本地模型/服务地址/模板已变化，未沿旧范围提交'); }
+function agentLocalExecutionSourcesLive(run: Pick<AgentRuntimeRun, 'id' | 'boardId' | 'goal' | 'localExecutionScope'>): boolean {
+  const s = run.localExecutionScope; if (!s) return false;
+  const current = createAgentLocalExecutionScope(s.policy, { id: run.id, boardId: run.boardId, createdAt: s.createdAt,originalGoal:s.originalGoal,compiledGoal:run.goal,sourceKind:s.sourceKind }, readAgentLocalExecutionSources(s.policy));
+  const { modelsSignature: _frozenModels, fingerprint: _frozenFingerprint, ...frozen } = s, { modelsSignature: _liveModels, fingerprint: _liveFingerprint, ...live } = current;
+  return same(frozen, live);
+}
+/** 本地目标仅认冻结来源；仍有效时沿用原注册表签名，失效或非本地目标交回全局签名闸门。 */
+export function agentRunModelsSignature(run: Pick<AgentRuntimeRun, 'id' | 'boardId' | 'goal' | 'localExecutionScope'>): string {
+  const current = agentModelsSignature(); if (!run.localExecutionScope) return current;
+  try { return agentLocalExecutionSourcesLive(run) ? run.localExecutionScope.modelsSignature : current; } catch { return current; }
+}
+export function assertAgentLocalExecutionScopeLive(run: Pick<AgentRuntimeRun, 'id' | 'boardId' | 'goal' | 'localExecutionScope' | 'textRouting' | 'tasks' | 'goalSupervisor' | 'planningReceipts'>): void { if (!run.localExecutionScope) return; validateAgentLocalExecutionScope(run); if (!agentLocalExecutionSourcesLive(run)) throw Error('本地模型/服务地址/模板已变化，未沿旧范围提交'); }
 export function agentLocalExecutionHasImageProof(run:Pick<AgentRuntimeRun,'localExecutionScope'>):boolean{const s=run.localExecutionScope;if(!s)return false;try{const {fingerprint,...core}=s;if(fingerprint!==fp(core)||!s.comfy.templates.length)return false;for(const t of s.comfy.templates){proveAgentLocalImageTemplate(t.template);if(t.id!==t.template.id||t.fingerprint!==fp(t.template))return false;}return true;}catch{return false;}}
 export function agentLocalExecutionKindAllowed(run: Pick<AgentRuntimeRun, 'localExecutionScope'>, kind: string): boolean { return !run.localExecutionScope || localKinds.has(kind); }
 export function assertAgentLocalExecutionTasks(run: Pick<AgentRuntimeRun, 'localExecutionScope'>, tasks: ReadonlyArray<Pick<AgentTaskDraft, 'kind' | 'data'>>, frozen = false): void {
@@ -107,7 +120,7 @@ export function assertAgentLocalExecutionTransition(before: AgentRuntimeRun | un
   if (before && !same(frozenBefore, after.localExecutionScope)) throw Error('已有目标不能追补、删除或改写本地执行范围');
   validateAgentLocalExecutionScope(after);
   if (!after.localExecutionScope) return;
-  for(const old of before?.tasks.filter(t=>t.kind==='comfy')??[]){const next=after.tasks.find(t=>t.id===old.id);if(!next||next.kind!=='comfy'||old.attempts.some((a,i)=>next.attempts[i]?.id!==a.id))throw Error('本地Comfy已消耗的尝试不得删除或回退');}
+  for(const old of before?.tasks.filter(t=>t.kind==='comfy')??[]){const next=after.tasks.find(t=>t.id===old.id);if(!next&&before&&isAgentUnlandedAppendWithdrawal(before,after))continue;if(!next||next.kind!=='comfy'||old.attempts.some((a,i)=>next.attempts[i]?.id!==a.id))throw Error('本地Comfy已消耗的尝试不得删除或回退');}
   for(const task of after.tasks.filter(t=>t.kind==='comfy')){const old=before?.tasks.find(t=>t.id===task.id);for(const a of task.attempts.slice(old?.attempts.length??0))if(a.status!=='submitted')throw Error('新本地Comfy调用必须先保存submitted意图');}
   const oldTools = new Set(before?.goalSupervisor?.toolReceipts?.map(t => t.id) ?? []); for (const t of after.goalSupervisor?.toolReceipts ?? []) if (!oldTools.has(t.id)) {if(t.status!=='intent')throw Error('本地工具必须先保存真实intent，不能直接追加完成回执');assertAgentLocalExecutionToolArgs(after,t.tool,t.args);}
   const intents = (r?: AgentRuntimeRun) => new Set([...(r?.planningReceipts ?? []).map(v => 'p:' + v.id), ...(r?.goalSupervisor?.receipts ?? []).map(v => 'g:' + v.id), ...(r?.goalSupervisor?.toolReceipts ?? []).map(v => 't:' + v.id), ...(r?.goalLifecycle?.reviews ?? []).map(v => 'q:' + v.id), ...(r?.tasks ?? []).flatMap(t => t.attempts.flatMap(a => ['a:' + a.id, ...(a.contentReviews ?? []).map(v => 'r:' + v.id)]))]);

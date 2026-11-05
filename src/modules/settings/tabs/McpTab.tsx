@@ -4,7 +4,6 @@
  * 创作助手的 tool 动作可直接调用。
  */
 import { useState } from "react";
-import { Field, Row } from "../../../ui/kit";
 import { useSettings } from "../../../core/stores/settingsStore";
 import { testMcpServer, useMcpStatus } from "../../../core/capability/mcp";
 import { IcLink, IcCheck, IcClose, IcPlus, IcTrash, IcRefresh } from "../../../ui/icons";
@@ -12,6 +11,7 @@ import type { McpServerCfg } from "../../../core/types";
 import { uid, errMsg } from "../../../core/utils";
 import { SecHelp } from "../shared";
 import { LocalMcpCard } from "../LocalMcpCard";
+import { SetCard, SetPage } from "../SetUI";
 
 export function McpTab() {
   const settings = useSettings((s) => s.settings);
@@ -66,92 +66,86 @@ export function McpTab() {
   };
 
   return (
-    <div className="set-page">
-      <div className="set-page-h">
-        <div className="set-page-t">MCP 工具</div>
-        <div className="set-page-d">让外部 Agent 连接 MOMO，或为创作助手接入外部工具。</div>
-      </div>
+    <SetPage title="MCP 工具" desc="让外部 Agent 连接 MOMO，或为创作助手接入外部工具。">
       <LocalMcpCard />
-      <div className="set-card">
-        <div className="set-card-h">
-          外部工具服务器
-          <span className="sec-h-tail">
-            <SecHelp>
-              只支持 Streamable HTTP 端点（形如 https://…/mcp 的 URL）；本地 stdio 服务器暂不支持。
-              连接成功后工具按「服务器·工具名」注册（mcp__前缀），只读性质——它们作用于你配置的外部服务，
-              不能写 MOMO 数据、不能触发扣费。鉴权头支持一行「Header: 值」（如 Authorization: Bearer xxx）。
-            </SecHelp>
-          </span>
-        </div>
+      <SetCard
+        title="外部工具服务器"
+        badge={<span className="set-badge dim">{servers.length} 个</span>}
+        desc="接入外部 MCP 服务器后，创作助手即可调用它的工具。"
+        help={<>只支持 Streamable HTTP 端点（形如 https://…/mcp 的地址）；本地 stdio 服务器暂不支持。<br /><br />连接成功后工具按「服务器·工具名」注册（mcp__ 前缀），只读性质：它们作用于你配置的外部服务，不能写 MOMO 数据，也不能触发扣费。鉴权头支持一行「Header: 值」，如 Authorization: Bearer xxx。</>}
+      >
         {servers.length ? (
-          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          <div className="mcp-servers">
             {servers.map((s) => {
               const st = status[s.id];
               return (
-                <div key={s.id} className="set-row" style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "stretch" }}>
-                  <Row gap={8} style={{ alignItems: "center" }}>
+                <div key={s.id} className="mcp-server">
+                  <div className="mcp-server-main">
                     <input
-                      className="input sm"
-                      style={{ width: 150 }}
+                      className="input sm mcp-server-name"
+                      aria-label="服务器名称"
                       value={s.name}
                       onChange={(e) => patch(servers.map((x) => (x.id === s.id ? { ...x, name: e.target.value } : x)))}
                     />
                     <input
-                      className="input sm"
-                      style={{ flex: 1, minWidth: 200 }}
+                      className="input sm mcp-server-url"
+                      aria-label="服务器地址"
                       value={s.url}
                       onChange={(e) => patch(servers.map((x) => (x.id === s.id ? { ...x, url: e.target.value.trim() } : x)))}
                     />
                     <span className={`set-badge ${st?.state === "connected" ? "ok" : st?.state === "error" ? "warn" : "dim"}`}>
-                      {st?.state === "connected" ? `${st.toolCount} 工具` : st?.state === "connecting" ? "连接中" : st?.state === "error" ? "离线" : "未连接"}
+                      {st?.state === "connected" ? `${st.toolCount} 个工具` : st?.state === "connecting" ? "连接中" : st?.state === "error" ? "离线" : "未连接"}
                     </span>
                     <button className="btn sm" disabled={busy === s.id} title="握手并拉取工具清单" onClick={() => void test(s)}>
                       <IcRefresh size={13} /> 测试
                     </button>
                     <button
-                      className="btn sm"
+                      className={`icon-btn ${s.enabled ? "on" : ""}`}
+                      aria-label={s.enabled ? "停用服务器" : "启用服务器"}
                       title={s.enabled ? "停用（工具从能力目录移除）" : "启用"}
                       onClick={() => patch(servers.map((x) => (x.id === s.id ? { ...x, enabled: !x.enabled } : x)))}
                     >
-                      {s.enabled ? <IcCheck size={13} /> : <IcClose size={13} />}
+                      {s.enabled ? <IcCheck size={14} /> : <IcClose size={14} />}
                     </button>
-                    <button className="btn sm" title="删除" onClick={() => patch(servers.filter((x) => x.id !== s.id))}>
-                      <IcTrash size={13} />
+                    <button className="icon-btn danger" aria-label="删除服务器" title="删除" onClick={() => patch(servers.filter((x) => x.id !== s.id))}>
+                      <IcTrash size={14} />
                     </button>
-                  </Row>
-                  <Row gap={8} style={{ alignItems: "center" }}>
-                    <input
-                      className="input sm"
-                      style={{ flex: 1, minWidth: 200 }}
-                      placeholder="鉴权头（可选），如 Authorization: Bearer xxx"
-                      value={headerLine(s)}
-                      onChange={(e) => patch(servers.map((x) => (x.id === s.id ? { ...x, headers: parseHeader(e.target.value) } : x)))}
-                    />
-                    {st?.state === "error" ? <span className="set-hint warn" style={{ flex: 1 }}>{(st.error ?? "").slice(0, 120)}</span> : null}
-                  </Row>
+                  </div>
+                  <input
+                    className="input sm"
+                    aria-label="鉴权头"
+                    placeholder="鉴权头（可选），如 Authorization: Bearer xxx"
+                    value={headerLine(s)}
+                    onChange={(e) => patch(servers.map((x) => (x.id === s.id ? { ...x, headers: parseHeader(e.target.value) } : x)))}
+                  />
+                  {st?.state === "error" ? <p className="set-hint warn">{(st.error ?? "").slice(0, 120)}</p> : null}
                 </div>
               );
             })}
           </div>
         ) : (
-          <div className="set-hint">还没有 MCP 服务器。在下方添加第一个（例如搜索类、知识库类 MCP），连接成功后创作助手立刻可用其工具。</div>
+          <p className="set-hint">还没有服务器。在下方添加第一个，例如搜索类或知识库类 MCP。</p>
         )}
-        <Field label="添加服务器" hint="保存即自动连接；改地址/鉴权后点「测试」立即重连（设置变更也会自动重连）">
-          <Row gap={8} style={{ alignItems: "center" }}>
-            <input className="input sm" style={{ width: 150 }} placeholder="名称（可省）" value={name} onChange={(e) => setName(e.target.value)} />
-            <input className="input sm" style={{ flex: 1, minWidth: 220 }} placeholder="https://example.com/mcp" value={url} onChange={(e) => setUrl(e.target.value)} />
-            <input className="input sm" style={{ width: 220 }} placeholder="鉴权头（可选）" value={authLine} onChange={(e) => setAuthLine(e.target.value)} />
+        <div className="mcp-add">
+          <div className="mcp-add-h">
+            添加服务器
+            <SecHelp>保存后自动连接；修改地址或鉴权后点「测试」可立即重连，设置变更也会自动重连。</SecHelp>
+          </div>
+          <div className="mcp-add-fields">
+            <input className="input sm" aria-label="新服务器名称" placeholder="名称（可省）" value={name} onChange={(e) => setName(e.target.value)} />
+            <input className="input sm" aria-label="新服务器地址" placeholder="https://example.com/mcp" value={url} onChange={(e) => setUrl(e.target.value)} />
+            <input className="input sm" aria-label="新服务器鉴权头" placeholder="鉴权头（可选）" value={authLine} onChange={(e) => setAuthLine(e.target.value)} />
             <button className="btn sm primary" onClick={add}>
               <IcPlus size={13} /> 添加
             </button>
-          </Row>
-        </Field>
-        {lastTest ? (
-          <div className={`set-hint ${lastTest.includes("失败") || lastTest.includes("必须") ? "warn" : "ok"}`}>
-            <IcLink size={12} /> {lastTest}
           </div>
+        </div>
+        {lastTest ? (
+          <p className={`set-hint ${lastTest.includes("失败") || lastTest.includes("必须") ? "warn" : "ok"}`}>
+            <IcLink size={12} /> {lastTest}
+          </p>
         ) : null}
-      </div>
-    </div>
+      </SetCard>
+    </SetPage>
   );
 }

@@ -22,7 +22,7 @@ const mocks={
  './store':`export const useAgentRuns={getState:()=>({loaded:true,runs:globalThis.__promptReview.runs})};export const loadAgentRuns=async()=>{};export const getAgentRun=id=>{const r=globalThis.__promptReview.runs.find(r=>r.id===id);if(!r)throw Error('原任务缺失');return r};export const changeAgentRun=()=>{throw Error('草稿不得伪同步原run')};`,
  './models':`export const agentFingerprint=v=>globalThis.__promptReview.fingerprint(v);export const safeAgentText=String;`,
  './runtime':`export const assertAgentBoardInputReady=()=>{const q=globalThis.__promptReview;q.readyChecks++;if(q.readyError)throw Error(q.readyError)};export const verifyAgentTaskInputBinding=async()=>{const q=globalThis.__promptReview;q.inputChecks++;await q.onInput?.();if(q.inputError)throw Error(q.inputError)};`,
- '../runControl':`export const useRunTasks={getState:()=>({tasks:globalThis.__promptReview.flights})};`,
+ '../runControl':"export const abortNode=()=>false;export const taskSignal=()=>undefined;export const updateTask=()=>{};export const endTask=()=>{};export const beginTask=()=>new AbortController().signal;export const markRunViewed=()=>{};export const isRunTaskError=()=>false;export const configureRunTaskNotifications=()=>{};export const trackRunCommand=async(kind,details,command)=>command();export const useRunTasks={getState:()=>({tasks:globalThis.__promptReview.flights})};useRunTasks.subscribe??=()=>()=>{};",
  '../canvasTask/runnerPolicy':`export const hasCanvasNodeFlight=(_board,id)=>!!globalThis.__promptReview.flights[id];`,
  '../studio/jobCenter':`export const useJobCenter={getState:()=>({jobs:globalThis.__promptReview.jobs})};`,
  '../directorEngine':`export const approveTake=()=>{throw Error('不应选片')};export const deriveTimeline=()=>[];`,

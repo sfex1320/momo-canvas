@@ -1,3 +1,4 @@
+import {trackRunCommand} from '../runControl';
 import {invoke} from "@tauri-apps/api/core";
 import {join,resourceDir} from "@tauri-apps/api/path";
 import {open} from "@tauri-apps/plugin-dialog";
@@ -16,6 +17,7 @@ export async function chooseEditingPython() {
   if(typeof path==="string")await saveJSON("editing-tools.json","v1",{pythonPath:path});
 }
 export async function exportEditingProject(project:DirectorProject,preset:string,target:"premiere"|"jianying"):Promise<string|null> {
+  return trackRunCommand('剪辑工程导出',{projectId:project.id,editor:'director'},async()=>{
   if(!isTauri)throw Error("剪辑工程导出需要桌面端");
   const built=buildRenderPlan(project,preset);
   if(!built.plan.clips.length)throw Error("请先采用至少一个视频片段");
@@ -48,6 +50,8 @@ export async function exportEditingProject(project:DirectorProject,preset:string
   else await invoke("production_run",{taskId:uid(12),pythonPath,request:{op:"jianying",directory:dest,name,plan,durations}});
   await writeTextFile(await join(dest,"交接说明.txt"),target==="premiere"?"在 Premiere 中导入 Premiere.xml，字幕.srt 单独拖入。入出点、片段顺序、原声与分离音轨、音量已导出。XML 以项目帧率量化毫秒时间。转场、淡化、旋转、镜像和标题卡请在 PR 中重设；完整参数保存在时间线.json，MP4 导出保留这些效果。移动文件夹后可在 PR 重新链接素材目录。":"重新打开剪映，在草稿列表选择本工程。草稿由 pyJianYingDraft 0.3.0 创建，基础剪辑、配乐与字幕可继续编辑；实际兼容性以本机剪映版本为准。转场、淡化、旋转和镜像已按支持项写入；标题卡请在剪映补排。移动文件夹后需重连素材。时间线.json 保留原始剪辑参数。");
   return dest;
+
+  },{cancelOnNull:true});
 }
 
 /** 原只读流式指纹，不把大文件读进WebView；复制前后都核实真实字节。 */

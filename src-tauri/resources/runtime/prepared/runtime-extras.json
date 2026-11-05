@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "sourceKind": "fixed-installed-official-redist-and-existing-verified-G-ORT-cache",
+  "vsRedistVersion": "14.44.35112",
+  "nativeOrtVersion": "1.28.0",
+  "nativeOrtCommit": "da9b5e364c465de65c49d91e696cd6485270757f",
+  "directMLVersion": "1.15.4",
+  "nativeOrtArchiveSHA256": "f7c654b3729cb9e5ad2a36a0c38e5b48e63bf4eed22968931aed33a0ad0b527d",
+  "lockSHA256": "5cf2b60da2fc1b34a0cd6792de3946ae9c4ec6b69e2b9a0656be536754a13543",
+  "files": [
+    {
+      "destination": "app-local/msvcp140.dll",
+      "sha256": "0f885b509a685d2bbfa652fed26b5fb31d88fbdab0a978c641d1c7b8aa460aa9",
+      "bytes": 557728,
+      "source": "C:\\Program Files\\Microsoft Visual Studio\\2022\\Community\\VC\\Redist\\MSVC\\14.44.35112\\x64\\Microsoft.VC143.CRT\\msvcp140.dll",
+      "license": "Visual Studio 2022 Distributable Code / Microsoft Software License Terms"
+    },
+    {
+      "destination": "app-local/msvcp140_1.dll",
+      "sha256": "bfad5aef4c63a669e3c140655cdfdf395b6c979b400a447bd5dcb65ed8826c3d",
+      "bytes": 35952,
+      "source": "C:\\Program Files\\Microsoft Visual Studio\\2022\\Community\\VC\\Redist\\MSVC\\14.44.35112\\x64\\Microsoft.VC143.CRT\\msvcp140_1.dll",
+      "license": "Visual Studio 2022 Distributable Code / Microsoft Software License Terms"
+    },
+    {
+      "destination": "app-local/vcruntime140.dll",
+      "sha256": "d5e4d9a3e835fa679450145d6a7d94e36573a509317111904d9b3712c30d9066",
+      "bytes": 124544,
+      "source": "C:\\Program Files\\Microsoft Visual Studio\\2022\\Community\\VC\\Redist\\MSVC\\14.44.35112\\x64\\Microsoft.VC143.CRT\\vcruntime140.dll",
+      "license": "Visual Studio 2022 Distributable Code / Microsoft Software License Terms"
+    },
+    {
+      "destination": "vector-local/vcruntime140.dll",
+      "sha256": "d5e4d9a3e835fa679450145d6a7d94e36573a509317111904d9b3712c30d9066",
+      "bytes": 124544,
+      "source": "C:\\Program Files\\Microsoft Visual Studio\\2022\\Community\\VC\\Redist\\MSVC\\14.44.35112\\x64\\Microsoft.VC143.CRT\\vcruntime140.dll",
+      "license": "Visual Studio 2022 Distributable Code / Microsoft Software License Terms"
+    },
+    {
+      "destination": "app-local/vcruntime140_1.dll",
+      "sha256": "1f2d41c4aa5db0bc33ebf7b66d72943a817d7ce6cbe880502a9403823633093f",
+      "bytes": 49792,
+      "source": "C:\\Program Files\\Microsoft Visual Studio\\2022\\Community\\VC\\Redist\\MSVC\\14.44.35112\\x64\\Microsoft.VC143.CRT\\vcruntime140_1.dll",
+      "license": "Visual Studio 2022 Distributable Code / Microsoft Software License Terms"
+    },
+    {
+      "destination": "app-local/DirectML.dll",
+      "sha256": "9c9e6d822561c6c41b90e6994b3e8857cf1d66dbfb1e0c4c799c7c89b4e92da1",
+      "bytes": 18527776,
+      "source": "G:\\Project\\momo智能画布\\work\\build-cache\\ort\\dfbin\\x86_64-pc-windows-msvc\\f7c654b3729cb9e5ad2a36a0c38e5b48e63bf4eed22968931aed33a0ad0b527d\\DirectML.dll",
+      "license": "Microsoft DirectML 1.15.4 Software License Terms"
+    }
+  ],
+  "licenses": [
+    {
+      "path": "src-tauri/resources/runtime/licenses/ONNXRUNTIME-LICENSE.txt",
+      "sha256": "2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c",
+      "bytes": 1073
+    },
+    {
+      "path": "src-tauri/resources/runtime/licenses/ONNXRUNTIME-ThirdPartyNotices.txt",
+      "sha256": "0e07b95f3a8d6230037707c5c4a2b554d12c4cb67369669ac255635528ffcee2",
+      "bytes": 325054
+    },
+    {
+      "path": "src-tauri/resources/runtime/licenses/DIRECTML-LICENSE.txt",
+      "sha256": "9d2fdb6211ff43fe97b8b8130161c05e4250ee3342764611bba61ad291bbcd30",
+      "bytes": 10437
+    },
+    {
+      "path": "src-tauri/resources/runtime/licenses/RUNTIME-SOURCES.txt",
+      "sha256": "b58aaf37a688c4a7f7a510570fa20ce90e0183356a3366c92525e6e4d2a4af13",
+      "bytes": 1481
+    }
+  ],
+  "systemInstalled": false,
+  "modelsDownloaded": false
+}

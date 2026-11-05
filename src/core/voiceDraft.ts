@@ -1,3 +1,4 @@
+import {trackRunCommand} from './runControl';
 import { useAgent } from "./stores/agentStore";
 import { useVoiceDraft } from "./stores/voiceDraftStore";
 import { resolveModelCard } from "./stores/settingsStore";
@@ -9,6 +10,7 @@ let draftSequence = 0;
 
 /** 使用当前选中的对话模型，独立请求，不污染持续对话上下文，也不切换后备服务商。 */
 export async function correctVoiceText(raw: string, signal: AbortSignal): Promise<{ text: string; warning?: string }> {
+  return trackRunCommand('语音整理',{scope:'global',editView:'assistant'},async()=>{
   const normalized = normalizeVoiceText(raw);
   signal.throwIfAborted();
   try {
@@ -28,6 +30,8 @@ export async function correctVoiceText(raw: string, signal: AbortSignal): Promis
     // 原文仍在审阅卡；不在日志暴露识别内容或服务返回正文。
     return { text: normalized, warning: "AI 整理未完成，已保留识别原文；可使用简体稿或重试录音" };
   }
+
+  });
 }
 
 /** 原文/整理稿互换只替换本轮自动写入的部分；人工编辑过的输入绝不覆写。 */

@@ -6,13 +6,22 @@
  */
 import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode } from "react";
 import { useUi } from "../../core/stores/uiStore";
+import { brushLimit } from "../../core/maskCanvas";
 import { imageDims } from "../../core/imageInfo";
+import { isTextEditingElement } from "../../core/hotkeys";
 
 type Rect01 = { x: number; y: number; w: number; h: number };
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 
 export function EditSurface({ id, src, children }: { id: string; src: string; children: ReactNode }) {
-  const mode = useUi((s) => (s.mediaEdit?.nodeId === id ? s.mediaEdit.mode : null));
+  const mode = useUi((s) => (s.mediaEdit?.nodeId === id && s.mediaEdit.mode !== "outpaint" ? s.mediaEdit.mode : null));
+
+  const maximumBrush = useRef(2048);
+  useEffect(() => {
+    let alive = true;
+    if (mode === "inpaint" || mode === "mark") void imageDims(src).then(d => { if (alive && d) maximumBrush.current = brushLimit(d); }).catch(() => {});
+    return () => { alive = false; };
+  }, [src, mode]);
 
   // Esc 退出；编辑期间 Ctrl/Cmd+Z 优先撤销图上一步，避免误触画布级撤销。
   useEffect(() => {
@@ -21,7 +30,14 @@ export function EditSurface({ id, src, children }: { id: string; src: string; ch
       if (e.key === "Escape") {
         e.stopPropagation();
         useUi.getState().closeMediaEdit();
-      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && mode !== "crop") {
+      } else if ((mode === "inpaint" || mode === "mark") && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === "[" || e.key === "]") && !(e.target instanceof HTMLElement && e.target.closest('input, textarea, select, [contenteditable="true"], [role="textbox"]'))) {
+        const me = useUi.getState().mediaEdit;
+        if (!me || (mode === "inpaint" && (me.tool === "rect" || me.tool === "ellipse"))) return;
+        e.preventDefault();e.stopPropagation();
+        const step = Math.max(4, Math.round(me.brush * .1 / 4) * 4);
+        useUi.getState().patchMediaEdit({ brush: Math.max(4, Math.min(maximumBrush.current, me.brush + (e.key === "]" ? step : -step))) });
+      } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z" && mode !== "crop" &&
+        !isTextEditingElement(e.target as Element | null) && !isTextEditingElement(document.activeElement)) {
         e.preventDefault();
         e.stopPropagation();
         const me = useUi.getState().mediaEdit;
@@ -513,6 +529,13 @@ function MaskOverlay({ src }: { src: string }) {
   const lastPt = useRef<{ x: number; y: number } | null>(null);
   const rectStart = useRef<{ x: number; y: number } | null>(null);
   const rectCur = useRef<{ x: number; y: number } | null>(null);
+  const subtract = useRef(false);
+  const shapePoint = (p: { x: number; y: number }, shift: boolean) => {
+    const start = rectStart.current;
+    if (!start || !shift || tool !== "ellipse") return p;
+    const size = Math.min(Math.abs(p.x - start.x), Math.abs(p.y - start.y));
+    return { x: start.x + Math.sign(p.x - start.x) * size, y: start.y + Math.sign(p.y - start.y) * size };
+  };
   const dimsRef = useRef<{ w: number; h: number }>({ w: 1, h: 1 });
   const [ready, setReady] = useState(false);
   const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
@@ -546,7 +569,9 @@ function MaskOverlay({ src }: { src: string }) {
       ctx.strokeStyle = "#ff3355";
       ctx.lineWidth = Math.max(2, w / 400);
       ctx.setLineDash([w / 120, w / 160]);
-      ctx.strokeRect(x, y, rw, rh);
+      if (tool === "ellipse") {
+        ctx.beginPath();ctx.ellipse(x + rw / 2, y + rh / 2, rw / 2, rh / 2, 0, 0, Math.PI * 2);ctx.stroke();
+      } else ctx.strokeRect(x, y, rw, rh);
       ctx.setLineDash([]);
     }
   };
@@ -557,7 +582,7 @@ function MaskOverlay({ src }: { src: string }) {
     if (!mask) return;
     const data = mask.getContext("2d")!.getImageData(0, 0, mask.width, mask.height).data;
     let empty = true;
-    for (let i = 3; i < data.length; i += 16) {
+    for (let i = 3; i < data.length; i += 4) {
       if (data[i] > 0) {
         empty = false;
         break;
@@ -673,7 +698,8 @@ function MaskOverlay({ src }: { src: string }) {
     pushUndo();
     drawing.current = true;
     const p = toNatural(e);
-    if (tool === "rect") {
+    if (tool === "rect" || tool === "ellipse") {
+      subtract.current = e.altKey;
       rectStart.current = p;
       rectCur.current = p;
     } else {
@@ -688,8 +714,8 @@ function MaskOverlay({ src }: { src: string }) {
     if (r) setCursor({ x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height });
     if (!drawing.current) return;
     const p = toNatural(e);
-    if (tool === "rect") {
-      rectCur.current = p;
+    if (tool === "rect" || tool === "ellipse") {
+      rectCur.current = shapePoint(p, e.shiftKey);
       repaint();
     } else {
       strokeTo(p);
@@ -699,8 +725,8 @@ function MaskOverlay({ src }: { src: string }) {
   const up = (e: RPointerEvent) => {
     if (!drawing.current) return;
     drawing.current = false;
-    if (tool === "rect" && rectStart.current) {
-      const p = toNatural(e);
+    if ((tool === "rect" || tool === "ellipse") && rectStart.current) {
+      const p = shapePoint(toNatural(e), e.shiftKey);
       const mask = maskRef.current;
       if (mask) {
         const x = Math.min(rectStart.current.x, p.x);
@@ -709,8 +735,12 @@ function MaskOverlay({ src }: { src: string }) {
         const h = Math.abs(p.y - rectStart.current.y);
         if (w > 2 && h > 2) {
           const ctx = mask.getContext("2d")!;
+          ctx.save();
+          if (subtract.current) ctx.globalCompositeOperation = "destination-out";
           ctx.fillStyle = "#fff";
-          ctx.fillRect(x, y, w, h);
+          if (tool === "ellipse") { ctx.beginPath();ctx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);ctx.fill(); }
+          else ctx.fillRect(x, y, w, h);
+          ctx.restore();
         }
       }
       rectStart.current = null;
@@ -727,7 +757,7 @@ function MaskOverlay({ src }: { src: string }) {
   const brushH = (brush / dimsRef.current.h) * 100;
 
   return (
-    <div className="es-ov nodrag nowheel" style={{ cursor: tool === "rect" ? "crosshair" : "none" }}>
+    <div className="es-ov nodrag nowheel" style={{ cursor: (tool === "rect" || tool === "ellipse") ? "crosshair" : "none" }}>
       <canvas
         ref={viewRef}
         className="es-mask"
@@ -735,9 +765,16 @@ function MaskOverlay({ src }: { src: string }) {
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={up}
+        onPointerCancel={() => {
+          if (!drawing.current) return;
+          drawing.current = false;rectStart.current = rectCur.current = lastPt.current = null;
+          const previous = undoStack.current.pop();
+          if (previous) maskRef.current?.getContext("2d")?.putImageData(previous, 0, 0);
+          commitMask();repaint();
+        }}
         onPointerLeave={() => setCursor(null)}
       />
-      {tool !== "rect" && cursor && ready ? (
+      {tool !== "rect" && tool !== "ellipse" && cursor && ready ? (
         <div
           className="es-brush"
           style={{

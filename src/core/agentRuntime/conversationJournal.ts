@@ -1,5 +1,6 @@
 import type { AgentMsg, AgentResult, AgentStep } from '../types';
 import { loadJSONChecked, saveJSON } from '../persist';
+import { compactError } from '../errorText';
 
 const FILE = 'agent-conversation.json';
 const KEY = 'v1';
@@ -74,7 +75,11 @@ export function createAgentConversationJournal(read: () => Source, report: (erro
   let maxWait: ReturnType<typeof setTimeout> | undefined;
   let persisted = '', revision = 0;
   const current = () => slot.owner === owner;
-  const fail = () => { report(ERROR); return Error(ERROR); };
+  const fail = (cause?: unknown) => {
+    const reason = cause === undefined ? '' : compactError(cause instanceof Error ? cause.message : String(cause));
+    const message = reason && !reason.startsWith(ERROR) ? `${ERROR} 原因：${reason}` : reason || ERROR;
+    report(message); return Error(message);
+  };
   const capture = () => { const s = read(); slot.source = {conversationId:s.conversationId,messages:s.messages,summary:s.summary,summaryUpto:s.summaryUpto,running:s.running}; };
   async function load(): Promise<Source | undefined> {
     if (loading) return loading;
@@ -108,7 +113,7 @@ export function createAgentConversationJournal(read: () => Source, report: (erro
       if (current()) report(undefined);
     });
     slot.chain = pending.catch(() => {});
-    try { await pending; } catch { throw fail(); }
+    try { await pending; } catch (cause) { throw fail(cause); }
     if (!current()) throw fail();
     if (followLatest && mine !== revision) await flush();
   }
@@ -117,7 +122,8 @@ export function createAgentConversationJournal(read: () => Source, report: (erro
     revision++; capture();
     if (timer) clearTimeout(timer);
     if (ready && !blocked) {
-      const save = () => { void flush(false).catch(() => { if (current()) report(ERROR); }); };
+      // flush 已记录包含原因的保护错误，后台保存不得再用通用提示覆盖它。
+      const save = () => { void flush(false).catch(() => {}); };
       timer = setTimeout(save,200);
       // 连续流式不能永远推迟检查点；上限计时只在第一条变更时启动。
       if (!maxWait) maxWait = setTimeout(save,1000);

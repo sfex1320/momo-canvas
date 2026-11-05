@@ -22,7 +22,7 @@ globalThis.__qa={state,comfy,uid:()=>`id${++seq}`,invoke:async(cmd,args)=>{
  throw Error(`未模拟 ${cmd}`);
 }};
 const mocks={
- '../comfyRuntime':'export const saveComfyRuntime=async()=>{};',
+ '../comfyRuntime':'export const saveComfyRuntime=async()=>{};export const loadComfyRuntime=async()=>{};export const useComfyRuntime={getState:()=>({loaded:true})};',
  '../stores/comfySyncStore':'export const useComfySync={getState:()=>globalThis.__qa.state};export const newSyncSource=()=>{};',
  '../stores/comfyStore':'export const useComfy={getState:()=>globalThis.__qa.comfy};',
  '../stores/settingsStore':'export const useSettings={getState:()=>({settings:{comfy:{}}})};',
@@ -32,7 +32,7 @@ const mocks={
  '../../modules/comfy/frontendConvert':'export const convertFrontendWorkflow=()=>{throw Error("未模拟UI转换")};export const isFrontendWorkflow=j=>Array.isArray(j?.nodes);',
  '../../modules/comfy/templateIO':'export const autoExposeMap=()=>({});export const paramsFromExpose=()=>[];export const applyComfyLayout=w=>w;export const saveTextFile=async()=>{};',
  '../utils':'export const isTauri=false;export const errMsg=e=>String(e.message??e);export const uid=()=>globalThis.__qa.uid();',
- '@tauri-apps/api/core':'export const invoke=(...a)=>globalThis.__qa.invoke(...a);',
+ '@tauri-apps/api/core':'export const invoke=(...a)=>globalThis.__qa.invoke(...a);export class Resource{};export class Channel{onmessage;}',
 };
 const dir=await mkdtemp(join(tmpdir(),'momo-sync-qa-'));
 try {

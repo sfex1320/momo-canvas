@@ -22,7 +22,7 @@ const extractedModules={
 const qname='__currentOutputSelectionQA',host=`const h=()=>globalThis.${qname};`;
 const ready=()=>({status:'ready',affectedTaskIds:[],conflicts:[]});
 const mocks={
- react:host+`export const Fragment='fragment',useState=(...a)=>h().useState(...a),useRef=(...a)=>h().useRef(...a),useEffect=(...a)=>h().useEffect(...a);`,
+ react:host+`export const Fragment='fragment',useState=(...a)=>h().useState(...a),useRef=(...a)=>h().useRef(...a),useEffect=(...a)=>h().useEffect(...a),useLayoutEffect=(...a)=>h().useEffect(...a);`,
  jsx:`export const jsx=(type,props,key)=>({type,props:props||{},key}),jsxs=jsx,Fragment='fragment';`,
  board:host+`export const useBoard=Object.assign(f=>h().selectBoard(f),{getState:()=>h().board,subscribe:f=>h().subscribe('board',f)});`,
  assets:host+`export const useAssets=Object.assign(f=>f(h().assetState),{getState:()=>h().assetState,subscribe:f=>h().subscribe('assets',f)});`,
@@ -56,8 +56,8 @@ const asset=(id,kind='image',mediaPath=`C:/qa/${id}.${kind==='video'?'mp4':'png'
 const all=(n,predicate,rows=[])=>{if(Array.isArray(n))n.forEach(v=>all(v,predicate,rows));else if(n&&typeof n==='object'){if(predicate(n))rows.push(n);all(n.props?.children,predicate,rows);}return rows;};
 const text=n=>Array.isArray(n)?n.map(text).join(''):n&&typeof n==='object'?text(n.props?.children):n==null||typeof n==='boolean'?'':String(n);
 const button=(q,label)=>{const value=all(q.tree,n=>n.type==='button'&&text(n)===label)[0];assert.ok(value,`应有按钮：${label}`);return value;};
-const select=(q,label)=>{const labelNode=all(q.tree,n=>n.type==='label'&&text(n).includes(label))[0];assert.ok(labelNode,`应有字段：${label}`);return all(labelNode,n=>n.type==='select')[0];};
-const optionValues=field=>all(field,n=>n.type==='option').map(n=>n.props.value??'');
+const select=(q,label)=>{const labelNode=all(q.tree,n=>n.type==='label'&&text(n).includes(label))[0];assert.ok(labelNode,`应有字段：${label}`);return all(labelNode,n=>Array.isArray(n.props?.options)&&typeof n.props.onChange==='function')[0];};
+const optionValues=field=>field.props.options.map(o=>o.value);
 const manualBox=q=>all(q.tree,n=>n.type==='input'&&n.props.type==='checkbox')[0];
 function makeQ({kind='imageGen',nodeType=kind,nodeData,assets,outputAssetIds,taskStatus='succeeded',runExtra={}}){
  const task={id:'task',nodeId:'node',kind,goal:'当前生产任务',data:{},dependsOn:[],inputs:[],agent:'artist',skills:[],status:taskStatus,attempts:[],outputAssetIds,quality:[]};
@@ -68,14 +68,14 @@ function makeQ({kind='imageGen',nodeType=kind,nodeData,assets,outputAssetIds,tas
  q.useEffect=(fn,deps)=>{const s=q.instance,i=q.index++;if(!s[i]||deps.some((v,j)=>!Object.is(v,s[i].deps[j]))){const old=s[i];s[i]={deps};q.effects.push(()=>{old?.cleanup?.();s[i].cleanup=fn();});}};
  q.selectBoard=selector=>{const value=selector(q.board);q.boardSelectors.push(selector);q.boardValues.push(value);return value;};
  q.subscribe=(which,listener)=>{q.listeners[which].add(listener);return()=>q.listeners[which].delete(listener);};
- const expand=(node,p='root')=>{if(Array.isArray(node))return node.map((v,i)=>expand(v,p+':'+(v?.key??i)));if(!node||typeof node!=='object')return node;if(typeof node.type==='function'){q.instance=q.instances.get(p)||[];q.instances.set(p,q.instance);q.index=0;return expand(node.type(node.props),p+'.child');}return{...node,props:{...node.props,children:expand(node.props.children,p+'.children')}};};
+ const expand=(node,p='root')=>{if(Array.isArray(node))return node.map((v,i)=>expand(v,p+':'+(v?.key??i)));if(!node||typeof node!=='object')return node;if(Array.isArray(node.props?.options)&&typeof node.props.onChange==='function')return node;if(typeof node.type==='function'){q.instance=q.instances.get(p)||[];q.instances.set(p,q.instance);q.index=0;return expand(node.type(node.props),p+'.child');}return{...node,props:{...node.props,children:expand(node.props.children,p+'.children')}};};
  q.render=()=>{globalThis[qname]=q;q.effects=[];q.boardSelectors=[];q.boardValues=[];q.tree=expand({type:api.AgentAssetReplacementControls,props:q.props});q.lastBoardSelectors=q.boardSelectors;q.lastBoardValues=q.boardValues;q.effects.forEach(fn=>fn());return q.tree;};
  q.fire=fn=>{globalThis[qname]=q;return fn();};
  q.flush=async()=>{for(let i=0;i<12;i++)await Promise.resolve();q.render();};
  q.emit=which=>{globalThis[qname]=q;for(const listener of [...q.listeners[which]])listener();if(which==='board'){const changed=q.lastBoardSelectors.some((selector,i)=>!Object.is(selector(q.board),q.lastBoardValues[i]));if(changed)q.render();return changed;}q.render();return true;};
  q.open=()=>{q.render();q.fire(()=>button(q,'替换中间产物').props.onClick());q.render();};
  q.change=(field,value)=>q.fire(()=>field.props.onChange({target:{value,checked:value}}));
- q.setSelect=(label,value)=>{q.change(select(q,label),value);q.render();};
+ q.setSelect=(label,value)=>{q.fire(()=>select(q,label).props.onChange(value));q.render();};
  q.pickNode=picked=>{q.board={...q.board,nodes:[{...q.board.nodes[0],data:{...q.board.nodes[0].data,picked}}]};};
  return q;
 }

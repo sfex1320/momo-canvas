@@ -52,7 +52,7 @@ async function genCustomAudio(card: ModelCard, req: AudioGenReq): Promise<string
     taskId: "",
   };
   req.onProgress?.("提交任务…");
-  const final = await runCustomFlow(proto, vars, req.onProgress, req.signal);
+  const final = await runCustomFlow(proto, vars, req.onProgress, req.signal, { providerId: card.id });
   const a = parseAudio(proto, final, trimBase(card.baseUrl));
   if (!a)
     throw new Error(`协议「${proto.name}」未取到音频（路径 ${proto.resultPath}）。响应：${JSON.stringify(final).slice(0, 250)}`);
@@ -79,7 +79,7 @@ export async function generateAudio(card: ModelCard, req: AudioGenReq): Promise<
       voice: req.voice?.trim() || "alloy",
       response_format: "mp3",
     }),
-  });
+  }, { providerId: card.id });
   if (!resp.ok) throw new Error(`音频合成失败 ${resp.status}: ${await readErrorBody(resp)}`);
   const blob = await resp.blob();
   if (blob.size < 200) throw new Error("音频合成返回内容为空，请检查模型名与音色参数");

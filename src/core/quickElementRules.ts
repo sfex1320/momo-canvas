@@ -1,6 +1,9 @@
 import type {ElementAlphaCheck, ModelCard, QuickElementConfig, QuickElementItem, QuickElementJob} from './types';
 import type {ImageGenReq} from './services/imageGen';
 import {resolveImageSize} from './imageAutoSize';
+import {imageFamily} from './modelMeta';
+import {composeItemPrompt,partPromptWithoutCopy} from './partsPrompt';
+export {composeItemPrompt} from './partsPrompt';
 
 /** 只检查真实像素 Alpha；不把棋盘格或全图半透明当作抠除背景。 */
 export function inspectElementPixels(data: Uint8ClampedArray, width: number, height: number): ElementAlphaCheck {
@@ -29,17 +32,34 @@ export function quickElementMeetsSize(actual: {w: number; h: number}, requestedS
 }
 
 export function quickElementRequest(card: ModelCard, config: QuickElementConfig, item: QuickElementItem,
-  source: {width: number; height: number}): ImageGenReq {
-  const crop = quickElementPixelBox(item.box, source);
+  source: {width: number; height: number}, opts?: {withOrigin?: boolean; referenceBounds?: {w: number; h: number}}): ImageGenReq {
+  const crop = opts?.referenceBounds ?? quickElementPixelBox(item.fgBox ?? item.box, source);
   const resolution = config.resolution === 'original' ? undefined : config.resolution;
-  const size = resolveImageSize(card, {size: 'default', resolution}, crop);
+  const nativeGemini = imageFamily(card) === 'banana' && card.protocol === 'gemini';
+  const limited = imageFamily(card) === 'gpt' || !!resolution || nativeGemini;
+  const upper = nativeGemini ? 21 / 9 : 2.95, lower = nativeGemini ? 9 / 16 : 1 / 2.95;
+  const wide = limited && crop.w / crop.h > upper, tall = limited && crop.w / crop.h < lower;
+  // 只扩请求画布的短边；裁片仍保留原有上下文，Alpha对位负责消除留白。
+  const canvas = {w: tall ? Math.ceil(crop.h * lower) : crop.w, h: wide ? Math.ceil(crop.w / upper) : crop.h};
+  const size = resolveImageSize(card, {size: 'default', resolution}, canvas);
+  if ((wide || tall) && size.size) {
+    let [w, h] = size.size.split('x').map(Number);
+    // 档位的16像素独立取整仍可能吃掉余量，继续向外补齐短边。
+    if (wide && w / h > upper) h = Math.ceil(w / upper / 16) * 16;
+    if (tall && w / h < lower) w = Math.ceil(h * lower / 16) * 16;
+    size.size = `${w}x${h}`;
+  }
+  const text = item.spec ? item.spec.text : item.text;
   const prompt = [
     '只重绘一件独立素材。图1是完整原图，用于锁定身份、设计风格、配色和组成；图2是局部参考，用于锁定本件元素。',
-    `本件：${item.name}。要求：${item.description || '保留原设计、轮廓、比例和配色，补齐被遮挡部分。'}`,
+    ...(opts?.withOrigin ? ['图3是原始立体效果图，只用于核对本件的细节、文字和材质；不得引入透视、厚度、投影，也不得引入图3中的其他物件。'] : []),
+    `本件：${partPromptWithoutCopy(item,item.name)||'独立底板或装饰'}。要求：${composeItemPrompt(item) || '保留原设计、轮廓、比例和配色，补齐被遮挡部分。'}`,
     config.view === 'front' ? '输出正面正投影平面稿，去除透视、厚度及立体投影，不生成展开图或多视图。' : '保持原图的朝向、轮廓、比例和设计关系。',
-    item.role === 'text' && item.text ? `文字逐字使用用户确认的「${item.text}」，保持原字形风格。` : '不猜测乱码，不增加标签、文字或水印。',
+    item.textMode!=='editable' && item.role === 'text' && text ? `文字逐字使用用户确认的「${text}」，保持原字形风格。` : '不猜测乱码，不增加标签、文字或水印。',
     '本件若包含多个物件，保留其相对位置，作为一组完整素材输出。排除范围之外的独立物件。',
-    '主体完整居中，四周保留少量空白。输出真正透明 PNG，背景 Alpha 为0。禁止把棋盘格、网格或白色背景画进图片。',
+    '本件外轮廓须铺满画布：最左、最右、最上、最下各贴近画布边缘（约留 1% 透明边），严格保持图2中本件的外轮廓宽高比例，不缩小、不加额外边距。',
+    ...(wide || tall ? [`本件为${wide ? '扁长' : '细长'}素材，主体完整居中，多余区域保持透明；仅沿长轴贴近边缘，不拉伸主体填满补出的区域。`] : []),
+    '输出真正透明 PNG，背景 Alpha 为0。禁止把棋盘格、网格或白色背景画进图片。',
   ].join('\n');
   return {operation: 'edit', prompt, ...size, resolution, quality: config.quality, background: 'transparent', n: 1, newConversation: true};
 }
@@ -56,26 +76,40 @@ export function quickElementPixelBox(box: QuickElementItem['box'], source: {widt
 
 export function quickElementFingerprint(job: QuickElementJob, item: QuickElementItem) {
   return JSON.stringify([job.sourceSrc, job.sourceSize, job.requirements, {...job.config, ...item.config},
-    item.name, item.role, item.description, item.text, item.box]);
+    item.name, item.role, item.description, item.text, item.box,
+    ...(job.origin ? [{origin: job.origin.src, ref: job.useOriginRef !== false}] : []),
+    ...(item.spec ? [{spec: [item.spec.appearance, item.spec.colors, item.spec.shape, item.spec.material,
+      item.spec.text, item.spec.completion, item.spec.extra, item.spec.source]}] : []),
+    ...(item.textMode==='editable'?[{textMode:'editable'}]:[])]);
 }
 export function quickElementReady(job: QuickElementJob, item: QuickElementItem) {
   const r = item.result;
-  return !!r && r.inputFingerprint === quickElementFingerprint(job, item) && r.alpha.kind === 'transparent' &&
-    !!r.reviewed && (r.meetsTarget || !!r.allowLowerResolution);
+  return !!r && r.inputFingerprint === quickElementFingerprint(job, item) && r.alpha.kind !== 'empty';
 }
 export function quickElementTargets(job: QuickElementJob, ids?: string[], failuresOnly = false) {
   return job.items.filter(item => (ids ? ids.includes(item.id) : item.selected) &&
-    (!failuresOnly || !item.result || ['idle', 'failed', 'stopped'].includes(item.status) ||
-      item.result.inputFingerprint !== quickElementFingerprint(job, item)));
+    (!failuresOnly || !quickElementReady(job, item)));
 }
 export function mergeQuickItems(items: QuickElementItem[], ids: string[]) {
   const selected = items.filter(item => ids.includes(item.id));
   if (selected.length < 2) throw Error('请至少选择两件需要组合的元素');
   const left = Math.min(...selected.map(i => i.box[0])), top = Math.min(...selected.map(i => i.box[1]));
   const right = Math.max(...selected.map(i => i.box[0] + i.box[2])), bottom = Math.max(...selected.map(i => i.box[1] + i.box[3]));
+  const foreground = selected.map(i => i.fgBox);
+  let fgBox: QuickElementItem['fgBox'];
+  if (foreground.every((b): b is NonNullable<typeof b> => !!b)) {
+    const x = Math.min(...foreground.map(b => b[0])), y = Math.min(...foreground.map(b => b[1]));
+    fgBox = [x, y, Math.max(...foreground.map(b => b[0] + b[2])) - x, Math.max(...foreground.map(b => b[1] + b[3])) - y];
+  }
+  const sum = (key: 'appearance' | 'colors' | 'shape' | 'material' | 'completion' | 'extra') => selected.flatMap(item => {
+    const value = item.spec?.[key] || (key === 'appearance' && !item.spec ? item.description : '');
+    return value ? [`${item.name}：${value}`] : [];
+  }).join('；');
   const merged: QuickElementItem = {...selected[0], name: selected.map(i => i.name).join('＋'),
     description: `作为一件组合素材，保持相对位置。${selected.map(i => `${i.name}：${i.description}`).join('；')}`,
-    box: [left, top, right - left, bottom - top], role: 'decoration', text: selected.map(i => i.text).filter(Boolean).join(' / ') || undefined,
+    ...(selected.some(i => i.spec) ? {spec: {appearance: sum('appearance'), colors: sum('colors'), shape: sum('shape'), material: sum('material'), text: selected.map(i => i.spec?.text ?? i.text).filter(Boolean).join(' / '), completion: ['保持各件相对位置，作为一组完整素材', sum('completion')].filter(Boolean).join('；'),
+      extra: sum('extra'), source: selected.some(i => i.spec?.source === 'user') ? 'user' as const : 'ai' as const}} : {}),
+    box: [left, top, right - left, bottom - top], ...(selected.some(i => i.fgBox) ? {fgBox} : {}), role: 'decoration', text: selected.map(i => i.text).filter(Boolean).join(' / ') || undefined,
     result: undefined, previousResults: undefined, status: 'idle', error: undefined, selected: true};
   return items.flatMap(item => item.id === merged.id ? [merged] : ids.includes(item.id) ? [] : [item]);
 }

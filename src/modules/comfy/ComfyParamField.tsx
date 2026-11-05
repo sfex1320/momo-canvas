@@ -100,7 +100,7 @@ export function ComfyWidgetControl({
     };
     const slider = kind !== "seed" && meta.widget === "slider" && min !== undefined && max !== undefined && max > min;
     return <div className={`cf-widget-control cf-widget-numeric${slider ? " has-slider" : ""}`}>
-      {slider ? <input
+      {slider ? <input style={{backgroundSize: `${Math.max(0, Math.min(100, (Number(Number.isFinite(number) ? Math.max(min, Math.min(max, number)) : min) - Number(min)) / (Number(max) - Number(min) || 1) * 100))}% var(--sp-1), 100% var(--sp-1)`}}
         type="range"
         className="cf-widget-slider nodrag nowheel"
         aria-label={`${label}滑块`}

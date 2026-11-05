@@ -1,3 +1,12 @@
+<!-- momo-codex-runtime-20261104-final -->
+**2026-11-04 08:40 最新（覆盖下方叙述的“下一步”）：** Codex terra 运行时（用户授权套餐用尽后用积分续用）首次完成完整自主交付：run7 `agent_K3uFDk_8yU44o4`（插画＋排版，8/24 次调用）与 run8 `agent_MaLj-qT6mf3Kvs`（剧本＋与剧本一致的人物小传＋插画＋排版，23/24）均为 succeeded/completed，程序交付报告 complete，受控重载后保持。本阶段共合入约 24 项修复：Codex 严格 schema；积分开关与未派发恢复；提问作用域；视觉审核带上游正文与程序事实；跨产物一致性；图片局部返工改参考编辑；媒体/文字证据行；执行过程事实；中断只读与用户放弃回执；能力前置失败；交付门自写入竞态等。每项均由 Codex 实施、Claude 审查复跑后合入，主仓 tsc 0。详见 `work/agent-runs/20261103-codex-runtime/RESUME.md` 与 `docs/agent/AGENT_ARCHITECTURE_PLAN_20261104.md`。未提交 git。
+
+<!-- momo-codex-runtime-20261104 -->
+**2026-11-04 最新（覆盖下方 M1/27b 叙述的“下一步”）：** 按用户决定，Agent 运行时/总控改用应用内 Codex 连接（`codex-membership::codex-chat`，实测 gpt-6.1-terra），已移除 27b 本地范围，新建测试画布与目标。本阶段合入 6 项运行时修复（范围误判、续批落图一致性含 ready 入口、纯正文合同、提示词交付物合同、Codex 结构化输出 outputSchema），主仓 tsc exit 0。第三个测试 run `agent_7h9QLdRVtTwcxb` 已走通规划→4 角色子代理→审核→有界返工→复审→提示词→生图提交，生图时 Codex 会员周额度用尽（2026-11-04 14:35 北京时间恢复），停在可恢复状态，未用 credits/重置券。恢复入口与待办：`work/agent-runs/20261103-codex-runtime/RESUME.md`；架构计划：`docs/agent/AGENT_ARCHITECTURE_PLAN_20261104.md`。
+
+<!-- momo-m1-resume-20261102 -->
+**2026-11-03 最终（覆盖下方所有M1旧叙述）：** M1（run `agent_B1jZQ3SSo3eeQM`/画布 `xlQAX5lr`）已在同一 run 上真实续推，按用户决定就地结束、**未完成完整交付**：真实资产复用完成（assets.reuse 回执 `353a233b…`、新节点 `assetref_ae40…`），整画布排版因 27b 未 preview 直接 apply 被参数校验拒（已证明未执行），最终 complete 未发生；总控停在 waiting_user，提问不可回答（回答会使既有图文失去“当前”证明）。真实 19/24 次、费用0、Comfy 1/2，未扩额；受控重载与正常关闭前后账本/画布/资产一致。本轮由 Codex 实施、Claude 审查复跑并合入主仓 7 项缺陷修复（本地范围签名、质检范围、纠错段死锁、资产ID搜索、写工具校验拒绝未派发证明、观察投影、v1交付回执不可读失败即关闭），主仓 tsc exit 0；未打包或安装发行版。唯一恢复入口：`work/agent-runs/20261102-m1-resume/RESUME.md`。不得回答M1提问、扩额、重放 start-m1 或新建同目标。
+
 <!-- momo-delivery-evidence-engineering-20261028 -->
 **2026-10-28 最新工程检查点：程序交付证据改造已合入主源码，真实完整交付仍未通过。** 用户已明确要求继续该下一步；4个交付链生产文件与1个新检查脚本完成。程序收集完整事实/候选，模型逐ID语义判断，映射后仍走原完整清单门、共享S3及最终源校验；旧raw、4/16和9/16失败、unknown、原44关闭窗口不改。Root独立91项新增相关检查、两路独立审与主项目完整TypeScript均通过；真实原账本16项/4候选全部初始unverified，请求44951/60000。仅源码工程通过，本轮零真实模型、零App/原生操作，未同步Frozen或打包，没有重跑旧媒体/旧功能。执行入口`work/agent-runs/20261028-programmatic-delivery-evidence/task.json`，证据`acceptance.md`，剩余顺序`docs/agent/REMAINING_WORK.md`：新协议完整真实交付→主助手连续体验/新恢复/可读性→新多媒体组合→发行及扩展；早期退出仍待新证据。原momo-v2已删除，本轮worker均停写，无新的后台续做。此段覆盖下面历史“正在实施/运行”的状态。
 <!-- momo-autonomy-bounded-window-final-20261028 -->

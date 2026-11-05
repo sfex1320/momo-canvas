@@ -1,10 +1,11 @@
 import type {PosterFont,PosterJob,PosterText} from '../types';
 import type {PosterRenderer} from './export';
+import {loadImg} from '../maskCanvas';
 
 export function fontRenderer(fonts:PosterFont[]):PosterRenderer {
  return {createCanvas(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c;},loadImage:loadPosterImage,hasFont:name=>fonts.some(f=>f.postScriptName===name)};
 }
-export function loadPosterImage(src:string):Promise<HTMLImageElement>{return new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>resolve(i);i.onerror=()=>reject(Error('图层无法读取'));i.src=src;});}
+export function loadPosterImage(src:string):Promise<HTMLImageElement>{return loadImg(src);}
 export function textOverflow(t:PosterText,job:PosterJob) {
  const ctx=document.createElement('canvas').getContext('2d')!;
  ctx.font=`${t.fontStyle??'normal'} ${t.fontWeight??400} ${t.fontSizePx}px "${(t.fontFamily||t.fontPostScriptName).replace(/["\\]/g,'')}"`;

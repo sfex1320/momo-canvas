@@ -1,11 +1,13 @@
-import type {AgentRuntimeRun,AgentGoalCoverage,AgentGoalDeliverable,AgentGoalSupervisorReceipt} from '../types';
+import type {AgentRuntimeRun,AgentRuntimeTask,AgentGoalCoverage,AgentGoalDeliverable,AgentGoalSupervisorReceipt} from '../types';
 import {agentFingerprint as fp} from './fingerprint';
 import {parseJsonLoose} from '../utils';
 
 export type GoalDeliveryCandidate={id:string;kind:'creative'|'media'|'reuse'|'layout';runId:string;taskIds:string[];toolReceiptIds:string[];assetIds:string[];mediaKind?:string;scope?:'board'|'task';sourceFingerprint:string;currentSourceVerified:boolean;facts:Record<string,unknown>};
 export type GoalDeliveryEvidenceRow={id:string;title:string;kind:AgentGoalDeliverable['kind'];sourceText:string;scope?:'board'|'task';minCount?:number;effectiveMinCount:number;negativeReconciliation?:{proofRef:string;positiveRequirementId:string;receiptIds:string[]};candidateIds:string[];status:'unverified';reasons:string[]};
 export type GoalDeliveryAssessment={candidateIds:string[];verdict:'supported'|'unverified'|'ambiguous';reason:string};
-export type GoalDeliveryEvidencePacket={schemaVersion:1;runId:string;boardId:string;conversationId:string;revision:number;ledgerFingerprint:string;contextFingerprint:string;sourceFingerprint:string;requiredIds:string[];rows:GoalDeliveryEvidenceRow[];candidates:GoalDeliveryCandidate[];assessments:Record<string,GoalDeliveryAssessment>;authority:'facts-only-not-pass'};
+export type GoalDeliveryProcessFacts={readonly tasks:ReadonlyArray<{readonly taskId:string;readonly agentRole:AgentRuntimeTask['agent'];readonly kind:AgentRuntimeTask['kind'];readonly status:AgentRuntimeTask['status'];readonly nodeId:string;readonly startedAt?:number;readonly finishedAt?:number;readonly landedOnCanvas:boolean}>};
+// 旧v1归档可以缺process；不回填、不重建其请求指纹。
+export type GoalDeliveryEvidencePacket={schemaVersion:1;runId:string;boardId:string;conversationId:string;revision:number;ledgerFingerprint:string;contextFingerprint:string;sourceFingerprint:string;requiredIds:string[];rows:GoalDeliveryEvidenceRow[];candidates:GoalDeliveryCandidate[];readonly process?:GoalDeliveryProcessFacts;assessments:Record<string,GoalDeliveryAssessment>;authority:'facts-only-not-pass'};
 export type GoalDeliveryEvidenceDecision={action:'complete';summary:string;evidenceSchemaVersion:1;evidenceFingerprint:string;assessments:Record<string,GoalDeliveryAssessment>};
 type Resolution={ready:true;coverage:AgentGoalCoverage[]}|{ready:false;todo:string[]};
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
@@ -22,7 +24,16 @@ const parseCompletionRaw=(s:unknown):Record<string,unknown>|undefined=>{
 };
 export const agentGoalDeliveryPacketCore=(p:GoalDeliveryEvidencePacket)=>{const{sourceFingerprint:_f,...rest}=p;return rest;};
 /** 不含本次model意图、控制状态或计数；这些变化不能使同一事实表自我失效。 */
-export const agentGoalDeliveryLedgerFingerprint=(r:AgentRuntimeRun)=>fp({id:r.id,board:r.boardId,conversation:r.conversationId,revision:r.revision,goal:r.goal,contentPolicy:r.contentPolicy,questions:r.questions,tasks:r.tasks,manifest:r.goalSupervisor?.deliverables,modelKey:r.goalSupervisor?.modelKey,models:r.goalSupervisor?.modelsSignature,toolReceipts:r.goalSupervisor?.toolReceipts,dispositions:r.taskDispositions,knownReviews:r.knownInvalidContentReviews,negative:(r.goalSupervisor as typeof r.goalSupervisor&{negativeImageReconciliations?:unknown[]})?.negativeImageReconciliations??[],reviews:r.goalLifecycle?.reviews});
+export const agentGoalDeliveryLedgerFingerprint=(r:AgentRuntimeRun,options?:{excludeReviewIds:readonly string[];reviewsAfter:number})=>{
+ const reviews=r.goalLifecycle?.reviews,excluded=new Set(options?.excludeReviewIds??[]);
+ // 只忽略显式归属本调用、晚于取证且仍为当前attempt的PASS，默认指纹保持原样。
+ const kept=options?reviews?.filter(review=>{
+  const task=r.tasks.find(t=>t.id===review.taskId),attempt=task?.attempts[task.attempts.length-1],binding=review.report?.binding;
+  return !(excluded.has(review.id)&&Number.isFinite(options.reviewsAfter)&&Number.isFinite(review.startedAt)&&review.startedAt>options.reviewsAfter&&review.status==='done'&&review.report?.verdict==='PASS'
+   &&task?.status==='succeeded'&&attempt?.status==='done'&&attempt.id===review.attemptId&&binding?.runId===r.id&&binding.boardId===r.boardId&&binding.taskId===task.id&&binding.attemptId===attempt.id);
+ }):reviews;
+ return fp({id:r.id,board:r.boardId,conversation:r.conversationId,revision:r.revision,goal:r.goal,contentPolicy:r.contentPolicy,questions:r.questions,tasks:r.tasks,manifest:r.goalSupervisor?.deliverables,modelKey:r.goalSupervisor?.modelKey,models:r.goalSupervisor?.modelsSignature,toolReceipts:r.goalSupervisor?.toolReceipts,dispositions:r.taskDispositions,knownReviews:r.knownInvalidContentReviews,negative:(r.goalSupervisor as typeof r.goalSupervisor&{negativeImageReconciliations?:unknown[]})?.negativeImageReconciliations??[],reviews:kept});
+};
 
 /** 仅机械映射。历史currentSourceVerified是当时的事实，绝不重建当前宿主守卫。 */
 export function materializeAgentGoalDeliveryAssessment(p:GoalDeliveryEvidencePacket,input:GoalDeliveryEvidenceDecision,eligible:(row:GoalDeliveryEvidenceRow,c:GoalDeliveryCandidate)=>boolean=()=>true):Resolution{
@@ -36,7 +47,8 @@ export function materializeAgentGoalDeliveryAssessment(p:GoalDeliveryEvidencePac
   const selected=a.candidateIds.map(id=>p.candidates.find(c=>c.id===id));
   if(!ids(row.candidateIds,4096)||!selected.length||selected.some(c=>!c||!row.candidateIds.includes(c.id)||c.runId!==p.runId||c.currentSourceVerified!==true||!ids(c.taskIds)||!ids(c.toolReceiptIds,16)||!ids(c.assetIds)||!eligible(row,c))){todo.push(`${row.id}：未选择本项当前可用证据`);continue;}
   const cs=selected as GoalDeliveryCandidate[],taskIds=unique(cs.flatMap(c=>c.taskIds)),toolReceiptIds=unique(cs.flatMap(c=>c.toolReceiptIds)),media=unique(cs.flatMap(c=>c.assetIds));
-  const count=row.kind==='layout'?cs.filter(c=>c.kind==='layout').length:['image','video','assets'].includes(row.kind)&&media.length?media.length:taskIds.length;
+  // 总目标也可由原样复用交付；同一资产的多份回执不能重复计数。
+  const count=row.kind==='goal'||row.kind==='delivery'?taskIds.length+unique(cs.filter(c=>c.kind==='reuse').flatMap(c=>c.assetIds).filter(id=>!cs.some(c=>c.kind==='media'&&c.assetIds.includes(id)))).length:row.kind==='layout'?cs.filter(c=>c.kind==='layout').length:['image','video','assets'].includes(row.kind)&&media.length?media.length:taskIds.length;
   if(!Number.isSafeInteger(row.effectiveMinCount)||row.effectiveMinCount<1||count<row.effectiveMinCount){todo.push(`${row.id}：按真实来源去重后数量不足${row.effectiveMinCount}`);continue;}
   coverage.push({deliverableId:row.id,taskIds,...(toolReceiptIds.length?{toolReceiptIds}:{}),evidence:a.reason.trim()});
  }
@@ -68,15 +80,17 @@ function assertCandidateSource(run:AgentRuntimeRun,p:GoalDeliveryEvidencePacket,
  }
 }
 type Archived={receipt:AgentGoalSupervisorReceipt;packet:GoalDeliveryEvidencePacket;coverage:AgentGoalCoverage[]};
+const isV1DeliveryEvidence=(v:unknown):v is Record<string,unknown>=>object(v)&&v.schemaVersion===1;
 /** 只审新v1的归档映射，不解析/迁移旧coverage JSON，更不检查当前文件或重建WeakMap。 */
 export function archivedAgentGoalDeliveryCompletions(run:AgentRuntimeRun):Archived[]{
  const records:Archived[]=[],latestAccepted=run.goalSupervisor?.receipts.filter(r=>r.status==='accepted').slice(-1)[0]?.id;
  for(const receipt of run.goalSupervisor?.receipts??[]){if(receipt.status!=='accepted')continue;const raw=parseCompletionRaw(receipt.responseText),user=parse(receipt.request.user),advertised=user?.deliveryEvidence;
-  if(run.goalSupervisor?.phase==='completed'&&receipt.id===latestAccepted&&object(advertised)&&advertised.schemaVersion===1)need(raw?.action==='complete','新版终提交缺自己的有效complete原始回包');
+  if(run.goalSupervisor?.phase==='completed'&&receipt.id===latestAccepted&&isV1DeliveryEvidence(advertised))need(raw?.action==='complete','新版终提交缺自己的有效complete原始回包');
+  if(isV1DeliveryEvidence(advertised))need(raw,'新版已接受回执缺有效原始回包');
   if(raw?.action!=='complete')continue;
   const hasNewRaw=['evidenceSchemaVersion','evidenceFingerprint','assessments'].some(k=>Object.prototype.hasOwnProperty.call(raw,k));
-  if(!hasNewRaw&&!(object(advertised)&&advertised.schemaVersion===1))continue;
-  need(object(advertised)&&advertised.schemaVersion===1,'新版raw缺其自己的归档请求事实表');const p=advertised as unknown as GoalDeliveryEvidencePacket;
+  if(!hasNewRaw&&!isV1DeliveryEvidence(advertised))continue;
+  need(isV1DeliveryEvidence(advertised),'新版raw缺其自己的归档请求事实表');const p=advertised as unknown as GoalDeliveryEvidencePacket;
   need(p.runId===run.id&&p.boardId===run.boardId&&p.conversationId===run.conversationId&&Number.isSafeInteger(p.revision)&&p.revision>=1&&p.revision<=run.revision,'归档事实表范围或版本不符');
   const resolved=materializeAgentGoalDeliveryAssessment(p,raw as unknown as GoalDeliveryEvidenceDecision);need(resolved.ready,'原始逐项语义判断未支持完整交付');if(!resolved.ready)continue;
   for(const row of p.rows)for(const id of (raw as unknown as GoalDeliveryEvidenceDecision).assessments[row.id].candidateIds){const candidate=p.candidates.find(c=>c.id===id)!;assertCandidateSource(run,p,candidate);}
@@ -90,11 +104,15 @@ export function validateAgentGoalDeliveryFinalization(run:AgentRuntimeRun):void{
  need(run.status==='succeeded'&&record.packet.revision===run.revision&&g.round===record.receipt.round,'新版完成状态不是同修订的终提交');
  const expected=g.deliverables.filter(d=>d.required);
  need(same(record.packet.requiredIds,expected.map(d=>d.id))&&record.packet.rows.every((row,i)=>{const d=expected[i];return d&&row.title===d.title&&row.kind===d.kind&&row.sourceText===d.sourceText&&row.scope===d.scope&&row.minCount===d.minCount&&row.effectiveMinCount===(d.minCount??1);}),'终提交清单与原始完整要求不一致');
- need(record.packet.ledgerFingerprint===agentGoalDeliveryLedgerFingerprint(run)&&same(g.coverage,record.coverage),'终提交coverage与归档模型选择、原因或实际来源不一致');
+ const own=record.receipt.deliveryReviewIds;
+ if(own!==undefined)need(ids(own,100),'交付门自身审核ID无效');
+ need(record.packet.ledgerFingerprint===agentGoalDeliveryLedgerFingerprint(run,own?{excludeReviewIds:own,reviewsAfter:record.receipt.startedAt}:undefined)&&same(g.coverage,record.coverage),'终提交coverage与归档模型选择、原因或实际来源不一致');
 }
 export const AGENT_GOAL_UNFINISHED_V1_DELIVERY='新版交付已接受但终提交未完成，保留原回执且禁止自动重发';
 export function hasUnfinishedAgentGoalDelivery(run:AgentRuntimeRun):boolean{
  const g=run.goalSupervisor;if(!g||g.phase==='completed'||run.status==='canceled')return false;
+ // 新v1已接受原文不可读也必须封口，不能因归档解析失败而重问模型。
+ if(g.receipts.some(r=>r.status==='accepted'&&isV1DeliveryEvidence(parse(r.request.user)?.deliveryEvidence)&&!parseCompletionRaw(r.responseText)))return true;
  const record=archivedAgentGoalDeliveryCompletions(run).slice(-1)[0];
  // 旧进程可能在未终提交后又留下invalid/unknown后缀；后缀不能授予重问模型的权限。
  return !!record&&record.packet.revision===run.revision;

@@ -31,7 +31,7 @@ const mocks = {
   '../services/comfy': 'const q=globalThis.__agentComfyRecovery;export const queryComfyJob=async(job,signal)=>{await q.onQuery?.();signal?.throwIfAborted();return {id:job.id,host:job.host,state:q.state,queriedAt:Date.now(),outputCount:1}};export const recoverComfyJobResult=async()=>{q.restores++;return {images:["data:image/png;base64,new"],videos:[],texts:[]}};',
   '../comfyRuntime': 'export const loadComfyRuntime=async()=>{};export const useComfyRuntime={getState:()=>({})};',
   '../comfyOutput': 'export const comfyOutputRoots=()=>[];',
-  '../runControl': 'export const useRunTasks={getState:()=>({tasks:{}})};',
+  '../runControl': "export const abortNode=()=>false;export const taskSignal=()=>undefined;export const updateTask=()=>{};export const endTask=()=>{};export const beginTask=()=>new AbortController().signal;export const markRunViewed=()=>{};export const isRunTaskError=()=>false;export const configureRunTaskNotifications=()=>{};export const trackRunCommand=async(kind,details,command)=>command();export const useRunTasks={getState:()=>({tasks:{}})};useRunTasks.subscribe??=()=>()=>{};",
   './models': 'export const agentFingerprint=JSON.stringify;export const agentModelsSignature=()=>"models";export const agentModelRegistry=()=>[];export const exactAgentModel=()=>({});export const freezeAgentModel=t=>t.data;export const safeAgentText=s=>s;export const inspectAgentModel=()=>({});',
   './store': 'const q=globalThis.__agentComfyRecovery;export const getAgentRun=id=>q.runs.find(r=>r.id===id);export const loadAgentRuns=async()=>{};export const useAgentRuns={getState:()=>({runs:q.runs})};export const changeAgentRuns=async u=>{q.runs=u(q.runs)};export const changeAgentRun=async(id,u)=>{q.runs=q.runs.map(r=>r.id===id?u(r):r)};',
 };

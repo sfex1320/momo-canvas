@@ -1,3 +1,5 @@
+import {trackRunCommand} from './runControl';
+import {useUi} from './stores/uiStore';
 /**
  * 导演台分析工具集 — 剧情连续性检查 / 批量质量检查 / 优秀范例拆解
  *
@@ -272,12 +274,15 @@ const BREAKDOWN_SYSTEM = `你是一位专业的 AI 绘画提示词分析师。�
  * 拆解结果可保存为「提示词配方」，供其他镜头复用。
  */
 export async function breakdownPrompt(prompt: string): Promise<PromptBreakdown> {
+  return trackRunCommand('提示词拆解',{projectId:useUi.getState().directorProjectId??undefined,editor:'director'},async()=>{
   if (!prompt.trim()) throw new Error("请输入要拆解的提示词");
   const { chatOnce } = await import("./services/llm");
   const { resolveModelCard } = await import("./stores/settingsStore");
   const card = resolveModelCard("chat");
   const raw = await chatOnce(card, BREAKDOWN_SYSTEM, prompt);
   return parseBreakdownJson(raw, prompt);
+
+  });
 }
 
 function parseBreakdownJson(raw: string, original: string): PromptBreakdown {

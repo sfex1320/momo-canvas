@@ -2,42 +2,39 @@
  * 设置面板 · 模型配置页 — 服务商卡片 / 预设卡片 / 服务商编辑器
  */
 import { useEffect, useRef, useState } from "react";
-import { CodexBridgeCard } from "../CodexBridgeCard";
-import { LocalAsrCard } from "../LocalAsrCard";
-import { VectorPartsCard } from "../VectorPartsCard";
 import { ModelCatalogTools } from "../ModelCatalogTools";
-import { ComfyModelLibrary } from "../ComfyModelLibrary";
-import { fetchProviderCatalog } from "../../../core/modelCatalog";
+import { SetCollapse } from "../SetUI";
 import { createPortal } from "react-dom";
 import { Field, Row, Switch } from "../../../ui/kit";
 import { PopSelect } from "../../../ui/PopSelect";
 import { ModelPicker } from "../../../ui/ModelPicker";
-import { flattenCard, modelKey, splitModelKey, useSettings } from "../../../core/stores/settingsStore";
+import { describeModelSelection, modelKey, providersOfRole, splitModelKey, useSettings } from "../../../core/stores/settingsStore";
 import { toast, useUi } from "../../../core/stores/uiStore";
-import { chatOnce } from "../../../core/services/llm";
 import { fetchModelList } from "../../../core/services/modelList";
+import { privateHost } from "../../../core/services/http";
 import { errMsg } from "../../../core/utils";
 import { modelAssignmentIssue } from "../../../core/modelAssignment";
 import { openExternal } from "../../../core/external";
 import { OLLAMA_PRESET, PROVIDER_PRESETS, buildPresetProvider, type ProviderPreset } from "../../../core/providerPresets";
 import { useLocalGguf } from "../../../core/stores/localGgufStore";
+import { useLocalAsr } from "../../../core/stores/localAsrStore";
 import { GgufManageDialog } from "../GgufImportDialog";
 import {
-  IcBrain,
   IcCheck,
   IcClose,
   IcDownload,
-  IcGear,
   IcGlobe,
   IcLoading,
   IcPlus,
   IcSearch,
   IcSparkles,
   IcTrash,
-  IcWand,
 } from "../../../ui/icons";
-import { PROTOCOLS, ROLE_LABEL, type AnyProtocol, type ModelRole, type ProviderCard, type RoleSlot } from "../../../core/types";
-import { MODEL_PLACEHOLDER, ROLE_ICON, ROLES, ROLE_SHORT, SecHelp, fromDraft, toDraft, type ProviderDraft } from "../shared";
+import { PROTOCOLS, ROLE_LABEL, type AnyProtocol, type ModelRole, type RoleSlot, type ProviderCard, type ProviderRoute } from "../../../core/types";
+import { MODEL_PLACEHOLDER, ROLE_ICON, ROLES, ROLE_SHORT, SecHelp, fromDraft, toDraft as baseToDraft, type ProviderDraft as BaseProviderDraft } from "../shared";
+
+type ProviderDraft = BaseProviderDraft & { route?: ProviderRoute };
+const toDraft = (p?: ProviderCard): ProviderDraft => ({ ...baseToDraft(p), route: p?.route });
 
 /** 推荐中转站预设卡片：logo / 评分 / 价格 / 官网跳转 / 一键导入（点「选项」生成草稿，弹编辑浮层补 Key） */
 function PresetCard({ p, onPick }: { p: ProviderPreset; onPick: (p: ProviderPreset) => void }) {
@@ -101,14 +98,13 @@ export function ModelsTab() {
   const reorderProviders = useSettings((s) => s.reorderProviders);
   const [editing, setEditing] = useState<ProviderDraft | null>(null);
   const [confirmDel, setConfirmDel] = useState<string | null>(null);
-  const [testing, setTesting] = useState<string | null>(null);
-  const [testPrice, setTestPrice] = useState("");
   const [showPresets, setShowPresets] = useState(false);
   const [dragIdx, setDragIdx] = useState<number | null>(null);
   const [overIdx, setOverIdx] = useState<number | null>(null);
   const [ggufMgrOpen, setGgufMgrOpen] = useState(false);
   const setSideEditorOpen = useUi((s) => s.setSideEditorOpen);
   const localModels = useLocalGguf((s) => s.models);
+  useLocalAsr((s) => s.status);
   // 已配置的 Ollama 卡（chat 槽走原生协议）：固定卡点击直接编辑它，没有则建一张新草稿
   const ollamaCard = models.providers.find((p) => p.models.chat?.protocol === "ollama");
   // 编辑器内部「待确认输入」的收口入口：保存按钮在标题栏（ProviderEditor 外），经它触发 finalize
@@ -120,37 +116,6 @@ export function ModelsTab() {
     return () => setSideEditorOpen(false);
   }, [!!editing, setSideEditorOpen]);
 
-  const testChat = async (p: ProviderCard) => {
-    const card = flattenCard(p, "chat");
-    if (!card) return;
-    setTesting(p.id);
-    setTestPrice("");
-    try {
-      const r = await chatOnce(card, "你是一个连通性测试助手。", "请只回复两个字：正常");
-      toast(`「${p.name}」对话模型连通 ✓ 回复：${r.slice(0, 40)}`, "ok");
-      try {
-        const catalog = await fetchProviderCatalog(p);
-        setTestPrice(`${p.name} · ${card.model}：${catalog.find(m => m.id === card.model)?.price ?? "目录未提供该型号的报价"}`);
-      } catch { setTestPrice(`${p.name}：连接成功，站点未提供可查询的报价。请以站点账单为准。`); }
-    } catch (e) {
-      toast(errMsg(e), "err");
-    } finally {
-      setTesting(null);
-    }
-  };
-
-  const checkImageCatalog = async (p: ProviderCard) => {
-    setTesting(p.id); setTestPrice("");
-    try {
-      const catalog = await fetchProviderCatalog(p);
-      setTestPrice(p.models.image!.models.map(model => {
-        const row = catalog.find(m => m.id === model);
-        return `${p.name} · ${model}：${row ? row.price : "目录未列出，生成兼容性尚未确认"}`;
-      }).join("\n"));
-    } catch (e) { setTestPrice(`${p.name}：${errMsg(e)}。报价请以站点页面和账单为准。`); }
-    finally { setTesting(null); }
-  };
-
   const saveEditing = (d: ProviderDraft) => {
     // Ollama 本地协议无需 API Key（其余协议仍要求 Key 非空）
     const isOllama = d.slots.chat.protocol === "ollama" || Object.values(d.slots).some((s) => s.protocol === "ollama");
@@ -158,7 +123,7 @@ export function ModelsTab() {
       toast("请填写 API Key 后再保存（没有 Key 的服务商不会保存到模型配置）", "err");
       return;
     }
-    const p = fromDraft(d);
+    const p = { ...fromDraft(d), route: d.route };
     if (!Object.keys(p.models).length) {
       toast("请至少为一种用途添加一个模型（输入后回车，或「拉取模型」从列表选择）", "err");
       return;
@@ -174,88 +139,15 @@ export function ModelsTab() {
   return (
     <div className="set-page">
       <div className="set-page-h">
-        <div className="set-page-t">
-          模型配置
-          <span className="sec-h-tail">
-            <button
-              className="btn sm"
-              title="管理 Skill 创作规则包（导入 SKILL.md / .momoskill）"
-              onClick={() => useUi.getState().setSkillMgrOpen(true)}
-            >
-              <IcWand size={14} /> Skill 管理
-            </button>
-            <button
-              className="btn sm"
-              title="添加本地 GGUF 模型（一键启动，直接对话）"
-              onClick={() => useUi.getState().setGgufImportOpen(true)}
-            >
-              <IcBrain size={14} /> 添加本地 GGUF
-            </button>
-            <button
-              className="btn sm"
-              title="配置本地模型引擎（llama-server 路径）"
-              onClick={() => useUi.getState().setLocalLlmSetupOpen(true)}
-            >
-              <IcGear size={14} /> 本地引擎
-            </button>
-          </span>
-        </div>
-        <div className="set-page-d">
-          一格 = 一个服务商（中转站/官方）：Base URL 与 API Key 只填一次，对话、绘画、视频、音频、语音识别每种用途都可以添加多个模型；点击卡片在右侧弹出编辑面板。
-        </div>
+        <div className="set-page-t">模型与服务商</div>
+        <div className="set-page-d">先添加服务商并填入模型，再为每类用途选一个默认模型。</div>
       </div>
 
-      {/* 默认模型：五类用途各选一个，节点/面板不单独指定时全用这里的 */}
-      <CodexBridgeCard />
-      <LocalAsrCard />
-      <VectorPartsCard />
-      <ModelCatalogTools />
-      <ComfyModelLibrary />
-      {testPrice && <p className="set-card" style={{ whiteSpace: "pre-wrap" }} role="status">{testPrice}</p>}
-      <div className="set-card">
-        <div className="set-card-h">模型列表显示</div>
-        <div className="model-grouping-row"><Switch on={grouped} onChange={v=>useSettings.getState().update("modelPickerMode",v?"provider":"flat")}/><span>按服务商分组</span></div>
-        <div className="set-hint" style={{marginTop:8}}>开启后先选择服务商，再选择模型；关闭后直接显示全部模型。适用于所有模型选择器。</div>
-      </div>
+      {/* 服务商卡片：最常用，放在最上面 */}
       <div className="set-card">
         <div className="set-card-h">
-          默认模型
-          <span className="sec-h-tail">
-            <SecHelp>画布节点、创作助手不单独指定模型时，一律调用这里选的；节点上仍可临时改用别的模型。</SecHelp>
-          </span>
-        </div>
-        <div className="dm-grid">
-          {ROLES.map((role) => {
-            const has = models.providers.some((p) => (p.models[role]?.models.length ?? 0) > 0);
-            return (
-              <div key={role} className="dm-row">
-                <span className="dm-lab" title={ROLE_LABEL[role]}>
-                  {ROLE_ICON[role]}
-                  {ROLE_SHORT[role]}
-                </span>
-                {has ? (
-                  <ModelPicker
-                    role={role}
-                    value={models.defaults[role]}
-                    onChange={(v) => {
-                      if (v) setDefault(role, v);
-                    }}
-                  />
-                ) : (
-                  <span className="dm-none" title="先在下方服务商卡片里给这类用途添加模型">
-                    未配置
-                  </span>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* 服务商卡片 */}
-      <div className="set-card">
-        <div className="set-card-h">
-          服务商
+          <span className="set-card-title">服务商</span>
+          <span className="set-badge dim">{models.providers.length} 个</span>
           <span className="sec-h-tail">
             <button
               className="btn sm"
@@ -264,8 +156,23 @@ export function ModelsTab() {
             >
               <IcSparkles size={14} /> {showPresets ? "收起预设" : "中转站预设"}
             </button>
+            <SecHelp>
+              一格 = 一个服务商（中转站或官方）：地址和密钥只填一次，对话、绘画、视频、音频、语音识别每种用途都可添加多个模型。点卡片在右侧编辑，按住可拖动排序。
+              <br />
+              <br />
+              卡片底部五个图标依次是对话 / 绘画 / 视频 / 音频 / 语音识别：点亮表示配置了这类模型，绿点表示它是这类模型的当前默认来源。
+            </SecHelp>
           </span>
         </div>
+        {showPresets ? (
+          <div className="preset-section">
+            <div className="preset-grid">
+              {PROVIDER_PRESETS.map((p) => (
+                <PresetCard key={p.key} p={p} onPick={(pp) => setEditing(toDraft(buildPresetProvider(pp)))} />
+              ))}
+            </div>
+          </div>
+        ) : null}
         <div className="prov-grid">
         <button className="pcard add" onClick={() => setEditing(toDraft())}>
           <IcPlus size={22} />
@@ -338,6 +245,7 @@ export function ModelsTab() {
               )
             ) : null}
             <b>{p.name}</b>
+            {p.route && p.route.mode !== "inherit" && <span className="set-badge dim">{p.route.mode === "server" ? "服务器" : p.route.mode === "direct" ? "直连" : p.route.mode === "system" ? "代理" : "转发"}</span>}
             <span className="pc-host">{p.baseUrl.replace(/^https?:\/\//, "") || "未填地址"}</span>
             <span className="pc-roles">
               {ROLES.map((role) => {
@@ -358,37 +266,67 @@ export function ModelsTab() {
           </button>
         ))}
         </div>
-        <div className="set-hint" style={{ marginTop: 10 }}>
-          卡片上的五个图标：对话 / 绘画 / 视频 / 音频 / 语音识别。图标点亮 = 该服务商配置了这类模型；
-          <b>绿点 = 这类模型的当前默认来源</b>（在上方「默认模型」里切换）。
-        </div>
-
-        {showPresets ? (
-          <div className="preset-section" style={{ marginTop: 12 }}>
-            <div className="preset-grid">
-              {PROVIDER_PRESETS.map((p) => (
-                <PresetCard key={p.key} p={p} onPick={(pp) => setEditing(toDraft(buildPresetProvider(pp)))} />
-              ))}
-            </div>
-          </div>
-        ) : null}
       </div>
+
+      <div className="set-card">
+        <div className="set-card-h">
+          <span className="set-card-title">默认模型</span>
+          <span className="sec-h-tail">
+            <SecHelp>画布节点、创作助手不单独指定模型时，一律调用这里选的；节点上仍可临时改用别的模型。</SecHelp>
+          </span>
+        </div>
+        <div className="dm-grid">
+          {ROLES.map((role) => {
+            const actual = describeModelSelection(role);
+            const provider = providersOfRole(role).find(p => p.id === splitModelKey(actual.key).pid);
+            const source = actual.codex ? "Codex 会员 · 本机桥接" : provider
+              ? `${provider.name} · ${provider.baseUrl || (provider.id === "local-gguf" || provider.id === "local-asr" ? "本机运行" : "未填地址")}` : "未配置";
+            return (
+              <div key={role} className="dm-row">
+                <span className="dm-lab" title={ROLE_LABEL[role]}>
+                  {ROLE_ICON[role]}
+                  {ROLE_SHORT[role]}
+                </span>
+                <div className="dm-selection">
+                  <ModelPicker
+                    role={role}
+                    value={models.defaults[role]}
+                    onChange={(v) => {
+                      if (v) setDefault(role, v);
+                    }}
+                  />
+                  <span className="set-hint set-ellipsis" title={source}>{source}</span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="set-card">
+        <div className="set-card-h"><span className="set-card-title">显示方式</span></div>
+        <div className="set-row">
+          <div className="set-row-copy">
+            <div className="set-row-label">模型列表按服务商分组</div>
+            <div className="set-row-desc">开启后先选服务商再选模型；关闭则直接列出全部模型。所有模型选择器通用。</div>
+          </div>
+          <div className="set-row-ctrl"><Switch label="模型列表按服务商分组" on={grouped} onChange={v=>useSettings.getState().update("modelPickerMode",v?"provider":"flat")}/></div>
+        </div>
+      </div>
+
+      <SetCollapse title="高级" hint="GPT Image 型号维护">
+        <ModelCatalogTools />
+      </SetCollapse>
 
       <GgufManageDialog open={ggufMgrOpen} onClose={() => setGgufMgrOpen(false)} />
 
       {editing
         ? createPortal(
             <div className="prov-float" role="dialog" aria-label="服务商配置">
-              {/* 操作按钮固定在标题栏：内容再长，保存/取消/测试也不会被滚出视野 */}
+              {/* 操作按钮固定在标题栏：内容再长，保存/取消也不会被滚出视野 */}
               <div className="pf-head">
                 <b>{isExisting ? savedEditing?.name || "编辑服务商" : "添加服务商"}</b>
                 <span className="pf-head-acts">
-                  {isExisting && savedEditing?.models.image && <button className="btn sm" disabled={testing === savedEditing.id} onClick={() => void checkImageCatalog(savedEditing)}>型号与报价</button>}
-                  {isExisting && savedEditing?.models.chat ? (
-                    <button className="btn sm" disabled={testing === savedEditing.id} onClick={() => void testChat(savedEditing)}>
-                      {testing === savedEditing.id ? <IcLoading size={14} /> : null} 测试
-                    </button>
-                  ) : null}
                   <button className="btn sm" onClick={() => setEditing(null)}>
                     取消
                   </button>
@@ -400,7 +338,6 @@ export function ModelsTab() {
                   </button>
                 </span>
               </div>
-              {testPrice && <p style={{ whiteSpace: "pre-wrap", padding: "8px 16px", fontSize: 12, maxHeight: 140, overflow: "auto", flexShrink: 0 }} role="status">{testPrice}</p>}
               <div className="pf-body">
                 {isExisting && savedEditing ? (
                   <div className="pd-actions">
@@ -481,6 +418,9 @@ function ProviderEditor({
   // 手动输入框 / 拉取列表筛选词（每个用途各一份）
   const [inputs, setInputs] = useState({ ...EMPTY_BY_ROLE });
   const [queries, setQueries] = useState({ ...EMPTY_BY_ROLE });
+  const network = useSettings(s => s.settings.network);
+  const local = !!privateHost(draft.baseUrl);
+  const routeValue = draft.route?.mode === "proxy" ? `proxy:${draft.route.proxyId ?? ""}` : draft.route?.mode ?? "inherit";
 
   const patchSlot = (role: ModelRole, part: Partial<RoleSlot>) =>
     setDraft({ ...draft, slots: { ...draft.slots, [role]: { ...draft.slots[role], ...part } } });
@@ -561,6 +501,25 @@ function ProviderEditor({
           value={draft.apiKey}
           onChange={(e) => setDraft({ ...draft, apiKey: e.target.value.trim() })}
         />
+      </Field>
+
+      <Field label="网络">
+        <PopSelect title="服务商网络出口" disabled={local} value={routeValue}
+          options={[
+            { value: "server", label: "走服务器（内置代理）", icon: <IcGlobe size={16} /> },
+            { value: "inherit", label: `跟随全局（当前：${network.directAll ? "直连" : "系统代理"}）`, icon: <IcGlobe size={16} /> },
+            { value: "direct", label: "直连", icon: <IcGlobe size={16} /> },
+            { value: "system", label: "系统代理", icon: <IcGlobe size={16} /> },
+            ...(network.proxies ?? []).map(p => ({ value: `proxy:${p.id}`, label: `转发 · ${p.name}`, icon: <IcGlobe size={16} /> })),
+            ...(draft.route?.mode === "proxy" && !network.proxies?.some(p => p.id === draft.route?.proxyId)
+              ? [{ value: routeValue, label: "转发 · 节点已不存在", disabled: true, icon: <IcGlobe size={16} /> }] : []),
+            ...(!network.proxies?.length ? [{ value: "add-proxy", label: "添加转发节点…", icon: <IcPlus size={16} /> }] : []),
+          ]}
+          onChange={value => {
+            if (value === "add-proxy") { useUi.getState().openSettings("network"); return; }
+            setDraft({ ...draft, route: value.startsWith("proxy:") ? { mode: "proxy", proxyId: value.slice(6) } : { mode: value as ProviderRoute["mode"] } });
+          }} />
+        {local && <p className="set-hint">本机/局域网地址始终直连</p>}
       </Field>
 
       {ROLES.map((role) => {

@@ -3,7 +3,7 @@ import {createRequire} from 'node:module';
 import {mkdir,writeFile} from 'node:fs/promises';
 import path from 'node:path';
 const require=createRequire(import.meta.url),{chromium}=require('C:/Users/96311/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
-const out=path.resolve('work/agent-runs/20261031-interaction-clipboard/qa',process.argv[2]??'asset-root');await mkdir(out,{recursive:true});
+const out=path.resolve(process.env.MOMO_QA_EVIDENCE_DIR??'work/agent-runs/20261031-interaction-clipboard/qa',process.argv[2]??(process.env.MOMO_QA_EVIDENCE_DIR?'.':'asset-root'));await mkdir(out,{recursive:true});
 const browser=await chromium.launch({headless:true}),page=await browser.newPage({viewport:{width:1440,height:1000}}),checks=[],errors=[];page.setDefaultTimeout(7000);page.on('pageerror',e=>errors.push(e.message));
 const check=(name,passed)=>checks.push({name,passed:!!passed}),menu=()=>page.locator('.a-menu,.cm-root').last();
 try{

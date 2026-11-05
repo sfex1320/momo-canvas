@@ -7,6 +7,7 @@ import { useComfyRuntime } from '../../core/comfyRuntime';
 import { toast } from '../../core/stores/uiStore';
 import { errMsg, isTauri } from '../../core/utils';
 import { ModelFileSelect } from '../../ui/ModelFileSelect';
+import { SecHelp } from "./shared";
 import { IcRefresh, IcTrash } from '../../ui/icons';
 
 type ModelFile = { path: string; relativePath: string; folder: string; category: string; baseModel?: string; sizeBytes: number };
@@ -95,9 +96,8 @@ export function ComfyModelLibrary() {
     if (typeof picked === 'string') setRootOverride(picked);
   };
   return <div className="set-card comfy-model-library">
-    <div className="set-card-h">ComfyUI 外挂模型文件夹</div>
-    <p className="set-hint">添加本机或已连接的网络共享目录，仅读取文件头与文件名区分 LoRA、扩散模型等；不复制权重。模型架构和 LoRA 适配仍需按来源确认。</p>
-    {!isTauri ? <p className="set-hint">目录扫描和登记需要桌面测试版。</p> : null}
+    <div className="set-card-h"><span className="set-card-title">外挂模型文件夹</span><span className="sec-h-tail"><SecHelp>仅读取文件头与文件名来区分 LoRA、扩散模型等，不复制权重；模型架构和 LoRA 适配仍需按来源确认。<br /><br />“同步到 ComfyUI”只更新 extra_model_paths.yaml 中由 MOMO 管理的那一段，并备份原配置；ComfyUI 重启后才会载入新目录。MOMO 参数下拉只提交 ComfyUI 实际列出的名称。</SecHelp></span></div>
+    <p className="set-card-d">把本机或网络共享的模型目录登记给 ComfyUI 使用。{!isTauri ? "目录扫描需要桌面版。" : ""}</p>
     <div className="comfy-model-actions">
       <button className="btn sm" disabled={!data || !!busy || !isTauri} onClick={() => void add()}>添加文件夹…</button>
       <button className="btn sm" disabled={!data || !!busy || !isTauri} onClick={() => void chooseRoot()}>选择 ComfyUI 根目录…</button>
@@ -114,6 +114,5 @@ export function ComfyModelLibrary() {
     {counts.length ? <div className="set-hint">{counts.map(([category, count]) => `${CATEGORY[category] ?? category} ${count}`).join(' · ')}</div> : null}
     {catalog.length ? <div className="comfy-model-browser"><ModelFileSelect label="浏览已识别的模型" value={selected} options={catalog.map(item => item.key)} onChange={setSelected} />
       {selectedFile ? <div className="set-hint">{CATEGORY[selectedFile.category] ?? selectedFile.category} · {selectedFile.baseModel ? `元数据架构：${selectedFile.baseModel} · ` : ''}{selectedFile.path}</div> : null}</div> : null}
-    <p className="set-hint">“同步到 ComfyUI”只更新 extra_model_paths.yaml 的 MOMO 管理段并备份原配置；ComfyUI 重启后才会载入新目录。MOMO 参数下拉只提交 ComfyUI 实际列出的名称。</p>
   </div>;
 }

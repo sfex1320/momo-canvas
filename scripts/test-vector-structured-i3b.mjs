@@ -8,7 +8,7 @@ const file=path.join(out,'i3b-contract.mjs');await fs.writeFile(file,bundle.outp
 const probe={src:'test.png',hash:'a'.repeat(64),width:100,height:100,revision:1};
 const fresh=api.createVectorRebuildDraft({nodeId:'n',boardId:'b',probe});
 assert.equal(fresh.config.engine,'structured-redraw');assert.equal(fresh.config.tolerance,1);
-for(const engine of ['inkvec-constrained','inkvec-quality','vtracer-baseline'])assert.equal(api.createVectorRebuildDraft({nodeId:'n',boardId:'b',probe,previous:{...fresh,config:{...fresh.config,engine}}}).config.engine,engine);
+for(const engine of ['inkvec-constrained','inkvec-quality','vtracer-baseline','smart-vector'])assert.equal(api.createVectorRebuildDraft({nodeId:'n',boardId:'b',probe,previous:{...fresh,config:{...fresh.config,engine}}}).config.engine,engine==='vtracer-baseline'?'smart-vector':engine.startsWith('inkvec-')?'structured-redraw':engine,'T5 将旧智能矢量映射到统一模式，下线引擎新运行转结构化');
 const part=(id,x,name='手')=>({id,name,z:x,parentId:null,semantic:true,anchors:4,paths:[{id:id+'-path',role:'silhouette',closed:true,anchors:[[x,0,null,null,null,null,null],[x+10,0,null,null,null,null,null],[x+10,10,90,null,null,null,null],[x,10,null,null,null,null,null]],segments:['line','line','line','line'],subpaths:[],over:[],under:[]}],paints:[{d:`M${x},0h10v10h-10Z`,fill:'#000000',stroke:'none',width:0}],notes:[],crossings:[],reference:{part:name,near:[x+5,5],bbox:[x,0,x+10,10]}});
 let s={schemaVersion:1,parts:[part('right',60),part('left',10)],paper:'#ffffff',plan:[],metrics:{anchors:8,shoelaces:0,coreMissing:1,coreExtra:2,totalMs:1},options:{tolerance:1},corrections:[],offsets:{}};
 let names=api.disambiguateParts(s.parts);assert.deepEqual(names.map(p=>p.name),['手（右）','手（左）']);assert.deepEqual(names.map(p=>p.id),['right','left']);

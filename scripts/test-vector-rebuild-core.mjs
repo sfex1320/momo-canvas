@@ -112,9 +112,23 @@ await test('源变化开新草稿：候选清空、保留引擎偏好、操作�
   const fresh = api.createVectorRebuildDraft({ nodeId: 'n1', boardId: 'b1', probe, previous: prev });
   assert.equal(fresh.candidates.length, 0);
   assert.equal(fresh.execution, 'idle');
-  assert.equal(fresh.config.engine, 'vtracer-baseline');
+  assert.equal(fresh.config.engine, 'smart-vector');
+  assert.equal(fresh.config.smart.preset, 'poster');
+  assert.equal(fresh.config.smartBaseline, true);
   assert.equal(fresh.operationRevision, 0);
   assert.equal(fresh.source.hash, 'h1');
+});
+await test('T4旧基础/高保真草稿继续打开，历史SVG/预览/选择和背景偏好不丢失', () => {
+  for (const engine of ['vtracer-baseline','inkvec-constrained','inkvec-quality']) {
+    const c={id:'history',engine,engineVersion:'historical-engine',svg:'<svg/>',preview:'asset:history.png',width:100,height:80,elapsedMs:1,objects:[],objectsTruncated:false,quality:{status:'NEEDS_REVIEW',profile:'historical',issues:[]}};
+    const normalized=api.asVectorRebuildDraft(draftOf({config:{engine,tolerance:2,protectDetails:false,lockedPalette:[],outputBackground:'#ffffff'},candidates:[c],selectedCandidateId:c.id}));
+    assert.equal(normalized.config.engine,engine === 'vtracer-baseline' ? 'smart-vector' : 'structured-redraw');
+    if(engine === 'vtracer-baseline') assert.deepEqual(normalized.config.smart,{preset:'poster',colorMode:'color',hierarchical:'stacked',colorPrecision:0,filterSpeckle:0,pathPrecision:2,geometry:false,quality:'balanced',flatColors:12,exportScale:4});
+    assert.equal(normalized.config.outputBackground,'#ffffff');
+    if(engine === 'vtracer-baseline') assert.equal(normalized.config.smartBaseline,true);
+    assert.equal(normalized.selectedCandidateId,'history');assert.equal(normalized.candidates.length,1);
+    assert.equal(normalized.candidates[0].svg,c.svg);assert.equal(normalized.candidates[0].preview,c.preview);assert.equal(normalized.candidates[0].engineVersion,'historical-engine');
+  }
 });
 await test('草稿规范化：脏数据修复（旧缺 operationRevision 默认 0、坏枚举回退、数组过滤）', () => {
   const d = api.asVectorRebuildDraft(draftOf());
@@ -123,8 +137,8 @@ await test('草稿规范化：脏数据修复（旧缺 operationRevision 默认 
   assert.equal(legacy.operationRevision, 0, '旧缺字段默认 0');
   assert.equal(legacy.execution, 'idle', '坏枚举回退 idle');
   assert.equal(legacy.candidates.length, 0, '坏候选条目被过滤');
-  assert.equal(legacy.config.engine, 'inkvec-constrained', '坏引擎回退受约束默认');
-  assert.equal(legacy.config.tolerance, 0.5);
+  assert.equal(legacy.config.engine, 'structured-redraw', '坏引擎回退结构化默认');
+  assert.equal(legacy.config.tolerance, 1);
   for (const bad of [null, {}, { schemaVersion: 2 }, { ...draftOf(), id: '' }, { ...draftOf(), source: { hash: 1 } }]) {
     assert.equal(api.asVectorRebuildDraft(bad), undefined);
   }
@@ -149,75 +163,20 @@ await test('规范化验证候选内部边界（quality 状态/对象字段/截�
   assert.equal(c.quality.issues[0].bounds.width, 3);
   assert.equal(d.selectedCandidateId, 'c1');
 });
-await test('带约束执行明确拒绝（保护/局部/对象/色盘，不静默忽略）', () => {
-  assert.equal(api.constraintRefusal(draftOf()), null);
-  assert.match(api.constraintRefusal(draftOf({ config: { ...draftOf().config, protectDetails: true } })), /路径保护/);
-  assert.match(api.constraintRefusal(draftOf({ protectedRegions: [{ id: 'r', x: 0, y: 0, width: 1, height: 1 }] })), /路径保护/);
-  assert.equal(api.constraintRefusal(draftOf({ selectedObjectIds: ['path#p0'] })), null, '选择不代表整图约束；局部请求另行验证');
-  assert.match(api.constraintRefusal(draftOf({ config: { ...draftOf().config, lockedPalette: ['#f00'] } })), /锁定色板/);
-});
-
-/* ---------- 执行计划投影：非受约束引擎整图语义（保留数据、冻结实际执行值） ---------- */
-const constrainedWithAll = () => draftOf({
-  config: { engine: 'inkvec-constrained', protectDetails: true, tolerance: 0.5, lockedPalette: ['#1f6feb'] },
-  protectedRegions: [{ id: 'r1', x: 1, y: 2, width: 3, height: 4 }],
-  textRecovery: { schemaVersion: 1, sourceHash: 'h1', enabled: true, items: [] },
-});
-const executionDraft = d => {
-  assert.equal(typeof api.getVectorRebuildExecutionPlan, 'function', '必须提供不修改权威草稿的执行计划');
-  const { config, protectedRegions, textRecovery } = api.getVectorRebuildExecutionPlan(d);
-  return { ...d, config, protectedRegions, textRecovery };
-};
-await test('执行计划（受约束）：保护/锁色/文字完整保留且全部参与本轮', () => {
-  const d = constrainedWithAll();
-  assert.equal(typeof api.getVectorRebuildExecutionPlan, 'function', '必须提供不修改权威草稿的执行计划');
-  const plan = api.getVectorRebuildExecutionPlan(d);
-  assert.deepEqual(plan.config, { engine: 'inkvec-constrained', protectDetails: true, tolerance: 0.5, lockedPalette: ['#1f6feb'] });
-  assert.deepEqual(plan.protectedRegions, [{ id: 'r1', x: 1, y: 2, width: 3, height: 4 }]);
-  assert.deepEqual(plan.textRecovery, { schemaVersion: 1, sourceHash: 'h1', enabled: true, items: [] });
-  assert.deepEqual(plan.inactiveReasons, []);
-});
-await test('执行计划（质量/基线）：纯投影整图执行，实际冻结不带未支持约束', () => {
-  for (const engine of ['inkvec-quality', 'vtracer-baseline']) {
-    const d = constrainedWithAll();
-    d.config.engine = engine;
-    d.config.tolerance = engine === 'inkvec-quality' ? 3.5 : 0.2;
-    const frozen = JSON.parse(JSON.stringify(d));
-    assert.equal(typeof api.getVectorRebuildExecutionPlan, 'function', '必须提供不修改权威草稿的执行计划');
-    const plan = api.getVectorRebuildExecutionPlan(d);
-    assert.deepEqual(d, frozen, '纯函数：不得改写源草稿任何字段（含源/候选/CAS）');
-    assert.equal(d.operationRevision, frozen.operationRevision);
-    assert.equal(d.protectedRegions.length, 1); assert.equal(d.textRecovery.enabled, true);
-    assert.equal(plan.config.engine, engine);
-    assert.equal(plan.config.protectDetails, false);
-    assert.deepEqual(plan.config.lockedPalette, []);
-    assert.deepEqual(plan.protectedRegions, []);
-    assert.equal(plan.textRecovery, undefined);
-    assert.equal(plan.config.tolerance, engine === 'vtracer-baseline' ? 2 : 3.5, 'VTracer 固定旧协议兼容值 2；Quality 使用当前 τ');
-    assert.deepEqual(plan.inactiveReasons, ['细节保护', '保护框 1 个', '锁定色板 1 色', '文字恢复']);
+await test('下线引擎仅新运行转结构化，约束偏好不修改权威旧稿', () => {
+  for(const engine of ['inkvec-constrained','inkvec-quality']){
+    const d=draftOf({config:{engine,tolerance:7,protectDetails:true,lockedPalette:['#ffffff'],flatColors:3},protectedRegions:[{id:'r',x:1,y:1,width:4,height:4}],textRecovery:{schemaVersion:1,sourceHash:'h1',enabled:true,items:[]}}),before=structuredClone(d);
+    const plan=api.getVectorRebuildExecutionPlan(d);
+    assert.deepEqual(d,before);assert.equal(plan.config.engine,'structured-redraw');assert.equal(plan.config.tolerance,1);
+    assert.equal(plan.config.protectDetails,false);assert.deepEqual(plan.config.lockedPalette,[]);assert.equal(plan.config.flatColors,undefined);assert.deepEqual(plan.protectedRegions,[]);assert.equal(plan.textRecovery,undefined);
+    assert.match(api.constraintRefusal(d),/已下线/);assert.equal(api.constraintRefusal({...d,...plan}),null);
+    assert.ok(plan.inactiveReasons.includes('文字恢复'));assert.ok(plan.inactiveReasons.includes('平面主体色分区'));
   }
+  assert.deepEqual(api.VECTOR_REBUILD_ENGINES,['structured-redraw','smart-vector']);
 });
-await test('执行门：投影后的草稿放行非受约束整图；raw 非法约束与非法参数仍按原语义拒绝', () => {
-  const d = constrainedWithAll();
-  d.config.engine = 'inkvec-quality'; d.config.tolerance = 3.5;
-  assert.match(api.constraintRefusal(d), /受约束重建引擎/, 'raw 草稿仍被原拒绝门拦下');
-  assert.equal(api.constraintRefusal(executionDraft(d)), null, '投影后整图放行');
-  const projected = executionDraft(d);
-  assert.equal(projected.config.protectDetails, false);
-  assert.deepEqual(projected.protectedRegions, []);
-  assert.equal(projected.textRecovery, undefined);
-  assert.equal(d.protectedRegions.length, 1); assert.equal(d.textRecovery.enabled, true); assert.equal(d.config.protectDetails, true, '投影不改写原草稿');
-  d.config.tolerance = 9;
-  assert.match(api.constraintRefusal(executionDraft(d)), /实验描摹参数范围/, 'τ 越界仍拒绝');
-  d.config.tolerance = Number.NaN;
-  assert.match(api.constraintRefusal(executionDraft(d)), /有限数值/, '非有限 τ 仍拒绝');
-  d.config.engine = 'vtracer-baseline';
-  assert.equal(api.constraintRefusal(executionDraft(d)), null, 'VTracer 有效容差固定 2，不受草稿值影响');
-});
-
-await test('平面Logo新草稿默认两色；旧稿和源变化保持原有分区偏好', () => {
+await test('新草稿不注入下线分区默认值；旧稿换图保留原有偏好', () => {
   const fresh = api.createVectorRebuildDraft({ nodeId: 'n1', boardId: 'b1', probe });
-  assert.equal(fresh.config.flatColors, 2, '无previous的新草稿默认主体与背景两色');
+  assert.equal(Object.hasOwn(fresh.config,'flatColors'), false, '新草稿不再注入下线引擎分区参数');assert.equal(fresh.config.protectDetails,false);
   const legacy = api.createVectorRebuildDraft({ nodeId: 'n1', boardId: 'b1', probe, previous: draftOf() });
   assert.equal(Object.hasOwn(legacy.config, 'flatColors'), false, '旧原色阶草稿换图仍不自动启用平面分区');
   const previous = draftOf({ config: { ...draftOf().config, flatColors: 4 } });
@@ -233,28 +192,9 @@ await test('平面Logo规范化保留合法主体色上限，旧稿不注入新�
     assert.equal(d?.config.flatColors, flatColors, '合法值不得在保存规范化时丢失');
   }
 });
-await test('平面Logo显式非法值拒绝整份草稿与原始执行，不静默改写', () => {
-  for (const flatColors of [0, 1, 17, 2.5, Number.NaN, Infinity, '2', null, undefined]) {
-    const d = draftOf({ config: { engine: 'inkvec-constrained', protectDetails: false, tolerance: .5, lockedPalette: [], flatColors } });
-    assert.equal(api.asVectorRebuildDraft(d), undefined, `非法主体色上限${String(flatColors)}不得被静默裁掉`);
-    assert.match(api.constraintRefusal(d), /主体色.*2.*16.*整数/);
-  }
+await test('旧草稿非法分区值仍拒绝整份数据，合法值只保留不执行', () => {
+  for(const flatColors of [0,1,17,2.5,NaN,Infinity,'2',null,undefined])assert.equal(api.asVectorRebuildDraft(draftOf({config:{engine:'inkvec-constrained',flatColors}})),undefined);
 });
-await test('平面Logo执行计划保留受约束分区、对照引擎删字段且明确告知', () => {
-  const d = draftOf({ config: { engine: 'inkvec-constrained', protectDetails: false, tolerance: .5, lockedPalette: [], flatColors: 3 } });
-  assert.equal(api.getVectorRebuildExecutionPlan(d).config.flatColors, 3);
-  assert.equal(api.constraintRefusal(d), null);
-  for (const engine of ['inkvec-quality', 'vtracer-baseline']) {
-    d.config.engine = engine; d.config.tolerance = 2;
-    const plan = api.getVectorRebuildExecutionPlan(d);
-    assert.equal(Object.hasOwn(plan.config, 'flatColors'), false, '不能将本轮不支持的分区参数传入原生接口');
-    assert.ok(plan.inactiveReasons.includes('平面主体色分区'));
-    assert.equal(d.config.flatColors, 3, '原草稿保留偏好供切回');
-    assert.match(api.constraintRefusal(d), /平面主体色分区.*受约束/);
-    assert.equal(api.constraintRefusal({ ...d, config: plan.config }), null);
-  }
-});
-
 // SVG 使用真实浏览器DOMParser，不给Node伪造XML解析实现。
 const runtime = createRequire("C:/Users/96311/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/placeholder.js");
 const { chromium } = runtime("playwright");
@@ -294,34 +234,6 @@ const runnerBuild = await esbuild.build({
   }}],
 });
 await page.addScriptTag({content:runnerBuild.outputFiles[0].text});
-for (const engine of ['inkvec-quality','vtracer-baseline']) await test(`真实runner ${engine}只提交有效约束并冻结实际候选，持久原草稿仍完整`, async()=>{
-  const result=await page.evaluate(async engine=>{
-    const canvas=document.createElement('canvas');canvas.width=20;canvas.height=20;canvas.getContext('2d').fillRect(0,0,20,20);
-    const encoded=canvas.toDataURL('image/png').split(',')[1],bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
-    const hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(v=>v.toString(16).padStart(2,'0')).join('');
-    const svg='<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><path d="M0 0H20V20H0Z" fill="#000000"/></svg>';
-    const draft={schemaVersion:1,id:'execution-draft',boardId:'board',nodeId:'node',source:{src:'source',hash,width:20,height:20,revision:1},config:{engine,protectDetails:true,tolerance:engine==='inkvec-quality'?3.5:0.2,lockedPalette:['#1f6feb'],flatColors:4},protectedRegions:[{id:'region',x:1,y:1,width:4,height:4}],textRecovery:{schemaVersion:1,sourceHash:hash,enabled:true,items:[]},candidates:[],selectedObjectIds:[],execution:'done',attachment:'draft',operationRevision:0};
-    const initial=structuredClone(draft),node={id:'node',type:'image',data:{src:'source',rev:1,vectorRebuild:draft}};
-    const q=globalThis.__execution={inputs:{source:[...bytes]},reads:[],fontCalls:0,nativeResult:{engine,engineVersion:'isolated-boundary',svg,previewPngBase64:encoded,width:20,height:20,elapsedMs:1,objects:[],objectsTruncated:false,quality:{status:'NEEDS_REVIEW',profile:'isolated-boundary',issues:[]},log:[]}};
-    q.board=executionReview.createStore(()=>({activeId:'board',nodes:[node],edges:[],boards:{board:{}},updateData(id,patch){q.board.setState(state=>({nodes:state.nodes.map(node=>node.id===id?{...node,data:{...node.data,...patch}}:node)}));}}));
-    const progress=[];
-    let completed,error;try{completed=await executionReview.runVectorRebuild(draft,msg=>progress.push(msg));}catch(e){error=e.message;}
-    return{initial,completed,error,payload:q.payload,reads:q.reads,fontCalls:q.fontCalls,progress,persisted:q.board.getState().nodes[0].data.vectorRebuild};
-  },engine);
-  assert.equal(result.completed?.execution,'done',result.error??result.completed?.error??'必须完成真实runner整图路径');
-  const config=result.payload.config,candidate=result.completed.candidates.at(-1);
-  assert.equal(config.engine,engine);assert.equal(config.operation,'trace');assert.equal(config.protectDetails,false);
-  assert.deepEqual(config.lockedPalette,[]);assert.deepEqual(config.protectedRegions,[]);assert.deepEqual(config.selectedFaces,[]);
-  assert.equal(config.document,undefined);assert.equal(config.textRecovery,undefined);assert.equal(result.fontCalls,0);
-  assert.ok(result.reads.every(src=>src==='source'),'不读取任何文字蒙版');
-  assert.equal(config.tolerance,engine==='inkvec-quality'?3.5:2);
-  assert.equal(Object.hasOwn(config,'flatColors'),false,'不支持的引擎native payload必须删除flatColors');
-  assert.deepEqual(candidate.parameters,{engine,protectDetails:false,tolerance:engine==='inkvec-quality'?3.5:2,lockedPalette:[]});
-  assert.deepEqual(candidate.protectedRegions,[]);assert.equal(candidate.textRecovery,undefined);assert.equal(candidate.operation,'trace');
-  assert.deepEqual(result.persisted.config,result.initial.config);assert.deepEqual(result.persisted.protectedRegions,result.initial.protectedRegions);
-  assert.deepEqual(result.persisted.textRecovery,result.initial.textRecovery);assert.deepEqual(result.persisted.source,result.initial.source);
-  assert.ok(result.progress.some(msg=>msg.includes('本轮不参与')&&msg.includes('保护框')&&msg.includes('文字恢复')),'进度应明确保留但不参与的设置');
-});
 // 局部分区取权威旧文档，不把下一次整图偏好伪记成已经执行的值。
 const runLocalProfile = profileCase => page.evaluate(async profileCase => {
   const canvas=document.createElement('canvas');canvas.width=20;canvas.height=20;canvas.getContext('2d').fillRect(0,0,20,20);
@@ -337,25 +249,9 @@ const runLocalProfile = profileCase => page.evaluate(async profileCase => {
   let completed,error;try{completed=await executionReview.runVectorRebuildLocal(initial,()=>{});}catch(e){error=e.message;}
   return{initial,completed,error,payload:q.payload,fontCalls:q.fontCalls,persisted:q.board.getState().nodes[0].data.vectorRebuild};
 },profileCase);
-await test('真实局部runner沿文档分区冻结实际参数，下一次整图偏好不串入', async()=>{
-  for(const profileCase of [{present:true,profile:{colors:2}},{present:false}]){
-    const result=await runLocalProfile(profileCase);
-    assert.equal(result.completed?.execution,'done',result.error??result.completed?.error??'真实局部runner应完成');
-    const config=result.payload.config,candidate=result.completed.candidates.at(-1);
-    if(profileCase.present){assert.equal(config.flatColors,2,'native局部参数应来自旧文档两色');assert.equal(candidate.parameters.flatColors,2);}
-    else {assert.equal(Object.hasOwn(config,'flatColors'),false,'旧原色阶文档不接收下一次整图的平面偏好');assert.equal(Object.hasOwn(candidate.parameters,'flatColors'),false);}
-    assert.equal(config.operation,'refit');assert.deepEqual(config.document,result.initial.candidates[0].document);assert.deepEqual(config.selectedFaces,['face-1']);
-    assert.equal(candidate.operation,'refit');assert.equal(candidate.parentCandidateId,'base-candidate');
-    assert.deepEqual(result.persisted.config,result.initial.config);assert.equal(result.persisted.config.flatColors,4);
-    assert.deepEqual(result.persisted.source,result.initial.source);assert.deepEqual(result.persisted.candidates[0],result.initial.candidates[0]);
-    assert.deepEqual(result.persisted.textRecovery,result.initial.textRecovery);assert.equal(config.textRecovery,undefined,'局部仍重放base候选文字，不采用新整图文字草稿');
-  }
-});
-await test('真实局部runner拒绝损坏文档主体色证明，不提交native或改草稿', async()=>{
-  for(const profile of [{colors:1},{colors:17},{colors:2.5},{colors:'2'},{},null]){
-    const result=await runLocalProfile({present:true,profile});
-    assert.equal(result.completed,undefined,'损坏文档应在执行前拒绝');assert.match(result.error??'',/原文档主体色.*2.*16.*整数/);
-    assert.equal(result.payload,undefined,'错误flatProfile不得进入原生执行');assert.deepEqual(result.persisted,result.initial);
+await test('旧引擎局部重算明确拒绝，无任何原生请求或草稿变化', async()=>{
+  for(const profileCase of [{present:true,profile:{colors:2}},{present:false},{present:true,profile:{colors:17}}]){
+    const r=await runLocalProfile(profileCase);assert.equal(r.completed,undefined);assert.match(r.error,/已下线/);assert.equal(r.payload,undefined);assert.deepEqual(r.persisted,r.initial);
   }
 });
 await test('原生首次null/非有限质量指标规范化后不可冒充可显示数值', () => {

@@ -1,0 +1,32 @@
+# 快速转矢量修复前后矩阵（T3b）
+
+两组配置都来自前端实际协议：容差1px、保护细节开启、空锁色/保护区、整图trace；flat2为显式开启平面Logo（旧新稿默认），preserve为关闭平面Logo。T3b透明新稿默认保色；旧稿配置保留。
+
+透明flat2先在同一受约束引擎关闭flatColors；仅后续几何门禁失败才降级，并保留两段原因。六张合成图中white-icon原夹具是完全不透明白底，保持原样；其余五张含透明像素，不改源图凑数。
+
+锚点数按序列化路径起点/段终点统计；不冒充共边文档的唯一锚点计数。所有修后质量均为NEEDS_REVIEW，未宣称商业视觉达标。
+
+|样图/模式|T3修前结果、环节和原始错误（保留）|T3修后/T3b修前引擎|T3b实际引擎与原因|用时s|路径/锚点|产物|
+|---|---|---|---|---:|---:|---|
+|duck/flat2|Alpha/模式预检：矢量任务失败：平面Logo模式当前需要不透明原图；透明图请使用保留原图色阶，未合成底色或丢弃Alpha|inkvec-quality|inkvec-quality<br>快速转矢量的分区/拟合门禁未通过，已降级为高保真描摹（inkvec-quality）。保持原尺寸与透明背景；确证内部Alpha缺失时以原色/原Alpha像素单元补回路径（SVG中quick-alpha-interior-recovery组），其余弱Alpha仍需复核。本次不提供共边保护、局部重算、主体色数及源像素容差保证，请对照原图复核。原始错误全文：透明原图不支持平面两色，已按保色模式运行（同一引擎）；保色模式后续门禁：原生矢量worker退出码 1：矢量任务失败：原尺度分区过于复杂，未删除小结构来强行降档<br>透明原图不支持平面两色，已按保色模式运行（同一引擎）|87.82|1819/169016|[SVG](after-duck-flat2.svg) · [PNG](after-duck-flat2.png) · [叠加](after-duck-flat2-overlay.png)|
+|duck/preserve|分区预算：矢量任务失败：原尺度分区过于复杂，未删除小结构来强行降档|inkvec-quality|inkvec-quality<br>快速转矢量的分区/拟合门禁未通过，已降级为高保真描摹（inkvec-quality）。保持原尺寸与透明背景；确证内部Alpha缺失时以原色/原Alpha像素单元补回路径（SVG中quick-alpha-interior-recovery组），其余弱Alpha仍需复核。本次不提供共边保护、局部重算、主体色数及源像素容差保证，请对照原图复核。原始错误全文：原生矢量worker退出码 1：矢量任务失败：原尺度分区过于复杂，未删除小结构来强行降档|86.68|1819/169016|[SVG](after-duck-preserve.svg) · [PNG](after-duck-preserve.png) · [叠加](after-duck-preserve-overlay.png)|
+|duck-192/flat2|Alpha/模式预检：矢量任务失败：平面Logo模式当前需要不透明原图；透明图请使用保留原图色阶，未合成底色或丢弃Alpha|inkvec-quality|inkvec-quality<br>快速转矢量的分区/拟合门禁未通过，已降级为高保真描摹（inkvec-quality）。保持原尺寸与透明背景；确证内部Alpha缺失时以原色/原Alpha像素单元补回路径（SVG中quick-alpha-interior-recovery组），其余弱Alpha仍需复核。本次不提供共边保护、局部重算、主体色数及源像素容差保证，请对照原图复核。原始错误全文：透明原图不支持平面两色，已按保色模式运行（同一引擎）；保色模式后续门禁：原生矢量worker退出码 1：矢量任务失败：候选出现自交、非关联边交叉或重叠<br>透明原图不支持平面两色，已按保色模式运行（同一引擎）|1.85|28/1701|[SVG](after-duck-192-flat2.svg) · [PNG](after-duck-192-flat2.png) · [叠加](after-duck-192-flat2-overlay.png)|
+|duck-192/preserve|拟合/拓扑门禁：矢量任务失败：候选出现自交、非关联边交叉或重叠|inkvec-quality|inkvec-quality<br>快速转矢量的分区/拟合门禁未通过，已降级为高保真描摹（inkvec-quality）。保持原尺寸与透明背景；确证内部Alpha缺失时以原色/原Alpha像素单元补回路径（SVG中quick-alpha-interior-recovery组），其余弱Alpha仍需复核。本次不提供共边保护、局部重算、主体色数及源像素容差保证，请对照原图复核。原始错误全文：原生矢量worker退出码 1：矢量任务失败：候选出现自交、非关联边交叉或重叠|1.84|28/1701|[SVG](after-duck-192-preserve.svg) · [PNG](after-duck-192-preserve.png) · [叠加](after-duck-192-preserve-overlay.png)|
+|board-1/flat2|产出成功：无异常|inkvec-constrained|inkvec-constrained|14.02|110/30009|[SVG](after-board-1-flat2.svg) · [PNG](after-board-1-flat2.png) · [叠加](after-board-1-flat2-overlay.png)|
+|board-1/preserve|拟合/拓扑门禁：矢量任务失败：细化候选未通过：候选出现自交、非关联边交叉或重叠；原像素边界也未通过：孔洞包含检查超过预算|inkvec-quality|inkvec-quality<br>快速转矢量的分区/拟合门禁未通过，已降级为高保真描摹（inkvec-quality）。保持原尺寸与透明背景；确证内部Alpha缺失时以原色/原Alpha像素单元补回路径（SVG中quick-alpha-interior-recovery组），其余弱Alpha仍需复核。本次不提供共边保护、局部重算、主体色数及源像素容差保证，请对照原图复核。原始错误全文：原生矢量worker退出码 1：矢量任务失败：细化候选未通过：候选出现自交、非关联边交叉或重叠；原像素边界也未通过：孔洞包含检查超过预算|30.71|241/10995|[SVG](after-board-1-preserve.svg) · [PNG](after-board-1-preserve.png) · [叠加](after-board-1-preserve-overlay.png)|
+|board-2/flat2|产出成功：无异常|inkvec-constrained|inkvec-constrained|13.37|113/26805|[SVG](after-board-2-flat2.svg) · [PNG](after-board-2-flat2.png) · [叠加](after-board-2-flat2-overlay.png)|
+|board-2/preserve|产出成功：无异常|inkvec-constrained|inkvec-constrained|9.51|3732/59948|[SVG](after-board-2-preserve.svg) · [PNG](after-board-2-preserve.png) · [叠加](after-board-2-preserve-overlay.png)|
+|board-3/flat2|产出成功：无异常|inkvec-constrained|inkvec-constrained|14.85|106/32031|[SVG](after-board-3-flat2.svg) · [PNG](after-board-3-flat2.png) · [叠加](after-board-3-flat2-overlay.png)|
+|board-3/preserve|产出成功：无异常|inkvec-constrained|inkvec-constrained|9.28|979/36159|[SVG](after-board-3-preserve.svg) · [PNG](after-board-3-preserve.png) · [叠加](after-board-3-preserve-overlay.png)|
+|transparent-logo/flat2|Alpha/模式预检：矢量任务失败：平面Logo模式当前需要不透明原图；透明图请使用保留原图色阶，未合成底色或丢弃Alpha|inkvec-quality|inkvec-constrained<br>透明原图不支持平面两色，已按保色模式运行（同一引擎）|0.67|3/61|[SVG](after-transparent-logo-flat2.svg) · [PNG](after-transparent-logo-flat2.png) · [叠加](after-transparent-logo-flat2-overlay.png)|
+|transparent-logo/preserve|产出成功：无异常|inkvec-constrained|inkvec-constrained|0.67|3/61|[SVG](after-transparent-logo-preserve.svg) · [PNG](after-transparent-logo-preserve.png) · [叠加](after-transparent-logo-preserve-overlay.png)|
+|white-icon/flat2|产出成功：无异常|inkvec-constrained|inkvec-constrained|0.81|3/425|[SVG](after-white-icon-flat2.svg) · [PNG](after-white-icon-flat2.png) · [叠加](after-white-icon-flat2-overlay.png)|
+|white-icon/preserve|产出成功：无异常|inkvec-constrained|inkvec-constrained|0.79|3/2389|[SVG](after-white-icon-preserve.svg) · [PNG](after-white-icon-preserve.png) · [叠加](after-white-icon-preserve-overlay.png)|
+|white-text-sticker/flat2|Alpha/模式预检：矢量任务失败：平面Logo模式当前需要不透明原图；透明图请使用保留原图色阶，未合成底色或丢弃Alpha|inkvec-quality|inkvec-constrained<br>透明原图不支持平面两色，已按保色模式运行（同一引擎）|0.96|8/3999|[SVG](after-white-text-sticker-flat2.svg) · [PNG](after-white-text-sticker-flat2.png) · [叠加](after-white-text-sticker-flat2-overlay.png)|
+|white-text-sticker/preserve|产出成功：无异常|inkvec-constrained|inkvec-constrained|0.97|8/3999|[SVG](after-white-text-sticker-preserve.svg) · [PNG](after-white-text-sticker-preserve.png) · [叠加](after-white-text-sticker-preserve-overlay.png)|
+|thin-lines/flat2|Alpha/模式预检：矢量任务失败：平面Logo模式当前需要不透明原图；透明图请使用保留原图色阶，未合成底色或丢弃Alpha|inkvec-quality|inkvec-constrained<br>透明原图不支持平面两色，已按保色模式运行（同一引擎）|1.16|7/5293|[SVG](after-thin-lines-flat2.svg) · [PNG](after-thin-lines-flat2.png) · [叠加](after-thin-lines-flat2-overlay.png)|
+|thin-lines/preserve|产出成功：无异常|inkvec-constrained|inkvec-constrained|1.02|7/5293|[SVG](after-thin-lines-preserve.svg) · [PNG](after-thin-lines-preserve.png) · [叠加](after-thin-lines-preserve-overlay.png)|
+|holes/flat2|Alpha/模式预检：矢量任务失败：平面Logo模式当前需要不透明原图；透明图请使用保留原图色阶，未合成底色或丢弃Alpha|inkvec-quality|inkvec-constrained<br>透明原图不支持平面两色，已按保色模式运行（同一引擎）|0.79|3/2485|[SVG](after-holes-flat2.svg) · [PNG](after-holes-flat2.png) · [叠加](after-holes-flat2-overlay.png)|
+|holes/preserve|产出成功：无异常|inkvec-constrained|inkvec-constrained|0.79|3/2485|[SVG](after-holes-preserve.svg) · [PNG](after-holes-preserve.png) · [叠加](after-holes-preserve-overlay.png)|
+|multicolor/flat2|Alpha/模式预检：矢量任务失败：平面Logo模式当前需要不透明原图；透明图请使用保留原图色阶，未合成底色或丢弃Alpha|inkvec-quality|inkvec-constrained<br>透明原图不支持平面两色，已按保色模式运行（同一引擎）|0.64|6/58|[SVG](after-multicolor-flat2.svg) · [PNG](after-multicolor-flat2.png) · [叠加](after-multicolor-flat2-overlay.png)|
+|multicolor/preserve|产出成功：无异常|inkvec-constrained|inkvec-constrained|0.63|6/58|[SVG](after-multicolor-preserve.svg) · [PNG](after-multicolor-preserve.png) · [叠加](after-multicolor-preserve-overlay.png)|

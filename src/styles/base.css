@@ -236,7 +236,7 @@ button {
   border-radius: 50%;
   background: #fff;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
-  transition: transform var(--t-fast);
+  transition: transform var(--dur-2) var(--ease-settle);
 }
 .switch.on {
   background: var(--grad-brand);
@@ -690,6 +690,45 @@ button {
   color: var(--text-3);
   transition: transform var(--t-mid), color var(--t-fast);
 }
+.pop-trigger > .pt-chevron { margin-left: auto; }
+
+/* 全局滑杆统一皮肤。覆盖旧模块的原生/自绘轨道；数值组件只提供实际填充宽度。
+   背景画在 input 上，透明伪轨道不遮挡填充；禁用状态降低饱和度而不降低可辨度。 */
+:root input[type="range"] {
+  --range-track: var(--text-3);
+  --range-fill: var(--accent);
+  --range-thumb: var(--accent);
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  background-color: transparent !important;
+  background-image: linear-gradient(var(--range-fill), var(--range-fill)), linear-gradient(var(--range-track), var(--range-track)) !important;
+  background-position: left center !important;
+  background-repeat: no-repeat !important;
+  border: 0 !important;
+  padding: 0 !important;
+  min-width: 0;
+  height: var(--sp-6) !important;
+  border-radius: var(--r-full);
+  opacity: 1 !important;
+  cursor: pointer;
+  box-shadow: none;
+}
+:root[data-theme="light"] input[type="range"] { --range-track: var(--text-2); --range-fill: color-mix(in srgb, var(--accent) 80%, var(--text-1)); --range-thumb: var(--range-fill); }
+:root input[type="range"]:hover:not(:disabled) { --range-track: var(--text-2); }
+:root input[type="range"]:focus-visible { outline: 2px solid var(--accent) !important; outline-offset: var(--sp-1); }
+:root input[type="range"]:disabled { --range-track: var(--text-3); --range-fill: var(--text-2); --range-thumb: var(--text-2); cursor: not-allowed; }
+:root[data-theme="light"] input[type="range"]:disabled { --range-track: var(--text-2); --range-fill: var(--text-1); --range-thumb: var(--text-1); }
+:root input[type="range"]::-webkit-slider-runnable-track { height: var(--sp-1); background: transparent !important; border: 0; border-radius: var(--r-full); }
+:root input[type="range"]::-webkit-slider-thumb {
+  appearance: none; -webkit-appearance: none;
+  width: var(--sp-4) !important; height: var(--sp-4) !important; margin-top: calc((var(--sp-1) - var(--sp-4)) / 2) !important;
+  border-radius: var(--r-full); border: 2px solid var(--panel-solid) !important;
+  background: var(--range-thumb) !important; box-shadow: 0 0 0 1px var(--range-thumb) !important;
+  transform: none !important;
+}
+:root input[type="range"]::-moz-range-track { height: var(--sp-1); background: transparent !important; border: 0; }
+:root input[type="range"]::-moz-range-progress { height: var(--sp-1); background: transparent !important; }
+:root input[type="range"]::-moz-range-thumb { width: var(--sp-4); height: var(--sp-4); border-radius: var(--r-full); border: 2px solid var(--panel-solid); background: var(--range-thumb) !important; }
 .pop-trigger.open > svg {
   transform: rotate(180deg);
   color: var(--accent);
@@ -1051,4 +1090,23 @@ button {
   overflow: auto;
   color: var(--text-2);
   margin-top: 6px;
+}
+
+/* 减少动画：尊重系统设置。只关闭位移/缩放类的进入与过渡，加载转圈等状态动画保留。 */
+@media (prefers-reduced-motion: reduce) {
+  .modal,
+  .modal-mask,
+  .set-page,
+  .set-page > *,
+  .settings-nav-indicator,
+  .set-collapse-body,
+  .about-update {
+    animation: none !important;
+    transition-duration: 1ms !important;
+  }
+  .btn:active,
+  .theme-card:hover,
+  .theme-card:active {
+    transform: none;
+  }
 }

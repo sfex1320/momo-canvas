@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import {fitPosterText} from '../src/core/poster/textLayout.ts';
+import {posterTextRuntime} from './qa/poster-text-runtime.mjs';
+const {fitPosterText}=await posterTextRuntime(['fitPosterText']);
 globalThis.document={fonts:{load:async()=>[]},createElement:()=>({getContext:()=>({measureText:()=>({actualBoundingBoxLeft:0,actualBoundingBoxRight:100,actualBoundingBoxAscent:20,actualBoundingBoxDescent:0})})})};
 const text={confirmedText:'测试',fontFamily:'Test',fontSizePx:20,lineHeightPx:25,letterSpacingPx:0,sourceBox:[0,0,200,200],sourcePolygon:[[0,0],[200,0],[200,200],[0,200]]};
 const job={sourceSize:{width:400,height:400},outputSize:{width:400,height:400}};

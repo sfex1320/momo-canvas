@@ -1,8 +1,11 @@
+import { agentGoalLifecycleReviewPending } from './goalLifecycleRecords';
 import {agentAssetHandleTransactionPending,agentAssetLegacyRecoveryFinished} from './assetHandleRecovery';
 import type { AgentGoalPreflightReconciliation, AgentGoalToolPreflightReconciliation, AgentGoalSupervisorReceipt, AgentGoalSupervisorState, AgentRuntimeRun, ModelCard } from '../types';
 import { agentFingerprint } from './fingerprint';
 import type { GoalRecoveryReceipt } from './goalRecovery';
 import { agentGoalReadOutputHasExtraArgs, AGENT_GOAL_READ_OUTPUT_ARGS_ERROR, AGENT_GOAL_READ_OUTPUT_STOP } from './goalReadOutput';
+import type {CapabilityDef} from '../capability/types';
+import {getCapability} from '../capability/index';
 
 export const AGENT_OLLAMA_HEADER_PREFLIGHT_ERROR = '本轮Ollama响应头等待时限无效';
 export const AGENT_OLLAMA_HEADER_MAX = 600000;
@@ -57,6 +60,13 @@ export function isAgentGoalReceiptProvenUnsubmitted(run: AgentRuntimeRun, receip
   try { validateProof(run, rows[0]); return true; } catch { return false; }
 }
 export function agentGoalReceiptHasPendingResult(run: AgentRuntimeRun, receipt: AgentGoalSupervisorReceipt): boolean {
+  // 无回复的决定尚未采用；用户放弃不代表未提交，也不退还原调用预算。
+  const abandoned = receipt.status === 'unknown' && !receipt.responseText && (receipt.abandoned === 'user-stop'
+    || receipt.error === '已取消 Codex 请求；已提交的远程计算可能仍计入额度' && (
+      run.goalSupervisor?.pauseReason === 'user' && run.events.some(e => e.type === 'goal-supervisor' && e.at > receipt.startedAt && e.message === '总控已取消；调用结果未知，不会重发')
+      // 继续会清除pauseReason；只认真人继续时已核对、且原回执完全未变的追加确认。
+      || run.goalSupervisor?.decisionAbandonments?.some(p => p.receiptId === receipt.id && p.receiptFingerprint === agentFingerprint(receipt))));
+  if (abandoned) return false;
   return receipt.status === 'intent' || receipt.status === 'received' || receipt.status === 'unknown' && !isAgentGoalReceiptProvenUnsubmitted(run, receipt);
 }
 /** reconciled只完成原提交核对、尚无恢复提交意图；原记录不改写，checking/resuming仍视在途。 */
@@ -81,7 +91,7 @@ export function assertAgentGoalOllamaPreflightSource(run: AgentRuntimeRun, recei
   const plan = acceptedBudget(run, receipt);
   if (plan.revision !== run.revision) throw Error('原accepted规划与当前scope已不同版，不能借旧预算盲解未知');
   if (g.receipts.some(r => r.id !== receiptId && agentGoalReceiptHasPendingResult(run, r)) || g.toolReceipts?.some(r => agentGoalToolReceiptHasPendingResult(run, r))
-    || run.planningReceipts?.some(r => ['intent','received','unknown'].includes(r.status)) || run.goalLifecycle?.reviews.some(r => ['intent','unknown'].includes(r.status))
+    || run.planningReceipts?.some(r => ['intent','received','unknown'].includes(r.status)) || run.goalLifecycle?.reviews.some(agentGoalLifecycleReviewPending)
     || run.goalLifecycle?.recoveryReceipts.some(r => agentGoalRecoveryReceiptBlocksKnownResume(run, r)) || run.tasks.some(t => t.status === 'running' || t.contentReviewPending || t.attempts.some(a => ['intent','submitted','unknown'].includes(a.status) || a.contentReviews?.some(r => ['intent','submitted','unknown'].includes(r.status)) || a.imageRequests?.some(r => !['done','failed'].includes(r.status))))) throw Error('还有其他未知或在途回执，不能借本机预检核对重新提交');
   return { receipt, plan };
 }
@@ -95,6 +105,21 @@ export function createAgentGoalOllamaPreflightProof(run: AgentRuntimeRun, receip
 
 type ToolReceipt = NonNullable<AgentGoalSupervisorState['toolReceipts']>[number];
 const toolProofKeys = ['schemaVersion','id','source','outcome','runId','boardId','conversationId','baseRevision','toolReceiptId','supervisorReceiptId','model','modelsSignature','goalFingerprint','toolReceiptFingerprint','acceptedReceiptFingerprint','responseFingerprint','requestFingerprint','argsFingerprint','decisionFingerprint','limitsFingerprint','round','maxRounds','stopEventId','stopEventFingerprint','error','stopReason','checkedAt','checkedElapsedMs','checkedPlanningCalls'];
+const toolValidationStopPrefix='批次执行或增量落图停止：工具写入结果需核对：参数不合法：';
+/** 历史锚点不依赖当前活动状态或当前轮数，后续合法继续不能抹掉原未派发事实。 */
+function toolValidationAnchor(run:AgentRuntimeRun,toolReceiptId:string,supervisorReceiptId?:string,stopEventId?:string){
+  const g=run.goalSupervisor,tools=g?.toolReceipts?.filter(r=>r.id===toolReceiptId)??[],tool=tools[0];
+  if(!g||g.originalGoal!==run.goal||tools.length!==1||tool.status!=='unknown'||tool.result!==undefined||!integer(tool.at)||!integer(tool.round)||tool.round<1)throw Error('该工具不是无结果的原unknown回执');
+  const receipts=g.receipts.filter(r=>r.round===tool.round&&(!supervisorReceiptId||r.id===supervisorReceiptId)),receipt=receipts[0];
+  if(receipts.length!==1||receipt.status!=='accepted'||receipt.model!==g.modelKey||!integer(receipt.startedAt)||!integer(receipt.finishedAt)||receipt.finishedAt<receipt.startedAt||receipt.finishedAt>tool.at||typeof receipt.responseText!=='string')throw Error('缺少该轮唯一accepted原决定');
+  let decision:Record<string,unknown>,context:Record<string,unknown>;
+  try{decision=JSON.parse(receipt.responseText);context=JSON.parse(receipt.request.user);}catch{throw Error('原决定或目标上下文不可精确核对');}
+  if(!decision||typeof decision!=='object'||Array.isArray(decision)||Object.keys(decision).some(k=>!['action','summary','tool','args'].includes(k))||decision.action!=='tool'||decision.tool!==tool.tool||typeof decision.summary!=='string'||!decision.summary.trim()||!same(decision.args,tool.args)||context?.originalGoal!==run.goal)throw Error('accepted原决定与工具参数或目标不符');
+  const stop=stopEventId?run.events.find(e=>e.id===stopEventId):run.events.filter(e=>e.type==='goal-supervisor').slice(-1)[0];
+  if(!stop||run.events.filter(e=>e.id===stop.id).length!==1||stop.type!=='goal-supervisor'||!integer(stop.at)||stop.at<tool.at||!stop.message.startsWith(toolValidationStopPrefix)||stop.message.length===toolValidationStopPrefix.length||g.receipts.some(r=>r.startedAt>receipt.startedAt&&r.startedAt<stop.at))throw Error('缺少原参数校验拒绝的精确停止锚点');
+  const message=stop.message.slice(toolValidationStopPrefix.length),error=`参数不合法：${message}` as const;
+  return{g,tool,receipt,stop,message,error,decisionFingerprint:JSON.stringify({action:'tool',tool:tool.tool,args:decision.args})};
+}
 function readOutputAnchor(run: AgentRuntimeRun, toolReceiptId: string, supervisorReceiptId?: string, stopEventId?: string) {
   const g = run.goalSupervisor, tools = g?.toolReceipts?.filter(r => r.id === toolReceiptId) ?? [], tool = tools[0];
   if (!g || g.originalGoal !== run.goal || tools.length !== 1 || tool.status !== 'unknown' || tool.tool !== 'goal.read_output' || tool.result !== undefined
@@ -111,16 +136,38 @@ function readOutputAnchor(run: AgentRuntimeRun, toolReceiptId: string, superviso
   return { g, tool, receipt, stop: stops[0], decisionFingerprint };
 }
 function validateToolProof(run: AgentRuntimeRun, proof: AgentGoalToolPreflightReconciliation) {
-  const { g, tool, receipt, stop, decisionFingerprint } = readOutputAnchor(run, proof.toolReceiptId, proof.supervisorReceiptId, proof.stopEventId);
+  if(!['local-goal-read-output-arguments','capability-validate-preflight'].includes(proof.source))throw Error('工具未派发证明来源无效');
+  const validation=proof.source==='capability-validate-preflight';
+  const anchor=validation?toolValidationAnchor(run,proof.toolReceiptId,proof.supervisorReceiptId,proof.stopEventId):readOutputAnchor(run, proof.toolReceiptId, proof.supervisorReceiptId, proof.stopEventId);
+  const {g,tool,receipt,stop,decisionFingerprint}=anchor;
   // 旧accepted规划原请求继续作为原预算锚点，不能借追加证明扩大当前预算。
-  acceptedBudget(run, receipt);
+  if(!validation)acceptedBudget(run, receipt);
+  if(validation&&Object.keys(proof).length!==toolProofKeys.length)throw Error('工具未派发证明字段不完整');
+  const expectedError=validation?(anchor as ReturnType<typeof toolValidationAnchor>).error:AGENT_GOAL_READ_OUTPUT_ARGS_ERROR;
   if (proof.schemaVersion !== 1 || typeof proof.id !== 'string' || !proof.id || proof.id.length > 128 || Object.keys(proof).some(k => !toolProofKeys.includes(k))
-    || proof.source !== 'local-goal-read-output-arguments' || proof.outcome !== 'verified-not-dispatched' || proof.runId !== run.id || proof.boardId !== run.boardId || !run.conversationId || proof.conversationId !== run.conversationId
+    || proof.outcome !== 'verified-not-dispatched' || proof.runId !== run.id || proof.boardId !== run.boardId || !run.conversationId || proof.conversationId !== run.conversationId
     || !integer(proof.baseRevision) || proof.baseRevision < 1 || proof.baseRevision > run.revision || proof.model !== g.modelKey || proof.modelsSignature !== g.modelsSignature || proof.goalFingerprint !== agentFingerprint(run.goal)
-    || proof.toolReceiptFingerprint !== agentFingerprint(tool) || proof.acceptedReceiptFingerprint !== agentFingerprint(receipt) || proof.responseFingerprint !== agentFingerprint(receipt.responseText) || proof.requestFingerprint !== agentFingerprint(receipt.request)
+    || proof.supervisorReceiptId !== receipt.id || proof.stopEventId !== stop.id || proof.toolReceiptFingerprint !== agentFingerprint(tool) || proof.acceptedReceiptFingerprint !== agentFingerprint(receipt) || proof.responseFingerprint !== agentFingerprint(receipt.responseText) || proof.requestFingerprint !== agentFingerprint(receipt.request)
     || proof.argsFingerprint !== agentFingerprint(tool.args) || proof.decisionFingerprint !== decisionFingerprint || proof.limitsFingerprint !== agentFingerprint(run.limits) || proof.round !== tool.round || proof.round > g.round || proof.maxRounds !== g.maxRounds
-    || proof.stopEventFingerprint !== agentFingerprint(stop) || proof.error !== AGENT_GOAL_READ_OUTPUT_ARGS_ERROR || proof.stopReason !== AGENT_GOAL_READ_OUTPUT_STOP || !integer(proof.checkedAt) || proof.checkedAt < stop.at
+    || proof.stopEventFingerprint !== agentFingerprint(stop) || proof.error !== expectedError || proof.stopReason !== stop.message || !integer(proof.checkedAt) || proof.checkedAt < stop.at
     || !integer(run.elapsedMs ?? 0) || !integer(run.planningCalls ?? 0) || !integer(proof.checkedElapsedMs) || proof.checkedElapsedMs > (run.elapsedMs ?? 0) || !integer(proof.checkedPlanningCalls) || proof.checkedPlanningCalls > (run.planningCalls ?? 0)) throw Error('原reader未派发证明的身份、原回包、参数、预算或停止锚点无效');
+}
+/** 只接受当前目录中明确声明纯校验的写能力；重验副本，不修改原args。 */
+export function assertAgentGoalToolValidationPreflightSource(run:AgentRuntimeRun,toolReceiptId:string,scope:{boardId:string|null;conversationId:string;modelsSignature:string;card:ModelCard;capability:CapabilityDef}){
+  validateAgentGoalToolPreflightReconciliations(run);
+  const anchor=toolValidationAnchor(run,toolReceiptId),{g,tool,receipt,stop,decisionFingerprint}=anchor,def=scope.capability;
+  if(!g.enabled||run.mode!=='autonomous'||g.phase!=='stopped'||!['error','unknown'].includes(g.pauseReason??'')||g.stopReason!==stop.message||run.status==='canceled'||!run.applied||run.applying||run.activeSince||['running','planning'].includes(run.status))throw Error('原目标不在可显式核对的参数拒绝停止态');
+  if(scope.boardId!==run.boardId||!run.conversationId||scope.conversationId!==run.conversationId||scope.modelsSignature!==g.modelsSignature||`${scope.card.id}::${scope.card.model}`!==g.modelKey||g.round!==tool.round||g.toolReceipts?.[g.toolReceipts.length-1]?.id!==tool.id||g.receipts[g.receipts.length-1]?.id!==receipt.id||g.lastDecisionFingerprint!==decisionFingerprint||run.events.filter(e=>e.type==='goal-supervisor').slice(-1)[0]?.id!==stop.id)throw Error('原画布、对话、冻结模型、最后决定或停止事件变化');
+  if(!def||def.id!==tool.tool||def.risk!=='write'||def.agentCallable===false||def.validationIsPure!==true)throw Error('当前写能力未声明纯参数校验，不能证明原未派发');
+  if(g.receipts.some(r=>agentGoalReceiptHasPendingResult(run,r))||g.toolReceipts?.some(r=>r.id!==toolReceiptId&&agentGoalToolReceiptHasPendingResult(run,r))||run.planningReceipts?.some(r=>['intent','received','unknown'].includes(r.status))||run.goalLifecycle?.reviews.some(agentGoalLifecycleReviewPending)||run.goalLifecycle?.recoveryReceipts.some(r=>agentGoalRecoveryReceiptBlocksKnownResume(run,r))||run.tasks.some(t=>t.status==='running'||t.contentReviewPending||t.attempts.some(a=>['intent','submitted','unknown'].includes(a.status)||a.contentReviews?.some(r=>['intent','submitted','unknown'].includes(r.status))||a.imageRequests?.some(r=>!['done','failed'].includes(r.status)))))throw Error('还有其他未知或在途，不能借参数校验拒绝继续');
+  let rejected=false;try{def.validate(structuredClone(tool.args));}catch(e){rejected=e instanceof Error&&e.message===anchor.message;}
+  if(!rejected)throw Error('当前validate未精确复现原参数拒绝，不能证明未派发');
+  return anchor;
+}
+export function createAgentGoalToolValidationPreflightProof(run:AgentRuntimeRun,toolReceiptId:string,scope:Parameters<typeof assertAgentGoalToolValidationPreflightSource>[2],checkedAt:number):AgentGoalToolPreflightReconciliation{
+  const {g,tool,receipt,stop,error,decisionFingerprint}=assertAgentGoalToolValidationPreflightSource(run,toolReceiptId,scope);
+  const proof:AgentGoalToolPreflightReconciliation={schemaVersion:1,id:crypto.randomUUID(),source:'capability-validate-preflight',outcome:'verified-not-dispatched',runId:run.id,boardId:run.boardId,conversationId:run.conversationId!,baseRevision:run.revision,toolReceiptId,supervisorReceiptId:receipt.id,model:g.modelKey,modelsSignature:g.modelsSignature,goalFingerprint:agentFingerprint(run.goal),toolReceiptFingerprint:agentFingerprint(tool),acceptedReceiptFingerprint:agentFingerprint(receipt),responseFingerprint:agentFingerprint(receipt.responseText),requestFingerprint:agentFingerprint(receipt.request),argsFingerprint:agentFingerprint(tool.args),decisionFingerprint,limitsFingerprint:agentFingerprint(run.limits),round:tool.round,maxRounds:g.maxRounds,stopEventId:stop.id,stopEventFingerprint:agentFingerprint(stop),error,stopReason:`批次执行或增量落图停止：工具写入结果需核对：${error}`,checkedAt,checkedElapsedMs:run.elapsedMs??0,checkedPlanningCalls:run.planningCalls??0};
+  validateToolProof(run,proof);return proof;
 }
 export function validateAgentGoalToolPreflightReconciliations(run: AgentRuntimeRun): void {
   const rows = run.goalSupervisor?.toolPreflightReconciliations; if (rows === undefined) return;
@@ -137,7 +184,10 @@ export function isAgentGoalToolReceiptProvenNotDispatched(run: AgentRuntimeRun, 
   } catch { return false; }
 }
 export function agentGoalToolReceiptHasPendingResult(run: AgentRuntimeRun, receipt: ToolReceipt): boolean {
-  return agentAssetHandleTransactionPending(run,receipt) || receipt.status === 'intent' || receipt.status === 'unknown' && !isAgentGoalToolReceiptProvenNotDispatched(run, receipt) && !agentAssetLegacyRecoveryFinished(run,receipt);
+  if (agentAssetHandleTransactionPending(run,receipt) || receipt.status === 'intent') return true;
+  if (receipt.status !== 'unknown' || isAgentGoalToolReceiptProvenNotDispatched(run, receipt) || agentAssetLegacyRecoveryFinished(run,receipt)) return false;
+  // 无结果的只读中断不代表提交待决；保留原回执，reader专用预检仍须显式核对。
+  return receipt.result !== undefined || receipt.tool === 'goal.read_output' || getCapability(receipt.tool)?.risk !== 'read';
 }
 export function assertAgentGoalToolPreflightTransition(before: AgentGoalSupervisorState | undefined, after: AgentGoalSupervisorState | undefined): void {
   const a = before?.toolPreflightReconciliations ?? [], b = after?.toolPreflightReconciliations ?? [];
@@ -151,7 +201,7 @@ export function assertAgentGoalReadOutputPreflightSource(run: AgentRuntimeRun, t
     || g.round !== tool.round || g.receipts[g.receipts.length - 1]?.id !== receipt.id || g.toolReceipts?.[g.toolReceipts.length - 1]?.id !== tool.id || g.lastDecisionFingerprint !== decisionFingerprint
     || run.events.filter(e => e.type === 'goal-supervisor').slice(-1)[0]?.id !== stop.id) throw Error('原scope、最后采用决定或本地拒绝停止锚点已经变化');
   if (g.receipts.some(r => agentGoalReceiptHasPendingResult(run, r)) || g.toolReceipts?.some(r => r.id !== toolReceiptId && agentGoalToolReceiptHasPendingResult(run, r))
-    || run.planningReceipts?.some(r => ['intent','received','unknown'].includes(r.status)) || run.goalLifecycle?.reviews.some(r => ['intent','unknown'].includes(r.status)) || run.goalLifecycle?.recoveryReceipts.some(r => agentGoalRecoveryReceiptBlocksKnownResume(run, r))
+    || run.planningReceipts?.some(r => ['intent','received','unknown'].includes(r.status)) || run.goalLifecycle?.reviews.some(agentGoalLifecycleReviewPending) || run.goalLifecycle?.recoveryReceipts.some(r => agentGoalRecoveryReceiptBlocksKnownResume(run, r))
     || run.tasks.some(t => t.status === 'running' || t.contentReviewPending || t.attempts.some(a => ['intent','submitted','unknown'].includes(a.status) || a.contentReviews?.some(r => ['intent','submitted','unknown'].includes(r.status)) || a.imageRequests?.some(r => !['done','failed'].includes(r.status))))) throw Error('仍有其他未知或在途，不能借reader本地拒绝核对继续');
   return anchor;
 }

@@ -1,5 +1,7 @@
 import { DEFAULT_HOTKEYS, type HotkeyAction } from "./types";
 
+/** 入口已移除；保留动作名兼容旧设置，默认键及导入后的绑定必须为空。 */
+export const RETIRED_HOTKEY_ACTIONS: readonly HotkeyAction[] = ["charLib", "addChat", "addLlmText", "addVectorize"];
 const retired = new Set<HotkeyAction>(["charLib", "addChat", "addLlmText"]);
 const isDirectorAction = (action: HotkeyAction) => action.startsWith("dir") && action !== "director";
 const canonical = (combo: string) => combo.toLowerCase().replace(/(^|\+) $/, "$1space");
@@ -28,6 +30,21 @@ export function normalizeHotkeys(raw: unknown): Record<HotkeyAction, string> {
 }
 
 /** 录键、输入法与浮层优先；长按不能重复启动、开关窗口或追加附件。 */
+export function isTextEditingElement(element: Element | null): boolean {
+  return element instanceof HTMLElement && (element.isContentEditable ||
+    !!element.closest('input, textarea, select, [contenteditable="true"], [contenteditable=""], [role="textbox"]'));
+}
+
+/** 只让位给仍可见的弹层；隐藏的兼容 DOM 不能锁住整个画布。 */
+export function hasCanvasHotkeyOverlay(root: Document = document, exceptOwner?: string): boolean {
+  return Array.from(root.querySelectorAll<HTMLElement>('.modal-mask, [role="dialog"], [aria-modal="true"], .pop-layer, .cm-root, .assetlib-mask, .err-pop')).some(element => {
+    if (element.closest('[hidden], [aria-hidden="true"], [inert]')) return false;
+    if (exceptOwner && element.dataset.hotkeyOwner === exceptOwner) return false;
+    const style = getComputedStyle(element);
+    return style.display !== 'none' && style.visibility !== 'hidden' && element.getClientRects().length > 0;
+  });
+}
+
 export function shouldIgnoreCanvasHotkey(
   event: Pick<KeyboardEvent, "defaultPrevented" | "isComposing" | "repeat">,
   active: Pick<HTMLElement, "tagName" | "isContentEditable"> | null,

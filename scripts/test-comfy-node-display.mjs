@@ -29,7 +29,7 @@ const stubs = {
   '/comfyOutput': `export const comfyFileFromView = () => undefined; export const comfyOutputRoots = () => [];`,
   '/utils': `export const isTauri = false; export const errMsg = e => String(e);`,
   '/runner': `export const runFlow = () => {throw Error('展示测试不得执行工作流');}; export const runCurrentNode = runFlow;`,
-  '/icons': `import React from 'react'; export const IcPlay = () => React.createElement('svg'); export const IcCopy = IcPlay, IcDownload = IcPlay, IcFlow = IcPlay, IcLoading = IcPlay, IcRows = IcPlay;`,
+  '/icons': `import React from 'react'; export const IcPlay = () => React.createElement('svg'); export const IcCopy = IcPlay, IcDownload = IcPlay, IcFlow = IcPlay, IcLoading = IcPlay, IcRows = IcPlay, IcCheck = IcPlay, IcChevronD = IcPlay;`,
   '/Thumb': `import React from 'react'; export const Thumb = p => React.createElement('img', {className: p.className, src: p.src, alt: p.alt});`,
   '/VideoThumb': `import React from 'react'; export const VideoThumb = p => React.createElement('div', {className: 'vthumb '+p.className, 'data-video-src': p.src}); export const useVideoDims = src => src ? {w: 1920, h: 1080} : null;`,
   '/ComfyParamField': `export const ParamField = () => null;`,

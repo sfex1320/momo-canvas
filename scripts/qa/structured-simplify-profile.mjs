@@ -1,0 +1,5 @@
+import fs from 'node:fs/promises';
+import v8 from 'node:v8';
+import inspector from 'node:inspector';
+import {api} from './structured-simplify-utils.mjs';
+const saved=v8.deserialize(await fs.readFile('work/build-cache/structured-simplify/board-3-cpu-inputs.bin')),s=new inspector.Session();s.connect();const post=method=>new Promise((resolve,reject)=>s.post(method,(e,r)=>e?reject(e):resolve(r)));await post('Profiler.enable');await post('Profiler.start');let t=performance.now();api.fitDrawing(saved.checkpoint.state.sources,1);console.log('fitMs',performance.now()-t);const {profile}=await post('Profiler.stop');s.disconnect();await fs.writeFile('work/build-cache/structured-simplify/board3.cpuprofile',JSON.stringify(profile));const byId=new Map(profile.nodes.map(n=>[n.id,n]));const inclusive=n=>(n.hitCount||0)+(n.children||[]).reduce((v,k)=>v+inclusive(byId.get(k)),0);console.log(profile.nodes.filter(n=>n.hitCount>1).map(n=>({fn:n.callFrame.functionName,line:n.callFrame.lineNumber,self:n.hitCount,total:inclusive(n)})).sort((a,b)=>b.self-a.self).slice(0,20));

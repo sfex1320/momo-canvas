@@ -1,3 +1,4 @@
+import {trackRunCommand} from './runControl';
 /**
  * Skill 分型的 LLM 分析（kind: rule | workflow + triggers）
  *
@@ -31,6 +32,7 @@ export async function analyzeSkillMeta(skill: {
   description?: string;
   instructions: string;
 }): Promise<SkillKindAnalysis> {
+  return trackRunCommand('Skill 分型分析',{scope:'global',editView:'skills'},async()=>{
   const card = resolveModelCard("chat");
   const user = [
     `Skill 名称：${skill.name}`,
@@ -46,4 +48,6 @@ export async function analyzeSkillMeta(skill: {
     ? j!.triggers.map((t) => String(t).trim()).filter(Boolean).slice(0, 4)
     : [];
   return { kind, triggers, note: typeof j?.note === "string" ? j.note.slice(0, 60) : "" };
+
+  });
 }

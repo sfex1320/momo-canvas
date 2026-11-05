@@ -1,3 +1,4 @@
+import {trackRunCommand} from './runControl';
 /**
  * 导演台导出工具 — Premiere FCP7 XML + 音频 TTS 生成 + 标准交付包
  *
@@ -39,6 +40,7 @@ export async function dialogueFirstStrategy(
   projectId: string,
   onProgress?: (done: number, total: number) => void,
 ): Promise<{ adjusted: number; skipped: number }> {
+  return trackRunCommand('对白时长调整',{projectId,editor:'director'},async()=>{
   const initialProj = useDirector.getState().getById(projectId);
   if (!initialProj) return { adjusted: 0, skipped: 0 };
 
@@ -85,6 +87,8 @@ export async function dialogueFirstStrategy(
   }
 
   return { adjusted, skipped: total - adjusted };
+
+  });
 }
 
 /**
@@ -99,6 +103,7 @@ export async function dialogueFirstStrategy(
 export async function videoFirstStrategy(
   projectId: string,
 ): Promise<Array<{ segmentId: string; trackId: string; dialogueSec: number; videoSec: number; suggestedSpeed: number }>> {
+  return trackRunCommand('视频配音检查',{projectId,editor:'director'},async()=>{
   const proj = useDirector.getState().getById(projectId);
   if (!proj) return [];
   const out: Array<{ segmentId: string; trackId: string; dialogueSec: number; videoSec: number; suggestedSpeed: number }> = [];
@@ -116,6 +121,8 @@ export async function videoFirstStrategy(
     out.push({ segmentId: track.segmentId, trackId: track.id, dialogueSec, videoSec, suggestedSpeed });
   }
   return out;
+
+  });
 }
 
 /* ================ Premiere FCP7 XML 导出（方案 §23.6） ================ */
@@ -313,6 +320,7 @@ export async function generateAudioTrack(
   trackId: string,
   signal?: AbortSignal,
 ): Promise<void> {
+  return trackRunCommand('导演台配音',{projectId,editor:'director'},async()=>{
   signal?.throwIfAborted();
   const proj = useDirector.getState().getById(projectId);
   if (!proj) return;
@@ -373,6 +381,8 @@ export async function generateAudioTrack(
     pushError("导演台 · 音频生成", msg);
     throw e;
   } finally { audioTrackFlights.delete(key); }
+
+  });
 }
 
 /** 新建一条音频轨道 */

@@ -24,6 +24,7 @@ assert.equal(validatePosterPlan(good,['秋日']).ok,true);
 assert.equal(validatePosterPlan({...good,layers:[{...good.layers[0],box:[0,0,Infinity,.2]},good.layers[1]]},['秋日']).ok,false);
 console.log('通过：OCR空间去重、确认文案、保护区/遮罩合成、MING任务归属、海报方案确定性校验');
 
-const {fitTextWidth}=await import('../src/core/poster/textLayout.ts');
+const {posterTextRuntime}=await import('./qa/poster-text-runtime.mjs');
+const {fitTextWidth}=await posterTextRuntime(['fitTextWidth']);
 assert.ok(Math.abs(fitTextWidth(size=>size*5,200,10,100)-40)<.1);
 assert.throws(()=>fitTextWidth(()=>NaN,100,10,50),/测量/);

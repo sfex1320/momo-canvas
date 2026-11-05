@@ -87,7 +87,7 @@ export function createAgentConversationGroupTools(p: AgentConversationGroupPorts
     return { kind: "agent-group-adoption", operation: e.request.operation, status, runId: run.id, boardId: run.boardId, transactionId: found.id, baseRevision: found.baseRevision, revision: found.baseRevision + (status === "committed" ? 1 : 0), affectedTaskIds: [...found.affected], modelsAdded: 0, ...(reused ? { reused: true } : {}) };
   };
   const idSchema = { type: "string", minLength: 1, maxLength: 128 }, context: CapabilityDef<{ runId?: string }> = {
-    id: "canvas.group_context", title: "核对原组输入", description: "只读当前对话/明确选中的原run、已连接普通组、逐consumer/group/source/version外部候选及原组事务inspect；metadata不代表采用批准。不创建组或任务。", risk: "read", inputSchema: { type: "object", properties: { runId: idSchema } },
+    id: "canvas.group_context", meta: { category: "read", costClass: "none", output: "text", landsOnCanvas: false }, title: "核对原组输入", description: "只读当前对话/明确选中的原run、已连接普通组、逐consumer/group/source/version外部候选及原组事务inspect；metadata不代表采用批准。不创建组或任务。", risk: "read", inputSchema: { type: "object", properties: { runId: idSchema } },
     validate(v) { const q = object(v, ["runId"]); return q.runId === undefined ? {} : { runId: id(q.runId) }; }, confirm: () => ({ type: "none" }),
     async run(q, ctx) {
       const s = await read(ctx), values = q.runId ? [target(s, q.runId)] : s.runs.filter(r => belongs(r, s)); if (values.length > 32) fail("请使用明确runId读取原组上下文，未截断范围。"); const runs = [];
@@ -105,7 +105,7 @@ export function createAgentConversationGroupTools(p: AgentConversationGroupPorts
     },
   };
   const preview: CapabilityDef<Request> = {
-    id: "canvas.preview_group_inputs", title: "预览原组输入影响", description: "adopt仅采用已经手动编辑的原物理组；foreign须完整明确selection。finish/abandon仅预览原transactionId恢复，不重选来源。只返回本轮私有handle，不接prepared/confirmed，不生成。", risk: "read",
+    id: "canvas.preview_group_inputs", meta: { category: "read", costClass: "none", output: "text", landsOnCanvas: false }, title: "预览原组输入影响", description: "adopt仅采用已经手动编辑的原物理组；foreign须完整明确selection。finish/abandon仅预览原transactionId恢复，不重选来源。只返回本轮私有handle，不接prepared/confirmed，不生成。", risk: "read",
     inputSchema: { type: "object", required: ["runId", "baseRevision", "operation"], properties: { runId: idSchema, baseRevision: { type: "integer", minimum: 1 }, operation: { enum: ["adopt", "finish", "abandon"] }, transactionId: idSchema, selection: { type: "array", maxItems: 32, items: { type: "object", required: ["consumerTaskId", "groupId", "sources"], properties: { consumerTaskId: idSchema, groupId: idSchema, sources: { type: "array", minItems: 1, maxItems: 64, items: { type: "object", required: ["runId", "taskId", "nodeId", "revision"], properties: { runId: idSchema, taskId: idSchema, nodeId: idSchema, revision: { type: "integer", minimum: 1 } } } } } } } } }, validate, confirm: () => ({ type: "none" }),
     async run(q, ctx) {
       const s = await read(ctx), r = target(s, q.runId, q.baseRevision); idle(r); if (active.has(r.id) || q.operation === "adopt" && [...handles.values()].some(e => e.request.runId === r.id && e.phase === "unknown")) fail("原组操作在途或结果未知；先核对原意图，不盲重新采用。");
@@ -121,7 +121,7 @@ export function createAgentConversationGroupTools(p: AgentConversationGroupPorts
     },
   };
   const apply: CapabilityDef<{ handle: string }> = {
-    id: "canvas.apply_group_inputs", title: "确认原组输入采用或恢复", description: "仅本轮preview_group_inputs的handle，经原聊天关键确认后调用原组API；不能传confirmed/记录。未知或并行拒绝重投，成功重复仅核原同ID回执；不生成、不提高预算。", risk: "write", inputSchema: { type: "object", required: ["handle"], properties: { handle: idSchema } }, validate(v) { const q = object(v, ["handle"]); return { handle: id(q.handle) }; },
+    id: "canvas.apply_group_inputs", meta: { category: "edit", costClass: "none", output: "canvas", landsOnCanvas: true }, title: "确认原组输入采用或恢复", description: "仅本轮preview_group_inputs的handle，经原聊天关键确认后调用原组API；不能传confirmed/记录。未知或并行拒绝重投，成功重复仅核原同ID回执；不生成、不提高预算。", risk: "write", inputSchema: { type: "object", required: ["handle"], properties: { handle: idSchema } }, validate(v) { const q = object(v, ["handle"]); return { handle: id(q.handle) }; },
     confirm(channelName, q) { const e = handles.get(q.handle); return channelName === "assistant" && e?.phase === "preview" && e.expiresAt > now() && stable(p.identity()) === stable(e.identity) ? { type: "inline", prompt: e.prompt } : { type: "none" }; },
     async run(q, ctx) {
       const e = entry(q.handle, ctx); if (e.phase === "succeeded") return { text: "沿用原组同ID持久回执；未重复写入或生成。", data: terminal(await read(ctx, e.identity), e, true) };

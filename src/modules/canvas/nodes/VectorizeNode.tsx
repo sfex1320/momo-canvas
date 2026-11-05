@@ -1,3 +1,6 @@
+import { migrateLegacyVectorize } from '../../../core/vectorRebuild/legacy';
+import { pushError } from '../../../core/stores/uiStore';
+import { errMsg } from '../../../core/utils';
 /**
  * 智能矢量节点 — 本地 VTracer 位图转矢量 SVG（非破坏）
  *
@@ -58,6 +61,7 @@ export const VectorizeNode = memo(function VectorizeNode({ id, data, selected }:
           </div>
         )}
       </div>
+      <button className="btn sm nodrag" disabled={running} title="建立独立图片草稿，原节点保留；可一步撤销新增草稿" onClick={() => void migrateLegacyVectorize(id).catch(e => pushError("打开矢量重建", errMsg(e)))}>在矢量重建中打开</button>
       <PortIn />
     </NodeShell>
   );

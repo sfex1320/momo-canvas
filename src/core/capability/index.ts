@@ -17,6 +17,8 @@
  */
 import type { CallerCtx, CapabilityDef } from "./types";
 import { budgetGate } from "./budget";
+import { CapabilityPreconditionError } from "./precondition";
+export { CapabilityPreconditionError } from "./precondition";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- 注册表存异构定义，统一 any 收纳 */
 const registry = new Map<string, CapabilityDef<any, any>>();
@@ -50,13 +52,19 @@ export function agentToolCatalog(): CapabilityDef<any, any>[] {
   );
 }
 
+/** 总控发现目录：沿用助手可调用范围；元数据不授予执行权限，付费能力不得因声明误入。 */
+export function agentGoalToolCatalog(): CapabilityDef<any, any>[] {
+  return agentToolCatalog().filter(c => (c.risk === "read" || c.meta?.goalCallable === true)
+    && (c.risk !== "spend" || c.meta?.costClass === "free-local"));
+}
+
 export type ExecOutcome =
   | { kind: "done"; text: string; data?: unknown }
   /** 需要用户确认：prompt 已含预估话术，确认后带 confirmed 重进 */
   | { kind: "confirm"; prompt: string }
   /** 被闸门拦截（预算/策略），不是执行失败 */
   | { kind: "blocked"; reason: string }
-  | { kind: "error"; error: string };
+  | { kind: "error"; error: string; phase?: "validate" | "precondition" };
 
 /** 内存幂等账本：idemKey → 上次结果（会话级，重启自然清空） */
 const idemLedger = new Map<string, { ok: boolean; text?: string; data?: unknown; error?: string }>();
@@ -73,12 +81,12 @@ export async function executeCapability(
 ): Promise<ExecOutcome> {
   ctx.signal?.throwIfAborted();
   const def = getCapability(id);
-  if (!def) return { kind: "error", error: `未知能力：${id}。可用能力见 tool 目录，不要虚构能力名。` };
+  if (!def) return { kind: "error", phase: "validate", error: `未知能力：${id}。可用能力见 tool 目录，不要虚构能力名。` };
   let args: unknown;
   try {
     args = def.validate(rawArgs);
   } catch (e) {
-    return { kind: "error", error: `参数不合法：${(e as Error).message}` };
+    return { kind: "error", phase: "validate", error: `参数不合法：${(e as Error).message}` };
   }
   // 扣费类：统一预算闸（block 直接拦；confirm 阈值并入确认话术）
   let gateNote = "";
@@ -114,6 +122,7 @@ export async function executeCapability(
   } catch (e) {
     const error = (e as Error).message || String(e);
     if (ctx.signal?.aborted) throw ctx.signal.reason;
+    if (e instanceof CapabilityPreconditionError) return { kind: "error", phase: "precondition", error };
     return { kind: "error", error };
   }
   const problems = def.verify?.(result, args) ?? [];
@@ -140,7 +149,7 @@ export function agentToolHint(): string {
   return `\n\n【工作区能力——tool 动作】用户的问题涉及 MOMO 工作区现状（导演台项目与片段进度、画布节点、ComfyUI 模板、待审提案）时，必须先用 tool 动作查询再回答，不要虚构工作区状态；用户要求实际执行（补缺生成、跑本地工作流）时也用 tool 动作发起：\n{"action":"tool","tool":"能力id","args":{}}\n可用能力：\n${lines}\n规则：tool 只读、提交待审提案、或经用户确认后执行扣费操作；只读结果下一轮返回，提案按工具结果指定位置审核：canvas.propose_branches 在创作助手计划卡应用，导演提示词提案在当前对话预览并确认采用，其他导演提案在原工位审核；不要声称已改或已生成；带【扣费】标记的能力执行前程序会向用户确认，确认后直接执行，你不要重发。`;
 }
 
-/* 注册时机说明：本模块必须保持无环（只依赖 types/budget）。内置能力的注册由
+/* 注册时机说明：本模块必须保持无环（只依赖 types/budget/precondition）。内置能力的注册由
  * builtin.ts 顶层完成，其副作用导入放在消费方 agentEngine（应用加载它时必然
  * 先于任何 tool 调用）。**不要在本文件 import builtin**——静态导入会被提升到
  * 本模块求值之前执行，builtin 的顶层 registerCapability 将撞上 `const registry`

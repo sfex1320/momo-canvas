@@ -1,3 +1,4 @@
+import {trackRunCommand} from './runControl';
 /**
  * Agent 模式引擎 —— 对话式创作循环
  *
@@ -318,6 +319,7 @@ function assertAgentLocalPreferences(){if(useAgent.getState().autonomousPrefsErr
 function agentScopedChatSelection(requested?:string){assertAgentLocalPreferences();const policy=useAgent.getState().autonomousPrefs.localExecutionScope;if(!policy)return{card:resolveModelCard('chat',requested),scoped:false,assertCurrent:()=>{}};const entry=agentLocalExecutionEntry(policy),card=resolveModelCard('chat',entry.modelKey);if(card.id+'::'+card.model!==entry.modelKey)throw Error('本地明确模型失效，不能采用默认卡');return{card,scoped:true,assertCurrent:()=>{const now=useAgent.getState().autonomousPrefs.localExecutionScope;if(localScopeFingerprint(now)!==localScopeFingerprint(policy)||agentLocalExecutionEntry(now).fingerprint!==entry.fingerprint)throw Error('主助手本地范围或真实模型/模板来源已变化，未提交');}};}
 const LOCAL_AGENT_SYSTEM='你是MOMO创作助手。当前仅允许本目标冻结的本地模型和模板。只输出一个JSON动作：{"action":"reply","text":"实际答复"}，或{"action":"workflow","operation":"create","goal":"必要的执行要点"}。多步骤实际创作委托现有持久任务，不用口头答复冒充完成；已有上下文任务需要继续、回答、局部返工时，沿原workflow协议与真实ID操作，不能另建同目标。禁止直接image/edit/video/search/tool。Runtime的内置审核返工交付不单建额外审核正文。';
 async function agentLoop(asstId: string, signal: AbortSignal, editOnly = false, taskContext = { ready: false }) {
+  return trackRunCommand('创作助手',{scope:'global',editView:'assistant',reopen:()=>useUi.getState().setAgentOpen(true)},async()=>{
   assertAgentLocalPreferences();
   const targetBoardId = useBoard.getState().activeId;
   const targetConversationId = useAgent.getState().conversationId;
@@ -711,7 +713,7 @@ async function agentLoop(asstId: string, signal: AbortSignal, editOnly = false, 
       if (estCost > 0) costNote = `\n· 预估花费：¥${estCost.toFixed(2)}`;
       if (imgCard.protocol === "codex") costNote = "\n· 使用 Codex 共享会员额度，每次 1 张，不扣中转站费用";
       const sig = `img|${act.prompt}|${aspect}|${resolution}|${n0}`;
-      if (confirmedSig !== sig) {
+      if (imgCard.protocol !== "codex" && confirmedSig !== sig) {
         let modelLab = "默认";
         try {
           modelLab = modelLabel(imgCard);
@@ -772,7 +774,7 @@ async function agentLoop(asstId: string, signal: AbortSignal, editOnly = false, 
         ...(preservedEditSize ? { aspect: 'auto', size: 'default', width: undefined, height: undefined, resolution: undefined } : {}),
       });
       // 注册停止通道：画布节点上的「停止」按钮对 Agent 出图同样有效
-      const nodeSignal = beginTask(nodeId, "imageGen");
+      const nodeSignal = beginTask(nodeId, "imageGen",{nodeId,boardId:useBoard.getState().activeId});
       const imageSignal = AbortSignal.any([signal, nodeSignal]);
       const t0 = Date.now();
       try {
@@ -828,7 +830,7 @@ async function agentLoop(asstId: string, signal: AbortSignal, editOnly = false, 
           return; // 超时/失败不让模型沿用旧确认反复发起生图。
         }
       } finally {
-        endTask(nodeId);
+        endTask(nodeId,nodeSignal,{cancelled:imageSignal.aborted});
       }
       continue;
     }
@@ -890,7 +892,8 @@ async function agentLoop(asstId: string, signal: AbortSignal, editOnly = false, 
         modelId: `${vidCard.id}::${vidCard.model}`,
         ...(act.duration ? { duration: act.duration } : {}),
       });
-      const vSignal = AbortSignal.any([signal, beginTask(nodeId, "videoGen")]);
+      const vNodeSignal=beginTask(nodeId, "videoGen",{nodeId,boardId:useBoard.getState().activeId});
+      const vSignal = AbortSignal.any([signal, vNodeSignal]);
       const vt0 = Date.now();
       try {
         const url = await generateVideo(vidCard, {
@@ -932,13 +935,15 @@ async function agentLoop(asstId: string, signal: AbortSignal, editOnly = false, 
           return;
         }
       } finally {
-        endTask(nodeId);
+        endTask(nodeId,vNodeSignal,{cancelled:vSignal.aborted});
       }
       continue;
     }
   }
   st().updateMsg(asstId, {
     text: "（处理轮数较多，我先停在这里——以上是目前的进展，你可以继续补充要求，我接着做。）",
+  });
+
   });
 }
 
@@ -1050,6 +1055,7 @@ async function maybeCompressHistory(card?: ReturnType<typeof resolveModelCard>) 
 
 /** 聊天模式发送：历史 + 附件（视觉输入）直发对话模型，流式写回；联网优先用模型自带搜索（不支持则内置搜索兜底） */
 export async function sendSideChat() {
+  return trackRunCommand('助手对话',{scope:'global',editView:'assistant',reopen:()=>useUi.getState().setAgentOpen(true)},async()=>{
   const st = useAgent.getState();
   if (st.running) return;
   const text = st.draft.trim();
@@ -1141,6 +1147,8 @@ export async function sendSideChat() {
       if (checkpointReady) { try { await useAgent.getState().flushConversation?.(); } catch (error) { pushError("对话保存", errMsg(error)); } }
     }
   }
+
+  });
 }
 
 /** 画布可视区中心（新节点落点）：扣掉标题栏与右侧助手面板，避免节点落在面板底下看不见 */

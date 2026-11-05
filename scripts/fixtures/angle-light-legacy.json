@@ -1,0 +1,1844 @@
+[
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 0,
+      "color": "",
+      "rim": false,
+      "smart": false,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [],
+    "sha256": "53f96950b5c44b25b7b057acb2fe6c23b753647071064c26eea3976fcf3afdb7"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 0,
+      "color": "",
+      "rim": false,
+      "smart": false,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [
+      "原补充"
+    ],
+    "sha256": "12ab171d6ae7cde7f869e6baa9e9d547d72f56c33fad0e06e2e78824326012c7"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 0,
+      "color": "#A8C8FF",
+      "rim": false,
+      "smart": false,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [],
+    "sha256": "315023c61b431232c867d797ebd296dc9754297c5a52110f4aef1c911cb6cdf7"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 0,
+      "color": "#A8C8FF",
+      "rim": false,
+      "smart": false,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [
+      "原补充"
+    ],
+    "sha256": "fa910b9c95b51fe27df1273c659eb617f49bcd1985e72bbb88dab24892e34682"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 20,
+      "color": "",
+      "rim": false,
+      "smart": false,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [],
+    "sha256": "e67f473da6c1dbd82a09643c91e461d9fd5a39e5a8373f9261b432bd455e6515"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 20,
+      "color": "",
+      "rim": false,
+      "smart": false,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [
+      "原补充"
+    ],
+    "sha256": "1f4db5fdcc60b1edf5b9a8e79f40321cb2a4728d5aa17ffa3b3e38934dcdd058"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 20,
+      "color": "#A8C8FF",
+      "rim": false,
+      "smart": false,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [],
+    "sha256": "13f3e3e395e07bc86ab1538c4a4a841d462c97e85cddf3166c5ea796dc51cb47"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 20,
+      "color": "#A8C8FF",
+      "rim": false,
+      "smart": false,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [
+      "原补充"
+    ],
+    "sha256": "d3bbee9ed6dd51454c5672509b66d308098b63c631cfb2b793f4d89a62189824"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 40,
+      "color": "",
+      "rim": false,
+      "smart": false,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [],
+    "sha256": "8881a2ae98184e2ded4d3225204d5eaa654e183c85e9a7d8affcdbf6070f2ff5"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 40,
+      "color": "",
+      "rim": false,
+      "smart": false,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [
+      "原补充"
+    ],
+    "sha256": "78a7f5955d404139dcbc52e240ad935a58dba0aada36c5803f26a3455ca7ab1e"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 40,
+      "color": "#A8C8FF",
+      "rim": false,
+      "smart": false,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [],
+    "sha256": "3cc3ec05d0a5161d2585561ec586800accb45669c7722532aaa8f31b2ae4adc0"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 40,
+      "color": "#A8C8FF",
+      "rim": false,
+      "smart": false,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [
+      "原补充"
+    ],
+    "sha256": "162f0658df554f616e45387f2f38d40a4cc5529ffd65e0196216c8fbe2b46044"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 50,
+      "color": "",
+      "rim": false,
+      "smart": false,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [],
+    "sha256": "96ec8996c3c07c13f5569be5c124044f291904fd73a142da68e7d39eb2678e90"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 50,
+      "color": "",
+      "rim": false,
+      "smart": false,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [
+      "原补充"
+    ],
+    "sha256": "a0e36419df977935446712290ab9ca3f21c9a1c399047f9d43e1b758ba9c5eb3"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 50,
+      "color": "#A8C8FF",
+      "rim": false,
+      "smart": false,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [],
+    "sha256": "206447b5ab3f37f330e90b860c557578bb5de97fd96d7d36400a47374d166a07"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 50,
+      "color": "#A8C8FF",
+      "rim": false,
+      "smart": false,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [
+      "原补充"
+    ],
+    "sha256": "bc3005b43111207e241e4cc533894169d5bba3421f0e4500b36e79c7f7ef0d59"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 75,
+      "color": "",
+      "rim": false,
+      "smart": false,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [],
+    "sha256": "d449e82faff161d328db0eaa91291550c9962a711c21fa73a08d1162bcd25b71"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 75,
+      "color": "",
+      "rim": false,
+      "smart": false,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [
+      "原补充"
+    ],
+    "sha256": "df454823614127d812112fa0cc19e0a2a043360deac22352ff20ccae529f6b39"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 75,
+      "color": "#A8C8FF",
+      "rim": false,
+      "smart": false,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [],
+    "sha256": "5f246a894fdef538282b09589e29dadf56e0c3a065b571ad0aeb415985414397"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 75,
+      "color": "#A8C8FF",
+      "rim": false,
+      "smart": false,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [
+      "原补充"
+    ],
+    "sha256": "e75ea80da6de3e7a007d22a079a33840cdecac4af4da14eacf0b73e7849d1f13"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 95,
+      "color": "",
+      "rim": false,
+      "smart": false,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [],
+    "sha256": "11cc35d628f36da4fee09f75c08e2e4845cffd761e5355ae0678898e8586a2c8"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 95,
+      "color": "",
+      "rim": false,
+      "smart": false,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [
+      "原补充"
+    ],
+    "sha256": "cd5300ebb79b39f06ef3a02fde06551fff096596cff71f1b9273d5b389988072"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 95,
+      "color": "#A8C8FF",
+      "rim": false,
+      "smart": false,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [],
+    "sha256": "c91580eecc0fcfc32dba8f9fa32be4fc036e852d809a07b161e037826f69fdb6"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 95,
+      "color": "#A8C8FF",
+      "rim": false,
+      "smart": false,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [
+      "原补充"
+    ],
+    "sha256": "dacc5f16bc70e5bdbfad25c5c07359fda28103691d01ea6017bf718bd799fb7f"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 0,
+      "color": "",
+      "rim": true,
+      "smart": false,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [],
+    "sha256": "1a84779b79fa0b1345df41b6bade67c5398784b95be794a852c0a8d407e2e000"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 0,
+      "color": "",
+      "rim": true,
+      "smart": false,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [
+      "原补充"
+    ],
+    "sha256": "b13ad525edf1f47ca29d4ade414e4c505f17042c7fe358f936799f4b0712d8bf"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 0,
+      "color": "#A8C8FF",
+      "rim": true,
+      "smart": false,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [],
+    "sha256": "269dab7cb38d6f16e36487105e4bdc8e7484ee5ccb5e8142df828e4f10f7b1d5"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 0,
+      "color": "#A8C8FF",
+      "rim": true,
+      "smart": false,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [
+      "原补充"
+    ],
+    "sha256": "7a3c5c6d4f1db9aabb52dd3c01d23a89fc1b3f4d4c83f1db833d7a92be12c3bd"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 20,
+      "color": "",
+      "rim": true,
+      "smart": false,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [],
+    "sha256": "92ccba4766c738ce252c7b62d373075056cdb9dd9e307edb3c968b37a5ad75e2"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 20,
+      "color": "",
+      "rim": true,
+      "smart": false,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [
+      "原补充"
+    ],
+    "sha256": "e0d6962ec1a09a83283776016bd6e3b92866acb9556dd199c8800eee857243c4"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 20,
+      "color": "#A8C8FF",
+      "rim": true,
+      "smart": false,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [],
+    "sha256": "5b7f48e6b3fd91a22cafd7e5e7c70ba177ba51c5b99c7a9b1f193bd3b79864a8"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 20,
+      "color": "#A8C8FF",
+      "rim": true,
+      "smart": false,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [
+      "原补充"
+    ],
+    "sha256": "cb4534d7b58208e5039ed4b4af8b0fc3f6b274f9e004ef1379bd341ca52b99e2"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 40,
+      "color": "",
+      "rim": true,
+      "smart": false,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [],
+    "sha256": "4d3c6ddf5784de58338910c1ee61622dcb9e1500e7e677013df6db2caad38861"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 40,
+      "color": "",
+      "rim": true,
+      "smart": false,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [
+      "原补充"
+    ],
+    "sha256": "8bd6ede6fd5a7f1701ccca65146df67aa2ad592a9c9e30b67668d8de050e7895"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 40,
+      "color": "#A8C8FF",
+      "rim": true,
+      "smart": false,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [],
+    "sha256": "da68cd3281db67d8b47d483dd6973d8cac73365c3ba182ceb26eeb2fae9303b5"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 40,
+      "color": "#A8C8FF",
+      "rim": true,
+      "smart": false,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [
+      "原补充"
+    ],
+    "sha256": "69912cbb6fb7cf323ea20c178ac11697352e8982baf72ad0bc199bdefbdc1539"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 50,
+      "color": "",
+      "rim": true,
+      "smart": false,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [],
+    "sha256": "adcaa527d31b4d20e4ff5dc43e52f5c199d2d31fbb77932e8c82e71b8e87030b"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 50,
+      "color": "",
+      "rim": true,
+      "smart": false,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [
+      "原补充"
+    ],
+    "sha256": "604c2c7d0be03148e063cf6deda2caa049aeb452031f0ca19293ef9b199027eb"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 50,
+      "color": "#A8C8FF",
+      "rim": true,
+      "smart": false,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [],
+    "sha256": "a4af06db0dedfc8387e2adc03a67e7112936f5ccdb5128785e6419f08bbe7a3d"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 50,
+      "color": "#A8C8FF",
+      "rim": true,
+      "smart": false,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [
+      "原补充"
+    ],
+    "sha256": "96c0a5e8cff02d5d85520d2e1e829546c41ebe0cc09a31823ef87de7b3e9f07d"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 75,
+      "color": "",
+      "rim": true,
+      "smart": false,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [],
+    "sha256": "e2264cbaface96e61c44ab435407a7f1ce2885ecb1efec79991304a7efd4556e"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 75,
+      "color": "",
+      "rim": true,
+      "smart": false,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [
+      "原补充"
+    ],
+    "sha256": "00ae47db1104b34ee8b294263b34d89d28cc7fa56acad0e73e2900f930522392"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 75,
+      "color": "#A8C8FF",
+      "rim": true,
+      "smart": false,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [],
+    "sha256": "d7b3ddca532996d793a6dc24c85f4197d7e6b8deee9cca83de4a37fa47ddc1cc"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 75,
+      "color": "#A8C8FF",
+      "rim": true,
+      "smart": false,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [
+      "原补充"
+    ],
+    "sha256": "f76ab53ec8a41993365405ead7fad4d948234a778e9643a4d603da96ce535832"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 95,
+      "color": "",
+      "rim": true,
+      "smart": false,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [],
+    "sha256": "b3cbc0c0bae01631ca7141ddb4c084dc65fc3e7e64f586fb36f6ab13e3b64c68"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 95,
+      "color": "",
+      "rim": true,
+      "smart": false,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [
+      "原补充"
+    ],
+    "sha256": "b76b6326cf002f2f3ddc7c19e4583b4b7339f9184ea807ab61424c130abedb95"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 95,
+      "color": "#A8C8FF",
+      "rim": true,
+      "smart": false,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [],
+    "sha256": "995687e23f53841e2dc7d3975e4d7182fb735c092177f784065e9dc31a0a8d13"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 95,
+      "color": "#A8C8FF",
+      "rim": true,
+      "smart": false,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [
+      "原补充"
+    ],
+    "sha256": "0571506d2becdc2b0b10e7d21249d5b0feb6bf2864f9287a0ffece5083cdd7d8"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 0,
+      "color": "",
+      "rim": false,
+      "smart": true,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [],
+    "sha256": "6fb4bb252eb992edef46603f7ab9889155b9aca8007baf977ba5744c4d468f7e"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 0,
+      "color": "",
+      "rim": false,
+      "smart": true,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [
+      "原补充"
+    ],
+    "sha256": "2280d7fbc0def53aadfa6785aedaf60c1789b27676ab193be5f2dbc7555259e4"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 0,
+      "color": "#A8C8FF",
+      "rim": false,
+      "smart": true,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [],
+    "sha256": "6fb4bb252eb992edef46603f7ab9889155b9aca8007baf977ba5744c4d468f7e"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 0,
+      "color": "#A8C8FF",
+      "rim": false,
+      "smart": true,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [
+      "原补充"
+    ],
+    "sha256": "2280d7fbc0def53aadfa6785aedaf60c1789b27676ab193be5f2dbc7555259e4"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 20,
+      "color": "",
+      "rim": false,
+      "smart": true,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [],
+    "sha256": "6fb4bb252eb992edef46603f7ab9889155b9aca8007baf977ba5744c4d468f7e"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 20,
+      "color": "",
+      "rim": false,
+      "smart": true,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [
+      "原补充"
+    ],
+    "sha256": "2280d7fbc0def53aadfa6785aedaf60c1789b27676ab193be5f2dbc7555259e4"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 20,
+      "color": "#A8C8FF",
+      "rim": false,
+      "smart": true,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [],
+    "sha256": "6fb4bb252eb992edef46603f7ab9889155b9aca8007baf977ba5744c4d468f7e"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 20,
+      "color": "#A8C8FF",
+      "rim": false,
+      "smart": true,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [
+      "原补充"
+    ],
+    "sha256": "2280d7fbc0def53aadfa6785aedaf60c1789b27676ab193be5f2dbc7555259e4"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 40,
+      "color": "",
+      "rim": false,
+      "smart": true,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [],
+    "sha256": "6fb4bb252eb992edef46603f7ab9889155b9aca8007baf977ba5744c4d468f7e"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 40,
+      "color": "",
+      "rim": false,
+      "smart": true,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [
+      "原补充"
+    ],
+    "sha256": "2280d7fbc0def53aadfa6785aedaf60c1789b27676ab193be5f2dbc7555259e4"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 40,
+      "color": "#A8C8FF",
+      "rim": false,
+      "smart": true,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [],
+    "sha256": "6fb4bb252eb992edef46603f7ab9889155b9aca8007baf977ba5744c4d468f7e"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 40,
+      "color": "#A8C8FF",
+      "rim": false,
+      "smart": true,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [
+      "原补充"
+    ],
+    "sha256": "2280d7fbc0def53aadfa6785aedaf60c1789b27676ab193be5f2dbc7555259e4"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 50,
+      "color": "",
+      "rim": false,
+      "smart": true,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [],
+    "sha256": "6fb4bb252eb992edef46603f7ab9889155b9aca8007baf977ba5744c4d468f7e"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 50,
+      "color": "",
+      "rim": false,
+      "smart": true,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [
+      "原补充"
+    ],
+    "sha256": "2280d7fbc0def53aadfa6785aedaf60c1789b27676ab193be5f2dbc7555259e4"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 50,
+      "color": "#A8C8FF",
+      "rim": false,
+      "smart": true,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [],
+    "sha256": "6fb4bb252eb992edef46603f7ab9889155b9aca8007baf977ba5744c4d468f7e"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 50,
+      "color": "#A8C8FF",
+      "rim": false,
+      "smart": true,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [
+      "原补充"
+    ],
+    "sha256": "2280d7fbc0def53aadfa6785aedaf60c1789b27676ab193be5f2dbc7555259e4"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 75,
+      "color": "",
+      "rim": false,
+      "smart": true,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [],
+    "sha256": "6fb4bb252eb992edef46603f7ab9889155b9aca8007baf977ba5744c4d468f7e"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 75,
+      "color": "",
+      "rim": false,
+      "smart": true,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [
+      "原补充"
+    ],
+    "sha256": "2280d7fbc0def53aadfa6785aedaf60c1789b27676ab193be5f2dbc7555259e4"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 75,
+      "color": "#A8C8FF",
+      "rim": false,
+      "smart": true,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [],
+    "sha256": "6fb4bb252eb992edef46603f7ab9889155b9aca8007baf977ba5744c4d468f7e"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 75,
+      "color": "#A8C8FF",
+      "rim": false,
+      "smart": true,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [
+      "原补充"
+    ],
+    "sha256": "2280d7fbc0def53aadfa6785aedaf60c1789b27676ab193be5f2dbc7555259e4"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 95,
+      "color": "",
+      "rim": false,
+      "smart": true,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [],
+    "sha256": "6fb4bb252eb992edef46603f7ab9889155b9aca8007baf977ba5744c4d468f7e"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 95,
+      "color": "",
+      "rim": false,
+      "smart": true,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [
+      "原补充"
+    ],
+    "sha256": "2280d7fbc0def53aadfa6785aedaf60c1789b27676ab193be5f2dbc7555259e4"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 95,
+      "color": "#A8C8FF",
+      "rim": false,
+      "smart": true,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [],
+    "sha256": "6fb4bb252eb992edef46603f7ab9889155b9aca8007baf977ba5744c4d468f7e"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 95,
+      "color": "#A8C8FF",
+      "rim": false,
+      "smart": true,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [
+      "原补充"
+    ],
+    "sha256": "2280d7fbc0def53aadfa6785aedaf60c1789b27676ab193be5f2dbc7555259e4"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 0,
+      "color": "",
+      "rim": true,
+      "smart": true,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [],
+    "sha256": "fe6869fb20016dbce3d66e53036478e8a511a158716722e052ead3bc0c2e77b4"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 0,
+      "color": "",
+      "rim": true,
+      "smart": true,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [
+      "原补充"
+    ],
+    "sha256": "8a542737314ef84356abdede133ba715522b9efff8a827a9f6d98539490585d6"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 0,
+      "color": "#A8C8FF",
+      "rim": true,
+      "smart": true,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [],
+    "sha256": "fe6869fb20016dbce3d66e53036478e8a511a158716722e052ead3bc0c2e77b4"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 0,
+      "color": "#A8C8FF",
+      "rim": true,
+      "smart": true,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [
+      "原补充"
+    ],
+    "sha256": "8a542737314ef84356abdede133ba715522b9efff8a827a9f6d98539490585d6"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 20,
+      "color": "",
+      "rim": true,
+      "smart": true,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [],
+    "sha256": "fe6869fb20016dbce3d66e53036478e8a511a158716722e052ead3bc0c2e77b4"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 20,
+      "color": "",
+      "rim": true,
+      "smart": true,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [
+      "原补充"
+    ],
+    "sha256": "8a542737314ef84356abdede133ba715522b9efff8a827a9f6d98539490585d6"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 20,
+      "color": "#A8C8FF",
+      "rim": true,
+      "smart": true,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [],
+    "sha256": "fe6869fb20016dbce3d66e53036478e8a511a158716722e052ead3bc0c2e77b4"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 20,
+      "color": "#A8C8FF",
+      "rim": true,
+      "smart": true,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [
+      "原补充"
+    ],
+    "sha256": "8a542737314ef84356abdede133ba715522b9efff8a827a9f6d98539490585d6"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 40,
+      "color": "",
+      "rim": true,
+      "smart": true,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [],
+    "sha256": "fe6869fb20016dbce3d66e53036478e8a511a158716722e052ead3bc0c2e77b4"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 40,
+      "color": "",
+      "rim": true,
+      "smart": true,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [
+      "原补充"
+    ],
+    "sha256": "8a542737314ef84356abdede133ba715522b9efff8a827a9f6d98539490585d6"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 40,
+      "color": "#A8C8FF",
+      "rim": true,
+      "smart": true,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [],
+    "sha256": "fe6869fb20016dbce3d66e53036478e8a511a158716722e052ead3bc0c2e77b4"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 40,
+      "color": "#A8C8FF",
+      "rim": true,
+      "smart": true,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [
+      "原补充"
+    ],
+    "sha256": "8a542737314ef84356abdede133ba715522b9efff8a827a9f6d98539490585d6"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 50,
+      "color": "",
+      "rim": true,
+      "smart": true,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [],
+    "sha256": "fe6869fb20016dbce3d66e53036478e8a511a158716722e052ead3bc0c2e77b4"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 50,
+      "color": "",
+      "rim": true,
+      "smart": true,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [
+      "原补充"
+    ],
+    "sha256": "8a542737314ef84356abdede133ba715522b9efff8a827a9f6d98539490585d6"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 50,
+      "color": "#A8C8FF",
+      "rim": true,
+      "smart": true,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [],
+    "sha256": "fe6869fb20016dbce3d66e53036478e8a511a158716722e052ead3bc0c2e77b4"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 50,
+      "color": "#A8C8FF",
+      "rim": true,
+      "smart": true,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [
+      "原补充"
+    ],
+    "sha256": "8a542737314ef84356abdede133ba715522b9efff8a827a9f6d98539490585d6"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 75,
+      "color": "",
+      "rim": true,
+      "smart": true,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [],
+    "sha256": "fe6869fb20016dbce3d66e53036478e8a511a158716722e052ead3bc0c2e77b4"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 75,
+      "color": "",
+      "rim": true,
+      "smart": true,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [
+      "原补充"
+    ],
+    "sha256": "8a542737314ef84356abdede133ba715522b9efff8a827a9f6d98539490585d6"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 75,
+      "color": "#A8C8FF",
+      "rim": true,
+      "smart": true,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [],
+    "sha256": "fe6869fb20016dbce3d66e53036478e8a511a158716722e052ead3bc0c2e77b4"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 75,
+      "color": "#A8C8FF",
+      "rim": true,
+      "smart": true,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [
+      "原补充"
+    ],
+    "sha256": "8a542737314ef84356abdede133ba715522b9efff8a827a9f6d98539490585d6"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 95,
+      "color": "",
+      "rim": true,
+      "smart": true,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [],
+    "sha256": "fe6869fb20016dbce3d66e53036478e8a511a158716722e052ead3bc0c2e77b4"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 95,
+      "color": "",
+      "rim": true,
+      "smart": true,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [
+      "原补充"
+    ],
+    "sha256": "8a542737314ef84356abdede133ba715522b9efff8a827a9f6d98539490585d6"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 95,
+      "color": "#A8C8FF",
+      "rim": true,
+      "smart": true,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [],
+    "sha256": "fe6869fb20016dbce3d66e53036478e8a511a158716722e052ead3bc0c2e77b4"
+  },
+  {
+    "kind": "relight",
+    "data": {
+      "status": "idle",
+      "azimuth": 150,
+      "elevation": 30,
+      "brightness": 95,
+      "color": "#A8C8FF",
+      "rim": true,
+      "smart": true,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [
+      "原补充"
+    ],
+    "sha256": "8a542737314ef84356abdede133ba715522b9efff8a827a9f6d98539490585d6"
+  },
+  {
+    "kind": "angle",
+    "data": {
+      "status": "idle",
+      "preset": "custom",
+      "yaw": 150,
+      "pitch": 30,
+      "shot": 2,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [],
+    "sha256": "f0689a60f3bb3ca4b8d683ed972b52cbd184d8cc6e190e2d4e218d31c3c1547f"
+  },
+  {
+    "kind": "angle",
+    "data": {
+      "status": "idle",
+      "preset": "custom",
+      "yaw": 150,
+      "pitch": 30,
+      "shot": 2,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [
+      "原补充"
+    ],
+    "sha256": "ca324b6484fd2df20b92bb2a07cabe46784624e3530e1ec0a72031035472a1af"
+  },
+  {
+    "kind": "angle",
+    "data": {
+      "status": "idle",
+      "preset": "fisheye",
+      "yaw": 150,
+      "pitch": 30,
+      "shot": 2,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [],
+    "sha256": "570af861bbe0d52568e515e78cc462cc4670ffad7da35442cbb459ecb9a2cbd8"
+  },
+  {
+    "kind": "angle",
+    "data": {
+      "status": "idle",
+      "preset": "fisheye",
+      "yaw": 150,
+      "pitch": 30,
+      "shot": 2,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [
+      "原补充"
+    ],
+    "sha256": "d3d01ddb525733a96780f317679f7b48fb5f024243af1b75dd9405b19825b49b"
+  },
+  {
+    "kind": "angle",
+    "data": {
+      "status": "idle",
+      "preset": "dutch",
+      "yaw": 150,
+      "pitch": 30,
+      "shot": 2,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [],
+    "sha256": "5473a87ba20dcf186687eea6dc81091ccd1e27b617035c12b4528b5e7e79c594"
+  },
+  {
+    "kind": "angle",
+    "data": {
+      "status": "idle",
+      "preset": "dutch",
+      "yaw": 150,
+      "pitch": 30,
+      "shot": 2,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [
+      "原补充"
+    ],
+    "sha256": "ec56f51db3a9289bc588935a121463ef8374cf21fdda425a1a032c3ad0384bb9"
+  },
+  {
+    "kind": "angle",
+    "data": {
+      "status": "idle",
+      "preset": "topdown",
+      "yaw": 150,
+      "pitch": 30,
+      "shot": 2,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [],
+    "sha256": "871d15dbeb60d95e25d4101438b8b28cabc6897cf79d37b34a04de162d74562c"
+  },
+  {
+    "kind": "angle",
+    "data": {
+      "status": "idle",
+      "preset": "topdown",
+      "yaw": 150,
+      "pitch": 30,
+      "shot": 2,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [
+      "原补充"
+    ],
+    "sha256": "229d130bd0d429a780556847806ef4aca1d1bf7b187ee11d8712c8656c89e253"
+  },
+  {
+    "kind": "angle",
+    "data": {
+      "status": "idle",
+      "preset": "lowangle",
+      "yaw": 150,
+      "pitch": 30,
+      "shot": 2,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [],
+    "sha256": "bcd46ec2e80c0769de8fc488a18be7177254fe0d8a2ff0ee0c5b7801586a91e5"
+  },
+  {
+    "kind": "angle",
+    "data": {
+      "status": "idle",
+      "preset": "lowangle",
+      "yaw": 150,
+      "pitch": 30,
+      "shot": 2,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [
+      "原补充"
+    ],
+    "sha256": "6ec23df78159edce612921ab1300663a386b912f869ff8199c0a8fbf26517a78"
+  },
+  {
+    "kind": "angle",
+    "data": {
+      "status": "idle",
+      "preset": "aerial",
+      "yaw": 150,
+      "pitch": 30,
+      "shot": 2,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [],
+    "sha256": "4fdcdaa8a5d850089cb49939ef4ae8808d2d0bc09daa7ad04ecaf7636aa5a210"
+  },
+  {
+    "kind": "angle",
+    "data": {
+      "status": "idle",
+      "preset": "aerial",
+      "yaw": 150,
+      "pitch": 30,
+      "shot": 2,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [
+      "原补充"
+    ],
+    "sha256": "1877165de5319c35f4d7d6f662aded873c04838ac97144613c41f3d656d73059"
+  },
+  {
+    "kind": "angle",
+    "data": {
+      "status": "idle",
+      "preset": "back",
+      "yaw": 150,
+      "pitch": 30,
+      "shot": 2,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [],
+    "sha256": "8cd1203dc3d320e0ec355cca7df1e8bef627385736ceb9766242b757be3da488"
+  },
+  {
+    "kind": "angle",
+    "data": {
+      "status": "idle",
+      "preset": "back",
+      "yaw": 150,
+      "pitch": 30,
+      "shot": 2,
+      "results": [],
+      "picked": 0
+    },
+    "extra": [
+      "原补充"
+    ],
+    "sha256": "1fd609b13184babfc5ec16553df850018c36e4ac08ae7f931ec2d252d342244d"
+  }
+]

@@ -1,5 +1,9 @@
+import { VectorSmartControls } from './VectorSmartControls';
+import { VectorSmartResult } from './VectorSmartResult';
+import { normalizeSmartVectorConfig } from '../../core/vectorRebuild/smartConfig';
+import { exportSmartVector, type SmartVectorExportFormat } from '../../core/vectorRebuild/smartExport';
 /**
- * 图片矢量重建面板（VEC-04）：图片节点「编辑 → 更多工具 → 矢量重建」进入，不创建计算节点。
+ * 图片矢量重建面板（VEC-04）：图片节点「编辑 → 矢量重建」进入，不创建计算节点。
  *
  * 核心合同（core/vectorRebuild，根端/Kimi 树维护，UI 只消费不发明）：
  * - 草稿修改串行 + CAS：saveVectorRebuild 返回保存成功后的新版本（失配 throw），
@@ -10,9 +14,7 @@
  *   成功后重新 openVectorRebuild 读取实际草稿（防关闭/换节点迟到回写）。
  * - 对象合同扩展（fillRule/transform/stroke/strokeWidth/opacity，usvg 规范化）：命中层逐属性
  *   受控渲染，孔洞按 fillRule 命中、描边对象按描边几何命中，无效对象不可选并给原因。
- * - 受约束引擎（inkvec-constrained）支持保护区域、锁定色板与局部重算（runVectorRebuildLocal：
- *   仅受约束候选 document + face-N 选择可用）；其它引擎的约束请求由核心 constraintRefusal
- *   拒绝，UI 直接复用核心判定前置禁用，不再维护镜像。
+ * - 两种活动模式为结构化重绘和智能矢量；旧引擎只保留候选读取、导出与应用。
  * - source 永远是原图；host 为当前节点承载图守卫；apply 为单次撤销事务，重开复用原图。
  * 执行完成不等于质量合格：FAIL 禁止应用；NEEDS_REVIEW 明确「待复核 / 待调整稿」。
  * 候选 SVG 只经 <img> 安全预览与原样导出，绝不把未知 SVG DOM 挂进应用页面。
@@ -44,17 +46,22 @@ import { InfoTip } from "../../ui/InfoTip";
 import { ErrorNotice } from "../../ui/ErrorNotice";
 import { NumberInput } from "../../ui/NumberInput";
 import { ModelPicker } from "../../ui/ModelPicker";
-import { PopSelect } from "../../ui/PopSelect";
-import { IcUndo, IcRedo, IcCheck, IcClose, IcCursor, IcDownload, IcHand, IcMove, IcTrash, IcVector, IcWarn } from "../../ui/icons";
-import { VectorTextControls } from "./VectorTextControls";
+import { PopSelect, PopLayer } from "../../ui/PopSelect";
+import { IcUndo, IcRedo, IcCheck, IcClose, IcCursor, IcDirectSelect, IcDownload, IcChevronD, IcHand, IcMove, IcVector } from "../../ui/icons";
 import { sameReferenceRedrawInputs, VectorReferenceRedrawControls } from "./VectorReferenceRedrawControls";
-import { candidateSupportsMove, STAGE_MAX_ZOOM, STAGE_MIN_ZOOM, wheelZoom, zoomAtPoint } from "./vectorStageView";
-import { VectorStructuredParts, VectorStructuredStage, VectorStructureCorrections, VectorCorrectionStage } from './VectorStructuredControls';
-import { commitPartMove, travelPartMove, renameStructuredPart, reorderStructuredPart, partBounds, structuredSvg, structuredMarkdown, type StructuredCandidate, type MoveHistory } from '../../core/vectorRebuild/structuredCandidate';
+import { candidateSupportsMove, candidateSupportsDirect, STAGE_MAX_ZOOM, STAGE_MIN_ZOOM, wheelZoom, zoomAtPoint } from "./vectorStageView";
+import { VectorStructuredParts, VectorStructuredStage, VectorStructureCorrections, VectorCorrectionStage, VectorStructuredDevice } from './VectorStructuredControls';
+import { commitPartRefit, commitPartMove, travelPartMove, renameStructuredPart, reorderStructuredPart, partBounds, structuredSvg, structuredMarkdown, type StructuredCandidate, type MoveHistory } from '../../core/vectorRebuild/structuredCandidate';
 import type { CorrectionGesture } from "../../core/vectorRebuild/structuredEditing";
 import type { StructureCorrection } from "../../core/vectorRebuild/structured/types";
+import { VectorDirectSelection } from './VectorDirectSelection';
+import { VectorStructuredAdjustment, type AdjustmentActivity } from './VectorStructuredAdjustment';
+import { startRefitParts } from '../../core/vectorRebuild/structured/client';
+import { createOffscreenRasterBackend } from '../../core/vectorRebuild/structured/backend';
 import { structuredPng } from '../../core/vectorRebuild/structuredRender';
 import "./vectorRebuild.css";
+import { useBackgroundSession } from "../../core/backgroundSession";
+import { beginTask, endTask, updateTask, taskSignal, isAbortError } from "../../core/runControl";
 
 /** 组件按需加载核心，失败允许重试。 */
 type VectorRebuildCore = typeof import("../../core/vectorRebuild");
@@ -70,19 +77,20 @@ const loadVectorRebuildCore = (): Promise<VectorRebuildCore> => {
 type UiRebuildObject = VectorRebuildObject;
 const ENGINE_OPTIONS: Array<{ value: VectorRebuildEngine; label: string; desc: string }> = [
   { value: "structured-redraw", label: "结构化重绘", desc: "按部件分层、逐线描绘，适合卡通人物与插画" },
-  { value: "inkvec-constrained", label: "快速转矢量", desc: "共边拟合、保护区域、局部重算；原图结构仍需复核" },
-  { value: "inkvec-quality", label: "高保真描摹", desc: "调用本地Inkvec质量档生成对照；不支持保护、锁色、文字恢复和局部重算" },
-  { value: "vtracer-baseline", label: "基础描摹", desc: "沿用现有VTracer固定预设；不支持保护、锁色、文字恢复和局部重算" },
+  { value: "smart-vector", label: "智能矢量", desc: "VTracer 可调预设、颜色、分层、路径精度、几何图元与多候选评分；不支持保护、锁色、文字恢复和局部重算" },
 ];
-const MODE_DESCRIPTIONS = ["按部件分层、逐线描绘，适合卡通人物与插画", "适合平面 Logo、插画、贴纸", "保留更多细节与渐变层次", "使用固定预设生成对照候选"];
-const engineLabel = (v: VectorRebuildCandidate["engine"]) => v === "reference-calibrated" ? "参考校准重绘（候选）" : ENGINE_OPTIONS.find((o) => o.value === v)?.label ?? v;
+const MODE_DESCRIPTIONS = ["按部件分层、逐线描绘，适合卡通人物与插画", "VTracer 可调 · 沿用旧智能矢量能力"];
+const engineLabel = (v: VectorRebuildCandidate["engine"]) => v === "inkvec-constrained" || v === "inkvec-quality" ? "旧引擎候选（已下线）" : v === "vtracer-baseline" ? "智能矢量（旧固定预设）" : v === "reference-calibrated" ? "参考校准重绘（候选）" : ENGINE_OPTIONS.find((o) => o.value === v)?.label ?? v;
 
 /** 仅将报错改写为界面短句，原始内容始终保留在详情中。 */
 export function vectorRebuildErrorSummary(raw: string) {
   if (raw.includes("未找到随程序提供的矢量引擎")) return "矢量引擎缺失：请从完整程序目录启动（不要单独复制 EXE）";
-  if (/接点测量回退超过|细化候选未通过|孔洞包含检查超过预算|候选出现自交、非关联边交叉或重叠/.test(raw)) return "图形太复杂，交汇处无法精确测量。可改用“高保真描摹”，或开启“平面Logo”后重试。";
+  if (raw.includes("高保真降级失败")) return "快速拟合与高保真降级均失败；请查看详情中的两次错误后重试。";
+  if (/平面Logo模式当前需要不透明原图/.test(raw)) return "平面 Logo 透明图预检失败；重新整图重建将按保色模式运行（同一引擎），原始错误见详情。";
+  if (/接点测量回退超过|细化候选未通过|孔洞包含检查超过预算|候选出现自交、非关联边交叉或重叠|原尺度分区过于复杂/.test(raw)) return "快速拟合门禁未通过；带保护区、锁色或局部重算时不会换引擎。旧引擎已下线，请使用结构化重绘建立新候选。";
   if (/取消|AbortError|aborted|cancelled|canceled/i.test(raw)) return "已取消本次操作，草稿已保留";
   if (/超时|timeout|timed out/i.test(raw)) return "操作超时，请稍后重试";
+  if (raw.startsWith("快速转矢量失败（")) return raw.slice(0, raw.indexOf("）：") + 1) + "：请查看详情并按该环节重试";
   return raw.split(/[。！？\r\n]/)[0] || "操作失败，请查看详情";
 }
 const EXEC_LABELS: Record<VectorRebuildDraft["execution"], string> = {
@@ -95,13 +103,12 @@ const EXEC_LABELS: Record<VectorRebuildDraft["execution"], string> = {
 };
 /** 质量状态只按核心报告展示；执行完成不抬升质量，未检查不冒充合格 */
 const QUALITY_LABELS = { unchecked: "未检查", PASS: "达标", NEEDS_REVIEW: "待复核", FAIL: "不达标" } as const;
-const HIT_CONTRACT_NOTE = "按实际填充、孔洞和描边选择路径；局部重算会同时更新共享边两侧的关联区域，保留其它路径与颜色。";
+const HIT_CONTRACT_NOTE = "按实际填充、孔洞和描边查看路径选择。旧引擎已下线，共边编辑与局部重算不可用。";
 /** 局部重算（runVectorRebuildLocal）：只重拟合选中路径关联的共享边；需受约束候选 document 且选中 face 路径 */
-const LOCAL_RERUN_NOTE = "局部重算只重拟合选中路径关联的共享边，保留其它路径与全部填充色；需要受约束候选（共享边界文档）并选中 face 路径。";
-const HEX_RE = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
+const LOCAL_RERUN_NOTE = "旧引擎已下线，局部重算与共边编辑不可用。历史 SVG、预览与选择仍保留，可导出、替换原图或输出为新节点。";
 type ViewMode = "source" | "reference" | "independent-reference" | "vector" | "overlay";
 type Background = "checker" | "white" | "black";
-type StageTool = "object" | "hand" | "move" | "protect";
+type StageTool = "direct" | "object" | "hand" | "move" | "protect";
 
 type StructureForm = { subject: string; parts: { name: string; bbox: string[]; preserve: string }[]; uncertain: string };
 const structureForm = (review: VectorStructureReview | undefined, source: VectorRebuildDraft["source"]): StructureForm => ({
@@ -215,12 +222,13 @@ export function VectorRebuildEditor({
   onClose?: () => void;
   partMasks?: import("../../core/vectorRebuild/structured/types").PartMask[];
 }) {
+  const {useState, useRef} = useBackgroundSession(`vector:${nodeId}`);
   if (fixture && !import.meta.env.DEV) throw Error("矢量重建 QA 布局装载仅限开发环境");
   const layoutOnly = !!fixture;
   /** 真实模式才按核心能力收敛输入；QA 装载保留交互供行为测试 */
   const closePanel = () => (onClose ? onClose() : useUi.getState().setVectorRebuildNodeId(null));
   const [draft, setDraft] = useState<VectorRebuildDraft | null>(fixture?.draft ?? null);
-  const gateConstraints = !fixture && draft?.config.engine !== "inkvec-constrained";
+  const gateConstraints = true;
   const [error, setError] = useState(fixture?.error ?? "");
   const [progress, setProgress] = useState("");
   const [activeStep, setActiveStep] = useState(1);
@@ -237,6 +245,17 @@ export function VectorRebuildEditor({
   const [showAnchors, setShowAnchors] = useState(false);
   const [correctionTool,setCorrectionTool]=useState<CorrectionGesture["kind"]|null>(null);
   const [correctionGesture,setCorrectionGesture]=useState<CorrectionGesture|null>(null);
+  const [manualPreview,setManualPreview]=useState<StructuredCandidate|null>(null);
+  const [manualBusy,setManualBusy]=useState(false);
+  const [showHiddenCompletion,setShowHiddenCompletion]=useState(false);
+
+  const [refitBusy,setRefitBusy]=useState(false);
+  const [adjustmentActivity,setAdjustmentActivity]=useState<AdjustmentActivity|null>(null);
+  const [adjustmentElapsed,setAdjustmentElapsed]=useState('00:00');
+  const [exportOpen,setExportOpen]=useState(false),exportAnchor=useRef<HTMLDivElement>(null);
+  const [smartApps,setSmartApps]=useState({illustrator:false,coreldraw:false});
+  useEffect(()=>{if(!adjustmentActivity?.busy)return;const tick=()=>{const seconds=Math.floor((Date.now()-adjustmentActivity.startedAt)/1000);setAdjustmentElapsed(`${String(Math.floor(seconds/60)).padStart(2,'0')}:${String(seconds%60).padStart(2,'0')}`);};tick();const timer=setInterval(tick,1000);return()=>clearInterval(timer);},[adjustmentActivity?.busy,adjustmentActivity?.startedAt]);
+  const [refitRevision,setRefitRevision]=useState(0);
   const [moveBusy, setMoveBusy] = useState(false);
   const moveHistory = useRef<MoveHistory>({past:[],future:[]});
   const [view, setView] = useState<ViewMode>("overlay");
@@ -254,8 +273,6 @@ export function VectorRebuildEditor({
   const [retryTick, setRetryTick] = useState(0);
   const [drawRect, setDrawRect] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   /** 锁定色板独立文本草稿：null = 与草稿值同步；失焦校验，非法保留输入不提交 */
-  const [paletteDraft, setPaletteDraft] = useState<string | null>(null);
-  const [paletteError, setPaletteError] = useState("");
   /** 质量问题定位框（源像素，已裁限）：只读显示，不改草稿参数 */
   const [locateBox, setLocateBox] = useState<VectorRebuildIssue["bounds"] | null>(null);
   const [fit, setFit] = useState<{ w: number; h: number } | null>(null);
@@ -299,18 +316,21 @@ export function VectorRebuildEditor({
       setError(fixtureRef.current.error ?? "");
       return;
     }
+    const reconnecting = !!authRef.current && (working.current || refitBusy || moveBusy);
     let live = true;
     const controller = new AbortController();
-    setDraft(null);
-    authRef.current = null;
-    setError("");
-    setProgress("");
+    if (!reconnecting) {
+      setDraft(null);
+      authRef.current = null;
+      setError("");
+      setProgress("");
+    }
     loadVectorRebuildCore()
       .then((core) => core.openVectorRebuild(nodeId, controller.signal))
       .then((value) => {
         if (live) {
-          authRef.current = value;
-          setDraft(value);
+          // 在途操作保留输入快照；终态由下方带身份、版本守卫的订阅统一接回。
+          if (!reconnecting) { authRef.current = value; draftRef.current = value; setDraft(value); }
         }
       })
       .catch((e) => {
@@ -322,34 +342,18 @@ export function VectorRebuildEditor({
     };
   }, [nodeId, retryTick]);
 
-  /* 卸载 / 换节点 / 关闭：中断在途重建并取消核心任务；关闭即取消（草稿保留），不留孤儿任务 */
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-      runAbort.current?.abort();
-      const cur = draftRef.current;
-      if (cur?.execution === "running" && !fixtureRef.current) {
-        void loadVectorRebuildCore()
-          .then((core) => core.cancelVectorRebuild(cur))
-          .catch(() => {
-            /* 关闭时取消失败不再打扰：草稿会保留中断状态供下次打开 */
-          });
-      }
-    };
-  }, [nodeId]);
-
-  /* 关闭后立即重开：旧任务仍在取消中时 open 返回 running，本组件只初始化一次会永久 busy。
+  // 关闭仅卸载视图；运行会话、取消通道与 Worker 由模块持有。
+  /* 关闭后立即重开：旧任务仍在运行时 open 返回 running，仅初始化一次会永久 busy。
      仅当草稿处于 running 时惰性订阅 board 权威草稿（常见非运行路径不引入 boardStore 模块请求）：
      同一 board/node/draft 身份且 operationRevision 更新的非 running 终态（旧任务迟到持久化的
      done/failed/canceled/interrupted）同步进面板，退出 busy 并显示原因；订阅建立时先立即核对一次，
-     不错过订阅前已落库的终态。守卫：无本组件在途任务、无未落库补丁，不覆盖 pendingPatch/异步保存，不串板/换草稿。 */
+     不错过订阅前已落库的终态。守卫：无未落库补丁，不覆盖 pendingPatch/异步保存，不串板/换草稿。 */
   useEffect(() => {
     if (fixtureRef.current || draft?.execution !== "running") return;
     let alive = true;
     let unsubscribe: (() => void) | undefined;
     const syncTerminal = (boardState: (typeof import("../../core/stores/boardStore"))["useBoard"]) => {
-      if (!mounted.current || runAbort.current || pendingPatch.current || savePromise.current) return;
+      if (!mounted.current || pendingPatch.current || savePromise.current) return;
       const local = draftRef.current;
       if (!local || local.execution !== "running") return;
       const s = boardState.getState();
@@ -358,6 +362,11 @@ export function VectorRebuildEditor({
       const persisted = asVectorRebuildDraft(node ? (node.data as Record<string, unknown>).vectorRebuild : undefined);
       if (!persisted || persisted.id !== local.id || persisted.boardId !== local.boardId || persisted.nodeId !== local.nodeId) return;
       if (persisted.operationRevision <= local.operationRevision || persisted.execution === "running") return;
+      // 草稿终态高于组件外缓存；中止过期等待并释放登记，旧回调不得覆盖新任务。
+      runAbort.current?.abort();
+      runAbort.current = null;
+      working.current = false;
+      endTask(`vector-editor:${nodeId}`,taskSignal(`vector-editor:${nodeId}`),{error:persisted.execution==='failed'?persisted.error||'矢量重建失败':undefined,cancelled:persisted.execution==='canceled'||persisted.execution==='interrupted'});
       authRef.current = persisted;
       draftRef.current = persisted;
       setDraft(persisted);
@@ -408,12 +417,13 @@ export function VectorRebuildEditor({
     return () => ro.disconnect();
   }, [draft?.source?.width, draft?.source?.height, !!draft]);
 
-  /* Esc 关闭（运行中同样关闭并取消）+ Tab 焦点圈（弹层浮窗打开时不抢 Esc） */
+  /* Esc 关闭（运行中收起，后台继续）+ Tab 焦点圈（弹层浮窗打开时不抢 Esc） */
   useEffect(() => {
     const el = dialog.current;
     if (!el) return;
     const key = (e: KeyboardEvent) => {
       if (e.defaultPrevented || document.querySelector(".pop-layer")) return;
+      if (e.key === "Escape" && document.querySelector('[role="alertdialog"]')) return;
       if (e.key === "Escape" && e.target instanceof HTMLElement && e.target.matches('[aria-label="部件名称"]')) return;
       if (e.key === "Escape") {
         e.preventDefault();
@@ -439,12 +449,20 @@ export function VectorRebuildEditor({
   const src = draft?.source;
   const running = draft?.execution === "running";
   /** 运行中冻结一切影响本次重建输入的动作：旧结果不得覆盖运行期间的新修改 */
-  const frozen = running || moveBusy;
+  const frozen = running || moveBusy || refitBusy || manualBusy || !!manualPreview;
+  const frozenReason=refitBusy?"部件调节计算中":manualBusy?"手动编辑保存中":manualPreview?"手动编辑预览尚未应用：请先完成或取消编辑":moveBusy?"部件调整保存中":running?"重建进行中":"";
   const candidate = useMemo(
     () => draft?.candidates.find((c: VectorRebuildCandidate) => c.id === draft.selectedCandidateId) ?? null,
     [draft?.candidates, draft?.selectedCandidateId],
   );
-  useEffect(() => { setSelectedPart(null); setHiddenParts(new Set()); moveHistory.current={past:[],future:[]}; setCorrectionTool(null);setCorrectionGesture(null); }, [candidate?.id]);
+  const structuredShown=manualPreview??candidate?.structured;
+  useEffect(()=>{let alive=true;setSmartApps({illustrator:false,coreldraw:false});if(candidate?.engine==='smart-vector'&&isTauri)void import('@tauri-apps/api/core').then(({invoke})=>invoke<{illustrator:boolean;coreldraw:boolean}>('vector_export_apps')).then(v=>{if(alive)setSmartApps({illustrator:v?.illustrator===true,coreldraw:v?.coreldraw===true});}).catch(()=>{});return()=>{alive=false;};},[candidate?.engine]);
+  useEffect(()=>{if(frozen)setExportOpen(false);},[frozen]);
+  const lastRefitCandidate=useRef(candidate);
+  useEffect(()=>{if(lastRefitCandidate.current!==candidate){lastRefitCandidate.current=candidate;setRefitRevision(n=>n+1);}},[candidate]);
+
+  const lastPartCandidate=useRef(candidate?.id);
+  useEffect(() => { if(lastPartCandidate.current===candidate?.id)return;lastPartCandidate.current=candidate?.id;setSelectedPart(null); setHiddenParts(new Set()); moveHistory.current={past:[],future:[]}; setCorrectionTool(null);setCorrectionGesture(null); }, [candidate?.id]);
   const isReferenceView = view === "reference" || view === "independent-reference";
   const referenceSelection = draft ? selectVectorReviewReference(draft, view === "independent-reference") : undefined;
   const visibleReference = referenceSelection?.reference;
@@ -513,7 +531,6 @@ export function VectorRebuildEditor({
   const quality = candidate?.quality;
   const editableTextCount = candidate?.textRecovery?.enabled ? candidate.textRecovery.items.filter(i=>i.text.mode==="editable").length : 0;
   const failBlock = quality?.status === "FAIL";
-  const paletteCommitted = draft?.config.lockedPalette ?? [];
   const executionPlan = useMemo(() => draft ? getVectorRebuildExecutionPlan(draft) : null, [draft]);
   const refusal = draft && executionPlan ? constraintRefusal({ ...draft, config: executionPlan.config, protectedRegions: executionPlan.protectedRegions, textRecovery: executionPlan.textRecovery }) : null;
 
@@ -573,17 +590,22 @@ export function VectorRebuildEditor({
       });
   };
   /** 动作统一闸：防重入 + 错误收口（QA 装载不执行引擎类核心动作） */
-  const action = async (fn: () => Promise<void>) => {
+  const action = async (fn: (signal:AbortSignal) => Promise<void>) => {
     if (layoutOnly) return;
     if (working.current) return;
     working.current = true;
+    const id=`vector-editor:${nodeId}`, signal=beginTask(id,"矢量操作",{nodeId,boardId:authRef.current?.boardId,editor:"vector"});
+    const cancel=()=>{runAbort.current?.abort();}; signal.addEventListener("abort",cancel);
     setError("");
+    let failure:string|undefined;
     try {
-      await fn();
+      await fn(signal);
     } catch (e) {
-      if (mounted.current) setError(errMsg(e));
+      failure=errMsg(e);
+      if (mounted.current && taskSignal(id) === signal) setError(errMsg(e));
     } finally {
-      working.current = false;
+      if (taskSignal(id) === signal) working.current = false;
+      signal.removeEventListener("abort",cancel);endTask(id,signal,{error:failure,cancelled:!!failure&&isAbortError(failure)});
     }
   };
 
@@ -609,17 +631,18 @@ export function VectorRebuildEditor({
         draftRef.current = { ...cur, execution: "running" };
         setProgress(structureModel ? "正在核验本机视觉模型…" : reference ? "正在准备独立高清参考…" : ocr ? "正在识别原图文字…" : local ? "局部重算共享边界…" : "正在重建…");
         const execute = reference ? core.prepareVectorReference : ocr ? core.analyzeVectorText : local ? core.runVectorRebuildLocal : core.runVectorRebuild;
-        const report = (msg: string) => { if (mounted.current) setProgress(msg); };
+        const report = (msg: string) => { if (runAbort.current !== controller || controller.signal.aborted) return; updateTask(`vector-editor:${nodeId}`,{progress:msg}); if (mounted.current) setProgress(msg); };
         const next = redraw !== undefined ? await (await import("../../core/vectorRebuild/runner")).runVectorReferenceRedraw(cur, projectiveRequest??redraw, report, controller.signal) : structureModel ? await core.analyzeVectorStructure(cur, structureModel, report, controller.signal) : execute === core.runVectorRebuild ? await core.runVectorRebuild(cur, report, controller.signal, partMasks) : await execute(cur, report, controller.signal);
+        controller.signal.throwIfAborted();
         if (!mounted.current) return;
         authRef.current = next; draftRef.current = next; setDraft(next);
         if (next.execution === "failed") setError(next.error || "矢量重建失败，请查看任务状态");
         if (reference && next.execution === "done") setView("independent-reference");
         if (structureModel && next.execution === "done") { setView("source"); setLocateBox(null); }
         if (!reference && !ocr && !structureModel && next.execution === "done") setView("vector");
-        setProgress(next.execution === "done" ? (structureModel ? "已保存本机部分结构观察，请人工校对；身份未证实，几何未批准" : reference ? "独立高清参考已准备，内容与结构待复核；可在质量描摹勾选后拟合" : ocr ? "文字识别已完成，请校对正文、字形蒙版与字体" : "已产出候选，请对比原图与质量问题") : `任务结束：${EXEC_LABELS[next.execution]}`);
+        setProgress(next.execution === "done" ? (structureModel ? "已保存本机部分结构观察，请人工校对；身份未证实，几何未批准" : reference ? "独立高清参考已准备，可在专业模式中校准重绘" : ocr ? "文字识别已完成，请校对正文、字形蒙版与字体" : "已产出候选，请对比原图与质量问题") : `任务结束：${EXEC_LABELS[next.execution]}`);
       } catch (e) {
-        if (mounted.current) { setError(controller.signal.aborted ? "已取消" : errMsg(e)); reloadAuthoritative(); }
+        if (mounted.current && runAbort.current === controller) { setError(controller.signal.aborted ? "已取消" : errMsg(e)); reloadAuthoritative(); }
       } finally { if (runAbort.current === controller) runAbort.current = null; }
     });
 
@@ -631,7 +654,7 @@ export function VectorRebuildEditor({
     setProgress("正在取消…");
   };
 
-  const apply = () => void action(async () => {
+  const apply = (target: "replace" | "new-node" = "replace") => void action(async () => {
     const controller = new AbortController();
     runAbort.current = controller;
     try {
@@ -640,49 +663,69 @@ export function VectorRebuildEditor({
       controller.signal.throwIfAborted();
       const cur = authRef.current;
       if (!mounted.current || !cur) return;
-      await core.applyVectorRebuild(cur, controller.signal);
+      await core.applyVectorRebuild(cur, controller.signal, target);
+      controller.signal.throwIfAborted();
       if (!mounted.current) return;
       const fresh = await core.openVectorRebuild(nodeId, controller.signal);
       if (!mounted.current) return;
       authRef.current = fresh; draftRef.current = fresh; setDraft(fresh);
-      setProgress("已应用为待复核稿，可撤销恢复原图");
+      setProgress(target === "new-node" ? "已输出为新节点，原图保留；新节点保留 PNG 与可导出的 SVG" : "已替换当前图片，可撤销恢复原图");
     } finally { if (runAbort.current === controller) runAbort.current = null; }
   });
-  const undoApply = () => void action(async () => {
+  const undoApply = () => void action(async (signal) => {
     const core = await getCore();
     await drainSaves();
+    signal.throwIfAborted();
     if (!mounted.current) return;
     // boardStore 只在撤销动作时加载：避免把导演台/技能库的模块图拖进面板静态依赖
     const expectedBoard = authRef.current?.boardId;
     const { useBoard } = await import("../../core/stores/boardStore");
+    signal.throwIfAborted();
     if (!mounted.current || !expectedBoard || authRef.current?.boardId !== expectedBoard) return;
     const board = useBoard.getState();
     if (board.activeId !== expectedBoard) throw Error("画布已切换，未执行撤销");
     if (!board.canUndo) { setProgress("当前画布没有可撤销的操作"); return; }
     board.undo();
-    const fresh = await core.openVectorRebuild(nodeId);
+    const fresh = await core.openVectorRebuild(nodeId, signal);
+    signal.throwIfAborted();
     if (!mounted.current) return;
     authRef.current = fresh; draftRef.current = fresh; setDraft(fresh);
     setProgress("已撤销上一步画布操作");
   });
 
-  const persistStructured = async (value: StructuredCandidate) => {
+  const persistStructured = async (value: StructuredCandidate, outerSignal?:AbortSignal, onCommit?:()=>void) => {
     const current=draftRef.current, base=current?.candidates.find(c=>c.id===current.selectedCandidateId);
-    if(!current || !base?.structured || frozen)return;
+    if(!current || !base?.structured || running || moveBusy)return;
     setMoveBusy(true); working.current=true;
+    const taskId=`vector-save:${nodeId}`,owned=beginTask(taskId,"矢量保存",{nodeId,boardId:current.boardId,editor:"vector"}),controller=new AbortController(),stop=()=>controller.abort(),signal=controller.signal;
+    owned.addEventListener("abort",stop);outerSignal?.addEventListener("abort",stop);if(owned.aborted||outerSignal?.aborted)stop();
     try {
       await drainSaves();
+      signal?.throwIfAborted();
       const bytes=await structuredPng(value,base.width,base.height), previewHash=await sha256Hex(bytes);
       const files=await import('../../core/services/assetFiles');
       const stored=await files.storeAssetFile(bytes,'png','image');
+      if(signal?.aborted){await files.deleteAssetFile(stored.path,stored.thumb);signal.throwIfAborted();}
       const live=draftRef.current;
       if(!mounted.current || live?.id!==current.id || live.source.hash!==current.source.hash || live.selectedCandidateId!==base.id || live.candidates.find(c=>c.id===base.id)!==base){await files.deleteAssetFile(stored.path,stored.thumb);throw Error('候选已变化，移动结果未保存');}
       const next={...base,structured:value,svg:structuredSvg(value,base.width,base.height),preview:files.assetUrl(stored.path),previewHash};
       try { if(!normalizeVectorCandidate(next,live.source))throw Error('移动后的结构化候选无效'); }
       catch(error) { await files.deleteAssetFile(stored.path,stored.thumb); throw error; }
+      signal?.throwIfAborted();onCommit?.();
       patch({candidates:live.candidates.map(c=>c.id===base.id?next:c)}); await drainSaves();
       setProgress('部件调整已保存，可撤销或重做');
-    } catch(e) { setError(errMsg(e)); throw e; } finally { working.current=false; if(mounted.current)setMoveBusy(false); }
+    } catch(e) { setError(errMsg(e));endTask(taskId,owned,{error:errMsg(e),cancelled:signal.aborted});throw e; } finally { owned.removeEventListener("abort",stop);outerSignal?.removeEventListener("abort",stop);endTask(taskId,owned,{cancelled:signal.aborted});working.current=false; if(mounted.current)setMoveBusy(false); }
+  };
+  const commitManual=async(value:StructuredCandidate,partId:string)=>{
+    if(!candidate?.structured||running||moveBusy||manualBusy||refitBusy)return;
+    const base=candidate,source=draft!.source,before={past:[...moveHistory.current.past],future:[...moveHistory.current.future]};
+    setManualBusy(true);setManualPreview(value);
+    const taskId=`vector-manual:${nodeId}`,signal=beginTask(taskId,"矢量手动编辑",{nodeId,boardId:draft!.boardId,editor:"vector"});
+    try{
+      const measured=await startRefitParts(base.id,value,{}, {signal,onProgress:p=>updateTask(taskId,{progress:p.stage,percent:p.total?Math.round(p.completed/p.total*100):undefined},signal),qualityParts:[partId],recover:async()=>{const {fetchBytes}=await import('../../core/services/assetFiles');const {bytes}=await fetchBytes(source.src);if(await sha256Hex(bytes)!==source.hash)throw Error('原图内容已变化，不能重建缓存');return createOffscreenRasterBackend().decode(bytes);}}).promise;
+      const live=draftRef.current;if(!mounted.current||live?.source.hash!==source.hash||live.selectedCandidateId!==base.id||live.candidates.find(c=>c.id===base.id)!==base)throw Error('候选已变化，编辑未保存');
+      signal.throwIfAborted();await persistStructured(commitPartRefit(base.structured!,measured.candidate,moveHistory.current),signal);
+    }catch(e){moveHistory.current=before;endTask(taskId,signal,{error:errMsg(e),cancelled:isAbortError(e)});throw e;}finally{endTask(taskId,signal);if(mounted.current){setManualBusy(false);setManualPreview(null);}}
   };
   const movePart = (id:string, offset:[number,number]) => {
     if(!candidate?.structured || frozen)return;
@@ -706,6 +749,7 @@ export function VectorRebuildEditor({
     const el=dialog.current;if(!el)return;
     const key=(event:KeyboardEvent)=>{
       if(!candidate?.structured || frozen || !(event.ctrlKey||event.metaKey) || event.altKey || event.target instanceof HTMLElement && (event.target.matches('input,textarea')||event.target.isContentEditable))return;
+      if(document.querySelector('[role="alertdialog"]'))return;
       const k=event.key.toLowerCase();if(k!=='z'&&k!=='y')return;
       event.preventDefault();event.stopPropagation();travelMove(k==='y'||event.shiftKey?'redo':'undo');
     };
@@ -718,29 +762,75 @@ export function VectorRebuildEditor({
     else{const url=URL.createObjectURL(new Blob([content],{type:'text/markdown;charset=utf-8'})),link=document.createElement('a');link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
     setProgress('已导出绘制说明');
   });
-  const exportSvg = (outlined=false) =>
-    void action(async () => {
+  const exportSvg = (outlined=false, png=false) =>
+    void action(async signal => {
       if (!candidate) return;
+      await drainSaves();
+      const authority = authRef.current;
+      if (!mounted.current || !authority || authority.selectedCandidateId !== candidate.id) return;
+      const guard = async () => {
+        const { requireActiveDraft } = await import('../../core/vectorRebuild/store');
+        signal.throwIfAborted();
+        requireActiveDraft(authority);
+      };
+      await guard();
       const audit = auditSvg(outlined ? candidate.outlineSvg??"" : candidate.svg);
       if (!audit.ok) throw Error(`SVG校验未通过：${audit.reason}`);
-      const name = `MOMO矢量重建-${candidate.engine}${outlined?"-文字转曲副本":""}.svg`;
+      let bytes = new TextEncoder().encode(audit.svg);
+      if (png) {
+        const { probeVectorAsset } = await import('../../core/vectorRebuild/store');
+        const preview = await probeVectorAsset(candidate.preview, 0);
+        await guard();
+        if (!candidate.previewHash || preview.hash !== candidate.previewHash) throw Error('候选 PNG 校验失败，请重新重建后导出');
+        bytes = new Uint8Array(preview.bytes);
+      }
+      const ext = png ? 'png' : 'svg';
+      const name = `MOMO矢量重建-${candidate.engine}${outlined?"-文字转曲副本":""}.${ext}`;
       if (isTauri) {
         const { save: saveFile } = await import("@tauri-apps/plugin-dialog");
-        const path = await saveFile({ defaultPath: name, filters: [{ name: "SVG 矢量", extensions: ["svg"] }] });
+        const path = await saveFile({ defaultPath: name, filters: [{ name: png ? "PNG 图片" : "SVG 矢量", extensions: [ext] }] });
         if (!path) return;
         const { writeFile } = await import("@tauri-apps/plugin-fs");
-        await writeFile(path, new TextEncoder().encode(audit.svg));
-        if (mounted.current) setProgress(`已导出 SVG：${path}`);
+        const { assertVectorExportDestination } = await import('../../core/vectorRebuild/exportGuard');
+        await guard();
+        assertVectorExportDestination(path, authority);
+        await writeFile(path, bytes);
+        if (mounted.current) setProgress(`已导出 ${ext.toUpperCase()}：${path}`);
       } else {
-        const url = URL.createObjectURL(new Blob([audit.svg], { type: "image/svg+xml" }));
+        await guard();
+        const url = URL.createObjectURL(new Blob([bytes], { type: png ? "image/png" : "image/svg+xml" }));
         const link = document.createElement("a");
         link.href = url;
         link.download = name;
         link.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
-        if (mounted.current) setProgress("已下载 SVG（浏览器预览模式）");
+        if (mounted.current) setProgress(`已下载 ${ext.toUpperCase()}（浏览器预览模式）`);
       }
     });
+
+  const exportSmart = (format: SmartVectorExportFormat) => void action(async signal => {
+    await drainSaves(); const authority = authRef.current;
+    const selected = authority?.candidates.find(c => c.id === authority.selectedCandidateId);
+    if (!authority || !selected || selected.id !== candidate?.id) throw Error("候选已变化，请重新导出");
+    const audit = auditSvg(selected.svg); if (!audit.ok) throw Error(audit.reason);
+    const { requireActiveDraft } = await import('../../core/vectorRebuild/store');
+    const path = await exportSmartVector(audit.svg, selected.width, selected.height, normalizeSmartVectorConfig(authority.config.smart), format, async path => {
+      signal.throwIfAborted(); requireActiveDraft(authority);
+      if (path) { const { assertVectorExportDestination } = await import('../../core/vectorRebuild/exportGuard'); assertVectorExportDestination(path, authority); }
+    });
+    if (path && mounted.current) setProgress(`已导出 ${format.toUpperCase()}：${path}`);
+  });
+  const collectSmart = () => void action(async () => {
+    await drainSaves(); const authority = authRef.current;
+    const selected = authority?.candidates.find(c => c.id === authority.selectedCandidateId);
+    if (!authority || !selected) return;
+    const { requireActiveDraft } = await import('../../core/vectorRebuild/store'); requireActiveDraft(authority);
+    const audit = auditSvg(selected.svg); if (!audit.ok) throw Error(audit.reason);
+    if (selected.smartReport?.productionReady === false && !window.confirm("该候选未通过旧质量门槛，仍要收入资产库吗？")) return;
+    const { useAssets } = await import('../../core/stores/assetStore');
+    const asset = await useAssets.getState().collect({src: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(audit.svg)}`,kind:'vector',name:'智能矢量',model:'VTracer 智能矢量',nodeId:authority.nodeId});
+    if (!asset) throw Error("收入资产库失败"); setProgress("已收入资产库（矢量分类）");
+  });
 
   const discardDraft = () => {
     if (frozen) return;
@@ -757,20 +847,6 @@ export function VectorRebuildEditor({
     const cur = draftRef.current;
     if (!cur || frozen || projectiveCandidate) return;
     patch({ selectedObjectIds: cur.selectedObjectIds.includes(id) ? cur.selectedObjectIds.filter((x: string) => x !== id) : [...cur.selectedObjectIds, id] });
-  };
-
-  /* 锁定色板：失焦/回车提交；非法整体保留输入并报错，不提交不合法色 */
-  const commitPalette = () => {
-    if (paletteDraft === null || !draft) return;
-    const parts = paletteDraft.split(/[,，\s]+/).map((s) => s.trim()).filter(Boolean);
-    const bad = parts.filter((s) => !HEX_RE.test(s));
-    if (bad.length) {
-      setPaletteError(`未提交：${bad.join("、")} 不是合法色值（需 # 开头的 3/4/6/8 位 HEX）`);
-      return;
-    }
-    setPaletteError("");
-    patch({ config: { ...draft.config, lockedPalette: parts } });
-    setPaletteDraft(null);
   };
 
   /* 保护框：源像素坐标；拖动以源图比例换算，松手提交（联合约束见 patchRegion） */
@@ -828,8 +904,9 @@ export function VectorRebuildEditor({
     setPanning(false);
   };
   const chooseStageTool = (tool: StageTool) => {
+    if (tool === "direct" && !candidateSupportsDirect(candidate)) return;
     if (tool === "move" && !candidateSupportsMove(candidate)) return;
-    discardDraw(); endPan(); setStageTool(tool);
+    discardDraw(); endPan(); setStageTool(tool);if(tool==='direct'){setView("vector");setCorrectionTool(null);setShowAnchors(false);}
   };
   const handActive = spaceHeld || stageTool === "hand";
   /** 捕获阶段先于React Flow的document/window冒泡监听；输入和输入法保留原按键。 */
@@ -837,6 +914,7 @@ export function VectorRebuildEditor({
     const editable = (target: EventTarget | null) => target instanceof HTMLElement &&
       (!!target.closest("input, textarea, select") || target.isContentEditable);
     const down = (event: KeyboardEvent) => {
+      if (document.querySelector('[role="alertdialog"]')) return;
       if (event.defaultPrevented || event.isComposing || editable(event.target) || editable(document.activeElement)) return;
       if (event.code === "Space" || event.key === " ") {
         event.preventDefault(); event.stopImmediatePropagation();
@@ -844,7 +922,7 @@ export function VectorRebuildEditor({
         return;
       }
       if (document.querySelector(".pop-layer")) return;
-      const tool = matchHotkey(event, hotkeys.vectorStageSelect) ? "object" : matchHotkey(event, hotkeys.vectorStageHand) ? "hand" : matchHotkey(event, hotkeys.vectorStageMove) ? "move" : null;
+      const tool = matchHotkey(event, hotkeys.vectorStageDirect??DEFAULT_HOTKEYS.vectorStageDirect) ? "direct" : matchHotkey(event, hotkeys.vectorStageSelect) ? "object" : matchHotkey(event, hotkeys.vectorStageHand) ? "hand" : matchHotkey(event, hotkeys.vectorStageMove) ? "move" : null;
       if (tool) {
         event.preventDefault(); event.stopImmediatePropagation();
         if (!event.repeat) chooseStageTool(tool);
@@ -908,22 +986,6 @@ export function VectorRebuildEditor({
     setZoom(z => Math.min(STAGE_MAX_ZOOM, Math.max(STAGE_MIN_ZOOM, factor ? z * factor : 1)));
     if (!factor && stageScroll.current) stageScroll.current.scrollTo(0, 0);
   };
-  /** 数字编辑联合约束：0<=x<W、0<=y<H、宽高>0 且不越界；非有限值不提交 */
-  const patchRegion = (id: string, p: Partial<VectorRebuildRegion>) => {
-    const cur = draftRef.current;
-    if (!cur || !src || frozen || gateConstraints) return;
-    const region = cur.protectedRegions.find((r: VectorRebuildRegion) => r.id === id);
-    if (!region) return;
-    const finite = (v: number | undefined, fallback: number) => (v !== undefined && Number.isFinite(v) ? v : fallback);
-    const W = src.width;
-    const H = src.height;
-    const x = Math.max(0, Math.min(W - 1, Math.round(finite(p.x, region.x))));
-    const y = Math.max(0, Math.min(H - 1, Math.round(finite(p.y, region.y))));
-    const width = Math.max(1, Math.min(W - x, Math.round(finite(p.width, region.width))));
-    const height = Math.max(1, Math.min(H - y, Math.round(finite(p.height, region.height))));
-    patch({ protectedRegions: cur.protectedRegions.map((r: VectorRebuildRegion) => (r.id === id ? { ...r, x, y, width, height } : r)) });
-  };
-
   /** 对象命中可用性：无路径 / 无填充且无描边几何 → 不可选并给原因 */
   const objectUnavailableReason = (o: UiRebuildObject): string | null => {
     if (!o.path) return "缺路径数据：缺少几何/usvg 规范化";
@@ -1021,27 +1083,13 @@ export function VectorRebuildEditor({
       });
     });
   };
-  /** 恢复当前引擎默认误差/细节：只改容差与细节保护，不动候选、保护框、锁定色板与原图 */
-  const resetDefaults = () => {
-    const cur = draftRef.current;
-    if (!cur || frozen) return;
-    const constrained = cur.config.engine === "inkvec-constrained";
-    patch({ config: { ...cur.config, tolerance: cur.config.engine === "structured-redraw" ? 1 : constrained ? 0.5 : 2, protectDetails: constrained ? true : cur.config.protectDetails } });
-    setProgress("已恢复当前引擎默认参数（候选、保护框、色板与文字草稿已保留）");
-  };
-
   const chooseEngine = (v: string) => {
                         // portal菜单不继承fieldset；用当前草稿再挡住运行期间的迟到选择。
                         const current = draftRef.current;
                         if (!current || current.execution === "running") return;
                         discardDraw(); setStageTool("object");
-                         const initializeReference = v === "inkvec-quality" && current.config.engine !== "inkvec-quality"
-                           && current.referenceRebuild === undefined && Math.max(current.source.width, current.source.height) <= 1536;
-                         const colors = current.config.flatColors;
-                         patch({
-                           config: { ...current.config, engine: v as VectorRebuildEngine, tolerance: v === "structured-redraw" ? 1 : v === "inkvec-constrained" ? 0.5 : 2 },
-                           ...(initializeReference ? { referenceRebuild: { enabled: true, paletteColors: typeof colors === "number" && Number.isInteger(colors) && colors >= 2 && colors <= 16 ? colors : 4 } } : {}),
-                         });
+                         if (!ENGINE_OPTIONS.some(option => option.value === v)) return;
+                         patch({ config: { ...current.config, engine: v as VectorRebuildEngine, tolerance: v === "structured-redraw" ? 1 : 2 } });
     setProfessionalMode(false); setActiveStep(2);
   };
   useEffect(() => {
@@ -1050,11 +1098,6 @@ export function VectorRebuildEditor({
     const frame = requestAnimationFrame(() => Array.from(dialog.current?.querySelectorAll<HTMLButtonElement>('[data-vr-running] button:not(:disabled)') ?? []).find(button => button.getClientRects().length)?.focus({ preventScroll: true }));
     return () => cancelAnimationFrame(frame);
   }, [running]);
-  const constrainedControls = <div className="vr-key-settings">
-    <div className="vr-param-row"><label className="vr-check"><input type="checkbox" aria-label="平面Logo" checked={draft?.config.flatColors !== undefined} disabled={frozen || gateConstraints} onChange={e => { if (!draft) return; const config = { ...draft.config }; if (e.target.checked) config.flatColors = 2; else delete config.flatColors; patch({ config }); }} />平面 Logo</label><span data-vr-flat-note="true"><InfoTip label="平面Logo说明">平面Logo按主体色归属估计边界，忽略光照纹理与抗锯齿过渡伪色；不会识别语义重画，原图保留。当前仅支持不透明图；透明图请关闭此项，保留原图色阶。主体色数是含背景的上限；设置仅影响下一次整图重建，局部重算沿用原文档分区。{gateConstraints ? "本轮不参与，设置保留；仅受约束重建引擎支持。" : ""}</InfoTip></span></div>
-    <div className="vr-param-row"><label>主体色数<NumberInput className="input sm" aria-label="主体色数（含背景）" min={2} max={16} step={1} value={draft?.config.flatColors ?? 2} disabled={frozen || gateConstraints || draft?.config.flatColors === undefined} onChange={e => { if (!draft) return; const n = Number(e.target.value); if (Number.isInteger(n) && n >= 2 && n <= 16) patch({ config: { ...draft.config, flatColors: n } }); }} /></label><InfoTip label="主体色数说明">2至16色，包含背景。开启平面 Logo 后使用；本轮不参与时保留原值。</InfoTip></div>
-    <div className="vr-param-row"><label className="vr-check"><input type="checkbox" checked={executionPlan?.config.protectDetails ?? false} disabled={frozen || gateConstraints} onChange={e => { if (draft) patch({ config: { ...draft.config, protectDetails: e.target.checked } }); }} />保留尖角与细小轮廓</label><InfoTip label="细节保护说明">{gateConstraints ? "保护区域和锁定色板仅受约束重建引擎支持；本轮不参与，设置已保留。" : "标志随草稿提交给引擎；实际约束效果取决于核心实现。"}</InfoTip></div>
-  </div>;
   const professionalAvailable = showProfessional || !!draft?.referenceRedrawEditor || !!draft?.candidates.some(c => c.referenceRedraw);
   const missingError = draft?.execution === "failed" && !error.trim() && !draft.error?.trim();
   const displayError = error.trim() ? error : draft?.error?.trim() ? draft.error : missingError ? "重建失败（未记录原因），请重试" : "";
@@ -1066,7 +1109,7 @@ export function VectorRebuildEditor({
   </summary>;
 
   return (
-    <div className="le-overlay">
+    <div className="le-overlay" onPointerDown={e=>{if(e.target===e.currentTarget)closePanel();}}>
       <section ref={dialog} className="vr-dialog nodrag nopan" role="dialog" aria-modal="true" aria-label="矢量重建">
         <header className="vr-head">
           <h2>
@@ -1079,7 +1122,7 @@ export function VectorRebuildEditor({
           <button
             className="icon-btn"
             aria-label="关闭矢量重建"
-            title={running ? "关闭并取消当前任务，草稿保留" : "关闭，草稿保留"}
+            title={running ? "关闭面板，任务在后台继续，草稿保留" : "关闭，草稿保留"}
             onClick={closePanel}
           >
             <IcClose />
@@ -1107,8 +1150,10 @@ export function VectorRebuildEditor({
                 <div className="vr-toolbar">
                   {candidate?.structured ? <><button className={showAnchors?'btn sm on':'btn sm'} aria-pressed={showAnchors} onClick={()=>setShowAnchors(!showAnchors)}>显示锚点</button><button className="btn sm" aria-label="撤销部件调整" disabled={frozen||!moveHistory.current.past.length} onClick={()=>travelMove('undo')}><IcUndo size={14}/></button><button className="btn sm" aria-label="重做部件调整" disabled={frozen||!moveHistory.current.future.length} onClick={()=>travelMove('redo')}><IcRedo size={14}/></button></> : null}
                   <span className="vr-seg vr-stage-tools" role="group" aria-label="预览工具">
-                    <button aria-label="移动工具" title={candidate?.structured ? "拖动部件移动；Ctrl+Z撤销，Ctrl+Y重做" : `移动工具（${hotkeys.vectorStageMove.toUpperCase() || "未绑定"}）：共边结构候选不支持移动` } disabled={!candidateSupportsMove(candidate)} aria-pressed={stageTool === "move"} onClick={() => chooseStageTool("move")}><IcMove size={16} /></button>
+                    <button aria-label="移动工具" title={candidate?.structured ? "拖动部件移动；Ctrl+Z撤销，Ctrl+Y重做" : `移动工具（${hotkeys.vectorStageMove.toUpperCase() || "未绑定"}）：旧引擎已下线，共边编辑不可用` } disabled={!candidateSupportsMove(candidate)} aria-pressed={stageTool === "move"} onClick={() => chooseStageTool("move")}><IcMove size={16} /></button>
                     <button aria-label="选择工具" title={`选择工具（${hotkeys.vectorStageSelect.split("+").map(k => k.length === 1 ? k.toUpperCase() : k[0].toUpperCase() + k.slice(1)).join("+") || "未绑定"}）`} className={stageTool === "object" ? "on" : ""} aria-pressed={stageTool === "object"} onClick={() => chooseStageTool("object")}><IcCursor size={16} /></button>
+                    <button aria-label="直接选择工具" title={candidateSupportsDirect(candidate)?`直接选择（${(hotkeys.vectorStageDirect??DEFAULT_HOTKEYS.vectorStageDirect).toUpperCase()}）；Shift多选/约束，Alt断开手柄，双击加点`:"仅结构化重绘候选支持直接选择锚点"} disabled={!candidateSupportsDirect(candidate)||frozen||layoutOnly} className={stageTool==='direct'?'on':''} aria-pressed={stageTool==='direct'} onClick={()=>chooseStageTool('direct')}><IcDirectSelect size={16}/></button>
+                    <InfoTip label="直接选择说明">黑剪影与白面是两条独立路径，编辑一条不会带动另一条。Shift 点击或框选多个锚点；方向键每次 0.1 源像素，Shift 为 1。右键或可配置快捷键切换转角/平滑。</InfoTip>
                     <button aria-label="抓手工具" title={`抓手工具（${hotkeys.vectorStageHand.split("+").map(k => k.length === 1 ? k.toUpperCase() : k[0].toUpperCase() + k.slice(1)).join("+") || "未绑定"}）；按住空格临时抓手`} className={stageTool === "hand" ? "on" : ""} aria-pressed={stageTool === "hand"} onClick={() => chooseStageTool("hand")}><IcHand size={16} /></button>
                   </span>
                   <span className="vr-seg" role="group" aria-label="预览视图">
@@ -1138,11 +1183,12 @@ export function VectorRebuildEditor({
                   {view === "overlay" ? (
                     <label className="vr-opacity" data-vr-opacity="true" title="叠加模式下矢量层不透明度">
                       叠加透明度
-                      <input type="range" className="range" min={0} max={100} step={5} value={Math.round(overlayOpacity * 100)} onChange={(e) => setOverlayOpacity(Number(e.target.value) / 100)} />
+                      <input style={{backgroundSize: `${Math.max(0, Math.min(100, (Number(Math.round(overlayOpacity * 100)) - Number(0)) / (Number(100) - Number(0) || 1) * 100))}% var(--sp-1), 100% var(--sp-1)`}} type="range" className="range" min={0} max={100} step={5} value={Math.round(overlayOpacity * 100)} onChange={(e) => setOverlayOpacity(Number(e.target.value) / 100)} />
                       {Math.round(overlayOpacity * 100)}%
                     </label>
                   ) : null}
 
+                {stageTool==='direct'?<label className="vr-hidden-toggle"><input type="checkbox" checked={showHiddenCompletion} disabled={frozen} onChange={e=>setShowHiddenCompletion(e.target.checked)}/>显示隐藏补全</label>:null}
                 <div ref={stageScroll} className={`vr-stage ${background}`} data-vr-hand={handActive || undefined} style={{ cursor: handActive ? panning ? "grabbing" : "grab" : undefined }}
                   onPointerDownCapture={event => {
                     if (!handActive || event.button !== 0) return;
@@ -1181,7 +1227,8 @@ export function VectorRebuildEditor({
                         ) : null}
                         {/* 对象几何命中层：受控逐属性渲染（d/fill/fillRule/transform/stroke/strokeWidth/opacity），
                             按真实填充/描边几何命中，无 spread、不挂载未知 SVG DOM */}
-                        {candidate?.structured && !isReferenceView && showVector ? <VectorStructuredStage value={candidate.structured} width={candidate.width} height={candidate.height} selected={selectedPart} hidden={hiddenParts} anchors={showAnchors} interactive={!handActive&&!frozen&&!correctionTool&&stageTool!=='protect'} move={stageTool==='move'} screenWidth={boxW ?? 1} opacity={view==='overlay'?overlayOpacity:1} onSelect={setSelectedPart} onMove={movePart}/> : null}
+                        {candidate?.structured && !isReferenceView && showVector ? <VectorStructuredStage value={structuredShown!} width={candidate.width} height={candidate.height} selected={stageTool==="direct"?null:selectedPart} hidden={hiddenParts} anchors={showAnchors&&stageTool!=='direct'} interactive={!handActive&&!frozen&&!correctionTool&&stageTool!=='protect'&&stageTool!=='direct'} move={stageTool==='move'} screenWidth={boxW ?? 1} opacity={view==='overlay'?overlayOpacity:1} onSelect={setSelectedPart} onMove={movePart}/> : null}
+                        {candidate?.structured&&!isReferenceView&&showVector&&stageTool==='direct'?<VectorDirectSelection key={candidate.id} value={candidate.structured} width={candidate.width} height={candidate.height} screenWidth={boxW??1} active={!handActive} disabled={running||moveBusy||manualBusy||refitBusy||layoutOnly} hidden={hiddenParts} showHidden={showHiddenCompletion} toggleKey={hotkeys.vectorAnchorToggle??DEFAULT_HOTKEYS.vectorAnchorToggle} onSelect={setSelectedPart} onPreview={setManualPreview} onCommit={commitManual} onError={setError}/>:null}
                         {candidate?.structured&&(correctionTool||correctionGesture)?<VectorCorrectionStage tool={frozen?null:correctionTool} gesture={correctionGesture} width={candidate.width} height={candidate.height} screenWidth={boxW??1} onGesture={setCorrectionGesture} onError={setError}/>:null}
                         {!candidate?.structured && !projectiveCandidate && !isReferenceView && viewBox && candidate ? (
                           <svg
@@ -1289,127 +1336,20 @@ export function VectorRebuildEditor({
                   </div><button className="btn vr-next" onClick={() => setActiveStep(2)}>下一步：关键设置 →</button></div>
                 </details>
                 <details className="vr-step" data-vr-step="2" open={!professionalMode && activeStep === 2} hidden={professionalMode}>
-                  {stepHeader(2, "关键设置", draft.config.engine === "vtracer-baseline" ? "固定预设" : "按模式调整")}
+                  {stepHeader(2, "关键设置", "按模式调整")}
                   <div className="vr-step-content"><fieldset disabled={frozen}>
-                    {draft.config.engine === 'structured-redraw' ? <div className="vr-key-settings"><label>细节</label><div className="vr-seg" role="group" aria-label="结构化细节">{[['精细',0.5],['标准',1],['简洁',1.5]].map(([name,value])=><button key={name} type="button" aria-pressed={draft.config.tolerance===value} className={draft.config.tolerance===value?'on':''} onClick={()=>patch({config:{...draft.config,tolerance:Number(value)}})}>{name}</button>)}</div><VectorPartsStatus disabled={frozen} onOpenSettings={async()=>{try{await drainSaves();if(mounted.current){closePanel();openVectorPartsSettings();}}catch(e){setError(errMsg(e));}}}/></div> : null}
-                    {draft.config.engine === "inkvec-quality" ? <div className="vr-key-settings">
-                      <div className="vr-param-row"><label className="vr-check"><input type="checkbox" aria-label="先清理高清再拟合" checked={draft.referenceRebuild?.enabled ?? false} disabled={frozen} onChange={event => { const current = draftRef.current; if (!current || current.execution === "running") return; patch({ referenceRebuild: { enabled: event.target.checked, paletteColors: current.referenceRebuild?.paletteColors ?? 4 } }); }} />先清理高清再拟合</label><InfoTip label="高清拟合说明">勾选后一次开始会复用或准备高清参考，再拟合几何；不保证语义重画或主体保形，原图与旧候选保留。当前支持原图最长边1536以内，超出时请关闭或换小图。</InfoTip></div>
-                      <div className="vr-param-row"><label>拟合色数<NumberInput className="input sm" aria-label="参考拟合色数" min={2} max={16} step={1} value={draft.referenceRebuild?.paletteColors ?? 4} disabled={frozen || !draft.referenceRebuild?.enabled} onChange={event => { const current = draftRef.current, n = Number(event.target.value); if (!current || current.execution === "running" || !Number.isInteger(n) || n < 2 || n > 16) return; patch({ referenceRebuild: { enabled: current.referenceRebuild?.enabled ?? false, paletteColors: n } }); }} /></label><InfoTip label="拟合色数说明">拟合色数包含背景：红黄Logo用2色；多色拆解按原图实际颜色设置，例如4色。关闭高清拟合时，本轮不使用此参数。</InfoTip></div>
-                    </div> : null}
-                  {draft.config.engine !== "structured-redraw" && executionPlan?.inactiveReasons.length ? <span className="vr-inactive" data-vr-inactive="true">部分设置本轮不参与<InfoTip>本轮不参与：{executionPlan.inactiveReasons.join("、")}。设置已保留，切回受约束重建可继续使用；点击整图重建仅生成无保护对照候选。</InfoTip></span> : null}
-
-{draft.config.engine === "inkvec-constrained" ? constrainedControls : null}
-                    {draft.config.engine === "vtracer-baseline" ? <div className="vr-setting-row"><span>固定描摹预设</span><InfoTip>VTracer沿用旧描摹预设；容差不生效，保护、锁色、文字恢复和局部重算仅受约束重建引擎支持。</InfoTip></div> : null}
+                    <label>输出背景<PopSelect title="输出背景" disabled={frozen} value={draft.config.outputBackground === undefined || draft.config.outputBackground === "preserve" ? "preserve" : draft.config.outputBackground === "#ffffff" ? "#ffffff" : "custom"} triggerIcon options={[
+                      { value: "preserve", label: "保持原图：透明处透明", icon: <IcVector size={14} /> },
+                      { value: "#ffffff", label: "填充白色", icon: <IcVector size={14} /> },
+                      { value: "custom", label: "指定颜色", icon: <IcVector size={14} /> },
+                    ]} onChange={value => patch({ config: { ...draft.config, outputBackground: value === "custom" ? "#000000" : value } })} /></label>
+                    {draft.config.outputBackground && !["preserve", "#ffffff"].includes(draft.config.outputBackground) ? <label>背景颜色<input aria-label="输出背景颜色" type="color" value={draft.config.outputBackground} disabled={frozen} onChange={event => patch({ config: { ...draft.config, outputBackground: event.target.value } })} /></label> : null}
+                    {draft.config.engine === 'structured-redraw' ? <div className="vr-key-settings"><label>细节</label><div className="vr-seg" role="group" aria-label="结构化细节">{[['精细',0.5],['标准',1],['简洁',1.5]].map(([name,value])=><button key={name} type="button" aria-pressed={draft.config.tolerance===value} className={draft.config.tolerance===value?'on':''} onClick={()=>patch({config:{...draft.config,tolerance:Number(value)}})}>{name}</button>)}</div><VectorStructuredDevice value={draft.config.computeDevice??'auto'} disabled={frozen} onChange={computeDevice=>patch({config:{...draft.config,computeDevice}})}/><VectorPartsStatus disabled={frozen} onOpenSettings={async()=>{try{await drainSaves();if(mounted.current){closePanel();openVectorPartsSettings();}}catch(e){setError(errMsg(e));}}}/></div> : null}
+                    {draft.config.engine === "smart-vector" ? <span className="vr-context-help" data-vr-vtracer-tol="true"><InfoTip label="VTracer参数说明">通用轮廓容差在本模式不生效；使用下方VTracer参数。保护、锁色与文字恢复设置保留。</InfoTip></span> : null}
+                    {draft.config.engine === "smart-vector" ? <VectorSmartControls disabled={frozen} value={normalizeSmartVectorConfig(draft.config.smart)} onChange={value => { const current = draftRef.current; if (current && current.execution !== "running") patch({config:{...current.config, smartBaseline: undefined, smart: normalizeSmartVectorConfig({...current.config.smart,...value})}}); }} /> : null}
                   </fieldset>
                   <button className="btn vr-next" onClick={() => setActiveStep(3)}>下一步：生成并检查 →</button>
-                  <details className="vr-more" data-vr-more="true" hidden={draft.config.engine === "structured-redraw"}><summary>更多设置 <span>按需调整</span></summary><div className="vr-more-content">
-                                    <details className="vr-advanced">
-                  <summary>高级参数（容差与锁定色板）</summary>
-{draft.config.engine !== "inkvec-constrained" ? constrainedControls : null}
-                  {draft.config.engine === "vtracer-baseline" ? <span className="vr-context-help" data-vr-vtracer-tol="true"><InfoTip label="参数说明">VTracer沿用旧描摹预设，本区容差不生效；无需调整此参数。</InfoTip></span> : <><label><span className="vr-label-header">
-                    {draft.config.engine === "inkvec-constrained" ? "轮廓容差" : "质量描摹 τ"}
-<InfoTip label="容差说明">{draft.config.engine === "inkvec-constrained" ? "边界拟合容差0.05～2源像素，默认0.5；保护区至多0.25。此值不控制分区或消除抗锯齿伪色。" : "τ为测量不确定性标准差倍数，无量纲，范围0.5～8，默认2；越大通常允许更简化，须对比原图，不等于固定像素误差。"}</InfoTip></span>
-                    <NumberInput
-                      className="input sm"
-                      aria-label={draft.config.engine === "inkvec-constrained" ? "轮廓容差" : "质量描摹 τ"}
-                      min={draft.config.engine === "inkvec-constrained" ? 0.05 : 0.5}
-                      max={draft.config.engine === "inkvec-constrained" ? 2 : 8}
-                      step={draft.config.engine === "inkvec-constrained" ? 0.05 : 0.1}
-                      value={draft.config.tolerance}
-                      disabled={frozen}
-                      onChange={(e) => {
-                        const n = Number(e.target.value);
-                        if (Number.isFinite(n)) patch({ config: { ...draft.config, tolerance: n } });
-                      }}
-                    />
-                  </label>
-                  </>}
-                  <div className="vr-tool-row">
-                    <button
-                      className="btn sm"
-                      disabled={frozen}
-                      title="恢复当前引擎默认参数；保留非活动细节偏好、候选、保护框、锁定色板与文字草稿"
-                      onClick={resetDefaults}
-                    >
-                      恢复默认误差/细节
-                    </button>
-                  </div>
-                  <label title={gateConstraints ? "色板已保留，本轮不使用；切回受约束重建后可调整" : undefined}>
-                    <span className="vr-label-header">锁定色板<InfoTip label="锁定色板说明">逗号分隔 HEX，例如 #1f6feb,#f5c518。
-                    已锁定 {paletteCommitted.length} 色{paletteCommitted.length ? `：${paletteCommitted.join(",")}` : "（使用引擎估计色板）"}
-                    {gateConstraints ? "；设置已保留，本轮不使用，切回受约束重建后可调整" : "；锁色仅约束填充，不合并区域或路径"}
-                  </InfoTip></span>
-                    <input
-                      className="input"
-                      aria-label="锁定色板"
-                      placeholder={gateConstraints && !paletteCommitted.length ? "切换受约束重建以锁定色板" : "留空 = 引擎估计色板；失焦或回车提交"}
-                      value={paletteDraft ?? paletteCommitted.join(",")}
-                      disabled={frozen || gateConstraints}
-                      onChange={(e) => {
-                        setPaletteError("");
-                        setPaletteDraft(e.target.value);
-                      }}
-                      onBlur={commitPalette}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") e.currentTarget.blur();
-                      }}
-                    />
-                  </label>
-
-                  {paletteError ? (
-                    <p className="vr-warn" role="alert">
-                      <IcWarn size={13} /> {paletteError}（输入已保留，可继续修正）
-                    </p>
-                  ) : null}
-                </details>
-
-                                    <details className="vr-advanced">
-                  <summary>保护区域（{draft.protectedRegions.length} 个 · 源像素）</summary>
-                  <div className="vr-tool-row">
-                    <button
-                      className={`btn sm ${stageTool === "protect" ? "primary" : ""}`}
-                      aria-pressed={stageTool === "protect"}
-                      disabled={frozen || gateConstraints}
-                      title={gateConstraints ? "保护框已保留，本轮不使用；切回受约束重建后可调整" : frozen ? "重建进行中：保护框编辑已冻结" : undefined}
-                      onClick={() => chooseStageTool(stageTool === "protect" ? "object" : "protect")}
-                    >
-                      {stageTool === "protect" ? "正在画保护框（点此结束）" : "在图上画保护框"}
-                    </button>
-                  </div>
-                  {draft.protectedRegions.map((r: VectorRebuildRegion) => (
-                    <div key={r.id} className="vr-region-row">
-                      {(["x", "y", "width", "height"] as const).map((k) => (
-                        <label key={k}>
-                          {({ x: "X", y: "Y", width: "宽", height: "高" } as const)[k]}
-                          <NumberInput
-                            className="input sm"
-                            aria-label={`保护框${({ x: "X", y: "Y", width: "宽", height: "高" } as const)[k]}（源像素）`}
-                            min={0}
-                            disabled={frozen || gateConstraints}
-                            value={r[k]}
-                            onChange={(e) => patchRegion(r.id, { [k]: Number(e.target.value) })}
-                          />
-                        </label>
-                      ))}
-                      <button
-                        className="icon-btn"
-                        title={gateConstraints ? "保护框已保留，本轮不使用" : frozen ? "重建进行中：保护框编辑已冻结" : "删除此保护框"}
-                        disabled={frozen || gateConstraints}
-                        onClick={() => patch({ protectedRegions: draft.protectedRegions.filter((x: VectorRebuildRegion) => x.id !== r.id) })}
-                      >
-                        <IcTrash size={13} />
-                      </button>
-                    </div>
-                  ))}
-                  {!draft.protectedRegions.length ? (
-                    <span className="vr-context-help"><InfoTip label="参数说明">尚无保护框；数值范围受源尺寸联合约束（不越界、宽高大于 0）。绘制保护框后，下一次整图或局部重算会限制其边界偏差。</InfoTip></span>
-                  ) : (
-                    <span className="vr-context-help"><InfoTip label="参数说明">{gateConstraints ? "保护框设置已保留，本轮不使用；切回受约束重建后可编辑。" : "保护框仅约束边界拟合，不重新识别区域或移除伪色。"}</InfoTip></span>
-                  )}
-                </details>
-
-
-                                    <VectorTextControls draft={draft} frozen={frozen||layoutOnly||gateConstraints} onChange={textRecovery=>patch({textRecovery})} onAnalyze={()=>runAll(false,true)} loadFonts={async signal=>(await getCore()).vectorTextFonts(signal)} onLocate={box=>{setLocateBox(box);setView("source");}}/>
+                  <details className="vr-more" data-vr-more="true"><summary>更多设置 <span>按需调整</span></summary><div className="vr-more-content">
                 <VectorStructureControls key={JSON.stringify([draft.id, draft.source.hash, draft.source.revision])} source={draft.source} review={draft.structureReview} frozen={frozen} readonlyPersist={readonlyPersist}
                   onAnalyze={modelKey => runAll(false, false, false, modelKey)}
                   onInvalidate={() => { const current = draftRef.current; if (!current?.structureReview || current.structureReview.reviewedRevision === undefined) return; const next = { ...current.structureReview }; delete next.reviewedRevision; patch({ structureReview: next }); }}
@@ -1439,20 +1379,20 @@ export function VectorRebuildEditor({
                       </div>
                     );
                   })}
-                  <button className="btn sm" disabled={projectiveCandidate || running || layoutOnly || !selectedIds.length || candidate?.engine !== "inkvec-constrained" || !candidate.document || draft.config.engine !== "inkvec-constrained"} onClick={() => runAll(true)} title="只重拟合选中路径的关联共享边，保留其它路径与全部填充色">
+                  <button className="btn sm" disabled onClick={() => runAll(true)} title="旧引擎已下线，不能局部重算或编辑共边；历史候选仍可导出和应用">
                     局部重算
                   </button>
                   <span className="vr-context-help"><InfoTip label="参数说明">{LOCAL_RERUN_NOTE}</InfoTip></span>
                 </details>
 
 
-                    <details className="vr-advanced" data-vr-prepare="true"><summary>准备高清参考 <InfoTip>当前高清参考支持最长边1536以内；参考仅用于对照或按已选拟合设置参与下一次重建，原图保留。</InfoTip></summary><button className="btn sm" disabled={frozen || layoutOnly || Math.max(draft.source.width, draft.source.height) > 1536} onClick={() => runAll(false, false, true)}>准备高清参考</button>                  {(candidate?.referenceInput || candidate?.referenceRedraw) && draft.reference ? <button className={`btn sm${view === "independent-reference" ? " on" : ""}`} onClick={() => { setView("independent-reference"); setStageTool("object"); }}>最新独立参考</button> : null}</details>
+                    <details className="vr-advanced" data-vr-prepare="true"><summary>准备高清参考 <InfoTip>当前高清参考支持最长边1536以内；参考用于对照或专业模式校准重绘，原图保留。</InfoTip></summary><button className="btn sm" disabled={frozen || layoutOnly || Math.max(draft.source.width, draft.source.height) > 1536} onClick={() => runAll(false, false, true)}>准备高清参考</button>                  {(candidate?.referenceInput || candidate?.referenceRedraw) && draft.reference ? <button className={`btn sm${view === "independent-reference" ? " on" : ""}`} onClick={() => { setView("independent-reference"); setStageTool("object"); }}>最新独立参考</button> : null}</details>
                   </div></details></div>
                 </details>
                 <details className="vr-step" data-vr-step="3" open={!professionalMode && activeStep === 3} hidden={professionalMode}>
                   {stepHeader(3, "生成并检查", candidate ? `已有 ${draft.candidates.length} 个候选` : "保留原图")}
                   <div className="vr-step-content">
-                    {running ? <div className="vr-running" data-vr-running="true"><div className="vr-running-head"><strong>正在生成候选</strong><button className="vr-text-button" disabled={layoutOnly} title={layoutOnly ? layoutActionTitle : "只取消当前本地矢量任务"} onClick={cancelRun}>取消重建</button></div><div className="vr-progress" role="progressbar" aria-label="重建进度" aria-valuetext={progress || "正在处理"}><span /></div><span className="vr-hint">{progress ? vectorRebuildErrorSummary(progress) : "输入已冻结，请稍候"}</span></div> : <button className="btn primary vr-run" data-vr-run="true" disabled={!src?.src || layoutOnly || !!refusal || moveBusy} title={layoutOnly ? layoutActionTitle : refusal ?? "从同一原图建立新候选，保留已有候选"} onClick={() => runAll(false)}><IcVector size={18} />开始重建</button>}
+                    {running ? <div className="vr-running" data-vr-running="true"><div className="vr-running-head"><strong>正在生成候选</strong><button className="vr-text-button" disabled={layoutOnly} title={layoutOnly ? layoutActionTitle : "只取消当前本地矢量任务"} onClick={cancelRun}>取消重建</button></div><div className="vr-progress" role="progressbar" aria-label="重建进度" aria-valuetext={progress || "正在处理"}><span /></div><span className="vr-hint">{progress ? vectorRebuildErrorSummary(progress) : "输入已冻结，请稍候"}</span></div> : <button className="btn primary vr-run" data-vr-run="true" disabled={!src?.src || layoutOnly || !!refusal || moveBusy || refitBusy || manualBusy || !!manualPreview} title={layoutOnly ? layoutActionTitle : frozenReason || refusal || (!src?.src ? "原图尚未就绪" : "从同一原图建立新候选，保留已有候选")} onClick={() => runAll(false)}><IcVector size={18} />开始重建</button>}
                     {refusal ? <div className="vr-warn" role="alert">请调整不兼容的高级设置。<InfoTip>{refusal}；请调整高级参数或恢复默认。</InfoTip></div> : null}
                     <fieldset disabled={frozen}>                  {draft.candidates.length > 1 ? (
                     <label>
@@ -1470,11 +1410,16 @@ export function VectorRebuildEditor({
                       />
                     </label>
                   ) : null}</fieldset>
-                                        {candidate?.parameters?.flatColors === undefined && candidate?.document?.sourceBoundaryFallback === "pixel-label-grid-v1" ? <div className="vr-warn" role="alert" data-vr-pixel-grid="true">当前仍为旧像素格候选，请整图重建。<InfoTip label="旧候选说明">当前预览仍是旧像素格候选，可能出现像素台阶与过渡伪色对象；修改参数不会改变它。可切回受约束重建，启用「平面Logo」后整图重建；现有结果与原图保留。</InfoTip></div> : null}
-                    {candidate?.structured ? <><header className="vr-setting-row"><b>质量小结</b>{candidate.structured.corrections.length?<span className="vr-badge" data-vr-correction-count>含人工校对 {candidate.structured.corrections.length} 条</span>:null}<span className="vr-badge q-NEEDS_REVIEW">待复核</span><InfoTip>以下是初次重绘的像素测量，移动后不重新评分。补全仅以核心实际记录为准；无接触证据的区域可能未补全，请检查移动后的遮挡。</InfoTip></header><div className="vr-quality-metrics" data-vr-structured-metrics="true"><span>部件数 <b>{candidate.structured.parts.length}</b></span><span>锚点数 <b>{candidate.structured.metrics.anchors}</b></span><span>鞋带根数 <b>{candidate.structured.metrics.shoelaces}</b></span><span>核心漏黑 <b>{candidate.structured.metrics.coreBlackPixels!==undefined?`${(candidate.structured.metrics.coreMissing/Math.max(1,candidate.structured.metrics.coreBlackPixels)*100).toFixed(3)}%`:"—"}</b><InfoTip>{candidate.structured.metrics.coreMissing} 像素；源核心黑色 {candidate.structured.metrics.coreBlackPixels??"未知（旧稿请重新生成）"} 像素</InfoTip></span><span>核心多黑 <b>{candidate.structured.metrics.coreColorPixels!==undefined?`${(candidate.structured.metrics.coreExtra/Math.max(1,candidate.structured.metrics.coreColorPixels)*100).toFixed(3)}%`:"—"}</b><InfoTip>{candidate.structured.metrics.coreExtra} 像素；源核心白/彩色 {candidate.structured.metrics.coreColorPixels??"未知（旧稿请重新生成）"} 像素</InfoTip></span><span>用时 <b>{(candidate.elapsedMs/1000).toFixed(1)}s</b></span></div>{Object.keys(candidate.structured.offsets).length ? <span className="vr-badge">已手动调整</span> : null}<VectorStructureCorrections value={candidate.structured} corrections={draft.structureCorrections??candidate.structured.corrections} gesture={correctionGesture} tool={correctionTool} disabled={frozen} width={candidate.width} height={candidate.height} onTool={tool=>{setCorrectionTool(tool);setCorrectionGesture(null);setShowAnchors(false);setView("source");setStageTool("object");}} onCancel={()=>{setCorrectionTool(null);setCorrectionGesture(null);}} onChange={changeCorrections} onRun={()=>{setCorrectionTool(null);setCorrectionGesture(null);runAll(false);}}/><VectorStructuredParts disabled={frozen} onLocate={id=>{setSelectedPart(id);setView("vector");locatePart(id);}} onRename={(id,name)=>editPart(id,"rename",name)} onReorder={(id,direction)=>editPart(id,direction)} value={candidate.structured} selected={selectedPart} hidden={hiddenParts} onSelect={id=>{setSelectedPart(id);setView('vector');}} onHide={id=>setHiddenParts(prev=>{const next=new Set(prev);if(next.has(id))next.delete(id);else next.add(id);return next;})}/></> : null}
+                                        {candidate?.parameters?.flatColors === undefined && candidate?.document?.sourceBoundaryFallback === "pixel-label-grid-v1" ? <div className="vr-warn" role="alert" data-vr-pixel-grid="true">当前仍为旧像素格候选，请整图重建。<InfoTip label="旧候选说明">当前预览仍是旧像素格候选，可能出现像素台阶与过渡伪色对象；修改参数不会改变它。可使用结构化重绘建立新候选；现有结果与原图保留。</InfoTip></div> : null}
+                    {candidate && (candidate.engine === "inkvec-constrained" || candidate.engine === "inkvec-quality") ? <span className="vr-badge" data-vr-retired-candidate title="历史候选可查看、导出和应用；新运行使用结构化重绘，旧引擎局部重算与共边编辑已停用">旧引擎候选（已下线）</span> : null}
+                    {candidate?.structured ? <><header className="vr-setting-row"><b className="vr-quality-title">质量小结<InfoTip>像素测量随拟合更新，手动移动后不重新评分。补全仅以核心实际记录为准；无接触证据的区域可能未补全，请检查移动后的遮挡。</InfoTip></b>{candidate.structured.corrections.length?<span className="vr-badge" data-vr-correction-count>含人工校对 {candidate.structured.corrections.length} 条</span>:null}<span className="vr-badge q-NEEDS_REVIEW">待复核</span></header><div className="vr-quality-metrics" data-vr-structured-metrics="true"><span><span className="vr-metric-label">部件数</span><b>{candidate.structured.parts.length}</b></span><span><span className="vr-metric-label">锚点数</span><b>{structuredShown!.metrics.anchors}</b></span>{structuredShown!.metrics.shoelaces||structuredShown!.parts.some(p=>p.reference?.part==='鞋'||p.reference?.part==='鞋带')?<span><span className="vr-metric-label">鞋带根数</span><b>{structuredShown!.metrics.shoelaces}</b></span>:null}<span><span className="vr-metric-label">核心漏黑<InfoTip>{structuredShown!.metrics.coreMissing} 像素；源核心黑色 {structuredShown!.metrics.coreBlackPixels??"未知（旧稿请重新生成）"} 像素</InfoTip></span><b>{structuredShown!.metrics.coreBlackPixels!==undefined?`${(structuredShown!.metrics.coreMissing/Math.max(1,structuredShown!.metrics.coreBlackPixels)*100).toFixed(3)}%`:"—"}</b></span><span><span className="vr-metric-label">核心多黑<InfoTip>{structuredShown!.metrics.coreExtra} 像素；源核心白/彩色 {structuredShown!.metrics.coreColorPixels??"未知（旧稿请重新生成）"} 像素</InfoTip></span><b>{structuredShown!.metrics.coreColorPixels!==undefined?`${(structuredShown!.metrics.coreExtra/Math.max(1,structuredShown!.metrics.coreColorPixels)*100).toFixed(3)}%`:"—"}</b></span><span><span className="vr-metric-label">用时</span><b>{(candidate.elapsedMs/1000).toFixed(1)}s</b></span></div>{Object.keys(candidate.structured.offsets).length ? <span className="vr-badge">已手动调整</span> : null}{candidate.structured.compute?<p className="vr-hint vr-compute-report" data-vr-compute-report>栅格检查：{candidate.structured.compute.device}{candidate.structured.compute.reason?<InfoTip>GPU 回退：{candidate.structured.compute.reason}</InfoTip>:null} · 几何拟合：CPU</p>:null}<VectorStructureCorrections value={candidate.structured} corrections={draft.structureCorrections??candidate.structured.corrections} gesture={correctionGesture} tool={correctionTool} disabled={frozen} width={candidate.width} height={candidate.height} onTool={tool=>{setCorrectionTool(tool);setCorrectionGesture(null);setShowAnchors(false);setView("source");setStageTool("object");}} onCancel={()=>{setCorrectionTool(null);setCorrectionGesture(null);}} onChange={changeCorrections} onRun={()=>{setCorrectionTool(null);setCorrectionGesture(null);runAll(false);}}/><VectorStructuredParts disabled={frozen} onLocate={id=>{setSelectedPart(id);setView("vector");locatePart(id);}} onRename={(id,name)=>editPart(id,"rename",name)} onReorder={(id,direction)=>editPart(id,direction)} adjustment={selectedPart&&candidate.structured.parts.some(p=>p.id===selectedPart)?<VectorStructuredAdjustment key={candidate.id+selectedPart+refitRevision} sessionId={candidate.id+":"+refitRevision} nodeId={nodeId} boardId={draft.boardId} base={candidate.structured} partId={selectedPart} disabled={running||moveBusy||manualBusy||!!manualPreview} onBusy={setRefitBusy} onActivity={setAdjustmentActivity} onRefit={async(adjustments,signal,onProgress)=>{
+                      const base=candidate,source=draft.source;
+                      const result=await startRefitParts(base.id,{...base.structured!,options:{...base.structured!.options,computeDevice:authRef.current?.config.computeDevice??'auto'}},adjustments,{signal,onProgress,recover:async()=>{const {fetchBytes}=await import("../../core/services/assetFiles");const {bytes}=await fetchBytes(source.src);if(signal.aborted)throw new DOMException("已取消","AbortError");if(await sha256Hex(bytes)!==source.hash)throw Error("原图内容已变化，不能重建缓存");return createOffscreenRasterBackend().decode(bytes);}}).promise;
+                      const live=draftRef.current;if(signal.aborted||!mounted.current||live?.source.hash!==source.hash||live.selectedCandidateId!==base.id||live.candidates.find(c=>c.id===base.id)!==base)throw new DOMException("候选已变化","AbortError");return result.candidate;
+                    }} onApply={async(value,signal)=>{signal.throwIfAborted();const before={past:[...moveHistory.current.past],future:[...moveHistory.current.future]},history={past:[...before.past],future:[...before.future]};try{await persistStructured(commitPartRefit(candidate.structured!,value,history),signal,()=>{moveHistory.current=history;});}catch(e){moveHistory.current=before;throw e;}}}/>:null} value={structuredShown!} selected={selectedPart} hidden={hiddenParts} onSelect={id=>{setSelectedPart(id);setView('vector');}} onHide={id=>setHiddenParts(prev=>{const next=new Set(prev);if(next.has(id))next.delete(id);else next.add(id);return next;})}/></> : null}
                     {candidate && !candidate.structured ? <section className="vr-quality" aria-label="质量报告">
-                      <header><b>质量小结</b><span className={`vr-badge q-${quality?.status ?? "unchecked"}`}>{QUALITY_LABELS[(quality?.status ?? "unchecked") as keyof typeof QUALITY_LABELS]}</span><InfoTip label="如何检查">执行完成不等于质量合格。切换原图与矢量，或拖动叠加透明度，检查轮廓、孔洞、颜色及细小部件。FAIL禁止应用；待复核稿应用后仍需人工调整。档案 {quality?.profile ?? "无"} · 可编辑文字 {editableTextCount} 项 · RMSE {typeof quality?.rmse === "number" && Number.isFinite(quality.rmse) ? quality.rmse.toFixed(2) : "未统计"} · 边界 IoU {typeof quality?.edgeIou === "number" && Number.isFinite(quality.edgeIou) ? quality.edgeIou.toFixed(3) : "未统计"} · 透明 IoU {typeof quality?.alphaIou === "number" && Number.isFinite(quality.alphaIou) ? quality.alphaIou.toFixed(3) : "未统计"}</InfoTip></header>
-                      <div className="vr-quality-metrics" hidden={!!candidate.structured}><span><b>{objects.length}</b>图形对象</span><span><b>{(candidate.elapsedMs / 1000).toFixed(1)}s</b>生成用时</span><span><b>{typeof quality?.edgeIou === "number" && Number.isFinite(quality.edgeIou) ? `${(quality.edgeIou * 100).toFixed(1)}%` : "—"}</b>边界重合</span></div>
+                      <header><b className="vr-quality-title">质量小结<InfoTip label="如何检查">执行完成不等于质量合格。切换原图与矢量，或拖动叠加透明度，检查轮廓、孔洞、颜色及细小部件。FAIL禁止应用；待复核稿应用后仍需人工调整。档案 {quality?.profile ?? "无"} · 可编辑文字 {editableTextCount} 项 · RMSE {typeof quality?.rmse === "number" && Number.isFinite(quality.rmse) ? quality.rmse.toFixed(2) : "未统计"} · 边界 IoU {typeof quality?.edgeIou === "number" && Number.isFinite(quality.edgeIou) ? quality.edgeIou.toFixed(3) : "未统计"} · 透明 IoU {typeof quality?.alphaIou === "number" && Number.isFinite(quality.alphaIou) ? quality.alphaIou.toFixed(3) : "未统计"}</InfoTip></b><span className={`vr-badge q-${quality?.status ?? "unchecked"}`}>{QUALITY_LABELS[(quality?.status ?? "unchecked") as keyof typeof QUALITY_LABELS]}</span></header>
+                      <div className="vr-quality-metrics" hidden={!!candidate.structured}><span><span className="vr-metric-label">图形对象</span><b>{objects.length}</b></span><span><span className="vr-metric-label">生成用时</span><b>{(candidate.elapsedMs / 1000).toFixed(1)}s</b></span><span><span className="vr-metric-label">边界重合</span><b>{typeof quality?.edgeIou === "number" && Number.isFinite(quality.edgeIou) ? `${(quality.edgeIou * 100).toFixed(1)}%` : "—"}</b></span></div>
                       <p className={quality?.status === "PASS" ? "vr-hint" : "vr-warn"} data-vr-quality-note="true">{quality?.status === "FAIL" ? "不达标，调整后再应用。" : quality?.status === "PASS" ? "检查通过，建议对比原图。" : "请先对比原图，再作为待调整稿使用。"}</p>
                     </section> : <span className="vr-hint" data-vr-empty-guide="true">生成后，在这里检查质量与候选。</span>}
 
@@ -1503,6 +1448,7 @@ export function VectorRebuildEditor({
                   </details>
                 ) : null}
 
+                {candidate?.engine === "smart-vector" ? <VectorSmartResult candidate={candidate} config={normalizeSmartVectorConfig(draft.config.smart)} disabled={frozen} onChange={value => { const current = draftRef.current; if (current && current.execution !== "running") patch({config:{...current.config,smart:normalizeSmartVectorConfig({...current.config.smart,...value})}}); }} onCollect={collectSmart} /> : null}
                 {candidate ? (
                   <details className="vr-advanced">
                     <summary>编辑结构统计 <InfoTip label="编辑结构统计说明">
@@ -1525,18 +1471,27 @@ export function VectorRebuildEditor({
 
             <footer className="vr-footer">
               <div className="vr-footer-status">
-                <span role={displayError ? "alert" : "status"} data-vr-footer-status="true">{displayError ? vectorRebuildErrorSummary(displayError) : running ? "正在重建，原图已保留" : draft.execution === "canceled" ? "已取消，草稿已保留" : draft.attachment === "applied" ? "候选已应用为新版本" : candidate ? "候选已生成，请对比原图检查" : "选择模式，开始第一次重建"}</span>
+                {adjustmentActivity?.busy?<div key="adjustment-calculating" className="vr-adjustment-status" role="status" aria-live="polite" data-vr-adjustment-status><span>正在调节「{adjustmentActivity.name}」· {adjustmentActivity.status} · 已用 {adjustmentElapsed}</span><button className="btn sm" onClick={adjustmentActivity.cancel}>取消</button></div>:null}
+                {quality?.issues.some(issue => issue.code === "quick-vectorize-transparent-preserve") ? <span className="vr-hint" data-vr-transparent-preserve="true">透明原图不支持平面两色，已按保色模式运行（同一引擎）</span> : null}
+
+                <span hidden={!!adjustmentActivity&&!displayError} role={displayError ? "alert" : "status"} data-vr-footer-status="true">{displayError ? vectorRebuildErrorSummary(displayError) : running ? "正在重建，原图已保留" : draft.execution === "canceled" ? "已取消，草稿已保留" : draft.attachment === "applied" ? "候选已应用为新版本" : candidate ? "候选已生成，请对比原图检查" : "选择模式，开始第一次重建"}</span>
                 {displayError ? <button className="vr-text-button" aria-expanded={showErrorDetails} data-vr-error-details="true" onClick={() => setShowErrorDetails(value => !value)}>详情</button> : <InfoTip label="当前操作说明">{progress || "原图与已有候选始终保留；参数只影响下一次重建。"}</InfoTip>}
                 {displayError && showErrorDetails ? <div className="vr-error-details" data-vr-error-raw="true"><strong>错误详情</strong><button className="icon-btn" aria-label="关闭错误详情" onClick={() => setShowErrorDetails(false)}><IcClose size={14} /></button><pre>{errorDetails}</pre></div> : null}
               </div>
               <div className="vr-tool-row">
-                <button className="vr-text-button" disabled={running || layoutOnly} title="撤销上一步画布操作，图片与草稿一起恢复" onClick={undoApply}>撤销</button>
-                <button className="vr-text-button" onClick={discardDraft} disabled={running || !draft.candidates.length} title="清空候选与选择，保留参数与保护框">{confirmDiscard ? "确认放弃草稿？" : "放弃草稿"}</button>
+                <button className="vr-text-button" disabled={frozen || layoutOnly} title={layoutOnly?layoutActionTitle:frozenReason||"撤销上一步画布操作，图片与草稿一起恢复"} onClick={() => { if(candidate?.structured && moveHistory.current.past.length)travelMove('undo');else undoApply(); }}>撤销</button>
+                <button className="vr-text-button" onClick={discardDraft} disabled={frozen || !draft.candidates.length} title={frozenReason||(!draft.candidates.length?"尚无候选可放弃":"清空候选与选择，保留参数与保护框")}>{confirmDiscard ? "确认放弃草稿？" : "放弃草稿"}</button>
                 <span className="vr-footer-divider" />
-                {candidate?.structured ? <button className="btn" disabled={layoutOnly||frozen} onClick={exportInstructions}><IcDownload size={14}/>导出绘制说明（Markdown）</button> : null}
-                <button className="btn" disabled={!candidate || layoutOnly || moveBusy} title={layoutOnly ? layoutActionTitle : "导出当前候选的真实 SVG 文件"} onClick={() => exportSvg()}><IcDownload size={14} />导出 SVG</button>
-                {candidate?.outlineSvg && <button className="btn" disabled={layoutOnly} title="仅导出独立路径副本；工程继续保留可编辑文字，字体文件不打包" onClick={() => exportSvg(true)}><IcDownload size={14} />导出文字转曲副本</button>}
-                <button className="btn primary" disabled={running || !candidate || failBlock || layoutOnly} title={layoutOnly ? layoutActionTitle : applyTitle} onClick={apply}><IcCheck size={14} />应用为新版本</button>
+                <div ref={exportAnchor} className="vr-export-menu">
+                  <button className="btn" aria-haspopup="menu" aria-expanded={exportOpen} disabled={!candidate||layoutOnly||frozen} title={layoutOnly?layoutActionTitle:frozenReason||(!candidate?"先完成一次重建并选中候选":"导出当前候选")} onClick={()=>setExportOpen(v=>!v)}><IcDownload size={14}/>导出<IcChevronD size={13}/></button>
+                  {exportOpen?<PopLayer anchorRef={exportAnchor} onClose={()=>setExportOpen(false)} up><div role="menu" aria-label="导出候选">
+                    {(candidate?.engine==='smart-vector'?(['svg','pdf','ai','cdr','eps','png'] as const):(['svg','png'] as const)).map(format=>{const reason=frozenReason||(layoutOnly?layoutActionTitle:!candidate?"先完成一次重建并选中候选":candidate.engine==='smart-vector'&&format!=='svg'&&!isTauri?"需要桌面端导出":format==='ai'&&!smartApps.illustrator?"需要 Illustrator；转换可能启动应用":format==='cdr'&&!smartApps.coreldraw?"需要 CorelDRAW；转换可能启动应用":"");return <button role="menuitem" className="pop-item" key={format} disabled={!!reason} title={reason||`导出 ${format.toUpperCase()}${format==='png'?'，保持结果 Alpha；舞台衬底不参与导出':''}`} onClick={()=>{setExportOpen(false);if(candidate?.engine==='smart-vector')exportSmart(format);else void exportSvg(false,format==='png');}}><IcDownload size={14}/>{format.toUpperCase()}</button>;})}
+                    {candidate?.structured?<button role="menuitem" className="pop-item" disabled={layoutOnly||frozen} title={frozenReason||(layoutOnly?layoutActionTitle:"导出部件与逐段绘制说明")} onClick={()=>{setExportOpen(false);void exportInstructions();}}><IcDownload size={14}/>绘制说明 Markdown</button>:null}
+                    {candidate?.outlineSvg?<button role="menuitem" className="pop-item" disabled={layoutOnly||frozen} title={frozenReason||(layoutOnly?layoutActionTitle:"仅导出独立路径副本；工程继续保留可编辑文字，字体文件不打包")} onClick={()=>{setExportOpen(false);void exportSvg(true);}}><IcDownload size={14}/>文字转曲副本</button>:null}
+                  </div></PopLayer>:null}
+                </div>
+                <button className="btn" disabled={frozen || !candidate || failBlock || layoutOnly} title={layoutOnly ? layoutActionTitle : frozenReason || applyTitle} onClick={() => apply("replace")}><IcCheck size={14} />替换原图</button>
+                <button className="btn primary" disabled={frozen || !candidate || failBlock || layoutOnly} title={layoutOnly?layoutActionTitle:frozenReason||(!candidate||failBlock?applyTitle:"保留原图，在下游建立独立结果图片节点，SVG 随草稿保留可导出")} onClick={() => apply("new-node")}><IcCheck size={14} />输出为新节点</button>
                 {!candidate || failBlock || layoutOnly ? <InfoTip label="导出与应用条件">{layoutOnly ? layoutActionTitle : applyTitle}</InfoTip> : null}
               </div>
             </footer>

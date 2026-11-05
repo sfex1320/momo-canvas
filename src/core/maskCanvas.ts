@@ -7,13 +7,41 @@
  *  - 指令式降级（Banana/通用）：原图 + 红色高亮标注图，让模型「只改红色区域」
  */
 
-export function loadImg(src: string): Promise<HTMLImageElement> {
-  return new Promise((res, rej) => {
-    const img = new Image();
-    img.onload = () => res(img);
-    img.onerror = () => rej(new Error("图片解码失败"));
-    img.src = src;
-  });
+import { compactError } from "./errorText";
+
+function imageSourceHint(src: string) {
+  if (/^data:/i.test(src)) return "内嵌图片";
+  if (/^blob:/i.test(src)) return "本地临时图片";
+  try {
+    const url = new URL(src);
+    return url.hostname === "asset.localhost" || /^(asset|file):$/.test(url.protocol)
+      ? "本地资产" : url.host ? url.host.slice(0, 80) : "图片地址";
+  } catch { return "本地图片"; }
+}
+
+/** 上 canvas 前先取字节，避免资产协议或远程图片污染像素；不依赖图片 CORS 头。 */
+export async function loadImg(src: string): Promise<HTMLImageElement> {
+  let objectUrl: string | undefined;
+  try {
+    let input = src;
+    if (!/^(data|blob):/i.test(src)) {
+      // 延迟引入资产层，data/blob 与纯像素工具不额外初始化网络和 store。
+      const { fetchBytes } = await import("./services/assetFiles");
+      const { bytes, mime } = await fetchBytes(src);
+      input = objectUrl = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: mime }));
+    }
+    return await new Promise<HTMLImageElement>((res, rej) => {
+      const img = new Image();
+      img.onload = () => res(img);
+      img.onerror = () => rej(new Error("图片解码失败"));
+      img.src = input;
+    });
+  } catch (error) {
+    const detail = compactError(error instanceof Error ? error.message : String(error)).slice(0, 320);
+    throw new Error(`读取图片失败（${imageSourceHint(src)}）：${detail}`);
+  } finally {
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+  }
 }
 
 function canvasOf(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
@@ -222,4 +250,108 @@ export async function buildOutpaintCanvas(
   // 原图区域向内收 2px，让边缘也参与重绘，接缝更自然
   mctx.fillRect(l + 2, t + 2, W - 4, H - 4);
   return { image: ic.toDataURL("image/png"), mask: mc.toDataURL("image/png"), w: outW, h: outH };
+}
+
+export type EditSize = { w: number; h: number };
+type EditPads = { left: number; right: number; up: number; down: number };
+
+/** 所有合成与预览共用同一套整数几何，原图不重采样。 */
+export function outpaintGeometry(source: EditSize, pads: EditPads) {
+  const w = Math.round(source.w * (1 + pads.left + pads.right)), h = Math.round(source.h * (1 + pads.up + pads.down));
+  const l = Math.round(source.w * pads.left), t = Math.round(source.h * pads.up);
+  return { w, h, l, r: w - source.w - l, t, b: h - source.h - t };
+}
+
+export function editFeatherWidth(size: EditSize) {
+  return Math.max(1, Math.min(32, Math.round(Math.min(size.w, size.h) * .004)));
+}
+
+export function brushLimit(size: EditSize) {
+  return Math.max(180, Math.min(2048, Math.ceil(Math.max(size.w, size.h) / 4 / 16) * 16));
+}
+
+export function editComposePlan(op: 'inpaint' | 'outpaint', enabled: boolean, source: EditSize, output: EditSize, pads?: EditPads) {
+  const expected = op === 'outpaint' && pads ? outpaintGeometry(source, pads) : source;
+  const target = { w: expected.w, h: expected.h };
+  let reason: string | undefined;
+  if (!enabled) reason = '已关闭本地合成';
+  else if (op === 'outpaint' && (target.w > 16384 || target.h > 16384 || target.w * target.h > 64_000_000)) reason = '期望尺寸超过本地合成安全上限（单边 16384 / 64MP）';
+  else if (Math.abs((output.w / output.h) / (target.w / target.h) - 1) > .015 + Number.EPSILON) reason = '模型输出比例与期望偏差超过 1.5%';
+  const composited = !reason;
+  return { composited, result: composited ? target : output, reason, feather: editFeatherWidth(source) };
+}
+
+/** GPT Image 2.5：16 像素粒度、1:3–3:1、长边及总像素上限；不裁切改变目标比例。 */
+export function gptOutpaintSize(size: EditSize) {
+  const ratio = size.w / size.h;
+  if (!(size.w > 0 && size.h > 0) || !Number.isFinite(ratio) || ratio < 1 / 3 || ratio > 3)
+    return { valid: false, w: 0, h: 0, experimental: false, reason: 'GPT Image 2.5 仅支持 1:3–3:1，请调整扩展幅度' };
+  const scale = Math.min(1, 3840 / Math.max(size.w, size.h), Math.sqrt(3840 * 2160 / (size.w * size.h)));
+  const minimum = 256 / Math.min(size.w, size.h);
+  const factor = Math.max(scale, minimum);
+  let w = Math.max(256, Math.floor(size.w * factor / 16) * 16);
+  let h = Math.max(256, Math.floor(size.h * factor / 16) * 16);
+  if (w > h * 3) w = h * 3;
+  if (h > w * 3) h = w * 3;
+  return { valid: true, w, h, experimental: w * h > 2560 * 1440, reason: undefined };
+}
+
+/** 预乘 alpha 插值；零权重不写回，透明原图的隐藏 RGB 也保持原字节。 */
+function mixPixel(dst: Uint8ClampedArray, di: number, src: Uint8ClampedArray, si: number, weight: number) {
+  if (weight <= 0) return;
+  if (weight >= 1) { for (let c = 0; c < 4; c++) dst[di + c] = src[si + c]; return; }
+  const a = dst[di + 3] * (1 - weight), b = src[si + 3] * weight, alpha = a + b;
+  for (let c = 0; c < 3; c++) dst[di + c] = alpha ? (dst[di + c] * a + src[si + c] * b) / alpha : 0;
+  dst[di + 3] = alpha;
+}
+
+/** 向蒙版内部羽化：外部始终零权重。距离变换两遍扫描，避免大画布逐像素模糊。 */
+export function inpaintPixels(source: Uint8ClampedArray, output: Uint8ClampedArray, mask: Uint8ClampedArray, w: number, h: number, feather: number) {
+  const distance = new Float32Array(w * h);
+  for (let p = 0; p < distance.length; p++) distance[p] = mask[p * 4 + 3] ? feather : 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const p = y * w + x;
+    if (x) distance[p] = Math.min(distance[p], distance[p - 1] + 1);
+    if (y) distance[p] = Math.min(distance[p], distance[p - w] + 1);
+  }
+  for (let y = h - 1; y >= 0; y--) for (let x = w - 1; x >= 0; x--) {
+    const p = y * w + x;
+    if (x + 1 < w) distance[p] = Math.min(distance[p], distance[p + 1] + 1);
+    if (y + 1 < h) distance[p] = Math.min(distance[p], distance[p + w] + 1);
+    mixPixel(source, p * 4, output, p * 4, mask[p * 4 + 3] / 255 * Math.min(1, distance[p] / feather));
+  }
+  return source;
+}
+
+export async function composeInpaint(src: string, generated: string, maskPng: string): Promise<string> {
+  const [original, output, mask] = await Promise.all([loadImg(src), loadImg(generated), loadImg(maskPng)]);
+  const w = original.naturalWidth, h = original.naturalHeight;
+  const [canvas, ctx] = canvasOf(w, h), [, work] = canvasOf(w, h);
+  ctx.drawImage(original, 0, 0);
+  const pixels = ctx.getImageData(0, 0, w, h);
+  work.drawImage(output, 0, 0, w, h);
+  const model = work.getImageData(0, 0, w, h);
+  work.clearRect(0, 0, w, h);work.drawImage(mask, 0, 0, w, h);
+  inpaintPixels(pixels.data, model.data, work.getImageData(0, 0, w, h).data, w, h, editFeatherWidth({ w, h }));
+  ctx.putImageData(pixels, 0, 0);
+  return canvas.toDataURL('image/png');
+}
+
+export async function composeOutpaint(src: string, generated: string, pads: EditPads): Promise<string> {
+  const [original, output] = await Promise.all([loadImg(src), loadImg(generated)]);
+  const source = { w: original.naturalWidth, h: original.naturalHeight }, g = outpaintGeometry(source, pads);
+  const plan = editComposePlan('outpaint', true, source, { w: output.naturalWidth, h: output.naturalHeight }, pads);
+  if (!plan.composited) throw new Error(plan.reason);
+  const [canvas, ctx] = canvasOf(g.w, g.h), [, work] = canvasOf(source.w, source.h);
+  ctx.drawImage(output, 0, 0, g.w, g.h);work.drawImage(original, 0, 0);
+  // 只读取原图大小的局部；四周新增区保持模型缩放结果。
+  const result = ctx.getImageData(g.l, g.t, source.w, source.h), pixels = work.getImageData(0, 0, source.w, source.h);
+  for (let y = 0; y < source.h; y++) for (let x = 0; x < source.w; x++) {
+    const edge = Math.min(g.l ? x + .5 : Infinity, g.r ? source.w - x - .5 : Infinity,
+      g.t ? y + .5 : Infinity, g.b ? source.h - y - .5 : Infinity);
+    const i = (y * source.w + x) * 4;
+    mixPixel(result.data, i, pixels.data, i, Math.min(1, edge / plan.feather));
+  }
+  ctx.putImageData(result, g.l, g.t);
+  return canvas.toDataURL('image/png');
 }

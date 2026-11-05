@@ -24,8 +24,8 @@ async function bundle(contents, ui = false) {
     b.onResolve({ filter: /^(react|react\/jsx-runtime)$/ }, a => ({ path: a.path, namespace: 'qa' }));
     b.onResolve({ filter: /core\/agentRuntime\/models$/ }, () => ({ path: 'catalog', namespace: 'qa' }));
     b.onLoad({ filter: /.*/, namespace: 'qa' }, a => ({ contents: a.path === 'react' ? 'module.exports=globalThis.__agentPrefsHost.react;' : a.path === 'react/jsx-runtime' ? 'exports.jsx=exports.jsxs=globalThis.__agentPrefsHost.jsx;exports.Fragment="fragment";' : 'export const agentLocalTextRoutingModels=()=>globalThis.__agentPrefsHost.models;', loader: 'js' }));
-    b.onResolve({ filter: /ui\/(ModelPicker|NumberInput|kit)$/ }, a => ({ path: a.path.split('/').at(-1), namespace: 'widget' }));
-    b.onLoad({ filter: /.*/, namespace: 'widget' }, a => ({ contents: a.path === 'ModelPicker' ? 'export const ModelPicker="ModelPicker";' : a.path === 'NumberInput' ? 'export const NumberInput="NumberInput";' : 'export const Switch="Switch";export const Row="Row";export const Field="Field";', loader: 'js' }));
+    b.onResolve({ filter: /ui\/(ModelPicker|NumberInput|kit|PopSelect)$|(^|\/)SetUI$/ }, a => ({ path: a.path.split('/').at(-1), namespace: 'widget' }));
+    b.onLoad({ filter: /.*/, namespace: 'widget' }, a => ({ contents: a.path === 'ModelPicker' ? 'export const ModelPicker="ModelPicker";' : a.path === 'NumberInput' ? 'export const NumberInput="NumberInput";' : a.path === 'PopSelect' ? 'export const PopSelect="PopSelect";' : a.path === 'SetUI' ? 'export const SetPage="SetPage";export const SetCard="SetCard";export const SetRow="SetRow";export const SetCollapse="SetCollapse";' : 'export const Switch="Switch";export const Row="Row";export const Field="Field";', loader: 'js' }));
   } }] : [] });
   const module = { exports: {} }; new Function('module', 'exports', 'require', built.outputFiles[0].text)(module, module.exports, deps); return module.exports;
 }
@@ -92,14 +92,14 @@ await test('设置页复用三个原模型setter和联网思考开关', () => {
   const tree = render(), pickers = nodes(tree, n => n.type === 'ModelPicker'); assert.equal(pickers.length, 3); pickers.find(n => n.props.role === 'image').props.onChange('new::image'); assert.equal(ui.useAgent.getState().imageModelId, 'new::image'); const before = ui.useAgent.getState().webSearch; control(render(), '助手联网搜索').props.onChange(!before); assert.equal(ui.useAgent.getState().webSearch, !before); const thinking = ui.useAgent.getState().thinkingOn; control(render(), '助手思考模式').props.onChange(!thinking); assert.equal(ui.useAgent.getState().thinkingOn, !thinking);
 });
 await test('运行默认置于高级设置且保存不触发规划执行', () => {
-  const tree = render(); assert.ok(nodes(tree, n => n.type === 'details').length); control(tree, '默认运行模式').props.onChange({ target: { value: 'manual' } }); assert.equal(ui.useAgent.getState().autonomousPrefs.mode, 'manual'); control(render(), '默认最多调用').props.onChange({ target: { value: '9' } }); assert.equal(ui.useAgent.getState().autonomousPrefs.limits.maxCalls, 9); assert.equal(ui.useAgent.getState().running, false); assert.equal(nodes(tree, n => n.type === 'button' && /采用|返工|执行此项/.test(String(n.props.children))).length, 0);
+  const tree = render(); assert.ok(nodes(tree, n => n.type === 'details' || n.type === 'SetCollapse').length); control(tree, '默认运行模式').props.onChange('manual'); assert.equal(ui.useAgent.getState().autonomousPrefs.mode, 'manual'); control(render(), '默认最多调用').props.onChange({ target: { value: '9' } }); assert.equal(ui.useAgent.getState().autonomousPrefs.limits.maxCalls, 9); assert.equal(ui.useAgent.getState().running, false); assert.equal(nodes(tree, n => n.type === 'button' && /采用|返工|执行此项/.test(String(n.props.children))).length, 0);
 });
 await test('本地路由需明确名单规划锁且配置漂移不能保存', () => {
   control(render(), '启用本地文字自动选择').props.onChange(true);
   control(render(), '候选模型 local::qwen').props.onChange({ target: { checked: true } });
   control(render(), '候选模型 local::small').props.onChange({ target: { checked: true } });
-  control(render(), '默认规划模型').props.onChange({ target: { value: 'local::qwen' } });
-  control(render(), '默认正文锁定').props.onChange({ target: { value: 'local::small' } });
+  control(render(), '默认规划模型').props.onChange('local::qwen');
+  control(render(), '默认正文锁定').props.onChange('local::small');
   control(render(), '保存本地文字模型策略').props.onClick(); assert.deepEqual(ui.useAgent.getState().autonomousPrefs.textRouting, routing);
   control(render(), '排除模型 local::qwen').props.onChange({ target: { checked: true } });
   control(render(), '保存本地文字模型策略').props.onClick(); assert.deepEqual(ui.useAgent.getState().autonomousPrefs.textRouting, routing, '冲突策略不得覆盖原有效值'); assert.ok(nodes(render(), n => n.props?.role === 'status').length);

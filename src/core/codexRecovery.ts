@@ -57,6 +57,10 @@ export async function restoreAgentCodexOutputs(run:AgentRuntimeRun,task:AgentRun
  const check=async()=>{signal.throwIfAborted();assertRun();assertOutputs();if(getAgentRun(run.id)!==run||useBoard.getState().activeId!==run.boardId)throw Error('原运行或画布变化');const current=await captureCodexRecoveryScope(task.nodeId);signal.throwIfAborted();assertRun();assertOutputs();if(current.inputSignature!==scope.inputSignature)throw Error('原Codex输入/实际参考文件已变化，拒绝旧结果覆盖新稿');};
  await check();const result=await recoverCodexOriginal(record,true,signal);await check();
  if(result.status!=='completed'||result.record.state!=='complete'){
+  if(result.status==='not-dispatched'){
+   if(!['prepared','failed'].includes(result.record.state)||result.record.threadId!==null||result.record.turnId!==null||result.record.dispatchSha256!==null||result.record.outputs.length||result.images.length)throw Error('原日志有派发或产物证据，保留未知');
+   return{restored:false,state:result.status,terminal:{recordId:result.record.id,requestSha256:result.record.requestSha256,journalRevision:result.record.revision,threadId:null,turnId:null}};
+  }
   // 原turn明确终止不是继续等待的未知。部分item仍保留人工核对，不能说全无产物。
   if(['interrupted','failed'].includes(result.status)){
    if(result.record.state==='complete'||result.record.outputs.length||result.images.length)throw Error('原turn已终止但含部分/已完成结果，保留原文件待核对');

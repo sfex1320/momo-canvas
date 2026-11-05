@@ -7,7 +7,8 @@ import {useBoard} from "../../src/core/stores/boardStore";
 import {useUi} from "../../src/core/stores/uiStore";
 import {useSettings} from "../../src/core/stores/settingsStore";
 import {useDirector} from "../../src/core/stores/directorStore";
-import {PlanarSheetPanel} from "../../src/modules/canvas/PlanarSheetPanel";
+
+import {LayerEditor} from "../../src/modules/canvas/LayerEditor";
 import {H3AuthoringPanel} from "../../src/modules/studio/h3/H3AuthoringPanel";
 import {AssetLibrary} from "../../src/modules/assets/AssetLibrary";
 import {generatePlanarSheet,PLANAR_SHEET_RULES} from "../../src/core/planarSheet";
@@ -30,7 +31,7 @@ let reply={zh,en},hold=false,release:(()=>void)|undefined,imageCalls=0,reference
 window.fetch=async(input,init)=>{const url=String(input);if(/^(data:|blob:)/.test(url))return native(input,init);if(!url.startsWith("https://qa.invalid/"))throw Error("阻断真实网络："+url);if(hold)await new Promise<void>(r=>release=r);if(url.includes("/images/")){imageCalls++;reference=init?.body instanceof FormData&&[...init.body.keys()].some(k=>k.startsWith("image"));return Response.json({data:[{b64_json:fixture}]});}if(url.includes("chat/completions"))return new Response(`data: ${JSON.stringify({choices:[{delta:{content:JSON.stringify(reply)}}]})}\n\ndata: [DONE]\n\n`,{headers:{"content-type":"text/event-stream"}});throw Error("未定义模拟");};
 const check=(x:unknown,m:string)=>{if(!x)throw Error(m);},segment=()=>useDirector.getState().getById(project.id)!.scenes[0].segments[0];
 const delay=()=>new Promise(r=>setTimeout(r,30));
-function App(){const [log,setLog]=useState(""),[page,setPage]=useState("h3"),[running,setRunning]=useState(false),planar=useUi(s=>s.planarSheetNodeId),p=useDirector(s=>s.getById(project.id))!;
+function App(){const [log,setLog]=useState(""),[page,setPage]=useState("h3"),[running,setRunning]=useState(false),planar=useUi(s=>s.layerEditorNodeId),p=useDirector(s=>s.getById(project.id))!;
  const test=async(name:string,fn:()=>Promise<void>|void)=>{try{await fn();setLog(s=>s+"通过 · "+name+"\n");}catch(e){setLog(s=>s+"失败 · "+name+" "+String(e)+"\n");}};
  const run=async()=>{setLog("");setRunning(true);
   await test("单张平面总稿独立落画布，带真实源图参考与溯源",async()=>{const id=await generatePlanarSheet(sourceId,PLANAR_SHEET_RULES,"qa::gpt-image-1",1024,1024);check(id&&id!==sourceId&&reference&&imageCalls===1,"源图未传或单张未生成");const n=useBoard.getState().nodes.find(n=>n.id===id);check((n?.data as any).planarSheet.sourceNodeId===sourceId,"溯源丢失");useBoard.getState().spawnEdit(id!,"vectorize");check(useBoard.getState().edges.some(e=>e.source===id&&useBoard.getState().nodes.find(n=>n.id===e.target)?.type==="vectorize"),"矢量错误连接效果图");});
@@ -42,6 +43,6 @@ function App(){const [log,setLog]=useState(""),[page,setPage]=useState("h3"),[ru
   await test("总稿停止后迟到结果不插入画布",async()=>{hold=true;release=undefined;const before=useBoard.getState().nodes.length;const pending=generatePlanarSheet(sourceId,PLANAR_SHEET_RULES,"qa::gpt-image-1",1024,1024).catch(()=>null);for(let i=0;i<100&&!release;i++)await delay();abortNode(`planar-sheet:${sourceId}`);hold=false;release?.();await pending;check(useBoard.getState().nodes.length===before,"停止后仍插入节点");});
   setRunning(false);
  };
- return <ReactFlowProvider><nav style={{display:"flex",gap:12,padding:16}}><IcLogo size={32}/><button className="btn" onClick={()=>useUi.getState().setPlanarSheetNodeId(sourceId)}>平面总稿界面</button><button className="btn" onClick={()=>setPage("h3")}>双语编辑界面</button><button className="btn" onClick={()=>{useAssets.getState().setOpen(true);setPage("assets");}}>资产范围界面</button><button className="btn" disabled={running} onClick={()=>void run()}>运行新流程回归</button><span className="dock-item"><span className="di-ic"><IcLayers/></span></span></nav><pre role="status" style={{padding:16,whiteSpace:"pre-wrap"}}>{log}</pre>{page==="h3"?<main style={{maxWidth:1000,margin:"20px auto"}}><H3AuthoringPanel project={p} seg={p.scenes[0].segments[0]}/></main>:<AssetLibrary/>}{planar&&<PlanarSheetPanel key={planar}/>}</ReactFlowProvider>;
+ return <ReactFlowProvider><nav style={{display:"flex",gap:12,padding:16}}><IcLogo size={32}/><button className="btn" onClick={()=>useUi.getState().setPlanarSheetNodeId(sourceId)}>平面总稿界面</button><button className="btn" onClick={()=>setPage("h3")}>双语编辑界面</button><button className="btn" onClick={()=>{useAssets.getState().setOpen(true);setPage("assets");}}>资产范围界面</button><button className="btn" disabled={running} onClick={()=>void run()}>运行新流程回归</button><span className="dock-item"><span className="di-ic"><IcLayers/></span></span></nav><pre role="status" style={{padding:16,whiteSpace:"pre-wrap"}}>{log}</pre>{page==="h3"?<main style={{maxWidth:1000,margin:"20px auto"}}><H3AuthoringPanel project={p} seg={p.scenes[0].segments[0]}/></main>:<AssetLibrary/>}{planar&&<LayerEditor key={planar}/>}</ReactFlowProvider>;
 }
 createRoot(document.getElementById("root")!).render(<App/>);

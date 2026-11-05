@@ -25,11 +25,14 @@ import { useLocalAsr } from "./localAsrStore";
 import { toast } from "./uiStore";
 import { grsaiGptRoute } from "../modelMeta";
 import { normalizeHotkeys } from "../hotkeys";
+import { normalizeProxyEndpoint } from "../proxyEndpoint";
+import { normalizeProxyCore, proxyCoreSecrets } from "../proxyCoreImport";
+export { normalizeProxyEndpoint } from "../proxyEndpoint";
 
 /** API Key 落盘加密前缀（DPAPI 密文 hex）；内存中始终是明文，只有写盘/读盘时转换 */
 const KEY_ENC_PREFIX = "dpapi:";
 
-/** 落盘前把 providers/search/eagle 的密钥换成 DPAPI 密文（返回浅拷贝；加密失败保持明文——不比现状更差） */
+/** 落盘前把密钥和转发密码换成 DPAPI 密文（返回浅拷贝；加密失败保持明文） */
 async function encryptKeysForDisk(s: Settings): Promise<Settings> {
   if (!isTauri) return s; // 浏览器预览无 DPAPI：保持明文
   const { invoke } = await import("@tauri-apps/api/core");
@@ -44,15 +47,21 @@ async function encryptKeysForDisk(s: Settings): Promise<Settings> {
   }
   const search = s.search.apiKey ? { ...s.search, apiKey: await enc(s.search.apiKey) } : s.search;
   const eagleToken = s.eagle?.apiToken ? { ...s.eagle, apiToken: await enc(s.eagle.apiToken) } : s.eagle;
-  return { ...s, models: { ...s.models, providers }, search, eagle: eagleToken };
+  const proxies = [];
+  for (const p of s.network.proxies ?? []) proxies.push(p.password ? { ...p, password: await enc(p.password) } : p);
+  const nodes = [];
+  for (const n of s.network.core?.nodes ?? []) nodes.push({ ...n, secret: await enc(n.secret) });
+  return { ...s, models: { ...s.models, providers }, search, eagle: eagleToken, network: { ...s.network, ...(s.network.proxies ? { proxies } : {}), ...(s.network.core ? { core: { ...s.network.core, nodes } } : {}) } };
 }
 
-/** 加载后把 dpapi: 前缀的 apiKey 解回明文（失败保留原值并提示重填——换机器/换用户后 DPAPI 解不开） */
+/** 加载后解密密钥和转发密码（失败保留原值并提示重填） */
 async function decryptKeysFromDisk(s: Settings): Promise<Settings> {
   const need =
     s.models.providers.some((p) => p.apiKey?.startsWith(KEY_ENC_PREFIX)) ||
     !!s.search.apiKey?.startsWith(KEY_ENC_PREFIX) ||
-    !!s.eagle?.apiToken?.startsWith(KEY_ENC_PREFIX);
+    !!s.eagle?.apiToken?.startsWith(KEY_ENC_PREFIX) ||
+    !!s.network.proxies?.some((p) => p.password?.startsWith(KEY_ENC_PREFIX)) ||
+    !!s.network.core?.nodes.some(n => n.secret?.startsWith(KEY_ENC_PREFIX));
   if (!need || !isTauri) return s;
   const { invoke } = await import("@tauri-apps/api/core");
   let failed = 0;
@@ -69,8 +78,12 @@ async function decryptKeysFromDisk(s: Settings): Promise<Settings> {
   for (const p of s.models.providers) providers.push(p.apiKey ? { ...p, apiKey: await dec(p.apiKey) } : p);
   const search = s.search.apiKey ? { ...s.search, apiKey: await dec(s.search.apiKey) } : s.search;
   const eagleToken = s.eagle?.apiToken ? { ...s.eagle, apiToken: await dec(s.eagle.apiToken) } : s.eagle;
-  if (failed) toast(`有 ${failed} 个 API Key 解密失败（DPAPI 绑定本机用户），请到「设置 → 模型配置」重新填写`, "err");
-  return { ...s, models: { ...s.models, providers }, search, eagle: eagleToken };
+  const proxies = [];
+  for (const p of s.network.proxies ?? []) proxies.push(p.password ? { ...p, password: await dec(p.password) } : p);
+  const nodes = [];
+  for (const n of s.network.core?.nodes ?? []) nodes.push({ ...n, secret: await dec(n.secret) });
+  if (failed) toast(`有 ${failed} 个 API Key 或转发密码解密失败（含服务器节点凭据，DPAPI 绑定本机用户），请到设置中重新填写或导入`, "err");
+  return { ...s, models: { ...s.models, providers }, search, eagle: eagleToken, network: { ...s.network, ...(s.network.proxies ? { proxies } : {}), ...(s.network.core ? { core: { ...s.network.core, nodes } } : {}) } };
 }
 
 /**
@@ -230,6 +243,7 @@ type SettingsState = {
   upsertProvider: (p: ProviderCard) => void;
   removeProvider: (id: string) => void;
   setDefault: (role: ModelRole, id: string) => void;
+  setCodexDefault: (role: "chat" | "image", on: boolean) => { restored?: string; fallback?: boolean };
   reorderProviders: (from: number, to: number) => void;
   /** 从导出的 JSON 恢复整套配置 */
   importSettings: (raw: unknown) => void;
@@ -240,8 +254,15 @@ function normalize(v: Partial<Settings>): Settings {
   const providers = normalizeProviders(v.models?.providers ?? []);
   const protos = syncPresetProtocols(providers, v.customProtocols ?? []);
   return {
+    codexAllowCredits: v.codexAllowCredits === true,
     modelPickerMode: v.modelPickerMode === "provider" ? "provider" : "flat",
-    models: fixDefaults({ providers, defaults: v.models?.defaults ?? {} }),
+    models: fixDefaults({
+      providers, defaults: v.models?.defaults ?? {},
+      restoreDefaults: Object.fromEntries(ROLES.flatMap(role => {
+        const key = v.models?.restoreDefaults?.[role];
+        return typeof key === "string" ? [[role, key]] : [];
+      })),
+    }),
     search: { ...DEFAULT_SETTINGS.search, ...(v.search ?? {}) },
     save: { ...DEFAULT_SETTINGS.save, ...(v.save ?? {}) },
     comfy: { ...DEFAULT_SETTINGS.comfy, ...(v.comfy ?? {}) },
@@ -249,7 +270,7 @@ function normalize(v: Partial<Settings>): Settings {
     cursorStyle: normalizeCursorStyle(v.cursorStyle),
     gpuBoost: v.gpuBoost ?? true,
     sound: { ...DEFAULT_SETTINGS.sound, ...(v.sound ?? {}) },
-    hotkeys: normalizeHotkeys(v.hotkeys),
+    hotkeys: { ...normalizeHotkeys(v.hotkeys), addVectorize: "" }, // 旧智能矢量入口退役，保留键名以兼容旧设置。
     // 兼容旧快捷方式；网站与系统图标字段从同一个归一化入口加载/导入。
     shortcuts: (v.shortcuts ?? []).filter(s=>s&&typeof s.path==="string"&&s.path.trim()).map(s=>({...s,kind:/^https?:\/\//i.test(s.path)?"website":s.kind==="folder"?"folder":"app",icon:typeof s.icon==="string"&&s.icon.startsWith("data:image/")?s.icon:undefined})),
     customProtocols: protos,
@@ -286,7 +307,10 @@ function normalize(v: Partial<Settings>): Settings {
         })),
     },
     // 网络出口：浅合并默认值，老数据无此键 → 默认跟随系统代理
-    network: { ...DEFAULT_SETTINGS.network, ...(v.network ?? {}) },
+    network: { ...DEFAULT_SETTINGS.network, ...(v.network ?? {}), core: normalizeProxyCore(v.network?.core), proxies: (Array.isArray(v.network?.proxies) ? v.network.proxies : []).flatMap(p => {
+      const node = normalizeProxyEndpoint(p);
+      return node?.id ? [node] : [];
+    }) },
     imageRequest: normalizeImageRequest(v.imageRequest),
   };
 }
@@ -371,7 +395,7 @@ let initOnce: Promise<void> | null = null;
 void import("./logStore").then(({ registerSecretSource }) => {
   registerSecretSource(() => {
     const s = useSettings.getState().settings;
-    return [...s.models.providers.map((p) => p.apiKey), s.search.apiKey].filter(Boolean);
+    return [...s.models.providers.map((p) => p.apiKey), s.search.apiKey, ...(s.network.proxies ?? []).flatMap(p => [p.username ?? "", p.password ?? ""]), ...proxyCoreSecrets(s.network.core?.nodes ?? [])].filter(Boolean);
   });
 });
 
@@ -456,18 +480,48 @@ export const useSettings = create<SettingsState>((set, get) => {
       const s = get().settings;
       const exists = s.models.providers.some((x) => x.id === p.id);
       const providers = exists ? s.models.providers.map((x) => (x.id === p.id ? p : x)) : [...s.models.providers, p];
-      commit({ ...s, models: fixDefaults({ providers, defaults: s.models.defaults }) });
+      commit({ ...s, models: fixDefaults({ ...s.models, providers }) });
     },
 
     removeProvider: (id) => {
       const s = get().settings;
       const providers = s.models.providers.filter((p) => p.id !== id);
-      commit({ ...s, models: fixDefaults({ providers, defaults: s.models.defaults }) });
+      commit({ ...s, models: fixDefaults({ ...s.models, providers }) });
     },
 
     setDefault: (role, id) => {
+      if ((role === "chat" || role === "image") && splitModelKey(id).pid === "codex-membership") {
+        get().setCodexDefault(role, true);
+        return;
+      }
       const s = get().settings;
-      commit({ ...s, models: { ...s.models, defaults: { ...s.models.defaults, [role]: id } } });
+      const restoreDefaults = { ...s.models.restoreDefaults };
+      delete restoreDefaults[role];
+      commit({ ...s, models: { ...s.models, restoreDefaults, defaults: { ...s.models.defaults, [role]: id } } });
+    },
+    setCodexDefault: (role, on) => {
+      const s = get().settings;
+      const current = s.models.defaults[role];
+      const isCodex = splitModelKey(current).pid === "codex-membership";
+      if (on === isCodex) return {};
+      const restoreDefaults = { ...s.models.restoreDefaults };
+      let next: string | undefined;
+      let result: { restored?: string; fallback?: boolean } = {};
+      if (on) {
+        if (current) restoreDefaults[role] = current;
+        else delete restoreDefaults[role];
+        next = modelKey("codex-membership", role === "chat" ? "codex-chat" : "codex-image");
+      } else {
+        const all = injectLocalGgufProviders(s.models.providers).filter(p => p.id !== "codex-membership");
+        const saved = splitModelKey(restoreDefaults[role]);
+        const previous = all.find(p => p.id === saved.pid && saved.model && p.models[role]?.models.includes(saved.model));
+        const first = all.find(p => p.models[role]?.models.length);
+        next = previous ? modelKey(previous.id, saved.model!) : first ? modelKey(first.id, first.models[role]!.models[0]) : undefined;
+        result = previous ? { restored: next } : { restored: next, fallback: true };
+        delete restoreDefaults[role];
+      }
+      commit({ ...s, models: { ...s.models, restoreDefaults, defaults: { ...s.models.defaults, [role]: next } } });
+      return result;
     },
     reorderProviders: (from, to) => {
       const s = get().settings;
@@ -475,7 +529,7 @@ export const useSettings = create<SettingsState>((set, get) => {
       if (from < 0 || from >= providers.length || to < 0 || to >= providers.length || from === to) return;
       const [moved] = providers.splice(from, 1);
       providers.splice(to, 0, moved);
-      commit({ ...s, models: fixDefaults({ providers, defaults: s.models.defaults }) });
+      commit({ ...s, models: fixDefaults({ ...s.models, providers }) });
     },
   };
 });
@@ -496,36 +550,70 @@ export function flattenCard(p: ProviderCard, role: ModelRole, model?: string): M
   return role === "image" ? grsaiGptRoute(card) : card;
 }
 
-/** 解析节点应使用的模型：节点指定的「pid::model」 > 角色默认 > 第一家配了该角色的。兼容旧数据的纯 pid。 */
-export function resolveModelCard(role: ModelRole, key?: string): ModelCard {
+export type ModelSelection = {
+  error?: string;
+  key?: string;
+  providerName?: string;
+  modelLabel?: string;
+  source: "node" | "default" | "fallback" | "none";
+  missing?: string;
+  codex?: boolean;
+};
+
+/** 界面描述与运行请求共用同一解析；只读取配置，不修补默认或节点值。 */
+function selectModel(role: ModelRole, key?: string): { card: ModelCard | null; selection: ModelSelection; error?: string } {
   const { providers, defaults } = useSettings.getState().settings.models;
   // 注入本地 GGUF 虚拟服务商（只在内存，不写盘）
   const all = injectLocalGgufProviders(providers);
   const sel = splitModelKey(key);
   const def = splitModelKey(defaults[role]);
   const wanted = sel.pid ? sel : def;
+  // 本地 ASR 未就绪时保持拒绝调用，界面也不能误报为回退网络模型。
   if (role === "asr" && wanted.pid === "local-asr") {
     const local = useLocalAsr.getState();
-    if (!local.loaded) throw new Error("本地语音识别配置正在加载，请稍候");
-    const model = local.status?.models.find(m => m.id === wanted.model);
-    if (!model?.ready) throw new Error("本地 ASR 引擎或模型未就绪，请到设置 → 模型配置修复；录音不会上传");
+    const error = !local.loaded ? "本地语音识别配置正在加载，请稍候"
+      : !local.status?.models.find(m => m.id === wanted.model)?.ready ? "本地 ASR 引擎或模型未就绪，请到设置 → 模型配置修复；录音不会上传" : undefined;
+    if (error) return { card: null, selection: { source: "none", missing: sel.pid ? key : defaults[role], error }, error };
   }
   const hasRole = (x: ProviderCard) => !!x.models[role]?.models.length;
   let p: ProviderCard | undefined;
   let model: string | undefined;
+  let source: ModelSelection["source"] = "none";
+  let missing: string | undefined = key && !sel.pid ? key : undefined;
   if (sel.pid) {
     p = all.find((x) => x.id === sel.pid && hasRole(x));
     model = sel.model;
+    source = "node";
+    if (!p || (model !== undefined && !p.models[role]!.models.includes(model))) missing = key;
   }
   if (!p) {
     p = all.find((x) => x.id === def.pid && hasRole(x));
     model = def.model;
+    source = "default";
+    if (!p || (model !== undefined && !p.models[role]!.models.includes(model))) missing ??= defaults[role];
   }
   if (!p) {
     p = all.find(hasRole);
     model = undefined;
+    source = "fallback";
   }
+  if (p && model !== undefined && !p.models[role]!.models.includes(model)) source = "fallback";
   const card = p ? flattenCard(p, role, model) : null;
+  if (!card) return { card: null, selection: { source: "none", ...(missing ? { missing } : {}) } };
+  const codex = card.id === "codex-membership";
+  const modelLabel = codex ? (role === "chat" ? "Codex 对话" : "Codex 生图")
+    : card.id === "local-asr" ? (useLocalAsr.getState().status?.models.find(m => m.id === card.model)?.name ?? card.model) : card.model;
+  return { card, selection: { key: modelKey(card.id, card.model), providerName: card.name, modelLabel, source, ...(missing ? { missing } : {}), ...(codex ? { codex: true } : {}) } };
+}
+
+export function describeModelSelection(role: ModelRole, key?: string): ModelSelection {
+  return selectModel(role, key).selection;
+}
+
+/** 解析节点应使用的模型：节点指定 > 角色默认 > 第一家配了该角色的。 */
+export function resolveModelCard(role: ModelRole, key?: string): ModelCard {
+  const { card, error } = selectModel(role, key);
+  if (error) throw new Error(error);
   if (!card) throw new Error(`还没有可用的${ROLE_LABEL[role]}：请到「设置 → 模型配置」添加服务商并配置模型`);
   return card;
 }

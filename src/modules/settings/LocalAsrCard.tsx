@@ -8,12 +8,12 @@ import { transcribeLocal } from "../../core/services/localAsr";
 import { errMsg, isTauri } from "../../core/utils";
 import { toast } from "../../core/stores/uiStore";
 import type { LocalAsrScan } from "../../core/types";
+import { SetCard } from "./SetUI";
 
 /** 与助手共用本地 ASR，下载任务保存在 store，关闭设置不丢进度。 */
 export function LocalAsrCard() {
   const { status, error: storeError, taskId, progress } = useLocalAsr();
   const defaultKey = useSettings(s => s.settings.models.defaults.asr);
-  const [expanded, setExpanded] = useState(false);
   const [mode, setMode] = useState<"default" | "manual" | "scan">("default");
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
   const [scan, setScan] = useState<LocalAsrScan>();
@@ -87,13 +87,20 @@ export function LocalAsrCard() {
     } catch (e) { release(); setError(errMsg(e)); }
     finally { if (alive.current) setBusy(false); }
   };
-  return <section className="local-asr-card">
-    <div className="local-asr-actions"><b>本地语音识别 ASR</b><span>{defaultModel?.ready ? `已启用 · ${defaultModel.name}` : "录音转文字 · 可离线运行"}</span><button className="btn sm" aria-expanded={expanded} onClick={() => setExpanded(v => !v)}>{expanded ? "收起" : "配置与试用"}</button></div>
-    {expanded && <>
-      <p className="set-hint">用于助手语音输入与语音通话的听写。下载后录音在本机处理，无需 API Key、Python 或独立显卡；语言回复和朗读仍使用各自配置的模型。</p>
-      {!isTauri && <p role="status">请在 MOMO 桌面应用中配置本地模型。</p>}
-      <div className="local-asr-actions" role="group" aria-label="本地语音识别配置方式">
-        {([["default", "默认配置 / 下载"], ["manual", "自己选择"], ["scan", "搜索本地已下载"]] as const).map(([key, label]) => <button key={key} className={`btn sm ${mode === key ? "primary" : ""}`} aria-pressed={mode === key} onClick={() => setMode(key)}>{label}</button>)}
+  const statusBadge = defaultModel?.ready ? <span className="set-badge ok">已启用 · {defaultModel.name}</span> : status?.models.some(m => m.ready) ? <span className="set-badge warn">已安装 · 未设为默认</span> : <span className="set-badge dim">未配置</span>;
+  return <>
+    <SetCard title="语音识别模型" badge={statusBadge}
+      desc="用于助手语音输入与语音通话的听写；录音在本机处理，不需要 API Key 或独立显卡。"
+      help="语言回复和朗读仍使用各自配置的模型。本地识别引擎为 whisper.cpp，模型为 ggml-*.bin。"
+      actions={<><button className="btn sm" disabled={!isTauri || blocked} onClick={() => void run(() => useLocalAsr.getState().refresh())}>刷新状态</button><button className="btn sm" disabled={!status?.root} onClick={() => void run(async () => { if (status?.root) await openPath(status.root); })}>打开配置目录</button></>}>
+      {!isTauri && <p className="set-hint warn" role="status">请在 MOMO 桌面应用中配置本地模型。</p>}
+      {(error || storeError) && <p className="set-hint danger" role="alert">{error || storeError}</p>}
+    </SetCard>
+
+    <SetCard title="① 获取模型"
+      help={mode === "default" ? "官方来源：ggml-org/whisper.cpp 与 ggerganov/whisper.cpp。首次需要联网，完成后可离线使用；网络不可达时可手动导入。" : mode === "manual" ? "选择 whisper.cpp 的 ggml-*.bin 模型；现有文件保留原位置。SenseVoice ONNX、PyTorch 等其他格式不能直接交给此引擎。" : "搜索 MOMO 配置目录、下载目录及用户 models 文件夹，也可指定目录。搜索有深度和数量限制，不扫描整盘。"}>
+      <div className="set-seg" role="group" aria-label="本地语音识别配置方式">
+        {([["default", "下载推荐模型"], ["manual", "选择已有文件"], ["scan", "搜索本地文件"]] as const).map(([key, label]) => <button key={key} className={mode === key ? "on" : ""} aria-pressed={mode === key} onClick={() => setMode(key)}>{label}</button>)}
       </div>
       {mode === "default" && <div className="local-asr-presets">
         {status?.presets.map(p => {
@@ -101,22 +108,25 @@ export function LocalAsrCard() {
           const enabled = !!model?.ready && defaultKey === `local-asr::${model.id}`;
           return <div key={p.id} className="local-asr-preset"><b>{p.name}</b><small>{p.note}</small>
             <span className={`set-badge ${enabled ? "ok" : "dim"}`}>{enabled ? "已启用" : model?.ready ? "已安装 · 可离线使用" : model ? "已下载 · 需修复引擎" : "未安装"}</span>
-            <button className={`btn sm ${p.id === "whisper-base" ? "primary" : ""}`} disabled={blocked || !isTauri || enabled} onClick={() => model?.ready ? enable(model.id) : void install(p.id)}>{enabled ? "已启用" : model?.ready ? "启用已安装模型" : model ? "修复并启用" : "下载并启用"}</button>
+            <button className={`btn sm ${p.id === "whisper-base" && !enabled ? "primary" : ""}`} disabled={blocked || !isTauri || enabled} onClick={() => model?.ready ? enable(model.id) : void install(p.id)}>{enabled ? "已启用" : model?.ready ? "启用已安装模型" : model ? "修复并启用" : "下载并启用"}</button>
           </div>;
         })}
-        <small>官方来源：ggml-org/whisper.cpp 与 ggerganov/whisper.cpp。首次需要联网，完成后可离线使用。网络不可达时可手动导入。</small>
       </div>}
-      {mode === "manual" && <><p className="set-hint">选择 whisper.cpp 的 ggml-*.bin 模型；现有文件保留原位置。其他格式（如 SenseVoice ONNX、PyTorch）不能直接交给此引擎。</p><div className="local-asr-actions"><button className="btn sm" disabled={blocked || !isTauri} onClick={() => void choose("model")}>选择模型文件</button><button className="btn sm" disabled={blocked || !isTauri} onClick={() => void choose("engine")}>选择识别引擎</button><button className="btn sm" disabled={blocked || !isTauri} onClick={() => void install("engine")}>仅下载官方引擎</button></div></>}
-      {mode === "scan" && <><p className="set-hint">搜索 MOMO 配置目录、下载目录及用户 models 文件夹；也可指定目录。搜索有深度和数量限制，不扫描整盘。</p><div className="local-asr-actions"><button className="btn sm" disabled={blocked || !isTauri} onClick={() => void search(false)}>搜索常用目录</button><button className="btn sm" disabled={blocked || !isTauri} onClick={() => void search(true)}>选择文件夹搜索</button></div>
-        {scan && <div>{scan.candidates.length === 0 && <p>未找到兼容模型或引擎，可选择其他目录或使用默认下载。</p>}{scan.truncated && <p>已到扫描上限，未搜索全部子目录；请选择更具体的文件夹。</p>}{scan.candidates.map(c => <div className="local-asr-file" key={c.path}><span title={c.path}>{c.kind === "model" ? "模型" : "引擎"} · {c.path}</span><button className="btn sm" disabled={blocked} onClick={() => void run(async () => { await useLocalAsr.getState().bind(c.kind === "model" ? { modelPath: c.path } : { executable: c.path }); })}>使用此文件</button></div>)}</div>}
+      {mode === "manual" && <div className="set-actions"><button className="btn sm" disabled={blocked || !isTauri} onClick={() => void choose("model")}>选择模型文件</button><button className="btn sm" disabled={blocked || !isTauri} onClick={() => void choose("engine")}>选择识别引擎</button><button className="btn sm" disabled={blocked || !isTauri} onClick={() => void install("engine")}>仅下载官方引擎</button></div>}
+      {mode === "scan" && <>
+        <div className="set-actions"><button className="btn sm" disabled={blocked || !isTauri} onClick={() => void search(false)}>搜索常用目录</button><button className="btn sm" disabled={blocked || !isTauri} onClick={() => void search(true)}>选择文件夹搜索</button></div>
+        {scan && <div>{scan.candidates.length === 0 && <p className="set-hint">未找到兼容模型或引擎，可选择其他目录或改用“下载推荐模型”。</p>}{scan.truncated && <p className="set-hint warn">已到扫描上限，未搜索全部子目录；请选择更具体的文件夹。</p>}{scan.candidates.map(c => <div className="local-asr-file" key={c.path}><span title={c.path}>{c.kind === "model" ? "模型" : "引擎"} · {c.path}</span><button className="btn sm" disabled={blocked} onClick={() => void run(async () => { await useLocalAsr.getState().bind(c.kind === "model" ? { modelPath: c.path } : { executable: c.path }); })}>使用此文件</button></div>)}</div>}
       </>}
-      {progress && <div role="status"><p>{progress.stage} {progress.total > 0 ? `${Math.round(progress.received / progress.total * 100)}%` : ""}</p><progress max={progress.total || 1} value={progress.received} /><button className="btn sm" onClick={() => void useLocalAsr.getState().cancel().catch(e => setError(errMsg(e)))}>停止下载</button></div>}
-      <div className="local-asr-installed"><b>本机模型</b>{status?.models.length ? status.models.map(m => <div className="local-asr-file" key={m.id}><span title={m.path}>{m.name}<small>{m.ready ? "已就绪" : "模型或引擎缺失"} · {m.path}</small></span><button className="btn sm" disabled={blocked || !m.ready || defaultKey === `local-asr::${m.id}`} onClick={() => enable(m.id)}>{defaultKey === `local-asr::${m.id}` ? "默认识别" : "设为默认"}</button></div>) : <p className="set-hint">尚未登记模型，请选择上方任一方式。</p>}</div>
-      <p className="set-hint">引擎：{status?.engineReady ? status.executable : "尚未配置"}</p>
-      <div className="local-asr-actions"><button className="btn sm" disabled={!isTauri || blocked} onClick={() => void run(() => useLocalAsr.getState().refresh())}>刷新状态</button><button className="btn sm" disabled={!status?.root} onClick={() => void run(async () => { if (status?.root) await openPath(status.root); })}>打开配置目录</button><button className="btn sm primary" disabled={!isTauri || !defaultModel?.ready || (blocked && !recording)} onClick={() => void record()}>{recording ? "结束录音并识别" : "试用麦克风（最多 30 秒）"}</button>{busy && controller.current && !recording && <button className="btn sm" onClick={() => controller.current?.abort()}>停止识别</button>}</div>
-      {busy && <p role="status">正在处理，请稍候…</p>}
+      {progress && <div className="set-progress" role="status"><span>{progress.stage}</span><progress max={progress.total || 1} value={progress.received} /><b>{progress.total > 0 ? `${Math.round(progress.received / progress.total * 100)}%` : ""}</b><button className="btn sm" onClick={() => void useLocalAsr.getState().cancel().catch(e => setError(errMsg(e)))}>停止下载</button></div>}
+    </SetCard>
+
+    <SetCard title="② 本机模型" desc={`识别引擎：${status?.engineReady ? status.executable : "尚未配置"}`}>
+      {status?.models.length ? status.models.map(m => <div className="local-asr-file" key={m.id}><span title={m.path}>{m.name}<small>{m.ready ? "已就绪" : "模型或引擎缺失"} · {m.path}</small></span><button className="btn sm" disabled={blocked || !m.ready || defaultKey === `local-asr::${m.id}`} onClick={() => enable(m.id)}>{defaultKey === `local-asr::${m.id}` ? "默认识别" : "设为默认"}</button></div>) : <p className="set-hint">尚未登记模型，请在上一步任选一种方式获取。</p>}
+    </SetCard>
+
+    <SetCard title="③ 试用" desc="对着麦克风说一句话，最多 30 秒。">
+      <div className="set-actions"><button className="btn sm primary" disabled={!isTauri || !defaultModel?.ready || (blocked && !recording)} onClick={() => void record()}>{recording ? "结束录音并识别" : "开始试用麦克风"}</button>{busy && controller.current && !recording && <button className="btn sm" onClick={() => controller.current?.abort()}>停止识别</button>}{busy && <span className="set-hint" role="status">正在处理，请稍候…</span>}</div>
       {result && <p className="local-asr-result" role="status">{result}</p>}
-      {(error || storeError) && <p role="alert">{error || storeError}</p>}
-    </>}
-  </section>;
+    </SetCard>
+  </>;
 }

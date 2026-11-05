@@ -1,3 +1,4 @@
+import {useBackgroundSession} from '../../../core/backgroundSession';
 /**
  * AI 导演工位（导演台 3.2 · 方案 §6）— 项目级理解 / 诊断 / 提案 / 计划
  *
@@ -9,7 +10,7 @@
  *    plan 计划卡 / questions 决策卡——自由文本永远不直接写项目（§8.1）；
  *  - 右栏诊断是确定性分析（checkContinuity/进度/质检）的实时投影，AI 只组织不重算。
  */
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { useDirector } from "../../../core/stores/directorStore";
 import { useDirectorCtx } from "../../../core/directorContext";
 import { resolveModelCard } from "../../../core/stores/settingsStore";
@@ -21,7 +22,7 @@ import {
 } from "../../../core/studio/directorAgent";
 import { useAgentProposals } from "../../../core/studio/agentGateway";
 import { buildObjectIndex } from "../../../core/studio/objectIndex";
-import { useJobCenter } from "../../../core/studio/jobCenter";
+import { jobCenter, useJobCenter } from "../../../core/studio/jobCenter";
 import { errMsg } from "../../../core/utils";
 import { clearDirectorChat } from "../../../core/directorEngine";
 import { AskCard } from "../../director/AskCard";
@@ -33,6 +34,7 @@ import {
 import type { DirectorFinding, DirectorMsg, DirectorPlanItem, DirectorProject, DirectorProposal } from "../../../core/types";
 
 export function AIDirectorStation({ project }: { project: DirectorProject }) {
+  const {useState,useRef}=useBackgroundSession(`director-ai:${project.id}`);
   const updateProject = useDirector((s) => s.updateProject);
   const ctxSegId = useDirectorCtx((s) => s.segId);
   const setSeg = useDirectorCtx((s) => s.setSeg);
@@ -79,6 +81,7 @@ export function AIDirectorStation({ project }: { project: DirectorProject }) {
     setInput("");
     setStreamText("");
     abortRef.current = new AbortController();
+    const controller=abortRef.current,job=jobCenter.begin({projectId:project.id,kind:"analyze",label:"AI 导演",cancellable:true,cancelRun:()=>controller.abort()});
     try {
       await runDirector(project.id, text, {
         segId: ctxSegId,
@@ -88,7 +91,9 @@ export function AIDirectorStation({ project }: { project: DirectorProject }) {
           requestAnimationFrame(() => listRef.current?.scrollTo({ top: 1e9 }));
         },
       });
+      job.done();
     } catch (e) {
+      if(controller.signal.aborted)job.cancel();else job.fail(errMsg(e));
       useUi.getState().toast?.(errMsg(e), "err");
     } finally {
       setStreamText(null);
@@ -105,9 +110,11 @@ export function AIDirectorStation({ project }: { project: DirectorProject }) {
       if (!segView) return void useUi.getState().toast?.("请先在 H3 工位选中一个片段", "err");
       setStreamText("");
       abortRef.current = new AbortController();
+      const controller=abortRef.current,job=jobCenter.begin({projectId:project.id,segmentId:segView.segment.id,kind:"analyze",label:"视觉审片",cancellable:true,cancelRun:()=>controller.abort()});
       try {
-        await runVisualReview(project.id, segView.segment.id, { onText: setStreamText, signal: abortRef.current.signal });
+        await runVisualReview(project.id, segView.segment.id, { onText: setStreamText, signal: abortRef.current.signal });job.done();
       } catch (e) {
+        if(controller.signal.aborted)job.cancel();else job.fail(errMsg(e));
         useUi.getState().toast?.(errMsg(e), "err");
       } finally {
         setStreamText(null);

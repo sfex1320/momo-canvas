@@ -9,16 +9,20 @@ const sourceRoot=process.env.MOMO_TEST_SOURCE_ROOT?resolve(process.env.MOMO_TEST
 const require=createRequire(resolve(dependencyRoot,'package.json'));
 const {build}=createRequire(require.resolve('vite/package.json'))('esbuild');
 const q={requests:[],chats:0,answer:'确认生成',nodes:[],errors:[],card:{id:'test',model:'test-image',name:'测试模型',protocol:'openai'}};
-const state={mode:'edit',draft:'只把衣服改成红色，其余不变。',attachments:['selected-image'],messages:[{role:'assistant',text:'旧方案',results:[{kind:'image',src:'old-image',prompt:'旧整图长词'.repeat(1000)}]}],running:false,referenceMode:'auto',summary:'',summaryUpto:0,epoch:0,webSearch:false,
+const state={autonomousPrefs:{},mode:'edit',draft:'只把衣服改成红色，其余不变。',attachments:['selected-image'],messages:[{role:'assistant',text:'旧方案',results:[{kind:'image',src:'old-image',prompt:'旧整图长词'.repeat(1000)}]}],running:false,referenceMode:'auto',summary:'',summaryUpto:0,epoch:0,webSearch:false,
  setDraft(v){this.draft=v},pushUser(text,images){this.messages.push({role:'user',text,images,referenceMode:this.referenceMode})},beginAssistant(){const id='reply-'+this.messages.length;this.messages.push({id,role:'assistant',steps:[]});return id},updateMsg(id,patch){Object.assign(this.messages.find(m=>m.id===id),patch)},addStep(){return 'step'},setStep(){},appendResults(id,results){this.updateMsg(id,{results})},async askQuestion(id,text){q.question=text;q.onAsk?.();return q.answer},setSummary(){}};
 q.agent={getState:()=>state,setState:patch=>Object.assign(state,patch)};
 state.conversationId='assistant-qa';
 q.board={getState:()=>({activeId:'board',boards:{},nodes:q.selectedNodes??[],addNode(type,pos,data){q.nodes.push({type,data});return String(q.nodes.length)},onConnect(){},updateData(){}})};
 globalThis.__qa=q;globalThis.window={innerWidth:1200,innerHeight:900};
 const mocks={
+ './agentRuntime/store':'export const getAgentRun=()=>({});',
+ './agentRuntime/runtime':'export const verifyAgentTaskInputBinding=async()=>{throw Error("隔离宿主未开放任务输入绑定")};',
+ './agentRuntime/preferences':'export const AGENT_ASSISTANT_LOCAL_SCOPE_ERROR="隔离宿主未开放本地执行";',
+ './agentRuntime/localExecutionScope':'export const agentLocalExecutionEntry=()=>{throw Error("隔离宿主未开放本地执行")};export const assertAgentLocalExecutionEntryAction=policy=>{if(policy!==undefined)throw Error("隔离宿主未开放本地执行")};',
  './agentRuntime/conversationRecoveryTools':'export const verifyAgentConversationMediaRecoveryReceipt=async()=>{throw Error("该宿主未开放恢复回执")};',
  './agentRuntime/conversationMediaTools':'export const verifyAgentConversationStaticTextReceipt=async()=>{throw Error("该宿主未开放静态回执")};export const verifyAgentConversationManualMediaReceipt=async()=>{throw Error("该宿主未开放人工回执")};export const verifyAgentConversationCurrentOutputReceipt=async()=>{throw Error("该宿主未开放当前回执")};',
- './agentRuntime/conversation':'export const captureAgentConversationDecisionScope=(context,turn)=>{const scope={context,turn};(globalThis.__qa.decisionScopes??=[]).push(scope);return scope;};export const verifyAgentConversationFilmPostReceipt=()=>{throw Error("该宿主未开放后期回执")};export const prepareAgentConversationContext=(signal,expected)=>{const q=globalThis.__qa;(q.contextRequests??=[]).push({signal,expected});return q.prepareContext?q.prepareContext(signal,expected):q.contextPromise??Promise.resolve(q.workflowContext??[]);};export const agentConversationContext=()=>globalThis.__qa.workflowContext??[];export const answerPendingAgentConversation=async()=>{(globalThis.__qa.pendingAnswerCalls??=[]).push(true);return globalThis.__qa.pendingAnswer===true;};export const executeAgentConversationWorkflow=async(...a)=>{(globalThis.__qa.workflowCalls??=[]).push(a);return "original-runtime-run";};',
+ './agentRuntime/conversation':'export const verifyAgentConversationDesignReceipt=()=>undefined;export const captureAgentConversationDecisionScope=(context,turn)=>{const scope={context,turn};(globalThis.__qa.decisionScopes??=[]).push(scope);return scope;};export const verifyAgentConversationFilmPostReceipt=()=>{throw Error("该宿主未开放后期回执")};export const prepareAgentConversationContext=(signal,expected)=>{const q=globalThis.__qa;(q.contextRequests??=[]).push({signal,expected});return q.prepareContext?q.prepareContext(signal,expected):q.contextPromise??Promise.resolve(q.workflowContext??[]);};export const agentConversationContext=()=>globalThis.__qa.workflowContext??[];export const answerPendingAgentConversation=async()=>{(globalThis.__qa.pendingAnswerCalls??=[]).push(true);return globalThis.__qa.pendingAnswer===true;};export const executeAgentConversationWorkflow=async(...a)=>{(globalThis.__qa.workflowCalls??=[]).push(a);return "original-runtime-run";};',
  './stores/agentStore':'export const useAgent=globalThis.__qa.agent;',
  './stores/boardStore':'export const useBoard=globalThis.__qa.board;',
  './stores/settingsStore':'export const useSettings={getState:()=>({settings:{search:{}}})};export const resolveModelCard=()=>globalThis.__qa.card;',
@@ -33,7 +37,7 @@ const mocks={
  './runner':'export const runFlow=()=>{};',
  './services/assetFiles':'export const assetUrl=x=>x;',
  './utils':'export const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));export const errMsg=e=>String(e.message??e);export const isTauri=false;export const parseJsonLoose=t=>{try{return JSON.parse(t)}catch{return null}};export const uid=()=>"test-id";',
- './runControl':'export const beginTask=()=>new AbortController().signal;export const endTask=()=>{};export const isAbortError=e=>String(e).includes("取消");',
+ './runControl':"export const abortNode=()=>false;export const taskSignal=()=>undefined;export const updateTask=()=>{};export const markRunViewed=()=>{};export const isRunTaskError=()=>false;export const configureRunTaskNotifications=()=>{};export const trackRunCommand=async(kind,details,command)=>command();export const beginTask=()=>new AbortController().signal;export const endTask=()=>{};export const isAbortError=e=>String(e).includes(\"取消\");",
  './modelMeta':'export const chatCaps=()=>({vision:true,builtinSearch:globalThis.__qa.builtinSearch===true});export const familyPresets=()=>[];export const gptSize=()=>({w:768,h:1024});export const imageFamily=()=>"gpt";export const nearestAspect=x=>String(x);export const parseRatio=s=>{const a=s?.split(":").map(Number);return a?.length===2?a[0]/a[1]:null};export const scalePresetToTier=x=>x;',
  './capability':'export const executeCapability=(...args)=>{const q=globalThis.__qa;(q.toolCalls??=[]).push(args);return q.toolResults?.shift()??q.toolResult};export const agentToolHint=()=>"\\n【真实工具提示QA】canvas.media_context";export const getCapability=()=>null;',
  './studio/assistantPromptReview':'export const assistantPromptDecisionContext=async()=>globalThis.__qa.promptContext??[];export const reviewAssistantPromptProposal=async(data,ctx)=>{const q=globalThis.__qa;(q.promptReviews??=[]).push({data,boardId:ctx.boardId,conversationId:ctx.conversationId,expectedPrompt:ctx.expectedPrompt});await ctx.ask("原稿与新稿差异",["采用修改","保留原稿"]);return {status:"applied",text:"本片段提示词已采用并保存，后续生成沿原任务执行。"}};',
@@ -203,6 +207,14 @@ try{
  });
  await check('真实workflow字段selector保留且只委托原单对话返工，不直连生成',async()=>{
    Object.assign(state,{mode:'agent',messages:[],draft:'只修交接字段，保留禁止音效及其他正文',running:false,resolver:null,attachments:[],summary:'',summaryUpto:0,epoch:426});q.workflowContext=[{runId:'field-run',tasks:[{taskId:'script',fieldRepair:{candidates:[{sourceAttemptId:'real-source',editableFields:['content.发展']}]}}]}];const repair={sourceAttemptId:'real-source',editableFields:['content.发展']};q.chatReplies=[JSON.stringify({action:'workflow',operation:'rework',runId:'field-run',taskId:'script',repair}),JSON.stringify({action:'image',prompt:'不得继续直连生图'})];const before={calls:q.workflowCalls.length,images:q.requests.length,chats:q.chats};await engine.sendAgentMessage();assert.equal(q.workflowCalls.length,before.calls+1);assert.deepEqual(q.workflowCalls.at(-1)[0].repair,repair);assert.equal(q.workflowCalls.at(-1)[1].goal,'只修交接字段，保留禁止音效及其他正文');assert.equal(q.workflowCalls.at(-1)[2],q.decisionScopes.at(-1));assert.equal(q.requests.length,before.images);assert.equal(q.chats,before.chats+1);q.workflowContext=[];
+ });
+ await check('U2 Codex 生图/编辑不询问额度确认，付费生图/编辑仍确认',async()=>{
+  const oldCard=q.card;
+  try{for(const protocol of ['codex','openai'])for(const operation of ['edit','create']){
+   Object.assign(state,{mode:operation==='edit'?'edit':'agent',messages:[],draft:operation==='edit'?'仅将主体改为蓝色':'画一只蓝色的猫，方图1K',attachments:operation==='edit'?['selected-image']:[],running:false,summary:'',summaryUpto:0,resolver:null});
+   q.card={...oldCard,protocol};q.answer=operation==='edit'?'确认编辑':'确认生成';q.chatReplies=[JSON.stringify({action:'image',prompt:'一只蓝色的猫',aspect:'1:1',resolution:'1K',count:1,useRefs:false}),JSON.stringify({action:'reply',text:'已交付'})];let asks=0;q.onAsk=()=>asks++;const before=q.requests.length;
+   await engine.sendAgentMessage();assert.equal(q.requests.length,before+1,JSON.stringify(q.errors));assert.equal(asks,protocol==='codex'?0:1,protocol+' '+operation+' 生成前确认次数');
+  }}finally{q.card=oldCard;delete q.onAsk;}
  });
  if(addedFailures.length)throw new AggregateError(addedFailures,'对话路由增量失败 '+addedFailures.length);
  assert.ok(q.contexts.filter(c=>c.opts?.system?.includes('创作 Agent')).every(c=>c.opts.conversationId==='assistant-qa'),'助手内部步骤和后续用户轮次必须共用会话身份');

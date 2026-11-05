@@ -146,13 +146,18 @@ fn venv_home_accepts_only_verified_locked_python_junction() {
     let root = test_root("venv-junction");
     let outside = test_root("venv-junction-outside");
     let data = lock().unwrap();
-    let full = locked_python(&root, &data).unwrap().parent().unwrap().to_path_buf();
+    let full = locked_python(&root, &data)
+        .unwrap()
+        .parent()
+        .unwrap()
+        .to_path_buf();
     let alias = root.join("python/cpython-3.11-windows-x86_64-none");
     let other_version = root.join("python/cpython-3.12-windows-x86_64-none");
     let config = root.join("runtime/pyvenv.cfg");
     fs::create_dir_all(&full).unwrap();
     fs::create_dir_all(config.parent().unwrap()).unwrap();
-    let write_home = |path: &Path| fs::write(&config, format!("home = {}\n", path.display())).unwrap();
+    let write_home =
+        |path: &Path| fs::write(&config, format!("home = {}\n", path.display())).unwrap();
 
     write_home(&full);
     assert!(venv_home_matches(&root, &data).unwrap());
@@ -260,6 +265,7 @@ fn installed_manifest_detects_missing_and_modified_files() {
             file: name.into(),
             size: bytes.len() as u64,
             sha256: digest(bytes),
+            mtime: None,
         });
     }
     let home = locked_python(&root, &data)
@@ -290,6 +296,7 @@ fn installed_manifest_detects_missing_and_modified_files() {
                 file: name,
                 size: 3,
                 sha256: file.sha256.clone(),
+                mtime: None,
             });
         }
     }
@@ -301,9 +308,16 @@ fn installed_manifest_detects_missing_and_modified_files() {
         measured_peak_commit: 1024,
         files,
     };
+    let mut original = serde_json::to_value(&registry).unwrap();
+    // inventory 会给新安装写 mtime；这里明确模拟全部没有 mtime 的旧注册表。
+    for file in original["files"].as_array_mut().unwrap() {
+        file.as_object_mut().unwrap().remove("mtime");
+    }
+    original["futureMemoryField"] = json!({"keep": [1, 2, 3]});
+    original["files"][0]["futureFileField"] = json!("keep");
     atomic_write(
         &root.join("registry.json"),
-        &serde_json::to_vec(&registry).unwrap(),
+        &serde_json::to_vec(&original).unwrap(),
     )
     .unwrap();
     assert_eq!(
@@ -311,6 +325,23 @@ fn installed_manifest_detects_missing_and_modified_files() {
             .unwrap()
             .state,
         "installed"
+    );
+    let mut migrated: Value =
+        serde_json::from_slice(&fs::read(root.join("registry.json")).unwrap()).unwrap();
+    assert!(
+        migrated["files"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|f| f["mtime"].is_string()),
+        "旧注册表成功校验后必须追加 mtime"
+    );
+    for file in migrated["files"].as_array_mut().unwrap() {
+        file.as_object_mut().unwrap().remove("mtime");
+    }
+    assert_eq!(
+        migrated, original,
+        "迁移只追加 mtime，不能丢弃未知字段或改写安装证据"
     );
     fs::write(
         root.join("runtime/pyvenv.cfg"),
@@ -323,18 +354,33 @@ fn installed_manifest_detects_missing_and_modified_files() {
     .unwrap();
     #[cfg(windows)]
     {
-        assert_eq!(check_status_with_lock(&root, false, None, &data).unwrap().state, "installed");
+        assert_eq!(
+            check_status_with_lock(&root, false, None, &data)
+                .unwrap()
+                .state,
+            "installed"
+        );
         let alias = root.join("python/cpython-3.11-windows-x86_64-none");
         let wrong = root.join("python/wrong-target");
         fs::create_dir_all(&wrong).unwrap();
         fs::remove_dir(&alias).unwrap();
         junction(&alias, &wrong);
-        assert_eq!(check_status_with_lock(&root, false, None, &data).unwrap().state, "damaged");
+        assert_eq!(
+            check_status_with_lock(&root, false, None, &data)
+                .unwrap()
+                .state,
+            "damaged"
+        );
         fs::remove_dir(&alias).unwrap();
         junction(&alias, &home);
     }
     #[cfg(not(windows))]
-    assert_eq!(check_status_with_lock(&root, false, None, &data).unwrap().state, "damaged");
+    assert_eq!(
+        check_status_with_lock(&root, false, None, &data)
+            .unwrap()
+            .state,
+        "damaged"
+    );
     fs::write(
         root.join("runtime/pyvenv.cfg"),
         format!("home = {}\n", home.display()),
@@ -356,6 +402,100 @@ fn installed_manifest_detects_missing_and_modified_files() {
         "damaged"
     );
     fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn quick_metadata_falls_back_to_hash_and_full_detects_forged_mtime() {
+    let root = test_root("quick-metadata");
+    let path = root.join("payload");
+    fs::write(&path, b"abc").unwrap();
+    let time = fs::metadata(&path).unwrap().modified().unwrap();
+    let mut file = LockedFile {
+        file: "payload".into(),
+        size: 3,
+        sha256: digest(b"abc"),
+        mtime: Some(file_mtime(&fs::metadata(&path).unwrap()).unwrap()),
+    };
+    let check = |file: &LockedFile, full| {
+        check_files(&root, std::slice::from_ref(file), full, None, &|_| {})
+            .unwrap()
+            .is_some()
+    };
+    assert!(check(&file, false));
+    // 同大小且伪造 mtime：快检按约定不读内容，显式完整校验必须发现。
+    fs::write(&path, b"xyz").unwrap();
+    File::options()
+        .write(true)
+        .open(&path)
+        .unwrap()
+        .set_modified(time)
+        .unwrap();
+    assert!(check(&file, false));
+    assert!(!check(&file, true));
+    // mtime 不同，即使大小相同也必须哈希，不能直接刷新元数据。
+    file.mtime = Some("0".into());
+    assert!(!check(&file, false));
+    fs::write(&path, b"abc").unwrap();
+    assert!(check(&file, false), "仅时间变化但内容正确时仍已安装");
+    fs::write(&path, b"abcd").unwrap();
+    file.mtime = Some(file_mtime(&fs::metadata(&path).unwrap()).unwrap());
+    assert!(!check(&file, false), "大小变化不能只相信 mtime");
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn legacy_inventory_checks_every_hash_and_cancellation_is_scoped() {
+    let root = test_root("legacy-hashes");
+    fs::write(root.join("a"), b"abc").unwrap();
+    fs::write(root.join("b"), b"bad").unwrap();
+    let files = vec![
+        LockedFile {
+            file: "a".into(),
+            size: 3,
+            sha256: digest(b"abc"),
+            mtime: None,
+        },
+        LockedFile {
+            file: "b".into(),
+            size: 3,
+            sha256: digest(b"abc"),
+            mtime: Some(file_mtime(&fs::metadata(root.join("b")).unwrap()).unwrap()),
+        },
+    ];
+    assert!(
+        check_files(&root, &files, false, None, &|_| {})
+            .unwrap()
+            .is_none(),
+        "缺少任一 mtime 时旧清单全量核验"
+    );
+    let task = Task::start("cancel-full-check".into(), false).unwrap();
+    vector_parts_cancel(task.id.clone());
+    assert!(check_files(&root, &files, true, Some(&task), &|_| {})
+        .unwrap_err()
+        .contains("已取消"));
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[cfg(windows)]
+#[test]
+fn quick_directory_metadata_rejects_registered_junctions() {
+    let root = test_root("quick-junction");
+    let outside = test_root("quick-junction-outside");
+    fs::write(outside.join("keep"), b"abc").unwrap();
+    junction(&root.join("linked"), &outside);
+    let file = LockedFile {
+        file: "linked/keep".into(),
+        size: 3,
+        sha256: digest(b"abc"),
+        mtime: Some(file_mtime(&fs::metadata(outside.join("keep")).unwrap()).unwrap()),
+    };
+    assert!(check_files(&root, &[file], false, None, &|_| {})
+        .unwrap_err()
+        .contains("重解析点"));
+    fs::remove_dir(root.join("linked")).unwrap();
+    assert_eq!(fs::read(outside.join("keep")).unwrap(), b"abc");
+    fs::remove_dir_all(root).unwrap();
+    fs::remove_dir_all(outside).unwrap();
 }
 
 #[test]
@@ -447,7 +587,10 @@ fn mask_pixels(value: &Value, width: u64, height: u64) -> Vec<u8> {
 
 #[test]
 fn real_test_root_rejects_escape_paths() {
-    let project = PathBuf::from(env!("CARGO_MANIFEST_DIR")).parent().unwrap().to_path_buf();
+    let project = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .to_path_buf();
     let cache = project.join("work/build-cache");
     assert!(real_test_root(&project, Some(&cache.join("new-test"))).is_ok());
     assert!(real_test_root(&project, Some(&cache)).is_err());
@@ -459,7 +602,10 @@ fn real_test_root_rejects_escape_paths() {
 #[cfg(windows)]
 #[test]
 fn real_test_root_rejects_junction_outside_cache() {
-    let project = PathBuf::from(env!("CARGO_MANIFEST_DIR")).parent().unwrap().to_path_buf();
+    let project = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .to_path_buf();
     let root = test_root("real-root-junction");
     let link = root.join("outside");
     junction(&link, &project);
@@ -471,17 +617,28 @@ fn real_test_root_rejects_junction_outside_cache() {
 #[test]
 fn reference_threads_must_match_worker() {
     assert!(matching_threads(&json!({"cpu_threads": 8}), &json!({"cpuThreads": 8})).is_ok());
-    assert!(matching_threads(&json!({"cpu_threads": 12}), &json!({"cpuThreads": 8})).unwrap_err().contains("参照线程数与产品不一致"));
+    assert!(
+        matching_threads(&json!({"cpu_threads": 12}), &json!({"cpuThreads": 8}))
+            .unwrap_err()
+            .contains("参照线程数与产品不一致")
+    );
     assert!(matching_threads(&json!({}), &json!({})).is_err());
 }
 
 fn real_test_root(project: &Path, override_root: Option<&Path>) -> Result<PathBuf, String> {
     let cache = project.join("work/build-cache");
-    let root = override_root.map(Path::to_path_buf)
+    let root = override_root
+        .map(Path::to_path_buf)
         .unwrap_or_else(|| cache.join("vr-i2-real-install"));
-    let relative = root.strip_prefix(&cache).map_err(|_| "测试根目录必须位于项目 work/build-cache 之下")?;
-    if !root.is_absolute() || relative.as_os_str().is_empty()
-        || relative.components().any(|c| !matches!(c, std::path::Component::Normal(_))) {
+    let relative = root
+        .strip_prefix(&cache)
+        .map_err(|_| "测试根目录必须位于项目 work/build-cache 之下")?;
+    if !root.is_absolute()
+        || relative.as_os_str().is_empty()
+        || relative
+            .components()
+            .any(|c| !matches!(c, std::path::Component::Normal(_)))
+    {
         return Err("测试根目录必须位于项目 work/build-cache 之下".into());
     }
     let canonical_project = fs::canonicalize(project).map_err(|e| e.to_string())?;
@@ -504,9 +661,100 @@ fn matching_threads(reference: &Value, result: &Value) -> Result<(), String> {
     let reference_threads = reference["cpu_threads"].as_u64();
     let worker_threads = result["cpuThreads"].as_u64();
     if reference_threads.filter(|n| *n > 0).is_none() || reference_threads != worker_threads {
-        return Err(format!("参照线程数与产品不一致：参照 {reference_threads:?}，产品 {worker_threads:?}"));
+        return Err(format!(
+            "参照线程数与产品不一致：参照 {reference_threads:?}，产品 {worker_threads:?}"
+        ));
     }
     Ok(())
+}
+
+/// 仅接受已由外部脚本复制到项目缓存的环境，不接收真实 AppData 根目录。
+#[test]
+#[ignore = "需先复制真实安装到 work/build-cache，再在副本演练迁移和计时；零下载"]
+fn copied_install_quick_status_benchmark() {
+    let project = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .to_path_buf();
+    let override_root = std::env::var_os("VECTOR_PARTS_STATUS_COPY").expect("必须显式指定安装副本");
+    let root = real_test_root(&project, Some(Path::new(&override_root))).unwrap();
+    assert!(
+        root.join(".i2e-status-copy").is_file(),
+        "只允许外部演练脚本创建的副本"
+    );
+    let registry_path = root.join("registry.json");
+    let mut original: Value = serde_json::from_slice(&fs::read(&registry_path).unwrap()).unwrap();
+    assert_eq!(original["files"].as_array().unwrap().len(), 23341);
+    assert_eq!(original["fingerprint"], fingerprint());
+    // 副本必须重定位 venv home；仅此测试夹具的 cfg 及其登记证据跟随副本。
+    let home = locked_python(&root, &lock().unwrap())
+        .unwrap()
+        .parent()
+        .unwrap()
+        .to_path_buf();
+    let cfg_path = root.join("runtime/pyvenv.cfg");
+    let cfg = fs::read_to_string(&cfg_path)
+        .unwrap()
+        .lines()
+        .map(|line| {
+            if line
+                .split_once('=')
+                .is_some_and(|(key, _)| key.trim() == "home")
+            {
+                format!("home = {}", home.display())
+            } else {
+                line.into()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+        + "\n";
+    fs::write(&cfg_path, cfg.as_bytes()).unwrap();
+    for file in original["files"].as_array_mut().unwrap() {
+        file.as_object_mut().unwrap().remove("mtime");
+        if file["file"] == "runtime/pyvenv.cfg" {
+            file["size"] = json!(cfg.len());
+            file["sha256"] = json!(digest(cfg.as_bytes()));
+        }
+    }
+    atomic_write(
+        &registry_path,
+        &serde_json::to_vec_pretty(&original).unwrap(),
+    )
+    .unwrap();
+    let start = Instant::now();
+    assert_eq!(check_status(&root, false).unwrap().state, "installed");
+    let migration = start.elapsed();
+    let migrated_bytes = fs::read(&registry_path).unwrap();
+    let mut migrated: Value = serde_json::from_slice(&migrated_bytes).unwrap();
+    assert!(migrated["files"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|f| f["mtime"].is_string()));
+    for file in migrated["files"].as_array_mut().unwrap() {
+        file.as_object_mut().unwrap().remove("mtime");
+    }
+    assert_eq!(original, migrated, "除 mtime 外全部登记证据保持不变");
+    let mut timings = Vec::new();
+    for _ in 0..3 {
+        let start = Instant::now();
+        assert_eq!(check_status(&root, false).unwrap().state, "installed");
+        timings.push(start.elapsed().as_secs_f64());
+        assert_eq!(
+            fs::read(&registry_path).unwrap(),
+            migrated_bytes,
+            "快检不重写无变化的注册表"
+        );
+    }
+    let report = json!({"files":23341,"migrationSeconds":migration.as_secs_f64(),"quickSeconds":timings,"root":root,"sourceUntouched":true});
+    println!("{report}");
+    fs::write(
+        root.join("i2e-status-benchmark.json"),
+        serde_json::to_vec_pretty(&report).unwrap(),
+    )
+    .unwrap();
+    assert!(timings.iter().all(|n| *n <= 2.0), "快检目标不超过 2 秒");
 }
 
 /// 由沙箱外执行；只在指定 G 盘测试根安装，不读取/修改用户的正式安装。
@@ -554,7 +802,8 @@ fn real_install_and_detect() {
             .unwrap(),
         )
         .unwrap();
-        matching_threads(&expected, &result).unwrap_or_else(|error| panic!("第 {group} 组：{error}"));
+        matching_threads(&expected, &result)
+            .unwrap_or_else(|error| panic!("第 {group} 组：{error}"));
         let actual: Vec<_> = result["detections"]
             .as_array()
             .unwrap()

@@ -313,6 +313,18 @@ fn root(app: &tauri::AppHandle) -> R<PathBuf> {
 fn rate_snapshot(v: Value) -> Value {
     json!({"rateLimits":v["rateLimits"],"rateLimitsByLimitId":v["rateLimitsByLimitId"]})
 }
+// 只消费已有积分；消费上限永不绕过，未知/无效余额不能授权续用。
+fn credits_precheck_rejected(snapshot: &Value, allow_credits: bool) -> bool {
+    let l = &snapshot["rateLimits"];
+    if l["spendControlReached"] == true { return true; }
+    let exhausted = ["primary", "secondary"].iter()
+        .any(|k| l[*k]["usedPercent"].as_f64().is_some_and(|x| x >= 100.));
+    let credits = &l["credits"];
+    let has_credits = credits.get("hasCredits").or_else(|| credits.get("has_credits"))
+        .and_then(Value::as_bool) == Some(true);
+    let balance = credits["balance"].as_f64().or_else(|| credits["balance"].as_str().and_then(|s| s.trim().parse::<f64>().ok()));
+    exhausted && !(allow_credits && has_credits && balance.is_some_and(|x| x.is_finite() && x > 0.))
+}
 #[tauri::command]
 pub async fn codex_bridge_status(app: tauri::AppHandle, executable: String) -> R<Value> {
     tauri::async_runtime::spawn_blocking(move || {
@@ -355,6 +367,8 @@ pub struct ImageRequest {
     pub background: Option<String>,
     #[serde(default)]
     pub new_conversation: bool,
+    #[serde(default)]
+    pub allow_credits: bool,
     #[serde(default)]
     pub recovery_scope: Option<recovery::Scope>,
 }
@@ -439,14 +453,10 @@ fn generate_tracked(dir:&Path,exe:&str,request:ImageRequest,flag:Arc<AtomicBool>
     }
     let limits = s.call("account/rateLimits/read", json!({})).ok();
     if let Some(r) = &limits {
-        let l = &r["rateLimits"];
-        if l["spendControlReached"] == true
-            || ["primary", "secondary"]
-                .iter()
-                .any(|k| l[*k]["usedPercent"].as_f64().is_some_and(|x| x >= 100.))
-        {
+        if credits_precheck_rejected(r, request.allow_credits) {
+            if let Some(j) = &mut original { j.complete("failed")?; }
             return Err(
-                "Codex 会员额度已用完，请在模型设置查看恢复时间；不会自动购买或使用重置券".into(),
+                "CODEX_IMAGE_NOT_DISPATCHED: Codex 会员额度已用完或已达消费上限；积分续用需开启开关且有可用余额；不会购买、充值或使用重置券".into(),
             );
         }
     }
@@ -668,7 +678,7 @@ mod tests {
         use base64::Engine;
         let path = PathBuf::from(std::env::var("MOMO_CODEX_VISION_QA").expect("指定人工测试图片"));
         let image = format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(std::fs::read(&path).unwrap()));
-        let r = run_text(path.parent().unwrap(), "", TextRequest {conversation_id:None, mode:"chat".into(), workspace:None, system:Some("这是 MOMO 应用的结构化输出验收。仅输出 JSON 对象，不使用 Markdown：{\"action\":\"image\",\"left\":\"左半图的颜色中文名\",\"right\":\"右半图的颜色中文名\",\"prompt\":\"根据这张图扩写的一句中文绘画提示词\"}。由 MOMO 执行 image 动作，本轮你只输出 JSON。".into()), messages:vec![TextMessage {role:"user".into(), text:"分析参考图，并给出绘画动作。".into(), images:vec![image]}]}, Arc::new(AtomicBool::new(false)), |_| {}).unwrap();
+        let r = run_text(path.parent().unwrap(), "", TextRequest {output_schema:None, conversation_id:None, mode:"chat".into(), workspace:None, system:Some("这是 MOMO 应用的结构化输出验收。仅输出 JSON 对象，不使用 Markdown：{\"action\":\"image\",\"left\":\"左半图的颜色中文名\",\"right\":\"右半图的颜色中文名\",\"prompt\":\"根据这张图扩写的一句中文绘画提示词\"}。由 MOMO 执行 image 动作，本轮你只输出 JSON。".into()), messages:vec![TextMessage {role:"user".into(), text:"分析参考图，并给出绘画动作。".into(), images:vec![image]}]}, Arc::new(AtomicBool::new(false)), |_| {}).unwrap();
         let parsed:Value=serde_json::from_str(r["text"].as_str().unwrap()).expect("应用指令应得到 JSON");
         assert_eq!(parsed["action"],"image");
         assert!(parsed["left"].as_str().unwrap().contains("红"));
@@ -681,10 +691,10 @@ mod tests {
     fn real_chat_and_file_task() {
         let dir = PathBuf::from(std::env::var("MOMO_CODEX_TEXT_QA_DIR").expect("需指定隔离文件夹"));
         std::fs::create_dir_all(&dir).unwrap();
-        let chat = run_text(&dir, "", TextRequest { conversation_id:None, mode:"chat".into(), workspace:None, system:None, messages:vec![TextMessage { role:"user".into(), images:vec![], text:"请只回复：对话连通。不要使用任何工具。".into() }] }, Arc::new(AtomicBool::new(false)), |_| {}).unwrap();
+        let chat = run_text(&dir, "", TextRequest { output_schema:None, conversation_id:None, mode:"chat".into(), workspace:None, system:None, messages:vec![TextMessage { role:"user".into(), images:vec![], text:"请只回复：对话连通。不要使用任何工具。".into() }] }, Arc::new(AtomicBool::new(false)), |_| {}).unwrap();
         assert!(chat["text"].as_str().unwrap().contains("对话连通"));
         println!("只读对话已通过");
-        let task = run_text(&dir, "", TextRequest { conversation_id:None, mode:"task".into(), workspace:Some(dir.to_string_lossy().into()), system:None, messages:vec![TextMessage { role:"user".into(), images:vec![], text:"这是已授权的隔离功能验收。只在当前目录新建 codex-task-result.md，内容为：文件任务通过。不要删除或读取其他文件，完成后只报告文件名。".into() }] }, Arc::new(AtomicBool::new(false)), |_| {}).unwrap();
+        let task = run_text(&dir, "", TextRequest { output_schema:None, conversation_id:None, mode:"task".into(), workspace:Some(dir.to_string_lossy().into()), system:None, messages:vec![TextMessage { role:"user".into(), images:vec![], text:"这是已授权的隔离功能验收。只在当前目录新建 codex-task-result.md，内容为：文件任务通过。不要删除或读取其他文件，完成后只报告文件名。".into() }] }, Arc::new(AtomicBool::new(false)), |_| {}).unwrap();
         assert!(!task["text"].as_str().unwrap().is_empty());
         assert!(std::fs::read_to_string(dir.join("codex-task-result.md")).unwrap().contains("文件任务通过"));
         println!("指定文件夹任务已通过");
@@ -703,7 +713,7 @@ mod tests {
         let image_name=input["image"].as_str().unwrap_or("portrait.jpg");
         let mime=if image_name.ends_with(".png"){"image/png"}else{"image/jpeg"};
         let image=format!("data:{mime};base64,{}",STANDARD.encode(std::fs::read(dir.join(image_name)).unwrap()));
-        let response=run_text(&dir,"",TextRequest{conversation_id:None,mode:"chat".into(),workspace:None,
+        let response=run_text(&dir,"",TextRequest{output_schema:None,conversation_id:None,mode:"chat".into(),workspace:None,
             system:Some(input["system"].as_str().unwrap().into()),messages:vec![TextMessage{role:"user".into(),
             text:input["prompt"].as_str().unwrap().into(),images:vec![image]}]},Arc::new(AtomicBool::new(false)), |_| {}).unwrap();
         std::fs::write(dir.join("vision-response.json"),serde_json::to_vec_pretty(&json!({"text":response["text"],"threadId":response["threadId"],"ephemeral":true,"channel":"codex-chat","desktopUiTested":false})).unwrap()).unwrap();
@@ -715,7 +725,7 @@ mod tests {
     fn real_scene_image_return() {
         let dir=PathBuf::from(std::env::var("MOMO_SCENE_VISION_QA_DIR").expect("指定隔离验收目录"));
         let bytes=std::fs::read(dir.join("background.png")).unwrap();
-        let result=generate(&dir,"",ImageRequest{operation:Some("edit".into()),prompt:"只把前景咖啡桌的上表面改成浅绿色，保留原图其余全部内容、构图、沙发、器物和光照。".into(),refs:vec![format!("data:image/png;base64,{}",STANDARD.encode(&bytes))],size:None,background:None,new_conversation:true,recovery_scope:None},Arc::new(AtomicBool::new(false)),|s|println!("{s}")).unwrap();
+        let result=generate(&dir,"",ImageRequest{operation:Some("edit".into()),prompt:"只把前景咖啡桌的上表面改成浅绿色，保留原图其余全部内容、构图、沙发、器物和光照。".into(),refs:vec![format!("data:image/png;base64,{}",STANDARD.encode(&bytes))],size:None,background:None,new_conversation:true,allow_credits:false,recovery_scope:None},Arc::new(AtomicBool::new(false)),|s|println!("{s}")).unwrap();
         let outputs=result["images"].as_array().expect("应返回图片数组");assert_eq!(outputs.len(),1);
         let output=decode_image(outputs[0].as_str().unwrap()).unwrap();
         assert_ne!(fingerprint(&bytes).unwrap(),fingerprint(&output).unwrap(),"不能把输入图当作生成结果");
@@ -732,6 +742,33 @@ mod tests {
         assert!(r.get("rateLimitResetCredits").is_none());
     }
     #[test]
+    fn credits_precheck_matrix() {
+        for allow in [false, true] { for has in [false, true] { for spend in [false, true] {
+            for window in ["primary", "secondary"] {
+                let mut snapshot = json!({"rateLimits":{"credits":{"hasCredits":has,"balance":"59116"},"spendControlReached":spend}});
+                snapshot["rateLimits"][window] = json!({"usedPercent":100});
+                assert_eq!(credits_precheck_rejected(&rate_snapshot(snapshot), allow), spend || !allow || !has);
+            }
+        } } }
+        assert!(!credits_precheck_rejected(&json!({"rateLimits":{"primary":{"usedPercent":99.9}}}), false));
+        assert!(credits_precheck_rejected(&json!({"rateLimits":{"spendControlReached":true}}), true));
+    }
+    #[test]
+    fn credits_precheck_invalid_balances_and_default() {
+        for balance in [Value::Null, json!(0), json!(-1), json!("0"), json!("-1"), json!("NaN"), json!("inf"), json!("bad"), json!(true), json!({})] {
+            let v = json!({"rateLimits":{"primary":{"usedPercent":100},"credits":{"hasCredits":true,"balance":balance}}});
+            assert!(credits_precheck_rejected(&v, true), "无效余额不能续用：{balance}");
+        }
+        for balance in [json!(0.1), json!("0.1"), json!("59116")] {
+            let v = json!({"rateLimits":{"secondary":{"usedPercent":101},"credits":{"has_credits":true,"balance":balance}}});
+            assert!(!credits_precheck_rejected(&v, true));
+            assert!(credits_precheck_rejected(&v, false));
+        }
+        let request: ImageRequest = serde_json::from_value(json!({"prompt":"缺省不授权积分"})).unwrap();
+        assert!(!request.allow_credits);
+        assert!(serde_json::from_value::<ImageRequest>(json!({"prompt":"非法开关","allowCredits":"true"})).is_err());
+    }
+    #[test]
     fn cancellation_before_dispatch_is_retained() {
         let id = "cancel-before-start".to_string();
         codex_bridge_cancel(id.clone());
@@ -745,7 +782,7 @@ mod tests {
             PathBuf::from(std::env::var("MOMO_CODEX_ACCEPTANCE_DIR").expect("须指定隔离验收目录"));
         std::fs::create_dir_all(&dir).unwrap();
         let input = std::fs::read(dir.join("image.png")).expect("先放入验收参考图");
-        let first=generate(&dir,"",ImageRequest{operation:Some("edit".into()),prompt:"保留参考图的红圆、蓝方块、绿星星，清理颜色噪点，做成完全纯色的平面图。不得改变形状。".into(),refs:vec![format!("data:image/png;base64,{}",STANDARD.encode(input))],size:Some("1024x1024".into()),background:None,new_conversation:true,recovery_scope:None},Arc::new(AtomicBool::new(false)),|s|println!("{s}")).unwrap();
+        let first=generate(&dir,"",ImageRequest{operation:Some("edit".into()),prompt:"保留参考图的红圆、蓝方块、绿星星，清理颜色噪点，做成完全纯色的平面图。不得改变形状。".into(),refs:vec![format!("data:image/png;base64,{}",STANDARD.encode(input))],size:Some("1024x1024".into()),background:None,new_conversation:true,allow_credits:false,recovery_scope:None},Arc::new(AtomicBool::new(false)),|s|println!("{s}")).unwrap();
         let src = first["images"][0].as_str().unwrap();
         std::fs::write(dir.join("bridge-first.png"), decode_image(src).unwrap()).unwrap();
         let second = generate(
@@ -760,6 +797,7 @@ mod tests {
                 background: None,
                 operation: Some("edit".into()),
                 new_conversation: false,
+                allow_credits: false,
                 recovery_scope: None,
             },
             Arc::new(AtomicBool::new(false)),
@@ -828,6 +866,8 @@ pub struct TextRequest {
     messages: Vec<TextMessage>,
     #[serde(default)]
     system: Option<String>,
+    #[serde(default)]
+    output_schema: Option<serde_json::Value>,
 }
 #[derive(Deserialize)]
 struct TextMessage { role: String, text: String, #[serde(default)] images: Vec<String> }
@@ -931,7 +971,9 @@ fn run_text(dir: &Path, exe: &str, request: TextRequest, flag: Arc<AtomicBool>, 
     }
     server.seq += 1;
     let start_id = server.seq;
-    server.write(json!({"id":start_id,"method":"turn/start","params":{"threadId":thread,"cwd":dir,"approvalPolicy":"never","sandboxPolicy":text_sandbox(task,dir),"input":input}}))?;
+    let mut params = json!({"threadId":thread,"cwd":dir,"approvalPolicy":"never","sandboxPolicy":text_sandbox(task,dir),"input":input});
+    if let Some(schema) = &request.output_schema { params["outputSchema"] = schema.clone(); }
+    server.write(json!({"id":start_id,"method":"turn/start","params":params}))?;
     event(TextEvent { stage:Some(if task {"正在执行项目任务"} else {"正在回复"}.into()), delta:None });
     let mut finals = Vec::new();
     let mut streamed = String::new();

@@ -1,3 +1,4 @@
+import {useBackgroundSession} from '../../../core/backgroundSession';
 /**
  * AI 制图工位（导演台 3.0 · 方案 §6.4 · Z-IMAGE STUDIO 同位功能）
  *
@@ -7,7 +8,7 @@
  *  - 远程生成前计费确认；结果自动入库（成组、带 director 来源可反向定位）；
  *  - 一键：设为角色参考 / 设为场景图 / 绑定到所选片段 / 参数复用重跑。
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo } from "react";
 import { ReferencePlan } from "../../../ui/ReferencePlan";
 import { resolveModelCard, modelKey } from "../../../core/stores/settingsStore";
 import { isAbortError } from "../../../core/runControl";
@@ -41,9 +42,10 @@ export function ImageStudioStation({ project }: { project: DirectorProject }) {
   return <ImageStudioWorkspace key={project.id} project={project}/>;
 }
 function ImageStudioWorkspace({ project }: { project: DirectorProject }) {
+  const {useState,useRef}=useBackgroundSession(`director-image:${project.id}`);
   const boardId=project.boardId;
   const controller=useRef<AbortController|null>(null);
-  useEffect(()=>()=>controller.current?.abort(),[]);
+
   const updateProject = useDirector((s) => s.updateProject);
   const assets = useAssets((s) => s.items);
   const history = project.imageStudio?.history ?? [];

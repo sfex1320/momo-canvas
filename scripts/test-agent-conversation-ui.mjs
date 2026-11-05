@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 
-const root = process.cwd(), out = path.join(root, 'work/agent-runs/20261018-v2-open-source/agent-single-conversation-ui');
+const root = process.cwd(), out = process.env.P9D_EVIDENCE ?? path.join(root, 'work/agent-runs/20261018-v2-open-source/agent-single-conversation-ui');
 await fs.mkdir(out, { recursive: true });
 const panel = await fs.readFile(path.join(root, 'src/modules/agent/AgentPanel.tsx'), 'utf8');
 assert(!panel.includes('<AutonomousPanel'), '创作助手必须保持单对话，不能切换替代自主面板');

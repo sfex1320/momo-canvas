@@ -2,7 +2,6 @@ import { compactError } from "./core/errorText";
 import { useShallow } from "zustand/react/shallow";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { ReactFlowProvider } from "@xyflow/react";
-const PlanarSheetPanel = lazy(()=>import("./modules/canvas/PlanarSheetPanel").then(m=>({default:m.PlanarSheetPanel})));
 const LayerEditor = lazy(()=>import("./modules/canvas/LayerEditor").then(m=>({default:m.LayerEditor})));
 import { Titlebar } from "./modules/shell/Titlebar";
 import { ComfyLauncherPicker } from "./ui/ComfyLaunchButton";
@@ -39,26 +38,11 @@ import { autoCheckOnStart, isPortable } from "./core/services/updater";
 import { copyImageToClipboard } from "./core/services/imageClipboard";
 import { saveImageAs } from "./core/services/imageSaver";
 import { errMsg, isTauri } from "./core/utils";
-import { IcClose, IcCopy, IcDownload, IcFit, IcLogo, IcMin, IcPlus } from "./ui/icons";
+import { IcClose, IcCopy, IcDownload, IcFit, IcLogo } from "./ui/icons";
+import { useZoomPan } from "./ui/useZoomPan";
+import { ZoomPanImage } from "./ui/ZoomPanImage";
 
-function Toasts() {
-  const toasts = useUi((s) => s.toasts);
-  const setErrlogOpen = useUi((s) => s.setErrlogOpen);
-  return (
-    <div className="toasts">
-      {toasts.map((t) => (
-        <div
-          key={t.id}
-          className={`toast ${t.type === "err" ? "err" : t.type === "ok" ? "ok" : ""}`}
-          title={t.type === "err" ? "点击查看报错历史" : undefined}
-          onClick={t.type === "err" ? () => setErrlogOpen(true) : undefined}
-        >
-          {t.msg}
-        </div>
-      ))}
-    </div>
-  );
-}
+import {Toasts} from './ui/Toasts';
 
 /** 前后对比：拖动分割线擦看原图 ↔ 结果 */
 function CompareWipe({ before, after }: { before: string; after: string }) {
@@ -102,22 +86,14 @@ export function Lightbox() {
   const list = useUi((s) => s.lightboxList);
   const setList = useUi((s) => s.setLightboxList);
   const [comparing, setComparing] = useState(false);
-  const [scale, setScale] = useState(1);
-  const [tx, setTx] = useState(0);
-  const [ty, setTy] = useState(0);
-  const stageRef = useRef<HTMLDivElement>(null);
-  const imgRef = useRef<HTMLImageElement>(null);
-  const dragRef = useRef<{ x: number; y: number; tx: number; ty: number } | null>(null);
+  const zoom = useZoomPan({ resetKey: src, enabled: !!src && kind !== "video" && !list, keyboard: "reset" });
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   useEffect(() => {
     setComparing(false);
-    setScale(1);
-    setTx(0);
-    setTy(0);
     setMenu(null);
   }, [src]);
 
-  // Esc 先关菜单，再关灯箱；0 复位缩放
+  // Esc 先关菜单，再关灯箱；缩放快捷键由共享查看器处理。
   useEffect(() => {
     if (!src) return;
     const onKey = (e: KeyboardEvent) => {
@@ -128,22 +104,13 @@ export function Lightbox() {
           setList(null);
         }
       }
-      if (e.key === "0") {
-        setScale(1);
-        setTx(0);
-        setTy(0);
-      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [src, menu, set, setList]);
 
   if (!src) return null;
-  const fit = () => {
-    setScale(1);
-    setTx(0);
-    setTy(0);
-  };
+  const fit = zoom.fit;
   const copy = async () => {
     try {
       await copyImageToClipboard(src);
@@ -196,78 +163,6 @@ export function Lightbox() {
     );
   }
 
-  const zoomed = scale !== 1;
-  const clampScale = (v: number) => Math.min(10, Math.max(0.5, v));
-  /** 平移钳制：图片放大后不允许被拖出视野（offsetWidth 是布局宽，乘 scale 才是视觉宽） */
-  const clampT = (x: number, y: number) => {
-    const el = imgRef.current;
-    const r = stageRef.current;
-    if (!el || !r) return { x, y };
-    const maxX = Math.max(0, (el.offsetWidth * scale - r.clientWidth) / 2);
-    const maxY = Math.max(0, (el.offsetHeight * scale - r.clientHeight) / 2);
-    return { x: Math.min(maxX, Math.max(-maxX, x)), y: Math.min(maxY, Math.max(-maxY, y)) };
-  };
-  const setPos = (x: number, y: number) => {
-    const c = clampT(x, y);
-    setTx(c.x);
-    setTy(c.y);
-  };
-
-  /** 滚轮缩放：以指针位置为中心（指针下的画面内容保持不动） */
-  const onWheel = (e: React.WheelEvent) => {
-    e.preventDefault();
-    const r = stageRef.current?.getBoundingClientRect();
-    if (!r) return;
-    const ns = clampScale(scale * (e.deltaY < 0 ? 1.2 : 1 / 1.2));
-    const px = e.clientX - r.left - tx;
-    const py = e.clientY - r.top - ty;
-    setScale(ns);
-    setPos(e.clientX - r.left - px * (ns / scale), e.clientY - r.top - py * (ns / scale));
-  };
-
-  const onPointerDown = (e: React.PointerEvent) => {
-    if (!zoomed) return;
-    dragRef.current = { x: e.clientX, y: e.clientY, tx, ty };
-    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
-  };
-  const onPointerMove = (e: React.PointerEvent) => {
-    const d = dragRef.current;
-    if (!d) return;
-    setPos(d.tx + e.clientX - d.x, d.ty + e.clientY - d.y);
-  };
-  const onPointerUp = () => {
-    dragRef.current = null;
-  };
-
-  /** 双击：未放大 → 3 倍（指针为中心）；已放大 → 复位 */
-  const onDblClick = (e: React.MouseEvent) => {
-    const r = stageRef.current?.getBoundingClientRect();
-    if (!r) return;
-    if (zoomed) {
-      setScale(1);
-      setTx(0);
-      setTy(0);
-      return;
-    }
-    const ns = 3;
-    const px = e.clientX - r.left;
-    const py = e.clientY - r.top;
-    setScale(ns);
-    setPos(px - px * ns, py - py * ns);
-  };
-
-  /** 工具条 +/−：以视口中心为锚缩放 */
-  const zoomBy = (f: number) => {
-    const r = stageRef.current?.getBoundingClientRect();
-    const cx = r ? r.width / 2 : window.innerWidth / 2;
-    const cy = r ? r.height / 2 : window.innerHeight / 2;
-    const ns = clampScale(scale * f);
-    const px = cx - tx;
-    const py = cy - ty;
-    setScale(ns);
-    setPos(cx - px * (ns / scale), cy - py * (ns / scale));
-  };
-
   return (
     <>
       <div
@@ -281,48 +176,13 @@ export function Lightbox() {
         {before && comparing ? (
           <CompareWipe before={before} after={src} />
         ) : (
-          <div
-            ref={stageRef}
-            className="lb-stage"
-            onClick={(e) => e.stopPropagation()}
-            onWheel={onWheel}
-            onPointerDown={onPointerDown}
-            onPointerMove={onPointerMove}
-            onPointerUp={onPointerUp}
-          >
-            <img
-              ref={imgRef}
-              src={src}
-              alt=""
-              draggable={false}
-              style={{ transform: `translate(${tx}px, ${ty}px) scale(${scale})`, cursor: zoomed ? "grab" : "zoom-in" }}
-              onClick={() => {
-                // 已放大时单击图片不关（拖动结束的 click 会误关）；未放大保持「单击关闭」
-                if (!zoomed) set(null);
-              }}
-              onDoubleClick={onDblClick}
-            />
-          </div>
+          <ZoomPanImage
+            src={src}
+            zoom={zoom}
+            onImageClick={() => set(null)}
+            toolbarExtra={<button className="btn sm" title="复制原图 PNG 到系统剪贴板" onClick={() => void copy()}><IcCopy size={14} /> 复制</button>}
+          />
         )}
-        {/* 缩放工具条（右下角；对比模式不显示） */}
-        {!(before && comparing) ? (
-          <div className="lb-zoom glass" onClick={(e) => e.stopPropagation()}>
-            <button className="btn sm" title="缩小" onClick={() => zoomBy(1 / 1.2)}>
-              <IcMin size={14} />
-            </button>
-            <span title="当前缩放">{Math.round(scale * 100)}%</span>
-            <button className="btn sm" title="放大" onClick={() => zoomBy(1.2)}>
-              <IcPlus size={14} />
-            </button>
-            <span className="lb-zoom-sep" />
-            <button className="btn sm" title="适应窗口（Esc 关闭 · 数字 0 复位）" onClick={fit}>
-              适应
-            </button>
-            <button className="btn sm" title="复制原图 PNG 到系统剪贴板" onClick={() => void copy()}>
-              <IcCopy size={14} /> 复制
-            </button>
-          </div>
-        ) : null}
         {before ? (
           <button
             className="btn lb-cmp"
@@ -431,7 +291,7 @@ function SeqPlayer() {
 export default function App() {
   const [ready, setReady] = useState(false);
   const agentOpen = useUi((s) => s.agentOpen);
-  const panels = useUi(useShallow(s=>({settingsOpen:s.settingsOpen,templateMgrOpen:s.templateMgrOpen,comfySyncOpen:s.comfySyncOpen,skillMgrOpen:s.skillMgrOpen,directorOpen:s.directorOpen,localLlmSetupOpen:s.localLlmSetupOpen,layerEditorNodeId:s.layerEditorNodeId,planarSheetNodeId:s.planarSheetNodeId,vectorRebuildNodeId:s.vectorRebuildNodeId})));
+  const panels = useUi(useShallow(s=>({settingsOpen:s.settingsOpen,templateMgrOpen:s.templateMgrOpen,comfySyncOpen:s.comfySyncOpen,skillMgrOpen:s.skillMgrOpen,directorOpen:s.directorOpen,localLlmSetupOpen:s.localLlmSetupOpen,layerEditorNodeId:s.layerEditorNodeId,vectorRebuildNodeId:s.vectorRebuildNodeId})));
 
   useEffect(() => {
     void Promise.all([
@@ -569,7 +429,6 @@ export default function App() {
       {panels.localLlmSetupOpen && <Suspense fallback={<div role="status">加载中…</div>}><LocalLlmSetup /></Suspense>}
       <Lightbox />
       <SeqPlayer />
-      {panels.planarSheetNodeId && <Suspense fallback={<div role="status">加载中…</div>}><PlanarSheetPanel key={panels.planarSheetNodeId}/></Suspense>}
       {panels.layerEditorNodeId && <Suspense fallback={<div role="status">加载中…</div>}><LayerEditor /></Suspense>}
       {panels.vectorRebuildNodeId && <Suspense fallback={<div role="status">加载中…</div>}><VectorRebuildPanel /></Suspense>}
       <Toasts />

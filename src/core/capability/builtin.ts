@@ -82,7 +82,7 @@ function allSegments(proj: DirectorProject) {
 /* ---------- 只读：导演台项目概览 ---------- */
 
 registerCapability({
-  id: "director.project_summary",
+  id: "director.project_summary", meta: { category: "director", costClass: "none", output: "text", landsOnCanvas: false },
   title: "导演台项目概览",
   description: "查看当前导演台项目摘要、角色连续性、片段采用进度、待审提案及当前来源的离散帧审片问题；审片不代表音轨/完整动态已验收",
   risk: "read",
@@ -113,7 +113,7 @@ registerCapability({
 /* ---------- 只读：片段状态清单 ---------- */
 
 registerCapability({
-  id: "director.segment_status",
+  id: "director.segment_status", meta: { category: "director", costClass: "none", output: "text", landsOnCanvas: false },
   title: "片段状态清单",
   description: "逐段查看导演台项目的片段：序号、摘要、时长、是否已采用（Take）、是否锁定/已精炼",
   risk: "read",
@@ -159,7 +159,7 @@ registerCapability({
 });
 
 registerCapability({
-  id: "director.set_clip_time_map",
+  id: "director.set_clip_time_map", meta: { category: "director", costClass: "none", output: "text", landsOnCanvas: false },
   title: "设置导演片段时间映射",
   description: "仅按原 project/segment/采用Take/asset、当前URL、实测时长、入出点和项目修订写入或清除局部时序；变化时拒绝，不生成、不改素材",
   risk: "write",
@@ -182,7 +182,7 @@ registerCapability({
 /* ---------- 只读：画布节点清单 ---------- */
 
 registerCapability({
-  id: "canvas.node_list",
+  id: "canvas.node_list", meta: { category: "read", costClass: "none", output: "text", landsOnCanvas: false },
   title: "画布节点清单",
   description: "查看当前画布的节点概况：各类型数量、运行/错误状态、节点名称或提示词摘要",
   risk: "read",
@@ -228,7 +228,7 @@ registerCapability({
 /* ---------- 只读：ComfyUI 模板清单 ---------- */
 
 registerCapability({
-  id: "comfy.template_list",
+  id: "comfy.template_list", meta: { category: "read", costClass: "none", output: "text", landsOnCanvas: false },
   title: "ComfyUI 模板清单",
   description: "查看已导入的 ComfyUI 工作流模板：名称、分支数、是否由工作流同步维护",
   risk: "read",
@@ -249,7 +249,7 @@ registerCapability({
 /* ---------- 提案型写入：修订片段提示词 ---------- */
 
 registerCapability({
-  id: "director.propose_prompt",
+  id: "director.propose_prompt", meta: { category: "director", costClass: "none", output: "text", landsOnCanvas: false },
   title: "提交片段提示词修订提案",
   description: "为某个片段提交完整提示词修订提案，在当前对话预览差异并经一次确认后采用；锁定稿、原文漂移或待核任务不覆盖",
   risk: "write",
@@ -322,7 +322,7 @@ registerCapability({
 });
 
 registerCapability({
-  id: "director.review_prompt", title: "恢复原提示词确认", description: "仅按待审上下文原proposalId恢复同一对话中的提示词修改；重新核对完整原稿和归属，再由原对话询问一次必要确认。不重建提案或生成。",
+  id: "director.review_prompt", meta: { category: "director", costClass: "none", output: "text", landsOnCanvas: false }, title: "恢复原提示词确认", description: "仅按待审上下文原proposalId恢复同一对话中的提示词修改；重新核对完整原稿和归属，再由原对话询问一次必要确认。不重建提案或生成。",
   risk: "write", inputSchema: { type: "object", required: ["proposal_id"], properties: { proposal_id: { type: "string" } } },
   validate(value) { if (!value || typeof value !== "object" || Array.isArray(value) || Object.keys(value).some(k => k !== "proposal_id")) throw Error("恢复仅接受原proposal_id"); const id = (value as { proposal_id?: unknown }).proposal_id; if (typeof id !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(id)) throw Error("缺少原提示词提案ID"); return { proposal_id: id }; },
   confirm: () => ({ type: "none" }),
@@ -342,7 +342,7 @@ function selectedIdsOf(segs: DirectorProject["scenes"][number]["segments"], op: 
 }
 
 registerCapability({
-  id: "director.run_batch",
+  id: "director.run_batch", meta: { category: "director", costClass: "api", output: "video", landsOnCanvas: false },
   title: "导演台批量生成",
   description:
     "批量生成片段视频：missing=补缺（只生成没有成功 Take 的段）/ selected=指定段 / failed=重跑失败段。远程配方扣 API 费（确认卡会展示预估），本地 ComfyUI 配方免费；任务进导演台任务中心、可随时停止",
@@ -422,7 +422,7 @@ registerCapability({
 /* ---------- 扣费（本地）：运行 ComfyUI 模板 ---------- */
 
 registerCapability({
-  id: "comfy.run_template",
+  id: "comfy.run_template", meta: { category: "generate", costClass: "free-local", output: "canvas", landsOnCanvas: true },
   title: "运行 ComfyUI 模板",
   description:
     "在画布上创建 ComfyUI 模板节点并立即运行（本地 GPU，不扣 API 费；大工作流可能需要数分钟）。按模板名称或 id 指定，可选传少量参数覆盖",

@@ -17,7 +17,7 @@ const mocks={
  '../stores/boardStore':`export const useBoard={getState:()=>globalThis.__reviewStability.board};export const defaultData=()=>({});export const NODE_INPUTS={};export const outPortType=()=>"image";`,
  '../stores/assetStore':`export const useAssets={getState:()=>({items:globalThis.__reviewStability.items,collect:async()=>{throw Error('检查不得调用图库写入')}})};`,
  '../stores/comfyStore':`export const useComfy={getState:()=>({templates:[]})};`,
- '../runControl':`export const useRunTasks={getState:()=>({tasks:{}})};`,
+ '../runControl':"export const abortNode=()=>false;export const taskSignal=()=>undefined;export const updateTask=()=>{};export const endTask=()=>{};export const beginTask=()=>new AbortController().signal;export const markRunViewed=()=>{};export const isRunTaskError=()=>false;export const configureRunTaskNotifications=()=>{};export const trackRunCommand=async(kind,details,command)=>command();export const useRunTasks={getState:()=>({tasks:{}})};useRunTasks.subscribe??=()=>()=>{};",
  // 真实视频预检静态引用类；本组无视频flight，禁止构造/借用原执行策略。
  '../canvasTask/runnerPolicy':`export const hasCanvasNodeFlight=()=>false;export class CanvasRunnerPolicy{constructor(){throw Error('本组非视频提交不得构造运行策略')}}`,
  '../canvasTask/plan':`export const assertPlanContext=()=>{};export const semanticSignature=()=>"semantic";`,

@@ -39,13 +39,14 @@ export async function exportCfg(stripKeys: boolean) {
         ...s,
         models: { ...s.models, providers: s.models.providers.map((p) => ({ ...p, apiKey: "" })) },
         search: { ...s.search, apiKey: "" },
+        network: { ...s.network, proxies: s.network.proxies?.map(p => ({ ...p, password: "" })), core: s.network.core ? { ...s.network.core, nodes: s.network.core.nodes.map(n => ({ ...n, secret: "" })) } : undefined },
         __keysStripped: true,
       };
       const path = await saveTextAs(JSON.stringify(cleaned, null, 2), "momo-settings.json");
-      if (path) toast(`配置已导出（已抹去全部 API Key）→ ${path}`, "ok");
+      if (path) toast(`配置已导出（已抹去 API Key、转发密码与服务器凭据）→ ${path}`, "ok");
     } else {
       const { encryptCfg } = await import("../../core/cfgCrypto");
-      const pkg = await encryptCfg(JSON.stringify(s));
+      const pkg = await encryptCfg(JSON.stringify({ ...s, network: { ...s.network, core: s.network.core ? { ...s.network.core, nodes: s.network.core.nodes.map(n => ({ ...n, secret: "" })) } : undefined }, __coreSecretsStripped: true }));
       const path = await saveTextAs(JSON.stringify(pkg), "momo-settings.momocfg");
       if (path) toast(`加密分享包已导出 → ${path}（含密钥，只发给信任的人）`, "ok");
     }
@@ -91,8 +92,20 @@ export async function importCfg() {
       }
       const search = parsed.search as { apiKey?: string } | undefined;
       if (search && !search.apiKey && cur.search.apiKey) search.apiKey = cur.search.apiKey;
+      const network = parsed.network as { proxies?: { id?: string; url?: string; username?: string; password?: string }[] } | undefined;
+      for (const p of network?.proxies ?? []) {
+        if (p.password) continue;
+        const nodes = cur.network.proxies ?? [];
+        const match = nodes.find(x => x.id === p.id) ?? nodes.find(x => x.url === p.url && (x.username ?? "") === (p.username ?? ""));
+        if (match?.password) p.password = match.password;
+      }
       delete parsed.__keysStripped;
     }
+    const core = (parsed.network as { core?: { nodes?: { id: string; secret: string }[] } } | undefined)?.core;
+    for (const n of core?.nodes ?? []) {
+      if (!n.secret) n.secret = useSettings.getState().settings.network.core?.nodes.find(x => x.id === n.id)?.secret ?? "";
+    }
+    delete parsed.__coreSecretsStripped;
     useSettings.getState().importSettings(parsed);
     toast("配置已导入 ✓", "ok");
   } catch (e) {

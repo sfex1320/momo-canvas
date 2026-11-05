@@ -1,3 +1,6 @@
+<!-- momo-network-image-20261102 -->
+**2026-11-02 网络路由与生图改造（非 Agent 线）：** 按服务商网络出口与转发节点、GPT Image response_format 修正与 2.5 透明背景、生图分阶段耗时、重绘/扩图选模型与原尺寸合成、Codex 默认用途独立开关、命名模板区块化、Skill 卡片与分类、鼠标重设计已合入主仓源码（隔离 worktree 开发，59 文件按快照 SHA 门槛合入，主仓 tsc 与相关测试通过）。无付费生成、无服务器操作、无原生 GUI 验收；卡顿待复现。详见 `docs/网络路由与生图改造-2026-11-02.md`。本条不改变 M1 Agent 恢复点（`work/agent-runs/20261102-m1-resume/RESUME.md`）。
+
 <!-- momo-delivery-evidence-engineering-20261028 -->
 **2026-10-28 最新工程检查点：程序交付证据改造已合入主源码，真实完整交付仍未通过。** 用户已明确要求继续该下一步；4个交付链生产文件与1个新检查脚本完成。程序收集完整事实/候选，模型逐ID语义判断，映射后仍走原完整清单门、共享S3及最终源校验；旧raw、4/16和9/16失败、unknown、原44关闭窗口不改。Root独立91项新增相关检查、两路独立审与主项目完整TypeScript均通过；真实原账本16项/4候选全部初始unverified，请求44951/60000。仅源码工程通过，本轮零真实模型、零App/原生操作，未同步Frozen或打包，没有重跑旧媒体/旧功能。执行入口`work/agent-runs/20261028-programmatic-delivery-evidence/task.json`，证据`acceptance.md`，剩余顺序`docs/agent/REMAINING_WORK.md`：新协议完整真实交付→主助手连续体验/新恢复/可读性→新多媒体组合→发行及扩展；早期退出仍待新证据。原momo-v2已删除，本轮worker均停写，无新的后台续做。此段覆盖下面历史“正在实施/运行”的状态。
 <!-- momo-autonomy-bounded-window-final-20261028 -->

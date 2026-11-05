@@ -1,3 +1,5 @@
+import {IcInfo,IcFlow,IcImage,IcText} from "../../ui/icons";
+import {PopSelect} from "../../ui/PopSelect";
 import { useEffect, useRef, useState } from "react";
 import type { AgentRuntimeRun, OriginalPosterVariantRule, PosterFont } from "../../core/types";
 import { useAssets } from "../../core/stores/assetStore";
@@ -50,12 +52,12 @@ export function AgentDesignControls({ run, busy, act }: { run: AgentRuntimeRun; 
     <small>真实模型在原文字任务中创作布局；本地排版保存独立PNG与可编辑图层。文件和像素规则通过后，仍须人工视觉审阅。</small>
     {!b || b.phase === "preparing" ? <>
       {!b ? <>
-        <label>布局任务<select className="input sm" aria-label="设计布局任务" disabled={disabled} value={taskId} onChange={e => setTaskId(e.target.value)}><option value="">选择首次执行前的通用文字任务</option>{tasks.map(t => <option key={t.id} value={t.id}>{t.goal}</option>)}</select></label>
-        <label>真实Logo（PNG）<select className="input sm" aria-label="设计Logo资产" disabled={disabled} value={logo} onChange={e => setLogo(e.target.value)}><option value="">选择原图库资产</option>{images.map(a => <option key={a.id} value={a.id}>{a.name} · {a.id}</option>)}</select></label>
-        <label>真实主图（PNG）<select className="input sm" aria-label="设计主图资产" disabled={disabled} value={hero} onChange={e => setHero(e.target.value)}><option value="">选择原图库资产</option>{images.map(a => <option key={a.id} value={a.id}>{a.name} · {a.id}</option>)}</select></label>
+        <label>布局任务<PopSelect size="sm" triggerIcon aria-label="设计布局任务" disabled={disabled} value={taskId} onChange={value => setTaskId(value)} options={[{value: "", label: "选择首次执行前的通用文字任务", icon: <IcInfo/>}, ...(tasks.map(t =>({value: t.id, label: (t.goal), icon: <IcFlow/>})) ?? [])]}/></label>
+        <label>真实Logo（PNG）<PopSelect size="sm" triggerIcon aria-label="设计Logo资产" disabled={disabled} value={logo} onChange={value => setLogo(value)} options={[{value: "", label: "选择原图库资产", icon: <IcInfo/>}, ...(images.map(a =>({value: a.id, label: (a.name) + " · " + (a.id), icon: <IcImage/>})) ?? [])]}/></label>
+        <label>真实主图（PNG）<PopSelect size="sm" triggerIcon aria-label="设计主图资产" disabled={disabled} value={hero} onChange={value => setHero(value)} options={[{value: "", label: "选择原图库资产", icon: <IcInfo/>}, ...(images.map(a =>({value: a.id, label: (a.name) + " · " + (a.id), icon: <IcImage/>})) ?? [])]}/></label>
         {LABELS.map((label, i) => <label key={label}>{label}<input className="input sm" aria-label={`设计原文：${label}`} disabled={disabled} value={copies[i]} maxLength={2000} onChange={e => setCopies(old => old.map((v, j) => i === j ? e.target.value : v))} /></label>)}
         <div className="ar-actions"><button className="btn sm" disabled={disabled} onClick={() => act(async () => { const actual = await posterFonts(true); setFonts(actual); if (font && !actual.some(f => f.postScriptName === font)) setFont(""); })}>读取本机已安装字体</button></div>
-        <label>排版字体<select className="input sm" aria-label="设计排版字体" disabled={disabled} value={font} onChange={e => setFont(e.target.value)}><option value="">选择真实字体</option>{fonts.map(f => <option key={f.postScriptName} value={f.postScriptName}>{f.label} · {f.postScriptName}</option>)}</select></label>
+        <label>排版字体<PopSelect size="sm" triggerIcon aria-label="设计排版字体" disabled={disabled} value={font} onChange={value => setFont(value)} options={[{value: "", label: "选择真实字体", icon: <IcInfo/>}, ...(fonts.map(f =>({value: f.postScriptName, label: (f.label) + " · " + (f.postScriptName), icon: <IcText/>})) ?? [])]}/></label>
         <label className="ar-check"><input type="checkbox" checked={fixture} disabled={disabled} onChange={e => setFixture(e.target.checked)} />这是测试样稿（四尺寸均实际印上“测试样稿”）</label>
         <small>四份独立尺寸：1920×640（3:1）、1920×1080（16:9）、1200×1800（2:3）、1200×3000（2:5）；安全区32px，零出血。原文逐字冻结，不代填品牌或虚构素材。</small>
       </> : <small>合同尚未全部保存。下方只恢复同一冻结输入，不提交模型。</small>}

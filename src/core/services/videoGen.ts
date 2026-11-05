@@ -131,7 +131,7 @@ async function genCustomVideo(card: ModelCard, req: VideoGenReq): Promise<string
   const effective=presetVideoParameters(proto,vars);
   req.onSpecApplied?.(customProtoSpecReport(effective.proto, req, effective.vars));
   req.onProgress?.("提交任务…");
-  const final = await runCustomFlow(proto, vars, req.onProgress, req.signal,req.submitGuard?{remote:{card,kind:'video',req}}:undefined);
+  const final = await runCustomFlow(proto, vars, req.onProgress, req.signal,{providerId:card.id,...(req.submitGuard?{remote:{card,kind:'video' as const,req}}:{})});
   const v = card.protocol==='custom:preset-apimart-video'&&req.lastFrame ? final.__apimartFrameVideo as string : parseVideo(proto, final, trimBase(card.baseUrl));
   if (!v)
     throw new Error(`协议「${proto.name}」未取到视频（路径 ${proto.resultPath}）。响应：${JSON.stringify(final).slice(0, 250)}`);
@@ -334,7 +334,7 @@ export async function generateVideo(card: ModelCard, req: VideoGenReq): Promise<
   let consecFail = 0;
   const pollJson = async (url: string, init?: RequestInit): Promise<any | null> => {
     try {
-      const r = await xfetch(url, { ...init, signal: req.signal });
+      const r = await xfetch(url, { ...init, signal: req.signal }, { providerId: card.id });
       consecFail = 0;
       if (!r.ok) return null;
       return await r.json();
@@ -409,7 +409,7 @@ export async function generateVideo(card: ModelCard, req: VideoGenReq): Promise<
       if (!j) continue;
       if (j.status === "completed") {
         // 成片是付费产物且体积大（慢线路下载常超 90 秒）：单独放宽下载超时，不与其他请求一刀切
-        const cr = await xfetch(`${base}/videos/${id}/content`, { headers, signal: req.signal }, { timeoutMs: 600_000 });
+        const cr = await xfetch(`${base}/videos/${id}/content`, { headers, signal: req.signal }, { providerId: card.id,  timeoutMs: 600_000  });
         if (!cr.ok) throw new Error(`下载视频失败 ${cr.status}`);
         const blob = await cr.blob();
         return URL.createObjectURL(blob);
@@ -420,7 +420,7 @@ export async function generateVideo(card: ModelCard, req: VideoGenReq): Promise<
     throw new Error("视频生成超时");
   }
 }
-async function videoSubmit(card:ModelCard,req:VideoGenReq,url:string,init:RequestInit){const dispatchGuard=req.submitGuard?await remoteRequestGuard(card,'video',req,url,init):undefined;return xfetch(url,init,dispatchGuard?{dispatchGuard}:undefined);}
+async function videoSubmit(card:ModelCard,req:VideoGenReq,url:string,init:RequestInit){const dispatchGuard=req.submitGuard?await remoteRequestGuard(card,'video',req,url,init):undefined;return xfetch(url,init,{ providerId: card.id, ...(dispatchGuard?{dispatchGuard}:undefined) });}
 export async function prepareRemoteVideoSubmission(card:ModelCard,req:VideoGenReq,assertCurrent:()=>void):Promise<RemotePreparedSubmission<string>>{
  card=structuredClone(card);assertRemoteProtocol(card,'video');assertCurrent();req.signal?.throwIfAborted();
  let frozen:VideoGenReq={...req,refImages:req.refImages?.slice()};

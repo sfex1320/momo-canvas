@@ -5,16 +5,19 @@ import {createServer} from 'node:http';
 import {resolve,dirname} from 'node:path';
 const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
 const {chromium}=createRequire('C:/Users/96311/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/package.json')('playwright');
-const out=resolve('docs/qa/node-feedback-20260928');await mkdir(out,{recursive:true});
+const out=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/node-feedback-20260928');await mkdir(out,{recursive:true});
 const pipeline=`export const newPoster=(nodeId,src,signal)=>new Promise((resolve,reject)=>{window.__feedback.state.calls.push({src,signal,resolve});signal?.addEventListener('abort',()=>reject(new DOMException('准备已取消','AbortError')),{once:true});});export const latestPoster=j=>j;export const posterBusy=()=>false;${['editPoster','runPosterStage','repairLayer','adoptPoster','exportPoster','exportPosterPdf','stopPoster','importPosterLayer','checkPosterResidual','splitPosterElement'].map(n=>`export const ${n}=()=>{throw Error('验收不执行外部动作')};`).join('')}`;
-const built=await build({entryPoints:['scripts/qa/node-feedback.tsx'],bundle:true,platform:'browser',format:'esm',write:false,outfile:resolve('node_modules/.cache/node-feedback/app.js'),define:{'import.meta.env.DEV':'true'},plugins:[{name:'隔离外部动作',setup(b){
+const built=await build({stdin:{contents:`import './scripts/qa/node-feedback';import {useUi} from './src/core/stores/uiStore';window.__feedbackUi=useUi;`,resolveDir:process.cwd()},bundle:true,platform:'browser',format:'esm',write:false,outfile:resolve('node_modules/.cache/node-feedback/app.js'),define:{'import.meta.env.DEV':'true'},plugins:[{name:'隔离外部动作',setup(b){
  b.onResolve({filter:/\?raw$/},a=>({path:resolve(dirname(a.importer),a.path.replace(/\?raw$/,'')),namespace:'raw'}));
  b.onLoad({filter:/.*/,namespace:'raw'},async a=>({contents:await readFile(a.path,'utf8'),loader:'text'}));
  b.onResolve({filter:/core\/poster\/pipeline$/},()=>({path:'pipeline',namespace:'stub'}));
- b.onResolve({filter:/core\/services\/posterLocal$/},()=>({path:'local',namespace:'stub'}));
+ b.onResolve({filter:/services\/posterLocal$/},()=>({path:'local',namespace:'stub'}));
+ // 新预检读取真实安装清单；该既有交互夹具提供就绪的只读文件桩。
+ b.onResolve({filter:/^@tauri-apps\/(api\/path|plugin-fs)$/},a=>a.importer.endsWith('posterEnv.ts')?{path:a.path.endsWith('path')?'env-path':'env-fs',namespace:'poster-env-test'}:undefined);
+ b.onLoad({filter:/.*/,namespace:'poster-env-test'},a=>({contents:a.path==='env-fs'?'export const exists=async()=>true;':`export const appDataDir=async()=> 'G:/qa-poster';export const join=async(...p)=>p.join('/');`,loader:'js'}));
  b.onResolve({filter:/core\/runner$/},a=>a.importer.endsWith('NodeShell.tsx')||a.importer.endsWith('PromptNode.tsx')?{path:'runner',namespace:'stub'}:undefined);
  b.onResolve({filter:/\.\/NodeEditMenu$/},a=>a.importer.endsWith('NodeShell.tsx')?{path:'edit',namespace:'stub'}:undefined);
- b.onLoad({filter:/.*/,namespace:'stub'},a=>({loader:'js',resolveDir:process.cwd(),contents:a.path==='pipeline'?pipeline:a.path==='local'?`export const posterFonts=async()=>{window.__feedback.state.fonts++;return []};`:a.path==='runner'?`export const isNodeDirty=()=>false;export const collectUpstream=()=>({images:[],texts:[]});export const collectUpstreamParts=()=>[];export const collectImageRefsFor=()=>[];`:`export const NodeEditMenu=()=>null;`}));
+ b.onLoad({filter:/.*/,namespace:'stub'},a=>({loader:'js',resolveDir:process.cwd(),contents:a.path==='pipeline'?pipeline:a.path==='local'?`export const posterFonts=async()=>{window.__feedback.state.fonts++;return []};export const recognizePoster=async()=>{throw Error('隔离 OCR')};export const repairPoster=async()=>{throw Error('隔离修补')};export const refineScenePixels=async()=>{};export const refineScenePixelBatch=async()=>{};export const calibrateScenePlanes=async()=>{};`:a.path==='runner'?`export const isNodeDirty=()=>false;export const collectUpstream=()=>({images:[],texts:[]});export const collectUpstreamParts=()=>[];export const collectImageRefsFor=()=>[];`:`export const NodeEditMenu=()=>null;`}));
 }}]});
 const js=built.outputFiles.find(f=>f.path.endsWith('.js')).contents,css=built.outputFiles.find(f=>f.path.endsWith('.css')).contents;
 const server=createServer((req,res)=>{res.setHeader('Cache-Control','no-store');if(req.url==='/app.js'){res.setHeader('Content-Type','text/javascript');res.end(js);}else if(req.url==='/app.css'){res.setHeader('Content-Type','text/css');res.end(css);}else {res.setHeader('Content-Type','text/html');res.end('<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/app.css"><body><div id="root"></div><script type="module" src="/app.js"></script></body></html>');}});
@@ -23,6 +26,7 @@ const browser=await chromium.launch({headless:true}),page=await browser.newPage(
 page.on('pageerror',e=>errors.push(e.message));
 const check=(name,actual,expected)=>{assert.deepEqual(actual,expected,name);checks.push(name);};
 try{
+ await page.clock.install();
  await page.goto(`http://127.0.0.1:${server.address().port}`,{waitUntil:'networkidle'});
  await page.getByText('此节点没有可重建的图片',{exact:true}).waitFor();
  await page.evaluate(()=>window.__feedback.change('poster',{results:[window.__feedback.image],status:'done'}));
@@ -35,9 +39,14 @@ try{
  await page.evaluate(()=>window.__feedback.change('prompt',{text:'其他节点更新'}));
  check('其它节点更新不重建正在编辑的海报',await page.evaluate(()=>window.__feedback.state.calls.length),1);
  await page.locator('.poster-dialog').screenshot({path:resolve(out,'poster-recovered.png')});
- await page.getByRole('button',{name:'识别文字',exact:true}).click();await page.locator('.dialog-error').waitFor();
- check('编辑器运行错误也显示在视口中间',await page.locator('.dialog-error').evaluate(el=>{const r=el.getBoundingClientRect();return [Math.round(r.x+r.width/2),Math.round(r.y+r.height/2)];}),[640,450]);
- await page.locator('.dialog-error .error-feedback-close').click();check('关闭编辑器错误保留草稿',await page.locator('.poster-dialog').count(),1);check('编辑器错误已收起',await page.locator('.dialog-error').count(),0);
+ await page.getByRole('button',{name:'识别文字',exact:true}).click();await page.locator('.poster-dialog .panel-notice[data-tone="error"]').waitFor();
+ check('编辑器运行错误显示为面板内浮动提示',await page.locator('.poster-dialog .panel-notice').evaluate(el=>{const r=el.getBoundingClientRect(),p=el.closest('.poster-dialog').getBoundingClientRect();return {inside:r.x>=p.x&&r.y>=p.y&&r.right<=p.right&&r.bottom<=p.bottom,position:getComputedStyle(el).position,message:el.querySelector('[role="alert"]').textContent.includes('验收不执行外部动作')};}),{inside:true,position:'absolute',message:true});
+ check('编辑器运行错误写入报错中心',await page.evaluate(()=>window.__feedbackUi.getState().errlog.some(e=>e.source==='海报精修'&&e.message.includes('验收不执行外部动作'))),true);
+ for(const theme of ['light','dark','black']){await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);await page.locator('.poster-dialog .panel-notice').screenshot({path:resolve(out,`panel-notice-${theme}.png`)});}
+ await page.mouse.move(0,0);await page.clock.fastForward(6100);await page.locator('.poster-dialog .panel-notice').waitFor({state:'hidden'});checks.push('编辑器错误在6秒后自动消失');
+ check('自动消失后报错中心保留错误',await page.evaluate(()=>window.__feedbackUi.getState().errlog.some(e=>e.source==='海报精修'&&e.message.includes('验收不执行外部动作'))),true);
+ await page.getByRole('button',{name:'识别文字',exact:true}).click();await page.locator('.poster-dialog .panel-notice').waitFor();
+ await page.locator('.poster-dialog .panel-notice').getByRole('button',{name:'关闭提示',exact:true}).click();check('关闭编辑器错误保留草稿',await page.locator('.poster-dialog').count(),1);check('编辑器错误已收起',await page.locator('.poster-dialog .panel-notice').count(),0);
  await page.reload({waitUntil:'networkidle'});
  await page.evaluate(()=>window.__feedback.change('poster',{results:[window.__feedback.image],status:'done'}));await page.waitForFunction(()=>window.__feedback.state.calls.length===1);
  const secondImage=await page.evaluate(()=>window.__feedback.image.replace('37212e','203649'));
@@ -68,5 +77,5 @@ try{
  await page.setViewportSize({width:440,height:820});await page.reload({waitUntil:'networkidle'});m=await metrics();check('窄窗错误居中',m.center.map(Math.round),[220,410]);assert(m.width<=440-32);checks.push('窄窗提示不溢出');
  check('浏览器无运行错误',errors,[]);
  await writeFile(resolve(out,'ui-result.json'),JSON.stringify({checks,errors,boundary:'真实 React 组件与内存画布；海报创建服务、字体枚举和节点执行被替换，不调用模型，不写用户文件。'},null,2));
- console.log(`${checks.length} 项图片恢复、居中提示、关闭与三主题提示词样式检查通过。`);
+ console.log(`${checks.length} 项图片恢复、面板自动提示与报错中心、居中提示、关闭与三主题提示词样式检查通过。`);
 }catch(error){await writeFile(resolve(out,'failure.json'),JSON.stringify({checks,errors,error:String(error)},null,2));throw error;}finally{await browser.close();await new Promise(r=>server.close(r));}

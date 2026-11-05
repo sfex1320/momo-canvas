@@ -9,6 +9,7 @@ import "../designTools.css";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { Handle, Position, type NodeProps } from "@xyflow/react";
 import { useBoard } from "../../../core/stores/boardStore";
+import { useSettings } from "../../../core/stores/settingsStore";
 import { imageDims } from "../../../core/imageInfo";
 import { nodeMainImage } from "../../../core/nodeImages";
 import { useTemplates } from "../../../core/stores/templateStore";
@@ -28,6 +29,7 @@ export const GroupNode = memo(function GroupNode({ id, selected }: NodeProps) {
   const members = useMemo(() => nodes.filter((n) => n.parentId === id), [nodes, id]);
   const count = members.length;
   const removeNode = useBoard((s) => s.removeNode);
+  const spotlightKey = useSettings(s => s.settings.hotkeys.spotlight);
   const updateData = useBoard((s) => s.updateData);
   const gdata = useBoard((s) => s.nodes.find((n) => n.id === id)?.data as GroupData | undefined);
   const artboard = gdata?.artboard;
@@ -99,7 +101,7 @@ export const GroupNode = memo(function GroupNode({ id, selected }: NodeProps) {
     useTemplates.getState().saveFrom(finalName, [group, ...members], s.edges);
     setNaming(false);
     setName("");
-    toast(`已存为画布模板「${finalName}」：Ctrl+K 或双击画布即可插入`, "ok");
+    toast(`已存为画布模板「${finalName}」：${spotlightKey.toUpperCase() || '快速添加菜单'} 或双击画布即可插入`, "ok");
   };
 
   return (
@@ -193,7 +195,7 @@ export const GroupNode = memo(function GroupNode({ id, selected }: NodeProps) {
         ) : (
           <button
             className="gn-action nodrag"
-            title="把整组（节点配置 + 内部连线）存为画布模板，之后 Ctrl+K / 双击画布可反复插入"
+            title={`把整组（节点配置 + 内部连线）存为画布模板，之后 ${spotlightKey.toUpperCase() || '快速添加菜单'} / 双击画布可反复插入`}
             aria-label="把整组存为画布模板"
             onClick={() => setNaming(true)}
           >

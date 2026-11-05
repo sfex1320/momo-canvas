@@ -45,7 +45,8 @@ function registerServerTools(server: McpServerCfg, tools: Awaited<ReturnType<typ
   for (const t of tools) {
     const schema = toObjectSchema(t.inputSchema);
     registerCapability({
-      id: `${prefix}${safeId(t.name)}`,
+      // none 仅表示本适配层不调用计费模型；外部服务器自身费用未知，不代表免费或授权。
+      id: `${prefix}${safeId(t.name)}`, meta: { category: "external", costClass: "none", output: "text", landsOnCanvas: false },
       source: "mcp",
       title: `${server.name} · ${t.name}`,
       description: `[MCP:${server.name}] ${t.description || t.name}`,

@@ -17,7 +17,7 @@ try {
     pricing: `export const estimateCost=()=>0;export const unitPriceFor=()=>({});`,
     boardStore: `export const useBoard={getState:()=>({loaded:true,activeId:globalThis.__goalTest.boardId,nodes:globalThis.__goalTest.nodes,edges:[]})};`,
     agentStore: `export const useAgent={getState:()=>({conversationId:'conversation'})};`,
-    assetStore: `export const useAssets={getState:()=>({loaded:true,items:globalThis.__goalTest.assets})};`,
+    assetStore: `export const useAssets={getState:()=>({loaded:true,trash:[],items:globalThis.__goalTest.assets})};`,
     skillStore: `export const useSkills={getState:()=>({skills:[]})};`,
     comfyStore: `export const useComfy={getState:()=>({templates:[]})};`,
     budget: `export const budgetGate=()=>({});`,
@@ -28,9 +28,12 @@ try {
       function assertOwned(){if(!globalThis.__goalTest.owned)throw Error('缺少真实Host所有权端口');}
       export async function reworkAgentGoalTask(){throw Error('此用例不应返工');}`,
   };
+  // 只读Store与独立签名模块边界沿用当前测试状态。
+  modules.store+=`export const useAgentRuns={getState:()=>({loaded:true,runs:[globalThis.__goalTest.run]})};`;
+  modules.modelsSignature=`export const agentModelsSignature=()=>globalThis.__goalTest.modelSignature;`;
   const builtin = new Set(['boardStore','agentStore','assetStore','skillStore','comfyStore']);
   const built = await build({ stdin: {contents: "export * from './src/core/agentRuntime/goalSupervisorHost';export * from './src/core/agentRuntime/goalPlan';export * from './src/core/agentRuntime/content';export * from './src/core/capability';",resolveDir:resolve('.')},bundle:true,platform:'node',format:'cjs',write:false,plugins:[{name:'isolated-host-boundaries',setup(b){
-    b.onResolve({filter:/.*/},args=>{const p=args.path.replaceAll('\\','/'),base=p.split('/').pop().replace(/\.ts$/,'');if(builtin.has(base)||base==='models'||base==='store'&&p.includes('store')||base==='bridge'||base==='runtime'||base==='llm'||base==='pricing'||base==='budget')return {path:base,namespace:'goal-boundary'};});
+    b.onResolve({filter:/.*/},args=>{const p=args.path.replaceAll('\\','/'),base=p.split('/').pop().replace(/\.ts$/,'');if(builtin.has(base)||base==='models'||base==='modelsSignature'||base==='store'&&p.includes('store')||base==='bridge'||base==='runtime'||base==='llm'||base==='pricing'||base==='budget')return {path:base,namespace:'goal-boundary'};});
     b.onLoad({filter:/.*/,namespace:'goal-boundary'},args=>({contents:modules[args.path],loader:'ts',resolveDir:resolve('.')}));
   }}] });
   const file=join(dir,'host.cjs');await writeFile(file,built.outputFiles[0].contents);

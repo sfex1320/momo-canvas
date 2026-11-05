@@ -6,7 +6,7 @@ import {assetAutoGroup,assetVisibleOnBoard} from "../../core/assetOrganization";
  *  卡片拖拽（Tauri 下走 OS 原生拖拽）：可落到画布（变图片节点）、右侧快捷栏、资源管理器、第三方软件；
  *  右键卡片有快捷菜单（放入画布 / 发送到快捷方式 / 打开位置 / 另存为 / 删除）
  */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useReactFlow } from "@xyflow/react";
 import { useAssets, assetVisibleInProject } from "../../core/stores/assetStore";
 import { useBoard } from "../../core/stores/boardStore";
@@ -16,6 +16,8 @@ import { useSettings } from "../../core/stores/settingsStore";
 import { toast, useUi } from "../../core/stores/uiStore";
 import { useEagle } from "../../core/stores/eagleStore";
 import { PopSelect } from "../../ui/PopSelect";
+import { useZoomPan } from "../../ui/useZoomPan";
+import { ZoomPanImage } from "../../ui/ZoomPanImage";
 import { ScrubVideoThumb } from "../../ui/VideoThumb";
 import { assetToDataUrl, assetToBlob, assetToBlobUrl, assetUrl, localAssetPath } from "../../core/services/assetFiles";
 import { copyImageToClipboard } from "../../core/services/imageClipboard";
@@ -494,6 +496,21 @@ export function AssetLibrary() {
     ? entries.find((entry) => entry.key === focusedGroupId && entry.items.length > 1)
     : undefined;
 
+  // 预览仍引用原筛选索引；展开组只收窄导航域，不改资产数据或组成员顺序。
+  const previewOrder = useMemo(() => focusedGroup
+    ? [...focusedGroup.items].sort((a, b) => groupMemberOrder(a) - groupMemberOrder(b))
+    : filtered, [focusedGroup, filtered]);
+  const movePreview = useCallback((step: number) => {
+    setPreviewIdx(current => {
+      if (current === null) return current;
+      const at = previewOrder.findIndex(item => item.id === filtered[current]?.id);
+      if (at < 0 || !previewOrder.length) return current;
+      const next = focusedGroup ? (at + step + previewOrder.length) % previewOrder.length
+        : Math.max(0, Math.min(previewOrder.length - 1, at + step));
+      return filtered.findIndex(item => item.id === previewOrder[next].id);
+    });
+  }, [previewOrder, filtered, focusedGroup]);
+
   const counts = useMemo(() => {
     const c: Record<string, number> = {};
     for (const i of scopedItems) {
@@ -552,13 +569,12 @@ export function AssetLibrary() {
           setSelected(new Set());
         } else setOpen(false);
       }
-      if (previewIdx !== null && e.key === "ArrowLeft") setPreviewIdx((i) => (i !== null && i > 0 ? i - 1 : i));
-      if (previewIdx !== null && e.key === "ArrowRight")
-        setPreviewIdx((i) => (i !== null && i < filtered.length - 1 ? i + 1 : i));
+      if (previewIdx !== null && e.key === "ArrowLeft") movePreview(-1);
+      if (previewIdx !== null && e.key === "ArrowRight") movePreview(1);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, cardMenu, groupMenu, previewIdx, focusedGroupId, filtered.length, setOpen]);
+  }, [open, cardMenu, groupMenu, previewIdx, focusedGroupId, movePreview, setOpen]);
 
   useEffect(() => {
     setCardMenu(null);
@@ -788,6 +804,7 @@ export function AssetLibrary() {
   return (
     <div
       className={`assetlib-mask ${dragOut ? "drag-out" : ""}`}
+      data-hotkey-owner="assets"
       onMouseDown={(e) => e.target === e.currentTarget && setOpen(false)}
     >
       <div
@@ -1374,7 +1391,6 @@ export function AssetLibrary() {
                     onClick={() => {
                       const memberIndex = filtered.findIndex((x) => x.id === member.id);
                       if (memberIndex >= 0) setPreviewIdx(memberIndex);
-                      setFocusedGroupId(null);
                     }}
                     onContextMenu={(e) => {
                       e.preventDefault();
@@ -1439,10 +1455,10 @@ export function AssetLibrary() {
       {previewItem ? (
         <AssetPreview
           item={previewItem}
-          hasPrev={previewIdx! > 0}
-          hasNext={previewIdx! < filtered.length - 1}
-          onPrev={() => setPreviewIdx((i) => (i ?? 1) - 1)}
-          onNext={() => setPreviewIdx((i) => (i ?? 0) + 1)}
+          hasPrev={!!focusedGroup || previewIdx! > 0}
+          hasNext={!!focusedGroup || previewIdx! < filtered.length - 1}
+          onPrev={() => movePreview(-1)}
+          onNext={() => movePreview(1)}
           onClose={() => setPreviewIdx(null)}
           onImageMenu={(x, y) => setCardMenu({ x, y, id: previewItem.id })}
           onDelete={async () => {
@@ -1734,6 +1750,7 @@ function AssetPreview({
   const rename = useAssets((s) => s.rename);
   const setTags = useAssets((s) => s.setTags);
   const url = assetUrl(item.path);
+  const zoom = useZoomPan({ resetKey: `${item.id}:${url}`, enabled: item.kind === "image" || item.kind === "vector" });
   const [confirmDel, setConfirmDel] = useState(false);
   const [tagInput, setTagInput] = useState("");
   useEffect(() => {
@@ -1767,19 +1784,22 @@ function AssetPreview({
 
   return (
     <div className="a-preview" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="ap-stage" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-        {item.kind === "image" ? (
-          <img
+      <div className="ap-stage" onMouseDown={(e) => {
+        if (!zoom.zoomed && (e.target === e.currentTarget || e.target === zoom.stageRef.current)) onClose();
+      }}>
+        {item.kind === "image" || item.kind === "vector" ? (
+          <ZoomPanImage
             src={url}
             alt={item.name}
+            zoom={zoom}
+            className="ap-zoom-stage"
+            imageClassName={item.kind === "vector" ? "svg-bg" : undefined}
             onContextMenu={(event) => {
               event.preventDefault();
               event.stopPropagation();
               onImageMenu(event.clientX, event.clientY);
             }}
           />
-        ) : item.kind === "vector" ? (
-          <img className="svg-bg" src={url} alt={item.name} />
         ) : item.kind === "video" ? (
           <video src={url} controls autoPlay />
         ) : item.kind === "audio" ? (
@@ -1796,16 +1816,16 @@ function AssetPreview({
           </div>
         )}
         {hasPrev ? (
-          <button className="ap-nav prev" onClick={onPrev}>
+          <button className="ap-nav prev" aria-label="上一张" onClick={onPrev}>
             <IcArrowL size={22} />
           </button>
         ) : null}
         {hasNext ? (
-          <button className="ap-nav next" onClick={onNext}>
+          <button className="ap-nav next" aria-label="下一张" onClick={onNext}>
             <IcArrowR size={22} />
           </button>
         ) : null}
-        <button className="ap-close" onClick={onClose}>
+        <button className="ap-close" aria-label="关闭资产预览" onClick={onClose}>
           <IcClose size={20} />
         </button>
       </div>

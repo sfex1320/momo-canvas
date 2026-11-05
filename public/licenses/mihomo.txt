@@ -1,0 +1,13 @@
+MOMO 内置代理内核：mihomo v1.19.32
+许可：GNU General Public License v3.0（GPL-3.0）
+源码与对应版本：https://github.com/MetaCubeX/mihomo/tree/v1.19.32
+发行：https://github.com/MetaCubeX/mihomo/releases/tag/v1.19.32
+官方压缩包：mihomo-windows-amd64-compatible-v1.19.32.zip
+压缩包 SHA-256：974a4d7ad69aed27aa2e8f91d61113573c14dadb14562c63e58effabf59816f0
+可执行文件 SHA-256：04f8d7fc2b314771e1ecbf15951d59f0e1cb7914503c88cfb6972ff6a824e314
+
+mihomo 由 MetaCubeX 及贡献者开发。MOMO 通过独立子进程调用未经修改的官方二进制。
+此程序遵循 GPL-3.0，可依照许可证复制、分发与修改；不提供任何担保。
+对应版本完整源码可通过上述固定版本源码地址获取。
+GPL-3.0 许可证全文随内核附于 proxy-core/LICENSE-mihomo.txt。
+许可证正文：https://www.gnu.org/licenses/gpl-3.0.txt

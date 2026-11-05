@@ -3,15 +3,20 @@ import type { CompactPart, StructuredCandidate } from '../../core/vectorRebuild/
 import { anchorLabelsVisible, hiddenPath, laceInstructions, partBounds, partSummary, pathInstructions, pathSummary, sortedPaths } from '../../core/vectorRebuild/structuredCandidate';
 import type { StructureCorrection } from '../../core/vectorRebuild/structured/types';
 import { correctionParts, makeCorrection, type CorrectionGesture } from '../../core/vectorRebuild/structuredEditing';
-import { IcEye, IcEyeOff, IcBox, IcChevronD } from '../../ui/icons';
+import { IcEye, IcEyeOff, IcBox, IcChevronD, IcCheck, IcVector } from '../../ui/icons';
 import { InfoTip } from '../../ui/InfoTip';
 import { PopSelect } from '../../ui/PopSelect';
 
-export function VectorStructuredParts({value,selected,hidden,disabled,onSelect,onLocate,onHide,onRename,onReorder}: {value:StructuredCandidate;selected:string|null;hidden:Set<string>;disabled:boolean;onSelect:(id:string)=>void;onLocate:(id:string)=>void;onHide:(id:string)=>void;onRename:(id:string,name:string)=>void;onReorder:(id:string,direction:'up'|'down')=>void}) {
+export function VectorStructuredDevice({value,disabled,onChange}:{value:'auto'|'gpu'|'cpu';disabled:boolean;onChange:(value:'auto'|'gpu'|'cpu')=>void}){
+  return <div className="vr-compute-device" data-vr-compute-device><label>计算设备 <InfoTip>GPU 用于渲染后的核心漏黑/多黑分类（整数 WebGL2）；CPU 汇总。主色、部件与几何仍由 CPU 处理，几何按可用核数并行。自动优先 GPU；不支持、软件渲染或失败时回落 CPU 并显示原因。</InfoTip></label><PopSelect triggerIcon value={value} disabled={disabled} onChange={v=>onChange(v as 'auto'|'gpu'|'cpu')} options={[{value:'auto',label:'自动',icon:<IcCheck size={14}/>},{value:'gpu',label:'GPU',icon:<IcVector size={14}/>},{value:'cpu',label:'CPU',icon:<IcBox size={14}/>}]}/></div>;
+}
+
+export function VectorStructuredParts({value,selected,hidden,disabled,onSelect,onLocate,onHide,onRename,onReorder,adjustment}: {value:StructuredCandidate;selected:string|null;hidden:Set<string>;disabled:boolean;onSelect:(id:string)=>void;onLocate:(id:string)=>void;onHide:(id:string)=>void;onRename:(id:string,name:string)=>void;onReorder:(id:string,direction:'up'|'down')=>void;adjustment?:React.ReactNode}) {
   const [editing,setEditing]=useState<string|null>(null),[name,setName]=useState('');
   const part=value.parts.find(p=>p.id===selected),ordered=value.parts.slice().sort((a,b)=>b.z-a.z);
+  const warning=(id:string)=>{const m=value.refitMetrics?.[id];if(!m)return '';const missing=m.coreMissing/Math.max(1,m.coreBlackPixels)>.005,extra=m.coreExtra/Math.max(1,m.coreColorPixels)>.005;return missing||extra?`可能${missing?'缺线':''}${missing&&extra?' / ':''}${extra?'多画':''}`:'';};
   const row=(p:CompactPart,i:number)=> <div className={`vr-part-row ${selected===p.id?'on':''}`} key={p.id} data-vr-part={p.id}>
-    {editing===p.id?<input autoFocus className="input vr-part-name" aria-label="部件名称" value={name} disabled={disabled} onChange={e=>setName(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.stopPropagation();onRename(p.id,name);setEditing(null);}if(e.key==='Escape'){e.stopPropagation();setEditing(null);}}} onBlur={()=>setEditing(null)}/>:<button className="vr-part-name" aria-pressed={selected===p.id} title="双击定位并改名" onClick={()=>onSelect(p.id)} onDoubleClick={()=>{onLocate(p.id);setName(p.name);setEditing(p.id);}}>{p.name}<small>{p.anchors} 个锚点 · 第 {p.z+1} 层</small></button>}
+    {editing===p.id?<input autoFocus className="input vr-part-name" aria-label="部件名称" value={name} disabled={disabled} onChange={e=>setName(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.stopPropagation();onRename(p.id,name);setEditing(null);}if(e.key==='Escape'){e.stopPropagation();setEditing(null);}}} onBlur={()=>setEditing(null)}/>:<button className="vr-part-name" aria-pressed={selected===p.id} title="双击定位并改名" onClick={()=>onSelect(p.id)} onDoubleClick={()=>{onLocate(p.id);setName(p.name);setEditing(p.id);}}>{p.name}{p.paths.some(path=>value.manualEdits?.[path.id])?<span className="vr-badge" data-vr-manual-edited>已手动编辑</span>:null}{value.adjustments?.[p.id]?<span className="vr-badge" data-vr-adjusted>已调节</span>:null}<small>{p.anchors} 个锚点 · 第 {p.z+1} 层{warning(p.id)?<span className="vr-warn" data-vr-part-warning>{warning(p.id)}</span>:null}</small></button>}
     <button className="icon-btn" aria-label={`上移${p.name}`} title="上移一层" disabled={disabled||i===0} onClick={()=>onReorder(p.id,'up')}><span style={{display:"flex",transform:"rotate(180deg)"}}><IcChevronD size={14}/></span></button>
     <button className="icon-btn" aria-label={`下移${p.name}`} title="下移一层" disabled={disabled||i===ordered.length-1} onClick={()=>onReorder(p.id,'down')}><IcChevronD size={14}/></button>
     <button className="icon-btn" aria-label={`${hidden.has(p.id)?'显示':'隐藏'}${p.name}`} aria-pressed={!hidden.has(p.id)} onClick={()=>onHide(p.id)}>{hidden.has(p.id)?<IcEyeOff size={15}/>:<IcEye size={15}/>}</button>
@@ -20,8 +25,10 @@ export function VectorStructuredParts({value,selected,hidden,disabled,onSelect,o
   return <section className="vr-structured-results" aria-label="结构化部件与绘制说明">
     <h4>部件图层 <InfoTip>从上到下为最上层至最下层。双击部件名定位并改名；Enter确认、Esc取消。鞋带须在所属鞋之上。眼睛只改变本次预览。</InfoTip></h4>
     <div className="vr-part-list">{ordered.map((p,i)=><div key={p.id}>{row(p,i)}{p.paths.some(path=>path.role==='lace')?<details data-vr-laces={p.id}><summary>逐根鞋带（{p.paths.filter(path=>path.role==='lace').length}）</summary>{p.paths.filter(path=>path.role==='lace').map((path,i)=><button className="vr-lace-row" key={path.id} onClick={()=>onSelect(p.id)}>鞋带 #{i+1}<InfoTip>{laceInstructions(path,p)}</InfoTip></button>)}</details>:null}</div>)}</div>
-    {!value.metrics.shoelaces?<p className="vr-hint">当前几何分块未识别出逐根鞋带；语义部件识别将在后续版本接入。</p>:null}
+    <p className="vr-hint" data-vr-part-source>部件来源：{value.parts.some(p=>p.semantic)?'语义部件识别':'几何分块（CPU）'}</p>
+    {!value.metrics.shoelaces&&value.parts.some(p=>p.reference?.part==='鞋'||p.reference?.part==='鞋带')?<p className="vr-hint">当前未识别出逐根鞋带，请检查鞋类部件与识别结果。</p>:null}
     {part?<section aria-label="绘制说明" data-vr-instructions={part.id}><h4>绘制说明</h4><p className="vr-part-summary">{partSummary(value,part)}</p>
+      {adjustment}
       <details><summary>可见路径与逐段说明</summary>{sortedPaths(part).filter(p=>!hiddenPath(p)).map(pathRow)}</details>
       {part.paths.some(hiddenPath)?<details data-vr-hidden-paths><summary>遮挡补全（不可见，移动部件时才会露出）</summary>{sortedPaths(part).filter(hiddenPath).map(pathRow)}</details>:null}
       {part.notes.length?<details><summary>层序、补全与不确定项</summary>{part.notes.map((note,i)=><p className="vr-hint" key={i}>{note}</p>)}</details>:null}

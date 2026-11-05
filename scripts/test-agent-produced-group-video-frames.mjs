@@ -24,7 +24,7 @@ const previewMocks={
  '../stores/assetStore':`export const useAssets={getState:()=>({loaded:true,items:globalThis.${globals}.assets})};`,
  '../stores/directorStore':`export const useDirector={getState:()=>({loaded:true,getById(){throw Error('非导演任务')}})};`,
  '../stores/comfyStore':`export const useComfy={getState:()=>({templates:[]})};`,
- '../runControl':`export const useRunTasks={getState:()=>({tasks:{}})};`,
+ '../runControl':"export const abortNode=()=>false;export const taskSignal=()=>undefined;export const updateTask=()=>{};export const endTask=()=>{};export const beginTask=()=>new AbortController().signal;export const markRunViewed=()=>{};export const isRunTaskError=()=>false;export const configureRunTaskNotifications=()=>{};export const trackRunCommand=async(kind,details,command)=>command();export const useRunTasks={getState:()=>({tasks:{}})};useRunTasks.subscribe??=()=>()=>{};",
  '../canvasTask/runnerPolicy':`export const hasCanvasNodeFlight=()=>false;`,
  '../services/assetFiles':`export const assetUrl=p=>p,localAssetPath=p=>typeof p==='string'&&!/^(data:|blob:|https?:)/i.test(p),fetchBytes=p=>globalThis.${globals}.fetchBytes(p);`,
  '../runner':`export const collectUpstream=id=>globalThis.${globals}.runner.collectUpstream(id),collectUpstreamParts=id=>globalThis.${globals}.runner.collectUpstreamParts(id);`,

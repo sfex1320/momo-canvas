@@ -11,7 +11,7 @@ import {runPosterRecognition,recognitionFingerprint} from './recognition';
 import {posterOwnershipRules,posterMaskGuideRules} from './semantics';
 import {posterPlanEngineRules} from './skillContract';
 
-registerCapability({id:'poster.layout',title:'海报分层规划',description:'在元素工坊生成待人工审阅的分层 JSON',risk:'spend',source:'builtin',agentCallable:false,
+registerCapability({id:'poster.layout', meta: { category: "layout", costClass: "api", output: "text", landsOnCanvas: false },title:'海报分层规划',description:'在元素工坊生成待人工审阅的分层 JSON',risk:'spend',source:'builtin',agentCallable:false,
  inputSchema:{type:'object',properties:{job:{type:'object'}},required:['job']},
  validate(raw){
   const job=(raw as {job?:PosterJob})?.job;if(!job?.sourceSrc||job.texts.some(t=>!t.confirmed))throw Error('请先逐字校对文字');

@@ -326,7 +326,7 @@ function ClipParamPop({
         ) : null}
         <label className="ds-tl-field">
           原声音量
-          <input
+          <input style={{backgroundSize: `${Math.max(0, Math.min(100, (Number(ov.muted ? 0 : (ov.volume ?? 1)) - Number(0)) / (Number(1.5) - Number(0) || 1) * 100))}% var(--sp-1), 100% var(--sp-1)`}}
             className="nodrag"
             type="range"
             min={0}

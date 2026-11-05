@@ -3,7 +3,7 @@ import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
 const q=globalThis.__agentDirectorControls={project:{id:'p',nodeId:'d'},results:[],renders:0};
 const mocks={
- 'react':`export const useRef=x=>({current:x});export const useState=x=>[x,()=>{}];`,
+ 'react':`export const useEffect=()=>{};export const useLayoutEffect=()=>{};export const useRef=x=>({current:x});export const useState=x=>[x,()=>{}];`,
  '../../core/stores/directorStore':`export const useDirector=Object.assign(f=>f({projects:[globalThis.__agentDirectorControls.project]}),{subscribe:()=>()=>{}});`,
  '../../core/stores/assetStore':`export const useAssets=Object.assign(f=>f({items:[]}),{subscribe:()=>()=>{}});`,
  '../../core/stores/boardStore':`export const useBoard={subscribe:()=>()=>{}};`,

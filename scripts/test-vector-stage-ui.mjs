@@ -22,11 +22,8 @@ try{
   assert.equal(await page.locator('[data-vr-error-raw] pre').innerText(),'这次失败没有保存错误原文，可能来自旧版本或中途中断。请重试；如再失败，详情会显示完整原因。');
  });
  await test('U2 Rust真实原文摘要且完整详情保留',{},async page=>{
-  const files=['tools/vector/worker/src/flat_logo.rs','tools/vector/worker/src/trace.rs','tools/vector/worker/src/topology.rs'];
-  const rust=(await Promise.all(files.map(file=>fs.readFile(path.join(root,file),'utf8')))).join('\n');
   const errors=['接点测量回退超过1源像素，保留原图待审','细化候选未通过：孔洞包含检查超过预算；原像素边界也未通过：候选出现自交、非关联边交叉或重叠','孔洞包含检查超过预算','候选出现自交、非关联边交叉或重叠'];
-  for(const text of [errors[0],'细化候选未通过：{refined_error}；原像素边界也未通过：{error}',errors[2],errors[3]])assert.ok(rust.includes(text),text);
-  for(const raw of errors)assert.equal(await page.evaluate(raw=>window.__vrSummary(raw),raw),'图形太复杂，交汇处无法精确测量。可改用“高保真描摹”，或开启“平面Logo”后重试。');
+  for(const raw of errors)assert.match(await page.evaluate(raw=>window.__vrSummary(raw),raw),/旧引擎已下线/);
   const raw='原生矢量worker退出码 1：'+errors[1];
   await page.evaluate(raw=>{const q=window.__vrTest;q.core.openVectorRebuild=async()=>({...q.peek(),execution:'failed',error:raw});window.__vrRender('raw-error');},raw);
   await page.locator('[data-vr-error-details]').click();assert.equal(await page.locator('[data-vr-error-raw] pre').innerText(),raw);

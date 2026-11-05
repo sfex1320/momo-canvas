@@ -1,30 +1,35 @@
 import type { AgentGoalCoverage, AgentRuntimeRun, AgentRuntimeTask, AppNode, AssetItem, ModelCard } from '../types';
+import type { AgentReworkFixScope } from './rework';
 import { isAgentTaskDisposed } from './taskDisposition';
+import {agentComfyTasksInClosure} from './comfyAvailability';
 import { getAgentRun, changeAgentRun, loadAgentRuns, useAgentRuns } from './store';
 import { agentTaskSignature, agentTaskOutputFingerprint } from './bridge';
-import { agentFingerprint, agentModelsSignature, exactAgentModel } from './models';
-import {assertAgentLocalExecutionScopeLive} from './localExecutionScope';
+import { agentFingerprint, exactAgentModel } from './models';
+import {agentRunModelsSignature,assertAgentLocalExecutionScopeLive} from './localExecutionScope';
 import { agentCallsWithImageRequests, agentCostWithImageRequests } from './imageRequestLedger';
 import { useAssets } from '../stores/assetStore';
 import { useBoard } from '../stores/boardStore';
 import { useAgent } from '../stores/agentStore';
+import { useSettings } from '../stores/settingsStore';
 import { fetchBytes, assetToDataUrl } from '../services/assetFiles';
 import { chatStream } from '../services/llm';
 import { chatCaps } from '../modelMeta';
 import { readLocalOllamaCapabilities } from '../services/ollama';
 import { estimateCost, unitPriceFor } from '../pricing';
 import { imageDims } from '../imageInfo';
-import { queryComfyJob } from '../services/comfy';
-import { createGoalQualityChatReviewer, reviewGoalTaskQuality, repairGoalTaskQuality } from './goalQuality';
-import type { GoalQualityArtifact, GoalQualityReport, GoalQualityReviewRequest } from './goalQuality';
+import { queryComfyJob, pingComfy } from '../services/comfy';
+import { collectGoalQualityUpstream, createGoalQualityChatReviewer, reviewGoalTaskQuality, repairGoalTaskQuality } from './goalQuality';
+import type { GoalQualityArtifact, GoalQualityReport, GoalQualityReviewRequest, GoalQualityUpstreamReader, GoalQualityCriterion, GoalQualityProgramFacts } from './goalQuality';
 import { verifyGoalDelivery } from './goalDelivery';
 import type { GoalDeliveryRequirement, GoalDeliveryReport } from './goalDelivery';
 import { assessGoalRecovery, recoverGoalRun } from './goalRecovery';
 import type { GoalRecoveryAuthorization } from './goalRecovery';
 import type { AgentGoalLifecycleState, AgentGoalLifecycleReview, AgentGoalLifecycleManifest } from './goalLifecycleRecords';
+import { agentGoalLifecycleReviewPending } from './goalLifecycleRecords';
 import { expectedReusedAssetKind, isExactReuseRequirement, readReusedAssetReceipt, verifyReusedAssetEvidence } from './reusedAssetEvidence';
 import { isReconciledNegativeImageReuse } from './goalNegativeImage';
 import {requiresSemanticCanvasSections,verifySemanticCanvasSections} from './semanticCanvasSections';
+import {agentGoalLocalSourceConstraint,reviewAgentGoalLocalSources} from './goalLocalSourceReview';
 export type { AgentGoalLifecycleState, AgentGoalLifecycleReview, AgentGoalLifecycleManifest } from './goalLifecycleRecords';
 export { createAgentGoalLifecycleState, validateAgentGoalLifecycle, assertAgentGoalLifecycleTransition, recoverAgentGoalLifecycleRecords, agentGoalLifecycleCalls, agentGoalLifecycleCost } from './goalLifecycleRecords';
 type Deliverable = { id: string; title: string; sourceText?: string; kind?: 'goal' | 'text' | 'image' | 'video' | 'assets' | 'layout' | 'delivery'; minCount?: number; required: true; scope?: 'board' | 'task' };
@@ -37,6 +42,7 @@ export type GoalLifecycleHostPorts = {
   list: () => AgentGoalLifecycleRun[]; load: () => Promise<void>;
   assets: () => AssetItem[];
   source: (run: AgentGoalLifecycleRun, task: AgentRuntimeTask) => string;
+  readUpstreamText?: GoalQualityUpstreamReader;
   recoverySource?: (run: AgentGoalLifecycleRun) => string;
   readBytes: (path: string, signal: AbortSignal) => Promise<Uint8Array>;
   dataUrl: (path: string, signal: AbortSignal) => Promise<string>;
@@ -46,7 +52,8 @@ export type GoalLifecycleHostPorts = {
   /** 本轮实际本机metadata；缺端口的原注入宿主不增加网络调用。 */
   resolveVisualCapability?: (card: ModelCard, signal: AbortSignal) => Promise<boolean>;
   callChat: typeof chatStream;
-  rework: (runId: string, taskId: string, instruction: string, signal: AbortSignal) => Promise<void>;
+  rework: (runId: string, taskId: string, instruction: string, signal: AbortSignal, fixScope?: AgentReworkFixScope) => Promise<void>;
+  comfyReachable?: (run: AgentGoalLifecycleRun, signal: AbortSignal) => Promise<boolean>;
   continueGoal: (runId: string, signal: AbortSignal) => Promise<void>;
   queryOriginal: (run: AgentGoalLifecycleRun, task: AgentRuntimeTask, signal: AbortSignal) => Promise<'pending' | 'succeeded' | 'failed' | 'unverified'>;
   recoverOriginal: (runId: string, taskId: string, signal: AbortSignal) => Promise<void>;
@@ -89,7 +96,7 @@ function manifestFrom(run: AgentGoalLifecycleRun, coverage: Coverage[]): AgentGo
       continue;
     }
     if (d.kind === 'goal' || d.kind === 'delivery') {
-      if (tasks.every(t => ['prompt', 'note'].includes(t!.kind))) uncoveredRequirements.push(`${d.title}不能由静态清单自证`);
+      if (tasks.every(t => ['prompt', 'note'].includes(t!.kind)) && !row.toolReceiptIds?.some(id=>{try{return !!readReusedAssetReceipt(run,id);}catch{return false;}})) uncoveredRequirements.push(`${d.title}不能由静态清单自证`);
       continue;
     }
     if (!d.kind) { uncoveredRequirements.push(`${d.title}尚无明确产物类型`); continue; }
@@ -98,11 +105,11 @@ function manifestFrom(run: AgentGoalLifecycleRun, coverage: Coverage[]): AgentGo
       try { receipts = (row.toolReceiptIds ?? []).map(id => readReusedAssetReceipt(run, id)); } catch { uncoveredRequirements.push(`${d.title}没有真实原样复用证明`); continue; }
       const expectedKind = d.kind === 'image' ? 'image' : expectedReusedAssetKind(d.sourceText);
       if (!receipts.length || receipts.some(r => r.kind !== expectedKind)) { uncoveredRequirements.push(`${d.title}缺少原文指定类型的实际复用资产，不能由提示词替代媒体`); continue; }
-      requirements.push({ id: d.id, description: d.title, source: d.sourceText, taskIds: [], toolReceiptIds: row.toolReceiptIds, kind: expectedKind, minCount: d.minCount ?? 1, requireFile: expectedKind !== 'text', requireQuality: true });
+      requirements.push({ id: d.id, description: d.title, source: d.sourceText, taskIds: [], toolReceiptIds: row.toolReceiptIds, kind: expectedKind, minCount: d.minCount ?? 1, requireFile: expectedKind !== 'text', requireQuality: d.scope !== 'board' });
       continue;
     }
     const kind = d.kind === 'assets' ? outputKind(tasks[0]!) : d.kind;
-    requirements.push({ id: d.id, description: d.title, source: d.sourceText, taskIds: row.taskIds, kind, minCount: d.minCount ?? 1, requireFile: kind !== 'text', requireQuality: true });
+    requirements.push({ id: d.id, description: d.title, source: d.sourceText, taskIds: row.taskIds, kind, minCount: d.minCount ?? 1, requireFile: kind !== 'text', requireQuality: d.scope !== 'board' });
   }
   if (!requirements.length) uncoveredRequirements.push('尚无具体作品的交付合同');
   return { originalGoal: run.goal, complete: !uncoveredRequirements.length, requirements, uncoveredRequirements, ...(layout ? { layout } : {}) };
@@ -113,7 +120,8 @@ function auditManifestFrom(run: AgentGoalLifecycleRun): AgentGoalLifecycleManife
   const finished = run.tasks.filter(t => !isAgentTaskDisposed(run,t.id) && t.status === 'succeeded' && t.attempts[t.attempts.length - 1]?.status === 'done');
   const requirements: GoalDeliveryRequirement[] = [];
   for (const d of g.deliverables) {
-    if (!d.sourceText || !run.goal.includes(d.sourceText) || !d.kind || ['goal', 'layout', 'delivery'].includes(d.kind)) continue;
+    // 画布级要求留给正式交付门核对，单图无法证明全板数量与存在性。
+    if (d.scope === 'board' || !d.sourceText || !run.goal.includes(d.sourceText) || !d.kind || ['goal', 'layout', 'delivery'].includes(d.kind)) continue;
     if (['assets', 'image'].includes(d.kind) && (isExactReuseRequirement(d.sourceText) || isReconciledNegativeImageReuse(run, d.id, d.sourceText, g.coverage.find(c => c.deliverableId === d.id)?.toolReceiptIds ?? [], g.coverage))) continue;
     const known = g.coverage.find(c => c.deliverableId === d.id)?.taskIds;
     const tasks = finished.filter(t => known?.includes(t.id) || !known?.length && (d.kind === 'assets' ? ['text', 'image'].includes(outputKind(t)) : outputKind(t) === d.kind));
@@ -123,7 +131,7 @@ function auditManifestFrom(run: AgentGoalLifecycleRun): AgentGoalLifecycleManife
 }
 
 export function createAgentGoalLifecycleHost(ports: GoalLifecycleHostPorts) {
-  const active = new Map<string, Promise<{ reworked: boolean; blocked: boolean; reason?: string }>>();
+  const active = new Map<string, Promise<{ reworked: boolean; blocked: boolean; reason?: string; appendedReviewIds:string[] }>>();
   const recoveryHandoffs = new Set<string>(); // 本进程相同核对点只交接一次；跨进程仍由原账本和总控锁核对。
   const source = async (id: string, taskId: string) => { const run = ports.get(id), task = run.tasks.find(t => t.id === taskId); if (!task) throw Error('目标任务已变化'); return ports.source(run, task); };
   const current = (id: string, signal: AbortSignal) => {
@@ -133,6 +141,33 @@ export function createAgentGoalLifecycleHost(ports: GoalLifecycleHostPorts) {
     return run;
   };
   const mutate = (id: string, update: (l: AgentGoalLifecycleState) => AgentGoalLifecycleState) => ports.change(id, run => ({ ...run, goalLifecycle: update(run.goalLifecycle!) }));
+  const upstreamFor = (run: AgentGoalLifecycleRun, task: AgentRuntimeTask) => collectGoalQualityUpstream(run, task, ports.readUpstreamText ?? ((r, t) => {
+    const board = useBoard.getState(), node = board.nodes.find(n => n.id === t.nodeId);
+    if (board.activeId !== r.boardId || !node || node.type !== t.kind || node.data.ignored) throw Error('上游节点来源已变化');
+    return { text: t.kind === 'llmText' ? (node.data as Record<string, unknown>).result : (node.data as Record<string, unknown>).text, outputFingerprint: agentTaskOutputFingerprint(r, t) };
+  }));
+  const reviewKey = (run: AgentGoalLifecycleRun, task: AgentRuntimeTask, owned: GoalQualityArtifact[], criteria: GoalQualityCriterion[], snapshot: string) => {
+    const upstream = owned.some(a => a.kind === 'image') ? upstreamFor(run, task) : undefined;
+    return { upstream, key: agentFingerprint({ taskId: task.id, attemptId: owned[0].attemptId, snapshot, criteriaFingerprint: agentFingerprint([...criteria].sort((a,b) => a.id.localeCompare(b.id))),
+      artifacts: owned.map(a => ({ id: a.id, sha256: a.sha256, sourceSignature: a.sourceSignature, text: a.text })), ...(upstream ? { reviewContext: 3, upstreamFingerprint: agentFingerprint(upstream) } : {}) }) };
+  };
+  /** 与产物读取采用同一账本/资产归属，只统计当前采用项，不读请求数量或模型自述。 */
+  const programFactsFor = (run: AgentGoalLifecycleRun, task: AgentRuntimeTask, owned: GoalQualityArtifact[]): GoalQualityProgramFacts => {
+    const assets = ports.assets();
+    return { currentAttempt: { taskId: task.id, attemptId: owned[0].attemptId,
+      imageCount: owned.filter(a => a.kind === 'image').length, videoCount: owned.filter(a => a.kind === 'video').length },
+      runAdoptedOutputs: run.tasks.flatMap(t => {
+        if (outputKind(t) === 'text') return [];
+        const a = t.attempts[t.attempts.length - 1];
+        const adopted = a?.status === 'done' && t.outputFingerprint && !isAgentTaskDisposed(run, t.id) ? assets.filter(item => !item.deletedAt
+          && t.outputAssetIds.includes(item.id) && a.assetIds?.includes(item.id) && item.boardId === run.boardId
+          && item.agentRun?.runId === run.id && item.agentRun.taskId === t.id && item.agentRun.attemptId === a.id) : [];
+        return (['image', 'video'] as const).flatMap(kind => {
+          const count = new Set(adopted.filter(item => item.kind === kind).map(item => item.id)).size;
+          return count || outputKind(t) === kind ? [{ taskId: t.id, kind, count }] : [];
+        });
+      }) };
+  };
   const artifactsFor = async (run: AgentGoalLifecycleRun, taskIds: string[], signal: AbortSignal): Promise<GoalQualityArtifact[]> => {
     const artifacts: GoalQualityArtifact[] = [];
     for (const task of run.tasks.filter(t => taskIds.includes(t.id) && !isAgentTaskDisposed(run,t.id))) {
@@ -148,7 +183,7 @@ export function createAgentGoalLifecycleHost(ports: GoalLifecycleHostPorts) {
     }
     return artifacts;
   };
-  const prepare = async (id: string, signal: AbortSignal) => {
+  const prepare = async (id: string, signal: AbortSignal, appendedReviewIds:string[]) => {
     let run = current(id, signal), lifecycle = run.goalLifecycle!, manifest = lifecycle.manifest ?? auditManifestFrom(run);
     if (!manifest) return { reworked: false, blocked: false, reason: '等待总控冻结具体交付清单，未虚构质量通过' };
     const ids = [...new Set(manifest.requirements.filter(r => r.requireQuality).flatMap(r => r.taskIds))].filter(id=>!isAgentTaskDisposed(run,id));
@@ -156,16 +191,24 @@ export function createAgentGoalLifecycleHost(ports: GoalLifecycleHostPorts) {
     for (const taskId of ids) {
       run = current(id, signal); lifecycle = run.goalLifecycle!;
       const task = run.tasks.find(t => t.id === taskId), owned = artifacts.filter(a => a.taskId === taskId); if (!task || !owned.length) continue;
-      const snapshot = await source(id, taskId), key = agentFingerprint({ taskId, attemptId: owned[0].attemptId, snapshot, artifacts: owned.map(a => ({ id: a.id, sha256: a.sha256, sourceSignature: a.sourceSignature, text: a.text })) });
+      const required = manifest.requirements.filter(r => r.requireQuality && r.taskIds.includes(taskId)), criteria = required.map(r => ({ id: r.id, instruction: r.description, source: r.source }));
+      const snapshot = await source(id, taskId), { key, upstream } = reviewKey(run, task, owned, criteria, snapshot);
+      const assertUpstreamCurrent = (latest = current(id, signal)) => {
+        const target = latest.tasks.find(t => t.id === taskId);
+        if (upstream && (!target || agentFingerprint(upstreamFor(latest, target)) !== agentFingerprint(upstream))) throw Error('质量审核上游来源已变化，拒绝采用旧报告');
+      };
+      assertUpstreamCurrent();
+      if (upstream && lifecycle.reviews.some(r => r.taskId === taskId && r.attemptId === owned[0].attemptId && agentGoalLifecycleReviewPending(r))) return { reworked: false, blocked: true, reason: '原质量调用结果未知，保留原回执，不重复收费审核' };
       const saved = lifecycle.reviews.find(r => r.key === key);
       if (saved) {
-        if (saved.status !== 'done' || saved.report?.verdict === 'UNVERIFIED') return { reworked: false, blocked: true, reason: '原质量调用或内容未核实，保留原回执，不重复收费审核' };
+        if (saved.status !== 'done' || saved.report?.verdict !== 'PASS') return { reworked: false, blocked: true, reason: '原质量调用或内容未通过，保留原回执，不重复收费审核' };
         continue;
       }
       if (run.goalContinuationWindow && owned.some(a => a.kind === 'image')) return { reworked: false, blocked: true, reason: '有限排版窗口禁止新的图片审核，原记录保留' };
       let intent: AgentGoalLifecycleReview | undefined;
-      const model = structuredClone(ports.model(run)), required = manifest.requirements.filter(r => r.taskIds.includes(taskId));
-      const metadataReview = run.mode === 'autonomous' && model.card.protocol === 'ollama' && owned.some(a => a.kind === 'image') && !!ports.resolveVisualCapability;
+      const model = structuredClone(ports.model(run));
+      const hasContentCriteria = !run.localExecutionScope || criteria.some(c => !agentGoalLocalSourceConstraint(c.source));
+      const metadataReview = hasContentCriteria && run.mode === 'autonomous' && model.card.protocol === 'ollama' && owned.some(a => a.kind === 'image') && !!ports.resolveVisualCapability;
       const visualSnapshot = (r: AgentGoalLifecycleRun, selected: ReturnType<GoalLifecycleHostPorts['model']>) => agentFingerprint({ id: r.id, boardId: r.boardId, conversationId: r.conversationId, revision: r.revision, goal: r.goal, questions: r.questions, policy: r.contentPolicy,
         modelKey: r.goalSupervisor?.modelKey, modelsSignature: r.goalSupervisor?.modelsSignature, requirements: r.goalSupervisor?.deliverables, task: r.tasks.find(t => t.id === taskId), model: selected });
       const frozen = visualSnapshot(run, model);
@@ -189,6 +232,7 @@ export function createAgentGoalLifecycleHost(ports: GoalLifecycleHostPorts) {
         if (metadataReview) await assertVisualCurrent(requestSignal);
         const checkBudget = (latest: AgentGoalLifecycleRun) => {
           requestSignal.throwIfAborted();
+          assertUpstreamCurrent(latest);
           if (latest.goalContinuationWindow) throw Error('有限排版窗口禁止新审核模型请求');
           if (latest.goalLifecycle!.reviews.some(r => r.key === key)) throw Error('质量审核来源变化或已提交');
           const calls = agentCallsWithImageRequests(latest), cost = agentCostWithImageRequests(latest);
@@ -202,13 +246,14 @@ export function createAgentGoalLifecycleHost(ports: GoalLifecycleHostPorts) {
           intent = pending;
           return { ...latest, goalLifecycle: { ...latest.goalLifecycle!, reviews: [...latest.goalLifecycle!.reviews, pending] } };
         });
-        current(id, requestSignal); if (await source(id, taskId) !== snapshot) throw Error('审核意图持久化后来源变化，未调用模型');
+        current(id, requestSignal); assertUpstreamCurrent(); if (await source(id, taskId) !== snapshot) throw Error('审核意图持久化后来源变化，未调用模型');
         if (metadataReview) await assertVisualCurrent(requestSignal);
       };
       let report: GoalQualityReport;
       try {
-        report = await reviewGoalTaskQuality({ run, taskId, artifacts: owned, criteria: required.map(r => ({ id: r.id, instruction: r.description, source: r.source })), signal }, {
-          readCurrentSource: source,
+        report = await reviewGoalTaskQuality({ run, taskId, artifacts: owned, criteria, programFacts: programFactsFor(run, task, owned), ...(upstream ? { upstream: upstream.upstream, upstreamOmitted: upstream.upstreamOmitted } : {}), signal }, {
+          readCurrentSource: async (rid, tid) => { assertUpstreamCurrent(); return source(rid, tid); },
+          inspectCriteria: async (r,t,items,checks) => reviewAgentGoalLocalSources(r,t,items,checks,{signature:()=>agentTaskSignature(r,t),model:()=>exactAgentModel('chat',String(t.data.modelId ?? ''))}),
           inspectTechnical: async (_r, _t, items, s) => {
             const findings = [];
             for (const a of items.filter(a => a.kind === 'image')) {
@@ -224,19 +269,21 @@ export function createAgentGoalLifecycleHost(ports: GoalLifecycleHostPorts) {
             return { status: fail.length ? 'FAIL' : verified ? 'PASS' : 'UNVERIFIED', findings: request.criteria.map(c => ({ criterion: c.id, status: fail.length ? 'FAIL' : verified ? 'PASS' : 'UNVERIFIED', evidence: verified ? checks.map(q => q.evidence).join('\n').slice(0, 2200) : '原正文审核尚无完整可核验回执，不重复调用文本模型', ...(fail.length ? { suggestion: fail.map(q => q.evidence).join('\n').slice(0, 1200) } : {}), artifactIds: request.artifacts.map(a => a.id) })) };
           },
           loadImage: async (a, s) => { const url = await ports.dataUrl(a.path!, s); return { dataUrl: url, sha256: await digest(imageBytes(url)) }; },
-          ...(vision ? { visualReview: createGoalQualityChatReviewer({ card: model.card, vision, chatStream: async (card, messages, options) => { current(id, options.signal); if (metadataReview) await assertVisualCurrent(options.signal); else if (await source(id, taskId) !== snapshot) throw Error('调用前图片来源已变化'); return ports.callChat(card, messages, options); }, beforeRequest }) } : {}),
+          ...(vision ? { visualReview: createGoalQualityChatReviewer({ card: model.card, vision, chatStream: async (card, messages, options) => { current(id, options.signal); assertUpstreamCurrent(); if (metadataReview) await assertVisualCurrent(options.signal); else if (await source(id, taskId) !== snapshot) throw Error('调用前图片来源已变化'); return ports.callChat(card, messages, options); }, beforeRequest }) } : {}),
         });
-        current(id, signal); if (await source(id, taskId) !== snapshot) throw Error('审核完成后产物来源变化，禁止采用');
+        current(id, signal); assertUpstreamCurrent(); if (await source(id, taskId) !== snapshot) throw Error('审核完成后产物来源变化，禁止采用');
         if (metadataReview) await assertVisualCurrent(signal);
         // 最终回执也在同一catch范围内；排队后来源变化保留原intent为unknown，不采用旧PASS。
         const receipt: AgentGoalLifecycleReview = { ...(intent ?? { id: crypto.randomUUID(), key, taskId, attemptId: owned[0].attemptId, startedAt: Date.now(), estimatedCost: 0, model: 'local-evidence', sourceSnapshot: snapshot }), status: intent && report.verdict === 'UNVERIFIED' ? 'unknown' : 'done', finishedAt: Date.now(), report };
         await ports.change(id, latest => {
           signal.throwIfAborted();
+          assertUpstreamCurrent(latest);
           if (metadataReview) assertVisualCurrent(signal, latest);
           const state = latest.goalLifecycle!;
           if (intent ? !state.reviews.some(r => r.id === intent!.id && r.key === key && r.status === 'intent') : state.reviews.some(r => r.key === key)) throw Error('质量回执保存前原记录变化，未采用');
           return { ...latest, goalLifecycle: { ...state, reviews: intent ? state.reviews.map(r => r.id === intent!.id ? receipt : r) : [...state.reviews, receipt] } };
         });
+        appendedReviewIds.push(receipt.id);
       } catch (e) {
         // 未知回写不再要求旧源仍有效；只终结本次仍为intent的原行，不重写其他终态。
         if (intent) await mutate(id, state => ({ ...state, reviews: state.reviews.map(r => r.id === intent!.id && r.status === 'intent' ? { ...r, status: 'unknown', finishedAt: Date.now(), error: String(e).slice(0, 600) } : r) }));
@@ -244,10 +291,15 @@ export function createAgentGoalLifecycleHost(ports: GoalLifecycleHostPorts) {
       }
       if (report.verdict === 'FAIL' && report.repair === 'content-rework') {
         if(current(id,signal).goalContinuationWindow)return{reworked:false,blocked:true,reason:'有限排版窗口禁止新的质量返工'};
-        const latest = current(id, signal), count = latest.goalLifecycle!.reworkCount;
+        let latest = current(id, signal);
+        if(agentComfyTasksInClosure(latest,taskId,id=>isAgentTaskDisposed(latest,id))&&ports.comfyReachable){
+          const reachable=await ports.comfyReachable(latest,signal);latest=current(id,signal);
+          if(!reachable)return{reworked:false,blocked:true,reason:'质量复审要求返工，但本地ComfyUI当前不可达：未启动返工、未计入返工次数、未写提交意图；原产物与审核结论保留，服务恢复后可继续'};
+        }
+        const count = latest.goalLifecycle!.reworkCount;
         if (count >= latest.limits.maxRetries) return { reworked: false, blocked: true, reason: '目标局部返工次数已达上限' };
         await mutate(id, state => ({ ...state, reworkCount: state.reworkCount + 1, reworkedTaskIds: [...state.reworkedTaskIds, taskId] }));
-        const repaired = await repairGoalTaskQuality({ run: ports.get(id), report, repairCount: count, signal }, { readCurrentSource: source, reworkAgentTask: (runId, tid, instruction) => ports.rework(runId, tid, instruction, signal) });
+        const repaired = await repairGoalTaskQuality({ run: ports.get(id), report, repairCount: count, signal }, { readCurrentSource: source, reworkAgentTask: (runId, tid, instruction, fixScope) => ports.rework(runId, tid, instruction, signal, fixScope) });
         return { reworked: repaired.action === 'reworked', blocked: repaired.action !== 'reworked', reason: repaired.reason };
       }
       if (report.verdict !== 'PASS') return { reworked: false, blocked: true, reason: `${report.verdict}：${report.findings.map(f => f.evidence).join('；').slice(0, 1200)}` };
@@ -256,20 +308,38 @@ export function createAgentGoalLifecycleHost(ports: GoalLifecycleHostPorts) {
   };
   return {
     prepareAgentGoalLifecycle(id: string, signal: AbortSignal) {
-      const old = active.get(id); if (old) return old;
-      const pending = prepare(id, signal).finally(() => active.delete(id)); active.set(id, pending); return pending;
+      // 共享正在进行的核验不认领其它调用追加的回执。
+      const old = active.get(id); if (old) return old.then(result=>({...result,appendedReviewIds:[]}));
+      const appendedReviewIds:string[]=[];
+      const pending = prepare(id, signal,appendedReviewIds).then(result=>({...result,appendedReviewIds})).finally(() => active.delete(id)); active.set(id, pending); return pending;
     },
-    async verifyAgentGoalDelivery(id: string, coverage: Coverage[], signal: AbortSignal): Promise<{ ok: boolean; reason?: string; reworked?: boolean; report?: GoalDeliveryReport; assertCurrent?: () => void }> {
+    async verifyAgentGoalDelivery(id: string, coverage: Coverage[], signal: AbortSignal): Promise<{ ok: boolean; reason?: string; reworked?: boolean; report?: GoalDeliveryReport; assertCurrent?: () => void; appendedReviewIds:string[] }> {
       let run = current(id, signal); const manifest = manifestFrom(run, coverage);
       await mutate(id, l => ({ ...l, manifest }));
       const prepared = await this.prepareAgentGoalLifecycle(id, signal);
-      if (prepared.reworked) return { ok: false, reworked: true, reason: '质量问题已建立原任务局部返工，完成前须执行和重审' };
+      if (prepared.reworked) return { ok: false, reworked: true, reason: '质量问题已建立原任务局部返工，完成前须执行和重审',appendedReviewIds:prepared.appendedReviewIds };
       run = current(id, signal); const artifacts = await artifactsFor(run, [...new Set(manifest.requirements.flatMap(r => r.taskIds))], signal);
+      const imageContexts = new Map<string, { key: string; upstream: ReturnType<typeof upstreamFor> }>();
+      for (const task of run.tasks) {
+        const owned = artifacts.filter(a => a.taskId === task.id); if (!owned.some(a => a.kind === 'image')) continue;
+        const criteria = manifest.requirements.filter(r => r.requireQuality && r.taskIds.includes(task.id)).map(r => ({ id: r.id, instruction: r.description, source: r.source }));
+        const context = reviewKey(run, task, owned, criteria, await source(id, task.id));
+        imageContexts.set(task.id, { key: context.key, upstream: context.upstream! });
+      }
       const uncovered = [...manifest.uncoveredRequirements];
       if (manifest.layout && !ports.layoutVerified(run, manifest.layout)) uncovered.push('原目标要求的画布排版缺少同源真实布局工具回执');
       const reuseGuards: Array<() => void> = [];
-      const assertReusedCurrent = () => { current(id, signal); for (const guard of reuseGuards) guard(); };
-      const report = await verifyGoalDelivery({ run, requirements: manifest.requirements, artifacts, qualityReports: run.goalLifecycle!.reviews.flatMap(r => r.status === 'done' && r.report ? [r.report] : []), uncoveredRequirements: uncovered, signal }, {
+      const assertReusedCurrent = () => {
+        const latest = current(id, signal); for (const guard of reuseGuards) guard();
+        for (const [taskId, context] of imageContexts) {
+          const task = latest.tasks.find(t => t.id === taskId);
+          if (!task || agentFingerprint(upstreamFor(latest, task)) !== agentFingerprint(context.upstream)) throw Error('交付核验期间图片审核上游来源已变化');
+        }
+      };
+      // 图片内容只采用当前上下文回执；旧记录保持原样，实质FAIL仍按原规则阻断交付。
+      const qualityReports = run.goalLifecycle!.reviews.flatMap(r => r.status === 'done' && r.report
+        && (!imageContexts.has(r.taskId) || r.key === imageContexts.get(r.taskId)!.key || ['FAIL', 'TECHNICAL_FAILURE'].includes(r.report.verdict)) ? [r.report] : []);
+      const report = await verifyGoalDelivery({ run, requirements: manifest.requirements, artifacts, qualityReports, uncoveredRequirements: uncovered, signal }, {
         readCurrentSource: source, inspectFile: async (path, s) => { const bytes = await ports.readBytes(path, s); return { exists: bytes.byteLength > 0, byteLength: bytes.byteLength, sha256: await digest(bytes) }; },
         inspectReusedAsset: async (original, receiptId, s) => {
           if (!ports.reuseContext) throw Error('原生复用来源宿主尚未绑定，不能假通过');
@@ -279,7 +349,7 @@ export function createAgentGoalLifecycleHost(ports: GoalLifecycleHostPorts) {
         assertReusedAssetsCurrent: assertReusedCurrent,
       });
       assertReusedCurrent(); await mutate(id, l => { assertReusedCurrent(); return { ...l, deliveryReport: report }; });
-      return { ok: report.complete && !prepared.blocked, ...(!report.complete || prepared.blocked ? { reason: prepared.reason ?? report.todo.join('；').slice(0, 1600) } : {}), report, assertCurrent: assertReusedCurrent };
+      return { ok: report.complete && !prepared.blocked, ...(!report.complete || prepared.blocked ? { reason: prepared.reason ?? report.todo.join('；').slice(0, 1600) } : {}), report, assertCurrent: assertReusedCurrent,appendedReviewIds:prepared.appendedReviewIds };
     },
     async resumeAgentGoalLifecycles(signal = new AbortController().signal): Promise<void> {
       await ports.load(); signal.throwIfAborted();
@@ -328,8 +398,8 @@ const defaultPorts: GoalLifecycleHostPorts = {
   change: (id, update) => changeAgentRun(id, r => update(r as AgentGoalLifecycleRun)),
   list: () => useAgentRuns.getState().runs.filter(r => r.boardId === useBoard.getState().activeId && !!r.conversationId && r.conversationId === useAgent.getState().conversationId) as AgentGoalLifecycleRun[], load: loadAgentRuns,
   assets: () => useAssets.getState().items,
-  source: (run, task) => agentFingerprint({ input: agentTaskSignature(run, task), output: agentTaskOutputFingerprint(run, task), goal: run.goal, models: agentModelsSignature(), assets: useAssets.getState().items.filter(a => task.outputAssetIds.includes(a.id)).map(a => ({ id: a.id, path: a.path, boardId: a.boardId, owner: a.agentRun, deletedAt: a.deletedAt })) }),
-  recoverySource: run => agentFingerprint({ goal: run.goal, boardId: run.boardId, models: agentModelsSignature(), tasks: run.tasks.map(t => [t.id, agentTaskSignature(run, t)]) }),
+  source: (run, task) => agentFingerprint({ input: agentTaskSignature(run, task), output: agentTaskOutputFingerprint(run, task), goal: run.goal, models: agentRunModelsSignature(run), assets: useAssets.getState().items.filter(a => task.outputAssetIds.includes(a.id)).map(a => ({ id: a.id, path: a.path, boardId: a.boardId, owner: a.agentRun, deletedAt: a.deletedAt })) }),
+  recoverySource: run => agentFingerprint({ goal: run.goal, boardId: run.boardId, models: agentRunModelsSignature(run), tasks: run.tasks.map(t => [t.id, agentTaskSignature(run, t)]) }),
   readBytes: async (path, signal) => { signal.throwIfAborted(); const data = await fetchBytes(path, { maxBytes: 256 * 1024 * 1024, assertCurrent: () => signal.throwIfAborted() }); signal.throwIfAborted(); if (!data.bytes.byteLength || data.bytes.byteLength > 256 * 1024 * 1024) throw Error('交付文件为空或超过有界核对上限'); return data.bytes; },
   dataUrl: async (path, signal) => { signal.throwIfAborted(); const value = await assetToDataUrl(path); signal.throwIfAborted(); return value; },
   dimensions: imageDims,
@@ -337,7 +407,8 @@ const defaultPorts: GoalLifecycleHostPorts = {
   model: run => { const card = exactAgentModel('chat', run.goalSupervisor!.modelKey), price = unitPriceFor(card.model); return { card, vision: chatCaps(card).vision, estimate: ['ollama', 'llamacpp', 'codex'].includes(card.protocol) ? 0 : price.perIn1K === undefined || price.perOut1K === undefined ? null : estimateCost(card.model, { inTok: 16384, outTok: 4096 }) }; },
   resolveVisualCapability: async (card, signal) => (await readLocalOllamaCapabilities(card, signal)).vision,
   callChat: chatStream,
-  rework: async (id, taskId, instruction, signal) => { signal.throwIfAborted(); const runtime = await import('./runtime'); const owner = runtime as typeof runtime & { reworkAgentGoalTask: (id: string, taskId: string, instruction: string, signal?: AbortSignal) => Promise<void> }; if (!owner.reworkAgentGoalTask) throw Error('原总控锁所属返工接口尚未接入，未绕过原锁'); await owner.reworkAgentGoalTask(id, taskId, instruction, signal); },
+  rework: async (id, taskId, instruction, signal, fixScope) => { signal.throwIfAborted(); const runtime = await import('./runtime'); const owner = runtime as typeof runtime & { reworkAgentGoalTask: (id: string, taskId: string, instruction: string, signal?: AbortSignal, fixScope?: AgentReworkFixScope) => Promise<void> }; if (!owner.reworkAgentGoalTask) throw Error('原总控锁所属返工接口尚未接入，未绕过原锁'); await owner.reworkAgentGoalTask(id, taskId, instruction, signal, fixScope); },
+  comfyReachable: async (run,signal) => { const host=run.localExecutionScope?.comfy.host??useSettings.getState().settings.comfy.host;const result=await pingComfy(host);signal.throwIfAborted();return result.ok; },
   continueGoal: async (id, signal) => { const host = await import('./goalSupervisorHost'); await host.continueAgentGoalSupervision(id, signal); },
   queryOriginal: async (_run, task, signal) => { const a = task.attempts[task.attempts.length - 1]; if (!a.providerJob) return 'unverified'; const job = await queryComfyJob(a.providerJob, signal); return job.state === 'succeeded' || job.state === 'failed' ? job.state : ['running', 'pending'].includes(job.state) ? 'pending' : 'unverified'; },
   recoverOriginal: async (id, taskId, signal) => { signal.throwIfAborted(); const runtime = await import('./runtime'); await runtime.recoverAgentComfyTask(id, taskId, { beforeOutputs: () => signal.throwIfAborted(), afterOutputs: () => signal.throwIfAborted() }); },

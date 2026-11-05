@@ -3,7 +3,7 @@ import { memo, useEffect, useState } from "react";
 import type { NodeProps } from "@xyflow/react";
 import { mediaNodeWidth, NodeShell, PortIn, PortOut } from "../NodeShell";
 import { EditSurface } from "../EditSurface";
-import { IcPlay, IcCopy, IcDownload, IcFlow, IcLoading, IcRows } from "../../../ui/icons";
+import { IcPlay, IcCopy, IcDownload, IcFlow, IcLoading } from "../../../ui/icons";
 import { useBoard } from "../../../core/stores/boardStore";
 import { useComfyTemplates } from "../../../core/stores/comfyStore";
 import { useSettings } from "../../../core/stores/settingsStore";
@@ -17,6 +17,7 @@ import { Thumb } from "../../../ui/Thumb";
 import { useImageDims } from "../../../core/imageInfo";
 import { useVideoDims, VideoThumb } from "../../../ui/VideoThumb";
 import { nodePreviewMedia } from "../../../core/nodePreview";
+import { ResultThumbStrip } from "./ResultThumbStrip";
 import type { ComfyData } from "../../../core/types";
 
 export const ComfyNode = memo(function ComfyNode({ id, data, selected }: NodeProps) {
@@ -35,6 +36,7 @@ export const ComfyNode = memo(function ComfyNode({ id, data, selected }: NodePro
   const video = output?.kind === "video" ? output.src : undefined;
   const hasMedia = !!(main || video);
   const imageDims = useImageDims(main), videoDims = useVideoDims(main ? undefined : video);
+  const nodeWidth = mediaNodeWidth(main ? imageDims : videoDims, video && !main ? 340 : 330);
   const host = useSettings(s=>s.settings.comfy.host);
   const [recovering,setRecovering]=useState(false),[imageError,setImageError]=useState(''),[retry,setRetry]=useState(0);
   const [editingText, setEditingText] = useState(false);
@@ -75,7 +77,7 @@ export const ComfyNode = memo(function ComfyNode({ id, data, selected }: NodePro
       status={d.status}
       error={d.error}
       selected={selected}
-      width={mediaNodeWidth(main ? imageDims : videoDims, video && !main ? 340 : 330)}
+      width={nodeWidth}
       hideUpstream
       media={hasMedia}
       headExtra={<>
@@ -142,35 +144,16 @@ export const ComfyNode = memo(function ComfyNode({ id, data, selected }: NodePro
             {recovering?<div className="comfy-image-state" role="status"><IcLoading size={15}/>正在读取已生成图片…</div>:imageError?<div className="comfy-image-state" role="alert"><span>{imageError}</span><button className="btn sm" onClick={()=>setRetry(value=>value+1)}>重新读取图片</button></div>:<div key={retry} className="comfy-result-preview" onErrorCapture={()=>setImageError('生成图片加载失败，可重新读取已有结果，无需重新生成。')}><EditSurface id={id} src={main}>
               <Thumb className="img-main" src={main} alt="" res />
             </EditSurface></div>}
-            {images.length > 1 ? (
-              <div className="media-thumbs nodrag">
-                {images.map(({src, index}) => (
-                  <Thumb
-                    key={index}
-                    src={src}
-                    className={src === main ? "on" : ""}
-                    onClick={() => upd(id, { picked: index })}
-                    alt=""
-                  />
-                ))}
-                <button
-                  className="icon-btn"
-                  title={`对比视图：${images.length} 张并排挑图`}
-                  aria-label="对比视图"
-                  onClick={() => useUi.getState().setLightboxList(images.map(({src}) => src))}
-                >
-                  <IcRows size={13} />
-                </button>
-              </div>
-            ) : null}
+            <ResultThumbStrip results={d.results} picked={d.results[d.picked ?? 0] === main ? d.picked : images.find(item => item.src === main)?.index} nodeWidth={nodeWidth}
+              onPick={picked => upd(id, { picked })}
+              onCompare={() => { const ui = useUi.getState(); ui.setLightbox(main); ui.setLightboxList(images.map(({src}) => src)); }} />
           </div>
         ) : null}
         {!main && video && !running ? (
           <div className="media-main">
             <VideoThumb className="img-main" previewOnClick={false} src={video} />
-            {videos.length > 1 ? <div className="media-thumbs nodrag">
-              {videos.map(({src, index}) => <VideoThumb key={index} src={src} className={src === video ? "on" : ""} onClick={() => upd(id, { picked: index })} />)}
-            </div> : null}
+            <ResultThumbStrip results={d.videoResults ?? []} picked={d.videoResults?.[d.picked ?? 0] === video ? d.picked : videos.find(item => item.src === video)?.index} nodeWidth={nodeWidth} kind="video"
+              onPick={picked => upd(id, { picked })} />
           </div>
         ) : null}
         {!hasMedia && d.textOut && !running ? (

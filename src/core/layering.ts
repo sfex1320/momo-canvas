@@ -1,5 +1,5 @@
 /**
- * 分层导出（PSD / 多页分层 TIFF / 单层透明 PNG）与本地背景遮挡补全。
+ * 分层导出（PSD / Photoshop 分层 TIFF / 单层透明 PNG）与本地背景遮挡补全。
  * 3.6 元素工坊重构：伪分割蒙版管线已删 —— 元素识别与拆解编排见 elementSplit.ts，
  * 抠图走 maskCanvas.chromaKey（色键）；本文件只保留「导出」与「背景补全」两件事，
  * 导出吃图层数组（元素工坊拆解到画布后，从图层组成员按 y 序读取）。
@@ -12,9 +12,10 @@ import { assetsDir } from "./services/assetFiles";
 import { loadImg } from "./maskCanvas";
 import { dataUrlToBytes, isTauri, uid } from "./utils";
 import { layerRect } from "./layerGeometry";
+import { extractPsdLayerInfo } from "./psdLayerInfo";
 
 /** 待导出图层：box 为原图归一化位置，输出尺寸与源图层像素尺寸独立。 */
-export type ExportLayer = { name: string; src: string; box?: [number, number, number, number] };
+export type ExportLayer = { name: string; src: string; box?: [number, number, number, number]; hidden?: boolean; posterText?: import('./types').PosterText };
 
 function makeCanvas(w: number, h: number) {
   const canvas = document.createElement("canvas");
@@ -125,13 +126,14 @@ export async function positionedLayer(layer: ExportLayer, width: number, height:
   const rect = layer.box ? layerRect(layer.box, width, height) : { left: 0, top: 0, width: source.naturalWidth, height: source.naturalHeight };
   const { canvas, ctx } = makeCanvas(rect.width, rect.height);
   ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
-  return { name: layer.name, canvas, left: rect.left, top: rect.top, hidden: false };
+  return { name: layer.name, canvas, left: rect.left, top: rect.top, hidden: !!layer.hidden };
 }
 
 export async function composePositionedLayers(layers: ExportLayer[], width: number, height: number) {
   const { canvas, ctx } = makeCanvas(width, height);
   // 顺序加载，避免多张大图同时解码造成内存峰值。
   for (const layer of layers) {
+    if (layer.hidden) continue;
     const placed = await positionedLayer(layer, width, height);
     ctx.drawImage(placed.canvas, placed.left, placed.top);
   }
@@ -147,7 +149,13 @@ export async function layeredPsdBytes(opts: { width: number; height: number; com
   const { writePsd } = await import("ag-psd");
   const composite = await canvasFrom(opts.composite);
   const children = [];
-  for (const layer of opts.layers) children.push(await positionedLayer(layer, opts.width, opts.height));
+  for (const layer of opts.layers) {
+    const placed = await positionedLayer(layer, opts.width, opts.height);
+    if (layer.posterText?.mode === 'editable') {
+      const {textData} = await import('./poster/export');
+      children.push({...placed, text: textData(layer.posterText)});
+    } else children.push(placed);
+  }
   // ag-psd 的数组与输入均为底→顶；反转会在 Photoshop 重绘时让背景遮住前景。
   return new Uint8Array(writePsd({
     width: opts.width, height: opts.height, canvas: composite, children,
@@ -172,29 +180,27 @@ export async function exportLayeredPsd(
   return path;
 }
 
-/** 导出多页分层 TIFF（每页一个透明图层；仅桌面版） */
-export async function exportLayeredTiff(layers: ExportLayer[], dpi = 300): Promise<string> {
-  if (!isTauri) throw new Error("多页分层 TIFF 仅桌面版支持；浏览器预览可导出 PSD");
-  if (!layers.length) throw new Error("至少保留一个图层");
-  const outPath = await save({ defaultPath: `MOMO分层_${Date.now()}.tif`, filters: [{ name: "多页分层 TIFF", extensions: ["tif", "tiff"] }] });
+/** 导出Photoshop分层TIFF：原样复用PSD图层段，包括隐藏参考及原生文字。 */
+export async function exportPhotoshopTiff(opts: Parameters<typeof exportLayeredPsd>[0], dpi = 300): Promise<string> {
+  if (!isTauri) throw new Error("Photoshop 分层 TIFF 仅桌面版支持");
+  const composite = await canvasFrom(opts.composite);
+  if (composite.width !== opts.width || composite.height !== opts.height) throw new Error("分层 TIFF 合成图尺寸与输出尺寸不一致");
+  const bytes = await layeredPsdBytes(opts, dpi);
+  const { layerInfo } = extractPsdLayerInfo(bytes);
+  const png = dataUrlToBytes(composite.toDataURL('image/png'));
+  const outPath = await save({ defaultPath: `MOMO分层_${Date.now()}.tif`, filters: [{ name: "Photoshop 分层 TIFF", extensions: ["tif"] }] });
   if (!outPath) throw new Error("已取消导出");
-  const dir = await assetsDir();
-  const token = uid(8);
-  const temp: string[] = [];
+  const dir = await assetsDir(), token = uid();
+  const pngPath = await join(dir, `.momo_export_${token}_png.bin`);
+  const layerInfoPath = await join(dir, `.momo_export_${token}_layr.bin`);
   try {
-    for (let i = 0; i < layers.length; i++) {
-      const path = await join(dir, `.momo_layer_${token}_${i}.png`);
-      await writeFile(path, dataUrlToBytes(layers[i].src));
-      temp.push(path);
-    }
-    await invoke("layer_export_tiff", {
-      layers: layers.map((layer, index) => ({ name: layer.name, path: temp[index] })),
-      outPath,
-      dpi,
-    });
+    await writeFile(pngPath, png);
+    await writeFile(layerInfoPath, layerInfo);
+    await invoke("layer_export_photoshop_tiff", { pngPath, layerInfoPath, outPath, dpi });
     return outPath;
   } finally {
-    for (const path of temp) await remove(path).catch(() => undefined);
+    // 包含写入中途失败的文件；清理失败不覆盖导出错误。
+    await Promise.all([pngPath, layerInfoPath].map(path => remove(path).catch(() => {})));
   }
 }
 

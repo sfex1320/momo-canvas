@@ -1,3 +1,4 @@
+import {trackRunCommand} from './runControl';
 /**
  * 导演台生成队列 — 批量生成调度 + 跨重启恢复
  *
@@ -941,7 +942,7 @@ export async function executeImageTake(
       /* 模型都解析不到时无从记账 */
     }
     writeTake({ status: "error", error: msg });
-    directorError(`片段 ${segment.summary.slice(0, 12)}`, msg);
+    directorError(`片段 ${segment.summary.slice(0, 12)}`, msg,projectId);
   } finally {if(flight)releasePinnedTake(pinnedTakeKey(projectId,segment.id,take.id),flight);}
 }
 
@@ -1126,7 +1127,7 @@ export async function executeVideoTake(
         /* 模型都解析不到时无从记账 */
       }
       writeTake({ status: "error", error: msg });
-      directorError(`片段 ${segment.summary.slice(0, 12)}`, msg);
+      directorError(`片段 ${segment.summary.slice(0, 12)}`, msg,projectId);
     } finally {if(flight)releasePinnedTake(pinnedTakeKey(projectId,segment.id,take.id),flight);}
 }
 
@@ -1281,7 +1282,7 @@ export async function runBatch(
       const segGate = budgetGate(taskEst.cost, `片段「${t.segment.summary.slice(0, 12)}」生成`);
       if (segGate.block) {
         patchTake(projectId, t.segment.id, take.id, { status: "error", error: segGate.block });
-        directorError(`片段 ${t.segment.summary.slice(0, 12)}`, segGate.block);
+        directorError(`片段 ${t.segment.summary.slice(0, 12)}`, segGate.block,projectId);
         failed++;
         continue;
       }
@@ -1464,19 +1465,20 @@ export async function executePostProcess(
   sourceTakeId: string,
   recipe: DirectorPostRecipe,
 ): Promise<DirectorTake | null> {
+  return trackRunCommand('导演台后处理',{projectId,segmentId,editor:'director'},async()=>{
   const proj = useDirector.getState().getById(projectId);
   if (!proj) return null;
   const seg = proj.scenes.flatMap((s) => s.segments).find((x) => x.id === segmentId);
   if (!seg) return null;
   const sourceTake = (seg.takes ?? []).find((t) => t.id === sourceTakeId);
   if (!sourceTake?.assetId) {
-    directorError("后处理", `原始 Take ${sourceTakeId} 没有资产，无法后处理`);
+    directorError("后处理", `原始 Take ${sourceTakeId} 没有资产，无法后处理`,projectId);
     return null;
   }
   // 取资产地址
   const asset = useAssets.getState().items.find((a) => a.id === sourceTake.assetId);
   if (!asset) {
-    directorError("后处理", `资产 ${sourceTake.assetId} 不在资产库`);
+    directorError("后处理", `资产 ${sourceTake.assetId} 不在资产库`,projectId);
     return null;
   }
   const inputUrl = await assetToDataUrl(asset.path);
@@ -1534,9 +1536,11 @@ export async function executePostProcess(
     derived.status = "error";
     derived.error = msg;
     writeDerived(derived);
-    directorError(`后处理 · ${recipe.name}`, msg);
+    directorError(`后处理 · ${recipe.name}`, msg,projectId);
     return null;
   }
+
+  });
 }
 
 /**
@@ -1549,6 +1553,7 @@ export async function runBatchPostProcess(
   predicate?: (seg: DirectorSegment, take: DirectorTake) => boolean,
   onProgress?: (done: number, total: number) => void,
 ): Promise<{ done: number; failed: number }> {
+  return trackRunCommand('导演台批量后处理',{projectId,editor:'director'},async()=>{
   const proj = useDirector.getState().getById(projectId);
   if (!proj) return { done: 0, failed: 0 };
   // 收集需要后处理的（采用版本 + 满足谓词）
@@ -1578,6 +1583,8 @@ export async function runBatchPostProcess(
   }
   onProgress?.(tasks.length, tasks.length);
   return { done, failed };
+
+  });
 }
 
 /**
@@ -1591,6 +1598,7 @@ export async function runBatchUpscale(
   onProgress?: (done: number, total: number, name: string) => void,
   paramOverride?: Record<string, string | number | boolean>,
 ): Promise<{ done: number; failed: number }> {
+  return trackRunCommand('导演台批量高清',{projectId,editor:'director'},async()=>{
   const tpl = useComfy.getState().templates.find((t) => t.id === templateId);
   if (!tpl) throw new Error("放大模板不存在，请先在「设置 → ComfyUI 模板」导入");
   const hasVideoEntry = Object.values(tpl.workflow).some((n) => isVideoLoaderClass(n.class_type));
@@ -1644,4 +1652,6 @@ export async function runBatchUpscale(
   }
   onProgress?.(tasks.length, tasks.length, "");
   return { done, failed };
+
+  });
 }

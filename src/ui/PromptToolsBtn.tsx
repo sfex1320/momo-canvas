@@ -137,9 +137,8 @@ export function PromptToolsBtn({
                   <div className="pop-title pt-section-title"><IcWand size={13} /> Skill<span>选择后执行</span></div>
                   <div className="pt-skills">
                   {availableSkills.map((s) => (
-                    <button key={s.id} className="pt-skill-card" title={`${s.name}\n${s.description}`} disabled={!!busy} onClick={() => pickSkill(s)}>
+                    <button key={s.id} className="pt-skill-card" title={`${s.name}\n${s.description || s.instructions.slice(0, 80)}`} disabled={!!busy} onClick={() => pickSkill(s)}>
                       <b>{s.name}</b>
-                      <span>{s.description || s.instructions.slice(0, 80)}</span>
                     </button>
                   ))}
                   </div>

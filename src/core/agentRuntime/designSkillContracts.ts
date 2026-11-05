@@ -1,6 +1,6 @@
 import type { AgentRuntimeRun, AgentRuntimeTask, AgentDesignSkillContext, AgentDesignSkillScopeSnapshot, AgentSkillScopeSection, AgentTextContract } from "../types";
 import type { MomoSkill } from "../skillTypes";
-import { agentFingerprint } from "./models";
+import { agentFingerprint } from "./fingerprint";
 import { validateOriginalPosterContract } from "../poster/originalPosterSchema";
 
 const ID = "builtin-agent-commercial-poster-design", VERSION = "1.0.0";

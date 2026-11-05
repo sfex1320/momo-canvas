@@ -4,6 +4,7 @@ import { comfyWidgetMeta } from "../../src/core/comfyWidgetMeta";
 import type { ComfyExposedParam } from "../../src/core/types";
 import { ComfyWidgetControl, ParamField } from "../../src/modules/comfy/ComfyParamField";
 import { PopSelect } from "../../src/ui/PopSelect";
+import { ComfyMasonry } from "../../src/modules/canvas/ComfyConfigPanel";
 import { IcFlow } from "../../src/ui/icons";
 import "../../src/styles/theme.css";
 import "../../src/styles/base.css";
@@ -57,11 +58,11 @@ function Preview() {
           <span className="gd-toolbar-sp" />
           <PopSelect title="瀑布流列数" triggerIcon value={columns} options={[{ value: "auto", label: "瀑布流 · 自动", icon: <IcFlow size={14} /> }, ...[1, 2, 3].map((n) => ({ value: String(n), label: `瀑布流 · ${n} 列`, icon: <IcFlow size={14} /> }))]} onChange={setColumns} up />
         </div>
-        <div className="cf-params nodrag nowheel"><div className="cf-masonry">
+        <div className="cf-params nodrag nowheel"><ComfyMasonry columns={columns === "auto" ? 2 : Number(columns)}>
           {fields.map((p) => template ? <div className="cf-param-field" key={p.key} data-param-key={p.key}>
             <label>{p.displayName}</label><ComfyWidgetControl input={p.input} label={p.displayName} value={current[p.input]} meta={p} kind={p.kind} onChange={(v) => set(p.input, v)} />
           </div> : <ParamField key={p.key} p={p} value={current[p.input]} onChange={(v) => set(p.input, v)} />)}
-        </div></div>
+        </ComfyMasonry></div>
       </div>
     </div>
     <aside className="qa-state"><b>交互记录</b><pre id="qa-values">{JSON.stringify(current, null, 2)}</pre></aside>

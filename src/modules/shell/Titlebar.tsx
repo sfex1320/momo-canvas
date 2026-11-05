@@ -2,7 +2,9 @@ import { ComfyLaunchButton } from "../../ui/ComfyLaunchButton";
 /**
  * 自绘标题栏 — 品牌 / 画板切换 / 主题 / 设置 / 窗口控制
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {abortNode,abortNodeTasks,useRunTasks,runTaskLabel,trackRunCommand,type RunTask} from "../../core/runControl";
+import {PopLayer} from "../../ui/PopSelect";
 import { useBoard } from "../../core/stores/boardStore";
 import { resolveModelCard, useSettings } from "../../core/stores/settingsStore";
 import { toast, useUi, type ErrLogItem } from "../../core/stores/uiStore";
@@ -59,7 +61,7 @@ function useWindowControls() {
 }
 
 /** 画布历史弹窗：一页最多 6 列 × 2 行；超出分页，底部页码点，滚轮 / 拖拽空白处翻页 */
-function BoardHistoryPop({
+export function BoardHistoryPop({
   list,
   onPick,
   onPurge,
@@ -78,6 +80,10 @@ function BoardHistoryPop({
   const cur = Math.min(page, pages - 1);
   const items = list.slice(cur * perPage, cur * perPage + perPage);
   const go = (d: number) => setPage((p) => Math.max(0, Math.min(pages - 1, p + d)));
+  const [pending, setPending] = useState<{ ids: string[]; label: string } | null>(null);
+  useEffect(() => setPage(p => Math.min(p, pages - 1)), [pages]);
+  // 确认期间列表可能改变：只删除仍在历史中的快照 id，恢复到打开标签的画布不会被误删。
+  const pendingIds = pending?.ids.filter(id => list.some(b => b.meta.id === id)) ?? [];
 
   return (
     <div
@@ -105,7 +111,14 @@ function BoardHistoryPop({
       onPointerUp={() => (drag.current = null)}
       onPointerLeave={() => (drag.current = null)}
     >
-      <div className="bp-title">画布历史 · 除非手动删除，永久保留{pages > 1 ? "（滚轮 / 拖动空白处翻页）" : ""}</div>
+      <div className="bp-title"><span>画布历史 · {list.length} 张</span><div className="bp-actions">
+        <button className="btn sm danger" disabled={!list.length} onClick={() => setPending({ ids: list.map(b => b.meta.id), label: "一键清空" })}><IcTrash size={13} />一键清空</button>
+        <button className="btn sm danger" disabled={!items.length} onClick={() => setPending({ ids: items.map(b => b.meta.id), label: "删除本页" })}><IcTrash size={13} />删除本页</button>
+      </div></div>
+      {pending ? <div className="bp-confirm" role="alertdialog" aria-label="确认彻底删除画布历史" onWheel={e => e.stopPropagation()}>
+        <span>{pending.label}：将彻底删除 {pendingIds.length} 张历史画布，不可恢复。当前打开的画布不受影响。</span>
+        <div className="bp-actions"><button className="btn sm" onClick={() => setPending(null)}>取消</button><button className="btn sm danger" disabled={!pendingIds.length} onClick={() => { pendingIds.forEach(onPurge); setPending(null); }}>确认删除 {pendingIds.length} 张</button></div>
+      </div> : null}
       {list.length === 0 ? (
         <div className="brow" style={{ color: "var(--text-3)", cursor: "default" }}>
           暂无历史画布——关闭标签后会收进这里
@@ -273,10 +286,10 @@ function ErrCenter() {
     try {
       const card = resolveModelCard("chat");
       const user = `报错来源：${e.source}\n报错内容：\n${e.message}\n\n当前配置上下文（不含密钥）：\n${buildErrContext()}`;
-      const { text } = await chatStream(card, [{ role: "user", text: user }], {
+      const { text } = await trackRunCommand('报错分析',{scope:'global',editView:'errors',reopen:()=>useUi.getState().setErrlogOpen(true)},()=>chatStream(card, [{ role: "user", text: user }], {
         system: ERR_ANALYZE_SYSTEM,
         onText: (full) => setAna((s) => ({ ...s, [e.id]: { busy: true, text: full } })),
-      });
+      }));
       setAna((s) => ({ ...s, [e.id]: { busy: false, text } }));
     } catch (err) {
       setAna((s) => ({ ...s, [e.id]: { busy: false, text: /\b401\b|Invalid token/i.test(errMsg(err)) ? "分析失败：默认对话模型的 API Key 被服务商拒绝（401）。请在设置 → 模型中检查对话服务商的密钥。此错误属于 AI 分析，与原来的生图超时不是同一请求。" : `分析失败：${errMsg(err)}` } }));
@@ -303,7 +316,7 @@ function ErrCenter() {
         {unread ? <i className="err-badge">{unread > 9 ? "9+" : unread}</i> : null}
       </button>
       {open ? (
-        <div className="err-pop glass">
+        <div className="err-pop glass" data-hotkey-owner="errCenter">
           <div className="ep-head">
             <b>报错历史</b>
             <span style={{ flex: 1 }} />
@@ -396,6 +409,7 @@ function RunLogRow({ e }: { e: RunLogEntry }) {
           {path}
         </span>
         {e.count > 1 ? <span className="rl-count">×{e.count}</span> : null}
+        {e.route ? <span className="rl-method" title={e.route}>{e.route}</span> : null}
         <span className="rl-dur">{e.durMs >= 1000 ? `${(e.durMs / 1000).toFixed(1)}s` : `${e.durMs}ms`}</span>
         <span className="rl-time">
           {new Date(e.ts).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
@@ -468,7 +482,7 @@ function RunLogCenter() {
         <IcActivity size={19} />
       </button>
       {open ? (
-        <div className="err-pop glass rl-pop">
+        <div className="err-pop glass rl-pop" data-hotkey-owner="runLog">
           <div className="ep-head">
             <b>运行日志</b>
             <span className="ep-sub">已脱敏：不记录密钥，正文截断</span>
@@ -570,6 +584,7 @@ export function Titlebar() {
       >
         <IcSparkles size={19} />
       </button>
+      <RunningNodes />
       <button className={`icon-btn ${libOpen ? "on" : ""}`} title={`资产库${hk("assets")}`} onClick={() => setLibOpen(!libOpen)}>
         <IcLibrary size={19} />
       </button>
@@ -617,4 +632,31 @@ export function Titlebar() {
       ) : null}
     </div>
   );
+}
+
+export function RunningNodes(){
+  const tasks=useRunTasks(s=>s.tasks),recent=useRunTasks(s=>s.recent),boards=useBoard(s=>s.boards),nodes=useBoard(s=>s.nodes),activeId=useBoard(s=>s.activeId),request=useUi(s=>s.runWindowRequest);
+  const [open,setOpen]=useState(false),[now,setNow]=useState(Date.now()),anchor=useRef<HTMLDivElement>(null);
+  const entries=useMemo(()=>{
+    const grouped=new Map<string,RunTask>();
+    for(const [id,task] of Object.entries(tasks)){
+      if(task.batchNodes)continue;
+      const key=task.scope==='global'?id:task.boardId+':'+task.nodeId,previous=grouped.get(key);
+      grouped.set(key,previous?{...previous,...task,cancellable:previous.cancellable!==false||task.cancellable!==false,editor:task.editor??previous.editor,progress:task.progress??previous.progress,percent:task.percent??previous.percent,startedAt:Math.min(previous.startedAt,task.startedAt)}:task);
+    }
+    return [...grouped.values()].sort((a,b)=>a.startedAt-b.startedAt);
+  },[tasks]);
+  const unread=recent.filter(row=>!row.viewed).length;
+  const visible=entries.length>0||unread>0;
+  useEffect(()=>{if(!open)return;const timer=setInterval(()=>setNow(Date.now()),1000);return()=>clearInterval(timer);},[open]);
+  useEffect(()=>{if(!visible)setOpen(false);},[visible]);
+  useEffect(()=>{if(request)setOpen(true);},[request]);
+  if(!visible&&!open)return null;
+  const duration=(ms:number)=>{const seconds=Math.max(0,Math.floor(ms/1000));return String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');};
+  return <div ref={anchor} className={`running-nav${unread?' has-unread':''}`}><button className={`icon-btn ${open?'on':''}`} aria-label={`运行中节点 ${entries.length}`} title={unread?`${unread} 项任务结束，待查看`:'运行中节点'} aria-expanded={open} onClick={()=>{setNow(Date.now());setOpen(!open);}}><IcActivity size={19}/>{entries.length>0&&<b className="running-count">{entries.length}</b>}{unread>0&&<span className="sr-only">{unread} 项未查看</span>}</button>
+    {open&&<PopLayer anchorRef={anchor} onClose={()=>setOpen(false)} className="running-list"><div className="running-list-head"><b>运行中节点</b><span>{entries.length}</span></div>{entries.map((task,index)=>{
+      const node=(task.boardId===activeId?nodes:boards[task.boardId!]?.nodes)?.find(n=>n.id===task.nodeId),data=node?.data as {name?:string;label?:string;progress?:string}|undefined;
+      return <div key={task.runId??index} className="running-row running-active"><button className="running-target" onClick={()=>{useUi.getState().navigateRun(task);setOpen(false);}}><b>{data?.name||data?.label||task.title||runTaskLabel(task.kind)}</b><span>{runTaskLabel(task.kind)} · {task.scope==='global'?'全局任务':boards[task.boardId!]?.meta.name??task.boardName??'原画布'}</span><small>{duration(now-task.startedAt)}{task.percent!==undefined?` · ${task.percent}%`:''}{task.progress||data?.progress?` · ${task.progress||data?.progress}`:''}</small></button><button className="btn sm" disabled={task.cancellable===false} title={task.cancellable===false?"此任务已提交，由原任务中心管理取消":undefined} aria-label={`取消 ${data?.name||task.title||task.kind}`} onClick={()=>task.nodeId?abortNodeTasks(task.nodeId):Object.entries(tasks).forEach(([id,t])=>{if(t.runId===task.runId)abortNode(id);})}>取消</button></div>;
+    })}{recent.length>0&&<section className="running-recent" aria-label="最近完成"><div className="running-list-head"><b>最近完成</b><span>{unread?`${unread} 项未查看`:''}</span></div>{recent.map(row=><div className="running-row" key={row.id}><button className="running-target" onClick={()=>{useUi.getState().navigateRun(row);setOpen(false);}}><div className="running-result"><b>{row.title||runTaskLabel(row.kind)}</b><span className={`running-state ${row.status==='failed'?'failed':''}`}>{row.status==='failed'?'失败':'已完成'}</span>{!row.viewed&&<i className="running-unread" aria-label="未查看"/>}</div><span>{row.scope==='global'?'全局任务':boards[row.boardId!]?.meta.name??row.boardName??'原画布'} · {duration(row.finishedAt-row.startedAt)}</span><small title={row.error}>{row.error||runTaskLabel(row.kind)}</small></button></div>)}</section>}</PopLayer>}
+  </div>;
 }

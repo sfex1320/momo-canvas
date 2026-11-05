@@ -19,6 +19,7 @@ import { answerAgentPersistentGoal, continueAgentGoalSupervision, resumeAgentPer
 import { agentGoalHasPendingReceipt, agentKnownGoalResumeBlockReason } from "../../core/agentRuntime/goalResume";
 import { isAgentTaskDisposed } from "../../core/agentRuntime/taskDisposition";
 import { deriveAgentRunPresentation, selectAgentRunResultNodes } from "./agentRunPresentation";
+import { AgentCodexRecoveryControls } from "./AgentCodexRecoveryControls";
 import "./autonomous.css";
 
 const REQUIREMENT_KIND: Record<string, string> = { goal: "完整目标", text: "正文", image: "图片", video: "视频", assets: "资产", layout: "排版", delivery: "交付" };
@@ -69,8 +70,8 @@ export async function authorizeAgentRunFeedUnknownCost(run: AgentRuntimeRun, bef
 }
 
 function RunMessage({ run, unavailable }: { run: AgentRuntimeRun; unavailable: boolean }) {
-  const [busy, setBusy] = useState(false), [error, setError] = useState("");
-  const mounted = useRef(true), acting = useRef(false);
+  const [busy, setBusy] = useState(false), [stopping, setStopping] = useState(false), [error, setError] = useState("");
+  const mounted = useRef(true), acting = useRef(false), stopPending = useRef(false);
   const deliveryController = useRef<AbortController | undefined>(undefined);
   const { fitView } = useReactFlow();
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
@@ -100,6 +101,13 @@ function RunMessage({ run, unavailable }: { run: AgentRuntimeRun; unavailable: b
     try { await fn(); }
     catch (e) { if (mounted.current) setError(safeAgentText(String(e), 1000)); }
     finally { acting.current = false; if (mounted.current) setBusy(false); }
+  };
+  const stop = async () => {
+    if (stopPending.current) return;
+    stopPending.current = true; setStopping(true); setError("");
+    try { await stopAgentRun(run.id); }
+    catch (e) { if (mounted.current) setError(safeAgentText(String(e), 1000)); }
+    finally { stopPending.current = false; if (mounted.current) setStopping(false); }
   };
   const proceed = () => act(async () => {
     let latest = current();
@@ -169,8 +177,9 @@ function RunMessage({ run, unavailable }: { run: AgentRuntimeRun; unavailable: b
     <div className="ag-run-actions">
       {!questions.length && !costConsent && run.tasks.length > 0 && (resumable || designPending) ? <button className="btn sm primary" disabled={busy || assistantRunning || unavailable || !!blocked} onClick={() => void proceed()}>{busy ? "正在处理…" : designPending ? "继续交付" : "继续任务"}</button> : null}
       {busy && designPending ? <button className="btn sm" onClick={() => deliveryController.current?.abort()}>停止交付</button> : null}
-      {working ? <button className="btn sm" disabled={busy} onClick={() => void act(() => stopAgentRun(run.id))}>停止任务</button> : null}
+      {working ? <button className="btn sm" disabled={stopping} onClick={() => void stop()}>停止任务</button> : null}
     </div>
+    {run.tasks.filter(task => task.status !== 'succeeded').map(task => <AgentCodexRecoveryControls key={task.id} run={run} task={task} busy={busy} act={act} />)}
     <details className="ag-run-log"><summary>任务记录{run.tasks.length ? `（${run.tasks.length}）` : ""}</summary>
       {run.summary.length > 220 ? <p>{run.summary}</p> : null}
       <ol>{run.tasks.map(t => <li key={t.id}><button className="ag-run-locate" onClick={() => locate(t.nodeId)} title="定位到画布">{t.goal}</button><span>{STATUS[t.status] ?? t.status}</span>{t.error ? <p>{t.error}</p> : null}</li>)}</ol>

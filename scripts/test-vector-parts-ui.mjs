@@ -21,10 +21,14 @@ try{
   await page.addInitScript(()=>{
     let next=1;const callbacks=new Map(),listeners=new Map();
     window.__TAURI_EVENT_PLUGIN_INTERNALS__={unregisterListener(_event,id){listeners.delete(id);}};
-    const q=window.__partsHost={state:'notInstalled',calls:[],pending:null,emit(payload){for(const [id,row] of listeners)if(row.event==='vector-parts-progress')callbacks.get(row.handler)?.({event:row.event,id,payload});},finish(error){const p=q.pending;if(!p)return;q.pending=null;q.state=error?'notInstalled':'installed';error?p.reject(error):p.resolve({state:'installed',modelVersion:'locked-qa'});}};
+    const q=window.__partsHost={state:'notInstalled',calls:[],pending:null,emit(payload){for(const [id,row] of listeners)if(row.event==='vector-parts-progress')callbacks.get(row.handler)?.({event:row.event,id,payload});},finish(error){const p=q.pending;if(!p)return;q.pending=null;if(!p.full)q.state=error?'notInstalled':'installed';error?p.reject(error):p.resolve({state:'installed',modelVersion:'locked-qa'});}};
     window.__TAURI_INTERNALS__={transformCallback(callback){const id=next++;callbacks.set(id,callback);return id;},unregisterCallback(id){callbacks.delete(id);},invoke:async(cmd,args)=>{
       q.calls.push({cmd,args});
-      if(cmd==='vector_parts_status')return {state:q.state,modelVersion:'locked-qa'};
+      if(cmd==='vector_parts_status'){
+        if(args?.full)return new Promise((resolve,reject)=>{q.pending={resolve,reject,id:args.taskId,full:true};});
+        if(!q.initialChecked)return new Promise(resolve=>{q.resolveStatus=()=>{q.initialChecked=true;resolve({state:q.state,modelVersion:'locked-qa'});};});
+        return {state:q.state,modelVersion:'locked-qa'};
+      }
       if(cmd==='vector_parts_install'){q.state='installing';return new Promise((resolve,reject)=>{q.pending={resolve,reject,id:args.taskId};});}
       if(cmd==='vector_parts_cancel'){q.finish('已取消部件识别任务');return;}
       if(cmd==='vector_parts_uninstall'){q.state='notInstalled';return {state:q.state};}
@@ -33,8 +37,15 @@ try{
       return null;
     }};
   });
-  await page.goto(url);await page.waitForSelector('#vector-parts-settings');
+  // 卡片断言显式等待就绪，避免额外等待整页 load。
+  const pendingRequests=new Set();page.on('request',r=>pendingRequests.add(r.url()));page.on('requestfinished',r=>pendingRequests.delete(r.url()));page.on('requestfailed',r=>pendingRequests.delete(r.url()));
+  try{await page.goto(url,{waitUntil:'domcontentloaded'});await page.waitForSelector('#vector-parts-settings');}
+  catch(error){console.error('部件设置加载诊断',JSON.stringify({pending:[...pendingRequests],errors,body:await page.locator('body').innerText().catch(()=>''),serverLog}));throw error;}
   const card=page.locator('#vector-parts-settings');
+  await card.getByText('检查中…',{exact:true}).first().waitFor();
+  assert.equal(await card.getByRole('button',{name:'安装',exact:true}).count(),0,'检查中不得提供安装提示');
+  await page.evaluate(()=>window.__partsHost.resolveStatus());
+  await card.getByRole('button',{name:'安装',exact:true}).waitFor();
   assert.equal(await page.evaluate(()=>window.__partsHost.calls.filter(c=>c.cmd==='vector_parts_install').length),0,'打开设置禁止自动安装');
   await card.locator('.pop-trigger').click();await page.getByRole('button',{name:/国内镜像/}).click();
   await card.getByRole('button',{name:'安装',exact:true}).click();
@@ -51,6 +62,21 @@ try{
   await page.evaluate(()=>window.vectorPartQA.setStatus('damaged'));assert.ok(await card.getByRole('button',{name:'修复',exact:true}).isEnabled());
   await card.getByRole('button',{name:'修复',exact:true}).click();await page.waitForFunction(()=>!!window.__partsHost.pending);
   await page.evaluate(()=>window.__partsHost.finish());await card.getByRole('button',{name:'已启用',exact:true}).waitFor();
+  await card.getByRole('button',{name:'完整校验',exact:true}).click();await page.waitForFunction(()=>!!window.__partsHost.pending);
+  await page.evaluate(()=>{const q=window.__partsHost;q.emit({taskId:q.pending.id,step:1,stage:'完整校验 · 200/23341',received:200,total:23341,completed:0,steps:1});});
+  await card.getByRole('progressbar',{name:'部件识别完整校验进度'}).waitFor();
+  assert.match(await card.innerText(),/200 \/ 23341 个文件/);
+  await page.evaluate(()=>window.__partsHost.finish());await card.getByRole('button',{name:'已启用',exact:true}).waitFor();
+  await card.getByRole('button',{name:'完整校验',exact:true}).click();await page.waitForFunction(()=>!!window.__partsHost.pending);
+  await page.evaluate(()=>{const q=window.__partsHost;const p=q.pending;q.pending=null;q.state='damaged';p.resolve({state:'damaged',message:'文件校验失败'});});
+  await card.getByText('文件损坏',{exact:true}).waitFor();
+  assert.equal(await card.getByRole('button',{name:'修复',exact:true}).isEnabled(),true);
+  await page.evaluate(()=>window.vectorPartQA.setStatus('installed'));
+  await card.getByRole('button',{name:'完整校验',exact:true}).click();await page.waitForFunction(()=>!!window.__partsHost.pending);
+  await card.getByRole('button',{name:'取消校验',exact:true}).click();
+  await page.waitForFunction(()=>!window.vectorPartQA.store.getState().busy);
+  assert.equal(await card.getByRole('alert').count(),0,'取消完整校验不报安装失败');
+  await page.evaluate(()=>window.vectorPartQA.setStatus('installed'));
   await card.getByRole('button',{name:'卸载',exact:true}).click();
   assert.equal(await page.evaluate(()=>window.__partsHost.calls.filter(c=>c.cmd==='vector_parts_uninstall').length),0,'卸载必须二次确认');
   await card.getByRole('button',{name:'保留',exact:true}).click();
@@ -58,20 +84,21 @@ try{
   await card.getByRole('button',{name:'安装',exact:true}).waitFor();
   for(const theme of ['light','dark','black']){
     await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
-    for(const state of ['notInstalled','installed','installing','damaged','needsUpdate']){
+    for(const state of ['checking','notInstalled','installed','installing','damaged','needsUpdate']){
       await page.evaluate(s=>{window.vectorPartQA.setStatus(s);if(s==='installing')window.vectorPartQA.store.setState({taskId:'shots',progress:{taskId:'shots',step:5,stage:'下载 model.safetensors',received:400*1024*1024,total:900*1024*1024,completed:4,steps:7}});else window.vectorPartQA.store.setState({taskId:undefined,progress:undefined});},state);
       await page.waitForTimeout(80);await card.screenshot({path:path.join(out,`settings-${theme}-${state}.png`)});
     }
     await page.evaluate(()=>{window.vectorPartQA.setStatus('notInstalled');window.vectorPartQA.setMode('panel');});await page.waitForSelector('.vr-dialog');
     await page.getByRole('button',{name:/下一步：关键设置/}).click();await page.getByRole('button',{name:'未安装 · 去设置安装',exact:true}).waitFor();
-    for(const state of ['notInstalled','installed']){
+    for(const state of ['checking','notInstalled','installed']){
       await page.evaluate(s=>window.vectorPartQA.setStatus(s),state);await page.waitForTimeout(80);
+      if(state==='checking') { assert.equal(await page.getByRole('button',{name:'未安装 · 去设置安装',exact:true}).count(),0); await page.locator('.vr-dialog .vr-badge').getByText('检查中…',{exact:true}).waitFor(); }
       await page.locator('.vr-dialog').screenshot({path:path.join(out,`panel-${theme}-${state}.png`)});
     }
     await page.evaluate(()=>window.vectorPartQA.setStatus('notInstalled'));
     await page.getByRole('button',{name:'未安装 · 去设置安装',exact:true}).click();
     await page.waitForFunction(()=>!document.querySelector('.vr-dialog'));
-    assert.equal(await page.evaluate(()=>window.vectorPartQA.ui.getState().settingsTab),'models');
+    assert.equal(await page.evaluate(()=>window.vectorPartQA.ui.getState().settingsTab),'vectorParts');
     await page.evaluate(()=>window.vectorPartQA.setMode('settings'));await card.waitFor();
     await page.waitForFunction(()=>document.activeElement?.id==='vector-parts-settings');
   }

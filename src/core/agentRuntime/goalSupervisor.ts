@@ -13,14 +13,15 @@ import { assertAgentGoalReadOutputArgs } from './goalReadOutput';
 import { agentGoalReworkEligible } from './goalReworkEligibility';
 import {agentAutomaticBatchScope} from './executionScope';
 import type { ExecOutcome } from "../capability";
+import type { AgentReworkFixScope } from './rework';
 
 export type AgentGoalDecision =
   | { action: "continue"; summary: string }
   | { action: "decompose"; summary: string; requirements: AgentGoalDeliverable[] }
   | { action: "tool"; summary: string; tool: string; args: Record<string, unknown> }
   | { action: "append"; summary: string; tasks: AgentTaskDraft[] }
-  | { action: "rework"; summary: string; taskId: string; instruction: string }
-  | { action: "wait"; summary: string; question: { id: string; text: string; options: string[] } }
+  | { action: "rework"; summary: string; taskId: string; instruction: string; fixScope?: AgentReworkFixScope }
+  | { action: "wait"; summary: string; question: { id: string; text: string; options: string[]; requirementChange?: boolean } }
   | { action: "complete"; summary: string; coverage: AgentGoalCoverage[] };
 
 export type AgentGoalSupervisorPorts = {
@@ -29,16 +30,16 @@ export type AgentGoalSupervisorPorts = {
   model: () => { key: string; signature: string; estimatedCost: number | null };
   callModel: (request: { system: string; user: string }, signal: AbortSignal) => Promise<string>;
   appendTasks: (run: AgentRuntimeRun, tasks: AgentTaskDraft[], signal: AbortSignal) => Promise<void>;
-  reworkTask: (run: AgentRuntimeRun, taskId: string, instruction: string, signal: AbortSignal) => Promise<void>;
+  reworkTask: (run: AgentRuntimeRun, taskId: string, instruction: string, signal: AbortSignal, fixScope?: AgentReworkFixScope) => Promise<void>;
   executeBatch: (run: AgentRuntimeRun, signal: AbortSignal, rootTaskIds?:readonly string[]) => Promise<void>;
   toolCatalog?: () => unknown[];
   prepareTool?: (run:AgentRuntimeRun,tool:string,args:Record<string,unknown>,signal:AbortSignal)=>Promise<{args:Record<string,unknown>;assetHandleTransactionId?:string;assertCurrent?:()=>void}>;
   executeTool?: (run: AgentRuntimeRun, tool: string, args: Record<string, unknown>, signal: AbortSignal) => Promise<ExecOutcome>;
   deliveryEvidence?: (run:AgentRuntimeRun,signal:AbortSignal)=>Promise<GoalDeliveryEvidencePacket|undefined>|GoalDeliveryEvidencePacket|undefined;
-  assertDeliveryEvidenceCurrent?: (packet:GoalDeliveryEvidencePacket)=>void;
+  assertDeliveryEvidenceCurrent?: (packet:GoalDeliveryEvidencePacket,excludeReviewIds?:readonly string[])=>void;
   observation?: (run: AgentRuntimeRun) => Record<string, unknown>;
   beforeDecision?: (run: AgentRuntimeRun, signal: AbortSignal) => Promise<void | { reworked?: boolean; blocked?: boolean; reason?: string }>;
-  verifyDelivery?: (run: AgentRuntimeRun, coverage: AgentGoalCoverage[], signal: AbortSignal) => Promise<{ ok: boolean; reason?: string; reworked?: boolean; assertCurrent?: () => void }>;
+  verifyDelivery?: (run: AgentRuntimeRun, coverage: AgentGoalCoverage[], signal: AbortSignal) => Promise<{ ok: boolean; reason?: string; reworked?: boolean; assertCurrent?: () => void; appendedReviewIds?: string[] }>;
   reservedUsage?: (run: AgentRuntimeRun) => { calls: number; cost: number };
 };
 
@@ -48,27 +49,34 @@ const fingerprint = (value: unknown) => JSON.stringify(value);
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error)).slice(0, 1200);
 const goalOf = (run: AgentRuntimeRun) => { if (!run.goalSupervisor?.enabled) throw Error("旧run未启用持久目标总控"); return run.goalSupervisor; };
 const decisionProtocol = (system: string) => system.match(/^MOMO_GOAL_DECISION_PROTOCOL:([1-9]\d{0,3})\r?\n/)?.[1] ?? "legacy";
+export const AGENT_GOAL_CORRECTION_SEGMENT_MESSAGE = '真人显式继续：开启新的总控纠错段，调用、轮数、费用、时间不重置';
+export const AGENT_GOAL_PENDING_RECEIPT_STOP_REASON = '存在未知提交结果，已停止且不会重发；请先核对原回执';
+const correctionSegmentAt = (run: AgentRuntimeRun) => run.goalContinuationWindow ? undefined : [...run.events].reverse().find(e => e.type === 'goal-supervisor' && e.message === AGENT_GOAL_CORRECTION_SEGMENT_MESSAGE)?.at;
+const hasContinuableTasks = (run: AgentRuntimeRun) => !!agentAutomaticBatchScope(run.tasks.filter(t=>!isAgentTaskDisposed(run,t.id))).execution.length;
 const trailingInvalid = (run: AgentRuntimeRun) => {
   if(run.goalContinuationWindow)return agentGoalContinuationFailures(run)!;
-  // 同协议的纠错窗口跨进程保留；其他协议回执既不耗用也不清空本协议窗口。
-  const protocol = decisionProtocol(SYSTEM), receipts = goalOf(run).receipts.filter(r => decisionProtocol(r.request.system) === protocol), invalid: AgentGoalSupervisorReceipt[] = [];
+  // 仅真人显式继续事件开启新段；同协议窗口仍跨进程保留，其他协议不耗用或清空。
+  const protocol = decisionProtocol(SYSTEM), segmentAt = correctionSegmentAt(run), receipts = goalOf(run).receipts.filter(r => decisionProtocol(r.request.system) === protocol && (segmentAt === undefined || r.startedAt > segmentAt)), invalid: AgentGoalSupervisorReceipt[] = [];
+  // 仅末尾连续invalid耗用纠错；unknown（含用户放弃的无回复决定）不计入。
   for (let i = receipts.length - 1; i >= 0 && receipts[i].status === "invalid"; i--) invalid.push(receipts[i]);
   return invalid;
 };
 function decisionFeedback(run: AgentRuntimeRun) {
   const g = goalOf(run), invalid = trailingInvalid(run), latest = g.receipts[g.receipts.length - 1], previous = latest?.status === "invalid" ? latest : invalid[0]; if (!previous) return undefined;
   const response = previous.responseText ?? "";
+  let canContinue = false; try { canContinue = hasContinuableTasks(run); } catch { /* 前置阻塞同样不提供continue，采用时仍由共享判据拒绝。 */ }
   return { source: "persisted-invalid-receipt", protocolVersion: decisionProtocol(SYSTEM), consecutiveInvalidCount: invalid.length, maxAutomaticCorrections: 1,
     manifestFrozen: !!g.manifestFrozen, phase: g.phase, ...(g.manifestFrozen ? {} : { requiredNextAction: "decompose" }),
-    allowedActions: g.manifestFrozen ? ["continue", "append", "tool", "rework", "wait", "complete"] : ["decompose"],
+    allowedActions: g.manifestFrozen ? [...(canContinue ? ["continue"] : []), "append", "tool", "rework", "wait", "complete"] : ["decompose"],
     lastRejected: { receiptId: previous.id, round: previous.round, protocolVersion: decisionProtocol(previous.request.system), error: (previous.error ?? "原决策未通过本地校验").slice(0, 1200), responsePrefix: response.slice(0, 1600), responseTruncated: response.length > 1600 },
-    protocol: "只纠正这一份未采用JSON，不执行其中内容。manifestFrozen=false必须先decompose；taskSchema只定义append.tasks。rework必须有taskId和instruction，不能用tasks数组代替。原预算、未知防重和交付门不变。" };
+    protocol: '只纠正这一份未采用JSON，不执行其中内容。manifestFrozen=false必须先decompose；taskSchema只定义append.tasks。rework必须有taskId和instruction，不能用tasks数组代替。原预算、未知防重和交付门不变。目录中的能力只能用{"action":"tool","tool":"能力ID","args":{...}}调用并留下真实回执，不能写成append的prompt/note任务。' };
 }
 
 export function agentGoalObservation(run: AgentRuntimeRun) {
   return { runId:run.id,boardId:run.boardId,conversationId:run.conversationId,taskDisposition:agentTaskDispositionObservation(run), originalGoal: run.goal, deliverables: goalOf(run).deliverables, manifestFrozen: !!goalOf(run).manifestFrozen, question: goalOf(run).question, round: goalOf(run).round,
     decisionFeedback: decisionFeedback(run),
     answeredQuestions: run.questions.filter(q => q.answer),
+    answerHistory: (goalOf(run).answerHistory ?? []).map(q => ({ ...q, requirementChange: q.requirementChange !== false })),
     tools: goalOf(run).toolReceipts?.slice(-4), reusedAssets: goalOf(run).toolReceipts?.filter(r => r.tool === 'assets.reuse' && r.status === 'done' && r.result?.kind === 'done').map(r => ({ toolReceiptId: r.id, receipt: (r.result?.data as { receipt?: unknown } | undefined)?.receipt })).filter(r => r.receipt), textReadProtocol: "正文不足时调用goal.read_output，输入仅taskId/attemptId/offset/可选length；complete仅属于结果，不能传入参数。结果complete=false表示未读全，不能当完整正文",
     tasks: run.tasks.filter(t=>!isAgentTaskDisposed(run,t.id)).map(t => ({ id: t.id, kind: t.kind, goal: t.goal, status: t.status, dependsOn: t.dependsOn,
       nodeId: t.nodeId, outputAssetIds: t.outputAssetIds, outputFingerprint: t.outputFingerprint, error: t.error,
@@ -78,10 +86,15 @@ export function agentGoalObservation(run: AgentRuntimeRun) {
 
 const SYSTEM = `MOMO_GOAL_DECISION_PROTOCOL:2
 你是Momo同一持久创作目标的总控。每批真实DAG执行后，依据原始目标、交付清单、真实任务产物与错误决定下一步。
+wait.question必须填写布尔requirementChange：仅重试、授权、时机、额度或是否继续等操作确认填false，回答补充或改变创作要求填true。
 若本轮request.deliveryEvidence.schemaVersion=1，complete须输出evidenceSchemaVersion:1、原evidenceFingerprint和以全部requiredIds作键的assessments；每项仅candidateIds、verdict(supported|unverified|ambiguous)、reason，不能手写taskIds/toolReceiptIds。候选与旧PASS不等于本项内容支持，不确定就明确unverified或ambiguous；程序会映射真实来源并继续原最终验收。没有本轮证据包时仍按旧coverage格式。
+过程类要求（调度子代理、实时呈现、执行先后）以deliveryEvidence.process中真实任务角色agentRole、完成时间finishedAt与landedOnCanvas为证据；评估时引用相关产物候选（goal/delivery行可用creative/media/reuse），不要因“过程无法独立证明”判unverified；若process显示未落画布或角色缺失才判unverified。
+media候选附带的生命周期视觉审核是对实际产物的独立检查，可据其findings逐项判定supported；layout行以当前范围真实canvas.arrange apply回执为证据。S3在总控输出complete之后由程序自动执行字节/文件/位置核验，总控无需等待或追加核验工具；不要追加文字任务去检查图片或视频。
 原样复用已有资产须真实调用assets.search→assets.reuse；complete覆盖该要求时taskIds可为空，并填写toolReceiptIds:[reusedAssets目录中真实toolReceiptId]，不能把正文当素材。复用来源与生成任务分开，不能伪造task/attempt。布局coverage可填写taskIds:[]并引用当前范围真实canvas.arrange apply的toolReceiptId，也兼容引用真实复用toolReceiptIds后由已有apply证明布局；搜索和preview不算采用。媒体资产数量只认真实复用来源或实际生成任务，apply不能充当素材。实际排版须包含复用节点；原始full-goal、正文和delivery仍须真实创作任务，不能只引用工具或静态清单完成。
 只输出一个JSON。首轮尚未冻结manifest必须先{"action":"decompose","summary":"逐条分解完整原始需求","requirements":[{"id":"唯一新ID","title":"具体交付物","sourceText":"原文的逐字子串","kind":"text|image|video|assets|layout|delivery|goal","minCount":1,"required":true,"source":"original-goal"}]}，保留既有本地要求，只追加缺少的语义要求，含种类、数量、完整性、布局、角色场景道具和明确约束，不从首批任务反推需求。
-冻结后可{"action":"continue","summary":"继续已有待办"}；{"action":"append","summary":"依据实际正文追加必要下一批","tasks":[原计划任务对象]}；{"action":"tool","summary":"读取或整理真实产物","tool":"目录中的能力ID","args":{}}；{"action":"rework","summary":"明确失败局部返工","taskId":"真实失败任务ID","instruction":"仅修改该项"}；{"action":"wait","summary":"缺关键事实","question":{"id":"question","text":"关键问题","options":["选项"]}}；{"action":"complete","summary":"逐条对原目标复核后的完整交付","coverage":[{"deliverableId":"清单真实ID","taskIds":["真实成功任务ID"],"evidence":"实际产物证据"}]}。
+冻结后可{"action":"continue","summary":"继续已有待办"}；{"action":"append","summary":"依据实际正文追加必要下一批","tasks":[原计划任务对象]}；{"action":"tool","summary":"读取或整理真实产物","tool":"目录中的能力ID","args":{}}；{"action":"rework","summary":"明确失败局部返工","taskId":"真实失败任务ID","instruction":"仅修改该项"}；{"action":"wait","summary":"缺关键事实","question":{"id":"question","text":"关键问题","options":["选项"],"requirementChange":true}}；{"action":"complete","summary":"逐条对原目标复核后的完整交付","coverage":[{"deliverableId":"清单真实ID","taskIds":["真实成功任务ID"],"evidence":"实际产物证据"}]}。
+complete前核对各实际产物的一致性，包括同一人物的姓名、性别、身份、关键设定及插画与剧本场景；发现不一致不得complete，须用rework指定与先确立设定不一致的项，instruction引用先确立产物中的事实作为统一依据；无法判断时先用goal.read_output读取全文再决定。
+图片rework可选fixScope：local保留构图、人物与画幅只改局部，recompose或缺省沿用重画；其它任务忽略。
 不得把首批小样或全部task成功当作原目标完成。complete必须逐项覆盖full-goal及全部清单，不能用静态prompt/note自证。保留已成功结果，不新建另一个用户目标，不重复已完成任务。未知结果不能重发；重复或无进展决定会被本地停止。追加任务仍受原节点/Skill/模板/模型白名单、DAG、预算、确认和落图事务约束。`;
 
 function parseDecision(raw: string, evidence?:{run:AgentRuntimeRun;frozen:GoalDeliveryEvidencePacket;current:GoalDeliveryEvidencePacket|undefined;requestUser:string}): AgentGoalDecision {
@@ -108,12 +121,14 @@ function parseDecision(raw: string, evidence?:{run:AgentRuntimeRun;frozen:GoalDe
   }
   if (action === "rework") {
     if (typeof v.taskId !== "string" || typeof v.instruction !== "string" || !v.instruction.trim() || v.instruction.length > 2400) throw Error("局部返工目标或指令无效");
-    return { action, summary: v.summary, taskId: v.taskId, instruction: v.instruction };
+    return { action, summary: v.summary, taskId: v.taskId, instruction: v.instruction, ...(v.fixScope === undefined ? {} : { fixScope: v.fixScope === 'local' ? 'local' : 'recompose' }) };
   }
   if (action === "wait") {
     const q = v.question as Record<string, unknown> | undefined;
     if (!q || typeof q.id !== "string" || !/^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(q.id) || typeof q.text !== "string" || !q.text.trim() || q.text.length > 600 || !Array.isArray(q.options) || !q.options.length || q.options.length > 4 || q.options.some(x => typeof x !== "string" || !x.trim())) throw Error("关键问题无效");
-    return { action, summary: v.summary, question: { id: q.id, text: q.text, options: q.options } };
+    if (q.requirementChange !== undefined && typeof q.requirementChange !== "boolean") throw Error("关键问题的requirementChange必须是布尔值");
+    // 旧决定缺字段保留原形状；采用时按true解释，不改写历史回执或决定比对形状。
+    return { action, summary: v.summary, question: { id: q.id, text: q.text, options: q.options, ...(q.requirementChange === undefined ? {} : { requirementChange: q.requirementChange }) } };
   }
   if (action === "complete") {
     if('evidenceSchemaVersion' in v||'evidenceFingerprint' in v||'assessments' in v){
@@ -131,11 +146,12 @@ function parseDecision(raw: string, evidence?:{run:AgentRuntimeRun;frozen:GoalDe
   throw Error("总控动作未开放");
 }
 
-async function stop(ports: AgentGoalSupervisorPorts, reason: string, canceled = false) {
+const blockedReason = (reason: string): "unknown" | "budget" | "error" => /未知/.test(reason) ? "unknown" : /预算|maxCalls|maxCost|时限|上限/.test(reason) ? "budget" : "error";
+async function stop(ports: AgentGoalSupervisorPorts, reason: string, canceled: boolean, kind: "user" | "unknown" | "budget" | "error") {
   await ports.change(run => {
     const g = goalOf(run);
     return closeAgentGoalContinuationWindow({ ...run, status: canceled ? "canceled" : run.status === "canceled" ? "canceled" : "needs_review", authorization: undefined,
-      goalSupervisor: { ...g, phase: "stopped", autoResume: false, pauseReason: canceled ? "canceled" : /用户|取消|暂停/.test(reason) ? "user" : /未知/.test(reason) ? "unknown" : /预算|maxCalls|maxCost|时限|上限/.test(reason) ? "budget" : "error", stopReason: reason, updatedAt: Date.now() },
+      goalSupervisor: { ...g, phase: "stopped", autoResume: false, pauseReason: canceled ? "canceled" : kind, stopReason: reason, updatedAt: Date.now() },
       events: [...run.events, { id: crypto.randomUUID(), at: Date.now(), type: "goal-supervisor", message: reason }].slice(-500) },reason);
   });
 }
@@ -146,7 +162,7 @@ export async function runAgentGoalSupervisor(ports: AgentGoalSupervisorPorts, ou
   for (;;) {
     if(hasUnfinishedAgentGoalDelivery(ports.get())){outerSignal.throwIfAborted();await ports.change(preserveUnfinishedAgentGoalDelivery);return;}
     if (["completed", "stopped", "waiting_user"].includes(goalOf(ports.get()).phase)) return;
-    if (ports.get().goalContinuationWindow?.closed||trailingInvalid(ports.get()).length >= 2) { await stop(ports, "连续两个总控决定未采用，已达到本段一次自动纠错上限，保留原回执"); return; }
+    if (ports.get().goalContinuationWindow?.closed||trailingInvalid(ports.get()).length >= 2) { await stop(ports, "连续两个总控决定未采用，已达到本段一次自动纠错上限，保留原回执", false, "error"); return; }
     if (ports.beforeDecision && !["completed", "stopped", "waiting_user"].includes(goalOf(ports.get()).phase)) {
       try {
         const prepared = await ports.beforeDecision(ports.get(), outerSignal); outerSignal.throwIfAborted();
@@ -156,33 +172,34 @@ export async function runAgentGoalSupervisor(ports: AgentGoalSupervisorPorts, ou
           await ports.executeBatch(ports.get(), outerSignal); outerSignal.throwIfAborted();
           await ports.change(run => ({ ...run, status: "paused", authorization: undefined, goalSupervisor: { ...goalOf(run), phase: "ready" } })); continue;
         }
-        if (prepared?.blocked) { await stop(ports, prepared.reason ?? "真实产物质量/恢复状态阻断，保留产物待核"); return; }
-      } catch (error) { await stop(ports, `交付前准备未通过：${message(error)}`); return; }
+        if (prepared?.blocked) { await stop(ports, prepared.reason ?? "真实产物质量/恢复状态阻断，保留产物待核", false, blockedReason(prepared.reason ?? "")); return; }
+      } catch (error) { await stop(ports, `交付前准备未通过：${message(error)}`, false, "error"); return; }
     }
     const initial = ports.get(), g = goalOf(initial);
     if (["completed", "stopped", "waiting_user"].includes(g.phase)) return;
-    if (outerSignal.aborted) { await stop(ports, "用户停止持久目标；已保留产物和未知回执", initial.status === "canceled"); return; }
+    if (outerSignal.aborted) { await stop(ports, "用户停止持久目标；已保留产物和未知回执", initial.status === "canceled", "user"); return; }
     if (g.receipts.some(r => agentGoalReceiptHasPendingResult(initial, r)) || g.toolReceipts?.some(r => agentGoalToolReceiptHasPendingResult(initial, r)) || initial.tasks.some(t => !isAgentTaskDisposed(initial,t.id)&&t.attempts.some(a => ["submitted", "unknown"].includes(a.status) || a.contentReviews?.some(r => agentContentReviewHasPendingResult(initial, t.id, a.id, r))))) {
-      await stop(ports, "存在未知提交结果，已停止且不会重发；请先核对原回执"); return;
+      await stop(ports, AGENT_GOAL_PENDING_RECEIPT_STOP_REASON, false, "unknown"); return;
     }
-    if (g.round >= g.maxRounds || g.receipts.length >= agentGoalContinuationBounds(initial).maxRawReceipts) { await stop(ports, `持久目标已达本地${g.maxRounds}轮上限，保留中间产物`); return; }
-    if (initial.elapsedMs !== undefined && initial.elapsedMs >= initial.limits.timeoutMs) { await stop(ports, "持久目标已达到原总时限"); return; }
+    if (g.round >= g.maxRounds || g.receipts.length >= agentGoalContinuationBounds(initial).maxRawReceipts) { await stop(ports, `持久目标已达本地${g.maxRounds}轮上限，保留中间产物`, false, "budget"); return; }
+    if (initial.elapsedMs !== undefined && initial.elapsedMs >= initial.limits.timeoutMs) { await stop(ports, "持久目标已达到原总时限", false, "budget"); return; }
     const reserved = ports.reservedUsage?.(initial) ?? { calls: 0, cost: 0 };
-    if (calls(initial) + reserved.calls >= agentGoalContinuationBounds(initial).maxCalls) { await stop(ports, "达到原maxCalls上限，未调用总控模型"); return; }
+    if (calls(initial) + reserved.calls >= agentGoalContinuationBounds(initial).maxCalls) { await stop(ports, "达到原maxCalls上限，未调用总控模型", false, "budget"); return; }
     let model: ReturnType<AgentGoalSupervisorPorts["model"]>;
-    try { model = ports.model(); } catch (error) { await stop(ports, `总控模型不可用：${message(error)}`); return; }
-    if (model.key !== g.modelKey || model.signature !== g.modelsSignature) { await stop(ports, "模型配置已变化，未静默切换或续用旧总控决定"); return; }
-    if (model.estimatedCost === null && !initial.limits.allowUnknownCost) { await stop(ports, "总控调用费用未知且原目标未授权未知费用"); return; }
-    if (model.estimatedCost !== null && taskCost(initial) + reserved.cost + model.estimatedCost > initial.limits.maxCost + 1e-8) { await stop(ports, "达到原maxCost预算上限，未调用总控模型"); return; }
+    try { model = ports.model(); } catch (error) { await stop(ports, `总控模型不可用：${message(error)}`, false, "error"); return; }
+    if (model.key !== g.modelKey || model.signature !== g.modelsSignature) { await stop(ports, "模型配置已变化，未静默切换或续用旧总控决定", false, "error"); return; }
+    if (model.estimatedCost === null && !initial.limits.allowUnknownCost) { await stop(ports, "总控调用费用未知且原目标未授权未知费用", false, "budget"); return; }
+    if (model.estimatedCost !== null && taskCost(initial) + reserved.cost + model.estimatedCost > initial.limits.maxCost + 1e-8) { await stop(ports, "达到原maxCost预算上限，未调用总控模型", false, "budget"); return; }
 
     const round = g.round + 1, receiptId = crypto.randomUUID();
     let requestEvidence:GoalDeliveryEvidencePacket|undefined;
     try{requestEvidence=await ports.deliveryEvidence?.(initial,outerSignal);outerSignal.throwIfAborted();const latestModel=ports.model();if(fingerprint(latestModel)!==fingerprint(model)||latestModel.key!==g.modelKey||latestModel.signature!==g.modelsSignature)throw Error('完整证据读取后模型身份/配置/估价变化');}
-    catch(error){await stop(ports,`完整证据预检未提交：${message(error)}`,outerSignal.aborted&&ports.get().status==='canceled');return;}
+    catch(error){await stop(ports,`完整证据预检未提交：${message(error)}`,outerSignal.aborted&&ports.get().status==='canceled',outerSignal.aborted?'user':'error');return;}
     const frozenEvidence=requestEvidence?structuredClone(requestEvidence):undefined;
     const request = { system: SYSTEM, user: JSON.stringify({...(ports.observation?.(initial) ?? agentGoalObservation(initial)),...(frozenEvidence?{deliveryEvidence:frozenEvidence}:{}), decisionFeedback: decisionFeedback(initial), capabilityCatalog: ports.toolCatalog?.() ?? [] }) };
-    if (request.user.length > 60000) { await stop(ports, "总控上下文超过有界读取上限，未静默丢弃正文或目录"); return; }
-    const receipt: AgentGoalSupervisorReceipt = { id: receiptId, round, status: "intent", startedAt: Date.now(), model: model.key, estimatedCost: model.estimatedCost, request,...(initial.goalContinuationWindow?{continuationWindowId:initial.goalContinuationWindow.id}:{}) };
+    if (request.user.length > 60000) { await stop(ports, "总控上下文超过有界读取上限，未静默丢弃正文或目录", false, "error"); return; }
+    // 同毫秒提交也必须严格晚于本段事件，避免新段首错被排除在计数之外。
+    const receipt: AgentGoalSupervisorReceipt = { id: receiptId, round, status: "intent", startedAt: Math.max(Date.now(), (correctionSegmentAt(initial) ?? -1) + 1), model: model.key, estimatedCost: model.estimatedCost, request,...(initial.goalContinuationWindow?{continuationWindowId:initial.goalContinuationWindow.id}:{}) };
     const expectedRevision = initial.revision;
     await ports.change(run => {
       const current = goalOf(run);
@@ -190,7 +207,7 @@ export async function runAgentGoalSupervisor(ports: AgentGoalSupervisorPorts, ou
       outerSignal.throwIfAborted();
       return { ...run, planningCalls: (run.planningCalls ?? 0) + 1, goalSupervisor: { ...current, phase: "supervising", receipts: [...current.receipts, receipt], updatedAt: Date.now() } };
     });
-    let raw: string, started = false;
+    let raw = "", started = false;
     try {
       started = true;
       raw = await ports.callModel(request, outerSignal);
@@ -201,17 +218,18 @@ export async function runAgentGoalSupervisor(ports: AgentGoalSupervisorPorts, ou
         return { ...run, goalSupervisor: { ...current, receipts: current.receipts.map(r => r.id === receiptId ? { ...r, status: "received" as const, responseText: raw, finishedAt: Date.now() } : r), updatedAt: Date.now() } };
       });
     } catch (error) {
-      await ports.change(run => { const current = goalOf(run); return { ...run, goalSupervisor: { ...current, receipts: current.receipts.map(r => r.id === receiptId && r.status === "intent" ? { ...r, status: started ? "unknown" as const : "unsubmitted" as const, error: message(error), finishedAt: Date.now() } : r) } }; });
-      await stop(ports, outerSignal.aborted ? "总控已取消；调用结果未知，不会重发" : `总控调用结果未知：${message(error)}`, outerSignal.aborted && ports.get().status === "canceled");
+      await ports.change(run => { const current = goalOf(run); return { ...run, goalSupervisor: { ...current, receipts: current.receipts.map(r => r.id === receiptId && r.status === "intent" ? { ...r, status: started ? "unknown" as const : "unsubmitted" as const,
+        ...(outerSignal.aborted && !raw && !r.responseText ? { abandoned: 'user-stop' as const } : {}), ...(raw ? { responseText: raw } : {}), error: message(error), finishedAt: Date.now() } : r) } }; });
+      await stop(ports, outerSignal.aborted ? "总控已取消；调用结果未知，不会重发" : `总控调用结果未知：${message(error)}`, outerSignal.aborted && ports.get().status === "canceled", outerSignal.aborted ? "user" : "unknown");
       return;
     }
 
-    let evidenceSourceGuard:(()=>void)|undefined;
+    let evidenceSourceGuard:(()=>void)|undefined,deliveryReviewIds:string[]=[];
     let decision: AgentGoalDecision, deliverySourceGuard: (() => void) | undefined, correctionEligible = true;
     try {
       const own=ports.get().goalSupervisor!.receipts.find(r=>r.id===receiptId)!;
       const currentEvidence=frozenEvidence?await ports.deliveryEvidence?.(ports.get(),outerSignal):undefined;outerSignal.throwIfAborted();
-      if(currentEvidence){evidenceSourceGuard=()=>ports.assertDeliveryEvidenceCurrent?.(currentEvidence);evidenceSourceGuard();}
+      if(currentEvidence){evidenceSourceGuard=()=>ports.assertDeliveryEvidenceCurrent?.(currentEvidence,deliveryReviewIds);evidenceSourceGuard();}
       decision = parseDecision(raw,frozenEvidence?{run:ports.get(),frozen:frozenEvidence,current:currentEvidence,requestUser:own.request.user}:undefined);
       assertAgentGoalContinuationDecision(ports.get(),decision);
       const live = ports.get(), current = goalOf(live);
@@ -227,7 +245,7 @@ export async function runAgentGoalSupervisor(ports: AgentGoalSupervisorPorts, ou
       } else if (decision.action === "rework") {
         if (!agentGoalReworkEligible(live, decision.taskId)) throw Error("局部返工仅限本项已知失败或待审当前产物；依赖阻塞、待办、审批及未知结果不能返工，每项最多一次、总计两次");
       } else if (decision.action === "continue") {
-        if (!agentAutomaticBatchScope(live.tasks.filter(t=>!isAgentTaskDisposed(live,t.id))).execution.length) throw Error("没有可自动继续的已有待办；历史blocked/审批不自动唤醒");
+        if (!hasContinuableTasks(live)) throw Error("没有可自动继续的已有待办；历史blocked/审批不自动唤醒");
       } else if (decision.action === "complete") {
         const checked = verifyAgentGoalCompletion(live, decision.coverage);
         if (!checked.ok) throw Error(checked.reason);
@@ -242,13 +260,14 @@ export async function runAgentGoalSupervisor(ports: AgentGoalSupervisorPorts, ou
             await ports.change(run => ({ ...run, status: "paused", authorization: undefined, goalSupervisor: { ...goalOf(run), phase: "ready" } })); continue;
           }
           if (!verified.ok) throw Error(verified.reason ?? "真实交付门未通过");
+          deliveryReviewIds=[...(verified.appendedReviewIds??[])];
           evidenceSourceGuard?.();
           deliverySourceGuard = ()=>{verified.assertCurrent?.();evidenceSourceGuard?.();};
         }
       }
       if (decision.action === "wait") {
         const question = decision.question;
-        if (live.questions.some(q => q.answer && (q.id === question.id || q.text === question.text))) throw Error("该关键问题已有真实回答，请沿用累计约束，不能重复询问或覆盖");
+        if ([...live.questions, ...(goalOf(live).answerHistory ?? [])].some(q => q.answer && (q.id === question.id || q.text === question.text))) throw Error("该关键问题已有真实回答，请沿用累计约束，不能重复询问或覆盖");
       }
       correctionEligible = false;
       const atomicComplete=decision.action==='complete'&&!!frozenEvidence;
@@ -258,7 +277,7 @@ export async function runAgentGoalSupervisor(ports: AgentGoalSupervisorPorts, ou
         if (run.revision !== expectedRevision) throw Error("采用总控决定前原任务已变化");
         const accepted={ ...run, summary: decision.summary, goalSupervisor: { ...currentGoal, lastDecisionFingerprint: decisionFingerprint, lastProgressFingerprint: progressFingerprint,
           round, ...(decision.action === "decompose" ? { deliverables: freezeAgentGoalManifest(run, decision.requirements), manifestFrozen: true as const } : {}),
-          receipts: currentGoal.receipts.map(r => r.id === receiptId ? { ...r, status: "accepted" as const, finishedAt: r.finishedAt ?? Date.now() } : r), updatedAt: Date.now() } };
+          receipts: currentGoal.receipts.map(r => r.id === receiptId ? { ...r, status: "accepted" as const, finishedAt: r.finishedAt ?? Date.now(),...(decision.action==='complete'&&deliveryReviewIds.length?{deliveryReviewIds}: {}) } : r), updatedAt: Date.now() } };
         if(atomicComplete&&decision.action==='complete')return closeAgentGoalContinuationWindow({...accepted,status:'succeeded' as const,authorization:undefined,
           goalSupervisor:{...accepted.goalSupervisor,phase:'completed' as const,coverage:decision.coverage,stopReason:undefined,question:undefined},
           events:[...run.events,{id:crypto.randomUUID(),at:Date.now(),type:'goal-supervisor' as const,message:'原目标交付清单已逐项关联真实成功产物；语义与视觉质量仍按审阅结论展示'}].slice(-500)},'完整交付已提交，窗口永久封口');
@@ -278,7 +297,7 @@ export async function runAgentGoalSupervisor(ports: AgentGoalSupervisorPorts, ou
         return { ...next, goalSupervisor: { ...next.goalSupervisor, phase: correctOnce ? "ready" : "stopped", ...(correctOnce ? {} : { autoResume: false, stopReason: `总控决定未采用：${message(error)}` }), updatedAt: Date.now() } };
       });
       if (correctOnce) continue;
-      await stop(ports, outerSignal.aborted ? `总控校验已取消：${message(error)}` : `总控决定未采用：${message(error)}`, outerSignal.aborted && ports.get().status === "canceled"); return;
+      await stop(ports, outerSignal.aborted ? `总控校验已取消：${message(error)}` : `总控决定未采用：${message(error)}`, outerSignal.aborted && ports.get().status === "canceled", outerSignal.aborted ? "user" : "error"); return;
     }
 
     try {
@@ -298,12 +317,12 @@ export async function runAgentGoalSupervisor(ports: AgentGoalSupervisorPorts, ou
           if(decision.tool==='assets.reuse'&&result.kind==='done')bindReusedAssetReceipt(ports.get(),id,result);
           await ports.change(run=>{prepared.assertCurrent?.();const next={...run,status:'paused' as const,goalSupervisor:{...goalOf(run),phase:'ready' as const,toolReceipts:goalOf(run).toolReceipts?.map(r=>r.id===id?{...r,status:result.kind==='done'?'done' as const:'blocked' as const,result}:r)}};return transactionId?finishAgentAssetPreparedIntent(next,transactionId,result.kind==='done'?'finished':'unknown',result.kind==='done'?undefined:'真实复用未完成，保留待核对'):next;});
         }catch(error){await ports.change(run=>{const next={...run,goalSupervisor:{...goalOf(run),toolReceipts:goalOf(run).toolReceipts?.map(r=>r.id===id&&r.status==='intent'?{...r,status:'unknown' as const,...(observed?{result:observed}:{})}:r)}};return transactionId?finishAgentAssetPreparedIntent(next,transactionId,'unknown',message(error)):next;});throw error;}
-        if (result.kind === "confirm" || result.kind === "blocked") { await stop(ports, result.kind === "confirm" ? `工具要求用户确认：${result.prompt}` : result.reason); return; }
+        if (result.kind === "confirm" || result.kind === "blocked") { await stop(ports, result.kind === "confirm" ? `工具要求用户确认：${result.prompt}` : result.reason, false, result.kind === "confirm" ? "user" : blockedReason(result.reason)); return; }
         continue;
       }
       if (decision.action === "wait") {
         await ports.change(run => { const current = goalOf(run); return { ...run, status: "waiting_approval", authorization: undefined,
-          goalSupervisor: { ...current, phase: "waiting_user", question: decision.question, stopReason: "等待关键用户答案", updatedAt: Date.now() } }; });
+          goalSupervisor: { ...current, phase: "waiting_user", question: { ...decision.question, requirementChange: decision.question.requirementChange !== false }, stopReason: "等待关键用户答案", updatedAt: Date.now() } }; });
         return;
       }
       if (decision.action === "complete") {
@@ -316,7 +335,7 @@ export async function runAgentGoalSupervisor(ports: AgentGoalSupervisorPorts, ou
       await ports.change(run => ({ ...run, goalSupervisor: { ...goalOf(run), phase: "executing", updatedAt: Date.now() } }));
       if (decision.action === "append") await ports.appendTasks(before, decision.tasks, outerSignal);
       else if (decision.action === "rework") {
-        await ports.reworkTask(before, decision.taskId, decision.instruction, outerSignal);
+        await ports.reworkTask(before, decision.taskId, decision.instruction, outerSignal, decision.fixScope);
         const taskId = decision.taskId;
         await ports.change(run => { const current = goalOf(run); return { ...run, goalSupervisor: { ...current, reworkCount: current.reworkCount + 1, reworkedTaskIds: [...current.reworkedTaskIds, taskId] } }; });
       }
@@ -325,7 +344,7 @@ export async function runAgentGoalSupervisor(ports: AgentGoalSupervisorPorts, ou
       await ports.change(run => { const current = goalOf(run); return { ...run, status: run.status === "canceled" ? "canceled" : "paused", authorization: undefined,
         goalSupervisor: { ...current, phase: "ready", updatedAt: Date.now() } }; });
     } catch (error) {
-      await stop(ports, outerSignal.aborted ? "批次执行已停止；保留已提交回执，不自动重发" : `批次执行或增量落图停止：${message(error)}`, outerSignal.aborted && ports.get().status === "canceled"); return;
+      await stop(ports, outerSignal.aborted ? "批次执行已停止；保留已提交回执，不自动重发" : `批次执行或增量落图停止：${message(error)}`, outerSignal.aborted && ports.get().status === "canceled", outerSignal.aborted ? "user" : "error"); return;
     }
   }
 }

@@ -19,7 +19,6 @@ import {
   IcMerge,
   IcText,
   IcUpscale,
-  IcVector,
   IcVideo,
   IcClapper,
   IcFilmFrame,
@@ -61,5 +60,4 @@ export const NODE_CATALOG: CatalogItem[] = [
   { kind: "director", label: "导演台", desc: "项目级复合节点：剧本→分镜→生成调度→选片→串片预演→剪辑交付", icon: <IcFilmFrame size={18} />, group: "视频", hotkey: "addDirector" },
   { kind: "charCard", label: "角色卡", desc: "分析人物图片/描述，一键产出三视图/表情/立绘/设定卡", icon: <IcIdCard size={18} />, group: "角色", hotkey: "addCharCard" },
   { kind: "enhanceLocal", label: "本地放大", desc: "本地 GPU（DirectML）多模型融合超分：4K/8K/印刷尺寸，非破坏、可取消、自动 Tile", icon: <IcUpscale size={18} />, group: "编辑", hotkey: "addEnhanceLocal" },
-  { kind: "vectorize", label: "矢量", desc: "本地 VTracer 位图转矢量 SVG：Logo/打卡框/文化墙/扁平插画，非破坏，可导出 AI/CDR", icon: <IcVector size={18} />, group: "编辑", hotkey: "addVectorize" },
 ];

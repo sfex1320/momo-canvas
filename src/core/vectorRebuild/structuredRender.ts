@@ -5,7 +5,7 @@ export async function structuredPng(s: StructuredCandidate, width: number, heigh
   if (width * height > 16_777_216) throw Error('结构化预览超过16MP预算');
   const canvas = new OffscreenCanvas(width, height), ctx = canvas.getContext('2d');
   if (!ctx) throw Error('无法建立结构化离屏预览');
-  ctx.fillStyle = s.paper; ctx.fillRect(0, 0, width, height);
+  if (s.paper !== 'none') { ctx.fillStyle = s.paper; ctx.fillRect(0, 0, width, height); }
   for (const part of s.parts.slice().sort((a,b)=>a.z-b.z)) {
     ctx.save(); const offset = s.offsets[part.id]; if (offset) ctx.translate(...offset);
     for (const paint of part.paints) {

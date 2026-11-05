@@ -19,8 +19,30 @@
     "HarmonyOS Sans SC", "Microsoft YaHei UI", system-ui, sans-serif;
   --font-mono: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
 
+  /* 字号阶梯（统一规范：新代码只用这 6 级，旧的 --fs-base/sm/lg/title 保留兼容） */
+  --fs-11: 11px;  /* 角标、分组小标题 */
+  --fs-12: 12px;  /* 说明、辅助文字 */
+  --fs-13: 13px;  /* 正文、字段名、按钮 */
+  --fs-14: 14px;  /* 卡片标题 */
+  --fs-16: 16px;  /* 页标题 */
+  --fs-20: 20px;  /* 指标大数字 */
+
+  /* 间距：4px 栅格 */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+
   /* 动效 */
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  /* 克制的回弹：只用于开关、选中指示等“落位”动作，幅度很小 */
+  --ease-settle: cubic-bezier(0.34, 1.28, 0.64, 1);
+  --dur-1: 120ms; /* 悬停、按下 */
+  --dur-2: 180ms; /* 切换、展开 */
+  --dur-3: 260ms; /* 弹窗、页面进入 */
   --t-fast: 140ms var(--ease);
   --t-mid: 240ms var(--ease);
 
@@ -67,7 +89,7 @@
 
   --text-1: #1c2333;
   --text-2: #5a6376;
-  --text-3: #9aa0ae;
+  --text-3: #687286;
 
   --hover: rgba(30, 60, 140, 0.06);
   --active: rgba(30, 60, 140, 0.1);
@@ -99,7 +121,7 @@
 
   --text-1: #e9eefc;
   --text-2: #a6b2d6;
-  --text-3: #6d7a9f;
+  --text-3: #91a0c5;
 
   --hover: rgba(140, 165, 255, 0.09);
   --active: rgba(140, 165, 255, 0.14);
@@ -136,7 +158,7 @@
   /* 文字刻意降白：主文字压到淡灰档，与次级文字同一调性，长时间看不晃眼 */
   --text-1: #e2e4e7;
   --text-2: #a3a7ad;
-  --text-3: #777d85;
+  --text-3: #9198a3;
 
   --hover: rgba(235, 238, 242, 0.07);
   --active: rgba(235, 238, 242, 0.12);

@@ -1,0 +1,184 @@
+{
+  "task": "V2 独立兼容验证：Deep Agents 浏览器与检查点",
+  "command": "npm run test",
+  "timestamp": "2026-10-18T05:42:22.927Z",
+  "platform": "win32/x64",
+  "node": "v24.14.0",
+  "packages": {
+    "@langchain/core": "1.2.18",
+    "@langchain/langgraph": "1.5.1",
+    "@langchain/langgraph-checkpoint": "1.2.0",
+    "@langchain/langgraph-sdk": "1.12.5",
+    "deepagents": "1.15.1",
+    "langchain": "1.5.10",
+    "langsmith": "0.9.0",
+    "zod": "4.6.7",
+    "esbuild": "0.28.2",
+    "fake-indexeddb": "6.2.6"
+  },
+  "install": "npm install --ignore-scripts --no-audit --no-fund --legacy-peer-deps --cache .npm-cache",
+  "persistenceScope": "同一测试进程内关闭并重建 IndexedDB saver/agent；未宣称真实浏览器磁盘或 Tauri 重启验收。",
+  "realModelOrImageGeneration": false,
+  "status": "PASS",
+  "nonRealGeneration": true,
+  "network": "not-used",
+  "threadId": "momo-spike-thread-39132-1792302143780",
+  "checkpoint": {
+    "backend": "IndexedDBCheckpointSaver (LangGraph BaseCheckpointSaver + JsonPlusSerializer)",
+    "memorySaverUsed": false,
+    "restoredCheckpointId": "1f1cab6b-1a2e-6f60-8003-61cbc4efaf6b",
+    "checkpointCount": 9
+  },
+  "interrupt": {
+    "actionNames": [
+      "inspectCanvas"
+    ],
+    "restoredBeforeResume": true,
+    "resumedWith": "approve"
+  },
+  "streaming": {
+    "eventCount": 11,
+    "modes": [
+      "updates",
+      "messages"
+    ],
+    "events": [
+      {
+        "phase": "initial",
+        "mode": "updates",
+        "keys": [
+          "FilesystemMiddleware.before_agent"
+        ],
+        "hasInterrupt": false
+      },
+      {
+        "phase": "initial",
+        "mode": "updates",
+        "keys": [
+          "patchToolCallsMiddleware.before_agent"
+        ],
+        "hasInterrupt": false
+      },
+      {
+        "phase": "initial",
+        "mode": "messages",
+        "keys": [
+          "0",
+          "1"
+        ],
+        "hasInterrupt": false
+      },
+      {
+        "phase": "initial",
+        "mode": "updates",
+        "keys": [
+          "model_request"
+        ],
+        "hasInterrupt": false
+      },
+      {
+        "phase": "initial",
+        "mode": "updates",
+        "keys": [
+          "__interrupt__"
+        ],
+        "hasInterrupt": true
+      },
+      {
+        "phase": "resume-new-instance",
+        "mode": "updates",
+        "keys": [
+          "HumanInTheLoopMiddleware.after_model"
+        ],
+        "hasInterrupt": false
+      },
+      {
+        "phase": "resume-new-instance",
+        "mode": "messages",
+        "keys": [
+          "0",
+          "1"
+        ],
+        "hasInterrupt": false
+      },
+      {
+        "phase": "resume-new-instance",
+        "mode": "updates",
+        "keys": [
+          "tools"
+        ],
+        "hasInterrupt": false
+      },
+      {
+        "phase": "resume-new-instance",
+        "mode": "messages",
+        "keys": [
+          "0",
+          "1"
+        ],
+        "hasInterrupt": false
+      },
+      {
+        "phase": "resume-new-instance",
+        "mode": "updates",
+        "keys": [
+          "model_request"
+        ],
+        "hasInterrupt": false
+      },
+      {
+        "phase": "resume-new-instance",
+        "mode": "updates",
+        "keys": [
+          "HumanInTheLoopMiddleware.after_model"
+        ],
+        "hasInterrupt": false
+      }
+    ]
+  },
+  "tools": {
+    "visibleToModel": [
+      "inspectCanvas"
+    ],
+    "calls": [
+      {
+        "tool": "inspectCanvas",
+        "boardId": "spike-board-fixed",
+        "revision": 1
+      }
+    ],
+    "callCountAfterRecovery": 1,
+    "toolResultMessages": 1,
+    "snapshot": {
+      "boardId": "spike-board-fixed",
+      "revision": 1,
+      "nodeCount": 2,
+      "nodes": [
+        {
+          "id": "image-1",
+          "kind": "image",
+          "status": "succeeded"
+        },
+        {
+          "id": "prompt-1",
+          "kind": "prompt",
+          "status": "ready"
+        }
+      ]
+    }
+  },
+  "deterministicModel": {
+    "modelCalls": 2,
+    "note": "仅按 ToolMessage 是否存在返回固定动作/文本；未调用真实 LLM 或生图。"
+  },
+  "networkCalls": [],
+  "assertions": {
+    "browserEntryImported": true,
+    "readonlyInspectOnly": true,
+    "interruptBeforeTool": true,
+    "persistentCheckpointAcrossNewInstances": true,
+    "streamingUpdatesAndMessages": true,
+    "noToolReplayAfterRecovery": true,
+    "noNetwork": true
+  }
+}

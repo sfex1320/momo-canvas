@@ -1,0 +1,24 @@
+/** GPT 自定义宽高合法化：纯函数回归，不发模型请求。 */
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
+const bundle=await build({entryPoints:['src/core/modelMeta.ts'],bundle:true,platform:'node',format:'cjs',write:false});
+const mod={exports:{}};new Function('module','exports','require',bundle.outputFiles[0].text)(mod,mod.exports,require);
+const normalize=mod.exports.normalizeGptImageSize;
+assert.equal(typeof normalize,'function','应提供 GPT 自定义宽高合法化纯函数');
+let count=0;const check=(name,fn)=>{fn();count++;console.log(`通过：${name}`);};
+const legal=({w,h})=>{assert.equal(w%16,0);assert.equal(h%16,0);assert.ok(Math.min(w,h)>=256);assert.ok(Math.max(w,h)<=3840);assert.ok(w*h<=8_294_400);assert.ok(w/h>=1/3&&w/h<=3);};
+check('3000×2160 就近对齐为 3008×2160',()=>assert.deepEqual(normalize(3000,2160),{w:3008,h:2160,adjusted:true}));
+check('5000×3000 等比缩小再对齐，比例误差在一个步长内',()=>{const r=normalize(5000,3000);legal(r);assert.equal(r.adjusted,true);assert.ok(Math.abs(r.w/r.h-5/3)<=16/r.h);});
+check('287×193 放大到最小短边并对齐为 384×256',()=>assert.deepEqual(normalize(287,193),{w:384,h:256,adjusted:true}));
+check('4:1 与 1:4 拒绝，中文说明比例范围',()=>{assert.throws(()=>normalize(4000,1000),/比例.*1:3.*3:1/);assert.throws(()=>normalize(1000,4000),/比例/);});
+check('已合法尺寸保持不动',()=>{for(const [w,h]of [[3008,2160],[3840,2160],[256,256],[768,256],[256,768],[2880,2880]])assert.deepEqual(normalize(w,h),{w,h,adjusted:false});});
+check('无效像素拒绝，边界比例取整后仍合法',()=>{for(const pair of [[0,256],[-1,256],[NaN,1000],[Infinity,1000]])assert.throws(()=>normalize(...pair),/尺寸|宽高/);for(const pair of [[780,260],[260,780],[1,3],[3,1]])legal(normalize(...pair));});
+check('各方向与像素上限密集扫描均不越界且可重复调用',()=>{for(let n=0;n<1500;n++){const h=1+(n*97)%11000,r=1/3+(n%101)/101*(3-1/3),s=normalize(h*r,h);legal(s);assert.deepEqual(normalize(s.w,s.h),{w:s.w,h:s.h,adjusted:false});}});
+console.log(`生图尺寸 ${count} 项通过`);
+const normalizeImageSize=mod.exports.normalizeImageSize;
+check('P9a 提供共用尺寸合法化接口',()=>assert.equal(typeof normalizeImageSize,'function'));
+check('P9a 通用倍数 8/32/64 就近取整并遵守家族长边上限',()=>{for(const multiple of [8,32,64])for(const family of ['generic','banana','flux','qwen']){const r=normalizeImageSize(3023,2111,{multiple,family});assert.equal(r.w%multiple,0);assert.equal(r.h%multiple,0);assert.ok(Math.max(r.w,r.h)<=({generic:4096,banana:4096,flux:2048,qwen:1664})[family]);assert.ok(Math.min(r.w,r.h)>=256);assert.deepEqual(normalizeImageSize(r.w,r.h,{multiple,family}),{...r,adjusted:false});}});
+check('P9a GPT 的 8 强制16，32/64 在硬约束内生效',()=>{for(const multiple of [8,32,64])for(const [w,h]of [[3000,2160],[5000,3000],[287,193],[780,260],[260,780],[2880,2880]]){const r=normalizeImageSize(w,h,{multiple,family:'gpt'});legal(r);assert.equal(r.w%Math.max(16,multiple),0);assert.equal(r.h%Math.max(16,multiple),0);}});
+check('P9a 共用GPT默认/16/8与全部旧用例逐字一致',()=>{for(let n=0;n<1500;n++){const h=1+(n*97)%11000,r=1/3+(n%101)/101*(3-1/3),w=h*r,old=normalize(w,h);for(const multiple of [undefined,8,16])assert.deepEqual(normalizeImageSize(w,h,{family:'gpt',multiple}),old);}});
+console.log(`含 P9a 生图尺寸 ${count} 项通过`);

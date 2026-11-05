@@ -99,3 +99,15 @@ tools/vector/cache/
 
 # 2026-10-25：已获授权迁入的历史工作树和编译证据，不进入主仓库。
 /work/migrated-c-worktrees/
+
+# 内置 mihomo 可执行资源不入库；准备脚本保留（2026-11-02）。
+src-tauri/resources/proxy-core/*.exe
+!tools/proxy-core/
+
+# 2026-11-04：运行库二进制与本地缓存不入库（许可证与清单保留）。
+src-tauri/resources/runtime/prepared/**/*.dll
+.pnpm-store/
+.tmp/
+tools/vector/tmp/
+/--out=*/
+/交付/

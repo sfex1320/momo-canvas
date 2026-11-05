@@ -29,3 +29,6 @@ export function wheelZoom(zoom: number, deltaY: number, deltaMode: number, pageH
 export function candidateSupportsMove(candidate: Pick<VectorRebuildCandidate, "engine"> | null | undefined): boolean {
   return candidate?.engine === "structured-redraw";
 }
+
+/** 直接选择需要可校验的结构化路径合同。 */
+export function candidateSupportsDirect(candidate:Pick<VectorRebuildCandidate,"engine"|"structured">|null|undefined):boolean {return candidate?.engine==='structured-redraw'&&!!candidate.structured;}

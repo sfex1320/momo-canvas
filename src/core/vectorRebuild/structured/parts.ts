@@ -75,9 +75,10 @@ export function orderParts<T extends Pick<Part,"id"|"part">>(parts: T[],relation
   return {ordered,accepted,rejected};
 }
 const adjacent=(i: number,w: number,h: number)=>{const x=i%w,y=Math.floor(i/w);return [x?i-1:-1,x<w-1?i+1:-1,y?i-w:-1,y<h-1?i+w:-1].filter(i=>i>=0);};
-export function voteParts(purified: Pick<Purified,"labels"|"palette">,detections: Detection[],w: number,h: number): PartState {
+export function voteParts(purified: Pick<Purified,"labels"|"palette"|"transparent">,detections: Detection[],w: number,h: number): PartState {
   const {labels,palette}=purified,N=w*h,black=palette.reduce((a,b,i)=>palette[a].rgb.reduce((a,b)=>a+b)>b.rgb.reduce((a,b)=>a+b)?i:a,0),white=palette.reduce((a,b,i)=>palette[a].rgb.reduce((a,b)=>a+b)<b.rgb.reduce((a,b)=>a+b)?i:a,0);
-  const cc=components(labels,w,h),foregroundCount=N-cc.regions.filter(r=>r.color===white&&(r.bbox[0]===0||r.bbox[1]===0||r.bbox[2]===w||r.bbox[3]===h)).reduce((s,r)=>s+r.area,0),fallbackOnlyMasks: string[]=[];
+  const transparent=purified.transparent??labels.includes(-1);
+  const cc=components(labels,w,h),foregroundCount=N-labels.reduce((n,c)=>n+(c<0?1:0),0)-cc.regions.filter(r=>!transparent&&r.color===white&&(r.bbox[0]===0||r.bbox[1]===0||r.bbox[2]===w||r.bbox[3]===h)).reduce((s,r)=>s+r.area,0),fallbackOnlyMasks: string[]=[];
   detections=detections.map(d=>{const actual=d.mask.reduce((s,v)=>s+v,0),fallbackOnly=actual>foregroundCount*.3;if(fallbackOnly)fallbackOnlyMasks.push(d.source);return {...d,fallbackOnly};});
   const parts: Part[]=[],counts: Record<string,number>={},detToPart=new Map<string,number>();
   for(const d of detections) {
@@ -102,7 +103,7 @@ export function voteParts(purified: Pick<Purified,"labels"|"palette">,detections
   }
   const faces: Face[]=[],foreground=new Uint8Array(N),owners=new Int16Array(N).fill(-1),background=new Uint8Array(N);
   for(const r of cc.regions) {
-    if(r.color===white&&(r.bbox[0]===0||r.bbox[1]===0||r.bbox[2]===w||r.bbox[3]===h)){for(const i of r.pixels)background[i]=1;continue;}
+    if(!transparent&&r.color===white&&(r.bbox[0]===0||r.bbox[1]===0||r.bbox[2]===w||r.bbox[3]===h)){for(const i of r.pixels)background[i]=1;continue;}
     for(const i of r.pixels)foreground[i]=1;
     if(r.color===black)continue;
     const sums=new Map<number,number>();for(const i of r.pixels)if(votes[i]>=0)sums.set(votes[i],(sums.get(votes[i])!||0)+1);

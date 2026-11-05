@@ -5,9 +5,9 @@ import {join,resolve,dirname,basename,sep} from 'node:path';
 import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
 // 使用真实 runner、场景状态/绑定/提示词/运行时；只隔离桌面存储、像素编码及外部模型服务。
-const q=globalThis.__sceneRunnerQA={},noop=()=>{};
+const q=globalThis.__sceneRunnerQA={loadAgentRuns:async()=>{},useAgentRuns:{getState:()=>({runs:[]})}},noop=()=>{};
 const listeners=new Set();
-const state={activeId:'board',boards:{},nodes:[],edges:[],updateData(id,patch){this.nodes=this.nodes.map(n=>n.id===id?{...n,data:{...n.data,...patch}}:n);for(const listener of listeners)listener(this);}};
+const state={activeId:'board',archived:{},boards:{board:{nodes:[],edges:[]}},nodes:[],edges:[],updateData(id,patch){this.nodes=this.nodes.map(n=>n.id===id?{...n,data:{...n.data,...patch}}:n);for(const listener of listeners)listener(this);}};
 const card={id:'provider',model:'test-image',name:'测试模型',protocol:'openai'};
 Object.assign(q,{
   useBoard:{getState:()=>state,subscribe:fn=>{listeners.add(fn);return ()=>listeners.delete(fn);}},NODE_LABEL:{sceneComposite:'智能合成',imageGen:'生图'},
@@ -38,7 +38,7 @@ try {
       if(a.path.startsWith('.')&&realFiles.has(basename(target)))return;
       const src=await readFile(a.importer,'utf8');
       const matched=[...src.matchAll(/import\s+(?:type\s+)?\{([^}]+)\}\s+from\s+["']([^"']+)["']/g)].find(m=>m[2]===a.path);
-      const names=matched?.[1].split(',').map(s=>s.trim()).filter(s=>s&&!s.startsWith('type ')).map(s=>s.split(/\s+as\s+/)[0])??[];
+      const names=target.endsWith("agentRuntime"+sep+"store.ts")?["loadAgentRuns","useAgentRuns"]:matched?.[1].split(',').map(s=>s.trim()).filter(s=>s&&!s.startsWith('type ')).map(s=>s.split(/\s+as\s+/)[0])??[];
       return {path:`${target}#${names.join(',')}`,namespace:'mock',pluginData:names};
     });
     b.onLoad({filter:/.*/,namespace:'mock'},a=>({contents:a.pluginData.map(n=>`export const ${n}=globalThis.__sceneRunnerQA.${n}??(()=>{});`).join('\n'),loader:'js'}));

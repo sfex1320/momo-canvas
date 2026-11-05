@@ -1,36 +1,38 @@
 import { cursorShape } from "./cursorShapes.ts";
-import { catalogCursor } from "./cursorCatalog.ts";
 import type { ThemeName } from "./types";
 import type { CursorKind } from "./cursorTheme";
 
-/** 平滑轮廓与材质分离；四套独立轮廓固定热点，不受纸层和高光偏移影响。 */
+/** 本地指针插画使用固定材质色；设置控件仍使用应用令牌。 */
+const palettes = {
+  ink: { light:["#252b35", "#252b35", "#252b35", "#ffffff", "#ffffff"], dark:["#e4e9ef", "#e4e9ef", "#e4e9ef", "#111923", "#111923"] },
+  fine: { light:["#204c82", "#204c82", "#204c82", "#ffffff", "#204c82"], dark:["#c2e3ff", "#c2e3ff", "#c2e3ff", "#111923", "#c2e3ff"] },
+  paper: { light:["#7c384d", "#a55165", "#57293c", "#ffffff", "#fbe4dc"], dark:["#f4dfbd", "#fff3db", "#cba87f", "#251e24", "#75543e"] },
+  volume: { light:["#423978", "#6663a5", "#302957", "#ffffff", "#e7e8ff"], dark:["#c9c5f4", "#eff5ff", "#9b95d3", "#201d39", "#514771"] },
+} as const;
+
+const badges: Partial<Record<CursorKind, string>> = {
+  copy: "M24 20V28M20 24H28",
+  alias: "M20 28V23H28M25 20L28 23L25 26",
+  help: "M21 21C21 17 28 17 28 21C28 23 24.5 23 24.5 25M24.5 28V28.1",
+  "context-menu": "M21 20H28M21 24H28M21 28H28",
+};
+
+/** 轮廓、材质与热点独立；不偏移主体，不使用模糊阴影或动画。 */
 export function smoothCursorAsset(style: "ink" | "fine" | "paper" | "volume", kind: CursorKind, theme: ThemeName = "dark") {
-  const light = theme === "light";
-  const catalog = catalogCursor(style, kind);
-  if (catalog) {
-    const outline = catalog.library === "tabler";
-    const color = outline ? (light ? "#913757" : "#f5dcc5") : (light ? "#514394" : "#dbd7ff");
-    const scale = outline ? 28 / 24 : 28 / 256;
-    // 整体等比缩放，保留素材手型；轻阴影不改变点击热点。
-    const paint = outline ? 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"' : 'fill="currentColor"';
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" shape-rendering="geometricPrecision" data-cursor-source="${catalog.library}"><defs><filter id="shadow" x="-25%" y="-25%" width="150%" height="160%" color-interpolation-filters="sRGB"><feDropShadow dx="0" dy=".65" stdDeviation=".55" flood-color="#16213b" flood-opacity=".3"/></filter></defs><g filter="url(#shadow)"><g transform="translate(2 2) scale(${scale})" color="${color}" ${paint}>${catalog.body}</g></g></svg>`;
-    return { url: `data:image/svg+xml,${encodeURIComponent(svg)}`, x: catalog.x, y: catalog.y };
-  }
   const { d, mark = "", transform = "", x, y, line } = cursorShape(style, kind);
-  // 固定本地材质色是指针插画色，控件本身仍走应用主题令牌。
-  const ink = light ? (style === "ink" ? "#050505" : style === "fine" ? "#12336f" : style === "paper" ? "#621d40" : "#33216e") : style === "fine" || style === "ink" ? "#344054" : style === "paper" ? "#786151" : "#54549a";
-  const strokeColor = line ? (light ? "#2455a8" : "#d4e6ff") : ink;
-  const externalMark = kind.startsWith("zoom") || ["copy", "alias", "help", "context-menu", "not-allowed", "no-drop"].includes(kind);
-  const detailInk = externalMark ? (light ? strokeColor : "#edf4ff") : line ? strokeColor : style === "paper" ? (light ? "#641c3b" : "#8f7767") : light ? "#f4f7fc" : ink;
-  const bodyColors = light ? ["#5676e4", "#4056bb", "#6839aa", "#392073"] : ["#ffffff", "#d5f3ff", "#aaa4fa", "#7066c7"];
-  const fill = line ? "none" : style === "ink" ? (light ? "#121212" : "#b8c7d8") : style === "fine" ? (light ? "#2455a8" : "#fcfdff") : style === "paper" ? (light ? "#a33862" : "#fff5e6") : "url(#body)";
-  const defs = `<defs><clipPath id="face"><path d="${d}" fill-rule="evenodd"/></clipPath><linearGradient id="body" x1="0" y1="0" x2="0.85" y2="1"><stop stop-color="${bodyColors[0]}"/><stop offset=".28" stop-color="${bodyColors[1]}"/><stop offset=".62" stop-color="${bodyColors[2]}"/><stop offset="1" stop-color="${bodyColors[3]}"/></linearGradient><linearGradient id="shine" x2="0.5" y2="1"><stop stop-color="#ffffff" stop-opacity="${light ? ".2" : ".9"}"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient></defs>`;
-  const layer = style === "fine" || style === "ink" ? "" : `<path d="${d}" transform="translate(${style === "paper" ? "1 1.5" : ".6 1.1"})" fill="${style === "paper" ? "#cbbadc" : "#635992"}" fill-rule="evenodd" stroke="${style === "paper" ? "#b4a1c7" : "#635992"}" stroke-width="1"/>`;
+  const [body, top, bottom, edge, detail] = palettes[style][theme === "light" ? "light" : "dark"];
+  const filled = style === "volume" ? "url(#body)" : line ? "none" : body;
+  const defs = style === "paper" || style === "volume"
+    ? `<defs><clipPath id="face"><path d="${d}" fill-rule="evenodd"/></clipPath><linearGradient id="body" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${top}"/><stop offset="1" stop-color="${bottom}"/></linearGradient></defs>` : "";
+  // 折面只在本体内着色；圆润材质用单次渐变与窄高光，避免糊边。
   const material = style === "paper"
-    ? `<g clip-path="url(#face)"><path d="M4 2L17 18L9 31H34V0Z" fill="${light ? "#762044" : "#e4d1b8"}"/><path d="M4 2L17 18L31 13V0Z" fill="${light ? "#c25c82" : "#fffdf7"}"/><path d="M4 2L17 18L9 31" fill="none" stroke="${light ? "#641c3b" : "#ae9780"}" stroke-width=".65"/><path d="M5 2.5L17.8 18.1" stroke="#ffffff" stroke-width=".7"/></g>`
-    : style === "volume" ? `<g clip-path="url(#face)"><path d="M2 2H30L3 24Z" fill="url(#shine)"/><path d="${d}" transform="translate(.6 .6)" fill="none" stroke="#ffffff" stroke-opacity="${light ? ".35" : ".7"}" stroke-width="1.7"/></g>` : "";
-  // 双层矢量阴影压在白色轮廓下，浅底靠阴影、深底靠白边；不放大画布或移动热点。
-  const shadow = `<g data-cursor-shadow="true" fill="${line ? "none" : "#101827"}" stroke="#101827" fill-rule="evenodd"><path d="${d}" transform="translate(.3 .6)" stroke-width="${line ? "3.3" : "4.7"}" opacity="${line ? ".12" : ".2"}"/><path d="${d}" transform="translate(.65 .9)" stroke-width="${line ? "2.8" : "3.9"}" opacity="${line ? ".26" : ".55"}"/></g>`;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" shape-rendering="geometricPrecision">${defs}<g transform="${transform}" stroke-linejoin="round" stroke-linecap="round">${shadow}${layer}<path d="${d}" fill="${fill}" fill-rule="evenodd" stroke="#ffffff" stroke-width="${line ? "3.2" : light ? "1.8" : "3"}"/><path d="${d}" fill="${fill}" fill-rule="evenodd" stroke="${strokeColor}" stroke-width="${line ? "1.8" : ".9"}"/>${material}<path d="${mark}" fill="none" stroke="${detailInk}" stroke-width="1.5"/></g></svg>`;
+    ? `<g clip-path="url(#face)"><path d="M2 2L16 17L30 2Z" fill="${top}"/><path d="M16 17L30 10V30H7Z" fill="${bottom}" opacity=".5"/></g>`
+    : style === "volume" ? `<path d="${d}" clip-path="url(#face)" fill="none" stroke="${top}" stroke-width="1.2"/>` : "";
+  const badge = badges[kind];
+  const externalMark = kind.startsWith("zoom") || kind === "not-allowed" || kind === "no-drop";
+  const badgeSvg = badge ? `<path d="${badge}" fill="none" stroke="${edge}" stroke-width="4.5"/><path d="${badge}" fill="none" stroke="${body}" stroke-width="1.7"/>` : "";
+  const markEdge = externalMark || line ? `<path d="${mark}" fill="none" stroke="${edge}" stroke-width="3"/>` : "";
+  // 反差描边适应画布中的异色内容；几何与热点不随主题变化。
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" shape-rendering="geometricPrecision" data-cursor-design="${style}" data-cursor-source="momo"><g stroke-linejoin="round" stroke-linecap="round">${defs}<g transform="${transform}"><path d="${d}" fill="${line ? "none" : edge}" fill-rule="evenodd" stroke="${edge}" stroke-width="${line ? "3.4" : "2.4"}"/><path d="${d}" fill="${filled}" fill-rule="evenodd" stroke="${line ? body : bottom}" stroke-width="${line ? "1.6" : ".8"}"/>${material}${markEdge}<path d="${mark}" fill="none" stroke="${externalMark ? body : detail}" stroke-width="${style === "paper" && !externalMark ? "1" : "1.4"}"/></g>${badgeSvg}</g></svg>`;
   return { url: `data:image/svg+xml,${encodeURIComponent(svg)}`, x, y };
 }

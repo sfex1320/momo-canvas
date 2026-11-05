@@ -38,29 +38,20 @@ const analyses = new Map<string, { key: string; promise: Promise<void> }>();
 const renders = new Map<string, { key: string; promise: Promise<void> }>();
 const missing = () => new Error('智能合成节点已不存在或当前画布已切换');
 let lifecycleEpoch = 0;
-let activeBoardId: string | undefined;
+
 let lifecycleWatching = false;
 const liveScopes = new Map<string, number>();
 const track = (scope: string) => liveScopes.set(scope, (liveScopes.get(scope) ?? 0) + 1);
 const untrack = (scope: string) => { const n = (liveScopes.get(scope) ?? 1) - 1; if (n) liveScopes.set(scope, n); else liveScopes.delete(scope); };
 function ensureLifecycleWatch() {
   if (lifecycleWatching) return;
-  activeBoardId = useBoard.getState().activeId;
+
   lifecycleWatching = true;
   useBoard.subscribe(s => {
-    if (s.activeId !== activeBoardId) {
-      lifecycleEpoch++;
-      activeBoardId = s.activeId;
-      for (const scope of liveScopes.keys()) {
-        const id = scope.slice(scope.indexOf(':') + 1);
-        gate.cancel(`analysis:${id}`); gate.cancel(`render:${id}`); gate.cancel(`geometry:${id}`);
-        analyses.delete(scope); renders.delete(scope);
-      }
-    }
     for (const scope of liveScopes.keys()) {
       const [boardId, id] = scope.split(':');
-      if (s.activeId === boardId && !s.nodes.some(n => n.id === id && n.type === 'sceneComposite')) {
-        lifecycleEpoch++;
+      if (!(s.activeId===boardId?s.nodes:s.boards[boardId]?.nodes)?.some(n => n.id === id && n.type === 'sceneComposite')) {
+
         gate.cancel(`analysis:${id}`); gate.cancel(`render:${id}`); gate.cancel(`geometry:${id}`);
         analyses.delete(scope); renders.delete(scope);
       }
@@ -70,14 +61,14 @@ function ensureLifecycleWatch() {
 
 function read(id: string, boardId = useBoard.getState().activeId): SceneCompositeData {
   const s = useBoard.getState();
-  const n = s.activeId === boardId ? s.nodes.find(n => n.id === id && n.type === 'sceneComposite') : undefined;
+  const n = (s.activeId===boardId?s.nodes:s.boards[boardId]?.nodes)?.find(n => n.id === id && n.type === 'sceneComposite');
   if (!n) throw missing();
   return normalizeScene(n.data as Partial<SceneCompositeData>);
 }
 
 function resolved(id: string, boardId = useBoard.getState().activeId) {
   const s = useBoard.getState();
-  const data = resolveSceneInputs(read(id, boardId), sceneSources(s.nodes, s.edges, id),true);
+  const data = resolveSceneInputs(read(id, boardId), sceneSources(s.activeId===boardId?s.nodes:s.boards[boardId]?.nodes??[],s.activeId===boardId?s.edges:s.boards[boardId]?.edges??[], id),true);
   if (data.error?.includes('来源') || data.error?.startsWith('数据无效：')) throw new Error(data.error);
   return data;
 }
@@ -244,7 +235,8 @@ export function refineSceneSurface(id:string,regionId:string,pixelsOnly=false):P
   const fingerprint=()=>{try{const d=resolved(id,boardId);return JSON.stringify([backgroundSourceKey(d),d.fusedBackground?.src,d.modelId,d.calibrationModelId,d.regions.find(r=>r.id===regionId)]);}catch{return undefined;}};
   const original=fingerprint();if(!original)return Promise.reject(missing());
   gate.cancel(`analysis:${id}`);track(scope);
-  const job=gate.begin(`analysis:${id}`,original,fingerprint);
+  const taskId=`${id}:scene-refine`,signal=beginTask(taskId,'单面校准',{nodeId:id,boardId,editor:'scene'});
+  const job=gate.begin(`analysis:${id}`,original,fingerprint,signal);
   const promise=Promise.resolve().then(async()=>{
     let release:(()=>void)|undefined;
     try{
@@ -271,7 +263,7 @@ export function refineSceneSurface(id:string,regionId:string,pixelsOnly=false):P
       const now=read(id,boardId),patch=updateSceneSurface(now.regions,now.layers,{...next,manual:true});
       patchScene(id,{...patch,analysisStatus:'done',analysisError:reviewed?.warnings.join('；')||undefined});
     }catch(error){if(job.current()&&epoch===lifecycleEpoch&&!isAbortError(error)){update(id,{analysisStatus:'error',analysisError:compactError(errMsg(error))});throw error;}}
-    finally{release?.();if(analyses.get(scope)?.promise===promise){analyses.delete(scope);try{if(read(id,boardId).analysisStatus==='running')update(id,{analysisStatus:'idle'});}catch{/* 节点已移除 */}}untrack(scope);job.finish();}
+    finally{release?.();if(analyses.get(scope)?.promise===promise){analyses.delete(scope);try{if(read(id,boardId).analysisStatus==='running')update(id,{analysisStatus:'idle'});}catch{/* 节点已移除 */}}untrack(scope);job.finish();endTask(taskId,signal,{cancelled:job.signal.aborted});}
   });
   analyses.set(scope,{key:original,promise});return promise;
 }
@@ -296,7 +288,7 @@ async function analyze(id: string, force: boolean) {
         return JSON.stringify([backgroundSourceKey(d), d.layers.map(l => [l.id, l.source]), d.modelId,d.calibrationModelId]);
       } catch { return undefined; }
     };
-    ownedSignal = beginTask(taskId, '场景识别');
+    ownedSignal = beginTask(taskId, '场景识别',{nodeId:id,boardId,editor:'scene'});
     job = gate.begin(`analysis:${id}`, fingerprint()!, fingerprint, ownedSignal);
     parentSignal?.addEventListener('abort', cancelFromParent, { once: true });
     if (parentSignal?.aborted) cancelFromParent();
@@ -410,7 +402,7 @@ async function analyze(id: string, force: boolean) {
         ...(!latest.autoPlace || !latest.layers.some(l => l.manual) ? { needsCalibration: false, error: undefined } : {}) });
     }
   } catch (e) {
-    if (lifecycleEpoch === epoch && useBoard.getState().activeId === boardId && (!job || job.owner())) {
+    if (lifecycleEpoch === epoch && !!useBoard.getState().boards[boardId] && (!job || job.owner())) {
       update(id, { analysisStatus: isAbortError(e) ? 'idle' : 'error', analysisError: isAbortError(e) ? undefined : compactError(errMsg(e)), progress:undefined });
     }
   } finally {
@@ -442,9 +434,9 @@ async function compose(id: string) {
   const boardId = useBoard.getState().activeId;
   const epoch = lifecycleEpoch;
   const ownsTask = !taskSignal(id);
-  const signal = taskSignal(id) ?? beginTask(id, '智能合成');
+  const signal = taskSignal(id) ?? beginTask(id, '智能合成',{nodeId:id,boardId,editor:'scene'});
   const stopChildren = () => {
-    if (useBoard.getState().activeId !== boardId || lifecycleEpoch !== epoch) return;
+    if (!useBoard.getState().boards[boardId] || lifecycleEpoch !== epoch) return;
     gate.cancel(`analysis:${id}`); stopSceneFusion(id);
   };
   signal.addEventListener('abort', stopChildren, { once: true });
@@ -466,7 +458,7 @@ async function compose(id: string) {
     if (data.autoAnalyze && data.autoPlace && data.layers.some(layer => !layer.hidden)) {
       const beforeSources = sourceStamp(data);
       await analyzeScene(id);
-      if (signal.aborted || lifecycleEpoch !== epoch || useBoard.getState().activeId !== boardId)
+      if (signal.aborted || lifecycleEpoch !== epoch || !useBoard.getState().boards[boardId])
         throw new Error('已取消：智能合成画布或任务已变化');
       data = resolved(id, boardId);
       if (sourceStamp(data) !== beforeSources) throw new Error('已取消：智能合成输入已变化，请重新运行');
@@ -504,7 +496,7 @@ async function compose(id: string) {
     useBoard.getState().updateData(id, { status: 'done', progress: undefined, result: saved && isTauri ? assetUrl(saved.path) : result.src,
       outputPrompt: prompt, outputBackgroundReference:sceneBackgroundReference(data), outputDescriptionWarning, outputKey: sceneSignature(data), outputSize: { width: result.width, height: result.height }, error: undefined }, { result: true, bumpRev: true });
   } catch (e) {
-    if (lifecycleEpoch === epoch && useBoard.getState().activeId === boardId && (!job || job.owner())) {
+    if (lifecycleEpoch === epoch && !!useBoard.getState().boards[boardId] && (!job || job.owner())) {
       const cancelled = isAbortError(e);
       update(id, { status: cancelled ? 'idle' : 'error', error: cancelled ? undefined : compactError(errMsg(e)), progress: undefined });
       if (!cancelled) pushError('智能合成', compactError(errMsg(e)));

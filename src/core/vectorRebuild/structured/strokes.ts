@@ -9,10 +9,20 @@ export function calibrateWidth(points: Point[],ink: NumericArray,w: number,h: nu
   for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i],dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy);if(l>1e-8){segments.push({a,dx,dy,l,start:length});length+=l;}}
   if(!segments.length)return {width:1,method:'pixel-xor',samples:0,xor:0,candidates:[],localWidths:[],variation:0,paintMode:'filled'};
   const pad=maxWidth/2+1,x0=Math.max(0,Math.floor(Math.min(...points.map(p=>p[0]))-pad)),x1=Math.min(w,Math.ceil(Math.max(...points.map(p=>p[0]))+pad)),y0=Math.max(0,Math.floor(Math.min(...points.map(p=>p[1]))-pad)),y1=Math.min(h,Math.ceil(Math.max(...points.map(p=>p[1]))+pad));
+  // 仅 pad 邻域的像素会成为样本；按膨胀线段包围盒索引，不再为每个像素遍历整条长骨架。
+  // 桶内沿原线段顺序登记，保留严格 d<nearest 的同距取舍与端点外侧语义。
+  const cell=Math.max(4,pad),grid=segments.length>=16?new Map<number,Map<number,typeof segments>>():null;
+  if(grid)for(const s of segments){
+    const margin=1e-7*Math.max(1,...s.a.map(Math.abs),Math.abs(s.dx),Math.abs(s.dy)),radius=pad+margin;
+    for(let y=Math.floor(Math.max(y0,Math.min(s.a[1],s.a[1]+s.dy)-radius)/cell);y<=Math.floor(Math.min(y1,Math.max(s.a[1],s.a[1]+s.dy)+radius)/cell);y++)for(let x=Math.floor(Math.max(x0,Math.min(s.a[0],s.a[0]+s.dx)-radius)/cell);x<=Math.floor(Math.min(x1,Math.max(s.a[0],s.a[0]+s.dx)+radius)/cell);x++){
+      let row=grid.get(y);if(!row){row=new Map();grid.set(y,row);}let bucket=row.get(x);if(!bucket){bucket=[];row.set(x,bucket);}bucket.push(s);
+    }
+  }
   const bins: {distance:number;black:number}[][]=Array.from({length:Math.max(1,Math.ceil(length/6))},()=>[]),samples=[];
   for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++) {
+    const nearby=grid?grid.get(Math.floor((y+.5)/cell))?.get(Math.floor((x+.5)/cell)):segments;if(!nearby)continue;
     let nearest=Infinity,along=0,endOutside=false;
-    for(const s of segments){const raw=((x+.5-s.a[0])*s.dx+(y+.5-s.a[1])*s.dy)/(s.l*s.l),t=Math.max(0,Math.min(1,raw)),d=Math.hypot(x+.5-s.a[0]-t*s.dx,y+.5-s.a[1]-t*s.dy);if(d<nearest){nearest=d;along=s.start+t*s.l;endOutside=raw<0&&s===segments[0]||raw>1&&s===segments[segments.length-1]!;}}
+    for(const s of nearby){const raw=((x+.5-s.a[0])*s.dx+(y+.5-s.a[1])*s.dy)/(s.l*s.l),t=Math.max(0,Math.min(1,raw)),d=Math.hypot(x+.5-s.a[0]-t*s.dx,y+.5-s.a[1]-t*s.dy);if(d<nearest){nearest=d;along=s.start+t*s.l;endOutside=raw<0&&s===segments[0]||raw>1&&s===segments[segments.length-1]!;}}
     if(nearest>pad||endOutside)continue;
     const sample={distance:nearest,black:ink[y*w+x]?1:0};samples.push(sample);bins[Math.min(bins.length-1,Math.floor(along/length*bins.length))].push(sample);
   }

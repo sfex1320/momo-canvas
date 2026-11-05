@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
+const b=await build({entryPoints:['src/core/partsDetect.ts'],bundle:true,platform:'node',format:'cjs',write:false});
+const m={exports:{}};new Function('module','exports','require',b.outputFiles[0].text)(m,m.exports,require);
+const {detectSheetParts}=m.exports;
+let checks=0;const check=(name,fn)=>{fn();checks++;console.log(`通过：${name}`);};
+const sheet=(w=600,h=400,transparent=false)=>{const data=new Uint8ClampedArray(w*h*4);for(let i=0;i<data.length;i+=4){data.set([250,250,250,transparent?0:255],i);}return {data,w,h};};
+const rect=(s,x,y,w,h,color=[30,80,140,255])=>{for(let v=y;v<y+h;v++)for(let u=x;u<x+w;u++)s.data.set(color,(v*s.w+u)*4);};
+const detect=(s,opts)=>detectSheetParts(s.data,s.w,s.h,opts);
+const three=()=>{const s=sheet();rect(s,40,35,80,70);rect(s,300,40,100,70);rect(s,50,260,80,70);return s;};
+check('纯色底三件，框归一化且前景框保持真实像素',()=>{const r=detect(three());assert.equal(r.uniform,true);assert.equal(r.parts.length,3);assert.deepEqual(r.parts[0].fgBox,[40/600,35/400,80/600,70/400]);assert.ok(r.parts[0].box[0]<r.parts[0].fgBox[0]);});
+check('相邻字块、独立描边合成一件',()=>{const s=sheet();for(const x of [80,106,132])rect(s,x,90,20,40);rect(s,78,85,78,2);assert.equal(detect(s).parts.length,1);});
+check('小于万分之五的碎点被过滤并记入诊断',()=>{const s=three();rect(s,520,350,2,2);const r=detect(s);assert.equal(r.parts.length,3);assert.equal(r.diagnostics.discarded,1);});
+check('边框内独立数字合入外层，面积保留原前景而非膨胀面积',()=>{const s=sheet();rect(s,50,50,160,3);rect(s,50,180,160,3);rect(s,50,50,3,130);rect(s,207,50,3,130);rect(s,115,100,12,30);const r=detect(s);assert.equal(r.parts.length,1);assert.equal(r.diagnostics.merged,1);assert.ok(r.parts[0].area<.03);});
+check('渐变底和杂乱底拒绝本地识别并给出中文原因',()=>{for(const clutter of [false,true]){const s=sheet();for(let y=0;y<s.h;y++)for(let x=0;x<s.w;x++){const c=clutter?((x*73+y*29)%220):Math.round(50+180*x/s.w);s.data.set([c,c,c,255],(y*s.w+x)*4);}const r=detect(s);assert.equal(r.uniform,false);assert.match(r.reason,/[\u4e00-\u9fff]/);}});
+check('透明底使用 Alpha，白色部件也可识别',()=>{const s=sheet(600,400,true);rect(s,30,30,80,80,[255,255,255,255]);rect(s,300,200,90,80);const r=detect(s);assert.equal(r.background,'transparent');assert.equal(r.parts.length,2);});
+check('底色各通道 ±6 噪声不增加部件或改变前景框',()=>{const clean=three(),noisy=three();for(let i=0;i<noisy.data.length;i+=4)for(let c=0;c<3;c++)if(noisy.data[i]===250||noisy.data[i]>240)noisy.data[i+c]=244+((i/4*7+c*3)%13);assert.deepEqual(detect(noisy).parts,detect(clean).parts);});
+check('浅灰压缩边线不充当前景桥梁串联独立部件',()=>{const s=sheet();rect(s,40,40,80,80);rect(s,160,40,80,80);rect(s,120,75,40,2,[224,224,224,255]);assert.equal(detect(s).parts.length,2);});
+check('按行再按列，同行顶部轻微错位不打乱顺序',()=>{const s=sheet();rect(s,350,25,60,60);rect(s,40,35,60,60);rect(s,320,250,60,60);rect(s,40,260,60,60);assert.deepEqual(detect(s).parts.map(p=>p.fgBox.slice(0,2)),[[40/600,35/400],[350/600,25/400],[40/600,260/400],[320/600,250/400]]);});
+check('同一行高矮错落仍先列排序',()=>{const s=sheet();rect(s,40,80,40,50);rect(s,250,50,60,100);rect(s,400,75,70,60);assert.deepEqual(detect(s).parts.map(p=>p.fgBox[0]),[40/600,250/600,400/600]);});
+check('长边降采样仍返回原始前景的精确外接框',()=>{const s=sheet(2001,301);rect(s,101,55,100,80);const r=detect(s);assert.deepEqual(r.parts[0].fgBox,[101/2001,55/301,100/2001,80/301]);assert.ok(Math.max(r.diagnostics.width,r.diagnostics.height)<=1600);});
+check('超过48件会截断并记录超限数',()=>{const s=sheet(1000,1000);for(let y=0;y<7;y++)for(let x=0;x<7;x++)rect(s,30+x*140,30+y*140,40,40);const r=detect(s);assert.equal(r.parts.length,48);assert.equal(r.diagnostics.truncated,1);assert.ok(r.diagnostics.warnings.length);});
+check('无前景返回空清单，非法像素输入抛中文错误',()=>{assert.equal(detect(sheet()).parts.length,0);assert.throws(()=>detectSheetParts(new Uint8ClampedArray(3),1,1),/像素/);});
+check('外接框包含独立小件但前景未包围，不得吞掉内件',()=>{const s=sheet();rect(s,45,45,190,6);rect(s,45,45,6,160);rect(s,130,120,30,40);const r=detect(s);assert.equal(r.parts.length,2);assert.equal(r.diagnostics.merged,0);});
+check('过大连通块以更小半径分层拆开，不重连已拆开的组',()=>{const s=sheet();rect(s,30,35,240,140);rect(s,277,180,240,140);const r=detect(s);assert.equal(r.parts.length,2);assert.ok(r.diagnostics.split>=1);assert.ok(r.parts.every(p=>p.box[2]*p.box[3]<.3));});
+check('连接忽略浅灰桥梁而范围保留浅灰边界',()=>{const s=sheet();rect(s,40,40,80,80);rect(s,160,40,80,80);rect(s,120,75,40,2,[200,200,200,255]);const r=detect(s);assert.equal(r.parts.length,2);assert.ok(r.diagnostics.connectionThreshold>r.diagnostics.threshold);assert.ok(r.parts[0].fgBox[2]>80/s.w);});
+check('浅色渐变矩形与内部深色文字保持整块，不丢浅端或输出内部碎片',()=>{const s=sheet();for(let y=70;y<210;y++)for(let x=80;x<340;x++)s.data.set([240,220+Math.round((x-80)/260*18),241,255],(y*s.w+x)*4);for(const x of [125,205,285])rect(s,x,110,10,40);const r=detect(s);assert.equal(r.parts.length,1);assert.deepEqual(r.parts[0].fgBox,[80/600,70/400,260/600,140/400]);});
+console.log(`部件本地检测 ${checks} 项通过`);
+const {p8Fixtures,verifyFixture}=await import('./qa/parts-detect-p8-fixtures.mjs');
+const fixtures=await p8Fixtures(process.env.MOMO_QA_EVIDENCE??'docs/qa/parts-workflow-20261104/p8/detect-unit');
+for(const result of fixtures){
+ console.log(`${result.name}：${result.width}×${result.height}，${result.parts.length}件`);
+ result.parts.forEach((p,i)=>console.log(`${i+1}: box=${JSON.stringify(p.box)} fgBox=${JSON.stringify(p.fgBox)}`));
+ check(`真实总稿 ${result.fixture}/${result.name}：完整分组、关键件分离及面积约束`,()=>verifyFixture(result));
+}
+console.log(`部件本地检测合计 ${checks} 项通过`);

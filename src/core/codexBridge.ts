@@ -9,7 +9,7 @@ const sameOriginalScope=(a:CodexOriginalRecord['scope']|undefined,b:CodexOrigina
 export const CODEX_IMAGE_MODEL="codex-image";
 export type CodexTextMessage = { role: "user" | "assistant"; text: string; images?: string[] };
 export type CodexTextEvent = { delta?: string; stage?: string };
-export async function codexText(request: { mode: "chat" | "task"; conversationId?: string; workspace?: string; system?: string; messages: CodexTextMessage[] }, signal: AbortSignal, progress: (event: CodexTextEvent) => void) {
+export async function codexText(request: { mode: "chat" | "task"; conversationId?: string; workspace?: string; system?: string; messages: CodexTextMessage[]; outputSchema?: Record<string, unknown> }, signal: AbortSignal, progress: (event: CodexTextEvent) => void) {
   if (!isTauri) throw Error("Codex 对话与任务需要 MOMO 桌面端");
   signal.throwIfAborted();
   const taskId = uid(18), executable = await codexExecutable(), onEvent = new Channel<CodexTextEvent>();
@@ -34,7 +34,7 @@ export async function codexGenerate(req:ImageGenReq):Promise<string[]> {
  if(req.mask)throw Error("Codex 图片桥暂不支持像素蒙版约束，请用文字描述改图范围或选择支持蒙版的绘画服务商");
  if((req.n??1)!==1)throw Error("Codex 会员通道每次生成一张，请将数量设为 1");
  const controller=new AbortController(), signal=req.signal?AbortSignal.any([req.signal,controller.signal]):controller.signal;
- const taskId=uid(18); let timedOut=false, active=true;
+ const taskId=uid(18); let timedOut=false, active=true, precheckRejected=false;
  const stop=()=>void invoke("codex_bridge_cancel",{taskId}).catch(()=>{});
  const timer=setTimeout(()=>{timedOut=true;controller.abort();},660_000);
  const started=Date.now(); let stage="正在准备参考图片";
@@ -48,11 +48,11 @@ export async function codexGenerate(req:ImageGenReq):Promise<string[]> {
    signal.throwIfAborted();
    const onEvent=new Channel<{stage:string}>();onEvent.onmessage=e=>{stage=e.stage;report();};
    const recoveryScope=await req.codexRecoveryScope?.();signal.throwIfAborted();
-   const pending=invoke<{images:string[];limits?:CodexLimits}>("codex_bridge_generate",{taskId,executable,request:{operation:req.operation??"generate",prompt:[req.prompt,req.negative?`避免：${req.negative}`:""].filter(Boolean).join("\n"),refs,size:req.size??req.aspect,background:req.background,newConversation:req.operation==="edit"?true:req.newConversation??true,recoveryScope},onEvent});
+   const pending=invoke<{images:string[];limits?:CodexLimits}>("codex_bridge_generate",{taskId,executable,request:{operation:req.operation??"generate",prompt:[req.prompt,req.negative?`避免：${req.negative}`:""].filter(Boolean).join("\n"),refs,size:req.size??req.aspect,background:req.background,allowCredits:req.codexAllowCredits===true,newConversation:req.operation==="edit"?true:req.newConversation??true,recoveryScope},onEvent});
    const result=await new Promise<{images:string[];limits?:CodexLimits}>((resolve,reject)=>{
      const abort=()=>reject(timedOut?Error("Codex 生图已超过 11 分钟，保留原任务待核对，不会自动重发"):signal.reason);
      signal.addEventListener("abort",abort,{once:true});
-     pending.then(resolve,reject).finally(()=>signal.removeEventListener("abort",abort));
+     pending.then(resolve,e=>{precheckRejected=String(e).replace(/^Error:\s*/,'').startsWith('CODEX_IMAGE_NOT_DISPATCHED:');reject(e);}).finally(()=>signal.removeEventListener("abort",abort));
      if(signal.aborted)abort();
    });
    signal.throwIfAborted();
@@ -72,6 +72,8 @@ export async function codexGenerate(req:ImageGenReq):Promise<string[]> {
    }
    window.dispatchEvent(new CustomEvent("momo-codex-limits",{detail:result.limits}));return result.images;
  } catch(e) {
+   const message=String(e).replace(/^Error:\s*/,'');
+   if(!timedOut&&precheckRejected)throw Object.assign(Error(`${message}；已证实未派发，原任务编号 ${taskId}。`),{codexOriginalTaskId:taskId,codexNotDispatched:true});
    throw Object.assign(Error(`${timedOut?'Codex 生图请求超时，已停止等待':String(e).replace(/^Error:\s*/,'')}；原任务编号 ${taskId}，可核对原记录并恢复，禁止自动重发。`),{codexOriginalTaskId:taskId});
  } finally {active=false;clearTimeout(timer);clearInterval(ticker);signal.removeEventListener("abort",stop);}
 }
@@ -100,6 +102,7 @@ export async function recoverCodexOriginal(record:CodexOriginalRecord,query=true
  if(signal?.aborted)stop();
  const result=await pending;signal?.throwIfAborted();originalRecord(result?.record);
  if(result.newGenerationCalls!==0||result.record.id!==record.id||result.record.requestSha256!==record.requestSha256||!sameOriginalScope(result.record.scope,record.scope)||record.threadId&&record.threadId!==result.record.threadId||record.turnId&&record.turnId!==result.record.turnId||!Array.isArray(result.images)||result.images.length!==result.record.outputs.length&&result.images.length!==0||result.images.some(s=>!/^data:image\/png;base64,/.test(s)))throw Error('原Codex任务身份/输出不符，保留待核对');
+ if(result.status==='not-dispatched'&&([record,result.record].some(r=>!['prepared','failed'].includes(r.state)||r.threadId!==null||r.turnId!==null||r.dispatchSha256!==null||r.outputs.length)||result.images.length))throw Error('原Codex有派发或输出证据，不能认定未派发');
  return result;
  }finally{finished=true;signal?.removeEventListener('abort',stop);originalRecoveryQueries.delete(recoveryTaskId);}
 }

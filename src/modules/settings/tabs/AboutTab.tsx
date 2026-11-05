@@ -3,8 +3,13 @@
  */
 import { useEffect, useState } from "react";
 import { errMsg, isTauri } from "../../../core/utils";
+import { toast } from "../../../core/stores/uiStore";
 import { checkUpdate, currentVersion, isPortable, GH_REPO, type UpdateInfo } from "../../../core/services/updater";
-import { IcLoading, IcLogo } from "../../../ui/icons";
+import { IcFolder, IcLoading, IcLogo, IcRefresh } from "../../../ui/icons";
+import { SetCard, SetPage, SetRow } from "../SetUI";
+
+const MODE_LABEL = { web: "浏览器预览", portable: "便携版", installed: "安装版" } as const;
+const MODE_HINT = { web: "预览模式不能检查更新", portable: "更新时下载 zip 自动替换", installed: "更新时自动下载安装" } as const;
 
 export function AboutTab() {
   const [ver, setVer] = useState("…");
@@ -51,54 +56,57 @@ export function AboutTab() {
     }
   };
 
-  return (
-    <div className="set-page">
-      <div className="set-page-h">
-        <div className="set-page-t">关于与更新</div>
-        <div className="set-page-d">版本信息、一键更新与数据隐私说明。</div>
-      </div>
+  const openDataDir = async () => {
+    try {
+      const { revealItemInDir } = await import("@tauri-apps/plugin-opener");
+      await revealItemInDir(dataDir);
+    } catch (e) {
+      toast(errMsg(e), "err");
+    }
+  };
 
-      <div className="about-card">
+  return (
+    <SetPage title="关于与更新" desc="版本信息、一键更新与数据存放位置。">
+      <section className="about-card">
         <IcLogo size={40} />
-        <div>
-          <b style={{ fontSize: 16 }}>MOMO 智能画布</b>
-          <div className="set-hint" style={{ marginTop: 2 }}>
-            当前版本 v{ver} ·{" "}
-            {mode === "web" ? "浏览器预览" : mode === "portable" ? "便携版（更新时下载 zip 自动替换）" : "安装版（更新时自动下载安装）"}
-          </div>
+        <div className="about-copy">
+          <b>MOMO 智能画布</b>
+          <span>v{ver} · {MODE_LABEL[mode]} · {MODE_HINT[mode]}</span>
         </div>
-        <span style={{ flex: 1 }} />
         <button className="btn primary" disabled={busy || !isTauri} onClick={() => void doCheck()}>
-          {busy ? <IcLoading size={15} /> : null} 检查更新
+          {busy ? <IcLoading size={15} /> : <IcRefresh size={14} />} 检查更新
         </button>
-      </div>
-      {status ? <p className="set-hint" style={{ whiteSpace: "pre-wrap" }}>{status}</p> : null}
+      </section>
+      {status ? <p className="set-hint about-status" role="status">{status}</p> : null}
       {found ? (
-        <div className="about-update">
+        <section className="about-update">
           <b>发现新版本 v{found.version}</b>
           {found.notes ? <pre className="about-notes">{found.notes}</pre> : null}
           <button className="btn primary" disabled={busy} onClick={() => void doApply()}>
             {busy ? <IcLoading size={15} /> : null}
             {found.kind === "portable" ? "下载并替换（应用将自动重启）" : "下载并安装（应用将自动重启）"}
           </button>
-        </div>
+        </section>
       ) : null}
 
-      <div className="set-card">
-        <div className="set-card-h">数据与隐私</div>
-        <p className="set-hint">
-          所有配置（含 API Key）、画布、资产、模板都只保存在<b>本机</b>的应用数据目录，不打进安装包、不上传任何服务器；
-          把安装包/便携包分发给别人，对方拿到的是<b>全新空白配置</b>，不会带上你的密钥。
-        </p>
+      <SetCard
+        title="数据与隐私"
+        help={<>把安装包或便携包分发给别人时，对方拿到的是全新空白配置，不会带上你的 API Key、画布和资产。</>}
+      >
+        <SetRow label="保存位置" desc="配置（含 API Key）、画布、资产与模板只保存在本机，不随安装包分发，也不上传服务器">
+          <span className="set-badge ok">仅本机</span>
+        </SetRow>
         {dataDir ? (
-          <p className="set-hint" style={{ userSelect: "text", marginTop: 6 }}>
-            数据目录：<code>{dataDir}</code>
-          </p>
+          <SetRow label="数据目录" desc={<code className="set-path" title={dataDir}>{dataDir}</code>}>
+            <button className="btn sm" onClick={() => void openDataDir()}>
+              <IcFolder size={13} /> 打开
+            </button>
+          </SetRow>
         ) : null}
-        <p className="set-hint" style={{ marginTop: 6 }}>
-          更新源：GitHub 仓库 <code>{GH_REPO}</code> 的 Releases（发布新版本后，这里一键升级）。
-        </p>
-      </div>
-    </div>
+        <SetRow label="更新源" desc="GitHub Releases：发布新版本后，在上方一键升级">
+          <code className="set-path">{GH_REPO}</code>
+        </SetRow>
+      </SetCard>
+    </SetPage>
   );
 }

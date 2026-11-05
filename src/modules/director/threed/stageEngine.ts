@@ -68,6 +68,7 @@ export class StageEngine {
   }
   private motionTrails = new THREE.Group();
   private recording = false;
+  private disposeAfterRecording = false;
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
   private camera: THREE.PerspectiveCamera;
@@ -175,6 +176,8 @@ export class StageEngine {
   /* ---------- 生命周期 ---------- */
 
   dispose() {
+    // 视图关闭时录制持有渲染器；结束或显式取消后再释放 GPU 资源。
+    if(this.recording){this.disposeAfterRecording=true;this.resizeObs.disconnect();return;}
     this.disposed = true;
     cancelAnimationFrame(this.raf);
     this.resizeObs.disconnect();
@@ -683,6 +686,7 @@ export class StageEngine {
       cancelAnimationFrame(raf);if(rec.state!=="inactive")rec.stop();if(started)await done;stream.getTracks().forEach(t=>t.stop());
       this.recording=false;this.gizmo.enabled=true;this.controls.enabled=this.viewMode==="director";
       if(!this.disposed)this.syncEntities(entities);
+      if(this.disposeAfterRecording)this.dispose();
     }
     if(recorderError)throw recorderError;
     return new Blob(parts,{type:"video/webm"});

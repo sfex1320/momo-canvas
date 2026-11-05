@@ -1,3 +1,4 @@
+import {beginTask,endTask,taskSignal,isAbortError,abortNode} from "./runControl";
 /**
  * 节点图片直接编辑引擎 — 悬浮工具条「编辑」的执行层：
  *  聚焦裁剪：节点图上框选 → 裁出局部，输出一个新图片节点（保持连线语境）；
@@ -17,21 +18,22 @@ import { presetById, buildGridPrompt, gridSizePatch } from "./gridPresets";
 import { pixelGrid, tileLayout } from "./gridGeometry";
 import { stitchGrid } from "./stitchCanvas";
 import type { AiPreset } from "./aiPresets";
-import { annotateMaskOnImage, buildOutpaintCanvas, chromaKey, cropByRect, loadImg, flattenToSolid, maskCoverage, maskToOpenAiMask } from "./maskCanvas";
+import { annotateMaskOnImage, composeInpaint, composeOutpaint, editComposePlan, outpaintGeometry, gptOutpaintSize, buildOutpaintCanvas, chromaKey, cropByRect, loadImg, flattenToSolid, maskCoverage, maskToOpenAiMask } from "./maskCanvas";
 import { resampleImage, targetSize } from "./resizeMath";
 import { elementRedrawSelfPrompt, elementTextPrompt, enhanceInstruct, inpaintInstruct, inpaintMaskPrompt, outpaintInstruct, outpaintMaskPrompt } from "./editPrompts";
-import { errMsg } from "./utils";
+import { errMsg,uid } from "./utils";
 import { notifyDone } from "./sound";
 import { composeMarkedImage } from "./markCanvas";
 import { CHAR_DELIVERABLES } from "./charPresets";
-import type { AppNode, EditChannel, EnhanceParams, ImageData, OutpaintPads, ResizeParams } from "./types";
+import type { AppNode, EditChannel, EnhanceParams, ImageData, LastEditReport, OutpaintPads, ResizeParams } from "./types";
 
 import { nodeMainImage } from "./nodeImages";
 export { nodeMainImage } from "./nodeImages";
 
 /** 就地写回主图（commit：可 Ctrl+Z 撤销到编辑前） */
-function writeMainImage(id: string, url: string) {
-  const s = useBoard.getState();
+function writeMainImage(id: string, url: string, lastEditReport?: LastEditReport) {
+  assertMediaCurrent(id);
+  const s = mediaBoard(id);
   const node = s.nodes.find((n) => n.id === id);
   if (!node) return;
   const d = node.data as Record<string, unknown>;
@@ -42,7 +44,7 @@ function writeMainImage(id: string, url: string) {
   }
   const current = nodeMainImage(node, s.nodes, s.edges);
   if (!current) throw new Error("当前节点没有可编辑的图片");
-  const patch: Record<string, unknown> = { status: "done", error: undefined };
+  const patch: Record<string, unknown> = { status: "done", error: undefined, ...(lastEditReport ? { lastEditReport } : {}) };
   if (node.type === "image") patch.src = url;
   else if (node.type === "enhanceLocal") patch.result = url;
   else if (node.type === "ecomImage") {
@@ -72,7 +74,8 @@ function writeMainImage(id: string, url: string) {
     patch.results = results;
     patch.picked = index;
   }
-  s.updateData(id, patch, { commit: true });
+  const scope=mediaScopes.get(id);if(scope)scope.written=true;
+  try{s.updateData(id, patch, { commit: true,boardId:scope?.boardId });}catch(error){if(scope)scope.written=false;throw error;}
 }
 
 async function maybeAutoSave(images: string[], meta: { prompt?: string; model?: string }) {
@@ -97,10 +100,28 @@ function finishNodeEdit(id: string, source: string, results: string[], prompt: s
   notifyDone(source);
 }
 
-const setStatus = (id: string, patch: Record<string, unknown>) => useBoard.getState().updateData(id, patch);
+const setStatus = (id: string, patch: Record<string, unknown>) => {
+ const scope=mediaScopes.get(id);if(scope?.signal.aborted)return;
+ useBoard.getState().updateData(id,patch,{boardId:scope?.boardId,result:true});
+};
+type MediaScope={boardId:string;src:string;signal:AbortSignal;written?:boolean};
+const mediaScopes=new Map<string,MediaScope>();
+function mediaBoard(id:string){const s=useBoard.getState(),bid=mediaScopes.get(id)?.boardId;return bid&&bid!==s.activeId?{...s,...s.boards[bid]}:s;}
+function assertMediaCurrent(id:string){const scope=mediaScopes.get(id);if(!scope)return;scope.signal.throwIfAborted();const board=mediaBoard(id),node=board.nodes?.find(n=>n.id===id);if(!node||nodeMainImage(node,board.nodes,board.edges)!==scope.src)throw new DOMException('原图已变化，旧结果未写回','AbortError');}
+function mediaRequest(id:string){assertMediaCurrent(id);return {signal:mediaScopes.get(id)?.signal};}
+async function mediaCommand(id:string,label:string,view:string|undefined,fn:()=>Promise<void>,fallbackMode?:"crop"|"gridsplit"){
+ if(mediaScopes.has(id)||taskSignal(id))return;
+ const s=useBoard.getState(),node=s.nodes.find(n=>n.id===id),src=nodeMainImage(node);if(!src)return;const previousStatus=node?.data.status??"idle";
+ const mode=useUi.getState().mediaEdit?.nodeId===id?useUi.getState().mediaEdit?.mode:fallbackMode;
+ const signal=beginTask('media:'+id,label,{nodeId:id,boardId:s.activeId,editor:mode?'media':view?'edit':undefined,mediaMode:mode,editView:view});
+ mediaScopes.set(id,{boardId:s.activeId,src,signal});
+ const unsubscribe=useBoard.subscribe(()=>{if(mediaScopes.get(id)?.written)return;try{assertMediaCurrent(id);}catch{const c=taskSignal('media:'+id);if(c===signal)abortNode('media:'+id);}});
+ let failure:string|undefined;
+ try{await fn();}catch(error){failure=errMsg(error);throw error;}finally{unsubscribe();const board=mediaBoard(id),current=board.nodes?.find(n=>n.id===id);if(signal.aborted){if(current&&nodeMainImage(current,board.nodes,board.edges)===src&&current.data.status==='running')useBoard.getState().updateData(id,{status:previousStatus,error:undefined},{boardId:s.activeId,result:true});}mediaScopes.delete(id);endTask('media:'+id,signal,{error:failure||(current?.data.status==='error'?String(current.data.error||'编辑失败'):undefined)});}
+}
 
 /* ---------- 标记：透明标记层与原图合成 → 就地写回，不产生新节点 ---------- */
-export async function applyMark(id: string) {
+async function applyMarkInner(id: string) {
   const me = useUi.getState().mediaEdit;
   const node = useBoard.getState().nodes.find((n) => n.id === id);
   const src = nodeMainImage(node);
@@ -121,12 +142,12 @@ export async function applyMark(id: string) {
     toast("标记已与原图合成；下游生成模型将直接接收这张标记图", "ok");
   } catch (e) {
     setStatus(id, { status: "error", error: errMsg(e) });
-    pushError("图片标记", errMsg(e));
+    if(!isAbortError(e))pushError("图片标记", errMsg(e));
   }
 }
 
 /* ---------- 聚焦裁剪：框选局部 → 输出新图片节点 ---------- */
-export async function applyCropToNewNode(srcId: string, rect: { x: number; y: number; w: number; h: number }) {
+async function applyCropToNewNodeInner(srcId: string, rect: { x: number; y: number; w: number; h: number }) {
   const s = useBoard.getState();
   const srcNode = s.nodes.find((n) => n.id === srcId);
   const src = nodeMainImage(srcNode);
@@ -135,12 +156,16 @@ export async function applyCropToNewNode(srcId: string, rect: { x: number; y: nu
     return;
   }
   try {
-    const out = await cropByRect(src, rect);
+    const out = await cropByRect(src, rect);assertMediaCurrent(srcId);
+
     const parent = srcNode.parentId ? s.nodes.find((n) => n.id === srcNode.parentId) : undefined;
     const absX = srcNode.position.x + (parent?.position.x ?? 0);
     const absY = srcNode.position.y + (parent?.position.y ?? 0);
     const w = srcNode.measured?.width ?? 300;
     const baseName = (srcNode.data as Record<string, unknown>).name;
+    if(s.activeId!==useBoard.getState().activeId){
+      const id='n_'+uid(8);s.insertFragment([{id,type:'image',position:{x:absX+w+140,y:absY},data:{src:out.dataUrl,name:'裁剪 '+out.w+'×'+out.h,status:'done'}}],[{id:'e_'+uid(8),source:srcId,target:id,sourceHandle:'out',targetHandle:'in'}],{expectedBoardId:s.activeId,preserveSelection:true,background:true});return;
+    }
     const nid = s.addNode(
       "image",
       { x: absX + w + 140, y: absY },
@@ -181,7 +206,7 @@ export async function splitGridCells(src: string, xs: number[], ys: number[]): P
 }
 
 /** 会话内「全部拆出」：按当前切割线把整图拆成独立图片节点，阅读序紧凑摆在原图下方 */
-export async function applyGridSplitFractional(srcId: string, xs: number[], ys: number[]) {
+async function applyGridSplitFractionalInner(srcId: string, xs: number[], ys: number[]) {
   const s = useBoard.getState();
   const srcNode = s.nodes.find((n) => n.id === srcId);
   const src = nodeMainImage(srcNode);
@@ -191,7 +216,8 @@ export async function applyGridSplitFractional(srcId: string, xs: number[], ys: 
   }
   try {
     // 先并行裁完全部格子再同步建节点：全部落在同一个撤销快照合并窗口里
-    const cells = await splitGridCells(src, xs, ys);
+    const cells = await splitGridCells(src, xs, ys);assertMediaCurrent(srcId);
+
     const parent = srcNode.parentId ? s.nodes.find((n) => n.id === srcNode.parentId) : undefined;
     const absX = srcNode.position.x + (parent?.position.x ?? 0);
     const absY = srcNode.position.y + (parent?.position.y ?? 0);
@@ -200,6 +226,9 @@ export async function applyGridSplitFractional(srcId: string, xs: number[], ys: 
     const base = typeof baseName === "string" && baseName ? baseName : "图片";
     const cols = xs.length + 1;
     const lay = tileLayout(cells, cols, 320 / Math.max(...cells.map(c => c.w)));
+    if(s.activeId!==useBoard.getState().activeId){
+      s.insertFragment(cells.map((cell,i)=>({id:'n_'+uid(8),type:'image',position:{x:absX+lay.positions[i].x,y:topY+lay.positions[i].y},data:{src:cell.dataUrl,name:base+' · 宫格 '+(cell.r+1)+'-'+(cell.c+1),status:'done',storyTile:true,tileSize:{w:lay.positions[i].w,h:lay.positions[i].h}}})),[],{expectedBoardId:s.activeId,preserveSelection:true,background:true});return;
+    }
     // 阅读序（行优先）摆放：与下游「首尾帧连拍」的 y→x 取序天然一致
     cells.forEach((cell, i) => {
       s.addNode(
@@ -216,7 +245,7 @@ export async function applyGridSplitFractional(srcId: string, xs: number[], ys: 
 
 /** 会话内「创建分镜组」：勾选的格子按点击顺序包进一个无框组（整组可拖），每片与原图连一条溯源线。
  *  保留切片原比例；按阅读序全选时，可无损还原原图，手选顺序仍然保留。 */
-export async function createStoryboardGroup(srcId: string, picked: string[], xs: number[], ys: number[]) {
+async function createStoryboardGroupInner(srcId: string, picked: string[], xs: number[], ys: number[]) {
   const s = useBoard.getState();
   const srcNode = s.nodes.find((n) => n.id === srcId);
   const src = nodeMainImage(srcNode);
@@ -229,7 +258,8 @@ export async function createStoryboardGroup(srcId: string, picked: string[], xs:
     return;
   }
   try {
-    const allCells = await splitGridCells(src, xs, ys);
+    const allCells = await splitGridCells(src, xs, ys);assertMediaCurrent(srcId);
+
     const cols0 = Math.max(...allCells.map(c => c.c)) + 1;
     const byKey = new Map(allCells.map(cell => [`${cell.r}-${cell.c}`, cell]));
     const cells = [...new Set(picked)].map(k => byKey.get(k)).filter((c): c is GridCell => !!c);
@@ -243,6 +273,12 @@ export async function createStoryboardGroup(srcId: string, picked: string[], xs:
     const contentY = absY;
     const cols = Math.min(cols0, cells.length);
     const lay = tileLayout(cells, cols, 300 / Math.max(...cells.map(c => c.w)));
+    if(s.activeId!==useBoard.getState().activeId){
+      const groupId='n_'+uid(8),ids=cells.map(()=> 'n_'+uid(8));
+      const members:AppNode[]=cells.map((cell,i)=>({id:ids[i],type:'image',parentId:cells.length>1?groupId:undefined,position:{x:(cells.length>1?24:contentX)+lay.positions[i].x,y:(cells.length>1?56:contentY)+lay.positions[i].y},data:{src:cell.dataUrl,name:base+' · 分镜 '+(i+1),status:'done',storyTile:true,tileSize:{w:lay.positions[i].w,h:lay.positions[i].h}}}));
+      const group:AppNode={id:groupId,type:'group',position:{x:contentX-24,y:contentY-56},style:{width:lay.w+48,height:lay.h+80},data:{status:'idle',title:'分镜组 · '+base,layerGroup:true,frameless:true,storyOrder:ids,storyCols:cols,showOrder:false}};
+      s.insertFragment(cells.length>1?[group,...members]:members,ids.map(id=>({id:'e_'+uid(8),source:srcId,target:id,sourceHandle:'out',targetHandle:'in'})),{expectedBoardId:s.activeId,preserveSelection:true,background:true});return;
+    }
     // 先同步建好全部切片（直接摆在严格网格位上）+ 溯源连线，再包组归位——同撤销快照窗口
     const ids = cells.map((cell, i) => {
       const pos = lay.positions[i];
@@ -379,7 +415,7 @@ export function spawnAiPresetNode(srcId: string, preset: AiPreset, scene: string
 }
 
 /* ---------- 元素图层重绘：透明 PNG → 铺白底 → 图生图（纯白背景指令）→ 色键抠回 → 就地写回 ---------- */
-export async function redrawElementImage(id: string, userPrompt: string) {
+async function redrawElementImageInner(id: string, userPrompt: string) {
   const node = useBoard.getState().nodes.find((n) => n.id === id);
   const src = nodeMainImage(node);
   if (!node || !src) {
@@ -392,7 +428,7 @@ export async function redrawElementImage(id: string, userPrompt: string) {
     // 生图模型普遍不吃 alpha：先铺纯白底发过去，回来再色键抠掉，闭环自洽
     const flat = await flattenToSolid(src);
     const dm = await imageDims(flat);
-    const results = await generateImage(card, {
+    const results = await generateImage(card, { ...mediaRequest(id),
       prompt: elementRedrawSelfPrompt(userPrompt),
       refImages: [flat],
       n: 1,
@@ -405,12 +441,12 @@ export async function redrawElementImage(id: string, userPrompt: string) {
     toast("元素已重绘并抠回透明图层（Ctrl+Z 可撤销）", "ok");
   } catch (e) {
     setStatus(id, { status: "error", error: errMsg(e) });
-    pushError("元素重绘", errMsg(e));
+    if(!isAbortError(e))pushError("元素重绘", errMsg(e));
   }
 }
 
 /* ---------- 改字：文字图层换内容保字体风格（白底闭环），写回后同步更新 elemMeta 原文 ---------- */
-export async function retouchElementText(id: string, newText: string) {
+async function retouchElementTextInner(id: string, newText: string) {
   const node = useBoard.getState().nodes.find((n) => n.id === id);
   if((node?.data as ImageData|undefined)?.posterText){
     const group=useBoard.getState().nodes.find(n=>n.id===node?.parentId);
@@ -443,7 +479,7 @@ export async function retouchElementText(id: string, newText: string) {
     const card = resolveModelCard("image", undefined);
     const flat = await flattenToSolid(src);
     const dm = await imageDims(flat);
-    const results = await generateImage(card, {
+    const results = await generateImage(card, { ...mediaRequest(id),
       prompt: elementTextPrompt(orig, next),
       refImages: [flat],
       n: 1,
@@ -457,12 +493,49 @@ export async function retouchElementText(id: string, newText: string) {
     toast("文字已替换并抠回透明图层（Ctrl+Z 可撤销）", "ok");
   } catch (e) {
     setStatus(id, { status: "error", error: errMsg(e) });
-    pushError("元素改字", errMsg(e));
+    if(!isAbortError(e))pushError("元素改字", errMsg(e));
   }
 }
 
+/** 原始模型结果独立入库；报告和主图同一次 commit，撤销时一起恢复。 */
+async function finishResolutionEdit(id: string, op: "inpaint" | "outpaint", src: string, outputs: string[], prompt: string,
+  card: import("./types").ModelCard, source: { w: number; h: number }, preserve: boolean, mask?: string, pads?: OutpaintPads) {
+  if (!outputs[0]) throw new Error("模型未返回图片");
+  // 先收录原始结果，解码或合成失败也不会丢失已经生成的内容。
+  for (const raw of outputs) {
+    useUi.getState().addGallery({ kind: "image", src: raw, prompt: `${prompt} · 模型原始输出`, model: card.model, nodeId: id });
+    void useAssets.getState().collect({ src: raw, kind: "image", prompt: `${prompt} · 模型原始输出`, model: card.name });
+  }
+  const output = await imageDims(outputs[0]);
+  if (!output) throw new Error("无法读取模型输出尺寸，原始输出已收录资产库");
+  const plan = editComposePlan(op, preserve, source, output, pads);
+  if (op === "inpaint" && preserve && !plan.composited)
+    throw new Error(`模型输出 ${output.w}×${output.h} 与原图比例不一致，未合成；原始输出已收录资产库，可手动采用`);
+  let result = outputs[0];
+  if (plan.composited) {
+    try { result = op === "inpaint" ? await composeInpaint(src, result, mask!) : await composeOutpaint(src, result, pads!); }
+    catch (e) {
+      if (op === "inpaint") throw new Error(`本地合成失败：${errMsg(e)}；原图未替换，模型原始输出已收录资产库`);
+      plan.composited = false;plan.result = output;plan.reason = `本地合成失败：${errMsg(e)}`;
+    }
+  }
+  const report: LastEditReport = { op, model: `${card.name} · ${card.model}`, source, output, result: plan.result, composited: plan.composited, reason: plan.reason };
+  writeMainImage(id, result, report);
+  const label = op === "inpaint" ? "局部重绘" : "扩图";
+  if (plan.composited) finishNodeEdit(id, label, [result], prompt, card.name, card.model);
+  else { void maybeAutoSave(outputs, { prompt: `${prompt} · 模型原始输出`, model: card.model });notifyDone(label); }
+  const size = (v: { w: number; h: number }) => `${v.w}×${v.h}`;
+  const scaled = output.w !== plan.result.w || output.h !== plan.result.h;
+  const message = plan.composited
+    ? op === "inpaint"
+      ? `模型输出 ${size(output)}，${scaled ? `已按蒙版合回原图 ${size(source)}；重绘区域为缩放后的模型输出` : "与原图一致，已按蒙版合回原图"}`
+      : `模型输出 ${size(output)}，已合成 ${size(plan.result)}；原图内部像素保留，接缝窄羽化`
+    : `模型输出 ${size(output)}，保留原始输出；${plan.reason}`;
+  toast(message, "info");
+}
+
 /* ---------- 局部重绘：蒙版选区 → 就地写回 ---------- */
-export async function applyInpaint(id: string) {
+async function applyInpaintInner(id: string) {
   const me = useUi.getState().mediaEdit;
   const node = useBoard.getState().nodes.find((n) => n.id === id);
   const src = nodeMainImage(node);
@@ -470,7 +543,7 @@ export async function applyInpaint(id: string) {
     toast("当前节点还没有可编辑的图片", "err");
     return;
   }
-  if (!me?.mask) {
+  if (me?.nodeId !== id || me.mode !== "inpaint" || !me.mask) {
     toast("请先在图片上涂抹要重绘的区域", "err");
     return;
   }
@@ -478,8 +551,10 @@ export async function applyInpaint(id: string) {
   setStatus(id, { status: "running", error: undefined });
   try {
     if ((await maskCoverage(me.mask)) < 0.001) throw new Error("蒙版是空的：请先涂抹或框选要重绘的区域");
-    const card = resolveModelCard("image", undefined);
+    const card = resolveModelCard("image", me?.modelId);
     const family = imageFamily(card);
+    const source = await imageDims(src);
+    if (!source) throw new Error("无法读取原图尺寸");
     const channel: EditChannel = me.channel ?? "auto";
     // 真蒙版通道仅 OpenAI 协议的 images/edits 有 mask 参数；不少中转站转发丢 mask —— 出问题就切指令式
     const useMask = channel === "mask" || (channel === "auto" && family === "gpt");
@@ -491,11 +566,11 @@ export async function applyInpaint(id: string) {
       const dims = await imageDims(src);
       if (!dims) throw new Error("无法读取原图尺寸");
       const mask = await maskToOpenAiMask(me.mask, dims.w, dims.h);
-      results = await generateImage(card, { prompt: inpaintMaskPrompt(userPrompt), refImages: [src], mask, n: 1, size: "auto" });
+      results = await generateImage(card, { ...mediaRequest(id), prompt: inpaintMaskPrompt(userPrompt), refImages: [src], mask, n: 1, size: "auto" });
     } else {
       const annotated = await annotateMaskOnImage(src, me.mask);
       const dims = await imageDims(src);
-      results = await generateImage(card, {
+      results = await generateImage(card, { ...mediaRequest(id),
         prompt: inpaintInstruct(userPrompt),
         refImages: [src, annotated],
         n: 1,
@@ -503,18 +578,20 @@ export async function applyInpaint(id: string) {
         aspect: family === "banana" && dims ? nearestAspect(dims.w / dims.h) : undefined,
       });
     }
-    writeMainImage(id, results[0]);
-    finishNodeEdit(id, "局部重绘", results, userPrompt || "自然修复", card.name, card.model);
-    useUi.getState().closeMediaEdit();
+    await finishResolutionEdit(id, "inpaint", src, results, userPrompt || "自然修复", card, source, me.preserveInpaint !== false, me.mask);
+    const current = useUi.getState().mediaEdit;
+    if (current?.nodeId === id && current.mode === "inpaint" && current.mask === me.mask) useUi.getState().closeMediaEdit();
   } catch (e) {
     // 失败不关闭涂抹会话：蒙版还在，可调整后重试
     setStatus(id, { status: "error", error: errMsg(e) });
-    pushError("局部重绘", errMsg(e));
+    if(!isAbortError(e))pushError("局部重绘", errMsg(e));
   }
 }
 
 /* ---------- 扩图：四边外扩 → 就地写回 ---------- */
-export async function applyOutpaint(id: string, pads: OutpaintPads, prompt: string, channel: EditChannel) {
+async function applyOutpaintInner(id: string, pads: OutpaintPads, prompt: string, channel: EditChannel) {
+  const activeEdit = useUi.getState().mediaEdit;
+  const me = activeEdit?.nodeId === id ? activeEdit : null;
   const node = useBoard.getState().nodes.find((n) => n.id === id);
   const src = nodeMainImage(node);
   if (!node || !src) {
@@ -528,17 +605,23 @@ export async function applyOutpaint(id: string, pads: OutpaintPads, prompt: stri
   if (node.data.status === "running") return;
   setStatus(id, { status: "running", error: undefined });
   try {
-    const card = resolveModelCard("image", undefined);
+    const card = resolveModelCard("image", me?.modelId);
     const family = imageFamily(card);
+    const source = await imageDims(src);
+    if (!source) throw new Error("无法读取原图尺寸");
     const useMask = (channel === "mask" || (channel === "auto" && family === "gpt")) && card.protocol !== "gemini";
     if (channel === "mask" && card.protocol === "gemini")
       throw new Error("Gemini 协议没有蒙版参数：请把通道切成「指令式」，或换 OpenAI 协议的绘画模型");
+    const expected = outpaintGeometry(source, pads);
+    const gpt25 = family === "gpt" && /gpt[-_]?image[-_]?2\.5(?:$|[-_])/i.test(card.model);
+    const requestSize = gpt25 ? gptOutpaintSize(expected) : null;
+    if (requestSize && !requestSize.valid) throw new Error(requestSize.reason);
     const userPrompt = prompt.trim();
     let results: string[];
     if (useMask) {
       // 真 mask 外扩：原图摆入扩大的透明画布，透明区域由模型补全
       const built = await buildOutpaintCanvas(src, pads);
-      results = await generateImage(card, { prompt: outpaintMaskPrompt(userPrompt), refImages: [built.image], mask: built.mask, n: 1, size: "auto" });
+      results = await generateImage(card, { ...mediaRequest(id), prompt: outpaintMaskPrompt(userPrompt), refImages: [built.image], mask: built.mask, n: 1, size: "auto" });
     } else {
       const dims = await imageDims(src);
       if (!dims) throw new Error("无法读取原图尺寸");
@@ -548,24 +631,23 @@ export async function applyOutpaint(id: string, pads: OutpaintPads, prompt: stri
       // 指令式：Banana 用比例档；GPT 用换算出的目标宽高（16 倍数、长边 ≤3840）；通用交给站点默认
       const capScale = Math.min(1, 3840 / Math.max(fullW, fullH));
       const to16 = (v: number) => Math.max(256, Math.round((v * capScale) / 16) * 16);
-      results = await generateImage(card, {
+      results = await generateImage(card, { ...mediaRequest(id),
         prompt: outpaintInstruct(pads, userPrompt),
         refImages: [src],
         n: 1,
-        size: family === "gpt" ? `${to16(fullW)}x${to16(fullH)}` : "auto",
+        size: requestSize ? `${requestSize.w}x${requestSize.h}` : family === "gpt" ? `${to16(fullW)}x${to16(fullH)}` : "auto",
         aspect: family === "banana" ? nearestAspect(targetRatio) : undefined,
       });
     }
-    writeMainImage(id, results[0]);
-    finishNodeEdit(id, "扩图", results, userPrompt || "自然延伸画面", card.name, card.model);
+    await finishResolutionEdit(id, "outpaint", src, results, userPrompt || "自然延伸画面", card, source, me?.preserveOutpaint !== false, undefined, pads);
   } catch (e) {
     setStatus(id, { status: "error", error: errMsg(e) });
-    pushError("扩图", errMsg(e));
+    if(!isAbortError(e))pushError("扩图", errMsg(e));
   }
 }
 
 /* ---------- 高清增强：重绘式增强 + 放大（绘画模型引擎） → 就地写回 ---------- */
-export async function applyEnhance(id: string, params: EnhanceParams) {
+async function applyEnhanceInner(id: string, params: EnhanceParams) {
   const node = useBoard.getState().nodes.find((n) => n.id === id);
   const src = nodeMainImage(node);
   if (!node || !src) {
@@ -586,7 +668,7 @@ export async function applyEnhance(id: string, params: EnhanceParams) {
     const to16 = (v: number) => Math.max(256, Math.round(v / 16) * 16);
     const tw = to16(dims.w * capScale);
     const th = to16(dims.h * capScale);
-    const results = await generateImage(card, {
+    const results = await generateImage(card, { ...mediaRequest(id),
       prompt,
       refImages: [src],
       n: 1,
@@ -599,12 +681,12 @@ export async function applyEnhance(id: string, params: EnhanceParams) {
     finishNodeEdit(id, "高清增强", results, `${factor}× 增强`, card.name, card.model);
   } catch (e) {
     setStatus(id, { status: "error", error: errMsg(e) });
-    pushError("高清增强", errMsg(e));
+    if(!isAbortError(e))pushError("高清增强", errMsg(e));
   }
 }
 
 /* ---------- 尺寸调整：本地真实重采样（不调模型） → 就地写回 ---------- */
-export async function applyResize(id: string, params: ResizeParams) {
+async function applyResizeInner(id: string, params: ResizeParams) {
   const node = useBoard.getState().nodes.find((n) => n.id === id);
   const src = nodeMainImage(node);
   if (!node || !src) {
@@ -627,6 +709,26 @@ export async function applyResize(id: string, params: ResizeParams) {
     toast(`已重采样：${dims.w}×${dims.h} → ${t.w}×${t.h}`, "ok");
   } catch (e) {
     setStatus(id, { status: "error", error: errMsg(e) });
-    pushError("尺寸调整", errMsg(e));
+    if(!isAbortError(e))pushError("尺寸调整", errMsg(e));
   }
 }
+
+export async function applyMark(id:string){await mediaCommand(id,"标记合成",undefined,()=>applyMarkInner(id));}
+
+export async function redrawElementImage(id:string,userPrompt:string){await mediaCommand(id,"元素重绘","elemRedraw",()=>redrawElementImageInner(id,userPrompt));}
+
+export async function retouchElementText(id:string,newText:string){await mediaCommand(id,"元素改字","elemText",()=>retouchElementTextInner(id,newText));}
+
+export async function applyInpaint(id:string){await mediaCommand(id,"局部重绘",undefined,()=>applyInpaintInner(id));}
+
+export async function applyOutpaint(id:string,pads:OutpaintPads,prompt:string,channel:EditChannel){await mediaCommand(id,"扩图","outpaint",()=>applyOutpaintInner(id,pads,prompt,channel));}
+
+export async function applyEnhance(id:string,params:EnhanceParams){await mediaCommand(id,"模型高清","enhance",()=>applyEnhanceInner(id,params));}
+
+export async function applyResize(id:string,params:ResizeParams){await mediaCommand(id,"调整尺寸","resize",()=>applyResizeInner(id,params));}
+
+export async function applyCropToNewNode(srcId:string,rect:{x:number;y:number;w:number;h:number}){await mediaCommand(srcId,"裁剪",undefined,()=>applyCropToNewNodeInner(srcId,rect),"crop");}
+
+export async function applyGridSplitFractional(srcId:string,xs:number[],ys:number[]){await mediaCommand(srcId,"宫格切分",undefined,()=>applyGridSplitFractionalInner(srcId,xs,ys),"gridsplit");}
+
+export async function createStoryboardGroup(srcId:string,picked:string[],xs:number[],ys:number[]){await mediaCommand(srcId,"宫格拆组",undefined,()=>createStoryboardGroupInner(srcId,picked,xs,ys),"gridsplit");}

@@ -1,1 +1,0 @@
-原生ridge代码条件移植自固定ImageJ ridge-detection BSD-2实现及固定SciPy 1.17.0核系数/导数约定。完整上游版权正文附IMAGEJ-BSD2.txt及SCIPY-BSD3-and-wheel-notices.txt。母producer身份f0699e90e2cada9ebbcbf047912bdf0ea8f05dcd608f5209024a1bdc48a950aa；本候选尚未发行，不宣称SciPy/LAPACK全bit等价、物理ridge或质量通过。num依赖各MIT/Apache正文另附。

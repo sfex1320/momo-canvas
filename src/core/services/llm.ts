@@ -15,6 +15,7 @@ import { ensureRunningFromCard, isLocalGgufCard } from "./localLlm";
 import { readStreamLines, streamPayload } from "./streamLines";
 import { cleanPromptOutput, hasThinkingOutput, PROMPT_OUTPUT_RULE } from "../promptOutput";
 import { withModelRequestScope } from "./modelRequestScope";
+import { codexOutputSchemaIncompatibility, codexStrictSchemaAdapter, sanitizeCodexOutputSchema } from "./codexOutputSchema";
 
 export type StreamCallbacks = {
   onText?: (full: string, delta: string) => void;
@@ -41,7 +42,7 @@ type StreamOpts = StreamCallbacks & {
   ollamaNumPredict?: number;
   /** 仅本轮Ollama响应头等待；总时限仍由调用方signal控制，旧调用保留90秒。 */
   ollamaHeaderTimeoutMs?: number;
-  /** 本地 Ollama 可选结构化输出；普通对话和其他适配器保持原协议。 */
+  /** Ollama原生结构化输出；Codex仅透传严格兼容的Schema，其他适配器保持原协议。 */
   jsonSchema?: Record<string, unknown>;
 };
 type StreamResult = { text: string; reasoning: string; completion?: Awaited<ReturnType<typeof streamOllamaChat>>["completion"] };
@@ -118,7 +119,7 @@ async function streamOpenAI(card: ModelCard, msgs: ChatMsg[], opts: StreamOpts):
       ...(tools ? { tools, tool_choice: "auto" } : {}),
     }),
     signal: opts.signal,
-  });
+  }, { providerId: card.id });
   if (!resp.ok) throw new Error(`对话请求失败 ${resp.status}: ${await readErrorBody(resp)}`);
 
   let text = "";
@@ -181,7 +182,7 @@ async function streamAnthropic(card: ModelCard, msgs: ChatMsg[], opts: StreamOpt
       ...(tools ? { tools } : {}),
     }),
     signal: opts.signal,
-  });
+  }, { providerId: card.id });
   if (!resp.ok) throw new Error(`对话请求失败 ${resp.status}: ${await readErrorBody(resp)}`);
 
   let text = "";
@@ -231,7 +232,7 @@ async function streamGemini(card: ModelCard, msgs: ChatMsg[], opts: StreamOpts):
       ...(opts.system ? { systemInstruction: { parts: [{ text: opts.system }] } } : {}),
     }),
     signal: opts.signal,
-  });
+  }, { providerId: card.id });
   if (!resp.ok) throw new Error(`对话请求失败 ${resp.status}: ${await readErrorBody(resp)}`);
 
   let text = "";
@@ -271,10 +272,24 @@ async function chatStreamRequest(card: ModelCard, msgs: ChatMsg[], opts: StreamO
   if (card.protocol === "codex") {
     const { codexText } = await import("../codexBridge");
     const messages = await prepareVisionMessages(msgs);
+    const reason = opts.jsonSchema === undefined ? undefined : codexOutputSchemaIncompatibility(opts.jsonSchema);
+    const adapter = reason ? codexStrictSchemaAdapter(opts.jsonSchema) : undefined;
+    const transportSchema = adapter ? adapter.schema : reason ? undefined : opts.jsonSchema;
+    const outputSchema = transportSchema === undefined ? undefined : sanitizeCodexOutputSchema(transportSchema);
+    if (reason && !adapter && import.meta.env.DEV) console.debug(`[Codex结构化输出] 未传outputSchema：${reason}`);
     let full = "";
-    const result = await codexText({ mode: "chat", conversationId: opts.conversationId, system: opts.system, messages }, opts.signal ?? new AbortController().signal, event => {
+    const result = await codexText({ mode: "chat", conversationId: opts.conversationId, system: opts.system, messages, ...(outputSchema !== undefined ? { outputSchema } : {}) }, opts.signal ?? new AbortController().signal, event => {
       if (event.delta) { full += event.delta; opts.onText?.(full, event.delta); }
     });
+    if (adapter) {
+      let value: unknown, parsed = false;
+      try { value = JSON.parse(result.text); parsed = true; } catch { /* 非JSON保留原文，由调用方报错。 */ }
+      if (parsed) {
+        const text = JSON.stringify(adapter.restore(value)) ?? result.text;
+        opts.onText?.(text, "");
+        return { text, reasoning: "" };
+      }
+    }
     if (result.text !== full) opts.onText?.(result.text, "");
     return { text: result.text, reasoning: "" };
   }

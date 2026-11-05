@@ -6,8 +6,9 @@ import { inferLayers, orderParts, voteParts } from './parts';
 
 export function geometricParts(purified: Purified, width: number, height: number): PartState {
   const white = purified.palette.reduce((a, b, i) => purified.palette[a].rgb.reduce((a,b)=>a+b) < b.rgb.reduce((a,b)=>a+b) ? i : a, 0);
-  const cc = components(purified.labels, width, height), foreground = new Uint8Array(width * height).fill(1);
-  for (const r of cc.regions) if (r.color === white && (r.bbox[0] === 0 || r.bbox[1] === 0 || r.bbox[2] === width || r.bbox[3] === height)) for (const i of r.pixels) foreground[i] = 0;
+  const transparent = purified.transparent ?? purified.labels.includes(-1);
+  const cc = components(purified.labels, width, height), foreground = Uint8Array.from(purified.labels,c=>c>=0?1:0);
+  for (const r of cc.regions) if (!transparent && r.color === white && (r.bbox[0] === 0 || r.bbox[1] === 0 || r.bbox[2] === width || r.bbox[3] === height)) for (const i of r.pixels) foreground[i] = 0;
   const groups = components(foreground, width, height).regions.filter(r => r.color === 1);
   const detections: Detection[] = groups.map((r, i) => {
     const mask = new Uint8Array(width * height); for (const p of r.pixels) mask[p] = 1;

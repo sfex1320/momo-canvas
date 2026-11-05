@@ -1,0 +1,10 @@
+# 项目本地构建存储：用户要求固定在 G 盘，不修改系统/用户级配置。
+[build]
+target-dir = "G:/Project/momo智能画布/src-tauri/target"
+
+[env]
+TEMP = { value = "G:/Project/momo智能画布/work/build-cache/tmp", force = true }
+TMP = { value = "G:/Project/momo智能画布/work/build-cache/tmp", force = true }
+TMPDIR = { value = "G:/Project/momo智能画布/work/build-cache/tmp", force = true }
+# ort-sys 的运行库下载缓存独立于 CARGO_HOME；显式放到项目 G 盘。
+ORT_CACHE_DIR = { value = "G:/Project/momo智能画布/work/build-cache/ort", force = true }

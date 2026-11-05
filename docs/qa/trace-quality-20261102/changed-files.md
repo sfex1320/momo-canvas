@@ -1,0 +1,26 @@
+本轮实际修改/新增的产品、补丁和脚本清单；含在T2/T3已有修改上局部追加的文件，不把其整份Git diff认领为T4。
+
+- [src-tauri/src/vector_rebuild.rs](../../../src-tauri/src/vector_rebuild.rs)
+- [tools/vector/worker/patches/inkvec-native-alpha-planes.patch](../../../tools/vector/worker/patches/inkvec-native-alpha-planes.patch)
+- [scripts/test-vector-rebuild-core.mjs](../../../scripts/test-vector-rebuild-core.mjs)
+- [scripts/qa/quick-vectorize.mjs](../../../scripts/qa/quick-vectorize.mjs)
+- [scripts/generate-trace-quality-samples.mjs](../../../scripts/generate-trace-quality-samples.mjs)
+- [scripts/prepare-trace-quality-inkvec.mjs](../../../scripts/prepare-trace-quality-inkvec.mjs)
+- [scripts/build-trace-quality-inkvec.ps1](../../../scripts/build-trace-quality-inkvec.ps1)
+- [scripts/install-trace-quality-inkvec.mjs](../../../scripts/install-trace-quality-inkvec.mjs)
+- [scripts/test-inkvec-native-alpha-quality.mjs](../../../scripts/test-inkvec-native-alpha-quality.mjs)
+- [scripts/test-trace-quality-fixtures.mjs](../../../scripts/test-trace-quality-fixtures.mjs)
+- [scripts/qa/trace-quality.mjs](../../../scripts/qa/trace-quality.mjs)
+- [scripts/qa/trace-quality-variants.mjs](../../../scripts/qa/trace-quality-variants.mjs)
+- [scripts/qa/trace-quality-fill-rule.mjs](../../../scripts/qa/trace-quality-fill-rule.mjs)
+- [scripts/qa/trace-quality-micro-defects.mjs](../../../scripts/qa/trace-quality-micro-defects.mjs)
+- [scripts/qa/trace-quality-report.mjs](../../../scripts/qa/trace-quality-report.mjs)
+- [scripts/qa/trace-quality-reuse-unchanged.mjs](../../../scripts/qa/trace-quality-reuse-unchanged.mjs)
+- [scripts/qa/trace-quality-t3-comparison.mjs](../../../scripts/qa/trace-quality-t3-comparison.mjs)
+- [scripts/qa/trace-quality-export-audit.mjs](../../../scripts/qa/trace-quality-export-audit.mjs)
+- [src-tauri/resources/vector/inkvec.exe](../../../src-tauri/resources/vector/inkvec.exe)
+- [src-tauri/resources/vector/runtime.json](../../../src-tauri/resources/vector/runtime.json)
+- [src-tauri/resources/vector/patch-provenance.json](../../../src-tauri/resources/vector/patch-provenance.json)
+- [src-tauri/resources/vector/patches/07-3e49416de846c8c337f52b60c12e3519dfa286f7aee520fef30a368910067b6a.patch](../../../src-tauri/resources/vector/patches/07-3e49416de846c8c337f52b60c12e3519dfa286f7aee520fef30a368910067b6a.patch)
+
+证据：本目录全部产物；测试脚本另按既有约定刷新 docs/qa/vector-alpha-20261102/、work/agent-runs/20261021-vector-rebuild/ 下的测试结果，前端构建刷新 dist/。构建源/target/暂存、初始二进制和阶段检查点均在项目 G 盘 work/ 下；未改其他产品模块、全局设置或原图。资源变动是让实际引擎和SHA校验同步所必需，不是原生发行包安装。

@@ -1,5 +1,5 @@
 // @refresh reset
-import { memo, useEffect, useMemo, useState } from "react";
+import { memo, useEffect, useMemo } from "react";
 import { createPortal } from "react-dom";
 import type { NodeProps } from "@xyflow/react";
 import type { SceneCompositeData } from "../../../core/types";
@@ -7,7 +7,7 @@ import { useBoard } from "../../../core/stores/boardStore";
 import { useSettings } from "../../../core/stores/settingsStore";
 import { normalizeScene, sceneSignature } from "../../../core/sceneComposite/state";
 import { analyzeScene, fuseSceneBackground, syncSceneInputs, stopScene } from "../../../core/sceneComposite/runtime";
-import { toast } from "../../../core/stores/uiStore";
+import { useUi, toast } from "../../../core/stores/uiStore";
 import { runFlow } from "../../../core/runner";
 import { IcImage } from "../../../ui/icons";
 import { Thumb } from "../../../ui/Thumb";
@@ -22,7 +22,8 @@ export const SceneCompositeNode = memo(function SceneCompositeNode({ id, data, s
   const d = useResolvedScene(id, stored);
   const nodes = useBoard(s => s.nodes), edges = useBoard(s => s.edges);
   const defaults = useSettings(s => s.settings.models.defaults);
-  const [open, setOpen] = useState(false);
+  const open=useUi(s=>s.sceneEditorNodeId===id);
+  const setOpen=(value:boolean)=>useUi.setState({sceneEditorNodeId:value?id:null});
   const preview = useScenePreview(d);
   const sourceKey = JSON.stringify([backgroundSourceKey(d), d.autoPlace ? d.layers.map(l => [l.id, l.source.src, !!l.manual, !!l.hidden]) : [], d.modelId ?? defaults.chat, d.calibrationModelId, d.fusionModelId ?? defaults.image]);
   useEffect(() => { syncSceneInputs(id); }, [id, nodes, edges]);

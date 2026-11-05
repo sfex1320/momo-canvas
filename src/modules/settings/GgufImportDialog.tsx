@@ -1,3 +1,5 @@
+import {IcChip,IcCheck} from "../../ui/icons";
+import {PopSelect} from "../../ui/PopSelect";
 import { NumberInput } from "../../ui/NumberInput";
 /**
  * 添加本地 GGUF 模型 — 一键添加 + 测试，不再让用户碰 Modelfile / 终端命令
@@ -334,32 +336,13 @@ export function GgufImportDialog() {
                   />
                 </Field>
                 <Field label="GPU 卸载层数">
-                  <select
-                    className="input sm nodrag"
-                    value={String(gpuLayers)}
-                    onChange={(e) =>
-                      setGpuLayers(e.target.value === "auto" ? "auto" : Number(e.target.value))
-                    }
-                  >
-                    <option value="auto">自动（推荐）</option>
-                    <option value="0">0（纯 CPU）</option>
-                    <option value="10">10</option>
-                    <option value="20">20</option>
-                    <option value="40">40</option>
-                    <option value="99">99（尽可能全部）</option>
-                  </select>
+                  <PopSelect size="sm" triggerIcon value={String(gpuLayers)} onChange={value =>
+                      setGpuLayers(value === "auto" ? "auto" : Number(value))
+                    } aria-label={"GPU 卸载层数"} options={[{value: "auto", label: "自动（推荐）", icon: <IcSparkles/>}, {value: "0", label: "0（纯 CPU）", icon: <IcChip/>}, {value: "10", label: "10", icon: <IcChip/>}, {value: "20", label: "20", icon: <IcChip/>}, {value: "40", label: "40", icon: <IcChip/>}, {value: "99", label: "99（尽可能全部）", icon: <IcChip/>}]}/>
                 </Field>
               </Row>
               <Field label="thinking（推理思考链）">
-                <select
-                  className="input sm nodrag"
-                  value={reasoningMode}
-                  onChange={(e) => setReasoningMode(e.target.value as "auto" | "on" | "off")}
-                >
-                  <option value="auto">自动（跟随模型默认）</option>
-                  <option value="on">开启</option>
-                  <option value="off">关闭</option>
-                </select>
+                <PopSelect size="sm" triggerIcon value={reasoningMode} onChange={value => setReasoningMode(value as "auto" | "on" | "off")} aria-label={"推理思考链"} options={[{value: "auto", label: "自动（跟随模型默认）", icon: <IcSparkles/>}, {value: "on", label: "开启", icon: <IcCheck/>}, {value: "off", label: "关闭", icon: <IcClose/>}]}/>
               </Field>
               <Field label="手工指定视觉投影 mmproj（可选）">
                 <input

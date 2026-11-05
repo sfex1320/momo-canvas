@@ -1,0 +1,8 @@
+MOMO 鼠标样式 · 2026-11-02 原创轮廓说明
+
+ink / fine / paper / volume 当前全部运行时轮廓、指示标记与材质均在本项目中原创绘制，未新增第三方路径。
+本次重新绘制 fine 的张手与握住，以及 paper / volume 的点击、张手、握住、放大、缩小，替代历史 Lucide / Tabler / Phosphor 路径。
+
+历史第三方目录 cursorCatalog.ts、固定来源和导入脚本保留备查，目前不参与运行时指针生成。
+原 lucide-cursors.txt（ISC）、tabler-cursors.txt（MIT）、phosphor-cursors.txt（MIT）继续随 public 目录发行，不删除既有署名或许可条款。
+本说明仅记录素材来源，不变更项目整体许可。

@@ -1,6 +1,6 @@
 /**
  * 画布右上角系统资源仪表盘：CPU / 内存 / GPU / 显存。
- * 默认收起为一个低透明度小圆钮（不轮询、零开销）；点击展开环形仪表，2s 轮询，
+ * 默认收起为一个低透明度小圆钮；展开后每秒读取后台固定采样的快照，
  * 点击画布其他位置自动收回。沉浸模式（zen）由父级控制不渲染；浏览器预览不挂载。
  */
 import { useEffect, useRef, useState } from "react";
@@ -44,7 +44,7 @@ export function SysMonitor({ shift }: { shift: number }) {
   const [stats, setStats] = useState<SystemStats | null>(null);
   const ref = useRef<HTMLDivElement>(null);
 
-  // 只在展开时轮询，收起零开销
+  // 只在展开时读取快照；后台固定采样不受展开/收起影响。
   useEffect(() => {
     if (!isTauri || !open) return;
     let dead = false;
@@ -53,7 +53,7 @@ export function SysMonitor({ shift }: { shift: number }) {
       if (!dead && s) setStats(s);
     };
     void tick();
-    const timer = setInterval(() => void tick(), 2000);
+    const timer = setInterval(() => void tick(), 1000);
     return () => {
       dead = true;
       clearInterval(timer);
@@ -76,12 +76,13 @@ export function SysMonitor({ shift }: { shift: number }) {
   const gpuPct = stats?.gpuUtil ?? null;
   const vramPct = stats && stats.vramUsed != null && stats.vramTotal ? (stats.vramUsed / stats.vramTotal) * 100 : null;
 
-  const cpuTitle = stats ? `CPU 占用 ${stats.cpu.toFixed(1)}%` : "系统信息读取中…";
-  const memTitle = stats ? `内存 ${gb(stats.memUsed)} / ${gb(stats.memTotal)} GB` : "系统信息读取中…";
+  const cpuTitle = stats?.cpu != null ? `CPU 利用率 ${stats.cpu.toFixed(1)}% · ${stats.cpuSource ?? ""}` : "系统信息读取中…";
+  const memTitle = stats ? `内存使用中 ${gb(stats.memUsed)} / ${gb(stats.memTotal)} GB · ${stats.memSource ?? ""}` : "系统信息读取中…";
+  const allGpus = stats?.gpus?.map(g => `${g.name} · 利用率 ${g.util == null ? "不可用" : `${g.util.toFixed(1)}%`} · 专用显存 ${g.vramUsed == null ? "不可用" : gb(g.vramUsed)} / ${g.vramTotal == null ? "不可用" : gb(g.vramTotal)} GB · ${g.source}`).join("\n");
   const gpuTitle = !stats
     ? "系统信息读取中…"
     : stats.gpuName == null
-      ? "未检测到 NVIDIA 显卡"
+      ? "未检测到可用显卡"
       : gpuPct == null
         ? `${stats.gpuName} · 核心占用不可用`
         : `${stats.gpuName} · 核心占用 ${gpuPct.toFixed(0)}%`;
@@ -90,8 +91,8 @@ export function SysMonitor({ shift }: { shift: number }) {
     : stats.vramUsed == null || !stats.vramTotal
       ? stats.gpuName
         ? `${stats.gpuName} · 显存信息不可用`
-        : "未检测到 NVIDIA 显卡"
-      : `${stats.gpuName ?? "NVIDIA GPU"} · 显存 ${gb(stats.vramUsed)} / ${gb(stats.vramTotal)} GB`;
+        : "未检测到可用显卡"
+      : `${stats.gpuName ?? "GPU"} · 专用显存 ${gb(stats.vramUsed)} / ${gb(stats.vramTotal)} GB`;
 
   return (
     <div className="sysmon-wrap" style={{ right: 16 + shift }} ref={ref}>
@@ -99,8 +100,8 @@ export function SysMonitor({ shift }: { shift: number }) {
         <div className="sysmon glass">
           <Gauge pct={stats ? stats.cpu : null} label="CPU" title={cpuTitle} />
           <Gauge pct={memPct} label="内存" title={memTitle} />
-          <Gauge pct={gpuPct} label="GPU" title={gpuTitle} />
-          <Gauge pct={vramPct} label="显存" title={vramTitle} />
+          <Gauge pct={gpuPct} label="GPU" title={`${gpuTitle}\n主卡：专用显存最大\n${allGpus ?? ""}`} />
+          <Gauge pct={vramPct} label="显存" title={`${vramTitle}\n${allGpus ?? ""}`} />
         </div>
       ) : null}
       <button

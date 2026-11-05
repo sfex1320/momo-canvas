@@ -1,3 +1,4 @@
+import {beginTask,endTask,updateTask,taskSignal,type RunTaskDetails} from '../runControl';
 /**
  * 统一任务中心（导演台 3.0 · 方案 §9.4）
  *
@@ -17,7 +18,7 @@ type JobCenterState = {
   panelOpen: boolean;
   setPanelOpen: (v: boolean) => void;
   /** 建任务后立刻返回句柄；句柄方法内部自动更新与完结 */
-  begin: (init: Omit<JobRecord, "id" | "createdAt" | "status"> & { status?: JobRecord["status"] }) => JobHandle;
+  begin: (init: Omit<JobRecord, "id" | "createdAt" | "status"> & RunTaskDetails & { status?: JobRecord["status"] }) => JobHandle;
   patch: (id: string, patch: Partial<JobRecord>) => void;
   /** 把超过 24h 的终态记录清出列表（打开面板时收尾） */
   sweep: () => void;
@@ -96,3 +97,17 @@ export const JOB_STATUS_LABEL: Record<JobRecord["status"], string> = {
 export function activeJobs(jobs: JobRecord[]): JobRecord[] {
   return jobs.filter((j) => ["planned", "prechecking", "queued", "running", "reviewing"].includes(j.status));
 }
+
+// 导演台已有模块任务中心继续持有命令；这里只桥接到画布运行导航。
+useJobCenter.subscribe(state=>{
+ for(const job of state.jobs){
+   const id='director-job:'+(job.projectId??'')+':'+job.id,active=['planned','prechecking','queued','running'].includes(job.status);
+   if(!active){if(taskSignal(id))endTask(id,taskSignal(id),{error:['failed','blocked','stale'].includes(job.status)?job.error||'任务未完成':undefined,cancelled:job.status==='cancelled'});continue;}
+   if(!taskSignal(id)){
+     const target=job as JobRecord&RunTaskDetails;
+     const signal=beginTask(id,job.label,{nodeId:target.nodeId,boardId:target.boardId,projectId:job.projectId,segmentId:job.segmentId,editor:target.editor??(job.projectId?'director':undefined),reopen:target.reopen,cancellable:job.cancellable!==false&&!!job.cancelRun});
+     signal.addEventListener('abort',()=>{void job.cancelRun?.();},{once:true});
+   }
+   updateTask(id,{progress:job.stage,percent:job.pct});
+ }
+});

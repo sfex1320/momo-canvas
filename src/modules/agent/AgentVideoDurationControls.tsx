@@ -1,3 +1,5 @@
+import {IcVideo} from "../../ui/icons";
+import {PopSelect} from "../../ui/PopSelect";
 import {useEffect,useState} from 'react';
 import type {AgentRuntimeRun,AgentRuntimeTask,AgentVideoDurationUpdateRecord,AgentVideoDurationValue} from '../../core/types';
 import {useBoard} from '../../core/stores/boardStore';
@@ -23,7 +25,7 @@ export function AgentVideoDurationControls({run,task,busy,act}:{run:AgentRuntime
  return <div className="agent-input-controls"><button className="btn sm" onClick={()=>{clear();setOpen(!open)}}>视频时长</button>{open?<div>
  <small>调整本项及普通下游的待更新状态，保留旧视频和尝试。本次不生成。</small>
  {capabilityError?<small className="ar-error">{capabilityError}</small>:<>
- <select className="input sm" aria-label="视频时长秒数" disabled={disabled||pending} value={seconds} onChange={e=>{clear();setSeconds(e.target.value)}}>{allowed.map(v=><option key={v} value={v}>{v}秒</option>)}</select>
+ <PopSelect size="sm" triggerIcon aria-label="视频时长秒数" disabled={disabled||pending} value={seconds} onChange={value =>{clear();setSeconds(value)}} options={[...(allowed.map(v=>({value: v, label: (v) + "秒", icon: <IcVideo/>})) ?? [])]}/>
  <input className="input sm" aria-label="时长更新原因" value={reason} maxLength={1200} placeholder="更新原因" disabled={disabled||pending} onChange={e=>{clear();setReason(e.target.value)}}/>
  <button className="btn sm" disabled={disabled||pending||!reason.trim()} onClick={()=>act(()=>read())}>预览时长影响</button>{latest?<button className="btn sm" disabled={disabled||pending} onClick={()=>act(()=>read(true))}>预览恢复上一时长</button>:null}
  </>}

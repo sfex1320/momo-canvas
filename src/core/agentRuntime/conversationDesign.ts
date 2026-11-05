@@ -53,7 +53,7 @@ async function readDesignContext(ctx: CallerCtx) {
 }
 
 export const agentConversationDesignContextTool: CapabilityDef = {
-  id: "canvas.read_design_context", title: "读取当前设计素材与字体", risk: "read",
+  id: "canvas.read_design_context", meta: { category: "read", costClass: "free-local", output: "text", landsOnCanvas: false }, title: "读取当前设计素材与字体", risk: "read",
   description: "四比例品牌排版前读取当前画布真实图库素材及已安装字体，只读。随后用workflow create.design提交这些ID和原文合同，不让用户选择技术参数。",
   inputSchema: { type: "object", properties: {} },
   validate(value) { check(value && typeof value === "object" && !Array.isArray(value) && !Reflect.ownKeys(value).length, "设计来源读取不接受路径、授权或预算参数"); return {}; },

@@ -225,6 +225,14 @@ export function agentTextContract(goal: string, instruction: string): AgentTextC
   };
   const bible = explicitBible(goal), byInstruction = explicitBible(instruction);
   if (bible || byInstruction) return { kind: bible && byInstruction && bible !== byInstruction ? "text" : bible ?? byInstruction!, instruction };
+  // 明确要求纯正文时不套结构化标题和字段；说明、报告及Bible仍优先。
+  const plainBody = (text: string) => /(?:只|仅)\s*(?:输出|写|交付|返回)[^，,。；;\n]{0,40}正文|(?:不要|不需要|禁止|无须|无需|去掉|去除|删除)[^，,。；;\n]{0,40}(?:标题|标签)|无标题/.test(text);
+  if (plainBody(goal) || plainBody(instruction)) return { kind: "text", instruction };
+  // 只识别明确写出提示词的交付动作；结构化作品及否定说明不作为提示词交付。
+  const promptDeliverable = (text: string) => /(?<!不要|不需要|禁止|无需|不得|不|别)(?:转化为|改写为|整理成|编写|输出|返回|生成|给出|写)(?:(?!剧本|分镜|角色|场景|不要|禁止|不得|并|[，,。；;\n]).){0,60}提示词(?!说明)/i.test(text)
+    || /(?<!do not |don't |never )\b(?:write|create|generate|output|return|provide)\s+(?:(?!script|storyboard|character|[,.!?;\n])\b[\w-]+\s+){0,8}prompt\b/i.test(text);
+  const structuredDeliverable = (text: string) => /(?<!不要|不需要|禁止|无需|不得|不|别)(?:写|输出|生成|编写|制作|给出|整理)\s*(?:一份|一段|一张|一个|完整)?\s*(?:分镜表|分镜脚本|分镜|剧本|角色定义|场景定义|人物设定|场景设定)/.test(text);
+  if (!structuredDeliverable(goal) && !structuredDeliverable(instruction) && (promptDeliverable(goal) || promptDeliverable(instruction))) return { kind: "text", instruction };
   const kinds: Array<[AgentTextContract["kind"], RegExp]> = [["storyboard", /分镜|storyboard/i], ["character", /角色|人物定义|character/i], ["scene", /场景|scene|location/i], ["script", /剧本|script/i]];
   const detect = (text: string) => kinds.filter(([, pattern]) => pattern.test(text));
   const own = detect(goal), head = detect(instruction.split(/[。；\n]/)[0]);
@@ -241,14 +249,19 @@ export function assertAgentContentTaskScope(source: string | Partial<Pick<AgentR
   const narrow = (kinds: string[]) => { allowed = new Set(allowed ? [...allowed].filter(kind => kinds.includes(kind)) : kinds); };
   for (const requirement of requirements) {
     const text = requirement.replace(/```[\s\S]*?(?:```|$)|~~~[\s\S]*?(?:~~~|$)|`[^`\n]*`|“[^”]*”|‘[^’]*’|「[^」]*」|『[^』]*』|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, s => " ".repeat(s.length));
-    for (const clause of text.split(/[。；;，,\n]/)) {
+    const media = /(?<!不|别|勿|禁止|不要)(?:生成|绘制|创作|制作|输出|交付|提供|画)[^。；;，,\n]{0,40}(?:图片|插画|图像|海报|视频|画面)/.test(text);
+    for (const part of text.matchAll(/[^。；;，,\n]+/g)) {
+      const clause = part[0], sentenceStart = Math.max(...["。", "；", ";", "\n"].map(mark => text.lastIndexOf(mark, part.index! - 1))) + 1;
       // 仅句首/明确本轮指令可限定整个run；说明、报告等局部交付格式不提升为全局范围。
       const direct = (at: number) => /^(?:(?:请你|请)\s*)?(?:(?:本轮|本次|当前(?:阶段)?)\s*[:：]?\s*)?$/.test(clause.slice(0, at).trim());
       for (const match of clause.matchAll(/(?:只|仅)允许\s*((?:prompt|llmText|note)(?:\s*(?:和|与|及|、)\s*(?:prompt|llmText|note))*)\s*(?:节点|任务)?(?=$|[，,])/gi)) {
         if (direct(match.index!)) narrow(match[1].match(/prompt|llmText|note/gi)!.map(kind => kind.toLowerCase() === "llmtext" ? "llmText" : kind.toLowerCase()));
       }
       for (const match of clause.matchAll(/(?:只|仅)(?:交付|输出|提供|生成|编写|写)\s*(?:剧本|分镜|角色定义|场景定义|风格定义|道具定义)?(?:文字|文本|正文)(?:阶段|成果|稿|内容|任务|创作)?(?=$|[，,：:\s])|(?:本轮|本次|当前阶段)\s*(?:只|仅)(?:做|为|交付|输出|写)?(?:文字|文本)(?:阶段|成果|内容|任务|创作)?(?=$|[，,：:\s])/g)) {
-        if (direct(match.index!)) narrow(["prompt", "note", "llmText"]);
+        const prefix = clause.slice(0, match.index!).trim();
+        const scoped = /^(?:(?:请你|请)\s*)?(?:本轮|本次|当前(?:阶段)?)\s*[:：]?\s*$/.test(prefix) || /^(?:本轮|本次|当前阶段)/.test(match[0]);
+        const sentenceHead = /^(?:(?:请你|请)\s*)?$/.test(text.slice(sentenceStart, part.index! + match.index!).trim());
+        if (direct(match.index!) && (scoped || (sentenceHead && !media))) narrow(["prompt", "note", "llmText"]);
       }
     }
   }

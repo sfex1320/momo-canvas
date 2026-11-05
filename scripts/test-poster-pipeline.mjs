@@ -7,7 +7,7 @@ const board={activeId:'a',nodes:[{id:'source',type:'image',position:{x:0,y:0},da
 const q={board,assets:[],seq:0,hook:undefined,failAt:undefined};globalThis.__posterQA=q;
 const mocks={
  nodeEdit:`export const nodeMainImage=n=>n?.data.src;`,
- boardStore:`export const useBoard={getState:()=>globalThis.__posterQA.board};`,
+ boardStore:`export const useBoard={getState:()=>globalThis.__posterQA.board,subscribe:()=>()=>{}};`,
  assetStore:`export const useAssets={getState:()=>({collect:async input=>{const q=globalThis.__posterQA;const item={id:String(++q.seq),path:input.src,...input};q.assets.push(item);return item;},patchItem:(id,p)=>Object.assign(globalThis.__posterQA.assets.find(a=>a.id===id),p)})};`,
  settingsStore:`export const useSettings={getState:()=>({settings:{comfy:{host:'host'}}})};export const splitModelKey=k=>{const [pid,model]=(k??'').split('::');return {pid,model};};export const providersOfRole=()=>globalThis.__posterQA.imageModels.map(c=>({id:c.id,models:{image:{models:[c.model]}}}));export const resolveModelCard=(role,key)=>globalThis.__posterQA.imageModels.find(c=>c.id===splitModelKey(key).pid)??globalThis.__posterQA.imageModels[0];`,
  imageGeneration:`export async function generateImage(card,req){const q=globalThis.__posterQA;q.modelRequests??=[];q.modelRequests.push({card,req});await q.generateHook?.();return ['model-candidate-'+q.modelRequests.length];}`,

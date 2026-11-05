@@ -1,3 +1,4 @@
+import {useRunTasks,configureRunTaskNotifications,isRunTaskError,markRunViewed,type RunTask,type RunCompletion} from "../runControl";
 import { compactError } from "../errorText";
 import { create } from "zustand";
 import { uid } from "../utils";
@@ -5,7 +6,7 @@ import { humanizeError } from "../errorHelp";
 import { notifyError } from "../sound";
 import type { EditChannel, GalleryItem } from "../types";
 
-export type Toast = { id: string; msg: string; type: "info" | "ok" | "err" };
+export type Toast = { id: string; msg: string; type: "info" | "ok" | "err"; action?: {label:string; run:()=>void}; runId?:string };
 
 /** n 等分的内部切割线位置（归一化，不含 0/1）——宫格切分「重置均分」与默认值共用 */
 export const evenSplit = (n: number) => Array.from({ length: Math.max(0, n - 1) }, (_, i) => (i + 1) / n);
@@ -16,11 +17,15 @@ export type ErrLogItem = { id: string; time: number; source: string; message: st
 /** 节点图片直接编辑会话（悬浮工具条「编辑」进入）：crop=裁剪；inpaint=局部重绘；mark=标记并合成；gridsplit=宫格切分 */
 export type MediaEditState = {
   nodeId: string;
-  mode: "crop" | "inpaint" | "mark" | "gridsplit";
+  mode: "crop" | "inpaint" | "mark" | "gridsplit" | "outpaint";
   /** inpaint：当前蒙版 dataURL（与原图同尺寸 PNG，白=重绘区），笔触松手时写回 */
   mask?: string;
   /** inpaint：涂抹工具（画笔/框选/橡皮） */
-  tool: "brush" | "rect" | "eraser";
+  tool: "brush" | "rect" | "ellipse" | "eraser";
+  /** 本次运行内记忆，不写节点或全局设置。 */
+  modelId?: string;
+  preserveInpaint: boolean;
+  preserveOutpaint: boolean;
   /** inpaint：笔刷直径（原图像素） */
   brush: number;
   /** mark：彩色标记工具与当前合成层 */
@@ -49,6 +54,16 @@ export type MediaEditState = {
   clearTick: number;
 };
 
+// 关闭会话后仍保留编辑习惯；应用重启恢复默认。
+const runningMediaEdits=new Map<string,MediaEditState>();
+let mediaEditMemory: Partial<MediaEditState> = {};
+function rememberMediaEdit(me: MediaEditState) {
+  if(Object.values(useRunTasks.getState().tasks).some(t=>t.nodeId===me.nodeId))runningMediaEdits.set(me.nodeId,me);
+  const { tool, brush, modelId, preserveInpaint, preserveOutpaint, channel, markTool, markColor, markOpacity, mode, gridRows, gridCols } = me;
+  // 不持有大尺寸蒙版或标记 dataURL。
+  mediaEditMemory = { tool, brush, modelId, preserveInpaint, preserveOutpaint, channel, markTool, markColor, markOpacity, mode, gridRows, gridCols };
+}
+
 export type AddMenuState = {
   /** 画布 flow 坐标（落点） */
   flowX: number;
@@ -62,6 +77,14 @@ export type AddMenuState = {
 } | null;
 
 type UiState = {
+  precisionNavigation:{nodeId:string;itemId:string;src:string;mode:'refine'|'extract'}|null;
+  nodeEditNavigation:{nodeId:string;view:string}|null;
+  runNavigation: (RunTask & {nodeId:string;boardId:string;nonce:number}) | null;
+  navigateRun: (task:RunTask) => void;
+  runWindowRequest: number;
+  sceneEditorNodeId: string | null;
+  layerEditorMode: "quick" | "poster" | null;
+  quickElementStep: 1 | 2 | 3 | 5 | null;
   zen: boolean;
   /** Agent 模式：全屏对话式创作，覆盖画布 */
   agentOpen: boolean;
@@ -163,21 +186,34 @@ type UiState = {
   toggleTool: () => void;
   setGroupDraw: (v: boolean) => void;
   /** 进入节点图片直接编辑（同一时刻仅一个会话；重复进入同节点同模式 = 无操作） */
-  openMediaEdit: (nodeId: string, mode: "crop" | "inpaint" | "mark" | "gridsplit") => void;
+  openMediaEdit: (nodeId: string, mode: "crop" | "inpaint" | "mark" | "gridsplit" | "outpaint") => void;
   patchMediaEdit: (p: Partial<MediaEditState>) => void;
   closeMediaEdit: () => void;
   setLayerEditorNodeId: (id: string | null) => void;
   setPlanarSheetNodeId: (id: string | null) => void;
   setVectorRebuildNodeId: (id: string | null) => void;
   addGallery: (item: Omit<GalleryItem, "id" | "time">) => void;
-  toast: (msg: string, type?: Toast["type"]) => void;
+  toast: (msg: string, type?: Toast["type"], action?:Toast["action"]) => void;
   /** 记录一次报错：进报错中心 + 弹可点击的错误弹窗 */
-  pushError: (source: string, message: string) => void;
+  pushError: (source: string, message: string, options?:{silent:boolean}) => void;
   setErrlogOpen: (v: boolean) => void;
   clearErrlog: () => void;
 };
 
 export const useUi = create<UiState>((set) => ({
+  precisionNavigation:null,nodeEditNavigation:null, runNavigation:null, sceneEditorNodeId:null, layerEditorMode:null,quickElementStep:null,runWindowRequest:0,
+  navigateRun:task=>{
+    if('id' in task)markRunViewed((task as RunCompletion).id);
+    if(task.nodeId&&task.boardId)set({runNavigation:{...task,nodeId:task.nodeId,boardId:task.boardId,nonce:Date.now()},genPanelSuppressed:false});
+    else if(task.scope==='global'){
+      if(task.reopen)task.reopen();
+      else if(task.editView==='assistant')set({agentOpen:true});
+      else if(task.editView==='skills')set({skillMgrOpen:true});
+      else if(task.editView==='errors')set({errlogOpen:true,errlogUnread:0});
+      else if(task.editView)set({settingsOpen:true,settingsTab:task.editView});
+      else void import('../studio/jobCenter').then(({useJobCenter})=>useJobCenter.getState().setPanelOpen(true));
+    }
+  },
   zen: false,
   agentOpen: false,
   galleryOpen: false,
@@ -267,49 +303,67 @@ export const useUi = create<UiState>((set) => ({
   setGroupDraw: (v) => set({ groupDraw: v }),
 
   openMediaEdit: (nodeId, mode) =>
-    set((s) => ({
-      // 保留上一次会话的笔刷/通道/工具习惯；宫格切分恢复上次的行列习惯，切割线重置均分
-      mediaEdit: {
-        nodeId,
-        mode,
-        tool: s.mediaEdit?.tool === "rect" || s.mediaEdit?.tool === "eraser" ? s.mediaEdit.tool : "brush",
-        brush: s.mediaEdit?.brush ?? 64,
-        markTool: s.mediaEdit?.markTool ?? "brush",
-        markColor: s.mediaEdit?.markColor ?? "#ff3158",
-        markOpacity: s.mediaEdit?.markOpacity ?? 0.92,
-        prompt: "",
-        channel: s.mediaEdit?.channel ?? "auto",
-        aspect: "free",
-        gridRows: s.mediaEdit?.mode === "gridsplit" ? s.mediaEdit.gridRows : 3,
-        gridCols: s.mediaEdit?.mode === "gridsplit" ? s.mediaEdit.gridCols : 3,
-        gridXs: evenSplit(s.mediaEdit?.mode === "gridsplit" ? s.mediaEdit.gridCols : 3),
-        gridYs: evenSplit(s.mediaEdit?.mode === "gridsplit" ? s.mediaEdit.gridRows : 3),
-        gridPicked: [],
-        undoTick: 0,
-        clearTick: 0,
-      },
-    })),
-  patchMediaEdit: (p) => set((s) => (s.mediaEdit ? { mediaEdit: { ...s.mediaEdit, ...p } } : s)),
-  closeMediaEdit: () => set({ mediaEdit: null }),
-  setLayerEditorNodeId: (id) => set({ layerEditorNodeId: id, mediaEdit: null }),
-  setPlanarSheetNodeId: (id) => set({ planarSheetNodeId: id, mediaEdit: null }),
+    set((s) => {
+      const running=Object.values(useRunTasks.getState().tasks).some(t=>t.nodeId===nodeId),saved=runningMediaEdits.get(nodeId);
+      if(running&&saved?.mode===mode)return {mediaEdit:saved};
+      const previous = s.mediaEdit ?? mediaEditMemory;
+      return {
+        // 保留上一次会话的笔刷/通道/工具习惯；宫格切分恢复上次的行列习惯，切割线重置均分
+        mediaEdit: {
+          nodeId,
+          mode,
+          tool: previous.tool === "rect" || previous.tool === "ellipse" || previous.tool === "eraser" ? previous.tool : "brush",
+          brush: previous.brush ?? 64,
+          modelId: previous.modelId,
+          preserveInpaint: previous.preserveInpaint ?? true,
+          preserveOutpaint: previous.preserveOutpaint ?? true,
+          markTool: previous.markTool ?? "brush",
+          markColor: previous.markColor ?? "#ff3158",
+          markOpacity: previous.markOpacity ?? 0.92,
+          prompt: "",
+          channel: previous.channel ?? "auto",
+          aspect: "free",
+          gridRows: previous.mode === "gridsplit" ? (previous.gridRows ?? 3) : 3,
+          gridCols: previous.mode === "gridsplit" ? (previous.gridCols ?? 3) : 3,
+          gridXs: evenSplit(previous.mode === "gridsplit" ? (previous.gridCols ?? 3) : 3),
+          gridYs: evenSplit(previous.mode === "gridsplit" ? (previous.gridRows ?? 3) : 3),
+          gridPicked: [],
+          undoTick: 0,
+          clearTick: 0,
+        },
+      };
+    }),
+  patchMediaEdit: (p) => set((s) => {
+    if (!s.mediaEdit) return s;
+    const mediaEdit = { ...s.mediaEdit, ...p };
+    rememberMediaEdit(mediaEdit);
+    return { mediaEdit };
+  }),
+  closeMediaEdit: () => set((s) => {
+    if (s.mediaEdit) rememberMediaEdit(s.mediaEdit);
+    return { mediaEdit: null };
+  }),
+  setLayerEditorNodeId: (id) => set(s=>{if(s.mediaEdit)rememberMediaEdit(s.mediaEdit);return { layerEditorNodeId: id, mediaEdit: null };}),
+  setPlanarSheetNodeId: (id) => set(s=>{if(s.mediaEdit)rememberMediaEdit(s.mediaEdit);return id ? { planarSheetNodeId: null, layerEditorNodeId: id, layerEditorMode: "quick" as const, quickElementStep: 1 as const, mediaEdit: null } : { planarSheetNodeId: null };}),
   // 进入矢量重建同样结束图上编辑会话：面板只读节点已确认的主图，不混用未确认的编辑预览
-  setVectorRebuildNodeId: (id) => set({ vectorRebuildNodeId: id, mediaEdit: null }),
+  setVectorRebuildNodeId: (id) => set(s=>{if(s.mediaEdit)rememberMediaEdit(s.mediaEdit);return { vectorRebuildNodeId: id, mediaEdit: null };}),
 
   addGallery: (item) =>
     set((s) => ({ gallery: [{ ...item, id: uid(), time: Date.now() }, ...s.gallery].slice(0, 200) })),
 
-  toast: (msg, type = "info") => {
+  toast: (msg, type = "info", action) => {
     msg = compactError(msg);
+    if(type==='err'&&!action&&isRunTaskError(msg))return;
     const id = uid(6);
-    set((s) => ({ toasts: [...s.toasts, { id, msg, type }] }));
+    const runs=[...new Set(Object.values(useRunTasks.getState().tasks).map(t=>t.runId))];
+    set((s) => ({ toasts: [...s.toasts, { id, msg, type, action,runId:!action&&runs.length===1?runs[0]:undefined }] }));
     setTimeout(() => {
       set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }));
-    }, type === "err" ? 6000 : 3000);
+    }, action ? 6000 : type === "err" ? 6000 : 3000);
     if (type === "err") console.warn("[toast]", msg);
   },
 
-  pushError: (source, message) => {
+  pushError: (source, message, options) => {
     message = compactError(message);
     // 常见英文/网络报错先翻译成中文；原文保留在报错中心供排查
     const tip = humanizeError(message);
@@ -318,7 +372,7 @@ export const useUi = create<UiState>((set) => ({
       errlog: [{ id: uid(6), time: Date.now(), source, message: full }, ...s.errlog].slice(0, 100),
       errlogUnread: s.errlogOpen ? s.errlogUnread : s.errlogUnread + 1,
     }));
-    useUi.getState().toast(`${source}：${tip ?? message}`, "err");
+    if(!options?.silent&&!isRunTaskError(message))useUi.getState().toast(`${source}：${tip ?? message}`, "err");
     notifyError(source);
   },
 
@@ -329,4 +383,36 @@ export const useUi = create<UiState>((set) => ({
 export const toast = (msg: string, type?: Toast["type"]) => useUi.getState().toast(msg, type);
 
 /** 运行类报错统一入口：写入报错中心（点错误弹窗可查看历史） */
-export const pushError = (source: string, message: string) => useUi.getState().pushError(source, message);
+export const pushError = (source: string, message: string, options?: {silent: boolean}) => useUi.getState().pushError(source, message, options);
+
+useRunTasks.subscribe(s=>{for(const id of runningMediaEdits.keys())if(!Object.values(s.tasks).some(t=>t.nodeId===id))runningMediaEdits.delete(id);});
+
+configureRunTaskNotifications({
+  isViewing:task=>{
+    const ui=useUi.getState();
+    if(typeof document==='undefined')return false;
+    if(task.kind==='精细蒙版')return !!task.nodeId&&!!document.querySelector(`[data-precision-node="${CSS.escape(task.nodeId)}"]`);
+    if(task.scope==='global')return task.editView==='assistant'?ui.agentOpen:task.editView==='skills'?ui.skillMgrOpen:task.editView==='errors'?ui.errlogOpen:!!task.editView&&ui.settingsOpen&&ui.settingsTab===task.editView;
+    if(task.editor==='vector')return ui.vectorRebuildNodeId===task.nodeId;
+    if(task.editor==='quick'||task.editor==='planar'){const step=task.kind==='立体转平面矢量'?1:/识别|命名|检测/.test(task.kind)?2:3;return ui.layerEditorNodeId===task.nodeId&&!!document.querySelector(`.qe-dialog[data-parts-step="${step}"]`);}
+    if(task.editor==='poster')return ui.layerEditorNodeId===task.nodeId&&!!document.querySelector('.poster-dialog:not(.qe-dialog)');
+    if(task.editor==='scene')return ui.sceneEditorNodeId===task.nodeId;
+    if(task.editor==='director')return ui.directorOpen&&ui.directorProjectId===task.projectId;
+    if(task.editor==='media')return !!ui.mediaEdit&&ui.mediaEdit.nodeId===task.nodeId&&ui.mediaEdit.mode===task.mediaMode;
+    if(task.editor==='edit')return !!task.nodeId&&!!document.querySelector(`[data-run-editor-node="${CSS.escape(task.nodeId)}"][data-run-editor-view="${CSS.escape(task.editView??'menu')}"]`);
+    return false;
+  },
+  onComplete:rows=>{
+    const failed=rows.filter(r=>r.status==='failed'),ui=useUi.getState();
+    for(const row of failed){
+      const message=compactError(row.error??'任务未完成');
+      if(!ui.errlog.some(e=>e.time>=row.startedAt&&e.message.includes(message)))ui.pushError(runTaskTitle(row),message,{silent:true});
+    }
+    // 兼容旧入口先报错再 finally 的时序：升级为带查看的同一条通知，不重复两次红色提示。
+    useUi.setState(s=>({toasts:s.toasts.filter(t=>!(t.type==='ok'&&rows.some(r=>r.id===t.runId))&&(t.type!=='err'||!failed.some(r=>r.id===t.runId||t.msg.includes(compactError(r.error??'')))))}));
+    const msg=rows.length===1?`${runTaskTitle(rows[0])}${failed.length?`失败：${compactError(rows[0].error??'任务未完成')}`:'已完成'}`:
+      `${rows.length} 项任务结束 · ${rows.length-failed.length} 项完成${failed.length?` · ${failed.length} 项失败：${compactError(failed[0].error??'请查看报错中心')}`:''}`;
+    ui.toast(msg,failed.length?'err':'ok',{label:'查看',run:()=>{if(rows.length===1)useUi.getState().navigateRun(rows[0]);else useUi.setState(s=>({runWindowRequest:s.runWindowRequest+1}));}});
+  },
+});
+function runTaskTitle(task:RunTask){return task.title||task.kind;}

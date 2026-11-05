@@ -1,3 +1,5 @@
+import {trackRunCommand} from '../runControl';
+import {withdrawAgentUnlandedAppend} from './appendLanding';
 import {createAgentGoalContinuationWindow} from './goalContinuationWindow';
 import {validateAgentAssetNativeAttestation} from './assetHandleRecovery';
 import type {AgentTaskDispositionGrant} from '../types';
@@ -31,7 +33,7 @@ import { assertPlanContext, semanticSignature } from "../canvasTask/plan";
 import { agentFingerprint, agentLocalTextRoutingModels, agentModelRegistry, agentPlanningModelContext, agentModelAdmissionIdentity, agentModelsSignature, exactAgentModel, freezeAgentModel, safeAgentText } from "./models";
 import { AGENT_FIELDS, AGENT_ROLES, DEFAULT_AGENT_LIMITS, affectedAgentTasks, agentPlanJsonSchema, validateAgentPlan, validateAgentPlanResources, validateAgentFollowupQuestions, composeAgentGoalPrompt } from "./plan";
 import { changeAgentRun, changeAgentRuns, getAgentRun, loadAgentRuns, useAgentRuns } from "./store";
-import { agentTaskConfiguration, agentTaskNode, agentTaskOutputFingerprint, agentTaskProjectedOutputFingerprint, agentTaskSignature, applyAgentNodes, collectAgentInputAssetIds, executeAgentTask, inspectAgentTask, publishAgentQuality, reviewAgentOutputs, restoreAgentComfyOutputs } from "./bridge";
+import { agentTaskConfiguration, agentTaskNode, agentTaskOutputFingerprint, agentTaskProjectedOutputFingerprint, agentTaskSignature, applyAgentNodes, validateAgentNodes, collectAgentInputAssetIds, executeAgentTask, inspectAgentTask, publishAgentQuality, reviewAgentOutputs, restoreAgentComfyOutputs } from "./bridge";
 import { buildImageEntries, resolveComfyVariantId, queryComfyJob, extractAndPruneVariant, effectiveParams } from "../services/comfy";
 import { hasCanvasNodeFlight } from "../canvasTask/runnerPolicy";
 import { useRunTasks } from "../runControl";
@@ -44,6 +46,7 @@ import { assertAgentTextRepairSource, createAgentTextCurrentSourceProtection } f
 import { agentReworkPatch, isCompleteAgentH3Prompt } from "./rework";
 import {agentTaskExecutionScope,agentAutomaticBatchScope} from './executionScope';
 import {agentGoalHasPendingReceipt} from './goalResume';
+import {AGENT_GOAL_PENDING_RECEIPT_STOP_REASON} from './goalSupervisor';
 import { normalizeAgentDesignInput } from "./designRequest";
 import { createAgentDesignVariantRework } from "./designVariantRework";
 import { agentContentPolicy, agentEffectiveGoal, agentTextContract, agentTextExplanationContract, agentTextRuleChecks, agentTextRequest, validateAgentContentPlan, agentBibleWrapperReviewResumeCount, agentCallCount, agentReservedCost, agentEnvironmentSoundChecks } from "./content";
@@ -445,6 +448,7 @@ const SYSTEM = `你是 Momo 原生自主创作规划师。只规划真实已有�
 输出 JSON：{"summary":"给用户的决策摘要，不含思维链","assumptions":["普通细节的假设"],"questions":[{"id":"direction","text":"影响核心结果且缺失的问题","options":["方向一","方向二"]}],"tasks":[{"id":"brief","goal":"创作目标","kind":"prompt","data":{"text":"完整用户目标和约束"},"dependsOn":[],"inputs":[],"agent":"planner","skills":[],"priority":50}]}。
 仅在核心文案/素材/剧情方向缺失时问最多三问；用户已经授权自行决定的细节写假设，不反复问。用户已经回答的内容不得再次追问。
 任务 ID 用英文，最多32项。依赖 dependsOn 引用任务 ID；inputs 只引用本次画布上下文明确存在的节点 ID。任务依赖即实际连线，不能漏边。prompt/note无输入，note无输出，不能作为依赖。
+多个任务涉及同一人物、场景、道具或世界设定时，后写任务必须 dependsOn 先确立该设定的任务，或同时依赖一个共同的设定任务，沿用同一姓名、性别、身份与关键设定；只有不共享设定的任务才互相独立并行。
 llmText 必须连接上游目标文本，通常 op=custom，custom 填“将上游目标改写/创作为完整剧本/角色/场景/镜头文本”等具体要求；专业角色可以共享现有对话模型。图像提示词可由上游 llmText 提供，imageGen.prompt 留空时会消费上游文本；接图片就是参考图生成。
 “自检后交付”“复审后完成”通常是 Runtime 流程条件，应由现有质量审核、局部返工和交付流程完成；不要为解释自检或再次编写同一产物额外创建 llmText。用户明确要求独立审核报告或多稿修订作为交付物时，仍须规划对应的独立产物。真实资产复用和画布排版应由后续总控调用现有工具完成，不得以 llmText、prompt 或 note 的静态文字说明冒充实际执行。
 三节点有效例：{"summary":"文字小样","assumptions":[],"questions":[],"tasks":[{"id":"brief","goal":"目标","kind":"prompt","data":{"text":"用户目标"},"dependsOn":[],"inputs":[],"agent":"planner","skills":[]},{"id":"script","goal":"剧本","kind":"llmText","data":{"op":"custom","custom":"将上游目标创作为完整剧本"},"dependsOn":["brief"],"inputs":[],"agent":"script","skills":[]},{"id":"shots","goal":"分镜","kind":"llmText","data":{"op":"custom","custom":"把上游剧本改写成分镜"},"dependsOn":["script"],"inputs":[],"agent":"storyboard","skills":[]}]}。llmText.data不含text；inputs不是任务依赖列表，没有已有素材时始终[]。
@@ -453,6 +457,7 @@ llmText 必须连接上游目标文本，通常 op=custom，custom 填“将上�
 只使用本次字段白名单、角色、可用模型键和已启用技能 ID，不输出 status/result/command/path/apiKey等未授权字段。计划包含要求的交付物与独立依赖，summary标明当前覆盖与尚需后续完成的阶段。`;
 
 export async function proposeAgentGoal(goal: string, mode: AgentRunMode, limits: AgentRunLimits = DEFAULT_AGENT_LIMITS, reviseId?: string, options?: { textRouting?: AgentTextRoutingPolicy; localExecutionScope?: import('../types').AgentLocalExecutionPolicy; localExecutionOriginalGoal?:string; modelAdmissionIntervalMs?: number; conversationId?: string; sourceMessageId?: string; expectedBoardId?: string; signal?: AbortSignal; onCreated?: (runId: string) => void; contextNodeIds?: string[]; beforeInitialMutation?: () => void; designRequest?: import('../types').AgentDesignPrepareInput }): Promise<string> {
+  return trackRunCommand('自主任务规划',{scope:'global',boardId:useBoard.getState().activeId,editView:'assistant'},async()=>{
   options?.signal?.throwIfAborted();
   const designRequest = options?.designRequest === undefined ? undefined : normalizeAgentDesignInput(options.designRequest);
   if (options?.designRequest !== undefined && !designRequest) throw Error("设计合同字段无效，未请求模型");
@@ -596,7 +601,7 @@ export async function proposeAgentGoal(goal: string, mode: AgentRunMode, limits:
           unconfirmedPlanningCalls = undefined;
           assertPlanningCurrent();
         }
-        const request={system:`${SYSTEM}\n\n${planningSkill?.instructions ?? ""}${confirmedInstructions}`,messages:messages.map(m=>({role:m.role,text:m.text})),disableThinking:true,ollamaNumPredict:4096,ollamaHeaderTimeoutMs:planningTimeoutMs,jsonSchema:card.protocol==='ollama'?projectAgentLocalExecutionTaskSchema(run,agentPlanJsonSchema(skillCatalog.map(s=>s.id),Object.keys(context.snapshot.signatures))):undefined};
+        const request={system:`${SYSTEM}\n\n${planningSkill?.instructions ?? ""}${confirmedInstructions}`,messages:messages.map(m=>({role:m.role,text:m.text})),disableThinking:true,ollamaNumPredict:4096,ollamaHeaderTimeoutMs:planningTimeoutMs,jsonSchema:(card.protocol==='ollama'||card.protocol==='codex')?projectAgentLocalExecutionTaskSchema(run,agentPlanJsonSchema(skillCatalog.map(s=>s.id),Object.keys(context.snapshot.signatures))):undefined};
         assertAgentLocalExecutionScopeLive(getAgentRun(id));
         receiptId=uid(16);const receipt:import('../types').AgentPlanningReceipt={schemaVersion:1,id:receiptId,runId:id,boardId:planningBoardId,revision:planningRevision,model:`${card.id}::${card.model}`,protocol:card.protocol,startedAt:Date.now(),status:'intent',request,requestFingerprint:agentFingerprint(request)};
         await changeAgentRun(id,r=>{if(planningScopeKey(r)!==expectedPlanningScope)throw Error('规划提交前原目标或状态变化');controller.signal.throwIfAborted();assertPlanContext(context.snapshot,useBoard.getState().activeId,useBoard.getState().nodes,useBoard.getState().edges);if(signature!==agentModelsSignature())throw Error('规划提交前模型配置变化');return appendAgentPlanningReceipt(r,receipt,agentFingerprint)});
@@ -702,6 +707,8 @@ export async function proposeAgentGoal(goal: string, mode: AgentRunMode, limits:
     });
     throw e;
   } finally { clearTimeout(timer); options?.signal?.removeEventListener("abort", abortConversation); if (controllers.get(id) === controller) controllers.delete(id); }
+
+  });
 }
 
 export async function answerAgentGoal(id: string, answers: Record<string, string>, options?: { expectedBoardId?: string; signal?: AbortSignal; partial?: boolean; beforeMutation?: () => void; onAnswered?: (signature: string) => void }) {
@@ -793,6 +800,15 @@ export async function appendAgentGoalTasks(id: string, expectedRevision: number,
     });
     if (added.length !== drafts.length) throw Error("增量任务ID重复，未落图");
     const tasks = [...run.tasks, ...added], nextRevision = run.revision + 1;
+    const projectionFor = (live: AgentRuntimeRun): AgentRuntimeRun => {
+      const board = useBoard.getState(), existingById = new Map(run.tasks.map(t => [t.id, t]));
+      const contextSignatures = { ...(live.contextSignatures ?? {}) };
+      for (const task of existingById.values()) contextSignatures[task.nodeId] = semanticSignature(agentTaskNode(live, task), board.edges);
+      return { ...live, contextSignatures, tasks: added.map(task => ({ ...task,
+        dependsOn: task.dependsOn.map(dep => existingById.get(dep)?.nodeId ?? dep) })) };
+    };
+    assertAgentLocalExecutionScopeLive({ ...run, tasks });
+    validateAgentNodes(projectionFor({ ...run, tasks }));
     await changeAgentRun(id, current => {
       if (current.revision !== expectedRevision || current.applying || current.status === "canceled") throw Error("增量写意图期间原任务已变化");
       sourceCurrent(current);
@@ -804,12 +820,7 @@ export async function appendAgentGoalTasks(id: string, expectedRevision: number,
       const live = getAgentRun(id), board = useBoard.getState();
       sourceCurrent(live);
       if (board.activeId !== live.boardId) throw Error("增量落图期间画布已切换");
-      const existingById = new Map(live.tasks.slice(0, run.tasks.length).map(t => [t.id, t]));
-      const contextSignatures = { ...(live.contextSignatures ?? {}) };
-      for (const task of existingById.values()) contextSignatures[task.nodeId] = semanticSignature(agentTaskNode(live, task), board.edges);
-      const projection: AgentRuntimeRun = { ...live, contextSignatures, tasks: added.map(task => ({ ...task,
-        dependsOn: task.dependsOn.map(dep => existingById.get(dep)?.nodeId ?? dep) })) };
-      signal?.throwIfAborted(); applyAgentNodes(projection);
+      signal?.throwIfAborted(); applyAgentNodes(projectionFor(live));
       await changeAgentRun(id, current => {
         if (current.revision !== nextRevision || current.status === "canceled") throw Error("增量落图后原任务版本或取消状态已变化");
         return { ...current, applied: true, applying: false, status: "ready", authorization: undefined,
@@ -817,7 +828,11 @@ export async function appendAgentGoalTasks(id: string, expectedRevision: number,
       });
     } catch (error) {
       const current = getAgentRun(id), board = useBoard.getState();
-      if (board.activeId === current.boardId && added.every(t => !board.nodes.some(n => n.id === t.nodeId))) await changeAgentRun(id, r => ({ ...r, applying: false }));
+      if (board.activeId === current.boardId && added.every(t => !board.nodes.some(n => n.id === t.nodeId))) await changeAgentRun(id, r => {
+        if(r.revision!==nextRevision||agentFingerprint(r.tasks.slice(run.tasks.length))!==agentFingerprint(added))return r;
+        const b=useBoard.getState(),assets=useAssets.getState();if(!b.loaded||!assets.loaded)return r;
+        return withdrawAgentUnlandedAppend(r,{boardId:b.activeId,nodes:b.nodes,edges:b.edges,assets:[...assets.items,...(assets.trash??[])],runs:useAgentRuns.getState().runs},added.map(t=>t.id));
+      });
       throw error;
     }
   } finally { locks.delete(id); }
@@ -915,7 +930,7 @@ export function startAgentFilmPost(id: string, options?: import("../types").Agen
     const plan = await film.prepareAgentFilmPostPlan(ports, options ?? old!.options, controller.signal);
     return film.executeAgentFilmPostPlan(plan.id, ports, controller.signal);
   };
-  return work().finally(() => { if (timer) clearTimeout(timer); filmSyncOwners.delete(id); filmBoards.delete(boardId); locks.delete(id); if (boardLocks.get(boardId) === id) boardLocks.delete(boardId); if (controllers.get(id) === controller) controllers.delete(id); });
+  return trackRunCommand('助手后期',{nodeId:run.directorBinding?.nodeId,boardId,projectId:run.directorBinding?.projectId,editor:'director'},work).finally(() => { if (timer) clearTimeout(timer); filmSyncOwners.delete(id); filmBoards.delete(boardId); locks.delete(id); if (boardLocks.get(boardId) === id) boardLocks.delete(boardId); if (controllers.get(id) === controller) controllers.delete(id); });
 }
 export function stopAgentFilmPost(id: string): void {
   if (filmBoards.get(getAgentRun(id).boardId) === id) controllers.get(id)?.abort(Error("用户暂停后期连续执行；保留原素材和回执"));
@@ -947,7 +962,21 @@ function startScopedAgentRun(id: string, taskId?: string, wrapperReview?: { task
   boardLocks.set(boardId, id);
   const controller = new AbortController(); controllers.set(id, controller);
   const promise = (async () => {
-    await start(id, controller, taskId, wrapperReview,assertCommandCurrent);
+    let withdrawn=false;
+    if(!taskId&&!wrapperReview&&getAgentRun(id).goalSupervisor?.enabled){
+      // ready直接执行与stopped继续共用证据门；在原执行锁内落账，不补插节点。
+      const recover=(r:AgentRuntimeRun)=>{const board=useBoard.getState(),assets=useAssets.getState();return board.loaded&&assets.loaded&&r.status!=='canceled'?withdrawAgentUnlandedAppend(r,{boardId:board.activeId,nodes:board.nodes,edges:board.edges,assets:[...assets.items,...(assets.trash??[])],runs:useAgentRuns.getState().runs}):r;};
+      const before=getAgentRun(id);
+      if(recover(before)!==before){
+        // 排队后若失去证据，终止这次写入并回到原执行路径，避免空写账本。
+        const unavailable={};
+        try{await changeAgentRun(id,r=>{controller.signal.throwIfAborted();assertCommandCurrent?.();const next=recover(r);if(next===r)throw unavailable;withdrawn=true;return next;});}
+        catch(error){if(error!==unavailable)throw error;}
+        if(withdrawn){controller.signal.throwIfAborted();assertCommandCurrent?.();}
+      }
+    }
+    const latest=getAgentRun(id);
+    if(!withdrawn||latest.goalSupervisor?.phase!=='ready'||latest.tasks.filter(t=>!isAgentTaskDisposed(latest,t.id)).some(t=>t.status!=='succeeded'))await start(id, controller, taskId, wrapperReview,assertCommandCurrent);
     if (!taskId && !wrapperReview && getAgentRun(id).goalSupervisor?.enabled && !controller.signal.aborted) {
       const { continueAgentGoalSupervision } = await import("./goalSupervisorHost");
       await continueAgentGoalSupervision(id, controller.signal);
@@ -1055,9 +1084,19 @@ export async function recoverAgentCodexTask(id:string,taskId:string,record:impor
     if(!result.restored){
       if(result.terminal&&attempt.status==='unknown'){
         guard();if(attempt.assetIds?.length||attempt.codexOriginalReceipt)throw Error('原未知attempt已有部分产物，保留待核对，不覆盖为无结果失败');
-        const message=`原Codex turn已明确${result.state==='interrupted'?'中断':'失败'}，当前没有可验证的完成图片；只读查询未补发生成。后续重新生成须另行授权。`;
-        const evidence=JSON.stringify({...result.terminal,status:result.state,source:'original-provider-readonly-query'});
-        await changeAgentRun(id,r=>{guard();return{...r,status:'needs_review',authorization:undefined,tasks:r.tasks.map(t=>t.id===taskId?{...t,status:'needs_review',error:message,quality:[...(t.quality??[]).filter(c=>c.rule!=='original-codex-terminal'),{rule:'original-codex-terminal',passed:false,evidence}],attempts:t.attempts.map(a=>a.id===attempt.id?{...a,status:'failed',finishedAt:Date.now(),error:[a.error,message].filter(Boolean).join('\n')}:a)}:t),events:[...r.events,event('reconcile',message+' 原回执：'+result.terminal!.recordId,taskId)].slice(-500)};});
+        const notDispatched=result.state==='not-dispatched';
+        const message=notDispatched?'原Codex日志已证实未派发：无thread/turn/dispatch及输出，未生成、未计费；本attempt记为确定失败，可按原预算与重试规则重新执行，本次未重发。':`原Codex turn已明确${result.state==='interrupted'?'中断':'失败'}，当前没有可验证的完成图片；只读查询未补发生成。后续重新生成须另行授权。`;
+        const evidence=JSON.stringify({...result.terminal,status:result.state,source:notDispatched?'original-local-journal':'original-provider-readonly-query'});
+        await changeAgentRun(id,r=>{
+          guard();const next:AgentRuntimeRun={...r,status:notDispatched?'paused':'needs_review',authorization:undefined,tasks:r.tasks.map(t=>t.id===taskId?{...t,status:notDispatched?'failed':'needs_review',error:message,quality:[...(t.quality??[]).filter(c=>c.rule!=='original-codex-terminal'),...(notDispatched?[]:[{rule:'original-codex-terminal',passed:false,evidence}])],attempts:t.attempts.map(a=>a.id===attempt.id?{...a,status:'failed',finishedAt:Date.now(),error:[a.error,message].filter(Boolean).join('\n')}:a)}:t),events:[...r.events,event('reconcile',message+' 原回执：'+result.terminal!.recordId,taskId)].slice(-500)};
+          const goal=next.goalSupervisor;
+          // 先结清本attempt，再确认全部原回执；仅解除该未知停止的分类，不启动总控。
+          if(notDispatched&&goal?.enabled&&goal.phase==='stopped'&&goal.pauseReason==='unknown'&&goal.stopReason===AGENT_GOAL_PENDING_RECEIPT_STOP_REASON&&!agentGoalHasPendingReceipt(next)){
+            next.goalSupervisor={...goal,pauseReason:'error',autoResume:false};
+            next.events=[...next.events,event('reconcile','未派发已证实，原目标可显式继续',taskId)].slice(-500);
+          }
+          return next;
+        });
       }
       return result;
     }guard();const review=result.review!;
@@ -1238,16 +1277,16 @@ export async function allowAgentUnknownCost(id: string, allow: boolean, options?
 }
 
 /** 局部闭包保留尝试和旧资产；结果未知必须先核对，不能借返工绕过。 */
-export async function reworkAgentGoalTask(id: string, taskId: string, instruction: string, signal?: AbortSignal): Promise<void> {
+export async function reworkAgentGoalTask(id: string, taskId: string, instruction: string, signal?: AbortSignal, fixScope?: import('./rework').AgentReworkFixScope): Promise<void> {
   if(getAgentRun(id).goalContinuationWindow)throw Error('有限窗口禁止追加、返工或DAG执行');
   signal?.throwIfAborted(); const run = getAgentRun(id), owner = boardLocks.get(run.boardId);
   if (!run.goalSupervisor?.enabled || run.status === "canceled" || run.goalSupervisor.pauseReason === "user" || owner && owner !== id || goalReworkOwners.has(id)) throw Error("原目标缺少限定返工所有权，或用户已暂停");
   assertAgentBoardInputReady(run.boardId, id); assertInputBoardIdle(id, run.boardId);
   goalReworkOwners.add(id);
-  try { await reworkAgentTask(id, taskId, instruction, undefined, () => { signal?.throwIfAborted(); if (useBoard.getState().activeId !== run.boardId || getAgentRun(id).revision !== run.revision) throw Error("限定返工期间原目标版本或画布变化"); }, undefined, undefined, undefined, true); }
+  try { await reworkAgentTask(id, taskId, instruction, undefined, () => { signal?.throwIfAborted(); if (useBoard.getState().activeId !== run.boardId || getAgentRun(id).revision !== run.revision) throw Error("限定返工期间原目标版本或画布变化"); }, undefined, undefined, undefined, true, fixScope); }
   finally { goalReworkOwners.delete(id); }
 }
-export async function reworkAgentTask(id: string, taskId: string, instruction?: string, repair?: AgentTextRepair, beforeMutation?:()=>void,onOwnMutation?:import('./canvasRunCommands').AgentCanvasMutationObserver,currentSourceOnly?:boolean,designVariantId?:string,goalSupervisionOwned=false) {
+export async function reworkAgentTask(id: string, taskId: string, instruction?: string, repair?: AgentTextRepair, beforeMutation?:()=>void,onOwnMutation?:import('./canvasRunCommands').AgentCanvasMutationObserver,currentSourceOnly?:boolean,designVariantId?:string,goalSupervisionOwned=false,fixScope?:import('./rework').AgentReworkFixScope) {
   if(isAgentTaskDispositionProtected(getAgentRun(id),taskId))throw Error('永久封存支路和明确保留的合格正文不能重新返工');
   if (goalSupervisionOwned) { if (!goalReworkOwners.has(id)) throw Error("缺少原总控返工私有所有权"); }
   else assertInputMutationReady(id);
@@ -1286,11 +1325,22 @@ export async function reworkAgentTask(id: string, taskId: string, instruction?: 
   const assertReworkIdle=()=>{for(const t of run.tasks.filter(t=>affected.has(t.id))){const n=agentTaskNode(run,t);if(n.data.status==='running'||useRunTasks.getState().tasks[n.id]||hasCanvasNodeFlight(run.boardId,n.id))throw Error('受影响原节点仍在手动/排队执行，禁止返工改稿');}};assertReworkIdle();
   beforeMutation?.();
   let reworkInput: { nodeId: string; patch: ReturnType<typeof agentReworkPatch> } | undefined;
+  let imageReworkReason: string | undefined;
   if (instruction?.trim()) {
     const t = run.tasks.find(t => t.id === taskId)!, node = agentTaskNode(run, t);
     const template = t.kind === "comfy" ? useComfy.getState().templates.find(x => x.id === node.data.templateId) : undefined;
-    const upstream = collectUpstream(node.id), parts = collectUpstreamParts(node.id).filter(x => x.kind === "text").map(x => ({ nodeId: x.nodeId, from: x.from, text: x.value }));
-    reworkInput = { nodeId: node.id, patch: agentReworkPatch(t.kind, node.data as Record<string, unknown>, safeAgentText(instruction.trim(), 2400), template, { texts: upstream.texts, parts }) };
+    const upstream = collectUpstream(node.id), upstreamParts = collectUpstreamParts(node.id), parts = upstreamParts.filter(x => x.kind === "text").map(x => ({ nodeId: x.nodeId, from: x.from, text: x.value }));
+    // 明细用来源区分真实上游与本节点参考图，不能把 referenceImages 当作上游。
+    const hasUpstreamImage = upstreamParts.some(x => x.kind === "image" && x.nodeId !== node.id);
+    if (t.kind === "imageGen" && fixScope === "local" && hasUpstreamImage) imageReworkReason = "存在上游图片输入，按显式上游图优先规则不改用参考图编辑，回退原重画";
+    const imageEdit = t.kind === "imageGen" && fixScope === "local" && !hasUpstreamImage ? { outputFingerprint: t.outputFingerprint, currentOutputFingerprint: agentTaskOutputFingerprint(run, t), onFallback: (reason: string) => { imageReworkReason = reason; } } : undefined;
+    const patch = agentReworkPatch(t.kind, node.data as Record<string, unknown>, safeAgentText(instruction.trim(), 2400), template, { texts: upstream.texts, parts }, imageEdit);
+    if (t.kind === "imageGen") {
+      if (patch.imageOperation === "edit") imageReworkReason = "以当前已采用图片为参考编辑，保留构图、人物与画幅";
+      // 上一轮已进入编辑时，重构或来源失配必须明确退出，不能沿用旧参考图。
+      else if (node.data.imageOperation === "edit") Object.assign(patch, { imageOperation: "generate", referenceImages: [] });
+    }
+    reworkInput = { nodeId: node.id, patch };
   }
   // 写节点前完成拟采用custom及说明合同的完整技能冻结；失败不得留下部分输入修改。
   let correctedTextContract: import("../types").AgentTextContract | undefined;
@@ -1308,7 +1358,7 @@ export async function reworkAgentTask(id: string, taskId: string, instruction?: 
   const assertReworkCurrent=()=>{const live=getAgentRun(id);if(live.status==='canceled')throw Error('用户已取消，未继续建立返工');assertReworkIdle();if(live.revision!==run.revision||useBoard.getState().activeId!==run.boardId||agentFingerprint(live.tasks)!==taskRecords||agentFingerprint({limits:live.limits,contentPolicy:live.contentPolicy,contextSignatures:live.contextSignatures})!==frozenContent||nodeVersions()!==expectedNodes)throw Error('返工准备期间原输入、结果或账本已变化，保留新稿');};
   if (run.directorBinding) { const { prepareAgentDirectorRework } = await import("./directorBridge"); await prepareAgentDirectorRework(id, [...affected]); }
   assertReworkCurrent();await flushBoards();assertReworkCurrent();
-  await changeAgentRun(id, r => { assertReworkCurrent(); if (r.status === "canceled") throw Error("用户已取消，未继续建立返工"); if (r.revision !== run.revision) throw Error("返工准备期间任务版本发生变化，请重新核对"); return { ...r, status: "ready", revision: r.revision + 1, authorization: undefined, ...(r.designBinding?.taskId === taskId ? { designBinding: { ...r.designBinding, variantRework: designVariantRework } } : {}), tasks: r.tasks.map(t => affected.has(t.id) ? { ...t, ...(t.id === taskId && t.kind === "llmText" && t.textContract ? { data: { ...t.data, custom: String(agentTaskNode(r, t).data.custom ?? t.textContract.instruction) } } : {}), ...(t.textContract ? { textContract: { ...(t.id === taskId ? correctedTextContract ?? t.textContract : t.textContract), ...(t.id === taskId ? { instruction: String(agentTaskNode(r, t).data.custom ?? t.textContract.instruction) } : {}), repair: t.id === taskId && scopedRepair ? scopedRepair : undefined } } : {}), status: "pending", contentReviewPending: false, error: undefined, quality: [], inputSignature: undefined, outputFingerprint: undefined } : t), events: [...r.events, event("repair", `局部返工 ${affected.size} 项；其余 ${r.tasks.length - affected.size} 项和所有旧资产保留${repair ? `；字段源${repair.sourceAttemptId}，仅${repair.editableFields.join("、")}` : ""}${correctedTextContract ? "；本修订说明交付合同由script纠正为text，原请求与旧候选保留" : ""}`, taskId)].slice(-500) }; });
+  await changeAgentRun(id, r => { assertReworkCurrent(); if (r.status === "canceled") throw Error("用户已取消，未继续建立返工"); if (r.revision !== run.revision) throw Error("返工准备期间任务版本发生变化，请重新核对"); return { ...r, status: "ready", revision: r.revision + 1, authorization: undefined, ...(r.designBinding?.taskId === taskId ? { designBinding: { ...r.designBinding, variantRework: designVariantRework } } : {}), tasks: r.tasks.map(t => affected.has(t.id) ? { ...t, ...(t.id === taskId && t.kind === "llmText" && t.textContract ? { data: { ...t.data, custom: String(agentTaskNode(r, t).data.custom ?? t.textContract.instruction) } } : {}), ...(t.textContract ? { textContract: { ...(t.id === taskId ? correctedTextContract ?? t.textContract : t.textContract), ...(t.id === taskId ? { instruction: String(agentTaskNode(r, t).data.custom ?? t.textContract.instruction) } : {}), repair: t.id === taskId && scopedRepair ? scopedRepair : undefined } } : {}), status: "pending", contentReviewPending: false, error: undefined, quality: [], inputSignature: undefined, outputFingerprint: undefined } : t), events: [...r.events, event("repair", `局部返工 ${affected.size} 项；其余 ${r.tasks.length - affected.size} 项和所有旧资产保留${repair ? `；字段源${repair.sourceAttemptId}，仅${repair.editableFields.join("、")}` : ""}${imageReworkReason ? `；${imageReworkReason}` : ""}${correctedTextContract ? "；本修订说明交付合同由script纠正为text，原请求与旧候选保留" : ""}`, taskId)].slice(-500) }; });
   publishAgentQuality(getAgentRun(id));
   onOwnMutation?.("reworked");
   } finally { locks.delete(id); }

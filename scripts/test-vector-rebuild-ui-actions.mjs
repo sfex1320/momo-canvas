@@ -23,6 +23,11 @@ const rows=[];
 const defer=()=>{let resolve;const promise=new Promise(done=>{resolve=done;});return{promise,resolve};};
 const normalize=value=>value.replaceAll("\\","/");
 const mocks={
+  "core/stores/assetStore":"export const useAssets={getState:()=>({collect:async()=>{throw Error('动作回归不验证资产磁盘边界')}})};",
+  // 导出守卫宿主也隔离，避免单文件bundle把其board依赖提升为同步导入。
+  "core/vectorRebuild/store":"export const requireActiveDraft=()=>({});export const probeVectorAsset=async()=>{throw Error('此动作回归不验证PNG磁盘协议');};",
+  "core/vectorRebuild/exportGuard":"export const assertVectorExportDestination=()=>{throw Error('此动作回归禁止实际导出写盘');};",
+
   "core/vectorRebuild/runner":"export const runVectorReferenceRedraw=async()=>{throw Error('普通描摹UI回归不调用专业引擎')};",
   "modules/canvas/PrecisionCutout":"import {createElement} from 'react';export const PrecisionCutout=props=>{window.__vrMask=props;return createElement('button',{onClick:props.onClose},'蒙版测试关闭');};",
   "core/vectorRebuild":`
@@ -41,7 +46,7 @@ const mocks={
   "core/stores/settingsStore":`
     const settings={theme:'light',modelPickerMode:'flat',models:{providers:[],defaults:{}},network:{directAll:false}};
     export const useSettings=Object.assign(select=>select({settings}),{getState:()=>({settings})});
-    export const providersOfRole=()=>[];
+    export const providersOfRole=()=>[];export const describeModelSelection=()=>({source:'none'});
     export const modelKey=(provider,model)=>provider+'::'+model;
     export const splitModelKey=key=>{const value=key??'',index=value.indexOf('::');return index<0?{pid:value||undefined}:{pid:value.slice(0,index),model:value.slice(index+2)};};
     export const resolveModelCard=()=>{throw Error('此动作回归禁止模型调用')};`,
@@ -67,6 +72,8 @@ const bundle=await build({
     import {createRoot} from "react-dom/client";
     import {createElement,Profiler} from "react";
     import {VectorRebuildEditor} from "./src/modules/canvas/VectorRebuildPanel";
+    import {abortNodeTasks} from "./src/core/runControl";
+    window.__vrCancel=()=>abortNodeTasks("qa-node");
     import "./src/styles/theme.css";
     import "./src/styles/base.css";
     window.__vrRender=nodeId=>{
@@ -126,7 +133,7 @@ async function fixture({width=480,height=320,secondCandidate=false,textPlan=fals
       document:{sourceHash:"qa-hash",generation:1,faces:[{}],edges:[{}]},quality:{status:"NEEDS_REVIEW",profile:"test-contract",issues:[]}};
     let current={schemaVersion:1,id:"qa-actions",boardId:"qa-board",nodeId:"qa-node",
       source:{src,hash:"qa-hash",width,height,revision:1},host:{src,hash:"qa-hash",width,height,revision:1},
-      config:{engine:"inkvec-constrained",protectDetails:true,tolerance:.5,lockedPalette:[]},execution:"done",attachment:"draft",
+      config:{engine:"structured-redraw",protectDetails:true,tolerance:1,lockedPalette:[]},execution:"done",attachment:"draft",
       candidates:[candidate],selectedCandidateId:"c1",protectedRegions:[],selectedObjectIds:["face-1"],operationRevision:0};
     if(flatColors!==undefined)current.config.flatColors=flatColors;
     if(pixelGrid)candidate.document.sourceBoundaryFallback='pixel-label-grid-v1';
@@ -202,7 +209,13 @@ async function fixture({width=480,height=320,secondCandidate=false,textPlan=fals
       ...(fetchCtl?{fetch:fetchCtl,fetchBytes:fetchImpl,blob:blobCtl}:{}),
       previewCommits:[],onPreviewCommit:()=>{const q=window.__vrTest;if(q.recordPreviewCommits)q.previewCommits.push({label:[...document.querySelectorAll("label")].find(n=>n.textContent.includes("当前候选"))?.querySelector(".pop-trigger")?.textContent,src:document.querySelector('img[alt="矢量候选预览"]')?.getAttribute("src")});},
       failNextSave:()=>{failNextSave=true;},resolveRun:()=>runGate?.resolve(),resolveApply:()=>applyGate?.resolve(),
-      setRunQuality:quality=>{runQuality=quality;},setRunFailure:message=>{runFailure=message;},setStaleFailure:message=>{staleFailure=message;},
+      setRunQuality:quality=>{runQuality=quality;},setRunFailure:message=>{runFailure=message;},setStaleFailure:message=>{staleFailure=message;
+        // 核心超时独立落库，不依赖关闭触发取消；A14/A15的终态断言保持原样。
+        if(staleRun)setTimeout(()=>{
+          current={...current,execution:"failed",error:message,operationRevision:current.operationRevision+1};
+          stats.rev=current.operationRevision;mirrorDraft();boardEmit();
+        },450);
+      },
       core:{
         analyzeVectorText:(draft,_progress,signal)=>run(false,draft,signal),
         vectorTextFonts:async()=>[{postScriptName:"ArialMT",family:"Arial",label:"Arial"}],
@@ -254,10 +267,10 @@ const rerun=async page=>{await vrStep(page,3);return page.locator('[data-vr-run]
 const advanced=async page=>vrSection(page,'高级参数');
 const protection=async page=>vrSection(page,'保护区域（');
 const switchEngine=async(page,label)=>{
-  const map={"受约束重建":"inkvec-constrained","质量描摹（实验候选）":"inkvec-quality","基线描摹（VTracer）":"vtracer-baseline"};
+  const map={"受约束重建":"inkvec-constrained","质量描摹（实验候选）":"inkvec-quality","智能矢量":"smart-vector"};
   await vrStep(page,1);await page.locator('[data-vr-engine="'+map[label]+'"]').click();
   await page.waitForFunction(engine=>window.__vrTest.peek().config.engine===engine,map[label]);
-  await advanced(page);
+  if(label!=="智能矢量") await vrStep(page,2);
 };
 async function test(name,options,body){
   if(process.env.VECTOR_GUI_CASE_PATTERN&&!new RegExp(process.env.VECTOR_GUI_CASE_PATTERN).test(name))return;
@@ -279,55 +292,34 @@ async function waitBoardRequest(){
 }
 try{
   await fs.mkdir(evidenceDir,{recursive:true});browser=await chromium.launch({executablePath:chrome,headless:true});
-  await test("A1 快速改参后运行使用保存成功的新版本",{},async page=>{
-    await advanced(page);const tolerance=page.getByLabel("轮廓容差",{exact:true});
-    await tolerance.fill("1.2");await tolerance.press("Tab");await tolerance.fill("0.8");await tolerance.press("Tab");
-    await waitStats(page,"s.saves >= 2");const before=await stats(page);
-    await (await rerun(page)).click();await waitStats(page,"s.globalRuns === 1");const during=await stats(page);
-    assert.equal(during.lastRunOprev,before.rev);assert.equal(during.rev,before.rev);assert.equal(during.errors,0);
-    assert.equal(await page.evaluate(()=>window.__vrTest.peek().config.tolerance),.8);
-    await page.evaluate(()=>window.__vrTest.resolveRun());await (await rerun(page)).waitFor();
+  await test("A1 改结构化细节后运行使用保存成功的新版本",{},async page=>{
+    await vrStep(page,2);await page.getByRole('button',{name:'精细',exact:true}).click();await page.getByRole('button',{name:'简洁',exact:true}).click();
+    await waitStats(page,'s.saves >= 2');const before=await stats(page);await (await rerun(page)).click();await waitStats(page,'s.globalRuns === 1');assert.equal((await stats(page)).lastRunOprev,before.rev);assert.equal(await page.evaluate(()=>window.__vrTest.peek().config.tolerance),1.5);await page.evaluate(()=>window.__vrTest.resolveRun());
   });
-  await test("A2 局部重算只调用局部核心入口",{},async page=>{
-    await vrSection(page,"对象与局部重算");
-    await page.getByRole("button",{name:"局部重算",exact:true}).click();await waitStats(page,"s.localRuns === 1");
-    const during=await stats(page);assert.equal(during.globalRuns,0);assert.equal(during.localRuns,1);
-    await page.evaluate(()=>window.__vrTest.resolveRun());await (await rerun(page)).waitFor();
+  await test("A2 旧引擎局部重算禁用并解释原因",{},async page=>{
+    await vrSection(page,'对象与局部重算');const button=page.getByRole('button',{name:'局部重算',exact:true});assert.equal(await button.isDisabled(),true);assert.match(await button.getAttribute('title'),/已下线/);assert.equal((await stats(page)).localRuns,0);
   });
   await test("A3 取消按钮立即中止运行且不受action防重锁阻挡",{},async page=>{
     await (await rerun(page)).click();await waitStats(page,"s.globalRuns === 1");
     await page.getByRole("button",{name:"取消重建",exact:true}).click();await waitStats(page,"s.cancels === 1",1500);
     assert.equal((await stats(page)).runSignalAborted,true);await (await rerun(page)).waitFor();
   });
-  await test("A4 应用等待时关闭中止signal且无迟到应用",{},async page=>{
-    await page.getByRole("button",{name:"应用为新版本",exact:true}).click();await waitStats(page,"s.applies === 1");
+  await test("A4 应用等待时关闭后台完成且重开只应用一次",{},async page=>{
+    await page.getByRole("button",{name:"替换原图",exact:true}).click();await waitStats(page,"s.applies === 1");
     await page.locator('button[aria-label="关闭矢量重建"]').focus();await page.keyboard.press("Escape");await page.waitForFunction(()=>!document.querySelector(".vr-dialog"));
-    await waitStats(page,"s.applySignalAborted === true",2000);await page.evaluate(()=>window.__vrTest.resolveApply());
-    assert.equal((await stats(page)).applyCommits,0);
+    assert.equal((await stats(page)).applySignalAborted,false);
+    await page.evaluate(()=>window.__vrRender("qa-node"));await page.waitForSelector("[data-vr-stage-box]");
+    await page.evaluate(()=>window.__vrTest.resolveApply());await waitStats(page,"s.applyCommits === 1");
+    assert.equal((await stats(page)).applies,1);
   });
-  await test("A5 CAS保存失败阻断run并回读权威容差",{},async page=>{
-    await advanced(page);
-    await page.evaluate(()=>{
-      window.__vrTest.failNextSave();const input=document.querySelector('input[aria-label="轮廓容差"]');input.focus();
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(input,"0.9");
-      input.dispatchEvent(new Event("input",{bubbles:true}));input.blur();
-      [...document.querySelectorAll("footer button")].find(button=>button.textContent.includes("重新整图重建")&&!button.disabled)?.click();
-    });
-    await waitStats(page,"s.errors === 1");await page.getByRole("alert").filter({hasText:/CAS 失配|保存失败/}).waitFor();
-    assert.equal((await stats(page)).globalRuns,0);assert.equal((await stats(page)).errors,1);
-    await page.waitForFunction(()=>document.querySelector('input[aria-label="轮廓容差"]').value==="0.5");
-    assert.equal(await page.getByLabel("轮廓容差",{exact:true}).inputValue(),"0.5");
+  await test("A4b 显式取消后台应用后无迟到应用",{},async page=>{
+    await page.getByRole("button",{name:"替换原图",exact:true}).click();await waitStats(page,"s.applies === 1");
+    await page.getByRole("button",{name:"关闭矢量重建",exact:true}).click();
+    await page.evaluate(()=>window.__vrCancel());await waitStats(page,"s.applySignalAborted === true");
+    await page.evaluate(()=>window.__vrTest.resolveApply());assert.equal((await stats(page)).applyCommits,0);
   });
-  await test("A6 极宽图片保护框仍按真实图片内容映射",{width:8000,height:80},async page=>{
-    await protection(page);await page.getByRole("button",{name:"在图上画保护框",exact:true}).click();
-    const box=await page.locator("[data-vr-stage-box]").boundingBox();assert.ok(box);
-    // 浏览器布局量化到1/64 CSS px；按尺寸误差判断，避免极窄高度放大比例舍入。
-    assert.ok(Math.abs(box.height-box.width/100)<.1,`舞台比例错误：${JSON.stringify(box)}`);
-    await page.mouse.move(box.x+box.width*.1,box.y+box.height*.1);await page.mouse.down();
-    await page.mouse.move(box.x+box.width*.9,box.y+box.height*.9,{steps:4});await page.mouse.up();
-    await page.waitForFunction(()=>window.__vrTest.peek().protectedRegions.length===1);
-    const region=await page.evaluate(()=>window.__vrTest.peek().protectedRegions[0]);
-    for(const[key,expected]of Object.entries({x:800,y:8,width:6400,height:64}))assert.ok(Math.abs(region[key]-expected)<=1,`${key}错误：${JSON.stringify(region)}`);
+  await test("A5 CAS保存失败回读权威结构化细节",{},async page=>{
+    await vrStep(page,2);await page.evaluate(()=>window.__vrTest.failNextSave());await page.getByRole('button',{name:'精细',exact:true}).click();await waitStats(page,'s.errors === 1');assert.equal((await stats(page)).globalRuns,0);assert.equal(await page.evaluate(()=>window.__vrTest.peek().config.tolerance),1);
   });
   await test("A7 候选切换清理前一候选的路径选择",{secondCandidate:true},async page=>{
     await page.locator("label").filter({hasText:"当前候选"}).locator(".pop-trigger").click();
@@ -337,18 +329,22 @@ try{
     await vrSection(page,"对象与局部重算");
     assert.equal(await page.getByRole("button",{name:"局部重算",exact:true}).isDisabled(),true);
   });
-  await test("A8 切换不支持保护的引擎退出捕获工具",{},async page=>{
-    await protection(page);await page.getByRole("button",{name:"在图上画保护框",exact:true}).click();
-    assert.equal(await page.locator("[data-vr-capture]").count(),1);
-    await switchEngine(page,"质量描摹（实验候选）");
-    await page.waitForFunction(()=>window.__vrTest.peek().config.engine==="inkvec-quality");
-    await page.waitForFunction(()=>!document.querySelector("[data-vr-capture]"));
-    assert.equal(await page.locator("[data-vr-capture]").count(),0);
+  await test("A8 模式仅保留结构化与智能矢量，旧候选可看",{},async page=>{
+    await vrStep(page,1);assert.deepEqual(await page.locator('[data-vr-engine]').evaluateAll(items=>items.map(item=>item.dataset.vrEngine)),['structured-redraw','smart-vector']);assert.equal(await page.getByRole('button',{name:'替换原图',exact:true}).isDisabled(),false);
   });
-  await test("A9 undo异步模块返回前关闭不得撤销",{},async page=>{
+  await test("A9 undo异步模块返回前关闭后台继续且只撤销一次",{},async page=>{
     boardGate=defer();boardRequested=defer();await page.getByRole("button",{name:"撤销",exact:true}).click();await waitBoardRequest();
     await page.locator('button[aria-label="关闭矢量重建"]').focus();await page.keyboard.press("Escape");await page.waitForFunction(()=>!document.querySelector(".vr-dialog"));
-    boardGate.resolve();await page.waitForFunction(()=>window.__vrTest.boardModuleLoads===1);assert.equal((await stats(page)).undos,0);
+    boardGate.resolve();await waitStats(page,"s.undos === 1");
+    await page.evaluate(()=>window.__vrRender("qa-node"));await page.waitForSelector("[data-vr-stage-box]");
+    assert.equal((await stats(page)).undos,1);
+  });
+  await test("A9b 显式取消后台撤销后异步模块迟到不得撤销",{},async page=>{
+    boardGate=defer();boardRequested=defer();await page.getByRole("button",{name:"撤销",exact:true}).click();await waitBoardRequest();
+    await page.getByRole("button",{name:"关闭矢量重建",exact:true}).click();
+    assert.equal(await page.evaluate(()=>window.__vrCancel()),1);
+    boardGate.resolve();await page.waitForFunction(()=>window.__vrTest.boardModuleLoads===1);
+    await page.waitForTimeout(50);assert.equal((await stats(page)).undos,0);
   });
   await test("A10 undo异步模块返回前切画布不得撤销其它画布",{},async page=>{
     boardGate=defer();boardRequested=defer();await page.getByRole("button",{name:"撤销",exact:true}).click();await waitBoardRequest();
@@ -373,7 +369,7 @@ try{
       assert.equal(await page.locator(".vr-dialog").count(),1,"首次返回候选后组件必须仍挂载");
       await page.locator(".vr-quality").getByText("待复核",{exact:true}).waitFor();
       assert.equal(await (await rerun(page)).isEnabled(),true,"异常指标不得锁死重建按钮");
-      assert.equal(await page.getByRole("button",{name:"应用为新版本",exact:true}).isEnabled(),true,"待复核候选仍可按原门槛应用");
+      assert.equal(await page.getByRole("button",{name:"替换原图",exact:true}).isEnabled(),true,"待复核候选仍可按原门槛应用");
       assert.doesNotMatch(await page.locator(".vr-quality").innerText(),/NaN|Infinity|\[object Object\]/,"异常指标不能冒充已计算指标展示");
     }
   });
@@ -491,185 +487,16 @@ try{
     await page.locator('[data-vr-preview-error]').waitFor();assert.match(await page.locator('[data-vr-preview-error]').innerText(),/解码失败/);
     assert.equal(await page.locator('img[alt="独立高清参考，待复核"]').count(),0,"解码失败不得留下破图冒充候选");
   });
-  await test("T1 新文字草稿保存与改字确认失效",{},async page=>{
-    await vrSection(page,"文字恢复（海报）");
-    await page.getByRole("button",{name:"手动添加文字",exact:true}).click();
-    const body=page.getByRole("textbox",{name:"恢复文字正文",exact:true});await body.fill("MOMO文字");
-    await page.getByLabel("已逐字校对正文",{exact:true}).check();
-    await page.waitForFunction(()=>window.__vrTest.peek().textRecovery?.items[0]?.text.confirmed===true);
-    await body.fill("改字后");
-    await page.waitForFunction(()=>{const t=window.__vrTest.peek().textRecovery?.items[0]?.text;return t?.confirmedText==="改字后"&&t.confirmed===false;});
-    const d=await page.evaluate(()=>window.__vrTest.peek());assert.equal(d.candidates.length,1);assert.equal(d.textRecovery.enabled,false);assert.equal(d.textRecovery.items[0].glyphMask,undefined);
-  });
-  await test("T2 原字框变更清除蒙版且排字移动不更改原字框",{},async page=>{
-    await vrSection(page,"文字恢复（海报）");await page.getByRole("button",{name:"手动添加文字",exact:true}).click();
-    await vrSection(page,"文字恢复（海报）");await vrSection(page,"字框与排字参数（原图像素）");
-    await page.getByLabel("排字矩阵4",{exact:true}).fill("25");await page.getByLabel("排字矩阵4",{exact:true}).press("Enter");
-    await page.waitForFunction(()=>window.__vrTest.peek().textRecovery?.items[0]?.text.transform[4]===25);
-    const before=await page.evaluate(()=>window.__vrTest.peek().textRecovery.items[0].text.sourceBox);assert.equal(before[0],0);
-    await page.getByLabel("原字框x",{exact:true}).fill("10");await page.getByLabel("原字框x",{exact:true}).press("Enter");
-    await page.waitForFunction(()=>window.__vrTest.peek().textRecovery?.items[0]?.text.sourceBox[0]===10);
-    const d=await page.evaluate(()=>window.__vrTest.peek().textRecovery.items[0]);assert.equal(d.maskConfirmed,false);assert.equal(d.backgroundConfirmed,false);assert.equal(d.text.transform[4],25);
-  });
-  await test("T3 OCR运行中取消走现有闸门且关闭文字控件不放宽fixture",{},async page=>{
-    await vrSection(page,"文字恢复（海报）");await page.getByRole("button",{name:"识别原图文字",exact:true}).click();await waitStats(page,"s.globalRuns===1");
-    await vrSection(page,"文字恢复（海报）");assert.equal(await page.getByRole("button",{name:"手动添加文字",exact:true}).isDisabled(),true);await vrStep(page,3);
-    await page.getByRole("button",{name:"取消重建",exact:true}).click();await waitStats(page,"s.cancels===1");assert.equal((await stats(page)).runSignalAborted,true);
-  });
-  await test("T4 手绘加载及编辑期间冻结条目选择和源框",{textPlan:true},async page=>{
-    let held;await page.route('**/slow-mask.png',route=>{held=route;});
-    await vrSection(page,"文字恢复（海报）");
-    await page.getByRole('button',{name:'手绘字形蒙版',exact:true}).click();
-    for(let i=0;i<40&&!held;i++)await new Promise(r=>setTimeout(r,25));assert.ok(held,'确实进入旧mask图像等待');
-    assert.equal(await page.getByRole('button',{name:'文字A',exact:true}).isDisabled(),true,'加载期间不能把A的蒙版切换为B框');
-    const png=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=480;c.height=320;return c.toDataURL('image/png').split(',')[1];});
-    await held.fulfill({contentType:'image/png',body:Buffer.from(png,'base64')});
-    await page.waitForFunction(()=>!!window.__vrMask);assert.equal(await page.evaluate(()=>window.__vrMask.item.id),'文字A');
-    assert.equal(await page.getByRole('button',{name:'文字A',exact:true}).isDisabled(),true,'编辑期间保持冻结');
-    await page.getByRole('button',{name:'蒙版测试关闭',exact:true}).click();
-    await page.waitForFunction(()=>!document.querySelector('.vr-text-mask-dialog'));
-    assert.equal(await page.getByRole('button',{name:'文字A',exact:true}).isDisabled(),false);
-  });
-  await test("T7 OCR完成提示校对文字且不虚报新候选",{},async page=>{
-    await vrSection(page,"文字恢复（海报）");
-    await page.getByRole("button",{name:"识别原图文字",exact:true}).click();await waitStats(page,"s.globalRuns===1");
-    await page.evaluate(()=>window.__vrTest.resolveRun());
-    await page.getByRole('button',{name:'当前操作说明',exact:true}).hover();await page.getByRole('tooltip').filter({hasText:'文字识别已完成'}).waitFor();
-    assert.equal(await page.evaluate(()=>window.__vrTest.peek().candidates.length),1);
-    assert.ok(!(await page.getByRole('tooltip').innerText()).includes('已产出候选'));
-  });
-  await test("T6 背景HEX草稿可正常逐字编辑且未校验值不落库",{},async page=>{
-    await vrSection(page,"文字恢复（海报）");await page.getByRole('button',{name:'手动添加文字',exact:true}).click();
-    const color=page.getByRole('textbox',{name:'原字背景色',exact:true});await color.fill('#fa');assert.equal(await color.inputValue(),'#fa');await color.press('Tab');
-    assert.equal(await page.evaluate(()=>window.__vrTest.peek().textRecovery.items[0].background),'#ffffff');assert.ok((await page.locator('.vr-text').innerText()).includes('HEX'));
-    await color.fill('#faf9f880');await color.press('Enter');await page.waitForFunction(()=>window.__vrTest.peek().textRecovery.items[0].background==='#faf9f880');
-    assert.equal(await page.getByLabel('已确认字形下是此纯色背景（原生侧复核）',{exact:true}).isChecked(),false);
-  });
-  await test("E1 带框锁色文字草稿切质量与基线可整图运行且切回设置全在",{constraints:true},async page=>{
+  await test("E4 智能矢量共享参数运行时冻结，完成后恢复",{},async page=>{
+    await switchEngine(page,"智能矢量");
+    const ranges=page.locator('.vr-smart-controls input[type=range]');
+    assert.equal(await ranges.count(),3);
+    for(let i=0;i<3;i++)assert.equal(await ranges.nth(i).isDisabled(),false);
     await (await rerun(page)).click();await waitStats(page,"s.globalRuns===1");
-    let c=await page.evaluate(()=>window.__vrTest.stats.lastRunConstraints);
-    assert.equal(c.engine,"inkvec-constrained");assert.equal(c.regions,1);assert.equal(c.palette,1);assert.equal(c.protectDetails,true);assert.equal(c.textEnabled,true);
+    for(let i=0;i<3;i++)assert.equal(await ranges.nth(i).isDisabled(),true);
+    assert.equal(await page.locator('.vr-smart-controls button[aria-label="矢量化类型"]').isDisabled(),true);
     await page.evaluate(()=>window.__vrTest.resolveRun());await (await rerun(page)).waitFor();
-    await switchEngine(page,"质量描摹（实验候选）");
-    assert.equal(await (await rerun(page)).isEnabled(),true,"有保护框/色板/文字的草稿切质量引擎仍须可显式整图运行");
-    await vrStep(page,2);await page.locator("[data-vr-inactive]").waitFor();
-    const notice=await vrTip(page,page.locator("[data-vr-inactive]"));
-    for(const key of ["细节保护","保护框","锁定色板","文字恢复"])assert.ok(notice.includes(key),`保留提示需包含${key}`);
-    assert.equal(await (await rerun(page)).isEnabled(),true,"约束保留时非受约束引擎不得被拒绝门拦下");
-    await (await rerun(page)).click();await waitStats(page,"s.globalRuns===2");
-    c=await page.evaluate(()=>window.__vrTest.stats.lastRunConstraints);
-    assert.equal(c.engine,"inkvec-quality");assert.equal(c.regions,1);assert.equal(c.palette,1);assert.equal(c.protectDetails,true);assert.equal(c.textEnabled,true,"传给核心的权威草稿仍保留全部约束");
-    await page.evaluate(()=>window.__vrTest.resolveRun());await (await rerun(page)).waitFor();
-    await switchEngine(page,"基线描摹（VTracer）");
-    assert.equal(await (await rerun(page)).isEnabled(),true);
-    await (await rerun(page)).click();await waitStats(page,"s.globalRuns===3");
-    c=await page.evaluate(()=>window.__vrTest.stats.lastRunConstraints);
-    assert.equal(c.engine,"vtracer-baseline");
-    await page.evaluate(()=>window.__vrTest.resolveRun());await (await rerun(page)).waitFor();
-    await switchEngine(page,"受约束重建");
-    const d=await page.evaluate(()=>window.__vrTest.peek());
-    assert.equal(d.config.engine,"inkvec-constrained");assert.equal(d.config.protectDetails,true);
-    assert.deepEqual(d.config.lockedPalette,["#1f6feb"]);assert.equal(d.protectedRegions.length,1);
-    assert.equal(d.textRecovery.enabled,true);assert.equal(d.textRecovery.items.length,2);
-    assert.equal(await (await rerun(page)).isEnabled(),true);
-  });
-  await test("E2 失败候选不阻断下一引擎的整图重建",{constraints:true,failedCandidate:true},async page=>{
-    assert.equal(await page.getByRole("button",{name:"应用为新版本",exact:true}).isDisabled(),true,"FAIL候选仍禁止应用");
-    await page.evaluate(()=>window.__vrTest.setRunFailure("质量引擎候选校验未通过"));
-    await switchEngine(page,"质量描摹（实验候选）");
-    assert.equal(await (await rerun(page)).isEnabled(),true,"保留的约束不得阻断其它引擎的整图重建");
-    await (await rerun(page)).click();await waitStats(page,"s.globalRuns===1");
-    await page.evaluate(()=>window.__vrTest.resolveRun());
-    await page.getByRole("alert").filter({hasText:"质量引擎候选校验未通过"}).waitFor();
-    assert.equal(await page.evaluate(()=>window.__vrTest.peek().execution),"failed");
-    await switchEngine(page,"基线描摹（VTracer）");
-    assert.equal(await (await rerun(page)).isEnabled(),true,"失败候选+保留约束不得阻断下一引擎整图重建");
-    await page.evaluate(()=>window.__vrTest.setRunFailure(""));
-    await (await rerun(page)).click();await waitStats(page,"s.globalRuns===2");
-    await page.evaluate(()=>window.__vrTest.resolveRun());await (await rerun(page)).waitFor();
-    assert.equal(await page.evaluate(()=>window.__vrTest.peek().execution),"done");
-  });
-  await test("E3 引擎实际参数与不生效控件禁用并附说明",{},async page=>{
-    await advanced(page);
-    const tol=page.getByLabel("轮廓容差",{exact:true});
-    assert.equal(await tol.getAttribute("min"),"0.05","受约束容差下限0.05源px");
-    assert.equal(await tol.getAttribute("max"),"2");
-    const detail=page.getByLabel("保留尖角与细小轮廓");
-    assert.equal(await detail.isDisabled(),false);
-    assert.equal(await page.getByLabel("锁定色板",{exact:true}).isDisabled(),false);
-    await switchEngine(page,"质量描摹（实验候选）");
-    const tau=page.getByLabel("质量描摹 τ",{exact:true});
-    assert.equal(await tau.getAttribute("min"),"0.5","τ下限0.5");
-    assert.equal(await tau.getAttribute("max"),"8");
-    assert.ok((await vrTip(page,page.getByLabel("质量描摹 τ",{exact:true}).locator(".."))).includes("无量纲"),"τ说明须写明无量纲标准差倍数");
-    assert.equal(await detail.isDisabled(),true,"非受约束引擎细节偏好只读");
-    assert.ok((await vrTip(page,detail.locator("..").locator(".."))).includes("已保留"),"只读态须标注已保留");
-    assert.equal(await page.getByLabel("锁定色板",{exact:true}).isDisabled(),true,"非受约束引擎锁色输入禁用");
-    await switchEngine(page,"基线描摹（VTracer）");
-    assert.equal(await page.getByLabel("轮廓容差",{exact:true}).count(),0,"VTracer隐藏无效容差输入");
-    assert.equal(await page.getByLabel("质量描摹 τ",{exact:true}).count(),0);
-    assert.ok((await vrTip(page,page.locator("[data-vr-vtracer-tol]"))).includes("不生效"),"VTracer须说明容差不生效沿用旧预设");
-    await switchEngine(page,"受约束重建");
-    assert.equal(await page.getByLabel("轮廓容差",{exact:true}).getAttribute("min"),"0.05");
-    assert.equal(await detail.isDisabled(),false);
-    assert.equal(await page.getByLabel("锁定色板",{exact:true}).isDisabled(),false);
-  });
-  await test("F1 旧稿显式启用平面Logo默认两色，调整只影响下次整图且关闭真正移除字段",{},async page=>{
-    const before=await page.evaluate(()=>window.__vrTest.peek());
-    const flat=page.getByRole('checkbox',{name:'平面Logo',exact:true});
-    assert.equal(await flat.isChecked(),false,'旧原色阶草稿不自动启用平面分区');
-    await flat.check();
-    await page.waitForFunction(()=>window.__vrTest.peek().config.flatColors===2);
-    const colors=page.getByLabel('主体色数（含背景）',{exact:true});
-    assert.equal(await colors.getAttribute('min'),'2');assert.equal(await colors.getAttribute('max'),'16');assert.equal(await colors.getAttribute('step'),'1');
-    await colors.fill('4');await colors.blur();
-    await page.waitForFunction(()=>window.__vrTest.peek().config.flatColors===4);
-    assert.equal(await page.evaluate(()=>window.__vrTest.stats.globalRuns),0,'改分区偏好不自动运行');
-    const changed=await page.evaluate(()=>window.__vrTest.peek());
-    assert.deepEqual(changed.source,before.source);assert.deepEqual(changed.candidates,before.candidates,'改参数不能重写现有候选文档');
-    assert.ok((await vrTip(page,page.locator('[data-vr-flat-note]'))).includes('局部重算沿用原文档分区'));
-    await (await rerun(page)).click();await waitStats(page,'s.globalRuns===1');
-    assert.equal(await page.evaluate(()=>window.__vrTest.stats.lastRunFlatColors),4);
-    await page.evaluate(()=>window.__vrTest.resolveRun());await (await rerun(page)).waitFor();
-    await vrStep(page,2);await flat.uncheck();
-    await page.waitForFunction(()=>!Object.hasOwn(window.__vrTest.peek().config,'flatColors'));
-  });
-  await test("F2 平面Logo切对照引擎禁用并告知，切回主体色数保留",{flatColors:3},async page=>{
-    const flat=page.getByRole('checkbox',{name:'平面Logo',exact:true});
-    assert.equal(await flat.isChecked(),true);
-    for(const label of ['质量描摹（实验候选）','基线描摹（VTracer）']){
-      await switchEngine(page,label);
-      assert.equal(await flat.isDisabled(),true);assert.equal(await flat.isChecked(),true,'保留的偏好应可见');
-      assert.equal(await page.getByLabel('主体色数（含背景）',{exact:true}).isDisabled(),true);
-      assert.ok((await vrTip(page,page.locator('[data-vr-inactive]'))).includes('平面主体色分区'));
-      assert.equal(await (await rerun(page)).isEnabled(),true,'不支持分区的对照引擎仍可显式整图运行');
-      assert.equal(await page.evaluate(()=>window.__vrTest.peek().config.flatColors),3);
-    }
-    await switchEngine(page,'受约束重建');
-    assert.equal(await flat.isDisabled(),false);assert.equal(await flat.isChecked(),true);
-    assert.equal(await page.getByLabel('主体色数（含背景）',{exact:true}).inputValue(),'3');
-    assert.equal(await page.evaluate(()=>window.__vrTest.stats.globalRuns),0);
-  });
-  await test("F3 原色阶像素格回退候选显著提示切平面Logo整图重建",{pixelGrid:true},async page=>{
-    const before=await page.evaluate(()=>window.__vrTest.peek());
-    const warning=page.locator('[data-vr-pixel-grid]');
-    await warning.waitFor();const message=await vrTip(page,warning);
-    for(const text of ['像素台阶','平面Logo','整图重建'])assert.ok(message.includes(text));
-    const flat=page.getByRole('checkbox',{name:'平面Logo',exact:true});
-    await vrStep(page,2);await flat.check();await page.waitForFunction(()=>window.__vrTest.peek().config.flatColors===2);
-    assert.equal(await warning.count(),1,'勾选只改变下次计划，当前仍是旧像素格候选，警告不能消失');
-    await vrStep(page,3);const activeMessage=await vrTip(page,warning);
-    for(const text of ['当前预览仍是旧像素格候选','修改参数不会改变','整图重建'])assert.ok(activeMessage.includes(text));
-    await switchEngine(page,'质量描摹（实验候选）');
-    assert.equal(await warning.count(),1,'换下次引擎也不能掩盖当前预览的像素格来源');
-    const after=await page.evaluate(()=>window.__vrTest.peek());
-    assert.deepEqual(after.source,before.source);assert.deepEqual(after.candidates,before.candidates);
-    assert.equal(after.selectedCandidateId,before.selectedCandidateId);
-    assert.equal(await page.evaluate(()=>window.__vrTest.stats.globalRuns),0,'修改计划没有产生替代候选');
-  });
-  await test("F4 平面Logo在现有说明内提前告知不透明支持边界",{},async page=>{
-    const note=await vrTip(page,page.locator('[data-vr-flat-note]'));
-    for(const text of ['不透明图','透明图请关闭此项','保留原图色阶'])assert.ok(note.includes(text),`平面分区支持边界需明确${text}`);
+    for(let i=0;i<3;i++)assert.equal(await ranges.nth(i).isDisabled(),false);
   });
 }finally{
   boardGate?.resolve();await browser?.close();await new Promise(resolve=>server.close(resolve));

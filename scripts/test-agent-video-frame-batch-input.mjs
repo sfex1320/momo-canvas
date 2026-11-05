@@ -7,7 +7,7 @@ const mocks={
  '../stores/assetStore':`export const useAssets={getState:()=>({loaded:true,items:globalThis.${globals}.assets})};`,
  '../stores/directorStore':`export const useDirector={getState:()=>({loaded:true,getById(){throw Error('不应访问导演台')}})};`,
  '../stores/comfyStore':`export const useComfy={getState:()=>({templates:[]})};`,
- '../runControl':`export const useRunTasks={getState:()=>({tasks:{}})};`,
+ '../runControl':"export const abortNode=()=>false;export const taskSignal=()=>undefined;export const updateTask=()=>{};export const endTask=()=>{};export const beginTask=()=>new AbortController().signal;export const markRunViewed=()=>{};export const isRunTaskError=()=>false;export const configureRunTaskNotifications=()=>{};export const trackRunCommand=async(kind,details,command)=>command();export const useRunTasks={getState:()=>({tasks:{}})};useRunTasks.subscribe??=()=>()=>{};",
  '../canvasTask/runnerPolicy':`export const hasCanvasNodeFlight=()=>false;`,
  '../services/assetFiles':`export const assetUrl=p=>p,localAssetPath=p=>p;export const fetchBytes=async p=>({bytes:new Uint8Array(await globalThis.${globals}.readFile(p))});`,
  '../runner':`export const collectUpstream=id=>globalThis.${globals}.upstream(id),collectUpstreamParts=()=>[];`,

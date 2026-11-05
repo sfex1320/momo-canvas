@@ -6,7 +6,6 @@ export function createOffscreenRasterBackend(): RasterBackend {
     if (typeof OffscreenCanvas === 'undefined') throw Error('当前浏览器不支持离屏画布');
     const canvas = new OffscreenCanvas(width, height), ctx = canvas.getContext('2d', { willReadFrequently: true });
     if (!ctx) throw Error('无法创建离屏绘图上下文');
-    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, width, height);
     return ctx;
   }
   return {

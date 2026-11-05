@@ -180,9 +180,9 @@ export async function imageSizeMeta(dataUrl: string): Promise<{ size: string; ra
 export function matchHotkey(e: KeyboardEvent, combo: string): boolean {
   if (!combo) return false;
   const parts = combo.toLowerCase().split("+").filter(Boolean);
-  const key = parts[parts.length - 1];
+  const key = parts[parts.length - 1] === ' ' ? 'space' : parts[parts.length - 1];
   const mods = new Set(parts.slice(0, -1));
-  const k = e.key.toLowerCase();
+  const k = e.key === ' ' ? 'space' : e.key.toLowerCase();
   return (
     k === key &&
     mods.has("ctrl") === (e.ctrlKey || e.metaKey) &&

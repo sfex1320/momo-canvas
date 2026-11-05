@@ -1,0 +1,89 @@
+{
+  "pass": true,
+  "failed": 0,
+  "validatedEvents": 38,
+  "officialPackage": {
+    "name": "@ag-ui/core",
+    "version": "1.0.3",
+    "license": "MIT",
+    "protocolVersion": "1.0"
+  },
+  "adapter": "src/core/agentRuntime/aguiAdapter.ts",
+  "scenarios": {
+    "success": {
+      "events": 8,
+      "types": {
+        "STATE_SNAPSHOT": 1,
+        "RUN_STARTED": 1,
+        "STEP_STARTED": 1,
+        "TOOL_CALL_START": 1,
+        "TOOL_CALL_END": 1,
+        "TOOL_CALL_RESULT": 1,
+        "STEP_FINISHED": 1,
+        "RUN_FINISHED": 1
+      }
+    },
+    "failed": {
+      "events": 3,
+      "types": {
+        "STATE_SNAPSHOT": 1,
+        "RUN_STARTED": 1,
+        "RUN_ERROR": 1
+      }
+    },
+    "canceled": {
+      "events": 3,
+      "types": {
+        "STATE_SNAPSHOT": 1,
+        "RUN_STARTED": 1,
+        "RUN_FINISHED": 1
+      }
+    },
+    "needs_review": {
+      "events": 3,
+      "types": {
+        "STATE_SNAPSHOT": 1,
+        "RUN_STARTED": 1,
+        "RUN_FINISHED": 1
+      }
+    },
+    "paused-resume": {
+      "events": 4,
+      "types": {
+        "STATE_SNAPSHOT": 1,
+        "RUN_STARTED": 2,
+        "RUN_FINISHED": 1
+      }
+    },
+    "cold-restore-paused": {
+      "events": 3,
+      "types": {
+        "STATE_SNAPSHOT": 1,
+        "RUN_STARTED": 1,
+        "RUN_FINISHED": 1
+      }
+    },
+    "attempt-unknown": {
+      "events": 5,
+      "types": {
+        "STATE_SNAPSHOT": 1,
+        "RUN_STARTED": 1,
+        "TOOL_CALL_START": 1,
+        "TOOL_CALL_END": 1,
+        "TOOL_CALL_RESULT": 1
+      }
+    },
+    "rework-revision": {
+      "events": 9,
+      "types": {
+        "STATE_SNAPSHOT": 2,
+        "RUN_STARTED": 2,
+        "TOOL_CALL_START": 2,
+        "TOOL_CALL_END": 1,
+        "TOOL_CALL_RESULT": 1,
+        "STEP_STARTED": 1
+      }
+    }
+  },
+  "command": "node spikes/agui-protocol/schema-check.mjs"
+}

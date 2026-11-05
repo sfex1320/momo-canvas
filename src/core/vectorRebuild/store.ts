@@ -3,8 +3,7 @@ import type { AppNode, VectorRebuildDraft } from "../types";
 import { useBoard } from "../stores/boardStore";
 import { nodeMainImage } from "../nodeImages";
 import { fetchBytes } from "../services/assetFiles";
-import { imageDims } from "../imageInfo";
-import { asVectorRebuildDraft, sourceMatches, type VectorSourceProbe } from "./draft";
+import { asVectorRebuildDraft, sourceMatches, vectorSourceTransparency, type VectorSourceProbe } from "./draft";
 
 import { sha256Hex } from "./hash";
 export { sha256Hex } from "./hash";
@@ -15,16 +14,44 @@ export async function probeVectorAsset(src: string, revision: number, signal?: A
   signal?.throwIfAborted();
   const url = URL.createObjectURL(new Blob([bytes.slice()]));
   try {
-    const [hash, dims] = await Promise.all([sha256Hex(bytes), imageDims(url)]);
+    const [hash, image] = await Promise.all([sha256Hex(bytes), new Promise<HTMLImageElement>((resolve, reject) => {
+      const img = new Image();
+      const done = (error?: Error) => { clearTimeout(timer); img.onload = img.onerror = null; signal?.removeEventListener("abort", abort); if (error) { img.src = ""; reject(error); } else resolve(img); };
+      const abort = () => done(Error("已取消"));
+      const timer = setTimeout(() => done(Error("图片探测超时")), 8000);
+      img.onload = () => done(); img.onerror = () => done(Error("图片无法解码"));
+      signal?.addEventListener("abort", abort, { once: true }); img.src = url;
+      if (signal?.aborted) abort();
+    })]);
+    const dims = { w: image.naturalWidth, h: image.naturalHeight };
     signal?.throwIfAborted();
     if (!dims || dims.w < 1 || dims.h < 1 || Math.max(dims.w, dims.h) > 16384 || dims.w * dims.h > 64_000_000) throw new Error("图片无法解码或超过16384边长/64MP预算");
-    return { src, hash, width: dims.w, height: dims.h, revision, bytes };
+    let hasTransparency = vectorSourceTransparency(hash);
+    if (hasTransparency === undefined) {
+      // 复用已加载的源图，分条读取像素，避免大图额外分配整幅RGBA或再次解码。
+      const canvas = document.createElement("canvas"); canvas.width = dims.w; canvas.height = Math.min(256, dims.h);
+      const context = canvas.getContext("2d", { willReadFrequently: true });
+      if (!context) throw Error("无法探测原图透明像素");
+      hasTransparency = false;
+      for (let y = 0; y < dims.h && !hasTransparency; y += canvas.height) {
+        signal?.throwIfAborted();
+        const h = Math.min(canvas.height, dims.h - y);
+        context.clearRect(0, 0, dims.w, canvas.height);
+        context.drawImage(image, 0, y, dims.w, h, 0, 0, dims.w, h);
+        const pixels = context.getImageData(0, 0, dims.w, h).data;
+        for (let i = 3; i < pixels.length; i += 4) if (pixels[i] < 255) { hasTransparency = true; break; }
+      }
+      canvas.width = canvas.height = 0;
+      vectorSourceTransparency(hash, hasTransparency);
+    }
+    return { src, hash, width: dims.w, height: dims.h, revision, bytes, hasTransparency };
   } finally { URL.revokeObjectURL(url); }
 }
-export function currentMainImage(nodeId: string): { node: AppNode; src: string } | undefined {
+export function currentMainImage(nodeId: string, boardId?: string): { node: AppNode; src: string } | undefined {
   const s = useBoard.getState();
-  const node = s.nodes.find((n) => n.id === nodeId);
-  const src = node && nodeMainImage(node, s.nodes, s.edges);
+  const board=boardId ? (s.activeId===boardId?s:s.boards[boardId]) : s.nodes.some(n=>n.id===nodeId)?s:Object.values(s.boards).find(b=>b.nodes.some(n=>n.id===nodeId));
+  const node = board?.nodes.find((n) => n.id === nodeId);
+  const src = node && nodeMainImage(node, board?.nodes, board?.edges);
   return node && src ? { node, src } : undefined;
 }
 export function nodeRevision(node: AppNode): number {
@@ -33,7 +60,8 @@ export function nodeRevision(node: AppNode): number {
 }
 export async function probeVectorSource(node: AppNode, signal?: AbortSignal): Promise<VectorSourceProbe & { bytes: Uint8Array }> {
   const s = useBoard.getState();
-  const src = nodeMainImage(node, s.nodes, s.edges);
+  const board=s.nodes.some(n=>n===node)?s:Object.values(s.boards).find(b=>b.nodes.some(n=>n===node));
+  const src = nodeMainImage(node, board?.nodes, board?.edges);
   if (!src) throw new Error("当前节点没有可重建的主图");
   return probeVectorAsset(src, nodeRevision(node), signal);
 }
@@ -50,8 +78,8 @@ export function assertDraftCas(node: AppNode, draft: VectorRebuildDraft): void {
 }
 export function requireActiveDraft(draft: VectorRebuildDraft): AppNode {
   const s = useBoard.getState();
-  if (s.activeId !== draft.boardId || !s.boards[draft.boardId]) throw new Error("已切换画布，请回原画布重新打开");
-  const node = s.nodes.find((n) => n.id === draft.nodeId);
+  if (!s.boards[draft.boardId]) throw new Error("原画布已不存在");
+  const node = (s.activeId===draft.boardId?s.nodes:s.boards[draft.boardId].nodes).find((n) => n.id === draft.nodeId);
   if (!node) throw new Error("节点已删除");
   assertDraftCas(node, draft);
   return node;
@@ -59,7 +87,7 @@ export function requireActiveDraft(draft: VectorRebuildDraft): AppNode {
 /** 草稿保存、节点移动不影响源槽与图片版本。 */
 export function assertHostSnapshot(draft: VectorRebuildDraft, src: string, revision: number): void {
   const node = requireActiveDraft(draft);
-  const current = currentMainImage(node.id);
+  const current = currentMainImage(node.id,draft.boardId);
   if (!current || current.src !== src || nodeRevision(node) !== revision) throw new Error("节点图片已变化，结果已拒绝");
 }
 export function assertHostProbe(draft: VectorRebuildDraft, probe: VectorSourceProbe): void {

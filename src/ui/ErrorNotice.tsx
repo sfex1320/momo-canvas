@@ -1,12 +1,22 @@
 import {useEffect,useRef} from 'react';
 import {compactError} from '../core/errorText';
+import {IcClose} from './icons';
 import './errorNotice.css';
 
 /** 关闭只收起提示，调用方保留结果和诊断记录。 */
-export function ErrorNotice({message,onClose,className='',loading=false}:{message:string;onClose:()=>void;className?:string;loading?:boolean}){
- return <div className={`error-feedback ${className}`}>
-  <p className="error-feedback-message" role={loading?'status':'alert'}>{compactError(message)}</p>
-  <button type="button" className="btn error-feedback-close" onClick={onClose}>关闭</button>
+export type ErrorNoticeProps = {message:string;onClose:()=>void;className?:string;loading?:boolean;autoHideMs?:number;tone?:'info'|'error'};
+export function ErrorNotice({message,onClose,className='',loading=false,autoHideMs,tone}:ErrorNoticeProps){
+ const compact = tone !== undefined || autoHideMs !== undefined;
+ const duration = autoHideMs ?? (tone === 'info' ? 3000 : tone === 'error' ? 6000 : 0);
+ const close = useRef(onClose);close.current=onClose;
+ const timer=useRef<ReturnType<typeof setTimeout> | undefined>(undefined),remaining=useRef(duration),started=useRef(0),hovered=useRef(false);
+ const clear=()=>{clearTimeout(timer.current);timer.current=undefined;};
+ const resume=()=>{clear();if(duration<=0||hovered.current)return;started.current=Date.now();timer.current=setTimeout(()=>close.current(),Math.max(0,remaining.current));};
+ useEffect(()=>{clear();remaining.current=duration;resume();return clear;},[message,duration,tone]);
+ useEffect(()=>{if(!compact)return;const key=(e:KeyboardEvent)=>{if(e.key==='Escape'&&!e.defaultPrevented){e.preventDefault();e.stopImmediatePropagation();close.current();}};window.addEventListener('keydown',key,true);return()=>window.removeEventListener('keydown',key,true);},[compact]);
+ return <div className={`error-feedback ${compact?'error-notice ':''}${className}`} data-tone={tone} onPointerEnter={()=>{hovered.current=true;if(timer.current){remaining.current=Math.max(0,remaining.current-(Date.now()-started.current));clear();}}} onPointerLeave={()=>{hovered.current=false;resume();}}>
+  <p className="error-feedback-message" role={loading||tone==='info'?'status':'alert'}>{compactError(message)}</p>
+  <button type="button" className={`btn error-feedback-close${compact?' icon-btn':''}`} aria-label={compact?'关闭提示':undefined} onClick={onClose}>{compact?<IcClose size={14}/>: '关闭'}</button>
  </div>;
 }
 

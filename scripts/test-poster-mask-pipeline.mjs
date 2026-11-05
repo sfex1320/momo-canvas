@@ -9,7 +9,8 @@ await mkdir('node_modules/.cache/poster-mask',{recursive:true});
 const file=resolve('node_modules/.cache/poster-mask/pipeline.cjs');
 await build({entryPoints:['src/core/poster/maskSplit.ts'],bundle:true,platform:'node',format:'cjs',outfile:file});
 const {splitPosterMasks}=require(file);
-const c=createCanvas(160,192),ctx=c.getContext('2d');ctx.fillStyle='#e0d0c0';ctx.fillRect(0,0,160,192);ctx.fillStyle='#104080';ctx.fillRect(50,50,60,100);
+// 该夹具专门验证非纯色背景的 Qwen 分支；纯色零调用由 P9e 运行时另验。
+const c=createCanvas(160,192),ctx=c.getContext('2d'),gradient=ctx.createLinearGradient(0,0,160,192);gradient.addColorStop(0,'#907060');gradient.addColorStop(1,'#f0e0c0');ctx.fillStyle=gradient;ctx.fillRect(0,0,160,192);ctx.fillStyle='#104080';ctx.fillRect(50,50,60,100);
 const bg=createCanvas(160,192);bg.getContext('2d').fillStyle='#e0d0c0';bg.getContext('2d').fillRect(0,0,160,192);
 const job={id:'test',sourceHash:'hash',sourceSrc:c.toDataURL(),sourceSize:{width:160,height:192},texts:[],splitEngine:'grabcut',plan:[{id:'p',name:'主体',role:'subject',box:[.2,.2,.6,.65],positivePoints:[[.5,.5]],description:'Product only.'},{id:'b',name:'背景',role:'background',box:[0,0,1,1],description:'Clean beige background.'}]};
 const script=await readFile('src-tauri/src/poster_masks.py','utf8'),saved=[];

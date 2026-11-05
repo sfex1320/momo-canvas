@@ -5,7 +5,7 @@
  * 同步方式单一控件承载自动推送/自动拉取（由模式派生，不暴露独立开关）。
  */
 import { useEffect, useState } from "react";
-import { Field, Row } from "../../../ui/kit";
+import { Switch } from "../../../ui/kit";
 import { PopSelect } from "../../../ui/PopSelect";
 import { useSettings } from "../../../core/stores/settingsStore";
 import { useEagle } from "../../../core/stores/eagleStore";
@@ -14,7 +14,7 @@ import { toast } from "../../../core/stores/uiStore";
 import { errMsg, isTauri } from "../../../core/utils";
 import type { EagleSyncMode, Settings } from "../../../core/types";
 import { IcEagle, IcFolder, IcRefresh } from "../../../ui/icons";
-import { SecHelp } from "../shared";
+import { SetCard, SetPage, SetRow } from "../SetUI";
 
 export function EagleTab() {
   const settings = useSettings((s) => s.settings);
@@ -57,6 +57,18 @@ export function EagleTab() {
     toast(r.ok ? `已连接：${r.message}` : r.message, r.ok ? "ok" : "err");
   };
 
+  const openPluginDir = async () => {
+    try {
+      const { invoke } = await import("@tauri-apps/api/core");
+      const dir = await invoke<string>("eagle_plugin_dir");
+      const { revealItemInDir } = await import("@tauri-apps/plugin-opener");
+      await revealItemInDir(dir);
+      toast(`已打开插件目录：${dir}`, "ok");
+    } catch (e) {
+      toast(errMsg(e), "err");
+    }
+  };
+
   const rootOptions = flattenFolders(library?.folders ?? []).map((f) => ({
     value: f.id,
     label: `${"　".repeat(f.depth)}${f.name}`,
@@ -73,57 +85,43 @@ export function EagleTab() {
     { text: "未检测", cls: "dim" };
 
   return (
-    <div className="set-page">
-      <div className="set-page-h">
-        <div className="set-page-t">Eagle 资产桥</div>
-        <div className="set-page-d">生成的作品自动收进 Eagle 归档，Eagle 里的素材也能拉回画布继续创作——启用后全程无感，失败自动重试。</div>
-      </div>
-
-      {/* —— 连接 —— */}
-      <div className="set-card">
-        <div className="set-card-h">
-          连接
-          <span className="sec-h-tail">
-            <span className={`set-badge ${badge.cls}`}>{badge.text}</span>
-          </span>
-        </div>
-        <label style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
-          <input type="checkbox" checked={eagle.enabled} onChange={(e) => patch({ enabled: e.target.checked })} />
-          <b>启用 Eagle 同步</b>
-        </label>
-        <Field label="Eagle 地址" hint="本机默认即可；改动后点「检测」生效">
-          <Row gap={8}>
-            <input className="input" style={{ maxWidth: 280 }} value={eagle.host} placeholder="http://127.0.0.1:41595"
-              onChange={(e) => patch({ host: e.target.value.trim() })} />
-            <button className="btn sm" disabled={busy || !eagle.enabled} onClick={() => void doDetect()}>
-              <IcRefresh size={13} /> 检测 Eagle
-            </button>
-          </Row>
-        </Field>
+    <SetPage title="Eagle 资产桥" desc="生成的作品自动收进 Eagle 归档，Eagle 里的素材也能拉回画布继续创作。">
+      {/* —— ① 连接 —— */}
+      <SetCard title="① 连接" badge={<span className={`set-badge ${badge.cls}`}>{badge.text}</span>}>
+        <SetRow label="启用 Eagle 同步" desc="启用后全程自动，失败会自动重试">
+          <Switch label="启用 Eagle 同步" on={eagle.enabled} onChange={(v) => patch({ enabled: v })} />
+        </SetRow>
+        <SetRow label="Eagle 地址" desc="本机默认即可；改动后点「检测」生效">
+          <input
+            className="input sm set-input-wide"
+            aria-label="Eagle 地址"
+            value={eagle.host}
+            placeholder="http://127.0.0.1:41595"
+            onChange={(e) => patch({ host: e.target.value.trim() })}
+          />
+          <button className="btn sm" disabled={busy || !eagle.enabled} onClick={() => void doDetect()}>
+            <IcRefresh size={13} /> 检测
+          </button>
+        </SetRow>
         {conn === "ready" && appInfo ? (
-          <div className="set-hint ok">
+          <p className="set-hint ok">
             已连接 Eagle {appInfo.version} · 素材库「{library?.name}」{bridgeSuffix()}
-          </div>
+          </p>
         ) : null}
-        {connectError ? <div className="set-hint danger">{connectError}</div> : null}
-      </div>
+        {connectError ? <p className="set-hint danger">{connectError}</p> : null}
+      </SetCard>
 
-      {/* —— 同步 —— */}
-      <div className="set-card">
-        <div className="set-card-h">
-          同步方式
-          <span className="sec-h-tail">
-            <SecHelp>
-              自动推送（推荐）：画布生成落库后自动进 Eagle，不等不卡。
-              双向同步在此基础上监听 Eagle 端的修改，素材在 Eagle 里被加工后会以新版本自动回流，原版本保留。
-              任何一端删除都只解除绑定，不删对方文件。
-            </SecHelp>
-          </span>
-        </div>
-        <Field label="同步方式">
+      {/* —— ② 同步方式 —— */}
+      <SetCard
+        title="② 同步方式"
+        className={eagle.enabled ? undefined : "set-card-muted"}
+        help={<>自动推送（推荐）：画布生成落库后自动进 Eagle，不等不卡。<br /><br />双向同步在此基础上监听 Eagle 端的修改，素材在 Eagle 里被加工后会以新版本自动回流，原版本保留。<br /><br />任何一端删除都只解除绑定，不删对方文件。</>}
+      >
+        <SetRow label="同步方式">
           <PopSelect
-            style={{ width: 260 }}
+            aria-label="同步方式"
             value={eagle.syncMode}
+            triggerIcon
             options={[
               { value: "manual", label: "手动同步", desc: "只在资产卡右键时上传", icon: <IcEagle size={13} /> },
               { value: "push", label: "自动推送（推荐）", desc: "生成后自动收进 Eagle", icon: <IcEagle size={13} /> },
@@ -131,92 +129,92 @@ export function EagleTab() {
             ]}
             onChange={(v) => patchMode(v as EagleSyncMode)}
           />
-        </Field>
-        <Field label="根文件夹" hint="MOMO 的作品在 Eagle 里统一收进它（画布名作子文件夹）；不存在时自动创建">
-          <Row gap={8}>
-            {library ? (
-              <>
-                <PopSelect
-                  style={{ width: 280 }}
-                  value={eagle.rootFolderId ?? ""}
-                  placeholder={rootOptions.length ? "选择现有文件夹…" : undefined}
-                  options={[
-                    { value: "", label: `自动创建「${eagle.rootFolderName || "MOMO"}」`, icon: <IcFolder size={13} /> },
-                    ...rootOptions,
-                  ]}
-                  onChange={(v) => patch({ rootFolderId: v || undefined })}
-                />
-                <button
-                  className="btn sm"
-                  title="确认根文件夹就位（不存在时自动创建）"
-                  onClick={() =>
-                    void ensureRootFolder({ createIfMissing: true })
-                      .then((id) => (id ? toast("根文件夹已就位", "ok") : toast("请先检测 Eagle", "err")))
-                      .catch((e) => toast(errMsg(e), "err"))
-                  }
-                >
-                  就位
-                </button>
-              </>
-            ) : (
-              <input className="input" style={{ maxWidth: 280 }} value={eagle.rootFolderName}
-                onChange={(e) => patch({ rootFolderName: e.target.value.trim() || "MOMO" })}
-                placeholder="Eagle-Momo" />
-            )}
-            {library && hasRootHit ? <span className="set-hint ok" style={{ alignSelf: "center" }}>✓ 已指定</span> : null}
-          </Row>
-        </Field>
-      </div>
+        </SetRow>
+        <SetRow label="根文件夹" desc={hasRootHit ? "✓ 已指定；画布名作子文件夹" : "作品统一收进它，画布名作子文件夹；不存在时自动创建"}>
+          {library ? (
+            <>
+              <PopSelect
+                aria-label="根文件夹"
+                value={eagle.rootFolderId ?? ""}
+                triggerIcon
+                placeholder={rootOptions.length ? "选择现有文件夹…" : undefined}
+                options={[
+                  { value: "", label: `自动创建「${eagle.rootFolderName || "MOMO"}」`, icon: <IcFolder size={13} /> },
+                  ...rootOptions,
+                ]}
+                onChange={(v) => patch({ rootFolderId: v || undefined })}
+              />
+              <button
+                className="btn sm"
+                title="确认根文件夹就位（不存在时自动创建）"
+                onClick={() =>
+                  void ensureRootFolder({ createIfMissing: true })
+                    .then((id) => (id ? toast("根文件夹已就位", "ok") : toast("请先检测 Eagle", "err")))
+                    .catch((e) => toast(errMsg(e), "err"))
+                }
+              >
+                就位
+              </button>
+            </>
+          ) : (
+            <input
+              className="input sm set-input-wide"
+              aria-label="根文件夹名称"
+              value={eagle.rootFolderName}
+              onChange={(e) => patch({ rootFolderName: e.target.value.trim() || "MOMO" })}
+              placeholder="MOMO"
+            />
+          )}
+        </SetRow>
+      </SetCard>
 
       {/* —— 状态 —— */}
-      <div className="set-card">
-        <div className="set-card-h">同步状态</div>
+      <SetCard
+        title="同步状态"
+        actions={
+          <>
+            <button className="btn sm" disabled={busy || !eagle.enabled} onClick={() => void doDetect()}>
+              立即核对
+            </button>
+            <button
+              className="btn sm"
+              disabled={!eagle.enabled}
+              onClick={() => {
+                const n = retryFailed();
+                toast(n ? `已重试 ${n} 个失败任务` : "没有失败的同步任务", n ? "ok" : "info");
+              }}
+            >
+              重试失败
+            </button>
+          </>
+        }
+      >
         <div className="set-stats">
           <div className="set-stat"><b>{stats.synced}</b><span>已同步</span></div>
           <div className="set-stat"><b>{stats.queued}</b><span>待处理</span></div>
-          <div className="set-stat"><b>{stats.conflict}</b><span>冲突</span></div>
-          <div className="set-stat"><b>{stats.failed}</b><span>失败</span></div>
+          <div className={`set-stat ${stats.conflict ? "warn" : ""}`}><b>{stats.conflict}</b><span>冲突</span></div>
+          <div className={`set-stat ${stats.failed ? "danger" : ""}`}><b>{stats.failed}</b><span>失败</span></div>
         </div>
-        <Row gap={8} style={{ marginTop: 12 }}>
-          <button className="btn sm" disabled={busy || !eagle.enabled} onClick={() => void doDetect()}>
-            立即核对
-          </button>
-          <button className="btn sm" disabled={!eagle.enabled} onClick={() => { const n = retryFailed(); toast(n ? `已重试 ${n} 个失败任务` : "没有失败的同步任务", n ? "ok" : "info"); }}>
-            重试失败任务
-          </button>
-        </Row>
-      </div>
+      </SetCard>
 
       {/* —— 插件 —— */}
-      <div className="set-card">
-        <div className="set-card-h">
-          Eagle 内的 MOMO Link 插件<span className="sec-h-tail"><SecHelp>装上后可直接在 Eagle 里选中素材发送到 MOMO 画布。插件随 MOMO 分发，不用单独下载。</SecHelp></span>
-        </div>
-        <Row gap={8} style={{ marginBottom: 10 }}>
-          <button
-            className="btn sm"
-            onClick={() => {
-              void (async () => {
-                try {
-                  const { invoke } = await import("@tauri-apps/api/core");
-                  const dir = await invoke<string>("eagle_plugin_dir");
-                  const { revealItemInDir } = await import("@tauri-apps/plugin-opener");
-                  await revealItemInDir(dir);
-                  toast(`已打开插件目录：${dir}`, "ok");
-                } catch (e) {
-                  toast(errMsg(e), "err");
-                }
-              })();
-            }}
-          >
-            <IcFolder size={14} /> 打开插件文件夹
+      <SetCard
+        title="MOMO Link 插件"
+        badge={<span className="set-badge dim">可选</span>}
+        desc="装上后可在 Eagle 里选中素材，直接发送到 MOMO 画布。插件随 MOMO 分发，无需单独下载。"
+        actions={
+          <button className="btn sm" onClick={() => void openPluginDir()}>
+            <IcFolder size={13} /> 打开插件文件夹
           </button>
-        </Row>
-        <div className="set-hint">
-          Eagle「插件」面板（左侧栏拼图图标）→ 右上「···」→ <b>安装本地插件</b> → 依次选择目录里的 <code>momo-link-service</code> 与 <code>momo-link-inspector</code> 两个文件夹。
-        </div>
-      </div>
-    </div>
+        }
+      >
+        <ol className="set-steps">
+          <li>在 Eagle 左侧栏打开「插件」面板（拼图图标）</li>
+          <li>点右上角「···」→ <b>安装本地插件</b></li>
+          <li>依次选择 <code>momo-link-service</code> 与 <code>momo-link-inspector</code> 两个文件夹</li>
+        </ol>
+      </SetCard>
+    </SetPage>
   );
 
   function bridgeSuffix(): string {

@@ -11,7 +11,7 @@ import { describeVideoInputCapability } from "../videoInputPreflight";
 
 import {agentFingerprint} from './fingerprint';
 export {agentFingerprint} from './fingerprint';
-export function agentModelsSignature() { const s = useSettings.getState().settings; return agentFingerprint({ models: s.models, protocols: s.customProtocols, comfy: s.comfy.host }); }
+export { agentModelsSignature } from './modelsSignature';
 /** 凭据仅留在已有模型服务内，不能进入任务、日志或规划上下文。 */
 export function safeAgentText(value: string, max = 12000): string {
   let text = value.slice(0, max).replace(/data:[^\s,]{1,100};base64,[A-Za-z0-9+/=_-]+/gi, "[已省略媒体编码]");

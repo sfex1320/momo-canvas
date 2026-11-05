@@ -8,6 +8,9 @@ export type AgentGoalLifecycleReview = {
   startedAt: number; finishedAt?: number; estimatedCost: number | null; model: string;
   sourceSnapshot: string; report?: GoalQualityReport; error?: string;
 };
+/** 完整UNVERIFIED是已收到的结论；只有运输结果未结算才禁止继续。 */
+export const agentGoalLifecycleReviewPending = (r: AgentGoalLifecycleReview): boolean => r.status === 'intent'
+  || r.status === 'unknown' && (!r.report?.verdict || !Number.isFinite(r.finishedAt) || !!r.error);
 export type AgentGoalLifecycleManifest = {
   originalGoal: string; complete: boolean; requirements: GoalDeliveryRequirement[]; uncoveredRequirements: string[];
   layout?: { source: string; taskIds: string[]; nodeIds: string[]; scope: 'board' | 'task' };

@@ -8,3 +8,10 @@
 .mnode-err .error-feedback-message{font-size:12px;padding:12px 22px;max-height:180px;box-shadow:var(--node-shadow)}
 .error-feedback.dialog-error{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:min(620px,calc(100vw - 48px));z-index:1602}
 
+/* 新调用显式启用紧凑提示；旧调用继续使用原有布局与关闭行为。 */
+.error-feedback.error-notice{display:flex;align-items:center;gap:var(--sp-2);padding:var(--sp-2) var(--sp-3);border:1px solid var(--border);border-radius:var(--r-sm);background:var(--panel-solid);color:var(--danger);text-align:left;min-width:0}
+.error-notice .error-feedback-message{flex:1;width:auto;min-width:0;margin:0;padding:0;border:0;border-radius:0;background:transparent;color:inherit;font-size:var(--fs-12);line-height:1.5;max-height:calc(var(--sp-8) * 2);overflow:auto}
+.error-notice[data-tone=info]{color:var(--text-2)}
+.error-notice .error-feedback-close{flex:none;min-width:var(--sp-6);width:var(--sp-6);height:var(--sp-6);padding:var(--sp-1);border:0;border-radius:var(--r-sm);color:var(--text-2)}
+.error-feedback.panel-notice{position:absolute;top:var(--panel-notice-top,calc(var(--sp-8) * 2));left:50%;transform:translateX(-50%);z-index:10;width:calc(100% - var(--sp-4) * 2);max-width:calc(var(--sp-8) * 24);margin:var(--sp-2) 0 0;pointer-events:auto}
+

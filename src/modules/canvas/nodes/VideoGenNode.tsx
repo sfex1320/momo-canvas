@@ -13,6 +13,7 @@ import { runFlow } from "../../../core/runner";
 import { saveVideoAs } from "../../../core/services/imageSaver";
 import { errMsg } from "../../../core/utils";
 import { useVideoDims, VideoThumb } from "../../../ui/VideoThumb";
+import { ResultThumbStrip } from "./ResultThumbStrip";
 import type { VideoGenData } from "../../../core/types";
 
 export const VideoGenNode = memo(function VideoGenNode({ id, data, selected }: NodeProps) {
@@ -21,6 +22,7 @@ export const VideoGenNode = memo(function VideoGenNode({ id, data, selected }: N
   const running = d.status === "running";
   // 宽度随结果视频比例自适应（竖屏窄、横屏宽）
   const dims = useVideoDims(d.resultUrl);
+  const nodeWidth = mediaNodeWidth(dims, 340);
 
   const save = async () => {
     if (!d.resultUrl) return;
@@ -46,7 +48,7 @@ export const VideoGenNode = memo(function VideoGenNode({ id, data, selected }: N
       status={d.status}
       error={d.error}
       selected={selected}
-      width={mediaNodeWidth(dims, 340)}
+      width={nodeWidth}
       hideUpstream
       media
       headExtra={
@@ -74,18 +76,8 @@ export const VideoGenNode = memo(function VideoGenNode({ id, data, selected }: N
         ) : d.resultUrl ? (
           <div className="media-main">
             <VideoThumb className="img-main" previewOnClick={false} src={d.resultUrl} />
-            {(d.resultUrls?.length ?? 0) > 1 ? (
-              <div className="media-thumbs nodrag">
-                {d.resultUrls!.map((u, i) => (
-                  <VideoThumb
-                    key={i}
-                    src={u}
-                    className={i === (d.picked ?? 0) ? "on" : ""}
-                    onClick={() => upd(id, { picked: i, resultUrl: u })}
-                  />
-                ))}
-              </div>
-            ) : null}
+            <ResultThumbStrip results={d.resultUrls ?? []} picked={d.picked} nodeWidth={nodeWidth} kind="video"
+              onPick={(picked, resultUrl) => upd(id, { picked, resultUrl })} />
           </div>
         ) : (
           <div className="gen-empty">

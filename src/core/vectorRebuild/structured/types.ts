@@ -21,14 +21,17 @@ export type StructureCorrection = { source: string } & (
   | { kind: 'ownershipLine'; partA: PartRef; partB: PartRef; line: [[number, number], [number, number]]; sideA: 'left' | 'right' }
   | { kind: 'laceRegion'; shoe: PartRef; box: [number, number, number, number] }
 );
-export interface StructuredOptions { tolerance?: number }
+export type ComputeDevice = 'auto' | 'gpu' | 'cpu';
+export interface ComputeReport { device:'GPU'|'CPU'; reason?:string; renderer?:string }
+export interface StructuredOptions { tolerance?: number; computeDevice?: ComputeDevice }
 export interface StructuredRedrawInput extends RasterPixels { masks?: PartMask[]; options?: StructuredOptions; structureCorrections?: StructureCorrection[] }
 export const STRUCTURED_STAGES = ['主色', '部件', '几何', '笔触', '鞋带', '层序', '补全', '输出'] as const;
 export type StructuredStage = typeof STRUCTURED_STAGES[number];
-export interface StructuredProgress { stage: StructuredStage; completed: number; total: number }
+export interface StructuredProgress { stage: StructuredStage; completed: number; total: number; detail?:string }
 export type ProgressListener = (progress: StructuredProgress) => void;
 export interface PaletteColor { id: string; rgb: number[]; lab: number[]; hex: string; pixels: number; share: number }
 export interface Purified {
+  transparent?: boolean;
   labels: Int16Array; coverages: Float32Array[]; palette: PaletteColor[];
   diagnostics: { stablePixels: number; mixedPixels: number; candidates: { k: number; labMse: number }[]; selected: number; selection: string; alphaPolicy: string };
 }
@@ -45,7 +48,7 @@ export interface Segment {
 export interface Deviation { max: number; mean: number; samples: number; samplingStep?: number; reference?: string; method?: string }
 export interface SidedDeviation { inward: number; outward: number; samplingStep: number; limit: number }
 export interface Primitive { type: string; center?: Point; rx?: number; ry?: number; rotation?: number; residual?: number; radius?: number; sweep?: number }
-export interface FitOptions { tolerance?: number; sidePolicy?: string; materialSide?: number; bias?: number; signedDistance?: ((p: Point) => number) | null }
+export interface FitOptions { tolerance?: number; sidePolicy?: string; materialSide?: number; bias?: number; signedDistance?: ((p: Point) => number) | null; smoothing?: number; strategy?:'adaptive'; symmetricLimit?:number; outerLimit?:number; smoothingSigma?:number; additiveSmoothing?:boolean; cornerTurn?:number; cornerWindowPx?:number; contourBudget?:number; curveRounding?:number }
 export interface FitPath {
   closed: boolean; anchors: Anchor[]; segments: Segment[]; primitive: Primitive | null; sourcePointCount: number;
   deviation: Deviation; sidedDeviation?: SidedDeviation; g1: { checked?: number; maxSin: number };
@@ -94,8 +97,9 @@ export interface LayerRelation {
   boundaryPixels?: number; rule?: string; rejectedReason?: string;
 }
 export interface LayerOrder { ordered: (Part & { z: number })[]; accepted: LayerRelation[]; rejected: LayerRelation[]; evidence?: LayerEvidence[]; graph?: SkeletonGraph }
-export interface DrawingGeometry { role: string; color: string; points: Point[]; closed: boolean; materialSide?: number; paintMode?: string; description?: string; sourceStrokeIndices?: number[] }
+export interface DrawingGeometry { role: string; color: string; points: Point[]; closed: boolean; materialSide?: number; paintMode?: string; description?: string; preserveAlpha?:boolean; alphaInset?:number; underlayMax?:number; sourceStrokeIndices?: number[] }
 export interface DrawingSource extends Part {
+  hasAlphaBase?: boolean;
   bbox: number[]; geometries: DrawingGeometry[]; laceEntries: (Omit<LaceEntry, 'mask'> & { mask?: undefined; contours: { points: Point[]; materialSide: number }[] })[];
   laceColor: string; crossings: Crossing[]; strokeCalibrations: Omit<Stroke, 'points'>[]; hasFaces: boolean;
 }
@@ -113,8 +117,9 @@ export interface OcclusionRecord {
 }
 export interface VariantSummary { tolerance: number; anchors: number; paths: number; maxDeviation: number; meanDeviation: number; overTolerance: number; g1MaxSin: number }
 export interface DrawingPlan {
+  transparent?: boolean;
   schema: 'momo-part-redraw-p2'; schemaVersion: 2; name: string; width: number; height: number; sourceSha256: string;
-  options: { tolerance: number; scoreThreshold: number; nmsThreshold: number }; palette: PaletteColor[]; white: number; black: number;
+  options: { tolerance: number; computeDevice?:ComputeDevice; scoreThreshold: number; nmsThreshold: number }; palette: PaletteColor[]; white: number; black: number;
   structureCorrections?: StructureCorrection[];
   parts: DrawingPart[]; occlusion: OcclusionRecord[]; variants: VariantSummary[];
   layers: { accepted: LayerRelation[]; rejected: LayerRelation[]; evidence: LayerEvidence[] };
@@ -132,7 +137,9 @@ export interface StructuredPart {
 export interface StructuredRedrawResult {
   svg: string; parts: StructuredPart[]; plan: DrawingPlan;
   metrics: PixelMetrics & { anchors: { total: number; paper: number; byPart: { id: string; part: string; z: number; anchors: number; silhouetteAnchors: number }[] }; shoelaceStrokes: number; core: CoreBlackMetrics };
-  timings: Record<StructuredStage | 'total', number>;
+  timings: Record<StructuredStage | 'total', number> & {compute?:ComputeReport};
 }
-export type WorkerRequest = { type: 'run'; input: StructuredRedrawInput };
-export type WorkerResponse = { type: 'progress'; progress: StructuredProgress } | { type: 'result'; result: StructuredRedrawResult } | { type: 'error'; error: string };
+export interface PartAdjustment { tolerance: number; smoothing: number }
+export type PartAdjustments = Record<string, PartAdjustment>;
+export type WorkerRequest = { type: 'run'; candidateId?: string; input: StructuredRedrawInput } | { type: 'refitParts'; candidateId: string; adjustments: PartAdjustments; qualityParts?:string[]; candidate: import('../structuredCandidate').StructuredCandidate; input?: StructuredRedrawInput; checkpoint?:import('./refit').RefitCheckpoint };
+export type WorkerResponse = { type: 'progress'; progress: StructuredProgress } | { type: 'result'; result: StructuredRedrawResult; checkpoint?:import('./refit').RefitCheckpoint } | { type: 'refitResult'; result: import('./refit').RefitResult; checkpoint?:import('./refit').RefitCheckpoint } | { type: 'cacheMiss' } | { type: 'error'; error: string };

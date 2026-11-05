@@ -1,4 +1,6 @@
 import { prepareNodeDrag } from "../../core/nodeDrag";
+import {trackRunCommand} from '../../core/runControl';
+import {pushError} from '../../core/stores/uiStore';
 import { absoluteNodePosition, isOrdinaryGroup, ordinaryGroupDropTarget } from "../../core/groupLayout";
 /**
  * 智能画布 — 单一画布范式：
@@ -7,7 +9,7 @@ import { absoluteNodePosition, isOrdinaryGroup, ordinaryGroupDropTarget } from "
  *  滚轮缩放 · 右键空白/节点弹快捷菜单 · 双击空白添加节点 · 拖线到空白快速建节点 · 拖入图片/文本 · Ctrl+V 粘贴
  *  拖节点时鼠标悬到目标节点上自动连线（左半=作上游，右半=作下游，虚线框预告）· G 建组 · I 忽略 · Ctrl+Z/Y 撤销重做
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   ReactFlow,
   Background,
@@ -41,7 +43,7 @@ import { EnhanceConfigPanel, VectorizeConfigPanel } from "./EditPanels";
 import { isVoiceCallActive, startVoiceCall, stopVoiceCall } from "../../core/voiceChat";
 import type { AppNode, BoardTemplate, GroupData, NodeKind } from "../../core/types";
 import { errMsg, fileToDataUrl, matchHotkey, isTauri } from "../../core/utils";
-import { shouldIgnoreCanvasHotkey } from "../../core/hotkeys";
+import { hasCanvasHotkeyOverlay, isTextEditingElement, shouldIgnoreCanvasHotkey } from "../../core/hotkeys";
 import { launchComfy, useComfyRuntime } from "../../core/comfyRuntime";
 import { useComfy } from "../../core/stores/comfyStore";
 import { NODE_CATALOG } from "./nodeCatalog";
@@ -54,11 +56,11 @@ import { RUNNABLE_KINDS, runAllFlows, runFlow, runTailSequence } from "../../cor
 import { nodeMainImage, canvasReferenceImages } from "../../core/nodeImages";
 import { useAgent } from "../../core/stores/agentStore";
 import { layerGroupForExport } from "../../core/elementSplit";
-import { exportLayeredPsd, exportLayeredTiff } from "../../core/layering";
+import { exportLayeredPsd, exportPhotoshopTiff } from "../../core/layering";
 import { elementComposePrompt } from "../../core/editPrompts";
 import { abortAll, abortNode, useRunTasks } from "../../core/runControl";
 import { ContextMenu, type CmItem } from "./ContextMenu";
-import { IcBulb, IcClapper, IcCopy, IcCursor, IcEcom, IcEyeOff, IcFit, IcGrid, IcGroup, IcLayers, IcLock, IcLogo, IcOrbit, IcPlay, IcPlus, IcMin, IcTrash, IcUndo, IcRedo, IcUpscale, IcVector, IcWand } from "../../ui/icons";
+import { IcBulb, IcClapper, IcCopy, IcCursor, IcEcom, IcEyeOff, IcFit, IcGrid, IcGroup, IcLayers, IcLock, IcLogo, IcOrbit, IcPlay, IcPlus, IcMin, IcTrash, IcUndo, IcRedo, IcUpscale, IcWand } from "../../ui/icons";
 import { ErrorBoundary } from "../../ui/ErrorBoundary";
 
 import { ImageNode } from "./nodes/ImageNode";
@@ -99,17 +101,18 @@ function sendImagesToAgent(images: string[]) {
 }
 
 const hasBlockingPanel = (ui: ReturnType<typeof useUi.getState>) => ui.settingsOpen || ui.templateMgrOpen ||
-  ui.comfySyncOpen || ui.skillMgrOpen || ui.ggufImportOpen || ui.localLlmSetupOpen || !!ui.lightbox ||
+  ui.comfySyncOpen || ui.skillMgrOpen || ui.ggufImportOpen || ui.localLlmSetupOpen || !!ui.lightbox || !!ui.lightboxList || !!ui.vectorRebuildNodeId ||
   !!ui.seqPreview || !!ui.layerEditorNodeId || !!ui.planarSheetNodeId || !!ui.mediaEdit || ui.spotlightOpen || ui.searchOpen;
 
 /** 一键清空画布：首次点击进入确认态（2.5 秒内再点执行），入撤销历史可 Ctrl+Z 恢复 */
 function ClearAllBtn() {
   const [arm, setArm] = useState(false);
+  const undoKey = useSettings(s => s.settings.hotkeys.undo);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   return (
     <button
       className={`tb-btn ${arm ? "arm-danger" : ""}`}
-      title={arm ? "再点一次确认清空整个画布（Ctrl+Z 可撤销）" : "一键清空画布：移除全部节点与连线（需点两次确认，可撤销）"}
+      title={arm ? `再点一次确认清空整个画布（${undoKey.toUpperCase() || '工具栏撤销'} 可撤销）` : "一键清空画布：移除全部节点与连线（需点两次确认，可撤销）"}
       onClick={() => {
         if (!arm) {
           setArm(true);
@@ -120,7 +123,7 @@ function ClearAllBtn() {
         if (timer.current) clearTimeout(timer.current);
         setArm(false);
         useBoard.getState().clearAll();
-        toast("画布已清空（Ctrl+Z 可整体恢复）", "ok");
+        toast("画布已清空，可整体撤销恢复", "ok");
       }}
     >
       <IcTrash size={18} />
@@ -178,10 +181,12 @@ function EdgeBoxSelect() {
     };
     window.addEventListener("keydown", kd);
     window.addEventListener("keyup", ku);
-    window.addEventListener("blur", () => (ctrlHeld.current = false));
+    const blur = () => { ctrlHeld.current = false; };
+    window.addEventListener("blur", blur);
     return () => {
       window.removeEventListener("keydown", kd);
       window.removeEventListener("keyup", ku);
+      window.removeEventListener("blur", blur);
     };
   }, []);
 
@@ -255,8 +260,9 @@ function snapConnection(
 /** 可运行节点类型集合（模块级常量，来自 runner 的 RUNNABLE_KINDS 单一来源） */
 const RUNNABLE_KINDS_SET = new Set(RUNNABLE_KINDS);
 
-/** 图层组导出：成员按 y 序（=层序）读取 → 本地合成预览 → 分层 PSD / 多页 TIFF */
+/** 图层组导出：成员按 y 序（=层序）读取 → 本地合成预览 → 分层 PSD / Photoshop 分层 TIFF */
 async function exportLayerGroupAs(groupId: string, format: "psd" | "tiff") {
+  return trackRunCommand('图层组导出',{nodeId:groupId,boardId:useBoard.getState().activeId},async()=>{
   try {
     const data = await layerGroupForExport(groupId);
     if (!data || data.layers.length < 2) {
@@ -266,11 +272,12 @@ async function exportLayerGroupAs(groupId: string, format: "psd" | "tiff") {
     const path =
       format === "psd"
         ? await exportLayeredPsd(data)
-        : await exportLayeredTiff(data.layers);
+        : await exportPhotoshopTiff(data);
     toast(`分层文件已导出 → ${path}`, "ok");
   } catch (e) {
-    if (errMsg(e) !== "已取消导出") toast(`导出失败：${errMsg(e)}`, "err");
+    throw e;
   }
+  }).catch(e=>{if(errMsg(e)!=='已取消导出')pushError('图层组导出',errMsg(e));});
 }
 
 /** 图层组 AI 合成：建一个连好组的 imageGen 节点（模板提示词已填好）；不自动运行，费用确认交给生成按钮的预算闸 */
@@ -378,6 +385,7 @@ export function SmartCanvas() {
   const canRedo = useBoard((s) => s.canRedo);
 
   const zen = useUi((s) => s.zen);
+  const agentOpen = useUi((s) => s.agentOpen);
   const galleryOpen = useUi((s) => s.galleryOpen);
   const toggleZen = useUi((s) => s.toggleZen);
   const setAddMenu = useUi((s) => s.setAddMenu);
@@ -391,13 +399,40 @@ export function SmartCanvas() {
   const hotkeys = useSettings((s) => s.settings.hotkeys);
   const dockShift = galleryOpen && !zen ? 304 : 0;
 
-  const { screenToFlowPosition, getIntersectingNodes, zoomIn, zoomOut, fitView, deleteElements, setViewport: applyViewport } = useReactFlow();
+  const { screenToFlowPosition, getIntersectingNodes, zoomIn, zoomOut, fitView, setViewport: applyViewport } = useReactFlow();
+  const runNavigation=useUi(s=>s.runNavigation);
+  useEffect(()=>{
+    if(!runNavigation)return;
+    const task=runNavigation, board=useBoard.getState();
+    if(!board.boards[task.boardId]){useUi.setState({runNavigation:null});return;}
+    board.switchBoard(task.boardId);
+    const frame=requestAnimationFrame(()=>{
+      const state=useBoard.getState();
+      if(state.activeId!==task.boardId||!state.nodes.some(n=>n.id===task.nodeId))return;
+      state.onNodesChange(state.nodes.map(n=>({type:'select' as const,id:n.id,selected:n.id===task.nodeId})));
+      void fitView({nodes:[{id:task.nodeId}],duration:220,maxZoom:1.15,padding:.5}).then(async()=>{
+        if(useUi.getState().runNavigation!==task||useBoard.getState().activeId!==task.boardId)return;
+        const ui=useUi.getState();
+        if(task.editor==='vector')ui.setVectorRebuildNodeId(task.nodeId);
+        if(task.editor==='quick'||task.editor==='poster'||task.editor==='planar'){useUi.setState({layerEditorMode:task.editor==='poster'?'poster':'quick',quickElementStep:task.editor==='poster'?null:task.kind==='立体转平面矢量'?1:/识别|命名|检测/.test(task.kind)?2:3});ui.setLayerEditorNodeId(task.nodeId);}
+        if(task.editor==='scene')useUi.setState({sceneEditorNodeId:task.nodeId});
+        if(task.editor==='edit')useUi.setState({nodeEditNavigation:{nodeId:task.nodeId,view:task.editView??'menu'}});
+        if(task.editor==='media'&&task.mediaMode)ui.openMediaEdit(task.nodeId,task.mediaMode);
+        if(task.editor==='director'){if(task.projectId){const {useDirector}=await import('../../core/stores/directorStore');const project=useDirector.getState().getById(task.projectId);if(project&&task.editView)useDirector.getState().updateProject(project.id,{studioUi:{...project.studioUi,station:task.editView as import('../../core/types').StudioStation}});if(task.segmentId){const {useDirectorCtx}=await import('../../core/directorContext');useDirectorCtx.getState().setSeg(task.segmentId);}}const node=state.nodes.find(n=>n.id===task.nodeId);useUi.setState({directorNodeId:task.nodeId,directorProjectId:(node?.data as {projectId?:string}).projectId??null,directorOpen:true});}
+        task.reopen?.();
+        useUi.setState({runNavigation:null});
+      });
+    });
+    return()=>cancelAnimationFrame(frame);
+  },[runNavigation,fitView]);
+
   const activeId = useBoard((s) => s.activeId);
   const [zoomPct, setZoomPct] = useState(100);
   const [largeMinimap,setLargeMinimap]=useState(false);
 
   /* ---- 视图位置记忆：进入画布时恢复上次的位置/缩放，没有记录才自适应 ---- */
   useEffect(() => {
+    if(useUi.getState().runNavigation?.boardId===activeId)return;
     const vp = useBoard.getState().boards[activeId]?.meta.viewport;
     if (vp) {
       void applyViewport(vp);
@@ -409,6 +444,78 @@ export function SmartCanvas() {
   }, [activeId, applyViewport, fitView]);
   const [drawRect, setDrawRect] = useState<{ x1: number; y1: number; x2: number; y2: number } | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
+  const dockRef = useRef<HTMLDivElement>(null);
+  const viewCtrlRef = useRef<HTMLDivElement>(null);
+  // 按可见画布居中，碰到左下视图条时上抬；尺寸仍交给既有紧凑规则。
+  useLayoutEffect(() => {
+    const wrap = wrapRef.current, dock = dockRef.current, controls = viewCtrlRef.current;
+    if (zen || !wrap || !dock || !controls) return;
+    let panels: Element[] = [];
+    let retryFrame = 0, attempts = 0;
+    const measure = () => {
+      const canvas = wrap.getBoundingClientRect();
+      const visibleRight = panels.reduce((right, panel) => {
+        const rect = panel.getBoundingClientRect(), css = getComputedStyle(panel);
+        if (!rect.width || !rect.height || css.visibility === 'hidden' || css.display === 'none' ||
+            rect.right <= canvas.left || rect.left >= canvas.right || rect.bottom <= canvas.top || rect.top >= canvas.bottom) return right;
+        return Math.min(right, Math.max(canvas.left, rect.left));
+      }, canvas.right);
+      const visibleWidth = visibleRight - canvas.left;
+      dock.style.setProperty('--dock-visible-width', `${visibleWidth}px`);
+      // 暂置左缘量宽，避免两行网格的 auto 宽度受上一次 left 限制。
+      dock.style.setProperty('--dock-width', `${visibleWidth}px`);
+      const size = dock.getBoundingClientRect();
+      dock.style.setProperty('--dock-width', `${size.width}px`);
+      const ctrl = controls.getBoundingClientRect(), css = getComputedStyle(dock);
+      const left = canvas.left + (visibleWidth - size.width) / 2;
+      const gap = parseFloat(css.getPropertyValue('--sp-3'));
+      const overlaps = left < ctrl.right + gap && left + size.width > ctrl.left - gap;
+      const bottom = overlaps
+        ? canvas.bottom - ctrl.top + parseFloat(css.getPropertyValue('--sp-2'))
+        : parseFloat(css.getPropertyValue('--dock-rest-bottom'));
+      dock.style.setProperty('--dock-bottom', `${bottom}px`);
+      // 生成栏在 wrap 内继承目标顶距，与坞同步过渡，不采样动画中的位置。
+      wrap.style.setProperty('--dock-top', `${bottom + size.height}px`);
+    };
+    const resize = new ResizeObserver(measure);
+    [wrap, dock, controls].forEach(element => resize.observe(element, {box:'border-box'}));
+    const syncPanels = () => {
+      const next = [...document.querySelectorAll('.agent-panel,.gallery-dock')];
+      if (next.length !== panels.length || next.some((panel, i) => panel !== panels[i])) {
+        panels.forEach(panel => resize.unobserve(panel));
+        panels = next;
+        panels.forEach(panel => resize.observe(panel, {box:'border-box'}));
+        measure();
+      }
+    };
+    // 面板可能延迟挂载；最多重查 30 帧，不监听画布节点的 style/class 变化。
+    const findPanels = () => {
+      syncPanels();
+      if (++attempts < 30 && ((agentOpen && !panels.some(panel => panel.matches('.agent-panel'))) ||
+          (galleryOpen && !panels.some(panel => panel.matches('.gallery-dock'))))) {
+        retryFrame = requestAnimationFrame(findPanels);
+      }
+    };
+    const onPanelMotionEnd = (event: Event) => {
+      if (event.target instanceof Element && event.target.matches('.agent-panel,.gallery-dock')) {
+        syncPanels();
+        measure();
+      }
+    };
+    document.addEventListener('animationend', onPanelMotionEnd, true);
+    document.addEventListener('transitionend', onPanelMotionEnd, true);
+    window.addEventListener('resize', measure);
+    findPanels();
+    measure();
+    return () => {
+      resize.disconnect();
+      cancelAnimationFrame(retryFrame);
+      wrap.style.removeProperty('--dock-top');
+      document.removeEventListener('animationend', onPanelMotionEnd, true);
+      document.removeEventListener('transitionend', onPanelMotionEnd, true);
+      window.removeEventListener('resize', measure);
+    };
+  }, [zen, agentOpen, galleryOpen]);
   // 点击节点内的交互控件（按钮/输入/选择/富文本编辑器）时置 true：阻止这次点击选中节点 / 弹出底部面板
   const clickOnControl = useRef(false);
 
@@ -620,7 +727,7 @@ export function SmartCanvas() {
           });
           items.push({
             group: "图层组",
-            label: "导出分层 TIFF",
+            label: "导出分层 TIFF（Photoshop）",
             icon: <IcLayers size={15} />,
             onClick: () => void exportLayerGroupAs(node.id, "tiff"),
           });
@@ -676,7 +783,6 @@ export function SmartCanvas() {
         items.push({ group: "编辑处理", label: "智能合成", icon: <IcLayers size={15} />, onClick: () => b.spawnEdit(node.id, "sceneComposite") });
         items.push({ group: "编辑处理", label: "多角度", icon: <IcOrbit size={15} />, onClick: () => b.spawnEdit(node.id, "multiAngle") });
         items.push({ group: "编辑处理", label: "超清放大", icon: <IcUpscale size={15} />, onClick: () => b.spawnEdit(node.id, "enhanceLocal") });
-        items.push({ group: "编辑处理", label: "智能矢量", icon: <IcVector size={15} />, onClick: () => b.spawnEdit(node.id, "vectorize") });
       }
       if (!multi && kind === "image") {
         items.push({ group: "编辑处理", label: "电商长图", icon: <IcEcom size={15} />, onClick: () => b.spawnEdit(node.id, "ecomImage") });
@@ -692,7 +798,7 @@ export function SmartCanvas() {
       }
       items.push({ sep: true });
       items.push({ group: "节点", label: multi ? `复制 ${targets.length} 个` : "复制节点", onClick: () => b.cloneNodes(ids) });
-      items.push({ group: "节点", label: multi ? `删除 ${targets.length} 个` : "删除节点", danger: true, onClick: () => ids.forEach((id) => b.removeNode(id)) });
+      items.push({ group: "节点", label: multi ? `删除 ${targets.length} 个` : "删除节点", danger: true, onClick: () => b.removeElements(ids) });
       items.push({ group: "节点", label: isIgnored ? "取消忽略" : "忽略", onClick: () => b.toggleIgnoreSelected() });
       if (targets.length >= 2) {
         const allGrouped = targets.every((n) => n.parentId);
@@ -849,9 +955,9 @@ export function SmartCanvas() {
       // 导演台工位打开时粘贴归工位管（剧本/素材入库），画布不劫持
       if (useUi.getState().directorOpen) return;
       const el = document.activeElement as HTMLElement | null;
-      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable)) return;
+      if (isTextEditingElement(el) || isTextEditingElement(e.target as Element | null) || e.defaultPrevented) return;
       // 资产库/角色库等弹层打开时不劫持粘贴
-      if (useUi.getState().settingsOpen || useUi.getState().templateMgrOpen) return;
+      if (hasBlockingPanel(useUi.getState()) || hasCanvasHotkeyOverlay()) return;
       const center = screenToFlowPosition({ x: window.innerWidth / 2, y: window.innerHeight / 2 });
       const items = Array.from(e.clipboardData?.items ?? []);
       for (const it of items) {
@@ -994,11 +1100,22 @@ export function SmartCanvas() {
     const onKey = (e: KeyboardEvent) => {
       const el = document.activeElement as HTMLElement | null;
       const ui = useUi.getState();
-      const overlayOpen = hasBlockingPanel(ui) ||
-        !!document.querySelector('.modal-mask, [role="dialog"], [aria-modal="true"]');
-      if (shouldIgnoreCanvasHotkey(e, el, overlayOpen)) return;
       const hk = useSettings.getState().settings.hotkeys;
       const hit = (a: keyof typeof hk) => matchHotkey(e, hk[a]);
+      // 仅当前弹层自身可用同一快捷键关闭；其他弹层仍有优先权。
+      if (!shouldIgnoreCanvasHotkey(e, el, hasBlockingPanel(ui)) && !isTextEditingElement(e.target as Element | null)) {
+        const owner = hit("assets") && useAssets.getState().open ? "assets" :
+          hit("errCenter") && ui.errlogOpen ? "errCenter" : hit("runLog") && ui.runLogOpen ? "runLog" : null;
+        if (owner && !hasCanvasHotkeyOverlay(document, owner)) {
+          e.preventDefault();
+          if (owner === "assets") useAssets.getState().setOpen(false);
+          else if (owner === "errCenter") ui.setErrlogOpen(false);
+          else ui.setRunLogOpen(false);
+          return;
+        }
+      }
+      const overlayOpen = hasBlockingPanel(ui) || hasCanvasHotkeyOverlay();
+      if (shouldIgnoreCanvasHotkey(e, el, overlayOpen) || isTextEditingElement(e.target as Element | null)) return;
       // 导演台全屏打开时画布快捷键全部让位（监看器有自己的 J/K/L、←→、Space 等，方案 §7.3），
       // 只保留「打开/关闭导演台」这一个出口
       if (useUi.getState().directorOpen) {
@@ -1028,7 +1145,7 @@ export function SmartCanvas() {
       } else if (hit("delete")) {
         e.preventDefault();
         const board = useBoard.getState();
-        void deleteElements({ nodes: board.nodes.filter(n => n.selected), edges: board.edges.filter(edge => edge.selected) });
+        board.removeElements(board.nodes.filter(n => n.selected).map(n => n.id), board.edges.filter(edge => edge.selected).map(edge => edge.id));
       } else if (hit("runAll")) {
         e.preventDefault();
         void runAllFlows();
@@ -1042,10 +1159,13 @@ export function SmartCanvas() {
           }
         }
       } else if (hit("fitView")) {
+        e.preventDefault();
         void fitView({ duration: 300, padding: 0.15, maxZoom: 1 });
       } else if (hit("zoomIn")) {
+        e.preventDefault();
         void zoomIn({ duration: 150 });
       } else if (hit("zoomOut")) {
+        e.preventDefault();
         void zoomOut({ duration: 150 });
       } else if (hit("assets")) {
         const a = useAssets.getState();
@@ -1132,7 +1252,7 @@ export function SmartCanvas() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [toggleZen, duplicateNode, deleteElements, fitView, zoomIn, zoomOut, undo, redo, toggleTool, groupAction, toggleIgnoreSelected, addAtCenter]);
+  }, [toggleZen, duplicateNode, fitView, zoomIn, zoomOut, undo, redo, toggleTool, groupAction, toggleIgnoreSelected, addAtCenter]);
 
   /* ---- 拖拽事件的指针画布坐标（鼠标/触摸通吃） ---- */
   const dragMouse = useCallback(
@@ -1443,6 +1563,10 @@ export function SmartCanvas() {
       }}
       onMouseDownCapture={(e) => {
         const onControl = prepareNodeDrag(e.target);
+        // d3 平移会阻止 mousedown 默认失焦；先把编辑焦点交还给画布。
+        if (!onControl && (e.target as Element).closest('.react-flow') && isTextEditingElement(document.activeElement)) {
+          (document.activeElement as HTMLElement).blur();
+        }
         // Alt+拖拽复制节点：拦截在 React Flow 拖动/框选之前（可交互控件上不抢）
         if (e.button !== 0 || !e.altKey) return;
         const t = e.target as HTMLElement;
@@ -1611,14 +1735,15 @@ export function SmartCanvas() {
       ) : null}
 
       {!zen ? (
-        <div className="dock glass">
+        <div className="dock glass" ref={dockRef}>
           {NODE_CATALOG.filter((i) => !i.dockHidden).map((i) => {
             const sep = i.group !== lastGroup && lastGroup !== "";
             lastGroup = i.group;
             return (
               <div key={i.kind} style={{ display: "contents" }}>
                 {sep ? <div className="dock-sep" /> : null}
-                <div
+                <button
+                  type="button"
                   className="dock-item"
                   title={`${i.desc}（快捷键 ${(hotkeys[i.hotkey] || "未绑定").toUpperCase()} · 点击添加到视图中心，或拖到画布任意位置）`}
                   draggable
@@ -1630,7 +1755,7 @@ export function SmartCanvas() {
                 >
                   <span className="di-ic">{i.icon}</span>
                   {i.label}
-                </div>
+                </button>
               </div>
             );
           })}
@@ -1638,7 +1763,7 @@ export function SmartCanvas() {
       ) : null}
 
       {!zen ? (
-        <div className="view-ctrl glass">
+        <div className="view-ctrl glass" ref={viewCtrlRef}>
           <button
             className="run-all-btn"
             title="一键运行：画布内所有工作流都从头按顺序运行"
@@ -1647,10 +1772,10 @@ export function SmartCanvas() {
             <IcPlay size={15} /> 运行全部
           </button>
           <div className="vc-sep" />
-          <button className="icon-btn" title="撤销 (Ctrl+Z)" disabled={!canUndo} style={{ opacity: canUndo ? 1 : 0.35 }} onClick={undo}>
+          <button className="icon-btn" title={`撤销 (${hotkeys.undo.toUpperCase() || '未绑定'})`} disabled={!canUndo} style={{ opacity: canUndo ? 1 : 0.35 }} onClick={undo}>
             <IcUndo size={17} />
           </button>
-          <button className="icon-btn" title="重做 (Ctrl+Y)" disabled={!canRedo} style={{ opacity: canRedo ? 1 : 0.35 }} onClick={redo}>
+          <button className="icon-btn" title={`重做 (${hotkeys.redo.toUpperCase() || '未绑定'})`} disabled={!canRedo} style={{ opacity: canRedo ? 1 : 0.35 }} onClick={redo}>
             <IcRedo size={17} />
           </button>
           <div className="vc-sep" />

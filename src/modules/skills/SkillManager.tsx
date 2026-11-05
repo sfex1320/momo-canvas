@@ -15,12 +15,43 @@ import { toast } from "../../core/stores/uiStore";
 import { importSkillMd, importSkillPackage, importClaudeSkillZip } from "../../core/skillImport";
 import { analyzeSkillMeta, type SkillKindAnalysis } from "../../core/skillAnalyzer";
 import { errMsg } from "../../core/utils";
-import { IcWand, IcStar, IcTrash, IcUpload, IcCheck, IcSparkles } from "../../ui/icons";
+import { IcWand, IcStar, IcTrash, IcUpload, IcCheck, IcSparkles, IcGrid, IcText, IcImage, IcVideo, IcTag, IcEdit } from "../../ui/icons";
 import { SKILL_CONTEXTS, SKILL_CONTEXT_LABEL, type MomoSkill, type SkillContext } from "../../core/skillTypes";
 
 /** 标签与合法表统一走 skillTypes 的单一来源（新增工位上下文只改那里） */
 const CONTEXT_LABEL: Record<SkillContext, string> = SKILL_CONTEXT_LABEL;
 const ALL_CONTEXTS = SKILL_CONTEXTS;
+
+type SkillFilter = "all" | "text" | "image" | "video" | "uncategorized";
+export const SKILL_FILTER_CONTEXTS: Record<"text" | "image" | "video", readonly SkillContext[]> = {
+  text: ["prompt.text"],
+  image: ["prompt.image", "agent.image", "studio.image", "poster.layout", "ecom.layout"],
+  video: ["prompt.video", "agent.video", "director.project", "director.segment", "studio.director", "studio.mv"],
+};
+
+export function skillMatchesFilter(skill: Pick<MomoSkill, "contexts">, filter: SkillFilter): boolean {
+  if (filter === "all") return true;
+  if (filter === "uncategorized") return skill.contexts.length === 0;
+  return skill.contexts.some((context) => SKILL_FILTER_CONTEXTS[filter].includes(context));
+}
+
+export function countSkillFilters(skills: readonly Pick<MomoSkill, "contexts">[]): Record<SkillFilter, number> {
+  const counts = { all: skills.length, text: 0, image: 0, video: 0, uncategorized: 0 };
+  for (const skill of skills) {
+    for (const filter of ["text", "image", "video", "uncategorized"] as const) {
+      if (skillMatchesFilter(skill, filter)) counts[filter]++;
+    }
+  }
+  return counts;
+}
+
+const SKILL_FILTER_OPTIONS = [
+  { value: "all", label: "全部", icon: IcGrid },
+  { value: "text", label: "文本", icon: IcText },
+  { value: "image", label: "图片", icon: IcImage },
+  { value: "video", label: "视频", icon: IcVideo },
+  { value: "uncategorized", label: "未分类", icon: IcTag },
+] as const;
 
 const PHASE_LABEL: Record<string, string> = {
   analyze: "分析",
@@ -44,6 +75,7 @@ export function SkillManager() {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<{ name: string; description: string; instructions: string } | null>(null);
   const [dragOver, setDragOver] = useState(false);
+  const [filter, setFilter] = useState<SkillFilter>("all");
   const [pendingDelete,setPendingDelete]=useState<MomoSkill|null>(null);
   useEffect(()=>{if(!open)setPendingDelete(null);},[open]);
   /** AI 分型分析（kind/triggers）：分析 → 预览 → 用户点应用才写入 */
@@ -57,6 +89,8 @@ export function SkillManager() {
   }, [open, loaded]);
 
   if (!open) return null;
+  const counts = countSkillFilters(skills);
+  const visibleSkills = skills.filter((s) => skillMatchesFilter(s, filter)).sort((a, b) => Number(!!b.starred) - Number(!!a.starred) || b.updatedAt - a.updatedAt);
 
   /** 打开详情（同时退出编辑态与上一次的分型分析） */
   const openView = (s: MomoSkill | null) => {
@@ -309,7 +343,7 @@ export function SkillManager() {
       ) : (
         /* ---- 列表视图 ---- */
         <div className="nodrag">
-          <Row gap={8} style={{ marginBottom: 12 }}>
+          <div className="skill-manager-toolbar">
             <button className="btn sm" onClick={() => fileRef.current?.click()}>
               <IcUpload size={14} /> 导入 Skill
             </button>
@@ -322,10 +356,10 @@ export function SkillManager() {
               style={{ display: "none" }}
               onChange={(e) => e.target.files && onFiles(e.target.files)}
             />
-            <span className="sec-desc">
-              支持 SKILL.md（单文件）、Skill zip（Claude 风格）和 .momoskill（完整包）；可把文件直接拖进本窗口导入；当前版本不执行脚本
-            </span>
-          </Row>
+          </div>
+          <div className="skill-manager-filters" role="group" aria-label="Skill 分类筛选">
+            {SKILL_FILTER_OPTIONS.map(({ value, label, icon: Icon }) => <button key={value} className={`skill-manager-filter${filter === value ? " on" : ""}`} aria-pressed={filter === value} onClick={() => setFilter(value)}><Icon size={14} /><span>{label}</span><span className="skill-manager-count">{counts[value]}</span></button>)}
+          </div>
 
           {!loaded ? (
             <div className="sec-desc" style={{ padding: "24px 0", textAlign: "center" }}>
@@ -335,61 +369,60 @@ export function SkillManager() {
             <div className="sec-desc" style={{ padding: "24px 0", textAlign: "center" }}>
               还没有 Skill。可以导入 SKILL.md，或在上方恢复已删除的内置 Skill。
             </div>
+          ) : visibleSkills.length === 0 ? (
+            <div className="skill-manager-empty">此分类还没有 Skill</div>
           ) : (
-            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <div className="skill-manager-grid">
               {/* 收藏置顶 */}
-              {[...skills].sort((a, b) => Number(!!b.starred) - Number(!!a.starred) || b.updatedAt - a.updatedAt).map((s) => (
-                <div
+              {visibleSkills.map((s) => (
+                <article
                   key={s.id}
-                  className="tpl-row"
-                  style={{ opacity: s.enabled ? 1 : 0.55, cursor: "pointer" }}
-                  onClick={() => openView(s)}
+                  className={`skill-manager-card${s.enabled ? "" : " disabled"}`}
                 >
-                  <span className="tn" style={{ display: "flex", alignItems: "center", gap: 8, flex: 1, minWidth: 0 }}>
+                  <div className="skill-manager-card-head">
+                    <button className="skill-manager-title" title={`查看 Skill「${s.name}」`} onClick={() => openView(s)}>{s.name}</button>
                     <button
                       className="icon-btn"
-                      style={{ width: 24, height: 24 }}
                       title={s.starred ? "取消收藏" : "收藏置顶"}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        toggleStarred(s.id);
-                      }}
+                      aria-label={`${s.starred ? "取消收藏" : "收藏"} Skill「${s.name}」`}
+                      aria-pressed={!!s.starred}
+                      onClick={() => toggleStarred(s.id)}
                     >
                       <IcStar size={14} style={s.starred ? { fill: "var(--accent)", color: "var(--accent)" } : {}} />
                     </button>
-                    <div style={{ minWidth: 0 }}>
-                      <b style={{ fontSize: 13.5 }}>{s.name}</b>
-                      <span className="sec-desc" style={{ marginLeft: 6 }}>v{s.version}</span>
-                      <div className="sec-desc" style={{ fontSize: 12, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                        {s.description || s.instructions.slice(0, 60) + "…"}
-                      </div>
-                    </div>
-                  </span>
-                  <span className="acts" style={{ display: "flex", gap: 4 }} onClick={(e) => e.stopPropagation()}>
-                    <span style={{ fontSize: 11, color: "var(--text-3)", alignSelf: "center", marginRight: 4 }}>
-                      {s.contexts.slice(0, 2).map((c) => CONTEXT_LABEL[c] ?? c).join(" / ")}
-                      {s.contexts.length > 2 ? "…" : ""}
-                    </span>
+                  </div>
+                  <div className="skill-manager-meta">{s.source === "builtin" ? "内置" : "导入"} · v{s.version} · {PHASE_LABEL[s.phase] ?? s.phase}</div>
+                  <p className="skill-manager-description" title={s.description || s.instructions.slice(0, 160)}>{s.description || s.instructions.slice(0, 160) || "暂无简介"}</p>
+                  <div className="skill-manager-tags">
+                    {SKILL_FILTER_OPTIONS.filter((f) => f.value !== "all" && skillMatchesFilter(s, f.value)).map(({ value, label, icon: Icon }) => <span className="skill-manager-tag category" key={value}><Icon size={12} />{label}</span>)}
+                    {s.contexts.map((c) => <span className="skill-manager-tag" key={c}>{CONTEXT_LABEL[c] ?? c}</span>)}
+                  </div>
+                  <div className="skill-manager-card-actions">
                     <button
                       className={`btn sm${s.enabled ? "" : " ghost"}`}
                       title={s.enabled ? "点击禁用" : "点击启用"}
+                      aria-pressed={s.enabled}
                       onClick={() => toggleEnabled(s.id)}
                     >
+                      {s.enabled ? <IcCheck size={12} /> : null}
                       {s.enabled ? "已启用" : "已禁用"}
                     </button>
-                      <button
-                        className="icon-btn danger"
-                        title="删除"
-                        aria-label={`删除 Skill「${s.name}」`}
-                        onClick={() => setPendingDelete(s)}
-                      >
-                        <IcTrash size={15} />
-                      </button>
-                  </span>
-                </div>
+                    <button className="btn sm" onClick={() => openView(s)}>查看</button>
+                    <button className="btn sm" onClick={() => { openView(s); setDraft({ name: s.name, description: s.description, instructions: s.instructions }); setEditing(true); }}><IcEdit size={12} />编辑</button>
+                    <button
+                      className="icon-btn danger"
+                      title="删除"
+                      aria-label={`删除 Skill「${s.name}」`}
+                      onClick={() => setPendingDelete(s)}
+                    >
+                      <IcTrash size={15} />
+                    </button>
+                  </div>
+                </article>
               ))}
             </div>
           )}
+          <p className="skill-manager-import-note">支持 SKILL.md（单文件）、Skill zip（Claude 风格）和 .momoskill（完整包）；可把文件直接拖进本窗口导入；当前版本不执行脚本</p>
         </div>
       )}
       </div>

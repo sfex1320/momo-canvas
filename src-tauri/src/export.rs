@@ -472,17 +472,103 @@ fn reject_unverified_live_text(svg:&str)->SResult<()> {
     Ok(())
 }
 fn run_pdf(svg:&str,out_path:&str,w_mm:f64,h_mm:f64)->SResult<ExportResult>{
-    reject_unverified_live_text(svg)?;
+    let bytes=pdf_bytes_from_svg(svg,w_mm,h_mm,false,false)?;
+    std::fs::write(out_path,&bytes).map_err(|e|e.to_string())?;
+    Ok(ExportResult{path:out_path.into(),bytes:bytes.len(),format:"pdf".into()})
+}
+fn pdf_bytes_from_svg(svg:&str,w_mm:f64,h_mm:f64,allow_embedded_images:bool,allow_live_text:bool)->SResult<Vec<u8>>{
+    if !allow_embedded_images && !allow_live_text { reject_unverified_live_text(svg)?; }
+    else {
+        if !allow_embedded_images && svg.len()>64*1024*1024{return Err("SVG超过导出预算".into());}
+        let doc=roxmltree::Document::parse(svg).map_err(|e|format!("SVG解析失败：{e}"))?;
+        for node in doc.descendants().filter(|n|n.is_element()) {
+            if !allow_live_text && ["text","tspan"].contains(&node.tag_name().name()) { return Err("含可编辑文字的SVG请先转曲，再导出PDF".into()); }
+            if node.tag_name().name()=="filter" || node.attributes().any(|a|a.name()=="filter" || (a.name()=="style" && a.value().split(';').any(|v|v.split(':').next().unwrap_or("").trim().eq_ignore_ascii_case("filter")))) {
+                return Err("原位矢量 PDF 不接受滤镜，请先转为路径".into());
+            }
+            if node.tag_name().name()=="image" {
+                let mut found=false;
+                for attr in node.attributes().filter(|a|a.name()=="href") {
+                    found=true;
+                    if !attr.value().starts_with("data:image/png;base64,") && !attr.value().starts_with("data:image/jpeg;base64,") {
+                        return Err("PDF图片仅允许内嵌PNG/JPEG的base64 data URL，不接受文件路径或外部链接".into());
+                    }
+                }
+                if !found { return Err("PDF图片缺少内嵌PNG/JPEG的base64 data URL".into()); }
+            }
+        }
+    }
     let lower=svg.to_lowercase();
-    if lower.contains("<image")||lower.contains("<filter")||lower.contains("filter="){return Err("纯矢量 PDF 不接受嵌入位图或滤镜，请先转为路径".into());}
+    if (!allow_embedded_images&&lower.contains("<image"))||lower.contains("<filter")||lower.contains("filter="){return Err("纯矢量 PDF 不接受嵌入位图或滤镜，请先转为路径".into());}
     if !w_mm.is_finite()||!h_mm.is_finite()||w_mm<=0.||h_mm<=0.||w_mm>20000.||h_mm>20000.{return Err("导出尺寸必须在 0–20000 mm 之间".into());}
     let mut opts=svg2pdf::usvg::Options::default();opts.fontdb_mut().load_system_fonts();
+    let font_error=if allow_live_text {Some(verify_live_text_fonts(svg,&mut opts)?)} else {None};
     opts.image_href_resolver.resolve_string=Box::new(|_,_|None);
     let tree=svg2pdf::usvg::Tree::from_str(svg,&opts).map_err(|e|format!("SVG 解析失败：{e}"))?;
+    if let Some(error)=font_error.and_then(|error|error.lock().unwrap().take()){return Err(error);}
     if (w_mm/h_mm-tree.size().width() as f64/tree.size().height() as f64).abs()>0.01{return Err("导出宽高比与矢量稿不一致，请保持原稿比例".into());}
     let dpi=(tree.size().width() as f64*25.4/w_mm) as f32;
-    let bytes=svg2pdf::to_pdf(&tree,svg2pdf::ConversionOptions{embed_text:false,..Default::default()},svg2pdf::PageOptions{dpi}).map_err(|e|format!("PDF 转换失败：{e}"))?;
-    std::fs::write(out_path,&bytes).map_err(|e|e.to_string())?;
+    let bytes=svg2pdf::to_pdf(&tree,svg2pdf::ConversionOptions{embed_text:allow_live_text,..Default::default()},svg2pdf::PageOptions{dpi}).map_err(|e|format!("PDF 转换失败：{e}"))?;
+    Ok(bytes)
+}
+
+fn installed_font_family(db:&svg2pdf::usvg::fontdb::Database,name:&str)->Option<String>{
+    let key=name.to_lowercase();
+    db.faces().flat_map(|face|face.families.iter()).find(|(family,_)|family.to_lowercase()==key).map(|(family,_)|family.clone())
+}
+/// 先核验每条声明；解析时只查询同族字体，禁止 usvg 默认衬线/缺字回退。
+fn verify_live_text_fonts(svg:&str,opts:&mut svg2pdf::usvg::Options<'_>)->SResult<std::sync::Arc<std::sync::Mutex<Option<String>>>>{
+    use svg2pdf::usvg::{fontdb,FontFamily};
+    use std::sync::{Arc,Mutex};
+    let doc=roxmltree::Document::parse(svg).map_err(|e|format!("SVG解析失败：{e}"))?;
+    for node in doc.descendants().filter(|n|n.is_element()&&["text","tspan"].contains(&n.tag_name().name())){
+        let declared=node.ancestors().filter(|n|n.is_element()).find_map(|n|{
+            let inline=n.attribute("style").and_then(|style|style.split(';').rev().find_map(|entry|entry.split_once(':').filter(|(key,_)|key.trim().eq_ignore_ascii_case("font-family")).map(|(_,value)|value.trim())));
+            inline.or_else(||n.attribute("font-family")).filter(|value|!["inherit","unset"].contains(&value.trim()))
+        }).ok_or("文字缺少本机字体：未指定 font-family")?;
+        let families=svgtypes::parse_font_families(declared).map_err(|_|format!("文字字体声明无效：{declared}"))?;
+        let family=match families.first(){Some(FontFamily::Named(name))=>name.clone(),_=>declared.trim().into()};
+        if installed_font_family(&opts.fontdb,&family).is_none(){return Err(format!("文字缺少本机字体：{family}，请安装同名字体后重试"));}
+    }
+    let error=Arc::new(Mutex::new(None));let selection_error=error.clone();
+    opts.font_resolver.select_font=Box::new(move |font,db|{
+        let name=match font.families().first(){Some(FontFamily::Named(name))=>name.clone(),other=>other.map(ToString::to_string).unwrap_or_default()};
+        if let Some(family)=installed_font_family(db,&name){
+            let families=[fontdb::Family::Name(&family)];
+            if let Some(id)=db.query(&fontdb::Query{families:&families,weight:fontdb::Weight(font.weight()),style:font.style().into(),stretch:font.stretch().into()}){return Some(id);}
+        }
+        *selection_error.lock().unwrap()=Some(format!("文字缺少本机字体：{name}，不允许替换字体"));None
+    });
+    let fallback_error=error.clone();
+    opts.font_resolver.select_fallback=Box::new(move |ch,used,db|{
+        let name=used.first().and_then(|id|db.face(*id)).map(|face|face.post_script_name.as_str()).unwrap_or("未指定");
+        *fallback_error.lock().unwrap()=Some(format!("字体 {name} 缺少字形「{ch}」，不允许替换字体"));None
+    });
+    Ok(error)
+}
+
+/// 大SVG经临时文件传入；先限大小再有界读取，原子替换保护已有成品。
+pub fn parts_vector_pdf_from_path(svg_path:&str,out_path:&str,w_mm:f64,h_mm:f64,allow_embedded_images:bool,allow_live_text:bool)->SResult<ExportResult>{
+    use std::io::{Read,Write};
+    const LIMIT:u64=256*1024*1024;
+    let file=std::fs::File::open(svg_path).map_err(|e|format!("打开SVG临时文件失败：{e}"))?;
+    let meta=file.metadata().map_err(|e|format!("读取SVG文件大小失败：{e}"))?;
+    if !meta.is_file(){return Err("SVG临时路径不是文件".into());}
+    if meta.len()>LIMIT{return Err("SVG临时文件超过256MiB上限".into());}
+    let mut input=Vec::new();file.take(LIMIT+1).read_to_end(&mut input).map_err(|e|format!("读取SVG临时文件失败：{e}"))?;
+    if input.len() as u64>LIMIT{return Err("SVG临时文件超过256MiB上限".into());}
+    let svg=std::str::from_utf8(&input).map_err(|e|format!("SVG不是有效UTF-8：{e}"))?;
+    let bytes=pdf_bytes_from_svg(svg,w_mm,h_mm,allow_embedded_images,allow_live_text)?;
+    let path=std::path::Path::new(out_path);
+    let mut temp_name=path.file_name().ok_or("PDF输出路径无效")?.to_os_string();
+    temp_name.push(format!(".momo-pdf-{}-{}.tmp",std::process::id(),unique_nanos()));
+    let temp_path=path.with_file_name(temp_name);
+    let mut output=std::fs::OpenOptions::new().write(true).create_new(true).open(&temp_path).map_err(|e|format!("创建PDF临时文件失败：{e}"))?;
+    let written=(||->std::io::Result<()>{output.write_all(&bytes)?;output.sync_all()})();drop(output);
+    if let Err(error)=written.and_then(|_|std::fs::rename(&temp_path,path)){
+        let cleanup=std::fs::remove_file(&temp_path);
+        return Err(format!("写入或替换PDF失败：{}{}",error,cleanup.err().map(|e|format!("；清理临时文件失败：{e}")).unwrap_or_default()));
+    }
     Ok(ExportResult{path:out_path.into(),bytes:bytes.len(),format:"pdf".into()})
 }
 /// 从矢量曲线直接重新栅格化，不放大原图的马赛克。w_px 是用户指定的输出像素宽。
@@ -955,7 +1041,7 @@ WScript.Quit 5"#,
     #[test]
     fn independent_pdf_keeps_paths_and_mm(){
         let svg=r#"<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200" viewBox="0 0 400 200"><path d="M10 10H390V190H10Z" fill="red"/></svg>"#;
-        let dir=std::env::var("MOMO_VECTOR_ACCEPTANCE_DIR").unwrap_or_else(|_|env!("OUT_DIR").into());
+        let fixture=ExportDirectoryFixture::new();let dir=fixture.0.to_string_lossy();
         let pdf=format!("{dir}/平面拆件.pdf");run_pdf(svg,&pdf,200.,100.).unwrap();
         let bytes=std::fs::read(&pdf).unwrap();let text=String::from_utf8_lossy(&bytes);assert!(text.starts_with("%PDF"));assert!(!text.contains("/Subtype /Image"));assert!(text.contains("/MediaBox"));
         let png=format!("{dir}/平面拆件-4x.png");run_png(svg,&png,1600).unwrap();let img=image::open(png).unwrap();assert_eq!((img.width(),img.height()),(1600,800));
@@ -1025,5 +1111,182 @@ WScript.Quit 5"#,
         let s = detect_apps();
         let _ = s.illustrator;
         let _ = s.coreldraw;
+    }
+}
+#[cfg(test)]
+mod parts_pdf_tests {
+    use super::*;
+    struct PdfDir(std::path::PathBuf);
+    impl PdfDir { fn new() -> Self { let path=std::env::temp_dir().join(format!("momo-parts-pdf-{}-{}",std::process::id(),unique_nanos()));std::fs::create_dir(&path).unwrap();Self(path) } }
+    impl Drop for PdfDir { fn drop(&mut self) { for entry in std::fs::read_dir(&self.0).unwrap() { std::fs::remove_file(entry.unwrap().path()).unwrap(); } std::fs::remove_dir(&self.0).unwrap(); } }
+    use base64::Engine;
+    const VECTOR: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="800" height="480" viewBox="0 0 800 480"><path d="M80 96H320V296H80Z" fill="#168447"/><circle cx="580" cy="244" r="80" fill="#285ac8"/></svg>"##;
+    fn image_svg(href: &str, attribute: &str) -> String {
+        format!(r#"<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="800" height="480"><image x="10" y="20" width="120" height="100" {attribute}="{href}"/></svg>"#)
+    }
+    fn png_url() -> String {
+        let mut png=std::io::Cursor::new(Vec::new());
+        image::RgbaImage::from_pixel(2,2,image::Rgba([22,132,71,255])).write_to(&mut png,image::ImageFormat::Png).unwrap();
+        format!("data:image/png;base64,{}",base64::engine::general_purpose::STANDARD.encode(png.into_inner()))
+    }
+    fn page_size(bytes: &[u8]) -> Vec<f64> {
+        let text=String::from_utf8_lossy(bytes);let tail=text.split("/MediaBox").nth(1).expect("PDF页面框");
+        tail.split('[').nth(1).unwrap().split(']').next().unwrap().split_whitespace().map(|n|n.parse().unwrap()).collect()
+    }
+    #[test]
+    fn export_parts_pdf_vector_page_mm() {
+        let bytes=pdf_bytes_from_svg(VECTOR,800./300.*25.4,480./300.*25.4,false,false).unwrap();
+        assert!(bytes.starts_with(b"%PDF"));let page=page_size(&bytes);
+        assert!((page[2]-192.).abs()<=0.5&&(page[3]-115.2).abs()<=0.5);
+        assert!(!String::from_utf8_lossy(&bytes).contains("/Subtype /Image"));
+    }
+    fn chinese_system_family() -> Option<String> {
+        let mut db=svg2pdf::usvg::fontdb::Database::new();db.load_system_fonts();
+        for name in ["Microsoft YaHei","SimHei"] {
+            if db.faces().any(|f|f.families.iter().any(|(family,_)|family==name)){return Some(name.into());}
+        }
+        eprintln!("跳过中文原生文字测试：本机未安装 Microsoft YaHei 或 SimHei");None
+    }
+    fn live_svg(family:&str) -> String {
+        format!(r#"<svg xmlns="http://www.w3.org/2000/svg" width="800" height="480"><text x="100" y="120" font-family="{family}" font-size="48"><tspan>奔跑</tspan></text></svg>"#)
+    }
+    #[test]
+    fn export_parts_pdf_live_text_embeds_chinese_font_and_tounicode() {
+        let Some(family)=chinese_system_family() else {return;};
+        let bytes=pdf_bytes_from_svg(&live_svg(&family),80.,48.,false,true).expect("原生中文字应可导出");
+        let pdf=String::from_utf8_lossy(&bytes);
+        assert!(pdf.contains("/FontFile2")||pdf.contains("/FontFile3")||pdf.contains("/CIDFont"),"应嵌入字体子集");
+        assert!(pdf.contains("/ToUnicode"),"中文必须可选择、可搜索");
+        assert!(!pdf.contains("/Subtype /Image"),"原生字不能渲染成图片");
+    }
+    #[test]
+    fn export_parts_pdf_vertical_tspans_keep_live_chinese_text() {
+        let Some(family)=chinese_system_family() else {return;};
+        // 与 P9c SVG 相同：单 text、每字显式坐标，不使用 writing-mode。
+        let svg=format!(r#"<svg xmlns="http://www.w3.org/2000/svg" width="800" height="480"><text transform="matrix(1 0 0 1 160 80)" font-family="{family}" font-size="48" text-anchor="middle"><tspan x="0" y="0">共</tspan><tspan x="0" y="52">赴</tspan><tspan x="0" y="104">新</tspan><tspan x="0" y="156">程</tspan></text></svg>"#);
+        let bytes=pdf_bytes_from_svg(&svg,80.,48.,false,true).expect("竖排逐字 tspan 应保留可编辑文字");
+        let pdf=String::from_utf8_lossy(&bytes);
+        assert!(pdf.contains("/FontFile2")||pdf.contains("/FontFile3")||pdf.contains("/CIDFont"),"应嵌入真实本机字体子集");
+        assert!(pdf.contains("/ToUnicode"),"竖排中文必须保留字符映射");
+        assert!(!pdf.contains("/Subtype /Image"),"竖排字不能变成位图");
+        assert!(pdf_bytes_from_svg(&svg,80.,48.,false,false).unwrap_err().contains("文字"));
+    }
+    #[test]
+    fn export_parts_pdf_live_text_missing_font_names_error() {
+        let missing="MOMO-P5C-Missing-Family-20261104";
+        let error=pdf_bytes_from_svg(&live_svg(missing),80.,48.,false,true).unwrap_err();
+        assert!(error.contains(missing)&&error.contains("字体"),"{error}");
+    }
+    #[test]
+    fn export_parts_pdf_live_text_exact_family_case_and_inheritance() {
+        let Some(family)=chinese_system_family() else {return;};
+        for svg in [live_svg(&family.to_lowercase()),live_svg(&family).replace(&format!("font-family=\"{family}\""),&format!("style=\"font-family:'{family}'\""))] {
+            assert!(pdf_bytes_from_svg(&svg,80.,48.,false,true).is_ok());
+        }
+        let missing=format!("{family} Missing");
+        for svg in [live_svg(&missing),live_svg(&family).replace("<tspan>",&format!("<tspan font-family=\"{missing}\">")),live_svg(&format!("'{missing}', '{family}'"))] {
+            assert!(pdf_bytes_from_svg(&svg,80.,48.,true,true).unwrap_err().contains(&missing));
+        }
+    }
+    #[test]
+    fn export_parts_pdf_live_text_false_still_rejects() {
+        for images in [false,true] {
+            let error=pdf_bytes_from_svg(&live_svg("Microsoft YaHei"),80.,48.,images,false).unwrap_err();
+            assert!(error.contains("文字")&&error.contains("转曲"),"{error}");
+        }
+    }
+    #[test]
+    fn export_parts_pdf_live_text_preserves_image_filter_size_guards() {
+        assert!(pdf_bytes_from_svg(&image_svg(&png_url(),"href"),80.,48.,false,true).unwrap_err().contains("纯矢量"));
+        assert!(pdf_bytes_from_svg(&image_svg(&png_url(),"href"),80.,48.,true,true).is_ok());
+        for images in [false,true] {
+            assert!(pdf_bytes_from_svg(&image_svg("file:///G:/a.png","href"),80.,48.,images,true).is_err());
+            for content in ["<filter id='f'/>","<g style='filter:url(#f)'/>"] {
+                assert!(pdf_bytes_from_svg(&VECTOR.replace("</svg>",&format!("{content}</svg>")),80.,48.,images,true).is_err());
+            }
+            assert!(pdf_bytes_from_svg(VECTOR,80.,80.,images,true).unwrap_err().contains("宽高比"));
+            assert!(pdf_bytes_from_svg(VECTOR,0.,48.,images,true).is_err());
+        }
+        let dir=PdfDir::new();let svg=dir.0.join("input.svg");let out=dir.0.join("output.pdf");
+        std::fs::write(&svg,live_svg("MOMO-P5C-Missing-Family")).unwrap();std::fs::write(&out,b"previous").unwrap();
+        assert!(parts_vector_pdf_from_path(svg.to_str().unwrap(),out.to_str().unwrap(),80.,48.,true,true).is_err());
+        assert_eq!(std::fs::read(&out).unwrap(),b"previous");assert_eq!(std::fs::read_dir(&dir.0).unwrap().count(),2);
+    }
+    #[test]
+    fn export_parts_pdf_embedded_png_and_xlink() {
+        for attribute in ["href","xlink:href"] {
+            let svg=image_svg(&png_url(),attribute);
+            assert!(pdf_bytes_from_svg(&svg,80.,48.,false,false).unwrap_err().contains("纯矢量"));
+            let bytes=pdf_bytes_from_svg(&svg,80.,48.,true,false).unwrap();
+            assert!(bytes.starts_with(b"%PDF"));assert!(String::from_utf8_lossy(&bytes).contains("/Subtype /Image"));
+        }
+    }
+    #[test]
+    fn export_parts_pdf_rejects_external_and_non_whitelisted_images() {
+        for href in ["G:/private.png","./local.png","http://example.com/a.png","https://example.com/a.png","file:///G:/a.png","data:image/webp;base64,AAAA","data:image/svg+xml;base64,AAAA",""] {
+            for attribute in ["href","xlink:href"] {
+                assert!(pdf_bytes_from_svg(&image_svg(href,attribute),80.,48.,true,false).unwrap_err().contains("PNG/JPEG"));
+            }
+        }
+        let svg=image_svg(&png_url(),"href").replace("/></svg>"," xlink:href=\"file:///G:/a.png\"/></svg>");
+        assert!(pdf_bytes_from_svg(&svg,80.,48.,true,false).unwrap_err().contains("PNG/JPEG"));
+        assert!(pdf_bytes_from_svg(&image_svg("","href").replace("href=\"\"",""),80.,48.,true,false).is_err());
+    }
+    #[test]
+    fn export_parts_pdf_rejects_text_filters_ratio_and_invalid_size() {
+        for allow in [false,true] {
+            for content in ["<text>字</text>","<tspan>字</tspan>","<filter id='f'/>","<g filter='url(#f)'/>"] {
+                let svg=VECTOR.replace("</svg>",&format!("{content}</svg>"));assert!(pdf_bytes_from_svg(&svg,80.,48.,allow,false).is_err());
+            }
+            assert!(pdf_bytes_from_svg(VECTOR,80.,80.,allow,false).unwrap_err().contains("宽高比"));
+            for w in [0.,-1.,f64::NAN,20001.] {assert!(pdf_bytes_from_svg(VECTOR,w,48.,allow,false).is_err());}
+        }
+    }
+    #[test]
+    fn export_parts_pdf_file_limit_and_atomic_cleanup() {
+        let dir=PdfDir::new();let svg=dir.0.join("input.svg");let out=dir.0.join("output.pdf");
+        let file=std::fs::File::create(&svg).unwrap();file.set_len(256*1024*1024+1).unwrap();drop(file);
+        assert!(parts_vector_pdf_from_path(svg.to_str().unwrap(),out.to_str().unwrap(),80.,48.,false,false).err().unwrap().contains("256MiB"));
+        assert!(!out.exists());std::fs::write(&svg,VECTOR).unwrap();std::fs::write(&out,b"previous").unwrap();
+        let result=parts_vector_pdf_from_path(svg.to_str().unwrap(),out.to_str().unwrap(),80.,48.,false,false).unwrap();
+        assert_eq!(result.bytes,std::fs::read(&out).unwrap().len());assert!(std::fs::read(&out).unwrap().starts_with(b"%PDF"));
+        assert_eq!(std::fs::read_dir(&dir.0).unwrap().count(),2);
+        std::fs::write(&svg,image_svg("file:///G:/a.png","href")).unwrap();let previous=std::fs::read(&out).unwrap();
+        assert!(parts_vector_pdf_from_path(svg.to_str().unwrap(),out.to_str().unwrap(),80.,48.,true,false).is_err());assert_eq!(std::fs::read(&out).unwrap(),previous);
+        std::fs::write(&svg,VECTOR).unwrap();let blocked=dir.0.join("blocked.pdf");std::fs::create_dir(&blocked).unwrap();
+        assert!(parts_vector_pdf_from_path(svg.to_str().unwrap(),blocked.to_str().unwrap(),80.,48.,false,false).is_err());
+        assert_eq!(std::fs::read_dir(&dir.0).unwrap().count(),3);std::fs::remove_dir(blocked).unwrap();
+    }
+    // 固定重构前run_pdf转换代码，与vector_export实际入口逐字节比较。
+fn legacy_pdf_bytes(svg:&str,w_mm:f64,h_mm:f64)->SResult<Vec<u8>>{
+    reject_unverified_live_text(svg)?;
+    let lower=svg.to_lowercase();
+    if lower.contains("<image")||lower.contains("<filter")||lower.contains("filter="){return Err("纯矢量 PDF 不接受嵌入位图或滤镜，请先转为路径".into());}
+    if !w_mm.is_finite()||!h_mm.is_finite()||w_mm<=0.||h_mm<=0.||w_mm>20000.||h_mm>20000.{return Err("导出尺寸必须在 0–20000 mm 之间".into());}
+    let mut opts=svg2pdf::usvg::Options::default();opts.fontdb_mut().load_system_fonts();
+    opts.image_href_resolver.resolve_string=Box::new(|_,_|None);
+    let tree=svg2pdf::usvg::Tree::from_str(svg,&opts).map_err(|e|format!("SVG 解析失败：{e}"))?;
+    if (w_mm/h_mm-tree.size().width() as f64/tree.size().height() as f64).abs()>0.01{return Err("导出宽高比与矢量稿不一致，请保持原稿比例".into());}
+    let dpi=(tree.size().width() as f64*25.4/w_mm) as f32;
+    let bytes=svg2pdf::to_pdf(&tree,svg2pdf::ConversionOptions{embed_text:false,..Default::default()},svg2pdf::PageOptions{dpi}).map_err(|e|format!("PDF 转换失败：{e}"))?;
+    Ok(bytes)
+}
+
+    #[test]
+    fn export_parts_pdf_legacy_vector_export_bytes_unchanged() {
+        let expected=legacy_pdf_bytes(VECTOR,80.,48.).unwrap();
+        assert_eq!(pdf_bytes_from_svg(VECTOR,80.,48.,false,false).unwrap(),expected);
+        let dir=PdfDir::new();let out=dir.0.join("legacy.pdf");
+        let result=run(VECTOR,"pdf",out.to_str().unwrap(),80.,48.).unwrap();
+        assert_eq!(result.bytes,expected.len());assert_eq!(std::fs::read(out).unwrap(),expected);
+    }
+    #[test]
+    #[ignore]
+    fn export_parts_pdf_samples() {
+        // 显式生成P5样例；常规测试不读写docs，目录由本次命令提供。
+        let dir=std::path::PathBuf::from(std::env::var("MOMO_PARTS_PDF_SAMPLE_DIR").expect("请指定P5样例目录"));
+        for (name,allow) in [("vector",false),("mixed",true)] {
+            parts_vector_pdf_from_path(dir.join(format!("sample-inplace-{name}.svg")).to_str().unwrap(),dir.join(format!("sample-inplace-{name}.pdf")).to_str().unwrap(),800./300.*25.4,480./300.*25.4,allow,true).unwrap();
+        }
     }
 }

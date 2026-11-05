@@ -19,7 +19,10 @@ for(const mutate of [s=>s.unknown=true,s=>s.parts[0].unknown=1,s=>s.options.tole
 const id=structured.parts[0].id,history={past:[],future:[]};
 const moved=api.commitPartMove(structured,id,[12,5],history);
 assert.deepEqual(api.validateStructured(JSON.parse(JSON.stringify(moved))).offsets[id],[12,5]);
-assert.match(api.structuredSvg(moved,32,32),/translate\(12 5\)/);
+const movedSvg=api.structuredSvg(moved,32,32);
+assert.doesNotMatch(movedSvg,/transform=/,'导出偏移展开为绝对坐标');
+const expectedSvg=svg.replace(`data-part-id="${id}"`,`transform="translate(12 5)" data-part-id="${id}"`);
+assert.deepEqual((await backend.renderToPixels(movedSvg,64,64)).rgba,(await backend.renderToPixels(expectedSvg,64,64)).rgba,'展开偏移与独立 SVG 渲染器 translate(12 5) 逐像素一致');
 const undone=api.travelPartMove(moved,history,'undo');assert.deepEqual(undone.offsets,{});
 const redone=api.travelPartMove(undone,history,'redo');assert.deepEqual(redone.offsets[id],[12,5]);
 assert.equal(api.structuredSvg(redone,32,32),api.structuredSvg(api.validateStructured(JSON.parse(JSON.stringify(redone))),32,32));

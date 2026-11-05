@@ -1,3 +1,4 @@
+import {beginTask,endTask,updateTask,taskSignal} from '../runControl';
 import type {AppNode,ComfyImageOutput,PosterFont,PosterJob,PosterLayer,PosterStage,PosterRepairConfig,ImageResultDiagnostic} from '../types';
 import {useBoard} from '../stores/boardStore';
 import {useAssets} from '../stores/assetStore';
@@ -25,13 +26,20 @@ import {runPosterQwen,posterQwenCard} from './qwen21';
 import {qwenForegroundRegion} from './qwenRegion';
 import {productionRun} from '../productionTools';
 import {repairInputSrc,recordRepairCandidate} from './repairVersions';
+import {syncImportedPosterCopy} from './manualPlan';
 
 const tasks=new Map<string,AbortController>();
+function register(job:PosterJob,controller:AbortController,kind:string){
+ const id='poster:'+job.sourceNodeId,signal=beginTask(id,kind,{nodeId:job.sourceNodeId,boardId:job.boardId,editor:'poster'}),stop=()=>controller.abort();
+ signal.addEventListener('abort',stop);let deleted=false;
+ const unsubscribe=useBoard.subscribe(()=>{if(!current(job)){deleted=true;controller.abort();}});
+ return {progress:(message:string)=>updateTask(id,{progress:message},signal),finish:(outcome?:{error?:string})=>{unsubscribe();signal.removeEventListener('abort',stop);endTask(id,signal,{cancelled:controller.signal.aborted,...outcome});},current:()=>!deleted};
+}
 let gpuOwner:string|null=null;
 export function stopPoster(id:string){tasks.get(id)?.abort();}
 export function posterBusy(id:string){return tasks.has(id);}
 function locate(job:PosterJob){const s=useBoard.getState();return (s.activeId===job.boardId?s.nodes:s.boards[job.boardId]?.nodes??s.archived?.[job.boardId]?.nodes??[]).find(n=>n.id===job.sourceNodeId);}
-export function savePosterDraft(job:PosterJob){if(locate(job))useBoard.getState().updateData(job.sourceNodeId,{posterDraft:job},{result:true});}
+export function savePosterDraft(job:PosterJob){if(locate(job))useBoard.getState().updateData(job.sourceNodeId,{posterDraft:job},{result:true,boardId:job.boardId});}
 export function latestPoster(job:PosterJob){return ((locate(job)?.data as Record<string,unknown>)?.posterDraft as PosterJob|undefined)??job;}
 function current(job:PosterJob){const latest=latestPoster(job);return !!locate(job)&&nodeMainImage(locate(job))===job.sourceSrc&&latest.id===job.id&&latest.inputRevision===job.inputRevision;}
 export async function newPoster(sourceNodeId:string,src:string,signal?:AbortSignal):Promise<PosterJob>{
@@ -51,6 +59,7 @@ export async function newPoster(sourceNodeId:string,src:string,signal?:AbortSign
 }
 export function editPoster(job:PosterJob,patch:Partial<PosterJob>){
  if(!current(job))throw Error('海报已被修改，请使用最新版本继续');
+ if((patch.plan||patch.texts)&&(patch.planSkillFingerprint??job.planSkillFingerprint)==='parts-import-v1')patch={...patch,plan:syncImportedPosterCopy(patch.plan??job.plan??[],{texts:patch.texts??job.texts,sourceSize:job.sourceSize})};
  if((patch.layers||patch.texts)&&!patch.issues)patch={...patch,issues:job.issues.filter(i=>!i.code.startsWith('residual:')&&!i.code.startsWith('isolation-text:'))};
  if(patch.outputSize&&!patch.texts){const sx=patch.outputSize.width/job.outputSize.width,sy=patch.outputSize.height/job.outputSize.height;patch={...patch,texts:job.texts.map(t=>({...t,fontSizePx:t.fontSizePx*sy,lineHeightPx:t.lineHeightPx*sy,baselinePx:t.baselinePx*sy,letterSpacingPx:t.letterSpacingPx*sy,transform:[t.transform[0]*sx/sy,t.transform[1],t.transform[2]*sx/sy,t.transform[3],t.transform[4]*sx,t.transform[5]*sy]}))};}
  const next={...job,...patch,revision:job.revision+1,inputRevision:job.inputRevision+1};savePosterDraft(next);return next;
@@ -68,6 +77,7 @@ export async function runPosterStage(input:PosterJob,stage:PosterStage,onProgres
  if(tasks.has(input.id))throw Error('此海报任务仍在运行');
  if(stage==='decomposing'&&gpuOwner)throw Error('另一海报正在使用 GPU，请等待或停止它');
  const controller=new AbortController();tasks.set(input.id,controller);
+ const owned=register(input,controller,'海报重建'),report=onProgress;onProgress=m=>{owned.progress(m);report(m);};
  if(stage==='decomposing')gpuOwner=input.id;
  const ids:string[]=[];
  let job={...input,stage,revision:input.revision+1};
@@ -79,7 +89,8 @@ export async function runPosterStage(input:PosterJob,stage:PosterStage,onProgres
   if(stage==='analyzing'){
    onProgress('正在原图和重叠切片中识别文字…');
    const candidates=await recognizePoster(job.sourceSrc!,controller.signal);guard();
-   job={...job,texts:textsFromOcr(candidates,job.sourceSize,job.outputSize),stage:'review_text'};
+   const texts=textsFromOcr(candidates,job.sourceSize,job.outputSize);
+   job={...job,texts,...(job.planSkillFingerprint==='parts-import-v1'?{plan:syncImportedPosterCopy(job.plan??[],{texts,sourceSize:job.sourceSize}),recognitionReviewed:undefined}:{}),stage:'review_text'};
   } else if(stage==='repairing'){
    const layers=await splitOriginalText(job,fontRenderer([]),async(src,mask)=>{
     const result=await repairPoster(src,mask,controller.signal,'lama');guard();return result.src;
@@ -87,6 +98,7 @@ export async function runPosterStage(input:PosterJob,stage:PosterStage,onProgres
    for(const layer of layers){const saved=await asset(job,layer.src,`original:${job.inputRevision}:${layer.id}`,layer.name);layer.src=saved.src;ids.push(saved.id);guard();}
    job={...job,layers,separationReviewRequired:false,preserveSourceAlpha:true,stage:'repairing',originalTextCleared:false,repairCandidates:{},repairVersions:{},layerRepairConfigs:{},previewSrc:undefined,texts:job.texts.map(t=>({...t,oldPixelsCleared:false})),issues:job.issues.filter(i=>!i.code.startsWith('layer:'))};
   } else if(stage==='decomposing'){
+   if(job.planSkillFingerprint==='parts-import-v1'&&job.plan?.some(l=>l.role==='text')&&!job.texts.length)throw Error('请先回到第①步识别并校对文字，文字件不会仅凭参考文案拆分');
    if(!recognitionReady(job))throw Error('请先审阅多模型识别结果，确认元素范围、附属品和光效归属');
    if(job.texts.some(t=>!t.confirmed))throw Error('请先校对全部文字；不支持的艺术字可保留原像素');
     const plan=validatePosterPlan({layers:job.plan},job.texts.map(t=>t.confirmedText),job.splitEngine);
@@ -159,9 +171,10 @@ export async function runPosterStage(input:PosterJob,stage:PosterStage,onProgres
   } else throw Error('此阶段请从对应校准工具执行');
   guard();job={...job,completedStages:{...job.completedStages,[stage]:{fingerprint,assetIds:ids}},revision:job.revision+1};savePosterDraft(job);return job;
  }catch(error){
+  owned.finish({error:String(error)});
   if(current(input)){job={...job,stage:controller.signal.aborted?'cancelled':'failed',issues:[...job.issues,{code:stage,severity:'error',message:String(error),resolved:false}]};savePosterDraft(job);}
   throw error;
- }finally{tasks.delete(input.id);if(gpuOwner===input.id)gpuOwner=null;}
+ }finally{owned.finish();tasks.delete(input.id);if(gpuOwner===input.id)gpuOwner=null;}
 }
 export async function repairLayer(job:PosterJob,layerId:string,mask:string,onProgress:(m:string)=>void,method:PosterRepairConfig['method']='telea'){
  if(!current(job))throw Error('输入已修改，请重新打开海报');
@@ -170,7 +183,7 @@ export async function repairLayer(job:PosterJob,layerId:string,mask:string,onPro
  const config=job.layerRepairConfigs?.[layerId]??job.repairConfig;
  const inputSrc=repairInputSrc(job,layerId,config??{method,prompt:'',resolution:'original',quality:'auto'});
  const repairSeed=Math.floor(Math.random()*2147483647);
- const controller=new AbortController(),attempt=uid(8);tasks.set(job.id,controller);onProgress('局部修补中，遮罩外保持原图…');
+ const controller=new AbortController(),attempt=uid(8);tasks.set(job.id,controller);const owned=register(job,controller,'海报局部修补'),report=onProgress;onProgress=m=>{owned.progress(m);report(m);};onProgress('局部修补中，遮罩外保持原图…');
  try {
   let result:{src:string;method:string;model?:string;diagnostic?:ImageResultDiagnostic};
   if(method==='model'||method==='qwen21'){
@@ -198,7 +211,7 @@ export async function repairLayer(job:PosterJob,layerId:string,mask:string,onPro
   if(!current(job))throw Error('图层已修改，修补仅保留为资产候选');
   controller.signal.throwIfAborted();
   return editPoster(job,recordRepairCandidate(job,layerId,{src:saved.src,maskSrc:savedMask.src,method:result.method,inputSrc,model:result.model,diagnostic:result.diagnostic,config:config?{...config}:undefined}));
- }finally{tasks.delete(job.id);}
+ }catch(error){owned.finish({error:String(error)});throw error;}finally{owned.finish();tasks.delete(job.id);}
 }
 export async function importPosterLayer(job:PosterJob,layerId:string,src:string,allowResolutionChange=false){
  if(!current(job))throw Error('输入已修改，请重新打开海报');
@@ -222,25 +235,25 @@ export function adoptPoster(job:PosterJob){
  s.applyPosterNodes(job.boardId,gid,nodes);return gid;
 }
 export async function exportPoster(job:PosterJob,dpi:number,fonts:PosterFont[]){
- assertPosterExportReady(job);
+ const signal=taskSignal(`poster-panel:${job.sourceNodeId}`),guard=()=>{signal?.throwIfAborted();assertPosterExportReady(job);};guard();
  const bytes=await buildPosterPsd(job,job.previewSrc??'',dpi,fontRenderer(fonts));
  const {save}=await import('@tauri-apps/plugin-dialog'),{writeFile}=await import('@tauri-apps/plugin-fs');
- const path=await save({defaultPath:'MOMO可编辑海报.psd',filters:[{name:'Photoshop',extensions:['psd']}]});if(!path)return;
- await writeFile(path,bytes);
- if(job.previewSrc)await writeFile(path+'.png',(await fetchBytes(job.previewSrc)).bytes);
+ guard();const path=await save({defaultPath:'MOMO可编辑海报.psd',filters:[{name:'Photoshop',extensions:['psd']}]});if(!path)return;
+ guard();await writeFile(path,bytes);
+ guard();if(job.previewSrc)await writeFile(path+'.png',(await fetchBytes(job.previewSrc)).bytes);
  const report={version:1,sourceHash:job.sourceHash,modelRevision:job.modelRevision,workflowFingerprint:job.workflowFingerprint,planSkillFingerprint:job.planSkillFingerprint,layers:job.layers.map(({src,...layer})=>layer),texts:job.texts,width:job.outputSize.width,height:job.outputSize.height,inference:job.inferenceSize,dpi,textLayers:job.texts.filter(t=>t.mode==='editable').map(t=>({text:t.confirmedText,font:t.fontPostScriptName})),issues:job.issues,notice:'Photoshop 首次打开可能提示更新文字；点击更新后可编辑，另提供原生 Photoshop 脚本交付包。'};
- await writeFile(path+'.json',new TextEncoder().encode(JSON.stringify(report,null,2)));
+ guard();await writeFile(path+'.json',new TextEncoder().encode(JSON.stringify(report,null,2)));
  if(current(job))savePosterDraft({...job,revision:job.revision+1,stage:'completed',completedStages:{...job.completedStages,exporting:{fingerprint:stageFingerprint(job,'exporting'),assetIds:[]}}});
  return path;
 }
 
 export async function exportPosterPdf(job:PosterJob,dpi:number,fonts:PosterFont[]){
- assertPosterExportReady(job);
+ const signal=taskSignal(`poster-panel:${job.sourceNodeId}`),guard=()=>{signal?.throwIfAborted();assertPosterExportReady(job);};guard();
  const {buildPosterPdf}=await import('./pdf');
  const bytes=await buildPosterPdf(job,dpi,fontRenderer(fonts));
  const {save}=await import('@tauri-apps/plugin-dialog'),{writeFile}=await import('@tauri-apps/plugin-fs');
  const path=await save({defaultPath:'MOMO海报.pdf',filters:[{name:'PDF',extensions:['pdf']}]});if(!path)return;
- await writeFile(path,bytes);return path;
+ guard();await writeFile(path,bytes);return path;
 }
 
 export function assertPosterExportReady(job:PosterJob){
@@ -263,7 +276,7 @@ export async function splitPosterElement(job:PosterJob,layerId:string,selection:
 
 export async function checkPosterResidual(job:PosterJob,onProgress:(m:string)=>void){
  if(!current(job)||tasks.has(job.id))throw Error('请等待当前任务结束再复检');
- const controller=new AbortController();tasks.set(job.id,controller);
+ const controller=new AbortController();tasks.set(job.id,controller);const owned=register(job,controller,'海报残字复检');
  try{
   onProgress('只识别去字后的底图，检查待重建文字区域是否仍有残字…');
   const canvas=await renderPosterComposite({...job,originalTextCleared:true,layers:posterBaseLayers({...job,originalTextCleared:true})},fontRenderer([]));
@@ -271,5 +284,5 @@ export async function checkPosterResidual(job:PosterJob,onProgress:(m:string)=>v
   controller.signal.throwIfAborted();if(!current(job))throw Error('底图已修改，复检结果已丢弃');
   const issues=residualTextIssues(job,items),next=editPoster(job,{issues:[...job.issues.filter(i=>!i.code.startsWith('residual:')), ...issues]});
   onProgress(issues.length?`发现 ${issues.length} 处残字，请修补后复检`:'未识别到待替换区域残字；仍需目视检查补底纹理');return next;
- }finally{tasks.delete(job.id);}
+ }finally{owned.finish();tasks.delete(job.id);}
 }

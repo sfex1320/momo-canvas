@@ -1,3 +1,4 @@
+import {trackRunCommand} from './runControl';
 /** 共用成片命令：完整输入、项目任务锁、迟到写回守卫与不可覆盖的交付版本。 */
 import { useAssets } from "./stores/assetStore";
 import { useDirector, flushDirectorProjects } from "./stores/directorStore";
@@ -107,6 +108,7 @@ export async function renderDirectorDelivery(
   assertCurrent?: () => void,
   agentPost?: DirectorDelivery["agentPost"],
 ): Promise<DirectorDelivery> {
+  return trackRunCommand('导演台成片交付',{projectId,editor:'director'},async()=>{
   const phaseOrigin = agentPost ? structuredClone(agentPost) : undefined;
   if (phaseOrigin && (phaseOrigin.schemaVersion !== 1 || phaseOrigin.taskId !== taskId || phaseOrigin.outPath !== outPath
     || ![phaseOrigin.runId, phaseOrigin.phaseId, phaseOrigin.taskId].every(v => typeof v === "string" && /^[A-Za-z0-9_-]{1,160}$/.test(v) && !["__proto__", "prototype", "constructor"].includes(v))
@@ -233,6 +235,8 @@ export async function renderDirectorDelivery(
     signal?.removeEventListener("abort", onAbort);
     rendering.delete(projectId);
   }
+
+  });
 }
 
 /** Agent 与手动导出共享的托管路径；使用唯一文件名，旧成片一直保留。 */

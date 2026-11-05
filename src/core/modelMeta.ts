@@ -29,10 +29,22 @@ export function grsaiGptRoute(card: ModelCard): ModelCard {
 
 export type ImageFamily = "banana" | "gpt" | "seedream" | "flux" | "qwen" | "kolors" | "generic";
 
+/** 与家族识别共用，兼容中转站的模型别名。 */
+export function isGptImageModel(model: string): boolean {
+  return /(?:chat)?gpt[-_]?image/i.test(model);
+}
+
+export function transparentBackgroundSupport(card: Pick<ModelCard, "protocol" | "model">): { supported: boolean; reason?: string } {
+  if (card.protocol === "codex") return { supported: false, reason: "Codex 通道无法确认实际模型和透明参数" };
+  if (card.protocol !== "openai") return { supported: false, reason: "该协议没有透明背景参数" };
+  if (!/^gpt-image-2\.5(?:$|-)/i.test(card.model)) return { supported: false, reason: "仅 GPT Image 2.5 系列支持透明背景" };
+  return { supported: true };
+}
+
 export function imageFamily(card: Pick<ModelCard, "protocol" | "model">): ImageFamily {
   const m = card.model.toLowerCase();
   if (card.protocol === "gemini" || m.includes("banana") || (m.includes("gemini") && m.includes("image"))) return "banana";
-  if (m.includes("gpt-image") || m.includes("gpt_image") || m.includes("gptimage")) return "gpt";
+  if (isGptImageModel(m)) return "gpt";
   if (m.includes("seedream") || m.includes("seededit")) return "seedream";
   if (m.includes("flux")) return "flux";
   if (m.includes("qwen-image") || m.includes("qwen_image") || m.includes("wanx") || /(^|\W)wan2/.test(m)) return "qwen";
@@ -93,6 +105,39 @@ export function parseRatio(ratio: string): number | null {
   const rh = parseFloat(m[2]);
   if (!rw || !rh) return null;
   return rw / rh;
+}
+
+/** 自定义 GPT 宽高在提交前统一合法化；保留比例，不裁切或补画板。 */
+export function normalizeGptImageSize(width: number, height: number): { w: number; h: number; adjusted: boolean } {
+  if (![width, height].every(v => Number.isFinite(v) && v > 0)) throw Error("生成尺寸的宽高必须为正数");
+  const ratio = width / height;
+  if (ratio < 1 / 3 || ratio > 3) throw Error("GPT 图片比例须在 1:3–3:1 之间，请调整宽高");
+  const scale = Math.max(256 / Math.min(width, height), Math.min(1, 3840 / Math.max(width, height), Math.sqrt(TIER_AREA["4K"] / width / height)));
+  let w = Math.max(256, Math.round(width * scale / 16) * 16);
+  let h = Math.max(256, Math.round(height * scale / 16) * 16);
+  // 与 gptSize 一致：就近取整超过像素上限时，逐步缩短长边。
+  while (w * h > TIER_AREA["4K"]) { if (w >= h) w -= 16; else h -= 16; }
+  // 极限比例附近的独立取整也不能让请求越过 3:1。
+  while (w > h * 3) w -= 16;
+  while (h > w * 3) h -= 16;
+  return { w, h, adjusted: w !== width || h !== height };
+}
+
+/** 按家族上限与所选倍数合法化；GPT 默认路径逐字节保留 P7 的取整结果。 */
+export function normalizeImageSize(width: number, height: number, options: {multiple?: number; family: ImageFamily}): {w: number; h: number; adjusted: boolean} {
+  const {family} = options, minimum = family === 'gpt' || family === 'flux' ? 16 : 8;
+  const multiple = Math.max(minimum, options.multiple ?? minimum);
+  if (![8, 16, 32, 64].includes(multiple)) throw Error('尺寸倍数只支持 8、16、32 或 64');
+  if (family === 'gpt' && multiple === 16) return normalizeGptImageSize(width, height);
+  if (![width, height].every(v => Number.isFinite(v) && v > 0)) throw Error('生成尺寸的宽高必须为正数');
+  if (family === 'gpt' && (width / height < 1 / 3 || width / height > 3)) throw Error('GPT 图片比例须在 1:3–3:1 之间，请调整宽高');
+  const cap = FAMILY_EDGE_CAP[family], area = family === 'gpt' ? TIER_AREA['4K'] : family === 'banana' ? 4096 * 4096 : 16_000_000;
+  const scale = Math.max(256 / Math.min(width, height), Math.min(1, cap / Math.max(width, height), Math.sqrt(area / width / height)));
+  const align = (v: number) => Math.min(Math.floor(cap / multiple) * multiple, Math.max(256, Math.round(v * scale / multiple) * multiple));
+  let w = align(width), h = align(height);
+  while (w * h > area) {if (w >= h) w -= multiple; else h -= multiple;}
+  if (family === 'gpt') {while (w > h * 3) w -= multiple; while (h > w * 3) h -= multiple;}
+  return {w, h, adjusted: w !== width || h !== height};
 }
 
 /** 比例 + 分辨率档 → 实际宽高（16 的倍数，长边不超过 3840；比例超出 1:3~3:1 返回 null） */

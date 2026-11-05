@@ -5,7 +5,7 @@ import { PixelCalculator } from "./PixelCalculator";
  * 模板暴露的参数在卡内直接调整（首个留空的正面提示词字段自动合并上游文本，图片参数留空自动用上游图）。
  * 文本/图片「输入映射」逐字段指定来源；参数卡的「已从上游获取内容」虚线状态与提交器同一份解析（comfyInputMap）。
  */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useBoard } from "../../core/stores/boardStore";
 import { useComfyTemplates } from "../../core/stores/comfyStore";
 import { useUi } from "../../core/stores/uiStore";
@@ -19,6 +19,52 @@ import { IcClose, IcFlow, IcGear, IcLoading, IcPlay } from "../../ui/icons";
 import { UpstreamPanel } from "./GenPromptBar";
 import { ParamField, comfyParamLabel } from "../comfy/ComfyParamField";
 import type { ComfyData, ComfyExposedParam, ComfyTextSource } from "../../core/types";
+
+/** DOM 顺序保持键盘阅读顺序；实测卡高后填入最矮列。长文本占相邻两列。 */
+export function ComfyMasonry({ columns, children }: { columns?: number; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    let frame = 0;
+    const layout = () => {
+      const width = el.clientWidth;
+      if (!width) return;
+      const gap = parseFloat(getComputedStyle(el).columnGap) || 12;
+      const count = Math.max(1, Math.min(columns ?? 6, Math.floor((width + gap) / ((columns ? 180 : 245) + gap))));
+      const cardWidth = (width - gap * (count - 1)) / count;
+      const placed: { column: number; span: number; top: number; bottom: number }[] = [];
+      for (const card of Array.from(el.children) as HTMLElement[]) {
+        const span = card.classList.contains("cf-param-long") ? Math.min(2, count) : 1;
+        card.style.width = `${cardWidth * span + gap * (span - 1)}px`;
+        // 跨列卡片会在相邻短列上方留下空位；后续短卡可以回填，避免形成新的大块空白。
+        const height = parseFloat(getComputedStyle(card).height) || card.offsetHeight;
+        let column = 0, top = Infinity;
+        for (let i = 0; i <= count - span; i++) {
+          let candidate = 0;
+          const occupied = placed.filter(p => p.column < i + span && p.column + p.span > i).sort((a, b) => a.top - b.top);
+          for (const previous of occupied) {
+            if (candidate + height + gap <= previous.top) break;
+            candidate = Math.max(candidate, previous.bottom + gap);
+          }
+          if (candidate < top) { column = i; top = candidate; }
+        }
+        card.style.left = `${column * (cardWidth + gap)}px`;
+        card.style.top = `${top}px`;
+        // 使用布局高度，避免面板入场缩放或上级 transform 污染卡片间距。
+        placed.push({ column, span, top, bottom: top + height });
+      }
+      el.style.height = `${Math.max(0, ...placed.map(p => p.bottom))}px`;
+      el.dataset.columns = String(count);
+    };
+    const observer = new ResizeObserver(() => { cancelAnimationFrame(frame); frame = requestAnimationFrame(layout); });
+    observer.observe(el);
+    for (const card of el.children) observer.observe(card);
+    layout();
+    return () => { observer.disconnect(); cancelAnimationFrame(frame); };
+  }, [children, columns]);
+  return <div className="cf-masonry" ref={ref}>{children}</div>;
+}
 
 /** 上游文本段的编码（nodeId / 来源名 / 正文用 \u0001 分隔，段落用 \u0000 分隔）：选择器只回传字符串，内容不变不重渲染 */
 const parseTextParts = (sig: string): UpstreamTextPart[] =>
@@ -401,21 +447,6 @@ export function ComfyConfigPanel() {
     return () => observer.disconnect();
   }, [selId, tplEarly, curVariantId, upTextN, upImgN, suppressed]);
 
-  // 瀑布流实际宽度：手动列数据此降列（容得下时严格按选择，窄面板按最小卡宽收缩）；自动模式交给 CSS 按宽度自适应。
-  // 面板隐藏时组件不卸载（return null），瀑布流随模板/分支挂载卸载，用回调 ref 保证观测始终跟随当前元素。
-  const masonryElRef = useRef<HTMLDivElement | null>(null);
-  const masonryObserverRef = useRef<ResizeObserver | null>(null);
-  const [masonryW, setMasonryW] = useState(0);
-  const attachMasonry = (el: HTMLDivElement | null) => {
-    masonryObserverRef.current?.disconnect();
-    masonryElRef.current = el;
-    if (!el) return;
-    masonryObserverRef.current ??= new ResizeObserver(() => setMasonryW(masonryElRef.current?.clientWidth ?? 0));
-    masonryObserverRef.current.observe(el);
-    setMasonryW(el.clientWidth);
-  };
-  useEffect(() => () => masonryObserverRef.current?.disconnect(), []);
-
   if (!selId || !node || suppressed) return null;
   const d = node.data as ComfyData;
   const tpl = templates.find((t) => t.id === d.templateId);
@@ -543,12 +574,10 @@ export function ComfyConfigPanel() {
   const canMapImages = upImgN > 0 || Object.keys(d.imageSlotMap ?? {}).length > 0 || variantContext.imageEntries.length > 0;
   const canMapTexts = upTextN > 0 || Object.keys(d.textInputMap ?? {}).length > 0 || effParams.some(isEditableTextParam);
 
-  // 手动列数：容器容得下时严格按所选列数行优先；窄面板按最小卡宽 180px + 列距 12px 降列，避免挤压或横向溢出。
-  const fitCols = d.paramColumns && masonryW > 0 ? Math.max(1, Math.min(d.paramColumns, Math.floor((masonryW + 12) / 192))) : d.paramColumns;
   const preferredColumns = d.paramColumns ?? Math.min(4, Math.max(2, Math.ceil(effParams.length / 3)));
   const panelWidth = Math.min(1280, Math.max(620, preferredColumns * 255 + 28, toolbarWidth));
   return (
-    <div className="gen-panel comfy-config-panel" data-auto-columns={d.paramColumns === undefined} style={{ "--cf-columns": fitCols ?? "auto", "--cf-panel-width": `${panelWidth}px` } as CSSProperties}>
+    <div className="gen-panel comfy-config-panel" data-auto-columns={d.paramColumns === undefined} style={{ "--cf-panel-width": `${panelWidth}px` } as CSSProperties}>
       <div className="gd-main glass">
         <div className="gd-toolbar nodrag">
           <div className="cf-toolbar-options" ref={toolbarOptions}>
@@ -659,7 +688,7 @@ export function ComfyConfigPanel() {
           ) : effParams.length ? (
             <>
             <div className="cf-params nodrag nowheel">
-              <div className="cf-masonry" ref={attachMasonry}>
+              <ComfyMasonry columns={d.paramColumns}>
               {effParams.map((p) => automaticTasks.has(p.key) ? (
                 <div className="cf-param-field" data-param-key={p.key} key={p.key}>
                   <label>{comfyParamLabel(p)}</label>
@@ -680,7 +709,7 @@ export function ComfyConfigPanel() {
                   sourceControl={textSourceControl(p)}
                 />
               ))}
-              </div>
+              </ComfyMasonry>
             </div>
             {(() => {
               // 孤儿参数（规格 FR-009）：实例覆盖值还在，但模板定义里该输入已被移除（多为工作流升级后）。

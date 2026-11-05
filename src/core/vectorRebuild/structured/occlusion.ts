@@ -1,8 +1,8 @@
 /** P1/P2c遮挡补全；I3b仅让联结黑边/白芯沿用外轮廓容差，单侧限制与补全阈值保持。 */
-import type { Point, Purified, DrawingPath, PartState, DrawingPart, OcclusionRecord } from './types';
+import type { Point, Purified, DrawingPath, PartState, DrawingPart, OcclusionRecord, FitOptions } from './types';
 import {components,extractContours,distanceTransform} from './raster';
 import {signedArea} from './baseGeometry';
-import {fitPath} from './geometry';
+import {fitPath as fitOriginal} from './geometry';
 import {compoundPath} from './laces';
 import {partMasks} from './drawing';
 
@@ -12,7 +12,11 @@ function contours(mask: Uint8Array,w: number,h: number): Point[][] {
   return result;
 }
 const desired=[['腿','袜子'],['袜子','鞋'],['手臂','手']];
-export function completeOcclusion(parts: DrawingPart[],state: PartState,purified: Purified,w: number,h: number,masks=partMasks(state,parts),tolerance=1): OcclusionRecord[] {
+export interface CompletionSource { partId: string; path: DrawingPath; contours: {points:Point[];options:FitOptions}[] }
+export function completeOcclusion(parts: DrawingPart[],state: PartState,purified: Purified,w: number,h: number,masks=partMasks(state,parts),tolerance=1,capture?: (source:CompletionSource)=>void): OcclusionRecord[] {
+  const inputs=new Map<import('./types').FitPath,{points:Point[];options:FitOptions}>();
+  const fitPath=(points:Point[],closed:boolean,options:FitOptions)=>{const path=fitOriginal(points,closed,options);if(capture)inputs.set(path,{points,options});return path;};
+  const compound=(fitted:import('./types').FitPath[],metadata:import('./types').DrawingPathMetadata,partId:string)=>{const path=compoundPath(fitted,metadata);capture?.({partId,path,contours:fitted.map(p=>inputs.get(p)!)});return path;};
   const records: OcclusionRecord[]=[];
   const outsideDistances=new Map<number,Float32Array>(),insideDistances=new Map<number,Float32Array>();
   const outside=(index: number)=>{
@@ -41,7 +45,7 @@ export function completeOcclusion(parts: DrawingPart[],state: PartState,purified
     const id=`occlusion-${lower.id}-into-${upper.id}`,paths: DrawingPath[]=[];
     for(const [m,color,role] of [[mask,purified.palette[state.black].hex,'occlusion-silhouette'],[face,purified.palette[state.white].hex,'occlusion-face']] as [Uint8Array,string,string][]) {
       const fitted=contours(m,w,h).map(points=>fitPath(points,true,{tolerance:.3,bias:.08,sidePolicy:'face',materialSide:Math.sign(signedArea(points))||1}));
-      if(fitted.length)paths.push(compoundPath(fitted,{id:id+'-'+role,role,color,occlusionUpper:upper.id,paintMode:'filled'}));
+      if(fitted.length)paths.push(compound(fitted,{id:id+'-'+role,role,color,occlusionUpper:upper.id,paintMode:'filled'},lower.id));
     }
     if(!paths.length)throw Error(`${id} 隐藏补全为空`);
     lower.paths.unshift(...paths.filter(p=>p.role==='occlusion-silhouette'));
@@ -54,8 +58,8 @@ export function completeOcclusion(parts: DrawingPart[],state: PartState,purified
     const rimFace=new Uint8Array(w*h);for(let i=0;i<rimFace.length;i++)rimFace[i]=rim[i]&&purified.labels[i]===state.white?1:0;
     const rimFacePaths=contours(rimFace,w,h).map(points=>fitPath(points,true,{tolerance,bias:.08,sidePolicy:'face',materialSide:Math.sign(signedArea(points))||1}));
     const rimGeometry: DrawingPath[]=[];
-    if(rimPaths.length)rimGeometry.push(compoundPath(rimPaths,{id:id+'-upper-rim',role:'joint-rim',color:purified.palette[state.black].hex,paintMode:'filled',jointLower:lower.id}));
-    if(rimFacePaths.length)rimGeometry.push(compoundPath(rimFacePaths,{id:id+'-upper-face',role:'joint-face',color:purified.palette[state.white].hex,paintMode:'filled',jointLower:lower.id}));
+    if(rimPaths.length)rimGeometry.push(compound(rimPaths,{id:id+'-upper-rim',role:'joint-rim',color:purified.palette[state.black].hex,paintMode:'filled',jointLower:lower.id},upper.id));
+    if(rimFacePaths.length)rimGeometry.push(compound(rimFacePaths,{id:id+'-upper-face',role:'joint-face',color:purified.palette[state.white].hex,paintMode:'filled',jointLower:lower.id},upper.id));
     upper.paths.unshift(...rimGeometry);
     const center=points.reduce((sum,p)=>sum.map((v,i)=>v+p[i]/points.length),[0,0]);
     const x=points.reduce((s,p)=>s+(p[0]-center[0])**2,0),y=points.reduce((s,p)=>s+(p[1]-center[1])**2,0),xy=points.reduce((s,p)=>s+(p[0]-center[0])*(p[1]-center[1]),0),angle=.5*Math.atan2(2*xy,x-y);

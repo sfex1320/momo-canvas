@@ -4,7 +4,7 @@
  * 列表经 providersOfRole 取数：本地 GGUF 模型（虚拟服务商 local-gguf）也一并列出。
  */
 import type { ReactNode } from "react";
-import { modelKey, splitModelKey, providersOfRole } from "../core/stores/settingsStore";
+import { describeModelSelection, modelKey, splitModelKey, providersOfRole } from "../core/stores/settingsStore";
 import { useSettings } from "../core/stores/settingsStore";
 import { useLocalGguf } from "../core/stores/localGgufStore";
 import { useLocalAsr } from "../core/stores/localAsrStore";
@@ -25,16 +25,20 @@ export function ModelPicker({
   value,
   onChange,
   up,
+  compact,
+  disabled,
 }: {
   role: ModelRole;
   value?: string;
   onChange: (key?: string) => void;
   /** 向上弹出（底部生成栏等贴近屏幕下缘的场景） */
   up?: boolean;
+  /** 会话工具条的紧凑触发器；选择语义不变。 */
+  compact?: boolean;
+  disabled?: boolean;
 }) {
   // 订阅整份模型配置：服务商增删/改名/改槽位都要刷新列表
   useSettings((s) => s.settings.models);
-  const defaults = useSettings((s) => s.settings.models.defaults);
   const grouped=useSettings(s=>s.settings.modelPickerMode==="provider");
   // 本地 GGUF 注册表增删也触发刷新（providersOfRole 内部注入虚拟服务商）
   useLocalGguf((s) => s.models);
@@ -42,28 +46,35 @@ export function ModelPicker({
   const providers = providersOfRole(role);
 
   const entries = providers.flatMap((p) =>
-    (p.models[role]?.models ?? []).map((m) => ({ key: modelKey(p.id, m), model: p.id === "local-asr" ? (asr?.models.find(v => v.id === m)?.name ?? m) : m==="codex-image"?"Codex 生图":m, provider: p.name })),
+    (p.models[role]?.models ?? []).map((m) => ({ key: modelKey(p.id, m), model: p.id === "local-asr" ? (asr?.models.find(v => v.id === m)?.name ?? m) : p.id === "codex-membership" ? (m === "codex-chat" ? "Codex 对话" : "Codex 生图") : m, provider: p.name })),
   );
-  const defEntry = entries.find((e) => e.key === defaults[role]) ??
-    (role === "asr" && splitModelKey(defaults.asr).pid === "local-asr"
-      ? { key: defaults.asr!, model: "本地 ASR（未就绪）", provider: "请检查本地语音识别配置" }
-      : entries[0]);
+  const def = describeModelSelection(role);
 
   // 旧数据只存了服务商 id → 映射到该服务商的第一个模型，保证能正确回显
   let current = value ?? "";
   if (current && !current.includes("::")) {
     const { pid } = splitModelKey(current);
     const first = providers.find((p) => p.id === pid)?.models[role]?.models[0];
-    current = first ? modelKey(pid!, first) : "";
+    current = first ? modelKey(pid!, first) : current;
   }
+  const missing = current && !entries.some(e => e.key === current);
+  const actual = missing ? describeModelSelection(role, value) : undefined;
 
   const options: PopOption[] = [
     {
       value: "",
-      label: defEntry ? `默认 · ${defEntry.model}` : "默认",
-      desc: defEntry ? `跟随角色默认 · ${defEntry.provider} ${defEntry.model}` : "尚未配置模型",
+      label: `默认 · ${def.error ? "本地 ASR（未就绪）" : def.modelLabel ?? "未配置"}`,
+      desc: def.error ?? (def.source === "fallback" && def.missing ? "默认已失效，实际使用第一个可用"
+        : def.codex ? "Codex 会员 · 模型由 Codex 决定" : def.providerName ?? "尚未配置模型"),
       icon: <IcSparkles size={16} />,
     },
+    ...(missing ? [{
+      value: current,
+      label: `已失效 · ${splitModelKey(value).model || value}`,
+      desc: `运行时将改用 ${actual?.modelLabel ?? "未配置（无可用模型）"}`,
+      icon: ROLE_ICON[role],
+      disabled: true,
+    }] : []),
     ...(grouped?providers.map(p=>({value:`provider:${p.id}`,label:p.name,desc:`${p.models[role]?.models.length??0} 个模型`,icon:ROLE_ICON[role],children:entries.filter(e=>splitModelKey(e.key).pid===p.id).map(e=>({value:e.key,label:e.model,icon:ROLE_ICON[role]}))})):entries.map((e) => ({
       value: e.key,
       label: e.model,
@@ -74,7 +85,7 @@ export function ModelPicker({
 
   return (
     <PopSelect
-      className="nodrag model-picker"
+      className={`nodrag model-picker${compact ? " model-picker-compact" : ""}`}
       layerClassName="mp-layer"
       title="模型选择"
       value={current}
@@ -82,6 +93,7 @@ export function ModelPicker({
       placeholder="选择模型…"
       onChange={(v) => onChange(v || undefined)}
       up={up}
+      disabled={disabled}
       triggerIcon
     />
   );

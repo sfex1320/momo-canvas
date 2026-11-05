@@ -7,18 +7,25 @@ const {createCanvas,loadImage}=require(join(process.env.MOMO_QA_NODE_MODULES,'@n
 await mkdir('node_modules/.cache/poster-model',{recursive:true});
 const file=resolve('node_modules/.cache/poster-model/test.cjs');
 await build({entryPoints:['src/core/poster/modelRepair.ts'],bundle:true,platform:'node',format:'cjs',outfile:file});
-const {modelRepair,mergeRepairPixels}=require(file),renderer={createCanvas,loadImage,hasFont:()=>true};
+const {modelRepair,harmonizeRepairPatch,mergeRepairPixels}=require(file),renderer={createCanvas,loadImage,hasFont:()=>true};
 const png=(w,h,color)=>{const c=createCanvas(w,h),ctx=c.getContext('2d');ctx.fillStyle=color;ctx.fillRect(0,0,w,h);return c.toDataURL('image/png');};
 const src=png(32,32,'#112233'),m=createCanvas(32,32),mc=m.getContext('2d');mc.fillStyle='#000';mc.fillRect(0,0,32,32);mc.fillStyle='#fff';mc.fillRect(10,10,6,6);
+const modelSrc=png(32,32,'#ff0000');
 const card={model:'gpt-image-2.5',protocol:'openai',baseUrl:'https://example.test',apiKey:''},config={method:'model',resolution:'4K',quality:'high',prompt:'修复纸边'};
 let calls=0,saved=0;
 const result=await modelRepair(src,m.toDataURL(),card,config,new AbortController().signal,()=>{},renderer,async(c,r)=>{
  calls++;assert.equal(c.model,card.model);assert.equal(r.operation,'edit');assert.equal(r.n,1);assert.equal(r.newConversation,true);assert.equal(r.size,'2880x2880');assert.match(r.prompt,/修复纸边/);
  const mask=await loadImage(r.mask),canvas=createCanvas(32,32),ctx=canvas.getContext('2d');ctx.drawImage(mask,0,0);const d=ctx.getImageData(0,0,32,32).data;assert.equal(d[3],255);assert.equal(d[(11*32+11)*4+3],0,'白色局部区域映射为透明 API 蒙版');
- r.onRequestSpec({requestedSize:r.size});return [png(32,32,'#ff0000')];
+ r.onRequestSpec({requestedSize:r.size});return [modelSrc];
 },async()=>saved++);
 const out=createCanvas(32,32),oc=out.getContext('2d');oc.drawImage(await loadImage(result.src),0,0);const p=oc.getImageData(0,0,32,32).data;
-assert.deepEqual([...p.slice(0,4)],[17,34,51,255]);assert.deepEqual([...p.slice((11*32+11)*4,(11*32+11)*4+4)],[255,0,0,255]);assert.match(result.diagnostic.notice,/32x32/);assert.equal(calls,1);assert.equal(saved,1);
+const expectedCanvas=createCanvas(32,32),expectedCtx=expectedCanvas.getContext('2d');
+expectedCtx.drawImage(await loadImage(src),0,0);const originalPixels=expectedCtx.getImageData(0,0,32,32).data;
+expectedCtx.drawImage(await loadImage(modelSrc),0,0);const generatedPixels=expectedCtx.getImageData(0,0,32,32).data,maskPixels=mc.getImageData(0,0,32,32).data;
+const expected=mergeRepairPixels(originalPixels,harmonizeRepairPatch(originalPixels,generatedPixels,maskPixels,32,32).pixels,maskPixels);
+assert.deepEqual([...p.slice(0,4)],[17,34,51,255]);assert.deepEqual([...p.slice((11*32+11)*4,(11*32+11)*4+4)],[...expected.slice((11*32+11)*4,(11*32+11)*4+4)]);
+assert.deepEqual(p,expected,'缺省修补应与边界色调校正后合回的期望像素逐字节一致');
+assert.match(result.diagnostic.notice,/请求 2880x2880，模型实际返回 32x32/);assert.match(result.diagnostic.notice,/已按边界色调校正/);assert.equal(calls,1);assert.equal(saved,1);
 await assert.rejects(modelRepair(src,m.toDataURL(),card,config,new AbortController().signal,()=>{},renderer,async()=>[png(32,16,'red')],async()=>saved++),/画幅/);assert.equal(saved,2,'画幅不符也保留模型原始候选');
 await assert.rejects(modelRepair(src,png(32,32,'black'),card,config,new AbortController().signal,()=>{},renderer,async()=>{throw Error('不该请求');}),/有效局部/);
 const abort=new AbortController();abort.abort();await assert.rejects(modelRepair(src,m.toDataURL(),card,config,abort.signal,()=>{},renderer,async()=>[]));

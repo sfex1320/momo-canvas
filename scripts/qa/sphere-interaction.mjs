@@ -47,7 +47,7 @@ try{
  check('空格抓手不抢占球面拖动',beforeSpace===await page.locator('.react-flow__viewport').getAttribute('style')&&JSON.stringify(beforeSpacePos)===JSON.stringify((await state('light')).position));
  await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await page.mouse.down();await page.mouse.move(b.x+b.width+40,b.y-20,{steps:5});await page.mouse.up();const outside=await state('light');await page.mouse.move(b.x,b.y);check('移出后松手能正确结束',(await state('light')).data.azimuth===outside.data.azimuth);
  await page.evaluate(()=>window.__sphereQA.update('light',{azimuth:0,elevation:0,brightness:25,color:'#FFD9A0'}));const p1=await page.evaluate(()=>window.__sphereQA.prompt());
- await light.locator('input[type=range]').fill('85');await light.locator('input[type=range]').dispatchEvent('input');const p2=await page.evaluate(()=>window.__sphereQA.prompt());
+ await light.locator('input[type=range]').first().fill('85');await light.locator('input[type=range]').first().dispatchEvent('input');const p2=await page.evaluate(()=>window.__sphereQA.prompt());
  check('亮度实际提示词变化',p1!==p2&&p2.includes('85%'));
  await light.locator('.swatch[title="#A8C8FF"]').click();const p3=await page.evaluate(()=>window.__sphereQA.prompt());check('光色实际提示词变化',p2!==p3&&p3.includes('#A8C8FF'));
  check('出图模式可见实时提示词',(await light.locator('.prompt-out textarea').inputValue().catch(()=>'' )).includes('#A8C8FF'));

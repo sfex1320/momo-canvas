@@ -85,6 +85,12 @@ fn sha(id: &str) -> bool {
 fn fail<T>(message: &str) -> R<T> {
     Err(format!("Codex原任务恢复拒绝：{message}"))
 }
+// load已校验完整摘要链且禁止删除既有身份/输出；仅本地派发前状态可证明未提交。
+fn confirmed_not_dispatched(r: &Record) -> bool {
+    matches!(r.state.as_str(), "prepared" | "failed")
+        && r.thread_id.is_none() && r.turn_id.is_none()
+        && r.dispatch_sha256.is_none() && r.outputs.is_empty()
+}
 fn safe_file(path: &Path, max: usize) -> R<Vec<u8>> {
     let meta = fs::symlink_metadata(path).map_err(|e| format!("原任务文件不可读：{e}"))?;
     if !meta.is_file() || meta.file_type().is_symlink() || meta.len() > max as u64 {
@@ -317,6 +323,7 @@ impl Journal {
                     || p.turn_id.is_some() && r.turn_id != p.turn_id
                     || p.dispatch_sha256.is_some() && r.dispatch_sha256 != p.dispatch_sha256
                     || p.outputs.iter().any(|o| !r.outputs.contains(o))
+                    || !confirmed_not_dispatched(p) && confirmed_not_dispatched(r)
                 {
                     return fail("原任务身份或输出被改写");
                 }
@@ -517,6 +524,10 @@ fn cursor(v: &Value, seen: &mut HashSet<String>) -> R<Option<String>> {
     }
 }
 pub fn query_with(j: &mut Journal, mut call: impl FnMut(&str, Value) -> R<Value>) -> R<String> {
+    if confirmed_not_dispatched(&j.record) {
+        if j.record.state != "failed" { j.complete("failed")?; }
+        return Ok("not-dispatched".into());
+    }
     let mut count = 0usize;
     let mut total = 0usize;
     let mut bounded = |method: &str, params: Value| -> R<Value> {
@@ -660,12 +671,16 @@ pub fn recover(
     if tasks().lock().map_err(|_| "任务锁不可用")?.contains_key(id) {
         return fail("原任务仍在本机运行，不并发恢复");
     }
-    let mut status = if j.record.state == "complete" {
+    let not_dispatched = confirmed_not_dispatched(&j.record);
+    if not_dispatched && j.record.state != "failed" { j.complete("failed")?; }
+    let mut status = if not_dispatched {
+        "not-dispatched".to_owned()
+    } else if j.record.state == "complete" {
         "completed".to_owned()
     } else {
         j.record.state.clone()
     };
-    if remote && j.record.state != "complete" {
+    if remote && !not_dispatched && j.record.state != "complete" {
         let exe = PathBuf::from(&j.record.executable);
         if executable_digest(&exe)? != j.record.executable_sha256 {
             return fail("原Codex程序已变化，不能用另一程序认领原任务");
@@ -691,6 +706,50 @@ pub fn recover(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn credits_precheck_no_dispatch_predicate() {
+        let (_, j) = fixture();
+        let mut record = j.record;
+        record.state = "prepared".into();record.thread_id = None;record.turn_id = None;record.dispatch_sha256 = None;
+        assert!(confirmed_not_dispatched(&record));
+        record.state = "failed".into();assert!(confirmed_not_dispatched(&record));
+        for state in ["dispatched", "provider-known", "complete"] {
+            let mut r=record.clone();r.state=state.into();assert!(!confirmed_not_dispatched(&r));
+        }
+        let mut r=record.clone();r.thread_id=Some("thread-original".into());assert!(!confirmed_not_dispatched(&r));
+        let mut r=record.clone();r.turn_id=Some("turn-original".into());assert!(!confirmed_not_dispatched(&r));
+        let mut r=record.clone();r.dispatch_sha256=Some("a".repeat(64));assert!(!confirmed_not_dispatched(&r));
+        let mut r=record;r.outputs.push(Output{item_id:"image".into(),sha256:"a".repeat(64),pixel_sha256:"b".repeat(64),width:1,height:1,bytes:1});assert!(!confirmed_not_dispatched(&r));
+    }
+    #[test]
+    fn credits_precheck_no_dispatch_recovery() {
+        let (root, original) = fixture();
+        let request: ImageRequest=serde_json::from_value(json!({"prompt":"派发前拒绝"})).unwrap();
+        let mut j=Journal::create(&root,"never-dispatched",&original.record.executable,&request).unwrap();
+        assert_eq!(query_with(&mut j,|_,_|panic!("未派发不能查询provider")).unwrap(),"not-dispatched");
+        assert_eq!(j.record.state,"failed");
+        let result=recover(&root,&j.record.id,&j.record.request_sha256,true,Arc::new(AtomicBool::new(false))).unwrap();
+        assert_eq!(result["status"],"not-dispatched");assert_eq!(result["newGenerationCalls"],0);
+        assert!(result["images"].as_array().unwrap().is_empty());
+        let revision=j.record.revision;
+        assert_eq!(query_with(&mut j,|_,_|panic!("不可重发")).unwrap(),"not-dispatched");assert_eq!(j.record.revision,revision);
+        let mut dispatched=Journal::load(&root,&original.record.id).unwrap();
+        let mut calls=0;
+        assert!(query_with(&mut dispatched,|method,_|{calls+=1;assert_eq!(method,"thread/read");Err("原查询仍启用".into())}).unwrap_err().contains("原查询仍启用"));
+        assert_eq!(calls,1);
+        dispatched.record.turn_id=None;
+        assert!(query_with(&mut dispatched,|_,_|panic!("缺原turn不可猜测")).unwrap_err().contains("原turn未知"));
+    }
+    #[test]
+    fn credits_precheck_dispatch_state_history_cannot_be_erased() {
+        let (root, original)=fixture();
+        let request: ImageRequest=serde_json::from_value(json!({"prompt":"历史派发证据不可清除"})).unwrap();
+        let mut j=Journal::create(&root,"state-history",&original.record.executable,&request).unwrap();
+        // 即便旧记录只留下派发状态，后续无身份failed也不能充当未派发证明。
+        j.save(|r|r.state="dispatched".into()).unwrap();
+        j.save(|r|r.state="failed".into()).unwrap();
+        assert!(Journal::load(&root,"state-history").err().unwrap().contains("被改写"));
+    }
     static NEXT_TEST:std::sync::atomic::AtomicU64=std::sync::atomic::AtomicU64::new(0);
     fn fixture() -> (PathBuf, Journal) {
         let root = std::env::temp_dir().join(format!(

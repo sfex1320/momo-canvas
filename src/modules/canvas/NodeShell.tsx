@@ -11,10 +11,11 @@ import { Handle, Position, useReactFlow } from "@xyflow/react";
 import { useShallow } from "zustand/react/shallow";
 import { NODE_INPUTS, useBoard } from "../../core/stores/boardStore";
 import { useUi } from "../../core/stores/uiStore";
+import { useSettings } from "../../core/stores/settingsStore";
 import { collectUpstream, collectUpstreamParts, isNodeDirty } from "../../core/runner";
 import { NodeEditMenu } from "./NodeEditMenu";
 import { IcScan, IcClose, IcCopy, IcEyeOff, IcLink, IcStop, IcTrash } from "../../ui/icons";
-import { abortNode, useRunTasks } from "../../core/runControl";
+import { abortNode, abortNodeTasks, runTaskLabel, useRunTasks, type RunTask } from "../../core/runControl";
 import { Thumb } from "../../ui/Thumb";
 import type { NodeKind, RunStatus } from "../../core/types";
 import { nodePreviewMedia } from "../../core/nodePreview";
@@ -187,8 +188,11 @@ export function NodeShell({  id,
   media?: boolean;
   children: ReactNode;
 }) {
+  const tasks=useRunTasks(useShallow(s=>Object.values(s.tasks).filter(t=>t.nodeId===id)));
+  const task=tasks[tasks.length-1];
   const duplicateNode = useBoard((s) => s.duplicateNode);
   const removeNode = useBoard((s) => s.removeNode);
+  const hotkeys = useSettings(s => s.settings.hotkeys);
   const updateData = useBoard((s) => s.updateData);
   const [errorClosed,setErrorClosed]=useState(false);
   useEffect(()=>setErrorClosed(false),[status,error]);
@@ -205,7 +209,7 @@ export function NodeShell({  id,
   const upPopOpen = useUi((s) => s.upPop.includes(id));
   return (
     <div
-      className={`mnode ${media ? "media" : ""} ${hideHead ? "no-head" : ""} ${status} ${selected ? "sel" : ""} ${hinted ? "prox" : ""} ${ignored ? "ign" : ""} ${editing ? "editing" : ""} ${upPopOpen ? "uppop" : ""}`}
+      className={`mnode ${media ? "media" : ""} ${hideHead ? "no-head" : ""} ${task?"running":status} ${selected ? "sel" : ""} ${hinted ? "prox" : ""} ${ignored ? "ign" : ""} ${editing ? "editing" : ""} ${upPopOpen ? "uppop" : ""}`}
       style={{ width }}
     >
       <div className="mnode-head">
@@ -214,17 +218,18 @@ export function NodeShell({  id,
       </div>
       {/* 脏标记角标必须作 .mnode 直接子元素：.mnode-head 悬停/选中时整体 opacity:0，放里面会跟着消失 */}
       <DirtyBadge id={id} />
+      {task?<button className="node-running-badge nodrag nopan" title={task.progress||"在后台继续运行，点击打开"} onClick={()=>useUi.getState().navigateRun(task)}><i/>{runTaskLabel(task.kind)}{task.percent!==undefined?` · ${task.percent}%`:" · 运行中"}</button>:null}
       <div className="mnode-toolbar nodrag nowheel">
-        {editing ? (
-          <NodeEditMenu id={id} />
-        ) : (
+        {!editing ? (
           <>
-            {status === "running" ? <StopTool id={id} /> : null}
+            {task ? <button className="nt-btn danger" onClick={()=>abortNodeTasks(id)}><IcStop size={14}/> 停止</button> : status === "running" ? <StopTool id={id} /> : null}
             {hasInputs && !hideUpstream ? <UpstreamTool id={id} /> : null}
             {headExtra}
-            <NodeEditMenu id={id} />
           </>
-        )}
+        ) : null}
+        {editing&&task?<MediaRunStatus task={task} id={id}/>:null}
+        {/* 切换编辑会话保持同一实例，扩图浮层的 open/view 不能被分支卸载丢失。 */}
+        <NodeEditMenu key="node-edit" id={id} />
             <span className="nt-sep" />
             <NodePreview id={id} />
             <button
@@ -235,10 +240,10 @@ export function NodeShell({  id,
             >
               <IcEyeOff size={15} />
             </button>
-            <button className="icon-btn" title="创建副本 (Ctrl+D)" aria-label="创建副本 (Ctrl+D)" onClick={() => duplicateNode(id)}>
+            <button className="icon-btn" title={`创建副本 (${hotkeys.duplicate.toUpperCase() || '未绑定'})`} aria-label={`创建副本 (${hotkeys.duplicate.toUpperCase() || '未绑定'})`} onClick={() => duplicateNode(id)}>
               <IcCopy size={16} />
             </button>
-            <button className="icon-btn danger" title="删除 (Del)" aria-label="删除 (Del)" onClick={() => removeNode(id)}>
+            <button className="icon-btn danger" title={`删除 (${hotkeys.delete.toUpperCase() || '未绑定'})`} aria-label={`删除 (${hotkeys.delete.toUpperCase() || '未绑定'})`} onClick={() => removeNode(id)}>
               <IcTrash size={16} />
             </button>
       </div>
@@ -316,4 +321,11 @@ function NodePreview({ id }: { id: string }) {
     if (media.images && media.images.length > 1) useUi.getState().setLightboxList(media.images);
     else useUi.getState().setLightbox(media.src, media.compareUpstream ? collectUpstream(id).images[0] : null, media.kind);
   }}><IcScan size={15} />预览</button>;
+}
+
+function MediaRunStatus({task,id}:{task:RunTask;id:string}){
+ const [now,setNow]=useState(Date.now());
+ useEffect(()=>{const timer=setInterval(()=>setNow(Date.now()),1000);return()=>clearInterval(timer);},[]);
+ const seconds=Math.max(0,Math.floor((now-task.startedAt)/1000));
+ return <><span className="nt-btn" role="status">{runTaskLabel(task.kind)} · {String(Math.floor(seconds/60)).padStart(2,'0')}:{String(seconds%60).padStart(2,'0')}{task.percent!==undefined?' · '+task.percent+'%':''}</span><button className="nt-btn danger" disabled={task.cancellable===false} onClick={()=>abortNodeTasks(id)}><IcStop size={14}/>取消任务</button></>;
 }

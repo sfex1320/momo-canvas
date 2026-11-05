@@ -112,7 +112,7 @@
       return {draft};
     }],
     ["质量运行中（τ冻结）", () => ({ draft: mkDraft({ engine: "inkvec-quality", execution: "running", qualityStatus: "NEEDS_REVIEW" }) })],
-    ["VTracer固定预设（无容差）", () => ({ draft: mkDraft({ engine: "vtracer-baseline", qualityStatus: "NEEDS_REVIEW", document: null }) })],
+    ["智能矢量（VTracer可调）", () => ({ draft: mkDraft({ engine: "smart-vector", qualityStatus: "NEEDS_REVIEW", document: null }) })],
     ["初始空态（分步引导）", () => ({ draft: { ...mkDraft({ candidates: false, width: 849, height: 849, execution: "idle" }), protectedRegions: [], selectedObjectIds: [], config: { engine: "inkvec-constrained", protectDetails: true, tolerance: 0.5, lockedPalette: [] } } })],
     ["引擎缺失（友好报错）", () => ({ draft: mkDraft({ candidates: false, execution: "failed" }), error: "未找到随程序提供的矢量引擎：tools/vector/worker/vector-worker.exe。请检查完整安装目录。原图与草稿已保留。" })],
   ];

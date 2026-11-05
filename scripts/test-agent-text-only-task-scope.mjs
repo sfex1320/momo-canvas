@@ -7,7 +7,7 @@ const mocks={
  '../stores/boardStore':`export const useBoard={getState:()=>globalThis.__textOnlyScope.board},defaultData=()=>({}),NODE_INPUTS={llmText:{text:true,image:true},imageGen:{text:true},videoGen:{text:true},comfy:{text:true}},outPortType=()=> 'text';`,
  '../stores/assetStore':`export const useAssets={getState:()=>({items:globalThis.__textOnlyScope.assets})};`,
  '../stores/comfyStore':`export const useComfy={getState:()=>({templates:[{id:'technical-template'}]})};`,
- '../runControl':`export const useRunTasks={getState:()=>({tasks:{}})};`,
+ '../runControl':"export const abortNode=()=>false;export const taskSignal=()=>undefined;export const updateTask=()=>{};export const endTask=()=>{};export const beginTask=()=>new AbortController().signal;export const markRunViewed=()=>{};export const isRunTaskError=()=>false;export const configureRunTaskNotifications=()=>{};export const trackRunCommand=async(kind,details,command)=>command();export const useRunTasks={getState:()=>({tasks:{}})};useRunTasks.subscribe??=()=>()=>{};",
  '../canvasTask/runnerPolicy':`export const hasCanvasNodeFlight=()=>false;export class CanvasRunnerPolicy{constructor(){throw Error('专项不实例化其他执行器')}}`,
  '../canvasTask/plan':`export const assertPlanContext=()=>{},semanticSignature=()=> 'context';`,
  '../aiWire':`export const applyWirePlan=()=>{globalThis.__textOnlyScope.wires++};`,

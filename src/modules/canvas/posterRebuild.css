@@ -1,7 +1,7 @@
 .poster-dialog{width:min(1440px,96vw);height:94vh;display:flex;flex-direction:column;background:var(--panel);color:var(--text-1);border:1px solid var(--border);border-radius:16px;overflow:hidden;box-shadow:var(--panel-shadow)}
 .poster-head,.poster-footer{display:flex;align-items:center;gap:12px;padding:14px 20px;flex-wrap:wrap;border-bottom:1px solid var(--border)}
 .poster-head>div,.poster-footer>span{flex:1}.poster-head h2{display:flex;align-items:center;gap:8px;margin:0;font-size:18px}.poster-head p,.poster-controls p,.poster-tools p{font-size:12px;color:var(--text-2);margin:6px 0;line-height:1.6}
-.poster-body{display:grid;grid-template-columns:minmax(0,1fr) 400px;min-height:0;flex:1}.poster-preview{padding:16px;min-width:0;overflow:auto;background:var(--bg-canvas)}.poster-stage{position:relative;width:100%;max-height:none;overflow:hidden}.poster-stage>.thumb{width:100%;height:100%;object-fit:contain}.poster-stage img{width:100%;height:100%;object-fit:fill}
+.poster-body{display:grid;grid-template-columns:minmax(0,1fr) 400px;min-height:0;flex:1}.poster-preview{padding:16px;min-width:0;overflow:auto;background:var(--bg-canvas)}.poster-stage{position:relative;width:100%;max-height:none;overflow:hidden}.poster-stage>img{display:block;width:100%;height:100%;object-fit:contain}
 .poster-mask{opacity:.55;position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}.poster-box{position:absolute;border:1px solid var(--accent);background:transparent;cursor:pointer}.poster-box.on{border:3px solid var(--accent)}
 .poster-controls{overflow:auto;padding:12px;border-left:1px solid var(--border)}.poster-controls fieldset{border:0;padding:0;margin:0;min-width:0}.poster-controls details{border-bottom:1px solid var(--border);padding:10px 0}.poster-controls summary{cursor:pointer;font-weight:600;padding:4px 0 12px}.poster-fields{display:grid;gap:8px;padding:10px 0}.poster-fields textarea,.poster-plan textarea{min-height:64px;resize:vertical;width:100%}.poster-numbers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.poster-numbers label{display:flex;flex-direction:column;gap:4px;font-size:12px}.poster-numbers input{width:100%;min-width:0}
 .poster-row{display:flex;align-items:center;gap:8px;width:100%;padding:8px;border:1px solid var(--border);border-radius:8px;background:var(--panel);color:var(--text-1);text-align:left;margin-bottom:6px}.poster-row.on{border-color:var(--accent)}.poster-row>span{flex:1;overflow-wrap:anywhere}.poster-row small{color:var(--text-2);flex-shrink:0}.poster-row>.input{width:60px}.poster-row>.btn{flex:1;white-space:normal}.poster-plan{display:grid;gap:8px;padding:10px;margin:8px 0;border:1px solid var(--border);border-radius:8px}.poster-tools,.poster-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0}.poster-tools label{display:flex;align-items:center;gap:6px}.poster-tools .input{width:70px}.poster-error{color:var(--danger);font-size:13px;overflow-wrap:anywhere}.poster-footer{border-top:1px solid var(--border);border-bottom:0;font-size:12px}.poster-choice{padding:28px;display:flex;gap:16px;flex-wrap:wrap}.poster-choice p{width:100%}
@@ -11,8 +11,7 @@
 .poster-repair-config{display:grid;gap:8px;width:100%;min-width:0;border:1px solid var(--border);border-radius:8px;padding:10px}.poster-repair-config label{display:flex;flex-direction:column;align-items:stretch}.poster-repair-config .input{width:100%}.poster-repair-config textarea{min-height:64px;resize:vertical}
 .poster-recognition-config{display:grid;gap:8px;width:100%;min-width:0}.poster-recognition-config label{display:flex;flex-direction:column;gap:4px}.poster-recognition-config p,.poster-recognition-config b{overflow-wrap:anywhere}.poster-recognition-config input[type=checkbox]{align-self:flex-start}
 .poster-recognition-config label:has(input[type=checkbox]){flex-direction:row;align-items:flex-start}
-/* 下拉经 portal 放在 body；仅海报面板打开时抬到其 1600 遮罩之上。 */
-body:has(.poster-dialog)>.pop-layer{z-index:1601}
+/* 下拉层级由 PopLayer 跟随锚点所属覆盖层统一计算。 */
 
 /* 分步面板只展开当前工作，辅助参数保留在各步骤内。 */
 .poster-controls{padding:16px;scrollbar-gutter:stable}
@@ -61,3 +60,17 @@ body:has(.poster-dialog)>.pop-layer{z-index:1601}
 .poster-layer-review input[type=checkbox]{flex-shrink:0;margin-top:3px}
 .poster-footer .pop-select{max-width:220px}
 @media(max-width:850px){.poster-controls{padding:12px;scrollbar-gutter:auto}.poster-step-content{gap:10px}}
+
+/* 提示只覆盖面板内容，不占据预览或控件的布局空间。 */
+.poster-dialog{position:relative;anchor-scope:--poster-notice-head,--parts-notice-steps}
+.poster-dialog>.poster-head{anchor-name:--poster-notice-head}
+.poster-dialog:not(.qe-dialog)>.panel-notice{--panel-notice-top:calc(var(--sp-8) * 2);position-anchor:--poster-notice-head}
+@supports(top:anchor(bottom)){.poster-dialog:not(.qe-dialog)>.panel-notice{top:anchor(bottom)}}
+.poster-env{flex:none;padding:var(--sp-2) var(--sp-4);border-bottom:1px solid var(--border);font-size:var(--fs-11);color:var(--text-2)}
+.poster-env-badges{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2)}
+.poster-env-badges>span{border:1px solid var(--border);border-radius:var(--r-full);padding:var(--sp-1) var(--sp-2);white-space:nowrap;background:var(--input-bg)}
+.poster-env [data-status=ready]{color:var(--accent)}.poster-env [data-status=missing]{color:var(--danger)}
+.poster-env-badges small{font-size:inherit;color:var(--text-3)}.poster-env p{margin:var(--sp-1) 0 0;font-size:inherit;line-height:1.5;overflow-wrap:anywhere}
+.poster-import-confirm{display:flex;align-items:center;gap:var(--sp-2);flex-wrap:wrap;border:1px solid var(--border);border-radius:var(--r-sm);padding:var(--sp-2);font-size:var(--fs-12);color:var(--text-2);background:var(--input-bg)}
+.poster-import-confirm>span{flex-basis:100%}
+.poster-preview>p[role=status]{font-size:var(--fs-12);font-weight:400;line-height:1.5;color:var(--text-2);margin:var(--sp-2) 0}

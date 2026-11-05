@@ -30,6 +30,20 @@ export type CallerCtx = {
 /** 能力风险等级：read 只读 / write 写入（必须走提案审核）/ spend 扣费 */
 export type CapabilityRisk = "read" | "write" | "spend";
 
+/** 仅用于能力发现与展示，不授予权限；确认、预算、幂等及本地范围仍由原信封和入口核验。 */
+export type CapabilityMeta = {
+  /** 业务类别：读取、生成、编辑、排版、资产、导演台、恢复或外部工具。 */
+  category: "read" | "generate" | "edit" | "layout" | "asset" | "director" | "recovery" | "external";
+  /** 费用类别：none 无模型/无计费；free-local 本机免费计算；subscription 订阅通道；api 按量计费。混合通道按较高费用声明。 */
+  costClass: "none" | "free-local" | "subscription" | "api";
+  /** 主要产物类型；canvas 表示画布节点，none 表示无产物。多媒体类型不固定时可省略。 */
+  output?: "text" | "image" | "video" | "audio" | "canvas" | "asset" | "none";
+  /** 本能力执行是否会新建或改动画布节点；仅待审提案不算已落画布。 */
+  landsOnCanvas?: boolean;
+  /** 声明可供持久目标总控发现；只读默认可发现，付费能力仍被目录及原执行闸拦截。 */
+  goalCallable?: true;
+};
+
 /**
  * 确认策略：通道 × 能力共同决定，而不是各调用点自己拍。
  *  none      —— 只读，直接执行；
@@ -56,6 +70,8 @@ export type CapabilityDef<A = Record<string, unknown>, R = CapabilityResult> = {
   /** 一句话说明（进 Agent 的 tool 目录与系统提示） */
   description: string;
   risk: CapabilityRisk;
+  /** 可选发现元数据，不改变既有执行策略或历史记录。 */
+  meta?: CapabilityMeta;
   /**
    * 能力来源：builtin 内置 / mcp 外部服务器适配。mcp 来源的能力在每次
    * 同步时整批重建（先清后注册），服务器禁用/改名不留残骸。
@@ -74,6 +90,8 @@ export type CapabilityDef<A = Record<string, unknown>, R = CapabilityResult> = {
   inputSchema: { type: "object"; properties: Record<string, unknown>; required?: string[] };
   /** 运行时校验：吃 unknown 吐类型化 args；失败抛带中文信息的 Error */
   validate: (args: unknown) => A;
+  /** 明确保证validate仅检查参数、无可变状态依赖；才可复验旧拒绝的未派发证明。 */
+  validationIsPure?: true;
   /** 确认策略（read → none；write → proposal；spend → inline/immediate 由通道决定） */
   confirm: (channel: CapabilityChannel, args: A, ctx?: CallerCtx) => ConfirmPolicy;
   /** 扣费预估（risk=spend 必填；进统一预算闸） */

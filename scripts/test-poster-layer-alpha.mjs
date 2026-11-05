@@ -1,6 +1,7 @@
 // 实测 MING 返回 Alpha 最大仅4的空层，以及仅有少量透明噪点的实心前景。
 import assert from 'node:assert/strict';
-import {inspectPosterLayer} from '../src/core/poster/textLayout.ts';
+import {posterTextRuntime} from './qa/poster-text-runtime.mjs';
+const {inspectPosterLayer}=await posterTextRuntime(['inspectPosterLayer']);
 const originalImage=globalThis.Image,originalDocument=globalThis.document;
 let pixels;
 globalThis.Image=class {width=100;height=100;set src(value){queueMicrotask(()=>this.onload());}};

@@ -1,3 +1,4 @@
+import {trackRunCommand} from '../runControl';
 /**
  * H3 双语提示词（3.5 P3 · 方案 §4）—— 六段式的确定性解析、双稿配对、锁规则。
  *
@@ -30,6 +31,7 @@ export type ZhReviewResult = {
  * 保存为 zhDraft 待确认草稿、syncStatus 标 conflict，并向调用方返回差异清单。
  */
 export async function generateZhReview(projectId: string, segmentId: string): Promise<ZhReviewResult> {
+  return trackRunCommand('中文审阅稿',{projectId,segmentId,editor:'director'},async()=>{
   const proj = useDirector.getState().getById(projectId);
   const seg = proj?.scenes.flatMap((sc) => sc.segments).find((x) => x.id === segmentId);
   const h3 = seg?.h3Prompt;
@@ -76,6 +78,8 @@ export async function generateZhReview(projectId: string, segmentId: string): Pr
     })),
   });
   return { zhBody, ok: true, problems: [] };
+
+  });
 }
 
 /** 从中文稿正文提取时长声明（时长一致性校验用；无声明返回 undefined） */

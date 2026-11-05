@@ -1,4 +1,5 @@
 import {agentGoalCurrentPassedTexts} from './goalPlan';
+import type {GoalQualityReport,GoalQualityFinding} from './goalQuality';
 import {agentTextContract,agentTextExplanationContract} from './content';
 import type {AgentRuntimeRun,AgentGoalCoverage,AppNode,AssetItem} from '../types';
 import {agentFingerprint as fp} from './fingerprint';
@@ -6,13 +7,24 @@ import {isAgentTaskDisposed} from './taskDisposition';
 import {readReusedAssetReceipt,isExactReuseRequirement,expectedReusedAssetKind} from './reusedAssetEvidence';
 import {isReconciledNegativeImageReuse,negativeImageReconciliations} from './goalNegativeImage';
 import {requiresSemanticCanvasSections,verifySemanticCanvasSections} from './semanticCanvasSections';
-import {agentGoalDeliveryLedgerFingerprint,agentGoalDeliveryPacketCore,materializeAgentGoalDeliveryAssessment,type GoalDeliveryCandidate as Candidate,type GoalDeliveryEvidenceRow as EvidenceRow,type GoalDeliveryEvidencePacket,type GoalDeliveryEvidenceDecision} from './goalDeliveryProtocol';
+import {agentGoalDeliveryLedgerFingerprint,agentGoalDeliveryPacketCore,materializeAgentGoalDeliveryAssessment,type GoalDeliveryCandidate as Candidate,type GoalDeliveryEvidenceRow as EvidenceRow,type GoalDeliveryEvidencePacket,type GoalDeliveryEvidenceDecision,type GoalDeliveryProcessFacts} from './goalDeliveryProtocol';
 export {agentGoalDeliveryLedgerFingerprint} from './goalDeliveryProtocol';
 export type {GoalDeliveryAssessment,GoalDeliveryEvidencePacket,GoalDeliveryEvidenceDecision} from './goalDeliveryProtocol';
 
 export type GoalDeliveryEvidenceContext={boardId:string;conversationId:string;nodes:readonly AppNode[];edges:readonly {id?:string;source:string;target:string}[];assets:readonly AssetItem[];assetVersions:Record<string,string>;nodeSourceHashes:Record<string,string>;assetByteHashes:Record<string,string>;reuseSourceHashes:Record<string,string>;taskSources:Record<string,{input:string;output:string;lifecycleSource?:string}>;runs?:readonly AgentRuntimeRun[]};
 const same=(a:unknown,b:unknown)=>fp(a)===fp(b);
 const core=agentGoalDeliveryPacketCore;
+/** 仅投影审核结论；超限或媒体编码整条省略，不截断成残句。 */
+function mediaReviewSummary(report:GoalQualityReport){
+ const findings:Array<Pick<GoalQualityFinding,'criterion'|'status'|'evidence'>>=[];
+ let length=2,omittedFindings=0;
+ for(const {criterion,status,evidence} of report.findings){
+  const item={criterion,status,evidence},size=JSON.stringify(item).length+(findings.length?1:0);
+  if(criterion.length>128||evidence.length>400||/data:[^,\s]*[,;]/i.test(criterion+evidence)||findings.length>=24||length+size>4000){omittedFindings++;continue;}
+  findings.push(item);length+=size;
+ }
+ return{verdict:report.verdict,findings,...(omittedFindings?{omittedFindings,omission:'已整条省略超限或含媒体编码的审核发现，未截断；省略项不能据此判定支持'}:{})};
+}
 function textRole(title:string,instruction:string){
  const head=title.split(/必须|需要|应该|包含|含有|出现|需|应/)[0];
  if(agentTextExplanationContract(head,instruction))return 'explanation';
@@ -21,8 +33,9 @@ function textRole(title:string,instruction:string){
 }
 function eligible(r:AgentRuntimeRun,row:EvidenceRow,c:Candidate):boolean{
  if(!c.currentSourceVerified||c.runId!==r.id)return false;
- if(row.kind==='goal'||row.kind==='delivery')return c.kind==='creative';
- if(row.kind==='text'){const role=textRole(row.title,row.sourceText);return c.kind==='creative'&&(role?c.facts.textRole===role:c.facts.textRole==='text');}
+ if(row.kind==='goal'||row.kind==='delivery')return c.kind==='creative'||c.kind==='media'||c.kind==='reuse';
+ // 结构角色也可采用纯正文合同产物；说明仍专用，内容是否相符由总控逐行判断。
+ if(row.kind==='text'){const role=textRole(row.title,row.sourceText);return c.kind==='creative'&&(role?c.facts.textRole===role||role!=='explanation'&&c.facts.textRole==='text':c.facts.textRole==='text');}
  if(row.kind==='layout')return c.kind==='layout'&&(row.scope==='board'?c.scope==='board':c.scope==='board'||c.scope==='task');
  if(['image','video','assets'].includes(row.kind??'')){
   if(c.kind==='reuse'){const expected=row.kind==='image'?'image':row.kind==='video'?'video':expectedReusedAssetKind(row.sourceText);return c.mediaKind===expected&&(isExactReuseRequirement(row.sourceText)||isReconciledNegativeImageReuse(r,row.id,row.sourceText,c.toolReceiptIds));}
@@ -34,7 +47,13 @@ function eligible(r:AgentRuntimeRun,row:EvidenceRow,c:Candidate):boolean{
 export function buildAgentGoalDeliveryEvidence(r:AgentRuntimeRun,ctx?:GoalDeliveryEvidenceContext):GoalDeliveryEvidencePacket|undefined{
  const g=r.goalSupervisor;if(!g?.enabled||!g.manifestFrozen)return;
  const required=g.deliverables.filter(d=>d.required);if(!required.length||required.length>24||new Set(required.map(d=>d.id)).size!==required.length)throw Error('完整证据表的冻结要求无效');
+ if(r.tasks.length>32)throw Error('完整证据表沿用原目标最多32项任务上限');
  const scope=!!ctx&&ctx.boardId===r.boardId&&ctx.conversationId===r.conversationId,candidates:Candidate[]=[];
+ // 只读账本与宿主当前来源；静态任务无attempt时不补造执行时间。
+ const process:GoalDeliveryProcessFacts={tasks:r.tasks.map(t=>{
+  const a=t.attempts.filter(a=>a.status==='done').slice(-1)[0];
+  return{taskId:t.id,agentRole:t.agent,kind:t.kind,status:t.status,nodeId:t.nodeId,...(a?{startedAt:a.startedAt,...(a.finishedAt!==undefined?{finishedAt:a.finishedAt}:{})}:{}),landedOnCanvas:!!scope&&!!t.outputFingerprint&&!!ctx?.nodes.some(n=>n.id===t.nodeId)&&ctx?.taskSources[t.id]?.output===t.outputFingerprint};
+ }).sort((a,b)=>(a.finishedAt??Infinity)-(b.finishedAt??Infinity))};
  const passedTexts=new Set(agentGoalCurrentPassedTexts(r).map(t=>t.id));
  for(const t of r.tasks){
   if(isAgentTaskDisposed(r,t.id)||t.status!=='succeeded'||!t.outputFingerprint||t.contentReviewPending||['prompt','note'].includes(t.kind))continue;
@@ -52,7 +71,7 @@ export function buildAgentGoalDeliveryEvidence(r:AgentRuntimeRun,ctx?:GoalDelive
   }else if(['imageGen','videoGen','comfy'].includes(t.kind))for(const asset of ctx?.assets??[]){
    if(asset.deletedAt||!t.outputAssetIds.includes(asset.id)||!a.assetIds?.includes(asset.id)||asset.boardId!==r.boardId||asset.agentRun?.runId!==r.id||asset.agentRun.taskId!==t.id||asset.agentRun.attemptId!==a.id)continue;
    const review=r.goalLifecycle?.reviews.filter(v=>v.taskId===t.id&&v.attemptId===a.id).slice(-1)[0];if(review?.status!=='done'||review.report?.verdict!=='PASS')continue;
-   candidates.push({id:`asset:${asset.id}:${a.id}`,kind:'media',runId:r.id,taskIds:[t.id],toolReceiptIds:[],assetIds:[asset.id],mediaKind:asset.kind,sourceFingerprint:fp({t,a,asset,review}),currentSourceVerified:current&&!!ctx?.assetByteHashes[asset.id]&&ctx?.taskSources[t.id]?.lifecycleSource===review.sourceSnapshot,facts:{taskId:t.id,attemptId:a.id,assetId:asset.id,kind:asset.kind,reviewId:review.id,fileInspection:'仍须S3检查实际字节与当前文件'}});
+   candidates.push({id:`asset:${asset.id}:${a.id}`,kind:'media',runId:r.id,taskIds:[t.id],toolReceiptIds:[],assetIds:[asset.id],mediaKind:asset.kind,sourceFingerprint:fp({t,a,asset,review}),currentSourceVerified:current&&!!ctx?.assetByteHashes[asset.id]&&ctx?.taskSources[t.id]?.lifecycleSource===review.sourceSnapshot,facts:{taskId:t.id,attemptId:a.id,assetId:asset.id,kind:asset.kind,reviewId:review.id,review:mediaReviewSummary(review.report),fileInspection:'complete 后程序自动执行 S3 字节/文件核验；总控无需等待，按本审核结论判断内容支持'}});
   }
  }
  for(const tool of g.toolReceipts??[]){
@@ -66,11 +85,11 @@ export function buildAgentGoalDeliveryEvidence(r:AgentRuntimeRun,ctx?:GoalDelive
    if(data?.applied!==true||p?.schemaVersion!==1||p.boardId!==r.boardId||p.runId!==undefined&&p.runId!==r.id||!['board','task'].includes(p.scope)||p.scope==='task'&&p.runId!==r.id||!Array.isArray(p.nodePositions)||!p.nodePositions.length||new Set(p.nodePositions.map((n:any)=>n.id)).size!==p.nodePositions.length||p.nodePositions.some((n:any)=>typeof n.id!=='string'||!Number.isFinite(n.x)||!Number.isFinite(n.y)))continue;
    const positions=!!scope&&p.nodePositions.every((n:any)=>ctx!.nodes.some(v=>v.id===n.id&&v.position.x===n.x&&v.position.y===n.y&&v.parentId===n.parentId))&&(p.scope!=='board'||ctx!.nodes.every(n=>p.nodePositions.some((v:any)=>v.id===n.id)));
    const semantic=!requiresSemanticCanvasSections(r)||!!ctx&&verifySemanticCanvasSections({conversationId:ctx.conversationId,runs:ctx.runs??[r],board:{activeId:ctx.boardId,nodes:ctx.nodes as AppNode[],edges:ctx.edges}},r.id,p.sections,p.sectionSource);
-   candidates.push({id:`layout:${tool.id}`,kind:'layout',runId:r.id,taskIds:[],toolReceiptIds:[tool.id],assetIds:[],scope:p.scope,sourceFingerprint:fp(tool),currentSourceVerified:positions&&semantic,facts:{toolReceiptId:tool.id,boardId:p.boardId,scope:p.scope,...(p.runId!==undefined?{receiptRunId:p.runId}:{}),...(p.sectionSource?.runId?{sectionSourceRunId:p.sectionSource.runId}:{}),nodeCount:p.nodePositions.length,sections:p.sections?.map((s:any)=>s.category),inspection:'同源实际位置/语义分区事实，最终仍须S3'}});
+   candidates.push({id:`layout:${tool.id}`,kind:'layout',runId:r.id,taskIds:[],toolReceiptIds:[tool.id],assetIds:[],scope:p.scope,sourceFingerprint:fp(tool),currentSourceVerified:positions&&semantic,facts:{toolReceiptId:tool.id,boardId:p.boardId,scope:p.scope,...(p.runId!==undefined?{receiptRunId:p.runId}:{}),...(p.sectionSource?.runId?{sectionSourceRunId:p.sectionSource.runId}:{}),nodeCount:p.nodePositions.length,sections:p.sections?.map((s:any)=>s.category),inspection:'complete 后程序自动执行 S3 位置核验；当前范围真实 canvas.arrange apply 回执即排版证据'}});
   }
  }
  const rows:EvidenceRow[]=required.map(d=>{const row:EvidenceRow={id:d.id,title:d.title,kind:d.kind,sourceText:d.sourceText??'',...(d.scope?{scope:d.scope}:{}),...(d.minCount!==undefined?{minCount:d.minCount}:{}),effectiveMinCount:d.minCount??1,candidateIds:[],status:'unverified',reasons:[]};if(!row.sourceText||!r.goal.includes(row.sourceText))row.reasons.push('冻结要求原文来源无效');else row.candidateIds=candidates.filter(c=>eligible(r,row,c)).map(c=>c.id);const proof=negativeImageReconciliations(g).find(p=>p.requirementId===row.id&&isReconciledNegativeImageReuse(r,row.id,row.sourceText,p.receipts.map(x=>x.id)));if(proof)row.negativeReconciliation={proofRef:`negative-proof:${fp(proof)}`,positiveRequirementId:proof.positiveRequirementId,receiptIds:proof.receipts.map(x=>x.id)};if(!row.candidateIds.length)row.reasons.push('没有当前完整、同源且类型可用的证据候选');return row;});
- const p:GoalDeliveryEvidencePacket={schemaVersion:1,runId:r.id,boardId:r.boardId,conversationId:r.conversationId??'',revision:r.revision,ledgerFingerprint:agentGoalDeliveryLedgerFingerprint(r),contextFingerprint:fp(ctx?{board:ctx.boardId,conversation:ctx.conversationId,nodes:ctx.nodes.map(n=>({id:n.id,type:n.type,data:n.data,position:n.position,parentId:n.parentId,width:n.width,height:n.height})),edges:ctx.edges,assets:ctx.assets,assetVersions:ctx.assetVersions,nodeSourceHashes:ctx.nodeSourceHashes,assetByteHashes:ctx.assetByteHashes,reuseSourceHashes:ctx.reuseSourceHashes,taskSources:ctx.taskSources,peers:ctx.runs?.filter(peer=>peer.id!==r.id&&peer.boardId===r.boardId)}:null),sourceFingerprint:'',requiredIds:rows.map(x=>x.id),rows,candidates,assessments:Object.fromEntries(rows.map(x=>[x.id,{candidateIds:[],verdict:'unverified' as const,reason:'尚未进行本项内容判断'}])),authority:'facts-only-not-pass'};p.sourceFingerprint=fp(core(p));return p;
+ const p:GoalDeliveryEvidencePacket={schemaVersion:1,runId:r.id,boardId:r.boardId,conversationId:r.conversationId??'',revision:r.revision,ledgerFingerprint:agentGoalDeliveryLedgerFingerprint(r),contextFingerprint:fp(ctx?{board:ctx.boardId,conversation:ctx.conversationId,nodes:ctx.nodes.map(n=>({id:n.id,type:n.type,data:n.data,position:n.position,parentId:n.parentId,width:n.width,height:n.height})),edges:ctx.edges,assets:ctx.assets,assetVersions:ctx.assetVersions,nodeSourceHashes:ctx.nodeSourceHashes,assetByteHashes:ctx.assetByteHashes,reuseSourceHashes:ctx.reuseSourceHashes,taskSources:ctx.taskSources,peers:ctx.runs?.filter(peer=>peer.id!==r.id&&peer.boardId===r.boardId)}:null),sourceFingerprint:'',requiredIds:rows.map(x=>x.id),rows,candidates,process,assessments:Object.fromEntries(rows.map(x=>[x.id,{candidateIds:[],verdict:'unverified' as const,reason:'尚未进行本项内容判断'}])),authority:'facts-only-not-pass'};p.sourceFingerprint=fp(core(p));return p;
 }
 /** 只接受该次请求冻结的v1包及当前宿主重建包；模型不拥有task/receipt/status/hash字段。 */
 export function resolveAgentGoalDeliveryEvidence(r:AgentRuntimeRun,frozen:GoalDeliveryEvidencePacket,current:GoalDeliveryEvidencePacket|undefined,input:GoalDeliveryEvidenceDecision):{ready:true;coverage:AgentGoalCoverage[]}|{ready:false;todo:string[]}{

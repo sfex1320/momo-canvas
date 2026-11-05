@@ -52,7 +52,7 @@ export function AudioMixer({ project }: { project: DirectorProject }) {
               <span className="ds-mixer-kind">{KIND_LABEL[t.kind]}</span>
               <span className="ds-mixer-text" title={t.text}>{t.text.slice(0, 24) || "（空）"}</span>
               <label className="ds-mixer-vol" title="轨道音量（0~150%）">
-                <input
+                <input style={{backgroundSize: `${Math.max(0, Math.min(100, (Number(t.muted ? 0 : (t.volume ?? 1)) - Number(0)) / (Number(1.5) - Number(0) || 1) * 100))}% var(--sp-1), 100% var(--sp-1)`}}
                   className="nodrag"
                   type="range"
                   min={0}

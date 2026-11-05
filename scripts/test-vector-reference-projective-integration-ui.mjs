@@ -16,6 +16,8 @@ import fs from 'node:fs/promises';import path from 'node:path';import assert fro
 const root=process.cwd(),out=path.resolve(process.env.VECTOR_PROJECTIVE_UI_OUT||'work/agent-runs/20261027-vector-reference-production/t4b/ui-integration');await fs.mkdir(out,{recursive:true});const tmp=path.resolve('work/build-cache/tmp');process.env.TEMP=process.env.TMP=process.env.TMPDIR=tmp;
 const integration=path.resolve(process.env.VECTOR_PROJECTIVE_FILE_EVIDENCE||'work/agent-runs/20261027-vector-reference-production/t4b/integration-final-2');
 let protocol=await fs.readFile(path.join(integration,'protocol.mjs'),'utf8');
+// 部件状态会在模块加载时预取，早于本测试的几何夹具初始化；仅隔离此只读宿主查询。
+protocol=protocol.replace('const protocolEntry=',`boundary['@tauri-apps/api/core']=boundary['@tauri-apps/api/core'].replace('const q=globalThis.__q;',"if(cmd==='vector_parts_status')return{state:'notInstalled'};const q=globalThis.__q;");\nconst protocolEntry=`);
 // 新增面板快捷键复用生产匹配函数；隔离宿主仍不读取真实账户或设置。
 const utils=await fs.readFile(path.join(root,'src/core/utils.ts'),'utf8');
 const matchSource=utils.slice(utils.indexOf('export function matchHotkey('),utils.indexOf('export function errMsg('));

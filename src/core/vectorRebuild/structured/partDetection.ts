@@ -4,7 +4,7 @@ import { listen } from '@tauri-apps/api/event';
 import { isTauri, uid } from '../../utils';
 import type { PartMask, RasterPixels } from './types';
 
-export type VectorPartsState = 'notInstalled' | 'installing' | 'installed' | 'damaged' | 'needsUpdate';
+export type VectorPartsState = 'checking' | 'notInstalled' | 'installing' | 'installed' | 'damaged' | 'needsUpdate';
 export type VectorPartsStatus = { state: VectorPartsState; modelVersion?: string; message?: string; jobMemoryLimit?: number };
 export type VectorPartsProgress = { taskId: string; step: number; stage: string; received: number; total: number; completed: number; steps: number };
 export type PartsHost = {
@@ -17,8 +17,20 @@ export type PartDetection = { available: boolean; semantic: boolean; masks: Part
 type DetectionResult = { width: number; height: number; modelVersion: string; error?: string; detections: { label: string; score: number; box_xyxy: number[]; group: number; index: number; sam_iou: number; mask: {format: 'rle'; counts: number[]} | {format: 'png'; base64: string} }[] };
 const aborted = () => new DOMException('部件识别已取消', 'AbortError');
 
-export async function partDetectionStatus(host = partsHost): Promise<VectorPartsStatus> {
-  return host.desktop ? host.invoke<VectorPartsStatus>('vector_parts_status') : {state:'notInstalled', message:'浏览器预览使用几何分块'};
+const statusCache = new WeakMap<PartsHost, { status?: VectorPartsStatus; at: number; pending?: Promise<VectorPartsStatus> }>();
+/** 只在当前进程内复用成功状态，安装/卸载/完整校验前失效。 */
+export function invalidatePartDetectionStatus(host = partsHost) { statusCache.delete(host); }
+export async function partDetectionStatus(host = partsHost, force = false): Promise<VectorPartsStatus> {
+  if (!host.desktop) return {state:'notInstalled', message:'浏览器预览使用几何分块'};
+  const cached = statusCache.get(host);
+  if (cached?.pending) return cached.pending;
+  if (!force && cached?.status?.state === 'installed' && Date.now() >= cached.at && Date.now() - cached.at < 10 * 60 * 1000) return cached.status;
+  const entry: { status?: VectorPartsStatus; at: number; pending?: Promise<VectorPartsStatus> } = {at:0};
+  statusCache.set(host, entry);
+  entry.pending = host.invoke<VectorPartsStatus>('vector_parts_status').then(status => {
+    entry.status = status; entry.at = Date.now(); return status;
+  }).finally(() => { entry.pending = undefined; });
+  return entry.pending;
 }
 async function decodeMask(value: DetectionResult['detections'][number]['mask'], width: number, height: number): Promise<Uint8Array> {
   const mask = new Uint8Array(width * height);

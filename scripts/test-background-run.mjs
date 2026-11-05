@@ -1,0 +1,22 @@
+/** 运行登记的归属、代际与按节点取消；不启动应用、不调用模型。 */
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
+const bundle=await build({stdin:{contents:'export * from "./src/core/runControl";export * from "./src/core/studio/jobCenter";',resolveDir:process.cwd()},bundle:true,write:false,platform:'node',format:'cjs'});
+const m={exports:{}};new Function('module','exports','require',bundle.outputFiles[0].text)(m,m.exports,require);const r=m.exports;
+r.configureRunTaskContext(()=>({nodeId:'node',boardId:'original',title:'原节点',boardName:'原画布'}));
+const old=r.beginTask('vector:node','矢量重建',{editor:'vector'});
+assert.equal(r.useRunTasks.getState().tasks['vector:node'].boardId,'original');
+r.updateTask('vector:node',{percent:42,progress:'几何'},old);
+assert.equal(r.useRunTasks.getState().tasks['vector:node'].percent,42);
+let notifications=0;const unsubscribe=r.useRunTasks.subscribe(()=>notifications++);r.updateTask('vector:node',{percent:42,progress:'几何'},old);assert.equal(notifications,0,'相同进度不重复发布画布快照');unsubscribe();
+const fresh=r.beginTask('vector:node','部件调节');assert.equal(old.aborted,true);
+r.endTask('vector:node',old);assert.ok(r.useRunTasks.getState().tasks['vector:node']);
+r.updateTask('vector:node',{percent:99},old);assert.equal(r.useRunTasks.getState().tasks['vector:node'].percent,undefined);
+const child=r.beginTask('export:node','导出转换'),other=r.beginTask('other','生图',{nodeId:'other'});
+assert.equal(r.abortNodeTasks('node'),2);assert.equal(fresh.aborted,true);assert.equal(child.aborted,true);assert.equal(other.aborted,false);
+r.endTask('vector:node',fresh);r.endTask('export:node',child);r.endTask('other',other);
+assert.deepEqual(r.useRunTasks.getState().tasks,{});
+assert.equal(r.runTaskLabel('imageGen'),'生图');
+let canceled=0;const job=r.jobCenter.begin({projectId:'project',segmentId:'segment',kind:'render',label:'成片导出',cancellable:true,cancelRun:()=>canceled++});const jobKey='director-job:project:'+job.id;assert.equal(r.useRunTasks.getState().tasks[jobKey].projectId,'project');job.stage('编码',38);assert.equal(r.useRunTasks.getState().tasks[jobKey].percent,38);assert.equal(r.useRunTasks.getState().tasks[jobKey].editor,'director');r.abortNodeTasks('node');assert.equal(canceled,1);job.cancel();assert.equal(r.useRunTasks.getState().tasks[jobKey],undefined);
+console.log('PASS 原画布归属、进度、旧 finally/旧进度隔离、按节点取消全部子任务且不影响其他节点');

@@ -10,7 +10,7 @@ const test={ state:null, listeners:[], calls:[], geometry:[], deferred:[], write
 globalThis.__sceneRuntimeTest=test;
 const n=(id,data)=>({id,type:'sceneComposite',data,position:{x:0,y:0}});
 const image=(id,src)=>({id,type:'image',data:{src},position:{x:0,y:0}});
-const state=(nodes,edges=[])=>{test.state={activeId:'b1',nodes,edges,updateData(id,patch){const item=this.nodes.find(x=>x.id===id);if(item){item.data={...item.data,...patch};test.writes.push({board:this.activeId,id,patch});}test.listeners.forEach(fn=>fn(this));},insertFragment(){}};};
+const state=(nodes,edges=[])=>{test.state={activeId:'b1',boards:{b1:{nodes,edges},b2:{nodes:[],edges:[]}},nodes,edges,updateData(id,patch){const item=this.nodes.find(x=>x.id===id);if(item){item.data={...item.data,...patch};test.writes.push({board:this.activeId,id,patch});}test.listeners.forEach(fn=>fn(this));},insertFragment(){}};};
 const emit=()=>test.listeners.forEach(fn=>fn(test.state));
 const tick=()=>new Promise(r=>setTimeout(r,0));
 try {
@@ -70,11 +70,11 @@ try {
   test.calls[0].resolve({text:JSON.stringify({summary:'旧',regions:[{id:'old',name:'旧路',semantic:'路',polygon:[[0,0],[1,0],[1,1]],holes:[]}]})});await first;
   assert.equal(test.state.nodes[0].data.analysis.summary,'新','旧回包不可覆盖新源');
   
-  // 切走再切回，旧回包仍不得发布。
+  // R1：仅切换可见画布不取消原任务；源版本未变时继续发布原画布。
   const third=rt.analyzeScene('s',true);await tick();
   test.state.activeId='b2';emit();test.state.activeId='b1';emit();
   test.calls[2].resolve({text:JSON.stringify({summary:'穿越',regions:[{id:'x',name:'穿越',semantic:'路',polygon:[[0,0],[1,0],[1,1]],holes:[]}]})});await third;
-  assert.equal(test.state.nodes[0].data.analysis.summary,'新');
+  assert.equal(test.state.nodes[0].data.analysis.summary,'穿越');
   
   // 删除再恢复同 id，旧请求不能写入新节点。
   const fourth=rt.analyzeScene('s',true);await tick();

@@ -18,6 +18,7 @@ export type RunLogEntry = {
   status?: number;
   ok?: boolean;
   durMs: number;
+  route?: string;
   reqBody?: string;
   respBody?: string;
   error?: string;
@@ -70,7 +71,7 @@ export const useRunLog = create<LogState>((set, get) => ({
     const list = get().entries;
     const head = list[0];
     // POST即使同体也可能是第二次实际提交，不能沿用旧请求体配上新响应。
-    if (head && e.method === "GET" && e.reqBody === undefined && head.reqBody === undefined && head.method === e.method && head.url === e.url && head.status === e.status && !e.error && !head.error) {
+    if (head && e.method === "GET" && e.reqBody === undefined && head.reqBody === undefined && head.method === e.method && head.url === e.url && head.route === e.route && head.status === e.status && !e.error && !head.error) {
       const merged: RunLogEntry = { ...head, ts: e.ts, durMs: e.durMs, respBody: e.respBody ?? head.respBody, count: head.count + 1 };
       const next = [merged, ...list.slice(1)];
       set({ entries: next });
@@ -109,7 +110,7 @@ export function redactSecrets(text: string): string {
     const st = settingsRef?.();
     if (st) {
       for (const key of st) {
-        if (key && key.length >= 8) t = t.split(key).join("***");
+        if (key) t = t.split(key).join("***");
       }
     }
   } catch {

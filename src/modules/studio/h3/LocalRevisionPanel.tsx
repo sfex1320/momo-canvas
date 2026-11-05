@@ -1,5 +1,6 @@
+import {useBackgroundSession} from '../../../core/backgroundSession';
 import { NumberInput } from "../../../ui/NumberInput";
-import { useEffect, useRef, useState } from "react";
+import { useEffect } from "react";
 import type { DirectorProject, DirectorSegment, DirectorTake } from "../../../core/types";
 import { useAssets } from "../../../core/stores/assetStore";
 import { assetToBlobUrl } from "../../../core/services/assetFiles";
@@ -14,10 +15,11 @@ import { IcVideo } from "../../../ui/icons";
 import { ModelPicker } from "../../../ui/ModelPicker";
 
 export function LocalRevisionPanel({project,segment,take,time,duration}:{project:DirectorProject;segment:DirectorSegment;take:DirectorTake;time:number;duration:number}){
+  const {useState,useRef}=useBackgroundSession(`director-revision:${project.id}:${segment.id}:${take.id}`);
   const [lossless,setLossless]=useState(false);
   const assets=useAssets(s=>s.items),[open,setOpen]=useState(false),[start,setStart]=useState(0),[end,setEnd]=useState(()=>Math.min(3,duration||3)),[replacement,setReplacement]=useState(""),[compare,setCompare]=useState(""),[prompt,setPrompt]=useState(""),[model,setModel]=useState<string>(),[busy,setBusy]=useState(false),[confirm,setConfirm]=useState<{model:string;prompt:string;start:number;end:number;cost:number}|null>(null);
   const [urls,setUrls]=useState<string[]>([]),videos=useRef<Array<HTMLVideoElement|null>>([]),ctrl=useRef<AbortController|null>(null);
-  useEffect(()=>()=>ctrl.current?.abort(),[]);
+
   useEffect(()=>{let live=true;setUrls([]);if(!open||!compare)return;const ids=[take.assetId,compare];void Promise.all(ids.map(async id=>{const a=assets.find(x=>x.id===id);return a?assetToBlobUrl(a.path,a.mime):"";})).then(v=>{if(live)setUrls(v);}).catch(e=>{if(live)pushError("版本对照",errMsg(e));});return()=>{live=false;};},[open,compare,take.assetId,assets]);
   const choices=assets.filter(a=>a.kind==="video"&&a.id!==take.assetId&&(!a.director?.projectId||a.director.projectId===project.id));
   const execute=async(mode:"generate"|"apply")=>{

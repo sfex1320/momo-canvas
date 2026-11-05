@@ -1,8 +1,10 @@
+import { agentGoalLifecycleReviewPending } from './goalLifecycleRecords';
 import type { AgentKnownInvalidContentReviewProof, AgentRuntimeRun } from '../types';
 import { getAgentRun, changeAgentRun, loadAgentRuns } from './store';
 import { useBoard } from '../stores/boardStore';
 import { useAgent } from '../stores/agentStore';
-import { agentModelsSignature, exactAgentModel } from './models';
+import { exactAgentModel } from './models';
+import { agentRunModelsSignature } from './localExecutionScope';
 import { agentTaskSignature, agentTaskOutputFingerprint, agentTaskNode } from './bridge';
 import { collectUpstream } from '../runner';
 import { agentFingerprint as fp } from './fingerprint';
@@ -19,7 +21,7 @@ export type KnownInvalidContentReviewPorts = {
 const defaults: KnownInvalidContentReviewPorts = {
   load: loadAgentRuns, get: getAgentRun, change: changeAgentRun,
   own: async (id, selected, signal, work) => { const runtime = await import('./runtime'); await runtime.withAgentKnownInvalidContentReviewOwnership(id, selected, signal, work); },
-  scope: (run, selected) => ({ loaded: useBoard.getState().loaded, boardId: useBoard.getState().activeId, conversationId: useAgent.getState().conversationId, modelsSignature: agentModelsSignature(), card: exactAgentModel('chat', readKnownInvalidContentReviewSource(run, selected).modelKey) }),
+  scope: (run, selected) => ({ loaded: useBoard.getState().loaded, boardId: useBoard.getState().activeId, conversationId: useAgent.getState().conversationId, modelsSignature: agentRunModelsSignature(run), card: exactAgentModel('chat', readKnownInvalidContentReviewSource(run, selected).modelKey) }),
   inspect: (run, selected) => { const s = readKnownInvalidContentReviewSource(run, selected); return { signature: agentTaskSignature(run, s.task), output: agentTaskOutputFingerprint(run, s.task), body: String(agentTaskNode(run, s.task).data.result ?? ''), parentSignature: agentTaskSignature(run, s.parent), parentOutput: agentTaskOutputFingerprint(run, s.parent), parentBody: String(agentTaskNode(run, s.parent).data.result ?? ''), upstreamTexts: collectUpstream(s.task.nodeId).texts }; },
 };
 /** 真人显式零模型核对。不会改原unknown、调用/退款、恢复运行或新建审核窗口。 */
@@ -36,7 +38,7 @@ export async function reconcileAgentKnownInvalidContentReview(id: string, select
     const old = run.knownInvalidContentReviews?.find(p => p.reviewId === selection.reviewId);
     if (old) return { source, scope, old };
     if (source.task.attempts[source.task.attempts.length - 1]?.id !== source.attempt.id || source.attempt.contentReviews?.[source.attempt.contentReviews.length - 1]?.id !== source.review.id || source.task.status !== 'needs_review' || !source.task.contentReviewPending || source.task.inputSignature !== source.attempt.signature || source.task.outputFingerprint !== source.attempt.outputFingerprint || fp(source.task.textContract) !== fp(source.attempt.request!.contractSnapshot) || source.task.data.modelId !== source.modelKey || source.task.data.op !== source.scope.execution.op || source.task.data.customMode !== source.scope.execution.customMode || source.parent.attempts[source.parent.attempts.length - 1]?.id !== source.parentAttempt.id || source.parent.status !== 'succeeded' || source.parent.inputSignature !== source.parentAttempt.signature || source.parent.outputFingerprint !== source.parentAttempt.outputFingerprint) throw Error('原当前唯一待审候选或已通过上游发生变化');
-    if (g.receipts.some(r => agentGoalReceiptHasPendingResult(run, r)) || g.toolReceipts?.some(r => agentGoalToolReceiptHasPendingResult(run, r)) || run.planningReceipts?.some(r => ['intent', 'received', 'unknown'].includes(r.status)) || run.goalLifecycle?.reviews.some(r => ['intent', 'unknown'].includes(r.status)) || run.goalLifecycle?.recoveryReceipts.some(r => agentGoalRecoveryReceiptBlocksKnownResume(run, r)) || run.tasks.some(t => t.status === 'running' || t.id !== selection.taskId && t.contentReviewPending || t.attempts.some(a => ['submitted', 'unknown'].includes(a.status) || a.imageRequests?.some(r => !['done', 'failed'].includes(r.status)) || a.contentReviews?.some(r => agentContentReviewHasPendingResult(run, t.id, a.id, r) && !isSelectedKnownInvalidReview(run, t.id, a.id, r.id, selection))))) throw Error('还有其他未知/在途/待审，不能借本项核对放行');
+    if (g.receipts.some(r => agentGoalReceiptHasPendingResult(run, r)) || g.toolReceipts?.some(r => agentGoalToolReceiptHasPendingResult(run, r)) || run.planningReceipts?.some(r => ['intent', 'received', 'unknown'].includes(r.status)) || run.goalLifecycle?.reviews.some(agentGoalLifecycleReviewPending) || run.goalLifecycle?.recoveryReceipts.some(r => agentGoalRecoveryReceiptBlocksKnownResume(run, r)) || run.tasks.some(t => t.status === 'running' || t.id !== selection.taskId && t.contentReviewPending || t.attempts.some(a => ['submitted', 'unknown'].includes(a.status) || a.imageRequests?.some(r => !['done', 'failed'].includes(r.status)) || a.contentReviews?.some(r => agentContentReviewHasPendingResult(run, t.id, a.id, r) && !isSelectedKnownInvalidReview(run, t.id, a.id, r.id, selection))))) throw Error('还有其他未知/在途/待审，不能借本项核对放行');
     const live = ports.inspect(run, selection);
     if (live.signature !== source.attempt.signature || live.output !== source.attempt.outputFingerprint || live.body !== source.attempt.textOutput || live.parentSignature !== source.parentAttempt.signature || live.parentOutput !== source.parentAttempt.outputFingerprint || live.parentBody !== source.parentAttempt.textOutput) throw Error('当前真实节点/父源输入或原稿已变化');
     const frozenTask = { ...source.task, textContract: source.attempt.request!.contractSnapshot };

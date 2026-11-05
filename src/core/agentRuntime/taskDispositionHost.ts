@@ -1,9 +1,11 @@
+import { agentGoalLifecycleReviewPending } from './goalLifecycleRecords';
 import type { AgentRuntimeRun, AgentTaskDispositionGrant, AgentTaskDispositionProof } from '../types';
 import { getAgentRun, loadAgentRuns, changeAgentRun, useAgentRuns } from './store';
 import { useBoard } from '../stores/boardStore';
 import { useAgent } from '../stores/agentStore';
 import { agentTaskNode, agentTaskOutputFingerprint, agentTaskSignature } from './bridge';
-import { exactAgentModel, agentModelsSignature } from './models';
+import { exactAgentModel } from './models';
+import { agentRunModelsSignature } from './localExecutionScope';
 import { agentFingerprint as fp } from './fingerprint';
 import { agentContentReviewHasPendingResult } from './knownInvalidContentReview';
 import { agentGoalReceiptHasPendingResult, agentGoalToolReceiptHasPendingResult, agentGoalRecoveryReceiptBlocksKnownResume } from './goalPreflight';
@@ -24,13 +26,13 @@ const defaults:AgentTaskDispositionPorts={
   load:loadAgentRuns,get:getAgentRun,change:changeAgentRun,
   own:async(id,grant,signal,work)=>{const runtime=await import('./runtime');await runtime.withAgentTaskDispositionOwnership(id,grant,signal,work);},
   live:readAgentTaskDispositionLive,
-  model:run=>{const card=exactAgentModel('chat',run.goalSupervisor!.modelKey);return{key:`${card.id}::${card.model}`,signature:agentModelsSignature(),protocol:card.protocol,baseUrl:card.baseUrl};},
+  model:run=>{const card=exactAgentModel('chat',run.goalSupervisor!.modelKey);return{key:`${card.id}::${card.model}`,signature:agentRunModelsSignature(run),protocol:card.protocol,baseUrl:card.baseUrl};},
   inspect:(run,id)=>{const task=run.tasks.find(t=>t.id===id);if(!task)throw Error('原保留任务缺失');return{signature:agentTaskSignature(run,task),output:agentTaskOutputFingerprint(run,task),body:String(agentTaskNode(run,task).data.result??'')};},
 };
 const pending=(run:AgentRuntimeRun,grant:AgentTaskDispositionGrant)=>{
   const g=run.goalSupervisor;
   return g?.receipts.some(r=>agentGoalReceiptHasPendingResult(run,r))||g?.toolReceipts?.some(r=>agentGoalToolReceiptHasPendingResult(run,r))
-    ||run.planningReceipts?.some(r=>['intent','received','unknown'].includes(r.status))||run.goalLifecycle?.reviews.some(r=>['intent','unknown'].includes(r.status))||run.goalLifecycle?.recoveryReceipts.some(r=>agentGoalRecoveryReceiptBlocksKnownResume(run,r))
+    ||run.planningReceipts?.some(r=>['intent','received','unknown'].includes(r.status))||run.goalLifecycle?.reviews.some(agentGoalLifecycleReviewPending)||run.goalLifecycle?.recoveryReceipts.some(r=>agentGoalRecoveryReceiptBlocksKnownResume(run,r))
     ||run.tasks.some(t=>t.status==='running'||!grant.taskIds.includes(t.id)&&(t.contentReviewPending||t.attempts.some(a=>['intent','submitted','unknown'].includes(a.status)||a.imageRequests?.some(r=>!['done','failed'].includes(r.status))||a.contentReviews?.some(r=>agentContentReviewHasPendingResult(run,t.id,a.id,r))))
       ||grant.taskIds.includes(t.id)&&t.attempts.some(a=>['intent','submitted'].includes(a.status)||a.contentReviews?.some(r=>r.status==='submitted')||a.imageRequests?.some(r=>!['done','failed'].includes(r.status))));
 };

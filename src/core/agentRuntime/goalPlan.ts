@@ -154,11 +154,12 @@ export function verifyAgentGoalCompletion(run: AgentRuntimeRun, coverage: AgentG
     const exactReuse = isExactReuseRequirement(requirement.sourceText ?? '') || isReconciledNegativeImageReuse(run, requirement.id, requirement.sourceText ?? '', row.toolReceiptIds ?? [], coverage);
     const reused: ReturnType<typeof readReusedAssetReceipt>[] = [];let referencedLayout=false;
     try {for(const id of row.toolReceiptIds??[]){const rows=goal.toolReceipts?.filter(r=>r.id===id)??[],tool=rows[0];if(rows.length!==1)throw Error('交付工具回执身份缺失或重复');if(tool.tool==='assets.reuse')reused.push(readReusedAssetReceipt(run,id));else if(layoutApplyEvidence(run,tool,requirement.kind==='layout'?requirement.scope:undefined))referencedLayout=true;else throw Error('交付只能引用真实原样复用或当前范围已采用的排版回执，搜索/预览/未知不算成果');}} catch (e) { return { ok: false, reason: String(e) }; }
-    if (!row.taskIds.length && !(['assets', 'image'].includes(requirement.kind ?? '') && exactReuse && reused.length || requirement.kind === 'layout' && (reused.length||referencedLayout))) return { ok: false, reason: '交付条目缺少真实任务、明确原样复用或真实排版采用回执' };
+    const overall = requirement.kind === 'goal' || requirement.kind === 'delivery';
+    if (!row.taskIds.length && !(overall && reused.length || ['assets', 'image'].includes(requirement.kind ?? '') && exactReuse && reused.length || requirement.kind === 'layout' && (reused.length||referencedLayout))) return { ok: false, reason: '交付条目缺少真实任务、明确原样复用或真实排版采用回执' };
     if(row.taskIds.some(id=>isAgentTaskDisposed(run,id)))return{ok:false,reason:"永久封存任务不能采用为交付证据"};
     const tasks = row.taskIds.map(id => run.tasks.find(t => t.id === id));
     if (tasks.some(t => !t || !taskEvidence(t!))) return { ok: false, reason: `交付项 ${row.deliverableId} 缺少真实成功节点产物` };
-    if ((row.deliverableId === "full-goal" || requirement.kind === 'delivery') && tasks.every(t => t!.kind === "prompt" || t!.kind === "note")) return { ok: false, reason: "原始目标不能由静态任务清单自证完成" };
+    if ((row.deliverableId === "full-goal" || requirement.kind === 'delivery') && !reused.length && tasks.every(t => t!.kind === "prompt" || t!.kind === "note")) return { ok: false, reason: "原始目标不能由静态任务清单自证完成" };
     const reuseKind = requirement.kind === 'image' ? 'image' : expectedReusedAssetKind(requirement.sourceText ?? '');
     if (['assets', 'image'].includes(requirement.kind ?? '') && exactReuse && new Set(reused.filter(r => r.kind === reuseKind).map(r => r.assetId)).size < (requirement.minCount ?? 1)) return { ok: false, reason: '原样复用资产要求缺少原文指定类型的足量真实回执，不能由提示词或正文替代媒体' };
     if (requirement.kind === 'assets' && !exactReuse && !/定义|设定|清单|方案/.test(requirement.sourceText ?? '')) {
@@ -192,12 +193,16 @@ export function validateAgentGoalRun(run: AgentRuntimeRun): void {
   const deliverableIds = new Set(g.deliverables.map(d => d.id));
   if (deliverableIds.size !== g.deliverables.length || !deliverableIds.has("full-goal") || g.deliverables.some(d => !text(d.id, 64) || !text(d.title, 600) || d.required !== true || !text(d.sourceText, 12000) || !g.originalGoal.includes(d.sourceText))) throw Error("原目标交付清单无效");
   const receiptIds = new Set(g.receipts.map(r => r.id));
+  const abandoned = g.decisionAbandonments;
+  if (abandoned !== undefined && (!Array.isArray(abandoned) || abandoned.length > g.receipts.length || new Set(abandoned.map(p => p.receiptId)).size !== abandoned.length
+    || abandoned.some(p => !g.receipts.some(r => r.id === p.receiptId && r.status === 'unknown' && !r.responseText && fp(r) === p.receiptFingerprint)))) throw Error('旧取消决定确认与原回执不符');
   if (receiptIds.size !== g.receipts.length || g.receipts.some(r => !text(r.id, 128) || !Number.isInteger(r.round) || r.round < 1 || r.round > g.maxRounds || !text(r.model, 256) || !text(r.request?.system, 30000) || !text(r.request?.user, 60000)
     || !["intent", "received", "accepted", "invalid", "unknown", "unsubmitted"].includes(r.status) || r.estimatedCost !== null && (!Number.isFinite(r.estimatedCost) || r.estimatedCost < 0))) throw Error("总控模型调用回执无效");
   validateAgentGoalDeliveryFinalization(run);
   if (g.phase === "completed" && !verifyAgentGoalCompletion(run, g.coverage).ok) throw Error("目标完成状态缺少完整交付覆盖");
   if (g.phase === "waiting_user" && (!g.question || !text(g.question.id, 64) || !text(g.question.text, 600))) throw Error("等待用户状态缺少关键问题");
-  if (g.answerHistory && (!Array.isArray(g.answerHistory) || g.answerHistory.length > 16 || new Set(g.answerHistory.map(q => q.id)).size !== g.answerHistory.length || g.answerHistory.some(q => !text(q.id, 64) || !text(q.text, 600) || !text(q.answer, 2400) || !run.questions.some(saved => JSON.stringify(saved) === JSON.stringify(q))))) throw Error("累计真实问答必须完整同步原任务约束，不能覆盖、遗漏或重问已答项");
+  if (g.question?.requirementChange !== undefined && typeof g.question.requirementChange !== "boolean") throw Error("关键问题的requirementChange必须是布尔值");
+  if (g.answerHistory && (!Array.isArray(g.answerHistory) || g.answerHistory.length > 16 || new Set(g.answerHistory.map(q => q.id)).size !== g.answerHistory.length || g.answerHistory.some(q => !text(q.id, 64) || !text(q.text, 600) || !text(q.answer, 2400) || q.requirementChange !== undefined && typeof q.requirementChange !== "boolean" || q.requirementChange !== false && !run.questions.some(saved => JSON.stringify(saved) === JSON.stringify(q))))) throw Error("累计真实问答中的需求回答必须完整同步原任务约束，不能覆盖、遗漏或重问已答项");
 }
 
 /** 账本只允许追加调用意图和有限状态迁移，旧回执/原目标不可改写。 */
@@ -210,6 +215,10 @@ export function assertAgentGoalTransition(before: AgentGoalSupervisorState | und
     || before.manifestFrozen && !after.manifestFrozen || before.deliverables.some(old => !after.deliverables.some(n => JSON.stringify(n) === JSON.stringify(old)))) throw Error("原目标、模型或既有交付项不可删除改写");
   const oldTools = before.toolReceipts ?? [], newTools = after.toolReceipts ?? [];
   const oldAnswers = before.answerHistory ?? [], newAnswers = after.answerHistory ?? [];
+  const oldAbandoned = before.decisionAbandonments ?? [], newAbandoned = after.decisionAbandonments ?? [];
+  if (newAbandoned.length < oldAbandoned.length || oldAbandoned.some((p, i) => JSON.stringify(p) !== JSON.stringify(newAbandoned[i]))
+    || newAbandoned.length > after.receipts.length || newAbandoned.length > oldAbandoned.length && (before.phase !== 'stopped' || before.pauseReason !== 'user' || after.phase !== 'ready'
+      || newAbandoned.slice(oldAbandoned.length).some(p => !before.receipts.some(r => r.id === p.receiptId && r.status === 'unknown' && !r.responseText && fp(r) === p.receiptFingerprint)))) throw Error('旧取消决定只能在真人继续时追加确认，既有确认不可改写');
   if (newAnswers.length < oldAnswers.length || newAnswers.length > oldAnswers.length + 1 || oldAnswers.some((q, i) => JSON.stringify(q) !== JSON.stringify(newAnswers[i]))) throw Error("已确认问答历史只允许逐条追加，不能删除改写");
   if (newTools.length < oldTools.length || newTools.length > oldTools.length + 1 || newTools.length > 16 || oldTools.some((old, i) => { const next = newTools[i]; return !next || old.id !== next.id || old.tool !== next.tool || JSON.stringify(old.args) !== JSON.stringify(next.args) || old.status !== "intent" && JSON.stringify(old) !== JSON.stringify(next); })) throw Error("工具提交账本不得改写或重发终态");
   const terminal = new Set(["accepted", "invalid", "unknown", "unsubmitted"]);

@@ -1,8 +1,9 @@
 /**
  * 轻量 UI 组件
  */
-import { useState, type CSSProperties, type ReactNode } from "react";
+import { useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { IcClose } from "./icons";
+import { useDialogFocus } from "./useDialogFocus";
 
 export function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label?: string }) {
   return <button type="button" role="switch" aria-checked={on} aria-label={label}
@@ -124,9 +125,12 @@ export function Modal({
   footer?: ReactNode;
   className?: string;
 }) {
+  const dialog = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  useDialogFocus(dialog, onClose);
   return (
     <div className="modal-mask" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={`modal ${className ?? ""}`} style={{ width }}>
+      <div ref={dialog} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className={`modal ${className ?? ""}`} style={{ width }}>
         <div
           style={{
             display: "flex",
@@ -136,7 +140,7 @@ export function Modal({
             borderBottom: "1px solid var(--panel-border)",
           }}
         >
-          <div style={{ fontSize: "var(--fs-title)", fontWeight: 700 }}>{title}</div>
+          <div id={titleId} style={{ fontSize: "var(--fs-title)", fontWeight: 700 }}>{title}</div>
           <button className="icon-btn" onClick={onClose} aria-label="关闭">
             <IcClose />
           </button>

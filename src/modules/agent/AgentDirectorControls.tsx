@@ -1,3 +1,5 @@
+import {IcInfo,IcVideo,IcFolder} from "../../ui/icons";
+import {PopSelect} from "../../ui/PopSelect";
 import { useRef, useState } from "react";
 import type { AgentFilmPostPlan, AgentRuntimeRun } from "../../core/types";
 import { useDirector } from "../../core/stores/directorStore";
@@ -41,7 +43,7 @@ export function AgentDirectorControls({ run, busy, act }: { run: AgentRuntimeRun
     <small>{hasVideo ? "视频保留在原图库。同步只采用输入未被手动修改的绑定镜头，文件检查与视觉质量分别审阅。" : "将已完成正文核对后存入原导演资料。角色、场景、风格、道具及剧本保留来源版本；新增候选不替换人工内容，不生成视频。"}</small>
     {run.tasks.map(task => {
       const videos = assets.filter(a => task.outputAssetIds.includes(a.id) && a.kind === "video" && !a.deletedAt);
-      return videos.length > 1 ? <label key={task.id}>{task.goal}<select className="input sm" aria-label={`${task.goal}采用的视频资产`} disabled={disabled} value={selections[task.id] ?? ""} onChange={e => setSelections(s => ({ ...s, [task.id]: e.target.value }))}><option value="">请选择本轮视频</option>{videos.map(a => <option key={a.id} value={a.id}>{a.name} · {a.id}</option>)}</select></label> : null;
+      return videos.length > 1 ? <label key={task.id}>{task.goal}<PopSelect size="sm" triggerIcon aria-label={`${task.goal}采用的视频资产`} disabled={disabled} value={selections[task.id] ?? ""} onChange={value => setSelections(s => ({ ...s, [task.id]: value }))} options={[{value: "", label: "请选择本轮视频", icon: <IcInfo/>}, ...(videos.map(a =>({value: a.id, label: (a.name) + " · " + (a.id), icon: <IcVideo/>})) ?? [])]}/></label> : null;
     })}
     <div className="ar-actions">
       {!project ? <button className="btn sm" disabled={disabled} onClick={() => act(async () => { await createAgentDirector(run.id); if (hasVideo) await syncAgentDirector(run.id, selections); })}>{hasVideo ? "建立导演台并同步镜头" : "核对并建立导演资料"}</button> : <>
@@ -71,7 +73,7 @@ export function AgentDirectorControls({ run, busy, act }: { run: AgentRuntimeRun
       <small>仅使用已核对采用的镜头、原音轨和字幕，连续检查后另存工程成片。不会生成配音、音乐、音效或字幕。TTS尚不支持；画面与听审仍须独立核验，短样片不代表完整电影。</small>
       {(project.audioTracks ?? []).filter(t => !t.muted).map(track => { const key = audioKey(track), draft = audioSources[key]; return <div key={key}>
         <small>{track.kind} · {track.text || track.id} · {track.assetId || "缺少原音频资产"}</small>
-        <select className="input sm" aria-label={"音轨" + track.id + "来源类别"} value={draft?.provenance ?? ""} disabled={disabled || postBusy} onChange={e => { const provenance = e.target.value === "project-generated" || e.target.value === "shared-imported" ? e.target.value : undefined; setAudioSources(s => ({ ...s, [key]: { ...s[key], provenance } })); }}><option value="">请选择实际来源</option><option value="project-generated">本项目生成并明确绑定</option><option value="shared-imported">原图库共享 / 人工导入（不认作本轮AI产物）</option></select>
+        <PopSelect size="sm" triggerIcon aria-label={"音轨" + track.id + "来源类别"} value={draft?.provenance ?? ""} disabled={disabled || postBusy} onChange={value => { const provenance = value === "project-generated" || value === "shared-imported" ? value : undefined; setAudioSources(s => ({ ...s, [key]: { ...s[key], provenance } })); }} options={[{value: "", label: "请选择实际来源", icon: <IcInfo/>}, {value: "project-generated", label: "本项目生成并明确绑定", icon: <IcVideo/>}, {value: "shared-imported", label: "原图库共享 / 人工导入（不认作本轮AI产物）", icon: <IcFolder/>}]}/>
         <input className="input sm" aria-label={"音轨" + track.id + "来源说明"} placeholder="明确原音轨的槽用途与核对来源；不能只写文件名" value={draft?.statement ?? ""} disabled={disabled || postBusy} onChange={e => setAudioSources(s => ({ ...s, [key]: { ...s[key], statement: e.target.value } }))} />
         <input className="input sm" aria-label={"音轨" + track.id + "环境音来源"} placeholder="实际含有的原允许环境音项，用顿号分隔；没有则留空" value={draft?.sounds ?? ""} disabled={disabled || postBusy} onChange={e => setAudioSources(s => ({ ...s, [key]: { ...s[key], sounds: e.target.value } }))} />
       </div>; })}

@@ -20,6 +20,7 @@ const REQUIREMENTS: &str = include_str!("../../tools/vector-parts/requirements-l
 const WORKER: &str = include_str!("../../tools/vector-parts/worker.py");
 const DETECT_TIMEOUT: Duration = Duration::from_secs(300);
 static OPERATIONS: Mutex<()> = Mutex::new(());
+static STATUS_CHECK: Mutex<()> = Mutex::new(());
 static TASKS: LazyLock<Mutex<TaskTable>> = LazyLock::new(|| Mutex::new(TaskTable::default()));
 static CLOSING: AtomicBool = AtomicBool::new(false);
 
@@ -73,6 +74,8 @@ struct LockedFile {
     file: String,
     size: u64,
     sha256: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    mtime: Option<String>,
 }
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -146,16 +149,20 @@ fn bounded(root: &Path, relative: &str) -> Result<PathBuf, String> {
 }
 fn reject_link(path: &Path) -> Result<(), String> {
     if let Ok(meta) = fs::symlink_metadata(path) {
-        #[cfg(windows)]
-        {
-            use std::os::windows::fs::MetadataExt;
-            if meta.file_attributes() & 0x400 != 0 {
-                return Err("部件识别目录不允许重解析点".into());
-            }
+        reject_metadata_link(&meta)?;
+    }
+    Ok(())
+}
+fn reject_metadata_link(meta: &fs::Metadata) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        if meta.file_attributes() & 0x400 != 0 {
+            return Err("部件识别目录不允许重解析点".into());
         }
-        if meta.file_type().is_symlink() {
-            return Err("部件识别目录不允许符号链接".into());
-        }
+    }
+    if meta.file_type().is_symlink() {
+        return Err("部件识别目录不允许符号链接".into());
     }
     Ok(())
 }
@@ -412,8 +419,22 @@ fn check_status_with_lock(
     task: Option<&Task>,
     data: &RuntimeLock,
 ) -> Result<Status, String> {
+    check_status_mode(root, installing, task, data, false, &|_| {})
+}
+fn check_status_mode(
+    root: &Path,
+    installing: bool,
+    task: Option<&Task>,
+    data: &RuntimeLock,
+    full: bool,
+    sink: &impl Fn(Progress),
+) -> Result<Status, String> {
     if installing {
         return make_status("installing", None, None);
+    }
+    let _check = STATUS_CHECK.lock().map_err(|_| "部件状态检查锁不可用")?;
+    if let Some(task) = task {
+        task.check()?;
     }
     if !root.exists() {
         return make_status("notInstalled", None, None);
@@ -427,12 +448,16 @@ fn check_status_with_lock(
             None,
         );
     }
-    let registry: Registry = match fs::read(&path)
+    let mut raw: Value = match fs::read(&path)
         .ok()
         .and_then(|v| serde_json::from_slice(&v).ok())
     {
         Some(v) => v,
         None => return make_status("damaged", Some("安装注册表损坏，请修复".into()), None),
+    };
+    let registry: Registry = match serde_json::from_value(raw.clone()) {
+        Ok(v) => v,
+        Err(_) => return make_status("damaged", Some("安装注册表损坏，请修复".into()), None),
     };
     if registry.schema_version != 1 || registry.fingerprint != fingerprint() {
         return make_status("needsUpdate", Some("部件识别版本锁已更新".into()), None);
@@ -449,16 +474,6 @@ fn check_status_with_lock(
         || registry.files.is_empty()
     {
         return make_status("damaged", Some("安装内存测量或文件清单无效".into()), None);
-    }
-    for file in &registry.files {
-        let path = bounded(root, &file.file)?;
-        if !verify(&path, file.size, &file.sha256, task)? {
-            return make_status(
-                "damaged",
-                Some(format!("文件缺失或校验失败：{}", file.file)),
-                None,
-            );
-        }
     }
     if registry.model_version != model_version(data) {
         return make_status("damaged", Some("模型版本记录不符".into()), None);
@@ -507,7 +522,161 @@ fn check_status_with_lock(
             return make_status("damaged", Some("运行脚本与发行版本不符".into()), None);
         }
     }
+    let Some(mtimes) = check_files(root, &registry.files, full, task, sink)? else {
+        return make_status(
+            "damaged",
+            Some("文件缺失或校验失败，请运行完整校验或修复".into()),
+            None,
+        );
+    };
+    let mut changed = false;
+    for ((file, mtime), value) in registry
+        .files
+        .iter()
+        .zip(mtimes)
+        .zip(raw["files"].as_array_mut().ok_or("安装文件清单无效")?)
+    {
+        if file.mtime.as_ref() != Some(&mtime) {
+            value["mtime"] = Value::String(mtime);
+            changed = true;
+        }
+    }
+    if let Some(task) = task {
+        task.check()?;
+    }
+    if changed {
+        // 只更新 mtime；保留未知扩展、原哈希/大小、指纹与内存实测记录。
+        atomic_write(
+            &path,
+            &serde_json::to_vec_pretty(&raw).map_err(|e| e.to_string())?,
+        )?;
+    }
     make_status("installed", None, Some(registry.job_memory_limit))
+}
+
+fn file_mtime(meta: &fs::Metadata) -> Result<String, String> {
+    Ok(meta
+        .modified()
+        .map_err(|e| e.to_string())?
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(|e| e.to_string())?
+        .as_nanos()
+        .to_string())
+}
+
+/// Windows 的 DirEntry 自带不跟随链接的元数据，一次目录枚举即可检查整组文件。
+/// 缓存只存活于本次检查，仍拒绝每个登记文件及其祖先的重解析点。
+fn status_metadata(
+    root: &Path,
+    relative: &str,
+    dirs: &mut HashMap<PathBuf, HashMap<std::ffi::OsString, fs::Metadata>>,
+) -> Result<Option<(PathBuf, fs::Metadata)>, String> {
+    if relative.is_empty()
+        || relative.contains(['\\', ':', '\0'])
+        || relative
+            .split('/')
+            .any(|s| s.is_empty() || s == "." || s == "..")
+    {
+        return Err("部件识别路径越出安装目录".into());
+    }
+    // 同目录的后续文件直接取本轮枚举快照，避免重复构造/查找所有祖先路径。
+    let (parent, name) = relative.rsplit_once('/').unwrap_or(("", relative));
+    let parent_path = root.join(parent);
+    if let Some(entries) = dirs.get(&parent_path) {
+        return match entries.get(std::ffi::OsStr::new(name)) {
+            Some(meta) => {
+                reject_metadata_link(meta)?;
+                Ok(Some((parent_path.join(name), meta.clone())))
+            }
+            None => Ok(None),
+        };
+    }
+    let mut path = root.to_path_buf();
+    let parts: Vec<_> = relative.split('/').collect();
+    for (index, part) in parts.iter().enumerate() {
+        if !dirs.contains_key(&path) {
+            let mut entries = HashMap::new();
+            for entry in fs::read_dir(&path).map_err(|e| e.to_string())? {
+                let entry = entry.map_err(|e| e.to_string())?;
+                entries.insert(
+                    entry.file_name(),
+                    entry.metadata().map_err(|e| e.to_string())?,
+                );
+            }
+            dirs.insert(path.clone(), entries);
+        }
+        let Some(meta) = dirs
+            .get(&path)
+            .and_then(|entries| entries.get(std::ffi::OsStr::new(part)))
+        else {
+            return Ok(None);
+        };
+        reject_metadata_link(meta)?;
+        path.push(part);
+        if index + 1 == parts.len() {
+            return Ok(Some((path, meta.clone())));
+        }
+        if !meta.is_dir() {
+            return Ok(None);
+        }
+    }
+    Ok(None)
+}
+
+fn check_files(
+    root: &Path,
+    files: &[LockedFile],
+    full: bool,
+    task: Option<&Task>,
+    sink: &impl Fn(Progress),
+) -> Result<Option<Vec<String>>, String> {
+    reject_link(root)?;
+    let mut dirs = HashMap::new();
+    let mut mtimes = Vec::with_capacity(files.len());
+    // 旧登记缺少任一 mtime，必须先完整核验全部文件后才可迁移。
+    let full = full || files.iter().any(|f| f.mtime.is_none());
+    for (i, file) in files.iter().enumerate() {
+        if let Some(task) = task {
+            task.check()?;
+        }
+        let Some((path, meta)) = status_metadata(root, &file.file, &mut dirs)? else {
+            return Ok(None);
+        };
+        if !meta.is_file() {
+            return Ok(None);
+        }
+        let mtime = file_mtime(&meta)?;
+        if full || meta.len() != file.size || file.mtime.as_ref() != Some(&mtime) {
+            if !verify(&path, file.size, &file.sha256, task)? {
+                return Ok(None);
+            }
+            let after = fs::symlink_metadata(&path).map_err(|e| e.to_string())?;
+            reject_metadata_link(&after)?;
+            if after.len() != meta.len() || file_mtime(&after)? != mtime {
+                return Err("文件在校验期间改变，请重试".into());
+            }
+        }
+        mtimes.push(mtime);
+        if let Some(task) = task {
+            if i % 64 == 0 || i + 1 == files.len() {
+                sink(Progress {
+                    task_id: task.id.clone(),
+                    step: 1,
+                    stage: format!(
+                        "{} · {}/{}",
+                        if full { "完整校验" } else { "快速检查" },
+                        i + 1,
+                        files.len()
+                    ),
+                    received: (i + 1) as u64,
+                    total: files.len() as u64,
+                    completed: 0,
+                    steps: 1,
+                });
+            }
+        }
+    }
+    Ok(Some(mtimes))
 }
 fn verify(path: &Path, size: u64, hash: &str, task: Option<&Task>) -> Result<bool, String> {
     let mut file = match File::open(path) {
@@ -883,6 +1052,7 @@ fn inventory(
             file: relative.into(),
             size,
             sha256: format!("{:x}", hash.finalize()),
+            mtime: Some(file_mtime(&file.metadata().map_err(|e| e.to_string())?)?),
         });
     }
     Ok(())
@@ -979,6 +1149,7 @@ fn install(
     let _operation = OPERATIONS
         .try_lock()
         .map_err(|_| "已有部件任务正在执行，请等待或取消")?;
+    let _check = STATUS_CHECK.lock().map_err(|_| "部件状态检查锁不可用")?;
     let data = lock()?;
     let index = data
         .packages
@@ -1258,7 +1429,11 @@ fn detect(root: &Path, png: &[u8], task: &Task, sink: &impl Fn(Progress)) -> Res
     Ok(result)
 }
 #[tauri::command]
-pub async fn vector_parts_status(app: tauri::AppHandle) -> Result<Status, String> {
+pub async fn vector_parts_status(
+    app: tauri::AppHandle,
+    full: Option<bool>,
+    task_id: Option<String>,
+) -> Result<Status, String> {
     let root = root(&app)?;
     let installing = TASKS
         .lock()
@@ -1266,10 +1441,22 @@ pub async fn vector_parts_status(app: tauri::AppHandle) -> Result<Status, String
         .active
         .values()
         .any(|(_, install)| *install);
-    tauri::async_runtime::spawn_blocking(move || check_status(&root, installing))
-        .await
-        .map_err(|e| format!("部件识别状态线程失败：{e}"))?
-        .map_err(|e| format!("部件识别状态检查失败：{e}"))
+    tauri::async_runtime::spawn_blocking(move || {
+        if full.unwrap_or(false) {
+            let task = Task::start(task_id.ok_or("完整校验缺少任务 ID")?, false)?;
+            let _operation = OPERATIONS
+                .try_lock()
+                .map_err(|_| "请先等待部件安装或识别完成")?;
+            check_status_mode(&root, installing, Some(&task), &lock()?, true, &|event| {
+                let _ = app.emit("vector-parts-progress", event);
+            })
+        } else {
+            check_status(&root, installing)
+        }
+    })
+    .await
+    .map_err(|e| format!("部件识别状态线程失败：{e}"))?
+    .map_err(|e| format!("部件识别状态检查失败：{e}"))
 }
 #[tauri::command]
 pub async fn vector_parts_install(
@@ -1319,7 +1506,10 @@ pub async fn vector_parts_uninstall(app: tauri::AppHandle) -> Result<Status, Str
         let _operation = OPERATIONS
             .try_lock()
             .map_err(|_| "请先取消或等待本地部件任务，再卸载")?;
-        uninstall_root(&root)?;
+        {
+            let _check = STATUS_CHECK.lock().map_err(|_| "部件状态检查锁不可用")?;
+            uninstall_root(&root)?;
+        }
         check_status(&root, false)
     })
     .await

@@ -5,9 +5,10 @@ import { memo, useMemo } from "react";
 import type { NodeProps } from "@xyflow/react";
 import { NodeShell, OutModeToggle, PortIn, PortOut } from "../NodeShell";
 import { EditSurface } from "../EditSurface";
-import { IcCopy, IcLoading, IcOrbit, IcRefresh } from "../../../ui/icons";
+import { IcCopy, IcLoading, IcOrbit, IcRefresh, IcEye, IcEyeOff, IcLayers, IcLeaf, IcLens, IcGrid, IcUsers, IcEdit } from "../../../ui/icons";
 import { ModelPicker } from "../../../ui/ModelPicker";
 import { SpherePad } from "../../../ui/SpherePad";
+import { PopSelect } from "../../../ui/PopSelect";
 import { useBoard } from "../../../core/stores/boardStore";
 import { toast } from "../../../core/stores/uiStore";
 import { collectUpstream, runFlow } from "../../../core/runner";
@@ -22,6 +23,7 @@ const PRESET_POSITION: Partial<Record<MultiAngleData["preset"], { yaw: number; p
   lowangle: { yaw: 0, pitch: -30 },
   aerial: { yaw: 0, pitch: 60 },
 };
+const foregroundOptions = [{value:"树叶",label:"树叶",icon:<IcLeaf size={14}/>},{value:"玻璃反光",label:"玻璃反光",icon:<IcLens size={14}/>},{value:"栏杆",label:"栏杆",icon:<IcGrid size={14}/>},{value:"人群前景",label:"人群前景",icon:<IcUsers size={14}/>},{value:"custom",label:"自定义",icon:<IcEdit size={14}/>}];
 
 export const MultiAngleNode = memo(function MultiAngleNode({ id, data, selected }: NodeProps) {
   const d = data as MultiAngleData;
@@ -62,7 +64,7 @@ export const MultiAngleNode = memo(function MultiAngleNode({ id, data, selected 
             className="icon-btn"
             title="重置视角参数"
             aria-label="重置视角参数"
-            onClick={() => upd(id, { preset: "custom", yaw: 0, pitch: 0, shot: 2 })}
+            onClick={() => upd(id, { preset: "custom", yaw: 0, pitch: 0, shot: 2, foregroundOcclusion: "none", foregroundObject: "" })}
           >
             <IcRefresh size={15} />
           </button>
@@ -70,7 +72,7 @@ export const MultiAngleNode = memo(function MultiAngleNode({ id, data, selected 
       }
     >
       <div className="mnode-body">
-        <div className="sp-stage nodrag nopan" title="拖动从当前机位继续环绕；按住 Shift 精调；点击在当前半球定位；双击复位正面">
+        <div className="sp-stage nodrag nopan" title="拖动标记跟随指针；前后按钮切换半球；Shift 精调；双击复位正面">
           <SpherePad
             mode="camera"
             az={position.yaw}
@@ -94,33 +96,33 @@ export const MultiAngleNode = memo(function MultiAngleNode({ id, data, selected 
         </div>
         <div className="slider-row" title="围绕主体水平环绕机位：0° 原机位，±180° 背面">
           <span>水平环绕</span>
-          <input
+          <input style={{backgroundSize: `${Math.max(0, Math.min(100, (Number(position.yaw) - Number(-180)) / (Number(180) - Number(-180) || 1) * 100))}% var(--sp-1), 100% var(--sp-1)`}}
             type="range"
             className="range nodrag"
             min={-180}
             max={180}
-            step={5}
+            step="any"
             value={position.yaw}
             onChange={(e) => upd(id, { yaw: +e.target.value, pitch: position.pitch, preset: "custom" })}
           />
-          <b>{position.yaw}°</b>
+          <b>{Math.round(position.yaw)}°</b>
         </div>
         <div className="slider-row" title="正值俯拍（相机升高），负值仰拍（相机降低）">
           <span>垂直俯仰</span>
-          <input
+          <input style={{backgroundSize: `${Math.max(0, Math.min(100, (Number(position.pitch) - Number(-60)) / (Number(60) - Number(-60) || 1) * 100))}% var(--sp-1), 100% var(--sp-1)`}}
             type="range"
             className="range nodrag"
             min={-60}
             max={60}
-            step={5}
+            step="any"
             value={position.pitch}
             onChange={(e) => upd(id, { yaw: position.yaw, pitch: +e.target.value, preset: "custom" })}
           />
-          <b>{position.pitch}°</b>
+          <b>{Math.round(position.pitch)}°</b>
         </div>
         <div className="slider-row" title="取景远近：特写 → 远景">
           <span>景别缩放</span>
-          <input
+          <input style={{backgroundSize: `${Math.max(0, Math.min(100, (Number(d.shot) - Number(0)) / (Number(4) - Number(0) || 1) * 100))}% var(--sp-1), 100% var(--sp-1)`}}
             type="range"
             className="range nodrag"
             min={0}
@@ -131,12 +133,22 @@ export const MultiAngleNode = memo(function MultiAngleNode({ id, data, selected 
           />
           <b>{SHOT_LABELS[d.shot] ?? "中景"}</b>
         </div>
+        <details className="cl-details nodrag nopan nokey" data-node-interactive>
+          <summary>前景遮挡{d.foregroundOcclusion && d.foregroundOcclusion !== "none" ? ` · ${d.foregroundOcclusion === "slight" ? "轻微" : "明显"}` : " · 无"}</summary>
+          <div className="cl-fields">
+            <div className="cl-field"><span>遮挡程度</span><PopSelect triggerIcon aria-label="遮挡程度" value={d.foregroundOcclusion ?? "none"} options={[{ value: "none", label: "无", icon:<IcEye size={14}/> }, { value: "slight", label: "轻微", icon:<IcLayers size={14}/> }, { value: "strong", label: "明显", icon:<IcEyeOff size={14}/> }]} onChange={foregroundOcclusion => upd(id, { foregroundOcclusion })} /></div>
+            {d.foregroundOcclusion && d.foregroundOcclusion !== "none" ? <>
+              <div className="cl-field"><span>遮挡物类型</span><PopSelect triggerIcon aria-label="遮挡物类型" value={["树叶", "玻璃反光", "栏杆", "人群前景"].includes(d.foregroundObject ?? "") ? d.foregroundObject! : "custom"} placeholder="自定义" options={foregroundOptions} onChange={value => upd(id, { foregroundObject: value === "custom" ? "" : value })} /></div>
+              <label className="cl-field"><span>遮挡物描述</span><input className="input sm" aria-label="前景遮挡物描述" maxLength={120} placeholder="可补充位置、材质" value={d.foregroundObject ?? ""} onChange={e => upd(id, { foregroundObject: e.target.value })} /></label>
+            </> : null}
+          </div>
+        </details>
         <div className="gen-sum">
           <IcOrbit size={13} />
           <span>
             {d.preset !== "custom" && presetMeta
               ? `预设视角：${presetMeta.label}`
-              : `自定义机位：环绕 ${d.yaw}° · 俯仰 ${d.pitch}° · ${SHOT_LABELS[d.shot] ?? "中景"}`}
+              : `自定义机位：环绕 ${Math.round(d.yaw)}° · 俯仰 ${Math.round(d.pitch)}° · ${SHOT_LABELS[d.shot] ?? "中景"}`}
           </span>
         </div>
         {mode === "image" ? (

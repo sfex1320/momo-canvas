@@ -6,7 +6,7 @@ import { memo } from "react";
 import type { NodeProps } from "@xyflow/react";
 import { mediaNodeWidth, NodeShell, PortIn, PortOut } from "../NodeShell";
 import { EditSurface } from "../EditSurface";
-import { IcDownload, IcImage, IcLoading, IcRows, IcSparkles } from "../../../ui/icons";
+import { IcDownload, IcImage, IcLoading, IcSparkles } from "../../../ui/icons";
 import { useBoard } from "../../../core/stores/boardStore";
 import { resolveModelCard, useSettings } from "../../../core/stores/settingsStore";
 import { toast, useUi } from "../../../core/stores/uiStore";
@@ -15,16 +15,27 @@ import { saveImageAs } from "../../../core/services/imageSaver";
 import { errMsg } from "../../../core/utils";
 import { useImageDims } from "../../../core/imageInfo";
 import { Thumb } from "../../../ui/Thumb";
+import { ResultThumbStrip } from "./ResultThumbStrip";
 import type { ImageGenData } from "../../../core/types";
-import { ImageResultNotice } from "../../../ui/ImageResultNotice";
 
 export const ImageGenNode = memo(function ImageGenNode({ id, data, selected }: NodeProps) {
   const d = data as ImageGenData;
   const upd = useBoard((s) => s.updateData);
   const running = d.status === "running";
   const main = d.results?.[d.picked ?? 0];
+  const diagnostic = d.resultDiagnostics?.[d.picked ?? 0];
+  const timing = diagnostic?.timing;
+  const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
+  const timingTitle = timing ? [
+    `排队+生成 ${seconds(timing.requestMs)}`,
+    ...(timing.pollMs !== undefined ? [`轮询 ${seconds(timing.pollMs)}`] : []),
+    ...(timing.downloadMs !== undefined ? [`下载 ${seconds(timing.downloadMs)}`] : []),
+    ...(timing.postMs !== undefined ? [`本地处理 ${seconds(timing.postMs)}`] : []),
+  ].join(" · ") : undefined;
+  const alphaFailed = diagnostic?.alpha?.requested && diagnostic.alpha.transparentFraction === 0;
   // 宽度随结果图比例自适应（竖图窄、横图宽）
   const dims = useImageDims(main);
+  const nodeWidth = mediaNodeWidth(dims, 330);
 
   const save = async () => {
     if (!main) return;
@@ -50,7 +61,7 @@ export const ImageGenNode = memo(function ImageGenNode({ id, data, selected }: N
       status={d.status}
       error={d.error}
       selected={selected}
-      width={mediaNodeWidth(dims, 330)}
+      width={nodeWidth}
       hideUpstream
       media
       headExtra={
@@ -78,30 +89,14 @@ export const ImageGenNode = memo(function ImageGenNode({ id, data, selected }: N
         ) : main ? (
           <div className="media-main">
             <EditSurface id={id} src={main}>
-              <Thumb className="img-main" src={main} alt="" res />
-            </EditSurface>
-            <ImageResultNotice compact report={d.resultDiagnostics?.[d.picked ?? 0]} />
-            {d.results.length > 1 ? (
-              <div className="media-thumbs nodrag">
-                {d.results.map((s, i) => (
-                  <Thumb
-                    key={i}
-                    src={s}
-                    className={i === (d.picked ?? 0) ? "on" : ""}
-                    onClick={() => upd(id, { picked: i })}
-                    alt=""
-                  />
-                ))}
-                <button
-                  className="icon-btn"
-                  title={`对比视图：${d.results.length} 张并排挑图`}
-                  aria-label="对比视图"
-                  onClick={() => useUi.getState().setLightboxList(d.results)}
-                >
-                  <IcRows size={13} />
-                </button>
+              <div className="image-result-preview">
+                <Thumb className="img-main" src={main} alt="" res title={timingTitle} />
+                {alphaFailed ? <span className="res-badge image-alpha-warning" title="请求了透明背景，但返回图片的采样中没有透明像素；可能是中转站未转发该参数">透明未生效</span> : null}
               </div>
-            ) : null}
+            </EditSurface>
+            <ResultThumbStrip results={d.results} picked={d.picked} nodeWidth={nodeWidth}
+              onPick={picked => upd(id, { picked })}
+              onCompare={() => { const ui = useUi.getState(); ui.setLightbox(main); ui.setLightboxList(d.results); }} />
           </div>
         ) : (
           <div className="gen-empty">

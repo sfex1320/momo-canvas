@@ -21,7 +21,7 @@ import type { VideoGenReq, AdapterSpecReport } from "./videoGen";
 import type { ModelCard } from "../types";
 import { xfetch } from "./http.ts";
 import {remoteRequestGuard,reportRemoteJob,reportRemoteTerminal} from './remoteSubmitGuard';
-async function adapterSubmit(card:ModelCard,req:VideoGenReq,url:string,init:RequestInit){const dispatchGuard=req.submitGuard?await remoteRequestGuard(card,'video',req,url,init):undefined;return xfetch(url,init,dispatchGuard?{dispatchGuard}:undefined);}
+async function adapterSubmit(card:ModelCard,req:VideoGenReq,url:string,init:RequestInit){const dispatchGuard=req.submitGuard?await remoteRequestGuard(card,'video',req,url,init):undefined;return xfetch(url,init,{ providerId: card.id, ...(dispatchGuard?{dispatchGuard}:undefined) });}
 
 const sleep = (ms: number, signal?: AbortSignal) =>
   new Promise<void>((res, rej) => {
@@ -211,7 +211,7 @@ export async function genArkSeedance(card: ModelCard, req: VideoGenReq): Promise
   const pollLoop = async (): Promise<string> => {
   for (let i = 0; i < 200; i++) {
     await sleep(5000, req.signal);
-    const r = await xfetch(`${base}/api/v3/contents/generations/tasks/${created.id}`, { headers, signal: req.signal });
+    const r = await xfetch(`${base}/api/v3/contents/generations/tasks/${created.id}`, { headers, signal: req.signal }, { providerId: card.id });
     if (!r.ok) continue; // 单次轮询失败容忍
     const task = (await r.json()) as {
       status?: string;
@@ -232,7 +232,7 @@ export async function genArkSeedance(card: ModelCard, req: VideoGenReq): Promise
   throw new Error("火山方舟任务超时（>10 分钟）——可在任务中心查看后重试");
   };
   return pollWithCancel(pollLoop, async () => {
-    const r = await xfetch(`${base}/api/v3/contents/generations/tasks/${created.id}`, { method: "DELETE", headers }).catch(() => null);
+    const r = await xfetch(`${base}/api/v3/contents/generations/tasks/${created.id}`, { method: "DELETE", headers }, { providerId: card.id }).catch(() => null);
     return r && r.ok ? { cancelled: true, note: "已中止：火山方舟任务已取消" } : { cancelled: false, note: "已停止本地等待（火山方舟任务可能继续，已提交费用可能发生）" };
   });
 }
@@ -277,7 +277,7 @@ export async function genDashscopeWan(card: ModelCard, req: VideoGenReq): Promis
   const pollLoop = async (): Promise<string> => {
   for (let i = 0; i < 200; i++) {
     await sleep(5000, req.signal);
-    const r = await xfetch(`${base}/api/v1/tasks/${taskId}`, { headers: { Authorization: `Bearer ${card.apiKey}` }, signal: req.signal });
+    const r = await xfetch(`${base}/api/v1/tasks/${taskId}`, { headers: { Authorization: `Bearer ${card.apiKey}` }, signal: req.signal }, { providerId: card.id });
     if (!r.ok) continue;
     const task = (await r.json()) as { output?: { task_status?: string; video_url?: string; message?: string } };
     const st = task.output?.task_status;
@@ -291,7 +291,7 @@ export async function genDashscopeWan(card: ModelCard, req: VideoGenReq): Promis
   throw new Error("DashScope 任务超时（>10 分钟）");
   };
   return pollWithCancel(pollLoop, async () => {
-    const r = await xfetch(`${base}/api/v1/tasks/${taskId}/cancel`, { method: "POST", headers: { Authorization: `Bearer ${card.apiKey}` } }).catch(() => null);
+    const r = await xfetch(`${base}/api/v1/tasks/${taskId}/cancel`, { method: "POST", headers: { Authorization: `Bearer ${card.apiKey}` } }, { providerId: card.id }).catch(() => null);
     return r && r.ok ? { cancelled: true, note: "已中止：DashScope 任务已取消" } : { cancelled: false, note: "已停止本地等待（DashScope 任务可能继续）" };
   });
 }
@@ -326,7 +326,7 @@ export async function genGoogleVideo(card: ModelCard, req: VideoGenReq): Promise
   const pollLoop = async (): Promise<string> => {
   for (let i = 0; i < 240; i++) {
     await sleep(5000, req.signal);
-    const r = await xfetch(`${base}/v1beta/${op.name}`, { headers, signal: req.signal });
+    const r = await xfetch(`${base}/v1beta/${op.name}`, { headers, signal: req.signal }, { providerId: card.id });
     if (!r.ok) continue;
     const task = (await r.json()) as {
       done?: boolean;
@@ -345,7 +345,7 @@ export async function genGoogleVideo(card: ModelCard, req: VideoGenReq): Promise
       if (!uri) throw new Error(`Google 返回完成但没有视频地址：${JSON.stringify(resp).slice(0, 250)}`);
       // Gemini API 的 uri 需带 key 下载；http(s) 直链直接返回
       if (/^https?:/.test(uri)) return uri;
-      const dl = await xfetch(`${base}/v1beta/files/${encodeURIComponent(uri)}:download?alt=media`, { headers, signal: req.signal });
+      const dl = await xfetch(`${base}/v1beta/files/${encodeURIComponent(uri)}:download?alt=media`, { headers, signal: req.signal }, { providerId: card.id });
       if (!dl.ok) return `${base}/v1beta/${uri}?key=${card.apiKey}`; // 兜底：交给调用方 blob 化
       const blob = await dl.blob();
       return await new Promise<string>((resolve, reject) => {
@@ -360,7 +360,7 @@ export async function genGoogleVideo(card: ModelCard, req: VideoGenReq): Promise
   throw new Error("Google operation 超时（>20 分钟）");
   };
   return pollWithCancel(pollLoop, async () => {
-    const r = await xfetch(`${base}/v1beta/${op.name}:cancel`, { method: "POST", headers }).catch(() => null);
+    const r = await xfetch(`${base}/v1beta/${op.name}:cancel`, { method: "POST", headers }, { providerId: card.id }).catch(() => null);
     return { cancelled: !!(r && r.ok), note: r && r.ok ? "已中止：Google operation 已取消" : "已停止本地等待（Google 侧取消结果以控制台为准）" };
   });
 }
@@ -390,21 +390,21 @@ export async function cancelRemoteVideoTask(protocol: string, card: ModelCard, t
       const r = await xfetch(`${base}/api/v3/contents/generations/tasks/${taskId}`, {
         method: "DELETE",
         headers: card.apiKey ? { Authorization: `Bearer ${card.apiKey}` } : {},
-      });
+      }, { providerId: card.id });
       return r.ok ? { cancelled: true, note: "火山方舟任务已取消" } : { cancelled: false, note: "火山方舟取消未成功，已停止本地等待（已提交费用可能发生）" };
     }
     if (protocol === "dashscope") {
       const r = await xfetch(`${base}/api/v1/tasks/${taskId}/cancel`, {
         method: "POST",
         headers: { Authorization: `Bearer ${card.apiKey}` },
-      });
+      }, { providerId: card.id });
       return r.ok ? { cancelled: true, note: "DashScope 任务已取消" } : { cancelled: false, note: "DashScope 取消未成功，已停止本地等待" };
     }
     if (protocol === "google") {
       const r = await xfetch(`${base}/v1beta/${taskId}:cancel`, {
         method: "POST",
         headers: card.apiKey ? { "x-goog-api-key": card.apiKey } : {},
-      });
+      }, { providerId: card.id });
       return { cancelled: r.ok, note: r.ok ? "Google operation 已取消" : "已停止本地等待（Google 侧取消结果以控制台为准）" };
     }
   } catch {

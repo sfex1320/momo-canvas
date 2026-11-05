@@ -26,7 +26,7 @@ const mocks={
  './bridge':'export const applyAgentNodes=r=>globalThis.__creativeScope.applied.push(structuredClone(r));export const agentTaskConfiguration=()=>{};export const agentTaskNode=()=>{};export const agentTaskOutputFingerprint=()=>{};export const agentTaskSignature=()=>{};export const collectAgentInputAssetIds=()=>[];export const executeAgentTask=()=>{};export const inspectAgentTask=()=>{};export const publishAgentQuality=()=>{};export const reviewAgentOutputs=()=>{};export const restoreAgentComfyOutputs=()=>{};',
  '../services/comfy':'export const queryComfyJob=()=>{};',
  '../canvasTask/runnerPolicy':'export const hasCanvasNodeFlight=()=>false;',
- '../runControl':'export const useRunTasks={getState:()=>({tasks:{}})};',
+ '../runControl':"export const abortNode=()=>false;export const taskSignal=()=>undefined;export const updateTask=()=>{};export const endTask=()=>{};export const beginTask=()=>new AbortController().signal;export const markRunViewed=()=>{};export const isRunTaskError=()=>false;export const configureRunTaskNotifications=()=>{};export const trackRunCommand=async(kind,details,command)=>command();export const useRunTasks={getState:()=>({tasks:{}})};useRunTasks.subscribe??=()=>()=>{};",
  '../runner':'export const collectUpstream=()=>({texts:[]});export const collectUpstreamParts=()=>[];',
  './directorBridge':'export const createAgentDirector=()=>{};export const syncAgentDirector=()=>{};export const prepareAgentDirectorRework=()=>{};',
 };

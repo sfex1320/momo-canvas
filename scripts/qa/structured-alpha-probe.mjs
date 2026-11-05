@@ -1,0 +1,13 @@
+/** 只替换实际透明外缘的安全折线精度，独立测量Alpha，不重跑整个管线。 */
+import fs from 'node:fs/promises';import path from 'node:path';import v8 from 'node:v8';import {pathToFileURL} from 'node:url';
+import {build,backend} from '../vector-structured-test-utils.mjs';
+const bundle=await build({stdin:{contents:"export * from './src/core/vectorRebuild/structured/interiorPaint';export * from './src/core/vectorRebuild/structured/render';",resolveDir:process.cwd()},bundle:true,write:false,format:'esm',platform:'node'}),file=path.resolve('work/build-cache/structured-speed/alpha-probe.mjs');await fs.writeFile(file,bundle.outputFiles[0].text);const api=await import(pathToFileURL(file).href);
+const s=v8.deserialize(await fs.readFile('work/build-cache/structured-perf/v3-after/duck-2880-checkpoint.bin')),image=await backend.decode(await fs.readFile('work/build-cache/vector-samples/duck-2880.png')),rows=[];
+for(const tolerance of [.3,.475,.65,1]){
+ const parts=s.result.plan.parts.map(part=>({...part,paths:part.paths.map(p=>{const source=s.state.sources.find(q=>q.id===part.id).geometries.find((g,i)=>p.id===`${part.id}-${g.role}-${i+1}`);return source?.preserveAlpha?{...p,...api.fitInteriorPaint(source.points,source.materialSide,{tolerance,smoothing:50})}:p;})}));
+ const svg=api.layeredSvg({...s.result.plan,parts}),pixels=await backend.renderToPixels(svg,image.width,image.height);let alpha=0;for(let i=3;i<image.rgba.length;i+=4)alpha+=Math.abs(image.rgba[i]-pixels.rgba[i]);const row={tolerance,budget:tolerance<=1?.04+.08*(tolerance-.3)/.7:.12,maeAlpha:alpha/(image.width*image.height)};rows.push(row);console.log(row);await fs.writeFile('work/build-cache/structured-speed/alpha-probe.json',JSON.stringify(rows,null,2));
+}
+for(const inset of [.08,.14,.2,.24]){
+ const parts=s.result.plan.parts.map(part=>({...part,paths:part.paths.map(p=>{const source=s.state.sources.find(q=>q.id===part.id).geometries.find((g,i)=>p.id===`${part.id}-${g.role}-${i+1}`);if(!source?.preserveAlpha||source.role!=='face')return p;const points=source.points.map((q,i)=>{const a=source.points[(i-2+source.points.length)%source.points.length],b=source.points[(i+2)%source.points.length],dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1;return [q[0]-dy/l*inset*source.materialSide,q[1]+dx/l*inset*source.materialSide];});return {...p,...api.fitInteriorPaint(points,source.materialSide,{tolerance:.475,smoothing:50})};})}));
+ const pixels=await backend.renderToPixels(api.layeredSvg({...s.result.plan,parts}),image.width,image.height);let alpha=0;for(let i=3;i<image.rgba.length;i+=4)alpha+=Math.abs(image.rgba[i]-pixels.rgba[i]);console.log({inset,maeAlpha:alpha/(image.width*image.height)});
+}

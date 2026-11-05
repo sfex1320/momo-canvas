@@ -5,6 +5,7 @@ mod enhance2;
 mod codex_bridge;
 mod runtime_log;
 mod owned_process_cleanup;
+mod proxy_core;
 mod local_asr;
 mod vector_parts;
 mod poster_local;
@@ -25,8 +26,6 @@ mod project_pack;
 mod sr;
 mod vec;
 mod vec_score;
-mod vector_rebuild;
-mod vector_text;
 mod dpapi;
 mod shortcut;
 mod sysmon;
@@ -105,38 +104,6 @@ fn vectorize_cancel(task_id: String) {
     vec::request_cancel(&task_id);
 }
 
-/// 图片编辑·矢量重建（VEC-03~05）：位图 → Inkvec 质量档 / VTracer 基线 → 安全 SVG
-/// + 对象列表 + vec_score 回比质量 + resvg 全尺寸 PNG 预览。无任意输出路径：
-/// 任务目录在 app_data_dir/vector/tasks/<validated id> 自建自清。
-#[tauri::command]
-async fn vector_rebuild_image(
-    app: tauri::AppHandle,
-    task_id: String,
-    input_bytes: Vec<u8>,
-    config: vector_rebuild::VectorRebuildConfig,
-    prepared_reference: Option<vector_rebuild::PreparedReference>,
-    on_event: Channel<vector_rebuild::VectorRebuildEvent>,
-) -> Result<vector_rebuild::VectorRebuildResult, String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        vector_rebuild::run_with_reference(
-            &app,
-            &task_id,
-            &input_bytes,
-            &config,
-            prepared_reference.as_ref(),
-            &on_event,
-        )
-    })
-    .await
-    .map_err(|e| format!("矢量重建任务异常: {}", e))?
-}
-
-/// 取消矢量重建任务：只终止本任务（Inkvec 子进程 / VTracer 候选边界）。
-#[tauri::command]
-fn vector_rebuild_cancel(task_id: String) -> Result<(), String> {
-    vector_rebuild::request_cancel(&task_id)
-}
-
 /// 探测本机是否安装 Illustrator / CorelDRAW（前端据此显隐 AI/CDR 导出按钮）
 #[tauri::command]
 fn vector_export_apps() -> export::AppsStatus {
@@ -158,14 +125,29 @@ async fn vector_export(
 }
 
 #[tauri::command]
-async fn layer_export_tiff(
-    layers: Vec<layer_export::LayerFileInput>,
+async fn parts_vector_pdf(svg_path: String, out_path: String, w_mm: f64, h_mm: f64, allow_embedded_images: bool, allow_live_text: bool) -> Result<export::ExportResult, String> {
+    tauri::async_runtime::spawn_blocking(move || export::parts_vector_pdf_from_path(&svg_path, &out_path, w_mm, h_mm, allow_embedded_images, allow_live_text))
+        .await
+        .map_err(|e| format!("原位矢量 PDF 任务异常：{}", e))?
+}
+
+#[tauri::command]
+async fn layer_export_photoshop_tiff(
+    png_path: String,
+    layer_info_path: String,
     out_path: String,
     dpi: u32,
 ) -> Result<layer_export::LayerExportResult, String> {
-    tauri::async_runtime::spawn_blocking(move || layer_export::export_tiff(&layers, &out_path, dpi))
+    tauri::async_runtime::spawn_blocking(move || layer_export::export_photoshop_tiff_from_paths(&png_path, &layer_info_path, &out_path, dpi))
         .await
         .map_err(|e| format!("分层 TIFF 任务异常：{}", e))?
+}
+
+#[tauri::command]
+async fn layer_export_rgb_tiff(png_path: String, out_path: String, dpi: u32) -> Result<layer_export::LayerExportResult, String> {
+    tauri::async_runtime::spawn_blocking(move || layer_export::export_rgb_tiff_from_path(&png_path, &out_path, dpi))
+        .await
+        .map_err(|e| format!("印刷 TIFF 任务异常：{}", e))?
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -193,6 +175,10 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            proxy_core::proxy_core_start,
+            proxy_core::proxy_core_stop,
+            proxy_core::proxy_core_status,
+            proxy_core::proxy_env_detect,
             mcp_local::mcp_local_start,
             mcp_local::mcp_local_stop,
             mcp_local::mcp_local_status,
@@ -233,11 +219,11 @@ pub fn run() {
             enhance_cancel,
             vectorize_image,
             vectorize_cancel,
-            vector_rebuild_image,
-            vector_rebuild_cancel,
             vector_export_apps,
             vector_export,
-            layer_export_tiff,
+            parts_vector_pdf,
+            layer_export_photoshop_tiff,
+            layer_export_rgb_tiff,
             // 本地 GGUF 推理引擎（llama-server）受控子进程管理
             local_llm::detect_llama_server,
             local_llm::set_llama_server_path,
@@ -314,6 +300,7 @@ pub fn run() {
         // 两个都处理，确保任何退出路径都清理子进程
         match event {
             tauri::RunEvent::ExitRequested { code, .. } => {
+                proxy_core::cleanup_on_exit();
                 runtime_log::record(&format!("请求退出 code={code:?}"));
                 local_asr::stop_all();
                 vector_parts::stop_all();
@@ -326,6 +313,7 @@ pub fn run() {
                 mcp_local::cleanup_on_exit();
             }
             tauri::RunEvent::Exit => {
+                proxy_core::cleanup_on_exit();
                 runtime_log::record("进程退出");
                 local_asr::stop_all();
                 vector_parts::stop_all();

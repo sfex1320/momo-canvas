@@ -3,10 +3,10 @@ import type { CursorStyle, ThemeName } from "./types";
 
 export const CURSOR_STYLES: { value: CursorStyle; label: string; description: string }[] = [
   { value: "system", label: "系统默认", description: "跟随系统指针" },
-  { value: "ink", label: "曜石磨砂", description: "平滑轮廓 · 石墨质感" },
-  { value: "fine", label: "精致线条", description: "清晰细线 · 随主题配色" },
-  { value: "paper", label: "叠纸折光", description: "折纸层次 · 深浅自适应" },
-  { value: "volume", label: "琉璃立体", description: "冰蓝高光 · 珠光渐变" },
+  { value: "ink", label: "曜石磨砂", description: "利落实心 · 银灰石墨" },
+  { value: "fine", label: "精致线条", description: "轻盈线描 · 冰蓝细线" },
+  { value: "paper", label: "叠纸折光", description: "几何折面 · 暖金纸感" },
+  { value: "volume", label: "琉璃立体", description: "圆润曲面 · 淡紫琉璃" },
 ];
 export const CURSOR_KINDS = ["default", "pointer", "context-menu", "help", "progress", "wait", "cell", "crosshair", "text", "vertical-text", "alias", "copy", "move", "no-drop", "not-allowed", "grab", "grabbing", "all-scroll", "col-resize", "row-resize", "n-resize", "e-resize", "s-resize", "w-resize", "ne-resize", "nw-resize", "se-resize", "sw-resize", "ew-resize", "ns-resize", "nesw-resize", "nwse-resize", "zoom-in", "zoom-out"] as const;
 export type CursorKind = typeof CURSOR_KINDS[number];
@@ -32,7 +32,8 @@ export function cursorCssValue(style: CursorStyle, kind: CursorKind, theme: Them
 }
 export function applyCursorStyle(value: unknown, root: HTMLElement = document.documentElement) {
   const style = normalizeCursorStyle(value);
-  const theme: ThemeName = root.getAttribute?.("data-theme") === "light" ? "light" : "dark";
+  const valueTheme = root.getAttribute?.("data-theme");
+  const theme: ThemeName = valueTheme === "light" || valueTheme === "black" ? valueTheme : "dark";
   root.setAttribute("data-cursor-style", style);
   for (const kind of CURSOR_KINDS) {
     if (style === "system") root.style?.removeProperty(`--momo-cursor-${kind}`);

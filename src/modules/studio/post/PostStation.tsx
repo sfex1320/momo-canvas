@@ -1,3 +1,4 @@
+import {useBackgroundSession} from '../../../core/backgroundSession';
 import { NumberInput } from "../../../ui/NumberInput";
 /**
  * 成片交付工位（导演台 3.0 · 方案 §6.7）— 全屏后期工位，替换卡片仪表盘
@@ -8,7 +9,7 @@ import { NumberInput } from "../../../ui/NumberInput";
  *  - 属性面板承载入出点 / 转场 / 镜像 / 旋转 / 原声音量——预演与导出读同一份覆盖数据（§3.2）；
  *  - 导出走桌面 ffmpeg 正式管线（预设 / 进度 / 取消 / 项目包）。
  */
-import { useMemo, useRef, useState } from "react";
+import { useMemo } from "react";
 import { useAssets } from "../../../core/stores/assetStore";
 import { AudioSetup } from "./AudioSetup";
 import {exportEditingProject,chooseEditingPython} from "../../../core/studio/editingExport";
@@ -35,6 +36,7 @@ import { IcVideo, IcLoading, IcStop, IcScan, IcDownload, IcFolder, IcWarn, IcChe
 import type { DirectorProject, PostClipOverride } from "../../../core/types";
 
 export function PostStation({ project }: { project: DirectorProject }) {
+  const {useState,useRef}=useBackgroundSession(`director-post:${project.id}`);
   const assets = useAssets((s) => s.items);
   const setSeg = useDirectorCtx((s) => s.setSeg);
   const [preset, setPreset] = useState("1080h");
@@ -144,7 +146,7 @@ export function PostStation({ project }: { project: DirectorProject }) {
         void (async () => {
           setRendering(true);
           setProg({ msg: "准备渲染…" });
-          const job = jobCenter.begin({ projectId: project.id, kind: "render", label: "成片导出 MP4" });
+          const job = jobCenter.begin({ projectId: project.id, kind: "render", label: "成片导出 MP4",cancellable:true,cancelRun:()=>{renderAbortRef.current?.abort();if(renderTaskRef.current)void cancelRender(renderTaskRef.current);} });
           const id = `render_${Date.now()}`;
           renderTaskRef.current = id;
           const abort = new AbortController();
@@ -334,7 +336,7 @@ export function PostStation({ project }: { project: DirectorProject }) {
             <InspectorGroup title="原声" open onToggle={() => {}}>
               <div className="st-field">
                 <label>片段原声音量（{Math.round((override.volume ?? 1) * 100)}%）</label>
-                <input type="range" min={0} max={1.5} step={0.05} value={override.volume ?? 1} style={{ width: "100%" }}
+                <input type="range" min={0} max={1.5} step={0.05} value={override.volume ?? 1} style={{...({ width: "100%" }), backgroundSize: `${Math.max(0, Math.min(100, (Number(override.volume ?? 1) - Number(0)) / (Number(1.5) - Number(0) || 1) * 100))}% var(--sp-1), 100% var(--sp-1)`}}
                   onChange={(e) => patchClipOverride(project.id, currentClip.segment.id, { volume: Number(e.target.value) })} />
               </div>
               <label className="st-hint" style={{ display: "flex", gap: 5, alignItems: "center" }}>

@@ -7,12 +7,15 @@ import { isTauri } from "../utils";
 
 export type SystemStats = {
   /** CPU 总占用率 0-100 */
-  cpu: number;
+  cpu: number | null;
+  cpuSource?: string;
+  memSource?: string;
+  gpus?: { name: string; util: number | null; vramUsed: number | null; vramTotal: number | null; source: string }[];
   /** 已用内存（字节） */
   memUsed: number;
   /** 总内存（字节） */
   memTotal: number;
-  /** 显卡型号（非 N 卡为 null） */
+  /** 主卡型号（无可用硬件卡为 null） */
   gpuName: string | null;
   /** 显卡核心占用率 0-100 */
   gpuUtil: number | null;

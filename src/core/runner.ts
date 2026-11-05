@@ -1,3 +1,5 @@
+import {trackRunCommand} from './runControl';
+import { invokeSmartVector, prepareSmartVectorInput, smartVectorReport, type SmartVectorResult } from './vectorRebuild/smartNative';
 import { ecomContinuityPrompt, ecomEdge } from "./ecomContinuity";
 import { runSceneComposite } from './sceneComposite/runtime';
 import { normalizeScene, sceneSignature } from './sceneComposite/state';
@@ -422,7 +424,16 @@ export function collectUpstreamParts(nodeId: string): UpstreamPart[] {
 
 // runner 写回的都是运行态（status/results/progress…），走 result:true 不增 rev；
 // UI 改提示词/参数（不经 upd）才会增 rev，下游脏标记据此判断「上游是否已变更」
-const upd = (id: string, patch: Record<string, unknown>) => useBoard.getState().updateData(id, patch, { result: true });
+const runnerWriteScopes = new Map<string, { boardId: string; deleted: boolean }>();
+function assertRunnerWrite(id: string) {
+  const scope = runnerWriteScopes.get(id);
+  if (scope?.deleted) throw new DOMException('原节点已删除，停止本次任务写回', 'AbortError');
+  return scope;
+}
+const upd = (id: string, patch: Record<string, unknown>) => {
+  const scope = assertRunnerWrite(id);
+  useBoard.getState().updateData(id, patch, { result: true, ...(scope ? { boardId: scope.boardId } : {}) });
+};
 
 /** 本节点直接上游的「签名」：编码走过的上游 id+rev+端口。gated 成功后盖章进 data.inputSig，
  *  hasFreshOutput 据此判断上游是否已变更（改了提示词/换了参考图/重排了组成员 → 签名变 → 重算）。
@@ -478,13 +489,14 @@ function sigOf(id: string): string {
 /** 推进节点级生成历史（最近 10 次）：成功出图/出片时快照本轮参数+结果，可回溯「第 N 次那版最好」。
  *  结果走 result:true 写回，不增 rev（历史是运行态产物，不该触发下游脏标记） */
 function pushHistory(id: string, entry: Omit<GenHistoryEntry, "ts">) {
-  const node = useBoard.getState().nodes.find((n) => n.id === id);
+  const scope = assertRunnerWrite(id), state = useBoard.getState();
+  const node = (scope && state.activeId !== scope.boardId ? state.boards[scope.boardId]?.nodes : state.nodes)?.find(n => n.id === id);
   if (!node) return;
   const d = node.data as Record<string, unknown>;
   const hist: GenHistoryEntry[] = ((d.history as GenHistoryEntry[] | undefined) ?? []).slice();
   hist.unshift({ ts: Date.now(), ...entry });
   while (hist.length > 10) hist.pop();
-  useBoard.getState().updateData(id, { history: hist }, { result: true });
+  upd(id, { history: hist });
 }
 
 /** 该节点的上游是否已变更（记录的 inputSig 与当前 upstreamSig 不符）。老数据无 inputSig 视为未变更。
@@ -815,6 +827,11 @@ export async function runImageGen(id: string, policy?: CanvasRunnerPolicy) {
     // 一次完整生成尝试：主模型瞬时错误按设置重试 → 耗尽换备用模型。
     // run 回调用当前 card 重算家族相关字段（备用模型可能不同家族，参数要适配）
     const { result: batch, card: usedCard, usedFallback } = await runGenWithFallback("image", card, taskSignal(id), async (c) => {
+      if (data.background === "transparent") {
+        const { transparentBackgroundSupport, grsaiGptRoute } = await import('./modelMeta');
+        const support = transparentBackgroundSupport(grsaiGptRoute(c));
+        if (!support.supported) throw Error(`无法请求透明背景：${support.reason}`);
+      }
       const codexRecovery=c.protocol==='codex'?await import('./codexRecovery'):undefined;
       const codexScope=codexRecovery?await codexRecovery.captureCodexRecoveryScope(id):undefined;
       let codexOriginals:Parameters<NonNullable<import('./services/imageGen').ImageGenReq['onCodexOriginalResult']>>[0]|undefined;
@@ -829,14 +846,13 @@ export async function runImageGen(id: string, policy?: CanvasRunnerPolicy) {
       }
       const parallel = Math.max(1, Math.min(3, Math.round(data.parallel ?? 1)));
       if(c.protocol==="codex"&&(parallel>1||data.count>1))throw Error("Codex 会员通道请设置单路、每次 1 张，避免重复扣用额度");
-      let requestSpec: Pick<import('./types').ImageResultDiagnostic, 'requestedSize' | 'requestedResolution'> = {};
       const req: import("./services/imageGen").ImageGenReq = {
+        background: data.background,
         codexRecoveryScope:codexRecovery&&codexScope?async()=>{const current=await codexRecovery.captureCodexRecoveryScope(id);if(current.inputSignature!==codexScope.inputSignature||current.boardId!==codexScope.boardId)throw Error('Codex提交前原输入/实际文件变化');policy?.assertCurrent?.();return codexRecovery.bindCodexAgentScope(codexScope);}:undefined,
         onCodexOriginalResult:c.protocol==='codex'?(value:NonNullable<typeof codexOriginals>)=>{policy?.assertCurrent?.();codexOriginals=structuredClone(value);}:undefined,
         operation: data.imageOperation,
         newConversation: data.newConversation,
         onProgress: (stage:string) => upd(id,{progress:stage}),
-        onRequestSpec: (spec: typeof requestSpec) => { requestSpec = spec; },
         singleSubmit: policy?.strict,
         prompt: finalPrompt,
         size,
@@ -876,8 +892,33 @@ export async function runImageGen(id: string, policy?: CanvasRunnerPolicy) {
           upd(id, { results: [...policy!.outputs], picked: 0 });
         };
       }
-      const settled = await Promise.allSettled(Array.from({ length: parallel }, () => generateImage(c, req)));
-      const results = settled.flatMap((r) => (r.status === "fulfilled" ? r.value : []));
+      const settled = await Promise.allSettled(Array.from({ length: parallel }, async () => {
+        const requestStart = performance.now();
+        let requestSpec: Pick<import('./types').ImageResultDiagnostic, 'requestedSize' | 'requestedResolution'> = {};
+        let timing: import('./types').ImageRequestTiming | undefined;
+        const results = await generateImage(c, {
+          ...req,
+          onRequestSpec: spec => { requestSpec = spec; },
+          onTiming: value => { timing = value; },
+        });
+        const postStart = performance.now();
+        const diagnostics: import('./types').ImageResultDiagnostic[] = await Promise.all(results.map(async src => {
+          const [actual, alpha] = await Promise.all([
+            imageDims(src),
+            data.background === "transparent" ? import('./imageAlpha').then(m => m.imageAlpha(src)) : null,
+          ]);
+          return {
+            ...requestSpec, actual, notice: imageSizeNotice(requestSpec.requestedSize, actual, requestSpec.requestedResolution),
+            ...(data.background === "transparent" ? { alpha: { requested: true, transparentFraction: alpha?.transparentFraction ?? null } } : {}),
+          };
+        }));
+        if (timing) {
+          const completedTiming = { ...timing, postMs: performance.now() - postStart, totalMs: performance.now() - requestStart };
+          diagnostics.forEach(diagnostic => { diagnostic.timing = completedTiming; });
+        }
+        return { results, diagnostics };
+      }));
+      const results = settled.flatMap((r) => (r.status === "fulfilled" ? r.value.results : []));
       if (policy && !requestLedgerUsed) policy.outputs = results;
       policy?.assertCurrent?.();
       if (!results.length) {
@@ -885,10 +926,7 @@ export async function runImageGen(id: string, policy?: CanvasRunnerPolicy) {
         throw (firstErr as PromiseRejectedResult | undefined)?.reason ?? new Error("生成失败：未返回任何图片");
       }
       if (requestLedgerUsed && requestAssets.length !== results.length) throw Error('图片实际响应尚未逐笔归属图库，不能标完成');
-      const diagnostics = await Promise.all(results.map(async (src) => {
-        const actual = await imageDims(src);
-        return { ...requestSpec, actual, notice: imageSizeNotice(requestSpec.requestedSize, actual, requestSpec.requestedResolution) };
-      }));
+      const diagnostics = settled.flatMap(r => r.status === "fulfilled" ? r.value.diagnostics : []);
       return { settled, results, diagnostics, codexOriginals, codexBoardId:codexScope?.boardId };
     }, { singleSubmit: policy?.strict });
     const { settled, results, diagnostics, codexOriginals, codexBoardId } = batch;
@@ -915,6 +953,7 @@ export async function runImageGen(id: string, policy?: CanvasRunnerPolicy) {
         size: data.size, aspect: data.aspect, resolution: data.resolution, quality: data.quality,
         width: data.width, height: data.height, count: data.count, parallel: data.parallel,
         creativity: data.creativity, seed: data.seed, negative: data.negative, lang: data.lang,
+        background: data.background,
         resultDiagnostics: diagnostics,
       },
       results,
@@ -1209,48 +1248,8 @@ export async function runVectorize(id: string) {
   if (!input) { toast("请把一张图片连到「智能矢量」节点的左侧入口", "err"); return; }
   upd(id, { status: "running", error: undefined, progress: "矢量化中…", result: undefined, svg: undefined, report: undefined });
   try {
-    // 读上游超清节点的 analysisMap（文档 §5.3 跨节点复用）：auto 档按内容类型选预设；
-    // flatRatio/edgeDensity 传给 Rust 自动微调参数；jpegScore 高 → 报告提示先去压缩
-    let upType: string | undefined;
-    let amFlat: number | undefined;
-    let amEdge: number | undefined;
-    let amJpeg: number | undefined;
-    const upEdge = useBoard.getState().edges.find((e) => e.target === id);
-    const upNode = upEdge ? useBoard.getState().nodes.find((n) => n.id === upEdge.source) : undefined;
-    const amPath = upNode?.type === "enhanceLocal" ? ((upNode.data as Record<string, unknown>)?.analysisMapPath as string | undefined) : undefined;
-    const guidePath = upNode?.type === "enhanceLocal" ? ((upNode.data as Record<string, unknown>)?.vectorGuidePath as string | undefined) : undefined;
-    if (amPath) {
-      try {
-        const { readTextFile } = await import("@tauri-apps/plugin-fs");
-        const am = JSON.parse(await readTextFile(amPath)) as { content?: { type?: string; flatRatio?: number; edgeDensity?: number }; degradation?: { jpegScore?: number } };
-        upType = am?.content?.type;
-        amFlat = am?.content?.flatRatio;
-        amEdge = am?.content?.edgeDensity;
-        amJpeg = am?.degradation?.jpegScore;
-      } catch {
-        /* 读不到忽略，回退默认 */
-      }
-    }
-    // 超清节点的最终图带学习型锐化，不适合作为唯一描边依据；优先消费其保结构 guide，
-    // 读不到时无声回退当前连线图片，保证矢量节点仍可独立运行。
-    const sourceBytes = (await fetchBytes(input)).bytes;
-    let bytes = sourceBytes;
-    let usedGuide = false;
-    if (guidePath) {
-      try {
-        const { readFile } = await import("@tauri-apps/plugin-fs");
-        bytes = await readFile(guidePath);
-        usedGuide = true;
-      } catch {
-        /* guide 缺失/被清理：继续使用连线图 */
-      }
-    }
-    let preset = data.preset;
-    let autoNote = "";
-    if (preset === "auto") {
-      preset = upType === "photo" ? "photo" : upType === "illustration" ? "comic" : "poster"; // photo→照片；illustration→漫画锐角；其余→海报
-      autoNote = `（自动:${upType ?? "未知"}→${preset === "photo" ? "照片" : preset === "comic" ? "漫画" : "海报"}）`;
-    }
+    const upEdge = useBoard.getState().edges.find(e => e.target === id);
+    const prepared = await prepareSmartVectorInput(input, data, useBoard.getState().nodes.find(n => n.id === upEdge?.source));
     const outDir = await assetsDir();
     const { join } = await import("@tauri-apps/api/path");
     const outPath = await join(outDir, `${Date.now()}_${uid(6)}.svg`);
@@ -1264,51 +1263,18 @@ export async function runVectorize(id: string) {
     const signal = taskSignal(id);
     const onCancel = () => { void invoke("vectorize_cancel", { taskId: id }); };
     signal?.addEventListener("abort", onCancel);
-    let result: {
-      svgPath: string; svg: string; width: number; height: number; pathCount: number; shapeCount: number; elapsedMs: number;
-      candidates: number; anchors: number; anchorBudget: number; score: number | null; selected: string; hint: string | null;
-      qualityPassed: boolean | null; rmse: number | null; edgeIou: number | null; alphaIou: number | null;
-    };
+    let result: SmartVectorResult;
     try {
-      result = await invoke<typeof result>("vectorize_image", {
-        taskId: id,
-        inputBytes: bytes,
-        referenceBytes: usedGuide ? sourceBytes : null,
-        outPath,
-        config: {
-          preset,
-          colorMode: data.colorMode,
-          hierarchical: data.hierarchical,
-          colorPrecision: data.colorPrecision,
-          filterSpeckle: data.filterSpeckle,
-          pathPrecision: data.pathPrecision,
-          geometry: data.geometry,
-          quality: data.quality ?? "balanced",
-          flatRatio: amFlat,
-          edgeDensity: amEdge,
-          jpegScore: amJpeg,
-          flatColors: data.flatColors ?? 12,
-        },
-        onEvent,
-      });
+      result = await invokeSmartVector(id, outPath, data, prepared, onEvent);
     } finally {
       signal?.removeEventListener("abort", onCancel);
     }
     const url = assetUrl(result.svgPath);
-    const budgetPct = result.anchorBudget > 0 ? Math.round((result.anchors / result.anchorBudget) * 100) : 0;
-    const candLine = result.candidates > 1 ? ` · 候选${result.candidates}选「${result.selected}」` : "";
-    const hintLine = result.hint ? ` · ⚠ ${result.hint}` : "";
-    const gateLine = result.qualityPassed == null
-      ? " · 未回评（极速档）"
-      : result.qualityPassed
-        ? ` · 描摹一致性检查通过${result.edgeIou != null ? `（边缘${Math.round(result.edgeIou * 100)}%）` : ""}，请核对字形与生产尺寸`
-        : " · ⚠ 描摹一致性检查未通过";
     upd(id, {
       status: "done", result: url, svg: result.svg, resultW: result.width, resultH: result.height,
-      pathCount: result.pathCount, productionReady: result.qualityPassed ?? undefined, qualityScore: result.score ?? undefined, progress: undefined, progressPct: 100,
+      pathCount: result.pathCount, progress: undefined, progressPct: 100,
       // 节点底部只放一行关键指标；完整诊断收进 reportDetail 悬停查看
-      report: `${result.pathCount} 路径 · ${result.width}×${result.height} · ${(result.elapsedMs / 1000).toFixed(1)}s`,
-      reportDetail: `${result.pathCount} 条路径 · ${result.anchors} 锚点(预算${budgetPct}%) · ${result.width}×${result.height} · ${(result.elapsedMs / 1000).toFixed(1)}s${result.shapeCount ? ` · ${result.shapeCount} 图元` : ""}${candLine}${autoNote}${usedGuide ? " · 保结构引导+源图回评" : ""}${gateLine}${hintLine}`,
+      ...smartVectorReport(result, prepared.autoNote, prepared.usedGuide),
     });
     // 不自动收录资产库：由面板「收入资产库」按钮按需入「矢量」分类
     notifyDone("智能矢量");
@@ -1349,7 +1315,7 @@ export async function runModelCompare(id: string, keys: string[]) {
     ids.push(nid);
   });
   toast(`已按 ${keys.length} 个模型建立对比节点，并行生成中…`, "info");
-  await Promise.all(ids.map((nid) => runOne(nid)));
+  await runNodeBatch(ids,runOne,s.activeId);
   notifyDone("多模型对比");
 }
 
@@ -1392,7 +1358,7 @@ export async function runBatchPrompts(id: string, lines: string[]) {
     ids.push(nid);
   });
   toast(`批量生成：已建立 ${prompts.length} 个节点，并行生成中…${shared ? "（共用提示词已附加到每条）" : ""}`, "info");
-  await Promise.all(ids.map((nid) => runOne(nid)));
+  await runNodeBatch(ids,runOne,s.activeId);
   notifyDone("批量生成");
 }
 
@@ -1430,7 +1396,7 @@ export async function runBatchImages(id: string) {
     ids.push(nid);
   });
   toast(`按参考图批量：${imgEdges.length} 路图片各建一个生成节点，并行生成中…`, "info");
-  await Promise.all(ids.map((nid) => runOne(nid)));
+  await runNodeBatch(ids,runOne,s.activeId);
   notifyDone("按参考图批量");
 }
 
@@ -1442,7 +1408,7 @@ export async function runVideoGen(id: string, policy?: CanvasRunnerPolicy) {
   let frameWriteScope:{boardId:string;stopped:boolean}|undefined;
   const upd=(nodeId:string,patch:Record<string,unknown>)=>{
     if(frameWriteScope?.stopped)return;
-    try{useBoard.getState().updateData(nodeId,patch,{result:true,...(frameWriteScope?{boardId:frameWriteScope.boardId}:{})});}
+    try{const scope=assertRunnerWrite(nodeId);useBoard.getState().updateData(nodeId,patch,{result:true,...(frameWriteScope||scope?{boardId:frameWriteScope?.boardId??scope!.boardId}:{})});}
     catch(error){if(frameWriteScope)frameWriteScope.stopped=true;throw error;}
   };
   const node = useBoard.getState().nodes.find((n) => n.id === id);
@@ -1545,7 +1511,7 @@ export async function runVideoGen(id: string, policy?: CanvasRunnerPolicy) {
                 const state=useBoard.getState(),board=state.boards[frameBoard],target=(state.activeId===frameBoard?state.nodes:board?.nodes)?.find(n=>n.id===id);
                 if(!board||state.archived[frameBoard]||!target||(target.data as VideoGenData).frameUploadReport!==frameReportHead){if(frameWriteScope)frameWriteScope.stopped=true;throw Error('原首尾帧审计范围不存在、归档或被外部替换，停止写回');}
                 frameReports.set(i,report);const next=[...(data.frameUploadReport??[]),...[...frameReports.values()].sort((a,b)=>a.slot-b.slot)];
-                try{state.updateData(id,{frameUploadReport:next},{result:true,boardId:frameBoard});frameReportHead=next;}
+                try{assertRunnerWrite(id);state.updateData(id,{frameUploadReport:next},{result:true,boardId:frameBoard});frameReportHead=next;}
                 catch(error){if(frameWriteScope)frameWriteScope.stopped=true;throw error;}
               }},
             }:{}),
@@ -1630,6 +1596,7 @@ export async function runVideoGen(id: string, policy?: CanvasRunnerPolicy) {
  * 九宫格抽卡 → 宫格切分 → 框选全部切片 → 右键连拍，即 LibTV「多机位九宫格」同款动线。
  */
 export async function runTailSequence(imgIds: string[]) {
+  return registeredNodeCommand('videoGen',imgIds[0],async()=>{
   const s = useBoard.getState();
   const nodes = imgIds
     .map((id) => s.nodes.find((n) => n.id === id))
@@ -1719,7 +1686,7 @@ export async function runTailSequence(imgIds: string[]) {
   });
   toast(`已建立 ${pairs.length} 个视频节点（相邻图作首尾帧），并行生成中…`, "info");
   const runOne = RUNNERS["videoGen"]!;
-  await Promise.all(ids.map((nid) => runOne(nid)));
+  await runNodeBatch(ids,runOne,s.activeId);
   notifyDone("首尾帧连拍");
 
   // 拼接成片：只拼成功段，失败/停止段跳过（失败原因已进报错中心）
@@ -1746,6 +1713,8 @@ export async function runTailSequence(imgIds: string[]) {
   }
   if (!stitch) return;
   await stitchTailClips(segUrls, { x: base.x + w + 160, y: base.y + pairs.length * 420 });
+
+  });
 }
 
 /** 连拍成片拼接：各段生成时已收录资产库（桌面端为本地文件），probe 实际时长后交 ffmpeg 拼接；浏览器降级 MediaRecorder */
@@ -1940,6 +1909,7 @@ export async function runComfy(id: string, policy?: CanvasRunnerPolicy) {
 
 /* ---------- 对话 ---------- */
 export async function sendChat(id: string) {
+  return registeredNodeCommand('chat',id,async()=>{
   const node = useBoard.getState().nodes.find((n) => n.id === id);
   if (!node) return;
   const data = node.data as ChatData;
@@ -1992,6 +1962,8 @@ export async function sendChat(id: string) {
     upd(id, { status: "error", error: errMsg(e), messages: history });
     pushError("对话", errMsg(e));
   }
+
+  });
 }
 
 /* ---------- 文本处理（融合反推描述）：文本类操作吃上游文本，cap* 反推类操作吃上游图片 ---------- */
@@ -2034,6 +2006,7 @@ export async function llmTextTransform(
   text: string,
   image?: string,
 ): Promise<string> {
+  return trackRunCommand('提示词工具',{nodeId:useBoard.getState().nodes.find(n=>n.selected)?.id,boardId:useBoard.getState().activeId,reopen:()=>useUi.getState().setAgentOpen(true)},async()=>{
   const card = resolveModelCard("chat");
   const caption = isCaptionOp(op);
   const system =
@@ -2045,6 +2018,8 @@ export async function llmTextTransform(
     undefined,
     reportPromptOutput,
   );
+
+  });
 }
 
 export async function runLlmText(id: string, policy?: CanvasRunnerPolicy) {
@@ -2076,7 +2051,7 @@ export async function runLlmText(id: string, policy?: CanvasRunnerPolicy) {
     await policy?.submit();
     let text: string;
     if (scopedRequest?.outputKind) {
-      const response = await chatStream(card, [{ role: "user", text: scopedRequest.user }], { system: scopedRequest.system, signal: taskSignal(id), enableThinking: scopedRequest.enableThinking, ollamaNumPredict: scopedRequest.ollamaNumPredict, ollamaHeaderTimeoutMs: scopedRequest.ollamaHeaderTimeoutMs, jsonSchema: card.protocol === "ollama" ? scopedRequest.jsonSchema : undefined });
+      const response = await chatStream(card, [{ role: "user", text: scopedRequest.user }], { system: scopedRequest.system, signal: taskSignal(id), enableThinking: scopedRequest.enableThinking, ollamaNumPredict: scopedRequest.ollamaNumPredict, ollamaHeaderTimeoutMs: scopedRequest.ollamaHeaderTimeoutMs, jsonSchema: (card.protocol === "ollama" || card.protocol === "codex") ? scopedRequest.jsonSchema : undefined });
       policy!.modelResponseText = response.text.slice(0, 60000);
       try {
         if (response.text.length > 60000) throw Error("正文响应超过60000字，仅保存前60000字且未采用");
@@ -2315,6 +2290,7 @@ export async function runCharCard(id: string) {
 
 /** 单独重生成某一种素材（节点内每行的刷新按钮）；append = 「补一张」：表情/动作/服装自动换下一组内容后追加 */
 export async function regenCharDeliverable(id: string, k: CharDeliverable, opts?: { append?: boolean }) {
+  return registeredNodeCommand('charCard',id,async()=>{
   const data = charData(id);
   if (!data || data.status === "running") return;
   const base = (data.prompts[k] ?? "").trim();
@@ -2348,6 +2324,8 @@ export async function regenCharDeliverable(id: string, k: CharDeliverable, opts?
     upd(id, { status: "error", error: errMsg(e), progress: undefined });
     pushError("角色卡", errMsg(e));
   }
+
+  });
 }
 
 /* ---------- 电商长图 ---------- */
@@ -2445,6 +2423,7 @@ async function refsToThumbs(refs: string[], maxCount = 4, longSide = 256): Promi
 /** Phase 1：分析 / 切片规划 —— 用对话模型产出「切片脚本」（标题 + 提示词 + 文案），不调绘画模型。
  *  产物写回 data.analysis + data.slides（可在工作台里编辑提示词），等你确认后再 generateEcom。 */
 export async function analyzeEcom(id: string) {
+  return registeredNodeCommand('ecomImage',id,async()=>{
   const data = ecomData(id);
   if (!data || data.status === "running") return;
   const { texts, images } = collectUpstream(id);
@@ -2507,10 +2486,13 @@ export async function analyzeEcom(id: string) {
     upd(id, { status: "error", error: errMsg(e), progress: undefined });
     pushError("电商长图", errMsg(e));
   }
+
+  });
 }
 
 /** Phase 2：生成长图 —— 按 data.slides（可能已被编辑过的提示词）逐片统一风格生成 → 纵向拼接。 */
 export async function generateEcom(id: string) {
+  return registeredNodeCommand('ecomImage',id,async()=>{
   const data = ecomData(id);
   if (!data || data.status === "running") return;
   const analysis = data.analysis;
@@ -2579,6 +2561,8 @@ export async function generateEcom(id: string) {
     upd(id, { status: "error", error: errMsg(e), progress: undefined });
     pushError("电商长图", errMsg(e));
   }
+
+  });
 }
 
 /** 电商长图主入口（runFlow / 全部运行 用）：没规划过就先规划；规划过就生成。
@@ -2607,6 +2591,7 @@ export async function reorderEcomSlides(id: string, from: number, to: number) {
 /** 工作台「拼接」按钮：把当前 slides[].img 纵向拼成完整长图，写 data.result（供下游节点 + 保存长图）。
  *  默认不拼接：generate/regen/reorder 都只产切片不写 result，只有本函数写。 */
 export async function stitchEcomResult(id: string) {
+  return registeredNodeCommand('ecomImage',id,async()=>{
   const data = ecomData(id);
   if (!data || data.status === "running") return;
   const slides = data.slides ?? [];
@@ -2659,10 +2644,13 @@ export async function stitchEcomResult(id: string) {
     upd(id, { status: "error", error: errMsg(e), progress: undefined });
     pushError("电商长图 · 拼接", errMsg(e));
   }
+
+  });
 }
 
 /** 单独重新生成某一片（工作台面板用）；默认不再自动拼接，需到工作台点「拼接」 */
 export async function regenEcomSlide(id: string, index: number) {
+  return registeredNodeCommand('ecomImage',id,async()=>{
   const data = ecomData(id);
   if (!data || data.status === "running") return;
   const slides = (data.slides ?? []).map(s=>({...s}));
@@ -2722,6 +2710,8 @@ export async function regenEcomSlide(id: string, index: number) {
     upd(id, { status: "error", error: errMsg(e), progress: undefined });
     pushError("电商长图", errMsg(e));
   }
+
+  });
 }
 
 /* ---------- 分镜 ---------- */
@@ -2732,6 +2722,7 @@ const STORY_REFINE_SYSTEM =
 
 /** 完善故事：原文（或上游文本）→ 编剧模型 → refined */
 export async function refineStory(id: string) {
+  return registeredNodeCommand('storyboard',id,async()=>{
   const node = useBoard.getState().nodes.find((n) => n.id === id);
   if (!node) return;
   const data = node.data as StoryboardData;
@@ -2755,6 +2746,8 @@ export async function refineStory(id: string) {
     upd(id, { status: "error", error: errMsg(e), progress: undefined });
     pushError("分镜 · 完善故事", errMsg(e));
   }
+
+  });
 }
 
 /** 拆分镜：故事 + 风格/定调 + 数量/每镜秒数 → 带时间轴的分镜提示词表 */
@@ -2924,6 +2917,20 @@ export async function runVideoDub(id: string) {
 
 /* ---------- 工作流链式运行 ---------- */
 
+/** 节点内直接命令同样登记；已有 RUNNERS 外层时复用其信号，不重复创建命令。 */
+async function registeredNodeCommand<T>(kind:string,id:string,command:()=>Promise<T>):Promise<T>{
+  if(taskSignal(id))return command();
+  const boardId=useBoard.getState().activeId,signal=beginTask(id,kind,{nodeId:id,boardId});
+  let failure:string|undefined;
+  try{return await command();}catch(error){failure=errMsg(error);throw error;}
+  finally{const s=useBoard.getState(),node=(s.activeId===boardId?s.nodes:s.boards[boardId]?.nodes)?.find(n=>n.id===id);endTask(id,signal,{error:failure||(node?.data.status==='error'?String(node.data.error||'任务未完成'):undefined)});}
+}
+
+async function runNodeBatch(ids:string[],run:(id:string)=>Promise<void>,boardId:string){
+  const id=`batch-nodes:${uid()}`,signal=beginTask(id,'批量生成',{scope:'global',boardId,batchNodes:ids,cancellable:false});
+  try{await Promise.all(ids.map(nid=>run(nid)));}finally{endTask(id,signal);}
+}
+
 /**
  * 统一闸门：注册停止通道（节点/标题栏可随时停）+ 占全局并发额度。
  * runAllFlows 按连通分量并行、批量出图一次克隆十几个节点——不限流会对中转站打出 429 雪崩。
@@ -2937,7 +2944,17 @@ function gatedFlight(kind: NodeKind, fn: (id: string, policy?: CanvasRunnerPolic
       policy.error = new Error("节点已有未能确认结果的运行，请核验后再试");
       return policy.result();
     }
-    const signal = beginTask(id, kind);
+    const signal = beginTask(id, kind, {nodeId:id,boardId:policy.boardId});
+    // 绑定本次发起画布，首次删除即永久失效；撤销恢复同 ID 不能认领旧任务。
+    const writeScope = { boardId: policy.boardId, deleted: false };
+    runnerWriteScopes.set(id, writeScope);
+    const unwatch = useBoard.subscribe(state => {
+      const owner = state.activeId === policy.boardId ? state.nodes : state.boards[policy.boardId]?.nodes;
+      if (!owner?.some(n => n.id === id) || state.archived[policy.boardId]) {
+        writeScope.deleted = true;
+        if (taskSignal(id) === signal) abortNode(id);
+      }
+    });
     const stopOwned = () => { abortNode(id); };
     if (outerSignal?.aborted) stopOwned(); else outerSignal?.addEventListener("abort", stopOwned, { once: true });
     try {
@@ -2951,7 +2968,7 @@ function gatedFlight(kind: NodeKind, fn: (id: string, policy?: CanvasRunnerPolic
         await fn(id, policy);
         // 采用本次开始前的输入签名，不能拿切画布后的数据解释旧请求。
         const frameScope=apimartVideoWriteScopes.get(policy);
-        if(!frameScope?.stopped)useBoard.getState().updateData(id, { inputSig }, { bumpRev: true,...(frameScope?{boardId:policy.boardId}:{}) });
+        if(!frameScope?.stopped){assertRunnerWrite(id);useBoard.getState().updateData(id, { inputSig }, { bumpRev: true, boardId:policy.boardId });}
       } finally {
         release();
       }
@@ -2960,7 +2977,9 @@ function gatedFlight(kind: NodeKind, fn: (id: string, policy?: CanvasRunnerPolic
       if (!policy.strict && !isAbortError(e)) throw e;
     } finally {
       outerSignal?.removeEventListener("abort", stopOwned);
-      endTask(id);
+      unwatch();
+      if (runnerWriteScopes.get(id) === writeScope) runnerWriteScopes.delete(id);
+      endTask(id, signal, {error:policy.error&&!isAbortError(policy.error)?errMsg(policy.error):undefined,cancelled:policy.error&&isAbortError(policy.error)?true:undefined});
     }
     return policy.result();
   });
@@ -3247,7 +3266,18 @@ export async function runAllFlows() {
   const imgN = all.filter((nid) => ["imageGen", "comfy", "relight", "multiAngle", "charCard"].includes(typeOf(nid) ?? "")).length;
   const vidN = all.filter((nid) => typeOf(nid) === "videoGen").length;
   const audN = all.filter((nid) => typeOf(nid) === "audioGen").length;
-  if (imgN + vidN + audN > 0) {
+  // 全部生成节点均走 Codex 订阅时直接执行；混合付费/本地流程保留原确认。
+  const needsGenerationConfirm = all.some(nid => {
+    const n = nodes.find(n => n.id === nid);
+    if (!n || !["imageGen", "comfy", "relight", "multiAngle", "charCard", "videoGen", "audioGen"].includes(n.type ?? "")) return false;
+    if (n.type === "comfy") return true;
+    const d = n.data as Record<string, unknown>;
+    try {
+      const role = n.type === "videoGen" ? "video" : n.type === "audioGen" ? "audio" : "image";
+      return resolveModelCard(role, (n.type === "charCard" ? d.imageModelId : d.modelId) as string | undefined).protocol !== "codex";
+    } catch { return true; }
+  });
+  if (imgN + vidN + audN > 0 && needsGenerationConfirm) {
     // 批量费用预估：按每个生成节点的参数与模型单价汇总（ComfyUI 等无法预估的项不计入，消息里明说）
     const total = all.reduce((s, nid) => s + estimateNodeCost(nid, nodes), 0);
     const money = total > 0 ? `\n预估费用：约 ¥${total.toFixed(2)}（未含 ComfyUI 等无法预估项）` : "";
@@ -3263,7 +3293,8 @@ export async function runAllFlows() {
   }
 
   toast(`开始运行 ${flows.length} 条工作流（共 ${all.length} 个节点，全部从头重算）`, "info");
-  await Promise.all(flows.map((f) => runSequence(f, { force: true })));
-  toast("全部工作流运行结束", "ok");
+  const batchId=`run-all:${useBoard.getState().activeId}`,batchSignal=beginTask(batchId,'批量运行',{scope:'global',boardId:useBoard.getState().activeId,batchNodes:all,cancellable:false});
+  try { await Promise.all(flows.map((f) => runSequence(f, { force: true }))); }
+  finally { endTask(batchId,batchSignal); }
   notifyDone("全部工作流");
 }

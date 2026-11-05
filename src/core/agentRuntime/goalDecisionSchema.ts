@@ -20,8 +20,8 @@ function sourceTextSchema(original: string): Schema {
 export function agentGoalDecisionJsonSchema(run: AgentRuntimeRun, taskSchema: Schema, tools: ReadonlyArray<{ id: string }>, evidence?:GoalDeliveryEvidencePacket): Schema {
   const goal = run.goalSupervisor;
   if (!goal?.enabled) throw Error('原目标未启用总控，不能构造决定协议');
-  const wait = action('wait', { question: { type: 'object', additionalProperties: false, required: ['id', 'text', 'options'], properties: {
-    id: { type: 'string', pattern: '^[A-Za-z][A-Za-z0-9_-]{0,63}$' }, text: text(600), options: { type: 'array', minItems: 1, maxItems: 4, uniqueItems: true, items: text(600) },
+  const wait = action('wait', { question: { type: 'object', additionalProperties: false, required: ['id', 'text', 'options', 'requirementChange'], properties: {
+    id: { type: 'string', pattern: '^[A-Za-z][A-Za-z0-9_-]{0,63}$' }, text: text(600), options: { type: 'array', minItems: 1, maxItems: 4, uniqueItems: true, items: text(600) }, requirementChange: { type: 'boolean' },
   } } }, ['question']);
   if (!goal.manifestFrozen) {
     // 新ID有界且不与既有清单冲突；逐ID唯一、原文子串和既有要求不可降级仍由freeze严检。
@@ -41,7 +41,7 @@ export function agentGoalDecisionJsonSchema(run: AgentRuntimeRun, taskSchema: Sc
   const toolIds = [...new Set(tools.map(t => t.id).filter(id => typeof id === 'string' && !!id && id.length <= 128))];
   if (toolIds.length) variants.push(action('tool', { tool: { type: 'string', enum: toolIds }, args: { type: 'object', description: '按目录能力schema传参；本字段不授予确认、费用或额外权限，执行入口另行核验。' } }, ['tool', 'args']));
   const reworkIds = run.tasks.filter(t => agentGoalReworkEligible(run, t.id)).map(t => t.id);
-  if (reworkIds.length) variants.push(action('rework', { taskId: { type: 'string', enum: reworkIds }, instruction: text(2400) }, ['taskId', 'instruction']));
+  if (reworkIds.length) variants.push(action('rework', { taskId: { type: 'string', enum: reworkIds }, instruction: text(2400), fixScope: { enum: ['local', 'recompose'] } }, ['taskId', 'instruction']));
   variants.push(wait);
   const deliverables = goal.deliverables.filter(d => d.required).map(d => d.id), taskIds = run.tasks.filter(t => t.status === 'succeeded').map(t => t.id), receiptIds = (goal.toolReceipts ?? []).filter(r => r.status === 'done' && r.result?.kind === 'done').map(r => r.id);
   if(evidence){

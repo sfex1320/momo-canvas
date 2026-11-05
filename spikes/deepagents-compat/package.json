@@ -1,0 +1,26 @@
+{
+  "name": "momo-deepagents-compat-spike",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "MOMO V2 独立 Deep Agents 浏览器与检查点兼容验证；不连接真实模型。",
+  "scripts": {
+    "test": "node --experimental-strip-types --no-warnings test/run.mjs",
+    "build": "node build.mjs",
+    "verify": "npm run test && npm run build"
+  },
+  "dependencies": {
+    "@langchain/core": "1.2.18",
+    "@langchain/langgraph": "1.5.1",
+    "@langchain/langgraph-checkpoint": "1.2.0",
+    "@langchain/langgraph-sdk": "1.12.5",
+    "deepagents": "1.15.1",
+    "langchain": "1.5.10",
+    "langsmith": "0.9.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "fake-indexeddb": "6.2.6"
+  }
+}

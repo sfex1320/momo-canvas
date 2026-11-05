@@ -30,8 +30,9 @@ for(const preserveSourceAlpha of [false,true]){
  assert.equal(read[1].linkGroup,read[3].linkGroup);assert.equal(read[3].linkGroup,read[5].linkGroup);
  assert.equal(read[2].linkGroup,read[4].linkGroup);assert.notEqual(read[2].linkGroup,read[3].linkGroup);
  assert.equal(read[0].linkGroup,0);assert.equal(read[3].linkGroupEnabled,true);
- await mkdir('docs/qa/poster-rebuild/product-links',{recursive:true});
- await writeFile(`docs/qa/poster-rebuild/product-links/${preserveSourceAlpha?'transparent':'opaque'}.psd`,bytes);
+ const dir=process.env.MOMO_QA_EVIDENCE??'docs/qa/poster-rebuild/product-links';
+ await mkdir(dir,{recursive:true});
+ await writeFile(`${dir}/${preserveSourceAlpha?'transparent':'opaque'}.psd`,bytes);
 }
 await assert.rejects(()=>api.buildPosterPsd({...job,layers:layers.map(l=>l.id==='shadow'?{...l,productId:'missing'}:l)},'',300,renderer),/产品归属/);
 console.log('通过：真实 PSD 链接回读、两个产品交错层序、Alpha 组内链接、合成像素逐字节一致及无效归属拦截');

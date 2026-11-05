@@ -2,6 +2,7 @@ import { memo } from "react";
 import type { NodeProps } from "@xyflow/react";
 import { IcLock, IcTrash, IcUnlock } from "../../../ui/icons";
 import { useBoard } from "../../../core/stores/boardStore";
+import { useSettings } from "../../../core/stores/settingsStore";
 import type { NoteData } from "../../../core/types";
 
 const COLORS: NoteData["color"][] = ["yellow", "blue", "pink", "green"];
@@ -13,6 +14,7 @@ export const NoteNode = memo(function NoteNode({ id, data, selected }: NodeProps
   const d = data as NoteData;
   const upd = useBoard((s) => s.updateData);
   const removeNode = useBoard((s) => s.removeNode);
+  const deleteKey = useSettings(s => s.settings.hotkeys.delete);
 
   return (
     // 锁定时整卡 nodrag 不可拖动；未锁定时头部/边缘可拖（文本区仍不参与拖拽）
@@ -43,8 +45,8 @@ export const NoteNode = memo(function NoteNode({ id, data, selected }: NodeProps
           <button
             className="icon-btn danger"
             style={{ width: 26, height: 26 }}
-            title="删除 (Del)"
-            aria-label="删除 (Del)"
+            title={`删除 (${deleteKey.toUpperCase() || '未绑定'})`}
+            aria-label={`删除 (${deleteKey.toUpperCase() || '未绑定'})`}
             onClick={() => removeNode(id)}
           >
             <IcTrash size={14} />

@@ -1,3 +1,4 @@
+import { normalizeSmartVectorConfig, BASELINE_SMART_CONFIG } from './smartConfig';
 import { validateStructured, structuredSvg, STRUCTURED_CANDIDATE_LIMIT, copyStructureCorrections, disambiguateParts } from "./structuredCandidate";
 import { PROJECTIVE_WORK_MAXIMUM } from "./projectiveWork";
 /**
@@ -31,9 +32,22 @@ export type VectorSourceProbe = {
   width: number;
   height: number;
   revision: number;
+  hasTransparency?: boolean;
 };
 
-const ENGINES: VectorRebuildEngine[] = ["structured-redraw", "inkvec-constrained", "inkvec-quality", "vtracer-baseline"];
+// 由源图探测的同一次解码提供，按内容哈希复用；不写入草稿，旧配置保持原样。
+const transparencyCache = new Map<string, boolean>();
+export function vectorSourceTransparency(hash: string, value?: boolean): boolean | undefined {
+  if (value !== undefined) {
+    if (transparencyCache.size >= 64) transparencyCache.delete(transparencyCache.keys().next().value!);
+    transparencyCache.set(hash, value);
+  }
+  return transparencyCache.get(hash);
+}
+
+export const isRetiredVectorEngine = (engine: unknown): boolean => engine === "inkvec-constrained" || engine === "inkvec-quality";
+
+const ENGINES: VectorRebuildEngine[] = ["structured-redraw", "inkvec-constrained", "inkvec-quality", "smart-vector", "vtracer-baseline"];
 const EXECUTIONS = ["idle", "running", "done", "failed", "canceled", "interrupted"] as const;
 const ATTACHMENTS = ["draft", "applied", "stale"] as const;
 const QUALITY_STATUSES = ["unchecked", "PASS", "NEEDS_REVIEW", "FAIL"] as const;
@@ -215,7 +229,7 @@ export function normalizeVectorCandidate(v: unknown, source?: { hash: string; wi
   let namedStructuredSvg: string | undefined;
   if (engine === "structured-redraw" || c.structured !== undefined) {
     if (engine !== "structured-redraw") throw Error("结构化数据不能附在其他引擎候选上");
-    structured = validateStructured(c.structured);
+    structured = validateStructured(c.structured,num(c.width),num(c.height));
     copyStructureCorrections(structured.corrections,num(c.width),num(c.height));
     if (new TextEncoder().encode(JSON.stringify(c)).byteLength > STRUCTURED_CANDIDATE_LIMIT) throw Error("结构化单候选超过5MB预算");
     if (!source || c.width !== source.width || c.height !== source.height || c.svg !== structuredSvg(structured, source.width, source.height)) throw Error("结构化候选尺寸或SVG与部件计划不一致");
@@ -297,6 +311,7 @@ export function normalizeVectorCandidate(v: unknown, source?: { hash: string; wi
     ...(textRecovery ? { textRecovery } : {}),
     ...(referenceInput ? { referenceInput } : {}),
     ...(referenceRedraw ? { referenceRedraw } : {}),
+    ...(c.smartReport && typeof c.smartReport === "object" ? { smartReport: { productionReady: typeof (c.smartReport as Record<string,unknown>).productionReady === "boolean" ? (c.smartReport as {productionReady:boolean}).productionReady : undefined, qualityScore: typeof (c.smartReport as Record<string,unknown>).qualityScore === "number" ? (c.smartReport as {qualityScore:number}).qualityScore : undefined, report: str((c.smartReport as Record<string,unknown>).report), reportDetail: str((c.smartReport as Record<string,unknown>).reportDetail) } } : {}),
     engineVersion: str(c.engineVersion),
     svg: namedStructuredSvg ?? str(c.svg),
     ...(typeof c.outlineSvg==="string"?{outlineSvg:c.outlineSvg}:{}),
@@ -339,7 +354,8 @@ export function asVectorRebuildDraft(value: unknown): VectorRebuildDraft | undef
   // 新分区偏好显式损坏时拒绝整份草稿，不能静默丢字段后覆盖旧记录。
   const hasFlatColors = Object.prototype.hasOwnProperty.call(cfg, "flatColors");
   if (hasFlatColors && !validFlatColors(cfg.flatColors)) return undefined;
-  const engine = ENGINES.includes(cfg.engine as VectorRebuildEngine) ? (cfg.engine as VectorRebuildEngine) : "inkvec-constrained";
+  const engine = isRetiredVectorEngine(cfg.engine) ? "structured-redraw" : cfg.engine === "vtracer-baseline" ? "smart-vector" : ENGINES.includes(cfg.engine as VectorRebuildEngine) ? (cfg.engine as VectorRebuildEngine) : "structured-redraw";
+  const smart = cfg.engine === "vtracer-baseline" ? { ...BASELINE_SMART_CONFIG } : cfg.smart !== undefined || engine === "smart-vector" ? normalizeSmartVectorConfig(cfg.smart) : undefined;
   const execution = EXECUTIONS.includes(d.execution as typeof EXECUTIONS[number]) ? (d.execution as VectorRebuildDraft["execution"]) : "idle";
   const attachment = ATTACHMENTS.includes(d.attachment as typeof ATTACHMENTS[number]) ? (d.attachment as VectorRebuildDraft["attachment"]) : "draft";
   const source = { hash: s.hash, width: num(s.width), height: num(s.height), revision: num(s.revision) };
@@ -365,7 +381,7 @@ export function asVectorRebuildDraft(value: unknown): VectorRebuildDraft | undef
   const selectedCandidateId = typeof d.selectedCandidateId === "string" && candidates.some((c) => c.id === d.selectedCandidateId)
     ? d.selectedCandidateId
     : undefined;
-  const tolerance = num(cfg.tolerance, engine === "structured-redraw" ? 1 : engine === "inkvec-constrained" ? 0.5 : 2);
+  const tolerance = isRetiredVectorEngine(cfg.engine) ? 1 : num(cfg.tolerance, engine === "structured-redraw" ? 1 : 2);
   const host = d.host && typeof d.host === "object" ? d.host as Record<string, unknown> : s;
   return {
     schemaVersion: 1,
@@ -379,7 +395,7 @@ export function asVectorRebuildDraft(value: unknown): VectorRebuildDraft | undef
     ...(projectiveFailure ? { projectiveFailure } : {}),
     source: { src: str(s.src), hash: s.hash, width: num(s.width), height: num(s.height), revision: num(s.revision) },
     host: { src: str(host.src), hash: str(host.hash), width: num(host.width), height: num(host.height), revision: num(host.revision) },
-    config: { engine, protectDetails: bool(cfg.protectDetails), tolerance, lockedPalette: strArray(cfg.lockedPalette), ...(hasFlatColors ? { flatColors: cfg.flatColors as number } : {}) },
+    config: { computeDevice: cfg.computeDevice==='gpu'||cfg.computeDevice==='cpu'?cfg.computeDevice:'auto', ...(cfg.engine === "vtracer-baseline" || cfg.smartBaseline === true ? { smartBaseline: true as const } : {}), ...(smart ? { smart } : {}), outputBackground: /^#[0-9a-f]{6}$/i.test(str(cfg.outputBackground)) ? str(cfg.outputBackground) : "preserve", engine, protectDetails: bool(cfg.protectDetails), tolerance, lockedPalette: strArray(cfg.lockedPalette), ...(hasFlatColors ? { flatColors: cfg.flatColors as number } : {}) },
     execution, attachment,
     candidates,
     selectedCandidateId,
@@ -426,12 +442,16 @@ export function createVectorRebuildDraft(args: {
     source: { src: args.probe.src, hash: args.probe.hash, width: args.probe.width, height: args.probe.height, revision: args.probe.revision },
     host: { src: args.probe.src, hash: args.probe.hash, width: args.probe.width, height: args.probe.height, revision: args.probe.revision },
     config: {
-      engine: prev?.config?.engine ?? ("structured-redraw" as VectorRebuildEngine),
-      protectDetails: prev?.config?.protectDetails ?? true,
-      tolerance: prev?.config?.tolerance ?? 1,
+      computeDevice: prev?.config.computeDevice??'auto',
+      engine: isRetiredVectorEngine(prev?.config?.engine) ? "structured-redraw" : prev?.config?.engine === "vtracer-baseline" ? "smart-vector" : prev?.config?.engine ?? ("structured-redraw" as VectorRebuildEngine),
+      ...(prev?.config.smartBaseline || prev?.config.engine === "vtracer-baseline" ? { smartBaseline: true as const } : {}),
+      ...(prev?.config.engine === "vtracer-baseline" ? { smart: { ...BASELINE_SMART_CONFIG } } : prev?.config.smart ? { smart: structuredClone(prev.config.smart) } : {}),
+      protectDetails: prev?.config?.protectDetails ?? false,
+      tolerance: isRetiredVectorEngine(prev?.config?.engine) ? 1 : prev?.config?.tolerance ?? 1,
+      outputBackground: prev?.config.outputBackground ?? "preserve",
       lockedPalette: Array.isArray(prev?.config?.lockedPalette) ? [...prev.config.lockedPalette] : [],
-      // 只为全新草稿启用两色；旧稿换图沿用其原色阶/平面分区选择。
-      ...(!prev ? { flatColors: 2 } : prev.config.flatColors !== undefined ? { flatColors: prev.config.flatColors } : {}),
+      // 只保留旧草稿的分区偏好；新草稿不注入已下线引擎的参数。
+      ...(prev?.config.flatColors !== undefined ? { flatColors: prev.config.flatColors } : {}),
     },
     execution: "idle",
     attachment: "draft",
@@ -445,12 +465,9 @@ export function createVectorRebuildDraft(args: {
 /** 生成本轮实际执行快照；未支持的设置保留在权威草稿，绝不写回或删除。 */
 export function getVectorRebuildExecutionPlan(draft: VectorRebuildDraft) {
   const config = structuredClone(draft.config);
-  if (config.engine === "inkvec-constrained") return {
-    config,
-    protectedRegions: structuredClone(draft.protectedRegions),
-    textRecovery: draft.textRecovery ? structuredClone(draft.textRecovery) : undefined,
-    inactiveReasons: [] as string[],
-  };
+  if (config.engine === "vtracer-baseline") { config.engine = "smart-vector"; config.smart = { ...BASELINE_SMART_CONFIG }; config.smartBaseline = true; config.tolerance = 2; }
+  if (config.engine === "smart-vector") config.smart = normalizeSmartVectorConfig(config.smart);
+  if (isRetiredVectorEngine(config.engine)) { config.engine = "structured-redraw"; config.tolerance = 1; }
   const inactiveReasons: string[] = [];
   if (config.protectDetails) inactiveReasons.push("细节保护");
   if (draft.protectedRegions.length) inactiveReasons.push(`保护框 ${draft.protectedRegions.length} 个`);
@@ -461,7 +478,7 @@ export function getVectorRebuildExecutionPlan(draft: VectorRebuildDraft) {
     delete config.flatColors;
   }
   return {
-    config: { ...config, protectDetails: false, lockedPalette: [], tolerance: config.engine === "vtracer-baseline" ? 2 : config.tolerance },
+    config: { ...config, protectDetails: false, lockedPalette: [], tolerance: config.tolerance },
     protectedRegions: [],
     textRecovery: undefined,
     inactiveReasons,
@@ -470,20 +487,17 @@ export function getVectorRebuildExecutionPlan(draft: VectorRebuildDraft) {
 
 /** 对实际执行值严格拒绝未支持的约束；保留此门，调用方须先明确投影和告知。 */
 export function constraintRefusal(draft: VectorRebuildDraft): string | null {
+  if (isRetiredVectorEngine(draft.config.engine)) return "旧引擎已下线，不能局部重算或编辑共边；请使用结构化重绘建立新候选";
   if (Object.prototype.hasOwnProperty.call(draft.config, "flatColors")) {
     if (!validFlatColors(draft.config.flatColors)) return "主体色数必须为2～16的整数（含背景）";
-    if (draft.config.engine !== "inkvec-constrained") return "平面主体色分区需要选择受约束重建引擎";
+    return "平面主体色分区属于已下线引擎，当前仅保留历史偏好";
   }
-  if (draft.textRecovery?.enabled && draft.config.engine !== "inkvec-constrained") return "图文重建当前需要选择受约束重建引擎";
+  if (draft.textRecovery?.enabled) return "旧图文重建引擎已下线，历史文字候选仍可导出";
   if (draft.config.engine === "structured-redraw" && ![0.5,1,1.5].includes(draft.config.tolerance)) return "结构化细节容差须为0.5、1或1.5";
   if (!Number.isFinite(draft.config.tolerance)) return "误差参数必须是有限数值";
-  if (draft.config.engine === "inkvec-constrained") {
-    if (draft.config.tolerance < 0.05 || draft.config.tolerance > 2) return "源像素误差范围为0.05～2px";
-    return null;
-  }
-  if (draft.config.protectDetails || draft.protectedRegions.length || draft.config.lockedPalette.length) return "路径保护与锁定色板需要选择受约束重建引擎";
+  if (draft.config.protectDetails || draft.protectedRegions.length || draft.config.lockedPalette.length) return "旧路径保护与锁定色板不参与当前引擎执行";
   if (draft.config.tolerance < 0.5 || draft.config.tolerance > 8) return "实验描摹参数范围为0.5～8";
   return null;
 }
 
-export const VECTOR_REBUILD_ENGINES: VectorRebuildEngine[] = [...ENGINES];
+export const VECTOR_REBUILD_ENGINES: VectorRebuildEngine[] = ENGINES.filter(e => e !== "vtracer-baseline" && !isRetiredVectorEngine(e));

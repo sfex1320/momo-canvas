@@ -515,7 +515,8 @@ export async function executeAgentConversationWorkflow(action: WorkflowAction, t
         const { codexOriginalTasks } = await import("../codexBridge"); current(); decisionGuard?.(action);
         const records = await codexOriginalTasks(); run = read();
         const own = records.records.filter(r => r.scope?.runId === run.id && r.scope.taskId === task.id && r.scope.attemptId === latest.id && r.scope.boardId === run.boardId && r.scope.nodeId === task.nodeId);
-        if (own.length !== 1 || !own[0].turnId) throw Error("原图片任务缺少唯一完整回执，已保留待核对，不会重新生成。");
+        // 无turn也可能是派发前拒绝；只交原唯一日志给恢复入口校验，不猜ID或重发。
+        if (own.length !== 1) throw Error("原图片任务缺少唯一完整回执，已保留待核对，不会重新生成。");
         decisionGuard?.(action);
         const recovered = decision ? await recoverAgentCodexTask(run.id, task.id, own[0], { beforeOutputs: () => decisionGuard!(action), afterOutputs: () => decision.record("recovered", run.id, task.id) }) : await recoverAgentCodexTask(run.id, task.id, own[0]); run = read();
         if (recovered.restored) decision?.advance("recovered", run.id, task.id);

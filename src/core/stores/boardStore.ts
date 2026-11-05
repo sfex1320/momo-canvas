@@ -22,6 +22,7 @@ import {
 import type { AppNode, BoardMeta, GroupData, GroupLayoutMode, NodeKind, PortType, AgentInputGroupScopeProof } from "../types";
 import { absoluteNodePosition, GROUP_BODY_TOP, GROUP_PADDING as GP_PAD, groupNodeSize, isOrdinaryGroup, layoutGroupMembers, shrinkGroupGeometry } from "../groupLayout";
 import { uid } from "../utils";
+import { abortNode, abortNodeTasks, configureRunTaskContext, useRunTasks, taskSignal } from "../runControl";
 import { loadJSON, loadJSONChecked, saveJSON } from "../persist";
 import { externalizeBoards, gcBlobs, hydrateBoards } from "../blobStore";
 import { STYLE_CATEGORIES } from "../stylePresets";
@@ -283,14 +284,16 @@ type BoardState = {
   replaceAgentImageSize:(boardId:string,nodeId:string,before:import('../types').AgentImageSizeValue,after:import('../types').AgentImageSizeValue)=>void;
   replaceAgentImageCount:(boardId:string,nodeId:string,before:import('../types').AgentImageCountValue,after:import('../types').AgentImageCountValue)=>void;
   replaceAgentImageSeed:(boardId:string,nodeId:string,before:import('../types').AgentSeedValue,after:import('../types').AgentSeedValue)=>void;
-  addNode: (kind: NodeKind, pos: { x: number; y: number }, init?: Record<string, unknown>) => string;
+  addNode: (kind: NodeKind, pos: { x: number; y: number }, init?: Record<string, unknown>, boardId?: string) => string;
   /** 悬浮工具条「编辑处理」：在该节点下游新建一个处理节点（尺寸/裁剪/增强/扩图/重绘…）并连线、选中 */
   spawnEdit: (srcId: string, kind: NodeKind) => void;
   /** 插入一段现成子图（模板实例化/播种用）：一次快照、整体入画布并选中 */
-  insertFragment: (nodes: AppNode[], edges: Edge[], options?: { expectedBoardId: string; preserveSelection: true }) => void;
+  insertFragment: (nodes: AppNode[], edges: Edge[], options?: { expectedBoardId: string; preserveSelection: true; background?: boolean }) => void;
   applyPosterNodes: (boardId:string, groupId:string, nodes:AppNode[])=>void;
   updateData: (id: string, patch: Record<string, unknown>, opts?: { commit?: boolean; result?: boolean; bumpRev?: boolean; historyStep?: boolean; boardId?: string }) => void;
   removeNode: (id: string) => void;
+  /** 删除事务：显式节点与连线共用一个完整快照，删除组仍表示解散。 */
+  removeElements: (nodeIds: string[], edgeIds?: string[]) => void;
   duplicateNode: (id: string) => void;
   /** Alt+拖拽复制：整体复制给定节点（选中组时成员一并复制、组内互相连线保留、跨选集连线不带），
    *  副本落在原位置（调用方随即拖动副本），返回 旧id→新id 映射；一次快照 = 一步撤销 */
@@ -356,6 +359,9 @@ let past: Snapshot[] = [];
 let future: Snapshot[] = [];
 let lastSnapAt = 0;
 let lastSoftSnapAt = 0; // 文本/参数编辑的软快照节流：1 秒内合并为一步，避免逐字入历史
+const boardHistories = new Map<string, { past: Snapshot[]; future: Snapshot[] }>();
+// 限制完整媒体快照占用：仅保留最近访问的 8 张画布（含当前画布）。
+const MAX_BOARD_HISTORIES = 8;
 
 function makeBoard(name: string): BoardRecord {
   return { meta: { id: uid(8), name, updatedAt: Date.now() }, nodes: [], edges: [] };
@@ -667,41 +673,49 @@ export const useBoard = create<BoardState>((set, get) => {
     }, 700);
   };
 
-  const clearHistory = () => {
-    past = [];
-    future = [];
-    set({ canUndo: false, canRedo: false });
+  const switchHistory = (nextId: string) => {
+    // 节点编辑器属于原画布，不能把不可见的编辑锁带到新画布。
+    const ui = useUi.getState();
+    ui.closeMediaEdit();
+    ui.setVectorRebuildNodeId(null);
+    ui.setLayerEditorNodeId(null);
+    ui.setPlanarSheetNodeId(null);
+    const currentId = get().activeId;
+    boardHistories.delete(currentId);
+    boardHistories.set(currentId, { past, future });
+    const history = boardHistories.get(nextId) ?? { past: [], future: [] };
+    boardHistories.delete(nextId);
+    boardHistories.set(nextId, history);
+    while (boardHistories.size > MAX_BOARD_HISTORIES) boardHistories.delete(boardHistories.keys().next().value!);
+    past = history?.past ?? [];
+    future = history?.future ?? [];
+    lastSnapAt = lastSoftSnapAt = 0;
+    set({ canUndo: past.length > 0, canRedo: future.length > 0 });
   };
 
-  /**
-   * 快照瘦身：清掉一份快照里的媒体大字段（results/src/视频等 dataURL）。
-   * 撤销历史占内存的大头是图片；undo 回 30 步以内图片完整，更早的步骤结构与文本参数仍在。
-   * 只替换该快照数组内的节点对象，不影响其它快照/当前画布共享的原对象。
-   */
-  const stripMedia = (snap: { nodes: AppNode[]; edges: Edge[] }) => {
-    snap.nodes = snap.nodes.map((n) => {
-      const d = n.data as Record<string, unknown> | undefined;
-      if (!d) return n;
-      let changed = false;
-      const nd: Record<string, unknown> = { ...d };
-      for (const k of ["results", "src", "textOut", "videoResults"]) {
-        if (k in nd) {
-          nd[k] = undefined;
-          changed = true;
-        }
-      }
-      return changed ? { ...n, data: nd } : n;
-    });
-  };
+  // 历史共享不可变节点引用，保留媒体与版本；不能以瘦身为由恢复成空结果。
+  const restoreRuntime = (nodes: AppNode[]) => nodes.map(n => {
+    let data = n.data;
+    const signal = taskSignal(n.id);
+    if (data.status === 'running' && (!signal || signal.aborted)) {
+      data = { ...data, status: 'idle', progress: undefined, progressPct: undefined };
+    }
+    const vector = data.vectorRebuild as { execution?: string } | undefined;
+    const vectorSignal = taskSignal(`vectorRebuild:${n.id}`);
+    if (vector?.execution === 'running' && (!vectorSignal || vectorSignal.aborted)) {
+      data = { ...data, vectorRebuild: { ...vector, execution: 'canceled' } };
+    }
+    return data === n.data ? n : { ...n, data } as AppNode;
+  });
 
   const snapshot = (force=false) => {
-    // 同一动作可能触发多个变更回调（如删节点连带删边），300ms 内合并为一步
+    // 旧调用的连续变更保留节流；删除等显式事务强制独立分步。
     const now = Date.now();
     if (!force && now - lastSnapAt < 300) return;
     lastSnapAt = now;
+    lastSoftSnapAt = 0;
     past.push({ nodes: get().nodes, edges: get().edges });
     if (past.length > 60) past.shift();
-    if (past.length > 30) stripMedia(past[0]);
     future = [];
     set({ canUndo: true, canRedo: false });
   };
@@ -713,7 +727,6 @@ export const useBoard = create<BoardState>((set, get) => {
     lastSoftSnapAt = now;
     past.push({ nodes: get().nodes, edges: get().edges });
     if (past.length > 60) past.shift();
-    if (past.length > 30) stripMedia(past[0]);
     future = [];
     set({ canUndo: true, canRedo: false });
   };
@@ -833,16 +846,10 @@ export const useBoard = create<BoardState>((set, get) => {
     snapshot,
 
     clearAll: () => {
-      if (!get().nodes.length && !get().edges.length) return;
-      snapshot();
-      set({ nodes: [], edges: [] });
-      persist();
+      get().removeElements(get().nodes.map(n => n.id), get().edges.map(e => e.id));
     },
 
-    // 导演台 undo/redo 恢复：快照里存在的 director 节点，其项目可能因删除时归档了，需移回
-    // 同时，快照里不存在但当前画布上的 director 节点被删了，其项目应归档（redo 删除场景）
-    // 为简单起见：只处理「快照里有但归档里也有」的情况（移回 projects）
-    // （redo 的反向场景由 removeNode 的 archive 触发，不再重复）
+    // 恢复快照前双向对账项目：新增的移回，消失的归档（含 redo 删除）。
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     restoreDirectorProjects: (nodes) => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -850,6 +857,11 @@ export const useBoard = create<BoardState>((set, get) => {
         .filter((n) => n.type === "director")
         .map((n) => (n.data as import("../types").DirectorData).projectId)
         .filter(Boolean) as string[];
+      for (const n of get().nodes) {
+        if (n.type !== 'director') continue;
+        const projectId = (n.data as import('../types').DirectorData).projectId;
+        if (projectId && !directorIds.includes(projectId)) useDirector.getState().archiveProject(projectId);
+      }
       if (!directorIds.length) return;
       const s = useDirector.getState();
       const toRestore = s.archived.filter((p) => directorIds.includes(p.id));
@@ -865,9 +877,9 @@ export const useBoard = create<BoardState>((set, get) => {
       const snap = past.pop();
       if (!snap) return;
       future.push({ nodes: get().nodes, edges: get().edges });
-      set({ nodes: snap.nodes, edges: snap.edges, canUndo: past.length > 0, canRedo: true });
-      // 导演台 undo 恢复：被删的 director 节点回来了，把项目从归档移回
       get().restoreDirectorProjects(snap.nodes);
+      set({ nodes: restoreRuntime(snap.nodes), edges: snap.edges, canUndo: past.length > 0, canRedo: true });
+      lastSnapAt = lastSoftSnapAt = 0;
       persist();
     },
 
@@ -875,37 +887,20 @@ export const useBoard = create<BoardState>((set, get) => {
       const snap = future.pop();
       if (!snap) return;
       past.push({ nodes: get().nodes, edges: get().edges });
-      set({ nodes: snap.nodes, edges: snap.edges, canUndo: true, canRedo: future.length > 0 });
       get().restoreDirectorProjects(snap.nodes);
+      set({ nodes: restoreRuntime(snap.nodes), edges: snap.edges, canUndo: true, canRedo: future.length > 0 });
+      lastSnapAt = lastSoftSnapAt = 0;
       persist();
     },
 
     onNodesChange: (changes) => {
-      if (changes.some((c) => c.type === "remove")) snapshot();
-      let nodes = get().nodes;
-      // 删除组 = 解散：xyflow 会把成员一并列入删除，这里拦下成员的删除并转回绝对坐标
-      const removedGroups = changes
-        .filter((c) => c.type === "remove")
-        .map((c) => nodes.find((n) => n.id === (c as { id: string }).id))
-        .filter((n): n is AppNode => !!n && n.type === "group");
-      if (removedGroups.length) {
-        const childIds = new Set(
-          nodes.filter((n) => n.parentId && removedGroups.some((g) => g.id === n.parentId)).map((n) => n.id),
-        );
-        changes = changes.filter((c) => !(c.type === "remove" && childIds.has((c as { id: string }).id)));
-        for (const g of removedGroups) {
-          nodes = nodes.map((n) =>
-            n.parentId === g.id
-              ? {
-                  ...n,
-                  parentId: undefined,
-                  extent: undefined,
-                  position: { x: n.position.x + g.position.x, y: n.position.y + g.position.y },
-                }
-              : n,
-          );
-        }
+      const removed = changes.filter(c => c.type === 'remove');
+      if (removed.length) {
+        get().removeElements(removed.map(c => c.id));
+        changes = changes.filter(c => c.type !== 'remove');
+        if (!changes.length) return;
       }
+      let nodes = get().nodes;
       changes = expandProductMoves(nodes, changes);
       // 拖动吸附对齐：被拖节点（多选时取包围盒）的 边/中线 靠近其他顶层节点的 边/中线 时吸过去并画参考线
       const dragChanges = changes.filter(
@@ -1026,7 +1021,12 @@ export const useBoard = create<BoardState>((set, get) => {
     },
 
     onEdgesChange: (changes) => {
-      if (changes.some((c) => c.type === "remove")) snapshot();
+      const removed = changes.filter(c => c.type === 'remove');
+      if (removed.length) {
+        get().removeElements([], removed.map(c => c.id));
+        changes = changes.filter(c => c.type !== 'remove');
+        if (!changes.length) return;
+      }
       set({ edges: applyEdgeChanges(changes, get().edges) });
       persist();
     },
@@ -1531,8 +1531,10 @@ export const useBoard = create<BoardState>((set, get) => {
       set({ edges: edges.map((e) => (hit.has(e.id) ? { ...e, selected: true } : e)) });
     },
 
-    addNode: (kind, pos, init) => {
-      snapshot();
+    addNode: (kind, pos, init, boardId) => {
+      if (kind === "vectorize") throw Error("智能矢量已并入图片编辑的矢量重建；旧节点仍可运行");
+      if(boardId && !get().boards[boardId])throw Error("原画布已不存在");
+      if(!boardId || boardId===get().activeId)snapshot();
       const id = `n_${uid(8)}`;
       const node: AppNode = {
         id,
@@ -1542,12 +1544,14 @@ export const useBoard = create<BoardState>((set, get) => {
         data: { ...defaultData(kind), ...genPrefFor(kind), ...(init ?? {}) },
         selected: false,
       };
-      set({ nodes: [...get().nodes.map((n) => ({ ...n, selected: false })), { ...node, selected: true }] });
+      if(boardId && boardId!==get().activeId){const board=get().boards[boardId];set({boards:{...get().boards,[boardId]:{...board,nodes:[...board.nodes,node]}}});}
+      else set({ nodes: [...get().nodes.map((n) => ({ ...n, selected: false })), { ...node, selected: true }] });
       persist();
       return id;
     },
 
     spawnEdit: (srcId, kind) => {
+      if (kind === "vectorize") throw Error("请在图片编辑菜单打开矢量重建");
       const s = get();
       const src = s.nodes.find((n) => n.id === srcId);
       if (!src) return;
@@ -1577,6 +1581,15 @@ export const useBoard = create<BoardState>((set, get) => {
     },
 
     insertFragment: (nodes, edges, options) => {
+      if(options?.background && options.expectedBoardId!==get().activeId){
+        const s=get(),board=s.boards[options.expectedBoardId];
+        if(!s.loaded||!board||s.archived[options.expectedBoardId])throw Error('原画布不存在或已归档');
+        const ids=new Set(board.nodes.map(n=>n.id)),edgeIds=new Set(board.edges.map(e=>e.id));
+        if(new Set(nodes.map(n=>n.id)).size!==nodes.length||nodes.some(n=>ids.has(n.id))||new Set(edges.map(e=>e.id)).size!==edges.length||edges.some(e=>edgeIds.has(e.id)))throw Error('后台结果节点或边 ID 重复');
+        const allIds=new Set([...ids,...nodes.map(n=>n.id)]);if(edges.some(e=>!allIds.has(e.source)||!allIds.has(e.target)))throw Error('后台结果连线来源已删除');
+        set({boards:{...s.boards,[options.expectedBoardId]:{...board,nodes:[...board.nodes,...nodes],edges:[...board.edges,...edges]}}});persist();return;
+      }
+
       if (options && (get().activeId !== options.expectedBoardId || !get().loaded)) throw Error('原画布已变化或尚未加载');
       if (options && (new Set(nodes.map(n => n.id)).size !== nodes.length || nodes.some(n => get().nodes.some(old => old.id === n.id)) || new Set(edges.map(e => e.id)).size !== edges.length || edges.some(e => get().edges.some(old => old.id === e.id)))) throw Error('批量附件节点或边 ID 重复冲突');
       if (!nodes.length) return;
@@ -1604,6 +1617,12 @@ export const useBoard = create<BoardState>((set, get) => {
         const s=get(),bid=opts.boardId,b=s.boards[bid],nodes=s.activeId===bid?s.nodes:b?.nodes;
         if(!bid||!b||s.archived[bid]||!nodes?.some(n=>n.id===id))throw Error('原指定画布/节点不存在或已归档，停止定向写回');
       }
+      const current = get();
+      // 活动画布以 nodes 为权威；boards[activeId] 可能还是切板时的旧快照。
+      // 已删目标必须在任何快照、配置记忆与保存之前返回。
+      if (opts?.boardId === undefined && !current.nodes.some(n => n.id === id) &&
+        !Object.entries(current.boards).some(([bid, board]) => bid !== current.activeId && board.nodes.some(n => n.id === id)) &&
+        !(patch.posterDraft && Object.values(current.archived).some(board => board.nodes.some(n => n.id === id)))) return;
       if (typeof patch.error === "string") patch = { ...patch, error: compactError(patch.error) };
       // commit:true = 用户主动编辑（提示词文本等），入历史栈可撤销；运行结果等程序化写入默认不入
       if (opts?.commit) { if(opts.historyStep)snapshot(true);else snapshotSoft(); }
@@ -1637,7 +1656,7 @@ export const useBoard = create<BoardState>((set, get) => {
       }
       // 节点不在当前画布：用户在任务运行期间切走了画布。写回它所属的那张画布，
       // 否则生成结果（已扣费）会静默丢失，切回去还只剩一个「任务中断」的红节点
-      const bid = Object.keys(s.boards).find((k) => s.boards[k].nodes.some((n) => n.id === id));
+      const bid = Object.keys(s.boards).find((k) => k !== s.activeId && s.boards[k].nodes.some((n) => n.id === id));
       if (!bid) {
         const archivedId=Object.keys(s.archived).find(k=>s.archived[k].nodes.some(n=>n.id===id));
         if(archivedId&&patch.posterDraft){const board=s.archived[archivedId];set({archived:{...s.archived,[archivedId]:{...board,nodes:board.nodes.map(n=>n.id===id?{...n,data:merge(n.data as Record<string,unknown>)}:n)}}});persist();}
@@ -1657,34 +1676,38 @@ export const useBoard = create<BoardState>((set, get) => {
       persist();
     },
 
-    removeNode: (id) => {
-      snapshot();
-      const target = get().nodes.find((n) => n.id === id);
-      let nodes = get().nodes;
-      if (target?.type === "group") {
-        // 删除组 = 解散：成员转回绝对坐标保留在画布上
-        nodes = nodes.map((n) =>
-          n.parentId === id
-            ? {
-                ...n,
-                parentId: undefined,
-                extent: undefined,
-                position: { x: n.position.x + target.position.x, y: n.position.y + target.position.y },
-              }
-            : n,
-        );
-      }
-      // 导演台节点删除时归档项目（同步调用，避免 undo 竞态，P2-8 修复）
-      if (target?.type === "director") {
-        const d = target.data as import("../types").DirectorData;
-        if (d.projectId) {
-          useDirector.getState().archiveProject(d.projectId);
+    removeNode: (id) => get().removeElements([id]),
+
+    removeElements: (nodeIds, edgeIds = []) => {
+      const state = get(), ids = new Set(nodeIds), edgeSet = new Set(edgeIds);
+      const targets = state.nodes.filter(n => ids.has(n.id));
+      const edges = state.edges.filter(e => !ids.has(e.source) && !ids.has(e.target) && !edgeSet.has(e.id));
+      if (!targets.length && edges.length === state.edges.length) return;
+      snapshot(true);
+      for (const target of targets) {
+        abortNodeTasks(target.id);
+        if (target.type === 'director') {
+          const projectId = (target.data as import('../types').DirectorData).projectId;
+          if (projectId) useDirector.getState().archiveProject(projectId);
         }
       }
-      set({
-        nodes: nodes.filter((n) => n.id !== id),
-        edges: get().edges.filter((e) => e.source !== id && e.target !== id),
+      // 删除组仍是解散；显式同时选中的成员才删除，其他成员保留绝对位置及连线。
+      const nodes = state.nodes.filter(n => !ids.has(n.id)).map(n => {
+        if (!n.parentId || !ids.has(n.parentId)) return n;
+        const position = absoluteNodePosition(state.nodes, n);
+        return { ...n, parentId: undefined, extent: undefined, position };
       });
+      set({
+        nodes,
+        edges,
+      });
+      // 下一条用户命令不能并入本次删除，哪怕紧接着在同一帧执行。
+      lastSnapAt = lastSoftSnapAt = 0;
+      const ui = useUi.getState();
+      if (ui.mediaEdit && ids.has(ui.mediaEdit.nodeId)) ui.closeMediaEdit();
+      if (ui.vectorRebuildNodeId && ids.has(ui.vectorRebuildNodeId)) ui.setVectorRebuildNodeId(null);
+      if (ui.layerEditorNodeId && ids.has(ui.layerEditorNodeId)) ui.setLayerEditorNodeId(null);
+      if (ui.planarSheetNodeId && ids.has(ui.planarSheetNodeId)) ui.setPlanarSheetNodeId(null);
       persist();
     },
 
@@ -1760,7 +1783,7 @@ export const useBoard = create<BoardState>((set, get) => {
       const { boards, order, activeId, nodes, edges } = get();
       const stash = { ...boards, [activeId]: { ...boards[activeId], nodes, edges } };
       const b = makeBoard(`画布 ${order.length + 1}`);
-      clearHistory();
+      switchHistory(b.meta.id);
       set({
         boards: { ...stash, [b.meta.id]: b },
         order: [...order, b.meta.id],
@@ -1774,9 +1797,12 @@ export const useBoard = create<BoardState>((set, get) => {
     switchBoard: (id) => {
       const { boards, activeId, nodes, edges } = get();
       if (id === activeId || !boards[id]) return;
+      // 面板只属于可见画布；收起视图不触碰运行控制，原会话在后台继续。
+      useUi.getState().closeMediaEdit();
+      useUi.setState({vectorRebuildNodeId:null,layerEditorNodeId:null,planarSheetNodeId:null,sceneEditorNodeId:null,directorOpen:false});
       const stash = { ...boards, [activeId]: { ...boards[activeId], nodes, edges } };
       const next = stash[id];
-      clearHistory();
+      switchHistory(id);
       // markInterrupted=false：本会话切走时仍在跑的任务还会继续（updateData 会写回它所属画布），
       // 切回来不能把它误标成「任务中断」
       const { nodes: nextNodes } = sanitizeNodes(next.nodes, false);
@@ -1809,7 +1835,7 @@ export const useBoard = create<BoardState>((set, get) => {
       if (id === activeId) {
         const nid = nextOrder[0];
         const nb = nextBoards[nid];
-        clearHistory();
+        switchHistory(nid);
         const { nodes: nbNodes } = sanitizeNodes(nb.nodes);
         set({
           boards: nextBoards,
@@ -1837,10 +1863,47 @@ export const useBoard = create<BoardState>((set, get) => {
     },
 
     purgeBoard: (id) => {
+      // 只允许清理历史画布；批量确认后已恢复或正在打开的画布必须保留。
+      if (id === get().activeId || get().boards[id] || !get().archived[id]) return;
+      boardHistories.delete(id);
       const nextArchived = { ...get().archived };
       delete nextArchived[id];
       set({ archived: nextArchived });
       persist();
     },
   };
+});
+
+// 运行元信息在开始时冻结；切板后仍使用原归属，节点删除立即撤销所有子任务。
+configureRunTaskContext((id,kind,details)=>{
+  const s=useBoard.getState(),projectId=details.projectId??(id.startsWith('director-job:')?id.split(':')[1]:undefined);
+  const records=Object.entries(s.boards).map(([boardId,b])=>({boardId,boardName:b.meta.name,nodes:boardId===s.activeId?s.nodes:b.nodes})).sort((a,b)=>Number(b.boardId===s.activeId)-Number(a.boardId===s.activeId));
+  for(const board of records){
+    if(details.boardId&&details.boardId!==board.boardId)continue;
+    const node=board.nodes.find(n=>details.nodeId?n.id===details.nodeId:id===n.id||id.endsWith(':'+n.id)||id.startsWith(n.id+':')||n.type==='director'&&!!projectId&&(n.data as {projectId?:string}).projectId===projectId);
+    if(!node)continue;
+    const data=node.data as Record<string,unknown>;
+    const editor=/^(vectorRebuild|vector-editor|vector-save|vector-manual|vector-adjust):/.test(id)?'vector':id.startsWith('planar-sheet:')?'quick':node.type==='sceneComposite'?'scene':node.type==='director'?'director':undefined;
+    return {nodeId:node.id,boardId:board.boardId,boardName:board.boardName,editView:projectId?useDirector.getState().getById(projectId)?.studioUi?.station:undefined,title:String(data.name||data.label||NODE_LABEL[node.type as NodeKind]||kind),editor};
+  }
+  // 没有画布节点的项目维护任务仍显示在全局运行窗口，查看回到原任务中心。
+  return {scope:'global',title:kind,boardName:'全局任务'};
+},task=>{
+  if(task.scope==='global')return {};
+  const s=useBoard.getState(),node=(task.boardId===s.activeId?s.nodes:s.boards[task.boardId!]?.nodes)?.find(n=>n.id===task.nodeId);
+  if(!node)return {cancelled:true};
+  const data=node.data as Record<string,unknown>;
+  if(task.kind==='场景识别'||task.kind==='单面校准')return {error:data.analysisStatus==='error'?String(data.analysisError||'场景识别失败'):undefined,cancelled:data.analysisStatus==='idle'};
+  if(task.kind==='背景智能融合')return {error:data.fusionStatus==='error'?String(data.fusionError||'背景融合失败'):undefined,cancelled:data.fusionStatus==='idle'};
+  // 副命令由自己的 try/catch 报告，不能拿节点上一次运行的 error 误判本轮。
+  if(!['chat','imageGen','videoGen','comfy','llmText','relight','multiAngle','charCard','ecomImage','storyboard','audioGen','videoDub','enhanceLocal','vectorize','sceneComposite','智能合成'].includes(task.kind))return {};
+  const toastError=useUi.getState().toasts.find(t=>t.runId===task.runId&&t.type==='err')?.msg;
+  return {error:data.status==='error'?String(data.error||'任务未完成'):data.status==='idle'?toastError:undefined};
+});
+useBoard.subscribe(s=>{
+  for(const [id,task] of Object.entries(useRunTasks.getState().tasks)){
+    if(!task.nodeId||!task.boardId)continue;
+    const nodes=task.boardId===s.activeId?s.nodes:s.boards[task.boardId]?.nodes;
+    if(!nodes?.some(n=>n.id===task.nodeId))abortNode(id);
+  }
 });

@@ -1,3 +1,4 @@
+import {trackRunCommand} from './runControl';
 import type { ArtboardSpec, GroupData, ImageData } from "./types";
 import { useBoard } from "./stores/boardStore";
 import { loadImg } from "./maskCanvas";
@@ -45,9 +46,12 @@ export async function renderArtboard(id:string) {
   return {png,manifest:manifest.join("\n")};
 }
 export async function exportArtboard(id:string){
+  return trackRunCommand('尺寸画板导出',{nodeId:id,boardId:useBoard.getState().activeId},async()=>{
   const {png,manifest}=await renderArtboard(id);
   const path=await saveImageAs(png,{...useSettings.getState().settings.save,format:"png"},{prompt:"尺寸画板"});
   if(isTauri){if(!path)return null;const {writeTextFile}=await import("@tauri-apps/plugin-fs");await writeTextFile(path.replace(/\.[^.]+$/,"-尺寸清单.txt"),manifest);}
   else{const url=URL.createObjectURL(new Blob([manifest],{type:"text/plain;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="画板尺寸清单.txt";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
   return png;
+
+  },{cancelOnNull:true});
 }

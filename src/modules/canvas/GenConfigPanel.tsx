@@ -1,3 +1,4 @@
+import {IcAspect} from "../../ui/icons";
 import { NumberInput } from "../../ui/NumberInput";
 import { CanvasInputReview } from "./CanvasInputReview";
 /**
@@ -31,6 +32,8 @@ import {
   familyMaxRef,
   gptSize,
   imageFamily,
+  grsaiGptRoute,
+  transparentBackgroundSupport,
   type ImageFamily,
 } from "../../core/modelMeta";
 import { ModelPicker } from "../../ui/ModelPicker";
@@ -633,6 +636,7 @@ export function GenConfigPanel() {
   }, [d?.modelId, models]);
   const imageControl = imageTierControl(imageCard, protocols ?? [], d?.aspect);
   const isCodex = imageCard?.protocol === "codex";
+  const transparentSupport = imageCard ? transparentBackgroundSupport(grsaiGptRoute(imageCard)) : { supported: false, reason: "请先选择模型" };
 
   useEffect(() => {
     if (!selId || !d || d.status === "running") return;
@@ -654,6 +658,16 @@ export function GenConfigPanel() {
   const maxN = isCodex?1:familyMaxCount(family);
   // remember 由 updateData 统一挂钩，panel 只负责写节点数据
   const patch = (p: Partial<ImageGenData>) => upd(selId, p);
+  const transparentControl = (
+    <div className="gp-sec-title">
+      <label className="gd-chip" title={transparentSupport.reason ?? "请求透明 PNG；结果会检查透明像素"}>
+        <IcLayers size={14} />
+        <input type="checkbox" disabled={!transparentSupport.supported} checked={d.background === "transparent"} onChange={e => patch({ background: e.target.checked ? "transparent" : undefined })} />
+        透明背景
+      </label>
+      {d.background && !transparentSupport.supported ? <span className="gp-hint" role="status">当前模型不支持，运行会报错</span> : null}
+    </div>
+  );
   const setWH = (w: number, h: number, ratio?: string) => patch({ width: w, height: h, aspect: ratio, size: "default" });
 
   /* --- GPT Image：比例 × 分辨率档 → 实际宽高 --- */
@@ -773,6 +787,7 @@ export function GenConfigPanel() {
                       </button>
                     ))}
                   </div> : null}
+                  {transparentControl}
                   <details className="gp-custom-size">
                   <summary>自定义尺寸<span>{!d.aspect&&d.width&&d.height?"使用中":"手动调整宽高或比例"}</span><IcChevronD size={13}/></summary>
                   <div className="gp-foot">边长为 16 的倍数，最长 3840；总像素不超过 829 万。</div>
@@ -865,6 +880,7 @@ export function GenConfigPanel() {
                   </div>
                 </>
               )}
+              {family !== "gpt" && (transparentSupport.supported || d.background) ? transparentControl : null}
               {refCount > 0 ? (
                 <>
                   <div className="gp-sec-title">
@@ -873,7 +889,7 @@ export function GenConfigPanel() {
                       {d.creativity ?? 50} · {creativityLabel(d.creativity ?? 50)}（低 = 忠于参考图微调；高 = 大胆重新演绎）
                     </span>
                   </div>
-                  <input
+                  <input style={{backgroundSize: `${Math.max(0, Math.min(100, (Number(d.creativity ?? 50) - Number(0)) / (Number(100) - Number(0) || 1) * 100))}% var(--sp-1), 100% var(--sp-1)`}}
                     type="range"
                     className="range nodrag"
                     min={0}
@@ -973,7 +989,7 @@ function AgentVideoAspectControls({run,nodeId}:{run:AgentRuntimeRun;nodeId:strin
  return <div className="agent-input-controls">
  <div className="gp-sec-title">原任务视频画幅</div><small>当前：{current||'请核对原值'}。预览仅显示本项及普通下游影响，采用后待更新；旧视频、尝试和预算保留，本次不生成。</small>
  {capabilityError?<small role="alert">{capabilityError}</small>:<>
- <select className="input sm" aria-label="待采用视频画幅" disabled={disabled||pending} value={choice} onChange={e=>{clear();setChoice(e.target.value)}}>{allowed.map(a=><option key={a} value={a}>{a==='adaptive'?'自适应':a}</option>)}</select>
+ <PopSelect size="sm" triggerIcon aria-label="待采用视频画幅" disabled={disabled||pending} value={choice} onChange={value =>{clear();setChoice(value)}} options={[...(allowed.map(a=>({value: a, label: (a==='adaptive'?'自适应':a), icon: <IcAspect ratio={a}/>})) ?? [])]}/>
  <input className="input sm" aria-label="画幅更新原因" placeholder="更新原因" maxLength={1200} value={reason} disabled={disabled||pending} onChange={e=>{clear();setReason(e.target.value)}}/>
  <button className="btn sm" disabled={disabled||pending||!allowed.includes(choice)||!reason.trim()} onClick={()=>perform(()=>read())}>预览画幅影响</button>
  {latest?<button className="btn sm" disabled={disabled||pending} onClick={()=>perform(()=>read(true))}>预览恢复上一画幅</button>:null}
@@ -1042,7 +1058,7 @@ export function VideoConfigPanel() {
                     <input
                       type="range"
                       className="range nodrag"
-                      style={{ flex: 1, minWidth: 90 }}
+                      style={{...({ flex: 1, minWidth: 90 }), backgroundSize: `${Math.max(0, Math.min(100, (Number(Math.min(Math.max(Number(dur) || meta.durationRange.min, meta.durationRange.min), meta.durationRange.max)) - Number(meta.durationRange.min)) / (Number(meta.durationRange.max) - Number(meta.durationRange.min) || 1) * 100))}% var(--sp-1), 100% var(--sp-1)`}}
                       min={meta.durationRange.min}
                       max={meta.durationRange.max}
                       step={1}

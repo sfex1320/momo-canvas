@@ -1,3 +1,4 @@
+import {trackRunCommand} from '../runControl';
 import { withAgentTextModelSelection } from "./modelRouting";
 import {assertAgentLocalExecutionScopeLive} from './localExecutionScope';
 import {agentFieldLengthRequirements,agentFieldLengthChecks} from '../fieldLength';
@@ -23,6 +24,7 @@ import { agentExplanationReviewScope, withAgentExplanationReviewScope, agentExpl
 
 /** 审核当前候选，沿同一冻结模型服务；提交必须由调度器先持久化并占预算。 */
 export async function reviewAgentText(run: AgentRuntimeRun, task: AgentRuntimeTask, result: AgentStepResult, beforeReview: (request?: AgentTextRequest) => Promise<void>, signal: AbortSignal, narrativeIntentId?: string): Promise<AgentStepResult> {
+  return trackRunCommand('正文审核',{nodeId:task.nodeId,boardId:run.boardId},async()=>{
   if (task.kind !== "llmText" || !task.textContract || !run.contentPolicy || result.status !== "done") return result;
   // 调度launch持有提交前的task引用；审核须读取刚持久化的新候选/patch原包。
   const latest = getAgentRun(run.id), owned = latest.tasks.find(t => t.id === task.id);
@@ -105,7 +107,7 @@ export async function reviewAgentText(run: AgentRuntimeRun, task: AgentRuntimeTa
   if (scopedUser.length > 48000) throw Error("正文审核上下文超过48000字，未截断硬性要求；保留待审");
   const safeRequest = { ...request, user: safeAgentText(scopedUser, 48000), system: safeAgentText(request.system, 16000) };
   await beforeReview(safeRequest);assertCurrent();
-  const response = await chatStream(card, [{ role: "user", text: safeRequest.user }], { system: safeRequest.system, signal, enableThinking: safeRequest.enableThinking, ollamaNumPredict: safeRequest.ollamaNumPredict, ollamaHeaderTimeoutMs: safeRequest.ollamaHeaderTimeoutMs, jsonSchema: card.protocol === "ollama" ? narrative?agentScriptNarrativeReviewSchema(text,run):genericReview?agentGenericTextReviewSchema(text,run.contentPolicy,genericEvidence):explanationScope?agentExplanationReviewSchema(explanationScope,text):agentTextReviewSchema(text, run.contentPolicy) : undefined }).catch((error: unknown) => {
+  const response = await chatStream(card, [{ role: "user", text: safeRequest.user }], { system: safeRequest.system, signal, enableThinking: safeRequest.enableThinking, ollamaNumPredict: safeRequest.ollamaNumPredict, ollamaHeaderTimeoutMs: safeRequest.ollamaHeaderTimeoutMs, jsonSchema: (card.protocol === "ollama" || card.protocol === "codex") ? narrative?agentScriptNarrativeReviewSchema(text,run):genericReview?agentGenericTextReviewSchema(text,run.contentPolicy,genericEvidence):explanationScope?agentExplanationReviewSchema(explanationScope,text):agentTextReviewSchema(text, run.contentPolicy) : undefined }).catch((error: unknown) => {
     const empty = error as { completion?: unknown; modelResponseText?: unknown } | null;
     if (empty?.completion && typeof empty.modelResponseText === "string") throw Object.assign(Error(safeAgentText(String(error), 1000)), { contentReviewResponse: safeAgentText(empty.modelResponseText, 16000) });
     throw error;
@@ -123,4 +125,6 @@ export async function reviewAgentText(run: AgentRuntimeRun, task: AgentRuntimeTa
   catch (e) { throw Object.assign(Error(safeAgentText(String(e) + ollamaCompletionDiagnostic(response.completion), 1000)), { contentReviewResponse: responseText }); }
   const rejected = semantic.some(q => !q.passed);
   return { ...result, quality: [...checks, ...semantic], contentRejected: rejected, contentReviewResponse: responseText, ...(rejected ? { error: "正文语义硬约束未通过，候选已保留" } : { error: undefined }) };
+
+  });
 }

@@ -1,0 +1,62 @@
+[
+  {
+    "name": "长波形",
+    "inverted": false,
+    "calls": 2066550,
+    "sha256": "f24ca47cdf1d5d76e4471ba2aed0b1d34e367444a5b3a7ff34ac84a6deed6654"
+  },
+  {
+    "name": "长波形",
+    "inverted": true,
+    "calls": 2066550,
+    "sha256": "2cc58153e17fb76bb9539ae4ed523f873966cd59716b909d43f262090cde8dfa"
+  },
+  {
+    "name": "同距折返",
+    "inverted": false,
+    "calls": 10925,
+    "sha256": "cf6526559a0930403fc892ffa367d382faa57ae83f81fa8692d1231357267d0e"
+  },
+  {
+    "name": "同距折返",
+    "inverted": true,
+    "calls": 10925,
+    "sha256": "b3e01ccd7f9d14420db8b3bb0412910cf7eab1733628fb21b5c49b2c3116b602"
+  },
+  {
+    "name": "端点外侧",
+    "inverted": false,
+    "calls": 507,
+    "sha256": "2945640142640ff6c8cc39de7057e1a546779c40fda9198fcc3520b88c1d8c09"
+  },
+  {
+    "name": "端点外侧",
+    "inverted": true,
+    "calls": 507,
+    "sha256": "58329488ffe6d9dfad20bbd689f972c9d787930f11d56768dee3c2f3cba87289"
+  },
+  {
+    "name": "负坐标和对角",
+    "inverted": false,
+    "calls": 12291,
+    "sha256": "549c9a277a9d1987ce16cd0796e4be6e7fbdbe1d2292ee52bff67b0737f32e97"
+  },
+  {
+    "name": "负坐标和对角",
+    "inverted": true,
+    "calls": 12291,
+    "sha256": "c3b550d2ec1ca84576b784a5dd6758bafb942740adbe93f4d5d1386a2ff2899d"
+  },
+  {
+    "name": "极短和重合",
+    "inverted": false,
+    "calls": 44,
+    "sha256": "ea7177f8eda4bed58d744f97b89c6345d4705eed7e0c3156199daa62d49a846a"
+  },
+  {
+    "name": "极短和重合",
+    "inverted": true,
+    "calls": 44,
+    "sha256": "ea7177f8eda4bed58d744f97b89c6345d4705eed7e0c3156199daa62d49a846a"
+  }
+]

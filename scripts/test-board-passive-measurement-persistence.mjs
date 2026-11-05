@@ -9,7 +9,7 @@ const main='G:/Project/momo智能画布',root=resolve(process.argv.includes('--m
 const require=createRequire(main+'/package.json'),{transform}=createRequire(require.resolve('vite'))('esbuild'),{applyNodeChanges}=require('@xyflow/react');
 const bytes=await readFile(join(root,'src/core/stores/boardStore.ts')),source=bytes.toString(),sha=v=>createHash('sha256').update(v).digest('hex');
 function slice(start,end){const a=source.indexOf(start),b=source.indexOf(end,a+start.length);assert(a>=0&&b>a,'原方法唯一边界变化');return source.slice(a,b);}
-const method=slice('    onNodesChange: (changes) => {','    onEdgesChange: (changes) => {').trim().replace(/,$/,''),viewport=slice('    setViewport: (vp) => {','    snapshot,').trim().replace(/,$/,''),persist=slice('  const persist = () => {','  const clearHistory = () => {'),save=slice('async function saveBoardSnapshot(strict: boolean)','export const useBoard = create<BoardState>');
+const method=slice('    onNodesChange: (changes) => {','    onEdgesChange: (changes) => {').trim().replace(/,$/,''),viewport=slice('    setViewport: (vp) => {','    snapshot,').trim().replace(/,$/,''),persist=slice('  const persist = () => {','  const switchHistory = (nextId: string) => {'),save=slice('async function saveBoardSnapshot(strict: boolean)','export const useBoard = create<BoardState>');
 const productCode=(await transform(await readFile(join(root,'src/core/poster/products.ts'),'utf8'),{loader:'ts',format:'cjs',target:'es2022'})).code,productModule={exports:{}};new Function('module','exports',productCode)(productModule,productModule.exports);
 const compiled=(await transform(`export function host(ports){
  const {applyNodeChanges,expandProductMoves,setTimeout,clearTimeout,externalizeBoards,saveJSON,now,initial}=ports;

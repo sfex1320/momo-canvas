@@ -21,6 +21,11 @@ export const useAssets={getState:()=>globalThis.__deliveryHarness.assets};
 export const useDirector={getState:()=>globalThis.__deliveryHarness.director};
 export const useBoard={getState:()=>globalThis.__deliveryHarness.board};
 export const NODE_LABEL={};
+export const NODE_INPUTS={};
+export async function flushBoards(){}
+export async function flushAssets(){}
+export function edgeClassFor(){return ''}
+export function wouldCycle(){return false}
 export function outPortType(){throw Error('交付不应调用节点执行器')}
 export function defaultData(){throw Error('交付不应创建其他节点')}
 export function convertFileSrc(path){return path}
@@ -31,6 +36,8 @@ export class Channel {onmessage;}
 export async function invoke(command,input){return await globalThis.__deliveryHarness.invoke(command,input)}
 export async function exists(path){return await globalThis.__deliveryHarness.exists(path)}
 export async function mkdir(){}
+export async function stat(){throw Error('本交付测试未配置文件元数据读取')}
+export async function readFile(){throw Error('本交付测试未配置文件读取')}
 export async function appDataDir(){return 'C:/AppData/Momo'}
 export async function tempDir(){return 'C:/Temp'}
 export async function join(...parts){return parts.join('/')}

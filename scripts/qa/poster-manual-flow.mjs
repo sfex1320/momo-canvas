@@ -6,13 +6,16 @@ import {mkdir,writeFile} from 'node:fs/promises';
 const require=createRequire(import.meta.url);
 const runtime=process.env.MOMO_QA_NODE_MODULES??'C:/Users/96311/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules';
 const {chromium}=require(join(runtime,'playwright'));
-const output='docs/qa/poster-rebuild/manual-flow-20260928';
+const output=process.env.MOMO_QA_EVIDENCE??'docs/qa/poster-rebuild/manual-flow-20260928';
+const origin=`http://[::1]:${process.env.MOMO_QA_PORT??1430}`;
 await mkdir(output,{recursive:true});
 const browser=await chromium.launch({headless:true});
 const cases=[],failures=[],errors=[],remote=[],checks=[];
 const page=await browser.newPage({viewport:{width:1440,height:1000}});
 page.on('pageerror',e=>errors.push(e.message));
-page.on('request',r=>{if(!['[::1]','localhost'].includes(new URL(r.url()).hostname))remote.push(r.url());});
+// 字节安全解码的同源 Blob 仍属本地，外部服务必须继续报错并阻断。
+page.on('request',r=>{const url=new URL(r.url());if(url.origin!==origin&&url.protocol!=='data:')remote.push(r.url());});
+await page.route('**/*',r=>{const url=new URL(r.request().url());return url.origin===origin||url.protocol==='data:'?r.continue():r.abort();});
 const verify=(name,actual,expected)=>{
  checks.push(name);
  try{assert.deepEqual(actual,expected,name);}catch(e){failures.push({name,actual,expected});}
@@ -43,7 +46,10 @@ const openManual=async()=>{
 };
 try{
  for(const variant of ['empty','failed','existing','with-text','failed-existing']){
-  await page.goto(`http://[::1]:1430/scripts/qa/poster-flow.html?case=${variant}`);
+  await page.goto(`${origin}/scripts/qa/poster-flow.html?case=${variant}`);
+  // 独立夹具只验证既有交互；在线状态由本地桩提供，不探活或启动 ComfyUI。
+  await page.waitForFunction(()=>window.__posterFlowQA);
+  await page.evaluate(()=>window.__posterFlowQA.useComfy.setState({online:'ok'}));
   await step(1).waitFor();
   if(await step(2).getAttribute('aria-expanded')!=='true')await step(2).click();
   const beforeNames=await page.locator('.poster-plan input.input').evaluateAll(els=>els.map(e=>e.value).filter(Boolean));
@@ -117,7 +123,8 @@ try{
   await page.screenshot({path:`${output}/after-${variant}.png`});
   cases.push({variant,beforeNames,snapshot});
  }
- await page.goto('http://[::1]:1430/scripts/qa/poster-rebuild.html');
+ await page.goto(origin+'/scripts/qa/poster-rebuild.html');
+ await page.evaluate(async()=>{const {useComfy}=await import('/src/core/stores/comfyStore.ts');useComfy.setState({online:'ok'});});
  await page.getByRole('button',{name:'连续补齐示例',exact:true}).click();
  verify('连续补齐草稿恢复到第3步',await step(3).getAttribute('aria-expanded'),'true');
  await page.getByRole('button',{name:'连续补齐测试',exact:true}).click();

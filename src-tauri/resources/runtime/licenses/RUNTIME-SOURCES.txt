@@ -1,0 +1,23 @@
+MOMO 原生运行库来源与许可说明
+================================
+此目录仅存发行所需运行库的条款和通知，不是客户图片/模型数据。
+
+ONNX Runtime原生静态库：1.28.0，官方源提交da9b5e364c465de65c49d91e696cd6485270757f
+许可证及ThirdPartyNotices为该固定提交原文，来源和hash记录在开发构建证据中。
+Rust ort/ort-sys封装的许可不能替代这里的原生ONNX Runtime许可。
+实际预构建包来自ort-sys固定dist.tsv的pyke ms@1.28.0 DirectML分发，
+包内没有独立附加notice；本包保留同版本官方上游notice，不声称独立审出了预构建每个静态对象的完整SBOM。
+
+DirectML：Microsoft.AI.DirectML 1.15.4，适用随附DIRECTML-LICENSE.txt，
+不是使用GitHub示例代码MIT许可来代替DLL许可。仅用于Windows机器学习应用。
+
+Visual C++ CRT：来自现有获许可Visual Studio 2022的
+VC/Redist/MSVC/14.44.35112/x64/Microsoft.VC143.CRT。
+受Visual Studio Microsoft Software License Terms及REDIST清单约束。
+官方许可和可分发清单：
+https://learn.microsoft.com/cpp/windows/redistributing-visual-cpp-files
+https://learn.microsoft.com/visualstudio/releases/2022/redistribution
+不得把System32文件的存在误当作来源/分发许可证明。
+
+运行仍需受支持Windows、WebView2及DirectX12硬件/系统组件；不依赖开发机源码路径或系统Python。
+同目录模型与vector开源许可另有原始声明，请一并保留。

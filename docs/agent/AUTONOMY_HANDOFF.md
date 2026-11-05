@@ -1,3 +1,12 @@
+<!-- momo-codex-runtime-20261104-final -->
+**2026-11-04 08:40 最新（覆盖下方叙述的“下一步”）：** Codex terra 运行时（用户授权套餐用尽后用积分续用）首次完成完整自主交付：run7 `agent_K3uFDk_8yU44o4`（插画＋排版，8/24 次调用）与 run8 `agent_MaLj-qT6mf3Kvs`（剧本＋与剧本一致的人物小传＋插画＋排版，23/24）均为 succeeded/completed，程序交付报告 complete，受控重载后保持。本阶段共合入约 24 项修复：Codex 严格 schema；积分开关与未派发恢复；提问作用域；视觉审核带上游正文与程序事实；跨产物一致性；图片局部返工改参考编辑；媒体/文字证据行；执行过程事实；中断只读与用户放弃回执；能力前置失败；交付门自写入竞态等。每项均由 Codex 实施、Claude 审查复跑后合入，主仓 tsc 0。详见 `work/agent-runs/20261103-codex-runtime/RESUME.md` 与 `docs/agent/AGENT_ARCHITECTURE_PLAN_20261104.md`。未提交 git。
+
+<!-- momo-codex-runtime-20261104 -->
+**2026-11-04 最新（覆盖下方 M1/27b 叙述的“下一步”）：** 按用户决定，Agent 运行时/总控改用应用内 Codex 连接（`codex-membership::codex-chat`，实测 gpt-6.1-terra），已移除 27b 本地范围，新建测试画布与目标。本阶段合入 6 项运行时修复（范围误判、续批落图一致性含 ready 入口、纯正文合同、提示词交付物合同、Codex 结构化输出 outputSchema），主仓 tsc exit 0。第三个测试 run `agent_7h9QLdRVtTwcxb` 已走通规划→4 角色子代理→审核→有界返工→复审→提示词→生图提交，生图时 Codex 会员周额度用尽（2026-11-04 14:35 北京时间恢复），停在可恢复状态，未用 credits/重置券。恢复入口与待办：`work/agent-runs/20261103-codex-runtime/RESUME.md`；架构计划：`docs/agent/AGENT_ARCHITECTURE_PLAN_20261104.md`。
+
+<!-- momo-m1-resume-20261102 -->
+**2026-11-03 最终（覆盖下方所有M1旧叙述）：** M1（run `agent_B1jZQ3SSo3eeQM`/画布 `xlQAX5lr`）已在同一 run 上真实续推，按用户决定就地结束、**未完成完整交付**：真实资产复用完成（assets.reuse 回执 `353a233b…`、新节点 `assetref_ae40…`），整画布排版因 27b 未 preview 直接 apply 被参数校验拒（已证明未执行），最终 complete 未发生；总控停在 waiting_user，提问不可回答（回答会使既有图文失去“当前”证明）。真实 19/24 次、费用0、Comfy 1/2，未扩额；受控重载与正常关闭前后账本/画布/资产一致。本轮由 Codex 实施、Claude 审查复跑并合入主仓 7 项缺陷修复（本地范围签名、质检范围、纠错段死锁、资产ID搜索、写工具校验拒绝未派发证明、观察投影、v1交付回执不可读失败即关闭），主仓 tsc exit 0；未打包或安装发行版。唯一恢复入口：`work/agent-runs/20261102-m1-resume/RESUME.md`。不得回答M1提问、扩额、重放 start-m1 或新建同目标。
+
 <!-- momo-backlog-current-checkpoint-20261028 -->
 **最新检查点（覆盖下方历史）：新的A1图书角验收已在原8次上限停止，外层路由1次，共9次本地调用，0新增费用，未通过完整交付，不再续开。** run `agent_P7xRyrzB1ggjwQ`、板 `J9UiJ7Nz`，全部候选及失败保留。真实发现程序自动标题违反仅正文要求、模型字数误判，以及额外自检工位耗用预算。普通文字新协议V3、规划提示及本地混合执行范围V2已独审、精确合Main；Root新增4+7项检查通过，Main完整类型检查0错误。已通过受审控制器只同步24前端源+3处Agent类型hunk到Frozen，逆还原保留原vector差异；副本缺3旧模板JSON已按源SHA补齐，首次失败留存，修后Frozen完整类型检查0错误。仍待自有Vite缓存刷新与实际新epoch加载证明，不把同步等于原生通过。下一步仅以**全新的M1图文组合目标**联合完成A1交付及R1同目标重载恢复，不重生/重审已停止简介、不重开原44窗口。M1尚未创建、0图像推理。
 

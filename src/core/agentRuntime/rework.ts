@@ -3,6 +3,8 @@ import { analyzeCaps, effectiveParams, extractAndPruneVariant, resolveComfyVaria
 import { analyzeTextInputs, isEditableTextParam, type UpstreamTextPart } from "../comfyInputMap";
 
 export type AgentComfyTextContext = { texts?: string[]; parts?: UpstreamTextPart[] };
+export type AgentReworkFixScope = "local" | "recompose";
+export type AgentImageEditRework = { outputFingerprint?: string; currentOutputFingerprint: string; onFallback?: (reason: string) => void };
 
 /** 仅识别官方三段完整稿；普通修改继续追加，不把残稿或旧返工链当成整稿。 */
 export function isCompleteAgentH3Prompt(value: string): boolean {
@@ -34,9 +36,18 @@ export function agentComfyPromptState(data: Record<string, unknown>, template: C
 }
 
 /** 普通修改追加；完整 H3 稿替换唯一正向入口，不改模型、种子或其他分支。 */
-export function agentReworkPatch(kind: AgentTaskKind, data: Record<string, unknown>, instruction: string, template?: ComfyTemplate, upstream?: AgentComfyTextContext): Record<string, unknown> {
+export function agentReworkPatch(kind: AgentTaskKind, data: Record<string, unknown>, instruction: string, template?: ComfyTemplate, upstream?: AgentComfyTextContext, imageEdit?: AgentImageEditRework): Record<string, unknown> {
   if (!instruction.trim()) return {};
   const append = (base: unknown) => `${String(base ?? "")}\n本轮局部修改（优先于原要求中的冲突部分）：${instruction.trim()}`;
+  if (kind === "imageGen" && imageEdit) {
+    const results = data.results, picked = data.picked ?? 0;
+    const image = Array.isArray(results) && typeof picked === "number" && Number.isInteger(picked) && picked >= 0 ? results[picked] : undefined;
+    // 必须是原账本认领的当前选图；不猜历史候选、不引用另一张上游图。
+    const reason = !imageEdit.outputFingerprint || imageEdit.outputFingerprint !== imageEdit.currentOutputFingerprint ? "当前图片输出指纹与任务记录不一致，回退原重画"
+      : typeof image !== "string" || !image.trim() ? "当前节点没有有效的已采用图片/选图，回退原重画" : undefined;
+    if (reason) imageEdit.onFallback?.(reason);
+    else return { imageOperation: "edit", referenceImages: [image], prompt: `${append(data.prompt)}\n以参考图为底，只改上述指出的局部，其余构图、人物、姿势、道具与画幅保持不变。` };
+  }
   if (kind !== "comfy") {
     const key = kind === "llmText" ? "custom" : kind === "prompt" || kind === "note" ? "text" : "prompt";
     return { [key]: append(data[key]) };

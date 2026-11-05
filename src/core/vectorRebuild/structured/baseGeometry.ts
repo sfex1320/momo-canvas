@@ -41,7 +41,7 @@ export function segmentIndex(points: Point[],closed=false,cell=4): (p: Point)=>n
     if(++epoch===0xffffffff){visited.fill(0);epoch=1;}
     let best=Infinity,seenCount=0;const x=Math.floor(p[0]/cell),y=Math.floor(p[1]/cell);
     for(let r=0;r<10000;r++){
-      for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){if(r&&Math.abs(dx)!==r&&Math.abs(dy)!==r)continue;for(const id of grid.get(y+dy)?.get(x+dx)||[]){if(visited[id]===epoch)continue;visited[id]=epoch;seenCount++;best=Math.min(best,pointSegment(p,segs[id][0],segs[id][1]));}}
+      for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx+=(r&&Math.abs(dy)!==r?Math.max(1,2*r):1)){for(const id of grid.get(y+dy)?.get(x+dx)||[]){if(visited[id]===epoch)continue;visited[id]=epoch;seenCount++;best=Math.min(best,pointSegment(p,segs[id][0],segs[id][1]));}}
       const bound=Math.min(p[0]-(x-r)*cell,(x+r+1)*cell-p[0],p[1]-(y-r)*cell,(y+r+1)*cell-p[1]);if(best<=bound||seenCount===segs.length)return Number.isFinite(best)?best:0;
     }throw Error('最近距离搜索超限');
   };

@@ -1,25 +1,25 @@
 /** 图片与applied草稿在同一次boardStore事务提交，撤销一步恢复两者。 */
 import type { VectorRebuildDraft } from "../types";
 import { useBoard } from "../stores/boardStore";
-import { toast } from "../stores/uiStore";
-import { isTauri, errMsg, fileToDataUrl } from "../utils";
+import { pushError } from "../stores/uiStore";
+import { isTauri, errMsg, fileToDataUrl, uid } from "../utils";
 import { localAssetPath } from "../services/assetFiles";
 import { auditSvg } from "./svgAudit";
 import { sourceMatches } from "./draft";
 import { planVectorRebuildPatch } from "./writePlan";
 import { assertHostProbe, assertHostSnapshot, nodeRevision, probeVectorAsset, probeVectorSource, readVectorDraft, requireActiveDraft } from "./store";
 const applying = new Map<string, Promise<void>>();
-export function applyVectorRebuild(draft: VectorRebuildDraft, signal?: AbortSignal): Promise<void> {
-  if (!isTauri) return Promise.reject(new Error("矢量重建仅桌面版支持"));
+export function applyVectorRebuild(draft: VectorRebuildDraft, signal?: AbortSignal, target: "replace" | "new-node" = "replace"): Promise<void> {
+  if (!isTauri && target === "replace") return Promise.reject(new Error("矢量重建仅桌面版支持"));
   const pending = applying.get(draft.id);
   if (pending) return pending;
-  const promise = apply(draft, signal).catch((error) => { if (!signal?.aborted) toast(errMsg(error), "err"); throw error; }).finally(() => {
+  const promise = apply(draft, signal, target).catch((error) => { if (!signal?.aborted) pushError("矢量重建输出", errMsg(error)); throw error; }).finally(() => {
     if (applying.get(draft.id) === promise) applying.delete(draft.id);
   });
   applying.set(draft.id, promise);
   return promise;
 }
-async function apply(draft: VectorRebuildDraft, signal?: AbortSignal): Promise<void> {
+async function apply(draft: VectorRebuildDraft, signal: AbortSignal | undefined, target: "replace" | "new-node"): Promise<void> {
   signal?.throwIfAborted();
   const node = requireActiveDraft(draft);
   const authority = readVectorDraft(node) ?? draft;
@@ -27,7 +27,7 @@ async function apply(draft: VectorRebuildDraft, signal?: AbortSignal): Promise<v
   if (!candidate) throw new Error("请先选择候选");
   if (!candidate.previewHash) throw new Error("旧候选缺少预览校验信息，请重新重建后应用");
   if (candidate.quality.status === "FAIL") throw new Error("质量门禁未通过，不可应用");
-  if (authority.attachment === "applied") {
+  if (target === "replace" && authority.attachment === "applied") {
     const host = authority.host;
     if (host?.src === candidate.preview) throw new Error("该候选已应用；如需再次应用请先撤销或选择新候选");
   }
@@ -56,6 +56,24 @@ async function apply(draft: VectorRebuildDraft, signal?: AbortSignal): Promise<v
   // 原图读取之后重新核对主图/rev及草稿CAS，以下至事务提交不再await。
   assertHostSnapshot(authority, probe.src, probe.revision);
   const freshNode = requireActiveDraft(authority);
+  if (authority.execution === "running") throw new Error("任务运行中不能输出，请等待当前候选完成");
+  if (target === "new-node") {
+    const state = useBoard.getState(), id = `n_${uid(8)}`;
+    const parent = freshNode.parentId ? state.nodes.find(n => n.id === freshNode.parentId) : undefined;
+    // 图片和连线一次进入撤销历史；保留原节点的完整 data 与选择状态。
+    // 新节点独立拥有冻结原图、PNG 与 SVG 候选，后续导出和重建不借用原节点身份。
+    const outputDraft: VectorRebuildDraft = { ...structuredClone(authority), id: `vrd_${uid(12)}`, nodeId: id,
+      operationRevision: 1, attachment: "applied", execution: "done",
+      host: { src: displayPreview, hash: preview.hash, width: preview.width, height: preview.height, revision: 0 },
+      candidates: authority.candidates.map(c => c.id === candidate.id ? { ...structuredClone(c), svg: audit.svg, preview: displayPreview } : structuredClone(c)),
+    };
+    state.insertFragment([{ id, type: "image", selected: false,
+      position: { x: freshNode.position.x + (parent?.position.x ?? 0) + (freshNode.measured?.width ?? 300) + 100, y: freshNode.position.y + (parent?.position.y ?? 0) },
+      data: { src: displayPreview, name: "矢量重建结果", status: "done", vectorRebuild: outputDraft },
+    }], [{ id: `e_${uid(8)}`, source: authority.nodeId, target: id, sourceHandle: "out", targetHandle: "in" }],
+    { expectedBoardId: authority.boardId, preserveSelection: true });
+    return;
+  }
   const patch = planVectorRebuildPatch(freshNode, probe.src, displayPreview);
   const applied: VectorRebuildDraft = {
     ...authority, attachment: "applied", operationRevision: authority.operationRevision + 1,

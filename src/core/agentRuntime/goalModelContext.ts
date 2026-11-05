@@ -1,6 +1,11 @@
 import type { AgentRuntimeRun } from '../types';
 type Row = { key: string; role: 'chat' | 'image' | 'video' };
 type Preferences = { modelId?: string | null; imageModelId?: string | null; videoModelId?: string | null };
+/** 本地范围以本轮冻结策略为准；普通目标沿用助手显式偏好。 */
+export function agentGoalModelPreferences(run: Pick<AgentRuntimeRun, 'localExecutionScope'>, assistant: Preferences): Preferences {
+  if (run.localExecutionScope) return { modelId: run.localExecutionScope.policy.chatModelKey, imageModelId: null, videoModelId: null };
+  return { modelId: assistant.modelId, imageModelId: assistant.imageModelId, videoModelId: assistant.videoModelId };
+}
 /** 只投影本轮观测目录；不更改注册表、默认值、选模结果或调用/费用权限。 */
 export function scopeAgentGoalModelRegistry<T extends Row>(registry: ReadonlyArray<T>, run: Pick<AgentRuntimeRun, 'tasks' | 'goalSupervisor'>, preferences: Preferences, prohibited: ReadonlySet<string>) {
   const frozenModels: Row[] = [], pinned = new Set<string>(), pair = (role: Row['role'], key: string) => `${role}\0${key}`;

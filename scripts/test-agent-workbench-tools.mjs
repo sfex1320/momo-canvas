@@ -12,6 +12,14 @@ for(const tool of api.createAgentAssetTools(p))api.registerCapability(tool);
 const exec=(id,args)=>api.executeCapability(id,args,ctx);
 let r=await exec('assets.search',{});assert.equal(r.kind,'done');assert.deepEqual(r.data.assets.map(a=>a.id),['asset1']);assert(!JSON.stringify(r).includes('G:/private'));
 const h=r.data.assets[0].handle;assert.equal((await exec('assets.details',{handle:h})).kind,'done');assert.equal((await exec('assets.reuse',{handle:h})).kind,'done');assert.equal((await exec('assets.reuse',{handle:h})).kind,'done');assert.equal(reuseCount,1);
+// 完整资产 ID 单独匹配，搜索句柄仍须通过真实复用校验。
+const idResult=await exec('assets.search',{query:'  ASSET1  ',scope:'board'});assert.equal(idResult.data.total,1);assert.equal(idResult.data.assets[0].id,asset.id);assert.ok(idResult.data.assets[0].handle);assert.equal((await exec('assets.reuse',{handle:idResult.data.assets[0].handle})).kind,'done');
+for(const query of ['asset','asset1 主图'])assert.equal((await exec('assets.search',{query,scope:'board'})).data.total,0,query);
+s.assets.items.push({...asset,id:'trashed'});s.assets.trash.push({id:'trashed'});
+for(const query of ['deleted','trashed','foreign'])assert.equal((await exec('assets.search',{query,scope:'board'})).data.total,0,query);
+s.assets.items.pop();s.assets.trash.pop();asset.tags=['标签甲'];asset.prompt='提示词乙';asset.catalogId='分类丙';
+for(const query of ['主图','标签甲','提示词乙','分类丙','主图 标签甲'])assert.deepEqual((await exec('assets.search',{query,scope:'board'})).data.assets.map(a=>a.id),[asset.id],query);
+assert.equal((await exec('assets.search',{query:'asset1',scope:'board',kind:'video'})).data.total,0);delete asset.tags;delete asset.prompt;delete asset.catalogId;
 assert.equal(api.workbenchSafeText('Bearer secret-token sk-private123 G:\\private\\source.png'),'[来源] [来源] [来源]');
 s.board.nodes[0].data.src='G:/user-replaced.png';const replaced=await exec('assets.reuse',{handle:h});assert.equal(replaced.kind,'done');assert.equal(reuseCount,2,'用户换图后marker不能冒充原素材');assert.equal(s.board.nodes[0].data.src,'G:/user-replaced.png');
 asset.path='G:/changed.png';assert.equal((await exec('assets.reuse',{handle:h})).kind,'error');asset.path='G:/private/source.png';s.conversationId='new';assert.equal((await exec('assets.organize',{handle:h,name:'新名字'})).kind,'error');s.conversationId='c';

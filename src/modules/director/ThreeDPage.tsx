@@ -96,6 +96,8 @@ const CAM_PRESETS: { key: string; label: string; off: [number, number, number]; 
   { key: "top", label: "俯拍", off: [0, 8.5, 1.4], rotY: 180 },
 ];
 
+import {jobCenter} from '../../core/studio/jobCenter';
+import {useBackgroundSession} from '../../core/backgroundSession';
 export function ThreeDPage({ project }: { project: DirectorProject }) {
   return <ThreeDWorkspace key={project.id} project={project} />;
 }
@@ -497,6 +499,7 @@ function ThreeDWorkspace({ project }: { project: DirectorProject }) {
       </div>
       {/* 底部：模式条 + 语音 + AI 输入 */}
       <BottomBar
+        projectId={project.id}
         gizmoMode={gizmoMode}
         onGizmo={setGizmoMode}
         entities={entities}
@@ -752,7 +755,7 @@ function Inspector({ entity, engineRef, liveTick, onPatch, onRemove }: {
           <label className="ds3d-field">
             <span>统一缩放</span>
             <span className="ds3d-sliderow">
-              <input
+              <input style={{backgroundSize: `${Math.max(0, Math.min(100, (Number(uniform) - Number(0.2)) / (Number(3) - Number(0.2) || 1) * 100))}% var(--sp-1), 100% var(--sp-1)`}}
                 className="nodrag"
                 type="range"
                 min={0.2}
@@ -792,7 +795,7 @@ function Inspector({ entity, engineRef, liveTick, onPatch, onRemove }: {
             <label className="ds3d-field">
               <span>强度</span>
               <span className="ds3d-sliderow">
-                <input
+                <input style={{backgroundSize: `${Math.max(0, Math.min(100, (Number(entity.intensity ?? 26) - Number(0)) / (Number(120) - Number(0) || 1) * 100))}% var(--sp-1), 100% var(--sp-1)`}}
                   className="nodrag"
                   type="range"
                   min={0}
@@ -890,7 +893,7 @@ function PosePanel({ entity, onPatch }: { entity: PrevizEntity; onPatch: (p: Par
             <span className="ds3d-jname">{JOINT_LABEL[j]}</span>
             <label>
               <em>前俯</em>
-              <input
+              <input style={{backgroundSize: `${Math.max(0, Math.min(100, (Number(pose[j]?.[0] ?? 0) - Number(-120)) / (Number(120) - Number(-120) || 1) * 100))}% var(--sp-1), 100% var(--sp-1)`}}
                 className="nodrag"
                 type="range"
                 min={-120}
@@ -904,7 +907,7 @@ function PosePanel({ entity, onPatch }: { entity: PrevizEntity; onPatch: (p: Par
             {j === "shoulderL" || j === "shoulderR" ? (
               <label>
                 <em>侧展</em>
-                <input
+                <input style={{backgroundSize: `${Math.max(0, Math.min(100, (Number(pose[j]?.[2] ?? 0) - Number(-170)) / (Number(170) - Number(-170) || 1) * 100))}% var(--sp-1), 100% var(--sp-1)`}}
                   className="nodrag"
                   type="range"
                   min={-170}
@@ -919,7 +922,7 @@ function PosePanel({ entity, onPatch }: { entity: PrevizEntity; onPatch: (p: Par
             {j === "neck" || j === "chest" || j === "waist" ? (
               <label>
                 <em>扭转</em>
-                <input
+                <input style={{backgroundSize: `${Math.max(0, Math.min(100, (Number(pose[j]?.[1] ?? 0) - Number(-90)) / (Number(90) - Number(-90) || 1) * 100))}% var(--sp-1), 100% var(--sp-1)`}}
                   className="nodrag"
                   type="range"
                   min={-90}
@@ -940,14 +943,16 @@ function PosePanel({ entity, onPatch }: { entity: PrevizEntity; onPatch: (p: Par
 
 /* ---------- 底部：变换模式 + 语音 + AI 场景描述 ---------- */
 
-function BottomBar({ gizmoMode, onGizmo, entities, onApply }: {
+function BottomBar({ projectId, gizmoMode, onGizmo, entities, onApply }: {
+  projectId:string;
   gizmoMode: GizmoMode;
   onGizmo: (m: GizmoMode) => void;
   entities: PrevizEntity[];
   onApply: (next: PrevizEntity[], msg: string) => void;
 }) {
-  const [aiText, setAiText] = useState("");
-  const [aiBusy, setAiBusy] = useState(false);
+  const aiSession=useBackgroundSession(`director-3d-ai:${projectId}`);
+  const [aiText, setAiText] = aiSession.useState("");
+  const [aiBusy, setAiBusy] = aiSession.useState(false);
   const [recording, setRecording] = useState(false);
   const recRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
@@ -1001,6 +1006,7 @@ function BottomBar({ gizmoMode, onGizmo, entities, onApply }: {
     const text = aiText.trim();
     if (!text || aiBusy) return;
     setAiBusy(true);
+    const job=jobCenter.begin({projectId,kind:'analyze',label:'3D AI 布景',cancellable:false});
     try {
       const card = resolveModelCard("chat");
       const sys = `你是 3D 导演台的布景助手。根据用户的自然语言描述，输出严格的 JSON（不要输出任何其他文字或解释）：
@@ -1060,7 +1066,9 @@ function BottomBar({ gizmoMode, onGizmo, entities, onApply }: {
       }
       onApply(next, `AI 布景完成：新增 ${added} · 移动 ${moved} · 移除 ${removed}`);
       setAiText("");
+      job.done();
     } catch (e) {
+      job.fail(errMsg(e));
       toast(`AI 布景失败：${errMsg(e)}`, "err");
     } finally {
       setAiBusy(false);

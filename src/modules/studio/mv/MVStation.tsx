@@ -1,3 +1,4 @@
+import {useBackgroundSession} from '../../../core/backgroundSession';
 import { NumberInput } from "../../../ui/NumberInput";
 /**
  * AI MV 工位（导演台 3.0 · 方案 §6.6）
@@ -7,7 +8,7 @@ import { NumberInput } from "../../../ui/NumberInput";
  * 区间生成共享项目配方与模型体系（mvEngine）；「送往成片」用正式渲染引擎
  * （clips=区间视频入出点 + 音乐轨），预演与导出同一份数据（§3.2）。
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { useDirector } from "../../../core/stores/directorStore";
 import { SI, opt } from "../shared/selectIcons";
 import { useAssets } from "../../../core/stores/assetStore";
@@ -38,6 +39,7 @@ function srtTs(sec: number): string {
 }
 
 export function MVStation({ project }: { project: DirectorProject }) {
+  const {useState,useRef}=useBackgroundSession(`director-mv:${project.id}`);
   const [ask, setAsk] = useState<{ text: React.ReactNode; run: () => void } | null>(null);
   const updateProject = useDirector((s) => s.updateProject);
   const assets = useAssets((s) => s.items);

@@ -1,3 +1,4 @@
+import { agentGoalLifecycleReviewPending } from './goalLifecycleRecords';
 import type { AgentRuntimeRun, AgentRuntimeTask, AgentTaskAttempt } from '../types';
 import { agentGoalReceiptHasPendingResult, agentGoalToolReceiptHasPendingResult } from './goalPreflight';
 import { agentContentReviewHasPendingResult } from './knownInvalidContentReview';
@@ -51,7 +52,7 @@ export function assessGoalRecovery(state: GoalRecoveryState): GoalRecoveryAssess
   if (run.planningReceipts?.some(r => ['intent', 'received', 'unknown'].includes(r.status))
     || run.goalSupervisor?.receipts.some(r => agentGoalReceiptHasPendingResult(run, r))
     || run.goalSupervisor?.toolReceipts?.some(r => agentGoalToolReceiptHasPendingResult(run, r))
-    || run.goalLifecycle?.reviews.some(r => r.status !== 'done')) return no('原规划、总控、工具或质检回执尚未核对完成，禁止自动交接或重投');
+    || run.goalLifecycle?.reviews.some(agentGoalLifecycleReviewPending)) return no('原规划、总控、工具或质检回执尚未核对完成，禁止自动交接或重投');
   if (!Number.isFinite(budget.remainingCalls) || budget.remainingCalls <= 0 || !Number.isFinite(budget.remainingCost) || budget.remainingCost < 0
     || (run.elapsedMs ?? 0) >= run.limits.timeoutMs) return no('剩余调用、费用或时间预算不足');
   return { allowed: true, reason: '允许先核对原回执，再恢复从未提交步骤', unresolved };

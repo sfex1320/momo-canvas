@@ -1,3 +1,4 @@
+import {trackRunCommand,useRunTasks,updateTask} from './runControl';
 /**
  * 导演台引擎 — 剧本拆分、生成调度、Take 状态管理
  *
@@ -96,6 +97,7 @@ export async function splitScript(
   maxSegmentSec: number,
   skillSystem?: string,
 ): Promise<{ characters: DirectorCharacter[]; scenes: DirectorScene[] }> {
+  return trackRunCommand('剧本拆分',{projectId:useUi.getState().directorProjectId??undefined,editor:'director'},async()=>{
   if (!script.trim()) throw new Error("请先输入剧本或故事");
   if (maxSegmentSec <= 0) throw new Error("单次最大片段时长必须大于 0");
 
@@ -131,6 +133,8 @@ ${script}
     }));
   }
   return result;
+
+  });
 }
 
 /** 从 LLM 返回的文本里提取 JSON（容错：可能有 markdown 代码块包裹） */
@@ -549,6 +553,7 @@ export async function analyzeSegmentsWithLLM(
   segmentIds?: string[],
   onProgress?: (done: number, total: number) => void,
 ): Promise<{ ok: number; failed: number; skipped: number }> {
+  return trackRunCommand('AI 精读分段',{projectId,editor:'director'},async()=>{
   const proj = useDirector.getState().getById(projectId);
   if (!proj) throw new Error("项目不存在");
   const card = resolveModelCard("chat");
@@ -621,11 +626,13 @@ export async function analyzeSegmentsWithLLM(
       ok++;
     } catch (e) {
       failed++;
-      directorError(`精读 · ${seg.summary.slice(0, 12)}`, errMsg(e));
+      directorError(`精读 · ${seg.summary.slice(0, 12)}`, errMsg(e),projectId);
     }
     onProgress?.(i + 1, targets.length);
   }
   return { ok, failed, skipped: totalAll - targets.length };
+
+  });
 }
 
 /** 解析精读返回的单对象 JSON（容错：剥 markdown 围栏、取首个 { 到末个 }） */
@@ -724,6 +731,7 @@ export async function refineSegmentPrompts(
   segmentIds?: string[],
   onProgress?: (done: number, total: number) => void,
 ): Promise<{ ok: number; failed: number; skipped: number }> {
+  return trackRunCommand('Skill 精炼提示词',{projectId,editor:'director'},async()=>{
   const proj = useDirector.getState().getById(projectId);
   if (!proj) throw new Error("项目不存在");
   const skillsState = useSkills.getState();
@@ -820,11 +828,13 @@ export async function refineSegmentPrompts(
       ok++;
     } catch (e) {
       failed++;
-      directorError(`精炼 · ${seg.summary.slice(0, 12)}`, errMsg(e));
+      directorError(`精炼 · ${seg.summary.slice(0, 12)}`, errMsg(e),projectId);
     }
     onProgress?.(i + 1, runnable.length);
   }
   return { ok, failed, skipped: targets.length - runnable.length };
+
+  });
 }
 
 /**
@@ -1058,7 +1068,9 @@ export function projectProgress(project: DirectorProject): {
 }
 
 /** 统一报错入口 */
-export function directorError(source: string, msg: string): void {
+export function directorError(source: string, msg: string, projectId?:string): void {
+  // 单段错误仍逐条进入报错中心；同项目的在途命令承接摘要，批量结束只弹一次。
+  if(projectId)for(const [id,task] of Object.entries(useRunTasks.getState().tasks))if(task.projectId===projectId)updateTask(id,{error:msg});
   pushError(`导演台 · ${source}`, msg);
 }
 

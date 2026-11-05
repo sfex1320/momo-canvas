@@ -7,7 +7,9 @@ export type ReusedAssetReceipt = {
   runId?: string; toolReceiptId?: string;
 };
 export type VerifiedReusedAsset = ReusedAssetReceipt & { toolReceiptId: string; runId: string; assetName: string; path?: string; byteLength?: number; qualityScope: 'exact-source-only' };
-export const isExactReuseRequirement = (source: string) => /复用|引用已有|使用已有/.test(source) && !/修改|重绘|编辑|改成|变成|换成|生成|创作|设计|美化|去除/.test(source);
+export const isExactReuseRequirement = (source: string) => /复用|引用已有|使用已有/.test(source)
+  // 仅去掉来源名词前的完成态定语；“生成新图并复用”等动作仍须内容审核。
+  && !/修改|重绘|编辑|改成|变成|换成|生成|创作|设计|美化|去除/.test(source.replace(/(?:(?:本次|此次)(?:已经|已|实际)*|已(?:经)?(?:实际)?|实际)(?:生成|创作|设计)的(?=(?:新|已有|原始|图|素材|资产|插画|画作|作品|提示词|文本|文字|文案))/gu, ''));
 /** 原文明示文本才允许提示词分支；泛资产默认媒体，不从工具回包倒推交付类型。 */
 export function expectedReusedAssetKind(source: string): 'text' | 'image' | 'video' | 'audio' {
   if (/提示词|文本|文字|文案/.test(source)) return 'text';

@@ -1,3 +1,4 @@
+import {trackRunCommand} from './runControl';
 /** 设置、顶部按钮与同步中心共用同一份本机启动配置与连接状态。 */
 import { create } from "zustand";
 import { invoke } from "@tauri-apps/api/core";
@@ -90,6 +91,7 @@ export async function chooseComfyDirectory() {
   } finally {useComfyRuntime.setState({selecting:false});}
 }
 export async function launchComfy() {
+  return trackRunCommand('ComfyUI 启动',{scope:'global',editView:'comfy'},async()=>{
   if(!isTauri)throw Error("一键启动需要桌面端");
   if(useComfyRuntime.getState().launching)return;
   useComfyRuntime.setState({launching:true});
@@ -121,6 +123,8 @@ export async function launchComfy() {
     }
     throw Error(`ComfyUI 启动等待超过 5 分钟，服务尚未就绪。${log?`启动日志：${log}`:"请检查启动器或日志后重新检测连接"}`);
   } finally {useComfyRuntime.setState({launching:false});}
+
+  });
 }
 
 let subscribers=0, timer:ReturnType<typeof setInterval>|undefined;

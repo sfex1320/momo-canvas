@@ -49,7 +49,7 @@ const ordered = (v: unknown): unknown => Array.isArray(v) ? v.map(ordered) : v &
 /** 补答不改写历史请求；只从已持久真实问答的逐条前缀重建旧Bible的原合同。 */
 function goalRequestPolicyRun(run: AgentRuntimeRun, source: unknown): AgentRuntimeRun {
   if (source === run.contentPolicy?.source || !run.goalSupervisor?.answerHistory?.length) return run;
-  const answered = run.questions.filter(q => q.answer), firstGoalAnswer = Math.max(0, answered.length - run.goalSupervisor.answerHistory.length);
+  const answered = run.questions.filter(q => q.answer), firstGoalAnswer = Math.max(0, answered.length - run.goalSupervisor.answerHistory.filter(q => q.requirementChange !== false).length);
   for (let count = firstGoalAnswer; count < answered.length; count++) {
     const questions = answered.slice(0, count), original = agentEffectiveGoal({ ...run, questions });
     if (source === original) return { ...run, questions, contentPolicy: agentContentPolicy(original) };

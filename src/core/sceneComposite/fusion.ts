@@ -21,9 +21,9 @@ const gate = new SceneJobGate();
 const pending = new Map<string, { key: string; promise: Promise<void>; current: () => boolean; cancel: () => void }>();
 let watching = false;
 function read(id: string, boardId = useBoard.getState().activeId) {
-  const state = useBoard.getState(), node = state.activeId === boardId && state.nodes.find(n => n.id === id && n.type === 'sceneComposite');
+  const state=useBoard.getState(),board=state.activeId===boardId?state:state.boards[boardId],node=board?.nodes.find(n=>n.id===id&&n.type==='sceneComposite');
   if (!node) throw new Error('背景融合节点已删除或画布已切换');
-  const data = resolveSceneInputs(normalizeScene(node.data as Partial<SceneCompositeData>), sceneSources(state.nodes, state.edges, id));
+  const data = resolveSceneInputs(normalizeScene(node.data as Partial<SceneCompositeData>), sceneSources(board!.nodes,board!.edges,id));
   if (data.error?.includes('来源') || data.error?.startsWith('数据无效：')) throw new Error(data.error);
   return data;
 }
@@ -45,7 +45,7 @@ export function fuseSceneBackground(id: string, force = false): Promise<void> {
   if (!force && hasCurrentFusion(initial) && initial.fusionStatus !== 'error') return Promise.resolve();
   if (!force && initial.fusionAttempt === key && initial.fusionStatus === 'error') return Promise.resolve();
   const fingerprint = () => { try { return backgroundSourceKey(read(id, boardId)); } catch { return undefined; } };
-  const ownedSignal = beginTask(`${id}:scene-fusion`, '背景智能融合');
+  const ownedSignal = beginTask(`${id}:scene-fusion`, '背景智能融合',{nodeId:id,boardId,editor:'scene'});
   const job = gate.begin(scope, key, fingerprint, ownedSignal);
   const parentSignal = taskSignal(id), cancelFromParent = () => gate.cancel(scope);
   parentSignal?.addEventListener('abort', cancelFromParent, { once: true });

@@ -2,44 +2,67 @@
 import type { DrawingPath, FitPath, StructuredRedrawResult } from './structured/types';
 import type { StructureCorrection, PartRef } from './structured/types';
 import { validateStructureCorrections } from './structured/corrections';
+import { validateManualEdits, type ManualGeometry } from './structured/manual';
+import type { PartAdjustments, PartMask, ComputeDevice, ComputeReport } from './structured/types';
+import {drawingPaints} from './structured/render';
+import {paintGroups,partGroupId} from './structured/svgObjects';
 
 export type CompactAnchor = [number, number, number | null, number | null, number | null, number | null, number | null];
 export type CompactPath = { id: string; role: string; closed: boolean; anchors: CompactAnchor[]; segments: ('line' | 'curve')[]; subpaths: { closed: boolean; anchors: CompactAnchor[]; segments: ('line' | 'curve')[] }[]; over: string[]; under: string[]; connectedTo?: string };
 export type PartPaint = { d: string; fill: string; stroke: string; width: number };
 export type CompactPart = { id: string; name: string; z: number; parentId: string | null; semantic: boolean; anchors: number; paths: CompactPath[]; paints: PartPaint[]; notes: string[]; crossings: { upper: number; strokes: number[]; basis: string }[]; reference?: PartRef & { bbox: number[] } };
 export type StructuredCandidate = {
+  compute?: ComputeReport;
+  manualEdits?: Record<string,ManualGeometry>;
+  manualCanvas?: [number,number];
+  adjustments?: PartAdjustments;
+  refitMetrics?: Record<string, {maxDeviation:number;coreMissing:number;coreExtra:number;coreBlackPixels:number;coreColorPixels:number}>;
+  replay?: { fingerprint:string; masks:(Omit<PartMask,'mask'> & {runs:number[]})[] };
   semantic?: boolean; modelVersion?: string;
   schemaVersion: 1; parts: CompactPart[]; paper: string;
   plan: { lower: string; upper: string; basis: string }[];
   metrics: { anchors: number; shoelaces: number; coreMissing: number; coreExtra: number; totalMs: number; coreBlackPixels?: number; coreColorPixels?: number };
-  options: { tolerance: number }; corrections: StructureCorrection[]; offsets: Record<string, [number, number]>;
+  options: { tolerance: number; computeDevice?:ComputeDevice }; corrections: StructureCorrection[]; offsets: Record<string, [number, number]>;
 };
 export const STRUCTURED_CANDIDATE_LIMIT = 5 * 1024 * 1024;
 const escape = (s: string) => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]!));
-const unescape = (s: string) => s.replace(/&(amp|lt|gt|quot|apos);/g, (_, c: string) => ({amp:'&',lt:'<',gt:'>',quot:'"',apos:"'"}[c]!));
 const fit = (p: FitPath) => ({ closed: p.closed, anchors: p.anchors.map(a => [a.position[0], a.position[1], a.type === 'corner' ? a.angle ?? 0 : null, a.handleIn?.[0] ?? null, a.handleIn?.[1] ?? null, a.handleOut?.[0] ?? null, a.handleOut?.[1] ?? null] as CompactAnchor), segments: p.segments.map(s => s.type) });
-export function compactStructuredResult(result: StructuredRedrawResult, tolerance: number): StructuredCandidate {
-  const parts = result.parts.map(p => {
+export function compactResultParts(result: StructuredRedrawResult): CompactPart[] {
+  return result.parts.map(p => {
     const source = result.plan.parts.find(s => s.id === p.id)!;
-    const group = [...result.svg.matchAll(/<g\b([^>]*)>([\s\S]*?)<\/g>/g)].find(m => unescape(m[1].match(/\bid="([^"]*)"/)?.[1] ?? '') === p.id);
-    if (!group) throw Error('结构化部件缺少绘制图层');
-    const paints = [...group[2].matchAll(/<path\b[^>]*\/>/g)].map(([tag]) => {
-      const attr = (name: string) => tag.match(new RegExp(`\\b${name}="([^"]*)"`))?.[1];
-      return { d: attr('d') ?? '', fill: attr('fill') ?? 'none', stroke: attr('stroke') ?? 'none', width: Number(attr('stroke-width') ?? 0) };
-    });
+    const paints = drawingPaints(source).map(({d,fill,stroke,width})=>({d,fill,stroke,width}));
     const box = source.detection?.box;
     return { id: p.id, name: p.name, z: p.z, parentId: p.parentId, semantic: p.semantic, anchors: p.anchors, paints,
       ...(box ? {reference:{part:source.part,near:[(box[0]+box[2])/2,(box[1]+box[3])/2] as [number,number],bbox:[...box]}} : {}),
       paths: source.paths.map((path: DrawingPath) => ({ id: path.id, role: path.role, ...fit(path), subpaths: (path.subpaths ?? []).map(fit), over: path.over ?? [], under: path.under ?? [], ...(path.jointLower?{connectedTo:path.jointLower}:{}) })),
       notes: source.semanticNotes, crossings: source.crossings.map(c => ({ upper: c.upperStroke, strokes: c.strokeIds, basis: c.basis })) };
   });
-  return validateStructured({ schemaVersion: 1, parts:disambiguateParts(parts), paper: result.plan.palette[result.plan.white].hex,
+}
+export function compactStructuredResult(result: StructuredRedrawResult, tolerance: number): StructuredCandidate {
+  return validateStructured({ schemaVersion: 1, parts:disambiguateParts(compactResultParts(result)), paper: result.plan.transparent ? 'none' : result.plan.palette[result.plan.white].hex,
     plan: result.plan.layers.accepted.map(l => ({ lower: l.lower, upper: l.upper, basis: l.basis })),
-    metrics: { anchors: result.metrics.anchors.total, shoelaces: result.metrics.shoelaceStrokes, coreMissing: result.metrics.core.coreMissingBlackPixels, coreExtra: result.metrics.core.coreExtraBlackPixels, coreBlackPixels:result.metrics.core.coreBlackPixels,coreColorPixels:result.metrics.core.coreColorPixels,totalMs: result.timings.total }, options: { tolerance }, corrections: result.plan.structureCorrections??[], offsets: {} });
+    metrics: { anchors: result.metrics.anchors.total, shoelaces: result.metrics.shoelaceStrokes, coreMissing: result.metrics.core.coreMissingBlackPixels, coreExtra: result.metrics.core.coreExtraBlackPixels, coreBlackPixels:result.metrics.core.coreBlackPixels,coreColorPixels:result.metrics.core.coreColorPixels,totalMs: result.timings.total }, ...(result.timings.compute?{compute:result.timings.compute}:{}), options: { tolerance,...(result.plan.options.computeDevice?{computeDevice:result.plan.options.computeDevice}:{}) }, corrections: result.plan.structureCorrections??[], offsets: {} });
+}
+
+export function validatePartAdjustments(value:unknown,partIds:string[]):PartAdjustments {
+  const fail=():never=>{throw Error('结构化草稿无效：调节部件不存在、字段无效，或容差/平滑度越界（0.3–3px、0–100）');};
+  const plain=(v:unknown)=>!!v&&typeof v==='object'&&!Array.isArray(v)&&[Object.prototype,null].includes(Object.getPrototypeOf(v));
+  if(!plain(value))return fail();
+  const result:PartAdjustments={};
+  for(const key of Reflect.ownKeys(value as object)){
+    const d=Object.getOwnPropertyDescriptor(value,key)!;
+    if(typeof key!=='string'||['__proto__','constructor','prototype'].includes(key)||!partIds.includes(key)||!d.enumerable||!('value'in d)||!plain(d.value))return fail();
+    const own=Reflect.ownKeys(d.value),fields=Object.getOwnPropertyDescriptors(d.value);
+    if(own.length!==2||!own.includes('tolerance')||!own.includes('smoothing')||own.some(k=>typeof k!=='string'||!fields[k].enumerable||!('value'in fields[k])))return fail();
+    const tolerance=fields.tolerance.value,smoothing=fields.smoothing.value;
+    if(typeof tolerance!=='number'||!Number.isFinite(tolerance)||tolerance<.3||tolerance>3||typeof smoothing!=='number'||!Number.isFinite(smoothing)||smoothing<0||smoothing>100)return fail();
+    result[key]={tolerance,smoothing};
+  }
+  return result;
 }
 
 /** 精确字段白名单：未知版本/键、坏坐标/路径、悬空引用一律抛出可显示原因。 */
-export function validateStructured(value: unknown): StructuredCandidate {
+export function validateStructured(value: unknown, width?:number, height?:number): StructuredCandidate {
   const fail = (why: string): never => { throw Error(`结构化草稿无效：${why}`); };
   let nodes = 0;
   const active = new Set<object>();
@@ -87,7 +110,7 @@ export function validateStructured(value: unknown): StructuredCandidate {
       return row.slice() as CompactAnchor;
     }), segments: arr(p.segments).map(s => s === 'line' || s === 'curve' ? s : fail('未知分段类型')) };
   };
-  const s = record(value, ['schemaVersion','parts','paper','plan','metrics','options','corrections','offsets',...(value && typeof value==='object' && 'semantic' in value?['semantic']:[]),...(value && typeof value==='object' && 'modelVersion' in value?['modelVersion']:[])]);
+  const s = record(value, ['schemaVersion','parts','paper','plan','metrics','options','corrections','offsets',...['compute','semantic','modelVersion','adjustments','refitMetrics','replay','manualEdits','manualCanvas'].filter(k=>value && typeof value==='object' && k in value)]);
   const detection = {...(s.semantic!==undefined?{semantic:boolean(s.semantic)}:{}),...(s.modelVersion!==undefined?{modelVersion:str(s.modelVersion)}:{})};
   if (s.schemaVersion !== 1) fail('不支持此版本');
   const parts = arr(s.parts).map(v => {
@@ -96,22 +119,46 @@ export function validateStructured(value: unknown): StructuredCandidate {
     if(p.reference!==undefined){const r=record(p.reference,['part','near','bbox']),near=arr(r.near).map(num),bbox=arr(r.bbox).map(num);if(near.length!==2||bbox.length!==4||bbox[0]>=bbox[2]||bbox[1]>=bbox[3])fail('检测框无效');reference={part:str(r.part),near:near as [number,number],bbox};}
     return { id: id(p.id), name: str(p.name), z: count(p.z), parentId: p.parentId === null ? null : id(p.parentId), semantic: boolean(p.semantic), anchors: count(p.anchors), notes: strings(p.notes),...(reference?{reference}:{}),
       paints: arr(p.paints).map(v => { const paint = record(v, ['d','fill','stroke','width']); const d = str(paint.d); if (!d || !/^[MmLlHhVvCcSsQqTtAaZz\deE+.,\s-]+$/.test(d)) fail('绘制路径含未知内容'); if (num(paint.width) < 0) fail('负线宽'); return { d, fill: color(paint.fill), stroke: color(paint.stroke), width: num(paint.width) }; }),
-      paths: arr(p.paths).map(v => { const path = record(v, ['id','role','closed','anchors','segments','subpaths','over','under',...(v&&typeof v==='object'&&'connectedTo' in v?['connectedTo']:[])]); if (!['silhouette','face','detail','shoelace','lace','occlusion-silhouette','occlusion-face','joint-rim','joint-face'].includes(str(path.role))) fail('未知路径角色'); return { id: id(path.id), role: str(path.role), ...geometry({closed:path.closed,anchors:path.anchors,segments:path.segments}), subpaths: arr(path.subpaths).map(geometry), over: strings(path.over), under: strings(path.under),...(path.connectedTo!==undefined?{connectedTo:id(path.connectedTo)}:{}) }; }),
+      paths: arr(p.paths).map(v => { const path = record(v, ['id','role','closed','anchors','segments','subpaths','over','under',...(v&&typeof v==='object'&&'connectedTo' in v?['connectedTo']:[])]); if (!['silhouette','face','base-face','detail','shoelace','lace','occlusion-silhouette','occlusion-face','joint-rim','joint-face'].includes(str(path.role))) fail('未知路径角色'); return { id: id(path.id), role: str(path.role), ...geometry({closed:path.closed,anchors:path.anchors,segments:path.segments}), subpaths: arr(path.subpaths).map(geometry), over: strings(path.over), under: strings(path.under),...(path.connectedTo!==undefined?{connectedTo:id(path.connectedTo)}:{}) }; }),
       crossings: arr(p.crossings).map(v => { const c = record(v, ['upper','strokes','basis']); return { upper: count(c.upper), strokes: arr(c.strokes).map(count), basis: str(c.basis) }; }) };
   });
   const ids = new Set(parts.map(p => p.id));
   if (!parts.length || ids.size !== parts.length || parts.some(p => p.parentId !== null && (!ids.has(p.parentId)||(p.reference?.part==='鞋带'||p.paths.some(path=>path.role==='lace'))&&p.z<=(parts.find(q=>q.id===p.parentId)?.z??Infinity)) || p.paths.some(path=>path.connectedTo&&!ids.has(path.connectedTo)))) fail('部件为空、重复或父级缺失');
   const offsets: StructuredCandidate['offsets'] = {};
   for (const [key, v] of Object.entries(record(s.offsets))) { if (!ids.has(key)) fail('偏移部件不存在'); const pair = arr(v); if (pair.length !== 2) fail('偏移必须为二维'); offsets[key] = [num(pair[0]), num(pair[1])]; }
-  const m=record(s.metrics),metrics = record(s.metrics, ['anchors','shoelaces','coreMissing','coreExtra','totalMs',...['coreBlackPixels','coreColorPixels'].filter(k=>k in m)]), options = record(s.options, ['tolerance']);
+  const m=record(s.metrics),metrics = record(s.metrics, ['anchors','shoelaces','coreMissing','coreExtra','totalMs',...['coreBlackPixels','coreColorPixels'].filter(k=>k in m)]), options = record(s.options, ['tolerance',...('computeDevice' in record(s.options)?['computeDevice']:[])]);
+  if(options.computeDevice!==undefined&&!['auto','gpu','cpu'].includes(str(options.computeDevice)))fail('未知计算设备');
+  if(s.compute!==undefined){const c=record(s.compute);record(c,['device',...['reason','renderer'].filter(k=>k in c)]);if(!['CPU','GPU'].includes(str(c.device)))fail('未知实际设备');Object.assign(detection,{compute:{device:c.device,...(c.reason!==undefined?{reason:str(c.reason).slice(0,400)}:{}),...(c.renderer!==undefined?{renderer:str(c.renderer).slice(0,400)}:{})}});}
   if (![0.5,1,1.5].includes(num(options.tolerance))) fail('未知细节');
   const corrections=copyStructureCorrections(s.corrections);
+  const adjustments=s.adjustments===undefined?{}:validatePartAdjustments(s.adjustments,[...ids]);
+  const refitMetrics:NonNullable<StructuredCandidate['refitMetrics']>={};
+  if(s.refitMetrics!==undefined)for(const [key,v] of Object.entries(record(s.refitMetrics))){
+    if(!ids.has(key))fail('质量部件不存在');const m=record(v,['maxDeviation','coreMissing','coreExtra','coreBlackPixels','coreColorPixels']);
+    if(num(m.maxDeviation)<0)fail('偏差不能为负');
+    refitMetrics[key]={maxDeviation:num(m.maxDeviation),coreMissing:count(m.coreMissing),coreExtra:count(m.coreExtra),coreBlackPixels:count(m.coreBlackPixels),coreColorPixels:count(m.coreColorPixels)};
+    if(refitMetrics[key].coreMissing>refitMetrics[key].coreBlackPixels||refitMetrics[key].coreExtra>refitMetrics[key].coreColorPixels)fail('部件质量计数超出分母');
+  }
+  let replay:StructuredCandidate['replay'];
+  if(s.replay!==undefined){const r=record(s.replay,['fingerprint','masks']);if(!/^[a-f0-9]{64}$/.test(str(r.fingerprint)))fail('原几何指纹无效');
+    const masks=arr(r.masks).map(v=>{const m=record(v);record(m,['label','score','bbox','runs',...('source' in m?['source']:[])]);
+      const bbox=arr(m.bbox).map(num),runs=arr(m.runs).map(count);if(bbox.length!==4||bbox[0]<0||bbox[1]<0||bbox[0]>=bbox[2]||bbox[1]>=bbox[3]||!runs.length||runs.some((n,i)=>i>0&&n===0)||runs.reduce((n,v)=>n+v,0)<=0||runs.reduce((n,v)=>n+v,0)>16777216||num(m.score)<0||num(m.score)>1)fail('重建掩码无效');
+      return {label:str(m.label),score:num(m.score),bbox,runs,...('source' in m?{source:str(m.source)}:{})};});
+    if(masks.length>256)fail('重建掩码过量');replay={fingerprint:str(r.fingerprint),masks};
+  }
   const plan = arr(s.plan).map(v => { const l = record(v, ['lower','upper','basis']); if (!ids.has(id(l.lower)) || !ids.has(id(l.upper))) fail('层序引用不存在'); return { lower: id(l.lower), upper: id(l.upper), basis: str(l.basis) }; });
   if (num(metrics.totalMs) < 0) fail('用时无效');
-  return { schemaVersion: 1, ...detection, parts, paper: color(s.paper), plan, metrics: { anchors: count(metrics.anchors), shoelaces: count(metrics.shoelaces), coreMissing: count(metrics.coreMissing), coreExtra: count(metrics.coreExtra), totalMs: num(metrics.totalMs),...Object.fromEntries(['coreBlackPixels','coreColorPixels'].filter(k=>k in metrics).map(k=>[k,count(metrics[k])])) }, options: { tolerance: num(options.tolerance) }, corrections, offsets };
+  if(s.manualEdits!==undefined){
+    const size=arr(s.manualCanvas).map(num);if(size.length!==2||size.some(n=>!Number.isInteger(n)||n<=0||n>16777216)||(width!==undefined&&size[0]!==width)||(height!==undefined&&size[1]!==height))fail('手动编辑画布尺寸无效');
+    const manualEdits=validateManualEdits(s.manualEdits,parts,size[0],size[1]);
+    for(const part of parts)for(const path of part.paths)if(manualEdits[path.id]&&JSON.stringify(manualEdits[path.id])!==JSON.stringify({closed:path.closed,anchors:path.anchors,segments:path.segments,subpaths:path.subpaths}))fail('手动编辑与当前路径不一致');
+    Object.assign(detection,{manualEdits,manualCanvas:size});
+  }else if(s.manualCanvas!==undefined)fail('手动编辑画布缺少路径字典');
+  Object.assign(detection,...(s.adjustments!==undefined?[{adjustments}]:[]),...(s.refitMetrics!==undefined?[{refitMetrics}]:[]),...(replay?[{replay}]:[]));
+  return { schemaVersion: 1, ...detection, parts, paper: color(s.paper), plan, metrics: { anchors: count(metrics.anchors), shoelaces: count(metrics.shoelaces), coreMissing: count(metrics.coreMissing), coreExtra: count(metrics.coreExtra), totalMs: num(metrics.totalMs),...Object.fromEntries(['coreBlackPixels','coreColorPixels'].filter(k=>k in metrics).map(k=>[k,count(metrics[k])])) }, options: { tolerance: num(options.tolerance),...(options.computeDevice?{computeDevice:options.computeDevice as ComputeDevice}:{}) }, corrections, offsets };
 }
 export function structuredSvg(s: StructuredCandidate, width: number, height: number): string {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><path id="paper" fill="${s.paper}" d="M0,0L${width},0L${width},${height}L0,${height}Z"/>${s.parts.slice().sort((a,b)=>a.z-b.z).map(p => `<g id="${p.id}" data-part="${escape(p.name)}" data-z="${p.z}"${s.offsets[p.id] ? ` transform="translate(${s.offsets[p.id].join(' ')})"` : ''}>${p.paints.map(paint => `<path d="${paint.d}" fill="${paint.fill}" fill-rule="evenodd" stroke="${paint.stroke}" stroke-width="${paint.width}" stroke-linecap="round" stroke-linejoin="round"/>`).join('')}</g>`).join('')}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${s.paper==='none'?'':`<path id="背景纸张" data-element="背景纸张" fill="${s.paper}" d="M0,0L${width},0L${width},${height}L0,${height}Z"/>`}${s.parts.slice().sort((a,b)=>a.z-b.z).map(p => `<g id="${escape(partGroupId(p.name,p.id))}" data-part-id="${p.id}" data-part="${escape(p.name)}" data-z="${p.z}">${paintGroups(p.paints,p.id,s.offsets[p.id])}</g>`).join('')}</svg>`;
 }
 /** 校对采用 I1b 原协议；白名单快照避免未知字段、访问器或过量输入进入草稿。 */
 export function copyStructureCorrections(value: unknown, width=1e9, height=1e9): StructureCorrection[] {
@@ -153,6 +200,9 @@ export function anchorLabelsVisible(g:Pick<CompactPath,'anchors'|'closed'>,scale
 export type MoveHistory = { past: StructuredCandidate[]; future: StructuredCandidate[] };
 function commitEdit(s:StructuredCandidate,next:StructuredCandidate,h:MoveHistory):StructuredCandidate {
   h.past.push(s);if(h.past.length>80)h.past.shift();h.future=[];return next;
+}
+export function commitPartRefit(s:StructuredCandidate,next:StructuredCandidate,h:MoveHistory):StructuredCandidate {
+  return commitEdit(s,validateStructured(next),h);
 }
 export function commitPartMove(s: StructuredCandidate, id: string, offset: [number,number], history: MoveHistory): StructuredCandidate {
   if (!s.parts.some(p => p.id === id) || !offset.every(Number.isFinite)) throw Error('结构化移动部件或坐标无效');
@@ -207,6 +257,6 @@ export function structuredMarkdown(s: StructuredCandidate): string {
   const pathText=(path:CompactPath,p:CompactPart)=>`### ${pathSummary(path,p,s)}\n\n${path.role==='lace'?laceInstructions(path,p)+'\n\n':''}${pathInstructions(path).join('\n\n')}`;
   return `# 结构化重绘绘制说明\n\n状态：待复核${s.corrections.length?` · 含人工校对 ${s.corrections.length} 条`:''}\n\n${s.parts.slice().sort((a,b)=>b.z-a.z).map(p=>{
     const paths=sortedPaths(p),visible=paths.filter(path=>!hiddenPath(path)),hidden=paths.filter(hiddenPath);
-    return `## ${p.name}\n\n${partSummary(s,p)}\n\n${s.offsets[p.id] ? `手动偏移：${s.offsets[p.id].join(', ')} px\n\n` : ''}${p.notes.join('\n')}\n\n${visible.map(path=>pathText(path,p)).join('\n\n')}${hidden.length?`\n\n<details>\n<summary>遮挡补全（不可见，移动部件时才会露出）</summary>\n\n${hidden.map(path=>pathText(path,p)).join('\n\n')}\n\n</details>`:''}`;
+    return `## ${p.name}\n\n${partSummary(s,p)}\n\n${s.offsets[p.id] ? `手动偏移：${s.offsets[p.id].join(', ')} px\n\n` : ''}${s.adjustments?.[p.id]?`已调节：容差 ${s.adjustments[p.id].tolerance}px，平滑度 ${s.adjustments[p.id].smoothing}\n\n`:""}${p.paths.some(path=>s.manualEdits?.[path.id])?"已手动编辑\n\n":""}${p.notes.join('\n')}\n\n${visible.map(path=>pathText(path,p)).join('\n\n')}${hidden.length?`\n\n<details>\n<summary>遮挡补全（不可见，移动部件时才会露出）</summary>\n\n${hidden.map(path=>pathText(path,p)).join('\n\n')}\n\n</details>`:''}`;
   }).join('\n\n')}`;
 }

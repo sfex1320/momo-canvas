@@ -10,18 +10,20 @@ const mocks={
  '../stores/assetStore':'export const useAssets={getState:()=>({items:[]})};',
  '../stores/boardStore':'export const useBoard={getState:()=>({activeId:"board",nodes:[]})};',
  '../stores/agentStore':'export const useAgent={getState:()=>({conversationId:"conversation"})};',
- '../services/assetFiles':'export const fetchBytes=async()=>{throw Error("未授权文件读取")};export const assetToDataUrl=async()=>{throw Error("未授权图片读取")};',
+ '../stores/settingsStore':'export const useSettings={getState:()=>({settings:{comfy:{host:"http://127.0.0.1:8909"}}})};export const resolveModelCard=()=>{throw Error("禁止真实选模")};',
+ '../services/assetFiles':'export const localAssetPath=p=>p;export const fetchBytes=async()=>{throw Error("未授权文件读取")};export const assetToDataUrl=async()=>{throw Error("未授权图片读取")};',
  '../services/llm':'export const chatStream=async()=>{throw Error("禁止真实模型")};',
  '../modelMeta':'export const chatCaps=()=>({vision:true});',
  '../pricing':'export const estimateCost=()=>0;export const unitPriceFor=()=>({});',
  '../imageInfo':'export const imageDims=async()=>({w:1,h:1});',
- '../services/comfy':'export const queryComfyJob=async()=>{throw Error("禁止真实网络")};',
+ '../services/comfy':'export const pingComfy=async()=>{throw Error("禁止真实网络")};export const queryComfyJob=async()=>{throw Error("禁止真实网络")};',
  './runtime':'export const reworkAgentTask=async()=>{throw Error("禁止真实运行")};export const recoverAgentComfyTask=async()=>{throw Error("禁止真实恢复")};',
  './goalSupervisorHost':'export const continueAgentGoalSupervision=async()=>{throw Error("禁止真实总控")};',
 };
 const hostDir=resolve('src/core/agentRuntime'),portsByPath=new Map(Object.entries(mocks).map(([p,contents])=>[resolve(hostDir,p),contents]));
 const goalPlanPath=existsSync(resolve('src/core/agentRuntime/goalPlan.ts'))?resolve('src/core/agentRuntime/goalPlan.ts'):resolve('../supervisor/src/core/agentRuntime/goalPlan.ts');
-const built=await build({stdin:{contents:"export * from './src/core/agentRuntime/goalLifecycleHost.ts';export * from "+JSON.stringify(goalPlanPath),resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',write:false,logLevel:'silent',plugins:[{name:'生命周期生产边界隔离',setup(b){b.onResolve({filter:/^\./},a=>{const path=resolve(a.resolveDir,a.path).replace(/\.tsx?$/,'');return portsByPath.has(path)&&(!path.endsWith('modelMeta')||a.importer.replaceAll('\\','/').endsWith('/goalLifecycleHost.ts'))?{path,namespace:'host-boundary'}:undefined});b.onLoad({filter:/.*/,namespace:'host-boundary'},a=>({contents:portsByPath.get(a.path),loader:'js',resolveDir:hostDir}))}}]});
+const hostBoundary={name:'生命周期生产边界隔离',setup(b){b.onResolve({filter:/^\./},a=>{const path=resolve(a.resolveDir,a.path).replace(/\.tsx?$/,'');return portsByPath.has(path)&&(!path.endsWith('modelMeta')||a.importer.replaceAll('\\','/').endsWith('/goalLifecycleHost.ts'))?{path,namespace:'host-boundary'}:undefined});b.onLoad({filter:/.*/,namespace:'host-boundary'},a=>({contents:portsByPath.get(a.path),loader:'js',resolveDir:hostDir}))}};
+const built=await build({stdin:{contents:"export * from './src/core/agentRuntime/goalLifecycleHost.ts';export * from "+JSON.stringify(goalPlanPath),resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',write:false,logLevel:'silent',plugins:[hostBoundary]});
 const module={exports:{}};new Function('module','exports','require',built.outputFiles[0].text)(module,module.exports,require);const api=module.exports;
 const fixture=()=>{
  const bytes=new Uint8Array([0,0,0]),asset={id:'asset',kind:'image',name:'真实最终图片',path:'G:/fixture.png',boardId:'board',agentRun:{runId:'run',taskId:'image',attemptId:'attempt'}};
@@ -70,7 +72,7 @@ layoutRun.run.goalSupervisor.toolReceipts=[{tool:'canvas.arrange',status:'done',
 const source=fixture();source.ports.callChat=async()=>{source.ports.source=()=> 'changed';return{text:'{}'}};await assert.rejects(api.createAgentGoalLifecycleHost(source.ports).verifyAgentGoalDelivery('run',source.coverage,signal),/来源/);assert.equal(source.run.goalLifecycle.reviews[0].status,'unknown');
 // 两个真实Host状态机组合；仅模型、原Runtime提交与文件边界隔离，不替换总控决定循环。
 const localSupervisor=resolve('src/core/agentRuntime/goalSupervisor.ts'),supervisorFile=existsSync(localSupervisor)?localSupervisor:resolve('../supervisor/src/core/agentRuntime/goalSupervisor.ts');
-const supervisorBuilt=await build({entryPoints:[supervisorFile],bundle:true,platform:'node',format:'cjs',write:false,logLevel:'silent'}),supervisorModule={exports:{}};new Function('module','exports','require',supervisorBuilt.outputFiles[0].text)(supervisorModule,supervisorModule.exports,require);
+const supervisorBuilt=await build({entryPoints:[supervisorFile],bundle:true,platform:'node',format:'cjs',write:false,logLevel:'silent',plugins:[hostBoundary]}),supervisorModule={exports:{}};new Function('module','exports','require',supervisorBuilt.outputFiles[0].text)(supervisorModule,supervisorModule.exports,require);
 const combo=fixture(),assets=[combo.asset];combo.run.goalSupervisor.round=0;combo.run.goalSupervisor.maxRounds=4;combo.run.goalSupervisor.createdAt=1;combo.run.goalSupervisor.updatedAt=1;
 combo.ports.assets=()=>assets;combo.ports.source=(_run,task)=>task.outputFingerprint;
 combo.ports.callChat=async(card,msgs)=>{combo.calls.chat++;assert.ok(combo.run.goalLifecycle.reviews.some(r=>r.status==='intent'));const request=JSON.parse(msgs[0].text),failed=combo.calls.chat===1;return{text:JSON.stringify({status:failed?'FAIL':'PASS',findings:request.criteria.map(c=>({criterion:c.id,status:failed?'FAIL':'PASS',evidence:failed?'主体实际是蓝色':'主体已改为红色',...(failed?{suggestion:'仅将本任务产品改为红色'}:{}),artifactIds:request.artifacts.map(a=>a.id)}))})}};
@@ -78,4 +80,31 @@ combo.ports.rework=async(id,taskId,instruction)=>{combo.calls.rework++;assert.eq
 let executions=0,decisions=0;const comboHost=api.createAgentGoalLifecycleHost(combo.ports);
 await supervisorModule.exports.runAgentGoalSupervisor({get:()=>combo.run,change:fn=>combo.ports.change('run',fn),model:()=>({key:'p::vision',signature:'models',estimatedCost:0}),beforeDecision:(_r,s)=>comboHost.prepareAgentGoalLifecycle('run',s),verifyDelivery:(_r,c,s)=>comboHost.verifyAgentGoalDelivery('run',c,s),callModel:async()=>{decisions++;assert.equal(executions,1,'内容不合格先返工执行再作下一决策');return JSON.stringify({action:'complete',summary:'真实修复后交付',coverage:combo.coverage})},appendTasks:async()=>{throw Error('不新建整条链')},reworkTask:async()=>{throw Error('本例由真实质量Host触发原任务返工')},executeBatch:async()=>{executions++;const asset={...combo.asset,id:'asset-fixed',agentRun:{...combo.asset.agentRun,attemptId:'attempt-fixed'}};assets.push(asset);await combo.ports.change('run',r=>({...r,status:'paused',tasks:r.tasks.map(t=>t.id==='image'?{...t,status:'succeeded',outputFingerprint:'output-fixed',outputAssetIds:[asset.id],attempts:[...t.attempts,{id:'attempt-fixed',status:'done',signature:'input',outputFingerprint:'output-fixed',assetIds:[asset.id]}]}:t)}))}},signal);
 assert.equal(combo.calls.rework,1);assert.equal(executions,1);assert.equal(decisions,1);assert.equal(combo.calls.chat,2);assert.equal(combo.run.goalSupervisor.phase,'completed');assert.equal(combo.run.tasks[0].attempts.length,2);assert.equal(assets[0].id,'asset','旧产物保留');assert.equal(combo.run.goalLifecycle.reworkCount,1);
-console.log('PASS：真实生命周期Host接线、提交前持久预算、同产物审核幂等、未知不重发、来源变化拒绝、冻结清单/布局门、旧run/用户暂停/取消不续（隔离模型与文件边界）。');
+// 旧上下文完整UNVERIFIED允许一次新审核；历史逐字保留，新上下文仍幂等。
+const migrated=fixture(),oldReview=structuredClone(f.run.goalLifecycle.reviews[0]);
+const oldArtifacts=[{id:'asset',sha256:await crypto.subtle.digest('SHA-256',f.bytes).then(b=>Buffer.from(b).toString('hex')),sourceSignature:'output'}];
+oldReview.key=JSON.stringify({taskId:'image',attemptId:'attempt',snapshot:'source',criteriaFingerprint:JSON.stringify([{id:'image',instruction:'一张红色产品图',source:'一张红色产品图'}]),artifacts:oldArtifacts});
+oldReview.status='unknown';oldReview.report.verdict='UNVERIFIED';oldReview.report.repair='wait';oldReview.report.findings=oldReview.report.findings.map(q=>({...q,status:'UNVERIFIED',repair:'wait'}));
+migrated.run.goalLifecycle.reviews=[oldReview];const oldSnapshot=structuredClone(oldReview),migratedHost=api.createAgentGoalLifecycleHost(migrated.ports);
+assert.equal((await migratedHost.verifyAgentGoalDelivery('run',migrated.coverage,signal)).ok,true);assert.equal(migrated.calls.chat,1,'旧上下文UNVERIFIED不能阻止携带上游的新审核');
+assert.notEqual(migrated.run.goalLifecycle.reviews[1].key,oldReview.key);assert.deepEqual(migrated.run.goalLifecycle.reviews[0],oldSnapshot);
+assert.equal((await migratedHost.verifyAgentGoalDelivery('run',migrated.coverage,signal)).ok,true);assert.equal(migrated.calls.chat,1);
+const doneOld=fixture();doneOld.run.goalLifecycle.reviews=[{...structuredClone(oldSnapshot),status:'done'}];const doneSnapshot=structuredClone(doneOld.run.goalLifecycle.reviews[0]);assert.equal((await api.createAgentGoalLifecycleHost(doneOld.ports).verifyAgentGoalDelivery('run',doneOld.coverage,signal)).ok,true,'旧done/UNVERIFIED也不能阻塞新上下文PASS的交付');assert.equal(doneOld.calls.chat,1);assert.deepEqual(doneOld.run.goalLifecycle.reviews[0],doneSnapshot);
+const migrationBudget=fixture();migrationBudget.run.goalLifecycle.reviews=[structuredClone(oldSnapshot)];migrationBudget.run.limits.maxCalls=2;assert.equal((await api.createAgentGoalLifecycleHost(migrationBudget.ports).verifyAgentGoalDelivery('run',migrationBudget.coverage,signal)).ok,false);assert.equal(migrationBudget.calls.chat,0,'上下文升级不绕过旧审核已占用的调用预算');assert.deepEqual(migrationBudget.run.goalLifecycle.reviews[0],oldSnapshot);
+const pendingOld=fixture();pendingOld.run.goalLifecycle.reviews=[{...oldSnapshot,error:'运输结果未知'}];await api.createAgentGoalLifecycleHost(pendingOld.ports).prepareAgentGoalLifecycle('run',signal);assert.equal(pendingOld.calls.chat,0,'新key也不得绕过旧运输未知调用');
+assert.deepEqual(api.recoverAgentGoalLifecycleRecords([migrated.run])[0].goalLifecycle.reviews,migrated.run.goalLifecycle.reviews,'恢复不重写已存旧审核，不重算成新请求');
+const withUpstream=()=>{
+ const x=fixture(),t={id:'script',nodeId:'script-node',kind:'llmText',goal:'剧本',status:'succeeded',dependsOn:[],inputs:[],data:{},skills:[],agent:'production',outputAssetIds:[],outputFingerprint:'script-1',quality:[],attempts:[{id:'script-attempt',signature:'script-input',status:'done',outputFingerprint:'script-1',textOutput:'旧正文'}]};
+ x.run.tasks.push(t);x.run.tasks[0].dependsOn=['script'];let text='实际完整剧本',outputFingerprint='script-1';x.ports.readUpstreamText=()=>({text,outputFingerprint});
+ return{x,setText:v=>{text=v},setFingerprint:v=>{outputFingerprint=v}};
+};
+const up=withUpstream(),upCall=up.x.ports.callChat;up.x.ports.callChat=async(c,m,o)=>{assert.deepEqual(JSON.parse(m[0].text).upstream,[{taskId:'script',goal:'剧本',kind:'llmText',text:'实际完整剧本'}]);return upCall(c,m,o)};
+const upHost=api.createAgentGoalLifecycleHost(up.x.ports);await upHost.prepareAgentGoalLifecycle('run',signal);await upHost.prepareAgentGoalLifecycle('run',signal);assert.equal(up.x.calls.chat,1);
+up.setFingerprint('changed');up.x.ports.callChat=async(c,m,o)=>{const q=JSON.parse(m[0].text);assert.deepEqual(q.upstream,[]);assert.ok(q.upstreamOmitted[0].reason);return upCall(c,m,o)};await upHost.prepareAgentGoalLifecycle('run',signal);assert.equal(up.x.calls.chat,2,'上游指纹进入key，变化不能命中旧结论');
+const race=withUpstream(),raceCall=race.x.ports.callChat;race.x.ports.callChat=async(...args)=>{const r=await raceCall(...args);race.setText('审核期间改稿');return r};await assert.rejects(api.createAgentGoalLifecycleHost(race.x.ports).prepareAgentGoalLifecycle('run',signal),/来源|上游/);assert.equal(race.x.run.goalLifecycle.reviews[0].status,'unknown');
+for(const phase of ['intent','done']){
+ const queued=withUpstream(),originalChange=queued.x.ports.change;queued.x.ports.change=async(id,update)=>{const next=update(structuredClone(queued.x.run));if(next.goalLifecycle.reviews.at(-1)?.status===phase)queued.setText('保存排队期间改稿');return originalChange(id,update)};
+ await assert.rejects(api.createAgentGoalLifecycleHost(queued.x.ports).prepareAgentGoalLifecycle('run',signal),/来源|上游/);assert.equal(queued.x.calls.chat,phase==='intent'?0:1);assert.equal(queued.x.run.goalLifecycle.reviews.length,phase==='intent'?0:1);if(phase==='done')assert.equal(queued.x.run.goalLifecycle.reviews[0].status,'unknown');
+}
+const missingNode=withUpstream(),missingCall=missingNode.x.ports.callChat;delete missingNode.x.ports.readUpstreamText;missingNode.x.ports.callChat=async(c,m,o)=>{const q=JSON.parse(m[0].text);assert.deepEqual(q.upstream,[]);assert.ok(q.upstreamOmitted[0].reason);return missingCall(c,m,o)};await api.createAgentGoalLifecycleHost(missingNode.x.ports).prepareAgentGoalLifecycle('run',signal);
+console.log('PASS：真实生命周期Host接线、提交前持久预算、同产物审核幂等、未知不重发、来源变化拒绝、冻结清单/布局门、旧run/用户暂停/取消不续；新增旧key迁移、上游正文/key/变化守卫（隔离模型与文件边界）。');

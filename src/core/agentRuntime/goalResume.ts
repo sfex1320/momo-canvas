@@ -1,3 +1,4 @@
+import { agentGoalLifecycleReviewPending } from './goalLifecycleRecords';
 import {agentGoalContinuationBounds,agentGoalContinuationFailures} from './goalContinuationWindow';
 import { agentContentReviewHasPendingResult } from './knownInvalidContentReview';
 import { isAgentTaskDisposed } from './taskDisposition';
@@ -12,7 +13,7 @@ export const AGENT_GOAL_INTERRUPTED_UNKNOWN_STOP_REASON = '应用中断，原总
 export function agentGoalHasPendingReceipt(run: AgentRuntimeRun): boolean {
   const g = run.goalSupervisor;
   return !!(g?.receipts.some(r => agentGoalReceiptHasPendingResult(run, r)) || g?.toolReceipts?.some(r => agentGoalToolReceiptHasPendingResult(run, r))
-    || run.goalLifecycle?.reviews.some(r => ['intent', 'unknown'].includes(r.status)) || run.goalLifecycle?.recoveryReceipts.some(r => agentGoalRecoveryReceiptBlocksKnownResume(run, r))
+    || run.goalLifecycle?.reviews.some(agentGoalLifecycleReviewPending) || run.goalLifecycle?.recoveryReceipts.some(r => agentGoalRecoveryReceiptBlocksKnownResume(run, r))
     || run.planningReceipts?.some(r => ['intent', 'received', 'unknown'].includes(r.status))
     || run.tasks.some(t => !isAgentTaskDisposed(run,t.id) && t.attempts.some(a => ['intent', 'submitted', 'unknown'].includes(a.status) || a.contentReviews?.some(r => agentContentReviewHasPendingResult(run, t.id, a.id, r)) || a.imageRequests?.some(r => !['done', 'failed'].includes(r.status)))));
 }
@@ -27,7 +28,9 @@ export function agentKnownGoalResumeBlockReason(run: AgentRuntimeRun, scope: { b
   const knownReadOutputRejected = g?.pauseReason === 'unknown' && g.stopReason === AGENT_GOAL_READ_OUTPUT_STOP
     && !!lastTool && isAgentGoalToolReceiptProvenNotDispatched(run, lastTool)
     && !!g.toolPreflightReconciliations?.some(p => p.toolReceiptId === lastTool.id && p.stopEventId === lastStop?.id) && !agentGoalHasPendingReceipt(run);
-  if (!g?.enabled || run.mode !== 'autonomous' || g.phase !== 'stopped' || !(['user', 'error', 'budget'].includes(g.pauseReason ?? '') || knownDecisionInterrupted || knownReadOutputRejected) || run.status === 'canceled') return '该原目标不是可显式继续的已知停止状态';
+  const knownValidationRejected=g?.pauseReason==='unknown'&&!!lastTool&&isAgentGoalToolReceiptProvenNotDispatched(run,lastTool)
+    &&!!g.toolPreflightReconciliations?.some(p=>p.source==='capability-validate-preflight'&&p.toolReceiptId===lastTool.id&&p.stopEventId===lastStop?.id&&p.stopReason===g.stopReason)&&!agentGoalHasPendingReceipt(run);
+  if (!g?.enabled || run.mode !== 'autonomous' || g.phase !== 'stopped' || !(['user', 'error', 'budget'].includes(g.pauseReason ?? '') || knownDecisionInterrupted || knownReadOutputRejected || knownValidationRejected) || run.status === 'canceled') return '该原目标不是可显式继续的已知停止状态';
   if (scope.boardId !== run.boardId || !run.conversationId || scope.conversationId !== run.conversationId) return '请在原目标的画布和对话中继续';
   if (!run.applied || run.applying || run.activeSince || ['planning', 'running'].includes(run.status) || run.tasks.some(t => t.status === 'running')) return '原目标未落图或仍有执行在途，不能复制继续工作';
   if (run.questions.some(q => !q.answer) || g.question && !g.question.answer) return '原目标仍有未回答的问题，请先回答';

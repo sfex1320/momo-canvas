@@ -24,16 +24,19 @@ function kmeans(hist: Map<string,{n:number;rgb:number[];lab:number[]}>,k: number
 }
 export function purify(rgba: NumericArray,w: number,h: number,options: {flatDelta?:number}={}): Purified{
   const hist=new Map<string,{n:number;rgb:number[];lab:number[]}>(),labs=new Float32Array(w*h*3),rgb=new Uint8Array(w*h*3),stable=new Uint8Array(w*h);
+  let transparent=false;
   for(let i=0;i<w*h;i++){
-    const alpha=rgba[i*4+3]/255,c=[0,1,2].map(j=>Math.round(rgba[i*4+j]*alpha+255*(1-alpha)));rgb.set(c,i*3);labs.set(rgbToLab(c),i*3);
+    if(rgba[i*4+3]<255)transparent=true;
+    const c=[0,1,2].map(j=>rgba[i*4+j]);rgb.set(c,i*3);labs.set(rgbToLab(c),i*3);
   }
   let stableCount=0;
   for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
-    const i=y*w+x,c=labs.subarray(i*3,i*3+3);let max=0;for(const d of [-1,1,-w,w])max=Math.max(max,sq(c,labs.subarray((i+d)*3,(i+d)*3+3)));
+    const i=y*w+x;if(rgba[i*4+3]<128)continue;const c=labs.subarray(i*3,i*3+3);let max=0;for(const d of [-1,1,-w,w])max=Math.max(max,sq(c,labs.subarray((i+d)*3,(i+d)*3+3)));
     if(max>(options.flatDelta??3)**2)continue;stable[i]=1;stableCount++;
     const color=Array.from(rgb.subarray(i*3,i*3+3)),key=color.map(v=>v>>2).join(',');if(!hist.has(key))hist.set(key,{n:0,rgb:color,lab:rgbToLab(color)});hist.get(key)!.n++;
   }
-  if(hist.size<3){for(let i=0;i<w*h;i++){const c=Array.from(rgb.subarray(i*3,i*3+3)),key=c.join(',');if(!hist.has(key))hist.set(key,{n:0,rgb:c,lab:rgbToLab(c)});hist.get(key)!.n++;}}
+  if(hist.size<3){for(let i=0;i<w*h;i++){if(rgba[i*4+3]<128)continue;const c=Array.from(rgb.subarray(i*3,i*3+3)),key=c.join(',');if(!hist.has(key))hist.set(key,{n:0,rgb:c,lab:rgbToLab(c)});hist.get(key)!.n++;}}
+  if(!hist.size)throw Error('原图没有 Alpha≥128 的可见前景，无法拟合矢量部件');
   const candidates=[];for(let k=Math.min(3,hist.size);k<=Math.min(6,hist.size);k++)candidates.push({k,...kmeans(hist,k)});
   if(!candidates.length)throw Error('主色样本不足');
   let chosen=candidates[0];for(let i=1;i<candidates.length;i++){
@@ -43,6 +46,7 @@ export function purify(rgba: NumericArray,w: number,h: number,options: {flatDelt
   const colors=chosen.colors.sort((a,b)=>rgbToLab(b)[0]-rgbToLab(a)[0]),paletteLabs=colors.map(rgbToLab),labels=new Int16Array(w*h),coverages=colors.map(()=>new Float32Array(w*h)),counts=colors.map(()=>0);let mixedPixels=0;
   const nearest=new Int16Array(w*h);for(let i=0;i<w*h;i++){const ds=paletteLabs.map(p=>sq(p,labs.subarray(i*3,i*3+3)));nearest[i]=ds.indexOf(Math.min(...ds));}
   for(let i=0;i<w*h;i++){
+    if(rgba[i*4+3]<128){labels[i]=-1;coverages[nearest[i]][i]=rgba[i*4+3]/255;continue;}
     const c=Array.from(rgb.subarray(i*3,i*3+3)),lab=labs.subarray(i*3,i*3+3),ds=paletteLabs.map(p=>sq(p,lab));let id=ds.indexOf(Math.min(...ds));
     let pair: {a:number;b:number;t:number}|null=null,best=Infinity;
     if(Math.min(...ds)>3**2){
@@ -55,14 +59,15 @@ export function purify(rgba: NumericArray,w: number,h: number,options: {flatDelt
     }
     if(pair&&best<45**2){const {a,b,t}=pair;coverages[a][i]=1-t;coverages[b][i]=t;id=t>.5?b:a;mixedPixels++;}
     else coverages[id][i]=1;
+    for(const coverage of coverages)coverage[i]*=rgba[i*4+3]/255;
     labels[i]=id;counts[id]++;
   }
   const palette=colors.map((rgb,i)=>({id:`主色-${i+1}`,rgb,lab:paletteLabs[i],hex:'#'+rgb.map(v=>v.toString(16).padStart(2,'0')).join(''),pixels:counts[i],share:counts[i]/(w*h)}));
-  return {labels,coverages,palette,diagnostics:{stablePixels:stableCount,mixedPixels,candidates:candidates.map(c=>({k:c.k,labMse:c.error})),selected:chosen.k,selection:'稳定内区Lab加权KMeans；误差<4或增色收益<25%停止；主色间ΔE>=14；不使用边缘灰增色',alphaPolicy:'RGBA先在白底合成，当前三图按可见白底比较'}};
+  return {transparent,labels,coverages,palette,diagnostics:{stablePixels:stableCount,mixedPixels,candidates:candidates.map(c=>({k:c.k,labMse:c.error})),selected:chosen.k,selection:'稳定内区Lab加权KMeans；误差<4或增色收益<25%停止；主色间ΔE>=14；不使用边缘灰增色',alphaPolicy:'原始RGB；Alpha>=128归属前景，覆盖率参与边缘拟合；低于阈值不生成独立路径'}};
 }
 export function components(labels: NumericArray,w: number,h: number,ignoreColor?: number): Components{
   const ids=new Int32Array(w*h).fill(-1),regions=[],queue=new Int32Array(w*h);
-  for(let i=0;i<labels.length;i++)if(ids[i]<0&&labels[i]!==ignoreColor){
+  for(let i=0;i<labels.length;i++)if(ids[i]<0&&labels[i]>=0&&labels[i]!==ignoreColor){
     const id: number=regions.length,color=labels[i],pixels=[];let head=0,tail=0;queue[tail++]=i;ids[i]=id;let x0=w,y0=h,x1=0,y1=0;
     while(head<tail){const p=queue[head++],x=p%w,y=Math.floor(p/w);pixels.push(p);x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);
       for(const q of [x>0?p-1:-1,x<w-1?p+1:-1,y>0?p-w:-1,y<h-1?p+w:-1])if(q>=0&&ids[q]<0&&labels[q]===color){ids[q]=id;queue[tail++]=q;}}
@@ -71,7 +76,7 @@ export function components(labels: NumericArray,w: number,h: number,ignoreColor?
 }
 export function removeNoise(labels: Int16Array,w: number,h: number,minArea=3){
   const cc=components(labels,w,h);let regions=0,pixels=0;
-  for(const r of cc.regions)if(r.area<minArea){const counts=new Map<number,number>();for(const p of r.pixels){const x=p%w,y=Math.floor(p/w);for(const q of [x>0?p-1:-1,x<w-1?p+1:-1,y>0?p-w:-1,y<h-1?p+w:-1])if(q>=0&&labels[q]!==r.color)counts.set(labels[q],(counts.get(labels[q])!||0)+1);}if(!counts.size)continue;const color=[...counts].sort((a,b)=>b[1]-a[1])[0][0];for(const p of r.pixels)labels[p]=color;regions++;pixels+=r.area;}
+  for(const r of cc.regions)if(r.area<minArea){const counts=new Map<number,number>();for(const p of r.pixels){const x=p%w,y=Math.floor(p/w);for(const q of [x>0?p-1:-1,x<w-1?p+1:-1,y>0?p-w:-1,y<h-1?p+w:-1])if(q>=0&&labels[q]>=0&&labels[q]!==r.color)counts.set(labels[q],(counts.get(labels[q])!||0)+1);}if(!counts.size)continue;const color=[...counts].sort((a,b)=>b[1]-a[1])[0][0];for(const p of r.pixels)labels[p]=color;regions++;pixels+=r.area;}
   return {regions,pixels,minArea};
 }
 export function extractContours(region: Region,ids: Int32Array,labels: NumericArray,coverages: (Float32Array|null)[],w: number,h: number): Point[][]{

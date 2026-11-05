@@ -7,6 +7,8 @@ import {fitPath} from './geometry';
 import {separateLaces,compoundPath} from './laces';
 import {laceCorrectionNote} from './corrections';
 import type {ResolvedCorrection} from './corrections';
+import {fitInteriorPaint,fitAlphaPaint} from './interiorPaint';
+import {simplificationParameters} from './simplification';
 
 const median=(a: number[])=>[...a].sort((a,b)=>a-b)[Math.floor(a.length/2)]||1;
 export function bboxOf(mask: NumericArray,w: number,h: number) {
@@ -56,6 +58,66 @@ export function buildDrawingSources(purified: Purified,state: PartState,layers: 
   const {labels,coverages,palette}=purified,ink=Uint8Array.from(labels,c=>c===state.black?1:0),sources: DrawingSource[]=[];
   for(const part of layers.ordered) {
     const mask=masks.get(part.index)!,hasFaces=state.faces.some(f=>f.owner===part.index),bbox=bboxOf(mask,w,h),lace=part.part==='鞋带';
+    // 不能铺全黑剪影：它既把眼睛连入外轮廓，也会在色面收缩后伪造黑边。
+    // 所有普通部件使用实际主色区域；鞋带保留已有逐根分离与隐藏补全。
+    if(!lace){
+      const geometries:DrawingGeometry[]=[],interior=distanceTransform(mask,w,h);
+      // 有层间隐藏补全时保留白色材料底形，遮住下层推断；墨迹仍独立在最上层。
+      // 不能用黑底形承担遮挡，否则又会把所有黑色元素连在一起。
+      const materialBase=!!part.semantic&&state.parts.length>1;
+      if(materialBase){
+        const coverage=Float32Array.from(mask,v=>v?1:0);
+        for(const points of outlines(mask,coverage,w,h))geometries.push({role:'base-face',color:palette[state.white].hex,points,closed:true,materialSide:materialSide(points,mask,w,h)});
+      }
+      if(purified.transparent){
+        const counts=palette.map(()=>0);for(let i=0;i<mask.length;i++)if(mask[i]&&labels[i]>=0)counts[labels[i]]++;
+        let boundary=0,whiteBoundary=0;
+        for(let i=0;i<mask.length;i++)if(mask[i]&&interior[i]<=1){boundary++;if(labels[i]===state.white)whiteBoundary++;}
+        // 白色包边的透明贴纸保留独立白色材料底形；覆盖率来自源Alpha，而非补黑。
+        const whiteSticker=!!boundary&&whiteBoundary/boundary>.98;
+        if(whiteSticker&&!materialBase){
+          const coverage=new Float32Array(w*h);
+          for(const c of coverages)for(let i=0;i<coverage.length;i++)coverage[i]+=c[i];
+          for(const points of outlines(mask,coverage,w,h))geometries.push({role:'base-face',color:palette[state.white].hex,points,closed:true,materialSide:materialSide(points,mask,w,h),description:'透明内区底色承托',preserveAlpha:true});
+        }
+        const color=counts.reduce((best,n,i)=>i!==state.black&&n>counts[best]?i:best,state.white);
+        if(counts.filter(n=>n>0).length>1&&color!==state.black&&(!(materialBase||whiteSticker)||color!==state.white)){
+          const inner=Uint8Array.from(mask,(v,i)=>v&&interior[i]>=1.5&&(color===state.white||labels[i]!==state.white)?1:0),coverage=Float32Array.from(inner);
+          for(const points of outlines(inner,coverage,w,h)){
+            const clearance=points.reduce((n,[x,y])=>Math.min(n,interior[Math.min(h-1,Math.max(0,Math.floor(y)))*w+Math.min(w-1,Math.max(0,Math.floor(x)))]),Infinity);
+            geometries.push({role:'base-face',color:palette[color].hex,points,closed:true,materialSide:materialSide(points,inner,w,h),underlayMax:Math.min(3,Math.max(.26,clearance-1.5)),description:'透明内区底色承托'});
+          }
+        }
+      }
+      // 白底形在最底，彩色在中间，实际存在的墨迹在最上；没有自动描边。
+      const colors=[state.white,...palette.map((_,i)=>i).filter(i=>i!==state.white&&i!==state.black),state.black];
+      for(const color of [...new Set(colors)]){
+        const material=Uint8Array.from(mask,(v,i)=>v&&labels[i]===color?1:0),coverage=new Float32Array(w*h);
+        // 像素归属线不是可见墨迹边缘；同色黑线跨部件时仅在原黑像素内搭接2px。
+        // 否则两条独立抗锯齿边会在黑线内部透底，造成核心漏黑。
+        if(color===state.black&&state.parts.length>1)for(let step=0;step<2;step++){
+          const added:number[]=[];
+          for(let i=0;i<material.length;i++)if(!material[i]&&labels[i]===state.black&&state.owners[i]>=0){const x=i%w,y=Math.floor(i/w);if(x>0&&material[i-1]||x<w-1&&material[i+1]||y>0&&material[i-w]||y<h-1&&material[i+w])added.push(i);}
+          for(const i of added)material[i]=1;
+        }
+        for(let i=0;i<material.length;i++)coverage[i]=material[i]?Math.max(.500001,coverages[color][i]):mask[i]||state.owners[i]<0?Math.min(.499999,coverages[color][i]):0;
+        for(const points of outlines(material,coverage,w,h)){
+          // 透明外缘的填色也可能盖出白底形；同样使用原尺寸安全边界，不能只保护最底层。
+          const preserveAlpha=!!purified.transparent&&points.some(([px,py])=>{const x=Math.floor(px),y=Math.floor(py);for(let yy=Math.max(0,y-1);yy<=Math.min(h-1,y+1);yy++)for(let xx=Math.max(0,x-1);xx<=Math.min(w-1,x+1);xx++)if(labels[yy*w+xx]<0)return true;return false;});
+          geometries.push({role:color===state.black?'silhouette':'face',color:palette[color].hex,points,closed:true,materialSide:materialSide(points,material,w,h),...(preserveAlpha?{preserveAlpha:true,...(color!==state.black&&geometries.some(g=>g.preserveAlpha&&g.role==='base-face')?{alphaInset:.2}:{})}:{}),description:color===state.black?'原像素墨迹':points.every(([x,y])=>interior[Math.min(h-1,Math.max(0,Math.floor(y)))*w+Math.min(w-1,Math.max(0,Math.floor(x)))]>1.5)?'内部填色交界':'原像素填色'});
+        }
+      }
+      if(geometries.some(g=>g.role==='base-face'&&g.preserveAlpha)){
+        // 白底形已承担内部白色；重复白色外缘只补Alpha，彩色承托随后覆盖其内部。
+        // 因此无需再把黄色孔洞和白色小岛重复铺进白色层，独立透明孔洞仍由外缘保留。
+        const redundant=geometries.filter(g=>g.role==='face'&&g.color===palette[state.white].hex&&!g.preserveAlpha);
+        const hidden=geometries.filter(g=>g.role==='base-face'&&!g.preserveAlpha);
+        const ordered=geometries.filter(g=>!redundant.includes(g)&&!hidden.includes(g));let index=-1;ordered.forEach((g,i)=>{if(g.preserveAlpha)index=i;});
+        ordered.splice(index+1,0,...hidden);geometries.splice(0,geometries.length,...ordered);
+      }
+      sources.push({...part,bbox,geometries,laceEntries:[],laceColor:palette[state.black].hex,crossings:[],strokeCalibrations:[],hasFaces});
+      continue;
+    }
     const detail=hasFaces||lace?strokeSources(ink,mask,w,h,{lace}):{strokes:[],crossings:[],inkMask:new Uint8Array(w*h)};
     const silhouetteCoverage=new Float32Array(w*h);
     for(let i=0;i<mask.length;i++)silhouetteCoverage[i]=mask[i]?(labels[i]===state.black?Math.max(.500001,coverages[state.black][i]):1):state.owners[i]<0?Math.min(.499999,coverages[state.black][i]):0;
@@ -112,23 +174,30 @@ export function inferMissingLaces(state: PartState,labels: Int16Array,w: number,
     lace.parentShoe=shoes.map(shoe=>{const b=bboxOf(Uint8Array.from(state.owners,c=>c===shoe.index?1:0),w,h);return {shoe,d:dist(center,[(b[0]+b[2])/2,(b[1]+b[3])/2])};}).sort((a,b)=>a.d-b.d)[0]?.shoe.id;
   }
 }
-export function fitDrawing(sources: DrawingSource[],tolerance: number): DrawingPart[] {
-  return sources.map(part=>({...part,paths:[...part.geometries.map((source,i)=>{
+export function fitDrawing(sources: DrawingSource[],tolerance: number,smoothing?: number,distanceFor?: (points:Point[],side?:number)=>((p:Point)=>number),onContour?:()=>void): DrawingPart[] {
+  return sources.map(part=>{const {hasAlphaBase:_,...partData}=part;return {...partData,paths:[...part.geometries.map((source,i)=>{
     const {points,...rest}=source;
-    const biases=part.part==='手'&&source.role==='silhouette'?[Math.min(.25,tolerance*.5),Math.max(0,(tolerance-.3)/2)]:[.08];
-    const candidates=[...new Set(biases)].map(bias=>fitPath(points,source.closed,{tolerance,bias,sidePolicy:source.role==='face'?'face':'silhouette',materialSide:source.materialSide}));
+    if(source.preserveAlpha){onContour?.();return {...rest,id:`${part.id}-${source.role}-${i+1}`,...(source.alphaInset?fitAlphaPaint(points,source.materialSide,source.alphaInset,{tolerance,smoothing:smoothing??50}):fitInteriorPaint(points,source.materialSide,{tolerance,smoothing:smoothing??50,maxTolerance:undefined}))};}
+    if(source.description==='透明内区底色承托'){onContour?.();return {...rest,id:`${part.id}-${source.role}-${i+1}`,...fitInteriorPaint(points,source.materialSide,source.preserveAlpha?undefined:{tolerance,smoothing:smoothing??50,maxTolerance:source.underlayMax})};}
+    // 内部色面向交界搭接0.2px，减少两条抗锯齿边透底；外部 Alpha 边界仍沿用原偏置。
+    const sticker=part.hasAlphaBase??part.geometries.some(g=>g.role==='base-face'&&g.preserveAlpha);
+    const biases=source.description==='内部填色交界'?[-.2]:source.description==='原像素墨迹'?[sticker?.03:.08]:part.part==='手'&&source.role==='silhouette'?[Math.min(.25,tolerance*.5),Math.max(0,(tolerance-.3)/2)]:[.08];
+    // 标准档1映射为0.4px，调节全程沿用同一层级；不因默认参数跳回另一套高点数解。
+    const profile=simplificationParameters(tolerance,points,smoothing);
+    const fitTolerance=sticker&&source.role==='face'?(tolerance<=1?.22+1.78*(tolerance-.3)/.7:2+profile.s*1.5):profile.tolerance;
+    const candidates=[...new Set(biases)].map(bias=>fitPath(points,source.closed,{...profile,tolerance:fitTolerance,smoothingSigma:Math.sqrt(profile.s)*profile.smoothingSigma,additiveSmoothing:true,bias,sidePolicy:source.role==='face'||source.role==='base-face'?'face':'silhouette',materialSide:source.materialSide,smoothing,signedDistance:distanceFor?.(points,source.materialSide),strategy:'adaptive',symmetricLimit:sticker?3:.5+profile.s}));
     candidates.sort((a,b)=>a.anchors.length-b.anchors.length||a.deviation.mean-b.deviation.mean);
-    return {...rest,id:`${part.id}-${source.role}-${i+1}`,...candidates[0]};
+    onContour?.();return {...rest,id:`${part.id}-${source.role}-${i+1}`,...candidates[0]};
   }),...(part.laceEntries||[]).map(e=>{
     const id=`${part.id}-lace-${e.index}`,indices=part.laceEntries.map(e=>e.stroke.sourceStrokeIndex),relations=part.crossings.filter(c=>c.strokeIds.includes(e.stroke.sourceStrokeIndex)),over=new Set<string>(),under=new Set<string>();
     for(const c of relations)for(const i of c.strokeIds.filter(i=>i!==e.stroke.sourceStrokeIndex)) {
       const other=`${part.id}-lace-${indices.indexOf(i)+1}`;
       if(c.upperStroke===e.stroke.sourceStrokeIndex)over.add(other);else if(c.upperStroke===i)under.add(other);
     }
-    const fitted=e.contours.map(c=>fitPath(c.points,true,{tolerance,bias:.08,sidePolicy:'silhouette',materialSide:c.materialSide}));
+    const fitted=e.contours.map(c=>{const fit=fitPath(c.points,true,{tolerance,bias:.08,sidePolicy:'silhouette',materialSide:c.materialSide,smoothing,signedDistance:distanceFor?.(c.points,c.materialSide)});onContour?.();return fit;});
     if(!fitted.length)throw Error(`${id} 无填充轮廓`);
     return compoundPath(fitted,{id,role:'lace',laceIndex:e.index,color:part.laceColor,paintMode:'filled',description:'逐根独立可变宽填充笔触',sourceStrokeIndices:[e.stroke.sourceStrokeIndex],width:e.stroke.width,startWidth:e.stroke.startWidth,endWidth:e.stroke.endWidth,calibration:e.stroke.calibration,centerline:e.centerline,start:e.centerline[0],end:e.centerline[e.centerline.length-1]!,hiddenExtensions:e.hiddenExtensions,over:[...over],under:[...under]});
-  })],geometries:undefined,laceEntries:undefined}));
+  })],geometries:undefined,laceEntries:undefined};});
 }
 
 function materialSide(points: Point[],mask: Uint8Array,w: number,h: number) {

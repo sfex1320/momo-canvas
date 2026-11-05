@@ -12,6 +12,11 @@ import { applyCropToNewNode, applyEnhance, applyGridSplitFractional, applyInpain
 import { AI_PRESETS, AI_PRESET_GROUPS, type AiPreset } from "../../core/aiPresets";
 import { collectUpstreamParts } from "../../core/runner";
 import { imageDims } from "../../core/imageInfo";
+import { ModelPicker } from "../../ui/ModelPicker";
+import { NumberInput } from "../../ui/NumberInput";
+import { resolveModelCard, useSettings } from "../../core/stores/settingsStore";
+import { imageFamily, nearestAspect } from "../../core/modelMeta";
+import { brushLimit, outpaintGeometry, gptOutpaintSize, editComposePlan } from "../../core/maskCanvas";
 import { PopLayer, PopSelect } from "../../ui/PopSelect";
 import { NumInput } from "../../ui/kit";
 import {SemanticCutoutCard} from './SemanticCutoutCard';
@@ -28,7 +33,15 @@ export function NodeEditMenu({ id }: { id: string }) {
     const n = s.nodes.find((x) => x.id === id);
     return n ? outPortType(n.type as NodeKind, n.data as Record<string, unknown>) : null;
   });
-  const hasImage = useBoard((s) => !!nodeMainImage(s.nodes.find((n) => n.id === id)));
+  const imageSrc = useBoard(s => nodeMainImage(s.nodes.find(n => n.id === id)));
+  const [decodedSource, setDecodedSource] = useState<string>();
+  useEffect(() => {
+    const image = new Image(); let alive = true;
+    image.onload = () => { if (alive && image.naturalWidth > 0 && image.naturalHeight > 0) setDecodedSource(imageSrc); };
+    image.onerror = () => { if (alive) setDecodedSource(undefined); };
+    if (imageSrc) image.src = imageSrc;
+    return () => { alive = false; image.onload = image.onerror = null; image.src = ""; };
+  }, [imageSrc]);
   const isComposite = useBoard((s) => s.nodes.find(n => n.id === id)?.type === "sceneComposite");
 
   // 合成输出由可编辑几何决定；通用原位重绘会破坏图层与结果的一致性。
@@ -38,7 +51,7 @@ export function NodeEditMenu({ id }: { id: string }) {
   if (me?.mode === "inpaint") return <InpaintBar id={id} />;
   if (me?.mode === "mark") return <MarkBar id={id} />;
   if (out === "video") return <VideoDubButton id={id} />;
-  if (out === "image" && hasImage) return <EditMenuButton id={id} />;
+  if (out === "image" && imageSrc) return <EditMenuButton id={id} imageValid={decodedSource === imageSrc} />;
   return null;
 }
 
@@ -66,35 +79,44 @@ function VideoDubButton({ id }: { id: string }) {
 
 type View = "menu" | "quality" | "enhance" | "outpaint" | "resize" | "gridAI" | "elemRedraw" | "elemText" | "cutout";
 
-function EditMenuButton({ id }: { id: string }) {
+function EditMenuButton({ id, imageValid }: { id: string; imageValid: boolean }) {
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<View>("menu");
+  const navigation=useUi(s=>s.nodeEditNavigation);
+  useEffect(()=>{if(navigation?.nodeId===id){setView(navigation.view as View);setOpen(true);useUi.setState({nodeEditNavigation:null});}},[navigation,id]);
   const wrapRef = useRef<HTMLDivElement>(null);
   const openMediaEdit = useUi((s) => s.openMediaEdit);
   // 元素图层元数据：元素工坊拆解产物才有的「元素重绘 / 改字」专属入口
   const elemMeta = useBoard((s) => (s.nodes.find((n) => n.id === id)?.data as ImageData | undefined)?.elemMeta ?? null);
   const close = () => {
+    if (useUi.getState().mediaEdit?.mode === "outpaint") useUi.getState().closeMediaEdit();
     setOpen(false);
     setView("menu");
   };
+  useEffect(() => () => {
+    const ui = useUi.getState();
+    if (ui.mediaEdit?.nodeId === id && ui.mediaEdit.mode === 'outpaint') ui.closeMediaEdit();
+  }, [id]);
   return (
     <div ref={wrapRef} className="pop-wrap">
-      <button className={`nt-btn ${open ? "on" : ""}`} title="直接编辑这张图片（标记/裁剪/重绘/扩图/尺寸/增强）" onClick={() => setOpen((v) => !v)}>
+      <button className={`nt-btn ${open ? "on" : ""}`} title="直接编辑这张图片（标记/裁剪/重绘/扩图/尺寸/增强）" onClick={() => { if (open) close(); else setOpen(true); }}>
         <IcWand size={14} />
         编辑
         <IcChevronD size={12} className="chev" />
       </button>
       {open ? (
-        <PopLayer anchorRef={wrapRef} onClose={close} className={view === "menu" ? "ne-menu-pop" : view === "gridAI" ? "ne-ai-pop" : "ne-pop"}>
+        <PopLayer anchorRef={wrapRef} onClose={close} className={view === "menu" ? "ne-menu-pop" : view === "gridAI" ? "ne-ai-pop" : view === "outpaint" ? "ne-pop gp-scope ne-outpaint" : "ne-pop"}>
+          <span hidden data-run-editor-node={id} data-run-editor-view={view}/>
           {view === "menu" ? (
-            <div className="ne-tools">
+            <div className="ne-tools" data-run-editor-node={id} data-run-editor-view={view}>
               <div className="ne-section-label">创作</div>
               <div className="ne-menu2">
-                <EditTool label="元素" desc="拆层、局部补齐、OCR 与分层输出" icon={<IcLayers />} onClick={() => { close(); useUi.getState().setLayerEditorNodeId(id); }} />
+                <EditTool label="拆件重绘" desc="立体转平面、识别框选、逐件高清" icon={<IcLayers />} onClick={() => { close(); useUi.setState({layerEditorMode:"quick",quickElementStep:null}); useUi.getState().setLayerEditorNodeId(id); }} />
                 <EditTool label="高清" desc="本地放大或模型重绘" icon={<IcEnhance />} onClick={() => setView("quality")} />
                 <EditTool label="局部重绘" desc="涂选区域，修改画面" icon={<IcBrush />} onClick={() => { close(); openMediaEdit(id, "inpaint"); }} />
                 <EditTool label="抠图" desc="输入人物、物品等关键词，保留透明主体" icon={<IcScissors />} onClick={() => setView('cutout')} />
                 <EditTool label="创意模板" desc="分镜、机位与设定图" icon={<IcPoster />} onClick={() => setView("gridAI")} />
+                <EditTool disabled={!imageValid} disabledReason="当前图片尚未加载或加载失败，请先提供有效图片" label="矢量重建" desc="描摹/重绘为可编辑 SVG" icon={<IcVector />} onClick={() => { close(); useUi.getState().setVectorRebuildNodeId(id); }} />
                 {elemMeta && <EditTool label="重绘元素" desc="重画当前透明图层" icon={<IcRefresh />} onClick={() => setView("elemRedraw")} />}
                 {elemMeta?.role === "text" && elemMeta.text && <EditTool label="改字" desc="模型重绘字形，保留风格" icon={<IcText />} onClick={() => setView("elemText")} />}
               </div>
@@ -102,15 +124,14 @@ function EditMenuButton({ id }: { id: string }) {
               <div className="ne-menu2">
                 <EditTool label="裁剪" desc="框选局部，另存图片" icon={<IcCrop />} onClick={() => { close(); openMediaEdit(id, "crop"); }} />
                 <EditTool label="切图" desc="宫格拆分，创建分镜组" icon={<IcGrid />} onClick={() => { close(); openMediaEdit(id, "gridsplit"); }} />
-                <EditTool label="扩图" desc="向四周延展画面" icon={<IcExpand />} onClick={() => setView("outpaint")} />
+                <EditTool label="扩图" desc="向四周延展画面" icon={<IcExpand />} onClick={() => { openMediaEdit(id, "outpaint"); setView("outpaint"); }} />
                 <EditTool label="标记" desc="画笔、点位与框选" icon={<IcTag />} onClick={() => { close(); openMediaEdit(id, "mark"); }} />
               </div>
               <details className="ne-more">
                 <summary><IcToolbox size={14} /> 更多工具 <IcChevronD size={12} /></summary>
                 <div className="ne-menu2">
                   <EditTool label="尺寸" desc="调整像素，不增加细节" icon={<IcResize />} onClick={() => setView("resize")} />
-                  <EditTool label="矢量重建" desc="几何重建实验候选，可导出 SVG" icon={<IcVector />} onClick={() => { close(); useUi.getState().setVectorRebuildNodeId(id); }} />
-                  <EditTool label="平面稿" desc="立体转平面 · 实验功能" icon={<IcBox />} onClick={() => { close(); useUi.getState().setPlanarSheetNodeId(id); }} />
+
                 </div>
               </details>
             </div>
@@ -122,7 +143,7 @@ function EditMenuButton({ id }: { id: string }) {
           ) : view === "enhance" ? (
             <EnhanceCard id={id} onBack={() => setView("menu")} onDone={close} />
           ) : view === "outpaint" ? (
-            <OutpaintCard id={id} onBack={() => setView("menu")} onDone={close} />
+            <OutpaintCard id={id} onBack={() => { useUi.getState().closeMediaEdit(); setView("menu"); }} onDone={close} />
           ) : view === "gridAI" ? (
             <AiPresetMenu id={id} onDone={close} />
           ) : view === "elemRedraw" ? (
@@ -138,8 +159,8 @@ function EditMenuButton({ id }: { id: string }) {
   );
 }
 
-function EditTool({ label, desc, icon, onClick }: { label: string; desc: string; icon: ReactNode; onClick: () => void }) {
-  return <button className="pop-item" title={desc} onClick={onClick}><span className="pi-icon">{icon}</span><span className="pi-text"><span className="pi-label">{label}</span><span className="pi-desc">{desc}</span></span></button>;
+function EditTool({ label, desc, icon, onClick, disabled, disabledReason }: { label: string; desc: string; icon: ReactNode; onClick: () => void; disabled?: boolean; disabledReason?: string }) {
+  return <button className="pop-item" disabled={disabled} title={disabled ? disabledReason : desc} onClick={onClick}><span className="pi-icon">{icon}</span><span className="pi-text"><span className="pi-label">{label}</span><span className="pi-desc">{desc}</span></span></button>;
 }
 
 /** 参数卡头部：返回箭头 + 标题 */
@@ -155,10 +176,10 @@ function CardHead({ title, onBack }: { title: string; onBack: () => void }) {
 }
 
 /** 运行按钮（带 running 态） */
-function RunBtn({ id, label, onRun }: { id: string; label: string; onRun: () => void }) {
+function RunBtn({ id, label, onRun, disabled }: { id: string; label: string; onRun: () => void; disabled?: boolean }) {
   const running = useBoard((s) => s.nodes.find((n) => n.id === id)?.data.status === "running");
   return (
-    <button className="btn primary" disabled={!!running} style={{ opacity: running ? 0.6 : 1 }} onClick={onRun}>
+    <button className="btn primary" disabled={!!running || disabled} style={{ opacity: running || disabled ? 0.6 : 1 }} onClick={onRun}>
       {running ? <IcLoading size={15} /> : <IcCheck size={15} />}
       {running ? "处理中…" : label}
     </button>
@@ -168,7 +189,7 @@ function RunBtn({ id, label, onRun }: { id: string; label: string; onRun: () => 
 /* ---------- 高清增强 ---------- */
 function EnhanceCard({ id, onBack, onDone }: { id: string; onBack: () => void; onDone: () => void }) {
   const [factor, setFactor] = useState(2);
-  const [focus, setFocus] = useState<"detail" | "face" | "none" | "flat">("detail");
+  const [focus, setFocus] = useState<"detail" | "face" | "none">("detail");
   return (
     <>
       <CardHead title="高清增强" onBack={onBack} />
@@ -183,8 +204,8 @@ function EnhanceCard({ id, onBack, onDone }: { id: string; onBack: () => void; o
       <div className="gp-sec-title">
         增强侧重<span className="gp-hint">重绘式增强（绘画模型）；更专业的放大可接 ComfyUI 节点</span>
       </div>
-      <div className="gp-seg">
-        {([["flat", "平面拆件清理"], ["detail", "细节纹理"], ["face", "人物面部"], ["none", "纯放大"]] as const).map(([v, lab]) => (
+      <div className="gp-seg ne-enhance-options">
+        {([["detail", "细节纹理"], ["face", "人物面部"], ["none", "纯放大"]] as const).map(([v, lab]) => (
           <button key={v} className={focus === v ? "on" : ""} onClick={() => setFocus(v)}>
             {lab}
           </button>
@@ -205,103 +226,87 @@ function EnhanceCard({ id, onBack, onDone }: { id: string; onBack: () => void; o
 /* ---------- 扩图 ---------- */
 const OP_RATIOS = ["1:1", "4:3", "3:4", "16:9", "9:16"];
 
-function OutpaintCard({ id, onBack, onDone }: { id: string; onBack: () => void; onDone: () => void }) {
-  const [pads, setPads] = useState<OutpaintPads>({ left: 0.25, right: 0.25, up: 0, down: 0 });
-  const [prompt, setPrompt] = useState("");
-  const [channel, setChannel] = useState<EditChannel>("auto");
+function useEditModel(modelId?: string) {
+  useSettings(s => s.settings.models);
+  try { return resolveModelCard("image", modelId); } catch { return null; }
+}
+
+function useEditDimensions(id: string) {
+  const src = useBoard(s => nodeMainImage(s.nodes.find(n => n.id === id)));
   const [dims, setDims] = useState<{ w: number; h: number } | null>(null);
   useEffect(() => {
-    let on = true;
-    const src = nodeMainImage(useBoard.getState().nodes.find((n) => n.id === id));
-    if (src) void imageDims(src).then((d) => on && d && setDims(d));
-    return () => {
-      on = false;
-    };
-  }, [id]);
+    let alive = true;setDims(null);
+    if (src) void imageDims(src).then(d => { if (alive) setDims(d); }).catch(() => {});
+    return () => { alive = false; };
+  }, [src]);
+  return { dims, src };
+}
 
-  const clamp = (v: number) => Math.max(0, Math.min(1, v));
-  const round2 = (v: number) => Math.round(v * 100) / 100;
-  /** 按目标比例居中外扩（只扩不裁） */
+function OutpaintCard({ id, onBack, onDone }: { id: string; onBack: () => void; onDone: () => void }) {
+  const [pads, setPads] = useState<OutpaintPads>({ left: .25, right: .25, up: 0, down: 0 });
+  const [prompt, setPrompt] = useState("");
+  const [horizontal, setHorizontal] = useState(true), [vertical, setVertical] = useState(true);
+  const me = useUi(s => s.mediaEdit), patch = useUi(s => s.patchMediaEdit);
+  const channel = me?.channel ?? "auto", preserve = me?.preserveOutpaint !== false;
+  const card = useEditModel(me?.modelId);
+  const { dims, src } = useEditDimensions(id);
+  const expected = dims ? outpaintGeometry(dims, pads) : null;
+  const family = card ? imageFamily(card) : null;
+  const gpt25 = family === "gpt" && /gpt[-_]?image[-_]?2\.5(?:$|[-_])/i.test(card?.model ?? "");
+  const requestSize = expected && gpt25 ? gptOutpaintSize(expected) : null;
+  const instruct = channel === "instruct" || (channel === "auto" && family !== "gpt");
+  const unsupported = channel === "mask" && card?.protocol === "gemini";
+  const unsafe = dims && expected ? editComposePlan("outpaint", preserve, dims, expected, pads).reason : undefined;
+  const changed = pads.left + pads.right + pads.up + pads.down > 0;
+  const adjust = (side: keyof OutpaintPads, value: number) => setPads(p => {
+    const next = { ...p, [side]: value };
+    if (horizontal && (side === "left" || side === "right")) next.left = next.right = value;
+    if (vertical && (side === "up" || side === "down")) next.up = next.down = value;
+    return next;
+  });
   const applyRatio = (r: string) => {
     if (!dims) return;
-    const [a, b] = r.split(":").map(Number);
-    const target = a / b;
-    const cur = dims.w / dims.h;
-    if (target > cur * 1.001) {
-      const pad = clamp((dims.h * target - dims.w) / 2 / dims.w);
-      setPads({ left: round2(pad), right: round2(pad), up: 0, down: 0 });
-    } else if (target < cur * 0.999) {
-      const pad = clamp((dims.w / target - dims.h) / 2 / dims.h);
-      setPads({ up: round2(pad), down: round2(pad), left: 0, right: 0 });
-    } else {
-      setPads({ left: 0, right: 0, up: 0, down: 0 });
-    }
+    const [a, b] = r.split(":").map(Number), target = a / b, current = dims.w / dims.h;
+    const clamp = (v: number) => Math.round(Math.max(0, Math.min(1, v)) * 100) / 100;
+    setPads(target > current
+      ? { left: clamp((dims.h * target / dims.w - 1) / 2), right: clamp((dims.h * target / dims.w - 1) / 2), up: 0, down: 0 }
+      : { left: 0, right: 0, up: clamp((dims.w / target / dims.h - 1) / 2), down: clamp((dims.w / target / dims.h - 1) / 2) });
   };
-  const outW = dims ? Math.round(dims.w * (1 + pads.left + pads.right)) : 0;
-  const outH = dims ? Math.round(dims.h * (1 + pads.up + pads.down)) : 0;
-  const changed = pads.left + pads.right + pads.up + pads.down > 0;
-
-  return (
-    <>
-      <CardHead title="扩图" onBack={onBack} />
-      <div className="gp-sec-title">
-        快捷比例<span className="gp-hint">按目标比例居中外扩（只扩不裁）</span>
-      </div>
-      <div className="gp-seg">
-        {OP_RATIOS.map((r) => (
-          <button key={r} title={`居中外扩到 ${r}`} onClick={() => applyRatio(r)}>
-            {r}
-          </button>
-        ))}
-      </div>
-      <div className="gp-sec-title">
-        各边幅度<span className="gp-hint">{dims ? `输出 ${outW} × ${outH}` : "读取原图尺寸中…"}</span>
-      </div>
-      {([["left", "左"], ["right", "右"], ["up", "上"], ["down", "下"]] as const).map(([side, lab]) => (
-        <label key={side} className="ne-slider nodrag">
-          <span>{lab}</span>
-          <input
-            type="range"
-            className="range"
-            min={0}
-            max={100}
-            step={5}
-            value={Math.round(pads[side] * 100)}
-            onChange={(e) => setPads((p) => ({ ...p, [side]: Number(e.target.value) / 100 }))}
-          />
-          <b>{Math.round(pads[side] * 100)}%</b>
-        </label>
-      ))}
-      <input
-        className="input nodrag"
-        placeholder="扩展区域想要什么（留空 = 自然延伸）"
-        value={prompt}
-        onChange={(e) => setPrompt(e.target.value)}
-      />
-      <PopSelect
-        title="模型通道"
-        value={channel}
-        options={[
-          { value: "auto", label: "自动", desc: "GPT 系走真蒙版，其余走指令式" },
-          { value: "mask", label: "真蒙版", desc: "images/edits mask 参数，需中转站如实转发" },
-          { value: "instruct", label: "指令式", desc: "原图 + 红色标注图，兼容性最好" },
-        ]}
-        onChange={(v) => setChannel(v as EditChannel)}
-      />
-      <RunBtn
-        id={id}
-        label="扩图并写回"
-        onRun={() => {
-          if (!changed) {
-            toast("请先选择扩展方向与幅度（至少一边大于 0）", "err");
-            return;
-          }
-          onDone();
-          void applyOutpaint(id, pads, prompt, channel);
-        }}
-      />
-    </>
-  );
+  const previewScale = expected ? Math.min(280 / expected.w, 110 / expected.h) : 1;
+  return <>
+    <CardHead title="扩图" onBack={onBack} />
+    <div className="ne-out-preview" aria-label="扩图比例预览：原图与四周扩展区">
+      {dims && expected ? <div className="ne-out-frame" style={{ width: expected.w * previewScale, height: expected.h * previewScale }}>
+        <img alt="原图区域" src={src} style={{ left: expected.l * previewScale, top: expected.t * previewScale, width: dims.w * previewScale, height: dims.h * previewScale }} />
+      </div> : <span>读取原图尺寸中…</span>}
+    </div>
+    <div className="ne-out-size"><span>期望画布</span><b>{expected ? `${expected.w} × ${expected.h}` : "—"}</b><small>色块为扩展区</small></div>
+    <div className="gp-seg">{OP_RATIOS.map(r => <button key={r} title={`居中外扩至接近 ${r}（单边最多 100%）`} onClick={() => applyRatio(r)}>{r}</button>)}</div>
+    <div className="ne-out-links">
+      <label className="ne-edit-check"><input type="checkbox" checked={horizontal} onChange={e => { setHorizontal(e.target.checked);if (e.target.checked) setPads(p => ({ ...p, right: p.left })); }} />左右联动</label>
+      <label className="ne-edit-check"><input type="checkbox" checked={vertical} onChange={e => { setVertical(e.target.checked);if (e.target.checked) setPads(p => ({ ...p, down: p.up })); }} />上下联动</label>
+    </div>
+    <div className="ne-out-sliders">{([["left", "左"], ["right", "右"], ["up", "上"], ["down", "下"]] as const).map(([side, label]) =>
+      <label key={side} className="ne-slider nodrag"><span>{label}</span><input style={{backgroundSize: `${Math.max(0, Math.min(100, (Number(Math.round(pads[side] * 100)) - Number(0)) / (Number(100) - Number(0) || 1) * 100))}% var(--sp-1), 100% var(--sp-1)`}} type="range" className="range" min={0} max={100} step={5} value={Math.round(pads[side] * 100)} onChange={e => adjust(side, Number(e.target.value) / 100)} /><b>{Math.round(pads[side] * 100)}%</b></label>)}</div>
+    <ModelPicker role="image" compact value={me?.modelId} onChange={modelId => patch({ modelId })} />
+    {card?.protocol === "codex" ? <div className="ne-edit-hint">输出尺寸由 Codex 决定，通常低于原图</div> : null}
+    {requestSize ? <div className="ne-edit-hint">{!requestSize.valid ? requestSize.reason : instruct
+      ? `请求 ${requestSize.w}×${requestSize.h}${expected && (expected.w !== requestSize.w || expected.h !== requestSize.h) ? " · 已适配尺寸约束" : ""}${requestSize.experimental ? " · 实验性高分辨率" : ""}`
+      : "GPT 2.5：真蒙版请求 auto，输出尺寸由模型决定"}</div> : family === "banana" && expected
+      ? <div className="ne-edit-hint">{instruct ? `请求比例 ${nearestAspect(expected.w / expected.h)}，实际输出由模型决定` : "真蒙版请求 auto，实际输出由模型决定"}</div> : card?.protocol !== "codex" ? <div className="ne-edit-hint">实际输出尺寸由所选模型决定</div> : null}
+    <label className="ne-edit-check" title="原图内部逐像素保留，仅在与新增区域相邻的边缘窄羽化；比例偏差或尺寸超限时保留模型输出"><input type="checkbox" checked={preserve} onChange={e => patch({ preserveOutpaint: e.target.checked })} />保留原图像素</label>
+    {preserve && unsafe ? <div className="ne-edit-hint">{unsafe}，将保留模型输出</div> : null}
+    <input className="input nodrag" placeholder="扩展区域想要什么（可留空）" value={prompt} onChange={e => setPrompt(e.target.value)} />
+    <PopSelect title="模型通道" value={channel} options={[
+      { value: "auto", label: "自动", icon: <IcWand size={14} /> },
+      { value: "mask", label: "真蒙版", icon: <IcBrush size={14} /> },
+      { value: "instruct", label: "指令式", icon: <IcText size={14} /> },
+    ]} onChange={value => patch({ channel: value as EditChannel })} />
+    {unsupported ? <div className="ne-edit-hint">Gemini 不支持真蒙版，请选择指令式</div> : null}
+    <RunBtn id={id} label="扩图并写回" disabled={!dims || !card || !changed || unsupported || requestSize?.valid === false} onRun={() => {
+      void applyOutpaint(id, pads, prompt, channel);onDone();
+    }} />
+  </>;
 }
 
 /* ---------- 尺寸调整 ---------- */
@@ -560,7 +565,7 @@ function ResizeCard({ id, onBack, onDone }: { id: string; onBack: () => void; on
       {params.mode === "mp" ? (
         <label className="ne-slider nodrag" title="目标总像素（百万）">
           <span>像素</span>
-          <input type="range" className="range" min={1} max={40} step={1} value={Math.round(params.mp * 10)} onChange={(e) => patch({ mp: Number(e.target.value) / 10 })} />
+          <input style={{backgroundSize: `${Math.max(0, Math.min(100, (Number(Math.round(params.mp * 10)) - Number(1)) / (Number(40) - Number(1) || 1) * 100))}% var(--sp-1), 100% var(--sp-1)`}} type="range" className="range" min={1} max={40} step={1} value={Math.round(params.mp * 10)} onChange={(e) => patch({ mp: Number(e.target.value) / 10 })} />
           <b>{params.mp.toFixed(1)}M</b>
         </label>
       ) : params.mode === "side" ? (
@@ -580,7 +585,7 @@ function ResizeCard({ id, onBack, onDone }: { id: string; onBack: () => void; on
       ) : (
         <label className="ne-slider nodrag" title="缩放百分比（100 = 原尺寸）">
           <span>倍率</span>
-          <input type="range" className="range" min={10} max={400} step={5} value={params.scalePct} onChange={(e) => patch({ scalePct: Number(e.target.value) })} />
+          <input style={{backgroundSize: `${Math.max(0, Math.min(100, (Number(params.scalePct) - Number(10)) / (Number(400) - Number(10) || 1) * 100))}% var(--sp-1), 100% var(--sp-1)`}} type="range" className="range" min={10} max={400} step={5} value={params.scalePct} onChange={(e) => patch({ scalePct: Number(e.target.value) })} />
           <b>{params.scalePct}%</b>
         </label>
       )}
@@ -646,42 +651,54 @@ function CropBar({ id }: { id: string }) {
 
 /* ================= 会话条：局部重绘（图上涂抹时替换工具条内容） ================= */
 
+/** 原图像素直径：数值精调、范围拖动与光标预览共用同一状态。 */
+function BrushControl({ id }: { id: string }) {
+  const brush = useUi(s => s.mediaEdit?.brush ?? 64), patch = useUi(s => s.patchMediaEdit);
+  const { dims } = useEditDimensions(id), maximum = dims ? brushLimit(dims) : 2048;
+  const set = (value: number) => patch({ brush: Math.max(4, Math.min(maximum, Math.round(value))) });
+  return <label className="nt-brush ne-brush" title="笔刷直径（原图像素）；[ 缩小，] 放大">
+    <span>笔刷大小</span><span className="ne-brush-dot" aria-hidden="true"><i style={{ width: `${Math.max(15, Math.min(100, brush / maximum * 100))}%`, height: `${Math.max(15, Math.min(100, brush / maximum * 100))}%` }} /></span>
+    <input style={{backgroundSize: `${Math.max(0, Math.min(100, (Number(brush) - Number(4)) / (Number(maximum) - Number(4) || 1) * 100))}% var(--sp-1), 100% var(--sp-1)`}} aria-label="笔刷大小滑杆" type="range" className="range" min={4} max={maximum} step={1} value={brush} onChange={e => set(Number(e.target.value))} />
+    <NumberInput aria-label="笔刷大小（原图像素）" className="input" min={4} max={maximum} value={brush} onChange={e => set(Number(e.target.value))} /><span>px</span>
+  </label>;
+}
+
 function InpaintBar({ id }: { id: string }) {
   const me = useUi((s) => s.mediaEdit);
   const patch = useUi((s) => s.patchMediaEdit);
   const close = useUi((s) => s.closeMediaEdit);
   const running = useBoard((s) => s.nodes.find((n) => n.id === id)?.data.status === "running");
+  const card = useEditModel(me?.modelId);
   if (!me) return null;
   return (
-    <>
+    <div className="ne-edit-session gp-scope">
       <span className="nt-label">
         <IcBrush size={13} /> 局部重绘
       </span>
       <span className="nt-seg">
-        {([["brush", "涂抹"], ["rect", "框选"], ["eraser", "橡皮"]] as const).map(([v, lab]) => (
-          <button key={v} className={me.tool === v ? "on" : ""} onClick={() => patch({ tool: v })}>
+        {([["brush", "涂抹"], ["rect", "框选"], ["ellipse", "椭圆"], ["eraser", "橡皮"]] as const).map(([v, lab]) => (
+          <button key={v} title={v === "ellipse" ? "拖拽选椭圆；Shift 正圆，Alt 减选" : v === "rect" ? "拖拽框选；Alt 减选" : undefined} className={me.tool === v ? "on" : ""} onClick={() => patch({ tool: v })}>
             {lab}
           </button>
         ))}
       </span>
-      {me.tool !== "rect" ? (
-        <span className="nt-brush" title="笔刷大小（原图像素）">
-          <input type="range" className="range" min={8} max={180} step={4} value={me.brush} onChange={(e) => patch({ brush: Number(e.target.value) })} />
-        </span>
-      ) : null}
+      {me.tool !== "rect" && me.tool !== "ellipse" ? <BrushControl id={id} /> : null}
       <input
         className="input nt-prompt nodrag"
         placeholder="选区改成什么（留空 = 自然修复）"
         value={me.prompt}
         onChange={(e) => patch({ prompt: e.target.value })}
       />
+      <ModelPicker role="image" compact up value={me.modelId} onChange={modelId => patch({ modelId })} />
+      <label className="ne-edit-check" title="蒙版外逐像素保留，重绘区域使用缩放后的模型结果"><input type="checkbox" checked={me.preserveInpaint} onChange={e => patch({ preserveInpaint: e.target.checked })} />保持原图尺寸</label>
+      {card?.protocol === "codex" ? <span className="ne-edit-hint" title="输出尺寸由 Codex 决定，通常低于原图">Codex 输出通常低于原图 ⓘ</span> : null}
       <PopSelect
         title="模型通道"
         value={me.channel}
         options={[
-          { value: "auto", label: "自动", desc: "GPT 系走真蒙版，其余走指令式" },
-          { value: "mask", label: "真蒙版", desc: "images/edits mask 参数" },
-          { value: "instruct", label: "指令式", desc: "兼容性最好" },
+          { value: "auto", icon: <IcWand size={14} />, label: "自动", desc: "GPT 系走真蒙版，其余走指令式" },
+          { value: "mask", icon: <IcBrush size={14} />, label: "真蒙版", desc: "images/edits mask 参数" },
+          { value: "instruct", icon: <IcText size={14} />, label: "指令式", desc: "兼容性最好" },
         ]}
         onChange={(v) => patch({ channel: v as EditChannel })}
       />
@@ -697,14 +714,14 @@ function InpaintBar({ id }: { id: string }) {
       <button
         className="nt-btn primary"
         title="只重绘涂抹区域，结果写回本节点"
-        disabled={!!running || !me.mask}
+        disabled={!!running || !me.mask || !card}
         style={{ opacity: running || !me.mask ? 0.5 : 1 }}
         onClick={() => void applyInpaint(id)}
       >
         {running ? <IcLoading size={13} /> : <IcCheck size={14} />}
         {running ? "重绘中" : "重绘"}
       </button>
-    </>
+    </div>
   );
 }
 
@@ -739,13 +756,10 @@ function MarkBar({ id }: { id: string }) {
         <span className="sr-only">标记颜色</span>
         <input type="color" value={me.markColor} onChange={(e) => patch({ markColor: e.target.value })} />
       </label>
-      <label className="nt-brush" title="线条或点位大小（原图像素）">
-        <span className="sr-only">标记粗细</span>
-        <input type="range" className="range" min={4} max={180} step={2} value={me.brush} onChange={(e) => patch({ brush: Number(e.target.value) })} />
-      </label>
+      <BrushControl id={id} />
       <label className="nt-opacity" title="标记透明度">
         <span>透明度</span>
-        <input type="range" className="range" min={20} max={100} step={5} value={Math.round(me.markOpacity * 100)} onChange={(e) => patch({ markOpacity: Number(e.target.value) / 100 })} />
+        <input style={{backgroundSize: `${Math.max(0, Math.min(100, (Number(Math.round(me.markOpacity * 100)) - Number(20)) / (Number(100) - Number(20) || 1) * 100))}% var(--sp-1), 100% var(--sp-1)`}} type="range" className="range" min={20} max={100} step={5} value={Math.round(me.markOpacity * 100)} onChange={(e) => patch({ markOpacity: Number(e.target.value) / 100 })} />
       </label>
       <button className="nt-btn" aria-label="撤销一步标记" title="撤销一步（Ctrl+Z）" onClick={() => patch({ undoTick: me.undoTick + 1 })}><IcUndo size={13} /></button>
       <button className="nt-btn" aria-label="清空标记" title="清空所有标记" onClick={() => patch({ clearTick: me.clearTick + 1 })}><IcTrash size={13} /></button>

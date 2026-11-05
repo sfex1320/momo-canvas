@@ -1,7 +1,7 @@
 // 对Photoshop实际重绘的PNG验收，防止结构自读回通过但文字不可见。
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
-import {readFile,writeFile} from 'node:fs/promises';
+import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 const require=createRequire(import.meta.url),runtime=process.env.MOMO_QA_NODE_MODULES;
 assert.ok(runtime,'请设置 MOMO_QA_NODE_MODULES');
@@ -32,5 +32,6 @@ for(const [dpi,file] of [[72,'photoshop-72-regenerated.png'],[300,'photoshop-300
   assert.ok(dx<=3&&dy<=3,`文字中心偏移 ${dx},${dy}`);assert.ok(iou>=.95,`字框IoU ${iou}`);
  }
 }
-await writeFile(join(dir,'pixel-validation.json'),JSON.stringify(reports,null,2));
+const output=process.env.MOMO_QA_EVIDENCE??dir;await mkdir(output,{recursive:true});
+await writeFile(join(output,'pixel-validation.json'),JSON.stringify(reports,null,2));
 console.log('通过：Photoshop普通与原生包文字可见，72/300DPI中心偏移≤3px、字框IoU≥0.95（仅本夹具）');

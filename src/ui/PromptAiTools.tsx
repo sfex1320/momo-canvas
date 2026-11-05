@@ -1,3 +1,4 @@
+import {IcText} from "./icons";
 /**
  * 提示词 AI 工具菜单（生成弹窗 / 提示词节点共用）：
  * 优化扩写 / 丰富细节 / 精简压缩 / 译英 / 图片反推 / 自定义指令 —— 结果就地替换当前文本，不新增节点。
@@ -6,7 +7,7 @@
 import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Modal } from "./kit";
-import { PopLayer } from "./PopSelect";
+import { PopLayer, PopSelect } from "./PopSelect";
 import { IcLoading, IcSparkles, IcWand } from "./icons";
 import { isCaptionOp, llmTextTransform } from "../core/runner";
 import { toast } from "../core/stores/uiStore";
@@ -181,13 +182,11 @@ function PromptAiMenu({
                       key={s.id}
                       className="pop-item"
                       disabled={!!busy}
+                      title={s.description || s.instructions.slice(0, 50)}
                       onClick={() => pickSkill(s)}
                     >
                       <span className="pi-text">
                         <span className="pi-label">{s.name}</span>
-                        <span className="pi-desc">
-                          {s.description || s.instructions.slice(0, 50) + "…"}
-                        </span>
                       </span>
                     </button>
                   ))}
@@ -206,15 +205,9 @@ function PromptAiMenu({
                     <div key={v.key} className="pa-skill-var">
                       <label className="pi-desc" style={{ fontWeight: 500 }}>{v.label}</label>
                       {v.type === "select" ? (
-                        <select
-                          className="input sm nodrag"
-                          value={String(skillVals[v.key] ?? v.default ?? "")}
-                          onChange={(e) => setSkillVals((m) => ({ ...m, [v.key]: e.target.value }))}
-                        >
-                          {(v.options ?? []).map((o) => (
-                            <option key={o} value={o}>{o}</option>
-                          ))}
-                        </select>
+                        <PopSelect size="sm" triggerIcon value={String(skillVals[v.key] ?? v.default ?? "")} onChange={value => setSkillVals((m) => ({ ...m, [v.key]: value }))} aria-label={v.label} options={[...((v.options ?? []).map((o) => (
+                            {value: o, label: (o), icon: <IcText/>}
+                          )) ?? [])]}/>
                       ) : v.type === "boolean" ? (
                         <input
                           type="checkbox"

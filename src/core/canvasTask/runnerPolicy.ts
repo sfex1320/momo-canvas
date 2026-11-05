@@ -44,7 +44,8 @@ export class CanvasRunnerPolicy {
     const uncertain = /超时|timeout|timed out|网络|network|fetch failed|failed to fetch|abort|取消|cancell?ed|下载|download|\b(?:408|499)\b/i.test(error);
     // 普通 HTTP 4xx 也可能来自提交成功后的轮询/下载，不能据此允许新建付费任务。
     const providerTaskFailed = (this.error as { providerTaskFailed?: unknown } | undefined)?.providerTaskFailed === true;
-    const certain = providerTaskFailed || !uncertain && /供应商任务失败|任务(?:已)?失败|视频生成失败[:：（]|task\s+failed|generation\s+failed|content[_ ]policy|safety.*(?:reject|block)/i.test(error);
+    const notDispatched = (this.error as { codexNotDispatched?: unknown } | undefined)?.codexNotDispatched === true;
+    const certain = notDispatched || providerTaskFailed || !uncertain && /供应商任务失败|任务(?:已)?失败|视频生成失败[:：（]|task\s+failed|generation\s+failed|content[_ ]policy|safety.*(?:reject|block)/i.test(error);
     const contentRejected = (this.error as { knownContentFailure?: boolean } | undefined)?.knownContentFailure === true;
     return { status: !this.submitted ? 'blocked' : certain || contentRejected ? 'failed' : 'unknown', outputs: [...this.outputs], assetIds: [...this.assetIds], error, ...(this.modelResponseText !== undefined ? { modelResponseText: this.modelResponseText } : {}), ...(contentRejected ? { contentRejected: true } : {}) };
   }

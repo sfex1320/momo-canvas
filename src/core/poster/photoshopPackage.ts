@@ -1,3 +1,4 @@
+import {taskSignal} from '../runControl';
 import script from '../../../integrations/photoshop-poster/export.jsx?raw';
 import pdfScript from '../../../integrations/photoshop-poster/export-layered-pdf.jsx?raw';
 import type {PosterJob,PosterFont} from '../types';
@@ -8,17 +9,17 @@ import {assertPosterExportReady} from './pipeline';
 import {productLinkNumbers} from './products';
 /** 固定脚本和数据分离；每次独立新目录，原稿不覆盖。 */
 export async function exportPhotoshopPackage(job:PosterJob,dpi:number,fonts:PosterFont[]){
- assertPosterExportReady(job);
+ const signal=taskSignal(`poster-panel:${job.sourceNodeId}`),guard=()=>{signal?.throwIfAborted();assertPosterExportReady(job);};guard();
  const {open}=await import('@tauri-apps/plugin-dialog'),{writeFile,mkdir}=await import('@tauri-apps/plugin-fs'),{join}=await import('@tauri-apps/api/path');
  const base=await open({directory:true,multiple:false,title:'选择 Photoshop 交付包的父目录'});if(!base||Array.isArray(base))return;
- const root=await join(base,`MOMO海报_${uid(8)}`);await mkdir(root);
+ const root=await join(base,`MOMO海报_${uid(8)}`);guard();await mkdir(root);
  const renderer=fontRenderer(fonts),layers=[],links=productLinkNumbers(job.layers);
  // 导出前同一渲染器校验全部真实字体、确认文案和几何。
  await renderPosterComposite(job,renderer);
  for(const [i,layer]of [...job.layers].sort((a,b)=>a.zIndex-b.zIndex).entries()){
   const text=job.texts.find(t=>t.id===layer.textId&&t.mode==='editable');
   if(text){if(text.rotationDeg!==0||text.transform.slice(0,4).some((v,i)=>v!==[1,0,0,1][i]))throw Error('原生交付包暂只支持未旋转水平文字；可使用常规 PSD 导出');layers.push({name:layer.name,visible:layer.visible,text,linkGroup:links.get(layer.id)});}
-  else{const canvas=await renderPosterComposite({...job,layers:[{...layer,visible:true}]},renderer),file=`layer-${i}.png`;await writeFile(await join(root,file),dataUrlToBytes(canvas.toDataURL('image/png')));layers.push({name:layer.name,visible:layer.visible,file,linkGroup:links.get(layer.id)});}
+  else{const canvas=await renderPosterComposite({...job,layers:[{...layer,visible:true}]},renderer),file=`layer-${i}.png`;guard();await writeFile(await join(root,file),dataUrlToBytes(canvas.toDataURL('image/png')));layers.push({name:layer.name,visible:layer.visible,file,linkGroup:links.get(layer.id)});}
  }
  await writeFile(await join(root,'manifest.json'),new TextEncoder().encode(JSON.stringify({version:1,...job.outputSize,dpi,layers},null,2)));
  await writeFile(await join(root,'export.jsx'),new TextEncoder().encode(script));

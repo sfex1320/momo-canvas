@@ -91,6 +91,7 @@ export async function customFetch(
   timeoutMs?: number,
   remote?:RemoteCustom,
   imageSubmitGuard?: (url: string, init: RequestInit) => Promise<import("./remoteSubmitGuard").RemoteDispatchGuard>,
+  providerId?: string,
 ): Promise<any> {
   const headers: Record<string, string> = {};
   const src = cfg.headers ?? { "Content-Type": "application/json", Authorization: "Bearer {{apiKey}}" };
@@ -104,7 +105,7 @@ export async function customFetch(
   };
   if (remote && imageSubmitGuard) throw Error('原图片提交守卫归属冲突，未发送');
   const dispatchGuard=imageSubmitGuard?await imageSubmitGuard(url,init):remote?await remoteRequestGuard(remote.card,remote.kind,remote.req,url,init,remote.proto):undefined;
-  const resp = await xfetch(url,init,{timeoutMs,...(dispatchGuard?{dispatchGuard}:{})});
+  const resp = await xfetch(url,init,{timeoutMs,providerId:remote?.card.id ?? providerId,...(dispatchGuard?{dispatchGuard}:{})});
   // 二进制响应（TTS 最常见的形态就是直接回一段 audio/mpeg 流）：包成 { __binary: dataURL } 交给下游，
   // 不能再无条件 JSON.parse —— 否则任何这类接口都会以「响应不是 JSON：ID3…」死在第一步
   const ct = (resp.headers?.get?.("content-type") ?? "").toLowerCase();
@@ -260,7 +261,7 @@ export async function runCustomFlow(
   vars: Record<string, string>,
   onProgress?: (msg: string) => void,
   signal?: AbortSignal,
-  options?: { submitTimeoutMs?: number; remote?:RemoteCustom; imageSubmitGuard?: (url: string, init: RequestInit) => Promise<import("./remoteSubmitGuard").RemoteDispatchGuard>;
+  options?: { providerId?: string; submitTimeoutMs?: number; remote?:RemoteCustom; imageSubmitGuard?: (url: string, init: RequestInit) => Promise<import("./remoteSubmitGuard").RemoteDispatchGuard>;
     imageTasks?: { accepted: (ids: string[]) => Promise<void>; result: (response: unknown, last: boolean) => Promise<void> };
     [IMAGE_TASK_RESPONSE]?: { response: unknown; taskId: string; multiple: boolean };
   },
@@ -271,7 +272,7 @@ export async function runCustomFlow(
   proto=apimartVideoAspectParameters(proto,vars);
   if(vars.apimartFramePair==='1')requireApimartUploadOwner(options?.remote?.req as Parameters<typeof requireApimartUploadOwner>[0],options?.remote?.card);
   if (options?.remote && options.imageTasks) throw Error('原图片任务集合与导演提交归属冲突');
-  let final: any = options?.[IMAGE_TASK_RESPONSE]?.response ?? await customFetch(proto.submit, vars, signal, options?.submitTimeoutMs,options?.remote?{...options.remote,proto}:undefined, options?.imageSubmitGuard);
+  let final: any = options?.[IMAGE_TASK_RESPONSE]?.response ?? await customFetch(proto.submit, vars, signal, options?.submitTimeoutMs,options?.remote?{...options.remote,proto}:undefined, options?.imageSubmitGuard, options?.providerId);
   if (options?.imageTasks) {
     if (roleKind(proto.role) !== 'image') throw Error('只有原图片通道可以收录图片任务集合');
     let rawIds = proto.taskIdPath ? jsonPath(final, proto.taskIdPath) : [];
@@ -372,7 +373,7 @@ export async function runCustomFlow(
         throw new Error(`轮询超时（${kind === "video" ? 30 : 10} 分钟），任务 ID：${taskId}`);
       let pj: any;
       try {
-        pj = await customFetch(pollCfg, vars, signal);
+        pj = await customFetch(pollCfg, vars, signal, undefined, undefined, undefined, options?.providerId ?? options?.remote?.card.id);
         consecFail = 0;
       } catch (e) {
         // 单次查询失败不掐死任务（网络抖动/临时 5xx/请求超时）：先试着换 status_url，连续多次才报错

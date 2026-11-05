@@ -1,3 +1,7 @@
+import {beginTask,endTask} from '../../core/runControl';
+import { exportSmartVector, type SmartVectorExportFormat } from '../../core/vectorRebuild/smartExport';
+import { VectorSmartControls } from './VectorSmartControls';
+import { migrateLegacyVectorize } from '../../core/vectorRebuild/legacy';
 import { NumberInput } from "../../ui/NumberInput";
 /**
  * 编辑类节点底部面板 — 与生成节点同款：单选「超清放大 / 智能矢量」节点时出现在画布下方。
@@ -8,7 +12,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { useBoard } from "../../core/stores/boardStore";
 import { useAssets } from "../../core/stores/assetStore";
-import { toast } from "../../core/stores/uiStore";
+import { toast, pushError } from "../../core/stores/uiStore";
 import { runFlow } from "../../core/runner";
 import { estimateEnhanceResources } from "../../core/enhanceEstimate";
 import { nodeMainImage } from "../../core/nodeEdit";
@@ -21,10 +25,8 @@ import {
   IcBrush,
   IcCheck,
   IcClose,
-  IcContrast,
   IcDiamond,
   IcDownload,
-  IcEdit,
   IcFilter,
   IcGear,
   IcIdCard,
@@ -32,8 +34,6 @@ import {
   IcLayers,
   IcLibrary,
   IcLoading,
-  IcPalette,
-  IcScissors,
   IcSparkles,
   IcUpscale,
   IcVector,
@@ -167,7 +167,7 @@ export function EnhanceConfigPanel() {
             </div>
             <label className="ne-slider nodrag">
               <span>强度</span>
-              <input
+              <input style={{backgroundSize: `${Math.max(0, Math.min(100, (Number(d.detailStrength) - Number(0)) / (Number(100) - Number(0) || 1) * 100))}% var(--sp-1), 100% var(--sp-1)`}}
                 type="range"
                 className="range"
                 min={0}
@@ -254,31 +254,6 @@ export function EnhanceConfigPanel() {
 
 /* ================= 智能矢量 ================= */
 
-const VEC_TYPE_OPTS = [
-  { value: "flat", label: "平面拆件", desc: "整理纯色色块，保留轮廓与透明边界", icon: <IcPalette size={15} /> },
-  { value: "auto", label: "自动", desc: "按上游内容分析选", icon: <IcSparkles size={15} /> },
-  { value: "poster", label: "海报 / 色块", desc: "扁平色块、文化墙", icon: <IcLayers size={15} /> },
-  { value: "comic", label: "插画 / 漫画", desc: "锐利尖角、细线条（爆炸贴/Logo）", icon: <IcBrush size={15} /> },
-  { value: "bw", label: "黑白", desc: "单色 Logo / 剪影", icon: <IcContrast size={15} /> },
-  { value: "line-art", label: "线稿", desc: "扫描/手绘线条", icon: <IcEdit size={15} /> },
-  { value: "photo", label: "照片色阶", desc: "风格化轮廓近似，不是语义矢量", icon: <IcImage size={15} /> },
-];
-const VEC_CM_OPTS = [
-  { value: "auto", label: "自动", desc: "随预设", icon: <IcSparkles size={15} /> },
-  { value: "color", label: "彩色", desc: "多色堆叠", icon: <IcPalette size={15} /> },
-  { value: "binary", label: "黑白", desc: "单色剪影", icon: <IcContrast size={15} /> },
-];
-const VEC_H_OPTS = [
-  { value: "stacked", label: "堆叠", desc: "色块上下叠放（通用）", icon: <IcLayers size={15} /> },
-  { value: "cutout", label: "镂空", desc: "挖空分层（喷绘/雕刻/文化墙）", icon: <IcScissors size={15} /> },
-];
-const VEC_QUALITY_OPTS = [
-  { value: "fast", label: "极速", desc: "单候选直出，不评分", icon: <IcCheck size={15} /> },
-  { value: "balanced", label: "标准", desc: "最多 3 候选 · 达标自动早停", icon: <IcSparkles size={15} /> },
-  { value: "high-fidelity", label: "高保真", desc: "最多 5 候选 · 1024px 边缘回评", icon: <IcImage size={15} /> },
-  { value: "few-nodes", label: "少节点", desc: "3 个简化候选 · 预算 8 千", icon: <IcScissors size={15} /> },
-];
-
 export function VectorizeConfigPanel() {
   const selId = useSelId("vectorize");
   const node = useBoard((s) => (selId ? s.nodes.find((n) => n.id === selId) : undefined));
@@ -296,52 +271,22 @@ export function VectorizeConfigPanel() {
   const d = node.data as VectorizeData;
   const running = d.status === "running";
 
-  const saveSvg = async () => {
+  const exportResult = async (format: SmartVectorExportFormat) => {
     if (!d.svg) return;
-    try {
-      if (!isTauri) {
-        const a = document.createElement("a");
-        a.href = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(d.svg)}`;
-        a.download = `矢量_${Date.now()}.svg`;
-        a.click();
-        return;
-      }
-      const { save } = await import("@tauri-apps/plugin-dialog");
-      const { writeTextFile } = await import("@tauri-apps/plugin-fs");
-      const p = await save({ defaultPath: `矢量_${Date.now()}.svg`, filters: [{ name: "SVG", extensions: ["svg"] }] });
-      if (p) {
-        await writeTextFile(p, d.svg);
-        toast(`已保存 SVG → ${p}`, "ok");
-      }
-    } catch (e) {
-      toast(errMsg(e), "err");
-    }
+    const nodeBoard=useBoard.getState().activeId,taskId=`vector-export:${selId}`,signal=beginTask(taskId,"矢量导出",{nodeId:selId,boardId:useBoard.getState().activeId});
+    try { const path = await exportSmartVector(d.svg, d.resultW ?? 1000, d.resultH ?? 1000, d, format, () => {
+      signal.throwIfAborted();
+      const board=useBoard.getState(),current=(board.activeId===nodeBoard?board.nodes:board.boards[nodeBoard]?.nodes)?.find(n => n.id === selId);
+      if (current?.data.svg !== d.svg) throw Error("旧节点结果已变化，请重新导出");
+    }); if (path) toast(`已导出 ${format.toUpperCase()} → ${path}`, "ok"); } catch(e) { endTask(taskId,signal,{error:errMsg(e)});if(!signal.aborted)pushError("智能矢量导出", errMsg(e)); }finally{endTask(taskId,signal);}
   };
-
-  const doExport = async (format: "ai" | "cdr" | "pdf" | "eps" | "png") => {
-    if (!d.svg) return;
-    const app = format === "cdr" ? "CorelDRAW" : "Illustrator";
-    try {
-      const { save } = await import("@tauri-apps/plugin-dialog");
-      const p = await save({ defaultPath: `矢量_${Date.now()}.${format}`, filters: [{ name: format === "eps" ? "EPS" : app, extensions: [format] }] });
-      if (!p) return;
-      const wmm = format==="png" ? Math.round((d.resultW??1000)*(d.exportScale??4)) : d.exportWidthMm ?? ((d.resultW ?? 1000) / 96) * 25.4;
-      const hmm = wmm * (d.resultH??1000)/(d.resultW??1000);
-      // EPS 是本地独立导出（渐变降级纯填充，文字/位图不支持），不启动外部应用
-      if (format === "ai" || format === "cdr") toast(`${app} 转换中（可能启动应用，请稍候，最多 180s）…`, "info");
-      const r = await invoke<{ path: string; bytes: number; format: string }>("vector_export", {
-        svg: d.svg, format, outPath: p, wMm: wmm, hMm: hmm,
-      });
-      toast(`已导出 ${format.toUpperCase()} → ${r.path}（${(r.bytes / 1024).toFixed(0)} KB）`, "ok");
-    } catch (e) {
-      toast(errMsg(e), "err");
-    }
-  };
+  const saveSvg = () => exportResult("svg");
+  const doExport = exportResult;
 
   /** 点击才把 SVG 收入资产库「矢量」分类（不再自动收录） */
   const collectSvg = async () => {
     if (!d.svg) return;
-    if (d.productionReady === false && !window.confirm("这份 SVG 未通过生产质量门禁，仍要收入资产库吗？建议先改用「高保真」重跑。")) return;
+    if (d.productionReady === false && !window.confirm("这份 SVG 未通过生产质量门禁，仍要收入资产库吗？请先对比原图核对。")) return;
     const src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(d.svg)}`;
     const name = `智能矢量_${new Date().toLocaleTimeString("zh-CN", { hour12: false }).replace(/:/g, "-")}`;
     const it = await useAssets.getState().collect({ src, kind: "vector", name, model: "VTracer 智能矢量", nodeId: selId });
@@ -355,93 +300,11 @@ export function VectorizeConfigPanel() {
           <span className="ed-title">
             <IcVector size={15} /> 智能矢量
           </span>
-          <PopSelect
-            triggerIcon
-            up
-            title="矢量化类型"
-            value={d.preset}
-            options={VEC_TYPE_OPTS}
-            onChange={(v) => upd(selId, { preset: v as VectorizeData["preset"] })}
-          />
           <ParamsPop icon={<IcFilter size={14} />} label="参数" title="矢量化参数（VTracer）">
-            {d.preset==="flat"&&<><div className="gp-sec-title">平面色盘<span className="gp-hint">较少颜色更干净；太少会合并相近色与细节</span></div><label className="ne-slider nodrag"><span>色数</span><input type="range" className="range" min={2} max={64} value={d.flatColors??12} onChange={e=>upd(selId,{flatColors:+e.target.value})}/><b>{d.flatColors??12}</b></label><p className="gp-hint">整理色块不改变构图。文字错误、缺件或轮廓畸变，请先用绘画模型重绘。</p></>}
-            <div className="gp-sec-title">
-              颜色精度<span className="gp-hint">{d.preset==="flat"?"平面拆件由上方色盘控制，描边使用完整色准":"0 = 自动（随预设）；越高颜色越丰富"}</span>
-            </div>
-            <label className="ne-slider nodrag">
-              <span>精度</span>
-              <input
-                type="range"
-                className="range"
-                min={0}
-                max={10}
-                step={1}
-                value={d.colorPrecision}
-                disabled={d.preset==="flat"}
-                onChange={(e) => upd(selId, { colorPrecision: Number(e.target.value) })}
-              />
-              <b>{d.colorPrecision === 0 ? "自动" : d.colorPrecision}</b>
-            </label>
-            <div className="gp-sec-title">
-              去碎片<span className="gp-hint">0 = 自动；过滤小碎块，画面更干净</span>
-            </div>
-            <label className="ne-slider nodrag">
-              <span>强度</span>
-              <input
-                type="range"
-                className="range"
-                min={0}
-                max={40}
-                step={1}
-                value={d.filterSpeckle}
-                onChange={(e) => upd(selId, { filterSpeckle: Number(e.target.value) })}
-              />
-              <b>{d.filterSpeckle === 0 ? "自动" : d.filterSpeckle}</b>
-            </label>
-            <div className="gp-sec-title">
-              路径精度<span className="gp-hint">坐标小数位，越小文件越轻</span>
-            </div>
-            <label className="ne-slider nodrag">
-              <span>位数</span>
-              <input
-                type="range"
-                className="range"
-                min={0}
-                max={4}
-                step={1}
-                value={d.pathPrecision}
-                onChange={(e) => upd(selId, { pathPrecision: Number(e.target.value) })}
-              />
-              <b>{d.pathPrecision}</b>
-            </label>
-            <div className="gp-sec-title">颜色模式</div>
-            <PopSelect
-              value={d.colorMode}
-              options={VEC_CM_OPTS}
-              onChange={(v) => upd(selId, { colorMode: v as VectorizeData["colorMode"] })}
-            />
-            <div className="gp-sec-title">分层方式</div>
-            <PopSelect
-              value={d.hierarchical}
-              options={VEC_H_OPTS}
-              onChange={(v) => upd(selId, { hierarchical: v as VectorizeData["hierarchical"] })}
-            />
-            <div className="gp-sec-title">
-              质量档<span className="gp-hint">多候选跑几遍选最优；档越高越慢越精细</span>
-            </div>
-            <PopSelect
-              value={d.quality ?? "balanced"}
-              options={VEC_QUALITY_OPTS}
-              onChange={(v) => upd(selId, { quality: v as VectorizeData["quality"] })}
-            />
-            <div className="ed-switch-row">
-              <span>
-                几何图元
-                <em>尝试拟合圆/矩形等；仅在重渲染质量确有提升时接受</em>
-              </span>
-              <Switch on={d.geometry} onChange={(v) => upd(selId, { geometry: v })} />
-            </div>
+            <VectorSmartControls value={d} disabled={running} onChange={patch => { if (useBoard.getState().nodes.find(n => n.id === selId)?.data.status !== "running") upd(selId, patch); }} />
           </ParamsPop>
+          <button className="btn sm" disabled={running} onClick={() => void migrateLegacyVectorize(selId).catch(e => pushError("打开矢量重建", errMsg(e)))}>在矢量重建中打开</button>
+
           <span className="gd-toolbar-sp" />
           <button className="btn primary" disabled={running} onClick={() => void runFlow(selId)}>
             {running ? <IcLoading size={15} /> : <IcSparkles size={15} />}

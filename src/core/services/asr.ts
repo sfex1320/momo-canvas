@@ -45,7 +45,7 @@ export async function transcribe(card: ModelCard, req: AsrReq): Promise<string> 
     headers: card.apiKey ? { Authorization: `Bearer ${card.apiKey}` } : {},
     body: fd,
     signal: req.signal,
-  });
+  }, { providerId: card.id });
   if (!resp.ok) throw new Error(`语音识别失败 ${resp.status}: ${await readErrorBody(resp)}`);
 
   // 兼容：标准 {text}；部分中转返回 {data:{text}} / {result:{text}} / 纯文本

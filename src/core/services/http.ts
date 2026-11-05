@@ -7,12 +7,15 @@
  * 浏览器对 localhost 是硬编码绕过代理的，这里给 plugin-http 补上同样的行为——
  * 挂一个"永不命中"的显式代理并把目标主机放进 noProxy：reqwest 见到显式代理就
  * 禁用系统代理，noProxy 又命中目标主机，实际效果 = 直连。
- * 「设置 → 模型 → 网络」开「公网请求强制直连」后，公网地址（中转站等）也走同样手法。
+ * 公网请求按服务商出口选择；“跟随全局”继续由 network.directAll 决定。
  */
 import { isTauri, errMsg } from "../utils.ts";
 import { redactSecrets, sanitizeBody, shouldSkipLog, useRunLog } from "../stores/logStore.ts";
 import { useSettings } from "../stores/settingsStore";
+import { normalizeProxyEndpoint } from "../proxyEndpoint";
+import type { ProviderRoute, ProxyEndpoint, Settings } from "../types";
 import type { RemoteDispatchGuard } from './remoteSubmitGuard';
+import { serverRouteFor, ensureProxyCore } from "../proxyCore";
 
 let tauriFetch: typeof fetch | null = null;
 
@@ -50,6 +53,7 @@ function report(
   resp: Response | null,
   err?: unknown,
   metadataOnly = false,
+  route?: string,
 ) {
   try {
     const rawUrl = String(input);
@@ -63,6 +67,7 @@ function report(
       status: resp?.status,
       ok: resp?.ok,
       durMs: Math.round(performance.now() - started),
+      route,
       reqBody: metadataOnly ? undefined : bodyForLog(init?.body),
       error: err ? (metadataOnly ? "请求失败（仅记录元数据）" : errMsg(err)) : undefined,
     };
@@ -77,7 +82,7 @@ function report(
 }
 
 /** 本机/局域网主机 → 返回主机名（作 noProxy 用）；公网主机 → null（照常走系统代理） */
-function privateHost(input: string | URL): string | null {
+export function privateHost(input: string | URL): string | null {
   try {
     const host = new URL(String(input)).hostname.replace(/^\[|\]$/g, "");
     if (host.includes(":")) return host === "::1" || /^(fe80:|f[cd])/i.test(host) ? host : null; // IPv6 只认环回/链路本地/ULA
@@ -89,6 +94,55 @@ function privateHost(input: string | URL): string | null {
   } catch {
     return null;
   }
+}
+
+type RouteOptions = { providerId?: string; /** 网络页仅用此字段测试指定节点。 */ proxyId?: string; coreTest?: string; settings?: Settings };
+export type ResolvedRoute = { kind: "private-direct" | "direct" | "system" | "proxy" | "server"; proxy?: ProxyEndpoint; label: string; providerName?: string; error?: string };
+const warnedRouteHosts = new Set<string>();
+const hostname = (url: string | URL) => { try { return new URL(String(url)).hostname; } catch { return ""; } };
+
+/** 不发送请求、不修补配置；可传配置快照单独解析。 */
+export function resolveRoute(url: string | URL, opts?: RouteOptions): ResolvedRoute {
+  if (privateHost(url)) return { kind: "private-direct", label: "直连" };
+  if (opts?.coreTest) return { kind: "server", label: "服务器·内置代理测试" };
+  const settings = opts?.settings ?? useSettings.getState().settings;
+  let route: ProviderRoute = { mode: "inherit" };
+  let providerName: string | undefined;
+  if (opts?.providerId) {
+    const provider = settings.models.providers.find(p => p.id === opts.providerId);
+    route = provider?.route ?? route;
+    providerName = provider?.name;
+  } else if (opts?.proxyId) {
+    route = { mode: "proxy", proxyId: opts.proxyId };
+  } else {
+    const host = hostname(url);
+    const matches = host ? settings.models.providers.filter(p => hostname(p.baseUrl) === host) : [];
+    const signature = (r?: ProviderRoute) => r?.mode === "proxy" ? `proxy:${r.proxyId ?? ""}` : r?.mode ?? "inherit";
+    if (matches.length && matches.every(p => signature(p.route) === signature(matches[0].route))) {
+      route = matches[0].route ?? route;
+      providerName = matches.map(p => p.name).join("、");
+    } else if (matches.length && !warnedRouteHosts.has(host)) {
+      warnedRouteHosts.add(host);
+      console.warn(`主机 ${host} 对应多个服务商且网络设置冲突，本次跟随全局；建议调用方显式传 providerId。`);
+    }
+  }
+  const kind = route.mode === "inherit" ? (settings.network.directAll ? "direct" : "system") : route.mode;
+  if (kind === "server") return { kind, label: "服务器", providerName };
+  if (kind !== "proxy") return { kind, label: kind === "direct" ? "直连" : "系统代理", providerName };
+  const saved = settings.network.proxies?.find(p => p.id === route.proxyId);
+  const proxy = saved ? normalizeProxyEndpoint(saved) : null;
+  if (!proxy) return { kind, label: "转发:节点不可用", providerName, error: `服务商「${providerName ?? "当前请求"}」设置的转发节点${saved ? "地址非法" : "已不存在"}，请在 设置 → 网络 重新选择；不会自动改为直连` };
+  return { kind, proxy, label: `转发:${proxy.name}`, providerName };
+}
+
+/** 网络库错误可能回显代理 URL 或认证，先脱敏再展示/写日志。 */
+function proxyErrorText(error: unknown, proxy: ProxyEndpoint): string {
+  let text = errMsg(error).replace(/https?:\/\/[^\s/]*@/gi, "https://<已隐藏>@");
+  for (const secret of [proxy.username, proxy.password]) {
+    if (!secret) continue;
+    for (const value of new Set([secret, encodeURIComponent(secret)])) text = text.split(value).join("<已隐藏>");
+  }
+  return redactSecrets(text);
 }
 
 /* ---------------- 死代理检测 ----------------
@@ -138,7 +192,7 @@ async function probeDeadProxy(): Promise<string | null> {
       return (
         `检测到 Windows 系统代理仍指向 ${proxyHost}:${port}，但没有程序在监听（VPN/代理没开？）。` +
         `请开启 VPN，或在 Windows 设置 → 网络和 Internet → 代理 中关闭「使用代理服务器」后重试；` +
-        `中转站支持直连时也可在「设置 → 模型 → 网络」开启「公网请求强制直连」。`
+        `服务商支持直连时，也可在服务商的「网络」中选择「直连」。`
       );
     }
     return null;
@@ -159,11 +213,14 @@ const DEFAULT_TIMEOUT_MS = 90_000;
 export async function xfetch(
   input: string | URL,
   init?: RequestInit,
-  opts?: { timeoutMs?: number | null; dispatchGuard?:RemoteDispatchGuard; /** 敏感本机观察只记状态/耗时，不读取或克隆正文。 */ metadataOnly?: boolean; /** 仅媒体GET/HEAD显式保留非Latin-1响应头原字节。 */ byteSafeResponseHeaders?: boolean },
+  opts?: RouteOptions & { timeoutMs?: number | null; dispatchGuard?:RemoteDispatchGuard; /** 敏感本机观察只记状态/耗时，不读取或克隆正文。 */ metadataOnly?: boolean; /** 仅媒体GET/HEAD显式保留非Latin-1响应头原字节。 */ byteSafeResponseHeaders?: boolean },
 ): Promise<Response> {
   const started = performance.now();
+  let route = resolveRoute(input, opts);
+  const serverRoute = route.kind === "server";
   const timeoutMs = opts?.timeoutMs === null ? null : (opts?.timeoutMs ?? DEFAULT_TIMEOUT_MS);
   let timedOut = false;
+  let requestStarted = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let signal = init?.signal;
   if (timeoutMs != null) {
@@ -182,6 +239,11 @@ export async function xfetch(
   }
   const dispatch=()=>{signal?.throwIfAborted();if(timeoutMs!=null&&performance.now()-started>=timeoutMs){timedOut=true;throw Error('远程本镜提交前原请求等待已到期');}opts!.dispatchGuard!.assertDispatch();opts!.dispatchGuard!.onDispatch();};
   try {
+    if (route.error) throw new Error(route.error);
+    signal?.throwIfAborted();
+    if (serverRoute) route = { ...route, ...await (opts?.coreTest ? ensureProxyCore(opts.coreTest) : serverRouteFor()) };
+    signal?.throwIfAborted();
+    if (!isTauri && route.kind === "proxy") throw new Error("浏览器预览无法使用服务器转发，请在桌面版运行");
     let resp: Response;
     const merged = { ...init, signal } as RequestInit;
     if (isTauri) {
@@ -193,8 +255,9 @@ export async function xfetch(
       }
       const selectedFetch=opts?.byteSafeResponseHeaders?(await import("./tauriMediaFetch")).tauriMediaFetch:tauriFetch;
       if(opts?.dispatchGuard){await opts.dispatchGuard.beforeDispatch();dispatch();}
+      requestStarted = true;
       const host = privateHost(input);
-      if (host) {
+      if (route.kind === "private-direct") {
         // ① 摘掉 Origin：ComfyUI 等本地服务默认开 DNS-rebinding 防护，见到与 Host 不一致的
         //    Origin 直接 403；插件会强塞 webview 的 Origin，传空串是官方留的"显式移除"口子
         //    （需 Cargo.toml 里给 tauri-plugin-http 开 unsafe-headers 特性）。
@@ -203,11 +266,15 @@ export async function xfetch(
         headers.set("Origin", "");
         const bypass = { proxy: { all: { url: "http://127.0.0.1:1", noProxy: host } } };
         resp = await selectedFetch(input as string, { ...merged, headers, ...bypass } as RequestInit);
-      } else if (useSettings.getState().settings.network.directAll) {
+      } else if (route.kind === "direct") {
         // 「公网请求强制直连」：同一手法套到公网地址，防系统代理残留把请求送进死端口
         const pubHost = new URL(String(input)).hostname;
         const bypass = { proxy: { all: { url: "http://127.0.0.1:1", noProxy: pubHost } } };
         resp = await selectedFetch(input as string, { ...merged, ...bypass } as RequestInit);
+      } else if (route.kind === "proxy") {
+        const p = route.proxy!;
+        const proxy = { all: { url: p.url, ...(p.username ? { basicAuth: { username: p.username, password: p.password ?? "" } } : {}) } };
+        resp = await selectedFetch(input as string, { ...merged, proxy } as RequestInit);
       } else {
         resp = await selectedFetch(input as string, merged);
       }
@@ -215,19 +282,29 @@ export async function xfetch(
       if(opts?.dispatchGuard){await opts.dispatchGuard.beforeDispatch();dispatch();}
       resp = await fetch(input, merged);
     }
-    report(input, init, started, resp, undefined, opts?.metadataOnly);
+    report(input, init, started, resp, undefined, opts?.metadataOnly, route.label);
     return resp;
   } catch (e) {
     // 超时要抛中文错误：裸的 AbortError 会被上层当成「用户主动停止」静默恢复待机，节点永远查不到病因
-    if (timedOut) {
-      const err = new Error(`请求超时（达到本机 ${Math.round(timeoutMs! / 1000)} 秒等待上限，尚未收到响应头）：${redactSecrets(String(input)).slice(0, 120)}。服务端可能仍在处理，请先检查任务状态`);
-      report(input, init, started, null, err, opts?.metadataOnly);
-      throw err;
+    if (timedOut) e = new Error(`请求超时（达到本机 ${Math.round(timeoutMs! / 1000)} 秒等待上限，尚未收到响应头）：${redactSecrets(String(input)).slice(0, 120)}。服务端可能仍在处理，请先检查任务状态`);
+    // 保留主动取消的 AbortError，避免把停止操作当作可重试的网络失败。
+    if (isTauri && route.proxy && requestStarted) {
+      const reason = proxyErrorText(e, route.proxy);
+      if (init?.signal?.aborted && !timedOut) {
+        e = new DOMException(reason, "AbortError");
+      } else {
+        const address = new URL(route.proxy.url);
+        const hostPort = `${address.hostname}:${address.port || (address.protocol === "https:" ? "443" : "80")}`;
+        e = new Error(serverRoute ? `经内置代理（我的服务器）请求失败：${reason}。不会自动改为直连或换服务商。` : `经转发节点「${route.proxy.name}」(${hostPort}) 请求失败：${reason}。不会自动改为直连或换服务商。`);
+      }
     }
-    report(input, init, started, null, e, opts?.metadataOnly);
+    if (serverRoute && !requestStarted && !(e instanceof DOMException && e.name === "AbortError")) e = new Error(`经内置代理（我的服务器）请求失败：${redactSecrets(errMsg(e))}。不会自动改为直连或换服务商。`);
+    if (serverRoute && requestStarted && !route.proxy && !(init?.signal?.aborted && !timedOut)) e = new Error(`经系统/Clash（我的服务器）请求失败：${redactSecrets(errMsg(e))}。不会自动改为直连或换服务商。`);
+    report(input, init, started, null, e, opts?.metadataOnly, route.label);
+    if (timedOut) throw e;
     if(opts?.dispatchGuard)throw e;
     // 公网请求网络层失败：排查「系统代理指向死端口」这一最常见的全站秒败场景，给出可操作提示
-    if (isTauri && !privateHost(input)) {
+    if (isTauri && route.kind === "system") {
       const hint = await detectDeadProxy();
       if (hint && e instanceof Error) {
         const wrapped = new Error(`${e.message}\n\n⚠ ${hint}`);

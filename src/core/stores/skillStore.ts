@@ -38,11 +38,11 @@ function builtinSkills(): MomoSkill[] {
   return [
     ...agentRuntimeSkillSeeds(),
     {id:'builtin-poster-reconstruction',name:'海报可编辑重建',version:'1.0.0',source:'builtin',kind:'workflow',description:'仅在可编辑海报入口规划图层，保留已校对文案和产品 Logo。',contexts:['poster.layout'],phase:'analyze',output:'poster-plan',instructions:POSTER_REBUILD_RULES,variables:[],enabled:true,createdAt:now,updatedAt:now},
-    {id:"builtin-planar-sheet",name:"立体转平面矢量",version:"1.0.0",source:"builtin",kind:"workflow",description:"整张立体效果图重建为平面部件总稿，再转 SVG、原图拆件与模糊件重绘。",contexts:["prompt.image","studio.image","agent.image"],phase:"authoring",purpose:"compile-image-prompt",output:"text",instructions:PLANAR_SHEET_RULES,variables:[],enabled:true,createdAt:now,updatedAt:now},
+    {id:"builtin-planar-sheet",name:"立体转平面矢量",version:"1.0.0",source:"builtin",kind:"workflow",description:"在编辑 → 拆件重绘中，将立体效果图生成平面总稿，识别框选后逐件高清重绘。",contexts:["prompt.image","studio.image","agent.image"],phase:"authoring",purpose:"compile-image-prompt",output:"text",instructions:PLANAR_SHEET_RULES,variables:[],enabled:true,createdAt:now,updatedAt:now},
     {id:"builtin-h3-bilingual-author",name:"H3 中文排版与英文执行",version:"1.0.0",source:"builtin",kind:"workflow",description:"中文文案按 H3 模式排版，翻译英文描述，保留原语对白、可见文字与参考编号。",contexts:["prompt.video","director.segment","agent.video"],phase:"authoring",purpose:"compile-video-prompt",output:"text",instructions:H3_AUTHOR_RULES,variables:[],enabled:true,createdAt:now,updatedAt:now},
     {
       id: "builtin-element-decompose", name: "单件视图重绘", version: "1.1.0", source: "builtin", kind: "workflow",
-      description: "将美陈、文化墙立体效果图逐件重建为平面稿，支持正面/背面/底面、配色与尺寸。画布图片 → 编辑 → 元素分层 → 单件视图重绘。",
+      description: "将美陈、文化墙立体效果图逐件重建为平面稿，支持正面/背面/底面、配色与尺寸。识别部件范围并逐件高清重绘。",
       contexts: ["prompt.image", "studio.image", "agent.image"], phase: "authoring", purpose: "compile-image-prompt", output: "text",
       instructions: ELEMENT_FLAT_RULES, triggers: ["单件正面重绘", "单件背面重绘", "单件底面重绘"],
       variables: [

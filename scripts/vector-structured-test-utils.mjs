@@ -16,7 +16,7 @@ const {createCanvas,loadImage}=require(path.resolve('node_modules/.pnpm',canvasP
 export const backend={
   async decode(bytes){
     const image=await loadImage(Buffer.from(bytes)),canvas=createCanvas(image.width,image.height),ctx=canvas.getContext('2d');
-    ctx.fillStyle='#fff';ctx.fillRect(0,0,image.width,image.height);ctx.drawImage(image,0,0);
+    ctx.drawImage(image,0,0);
     return {width:image.width,height:image.height,rgba:ctx.getImageData(0,0,image.width,image.height).data};
   },
   async renderToPixels(svg,width,height){return this.decode(Buffer.from(svg.replace(/<svg\b([^>]*)>/i,(_,attrs)=>`<svg${attrs.replace(/\s(?:width|height)\s*=\s*("[^"]*"|'[^']*')/gi,'')} width="${width}" height="${height}">`)));},

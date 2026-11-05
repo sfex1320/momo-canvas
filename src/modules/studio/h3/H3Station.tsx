@@ -1,3 +1,5 @@
+import {jobCenter} from '../../../core/studio/jobCenter';
+import {useBackgroundSession} from '../../../core/backgroundSession';
 import { NumberInput } from "../../../ui/NumberInput";
 import {H3AuthoringPanel} from "./H3AuthoringPanel";
 import { LocalRevisionPanel } from "./LocalRevisionPanel";
@@ -34,7 +36,10 @@ import { specCapabilityFor } from "../../../core/studio/specCapability";
 import { resolveModelCard } from "../../../core/stores/settingsStore";
 import { ensureMicroReference, microRefLabel, prevSegmentOf } from "../../../core/studio/microRef";
 import { useUi } from "../../../core/stores/uiStore";
-import { errMsg } from "../../../core/utils";
+import { errMsg, matchHotkey } from "../../../core/utils";
+import { useSettings } from "../../../core/stores/settingsStore";
+import { hasCanvasHotkeyOverlay, isTextEditingElement } from "../../../core/hotkeys";
+import { patchClipOverride, clipOverrideOf } from "../../../core/directorTimeline";
 import { DockPanel, InspectorGroup } from "../shared/DockPanel";
 import { SkillBindingCard } from "../shared/SkillBindingCard";
 import { AgentStyleBibleVersionControls } from "../characters/MaterialStation";
@@ -521,13 +526,15 @@ function StatusPill({ status }: { status: SegmentStatus }) {
 /* ================= 中栏：暗色舞台 ================= */
 
 function ComfyTakeRecoveryControls({project,segment}:{project:DirectorProject;segment:DirectorSegment}) {
+  const {useState,useRef}=useBackgroundSession(`director-recovery:${project.id}:${segment.id}`);
   const [operation,setOperation]=useState<{takeId:string;kind:'query'|'recover'}|null>(null),[message,setMessage]=useState('');
   const controller=useRef<AbortController|null>(null),mounted=useRef(true);
-  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;controller.current?.abort();};},[]);
+  
   const takes=(segment.takes??[]).filter(t=>t.bibleInput&&t.status==='unknown');
   const run=async(takeId:string,kind:'query'|'recover')=>{
     if(controller.current)return;
     const abort=new AbortController();controller.current=abort;setOperation({takeId,kind});setMessage(kind==='query'?'正在查询原任务…':'正在取回原任务结果并保存图库…');
+    const job=jobCenter.begin({projectId:project.id,segmentId:segment.id,kind:'extract',label:'查询/取回原任务',cancellable:true,cancelRun:()=>abort.abort()});
     try {
       if(kind==='query'){
         const evidence=await queryDirectorPinnedTake(project.id,segment.id,takeId,abort.signal);
@@ -536,7 +543,8 @@ function ComfyTakeRecoveryControls({project,segment}:{project:DirectorProject;se
         const result=await recoverDirectorPinnedComfyTake(project.id,segment.id,takeId,abort.signal);
         if(mounted.current&&!abort.signal.aborted)setMessage(result.reused?'已复用原图库结果；保持当前采用版本':'原结果已保存图库，等待选片采用');
       }
-    }catch(error){if(mounted.current)setMessage(abort.signal.aborted?'已停止本次查询/取回，保留原任务与已保存结果':errMsg(error));}
+      job.done();
+    }catch(error){if(abort.signal.aborted)job.cancel();else job.fail(errMsg(error));if(mounted.current)setMessage(abort.signal.aborted?'已停止本次查询/取回，保留原任务与已保存结果':errMsg(error));}
     finally{if(controller.current===abort)controller.current=null;if(mounted.current)setOperation(null);}
   };
   if(!takes.length&&!message)return null;
@@ -582,6 +590,7 @@ function MonitorStage({
   const [time, setTime] = useState(0);
   const [dur, setDur] = useState(0);
   const [confirmTake, setConfirmTake] = useState<string | null>(null);
+  const hotkeys = useSettings(s => s.settings.hotkeys);
 
   const take = seg ? monitorTake(seg.takes, seg.approvedTakeId, ctx.takeId) : undefined;
   const running = (seg?.takes ?? []).some((t) => t.status === "running" || t.status === "queued");
@@ -633,7 +642,43 @@ function MonitorStage({
   };
 
   return (
-    <section className="st-stage" style={{ flex: 1 }}>
+    <section className="st-stage" style={{ flex: 1 }} tabIndex={0} aria-label="导演台监看器"
+      onPointerDownCapture={event => {
+        if (!isTextEditingElement(event.target as Element)) event.currentTarget.focus({ preventScroll: true });
+      }}
+      onKeyDown={event => {
+        const e = event.nativeEvent;
+        if (e.defaultPrevented || e.repeat || e.isComposing || isTextEditingElement(event.target as Element) || hasCanvasHotkeyOverlay()) return;
+        const hit = (action: keyof typeof hotkeys) => matchHotkey(e, hotkeys[action]);
+        const v = videoRef.current;
+        let handled = true;
+        if (hit('dirPlayPause')) { if (v) { if (v.paused) void v.play().catch(() => {}); else v.pause(); } }
+        else if (hit('dirPrevFrame') || hit('dirNextFrame')) {
+          if (v) { v.pause(); v.currentTime = Math.max(0, Math.min(Number.isFinite(v.duration) ? v.duration : dur, v.currentTime + (hit('dirPrevFrame') ? -1 : 1) / 30)); }
+        } else if (hit('dirPrevSeg')) step(-1);
+        else if (hit('dirNextSeg')) step(1);
+        else if (hit('dirSetIn') || hit('dirSetOut')) {
+          if (seg && v && Number.isFinite(v.duration) && v.duration > 0) {
+            const overrides = clipOverrideOf(project, seg.id), point = v.currentTime;
+            if (hit('dirSetIn') && point < (overrides.outSec ?? v.duration)) patchClipOverride(project.id, seg.id, { inSec: point });
+            if (hit('dirSetOut') && point > (overrides.inSec ?? 0)) patchClipOverride(project.id, seg.id, { outSec: point });
+          }
+        } else if (hit('dirApprove')) { if (seg && take && !take.approved) approveTake(project.id, seg.id, take.id); }
+        else if (hit('dirRegen')) { if (!busy && seg) onGenerate(); }
+        else if (hit('dirPrompt')) {
+          updateProject(project.id, { studioUi: { ...(project.studioUi ?? { station: 'h3' }), inspectorOpen: { ...project.studioUi?.inspectorOpen, prompt: true } } });
+          requestAnimationFrame(() => {
+            const heading = [...document.querySelectorAll<HTMLElement>('.h3-right .st-group-h')].find(el => el.textContent?.startsWith('提示词'));
+            const editor = [...(heading?.parentElement?.querySelectorAll<HTMLTextAreaElement>('textarea:not(:disabled)') ?? [])].find(el => !el.closest('details:not([open])') && el.getClientRects().length > 0);
+            editor?.focus();
+          });
+        } else if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && /^[1-9]$/.test(e.key)) {
+          const chosen = doneTakes[Number(e.key) - 1]; if (chosen) ctx.setTake(chosen.id);
+        } else if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && ['j', 'k', 'l'].includes(e.key.toLowerCase())) {
+          if (v) { if (e.key.toLowerCase() === 'k') { v.pause(); v.playbackRate = 1; } else { v.playbackRate = e.key.toLowerCase() === 'j' ? Math.max(.25, v.playbackRate / 2) : Math.min(4, v.playbackRate * 2); void v.play().catch(() => {}); } }
+        } else handled = false;
+        if (handled) { event.preventDefault(); event.stopPropagation(); }
+      }}>
       <div className="st-panel-h">
         监看
         {seg ? (
@@ -703,10 +748,10 @@ function MonitorStage({
 
       {/* 控制条 */}
       <div className="h3-mon-ctrl">
-        <button className="st-iconbtn" title="上一片段" onClick={() => step(-1)}><IcArrowL size={16} /></button>
+        <button className="st-iconbtn" title={`上一片段（${hotkeys.dirPrevSeg.toUpperCase()}）`} onClick={() => step(-1)}><IcArrowL size={16} /></button>
         <button
           className="st-iconbtn"
-          title="播放 / 暂停（空格）"
+          title={`播放 / 暂停（${hotkeys.dirPlayPause.toUpperCase()}）`}
           onClick={() => {
             const v = videoRef.current;
             if (!v) return;
@@ -716,7 +761,7 @@ function MonitorStage({
         >
           {playing ? <IcStop size={16} /> : <IcPlay size={16} />}
         </button>
-        <button className="st-iconbtn" title="下一片段" onClick={() => step(1)}><IcArrowR size={16} /></button>
+        <button className="st-iconbtn" title={`下一片段（${hotkeys.dirNextSeg.toUpperCase()}）`} onClick={() => step(1)}><IcArrowR size={16} /></button>
         <button className={`st-iconbtn${ctx.loop ? " on" : ""}`} title="循环播放" onClick={() => ctx.setLoop(!ctx.loop)}><IcRefresh size={15} /></button>
         <button
           className={`st-iconbtn${ctx.muted ? " on" : ""}`}

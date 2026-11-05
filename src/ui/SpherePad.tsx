@@ -7,6 +7,7 @@
  */
 import { useId, useRef, useState } from "react";
 import { useThumb } from "./Thumb";
+import { advanceSphereDrag, dragSpherePoint, projectSpherePoint } from "../core/cameraLight";
 
 const R = 96; // 球面轨道半径
 const CORE = 58; // 内嵌画面圆半径
@@ -25,6 +26,10 @@ export function SpherePad({
   rim,
   shot,
   dimmed,
+  markers,
+  selectedId,
+  onSelect,
+  onMarkerChange,
   onChange,
 }: {
   /** 水平方位角：0 正前方，负左正右，±180 背后 */
@@ -45,17 +50,22 @@ export function SpherePad({
   shot?: number;
   /** 智能模式：参数不生效，标记弱化显示 */
   dimmed?: boolean;
+  markers?: { id: string; az: number; el: number; label: string; enabled: boolean }[];
+  selectedId?: string;
+  onSelect?: (id: string) => void;
+  onMarkerChange?: (id: string, az: number, el: number) => void;
   onChange: (az: number, el: number) => void;
 }) {
   const ref = useRef<SVGSVGElement>(null);
-  const drag = useRef<{ pointerId: number; az: number; el: number; x: number; y: number; moved: boolean; marker: boolean; fine: boolean } | null>(null);
+  const drag = useRef<{ pointerId: number; az: number; el: number; x: number; y: number; moved: boolean; marker: boolean; fine: boolean; sourceId?: string; atRim?: boolean } | null>(null);
   const [dragging, setDragging] = useState(false);
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
   const thumb = useThumb(image);
 
   const cosE = Math.cos(el * RAD);
-  const x = Math.sin(az * RAD) * cosE * R;
-  const y = -Math.sin(el * RAD) * R;
+  const projected = projectSpherePoint(az, el);
+  const x = projected.x * R;
+  const y = projected.y * R;
   /** 深度（朝向观察者为正）：决定前/背面表现 */
   const depth = Math.cos(az * RAD) * cosE;
   const front = depth >= 0;
@@ -72,7 +82,6 @@ export function SpherePad({
 
   // 按下不改角度，区分拖动和点击，避免抓住已有标记时跳回前面。
   const limitEl = mode === "camera" ? 60 : 85;
-  const wrap = (v: number) => ((v + 180) % 360 + 360) % 360 - 180;
   const oppositeAz = Math.round(Math.abs(az) === 90 ? az + Math.sign(az) : az >= 0 ? 180 - az : -180 - az);
   const toVb = (e: React.PointerEvent<SVGSVGElement>) => {
     const b = ref.current!.getBoundingClientRect();
@@ -83,7 +92,11 @@ export function SpherePad({
     if (e.button !== 0 || drag.current) return;
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
-    drag.current = { pointerId: e.pointerId, az, el, x: e.clientX, y: e.clientY, moved: false, marker: !!(e.target as Element).closest(".sp-mark"), fine: e.shiftKey };
+    const marker = (e.target as Element).closest(".sp-mark");
+    const sourceId = marker?.getAttribute("data-source-id") ?? selectedId;
+    const source = markers?.find(m => m.id === sourceId);
+    if (sourceId) onSelect?.(sourceId);
+    drag.current = { pointerId: e.pointerId, az: source?.az ?? az, el: source?.el ?? el, x: e.clientX, y: e.clientY, moved: false, marker: !!marker, fine: e.shiftKey, sourceId };
     setDragging(true);
   };
   const onMove = (e: React.PointerEvent<SVGSVGElement>) => {
@@ -95,9 +108,10 @@ export function SpherePad({
     if (!d.moved && Math.hypot(dx, dy) < 3) return;
     d.moved = true;
     const speed = d.fine ? 0.25 : 1;
-    const naz = wrap(d.az + (dx / b.width) * 300 * speed);
-    const nel = Math.max(-limitEl, Math.min(limitEl, d.el - (dy / b.height) * 180 * speed));
-    onChange(Math.round(naz), Math.round(nel));
+    const next = advanceSphereDrag(d, dx / b.width * 240 / R * speed, dy / b.height * 240 / R * speed, limitEl);
+    const a = Math.round(next.az * 100) / 100, e1 = Math.round(next.el * 100) / 100;
+    if (d.sourceId && onMarkerChange) onMarkerChange(d.sourceId, a, e1);
+    else onChange(a, e1);
   };
   const onUp = (e: React.PointerEvent<SVGSVGElement>) => {
     const d = drag.current;
@@ -107,18 +121,15 @@ export function SpherePad({
     setDragging(false);
     if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
     if (e.type !== "pointerup" || d.moved || d.marker) return;
-    const p = toVb(e), length = Math.hypot(p.x, p.y) || 1;
-    const k = Math.min(1, R / length);
-    const nextEl = Math.max(-limitEl, Math.min(limitEl, -Math.asin(Math.max(-1, Math.min(1, p.y * k / R))) / RAD));
-    const nearAz = Math.asin(Math.max(-1, Math.min(1, p.x * k / R / (Math.cos(nextEl * RAD) || 1e-6)))) / RAD;
-    const nextAz = Math.cos(d.az * RAD) >= 0 ? nearAz : nearAz >= 0 ? 180 - nearAz : -180 - nearAz;
-    onChange(Math.round(nextAz), Math.round(nextEl));
+    const p = toVb(e), start = projectSpherePoint(d.az, d.el);
+    const next = dragSpherePoint(d.az, d.el, p.x / R - start.x, p.y / R - start.y, limitEl);
+    onChange(Math.round(next.az * 100) / 100, Math.round(next.el * 100) / 100);
   };
 
   const mark = (
-    <g transform={`translate(${x},${y}) scale(${front ? 1 : 0.9})`} className={`sp-mark ${mode} ${front ? "" : "back"}`}>
+    <g data-source-id={selectedId} transform={`translate(${x},${y}) scale(${front ? 1 : 0.9})`} className={`sp-mark ${mode} ${front ? "" : "back"}${markers?.find(m => m.id === selectedId)?.enabled === false ? " off" : ""}`}>
       <title>
-        {`${mode === "light" ? "光源" : "机位"} · 水平 ${az}° / 垂直 ${el}°${front ? "" : "（背面）"} —— 按住拖动可 360° 环绕`}
+        {`${mode === "light" ? "光源" : "机位"} · 水平 ${Math.round(az)}° / 垂直 ${Math.round(el)}°${front ? "" : "（背面）"} —— 拖动标记，前后切换保留投影位置`}
       </title>
       <circle r={17} className="sp-hit" />
       {!front ? <circle r={14} className="sp-back-ring" /> : null}
@@ -145,6 +156,7 @@ export function SpherePad({
           <circle r={1.4} className="sp-lens-core" />
         </>
       )}
+      {markers ? <text x={13} y={-12} className="sp-number">{markers.findIndex(m => m.id === selectedId) + 1}</text> : null}
     </g>
   );
 
@@ -230,9 +242,18 @@ export function SpherePad({
           className="sp-cone"
         />
       ) : null}
+      {markers?.filter(m => m.id !== selectedId).map(m => {
+        const p = projectSpherePoint(m.az, m.el), index = markers.indexOf(m);
+        const back = Math.cos(m.az * RAD) < 0;
+        return <g key={m.id} data-source-id={m.id} transform={`translate(${p.x * R},${p.y * R})`} className={`sp-mark sp-secondary light${back ? " back" : ""}${m.enabled ? "" : " off"}`}>
+          <title>{`${index + 1} · ${m.label}${m.enabled ? "" : "（关闭）"} · 拖动调整方位`}</title>
+          <circle r={17} className="sp-hit" /><circle r={11} className="sp-source-dot" />
+          <text className="sp-number" textAnchor="middle" dy=".35em">{index + 1}</text>
+        </g>;
+      })}
       {mark}
     </svg>
-    <div className="sp-hemispheres"><button type="button" className={`chip${front ? " on" : ""}`} onClick={() => !front && onChange(oppositeAz, el)}>前面</button><button type="button" className={`chip${front ? "" : " on"}`} onClick={() => front && onChange(oppositeAz, el)}>背面</button><span>拖动环绕 · 按住 Shift 精调</span></div>
+    <div className="sp-hemispheres"><button type="button" className={`chip${front ? " on" : ""}`} onClick={() => !front && onChange(oppositeAz, el)}>前面</button><button type="button" className={`chip${front ? "" : " on"}`} onClick={() => front && onChange(oppositeAz, el)}>背面</button><span>标记跟手 · Shift 精调</span></div>
     </div>
   );
 }

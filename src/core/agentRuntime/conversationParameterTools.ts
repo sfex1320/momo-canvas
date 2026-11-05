@@ -119,7 +119,7 @@ export function createAgentConversationParameterTools(p: AgentConversationParame
   };
   const schema = { type: "object" as const, additionalProperties: false, required: ["operation"], properties: { operation: { enum: ["inspect", "preview"] }, kind: { enum: KINDS }, runId: idSchema, taskId: idSchema, baseRevision: { type: "integer", minimum: 1 }, value: { type: "object" }, reason: { type: "string", minLength: 1, maxLength: 1200 }, reversesId: idSchema } };
   const preview: CapabilityDef = {
-    id: "canvas.preview_task_parameters", title: "读取或预览原任务参数", risk: "read", inputSchema: schema, validate: value => ({ ...validate(value) }),
+    id: "canvas.preview_task_parameters", meta: { category: "read", costClass: "none", output: "text", landsOnCanvas: false }, title: "读取或预览原任务参数", risk: "read", inputSchema: schema, validate: value => ({ ...validate(value) }),
     description: "operation=inspect只读当前对话/选区的真实任务和参数；metadata须原预览验证。operation=preview需kind=imageSeed/imageSize/imageCount/videoDuration/videoAspect/videoAudio/comfyParameter、runId/taskId/baseRevision/value/reason；Comfy使用inspect返回当前分支公开参数的{key,present,value?}，只改该项且严格按kind/min/max/step/options，布尔不暗转，每次仅一种原事务，不生成。value依次为原seed结构{present,value?}、完整dimensions包、{present:true,value:正安全整数}图片数量（{present:false}恢复原缺省），仍需原模型/协议预览验证上限、{duration:整数字符串}、{present,value?}画幅枚举、{present:true,value:boolean}显式生成音频开关（禁止音效不等于禁止对白/配乐，不自动推导false）；不接record/confirmed/model/批量。可显式reversesId沿原记录镜像恢复，不猜模型能力。",
     confirm: () => ({ type: "none" }),
     async run(value, ctx) {
@@ -159,7 +159,7 @@ export function createAgentConversationParameterTools(p: AgentConversationParame
   };
   const applySchema = { type: "object" as const, additionalProperties: false, required: ["handle"], properties: { handle: idSchema } };
   const apply: CapabilityDef = {
-    id: "canvas.apply_task_parameters", title: "确认采用原任务参数", risk: "write", inputSchema: applySchema,
+    id: "canvas.apply_task_parameters", meta: { category: "edit", costClass: "none", output: "canvas", landsOnCanvas: true }, title: "确认采用原任务参数", risk: "write", inputSchema: applySchema,
     description: "只接本轮preview_task_parameters的私有handle；预览及写前均为自主助手且同对话原任务也是自主模式时，可沿原策略采用零生成参数事务，其余须原对话明确确认。模式/参数/归属/版本变化拒绝；过期、失败或未知不盲重投；不生成、不自动执行下游。",
     validate: validateHandle,
     confirm(channelName, value) {

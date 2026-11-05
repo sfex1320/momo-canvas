@@ -6,6 +6,7 @@ import { mapPosterRect, multiplyPosterMatrices, posterOutputSize } from './geome
 import {sourceAlphaCeiling} from './reliability.ts';
 import {isolationIssues} from './isolation.ts';
 import {productLinkNumbers} from './products.ts';
+import {loadImg} from '../maskCanvas';
 
 /** 可注入本机字体登记及画布，服务不读取store，也不调用模型。 */
 export type PosterRenderer = {
@@ -15,7 +16,7 @@ export type PosterRenderer = {
 };
 const browserRenderer: PosterRenderer = {
   createCanvas(w,h) { const c=document.createElement('canvas');c.width=w;c.height=h;return c; },
-  loadImage(src) { return new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(Error('海报图层读取失败'));img.src=src;}); },
+  loadImage: loadImg,
   // 字体名必须由调用方的真实字体清单核验，浏览器的 fonts.check 会把回退字体误判为存在。
   hasFont:()=>false,
 };
@@ -46,36 +47,42 @@ function matrixFor(t:PosterText):PosterMatrix {
   const r=t.rotationDeg*Math.PI/180;
   return multiplyPosterMatrices(t.transform,[Math.cos(r),Math.sin(r),-Math.sin(r),Math.cos(r),0,0]);
 }
-function textData(t:PosterText):LayerTextData {
+export function textData(t:PosterText):LayerTextData {
   const rgb=parseInt(t.color.slice(1),16);
   return {
-    text:t.confirmedText,shapeType:'point',orientation:'horizontal',antiAlias:'smooth',
+    text:t.confirmedText,shapeType:'point',orientation:t.orientation??'horizontal',antiAlias:'smooth',
     transform:multiplyPosterMatrices(matrixFor(t),[1,0,0,1,0,t.baselinePx]),
     style:{font:{name:t.fontPostScriptName},fontSize:t.fontSizePx,autoLeading:false,leading:t.lineHeightPx,tracking:t.letterSpacingPx/t.fontSizePx*1000,autoKerning:false,kerning:0,fillColor:{r:rgb>>16,g:(rgb>>8)&255,b:rgb&255}},
     paragraphStyle:{justification:t.align},
   };
 }
 
-function renderText(t:PosterText,renderer:PosterRenderer) {
+/** 竖排按 Unicode 字符逐字定位，列从右向左；横排保留原有换行行为。 */
+export function textRuns(t:PosterText) {
+  const lines=t.confirmedText.replace(/\r\n?/g,'\n').split('\n');
+  return t.orientation==='vertical'?lines.flatMap((line,column)=>[...line].map((text,i)=>({text,x:-column*t.lineHeightPx,y:i*(t.fontSizePx+t.letterSpacingPx)}))):lines.map((text,i)=>({text,x:0,y:i*t.lineHeightPx}));
+}
+
+export function renderText(t:PosterText,renderer:PosterRenderer) {
   validateText(t,renderer);
   const probe=context(renderer.createCanvas(1,1));
   const font=`${t.fontStyle??'normal'} ${t.fontWeight??400} ${t.fontSizePx}px "${(t.fontFamily??t.fontPostScriptName).replace(/["\\]/g,'')}"`;
   probe.font=font;probe.textAlign=t.align;probe.textBaseline='alphabetic';
   // 相同排字参数驱动位图缓存与PSD文字数据；间距由浏览器Canvas实现。
-  probe.letterSpacing=`${t.letterSpacingPx}px`;
-  const lines=t.confirmedText.replace(/\r\n?/g,'\n').split('\n');
+  probe.letterSpacing=`${t.orientation==='vertical'?0:t.letterSpacingPx}px`;
+  const runs=textRuns(t);
   let minX=0,minY=0,maxX=1,maxY=1;
-  for(const [i,line] of lines.entries()){
-    const metrics=probe.measureText(line),baseline=t.baselinePx+i*t.lineHeightPx;
-    minX=Math.min(minX,-metrics.actualBoundingBoxLeft);maxX=Math.max(maxX,metrics.actualBoundingBoxRight);
+  for(const run of runs){
+    const metrics=probe.measureText(run.text),baseline=t.baselinePx+run.y;
+    minX=Math.min(minX,run.x-metrics.actualBoundingBoxLeft);maxX=Math.max(maxX,run.x+metrics.actualBoundingBoxRight);
     minY=Math.min(minY,baseline-metrics.actualBoundingBoxAscent);maxY=Math.max(maxY,baseline+metrics.actualBoundingBoxDescent);
   }
   const matrix=matrixFor(t),rect=mapPosterRect([minX-2,minY-2,maxX-minX+4,maxY-minY+4],matrix);
   if(rect.width>8192||rect.height>8192||rect.width*rect.height>24_000_000)throw Error('文字缓存超过安全尺寸上限');
   const canvas=renderer.createCanvas(rect.width,rect.height),ctx=context(canvas);
   ctx.setTransform(matrix[0],matrix[1],matrix[2],matrix[3],matrix[4]-rect.left,matrix[5]-rect.top);
-  ctx.font=font;ctx.textAlign=t.align;ctx.textBaseline='alphabetic';ctx.fillStyle=t.color;ctx.letterSpacing=`${t.letterSpacingPx}px`;
-  lines.forEach((line,i)=>ctx.fillText(line,0,t.baselinePx+i*t.lineHeightPx));
+  ctx.font=font;ctx.textAlign=t.align;ctx.textBaseline='alphabetic';ctx.fillStyle=t.color;ctx.letterSpacing=`${t.orientation==='vertical'?0:t.letterSpacingPx}px`;
+  runs.forEach(run=>ctx.fillText(run.text,run.x,t.baselinePx+run.y));
   return {canvas,left:rect.left,top:rect.top,text:textData(t)};
 }
 

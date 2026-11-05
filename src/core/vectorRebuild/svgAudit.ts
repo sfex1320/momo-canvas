@@ -15,7 +15,9 @@ const numericAttrs = new Set(["d", "points", "transform", "gradientTransform", "
 const attrs: Record<string, string[]> = {
   text: ["space", "font-family", "font-weight", "font-style", "font-size", "letter-spacing", "text-anchor", "fill", "transform"], tspan: ["x","y"],
   svg: ["width", "height", "viewBox", "version", "id", "x", "y", "preserveAspectRatio", ...presentation],
-  g: [...shape, "data-part", "data-z"], path: [...shape, "d"], defs: ["id"], title: ["id"], desc: ["id"], metadata: ["id"],
+  g: [...shape, "data-part", "data-z", "data-part-id", "data-parent-shoe", "data-layer"],
+  path: [...shape, "d", "data-element", "data-role", "data-source-path", "data-lace-index", "data-over", "data-under"],
+  defs: ["id"], title: ["id"], desc: ["id"], metadata: ["id"],
   linearGradient: ["id", "x1", "y1", "x2", "y2", "gradientUnits", "gradientTransform", "spreadMethod", "color-interpolation", "href"],
   radialGradient: ["id", "cx", "cy", "r", "fx", "fy", "fr", "gradientUnits", "gradientTransform", "spreadMethod", "color-interpolation", "href"],
   stop: ["offset", "stop-color", "stop-opacity"], clipPath: ["id", "clipPathUnits", "transform"],
@@ -24,6 +26,13 @@ const attrs: Record<string, string[]> = {
   polyline: [...shape, "points"], polygon: [...shape, "points"],
 };
 function checkValue(name: string, value: string): void {
+  // 结构标签只开放上表的精确名称；实体解码后检查，不将其当作CSS或外部引用。
+  if (name.startsWith("data-")) {
+    if (value.length > 256 || /[<>\u0000-\u001f\u007f-\u009f]/.test(value) || /url\s*\(/i.test(value)) throw Error(`属性${name}的结构标签值无效`);
+    if (name === "data-lace-index" && (!/^\d+$/.test(value) || !Number.isSafeInteger(Number(value)))) throw Error("data-lace-index须为非负安全整数");
+    // 空串表示没有交叉；非空时只允许空格分隔的ID，不解析为绘图引用。
+    if ((name === "data-over" || name === "data-under") && value !== "" && !/^[\p{L}_][\p{L}\p{M}\p{N}_.-]*(?: +[\p{L}_][\p{L}\p{M}\p{N}_.-]*)*$/u.test(value)) throw Error(`属性${name}须为空格分隔的ID列表`);
+  }
   if (name === "clip-rule" && value !== "nonzero" && value !== "evenodd") throw Error("clip-rule只允许nonzero或evenodd");
   if (name === "clipPathUnits" && value !== "userSpaceOnUse" && value !== "objectBoundingBox") throw Error("clipPathUnits只允许userSpaceOnUse或objectBoundingBox");
   if (name === "stroke-miterlimit" && (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(value) || !Number.isFinite(Number(value)) || Number(value) < 1 || Number(value) > 64)) throw Error("stroke-miterlimit须为1..64单个有限无单位数");
