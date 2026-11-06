@@ -85,8 +85,8 @@ try{
  });
  assert.equal(await page.locator('.qe-task input:checked').count(),0);
  await measure('select-all-invert',async()=>{for(let n=0;n<10;n++){await page.getByRole('button',{name:'全选',exact:true}).click();await page.getByRole('button',{name:'反选',exact:true}).click();}});
- await measure('shift-merge-selection',async()=>{for(let n=0;n<10;n++){const row=page.locator('.qe-task-name').nth(n);await row.click({modifiers:['Shift']});}assert.equal(await page.locator('.qe-task.merge-selected').count(),10);});
- await page.keyboard.press('Escape');await page.getByRole('button',{name:'全选',exact:true}).click();
+ await measure('shift-range-selection',async()=>{await page.locator('.qe-task-name').first().click();for(let n=1;n<10;n++){const row=page.locator('.qe-task-name').nth(n);await row.click({modifiers:['Shift']});}assert.equal(await page.locator('.qe-task.merge-selected').count(),10);});
+ await page.keyboard.press('Escape');await page.getByRole('button',{name:'全选',exact:true}).click();await page.locator('.qe-task-name').first().click();
  const cdp=await page.context().newCDPSession(page);await cdp.send('HeapProfiler.enable');await cdp.send('HeapProfiler.collectGarbage');result.heapBefore=(await cdp.send('Runtime.getHeapUsage')).usedSize;
  await page.getByRole('button',{name:'批量重绘',exact:true}).click();await page.waitForFunction(()=>window.panelQA.progressTicks>=1);
  await measure('progress-only-five-seconds',async()=>{const target=await page.evaluate(()=>window.panelQA.progressTicks+5);await page.waitForFunction(target=>window.panelQA.progressTicks>=target,target,{timeout:10000});});

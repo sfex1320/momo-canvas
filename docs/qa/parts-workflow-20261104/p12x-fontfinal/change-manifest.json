@@ -1,0 +1,82 @@
+{
+  "baselineTree": "7cfa56725e0e4e94fbe2af7860d8cf02281f3470",
+  "branch": "codex/p12x-fontfinal",
+  "comparison": "任务启动前文件快照；不包含用户未提交基线和换行差异",
+  "quickElementsChangedLines": [
+    319
+  ],
+  "unchangedRegressionTests": [
+    "scripts/test-parts-pdf-font-fallback.mjs",
+    "scripts/test-parts-ocr-auto-runtime.mjs",
+    "scripts/test-parts-merge-text.mjs",
+    "scripts/test-parts-text-sheet-runtime.mjs",
+    "scripts/test-parts-text-vector-runtime.mjs",
+    "scripts/test-quick-elements-runtime.mjs"
+  ],
+  "changes": [
+    {
+      "file": "src/core/partsFontMatch.ts",
+      "beforeSha256": "c8129a49ec7621205bcde9273dd67b441741093ace002ded8c1d6cfda62f7f33",
+      "afterSha256": "5890f8912dce96dcbe41fe69b24732a869f172a77026ed40f8d0d2027d589847",
+      "lines": 308,
+      "crlf": 308,
+      "lf": 0
+    },
+    {
+      "file": "src/core/quickElements.ts",
+      "beforeSha256": "8ce5941cab770ffc6ae3c208983f92b9ede1ccad8bf63eabc41677a1ccea8039",
+      "afterSha256": "002c538e9c04daa0b4fb2263ffe6eff5c939d23d982aa00234ed1820ee61753d",
+      "lines": 511,
+      "crlf": 511,
+      "lf": 0
+    },
+    {
+      "file": "src/modules/canvas/parts/PartSheetTextControls.tsx",
+      "beforeSha256": "331fb53fbb60722ecd9fa133f17ed95a81ee31adcb057e2c0a619dab2290e1b2",
+      "afterSha256": "fcfde2d04128bf35563f10d1b24ae00e5375026148ed2b50c295d7e33e9dd589",
+      "lines": 79,
+      "crlf": 79,
+      "lf": 0
+    },
+    {
+      "file": "src/modules/canvas/parts/PartTextControls.tsx",
+      "beforeSha256": "f99eef3f0debc434e647619f119642178ff6868ae453690157df66389a9fc69f",
+      "afterSha256": "93c1ac5a4f9974d3727ff30147d1a2eb35ce3ed7ee3d706450ad9bda3a5e802f",
+      "lines": 73,
+      "crlf": 73,
+      "lf": 0
+    },
+    {
+      "file": "scripts/test-parts-font-match.mjs",
+      "beforeSha256": "e2c987d1717014ce0a1da17a9765fac2fcc66436ce6de1d6740ad56aa48548dc",
+      "afterSha256": "da22127e39143939696a3ca573492b1f4cdbe51d28dee649c13425ef20dd6b00",
+      "lines": 264,
+      "crlf": 264,
+      "lf": 0
+    },
+    {
+      "file": "scripts/test-parts-font-match-runtime.mjs",
+      "beforeSha256": "872d109a0b767cca4e093782225dd130acf4e323acdb8b14d6845647d9ef9fe4",
+      "afterSha256": "d9a8a5c7c6f959d64b19561514cf24cf705050d928e7a1683181e2e68ab7e5c3",
+      "lines": 217,
+      "crlf": 217,
+      "lf": 0
+    },
+    {
+      "file": "scripts/p12-text-real-browser.mjs",
+      "beforeSha256": "7defa31016f1fe0484aa0bde21d0167056d1381c1098389558447f728727a690",
+      "afterSha256": "4a742f845eebd0bd78a7ffb28a6f1d07f855d31795e11a761e25a7693c705c27",
+      "lines": 89,
+      "crlf": 0,
+      "lf": 89
+    },
+    {
+      "file": "scripts/p12-text-real-e2e.mjs",
+      "beforeSha256": "be728d6b76cb00279623d8abab8b6f053b8d41a94035e45034842568d366f3bc",
+      "afterSha256": "1252158c9ba9de68efa5156adea920be1b3be015d8fbda31c895c4766169c1f9",
+      "lines": 187,
+      "crlf": 0,
+      "lf": 187
+    }
+  ]
+}

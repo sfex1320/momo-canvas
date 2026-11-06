@@ -70,9 +70,10 @@ function gpuFlags(labels:NumericArray,rgba:NumericArray,palette:Pick<PaletteColo
   }
 }
 
-export async function checkCore(labels:NumericArray,rgba:NumericArray,palette:Pick<PaletteColor,'rgb'>[],black:number,w:number,h:number,device:ComputeDevice='auto'):Promise<{metrics:CoreBlackMetrics;report:ComputeReport}>{
+export async function checkCore(labels:NumericArray,rgba:NumericArray,palette:Pick<PaletteColor,'rgb'|'gradient'>[],black:number,w:number,h:number,device:ComputeDevice='auto'):Promise<{metrics:CoreBlackMetrics;report:ComputeReport}>{
   let reason:string|undefined;
   if(device!=='cpu')try{
+    if(palette.some(c=>c.gradient))throw Error('渐变核心分类使用逐像素预测色，转 CPU');
     const {bytes,renderer}=gpuFlags(labels,rgba,palette,black,w,h),counts=[0,0,0,0,0,0];
     // GPU 完成逐像素最近主色/八邻域分类；CPU 只汇总整数标志，不重新分类。
     for(let i=0;i<bytes.length;i+=4)for(let k=0;k<6;k++)counts[k]+=(bytes[i]>>k)&1;

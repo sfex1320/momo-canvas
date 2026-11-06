@@ -11,6 +11,9 @@ assert.ok(runtime,'请通过 MOMO_QA_NODE_MODULES 指定隔离浏览器/画布�
 const require=createRequire(import.meta.url),{chromium}=require(join(runtime,'playwright')),{createCanvas}=require(join(runtime,'@napi-rs/canvas'));
 const dir=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/quick-elements-20261010');await mkdir(dir,{recursive:true});
 const png=(w,h,opaque=false)=>{const c=createCanvas(w,h),ctx=c.getContext('2d');if(opaque){ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);}ctx.fillStyle='#358452';ctx.fillRect(Math.floor(w*.2),Math.floor(h*.2),Math.ceil(w*.6),Math.ceil(h*.6));return c.toBuffer('image/png').toString('base64');};
+const {createServer}=await import('vite');
+const qaServer=process.env.MOMO_QA_URL?undefined:await createServer({configFile:false,root:process.cwd(),cacheDir:resolve('work/build-cache/p12x-textstate/quick-runtime-vite'),optimizeDeps:{entries:['scripts/qa/quick-elements.html'],noDiscovery:true,include:['react','react/jsx-runtime','react/jsx-dev-runtime','react-dom','react-dom/client','zustand','zustand/react/shallow','nanoid','@xyflow/react','ag-psd','jszip','pdfjs-dist','opencc-js','opencc-js/t2cn','@tauri-apps/api/core','@tauri-apps/api/path','@tauri-apps/api/event','@tauri-apps/api/app','@tauri-apps/api/window','@tauri-apps/plugin-dialog','@tauri-apps/plugin-fs','@tauri-apps/plugin-store','@tauri-apps/plugin-http','@tauri-apps/plugin-updater','@tauri-apps/plugin-process','@crabnebula/tauri-plugin-drag']},server:{host:'::1',port:Number(process.env.MOMO_QA_PORT??1493),strictPort:true,hmr:false,watch:{ignored:['**/work/**','**/docs/**','**/src-tauri/**']}}});
+await qaServer?.listen();
 const browser=await chromium.launch({headless:true});let count=0;const results=[];
 const ok=(name,fn)=>{fn();count++;results.push(name);console.log(`通过：${name}`);};
 const page=await browser.newPage({viewport:{width:1280,height:900},acceptDownloads:true});
@@ -315,7 +318,7 @@ try{
  assert.ok(await page.evaluate(()=>window.qeQA.job().planError));
  count++;results.push('关闭重开后识图失败恢复可重试状态');
  }
-}finally{await writeFile(join(dir,'loading.json'),JSON.stringify({pendingRequests:[...pendingRequests]},null,2));await browser.close();await writeFile(join(dir,'runtime-results.json'),JSON.stringify({checks:count,results,errors},null,2));}
+}finally{await writeFile(join(dir,'loading.json'),JSON.stringify({pendingRequests:[...pendingRequests]},null,2));await browser.close();await qaServer?.close();await writeFile(join(dir,'runtime-results.json'),JSON.stringify({checks:count,results,errors},null,2));}
 assert.deepEqual(errors,[]);console.log(`快速拆件真实执行器与协议 ${count} 项通过`);
 
 // P4：真实文字/组装/导出组件，OCR、LaMa、字体登记与矢量边界使用本地桩。

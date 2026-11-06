@@ -1,0 +1,109 @@
+{
+  "environment": {
+    "TEMP": "G:\\Project\\momo-wt\\p12x-font\\work\\build-cache\\p12x-font",
+    "MOMO_QA_PORT": "1443",
+    "node": "v24.14.0"
+  },
+  "results": [
+    {
+      "id": "unit",
+      "command": "node scripts/test-parts-font-match.mjs",
+      "exitCode": 0,
+      "started": "2026-11-05T20:11:55.389Z",
+      "ended": "2026-11-05T20:11:56.942Z"
+    },
+    {
+      "id": "font-runtime",
+      "command": "node scripts/test-parts-font-match-runtime.mjs",
+      "exitCode": 0,
+      "started": "2026-11-05T20:11:56.944Z",
+      "ended": "2026-11-05T20:12:02.881Z"
+    },
+    {
+      "id": "ocr-auto",
+      "command": "node scripts/test-parts-ocr-auto-runtime.mjs",
+      "exitCode": 1,
+      "started": "2026-11-05T20:12:02.889Z",
+      "ended": "2026-11-05T20:12:08.426Z"
+    },
+    {
+      "id": "text-sheet",
+      "command": "node scripts/test-parts-text-sheet-runtime.mjs",
+      "exitCode": 0,
+      "started": "2026-11-05T20:12:08.428Z",
+      "ended": "2026-11-05T20:12:37.066Z"
+    },
+    {
+      "id": "text-vector",
+      "command": "node scripts/test-parts-text-vector-runtime.mjs",
+      "exitCode": 0,
+      "started": "2026-11-05T20:12:37.068Z",
+      "ended": "2026-11-05T20:13:41.990Z"
+    },
+    {
+      "id": "poster-psd",
+      "command": "node scripts/test-poster-psd.mjs",
+      "exitCode": 0,
+      "started": "2026-11-05T20:13:41.993Z",
+      "ended": "2026-11-05T20:13:46.856Z"
+    },
+    {
+      "id": "tsc",
+      "command": "node node_modules/typescript/bin/tsc --noEmit",
+      "exitCode": 0,
+      "started": "2026-11-05T20:13:46.859Z",
+      "ended": "2026-11-05T20:14:27.587Z"
+    },
+    {
+      "id": "build",
+      "command": "node node_modules/vite/bin/vite.js build --configLoader runner --outDir work/build-cache/p12x-font/dist",
+      "exitCode": 0,
+      "started": "2026-11-05T20:14:27.589Z",
+      "ended": "2026-11-05T20:14:48.706Z"
+    }
+  ],
+  "reruns": [
+    {
+      "id": "ocr-auto",
+      "command": "node scripts/test-parts-ocr-auto-runtime.mjs",
+      "exitCode": 0,
+      "log": "ocr-auto.log",
+      "observedAt": "2026-11-05T20:20:45.203Z",
+      "note": "修正阈值后的预期，并加强P11嵌套PSD文字层计数/内容/字体名验证；基线相同PSD失败见 ocr-baseline.log"
+    },
+    {
+      "id": "unit",
+      "command": "node scripts/test-parts-font-match.mjs",
+      "exitCode": 0,
+      "started": "2026-11-05T20:20:45.324Z",
+      "ended": "2026-11-05T20:20:47.339Z",
+      "log": "unit-final.log"
+    },
+    {
+      "id": "font-runtime",
+      "command": "node scripts/test-parts-font-match-runtime.mjs",
+      "exitCode": 0,
+      "started": "2026-11-05T20:20:47.341Z",
+      "ended": "2026-11-05T20:21:00.803Z",
+      "log": "font-runtime-final.log"
+    },
+    {
+      "id": "build",
+      "command": "npm run build -- --configLoader runner --outDir work/build-cache/p12x-font/dist",
+      "exitCode": 0,
+      "started": "2026-11-05T20:21:00.804Z",
+      "ended": "2026-11-05T20:21:53.158Z",
+      "log": "build-final.log"
+    }
+  ],
+  "finalResults": {
+    "unit": 0,
+    "font-runtime": 0,
+    "ocr-auto": 0,
+    "text-sheet": 0,
+    "text-vector": 0,
+    "poster-psd": 0,
+    "tsc": 0,
+    "build": 0
+  }
+}

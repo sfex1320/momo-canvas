@@ -2,7 +2,7 @@ import {visibleBox,placementFromVisible} from '../../../core/partsAssemble';
 import {openPartVector} from '../../../core/partsVector';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import type {QuickElementJob,QuickElementItem} from '../../../core/types';
-import {assembleParts,focusPartsAssembly,cachedPartsAssembly,cachedPartsPreview,partsAssemblyPreview,partsAssemblyItems} from '../../../core/partsAssembly';
+import {assembleParts,focusPartsAssembly,cachedPartsAssembly,cachedPartsPreview,partsAssemblyPreview,partsAssemblyItems,partsAssemblyTexts,partTextLayerId} from '../../../core/partsAssembly';
 import {layerOutputSize} from '../../../core/layerGeometry';
 import {quickElementReady} from '../../../core/quickElementRules';
 import {errMsg} from '../../../core/utils';
@@ -41,16 +41,19 @@ export function AssembleStep({job,busy,onPatch,onAction,onRedraw,onError,selecte
   // 图层清单已按就绪筛选；选层时复用集合，不逐行重复计算重绘指纹。
   const vectorIds=useMemo(()=>new Set(items.map(i=>i.id)),[items]);
   const visible=useMemo(()=>items.filter(i=>!c?.hidden?.includes(i.id)),[items,c?.hidden]);
-  const selected=selectedId??localSelected,active=items.some(i=>i.id===selected)?selected:items[items.length-1]?.id??'';
+  const textLayers=useMemo(()=>items.flatMap(i=>partsAssemblyTexts(view,i).map(layer=>({id:partTextLayerId(i.id,layer.text.id),itemId:i.id,layer}))),[view,items]);
+  const selected=selectedId??localSelected,textSelection=textLayers.find(t=>t.id===selected);
+  const active=textSelection||items.some(i=>i.id===selected)?selected:items[items.length-1]?.id??'';
   const select=(id:string)=>{setLocalSelected(id);onSelect?.(id);};
   const skipped=useMemo(()=>job.items.filter(i=>i.selected&&!quickElementReady(job,i)),[job]);
   const patchItem=(id:string,patch:Partial<QuickElementItem>)=>onPatch({items:view.items.map(i=>i.id===id?{...i,...patch}:i)});
   const config=(patch:Partial<NonNullable<QuickElementJob['assembly']>>)=>onPatch({items:view.items,assembly:{outputScale:2,background:'sampled',fingerprint:'',...c,...patch}});
   return <div className="qe-body qe-assemble">
     <AssemblyPreview src={preview} reference={reference} loading={loading}>
-      {!!visible.length&&<PosterPlanOverlay plan={visible.map(i=>({...i,role:'subject',box:visibleBox(i.placement!.box,i.placement!.alpha)}))} selectedId={active} size={job.sourceSize} disabled={busy} stacking="order"
+      {!!visible.length&&<PosterPlanOverlay plan={visible.map(i=>({...i,role:'subject',box:visibleBox(i.placement!.box,i.placement!.alpha)}))} selectedId={textSelection?'':active} size={job.sourceSize} disabled={busy} stacking="order"
         aspect={id=>{const p=visible.find(i=>i.id===id)!.placement!,b=visibleBox(p.box,p.alpha);return b[2]*job.sourceSize.width/(b[3]*job.sourceSize.height);}} onSelect={select}
         onChange={(id,box)=>{const item=items.find(i=>i.id===id)!;patchItem(id,{placement:{...item.placement!,box:placementFromVisible(box,item.placement!.alpha),manual:true}});}}/>}
+      {textSelection&&!c?.hidden?.includes(textSelection.itemId)&&!c?.hidden?.includes(textSelection.id)&&<div className="qe-text-highlight" data-text-highlight={textSelection.id} role="img" aria-label={`选中文字：${textSelection.layer.text.confirmedText}`} style={{left:`${textSelection.layer.box[0]*100}%`,top:`${textSelection.layer.box[1]*100}%`,width:`${textSelection.layer.box[2]*100}%`,height:`${textSelection.layer.box[3]*100}%`}}/>}
     </AssemblyPreview>
     <section className="qe-controls"><div className="qe-assembly-heading"><h3>④ 原位组装</h3><small>{loading?'正在更新预览…':'可直接进入⑤导出'}</small></div>
       {!!skipped.length&&<div className="qe-skipped" role="region" aria-label="未就绪部件"><span>未就绪，组装时跳过（{skipped.length}）</span><div className="qe-toolbar">{skipped.map(i=><button key={i.id} className="btn sm" disabled={busy} onClick={()=>onRedraw(i.id)}>{i.name}</button>)}</div></div>}

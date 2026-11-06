@@ -18,7 +18,7 @@ const stubs={
  './imageGeneration':`export const generateImage=async(card,req)=>{globalThis.__w5.cloudRequests.push({card,req});return ['cloud-raw'];};`,
  './pricing':`export const estimateCost=()=>{globalThis.__w5.costCalls++;return 2;};`,
  './capability/budget':`export const budgetGate=(...args)=>{globalThis.__w5.budgetCalls++;globalThis.__w5.budgets.push(args);return {};};`,
- './partsText':`export const checkPartResultText=async(_,r)=>r;`,
+ './partsText':`export const checkPartResultText=async(_,r)=>r;export const partTextReference=async(_,__,src)=>({src,preprocessed:false});export const supplementMergedPartText=async j=>j;export const autoCleanPartText=async i=>i;`,
  './partsPixelClient':`export const retainPartsPixelSheet=()=>()=>{};export const runPartsPixelTask=async t=>globalThis.__w5.pixel(t);`,
  './runControl':`export const beginTask=()=>globalThis.__w5.controller.signal;export const endTask=()=>{};export const abortNode=()=>globalThis.__w5.controller.abort();export const acquireSlot=async()=>()=>{};export const useRunTasks={getState:()=>({tasks:{}})};`,
  './utils':`let n=0;export const uid=()=>String(++n);export const errMsg=e=>e.message;export const parseJsonLoose=JSON.parse;export const sanitizeFilename=s=>s;export const isTauri=false;export const toDataUrl=()=>{throw Error('禁止网络');};`,

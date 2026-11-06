@@ -1,4 +1,16 @@
 import type { SmartVectorConfig } from "../types";
+import type { StructuredOptions } from './structured/types';
+
+/** 缺省键不注入：旧草稿继续走旧算法；显式损坏的设置拒绝保存。 */
+export function structuredColorOptions(value:unknown):Pick<StructuredOptions,'colorCount'|'gradient'|'layering'|'partEngine'|'partVisionModelId'> {
+  const c=(value??{}) as Record<string,unknown>,result:Pick<StructuredOptions,'colorCount'|'gradient'|'layering'|'partEngine'|'partVisionModelId'>={};
+  if(c.colorCount!==undefined){if(typeof c.colorCount!=='number'||!Number.isInteger(c.colorCount)||c.colorCount<2||c.colorCount>32)throw Error('颜色数必须为2–32的整数');result.colorCount=c.colorCount;}
+  if(c.gradient!==undefined){if(c.gradient!=='off'&&c.gradient!=='auto')throw Error('渐变选项无效');result.gradient=c.gradient;}
+  if(c.layering!==undefined){if(c.layering!=='cutout'&&c.layering!=='stacked')throw Error('文字孔洞选项无效');result.layering=c.layering;}
+  if(c.partEngine!==undefined){if(!['local','vision','geometry'].includes(c.partEngine as string))throw Error('部件来源无效');result.partEngine=c.partEngine as 'local'|'vision'|'geometry';}
+  if(c.partVisionModelId!==undefined){if(typeof c.partVisionModelId!=='string'||!c.partVisionModelId.trim()||c.partVisionModelId.length>500)throw Error('部件识图模型无效');result.partVisionModelId=c.partVisionModelId;}
+  return result;
+}
 
 /** 旧智能矢量的缺省值；改名不改变质量档或分层方式。 */
 export const SMART_VECTOR_DEFAULTS: SmartVectorConfig = {

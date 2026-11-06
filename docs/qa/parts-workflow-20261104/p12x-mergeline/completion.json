@@ -1,0 +1,63 @@
+{
+  "checks": [
+    {
+      "name": "merge",
+      "exitCode": 0,
+      "log": "merge.log"
+    },
+    {
+      "name": "dry-run",
+      "exitCode": 0,
+      "log": "dry-run.log"
+    },
+    {
+      "name": "tsc",
+      "exitCode": 0,
+      "log": "tsc.log"
+    },
+    {
+      "name": "ocr-auto",
+      "exitCode": 0,
+      "log": "ocr-auto.log"
+    },
+    {
+      "name": "text-sheet",
+      "exitCode": 0,
+      "log": "text-sheet.log"
+    },
+    {
+      "name": "text-vector",
+      "exitCode": 0,
+      "log": "text-vector.log"
+    },
+    {
+      "name": "text-groups",
+      "exitCode": 0,
+      "log": "text-groups.log"
+    },
+    {
+      "name": "font-match",
+      "exitCode": 0,
+      "log": "font-match.log"
+    },
+    {
+      "name": "build",
+      "exitCode": 0,
+      "log": "build.log"
+    }
+  ],
+  "counts": {
+    "merge": 37,
+    "ocr-auto": 22,
+    "text-sheet": 30,
+    "text-vector": 49,
+    "text-groups": 10,
+    "font-match": 46
+  },
+  "exitCode": 0,
+  "scopeVerified": true,
+  "realOcrLamaVerified": false,
+  "paidRequests": false,
+  "committed": false,
+  "pushed": false
+}

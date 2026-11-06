@@ -20,20 +20,23 @@ export interface PartRef { part: string; near: [number, number] }
 export type StructureCorrection = { source: string } & (
   | { kind: 'ownershipLine'; partA: PartRef; partB: PartRef; line: [[number, number], [number, number]]; sideA: 'left' | 'right' }
   | { kind: 'laceRegion'; shoe: PartRef; box: [number, number, number, number] }
+  | { kind: 'paletteMerge'; from: string[]; into: string }
+  | { kind: 'regionMerge'; box: [number, number, number, number]; into?: string; partial?: boolean; mode?: 'solid'|'gradient' }
 );
 export type ComputeDevice = 'auto' | 'gpu' | 'cpu';
 export interface ComputeReport { device:'GPU'|'CPU'; reason?:string; renderer?:string }
-export interface StructuredOptions { tolerance?: number; computeDevice?: ComputeDevice }
+export interface StructuredOptions { partEngine?: 'local'|'vision'|'geometry'; partVisionModelId?: string; tolerance?: number; computeDevice?: ComputeDevice; colorCount?: number; gradient?: 'off'|'auto'; layering?: 'cutout'|'stacked' }
 export interface StructuredRedrawInput extends RasterPixels { masks?: PartMask[]; options?: StructuredOptions; structureCorrections?: StructureCorrection[] }
 export const STRUCTURED_STAGES = ['主色', '部件', '几何', '笔触', '鞋带', '层序', '补全', '输出'] as const;
 export type StructuredStage = typeof STRUCTURED_STAGES[number];
 export interface StructuredProgress { stage: StructuredStage; completed: number; total: number; detail?:string }
 export type ProgressListener = (progress: StructuredProgress) => void;
-export interface PaletteColor { id: string; rgb: number[]; lab: number[]; hex: string; pixels: number; share: number }
+export type GradientFill = ({type:'linear';x1:number;y1:number;x2:number;y2:number}|{type:'radial';cx:number;cy:number;r:number}) & {stops:{offset:number;color:string}[]; opaqueSource?:true};
+export interface PaletteColor { id: string; rgb: number[]; lab: number[]; hex: string; pixels: number; share: number; gradient?: GradientFill }
 export interface Purified {
   transparent?: boolean;
   labels: Int16Array; coverages: Float32Array[]; palette: PaletteColor[];
-  diagnostics: { stablePixels: number; mixedPixels: number; candidates: { k: number; labMse: number }[]; selected: number; selection: string; alphaPolicy: string };
+  diagnostics: { mergeWarnings?:string[]; stablePixels: number; mixedPixels: number; candidates: { k: number; labMse: number }[]; selected: number; selection: string; alphaPolicy: string };
 }
 export interface Region { index: number; color: number; pixels: number[]; area: number; bbox: number[]; firstPixel: number }
 export interface Components { ids: Int32Array; regions: Region[] }
@@ -84,6 +87,7 @@ export interface Part {
 }
 export interface Face extends Region { owner: number; voteCounts: Record<string, number>; voteConfidence: number }
 export interface PartState {
+  pureGeometry?: boolean;
   parts: Part[]; allParts: Part[]; owners: Int16Array; votes: Int16Array; faces: Face[]; foreground: Uint8Array; background: Uint8Array;
   black: number; white: number; ties: number[][]; cc: Components;
   diagnostics: { foregroundCount: number; fallbackOnlyMasks: string[]; bodyGroups: number; maskPixelsWithoutVote: number; unassignedBlack: number; boundary: string };
@@ -97,14 +101,14 @@ export interface LayerRelation {
   boundaryPixels?: number; rule?: string; rejectedReason?: string;
 }
 export interface LayerOrder { ordered: (Part & { z: number })[]; accepted: LayerRelation[]; rejected: LayerRelation[]; evidence?: LayerEvidence[]; graph?: SkeletonGraph }
-export interface DrawingGeometry { role: string; color: string; points: Point[]; closed: boolean; materialSide?: number; paintMode?: string; description?: string; preserveAlpha?:boolean; alphaInset?:number; underlayMax?:number; sourceStrokeIndices?: number[] }
+export interface DrawingGeometry { role: string; color: string; gradient?: GradientFill; points: Point[]; closed: boolean; materialSide?: number; paintMode?: string; description?: string; preserveAlpha?:boolean; alphaInset?:number; underlayMax?:number; sourceStrokeIndices?: number[] }
 export interface DrawingSource extends Part {
   hasAlphaBase?: boolean;
   bbox: number[]; geometries: DrawingGeometry[]; laceEntries: (Omit<LaceEntry, 'mask'> & { mask?: undefined; contours: { points: Point[]; materialSide: number }[] })[];
   laceColor: string; crossings: Crossing[]; strokeCalibrations: Omit<Stroke, 'points'>[]; hasFaces: boolean;
 }
 export interface DrawingPathMetadata {
-  id: string; role: string; color: string; materialSide?: number; paintMode?: string; description?: string; sourceStrokeIndices?: number[];
+  id: string; role: string; color: string; gradient?: GradientFill; materialSide?: number; paintMode?: string; description?: string; sourceStrokeIndices?: number[];
   laceIndex?: number; width?: number; startWidth?: number; endWidth?: number; calibration?: WidthCalibration;
   centerline?: Point[]; start?: Point; end?: Point; hiddenExtensions?: HiddenExtension[]; over?: string[]; under?: string[];
   occlusionUpper?: string; jointLower?: string;
@@ -119,7 +123,7 @@ export interface VariantSummary { tolerance: number; anchors: number; paths: num
 export interface DrawingPlan {
   transparent?: boolean;
   schema: 'momo-part-redraw-p2'; schemaVersion: 2; name: string; width: number; height: number; sourceSha256: string;
-  options: { tolerance: number; computeDevice?:ComputeDevice; scoreThreshold: number; nmsThreshold: number }; palette: PaletteColor[]; white: number; black: number;
+  options: StructuredOptions & { tolerance: number; scoreThreshold: number; nmsThreshold: number }; palette: PaletteColor[]; white: number; black: number;
   structureCorrections?: StructureCorrection[];
   parts: DrawingPart[]; occlusion: OcclusionRecord[]; variants: VariantSummary[];
   layers: { accepted: LayerRelation[]; rejected: LayerRelation[]; evidence: LayerEvidence[] };

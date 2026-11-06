@@ -1,7 +1,9 @@
 /** P2c 单容差产品管线：栅格后端注入，算法层只消费像素，不访问宿主。 */
 import type { Detection, DrawingPlan, PartMask, ProgressListener, RasterBackend, StructuredRedrawInput, StructuredRedrawResult, StructuredStage, VariantSummary } from './types';
+import {structuredColorOptions} from '../smartConfig';
 import { STRUCTURED_STAGES } from './types';
-import { purify, removeNoise } from './raster';
+import { removeNoise } from './raster';
+import { prepareColorPalette } from './colorMerge';
 import { mergeDetections, voteParts, inferLayers } from './parts';
 import { geometricParts, geometricLayers } from './fallback';
 import { inferMissingLaces, buildDrawingSources, fitDrawing, partMasks } from './drawing';
@@ -25,6 +27,10 @@ function visiblePixels(rgba: Uint8ClampedArray): Uint8ClampedArray {
   return rgba;
 }
 function validate(input: StructuredRedrawInput): number {
+  structuredColorOptions(input.options);
+  const o=input.options;if(o?.colorCount!==undefined&&(!Number.isInteger(o.colorCount)||o.colorCount<2||o.colorCount>32))throw Error('颜色数必须为2–32的整数');
+  if(o?.gradient!==undefined&&!['off','auto'].includes(o.gradient))throw Error('渐变选项无效');
+  if(o?.layering!==undefined&&!['cutout','stacked'].includes(o.layering))throw Error('孔洞叠放选项无效');
   const {width,height,rgba,masks=[]} = input, tolerance = input.options?.tolerance ?? 1;
   if (!Number.isFinite(tolerance) || tolerance < .5 || tolerance > 1.5) throw Error('容差必须在 0.5–1.5 像素之间');
   if (!Number.isInteger(width) || !Number.isInteger(height) || width < 2 || height < 2 || width*height > 16_777_216 || !(rgba instanceof Uint8ClampedArray) || rgba.length !== width*height*4) throw Error('图像像素尺寸无效或超过 1600 万像素');
@@ -38,6 +44,8 @@ function validate(input: StructuredRedrawInput): number {
 /** 保留 P2 的得分/NMS、子字合组、三大感叹号推断规则；不接任何检测运行时。 */
 export function prepareDetections(masks: PartMask[], height: number) {
   const input: Detection[] = masks.map((m,i)=>({label:m.label,score:m.score,box_xyxy:[...m.bbox],mask:m.mask,mask_pixels:m.mask.reduce((n,v)=>n+v,0),source:m.source??`mask-${i+1}`,part:''}));
+  // 视觉框保留中文名称，不套用本地词表与解剖归并。
+  if(input.length&&input.every(d=>d.source.startsWith('vision-')))return {detections:input.map(d=>({...d,part:d.label})),suppressed:[]};
   const merged = mergeDetections(input);
   if (!merged.detections.some(d=>d.part==='文字')) {
     const marks=merged.detections.filter(d=>d.part==='感叹/装饰'&&d.box_xyxy[2]-d.box_xyxy[0]>40&&d.box_xyxy[3]<height*.4);
@@ -57,24 +65,24 @@ export async function structuredRedraw(input: StructuredRedrawInput, backend: Ra
     onProgress?.({stage:name,completed:completed++,total:8,detail:name==='几何'?'几何拟合：CPU 1 线程':`${name}：CPU`});
     const start=performance.now();try{return fn();}finally{timings[name]+=performance.now()-start;}
   };
-  const {purified,sourceLabels,noise}=stage('主色',()=>{const purified=purify(rgba,w,h),sourceLabels=purified.labels.slice(),noise=removeNoise(purified.labels,w,h,3);return {purified,sourceLabels,noise};});
-  const loaded=prepareDetections(input.masks??[],h), semantic=loaded.detections.length>0;
-  const state=stage('部件',()=>semantic?voteParts(purified,loaded.detections,w,h):geometricParts(purified,w,h));
+  const {purified,sourceLabels,noise}=stage('主色',()=>{const purified=prepareColorPalette(rgba,w,h,input.options,structureCorrections),sourceLabels=purified.labels.slice(),noise=removeNoise(purified.labels,w,h,3);return {purified,sourceLabels,noise};});
+  const loaded=prepareDetections(input.masks??[],h), semantic=loaded.detections.length>0, vision=semantic&&loaded.detections.every(d=>d.source.startsWith('vision-'));
+  const state=stage('部件',()=>semantic?voteParts(vision||input.options?.gradient==='auto'||input.options?.layering==='stacked'||purified.palette.some(c=>c.gradient)?{...purified,transparent:true}:purified,loaded.detections,w,h,vision):geometricParts(purified,w,h,input.options?.gradient==='auto'||input.options?.layering==='stacked'));
   for (const p of state.parts) if (semantic) p.semantic=!!p.detection;
-  stage('鞋带',()=>{const corrections=resolveStructureCorrections(state,structureCorrections,w,h);if(semantic)inferMissingLaces(state,purified.labels,w,h,corrections);applyOwnershipLines(state,corrections,w,h);});
-  const layers=stage('层序',()=>semantic?inferLayers(state,purified.labels,w,h):geometricLayers(state,purified.labels,w,h));
-  const {sources,masks}=stage('笔触',()=>{const masks=partMasks(state);return {sources:buildDrawingSources(purified,state,layers,w,h,masks),masks};});
+  stage('鞋带',()=>{const corrections=resolveStructureCorrections(state,structureCorrections,w,h);if(semantic&&!vision)inferMissingLaces(state,purified.labels,w,h,corrections);applyOwnershipLines(state,corrections,w,h);});
+  const layers=stage('层序',()=>semantic&&!vision?inferLayers(state,purified.labels,w,h):geometricLayers(state,purified.labels,w,h));
+  const {sources,masks}=stage('笔触',()=>{const masks=partMasks(state);return {sources:buildDrawingSources(purified,state,layers,w,h,masks,input.options?.layering),masks};});
   let parts:import('./types').DrawingPart[];
   if(fitSources){onProgress?.({stage:'几何',completed:completed++,total:8});const start=performance.now();try{parts=await fitSources(sources,tolerance);}finally{timings['几何']+=performance.now()-start;}}
   else parts=stage('几何',()=>{let completed=0;const total=sources.reduce((n,s)=>n+s.geometries.length+s.laceEntries.reduce((n,e)=>n+e.contours.length,0),0);onProgress?.({stage:'几何',completed,total});return fitDrawing(sources,tolerance,undefined,undefined,()=>onProgress?.({stage:'几何',completed:++completed,total}));});
   const completions:import('./occlusion').CompletionSource[]=[];
-  const occlusion=stage('补全',()=>semantic?completeOcclusion(parts,state,purified,w,h,masks,tolerance,retain?source=>completions.push(source):undefined):[]);
+  const occlusion=stage('补全',()=>semantic&&!vision?completeOcclusion(parts,state,purified,w,h,masks,tolerance,retain?source=>completions.push(source):undefined):[]);
   retain?.({sources,completions,purified,sourceLabels,masks});
   onProgress?.({stage:'输出',completed:7,total:8});const outputStart=performance.now();
   const allPaths=parts.flatMap(p=>p.paths),samples=allPaths.reduce((n,p)=>n+p.deviation.samples,0);
   const variant: VariantSummary={tolerance,anchors:4+allPaths.reduce((n,p)=>n+p.anchors.length,0),paths:allPaths.length,maxDeviation:Math.max(0,...allPaths.map(p=>p.deviation.max)),meanDeviation:allPaths.reduce((n,p)=>n+p.deviation.mean*p.deviation.samples,0)/(samples||1),overTolerance:allPaths.filter(p=>p.deviation.max>tolerance).length,g1MaxSin:Math.max(0,...allPaths.map(p=>p.g1.maxSin))};
   const sourceSha256=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new Uint8Array(rgba)))).map(n=>n.toString(16).padStart(2,'0')).join('');
-  const plan: DrawingPlan={transparent:rgba.some((v,i)=>i%4===3&&v<255),schema:'momo-part-redraw-p2',schemaVersion:2,name:'结构化重绘',width:w,height:h,sourceSha256,options:{tolerance,...(input.options?.computeDevice?{computeDevice:input.options.computeDevice}:{}),scoreThreshold:.3,nmsThreshold:.55},...(structureCorrections.length?{structureCorrections}:{}),palette:purified.palette,white:state.white,black:state.black,parts,occlusion,variants:[variant],layers:{accepted:layers.accepted,rejected:layers.rejected,evidence:layers.evidence??[]},segmentation:{sources:loaded.detections.map(d=>({source:d.source})),missingDefaultGroups:[],suppressed:loaded.suppressed,detections:loaded.detections.map(({mask: _mask,...d})=>d),diagnostics:state.diagnostics,noise}};
+  const plan: DrawingPlan={transparent:rgba.some((v,i)=>i%4===3&&v<255),schema:'momo-part-redraw-p2',schemaVersion:2,name:'结构化重绘',width:w,height:h,sourceSha256,options:{tolerance,...Object.fromEntries(['colorCount','gradient','layering','partEngine','partVisionModelId'].filter(k=>input.options?.[k as keyof typeof input.options]!==undefined).map(k=>[k,input.options![k as keyof typeof input.options]])),...(input.options?.computeDevice?{computeDevice:input.options.computeDevice}:{}),scoreThreshold:.3,nmsThreshold:.55},...(structureCorrections.length?{structureCorrections}:{}),palette:purified.palette,white:state.white,black:state.black,parts,occlusion,variants:[variant],layers:{accepted:layers.accepted,rejected:layers.rejected,evidence:layers.evidence??[]},segmentation:{sources:loaded.detections.map(d=>({source:d.source})),missingDefaultGroups:[],suppressed:loaded.suppressed,detections:loaded.detections.map(({mask: _mask,...d})=>d),diagnostics:state.diagnostics,noise}};
   const svg=layeredSvg(plan),rendered=await backend.renderToPixels(svg,w,h);
   if(rendered.width!==w||rendered.height!==h||rendered.rgba.length!==w*h*4)throw Error('栅格后端返回的像素尺寸不一致');
   const checked=await checkCore(sourceLabels,rendered.rgba,plan.palette,state.black,w,h,input.options?.computeDevice),core=checked.metrics,pixels=pixelMetrics(visiblePixels(rgba),visiblePixels(rendered.rgba),w,h);

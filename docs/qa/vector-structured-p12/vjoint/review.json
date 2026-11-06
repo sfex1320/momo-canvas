@@ -1,0 +1,77 @@
+{
+  "baseline": "26acbd1548e7f7308e3232b27fbb04ca710d7adf",
+  "node": "v24.14.0",
+  "files": [
+    {
+      "file": "src/core/vectorRebuild/structured/gradientRegions.ts",
+      "sha256": "b47e3075c3b85b4151ef4a9de7d69a3c06a8216d1c111f300bbdd9030678fd6f"
+    },
+    {
+      "file": "scripts/test-vector-structured-gradient.mjs",
+      "sha256": "4d20b37bcf5fe81635f3ff45f7c2cc35cc443a11d42c0af265d5032d907238cb"
+    },
+    {
+      "file": "scripts/test-vector-structured-gradient-runtime.mjs",
+      "sha256": "e0473c2f2f99f074a65fa288a611705676ede38583a69dea4257faebd4208799"
+    },
+    {
+      "file": "scripts/test-vector-structured-gradient-real.mjs",
+      "sha256": "8f9a6bc6c726f53612dc0b8fb9b93cd0e1eeb09956e0e477cd68ffddd302f304"
+    }
+  ],
+  "tests": [
+    {
+      "command": "node scripts/test-vector-structured-gradient.mjs",
+      "exitCode": 0
+    },
+    {
+      "command": "node scripts/test-vector-structured-gradient-real.mjs",
+      "exitCode": 0
+    },
+    {
+      "command": "node scripts/test-vector-structured-gradient-runtime.mjs",
+      "exitCode": 0
+    },
+    {
+      "command": "node scripts/test-vector-color-merge.mjs",
+      "exitCode": 0
+    },
+    {
+      "command": "node scripts/test-vector-color-merge-runtime.mjs",
+      "exitCode": 0
+    },
+    {
+      "command": "node scripts/test-vector-structured-unit.mjs",
+      "exitCode": 0
+    },
+    {
+      "command": "node scripts/test-vector-parts.mjs",
+      "exitCode": 0
+    },
+    {
+      "command": "node scripts/test-vector-parts-vision.mjs",
+      "exitCode": 0
+    },
+    {
+      "command": "node scripts/test-vector-parts-vision-runtime.mjs",
+      "exitCode": 0
+    },
+    {
+      "command": "node node_modules/typescript/bin/tsc --noEmit",
+      "exitCode": 0
+    },
+    {
+      "command": "npm run build -- --configLoader runner --outDir work/build-cache/p12x-vjoint/dist",
+      "exitCode": 0
+    }
+  ],
+  "gates": {
+    "content": true,
+    "mae": true,
+    "time": true,
+    "gradient": true,
+    "objects": true,
+    "anchors": true,
+    "day": true
+  }
+}

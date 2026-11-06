@@ -25,3 +25,7 @@ CDR live中文真实条纹FAIL保留；build12在COM前拒绝并要求独立outl
 最终本地包：`W/deliverables/MOMO-Vector-QA-build12-final-20261021.zip`，141294116B，SHA256 `a2cf76e81e89a2fae4bf27c050e9aa7f90ad098eea20ca844512ef912e205325`；25文件+清单，全zip内容哈希/CRC逐项核验。exe SHA `68cb1294c76da6eea85bb0aa8cc8ed1ceddae8a1dae9d470fefbda888d8a983d`；正式worker SHA `e44f0415813d233954283a87b80c202c4e1c150b1118a4dca2d2788b84fd488c`。早期build12 zip保留为被说明书修订替代的历史，不是最终包。
 
 核心几何及已确认字体的原生文字合成本身无Python；新稿UI字体枚举和OCR仍调用已有poster Python环境。当前机器已复用并校验既有缓存，隔离profile runtime/models是junction、tasks独立；未将Python/字体随包分发，不能宣称全新机器OCR即用。依赖来源/revision/许可见tools/vector、vector/runtime.json、worker-runtime.json及66依赖notices；本机构建SHA不是发布者签名。模型provenance见W/vec10-poster-provenance.json。
+
+## P12x-W6：结构化部件的视觉模型来源
+
+保留本地识别与几何分块；只有用户在部件来源中显式选择「视觉模型」后才外发识图图片。使用现有已配置的对话模型、视觉能力检查及预算闸，上传最长边不超过1024的JPEG副本；失败明确报错，不切换服务或几何回退。视觉框只投票，颜色连通面决定最终边界，名称原样保留并使用纯几何层序。候选记录模型名、配置及RLE来源。structureAnalysis.ts 的本机限制保持不变。验收与局限见 docs/qa/vector-structured-p12/vparts/README.md。

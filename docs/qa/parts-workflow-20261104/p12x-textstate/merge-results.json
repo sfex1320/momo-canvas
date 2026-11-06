@@ -1,0 +1,14 @@
+{
+  "checks": [
+    "sheet＋sheet：所有人工文案、字体、颜色、候选色、忽略行与唯一ID保留；清空旧候选缓存",
+    "sheet＋result：结果像素映回成员总稿框，坐标和变换数值正确",
+    "editable＋raster保留文字模式",
+    "全raster合并与固定基线逐字节一致，文字字段不新增",
+    "同步合并后本地OCR只补未覆盖行；人工文案、字体、颜色不动，新行自动选字体取色",
+    "合并件PSD含构件组和全部原生文字层",
+    "合并件SVG保留全部原生text",
+    "画布组一致时导出构件组与原生文字；移动成员后走位图原路径"
+  ],
+  "errors": [],
+  "error": "page.evaluate: Error: 本地自动去字未完成：文字「补入新行」区域为空或过大，请校准文字框\n    at eval (eval at evaluate (:311:30), <anonymous>:1:559)\n    at async <anonymous>:337:30\n    at G:\\Project\\momo-wt\\p12x-textstate\\scripts\\test-parts-merge-text.mjs:80:27"
+}

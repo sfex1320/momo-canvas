@@ -6,7 +6,7 @@ import http from 'node:http';
 import {fileURLToPath} from 'node:url';
 import {createRequire} from 'node:module';
 import {createHash} from 'node:crypto';
-const root=path.resolve(fileURLToPath(new URL('..',import.meta.url))),main=process.env.VECTOR_STRUCTURE_PROJECT??'G:/Project/momo智能画布';
+const root=path.resolve(fileURLToPath(new URL('..',import.meta.url))),main=process.env.VECTOR_STRUCTURE_PROJECT??root;
 const req=createRequire(path.join(main,'package.json')),{build}=createRequire(req.resolve('vite/package.json'))('esbuild');
 const normalize=p=>path.resolve(p).replaceAll('\\','/');
 const allowed=['src/core/types.ts','src/core/vectorRebuild/runner.ts','src/core/vectorRebuild/structureReview.ts','src/core/vectorRebuild/structureAnalysis.ts','src/core/vectorRebuild.ts','src/modules/canvas/VectorRebuildPanel.tsx','src/core/services/http.ts','src/core/services/ollama.ts'];
@@ -24,7 +24,7 @@ const boundaries={
  '@tauri-apps/plugin-http':'export const fetch=(...a)=>globalThis.__q.fetch(...a);',
  '@tauri-apps/api/core':'export class Channel{};export class Resource{};export const invoke=async()=>{throw Error("禁止原生模型/描摹调用")};',
 };
-const plugin={name:'G候选与宿主隔离',setup(b){b.onResolve({filter:/.*/},a=>{if(boundaries[a.path])return{path:a.path,namespace:'boundary'};if(!a.path.startsWith('.'))return;const p=normalize(path.resolve(a.resolveDir||main,a.path.replace(/\.ts$/,'')));const key=Object.keys(boundaries).find(k=>p===normalize(path.join(main,'src/core',k)));if(key)return{path:key,namespace:'boundary'};for(const s of ['.ts','.tsx',''])if(overrides.has(p+s))return{path:p+s};});b.onLoad({filter:/.*/,namespace:'boundary'},a=>({contents:boundaries[a.path],loader:'ts'}));b.onLoad({filter:/\.[jt]sx?$/},async a=>{const p=overrides.get(normalize(a.path));return p?{contents:await fs.readFile(p,'utf8'),loader:p.endsWith('.tsx')?'tsx':'ts'}:undefined;});}};
+const plugin={name:'G候选与宿主隔离',setup(b){b.onResolve({filter:/.*/},a=>{if(a.kind==='dynamic-import'&&a.path==='./structured/partVision')return{path:a.path,external:true};if(boundaries[a.path])return{path:a.path,namespace:'boundary'};if(!a.path.startsWith('.'))return;const p=normalize(path.resolve(a.resolveDir||main,a.path.replace(/\.ts$/,'')));const key=Object.keys(boundaries).find(k=>p===normalize(path.join(main,'src/core',k)));if(key)return{path:key,namespace:'boundary'};for(const s of ['.ts','.tsx',''])if(overrides.has(p+s))return{path:p+s};});b.onLoad({filter:/.*/,namespace:'boundary'},a=>({contents:boundaries[a.path],loader:'ts'}));b.onLoad({filter:/\.[jt]sx?$/},async a=>{const p=overrides.get(normalize(a.path));return p?{contents:await fs.readFile(p,'utf8'),loader:p.endsWith('.tsx')?'tsx':'ts'}:undefined;});}};
 const hasAnalysis=overrides.has(normalize(path.join(main,'src/core/vectorRebuild/structureAnalysis.ts')));
 const bundle=await build({stdin:{contents:"export * from './src/core/services/http';export * from './src/core/services/ollama';export * from './src/core/stores/logStore';export * from './src/core/vectorRebuild/runner';export * from './src/core/vectorRebuild/draft';export * from './src/core/vectorRebuild/structureReview';export * from './src/core/runControl';export {createStore}from'zustand/vanilla';"+(hasAnalysis?"export * from './src/core/vectorRebuild/structureAnalysis';":''),resolveDir:main},bundle:true,write:false,platform:'node',format:'esm',plugins:[plugin]});
 const api=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64'));

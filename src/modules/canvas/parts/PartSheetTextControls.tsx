@@ -1,7 +1,8 @@
 import {useEffect,useState} from 'react';
 import type {PosterFont,PosterText,QuickElementItem,QuickElementJob} from '../../../core/types';
 import {partTextState,partsTextAvailability,setPartTextMode,recognizeSheetPartText,usePartResultText,removePartText,partFontMatches,partTextCanUseResult} from '../../../core/partsText';
-import {sheetTextsFromOcr,positionSheetText} from '../../../core/partsTextSheet';
+import {partFontDisplayName,ensurePartTextFont,roundPartTextNumber} from '../../../core/partsFontMatch';
+import {sheetTextsFromOcr,positionSheetText,dismissPartText} from '../../../core/partsTextSheet';
 import {quickElementReady,quickElementFingerprint} from '../../../core/quickElementRules';
 import {editQuickElements} from '../../../core/quickElements';
 import {assembleParts} from '../../../core/partsAssembly';
@@ -27,7 +28,7 @@ export function PartSheetTextControls({job,item,busy,onPatch,onAction,onRedraw}:
   const update=(patch:Partial<NonNullable<QuickElementItem['textConversion']>>)=>onPatch({items:job.items.map(i=>i.id===item.id?{...i,textConversion:{...c!,...patch}}:i)});
   const change=(id:string,patch:Partial<PosterText>)=>{
     const colorOnly=Object.keys(patch).length===1&&patch.color!==undefined;
-    const next={...c!,texts:c!.texts.map(t=>t.id===id?{...t,...patch}:t),candidate:colorOnly?c!.candidate:undefined,rendered:undefined};
+    const next={...c!,texts:c!.texts.map(t=>t.id===id?{...t,...patch}:t),candidate:patch.sourceBox||patch.sourcePolygon?undefined:c!.candidate,rendered:undefined};
     if(colorOnly&&ready&&job.assembly?.groupId&&allConfirmed)onAction(async()=>assembleParts(editQuickElements(job,{items:job.items.map(i=>i.id===item.id?{...i,textConversion:next}:i)})));
     else update(next);
   };
@@ -40,7 +41,7 @@ export function PartSheetTextControls({job,item,busy,onPatch,onAction,onRedraw}:
   });
   const add=()=>{
     const [x,y,w,h]=item.box,s=job.sourceSize,b:[number,number,number,number]=[(x+w*.15)*s.width,(y+h*.35)*s.height,w*s.width*.7,Math.max(1,h*s.height*.15)];
-    const t={...sheetTextsFromOcr([{text:'新文字',polygon:[[b[0],b[1]],[b[0]+b[2],b[1]],[b[0]+b[2],b[1]+b[3]],[b[0],b[1]+b[3]]],confidence:null}],s)[0],id:'manual-'+uid(8)};
+    const t=ensurePartTextFont({...sheetTextsFromOcr([{text:'新文字',polygon:[[b[0],b[1]],[b[0]+b[2],b[1]],[b[0]+b[2],b[1]+b[3]],[b[0],b[1]+b[3]]],confidence:null}],s)[0],id:'manual-'+uid(8)},available.fonts);
     const conversion=c?.source==='sheet'?c:{source:'sheet' as const,baseSrc:job.sourceSrc,sourceSize:job.sourceSize,sheetBox:[...item.box] as QuickElementItem['box'],mode:'editable' as const,texts:[]};
     onPatch({items:job.items.map(i=>i.id===item.id?{...i,textMode:'editable',textConversion:{...conversion,texts:[...conversion.texts,t],candidate:undefined,rendered:undefined}}:i)});setPositionId(t.id);
   };
@@ -49,21 +50,21 @@ export function PartSheetTextControls({job,item,busy,onPatch,onAction,onRedraw}:
     <h4>文字{!!residuals?.length&&<span className="qe-badge qe-residual-badge" role="status">残留文字</span>}</h4>
     <label>文字处理<PopSelect triggerIcon value={editable?'editable':'raster'} disabled={busy} options={options([['raster','保留位图（默认）'],['editable','转为可编辑文字']])} onChange={value=>onAction(()=>setPartTextMode(job,[item.id],value as 'raster'|'editable'))}/></label>
     {editable&&<>
-      <p className="qe-hint">总稿 OCR 定位，重绘只画底板；逐条校对后使用本机字体回填。</p>
+      <p className="qe-hint">已自动匹配字体与颜色，可逐条调整</p>
       <div className="qe-toolbar"><button className="btn sm" disabled={busy||!ocrReady} title={!ocrReady?available.message:undefined} onClick={()=>onAction(()=>recognizeSheetPartText(job,item.id))}>识别总稿裁片（本地）</button><button className="btn sm" disabled={busy} onClick={add}>手动添加文字</button></div>
       {(!ocrReady||c?.ocrError)&&<p className="qe-hint" role="status">{c?.ocrError||available.message}；可手动添加文字并在总稿上定位。</p>}
       {item.result&&!ready&&<div className="qe-text-paths"><p className="qe-hint">已有带字高清件，选择处理方式：</p><button className="btn sm" disabled={busy||!onRedraw} onClick={e=>onRedraw?.(e.currentTarget)}>去字重绘本件（推荐，计费 1 次）</button><button className="btn sm" disabled={busy||!available.ready||!partTextCanUseResult(job,item)} onClick={()=>onAction(()=>usePartResultText(job,item.id))}>本地 LaMa 去字（免费）</button></div>}
       {c&&<><p className="qe-hint">来源：{c.source==='sheet'?'总稿裁片':'高清结果（P4）'} · {c.texts.length} 条{!c.texts.length?'，可手动添加':''}</p>
       {c.texts.map(t=>{
-        const local=ranked[t.id]??[],fonts=[...local,...available.fonts.filter(f=>!local.some(v=>v.postScriptName===f.postScriptName))];
+        const local=ranked[t.id]??(t.partsFontCandidates??[t.fontPostScriptName]).flatMap(name=>available.fonts.filter(f=>f.postScriptName===name)),fonts=[...local,...available.fonts.filter(f=>!local.some(v=>v.postScriptName===f.postScriptName))];
         return <div className={`qe-text-row${t.confidence!==null&&t.confidence<.98?' qe-text-low-confidence':''}`} key={t.id}>
           {t.confidence!==null&&t.confidence<.98&&<span className="qe-badge qe-confidence">低置信度 {(t.confidence*100).toFixed(1)}% · 请校对</span>}
-          <input className="input sm" aria-label="校对文字" value={t.confirmedText} disabled={busy} onChange={e=>change(t.id,{confirmedText:e.target.value,confirmed:false})}/>
-          <div className="qe-toolbar"><label className="qe-check"><input type="checkbox" checked={t.confirmed} disabled={busy} onChange={e=>change(t.id,{confirmed:e.target.checked})}/>已校对本条</label><button className="btn sm" disabled={busy} onClick={()=>update({texts:c.texts.filter(v=>v.id!==t.id),candidate:undefined,rendered:undefined})}>删除误识别</button></div>
-          <label>本机字体<PopSelect triggerIcon value={t.fontPostScriptName} title="本机字体" disabled={busy} options={fonts.map(f=>({value:f.postScriptName,label:f.label,icon:<IcLayers size={14}/>}))} onChange={name=>{const f=available.fonts.find(f=>f.postScriptName===name);if(f)change(t.id,{fontPostScriptName:name,fontFamily:f.family,fontWeight:f.weight,fontStyle:f.style,fontConfirmed:true});}}/></label>
-          <div className="qe-toolbar"><button className="btn sm" disabled={busy||!available.fonts.length} onClick={()=>onAction(async()=>{const matches=await partFontMatches(item,t,available.fonts);setRanked(value=>({...value,[t.id]:matches.map(v=>v.font)}));})}>匹配字体候选</button><label className="qe-check"><input type="checkbox" checked={t.fontConfirmed} disabled={busy||!t.fontPostScriptName} onChange={e=>change(t.id,{fontConfirmed:e.target.checked})}/>已确认字体</label></div>
-          <div className="qe-config"><label>字号（像素）<NumberInput className="input sm" aria-label="文字字号" min={1} max={4096} step={1} value={t.fontSizePx} disabled={busy} onChange={e=>{const size=Number(e.target.value);if(size>0)change(t.id,{fontSizePx:size,lineHeightPx:size*1.2,baselinePx:size*.85});}}/></label><label>方向<PopSelect triggerIcon value={t.orientation==='vertical'?'vertical':t.rotationDeg===90?'rotate90':t.rotationDeg===-90?'rotate-90':'horizontal'} disabled={busy} options={options([['horizontal','横排'],['vertical','竖排（逐字）'],['rotate90','旋转 90°'],['rotate-90','旋转 -90°']])} onChange={value=>change(t.id,positionSheetText({...t,orientation:value==='vertical'?'vertical':'horizontal',rotationDeg:value==='rotate90'?90:value==='rotate-90'?-90:0}))}/></label></div>
-          <PartTextColorControl color={t.color} candidates={c.colorCandidates?.[t.id]} disabled={busy} onCommit={color=>change(t.id,{color})}/>
+          <input className="input sm" aria-label="校对文字" value={t.confirmedText} disabled={busy} onChange={e=>change(t.id,{confirmedText:e.target.value,confirmed:true})}/>
+          <div className="qe-toolbar"><button className="btn sm" disabled={busy} onClick={()=>update(dismissPartText(c,t))}>删除误识别</button></div>
+          <label>本机字体<PopSelect triggerIcon value={t.fontPostScriptName} title="本机字体" disabled={busy} options={fonts.map(f=>({value:f.postScriptName,label:partFontDisplayName(f),icon:<IcLayers size={14}/>}))} onChange={name=>{const f=available.fonts.find(f=>f.postScriptName===name);if(f)change(t.id,{fontPostScriptName:name,fontFamily:f.family,fontWeight:f.weight,fontStyle:f.style,fontConfirmed:true});}}/></label>
+          <div className="qe-toolbar"><button className="btn sm" disabled={busy||!available.fonts.length} onClick={()=>onAction(async()=>{const matches=await partFontMatches(item,t,available.fonts);setRanked(value=>({...value,[t.id]:matches.map(v=>v.font)}));})}>匹配字体候选</button></div>
+          <div className="qe-config"><label>字号（像素）<NumberInput className="input sm" aria-label="文字字号" min={1} max={4096} step={0.1} value={roundPartTextNumber(t.fontSizePx)} disabled={busy} onChange={e=>{const size=roundPartTextNumber(Number(e.target.value));if(size>0)change(t.id,{fontSizePx:size,lineHeightPx:roundPartTextNumber(size*1.2),baselinePx:roundPartTextNumber(size*.85)});}}/></label><label>方向<PopSelect triggerIcon value={t.orientation==='vertical'?'vertical':t.rotationDeg===90?'rotate90':t.rotationDeg===-90?'rotate-90':'horizontal'} disabled={busy} options={options([['horizontal','横排'],['vertical','竖排（逐字）'],['rotate90','旋转 90°'],['rotate-90','旋转 -90°']])} onChange={value=>change(t.id,positionSheetText({...t,orientation:value==='vertical'?'vertical':'horizontal',rotationDeg:value==='rotate90'?90:value==='rotate-90'?-90:0}))}/></label></div>
+          {t.partsFontNotice&&<p className="qe-hint">{t.partsFontNotice}</p>}<PartTextColorControl color={t.color} candidates={c.colorCandidates?.[t.id]} disabled={busy} onCommit={color=>change(t.id,{color})}/>
           {c.source==='sheet'&&<button className="btn sm" aria-pressed={positionId===t.id} disabled={busy} onClick={()=>setPositionId(positionId===t.id?'':t.id)}>在总稿上定位</button>}
         </div>;
       })}

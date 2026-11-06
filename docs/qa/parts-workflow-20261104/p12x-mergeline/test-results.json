@@ -1,0 +1,194 @@
+{
+  "startedAt": "2026-11-06T04:22:15.428Z",
+  "environment": {
+    "temp": "G:\\Project\\momo-wt\\p12x-fontfinal\\work\\build-cache\\p12x-fontfinal",
+    "port": 1450,
+    "hook": "file:///G:/Project/momo-wt/p12x-fontfinal/docs/qa/parts-workflow-20261104/p12x-mergeline/cache-hook.mjs",
+    "toolBin": "C:/Program Files/Git/mingw64/bin"
+  },
+  "sourceHashes": {
+    "src/core/partsText.ts": "78782eea3e70a7b0d7f4f8e3033630c1479c9e6c9f5585ab1b75ce759b2f3a9f",
+    "src/core/partsTextSheet.ts": "92e93346a34865f4ee36907a290cd3669c09d7653ff494570da3627acf174a66",
+    "src/core/partsFontMatch.ts": "3372967c9d04f4dbbaf0aba9a5041ffd3df2100e420f508df4e9d47aabfa7b54",
+    "src/core/types.ts": "f46f2c6b5e960268ba482bcc21421ebe9798462e81399a262c18258c047c0a07",
+    "scripts/test-parts-merge-text.mjs": "2c3d3d61d416ed2f8289631366c9200f883fa3aaed95211d30a45afc457ee6ec",
+    "scripts/p12-text-real-browser.mjs": "a91bcf4375a828e07f36a8b270b727436c1ee46b90b103e587508bb891dc40a7",
+    "scripts/p12-text-real-e2e.mjs": "01cb228d600a750622e6c81924eb43eb18a5b9a92b6811055d4766fdc8cd3340"
+  },
+  "checks": [
+    {
+      "name": "merge",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "--import",
+        "file:///G:/Project/momo-wt/p12x-fontfinal/docs/qa/parts-workflow-20261104/p12x-mergeline/cache-hook.mjs",
+        "scripts/test-parts-merge-text.mjs"
+      ],
+      "exitCode": 0,
+      "signal": null,
+      "log": "merge.log",
+      "port": 1450,
+      "ms": 6591,
+      "sourceHashes": {
+        "src/core/partsText.ts": "78782eea3e70a7b0d7f4f8e3033630c1479c9e6c9f5585ab1b75ce759b2f3a9f",
+        "src/core/partsTextSheet.ts": "92e93346a34865f4ee36907a290cd3669c09d7653ff494570da3627acf174a66",
+        "src/core/partsFontMatch.ts": "3372967c9d04f4dbbaf0aba9a5041ffd3df2100e420f508df4e9d47aabfa7b54",
+        "src/core/types.ts": "f46f2c6b5e960268ba482bcc21421ebe9798462e81399a262c18258c047c0a07",
+        "scripts/test-parts-merge-text.mjs": "2c3d3d61d416ed2f8289631366c9200f883fa3aaed95211d30a45afc457ee6ec",
+        "scripts/p12-text-real-browser.mjs": "a91bcf4375a828e07f36a8b270b727436c1ee46b90b103e587508bb891dc40a7",
+        "scripts/p12-text-real-e2e.mjs": "01cb228d600a750622e6c81924eb43eb18a5b9a92b6811055d4766fdc8cd3340"
+      }
+    },
+    {
+      "name": "dry-run",
+      "command": [
+        "node",
+        "scripts/p12-text-real-e2e.mjs",
+        "--dry-run",
+        "--out",
+        "docs/qa/parts-workflow-20261104/p12x-mergeline/after/pixel-regression"
+      ],
+      "exitCode": 0,
+      "log": "dry-run.log",
+      "verifiedEarlierThisTask": true
+    },
+    {
+      "name": "tsc",
+      "command": [
+        "node",
+        "node_modules/typescript/bin/tsc",
+        "--noEmit"
+      ],
+      "exitCode": 0,
+      "log": "tsc.log",
+      "verifiedEarlierThisTask": true
+    },
+    {
+      "name": "ocr-auto",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "--import",
+        "file:///G:/Project/momo-wt/p12x-fontfinal/docs/qa/parts-workflow-20261104/p12x-mergeline/cache-hook.mjs",
+        "scripts/test-parts-ocr-auto-runtime.mjs"
+      ],
+      "exitCode": 0,
+      "signal": null,
+      "log": "ocr-auto.log",
+      "ms": 12174
+    },
+    {
+      "name": "text-sheet",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "--import",
+        "file:///G:/Project/momo-wt/p12x-fontfinal/docs/qa/parts-workflow-20261104/p12x-mergeline/cache-hook.mjs",
+        "scripts/test-parts-text-sheet-runtime.mjs"
+      ],
+      "exitCode": 0,
+      "signal": null,
+      "log": "text-sheet.log",
+      "ms": 26386
+    },
+    {
+      "name": "text-vector",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "--import",
+        "file:///G:/Project/momo-wt/p12x-fontfinal/docs/qa/parts-workflow-20261104/p12x-mergeline/cache-hook.mjs",
+        "scripts/test-parts-text-vector-runtime.mjs"
+      ],
+      "exitCode": 0,
+      "signal": null,
+      "log": "text-vector.log",
+      "ms": 63481
+    },
+    {
+      "name": "text-groups",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "--import",
+        "file:///G:/Project/momo-wt/p12x-fontfinal/docs/qa/parts-workflow-20261104/p12x-mergeline/cache-hook.mjs",
+        "scripts/test-parts-text-groups.mjs"
+      ],
+      "exitCode": 0,
+      "signal": null,
+      "log": "text-groups.log",
+      "port": 1450,
+      "ms": 18339,
+      "sourceHashes": {
+        "src/core/partsText.ts": "78782eea3e70a7b0d7f4f8e3033630c1479c9e6c9f5585ab1b75ce759b2f3a9f",
+        "src/core/partsTextSheet.ts": "92e93346a34865f4ee36907a290cd3669c09d7653ff494570da3627acf174a66",
+        "src/core/partsFontMatch.ts": "3372967c9d04f4dbbaf0aba9a5041ffd3df2100e420f508df4e9d47aabfa7b54",
+        "src/core/types.ts": "f46f2c6b5e960268ba482bcc21421ebe9798462e81399a262c18258c047c0a07",
+        "scripts/test-parts-merge-text.mjs": "2c3d3d61d416ed2f8289631366c9200f883fa3aaed95211d30a45afc457ee6ec",
+        "scripts/p12-text-real-browser.mjs": "a91bcf4375a828e07f36a8b270b727436c1ee46b90b103e587508bb891dc40a7",
+        "scripts/p12-text-real-e2e.mjs": "01cb228d600a750622e6c81924eb43eb18a5b9a92b6811055d4766fdc8cd3340"
+      }
+    },
+    {
+      "name": "font-match",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "--import",
+        "file:///G:/Project/momo-wt/p12x-fontfinal/docs/qa/parts-workflow-20261104/p12x-mergeline/cache-hook.mjs",
+        "scripts/test-parts-font-match.mjs"
+      ],
+      "exitCode": 0,
+      "signal": null,
+      "log": "font-match.log",
+      "ms": 7075
+    },
+    {
+      "name": "build",
+      "command": [
+        "C:\\WINDOWS\\system32\\cmd.exe",
+        "/d",
+        "/s",
+        "/c",
+        "npm run build -- --configLoader runner --outDir work/build-cache/p12x-fontfinal/dist"
+      ],
+      "exitCode": 0,
+      "signal": null,
+      "log": "build.log",
+      "ms": 52771
+    }
+  ],
+  "finishedAt": "2026-11-06T04:28:50.984Z",
+  "exitCode": 0,
+  "initialSourceHashes": {
+    "src/core/partsText.ts": "78782eea3e70a7b0d7f4f8e3033630c1479c9e6c9f5585ab1b75ce759b2f3a9f",
+    "src/core/partsTextSheet.ts": "92e93346a34865f4ee36907a290cd3669c09d7653ff494570da3627acf174a66",
+    "src/core/partsFontMatch.ts": "3372967c9d04f4dbbaf0aba9a5041ffd3df2100e420f508df4e9d47aabfa7b54",
+    "src/core/types.ts": "f46f2c6b5e960268ba482bcc21421ebe9798462e81399a262c18258c047c0a07",
+    "scripts/test-parts-merge-text.mjs": "4a4e04f249f75f756c8148994e61ec36598193467e0485b9801ead3ac8affe68",
+    "scripts/p12-text-real-browser.mjs": "a91bcf4375a828e07f36a8b270b727436c1ee46b90b103e587508bb891dc40a7",
+    "scripts/p12-text-real-e2e.mjs": "01cb228d600a750622e6c81924eb43eb18a5b9a92b6811055d4766fdc8cd3340"
+  },
+  "attempts": [
+    {
+      "name": "merge",
+      "command": [
+        "node",
+        "--import",
+        "./work/build-cache/p12x-fontfinal/test-path-hook.mjs",
+        "scripts/test-parts-merge-text.mjs"
+      ],
+      "exitCode": 0,
+      "log": "merge.log",
+      "verifiedEarlierThisTask": true
+    },
+    {
+      "name": "text-groups",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "--import",
+        "file:///G:/Project/momo-wt/p12x-fontfinal/docs/qa/parts-workflow-20261104/p12x-mergeline/cache-hook.mjs",
+        "scripts/test-parts-text-groups.mjs"
+      ],
+      "exitCode": 1,
+      "signal": null,
+      "log": "text-groups.log",
+      "ms": 36527
+    }
+  ]
+}

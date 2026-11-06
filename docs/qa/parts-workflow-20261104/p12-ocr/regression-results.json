@@ -1,0 +1,97 @@
+[
+  {
+    "name": "test-parts-font-match",
+    "code": 0,
+    "signal": null,
+    "elapsedMs": 393,
+    "evidence": "G:\\Project\\momo-wt\\p12-ocr\\work\\build-cache\\p12-ocr\\regression\\test-parts-font-match"
+  },
+  {
+    "name": "test-parts-text-sheet",
+    "code": 0,
+    "signal": null,
+    "elapsedMs": 336,
+    "evidence": "G:\\Project\\momo-wt\\p12-ocr\\work\\build-cache\\p12-ocr\\regression\\test-parts-text-sheet"
+  },
+  {
+    "name": "test-parts-text-sheet-runtime",
+    "code": 0,
+    "signal": null,
+    "elapsedMs": 28187,
+    "evidence": "G:\\Project\\momo-wt\\p12-ocr\\work\\build-cache\\p12-ocr\\regression\\test-parts-text-sheet-runtime",
+    "finalVerification": {
+      "code": 0,
+      "evidence": "work/build-cache/p12-ocr/sheet-final/results.json"
+    }
+  },
+  {
+    "name": "test-parts-text-vector",
+    "code": 0,
+    "signal": null,
+    "elapsedMs": 530,
+    "evidence": "G:\\Project\\momo-wt\\p12-ocr\\work\\build-cache\\p12-ocr\\regression\\test-parts-text-vector"
+  },
+  {
+    "name": "test-parts-text-vector-runtime",
+    "code": 0,
+    "signal": null,
+    "elapsedMs": 54962,
+    "evidence": "G:\\Project\\momo-wt\\p12-ocr\\work\\build-cache\\p12-ocr\\regression\\test-parts-text-vector-runtime"
+  },
+  {
+    "name": "test-parts-text-color",
+    "code": 0,
+    "signal": null,
+    "elapsedMs": 368,
+    "evidence": "G:\\Project\\momo-wt\\p12-ocr\\work\\build-cache\\p12-ocr\\regression\\test-parts-text-color"
+  },
+  {
+    "name": "test-parts-svg-text-runtime",
+    "code": 0,
+    "signal": null,
+    "elapsedMs": 4203,
+    "evidence": "G:\\Project\\momo-wt\\p12-ocr\\work\\build-cache\\p12-ocr\\regression\\test-parts-svg-text-runtime"
+  },
+  {
+    "name": "test-quick-elements",
+    "code": 0,
+    "signal": null,
+    "elapsedMs": 530,
+    "evidence": "G:\\Project\\momo-wt\\p12-ocr\\work\\build-cache\\p12-ocr\\regression\\test-quick-elements"
+  },
+  {
+    "name": "test-quick-elements-runtime",
+    "code": 0,
+    "signal": null,
+    "elapsedMs": 114170,
+    "evidence": "G:\\Project\\momo-wt\\p12-ocr\\work\\build-cache\\p12-ocr\\regression\\test-quick-elements-runtime"
+  },
+  {
+    "name": "test-parts-redraw-background",
+    "code": 0,
+    "signal": null,
+    "elapsedMs": 727,
+    "evidence": "G:\\Project\\momo-wt\\p12-ocr\\work\\build-cache\\p12-ocr\\regression\\test-parts-redraw-background"
+  },
+  {
+    "name": "test-parts-ready-compat",
+    "code": 0,
+    "signal": null,
+    "elapsedMs": 723,
+    "evidence": "G:\\Project\\momo-wt\\p12-ocr\\work\\build-cache\\p12-ocr\\regression\\test-parts-ready-compat"
+  },
+  {
+    "name": "test-parts-comfy-engine",
+    "code": 0,
+    "signal": null,
+    "elapsedMs": 558,
+    "evidence": "G:\\Project\\momo-wt\\p12-ocr\\work\\build-cache\\p12-ocr\\regression\\test-parts-comfy-engine"
+  },
+  {
+    "name": "test-parts-popover-runtime",
+    "code": 0,
+    "signal": null,
+    "elapsedMs": 21586,
+    "evidence": "G:\\Project\\momo-wt\\p12-ocr\\work\\build-cache\\p12-ocr\\regression\\test-parts-popover-runtime"
+  }
+]

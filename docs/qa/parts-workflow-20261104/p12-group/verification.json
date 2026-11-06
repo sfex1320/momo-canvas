@@ -1,0 +1,245 @@
+{
+  "finishedAt": "2026-11-05T19:06:34.366Z",
+  "commit": "0e45d1dd148cd229e46f64b85ac98194358b9bdd",
+  "branch": "codex/p12-group",
+  "passed": 13,
+  "sameBaselineFailures": 1,
+  "unexpectedFailures": 0,
+  "tests": [
+    {
+      "name": "test-parts-text-groups",
+      "exit": 0,
+      "status": "passed",
+      "checks": 10,
+      "log": "text-groups.log"
+    },
+    {
+      "name": "test-parts-layer-groups-runtime",
+      "exit": 0,
+      "status": "passed",
+      "checks": 9,
+      "log": "layer-groups.log"
+    },
+    {
+      "name": "test-parts-assembly-cache-runtime",
+      "exit": 1,
+      "status": "same-baseline-failure",
+      "elapsedMs": 67748,
+      "command": "C:\\Program Files\\nodejs\\node.exe --import file:///G:/Project/momo-wt/p12-group/scripts/p12-cache-hook.mjs scripts/test-parts-assembly-cache-runtime.mjs",
+      "log": "test-parts-assembly-cache-runtime.log"
+    },
+    {
+      "name": "test-parts-export-nocanvas",
+      "exit": 0,
+      "status": "passed",
+      "elapsedMs": 15968,
+      "command": "C:\\Program Files\\nodejs\\node.exe --import file:///G:/Project/momo-wt/p12-group/scripts/p12-cache-hook.mjs scripts/test-parts-export-nocanvas.mjs",
+      "log": "test-parts-export-nocanvas.log"
+    },
+    {
+      "name": "test-parts-export",
+      "exit": 0,
+      "status": "passed",
+      "elapsedMs": 18630,
+      "command": "C:\\Program Files\\nodejs\\node.exe --import file:///G:/Project/momo-wt/p12-group/scripts/p12-cache-hook.mjs scripts/test-parts-export.mjs",
+      "log": "test-parts-export.log"
+    },
+    {
+      "name": "test-parts-assemble",
+      "exit": 0,
+      "status": "passed",
+      "elapsedMs": 289,
+      "command": "C:\\Program Files\\nodejs\\node.exe --import file:///G:/Project/momo-wt/p12-group/scripts/p12-cache-hook.mjs scripts/test-parts-assemble.mjs",
+      "log": "test-parts-assemble.log"
+    },
+    {
+      "name": "test-parts-svg-text-runtime",
+      "exit": 0,
+      "status": "passed",
+      "elapsedMs": 4517,
+      "command": "C:\\Program Files\\nodejs\\node.exe --import file:///G:/Project/momo-wt/p12-group/scripts/p12-cache-hook.mjs scripts/test-parts-svg-text-runtime.mjs",
+      "log": "test-parts-svg-text-runtime.log"
+    },
+    {
+      "name": "test-parts-text-vector-runtime",
+      "exit": 0,
+      "status": "passed",
+      "elapsedMs": 55297,
+      "command": "C:\\Program Files\\nodejs\\node.exe --import file:///G:/Project/momo-wt/p12-group/scripts/p12-cache-hook.mjs scripts/test-parts-text-vector-runtime.mjs",
+      "log": "test-parts-text-vector-runtime.log"
+    },
+    {
+      "name": "test-photoshop-tiff-runtime",
+      "exit": 0,
+      "status": "passed",
+      "elapsedMs": 4146,
+      "command": "C:\\Program Files\\nodejs\\node.exe --import file:///G:/Project/momo-wt/p12-group/scripts/p12-cache-hook.mjs scripts/test-photoshop-tiff-runtime.mjs",
+      "log": "test-photoshop-tiff-runtime.log"
+    },
+    {
+      "name": "test-poster-psd",
+      "exit": 0,
+      "status": "passed",
+      "elapsedMs": 2492,
+      "command": "C:\\Program Files\\nodejs\\node.exe --import file:///G:/Project/momo-wt/p12-group/scripts/p12-cache-hook.mjs scripts/test-poster-psd.mjs",
+      "log": "test-poster-psd.log"
+    },
+    {
+      "name": "test-poster-product-psd",
+      "exit": 0,
+      "status": "passed",
+      "elapsedMs": 1462,
+      "command": "C:\\Program Files\\nodejs\\node.exe --import file:///G:/Project/momo-wt/p12-group/scripts/p12-cache-hook.mjs scripts/test-poster-product-psd.mjs",
+      "log": "test-poster-product-psd.log"
+    },
+    {
+      "name": "test-parts-text-sheet-runtime",
+      "exit": 0,
+      "status": "passed",
+      "elapsedMs": 20402,
+      "command": "C:\\Program Files\\nodejs\\node.exe --import file:///G:/Project/momo-wt/p12-group/scripts/p12-cache-hook.mjs scripts/test-parts-text-sheet-runtime.mjs",
+      "log": "test-parts-text-sheet-runtime.log"
+    },
+    {
+      "name": "tsc",
+      "command": "node node_modules/typescript/bin/tsc --noEmit",
+      "exit": 0,
+      "status": "passed",
+      "log": "tsc.log"
+    },
+    {
+      "name": "build",
+      "command": "npm run build -- --configLoader runner",
+      "exit": 0,
+      "status": "passed",
+      "log": "build.log"
+    }
+  ],
+  "frames": {
+    "groupedUi": {
+      "count": 38,
+      "p95": 4.5,
+      "max": 7.900000000372529
+    },
+    "cache": {
+      "current": 15.500000001862645,
+      "baseline": 13.799999999813735,
+      "threshold": 16
+    }
+  },
+  "noTextBaseline": {
+    "composite": true,
+    "layers": true,
+    "psd": true,
+    "bytes": 33646,
+    "svg": true,
+    "zip": true,
+    "tiffInputs": true,
+    "pdfRawBytes": true,
+    "pdfResourceOrderNormalized": true,
+    "tiff": true
+  },
+  "pdfText": "秋日主题海报\r\n\r\n\f",
+  "sourceHashes": {
+    "scripts/test-parts-export.mjs": "d778d176baa5092aa43bd23524593e63af75973c0dd0bd22205bdc0f52a69f48",
+    "scripts/test-parts-text-sheet-runtime.mjs": "6de8b30428ddf4d74d6ba313ed000e473f83924761ebaa3782c2ffe0b0271d76",
+    "scripts/test-parts-text-vector-runtime.mjs": "961ab55b4bee81dd9e3d3af33c0ce1ba66a5736c6d23992007c5d3f7416f165b",
+    "src/core/layering.ts": "be4ab1d02c13c0933420635a17570b51918ff9662992ace87ba5ab5881410476",
+    "src/core/partsAssembly.ts": "3e02561d66e1466e6ecfb0feeddca5e4452ab70ffc819895fe95b589192fec17",
+    "src/core/partsVector.ts": "14779a207500ed146fb85db64c5760f2b541f0ae8eb28c86179b4c0f4442811f",
+    "src/modules/canvas/parts/AssembleStep.tsx": "ed216a516c91015bd6fc6c0fc8c44671def204013f9b3896f82f46257c16d51c",
+    "src/modules/canvas/parts/AssemblyLayers.tsx": "eedf0d48c00a244490f0d93f45cf4e4feedb5c02eb8c8b66d1173d9fc975a485",
+    "src/modules/canvas/quickElements.css": "2058154e94dcdfb2d426fffb0b3ec7ae5e14fcd21fe19cc3343a5532f84f8b3b",
+    "scripts/p12-cache-hook.mjs": "046f2987a122817a322c5d7ea05c7b2ff7f49471bbfcf7ba75bc72cd4acb9b5c",
+    "scripts/p12-group-harness.mjs": "beb570a6eb9355e9ddace1811839928867dd0978923c459ca6b61bd383be0e4e",
+    "scripts/p12-native-pdf.mjs": "ae5a3d03062a0dc9c2255b7492fbcbfda4e891a9bb693d988bedeb28ada96ee7",
+    "scripts/run-p12-group-regression.mjs": "6b4c4c6812cc2075faeb158942859b8e015455c54f004212b4b9a2c4b6513919",
+    "scripts/test-parts-layer-groups-runtime.mjs": "0ffb42951ee744eb421888b6e7dcdde7ec00d30eaa9249d1946bc8b292eced19",
+    "scripts/test-parts-text-groups.mjs": "2740a1de343f8e23ea219b0bca69abd75fd4a44cc8ada820b036cc2913a3c133"
+  },
+  "lineEndings": {
+    "scripts/test-parts-export.mjs": {
+      "crlf": 208,
+      "loneLf": 0
+    },
+    "scripts/test-parts-text-sheet-runtime.mjs": {
+      "crlf": 125,
+      "loneLf": 0
+    },
+    "scripts/test-parts-text-vector-runtime.mjs": {
+      "crlf": 166,
+      "loneLf": 0
+    },
+    "src/core/layering.ts": {
+      "crlf": 227,
+      "loneLf": 0
+    },
+    "src/core/partsAssembly.ts": {
+      "crlf": 479,
+      "loneLf": 0
+    },
+    "src/core/partsVector.ts": {
+      "crlf": 85,
+      "loneLf": 0
+    },
+    "src/modules/canvas/parts/AssembleStep.tsx": {
+      "crlf": 71,
+      "loneLf": 0
+    },
+    "src/modules/canvas/parts/AssemblyLayers.tsx": {
+      "crlf": 100,
+      "loneLf": 0
+    },
+    "src/modules/canvas/quickElements.css": {
+      "crlf": 224,
+      "loneLf": 0
+    },
+    "scripts/p12-cache-hook.mjs": {
+      "crlf": 0,
+      "loneLf": 6
+    },
+    "scripts/p12-group-harness.mjs": {
+      "crlf": 66,
+      "loneLf": 12
+    },
+    "scripts/p12-native-pdf.mjs": {
+      "crlf": 0,
+      "loneLf": 28
+    },
+    "scripts/run-p12-group-regression.mjs": {
+      "crlf": 0,
+      "loneLf": 16
+    },
+    "scripts/test-parts-layer-groups-runtime.mjs": {
+      "crlf": 1,
+      "loneLf": 32
+    },
+    "scripts/test-parts-text-groups.mjs": {
+      "crlf": 0,
+      "loneLf": 45
+    }
+  },
+  "changedSourceAndScripts": [
+    "scripts/test-parts-export.mjs",
+    "scripts/test-parts-text-sheet-runtime.mjs",
+    "scripts/test-parts-text-vector-runtime.mjs",
+    "src/core/layering.ts",
+    "src/core/partsAssembly.ts",
+    "src/core/partsVector.ts",
+    "src/modules/canvas/parts/AssembleStep.tsx",
+    "src/modules/canvas/parts/AssemblyLayers.tsx",
+    "src/modules/canvas/quickElements.css",
+    "scripts/p12-cache-hook.mjs",
+    "scripts/p12-group-harness.mjs",
+    "scripts/p12-native-pdf.mjs",
+    "scripts/run-p12-group-regression.mjs",
+    "scripts/test-parts-layer-groups-runtime.mjs",
+    "scripts/test-parts-text-groups.mjs"
+  ],
+  "limits": [
+    "未做 Photoshop GUI 回开；已做真实编码和 Rust TIFF/PDF 函数验证",
+    "PDF 的 XObject 资源字典次序存在既有非确定性；仅对此做规范化比较，其余字节严格比较",
+    "缓存回归尾段在本次与基线都因 P11 已移除的旧文字控件超时；保留原断言和退出 1",
+    "未修改 T2/T1 文件、未请求模型、未使用其他 agent、未提交或推送"
+  ]
+}

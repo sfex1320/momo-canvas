@@ -1,0 +1,5492 @@
+{
+  "schemaVersion": 1,
+  "dryRun": true,
+  "acceptancePassed": false,
+  "startedAt": "2026-11-05T20:14:58.532Z",
+  "options": {
+    "image": "G:\\Project\\momo-wt\\p12x-e2e\\work\\build-cache\\p12x-e2e\\fixtures\\autumn-poster-screenshot.png",
+    "out": "G:\\Project\\momo-wt\\p12x-e2e\\work\\build-cache\\p12x-e2e\\dry-run",
+    "scenarios": [
+      "single",
+      "merged",
+      "mixed"
+    ],
+    "dryRun": true
+  },
+  "constants": {
+    "TARGETS": [
+      "秋日",
+      "限定美好"
+    ],
+    "CHANNEL_TOLERANCE": 0,
+    "BOX_PADDING_FRACTION": 0.12,
+    "BOX_PADDING_MINIMUM": 2,
+    "BOX_RASTER_EDGE": 1
+  },
+  "environment": {
+    "node": "v24.14.0",
+    "port": 1444,
+    "python": "C:/Users/96311/AppData/Roaming/site.jinpengi.momo/poster/runtime/Scripts/python.exe",
+    "worker": "C:/Users/96311/AppData/Roaming/site.jinpengi.momo/poster/worker.py",
+    "models": "C:/Users/96311/AppData/Roaming/site.jinpengi.momo/poster/models",
+    "temp": "G:\\Project\\momo-wt\\p12x-e2e\\work\\build-cache\\p12x-e2e",
+    "paidModels": false
+  },
+  "sourceHashes": {
+    "src/core/partsText.ts": "e25f39099aa494109bf00fcfe930b7e2b80e7f92e5b54de99ad47a86b58b656d",
+    "src/core/partsAssembly.ts": "3e02561d66e1466e6ecfb0feeddca5e4452ab70ffc819895fe95b589192fec17",
+    "src/core/quickElements.ts": "8a8560a5670cdd100ac94f896f0f230a2e32223b16ea24dc1ff6d711248e23e2",
+    "src/core/quickElementRules.ts": "6fcd2ae4a3b0db94c92a321c710dc74406f754b64a4d98e1865783dc006f54a0",
+    "src/core/partsFontMatch.ts": "72de16f657c9110c724e01bbcbfa4c0dc109065f41f54595a864bd20f9c45d1a",
+    "src/core/layering.ts": "be4ab1d02c13c0933420635a17570b51918ff9662992ace87ba5ab5881410476",
+    "src/core/partsVector.ts": "14779a207500ed146fb85db64c5760f2b541f0ae8eb28c86179b4c0f4442811f",
+    "src-tauri/src/export.rs": "39a74f77cf8e1685ee5cf8496c623cf227c7662c1c549a840407dc9e05948096",
+    "tools/poster/worker.py": "6b12c60cafdbff349ed068db39e668c42afb80ac5130ed09b99cad7cf8e820f6",
+    "scripts/p12-text-real-e2e.mjs": "be728d6b76cb00279623d8abab8b6f053b8d41a94035e45034842568d366f3bc",
+    "scripts/p12-text-real-browser.mjs": "7defa31016f1fe0484aa0bde21d0167056d1381c1098389558447f728727a690",
+    "scripts/p12-text-real-native.mjs": "5b5415239582e2a65bab17377b2fb370233927f0085335bcc3e310d16b79d209"
+  },
+  "preflight": [],
+  "scenarios": [
+    {
+      "name": "single",
+      "status": "simulated",
+      "checks": [
+        {
+          "name": "原图 OCR 检出 秋日",
+          "status": "passed"
+        },
+        {
+          "name": "原图 OCR 检出 限定美好",
+          "status": "passed"
+        },
+        {
+          "name": "合并后文字范围有效",
+          "status": "passed"
+        },
+        {
+          "name": "合并保留全部已识别文字",
+          "status": "passed"
+        },
+        {
+          "name": "去字后残字清零 秋日",
+          "status": "passed"
+        },
+        {
+          "name": "去字后残字清零 限定美好",
+          "status": "passed"
+        },
+        {
+          "name": "自动采用清底候选",
+          "status": "passed"
+        },
+        {
+          "name": "仅一次绘画桩且原始返回保留",
+          "status": "passed"
+        },
+        {
+          "name": "底板像素确实改变",
+          "status": "passed"
+        },
+        {
+          "name": "授权文字框外像素不变",
+          "status": "passed",
+          "detail": {
+            "width": 480,
+            "height": 360,
+            "changed": 3244,
+            "outsideChanged": 0,
+            "outsidePixels": 152796,
+            "maxOutsideDelta": 0,
+            "authorizedBoxes": [
+              [
+                35,
+                50,
+                135,
+                95
+              ],
+              [
+                35,
+                230,
+                205,
+                275
+              ],
+              [
+                36,
+                286,
+                274,
+                319
+              ],
+              [
+                35,
+                50,
+                135,
+                95
+              ],
+              [
+                35,
+                230,
+                205,
+                275
+              ],
+              [
+                36,
+                286,
+                274,
+                319
+              ]
+            ]
+          }
+        },
+        {
+          "name": "实际导出底板等于去字后的像素",
+          "status": "passed"
+        },
+        {
+          "name": "PSD 构件组含底板和原生文字",
+          "status": "passed"
+        },
+        {
+          "name": "PSD 原生文字含 秋日",
+          "status": "passed"
+        },
+        {
+          "name": "PSD 原生文字含 限定美好",
+          "status": "passed"
+        },
+        {
+          "name": "SVG 原生文字含 秋日",
+          "status": "passed"
+        },
+        {
+          "name": "SVG 原生文字含 限定美好",
+          "status": "passed"
+        },
+        {
+          "name": "PDF 可检索文字",
+          "status": "simulated",
+          "detail": {
+            "status": "simulated",
+            "reason": "dry-run 未调用 Rust / pdftotext",
+            "text": null
+          }
+        }
+      ],
+      "errors": [],
+      "warnings": [],
+      "artifacts": {
+        "before": "before.png",
+        "after": "after.png",
+        "diff": "diff.png",
+        "layers": "layers.png",
+        "psd": "single.psd",
+        "svg": "single.svg"
+      },
+      "inputSize": {
+        "width": 480,
+        "height": 360
+      },
+      "fonts": [
+        {
+          "family": "SimSun",
+          "postScriptName": "SimSun",
+          "label": "宋体",
+          "weight": 400,
+          "style": "normal"
+        },
+        {
+          "family": "Times New Roman",
+          "postScriptName": "TimesNewRomanPSMT",
+          "label": "Times New Roman",
+          "weight": 400,
+          "style": "normal"
+        }
+      ],
+      "sourceOcr": [
+        {
+          "text": "秋日",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              55
+            ],
+            [
+              130,
+              55
+            ],
+            [
+              130,
+              90
+            ],
+            [
+              40,
+              90
+            ]
+          ],
+          "box": [
+            40,
+            55,
+            90,
+            35
+          ]
+        },
+        {
+          "text": "限定美好",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              235
+            ],
+            [
+              200,
+              235
+            ],
+            [
+              200,
+              270
+            ],
+            [
+              40,
+              270
+            ]
+          ],
+          "box": [
+            40,
+            235,
+            160,
+            35
+          ]
+        },
+        {
+          "text": "GINKGO AUTUMN 2026",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              290
+            ],
+            [
+              270,
+              290
+            ],
+            [
+              270,
+              315
+            ],
+            [
+              40,
+              315
+            ]
+          ],
+          "box": [
+            40,
+            290,
+            230,
+            25
+          ]
+        }
+      ],
+      "ocr": {
+        "beforeMerge": [
+          {
+            "id": "part-0",
+            "box": [
+              0,
+              0,
+              1,
+              1
+            ],
+            "textMode": "editable",
+            "stateActive": true,
+            "texts": [
+              {
+                "id": "text-1",
+                "rawText": "秋日",
+                "confirmedText": "秋日",
+                "confirmed": true,
+                "sourceBox": [
+                  40,
+                  55,
+                  90,
+                  35
+                ],
+                "sourcePolygon": [
+                  [
+                    40,
+                    55
+                  ],
+                  [
+                    130,
+                    55
+                  ],
+                  [
+                    130,
+                    90
+                  ],
+                  [
+                    40,
+                    90
+                  ]
+                ],
+                "confidence": 0.99,
+                "fontPostScriptName": "SimSun",
+                "fontSizePx": 31.5,
+                "lineHeightPx": 37.8,
+                "letterSpacingPx": 0,
+                "color": "#27425a",
+                "align": "left",
+                "rotationDeg": 0,
+                "baselinePx": 26.8,
+                "transform": [
+                  1,
+                  0,
+                  0,
+                  1,
+                  40,
+                  55
+                ],
+                "mode": "editable",
+                "fontConfirmed": true,
+                "orientation": "horizontal",
+                "source": "sheet",
+                "fontFamily": "SimSun",
+                "fontWeight": 400,
+                "fontStyle": "normal",
+                "partsFontCandidates": [
+                  "SimSun"
+                ]
+              },
+              {
+                "id": "text-2",
+                "rawText": "限定美好",
+                "confirmedText": "限定美好",
+                "confirmed": true,
+                "sourceBox": [
+                  40,
+                  235,
+                  160,
+                  35
+                ],
+                "sourcePolygon": [
+                  [
+                    40,
+                    235
+                  ],
+                  [
+                    200,
+                    235
+                  ],
+                  [
+                    200,
+                    270
+                  ],
+                  [
+                    40,
+                    270
+                  ]
+                ],
+                "confidence": 0.99,
+                "fontPostScriptName": "SimSun",
+                "fontSizePx": 31.5,
+                "lineHeightPx": 37.8,
+                "letterSpacingPx": 0,
+                "color": "#2a455b",
+                "align": "left",
+                "rotationDeg": 0,
+                "baselinePx": 26.8,
+                "transform": [
+                  1,
+                  0,
+                  0,
+                  1,
+                  40,
+                  235
+                ],
+                "mode": "editable",
+                "fontConfirmed": true,
+                "orientation": "horizontal",
+                "source": "sheet",
+                "fontFamily": "SimSun",
+                "fontWeight": 400,
+                "fontStyle": "normal",
+                "partsFontCandidates": [
+                  "SimSun"
+                ]
+              },
+              {
+                "id": "text-3",
+                "rawText": "GINKGO AUTUMN 2026",
+                "confirmedText": "GINKGO AUTUMN 2026",
+                "confirmed": true,
+                "sourceBox": [
+                  40,
+                  290,
+                  230,
+                  25
+                ],
+                "sourcePolygon": [
+                  [
+                    40,
+                    290
+                  ],
+                  [
+                    270,
+                    290
+                  ],
+                  [
+                    270,
+                    315
+                  ],
+                  [
+                    40,
+                    315
+                  ]
+                ],
+                "confidence": 0.99,
+                "fontPostScriptName": "TimesNewRomanPSMT",
+                "fontSizePx": 22.5,
+                "lineHeightPx": 27,
+                "letterSpacingPx": 0,
+                "color": "#1b3957",
+                "align": "left",
+                "rotationDeg": 0,
+                "baselinePx": 19.1,
+                "transform": [
+                  1,
+                  0,
+                  0,
+                  1,
+                  40,
+                  290
+                ],
+                "mode": "editable",
+                "fontConfirmed": true,
+                "orientation": "horizontal",
+                "source": "sheet",
+                "fontFamily": "Times New Roman",
+                "fontWeight": 400,
+                "fontStyle": "normal",
+                "partsFontCandidates": [
+                  "TimesNewRomanPSMT"
+                ]
+              }
+            ],
+            "ignored": []
+          }
+        ],
+        "afterMerge": [
+          {
+            "id": "part-0",
+            "box": [
+              0,
+              0,
+              1,
+              1
+            ],
+            "textMode": "editable",
+            "stateActive": true,
+            "texts": [
+              {
+                "id": "text-1",
+                "rawText": "秋日",
+                "confirmedText": "秋日",
+                "confirmed": true,
+                "sourceBox": [
+                  40,
+                  55,
+                  90,
+                  35
+                ],
+                "sourcePolygon": [
+                  [
+                    40,
+                    55
+                  ],
+                  [
+                    130,
+                    55
+                  ],
+                  [
+                    130,
+                    90
+                  ],
+                  [
+                    40,
+                    90
+                  ]
+                ],
+                "confidence": 0.99,
+                "fontPostScriptName": "SimSun",
+                "fontSizePx": 31.5,
+                "lineHeightPx": 37.8,
+                "letterSpacingPx": 0,
+                "color": "#27425a",
+                "align": "left",
+                "rotationDeg": 0,
+                "baselinePx": 26.8,
+                "transform": [
+                  1,
+                  0,
+                  0,
+                  1,
+                  40,
+                  55
+                ],
+                "mode": "editable",
+                "fontConfirmed": true,
+                "orientation": "horizontal",
+                "source": "sheet",
+                "fontFamily": "SimSun",
+                "fontWeight": 400,
+                "fontStyle": "normal",
+                "partsFontCandidates": [
+                  "SimSun"
+                ]
+              },
+              {
+                "id": "text-2",
+                "rawText": "限定美好",
+                "confirmedText": "限定美好",
+                "confirmed": true,
+                "sourceBox": [
+                  40,
+                  235,
+                  160,
+                  35
+                ],
+                "sourcePolygon": [
+                  [
+                    40,
+                    235
+                  ],
+                  [
+                    200,
+                    235
+                  ],
+                  [
+                    200,
+                    270
+                  ],
+                  [
+                    40,
+                    270
+                  ]
+                ],
+                "confidence": 0.99,
+                "fontPostScriptName": "SimSun",
+                "fontSizePx": 31.5,
+                "lineHeightPx": 37.8,
+                "letterSpacingPx": 0,
+                "color": "#2a455b",
+                "align": "left",
+                "rotationDeg": 0,
+                "baselinePx": 26.8,
+                "transform": [
+                  1,
+                  0,
+                  0,
+                  1,
+                  40,
+                  235
+                ],
+                "mode": "editable",
+                "fontConfirmed": true,
+                "orientation": "horizontal",
+                "source": "sheet",
+                "fontFamily": "SimSun",
+                "fontWeight": 400,
+                "fontStyle": "normal",
+                "partsFontCandidates": [
+                  "SimSun"
+                ]
+              },
+              {
+                "id": "text-3",
+                "rawText": "GINKGO AUTUMN 2026",
+                "confirmedText": "GINKGO AUTUMN 2026",
+                "confirmed": true,
+                "sourceBox": [
+                  40,
+                  290,
+                  230,
+                  25
+                ],
+                "sourcePolygon": [
+                  [
+                    40,
+                    290
+                  ],
+                  [
+                    270,
+                    290
+                  ],
+                  [
+                    270,
+                    315
+                  ],
+                  [
+                    40,
+                    315
+                  ]
+                ],
+                "confidence": 0.99,
+                "fontPostScriptName": "TimesNewRomanPSMT",
+                "fontSizePx": 22.5,
+                "lineHeightPx": 27,
+                "letterSpacingPx": 0,
+                "color": "#1b3957",
+                "align": "left",
+                "rotationDeg": 0,
+                "baselinePx": 19.1,
+                "transform": [
+                  1,
+                  0,
+                  0,
+                  1,
+                  40,
+                  290
+                ],
+                "mode": "editable",
+                "fontConfirmed": true,
+                "orientation": "horizontal",
+                "source": "sheet",
+                "fontFamily": "Times New Roman",
+                "fontWeight": 400,
+                "fontStyle": "normal",
+                "partsFontCandidates": [
+                  "TimesNewRomanPSMT"
+                ]
+              }
+            ],
+            "ignored": []
+          }
+        ]
+      },
+      "selectedFonts": [
+        {
+          "text": "秋日",
+          "confidence": 0.99,
+          "box": [
+            40,
+            55,
+            90,
+            35
+          ],
+          "family": "SimSun",
+          "postScriptName": "SimSun",
+          "weight": 400,
+          "color": "#27425a",
+          "fallback": false
+        },
+        {
+          "text": "限定美好",
+          "confidence": 0.99,
+          "box": [
+            40,
+            235,
+            160,
+            35
+          ],
+          "family": "SimSun",
+          "postScriptName": "SimSun",
+          "weight": 400,
+          "color": "#2a455b",
+          "fallback": false
+        },
+        {
+          "text": "GINKGO AUTUMN 2026",
+          "confidence": 0.99,
+          "box": [
+            40,
+            290,
+            230,
+            25
+          ],
+          "family": "Times New Roman",
+          "postScriptName": "TimesNewRomanPSMT",
+          "weight": 400,
+          "color": "#1b3957",
+          "fallback": false
+        }
+      ],
+      "redraw": {
+        "result": {
+          "status": "done",
+          "textResiduals": [],
+          "rawPreserved": true
+        },
+        "autoAdopted": true,
+        "candidateResiduals": [],
+        "texts": [
+          {
+            "id": "text-1",
+            "rawText": "秋日",
+            "confirmedText": "秋日",
+            "confirmed": true,
+            "sourceBox": [
+              40,
+              55,
+              90,
+              35
+            ],
+            "sourcePolygon": [
+              [
+                40,
+                55
+              ],
+              [
+                130,
+                55
+              ],
+              [
+                130,
+                90
+              ],
+              [
+                40,
+                90
+              ]
+            ],
+            "confidence": 0.99,
+            "fontPostScriptName": "SimSun",
+            "fontSizePx": 31.5,
+            "lineHeightPx": 37.8,
+            "letterSpacingPx": 0,
+            "color": "#27425a",
+            "align": "left",
+            "rotationDeg": 0,
+            "baselinePx": 26.8,
+            "transform": [
+              1,
+              0,
+              0,
+              1,
+              40,
+              55
+            ],
+            "mode": "editable",
+            "fontConfirmed": true,
+            "orientation": "horizontal",
+            "source": "sheet",
+            "fontFamily": "SimSun",
+            "fontWeight": 400,
+            "fontStyle": "normal",
+            "partsFontCandidates": [
+              "SimSun"
+            ]
+          },
+          {
+            "id": "text-2",
+            "rawText": "限定美好",
+            "confirmedText": "限定美好",
+            "confirmed": true,
+            "sourceBox": [
+              40,
+              235,
+              160,
+              35
+            ],
+            "sourcePolygon": [
+              [
+                40,
+                235
+              ],
+              [
+                200,
+                235
+              ],
+              [
+                200,
+                270
+              ],
+              [
+                40,
+                270
+              ]
+            ],
+            "confidence": 0.99,
+            "fontPostScriptName": "SimSun",
+            "fontSizePx": 31.5,
+            "lineHeightPx": 37.8,
+            "letterSpacingPx": 0,
+            "color": "#2a455b",
+            "align": "left",
+            "rotationDeg": 0,
+            "baselinePx": 26.8,
+            "transform": [
+              1,
+              0,
+              0,
+              1,
+              40,
+              235
+            ],
+            "mode": "editable",
+            "fontConfirmed": true,
+            "orientation": "horizontal",
+            "source": "sheet",
+            "fontFamily": "SimSun",
+            "fontWeight": 400,
+            "fontStyle": "normal",
+            "partsFontCandidates": [
+              "SimSun"
+            ]
+          },
+          {
+            "id": "text-3",
+            "rawText": "GINKGO AUTUMN 2026",
+            "confirmedText": "GINKGO AUTUMN 2026",
+            "confirmed": true,
+            "sourceBox": [
+              40,
+              290,
+              230,
+              25
+            ],
+            "sourcePolygon": [
+              [
+                40,
+                290
+              ],
+              [
+                270,
+                290
+              ],
+              [
+                270,
+                315
+              ],
+              [
+                40,
+                315
+              ]
+            ],
+            "confidence": 0.99,
+            "fontPostScriptName": "TimesNewRomanPSMT",
+            "fontSizePx": 22.5,
+            "lineHeightPx": 27,
+            "letterSpacingPx": 0,
+            "color": "#1b3957",
+            "align": "left",
+            "rotationDeg": 0,
+            "baselinePx": 19.1,
+            "transform": [
+              1,
+              0,
+              0,
+              1,
+              40,
+              290
+            ],
+            "mode": "editable",
+            "fontConfirmed": true,
+            "orientation": "horizontal",
+            "source": "sheet",
+            "fontFamily": "Times New Roman",
+            "fontWeight": 400,
+            "fontStyle": "normal",
+            "partsFontCandidates": [
+              "TimesNewRomanPSMT"
+            ]
+          }
+        ],
+        "modelCalls": [
+          {
+            "prompt": "只重绘一件独立素材。图1是完整原图，用于锁定身份、设计风格、配色和组成；图2是局部参考，用于锁定本件元素。\n本件：海报。要求：保留原背景和构图\n本件不绘制任何文字、字母或数字；原文字所在区域按周围底纹、颜色自然补全，保持版面其余部分不变。\n保持原图的朝向、轮廓、比例和设计关系。\n不猜测乱码，不增加标签、文字或水印。\n本件若包含多个物件，保留其相对位置，作为一组完整素材输出。排除范围之外的独立物件。\n本件外轮廓须铺满画布：最左、最右、最上、最下各贴近画布边缘，严格保持图2中本件的外轮廓宽高比例，不缩小、不加额外边距。\n保留图2中本件原有背景并铺满整张画布，输出完全不透明图片，不增加透明边或额外边距。\n图1的文字只用于定位，不要照画。图2已做本地去字预处理，按其底板重绘。\n必须去掉的全部文字：\"秋日\"、\"限定美好\"、\"GINKGO AUTUMN 2026\"。\n不绘制这些文字，用周围底纹、渐变和图案自然补全原文字区域，留下干净的底板；文字将由可编辑文字层回填。\n整体拆件要求：保留原图",
+            "referenceCount": 2
+          }
+        ],
+        "snapshot": [
+          {
+            "id": "part-0",
+            "box": [
+              0,
+              0,
+              1,
+              1
+            ],
+            "textMode": "editable",
+            "stateActive": true,
+            "texts": [
+              {
+                "id": "text-1",
+                "rawText": "秋日",
+                "confirmedText": "秋日",
+                "confirmed": true,
+                "sourceBox": [
+                  40,
+                  55,
+                  90,
+                  35
+                ],
+                "sourcePolygon": [
+                  [
+                    40,
+                    55
+                  ],
+                  [
+                    130,
+                    55
+                  ],
+                  [
+                    130,
+                    90
+                  ],
+                  [
+                    40,
+                    90
+                  ]
+                ],
+                "confidence": 0.99,
+                "fontPostScriptName": "SimSun",
+                "fontSizePx": 31.5,
+                "lineHeightPx": 37.8,
+                "letterSpacingPx": 0,
+                "color": "#27425a",
+                "align": "left",
+                "rotationDeg": 0,
+                "baselinePx": 26.8,
+                "transform": [
+                  1,
+                  0,
+                  0,
+                  1,
+                  40,
+                  55
+                ],
+                "mode": "editable",
+                "fontConfirmed": true,
+                "orientation": "horizontal",
+                "source": "sheet",
+                "fontFamily": "SimSun",
+                "fontWeight": 400,
+                "fontStyle": "normal",
+                "partsFontCandidates": [
+                  "SimSun"
+                ]
+              },
+              {
+                "id": "text-2",
+                "rawText": "限定美好",
+                "confirmedText": "限定美好",
+                "confirmed": true,
+                "sourceBox": [
+                  40,
+                  235,
+                  160,
+                  35
+                ],
+                "sourcePolygon": [
+                  [
+                    40,
+                    235
+                  ],
+                  [
+                    200,
+                    235
+                  ],
+                  [
+                    200,
+                    270
+                  ],
+                  [
+                    40,
+                    270
+                  ]
+                ],
+                "confidence": 0.99,
+                "fontPostScriptName": "SimSun",
+                "fontSizePx": 31.5,
+                "lineHeightPx": 37.8,
+                "letterSpacingPx": 0,
+                "color": "#2a455b",
+                "align": "left",
+                "rotationDeg": 0,
+                "baselinePx": 26.8,
+                "transform": [
+                  1,
+                  0,
+                  0,
+                  1,
+                  40,
+                  235
+                ],
+                "mode": "editable",
+                "fontConfirmed": true,
+                "orientation": "horizontal",
+                "source": "sheet",
+                "fontFamily": "SimSun",
+                "fontWeight": 400,
+                "fontStyle": "normal",
+                "partsFontCandidates": [
+                  "SimSun"
+                ]
+              },
+              {
+                "id": "text-3",
+                "rawText": "GINKGO AUTUMN 2026",
+                "confirmedText": "GINKGO AUTUMN 2026",
+                "confirmed": true,
+                "sourceBox": [
+                  40,
+                  290,
+                  230,
+                  25
+                ],
+                "sourcePolygon": [
+                  [
+                    40,
+                    290
+                  ],
+                  [
+                    270,
+                    290
+                  ],
+                  [
+                    270,
+                    315
+                  ],
+                  [
+                    40,
+                    315
+                  ]
+                ],
+                "confidence": 0.99,
+                "fontPostScriptName": "TimesNewRomanPSMT",
+                "fontSizePx": 22.5,
+                "lineHeightPx": 27,
+                "letterSpacingPx": 0,
+                "color": "#1b3957",
+                "align": "left",
+                "rotationDeg": 0,
+                "baselinePx": 19.1,
+                "transform": [
+                  1,
+                  0,
+                  0,
+                  1,
+                  40,
+                  290
+                ],
+                "mode": "editable",
+                "fontConfirmed": true,
+                "orientation": "horizontal",
+                "source": "sheet",
+                "fontFamily": "Times New Roman",
+                "fontWeight": 400,
+                "fontStyle": "normal",
+                "partsFontCandidates": [
+                  "TimesNewRomanPSMT"
+                ]
+              }
+            ],
+            "ignored": []
+          }
+        ]
+      },
+      "autoAdopted": true,
+      "beforeOcr": [
+        {
+          "text": "秋日",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              55
+            ],
+            [
+              130,
+              55
+            ],
+            [
+              130,
+              90
+            ],
+            [
+              40,
+              90
+            ]
+          ],
+          "box": [
+            40,
+            55,
+            90,
+            35
+          ]
+        },
+        {
+          "text": "限定美好",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              235
+            ],
+            [
+              200,
+              235
+            ],
+            [
+              200,
+              270
+            ],
+            [
+              40,
+              270
+            ]
+          ],
+          "box": [
+            40,
+            235,
+            160,
+            35
+          ]
+        },
+        {
+          "text": "GINKGO AUTUMN 2026",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              290
+            ],
+            [
+              270,
+              290
+            ],
+            [
+              270,
+              315
+            ],
+            [
+              40,
+              315
+            ]
+          ],
+          "box": [
+            40,
+            290,
+            230,
+            25
+          ]
+        }
+      ],
+      "afterOcr": [],
+      "residuals": {
+        "before": {
+          "all": [
+            {
+              "text": "秋日",
+              "confidence": 0.99,
+              "polygon": [
+                [
+                  40,
+                  55
+                ],
+                [
+                  130,
+                  55
+                ],
+                [
+                  130,
+                  90
+                ],
+                [
+                  40,
+                  90
+                ]
+              ],
+              "box": [
+                40,
+                55,
+                90,
+                35
+              ]
+            },
+            {
+              "text": "限定美好",
+              "confidence": 0.99,
+              "polygon": [
+                [
+                  40,
+                  235
+                ],
+                [
+                  200,
+                  235
+                ],
+                [
+                  200,
+                  270
+                ],
+                [
+                  40,
+                  270
+                ]
+              ],
+              "box": [
+                40,
+                235,
+                160,
+                35
+              ]
+            },
+            {
+              "text": "GINKGO AUTUMN 2026",
+              "confidence": 0.99,
+              "polygon": [
+                [
+                  40,
+                  290
+                ],
+                [
+                  270,
+                  290
+                ],
+                [
+                  270,
+                  315
+                ],
+                [
+                  40,
+                  315
+                ]
+              ],
+              "box": [
+                40,
+                290,
+                230,
+                25
+              ]
+            }
+          ],
+          "known": [
+            {
+              "text": "秋日",
+              "confidence": 0.99,
+              "polygon": [
+                [
+                  40,
+                  55
+                ],
+                [
+                  130,
+                  55
+                ],
+                [
+                  130,
+                  90
+                ],
+                [
+                  40,
+                  90
+                ]
+              ],
+              "box": [
+                40,
+                55,
+                90,
+                35
+              ]
+            },
+            {
+              "text": "限定美好",
+              "confidence": 0.99,
+              "polygon": [
+                [
+                  40,
+                  235
+                ],
+                [
+                  200,
+                  235
+                ],
+                [
+                  200,
+                  270
+                ],
+                [
+                  40,
+                  270
+                ]
+              ],
+              "box": [
+                40,
+                235,
+                160,
+                35
+              ]
+            },
+            {
+              "text": "GINKGO AUTUMN 2026",
+              "confidence": 0.99,
+              "polygon": [
+                [
+                  40,
+                  290
+                ],
+                [
+                  270,
+                  290
+                ],
+                [
+                  270,
+                  315
+                ],
+                [
+                  40,
+                  315
+                ]
+              ],
+              "box": [
+                40,
+                290,
+                230,
+                25
+              ]
+            }
+          ],
+          "unknown": []
+        },
+        "after": {
+          "all": [],
+          "known": [],
+          "unknown": []
+        }
+      },
+      "pixels": {
+        "width": 480,
+        "height": 360,
+        "changed": 3244,
+        "outsideChanged": 0,
+        "outsidePixels": 152796,
+        "maxOutsideDelta": 0,
+        "authorizedBoxes": [
+          [
+            35,
+            50,
+            135,
+            95
+          ],
+          [
+            35,
+            230,
+            205,
+            275
+          ],
+          [
+            36,
+            286,
+            274,
+            319
+          ],
+          [
+            35,
+            50,
+            135,
+            95
+          ],
+          [
+            35,
+            230,
+            205,
+            275
+          ],
+          [
+            36,
+            286,
+            274,
+            319
+          ]
+        ]
+      },
+      "prepared": [
+        {
+          "id": "part-0",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ],
+          "textMode": "editable",
+          "stateActive": true,
+          "texts": [
+            {
+              "id": "text-1",
+              "rawText": "秋日",
+              "confirmedText": "秋日",
+              "confirmed": true,
+              "sourceBox": [
+                40,
+                55,
+                90,
+                35
+              ],
+              "sourcePolygon": [
+                [
+                  40,
+                  55
+                ],
+                [
+                  130,
+                  55
+                ],
+                [
+                  130,
+                  90
+                ],
+                [
+                  40,
+                  90
+                ]
+              ],
+              "confidence": 0.99,
+              "fontPostScriptName": "SimSun",
+              "fontSizePx": 31.5,
+              "lineHeightPx": 37.8,
+              "letterSpacingPx": 0,
+              "color": "#27425a",
+              "align": "left",
+              "rotationDeg": 0,
+              "baselinePx": 26.8,
+              "transform": [
+                1,
+                0,
+                0,
+                1,
+                40,
+                55
+              ],
+              "mode": "editable",
+              "fontConfirmed": true,
+              "orientation": "horizontal",
+              "source": "sheet",
+              "fontFamily": "SimSun",
+              "fontWeight": 400,
+              "fontStyle": "normal",
+              "partsFontCandidates": [
+                "SimSun"
+              ]
+            },
+            {
+              "id": "text-2",
+              "rawText": "限定美好",
+              "confirmedText": "限定美好",
+              "confirmed": true,
+              "sourceBox": [
+                40,
+                235,
+                160,
+                35
+              ],
+              "sourcePolygon": [
+                [
+                  40,
+                  235
+                ],
+                [
+                  200,
+                  235
+                ],
+                [
+                  200,
+                  270
+                ],
+                [
+                  40,
+                  270
+                ]
+              ],
+              "confidence": 0.99,
+              "fontPostScriptName": "SimSun",
+              "fontSizePx": 31.5,
+              "lineHeightPx": 37.8,
+              "letterSpacingPx": 0,
+              "color": "#2a455b",
+              "align": "left",
+              "rotationDeg": 0,
+              "baselinePx": 26.8,
+              "transform": [
+                1,
+                0,
+                0,
+                1,
+                40,
+                235
+              ],
+              "mode": "editable",
+              "fontConfirmed": true,
+              "orientation": "horizontal",
+              "source": "sheet",
+              "fontFamily": "SimSun",
+              "fontWeight": 400,
+              "fontStyle": "normal",
+              "partsFontCandidates": [
+                "SimSun"
+              ]
+            },
+            {
+              "id": "text-3",
+              "rawText": "GINKGO AUTUMN 2026",
+              "confirmedText": "GINKGO AUTUMN 2026",
+              "confirmed": true,
+              "sourceBox": [
+                40,
+                290,
+                230,
+                25
+              ],
+              "sourcePolygon": [
+                [
+                  40,
+                  290
+                ],
+                [
+                  270,
+                  290
+                ],
+                [
+                  270,
+                  315
+                ],
+                [
+                  40,
+                  315
+                ]
+              ],
+              "confidence": 0.99,
+              "fontPostScriptName": "TimesNewRomanPSMT",
+              "fontSizePx": 22.5,
+              "lineHeightPx": 27,
+              "letterSpacingPx": 0,
+              "color": "#1b3957",
+              "align": "left",
+              "rotationDeg": 0,
+              "baselinePx": 19.1,
+              "transform": [
+                1,
+                0,
+                0,
+                1,
+                40,
+                290
+              ],
+              "mode": "editable",
+              "fontConfirmed": true,
+              "orientation": "horizontal",
+              "source": "sheet",
+              "fontFamily": "Times New Roman",
+              "fontWeight": 400,
+              "fontStyle": "normal",
+              "partsFontCandidates": [
+                "TimesNewRomanPSMT"
+              ]
+            }
+          ],
+          "ignored": []
+        }
+      ],
+      "selectedFontsAfterPreparation": [
+        {
+          "text": "秋日",
+          "confidence": 0.99,
+          "box": [
+            40,
+            55,
+            90,
+            35
+          ],
+          "family": "SimSun",
+          "postScriptName": "SimSun",
+          "weight": 400,
+          "color": "#27425a",
+          "fallback": false
+        },
+        {
+          "text": "限定美好",
+          "confidence": 0.99,
+          "box": [
+            40,
+            235,
+            160,
+            35
+          ],
+          "family": "SimSun",
+          "postScriptName": "SimSun",
+          "weight": 400,
+          "color": "#2a455b",
+          "fallback": false
+        },
+        {
+          "text": "GINKGO AUTUMN 2026",
+          "confidence": 0.99,
+          "box": [
+            40,
+            290,
+            230,
+            25
+          ],
+          "family": "Times New Roman",
+          "postScriptName": "TimesNewRomanPSMT",
+          "weight": 400,
+          "color": "#1b3957",
+          "fallback": false
+        }
+      ],
+      "psd": {
+        "width": 480,
+        "height": 360,
+        "order": "底→顶",
+        "layers": [
+          {
+            "name": "原总稿（参考）",
+            "order": 0,
+            "hidden": true,
+            "nativeText": false
+          },
+          {
+            "name": "秋日海报",
+            "order": 1,
+            "hidden": false,
+            "nativeText": false,
+            "children": [
+              {
+                "name": "秋日海报",
+                "order": 0,
+                "hidden": false,
+                "nativeText": false
+              },
+              {
+                "name": "文字 · 秋日",
+                "order": 1,
+                "hidden": false,
+                "nativeText": true,
+                "text": "秋日",
+                "font": {
+                  "name": "SimSun",
+                  "script": 0,
+                  "type": 0,
+                  "synthetic": 0
+                }
+              },
+              {
+                "name": "文字 · 限定美好",
+                "order": 2,
+                "hidden": false,
+                "nativeText": true,
+                "text": "限定美好",
+                "font": {
+                  "name": "SimSun",
+                  "script": 0,
+                  "type": 0,
+                  "synthetic": 0
+                }
+              },
+              {
+                "name": "文字 · GINKGO AUTUMN 2026",
+                "order": 3,
+                "hidden": false,
+                "nativeText": true,
+                "text": "GINKGO AUTUMN 2026",
+                "font": {
+                  "name": "TimesNewRomanPSMT",
+                  "script": 0,
+                  "type": 0,
+                  "synthetic": 0
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "svgTexts": [
+        {
+          "text": "秋日",
+          "font": "\"SimSun\"",
+          "weight": "400"
+        },
+        {
+          "text": "限定美好",
+          "font": "\"SimSun\"",
+          "weight": "400"
+        },
+        {
+          "text": "GINKGO AUTUMN 2026",
+          "font": "\"Times New Roman\"",
+          "weight": "400"
+        }
+      ],
+      "pdfInput": {
+        "wMm": 40.64,
+        "hMm": 30.479999999999997,
+        "allowLiveText": true,
+        "allowEmbeddedImages": true
+      },
+      "pdf": {
+        "status": "simulated",
+        "reason": "dry-run 未调用 Rust / pdftotext",
+        "text": null
+      }
+    },
+    {
+      "name": "merged",
+      "status": "failed",
+      "checks": [
+        {
+          "name": "原图 OCR 检出 秋日",
+          "status": "passed"
+        },
+        {
+          "name": "原图 OCR 检出 限定美好",
+          "status": "passed"
+        },
+        {
+          "name": "合并后文字范围有效",
+          "status": "failed"
+        },
+        {
+          "name": "合并保留全部已识别文字",
+          "status": "failed"
+        },
+        {
+          "name": "去字后残字清零 秋日",
+          "status": "failed"
+        },
+        {
+          "name": "去字后残字清零 限定美好",
+          "status": "failed"
+        },
+        {
+          "name": "自动采用清底候选",
+          "status": "failed"
+        },
+        {
+          "name": "仅一次绘画桩且原始返回保留",
+          "status": "passed"
+        },
+        {
+          "name": "底板像素确实改变",
+          "status": "failed"
+        },
+        {
+          "name": "授权文字框外像素不变",
+          "status": "passed",
+          "detail": {
+            "width": 480,
+            "height": 360,
+            "changed": 0,
+            "outsideChanged": 0,
+            "outsidePixels": 152796,
+            "maxOutsideDelta": 0,
+            "authorizedBoxes": [
+              [
+                35,
+                50,
+                135,
+                95
+              ],
+              [
+                35,
+                230,
+                205,
+                275
+              ],
+              [
+                36,
+                286,
+                274,
+                319
+              ],
+              [
+                35,
+                50,
+                135,
+                95
+              ],
+              [
+                35,
+                230,
+                205,
+                275
+              ],
+              [
+                36,
+                286,
+                274,
+                319
+              ]
+            ]
+          }
+        },
+        {
+          "name": "实际导出底板等于去字后的像素",
+          "status": "passed"
+        },
+        {
+          "name": "PSD 构件组含底板和原生文字",
+          "status": "failed"
+        },
+        {
+          "name": "PSD 原生文字含 秋日",
+          "status": "failed"
+        },
+        {
+          "name": "PSD 原生文字含 限定美好",
+          "status": "failed"
+        },
+        {
+          "name": "SVG 原生文字含 秋日",
+          "status": "failed"
+        },
+        {
+          "name": "SVG 原生文字含 限定美好",
+          "status": "failed"
+        },
+        {
+          "name": "PDF 可检索文字",
+          "status": "simulated",
+          "detail": {
+            "status": "simulated",
+            "reason": "dry-run 未调用 Rust / pdftotext",
+            "text": null
+          }
+        }
+      ],
+      "errors": [],
+      "warnings": [
+        "文字未组装，已保留原位图：文字来源或范围已变化，请重新识别总稿裁片"
+      ],
+      "artifacts": {
+        "before": "before.png",
+        "after": "after.png",
+        "diff": "diff.png",
+        "layers": "layers.png",
+        "psd": "merged.psd",
+        "svg": "merged.svg"
+      },
+      "inputSize": {
+        "width": 480,
+        "height": 360
+      },
+      "fonts": [
+        {
+          "family": "SimSun",
+          "postScriptName": "SimSun",
+          "label": "宋体",
+          "weight": 400,
+          "style": "normal"
+        },
+        {
+          "family": "Times New Roman",
+          "postScriptName": "TimesNewRomanPSMT",
+          "label": "Times New Roman",
+          "weight": 400,
+          "style": "normal"
+        }
+      ],
+      "sourceOcr": [
+        {
+          "text": "秋日",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              55
+            ],
+            [
+              130,
+              55
+            ],
+            [
+              130,
+              90
+            ],
+            [
+              40,
+              90
+            ]
+          ],
+          "box": [
+            40,
+            55,
+            90,
+            35
+          ]
+        },
+        {
+          "text": "限定美好",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              235
+            ],
+            [
+              200,
+              235
+            ],
+            [
+              200,
+              270
+            ],
+            [
+              40,
+              270
+            ]
+          ],
+          "box": [
+            40,
+            235,
+            160,
+            35
+          ]
+        },
+        {
+          "text": "GINKGO AUTUMN 2026",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              290
+            ],
+            [
+              270,
+              290
+            ],
+            [
+              270,
+              315
+            ],
+            [
+              40,
+              315
+            ]
+          ],
+          "box": [
+            40,
+            290,
+            230,
+            25
+          ]
+        }
+      ],
+      "ocr": {
+        "beforeMerge": [
+          {
+            "id": "part-0",
+            "box": [
+              0,
+              0,
+              1,
+              0.5
+            ],
+            "textMode": "editable",
+            "stateActive": true,
+            "texts": [
+              {
+                "id": "text-1",
+                "rawText": "秋日",
+                "confirmedText": "秋日",
+                "confirmed": true,
+                "sourceBox": [
+                  40,
+                  55,
+                  90,
+                  35
+                ],
+                "sourcePolygon": [
+                  [
+                    40,
+                    55
+                  ],
+                  [
+                    130,
+                    55
+                  ],
+                  [
+                    130,
+                    90
+                  ],
+                  [
+                    40,
+                    90
+                  ]
+                ],
+                "confidence": 0.99,
+                "fontPostScriptName": "SimSun",
+                "fontSizePx": 31.5,
+                "lineHeightPx": 37.8,
+                "letterSpacingPx": 0,
+                "color": "#27425a",
+                "align": "left",
+                "rotationDeg": 0,
+                "baselinePx": 26.8,
+                "transform": [
+                  1,
+                  0,
+                  0,
+                  1,
+                  40,
+                  55
+                ],
+                "mode": "editable",
+                "fontConfirmed": true,
+                "orientation": "horizontal",
+                "source": "sheet",
+                "fontFamily": "SimSun",
+                "fontWeight": 400,
+                "fontStyle": "normal",
+                "partsFontCandidates": [
+                  "SimSun"
+                ]
+              }
+            ],
+            "ignored": []
+          },
+          {
+            "id": "part-1",
+            "box": [
+              0,
+              0.5,
+              1,
+              0.5
+            ],
+            "textMode": "editable",
+            "stateActive": true,
+            "texts": [
+              {
+                "id": "text-1",
+                "rawText": "限定美好",
+                "confirmedText": "限定美好",
+                "confirmed": true,
+                "sourceBox": [
+                  40,
+                  235,
+                  160,
+                  35
+                ],
+                "sourcePolygon": [
+                  [
+                    40,
+                    235
+                  ],
+                  [
+                    200,
+                    235
+                  ],
+                  [
+                    200,
+                    270
+                  ],
+                  [
+                    40,
+                    270
+                  ]
+                ],
+                "confidence": 0.99,
+                "fontPostScriptName": "SimSun",
+                "fontSizePx": 31.5,
+                "lineHeightPx": 37.8,
+                "letterSpacingPx": 0,
+                "color": "#2a455b",
+                "align": "left",
+                "rotationDeg": 0,
+                "baselinePx": 26.8,
+                "transform": [
+                  1,
+                  0,
+                  0,
+                  1,
+                  40,
+                  235
+                ],
+                "mode": "editable",
+                "fontConfirmed": true,
+                "orientation": "horizontal",
+                "source": "sheet",
+                "fontFamily": "SimSun",
+                "fontWeight": 400,
+                "fontStyle": "normal",
+                "partsFontCandidates": [
+                  "SimSun"
+                ]
+              },
+              {
+                "id": "text-2",
+                "rawText": "GINKGO AUTUMN 2026",
+                "confirmedText": "GINKGO AUTUMN 2026",
+                "confirmed": true,
+                "sourceBox": [
+                  40,
+                  290,
+                  230,
+                  25
+                ],
+                "sourcePolygon": [
+                  [
+                    40,
+                    290
+                  ],
+                  [
+                    270,
+                    290
+                  ],
+                  [
+                    270,
+                    315
+                  ],
+                  [
+                    40,
+                    315
+                  ]
+                ],
+                "confidence": 0.99,
+                "fontPostScriptName": "TimesNewRomanPSMT",
+                "fontSizePx": 22.5,
+                "lineHeightPx": 27,
+                "letterSpacingPx": 0,
+                "color": "#1b3957",
+                "align": "left",
+                "rotationDeg": 0,
+                "baselinePx": 19.1,
+                "transform": [
+                  1,
+                  0,
+                  0,
+                  1,
+                  40,
+                  290
+                ],
+                "mode": "editable",
+                "fontConfirmed": true,
+                "orientation": "horizontal",
+                "source": "sheet",
+                "fontFamily": "Times New Roman",
+                "fontWeight": 400,
+                "fontStyle": "normal",
+                "partsFontCandidates": [
+                  "TimesNewRomanPSMT"
+                ]
+              }
+            ],
+            "ignored": []
+          }
+        ],
+        "afterMerge": [
+          {
+            "id": "part-0",
+            "box": [
+              0,
+              0,
+              1,
+              1
+            ],
+            "textMode": "editable",
+            "stateActive": false,
+            "texts": [
+              {
+                "id": "text-1",
+                "rawText": "秋日",
+                "confirmedText": "秋日",
+                "confirmed": true,
+                "sourceBox": [
+                  40,
+                  55,
+                  90,
+                  35
+                ],
+                "sourcePolygon": [
+                  [
+                    40,
+                    55
+                  ],
+                  [
+                    130,
+                    55
+                  ],
+                  [
+                    130,
+                    90
+                  ],
+                  [
+                    40,
+                    90
+                  ]
+                ],
+                "confidence": 0.99,
+                "fontPostScriptName": "SimSun",
+                "fontSizePx": 31.5,
+                "lineHeightPx": 37.8,
+                "letterSpacingPx": 0,
+                "color": "#27425a",
+                "align": "left",
+                "rotationDeg": 0,
+                "baselinePx": 26.8,
+                "transform": [
+                  1,
+                  0,
+                  0,
+                  1,
+                  40,
+                  55
+                ],
+                "mode": "editable",
+                "fontConfirmed": true,
+                "orientation": "horizontal",
+                "source": "sheet",
+                "fontFamily": "SimSun",
+                "fontWeight": 400,
+                "fontStyle": "normal",
+                "partsFontCandidates": [
+                  "SimSun"
+                ]
+              }
+            ],
+            "ignored": []
+          }
+        ]
+      },
+      "selectedFonts": [
+        {
+          "text": "秋日",
+          "confidence": 0.99,
+          "box": [
+            40,
+            55,
+            90,
+            35
+          ],
+          "family": "SimSun",
+          "postScriptName": "SimSun",
+          "weight": 400,
+          "color": "#27425a",
+          "fallback": false
+        }
+      ],
+      "redraw": {
+        "result": {
+          "status": "done",
+          "rawPreserved": true
+        },
+        "autoAdopted": false,
+        "candidateResiduals": [],
+        "texts": [
+          {
+            "id": "text-1",
+            "rawText": "秋日",
+            "confirmedText": "秋日",
+            "confirmed": true,
+            "sourceBox": [
+              40,
+              55,
+              90,
+              35
+            ],
+            "sourcePolygon": [
+              [
+                40,
+                55
+              ],
+              [
+                130,
+                55
+              ],
+              [
+                130,
+                90
+              ],
+              [
+                40,
+                90
+              ]
+            ],
+            "confidence": 0.99,
+            "fontPostScriptName": "SimSun",
+            "fontSizePx": 31.5,
+            "lineHeightPx": 37.8,
+            "letterSpacingPx": 0,
+            "color": "#27425a",
+            "align": "left",
+            "rotationDeg": 0,
+            "baselinePx": 26.8,
+            "transform": [
+              1,
+              0,
+              0,
+              1,
+              40,
+              55
+            ],
+            "mode": "editable",
+            "fontConfirmed": true,
+            "orientation": "horizontal",
+            "source": "sheet",
+            "fontFamily": "SimSun",
+            "fontWeight": 400,
+            "fontStyle": "normal",
+            "partsFontCandidates": [
+              "SimSun"
+            ]
+          }
+        ],
+        "modelCalls": [
+          {
+            "prompt": "只重绘一件独立素材。图1是完整原图，用于锁定身份、设计风格、配色和组成；图2是局部参考，用于锁定本件元素。\n本件：海报＋下半海报。要求：作为一件组合素材，保持相对位置。海报：保留原背景和构图；下半海报：保留原背景和构图\n本件不绘制任何文字、字母或数字；原文字所在区域按周围底纹、颜色自然补全，保持版面其余部分不变。\n保持原图的朝向、轮廓、比例和设计关系。\n不猜测乱码，不增加标签、文字或水印。\n本件若包含多个物件，保留其相对位置，作为一组完整素材输出。排除范围之外的独立物件。\n本件外轮廓须铺满画布：最左、最右、最上、最下各贴近画布边缘，严格保持图2中本件的外轮廓宽高比例，不缩小、不加额外边距。\n保留图2中本件原有背景并铺满整张画布，输出完全不透明图片，不增加透明边或额外边距。\n图1的文字只用于定位，不要照画。图2已做本地去字预处理，按其底板重绘。\n必须去掉的全部文字：\"秋日\"。\n不绘制这些文字，用周围底纹、渐变和图案自然补全原文字区域，留下干净的底板；文字将由可编辑文字层回填。\n整体拆件要求：保留原图",
+            "referenceCount": 2
+          }
+        ],
+        "snapshot": [
+          {
+            "id": "part-0",
+            "box": [
+              0,
+              0,
+              1,
+              1
+            ],
+            "textMode": "editable",
+            "stateActive": false,
+            "texts": [
+              {
+                "id": "text-1",
+                "rawText": "秋日",
+                "confirmedText": "秋日",
+                "confirmed": true,
+                "sourceBox": [
+                  40,
+                  55,
+                  90,
+                  35
+                ],
+                "sourcePolygon": [
+                  [
+                    40,
+                    55
+                  ],
+                  [
+                    130,
+                    55
+                  ],
+                  [
+                    130,
+                    90
+                  ],
+                  [
+                    40,
+                    90
+                  ]
+                ],
+                "confidence": 0.99,
+                "fontPostScriptName": "SimSun",
+                "fontSizePx": 31.5,
+                "lineHeightPx": 37.8,
+                "letterSpacingPx": 0,
+                "color": "#27425a",
+                "align": "left",
+                "rotationDeg": 0,
+                "baselinePx": 26.8,
+                "transform": [
+                  1,
+                  0,
+                  0,
+                  1,
+                  40,
+                  55
+                ],
+                "mode": "editable",
+                "fontConfirmed": true,
+                "orientation": "horizontal",
+                "source": "sheet",
+                "fontFamily": "SimSun",
+                "fontWeight": 400,
+                "fontStyle": "normal",
+                "partsFontCandidates": [
+                  "SimSun"
+                ]
+              }
+            ],
+            "ignored": []
+          }
+        ]
+      },
+      "autoAdopted": false,
+      "beforeOcr": [
+        {
+          "text": "秋日",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              55
+            ],
+            [
+              130,
+              55
+            ],
+            [
+              130,
+              90
+            ],
+            [
+              40,
+              90
+            ]
+          ],
+          "box": [
+            40,
+            55,
+            90,
+            35
+          ]
+        },
+        {
+          "text": "限定美好",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              235
+            ],
+            [
+              200,
+              235
+            ],
+            [
+              200,
+              270
+            ],
+            [
+              40,
+              270
+            ]
+          ],
+          "box": [
+            40,
+            235,
+            160,
+            35
+          ]
+        },
+        {
+          "text": "GINKGO AUTUMN 2026",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              290
+            ],
+            [
+              270,
+              290
+            ],
+            [
+              270,
+              315
+            ],
+            [
+              40,
+              315
+            ]
+          ],
+          "box": [
+            40,
+            290,
+            230,
+            25
+          ]
+        }
+      ],
+      "afterOcr": [
+        {
+          "text": "秋日",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              55
+            ],
+            [
+              130,
+              55
+            ],
+            [
+              130,
+              90
+            ],
+            [
+              40,
+              90
+            ]
+          ],
+          "box": [
+            40,
+            55,
+            90,
+            35
+          ]
+        },
+        {
+          "text": "限定美好",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              235
+            ],
+            [
+              200,
+              235
+            ],
+            [
+              200,
+              270
+            ],
+            [
+              40,
+              270
+            ]
+          ],
+          "box": [
+            40,
+            235,
+            160,
+            35
+          ]
+        },
+        {
+          "text": "GINKGO AUTUMN 2026",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              290
+            ],
+            [
+              270,
+              290
+            ],
+            [
+              270,
+              315
+            ],
+            [
+              40,
+              315
+            ]
+          ],
+          "box": [
+            40,
+            290,
+            230,
+            25
+          ]
+        }
+      ],
+      "residuals": {
+        "before": {
+          "all": [
+            {
+              "text": "秋日",
+              "confidence": 0.99,
+              "polygon": [
+                [
+                  40,
+                  55
+                ],
+                [
+                  130,
+                  55
+                ],
+                [
+                  130,
+                  90
+                ],
+                [
+                  40,
+                  90
+                ]
+              ],
+              "box": [
+                40,
+                55,
+                90,
+                35
+              ]
+            },
+            {
+              "text": "限定美好",
+              "confidence": 0.99,
+              "polygon": [
+                [
+                  40,
+                  235
+                ],
+                [
+                  200,
+                  235
+                ],
+                [
+                  200,
+                  270
+                ],
+                [
+                  40,
+                  270
+                ]
+              ],
+              "box": [
+                40,
+                235,
+                160,
+                35
+              ]
+            },
+            {
+              "text": "GINKGO AUTUMN 2026",
+              "confidence": 0.99,
+              "polygon": [
+                [
+                  40,
+                  290
+                ],
+                [
+                  270,
+                  290
+                ],
+                [
+                  270,
+                  315
+                ],
+                [
+                  40,
+                  315
+                ]
+              ],
+              "box": [
+                40,
+                290,
+                230,
+                25
+              ]
+            }
+          ],
+          "known": [
+            {
+              "text": "秋日",
+              "confidence": 0.99,
+              "polygon": [
+                [
+                  40,
+                  55
+                ],
+                [
+                  130,
+                  55
+                ],
+                [
+                  130,
+                  90
+                ],
+                [
+                  40,
+                  90
+                ]
+              ],
+              "box": [
+                40,
+                55,
+                90,
+                35
+              ]
+            },
+            {
+              "text": "限定美好",
+              "confidence": 0.99,
+              "polygon": [
+                [
+                  40,
+                  235
+                ],
+                [
+                  200,
+                  235
+                ],
+                [
+                  200,
+                  270
+                ],
+                [
+                  40,
+                  270
+                ]
+              ],
+              "box": [
+                40,
+                235,
+                160,
+                35
+              ]
+            },
+            {
+              "text": "GINKGO AUTUMN 2026",
+              "confidence": 0.99,
+              "polygon": [
+                [
+                  40,
+                  290
+                ],
+                [
+                  270,
+                  290
+                ],
+                [
+                  270,
+                  315
+                ],
+                [
+                  40,
+                  315
+                ]
+              ],
+              "box": [
+                40,
+                290,
+                230,
+                25
+              ]
+            }
+          ],
+          "unknown": []
+        },
+        "after": {
+          "all": [
+            {
+              "text": "秋日",
+              "confidence": 0.99,
+              "polygon": [
+                [
+                  40,
+                  55
+                ],
+                [
+                  130,
+                  55
+                ],
+                [
+                  130,
+                  90
+                ],
+                [
+                  40,
+                  90
+                ]
+              ],
+              "box": [
+                40,
+                55,
+                90,
+                35
+              ]
+            },
+            {
+              "text": "限定美好",
+              "confidence": 0.99,
+              "polygon": [
+                [
+                  40,
+                  235
+                ],
+                [
+                  200,
+                  235
+                ],
+                [
+                  200,
+                  270
+                ],
+                [
+                  40,
+                  270
+                ]
+              ],
+              "box": [
+                40,
+                235,
+                160,
+                35
+              ]
+            },
+            {
+              "text": "GINKGO AUTUMN 2026",
+              "confidence": 0.99,
+              "polygon": [
+                [
+                  40,
+                  290
+                ],
+                [
+                  270,
+                  290
+                ],
+                [
+                  270,
+                  315
+                ],
+                [
+                  40,
+                  315
+                ]
+              ],
+              "box": [
+                40,
+                290,
+                230,
+                25
+              ]
+            }
+          ],
+          "known": [
+            {
+              "text": "秋日",
+              "confidence": 0.99,
+              "polygon": [
+                [
+                  40,
+                  55
+                ],
+                [
+                  130,
+                  55
+                ],
+                [
+                  130,
+                  90
+                ],
+                [
+                  40,
+                  90
+                ]
+              ],
+              "box": [
+                40,
+                55,
+                90,
+                35
+              ]
+            },
+            {
+              "text": "限定美好",
+              "confidence": 0.99,
+              "polygon": [
+                [
+                  40,
+                  235
+                ],
+                [
+                  200,
+                  235
+                ],
+                [
+                  200,
+                  270
+                ],
+                [
+                  40,
+                  270
+                ]
+              ],
+              "box": [
+                40,
+                235,
+                160,
+                35
+              ]
+            },
+            {
+              "text": "GINKGO AUTUMN 2026",
+              "confidence": 0.99,
+              "polygon": [
+                [
+                  40,
+                  290
+                ],
+                [
+                  270,
+                  290
+                ],
+                [
+                  270,
+                  315
+                ],
+                [
+                  40,
+                  315
+                ]
+              ],
+              "box": [
+                40,
+                290,
+                230,
+                25
+              ]
+            }
+          ],
+          "unknown": []
+        }
+      },
+      "pixels": {
+        "width": 480,
+        "height": 360,
+        "changed": 0,
+        "outsideChanged": 0,
+        "outsidePixels": 152796,
+        "maxOutsideDelta": 0,
+        "authorizedBoxes": [
+          [
+            35,
+            50,
+            135,
+            95
+          ],
+          [
+            35,
+            230,
+            205,
+            275
+          ],
+          [
+            36,
+            286,
+            274,
+            319
+          ],
+          [
+            35,
+            50,
+            135,
+            95
+          ],
+          [
+            35,
+            230,
+            205,
+            275
+          ],
+          [
+            36,
+            286,
+            274,
+            319
+          ]
+        ]
+      },
+      "prepared": [
+        {
+          "id": "part-0",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ],
+          "textMode": "editable",
+          "stateActive": false,
+          "texts": [
+            {
+              "id": "text-1",
+              "rawText": "秋日",
+              "confirmedText": "秋日",
+              "confirmed": true,
+              "sourceBox": [
+                40,
+                55,
+                90,
+                35
+              ],
+              "sourcePolygon": [
+                [
+                  40,
+                  55
+                ],
+                [
+                  130,
+                  55
+                ],
+                [
+                  130,
+                  90
+                ],
+                [
+                  40,
+                  90
+                ]
+              ],
+              "confidence": 0.99,
+              "fontPostScriptName": "SimSun",
+              "fontSizePx": 31.5,
+              "lineHeightPx": 37.8,
+              "letterSpacingPx": 0,
+              "color": "#27425a",
+              "align": "left",
+              "rotationDeg": 0,
+              "baselinePx": 26.8,
+              "transform": [
+                1,
+                0,
+                0,
+                1,
+                40,
+                55
+              ],
+              "mode": "editable",
+              "fontConfirmed": true,
+              "orientation": "horizontal",
+              "source": "sheet",
+              "fontFamily": "SimSun",
+              "fontWeight": 400,
+              "fontStyle": "normal",
+              "partsFontCandidates": [
+                "SimSun"
+              ]
+            }
+          ],
+          "ignored": []
+        }
+      ],
+      "selectedFontsAfterPreparation": [
+        {
+          "text": "秋日",
+          "confidence": 0.99,
+          "box": [
+            40,
+            55,
+            90,
+            35
+          ],
+          "family": "SimSun",
+          "postScriptName": "SimSun",
+          "weight": 400,
+          "color": "#27425a",
+          "fallback": false
+        }
+      ],
+      "psd": {
+        "width": 480,
+        "height": 360,
+        "order": "底→顶",
+        "layers": [
+          {
+            "name": "原总稿（参考）",
+            "order": 0,
+            "hidden": true,
+            "nativeText": false
+          },
+          {
+            "name": "秋日海报＋下半海报",
+            "order": 1,
+            "hidden": false,
+            "nativeText": false
+          }
+        ]
+      },
+      "svgTexts": [],
+      "pdfInput": {
+        "wMm": 40.64,
+        "hMm": 30.479999999999997,
+        "allowLiveText": false,
+        "allowEmbeddedImages": true
+      },
+      "pdf": {
+        "status": "simulated",
+        "reason": "dry-run 未调用 Rust / pdftotext",
+        "text": null
+      }
+    },
+    {
+      "name": "mixed",
+      "status": "failed",
+      "checks": [
+        {
+          "name": "原图 OCR 检出 秋日",
+          "status": "passed"
+        },
+        {
+          "name": "原图 OCR 检出 限定美好",
+          "status": "passed"
+        },
+        {
+          "name": "合并后文字范围有效",
+          "status": "failed"
+        },
+        {
+          "name": "合并保留全部已识别文字",
+          "status": "passed"
+        },
+        {
+          "name": "去字后残字清零 秋日",
+          "status": "failed"
+        },
+        {
+          "name": "去字后残字清零 限定美好",
+          "status": "failed"
+        },
+        {
+          "name": "自动采用清底候选",
+          "status": "failed"
+        },
+        {
+          "name": "仅一次绘画桩且原始返回保留",
+          "status": "passed"
+        },
+        {
+          "name": "底板像素确实改变",
+          "status": "failed"
+        },
+        {
+          "name": "授权文字框外像素不变",
+          "status": "passed",
+          "detail": {
+            "width": 480,
+            "height": 360,
+            "changed": 0,
+            "outsideChanged": 0,
+            "outsidePixels": 152796,
+            "maxOutsideDelta": 0,
+            "authorizedBoxes": [
+              [
+                35,
+                50,
+                135,
+                95
+              ],
+              [
+                35,
+                50,
+                135,
+                95
+              ],
+              [
+                35,
+                230,
+                205,
+                275
+              ],
+              [
+                36,
+                286,
+                274,
+                319
+              ]
+            ]
+          }
+        },
+        {
+          "name": "实际导出底板等于去字后的像素",
+          "status": "passed"
+        },
+        {
+          "name": "PSD 构件组含底板和原生文字",
+          "status": "failed"
+        },
+        {
+          "name": "PSD 原生文字含 秋日",
+          "status": "failed"
+        },
+        {
+          "name": "PSD 原生文字含 限定美好",
+          "status": "failed"
+        },
+        {
+          "name": "SVG 原生文字含 秋日",
+          "status": "failed"
+        },
+        {
+          "name": "SVG 原生文字含 限定美好",
+          "status": "failed"
+        },
+        {
+          "name": "PDF 可检索文字",
+          "status": "simulated",
+          "detail": {
+            "status": "simulated",
+            "reason": "dry-run 未调用 Rust / pdftotext",
+            "text": null
+          }
+        }
+      ],
+      "errors": [],
+      "warnings": [
+        "文字未组装，已保留原位图：文字来源或范围已变化，请重新识别总稿裁片",
+        "去字后仍有未知 OCR 文案，参见 residuals.after.unknown"
+      ],
+      "artifacts": {
+        "before": "before.png",
+        "after": "after.png",
+        "diff": "diff.png",
+        "layers": "layers.png",
+        "psd": "mixed.psd",
+        "svg": "mixed.svg"
+      },
+      "inputSize": {
+        "width": 480,
+        "height": 360
+      },
+      "fonts": [
+        {
+          "family": "SimSun",
+          "postScriptName": "SimSun",
+          "label": "宋体",
+          "weight": 400,
+          "style": "normal"
+        },
+        {
+          "family": "Times New Roman",
+          "postScriptName": "TimesNewRomanPSMT",
+          "label": "Times New Roman",
+          "weight": 400,
+          "style": "normal"
+        }
+      ],
+      "sourceOcr": [
+        {
+          "text": "秋日",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              55
+            ],
+            [
+              130,
+              55
+            ],
+            [
+              130,
+              90
+            ],
+            [
+              40,
+              90
+            ]
+          ],
+          "box": [
+            40,
+            55,
+            90,
+            35
+          ]
+        },
+        {
+          "text": "限定美好",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              235
+            ],
+            [
+              200,
+              235
+            ],
+            [
+              200,
+              270
+            ],
+            [
+              40,
+              270
+            ]
+          ],
+          "box": [
+            40,
+            235,
+            160,
+            35
+          ]
+        },
+        {
+          "text": "GINKGO AUTUMN 2026",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              290
+            ],
+            [
+              270,
+              290
+            ],
+            [
+              270,
+              315
+            ],
+            [
+              40,
+              315
+            ]
+          ],
+          "box": [
+            40,
+            290,
+            230,
+            25
+          ]
+        }
+      ],
+      "ocr": {
+        "beforeMerge": [
+          {
+            "id": "part-0",
+            "box": [
+              0,
+              0,
+              1,
+              0.5
+            ],
+            "textMode": "editable",
+            "stateActive": true,
+            "texts": [
+              {
+                "id": "text-1",
+                "rawText": "秋日",
+                "confirmedText": "秋日",
+                "confirmed": true,
+                "sourceBox": [
+                  40,
+                  55,
+                  90,
+                  35
+                ],
+                "sourcePolygon": [
+                  [
+                    40,
+                    55
+                  ],
+                  [
+                    130,
+                    55
+                  ],
+                  [
+                    130,
+                    90
+                  ],
+                  [
+                    40,
+                    90
+                  ]
+                ],
+                "confidence": 0.99,
+                "fontPostScriptName": "SimSun",
+                "fontSizePx": 31.5,
+                "lineHeightPx": 37.8,
+                "letterSpacingPx": 0,
+                "color": "#27425a",
+                "align": "left",
+                "rotationDeg": 0,
+                "baselinePx": 26.8,
+                "transform": [
+                  1,
+                  0,
+                  0,
+                  1,
+                  40,
+                  55
+                ],
+                "mode": "editable",
+                "fontConfirmed": true,
+                "orientation": "horizontal",
+                "source": "sheet",
+                "fontFamily": "SimSun",
+                "fontWeight": 400,
+                "fontStyle": "normal",
+                "partsFontCandidates": [
+                  "SimSun"
+                ]
+              }
+            ],
+            "ignored": []
+          },
+          {
+            "id": "part-1",
+            "box": [
+              0,
+              0.5,
+              1,
+              0.5
+            ],
+            "stateActive": false,
+            "texts": [],
+            "ignored": []
+          }
+        ],
+        "afterMerge": [
+          {
+            "id": "part-0",
+            "box": [
+              0,
+              0,
+              1,
+              1
+            ],
+            "textMode": "editable",
+            "stateActive": false,
+            "texts": [
+              {
+                "id": "text-1",
+                "rawText": "秋日",
+                "confirmedText": "秋日",
+                "confirmed": true,
+                "sourceBox": [
+                  40,
+                  55,
+                  90,
+                  35
+                ],
+                "sourcePolygon": [
+                  [
+                    40,
+                    55
+                  ],
+                  [
+                    130,
+                    55
+                  ],
+                  [
+                    130,
+                    90
+                  ],
+                  [
+                    40,
+                    90
+                  ]
+                ],
+                "confidence": 0.99,
+                "fontPostScriptName": "SimSun",
+                "fontSizePx": 31.5,
+                "lineHeightPx": 37.8,
+                "letterSpacingPx": 0,
+                "color": "#27425a",
+                "align": "left",
+                "rotationDeg": 0,
+                "baselinePx": 26.8,
+                "transform": [
+                  1,
+                  0,
+                  0,
+                  1,
+                  40,
+                  55
+                ],
+                "mode": "editable",
+                "fontConfirmed": true,
+                "orientation": "horizontal",
+                "source": "sheet",
+                "fontFamily": "SimSun",
+                "fontWeight": 400,
+                "fontStyle": "normal",
+                "partsFontCandidates": [
+                  "SimSun"
+                ]
+              }
+            ],
+            "ignored": []
+          }
+        ]
+      },
+      "selectedFonts": [
+        {
+          "text": "秋日",
+          "confidence": 0.99,
+          "box": [
+            40,
+            55,
+            90,
+            35
+          ],
+          "family": "SimSun",
+          "postScriptName": "SimSun",
+          "weight": 400,
+          "color": "#27425a",
+          "fallback": false
+        }
+      ],
+      "redraw": {
+        "result": {
+          "status": "done",
+          "rawPreserved": true
+        },
+        "autoAdopted": false,
+        "candidateResiduals": [],
+        "texts": [
+          {
+            "id": "text-1",
+            "rawText": "秋日",
+            "confirmedText": "秋日",
+            "confirmed": true,
+            "sourceBox": [
+              40,
+              55,
+              90,
+              35
+            ],
+            "sourcePolygon": [
+              [
+                40,
+                55
+              ],
+              [
+                130,
+                55
+              ],
+              [
+                130,
+                90
+              ],
+              [
+                40,
+                90
+              ]
+            ],
+            "confidence": 0.99,
+            "fontPostScriptName": "SimSun",
+            "fontSizePx": 31.5,
+            "lineHeightPx": 37.8,
+            "letterSpacingPx": 0,
+            "color": "#27425a",
+            "align": "left",
+            "rotationDeg": 0,
+            "baselinePx": 26.8,
+            "transform": [
+              1,
+              0,
+              0,
+              1,
+              40,
+              55
+            ],
+            "mode": "editable",
+            "fontConfirmed": true,
+            "orientation": "horizontal",
+            "source": "sheet",
+            "fontFamily": "SimSun",
+            "fontWeight": 400,
+            "fontStyle": "normal",
+            "partsFontCandidates": [
+              "SimSun"
+            ]
+          }
+        ],
+        "modelCalls": [
+          {
+            "prompt": "只重绘一件独立素材。图1是完整原图，用于锁定身份、设计风格、配色和组成；图2是局部参考，用于锁定本件元素。\n本件：海报＋下半海报。要求：作为一件组合素材，保持相对位置。海报：保留原背景和构图；下半海报：保留原背景和构图\n本件不绘制任何文字、字母或数字；原文字所在区域按周围底纹、颜色自然补全，保持版面其余部分不变。\n保持原图的朝向、轮廓、比例和设计关系。\n不猜测乱码，不增加标签、文字或水印。\n本件若包含多个物件，保留其相对位置，作为一组完整素材输出。排除范围之外的独立物件。\n本件外轮廓须铺满画布：最左、最右、最上、最下各贴近画布边缘，严格保持图2中本件的外轮廓宽高比例，不缩小、不加额外边距。\n保留图2中本件原有背景并铺满整张画布，输出完全不透明图片，不增加透明边或额外边距。\n图1的文字只用于定位，不要照画。图2已做本地去字预处理，按其底板重绘。\n必须去掉的全部文字：\"秋日\"。\n不绘制这些文字，用周围底纹、渐变和图案自然补全原文字区域，留下干净的底板；文字将由可编辑文字层回填。\n整体拆件要求：保留原图",
+            "referenceCount": 2
+          }
+        ],
+        "snapshot": [
+          {
+            "id": "part-0",
+            "box": [
+              0,
+              0,
+              1,
+              1
+            ],
+            "textMode": "editable",
+            "stateActive": false,
+            "texts": [
+              {
+                "id": "text-1",
+                "rawText": "秋日",
+                "confirmedText": "秋日",
+                "confirmed": true,
+                "sourceBox": [
+                  40,
+                  55,
+                  90,
+                  35
+                ],
+                "sourcePolygon": [
+                  [
+                    40,
+                    55
+                  ],
+                  [
+                    130,
+                    55
+                  ],
+                  [
+                    130,
+                    90
+                  ],
+                  [
+                    40,
+                    90
+                  ]
+                ],
+                "confidence": 0.99,
+                "fontPostScriptName": "SimSun",
+                "fontSizePx": 31.5,
+                "lineHeightPx": 37.8,
+                "letterSpacingPx": 0,
+                "color": "#27425a",
+                "align": "left",
+                "rotationDeg": 0,
+                "baselinePx": 26.8,
+                "transform": [
+                  1,
+                  0,
+                  0,
+                  1,
+                  40,
+                  55
+                ],
+                "mode": "editable",
+                "fontConfirmed": true,
+                "orientation": "horizontal",
+                "source": "sheet",
+                "fontFamily": "SimSun",
+                "fontWeight": 400,
+                "fontStyle": "normal",
+                "partsFontCandidates": [
+                  "SimSun"
+                ]
+              }
+            ],
+            "ignored": []
+          }
+        ]
+      },
+      "autoAdopted": false,
+      "beforeOcr": [
+        {
+          "text": "秋日",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              55
+            ],
+            [
+              130,
+              55
+            ],
+            [
+              130,
+              90
+            ],
+            [
+              40,
+              90
+            ]
+          ],
+          "box": [
+            40,
+            55,
+            90,
+            35
+          ]
+        },
+        {
+          "text": "限定美好",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              235
+            ],
+            [
+              200,
+              235
+            ],
+            [
+              200,
+              270
+            ],
+            [
+              40,
+              270
+            ]
+          ],
+          "box": [
+            40,
+            235,
+            160,
+            35
+          ]
+        },
+        {
+          "text": "GINKGO AUTUMN 2026",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              290
+            ],
+            [
+              270,
+              290
+            ],
+            [
+              270,
+              315
+            ],
+            [
+              40,
+              315
+            ]
+          ],
+          "box": [
+            40,
+            290,
+            230,
+            25
+          ]
+        }
+      ],
+      "afterOcr": [
+        {
+          "text": "秋日",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              55
+            ],
+            [
+              130,
+              55
+            ],
+            [
+              130,
+              90
+            ],
+            [
+              40,
+              90
+            ]
+          ],
+          "box": [
+            40,
+            55,
+            90,
+            35
+          ]
+        },
+        {
+          "text": "限定美好",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              235
+            ],
+            [
+              200,
+              235
+            ],
+            [
+              200,
+              270
+            ],
+            [
+              40,
+              270
+            ]
+          ],
+          "box": [
+            40,
+            235,
+            160,
+            35
+          ]
+        },
+        {
+          "text": "GINKGO AUTUMN 2026",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              290
+            ],
+            [
+              270,
+              290
+            ],
+            [
+              270,
+              315
+            ],
+            [
+              40,
+              315
+            ]
+          ],
+          "box": [
+            40,
+            290,
+            230,
+            25
+          ]
+        }
+      ],
+      "residuals": {
+        "before": {
+          "all": [
+            {
+              "text": "秋日",
+              "confidence": 0.99,
+              "polygon": [
+                [
+                  40,
+                  55
+                ],
+                [
+                  130,
+                  55
+                ],
+                [
+                  130,
+                  90
+                ],
+                [
+                  40,
+                  90
+                ]
+              ],
+              "box": [
+                40,
+                55,
+                90,
+                35
+              ]
+            },
+            {
+              "text": "限定美好",
+              "confidence": 0.99,
+              "polygon": [
+                [
+                  40,
+                  235
+                ],
+                [
+                  200,
+                  235
+                ],
+                [
+                  200,
+                  270
+                ],
+                [
+                  40,
+                  270
+                ]
+              ],
+              "box": [
+                40,
+                235,
+                160,
+                35
+              ]
+            },
+            {
+              "text": "GINKGO AUTUMN 2026",
+              "confidence": 0.99,
+              "polygon": [
+                [
+                  40,
+                  290
+                ],
+                [
+                  270,
+                  290
+                ],
+                [
+                  270,
+                  315
+                ],
+                [
+                  40,
+                  315
+                ]
+              ],
+              "box": [
+                40,
+                290,
+                230,
+                25
+              ]
+            }
+          ],
+          "known": [
+            {
+              "text": "秋日",
+              "confidence": 0.99,
+              "polygon": [
+                [
+                  40,
+                  55
+                ],
+                [
+                  130,
+                  55
+                ],
+                [
+                  130,
+                  90
+                ],
+                [
+                  40,
+                  90
+                ]
+              ],
+              "box": [
+                40,
+                55,
+                90,
+                35
+              ]
+            }
+          ],
+          "unknown": [
+            {
+              "text": "限定美好",
+              "confidence": 0.99,
+              "polygon": [
+                [
+                  40,
+                  235
+                ],
+                [
+                  200,
+                  235
+                ],
+                [
+                  200,
+                  270
+                ],
+                [
+                  40,
+                  270
+                ]
+              ],
+              "box": [
+                40,
+                235,
+                160,
+                35
+              ]
+            },
+            {
+              "text": "GINKGO AUTUMN 2026",
+              "confidence": 0.99,
+              "polygon": [
+                [
+                  40,
+                  290
+                ],
+                [
+                  270,
+                  290
+                ],
+                [
+                  270,
+                  315
+                ],
+                [
+                  40,
+                  315
+                ]
+              ],
+              "box": [
+                40,
+                290,
+                230,
+                25
+              ]
+            }
+          ]
+        },
+        "after": {
+          "all": [
+            {
+              "text": "秋日",
+              "confidence": 0.99,
+              "polygon": [
+                [
+                  40,
+                  55
+                ],
+                [
+                  130,
+                  55
+                ],
+                [
+                  130,
+                  90
+                ],
+                [
+                  40,
+                  90
+                ]
+              ],
+              "box": [
+                40,
+                55,
+                90,
+                35
+              ]
+            },
+            {
+              "text": "限定美好",
+              "confidence": 0.99,
+              "polygon": [
+                [
+                  40,
+                  235
+                ],
+                [
+                  200,
+                  235
+                ],
+                [
+                  200,
+                  270
+                ],
+                [
+                  40,
+                  270
+                ]
+              ],
+              "box": [
+                40,
+                235,
+                160,
+                35
+              ]
+            },
+            {
+              "text": "GINKGO AUTUMN 2026",
+              "confidence": 0.99,
+              "polygon": [
+                [
+                  40,
+                  290
+                ],
+                [
+                  270,
+                  290
+                ],
+                [
+                  270,
+                  315
+                ],
+                [
+                  40,
+                  315
+                ]
+              ],
+              "box": [
+                40,
+                290,
+                230,
+                25
+              ]
+            }
+          ],
+          "known": [
+            {
+              "text": "秋日",
+              "confidence": 0.99,
+              "polygon": [
+                [
+                  40,
+                  55
+                ],
+                [
+                  130,
+                  55
+                ],
+                [
+                  130,
+                  90
+                ],
+                [
+                  40,
+                  90
+                ]
+              ],
+              "box": [
+                40,
+                55,
+                90,
+                35
+              ]
+            }
+          ],
+          "unknown": [
+            {
+              "text": "限定美好",
+              "confidence": 0.99,
+              "polygon": [
+                [
+                  40,
+                  235
+                ],
+                [
+                  200,
+                  235
+                ],
+                [
+                  200,
+                  270
+                ],
+                [
+                  40,
+                  270
+                ]
+              ],
+              "box": [
+                40,
+                235,
+                160,
+                35
+              ]
+            },
+            {
+              "text": "GINKGO AUTUMN 2026",
+              "confidence": 0.99,
+              "polygon": [
+                [
+                  40,
+                  290
+                ],
+                [
+                  270,
+                  290
+                ],
+                [
+                  270,
+                  315
+                ],
+                [
+                  40,
+                  315
+                ]
+              ],
+              "box": [
+                40,
+                290,
+                230,
+                25
+              ]
+            }
+          ]
+        }
+      },
+      "pixels": {
+        "width": 480,
+        "height": 360,
+        "changed": 0,
+        "outsideChanged": 0,
+        "outsidePixels": 152796,
+        "maxOutsideDelta": 0,
+        "authorizedBoxes": [
+          [
+            35,
+            50,
+            135,
+            95
+          ],
+          [
+            35,
+            50,
+            135,
+            95
+          ],
+          [
+            35,
+            230,
+            205,
+            275
+          ],
+          [
+            36,
+            286,
+            274,
+            319
+          ]
+        ]
+      },
+      "prepared": [
+        {
+          "id": "part-0",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ],
+          "textMode": "editable",
+          "stateActive": false,
+          "texts": [
+            {
+              "id": "text-1",
+              "rawText": "秋日",
+              "confirmedText": "秋日",
+              "confirmed": true,
+              "sourceBox": [
+                40,
+                55,
+                90,
+                35
+              ],
+              "sourcePolygon": [
+                [
+                  40,
+                  55
+                ],
+                [
+                  130,
+                  55
+                ],
+                [
+                  130,
+                  90
+                ],
+                [
+                  40,
+                  90
+                ]
+              ],
+              "confidence": 0.99,
+              "fontPostScriptName": "SimSun",
+              "fontSizePx": 31.5,
+              "lineHeightPx": 37.8,
+              "letterSpacingPx": 0,
+              "color": "#27425a",
+              "align": "left",
+              "rotationDeg": 0,
+              "baselinePx": 26.8,
+              "transform": [
+                1,
+                0,
+                0,
+                1,
+                40,
+                55
+              ],
+              "mode": "editable",
+              "fontConfirmed": true,
+              "orientation": "horizontal",
+              "source": "sheet",
+              "fontFamily": "SimSun",
+              "fontWeight": 400,
+              "fontStyle": "normal",
+              "partsFontCandidates": [
+                "SimSun"
+              ]
+            }
+          ],
+          "ignored": []
+        }
+      ],
+      "selectedFontsAfterPreparation": [
+        {
+          "text": "秋日",
+          "confidence": 0.99,
+          "box": [
+            40,
+            55,
+            90,
+            35
+          ],
+          "family": "SimSun",
+          "postScriptName": "SimSun",
+          "weight": 400,
+          "color": "#27425a",
+          "fallback": false
+        }
+      ],
+      "psd": {
+        "width": 480,
+        "height": 360,
+        "order": "底→顶",
+        "layers": [
+          {
+            "name": "原总稿（参考）",
+            "order": 0,
+            "hidden": true,
+            "nativeText": false
+          },
+          {
+            "name": "秋日海报＋下半海报",
+            "order": 1,
+            "hidden": false,
+            "nativeText": false
+          }
+        ]
+      },
+      "svgTexts": [],
+      "pdfInput": {
+        "wMm": 40.64,
+        "hMm": 30.479999999999997,
+        "allowLiveText": false,
+        "allowEmbeddedImages": true
+      },
+      "pdf": {
+        "status": "simulated",
+        "reason": "dry-run 未调用 Rust / pdftotext",
+        "text": null
+      }
+    }
+  ],
+  "workerCalls": [
+    {
+      "scenario": "single",
+      "operation": "fonts",
+      "taskId": "poster_2g2OHt70Cx7cQCeO",
+      "dir": "single\\worker\\001-fonts",
+      "startedAt": "2026-11-05T20:15:03.158Z",
+      "status": "simulated",
+      "finishedAt": "2026-11-05T20:15:03.162Z",
+      "fontCount": 2
+    },
+    {
+      "scenario": "single",
+      "operation": "ocr",
+      "taskId": "poster_ZUuV0ejwRbuX04QA",
+      "dir": "single\\worker\\002-ocr",
+      "startedAt": "2026-11-05T20:15:03.258Z",
+      "status": "simulated",
+      "finishedAt": "2026-11-05T20:15:03.352Z",
+      "texts": [
+        {
+          "text": "秋日",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              55
+            ],
+            [
+              130,
+              55
+            ],
+            [
+              130,
+              90
+            ],
+            [
+              40,
+              90
+            ]
+          ]
+        },
+        {
+          "text": "限定美好",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              235
+            ],
+            [
+              200,
+              235
+            ],
+            [
+              200,
+              270
+            ],
+            [
+              40,
+              270
+            ]
+          ]
+        },
+        {
+          "text": "GINKGO AUTUMN 2026",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              290
+            ],
+            [
+              270,
+              290
+            ],
+            [
+              270,
+              315
+            ],
+            [
+              40,
+              315
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": "single",
+      "operation": "fonts",
+      "taskId": "poster_Db8B0yjeiPJ8NBxE",
+      "dir": "single\\worker\\003-fonts",
+      "startedAt": "2026-11-05T20:15:03.360Z",
+      "status": "simulated",
+      "finishedAt": "2026-11-05T20:15:03.362Z",
+      "fontCount": 2
+    },
+    {
+      "scenario": "single",
+      "operation": "ocr",
+      "taskId": "poster_7V0M5ZPOFvIQziy_",
+      "dir": "single\\worker\\004-ocr",
+      "startedAt": "2026-11-05T20:15:03.459Z",
+      "status": "simulated",
+      "finishedAt": "2026-11-05T20:15:03.542Z",
+      "texts": [
+        {
+          "text": "秋日",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              55
+            ],
+            [
+              130,
+              55
+            ],
+            [
+              130,
+              90
+            ],
+            [
+              40,
+              90
+            ]
+          ]
+        },
+        {
+          "text": "限定美好",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              235
+            ],
+            [
+              200,
+              235
+            ],
+            [
+              200,
+              270
+            ],
+            [
+              40,
+              270
+            ]
+          ]
+        },
+        {
+          "text": "GINKGO AUTUMN 2026",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              290
+            ],
+            [
+              270,
+              290
+            ],
+            [
+              270,
+              315
+            ],
+            [
+              40,
+              315
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": "single",
+      "operation": "fonts",
+      "taskId": "poster_CUE-9yAVvapjgety",
+      "dir": "single\\worker\\005-fonts",
+      "startedAt": "2026-11-05T20:15:03.575Z",
+      "status": "simulated",
+      "finishedAt": "2026-11-05T20:15:03.578Z",
+      "fontCount": 2
+    },
+    {
+      "scenario": "single",
+      "operation": "inpaint_lama",
+      "taskId": "poster_TqbPvKuE2C6j0RMY",
+      "dir": "single\\worker\\006-inpaint_lama",
+      "startedAt": "2026-11-05T20:15:03.848Z",
+      "status": "simulated",
+      "finishedAt": "2026-11-05T20:15:03.965Z",
+      "method": "lama"
+    },
+    {
+      "scenario": "single",
+      "operation": "ocr",
+      "taskId": "poster_6aKSSyzThd3Lg0TI",
+      "dir": "single\\worker\\007-ocr",
+      "startedAt": "2026-11-05T20:15:04.086Z",
+      "status": "simulated",
+      "finishedAt": "2026-11-05T20:15:04.167Z",
+      "texts": [
+        {
+          "text": "秋日",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              55
+            ],
+            [
+              130,
+              55
+            ],
+            [
+              130,
+              90
+            ],
+            [
+              40,
+              90
+            ]
+          ]
+        },
+        {
+          "text": "限定美好",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              235
+            ],
+            [
+              200,
+              235
+            ],
+            [
+              200,
+              270
+            ],
+            [
+              40,
+              270
+            ]
+          ]
+        },
+        {
+          "text": "GINKGO AUTUMN 2026",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              290
+            ],
+            [
+              270,
+              290
+            ],
+            [
+              270,
+              315
+            ],
+            [
+              40,
+              315
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": "single",
+      "operation": "fonts",
+      "taskId": "poster_VXeVo9OSwVtVNvxZ",
+      "dir": "single\\worker\\008-fonts",
+      "startedAt": "2026-11-05T20:15:04.172Z",
+      "status": "simulated",
+      "finishedAt": "2026-11-05T20:15:04.175Z",
+      "fontCount": 2
+    },
+    {
+      "scenario": "single",
+      "operation": "ocr",
+      "taskId": "poster_SNmZ9SCCWpkW6YxZ",
+      "dir": "single\\worker\\009-ocr",
+      "startedAt": "2026-11-05T20:15:04.289Z",
+      "status": "simulated",
+      "finishedAt": "2026-11-05T20:15:04.371Z",
+      "texts": [
+        {
+          "text": "秋日",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              55
+            ],
+            [
+              130,
+              55
+            ],
+            [
+              130,
+              90
+            ],
+            [
+              40,
+              90
+            ]
+          ]
+        },
+        {
+          "text": "限定美好",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              235
+            ],
+            [
+              200,
+              235
+            ],
+            [
+              200,
+              270
+            ],
+            [
+              40,
+              270
+            ]
+          ]
+        },
+        {
+          "text": "GINKGO AUTUMN 2026",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              290
+            ],
+            [
+              270,
+              290
+            ],
+            [
+              270,
+              315
+            ],
+            [
+              40,
+              315
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": "single",
+      "operation": "inpaint_lama",
+      "taskId": "poster_rBYfmWu3ut1_CMyc",
+      "dir": "single\\worker\\010-inpaint_lama",
+      "startedAt": "2026-11-05T20:15:04.479Z",
+      "status": "simulated",
+      "finishedAt": "2026-11-05T20:15:04.574Z",
+      "method": "lama"
+    },
+    {
+      "scenario": "single",
+      "operation": "ocr",
+      "taskId": "poster_Ht15IvenY1cyJ4nG",
+      "dir": "single\\worker\\011-ocr",
+      "startedAt": "2026-11-05T20:15:04.621Z",
+      "status": "simulated",
+      "finishedAt": "2026-11-05T20:15:04.649Z",
+      "texts": []
+    },
+    {
+      "scenario": "single",
+      "operation": "ocr",
+      "taskId": "poster_Qa2jYE_c6MiOIJep",
+      "dir": "single\\worker\\012-ocr",
+      "startedAt": "2026-11-05T20:15:04.728Z",
+      "status": "simulated",
+      "finishedAt": "2026-11-05T20:15:04.809Z",
+      "texts": [
+        {
+          "text": "秋日",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              55
+            ],
+            [
+              130,
+              55
+            ],
+            [
+              130,
+              90
+            ],
+            [
+              40,
+              90
+            ]
+          ]
+        },
+        {
+          "text": "限定美好",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              235
+            ],
+            [
+              200,
+              235
+            ],
+            [
+              200,
+              270
+            ],
+            [
+              40,
+              270
+            ]
+          ]
+        },
+        {
+          "text": "GINKGO AUTUMN 2026",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              290
+            ],
+            [
+              270,
+              290
+            ],
+            [
+              270,
+              315
+            ],
+            [
+              40,
+              315
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": "single",
+      "operation": "ocr",
+      "taskId": "poster_foAeFKfNZPPPSBva",
+      "dir": "single\\worker\\013-ocr",
+      "startedAt": "2026-11-05T20:15:04.842Z",
+      "status": "simulated",
+      "finishedAt": "2026-11-05T20:15:04.871Z",
+      "texts": []
+    },
+    {
+      "scenario": "single",
+      "operation": "fonts",
+      "taskId": "poster_dk2lN0iO1qAn30y1",
+      "dir": "single\\worker\\014-fonts",
+      "startedAt": "2026-11-05T20:15:04.943Z",
+      "status": "simulated",
+      "finishedAt": "2026-11-05T20:15:04.946Z",
+      "fontCount": 2
+    },
+    {
+      "scenario": "single",
+      "operation": "fonts",
+      "taskId": "poster_QdYuxN2tiKMLuBqj",
+      "dir": "single\\worker\\015-fonts",
+      "startedAt": "2026-11-05T20:15:05.120Z",
+      "status": "simulated",
+      "finishedAt": "2026-11-05T20:15:05.123Z",
+      "fontCount": 2
+    },
+    {
+      "scenario": "merged",
+      "operation": "fonts",
+      "taskId": "poster_P3aJSv5DDksFdKzL",
+      "dir": "merged\\worker\\016-fonts",
+      "startedAt": "2026-11-05T20:15:05.669Z",
+      "status": "simulated",
+      "finishedAt": "2026-11-05T20:15:05.674Z",
+      "fontCount": 2
+    },
+    {
+      "scenario": "merged",
+      "operation": "ocr",
+      "taskId": "poster_eoSmaKRBLGl2xFQ4",
+      "dir": "merged\\worker\\017-ocr",
+      "startedAt": "2026-11-05T20:15:05.765Z",
+      "status": "simulated",
+      "finishedAt": "2026-11-05T20:15:05.855Z",
+      "texts": [
+        {
+          "text": "秋日",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              55
+            ],
+            [
+              130,
+              55
+            ],
+            [
+              130,
+              90
+            ],
+            [
+              40,
+              90
+            ]
+          ]
+        },
+        {
+          "text": "限定美好",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              235
+            ],
+            [
+              200,
+              235
+            ],
+            [
+              200,
+              270
+            ],
+            [
+              40,
+              270
+            ]
+          ]
+        },
+        {
+          "text": "GINKGO AUTUMN 2026",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              290
+            ],
+            [
+              270,
+              290
+            ],
+            [
+              270,
+              315
+            ],
+            [
+              40,
+              315
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": "merged",
+      "operation": "fonts",
+      "taskId": "poster_g1k8dguVVI1TA9sf",
+      "dir": "merged\\worker\\018-fonts",
+      "startedAt": "2026-11-05T20:15:05.864Z",
+      "status": "simulated",
+      "finishedAt": "2026-11-05T20:15:05.867Z",
+      "fontCount": 2
+    },
+    {
+      "scenario": "merged",
+      "operation": "ocr",
+      "taskId": "poster_mBgcCjsYK9aE6eSv",
+      "dir": "merged\\worker\\019-ocr",
+      "startedAt": "2026-11-05T20:15:05.898Z",
+      "status": "simulated",
+      "finishedAt": "2026-11-05T20:15:05.929Z",
+      "texts": [
+        {
+          "text": "秋日",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              55
+            ],
+            [
+              130,
+              55
+            ],
+            [
+              130,
+              90
+            ],
+            [
+              40,
+              90
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": "merged",
+      "operation": "fonts",
+      "taskId": "poster_buWF4cRdmnHe4yDm",
+      "dir": "merged\\worker\\020-fonts",
+      "startedAt": "2026-11-05T20:15:05.943Z",
+      "status": "simulated",
+      "finishedAt": "2026-11-05T20:15:05.946Z",
+      "fontCount": 2
+    },
+    {
+      "scenario": "merged",
+      "operation": "ocr",
+      "taskId": "poster_dSeFO5xhvPXpfZvR",
+      "dir": "merged\\worker\\021-ocr",
+      "startedAt": "2026-11-05T20:15:06.016Z",
+      "status": "simulated",
+      "finishedAt": "2026-11-05T20:15:06.083Z",
+      "texts": [
+        {
+          "text": "限定美好",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              55
+            ],
+            [
+              200,
+              55
+            ],
+            [
+              200,
+              90
+            ],
+            [
+              40,
+              90
+            ]
+          ]
+        },
+        {
+          "text": "GINKGO AUTUMN 2026",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              110
+            ],
+            [
+              270,
+              110
+            ],
+            [
+              270,
+              135
+            ],
+            [
+              40,
+              135
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": "merged",
+      "operation": "fonts",
+      "taskId": "poster_dL4IJJAGIaO8iKlk",
+      "dir": "merged\\worker\\022-fonts",
+      "startedAt": "2026-11-05T20:15:06.111Z",
+      "status": "simulated",
+      "finishedAt": "2026-11-05T20:15:06.114Z",
+      "fontCount": 2
+    },
+    {
+      "scenario": "merged",
+      "operation": "ocr",
+      "taskId": "poster_OBZixUQgVqwj3bQp",
+      "dir": "merged\\worker\\023-ocr",
+      "startedAt": "2026-11-05T20:15:06.366Z",
+      "status": "simulated",
+      "finishedAt": "2026-11-05T20:15:06.454Z",
+      "texts": [
+        {
+          "text": "秋日",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              55
+            ],
+            [
+              130,
+              55
+            ],
+            [
+              130,
+              90
+            ],
+            [
+              40,
+              90
+            ]
+          ]
+        },
+        {
+          "text": "限定美好",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              235
+            ],
+            [
+              200,
+              235
+            ],
+            [
+              200,
+              270
+            ],
+            [
+              40,
+              270
+            ]
+          ]
+        },
+        {
+          "text": "GINKGO AUTUMN 2026",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              290
+            ],
+            [
+              270,
+              290
+            ],
+            [
+              270,
+              315
+            ],
+            [
+              40,
+              315
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": "merged",
+      "operation": "ocr",
+      "taskId": "poster_nf3aBhrwaYm3B3YS",
+      "dir": "merged\\worker\\024-ocr",
+      "startedAt": "2026-11-05T20:15:06.537Z",
+      "status": "simulated",
+      "finishedAt": "2026-11-05T20:15:06.622Z",
+      "texts": [
+        {
+          "text": "秋日",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              55
+            ],
+            [
+              130,
+              55
+            ],
+            [
+              130,
+              90
+            ],
+            [
+              40,
+              90
+            ]
+          ]
+        },
+        {
+          "text": "限定美好",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              235
+            ],
+            [
+              200,
+              235
+            ],
+            [
+              200,
+              270
+            ],
+            [
+              40,
+              270
+            ]
+          ]
+        },
+        {
+          "text": "GINKGO AUTUMN 2026",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              290
+            ],
+            [
+              270,
+              290
+            ],
+            [
+              270,
+              315
+            ],
+            [
+              40,
+              315
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": "mixed",
+      "operation": "fonts",
+      "taskId": "poster_RAB-jlK6lbjZia7_",
+      "dir": "mixed\\worker\\025-fonts",
+      "startedAt": "2026-11-05T20:15:07.452Z",
+      "status": "simulated",
+      "finishedAt": "2026-11-05T20:15:07.457Z",
+      "fontCount": 2
+    },
+    {
+      "scenario": "mixed",
+      "operation": "ocr",
+      "taskId": "poster__qr-JdLLWz87csOU",
+      "dir": "mixed\\worker\\026-ocr",
+      "startedAt": "2026-11-05T20:15:07.546Z",
+      "status": "simulated",
+      "finishedAt": "2026-11-05T20:15:07.637Z",
+      "texts": [
+        {
+          "text": "秋日",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              55
+            ],
+            [
+              130,
+              55
+            ],
+            [
+              130,
+              90
+            ],
+            [
+              40,
+              90
+            ]
+          ]
+        },
+        {
+          "text": "限定美好",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              235
+            ],
+            [
+              200,
+              235
+            ],
+            [
+              200,
+              270
+            ],
+            [
+              40,
+              270
+            ]
+          ]
+        },
+        {
+          "text": "GINKGO AUTUMN 2026",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              290
+            ],
+            [
+              270,
+              290
+            ],
+            [
+              270,
+              315
+            ],
+            [
+              40,
+              315
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": "mixed",
+      "operation": "fonts",
+      "taskId": "poster_UFFcNrCdcYb66Ly2",
+      "dir": "mixed\\worker\\027-fonts",
+      "startedAt": "2026-11-05T20:15:07.649Z",
+      "status": "simulated",
+      "finishedAt": "2026-11-05T20:15:07.653Z",
+      "fontCount": 2
+    },
+    {
+      "scenario": "mixed",
+      "operation": "ocr",
+      "taskId": "poster_A0zzgjYPYSMlwxub",
+      "dir": "mixed\\worker\\028-ocr",
+      "startedAt": "2026-11-05T20:15:07.685Z",
+      "status": "simulated",
+      "finishedAt": "2026-11-05T20:15:07.715Z",
+      "texts": [
+        {
+          "text": "秋日",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              55
+            ],
+            [
+              130,
+              55
+            ],
+            [
+              130,
+              90
+            ],
+            [
+              40,
+              90
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": "mixed",
+      "operation": "fonts",
+      "taskId": "poster_9jlZfKJRL1nkAVxV",
+      "dir": "mixed\\worker\\029-fonts",
+      "startedAt": "2026-11-05T20:15:07.732Z",
+      "status": "simulated",
+      "finishedAt": "2026-11-05T20:15:07.736Z",
+      "fontCount": 2
+    },
+    {
+      "scenario": "mixed",
+      "operation": "ocr",
+      "taskId": "poster_Z5dTXN00r2EWbPK4",
+      "dir": "mixed\\worker\\030-ocr",
+      "startedAt": "2026-11-05T20:15:07.967Z",
+      "status": "simulated",
+      "finishedAt": "2026-11-05T20:15:08.058Z",
+      "texts": [
+        {
+          "text": "秋日",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              55
+            ],
+            [
+              130,
+              55
+            ],
+            [
+              130,
+              90
+            ],
+            [
+              40,
+              90
+            ]
+          ]
+        },
+        {
+          "text": "限定美好",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              235
+            ],
+            [
+              200,
+              235
+            ],
+            [
+              200,
+              270
+            ],
+            [
+              40,
+              270
+            ]
+          ]
+        },
+        {
+          "text": "GINKGO AUTUMN 2026",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              290
+            ],
+            [
+              270,
+              290
+            ],
+            [
+              270,
+              315
+            ],
+            [
+              40,
+              315
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": "mixed",
+      "operation": "ocr",
+      "taskId": "poster_SXRAd5CVIKeQe880",
+      "dir": "mixed\\worker\\031-ocr",
+      "startedAt": "2026-11-05T20:15:08.139Z",
+      "status": "simulated",
+      "finishedAt": "2026-11-05T20:15:08.215Z",
+      "texts": [
+        {
+          "text": "秋日",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              55
+            ],
+            [
+              130,
+              55
+            ],
+            [
+              130,
+              90
+            ],
+            [
+              40,
+              90
+            ]
+          ]
+        },
+        {
+          "text": "限定美好",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              235
+            ],
+            [
+              200,
+              235
+            ],
+            [
+              200,
+              270
+            ],
+            [
+              40,
+              270
+            ]
+          ]
+        },
+        {
+          "text": "GINKGO AUTUMN 2026",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              40,
+              290
+            ],
+            [
+              270,
+              290
+            ],
+            [
+              270,
+              315
+            ],
+            [
+              40,
+              315
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "browserErrors": [],
+  "blockedRequests": [],
+  "inputHash": "synthetic",
+  "dryRunHarnessPassed": true,
+  "finishedAt": "2026-11-05T20:15:08.787Z",
+  "exitCode": 0
+}

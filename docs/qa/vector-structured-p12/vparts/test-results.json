@@ -1,0 +1,84 @@
+{
+  "status": "PASS",
+  "baseline": "a42e4cb2a2738c77e8a5666307cbdc389146f86d",
+  "results": [
+    {
+      "script": "test-vector-parts-vision.mjs",
+      "exitCode": 0,
+      "log": "test-vector-parts-vision.mjs.log"
+    },
+    {
+      "script": "test-vector-parts-vision-runtime.mjs",
+      "exitCode": 0,
+      "log": "vision-runtime.log"
+    },
+    {
+      "script": "test-vector-parts.mjs",
+      "exitCode": 0,
+      "log": "test-vector-parts.mjs.log"
+    },
+    {
+      "script": "test-vector-parts-status.mjs",
+      "exitCode": 0,
+      "log": "test-vector-parts-status.mjs.log"
+    },
+    {
+      "script": "test-vector-parts-ui.mjs",
+      "exitCode": 0,
+      "log": "test-vector-parts-ui.mjs.log"
+    },
+    {
+      "script": "test-vector-structured-unit.mjs",
+      "exitCode": 0,
+      "log": "test-vector-structured-unit.mjs.log"
+    },
+    {
+      "script": "test-vector-structured-gradient.mjs",
+      "exitCode": 0,
+      "log": "test-vector-structured-gradient.mjs.log"
+    },
+    {
+      "script": "test-vector-color-merge.mjs",
+      "exitCode": 0,
+      "log": "test-vector-color-merge.mjs.log"
+    },
+    {
+      "script": "tsc --noEmit",
+      "exitCode": 0,
+      "log": "tsc.log"
+    },
+    {
+      "script": "npm run build -- --configLoader runner --outDir work/build-cache/p12x-vparts/dist",
+      "exitCode": 0,
+      "log": "build.log"
+    }
+  ],
+  "sourceHashes": {
+    "src/core/types.ts": "d9550cf2ea2e841ea009b3f688b3bfcb2d2d00c2409906d6e951178281b87cab",
+    "src/core/vectorRebuild/runner.ts": "5141044feff2e5ce5ab0eaed15fe6d82cfd4001c8cf5865ca2d0b7ac5b0f9a39",
+    "src/core/vectorRebuild/smartConfig.ts": "43e798bf4f47c7baefff7171c9968d05687391bc435a2617fabf7ff694e03f98",
+    "src/core/vectorRebuild/structuredCandidate.ts": "07df36b0c6f1db55ccf42c1e78fcb5675d5afb296535be94f7dccf51fc896ad2",
+    "src/core/vectorRebuild/structured/partVision.ts": "162d2d492dc605aff897b552734d2fe51a4b23b5082da59ebd4ebcd33122512c",
+    "src/core/vectorRebuild/structured/parts.ts": "975563d7f17c92c08a12b0a1cf3f8e84153acfe473dcb870b3d432a794f757e7",
+    "src/core/vectorRebuild/structured/pipeline.ts": "14c702dd24d3539dab601ed72c84ee677d68affd3885e32a44f0046ff48d854b",
+    "src/core/vectorRebuild/structured/fallback.ts": "6a96e60323b85bb93c342fb36b7a04b008d2f60d2dfacce928527e050fcc96a8",
+    "src/core/vectorRebuild/structured/drawing.ts": "bab00cf16f70883a588d65677a0fbec2d2499c5a0d169891cd580ea8e42ef4b0",
+    "src/core/vectorRebuild/structured/types.ts": "edf9e532b6fe113d1be7d759978aaf561b6a777d8cdb909c636cbf21d467ba08",
+    "src/modules/canvas/VectorRebuildPanel.tsx": "281e49f6b6d397eb84aed841b8840588e6a01c3a2c96dfc97d9c1d08e01c4462",
+    "src/modules/canvas/VectorPartsStatus.tsx": "f8e4511c342971a4900ca71e7061321006ca108a45b045c056188b4fc443622a",
+    "src/modules/canvas/VectorStructuredControls.tsx": "b7633144ea084662e66933c313342d757ee2ccc8f8234ae53df556a209c169ec",
+    "src/modules/canvas/vectorRebuild.css": "f5323013d9ee658685f4e369723d11334aa75517d44fd0d81435d2f109fd47d6",
+    "scripts/test-vector-parts-vision.mjs": "41df2236bfaec29551bb3e8bc66d4696030bb414790dd141c18c3a0ae2470e37",
+    "scripts/test-vector-parts-vision-runtime.mjs": "842bc8322f2df168571e763ba04326b8fa3de218dd3098c875da92f1c860dc4b",
+    "docs/vector/DECISIONS.md": "49841857a3a2965b4e42dd8f0357dee18a5dce2199b6dd7f157648f2d46a8a04"
+  },
+  "unverified": [
+    "真实模型识别精度",
+    "原生桌面/Photoshop"
+  ],
+  "notes": [
+    "全部模型请求为桩",
+    "3张主题截图",
+    "无新增依赖、未提交、未推送"
+  ]
+}

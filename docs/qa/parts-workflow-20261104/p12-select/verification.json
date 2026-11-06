@@ -1,0 +1,109 @@
+{
+  "timestamp": "2026-11-05T18:56:33.691Z",
+  "baseline": "0e45d1d",
+  "selectionExit": 0,
+  "selectionChecks": 14,
+  "frameMs": {
+    "workload": "Ctrl 切换、单框/双框往返移动、相交框选与 Shift 追加",
+    "count": 478,
+    "p95": 6.1000000005587935,
+    "max": 12.299999999813735,
+    "metric": "同显示帧输入到 React 提交和布局的主线程工作量，不含 vsync 空闲"
+  },
+  "tsc": 0,
+  "build": 0,
+  "regressions": [
+    {
+      "name": "parts-popover",
+      "code": 0,
+      "elapsedMs": 22821
+    },
+    {
+      "name": "parts-p9a",
+      "code": 0,
+      "elapsedMs": 31265
+    },
+    {
+      "name": "parts-box-lock",
+      "code": 0,
+      "elapsedMs": 8426
+    },
+    {
+      "name": "parts-panel-perf",
+      "code": 0,
+      "elapsedMs": 22329
+    },
+    {
+      "name": "quick-elements",
+      "code": 0,
+      "elapsedMs": 106612
+    },
+    {
+      "name": "poster-overlay",
+      "code": 0,
+      "elapsedMs": 3401
+    },
+    {
+      "name": "poster-p9e",
+      "code": 0,
+      "elapsedMs": 55117
+    },
+    {
+      "name": "parts-recognition",
+      "code": 0,
+      "elapsedMs": 11228
+    }
+  ],
+  "diffCheck": 0,
+  "files": [
+    {
+      "file": "scripts/test-parts-panel-perf-runtime.mjs",
+      "sha256": "37639c70789887b9149caa2d79ed1de4919011b3337fea9e4bda875fdf306ce9"
+    },
+    {
+      "file": "scripts/test-parts-popover-runtime.mjs",
+      "sha256": "c42222144a5da112ab5fc45a1a90da61a35c6f35a4c9486e1fda89a1e70a5571"
+    },
+    {
+      "file": "src/modules/canvas/PosterPlanOverlay.tsx",
+      "sha256": "e677c8e97deea8cbf2b89355a65d81b5c95c556e0a8af3c5d27b9e9b1cc00732"
+    },
+    {
+      "file": "src/modules/canvas/QuickElementsPanel.tsx",
+      "sha256": "d53cae7b89e18355b949e54524b222028507dc656581990fe8efde8aa1f7a51e"
+    },
+    {
+      "file": "src/modules/canvas/parts/PartRow.tsx",
+      "sha256": "1350251bf0bea9309b0793865c030a48589de918140cc2e22ea7aec0b72c6a7c"
+    },
+    {
+      "file": "src/modules/canvas/parts/PartsPreview.tsx",
+      "sha256": "94768d5dfcd533eae434eff186d57a4978aedddb8540f86519b2c5facf3afed0"
+    },
+    {
+      "file": "src/modules/canvas/parts/PartsStepToolbar.tsx",
+      "sha256": "152e412cec5b5d52951103afd6adf2c8994d15fdc2020a0fade9bf8c192fdeb4"
+    },
+    {
+      "file": "src/modules/canvas/quickElements.css",
+      "sha256": "549e64f74f3f9c14679d162c022c2ab038dec6e049dd5d0b30080a5b2c578d86"
+    },
+    {
+      "file": "scripts/test-parts-selection-runtime.mjs",
+      "sha256": "7fa5105e3768982b293abe16400aa830e625e6c7b2a28c2c2171cc30531c4fd5"
+    },
+    {
+      "file": "scripts/test-parts-selection-regressions.mjs",
+      "sha256": "2de19753a6a6797567902bb3547abdc087cb809a62747ebe04ce952cb6048275"
+    },
+    {
+      "file": "scripts/test-parts-selection-baseline.mjs",
+      "sha256": "21cb7301ce3f04669cdc1b601f5fc9f0422d3c5ddc17d3873fd71a025db3ed74"
+    }
+  ],
+  "screenshots": [
+    "selection-light.png",
+    "selection-dark.png",
+    "selection-black.png"
+  ]
+}

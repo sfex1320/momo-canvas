@@ -1,0 +1,10 @@
+{
+  "tsc": {
+    "command": "node node_modules/typescript/bin/tsc --noEmit",
+    "exit": 0
+  },
+  "build": {
+    "command": "npm run build -- --configLoader runner",
+    "exit": 0
+  }
+}

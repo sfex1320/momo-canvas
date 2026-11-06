@@ -1,0 +1,14 @@
+{
+  "count": 9,
+  "checks": [
+    "browser",
+    "真实浏览器二进制临时文件、仅路径IPC、同源Layr与finally清理",
+    "取消保存不写临时文件",
+    "failWrite仍清理临时路径",
+    "failInvoke仍清理临时路径",
+    "failRemove仍清理临时路径",
+    "desktop",
+    "desktop-stale",
+    "两个TIFF invoke无Array.from"
+  ]
+}

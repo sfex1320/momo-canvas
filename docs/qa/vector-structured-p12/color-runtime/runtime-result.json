@@ -1,0 +1,47 @@
+{
+  "before": {
+    "colors": 4,
+    "objects": 4,
+    "parts": 2,
+    "nodes": 72,
+    "svgNodes": 4
+  },
+  "zero": "4 色 → 4 色",
+  "preview": "4 色 → 3 色",
+  "real": {
+    "crop": [
+      0,
+      0,
+      407,
+      709
+    ],
+    "before": {
+      "colors": 6,
+      "objects": 145,
+      "parts": 10,
+      "nodes": 4476,
+      "svgNodes": 145
+    },
+    "preview": "6 色 → 2 色",
+    "after": {
+      "colors": 2,
+      "objects": 53,
+      "parts": 53,
+      "nodes": 1867,
+      "svgNodes": 53
+    }
+  },
+  "tests": [
+    "色板单击/Ctrl/Shift",
+    "舞台所选颜色描边",
+    "相近色滑块预览与合并",
+    "框选包含与相交",
+    "确认后完整 Worker 重建",
+    "删除校对恢复原 SVG 字节",
+    "JSON 回开",
+    "三主题",
+    "无外部请求"
+  ],
+  "errors": [],
+  "requests": []
+}

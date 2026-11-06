@@ -1,0 +1,203 @@
+{
+  "baseline": "0e45d1d",
+  "head": "0e45d1dd148cd229e46f64b85ac98194358b9bdd",
+  "verifiedAt": "2026-11-05T19:03:48.398Z",
+  "tests": [
+    {
+      "name": "test-parts-font-match",
+      "code": 0,
+      "signal": null,
+      "elapsedMs": 393,
+      "evidence": "G:\\Project\\momo-wt\\p12-ocr\\work\\build-cache\\p12-ocr\\regression\\test-parts-font-match"
+    },
+    {
+      "name": "test-parts-text-sheet",
+      "code": 0,
+      "signal": null,
+      "elapsedMs": 336,
+      "evidence": "G:\\Project\\momo-wt\\p12-ocr\\work\\build-cache\\p12-ocr\\regression\\test-parts-text-sheet"
+    },
+    {
+      "name": "test-parts-text-sheet-runtime",
+      "code": 0,
+      "signal": null,
+      "elapsedMs": 28187,
+      "evidence": "G:\\Project\\momo-wt\\p12-ocr\\work\\build-cache\\p12-ocr\\regression\\test-parts-text-sheet-runtime"
+    },
+    {
+      "name": "test-parts-text-vector",
+      "code": 0,
+      "signal": null,
+      "elapsedMs": 530,
+      "evidence": "G:\\Project\\momo-wt\\p12-ocr\\work\\build-cache\\p12-ocr\\regression\\test-parts-text-vector"
+    },
+    {
+      "name": "test-parts-text-vector-runtime",
+      "code": 0,
+      "signal": null,
+      "elapsedMs": 54962,
+      "evidence": "G:\\Project\\momo-wt\\p12-ocr\\work\\build-cache\\p12-ocr\\regression\\test-parts-text-vector-runtime"
+    },
+    {
+      "name": "test-parts-text-color",
+      "code": 0,
+      "signal": null,
+      "elapsedMs": 368,
+      "evidence": "G:\\Project\\momo-wt\\p12-ocr\\work\\build-cache\\p12-ocr\\regression\\test-parts-text-color"
+    },
+    {
+      "name": "test-parts-svg-text-runtime",
+      "code": 0,
+      "signal": null,
+      "elapsedMs": 4203,
+      "evidence": "G:\\Project\\momo-wt\\p12-ocr\\work\\build-cache\\p12-ocr\\regression\\test-parts-svg-text-runtime"
+    },
+    {
+      "name": "test-quick-elements",
+      "code": 0,
+      "signal": null,
+      "elapsedMs": 530,
+      "evidence": "G:\\Project\\momo-wt\\p12-ocr\\work\\build-cache\\p12-ocr\\regression\\test-quick-elements"
+    },
+    {
+      "name": "test-quick-elements-runtime",
+      "code": 0,
+      "signal": null,
+      "elapsedMs": 114170,
+      "evidence": "G:\\Project\\momo-wt\\p12-ocr\\work\\build-cache\\p12-ocr\\regression\\test-quick-elements-runtime"
+    },
+    {
+      "name": "test-parts-redraw-background",
+      "code": 0,
+      "signal": null,
+      "elapsedMs": 727,
+      "evidence": "G:\\Project\\momo-wt\\p12-ocr\\work\\build-cache\\p12-ocr\\regression\\test-parts-redraw-background"
+    },
+    {
+      "name": "test-parts-ready-compat",
+      "code": 0,
+      "signal": null,
+      "elapsedMs": 723,
+      "evidence": "G:\\Project\\momo-wt\\p12-ocr\\work\\build-cache\\p12-ocr\\regression\\test-parts-ready-compat"
+    },
+    {
+      "name": "test-parts-comfy-engine",
+      "code": 0,
+      "signal": null,
+      "elapsedMs": 558,
+      "evidence": "G:\\Project\\momo-wt\\p12-ocr\\work\\build-cache\\p12-ocr\\regression\\test-parts-comfy-engine"
+    },
+    {
+      "name": "test-parts-popover-runtime",
+      "code": 0,
+      "signal": null,
+      "elapsedMs": 21586,
+      "evidence": "G:\\Project\\momo-wt\\p12-ocr\\work\\build-cache\\p12-ocr\\regression\\test-parts-popover-runtime"
+    },
+    {
+      "name": "test-parts-ocr-auto-runtime",
+      "code": 0,
+      "count": 21,
+      "details": "runtime/results.json"
+    },
+    {
+      "name": "tsc --noEmit",
+      "code": 0,
+      "log": "logs/tsc.log"
+    },
+    {
+      "name": "npm run build -- --configLoader runner --outDir work/build-cache/p12-ocr/dist",
+      "code": 0,
+      "log": "logs/build.log"
+    },
+    {
+      "name": "test-parts-text-sheet-runtime final",
+      "code": 0,
+      "count": 30,
+      "log": "logs/test-parts-text-sheet-runtime.log",
+      "details": "work/build-cache/p12-ocr/sheet-final/results.json"
+    }
+  ],
+  "t3Untouched": true,
+  "finalPatchRetest": [
+    "test-parts-ocr-auto-runtime",
+    "test-parts-text-sheet-runtime",
+    "tsc",
+    "build"
+  ],
+  "changedSourceAndTests": [
+    {
+      "path": "scripts/test-parts-comfy-engine.mjs",
+      "sha256": "9e5ef2945f350823d6934025f063e2e5dcf28270bc4c2c2bf789a8e6a18bdda8"
+    },
+    {
+      "path": "scripts/test-parts-redraw-background.mjs",
+      "sha256": "2e46dc8c57d71d00dfea168f052bd9e86cb7d521894906bdb716e07b06855233"
+    },
+    {
+      "path": "scripts/test-parts-text-sheet-runtime.mjs",
+      "sha256": "10568a54850038f08dceb5ea3af52f43787e19f1322262c3381ce419236fb724"
+    },
+    {
+      "path": "scripts/test-parts-text-vector-runtime.mjs",
+      "sha256": "709f66fee31cbe496c703c4cc8f3463fd69f34d24084dcfc29700d4150900a03"
+    },
+    {
+      "path": "src/core/partsPrompt.ts",
+      "sha256": "198808f2d47e42941994f26ef1c2001f3272bd6686241dedfb63dcc18be88f8c"
+    },
+    {
+      "path": "src/core/partsText.ts",
+      "sha256": "e25f39099aa494109bf00fcfe930b7e2b80e7f92e5b54de99ad47a86b58b656d"
+    },
+    {
+      "path": "src/core/partsTextSheet.ts",
+      "sha256": "9e0880c328c77d1a7830a0ccd9401838202e91e7868f4ff4a5cf7988a8e56163"
+    },
+    {
+      "path": "src/core/quickElementRules.ts",
+      "sha256": "6fcd2ae4a3b0db94c92a321c710dc74406f754b64a4d98e1865783dc006f54a0"
+    },
+    {
+      "path": "src/core/quickElements.ts",
+      "sha256": "8a8560a5670cdd100ac94f896f0f230a2e32223b16ea24dc1ff6d711248e23e2"
+    },
+    {
+      "path": "src/core/types.ts",
+      "sha256": "168a3aba9b96d0cbbd2587e23ec897a0eb3e2941d62f0dc8b758d3b4ad1678b5"
+    },
+    {
+      "path": "src/modules/canvas/parts/PartSheetTextControls.tsx",
+      "sha256": "e2264c21f7a2c6b22d3b1298743fe2c1e17abaef40cadccaa8b74a3e6883d10e"
+    },
+    {
+      "path": "src/modules/canvas/parts/PartTextControls.tsx",
+      "sha256": "d8bd14d57e2a4f68f1dc4dbfcae5fdfae01aa5d40ea271e84f517dded728a77c"
+    },
+    {
+      "path": "src/core/partsFontMatch.ts",
+      "sha256": "72de16f657c9110c724e01bbcbfa4c0dc109065f41f54595a864bd20f9c45d1a"
+    },
+    {
+      "path": "scripts/test-parts-font-match.mjs",
+      "sha256": "5375f241ce3f7e9b3a23e10b0fbba725112d28e00490b0889d8d02757bb60a9a"
+    },
+    {
+      "path": "scripts/test-parts-ocr-auto-runtime.mjs",
+      "sha256": "50f5749d0fc0b505db2ede73ea3ca4baab13ecaf4bc93f6cb866a07ad14af572"
+    }
+  ],
+  "scope": {
+    "otherAgents": false,
+    "realModelRequests": 0,
+    "nativeMomoStarted": false,
+    "appDataWrites": false,
+    "committed": false,
+    "pushed": false
+  },
+  "limitations": [
+    "OCR、LaMa、绘画输出为隔离桩",
+    "PDF验证前端原生文字载荷，未执行Rust转换／真实字体嵌入",
+    "1417条字体为模拟登记表，罕见字覆盖不作完整cmap保证"
+  ]
+}

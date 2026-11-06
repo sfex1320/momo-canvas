@@ -1,0 +1,91 @@
+{
+  "status": "PASS",
+  "parts": [
+    "右侧银杏叶",
+    "底部田野",
+    "标题文字",
+    "左侧花丛",
+    "底板"
+  ],
+  "checks": {
+    "resize": {
+      "width": 1024,
+      "height": 485,
+      "mime": "data:image/jpeg;base64,",
+      "sourceUnchanged": true
+    },
+    "canceled": "AbortError",
+    "recoveredNames": [
+      "右侧银杏叶",
+      "底部田野",
+      "秋日标题",
+      "左侧花丛",
+      "底板"
+    ],
+    "recoveredSource": "vision:gpt-4o-mini",
+    "replayBytes": 995922
+  },
+  "layouts": [
+    {
+      "theme": "light",
+      "client": 327,
+      "scroll": 327
+    },
+    {
+      "theme": "dark",
+      "client": 327,
+      "scroll": 327
+    },
+    {
+      "theme": "black",
+      "client": 327,
+      "scroll": 327
+    }
+  ],
+  "narrow": {
+    "client": 666,
+    "scroll": 666
+  },
+  "calls": [
+    {
+      "model": "gpt-4o-mini",
+      "system": "只返回 JSON：{\"parts\":[{\"label\":\"部件名\",\"box\":[x,y,w,h]}]}。坐标全部归一化到 0..1，x/y 为左上角，w/h 为宽高，框不能越界。最多 48 项。使用用户看得懂的中文名称，例如标题文字、左侧花丛、底板。背景也单列一项。按完整设计部件分组，不强行拆每片叶子或每根鞋带；不要臆造被遮挡内容。框完整包住对应部件，可以重叠。",
+      "imageMime": "data:image/jpeg;base64,"
+    },
+    {
+      "model": "gpt-4o",
+      "system": "只返回 JSON：{\"parts\":[{\"label\":\"部件名\",\"box\":[x,y,w,h]}]}。坐标全部归一化到 0..1，x/y 为左上角，w/h 为宽高，框不能越界。最多 48 项。使用用户看得懂的中文名称，例如标题文字、左侧花丛、底板。背景也单列一项。按完整设计部件分组，不强行拆每片叶子或每根鞋带；不要臆造被遮挡内容。框完整包住对应部件，可以重叠。",
+      "imageMime": "data:image/jpeg;base64,"
+    },
+    {
+      "model": "gpt-4o",
+      "system": "只返回 JSON：{\"parts\":[{\"label\":\"部件名\",\"box\":[x,y,w,h]}]}。坐标全部归一化到 0..1，x/y 为左上角，w/h 为宽高，框不能越界。最多 48 项。使用用户看得懂的中文名称，例如标题文字、左侧花丛、底板。背景也单列一项。按完整设计部件分组，不强行拆每片叶子或每根鞋带；不要臆造被遮挡内容。框完整包住对应部件，可以重叠。",
+      "imageMime": "data:image/jpeg;base64,"
+    },
+    {
+      "model": "gpt-4o-mini",
+      "system": "只返回 JSON：{\"parts\":[{\"label\":\"部件名\",\"box\":[x,y,w,h]}]}。坐标全部归一化到 0..1，x/y 为左上角，w/h 为宽高，框不能越界。最多 48 项。使用用户看得懂的中文名称，例如标题文字、左侧花丛、底板。背景也单列一项。按完整设计部件分组，不强行拆每片叶子或每根鞋带；不要臆造被遮挡内容。框完整包住对应部件，可以重叠。",
+      "imageMime": "data:image/jpeg;base64,"
+    }
+  ],
+  "workers": [
+    "http://127.0.0.1:1437/src/core/vectorRebuild/structured/structuredWorker.ts?worker_file&type=module",
+    "http://127.0.0.1:1437/src/core/vectorRebuild/structured/refitGeometryWorker.ts?worker_file&type=module",
+    "http://127.0.0.1:1437/src/core/vectorRebuild/structured/refitGeometryWorker.ts?worker_file&type=module",
+    "http://127.0.0.1:1437/src/core/vectorRebuild/structured/refitGeometryWorker.ts?worker_file&type=module",
+    "http://127.0.0.1:1437/src/core/vectorRebuild/structured/refitGeometryWorker.ts?worker_file&type=module",
+    "http://127.0.0.1:1437/src/core/vectorRebuild/structured/refitGeometryWorker.ts?worker_file&type=module",
+    "http://127.0.0.1:1437/src/core/vectorRebuild/structured/refitGeometryWorker.ts?worker_file&type=module",
+    "http://127.0.0.1:1437/src/core/vectorRebuild/structured/refitGeometryWorker.ts?worker_file&type=module",
+    "http://127.0.0.1:1437/src/core/vectorRebuild/structured/structuredWorker.ts?worker_file&type=module",
+    "http://127.0.0.1:1437/src/core/vectorRebuild/structured/refitGeometryWorker.ts?worker_file&type=module",
+    "http://127.0.0.1:1437/src/core/vectorRebuild/structured/refitGeometryWorker.ts?worker_file&type=module",
+    "http://127.0.0.1:1437/src/core/vectorRebuild/structured/refitGeometryWorker.ts?worker_file&type=module",
+    "http://127.0.0.1:1437/src/core/vectorRebuild/structured/refitGeometryWorker.ts?worker_file&type=module",
+    "http://127.0.0.1:1437/src/core/vectorRebuild/structured/refitGeometryWorker.ts?worker_file&type=module",
+    "http://127.0.0.1:1437/src/core/vectorRebuild/structured/refitGeometryWorker.ts?worker_file&type=module",
+    "http://127.0.0.1:1437/src/core/vectorRebuild/structured/refitGeometryWorker.ts?worker_file&type=module"
+  ],
+  "external": [],
+  "errors": []
+}

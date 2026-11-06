@@ -1,0 +1,103 @@
+{
+  "baselineTree": "e7125178533406880d20c3be485c86109bddba01",
+  "files": [
+    {
+      "file": "src/core/partsText.ts",
+      "initialMatchesBaselineIgnoringEol": true,
+      "beforeEol": {
+        "crlf": 354,
+        "lf": 0
+      },
+      "afterEol": {
+        "crlf": 355,
+        "lf": 0
+      },
+      "currentSha256": "78782eea3e70a7b0d7f4f8e3033630c1479c9e6c9f5585ab1b75ce759b2f3a9f"
+    },
+    {
+      "file": "src/core/partsTextSheet.ts",
+      "initialMatchesBaselineIgnoringEol": true,
+      "beforeEol": {
+        "crlf": 105,
+        "lf": 0
+      },
+      "afterEol": {
+        "crlf": 133,
+        "lf": 0
+      },
+      "currentSha256": "92e93346a34865f4ee36907a290cd3669c09d7653ff494570da3627acf174a66"
+    },
+    {
+      "file": "src/core/partsFontMatch.ts",
+      "initialMatchesBaselineIgnoringEol": true,
+      "beforeEol": {
+        "crlf": 308,
+        "lf": 0
+      },
+      "afterEol": {
+        "crlf": 308,
+        "lf": 0
+      },
+      "currentSha256": "3372967c9d04f4dbbaf0aba9a5041ffd3df2100e420f508df4e9d47aabfa7b54"
+    },
+    {
+      "file": "src/core/types.ts",
+      "initialMatchesBaselineIgnoringEol": true,
+      "beforeEol": {
+        "crlf": 4237,
+        "lf": 0
+      },
+      "afterEol": {
+        "crlf": 4237,
+        "lf": 0
+      },
+      "currentSha256": "f46f2c6b5e960268ba482bcc21421ebe9798462e81399a262c18258c047c0a07"
+    },
+    {
+      "file": "scripts/test-parts-merge-text.mjs",
+      "initialMatchesBaselineIgnoringEol": true,
+      "beforeEol": {
+        "crlf": 130,
+        "lf": 0
+      },
+      "afterEol": {
+        "crlf": 154,
+        "lf": 0
+      },
+      "currentSha256": "2c3d3d61d416ed2f8289631366c9200f883fa3aaed95211d30a45afc457ee6ec"
+    },
+    {
+      "file": "scripts/p12-text-real-e2e.mjs",
+      "initialMatchesBaselineIgnoringEol": true,
+      "beforeEol": {
+        "crlf": 0,
+        "lf": 187
+      },
+      "afterEol": {
+        "crlf": 0,
+        "lf": 196
+      },
+      "currentSha256": "01cb228d600a750622e6c81924eb43eb18a5b9a92b6811055d4766fdc8cd3340"
+    },
+    {
+      "file": "scripts/p12-text-real-browser.mjs",
+      "initialMatchesBaselineIgnoringEol": true,
+      "beforeEol": {
+        "crlf": 0,
+        "lf": 89
+      },
+      "afterEol": {
+        "crlf": 0,
+        "lf": 135
+      },
+      "currentSha256": "a91bcf4375a828e07f36a8b270b727436c1ee46b90b103e587508bb891dc40a7"
+    }
+  ],
+  "unchanged": {
+    "src/core/quickElementRules.ts": true,
+    "src/core/partsAssembly.ts": true,
+    "src/core/quickElements.ts": true,
+    "src-tauri/src/export.rs": true,
+    "tools/poster/worker.py": true
+  }
+}

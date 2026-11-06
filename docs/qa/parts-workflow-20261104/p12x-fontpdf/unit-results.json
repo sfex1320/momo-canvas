@@ -1,0 +1,18 @@
+[
+  {
+    "script": "test-parts-font-match",
+    "exit": 0
+  },
+  {
+    "script": "test-parts-pdf-font-fallback",
+    "exit": 0
+  },
+  {
+    "script": "test-parts-export",
+    "exit": 0
+  },
+  {
+    "script": "test-poster-psd",
+    "exit": 0
+  }
+]

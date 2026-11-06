@@ -1,0 +1,62 @@
+[
+  {
+    "command": "node scripts/test-vector-structured-gradient.mjs",
+    "code": 0,
+    "elapsedMs": 43248.856,
+    "log": "docs/qa/vector-structured-p12/vgrad/test-vector-structured-gradient.log"
+  },
+  {
+    "command": "node scripts/test-vector-color-merge.mjs",
+    "code": 0,
+    "elapsedMs": 3020.3102,
+    "log": "docs/qa/vector-structured-p12/vgrad/test-vector-color-merge.log"
+  },
+  {
+    "command": "node scripts/test-vector-structured-unit.mjs",
+    "code": 0,
+    "elapsedMs": 2619.945899999999,
+    "log": "docs/qa/vector-structured-p12/vgrad/test-vector-structured-unit.log"
+  },
+  {
+    "command": "node scripts/test-vector-structured-parity.mjs",
+    "code": 1,
+    "signal": null,
+    "elapsedMs": 1275.746500000001,
+    "log": "docs/qa/vector-structured-p12/vgrad/test-vector-structured-parity.log"
+  },
+  {
+    "command": "node scripts/test-vector-structured-gradient-real.mjs",
+    "code": 0,
+    "elapsedMs": 17599.5869,
+    "log": "docs/qa/vector-structured-p12/vgrad/real-r3-optimized.log"
+  },
+  {
+    "command": "node scripts/test-vector-structured-gradient-runtime.mjs",
+    "code": 0,
+    "log": "docs/qa/vector-structured-p12/vgrad/test-vector-structured-gradient-runtime.log",
+    "evidence": "docs/qa/vector-structured-p12/vgrad/runtime-gradient.json"
+  },
+  {
+    "command": "node scripts/test-vector-color-merge-runtime.mjs",
+    "code": 0,
+    "log": "docs/qa/vector-structured-p12/vgrad/test-vector-color-merge-runtime.log",
+    "evidence": "docs/qa/vector-structured-p12/vgrad/runtime-color-merge.json"
+  },
+  {
+    "command": "node node_modules/typescript/bin/tsc --noEmit",
+    "code": 0,
+    "log": "docs/qa/vector-structured-p12/vgrad/tsc.log"
+  },
+  {
+    "command": "npm run build -- --configLoader runner",
+    "code": 0,
+    "log": "docs/qa/vector-structured-p12/vgrad/build.log"
+  },
+  {
+    "command": "node work/build-cache/p12-vgrad/parity-baseline.mjs",
+    "code": 1,
+    "baselineEquivalent": true,
+    "reason": "本工作区缺少既有夹具",
+    "log": "docs/qa/vector-structured-p12/vgrad/parity-baseline.log"
+  }
+]

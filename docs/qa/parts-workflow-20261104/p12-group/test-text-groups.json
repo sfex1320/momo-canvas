@@ -1,0 +1,316 @@
+{
+  "checks": [
+    "PSD 构件组保留底板和两条原生文字，组内底→顶",
+    "文字单独隐藏不创建画布成员，PSD 保留隐藏子层与整件隐藏",
+    "SVG/PDF 输入保留可见原生文字与构件组，隐藏文字排除",
+    "ZIP 保留可见文字像素及语义并排除隐藏文字",
+    "分层 TIF 的真实 Layr 段含组标记和原生文字",
+    "真实 Rust TIFF 写出的 ImageSourceData 原样保留组与原生文字",
+    "真实 Rust PDF 转换后可检索到中文文字，隐藏文字不出现",
+    "无文字 job 与 0e45d1d 的图层/合成/PSD/SVG/ZIP 逐字节一致",
+    "无文字 TIF 逐字节一致，PDF 只规范既有 XObject 字典次序后逐字节一致",
+    "离线浏览器无异常"
+  ],
+  "psd": [
+    {
+      "name": "原总稿（参考）",
+      "hidden": true
+    },
+    {
+      "name": "底色",
+      "hidden": false
+    },
+    {
+      "name": "秋日主题海报",
+      "hidden": false,
+      "opened": true,
+      "children": [
+        {
+          "name": "秋日主题海报",
+          "hidden": false
+        },
+        {
+          "name": "文字 · 秋日主题海报",
+          "text": "秋日主题海报",
+          "hidden": false
+        },
+        {
+          "name": "文字 · AUTUMN",
+          "text": "AUTUMN",
+          "hidden": false
+        }
+      ]
+    },
+    {
+      "name": "装饰",
+      "hidden": false
+    }
+  ],
+  "formats": {
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"400\" height=\"240\" viewBox=\"0 0 400 240\"><g data-part-group=\"A\"><title>秋日主题海报</title><g data-part=\"A\"><title>秋日主题海报</title><image x=\"40\" y=\"36\" width=\"160\" height=\"120\" preserveAspectRatio=\"none\" href=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMgAAABkCAYAAADDhn8LAAADKUlEQVR4AezTXW7aQBSAUZQFdW3dYNfWPiFZxDFlmGHuz6lUJQFszz2X7+vP719//WfgO3D+Hfi6+UeAwI8CAvmRxhsEbjeB+BYQuBAQyAWOtwgsDAQugfwCAsm/QxMsFBDIQly3zi8gkPw7NMFCAYEsxHXr/AI5A8nvboIkAgJJsijH3CMgkD3unppEQCBJFuWYewQEssfdU5MICORhUf4kcBQQyFHD7wQeBATyAOJPAkcBgRw1/E7gQUAgDyD+JHAUEMhRY+3v7p5QQCAJl+bInxMQyOesPSmhgEASLs2RPycgkM9Ze1JCAYEkXNr3I3tllYBAVsm6bwkBgZRYoyFWCQhklaz7lhAQSIk1GmKVgEBWyVa5b/M5BNL8C2D8awGBXPt4t7mAQJp/AYx/LSCQax/vNhcQSPMvwM7xMzxbIBm25IzbBASyjd6DMwgIJMOWnHGbgEC20XtwBgGBZNiSM74qMO3zAplG6UYVBQRScatmmiYgkGmUblRRQCAVt2qmaQICmUbpRhUFvgdScUozERgUEMggnMt6CAikx55NOSggkEE4l/UQEEiPPZtyUOCjgQye0WUEtgkIZBu9B2cQEEiGLTnjNgGBbKP34AwCAsmwJWfcJlAlkG2AHlxbQCC192u6NwUE8iagy2sLCKT2fk33poBA3gR0eW0BgTzdrw90FhBI5+2b/amAQJ4S+UBnAYF03r7ZnwoI5CmRD3QWEMjO7Xt2eAGBhF+RA+4UEMhOfc8OLyCQ8CtywJ0CAtmp79nhBQQSfkVjB3TVHAGBzHF0l6ICAim6WGPNERDIHEd3KSogkKKLNdYcAYHMcex0l1azCqTVug37qoBAXhXz+VYCAmm1bsO+KiCQV8V8vpWAQFqtO/qw8c4nkHg7caJAAgIJtAxHiScgkHg7caJAAgIJtAxHiScgkHg7caIVAoP3FMggnMt6CAikx55NOSggkEE4l/UQEEiPPZtyUEAgg3Au6yHwP4H0kDAlgRMBgZygeInAXUAgdwk/CZwICOQExUsE7gICuUv4SeBEYHMgJyfyEoFAAgIJtAxHiScgkHg7caJAAv8AAAD//4qxyTkAAAAGSURBVAMAmu7XKDwvbCYAAAAASUVORK5CYII=\"/></g><g data-part=\"A::text::t1\"><title>秋日主题海报</title><text transform=\"matrix(0.8 0 0 1.2 48 67.2)\" font-family=\"&quot;Microsoft YaHei&quot;\" font-size=\"16\" font-weight=\"400\" font-style=\"normal\" fill=\"#123456\" text-anchor=\"start\" letter-spacing=\"0\" xml:space=\"preserve\" style=\"white-space:pre\"><tspan x=\"0\" y=\"0\" dy=\"0\">秋日主题海报</tspan></text></g></g><g data-part=\"B\"><title>装饰</title><image x=\"240\" y=\"36\" width=\"160\" height=\"120\" preserveAspectRatio=\"none\" href=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMgAAABkCAYAAADDhn8LAAADKUlEQVR4AezTXW7aQBSAUZQFdW3dYNfWPiFZxDFlmGHuz6lUJQFszz2X7+vP719//WfgO3D+Hfi6+UeAwI8CAvmRxhsEbjeB+BYQuBAQyAWOtwgsDAQugfwCAsm/QxMsFBDIQly3zi8gkPw7NMFCAYEsxHXr/AI5A8nvboIkAgJJsijH3CMgkD3unppEQCBJFuWYewQEssfdU5MICORhUf4kcBQQyFHD7wQeBATyAOJPAkcBgRw1/E7gQUAgDyD+JHAUEMhRY+3v7p5QQCAJl+bInxMQyOesPSmhgEASLs2RPycgkM9Ze1JCAYEkXNr3I3tllYBAVsm6bwkBgZRYoyFWCQhklaz7lhAQSIk1GmKVgEBWyVa5b/M5BNL8C2D8awGBXPt4t7mAQJp/AYx/LSCQax/vNhcQSPMvwM7xMzxbIBm25IzbBASyjd6DMwgIJMOWnHGbgEC20XtwBgGBZNiSM74qMO3zAplG6UYVBQRScatmmiYgkGmUblRRQCAVt2qmaQICmUbpRhUFvgdScUozERgUEMggnMt6CAikx55NOSggkEE4l/UQEEiPPZtyUOCjgQye0WUEtgkIZBu9B2cQEEiGLTnjNgGBbKP34AwCAsmwJWfcJlAlkG2AHlxbQCC192u6NwUE8iagy2sLCKT2fk33poBA3gR0eW0BgTzdrw90FhBI5+2b/amAQJ4S+UBnAYF03r7ZnwoI5CmRD3QWEMjO7Xt2eAGBhF+RA+4UEMhOfc8OLyCQ8CtywJ0CAtmp79nhBQQSfkVjB3TVHAGBzHF0l6ICAim6WGPNERDIHEd3KSogkKKLNdYcAYHMcex0l1azCqTVug37qoBAXhXz+VYCAmm1bsO+KiCQV8V8vpWAQFqtO/qw8c4nkHg7caJAAgIJtAxHiScgkHg7caJAAgIJtAxHiScgkHg7caIVAoP3FMggnMt6CAikx55NOSggkEE4l/UQEEiPPZtyUEAgg3Au6yHwP4H0kDAlgRMBgZygeInAXUAgdwk/CZwICOQExUsE7gICuUv4SeBEYHMgJyfyEoFAAgIJtAxHiScgkHg7caJAAv8AAAD//4qxyTkAAAAGSURBVAMAmu7XKDwvbCYAAAAASUVORK5CYII=\"/></g></svg>",
+    "texts": [
+      "秋日主题海报"
+    ],
+    "groups": 1,
+    "manifest": {
+      "sourceSize": {
+        "width": 400,
+        "height": 240
+      },
+      "outputSize": {
+        "width": 400,
+        "height": 240
+      },
+      "background": "sampled",
+      "backgroundColor": "#eeeeee",
+      "items": [
+        {
+          "vector": {
+            "status": "未矢量化"
+          },
+          "textConversion": {
+            "mode": "editable",
+            "texts": [
+              {
+                "id": "t1",
+                "rawText": "秋日主题海报",
+                "confirmedText": "秋日主题海报",
+                "confirmed": true,
+                "fontConfirmed": true,
+                "fontPostScriptName": "MicrosoftYaHei",
+                "fontFamily": "Microsoft YaHei",
+                "fontWeight": 400,
+                "fontStyle": "normal",
+                "fontSizePx": 16,
+                "lineHeightPx": 20,
+                "letterSpacingPx": 0,
+                "color": "#123456",
+                "align": "left",
+                "orientation": "horizontal",
+                "rotationDeg": 0,
+                "baselinePx": 16,
+                "transform": [
+                  1,
+                  0,
+                  0,
+                  1,
+                  10,
+                  10
+                ],
+                "sourceBox": [
+                  10,
+                  10,
+                  170,
+                  20
+                ],
+                "mode": "editable"
+              },
+              {
+                "id": "t2",
+                "rawText": "AUTUMN",
+                "confirmedText": "AUTUMN",
+                "confirmed": true,
+                "fontConfirmed": true,
+                "fontPostScriptName": "MicrosoftYaHei",
+                "fontFamily": "Microsoft YaHei",
+                "fontWeight": 400,
+                "fontStyle": "normal",
+                "fontSizePx": 16,
+                "lineHeightPx": 20,
+                "letterSpacingPx": 0,
+                "color": "#123456",
+                "align": "left",
+                "orientation": "horizontal",
+                "rotationDeg": 0,
+                "baselinePx": 16,
+                "transform": [
+                  1,
+                  0,
+                  0,
+                  1,
+                  10,
+                  40
+                ],
+                "sourceBox": [
+                  10,
+                  40,
+                  170,
+                  20
+                ],
+                "mode": "editable"
+              }
+            ],
+            "originalFilename": "01-秋日主题海报_原高清.png",
+            "textLayers": [
+              {
+                "filename": "01-秋日主题海报_文字1.png",
+                "box": [
+                  0.11375,
+                  0.18958333333333333,
+                  0.204375,
+                  0.11041666666666666
+                ],
+                "text": {
+                  "id": "t1",
+                  "rawText": "秋日主题海报",
+                  "confirmedText": "秋日主题海报",
+                  "confirmed": true,
+                  "fontConfirmed": true,
+                  "fontPostScriptName": "MicrosoftYaHei",
+                  "fontFamily": "Microsoft YaHei",
+                  "fontWeight": 400,
+                  "fontStyle": "normal",
+                  "fontSizePx": 16,
+                  "lineHeightPx": 20,
+                  "letterSpacingPx": 0,
+                  "color": "#123456",
+                  "align": "left",
+                  "orientation": "horizontal",
+                  "rotationDeg": 0,
+                  "baselinePx": 16,
+                  "transform": [
+                    0.8,
+                    0,
+                    0,
+                    1.2,
+                    48,
+                    48
+                  ],
+                  "sourceBox": [
+                    10,
+                    10,
+                    170,
+                    20
+                  ],
+                  "mode": "editable"
+                }
+              }
+            ]
+          },
+          "name": "秋日主题海报",
+          "filename": "01-秋日主题海报.png",
+          "width": 200,
+          "height": 100,
+          "alpha": {
+            "kind": "opaque",
+            "message": "不透明",
+            "transparentFraction": 0,
+            "visibleFraction": 1
+          },
+          "mask": {
+            "mode": "auto",
+            "inset": 0,
+            "radius": 12,
+            "feather": 1
+          },
+          "method": "redraw",
+          "meetsTarget": true,
+          "acceptedLowerResolution": false,
+          "placement": {
+            "left": 40,
+            "top": 36,
+            "width": 160,
+            "height": 120,
+            "fit": "contain",
+            "deviation": 0.5,
+            "manual": true
+          }
+        },
+        {
+          "vector": {
+            "status": "未矢量化"
+          },
+          "name": "装饰",
+          "filename": "02-装饰.png",
+          "width": 200,
+          "height": 100,
+          "alpha": {
+            "kind": "opaque",
+            "message": "不透明",
+            "transparentFraction": 0,
+            "visibleFraction": 1
+          },
+          "mask": {
+            "mode": "auto",
+            "inset": 0,
+            "radius": 12,
+            "feather": 1
+          },
+          "method": "redraw",
+          "meetsTarget": true,
+          "acceptedLowerResolution": false,
+          "placement": {
+            "left": 240,
+            "top": 36,
+            "width": 160,
+            "height": 120,
+            "fit": "contain",
+            "deviation": 0.5,
+            "manual": true
+          }
+        }
+      ]
+    },
+    "files": [
+      "01-秋日主题海报.png",
+      "01-秋日主题海报_原高清.png",
+      "01-秋日主题海报_文字1.png",
+      "02-装饰.png",
+      "原总稿.png",
+      "组装合成图.png",
+      "素材信息.json"
+    ],
+    "pdf": {
+      "cmd": "parts_vector_pdf",
+      "args": {
+        "svgPath": "/qa/data/assets/.momo_export_bBL-NFjzG8_svg.bin",
+        "outPath": "/qa/P12总稿_400×240_原位矢量总稿.pdf",
+        "wMm": 33.86666666666666,
+        "hMm": 20.32,
+        "allowEmbeddedImages": true,
+        "allowLiveText": true
+      }
+    },
+    "layr": {
+      "bytes": 50308,
+      "groups": true,
+      "nativeText": true
+    }
+  },
+  "pdfText": "秋日主题海报\r\n\r\n\f",
+  "baseline": {
+    "composite": true,
+    "layers": true,
+    "psd": true,
+    "bytes": 33646,
+    "svg": true,
+    "zip": true,
+    "tiffInputs": true,
+    "pdfRawBytes": true,
+    "pdfResourceOrderNormalized": true,
+    "tiff": true
+  },
+  "environment": {
+    "node": "v24.14.0",
+    "port": 1433,
+    "TEMP": "G:\\Project\\momo-wt\\p12-group/work/build-cache/p12-group",
+    "TMP": "G:\\Project\\momo-wt\\p12-group/work/build-cache/p12-group",
+    "TMPDIR": "G:\\Project\\momo-wt\\p12-group/work/build-cache/p12-group",
+    "offline": true,
+    "desktopIpc": "桩；不调用原生模型/文件/生产工具"
+  },
+  "sourceHashes": {
+    "src/core/layering.ts": "be4ab1d02c13c0933420635a17570b51918ff9662992ace87ba5ab5881410476",
+    "src/core/partsVector.ts": "14779a207500ed146fb85db64c5760f2b541f0ae8eb28c86179b4c0f4442811f",
+    "src/core/partsAssembly.ts": "3e02561d66e1466e6ecfb0feeddca5e4452ab70ffc819895fe95b589192fec17",
+    "src/core/partsAssemble.ts": "0a4e2f784f4c7148e0a191b6a32f2f0f3fa35f2649575d7e6d82d20340d4964d",
+    "src/modules/canvas/parts/AssembleStep.tsx": "ed216a516c91015bd6fc6c0fc8c44671def204013f9b3896f82f46257c16d51c",
+    "src/modules/canvas/parts/AssemblyLayers.tsx": "eedf0d48c00a244490f0d93f45cf4e4feedb5c02eb8c8b66d1173d9fc975a485",
+    "src/modules/canvas/parts/AssemblyPreview.tsx": "83e8c19714e07a7cfb73a32213091cf929bc8d236925c1f92051a46a57f20582",
+    "src/modules/canvas/parts/ExportStep.tsx": "d901aedc2ae81a1f2a401e8fbc7974a77a37c939b24aaf22b4da2f7f59decb5b",
+    "scripts/p12-group-harness.mjs": "beb570a6eb9355e9ddace1811839928867dd0978923c459ca6b61bd383be0e4e",
+    "scripts/test-parts-assembly-cache-runtime.mjs": "a0a89a150d83fb92a8b71535b0b70e20241092de20c67558ecb8c91b3dfcd2a3",
+    "scripts/test-parts-export-nocanvas.mjs": "994ba512be84681812592031394bec859c3751db6726222459709f0ca7398b34"
+  },
+  "finishedAt": "2026-11-05T19:03:43.019Z"
+}

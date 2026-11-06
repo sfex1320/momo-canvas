@@ -1,3 +1,4 @@
+import {structuredColorOptions} from './smartConfig';
 import { normalizeSmartVectorConfig } from './smartConfig';
 import { invokeSmartVector, prepareSmartVectorInput, smartVectorReport } from './smartNative';
 import { PROJECTIVE_WORK_MAXIMUM } from "./projectiveWork";
@@ -169,9 +170,9 @@ async function run(draft: VectorRebuildDraft, report: (message: string) => void,
     if (structuredMode) {
       const pixels = await createOffscreenRasterBackend().decode(original.bytes); guard();
       if (pixels.width !== running.source.width || pixels.height !== running.source.height) throw Error('结构化原图像素尺寸不一致');
-      const detection = masks ? {masks,semantic:masks.length>0,modelVersion:undefined} : await detectParts(isTauri?await partDetectionPng(pixels):new Uint8Array(),pixels,ctrl.signal,undefined,message=>progress(message)); guard();
+      const detection = masks ? {masks,semantic:masks.length>0,modelVersion:undefined} : config.partEngine==='vision' ? await (await import('./structured/partVision')).detectPartsByVision(pixels,config.partVisionModelId,ctrl.signal,progress) : config.partEngine==='geometry' ? {masks:[],semantic:false,modelVersion:undefined} : await detectParts(isTauri?await partDetectionPng(pixels):new Uint8Array(),pixels,ctrl.signal,undefined,message=>progress(message)); guard();
       const candidateId=`cand_${uid(10)}`;
-      const result = await startStructuredRedraw({...pixels, masks:detection.masks, structureCorrections:structuredClone(running.structureCorrections??[]), options:{tolerance:config.tolerance,computeDevice:config.computeDevice??'auto'}}, {candidateId,signal:ctrl.signal, onProgress:p=>{updateTask(key,{percent:p.total?Math.round(100*p.completed/p.total):undefined},taskSignal);progress(`结构化重绘 · ${p.stage}（${p.completed}/${p.total}）${p.detail?` · ${p.detail}`:''}`);}}).promise; guard();
+      const result = await startStructuredRedraw({...pixels, masks:detection.masks, structureCorrections:structuredClone(running.structureCorrections??[]), options:{...structuredColorOptions(config),tolerance:config.tolerance,computeDevice:config.computeDevice??'auto'}}, {candidateId,signal:ctrl.signal, onProgress:p=>{updateTask(key,{percent:p.total?Math.round(100*p.completed/p.total):undefined},taskSignal);progress(`结构化重绘 · ${p.stage}（${p.completed}/${p.total}）${p.detail?` · ${p.detail}`:''}`);}}).promise; guard();
       const structured = compactStructuredResult(result, config.tolerance);
       const background = vectorOutputBackground(config.outputBackground);
       if (structured.paper === 'none' && background) structured.paper = background;

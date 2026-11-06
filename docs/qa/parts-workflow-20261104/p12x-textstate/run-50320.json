@@ -1,0 +1,14 @@
+[
+  {
+    "test": "test-parts-merge-text.mjs",
+    "code": 0,
+    "signal": null,
+    "ms": 13179
+  },
+  {
+    "test": "test-quick-elements-runtime.mjs",
+    "code": 0,
+    "signal": null,
+    "ms": 121070
+  }
+]

@@ -17,7 +17,7 @@ import {quickElementFingerprint, quickElementReady, quickElementRequest, quickEl
 import {type detectSheetParts, partsDetectionSuspicious} from './partsDetect';
 import {type SheetBackground} from './partsAssemble';
 import {composeItemPrompt,partPromptWithoutCopy} from './partsPrompt';
-import {checkPartResultText} from './partsText';
+import {checkPartResultText,partTextReference,autoCleanPartText,supplementMergedPartText} from './partsText';
 import {normalizePartMask} from './partsMask';
 import {imageCanvas,imagePng} from './imagePixels';
 import {runPartsPixelTask,retainPartsPixelSheet} from './partsPixelClient';
@@ -84,7 +84,10 @@ export function editQuickElements(input: QuickElementJob, patch: Partial<QuickEl
   if (quickElementsBusy(input.id) || !current(input)) throw Error('请等待当前任务结束，并使用最新原图草稿');
   if(patch.items?.some(item=>{const old=input.items.find(i=>i.id===item.id);return old&&quickElementBoxLocked(input,old)&&item.boxUnlocked!==true&&JSON.stringify(old.box)!==JSON.stringify(item.box);}))
     throw Error('请先解锁已完成部件的识别框，再调整范围');
-  const job = {...input, ...patch, revision: input.revision + 1}; save(job); return job;
+  const job = {...input, ...patch, revision: input.revision + 1}; save(job);
+  const merged=job.items.filter(i=>i.textConversion?.mergeOcrPending&&input.items.find(old=>old.id===i.id)?.textConversion!==i.textConversion);
+  if(merged.length)queueMicrotask(async()=>{let next=job;for(const item of merged){if(!current(next,true)||quickElementsBusy(next.id))break;next=await supplementMergedPartText(next,item.id);}});
+  return job;
 }
 function strictCard(role: ModelRole, key?: string): ModelCard {
   if (key) {
@@ -313,7 +316,7 @@ async function inspectResult(job: QuickElementJob, item: QuickElementItem, src: 
 
 export async function runQuickElements(input: QuickElementJob, ids: string[], action: 'crop' | 'redraw' | 'clean',
   onProgress: (message: string) => void, quote?: ReturnType<typeof quoteQuickElements>) {
-  if (!current(input) || tasks.has(input.id)) throw Error('原图已变化或有任务正在运行');
+  if (!current(input) || quickElementsBusy(input.id)) throw Error('请等待当前任务结束');
   const selected = quickElementTargets(input, ids);
   if (!selected.length) throw Error('请选择至少一个元素');
   const skip = (i: QuickElementItem) => (i.mask?.mode ?? 'auto') === 'auto' && i.result?.alpha.kind === 'transparent';
@@ -334,9 +337,11 @@ export async function runQuickElements(input: QuickElementJob, ids: string[], ac
   const attempt = uid(10);
   const releasePixels=retainPartsPixelSheet(input.sourceSrc);
   let failure:string|undefined;
+  const textUpdates=new Map<string,QuickElementItem['textConversion']>();
   const commit = (id: string, status: QuickElementItem['status'], result?: QuickElementResult, error?: unknown) => {
     if (!current(job, false)) return;
     job = {...job, revision: job.revision + 1, items: job.items.map(item => item.id !== id ? item : {...item, status,
+      ...(textUpdates.has(id)?{textConversion:textUpdates.get(id)}:{}),
       ...(action==='redraw'&&status==='done'&&result?{boxUnlocked:undefined}:{}),
       error: error ? errMsg(error).slice(0, 500) : undefined, ...(result ? {result, previousResults: item.result ? [...(item.previousResults ?? []), item.result].slice(-8) : item.previousResults} : {})})};
     save(job);
@@ -389,12 +394,14 @@ export async function runQuickElements(input: QuickElementJob, ids: string[], ac
       // 裁片是总稿原像素；在实际裁片的半开范围扫描，避免浮点ceil多读邻列而改变比例。
       const referenceBounds = prepared.reference ?? undefined;
       const mask=normalizePartMask(item.mask),redrawBackground=partRedrawBackground(card,mask,prepared.colors);
-      const req = quickElementRequest(card, config, item, input.sourceSize, {withOrigin, referenceBounds,background:redrawBackground});
+      const referenceText=await partTextReference(input,item,cropSrc,signal);signal.throwIfAborted();
+      const cleanCrop=referenceText.src;
+      const req = quickElementRequest(card, config, item, input.sourceSize, {withOrigin, referenceBounds,background:redrawBackground,textPreprocessed:referenceText.preprocessed});
       const release = await acquireSlot(signal), started = Date.now(); let received = false;
       let sent: {requestedSize?: string; requestedResolution?: string} = {};
       try {
         const prompt = `${req.prompt}\n整体拆件要求：${partPromptWithoutCopy(item,input.requirements)}`;
-        const references = withOrigin ? [reference, cropSrc, originReference] : [reference, cropSrc];
+        const references = withOrigin ? [reference, cleanCrop, originReference] : [reference, cleanCrop];
         const results = comfy ? await runPartsComfy(card.id, prompt, references, req.size, signal, onProgress) :
           await generateImage(card, {...req, prompt, refImages: references, signal, onRequestSpec: value => {sent = value;}});
         if (!results[0]) throw Error('模型未返回元素素材');
@@ -416,7 +423,12 @@ export async function runQuickElements(input: QuickElementJob, ids: string[], ac
           }
         }
         if (sent.requestedSize && sent.requestedSize !== req.size) result.notice = `通道实际采用 ${sent.requestedSize}；${result.notice ?? `返回 ${result.width}×${result.height}，请核对内容。`}`;
-        return checkPartResultText(item,result,signal);
+        const conversion=item.textConversion;
+        const textItem={...item,result,...(conversion&&conversion.source!=='sheet'?{textConversion:{...conversion,baseSrc:result.src,candidate:undefined,rendered:undefined}}:{textConversion:conversion?{...conversion,candidate:undefined,rendered:undefined}:undefined})};
+        const checked=await checkPartResultText(textItem,result,signal);
+        const cleaned=checked.textResiduals?.length?await autoCleanPartText({...textItem,result:checked},signal):{...textItem,result:checked};
+        if(cleaned.textConversion)textUpdates.set(id,cleaned.textConversion);
+        return cleaned.result!;
       } catch (error) {
         if (!received && !comfy) useUsage.getState().record(card, {ok: false, durMs: Date.now() - started});
         throw error;

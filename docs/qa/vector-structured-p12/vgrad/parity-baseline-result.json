@@ -1,0 +1,8 @@
+{
+  "baseline": "a6164d37cc15222904dce216401e941adec8d150",
+  "baselineScriptMatches": true,
+  "baselineCode": 1,
+  "currentCode": 1,
+  "sameFailure": "SKIP（缺少本机证据目录）：转矢量测试/画板 1.png",
+  "status": "EXISTING_FIXTURE_MISSING"
+}

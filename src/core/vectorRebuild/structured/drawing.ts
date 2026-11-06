@@ -1,7 +1,7 @@
 /** 从本机 P1/P2c 原型移植；数学公式、阈值与遍历顺序保持不变。 */
 import type { Point, NumericArray, Purified, GraphPath, Stroke, StrokeDetail, Part, PartState, LayerOrder, DrawingGeometry, DrawingSource, DrawingPart } from './types';
-import {components,extractContours,distanceTransform,skeletonize,skeletonGraph} from './raster';
-import {signedArea,dist} from './baseGeometry';
+import {rgbToLab,components,extractContours,distanceTransform,skeletonize,skeletonGraph} from './raster';
+import {signedArea,dist,inside} from './baseGeometry';
 import {continueStrokes,strokePaintOrder,calibrateWidth} from './strokes';
 import {fitPath} from './geometry';
 import {separateLaces,compoundPath} from './laces';
@@ -9,6 +9,20 @@ import {laceCorrectionNote} from './corrections';
 import type {ResolvedCorrection} from './corrections';
 import {fitInteriorPaint,fitAlphaPaint} from './interiorPaint';
 import {simplificationParameters} from './simplification';
+import {gradientRgb} from './gradientPaint';
+import {splitPaint,stackPaints,type SvgPaint} from './svgObjects';
+
+/** 在拟合前删冗余内环与孤岛，后续调节点数、手动编辑和保存共用真实剩余路径。 */
+function stackGeometries(geometries:DrawingGeometry[]):DrawingGeometry[] {
+  const paths=geometries.map(g=>`M${g.points.map(p=>p.join(',')).join('L')}Z`),groups=new Map<string,SvgPaint>();
+  geometries.forEach((g,i)=>{const key=g.role+g.color+JSON.stringify(g.gradient??null),paint=groups.get(key);if(paint)paint.d+=' '+paths[i];else groups.set(key,{d:paths[i],fill:g.color,stroke:'none',width:0,gradient:g.gradient,role:g.role});});
+  const paints=stackPaints([...groups.values()].flatMap(splitPaint));
+  const used=new Set<number>();
+  return paints.flatMap(p=>(p.d.match(/M[^M]*/g)??[]).map(d=>{
+    const i=geometries.findIndex((g,i)=>!used.has(i)&&paths[i]===d.trim()&&g.color===p.fill&&JSON.stringify(g.gradient)===JSON.stringify(p.gradient));
+    if(i<0)throw Error('叠放轮廓与原始填色不一致');used.add(i);return geometries[i];
+  }));
+}
 
 const median=(a: number[])=>[...a].sort((a,b)=>a-b)[Math.floor(a.length/2)]||1;
 export function bboxOf(mask: NumericArray,w: number,h: number) {
@@ -54,17 +68,17 @@ export function partMasks(state: PartState,parts=state.parts): Map<number,Uint8A
   for(let i=0;i<state.owners.length;i++){const mask=lookup[state.owners[i]];if(mask)mask[i]=1;}
   return masks;
 }
-export function buildDrawingSources(purified: Purified,state: PartState,layers: LayerOrder,w: number,h: number,masks=partMasks(state,layers.ordered)): DrawingSource[] {
+export function buildDrawingSources(purified: Purified,state: PartState,layers: LayerOrder,w: number,h: number,masks=partMasks(state,layers.ordered),layering?:'cutout'|'stacked'): DrawingSource[] {
   const {labels,coverages,palette}=purified,ink=Uint8Array.from(labels,c=>c===state.black?1:0),sources: DrawingSource[]=[];
   for(const part of layers.ordered) {
-    const mask=masks.get(part.index)!,hasFaces=state.faces.some(f=>f.owner===part.index),bbox=bboxOf(mask,w,h),lace=part.part==='鞋带';
+    const mask=masks.get(part.index)!,hasFaces=state.faces.some(f=>f.owner===part.index),bbox=bboxOf(mask,w,h),lace=!state.pureGeometry&&part.part==='鞋带';
     // 不能铺全黑剪影：它既把眼睛连入外轮廓，也会在色面收缩后伪造黑边。
     // 所有普通部件使用实际主色区域；鞋带保留已有逐根分离与隐藏补全。
     if(!lace){
       const geometries:DrawingGeometry[]=[],interior=distanceTransform(mask,w,h);
       // 有层间隐藏补全时保留白色材料底形，遮住下层推断；墨迹仍独立在最上层。
       // 不能用黑底形承担遮挡，否则又会把所有黑色元素连在一起。
-      const materialBase=!!part.semantic&&state.parts.length>1;
+      const materialBase=!state.pureGeometry&&!!part.semantic&&state.parts.length>1;
       if(materialBase){
         const coverage=Float32Array.from(mask,v=>v?1:0);
         for(const points of outlines(mask,coverage,w,h))geometries.push({role:'base-face',color:palette[state.white].hex,points,closed:true,materialSide:materialSide(points,mask,w,h)});
@@ -85,7 +99,7 @@ export function buildDrawingSources(purified: Purified,state: PartState,layers: 
           const inner=Uint8Array.from(mask,(v,i)=>v&&interior[i]>=1.5&&(color===state.white||labels[i]!==state.white)?1:0),coverage=Float32Array.from(inner);
           for(const points of outlines(inner,coverage,w,h)){
             const clearance=points.reduce((n,[x,y])=>Math.min(n,interior[Math.min(h-1,Math.max(0,Math.floor(y)))*w+Math.min(w-1,Math.max(0,Math.floor(x)))]),Infinity);
-            geometries.push({role:'base-face',color:palette[color].hex,points,closed:true,materialSide:materialSide(points,inner,w,h),underlayMax:Math.min(3,Math.max(.26,clearance-1.5)),description:'透明内区底色承托'});
+            geometries.push({role:'base-face',color:palette[color].hex,...(palette[color].gradient?{gradient:palette[color].gradient}:{}),points,closed:true,materialSide:materialSide(points,inner,w,h),underlayMax:Math.min(3,Math.max(.26,clearance-1.5)),description:'透明内区底色承托'});
           }
         }
       }
@@ -101,10 +115,15 @@ export function buildDrawingSources(purified: Purified,state: PartState,layers: 
           for(const i of added)material[i]=1;
         }
         for(let i=0;i<material.length;i++)coverage[i]=material[i]?Math.max(.500001,coverages[color][i]):mask[i]||state.owners[i]<0?Math.min(.499999,coverages[color][i]):0;
-        for(const points of outlines(material,coverage,w,h)){
+        const loops=outlines(material,coverage,w,h),backgroundUnderlay=state.pureGeometry&&part.part==='背景'&&part.detection?.source==='geometry-1'&&layering==='stacked';
+        // 独立背景层的封闭孔洞由上层前景遮住；叠放可省去内环，挖空仍保留全部原轮廓。
+        for(const points of backgroundUnderlay?loops.filter(loop=>!loops.some(outer=>outer!==loop&&Math.abs(signedArea(outer))>Math.abs(signedArea(loop))&&inside(loop[0],outer))):loops){
+          // 几何背景已经承托的同场渐变小岛无需重复绘制；不同色与视觉部件始终保留。
+          const base=state.pureGeometry&&layering==='stacked'&&palette[color].gradient?sources.find(s=>s.part==='背景'&&s.detection?.source==='geometry-1'):undefined;
+          if(base?.geometries.some(g=>g.gradient&&points.every(([x,y])=>{if(!inside([x,y],g.points))return false;const a=rgbToLab(gradientRgb(g.gradient!,x,y)),b=rgbToLab(gradientRgb(palette[color].gradient!,x,y));return Math.hypot(...a.map((v,i)=>v-b[i]))<=4.5;})))continue;
           // 透明外缘的填色也可能盖出白底形；同样使用原尺寸安全边界，不能只保护最底层。
           const preserveAlpha=!!purified.transparent&&points.some(([px,py])=>{const x=Math.floor(px),y=Math.floor(py);for(let yy=Math.max(0,y-1);yy<=Math.min(h-1,y+1);yy++)for(let xx=Math.max(0,x-1);xx<=Math.min(w-1,x+1);xx++)if(labels[yy*w+xx]<0)return true;return false;});
-          geometries.push({role:color===state.black?'silhouette':'face',color:palette[color].hex,points,closed:true,materialSide:materialSide(points,material,w,h),...(preserveAlpha?{preserveAlpha:true,...(color!==state.black&&geometries.some(g=>g.preserveAlpha&&g.role==='base-face')?{alphaInset:.2}:{})}:{}),description:color===state.black?'原像素墨迹':points.every(([x,y])=>interior[Math.min(h-1,Math.max(0,Math.floor(y)))*w+Math.min(w-1,Math.max(0,Math.floor(x)))]>1.5)?'内部填色交界':'原像素填色'});
+          geometries.push({role:color===state.black?'silhouette':'face',color:palette[color].hex,...(palette[color].gradient?{gradient:palette[color].gradient}:{}),points,closed:true,materialSide:materialSide(points,material,w,h),...(preserveAlpha?{preserveAlpha:true,...(color!==state.black&&geometries.some(g=>g.preserveAlpha&&g.role==='base-face')?{alphaInset:.2}:{})}:{}),description:color===state.black?'原像素墨迹':points.every(([x,y])=>interior[Math.min(h-1,Math.max(0,Math.floor(y)))*w+Math.min(w-1,Math.max(0,Math.floor(x)))]>1.5)?'内部填色交界':'原像素填色'});
         }
       }
       if(geometries.some(g=>g.role==='base-face'&&g.preserveAlpha)){
@@ -115,7 +134,7 @@ export function buildDrawingSources(purified: Purified,state: PartState,layers: 
         const ordered=geometries.filter(g=>!redundant.includes(g)&&!hidden.includes(g));let index=-1;ordered.forEach((g,i)=>{if(g.preserveAlpha)index=i;});
         ordered.splice(index+1,0,...hidden);geometries.splice(0,geometries.length,...ordered);
       }
-      sources.push({...part,bbox,geometries,laceEntries:[],laceColor:palette[state.black].hex,crossings:[],strokeCalibrations:[],hasFaces});
+      sources.push({...part,bbox,geometries:layering==='stacked'?stackGeometries(geometries):geometries,laceEntries:[],laceColor:palette[state.black].hex,crossings:[],strokeCalibrations:[],hasFaces});
       continue;
     }
     const detail=hasFaces||lace?strokeSources(ink,mask,w,h,{lace}):{strokes:[],crossings:[],inkMask:new Uint8Array(w*h)};
@@ -130,7 +149,7 @@ export function buildDrawingSources(purified: Purified,state: PartState,layers: 
     for(const color of byColor.keys()) {
       const m=Uint8Array.from(faceLabels,c=>c===color?1:0),coverage=new Float32Array(w*h);
       for(let i=0;i<m.length;i++)coverage[i]=m[i]?Math.max(.500001,faceCoverage[i]):labels[i]===state.black?Math.min(.499999,coverages[color][i]):0;
-      for(const points of outlines(m,coverage,w,h))geometries.push({role:'face',color:palette[color].hex,points,closed:true});
+      for(const points of outlines(m,coverage,w,h))geometries.push({role:'face',color:palette[color].hex,...(palette[color].gradient?{gradient:palette[color].gradient}:{}),points,closed:true});
     }
     const inkCoverage=new Float32Array(w*h);
     for(let i=0;i<w*h;i++)inkCoverage[i]=detail.inkMask[i]?Math.max(.500001,coverages[state.black][i]):ink[i]?0:Math.min(.499999,coverages[state.black][i]);

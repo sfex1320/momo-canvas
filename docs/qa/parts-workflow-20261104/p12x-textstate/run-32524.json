@@ -1,0 +1,68 @@
+[
+  {
+    "test": "test-parts-merge-text.mjs",
+    "code": 0,
+    "signal": null,
+    "ms": 8976
+  },
+  {
+    "test": "test-parts-ocr-auto-runtime.mjs",
+    "code": 0,
+    "signal": null,
+    "ms": 10438
+  },
+  {
+    "test": "test-parts-text-sheet.mjs",
+    "code": 0,
+    "signal": null,
+    "ms": 339
+  },
+  {
+    "test": "test-parts-text-vector.mjs",
+    "code": 0,
+    "signal": null,
+    "ms": 368
+  },
+  {
+    "test": "test-parts-export.mjs",
+    "code": 0,
+    "signal": null,
+    "ms": 18023
+  },
+  {
+    "test": "test-parts-assemble.mjs",
+    "code": 0,
+    "signal": null,
+    "ms": 260
+  },
+  {
+    "test": "test-quick-elements.mjs",
+    "code": 0,
+    "signal": null,
+    "ms": 567
+  },
+  {
+    "test": "test-parts-redraw-background.mjs",
+    "code": 0,
+    "signal": null,
+    "ms": 713
+  },
+  {
+    "test": "test-parts-ready-compat.mjs",
+    "code": 0,
+    "signal": null,
+    "ms": 715
+  },
+  {
+    "test": "test-parts-comfy-engine.mjs",
+    "code": 0,
+    "signal": null,
+    "ms": 498
+  },
+  {
+    "test": "tsc",
+    "code": 0,
+    "signal": null,
+    "ms": 35494
+  }
+]

@@ -1,0 +1,88 @@
+{
+  "changedFiles": 13,
+  "productFiles": [
+    "src/core/vectorRebuild/runner.ts",
+    "src/modules/canvas/QuickElementsPanel.tsx"
+  ],
+  "allOriginalAssertionsPreserved": true,
+  "assertions": [
+    {
+      "file": "scripts/p12-text-real-e2e.mjs",
+      "oldAssertions": 0,
+      "newAssertions": 0,
+      "allOriginalAssertionsPreserved": true,
+      "missing": []
+    },
+    {
+      "file": "scripts/test-parts-font-match-runtime.mjs",
+      "oldAssertions": 49,
+      "newAssertions": 49,
+      "allOriginalAssertionsPreserved": true,
+      "missing": []
+    },
+    {
+      "file": "scripts/test-parts-mask.mjs",
+      "oldAssertions": 35,
+      "newAssertions": 35,
+      "allOriginalAssertionsPreserved": true,
+      "missing": []
+    },
+    {
+      "file": "scripts/test-parts-selection-runtime.mjs",
+      "oldAssertions": 89,
+      "newAssertions": 105,
+      "allOriginalAssertionsPreserved": true,
+      "missing": []
+    },
+    {
+      "file": "scripts/test-vector-color-merge-runtime.mjs",
+      "oldAssertions": 23,
+      "newAssertions": 23,
+      "allOriginalAssertionsPreserved": true,
+      "missing": []
+    },
+    {
+      "file": "scripts/test-vector-parts-vision-runtime.mjs",
+      "oldAssertions": 25,
+      "newAssertions": 25,
+      "allOriginalAssertionsPreserved": true,
+      "missing": []
+    },
+    {
+      "file": "scripts/test-vector-parts-vision.mjs",
+      "oldAssertions": 37,
+      "newAssertions": 37,
+      "allOriginalAssertionsPreserved": true,
+      "missing": []
+    },
+    {
+      "file": "scripts/test-vector-reference.mjs",
+      "oldAssertions": 98,
+      "newAssertions": 98,
+      "allOriginalAssertionsPreserved": true,
+      "missing": []
+    },
+    {
+      "file": "scripts/test-vector-structure-analysis.mjs",
+      "oldAssertions": 80,
+      "newAssertions": 80,
+      "allOriginalAssertionsPreserved": true,
+      "missing": []
+    },
+    {
+      "file": "scripts/test-vector-structured-gradient-real.mjs",
+      "oldAssertions": 7,
+      "newAssertions": 7,
+      "allOriginalAssertionsPreserved": true,
+      "missing": []
+    },
+    {
+      "file": "scripts/test-vector-structured-gradient-runtime.mjs",
+      "oldAssertions": 28,
+      "newAssertions": 28,
+      "allOriginalAssertionsPreserved": true,
+      "missing": []
+    }
+  ],
+  "fingerprintRulesEqualBaseline": true
+}

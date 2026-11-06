@@ -1,0 +1,50 @@
+[
+  {
+    "test": "test-parts-merge-text.mjs",
+    "code": 1,
+    "signal": null,
+    "ms": 12370
+  },
+  {
+    "test": "test-parts-ocr-auto-runtime.mjs",
+    "code": 1,
+    "signal": null,
+    "ms": 14318
+  },
+  {
+    "test": "test-parts-text-sheet-runtime.mjs",
+    "code": 0,
+    "signal": null,
+    "ms": 30388
+  },
+  {
+    "test": "test-parts-text-vector-runtime.mjs",
+    "code": 0,
+    "signal": null,
+    "ms": 71311
+  },
+  {
+    "test": "test-parts-layer-groups-runtime.mjs",
+    "code": 0,
+    "signal": null,
+    "ms": 17190
+  },
+  {
+    "test": "test-parts-export-nocanvas.mjs",
+    "code": 0,
+    "signal": null,
+    "ms": 15077
+  },
+  {
+    "test": "test-parts-redraw-background.mjs",
+    "code": 0,
+    "signal": null,
+    "ms": 875
+  },
+  {
+    "test": "test-parts-comfy-engine.mjs",
+    "code": 0,
+    "signal": null,
+    "ms": 720
+  }
+]

@@ -1,0 +1,313 @@
+{
+  "baseline": "d4f97e40397c67d59ec4c31f3040acb0a0294df9",
+  "tests": [
+    {
+      "script": "test-parts-font-match",
+      "exit": 0
+    },
+    {
+      "script": "test-parts-pdf-font-fallback",
+      "exit": 0
+    },
+    {
+      "script": "test-parts-export",
+      "exit": 0
+    },
+    {
+      "script": "test-poster-psd",
+      "exit": 0
+    },
+    {
+      "script": "test-parts-ocr-auto-runtime",
+      "exit": 0
+    },
+    {
+      "script": "test-parts-text-sheet-runtime",
+      "exit": 0
+    },
+    {
+      "script": "test-parts-text-vector-runtime",
+      "exit": 0
+    },
+    {
+      "script": "test-parts-text-groups",
+      "exit": 0
+    },
+    {
+      "script": "test-parts-export-nocanvas",
+      "exit": 0
+    },
+    {
+      "script": "test-parts-font-match-runtime",
+      "exit": 0
+    },
+    {
+      "script": "test-parts-pdf-font-fallback --native",
+      "exit": 0
+    },
+    {
+      "script": "tsc --noEmit",
+      "exit": 0
+    },
+    {
+      "script": "build --configLoader runner --outDir work/build-cache/p12x-fontpdf/dist",
+      "exit": 0
+    }
+  ],
+  "allTestsPassed": true,
+  "calibration": {
+    "positiveMax": 0.6930050238873748,
+    "negativeMin": 0.7619726397677399,
+    "midpoint": 0.7274888318275574,
+    "sweep": [
+      {
+        "threshold": 0.6,
+        "acceptedPositive": 156,
+        "acceptedNegative": 0
+      },
+      {
+        "threshold": 0.7,
+        "acceptedPositive": 180,
+        "acceptedNegative": 0
+      },
+      {
+        "threshold": 0.73,
+        "acceptedPositive": 180,
+        "acceptedNegative": 0
+      },
+      {
+        "threshold": 0.75,
+        "acceptedPositive": 180,
+        "acceptedNegative": 0
+      },
+      {
+        "threshold": 0.78,
+        "acceptedPositive": 180,
+        "acceptedNegative": 9
+      },
+      {
+        "threshold": 0.8,
+        "acceptedPositive": 180,
+        "acceptedNegative": 9
+      },
+      {
+        "threshold": 0.85,
+        "acceptedPositive": 180,
+        "acceptedNegative": 18
+      },
+      {
+        "threshold": 0.9,
+        "acceptedPositive": 180,
+        "acceptedNegative": 18
+      }
+    ],
+    "positiveCount": 180,
+    "negativeCount": 27,
+    "threshold": 0.73
+  },
+  "titleNonSongAchieved": false,
+  "title": [
+    {
+      "text": "秋日",
+      "box": [
+        44,
+        210,
+        142,
+        86
+      ],
+      "font": "SimSun",
+      "postScriptName": "SimSun",
+      "weight": 400,
+      "color": "#381603",
+      "size": 79,
+      "lineHeight": 94.8,
+      "baseline": 67.2,
+      "transform": [
+        1,
+        0,
+        0,
+        1,
+        41,
+        213.8
+      ],
+      "ink": [
+        44,
+        217,
+        141,
+        72
+      ],
+      "areaRatio": 0.831313462168359,
+      "notice": "未找到相近字体，兜底候选：宋体（可调整）",
+      "candidates": [
+        "ChillLongCangKaiShu_Bold",
+        "ChillLongCangKaiShu_Regular",
+        "ZCOOLKuaiLe",
+        "NotoSansCJK-Regular",
+        "SourceHanSansCN-Normal",
+        "SourceHanSansSC-Normal",
+        "NotoSansSChineseRegular",
+        "xiaowei",
+        "SourceHanSerifCN-Regular",
+        "Noto-Sans-SC",
+        "SourceHanSerifCN-Bold",
+        "Noto-Serif-SC",
+        "zcoolwenyiti",
+        "NotoSansCJK-Bold",
+        "SourceHanSansCN-Bold",
+        "SourceHanSansSC-Bold",
+        "Noto-Sans-SC-Bold",
+        "zcoolqingkehuangyouti-Regular",
+        "AlimamaDongFangDaKai-Regular",
+        "Noto-Serif-SC-Bold",
+        "ZCOOL_KuHei",
+        "SmileySans-Oblique",
+        "zcool-gdh",
+        "NotoSansHans-Black"
+      ]
+    },
+    {
+      "text": "限定美好",
+      "box": [
+        49,
+        291,
+        297,
+        96
+      ],
+      "font": "SimSun",
+      "postScriptName": "SimSun",
+      "weight": 400,
+      "color": "#391603",
+      "size": 76.6,
+      "lineHeight": 91.9,
+      "baseline": 65.1,
+      "transform": [
+        1,
+        0,
+        0,
+        1,
+        41.1,
+        301.4
+      ],
+      "ink": [
+        49,
+        304,
+        297,
+        71
+      ],
+      "areaRatio": 0.7395833333333334,
+      "notice": "未找到相近字体，兜底候选：宋体（可调整）",
+      "candidates": [
+        "ChillLongCangKaiShu_Bold",
+        "ChillLongCangKaiShu_Regular",
+        "SourceHanSerifCN-Bold",
+        "Noto-Serif-SC-Bold",
+        "xiaowei",
+        "Noto-Sans-SC",
+        "NotoSansSChineseRegular",
+        "Noto-Serif-SC",
+        "NotoSansCJK-Regular",
+        "SourceHanSansCN-Normal",
+        "SourceHanSansSC-Normal",
+        "SourceHanSerifCN-Regular",
+        "SmileySans-Oblique",
+        "NotoSansCJK-Bold",
+        "SourceHanSansCN-Bold",
+        "SourceHanSansSC-Bold",
+        "Noto-Sans-SC-Bold",
+        "ZCOOLKuaiLe",
+        "zcoolwenyiti",
+        "zcool-gdh",
+        "zcoolqingkehuangyouti-Regular",
+        "ZCOOL_KuHei",
+        "AlimamaDongFangDaKai-Regular",
+        "NotoSansHans-Black"
+      ]
+    }
+  ],
+  "titleCandidates": [
+    {
+      "text": "秋日",
+      "box": [
+        44,
+        210,
+        142,
+        86
+      ],
+      "top5": [
+        {
+          "family": "ChillLongCangKaiShu",
+          "postScriptName": "ChillLongCangKaiShu_Bold",
+          "weight": 700,
+          "distance": 0.8146749979366863
+        },
+        {
+          "family": "ChillLongCangKaiShu",
+          "postScriptName": "ChillLongCangKaiShu_Regular",
+          "weight": 400,
+          "distance": 0.8587992276941592
+        },
+        {
+          "family": "ZCOOL KuaiLe",
+          "postScriptName": "ZCOOLKuaiLe",
+          "weight": 400,
+          "distance": 0.9572953452348989
+        },
+        {
+          "family": "Noto Sans CJK",
+          "postScriptName": "NotoSansCJK-Regular",
+          "weight": 400,
+          "distance": 0.9589083877885248
+        },
+        {
+          "family": "Source Han Sans CN",
+          "postScriptName": "SourceHanSansCN-Normal",
+          "weight": 400,
+          "distance": 0.9589083877885248
+        }
+      ]
+    },
+    {
+      "text": "限定美好",
+      "box": [
+        49,
+        291,
+        297,
+        96
+      ],
+      "top5": [
+        {
+          "family": "ChillLongCangKaiShu",
+          "postScriptName": "ChillLongCangKaiShu_Bold",
+          "weight": 700,
+          "distance": 0.7838761201362171
+        },
+        {
+          "family": "ChillLongCangKaiShu",
+          "postScriptName": "ChillLongCangKaiShu_Regular",
+          "weight": 400,
+          "distance": 0.7932407883961793
+        },
+        {
+          "family": "Source Han Serif CN",
+          "postScriptName": "SourceHanSerifCN-Bold",
+          "weight": 700,
+          "distance": 0.8144377183377488
+        },
+        {
+          "family": "Noto Serif SC",
+          "postScriptName": "Noto-Serif-SC-Bold",
+          "weight": 700,
+          "distance": 0.8153729038635985
+        },
+        {
+          "family": "xiaowei",
+          "postScriptName": "xiaowei",
+          "weight": 400,
+          "distance": 0.8201825489625572
+        }
+      ]
+    }
+  ],
+  "legacyUnchanged": true,
+  "nativeText": "限定美好\r\n\r\n\f"
+}

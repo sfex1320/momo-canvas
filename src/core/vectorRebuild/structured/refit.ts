@@ -22,7 +22,7 @@ const digest=async(value:string)=>Array.from(new Uint8Array(await crypto.subtle.
 // 原始的路径/绘制字节及原选项参与核验；人工名称、层序、位移和非确定性耗时不参与。
 export async function originalFingerprint(result:StructuredRedrawResult) {
   const s=compactStructuredResult(result,result.plan.options.tolerance);
-  return digest(JSON.stringify({source:result.plan.sourceSha256,options:{tolerance:s.options.tolerance},corrections:s.corrections,parts:s.parts.map(p=>({id:p.id,paths:p.paths,paints:p.paints}))}));
+  return digest(JSON.stringify({source:result.plan.sourceSha256,options:{tolerance:s.options.tolerance,...Object.fromEntries(['colorCount','gradient','layering'].filter(k=>s.options[k as keyof typeof s.options]!==undefined).map(k=>[k,s.options[k as keyof typeof s.options]]))},corrections:s.corrections,parts:s.parts.map(p=>({id:p.id,paths:p.paths,paints:p.paints}))}));
 }
 export async function createReplay(result:StructuredRedrawResult,masks:StructuredRedrawInput['masks']=[]):Promise<NonNullable<StructuredCandidate['replay']>> {
   return {fingerprint:await originalFingerprint(result),masks:masks.map(({mask,...m})=>{

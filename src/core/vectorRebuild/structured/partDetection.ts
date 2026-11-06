@@ -5,7 +5,7 @@ import { isTauri, uid } from '../../utils';
 import type { PartMask, RasterPixels } from './types';
 
 export type VectorPartsState = 'checking' | 'notInstalled' | 'installing' | 'installed' | 'damaged' | 'needsUpdate';
-export type VectorPartsStatus = { state: VectorPartsState; modelVersion?: string; message?: string; jobMemoryLimit?: number };
+export type VectorPartsStatus = { state: VectorPartsState; modelVersion?: string; message?: string; jobMemoryLimit?: number; partialBytes?: number };
 export type VectorPartsProgress = { taskId: string; step: number; stage: string; received: number; total: number; completed: number; steps: number };
 export type PartsHost = {
   desktop: boolean;

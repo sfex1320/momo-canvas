@@ -79,9 +79,10 @@ ok('P2/P4真实组装：底色、多个透明件、隐藏参考和中文原生�
 const psdBytes=await l.layeredPsdBytes(data,300),layr=extractPsdLayerInfo(psdBytes).layerInfo,psd=readPsd(psdBytes);
 await writeFile(join(sample,'sample-reference.psd'),psdBytes);await writeFile(join(sample,'sample-composite.png'),Buffer.from(data.composite.split(',')[1],'base64'));await writeFile(join(sample,'sample-layer-info.bin'),layr);
 ok('PSD层序/隐藏/中文文字/位置与透明Alpha回读',()=>{
- assert.equal(psd.children.length,5);assert.equal(psd.children[0].hidden,true);assert.equal(psd.children[3].text.text,'奔跑');
- for(const [i,layer]of data.layers.entries()){const child=psd.children[i];assert.equal(child.name,layer.name);assert.ok(Math.abs(child.left-Math.round(layer.box[0]*data.width))<=1);assert.ok(Math.abs(child.top-Math.round(layer.box[1]*data.height))<=1);}
- assert.equal(psd.children[4].canvas.getContext('2d').getImageData(100,100,1,1).data[3],127);
+ assert.equal(psd.children.length,4);assert.equal(psd.children[0].hidden,true);assert.equal(psd.children[2].name,'绿件');assert.equal(psd.children[2].opened,true);
+ const flat=psd.children.flatMap(l=>l.children??[l]);assert.equal(flat.length,5);assert.equal(flat[3].text.text,'奔跑');
+ for(const [i,layer]of data.layers.entries()){const child=flat[i];assert.equal(child.name,layer.name);assert.ok(Math.abs(child.left-Math.round(layer.box[0]*data.width))<=1);assert.ok(Math.abs(child.top-Math.round(layer.box[1]*data.height))<=1);}
+ assert.equal(flat[4].canvas.getContext('2d').getImageData(100,100,1,1).data[3],127);
 });
 await a.exportParts(job,'tiff',300);
 const bytesAt=path=>{assert.equal(typeof path,'string');assert.match(path,/^G:\/fixture\/\.momo_export_\w+_(png|layr)\.bin$/);return writes.find(w=>w.path===path)?.bytes;};

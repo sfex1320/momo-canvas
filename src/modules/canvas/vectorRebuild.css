@@ -313,6 +313,9 @@
 .vr-key-settings .vr-param-row > label:has(input[type="checkbox"]) { flex-direction: row-reverse; }
 .vr-key-settings .vr-tool-row { display: grid; gap: 12px; }
 .vr-key-settings label, .vr-setting-row { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; min-height: 30px; font-size: 12px; }
+.vr-key-settings [data-vr-structured-colors] { display: grid; gap: 8px; min-width: 0; }
+.vr-key-settings [data-vr-structured-colors] > label { display: grid; grid-template-columns: auto auto minmax(0, 1fr); justify-content: start; white-space: nowrap; }
+.vr-key-settings [data-vr-structured-colors] .pop-wrap { justify-self: end; min-width: 96px; max-width: 100%; }
 .vr-key-settings label:has(input[type="checkbox"]) { flex-direction: row-reverse; justify-content: space-between; align-items: center; }
 .vr-key-settings label > .input { width: 72px; text-align: center; }
 .vr-key-settings input[type="checkbox"] { appearance: none; border: 1px solid var(--border); background: var(--active); width: 30px; height: 18px; border-radius: 20px; margin: 0; position: relative; cursor: pointer; }
@@ -437,3 +440,17 @@
 .vr-compute-device { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: var(--sp-2); margin-block: var(--sp-2); font-size: var(--fs-xs); }
 .vr-compute-device > label, .vr-compute-report { display: flex; align-items: center; gap: var(--sp-1); flex-wrap: wrap; }
 .vr-compute-device .pop-wrap { min-width: 0; }
+.vr-colors { margin: 12px 0; }
+.vr-colors fieldset { border: 0; padding: 0; min-width: 0; display: grid; gap: 8px; }
+.vr-palette { display: grid; grid-template-columns: repeat(auto-fit,minmax(120px,1fr)); gap: 4px; max-height: 196px; overflow: auto; }
+.vr-color-row { display: flex; align-items: center; gap: 6px; border: 1px solid var(--border); border-radius: 6px; padding: 5px; color: var(--text-1); background: var(--panel-solid); font-size: 11px; cursor: pointer; }
+.vr-color-row small { margin-left: auto; color: var(--text-3); }
+.vr-color-row.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px color-mix(in srgb,var(--accent) 35%,transparent); }
+.vr-color-chip { display: inline-block; width: 16px; height: 16px; flex: 0 0 16px; border: 1px solid var(--border); border-radius: 4px; }
+.vr-controls .vr-color-threshold { display: flex; flex-direction: row; white-space: nowrap; align-items: center; gap: 6px; font-size: 12px; }
+.vr-color-threshold input { min-width: 40px; flex: 1; accent-color: var(--accent); }
+
+.vr-part-engine { min-width: 0; }
+.vr-part-engine-options { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; min-width: 0; }
+.vr-part-engine .vr-setting-row { flex-wrap: wrap; }
+.vr-part-engine .pop-trigger { min-width: 0; max-width: 100%; }

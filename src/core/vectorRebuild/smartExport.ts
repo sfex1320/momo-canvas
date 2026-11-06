@@ -6,6 +6,8 @@ export type SmartVectorExportFormat = "svg" | "pdf" | "ai" | "cdr" | "eps" | "pn
 /** 旧节点/新候选共用导出尺寸与转换协议；调用方提供所属草稿的守卫。 */
 export async function exportSmartVector(svg: string, width: number, height: number, config: SmartVectorConfig, format: SmartVectorExportFormat, guard: (path?: string) => void | Promise<void> = () => {}): Promise<string | undefined> {
   await guard();
+  // 当前 EPS 宿主只取渐变首色；提前拒绝，避免可编辑渐变被静默压成纯色。
+  if (format === "eps" && /<(?:linearGradient|radialGradient)\b/.test(svg)) throw Error("EPS 暂不支持渐变，请导出 SVG 或 PDF 保留渐变");
   const name = `智能矢量_${Date.now()}.${format}`;
   if (!isTauri) {
     if (format !== "svg") throw Error("此格式转换仅桌面版支持");

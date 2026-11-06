@@ -14,3 +14,6 @@ export * from './render';
 export * from './core';
 export * from './metrics';
 export * from './corrections';
+
+export * from './gradientRegions';
+export * from './gradientPaint';

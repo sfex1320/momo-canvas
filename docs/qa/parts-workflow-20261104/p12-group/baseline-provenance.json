@@ -1,0 +1,60 @@
+{
+  "commit": "0e45d1dd148cd229e46f64b85ac98194358b9bdd",
+  "normalization": "仅 CRLF/LF 归一后核对，快照源码来自基线提交",
+  "files": [
+    {
+      "file": "src/core/layering.ts",
+      "expected": "a4b79cfdb7b196d3a21c0aaa0c14e061bfeac9941320ad9f7d5e44d3dcd2d7a9",
+      "actual": "a4b79cfdb7b196d3a21c0aaa0c14e061bfeac9941320ad9f7d5e44d3dcd2d7a9",
+      "match": true
+    },
+    {
+      "file": "src/core/partsAssembly.ts",
+      "expected": "160f37c908e437a1563694f625240f908d89a83d0035f26c292b2ec293fc6c61",
+      "actual": "160f37c908e437a1563694f625240f908d89a83d0035f26c292b2ec293fc6c61",
+      "match": true
+    },
+    {
+      "file": "src/core/partsVector.ts",
+      "expected": "b22231a399ef8d1165f5f0bf5a95a1d01c0551a2303a8b8ce8c2d21a07bedacc",
+      "actual": "b22231a399ef8d1165f5f0bf5a95a1d01c0551a2303a8b8ce8c2d21a07bedacc",
+      "match": true
+    },
+    {
+      "file": "src/core/partsText.ts",
+      "expected": "2c9703be26c36f27dc52b5301471d5b5b6f4796686e2a93eb3a13a9a22f99f86",
+      "actual": "2c9703be26c36f27dc52b5301471d5b5b6f4796686e2a93eb3a13a9a22f99f86",
+      "match": true
+    },
+    {
+      "file": "src/modules/canvas/parts/AssembleStep.tsx",
+      "expected": "ef11dbafa4deeb0640fed146164068f45705faa25e1eb1f5d3f6b56fe3a40e0e",
+      "actual": "ef11dbafa4deeb0640fed146164068f45705faa25e1eb1f5d3f6b56fe3a40e0e",
+      "match": true
+    },
+    {
+      "file": "src/modules/canvas/parts/AssemblyLayers.tsx",
+      "expected": "4021fab5d4ea12a94a6e15be784b10463bfaf3e4f5b713ad1ee222f9319303cb",
+      "actual": "4021fab5d4ea12a94a6e15be784b10463bfaf3e4f5b713ad1ee222f9319303cb",
+      "match": true
+    },
+    {
+      "file": "src/modules/canvas/quickElements.css",
+      "expected": "7e94f4ad6919e90ad1c84788d9072d3a93cbde28ed9c441272d7bc3011f47185",
+      "actual": "7e94f4ad6919e90ad1c84788d9072d3a93cbde28ed9c441272d7bc3011f47185",
+      "match": true
+    },
+    {
+      "file": "scripts/p11-runtime-harness.mjs",
+      "expected": "0a95e6fc193dc704bdf5cdc7e0306a64a2751bef9ef8bde6852e67a55070af3c",
+      "actual": "0a95e6fc193dc704bdf5cdc7e0306a64a2751bef9ef8bde6852e67a55070af3c",
+      "match": true
+    },
+    {
+      "file": "scripts/test-parts-assembly-cache-runtime.mjs",
+      "expected": "4e980f66d394a307ec8487dd872d708b7a850f8f626d511e1a2aa2a2d40efbe6",
+      "actual": "4e980f66d394a307ec8487dd872d708b7a850f8f626d511e1a2aa2a2d40efbe6",
+      "match": true
+    }
+  ]
+}

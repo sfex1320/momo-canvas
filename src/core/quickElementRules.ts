@@ -2,8 +2,9 @@ import type {ModelCard, QuickElementConfig, QuickElementItem, QuickElementJob} f
 import type {ImageGenReq} from './services/imageGen';
 import {resolveImageSize} from './imageAutoSize';
 import {imageFamily,transparentBackgroundSupport} from './modelMeta';
-import {composeItemPrompt,partPromptWithoutCopy} from './partsPrompt';
+import {composeItemPrompt,partPromptWithoutCopy,partRemoveCopyPrompt} from './partsPrompt';
 import {imageFingerprint,keyedForFingerprint} from './imageKey';
+import {mergePartTextState} from './partsTextSheet';
 export {composeItemPrompt} from './partsPrompt';
 
 // 扫描与蒙版共用无 store 依赖入口，保留既有规则模块 API。
@@ -34,7 +35,7 @@ export function partRedrawBackground(card: Pick<ModelCard,'protocol'|'model'>, m
     prompt:`背景使用均匀纯键色 ${hex}（RGB ${keyColor.join(', ')}），本件之外全部铺此单一颜色。禁止阴影、光晕、描边、渐变、棋盘格和网格，不增加任何其他物件。输出完全不透明图片，便于本地应用蒙版。`};
 }
 export function quickElementRequest(card: ModelCard, config: QuickElementConfig, item: QuickElementItem,
-  source: {width: number; height: number}, opts?: {withOrigin?: boolean; referenceBounds?: {w: number; h: number};background?:PartRedrawBackground}): ImageGenReq {
+  source: {width: number; height: number}, opts?: {withOrigin?: boolean; referenceBounds?: {w: number; h: number};background?:PartRedrawBackground;textPreprocessed?:boolean}): ImageGenReq {
   const crop = opts?.referenceBounds ?? quickElementPixelBox(item.fgBox ?? item.box, source);
   const resolution = config.resolution === 'original' ? undefined : config.resolution;
   // Comfy 卡片的 model 是模板显示名，不能用其中的模型关键词推断通道能力。
@@ -64,6 +65,7 @@ export function quickElementRequest(card: ModelCard, config: QuickElementConfig,
     `本件外轮廓须铺满画布：最左、最右、最上、最下各贴近画布边缘${transparent?'（约留 1% 透明边）':''}，严格保持图2中本件的外轮廓宽高比例，不缩小、不加额外边距。`,
     ...(wide || tall ? [`本件为${wide ? '扁长' : '细长'}素材，主体完整居中，多余区域${transparent?'保持透明':'使用上述指定的不透明背景'}；仅沿长轴贴近边缘，不拉伸主体填满补出的区域。`] : []),
     background.prompt,
+    ...(item.textMode==='editable'?[partRemoveCopyPrompt(item,opts?.textPreprocessed)]:[]),
   ].join('\n');
   return {operation: 'edit', prompt, ...size, resolution, quality: config.quality, ...(transparent?{background:'transparent' as const}:{}), n: 1, newConversation: true};
 }
@@ -166,6 +168,7 @@ export function mergeQuickItems(items: QuickElementItem[], ids: string[], job?:Q
       extra: sum('extra'), source: selected.some(i => i.spec?.source === 'user') ? 'user' as const : 'ai' as const}} : {}),
     box: [left, top, right - left, bottom - top], ...(selected.some(i => i.fgBox) ? {fgBox} : {}), role: 'decoration', text: selected.map(i => i.text).filter(Boolean).join(' / ') || undefined,
     result: undefined, previousResults: undefined, status: 'idle', error: undefined, selected: true};
+  if(selected.some(i=>i.textMode==='editable'||i.textMode===undefined&&i.textConversion?.mode==='editable')){merged.textMode='editable';merged.textConversion=mergePartTextState(selected,merged.box,job);}
   return items.flatMap(item => item.id === merged.id ? [merged] : ids.includes(item.id) ? [] : [item]);
 }
 

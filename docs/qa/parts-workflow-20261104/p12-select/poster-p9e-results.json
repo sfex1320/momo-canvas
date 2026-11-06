@@ -1,0 +1,124 @@
+{
+  "passed": 24,
+  "failed": 0,
+  "checks": [
+    {
+      "name": "3840×2160 大 data URL 在第①②步、对照和人工修补层均保留原像素与比例",
+      "passed": true
+    },
+    {
+      "name": "按钮和 Ctrl+滚轮仍可缩放且保持比例",
+      "passed": true
+    },
+    {
+      "name": "OCR/LaMa/字体分别就绪，ComfyUI 在线，SAM 如实标记拆分时检查",
+      "passed": true
+    },
+    {
+      "name": "OCR 缺失禁用识字，其他检查独立并给出安装命令",
+      "passed": true
+    },
+    {
+      "name": "LaMa 缺失仅阻断 LaMa 修补，手绘和简单修补保留",
+      "passed": true
+    },
+    {
+      "name": "字体空列表阻断可编辑文字导出，位图海报不受影响",
+      "passed": true
+    },
+    {
+      "name": "字体枚举或文件检查失败显示未检测，已知就绪项仍独立",
+      "passed": true
+    },
+    {
+      "name": "ComfyUI 离线纯色底仍可拆；非纯色底禁用并指引启动；在线后恢复",
+      "passed": true
+    },
+    {
+      "name": "新草稿 SAM 标签与执行一致；旧 ming 和缺省旧草稿保留原值",
+      "passed": true
+    },
+    {
+      "name": "拆件框导入保留名称、描述、归一化框与四种角色，末尾补背景且不改拆件稿",
+      "passed": true
+    },
+    {
+      "name": "超出16层按面积降序取15件并明确提示，覆盖先确认且确认失效",
+      "passed": true
+    },
+    {
+      "name": "无拆件或空拆件时导入置灰",
+      "passed": true
+    },
+    {
+      "name": "导入文字需 OCR 校对，已有校对文字优先且修改同步到计划",
+      "passed": true
+    },
+    {
+      "name": "导入后执行 OCR 同步实际识字结果，覆盖前后保留旧像素并清逐层审阅",
+      "passed": true
+    },
+    {
+      "name": "纯色背景使用同尺寸采样 PNG，Qwen 调用为0；非纯色仍调用1次",
+      "passed": true
+    },
+    {
+      "name": "海报提示浮层出现/消失不移动预览与控件，运行错误进入中心",
+      "passed": true
+    },
+    {
+      "name": "拆件与①平面总稿提示出现/消失不移动预览与控件，且不遮挡步骤条",
+      "passed": true
+    },
+    {
+      "name": "关键截图 light 1280",
+      "passed": true
+    },
+    {
+      "name": "关键截图 light 1440",
+      "passed": true
+    },
+    {
+      "name": "关键截图 dark 1280",
+      "passed": true
+    },
+    {
+      "name": "关键截图 dark 1440",
+      "passed": true
+    },
+    {
+      "name": "关键截图 black 1280",
+      "passed": true
+    },
+    {
+      "name": "关键截图 black 1440",
+      "passed": true
+    },
+    {
+      "name": "无未处理异常、无外部模型请求",
+      "passed": true
+    }
+  ],
+  "errors": [],
+  "requests": [],
+  "shots": [
+    "preview-preflight-light-1280.png",
+    "imported-plan-light-1280.png",
+    "preflight-missing-light-1280.png",
+    "preview-preflight-light-1440.png",
+    "imported-plan-light-1440.png",
+    "preflight-missing-light-1440.png",
+    "preview-preflight-dark-1280.png",
+    "imported-plan-dark-1280.png",
+    "preflight-missing-dark-1280.png",
+    "preview-preflight-dark-1440.png",
+    "imported-plan-dark-1440.png",
+    "preflight-missing-dark-1440.png",
+    "preview-preflight-black-1280.png",
+    "imported-plan-black-1280.png",
+    "preflight-missing-black-1280.png",
+    "preview-preflight-black-1440.png",
+    "imported-plan-black-1440.png",
+    "preflight-missing-black-1440.png"
+  ]
+}

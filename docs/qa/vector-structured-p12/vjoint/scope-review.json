@@ -1,0 +1,12 @@
+{
+  "checked": 1736,
+  "eolNormalized": true,
+  "changed": [
+    "scripts/test-vector-structured-gradient-real.mjs",
+    "scripts/test-vector-structured-gradient-runtime.mjs",
+    "scripts/test-vector-structured-gradient.mjs",
+    "src/core/vectorRebuild/structured/gradientRegions.ts"
+  ],
+  "missing": [],
+  "onlyExpectedChanges": true
+}

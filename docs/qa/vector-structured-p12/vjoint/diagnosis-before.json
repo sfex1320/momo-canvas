@@ -1,0 +1,419 @@
+{
+  "rows": [
+    {
+      "size": 24,
+      "mae": 0.806640625,
+      "objects": 4,
+      "sources": [
+        {
+          "part": "背景",
+          "id": "part-geometry-1",
+          "geometries": [
+            {
+              "role": "face",
+              "color": "#d09a6c",
+              "gradient": {
+                "type": "linear",
+                "x1": 95.49946007704371,
+                "y1": -0.020457536010860252,
+                "x2": 0.47954232632334337,
+                "y2": -0.00010272575783755346,
+                "stops": [
+                  {
+                    "offset": 0,
+                    "color": "#a8644f"
+                  },
+                  {
+                    "offset": 0.125,
+                    "color": "#b27156"
+                  },
+                  {
+                    "offset": 0.25,
+                    "color": "#bc7f5d"
+                  },
+                  {
+                    "offset": 0.375,
+                    "color": "#c68c64"
+                  },
+                  {
+                    "offset": 0.5,
+                    "color": "#d09a6c"
+                  },
+                  {
+                    "offset": 0.625,
+                    "color": "#daa773"
+                  },
+                  {
+                    "offset": 0.75,
+                    "color": "#e4b57b"
+                  },
+                  {
+                    "offset": 0.875,
+                    "color": "#eec382"
+                  },
+                  {
+                    "offset": 1,
+                    "color": "#f8d18a"
+                  }
+                ],
+                "opaqueSource": true
+              },
+              "area": -9215.5,
+              "box": [
+                0,
+                0,
+                96,
+                96
+              ]
+            }
+          ]
+        },
+        {
+          "part": "部件 2",
+          "id": "part-geometry-2",
+          "geometries": [
+            {
+              "role": "silhouette",
+              "color": "#231a19",
+              "area": -575.5,
+              "box": [
+                32,
+                28,
+                56,
+                52
+              ]
+            },
+            {
+              "role": "silhouette",
+              "color": "#231a19",
+              "area": -399.5,
+              "box": [
+                34,
+                30,
+                54,
+                50
+              ]
+            }
+          ]
+        },
+        {
+          "part": "部件 3",
+          "id": "part-geometry-3",
+          "geometries": [
+            {
+              "role": "silhouette",
+              "color": "#231a19",
+              "area": -80.5,
+              "box": [
+                40,
+                36,
+                49,
+                45
+              ]
+            },
+            {
+              "role": "face",
+              "color": "#d39e6e",
+              "area": -24.5,
+              "box": [
+                42,
+                38,
+                47,
+                43
+              ]
+            }
+          ]
+        }
+      ],
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"96\" height=\"96\" viewBox=\"0 0 96 96\"><title>结构化重绘 结构化重绘</title><desc>按部件、填色和线条分组；每个连通元素独立，复合路径仅保留自身孔洞。推断及失败见 plan.json。</desc><g id=\"对象_15_背景_part-geometry-1\" data-part-id=\"part-geometry-1\" data-part=\"背景\" data-z=\"1\"><g id=\"对象_part-geometry-1_填色_1\" data-layer=\"填色\"><defs><linearGradient id=\"vrg_3f688d81\" gradientUnits=\"userSpaceOnUse\" x1=\"95.49946007704371\" y1=\"-0.020457536010860252\" x2=\"0.47954232632334337\" y2=\"-0.00010272575783755346\"><stop offset=\"0\" stop-color=\"#a8644f\"/><stop offset=\"0.125\" stop-color=\"#b27156\"/><stop offset=\"0.25\" stop-color=\"#bc7f5d\"/><stop offset=\"0.375\" stop-color=\"#c68c64\"/><stop offset=\"0.5\" stop-color=\"#d09a6c\"/><stop offset=\"0.625\" stop-color=\"#daa773\"/><stop offset=\"0.75\" stop-color=\"#e4b57b\"/><stop offset=\"0.875\" stop-color=\"#eec382\"/><stop offset=\"1\" stop-color=\"#f8d18a\"/></linearGradient></defs><path id=\"对象_part-geometry-1_填色_黄色_连通元素_1\" data-element=\"填色_黄色_连通元素_1\" data-role=\"face\" d=\"M0.5481,0.0801L0.0885,0.6306C-0.2318,1.1965,0.08,16.9622,0.08,18.9929C0.08,27.5262,0.08,36.0596,0.08,44.5929C0.08,53.1262,0.08,61.6596,0.08,70.1929C0.08,78.4586,-0.4439,87.4995,0.2798,95.6399C7.1392,96.5108,15.4146,95.92,22.4858,95.92C31.0191,95.92,39.5525,95.92,48.0858,95.92C56.0858,95.92,64.0858,95.92,72.0858,95.92C79.2757,95.92,89.0945,96.7603,95.8344,95.5267C96.0989,88.404,95.92,81.1621,95.92,74.0213C95.92,65.488,95.92,56.9547,95.92,48.4213C95.92,39.888,95.92,31.3547,95.92,22.8213C95.92,15.3945,96.0455,7.9199,95.8629,0.5014C89.2879,-0.7965,79.2167,0.08,72.1284,0.08C64.6618,0.08,57.1951,0.08,49.7284,0.08C41.7284,0.08,33.7284,0.08,25.7284,0.08C17.335,0.08,8.9415,0.0797,0.5481,0.0801Z\" fill=\"url(#vrg_3f688d81)\" fill-rule=\"evenodd\" stroke=\"none\" stroke-width=\"0\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g></g>\n<g id=\"对象_15_部件_2_part-geometry-2\" data-part-id=\"part-geometry-2\" data-part=\"部件 2\" data-z=\"2\"><g id=\"对象_part-geometry-2_线条_1\" data-layer=\"线条\"><path id=\"对象_part-geometry-2_线条_黑色_连通元素_1\" data-element=\"线条_黑色_连通元素_1\" data-role=\"silhouette\" d=\"M32.4477,27.9555L31.9415,28.5676C31.5027,29.3133,31.9524,49.7072,32.1628,51.749C34.1044,52.0257,54.7682,52.4121,55.317,52.0588L55.9615,51.6239C56.3336,44.0822,56.267,35.9639,55.9922,28.4073L55.3608,27.9429C54.873,27.6179,34.5849,27.919,32.4477,27.9555ZM34.5481,30.0801L34.0885,30.6306C33.7309,31.2625,34.1181,47.8216,34.2798,49.6399C39.4263,50.2933,48.8555,50.438,53.8344,49.5267C54.0671,43.2603,54.0174,36.7764,53.8629,30.5014L53.285,30.0838C52.9538,29.8687,36.3944,30.08,34.5481,30.0801Z\" fill=\"#231a19\" fill-rule=\"evenodd\" stroke=\"none\" stroke-width=\"0\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g></g>\n<g id=\"对象_15_部件_3_part-geometry-3\" data-part-id=\"part-geometry-3\" data-part=\"部件 3\" data-z=\"3\"><g id=\"对象_part-geometry-3_线条_1\" data-layer=\"线条\"><path id=\"对象_part-geometry-3_线条_黑色_连通元素_1\" data-element=\"线条_黑色_连通元素_1\" data-role=\"silhouette\" d=\"M40.4477,35.9555L39.9415,36.5676C39.728,36.9304,39.9808,43.6882,40.018,44.6031L40.6538,45.0577C41.0132,45.2944,47.7929,44.9757,48.671,44.9149C49.2107,41.889,49.1548,39.3811,48.8476,36.2613C46.002,35.8425,43.3819,35.9054,40.4477,35.9555Z\" fill=\"#231a19\" fill-rule=\"evenodd\" stroke=\"none\" stroke-width=\"0\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g><g id=\"对象_part-geometry-3_填色_2\" data-layer=\"填色\"><path id=\"对象_part-geometry-3_填色_黄色_连通元素_2\" data-element=\"填色_黄色_连通元素_2\" data-role=\"face\" d=\"M42.3724,37.8621L41.8312,38.5203C41.6328,38.8496,41.8943,42.1186,41.9216,42.6745L42.5977,43.1638C42.9893,43.4254,46.1683,43.0527,46.7473,43.0074C47.1795,40.7299,47.1935,40.5611,46.936,38.1802C45.1266,37.8944,44.2838,37.8071,42.3724,37.8621Z\" fill=\"#d39e6e\" fill-rule=\"evenodd\" stroke=\"none\" stroke-width=\"0\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g></g></svg>"
+    },
+    {
+      "size": 32,
+      "mae": 0.8768807870370371,
+      "objects": 4,
+      "sources": [
+        {
+          "part": "背景",
+          "id": "part-geometry-1",
+          "geometries": [
+            {
+              "role": "face",
+              "color": "#d09a6c",
+              "gradient": {
+                "type": "linear",
+                "x1": 95.4936355442244,
+                "y1": -0.018689714303112625,
+                "x2": 0.48894197879675594,
+                "y2": -0.0000956941878108505,
+                "stops": [
+                  {
+                    "offset": 0,
+                    "color": "#a8644f"
+                  },
+                  {
+                    "offset": 0.125,
+                    "color": "#b27156"
+                  },
+                  {
+                    "offset": 0.25,
+                    "color": "#bc7f5d"
+                  },
+                  {
+                    "offset": 0.375,
+                    "color": "#c68c64"
+                  },
+                  {
+                    "offset": 0.5,
+                    "color": "#d09a6c"
+                  },
+                  {
+                    "offset": 0.625,
+                    "color": "#daa773"
+                  },
+                  {
+                    "offset": 0.75,
+                    "color": "#e4b57b"
+                  },
+                  {
+                    "offset": 0.875,
+                    "color": "#eec382"
+                  },
+                  {
+                    "offset": 1,
+                    "color": "#f8d18a"
+                  }
+                ],
+                "opaqueSource": true
+              },
+              "area": -9215.5,
+              "box": [
+                0,
+                0,
+                96,
+                96
+              ]
+            }
+          ]
+        },
+        {
+          "part": "部件 2",
+          "id": "part-geometry-2",
+          "geometries": [
+            {
+              "role": "silhouette",
+              "color": "#231a19",
+              "area": -1023.5,
+              "box": [
+                32,
+                28,
+                64,
+                60
+              ]
+            },
+            {
+              "role": "silhouette",
+              "color": "#231a19",
+              "area": -675.5,
+              "box": [
+                35,
+                31,
+                61,
+                57
+              ]
+            }
+          ]
+        },
+        {
+          "part": "部件 3",
+          "id": "part-geometry-3",
+          "geometries": [
+            {
+              "role": "silhouette",
+              "color": "#231a19",
+              "area": -168.5,
+              "box": [
+                42,
+                38,
+                55,
+                51
+              ]
+            },
+            {
+              "role": "face",
+              "color": "#d39e6e",
+              "area": -48.31607703854752,
+              "box": [
+                45,
+                41,
+                51.97694317768657,
+                48
+              ]
+            }
+          ]
+        }
+      ],
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"96\" height=\"96\" viewBox=\"0 0 96 96\"><title>结构化重绘 结构化重绘</title><desc>按部件、填色和线条分组；每个连通元素独立，复合路径仅保留自身孔洞。推断及失败见 plan.json。</desc><g id=\"对象_15_背景_part-geometry-1\" data-part-id=\"part-geometry-1\" data-part=\"背景\" data-z=\"1\"><g id=\"对象_part-geometry-1_填色_1\" data-layer=\"填色\"><defs><linearGradient id=\"vrg_3f688d81\" gradientUnits=\"userSpaceOnUse\" x1=\"95.4936355442244\" y1=\"-0.018689714303112625\" x2=\"0.48894197879675594\" y2=\"-0.0000956941878108505\"><stop offset=\"0\" stop-color=\"#a8644f\"/><stop offset=\"0.125\" stop-color=\"#b27156\"/><stop offset=\"0.25\" stop-color=\"#bc7f5d\"/><stop offset=\"0.375\" stop-color=\"#c68c64\"/><stop offset=\"0.5\" stop-color=\"#d09a6c\"/><stop offset=\"0.625\" stop-color=\"#daa773\"/><stop offset=\"0.75\" stop-color=\"#e4b57b\"/><stop offset=\"0.875\" stop-color=\"#eec382\"/><stop offset=\"1\" stop-color=\"#f8d18a\"/></linearGradient></defs><path id=\"对象_part-geometry-1_填色_黄色_连通元素_1\" data-element=\"填色_黄色_连通元素_1\" data-role=\"face\" d=\"M0.5481,0.0801L0.0885,0.6306C-0.2318,1.1965,0.08,16.9622,0.08,18.9929C0.08,27.5262,0.08,36.0596,0.08,44.5929C0.08,53.1262,0.08,61.6596,0.08,70.1929C0.08,78.4586,-0.4439,87.4995,0.2798,95.6399C7.1392,96.5108,15.4146,95.92,22.4858,95.92C31.0191,95.92,39.5525,95.92,48.0858,95.92C56.0858,95.92,64.0858,95.92,72.0858,95.92C79.2757,95.92,89.0945,96.7603,95.8344,95.5267C96.0989,88.404,95.92,81.1621,95.92,74.0213C95.92,65.488,95.92,56.9547,95.92,48.4213C95.92,39.888,95.92,31.3547,95.92,22.8213C95.92,15.3945,96.0455,7.9199,95.8629,0.5014C89.2879,-0.7965,79.2167,0.08,72.1284,0.08C64.6618,0.08,57.1951,0.08,49.7284,0.08C41.7284,0.08,33.7284,0.08,25.7284,0.08C17.335,0.08,8.9415,0.0797,0.5481,0.0801Z\" fill=\"url(#vrg_3f688d81)\" fill-rule=\"evenodd\" stroke=\"none\" stroke-width=\"0\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g></g>\n<g id=\"对象_15_部件_2_part-geometry-2\" data-part-id=\"part-geometry-2\" data-part=\"部件 2\" data-z=\"2\"><g id=\"对象_part-geometry-2_线条_1\" data-layer=\"线条\"><path id=\"对象_part-geometry-2_线条_黑色_连通元素_1\" data-element=\"线条_黑色_连通元素_1\" data-role=\"silhouette\" d=\"M32.4477,27.9555L31.9415,28.5676C31.7814,28.8397,31.92,36.4191,31.92,37.3929C31.92,44.6323,31.4307,52.6441,32.1628,59.749C39.1914,60.7505,47.9962,60.08,55.2858,60.08C58.379,60.08,61.0347,60.2106,63.9615,59.6239C64.459,49.5388,64.3597,38.514,63.9922,28.4073L63.3608,27.9429C63.2367,27.8602,58.306,27.92,57.7284,27.92C49.3103,27.92,40.8606,27.812,32.4477,27.9555ZM35.5481,31.0801L35.0885,31.6306C34.9956,31.7948,34.9806,55.28,35.0789,55.5797C35.2249,56.0248,35.4434,56.4484,35.5439,56.906C43.1085,56.9512,53.7513,57.8231,60.8344,56.5267C61.1151,48.9655,61.6699,38.4981,60.5973,31.2369C52.4515,30.6735,43.7689,31.0798,35.5481,31.0801Z\" fill=\"#231a19\" fill-rule=\"evenodd\" stroke=\"none\" stroke-width=\"0\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g></g>\n<g id=\"对象_15_部件_3_part-geometry-3\" data-part-id=\"part-geometry-3\" data-part=\"部件 3\" data-z=\"3\"><g id=\"对象_part-geometry-3_线条_1\" data-layer=\"线条\"><path id=\"对象_part-geometry-3_线条_黑色_连通元素_1\" data-element=\"线条_黑色_连通元素_1\" data-role=\"silhouette\" d=\"M42.4477,37.9555L41.9415,38.5676C41.6871,39,41.9655,49.3118,42.018,50.6031L42.6538,51.0577C43.0329,51.3074,53.469,50.9981,54.671,50.9149C55.3598,47.0527,55.2406,42.2518,54.8476,38.2613C50.8929,37.6792,46.5295,37.8859,42.4477,37.9555Z\" fill=\"#231a19\" fill-rule=\"evenodd\" stroke=\"none\" stroke-width=\"0\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g><g id=\"对象_part-geometry-3_填色_2\" data-layer=\"填色\"><path id=\"对象_part-geometry-3_填色_黄色_连通元素_2\" data-element=\"填色_黄色_连通元素_2\" data-role=\"face\" d=\"M45.3675,40.8644L44.8293,41.5249C44.784,41.6026,44.7878,47.2046,44.8283,47.271L45.2305,47.9856C47.6437,48.1964,49.3332,48.1959,51.7489,47.9827L52.1486,47.2676C52.2124,47.1629,52.1745,41.5503,52.133,41.4929L51.5647,40.8715C49.4716,40.8117,47.4589,40.8001,45.3675,40.8644Z\" fill=\"#d39e6e\" fill-rule=\"evenodd\" stroke=\"none\" stroke-width=\"0\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g></g></svg>"
+    },
+    {
+      "size": 40,
+      "mae": 1.016673900462963,
+      "objects": 4,
+      "sources": [
+        {
+          "part": "背景",
+          "id": "part-geometry-1",
+          "geometries": [
+            {
+              "role": "face",
+              "color": "#d19b6d",
+              "gradient": {
+                "type": "linear",
+                "x1": 95.4997679737128,
+                "y1": -0.008832179677162136,
+                "x2": 0.494774662111792,
+                "y2": -0.000045758631755853046,
+                "stops": [
+                  {
+                    "offset": 0,
+                    "color": "#a8644f"
+                  },
+                  {
+                    "offset": 0.125,
+                    "color": "#b27156"
+                  },
+                  {
+                    "offset": 0.25,
+                    "color": "#bc7f5d"
+                  },
+                  {
+                    "offset": 0.375,
+                    "color": "#c68c64"
+                  },
+                  {
+                    "offset": 0.5,
+                    "color": "#d09a6c"
+                  },
+                  {
+                    "offset": 0.625,
+                    "color": "#daa773"
+                  },
+                  {
+                    "offset": 0.75,
+                    "color": "#e4b57b"
+                  },
+                  {
+                    "offset": 0.875,
+                    "color": "#eec382"
+                  },
+                  {
+                    "offset": 1,
+                    "color": "#f8d18a"
+                  }
+                ],
+                "opaqueSource": true
+              },
+              "area": -9215.5,
+              "box": [
+                0,
+                0,
+                96,
+                96
+              ]
+            }
+          ]
+        },
+        {
+          "part": "部件 2",
+          "id": "part-geometry-2",
+          "geometries": [
+            {
+              "role": "silhouette",
+              "color": "#231a19",
+              "area": -1599.5,
+              "box": [
+                32,
+                28,
+                72,
+                68
+              ]
+            },
+            {
+              "role": "silhouette",
+              "color": "#231a19",
+              "area": -1023.5,
+              "box": [
+                36,
+                32,
+                68,
+                64
+              ]
+            }
+          ]
+        },
+        {
+          "part": "部件 3",
+          "id": "part-geometry-3",
+          "geometries": [
+            {
+              "role": "silhouette",
+              "color": "#231a19",
+              "area": -255.5,
+              "box": [
+                44,
+                40,
+                60,
+                56
+              ]
+            },
+            {
+              "role": "face",
+              "color": "#d39e6e",
+              "area": -62.93799353032,
+              "box": [
+                48,
+                44,
+                55.96235260472821,
+                52
+              ]
+            }
+          ]
+        }
+      ],
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"96\" height=\"96\" viewBox=\"0 0 96 96\"><title>结构化重绘 结构化重绘</title><desc>按部件、填色和线条分组；每个连通元素独立，复合路径仅保留自身孔洞。推断及失败见 plan.json。</desc><g id=\"对象_15_背景_part-geometry-1\" data-part-id=\"part-geometry-1\" data-part=\"背景\" data-z=\"1\"><g id=\"对象_part-geometry-1_填色_1\" data-layer=\"填色\"><defs><linearGradient id=\"vrg_3f688d81\" gradientUnits=\"userSpaceOnUse\" x1=\"95.4997679737128\" y1=\"-0.008832179677162136\" x2=\"0.494774662111792\" y2=\"-0.000045758631755853046\"><stop offset=\"0\" stop-color=\"#a8644f\"/><stop offset=\"0.125\" stop-color=\"#b27156\"/><stop offset=\"0.25\" stop-color=\"#bc7f5d\"/><stop offset=\"0.375\" stop-color=\"#c68c64\"/><stop offset=\"0.5\" stop-color=\"#d09a6c\"/><stop offset=\"0.625\" stop-color=\"#daa773\"/><stop offset=\"0.75\" stop-color=\"#e4b57b\"/><stop offset=\"0.875\" stop-color=\"#eec382\"/><stop offset=\"1\" stop-color=\"#f8d18a\"/></linearGradient></defs><path id=\"对象_part-geometry-1_填色_黄色_连通元素_1\" data-element=\"填色_黄色_连通元素_1\" data-role=\"face\" d=\"M0.5481,0.0801L0.0885,0.6306C-0.2318,1.1965,0.08,16.9622,0.08,18.9929C0.08,27.5262,0.08,36.0596,0.08,44.5929C0.08,53.1262,0.08,61.6596,0.08,70.1929C0.08,78.4586,-0.4439,87.4995,0.2798,95.6399C7.1392,96.5108,15.4146,95.92,22.4858,95.92C31.0191,95.92,39.5525,95.92,48.0858,95.92C56.0858,95.92,64.0858,95.92,72.0858,95.92C79.2757,95.92,89.0945,96.7603,95.8344,95.5267C96.0989,88.404,95.92,81.1621,95.92,74.0213C95.92,65.488,95.92,56.9547,95.92,48.4213C95.92,39.888,95.92,31.3547,95.92,22.8213C95.92,15.3945,96.0455,7.9199,95.8629,0.5014C89.2879,-0.7965,79.2167,0.08,72.1284,0.08C64.6618,0.08,57.1951,0.08,49.7284,0.08C41.7284,0.08,33.7284,0.08,25.7284,0.08C17.335,0.08,8.9415,0.0797,0.5481,0.0801Z\" fill=\"url(#vrg_3f688d81)\" fill-rule=\"evenodd\" stroke=\"none\" stroke-width=\"0\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g></g>\n<g id=\"对象_15_部件_2_part-geometry-2\" data-part-id=\"part-geometry-2\" data-part=\"部件 2\" data-z=\"2\"><g id=\"对象_part-geometry-2_线条_1\" data-layer=\"线条\"><path id=\"对象_part-geometry-2_线条_黑色_连通元素_1\" data-element=\"线条_黑色_连通元素_1\" data-role=\"silhouette\" d=\"M32.4477,27.9555L31.9415,28.5676C31.6619,29.0427,31.92,43.5645,31.92,45.3929C31.92,52.6323,31.4307,60.6441,32.1628,67.749C38.7396,68.6861,46.8704,68.08,53.6858,68.08C59.3493,68.08,66.6616,68.6863,71.9615,67.6239C72.5845,54.9956,72.4524,41.0641,71.9922,28.4073L71.3608,27.9429C71.1222,27.7839,59.0969,27.92,57.7284,27.92C49.3103,27.92,40.8606,27.812,32.4477,27.9555ZM36.5481,32.0801L36.0885,32.6306C35.9313,32.9084,36.08,40.4205,36.08,41.3929C36.08,48.6407,35.645,56.4986,36.2798,63.6399C43.1392,64.5108,51.4146,63.92,58.4858,63.92C61.6995,63.92,64.7858,64.0847,67.8344,63.5267C68.2119,53.3586,68.1136,42.6852,67.8629,32.5014C61.2879,31.2035,51.2167,32.08,44.1284,32.08C41.6016,32.08,39.0748,32.08,36.5481,32.0801Z\" fill=\"#231a19\" fill-rule=\"evenodd\" stroke=\"none\" stroke-width=\"0\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g></g>\n<g id=\"对象_15_部件_3_part-geometry-3\" data-part-id=\"part-geometry-3\" data-part=\"部件 3\" data-z=\"3\"><g id=\"对象_part-geometry-3_线条_1\" data-layer=\"线条\"><path id=\"对象_part-geometry-3_线条_黑色_连通元素_1\" data-element=\"线条_黑色_连通元素_1\" data-role=\"silhouette\" d=\"M44.4477,39.9555L43.9415,40.5676C43.5928,41.1602,44.0077,54.2439,44.1628,55.749C48.5708,56.3771,55.6911,56.4799,59.9615,55.6239C60.2081,50.626,60.1743,45.4137,59.9922,40.4073L59.3608,39.9429C59.0814,39.7568,45.9148,39.9305,44.4477,39.9555Z\" fill=\"#231a19\" fill-rule=\"evenodd\" stroke=\"none\" stroke-width=\"0\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g><g id=\"对象_part-geometry-3_填色_2\" data-layer=\"填色\"><path id=\"对象_part-geometry-3_填色_黄色_连通元素_2\" data-element=\"填色_黄色_连通元素_2\" data-role=\"face\" d=\"M48.3644,43.866L47.8281,44.5278C47.7982,44.5803,47.7743,50.9726,47.817,51.0551L48.075,51.8309C48.9953,51.9715,49.4241,52.1241,50.4868,52.1995C52.6493,52.3527,54.1168,52.0765,56.0575,51.6562C56.1643,49.122,56.1656,46.8213,56.0092,44.2941C53.3075,43.7688,51.2044,43.7757,48.3644,43.866Z\" fill=\"#d39e6e\" fill-rule=\"evenodd\" stroke=\"none\" stroke-width=\"0\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g></g></svg>"
+    }
+  ],
+  "compat": [
+    {
+      "kind": "linear",
+      "corrected": false,
+      "beforeMae": 4.52416087962963,
+      "afterMae": 4.699833622685185,
+      "beforeParts": 1,
+      "afterParts": 3
+    },
+    {
+      "kind": "linear",
+      "corrected": true,
+      "beforeMae": 29.48390480324074,
+      "afterMae": 29.688368055555557,
+      "beforeParts": 1,
+      "afterParts": 4
+    },
+    {
+      "kind": "radial",
+      "corrected": false,
+      "beforeMae": 6.491608796296297,
+      "afterMae": 6.702039930555555,
+      "beforeParts": 1,
+      "afterParts": 4
+    },
+    {
+      "kind": "radial",
+      "corrected": true,
+      "beforeMae": 26.61942997685185,
+      "afterMae": 26.56911892361111,
+      "beforeParts": 1,
+      "afterParts": 5
+    }
+  ]
+}

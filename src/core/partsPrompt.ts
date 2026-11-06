@@ -2,6 +2,14 @@ import type {QuickElementItem} from './types';
 
 type PromptItem = Pick<QuickElementItem,'description'|'spec'> & Partial<Pick<QuickElementItem,'textMode'|'text'|'textConversion'>>;
 export const partNoTextPrompt='本件不绘制任何文字、字母或数字；原文字所在区域按周围底纹、颜色自然补全，保持版面其余部分不变。';
+export const MAX_PART_PRESERVED_COPY=8;
+export function partRemoveCopyPrompt(item:PromptItem,preprocessed=false) {
+  if(item.textMode!=='editable')return '';
+  const texts=[...new Set((item.textConversion?.texts??[]).map(t=>t.confirmedText.trim()).filter(Boolean))];
+  const ignored=[...new Set((item.textConversion?.ignored??[]).map(t=>t.text.trim()).filter(Boolean))].slice(0,MAX_PART_PRESERVED_COPY);
+  return ['图1的文字只用于定位，不要照画。'+(preprocessed?'图2已做本地去字预处理，按其底板重绘。':'图2可能仍有文字，也要全部去掉。'),'补全原稿背景，把文字全部去掉，留下干净的背景。',texts.length?`必须去掉的全部文字：${texts.map(t=>JSON.stringify(t)).join('、')}。`:'',
+    '不绘制这些文字，用周围底纹、渐变和图案自然补全原文字区域，留下干净的底板；文字将由可编辑文字层回填。',ignored.length?`以下内容属于图形的一部分，保留原样：${ignored.map(t=>JSON.stringify(t)).join('、')}。`:''].filter(Boolean).join('\n');
+}
 /** 原文也可能被 AI 写进外观、名称或整体要求，统一去除所有已知文案。 */
 export function partPromptWithoutCopy(item:PromptItem,value:string) {
   if(item.textMode!=='editable')return value;

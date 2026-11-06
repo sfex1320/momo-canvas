@@ -1,0 +1,30 @@
+{
+  "pixels": 16777216,
+  "width": 4096,
+  "height": 4096,
+  "gradientMs": 17716.100000000002,
+  "regions": 1,
+  "thresholds": {
+    "edgeDelta": 5,
+    "denoiseDelta": 9,
+    "minArea": 64,
+    "minShare": 0.01,
+    "maxResidual": 3.2,
+    "minSpan": 10,
+    "maxSamples": 2048,
+    "maxRegions": 24,
+    "matchDelta": 4.5,
+    "peelRounds": 3,
+    "irlsRounds": 5,
+    "stopCount": 9,
+    "minInlierShare": 0.45,
+    "minCurveSpan": 10,
+    "robustCutoff": 6,
+    "radialSteps": 5,
+    "morphNeighbors": 6,
+    "ownershipDelta": 9,
+    "smallFragmentArea": 64,
+    "componentShare": 0.8,
+    "predictionBins": 4096
+  }
+}

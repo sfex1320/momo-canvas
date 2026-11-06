@@ -1,0 +1,1020 @@
+[
+  {
+    "script": "scripts/qa/canvas-hotkeys-scopes.mjs",
+    "status": "PASS",
+    "before": {
+      "code": 0,
+      "timeout": false,
+      "ms": 513,
+      "tail": "",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\baseline-scripts_qa_canvas-hotkeys-scopes.mjs.log"
+    },
+    "after": {
+      "code": 0,
+      "timeout": false,
+      "ms": 485,
+      "tail": "",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\current-scripts_qa_canvas-hotkeys-scopes.mjs.log"
+    }
+  },
+  {
+    "script": "scripts/qa/structured-alpha-probe.mjs",
+    "status": "基线同类失败",
+    "before": {
+      "code": 1,
+      "timeout": false,
+      "ms": 2214,
+      "tail": "node:internal/fs/promises:637\r\n  return new FileHandle(await PromisePrototypeThen(\r\n                        ^\r\n\r\nError: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p12-vcore\\work\\build-cache\\p12-vcore\\baseline\\work\\build-cache\\structured-speed\\alpha-probe.mjs'\r\n    at async open (node:internal/fs/promises:637:25)\r\n    at async Object.writeFile (node:internal/fs/promises:1239:14)\r\n    at async file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/baseline/scripts/qa/structured-alpha-probe.mjs:4:323 {\r\n  errno: -4058,\r\n  code: 'ENOENT',\r\n  syscall: 'open',\r\n  path: 'G:\\\\Project\\\\momo-wt\\\\p12-vcore\\\\work\\\\build-cache\\\\p12-vcore\\\\baseline\\\\work\\\\build-cache\\\\structured-speed\\\\alpha-probe.mjs'\r\n}\r\n\r\nNode.js v24.14.0\r\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\baseline-scripts_qa_structured-alpha-probe.mjs.log"
+    },
+    "after": {
+      "code": 1,
+      "timeout": false,
+      "ms": 2455,
+      "tail": "node:internal/fs/promises:637\r\n  return new FileHandle(await PromisePrototypeThen(\r\n                        ^\r\n\r\nError: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p12-vcore\\work\\build-cache\\p12-vcore\\current\\work\\build-cache\\structured-speed\\alpha-probe.mjs'\r\n    at async open (node:internal/fs/promises:637:25)\r\n    at async Object.writeFile (node:internal/fs/promises:1239:14)\r\n    at async file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/current/scripts/qa/structured-alpha-probe.mjs:4:323 {\r\n  errno: -4058,\r\n  code: 'ENOENT',\r\n  syscall: 'open',\r\n  path: 'G:\\\\Project\\\\momo-wt\\\\p12-vcore\\\\work\\\\build-cache\\\\p12-vcore\\\\current\\\\work\\\\build-cache\\\\structured-speed\\\\alpha-probe.mjs'\r\n}\r\n\r\nNode.js v24.14.0\r\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\current-scripts_qa_structured-alpha-probe.mjs.log"
+    }
+  },
+  {
+    "script": "scripts/qa/structured-compute.mjs",
+    "status": "基线同类失败",
+    "before": {
+      "code": 1,
+      "timeout": false,
+      "ms": 4773,
+      "tail": "node:internal/fs/promises:637\r\n  return new FileHandle(await PromisePrototypeThen(\r\n                        ^\r\n\r\nError: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p12-vcore\\work\\build-cache\\p12-vcore\\baseline\\work\\build-cache\\structured-speed\\compute-shader-probe.js'\r\n    at async open (node:internal/fs/promises:637:25)\r\n    at async Object.writeFile (node:internal/fs/promises:1239:14)\r\n    at async file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/baseline/scripts/qa/structured-compute.mjs:12:1 {\r\n  errno: -4058,\r\n  code: 'ENOENT',\r\n  syscall: 'open',\r\n  path: 'G:\\\\Project\\\\momo-wt\\\\p12-vcore\\\\work\\\\build-cache\\\\p12-vcore\\\\baseline\\\\work\\\\build-cache\\\\structured-speed\\\\compute-shader-probe.js'\r\n}\r\n\r\nNode.js v24.14.0\r\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\baseline-scripts_qa_structured-compute.mjs.log"
+    },
+    "after": {
+      "code": 1,
+      "timeout": false,
+      "ms": 5177,
+      "tail": "node:internal/fs/promises:637\r\n  return new FileHandle(await PromisePrototypeThen(\r\n                        ^\r\n\r\nError: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p12-vcore\\work\\build-cache\\p12-vcore\\current\\work\\build-cache\\structured-speed\\compute-shader-probe.js'\r\n    at async open (node:internal/fs/promises:637:25)\r\n    at async Object.writeFile (node:internal/fs/promises:1239:14)\r\n    at async file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/current/scripts/qa/structured-compute.mjs:12:1 {\r\n  errno: -4058,\r\n  code: 'ENOENT',\r\n  syscall: 'open',\r\n  path: 'G:\\\\Project\\\\momo-wt\\\\p12-vcore\\\\work\\\\build-cache\\\\p12-vcore\\\\current\\\\work\\\\build-cache\\\\structured-speed\\\\compute-shader-probe.js'\r\n}\r\n\r\nNode.js v24.14.0\r\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\current-scripts_qa_structured-compute.mjs.log"
+    }
+  },
+  {
+    "script": "scripts/qa/structured-perf-probe.mjs",
+    "status": "基线同类失败",
+    "before": {
+      "code": 1,
+      "timeout": false,
+      "ms": 4174,
+      "tail": "node:internal/fs/promises:637\r\n  return new FileHandle(await PromisePrototypeThen(\r\n                        ^\r\n\r\nError: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p12-vcore\\work\\build-cache\\p12-vcore\\baseline\\work\\build-cache\\structured-perf\\probe-pipeline.mjs'\r\n    at async open (node:internal/fs/promises:637:25)\r\n    at async Object.writeFile (node:internal/fs/promises:1239:14)\r\n    at async file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/baseline/scripts/qa/structured-perf-probe.mjs:12:57 {\r\n  errno: -4058,\r\n  code: 'ENOENT',\r\n  syscall: 'open',\r\n  path: 'G:\\\\Project\\\\momo-wt\\\\p12-vcore\\\\work\\\\build-cache\\\\p12-vcore\\\\baseline\\\\work\\\\build-cache\\\\structured-perf\\\\probe-pipeline.mjs'\r\n}\r\n\r\nNode.js v24.14.0\r\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\baseline-scripts_qa_structured-perf-probe.mjs.log"
+    },
+    "after": {
+      "code": 1,
+      "timeout": false,
+      "ms": 2494,
+      "tail": "node:internal/fs/promises:637\r\n  return new FileHandle(await PromisePrototypeThen(\r\n                        ^\r\n\r\nError: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p12-vcore\\work\\build-cache\\p12-vcore\\current\\work\\build-cache\\structured-perf\\probe-pipeline.mjs'\r\n    at async open (node:internal/fs/promises:637:25)\r\n    at async Object.writeFile (node:internal/fs/promises:1239:14)\r\n    at async file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/current/scripts/qa/structured-perf-probe.mjs:12:57 {\r\n  errno: -4058,\r\n  code: 'ENOENT',\r\n  syscall: 'open',\r\n  path: 'G:\\\\Project\\\\momo-wt\\\\p12-vcore\\\\work\\\\build-cache\\\\p12-vcore\\\\current\\\\work\\\\build-cache\\\\structured-perf\\\\probe-pipeline.mjs'\r\n}\r\n\r\nNode.js v24.14.0\r\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\current-scripts_qa_structured-perf-probe.mjs.log"
+    }
+  },
+  {
+    "script": "scripts/qa/structured-perf.mjs",
+    "status": "基线同类失败",
+    "before": {
+      "code": 1,
+      "timeout": false,
+      "ms": 3046,
+      "tail": "node:internal/fs/promises:637\r\n  return new FileHandle(await PromisePrototypeThen(\r\n                        ^\r\n\r\nError: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p12-vcore\\work\\build-cache\\p12-vcore\\baseline\\work\\build-cache\\vector-samples\\duck-2880.png'\r\n    at async open (node:internal/fs/promises:637:25)\r\n    at async Object.readFile (node:internal/fs/promises:1269:14)\r\n    at async file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/baseline/scripts/qa/structured-perf.mjs:59:40 {\r\n  errno: -4058,\r\n  code: 'ENOENT',\r\n  syscall: 'open',\r\n  path: 'G:\\\\Project\\\\momo-wt\\\\p12-vcore\\\\work\\\\build-cache\\\\p12-vcore\\\\baseline\\\\work\\\\build-cache\\\\vector-samples\\\\duck-2880.png'\r\n}\r\n\r\nNode.js v24.14.0\r\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\baseline-scripts_qa_structured-perf.mjs.log"
+    },
+    "after": {
+      "code": 1,
+      "timeout": false,
+      "ms": 2114,
+      "tail": "node:internal/fs/promises:637\r\n  return new FileHandle(await PromisePrototypeThen(\r\n                        ^\r\n\r\nError: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p12-vcore\\work\\build-cache\\p12-vcore\\current\\work\\build-cache\\vector-samples\\duck-2880.png'\r\n    at async open (node:internal/fs/promises:637:25)\r\n    at async Object.readFile (node:internal/fs/promises:1269:14)\r\n    at async file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/current/scripts/qa/structured-perf.mjs:59:40 {\r\n  errno: -4058,\r\n  code: 'ENOENT',\r\n  syscall: 'open',\r\n  path: 'G:\\\\Project\\\\momo-wt\\\\p12-vcore\\\\work\\\\build-cache\\\\p12-vcore\\\\current\\\\work\\\\build-cache\\\\vector-samples\\\\duck-2880.png'\r\n}\r\n\r\nNode.js v24.14.0\r\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\current-scripts_qa_structured-perf.mjs.log"
+    }
+  },
+  {
+    "script": "scripts/qa/structured-simplify-probe.mjs",
+    "status": "基线同类失败",
+    "before": {
+      "code": 1,
+      "timeout": false,
+      "ms": 1621,
+      "tail": "node:internal/fs/promises:637\r\n  return new FileHandle(await PromisePrototypeThen(\r\n                        ^\r\n\r\nError: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p12-vcore\\work\\build-cache\\p12-vcore\\baseline\\work\\build-cache\\vector-samples\\duck-192.png'\r\n    at async open (node:internal/fs/promises:637:25)\r\n    at async Object.readFile (node:internal/fs/promises:1269:14)\r\n    at async file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/baseline/scripts/qa/structured-simplify-probe.mjs:17:35 {\r\n  errno: -4058,\r\n  code: 'ENOENT',\r\n  syscall: 'open',\r\n  path: 'G:\\\\Project\\\\momo-wt\\\\p12-vcore\\\\work\\\\build-cache\\\\p12-vcore\\\\baseline\\\\work\\\\build-cache\\\\vector-samples\\\\duck-192.png'\r\n}\r\n\r\nNode.js v24.14.0\r\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\baseline-scripts_qa_structured-simplify-probe.mjs.log"
+    },
+    "after": {
+      "code": 1,
+      "timeout": false,
+      "ms": 2107,
+      "tail": "node:internal/fs/promises:637\r\n  return new FileHandle(await PromisePrototypeThen(\r\n                        ^\r\n\r\nError: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p12-vcore\\work\\build-cache\\p12-vcore\\current\\work\\build-cache\\vector-samples\\duck-192.png'\r\n    at async open (node:internal/fs/promises:637:25)\r\n    at async Object.readFile (node:internal/fs/promises:1269:14)\r\n    at async file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/current/scripts/qa/structured-simplify-probe.mjs:17:35 {\r\n  errno: -4058,\r\n  code: 'ENOENT',\r\n  syscall: 'open',\r\n  path: 'G:\\\\Project\\\\momo-wt\\\\p12-vcore\\\\work\\\\build-cache\\\\p12-vcore\\\\current\\\\work\\\\build-cache\\\\vector-samples\\\\duck-192.png'\r\n}\r\n\r\nNode.js v24.14.0\r\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\current-scripts_qa_structured-simplify-probe.mjs.log"
+    }
+  },
+  {
+    "script": "scripts/qa/structured-simplify-verify.mjs",
+    "status": "基线同类失败",
+    "before": {
+      "code": 1,
+      "timeout": false,
+      "ms": 126,
+      "tail": "node:internal/fs/promises:637\r\n  return new FileHandle(await PromisePrototypeThen(\r\n                        ^\r\n\r\nError: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p12-vcore\\work\\build-cache\\p12-vcore\\baseline\\docs\\qa\\structured-simplify-20261103\\slider-summary-duck-192-duck-2880-board-1-board-2-board-3.json'\r\n    at async open (node:internal/fs/promises:637:25)\r\n    at async Object.readFile (node:internal/fs/promises:1269:14)\r\n    at async read (file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/baseline/scripts/qa/structured-simplify-verify.mjs:7:36)\r\n    at async file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/baseline/scripts/qa/structured-simplify-verify.mjs:8:13 {\r\n  errno: -4058,\r\n  code: 'ENOENT',\r\n  syscall: 'open',\r\n  path: 'G:\\\\Project\\\\momo-wt\\\\p12-vcore\\\\work\\\\build-cache\\\\p12-vcore\\\\baseline\\\\docs\\\\qa\\\\structured-simplify-20261103\\\\slider-summary-duck-192-duck-2880-board-1-board-2-board-3.json'\r\n}\r\n\r\nNode.js v24.14.0\r\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\baseline-scripts_qa_structured-simplify-verify.mjs.log"
+    },
+    "after": {
+      "code": 1,
+      "timeout": false,
+      "ms": 122,
+      "tail": "node:internal/fs/promises:637\r\n  return new FileHandle(await PromisePrototypeThen(\r\n                        ^\r\n\r\nError: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p12-vcore\\work\\build-cache\\p12-vcore\\current\\docs\\qa\\structured-simplify-20261103\\slider-summary-duck-192-duck-2880-board-1-board-2-board-3.json'\r\n    at async open (node:internal/fs/promises:637:25)\r\n    at async Object.readFile (node:internal/fs/promises:1269:14)\r\n    at async read (file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/current/scripts/qa/structured-simplify-verify.mjs:7:36)\r\n    at async file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/current/scripts/qa/structured-simplify-verify.mjs:8:13 {\r\n  errno: -4058,\r\n  code: 'ENOENT',\r\n  syscall: 'open',\r\n  path: 'G:\\\\Project\\\\momo-wt\\\\p12-vcore\\\\work\\\\build-cache\\\\p12-vcore\\\\current\\\\docs\\\\qa\\\\structured-simplify-20261103\\\\slider-summary-duck-192-duck-2880-board-1-board-2-board-3.json'\r\n}\r\n\r\nNode.js v24.14.0\r\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\current-scripts_qa_structured-simplify-verify.mjs.log"
+    }
+  },
+  {
+    "script": "scripts/qa/structured-speed-probe.mjs",
+    "status": "基线同类失败",
+    "before": {
+      "code": 1,
+      "timeout": false,
+      "ms": 2955,
+      "tail": "node:internal/fs/promises:637\r\n  return new FileHandle(await PromisePrototypeThen(\r\n                        ^\r\n\r\nError: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p12-vcore\\work\\build-cache\\p12-vcore\\baseline\\work\\build-cache\\vector-samples\\duck-192.png'\r\n    at async open (node:internal/fs/promises:637:25)\r\n    at async Object.readFile (node:internal/fs/promises:1269:14)\r\n    at async file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/baseline/scripts/qa/structured-speed-probe.mjs:10:35 {\r\n  errno: -4058,\r\n  code: 'ENOENT',\r\n  syscall: 'open',\r\n  path: 'G:\\\\Project\\\\momo-wt\\\\p12-vcore\\\\work\\\\build-cache\\\\p12-vcore\\\\baseline\\\\work\\\\build-cache\\\\vector-samples\\\\duck-192.png'\r\n}\r\n\r\nNode.js v24.14.0\r\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\baseline-scripts_qa_structured-speed-probe.mjs.log"
+    },
+    "after": {
+      "code": 1,
+      "timeout": false,
+      "ms": 3518,
+      "tail": "node:internal/fs/promises:637\r\n  return new FileHandle(await PromisePrototypeThen(\r\n                        ^\r\n\r\nError: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p12-vcore\\work\\build-cache\\p12-vcore\\current\\work\\build-cache\\vector-samples\\duck-192.png'\r\n    at async open (node:internal/fs/promises:637:25)\r\n    at async Object.readFile (node:internal/fs/promises:1269:14)\r\n    at async file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/current/scripts/qa/structured-speed-probe.mjs:10:35 {\r\n  errno: -4058,\r\n  code: 'ENOENT',\r\n  syscall: 'open',\r\n  path: 'G:\\\\Project\\\\momo-wt\\\\p12-vcore\\\\work\\\\build-cache\\\\p12-vcore\\\\current\\\\work\\\\build-cache\\\\vector-samples\\\\duck-192.png'\r\n}\r\n\r\nNode.js v24.14.0\r\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\current-scripts_qa_structured-speed-probe.mjs.log"
+    }
+  },
+  {
+    "script": "scripts/qa/svg-structure.mjs",
+    "status": "基线同类失败",
+    "before": {
+      "code": 1,
+      "timeout": false,
+      "ms": 4559,
+      "tail": "node:internal/fs/promises:637\r\n  return new FileHandle(await PromisePrototypeThen(\r\n                        ^\r\n\r\nError: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p12-vcore\\work\\build-cache\\p12-vcore\\baseline\\work\\build-cache\\vector-samples\\duck-192.png'\r\n    at async open (node:internal/fs/promises:637:25)\r\n    at async Object.readFile (node:internal/fs/promises:1269:14)\r\n    at async file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/baseline/scripts/qa/svg-structure.mjs:28:35 {\r\n  errno: -4058,\r\n  code: 'ENOENT',\r\n  syscall: 'open',\r\n  path: 'G:\\\\Project\\\\momo-wt\\\\p12-vcore\\\\work\\\\build-cache\\\\p12-vcore\\\\baseline\\\\work\\\\build-cache\\\\vector-samples\\\\duck-192.png'\r\n}\r\n\r\nNode.js v24.14.0\r\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\baseline-scripts_qa_svg-structure.mjs.log"
+    },
+    "after": {
+      "code": 1,
+      "timeout": false,
+      "ms": 2935,
+      "tail": "node:internal/fs/promises:637\r\n  return new FileHandle(await PromisePrototypeThen(\r\n                        ^\r\n\r\nError: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p12-vcore\\work\\build-cache\\p12-vcore\\current\\work\\build-cache\\vector-samples\\duck-192.png'\r\n    at async open (node:internal/fs/promises:637:25)\r\n    at async Object.readFile (node:internal/fs/promises:1269:14)\r\n    at async file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/current/scripts/qa/svg-structure.mjs:28:35 {\r\n  errno: -4058,\r\n  code: 'ENOENT',\r\n  syscall: 'open',\r\n  path: 'G:\\\\Project\\\\momo-wt\\\\p12-vcore\\\\work\\\\build-cache\\\\p12-vcore\\\\current\\\\work\\\\build-cache\\\\vector-samples\\\\duck-192.png'\r\n}\r\n\r\nNode.js v24.14.0\r\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\current-scripts_qa_svg-structure.mjs.log"
+    }
+  },
+  {
+    "script": "scripts/qa/vector-structured-i3b.mjs",
+    "status": "基线同类失败",
+    "before": {
+      "code": 1,
+      "timeout": false,
+      "ms": 2865,
+      "tail": "node:internal/fs/promises:637\r\n  return new FileHandle(await PromisePrototypeThen(\r\n                        ^\r\n\r\nError: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p12-vcore\\work\\build-cache\\p12-vcore\\baseline\\转矢量测试\\画板 1.png'\r\n    at async open (node:internal/fs/promises:637:25)\r\n    at async Object.readFile (node:internal/fs/promises:1269:14)\r\n    at async loadInput (file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/baseline/scripts/test-vector-structured-parity.mjs:24:36)\r\n    at async file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/baseline/scripts/qa/vector-structured-i3b.mjs:12:13 {\r\n  errno: -4058,\r\n  code: 'ENOENT',\r\n  syscall: 'open',\r\n  path: 'G:\\\\Project\\\\momo-wt\\\\p12-vcore\\\\work\\\\build-cache\\\\p12-vcore\\\\baseline\\\\转矢量测试\\\\画板 1.png'\r\n}\r\n\r\nNode.js v24.14.0\r\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\baseline-scripts_qa_vector-structured-i3b.mjs.log"
+    },
+    "after": {
+      "code": 1,
+      "timeout": false,
+      "ms": 2444,
+      "tail": "node:internal/fs/promises:637\r\n  return new FileHandle(await PromisePrototypeThen(\r\n                        ^\r\n\r\nError: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p12-vcore\\work\\build-cache\\p12-vcore\\current\\转矢量测试\\画板 1.png'\r\n    at async open (node:internal/fs/promises:637:25)\r\n    at async Object.readFile (node:internal/fs/promises:1269:14)\r\n    at async loadInput (file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/current/scripts/test-vector-structured-parity.mjs:24:36)\r\n    at async file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/current/scripts/qa/vector-structured-i3b.mjs:12:13 {\r\n  errno: -4058,\r\n  code: 'ENOENT',\r\n  syscall: 'open',\r\n  path: 'G:\\\\Project\\\\momo-wt\\\\p12-vcore\\\\work\\\\build-cache\\\\p12-vcore\\\\current\\\\转矢量测试\\\\画板 1.png'\r\n}\r\n\r\nNode.js v24.14.0\r\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\current-scripts_qa_vector-structured-i3b.mjs.log"
+    }
+  },
+  {
+    "script": "scripts/qa/vector-structured-m1-worker.mjs",
+    "status": "基线同类失败",
+    "before": {
+      "code": 1,
+      "timeout": false,
+      "ms": 2552,
+      "tail": "node:internal/fs/promises:637\r\n  return new FileHandle(await PromisePrototypeThen(\r\n                        ^\r\n\r\nError: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p12-vcore\\work\\build-cache\\p12-vcore\\baseline\\转矢量测试\\画板 1.png'\r\n    at async open (node:internal/fs/promises:637:25)\r\n    at async Object.readFile (node:internal/fs/promises:1269:14)\r\n    at async loadInput (file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/baseline/scripts/test-vector-structured-parity.mjs:24:36)\r\n    at async file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/baseline/scripts/qa/vector-structured-m1-worker.mjs:11:13 {\r\n  errno: -4058,\r\n  code: 'ENOENT',\r\n  syscall: 'open',\r\n  path: 'G:\\\\Project\\\\momo-wt\\\\p12-vcore\\\\work\\\\build-cache\\\\p12-vcore\\\\baseline\\\\转矢量测试\\\\画板 1.png'\r\n}\r\n\r\nNode.js v24.14.0\r\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\baseline-scripts_qa_vector-structured-m1-worker.mjs.log"
+    },
+    "after": {
+      "code": 1,
+      "timeout": false,
+      "ms": 3175,
+      "tail": "node:internal/fs/promises:637\r\n  return new FileHandle(await PromisePrototypeThen(\r\n                        ^\r\n\r\nError: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p12-vcore\\work\\build-cache\\p12-vcore\\current\\转矢量测试\\画板 1.png'\r\n    at async open (node:internal/fs/promises:637:25)\r\n    at async Object.readFile (node:internal/fs/promises:1269:14)\r\n    at async loadInput (file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/current/scripts/test-vector-structured-parity.mjs:24:36)\r\n    at async file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/current/scripts/qa/vector-structured-m1-worker.mjs:11:13 {\r\n  errno: -4058,\r\n  code: 'ENOENT',\r\n  syscall: 'open',\r\n  path: 'G:\\\\Project\\\\momo-wt\\\\p12-vcore\\\\work\\\\build-cache\\\\p12-vcore\\\\current\\\\转矢量测试\\\\画板 1.png'\r\n}\r\n\r\nNode.js v24.14.0\r\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\current-scripts_qa_vector-structured-m1-worker.mjs.log"
+    }
+  },
+  {
+    "script": "scripts/qa/vector-structured-m1.mjs",
+    "status": "基线同类失败",
+    "before": {
+      "code": 1,
+      "timeout": false,
+      "ms": 2836,
+      "tail": "node:internal/fs/promises:637\r\n  return new FileHandle(await PromisePrototypeThen(\r\n                        ^\r\n\r\nError: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p12-vcore\\work\\build-cache\\p12-vcore\\baseline\\转矢量测试\\画板 1.png'\r\n    at async open (node:internal/fs/promises:637:25)\r\n    at async Object.readFile (node:internal/fs/promises:1269:14)\r\n    at async loadInput (file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/baseline/scripts/test-vector-structured-parity.mjs:24:36)\r\n    at async file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/baseline/scripts/qa/vector-structured-m1.mjs:12:13 {\r\n  errno: -4058,\r\n  code: 'ENOENT',\r\n  syscall: 'open',\r\n  path: 'G:\\\\Project\\\\momo-wt\\\\p12-vcore\\\\work\\\\build-cache\\\\p12-vcore\\\\baseline\\\\转矢量测试\\\\画板 1.png'\r\n}\r\n\r\nNode.js v24.14.0\r\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\baseline-scripts_qa_vector-structured-m1.mjs.log"
+    },
+    "after": {
+      "code": 1,
+      "timeout": false,
+      "ms": 2672,
+      "tail": "node:internal/fs/promises:637\r\n  return new FileHandle(await PromisePrototypeThen(\r\n                        ^\r\n\r\nError: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p12-vcore\\work\\build-cache\\p12-vcore\\current\\转矢量测试\\画板 1.png'\r\n    at async open (node:internal/fs/promises:637:25)\r\n    at async Object.readFile (node:internal/fs/promises:1269:14)\r\n    at async loadInput (file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/current/scripts/test-vector-structured-parity.mjs:24:36)\r\n    at async file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/current/scripts/qa/vector-structured-m1.mjs:12:13 {\r\n  errno: -4058,\r\n  code: 'ENOENT',\r\n  syscall: 'open',\r\n  path: 'G:\\\\Project\\\\momo-wt\\\\p12-vcore\\\\work\\\\build-cache\\\\p12-vcore\\\\current\\\\转矢量测试\\\\画板 1.png'\r\n}\r\n\r\nNode.js v24.14.0\r\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\current-scripts_qa_vector-structured-m1.mjs.log"
+    }
+  },
+  {
+    "script": "scripts/qa/vector-structured-m2.mjs",
+    "status": "基线同类失败",
+    "before": {
+      "code": 1,
+      "timeout": false,
+      "ms": 2638,
+      "tail": "node:internal/fs/promises:637\r\n  return new FileHandle(await PromisePrototypeThen(\r\n                        ^\r\n\r\nError: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p12-vcore\\work\\build-cache\\p12-vcore\\baseline\\转矢量测试\\画板 1.png'\r\n    at async open (node:internal/fs/promises:637:25)\r\n    at async Object.readFile (node:internal/fs/promises:1269:14)\r\n    at async loadInput (file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/baseline/scripts/test-vector-structured-parity.mjs:24:36)\r\n    at async file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/baseline/scripts/qa/vector-structured-m2.mjs:12:13 {\r\n  errno: -4058,\r\n  code: 'ENOENT',\r\n  syscall: 'open',\r\n  path: 'G:\\\\Project\\\\momo-wt\\\\p12-vcore\\\\work\\\\build-cache\\\\p12-vcore\\\\baseline\\\\转矢量测试\\\\画板 1.png'\r\n}\r\n\r\nNode.js v24.14.0\r\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\baseline-scripts_qa_vector-structured-m2.mjs.log"
+    },
+    "after": {
+      "code": 1,
+      "timeout": false,
+      "ms": 2103,
+      "tail": "node:internal/fs/promises:637\r\n  return new FileHandle(await PromisePrototypeThen(\r\n                        ^\r\n\r\nError: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p12-vcore\\work\\build-cache\\p12-vcore\\current\\转矢量测试\\画板 1.png'\r\n    at async open (node:internal/fs/promises:637:25)\r\n    at async Object.readFile (node:internal/fs/promises:1269:14)\r\n    at async loadInput (file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/current/scripts/test-vector-structured-parity.mjs:24:36)\r\n    at async file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/current/scripts/qa/vector-structured-m2.mjs:12:13 {\r\n  errno: -4058,\r\n  code: 'ENOENT',\r\n  syscall: 'open',\r\n  path: 'G:\\\\Project\\\\momo-wt\\\\p12-vcore\\\\work\\\\build-cache\\\\p12-vcore\\\\current\\\\转矢量测试\\\\画板 1.png'\r\n}\r\n\r\nNode.js v24.14.0\r\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\current-scripts_qa_vector-structured-m2.mjs.log"
+    }
+  },
+  {
+    "script": "scripts/qa/vector-structured-panel.mjs",
+    "status": "基线同类失败",
+    "before": {
+      "code": 1,
+      "timeout": false,
+      "ms": 2230,
+      "tail": "node:internal/fs/promises:637\r\n  return new FileHandle(await PromisePrototypeThen(\r\n                        ^\r\n\r\nError: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p12-vcore\\work\\build-cache\\p12-vcore\\baseline\\转矢量测试\\画板 1.png'\r\n    at async open (node:internal/fs/promises:637:25)\r\n    at async Object.readFile (node:internal/fs/promises:1269:14)\r\n    at async loadInput (file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/baseline/scripts/test-vector-structured-parity.mjs:24:36)\r\n    at async file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/baseline/scripts/qa/vector-structured-panel.mjs:12:13 {\r\n  errno: -4058,\r\n  code: 'ENOENT',\r\n  syscall: 'open',\r\n  path: 'G:\\\\Project\\\\momo-wt\\\\p12-vcore\\\\work\\\\build-cache\\\\p12-vcore\\\\baseline\\\\转矢量测试\\\\画板 1.png'\r\n}\r\n\r\nNode.js v24.14.0\r\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\baseline-scripts_qa_vector-structured-panel.mjs.log"
+    },
+    "after": {
+      "code": 1,
+      "timeout": false,
+      "ms": 2429,
+      "tail": "node:internal/fs/promises:637\r\n  return new FileHandle(await PromisePrototypeThen(\r\n                        ^\r\n\r\nError: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p12-vcore\\work\\build-cache\\p12-vcore\\current\\转矢量测试\\画板 1.png'\r\n    at async open (node:internal/fs/promises:637:25)\r\n    at async Object.readFile (node:internal/fs/promises:1269:14)\r\n    at async loadInput (file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/current/scripts/test-vector-structured-parity.mjs:24:36)\r\n    at async file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/current/scripts/qa/vector-structured-panel.mjs:12:13 {\r\n  errno: -4058,\r\n  code: 'ENOENT',\r\n  syscall: 'open',\r\n  path: 'G:\\\\Project\\\\momo-wt\\\\p12-vcore\\\\work\\\\build-cache\\\\p12-vcore\\\\current\\\\转矢量测试\\\\画板 1.png'\r\n}\r\n\r\nNode.js v24.14.0\r\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\current-scripts_qa_vector-structured-panel.mjs.log"
+    }
+  },
+  {
+    "script": "scripts/qa/vector-structured-worker.mjs",
+    "status": "基线同类失败",
+    "before": {
+      "code": 1,
+      "timeout": false,
+      "ms": 2430,
+      "tail": "file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/baseline/scripts/test-vector-structured-parity.mjs:12\r\n    try{await fs.access(file);}catch{throw Error(`SKIP（缺少本机证据目录）：${file}`);}\r\n                                           ^\r\n\r\nError: SKIP（缺少本机证据目录）：转矢量测试/画板 1.png\r\n    at requireEvidence (file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/baseline/scripts/test-vector-structured-parity.mjs:12:44)\r\n    at async file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/baseline/scripts/qa/vector-structured-worker.mjs:10:1\r\n\r\nNode.js v24.14.0\r\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\baseline-scripts_qa_vector-structured-worker.mjs.log"
+    },
+    "after": {
+      "code": 1,
+      "timeout": false,
+      "ms": 2354,
+      "tail": "file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/current/scripts/test-vector-structured-parity.mjs:12\r\n    try{await fs.access(file);}catch{throw Error(`SKIP（缺少本机证据目录）：${file}`);}\r\n                                           ^\r\n\r\nError: SKIP（缺少本机证据目录）：转矢量测试/画板 1.png\r\n    at requireEvidence (file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/current/scripts/test-vector-structured-parity.mjs:12:44)\r\n    at async file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/current/scripts/qa/vector-structured-worker.mjs:10:1\r\n\r\nNode.js v24.14.0\r\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\current-scripts_qa_vector-structured-worker.mjs.log"
+    }
+  },
+  {
+    "script": "scripts/qa/vector-svg-audit-flow.mjs",
+    "status": "基线同类失败",
+    "before": {
+      "code": 1,
+      "timeout": false,
+      "ms": 5568,
+      "tail": "node:internal/modules/run_main:107\r\n    triggerUncaughtException(\r\n    ^\r\n\r\npage.goto: net::ERR_CONNECTION_REFUSED at http://[::1]:1430/scripts/qa/structured-adjust.html\r\nCall log:\r\n\u001b[2m  - navigating to \"http://[::1]:1430/scripts/qa/structured-adjust.html\", waiting until \"load\"\u001b[22m\r\n\r\n    at G:\\Project\\momo-wt\\p12-vcore\\work\\build-cache\\p12-vcore\\baseline\\scripts\\qa\\vector-svg-audit-flow.mjs:12:13 {\r\n  log: [\r\n    '  - navigating to \"http://[::1]:1430/scripts/qa/structured-adjust.html\", waiting until \"load\"'\r\n  ],\r\n  name: 'Error'\r\n}\r\n\r\nNode.js v24.14.0\r\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\baseline-scripts_qa_vector-svg-audit-flow.mjs.log"
+    },
+    "after": {
+      "code": 1,
+      "timeout": false,
+      "ms": 6528,
+      "tail": "node:internal/modules/run_main:107\r\n    triggerUncaughtException(\r\n    ^\r\n\r\npage.goto: net::ERR_CONNECTION_REFUSED at http://[::1]:1430/scripts/qa/structured-adjust.html\r\nCall log:\r\n\u001b[2m  - navigating to \"http://[::1]:1430/scripts/qa/structured-adjust.html\", waiting until \"load\"\u001b[22m\r\n\r\n    at G:\\Project\\momo-wt\\p12-vcore\\work\\build-cache\\p12-vcore\\current\\scripts\\qa\\vector-svg-audit-flow.mjs:12:13 {\r\n  log: [\r\n    '  - navigating to \"http://[::1]:1430/scripts/qa/structured-adjust.html\", waiting until \"load\"'\r\n  ],\r\n  name: 'Error'\r\n}\r\n\r\nNode.js v24.14.0\r\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\current-scripts_qa_vector-svg-audit-flow.mjs.log"
+    }
+  },
+  {
+    "script": "scripts/test-p11-w6-host-diagnostic.mjs",
+    "status": "基线同类失败",
+    "before": {
+      "code": 1,
+      "timeout": false,
+      "ms": 367,
+      "tail": "X [ERROR] Could not resolve \"./src/core/vectorRebuild/store\"\n\n    <stdin>:1:32:\n      1 │ export {probeVectorSource} from './src/core/vectorRebuild/store';\n        ╵                                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n\nG:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:1748\r\n  let error = new Error(text);\r\n              ^\r\n\r\nError: Build failed with 1 error:\r\n<stdin>:1:32: ERROR: Could not resolve \"./src/core/vectorRebuild/store\"\r\n    at failureErrorWithLog (G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:1748:15)\r\n    at G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:1207:25\r\n    at runOnEndCallbacks (G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:1588:45)\r\n    at buildResponseToResult (G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:1205:7)\r\n    at G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:1232:16\r\n    at responseCallbacks.<computed> (G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:884:9)\r\n    at handleIncomingPacket (G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:939:12)\r\n    at Socket.readFromStdout (G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:862:7)\r\n    at Socket.emit (node:events:508:28)\r\n    at addChunk (node:internal/streams/readable:563:12) {\r\n  errors: [Getter/Setter],\r\n  warnings: [Getter/Setter]\r\n}\r\n\r\nNode.js v24.14.0\r\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\baseline-scripts_test-p11-w6-host-diagnostic.mjs.log"
+    },
+    "after": {
+      "code": 1,
+      "timeout": false,
+      "ms": 351,
+      "tail": "X [ERROR] Could not resolve \"./src/core/vectorRebuild/store\"\n\n    <stdin>:1:32:\n      1 │ export {probeVectorSource} from './src/core/vectorRebuild/store';\n        ╵                                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n\nG:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:1748\r\n  let error = new Error(text);\r\n              ^\r\n\r\nError: Build failed with 1 error:\r\n<stdin>:1:32: ERROR: Could not resolve \"./src/core/vectorRebuild/store\"\r\n    at failureErrorWithLog (G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:1748:15)\r\n    at G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:1207:25\r\n    at runOnEndCallbacks (G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:1588:45)\r\n    at buildResponseToResult (G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:1205:7)\r\n    at G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:1232:16\r\n    at responseCallbacks.<computed> (G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:884:9)\r\n    at handleIncomingPacket (G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:939:12)\r\n    at Socket.readFromStdout (G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:862:7)\r\n    at Socket.emit (node:events:508:28)\r\n    at addChunk (node:internal/streams/readable:563:12) {\r\n  errors: [Getter/Setter],\r\n  warnings: [Getter/Setter]\r\n}\r\n\r\nNode.js v24.14.0\r\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\current-scripts_test-p11-w6-host-diagnostic.mjs.log"
+    }
+  },
+  {
+    "script": "scripts/test-parts-vector-panel-runtime.mjs",
+    "status": "基线同类失败",
+    "before": {
+      "code": 1,
+      "timeout": false,
+      "ms": 663,
+      "tail": "node:internal/modules/run_main:107\r\n    triggerUncaughtException(\r\n    ^\r\n\r\nAssertionError [ERR_ASSERTION]: TEMP 必须显式指向本轮 G 盘缓存\r\n+ actual - expected\r\n\r\n+ 'G:\\\\Project\\\\momo-wt\\\\p12-vcore\\\\work\\\\build-cache\\\\p12-vcore'\r\n- 'G:\\\\Project\\\\momo-wt\\\\p12-vcore\\\\work\\\\build-cache\\\\p12-vcore\\\\baseline\\\\work\\\\build-cache\\\\p11-w4'\r\n\r\n    at file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/baseline/scripts/test-parts-vector-panel-runtime.mjs:12:49\r\n    at ModuleJob.run (node:internal/modules/esm/module_job:430:25)\r\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\r\n    at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:661:26)\r\n    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5) {\r\n  generatedMessage: false,\r\n  code: 'ERR_ASSERTION',\r\n  actual: 'G:\\\\Project\\\\momo-wt\\\\p12-vcore\\\\work\\\\build-cache\\\\p12-vcore',\r\n  expected: 'G:\\\\Project\\\\momo-wt\\\\p12-vcore\\\\work\\\\build-cache\\\\p12-vcore\\\\baseline\\\\work\\\\build-cache\\\\p11-w4',\r\n  operator: 'strictEqual',\r\n  diff: 'simple'\r\n}\r\n\r\nNode.js v24.14.0\r\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\baseline-scripts_test-parts-vector-panel-runtime.mjs.log"
+    },
+    "after": {
+      "code": 1,
+      "timeout": false,
+      "ms": 570,
+      "tail": "node:internal/modules/run_main:107\r\n    triggerUncaughtException(\r\n    ^\r\n\r\nAssertionError [ERR_ASSERTION]: TEMP 必须显式指向本轮 G 盘缓存\r\n+ actual - expected\r\n\r\n+ 'G:\\\\Project\\\\momo-wt\\\\p12-vcore\\\\work\\\\build-cache\\\\p12-vcore'\r\n- 'G:\\\\Project\\\\momo-wt\\\\p12-vcore\\\\work\\\\build-cache\\\\p12-vcore\\\\current\\\\work\\\\build-cache\\\\p11-w4'\r\n\r\n    at file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/current/scripts/test-parts-vector-panel-runtime.mjs:12:49\r\n    at ModuleJob.run (node:internal/modules/esm/module_job:430:25)\r\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\r\n    at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:661:26)\r\n    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5) {\r\n  generatedMessage: false,\r\n  code: 'ERR_ASSERTION',\r\n  actual: 'G:\\\\Project\\\\momo-wt\\\\p12-vcore\\\\work\\\\build-cache\\\\p12-vcore',\r\n  expected: 'G:\\\\Project\\\\momo-wt\\\\p12-vcore\\\\work\\\\build-cache\\\\p12-vcore\\\\current\\\\work\\\\build-cache\\\\p11-w4',\r\n  operator: 'strictEqual',\r\n  diff: 'simple'\r\n}\r\n\r\nNode.js v24.14.0\r\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\current-scripts_test-parts-vector-panel-runtime.mjs.log"
+    }
+  },
+  {
+    "script": "scripts/test-vector-parts-status.mjs",
+    "status": "PASS",
+    "before": {
+      "code": 0,
+      "timeout": false,
+      "ms": 5046,
+      "tail": "PASS I2e：初始检查中、并发去重、生成复用、完整校验进度/取消、十分钟过期、卸载失效\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\baseline-scripts_test-vector-parts-status.mjs.log"
+    },
+    "after": {
+      "code": 0,
+      "timeout": false,
+      "ms": 2787,
+      "tail": "PASS I2e：初始检查中、并发去重、生成复用、完整校验进度/取消、十分钟过期、卸载失效\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\current-scripts_test-vector-parts-status.mjs.log"
+    }
+  },
+  {
+    "script": "scripts/test-vector-parts-ui.mjs",
+    "status": "基线同类失败",
+    "before": {
+      "code": 1,
+      "timeout": false,
+      "ms": 856,
+      "tail": "    '\\r\\n' +\r\n    '// @ts-expect-error process is a nodejs global\\r\\n' +\r\n    'const host = process.env.TAURI_DEV_HOST;\\r\\n' +\r\n    '\\r\\n' +\r\n    '// https://vite.dev/config/\\r\\n' +\r\n    'export default defineConfig(async () => ({\\r\\n' +\r\n    '  plugins: [react()],\\r\\n' +\r\n    '  // 首次依赖扫描只取软件入口，避免历史验收页与隔离副本拖慢原生冷启动。\\r\\n' +\r\n    '  // 其他开发页仍可按需发现依赖，不关闭 Vite 的依赖发现。\\r\\n' +\r\n    '  optimizeDeps: { entries: [\"index.html\"] },\\r\\n' +\r\n    '  // 仅替换 CSS 指针外观，保留每个组件原有的交互语义与系统回退。\\r\\n' +\r\n    '  css: { postcss: { plugins: [{ postcssPlugin: \"momo-cursor-theme\", Declaration(decl: { prop: string; value: string }) {\\r\\n' +\r\n    '    if (decl.prop === \"cursor\") decl.value = themeCursorDeclaration(decl.value);\\r\\n' +\r\n    '  } }] } },\\r\\n' +\r\n    '  build: {\\r\\n' +\r\n    '    rollupOptions: { output: { manualChunks(id) {\\r\\n' +\r\n    '      if (!id.includes(\"node_modules\")) return;\\r\\n' +\r\n    '      if (/\\\\/three\\\\//.test(id)) return \"vendor-three\";\\r\\n' +\r\n    '      if (/\\\\/(react|react-dom|scheduler|zustand|use-sync-external-store)\\\\//.test(id)) return \"vendor-react\";\\r\\n' +\r\n    '      if (/\\\\/@xyflow\\\\//.test(id)) return \"vendor-flow\";\\r\\n' +\r\n    '      if (/\\\\/ag-psd\\\\//.test(id)) return \"vendor-psd\";\\r\\n' +\r\n    '    } } },\\r\\n' +\r\n    '  },\\r\\n' +\r\n    '\\r\\n' +\r\n    '  // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`\\r\\n' +\r\n    '  //\\r\\n' +\r\n    '  // 1. prevent Vite from obscuring rust errors\\r\\n' +\r\n    '  clearScreen: false,\\r\\n' +\r\n    '  // 2. tauri expects a fixed port, fail if that port is not available\\r\\n' +\r\n    '  //    注意：本机另一个项目（弹宠）也用 Tauri 默认 1420，MOMO 固定在 14300，两项目可同时开发\\r\\n' +\r\n    '  server: {\\r\\n' +\r\n    '    port: 14300,\\r\\n' +\r\n    '    strictPort: true,\\r\\n' +\r\n    '    host: host || false,\\r\\n' +\r\n    '    hmr: host\\r\\n' +\r\n    '      ? {\\r\\n' +\r\n    '          protocol: \"ws\",\\r\\n' +\r\n    '          host,\\r\\n' +\r\n    '          port: 14301,\\r\\n' +\r\n    '        }\\r\\n' +\r\n    '      : undefined,\\r\\n' +\r\n    '    watch: {\\r\\n' +\r\n    '      // 3. tell Vite to ignore watching `src-tauri`\\r\\n' +\r\n    '      ignored: [\"**/src-tauri/**\", \"**/work/**\"],\\r\\n' +\r\n    '    },\\r\\n' +\r\n    '  },\\r\\n' +\r\n    '}));\\r\\n',\r\n  runnerError: Error: RunnerError\r\n      at reviveInvokeError (file:///G:/Project/momo%E6%99%BA%E8%83%BD%E7%94%BB%E5%B8%83/node_modules/.pnpm/vite@7.3.6/node_modules/vite/dist/node/module-runner.js:476:64)\r\n      at Object.invoke (file:///G:/Project/momo%E6%99%BA%E8%83%BD%E7%94%BB%E5%B8%83/node_modules/.pnpm/vite@7.3.6/node_modules/vite/dist/node/module-runner.js:549:11)\r\n      at async ModuleRunner.getModuleInformation (file:///G:/Project/momo%E6%99%BA%E8%83%BD%E7%94%BB%E5%B8%83/node_modules/.pnpm/vite@7.3.6/node_modules/vite/dist/node/module-runner.js:1086:7)\r\n      at async ModuleRunner.import (file:///G:/Project/momo%E6%99%BA%E8%83%BD%E7%94%BB%E5%B8%83/node_modules/.pnpm/vite@7.3.6/node_modules/vite/dist/node/module-runner.js:1013:23)\r\n      at async runnerImport (file:///G:/Project/momo%E6%99%BA%E8%83%BD%E7%94%BB%E5%B8%83/node_modules/.pnpm/vite@7.3.6/node_modules/vite/dist/node/chunks/config.js:35282:20)\r\n      at async runnerImportConfigFile (file:///G:/Project/momo%E6%99%BA%E8%83%BD%E7%94%BB%E5%B8%83/node_modules/.pnpm/vite@7.3.6/node_modules/vite/dist/node/chunks/config.js:35874:45)\r\n      at async loadConfigFromFile (file:///G:/Project/momo%E6%99%BA%E8%83%BD%E7%94%BB%E5%B8%83/node_modules/.pnpm/vite@7.3.6/node_modules/vite/dist/node/chunks/config.js:35851:42)\r\n      at async resolveConfig (file:///G:/Project/momo%E6%99%BA%E8%83%BD%E7%94%BB%E5%B8%83/node_modules/.pnpm/vite@7.3.6/node_modules/vite/dist/node/chunks/config.js:35500:22)\r\n      at async _createServer (file:///G:/Project/momo%E6%99%BA%E8%83%BD%E7%94%BB%E5%B8%83/node_modules/.pnpm/vite@7.3.6/node_modules/vite/dist/node/chunks/config.js:25441:67)\r\n      at async file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/baseline/scripts/test-vector-parts-ui.mjs:12:14\r\n}\r\n\r\nNode.js v24.14.0\r\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\baseline-scripts_test-vector-parts-ui.mjs.log"
+    },
+    "after": {
+      "code": 1,
+      "timeout": false,
+      "ms": 907,
+      "tail": "\n    '\\r\\n' +\r\n    '// @ts-expect-error process is a nodejs global\\r\\n' +\r\n    'const host = process.env.TAURI_DEV_HOST;\\r\\n' +\r\n    '\\r\\n' +\r\n    '// https://vite.dev/config/\\r\\n' +\r\n    'export default defineConfig(async () => ({\\r\\n' +\r\n    '  plugins: [react()],\\r\\n' +\r\n    '  // 首次依赖扫描只取软件入口，避免历史验收页与隔离副本拖慢原生冷启动。\\r\\n' +\r\n    '  // 其他开发页仍可按需发现依赖，不关闭 Vite 的依赖发现。\\r\\n' +\r\n    '  optimizeDeps: { entries: [\"index.html\"] },\\r\\n' +\r\n    '  // 仅替换 CSS 指针外观，保留每个组件原有的交互语义与系统回退。\\r\\n' +\r\n    '  css: { postcss: { plugins: [{ postcssPlugin: \"momo-cursor-theme\", Declaration(decl: { prop: string; value: string }) {\\r\\n' +\r\n    '    if (decl.prop === \"cursor\") decl.value = themeCursorDeclaration(decl.value);\\r\\n' +\r\n    '  } }] } },\\r\\n' +\r\n    '  build: {\\r\\n' +\r\n    '    rollupOptions: { output: { manualChunks(id) {\\r\\n' +\r\n    '      if (!id.includes(\"node_modules\")) return;\\r\\n' +\r\n    '      if (/\\\\/three\\\\//.test(id)) return \"vendor-three\";\\r\\n' +\r\n    '      if (/\\\\/(react|react-dom|scheduler|zustand|use-sync-external-store)\\\\//.test(id)) return \"vendor-react\";\\r\\n' +\r\n    '      if (/\\\\/@xyflow\\\\//.test(id)) return \"vendor-flow\";\\r\\n' +\r\n    '      if (/\\\\/ag-psd\\\\//.test(id)) return \"vendor-psd\";\\r\\n' +\r\n    '    } } },\\r\\n' +\r\n    '  },\\r\\n' +\r\n    '\\r\\n' +\r\n    '  // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`\\r\\n' +\r\n    '  //\\r\\n' +\r\n    '  // 1. prevent Vite from obscuring rust errors\\r\\n' +\r\n    '  clearScreen: false,\\r\\n' +\r\n    '  // 2. tauri expects a fixed port, fail if that port is not available\\r\\n' +\r\n    '  //    注意：本机另一个项目（弹宠）也用 Tauri 默认 1420，MOMO 固定在 14300，两项目可同时开发\\r\\n' +\r\n    '  server: {\\r\\n' +\r\n    '    port: 14300,\\r\\n' +\r\n    '    strictPort: true,\\r\\n' +\r\n    '    host: host || false,\\r\\n' +\r\n    '    hmr: host\\r\\n' +\r\n    '      ? {\\r\\n' +\r\n    '          protocol: \"ws\",\\r\\n' +\r\n    '          host,\\r\\n' +\r\n    '          port: 14301,\\r\\n' +\r\n    '        }\\r\\n' +\r\n    '      : undefined,\\r\\n' +\r\n    '    watch: {\\r\\n' +\r\n    '      // 3. tell Vite to ignore watching `src-tauri`\\r\\n' +\r\n    '      ignored: [\"**/src-tauri/**\", \"**/work/**\"],\\r\\n' +\r\n    '    },\\r\\n' +\r\n    '  },\\r\\n' +\r\n    '}));\\r\\n',\r\n  runnerError: Error: RunnerError\r\n      at reviveInvokeError (file:///G:/Project/momo%E6%99%BA%E8%83%BD%E7%94%BB%E5%B8%83/node_modules/.pnpm/vite@7.3.6/node_modules/vite/dist/node/module-runner.js:476:64)\r\n      at Object.invoke (file:///G:/Project/momo%E6%99%BA%E8%83%BD%E7%94%BB%E5%B8%83/node_modules/.pnpm/vite@7.3.6/node_modules/vite/dist/node/module-runner.js:549:11)\r\n      at async ModuleRunner.getModuleInformation (file:///G:/Project/momo%E6%99%BA%E8%83%BD%E7%94%BB%E5%B8%83/node_modules/.pnpm/vite@7.3.6/node_modules/vite/dist/node/module-runner.js:1086:7)\r\n      at async ModuleRunner.import (file:///G:/Project/momo%E6%99%BA%E8%83%BD%E7%94%BB%E5%B8%83/node_modules/.pnpm/vite@7.3.6/node_modules/vite/dist/node/module-runner.js:1013:23)\r\n      at async runnerImport (file:///G:/Project/momo%E6%99%BA%E8%83%BD%E7%94%BB%E5%B8%83/node_modules/.pnpm/vite@7.3.6/node_modules/vite/dist/node/chunks/config.js:35282:20)\r\n      at async runnerImportConfigFile (file:///G:/Project/momo%E6%99%BA%E8%83%BD%E7%94%BB%E5%B8%83/node_modules/.pnpm/vite@7.3.6/node_modules/vite/dist/node/chunks/config.js:35874:45)\r\n      at async loadConfigFromFile (file:///G:/Project/momo%E6%99%BA%E8%83%BD%E7%94%BB%E5%B8%83/node_modules/.pnpm/vite@7.3.6/node_modules/vite/dist/node/chunks/config.js:35851:42)\r\n      at async resolveConfig (file:///G:/Project/momo%E6%99%BA%E8%83%BD%E7%94%BB%E5%B8%83/node_modules/.pnpm/vite@7.3.6/node_modules/vite/dist/node/chunks/config.js:35500:22)\r\n      at async _createServer (file:///G:/Project/momo%E6%99%BA%E8%83%BD%E7%94%BB%E5%B8%83/node_modules/.pnpm/vite@7.3.6/node_modules/vite/dist/node/chunks/config.js:25441:67)\r\n      at async file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/current/scripts/test-vector-parts-ui.mjs:12:14\r\n}\r\n\r\nNode.js v24.14.0\r\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\current-scripts_test-vector-parts-ui.mjs.log"
+    }
+  },
+  {
+    "script": "scripts/test-vector-parts.mjs",
+    "status": "PASS",
+    "before": {
+      "code": 0,
+      "timeout": false,
+      "ms": 1985,
+      "tail": "PASS I2：浏览器/未安装回退、零自动安装、RLE原尺寸转换、掩码进入实际管线、错误和取消\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\baseline-scripts_test-vector-parts.mjs.log"
+    },
+    "after": {
+      "code": 0,
+      "timeout": false,
+      "ms": 1932,
+      "tail": "PASS I2：浏览器/未安装回退、零自动安装、RLE原尺寸转换、掩码进入实际管线、错误和取消\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\current-scripts_test-vector-parts.mjs.log"
+    }
+  },
+  {
+    "script": "scripts/test-vector-rebuild-core.mjs",
+    "status": "基线同类失败",
+    "before": {
+      "code": 1,
+      "timeout": false,
+      "ms": 4486,
+      "tail": "▲ [WARNING] \"import.meta\" is not available with the \"iife\" output format and will be empty [empty-import-meta]\n\n    src/core/vectorRebuild/structured/client.ts:12:70:\n      12 │ ...L('./structuredWorker.ts',import.meta.url),{type:'module'}),bus...\n         ╵                              ~~~~~~~~~~~\n\n  You need to set the output format to \"esm\" for \"import.meta\" to work correctly.\n\nX [ERROR] No matching export in \"execution-boundary:stores/uiStore\" for import \"useUi\"\n\n    src/core/stores/localAsrStore.ts:6:8:\n      6 │ import {useUi} from './uiStore';\n        ╵         ~~~~~\n\nG:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:1748\r\n  let error = new Error(text);\r\n              ^\r\n\r\nError: Build failed with 1 error:\r\nsrc/core/stores/localAsrStore.ts:6:8: ERROR: No matching export in \"execution-boundary:stores/uiStore\" for import \"useUi\"\r\n    at failureErrorWithLog (G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:1748:15)\r\n    at G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:1207:25\r\n    at runOnEndCallbacks (G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:1588:45)\r\n    at buildResponseToResult (G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:1205:7)\r\n    at G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:1232:16\r\n    at responseCallbacks.<computed> (G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:884:9)\r\n    at handleIncomingPacket (G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:939:12)\r\n    at Socket.readFromStdout (G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:862:7)\r\n    at Socket.emit (node:events:508:28)\r\n    at addChunk (node:internal/streams/readable:563:12) {\r\n  errors: [Getter/Setter],\r\n  warnings: [Getter/Setter]\r\n}\r\n\r\nNode.js v24.14.0\r\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\baseline-scripts_test-vector-rebuild-core.mjs.log"
+    },
+    "after": {
+      "code": 1,
+      "timeout": false,
+      "ms": 3634,
+      "tail": "▲ [WARNING] \"import.meta\" is not available with the \"iife\" output format and will be empty [empty-import-meta]\n\n    src/core/vectorRebuild/structured/client.ts:12:70:\n      12 │ ...L('./structuredWorker.ts',import.meta.url),{type:'module'}),bus...\n         ╵                              ~~~~~~~~~~~\n\n  You need to set the output format to \"esm\" for \"import.meta\" to work correctly.\n\nX [ERROR] No matching export in \"execution-boundary:stores/uiStore\" for import \"useUi\"\n\n    src/core/stores/localAsrStore.ts:6:8:\n      6 │ import {useUi} from './uiStore';\n        ╵         ~~~~~\n\nG:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:1748\r\n  let error = new Error(text);\r\n              ^\r\n\r\nError: Build failed with 1 error:\r\nsrc/core/stores/localAsrStore.ts:6:8: ERROR: No matching export in \"execution-boundary:stores/uiStore\" for import \"useUi\"\r\n    at failureErrorWithLog (G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:1748:15)\r\n    at G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:1207:25\r\n    at runOnEndCallbacks (G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:1588:45)\r\n    at buildResponseToResult (G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:1205:7)\r\n    at G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:1232:16\r\n    at responseCallbacks.<computed> (G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:884:9)\r\n    at handleIncomingPacket (G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:939:12)\r\n    at Socket.readFromStdout (G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:862:7)\r\n    at Socket.emit (node:events:508:28)\r\n    at addChunk (node:internal/streams/readable:563:12) {\r\n  errors: [Getter/Setter],\r\n  warnings: [Getter/Setter]\r\n}\r\n\r\nNode.js v24.14.0\r\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\current-scripts_test-vector-rebuild-core.mjs.log"
+    }
+  },
+  {
+    "script": "scripts/test-vector-rebuild-dpi.mjs",
+    "status": "基线同类失败",
+    "before": {
+      "code": 1,
+      "timeout": false,
+      "ms": 1174,
+      "tail": "ght:1080,dpr:2},{width:2560,height:1440,dpr:1.5},{width:3840,height:2160,dpr:1}])for(const theme of['light','dark','black'])for(const preset of[0,6]){const context=await browser.newContext({viewport:{width:viewport.width,height:viewport.height},deviceScaleFactor:viewport.dpr});const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(String(e)));const name=`${theme}-${viewport.width}x${viewport.height}-${viewport.dpr}-preset${preset}`;try{await page.goto(base+'/scripts/qa/vector-rebuild.html',{waitUntil:'domcontentloaded',timeout:60000});await page.waitForSelector('.vr-dialog');if(preset===6){await page.locator('[data-qa-preset=\"6\"]').click();await page.getByRole('button',{name:'导出文字转曲副本',exact:true}).waitFor();await page.getByRole('button',{name:'如何检查',exact:true}).hover();await page.getByRole('tooltip').waitFor();assert.ok((await page.getByRole('tooltip').innerText()).includes('可编辑文字 1 项'));await page.mouse.move(1,1);}await page.addStyleTag({path:path.join(root,'src/modules/canvas/canvas.css')});await page.evaluate(t=>document.documentElement.setAttribute('data-theme',t),theme);await page.locator('[data-vr-step=\"2\"] > summary').click();await page.locator('[data-vr-more] > summary').click();for(const d of await page.locator('[data-vr-more] details').all())if(!await d.evaluate(el=>el.open))await d.locator(':scope > summary').click();const metrics=await page.evaluate(()=>{const rect=s=>{const r=document.querySelector(s).getBoundingClientRect();return{x:r.x,y:r.y,width:r.width,height:r.height,right:r.right,bottom:r.bottom}};return{dialog:rect('.vr-dialog'),footer:rect('.vr-footer'),stage:rect('.vr-stage'),box:rect('[data-vr-stage-box]'),docWidth:document.documentElement.scrollWidth,innerWidth,innerHeight,dpr:devicePixelRatio};});assert.ok(metrics.dialog.x>=0&&metrics.dialog.y>=0&&metrics.dialog.right<=viewport.width+1&&metrics.dialog.bottom<=viewport.height+1,'面板不能超出视口');assert.ok(metrics.footer.bottom<=viewport.height+1&&metrics.footer.y>=0,'底部操作始终可见');assert.ok(metrics.docWidth<=viewport.width+1,'文档不能横向溢出');assert.ok(Math.abs(metrics.box.width/metrics.box.height-480/320)<.01,'图像等比');await page.getByRole('button',{name:'放大',exact:true}).click();const zoomed=await page.locator('[data-vr-stage-box]').boundingBox();assert.ok(zoomed.width>metrics.box.width*1.09,'放大必须实际改变几何尺寸');assert.ok(Math.abs(zoomed.width/zoomed.height-480/320)<.01,'放大后仍等比');await page.getByRole('button',{name:'适应窗口',exact:true}).click();const reset=await page.locator('[data-vr-stage-box]').boundingBox();assert.ok(Math.abs(reset.width-metrics.box.width)<=2,'适应窗口实际恢复尺寸');assert.equal(serverExit,null,'验收中独立Vite必须仍存活');metrics.zoomed=zoomed;metrics.reset=reset;assert.deepEqual(errors,[]);if(theme==='black'&&[1024,1920,3840].includes(viewport.width))await page.screenshot({path:path.join(W,`dpi-${name}.png`)});rows.push({name,passed:true,metrics});console.log('PASS',name);}catch(error){rows.push({name,passed:false,error:String(error)});console.log('FAIL',name,String(error));}finally{await context.close();}}}finally{if(browser)await browser.close();if(server)server.kill();await fs.writeFile(path.join(W,'ui-dpi-matrix.json'),JSON.stringify({scope:'真实Editor只读QA布局，Chrome CSS视口/设备比例模拟；不冒充Windows原生DPI切换',rows},null,2));}process.exitCode=rows.length===36&&rows.every(r=>r.passed)?0:1;\r\n                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        ^\r\n\r\nError: 独立Vite提前退出：{\"code\":1,\"signal\":null}\r\n    at file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/baseline/scripts/test-vector-rebuild-dpi.mjs:4:489\r\n\r\nNode.js v24.14.0\r\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\baseline-scripts_test-vector-rebuild-dpi.mjs.log"
+    },
+    "after": {
+      "code": 1,
+      "timeout": false,
+      "ms": 1037,
+      "tail": "ight:1080,dpr:2},{width:2560,height:1440,dpr:1.5},{width:3840,height:2160,dpr:1}])for(const theme of['light','dark','black'])for(const preset of[0,6]){const context=await browser.newContext({viewport:{width:viewport.width,height:viewport.height},deviceScaleFactor:viewport.dpr});const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(String(e)));const name=`${theme}-${viewport.width}x${viewport.height}-${viewport.dpr}-preset${preset}`;try{await page.goto(base+'/scripts/qa/vector-rebuild.html',{waitUntil:'domcontentloaded',timeout:60000});await page.waitForSelector('.vr-dialog');if(preset===6){await page.locator('[data-qa-preset=\"6\"]').click();await page.getByRole('button',{name:'导出文字转曲副本',exact:true}).waitFor();await page.getByRole('button',{name:'如何检查',exact:true}).hover();await page.getByRole('tooltip').waitFor();assert.ok((await page.getByRole('tooltip').innerText()).includes('可编辑文字 1 项'));await page.mouse.move(1,1);}await page.addStyleTag({path:path.join(root,'src/modules/canvas/canvas.css')});await page.evaluate(t=>document.documentElement.setAttribute('data-theme',t),theme);await page.locator('[data-vr-step=\"2\"] > summary').click();await page.locator('[data-vr-more] > summary').click();for(const d of await page.locator('[data-vr-more] details').all())if(!await d.evaluate(el=>el.open))await d.locator(':scope > summary').click();const metrics=await page.evaluate(()=>{const rect=s=>{const r=document.querySelector(s).getBoundingClientRect();return{x:r.x,y:r.y,width:r.width,height:r.height,right:r.right,bottom:r.bottom}};return{dialog:rect('.vr-dialog'),footer:rect('.vr-footer'),stage:rect('.vr-stage'),box:rect('[data-vr-stage-box]'),docWidth:document.documentElement.scrollWidth,innerWidth,innerHeight,dpr:devicePixelRatio};});assert.ok(metrics.dialog.x>=0&&metrics.dialog.y>=0&&metrics.dialog.right<=viewport.width+1&&metrics.dialog.bottom<=viewport.height+1,'面板不能超出视口');assert.ok(metrics.footer.bottom<=viewport.height+1&&metrics.footer.y>=0,'底部操作始终可见');assert.ok(metrics.docWidth<=viewport.width+1,'文档不能横向溢出');assert.ok(Math.abs(metrics.box.width/metrics.box.height-480/320)<.01,'图像等比');await page.getByRole('button',{name:'放大',exact:true}).click();const zoomed=await page.locator('[data-vr-stage-box]').boundingBox();assert.ok(zoomed.width>metrics.box.width*1.09,'放大必须实际改变几何尺寸');assert.ok(Math.abs(zoomed.width/zoomed.height-480/320)<.01,'放大后仍等比');await page.getByRole('button',{name:'适应窗口',exact:true}).click();const reset=await page.locator('[data-vr-stage-box]').boundingBox();assert.ok(Math.abs(reset.width-metrics.box.width)<=2,'适应窗口实际恢复尺寸');assert.equal(serverExit,null,'验收中独立Vite必须仍存活');metrics.zoomed=zoomed;metrics.reset=reset;assert.deepEqual(errors,[]);if(theme==='black'&&[1024,1920,3840].includes(viewport.width))await page.screenshot({path:path.join(W,`dpi-${name}.png`)});rows.push({name,passed:true,metrics});console.log('PASS',name);}catch(error){rows.push({name,passed:false,error:String(error)});console.log('FAIL',name,String(error));}finally{await context.close();}}}finally{if(browser)await browser.close();if(server)server.kill();await fs.writeFile(path.join(W,'ui-dpi-matrix.json'),JSON.stringify({scope:'真实Editor只读QA布局，Chrome CSS视口/设备比例模拟；不冒充Windows原生DPI切换',rows},null,2));}process.exitCode=rows.length===36&&rows.every(r=>r.passed)?0:1;\r\n                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        ^\r\n\r\nError: 独立Vite提前退出：{\"code\":1,\"signal\":null}\r\n    at file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/current/scripts/test-vector-rebuild-dpi.mjs:4:489\r\n\r\nNode.js v24.14.0\r\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\current-scripts_test-vector-rebuild-dpi.mjs.log"
+    }
+  },
+  {
+    "script": "scripts/test-vector-rebuild-export-choice.mjs",
+    "status": "PASS",
+    "before": {
+      "code": 0,
+      "timeout": false,
+      "ms": 488,
+      "tail": "提取实际回调：G:\\Project\\momo-wt\\p12-vcore\\work\\build-cache\\p12-vcore\\baseline\\src\\modules\\canvas\\SmartCanvas.tsx:652\nPASS 等待桌面选择完成前不调用导出\nPASS 桌面false严格只导出结构\nPASS 桌面true严格包含素材\nPASS 桌面对话框拒绝明确报错且不导出\nPASS 浏览器false保留同步仅结构路线\nPASS 实际导出拒绝同样收口报错\n6/6项通过\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\baseline-scripts_test-vector-rebuild-export-choice.mjs.log"
+    },
+    "after": {
+      "code": 0,
+      "timeout": false,
+      "ms": 465,
+      "tail": "提取实际回调：G:\\Project\\momo-wt\\p12-vcore\\work\\build-cache\\p12-vcore\\current\\src\\modules\\canvas\\SmartCanvas.tsx:652\nPASS 等待桌面选择完成前不调用导出\nPASS 桌面false严格只导出结构\nPASS 桌面true严格包含素材\nPASS 桌面对话框拒绝明确报错且不导出\nPASS 浏览器false保留同步仅结构路线\nPASS 实际导出拒绝同样收口报错\n6/6项通过\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\current-scripts_test-vector-rebuild-export-choice.mjs.log"
+    }
+  },
+  {
+    "script": "scripts/test-vector-rebuild-lifecycle.mjs",
+    "status": "基线同类失败",
+    "before": {
+      "code": 1,
+      "timeout": false,
+      "ms": 741,
+      "tail": "▲ [WARNING] \"import.meta\" is not available with the \"iife\" output format and will be empty [empty-import-meta]\n\n    src/core/vectorRebuild/structured/client.ts:12:70:\n      12 │ ...L('./structuredWorker.ts',import.meta.url),{type:'module'}),bus...\n         ╵                              ~~~~~~~~~~~\n\n  You need to set the output format to \"esm\" for \"import.meta\" to work correctly.\n\nX [ERROR] No matching export in \"boundary:stores/uiStore\" for import \"useUi\"\n\n    src/core/stores/localAsrStore.ts:6:8:\n      6 │ import {useUi} from './uiStore';\n        ╵         ~~~~~\n\nG:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:1748\r\n  let error = new Error(text);\r\n              ^\r\n\r\nError: Build failed with 1 error:\r\nsrc/core/stores/localAsrStore.ts:6:8: ERROR: No matching export in \"boundary:stores/uiStore\" for import \"useUi\"\r\n    at failureErrorWithLog (G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:1748:15)\r\n    at G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:1207:25\r\n    at runOnEndCallbacks (G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:1588:45)\r\n    at buildResponseToResult (G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:1205:7)\r\n    at G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:1232:16\r\n    at responseCallbacks.<computed> (G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:884:9)\r\n    at handleIncomingPacket (G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:939:12)\r\n    at Socket.readFromStdout (G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:862:7)\r\n    at Socket.emit (node:events:508:28)\r\n    at addChunk (node:internal/streams/readable:563:12) {\r\n  errors: [Getter/Setter],\r\n  warnings: [Getter/Setter]\r\n}\r\n\r\nNode.js v24.14.0\r\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\baseline-scripts_test-vector-rebuild-lifecycle.mjs.log"
+    },
+    "after": {
+      "code": 1,
+      "timeout": false,
+      "ms": 747,
+      "tail": "▲ [WARNING] \"import.meta\" is not available with the \"iife\" output format and will be empty [empty-import-meta]\n\n    src/core/vectorRebuild/structured/client.ts:12:70:\n      12 │ ...L('./structuredWorker.ts',import.meta.url),{type:'module'}),bus...\n         ╵                              ~~~~~~~~~~~\n\n  You need to set the output format to \"esm\" for \"import.meta\" to work correctly.\n\nX [ERROR] No matching export in \"boundary:stores/uiStore\" for import \"useUi\"\n\n    src/core/stores/localAsrStore.ts:6:8:\n      6 │ import {useUi} from './uiStore';\n        ╵         ~~~~~\n\nG:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:1748\r\n  let error = new Error(text);\r\n              ^\r\n\r\nError: Build failed with 1 error:\r\nsrc/core/stores/localAsrStore.ts:6:8: ERROR: No matching export in \"boundary:stores/uiStore\" for import \"useUi\"\r\n    at failureErrorWithLog (G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:1748:15)\r\n    at G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:1207:25\r\n    at runOnEndCallbacks (G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:1588:45)\r\n    at buildResponseToResult (G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:1205:7)\r\n    at G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:1232:16\r\n    at responseCallbacks.<computed> (G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:884:9)\r\n    at handleIncomingPacket (G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:939:12)\r\n    at Socket.readFromStdout (G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:862:7)\r\n    at Socket.emit (node:events:508:28)\r\n    at addChunk (node:internal/streams/readable:563:12) {\r\n  errors: [Getter/Setter],\r\n  warnings: [Getter/Setter]\r\n}\r\n\r\nNode.js v24.14.0\r\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\current-scripts_test-vector-rebuild-lifecycle.mjs.log"
+    }
+  },
+  {
+    "script": "scripts/test-vector-rebuild-media.mjs",
+    "status": "PASS",
+    "before": {
+      "code": 0,
+      "timeout": false,
+      "ms": 279,
+      "tail": "PASS 直接HTTPS引用导出前拒绝且无IO\nPASS UNC网络共享引用导出前拒绝且无IO\nPASS Windows扩展UNC网络引用导出前拒绝且无IO\nPASS 本机媒体/历史无损内嵌且不改源对象\nPASS 缺失历史素材阻断完整工程导出\nPASS 同图片大媒体资产表往返保留全部历史及文档\nPASS 仅结构清理矢量记录，含素材保留picked\nPASS 完整工程拒绝创建后被改写的候选PNG\nPASS 旧候选缺预览hash须明确拒绝完整打包\nPASS 完整工程拒绝已改写的来源原字节\nPASS 同媒体地址出现多份不同hash不得打包\nPASS 只有可信原图无候选时不要求previewHash\nPASS 文字草稿和候选各自字形蒙版按真实hash内嵌\nPASS 被改写字形蒙版不能进入完整工程\nPASS 伪造远程字形蒙版拒绝且不读取外站\nPASS 正文恰好等于媒体地址时打包仍逐字节保留正文\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\baseline-scripts_test-vector-rebuild-media.mjs.log"
+    },
+    "after": {
+      "code": 0,
+      "timeout": false,
+      "ms": 266,
+      "tail": "PASS 直接HTTPS引用导出前拒绝且无IO\nPASS UNC网络共享引用导出前拒绝且无IO\nPASS Windows扩展UNC网络引用导出前拒绝且无IO\nPASS 本机媒体/历史无损内嵌且不改源对象\nPASS 缺失历史素材阻断完整工程导出\nPASS 同图片大媒体资产表往返保留全部历史及文档\nPASS 仅结构清理矢量记录，含素材保留picked\nPASS 完整工程拒绝创建后被改写的候选PNG\nPASS 旧候选缺预览hash须明确拒绝完整打包\nPASS 完整工程拒绝已改写的来源原字节\nPASS 同媒体地址出现多份不同hash不得打包\nPASS 只有可信原图无候选时不要求previewHash\nPASS 文字草稿和候选各自字形蒙版按真实hash内嵌\nPASS 被改写字形蒙版不能进入完整工程\nPASS 伪造远程字形蒙版拒绝且不读取外站\nPASS 正文恰好等于媒体地址时打包仍逐字节保留正文\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\current-scripts_test-vector-rebuild-media.mjs.log"
+    }
+  },
+  {
+    "script": "scripts/test-vector-rebuild-svg.mjs",
+    "status": "PASS",
+    "before": {
+      "code": 0,
+      "timeout": false,
+      "ms": 3523,
+      "tail": "PASS 受控可编辑文字: true expected true\nPASS 文字外链: false expected false\nPASS 文字嵌套脚本: false expected false\nPASS tspan不能游离: false expected false\nPASS 文字数值无效: false expected false\nPASS 文字矩阵尾部非法: false expected false\nPASS 文字超字符预算: false expected false\nPASS xml属性限定space: false expected false\nPASS 文字不能嵌图形: false expected false\nPASS 渐变自引用: false expected false\nPASS clipPath递归引用: false expected false\nPASS 路径非有限坐标: false expected false\nPASS 单路径2000001命令超过几何预算: false expected false\nPASS 正常本地渐变链: true expected true\nPASS 正常SVG: true expected true\nPASS metadata中脚本: false expected false\nPASS 实体编码外部URL: false expected false\nPASS CSS外部URL协议不限http: false expected false\nPASS 错误namespace: false expected false\nPASS 重复属性: false expected false\nPASS 无引号属性: false expected false\nPASS 文档根外文本: false expected false\nPASS 样式表处理指令: false expected false\nPASS 未知属性: false expected false\nPASS 嵌入位图: false expected false\nPASS 外部DTD: false expected false\nPASS linearGradient合法色彩插值auto: true expected true\nPASS linearGradient合法色彩插值sRGB: true expected true\nPASS linearGradient合法色彩插值linearRGB: true expected true\nPASS linearGradient拒绝非法色彩插值\"\": false expected false\nPASS linearGradient拒绝非法色彩插值\"unknown\": false expected false\nPASS linearGradient拒绝非法色彩插值\"linearrgb\": false expected false\nPASS linearGradient拒绝非法色彩插值\"sRGB linearRGB\": false expected false\nPASS linearGradient拒绝非法色彩插值\"url(#g)\": false expected false\nPASS linearGradient拒绝非法色彩插值\"url(https://example.invalid/g.svg#g)\": false expected false\nPASS linearGradient拒绝非法色彩插值\"javascript:alert(1)\": false expected false\nPASS linearGradient拒绝非法色彩插值\"linearRGB;fill:red\": false expected false\nPASS radialGradient合法色彩插值auto: true expected true\nPASS radialGradient合法色彩插值sRGB: true expected true\nPASS radialGradient合法色彩插值linearRGB: true expected true\nPASS radialGradient拒绝非法色彩插值\"\": false expected false\nPASS radialGradient拒绝非法色彩插值\"unknown\": false expected false\nPASS radialGradient拒绝非法色彩插值\"linearrgb\": false expected false\nPASS radialGradient拒绝非法色彩插值\"sRGB linearRGB\": false expected false\nPASS radialGradient拒绝非法色彩插值\"url(#g)\": false expected false\nPASS radialGradient拒绝非法色彩插值\"url(https://example.invalid/g.svg#g)\": false expected false\nPASS radialGradient拒绝非法色彩插值\"javascript:alert(1)\": false expected false\nPASS radialGradient拒绝非法色彩插值\"linearRGB;fill:red\": false expected false\nPASS path不扩展色彩插值属性: false expected false\nPASS g不扩展色彩插值属性: false expected false\nPASS svg不扩展色彩插值属性: false expected false\nPASS stop不扩展色彩插值属性: false expected false\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\baseline-scripts_test-vector-rebuild-svg.mjs.log"
+    },
+    "after": {
+      "code": 0,
+      "timeout": false,
+      "ms": 3528,
+      "tail": "PASS 受控可编辑文字: true expected true\nPASS 文字外链: false expected false\nPASS 文字嵌套脚本: false expected false\nPASS tspan不能游离: false expected false\nPASS 文字数值无效: false expected false\nPASS 文字矩阵尾部非法: false expected false\nPASS 文字超字符预算: false expected false\nPASS xml属性限定space: false expected false\nPASS 文字不能嵌图形: false expected false\nPASS 渐变自引用: false expected false\nPASS clipPath递归引用: false expected false\nPASS 路径非有限坐标: false expected false\nPASS 单路径2000001命令超过几何预算: false expected false\nPASS 正常本地渐变链: true expected true\nPASS 正常SVG: true expected true\nPASS metadata中脚本: false expected false\nPASS 实体编码外部URL: false expected false\nPASS CSS外部URL协议不限http: false expected false\nPASS 错误namespace: false expected false\nPASS 重复属性: false expected false\nPASS 无引号属性: false expected false\nPASS 文档根外文本: false expected false\nPASS 样式表处理指令: false expected false\nPASS 未知属性: false expected false\nPASS 嵌入位图: false expected false\nPASS 外部DTD: false expected false\nPASS linearGradient合法色彩插值auto: true expected true\nPASS linearGradient合法色彩插值sRGB: true expected true\nPASS linearGradient合法色彩插值linearRGB: true expected true\nPASS linearGradient拒绝非法色彩插值\"\": false expected false\nPASS linearGradient拒绝非法色彩插值\"unknown\": false expected false\nPASS linearGradient拒绝非法色彩插值\"linearrgb\": false expected false\nPASS linearGradient拒绝非法色彩插值\"sRGB linearRGB\": false expected false\nPASS linearGradient拒绝非法色彩插值\"url(#g)\": false expected false\nPASS linearGradient拒绝非法色彩插值\"url(https://example.invalid/g.svg#g)\": false expected false\nPASS linearGradient拒绝非法色彩插值\"javascript:alert(1)\": false expected false\nPASS linearGradient拒绝非法色彩插值\"linearRGB;fill:red\": false expected false\nPASS radialGradient合法色彩插值auto: true expected true\nPASS radialGradient合法色彩插值sRGB: true expected true\nPASS radialGradient合法色彩插值linearRGB: true expected true\nPASS radialGradient拒绝非法色彩插值\"\": false expected false\nPASS radialGradient拒绝非法色彩插值\"unknown\": false expected false\nPASS radialGradient拒绝非法色彩插值\"linearrgb\": false expected false\nPASS radialGradient拒绝非法色彩插值\"sRGB linearRGB\": false expected false\nPASS radialGradient拒绝非法色彩插值\"url(#g)\": false expected false\nPASS radialGradient拒绝非法色彩插值\"url(https://example.invalid/g.svg#g)\": false expected false\nPASS radialGradient拒绝非法色彩插值\"javascript:alert(1)\": false expected false\nPASS radialGradient拒绝非法色彩插值\"linearRGB;fill:red\": false expected false\nPASS path不扩展色彩插值属性: false expected false\nPASS g不扩展色彩插值属性: false expected false\nPASS svg不扩展色彩插值属性: false expected false\nPASS stop不扩展色彩插值属性: false expected false\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\current-scripts_test-vector-rebuild-svg.mjs.log"
+    }
+  },
+  {
+    "script": "scripts/test-vector-rebuild-template.mjs",
+    "status": "PASS",
+    "before": {
+      "code": 0,
+      "timeout": false,
+      "ms": 387,
+      "tail": "PASS 真实saveFrom清理图片节点矢量草稿及历史\nPASS 真实saveFrom清理生图节点矢量草稿及历史\nPASS 真实instantiate不从结构模板复活旧矢量记录\nPASS 已有momoflow仅结构清理仍移除矢量记录\nPASS 含素材真实打包导入及instantiate保留候选文档历史\nPASS 结构保存与含素材导入均不修改原始数据\n6/6项通过\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\baseline-scripts_test-vector-rebuild-template.mjs.log"
+    },
+    "after": {
+      "code": 0,
+      "timeout": false,
+      "ms": 339,
+      "tail": "PASS 真实saveFrom清理图片节点矢量草稿及历史\nPASS 真实saveFrom清理生图节点矢量草稿及历史\nPASS 真实instantiate不从结构模板复活旧矢量记录\nPASS 已有momoflow仅结构清理仍移除矢量记录\nPASS 含素材真实打包导入及instantiate保留候选文档历史\nPASS 结构保存与含素材导入均不修改原始数据\n6/6项通过\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\current-scripts_test-vector-rebuild-template.mjs.log"
+    }
+  },
+  {
+    "script": "scripts/test-vector-rebuild-ui-actions.mjs",
+    "status": "PASS",
+    "before": {
+      "code": 0,
+      "timeout": false,
+      "ms": 28184,
+      "tail": "▲ [WARNING] Import \"currentMainImage\" will always be undefined because there is no matching export in \"vector-host-boundary:core/vectorRebuild/store\" [import-is-undefined]\n\n    src/modules/canvas/VectorRebuildPanel.tsx:363:50:\n      363 │ ...rtsTarget ? vectorHost.currentMainImage(local.nodeId,local.boa...\n          ╵                           ~~~~~~~~~~~~~~~~\n\n▲ [WARNING] Import \"readVectorDraft\" will always be undefined because there is no matching export in \"vector-host-boundary:core/vectorRebuild/store\" [import-is-undefined]\n\n    src/modules/canvas/VectorRebuildPanel.tsx:364:55:\n      364 │ ...artsTarget ? vectorHost.readVectorDraft(node) : asVectorRebuil...\n          ╵                            ~~~~~~~~~~~~~~~\n\n独立测试地址：http://127.0.0.1:57149（随机端口，无Vite、无产品fixture）\nPASS A1 改结构化细节后运行使用保存成功的新版本\nPASS A2 旧引擎局部重算禁用并解释原因\nPASS A3 取消按钮立即中止运行且不受action防重锁阻挡\nPASS A4 应用等待时关闭后台完成且重开只应用一次\nPASS A4b 显式取消后台应用后无迟到应用\nPASS A5 CAS保存失败回读权威结构化细节\nPASS A7 候选切换清理前一候选的路径选择\nPASS A8 模式仅保留结构化与智能矢量，旧候选可看\nPASS A9 undo异步模块返回前关闭后台继续且只撤销一次\nPASS A9b 显式取消后台撤销后异步模块迟到不得撤销\nPASS A10 undo异步模块返回前切画布不得撤销其它画布\nPASS A11 同一画布正常undo仍执行一次并重开草稿\nPASS A12 首次运行返回null或异常质量数值不使React空白\nPASS A13 核心返回已保存失败草稿时明确显示具体原因\nPASS A14 关闭后立即重开同步权威终态退出永久running\nPASS A15 订阅前终态已落库且无后续通知仍退出running\nPASS P1 本地asset候选预览读原字节真实解码原尺寸\nPASS P2 切候选拒绝迟到读不串图且加载窗口不误报\nPASS P3 切换与关闭按所有权回收预览blob\nPASS P4 预览缺文件错误可见且原图不受影响\nPASS P5 关闭中尚未完成的读取不能再创建blob\nPASS P6 已显示A切到等待读取的B时每次commit均不得显示A\nPASS P7 损坏PNG解码错误可见且撤下破图\nPASS E4 智能矢量共享参数运行时冻结，完成后恢复\n24/24项通过\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\baseline-scripts_test-vector-rebuild-ui-actions.mjs.log"
+    },
+    "after": {
+      "code": 0,
+      "timeout": false,
+      "ms": 23533,
+      "tail": "▲ [WARNING] Import \"currentMainImage\" will always be undefined because there is no matching export in \"vector-host-boundary:core/vectorRebuild/store\" [import-is-undefined]\n\n    src/modules/canvas/VectorRebuildPanel.tsx:363:50:\n      363 │ ...rtsTarget ? vectorHost.currentMainImage(local.nodeId,local.boa...\n          ╵                           ~~~~~~~~~~~~~~~~\n\n▲ [WARNING] Import \"readVectorDraft\" will always be undefined because there is no matching export in \"vector-host-boundary:core/vectorRebuild/store\" [import-is-undefined]\n\n    src/modules/canvas/VectorRebuildPanel.tsx:364:55:\n      364 │ ...artsTarget ? vectorHost.readVectorDraft(node) : asVectorRebuil...\n          ╵                            ~~~~~~~~~~~~~~~\n\n独立测试地址：http://127.0.0.1:31207（随机端口，无Vite、无产品fixture）\nPASS A1 改结构化细节后运行使用保存成功的新版本\nPASS A2 旧引擎局部重算禁用并解释原因\nPASS A3 取消按钮立即中止运行且不受action防重锁阻挡\nPASS A4 应用等待时关闭后台完成且重开只应用一次\nPASS A4b 显式取消后台应用后无迟到应用\nPASS A5 CAS保存失败回读权威结构化细节\nPASS A7 候选切换清理前一候选的路径选择\nPASS A8 模式仅保留结构化与智能矢量，旧候选可看\nPASS A9 undo异步模块返回前关闭后台继续且只撤销一次\nPASS A9b 显式取消后台撤销后异步模块迟到不得撤销\nPASS A10 undo异步模块返回前切画布不得撤销其它画布\nPASS A11 同一画布正常undo仍执行一次并重开草稿\nPASS A12 首次运行返回null或异常质量数值不使React空白\nPASS A13 核心返回已保存失败草稿时明确显示具体原因\nPASS A14 关闭后立即重开同步权威终态退出永久running\nPASS A15 订阅前终态已落库且无后续通知仍退出running\nPASS P1 本地asset候选预览读原字节真实解码原尺寸\nPASS P2 切候选拒绝迟到读不串图且加载窗口不误报\nPASS P3 切换与关闭按所有权回收预览blob\nPASS P4 预览缺文件错误可见且原图不受影响\nPASS P5 关闭中尚未完成的读取不能再创建blob\nPASS P6 已显示A切到等待读取的B时每次commit均不得显示A\nPASS P7 损坏PNG解码错误可见且撤下破图\nPASS E4 智能矢量共享参数运行时冻结，完成后恢复\n24/24项通过\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\current-scripts_test-vector-rebuild-ui-actions.mjs.log"
+    }
+  },
+  {
+    "script": "scripts/test-vector-rebuild-ui.mjs",
+    "status": "基线同类失败",
+    "before": {
+      "code": 1,
+      "timeout": false,
+      "ms": 4234,
+      "tail": "[1] 静态合同 / 接线 / 安全（辅助检查）\n  PASS 核心真实模块普通动态 import（已合并），失败不永久缓存可重试\n  PASS 加载失败简洁报错可重试（无开发术语）\n  PASS 类型只从合同共享类型引入\n  PASS 约束判定复用实际执行计划与核心 constraintRefusal（无 UI 镜像）\n  PASS 下线引擎历史候选明确标记且不可局部重算\n  PASS 不发明 API：listVectorRebuild\n  PASS 不发明 API：rerunVectorRebuildObject\n  PASS 不发明 API：rebuildPartial\n  PASS 不发明 API：deleteVectorRebuild\n  PASS 不发明 API：exportVectorRebuild\n  PASS 菜单只留一个「矢量重建」入口，无旧描摹并排按钮\n  PASS 入口打开面板（setVectorRebuildNodeId）\n  PASS 入口短说明，不宣称未验收约束能力\n  PASS uiStore 字段/setter/进入清 mediaEdit\n  PASS App lazy + selector + 挂载\n  PASS 引擎文案按实验候选表述\n  PASS 几何命中按对象合同（缺路径/无几何不可选并给原因）\n  PASS CAS 权威版/待存补丁串行队列存在\n  PASS 保存返回值即 CAS 新版直接回写权威/本地（不丢返回值、无 toSave 回落）\n  PASS runVectorRebuild 返回已持久化草稿：runAll 段先 flush CAS 队列且不再重复 save\n  PASS apply 由核心同事务保存：apply 段先 flush、不再 patch/save，重读实际草稿（带 signal）防迟到\n  PASS 取消绕过 action 防重锁：点击即 abort + 核心取消\n  PASS 命中层受控渲染 fillRule（显式收窄 evenodd/nonzero）/transform/stroke/strokeWidth/opacity（无 spread）\n  PASS 孔洞按 fillRule 命中、描边按描边几何命中（不按包围盒）\n  PASS 两种可运行模式\n  PASS 局部重算真实接线：仅受约束候选 document + face 选择可用，走 runVectorRebuildLocal\n  PASS 问题定位：bounds 裁限后图上定位框 + 滚动到可见（只读不改参数）\n  PASS 编辑结构统计：权威共享锚点去重，无文档不伪造锚点\n  PASS fixture 仅供只读布局且DEV限定，动作测试不扩大产品权限\n  PASS 生产 fixture 拒绝 + QA 只读不假造成功\n  PASS FAIL 禁止应用\n  PASS 运行中关闭后台继续（文案明确）\n  PASS 不用 dangerouslySetInnerHTML / 原生 select\n  PASS CSS 只用主题令牌 + 允许的单条抬层\n  PASS 等比舞台：显式 px 尺寸 + flex:none + object-fit:contain\n  PASS QA 页 DEV 装载含运行/竖图/宽条/CAS只读预设与 document 统计数据\n[2] 真实 DOM 行为测试（Playwright + 隔离 Vite，仅 QA 布局页）\n  FAIL 行为测试未能执行/中断：page.goto: net::ERR_CONNECTION_REFUSED at http://[::1]:1430/scripts/qa/vector-rebuild.html\nCall log:\n\u001b[2m  - navigating to \"http://[::1]:1430/scripts/qa/vector-rebuild.html\", waiting until \"domcontentloaded\"\u001b[22m\n\n  （若为环境阻塞请如实记录；不得以桩替换过关）\n[3] 依赖状态\n  core/vectorRebuild.ts 已存在：真实核心动作可在本页之外补充验证\n\n1 项未通过（其中行为测试 1）\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\baseline-scripts_test-vector-rebuild-ui.mjs.log"
+    },
+    "after": {
+      "code": 1,
+      "timeout": false,
+      "ms": 3573,
+      "tail": "[1] 静态合同 / 接线 / 安全（辅助检查）\n  PASS 核心真实模块普通动态 import（已合并），失败不永久缓存可重试\n  PASS 加载失败简洁报错可重试（无开发术语）\n  PASS 类型只从合同共享类型引入\n  PASS 约束判定复用实际执行计划与核心 constraintRefusal（无 UI 镜像）\n  PASS 下线引擎历史候选明确标记且不可局部重算\n  PASS 不发明 API：listVectorRebuild\n  PASS 不发明 API：rerunVectorRebuildObject\n  PASS 不发明 API：rebuildPartial\n  PASS 不发明 API：deleteVectorRebuild\n  PASS 不发明 API：exportVectorRebuild\n  PASS 菜单只留一个「矢量重建」入口，无旧描摹并排按钮\n  PASS 入口打开面板（setVectorRebuildNodeId）\n  PASS 入口短说明，不宣称未验收约束能力\n  PASS uiStore 字段/setter/进入清 mediaEdit\n  PASS App lazy + selector + 挂载\n  PASS 引擎文案按实验候选表述\n  PASS 几何命中按对象合同（缺路径/无几何不可选并给原因）\n  PASS CAS 权威版/待存补丁串行队列存在\n  PASS 保存返回值即 CAS 新版直接回写权威/本地（不丢返回值、无 toSave 回落）\n  PASS runVectorRebuild 返回已持久化草稿：runAll 段先 flush CAS 队列且不再重复 save\n  PASS apply 由核心同事务保存：apply 段先 flush、不再 patch/save，重读实际草稿（带 signal）防迟到\n  PASS 取消绕过 action 防重锁：点击即 abort + 核心取消\n  PASS 命中层受控渲染 fillRule（显式收窄 evenodd/nonzero）/transform/stroke/strokeWidth/opacity（无 spread）\n  PASS 孔洞按 fillRule 命中、描边按描边几何命中（不按包围盒）\n  PASS 两种可运行模式\n  PASS 局部重算真实接线：仅受约束候选 document + face 选择可用，走 runVectorRebuildLocal\n  PASS 问题定位：bounds 裁限后图上定位框 + 滚动到可见（只读不改参数）\n  PASS 编辑结构统计：权威共享锚点去重，无文档不伪造锚点\n  PASS fixture 仅供只读布局且DEV限定，动作测试不扩大产品权限\n  PASS 生产 fixture 拒绝 + QA 只读不假造成功\n  PASS FAIL 禁止应用\n  PASS 运行中关闭后台继续（文案明确）\n  PASS 不用 dangerouslySetInnerHTML / 原生 select\n  PASS CSS 只用主题令牌 + 允许的单条抬层\n  PASS 等比舞台：显式 px 尺寸 + flex:none + object-fit:contain\n  PASS QA 页 DEV 装载含运行/竖图/宽条/CAS只读预设与 document 统计数据\n[2] 真实 DOM 行为测试（Playwright + 隔离 Vite，仅 QA 布局页）\n  FAIL 行为测试未能执行/中断：page.goto: net::ERR_CONNECTION_REFUSED at http://[::1]:1430/scripts/qa/vector-rebuild.html\nCall log:\n\u001b[2m  - navigating to \"http://[::1]:1430/scripts/qa/vector-rebuild.html\", waiting until \"domcontentloaded\"\u001b[22m\n\n  （若为环境阻塞请如实记录；不得以桩替换过关）\n[3] 依赖状态\n  core/vectorRebuild.ts 已存在：真实核心动作可在本页之外补充验证\n\n1 项未通过（其中行为测试 1）\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\current-scripts_test-vector-rebuild-ui.mjs.log"
+    }
+  },
+  {
+    "script": "scripts/test-vector-reference-projective-integration-ui.mjs",
+    "status": "基线同类失败",
+    "before": {
+      "code": 1,
+      "timeout": false,
+      "ms": 141,
+      "tail": "node:internal/fs/promises:637\r\n  return new FileHandle(await PromisePrototypeThen(\r\n                        ^\r\n\r\nError: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p12-vcore\\work\\build-cache\\p12-vcore\\baseline\\work\\agent-runs\\20261027-vector-reference-production\\t4b\\integration-final-2\\protocol.mjs'\r\n    at async open (node:internal/fs/promises:637:25)\r\n    at async Object.readFile (node:internal/fs/promises:1269:14)\r\n    at async file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/baseline/scripts/test-vector-reference-projective-integration-ui.mjs:18:14 {\r\n  errno: -4058,\r\n  code: 'ENOENT',\r\n  syscall: 'open',\r\n  path: 'G:\\\\Project\\\\momo-wt\\\\p12-vcore\\\\work\\\\build-cache\\\\p12-vcore\\\\baseline\\\\work\\\\agent-runs\\\\20261027-vector-reference-production\\\\t4b\\\\integration-final-2\\\\protocol.mjs'\r\n}\r\n\r\nNode.js v24.14.0\r\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\baseline-scripts_test-vector-reference-projective-integration-ui.mjs.log"
+    },
+    "after": {
+      "code": 1,
+      "timeout": false,
+      "ms": 131,
+      "tail": "node:internal/fs/promises:637\r\n  return new FileHandle(await PromisePrototypeThen(\r\n                        ^\r\n\r\nError: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p12-vcore\\work\\build-cache\\p12-vcore\\current\\work\\agent-runs\\20261027-vector-reference-production\\t4b\\integration-final-2\\protocol.mjs'\r\n    at async open (node:internal/fs/promises:637:25)\r\n    at async Object.readFile (node:internal/fs/promises:1269:14)\r\n    at async file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/current/scripts/test-vector-reference-projective-integration-ui.mjs:18:14 {\r\n  errno: -4058,\r\n  code: 'ENOENT',\r\n  syscall: 'open',\r\n  path: 'G:\\\\Project\\\\momo-wt\\\\p12-vcore\\\\work\\\\build-cache\\\\p12-vcore\\\\current\\\\work\\\\agent-runs\\\\20261027-vector-reference-production\\\\t4b\\\\integration-final-2\\\\protocol.mjs'\r\n}\r\n\r\nNode.js v24.14.0\r\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\current-scripts_test-vector-reference-projective-integration-ui.mjs.log"
+    }
+  },
+  {
+    "script": "scripts/test-vector-reference-projective-integration.mjs",
+    "status": "基线同类失败",
+    "before": {
+      "code": 1,
+      "timeout": false,
+      "ms": 7187,
+      "tail": "▲ [WARNING] \"import.meta\" is not available with the \"iife\" output format and will be empty [empty-import-meta]\n\n    src/core/vectorRebuild/structured/client.ts:12:70:\n      12 │ ...L('./structuredWorker.ts',import.meta.url),{type:'module'}),bus...\n         ╵                              ~~~~~~~~~~~\n\n  You need to set the output format to \"esm\" for \"import.meta\" to work correctly.\n\nPASS TS审计两属性严格接受及拒绝\nPASS clipPathUnits严格枚举及裁切环继续拒绝\nFAIL schema2真实runner成功并持久回开 AssertionError [ERR_ASSERTION]: Cannot read properties of undefined (reading 'some')\n\n'failed' !== 'done'\n\nFAIL 原图参考实际PNG不借用模型通过 AssertionError [ERR_ASSERTION]: Cannot read properties of undefined (reading 'some')\n\n'failed' !== 'done'\n\nFAIL 原图参考实际jpeg不借用模型通过 AssertionError [ERR_ASSERTION]: Cannot read properties of undefined (reading 'some')\n\n'failed' !== 'done'\n\nFAIL 原图参考实际webp不借用模型通过 AssertionError [ERR_ASSERTION]: Cannot read properties of undefined (reading 'some')\n\n'failed' !== 'done'\n\nFAIL 原图参考禁止静默送旧高清拟合 AssertionError [ERR_ASSERTION]: The \"string\" argument must be of type string. Received type undefined (undefined)\nPASS 生成参考拒绝与权威referenceToSource不符的plan矩阵\nPASS 原图参考拒绝与权威referenceToSource不符的plan矩阵\nFAIL v2坏route/schema/报告/母版拒绝整稿且原记录不被改写 Error: page.evaluate: TypeError: Cannot read properties of undefined (reading 'calibration')\n    at c.referenceRedraw.calibration.schemaVersion (eval at evaluate (:311:30), <anonymous>:1:120)\n    at eval (eval at evaluate (:311:30), <anonymous>:1:858)\n    at Array.map (<anonymous>)\n    at eval (eval at evaluate (:311:30), <anonymous>:1:816)\n    at async <anonymous>:337:30\nFAIL 独立holdout超门、母版SHA变化不落候选 AssertionError [ERR_ASSERTION]: The input did not match the regular expression /留出/. Input:\n\n\"Cannot read properties of undefined (reading 'some')\"\n\nFAIL 母版实际几何改变不借旧SHA通过 AssertionError [ERR_ASSERTION]: The input did not match the regular expression /SHA/. Input:\n\n\"Cannot read properties of undefined (reading 'some')\"\n\nPASS 同步public快照拒访问器和伪prepared，未读getter/未启动任务\nPASS SVG不能冒充source-original栅格参考\nFAIL public入口首次媒体await前冻结校准及共用严格编译 AssertionError [ERR_ASSERTION]: Cannot read properties of undefined (reading 'some')\n\n'failed' !== 'done'\n\nFAIL 存储中取消只清本次资产，保留旧候选 Error: page.evaluate: Error: Cannot read properties of undefined (reading 'some')\n    at q.until (eval at evaluate (:311:30), <anonymous>:4:215)\n    at async eval (eval at evaluate (:311:30), <anonymous>:1:69)\n    at async <anonymous>:337:30\nFAIL CAS新稿拒绝迟到写入并清本次资产 Error: page.evaluate: Error: Cannot read properties of undefined (reading 'some')\n    at q.until (eval at evaluate (:311:30), <anonymous>:4:215)\n    at async eval (eval at evaluate (:311:30), <anonymous>:1:85)\n    at async <anonymous>:337:30\nFAIL 参考实际字节被改写拒绝并回收 Error: page.evaluate: Error: Cannot read properties of undefined (reading 'some')\n    at q.until (eval at evaluate (:311:30), <anonymous>:4:215)\n    at async eval (eval at evaluate (:311:30), <anonymous>:1:69)\n    at async <anonymous>:337:30\nFAIL 完整clip/孔洞保存实际momoflow和SVG后回开渲染，采用仍同SVG Error: page.evaluate: Error: Cannot read properties of undefined (reading 'some')\n    at eval (eval at evaluate (:311:30), <anonymous>:6:58)\n    at async <anonymous>:337:30\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\baseline-scripts_test-vector-reference-projective-integration.mjs.log"
+    },
+    "after": {
+      "code": 1,
+      "timeout": false,
+      "ms": 8957,
+      "tail": "▲ [WARNING] \"import.meta\" is not available with the \"iife\" output format and will be empty [empty-import-meta]\n\n    src/core/vectorRebuild/structured/client.ts:12:70:\n      12 │ ...L('./structuredWorker.ts',import.meta.url),{type:'module'}),bus...\n         ╵                              ~~~~~~~~~~~\n\n  You need to set the output format to \"esm\" for \"import.meta\" to work correctly.\n\nPASS TS审计两属性严格接受及拒绝\nPASS clipPathUnits严格枚举及裁切环继续拒绝\nFAIL schema2真实runner成功并持久回开 AssertionError [ERR_ASSERTION]: Cannot read properties of undefined (reading 'some')\n\n'failed' !== 'done'\n\nFAIL 原图参考实际PNG不借用模型通过 AssertionError [ERR_ASSERTION]: Cannot read properties of undefined (reading 'some')\n\n'failed' !== 'done'\n\nFAIL 原图参考实际jpeg不借用模型通过 AssertionError [ERR_ASSERTION]: Cannot read properties of undefined (reading 'some')\n\n'failed' !== 'done'\n\nFAIL 原图参考实际webp不借用模型通过 AssertionError [ERR_ASSERTION]: Cannot read properties of undefined (reading 'some')\n\n'failed' !== 'done'\n\nFAIL 原图参考禁止静默送旧高清拟合 AssertionError [ERR_ASSERTION]: The \"string\" argument must be of type string. Received type undefined (undefined)\nPASS 生成参考拒绝与权威referenceToSource不符的plan矩阵\nPASS 原图参考拒绝与权威referenceToSource不符的plan矩阵\nFAIL v2坏route/schema/报告/母版拒绝整稿且原记录不被改写 Error: page.evaluate: TypeError: Cannot read properties of undefined (reading 'calibration')\n    at c.referenceRedraw.calibration.schemaVersion (eval at evaluate (:311:30), <anonymous>:1:120)\n    at eval (eval at evaluate (:311:30), <anonymous>:1:858)\n    at Array.map (<anonymous>)\n    at eval (eval at evaluate (:311:30), <anonymous>:1:816)\n    at async <anonymous>:337:30\nFAIL 独立holdout超门、母版SHA变化不落候选 AssertionError [ERR_ASSERTION]: The input did not match the regular expression /留出/. Input:\n\n\"Cannot read properties of undefined (reading 'some')\"\n\nFAIL 母版实际几何改变不借旧SHA通过 AssertionError [ERR_ASSERTION]: The input did not match the regular expression /SHA/. Input:\n\n\"Cannot read properties of undefined (reading 'some')\"\n\nPASS 同步public快照拒访问器和伪prepared，未读getter/未启动任务\nPASS SVG不能冒充source-original栅格参考\nFAIL public入口首次媒体await前冻结校准及共用严格编译 AssertionError [ERR_ASSERTION]: Cannot read properties of undefined (reading 'some')\n\n'failed' !== 'done'\n\nFAIL 存储中取消只清本次资产，保留旧候选 Error: page.evaluate: Error: Cannot read properties of undefined (reading 'some')\n    at q.until (eval at evaluate (:311:30), <anonymous>:4:215)\n    at async eval (eval at evaluate (:311:30), <anonymous>:1:69)\n    at async <anonymous>:337:30\nFAIL CAS新稿拒绝迟到写入并清本次资产 Error: page.evaluate: Error: Cannot read properties of undefined (reading 'some')\n    at q.until (eval at evaluate (:311:30), <anonymous>:4:215)\n    at async eval (eval at evaluate (:311:30), <anonymous>:1:85)\n    at async <anonymous>:337:30\nFAIL 参考实际字节被改写拒绝并回收 Error: page.evaluate: Error: Cannot read properties of undefined (reading 'some')\n    at q.until (eval at evaluate (:311:30), <anonymous>:4:215)\n    at async eval (eval at evaluate (:311:30), <anonymous>:1:69)\n    at async <anonymous>:337:30\nFAIL 完整clip/孔洞保存实际momoflow和SVG后回开渲染，采用仍同SVG Error: page.evaluate: Error: Cannot read properties of undefined (reading 'some')\n    at eval (eval at evaluate (:311:30), <anonymous>:6:58)\n    at async <anonymous>:337:30\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\current-scripts_test-vector-reference-projective-integration.mjs.log"
+    }
+  },
+  {
+    "script": "scripts/test-vector-reference-projective-visibility.mjs",
+    "status": "PASS",
+    "before": {
+      "code": 0,
+      "timeout": false,
+      "ms": 104229,
+      "tail": "quare-corner-occluded-1\",\n        \"scale\": 8,\n        \"samples\": [\n          {\n            \"point\": [\n              -4.8,\n              1.8\n            ],\n            \"alpha\": 0\n          },\n          {\n            \"point\": [\n              -4.8,\n              2.2\n            ],\n            \"alpha\": 255\n          }\n        ],\n        \"dom\": {\n          \"masks\": 0,\n          \"paths\": 3,\n          \"brokenClipRefs\": 0\n        },\n        \"maxDomDepth\": 4\n      },\n      {\n        \"name\": \"square-corner-control-2\",\n        \"scale\": 8,\n        \"samples\": [\n          {\n            \"point\": [\n              -1.8,\n              -4.8\n            ],\n            \"alpha\": 191\n          },\n          {\n            \"point\": [\n              -2.2,\n              -4.8\n            ],\n            \"alpha\": 255\n          }\n        ],\n        \"dom\": {\n          \"masks\": 0,\n          \"paths\": 1,\n          \"brokenClipRefs\": 0\n        },\n        \"maxDomDepth\": 2\n      },\n      {\n        \"name\": \"square-corner-occluded-2\",\n        \"scale\": 8,\n        \"samples\": [\n          {\n            \"point\": [\n              -1.8,\n              -4.8\n            ],\n            \"alpha\": 0\n          },\n          {\n            \"point\": [\n              -2.2,\n              -4.8\n            ],\n            \"alpha\": 255\n          }\n        ],\n        \"dom\": {\n          \"masks\": 0,\n          \"paths\": 3,\n          \"brokenClipRefs\": 0\n        },\n        \"maxDomDepth\": 4\n      },\n      {\n        \"name\": \"square-corner-control-3\",\n        \"scale\": 8,\n        \"samples\": [\n          {\n            \"point\": [\n              4.8,\n              -1.8\n            ],\n            \"alpha\": 191\n          },\n          {\n            \"point\": [\n              4.8,\n              -2.2\n            ],\n            \"alpha\": 255\n          }\n        ],\n        \"dom\": {\n          \"masks\": 0,\n          \"paths\": 1,\n          \"brokenClipRefs\": 0\n        },\n        \"maxDomDepth\": 2\n      },\n      {\n        \"name\": \"square-corner-occluded-3\",\n        \"scale\": 8,\n        \"samples\": [\n          {\n            \"point\": [\n              4.8,\n              -1.8\n            ],\n            \"alpha\": 0\n          },\n          {\n            \"point\": [\n              4.8,\n              -2.2\n            ],\n            \"alpha\": 255\n          }\n        ],\n        \"dom\": {\n          \"masks\": 0,\n          \"paths\": 3,\n          \"brokenClipRefs\": 0\n        },\n        \"maxDomDepth\": 4\n      }\n    ],\n    \"legacyAudit\": {\n      \"ok\": true,\n      \"svg\": \"<svg xmlns=\\\"http://www.w3.org/2000/svg\\\" viewBox=\\\"0 0 20 20\\\"><defs><clipPath id=\\\"pv-0-0\\\" clipPathUnits=\\\"userSpaceOnUse\\\"><path d=\\\"M -0.06 -0.06 L 20 -0.06 L 20 20 L -0.06 20 Z M 0 0 L 2 0 L 2 2 L 0 2 Z\\\" clip-rule=\\\"evenodd\\\"/><path d=\\\"\\\"/></clipPath></defs><g clip-path=\\\"url(#pv-0-0)\\\"><path id=\\\"design-0\\\" d=\\\"M 0 0 C 1 1 2 2 3 3\\\" fill=\\\"none\\\" fill-rule=\\\"nonzero\\\" stroke=\\\"#e11d48\\\" stroke-width=\\\"0.12\\\" stroke-linecap=\\\"round\\\" stroke-linejoin=\\\"round\\\" opacity=\\\"1\\\"/></g></svg>\"\n    },\n    \"invalidClipRuleAudit\": {\n      \"ok\": false,\n      \"reason\": \"clip-rule只允许nonzero或evenodd\"\n    }\n  },\n  \"nativeRuntime\": {\n    \"execPath\": \"C:\\\\Program Files\\\\nodejs\\\\node.exe\",\n    \"platform\": \"win32\",\n    \"node\": \"v24.14.0\",\n    \"TEMP\": \"G:\\\\Project\\\\momo-wt\\\\p12-vcore\\\\work\\\\build-cache\\\\p12-vcore\",\n    \"TMP\": \"G:\\\\Project\\\\momo-wt\\\\p12-vcore\\\\work\\\\build-cache\\\\p12-vcore\",\n    \"TMPDIR\": \"G:\\\\Project\\\\momo-wt\\\\p12-vcore\\\\work\\\\build-cache\\\\p12-vcore\",\n    \"outputRealPath\": \"G:\\\\Project\\\\momo-wt\\\\p12-vcore\\\\work\\\\build-cache\\\\p12-vcore\\\\baseline\\\\work\\\\agent-runs\\\\20261027-vector-reference-production\\\\t3a\\\\.build\"\n  },\n  \"scope\": \"已知普通三次Bezier与显式T2面域的逐面隐藏线裁切；不是母版拟合、物理渲染、UI集成或真实案例验收。\",\n  \"renderer\": \"隔离headless Chrome，本地合成SVG，browser profile/PNG/SVG均在证据目录G:\\\\Project\\\\momo-wt\\\\p12-vcore\\\\work\\\\build-cache\\\\p12-vcore\\\\baseline\\\\work\\\\agent-runs\\\\20261027-vector-reference-production\\\\t3a\\\\.build。\",\n  \"legacyAudit\": \"T4审计已严格支持clip-rule与clipPathUnits；浏览器保留合法SVG并拒绝非法clip-rule，继续验证实际PNG/Alpha。\"\n}\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\baseline-scripts_test-vector-reference-projective-visibility.mjs.log"
+    },
+    "after": {
+      "code": 0,
+      "timeout": false,
+      "ms": 112130,
+      "tail": "\"square-corner-occluded-1\",\n        \"scale\": 8,\n        \"samples\": [\n          {\n            \"point\": [\n              -4.8,\n              1.8\n            ],\n            \"alpha\": 0\n          },\n          {\n            \"point\": [\n              -4.8,\n              2.2\n            ],\n            \"alpha\": 255\n          }\n        ],\n        \"dom\": {\n          \"masks\": 0,\n          \"paths\": 3,\n          \"brokenClipRefs\": 0\n        },\n        \"maxDomDepth\": 4\n      },\n      {\n        \"name\": \"square-corner-control-2\",\n        \"scale\": 8,\n        \"samples\": [\n          {\n            \"point\": [\n              -1.8,\n              -4.8\n            ],\n            \"alpha\": 191\n          },\n          {\n            \"point\": [\n              -2.2,\n              -4.8\n            ],\n            \"alpha\": 255\n          }\n        ],\n        \"dom\": {\n          \"masks\": 0,\n          \"paths\": 1,\n          \"brokenClipRefs\": 0\n        },\n        \"maxDomDepth\": 2\n      },\n      {\n        \"name\": \"square-corner-occluded-2\",\n        \"scale\": 8,\n        \"samples\": [\n          {\n            \"point\": [\n              -1.8,\n              -4.8\n            ],\n            \"alpha\": 0\n          },\n          {\n            \"point\": [\n              -2.2,\n              -4.8\n            ],\n            \"alpha\": 255\n          }\n        ],\n        \"dom\": {\n          \"masks\": 0,\n          \"paths\": 3,\n          \"brokenClipRefs\": 0\n        },\n        \"maxDomDepth\": 4\n      },\n      {\n        \"name\": \"square-corner-control-3\",\n        \"scale\": 8,\n        \"samples\": [\n          {\n            \"point\": [\n              4.8,\n              -1.8\n            ],\n            \"alpha\": 191\n          },\n          {\n            \"point\": [\n              4.8,\n              -2.2\n            ],\n            \"alpha\": 255\n          }\n        ],\n        \"dom\": {\n          \"masks\": 0,\n          \"paths\": 1,\n          \"brokenClipRefs\": 0\n        },\n        \"maxDomDepth\": 2\n      },\n      {\n        \"name\": \"square-corner-occluded-3\",\n        \"scale\": 8,\n        \"samples\": [\n          {\n            \"point\": [\n              4.8,\n              -1.8\n            ],\n            \"alpha\": 0\n          },\n          {\n            \"point\": [\n              4.8,\n              -2.2\n            ],\n            \"alpha\": 255\n          }\n        ],\n        \"dom\": {\n          \"masks\": 0,\n          \"paths\": 3,\n          \"brokenClipRefs\": 0\n        },\n        \"maxDomDepth\": 4\n      }\n    ],\n    \"legacyAudit\": {\n      \"ok\": true,\n      \"svg\": \"<svg xmlns=\\\"http://www.w3.org/2000/svg\\\" viewBox=\\\"0 0 20 20\\\"><defs><clipPath id=\\\"pv-0-0\\\" clipPathUnits=\\\"userSpaceOnUse\\\"><path d=\\\"M -0.06 -0.06 L 20 -0.06 L 20 20 L -0.06 20 Z M 0 0 L 2 0 L 2 2 L 0 2 Z\\\" clip-rule=\\\"evenodd\\\"/><path d=\\\"\\\"/></clipPath></defs><g clip-path=\\\"url(#pv-0-0)\\\"><path id=\\\"design-0\\\" d=\\\"M 0 0 C 1 1 2 2 3 3\\\" fill=\\\"none\\\" fill-rule=\\\"nonzero\\\" stroke=\\\"#e11d48\\\" stroke-width=\\\"0.12\\\" stroke-linecap=\\\"round\\\" stroke-linejoin=\\\"round\\\" opacity=\\\"1\\\"/></g></svg>\"\n    },\n    \"invalidClipRuleAudit\": {\n      \"ok\": false,\n      \"reason\": \"clip-rule只允许nonzero或evenodd\"\n    }\n  },\n  \"nativeRuntime\": {\n    \"execPath\": \"C:\\\\Program Files\\\\nodejs\\\\node.exe\",\n    \"platform\": \"win32\",\n    \"node\": \"v24.14.0\",\n    \"TEMP\": \"G:\\\\Project\\\\momo-wt\\\\p12-vcore\\\\work\\\\build-cache\\\\p12-vcore\",\n    \"TMP\": \"G:\\\\Project\\\\momo-wt\\\\p12-vcore\\\\work\\\\build-cache\\\\p12-vcore\",\n    \"TMPDIR\": \"G:\\\\Project\\\\momo-wt\\\\p12-vcore\\\\work\\\\build-cache\\\\p12-vcore\",\n    \"outputRealPath\": \"G:\\\\Project\\\\momo-wt\\\\p12-vcore\\\\work\\\\build-cache\\\\p12-vcore\\\\current\\\\work\\\\agent-runs\\\\20261027-vector-reference-production\\\\t3a\\\\.build\"\n  },\n  \"scope\": \"已知普通三次Bezier与显式T2面域的逐面隐藏线裁切；不是母版拟合、物理渲染、UI集成或真实案例验收。\",\n  \"renderer\": \"隔离headless Chrome，本地合成SVG，browser profile/PNG/SVG均在证据目录G:\\\\Project\\\\momo-wt\\\\p12-vcore\\\\work\\\\build-cache\\\\p12-vcore\\\\current\\\\work\\\\agent-runs\\\\20261027-vector-reference-production\\\\t3a\\\\.build。\",\n  \"legacyAudit\": \"T4审计已严格支持clip-rule与clipPathUnits；浏览器保留合法SVG并拒绝非法clip-rule，继续验证实际PNG/Alpha。\"\n}\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\current-scripts_test-vector-reference-projective-visibility.mjs.log"
+    }
+  },
+  {
+    "script": "scripts/test-vector-reference.mjs",
+    "status": "双侧超时（非通过）",
+    "before": {
+      "code": null,
+      "timeout": true,
+      "ms": 120055,
+      "tail": "PASS 真实draft往返保留独立参考、原source和旧候选，参考输入不共享\nPASS 参考损坏或来源不符拒绝整份draft，不静默丢字段\nPASS 真实media将当前和历史参考按hash保全且不改输入\nPASS schema1固定256Tile和32 overlap，不依赖自动估算\nFAIL 固定在位模型请求2x且独立挂接，原图/候选/旧参考不删 AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n\n'failed' !== 'done'\n\nPASS 无成功事件或明确跳过去压缩均记录未确认\nFAIL 缺在位模型明确失败且不调用下载/推理，保留旧ref AssertionError [ERR_ASSERTION]: The input did not match the regular expression /模型|在位/. Input:\n\n\"Cannot read properties of undefined (reading 'some')\"\n\nPASS 1536边界允许、1537明确拒绝，原图仍可直接重建\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\baseline-scripts_test-vector-reference.mjs.log"
+    },
+    "after": {
+      "code": null,
+      "timeout": true,
+      "ms": 120052,
+      "tail": "PASS 真实draft往返保留独立参考、原source和旧候选，参考输入不共享\nPASS 参考损坏或来源不符拒绝整份draft，不静默丢字段\nPASS 真实media将当前和历史参考按hash保全且不改输入\nPASS schema1固定256Tile和32 overlap，不依赖自动估算\nFAIL 固定在位模型请求2x且独立挂接，原图/候选/旧参考不删 AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n\n'failed' !== 'done'\n\nPASS 无成功事件或明确跳过去压缩均记录未确认\nFAIL 缺在位模型明确失败且不调用下载/推理，保留旧ref AssertionError [ERR_ASSERTION]: The input did not match the regular expression /模型|在位/. Input:\n\n\"Cannot read properties of undefined (reading 'some')\"\n\nPASS 1536边界允许、1537明确拒绝，原图仍可直接重建\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\current-scripts_test-vector-reference.mjs.log"
+    }
+  },
+  {
+    "script": "scripts/test-vector-structure-analysis.mjs",
+    "status": "环境阻塞",
+    "reason": "脚本硬编码工作区外的项目路径，遵守本轮范围未执行"
+  },
+  {
+    "script": "scripts/test-vector-structure-plan.mjs",
+    "status": "PASS",
+    "before": {
+      "code": 0,
+      "timeout": false,
+      "ms": 404,
+      "tail": "PASS 程序绑定来源和确定性独立ID，模型不具有审批权\nPASS 原图和参考来源分别绑定且不共享输入引用\nPASS 来源必须有效SHA256和正安全整数尺寸\nPASS 模型额外来源、稳定ID、审批和unknown字段一律拒绝\nPASS 必填字段、对象类型和布尔冒充值不得静默接受\nPASS bbox必须四个有限number，禁止布尔值、越界和退化且不clamp\nPASS uncertain必须存在但可空，空部件和空preserve不强造细节\nPASS 同名不同位置是独立部件，完全重复记录拒绝而不合并\nPASS 文本trim后保留含义，禁止空白、类型错误及超长而非截断\nPASS 数组预算边界完整接收，超预算整单拒绝且原输入保留\nPASS JSON解析失败、代码围栏和超raw预算均不猜测修复\nPASS 固定模型schema只描述紧凑输入，解析输出始终partial\nPASS 两个不同部件的坏bbox错误分别准确指向各自索引\nPASS source的非法值或缺失字段分别定位hash和两个尺寸\nPASS 部件name和preserve错误保留部件与元素索引\nPASS uncertain的数组错误和元素错误携带准确路径\n16/16项通过\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\baseline-scripts_test-vector-structure-plan.mjs.log"
+    },
+    "after": {
+      "code": 0,
+      "timeout": false,
+      "ms": 415,
+      "tail": "PASS 程序绑定来源和确定性独立ID，模型不具有审批权\nPASS 原图和参考来源分别绑定且不共享输入引用\nPASS 来源必须有效SHA256和正安全整数尺寸\nPASS 模型额外来源、稳定ID、审批和unknown字段一律拒绝\nPASS 必填字段、对象类型和布尔冒充值不得静默接受\nPASS bbox必须四个有限number，禁止布尔值、越界和退化且不clamp\nPASS uncertain必须存在但可空，空部件和空preserve不强造细节\nPASS 同名不同位置是独立部件，完全重复记录拒绝而不合并\nPASS 文本trim后保留含义，禁止空白、类型错误及超长而非截断\nPASS 数组预算边界完整接收，超预算整单拒绝且原输入保留\nPASS JSON解析失败、代码围栏和超raw预算均不猜测修复\nPASS 固定模型schema只描述紧凑输入，解析输出始终partial\nPASS 两个不同部件的坏bbox错误分别准确指向各自索引\nPASS source的非法值或缺失字段分别定位hash和两个尺寸\nPASS 部件name和preserve错误保留部件与元素索引\nPASS uncertain的数组错误和元素错误携带准确路径\n16/16项通过\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\current-scripts_test-vector-structure-plan.mjs.log"
+    }
+  },
+  {
+    "script": "scripts/test-vector-structure-review.mjs",
+    "status": "环境阻塞",
+    "reason": "脚本硬编码工作区外的项目路径，遵守本轮范围未执行"
+  },
+  {
+    "script": "scripts/test-vector-structured-automatic.mjs",
+    "status": "基线同类失败",
+    "before": {
+      "code": 1,
+      "timeout": false,
+      "ms": 1882,
+      "tail": "file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/baseline/scripts/test-vector-structured-parity.mjs:12\r\n    try{await fs.access(file);}catch{throw Error(`SKIP（缺少本机证据目录）：${file}`);}\r\n                                           ^\r\n\r\nError: SKIP（缺少本机证据目录）：转矢量测试/画板 1.png\r\n    at requireEvidence (file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/baseline/scripts/test-vector-structured-parity.mjs:12:44)\r\n    at async file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/baseline/scripts/test-vector-structured-automatic.mjs:7:1\r\n\r\nNode.js v24.14.0\r\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\baseline-scripts_test-vector-structured-automatic.mjs.log"
+    },
+    "after": {
+      "code": 1,
+      "timeout": false,
+      "ms": 1614,
+      "tail": "file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/current/scripts/test-vector-structured-parity.mjs:12\r\n    try{await fs.access(file);}catch{throw Error(`SKIP（缺少本机证据目录）：${file}`);}\r\n                                           ^\r\n\r\nError: SKIP（缺少本机证据目录）：转矢量测试/画板 1.png\r\n    at requireEvidence (file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/current/scripts/test-vector-structured-parity.mjs:12:44)\r\n    at async file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/current/scripts/test-vector-structured-automatic.mjs:7:1\r\n\r\nNode.js v24.14.0\r\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\current-scripts_test-vector-structured-automatic.mjs.log"
+    }
+  },
+  {
+    "script": "scripts/test-vector-structured-checkpoint.mjs",
+    "status": "PASS",
+    "before": {
+      "code": 0,
+      "timeout": false,
+      "ms": 1891,
+      "tail": "PASS：可克隆检查点恢复，原图前置阶段零重跑，拟合进度逐轮廓上报，热/恢复路径逐字节一致\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\baseline-scripts_test-vector-structured-checkpoint.mjs.log"
+    },
+    "after": {
+      "code": 0,
+      "timeout": false,
+      "ms": 1608,
+      "tail": "PASS：可克隆检查点恢复，原图前置阶段零重跑，拟合进度逐轮廓上报，热/恢复路径逐字节一致\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\current-scripts_test-vector-structured-checkpoint.mjs.log"
+    }
+  },
+  {
+    "script": "scripts/test-vector-structured-client.mjs",
+    "status": "PASS",
+    "before": {
+      "code": 0,
+      "timeout": false,
+      "ms": 1384,
+      "tail": "PASS：第三候选检查点写入不终止其它在途任务，所有请求正常完成\nPASS：同 tick、结果先/后一个微任务，signal/显式取消均拒绝迟到结果\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\baseline-scripts_test-vector-structured-client.mjs.log"
+    },
+    "after": {
+      "code": 0,
+      "timeout": false,
+      "ms": 1600,
+      "tail": "PASS：第三候选检查点写入不终止其它在途任务，所有请求正常完成\nPASS：同 tick、结果先/后一个微任务，signal/显式取消均拒绝迟到结果\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\current-scripts_test-vector-structured-client.mjs.log"
+    }
+  },
+  {
+    "script": "scripts/test-vector-structured-compute.mjs",
+    "status": "PASS",
+    "before": {
+      "code": 0,
+      "timeout": false,
+      "ms": 2683,
+      "tail": "PASS：CPU显式选择、auto/GPU不可用回退与原因；原核心指标全部一致\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\baseline-scripts_test-vector-structured-compute.mjs.log"
+    },
+    "after": {
+      "code": 0,
+      "timeout": false,
+      "ms": 3136,
+      "tail": "PASS：CPU显式选择、auto/GPU不可用回退与原因；原核心指标全部一致\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\current-scripts_test-vector-structured-compute.mjs.log"
+    }
+  },
+  {
+    "script": "scripts/test-vector-structured-corrections.mjs",
+    "status": "PASS",
+    "before": {
+      "code": 0,
+      "timeout": false,
+      "ms": 3459,
+      "tail": "✔ ownershipLine 按检测框中心选部件，改身份不改颜色，拆分真实面并记录来源 (2.5369ms)\n✔ laceRegion 按类型与最近中心定位鞋，保留可序列化框与人工来源 (0.405ms)\n✔ ownershipLine 越界、非有限坐标及无来源以中文拒绝 (1.0293ms)\n✔ ownershipLine 类型引用不存在或无检测框时明确拒绝且不部分修改 (0.7556ms)\n✔ laceRegion 越界、非有限坐标及无来源以中文拒绝 (0.4292ms)\n✔ laceRegion 类型引用不存在或无检测框时明确拒绝且不部分修改 (0.3108ms)\n✔ ownershipLine 反向直线和另一侧语义一致，线上像素归 A；不得引用同一部件 (0.4697ms)\n✔ 顶层输入在管线校验，纯几何回退找不到语义引用时不静默跳过 (9.3067ms)\n✔ laceRegion 实际推断只转移框内墨迹，鞋与新增鞋带都标注来源，颜色不变 (25.8065ms)\nℹ tests 9\nℹ suites 0\nℹ pass 9\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 47.9014\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\baseline-scripts_test-vector-structured-corrections.mjs.log"
+    },
+    "after": {
+      "code": 0,
+      "timeout": false,
+      "ms": 2830,
+      "tail": "✔ ownershipLine 按检测框中心选部件，改身份不改颜色，拆分真实面并记录来源 (2.5196ms)\n✔ laceRegion 按类型与最近中心定位鞋，保留可序列化框与人工来源 (0.3986ms)\n✔ ownershipLine 越界、非有限坐标及无来源以中文拒绝 (1.0254ms)\n✔ ownershipLine 类型引用不存在或无检测框时明确拒绝且不部分修改 (0.6325ms)\n✔ laceRegion 越界、非有限坐标及无来源以中文拒绝 (0.4133ms)\n✔ laceRegion 类型引用不存在或无检测框时明确拒绝且不部分修改 (0.3184ms)\n✔ ownershipLine 反向直线和另一侧语义一致，线上像素归 A；不得引用同一部件 (0.466ms)\n✔ 顶层输入在管线校验，纯几何回退找不到语义引用时不静默跳过 (12.2763ms)\n✔ laceRegion 实际推断只转移框内墨迹，鞋与新增鞋带都标注来源，颜色不变 (23.991ms)\nℹ tests 9\nℹ suites 0\nℹ pass 9\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 50.1491\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\current-scripts_test-vector-structured-corrections.mjs.log"
+    }
+  },
+  {
+    "script": "scripts/test-vector-structured-i3b.mjs",
+    "status": "PASS",
+    "before": {
+      "code": 0,
+      "timeout": false,
+      "ms": 3211,
+      "tail": "PASS：默认引擎、旧稿、按检测框消歧、16px阈值、改名、SVG顺序、鞋带约束、撤销重做、序列化\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\baseline-scripts_test-vector-structured-i3b.mjs.log"
+    },
+    "after": {
+      "code": 0,
+      "timeout": false,
+      "ms": 3104,
+      "tail": "PASS：默认引擎、旧稿、按检测框消歧、16px阈值、改名、SVG顺序、鞋带约束、撤销重做、序列化\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\current-scripts_test-vector-structured-i3b.mjs.log"
+    }
+  },
+  {
+    "script": "scripts/test-vector-structured-joints.mjs",
+    "status": "基线同类失败",
+    "before": {
+      "code": 1,
+      "timeout": false,
+      "ms": 2241,
+      "tail": "node:internal/fs/promises:637\r\n  return new FileHandle(await PromisePrototypeThen(\r\n                        ^\r\n\r\nError: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p12-vcore\\work\\build-cache\\p12-vcore\\baseline\\转矢量测试\\画板 1.png'\r\n    at async open (node:internal/fs/promises:637:25)\r\n    at async Object.readFile (node:internal/fs/promises:1269:14)\r\n    at async loadInput (file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/baseline/scripts/test-vector-structured-parity.mjs:24:36)\r\n    at async file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/baseline/scripts/test-vector-structured-joints.mjs:17:14 {\r\n  errno: -4058,\r\n  code: 'ENOENT',\r\n  syscall: 'open',\r\n  path: 'G:\\\\Project\\\\momo-wt\\\\p12-vcore\\\\work\\\\build-cache\\\\p12-vcore\\\\baseline\\\\转矢量测试\\\\画板 1.png'\r\n}\r\n\r\nNode.js v24.14.0\r\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\baseline-scripts_test-vector-structured-joints.mjs.log"
+    },
+    "after": {
+      "code": 1,
+      "timeout": false,
+      "ms": 2410,
+      "tail": "node:internal/fs/promises:637\r\n  return new FileHandle(await PromisePrototypeThen(\r\n                        ^\r\n\r\nError: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p12-vcore\\work\\build-cache\\p12-vcore\\current\\转矢量测试\\画板 1.png'\r\n    at async open (node:internal/fs/promises:637:25)\r\n    at async Object.readFile (node:internal/fs/promises:1269:14)\r\n    at async loadInput (file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/current/scripts/test-vector-structured-parity.mjs:24:36)\r\n    at async file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/current/scripts/test-vector-structured-joints.mjs:17:14 {\r\n  errno: -4058,\r\n  code: 'ENOENT',\r\n  syscall: 'open',\r\n  path: 'G:\\\\Project\\\\momo-wt\\\\p12-vcore\\\\work\\\\build-cache\\\\p12-vcore\\\\current\\\\转矢量测试\\\\画板 1.png'\r\n}\r\n\r\nNode.js v24.14.0\r\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\current-scripts_test-vector-structured-joints.mjs.log"
+    }
+  },
+  {
+    "script": "scripts/test-vector-structured-manual.mjs",
+    "status": "基线同类失败",
+    "before": {
+      "code": 1,
+      "timeout": false,
+      "ms": 2112,
+      "tail": "PASS de Casteljau 形状采样最大误差 1.9860273225978185e-15\nPASS 删点最小二乘采样偏差 0.5806149418901917\nnode:internal/fs/promises:637\r\n  return new FileHandle(await PromisePrototypeThen(\r\n                        ^\r\n\r\nError: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p12-vcore\\work\\build-cache\\p12-vcore\\baseline\\转矢量测试\\画板 1.png'\r\n    at async open (node:internal/fs/promises:637:25)\r\n    at async Object.readFile (node:internal/fs/promises:1269:14)\r\n    at async loadInput (file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/baseline/scripts/test-vector-structured-parity.mjs:24:36)\r\n    at async file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/baseline/scripts/test-vector-structured-manual.mjs:14:77 {\r\n  errno: -4058,\r\n  code: 'ENOENT',\r\n  syscall: 'open',\r\n  path: 'G:\\\\Project\\\\momo-wt\\\\p12-vcore\\\\work\\\\build-cache\\\\p12-vcore\\\\baseline\\\\转矢量测试\\\\画板 1.png'\r\n}\r\n\r\nNode.js v24.14.0\r\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\baseline-scripts_test-vector-structured-manual.mjs.log"
+    },
+    "after": {
+      "code": 1,
+      "timeout": false,
+      "ms": 2523,
+      "tail": "PASS de Casteljau 形状采样最大误差 1.9860273225978185e-15\nPASS 删点最小二乘采样偏差 0.5806149418901917\nnode:internal/fs/promises:637\r\n  return new FileHandle(await PromisePrototypeThen(\r\n                        ^\r\n\r\nError: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p12-vcore\\work\\build-cache\\p12-vcore\\current\\转矢量测试\\画板 1.png'\r\n    at async open (node:internal/fs/promises:637:25)\r\n    at async Object.readFile (node:internal/fs/promises:1269:14)\r\n    at async loadInput (file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/current/scripts/test-vector-structured-parity.mjs:24:36)\r\n    at async file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/current/scripts/test-vector-structured-manual.mjs:14:77 {\r\n  errno: -4058,\r\n  code: 'ENOENT',\r\n  syscall: 'open',\r\n  path: 'G:\\\\Project\\\\momo-wt\\\\p12-vcore\\\\work\\\\build-cache\\\\p12-vcore\\\\current\\\\转矢量测试\\\\画板 1.png'\r\n}\r\n\r\nNode.js v24.14.0\r\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\current-scripts_test-vector-structured-manual.mjs.log"
+    }
+  },
+  {
+    "script": "scripts/test-vector-structured-panel.mjs",
+    "status": "PASS",
+    "before": {
+      "code": 0,
+      "timeout": false,
+      "ms": 2250,
+      "tail": "PASS：真实无掩码几何回退、严格坏数据拒绝、SVG保存回开逐字节一致、移动持久化及撤销重做\nPASS：新引擎类型/草稿严格校验、5MB单候选预算、损坏字段带原因拒绝\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\baseline-scripts_test-vector-structured-panel.mjs.log"
+    },
+    "after": {
+      "code": 0,
+      "timeout": false,
+      "ms": 2096,
+      "tail": "PASS：真实无掩码几何回退、严格坏数据拒绝、SVG保存回开逐字节一致、移动持久化及撤销重做\nPASS：新引擎类型/草稿严格校验、5MB单候选预算、损坏字段带原因拒绝\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\current-scripts_test-vector-structured-panel.mjs.log"
+    }
+  },
+  {
+    "script": "scripts/test-vector-structured-parallel-chrome.mjs",
+    "status": "基线同类失败",
+    "before": {
+      "code": 1,
+      "timeout": false,
+      "ms": 1600,
+      "tail": "node:internal/fs/promises:953\r\n  const result = await PromisePrototypeThen(\r\n                 ^\r\n\r\nError: ENOENT: no such file or directory, scandir 'G:\\Project\\momo-wt\\p12-vcore\\work\\build-cache\\p12-vcore\\baseline\\dist\\assets'\r\n    at async Object.readdir (node:internal/fs/promises:953:18)\r\n    at async file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/baseline/scripts/test-vector-structured-parallel-chrome.mjs:10:16 {\r\n  errno: -4058,\r\n  code: 'ENOENT',\r\n  syscall: 'scandir',\r\n  path: 'G:\\\\Project\\\\momo-wt\\\\p12-vcore\\\\work\\\\build-cache\\\\p12-vcore\\\\baseline\\\\dist\\\\assets'\r\n}\r\n\r\nNode.js v24.14.0\r\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\baseline-scripts_test-vector-structured-parallel-chrome.mjs.log"
+    },
+    "after": {
+      "code": 1,
+      "timeout": false,
+      "ms": 1608,
+      "tail": "node:internal/fs/promises:953\r\n  const result = await PromisePrototypeThen(\r\n                 ^\r\n\r\nError: ENOENT: no such file or directory, scandir 'G:\\Project\\momo-wt\\p12-vcore\\work\\build-cache\\p12-vcore\\current\\dist\\assets'\r\n    at async Object.readdir (node:internal/fs/promises:953:18)\r\n    at async file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/current/scripts/test-vector-structured-parallel-chrome.mjs:10:16 {\r\n  errno: -4058,\r\n  code: 'ENOENT',\r\n  syscall: 'scandir',\r\n  path: 'G:\\\\Project\\\\momo-wt\\\\p12-vcore\\\\work\\\\build-cache\\\\p12-vcore\\\\current\\\\dist\\\\assets'\r\n}\r\n\r\nNode.js v24.14.0\r\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\current-scripts_test-vector-structured-parallel-chrome.mjs.log"
+    }
+  },
+  {
+    "script": "scripts/test-vector-structured-parallel-fit.mjs",
+    "status": "PASS",
+    "before": {
+      "code": 0,
+      "timeout": false,
+      "ms": 11304,
+      "tail": "PASS：construct 回退、全字段一致、池终止、后续禁用、诊断\nPASS：error 回退、全字段一致、池终止、后续禁用、诊断\nPASS：messageerror 回退、全字段一致、池终止、后续禁用、诊断\nPASS：silent 回退、全字段一致、池终止、后续禁用、诊断\nPASS：post 回退、全字段一致、池终止、后续禁用、诊断\nPASS：reply-error 回退、全字段一致、池终止、后续禁用、诊断\nPASS：透明白底形上下文跨分片传递，默认与最简档串并行逐字段一致\nPASS：成功路径逐字段一致、并行池复用、规模超时、成功后失败仍禁用\nPASS：run 首次失败后 run/M1 共用禁用状态、结果逐字段一致及诊断\nPASS：refit 首次失败后 run/M1 共用禁用状态、结果逐字段一致及诊断\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\baseline-scripts_test-vector-structured-parallel-fit.mjs.log"
+    },
+    "after": {
+      "code": 0,
+      "timeout": false,
+      "ms": 10242,
+      "tail": "PASS：construct 回退、全字段一致、池终止、后续禁用、诊断\nPASS：error 回退、全字段一致、池终止、后续禁用、诊断\nPASS：messageerror 回退、全字段一致、池终止、后续禁用、诊断\nPASS：silent 回退、全字段一致、池终止、后续禁用、诊断\nPASS：post 回退、全字段一致、池终止、后续禁用、诊断\nPASS：reply-error 回退、全字段一致、池终止、后续禁用、诊断\nPASS：透明白底形上下文跨分片传递，默认与最简档串并行逐字段一致\nPASS：成功路径逐字段一致、并行池复用、规模超时、成功后失败仍禁用\nPASS：run 首次失败后 run/M1 共用禁用状态、结果逐字段一致及诊断\nPASS：refit 首次失败后 run/M1 共用禁用状态、结果逐字段一致及诊断\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\current-scripts_test-vector-structured-parallel-fit.mjs.log"
+    }
+  },
+  {
+    "script": "scripts/test-vector-structured-parity.mjs",
+    "status": "基线同类失败",
+    "before": {
+      "code": 1,
+      "timeout": false,
+      "ms": 1607,
+      "tail": "Error: SKIP（缺少本机证据目录）：转矢量测试/画板 1.png\n    at requireEvidence (file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/baseline/scripts/test-vector-structured-parity.mjs:12:44)\n    at async runParity (file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/baseline/scripts/test-vector-structured-parity.mjs:60:3)\n    at async file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/baseline/scripts/test-vector-structured-parity.mjs:106:7\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\baseline-scripts_test-vector-structured-parity.mjs.log"
+    },
+    "after": {
+      "code": 1,
+      "timeout": false,
+      "ms": 1528,
+      "tail": "Error: SKIP（缺少本机证据目录）：转矢量测试/画板 1.png\n    at requireEvidence (file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/current/scripts/test-vector-structured-parity.mjs:12:44)\n    at async runParity (file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/current/scripts/test-vector-structured-parity.mjs:60:3)\n    at async file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/current/scripts/test-vector-structured-parity.mjs:106:7\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\current-scripts_test-vector-structured-parity.mjs.log"
+    }
+  },
+  {
+    "script": "scripts/test-vector-structured-perf.mjs",
+    "status": "PASS",
+    "before": {
+      "code": 0,
+      "timeout": false,
+      "ms": 11694,
+      "tail": "PASS：400 组合成合法曲线不误剪；32 组完整 FitPath JSON 逐字节摘要、单侧 0.3px 限制；长轮廓少算 68678 次三次拟合\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\baseline-scripts_test-vector-structured-perf.mjs.log"
+    },
+    "after": {
+      "code": 0,
+      "timeout": false,
+      "ms": 11891,
+      "tail": "PASS：400 组合成合法曲线不误剪；32 组完整 FitPath JSON 逐字节摘要、单侧 0.3px 限制；长轮廓少算 68678 次三次拟合\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\current-scripts_test-vector-structured-perf.mjs.log"
+    }
+  },
+  {
+    "script": "scripts/test-vector-structured-refit.mjs",
+    "status": "基线同类失败",
+    "before": {
+      "code": 1,
+      "timeout": false,
+      "ms": 2436,
+      "tail": "PASS：点数容差反向单调、平滑参数正向单调、50保持现有参数\nnode:internal/fs/promises:637\r\n  return new FileHandle(await PromisePrototypeThen(\r\n                        ^\r\n\r\nError: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p12-vcore\\work\\build-cache\\p12-vcore\\baseline\\转矢量测试\\画板 1.png'\r\n    at async open (node:internal/fs/promises:637:25)\r\n    at async Object.readFile (node:internal/fs/promises:1269:14)\r\n    at async loadInput (file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/baseline/scripts/test-vector-structured-parity.mjs:24:36)\r\n    at async file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/baseline/scripts/test-vector-structured-refit.mjs:18:13 {\r\n  errno: -4058,\r\n  code: 'ENOENT',\r\n  syscall: 'open',\r\n  path: 'G:\\\\Project\\\\momo-wt\\\\p12-vcore\\\\work\\\\build-cache\\\\p12-vcore\\\\baseline\\\\转矢量测试\\\\画板 1.png'\r\n}\r\n\r\nNode.js v24.14.0\r\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\baseline-scripts_test-vector-structured-refit.mjs.log"
+    },
+    "after": {
+      "code": 1,
+      "timeout": false,
+      "ms": 2240,
+      "tail": "PASS：点数容差反向单调、平滑参数正向单调、50保持现有参数\nnode:internal/fs/promises:637\r\n  return new FileHandle(await PromisePrototypeThen(\r\n                        ^\r\n\r\nError: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p12-vcore\\work\\build-cache\\p12-vcore\\current\\转矢量测试\\画板 1.png'\r\n    at async open (node:internal/fs/promises:637:25)\r\n    at async Object.readFile (node:internal/fs/promises:1269:14)\r\n    at async loadInput (file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/current/scripts/test-vector-structured-parity.mjs:24:36)\r\n    at async file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/current/scripts/test-vector-structured-refit.mjs:18:13 {\r\n  errno: -4058,\r\n  code: 'ENOENT',\r\n  syscall: 'open',\r\n  path: 'G:\\\\Project\\\\momo-wt\\\\p12-vcore\\\\work\\\\build-cache\\\\p12-vcore\\\\current\\\\转矢量测试\\\\画板 1.png'\r\n}\r\n\r\nNode.js v24.14.0\r\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\current-scripts_test-vector-structured-refit.mjs.log"
+    }
+  },
+  {
+    "script": "scripts/test-vector-structured-simplify.mjs",
+    "status": "基线同类失败",
+    "before": {
+      "code": 1,
+      "timeout": false,
+      "ms": 3159,
+      "tail": "PASS：阶梯底形改为曲线、平滑锚点、默认及最简单侧门 305 20\nPASS：缓存/未缓存距离逐值一致及既有DP逐字段一致 9132\nnode:internal/fs/promises:637\r\n  return new FileHandle(await PromisePrototypeThen(\r\n                        ^\r\n\r\nError: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p12-vcore\\work\\build-cache\\p12-vcore\\baseline\\work\\build-cache\\vector-samples\\duck-192.png'\r\n    at async open (node:internal/fs/promises:637:25)\r\n    at async Object.readFile (node:internal/fs/promises:1269:14)\r\n    at async file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/baseline/scripts/test-vector-structured-simplify.mjs:26:34 {\r\n  errno: -4058,\r\n  code: 'ENOENT',\r\n  syscall: 'open',\r\n  path: 'G:\\\\Project\\\\momo-wt\\\\p12-vcore\\\\work\\\\build-cache\\\\p12-vcore\\\\baseline\\\\work\\\\build-cache\\\\vector-samples\\\\duck-192.png'\r\n}\r\n\r\nNode.js v24.14.0\r\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\baseline-scripts_test-vector-structured-simplify.mjs.log"
+    },
+    "after": {
+      "code": 1,
+      "timeout": false,
+      "ms": 2552,
+      "tail": "PASS：阶梯底形改为曲线、平滑锚点、默认及最简单侧门 305 20\nPASS：缓存/未缓存距离逐值一致及既有DP逐字段一致 9132\nnode:internal/fs/promises:637\r\n  return new FileHandle(await PromisePrototypeThen(\r\n                        ^\r\n\r\nError: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p12-vcore\\work\\build-cache\\p12-vcore\\current\\work\\build-cache\\vector-samples\\duck-192.png'\r\n    at async open (node:internal/fs/promises:637:25)\r\n    at async Object.readFile (node:internal/fs/promises:1269:14)\r\n    at async file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/current/scripts/test-vector-structured-simplify.mjs:26:34 {\r\n  errno: -4058,\r\n  code: 'ENOENT',\r\n  syscall: 'open',\r\n  path: 'G:\\\\Project\\\\momo-wt\\\\p12-vcore\\\\work\\\\build-cache\\\\p12-vcore\\\\current\\\\work\\\\build-cache\\\\vector-samples\\\\duck-192.png'\r\n}\r\n\r\nNode.js v24.14.0\r\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\current-scripts_test-vector-structured-simplify.mjs.log"
+    }
+  },
+  {
+    "script": "scripts/test-vector-structured-speed.mjs",
+    "status": "PASS",
+    "before": {
+      "code": 0,
+      "timeout": false,
+      "ms": 2965,
+      "tail": "PASS：内区底形最少点数显著减少；全范围单调，默认与最简误差分档 [\n   32,  33,  44,  62,  64,\n   73, 120, 128, 128, 145,\n  247\n]\nPASS：隐藏承托曲线简化，分档单侧门 14\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\baseline-scripts_test-vector-structured-speed.mjs.log"
+    },
+    "after": {
+      "code": 0,
+      "timeout": false,
+      "ms": 3156,
+      "tail": "PASS：内区底形最少点数显著减少；全范围单调，默认与最简误差分档 [\n   32,  33,  44,  62,  64,\n   73, 120, 128, 128, 145,\n  247\n]\nPASS：隐藏承托曲线简化，分档单侧门 14\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\current-scripts_test-vector-structured-speed.mjs.log"
+    }
+  },
+  {
+    "script": "scripts/test-vector-structured-unit.mjs",
+    "status": "PASS",
+    "before": {
+      "code": 0,
+      "timeout": false,
+      "ms": 3010,
+      "tail": "✔ 有符号距离区分面向外和黑剪影向内的单侧 0.3px 限制 (2.0555ms)\n✔ 实际 DP 对弯曲闭合面执行单侧检查，而非只报告偏差 (57.1932ms)\n✔ DP 使用全局最少分段，不被最长可行前缀误导 (0.9518ms)\n✔ 直线和椭圆优先采用几何原语 (6.6773ms)\n✔ 三次曲线拟合保留少量结点和 G1，记录真实双向误差 (3.5014ms)\n✔ 开放圆弧优先采用圆弧原语，内部结点 G1 连续 (3.4086ms)\n✔ 线宽在中心线邻域按像素 XOR 求解，保留最小值证据 (4.8906ms)\n✔ 沿程线宽变化超过 35% 时选择保留双侧轮廓的填充式笔触 (2.2491ms)\n✔ X 交点按切线连续性配对而非相邻分支 (0.4769ms)\n✔ T 交点保留横笔连续，奇数分支剩一个端点 (0.2769ms)\n✔ 交叉骨架四分支接成两根独立笔画且保留推断层序 (0.665ms)\n✔ 反向接续时像素样本顺序与笔画方向一致 (0.1885ms)\n✔ 鞋带绘制顺序服从连续像素证据，冲突关系明确舍弃 (0.3126ms)\n✔ 超过前景 30% 的掩码不参与竞争，多个主体子块归为一个组 (4.5335ms)\n✔ 同标签框 NMS 及文字内部感叹号压制 (0.7259ms)\n✔ T 接点可靠证据优先于先验，证据不足明确使用先验 (0.3435ms)\n✔ 层序循环时保留已接受证据，记录被舍弃关系 (0.3918ms)\n✔ 粗黑块的中轴分支不能冒充细轮廓 T 接点 (0.1021ms)\n✔ 泛称 stripe 根据同图鞋/腿框归并，不把整鞋误建主体 (0.183ms)\n✔ X 接点上下两条完整填充笔触，原墨迹并集不丢失且两者都贯穿交点 (1.045ms)\n✔ T 端点沿可见切线补入上层，记录真实端点与补全证据 (0.5243ms)\n✔ 实际鞋带导出每配对链一个独立 path，隐藏上根后下根 X 交叉仍完整 (36.7169ms)\n✔ 同部件两面间的黑分隔线以实际墨迹在面后绘制，不补成白面 (123.9196ms)\n✔ 核心漏黑、多黑分开计数，边界像素只进入旧漏黑口径 (0.6929ms)\n✔ 手的最近面归属不能越出检测局部抢占主体黑条纹 (6.4602ms)\n✔ 覆盖率 0.5 等值线含真正小数坐标，非像素台阶 (0.6454ms)\n✔ 没有任何 SAM 掩码时仍归属全部黑像素 (1.1096ms)\n✔ 实心手臂种子不沿 SAM 边缘抢占手的细轮廓 (1.4064ms)\n✔ 未检测的实心主体不能全部被邻近的已检测手臂吞并 (1.7188ms)\n✔ 文字掩码漏掉的同一字块黑像素并入文字，不另建主体 (0.9568ms)\n✔ 无掩码按几何分组，至少两个部件且只输出合法 path (220.0878ms)\n✔ 参数与序列化预算明确拒绝，不截断结果 (62.7632ms)\n✔ 单色与双色输入不因空主色簇崩溃，回退没有语义先验 (105.1339ms)\n✔ 两遍欧氏距离变换与穷举像素距离一致，保留背景补边语义 (0.7958ms)\n✔ 全透明 RGBA 不伪造白色部件，明确拒绝且保留调用方像素 (0.4718ms)\n✔ 纯自动缺少相邻接触证据时保留可见部件并报告未补全，不虚构接口 (24.5755ms)\nℹ tests 36\nℹ suites 0\nℹ pass 36\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 684.5632\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\baseline-scripts_test-vector-structured-unit.mjs.log"
+    },
+    "after": {
+      "code": 0,
+      "timeout": false,
+      "ms": 2737,
+      "tail": "✔ 有符号距离区分面向外和黑剪影向内的单侧 0.3px 限制 (1.794ms)\n✔ 实际 DP 对弯曲闭合面执行单侧检查，而非只报告偏差 (63.1639ms)\n✔ DP 使用全局最少分段，不被最长可行前缀误导 (0.8485ms)\n✔ 直线和椭圆优先采用几何原语 (8.071ms)\n✔ 三次曲线拟合保留少量结点和 G1，记录真实双向误差 (4.563ms)\n✔ 开放圆弧优先采用圆弧原语，内部结点 G1 连续 (3.7798ms)\n✔ 线宽在中心线邻域按像素 XOR 求解，保留最小值证据 (4.585ms)\n✔ 沿程线宽变化超过 35% 时选择保留双侧轮廓的填充式笔触 (2.8583ms)\n✔ X 交点按切线连续性配对而非相邻分支 (0.5378ms)\n✔ T 交点保留横笔连续，奇数分支剩一个端点 (0.2624ms)\n✔ 交叉骨架四分支接成两根独立笔画且保留推断层序 (0.6407ms)\n✔ 反向接续时像素样本顺序与笔画方向一致 (0.1956ms)\n✔ 鞋带绘制顺序服从连续像素证据，冲突关系明确舍弃 (0.3306ms)\n✔ 超过前景 30% 的掩码不参与竞争，多个主体子块归为一个组 (3.8707ms)\n✔ 同标签框 NMS 及文字内部感叹号压制 (0.6714ms)\n✔ T 接点可靠证据优先于先验，证据不足明确使用先验 (0.2467ms)\n✔ 层序循环时保留已接受证据，记录被舍弃关系 (0.4156ms)\n✔ 粗黑块的中轴分支不能冒充细轮廓 T 接点 (0.1143ms)\n✔ 泛称 stripe 根据同图鞋/腿框归并，不把整鞋误建主体 (0.1795ms)\n✔ X 接点上下两条完整填充笔触，原墨迹并集不丢失且两者都贯穿交点 (1.0729ms)\n✔ T 端点沿可见切线补入上层，记录真实端点与补全证据 (0.3945ms)\n✔ 实际鞋带导出每配对链一个独立 path，隐藏上根后下根 X 交叉仍完整 (34.7489ms)\n✔ 同部件两面间的黑分隔线以实际墨迹在面后绘制，不补成白面 (113.1229ms)\n✔ 核心漏黑、多黑分开计数，边界像素只进入旧漏黑口径 (0.7568ms)\n✔ 手的最近面归属不能越出检测局部抢占主体黑条纹 (4.8928ms)\n✔ 覆盖率 0.5 等值线含真正小数坐标，非像素台阶 (0.3016ms)\n✔ 没有任何 SAM 掩码时仍归属全部黑像素 (0.6038ms)\n✔ 实心手臂种子不沿 SAM 边缘抢占手的细轮廓 (1.4177ms)\n✔ 未检测的实心主体不能全部被邻近的已检测手臂吞并 (1.3568ms)\n✔ 文字掩码漏掉的同一字块黑像素并入文字，不另建主体 (0.5566ms)\n✔ 无掩码按几何分组，至少两个部件且只输出合法 path (237.3397ms)\n✔ 参数与序列化预算明确拒绝，不截断结果 (69.3983ms)\n✔ 单色与双色输入不因空主色簇崩溃，回退没有语义先验 (125.4727ms)\n✔ 两遍欧氏距离变换与穷举像素距离一致，保留背景补边语义 (0.8157ms)\n✔ 全透明 RGBA 不伪造白色部件，明确拒绝且保留调用方像素 (0.4008ms)\n✔ 纯自动缺少相邻接触证据时保留可见部件并报告未补全，不虚构接口 (30.0877ms)\nℹ tests 36\nℹ suites 0\nℹ pass 36\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 726.133\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\current-scripts_test-vector-structured-unit.mjs.log"
+    }
+  },
+  {
+    "script": "scripts/test-vector-structured-width-perf.mjs",
+    "status": "PASS",
+    "before": {
+      "code": 0,
+      "timeout": false,
+      "ms": 2083,
+      "tail": "PASS：12 组索引/穷举逐字段一致；10 组完整线宽校准 JSON 摘要不变；长笔触距离计算 2066550 → 72047\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\baseline-scripts_test-vector-structured-width-perf.mjs.log"
+    },
+    "after": {
+      "code": 0,
+      "timeout": false,
+      "ms": 2600,
+      "tail": "PASS：12 组索引/穷举逐字段一致；10 组完整线宽校准 JSON 摘要不变；长笔触距离计算 2066550 → 72047\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\current-scripts_test-vector-structured-width-perf.mjs.log"
+    }
+  },
+  {
+    "script": "scripts/test-vector-svg-audit.mjs",
+    "status": "基线同类失败",
+    "before": {
+      "code": 1,
+      "timeout": false,
+      "ms": 3337,
+      "tail": "✖ 真实 V2 duck-192、画板1–3与语义候选通过审计；所有 id/data-*、路径及几何原样保留 (2.5849ms)\n✔ 所有精确属性及旧 data-part/data-z 可共存，空鞋带关系和中文 id 保留 (11.4337ms)\n✔ 真实生成/重拟合/手动编辑/改名/移动/撤销重做/旧稿迁移均通过审计 (96.4718ms)\n✔ 未列名或错误元素上的 data 属性拒绝 (9.0979ms)\n✔ 已列名 data 值拒绝协议、URL、尖括号、控制字符及超长；鞋带索引和关系列表严格校验 (213.2928ms)\nℹ tests 5\nℹ suites 0\nℹ pass 4\nℹ fail 1\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 489.1031\n\n✖ failing tests:\n\ntest at scripts\\test-vector-svg-audit.mjs:30:1\n✖ 真实 V2 duck-192、画板1–3与语义候选通过审计；所有 id/data-*、路径及几何原样保留 (2.5849ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  \n  0 !== 11\n  \n      at TestContext.<anonymous> (file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/baseline/scripts/test-vector-svg-audit.mjs:32:9)\n      at async Test.run (node:internal/test_runner/test:1125:7)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: 0,\n    expected: 11,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\baseline-scripts_test-vector-svg-audit.mjs.log"
+    },
+    "after": {
+      "code": 1,
+      "timeout": false,
+      "ms": 2981,
+      "tail": "✖ 真实 V2 duck-192、画板1–3与语义候选通过审计；所有 id/data-*、路径及几何原样保留 (2.2015ms)\n✔ 所有精确属性及旧 data-part/data-z 可共存，空鞋带关系和中文 id 保留 (9.3952ms)\n✔ 真实生成/重拟合/手动编辑/改名/移动/撤销重做/旧稿迁移均通过审计 (85.0041ms)\n✔ 未列名或错误元素上的 data 属性拒绝 (7.551ms)\n✔ 已列名 data 值拒绝协议、URL、尖括号、控制字符及超长；鞋带索引和关系列表严格校验 (154.8535ms)\nℹ tests 5\nℹ suites 0\nℹ pass 4\nℹ fail 1\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 400.1543\n\n✖ failing tests:\n\ntest at scripts\\test-vector-svg-audit.mjs:30:1\n✖ 真实 V2 duck-192、画板1–3与语义候选通过审计；所有 id/data-*、路径及几何原样保留 (2.2015ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  \n  0 !== 11\n  \n      at TestContext.<anonymous> (file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/current/scripts/test-vector-svg-audit.mjs:32:9)\n      at async Test.run (node:internal/test_runner/test:1125:7)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: 0,\n    expected: 11,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\current-scripts_test-vector-svg-audit.mjs.log"
+    }
+  },
+  {
+    "script": "scripts/test-vector-svg-master-import.mjs",
+    "status": "PASS",
+    "before": {
+      "code": 0,
+      "timeout": false,
+      "ms": 3190,
+      "tail": "SVG master import: exact geometry / holes / transform / style / raw SHA / 39 rejection controls PASS\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\baseline-scripts_test-vector-svg-master-import.mjs.log"
+    },
+    "after": {
+      "code": 0,
+      "timeout": false,
+      "ms": 3633,
+      "tail": "SVG master import: exact geometry / holes / transform / style / raw SHA / 39 rejection controls PASS\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\current-scripts_test-vector-svg-master-import.mjs.log"
+    }
+  },
+  {
+    "script": "scripts/test-vector-svg-structure.mjs",
+    "status": "基线同类失败",
+    "before": {
+      "code": 1,
+      "timeout": false,
+      "ms": 4202,
+      "tail": "✔ 外轮廓、眼睛、第二只眼和嵌套岛独立；孔洞只归自身外环 (4.1105ms)\n✔ 同色断开元素不相消，孔洞顺序与环方向都不决定归属 (0.3079ms)\n✔ 旧稿复合路径按同一合同导出，重名和 XML 字符安全 (1.3364ms)\n✔ 所有偏移展开为绝对值，旧稿的相对/隐式/简写/圆弧坐标仍正确 (0.1827ms)\n✔ 内区底色使用共享切线曲线，默认双向与单侧误差仍在0.27px内 (34.4503ms)\n✔ 透明白底形、无描边腮红、独立眼睛，CPU 与隔离掩码都不铺黑底 (790.2456ms)\n✖ 真实小黄鸭的未描边腮红不能在深色衬底上透出新黑线 (1.2157ms)\n✖ 透明内区底色可持久化并参与实际部件重拟合，PNG与导出仍同源 (0.4253ms)\nℹ tests 8\nℹ suites 0\nℹ pass 6\nℹ fail 2\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 836.8705\n\n✖ failing tests:\n\ntest at scripts\\test-vector-svg-structure.mjs:52:1\n✖ 真实小黄鸭的未描边腮红不能在深色衬底上透出新黑线 (1.2157ms)\n  Error: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p12-vcore\\work\\build-cache\\p12-vcore\\baseline\\work\\build-cache\\vector-samples\\duck-192.png'\n      at async open (node:internal/fs/promises:637:25)\n      at async Object.readFile (node:internal/fs/promises:1269:14)\n      at async TestContext.<anonymous> (file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/baseline/scripts/test-vector-svg-structure.mjs:53:35)\n      at async Test.run (node:internal/test_runner/test:1125:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {\n    errno: -4058,\n    code: 'ENOENT',\n    syscall: 'open',\n    path: 'G:\\\\Project\\\\momo-wt\\\\p12-vcore\\\\work\\\\build-cache\\\\p12-vcore\\\\baseline\\\\work\\\\build-cache\\\\vector-samples\\\\duck-192.png'\n  }\n\ntest at scripts\\test-vector-svg-structure.mjs:73:1\n✖ 透明内区底色可持久化并参与实际部件重拟合，PNG与导出仍同源 (0.4253ms)\n  Error: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p12-vcore\\work\\build-cache\\p12-vcore\\baseline\\work\\build-cache\\vector-samples\\duck-192.png'\n      at async open (node:internal/fs/promises:637:25)\n      at async Object.readFile (node:internal/fs/promises:1269:14)\n      at async TestContext.<anonymous> (file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/baseline/scripts/test-vector-svg-structure.mjs:74:35)\n      at async Test.run (node:internal/test_runner/test:1125:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {\n    errno: -4058,\n    code: 'ENOENT',\n    syscall: 'open',\n    path: 'G:\\\\Project\\\\momo-wt\\\\p12-vcore\\\\work\\\\build-cache\\\\p12-vcore\\\\baseline\\\\work\\\\build-cache\\\\vector-samples\\\\duck-192.png'\n  }\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\baseline-scripts_test-vector-svg-structure.mjs.log"
+    },
+    "after": {
+      "code": 1,
+      "timeout": false,
+      "ms": 3627,
+      "tail": "✔ 外轮廓、眼睛、第二只眼和嵌套岛独立；孔洞只归自身外环 (5.0942ms)\n✔ 同色断开元素不相消，孔洞顺序与环方向都不决定归属 (0.3383ms)\n✔ 旧稿复合路径按同一合同导出，重名和 XML 字符安全 (1.9849ms)\n✔ 所有偏移展开为绝对值，旧稿的相对/隐式/简写/圆弧坐标仍正确 (0.2233ms)\n✔ 内区底色使用共享切线曲线，默认双向与单侧误差仍在0.27px内 (32.6353ms)\n✔ 透明白底形、无描边腮红、独立眼睛，CPU 与隔离掩码都不铺黑底 (786.8473ms)\n✖ 真实小黄鸭的未描边腮红不能在深色衬底上透出新黑线 (1.1622ms)\n✖ 透明内区底色可持久化并参与实际部件重拟合，PNG与导出仍同源 (0.3663ms)\nℹ tests 8\nℹ suites 0\nℹ pass 6\nℹ fail 2\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 834.0262\n\n✖ failing tests:\n\ntest at scripts\\test-vector-svg-structure.mjs:52:1\n✖ 真实小黄鸭的未描边腮红不能在深色衬底上透出新黑线 (1.1622ms)\n  Error: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p12-vcore\\work\\build-cache\\p12-vcore\\current\\work\\build-cache\\vector-samples\\duck-192.png'\n      at async open (node:internal/fs/promises:637:25)\n      at async Object.readFile (node:internal/fs/promises:1269:14)\n      at async TestContext.<anonymous> (file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/current/scripts/test-vector-svg-structure.mjs:53:35)\n      at async Test.run (node:internal/test_runner/test:1125:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {\n    errno: -4058,\n    code: 'ENOENT',\n    syscall: 'open',\n    path: 'G:\\\\Project\\\\momo-wt\\\\p12-vcore\\\\work\\\\build-cache\\\\p12-vcore\\\\current\\\\work\\\\build-cache\\\\vector-samples\\\\duck-192.png'\n  }\n\ntest at scripts\\test-vector-svg-structure.mjs:73:1\n✖ 透明内区底色可持久化并参与实际部件重拟合，PNG与导出仍同源 (0.3663ms)\n  Error: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p12-vcore\\work\\build-cache\\p12-vcore\\current\\work\\build-cache\\vector-samples\\duck-192.png'\n      at async open (node:internal/fs/promises:637:25)\n      at async Object.readFile (node:internal/fs/promises:1269:14)\n      at async TestContext.<anonymous> (file:///G:/Project/momo-wt/p12-vcore/work/build-cache/p12-vcore/current/scripts/test-vector-svg-structure.mjs:74:35)\n      at async Test.run (node:internal/test_runner/test:1125:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {\n    errno: -4058,\n    code: 'ENOENT',\n    syscall: 'open',\n    path: 'G:\\\\Project\\\\momo-wt\\\\p12-vcore\\\\work\\\\build-cache\\\\p12-vcore\\\\current\\\\work\\\\build-cache\\\\vector-samples\\\\duck-192.png'\n  }\n",
+      "log": "work\\build-cache\\p12-vcore\\regression-logs\\current-scripts_test-vector-svg-structure.mjs.log"
+    }
+  }
+]

@@ -1,0 +1,248 @@
+{
+  "crop": [
+    0,
+    0,
+    407,
+    709
+  ],
+  "rows": [
+    {
+      "label": "旧基线缺省",
+      "objects": 193,
+      "anchors": 7174,
+      "mae": 10.762783170399532,
+      "regions": [
+        {
+          "name": "秋日",
+          "box": [
+            44,
+            210,
+            142,
+            86
+          ],
+          "actual": {
+            "darkPixels": 2337,
+            "originalDarkPixels": 2081,
+            "darkRetention": 1.123017779913503,
+            "mae": 6.610956436292172
+          }
+        },
+        {
+          "name": "限定美好",
+          "box": [
+            49,
+            291,
+            297,
+            96
+          ],
+          "actual": {
+            "darkPixels": 5544,
+            "originalDarkPixels": 4929,
+            "darkRetention": 1.1247717589774802,
+            "mae": 6.889239618406285
+          }
+        },
+        {
+          "name": "深色枝干",
+          "box": [
+            25,
+            400,
+            230,
+            280
+          ],
+          "actual": {
+            "darkPixels": 9041,
+            "originalDarkPixels": 5590,
+            "darkRetention": 1.6173524150268337,
+            "mae": 13.371216356107661
+          }
+        }
+      ]
+    },
+    {
+      "label": "旧基线叠放",
+      "objects": 189,
+      "anchors": 6203,
+      "mae": 10.517428314325352,
+      "regions": [
+        {
+          "name": "秋日",
+          "box": [
+            44,
+            210,
+            142,
+            86
+          ],
+          "actual": {
+            "darkPixels": 2337,
+            "originalDarkPixels": 2081,
+            "darkRetention": 1.123017779913503,
+            "mae": 6.610956436292172
+          }
+        },
+        {
+          "name": "限定美好",
+          "box": [
+            49,
+            291,
+            297,
+            96
+          ],
+          "actual": {
+            "darkPixels": 5544,
+            "originalDarkPixels": 4929,
+            "darkRetention": 1.1247717589774802,
+            "mae": 6.889239618406285
+          }
+        },
+        {
+          "name": "深色枝干",
+          "box": [
+            25,
+            400,
+            230,
+            280
+          ],
+          "actual": {
+            "darkPixels": 8710,
+            "originalDarkPixels": 5590,
+            "darkRetention": 1.558139534883721,
+            "mae": 13.80110248447205
+          }
+        }
+      ]
+    },
+    {
+      "label": "改后自动渐变叠放",
+      "objects": 145,
+      "anchors": 4476,
+      "gradientCount": 3,
+      "gradientPixels": 134489,
+      "gradientShare": 0.46606460287701473,
+      "mae": 10.703543651357474,
+      "rmse": 24.11411365833604,
+      "elapsedMs": 16963.5267,
+      "timings": {
+        "主色": 5652.499199999998,
+        "部件": 108.10330000000249,
+        "几何": 6582.8698,
+        "笔触": 2825.1214,
+        "鞋带": 0.2518999999992957,
+        "层序": 936.6058999999987,
+        "补全": 0.08649999999761349,
+        "输出": 856.9175000000032,
+        "total": 16963.1882,
+        "compute": {
+          "device": "CPU",
+          "reason": "渐变核心分类使用逐像素预测色，转 CPU"
+        }
+      },
+      "regions": [
+        {
+          "name": "秋日",
+          "box": [
+            44,
+            210,
+            142,
+            86
+          ],
+          "baseline": {
+            "darkPixels": 2337,
+            "originalDarkPixels": 2081,
+            "darkRetention": 1.123017779913503,
+            "mae": 6.610956436292172
+          },
+          "actual": {
+            "darkPixels": 2322,
+            "originalDarkPixels": 2081,
+            "darkRetention": 1.1158097068716963,
+            "mae": 6.948165738617753
+          }
+        },
+        {
+          "name": "限定美好",
+          "box": [
+            49,
+            291,
+            297,
+            96
+          ],
+          "baseline": {
+            "darkPixels": 5544,
+            "originalDarkPixels": 4929,
+            "darkRetention": 1.1247717589774802,
+            "mae": 6.889239618406285
+          },
+          "actual": {
+            "darkPixels": 5554,
+            "originalDarkPixels": 4929,
+            "darkRetention": 1.126800568066545,
+            "mae": 7.183735503179948
+          }
+        },
+        {
+          "name": "深色枝干",
+          "box": [
+            25,
+            400,
+            230,
+            280
+          ],
+          "baseline": {
+            "darkPixels": 9041,
+            "originalDarkPixels": 5590,
+            "darkRetention": 1.6173524150268337,
+            "mae": 13.371216356107661
+          },
+          "actual": {
+            "darkPixels": 8634,
+            "originalDarkPixels": 5590,
+            "darkRetention": 1.5445438282647586,
+            "mae": 13.76611801242236
+          }
+        }
+      ],
+      "dayInteriorObjects": 0,
+      "dayInkObjects": 1
+    }
+  ],
+  "thresholds": {
+    "edgeDelta": 5,
+    "denoiseDelta": 9,
+    "minArea": 64,
+    "minShare": 0.01,
+    "maxResidual": 3.2,
+    "minSpan": 10,
+    "maxSamples": 2048,
+    "maxRegions": 24,
+    "matchDelta": 4.5,
+    "peelRounds": 3,
+    "irlsRounds": 5,
+    "stopCount": 9,
+    "minInlierShare": 0.45,
+    "minCurveSpan": 10,
+    "robustCutoff": 6,
+    "radialSteps": 5,
+    "morphNeighbors": 6,
+    "ownershipDelta": 9,
+    "smallFragmentArea": 64,
+    "componentShare": 0.8,
+    "predictionBins": 4096
+  },
+  "acceptance": {
+    "DARK_CHANNEL_MAX": 100,
+    "DARK_INK_RETENTION_MIN": 0.9,
+    "LOCAL_MAE_BASELINE_MAX": 1.2,
+    "BASELINE_MAE_MAX": 10.76,
+    "STACKED_TIME_MAX_MS": 31531.9824
+  },
+  "gates": {
+    "content": true,
+    "mae": true,
+    "time": true,
+    "gradient": true,
+    "objects": true,
+    "anchors": true,
+    "day": true
+  }
+}

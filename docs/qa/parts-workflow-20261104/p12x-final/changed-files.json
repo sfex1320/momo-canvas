@@ -1,0 +1,171 @@
+[
+  {
+    "file": "scripts/p12-text-real-e2e.mjs",
+    "beforeSha256": "8745a9f1d69ec645d9416f20785e3abbf29c7f7868b7b5dbacfc600980f5e0bb",
+    "afterSha256": "407f4c0874f60d357e310de479daa0802e4630772ad75de0c101673a51326aab",
+    "beforeLineEndings": {
+      "crlf": 213,
+      "loneLf": 0
+    },
+    "afterLineEndings": {
+      "crlf": 213,
+      "loneLf": 0
+    }
+  },
+  {
+    "file": "scripts/test-parts-font-match-runtime.mjs",
+    "beforeSha256": "d9a8a5c7c6f959d64b19561514cf24cf705050d928e7a1683181e2e68ab7e5c3",
+    "afterSha256": "aae0004da477f0701fd942e0644ae2de297b82a8680d44e276dea5339caec3fa",
+    "beforeLineEndings": {
+      "crlf": 217,
+      "loneLf": 0
+    },
+    "afterLineEndings": {
+      "crlf": 217,
+      "loneLf": 0
+    }
+  },
+  {
+    "file": "scripts/test-parts-mask.mjs",
+    "beforeSha256": "98374300ee9f9073eef0057b7ccc067dda7b6aa67afb3309ae81a612c953171e",
+    "afterSha256": "92a52db96e68dd2209d411041a7cbdf172ff2e707c2a1cf76e69b6bc1a95437f",
+    "beforeLineEndings": {
+      "crlf": 82,
+      "loneLf": 0
+    },
+    "afterLineEndings": {
+      "crlf": 82,
+      "loneLf": 0
+    }
+  },
+  {
+    "file": "scripts/test-parts-selection-runtime.mjs",
+    "beforeSha256": "7da0dbfaa45dba513c48e8a0a1e40d70c3fd1f0ab2c5f2edd44c5e68ea6a2662",
+    "afterSha256": "4af19a5a33c25f3f4ff4b32ca5148b362885f75ae427c100e3ea379ffb37114f",
+    "beforeLineEndings": {
+      "crlf": 74,
+      "loneLf": 0
+    },
+    "afterLineEndings": {
+      "crlf": 83,
+      "loneLf": 0
+    }
+  },
+  {
+    "file": "scripts/test-vector-color-merge-runtime.mjs",
+    "beforeSha256": "8c078157e5ead0d25072ee99006905356adbca75f337a835e48cb7c66e44a765",
+    "afterSha256": "2e238ba0db138644af12622a70a1fe82a62594fe9b1b2b38b61c9000a82ef7fa",
+    "beforeLineEndings": {
+      "crlf": 76,
+      "loneLf": 0
+    },
+    "afterLineEndings": {
+      "crlf": 76,
+      "loneLf": 0
+    }
+  },
+  {
+    "file": "scripts/test-vector-parts-vision-runtime.mjs",
+    "beforeSha256": "1b0b31372088b3778882942973e78faae9e2e3342688754243cdcbb3ba04bb7b",
+    "afterSha256": "41a24b6624ca2f0c6ff95a79dc66f77d9c27e64aae1470ba326ce85977bd425d",
+    "beforeLineEndings": {
+      "crlf": 79,
+      "loneLf": 0
+    },
+    "afterLineEndings": {
+      "crlf": 79,
+      "loneLf": 0
+    }
+  },
+  {
+    "file": "scripts/test-vector-parts-vision.mjs",
+    "beforeSha256": "41df2236bfaec29551bb3e8bc66d4696030bb414790dd141c18c3a0ae2470e37",
+    "afterSha256": "b4ceeaaa8d0a1fc584592838e0abe9ba278ff4020a0b76381ec8266b931f6245",
+    "beforeLineEndings": {
+      "crlf": 51,
+      "loneLf": 0
+    },
+    "afterLineEndings": {
+      "crlf": 51,
+      "loneLf": 0
+    }
+  },
+  {
+    "file": "scripts/test-vector-reference.mjs",
+    "beforeSha256": "802e894f8091c5c8086592736c69d9753f044957864a7dbc9bda284f6ed6c80d",
+    "afterSha256": "a642fecf33130d8058e9bdf04fdc377fc97c3e21eb5dc346b36c522021e33afd",
+    "beforeLineEndings": {
+      "crlf": 99,
+      "loneLf": 0
+    },
+    "afterLineEndings": {
+      "crlf": 101,
+      "loneLf": 0
+    }
+  },
+  {
+    "file": "scripts/test-vector-structure-analysis.mjs",
+    "beforeSha256": "d68e1051c3deb734b7c70195e98896ca7a7fe1b2147c5d43b0e0cae9aad9aa70",
+    "afterSha256": "5c2f49812eccf54d89d7a80e25f138ba02603c93e2fe68faef11481647bf16b9",
+    "beforeLineEndings": {
+      "crlf": 0,
+      "loneLf": 77
+    },
+    "afterLineEndings": {
+      "crlf": 0,
+      "loneLf": 77
+    }
+  },
+  {
+    "file": "scripts/test-vector-structured-gradient-real.mjs",
+    "beforeSha256": "8f9a6bc6c726f53612dc0b8fb9b93cd0e1eeb09956e0e477cd68ffddd302f304",
+    "afterSha256": "e8f7a20a4ef34eecf615dceaff121c193a428c0d321247ad28a3bcdacaa4c193",
+    "beforeLineEndings": {
+      "crlf": 43,
+      "loneLf": 0
+    },
+    "afterLineEndings": {
+      "crlf": 43,
+      "loneLf": 0
+    }
+  },
+  {
+    "file": "scripts/test-vector-structured-gradient-runtime.mjs",
+    "beforeSha256": "e0473c2f2f99f074a65fa288a611705676ede38583a69dea4257faebd4208799",
+    "afterSha256": "a974cf15f49b77d68a417fc09815b8c4f8a2e6cfeacc121805863f739f2989aa",
+    "beforeLineEndings": {
+      "crlf": 100,
+      "loneLf": 0
+    },
+    "afterLineEndings": {
+      "crlf": 100,
+      "loneLf": 0
+    }
+  },
+  {
+    "file": "src/core/vectorRebuild/runner.ts",
+    "beforeSha256": "5141044feff2e5ce5ab0eaed15fe6d82cfd4001c8cf5865ca2d0b7ac5b0f9a39",
+    "afterSha256": "cb454332f4a0b9e5889dcf989fa415b98d95305636773c789a2027590d8b2640",
+    "beforeLineEndings": {
+      "crlf": 385,
+      "loneLf": 0
+    },
+    "afterLineEndings": {
+      "crlf": 384,
+      "loneLf": 0
+    }
+  },
+  {
+    "file": "src/modules/canvas/QuickElementsPanel.tsx",
+    "beforeSha256": "4cf535605a5fdba6569c0dccf18d68aeeb4ff3207198241212dcd58ed61c2073",
+    "afterSha256": "ce5905a73a0a092ff3ff0323e3726c692db60bc928ed79603c19e11b91024e98",
+    "beforeLineEndings": {
+      "crlf": 334,
+      "loneLf": 0
+    },
+    "afterLineEndings": {
+      "crlf": 335,
+      "loneLf": 0
+    }
+  }
+]

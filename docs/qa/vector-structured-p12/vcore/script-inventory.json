@@ -1,0 +1,1464 @@
+{
+  "broadMatches": [
+    {
+      "file": "scripts/local-mcp-http-tests.rs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/p10d1-save-legacy.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/run-p11-w4-regression.mjs",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/run-p11-w6-regression.mjs",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/run-task-coverage.json",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/test-agent-agui.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-append-landing-consistency.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-arrange-precondition.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-append-landing-ready-entry.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/qa/agent-runtime-native.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-asset-handle-recovery.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-bible-current-source-contract.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-canvas-execution-chat-ui.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-canvas-layout.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-canvas-run-commands.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-codex-receipts.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-comfy-availability-guard.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-comfy-mapped-batch-store.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-comfy-mapped-batch.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-comfy-mapped-store.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-comfy-mapped-input.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-comfy-ordered-input.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-comfy-pair-batch.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-comfy-parameters.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-comfy-policy-confirm.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-consumer-image-maps.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/qa/background-run.tsx",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/qa/canvas-hotkeys-scopes.mjs",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/test-agent-content-contracts.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-content-persistence.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/qa/canvas-hotkeys.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-conversation-adopt-current.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-conversation-asset-input.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-conversation-attachments.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-conversation-decision-scope.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-conversation-design.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-conversation-diagnostics.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-conversation-film-post.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-conversation-group-recovery.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-conversation-image-count.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-conversation-group-tools.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-conversation-journal.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-conversation-media-recovery.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-conversation-media-tools.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-conversation-parameter-tools.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/qa/comfy-branches.tsx",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-conversation-policy-context.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-conversation-review-resume.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-conversation-runtime.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-conversation-ui.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-creative-scope.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-design-delivery-lifecycle.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-design-variant-rework.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-dev-checkpoint.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-explanation-contract.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-explanation-review-schema-integration.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-explanation-review-schema.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-explanation-review-scope.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-feed-cost-consent.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-feed-known-preflight.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-field-length-repair-source.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-film-post-audio-confirmation.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-foreign-group-adoption.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-foreign-group-scope.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-foreign-media-owner.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-generic-text-body.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-goal-answer-scope.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-goal-append-scope.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-goal-asset-handle-observation.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-goal-board-criteria.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-goal-catalog-scope.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-goal-complete-race.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-goal-context-continuation.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-goal-continuation-window.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-goal-correction-segment.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-goal-decision-abandon.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-goal-decision-correction.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-goal-decision-schema.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-goal-delivery-finalization.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-goal-evidence-facts.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-goal-integration.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-goal-known-decision-recovery.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-goal-known-stop-resume.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-goal-layout-coverage.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-goal-layout-source-scope.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-goal-lifecycle-host.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-goal-local-model-scope.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-goal-media-evidence.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-goal-model-context.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-goal-observation-dispatch.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-goal-preflight.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-goal-process-facts.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-goal-production-loop.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/qa/live-server.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-goal-read-receipt.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-goal-recovery.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-goal-review-facts.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-goal-review-scope.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-goal-rework-eligibility.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-goal-shared-budget.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-goal-supervisor.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-goal-text-row-role.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-goal-tool-validate-preflight.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-group-adoption.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-group-output-bindings.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-group-reference-ordered.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-group-reference-replacement.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-group-reference-turn-guard.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-group-reference-video-frames.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-group-reference-video.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-grouped-output-consumers.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-image-edit-rework.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-image-request-ledger.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-image-request-persistence.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-image-size-policy.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-image-size-update.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/qa/poster-complete-deliver.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-image-tier-context.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-initial-manual-video.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-input-consumer-discovery.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-input-group-integration.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-input-group-policy-continuity.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-known-invalid-content-review.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-legacy-middle-input-migration.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-legacy-native-input-migration.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/qa/poster-final-artifacts.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-local-execution-scope.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-local-scope-models-signature.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-local-vision-capabilities.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-long-records.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-manual-group-bindings.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-manual-group-repeat.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-manual-preserved-output.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-manual-same-run-group.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-middle-input-director.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-middle-input-rebind.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-model-cost-context.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-native-consumer-batch.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-native-image-input.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-native-text-group-input.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-native-video-frame-input.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-native-video-frame-text-group.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-native-video-input.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-native-video-text-group-input.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-nested-group-inputs.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-nested-group-output.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-nested-middle-input.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-nested-static-keep.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/qa/poster-p9e.tsx",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-ordered-image-batch.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-ordered-image-input.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/qa/poster-product-controls.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-ordered-image-text-group.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-output-host-scope.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-output-isolation.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-output-recovery-controller.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-output-revalidation.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-output-source-identity.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-persistent-conversation-continue.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-plan-resources.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-planning-model-context.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-planning-output-boundary.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-preferences.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-produced-group-video-frames.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-programmatic-delivery-evidence.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-project-checkpoint.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-read-output-preflight.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-recovery-known-terminal.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-reused-asset-delivery.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-review-policy-scope.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-review-stability.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-rework-cas.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-rework-scope-preservation.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-run-feed-delivery-view.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-runtime-conversation-guards.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-runtime.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-script-default-review-resume.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-script-narrative-review.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-script-review-priority.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-script-skill-migration.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-seed-update.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-selected-input-source.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-semantic-canvas-sections.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-semantic-work-sections.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-shared-output-acquire.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-shared-output-stop.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-shared-output.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-skill-contracts.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-static-registration-durable.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-static-sound-quality.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-static-text-chat.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-subscription-admission.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-task-disposition.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-text-count-scope.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-text-feedback-scope.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-text-no-output-checkpoint.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-text-only-task-scope.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-text-review-upstream.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-user-image-replacement.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-user-image-source.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-video-context-group-batch.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-video-duration-policy.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-video-duration-text-group.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-agent-video-frame-batch-input.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-apimart-frame-upload-lifecycle.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-board-empty-video-slot.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-board-explicit-revision.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-board-passive-measurement-persistence.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/qa/run-planar-regressions.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-board-save-snapshot.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/qa/run-window-regressions.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-canvas-plan-conversation-scope.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/qa/run-window.tsx",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-canvas-task-execution.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-canvas-task-runtime.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-canvas-task-runner.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-canvas-task.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-codex-credits-precheck.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-codex-default-toggle.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-codex-recovery-adoption.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-codex-recovery-cancel.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-codex-strict-adapter.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-comfy-branches.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-comfy-execution.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-comfy-input-map.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-comfy-job-lifecycle.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-comfy-node-display.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/qa/structured-adjust-duck.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/qa/structured-adjust-repeat.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/qa/structured-adjust.html",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-director-apimart-frame-lifecycle.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/qa/structured-adjust.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/qa/structured-adjust.tsx",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/qa/structured-alpha-probe.mjs",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/qa/structured-compute.mjs",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/qa/structured-device-ui.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-director-checkpoint-errors.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/qa/structured-perf-load.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-director-delivery.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/qa/structured-perf-probe.mjs",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/test-director-persistence.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/qa/structured-perf.mjs",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/test-director-prompt-persistence.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/qa/structured-simplify-artifacts.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-director-prompt-review.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/qa/structured-simplify-probe.mjs",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/test-director-reference-memory.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/qa/structured-simplify-profile.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-director-stale-output.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/qa/structured-simplify-quality.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/qa/structured-simplify-regression.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-director-time-map.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-director-visual-context.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/qa/structured-simplify-utils.mjs",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/qa/structured-simplify-verify.mjs",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/qa/structured-slider-curve.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-edit-resolution-compose.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/qa/structured-speed-probe.mjs",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/qa/structured-speed-summary.mjs",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/qa/structured-speed-tests.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-editing-export-title-gate.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/qa/svg-structure-summary.mjs",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/qa/svg-structure.mjs",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/qa/ux-audit-report.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-local-mcp.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/qa/ux-audit.tsx",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/qa/vector-alpha.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/qa/vector-alpha.tsx",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/test-negative-image-reconcile.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/qa/vector-merge-protocol.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/qa/vector-merge.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/qa/vector-merge.tsx",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/qa/vector-parts.html",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/qa/vector-rebuild.html",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/test-node-image-writeback.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/qa/vector-slim.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/qa/vector-structured-i3b.mjs",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/test-p11-w6-host-diagnostic.mjs",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/qa/vector-structured-m1-worker.mjs",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/qa/vector-structured-m1.mjs",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/qa/vector-structured-m2.mjs",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/qa/vector-structured-panel.mjs",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/qa/vector-structured-worker.mjs",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/test-parts-comfy-engine.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/qa/vector-svg-audit-flow.mjs",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/test-parts-fingerprint.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-parts-vector-panel-runtime.mjs",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/test-photoshop-model-plan.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-poster-pipeline.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-poster-psd.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-poster-recognition.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-provider-routing.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-proxy-core.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-proxy-secret-storage.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-quick-elements-runtime.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-vector-alpha-native.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-vector-alpha.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-vector-parts-status.mjs",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/test-vector-parts.mjs",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/test-vector-rebuild-core.mjs",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/test-vector-rebuild-lifecycle.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-vector-rebuild-template.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-vector-rebuild-svg.mjs",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/test-vector-rebuild-ui-actions.mjs",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/test-vector-rebuild-ui.mjs",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/test-vector-reference-projective-integration-ui.mjs",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/test-vector-reference-projective-integration.mjs",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/test-vector-reference-projective-projection.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-vector-reference-projective-redraw.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-vector-reference-projective-visibility.mjs",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/test-vector-reference-redraw-editor-ui.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-vector-reference-redraw-editor.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-vector-reference-redraw-lifecycle.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-vector-reference-redraw-media.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-vector-reference-source-reference.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-vector-reference-redraw.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-vector-reference.mjs",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/test-vector-structure-analysis.mjs",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/test-vector-structure-plan.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-vector-structure-review.mjs",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/test-vector-structured-automatic.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-vector-structured-compute.mjs",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/test-vector-structured-checkpoint.mjs",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/test-vector-structured-client.mjs",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/test-vector-structured-gradient-runtime.mjs",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/test-vector-structured-corrections.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-vector-structured-gradient.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-vector-structured-i3b.mjs",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/test-vector-structured-joints.mjs",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/test-vector-structured-manual.mjs",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/test-vector-structured-panel.mjs",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/test-vector-structured-parallel-chrome.mjs",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/test-vector-structured-parallel-fit.mjs",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/test-vector-structured-parity.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-vector-structured-perf.mjs",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/test-vector-structured-refit.mjs",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/test-vector-structured-simplify.mjs",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/test-vector-structured-speed.mjs",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/test-vector-structured-unit.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-vector-structured-width-perf.mjs",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/test-vector-svg-audit.mjs",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/test-vector-svg-structure.mjs",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/test-video-audio-request.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-vector-text-plan.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-video-preset-duration.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-video-preset-preflight.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-video-reference-inputs.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/test-voice-input.mjs",
+      "reason": "通用 structuredClone 或其它结构化数据，与本轮无调用关系"
+    },
+    {
+      "file": "scripts/vector-structured-gradient-utils.mjs",
+      "reason": "直接引用结构化/审计/面板"
+    },
+    {
+      "file": "scripts/vector-structured-test-utils.mjs",
+      "reason": "直接引用结构化/审计/面板"
+    }
+  ],
+  "selected": [
+    "scripts/qa/canvas-hotkeys-scopes.mjs",
+    "scripts/qa/structured-alpha-probe.mjs",
+    "scripts/qa/structured-compute.mjs",
+    "scripts/qa/structured-perf-probe.mjs",
+    "scripts/qa/structured-perf.mjs",
+    "scripts/qa/structured-simplify-probe.mjs",
+    "scripts/qa/structured-simplify-verify.mjs",
+    "scripts/qa/structured-speed-probe.mjs",
+    "scripts/qa/svg-structure.mjs",
+    "scripts/qa/vector-structured-i3b.mjs",
+    "scripts/qa/vector-structured-m1-worker.mjs",
+    "scripts/qa/vector-structured-m1.mjs",
+    "scripts/qa/vector-structured-m2.mjs",
+    "scripts/qa/vector-structured-panel.mjs",
+    "scripts/qa/vector-structured-worker.mjs",
+    "scripts/qa/vector-svg-audit-flow.mjs",
+    "scripts/test-p11-w6-host-diagnostic.mjs",
+    "scripts/test-parts-vector-panel-runtime.mjs",
+    "scripts/test-vector-parts-status.mjs",
+    "scripts/test-vector-parts-ui.mjs",
+    "scripts/test-vector-parts.mjs",
+    "scripts/test-vector-rebuild-core.mjs",
+    "scripts/test-vector-rebuild-dpi.mjs",
+    "scripts/test-vector-rebuild-export-choice.mjs",
+    "scripts/test-vector-rebuild-lifecycle.mjs",
+    "scripts/test-vector-rebuild-media.mjs",
+    "scripts/test-vector-rebuild-svg.mjs",
+    "scripts/test-vector-rebuild-template.mjs",
+    "scripts/test-vector-rebuild-ui-actions.mjs",
+    "scripts/test-vector-rebuild-ui.mjs",
+    "scripts/test-vector-reference-projective-integration-ui.mjs",
+    "scripts/test-vector-reference-projective-integration.mjs",
+    "scripts/test-vector-reference-projective-visibility.mjs",
+    "scripts/test-vector-reference.mjs",
+    "scripts/test-vector-structure-analysis.mjs",
+    "scripts/test-vector-structure-plan.mjs",
+    "scripts/test-vector-structure-review.mjs",
+    "scripts/test-vector-structured-automatic.mjs",
+    "scripts/test-vector-structured-checkpoint.mjs",
+    "scripts/test-vector-structured-client.mjs",
+    "scripts/test-vector-structured-compute.mjs",
+    "scripts/test-vector-structured-corrections.mjs",
+    "scripts/test-vector-structured-i3b.mjs",
+    "scripts/test-vector-structured-joints.mjs",
+    "scripts/test-vector-structured-manual.mjs",
+    "scripts/test-vector-structured-panel.mjs",
+    "scripts/test-vector-structured-parallel-chrome.mjs",
+    "scripts/test-vector-structured-parallel-fit.mjs",
+    "scripts/test-vector-structured-parity.mjs",
+    "scripts/test-vector-structured-perf.mjs",
+    "scripts/test-vector-structured-refit.mjs",
+    "scripts/test-vector-structured-simplify.mjs",
+    "scripts/test-vector-structured-speed.mjs",
+    "scripts/test-vector-structured-unit.mjs",
+    "scripts/test-vector-structured-width-perf.mjs",
+    "scripts/test-vector-svg-audit.mjs",
+    "scripts/test-vector-svg-master-import.mjs",
+    "scripts/test-vector-svg-structure.mjs"
+  ]
+}

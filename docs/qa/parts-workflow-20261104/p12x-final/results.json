@@ -1,0 +1,484 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-11-06T05:58:59.662Z",
+  "status": "incomplete",
+  "workspace": "G:\\Project\\momo-wt\\p12x-final",
+  "branch": "codex/p12x-final",
+  "head": "0e45d1dd148cd229e46f64b85ac98194358b9bdd",
+  "requestedBaseline": "32259a940a5d5e36a7cdf23885cc6bfeca9863c7",
+  "environment": {
+    "cwd": "G:\\Project\\momo-wt\\p12x-final",
+    "port": 1451,
+    "temp": "G:\\Project\\momo-wt\\p12x-final\\work\\build-cache\\p12x-final",
+    "node": "v24.14.0"
+  },
+  "changedFiles": [
+    "scripts/p12-text-real-e2e.mjs",
+    "scripts/test-parts-font-match-runtime.mjs",
+    "scripts/test-parts-mask.mjs",
+    "scripts/test-parts-selection-runtime.mjs",
+    "scripts/test-vector-color-merge-runtime.mjs",
+    "scripts/test-vector-parts-vision-runtime.mjs",
+    "scripts/test-vector-parts-vision.mjs",
+    "scripts/test-vector-reference.mjs",
+    "scripts/test-vector-structure-analysis.mjs",
+    "scripts/test-vector-structured-gradient-real.mjs",
+    "scripts/test-vector-structured-gradient-runtime.mjs",
+    "src/core/vectorRebuild/runner.ts",
+    "src/modules/canvas/QuickElementsPanel.tsx"
+  ],
+  "mandatory": {
+    "total": 16,
+    "passed": 15,
+    "failed": [
+      "test-parts-mask.mjs"
+    ],
+    "results": [
+      {
+        "name": "test-parts-selection-runtime.mjs",
+        "command": "node scripts/test-parts-selection-runtime.mjs",
+        "startedAt": "2026-11-06T05:56:06.605Z",
+        "log": "final/test-parts-selection-runtime.log",
+        "artifacts": "final/artifacts/test-parts-selection-runtime",
+        "status": "passed",
+        "pid": 47284,
+        "signal": null,
+        "exitCode": 0,
+        "durationMs": 37604,
+        "phase": "final"
+      },
+      {
+        "name": "test-parts-mask.mjs",
+        "command": "node scripts/test-parts-mask.mjs",
+        "startedAt": "2026-11-06T05:43:40.749Z",
+        "log": "after-undo/test-parts-mask.log",
+        "artifacts": "after-undo/artifacts/test-parts-mask",
+        "pid": 54468,
+        "signal": null,
+        "exitCode": 1,
+        "durationMs": 13672,
+        "phase": "after-undo",
+        "status": "failed"
+      },
+      {
+        "name": "test-parts-popover-runtime.mjs",
+        "command": "node scripts/test-parts-popover-runtime.mjs",
+        "startedAt": "2026-11-06T05:46:45.050Z",
+        "log": "required/test-parts-popover-runtime.log",
+        "artifacts": "required/artifacts/test-parts-popover-runtime",
+        "status": "passed",
+        "pid": 61608,
+        "signal": null,
+        "exitCode": 0,
+        "durationMs": 21804,
+        "phase": "required"
+      },
+      {
+        "name": "test-parts-merge-text.mjs",
+        "command": "node scripts/test-parts-merge-text.mjs",
+        "startedAt": "2026-11-06T05:47:06.900Z",
+        "log": "required/test-parts-merge-text.log",
+        "artifacts": "required/artifacts/test-parts-merge-text",
+        "status": "passed",
+        "pid": 58420,
+        "signal": null,
+        "exitCode": 0,
+        "durationMs": 6924,
+        "phase": "required"
+      },
+      {
+        "name": "test-vector-parts.mjs",
+        "command": "node scripts/test-vector-parts.mjs",
+        "startedAt": "2026-11-06T05:47:13.827Z",
+        "log": "required/test-vector-parts.log",
+        "artifacts": "required/artifacts/test-vector-parts",
+        "status": "passed",
+        "pid": 55176,
+        "signal": null,
+        "exitCode": 0,
+        "durationMs": 1407,
+        "phase": "required"
+      },
+      {
+        "name": "test-vector-parts-status.mjs",
+        "command": "node scripts/test-vector-parts-status.mjs",
+        "startedAt": "2026-11-06T05:47:15.243Z",
+        "log": "required/test-vector-parts-status.log",
+        "artifacts": "required/artifacts/test-vector-parts-status",
+        "status": "passed",
+        "pid": 61188,
+        "signal": null,
+        "exitCode": 0,
+        "durationMs": 967,
+        "phase": "required"
+      },
+      {
+        "name": "test-vector-parts-vision.mjs",
+        "command": "node scripts/test-vector-parts-vision.mjs",
+        "startedAt": "2026-11-06T05:47:16.219Z",
+        "log": "required/test-vector-parts-vision.log",
+        "artifacts": "required/artifacts/test-vector-parts-vision",
+        "status": "passed",
+        "pid": 47148,
+        "signal": null,
+        "exitCode": 0,
+        "durationMs": 14195,
+        "phase": "required"
+      },
+      {
+        "name": "test-vector-parts-vision-runtime.mjs",
+        "command": "node scripts/test-vector-parts-vision-runtime.mjs",
+        "startedAt": "2026-11-06T05:47:30.417Z",
+        "log": "required/test-vector-parts-vision-runtime.log",
+        "artifacts": "required/artifacts/test-vector-parts-vision-runtime",
+        "status": "passed",
+        "pid": 56512,
+        "signal": null,
+        "exitCode": 0,
+        "durationMs": 48711,
+        "phase": "required"
+      },
+      {
+        "name": "test-vector-structured-gradient.mjs",
+        "command": "node scripts/test-vector-structured-gradient.mjs",
+        "startedAt": "2026-11-06T05:48:19.131Z",
+        "log": "required/test-vector-structured-gradient.log",
+        "artifacts": "required/artifacts/test-vector-structured-gradient",
+        "status": "passed",
+        "pid": 50148,
+        "signal": null,
+        "exitCode": 0,
+        "durationMs": 45739,
+        "phase": "required"
+      },
+      {
+        "name": "test-vector-structured-gradient-real.mjs",
+        "command": "node scripts/test-vector-structured-gradient-real.mjs",
+        "startedAt": "2026-11-06T05:49:04.873Z",
+        "log": "required/test-vector-structured-gradient-real.log",
+        "artifacts": "required/artifacts/test-vector-structured-gradient-real",
+        "status": "passed",
+        "pid": 31520,
+        "signal": null,
+        "exitCode": 0,
+        "durationMs": 40431,
+        "phase": "required"
+      },
+      {
+        "name": "test-vector-structured-gradient-runtime.mjs",
+        "command": "node scripts/test-vector-structured-gradient-runtime.mjs",
+        "startedAt": "2026-11-06T05:49:45.307Z",
+        "log": "required/test-vector-structured-gradient-runtime.log",
+        "artifacts": "required/artifacts/test-vector-structured-gradient-runtime",
+        "status": "passed",
+        "pid": 61528,
+        "signal": null,
+        "exitCode": 0,
+        "durationMs": 45578,
+        "phase": "required"
+      },
+      {
+        "name": "test-vector-color-merge-runtime.mjs",
+        "command": "node scripts/test-vector-color-merge-runtime.mjs",
+        "startedAt": "2026-11-06T05:50:30.889Z",
+        "log": "required/test-vector-color-merge-runtime.log",
+        "artifacts": "required/artifacts/test-vector-color-merge-runtime",
+        "status": "passed",
+        "pid": 57820,
+        "signal": null,
+        "exitCode": 0,
+        "durationMs": 86508,
+        "phase": "required"
+      },
+      {
+        "name": "test-parts-font-match-runtime.mjs",
+        "command": "node scripts/test-parts-font-match-runtime.mjs",
+        "startedAt": "2026-11-06T05:51:57.400Z",
+        "log": "required/test-parts-font-match-runtime.log",
+        "artifacts": "required/artifacts/test-parts-font-match-runtime",
+        "status": "passed",
+        "pid": 47880,
+        "signal": null,
+        "exitCode": 0,
+        "durationMs": 133007,
+        "phase": "required"
+      },
+      {
+        "name": "p12-text-real-e2e.mjs",
+        "command": "node scripts/p12-text-real-e2e.mjs --dry-run",
+        "startedAt": "2026-11-06T05:54:10.412Z",
+        "log": "required/p12-text-real-e2e.log",
+        "artifacts": "required/artifacts/p12-text-real-e2e",
+        "status": "passed",
+        "pid": 24776,
+        "signal": null,
+        "exitCode": 0,
+        "durationMs": 16806,
+        "phase": "required"
+      },
+      {
+        "name": "tsc",
+        "command": "node node_modules/typescript/bin/tsc --noEmit",
+        "startedAt": "2026-11-06T05:54:27.221Z",
+        "log": "required/tsc.log",
+        "artifacts": "required/artifacts/tsc",
+        "status": "passed",
+        "pid": 35556,
+        "signal": null,
+        "exitCode": 0,
+        "durationMs": 34897,
+        "phase": "required"
+      },
+      {
+        "name": "build",
+        "command": "npm run build -- --configLoader runner --outDir work/build-cache/p12x-final/dist",
+        "startedAt": "2026-11-06T05:55:02.121Z",
+        "log": "required/build.log",
+        "artifacts": "required/artifacts/build",
+        "status": "passed",
+        "pid": 40404,
+        "signal": null,
+        "exitCode": 0,
+        "durationMs": 51744,
+        "phase": "required"
+      }
+    ]
+  },
+  "legacy": {
+    "allPastPartVisionBuildFailure": true,
+    "results": [
+      {
+        "name": "test-vector-reference.mjs",
+        "command": "node scripts/test-vector-reference.mjs",
+        "startedAt": "2026-11-06T05:50:05.020Z",
+        "log": "legacy-core/test-vector-reference.log",
+        "artifacts": "legacy-core/artifacts/test-vector-reference",
+        "status": "timed-out",
+        "pid": 40048,
+        "timedOut": true,
+        "signal": "SIGTERM",
+        "exitCode": null,
+        "durationMs": 90057,
+        "phase": "legacy-core",
+        "afterCause": "已执行协议断言；模型准备 failed≠done，缺模型错误变为 undefined.some，后续 while(!q.submitted) 无界等待，90 秒受控终止。",
+        "partVisionBuildError": false,
+        "beforeLog": "before/test-vector-reference.log",
+        "beforeCause": "静态 partVision 拉入 settingsStore / services/llm；describeModelSelection、shrinkForVision 等桩导出缺失。"
+      },
+      {
+        "name": "test-vector-structure-analysis.mjs",
+        "command": "node scripts/test-vector-structure-analysis.mjs",
+        "startedAt": "2026-11-06T05:51:35.083Z",
+        "log": "legacy-core/test-vector-structure-analysis.log",
+        "artifacts": "legacy-core/artifacts/test-vector-structure-analysis",
+        "status": "failed",
+        "pid": 60644,
+        "signal": null,
+        "exitCode": 1,
+        "durationMs": 15283,
+        "phase": "legacy-core",
+        "afterCause": "已执行 HTTP/runner 断言；show 非 ok、failed≠done、合成宿主等待未达成等 8 项失败。",
+        "partVisionBuildError": false,
+        "beforeLog": "before-scoped/test-vector-structure-analysis.log",
+        "beforeCause": "静态 partVision 拉入 settingsStore / services/llm；describeModelSelection、shrinkForVision 等桩导出缺失。"
+      },
+      {
+        "name": "test-vector-reference-redraw-lifecycle.mjs",
+        "command": "node scripts/test-vector-reference-redraw-lifecycle.mjs",
+        "startedAt": "2026-11-06T05:56:44.216Z",
+        "log": "final/test-vector-reference-redraw-lifecycle.log",
+        "artifacts": "final/artifacts/test-vector-reference-redraw-lifecycle",
+        "status": "failed",
+        "pid": 52468,
+        "signal": null,
+        "exitCode": 1,
+        "durationMs": 43881,
+        "phase": "final",
+        "afterCause": "已执行浏览器回归；候选缺 reference，随后三项 bounded lifecycle wait failed。",
+        "partVisionBuildError": false,
+        "beforeLog": "before/test-vector-reference-redraw-lifecycle.log",
+        "beforeCause": "静态 partVision 拉入 settingsStore / services/llm；describeModelSelection、shrinkForVision 等桩导出缺失。"
+      },
+      {
+        "name": "test-vector-reference-projective-integration.mjs",
+        "command": "node scripts/test-vector-reference-projective-integration.mjs",
+        "startedAt": "2026-11-06T05:57:28.100Z",
+        "log": "final/test-vector-reference-projective-integration.log",
+        "artifacts": "final/artifacts/test-vector-reference-projective-integration",
+        "status": "failed",
+        "pid": 32944,
+        "signal": null,
+        "exitCode": 1,
+        "durationMs": 5946,
+        "phase": "final",
+        "afterCause": "已执行投影接线断言；undefined.some、failed≠done，缺 calibration 等既有边界问题。",
+        "partVisionBuildError": false,
+        "beforeLog": "before/test-vector-reference-projective-integration.log",
+        "beforeCause": "静态 partVision 拉入 settingsStore / services/llm；describeModelSelection、shrinkForVision 等桩导出缺失。"
+      },
+      {
+        "name": "test-vector-reference-projective-integration-ui.mjs",
+        "command": "node scripts/test-vector-reference-projective-integration-ui.mjs",
+        "startedAt": "2026-11-06T05:57:34.055Z",
+        "log": "final/test-vector-reference-projective-integration-ui.log",
+        "artifacts": "final/artifacts/test-vector-reference-projective-integration-ui",
+        "status": "failed",
+        "pid": 57036,
+        "signal": null,
+        "exitCode": 1,
+        "durationMs": 526,
+        "phase": "final",
+        "afterCause": "仍在打包阶段失败；原有 ModelPicker 桩缺 describeModelSelection，assetStore 另缺 10 个桩导出（hashDataUrl、assetToBlobUrl、makeImageThumb 等），共 11 项；错误位置均非 partVision。",
+        "partVisionBuildError": false,
+        "beforeLog": "before-scoped/test-vector-reference-projective-integration-ui.log",
+        "beforeCause": "静态 partVision 拉入 settingsStore / services/llm；describeModelSelection、shrinkForVision 等桩导出缺失。"
+      }
+    ],
+    "classification": "按实际错误的源文件位置判断；ModelPicker 中同名 describeModelSelection 缺桩保留为独立旧失败。"
+  },
+  "selection": {
+    "passed": 34,
+    "errors": [],
+    "frameMs": {
+      "workload": "Ctrl 切换、单框/双框往返移动、相交框选与 Shift 追加",
+      "count": 480,
+      "p95": 6.300000000745058,
+      "max": 12.699999999254942,
+      "metric": "同显示帧输入到 React 提交和布局的主线程工作量，不含 vsync 空闲"
+    }
+  },
+  "dryRun": {
+    "harnessPassed": true,
+    "realAcceptancePassed": false,
+    "paidModels": false
+  },
+  "scopeAudit": {
+    "changedFiles": 13,
+    "productFiles": [
+      "src/core/vectorRebuild/runner.ts",
+      "src/modules/canvas/QuickElementsPanel.tsx"
+    ],
+    "allOriginalAssertionsPreserved": true,
+    "assertions": [
+      {
+        "file": "scripts/p12-text-real-e2e.mjs",
+        "oldAssertions": 0,
+        "newAssertions": 0,
+        "allOriginalAssertionsPreserved": true,
+        "missing": []
+      },
+      {
+        "file": "scripts/test-parts-font-match-runtime.mjs",
+        "oldAssertions": 49,
+        "newAssertions": 49,
+        "allOriginalAssertionsPreserved": true,
+        "missing": []
+      },
+      {
+        "file": "scripts/test-parts-mask.mjs",
+        "oldAssertions": 35,
+        "newAssertions": 35,
+        "allOriginalAssertionsPreserved": true,
+        "missing": []
+      },
+      {
+        "file": "scripts/test-parts-selection-runtime.mjs",
+        "oldAssertions": 89,
+        "newAssertions": 105,
+        "allOriginalAssertionsPreserved": true,
+        "missing": []
+      },
+      {
+        "file": "scripts/test-vector-color-merge-runtime.mjs",
+        "oldAssertions": 23,
+        "newAssertions": 23,
+        "allOriginalAssertionsPreserved": true,
+        "missing": []
+      },
+      {
+        "file": "scripts/test-vector-parts-vision-runtime.mjs",
+        "oldAssertions": 25,
+        "newAssertions": 25,
+        "allOriginalAssertionsPreserved": true,
+        "missing": []
+      },
+      {
+        "file": "scripts/test-vector-parts-vision.mjs",
+        "oldAssertions": 37,
+        "newAssertions": 37,
+        "allOriginalAssertionsPreserved": true,
+        "missing": []
+      },
+      {
+        "file": "scripts/test-vector-reference.mjs",
+        "oldAssertions": 98,
+        "newAssertions": 98,
+        "allOriginalAssertionsPreserved": true,
+        "missing": []
+      },
+      {
+        "file": "scripts/test-vector-structure-analysis.mjs",
+        "oldAssertions": 80,
+        "newAssertions": 80,
+        "allOriginalAssertionsPreserved": true,
+        "missing": []
+      },
+      {
+        "file": "scripts/test-vector-structured-gradient-real.mjs",
+        "oldAssertions": 7,
+        "newAssertions": 7,
+        "allOriginalAssertionsPreserved": true,
+        "missing": []
+      },
+      {
+        "file": "scripts/test-vector-structured-gradient-runtime.mjs",
+        "oldAssertions": 28,
+        "newAssertions": 28,
+        "allOriginalAssertionsPreserved": true,
+        "missing": []
+      }
+    ],
+    "fingerprintRulesEqualBaseline": true
+  },
+  "fixtures": {
+    "fixtures": [
+      {
+        "file": "work/build-cache/parts-fixtures/autumn-poster-screenshot.png",
+        "bytes": 392228,
+        "sha256": "80d0e48ab74d23c3473f646df151621fa63c82122f34a4298aadbf8c2f326a75",
+        "width": 1497,
+        "height": 709
+      },
+      {
+        "file": "work/build-cache/parts-fixtures/autumn-poster-crop.png",
+        "bytes": 246721,
+        "sha256": "9270893d164add98073dbe8735c994833bb82fee39b3b3b4d14bc37331e7a13b",
+        "width": 407,
+        "height": 709
+      },
+      {
+        "file": "work/build-cache/parts-fixtures/production-fonts.json",
+        "bytes": 200187,
+        "sha256": "3a7ac8c7fc584aabb62d5511eb3519b46192a223f5519be78dc0279e9b4ab448",
+        "fonts": 1654
+      }
+    ],
+    "missingLegacyMaskFixture": "work/build-cache/real-run/t6/notext-p02.png"
+  },
+  "remaining": [
+    {
+      "name": "test-parts-mask.mjs",
+      "cause": "原有 T6 真实夹具缺失",
+      "path": "work/build-cache/real-run/t6/notext-p02.png",
+      "fix": "提供该原始夹具在本工作区的路径后复跑；本轮不替换夹具、不跳过或放宽断言。"
+    }
+  ],
+  "actions": {
+    "committed": false,
+    "pushed": false,
+    "subAgents": false,
+    "externalCodingServices": false,
+    "momoStartedOrRestarted": false,
+    "paidGeneration": false
+  }
+}

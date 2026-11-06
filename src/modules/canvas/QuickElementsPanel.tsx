@@ -32,12 +32,20 @@ import './quickElements.css';
 
 // 关闭重开仍记得已提示的识图错误；新草稿或新错误会再次提示。
 const shownPlanErrors = new Map<string, string | undefined>();
-type RemovedParts = {jobId: string; items: QuickElementItem[]; ids: string[]; selectedId: string; mergeIds: string[]};
+type PartFields=Partial<QuickElementItem>;
+type PartsEdit={jobId:string;kind:string;time:number;beforeSelection:string[];afterSelection:string[];changes:{id:string;index:number;nextId?:string;fields?:(keyof QuickElementItem)[];before?:PartFields;after?:PartFields;beforeGuard:PartFields;afterGuard:PartFields}[]};
+type RemovedParts = {jobId:string;ids:string[];edit:PartsEdit};
+const samePartValue=(a:unknown,b:unknown)=>a===b||JSON.stringify(a)===JSON.stringify(b);
+// 后台产物独立守卫；编辑差量只恢复涉及字段，不还原整表或无关结果。
+const partResultGuard=(item?:QuickElementItem):PartFields=>item?{status:item.status,result:item.result,previousResults:item.previousResults,textConversion:item.textConversion,vectorRebuild:item.vectorRebuild,vectorRebuildHistory:item.vectorRebuildHistory,error:item.error,placement:item.placement}:{};
+const matchesPartFields=(item:QuickElementItem,fields:PartFields,skipText=false)=>Object.keys(fields).every(key=>skipText&&key==='textConversion'||samePartValue(item[key as keyof QuickElementItem],fields[key as keyof QuickElementItem]));
 
 /** 快速素材与海报精修共用一个元素入口，任务、结果和检查状态写入原图片草稿。 */
 export function QuickElementsPanel({nodeId, onClose, onPoster}: {nodeId: string; onClose: () => void; onPoster: () => void}) {
   const {useState,useRef}=useBackgroundSession(`quick:${nodeId}`);
   const node = useBoard(state => state.nodes.find(n => n.id === nodeId)), src = nodeMainImage(node);
+  const activeBoardId=useBoard(state=>state.activeId);
+  const history=useViewRef<{undo:PartsEdit[];redo:PartsEdit[]}>({undo:[],redo:[]});
   const savedJob = (node?.data as ImageData | undefined)?.quickElementJob;
   const meta = (node?.data as ImageData)?.planarSheet;
   const requestedStep = useUi(s => s.quickElementStep);
@@ -50,19 +58,22 @@ export function QuickElementsPanel({nodeId, onClose, onPoster}: {nodeId: string;
   const fail = (message: string) => {setTone('error'); setError(message); pushError('拆件重绘', message, {silent:true});};
   const registered = useRunTasks(state => job ? !!state.tasks[`quick-elements:${job.id}`] : false);
   const busy = localBusy || registered;
-  const [selectedId, setSelectedId] = useState(''), [preview, setPreview] = useState<'source' | 'result'>('source');
+  const [selectionIds, setSelectionIds] = useState<string[]>([]), [preview, setPreview] = useState<'source' | 'result'>('source');
+  const selectedId=[...selectionIds].reverse().find(id=>job?.items.some(i=>i.id===id))??'';
+  const setSelectedId=(id:string)=>setSelectionIds(id?[id]:[]);
   const [background, setBackground] = useState<'checker' | 'white' | 'black'>('checker');
   const [actualPixels, setActualPixels] = useState(false);
   const [precision, setPrecision] = useState<QuickElementItem>(), [quote, setQuote] = useState<ReturnType<typeof quoteQuickElements>>();
-  const [itemPopoverId, setItemPopoverId] = useViewState(''), [batchOpen, setBatchOpen] = useViewState(false), [mergeIds, setMergeIds] = useViewState<string[]>([]);
+  const [itemPopoverId, setItemPopoverId] = useViewState(''), [batchOpen, setBatchOpen] = useViewState(false);
   const itemAnchor = useViewRef<HTMLElement>(null), batchAnchor = useViewRef<HTMLButtonElement>(null), quoteAnchor = useViewRef<HTMLElement>(null);
   const [preparedStamp,setPreparedStamp]=useViewState('');
   const onAssemblyPrepared=useCallback((value:QuickElementJob)=>setPreparedStamp(value.id+':'+partsAssemblyFingerprint(value)),[]);
   const [clearConfirm, setClearConfirm] = useViewState(false), [removed, setRemoved] = useViewState<RemovedParts>();
   const dragCheck = useViewRef<{pointerId:number; target:boolean; y:number; visited:Set<string>} | undefined>(undefined);
-  const deleteFromKey = useViewRef<() => void>(() => {});
-  useEffect(() => {setItemPopoverId(''); setBatchOpen(false); setMergeIds([]); setQuote(undefined); setClearConfirm(false);}, [step, nodeId, src]);
-  useEffect(() => {setRemoved(undefined);}, [nodeId, src]);
+  const selectionAnchor = useViewRef(''), keyAction = useViewRef<(e:KeyboardEvent)=>void>(()=>{});
+  useEffect(() => {setItemPopoverId(''); setBatchOpen(false); setQuote(undefined); setClearConfirm(false);}, [step, nodeId, src]);
+  useEffect(() => {setRemoved(undefined);setSelectionIds([]);selectionAnchor.current='';}, [nodeId, src]);
+  useEffect(()=>{history.current={undo:[],redo:[]};setRemoved(undefined);},[nodeId,src,activeBoardId,job?.id]);
   useEffect(() => {if (!removed) return; const timer=setTimeout(()=>setRemoved(undefined),5000); return ()=>clearTimeout(timer);},[removed]);
   useEffect(() => {if (!precision) return;
     document.querySelector<HTMLElement>('[aria-label="精细蒙版"] button')?.focus();
@@ -98,18 +109,62 @@ export function QuickElementsPanel({nodeId, onClose, onPoster}: {nodeId: string;
     const el = dialog.current; if (!el) return;
     const key = (e: KeyboardEvent) => {
       if (e.defaultPrevented || precision || document.querySelector('.pop-layer')) return;
-      if (e.key === 'Escape') {e.preventDefault(); if (error) setError(''); else if (clearConfirm) setClearConfirm(false); else if (mergeIds.length) setMergeIds([]); else onClose();}
-      if ((e.key === 'Delete' || e.key === 'Backspace') && !(e.target instanceof Element && e.target.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"]),[role="textbox"],[role="spinbutton"]'))) {e.preventDefault(); deleteFromKey.current();}
+      keyAction.current(e);
       if (e.key === 'Tab') {
         const list = Array.from(el.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), textarea:not(:disabled), summary')).filter(n => n.getClientRects().length);
         const first = list[0], last = list[list.length - 1];
         if (e.shiftKey && document.activeElement === first) {e.preventDefault(); last?.focus();}
         else if (!e.shiftKey && document.activeElement === last) {e.preventDefault(); first?.focus();}
       }
-    }; el.addEventListener('keydown', key); return () => el.removeEventListener('keydown', key);
-  }, [onClose, precision, !!job, mergeIds, error, clearConfirm]);
+    };
+    // 有手势或选择时抢先处理 Esc；空闲空选择沿用共享提示关闭，焦点在外部时不接管。
+    const escape=(e:KeyboardEvent)=>{if(e.key==='Escape'&&(handlers.current.selection.length||el.querySelector('[data-parts-gesture="true"]'))&&(el.dataset.partsStep==='2'||el.dataset.partsStep==='3')&&e.target instanceof Node&&el.contains(e.target))key(e);};
+    // 侧窗通过 Portal 挂载；②的历史快捷键也要阻止穿透，输入框仍交给浏览器。
+    const historyKey=(e:KeyboardEvent)=>{if(!e.defaultPrevented&&!precision&&el.dataset.partsStep==='2'&&(e.ctrlKey||e.metaKey)&&['z','y'].includes(e.key.toLowerCase())&&e.target instanceof Element&&(el.contains(e.target)||e.target.closest('.qe-popover')))keyAction.current(e);};
+    el.addEventListener('keydown', key);window.addEventListener('keydown',escape,true);window.addEventListener('keydown',historyKey,true);
+    return () => {el.removeEventListener('keydown', key);window.removeEventListener('keydown',escape,true);window.removeEventListener('keydown',historyKey,true);};
+  }, [precision, !!job]);
   const patch = (value: Partial<QuickElementJob>) => {if (!job) return; try {setJob(editQuickElements(latestQuickElements(job), value)); setQuote(undefined);} catch (e) {info(errMsg(e));}};
-  const patchItem = (id: string, value: Partial<QuickElementItem>) => patch({items: job!.items.map(i => i.id === id ? {...i, ...value} : i)});
+  const editItems=(items:QuickElementItem[],kind:string,afterSelection=selectionIds,extra:Partial<QuickElementJob>={})=>{
+    if(!job)return;const current=latestQuickElements(job),before=new Map(current.items.map(i=>[i.id,i])),after=new Map(items.map(i=>[i.id,i]));
+    const changes:PartsEdit['changes']=[];
+    for(const id of new Set([...before.keys(),...after.keys()])){const a=before.get(id),b=after.get(id);if(a===b)continue;
+      const index=a?current.items.indexOf(a):items.indexOf(b!),order=a?current.items:items;
+      const fields=a&&b?(Object.keys({...a,...b}) as (keyof QuickElementItem)[]).filter(key=>Object.prototype.hasOwnProperty.call(a,key)!==Object.prototype.hasOwnProperty.call(b,key)||!samePartValue(a[key],b[key])):undefined;
+      if(fields&&!fields.length)continue;
+      const pick=(item?:QuickElementItem)=>!item?undefined:fields?Object.fromEntries(fields.filter(key=>Object.prototype.hasOwnProperty.call(item,key)).map(key=>[key,item[key]])) as PartFields:item;
+      changes.push({id,index,nextId:order[index+1]?.id,fields,before:pick(a),after:pick(b),beforeGuard:partResultGuard(a),afterGuard:partResultGuard(b)});
+    }
+    if(!changes.length)return;
+    const entry:PartsEdit={jobId:current.id,kind,time:Date.now(),changes,beforeSelection:[...selectionIds],afterSelection:[...afterSelection]};
+    try {setJob(editQuickElements(current,{...extra,items}));setQuote(undefined);}catch(e){info(errMsg(e));return;}
+    if(step===2){const h=history.current,last=h.undo[h.undo.length-1];
+      const coalesce=kind==='nudge'&&last?.kind===kind&&entry.time-last.time<=500&&samePartValue(last.afterSelection,entry.beforeSelection)&&last.changes.length===changes.length&&changes.every(c=>{const old=last.changes.find(i=>i.id===c.id);return old&&Object.keys(c.before!).every(key=>!(key in old.after!)||samePartValue(old.after![key as keyof QuickElementItem],c.before![key as keyof QuickElementItem]))&&samePartValue(old.afterGuard,c.beforeGuard);});
+      if(coalesce){last.time=entry.time;last.afterSelection=entry.afterSelection;for(const c of changes){const old=last.changes.find(i=>i.id===c.id)!;old.before={...c.before,...old.before};old.after={...old.after,...c.after};old.fields=[...new Set([...old.fields!,...c.fields!])];old.afterGuard=c.afterGuard;}}
+      else {h.undo.push(entry);if(h.undo.length>50)h.undo.shift();}h.redo=[];
+    }
+    return entry;
+  };
+  const replayEdit=(entry:PartsEdit,redo=false)=>{
+    if(!job||entry.jobId!==job.id)return false;const current=latestQuickElements(job),items=current.items.slice();
+    // 合并自动补行只允许文字状态变化；结果、状态和其他字段仍按快照校验。
+    const valid=entry.changes.every(c=>{const item=items.find(i=>i.id===c.id),expected=redo?c.before:c.after,skipText=!redo&&entry.kind==='merge'&&!!c.after?.textConversion?.mergeOcrPending;
+      return expected?!!item&&(c.fields?c.fields.every(key=>skipText&&key==='textConversion'||Object.prototype.hasOwnProperty.call(item,key)===Object.prototype.hasOwnProperty.call(expected,key)&&samePartValue(item[key],expected[key]))&&matchesPartFields(item,redo?c.beforeGuard:c.afterGuard,skipText):skipText?samePartValue({...item,textConversion:undefined},{...expected,textConversion:undefined}):samePartValue(item,expected)):!item;});
+    if(!valid){info('部件状态或结果已变化，已跳过此步撤销/重做');return false;}
+    for(const c of entry.changes){const value=redo?c.after:c.before,index=items.findIndex(i=>i.id===c.id);
+      if(!value){if(index>=0)items.splice(index,1);}else if(index>=0){const item={...items[index]};for(const key of c.fields??Object.keys(value) as (keyof QuickElementItem)[]){if(Object.prototype.hasOwnProperty.call(value,key))Object.assign(item,{[key]:value[key]});else delete (item as PartFields)[key];}items[index]=item;}
+    }
+    // 反向按原位置插回，完整保留被删除/合并件的文字与其他字段。
+    for(const c of [...entry.changes].sort((a,b)=>b.index-a.index)){const value=redo?c.after:c.before;
+      if(value&&!items.some(i=>i.id===c.id)){const anchor=items.findIndex(i=>i.id===c.nextId);items.splice(anchor>=0?anchor:Math.min(c.index,items.length),0,value as QuickElementItem);}}
+    try {setJob(editQuickElements(current,{items}));setQuote(undefined);}catch(e){info(errMsg(e));return false;}
+    setSelectionIds(redo?entry.afterSelection:entry.beforeSelection);setPreview('source');setItemPopoverId('');return true;
+  };
+  const travelHistory=(redo=false)=>{
+    if(step!==2||busy||quote)return;const h=history.current,from=redo?h.redo:h.undo,to=redo?h.undo:h.redo,entry=from.pop();if(!entry)return;
+    if(replayEdit(entry,redo))to.push(entry);if(removed?.edit===entry)setRemoved(undefined);
+  };
+  const patchItem = (id: string, value: Partial<QuickElementItem>) => {if(!job)return;const items=latestQuickElements(job).items.map(i=>i.id===id?{...i,...value}:i);if(step===2&&value.box)editItems(items,'boxes');else patch({items});};
   const action = async (fn: () => Promise<QuickElementJob | void>, failureIds?: string[]) => {
     if (working.current || busy) return; working.current = true; setBusy(true); setError('');
     const taskId=`quick-panel:${nodeId}`,signal=beginTask(taskId,step===2?'识别框选':step===4?'原位组装':step===5?'拆件导出':'高清重绘',{nodeId,boardId:job?.boardId,editor:'quick'}),stop=()=>{if(job)stopQuickElements(job);};signal.addEventListener('abort',stop);
@@ -118,10 +173,17 @@ export function QuickElementsPanel({nodeId, onClose, onPoster}: {nodeId: string;
     finally {signal.removeEventListener('abort',stop);endTask(taskId,signal,{error:failure});working.current = false; if (mounted.current) {setBusy(false); if (job) setJob(latestQuickElements(job));}}
   };
   const report = (message: string) => {updateTask(`quick-panel:${nodeId}`,{progress:message});};
-  const selected = job?.items.find(i => i.id === selectedId) ?? job?.items[0], result = selected?.result;
+  const selected = job?.items.find(i => i.id === selectedId), result = selected?.result;
   const popupItem = job?.items.find(i => i.id === itemPopoverId);
-  const mergeSelection = useMemo(()=>mergeIds.every(id=>job?.items.some(i=>i.id===id))?mergeIds:mergeIds.filter(id=>job?.items.some(i=>i.id===id)),[mergeIds,job]);
-  const toggleMerge = (id: string) => setMergeIds(ids => ids.includes(id) ? ids.filter(value => value !== id) : [...ids, id]);
+  const selection = useMemo(()=>selectionIds.every(id=>job?.items.some(i=>i.id===id))?selectionIds:selectionIds.filter(id=>job?.items.some(i=>i.id===id)),[selectionIds,job?.items]);
+  const selectIds = (ids:string[]) => {if(busy||quote)return;setSelectionIds(previous=>previous.length===ids.length&&previous.every((id,n)=>id===ids[n])?previous:ids);setPreview('source');};
+  const selectList = (id:string,shift:boolean,toggle:boolean) => {
+    if(busy||quote||!job)return;
+    if(shift){const anchor=selectionAnchor.current||selectedId||id,a=job.items.findIndex(i=>i.id===anchor),b=job.items.findIndex(i=>i.id===id);
+      const ids=job.items.slice(Math.max(0,Math.min(a,b)),Math.max(a,b)+1).map(i=>i.id);setSelectionIds([...ids.filter(v=>v!==id),id]);if(!selectionAnchor.current)selectionAnchor.current=anchor;
+    }else {selectionAnchor.current=id;setSelectionIds(toggle?(selection.includes(id)?selection.filter(v=>v!==id):[...selection,id]):[id]);}
+    setPreview(step===3&&job.items.find(i=>i.id===id)?.result?'result':'source');
+  };
   const {chosen,ready,readyIds,unreadyReason}=useMemo(()=>{
     const chosen=job?.items.filter(i=>i.selected)??[];
     const readyIds=new Set(job?.items.filter(i=>quickElementReady(job,i)).map(i=>i.id));
@@ -146,25 +208,25 @@ export function QuickElementsPanel({nodeId, onClose, onPoster}: {nodeId: string;
     }
     return value;
   }, targets);}};
-  const add = () => {const id = uid(10), n=Math.max(0,...job!.items.map(i=>Number(i.name.match(/^部件\s*(\d+)$/)?.[1]) || 0))+1; patch({detection:job!.detection ?? 'manual',items: [...job!.items, {id, name: `部件 ${n}`, role: 'decoration', description: '', box: [.1, .1, .3, .3], selected: true, status: 'idle'}]}); setSelectedId(id); setPreview('source');};
-  const changeBox = (id: string, box: QuickElementItem['box']) => patchItem(id, {box: clampPosterPlanBox(box, [1 / job!.sourceSize.width, 1 / job!.sourceSize.height]), status: 'idle'});
-  const selectItem = (id: string) => {setSelectedId(id); setPreview(step === 3 && job?.items.find(i => i.id === id)?.result ? 'result' : 'source');};
-  const merge = () => {if (!job) return; try {const items = mergeQuickItems(job.items, mergeSelection); patch({items}); setSelectedId(items.find(i => mergeSelection.includes(i.id))!.id); setMergeIds([]); setItemPopoverId(''); setPreview('source');} catch (e) {info(errMsg(e));}};
+  const add = () => {const id = uid(10), n=Math.max(0,...job!.items.map(i=>Number(i.name.match(/^部件\s*(\d+)$/)?.[1]) || 0))+1; editItems([...latestQuickElements(job!).items, {id, name: `部件 ${n}`, role: 'decoration', description: '', box: [.1, .1, .3, .3], selected: true, status: 'idle'}],'add',[id],{detection:job!.detection ?? 'manual'}); setSelectedId(id); setPreview('source');};
+  const changeBox = (id: string, box: QuickElementItem['box']) => {if(step===2)changeBoxes([{id,box}]);else patchItem(id,{box:clampPosterPlanBox(box,[1/job!.sourceSize.width,1/job!.sourceSize.height]),status:'idle'});};
+  const selectItem = (id: string) => {selectionAnchor.current=id;setSelectedId(id); setPreview(step === 3 && job?.items.find(i => i.id === id)?.result ? 'result' : 'source');};
+  const merge = () => {if (!job||busy||quote||selection.length<2) return;
+    if(job.items.some(i=>selection.includes(i.id)&&quickElementReady(job,i)&&!i.boxUnlocked)){info('含已锁定件，请先解锁');return;}
+    try {const current=latestQuickElements(job),items = mergeQuickItems(current.items, selection,current); editItems(items,'merge',[items.find(i=>selection.includes(i.id))!.id]); setSelectedId(items.find(i => selection.includes(i.id))!.id); setItemPopoverId(''); setPreview('source');} catch (e) {info(errMsg(e));}};
   const remove = (ids: string[]) => {
     if (!job || busy || quote || !ids.length) return;
     const current=latestQuickElements(job), deleting=current.items.filter(i=>ids.includes(i.id)); if(!deleting.length)return;
-    setRemoved({jobId:job.id,items:current.items,ids:deleting.map(i=>i.id),selectedId:selected?.id ?? '',mergeIds:mergeSelection});
-    const index=current.items.findIndex(i=>i.id===selected?.id),items=current.items.filter(i=>!ids.includes(i.id));patch({items});
-    setSelectedId(items.some(i=>i.id===selected?.id)?selected!.id:items[Math.min(index,items.length-1)]?.id ?? '');setMergeIds(v=>v.filter(id=>!ids.includes(id)));setItemPopoverId('');setClearConfirm(false);dialog.current?.focus({preventScroll:true});
+    const edit=editItems(current.items.filter(i=>!ids.includes(i.id)),'delete',selection.filter(id=>!ids.includes(id)));
+    if(clearConfirm)history.current={undo:[],redo:[]};
+    if(edit)setRemoved({jobId:job.id,ids:deleting.map(i=>i.id),edit});
+    setSelectionIds(v=>v.filter(id=>!ids.includes(id)));setItemPopoverId('');setClearConfirm(false);dialog.current?.focus({preventScroll:true});
   };
-  deleteFromKey.current=()=>{if(step===2||step===3)remove(mergeSelection.length?mergeSelection:selected?[selected.id]:[]);};
   const undoRemove = () => {
     if (!job || !removed || removed.jobId!==job.id || busy || quote) return;
-    const items=latestQuickElements(job).items.slice();
-    for (const [index,item] of removed.items.entries()) if(removed.ids.includes(item.id)&&!items.some(i=>i.id===item.id)) {
-      const next=removed.items.slice(index+1).find(i=>items.some(v=>v.id===i.id));const before=next?items.findIndex(i=>i.id===next.id):Math.min(index,items.length);items.splice(before,0,item);
-    }
-    patch({items});setSelectedId(removed.selectedId);setMergeIds(removed.mergeIds);setRemoved(undefined);dialog.current?.focus({preventScroll:true});
+    const entry=removed.edit,h=history.current;
+    if(replayEdit(entry)){const index=h.undo.indexOf(entry);if(index>=0){h.undo.splice(index,1);h.redo.push(entry);}}
+    setRemoved(undefined);dialog.current?.focus({preventScroll:true});
   };
   const setChecks = (value: boolean | 'invert', ids?: string[]) => {if(!job||busy||quote)return;const current=latestQuickElements(job);patch({items:current.items.map(i=>(!ids||ids.includes(i.id))&&(value==='invert'||i.selected!==value)?{...i,selected:value==='invert'?!i.selected:value}:i)});};
   const paintChecks = (x:number,y:number) => {
@@ -181,21 +243,40 @@ export function QuickElementsPanel({nodeId, onClose, onPoster}: {nodeId: string;
   const canStep = (n: number) => n === 1 || n === 2 && sheetReady || n === 3 && !!job?.items.length || n === 4 && hasReady || n === 5 && exportReady;
   const reason = (n: number) => n === 5 ? '请先在④准备原位预览，再直接导出' : n === 2 ? '请先生成总稿或选择已是平面图' : n === 3 ? '请先框选部件' : unreadyReason;
   const previewPlan=usePartsPreviewPlan(job?.items);
-  // 事件桥只持有当前视图的操作；行的回调引用不随草稿、弹窗或合并选择变化。
-  const handlers=useViewRef({selectItem,toggleMerge,patchItem,setChecks,paintChecks,remove,changeBox,add,merge,job,action,report,selected,mergeSelection,itemPopoverId,batchOpen,actualPixels});
-  handlers.current={selectItem,toggleMerge,patchItem,setChecks,paintChecks,remove,changeBox,add,merge,job,action,report,selected,mergeSelection,itemPopoverId,batchOpen,actualPixels};
-  const onSelect=useCallback((id:string,shift:boolean)=>{const h=handlers.current;if(shift)h.toggleMerge(id);else h.selectItem(id);},[]);
+  const changeBoxes=(boxes:{id:string;box:QuickElementItem['box']}[],kind='boxes')=>{
+    if(!job||step!==2||busy||quote)return;const current=latestQuickElements(job),changes=new Map(boxes.map(i=>[i.id,i.box]));
+    editItems(current.items.map(i=>{const box=changes.get(i.id);return box&&!(quickElementReady(current,i)&&!i.boxUnlocked)?{...i,box:clampPosterPlanBox(box,[1/current.sourceSize.width,1/current.sourceSize.height]),status:'idle'}:i;}),kind);
+  };
+  const lockedMove=()=>info('已锁定件不移动，请先解锁后调整');
+  keyAction.current=e=>{
+    if(e.target instanceof Element&&e.target.closest('input:not([type="checkbox"]):not([type="radio"]),textarea,select,[contenteditable]:not([contenteditable="false"]),[role="textbox"],[role="spinbutton"]'))return;
+    if(step!==2&&step!==3){if(e.key==='Escape'){e.preventDefault();e.stopPropagation();if(error)setError('');else onClose();}return;}
+    const command=e.ctrlKey||e.metaKey,key=e.key.toLowerCase(),direction=({ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]} as Record<string,number[]>)[e.key];
+    if(step===2&&command&&(key==='z'||key==='y')){e.preventDefault();e.stopPropagation();travelHistory(key==='y'||e.shiftKey);}
+    else if(command&&(key==='a'||key==='e')){e.preventDefault();e.stopPropagation();if(!busy&&!quote){if(key==='a')setSelectionIds(job?.items.map(i=>i.id)??[]);else merge();}}
+    else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();const cancel=new Event('parts-cancel-gesture',{cancelable:true});dialog.current?.querySelector('.qe-selection-overlay')?.dispatchEvent(cancel);if(cancel.defaultPrevented)return;if(error)setError('');if(clearConfirm)setClearConfirm(false);setSelectionIds([]);}
+    else if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();e.stopPropagation();remove(selection);}
+    else if(direction){e.preventDefault();e.stopPropagation();if(!job||step!==2||busy||quote)return;
+      const items=job.items.filter(i=>selection.includes(i.id)),free=items.filter(i=>!quickElementReady(job,i)||i.boxUnlocked);if(items.length!==free.length)lockedMove();if(!free.length)return;
+      const stepSize=e.shiftKey?10:1,dx=Math.max(Math.max(...free.map(i=>-i.box[0])),Math.min(direction[0]*stepSize/job.sourceSize.width,Math.min(...free.map(i=>1-i.box[0]-i.box[2])))),dy=Math.max(Math.max(...free.map(i=>-i.box[1])),Math.min(direction[1]*stepSize/job.sourceSize.height,Math.min(...free.map(i=>1-i.box[1]-i.box[3]))));
+      changeBoxes(free.map(i=>({id:i.id,box:[i.box[0]+dx,i.box[1]+dy,i.box[2],i.box[3]]})),'nudge');
+    }
+  };
+  // 事件桥只持有当前视图操作，行回调保持稳定。
+  const handlers=useViewRef({selectItem,selectList,selectIds,patchItem,setChecks,paintChecks,remove,changeBox,changeBoxes,lockedMove,add,merge,job,action,report,selection,itemPopoverId,batchOpen,actualPixels});
+  handlers.current={selectItem,selectList,selectIds,patchItem,setChecks,paintChecks,remove,changeBox,changeBoxes,lockedMove,add,merge,job,action,report,selection,itemPopoverId,batchOpen,actualPixels};
+  const onSelect=useCallback((id:string,shift:boolean,toggle:boolean)=>handlers.current.selectList(id,shift,toggle),[]);
   const onCheck=useCallback((id:string,checked:boolean)=>handlers.current.patchItem(id,{selected:checked}),[]);
   const onCheckStart=useCallback((id:string,target:boolean,y:number,pointerId:number)=>{dragCheck.current={pointerId,target,y,visited:new Set([id])};handlers.current.setChecks(target,[id]);},[]);
   const onCheckMove=useCallback((x:number,y:number,pointerId:number)=>{if(dragCheck.current?.pointerId===pointerId)handlers.current.paintChecks(x,y);},[]);
   const onCheckEnd=useCallback(()=>{dragCheck.current=undefined;},[]);
   const onRemove=useCallback((id:string)=>handlers.current.remove([id]),[]);
-  const onOpen=useCallback((id:string,anchor:HTMLElement)=>{itemAnchor.current=anchor;setItemPopoverId(handlers.current.itemPopoverId===id?'':id);setBatchOpen(false);handlers.current.selectItem(id);},[]);
+  const onOpen=useCallback((id:string,anchor:HTMLElement)=>{const h=handlers.current;itemAnchor.current=anchor;setItemPopoverId(h.itemPopoverId===id?'':id);setBatchOpen(false);if(h.selection.includes(id))setSelectionIds(previous=>previous[previous.length-1]===id?previous:[...h.selection.filter(v=>v!==id),id]);else h.selectItem(id);},[]);
   const onChecks=useCallback((value:boolean|'invert')=>handlers.current.setChecks(value),[]);
   const onBatch=useCallback(()=>{setBatchOpen(!handlers.current.batchOpen);setItemPopoverId('');},[]);
   const onMerge=useCallback(()=>handlers.current.merge(),[]);
   const onAdd=useCallback(()=>handlers.current.add(),[]);
-  const onRemoveSelection=useCallback(()=>{const h=handlers.current;h.remove(h.mergeSelection.length?h.mergeSelection:h.selected?[h.selected.id]:[]);},[]);
+  const onRemoveSelection=useCallback(()=>{const h=handlers.current;h.remove(h.selection);},[]);
   const onClear=useCallback(()=>setClearConfirm(true),[]);
   const onDetect=useCallback(()=>{const h=handlers.current;if(h.job)void h.action(()=>detectQuickElementsLocal(h.job!,h.report));},[]);
   const onPlan=useCallback(()=>{const h=handlers.current;if(h.job)void h.action(()=>planQuickElements(h.job!,h.report));},[]);
@@ -203,25 +284,27 @@ export function QuickElementsPanel({nodeId, onClose, onPoster}: {nodeId: string;
   const onPreview=useCallback((value:'source'|'result')=>setPreview(value),[setPreview]);
   const onBackground=useCallback((value:'checker'|'white'|'black')=>setBackground(value),[setBackground]);
   const onPixels=useCallback(()=>setActualPixels(!handlers.current.actualPixels),[setActualPixels]);
-  const onToggleMerge=useCallback((id:string)=>handlers.current.toggleMerge(id),[]);
-  const onPreviewSelect=useCallback((id:string)=>{setSelectedId(id);setPreview('source');},[setSelectedId,setPreview]);
+  const onSelection=useCallback((ids:string[])=>{handlers.current.selectIds(ids);selectionAnchor.current=ids[ids.length-1]??'';},[]);
+  const onChangeBoxes=useCallback((boxes:{id:string;box:QuickElementItem['box']}[])=>handlers.current.changeBoxes(boxes),[]);
+  const onLockedMove=useCallback(()=>handlers.current.lockedMove(),[]);
+  const onPreviewSelect=useCallback((id:string)=>handlers.current.selectItem(id),[]);
   const onChangeBox=useCallback((id:string,box:QuickElementItem['box'])=>handlers.current.changeBox(id,box),[]);
   return <div className="le-overlay" onPointerDown={e=>{if(e.target===e.currentTarget)onClose();}}><section ref={dialog} tabIndex={-1} className="poster-dialog qe-dialog nodrag nopan" role="dialog" aria-modal="true" aria-label="拆件重绘" data-parts-step={step}>
     <header className="poster-head"><PartsModeSwitch mode="parts" busy={busy} onSwitch={onPoster}/><button className="icon-btn" aria-label="关闭拆件重绘" title="关闭，任务与草稿保留" onClick={onClose}><IcClose/></button></header>
     <ol className="qe-steps" aria-label="拆件重绘流程">{steps.map((label, index) => {const n = index + 1; return <li key={label} aria-current={step === n ? 'step' : undefined}><button className="btn" disabled={!canStep(n)} title={!canStep(n) ? reason(n) : undefined} onClick={() => {setStep(n as 1 | 2 | 3 | 4 | 5); setPreview('source');}}><span>{n}</span>{label}</button></li>;})}</ol>
     {error && <ErrorNotice className="panel-notice" tone={tone} message={error} onClose={() => setError('')}/>}
-    {job && step===2 && <PartsStepToolbar locked={busy || !!quote} count={job.items.length} mergeCount={mergeSelection.length} hasSelected={!!selected}
+    {job && step===2 && <PartsStepToolbar locked={busy || !!quote} count={job.items.length} mergeCount={selection.length} hasSelected={!!selection.length}
       onDetect={onDetect} onPlan={onPlan} onAdd={onAdd} onMerge={onMerge} onRemove={onRemoveSelection} onDescribe={onDescribe} onClear={onClear}/>}
     {job && clearConfirm && <div className="qe-confirm" role="region" aria-label="确认清空部件"><span>清空全部 {job.items.length} 件？5 秒内可撤销。</span><button className="btn sm" disabled={busy || !!quote} onClick={()=>remove(job.items.map(i=>i.id))}>确认清空</button><button className="btn sm" onClick={()=>setClearConfirm(false)}>取消</button></div>}
     {step === 1 ? <PlanarStep nodeId={nodeId} onDirect={() => {setDirect(true); setStep(2);}}/> : !job ? <div className="qe-loading">{error || '正在读取原图…'}</div> : <>
       {step === 4 ? <AssembleStep key={job.id} job={job} current={assemblyCurrent} busy={busy} selectedId={selectedId} onSelect={setSelectedId} onPrepared={onAssemblyPrepared} onPatch={patch} onAction={fn=>void action(fn)} onError={fail} onRedraw={id=>{setSelectedId(id);setStep(3);setPreview(job.items.find(i=>i.id===id)?.result?'result':'source');}}/> : step === 5 ? <ExportStep key={job.id} job={job} current={exportReady} busy={busy} onAction={fn=>void action(fn)} onError={fail}/> : <div className="qe-body">
         <PartsPreview plan={previewPlan} sourceSize={job.sourceSize} selectedId={selected?.id ?? ''} result={result} src={src} preview={preview} background={background} actualPixels={actualPixels}
-          locked={busy || !!quote} readOnly={step!==2} mergeSelection={mergeSelection} onPreview={onPreview} onBackground={onBackground} onPixels={onPixels} onToggleMerge={onToggleMerge} onSelect={onPreviewSelect} onChange={onChangeBox}/>
+          locked={busy || !!quote} readOnly={step!==2} selectionIds={selection} onPreview={onPreview} onBackground={onBackground} onPixels={onPixels} onSelection={onSelection} onBoxes={onChangeBoxes} onLockedMove={onLockedMove} onSelect={onPreviewSelect} onChange={onChangeBox}/>
         <section className="qe-controls">
           <>
-          <PartsListToolbar step={step} locked={busy || !!quote} count={job.items.length} chosen={chosen.length} mergeCount={mergeSelection.length} batchOpen={batchOpen} batchAnchor={batchAnchor}
+          <PartsListToolbar step={step} locked={busy || !!quote} count={job.items.length} chosen={chosen.length} mergeCount={selection.length} batchOpen={batchOpen} batchAnchor={batchAnchor}
             onBatch={onBatch} onMerge={onMerge} onChecks={onChecks}/>
-          <div className="qe-list" aria-label="拆件任务清单">{job.items.map((item,index)=><PartRow key={item.id} item={item} index={index} active={item.id===selected?.id} ready={readyIds.has(item.id)} merging={mergeSelection.includes(item.id)} expanded={itemPopoverId===item.id} locked={busy || !!quote}
+          <div className="qe-list" aria-label="拆件任务清单">{job.items.map((item,index)=><PartRow key={item.id} item={item} index={index} active={item.id===selected?.id} ready={readyIds.has(item.id)} selected={selection.includes(item.id)} expanded={itemPopoverId===item.id} locked={busy || !!quote}
             onSelect={onSelect} onCheck={onCheck} onCheckStart={onCheckStart} onCheckMove={onCheckMove} onCheckEnd={onCheckEnd} onRemove={onRemove} onOpen={onOpen}/>)}</div>
           {!job.items.length && <p className="qe-hint">先自动框选，或手动添加构件。</p>}
           </>

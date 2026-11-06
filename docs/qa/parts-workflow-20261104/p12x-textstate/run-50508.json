@@ -1,0 +1,32 @@
+[
+  {
+    "test": "test-parts-merge-text.mjs",
+    "code": 0,
+    "signal": null,
+    "ms": 15285
+  },
+  {
+    "test": "test-parts-ocr-auto-runtime.mjs",
+    "code": 0,
+    "signal": null,
+    "ms": 14829
+  },
+  {
+    "test": "test-parts-text-groups.mjs",
+    "code": 0,
+    "signal": null,
+    "ms": 56277
+  },
+  {
+    "test": "test-parts-assembly-cache-runtime.mjs",
+    "code": 1,
+    "signal": null,
+    "ms": 71515
+  },
+  {
+    "test": "test-quick-elements-runtime.mjs",
+    "code": 1,
+    "signal": null,
+    "ms": 29965
+  }
+]

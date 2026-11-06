@@ -69,11 +69,13 @@ button.qe-color-swatch{cursor:pointer}
 .qe-task-index{font-size:var(--fs-11);color:var(--text-3);font-variant-numeric:tabular-nums;text-align:center}
 .qe-task .qe-item-trigger{width:var(--sp-6);height:var(--sp-6);padding:0;font-size:var(--fs-16);color:var(--text-2);border-radius:var(--r-sm)}
 .qe-item-trigger[aria-expanded=true]{background:var(--active);color:var(--accent)}
-.qe-task.merge-selected{border-color:var(--port-text);border-style:dashed;background:color-mix(in srgb,var(--port-text) 10%,var(--panel-solid))}
-.qe-task.merge-selected .qe-task-index{color:var(--port-text);font-weight:600}
+.qe-task.merge-selected{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--panel-solid))}
+.qe-task.merge-selected .qe-task-index{color:var(--accent);font-weight:600}
 .qe-merge-action{color:var(--port-text);border-color:var(--port-text);align-self:flex-start}
-.qe-dialog .poster-plan-box.merge-selected{border:2px dashed var(--port-text);background:color-mix(in srgb,var(--port-text) 14%,transparent)}
-.qe-dialog .poster-plan-box.merge-selected .poster-plan-box-name{color:var(--port-text)}
+.qe-dialog .poster-plan-box.merge-selected{border:2px solid var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent);box-shadow:0 0 var(--sp-2) color-mix(in srgb,var(--accent) 20%,transparent)}
+.qe-dialog .poster-plan-box.merge-selected .poster-plan-box-name{color:var(--accent)}
+.qe-dialog .qe-selection-overlay{pointer-events:auto;touch-action:none}
+.qe-selection-marquee{position:absolute;pointer-events:none;z-index:1000;border:1px solid var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent);box-shadow:0 0 var(--sp-1) color-mix(in srgb,var(--accent) 20%,transparent)}
 .pop-layer.qe-popover{width:min(calc(var(--sp-8) * 13),calc(100vw - var(--sp-4) * 2));max-width:calc(100vw - var(--sp-4) * 2);max-height:min(calc(var(--sp-8) * 22),calc(100dvh - var(--sp-8) * 6));padding:0;gap:0;animation:none;font-family:var(--font-ui);font-size:var(--fs-13);color:var(--text-1)}
 .pop-layer.qe-popover:is(.up,.down){animation:none;transform:none;opacity:1}
 .qe-popover *{box-sizing:border-box}
@@ -206,6 +208,16 @@ button.qe-color-swatch{cursor:pointer}
 .qe-layer-tools small{margin-left:auto;white-space:nowrap;font-size:var(--fs-11);color:var(--text-3);font-variant-numeric:tabular-nums}
 .qe-layer-tools small.qe-enlarged{color:var(--danger)}
 .qe-layer-warning{padding:0 var(--sp-2) var(--sp-2);font-size:var(--fs-11)}
+.qe-layer-toggle svg{transform:rotate(-90deg);transition:transform var(--dur-1) var(--ease)}
+.qe-layer-toggle[aria-expanded=true] svg{transform:rotate(0deg)}
+.qe-layer-children{margin:0 var(--sp-2) var(--sp-2) calc(var(--sp-6) + var(--sp-2));border-left:1px solid var(--border);padding-left:var(--sp-1)}
+.qe-layer-child{display:flex;align-items:center;gap:var(--sp-2);min-width:0;padding:var(--sp-1);border:1px solid transparent;border-radius:var(--r-sm);cursor:pointer}
+.qe-layer-child.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 9%,var(--panel-solid))}
+.qe-layer-child .qe-layer-thumb{width:var(--sp-6);height:var(--sp-6)}
+.qe-layer-child .qe-task-name{flex:1;font-size:var(--fs-11);text-align:left}
+.qe-layer-child.is-hidden .qe-task-name,.qe-layer-child.is-hidden .qe-layer-thumb{opacity:.5}
+.qe-child-eye{display:flex;justify-content:center;width:var(--sp-6);color:var(--text-3);flex:none}
+.qe-text-highlight{position:absolute;pointer-events:none;border:1px solid var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 20%,transparent);background:color-mix(in srgb,var(--accent) 9%,transparent);z-index:2}
 .qe-layer-background{display:flex;align-items:center;gap:var(--sp-2);padding:var(--sp-2) var(--sp-3);font-size:var(--fs-12);color:var(--text-2);margin-top:var(--sp-1);background:var(--input-bg)}
 .qe-layer-background>small{margin-left:auto;font-size:var(--fs-11);color:var(--text-3)}
 .qe-background-thumb{width:var(--sp-5);height:var(--sp-5);border-radius:var(--r-sm);border:1px solid var(--border);background-image:repeating-conic-gradient(color-mix(in srgb,var(--text-3) 20%,transparent) 0 25%,transparent 0 50%);background-size:var(--sp-2) var(--sp-2)}

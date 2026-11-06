@@ -1,0 +1,1631 @@
+{
+  "width": 1497,
+  "height": 709,
+  "parts": [
+    {
+      "name": "背景",
+      "pixels": 437184
+    },
+    {
+      "name": "部件 2",
+      "pixels": 133801
+    },
+    {
+      "name": "部件 3",
+      "pixels": 709
+    },
+    {
+      "name": "部件 4",
+      "pixels": 395
+    },
+    {
+      "name": "部件 5",
+      "pixels": 709
+    },
+    {
+      "name": "部件 6",
+      "pixels": 72
+    },
+    {
+      "name": "部件 7",
+      "pixels": 5
+    },
+    {
+      "name": "部件 8",
+      "pixels": 10
+    },
+    {
+      "name": "部件 9",
+      "pixels": 3
+    },
+    {
+      "name": "部件 10",
+      "pixels": 3
+    },
+    {
+      "name": "部件 11",
+      "pixels": 223
+    },
+    {
+      "name": "部件 12",
+      "pixels": 191
+    },
+    {
+      "name": "部件 13",
+      "pixels": 201
+    },
+    {
+      "name": "部件 14",
+      "pixels": 207
+    },
+    {
+      "name": "部件 15",
+      "pixels": 231
+    },
+    {
+      "name": "部件 16",
+      "pixels": 119
+    },
+    {
+      "name": "部件 17",
+      "pixels": 253941
+    },
+    {
+      "name": "部件 18",
+      "pixels": 287
+    },
+    {
+      "name": "部件 19",
+      "pixels": 404
+    },
+    {
+      "name": "部件 20",
+      "pixels": 198
+    },
+    {
+      "name": "部件 21",
+      "pixels": 292
+    },
+    {
+      "name": "部件 22",
+      "pixels": 6
+    },
+    {
+      "name": "部件 23",
+      "pixels": 31
+    },
+    {
+      "name": "部件 24",
+      "pixels": 6
+    },
+    {
+      "name": "部件 25",
+      "pixels": 130
+    },
+    {
+      "name": "部件 26",
+      "pixels": 43
+    },
+    {
+      "name": "部件 27",
+      "pixels": 65
+    },
+    {
+      "name": "部件 28",
+      "pixels": 59
+    },
+    {
+      "name": "部件 29",
+      "pixels": 189
+    },
+    {
+      "name": "部件 30",
+      "pixels": 58
+    },
+    {
+      "name": "部件 31",
+      "pixels": 17
+    },
+    {
+      "name": "部件 32",
+      "pixels": 100
+    },
+    {
+      "name": "部件 33",
+      "pixels": 163
+    },
+    {
+      "name": "部件 34",
+      "pixels": 6
+    },
+    {
+      "name": "部件 35",
+      "pixels": 4
+    },
+    {
+      "name": "部件 36",
+      "pixels": 13
+    },
+    {
+      "name": "部件 37",
+      "pixels": 7
+    },
+    {
+      "name": "部件 38",
+      "pixels": 8
+    },
+    {
+      "name": "部件 39",
+      "pixels": 38
+    },
+    {
+      "name": "部件 40",
+      "pixels": 95
+    },
+    {
+      "name": "部件 41",
+      "pixels": 6
+    },
+    {
+      "name": "部件 42",
+      "pixels": 4
+    },
+    {
+      "name": "部件 43",
+      "pixels": 7
+    },
+    {
+      "name": "部件 44",
+      "pixels": 18
+    },
+    {
+      "name": "部件 45",
+      "pixels": 11
+    },
+    {
+      "name": "部件 46",
+      "pixels": 17
+    },
+    {
+      "name": "部件 47",
+      "pixels": 14
+    },
+    {
+      "name": "部件 48",
+      "pixels": 16
+    },
+    {
+      "name": "部件 49",
+      "pixels": 120
+    },
+    {
+      "name": "部件 50",
+      "pixels": 4
+    },
+    {
+      "name": "部件 51",
+      "pixels": 8
+    },
+    {
+      "name": "部件 52",
+      "pixels": 64
+    },
+    {
+      "name": "部件 53",
+      "pixels": 35
+    },
+    {
+      "name": "部件 54",
+      "pixels": 52
+    },
+    {
+      "name": "部件 55",
+      "pixels": 11
+    },
+    {
+      "name": "部件 56",
+      "pixels": 14
+    },
+    {
+      "name": "部件 57",
+      "pixels": 4
+    },
+    {
+      "name": "部件 58",
+      "pixels": 4
+    },
+    {
+      "name": "部件 59",
+      "pixels": 6
+    },
+    {
+      "name": "部件 60",
+      "pixels": 12
+    },
+    {
+      "name": "部件 61",
+      "pixels": 10
+    },
+    {
+      "name": "部件 62",
+      "pixels": 10
+    },
+    {
+      "name": "部件 63",
+      "pixels": 3
+    },
+    {
+      "name": "部件 64",
+      "pixels": 109
+    },
+    {
+      "name": "部件 65",
+      "pixels": 50
+    },
+    {
+      "name": "部件 66",
+      "pixels": 32
+    },
+    {
+      "name": "部件 67",
+      "pixels": 31
+    },
+    {
+      "name": "部件 68",
+      "pixels": 263
+    },
+    {
+      "name": "部件 69",
+      "pixels": 7
+    },
+    {
+      "name": "部件 70",
+      "pixels": 7
+    },
+    {
+      "name": "部件 71",
+      "pixels": 7
+    },
+    {
+      "name": "部件 72",
+      "pixels": 8
+    },
+    {
+      "name": "部件 73",
+      "pixels": 207077
+    },
+    {
+      "name": "部件 74",
+      "pixels": 60
+    },
+    {
+      "name": "部件 75",
+      "pixels": 157
+    },
+    {
+      "name": "部件 76",
+      "pixels": 135
+    },
+    {
+      "name": "部件 77",
+      "pixels": 8
+    },
+    {
+      "name": "部件 78",
+      "pixels": 145
+    },
+    {
+      "name": "部件 79",
+      "pixels": 102
+    },
+    {
+      "name": "部件 80",
+      "pixels": 163
+    },
+    {
+      "name": "部件 81",
+      "pixels": 69
+    },
+    {
+      "name": "部件 82",
+      "pixels": 153
+    },
+    {
+      "name": "部件 83",
+      "pixels": 47
+    },
+    {
+      "name": "部件 84",
+      "pixels": 163
+    },
+    {
+      "name": "部件 85",
+      "pixels": 73
+    },
+    {
+      "name": "部件 86",
+      "pixels": 25
+    },
+    {
+      "name": "部件 87",
+      "pixels": 404
+    },
+    {
+      "name": "部件 88",
+      "pixels": 4
+    },
+    {
+      "name": "部件 89",
+      "pixels": 18
+    },
+    {
+      "name": "部件 90",
+      "pixels": 11
+    },
+    {
+      "name": "部件 91",
+      "pixels": 32
+    },
+    {
+      "name": "部件 92",
+      "pixels": 6
+    },
+    {
+      "name": "部件 93",
+      "pixels": 139
+    },
+    {
+      "name": "部件 94",
+      "pixels": 272
+    },
+    {
+      "name": "部件 95",
+      "pixels": 20
+    },
+    {
+      "name": "部件 96",
+      "pixels": 16
+    },
+    {
+      "name": "部件 97",
+      "pixels": 8
+    },
+    {
+      "name": "部件 98",
+      "pixels": 27
+    },
+    {
+      "name": "部件 99",
+      "pixels": 7
+    },
+    {
+      "name": "部件 100",
+      "pixels": 8
+    },
+    {
+      "name": "部件 101",
+      "pixels": 64
+    },
+    {
+      "name": "部件 102",
+      "pixels": 8
+    },
+    {
+      "name": "部件 103",
+      "pixels": 122
+    },
+    {
+      "name": "部件 104",
+      "pixels": 49
+    },
+    {
+      "name": "部件 105",
+      "pixels": 147
+    },
+    {
+      "name": "部件 106",
+      "pixels": 4
+    },
+    {
+      "name": "部件 107",
+      "pixels": 43
+    },
+    {
+      "name": "部件 108",
+      "pixels": 4
+    },
+    {
+      "name": "部件 109",
+      "pixels": 30
+    },
+    {
+      "name": "部件 110",
+      "pixels": 55
+    },
+    {
+      "name": "部件 111",
+      "pixels": 55
+    },
+    {
+      "name": "部件 112",
+      "pixels": 28
+    },
+    {
+      "name": "部件 113",
+      "pixels": 20
+    },
+    {
+      "name": "部件 114",
+      "pixels": 9
+    },
+    {
+      "name": "部件 115",
+      "pixels": 9
+    },
+    {
+      "name": "部件 116",
+      "pixels": 6
+    },
+    {
+      "name": "部件 117",
+      "pixels": 3
+    },
+    {
+      "name": "部件 118",
+      "pixels": 3
+    },
+    {
+      "name": "部件 119",
+      "pixels": 29
+    },
+    {
+      "name": "部件 120",
+      "pixels": 30
+    },
+    {
+      "name": "部件 121",
+      "pixels": 5
+    },
+    {
+      "name": "部件 122",
+      "pixels": 6
+    },
+    {
+      "name": "部件 123",
+      "pixels": 4
+    },
+    {
+      "name": "部件 124",
+      "pixels": 4
+    },
+    {
+      "name": "部件 125",
+      "pixels": 6
+    },
+    {
+      "name": "部件 126",
+      "pixels": 44
+    },
+    {
+      "name": "部件 127",
+      "pixels": 110
+    },
+    {
+      "name": "部件 128",
+      "pixels": 59
+    },
+    {
+      "name": "部件 129",
+      "pixels": 79
+    },
+    {
+      "name": "部件 130",
+      "pixels": 42
+    },
+    {
+      "name": "部件 131",
+      "pixels": 119
+    },
+    {
+      "name": "部件 132",
+      "pixels": 129
+    },
+    {
+      "name": "部件 133",
+      "pixels": 143
+    },
+    {
+      "name": "部件 134",
+      "pixels": 222
+    },
+    {
+      "name": "部件 135",
+      "pixels": 199
+    },
+    {
+      "name": "部件 136",
+      "pixels": 121
+    },
+    {
+      "name": "部件 137",
+      "pixels": 67
+    },
+    {
+      "name": "部件 138",
+      "pixels": 91
+    },
+    {
+      "name": "部件 139",
+      "pixels": 133
+    },
+    {
+      "name": "部件 140",
+      "pixels": 225
+    },
+    {
+      "name": "部件 141",
+      "pixels": 12
+    },
+    {
+      "name": "部件 142",
+      "pixels": 539
+    },
+    {
+      "name": "部件 143",
+      "pixels": 539
+    },
+    {
+      "name": "部件 144",
+      "pixels": 99
+    },
+    {
+      "name": "部件 145",
+      "pixels": 47
+    },
+    {
+      "name": "部件 146",
+      "pixels": 3
+    },
+    {
+      "name": "部件 147",
+      "pixels": 3
+    },
+    {
+      "name": "部件 148",
+      "pixels": 8
+    },
+    {
+      "name": "部件 149",
+      "pixels": 5
+    },
+    {
+      "name": "部件 150",
+      "pixels": 11
+    },
+    {
+      "name": "部件 151",
+      "pixels": 9
+    },
+    {
+      "name": "部件 152",
+      "pixels": 10
+    },
+    {
+      "name": "部件 153",
+      "pixels": 11
+    },
+    {
+      "name": "部件 154",
+      "pixels": 11
+    },
+    {
+      "name": "部件 155",
+      "pixels": 9
+    },
+    {
+      "name": "部件 156",
+      "pixels": 10
+    },
+    {
+      "name": "部件 157",
+      "pixels": 9
+    },
+    {
+      "name": "部件 158",
+      "pixels": 3
+    },
+    {
+      "name": "部件 159",
+      "pixels": 10
+    },
+    {
+      "name": "部件 160",
+      "pixels": 199
+    },
+    {
+      "name": "部件 161",
+      "pixels": 82
+    },
+    {
+      "name": "部件 162",
+      "pixels": 121
+    },
+    {
+      "name": "部件 163",
+      "pixels": 215
+    },
+    {
+      "name": "部件 164",
+      "pixels": 143
+    },
+    {
+      "name": "部件 165",
+      "pixels": 403
+    },
+    {
+      "name": "部件 166",
+      "pixels": 121
+    },
+    {
+      "name": "部件 167",
+      "pixels": 171
+    },
+    {
+      "name": "部件 168",
+      "pixels": 35
+    },
+    {
+      "name": "部件 169",
+      "pixels": 1317
+    },
+    {
+      "name": "部件 170",
+      "pixels": 42
+    },
+    {
+      "name": "部件 171",
+      "pixels": 40
+    },
+    {
+      "name": "部件 172",
+      "pixels": 76
+    },
+    {
+      "name": "部件 173",
+      "pixels": 68
+    },
+    {
+      "name": "部件 174",
+      "pixels": 3
+    },
+    {
+      "name": "部件 175",
+      "pixels": 4
+    },
+    {
+      "name": "部件 176",
+      "pixels": 15
+    },
+    {
+      "name": "部件 177",
+      "pixels": 90
+    },
+    {
+      "name": "部件 178",
+      "pixels": 62
+    },
+    {
+      "name": "部件 179",
+      "pixels": 4
+    },
+    {
+      "name": "部件 180",
+      "pixels": 71
+    },
+    {
+      "name": "部件 181",
+      "pixels": 6
+    },
+    {
+      "name": "部件 182",
+      "pixels": 9
+    },
+    {
+      "name": "部件 183",
+      "pixels": 4
+    },
+    {
+      "name": "部件 184",
+      "pixels": 3
+    },
+    {
+      "name": "部件 185",
+      "pixels": 14
+    },
+    {
+      "name": "部件 186",
+      "pixels": 8
+    },
+    {
+      "name": "部件 187",
+      "pixels": 18
+    },
+    {
+      "name": "部件 188",
+      "pixels": 8
+    },
+    {
+      "name": "部件 189",
+      "pixels": 3
+    },
+    {
+      "name": "部件 190",
+      "pixels": 57
+    },
+    {
+      "name": "部件 191",
+      "pixels": 58
+    },
+    {
+      "name": "部件 192",
+      "pixels": 87
+    },
+    {
+      "name": "部件 193",
+      "pixels": 43
+    },
+    {
+      "name": "部件 194",
+      "pixels": 61
+    },
+    {
+      "name": "部件 195",
+      "pixels": 89
+    },
+    {
+      "name": "部件 196",
+      "pixels": 80
+    },
+    {
+      "name": "部件 197",
+      "pixels": 143
+    },
+    {
+      "name": "部件 198",
+      "pixels": 59
+    },
+    {
+      "name": "部件 199",
+      "pixels": 157
+    },
+    {
+      "name": "部件 200",
+      "pixels": 54
+    },
+    {
+      "name": "部件 201",
+      "pixels": 40
+    },
+    {
+      "name": "部件 202",
+      "pixels": 60
+    },
+    {
+      "name": "部件 203",
+      "pixels": 18
+    },
+    {
+      "name": "部件 204",
+      "pixels": 74
+    },
+    {
+      "name": "部件 205",
+      "pixels": 60
+    },
+    {
+      "name": "部件 206",
+      "pixels": 40
+    },
+    {
+      "name": "部件 207",
+      "pixels": 101
+    },
+    {
+      "name": "部件 208",
+      "pixels": 19
+    },
+    {
+      "name": "部件 209",
+      "pixels": 6
+    },
+    {
+      "name": "部件 210",
+      "pixels": 12
+    },
+    {
+      "name": "部件 211",
+      "pixels": 41
+    },
+    {
+      "name": "部件 212",
+      "pixels": 4
+    },
+    {
+      "name": "部件 213",
+      "pixels": 34
+    },
+    {
+      "name": "部件 214",
+      "pixels": 53
+    },
+    {
+      "name": "部件 215",
+      "pixels": 23
+    },
+    {
+      "name": "部件 216",
+      "pixels": 12
+    },
+    {
+      "name": "部件 217",
+      "pixels": 7
+    },
+    {
+      "name": "部件 218",
+      "pixels": 3
+    },
+    {
+      "name": "部件 219",
+      "pixels": 26
+    },
+    {
+      "name": "部件 220",
+      "pixels": 35
+    },
+    {
+      "name": "部件 221",
+      "pixels": 6
+    },
+    {
+      "name": "部件 222",
+      "pixels": 33
+    },
+    {
+      "name": "部件 223",
+      "pixels": 12
+    },
+    {
+      "name": "部件 224",
+      "pixels": 4
+    },
+    {
+      "name": "部件 225",
+      "pixels": 3
+    },
+    {
+      "name": "部件 226",
+      "pixels": 32
+    },
+    {
+      "name": "部件 227",
+      "pixels": 7
+    },
+    {
+      "name": "部件 228",
+      "pixels": 3
+    },
+    {
+      "name": "部件 229",
+      "pixels": 12
+    },
+    {
+      "name": "部件 230",
+      "pixels": 3
+    },
+    {
+      "name": "部件 231",
+      "pixels": 83
+    },
+    {
+      "name": "部件 232",
+      "pixels": 28
+    },
+    {
+      "name": "部件 233",
+      "pixels": 26
+    },
+    {
+      "name": "部件 234",
+      "pixels": 56
+    },
+    {
+      "name": "部件 235",
+      "pixels": 96
+    },
+    {
+      "name": "部件 236",
+      "pixels": 55
+    },
+    {
+      "name": "部件 237",
+      "pixels": 6
+    },
+    {
+      "name": "部件 238",
+      "pixels": 68
+    },
+    {
+      "name": "部件 239",
+      "pixels": 41
+    },
+    {
+      "name": "部件 240",
+      "pixels": 122
+    },
+    {
+      "name": "部件 241",
+      "pixels": 112
+    },
+    {
+      "name": "部件 242",
+      "pixels": 72
+    },
+    {
+      "name": "部件 243",
+      "pixels": 87
+    },
+    {
+      "name": "部件 244",
+      "pixels": 41
+    },
+    {
+      "name": "部件 245",
+      "pixels": 52
+    },
+    {
+      "name": "部件 246",
+      "pixels": 48
+    },
+    {
+      "name": "部件 247",
+      "pixels": 4
+    },
+    {
+      "name": "部件 248",
+      "pixels": 4
+    },
+    {
+      "name": "部件 249",
+      "pixels": 32
+    },
+    {
+      "name": "部件 250",
+      "pixels": 16
+    },
+    {
+      "name": "部件 251",
+      "pixels": 57
+    },
+    {
+      "name": "部件 252",
+      "pixels": 80
+    },
+    {
+      "name": "部件 253",
+      "pixels": 54
+    },
+    {
+      "name": "部件 254",
+      "pixels": 4
+    },
+    {
+      "name": "部件 255",
+      "pixels": 4
+    },
+    {
+      "name": "部件 256",
+      "pixels": 30
+    },
+    {
+      "name": "部件 257",
+      "pixels": 404
+    },
+    {
+      "name": "部件 258",
+      "pixels": 33
+    },
+    {
+      "name": "部件 259",
+      "pixels": 66
+    },
+    {
+      "name": "部件 260",
+      "pixels": 8
+    },
+    {
+      "name": "部件 261",
+      "pixels": 8
+    },
+    {
+      "name": "部件 262",
+      "pixels": 19
+    },
+    {
+      "name": "部件 263",
+      "pixels": 7
+    },
+    {
+      "name": "部件 264",
+      "pixels": 11
+    },
+    {
+      "name": "部件 265",
+      "pixels": 114
+    },
+    {
+      "name": "部件 266",
+      "pixels": 57
+    },
+    {
+      "name": "部件 267",
+      "pixels": 47
+    },
+    {
+      "name": "部件 268",
+      "pixels": 4
+    },
+    {
+      "name": "部件 269",
+      "pixels": 39
+    },
+    {
+      "name": "部件 270",
+      "pixels": 59
+    },
+    {
+      "name": "部件 271",
+      "pixels": 14
+    },
+    {
+      "name": "部件 272",
+      "pixels": 5
+    },
+    {
+      "name": "部件 273",
+      "pixels": 136
+    },
+    {
+      "name": "部件 274",
+      "pixels": 56
+    },
+    {
+      "name": "部件 275",
+      "pixels": 3
+    },
+    {
+      "name": "部件 276",
+      "pixels": 9
+    },
+    {
+      "name": "部件 277",
+      "pixels": 14
+    },
+    {
+      "name": "部件 278",
+      "pixels": 3
+    },
+    {
+      "name": "部件 279",
+      "pixels": 3
+    },
+    {
+      "name": "部件 280",
+      "pixels": 31
+    },
+    {
+      "name": "部件 281",
+      "pixels": 6
+    },
+    {
+      "name": "部件 282",
+      "pixels": 4
+    },
+    {
+      "name": "部件 283",
+      "pixels": 5
+    },
+    {
+      "name": "部件 284",
+      "pixels": 3
+    },
+    {
+      "name": "部件 285",
+      "pixels": 15
+    },
+    {
+      "name": "部件 286",
+      "pixels": 404
+    },
+    {
+      "name": "部件 287",
+      "pixels": 61
+    },
+    {
+      "name": "部件 288",
+      "pixels": 221
+    },
+    {
+      "name": "部件 289",
+      "pixels": 202
+    },
+    {
+      "name": "部件 290",
+      "pixels": 178
+    },
+    {
+      "name": "部件 291",
+      "pixels": 147
+    },
+    {
+      "name": "部件 292",
+      "pixels": 12
+    },
+    {
+      "name": "部件 293",
+      "pixels": 10
+    },
+    {
+      "name": "部件 294",
+      "pixels": 64
+    },
+    {
+      "name": "部件 295",
+      "pixels": 62
+    },
+    {
+      "name": "部件 296",
+      "pixels": 15
+    },
+    {
+      "name": "部件 297",
+      "pixels": 16
+    },
+    {
+      "name": "部件 298",
+      "pixels": 267
+    },
+    {
+      "name": "部件 299",
+      "pixels": 58
+    },
+    {
+      "name": "部件 300",
+      "pixels": 12
+    },
+    {
+      "name": "部件 301",
+      "pixels": 12
+    },
+    {
+      "name": "部件 302",
+      "pixels": 15
+    },
+    {
+      "name": "部件 303",
+      "pixels": 60
+    },
+    {
+      "name": "部件 304",
+      "pixels": 203
+    },
+    {
+      "name": "部件 305",
+      "pixels": 175
+    },
+    {
+      "name": "部件 306",
+      "pixels": 99
+    },
+    {
+      "name": "部件 307",
+      "pixels": 112
+    },
+    {
+      "name": "部件 308",
+      "pixels": 4
+    },
+    {
+      "name": "部件 309",
+      "pixels": 178
+    },
+    {
+      "name": "部件 310",
+      "pixels": 116
+    },
+    {
+      "name": "部件 311",
+      "pixels": 82
+    },
+    {
+      "name": "部件 312",
+      "pixels": 118
+    },
+    {
+      "name": "部件 313",
+      "pixels": 155
+    },
+    {
+      "name": "部件 314",
+      "pixels": 207
+    },
+    {
+      "name": "部件 315",
+      "pixels": 136
+    },
+    {
+      "name": "部件 316",
+      "pixels": 58
+    },
+    {
+      "name": "部件 317",
+      "pixels": 4
+    },
+    {
+      "name": "部件 318",
+      "pixels": 11
+    },
+    {
+      "name": "部件 319",
+      "pixels": 3
+    },
+    {
+      "name": "部件 320",
+      "pixels": 10
+    },
+    {
+      "name": "部件 321",
+      "pixels": 25
+    },
+    {
+      "name": "部件 322",
+      "pixels": 26
+    },
+    {
+      "name": "部件 323",
+      "pixels": 3
+    },
+    {
+      "name": "部件 324",
+      "pixels": 17
+    },
+    {
+      "name": "部件 325",
+      "pixels": 33
+    },
+    {
+      "name": "部件 326",
+      "pixels": 6
+    },
+    {
+      "name": "部件 327",
+      "pixels": 3
+    },
+    {
+      "name": "部件 328",
+      "pixels": 152
+    },
+    {
+      "name": "部件 329",
+      "pixels": 100
+    },
+    {
+      "name": "部件 330",
+      "pixels": 23
+    },
+    {
+      "name": "部件 331",
+      "pixels": 14
+    },
+    {
+      "name": "部件 332",
+      "pixels": 5
+    },
+    {
+      "name": "部件 333",
+      "pixels": 6
+    },
+    {
+      "name": "部件 334",
+      "pixels": 24
+    },
+    {
+      "name": "部件 335",
+      "pixels": 7
+    },
+    {
+      "name": "部件 336",
+      "pixels": 4
+    },
+    {
+      "name": "部件 337",
+      "pixels": 6
+    },
+    {
+      "name": "部件 338",
+      "pixels": 8
+    },
+    {
+      "name": "部件 339",
+      "pixels": 5
+    },
+    {
+      "name": "部件 340",
+      "pixels": 6
+    },
+    {
+      "name": "部件 341",
+      "pixels": 4
+    },
+    {
+      "name": "部件 342",
+      "pixels": 15
+    },
+    {
+      "name": "部件 343",
+      "pixels": 404
+    },
+    {
+      "name": "部件 344",
+      "pixels": 49
+    },
+    {
+      "name": "部件 345",
+      "pixels": 165
+    },
+    {
+      "name": "部件 346",
+      "pixels": 313
+    },
+    {
+      "name": "部件 347",
+      "pixels": 278
+    },
+    {
+      "name": "部件 348",
+      "pixels": 264
+    },
+    {
+      "name": "部件 349",
+      "pixels": 292
+    },
+    {
+      "name": "部件 350",
+      "pixels": 16
+    },
+    {
+      "name": "部件 351",
+      "pixels": 141
+    },
+    {
+      "name": "部件 352",
+      "pixels": 118
+    },
+    {
+      "name": "部件 353",
+      "pixels": 3
+    },
+    {
+      "name": "部件 354",
+      "pixels": 3
+    },
+    {
+      "name": "部件 355",
+      "pixels": 8
+    },
+    {
+      "name": "部件 356",
+      "pixels": 67
+    },
+    {
+      "name": "部件 357",
+      "pixels": 234
+    },
+    {
+      "name": "部件 358",
+      "pixels": 21
+    },
+    {
+      "name": "部件 359",
+      "pixels": 59
+    },
+    {
+      "name": "部件 360",
+      "pixels": 19
+    },
+    {
+      "name": "部件 361",
+      "pixels": 13
+    },
+    {
+      "name": "部件 362",
+      "pixels": 89
+    },
+    {
+      "name": "部件 363",
+      "pixels": 5
+    },
+    {
+      "name": "部件 364",
+      "pixels": 4
+    },
+    {
+      "name": "部件 365",
+      "pixels": 404
+    },
+    {
+      "name": "部件 366",
+      "pixels": 252
+    },
+    {
+      "name": "部件 367",
+      "pixels": 183
+    },
+    {
+      "name": "部件 368",
+      "pixels": 146
+    },
+    {
+      "name": "部件 369",
+      "pixels": 157
+    },
+    {
+      "name": "部件 370",
+      "pixels": 69
+    },
+    {
+      "name": "部件 371",
+      "pixels": 32
+    },
+    {
+      "name": "部件 372",
+      "pixels": 47
+    },
+    {
+      "name": "部件 373",
+      "pixels": 4
+    },
+    {
+      "name": "部件 374",
+      "pixels": 24
+    },
+    {
+      "name": "部件 375",
+      "pixels": 46
+    },
+    {
+      "name": "部件 376",
+      "pixels": 54
+    },
+    {
+      "name": "部件 377",
+      "pixels": 1
+    },
+    {
+      "name": "部件 378",
+      "pixels": 4
+    },
+    {
+      "name": "部件 379",
+      "pixels": 11
+    },
+    {
+      "name": "部件 380",
+      "pixels": 12
+    },
+    {
+      "name": "部件 381",
+      "pixels": 48
+    },
+    {
+      "name": "部件 382",
+      "pixels": 9
+    },
+    {
+      "name": "部件 383",
+      "pixels": 140
+    },
+    {
+      "name": "部件 384",
+      "pixels": 4
+    },
+    {
+      "name": "部件 385",
+      "pixels": 4
+    },
+    {
+      "name": "部件 386",
+      "pixels": 51
+    },
+    {
+      "name": "部件 387",
+      "pixels": 37
+    },
+    {
+      "name": "部件 388",
+      "pixels": 130
+    },
+    {
+      "name": "部件 389",
+      "pixels": 117
+    },
+    {
+      "name": "部件 390",
+      "pixels": 17
+    },
+    {
+      "name": "部件 391",
+      "pixels": 52
+    },
+    {
+      "name": "部件 392",
+      "pixels": 217
+    },
+    {
+      "name": "部件 393",
+      "pixels": 72
+    },
+    {
+      "name": "部件 394",
+      "pixels": 223
+    },
+    {
+      "name": "部件 395",
+      "pixels": 97
+    },
+    {
+      "name": "部件 396",
+      "pixels": 58
+    },
+    {
+      "name": "部件 397",
+      "pixels": 32
+    },
+    {
+      "name": "部件 398",
+      "pixels": 9
+    },
+    {
+      "name": "部件 399",
+      "pixels": 33
+    },
+    {
+      "name": "部件 400",
+      "pixels": 22
+    },
+    {
+      "name": "部件 401",
+      "pixels": 26
+    },
+    {
+      "name": "部件 402",
+      "pixels": 13
+    },
+    {
+      "name": "部件 403",
+      "pixels": 16
+    },
+    {
+      "name": "部件 404",
+      "pixels": 20
+    },
+    {
+      "name": "部件 405",
+      "pixels": 27
+    },
+    {
+      "name": "部件 406",
+      "pixels": 12
+    }
+  ],
+  "rectangleReplayBytes": 319561
+}

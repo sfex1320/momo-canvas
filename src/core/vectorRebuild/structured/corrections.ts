@@ -1,14 +1,17 @@
-/** 人工结构校对只修改部件归属与推断范围，不修改原图或主色。 */
+/** 人工结构校对只修改部件归属与推断范围，不修改原图字节。 */
 import type { Face, Part, PartRef, PartState, StructureCorrection } from './types';
 
 export type ResolvedCorrection =
   | { kind: 'ownershipLine'; source: string; partA: Part; partB: Part; line: [[number, number], [number, number]]; sideA: 'left' | 'right' }
   | { kind: 'laceRegion'; source: string; shoe: Part; box: [number, number, number, number] };
 
-export function validateStructureCorrections(corrections: StructureCorrection[], w: number, h: number): void {
+export function validateStructureCorrections(corrections: StructureCorrection[], w: number, h: number, palette?: {hex:string;id?:string}[]): void {
   if (!Array.isArray(corrections)) throw Error('人工校对必须为数组');
   const point = (p: unknown): p is [number, number] => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite) && p[0] >= 0 && p[0] <= w && p[1] >= 0 && p[1] <= h;
   const ref = (r: PartRef) => r && typeof r.part === 'string' && r.part.trim().length > 0 && point(r.near);
+  const hex=(v:unknown):v is string=>typeof v==='string'&&/^#[\da-f]{6}$/i.test(v);
+  const colorRef=(v:unknown):v is string=>hex(v)||typeof v==='string'&&/^gradient:[\p{L}\p{N}_-]{1,100}$/u.test(v);
+  const box=(v:unknown):v is number[]=>Array.isArray(v)&&v.length===4&&point(v.slice(0,2))&&point(v.slice(2,4))&&v[0]<v[2]&&v[1]<v[3];
   for (const c of corrections) {
     if (!c || typeof c.source !== 'string' || !c.source.trim()) throw Error('人工校对必须填写来源说明 source');
     if (c.kind === 'ownershipLine') {
@@ -17,6 +20,11 @@ export function validateStructureCorrections(corrections: StructureCorrection[],
     } else if (c.kind === 'laceRegion') {
       if (!ref(c.shoe) || c.shoe.part !== '鞋') throw Error('人工校对鞋带必须引用鞋且坐标不能越界');
       if (!Array.isArray(c.box) || c.box.length !== 4 || !point(c.box.slice(0,2)) || !point(c.box.slice(2,4)) || c.box[0] >= c.box[2] || c.box[1] >= c.box[3]) throw Error('人工校对鞋带区域无效或坐标越界');
+    } else if(c.kind==='paletteMerge'||c.kind==='regionMerge'){
+      if(c.kind==='paletteMerge'&&(!Array.isArray(c.from)||!c.from.length||!c.from.every(colorRef)||!colorRef(c.into)))throw Error('颜色合并须选择合法的 hex 颜色');
+      if(c.kind==='regionMerge'&&c.mode!==undefined&&!['solid','gradient'].includes(c.mode))throw Error('框选合并方式无效');
+      if(c.kind==='regionMerge'&&(!box(c.box)||(c.partial!==undefined&&typeof c.partial!=='boolean')||(c.into!==undefined&&!colorRef(c.into))))throw Error('框选合并区域或颜色无效、坐标越界');
+      if(c.into!==undefined&&palette&&!palette.some(p=>p.hex.toLowerCase()===c.into!.toLowerCase()||'gradient:'+p.id===c.into))throw Error('颜色合并目标不存在');
     } else throw Error('人工校对类型不支持');
   }
 }
@@ -33,7 +41,7 @@ export function resolveStructureCorrections(state: PartState, corrections: Struc
     if (!best) throw Error(`人工校对找不到有检测框的「${ref.part}」部件（邻近 ${ref.near.join(',')}）`);
     return best;
   };
-  const result: ResolvedCorrection[] = corrections.map(c=>{
+  const result: ResolvedCorrection[] = corrections.filter((c):c is Extract<StructureCorrection,{kind:'ownershipLine'|'laceRegion'}>=>c.kind==='ownershipLine'||c.kind==='laceRegion').map(c=>{
     if (c.kind === 'laceRegion') return {...c,shoe:resolve(c.shoe)};
     const partA=resolve(c.partA), partB=resolve(c.partB);
     if (partA === partB) throw Error('人工校对归属直线不能引用同一部件');

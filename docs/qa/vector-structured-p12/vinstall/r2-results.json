@@ -1,0 +1,67 @@
+{
+  "task": "P12x-W7 R2 审查修正",
+  "qaPort": 1447,
+  "cache": "work/build-cache/p12x-vinstall",
+  "checks": [
+    {
+      "passed": 40,
+      "filtered": 8,
+      "failed": 0,
+      "log": "r2-rust-tests.log",
+      "command": "cargo test --offline --manifest-path work/build-cache/p12x-vinstall/rust-harness/Cargo.toml vector_parts -- --nocapture",
+      "ignored": 2,
+      "exitCode": 0
+    },
+    {
+      "exitCode": 0,
+      "log": "r2-status-tests.log",
+      "command": "node scripts/test-vector-parts-status.mjs"
+    },
+    {
+      "exitCode": 0,
+      "log": "r2-ui-tests.log",
+      "screenshots": 32,
+      "command": "node scripts/test-vector-parts-ui.mjs"
+    },
+    {
+      "exitCode": 0,
+      "log": "r2-tsc.log",
+      "command": "node node_modules/typescript/bin/tsc --noEmit"
+    },
+    {
+      "exitCode": 0,
+      "log": "r2-build.log",
+      "command": "npm run build -- --configLoader runner --outDir work/build-cache/p12x-vinstall/dist"
+    }
+  ],
+  "files": [
+    {
+      "path": "src-tauri/src/vector_parts.rs",
+      "sha256": "a4e1ff42db2b818a7a92d60c6cabb3ec3f397f62ec5bf53a3e325d8724e4bbf5"
+    },
+    {
+      "path": "src-tauri/src/vector_parts_tests.rs",
+      "sha256": "812c59618e87eba9845b1b576f5bffcc6fb923f8d7591150b8c5326adb56d9da"
+    },
+    {
+      "path": "src/modules/settings/VectorPartsCard.tsx",
+      "sha256": "3ebf45999b14728f9733d700b570db5225e35698a5b90f819f769c6223e167b2"
+    },
+    {
+      "path": "scripts/test-vector-parts-status.mjs",
+      "sha256": "9ac5f7aaf3a16d2b5131141c4a80fbb0f5bf5737ef6789f05baac04a8010b16a"
+    },
+    {
+      "path": "scripts/test-vector-parts-ui.mjs",
+      "sha256": "e910ee712387a714ee25fbc14d98be40c78ba634d13890446d572d31fdcf6606"
+    },
+    {
+      "path": "docs/qa/vector-structured-p12/vinstall/README.md",
+      "sha256": "76e95fe83986856f0bf8a8ce3a9fabc274a1071fbaa908829575e473561ff486"
+    }
+  ],
+  "nativeHost": "未重跑：首轮 ort-sys 缺失缓存的失败记录保持原样",
+  "realModelDownloads": false,
+  "appStarted": false,
+  "subagentsUsed": false
+}

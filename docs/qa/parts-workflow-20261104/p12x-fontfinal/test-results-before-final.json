@@ -1,0 +1,177 @@
+{
+  "startedAt": "2026-11-06T03:42:44.692Z",
+  "environment": {
+    "temp": "G:\\Project\\momo-wt\\p12x-fontfinal\\work\\build-cache\\p12x-fontfinal",
+    "port": 1450,
+    "node": "v24.14.0",
+    "hook": "G:\\Project\\momo-wt\\p12x-fontfinal\\work\\build-cache\\p12x-fontfinal\\test-path-hook.mjs"
+  },
+  "checks": [
+    {
+      "name": "unit",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "--import",
+        "file:///G:/Project/momo-wt/p12x-fontfinal/work/build-cache/p12x-fontfinal/test-path-hook.mjs",
+        "scripts/test-parts-font-match.mjs"
+      ],
+      "exitCode": 0,
+      "signal": null,
+      "ms": 7062,
+      "log": "unit.log"
+    },
+    {
+      "name": "runtime",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "--import",
+        "file:///G:/Project/momo-wt/p12x-fontfinal/work/build-cache/p12x-fontfinal/test-path-hook.mjs",
+        "scripts/test-parts-font-match-runtime.mjs"
+      ],
+      "exitCode": 0,
+      "signal": null,
+      "ms": 128755,
+      "log": "runtime.log"
+    },
+    {
+      "name": "pdf",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "--import",
+        "file:///G:/Project/momo-wt/p12x-fontfinal/work/build-cache/p12x-fontfinal/test-path-hook.mjs",
+        "scripts/test-parts-pdf-font-fallback.mjs"
+      ],
+      "exitCode": 0,
+      "signal": null,
+      "ms": 344,
+      "log": "pdf.log"
+    },
+    {
+      "name": "ocr-auto",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "--import",
+        "file:///G:/Project/momo-wt/p12x-fontfinal/work/build-cache/p12x-fontfinal/test-path-hook.mjs",
+        "scripts/test-parts-ocr-auto-runtime.mjs"
+      ],
+      "exitCode": 0,
+      "signal": null,
+      "ms": 18217,
+      "log": "ocr-auto.log"
+    },
+    {
+      "name": "merge",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "--import",
+        "file:///G:/Project/momo-wt/p12x-fontfinal/work/build-cache/p12x-fontfinal/test-path-hook.mjs",
+        "scripts/test-parts-merge-text.mjs"
+      ],
+      "exitCode": 0,
+      "signal": null,
+      "ms": 6480,
+      "log": "merge.log"
+    },
+    {
+      "name": "text-sheet",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "--import",
+        "file:///G:/Project/momo-wt/p12x-fontfinal/work/build-cache/p12x-fontfinal/test-path-hook.mjs",
+        "scripts/test-parts-text-sheet-runtime.mjs"
+      ],
+      "exitCode": 0,
+      "signal": null,
+      "ms": 25703,
+      "log": "text-sheet.log"
+    },
+    {
+      "name": "text-vector",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "--import",
+        "file:///G:/Project/momo-wt/p12x-fontfinal/work/build-cache/p12x-fontfinal/test-path-hook.mjs",
+        "scripts/test-parts-text-vector-runtime.mjs"
+      ],
+      "exitCode": 0,
+      "signal": null,
+      "ms": 70888,
+      "log": "text-vector.log"
+    },
+    {
+      "name": "quick-elements",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "--import",
+        "file:///G:/Project/momo-wt/p12x-fontfinal/work/build-cache/p12x-fontfinal/test-path-hook.mjs",
+        "scripts/test-quick-elements-runtime.mjs"
+      ],
+      "exitCode": 0,
+      "signal": null,
+      "ms": 105239,
+      "log": "quick-elements.log"
+    },
+    {
+      "name": "dry-run",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "--import",
+        "file:///G:/Project/momo-wt/p12x-fontfinal/work/build-cache/p12x-fontfinal/test-path-hook.mjs",
+        "scripts/p12-text-real-e2e.mjs",
+        "--dry-run",
+        "--out",
+        "G:\\Project\\momo-wt\\p12x-fontfinal\\docs\\qa\\parts-workflow-20261104\\p12x-fontfinal\\dry-run"
+      ],
+      "exitCode": 0,
+      "signal": null,
+      "ms": 10096,
+      "log": "dry-run.log"
+    },
+    {
+      "name": "tsc",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "node_modules/typescript/bin/tsc",
+        "--noEmit"
+      ],
+      "exitCode": 0,
+      "signal": null,
+      "ms": 34618,
+      "log": "tsc.log",
+      "reused": true
+    },
+    {
+      "name": "build",
+      "command": [
+        "C:\\WINDOWS\\system32\\cmd.exe",
+        "/d",
+        "/s",
+        "/c",
+        "npm run build -- --configLoader runner --outDir work/build-cache/p12x-fontfinal/dist"
+      ],
+      "exitCode": 0,
+      "signal": null,
+      "ms": 51264,
+      "log": "build.log",
+      "reused": true
+    }
+  ],
+  "sourceHashes": {
+    "src/core/partsFontMatch.ts": "3216ad634834dcdcf703cd77180328c9a95abd3d39d30af5cbdcfd57cfecd6ad",
+    "src/core/quickElements.ts": "663a6d7b113cd94947ea0bf468b9451feb0a66c0a89921c14381cd4f64d894b1",
+    "src/modules/canvas/parts/PartSheetTextControls.tsx": "fcfde2d04128bf35563f10d1b24ae00e5375026148ed2b50c295d7e33e9dd589",
+    "src/modules/canvas/parts/PartTextControls.tsx": "93c1ac5a4f9974d3727ff30147d1a2eb35ce3ed7ee3d706450ad9bda3a5e802f",
+    "scripts/test-parts-font-match.mjs": "374dc9deb294fdba48b27291e406f1cc7be26a1ecaa81c0ed765e29ba2935da5",
+    "scripts/test-parts-font-match-runtime.mjs": "e2565eb399eb4a4f441073dce33df9591cf9ac1b70e8e7d720bbea12b25b9589",
+    "scripts/test-parts-pdf-font-fallback.mjs": "85e65d41a2beb1b5486eaac729d9e08761e7d43c4a103b74735b39a37de675be",
+    "scripts/test-parts-ocr-auto-runtime.mjs": "ccb7118eb996ecf4d5a4ce0ab9e81627aae517ef219ff33ae429ca6a36f3a492",
+    "scripts/test-parts-merge-text.mjs": "e9c9ca3ef8eae82fa7c8eecc0fecbe19e211719ca1efc467aefc5c8e5c410daa",
+    "scripts/test-parts-text-sheet-runtime.mjs": "d43d719e8fe231bbbda0eb8be78825b8caff2e6347a286c0b3d8dc41cf2edeec",
+    "scripts/test-parts-text-vector-runtime.mjs": "27b07373bd7fa1bd26e652a6c9b1995d3eecc85e71ec4bd4563c0b73ac03c64f",
+    "scripts/test-quick-elements-runtime.mjs": "4588fd0b2c9f0573267ef96da4279d3897be090f729f72f424e4dcfce5b35a19",
+    "scripts/p12-text-real-e2e.mjs": "d5774e76fd3a4bc5731ae42842a981b8b5b2405d39c8db6c47b8e770ab6b984f",
+    "scripts/p12-text-real-browser.mjs": "4a742f845eebd0bd78a7ffb28a6f1d07f855d31795e11a761e25a7693c705c27"
+  },
+  "finishedAt": "2026-11-06T03:48:57.498Z",
+  "exitCode": 0
+}

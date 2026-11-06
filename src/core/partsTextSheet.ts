@@ -1,7 +1,8 @@
-import type {PosterOcrCandidate, PosterSize, PosterText} from './types';
+import type {PosterOcrCandidate, PosterSize, PosterText, QuickElementItem, QuickElementJob} from './types';
 import {mergeOcrCandidates, textsFromOcr} from './poster/ocr';
 import type {PixelBounds} from './partsAssemble';
 
+export const PART_TEXT_MIN_CONFIDENCE=.6;
 const bounds=(row:PosterOcrCandidate)=>{
   const x=Math.min(...row.polygon.map(p=>p[0])),y=Math.min(...row.polygon.map(p=>p[1]));
   return {x,y,w:Math.max(...row.polygon.map(p=>p[0]))-x,h:Math.max(...row.polygon.map(p=>p[1]))-y};
@@ -43,14 +44,14 @@ export function mergeSheetTextLines(rows:PosterOcrCandidate[],size:PosterSize):P
 }
 
 export function sheetTextsFromOcr(rows:PosterOcrCandidate[],size:PosterSize,options?:{ignored?:PosterOcrCandidate[];restoreIgnored?:boolean}):PosterText[] {
-  const low=(row:PosterOcrCandidate)=>row.confidence!==null&&row.confidence<.6;
+  const low=(row:PosterOcrCandidate)=>row.confidence!==null&&row.confidence<PART_TEXT_MIN_CONFIDENCE;
   options?.ignored?.push(...rows.filter(low));
   return textsFromOcr(mergeSheetTextLines(options?.restoreIgnored?rows:rows.filter(r=>!low(r)),size),size,size).map(t=>{
     const d=sheetTextDirection({text:t.rawText,polygon:t.sourcePolygon,confidence:t.confidence}),[x,y,w,h]=t.sourceBox;
     const count=Math.max(1,[...t.confirmedText.replace(/\s/g,'')].length);
-    const fontSizePx=Math.max(1,(d.orientation==='vertical'?Math.min(w,h/count):d.rotationDeg?w:h)*.9);
+    const round=(n:number)=>Math.round(n*10)/10,fontSizePx=round(Math.max(1,(d.orientation==='vertical'?Math.min(w,h/count):d.rotationDeg?w:h)*.9));
     const tx=d.orientation==='vertical'?x+w/2:d.rotationDeg===90?x+w:x,ty=d.rotationDeg===-90?y+h:y;
-    return {...t,...d,source:'sheet',mode:'editable',fontSizePx,lineHeightPx:fontSizePx*1.2,baselinePx:fontSizePx*.85,align:d.orientation==='vertical'?'center':'left',transform:[1,0,0,1,tx,ty]};
+    return {...t,...d,source:'sheet',mode:'editable',fontSizePx,lineHeightPx:round(fontSizePx*1.2),baselinePx:round(fontSizePx*.85),align:d.orientation==='vertical'?'center':'left',transform:[1,0,0,1,tx,ty]};
   });
 }
 
@@ -68,4 +69,65 @@ export function sheetTextToOutput(text:PosterText,ref:PixelBounds,visible:PixelB
   const [a,b,c,d,x,y]=text.transform;
   return {...text,fontSizePx:text.fontSizePx*s,lineHeightPx:text.lineHeightPx*s,letterSpacingPx:text.letterSpacingPx*s,baselinePx:text.baselinePx*s,
     transform:[a,b,c,d,visible.x+(x-ref.x)*sx,visible.y+(y-ref.y)*sy]};
+}
+
+/** 合并件统一总稿像素空间，已有校对只变几何，不重新匹配字体或取色。 */
+export function mergePartTextState(items:QuickElementItem[],box:QuickElementItem['box'],job?:QuickElementJob):QuickElementItem['textConversion'] {
+  const size=job?.sourceSize??items.find(i=>i.textConversion?.sourceSize)?.textConversion?.sourceSize;
+  if(!size)throw Error('合并文字需要总稿尺寸');
+  const texts:PosterText[]=[],ignored:PosterOcrCandidate[]=[],colorCandidates:Record<string,string[]>={},ids=new Set<string>();
+  for(const item of items){const c=item.textConversion;if(!c)continue;
+    const old=c.source==='sheet'?{x:(c.sheetBox??item.box)[0]*(c.sourceSize??size).width,y:(c.sheetBox??item.box)[1]*(c.sourceSize??size).height,w:(c.sheetBox??item.box)[2]*(c.sourceSize??size).width,h:(c.sheetBox??item.box)[3]*(c.sourceSize??size).height}:
+      {x:0,y:0,w:item.result?.width??size.width*item.box[2],h:item.result?.height??size.height*item.box[3]};
+    const dest={x:item.box[0]*size.width,y:item.box[1]*size.height,w:item.box[2]*size.width,h:item.box[3]*size.height},sx=dest.w/old.w,sy=dest.h/old.h;
+    const map=([x,y]:[number,number]):[number,number]=>[dest.x+(x-old.x)*sx,dest.y+(y-old.y)*sy];
+    const mappedIds=new Map<string,string>();
+    for(const t of c.texts){let id=t.id,n=1;while(ids.has(id))id=t.id+'@'+item.id+'-'+n++;ids.add(id);mappedIds.set(t.id,id);
+      const [x,y,w,h]=t.sourceBox,[left,top]=map([x,y]);
+      texts.push({...sheetTextToOutput(t,old,dest,size),id,source:'sheet',sourceBox:[left,top,w*sx,h*sy],sourcePolygon:t.sourcePolygon.map(map)});
+    }
+    for(const [key,colors] of Object.entries(c.colorCandidates??{})){let id=mappedIds.get(key)??key,n=1;while(colorCandidates[id])id=key+'@'+item.id+'-'+n++;colorCandidates[id]=colors;}
+    ignored.push(...(c.ignored??[]).map(r=>({...r,polygon:r.polygon.map(map)})));
+  }
+  return {source:'sheet',baseSrc:job?.sourceSrc??items.find(i=>i.textConversion?.source==='sheet')?.textConversion?.baseSrc??'',sourceSize:size,sheetBox:[...box],mode:'editable',texts,ignored,colorCandidates,mergeOcrPending:true};
+}
+export const MERGED_TEXT_OVERLAP_IOU=.3;
+export const MERGED_TEXT_EXPAND_AREA_RATIO=1.15,MERGED_TEXT_CONTAINMENT_RATIO=.6,MERGED_IGNORED_COVERAGE_RATIO=.6;
+const overlapArea=(a:PosterText['sourceBox'],b:PosterText['sourceBox'])=>Math.max(0,Math.min(a[0]+a[2],b[0]+b[2])-Math.max(a[0],b[0]))*Math.max(0,Math.min(a[1]+a[3],b[1]+b[3])-Math.max(a[1],b[1]));
+const coveredRatio=(a:PosterText['sourceBox'],b:PosterText['sourceBox'])=>overlapArea(a,b)/Math.max(1,a[2]*a[3]);
+/** 补行按位置去重，人工改文案不影响覆盖判断。 */
+export function partTextOverlaps(a:PosterText['sourceBox'],b:PosterText['sourceBox']) {
+  const area=overlapArea(a,b);
+  return area/Math.max(1,a[2]*a[3]+b[2]*b[3]-area)>=MERGED_TEXT_OVERLAP_IOU;
+}
+
+/** 完整行只补回未经改文案的截断几何；已有字体、颜色、字距及校对状态不变。 */
+export function supplementPartTextLines(previous:PosterText[],incoming:PosterText[]) {
+  const texts=[...previous],fresh:PosterText[]=[],refit=new Set<string>();
+  for(const next of incoming){
+    const covered=texts.map((old,index)=>({old,index})).filter(({old})=>partTextOverlaps(old.sourceBox,next.sourceBox)||coveredRatio(old.sourceBox,next.sourceBox)>=MERGED_TEXT_CONTAINMENT_RATIO);
+    if(!covered.length){fresh.push(next);continue;}
+    for(const {old,index} of covered){
+      const before=old.rawText.trim(),after=next.rawText.trim();
+      if(old.confirmedText!==old.rawText||!before||!after||!(before.includes(after)||after.includes(before))||next.sourceBox[2]*next.sourceBox[3]/Math.max(1,old.sourceBox[2]*old.sourceBox[3])<=MERGED_TEXT_EXPAND_AREA_RATIO)continue;
+      texts[index]={...old,rawText:next.rawText,confirmedText:next.confirmedText,sourceBox:next.sourceBox,sourcePolygon:next.sourcePolygon,confidence:next.confidence,
+        orientation:next.orientation,rotationDeg:next.rotationDeg,fontSizePx:next.fontSizePx,lineHeightPx:next.lineHeightPx,baselinePx:next.baselinePx,transform:next.transform};refit.add(old.id);
+    }
+  }
+  return {texts,fresh,refit};
+}
+/** 只消除被完整高置信度行取代的自动低置信度碎片；用户删除的图形必须继续保护。 */
+export function mergedPartIgnoredText(ignored:PosterOcrCandidate[],incoming:PosterText[]) {
+  return ignored.filter(row=>{
+    if(row.dismissed||row.confidence===null||row.confidence>=PART_TEXT_MIN_CONFIDENCE)return true;
+    const b=bounds(row),box:PosterText['sourceBox']=[b.x,b.y,b.w,b.h];
+    return !incoming.some(t=>coveredRatio(box,t.sourceBox)>=MERGED_IGNORED_COVERAGE_RATIO);
+  });
+}
+
+/** 删除 OCR 误识别只退出文字转换，保留图中像素与恢复入口；手动行沿用 manual- ID 区分。 */
+export function dismissPartText(conversion:NonNullable<QuickElementItem['textConversion']>,text:PosterText) {
+  const ignored=text.id.startsWith('manual-')||!text.rawText.trim()?conversion.ignored:
+    [...(conversion.ignored??[]),{text:text.rawText,polygon:text.sourcePolygon,confidence:text.confidence,dismissed:true}];
+  return {texts:conversion.texts.filter(t=>t.id!==text.id),ignored,candidate:undefined,rendered:undefined};
 }

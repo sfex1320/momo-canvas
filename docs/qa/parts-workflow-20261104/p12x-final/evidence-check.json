@@ -1,0 +1,11 @@
+{
+  "checkedAt": "2026-11-06T06:00:17.165Z",
+  "resultCounts": true,
+  "logsExist": true,
+  "readmeLinksExist": true,
+  "originalAssertionsPreserved": true,
+  "fingerprintUnchanged": true,
+  "mandatoryPassed": 15,
+  "mandatoryTotal": 16,
+  "remaining": "缺失原始 T6 夹具；未将失败或超时算通过"
+}

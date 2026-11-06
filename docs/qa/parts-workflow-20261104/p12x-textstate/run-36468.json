@@ -1,0 +1,56 @@
+[
+  {
+    "test": "test-parts-text-sheet.mjs",
+    "code": 0,
+    "signal": null,
+    "ms": 385
+  },
+  {
+    "test": "test-parts-text-vector.mjs",
+    "code": 0,
+    "signal": null,
+    "ms": 453
+  },
+  {
+    "test": "test-parts-export.mjs",
+    "code": 0,
+    "signal": null,
+    "ms": 18488
+  },
+  {
+    "test": "test-parts-assemble.mjs",
+    "code": 0,
+    "signal": null,
+    "ms": 245
+  },
+  {
+    "test": "test-quick-elements.mjs",
+    "code": 0,
+    "signal": null,
+    "ms": 538
+  },
+  {
+    "test": "test-parts-redraw-background.mjs",
+    "code": 1,
+    "signal": null,
+    "ms": 670
+  },
+  {
+    "test": "test-parts-ready-compat.mjs",
+    "code": 0,
+    "signal": null,
+    "ms": 795
+  },
+  {
+    "test": "test-parts-comfy-engine.mjs",
+    "code": 1,
+    "signal": null,
+    "ms": 529
+  },
+  {
+    "test": "tsc",
+    "code": 0,
+    "signal": null,
+    "ms": 39585
+  }
+]

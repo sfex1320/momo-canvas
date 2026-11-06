@@ -1,0 +1,58 @@
+[
+  {
+    "name": "parts-popover",
+    "code": 0,
+    "signal": null,
+    "elapsedMs": 22821,
+    "artifacts": "G:\\Project\\momo-wt\\p12-select\\work\\build-cache\\p12-select\\regressions\\parts-popover"
+  },
+  {
+    "name": "parts-p9a",
+    "code": 0,
+    "signal": null,
+    "elapsedMs": 31265,
+    "artifacts": "G:\\Project\\momo-wt\\p12-select\\work\\build-cache\\p12-select\\regressions\\parts-p9a"
+  },
+  {
+    "name": "parts-box-lock",
+    "code": 0,
+    "signal": null,
+    "elapsedMs": 8426,
+    "artifacts": "G:\\Project\\momo-wt\\p12-select\\work\\build-cache\\p12-select\\regressions\\parts-box-lock"
+  },
+  {
+    "name": "parts-panel-perf",
+    "code": 0,
+    "signal": null,
+    "elapsedMs": 22329,
+    "artifacts": "G:\\Project\\momo-wt\\p12-select\\work\\build-cache\\p12-select\\regressions\\parts-panel-perf"
+  },
+  {
+    "name": "quick-elements",
+    "code": 0,
+    "signal": null,
+    "elapsedMs": 106612,
+    "artifacts": "G:\\Project\\momo-wt\\p12-select\\work\\build-cache\\p12-select\\regressions\\quick-elements"
+  },
+  {
+    "name": "poster-overlay",
+    "code": 0,
+    "signal": null,
+    "elapsedMs": 3401,
+    "artifacts": "G:\\Project\\momo-wt\\p12-select\\work\\build-cache\\p12-select\\regressions\\poster-overlay"
+  },
+  {
+    "name": "poster-p9e",
+    "code": 0,
+    "signal": null,
+    "elapsedMs": 55117,
+    "artifacts": "G:\\Project\\momo-wt\\p12-select\\work\\build-cache\\p12-select\\regressions\\poster-p9e"
+  },
+  {
+    "name": "parts-recognition",
+    "code": 0,
+    "signal": null,
+    "elapsedMs": 11228,
+    "artifacts": "G:\\Project\\momo-wt\\p12-select\\work\\build-cache\\p12-select\\regressions\\parts-recognition"
+  }
+]

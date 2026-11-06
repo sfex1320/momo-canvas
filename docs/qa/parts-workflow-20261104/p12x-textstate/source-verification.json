@@ -1,0 +1,37 @@
+{
+  "branch": "codex/p12x-textstate",
+  "baseline": "a42e4cb2a2738c77e8a5666307cbdc389146f86d",
+  "quickElementFingerprintUnchanged": true,
+  "protectedFiles": [
+    {
+      "file": "src/core/partsFontMatch.ts",
+      "unchanged": true
+    },
+    {
+      "file": "src/core/poster/textLayout.ts",
+      "unchanged": true
+    },
+    {
+      "file": "src/modules/canvas/QuickElementsPanel.tsx",
+      "unchanged": true
+    },
+    {
+      "file": "src/modules/canvas/PosterPlanOverlay.tsx",
+      "unchanged": true
+    },
+    {
+      "file": "AGENTS.md",
+      "unchanged": true
+    }
+  ],
+  "sourceHashes": {
+    "src/core/quickElementRules.ts": "3d1cb443cd42146c913fdc9939c6d5ddd6d9f4b4c7df40c9756975cef3cea1ef",
+    "src/core/partsText.ts": "e58b692db2b2add3497a1c3d42c9951eed4e4849f0eeffc99a8b602ab7520f8d",
+    "src/core/partsTextSheet.ts": "2bdc2f04b25ec267bfc0f9a15ca91e27ded95687290ef10c2f06dc9e7de6e077",
+    "src/core/partsPrompt.ts": "b9c78129bb8c0940545abd563bfe0455da34c7073cd51a40239082adb219542e",
+    "src/core/partsAssembly.ts": "f564cb8506cbe8d2ea1e7236ff760e05776a7ddff45dc2d6efc56ae7b0dcef3e",
+    "src/core/elementSplit.ts": "5f9bcc853d82f6368ff1f471f72c67c407a8d589d34bf24d5dc58f5db68d9eca",
+    "src/core/quickElements.ts": "8ce5941cab770ffc6ae3c208983f92b9ede1ccad8bf63eabc41677a1ccea8039",
+    "src/core/types.ts": "4f5599c1743a3700e4b8e29e683c746b07d4cb23d5145c0ffbcb9a735eba6cd5"
+  }
+}

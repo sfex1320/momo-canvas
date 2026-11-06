@@ -1,0 +1,687 @@
+{
+  "phase": "after",
+  "sourceSize": {
+    "width": 3840,
+    "height": 2160
+  },
+  "items": 10,
+  "port": 1431,
+  "reactHook": "onCommitFiberRoot + PerformedWork function fibers",
+  "frameMetric": "每个显示帧内，输入事件到 React 提交和强制布局的主线程工作量之和（ms；排除等待 vsync）",
+  "errors": [],
+  "blocked": [],
+  "scenarios": [
+    {
+      "components": {
+        "QuickElementsPanel": 24,
+        "IcClose": 36,
+        "I": 288,
+        "PartRow": 24,
+        "IcLock": 36,
+        "IcTrash": 24,
+        "PartItemPopover": 12,
+        "PartsPopover": 12,
+        "PopLayer": 36,
+        "PopSelect": 96,
+        "IcLayers": 72,
+        "IcChevronD": 96,
+        "NumberInput": 48,
+        "PartEngineConfigFields": 12,
+        "IcSparkles": 12,
+        "PartMaskControls": 12,
+        "IcMaskAuto": 12,
+        "PartMaskPreview": 12,
+        "InfoTip": 12,
+        "PartTextControls": 12,
+        "PartSheetTextControls": 24
+      },
+      "instances": {
+        "QuickElementsPanel": 24,
+        "IcClose": 36,
+        "I": 288,
+        "PartRow:part-0": 24,
+        "IcLock": 36,
+        "IcTrash": 24,
+        "PartItemPopover:part-0": 12,
+        "PartsPopover": 12,
+        "PopLayer": 36,
+        "PopSelect": 96,
+        "IcLayers": 72,
+        "IcChevronD": 96,
+        "NumberInput": 48,
+        "PartEngineConfigFields": 12,
+        "IcSparkles": 12,
+        "PartMaskControls": 12,
+        "IcMaskAuto": 12,
+        "PartMaskPreview": 12,
+        "InfoTip": 12,
+        "PartTextControls:part-0": 12,
+        "PartSheetTextControls:part-0": 24
+      },
+      "rootCommits": 60,
+      "frames": [
+        {
+          "raf": 17,
+          "workMs": 13.900000000372529,
+          "events": 4
+        },
+        {
+          "raf": 19,
+          "workMs": 4.400000001303852,
+          "events": 4
+        },
+        {
+          "raf": 21,
+          "workMs": 11.099999999627471,
+          "events": 4
+        },
+        {
+          "raf": 24,
+          "workMs": 4.000000000931323,
+          "events": 4
+        },
+        {
+          "raf": 26,
+          "workMs": 11.899999999441206,
+          "events": 4
+        },
+        {
+          "raf": 29,
+          "workMs": 4.400000000372529,
+          "events": 4
+        },
+        {
+          "raf": 32,
+          "workMs": 14.099999999627471,
+          "events": 4
+        },
+        {
+          "raf": 35,
+          "workMs": 4.599999999627471,
+          "events": 4
+        },
+        {
+          "raf": 38,
+          "workMs": 14.200000001117587,
+          "events": 4
+        },
+        {
+          "raf": 41,
+          "workMs": 3.6999999983236194,
+          "events": 4
+        },
+        {
+          "raf": 44,
+          "workMs": 12.300000000745058,
+          "events": 4
+        },
+        {
+          "raf": 47,
+          "workMs": 4.099999999627471,
+          "events": 4
+        },
+        {
+          "raf": 50,
+          "workMs": 12.399999999441206,
+          "events": 4
+        },
+        {
+          "raf": 53,
+          "workMs": 3.5999999986961484,
+          "events": 4
+        },
+        {
+          "raf": 55,
+          "workMs": 11.899999999441206,
+          "events": 4
+        },
+        {
+          "raf": 58,
+          "workMs": 3.6000000005587935,
+          "events": 4
+        },
+        {
+          "raf": 60,
+          "workMs": 12.900000000372529,
+          "events": 4
+        },
+        {
+          "raf": 63,
+          "workMs": 3.699999999254942,
+          "events": 4
+        },
+        {
+          "raf": 65,
+          "workMs": 14.599999999627471,
+          "events": 4
+        },
+        {
+          "raf": 68,
+          "workMs": 3.8999999994412065,
+          "events": 4
+        },
+        {
+          "raf": 71,
+          "workMs": 15.200000000186265,
+          "events": 4
+        },
+        {
+          "raf": 74,
+          "workMs": 3.5000000009313226,
+          "events": 4
+        },
+        {
+          "raf": 77,
+          "workMs": 11.300000000745058,
+          "events": 4
+        },
+        {
+          "raf": 80,
+          "workMs": 4.299999998882413,
+          "events": 4
+        }
+      ],
+      "name": "popover-open-close",
+      "frameMs": {
+        "median": 7.849999999627471,
+        "p95": 14.599999999627471,
+        "max": 15.200000000186265,
+        "count": 24
+      }
+    },
+    {
+      "components": {
+        "QuickElementsPanel": 1,
+        "IcClose": 1,
+        "I": 3,
+        "PartsListToolbar": 1,
+        "InfoTip": 1,
+        "PartRow": 1,
+        "IcLock": 1,
+        "IcTrash": 1,
+        "PartsStatusBar": 1
+      },
+      "instances": {
+        "QuickElementsPanel": 1,
+        "IcClose": 1,
+        "I": 3,
+        "PartsListToolbar": 1,
+        "InfoTip": 1,
+        "PartRow:part-4": 1,
+        "IcLock": 1,
+        "IcTrash": 1,
+        "PartsStatusBar": 1
+      },
+      "rootCommits": 1,
+      "frames": [
+        {
+          "raf": 86,
+          "workMs": 7,
+          "events": 4
+        }
+      ],
+      "name": "check-one",
+      "frameMs": {
+        "median": 7,
+        "p95": 7,
+        "max": 7,
+        "count": 1
+      }
+    },
+    {
+      "components": {
+        "QuickElementsPanel": 10,
+        "IcClose": 10,
+        "I": 30,
+        "PartsListToolbar": 10,
+        "InfoTip": 10,
+        "PartRow": 10,
+        "IcLock": 10,
+        "IcTrash": 10,
+        "PartsStatusBar": 10
+      },
+      "instances": {
+        "QuickElementsPanel": 10,
+        "IcClose": 10,
+        "I": 30,
+        "PartsListToolbar": 10,
+        "InfoTip": 10,
+        "PartRow:part-0": 1,
+        "IcLock": 10,
+        "IcTrash": 10,
+        "PartsStatusBar": 10,
+        "PartRow:part-1": 1,
+        "PartRow:part-2": 1,
+        "PartRow:part-3": 1,
+        "PartRow:part-4": 1,
+        "PartRow:part-5": 1,
+        "PartRow:part-6": 1,
+        "PartRow:part-7": 1,
+        "PartRow:part-8": 1,
+        "PartRow:part-9": 1
+      },
+      "rootCommits": 10,
+      "frames": [
+        {
+          "raf": 94,
+          "workMs": 0.19999999925494194,
+          "events": 1
+        },
+        {
+          "raf": 95,
+          "workMs": 9.799999999813735,
+          "events": 2
+        },
+        {
+          "raf": 98,
+          "workMs": 4.5,
+          "events": 1
+        },
+        {
+          "raf": 101,
+          "workMs": 3.800000000745058,
+          "events": 1
+        },
+        {
+          "raf": 104,
+          "workMs": 5,
+          "events": 1
+        },
+        {
+          "raf": 107,
+          "workMs": 4.3999999994412065,
+          "events": 1
+        },
+        {
+          "raf": 110,
+          "workMs": 4.2000000001862645,
+          "events": 1
+        },
+        {
+          "raf": 113,
+          "workMs": 3.599999999627471,
+          "events": 1
+        },
+        {
+          "raf": 116,
+          "workMs": 4.2999999998137355,
+          "events": 1
+        },
+        {
+          "raf": 119,
+          "workMs": 4.5,
+          "events": 1
+        },
+        {
+          "raf": 122,
+          "workMs": 0.7000000001862645,
+          "events": 2
+        }
+      ],
+      "name": "drag-check-ten",
+      "frameMs": {
+        "median": 4.2999999998137355,
+        "p95": 9.799999999813735,
+        "max": 9.799999999813735,
+        "count": 11
+      }
+    },
+    {
+      "components": {
+        "QuickElementsPanel": 20,
+        "IcClose": 20,
+        "I": 420,
+        "PartsListToolbar": 20,
+        "InfoTip": 20,
+        "PartRow": 200,
+        "IcLock": 200,
+        "IcTrash": 200,
+        "PartsStatusBar": 20
+      },
+      "instances": {
+        "QuickElementsPanel": 20,
+        "IcClose": 20,
+        "I": 420,
+        "PartsListToolbar": 20,
+        "InfoTip": 20,
+        "PartRow:part-0": 20,
+        "IcLock": 200,
+        "IcTrash": 200,
+        "PartRow:part-1": 20,
+        "PartRow:part-2": 20,
+        "PartRow:part-3": 20,
+        "PartRow:part-4": 20,
+        "PartRow:part-5": 20,
+        "PartRow:part-6": 20,
+        "PartRow:part-7": 20,
+        "PartRow:part-8": 20,
+        "PartRow:part-9": 20,
+        "PartsStatusBar": 20
+      },
+      "rootCommits": 20,
+      "frames": [
+        {
+          "raf": 128,
+          "workMs": 7.600000001490116,
+          "events": 4
+        },
+        {
+          "raf": 131,
+          "workMs": 9.800000000745058,
+          "events": 4
+        },
+        {
+          "raf": 133,
+          "workMs": 8,
+          "events": 4
+        },
+        {
+          "raf": 135,
+          "workMs": 9.699999999254942,
+          "events": 4
+        },
+        {
+          "raf": 137,
+          "workMs": 7.699999999254942,
+          "events": 4
+        },
+        {
+          "raf": 139,
+          "workMs": 10.100000000558794,
+          "events": 4
+        },
+        {
+          "raf": 141,
+          "workMs": 10.799999999813735,
+          "events": 4
+        },
+        {
+          "raf": 143,
+          "workMs": 7.800000000745058,
+          "events": 4
+        },
+        {
+          "raf": 145,
+          "workMs": 10.000000000931323,
+          "events": 4
+        },
+        {
+          "raf": 147,
+          "workMs": 9.099999999627471,
+          "events": 4
+        },
+        {
+          "raf": 149,
+          "workMs": 7.500000000931323,
+          "events": 4
+        },
+        {
+          "raf": 151,
+          "workMs": 8.299999999813735,
+          "events": 4
+        },
+        {
+          "raf": 153,
+          "workMs": 10.099999998696148,
+          "events": 4
+        },
+        {
+          "raf": 155,
+          "workMs": 8.700000001117587,
+          "events": 4
+        },
+        {
+          "raf": 157,
+          "workMs": 7.900000000372529,
+          "events": 4
+        },
+        {
+          "raf": 159,
+          "workMs": 10.000000000931323,
+          "events": 4
+        },
+        {
+          "raf": 161,
+          "workMs": 11.300000000745058,
+          "events": 4
+        },
+        {
+          "raf": 163,
+          "workMs": 8.500000000931323,
+          "events": 4
+        },
+        {
+          "raf": 165,
+          "workMs": 8.899999999441206,
+          "events": 4
+        },
+        {
+          "raf": 167,
+          "workMs": 7.400000000372529,
+          "events": 4
+        }
+      ],
+      "name": "select-all-invert",
+      "frameMs": {
+        "median": 8.800000000279397,
+        "p95": 10.799999999813735,
+        "max": 11.300000000745058,
+        "count": 20
+      }
+    },
+    {
+      "components": {
+        "QuickElementsPanel": 10,
+        "IcClose": 10,
+        "I": 46,
+        "PartsPreview": 10,
+        "PartsListToolbar": 9,
+        "InfoTip": 9,
+        "PartRow": 18,
+        "IcLock": 18,
+        "IcTrash": 18
+      },
+      "instances": {
+        "QuickElementsPanel": 10,
+        "IcClose": 10,
+        "I": 46,
+        "PartsPreview": 10,
+        "PartsListToolbar": 9,
+        "InfoTip": 9,
+        "PartRow:part-0": 1,
+        "IcLock": 18,
+        "IcTrash": 18,
+        "PartRow:part-1": 2,
+        "PartRow:part-2": 2,
+        "PartRow:part-3": 2,
+        "PartRow:part-4": 2,
+        "PartRow:part-5": 2,
+        "PartRow:part-6": 2,
+        "PartRow:part-7": 2,
+        "PartRow:part-8": 2,
+        "PartRow:part-9": 1
+      },
+      "rootCommits": 10,
+      "frames": [
+        {
+          "raf": 173,
+          "workMs": 3.5,
+          "events": 4
+        },
+        {
+          "raf": 175,
+          "workMs": 4.6000000005587935,
+          "events": 4
+        },
+        {
+          "raf": 177,
+          "workMs": 4.800000000745058,
+          "events": 4
+        },
+        {
+          "raf": 179,
+          "workMs": 4.200000001117587,
+          "events": 4
+        },
+        {
+          "raf": 182,
+          "workMs": 3.900000000372529,
+          "events": 4
+        },
+        {
+          "raf": 184,
+          "workMs": 6.300000000745058,
+          "events": 4
+        },
+        {
+          "raf": 187,
+          "workMs": 4.900000000372529,
+          "events": 4
+        },
+        {
+          "raf": 190,
+          "workMs": 4.7999999998137355,
+          "events": 4
+        },
+        {
+          "raf": 193,
+          "workMs": 6.500000000931323,
+          "events": 4
+        },
+        {
+          "raf": 196,
+          "workMs": 4.8999999994412065,
+          "events": 4
+        }
+      ],
+      "name": "shift-range-selection",
+      "frameMs": {
+        "median": 4.800000000279397,
+        "p95": 6.500000000931323,
+        "max": 6.500000000931323,
+        "count": 10
+      }
+    },
+    {
+      "components": {
+        "PartsStatusBar": 5
+      },
+      "instances": {
+        "PartsStatusBar": 5
+      },
+      "rootCommits": 5,
+      "frames": [],
+      "name": "progress-only-five-seconds",
+      "frameMs": {
+        "median": 0,
+        "p95": 0,
+        "max": 0,
+        "count": 0
+      }
+    },
+    {
+      "components": {
+        "QuickElementsPanel": 11,
+        "IcClose": 11,
+        "I": 71,
+        "PartsPreview": 11,
+        "PosterPlanOverlay": 6,
+        "PartsSelectionOverlay": 6,
+        "IcLock": 60,
+        "PartsStatusBar": 2
+      },
+      "instances": {
+        "QuickElementsPanel": 11,
+        "IcClose": 11,
+        "I": 71,
+        "PartsPreview": 11,
+        "PosterPlanOverlay": 6,
+        "PartsSelectionOverlay": 6,
+        "IcLock": 60,
+        "PartsStatusBar": 2
+      },
+      "rootCommits": 13,
+      "frames": [
+        {
+          "raf": 570,
+          "workMs": 0.7999999988824129,
+          "events": 4
+        },
+        {
+          "raf": 576,
+          "workMs": 29.5,
+          "events": 4
+        },
+        {
+          "raf": 585,
+          "workMs": 3.400000000372529,
+          "events": 4
+        },
+        {
+          "raf": 590,
+          "workMs": 7.7999999998137355,
+          "events": 4
+        },
+        {
+          "raf": 595,
+          "workMs": 3.900000000372529,
+          "events": 4
+        },
+        {
+          "raf": 600,
+          "workMs": 6,
+          "events": 4
+        },
+        {
+          "raf": 605,
+          "workMs": 3.8000000016763806,
+          "events": 4
+        },
+        {
+          "raf": 610,
+          "workMs": 5.6000000005587935,
+          "events": 4
+        },
+        {
+          "raf": 615,
+          "workMs": 3.4000000013038516,
+          "events": 4
+        },
+        {
+          "raf": 620,
+          "workMs": 5.800000000745058,
+          "events": 4
+        },
+        {
+          "raf": 625,
+          "workMs": 4.400000000372529,
+          "events": 4
+        },
+        {
+          "raf": 630,
+          "workMs": 7,
+          "events": 4
+        }
+      ],
+      "name": "interact-during-progress",
+      "frameMs": {
+        "median": 5.000000000465661,
+        "p95": 29.5,
+        "max": 29.5,
+        "count": 12
+      }
+    }
+  ],
+  "heapBefore": 15029064,
+  "heapAfter": 15261112,
+  "heapDelta": 232048,
+  "sourceBytes": 11154506,
+  "targets": {
+    "interactionP95": true,
+    "singleRow": true,
+    "progressRows": true,
+    "progressPanel": true,
+    "progressStatus": true
+  },
+  "sourceHash": "d53cae7b89e18355b949e54524b222028507dc656581990fe8efde8aa1f7a51e"
+}

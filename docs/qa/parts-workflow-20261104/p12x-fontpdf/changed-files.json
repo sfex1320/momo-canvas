@@ -1,0 +1,58 @@
+[
+  {
+    "path": "src/core/poster/textLayout.ts",
+    "crlf": 125,
+    "bareLf": 0,
+    "bytes": 11855,
+    "baselineBytes": 8344,
+    "sha256": "6de7d9bb9059bfd18c7eb684a80bd2945c2fe6649960304765f7b62c4fca9bb8"
+  },
+  {
+    "path": "src/core/partsFontMatch.ts",
+    "crlf": 205,
+    "bareLf": 0,
+    "bytes": 18679,
+    "baselineBytes": 18460,
+    "sha256": "30dcf840b17fd3718f5d25fb80ebc27df900072aec5bb419ee458737a8f0c826"
+  },
+  {
+    "path": "src/core/partsAssembly.ts",
+    "crlf": 530,
+    "bareLf": 0,
+    "bytes": 44833,
+    "baselineBytes": 41656,
+    "sha256": "fb426fb932a8e5d66dfdf6b3556516b020fcd2300b90e82c5e5ffea697d12aab"
+  },
+  {
+    "path": "scripts/test-parts-font-match.mjs",
+    "crlf": 184,
+    "bareLf": 0,
+    "bytes": 16881,
+    "baselineBytes": 15575,
+    "sha256": "a8e6a9e78e5750ed0501607af9ed6316e2a891aecad5e1dd6ab44c1e3fa6661b"
+  },
+  {
+    "path": "scripts/test-parts-font-match-runtime.mjs",
+    "crlf": 176,
+    "bareLf": 0,
+    "bytes": 23332,
+    "baselineBytes": 18164,
+    "sha256": "0b362561907b58e268989a816f03eea1aaaa1cf31a2a5c69034e2d0ac5d62f3a"
+  },
+  {
+    "path": "scripts/test-parts-pdf-font-fallback.mjs",
+    "crlf": 62,
+    "bareLf": 0,
+    "bytes": 8099,
+    "baselineBytes": 0,
+    "sha256": "85e65d41a2beb1b5486eaac729d9e08761e7d43c4a103b74735b39a37de675be"
+  },
+  {
+    "path": "scripts/p12-native-pdf.mjs",
+    "crlf": 0,
+    "bareLf": 28,
+    "bytes": 3244,
+    "baselineBytes": 3188,
+    "sha256": "e2324c49f3385d8db337c84f17bd8e5d0dc6d4f0a3a7decbe603a2f6c4fd923d"
+  }
+]

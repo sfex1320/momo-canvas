@@ -1,0 +1,148 @@
+{
+  "passed": 18,
+  "checks": [
+    "不透明低像素未审阅件放行④；未就绪列表可跳回③，组装和导出只含就绪件",
+    "发布与PNG素材包使用相同就绪过滤，未就绪件不阻断也不写入",
+    "单件重绘成功不重复提示未参与本次处理件的旧失败",
+    "全未就绪时④禁用原因列出件数与名称",
+    "批量重绘完成恢复底栏计数并放行④；没有可重试件使用准确info提示",
+    "运行失败与停止都恢复底栏，失败写报错中心且不重复toast",
+    "共享提示info3秒/error6秒、悬停暂停、旧调用不自动消失",
+    "autoHideMs可覆盖默认时长，0关闭自动消失",
+    "②模型移入批量设置、框选分裂菜单使用图标并说明禁用原因",
+    "全选反选取消；拖动以起点切换后状态涂选；不改变行与Shift合并选择，②③均适用",
+    "行内删除与Delete/Backspace，输入不删件；5秒撤销恢复顺序/结果/历史/框",
+    "清空需面板确认且可撤销；添加按最大编号递增并只补空detection",
+    "删除撤销条保留5秒，过期后移除",
+    "planError同值重开不重复，变化后提示且静默记入报错中心；Esc先关提示",
+    "①比例/档位/倍数网格联动，GPT禁用8，手动等比锁和最新总稿记忆兼容",
+    "①校验提示在步骤顶部，Esc只收提示，零模型提交",
+    "海报精修复用顶部提示，运行错误静默入中心，Esc不关闭面板",
+    "5类截图×三主题×1280/1440，工具栏同排且无水平溢出"
+  ],
+  "errors": [],
+  "shots": [
+    "toolbar-light-1280.png",
+    "list-light-1280.png",
+    "notice-light-1280.png",
+    "skipped-light-1280.png",
+    "size-grid-light-1280.png",
+    "toolbar-light-1440.png",
+    "list-light-1440.png",
+    "notice-light-1440.png",
+    "skipped-light-1440.png",
+    "size-grid-light-1440.png",
+    "toolbar-dark-1280.png",
+    "list-dark-1280.png",
+    "notice-dark-1280.png",
+    "skipped-dark-1280.png",
+    "size-grid-dark-1280.png",
+    "toolbar-dark-1440.png",
+    "list-dark-1440.png",
+    "notice-dark-1440.png",
+    "skipped-dark-1440.png",
+    "size-grid-dark-1440.png",
+    "toolbar-black-1280.png",
+    "list-black-1280.png",
+    "notice-black-1280.png",
+    "skipped-black-1280.png",
+    "size-grid-black-1280.png",
+    "toolbar-black-1440.png",
+    "list-black-1440.png",
+    "notice-black-1440.png",
+    "skipped-black-1440.png",
+    "size-grid-black-1440.png"
+  ],
+  "geometry": [
+    {
+      "theme": "light",
+      "width": 1280,
+      "scroll": 1227,
+      "client": 1227,
+      "tops": [
+        167,
+        167,
+        167,
+        167,
+        167,
+        167,
+        167
+      ]
+    },
+    {
+      "theme": "light",
+      "width": 1440,
+      "scroll": 1380,
+      "client": 1380,
+      "tops": [
+        167,
+        167,
+        167,
+        167,
+        167,
+        167,
+        167
+      ]
+    },
+    {
+      "theme": "dark",
+      "width": 1280,
+      "scroll": 1227,
+      "client": 1227,
+      "tops": [
+        167,
+        167,
+        167,
+        167,
+        167,
+        167,
+        167
+      ]
+    },
+    {
+      "theme": "dark",
+      "width": 1440,
+      "scroll": 1380,
+      "client": 1380,
+      "tops": [
+        167,
+        167,
+        167,
+        167,
+        167,
+        167,
+        167
+      ]
+    },
+    {
+      "theme": "black",
+      "width": 1280,
+      "scroll": 1227,
+      "client": 1227,
+      "tops": [
+        167,
+        167,
+        167,
+        167,
+        167,
+        167,
+        167
+      ]
+    },
+    {
+      "theme": "black",
+      "width": 1440,
+      "scroll": 1380,
+      "client": 1380,
+      "tops": [
+        167,
+        167,
+        167,
+        167,
+        167,
+        167,
+        167
+      ]
+    }
+  ]
+}

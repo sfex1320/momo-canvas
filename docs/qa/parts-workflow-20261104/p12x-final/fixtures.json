@@ -1,0 +1,25 @@
+{
+  "fixtures": [
+    {
+      "file": "work/build-cache/parts-fixtures/autumn-poster-screenshot.png",
+      "bytes": 392228,
+      "sha256": "80d0e48ab74d23c3473f646df151621fa63c82122f34a4298aadbf8c2f326a75",
+      "width": 1497,
+      "height": 709
+    },
+    {
+      "file": "work/build-cache/parts-fixtures/autumn-poster-crop.png",
+      "bytes": 246721,
+      "sha256": "9270893d164add98073dbe8735c994833bb82fee39b3b3b4d14bc37331e7a13b",
+      "width": 407,
+      "height": 709
+    },
+    {
+      "file": "work/build-cache/parts-fixtures/production-fonts.json",
+      "bytes": 200187,
+      "sha256": "3a7ac8c7fc584aabb62d5511eb3519b46192a223f5519be78dc0279e9b4ab448",
+      "fonts": 1654
+    }
+  ],
+  "missingLegacyMaskFixture": "work/build-cache/real-run/t6/notext-p02.png"
+}

@@ -22,7 +22,7 @@ function kmeans(hist: Map<string,{n:number;rgb:number[];lab:number[]}>,k: number
   const colors=means.map((m,id)=>{const group=rows.filter((_r,i)=>assignments[i]===id);return (group.length?group.reduce((a,b)=>b.n/(1+sq(b.lab,m)*.02)>a.n/(1+sq(a.lab,m)*.02)?b:a):rows.reduce((a,b)=>sq(b.lab,m)<sq(a.lab,m)?b:a)).rgb;});
   return {colors,error:error/n};
 }
-export function purify(rgba: NumericArray,w: number,h: number,options: {flatDelta?:number}={}): Purified{
+export function purify(rgba: NumericArray,w: number,h: number,options: {flatDelta?:number;colorCount?:number}={}): Purified{
   const hist=new Map<string,{n:number;rgb:number[];lab:number[]}>(),labs=new Float32Array(w*h*3),rgb=new Uint8Array(w*h*3),stable=new Uint8Array(w*h);
   let transparent=false;
   for(let i=0;i<w*h;i++){
@@ -37,7 +37,8 @@ export function purify(rgba: NumericArray,w: number,h: number,options: {flatDelt
   }
   if(hist.size<3){for(let i=0;i<w*h;i++){if(rgba[i*4+3]<128)continue;const c=Array.from(rgb.subarray(i*3,i*3+3)),key=c.join(',');if(!hist.has(key))hist.set(key,{n:0,rgb:c,lab:rgbToLab(c)});hist.get(key)!.n++;}}
   if(!hist.size)throw Error('原图没有 Alpha≥128 的可见前景，无法拟合矢量部件');
-  const candidates=[];for(let k=Math.min(3,hist.size);k<=Math.min(6,hist.size);k++)candidates.push({k,...kmeans(hist,k)});
+  if(options.colorCount!==undefined&&(!Number.isInteger(options.colorCount)||options.colorCount<2||options.colorCount>32))throw Error('颜色数必须为2–32的整数');
+  const candidates=[];for(let k=options.colorCount??Math.min(3,hist.size);k<=(options.colorCount??Math.min(6,hist.size));k++)candidates.push({k,...kmeans(hist,k)});
   if(!candidates.length)throw Error('主色样本不足');
   let chosen=candidates[0];for(let i=1;i<candidates.length;i++){
     const prev=candidates[i-1],now=candidates[i];if(prev.error<4||(prev.error-now.error)/Math.max(prev.error,1)<.25)break;

@@ -1,0 +1,124 @@
+{
+  "baseline": "a42e4cb2a2738c77e8a5666307cbdc389146f86d",
+  "workspace": "G:\\Project\\momo-wt\\p12x-select",
+  "qaPort": 1441,
+  "selection": {
+    "exit": 0,
+    "checks": 30,
+    "frameMs": {
+      "workload": "Ctrl 切换、单框/双框往返移动、相交框选与 Shift 追加",
+      "count": 476,
+      "p95": 5.299999998882413,
+      "max": 10.300000002607703,
+      "metric": "同显示帧输入到 React 提交和布局的主线程工作量，不含 vsync 空闲"
+    }
+  },
+  "regressions": [
+    {
+      "name": "parts-popover",
+      "code": 0,
+      "signal": null,
+      "elapsedMs": 19380,
+      "artifacts": "G:\\Project\\momo-wt\\p12x-select\\work\\build-cache\\p12x-select\\regressions\\parts-popover"
+    },
+    {
+      "name": "parts-p9a",
+      "code": 0,
+      "signal": null,
+      "elapsedMs": 25576,
+      "artifacts": "G:\\Project\\momo-wt\\p12x-select\\work\\build-cache\\p12x-select\\regressions\\parts-p9a"
+    },
+    {
+      "name": "parts-box-lock",
+      "code": 0,
+      "signal": null,
+      "elapsedMs": 20065,
+      "artifacts": "G:\\Project\\momo-wt\\p12x-select\\work\\build-cache\\p12x-select\\regressions\\parts-box-lock"
+    },
+    {
+      "name": "parts-panel-perf",
+      "code": 0,
+      "signal": null,
+      "elapsedMs": 22734,
+      "artifacts": "G:\\Project\\momo-wt\\p12x-select\\work\\build-cache\\p12x-select\\regressions\\parts-panel-perf"
+    },
+    {
+      "name": "poster-overlay",
+      "code": 0,
+      "signal": null,
+      "elapsedMs": 3180,
+      "artifacts": "G:\\Project\\momo-wt\\p12x-select\\work\\build-cache\\p12x-select\\regressions\\poster-overlay"
+    },
+    {
+      "name": "quick-elements",
+      "code": 0,
+      "signal": null,
+      "elapsedMs": 102208,
+      "artifacts": "G:\\Project\\momo-wt\\p12x-select\\work\\build-cache\\p12x-select\\regressions\\quick-elements"
+    }
+  ],
+  "build": {
+    "build": 0,
+    "tsc": 0
+  },
+  "sourceHashes": [
+    {
+      "file": "src/modules/canvas/PosterPlanOverlay.tsx",
+      "state": "modified",
+      "sha256": "6d70a2e5e7ce17b89939d8cb69c8de354e23b4d96a7a925e58984a3cc91b5eee",
+      "crlf": true
+    },
+    {
+      "file": "src/modules/canvas/QuickElementsPanel.tsx",
+      "state": "modified",
+      "sha256": "4cf535605a5fdba6569c0dccf18d68aeeb4ff3207198241212dcd58ed61c2073",
+      "crlf": true
+    }
+  ],
+  "panelPerformance": {
+    "targets": {
+      "interactionP95": true,
+      "singleRow": true,
+      "progressRows": true,
+      "progressPanel": true,
+      "progressStatus": true
+    },
+    "scenarios": [
+      {
+        "name": "popover-open-close",
+        "p95": 11.499999998137355
+      },
+      {
+        "name": "check-one",
+        "p95": 6
+      },
+      {
+        "name": "drag-check-ten",
+        "p95": 7.600000001490116
+      },
+      {
+        "name": "select-all-invert",
+        "p95": 9.5
+      },
+      {
+        "name": "shift-range-selection",
+        "p95": 6.200000001117587
+      },
+      {
+        "name": "progress-only-five-seconds",
+        "p95": 0
+      },
+      {
+        "name": "interact-during-progress",
+        "p95": 35.20000000298023
+      }
+    ]
+  },
+  "limitations": [
+    "既有的重绘中切换4K原图/素材预览仍超过16ms：本次P95 35.2ms；P10c2历史记录为32.2ms，此项不属于旧脚本interactionP95的三个门禁场景，未修改或放宽其断言。"
+  ],
+  "paidRequests": 0,
+  "nativeAppOperations": 0,
+  "committed": false,
+  "pushed": false
+}

@@ -1,0 +1,26 @@
+[
+  {
+    "script": "test-vector-parts.mjs",
+    "exitCode": 0
+  },
+  {
+    "script": "test-vector-parts-status.mjs",
+    "exitCode": 0
+  },
+  {
+    "script": "test-vector-parts-ui.mjs",
+    "exitCode": 0
+  },
+  {
+    "script": "test-vector-structured-unit.mjs",
+    "exitCode": 0
+  },
+  {
+    "script": "test-vector-structured-gradient.mjs",
+    "exitCode": 1
+  },
+  {
+    "script": "test-vector-color-merge.mjs",
+    "exitCode": 0
+  }
+]

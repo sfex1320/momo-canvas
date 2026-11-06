@@ -47,6 +47,12 @@ try{
   await page.evaluate(()=>window.__partsHost.resolveStatus());
   await card.getByRole('button',{name:'安装',exact:true}).waitFor();
   assert.equal(await page.evaluate(()=>window.__partsHost.calls.filter(c=>c.cmd==='vector_parts_install').length),0,'打开设置禁止自动安装');
+  const help=card.getByRole('button',{name:'查看说明',exact:true});
+  await help.click();
+  const tooltip=page.getByRole('tooltip');await tooltip.waitFor();
+  assert.match(await tooltip.innerText(),/国内镜像与官方是同一版本和哈希/);
+  assert.doesNotMatch(await tooltip.innerText(),/尚未经实测/);
+  await help.press('Escape');await page.mouse.move(0,0);
   await card.locator('.pop-trigger').click();await page.getByRole('button',{name:/国内镜像/}).click();
   await card.getByRole('button',{name:'安装',exact:true}).click();
   await page.waitForFunction(()=>!!window.__partsHost.pending);
@@ -56,9 +62,21 @@ try{
   await card.getByRole('button',{name:'取消安装',exact:true}).click();
   await card.getByRole('button',{name:'安装',exact:true}).waitFor();
   assert.equal(await page.evaluate(()=>window.__partsHost.calls.filter(c=>c.cmd==='vector_parts_cancel').length),1);
+  assert.equal(await card.getByRole('alert').count(),0,'取消安装不显示下载失败');
   await card.getByRole('button',{name:'安装',exact:true}).click();await page.waitForFunction(()=>!!window.__partsHost.pending);
   await page.evaluate(()=>window.__partsHost.finish('模型 SHA-256 校验失败'));
   await card.getByRole('alert').waitFor();assert.match(await card.getByRole('alert').innerText(),/SHA-256/);
+  // 半成品可续装，切换源后仍使用原下载字节；宿主错误原样显示。
+  await page.evaluate(()=>{window.__partsHost.state='notInstalled';window.vectorPartQA.store.setState({status:{state:'notInstalled',partialBytes:512*1024*1024},error:undefined});});
+  await card.getByRole('button',{name:'继续安装（已下载 512.0 MB）',exact:true}).waitFor();
+  await card.getByText('切换下载源会接着下，不会重头开始',{exact:true}).waitFor();
+  assert.ok(await card.locator('.pop-trigger').isEnabled());
+  await card.locator('.pop-trigger').click();await page.getByRole('button',{name:/官方（推荐）/}).click();
+  await card.getByRole('button',{name:'继续安装（已下载 512.0 MB）',exact:true}).click();await page.waitForFunction(()=>!!window.__partsHost.pending);
+  assert.equal(await page.evaluate(()=>window.__partsHost.calls.filter(c=>c.cmd==='vector_parts_install').at(-1).args.source),'official');
+  const retainedError='部件模型下载失败：连接断开。已下载的部分已保留，可稍后继续，或切换下载源后继续';
+  await page.evaluate(error=>window.__partsHost.finish(error),retainedError);
+  await card.getByRole('alert').waitFor();assert.equal(await card.getByRole('alert').innerText(),retainedError);
   await page.evaluate(()=>window.vectorPartQA.setStatus('damaged'));assert.ok(await card.getByRole('button',{name:'修复',exact:true}).isEnabled());
   await card.getByRole('button',{name:'修复',exact:true}).click();await page.waitForFunction(()=>!!window.__partsHost.pending);
   await page.evaluate(()=>window.__partsHost.finish());await card.getByRole('button',{name:'已启用',exact:true}).waitFor();
@@ -88,6 +106,9 @@ try{
       await page.evaluate(s=>{window.vectorPartQA.setStatus(s);if(s==='installing')window.vectorPartQA.store.setState({taskId:'shots',progress:{taskId:'shots',step:5,stage:'下载 model.safetensors',received:400*1024*1024,total:900*1024*1024,completed:4,steps:7}});else window.vectorPartQA.store.setState({taskId:undefined,progress:undefined});},state);
       await page.waitForTimeout(80);await card.screenshot({path:path.join(out,`settings-${theme}-${state}.png`)});
     }
+    await page.evaluate(()=>window.vectorPartQA.store.setState({status:{state:'notInstalled',partialBytes:512*1024*1024}}));
+    await card.getByRole('button',{name:'继续安装（已下载 512.0 MB）',exact:true}).waitFor();
+    await card.screenshot({path:path.join(out,`settings-${theme}-partial.png`)});
     await page.evaluate(()=>{window.vectorPartQA.setStatus('notInstalled');window.vectorPartQA.setMode('panel');});await page.waitForSelector('.vr-dialog');
     await page.getByRole('button',{name:/下一步：关键设置/}).click();await page.getByRole('button',{name:'未安装 · 去设置安装',exact:true}).waitFor();
     for(const state of ['checking','notInstalled','installed']){
@@ -104,7 +125,11 @@ try{
   }
   await page.setViewportSize({width:420,height:800});await page.evaluate(()=>window.vectorPartQA.setStatus('notInstalled'));await card.screenshot({path:path.join(out,'settings-black-narrow.png')});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'窄窗口不得横向溢出');
+  await page.evaluate(()=>window.vectorPartQA.store.setState({status:{state:'notInstalled',partialBytes:512*1024*1024}}));
+  await card.getByRole('button',{name:'继续安装（已下载 512.0 MB）',exact:true}).waitFor();
+  await card.screenshot({path:path.join(out,'settings-black-narrow-partial.png')});
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'续装按钮在窄窗口不得横向溢出');
   assert.deepEqual(errors,[],'页面不得出现运行错误');
   await fs.writeFile(path.join(out,'results.json'),JSON.stringify({passed:true,screenshots:(await fs.readdir(out)).filter(f=>f.endsWith('.png')).length,calls:await page.evaluate(()=>window.__partsHost.calls.filter(c=>c.cmd.startsWith('vector_parts')).map(c=>({cmd:c.cmd,source:c.args?.source})))},null,2));
-  console.log('PASS I2 UI：零自动安装、安装进度/取消、校验错误、修复、卸载二次确认、设置定位、三主题/窄窗口截图');
+  console.log('PASS I2 UI：零自动安装、断点续装/换源/错误原文、安装进度/取消、校验错误、修复、卸载二次确认、设置定位、三主题/窄窗口截图');
 }finally{await browser?.close();await server.close();await fs.writeFile(path.join(out,'vite.log'),serverLog);}

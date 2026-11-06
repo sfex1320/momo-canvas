@@ -2,7 +2,7 @@ import {trackRunCommand} from './runControl';
 import { useBoard } from "./stores/boardStore";
 import { toast } from "./stores/uiStore";
 import { loadImg } from "./maskCanvas";
-import { composePositionedLayers } from "./layering";
+import { composePositionedLayers, type ExportLayer } from "./layering";
 import { layerOutputSize } from "./layerGeometry";
 import { stackLayers } from "./stitchCanvas";
 import { nodeMainImage } from "./nodeEdit";
@@ -58,8 +58,14 @@ export async function composeLayerGroup(groupId: string): Promise<void> {
 /** 图层组导出准备：成员按层序读成图层数组（box 供 PSD 原位放置）+ 本地合成预览（PSD 需要 composite 底图） */
 export async function layerGroupForExport(
   groupId: string,
-  ): Promise<{ layers: Array<{ name: string; src: string; box?: [number, number, number, number] }>; composite: string; width: number; height: number; posterJob?:import('./types').PosterJob; posterRenderer?:import('./poster/export').PosterRenderer } | null> {
+  ): Promise<{ layers: ExportLayer[]; composite: string; width: number; height: number; posterJob?:import('./types').PosterJob; posterRenderer?:import('./poster/export').PosterRenderer } | null> {
     const s = useBoard.getState();
+    const partsJob=s.nodes.map(n=>(n.data as ImageData).quickElementJob).find(j=>j?.assembly?.groupId===groupId);
+    if(partsJob){
+      const {partsAssemblyExportable,partsExportData}=await import('./partsAssembly');
+      if(partsAssemblyExportable(partsJob)){const data=await partsExportData(partsJob);if(partsAssemblyExportable(partsJob))return data;}
+      toast('画布成员已改动，按画布内容导出，文字为位图');
+    }
     const posterJob=(s.nodes.find(n=>n.id===groupId)?.data as GroupData|undefined)?.posterJob;
     if(posterJob){
       const {verifyAdoptedPoster}=await import('./poster/adopted');

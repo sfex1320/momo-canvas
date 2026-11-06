@@ -15,7 +15,7 @@ import { layerRect } from "./layerGeometry";
 import { extractPsdLayerInfo } from "./psdLayerInfo";
 
 /** 待导出图层：box 为原图归一化位置，输出尺寸与源图层像素尺寸独立。 */
-export type ExportLayer = { name: string; src: string; box?: [number, number, number, number]; hidden?: boolean; posterText?: import('./types').PosterText };
+export type ExportLayer = { name: string; src: string; box?: [number, number, number, number]; hidden?: boolean; posterText?: import('./types').PosterText; group?: {id:string;name:string;hidden?:boolean} };
 
 function makeCanvas(w: number, h: number) {
   const canvas = document.createElement("canvas");
@@ -133,7 +133,7 @@ export async function composePositionedLayers(layers: ExportLayer[], width: numb
   const { canvas, ctx } = makeCanvas(width, height);
   // 顺序加载，避免多张大图同时解码造成内存峰值。
   for (const layer of layers) {
-    if (layer.hidden) continue;
+    if (layer.hidden || layer.group?.hidden) continue;
     const placed = await positionedLayer(layer, width, height);
     ctx.drawImage(placed.canvas, placed.left, placed.top);
   }
@@ -148,13 +148,20 @@ export async function layeredPsdBytes(opts: { width: number; height: number; com
   if (!opts.layers.length) throw new Error("至少保留一个图层");
   const { writePsd } = await import("ag-psd");
   const composite = await canvasFrom(opts.composite);
-  const children = [];
+  const children: import('ag-psd').Layer[] = [];
+  const groups = new Map<string,import('ag-psd').Layer>();
   for (const layer of opts.layers) {
     const placed = await positionedLayer(layer, opts.width, opts.height);
+    let child: import('ag-psd').Layer = placed;
     if (layer.posterText?.mode === 'editable') {
       const {textData} = await import('./poster/export');
-      children.push({...placed, text: textData(layer.posterText)});
-    } else children.push(placed);
+      child = {...placed, text: textData(layer.posterText)};
+    }
+    if(layer.group){
+      let group=groups.get(layer.group.id);
+      if(!group){group={name:layer.group.name,opened:true,hidden:!!layer.group.hidden,children:[]};groups.set(layer.group.id,group);children.push(group);}
+      group.children!.push(child);
+    }else children.push(child);
   }
   // ag-psd 的数组与输入均为底→顶；反转会在 Photoshop 重绘时让背景遮住前景。
   return new Uint8Array(writePsd({

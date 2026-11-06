@@ -1,0 +1,368 @@
+[
+  {
+    "family": "Arial",
+    "ps": "Arial-Black",
+    "style": "Black",
+    "tag": "\u0000\u0001\u0000\u0000",
+    "bytes": 167592,
+    "cmap": [
+      {
+        "platform": 1,
+        "encoding": 0,
+        "format": 0,
+        "hasXian": false
+      },
+      {
+        "platform": 3,
+        "encoding": 1,
+        "format": 4,
+        "hasXian": false
+      }
+    ],
+    "ascent": 41,
+    "descent": 7,
+    "ratio": 1
+  },
+  {
+    "family": "Arial",
+    "ps": "Arial-BoldItalicMT",
+    "style": "Bold Italic",
+    "tag": "\u0000\u0001\u0000\u0000",
+    "bytes": 725204,
+    "cmap": [
+      {
+        "platform": 0,
+        "encoding": 3,
+        "format": 4,
+        "hasXian": false
+      },
+      {
+        "platform": 1,
+        "encoding": 0,
+        "format": 0,
+        "hasXian": false
+      },
+      {
+        "platform": 3,
+        "encoding": 1,
+        "format": 4,
+        "hasXian": false
+      },
+      {
+        "platform": 3,
+        "encoding": 10,
+        "format": 12,
+        "hasXian": false
+      }
+    ],
+    "ascent": 41,
+    "descent": 7,
+    "ratio": 1
+  },
+  {
+    "family": "Arial",
+    "ps": "Arial-BoldMT",
+    "style": "Bold",
+    "tag": "\u0000\u0001\u0000\u0000",
+    "bytes": 990008,
+    "cmap": [
+      {
+        "platform": 0,
+        "encoding": 3,
+        "format": 4,
+        "hasXian": false
+      },
+      {
+        "platform": 1,
+        "encoding": 0,
+        "format": 0,
+        "hasXian": false
+      },
+      {
+        "platform": 3,
+        "encoding": 1,
+        "format": 4,
+        "hasXian": false
+      },
+      {
+        "platform": 3,
+        "encoding": 10,
+        "format": 12,
+        "hasXian": false
+      }
+    ],
+    "ascent": 41,
+    "descent": 7,
+    "ratio": 1
+  },
+  {
+    "family": "Arial",
+    "ps": "Arial-ItalicMT",
+    "style": "Italic",
+    "tag": "\u0000\u0001\u0000\u0000",
+    "bytes": 721916,
+    "cmap": [
+      {
+        "platform": 0,
+        "encoding": 3,
+        "format": 4,
+        "hasXian": false
+      },
+      {
+        "platform": 1,
+        "encoding": 0,
+        "format": 0,
+        "hasXian": false
+      },
+      {
+        "platform": 3,
+        "encoding": 1,
+        "format": 4,
+        "hasXian": false
+      },
+      {
+        "platform": 3,
+        "encoding": 10,
+        "format": 12,
+        "hasXian": false
+      }
+    ],
+    "ascent": 41,
+    "descent": 7,
+    "ratio": 1
+  },
+  {
+    "family": "Arial",
+    "ps": "ArialMT",
+    "style": "Regular",
+    "tag": "\u0000\u0001\u0000\u0000",
+    "bytes": 1045956,
+    "cmap": [
+      {
+        "platform": 0,
+        "encoding": 3,
+        "format": 4,
+        "hasXian": false
+      },
+      {
+        "platform": 1,
+        "encoding": 0,
+        "format": 0,
+        "hasXian": false
+      },
+      {
+        "platform": 3,
+        "encoding": 1,
+        "format": 4,
+        "hasXian": false
+      },
+      {
+        "platform": 3,
+        "encoding": 10,
+        "format": 12,
+        "hasXian": false
+      }
+    ],
+    "ascent": 41,
+    "descent": 7,
+    "ratio": 1
+  },
+  {
+    "family": "SimSun",
+    "ps": "SimSun",
+    "style": "Regular",
+    "tag": "ttcf",
+    "bytes": 18316748,
+    "cmap": [
+      {
+        "platform": 0,
+        "encoding": 3,
+        "format": 4,
+        "hasXian": true
+      },
+      {
+        "platform": 1,
+        "encoding": 0,
+        "format": 0,
+        "hasXian": false
+      },
+      {
+        "platform": 3,
+        "encoding": 1,
+        "format": 4,
+        "hasXian": true
+      }
+    ],
+    "ascent": 39,
+    "descent": 5,
+    "ratio": 0.9166666666666666
+  },
+  {
+    "family": "ToneOZ-Pinyin-Tsuipita-TC",
+    "ps": "ToneOZ-Pinyin-Tsuipita-TC",
+    "style": "Regular",
+    "tag": "\u0000\u0001\u0000\u0000",
+    "bytes": 31830784,
+    "cmap": [
+      {
+        "platform": 0,
+        "encoding": 3,
+        "format": 4,
+        "hasXian": true
+      },
+      {
+        "platform": 0,
+        "encoding": 4,
+        "format": 12,
+        "hasXian": true
+      },
+      {
+        "platform": 0,
+        "encoding": 5,
+        "format": 14,
+        "hasXian": false
+      },
+      {
+        "platform": 3,
+        "encoding": 1,
+        "format": 4,
+        "hasXian": true
+      },
+      {
+        "platform": 3,
+        "encoding": 10,
+        "format": 12,
+        "hasXian": true
+      }
+    ],
+    "ascent": 60,
+    "descent": 6,
+    "ratio": 1.375
+  },
+  {
+    "family": "ToneOZ-Pinyin-WenKai-Light",
+    "ps": "ToneOZ-Pinyin-WenKai-Light",
+    "style": "Light",
+    "tag": "\u0000\u0001\u0000\u0000",
+    "bytes": 20664620,
+    "cmap": [
+      {
+        "platform": 0,
+        "encoding": 3,
+        "format": 4,
+        "hasXian": true
+      },
+      {
+        "platform": 0,
+        "encoding": 5,
+        "format": 14,
+        "hasXian": false
+      },
+      {
+        "platform": 3,
+        "encoding": 1,
+        "format": 4,
+        "hasXian": true
+      }
+    ],
+    "ascent": 58,
+    "descent": 5,
+    "ratio": 1.3125
+  },
+  {
+    "family": "ToneOZ-Pinyin-WenKai-Medium",
+    "ps": "ToneOZ-Pinyin-WenKai-Medium",
+    "style": "Medium",
+    "tag": "\u0000\u0001\u0000\u0000",
+    "bytes": 19629864,
+    "cmap": [
+      {
+        "platform": 0,
+        "encoding": 3,
+        "format": 4,
+        "hasXian": true
+      },
+      {
+        "platform": 0,
+        "encoding": 5,
+        "format": 14,
+        "hasXian": false
+      },
+      {
+        "platform": 3,
+        "encoding": 1,
+        "format": 4,
+        "hasXian": true
+      }
+    ],
+    "ascent": 58,
+    "descent": 5,
+    "ratio": 1.3125
+  },
+  {
+    "family": "ToneOZ-Pinyin-WenKai-Regular",
+    "ps": "ToneOZ-Pinyin-WenKai-Regular",
+    "style": "Regular",
+    "tag": "\u0000\u0001\u0000\u0000",
+    "bytes": 20028708,
+    "cmap": [
+      {
+        "platform": 0,
+        "encoding": 3,
+        "format": 4,
+        "hasXian": true
+      },
+      {
+        "platform": 0,
+        "encoding": 5,
+        "format": 14,
+        "hasXian": false
+      },
+      {
+        "platform": 3,
+        "encoding": 1,
+        "format": 4,
+        "hasXian": true
+      }
+    ],
+    "ascent": 58,
+    "descent": 5,
+    "ratio": 1.3125
+  },
+  {
+    "family": "ToneOZ-Tsuipita-TC",
+    "ps": "ToneOZ-Tsuipita-TC",
+    "style": "Regular",
+    "tag": "\u0000\u0001\u0000\u0000",
+    "bytes": 29502984,
+    "cmap": [
+      {
+        "platform": 0,
+        "encoding": 3,
+        "format": 4,
+        "hasXian": true
+      },
+      {
+        "platform": 0,
+        "encoding": 4,
+        "format": 12,
+        "hasXian": true
+      },
+      {
+        "platform": 3,
+        "encoding": 1,
+        "format": 4,
+        "hasXian": true
+      },
+      {
+        "platform": 3,
+        "encoding": 10,
+        "format": 12,
+        "hasXian": true
+      }
+    ],
+    "ascent": 42,
+    "descent": 6,
+    "ratio": 1
+  }
+]

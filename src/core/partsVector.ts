@@ -41,7 +41,7 @@ export function openPartVector(job:QuickElementJob,id:string) {
   const item=job.items.find(i=>i.id===id);if(!item||!quickElementReady(job,item))throw Error('请先完成本件重绘');
   useUi.getState().setVectorRebuildNodeId(vectorStore.partVectorTargetId(job.sourceNodeId,id));
 }
-export type PartVectorRow={id:string;name:string;box:NonNullable<QuickElementItem['placement']>['box'];svg?:string;bitmap?:string;text?:PosterText};
+export type PartVectorRow={id:string;name:string;box:NonNullable<QuickElementItem['placement']>['box'];svg?:string;bitmap?:string;text?:PosterText;group?:{id:string;name:string}};
 const ns='http://www.w3.org/2000/svg';
 function parsed(svg:string) {
   const doc=new DOMParser().parseFromString(svg,'image/svg+xml');
@@ -52,6 +52,7 @@ export function buildPartsSvg(rows:PartVectorRow[],output:{width:number;height:n
   if(![output.width,output.height].every(v=>Number.isFinite(v)&&v>0))throw Error('SVG 输出尺寸无效');
   const doc=parsed(`<svg xmlns="${ns}" width="${output.width}" height="${output.height}" viewBox="0 0 ${output.width} ${output.height}"/>`),root=doc.documentElement;
   if(options.backgroundColor){if(!/^#[0-9a-f]{6}$/i.test(options.backgroundColor))throw Error('SVG 底色无效');const bg=doc.createElementNS(ns,'rect');bg.setAttribute('width','100%');bg.setAttribute('height','100%');bg.setAttribute('fill',options.backgroundColor);root.append(bg);}
+  const groups=new Map<string,Element>();
   rows.forEach((row,index)=>{
     if(!row.text&&!includeVectorPart(!!row.svg,options.includeBitmaps))return;
     const rect=layerRect(row.box,output.width,output.height),g=doc.createElementNS(ns,'g');g.setAttribute('data-part',row.id);const title=doc.createElementNS(ns,'title');title.textContent=row.name;g.append(title);
@@ -74,7 +75,11 @@ export function buildPartsSvg(rows:PartVectorRow[],output:{width:number;height:n
       if(!/^data:image\/(png|jpeg|webp);base64,/i.test(row.bitmap))throw Error('未矢量化部件必须嵌入本地位图');
       const image=doc.createElementNS(ns,'image');for(const [key,value]of Object.entries({x:rect.left,y:rect.top,width:rect.width,height:rect.height,preserveAspectRatio:'none',href:row.bitmap}))image.setAttribute(key,String(value));g.append(image);
     }else return;
-    root.append(g);
+    if(row.group){
+      let parent=groups.get(row.group.id);
+      if(!parent){parent=doc.createElementNS(ns,'g');parent.setAttribute('data-part-group',row.group.id);const title=doc.createElementNS(ns,'title');title.textContent=row.group.name;parent.append(title);root.append(parent);groups.set(row.group.id,parent);}
+      parent.append(g);
+    }else root.append(g);
   });
   const svg=new XMLSerializer().serializeToString(doc);parsed(svg);return svg;
 }

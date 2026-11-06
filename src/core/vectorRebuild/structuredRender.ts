@@ -1,4 +1,5 @@
 import type { StructuredCandidate } from './structuredCandidate';
+import { canvasGradient } from './structured/gradientPaint';
 /** 只绘制已验证的受控路径；偏移后的PNG与导出SVG使用同一图层顺序。 */
 export async function structuredPng(s: StructuredCandidate, width: number, height: number, signal?: AbortSignal): Promise<Uint8Array> {
   signal?.throwIfAborted();
@@ -10,7 +11,7 @@ export async function structuredPng(s: StructuredCandidate, width: number, heigh
     ctx.save(); const offset = s.offsets[part.id]; if (offset) ctx.translate(...offset);
     for (const paint of part.paints) {
       const path = new Path2D(paint.d);
-      if (paint.fill !== 'none') { ctx.fillStyle = paint.fill; ctx.fill(path, 'evenodd'); }
+      if (paint.fill !== 'none') { ctx.fillStyle = paint.gradient?canvasGradient(ctx,paint.gradient):paint.fill; ctx.fill(path, 'evenodd'); }
       if (paint.stroke !== 'none' && paint.width > 0) { ctx.strokeStyle = paint.stroke; ctx.lineWidth = paint.width; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke(path); }
     }
     ctx.restore();

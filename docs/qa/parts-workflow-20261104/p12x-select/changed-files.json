@@ -1,0 +1,32 @@
+[
+  {
+    "file": "src/modules/canvas/PosterPlanOverlay.tsx",
+    "state": "modified",
+    "sha256": "6d70a2e5e7ce17b89939d8cb69c8de354e23b4d96a7a925e58984a3cc91b5eee",
+    "crlf": true
+  },
+  {
+    "file": "src/modules/canvas/QuickElementsPanel.tsx",
+    "state": "modified",
+    "sha256": "4cf535605a5fdba6569c0dccf18d68aeeb4ff3207198241212dcd58ed61c2073",
+    "crlf": true
+  },
+  {
+    "file": "scripts/test-parts-selection-runtime.mjs",
+    "state": "modified",
+    "sha256": "f0d41b8cc43a578501c312d993e35f600130738f2e8b3994b0b657faebb615db",
+    "crlf": false
+  },
+  {
+    "file": "scripts/test-parts-selection-regressions.mjs",
+    "state": "modified",
+    "sha256": "2ef94155411e9c8c5236d8424ac4af7af32ddbba970af74bc2ce7a53eba433bd",
+    "crlf": true
+  },
+  {
+    "file": "scripts/test-parts-selection-baseline.mjs",
+    "state": "deleted",
+    "sha256": null,
+    "crlf": null
+  }
+]

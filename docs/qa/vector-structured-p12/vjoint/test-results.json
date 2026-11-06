@@ -1,0 +1,79 @@
+[
+  {
+    "command": "node scripts/test-vector-structured-gradient.mjs",
+    "exitCode": 0,
+    "signal": null,
+    "elapsedMs": 46364,
+    "log": "vector-structured-gradient.log"
+  },
+  {
+    "command": "node scripts/test-vector-structured-gradient-real.mjs",
+    "exitCode": 0,
+    "signal": null,
+    "log": "gradient-real.log",
+    "execution": "单独运行，已检查实际退出码与全部 gates"
+  },
+  {
+    "command": "node scripts/test-vector-structured-gradient-runtime.mjs",
+    "exitCode": 0,
+    "signal": null,
+    "elapsedMs": 48664,
+    "log": "vector-structured-gradient-runtime.log"
+  },
+  {
+    "command": "node scripts/test-vector-color-merge.mjs",
+    "exitCode": 0,
+    "signal": null,
+    "elapsedMs": 2362,
+    "log": "vector-color-merge.log"
+  },
+  {
+    "command": "node scripts/test-vector-color-merge-runtime.mjs",
+    "exitCode": 0,
+    "signal": null,
+    "elapsedMs": 96518,
+    "log": "vector-color-merge-runtime.log"
+  },
+  {
+    "command": "node scripts/test-vector-structured-unit.mjs",
+    "exitCode": 0,
+    "signal": null,
+    "elapsedMs": 2721,
+    "log": "vector-structured-unit.log"
+  },
+  {
+    "command": "node scripts/test-vector-parts.mjs",
+    "exitCode": 0,
+    "signal": null,
+    "elapsedMs": 1785,
+    "log": "vector-parts.log"
+  },
+  {
+    "command": "node scripts/test-vector-parts-vision.mjs",
+    "exitCode": 0,
+    "signal": null,
+    "elapsedMs": 17112,
+    "log": "vector-parts-vision.log"
+  },
+  {
+    "command": "node scripts/test-vector-parts-vision-runtime.mjs",
+    "exitCode": 0,
+    "signal": null,
+    "elapsedMs": 59237,
+    "log": "vector-parts-vision-runtime.log"
+  },
+  {
+    "command": "node node_modules/typescript/bin/tsc --noEmit",
+    "exitCode": 0,
+    "signal": null,
+    "elapsedMs": 45126,
+    "log": "tsc.log"
+  },
+  {
+    "command": "npm run build -- --configLoader runner --outDir work/build-cache/p12x-vjoint/dist",
+    "exitCode": 0,
+    "signal": null,
+    "log": "build.log",
+    "execution": "单独运行，已检查实际退出码与构建产物"
+  }
+]

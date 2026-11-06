@@ -1,0 +1,46 @@
+{
+  "rustHarness": {
+    "exitCode": 0,
+    "passed": 37,
+    "failed": 0,
+    "ignored": 2,
+    "filtered": 8,
+    "log": "rust-tests.log"
+  },
+  "fullCargo": {
+    "exitCode": 101,
+    "reason": "ort-sys 缺少 ONNX Runtime，构建时下载被沙箱拒绝",
+    "log": "cargo-initial.log"
+  },
+  "status": {
+    "exitCode": 0,
+    "log": "status-tests.log"
+  },
+  "ui": {
+    "exitCode": 0,
+    "log": "ui-tests.log",
+    "screenshots": 32
+  },
+  "tsc": {
+    "exitCode": 0,
+    "log": "tsc.log"
+  },
+  "build": {
+    "exitCode": 0,
+    "log": "build.log"
+  },
+  "files": [
+    "src-tauri/src/vector_parts.rs",
+    "src-tauri/src/vector_parts_tests.rs",
+    "src/modules/settings/VectorPartsCard.tsx",
+    "src/core/vectorRebuild/structured/partDetection.ts",
+    "scripts/test-vector-parts-status.mjs",
+    "scripts/test-vector-parts-ui.mjs",
+    ".cargo/config.toml"
+  ],
+  "notMerged": [
+    ".cargo/config.toml"
+  ],
+  "realModelDownload": false,
+  "appStarted": false
+}

@@ -1,10 +1,16 @@
-import {useRef,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import type {PosterBox,PosterPlanLayer} from '../../core/types';
 import {dragPosterPlanBox,type PosterPlanHandle} from '../../core/poster/manualPlan';
 import {IcLock} from '../../ui/icons';
 
 /** 复用原图预览定位元素，拖动预览只在松手后提交一次草稿。 */
-export function PosterPlanOverlay({plan,selectedId,size,disabled,onSelect,onChange,aspect,readOnly=false,multiSelection,locked,onUnlock,stacking='area'}:{plan:PosterPlanLayer[];selectedId:string;size:{width:number;height:number};disabled:boolean;onSelect:(id:string)=>void;onChange:(id:string,box:PosterBox)=>void;aspect?:number|((id:string)=>number);readOnly?:boolean;multiSelection?:{ids:readonly string[];onToggle:(id:string)=>void};locked?:(id:string)=>boolean;onUnlock?:(id:string)=>void;stacking?:'area'|'order'}){
+type PartsSelection={ids:readonly string[];onChange:(ids:string[])=>void;onBoxes:(boxes:{id:string;box:PosterBox}[])=>void;onLocked:()=>void};
+type OverlayProps={plan:PosterPlanLayer[];selectedId:string;size:{width:number;height:number};disabled:boolean;onSelect:(id:string)=>void;onChange:(id:string,box:PosterBox)=>void;aspect?:number|((id:string)=>number);readOnly?:boolean;multiSelection?:{ids:readonly string[];onToggle:(id:string)=>void};locked?:(id:string)=>boolean;onUnlock?:(id:string)=>void;stacking?:'area'|'order';selection?:PartsSelection};
+export function PosterPlanOverlay(props:OverlayProps){
+ // 拆件选择独立启用；海报、文字定位与④组装仍走原有手势。
+ return props.selection?<PartsSelectionOverlay {...props} selection={props.selection}/>:<LegacyPlanOverlay {...props}/>;
+}
+function LegacyPlanOverlay({plan,selectedId,size,disabled,onSelect,onChange,aspect,readOnly=false,multiSelection,locked,onUnlock,stacking='area'}:OverlayProps){
  const drag=useRef<{id:string;box:PosterBox;x:number;y:number;width:number;height:number;handle:PosterPlanHandle;next:PosterBox}|null>(null);
  const pointerSelected=useRef(false);
  const [draft,setDraft]=useState<{id:string;box:PosterBox}|null>(null);
@@ -49,4 +55,61 @@ export function PosterPlanOverlay({plan,selectedId,size,disabled,onSelect,onChan
    {selected&&!readOnly&&!boxLocked&&(['nw','ne','sw','se'] as const).map(handle=><span key={handle} data-resize={handle} className={`poster-plan-handle ${handle}`} aria-hidden="true"/>)}
   </button>;
  })}</div>;
+}
+
+/** 拆件统一选择：指针期间只绘制临时框，松手一次提交全部变化件。 */
+function PartsSelectionOverlay({plan,selectedId,size,disabled,readOnly,locked,onUnlock,selection}:OverlayProps&{selection:PartsSelection}){
+ const MODIFIED_CLICK_SLOP=6,CLICK_SLOP=3; // CSS 像素：修饰键点击容忍手抖，普通拖动保持原阈值。
+ const layers=plan.filter(i=>i.role!=='background'&&i.role!=='text'),stacked=[...layers].sort((a,b)=>b.box[2]*b.box[3]-a.box[2]*a.box[3]);
+ type Gesture={x:number;y:number;width:number;height:number;left:number;top:number;hit?:string;handle:PosterPlanHandle;ids:string[];base:string[];boxes:{id:string;box:PosterBox}[];rubber:boolean;toggle:boolean;shift:boolean;alt:boolean;moved:boolean};
+ const gesture=useRef<Gesture|null>(null),[draft,setDraft]=useState<{id:string;box:PosterBox}[]>([]),[rubber,setRubber]=useState<PosterBox|null>(null);
+ const rootRef=useRef<HTMLDivElement>(null),cancelGesture=useRef<()=>boolean>(()=>false);
+ useEffect(()=>{const root=rootRef.current, cancel=(e:Event)=>{if(cancelGesture.current())e.preventDefault();};root?.addEventListener('parts-cancel-gesture',cancel);return()=>root?.removeEventListener('parts-cancel-gesture',cancel);},[]);
+ const toggle=(id:string,base=selection.ids)=>base.includes(id)?base.filter(v=>v!==id):[...base,id];
+ const finish=(cancel=false)=>{const g=gesture.current;gesture.current=null;rootRef.current?.removeAttribute('data-parts-gesture');
+  if(g&&cancel)selection.onChange(g.base);
+  if(g&&!cancel&&!disabled){if(!g.moved||g.toggle&&!g.shift){if(g.hit)selection.onChange(g.toggle?toggle(g.hit,g.base):[g.hit]);else selection.onChange(g.toggle?g.base:[]);}
+   else if(!g.rubber&&!readOnly&&draft.length)selection.onBoxes(draft);}
+  setDraft([]);setRubber(null);
+ };
+ cancelGesture.current=()=>{if(!gesture.current)return false;finish(true);return true;};
+ return <div ref={rootRef} className="poster-plan-overlay qe-selection-overlay" onPointerDown={e=>{
+  if(disabled||e.button!==0||(e.target as HTMLElement).closest('.qe-overlay-lock'))return;e.preventDefault();e.stopPropagation();
+  const root=e.currentTarget,rect=root.getBoundingClientRect(),x=(e.clientX-rect.left)/rect.width,y=(e.clientY-rect.top)/rect.height;
+  const hits=layers.filter(i=>x>=i.box[0]&&y>=i.box[1]&&x<=i.box[0]+i.box[2]&&y<=i.box[1]+i.box[3]).sort((a,b)=>a.box[2]*a.box[3]-b.box[2]*b.box[3]);
+  const handle=(e.target as HTMLElement).dataset.resize as PosterPlanHandle|undefined;
+  const hit=e.altKey&&hits.length?hits[(hits.findIndex(i=>i.id===selectedId)+1)%hits.length]:e.ctrlKey||e.metaKey?hits[0]:e.shiftKey?(hits.find(i=>!selection.ids.includes(i.id))??hits[0]):handle?layers.find(i=>i.id===selectedId):hits[0];
+  const base=[...selection.ids],modified=e.shiftKey||e.ctrlKey||e.metaKey,ids=hit?(base.includes(hit.id)?base:[hit.id]):[];
+  const boxes=layers.filter(i=>ids.includes(i.id)&&!locked?.(i.id)).map(i=>({id:i.id,box:[...i.box] as PosterBox}));
+  gesture.current={x:e.clientX,y:e.clientY,width:rect.width,height:rect.height,left:rect.left,top:rect.top,hit:hit?.id,handle:handle??'move',ids,base,boxes,rubber:!e.ctrlKey&&!e.metaKey&&(e.shiftKey||!hit),toggle:modified,shift:e.shiftKey&&!e.ctrlKey&&!e.metaKey,alt:e.altKey,moved:false};
+  root.dataset.partsGesture='true';
+  (hit?Array.from(root.querySelectorAll<HTMLButtonElement>('[data-selection-id]')).find(el=>el.dataset.selectionId===hit.id):root)?.focus({preventScroll:true});root.setPointerCapture(e.pointerId);
+  if(hit&&!modified&&!base.includes(hit.id))selection.onChange([hit.id]);
+ }} onPointerMove={e=>{
+  const g=gesture.current;if(!g||disabled)return;let dx=(e.clientX-g.x)/g.width,dy=(e.clientY-g.y)/g.height;
+  if(!g.moved&&(g.toggle?Math.hypot(e.clientX-g.x,e.clientY-g.y)<=MODIFIED_CLICK_SLOP:Math.hypot(e.clientX-g.x,e.clientY-g.y)<CLICK_SLOP))return;
+  if(!g.moved){g.moved=true;if(!g.rubber&&!g.toggle&&!readOnly&&!g.alt){selection.onChange(g.hit?[...g.ids.filter(id=>id!==g.hit),g.hit]:g.ids);if(g.ids.some(id=>locked?.(id)))selection.onLocked();}}
+  if(g.rubber){const x=Math.max(0,Math.min(1,(g.x-g.left)/g.width)),y=Math.max(0,Math.min(1,(g.y-g.top)/g.height)),endX=Math.max(0,Math.min(1,(e.clientX-g.left)/g.width)),endY=Math.max(0,Math.min(1,(e.clientY-g.top)/g.height));
+   const box:PosterBox=[Math.min(x,endX),Math.min(y,endY),Math.abs(endX-x),Math.abs(endY-y)];setRubber(box);
+   const hits=layers.filter(i=>i.box[0]<=box[0]+box[2]&&i.box[0]+i.box[2]>=box[0]&&i.box[1]<=box[1]+box[3]&&i.box[1]+i.box[3]>=box[1]&&!(i.box[0]<=box[0]&&i.box[1]<=box[1]&&i.box[0]+i.box[2]>=box[0]+box[2]&&i.box[1]+i.box[3]>=box[1]+box[3])).map(i=>i.id);
+   selection.onChange([...new Set([...(g.toggle?g.base:[]),...hits])]);return;}
+  if(readOnly||g.alt||!g.boxes.length||g.toggle)return;
+  if(g.handle==='move'){
+   dx=Math.max(Math.max(...g.boxes.map(i=>-i.box[0])),Math.min(dx,Math.min(...g.boxes.map(i=>1-i.box[0]-i.box[2]))));
+   dy=Math.max(Math.max(...g.boxes.map(i=>-i.box[1])),Math.min(dy,Math.min(...g.boxes.map(i=>1-i.box[1]-i.box[3]))));
+   setDraft(g.boxes.map(i=>({id:i.id,box:[i.box[0]+dx,i.box[1]+dy,i.box[2],i.box[3]]})));
+  }else {const i=g.boxes.find(i=>i.id===g.hit);if(i)setDraft([{id:i.id,box:dragPosterPlanBox(i.box,dx,dy,g.handle,[1/size.width,1/size.height])}]);}
+ }} onPointerUp={()=>finish()} onPointerCancel={()=>finish(true)} onLostPointerCapture={()=>{if(gesture.current)finish(true);}} tabIndex={-1}>
+ {layers.map(layer=>{const box=draft.find(i=>i.id===layer.id)?.box??layer.box,selected=selection.ids.includes(layer.id),primary=selected&&selectedId===layer.id,boxLocked=!!locked?.(layer.id);
+  return <button type="button" key={layer.id} data-selection-id={layer.id} className={`poster-plan-box${primary?' on':''}${selected?' merge-selected':''}`} aria-label={`编辑元素范围：${layer.name}`} aria-pressed={selected} data-merge-selected={selected} disabled={disabled}
+   style={{left:`${box[0]*100}%`,top:`${box[1]*100}%`,width:`${box[2]*100}%`,height:`${box[3]*100}%`,zIndex:stacked.indexOf(layer)+1}}
+   title={`单击独选，Shift/Ctrl/Cmd 点击切换，Alt 循环重叠框；Shift 从任意位置拖动框选${readOnly?'；只读预览':boxLocked?'；识别框已锁定':'；拖动移动全部未锁定选择，主选中四角调整范围'}`}
+   onClick={e=>{if(e.detail===0)selection.onChange(e.shiftKey||e.ctrlKey||e.metaKey?toggle(layer.id):[layer.id]);}}>
+   <span className="poster-plan-box-name">{layer.name}</span>
+   {boxLocked&&<span className="qe-overlay-lock" role="button" tabIndex={disabled?-1:0} aria-label={`解锁识别框：${layer.name}`} title="已完成重绘，点击解锁识别框" onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();if(!disabled&&!readOnly)onUnlock?.(layer.id);}} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();if(!disabled&&!readOnly)onUnlock?.(layer.id);}}}><IcLock size={14}/></span>}
+   {primary&&!readOnly&&!boxLocked&&(['nw','ne','sw','se'] as const).map(handle=><span key={handle} data-resize={handle} className={`poster-plan-handle ${handle}`} aria-hidden="true"/>)}
+  </button>;
+ })}
+ {rubber&&<div className="qe-selection-marquee" style={{left:`${rubber[0]*100}%`,top:`${rubber[1]*100}%`,width:`${rubber[2]*100}%`,height:`${rubber[3]*100}%`}}/>}
+ </div>;
 }

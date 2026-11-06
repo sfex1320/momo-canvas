@@ -1,0 +1,40 @@
+{
+  "finishedAt": "2026-11-06T02:19:32.296Z",
+  "sourceHashes": {
+    "src/core/vectorRebuild/structured/gradientRegions.ts": "1e4554a7430a6a198918288243f60b706a5e0b98f9481f7fde1d828457829b07",
+    "src/core/vectorRebuild/structured/svgObjects.ts": "f5be0fab98e95318a8bfa42d1cae87931484e47e408fd79b26f189b5db33ab4c",
+    "src/core/vectorRebuild/structured/drawing.ts": "491205bdf86e9b8aac5da7048bc924b2053c1835800dd357730b65f09072a5ab",
+    "scripts/test-vector-structured-gradient.mjs": "a24668188eebd7e02dab7bc43dc4abfe2908f9ea8fe10ec40df3e7b612bec726",
+    "scripts/test-vector-structured-gradient-runtime.mjs": "ea01279ef58d04746fb4c494a99dc231f7ff70629f12bfd3693b1e458a9adb7e",
+    "scripts/test-vector-color-merge.mjs": "40f04a792ec82d3c6ed1ccf22a1edd1ff4f8a108c3ee5ff960a5eb27d9c50993",
+    "scripts/test-vector-color-merge-runtime.mjs": "8c078157e5ead0d25072ee99006905356adbca75f337a835e48cb7c66e44a765",
+    "scripts/vector-structured-gradient-utils.mjs": "37d71128c3e2781f76c84343fd9041481bccb136684c00080abed788acc51118",
+    "scripts/test-vector-structured-gradient-real.mjs": "7560121e342054e9d824335b16228e779a2df426e55c0ecfe6b235ece35e7663"
+  },
+  "realGates": {
+    "content": true,
+    "mae": true,
+    "time": true,
+    "gradient": true,
+    "objects": true,
+    "anchors": true,
+    "day": true
+  },
+  "tests": {
+    "gradient": 19,
+    "colorMerge": 16,
+    "unit": 36,
+    "runtimeGradient": 0,
+    "runtimeColorMerge": 0,
+    "tsc": 0,
+    "build": 0,
+    "parity": "与基线同为缺失夹具，未通过"
+  },
+  "scope": {
+    "externalAgents": false,
+    "modelRequests": false,
+    "commits": false,
+    "pushes": false,
+    "desktopControl": false
+  }
+}

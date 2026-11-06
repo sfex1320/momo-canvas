@@ -1,0 +1,31 @@
+{
+  "sameSvg": true,
+  "sizes": [
+    1899,
+    1899
+  ],
+  "changes": [
+    {
+      "offset": 911,
+      "current": 48,
+      "baseline": 49
+    },
+    {
+      "offset": 913,
+      "current": 53,
+      "baseline": 54
+    },
+    {
+      "offset": 928,
+      "current": 49,
+      "baseline": 48
+    },
+    {
+      "offset": 930,
+      "current": 54,
+      "baseline": 53
+    }
+  ],
+  "context": "bj\n<<\n  /Type /Page\n  /Resources <<\n    /XObject <<\n      /xo0 5 0 R\n      /xo1 6 0 R\n    >>\n    /ProcSet [/PDF /Text /ImageC /ImageB]\n  >>\n  /MediaBo",
+  "baselineContext": "bj\n<<\n  /Type /Page\n  /Resources <<\n    /XObject <<\n      /xo1 6 0 R\n      /xo0 5 0 R\n    >>\n    /ProcSet [/PDF /Text /ImageC /ImageB]\n  >>\n  /MediaBo"
+}

@@ -1,0 +1,439 @@
+{
+  "status": "passed",
+  "tests": 19,
+  "scriptCount": 17,
+  "newRegressionChecks": 19,
+  "results": [
+    {
+      "test": "test-parts-merge-text.mjs",
+      "code": 0,
+      "signal": null,
+      "ms": 8976,
+      "runLog": "run-32524.json",
+      "log": "parts-merge-text.log"
+    },
+    {
+      "test": "test-parts-ocr-auto-runtime.mjs",
+      "code": 0,
+      "signal": null,
+      "ms": 10438,
+      "runLog": "run-32524.json",
+      "log": "parts-ocr-auto-runtime.log"
+    },
+    {
+      "test": "test-parts-text-sheet.mjs",
+      "code": 0,
+      "signal": null,
+      "ms": 339,
+      "runLog": "run-32524.json",
+      "log": "parts-text-sheet.log"
+    },
+    {
+      "test": "test-parts-text-sheet-runtime.mjs",
+      "code": 0,
+      "signal": null,
+      "ms": 30388,
+      "runLog": "run-54816.json",
+      "log": "parts-text-sheet-runtime.log"
+    },
+    {
+      "test": "test-parts-text-vector.mjs",
+      "code": 0,
+      "signal": null,
+      "ms": 368,
+      "runLog": "run-32524.json",
+      "log": "parts-text-vector.log"
+    },
+    {
+      "test": "test-parts-text-vector-runtime.mjs",
+      "code": 0,
+      "signal": null,
+      "ms": 71311,
+      "runLog": "run-54816.json",
+      "log": "parts-text-vector-runtime.log"
+    },
+    {
+      "test": "test-parts-text-groups.mjs",
+      "code": 0,
+      "signal": null,
+      "ms": 56277,
+      "runLog": "run-50508.json",
+      "log": "parts-text-groups.log"
+    },
+    {
+      "test": "test-parts-layer-groups-runtime.mjs",
+      "code": 0,
+      "signal": null,
+      "ms": 17190,
+      "runLog": "run-54816.json",
+      "log": "parts-layer-groups-runtime.log"
+    },
+    {
+      "test": "test-parts-assembly-cache-runtime.mjs",
+      "code": 0,
+      "signal": null,
+      "ms": 23554,
+      "runLog": "run-49212.json",
+      "log": "parts-assembly-cache-runtime.log"
+    },
+    {
+      "test": "test-parts-export.mjs",
+      "code": 0,
+      "signal": null,
+      "ms": 18023,
+      "runLog": "run-32524.json",
+      "log": "parts-export.log"
+    },
+    {
+      "test": "test-parts-export-nocanvas.mjs",
+      "code": 0,
+      "signal": null,
+      "ms": 15077,
+      "runLog": "run-54816.json",
+      "log": "parts-export-nocanvas.log"
+    },
+    {
+      "test": "test-parts-assemble.mjs",
+      "code": 0,
+      "signal": null,
+      "ms": 260,
+      "runLog": "run-32524.json",
+      "log": "parts-assemble.log"
+    },
+    {
+      "test": "test-quick-elements.mjs",
+      "code": 0,
+      "signal": null,
+      "ms": 567,
+      "runLog": "run-32524.json",
+      "log": "quick-elements.log"
+    },
+    {
+      "test": "test-quick-elements-runtime.mjs",
+      "code": 0,
+      "signal": null,
+      "ms": 121070,
+      "runLog": "run-50320.json",
+      "log": "quick-elements-runtime.log"
+    },
+    {
+      "test": "test-parts-redraw-background.mjs",
+      "code": 0,
+      "signal": null,
+      "ms": 713,
+      "runLog": "run-32524.json",
+      "log": "parts-redraw-background.log"
+    },
+    {
+      "test": "test-parts-ready-compat.mjs",
+      "code": 0,
+      "signal": null,
+      "ms": 715,
+      "runLog": "run-32524.json",
+      "log": "parts-ready-compat.log"
+    },
+    {
+      "test": "test-parts-comfy-engine.mjs",
+      "code": 0,
+      "signal": null,
+      "ms": 498,
+      "runLog": "run-32524.json",
+      "log": "parts-comfy-engine.log"
+    },
+    {
+      "test": "tsc",
+      "code": 0,
+      "signal": null,
+      "ms": 35494,
+      "runLog": "run-32524.json",
+      "log": "tsc.log"
+    },
+    {
+      "code": 0,
+      "command": "npm run build -- --configLoader runner --outDir work/build-cache/p12x-textstate/dist",
+      "test": "build",
+      "log": "build.log"
+    }
+  ],
+  "history": [
+    {
+      "test": "test-parts-text-sheet.mjs",
+      "code": 0,
+      "signal": null,
+      "ms": 385,
+      "runLog": "run-36468.json"
+    },
+    {
+      "test": "test-parts-text-vector.mjs",
+      "code": 0,
+      "signal": null,
+      "ms": 453,
+      "runLog": "run-36468.json"
+    },
+    {
+      "test": "test-parts-export.mjs",
+      "code": 0,
+      "signal": null,
+      "ms": 18488,
+      "runLog": "run-36468.json"
+    },
+    {
+      "test": "test-parts-assemble.mjs",
+      "code": 0,
+      "signal": null,
+      "ms": 245,
+      "runLog": "run-36468.json"
+    },
+    {
+      "test": "test-quick-elements.mjs",
+      "code": 0,
+      "signal": null,
+      "ms": 538,
+      "runLog": "run-36468.json"
+    },
+    {
+      "test": "test-parts-redraw-background.mjs",
+      "code": 1,
+      "signal": null,
+      "ms": 670,
+      "runLog": "run-36468.json"
+    },
+    {
+      "test": "test-parts-ready-compat.mjs",
+      "code": 0,
+      "signal": null,
+      "ms": 795,
+      "runLog": "run-36468.json"
+    },
+    {
+      "test": "test-parts-comfy-engine.mjs",
+      "code": 1,
+      "signal": null,
+      "ms": 529,
+      "runLog": "run-36468.json"
+    },
+    {
+      "test": "tsc",
+      "code": 0,
+      "signal": null,
+      "ms": 39585,
+      "runLog": "run-36468.json"
+    },
+    {
+      "test": "test-parts-merge-text.mjs",
+      "code": 1,
+      "signal": null,
+      "ms": 12370,
+      "runLog": "run-54816.json"
+    },
+    {
+      "test": "test-parts-ocr-auto-runtime.mjs",
+      "code": 1,
+      "signal": null,
+      "ms": 14318,
+      "runLog": "run-54816.json"
+    },
+    {
+      "test": "test-parts-text-sheet-runtime.mjs",
+      "code": 0,
+      "signal": null,
+      "ms": 30388,
+      "runLog": "run-54816.json"
+    },
+    {
+      "test": "test-parts-text-vector-runtime.mjs",
+      "code": 0,
+      "signal": null,
+      "ms": 71311,
+      "runLog": "run-54816.json"
+    },
+    {
+      "test": "test-parts-layer-groups-runtime.mjs",
+      "code": 0,
+      "signal": null,
+      "ms": 17190,
+      "runLog": "run-54816.json"
+    },
+    {
+      "test": "test-parts-export-nocanvas.mjs",
+      "code": 0,
+      "signal": null,
+      "ms": 15077,
+      "runLog": "run-54816.json"
+    },
+    {
+      "test": "test-parts-redraw-background.mjs",
+      "code": 0,
+      "signal": null,
+      "ms": 875,
+      "runLog": "run-54816.json"
+    },
+    {
+      "test": "test-parts-comfy-engine.mjs",
+      "code": 0,
+      "signal": null,
+      "ms": 720,
+      "runLog": "run-54816.json"
+    },
+    {
+      "test": "test-parts-merge-text.mjs",
+      "code": 0,
+      "signal": null,
+      "ms": 15285,
+      "runLog": "run-50508.json"
+    },
+    {
+      "test": "test-parts-ocr-auto-runtime.mjs",
+      "code": 0,
+      "signal": null,
+      "ms": 14829,
+      "runLog": "run-50508.json"
+    },
+    {
+      "test": "test-parts-text-groups.mjs",
+      "code": 0,
+      "signal": null,
+      "ms": 56277,
+      "runLog": "run-50508.json"
+    },
+    {
+      "test": "test-parts-assembly-cache-runtime.mjs",
+      "code": 1,
+      "signal": null,
+      "ms": 71515,
+      "runLog": "run-50508.json"
+    },
+    {
+      "test": "test-quick-elements-runtime.mjs",
+      "code": 1,
+      "signal": null,
+      "ms": 29965,
+      "runLog": "run-50508.json"
+    },
+    {
+      "test": "test-parts-assembly-cache-runtime.mjs",
+      "code": 0,
+      "signal": null,
+      "ms": 23554,
+      "runLog": "run-49212.json"
+    },
+    {
+      "test": "test-quick-elements-runtime.mjs",
+      "code": 1,
+      "signal": null,
+      "ms": 39940,
+      "runLog": "run-49212.json"
+    },
+    {
+      "test": "test-parts-merge-text.mjs",
+      "code": 0,
+      "signal": null,
+      "ms": 13179,
+      "runLog": "run-50320.json"
+    },
+    {
+      "test": "test-quick-elements-runtime.mjs",
+      "code": 0,
+      "signal": null,
+      "ms": 121070,
+      "runLog": "run-50320.json"
+    },
+    {
+      "test": "test-parts-merge-text.mjs",
+      "code": 0,
+      "signal": null,
+      "ms": 8976,
+      "runLog": "run-32524.json"
+    },
+    {
+      "test": "test-parts-ocr-auto-runtime.mjs",
+      "code": 0,
+      "signal": null,
+      "ms": 10438,
+      "runLog": "run-32524.json"
+    },
+    {
+      "test": "test-parts-text-sheet.mjs",
+      "code": 0,
+      "signal": null,
+      "ms": 339,
+      "runLog": "run-32524.json"
+    },
+    {
+      "test": "test-parts-text-vector.mjs",
+      "code": 0,
+      "signal": null,
+      "ms": 368,
+      "runLog": "run-32524.json"
+    },
+    {
+      "test": "test-parts-export.mjs",
+      "code": 0,
+      "signal": null,
+      "ms": 18023,
+      "runLog": "run-32524.json"
+    },
+    {
+      "test": "test-parts-assemble.mjs",
+      "code": 0,
+      "signal": null,
+      "ms": 260,
+      "runLog": "run-32524.json"
+    },
+    {
+      "test": "test-quick-elements.mjs",
+      "code": 0,
+      "signal": null,
+      "ms": 567,
+      "runLog": "run-32524.json"
+    },
+    {
+      "test": "test-parts-redraw-background.mjs",
+      "code": 0,
+      "signal": null,
+      "ms": 713,
+      "runLog": "run-32524.json"
+    },
+    {
+      "test": "test-parts-ready-compat.mjs",
+      "code": 0,
+      "signal": null,
+      "ms": 715,
+      "runLog": "run-32524.json"
+    },
+    {
+      "test": "test-parts-comfy-engine.mjs",
+      "code": 0,
+      "signal": null,
+      "ms": 498,
+      "runLog": "run-32524.json"
+    },
+    {
+      "test": "tsc",
+      "code": 0,
+      "signal": null,
+      "ms": 35494,
+      "runLog": "run-32524.json"
+    }
+  ],
+  "sourceVerification": "source-verification.json",
+  "changedFiles": "changed-files.json",
+  "environment": {
+    "cwd": "G:\\Project\\momo-wt\\p12x-textstate",
+    "MOMO_QA_PORT": 1442,
+    "TEMP": "G:\\Project\\momo-wt\\p12x-textstate\\work\\build-cache\\p12x-textstate",
+    "buildCommand": "npm run build -- --configLoader runner --outDir work/build-cache/p12x-textstate/dist"
+  },
+  "scope": {
+    "paidModelRequests": 0,
+    "externalAgents": 0,
+    "momoStarted": false,
+    "committed": false,
+    "pushed": false,
+    "nativePhotoshopGuiVerified": false
+  },
+  "limitations": [
+    "本轮OCR/LaMa/绘画服务使用隔离桩；未验证真实用户海报的模型出图质量或 Photoshop GUI 回开。"
+  ],
+  "finishedAt": "2026-11-05T20:26:32.082Z"
+}

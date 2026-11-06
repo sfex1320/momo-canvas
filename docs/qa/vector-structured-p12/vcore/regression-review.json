@@ -1,0 +1,452 @@
+[
+  {
+    "script": "scripts/qa/structured-alpha-probe.mjs",
+    "status": "基线同类失败",
+    "before": [
+      "Error: ENOENT: no such file or directory, open '<snapshot>/work/build-cache/structured-speed/alpha-probe.mjs'"
+    ],
+    "after": [
+      "Error: ENOENT: no such file or directory, open '<snapshot>/work/build-cache/structured-speed/alpha-probe.mjs'"
+    ],
+    "matching": true
+  },
+  {
+    "script": "scripts/qa/structured-compute.mjs",
+    "status": "基线同类失败",
+    "before": [
+      "Error: ENOENT: no such file or directory, open '<snapshot>/work/build-cache/structured-speed/compute-shader-probe.js'"
+    ],
+    "after": [
+      "Error: ENOENT: no such file or directory, open '<snapshot>/work/build-cache/structured-speed/compute-shader-probe.js'"
+    ],
+    "matching": true
+  },
+  {
+    "script": "scripts/qa/structured-perf-probe.mjs",
+    "status": "基线同类失败",
+    "before": [
+      "Error: ENOENT: no such file or directory, open '<snapshot>/work/build-cache/structured-perf/probe-pipeline.mjs'"
+    ],
+    "after": [
+      "Error: ENOENT: no such file or directory, open '<snapshot>/work/build-cache/structured-perf/probe-pipeline.mjs'"
+    ],
+    "matching": true
+  },
+  {
+    "script": "scripts/qa/structured-perf.mjs",
+    "status": "基线同类失败",
+    "before": [
+      "Error: ENOENT: no such file or directory, open '<snapshot>/work/build-cache/vector-samples/duck-2880.png'"
+    ],
+    "after": [
+      "Error: ENOENT: no such file or directory, open '<snapshot>/work/build-cache/vector-samples/duck-2880.png'"
+    ],
+    "matching": true
+  },
+  {
+    "script": "scripts/qa/structured-simplify-probe.mjs",
+    "status": "基线同类失败",
+    "before": [
+      "Error: ENOENT: no such file or directory, open '<snapshot>/work/build-cache/vector-samples/duck-192.png'"
+    ],
+    "after": [
+      "Error: ENOENT: no such file or directory, open '<snapshot>/work/build-cache/vector-samples/duck-192.png'"
+    ],
+    "matching": true
+  },
+  {
+    "script": "scripts/qa/structured-simplify-verify.mjs",
+    "status": "基线同类失败",
+    "before": [
+      "Error: ENOENT: no such file or directory, open '<snapshot>/docs/qa/structured-simplify-20261103/slider-summary-duck-192-duck-2880-board-1-board-2-board-3.json'"
+    ],
+    "after": [
+      "Error: ENOENT: no such file or directory, open '<snapshot>/docs/qa/structured-simplify-20261103/slider-summary-duck-192-duck-2880-board-1-board-2-board-3.json'"
+    ],
+    "matching": true
+  },
+  {
+    "script": "scripts/qa/structured-speed-probe.mjs",
+    "status": "基线同类失败",
+    "before": [
+      "Error: ENOENT: no such file or directory, open '<snapshot>/work/build-cache/vector-samples/duck-192.png'"
+    ],
+    "after": [
+      "Error: ENOENT: no such file or directory, open '<snapshot>/work/build-cache/vector-samples/duck-192.png'"
+    ],
+    "matching": true
+  },
+  {
+    "script": "scripts/qa/svg-structure.mjs",
+    "status": "基线同类失败",
+    "before": [
+      "Error: ENOENT: no such file or directory, open '<snapshot>/work/build-cache/vector-samples/duck-192.png'"
+    ],
+    "after": [
+      "Error: ENOENT: no such file or directory, open '<snapshot>/work/build-cache/vector-samples/duck-192.png'"
+    ],
+    "matching": true
+  },
+  {
+    "script": "scripts/qa/vector-structured-i3b.mjs",
+    "status": "基线同类失败",
+    "before": [
+      "Error: ENOENT: no such file or directory, open '<snapshot>/转矢量测试/画板 1.png'"
+    ],
+    "after": [
+      "Error: ENOENT: no such file or directory, open '<snapshot>/转矢量测试/画板 1.png'"
+    ],
+    "matching": true
+  },
+  {
+    "script": "scripts/qa/vector-structured-m1-worker.mjs",
+    "status": "基线同类失败",
+    "before": [
+      "Error: ENOENT: no such file or directory, open '<snapshot>/转矢量测试/画板 1.png'"
+    ],
+    "after": [
+      "Error: ENOENT: no such file or directory, open '<snapshot>/转矢量测试/画板 1.png'"
+    ],
+    "matching": true
+  },
+  {
+    "script": "scripts/qa/vector-structured-m1.mjs",
+    "status": "基线同类失败",
+    "before": [
+      "Error: ENOENT: no such file or directory, open '<snapshot>/转矢量测试/画板 1.png'"
+    ],
+    "after": [
+      "Error: ENOENT: no such file or directory, open '<snapshot>/转矢量测试/画板 1.png'"
+    ],
+    "matching": true
+  },
+  {
+    "script": "scripts/qa/vector-structured-m2.mjs",
+    "status": "基线同类失败",
+    "before": [
+      "Error: ENOENT: no such file or directory, open '<snapshot>/转矢量测试/画板 1.png'"
+    ],
+    "after": [
+      "Error: ENOENT: no such file or directory, open '<snapshot>/转矢量测试/画板 1.png'"
+    ],
+    "matching": true
+  },
+  {
+    "script": "scripts/qa/vector-structured-panel.mjs",
+    "status": "基线同类失败",
+    "before": [
+      "Error: ENOENT: no such file or directory, open '<snapshot>/转矢量测试/画板 1.png'"
+    ],
+    "after": [
+      "Error: ENOENT: no such file or directory, open '<snapshot>/转矢量测试/画板 1.png'"
+    ],
+    "matching": true
+  },
+  {
+    "script": "scripts/qa/vector-structured-worker.mjs",
+    "status": "基线同类失败",
+    "before": [
+      "Error: SKIP（缺少本机证据目录）：转矢量测试/画板 1.png"
+    ],
+    "after": [
+      "Error: SKIP（缺少本机证据目录）：转矢量测试/画板 1.png"
+    ],
+    "matching": true
+  },
+  {
+    "script": "scripts/qa/vector-svg-audit-flow.mjs",
+    "status": "基线同类失败",
+    "before": [],
+    "after": [],
+    "matching": true
+  },
+  {
+    "script": "scripts/test-p11-w6-host-diagnostic.mjs",
+    "status": "基线同类失败",
+    "before": [
+      "Error: Build failed with 1 error:",
+      "X [ERROR] Could not resolve \"./src/core/vectorRebuild/store\""
+    ],
+    "after": [
+      "Error: Build failed with 1 error:",
+      "X [ERROR] Could not resolve \"./src/core/vectorRebuild/store\""
+    ],
+    "matching": true
+  },
+  {
+    "script": "scripts/test-parts-vector-panel-runtime.mjs",
+    "status": "基线同类失败",
+    "before": [],
+    "after": [],
+    "matching": true
+  },
+  {
+    "script": "scripts/test-vector-parts-ui.mjs",
+    "status": "基线同类失败",
+    "before": [],
+    "after": [],
+    "matching": true
+  },
+  {
+    "script": "scripts/test-vector-rebuild-core.mjs",
+    "status": "基线同类失败",
+    "before": [
+      "Error: Build failed with 1 error:",
+      "X [ERROR] No matching export in \"execution-boundary:stores/uiStore\" for import \"useUi\""
+    ],
+    "after": [
+      "Error: Build failed with 1 error:",
+      "X [ERROR] No matching export in \"execution-boundary:stores/uiStore\" for import \"useUi\""
+    ],
+    "matching": true
+  },
+  {
+    "script": "scripts/test-vector-rebuild-dpi.mjs",
+    "status": "基线同类失败",
+    "before": [
+      "Error: 独立Vite提前退出：{\"code\":1,\"signal\":null}"
+    ],
+    "after": [
+      "Error: 独立Vite提前退出：{\"code\":1,\"signal\":null}"
+    ],
+    "matching": true
+  },
+  {
+    "script": "scripts/test-vector-rebuild-lifecycle.mjs",
+    "status": "基线同类失败",
+    "before": [
+      "Error: Build failed with 1 error:",
+      "X [ERROR] No matching export in \"boundary:stores/uiStore\" for import \"useUi\""
+    ],
+    "after": [
+      "Error: Build failed with 1 error:",
+      "X [ERROR] No matching export in \"boundary:stores/uiStore\" for import \"useUi\""
+    ],
+    "matching": true
+  },
+  {
+    "script": "scripts/test-vector-rebuild-ui.mjs",
+    "status": "基线同类失败",
+    "before": [],
+    "after": [],
+    "matching": true
+  },
+  {
+    "script": "scripts/test-vector-reference-projective-integration-ui.mjs",
+    "status": "基线同类失败",
+    "before": [
+      "Error: ENOENT: no such file or directory, open '<snapshot>/work/agent-runs/20261027-vector-reference-production/t4b/integration-final-2/protocol.mjs'"
+    ],
+    "after": [
+      "Error: ENOENT: no such file or directory, open '<snapshot>/work/agent-runs/20261027-vector-reference-production/t4b/integration-final-2/protocol.mjs'"
+    ],
+    "matching": true
+  },
+  {
+    "script": "scripts/test-vector-reference-projective-integration.mjs",
+    "status": "基线同类失败",
+    "before": [
+      "FAIL CAS新稿拒绝迟到写入并清本次资产 Error: page.evaluate: Error: Cannot read properties of undefined (reading 'some')",
+      "FAIL public入口首次媒体await前冻结校准及共用严格编译 AssertionError [ERR_ASSERTION]: Cannot read properties of undefined (reading 'some')",
+      "FAIL schema2真实runner成功并持久回开 AssertionError [ERR_ASSERTION]: Cannot read properties of undefined (reading 'some')",
+      "FAIL v2坏route/schema/报告/母版拒绝整稿且原记录不被改写 Error: page.evaluate: TypeError: Cannot read properties of undefined (reading 'calibration')",
+      "FAIL 原图参考实际PNG不借用模型通过 AssertionError [ERR_ASSERTION]: Cannot read properties of undefined (reading 'some')",
+      "FAIL 原图参考实际jpeg不借用模型通过 AssertionError [ERR_ASSERTION]: Cannot read properties of undefined (reading 'some')",
+      "FAIL 原图参考实际webp不借用模型通过 AssertionError [ERR_ASSERTION]: Cannot read properties of undefined (reading 'some')",
+      "FAIL 原图参考禁止静默送旧高清拟合 AssertionError [ERR_ASSERTION]: The \"string\" argument must be of type string. Received type undefined (undefined)",
+      "FAIL 参考实际字节被改写拒绝并回收 Error: page.evaluate: Error: Cannot read properties of undefined (reading 'some')",
+      "FAIL 存储中取消只清本次资产，保留旧候选 Error: page.evaluate: Error: Cannot read properties of undefined (reading 'some')",
+      "FAIL 完整clip/孔洞保存实际momoflow和SVG后回开渲染，采用仍同SVG Error: page.evaluate: Error: Cannot read properties of undefined (reading 'some')",
+      "FAIL 母版实际几何改变不借旧SHA通过 AssertionError [ERR_ASSERTION]: The input did not match the regular expression /SHA/. Input:",
+      "FAIL 独立holdout超门、母版SHA变化不落候选 AssertionError [ERR_ASSERTION]: The input did not match the regular expression /留出/. Input:"
+    ],
+    "after": [
+      "FAIL CAS新稿拒绝迟到写入并清本次资产 Error: page.evaluate: Error: Cannot read properties of undefined (reading 'some')",
+      "FAIL public入口首次媒体await前冻结校准及共用严格编译 AssertionError [ERR_ASSERTION]: Cannot read properties of undefined (reading 'some')",
+      "FAIL schema2真实runner成功并持久回开 AssertionError [ERR_ASSERTION]: Cannot read properties of undefined (reading 'some')",
+      "FAIL v2坏route/schema/报告/母版拒绝整稿且原记录不被改写 Error: page.evaluate: TypeError: Cannot read properties of undefined (reading 'calibration')",
+      "FAIL 原图参考实际PNG不借用模型通过 AssertionError [ERR_ASSERTION]: Cannot read properties of undefined (reading 'some')",
+      "FAIL 原图参考实际jpeg不借用模型通过 AssertionError [ERR_ASSERTION]: Cannot read properties of undefined (reading 'some')",
+      "FAIL 原图参考实际webp不借用模型通过 AssertionError [ERR_ASSERTION]: Cannot read properties of undefined (reading 'some')",
+      "FAIL 原图参考禁止静默送旧高清拟合 AssertionError [ERR_ASSERTION]: The \"string\" argument must be of type string. Received type undefined (undefined)",
+      "FAIL 参考实际字节被改写拒绝并回收 Error: page.evaluate: Error: Cannot read properties of undefined (reading 'some')",
+      "FAIL 存储中取消只清本次资产，保留旧候选 Error: page.evaluate: Error: Cannot read properties of undefined (reading 'some')",
+      "FAIL 完整clip/孔洞保存实际momoflow和SVG后回开渲染，采用仍同SVG Error: page.evaluate: Error: Cannot read properties of undefined (reading 'some')",
+      "FAIL 母版实际几何改变不借旧SHA通过 AssertionError [ERR_ASSERTION]: The input did not match the regular expression /SHA/. Input:",
+      "FAIL 独立holdout超门、母版SHA变化不落候选 AssertionError [ERR_ASSERTION]: The input did not match the regular expression /留出/. Input:"
+    ],
+    "matching": true
+  },
+  {
+    "script": "scripts/test-vector-reference.mjs",
+    "status": "双侧超时（非通过）",
+    "before": [
+      "FAIL 固定在位模型请求2x且独立挂接，原图/候选/旧参考不删 AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:",
+      "FAIL 缺在位模型明确失败且不调用下载/推理，保留旧ref AssertionError [ERR_ASSERTION]: The input did not match the regular expression /模型|在位/. Input:"
+    ],
+    "after": [
+      "FAIL 固定在位模型请求2x且独立挂接，原图/候选/旧参考不删 AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:",
+      "FAIL 缺在位模型明确失败且不调用下载/推理，保留旧ref AssertionError [ERR_ASSERTION]: The input did not match the regular expression /模型|在位/. Input:"
+    ],
+    "matching": true
+  },
+  {
+    "script": "scripts/test-vector-structure-analysis.mjs",
+    "status": "基线同类失败",
+    "before": [
+      "FAIL 60秒总时限覆盖等待/流，超时为失败且保留旧结构（只驱动本次deadline） Error: 合成宿主等待条件未达成",
+      "FAIL CAS变更与切画布使旧响应无权写回 Error: 合成宿主等待条件未达成",
+      "FAIL show非ok响应不读取正文并主动取消，保留旧观察且释放任务 AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:",
+      "FAIL 取消立即结束现任务且释放slot，忽略不遵守signal的迟到宿主 Error: 合成宿主等待条件未达成",
+      "FAIL 已采用host与原图分离：发原图字节，复读host实际hash拒绝同址改写 Error: 合成宿主等待条件未达成",
+      "FAIL 排队复用同slot，排队取消不访问模型 AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:",
+      "FAIL 流后实际原图hash变化拒绝挂接（同URL/同rev） Error: 合成宿主等待条件未达成",
+      "FAIL 真实runner成功仅更新结构/状态，保留原图候选；原图字节与schema固定 AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:"
+    ],
+    "after": [
+      "FAIL 60秒总时限覆盖等待/流，超时为失败且保留旧结构（只驱动本次deadline） Error: 合成宿主等待条件未达成",
+      "FAIL CAS变更与切画布使旧响应无权写回 Error: 合成宿主等待条件未达成",
+      "FAIL show非ok响应不读取正文并主动取消，保留旧观察且释放任务 AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:",
+      "FAIL 取消立即结束现任务且释放slot，忽略不遵守signal的迟到宿主 Error: 合成宿主等待条件未达成",
+      "FAIL 已采用host与原图分离：发原图字节，复读host实际hash拒绝同址改写 Error: 合成宿主等待条件未达成",
+      "FAIL 排队复用同slot，排队取消不访问模型 AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:",
+      "FAIL 流后实际原图hash变化拒绝挂接（同URL/同rev） Error: 合成宿主等待条件未达成",
+      "FAIL 真实runner成功仅更新结构/状态，保留原图候选；原图字节与schema固定 AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:"
+    ],
+    "matching": true
+  },
+  {
+    "script": "scripts/test-vector-structured-automatic.mjs",
+    "status": "基线同类失败",
+    "before": [
+      "Error: SKIP（缺少本机证据目录）：转矢量测试/画板 1.png"
+    ],
+    "after": [
+      "Error: SKIP（缺少本机证据目录）：转矢量测试/画板 1.png"
+    ],
+    "matching": true
+  },
+  {
+    "script": "scripts/test-vector-structured-joints.mjs",
+    "status": "基线同类失败",
+    "before": [
+      "Error: ENOENT: no such file or directory, open '<snapshot>/转矢量测试/画板 1.png'"
+    ],
+    "after": [
+      "Error: ENOENT: no such file or directory, open '<snapshot>/转矢量测试/画板 1.png'"
+    ],
+    "matching": true
+  },
+  {
+    "script": "scripts/test-vector-structured-manual.mjs",
+    "status": "基线同类失败",
+    "before": [
+      "Error: ENOENT: no such file or directory, open '<snapshot>/转矢量测试/画板 1.png'"
+    ],
+    "after": [
+      "Error: ENOENT: no such file or directory, open '<snapshot>/转矢量测试/画板 1.png'"
+    ],
+    "matching": true
+  },
+  {
+    "script": "scripts/test-vector-structured-parallel-chrome.mjs",
+    "status": "基线同类失败",
+    "before": [
+      "Error: ENOENT: no such file or directory, scandir '<snapshot>/dist/assets'"
+    ],
+    "after": [
+      "Error: ENOENT: no such file or directory, scandir '<snapshot>/dist/assets'"
+    ],
+    "matching": true
+  },
+  {
+    "script": "scripts/test-vector-structured-parity.mjs",
+    "status": "基线同类失败",
+    "before": [
+      "Error: SKIP（缺少本机证据目录）：转矢量测试/画板 1.png"
+    ],
+    "after": [
+      "Error: SKIP（缺少本机证据目录）：转矢量测试/画板 1.png"
+    ],
+    "matching": true
+  },
+  {
+    "script": "scripts/test-vector-structured-refit.mjs",
+    "status": "基线同类失败",
+    "before": [
+      "Error: ENOENT: no such file or directory, open '<snapshot>/转矢量测试/画板 1.png'"
+    ],
+    "after": [
+      "Error: ENOENT: no such file or directory, open '<snapshot>/转矢量测试/画板 1.png'"
+    ],
+    "matching": true
+  },
+  {
+    "script": "scripts/test-vector-structured-simplify.mjs",
+    "status": "基线同类失败",
+    "before": [
+      "Error: ENOENT: no such file or directory, open '<snapshot>/work/build-cache/vector-samples/duck-192.png'"
+    ],
+    "after": [
+      "Error: ENOENT: no such file or directory, open '<snapshot>/work/build-cache/vector-samples/duck-192.png'"
+    ],
+    "matching": true
+  },
+  {
+    "script": "scripts/test-vector-svg-audit.mjs",
+    "status": "基线同类失败",
+    "before": [
+      "0 !== 11",
+      "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:"
+    ],
+    "after": [
+      "0 !== 11",
+      "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:"
+    ],
+    "matching": true
+  },
+  {
+    "script": "scripts/test-vector-svg-structure.mjs",
+    "status": "基线同类失败",
+    "before": [
+      "Error: ENOENT: no such file or directory, open '<snapshot>/work/build-cache/vector-samples/duck-192.png'",
+      "Error: ENOENT: no such file or directory, open '<snapshot>/work/build-cache/vector-samples/duck-192.png'"
+    ],
+    "after": [
+      "Error: ENOENT: no such file or directory, open '<snapshot>/work/build-cache/vector-samples/duck-192.png'",
+      "Error: ENOENT: no such file or directory, open '<snapshot>/work/build-cache/vector-samples/duck-192.png'"
+    ],
+    "matching": true
+  },
+  {
+    "script": "scripts/qa/vector-merge-protocol.mjs",
+    "status": "基线同类失败",
+    "before": [
+      "Error: Build failed with 10 errors:",
+      "X [ERROR] Could not resolve \"../../../integrations/ming/poster-1024.json\"",
+      "X [ERROR] Could not resolve \"../../../integrations/ming/poster-512.json\"",
+      "X [ERROR] Could not resolve \"../../../integrations/qwen21/poster-api.json\"",
+      "X [ERROR] Could not resolve \"../../../skills/automatic-repair/SKILL.md?raw\"",
+      "X [ERROR] Could not resolve \"../../../skills/autonomous-task-planning/SKILL.md?raw\"",
+      "X [ERROR] Could not resolve \"../../../skills/commercial-poster-design/SKILL.md?raw\"",
+      "X [ERROR] Could not resolve \"../../../skills/poster-reconstruction/SKILL.md?raw\"",
+      "X [ERROR] Could not resolve \"../../../skills/quality-review/SKILL.md?raw\"",
+      "X [ERROR] Could not resolve \"../../../skills/script-writing/SKILL.md?raw\"",
+      "X [ERROR] Could not resolve \"../../../skills/spatial-depth-direction/SKILL.md?raw\""
+    ],
+    "after": [
+      "Error: Build failed with 10 errors:",
+      "X [ERROR] Could not resolve \"../../../integrations/ming/poster-1024.json\"",
+      "X [ERROR] Could not resolve \"../../../integrations/ming/poster-512.json\"",
+      "X [ERROR] Could not resolve \"../../../integrations/qwen21/poster-api.json\"",
+      "X [ERROR] Could not resolve \"../../../skills/automatic-repair/SKILL.md?raw\"",
+      "X [ERROR] Could not resolve \"../../../skills/autonomous-task-planning/SKILL.md?raw\"",
+      "X [ERROR] Could not resolve \"../../../skills/commercial-poster-design/SKILL.md?raw\"",
+      "X [ERROR] Could not resolve \"../../../skills/poster-reconstruction/SKILL.md?raw\"",
+      "X [ERROR] Could not resolve \"../../../skills/quality-review/SKILL.md?raw\"",
+      "X [ERROR] Could not resolve \"../../../skills/script-writing/SKILL.md?raw\"",
+      "X [ERROR] Could not resolve \"../../../skills/spatial-depth-direction/SKILL.md?raw\""
+    ],
+    "matching": true
+  }
+]

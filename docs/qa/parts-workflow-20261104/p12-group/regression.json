@@ -1,0 +1,82 @@
+[
+  {
+    "name": "test-parts-assembly-cache-runtime",
+    "command": "C:\\Program Files\\nodejs\\node.exe --import file:///G:/Project/momo-wt/p12-group/scripts/p12-cache-hook.mjs scripts/test-parts-assembly-cache-runtime.mjs",
+    "exit": 1,
+    "elapsedMs": 67748,
+    "evidence": "G:\\Project\\momo-wt\\p12-group\\work\\build-cache\\p12-group\\regression\\test-parts-assembly-cache-runtime",
+    "log": "G:\\Project\\momo-wt\\p12-group\\docs\\qa\\parts-workflow-20261104\\p12-group\\test-parts-assembly-cache-runtime.log"
+  },
+  {
+    "name": "test-parts-export-nocanvas",
+    "command": "C:\\Program Files\\nodejs\\node.exe --import file:///G:/Project/momo-wt/p12-group/scripts/p12-cache-hook.mjs scripts/test-parts-export-nocanvas.mjs",
+    "exit": 0,
+    "elapsedMs": 15968,
+    "evidence": "G:\\Project\\momo-wt\\p12-group\\work\\build-cache\\p12-group\\regression\\test-parts-export-nocanvas",
+    "log": "G:\\Project\\momo-wt\\p12-group\\docs\\qa\\parts-workflow-20261104\\p12-group\\test-parts-export-nocanvas.log"
+  },
+  {
+    "name": "test-parts-export",
+    "command": "C:\\Program Files\\nodejs\\node.exe --import file:///G:/Project/momo-wt/p12-group/scripts/p12-cache-hook.mjs scripts/test-parts-export.mjs",
+    "exit": 0,
+    "elapsedMs": 18630,
+    "evidence": "G:\\Project\\momo-wt\\p12-group\\work\\build-cache\\p12-group\\regression\\test-parts-export",
+    "log": "G:\\Project\\momo-wt\\p12-group\\docs\\qa\\parts-workflow-20261104\\p12-group\\test-parts-export.log"
+  },
+  {
+    "name": "test-parts-assemble",
+    "command": "C:\\Program Files\\nodejs\\node.exe --import file:///G:/Project/momo-wt/p12-group/scripts/p12-cache-hook.mjs scripts/test-parts-assemble.mjs",
+    "exit": 0,
+    "elapsedMs": 289,
+    "evidence": "G:\\Project\\momo-wt\\p12-group\\work\\build-cache\\p12-group\\regression\\test-parts-assemble",
+    "log": "G:\\Project\\momo-wt\\p12-group\\docs\\qa\\parts-workflow-20261104\\p12-group\\test-parts-assemble.log"
+  },
+  {
+    "name": "test-parts-svg-text-runtime",
+    "command": "C:\\Program Files\\nodejs\\node.exe --import file:///G:/Project/momo-wt/p12-group/scripts/p12-cache-hook.mjs scripts/test-parts-svg-text-runtime.mjs",
+    "exit": 0,
+    "elapsedMs": 4517,
+    "evidence": "G:\\Project\\momo-wt\\p12-group\\work\\build-cache\\p12-group\\regression\\test-parts-svg-text-runtime",
+    "log": "G:\\Project\\momo-wt\\p12-group\\docs\\qa\\parts-workflow-20261104\\p12-group\\test-parts-svg-text-runtime.log"
+  },
+  {
+    "name": "test-parts-text-vector-runtime",
+    "command": "C:\\Program Files\\nodejs\\node.exe --import file:///G:/Project/momo-wt/p12-group/scripts/p12-cache-hook.mjs scripts/test-parts-text-vector-runtime.mjs",
+    "exit": 0,
+    "elapsedMs": 55297,
+    "evidence": "G:\\Project\\momo-wt\\p12-group\\work\\build-cache\\p12-group\\regression\\test-parts-text-vector-runtime",
+    "log": "G:\\Project\\momo-wt\\p12-group\\docs\\qa\\parts-workflow-20261104\\p12-group\\test-parts-text-vector-runtime.log"
+  },
+  {
+    "name": "test-photoshop-tiff-runtime",
+    "command": "C:\\Program Files\\nodejs\\node.exe --import file:///G:/Project/momo-wt/p12-group/scripts/p12-cache-hook.mjs scripts/test-photoshop-tiff-runtime.mjs",
+    "exit": 0,
+    "elapsedMs": 4146,
+    "evidence": "G:\\Project\\momo-wt\\p12-group\\work\\build-cache\\p12-group\\regression\\test-photoshop-tiff-runtime",
+    "log": "G:\\Project\\momo-wt\\p12-group\\docs\\qa\\parts-workflow-20261104\\p12-group\\test-photoshop-tiff-runtime.log"
+  },
+  {
+    "name": "test-poster-psd",
+    "command": "C:\\Program Files\\nodejs\\node.exe --import file:///G:/Project/momo-wt/p12-group/scripts/p12-cache-hook.mjs scripts/test-poster-psd.mjs",
+    "exit": 0,
+    "elapsedMs": 2492,
+    "evidence": "G:\\Project\\momo-wt\\p12-group\\work\\build-cache\\p12-group\\regression\\test-poster-psd",
+    "log": "G:\\Project\\momo-wt\\p12-group\\docs\\qa\\parts-workflow-20261104\\p12-group\\test-poster-psd.log"
+  },
+  {
+    "name": "test-poster-product-psd",
+    "command": "C:\\Program Files\\nodejs\\node.exe --import file:///G:/Project/momo-wt/p12-group/scripts/p12-cache-hook.mjs scripts/test-poster-product-psd.mjs",
+    "exit": 0,
+    "elapsedMs": 1462,
+    "evidence": "G:\\Project\\momo-wt\\p12-group\\work\\build-cache\\p12-group\\regression\\test-poster-product-psd",
+    "log": "G:\\Project\\momo-wt\\p12-group\\docs\\qa\\parts-workflow-20261104\\p12-group\\test-poster-product-psd.log"
+  },
+  {
+    "name": "test-parts-text-sheet-runtime",
+    "command": "C:\\Program Files\\nodejs\\node.exe --import file:///G:/Project/momo-wt/p12-group/scripts/p12-cache-hook.mjs scripts/test-parts-text-sheet-runtime.mjs",
+    "exit": 0,
+    "elapsedMs": 20402,
+    "evidence": "G:\\Project\\momo-wt\\p12-group\\work\\build-cache\\p12-group\\regression\\test-parts-text-sheet-runtime",
+    "log": "G:\\Project\\momo-wt\\p12-group\\docs\\qa\\parts-workflow-20261104\\p12-group\\test-parts-text-sheet-runtime.log"
+  }
+]

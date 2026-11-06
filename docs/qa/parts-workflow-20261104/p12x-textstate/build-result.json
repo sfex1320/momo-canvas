@@ -1,0 +1,5 @@
+{
+  "code": 0,
+  "command": "npm run build -- --configLoader runner --outDir work/build-cache/p12x-textstate/dist",
+  "test": "build"
+}

@@ -1,0 +1,142 @@
+{
+  "baseline": "0e45d1d",
+  "recordedAt": "2026-11-05T19:01:27.363Z",
+  "core": {
+    "command": "node scripts/test-vector-structured-gradient.mjs",
+    "code": 0,
+    "tests": 10
+  },
+  "runtime": {
+    "command": "node scripts/test-vector-structured-gradient-runtime.mjs",
+    "code": 0,
+    "port": 1434
+  },
+  "tsc": {
+    "code": 0
+  },
+  "build": {
+    "command": "npm run build -- --configLoader runner --outDir work/build-cache/p12-vcore/dist",
+    "code": 0
+  },
+  "unit": {
+    "before": 0,
+    "after": 0,
+    "tests": 36
+  },
+  "regressions": {
+    "scripts": 59,
+    "counts": {
+      "PASS": 23,
+      "基线同类失败": 35,
+      "双侧超时（非通过）": 1
+    },
+    "errorSignatures": 36,
+    "mismatches": []
+  },
+  "files": [
+    {
+      "file": "scripts/test-vector-structured-gradient-runtime.mjs",
+      "sha256": "2a7c54d459e167c5bfe5e14d708f5daedaf7d0498c1390e833bf01ecbddf917e"
+    },
+    {
+      "file": "scripts/test-vector-structured-gradient.mjs",
+      "sha256": "8c908955ba4544bb00625ac2550656fb4e7f7d11e340751f999f4109f561ab16"
+    },
+    {
+      "file": "scripts/vector-structured-gradient-utils.mjs",
+      "sha256": "f1e1d89922b5c7055a120cfec824a2afb0ae6f7058ef88e3afd15073fbbdb683"
+    },
+    {
+      "file": "src/core/types.ts",
+      "sha256": "4a4e068080a23965a4cbf8c91608a04a4a586dc0f7ac2f280c1cb4539c891658"
+    },
+    {
+      "file": "src/core/vectorRebuild/draft.ts",
+      "sha256": "88102aea32415ed4bf6bd7ab54adf82aa4a3b4ac6a4ebd7c6c3fd8c0125b9be3"
+    },
+    {
+      "file": "src/core/vectorRebuild/runner.ts",
+      "sha256": "01dc8574574492c555a5951bb1d73b4ec79a82e8aaead7ac5eef659e6f70191b"
+    },
+    {
+      "file": "src/core/vectorRebuild/smartConfig.ts",
+      "sha256": "beb827ae2a380766bbb5c803e5ff5df4b71916e2e820ad9f4e5cd8db729266e7"
+    },
+    {
+      "file": "src/core/vectorRebuild/smartExport.ts",
+      "sha256": "e891d455e12fdefb71e8fb0e404efae4b889a7cc8346b08472d2e503d210afaf"
+    },
+    {
+      "file": "src/core/vectorRebuild/structured/backend.ts",
+      "sha256": "621ee50de6070e5bf564fa0c8ebe46962af69f39fafdc66ca948a8ec0276f60c"
+    },
+    {
+      "file": "src/core/vectorRebuild/structured/compute.ts",
+      "sha256": "25e13df3c94474c8803cb863dea65a4e95c505dff503783ede0cd80723926a10"
+    },
+    {
+      "file": "src/core/vectorRebuild/structured/core.ts",
+      "sha256": "31c24bfb31e2fc1e5bb6ace3d600d6d983748fe07736f1c3ba715bb879cbebd1"
+    },
+    {
+      "file": "src/core/vectorRebuild/structured/drawing.ts",
+      "sha256": "8e76159012a5efd112b943ea2edced8d1c7963088934b06c2d260e5fd5c2cdbb"
+    },
+    {
+      "file": "src/core/vectorRebuild/structured/fallback.ts",
+      "sha256": "57edb3741edc2046fae642a6c23c77a3a05d314415231ddcbbc69214effaaa6b"
+    },
+    {
+      "file": "src/core/vectorRebuild/structured/gradientPaint.ts",
+      "sha256": "ce92440a080d08634b179a1b158fb132279b823d7f42b8374f817af83c29b173"
+    },
+    {
+      "file": "src/core/vectorRebuild/structured/gradientRegions.ts",
+      "sha256": "e583b19f982931edb8874416ff0aff3e4831c011cab195d3a5c3b04b38b9277f"
+    },
+    {
+      "file": "src/core/vectorRebuild/structured/index.ts",
+      "sha256": "1c078b143839bc4ed674025decb1719ac72920d4269ce8e59affa1c60d100aba"
+    },
+    {
+      "file": "src/core/vectorRebuild/structured/pipeline.ts",
+      "sha256": "5fdc2c611d9df23426b1a2cab416b45b82b53f4af0638cf96cd5afd337ca920e"
+    },
+    {
+      "file": "src/core/vectorRebuild/structured/raster.ts",
+      "sha256": "4ed4b674a814d7c5b95307a8b8406107038484d70e42945f72459726896faed7"
+    },
+    {
+      "file": "src/core/vectorRebuild/structured/refit.ts",
+      "sha256": "6cddeed4cfe49c8948a52b940c7610bff0978c8dc5f1bfcab24cde171767b54f"
+    },
+    {
+      "file": "src/core/vectorRebuild/structured/render.ts",
+      "sha256": "5b44f897c6f556c419009b6272dc08f920e8a60b70ce15dff35df47d84bac063"
+    },
+    {
+      "file": "src/core/vectorRebuild/structured/svgObjects.ts",
+      "sha256": "1846cc638d48bd91e0747ae5d5ed59ac4e274114a3d9e2f522692ad03c5ec79a"
+    },
+    {
+      "file": "src/core/vectorRebuild/structured/types.ts",
+      "sha256": "d0c9bae64891d0de9aa5100977fcc0df423051c110d40929917d35b085f02d57"
+    },
+    {
+      "file": "src/core/vectorRebuild/structuredCandidate.ts",
+      "sha256": "02df931640699c39239850d042beccc96fcabf3f2261b3d6745ecfe5d6d020a3"
+    },
+    {
+      "file": "src/core/vectorRebuild/structuredRender.ts",
+      "sha256": "925b307877065e9a7a31eee419dc374d5217b4c30ae05be1284c99b0ad19c652"
+    },
+    {
+      "file": "src/modules/canvas/VectorRebuildPanel.tsx",
+      "sha256": "526ae65327a0701b77c35ce918aa6e15a9e81dadfb67da7859a880b56a00e2f1"
+    },
+    {
+      "file": "src/modules/canvas/vectorRebuild.css",
+      "sha256": "640f2e4f67564a4d282f483c0359a2f9c3ef6cda2b7eb1900769bba6d9174e01"
+    }
+  ]
+}

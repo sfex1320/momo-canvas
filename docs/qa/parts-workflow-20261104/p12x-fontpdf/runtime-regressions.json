@@ -1,0 +1,22 @@
+[
+  {
+    "script": "test-parts-ocr-auto-runtime",
+    "exit": 0
+  },
+  {
+    "script": "test-parts-text-sheet-runtime",
+    "exit": 0
+  },
+  {
+    "script": "test-parts-text-vector-runtime",
+    "exit": 0
+  },
+  {
+    "script": "test-parts-text-groups",
+    "exit": 0
+  },
+  {
+    "script": "test-parts-export-nocanvas",
+    "exit": 0
+  }
+]

@@ -40,6 +40,8 @@ const boundary={
 const protocolEntry="export * from './src/core/vectorRebuild/runner';export * from './src/core/vectorRebuild/draft';export * from './src/core/vectorRebuild/store';export * from './src/core/vectorRebuild/media';export {vectorReferenceConfig,assertPreparedReferenceReceipt} from './src/core/vectorRebuild/reference';export {createStore} from 'zustand/vanilla';export {acquireSlot,setMaxConcurrent} from './src/core/runControl';";
 const protocolPlugin={name:'候选覆盖与宿主边界',setup(builder){
  builder.onResolve({filter:/.*/},args=>{
+  // 本组不运行视觉识别；保留 runner 的按需导入，不在隔离打包时拉入模型链路。
+  if(args.kind==='dynamic-import'&&args.path==='./structured/partVision')return{path:args.path,external:true};
   if(boundary[args.path])return{path:args.path,namespace:'boundary'};
   if(!args.path.startsWith('.'))return;
   const resolved=normalize(path.resolve(args.resolveDir||main,args.path));

@@ -586,9 +586,9 @@ export type QuickElementItem = {
   vectorRebuildHistory?: unknown[];
   textConversion?: {baseSrc: string; mode: 'bitmap' | 'editable'; texts: PosterText[]; ignored?: PosterOcrCandidate[]; colorCandidates?: Record<string, string[]>;
     /** 缺省 result 兼容 P4；sheet 的文字坐标为总稿原像素。 */
-    source?: 'sheet' | 'result'; sourceSize?: PosterSize; sheetBox?: PosterBox; ocrError?: string;
+    source?: 'sheet' | 'result'; sourceSize?: PosterSize; sheetBox?: PosterBox; ocrError?: string; mergeOcrPending?: boolean;
     candidate?: {src: string; residuals: string[]; adopted: boolean};
-    rendered?: Array<{src: string; box: PosterBox; text: PosterText}>};
+    rendered?: Array<{src: string; box: PosterBox; text: PosterText; bitmapFallback?: boolean}>};
 };
 export type QuickElementJob = {
   version: 1; id: string; boardId: string; sourceNodeId: string; sourceSrc: string;
@@ -601,7 +601,7 @@ export type QuickElementJob = {
 };
 
 export type PosterSize = { width: number; height: number };
-export type PosterOcrCandidate = {text:string;polygon:Array<[number,number]>;confidence:number|null};
+export type PosterOcrCandidate = {text:string;polygon:Array<[number,number]>;confidence:number|null;dismissed?:boolean};
 export type PosterFont = {postScriptName:string;family:string;label:string;weight?:number;style?:'normal'|'italic'};
 export type PosterEffect = 'shadow'|'glow'|'reflection';
 export type PosterPlanLayer = {id:string;name:string;description:string;role:PosterLayer['role'];box:PosterBox;text?:string;productId?:string;effect?:PosterEffect;attachments?:string[];positivePoints?:Array<[number,number]>;negativePoints?:Array<[number,number]>;transparentMaterial?:boolean};
@@ -627,6 +627,8 @@ export type PosterText = {
   fontPostScriptName: string;
   /** 浏览器使用字体族名，PSD使用PostScript名称；缺省时尝试后者。 */
   fontFamily?: string; fontWeight?:number; fontStyle?:"normal"|"italic";
+  /** 拆件自动匹配的本机候选与缺字体现用提示，不参与重绘指纹。 */
+  partsFontCandidates?: string[]; partsFontNotice?: string;
   fontSizePx: number; lineHeightPx: number; letterSpacingPx: number; color: string;
   align: 'left' | 'center' | 'right'; rotationDeg: number;
   /** 尺寸及基线均为最终输出像素；transform 为局部文字到输出画布的变换。 */
@@ -4222,7 +4224,7 @@ export type VectorRebuildDraft = {
   source: { src: string; hash: string; width: number; height: number; revision: number };
   /** 当前节点承载图守卫；应用后跟随预览更新，source始终保留原图 */
   host?: { src: string; hash: string; width: number; height: number; revision: number };
-  config: { computeDevice?: 'auto' | 'gpu' | 'cpu'; smartBaseline?: true; smart?: SmartVectorConfig; outputBackground?: "preserve" | string; engine: VectorRebuildEngine; protectDetails: boolean; tolerance: number; lockedPalette: string[]; flatColors?: number };
+  config: { partEngine?: 'local'|'vision'|'geometry'; partVisionModelId?: string; colorCount?: number; gradient?: 'off'|'auto'; layering?: 'cutout'|'stacked'; computeDevice?: 'auto' | 'gpu' | 'cpu'; smartBaseline?: true; smart?: SmartVectorConfig; outputBackground?: "preserve" | string; engine: VectorRebuildEngine; protectDetails: boolean; tolerance: number; lockedPalette: string[]; flatColors?: number };
   execution: "idle" | "running" | "done" | "failed" | "canceled" | "interrupted";
   attachment: "draft" | "applied" | "stale";
   candidates: VectorRebuildCandidate[];

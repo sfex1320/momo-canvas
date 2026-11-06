@@ -1,0 +1,394 @@
+{
+  "scenario": {
+    "width": 3840,
+    "height": 2160,
+    "parts": 10
+  },
+  "checks": [
+    "冷启动真实 references 与 bounds 已执行",
+    "④→③→④ 不触发 Worker 或整幅合成",
+    "已完成部件识别框默认锁定，拒绝改框且不触发像素任务",
+    "显式解锁后改一件原图框只重新计算该件 reference",
+    "改背景复用所有参考与 Alpha bounds及透明前景合成",
+    "真实拖框仅一件placement变化，其余九件坐标复用且没有像素任务",
+    "eye单击隐藏对应层并移除其overlay",
+    "Alt eye单击仅显示该件",
+    "再次Alt eye恢复先前可见层",
+    "Alt方向键向上移动一个图层且底色固定",
+    "长按拖动完成层序更新",
+    "重叠区域默认点击选择最上层",
+    "Alt点击循环到下方重叠层",
+    "真实组装选层与参考切换交互 P95 ≤16ms",
+    "没有浏览器异常、面板错误或外网请求",
+    "真实比例不匹配夹具显示偏差提示"
+  ],
+  "counts": {
+    "cold": {
+      "tasks": [
+        {
+          "type": "references",
+          "count": 10
+        },
+        {
+          "type": "bounds",
+          "count": 1
+        },
+        {
+          "type": "bounds",
+          "count": 1
+        },
+        {
+          "type": "bounds",
+          "count": 1
+        },
+        {
+          "type": "bounds",
+          "count": 1
+        },
+        {
+          "type": "bounds",
+          "count": 1
+        },
+        {
+          "type": "bounds",
+          "count": 1
+        },
+        {
+          "type": "bounds",
+          "count": 1
+        },
+        {
+          "type": "bounds",
+          "count": 1
+        },
+        {
+          "type": "bounds",
+          "count": 1
+        },
+        {
+          "type": "bounds",
+          "count": 1
+        }
+      ],
+      "composes": [
+        {
+          "width": 1280,
+          "height": 720,
+          "layers": 1
+        },
+        {
+          "width": 1280,
+          "height": 720,
+          "layers": 10
+        },
+        {
+          "width": 1280,
+          "height": 720,
+          "layers": 2
+        }
+      ],
+      "events": []
+    },
+    "reentry": {
+      "tasks": [],
+      "composes": [],
+      "events": []
+    },
+    "changedBox": {
+      "tasks": [
+        {
+          "type": "references",
+          "count": 1
+        }
+      ],
+      "composes": [
+        {
+          "width": 1280,
+          "height": 720,
+          "layers": 10
+        },
+        {
+          "width": 1280,
+          "height": 720,
+          "layers": 2
+        }
+      ],
+      "events": []
+    },
+    "changedBackground": {
+      "tasks": [],
+      "composes": [
+        {
+          "width": 1280,
+          "height": 720,
+          "layers": 2
+        }
+      ],
+      "events": []
+    },
+    "realDrag": {
+      "tasks": [],
+      "composes": [
+        {
+          "width": 1280,
+          "height": 720,
+          "layers": 10
+        },
+        {
+          "width": 1280,
+          "height": 720,
+          "layers": 2
+        }
+      ],
+      "events": []
+    }
+  },
+  "frames": {
+    "count": 49,
+    "p95": 11.100000000558794,
+    "max": 18.299999999813735,
+    "metric": "输入事件至 React 提交及布局的每显示帧工作时长，排除等待 vsync",
+    "samples": [
+      {
+        "raf": 139,
+        "ms": 0.5
+      },
+      {
+        "raf": 141,
+        "ms": 18.299999999813735
+      },
+      {
+        "raf": 144,
+        "ms": 11.800000000745058
+      },
+      {
+        "raf": 147,
+        "ms": 0.7999999998137355
+      },
+      {
+        "raf": 149,
+        "ms": 10.700000001117587
+      },
+      {
+        "raf": 152,
+        "ms": 1.6000000005587935
+      },
+      {
+        "raf": 154,
+        "ms": 10.400000001303852
+      },
+      {
+        "raf": 157,
+        "ms": 0.8000000007450581
+      },
+      {
+        "raf": 159,
+        "ms": 10.099999999627471
+      },
+      {
+        "raf": 162,
+        "ms": 1.099999999627471
+      },
+      {
+        "raf": 164,
+        "ms": 10.000000000931323
+      },
+      {
+        "raf": 167,
+        "ms": 0.7000000001862645
+      },
+      {
+        "raf": 169,
+        "ms": 9.799999999813735
+      },
+      {
+        "raf": 172,
+        "ms": 1.099999999627471
+      },
+      {
+        "raf": 174,
+        "ms": 9.799999998882413
+      },
+      {
+        "raf": 177,
+        "ms": 0.6999999992549419
+      },
+      {
+        "raf": 179,
+        "ms": 11.100000000558794
+      },
+      {
+        "raf": 182,
+        "ms": 1.300000000745058
+      },
+      {
+        "raf": 184,
+        "ms": 10.200000000186265
+      },
+      {
+        "raf": 187,
+        "ms": 1.1000000005587935
+      },
+      {
+        "raf": 189,
+        "ms": 0.5
+      },
+      {
+        "raf": 194,
+        "ms": 0.5000000009313226
+      },
+      {
+        "raf": 197,
+        "ms": 0.5000000009313226
+      },
+      {
+        "raf": 201,
+        "ms": 0.30000000074505806
+      },
+      {
+        "raf": 204,
+        "ms": 0.09999999962747097
+      },
+      {
+        "raf": 209,
+        "ms": 0.39999999944120646
+      },
+      {
+        "raf": 210,
+        "ms": 9.400000000372529
+      },
+      {
+        "raf": 225,
+        "ms": 0.20000000018626451
+      },
+      {
+        "raf": 226,
+        "ms": 0.20000000018626451
+      },
+      {
+        "raf": 227,
+        "ms": 0.10000000055879354
+      },
+      {
+        "raf": 228,
+        "ms": 0.20000000018626451
+      },
+      {
+        "raf": 229,
+        "ms": 0.5
+      },
+      {
+        "raf": 230,
+        "ms": 0.2999999998137355
+      },
+      {
+        "raf": 231,
+        "ms": 0.09999999962747097
+      },
+      {
+        "raf": 232,
+        "ms": 0.2999999998137355
+      },
+      {
+        "raf": 233,
+        "ms": 11
+      },
+      {
+        "raf": 239,
+        "ms": 0.5
+      },
+      {
+        "raf": 241,
+        "ms": 0.39999999944120646
+      },
+      {
+        "raf": 242,
+        "ms": 0.10000000055879354
+      },
+      {
+        "raf": 243,
+        "ms": 0
+      },
+      {
+        "raf": 244,
+        "ms": 0
+      },
+      {
+        "raf": 245,
+        "ms": 0.10000000055879354
+      },
+      {
+        "raf": 246,
+        "ms": 0.20000000018626451
+      },
+      {
+        "raf": 247,
+        "ms": 0.09999999962747097
+      },
+      {
+        "raf": 248,
+        "ms": 0.09999999962747097
+      },
+      {
+        "raf": 249,
+        "ms": 0.20000000018626451
+      },
+      {
+        "raf": 250,
+        "ms": 0.10000000055879354
+      },
+      {
+        "raf": 251,
+        "ms": 0.20000000018626451
+      },
+      {
+        "raf": 252,
+        "ms": 4.400000000372529
+      }
+    ]
+  },
+  "panelErrors": [],
+  "api": {
+    "scaleTasks": [],
+    "assembleTasks": [],
+    "merged": {
+      "revision": 13,
+      "name": "最新名称"
+    },
+    "revision": 13,
+    "warning": "文字未组装，已保留原位图：文字来源或范围已变化，请重新识别总稿裁片",
+    "warningLayers": 11,
+    "missingFontWarning": "文字未组装，已保留原位图：缺少本机字体：QA Missing",
+    "missingFontNativeLayers": 0,
+    "missingFontPsd": "/qa/P11总稿_3840×2160.psd",
+    "evictedTasks": [],
+    "evictedPreparedTasks": []
+  },
+  "screenshots": [
+    "G:\\Project\\momo-wt\\p12-group\\work\\build-cache\\p12-group\\baseline-evidence\\test-assembly-light.png",
+    "G:\\Project\\momo-wt\\p12-group\\work\\build-cache\\p12-group\\baseline-evidence\\test-assembly-dark.png",
+    "G:\\Project\\momo-wt\\p12-group\\work\\build-cache\\p12-group\\baseline-evidence\\test-assembly-black.png"
+  ],
+  "failure": "locator.click: Timeout 45000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('.qe-text-controls .pop-trigger').first()\u001b[22m\n\n    at G:\\Project\\momo-wt\\p12-group\\work\\build-cache\\p12-group\\baseline\\scripts\\test-parts-assembly-cache-runtime.mjs:91:95",
+  "environment": {
+    "node": "v24.14.0",
+    "port": 1433,
+    "TEMP": "G:\\Project\\momo-wt\\p12-group\\work\\build-cache\\p12-group\\baseline\\work\\build-cache\\p12-group",
+    "TMP": "G:\\Project\\momo-wt\\p12-group\\work\\build-cache\\p12-group\\baseline\\work\\build-cache\\p12-group",
+    "TMPDIR": "G:\\Project\\momo-wt\\p12-group\\work\\build-cache\\p12-group\\baseline\\work\\build-cache\\p12-group",
+    "offline": true,
+    "desktopIpc": "桩；不调用原生模型/文件/生产工具"
+  },
+  "sourceHashes": {
+    "src/core/partsAssembly.ts": "208dc54d4ba03da6e80c8099d1ff765f8a8dd90fb6f00baec828265ebc904087",
+    "src/core/partsAssemble.ts": "0a4e2f784f4c7148e0a191b6a32f2f0f3fa35f2649575d7e6d82d20340d4964d",
+    "src/modules/canvas/parts/AssembleStep.tsx": "d0bfe170707f92b5ed372905dab59ae7b408759cf61de7ae57dbbca474452905",
+    "src/modules/canvas/parts/AssemblyLayers.tsx": "3156c9c105c911a221b297df9d08b15fd56b05bc2475b106dc777d7125c43339",
+    "src/modules/canvas/parts/AssemblyPreview.tsx": "83e8c19714e07a7cfb73a32213091cf929bc8d236925c1f92051a46a57f20582",
+    "src/modules/canvas/parts/ExportStep.tsx": "d901aedc2ae81a1f2a401e8fbc7974a77a37c939b24aaf22b4da2f7f59decb5b",
+    "scripts/p11-runtime-harness.mjs": "13c27f0bbe43161eecfef648e8e6d531f17203cad9e62e91c099842cf408b6ac",
+    "scripts/test-parts-assembly-cache-runtime.mjs": "a0a89a150d83fb92a8b71535b0b70e20241092de20c67558ecb8c91b3dfcd2a3",
+    "scripts/test-parts-export-nocanvas.mjs": "994ba512be84681812592031394bec859c3751db6726222459709f0ca7398b34"
+  },
+  "finishedAt": "2026-11-05T18:40:09.868Z"
+}

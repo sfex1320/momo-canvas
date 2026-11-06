@@ -54,7 +54,7 @@ const stubs={
  './imageGeneration':`export const generateImage=()=>{throw Error('禁止模型请求');};`,
  './pricing':`export const estimateCost=()=>0;`,
  './capability/budget':`export const budgetGate=()=>({});`,
- './partsText':`export const checkPartResultText=async(_,r)=>r;`,
+ './partsText':`export const checkPartResultText=async(_,r)=>r;export const partTextReference=async(_,__,src)=>({src,preprocessed:false});export const supplementMergedPartText=async j=>j;export const autoCleanPartText=async i=>i;`,
  './runControl':`export const beginTask=()=>new AbortController().signal;export const endTask=()=>{};export const abortNode=()=>{};export const acquireSlot=async()=>()=>{};export const useRunTasks={getState:()=>({tasks:{}})};`,
  './utils':`let n=0;export const uid=()=>String(++n);export const errMsg=e=>e.message;export const parseJsonLoose=JSON.parse;export const sanitizeFilename=s=>s;export const isTauri=false;`,
 };

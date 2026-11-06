@@ -1,0 +1,37 @@
+{
+  "STACKED_MAE_TOLERANCE": 0.5,
+  "rows": [
+    {
+      "kind": "linear",
+      "corrected": false,
+      "beforeMae": 4.52416087962963,
+      "afterMae": 4.699833622685185,
+      "beforeParts": 1,
+      "afterParts": 3
+    },
+    {
+      "kind": "linear",
+      "corrected": true,
+      "beforeMae": 29.48390480324074,
+      "afterMae": 29.688368055555557,
+      "beforeParts": 1,
+      "afterParts": 4
+    },
+    {
+      "kind": "radial",
+      "corrected": false,
+      "beforeMae": 6.491608796296297,
+      "afterMae": 6.702039930555555,
+      "beforeParts": 1,
+      "afterParts": 4
+    },
+    {
+      "kind": "radial",
+      "corrected": true,
+      "beforeMae": 26.61942997685185,
+      "afterMae": 26.56911892361111,
+      "beforeParts": 1,
+      "afterParts": 5
+    }
+  ]
+}

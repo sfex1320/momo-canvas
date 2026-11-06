@@ -1,0 +1,186 @@
+{
+  "environment": {
+    "TEMP": "G:\\Project\\momo-wt\\p12x-font\\work\\build-cache\\p12x-font",
+    "MOMO_QA_PORT": "1443",
+    "node": "v24.14.0"
+  },
+  "results": [
+    {
+      "id": "unit",
+      "command": "node scripts/test-parts-font-match.mjs",
+      "exitCode": 0,
+      "started": "2026-11-06T01:58:43.060Z",
+      "ended": "2026-11-06T01:58:46.932Z",
+      "log": "r5-unit-verified.log",
+      "partsFontMatchSha256": "a3ef3f8826bc1b79e70f729cd5baf8fb39f63d292234b101e9e059ee1675d130"
+    },
+    {
+      "id": "tsc",
+      "command": "node node_modules/typescript/bin/tsc --noEmit",
+      "exitCode": 0,
+      "started": "2026-11-06T01:58:46.934Z",
+      "ended": "2026-11-06T01:59:24.532Z",
+      "log": "r5-tsc-verified.log",
+      "partsFontMatchSha256": "a3ef3f8826bc1b79e70f729cd5baf8fb39f63d292234b101e9e059ee1675d130"
+    },
+    {
+      "id": "poster-psd",
+      "command": "node scripts/test-poster-psd.mjs",
+      "exitCode": 0,
+      "started": "2026-11-06T01:59:24.534Z",
+      "ended": "2026-11-06T01:59:30.218Z",
+      "log": "r5-poster-psd-verified.log",
+      "partsFontMatchSha256": "a3ef3f8826bc1b79e70f729cd5baf8fb39f63d292234b101e9e059ee1675d130"
+    },
+    {
+      "id": "build",
+      "command": "node node_modules/vite/bin/vite.js build --configLoader runner --outDir work/build-cache/p12x-font/dist",
+      "exitCode": 0,
+      "started": "2026-11-06T01:59:30.219Z",
+      "ended": "2026-11-06T01:59:51.920Z",
+      "log": "r5-build-verified.log",
+      "partsFontMatchSha256": "a3ef3f8826bc1b79e70f729cd5baf8fb39f63d292234b101e9e059ee1675d130"
+    },
+    {
+      "id": "ocr-auto",
+      "command": "node scripts/test-parts-ocr-auto-runtime.mjs",
+      "exitCode": 1,
+      "started": "2026-11-06T02:02:23.802Z",
+      "ended": "2026-11-06T02:02:28.464Z",
+      "log": "r5-ocr-auto-before-fit-assertion.log",
+      "partsFontMatchSha256": "a3ef3f8826bc1b79e70f729cd5baf8fb39f63d292234b101e9e059ee1675d130"
+    },
+    {
+      "id": "text-sheet",
+      "command": "node scripts/test-parts-text-sheet-runtime.mjs",
+      "exitCode": 0,
+      "started": "2026-11-06T02:02:28.465Z",
+      "ended": "2026-11-06T02:03:02.077Z",
+      "log": "r5-text-sheet-verified.log",
+      "partsFontMatchSha256": "a3ef3f8826bc1b79e70f729cd5baf8fb39f63d292234b101e9e059ee1675d130"
+    },
+    {
+      "id": "text-vector",
+      "command": "node scripts/test-parts-text-vector-runtime.mjs",
+      "exitCode": 0,
+      "started": "2026-11-06T02:03:02.078Z",
+      "ended": "2026-11-06T02:04:04.992Z",
+      "log": "r5-text-vector-verified.log",
+      "partsFontMatchSha256": "a3ef3f8826bc1b79e70f729cd5baf8fb39f63d292234b101e9e059ee1675d130"
+    },
+    {
+      "id": "ocr-auto",
+      "command": "node scripts/test-parts-ocr-auto-runtime.mjs",
+      "exitCode": 1,
+      "started": "2026-11-06T02:04:21.998Z",
+      "ended": "2026-11-06T02:04:52.403Z",
+      "log": "r5-ocr-auto-before-coverage-assertion.log",
+      "partsFontMatchSha256": "a3ef3f8826bc1b79e70f729cd5baf8fb39f63d292234b101e9e059ee1675d130"
+    },
+    {
+      "id": "ocr-auto",
+      "command": "node scripts/test-parts-ocr-auto-runtime.mjs",
+      "exitCode": 1,
+      "started": "2026-11-06T02:06:26.083Z",
+      "ended": "2026-11-06T02:06:54.952Z",
+      "log": "r5-ocr-auto-longtask-before-fix.log",
+      "partsFontMatchSha256": "a3ef3f8826bc1b79e70f729cd5baf8fb39f63d292234b101e9e059ee1675d130"
+    },
+    {
+      "id": "unit",
+      "command": "node scripts/test-parts-font-match.mjs",
+      "exitCode": 0,
+      "started": "2026-11-06T02:07:53.292Z",
+      "ended": "2026-11-06T02:07:57.128Z",
+      "log": "r5-unit-verified.log",
+      "partsFontMatchSha256": "d9d323522c83cd86bbce2ba2805a48864a9e9a34884d66d10bba4d987383c0c3"
+    },
+    {
+      "id": "ocr-auto",
+      "command": "node scripts/test-parts-ocr-auto-runtime.mjs",
+      "exitCode": 0,
+      "started": "2026-11-06T02:07:57.130Z",
+      "ended": "2026-11-06T02:08:14.831Z",
+      "log": "r5-ocr-auto-verified.log",
+      "partsFontMatchSha256": "d9d323522c83cd86bbce2ba2805a48864a9e9a34884d66d10bba4d987383c0c3"
+    },
+    {
+      "id": "font-runtime",
+      "command": "node scripts/test-parts-font-match-runtime.mjs",
+      "exitCode": 0,
+      "started": "2026-11-06T02:08:58.119Z",
+      "ended": "2026-11-06T02:12:17.723Z",
+      "log": "r5-font-runtime-verified.log",
+      "partsFontMatchSha256": "d9d323522c83cd86bbce2ba2805a48864a9e9a34884d66d10bba4d987383c0c3"
+    },
+    {
+      "id": "text-sheet",
+      "command": "node scripts/test-parts-text-sheet-runtime.mjs",
+      "exitCode": 0,
+      "started": "2026-11-06T02:12:17.725Z",
+      "ended": "2026-11-06T02:12:46.556Z",
+      "log": "r5-text-sheet-verified.log",
+      "partsFontMatchSha256": "d9d323522c83cd86bbce2ba2805a48864a9e9a34884d66d10bba4d987383c0c3"
+    },
+    {
+      "id": "text-vector",
+      "command": "node scripts/test-parts-text-vector-runtime.mjs",
+      "exitCode": 0,
+      "started": "2026-11-06T02:12:46.557Z",
+      "ended": "2026-11-06T02:13:51.638Z",
+      "log": "r5-text-vector-verified.log",
+      "partsFontMatchSha256": "d9d323522c83cd86bbce2ba2805a48864a9e9a34884d66d10bba4d987383c0c3"
+    },
+    {
+      "id": "poster-psd",
+      "command": "node scripts/test-poster-psd.mjs",
+      "exitCode": 0,
+      "started": "2026-11-06T02:13:51.639Z",
+      "ended": "2026-11-06T02:13:54.520Z",
+      "log": "r5-poster-psd-verified.log",
+      "partsFontMatchSha256": "d9d323522c83cd86bbce2ba2805a48864a9e9a34884d66d10bba4d987383c0c3"
+    },
+    {
+      "id": "tsc",
+      "command": "node node_modules/typescript/bin/tsc --noEmit",
+      "exitCode": 0,
+      "started": "2026-11-06T02:13:54.521Z",
+      "ended": "2026-11-06T02:14:37.511Z",
+      "log": "r5-tsc-verified.log",
+      "partsFontMatchSha256": "d9d323522c83cd86bbce2ba2805a48864a9e9a34884d66d10bba4d987383c0c3"
+    },
+    {
+      "id": "build",
+      "command": "node node_modules/vite/bin/vite.js build --configLoader runner --outDir work/build-cache/p12x-font/dist",
+      "exitCode": 0,
+      "started": "2026-11-06T02:14:37.512Z",
+      "ended": "2026-11-06T02:14:57.508Z",
+      "log": "r5-build-verified.log",
+      "partsFontMatchSha256": "d9d323522c83cd86bbce2ba2805a48864a9e9a34884d66d10bba4d987383c0c3"
+    }
+  ],
+  "finalResults": {
+    "unit": 0,
+    "tsc": 0,
+    "poster-psd": 0,
+    "build": 0,
+    "ocr-auto": 0,
+    "text-sheet": 0,
+    "text-vector": 0,
+    "font-runtime": 0
+  },
+  "finalPartsFontMatchSha256": "d9d323522c83cd86bbce2ba2805a48864a9e9a34884d66d10bba4d987383c0c3",
+  "finalVerifiedAt": "2026-11-06T02:15:53.111Z",
+  "summary": {
+    "unit": 29,
+    "ocr-auto": 22,
+    "text-sheet": 30,
+    "text-vector": 49,
+    "fontRuntime": {
+      "samples": 20,
+      "titleRows": 2,
+      "geometry": 5,
+      "localFonts": 2083
+    }
+  }
+}

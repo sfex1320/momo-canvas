@@ -2,8 +2,9 @@
 import type { CompactPart, StructuredCandidate } from './structuredCandidate';
 import { copyStructureCorrections } from './structuredCandidate';
 import type { StructureCorrection } from './structured/types';
-export type CorrectionGesture = {kind:'ownershipLine'|'laceRegion';start:[number,number];end:[number,number]};
+export type CorrectionGesture = {kind:'ownershipLine'|'laceRegion'|'regionMerge';start:[number,number];end:[number,number]};
 export function correctionParts(s:StructuredCandidate,g:CorrectionGesture):CompactPart[] {
+  if(g.kind==='regionMerge')return [];
   const [x,y]=g.start,[u,v]=g.end;
   return s.parts.filter(p=>{
     if(!p.reference)return false;const [a,b,c,d]=p.reference.bbox;
@@ -18,6 +19,7 @@ export function makeCorrection(s:StructuredCandidate,g:CorrectionGesture,a:strin
   const candidates=correctionParts(s,g),ref=(id:string)=>{const p=candidates.find(p=>p.id===id);if(!p?.reference)throw Error('找不到与校对线或区域相交的部件，请重新绘制');return {part:p.reference.part,near:p.reference.near};};
   if(Math.hypot(g.end[0]-g.start[0],g.end[1]-g.start[1])<1)throw Error('校对线或区域太小，请重新绘制');
   if(g.kind==='ownershipLine'&&a===b)throw Error('分界线两侧须选择不同的部件');
+  if(g.kind==='regionMerge')return copyStructureCorrections([{kind:g.kind,source:'面板框选合并',box:[Math.min(g.start[0],g.end[0]),Math.min(g.start[1],g.end[1]),Math.max(g.start[0],g.end[0]),Math.max(g.start[1],g.end[1])]}],w,h)[0];
   const correction:StructureCorrection=g.kind==='ownershipLine'?{kind:g.kind,source:'面板人工结构校对',partA:ref(a),partB:ref(b),line:[g.start,g.end],sideA}:{kind:g.kind,source:'面板人工结构校对',shoe:ref(a),box:[Math.min(g.start[0],g.end[0]),Math.min(g.start[1],g.end[1]),Math.max(g.start[0],g.end[0]),Math.max(g.start[1],g.end[1])]};
   return copyStructureCorrections([correction],w,h)[0];
 }

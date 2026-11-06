@@ -1,0 +1,1064 @@
+{
+  "constants": {
+    "MAX_REMAINING_DARK_RATIO": 0.1,
+    "MIN_TEXT_INK_IOU": 0.8,
+    "DARK_PIXEL_MAX_LUMINANCE": 128,
+    "DARK_PIXEL_MIN_ALPHA": 128,
+    "TARGETS": [
+      "秋日",
+      "限定美好"
+    ],
+    "CHANNEL_TOLERANCE": 0,
+    "BOX_PADDING_FRACTION": 0.12,
+    "BOX_PADDING_MINIMUM": 2,
+    "BOX_RASTER_EDGE": 1
+  },
+  "before": {
+    "exitCode": 1,
+    "scenarios": [
+      {
+        "name": "single",
+        "cleanPixels": [
+          {
+            "text": "秋日",
+            "box": [
+              50,
+              100,
+              176,
+              91
+            ],
+            "before": {
+              "dark": 3024,
+              "pixels": 16016,
+              "fraction": 0.1888111888111888
+            },
+            "after": {
+              "dark": 0,
+              "pixels": 16016,
+              "fraction": 0
+            },
+            "remainingRatio": 0
+          },
+          {
+            "text": "限定美好",
+            "box": [
+              50,
+              291,
+              385,
+              92
+            ],
+            "before": {
+              "dark": 6707,
+              "pixels": 35420,
+              "fraction": 0.189356295878035
+            },
+            "after": {
+              "dark": 0,
+              "pixels": 35420,
+              "fraction": 0
+            },
+            "remainingRatio": 0
+          },
+          {
+            "text": "GINKGO AUTUMN 2026",
+            "box": [
+              50,
+              520,
+              269,
+              17
+            ],
+            "before": {
+              "dark": 1190,
+              "pixels": 4573,
+              "fraction": 0.26022304832713755
+            },
+            "after": {
+              "dark": 0,
+              "pixels": 4573,
+              "fraction": 0
+            },
+            "remainingRatio": 0
+          }
+        ],
+        "textInk": [
+          {
+            "id": "text-1",
+            "text": "秋日",
+            "ink": [
+              51.25,
+              101,
+              173.74999999999997,
+              89
+            ],
+            "target": [
+              50,
+              100,
+              176,
+              91
+            ],
+            "matchedSourceRows": [
+              "秋日"
+            ],
+            "iou": 0.9655188561438559,
+            "bitmapFallback": false
+          },
+          {
+            "id": "text-2",
+            "text": "限定美好",
+            "ink": [
+              51.75,
+              291.25,
+              381.5,
+              91.25
+            ],
+            "target": [
+              50,
+              291,
+              385,
+              92
+            ],
+            "matchedSourceRows": [
+              "限定美好"
+            ],
+            "iou": 0.9828310276679841,
+            "bitmapFallback": false
+          },
+          {
+            "id": "text-3",
+            "text": "GINKGO AUTUMN 2026",
+            "ink": [
+              51.75,
+              520.25,
+              265.75,
+              17
+            ],
+            "target": [
+              50,
+              520,
+              269,
+              17
+            ],
+            "matchedSourceRows": [
+              "GINKGO AUTUMN 2026"
+            ],
+            "iou": 0.9594509032614407,
+            "bitmapFallback": false
+          }
+        ],
+        "unknownAfterOcr": [],
+        "failed": []
+      },
+      {
+        "name": "merged",
+        "cleanPixels": [
+          {
+            "text": "秋日",
+            "box": [
+              50,
+              100,
+              176,
+              91
+            ],
+            "before": {
+              "dark": 3024,
+              "pixels": 16016,
+              "fraction": 0.1888111888111888
+            },
+            "after": {
+              "dark": 0,
+              "pixels": 16016,
+              "fraction": 0
+            },
+            "remainingRatio": 0
+          },
+          {
+            "text": "限定美好",
+            "box": [
+              50,
+              291,
+              385,
+              92
+            ],
+            "before": {
+              "dark": 6707,
+              "pixels": 35420,
+              "fraction": 0.189356295878035
+            },
+            "after": {
+              "dark": 2013,
+              "pixels": 35420,
+              "fraction": 0.05683229813664596
+            },
+            "remainingRatio": 0.3001341881616222
+          },
+          {
+            "text": "GINKGO AUTUMN 2026",
+            "box": [
+              50,
+              520,
+              269,
+              17
+            ],
+            "before": {
+              "dark": 1190,
+              "pixels": 4573,
+              "fraction": 0.26022304832713755
+            },
+            "after": {
+              "dark": 0,
+              "pixels": 4573,
+              "fraction": 0
+            },
+            "remainingRatio": 0
+          }
+        ],
+        "textInk": [
+          {
+            "id": "text-1",
+            "text": "秋日",
+            "ink": [
+              51.25,
+              101,
+              173.74999999999997,
+              89
+            ],
+            "target": [
+              50,
+              100,
+              176,
+              91
+            ],
+            "matchedSourceRows": [
+              "秋日"
+            ],
+            "iou": 0.9655188561438559,
+            "bitmapFallback": false
+          },
+          {
+            "id": "text-2",
+            "text": "限定美好",
+            "ink": [
+              115.5,
+              292.5,
+              256,
+              61.24999999999999
+            ],
+            "target": [
+              50,
+              291,
+              385,
+              92
+            ],
+            "matchedSourceRows": [
+              "限定美好"
+            ],
+            "iou": 0.4426877470355731,
+            "bitmapFallback": false
+          },
+          {
+            "id": "text-1@part-1-1",
+            "text": "GINKGO AUTUMN 2026",
+            "ink": [
+              51.75,
+              520.25,
+              265.75,
+              17
+            ],
+            "target": [
+              50,
+              520,
+              269,
+              17
+            ],
+            "matchedSourceRows": [
+              "GINKGO AUTUMN 2026"
+            ],
+            "iou": 0.9594509032614407,
+            "bitmapFallback": false
+          }
+        ],
+        "unknownAfterOcr": [
+          {
+            "text": "瓜人人人",
+            "confidence": 0.48,
+            "polygon": [
+              [
+                57,
+                352
+              ],
+              [
+                410,
+                352
+              ],
+              [
+                410,
+                379
+              ],
+              [
+                57,
+                379
+              ]
+            ],
+            "box": [
+              57,
+              352,
+              353,
+              27
+            ]
+          }
+        ],
+        "failed": [
+          {
+            "name": "原文字区域深色像素相对原图低于门槛",
+            "status": "failed",
+            "detail": {
+              "maximum": 0.1,
+              "rows": [
+                {
+                  "text": "秋日",
+                  "box": [
+                    50,
+                    100,
+                    176,
+                    91
+                  ],
+                  "before": {
+                    "dark": 3024,
+                    "pixels": 16016,
+                    "fraction": 0.1888111888111888
+                  },
+                  "after": {
+                    "dark": 0,
+                    "pixels": 16016,
+                    "fraction": 0
+                  },
+                  "remainingRatio": 0
+                },
+                {
+                  "text": "限定美好",
+                  "box": [
+                    50,
+                    291,
+                    385,
+                    92
+                  ],
+                  "before": {
+                    "dark": 6707,
+                    "pixels": 35420,
+                    "fraction": 0.189356295878035
+                  },
+                  "after": {
+                    "dark": 2013,
+                    "pixels": 35420,
+                    "fraction": 0.05683229813664596
+                  },
+                  "remainingRatio": 0.3001341881616222
+                },
+                {
+                  "text": "GINKGO AUTUMN 2026",
+                  "box": [
+                    50,
+                    520,
+                    269,
+                    17
+                  ],
+                  "before": {
+                    "dark": 1190,
+                    "pixels": 4573,
+                    "fraction": 0.26022304832713755
+                  },
+                  "after": {
+                    "dark": 0,
+                    "pixels": 4573,
+                    "fraction": 0
+                  },
+                  "remainingRatio": 0
+                }
+              ]
+            }
+          },
+          {
+            "name": "每条最终文字墨迹占满原位置",
+            "status": "failed",
+            "detail": {
+              "minimum": 0.8,
+              "rows": [
+                {
+                  "id": "text-1",
+                  "text": "秋日",
+                  "ink": [
+                    51.25,
+                    101,
+                    173.74999999999997,
+                    89
+                  ],
+                  "target": [
+                    50,
+                    100,
+                    176,
+                    91
+                  ],
+                  "matchedSourceRows": [
+                    "秋日"
+                  ],
+                  "iou": 0.9655188561438559,
+                  "bitmapFallback": false
+                },
+                {
+                  "id": "text-2",
+                  "text": "限定美好",
+                  "ink": [
+                    115.5,
+                    292.5,
+                    256,
+                    61.24999999999999
+                  ],
+                  "target": [
+                    50,
+                    291,
+                    385,
+                    92
+                  ],
+                  "matchedSourceRows": [
+                    "限定美好"
+                  ],
+                  "iou": 0.4426877470355731,
+                  "bitmapFallback": false
+                },
+                {
+                  "id": "text-1@part-1-1",
+                  "text": "GINKGO AUTUMN 2026",
+                  "ink": [
+                    51.75,
+                    520.25,
+                    265.75,
+                    17
+                  ],
+                  "target": [
+                    50,
+                    520,
+                    269,
+                    17
+                  ],
+                  "matchedSourceRows": [
+                    "GINKGO AUTUMN 2026"
+                  ],
+                  "iou": 0.9594509032614407,
+                  "bitmapFallback": false
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "mixed",
+        "cleanPixels": [
+          {
+            "text": "秋日",
+            "box": [
+              50,
+              100,
+              176,
+              91
+            ],
+            "before": {
+              "dark": 3024,
+              "pixels": 16016,
+              "fraction": 0.1888111888111888
+            },
+            "after": {
+              "dark": 0,
+              "pixels": 16016,
+              "fraction": 0
+            },
+            "remainingRatio": 0
+          },
+          {
+            "text": "限定美好",
+            "box": [
+              50,
+              291,
+              385,
+              92
+            ],
+            "before": {
+              "dark": 6707,
+              "pixels": 35420,
+              "fraction": 0.189356295878035
+            },
+            "after": {
+              "dark": 0,
+              "pixels": 35420,
+              "fraction": 0
+            },
+            "remainingRatio": 0
+          },
+          {
+            "text": "GINKGO AUTUMN 2026",
+            "box": [
+              50,
+              520,
+              269,
+              17
+            ],
+            "before": {
+              "dark": 1190,
+              "pixels": 4573,
+              "fraction": 0.26022304832713755
+            },
+            "after": {
+              "dark": 0,
+              "pixels": 4573,
+              "fraction": 0
+            },
+            "remainingRatio": 0
+          }
+        ],
+        "textInk": [
+          {
+            "id": "text-1",
+            "text": "秋日",
+            "ink": [
+              51.25,
+              101,
+              173.74999999999997,
+              89
+            ],
+            "target": [
+              50,
+              100,
+              176,
+              91
+            ],
+            "matchedSourceRows": [
+              "秋日"
+            ],
+            "iou": 0.9655188561438559,
+            "bitmapFallback": false
+          },
+          {
+            "id": "text-2",
+            "text": "限定美好",
+            "ink": [
+              115.5,
+              292.5,
+              256,
+              61.24999999999999
+            ],
+            "target": [
+              50,
+              291,
+              385,
+              92
+            ],
+            "matchedSourceRows": [
+              "限定美好"
+            ],
+            "iou": 0.4426877470355731,
+            "bitmapFallback": false
+          },
+          {
+            "id": "text-3",
+            "text": "GINKGO AUTUMN 2026",
+            "ink": [
+              51.75,
+              520.25,
+              265.75,
+              17
+            ],
+            "target": [
+              50,
+              520,
+              269,
+              17
+            ],
+            "matchedSourceRows": [
+              "GINKGO AUTUMN 2026"
+            ],
+            "iou": 0.9594509032614407,
+            "bitmapFallback": false
+          }
+        ],
+        "unknownAfterOcr": [],
+        "failed": [
+          {
+            "name": "每条最终文字墨迹占满原位置",
+            "status": "failed",
+            "detail": {
+              "minimum": 0.8,
+              "rows": [
+                {
+                  "id": "text-1",
+                  "text": "秋日",
+                  "ink": [
+                    51.25,
+                    101,
+                    173.74999999999997,
+                    89
+                  ],
+                  "target": [
+                    50,
+                    100,
+                    176,
+                    91
+                  ],
+                  "matchedSourceRows": [
+                    "秋日"
+                  ],
+                  "iou": 0.9655188561438559,
+                  "bitmapFallback": false
+                },
+                {
+                  "id": "text-2",
+                  "text": "限定美好",
+                  "ink": [
+                    115.5,
+                    292.5,
+                    256,
+                    61.24999999999999
+                  ],
+                  "target": [
+                    50,
+                    291,
+                    385,
+                    92
+                  ],
+                  "matchedSourceRows": [
+                    "限定美好"
+                  ],
+                  "iou": 0.4426877470355731,
+                  "bitmapFallback": false
+                },
+                {
+                  "id": "text-3",
+                  "text": "GINKGO AUTUMN 2026",
+                  "ink": [
+                    51.75,
+                    520.25,
+                    265.75,
+                    17
+                  ],
+                  "target": [
+                    50,
+                    520,
+                    269,
+                    17
+                  ],
+                  "matchedSourceRows": [
+                    "GINKGO AUTUMN 2026"
+                  ],
+                  "iou": 0.9594509032614407,
+                  "bitmapFallback": false
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "after": {
+    "exitCode": 0,
+    "dryRunHarnessPassed": true,
+    "acceptancePassed": false,
+    "scenarios": [
+      {
+        "name": "single",
+        "cleanPixels": [
+          {
+            "text": "秋日",
+            "box": [
+              50,
+              100,
+              176,
+              91
+            ],
+            "before": {
+              "dark": 3024,
+              "pixels": 16016,
+              "fraction": 0.1888111888111888
+            },
+            "after": {
+              "dark": 0,
+              "pixels": 16016,
+              "fraction": 0
+            },
+            "remainingRatio": 0
+          },
+          {
+            "text": "限定美好",
+            "box": [
+              50,
+              291,
+              385,
+              92
+            ],
+            "before": {
+              "dark": 6707,
+              "pixels": 35420,
+              "fraction": 0.189356295878035
+            },
+            "after": {
+              "dark": 0,
+              "pixels": 35420,
+              "fraction": 0
+            },
+            "remainingRatio": 0
+          },
+          {
+            "text": "GINKGO AUTUMN 2026",
+            "box": [
+              50,
+              520,
+              269,
+              17
+            ],
+            "before": {
+              "dark": 1190,
+              "pixels": 4573,
+              "fraction": 0.26022304832713755
+            },
+            "after": {
+              "dark": 0,
+              "pixels": 4573,
+              "fraction": 0
+            },
+            "remainingRatio": 0
+          }
+        ],
+        "textInk": [
+          {
+            "id": "text-1",
+            "text": "秋日",
+            "ink": [
+              51.25,
+              101,
+              173.74999999999997,
+              89
+            ],
+            "target": [
+              50,
+              100,
+              176,
+              91
+            ],
+            "matchedSourceRows": [
+              "秋日"
+            ],
+            "iou": 0.9655188561438559,
+            "bitmapFallback": false
+          },
+          {
+            "id": "text-2",
+            "text": "限定美好",
+            "ink": [
+              51.75,
+              291.25,
+              381.5,
+              91.25
+            ],
+            "target": [
+              50,
+              291,
+              385,
+              92
+            ],
+            "matchedSourceRows": [
+              "限定美好"
+            ],
+            "iou": 0.9828310276679841,
+            "bitmapFallback": false
+          },
+          {
+            "id": "text-3",
+            "text": "GINKGO AUTUMN 2026",
+            "ink": [
+              51.75,
+              520.25,
+              265.75,
+              17
+            ],
+            "target": [
+              50,
+              520,
+              269,
+              17
+            ],
+            "matchedSourceRows": [
+              "GINKGO AUTUMN 2026"
+            ],
+            "iou": 0.9594509032614407,
+            "bitmapFallback": false
+          }
+        ],
+        "unknownAfterOcr": [],
+        "failed": []
+      },
+      {
+        "name": "merged",
+        "cleanPixels": [
+          {
+            "text": "秋日",
+            "box": [
+              50,
+              100,
+              176,
+              91
+            ],
+            "before": {
+              "dark": 3024,
+              "pixels": 16016,
+              "fraction": 0.1888111888111888
+            },
+            "after": {
+              "dark": 0,
+              "pixels": 16016,
+              "fraction": 0
+            },
+            "remainingRatio": 0
+          },
+          {
+            "text": "限定美好",
+            "box": [
+              50,
+              291,
+              385,
+              92
+            ],
+            "before": {
+              "dark": 6707,
+              "pixels": 35420,
+              "fraction": 0.189356295878035
+            },
+            "after": {
+              "dark": 0,
+              "pixels": 35420,
+              "fraction": 0
+            },
+            "remainingRatio": 0
+          },
+          {
+            "text": "GINKGO AUTUMN 2026",
+            "box": [
+              50,
+              520,
+              269,
+              17
+            ],
+            "before": {
+              "dark": 1190,
+              "pixels": 4573,
+              "fraction": 0.26022304832713755
+            },
+            "after": {
+              "dark": 0,
+              "pixels": 4573,
+              "fraction": 0
+            },
+            "remainingRatio": 0
+          }
+        ],
+        "textInk": [
+          {
+            "id": "text-1",
+            "text": "秋日",
+            "ink": [
+              51.25,
+              101,
+              173.74999999999997,
+              89
+            ],
+            "target": [
+              50,
+              100,
+              176,
+              91
+            ],
+            "matchedSourceRows": [
+              "秋日"
+            ],
+            "iou": 0.9655188561438559,
+            "bitmapFallback": false
+          },
+          {
+            "id": "text-2",
+            "text": "限定美好",
+            "ink": [
+              51.75,
+              291.25,
+              381.5,
+              91.25
+            ],
+            "target": [
+              50,
+              291,
+              385,
+              92
+            ],
+            "matchedSourceRows": [
+              "限定美好"
+            ],
+            "iou": 0.9828310276679841,
+            "bitmapFallback": false
+          },
+          {
+            "id": "text-1@part-1-1",
+            "text": "GINKGO AUTUMN 2026",
+            "ink": [
+              51.75,
+              520.25,
+              265.75,
+              17
+            ],
+            "target": [
+              50,
+              520,
+              269,
+              17
+            ],
+            "matchedSourceRows": [
+              "GINKGO AUTUMN 2026"
+            ],
+            "iou": 0.9594509032614407,
+            "bitmapFallback": false
+          }
+        ],
+        "unknownAfterOcr": [],
+        "failed": []
+      },
+      {
+        "name": "mixed",
+        "cleanPixels": [
+          {
+            "text": "秋日",
+            "box": [
+              50,
+              100,
+              176,
+              91
+            ],
+            "before": {
+              "dark": 3024,
+              "pixels": 16016,
+              "fraction": 0.1888111888111888
+            },
+            "after": {
+              "dark": 0,
+              "pixels": 16016,
+              "fraction": 0
+            },
+            "remainingRatio": 0
+          },
+          {
+            "text": "限定美好",
+            "box": [
+              50,
+              291,
+              385,
+              92
+            ],
+            "before": {
+              "dark": 6707,
+              "pixels": 35420,
+              "fraction": 0.189356295878035
+            },
+            "after": {
+              "dark": 0,
+              "pixels": 35420,
+              "fraction": 0
+            },
+            "remainingRatio": 0
+          },
+          {
+            "text": "GINKGO AUTUMN 2026",
+            "box": [
+              50,
+              520,
+              269,
+              17
+            ],
+            "before": {
+              "dark": 1190,
+              "pixels": 4573,
+              "fraction": 0.26022304832713755
+            },
+            "after": {
+              "dark": 0,
+              "pixels": 4573,
+              "fraction": 0
+            },
+            "remainingRatio": 0
+          }
+        ],
+        "textInk": [
+          {
+            "id": "text-1",
+            "text": "秋日",
+            "ink": [
+              51.25,
+              101,
+              173.74999999999997,
+              89
+            ],
+            "target": [
+              50,
+              100,
+              176,
+              91
+            ],
+            "matchedSourceRows": [
+              "秋日"
+            ],
+            "iou": 0.9655188561438559,
+            "bitmapFallback": false
+          },
+          {
+            "id": "text-2",
+            "text": "限定美好",
+            "ink": [
+              51.75,
+              291.25,
+              381.5,
+              91.25
+            ],
+            "target": [
+              50,
+              291,
+              385,
+              92
+            ],
+            "matchedSourceRows": [
+              "限定美好"
+            ],
+            "iou": 0.9828310276679841,
+            "bitmapFallback": false
+          },
+          {
+            "id": "text-3",
+            "text": "GINKGO AUTUMN 2026",
+            "ink": [
+              51.75,
+              520.25,
+              265.75,
+              17
+            ],
+            "target": [
+              50,
+              520,
+              269,
+              17
+            ],
+            "matchedSourceRows": [
+              "GINKGO AUTUMN 2026"
+            ],
+            "iou": 0.9594509032614407,
+            "bitmapFallback": false
+          }
+        ],
+        "unknownAfterOcr": [],
+        "failed": []
+      }
+    ]
+  }
+}

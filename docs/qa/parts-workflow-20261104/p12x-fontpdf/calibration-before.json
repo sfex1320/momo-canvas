@@ -1,0 +1,7735 @@
+{
+  "tightChecks": [
+    {
+      "paper": "white",
+      "actual": [
+        30,
+        20,
+        140,
+        60
+      ],
+      "expected": [
+        30,
+        20,
+        140,
+        60
+      ]
+    },
+    {
+      "paper": "paper",
+      "actual": [
+        30,
+        20,
+        140,
+        60
+      ],
+      "expected": [
+        30,
+        20,
+        140,
+        60
+      ]
+    },
+    {
+      "paper": "noise",
+      "actual": [
+        30,
+        20,
+        140,
+        60
+      ],
+      "expected": [
+        30,
+        20,
+        140,
+        60
+      ]
+    },
+    {
+      "kind": "tiny",
+      "actual": [
+        0,
+        0,
+        200,
+        100
+      ],
+      "expected": [
+        0,
+        0,
+        200,
+        100
+      ]
+    },
+    {
+      "kind": "full",
+      "actual": [
+        0,
+        0,
+        200,
+        100
+      ],
+      "expected": [
+        0,
+        0,
+        200,
+        100
+      ]
+    },
+    {
+      "kind": "blank",
+      "actual": [
+        0,
+        0,
+        200,
+        100
+      ],
+      "expected": [
+        0,
+        0,
+        200,
+        100
+      ]
+    }
+  ],
+  "titleCandidates": [
+    {
+      "text": "秋日",
+      "box": [
+        44,
+        210,
+        142,
+        86
+      ],
+      "top5": [
+        {
+          "family": "ChillLongCangKaiShu",
+          "postScriptName": "ChillLongCangKaiShu_Bold",
+          "weight": 700,
+          "distance": 0.8241207889003257
+        },
+        {
+          "family": "ChillLongCangKaiShu",
+          "postScriptName": "ChillLongCangKaiShu_Regular",
+          "weight": 400,
+          "distance": 0.8370465076372092
+        },
+        {
+          "family": "Noto Sans CJK",
+          "postScriptName": "NotoSansCJK-Regular",
+          "weight": 400,
+          "distance": 0.9328185734938346
+        },
+        {
+          "family": "Source Han Sans CN",
+          "postScriptName": "SourceHanSansCN-Normal",
+          "weight": 400,
+          "distance": 0.9328185734938346
+        },
+        {
+          "family": "Source Han Sans SC",
+          "postScriptName": "SourceHanSansSC-Normal",
+          "weight": 400,
+          "distance": 0.9328185734938346
+        }
+      ]
+    },
+    {
+      "text": "限定美好",
+      "box": [
+        49,
+        291,
+        297,
+        96
+      ],
+      "top5": [
+        {
+          "family": "ChillLongCangKaiShu",
+          "postScriptName": "ChillLongCangKaiShu_Regular",
+          "weight": 400,
+          "distance": 0.7877429007441678
+        },
+        {
+          "family": "ChillLongCangKaiShu",
+          "postScriptName": "ChillLongCangKaiShu_Bold",
+          "weight": 700,
+          "distance": 0.7877628111011892
+        },
+        {
+          "family": "xiaowei",
+          "postScriptName": "xiaowei",
+          "weight": 400,
+          "distance": 0.8064460633501054
+        },
+        {
+          "family": "Source Han Serif CN",
+          "postScriptName": "SourceHanSerifCN-Bold",
+          "weight": 700,
+          "distance": 0.8245215817445192
+        },
+        {
+          "family": "Noto Serif SC",
+          "postScriptName": "Noto-Serif-SC-Bold",
+          "weight": 700,
+          "distance": 0.8246983577963792
+        }
+      ]
+    }
+  ],
+  "fontCount": 2083,
+  "familyCount": 806,
+  "verified": [
+    {
+      "family": "SimSun",
+      "postScriptName": "SimSun",
+      "label": "宋体",
+      "weight": 400,
+      "style": "normal"
+    },
+    {
+      "family": "KaiTi",
+      "postScriptName": "KaiTi",
+      "label": "楷体",
+      "weight": 400,
+      "style": "normal"
+    },
+    {
+      "family": "SimHei",
+      "postScriptName": "SimHei",
+      "label": "黑体",
+      "weight": 400,
+      "style": "normal"
+    },
+    {
+      "family": "FangSong",
+      "postScriptName": "FangSong",
+      "label": "仿宋",
+      "weight": 400,
+      "style": "normal"
+    },
+    {
+      "family": "Microsoft YaHei",
+      "postScriptName": "MicrosoftYaHei",
+      "label": "微软雅黑",
+      "weight": 400,
+      "style": "normal"
+    },
+    {
+      "family": "Microsoft YaHei",
+      "postScriptName": "MicrosoftYaHei-Bold",
+      "label": "微软雅黑 Bold",
+      "weight": 700,
+      "style": "normal"
+    },
+    {
+      "family": "Times New Roman",
+      "postScriptName": "TimesNewRomanPS-BoldMT",
+      "label": "Times New Roman Negreta",
+      "weight": 700,
+      "style": "normal"
+    },
+    {
+      "family": "Times New Roman",
+      "postScriptName": "TimesNewRomanPSMT",
+      "label": "Times New Roman",
+      "weight": 400,
+      "style": "normal"
+    },
+    {
+      "family": "Arial",
+      "postScriptName": "Arial-BoldMT",
+      "label": "Arial Negreta",
+      "weight": 700,
+      "style": "normal"
+    },
+    {
+      "family": "Arial",
+      "postScriptName": "ArialMT",
+      "label": "Arial",
+      "weight": 400,
+      "style": "normal"
+    }
+  ],
+  "skipped": [],
+  "coverage": {
+    "arial": false,
+    "simSun": true,
+    "arialLatin": true
+  },
+  "toneMetrics": [
+    {
+      "family": "ToneOZ-Pinyin-WenKai-Light",
+      "weight": 300,
+      "ascent": 58,
+      "descent": 5,
+      "ratio": 1.3125,
+      "normal": false,
+      "inCandidates": false,
+      "fallback": false
+    },
+    {
+      "family": "ToneOZ-Pinyin-WenKai-Medium",
+      "weight": 500,
+      "ascent": 58,
+      "descent": 5,
+      "ratio": 1.3125,
+      "normal": false,
+      "inCandidates": false,
+      "fallback": false
+    },
+    {
+      "family": "ToneOZ-Pinyin-WenKai-Regular",
+      "weight": 400,
+      "ascent": 58,
+      "descent": 5,
+      "ratio": 1.3125,
+      "normal": false,
+      "inCandidates": false,
+      "fallback": false
+    }
+  ],
+  "pdfFontProbe": {
+    "family": "ToneOZ-Pinyin-WenKai-Medium",
+    "postScriptName": "ToneOZ-Pinyin-WenKai-Medium",
+    "tag": "\u0000\u0001\u0000\u0000",
+    "bytes": 19629864,
+    "glyphCount": 65518,
+    "subtables": [
+      {
+        "platform": 0,
+        "encoding": 3,
+        "format": 4,
+        "glyphs": {
+          "限": 59015,
+          "定": 20126,
+          "美": 44082,
+          "好": 18716
+        }
+      },
+      {
+        "platform": 0,
+        "encoding": 5,
+        "format": 14,
+        "glyphs": {
+          "限": null,
+          "定": null,
+          "美": null,
+          "好": null
+        }
+      },
+      {
+        "platform": 3,
+        "encoding": 1,
+        "format": 4,
+        "glyphs": {
+          "限": 59015,
+          "定": 20126,
+          "美": 44082,
+          "好": 18716
+        }
+      }
+    ]
+  },
+  "title": [
+    {
+      "text": "秋日",
+      "box": [
+        44,
+        210,
+        142,
+        86
+      ],
+      "font": "SimSun",
+      "postScriptName": "SimSun",
+      "weight": 400,
+      "color": "#381603",
+      "size": 79,
+      "lineHeight": 94.8,
+      "baseline": 67.2,
+      "transform": [
+        1,
+        0,
+        0,
+        1,
+        41,
+        213.8
+      ],
+      "ink": [
+        44,
+        217,
+        141,
+        72
+      ],
+      "areaRatio": 0.831313462168359,
+      "notice": "未找到相近字体，兜底候选：宋体（可调整）",
+      "candidates": [
+        "ChillLongCangKaiShu_Bold",
+        "ChillLongCangKaiShu_Regular",
+        "NotoSansCJK-Regular",
+        "SourceHanSansCN-Normal",
+        "SourceHanSansSC-Normal",
+        "xiaowei",
+        "NotoSansSChineseRegular",
+        "Noto-Sans-SC",
+        "zcoolwenyiti",
+        "SourceHanSerifCN-Regular",
+        "ZCOOLKuaiLe",
+        "Noto-Serif-SC",
+        "Noto-Sans-SC-Bold",
+        "zcoolqingkehuangyouti-Regular",
+        "NotoSansCJK-Bold",
+        "SourceHanSansCN-Bold",
+        "SourceHanSansSC-Bold",
+        "ZCOOL_KuHei",
+        "AlimamaDongFangDaKai-Regular",
+        "SourceHanSerifCN-Bold",
+        "zcool-gdh",
+        "SmileySans-Oblique",
+        "Noto-Serif-SC-Bold",
+        "NotoSansHans-Black"
+      ]
+    },
+    {
+      "text": "限定美好",
+      "box": [
+        49,
+        291,
+        297,
+        96
+      ],
+      "font": "SimSun",
+      "postScriptName": "SimSun",
+      "weight": 400,
+      "color": "#391603",
+      "size": 76.6,
+      "lineHeight": 91.9,
+      "baseline": 65.1,
+      "transform": [
+        1,
+        0,
+        0,
+        1,
+        41.1,
+        301.4
+      ],
+      "ink": [
+        49,
+        304,
+        297,
+        71
+      ],
+      "areaRatio": 0.7395833333333334,
+      "notice": "未找到相近字体，兜底候选：宋体（可调整）",
+      "candidates": [
+        "ChillLongCangKaiShu_Regular",
+        "ChillLongCangKaiShu_Bold",
+        "xiaowei",
+        "SourceHanSerifCN-Bold",
+        "Noto-Serif-SC-Bold",
+        "Noto-Sans-SC",
+        "NotoSansSChineseRegular",
+        "Noto-Serif-SC",
+        "SourceHanSerifCN-Regular",
+        "NotoSansCJK-Regular",
+        "SourceHanSansCN-Normal",
+        "SourceHanSansSC-Normal",
+        "SmileySans-Oblique",
+        "Noto-Sans-SC-Bold",
+        "NotoSansCJK-Bold",
+        "SourceHanSansCN-Bold",
+        "SourceHanSansSC-Bold",
+        "zcoolwenyiti",
+        "ZCOOLKuaiLe",
+        "zcool-gdh",
+        "zcoolqingkehuangyouti-Regular",
+        "ZCOOL_KuHei",
+        "AlimamaDongFangDaKai-Regular",
+        "NotoSansHans-Black"
+      ]
+    }
+  ],
+  "geometry": [
+    {
+      "id": "vertical",
+      "box": [
+        20,
+        30,
+        80,
+        260
+      ],
+      "ink": [
+        30,
+        30,
+        60,
+        260
+      ],
+      "size": 64.2
+    },
+    {
+      "id": "columns",
+      "box": [
+        20,
+        30,
+        150,
+        170
+      ],
+      "ink": [
+        20,
+        46,
+        150,
+        138
+      ],
+      "size": 70.8
+    },
+    {
+      "id": "rotated",
+      "box": [
+        20,
+        30,
+        70,
+        280
+      ],
+      "ink": [
+        32,
+        31,
+        47,
+        278
+      ],
+      "size": 61.4
+    },
+    {
+      "id": "negative-rotation",
+      "box": [
+        20,
+        30,
+        70,
+        280
+      ],
+      "ink": [
+        32,
+        31,
+        47,
+        278
+      ],
+      "size": 61.4
+    },
+    {
+      "id": "diagonal",
+      "box": [
+        20,
+        30,
+        220,
+        200
+      ],
+      "ink": [
+        20,
+        63,
+        221,
+        141
+      ],
+      "size": 49.4
+    }
+  ],
+  "constants": {
+    "threshold": 0.78,
+    "open": 0.85,
+    "free": 0.93,
+    "quotas": {
+      "song": 6,
+      "kai": 4,
+      "brush": 6,
+      "hei": 6,
+      "other": 2,
+      "serif": 8,
+      "sans": 8,
+      "hand": 6
+    },
+    "tolerance": 2,
+    "minTitleArea": 0.55,
+    "maxInkHeight": 1.25
+  },
+  "calibration": {
+    "positiveMax": 0.7017688224796371,
+    "negativeMin": 0.48277876301876743,
+    "midpoint": 0.5922737927492023,
+    "sweep": [
+      {
+        "threshold": 0.6,
+        "acceptedPositive": 162,
+        "acceptedNegative": 2
+      },
+      {
+        "threshold": 0.7,
+        "acceptedPositive": 172,
+        "acceptedNegative": 3
+      },
+      {
+        "threshold": 0.75,
+        "acceptedPositive": 180,
+        "acceptedNegative": 3
+      },
+      {
+        "threshold": 0.78,
+        "acceptedPositive": 180,
+        "acceptedNegative": 12
+      },
+      {
+        "threshold": 0.8,
+        "acceptedPositive": 180,
+        "acceptedNegative": 12
+      },
+      {
+        "threshold": 0.85,
+        "acceptedPositive": 180,
+        "acceptedNegative": 18
+      },
+      {
+        "threshold": 0.9,
+        "acceptedPositive": 180,
+        "acceptedNegative": 18
+      }
+    ]
+  },
+  "cases": [
+    {
+      "family": "SimSun",
+      "padding": 0,
+      "paper": "white",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": false,
+      "style": "song",
+      "selected": "Noto Serif SC",
+      "selectedWeight": 400,
+      "selectedStyle": "song",
+      "correct": true,
+      "distance": 0.460992264013777,
+      "directDistance": 0.40549043166270166,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Serif SC",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.460992264013777
+        },
+        {
+          "family": "xiaowei",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.47696816703454425
+        },
+        {
+          "family": "Source Han Serif CN",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.5081110026266002
+        }
+      ]
+    },
+    {
+      "family": "SimSun",
+      "padding": 0,
+      "paper": "paper",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": false,
+      "style": "song",
+      "selected": "Noto Serif SC",
+      "selectedWeight": 400,
+      "selectedStyle": "song",
+      "correct": true,
+      "distance": 0.46066637482241224,
+      "directDistance": 0.4049812888755221,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Serif SC",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.46066637482241224
+        },
+        {
+          "family": "xiaowei",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.4767554659095329
+        },
+        {
+          "family": "Source Han Serif CN",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.5077715646052889
+        }
+      ]
+    },
+    {
+      "family": "SimSun",
+      "padding": 0,
+      "paper": "noise",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": false,
+      "style": "song",
+      "selected": "Noto Serif SC",
+      "selectedWeight": 400,
+      "selectedStyle": "song",
+      "correct": true,
+      "distance": 0.45780946895891056,
+      "directDistance": 0.4039048254750546,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Serif SC",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.45780946895891056
+        },
+        {
+          "family": "xiaowei",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.47352756962250875
+        },
+        {
+          "family": "Source Han Serif CN",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.5046349124944972
+        }
+      ]
+    },
+    {
+      "family": "SimSun",
+      "padding": 0.08,
+      "paper": "white",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": false,
+      "style": "song",
+      "selected": "Noto Serif SC",
+      "selectedWeight": 400,
+      "selectedStyle": "song",
+      "correct": true,
+      "distance": 0.460992264013777,
+      "directDistance": 0.40549043166270166,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Serif SC",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.460992264013777
+        },
+        {
+          "family": "xiaowei",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.47696816703454425
+        },
+        {
+          "family": "Source Han Serif CN",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.5081110026266002
+        }
+      ]
+    },
+    {
+      "family": "SimSun",
+      "padding": 0.08,
+      "paper": "paper",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": false,
+      "style": "song",
+      "selected": "Noto Serif SC",
+      "selectedWeight": 400,
+      "selectedStyle": "song",
+      "correct": true,
+      "distance": 0.46066637482241224,
+      "directDistance": 0.4049812888755221,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Serif SC",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.46066637482241224
+        },
+        {
+          "family": "xiaowei",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.4767554659095329
+        },
+        {
+          "family": "Source Han Serif CN",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.5077715646052889
+        }
+      ]
+    },
+    {
+      "family": "SimSun",
+      "padding": 0.08,
+      "paper": "noise",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": false,
+      "style": "song",
+      "selected": "Noto Serif SC",
+      "selectedWeight": 400,
+      "selectedStyle": "song",
+      "correct": true,
+      "distance": 0.4578375539784481,
+      "directDistance": 0.4037682222928002,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Serif SC",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.4578375539784481
+        },
+        {
+          "family": "xiaowei",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.47354530825306496
+        },
+        {
+          "family": "Source Han Serif CN",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.5046637984733797
+        }
+      ]
+    },
+    {
+      "family": "SimSun",
+      "padding": 0.15,
+      "paper": "white",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": false,
+      "style": "song",
+      "selected": "Noto Serif SC",
+      "selectedWeight": 400,
+      "selectedStyle": "song",
+      "correct": true,
+      "distance": 0.460992264013777,
+      "directDistance": 0.40549043166270166,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Serif SC",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.460992264013777
+        },
+        {
+          "family": "xiaowei",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.47696816703454425
+        },
+        {
+          "family": "Source Han Serif CN",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.5081110026266002
+        }
+      ]
+    },
+    {
+      "family": "SimSun",
+      "padding": 0.15,
+      "paper": "paper",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": false,
+      "style": "song",
+      "selected": "Noto Serif SC",
+      "selectedWeight": 400,
+      "selectedStyle": "song",
+      "correct": true,
+      "distance": 0.46066637482241224,
+      "directDistance": 0.4049812888755221,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Serif SC",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.46066637482241224
+        },
+        {
+          "family": "xiaowei",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.4767554659095329
+        },
+        {
+          "family": "Source Han Serif CN",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.5077715646052889
+        }
+      ]
+    },
+    {
+      "family": "SimSun",
+      "padding": 0.15,
+      "paper": "noise",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": false,
+      "style": "song",
+      "selected": "Noto Serif SC",
+      "selectedWeight": 400,
+      "selectedStyle": "song",
+      "correct": true,
+      "distance": 0.4575640884732031,
+      "directDistance": 0.4044285740933572,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Serif SC",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.4575640884732031
+        },
+        {
+          "family": "xiaowei",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.47326959879345026
+        },
+        {
+          "family": "Source Han Serif CN",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.5045169111961813
+        }
+      ]
+    },
+    {
+      "family": "SimSun",
+      "padding": 0,
+      "paper": "white",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": true,
+      "style": "song",
+      "selected": "Noto Serif SC",
+      "selectedWeight": 400,
+      "selectedStyle": "song",
+      "correct": true,
+      "distance": 0.38833735592038,
+      "directDistance": 0.4170000476817067,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Serif SC",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.38833735592038
+        },
+        {
+          "family": "Source Han Serif CN",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.44036103334635435
+        },
+        {
+          "family": "Source Han Serif CN",
+          "weight": 700,
+          "style": "song",
+          "distance": 0.49142580641481354
+        }
+      ]
+    },
+    {
+      "family": "SimSun",
+      "padding": 0,
+      "paper": "paper",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": true,
+      "style": "song",
+      "selected": "Noto Serif SC",
+      "selectedWeight": 400,
+      "selectedStyle": "song",
+      "correct": true,
+      "distance": 0.3880037364844824,
+      "directDistance": 0.417225059074407,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Serif SC",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.3880037364844824
+        },
+        {
+          "family": "Source Han Serif CN",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.4400423888104834
+        },
+        {
+          "family": "Source Han Serif CN",
+          "weight": 700,
+          "style": "song",
+          "distance": 0.49095140196360026
+        }
+      ]
+    },
+    {
+      "family": "SimSun",
+      "padding": 0,
+      "paper": "noise",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": true,
+      "style": "song",
+      "selected": "Noto Serif SC",
+      "selectedWeight": 400,
+      "selectedStyle": "song",
+      "correct": true,
+      "distance": 0.3875223232330132,
+      "directDistance": 0.41674157933789585,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Serif SC",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.3875223232330132
+        },
+        {
+          "family": "Source Han Serif CN",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.43931176771589414
+        },
+        {
+          "family": "Source Han Serif CN",
+          "weight": 700,
+          "style": "song",
+          "distance": 0.48938165105834486
+        }
+      ]
+    },
+    {
+      "family": "SimSun",
+      "padding": 0.08,
+      "paper": "white",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": true,
+      "style": "song",
+      "selected": "Noto Serif SC",
+      "selectedWeight": 400,
+      "selectedStyle": "song",
+      "correct": true,
+      "distance": 0.38833735592038,
+      "directDistance": 0.4170000476817067,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Serif SC",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.38833735592038
+        },
+        {
+          "family": "Source Han Serif CN",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.44036103334635435
+        },
+        {
+          "family": "Source Han Serif CN",
+          "weight": 700,
+          "style": "song",
+          "distance": 0.49142580641481354
+        }
+      ]
+    },
+    {
+      "family": "SimSun",
+      "padding": 0.08,
+      "paper": "paper",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": true,
+      "style": "song",
+      "selected": "Noto Serif SC",
+      "selectedWeight": 400,
+      "selectedStyle": "song",
+      "correct": true,
+      "distance": 0.3880037364844824,
+      "directDistance": 0.417225059074407,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Serif SC",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.3880037364844824
+        },
+        {
+          "family": "Source Han Serif CN",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.4400423888104834
+        },
+        {
+          "family": "Source Han Serif CN",
+          "weight": 700,
+          "style": "song",
+          "distance": 0.49095140196360026
+        }
+      ]
+    },
+    {
+      "family": "SimSun",
+      "padding": 0.08,
+      "paper": "noise",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": true,
+      "style": "song",
+      "selected": "Noto Serif SC",
+      "selectedWeight": 400,
+      "selectedStyle": "song",
+      "correct": true,
+      "distance": 0.3871485428163313,
+      "directDistance": 0.4167423933924586,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Serif SC",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.3871485428163313
+        },
+        {
+          "family": "Source Han Serif CN",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.4390603857438447
+        },
+        {
+          "family": "Source Han Serif CN",
+          "weight": 700,
+          "style": "song",
+          "distance": 0.4889925421452357
+        }
+      ]
+    },
+    {
+      "family": "SimSun",
+      "padding": 0.15,
+      "paper": "white",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": true,
+      "style": "song",
+      "selected": "Noto Serif SC",
+      "selectedWeight": 400,
+      "selectedStyle": "song",
+      "correct": true,
+      "distance": 0.38833735592038,
+      "directDistance": 0.4170000476817067,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Serif SC",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.38833735592038
+        },
+        {
+          "family": "Source Han Serif CN",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.44036103334635435
+        },
+        {
+          "family": "Source Han Serif CN",
+          "weight": 700,
+          "style": "song",
+          "distance": 0.49142580641481354
+        }
+      ]
+    },
+    {
+      "family": "SimSun",
+      "padding": 0.15,
+      "paper": "paper",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": true,
+      "style": "song",
+      "selected": "Noto Serif SC",
+      "selectedWeight": 400,
+      "selectedStyle": "song",
+      "correct": true,
+      "distance": 0.3880037364844824,
+      "directDistance": 0.417225059074407,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Serif SC",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.3880037364844824
+        },
+        {
+          "family": "Source Han Serif CN",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.4400423888104834
+        },
+        {
+          "family": "Source Han Serif CN",
+          "weight": 700,
+          "style": "song",
+          "distance": 0.49095140196360026
+        }
+      ]
+    },
+    {
+      "family": "SimSun",
+      "padding": 0.15,
+      "paper": "noise",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": true,
+      "style": "song",
+      "selected": "Noto Serif SC",
+      "selectedWeight": 400,
+      "selectedStyle": "song",
+      "correct": true,
+      "distance": 0.3875223232330132,
+      "directDistance": 0.41674157933789585,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Serif SC",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.3875223232330132
+        },
+        {
+          "family": "Source Han Serif CN",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.43931176771589414
+        },
+        {
+          "family": "Source Han Serif CN",
+          "weight": 700,
+          "style": "song",
+          "distance": 0.48938165105834486
+        }
+      ]
+    },
+    {
+      "family": "KaiTi",
+      "padding": 0,
+      "paper": "white",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": false,
+      "style": "kai",
+      "selected": "xiaowei",
+      "selectedWeight": 400,
+      "selectedStyle": "song",
+      "correct": false,
+      "distance": 0.5868306413498813,
+      "directDistance": 0.5580080247664345,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "xiaowei",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.5868306413498813
+        },
+        {
+          "family": "ChillLongCangKaiShu",
+          "weight": 400,
+          "style": "kai",
+          "distance": 0.7308380115006654
+        },
+        {
+          "family": "Source Han Serif CN",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.7482082719824371
+        }
+      ]
+    },
+    {
+      "family": "KaiTi",
+      "padding": 0,
+      "paper": "paper",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": false,
+      "style": "kai",
+      "selected": "xiaowei",
+      "selectedWeight": 400,
+      "selectedStyle": "song",
+      "correct": false,
+      "distance": 0.5866766307720473,
+      "directDistance": 0.5578763166436879,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "xiaowei",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.5866766307720473
+        },
+        {
+          "family": "ChillLongCangKaiShu",
+          "weight": 400,
+          "style": "kai",
+          "distance": 0.7306838776686927
+        },
+        {
+          "family": "Source Han Serif CN",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.748055305152106
+        }
+      ]
+    },
+    {
+      "family": "KaiTi",
+      "padding": 0,
+      "paper": "noise",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": false,
+      "style": "kai",
+      "selected": "xiaowei",
+      "selectedWeight": 400,
+      "selectedStyle": "song",
+      "correct": false,
+      "distance": 0.5837557707310899,
+      "directDistance": 0.5569000851486785,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "xiaowei",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.5837557707310899
+        },
+        {
+          "family": "ChillLongCangKaiShu",
+          "weight": 400,
+          "style": "kai",
+          "distance": 0.7281606309154428
+        },
+        {
+          "family": "Source Han Serif CN",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.743380279027238
+        }
+      ]
+    },
+    {
+      "family": "KaiTi",
+      "padding": 0.08,
+      "paper": "white",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": false,
+      "style": "kai",
+      "selected": "xiaowei",
+      "selectedWeight": 400,
+      "selectedStyle": "song",
+      "correct": false,
+      "distance": 0.5747106396228762,
+      "directDistance": 0.624385274896381,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "xiaowei",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.5747106396228762
+        },
+        {
+          "family": "ChillLongCangKaiShu",
+          "weight": 400,
+          "style": "kai",
+          "distance": 0.726287397300935
+        },
+        {
+          "family": "Source Han Serif CN",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.7464276528120654
+        }
+      ]
+    },
+    {
+      "family": "KaiTi",
+      "padding": 0.08,
+      "paper": "paper",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": false,
+      "style": "kai",
+      "selected": "xiaowei",
+      "selectedWeight": 400,
+      "selectedStyle": "song",
+      "correct": false,
+      "distance": 0.57471606790111,
+      "directDistance": 0.6242973843325399,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "xiaowei",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.57471606790111
+        },
+        {
+          "family": "ChillLongCangKaiShu",
+          "weight": 400,
+          "style": "kai",
+          "distance": 0.7261401062674462
+        },
+        {
+          "family": "Source Han Serif CN",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.7463705741622241
+        }
+      ]
+    },
+    {
+      "family": "KaiTi",
+      "padding": 0.08,
+      "paper": "noise",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": false,
+      "style": "kai",
+      "selected": "xiaowei",
+      "selectedWeight": 400,
+      "selectedStyle": "song",
+      "correct": false,
+      "distance": 0.5718873395470101,
+      "directDistance": 0.6227566980828088,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "xiaowei",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.5718873395470101
+        },
+        {
+          "family": "ChillLongCangKaiShu",
+          "weight": 400,
+          "style": "kai",
+          "distance": 0.7234684316531215
+        },
+        {
+          "family": "Source Han Serif CN",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.7419155267007723
+        }
+      ]
+    },
+    {
+      "family": "KaiTi",
+      "padding": 0.15,
+      "paper": "white",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": false,
+      "style": "kai",
+      "selected": "xiaowei",
+      "selectedWeight": 400,
+      "selectedStyle": "song",
+      "correct": false,
+      "distance": 0.5737679069775024,
+      "directDistance": 0.6821184290584941,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "xiaowei",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.5737679069775024
+        },
+        {
+          "family": "ChillLongCangKaiShu",
+          "weight": 400,
+          "style": "kai",
+          "distance": 0.7256194355985591
+        },
+        {
+          "family": "Source Han Serif CN",
+          "weight": 700,
+          "style": "song",
+          "distance": 0.7437425590985653
+        }
+      ]
+    },
+    {
+      "family": "KaiTi",
+      "padding": 0.15,
+      "paper": "paper",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": false,
+      "style": "kai",
+      "selected": "xiaowei",
+      "selectedWeight": 400,
+      "selectedStyle": "song",
+      "correct": false,
+      "distance": 0.5737344241223836,
+      "directDistance": 0.6819766048852314,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "xiaowei",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.5737344241223836
+        },
+        {
+          "family": "ChillLongCangKaiShu",
+          "weight": 400,
+          "style": "kai",
+          "distance": 0.7255267389817662
+        },
+        {
+          "family": "Source Han Serif CN",
+          "weight": 700,
+          "style": "song",
+          "distance": 0.7436582847283092
+        }
+      ]
+    },
+    {
+      "family": "KaiTi",
+      "padding": 0.15,
+      "paper": "noise",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": false,
+      "style": "kai",
+      "selected": "xiaowei",
+      "selectedWeight": 400,
+      "selectedStyle": "song",
+      "correct": false,
+      "distance": 0.5690617399461477,
+      "directDistance": 0.6792953922672749,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "xiaowei",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.5690617399461477
+        },
+        {
+          "family": "ChillLongCangKaiShu",
+          "weight": 400,
+          "style": "kai",
+          "distance": 0.7210931587125169
+        },
+        {
+          "family": "Source Han Serif CN",
+          "weight": 700,
+          "style": "song",
+          "distance": 0.7347620636720602
+        }
+      ]
+    },
+    {
+      "family": "KaiTi",
+      "padding": 0,
+      "paper": "white",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": true,
+      "style": "kai",
+      "selected": "xiaowei",
+      "selectedWeight": 400,
+      "selectedStyle": "song",
+      "correct": false,
+      "distance": 0.7017688224796371,
+      "directDistance": 0.6128025446250253,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "xiaowei",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.7017688224796371
+        },
+        {
+          "family": "ChillLongCangKaiShu",
+          "weight": 700,
+          "style": "kai",
+          "distance": 0.7561078114058911
+        },
+        {
+          "family": "ChillLongCangKaiShu",
+          "weight": 400,
+          "style": "kai",
+          "distance": 0.7805991191877388
+        }
+      ]
+    },
+    {
+      "family": "KaiTi",
+      "padding": 0,
+      "paper": "paper",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": true,
+      "style": "kai",
+      "selected": "xiaowei",
+      "selectedWeight": 400,
+      "selectedStyle": "song",
+      "correct": false,
+      "distance": 0.7016132793163341,
+      "directDistance": 0.6126199043117022,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "xiaowei",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.7016132793163341
+        },
+        {
+          "family": "ChillLongCangKaiShu",
+          "weight": 700,
+          "style": "kai",
+          "distance": 0.7560006631690434
+        },
+        {
+          "family": "ChillLongCangKaiShu",
+          "weight": 400,
+          "style": "kai",
+          "distance": 0.7805883465264605
+        }
+      ]
+    },
+    {
+      "family": "KaiTi",
+      "padding": 0,
+      "paper": "noise",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": true,
+      "style": "kai",
+      "selected": "xiaowei",
+      "selectedWeight": 400,
+      "selectedStyle": "song",
+      "correct": false,
+      "distance": 0.6999920522782203,
+      "directDistance": 0.6122362098185506,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "xiaowei",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.6999920522782203
+        },
+        {
+          "family": "ChillLongCangKaiShu",
+          "weight": 700,
+          "style": "kai",
+          "distance": 0.7549583940400317
+        },
+        {
+          "family": "ZCOOL KuaiLe",
+          "weight": 400,
+          "style": "brush",
+          "distance": 0.7790939483596722
+        }
+      ]
+    },
+    {
+      "family": "KaiTi",
+      "padding": 0.08,
+      "paper": "white",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": true,
+      "style": "kai",
+      "selected": "xiaowei",
+      "selectedWeight": 400,
+      "selectedStyle": "song",
+      "correct": false,
+      "distance": 0.7017688224796371,
+      "directDistance": 0.6128025446250253,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "xiaowei",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.7017688224796371
+        },
+        {
+          "family": "ChillLongCangKaiShu",
+          "weight": 700,
+          "style": "kai",
+          "distance": 0.7561078114058911
+        },
+        {
+          "family": "ChillLongCangKaiShu",
+          "weight": 400,
+          "style": "kai",
+          "distance": 0.7805991191877388
+        }
+      ]
+    },
+    {
+      "family": "KaiTi",
+      "padding": 0.08,
+      "paper": "paper",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": true,
+      "style": "kai",
+      "selected": "xiaowei",
+      "selectedWeight": 400,
+      "selectedStyle": "song",
+      "correct": false,
+      "distance": 0.7016132793163341,
+      "directDistance": 0.6126199043117022,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "xiaowei",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.7016132793163341
+        },
+        {
+          "family": "ChillLongCangKaiShu",
+          "weight": 700,
+          "style": "kai",
+          "distance": 0.7560006631690434
+        },
+        {
+          "family": "ChillLongCangKaiShu",
+          "weight": 400,
+          "style": "kai",
+          "distance": 0.7805883465264605
+        }
+      ]
+    },
+    {
+      "family": "KaiTi",
+      "padding": 0.08,
+      "paper": "noise",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": true,
+      "style": "kai",
+      "selected": "xiaowei",
+      "selectedWeight": 400,
+      "selectedStyle": "song",
+      "correct": false,
+      "distance": 0.7001132311638818,
+      "directDistance": 0.61225292753858,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "xiaowei",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.7001132311638818
+        },
+        {
+          "family": "ChillLongCangKaiShu",
+          "weight": 700,
+          "style": "kai",
+          "distance": 0.7549586073028943
+        },
+        {
+          "family": "ZCOOL KuaiLe",
+          "weight": 400,
+          "style": "brush",
+          "distance": 0.7791092633064454
+        }
+      ]
+    },
+    {
+      "family": "KaiTi",
+      "padding": 0.15,
+      "paper": "white",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": true,
+      "style": "kai",
+      "selected": "xiaowei",
+      "selectedWeight": 400,
+      "selectedStyle": "song",
+      "correct": false,
+      "distance": 0.7017688224796371,
+      "directDistance": 0.6128025446250253,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "xiaowei",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.7017688224796371
+        },
+        {
+          "family": "ChillLongCangKaiShu",
+          "weight": 700,
+          "style": "kai",
+          "distance": 0.7561078114058911
+        },
+        {
+          "family": "ChillLongCangKaiShu",
+          "weight": 400,
+          "style": "kai",
+          "distance": 0.7805991191877388
+        }
+      ]
+    },
+    {
+      "family": "KaiTi",
+      "padding": 0.15,
+      "paper": "paper",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": true,
+      "style": "kai",
+      "selected": "xiaowei",
+      "selectedWeight": 400,
+      "selectedStyle": "song",
+      "correct": false,
+      "distance": 0.7016132793163341,
+      "directDistance": 0.6126199043117022,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "xiaowei",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.7016132793163341
+        },
+        {
+          "family": "ChillLongCangKaiShu",
+          "weight": 700,
+          "style": "kai",
+          "distance": 0.7560006631690434
+        },
+        {
+          "family": "ChillLongCangKaiShu",
+          "weight": 400,
+          "style": "kai",
+          "distance": 0.7805883465264605
+        }
+      ]
+    },
+    {
+      "family": "KaiTi",
+      "padding": 0.15,
+      "paper": "noise",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": true,
+      "style": "kai",
+      "selected": "xiaowei",
+      "selectedWeight": 400,
+      "selectedStyle": "song",
+      "correct": false,
+      "distance": 0.7003024412782477,
+      "directDistance": 0.6124882166024728,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "xiaowei",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.7003024412782477
+        },
+        {
+          "family": "ChillLongCangKaiShu",
+          "weight": 700,
+          "style": "kai",
+          "distance": 0.7549227615313155
+        },
+        {
+          "family": "ZCOOL KuaiLe",
+          "weight": 400,
+          "style": "brush",
+          "distance": 0.7792018126941004
+        }
+      ]
+    },
+    {
+      "family": "SimHei",
+      "padding": 0,
+      "paper": "white",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": false,
+      "style": "hei",
+      "selected": "Noto Sans S Chinese",
+      "selectedWeight": 400,
+      "selectedStyle": "hei",
+      "correct": true,
+      "distance": 0.30986274066571823,
+      "directDistance": 0.09460767221541512,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans S Chinese",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.30986274066571823
+        },
+        {
+          "family": "Noto Sans CJK",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.311389740752145
+        },
+        {
+          "family": "Source Han Sans CN",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.311389740752145
+        }
+      ]
+    },
+    {
+      "family": "SimHei",
+      "padding": 0,
+      "paper": "paper",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": false,
+      "style": "hei",
+      "selected": "Noto Sans S Chinese",
+      "selectedWeight": 400,
+      "selectedStyle": "hei",
+      "correct": true,
+      "distance": 0.30980343984350794,
+      "directDistance": 0.09454328164376596,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans S Chinese",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.30980343984350794
+        },
+        {
+          "family": "Noto Sans CJK",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.31136819800329546
+        },
+        {
+          "family": "Source Han Sans CN",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.31136819800329546
+        }
+      ]
+    },
+    {
+      "family": "SimHei",
+      "padding": 0,
+      "paper": "noise",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": false,
+      "style": "hei",
+      "selected": "Noto Sans S Chinese",
+      "selectedWeight": 400,
+      "selectedStyle": "hei",
+      "correct": true,
+      "distance": 0.3086112110555844,
+      "directDistance": 0.09427516138772986,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans S Chinese",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.3086112110555844
+        },
+        {
+          "family": "Noto Sans CJK",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.31031644712037915
+        },
+        {
+          "family": "Source Han Sans CN",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.31031644712037915
+        }
+      ]
+    },
+    {
+      "family": "SimHei",
+      "padding": 0.08,
+      "paper": "white",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": false,
+      "style": "hei",
+      "selected": "Noto Sans S Chinese",
+      "selectedWeight": 400,
+      "selectedStyle": "hei",
+      "correct": true,
+      "distance": 0.36868422001904405,
+      "directDistance": 0.2057235160557438,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans S Chinese",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.36868422001904405
+        },
+        {
+          "family": "Noto Sans SC",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.36994086419809
+        },
+        {
+          "family": "Noto Serif SC",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.39289827407661004
+        }
+      ]
+    },
+    {
+      "family": "SimHei",
+      "padding": 0.08,
+      "paper": "paper",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": false,
+      "style": "hei",
+      "selected": "Noto Sans S Chinese",
+      "selectedWeight": 400,
+      "selectedStyle": "hei",
+      "correct": true,
+      "distance": 0.36862297198759014,
+      "directDistance": 0.20560182774866584,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans S Chinese",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.36862297198759014
+        },
+        {
+          "family": "Noto Sans SC",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.369878242928388
+        },
+        {
+          "family": "Noto Serif SC",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.3929001611044617
+        }
+      ]
+    },
+    {
+      "family": "SimHei",
+      "padding": 0.08,
+      "paper": "noise",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": false,
+      "style": "hei",
+      "selected": "Noto Sans S Chinese",
+      "selectedWeight": 400,
+      "selectedStyle": "hei",
+      "correct": true,
+      "distance": 0.3681083060933401,
+      "directDistance": 0.2050874590207704,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans S Chinese",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.3681083060933401
+        },
+        {
+          "family": "Noto Sans SC",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.3692778763652927
+        },
+        {
+          "family": "Noto Serif SC",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.39243541378932956
+        }
+      ]
+    },
+    {
+      "family": "SimHei",
+      "padding": 0.15,
+      "paper": "white",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": false,
+      "style": "hei",
+      "selected": "Noto Sans S Chinese",
+      "selectedWeight": 400,
+      "selectedStyle": "hei",
+      "correct": true,
+      "distance": 0.36868422001904405,
+      "directDistance": 0.2057235160557438,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans S Chinese",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.36868422001904405
+        },
+        {
+          "family": "Noto Sans SC",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.36994086419809
+        },
+        {
+          "family": "Noto Serif SC",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.39289827407661004
+        }
+      ]
+    },
+    {
+      "family": "SimHei",
+      "padding": 0.15,
+      "paper": "paper",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": false,
+      "style": "hei",
+      "selected": "Noto Sans S Chinese",
+      "selectedWeight": 400,
+      "selectedStyle": "hei",
+      "correct": true,
+      "distance": 0.36862297198759014,
+      "directDistance": 0.20560182774866584,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans S Chinese",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.36862297198759014
+        },
+        {
+          "family": "Noto Sans SC",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.369878242928388
+        },
+        {
+          "family": "Noto Serif SC",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.3929001611044617
+        }
+      ]
+    },
+    {
+      "family": "SimHei",
+      "padding": 0.15,
+      "paper": "noise",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": false,
+      "style": "hei",
+      "selected": "Noto Sans S Chinese",
+      "selectedWeight": 400,
+      "selectedStyle": "hei",
+      "correct": true,
+      "distance": 0.3681083060933401,
+      "directDistance": 0.2050874590207704,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans S Chinese",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.3681083060933401
+        },
+        {
+          "family": "Noto Sans SC",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.3692778763652927
+        },
+        {
+          "family": "Noto Serif SC",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.39243541378932956
+        }
+      ]
+    },
+    {
+      "family": "SimHei",
+      "padding": 0,
+      "paper": "white",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": true,
+      "style": "hei",
+      "selected": "Noto Sans S Chinese",
+      "selectedWeight": 400,
+      "selectedStyle": "hei",
+      "correct": true,
+      "distance": 0.2528524377228859,
+      "directDistance": 0.1716947257483577,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans S Chinese",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.2528524377228859
+        },
+        {
+          "family": "Noto Sans CJK",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.2712910119202882
+        },
+        {
+          "family": "Source Han Sans CN",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.2712910119202882
+        }
+      ]
+    },
+    {
+      "family": "SimHei",
+      "padding": 0,
+      "paper": "paper",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": true,
+      "style": "hei",
+      "selected": "Noto Sans S Chinese",
+      "selectedWeight": 400,
+      "selectedStyle": "hei",
+      "correct": true,
+      "distance": 0.252891280618778,
+      "directDistance": 0.17186319676994424,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans S Chinese",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.252891280618778
+        },
+        {
+          "family": "Noto Sans CJK",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.2713961315996469
+        },
+        {
+          "family": "Source Han Sans CN",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.2713961315996469
+        }
+      ]
+    },
+    {
+      "family": "SimHei",
+      "padding": 0,
+      "paper": "noise",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": true,
+      "style": "hei",
+      "selected": "Noto Sans S Chinese",
+      "selectedWeight": 400,
+      "selectedStyle": "hei",
+      "correct": true,
+      "distance": 0.2524068005147898,
+      "directDistance": 0.17138908671759037,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans S Chinese",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.2524068005147898
+        },
+        {
+          "family": "Noto Sans CJK",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.27093486700235697
+        },
+        {
+          "family": "Source Han Sans CN",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.27093486700235697
+        }
+      ]
+    },
+    {
+      "family": "SimHei",
+      "padding": 0.08,
+      "paper": "white",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": true,
+      "style": "hei",
+      "selected": "Noto Sans S Chinese",
+      "selectedWeight": 400,
+      "selectedStyle": "hei",
+      "correct": true,
+      "distance": 0.2528524377228859,
+      "directDistance": 0.1716947257483577,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans S Chinese",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.2528524377228859
+        },
+        {
+          "family": "Noto Sans CJK",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.2712910119202882
+        },
+        {
+          "family": "Source Han Sans CN",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.2712910119202882
+        }
+      ]
+    },
+    {
+      "family": "SimHei",
+      "padding": 0.08,
+      "paper": "paper",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": true,
+      "style": "hei",
+      "selected": "Noto Sans S Chinese",
+      "selectedWeight": 400,
+      "selectedStyle": "hei",
+      "correct": true,
+      "distance": 0.252891280618778,
+      "directDistance": 0.17186319676994424,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans S Chinese",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.252891280618778
+        },
+        {
+          "family": "Noto Sans CJK",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.2713961315996469
+        },
+        {
+          "family": "Source Han Sans CN",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.2713961315996469
+        }
+      ]
+    },
+    {
+      "family": "SimHei",
+      "padding": 0.08,
+      "paper": "noise",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": true,
+      "style": "hei",
+      "selected": "Noto Sans S Chinese",
+      "selectedWeight": 400,
+      "selectedStyle": "hei",
+      "correct": true,
+      "distance": 0.2527161295576257,
+      "directDistance": 0.1717925145024972,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans S Chinese",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.2527161295576257
+        },
+        {
+          "family": "Noto Sans CJK",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.2711792224783465
+        },
+        {
+          "family": "Source Han Sans CN",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.2711792224783465
+        }
+      ]
+    },
+    {
+      "family": "SimHei",
+      "padding": 0.15,
+      "paper": "white",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": true,
+      "style": "hei",
+      "selected": "Noto Sans S Chinese",
+      "selectedWeight": 400,
+      "selectedStyle": "hei",
+      "correct": true,
+      "distance": 0.2824184880225611,
+      "directDistance": 0.22683310417906036,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans S Chinese",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.2824184880225611
+        },
+        {
+          "family": "Noto Sans CJK",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.28282455027265097
+        },
+        {
+          "family": "Source Han Sans CN",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.28282455027265097
+        }
+      ]
+    },
+    {
+      "family": "SimHei",
+      "padding": 0.15,
+      "paper": "paper",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": true,
+      "style": "hei",
+      "selected": "Noto Sans S Chinese",
+      "selectedWeight": 400,
+      "selectedStyle": "hei",
+      "correct": true,
+      "distance": 0.2824444112797126,
+      "directDistance": 0.22701084192234122,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans S Chinese",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.2824444112797126
+        },
+        {
+          "family": "Noto Sans CJK",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.282946870319409
+        },
+        {
+          "family": "Source Han Sans CN",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.282946870319409
+        }
+      ]
+    },
+    {
+      "family": "SimHei",
+      "padding": 0.15,
+      "paper": "noise",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": true,
+      "style": "hei",
+      "selected": "Noto Sans S Chinese",
+      "selectedWeight": 400,
+      "selectedStyle": "hei",
+      "correct": true,
+      "distance": 0.2821298052392363,
+      "directDistance": 0.22658986097946335,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans S Chinese",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.2821298052392363
+        },
+        {
+          "family": "Noto Sans CJK",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.282572435185202
+        },
+        {
+          "family": "Source Han Sans CN",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.282572435185202
+        }
+      ]
+    },
+    {
+      "family": "FangSong",
+      "padding": 0,
+      "paper": "white",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": false,
+      "style": "song",
+      "selected": "xiaowei",
+      "selectedWeight": 400,
+      "selectedStyle": "song",
+      "correct": true,
+      "distance": 0.5701809698131821,
+      "directDistance": 0.4137445473151511,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "xiaowei",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.5701809698131821
+        },
+        {
+          "family": "Source Han Serif CN",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.6773989757948252
+        },
+        {
+          "family": "Noto Serif SC",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.6917900931314687
+        }
+      ]
+    },
+    {
+      "family": "FangSong",
+      "padding": 0,
+      "paper": "paper",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": false,
+      "style": "song",
+      "selected": "xiaowei",
+      "selectedWeight": 400,
+      "selectedStyle": "song",
+      "correct": true,
+      "distance": 0.5700862060834324,
+      "directDistance": 0.4136938067781701,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "xiaowei",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.5700862060834324
+        },
+        {
+          "family": "Source Han Serif CN",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.6772456029488594
+        },
+        {
+          "family": "Noto Serif SC",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.6916258610740834
+        }
+      ]
+    },
+    {
+      "family": "FangSong",
+      "padding": 0,
+      "paper": "noise",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": false,
+      "style": "song",
+      "selected": "xiaowei",
+      "selectedWeight": 400,
+      "selectedStyle": "song",
+      "correct": true,
+      "distance": 0.5647127940639226,
+      "directDistance": 0.4118826219031334,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "xiaowei",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.5647127940639226
+        },
+        {
+          "family": "Source Han Serif CN",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.6698657990492257
+        },
+        {
+          "family": "Noto Serif SC",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.6839393919411018
+        }
+      ]
+    },
+    {
+      "family": "FangSong",
+      "padding": 0.08,
+      "paper": "white",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": false,
+      "style": "song",
+      "selected": "xiaowei",
+      "selectedWeight": 400,
+      "selectedStyle": "song",
+      "correct": true,
+      "distance": 0.5701809698131821,
+      "directDistance": 0.4137445473151511,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "xiaowei",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.5701809698131821
+        },
+        {
+          "family": "Source Han Serif CN",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.6773989757948252
+        },
+        {
+          "family": "Noto Serif SC",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.6917900931314687
+        }
+      ]
+    },
+    {
+      "family": "FangSong",
+      "padding": 0.08,
+      "paper": "paper",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": false,
+      "style": "song",
+      "selected": "xiaowei",
+      "selectedWeight": 400,
+      "selectedStyle": "song",
+      "correct": true,
+      "distance": 0.5700862060834324,
+      "directDistance": 0.4136938067781701,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "xiaowei",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.5700862060834324
+        },
+        {
+          "family": "Source Han Serif CN",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.6772456029488594
+        },
+        {
+          "family": "Noto Serif SC",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.6916258610740834
+        }
+      ]
+    },
+    {
+      "family": "FangSong",
+      "padding": 0.08,
+      "paper": "noise",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": false,
+      "style": "song",
+      "selected": "xiaowei",
+      "selectedWeight": 400,
+      "selectedStyle": "song",
+      "correct": true,
+      "distance": 0.5666629337559632,
+      "directDistance": 0.4126612351238114,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "xiaowei",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.5666629337559632
+        },
+        {
+          "family": "Source Han Serif CN",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.6725423605951397
+        },
+        {
+          "family": "Noto Serif SC",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.6866977155800901
+        }
+      ]
+    },
+    {
+      "family": "FangSong",
+      "padding": 0.15,
+      "paper": "white",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": false,
+      "style": "song",
+      "selected": "xiaowei",
+      "selectedWeight": 400,
+      "selectedStyle": "song",
+      "correct": true,
+      "distance": 0.5833117851107159,
+      "directDistance": 0.49059558369240686,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "xiaowei",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.5833117851107159
+        },
+        {
+          "family": "Source Han Serif CN",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.6906627173408213
+        },
+        {
+          "family": "Noto Serif SC",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.705001895094217
+        }
+      ]
+    },
+    {
+      "family": "FangSong",
+      "padding": 0.15,
+      "paper": "paper",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": false,
+      "style": "song",
+      "selected": "xiaowei",
+      "selectedWeight": 400,
+      "selectedStyle": "song",
+      "correct": true,
+      "distance": 0.5832857408294173,
+      "directDistance": 0.4904793488617652,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "xiaowei",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.5832857408294173
+        },
+        {
+          "family": "Source Han Serif CN",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.690612433018838
+        },
+        {
+          "family": "Noto Serif SC",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.7050022609242076
+        }
+      ]
+    },
+    {
+      "family": "FangSong",
+      "padding": 0.15,
+      "paper": "noise",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": false,
+      "style": "song",
+      "selected": "xiaowei",
+      "selectedWeight": 400,
+      "selectedStyle": "song",
+      "correct": true,
+      "distance": 0.5802832326038598,
+      "directDistance": 0.48940554344852544,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "xiaowei",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.5802832326038598
+        },
+        {
+          "family": "Source Han Serif CN",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.6862855587335274
+        },
+        {
+          "family": "Noto Serif SC",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.7005593623266709
+        }
+      ]
+    },
+    {
+      "family": "FangSong",
+      "padding": 0,
+      "paper": "white",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": true,
+      "style": "song",
+      "selected": "Source Han Serif CN",
+      "selectedWeight": 400,
+      "selectedStyle": "song",
+      "correct": true,
+      "distance": 0.6789758916517281,
+      "directDistance": 0.4248890905970984,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Source Han Serif CN",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.6789758916517281
+        },
+        {
+          "family": "xiaowei",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.6972851020970159
+        },
+        {
+          "family": "Noto Serif SC",
+          "weight": 700,
+          "style": "song",
+          "distance": 0.7002600260190379
+        }
+      ]
+    },
+    {
+      "family": "FangSong",
+      "padding": 0,
+      "paper": "paper",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": true,
+      "style": "song",
+      "selected": "Source Han Serif CN",
+      "selectedWeight": 400,
+      "selectedStyle": "song",
+      "correct": true,
+      "distance": 0.678849041206187,
+      "directDistance": 0.42473954222100785,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Source Han Serif CN",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.678849041206187
+        },
+        {
+          "family": "xiaowei",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.6972402982260619
+        },
+        {
+          "family": "Noto Serif SC",
+          "weight": 700,
+          "style": "song",
+          "distance": 0.7001173123230321
+        }
+      ]
+    },
+    {
+      "family": "FangSong",
+      "padding": 0,
+      "paper": "noise",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": true,
+      "style": "song",
+      "selected": "Source Han Serif CN",
+      "selectedWeight": 400,
+      "selectedStyle": "song",
+      "correct": true,
+      "distance": 0.6768982572492934,
+      "directDistance": 0.424439395881934,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Source Han Serif CN",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.6768982572492934
+        },
+        {
+          "family": "xiaowei",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.6952712938257678
+        },
+        {
+          "family": "Noto Serif SC",
+          "weight": 700,
+          "style": "song",
+          "distance": 0.6968853103024714
+        }
+      ]
+    },
+    {
+      "family": "FangSong",
+      "padding": 0.08,
+      "paper": "white",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": true,
+      "style": "song",
+      "selected": "Source Han Serif CN",
+      "selectedWeight": 400,
+      "selectedStyle": "song",
+      "correct": true,
+      "distance": 0.6789758916517281,
+      "directDistance": 0.4248890905970984,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Source Han Serif CN",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.6789758916517281
+        },
+        {
+          "family": "xiaowei",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.6972851020970159
+        },
+        {
+          "family": "Noto Serif SC",
+          "weight": 700,
+          "style": "song",
+          "distance": 0.7002600260190379
+        }
+      ]
+    },
+    {
+      "family": "FangSong",
+      "padding": 0.08,
+      "paper": "paper",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": true,
+      "style": "song",
+      "selected": "Source Han Serif CN",
+      "selectedWeight": 400,
+      "selectedStyle": "song",
+      "correct": true,
+      "distance": 0.678849041206187,
+      "directDistance": 0.42473954222100785,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Source Han Serif CN",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.678849041206187
+        },
+        {
+          "family": "xiaowei",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.6972402982260619
+        },
+        {
+          "family": "Noto Serif SC",
+          "weight": 700,
+          "style": "song",
+          "distance": 0.7001173123230321
+        }
+      ]
+    },
+    {
+      "family": "FangSong",
+      "padding": 0.08,
+      "paper": "noise",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": true,
+      "style": "song",
+      "selected": "Source Han Serif CN",
+      "selectedWeight": 400,
+      "selectedStyle": "song",
+      "correct": true,
+      "distance": 0.6772451308121734,
+      "directDistance": 0.4244447979891326,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Source Han Serif CN",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.6772451308121734
+        },
+        {
+          "family": "xiaowei",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.6954780051377083
+        },
+        {
+          "family": "Noto Serif SC",
+          "weight": 700,
+          "style": "song",
+          "distance": 0.6971300380566257
+        }
+      ]
+    },
+    {
+      "family": "FangSong",
+      "padding": 0.15,
+      "paper": "white",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": true,
+      "style": "song",
+      "selected": "Source Han Serif CN",
+      "selectedWeight": 400,
+      "selectedStyle": "song",
+      "correct": true,
+      "distance": 0.6789758916517281,
+      "directDistance": 0.4248890905970984,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Source Han Serif CN",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.6789758916517281
+        },
+        {
+          "family": "xiaowei",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.6972851020970159
+        },
+        {
+          "family": "Noto Serif SC",
+          "weight": 700,
+          "style": "song",
+          "distance": 0.7002600260190379
+        }
+      ]
+    },
+    {
+      "family": "FangSong",
+      "padding": 0.15,
+      "paper": "paper",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": true,
+      "style": "song",
+      "selected": "Source Han Serif CN",
+      "selectedWeight": 400,
+      "selectedStyle": "song",
+      "correct": true,
+      "distance": 0.678849041206187,
+      "directDistance": 0.42473954222100785,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Source Han Serif CN",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.678849041206187
+        },
+        {
+          "family": "xiaowei",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.6972402982260619
+        },
+        {
+          "family": "Noto Serif SC",
+          "weight": 700,
+          "style": "song",
+          "distance": 0.7001173123230321
+        }
+      ]
+    },
+    {
+      "family": "FangSong",
+      "padding": 0.15,
+      "paper": "noise",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": true,
+      "style": "song",
+      "selected": "Source Han Serif CN",
+      "selectedWeight": 400,
+      "selectedStyle": "song",
+      "correct": true,
+      "distance": 0.6772331066846384,
+      "directDistance": 0.4245293355632181,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Source Han Serif CN",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.6772331066846384
+        },
+        {
+          "family": "xiaowei",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.6954558845638358
+        },
+        {
+          "family": "Noto Serif SC",
+          "weight": 700,
+          "style": "song",
+          "distance": 0.6973426942964437
+        }
+      ]
+    },
+    {
+      "family": "Microsoft YaHei",
+      "padding": 0,
+      "paper": "white",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": false,
+      "style": "hei",
+      "selected": "Noto Sans SC",
+      "selectedWeight": 400,
+      "selectedStyle": "hei",
+      "correct": true,
+      "distance": 0.3385868234670223,
+      "directDistance": 0.03910666126049655,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans SC",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.3385868234670223
+        },
+        {
+          "family": "Noto Sans S Chinese",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.3510789782929379
+        },
+        {
+          "family": "Noto Serif SC",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.4130916547334024
+        }
+      ]
+    },
+    {
+      "family": "Microsoft YaHei",
+      "padding": 0,
+      "paper": "paper",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": false,
+      "style": "hei",
+      "selected": "Noto Sans SC",
+      "selectedWeight": 400,
+      "selectedStyle": "hei",
+      "correct": true,
+      "distance": 0.3385021186597432,
+      "directDistance": 0.039104136253991735,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans SC",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.3385021186597432
+        },
+        {
+          "family": "Noto Sans S Chinese",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.3509828316696068
+        },
+        {
+          "family": "Noto Serif SC",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.4130955380139948
+        }
+      ]
+    },
+    {
+      "family": "Microsoft YaHei",
+      "padding": 0,
+      "paper": "noise",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": false,
+      "style": "hei",
+      "selected": "Noto Sans SC",
+      "selectedWeight": 400,
+      "selectedStyle": "hei",
+      "correct": true,
+      "distance": 0.33712779576887175,
+      "directDistance": 0.03918679954680651,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans SC",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.33712779576887175
+        },
+        {
+          "family": "Noto Sans S Chinese",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.3496090026434445
+        },
+        {
+          "family": "Noto Serif SC",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.4121902782240127
+        }
+      ]
+    },
+    {
+      "family": "Microsoft YaHei",
+      "padding": 0.08,
+      "paper": "white",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": false,
+      "style": "hei",
+      "selected": "Noto Sans SC",
+      "selectedWeight": 400,
+      "selectedStyle": "hei",
+      "correct": true,
+      "distance": 0.3564559726326887,
+      "directDistance": 0.221348271097996,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans SC",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.3564559726326887
+        },
+        {
+          "family": "Noto Sans S Chinese",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.3776132266155416
+        },
+        {
+          "family": "Noto Serif SC",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.42548459667186056
+        }
+      ]
+    },
+    {
+      "family": "Microsoft YaHei",
+      "padding": 0.08,
+      "paper": "paper",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": false,
+      "style": "hei",
+      "selected": "Noto Sans SC",
+      "selectedWeight": 400,
+      "selectedStyle": "hei",
+      "correct": true,
+      "distance": 0.3563460698343391,
+      "directDistance": 0.2212464919602747,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans SC",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.3563460698343391
+        },
+        {
+          "family": "Noto Sans S Chinese",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.3775117210909308
+        },
+        {
+          "family": "Noto Serif SC",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.4254219370186617
+        }
+      ]
+    },
+    {
+      "family": "Microsoft YaHei",
+      "padding": 0.08,
+      "paper": "noise",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": false,
+      "style": "hei",
+      "selected": "Noto Sans SC",
+      "selectedWeight": 400,
+      "selectedStyle": "hei",
+      "correct": true,
+      "distance": 0.3550787327995989,
+      "directDistance": 0.22079693208175444,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans SC",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.3550787327995989
+        },
+        {
+          "family": "Noto Sans S Chinese",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.3761810105195367
+        },
+        {
+          "family": "Noto Serif SC",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.4242317213891249
+        }
+      ]
+    },
+    {
+      "family": "Microsoft YaHei",
+      "padding": 0.15,
+      "paper": "white",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": false,
+      "style": "hei",
+      "selected": "Noto Sans SC",
+      "selectedWeight": 400,
+      "selectedStyle": "hei",
+      "correct": true,
+      "distance": 0.3564559726326887,
+      "directDistance": 0.221348271097996,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans SC",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.3564559726326887
+        },
+        {
+          "family": "Noto Sans S Chinese",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.3776132266155416
+        },
+        {
+          "family": "Noto Serif SC",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.42548459667186056
+        }
+      ]
+    },
+    {
+      "family": "Microsoft YaHei",
+      "padding": 0.15,
+      "paper": "paper",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": false,
+      "style": "hei",
+      "selected": "Noto Sans SC",
+      "selectedWeight": 400,
+      "selectedStyle": "hei",
+      "correct": true,
+      "distance": 0.3563460698343391,
+      "directDistance": 0.2212464919602747,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans SC",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.3563460698343391
+        },
+        {
+          "family": "Noto Sans S Chinese",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.3775117210909308
+        },
+        {
+          "family": "Noto Serif SC",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.4254219370186617
+        }
+      ]
+    },
+    {
+      "family": "Microsoft YaHei",
+      "padding": 0.15,
+      "paper": "noise",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": false,
+      "style": "hei",
+      "selected": "Noto Sans SC",
+      "selectedWeight": 400,
+      "selectedStyle": "hei",
+      "correct": true,
+      "distance": 0.3549434640196258,
+      "directDistance": 0.22065369026096615,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans SC",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.3549434640196258
+        },
+        {
+          "family": "Noto Sans S Chinese",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.3760313342123941
+        },
+        {
+          "family": "Noto Serif SC",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.4242169587633107
+        }
+      ]
+    },
+    {
+      "family": "Microsoft YaHei",
+      "padding": 0,
+      "paper": "white",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": true,
+      "style": "hei",
+      "selected": "Noto Sans S Chinese",
+      "selectedWeight": 400,
+      "selectedStyle": "hei",
+      "correct": true,
+      "distance": 0.3327966076780392,
+      "directDistance": 0.1205780057946385,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans S Chinese",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.3327966076780392
+        },
+        {
+          "family": "Noto Serif SC",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.3812769500989818
+        },
+        {
+          "family": "Noto Sans SC",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.4019447886452987
+        }
+      ]
+    },
+    {
+      "family": "Microsoft YaHei",
+      "padding": 0,
+      "paper": "paper",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": true,
+      "style": "hei",
+      "selected": "Noto Sans S Chinese",
+      "selectedWeight": 400,
+      "selectedStyle": "hei",
+      "correct": true,
+      "distance": 0.33287349252807863,
+      "directDistance": 0.1205705396254747,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans S Chinese",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.33287349252807863
+        },
+        {
+          "family": "Noto Serif SC",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.3812569721560026
+        },
+        {
+          "family": "Noto Sans SC",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.4019916783643791
+        }
+      ]
+    },
+    {
+      "family": "Microsoft YaHei",
+      "padding": 0,
+      "paper": "noise",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": true,
+      "style": "hei",
+      "selected": "Noto Sans S Chinese",
+      "selectedWeight": 400,
+      "selectedStyle": "hei",
+      "correct": true,
+      "distance": 0.3319714882335009,
+      "directDistance": 0.12042849280122228,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans S Chinese",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.3319714882335009
+        },
+        {
+          "family": "Noto Serif SC",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.3805492389181435
+        },
+        {
+          "family": "Noto Sans SC",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.4009525779525719
+        }
+      ]
+    },
+    {
+      "family": "Microsoft YaHei",
+      "padding": 0.08,
+      "paper": "white",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": true,
+      "style": "hei",
+      "selected": "Noto Sans S Chinese",
+      "selectedWeight": 400,
+      "selectedStyle": "hei",
+      "correct": true,
+      "distance": 0.3327966076780392,
+      "directDistance": 0.1205780057946385,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans S Chinese",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.3327966076780392
+        },
+        {
+          "family": "Noto Serif SC",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.3812769500989818
+        },
+        {
+          "family": "Noto Sans SC",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.4019447886452987
+        }
+      ]
+    },
+    {
+      "family": "Microsoft YaHei",
+      "padding": 0.08,
+      "paper": "paper",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": true,
+      "style": "hei",
+      "selected": "Noto Sans S Chinese",
+      "selectedWeight": 400,
+      "selectedStyle": "hei",
+      "correct": true,
+      "distance": 0.33287349252807863,
+      "directDistance": 0.1205705396254747,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans S Chinese",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.33287349252807863
+        },
+        {
+          "family": "Noto Serif SC",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.3812569721560026
+        },
+        {
+          "family": "Noto Sans SC",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.4019916783643791
+        }
+      ]
+    },
+    {
+      "family": "Microsoft YaHei",
+      "padding": 0.08,
+      "paper": "noise",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": true,
+      "style": "hei",
+      "selected": "Noto Sans S Chinese",
+      "selectedWeight": 400,
+      "selectedStyle": "hei",
+      "correct": true,
+      "distance": 0.332008567277926,
+      "directDistance": 0.12032459394270151,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans S Chinese",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.332008567277926
+        },
+        {
+          "family": "Noto Serif SC",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.38069697859214396
+        },
+        {
+          "family": "Noto Sans SC",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.4010692547922426
+        }
+      ]
+    },
+    {
+      "family": "Microsoft YaHei",
+      "padding": 0.15,
+      "paper": "white",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": true,
+      "style": "hei",
+      "selected": "Noto Sans S Chinese",
+      "selectedWeight": 400,
+      "selectedStyle": "hei",
+      "correct": true,
+      "distance": 0.3327966076780392,
+      "directDistance": 0.1205780057946385,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans S Chinese",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.3327966076780392
+        },
+        {
+          "family": "Noto Serif SC",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.3812769500989818
+        },
+        {
+          "family": "Noto Sans SC",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.4019447886452987
+        }
+      ]
+    },
+    {
+      "family": "Microsoft YaHei",
+      "padding": 0.15,
+      "paper": "paper",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": true,
+      "style": "hei",
+      "selected": "Noto Sans S Chinese",
+      "selectedWeight": 400,
+      "selectedStyle": "hei",
+      "correct": true,
+      "distance": 0.33287349252807863,
+      "directDistance": 0.1205705396254747,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans S Chinese",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.33287349252807863
+        },
+        {
+          "family": "Noto Serif SC",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.3812569721560026
+        },
+        {
+          "family": "Noto Sans SC",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.4019916783643791
+        }
+      ]
+    },
+    {
+      "family": "Microsoft YaHei",
+      "padding": 0.15,
+      "paper": "noise",
+      "weight": 400,
+      "text": "秋日限定美好",
+      "vertical": true,
+      "style": "hei",
+      "selected": "Noto Sans S Chinese",
+      "selectedWeight": 400,
+      "selectedStyle": "hei",
+      "correct": true,
+      "distance": 0.3319069532004302,
+      "directDistance": 0.12039640512129375,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans S Chinese",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.3319069532004302
+        },
+        {
+          "family": "Noto Serif SC",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.3803606784980372
+        },
+        {
+          "family": "Noto Sans SC",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.4008887774835916
+        }
+      ]
+    },
+    {
+      "family": "Microsoft YaHei",
+      "padding": 0,
+      "paper": "white",
+      "weight": 700,
+      "text": "秋日限定美好",
+      "vertical": false,
+      "style": "hei",
+      "selected": "Noto Sans S Chinese",
+      "selectedWeight": 900,
+      "selectedStyle": "hei",
+      "correct": true,
+      "distance": 0.36749288376728445,
+      "directDistance": 0.042604101169225174,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans S Chinese",
+          "weight": 900,
+          "style": "hei",
+          "distance": 0.36749288376728445
+        },
+        {
+          "family": "Noto Sans SC",
+          "weight": 700,
+          "style": "hei",
+          "distance": 0.3997189111497888
+        },
+        {
+          "family": "Noto Sans CJK",
+          "weight": 700,
+          "style": "hei",
+          "distance": 0.4308089982225076
+        }
+      ]
+    },
+    {
+      "family": "Microsoft YaHei",
+      "padding": 0,
+      "paper": "paper",
+      "weight": 700,
+      "text": "秋日限定美好",
+      "vertical": false,
+      "style": "hei",
+      "selected": "Noto Sans S Chinese",
+      "selectedWeight": 900,
+      "selectedStyle": "hei",
+      "correct": true,
+      "distance": 0.36749200790826525,
+      "directDistance": 0.042599353513065846,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans S Chinese",
+          "weight": 900,
+          "style": "hei",
+          "distance": 0.36749200790826525
+        },
+        {
+          "family": "Noto Sans SC",
+          "weight": 700,
+          "style": "hei",
+          "distance": 0.39973281564
+        },
+        {
+          "family": "Noto Sans CJK",
+          "weight": 700,
+          "style": "hei",
+          "distance": 0.4308273423745555
+        }
+      ]
+    },
+    {
+      "family": "Microsoft YaHei",
+      "padding": 0,
+      "paper": "noise",
+      "weight": 700,
+      "text": "秋日限定美好",
+      "vertical": false,
+      "style": "hei",
+      "selected": "Noto Sans S Chinese",
+      "selectedWeight": 900,
+      "selectedStyle": "hei",
+      "correct": true,
+      "distance": 0.36648133604472183,
+      "directDistance": 0.04278654262685577,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans S Chinese",
+          "weight": 900,
+          "style": "hei",
+          "distance": 0.36648133604472183
+        },
+        {
+          "family": "Noto Sans SC",
+          "weight": 700,
+          "style": "hei",
+          "distance": 0.3988266974953618
+        },
+        {
+          "family": "Noto Sans CJK",
+          "weight": 700,
+          "style": "hei",
+          "distance": 0.42988203738604486
+        }
+      ]
+    },
+    {
+      "family": "Microsoft YaHei",
+      "padding": 0.08,
+      "paper": "white",
+      "weight": 700,
+      "text": "秋日限定美好",
+      "vertical": false,
+      "style": "hei",
+      "selected": "Noto Sans S Chinese",
+      "selectedWeight": 900,
+      "selectedStyle": "hei",
+      "correct": true,
+      "distance": 0.455334466537053,
+      "directDistance": 0.1846540378772211,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans S Chinese",
+          "weight": 900,
+          "style": "hei",
+          "distance": 0.455334466537053
+        },
+        {
+          "family": "Noto Sans SC",
+          "weight": 700,
+          "style": "hei",
+          "distance": 0.45727023238966163
+        },
+        {
+          "family": "ZCOOL_KuHei",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.4686929418369892
+        }
+      ]
+    },
+    {
+      "family": "Microsoft YaHei",
+      "padding": 0.08,
+      "paper": "paper",
+      "weight": 700,
+      "text": "秋日限定美好",
+      "vertical": false,
+      "style": "hei",
+      "selected": "Noto Sans S Chinese",
+      "selectedWeight": 900,
+      "selectedStyle": "hei",
+      "correct": true,
+      "distance": 0.45522899069903744,
+      "directDistance": 0.1845747473225143,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans S Chinese",
+          "weight": 900,
+          "style": "hei",
+          "distance": 0.45522899069903744
+        },
+        {
+          "family": "Noto Sans SC",
+          "weight": 700,
+          "style": "hei",
+          "distance": 0.45716564280995803
+        },
+        {
+          "family": "ZCOOL_KuHei",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.46860207288102407
+        }
+      ]
+    },
+    {
+      "family": "Microsoft YaHei",
+      "padding": 0.08,
+      "paper": "noise",
+      "weight": 700,
+      "text": "秋日限定美好",
+      "vertical": false,
+      "style": "hei",
+      "selected": "Noto Sans S Chinese",
+      "selectedWeight": 900,
+      "selectedStyle": "hei",
+      "correct": true,
+      "distance": 0.45374786845245535,
+      "directDistance": 0.18402515444275544,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans S Chinese",
+          "weight": 900,
+          "style": "hei",
+          "distance": 0.45374786845245535
+        },
+        {
+          "family": "Noto Sans SC",
+          "weight": 700,
+          "style": "hei",
+          "distance": 0.4556503496064272
+        },
+        {
+          "family": "ZCOOL_KuHei",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.4663343367424408
+        }
+      ]
+    },
+    {
+      "family": "Microsoft YaHei",
+      "padding": 0.15,
+      "paper": "white",
+      "weight": 700,
+      "text": "秋日限定美好",
+      "vertical": false,
+      "style": "hei",
+      "selected": "Noto Sans S Chinese",
+      "selectedWeight": 900,
+      "selectedStyle": "hei",
+      "correct": true,
+      "distance": 0.455334466537053,
+      "directDistance": 0.1846540378772211,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans S Chinese",
+          "weight": 900,
+          "style": "hei",
+          "distance": 0.455334466537053
+        },
+        {
+          "family": "Noto Sans SC",
+          "weight": 700,
+          "style": "hei",
+          "distance": 0.45727023238966163
+        },
+        {
+          "family": "ZCOOL_KuHei",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.4686929418369892
+        }
+      ]
+    },
+    {
+      "family": "Microsoft YaHei",
+      "padding": 0.15,
+      "paper": "paper",
+      "weight": 700,
+      "text": "秋日限定美好",
+      "vertical": false,
+      "style": "hei",
+      "selected": "Noto Sans S Chinese",
+      "selectedWeight": 900,
+      "selectedStyle": "hei",
+      "correct": true,
+      "distance": 0.45522899069903744,
+      "directDistance": 0.1845747473225143,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans S Chinese",
+          "weight": 900,
+          "style": "hei",
+          "distance": 0.45522899069903744
+        },
+        {
+          "family": "Noto Sans SC",
+          "weight": 700,
+          "style": "hei",
+          "distance": 0.45716564280995803
+        },
+        {
+          "family": "ZCOOL_KuHei",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.46860207288102407
+        }
+      ]
+    },
+    {
+      "family": "Microsoft YaHei",
+      "padding": 0.15,
+      "paper": "noise",
+      "weight": 700,
+      "text": "秋日限定美好",
+      "vertical": false,
+      "style": "hei",
+      "selected": "Noto Sans S Chinese",
+      "selectedWeight": 900,
+      "selectedStyle": "hei",
+      "correct": true,
+      "distance": 0.4540542770319518,
+      "directDistance": 0.18426287315343895,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans S Chinese",
+          "weight": 900,
+          "style": "hei",
+          "distance": 0.4540542770319518
+        },
+        {
+          "family": "Noto Sans SC",
+          "weight": 700,
+          "style": "hei",
+          "distance": 0.45590540217150055
+        },
+        {
+          "family": "ZCOOL_KuHei",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.4666285679516295
+        }
+      ]
+    },
+    {
+      "family": "Microsoft YaHei",
+      "padding": 0,
+      "paper": "white",
+      "weight": 700,
+      "text": "秋日限定美好",
+      "vertical": true,
+      "style": "hei",
+      "selected": "Noto Sans S Chinese",
+      "selectedWeight": 900,
+      "selectedStyle": "hei",
+      "correct": true,
+      "distance": 0.280586866273153,
+      "directDistance": 0.06457207421652403,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans S Chinese",
+          "weight": 900,
+          "style": "hei",
+          "distance": 0.280586866273153
+        },
+        {
+          "family": "Noto Sans SC",
+          "weight": 700,
+          "style": "hei",
+          "distance": 0.3030724472697974
+        },
+        {
+          "family": "Noto Sans CJK",
+          "weight": 700,
+          "style": "hei",
+          "distance": 0.3307388655726831
+        }
+      ]
+    },
+    {
+      "family": "Microsoft YaHei",
+      "padding": 0,
+      "paper": "paper",
+      "weight": 700,
+      "text": "秋日限定美好",
+      "vertical": true,
+      "style": "hei",
+      "selected": "Noto Sans S Chinese",
+      "selectedWeight": 900,
+      "selectedStyle": "hei",
+      "correct": true,
+      "distance": 0.28070905153166353,
+      "directDistance": 0.06453944359087778,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans S Chinese",
+          "weight": 900,
+          "style": "hei",
+          "distance": 0.28070905153166353
+        },
+        {
+          "family": "Noto Sans SC",
+          "weight": 700,
+          "style": "hei",
+          "distance": 0.30318147480527374
+        },
+        {
+          "family": "Noto Sans CJK",
+          "weight": 700,
+          "style": "hei",
+          "distance": 0.3306631190463043
+        }
+      ]
+    },
+    {
+      "family": "Microsoft YaHei",
+      "padding": 0,
+      "paper": "noise",
+      "weight": 700,
+      "text": "秋日限定美好",
+      "vertical": true,
+      "style": "hei",
+      "selected": "Noto Sans S Chinese",
+      "selectedWeight": 900,
+      "selectedStyle": "hei",
+      "correct": true,
+      "distance": 0.2800720314201908,
+      "directDistance": 0.0644931742833566,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans S Chinese",
+          "weight": 900,
+          "style": "hei",
+          "distance": 0.2800720314201908
+        },
+        {
+          "family": "Noto Sans SC",
+          "weight": 700,
+          "style": "hei",
+          "distance": 0.30243362687126146
+        },
+        {
+          "family": "Noto Sans CJK",
+          "weight": 700,
+          "style": "hei",
+          "distance": 0.3299561492065163
+        }
+      ]
+    },
+    {
+      "family": "Microsoft YaHei",
+      "padding": 0.08,
+      "paper": "white",
+      "weight": 700,
+      "text": "秋日限定美好",
+      "vertical": true,
+      "style": "hei",
+      "selected": "Noto Sans S Chinese",
+      "selectedWeight": 900,
+      "selectedStyle": "hei",
+      "correct": true,
+      "distance": 0.280586866273153,
+      "directDistance": 0.06457207421652403,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans S Chinese",
+          "weight": 900,
+          "style": "hei",
+          "distance": 0.280586866273153
+        },
+        {
+          "family": "Noto Sans SC",
+          "weight": 700,
+          "style": "hei",
+          "distance": 0.3030724472697974
+        },
+        {
+          "family": "Noto Sans CJK",
+          "weight": 700,
+          "style": "hei",
+          "distance": 0.3307388655726831
+        }
+      ]
+    },
+    {
+      "family": "Microsoft YaHei",
+      "padding": 0.08,
+      "paper": "paper",
+      "weight": 700,
+      "text": "秋日限定美好",
+      "vertical": true,
+      "style": "hei",
+      "selected": "Noto Sans S Chinese",
+      "selectedWeight": 900,
+      "selectedStyle": "hei",
+      "correct": true,
+      "distance": 0.28070905153166353,
+      "directDistance": 0.06453944359087778,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans S Chinese",
+          "weight": 900,
+          "style": "hei",
+          "distance": 0.28070905153166353
+        },
+        {
+          "family": "Noto Sans SC",
+          "weight": 700,
+          "style": "hei",
+          "distance": 0.30318147480527374
+        },
+        {
+          "family": "Noto Sans CJK",
+          "weight": 700,
+          "style": "hei",
+          "distance": 0.3306631190463043
+        }
+      ]
+    },
+    {
+      "family": "Microsoft YaHei",
+      "padding": 0.08,
+      "paper": "noise",
+      "weight": 700,
+      "text": "秋日限定美好",
+      "vertical": true,
+      "style": "hei",
+      "selected": "Noto Sans S Chinese",
+      "selectedWeight": 900,
+      "selectedStyle": "hei",
+      "correct": true,
+      "distance": 0.28017584050388605,
+      "directDistance": 0.06442982618088801,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans S Chinese",
+          "weight": 900,
+          "style": "hei",
+          "distance": 0.28017584050388605
+        },
+        {
+          "family": "Noto Sans SC",
+          "weight": 700,
+          "style": "hei",
+          "distance": 0.3025698497082113
+        },
+        {
+          "family": "Noto Sans CJK",
+          "weight": 700,
+          "style": "hei",
+          "distance": 0.3300089408764253
+        }
+      ]
+    },
+    {
+      "family": "Microsoft YaHei",
+      "padding": 0.15,
+      "paper": "white",
+      "weight": 700,
+      "text": "秋日限定美好",
+      "vertical": true,
+      "style": "hei",
+      "selected": "Noto Sans S Chinese",
+      "selectedWeight": 900,
+      "selectedStyle": "hei",
+      "correct": true,
+      "distance": 0.280586866273153,
+      "directDistance": 0.06457207421652403,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans S Chinese",
+          "weight": 900,
+          "style": "hei",
+          "distance": 0.280586866273153
+        },
+        {
+          "family": "Noto Sans SC",
+          "weight": 700,
+          "style": "hei",
+          "distance": 0.3030724472697974
+        },
+        {
+          "family": "Noto Sans CJK",
+          "weight": 700,
+          "style": "hei",
+          "distance": 0.3307388655726831
+        }
+      ]
+    },
+    {
+      "family": "Microsoft YaHei",
+      "padding": 0.15,
+      "paper": "paper",
+      "weight": 700,
+      "text": "秋日限定美好",
+      "vertical": true,
+      "style": "hei",
+      "selected": "Noto Sans S Chinese",
+      "selectedWeight": 900,
+      "selectedStyle": "hei",
+      "correct": true,
+      "distance": 0.28070905153166353,
+      "directDistance": 0.06453944359087778,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans S Chinese",
+          "weight": 900,
+          "style": "hei",
+          "distance": 0.28070905153166353
+        },
+        {
+          "family": "Noto Sans SC",
+          "weight": 700,
+          "style": "hei",
+          "distance": 0.30318147480527374
+        },
+        {
+          "family": "Noto Sans CJK",
+          "weight": 700,
+          "style": "hei",
+          "distance": 0.3306631190463043
+        }
+      ]
+    },
+    {
+      "family": "Microsoft YaHei",
+      "padding": 0.15,
+      "paper": "noise",
+      "weight": 700,
+      "text": "秋日限定美好",
+      "vertical": true,
+      "style": "hei",
+      "selected": "Noto Sans S Chinese",
+      "selectedWeight": 900,
+      "selectedStyle": "hei",
+      "correct": true,
+      "distance": 0.28028414820619973,
+      "directDistance": 0.06462279451584976,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans S Chinese",
+          "weight": 900,
+          "style": "hei",
+          "distance": 0.28028414820619973
+        },
+        {
+          "family": "Noto Sans SC",
+          "weight": 700,
+          "style": "hei",
+          "distance": 0.3027612330148036
+        },
+        {
+          "family": "Noto Sans CJK",
+          "weight": 700,
+          "style": "hei",
+          "distance": 0.3301504207595697
+        }
+      ]
+    },
+    {
+      "family": "Times New Roman",
+      "padding": 0,
+      "paper": "white",
+      "weight": 700,
+      "text": "GINKGO AUTUMN",
+      "vertical": false,
+      "style": "serif",
+      "selected": "Noto Sans Georgian",
+      "selectedWeight": 700,
+      "selectedStyle": "sans",
+      "correct": false,
+      "distance": 0.5463576768310416,
+      "directDistance": 0.0726454914667346,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans Georgian",
+          "weight": 700,
+          "style": "sans",
+          "distance": 0.5463576768310416
+        },
+        {
+          "family": "Noto Serif Hebrew",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.5695442880734779
+        },
+        {
+          "family": "Noto Serif",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.5719817341958201
+        }
+      ]
+    },
+    {
+      "family": "Times New Roman",
+      "padding": 0,
+      "paper": "paper",
+      "weight": 700,
+      "text": "GINKGO AUTUMN",
+      "vertical": false,
+      "style": "serif",
+      "selected": "Noto Sans Georgian",
+      "selectedWeight": 700,
+      "selectedStyle": "sans",
+      "correct": false,
+      "distance": 0.5463420873701033,
+      "directDistance": 0.07249093019338806,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans Georgian",
+          "weight": 700,
+          "style": "sans",
+          "distance": 0.5463420873701033
+        },
+        {
+          "family": "Noto Serif Hebrew",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.5694745085233521
+        },
+        {
+          "family": "Noto Serif",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.5719265899854334
+        }
+      ]
+    },
+    {
+      "family": "Times New Roman",
+      "padding": 0,
+      "paper": "noise",
+      "weight": 700,
+      "text": "GINKGO AUTUMN",
+      "vertical": false,
+      "style": "serif",
+      "selected": "Noto Sans Georgian",
+      "selectedWeight": 700,
+      "selectedStyle": "sans",
+      "correct": false,
+      "distance": 0.544459743304335,
+      "directDistance": 0.07242559734243298,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans Georgian",
+          "weight": 700,
+          "style": "sans",
+          "distance": 0.544459743304335
+        },
+        {
+          "family": "Noto Serif Hebrew",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.5680632458129274
+        },
+        {
+          "family": "Noto Serif",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.5705012341301685
+        }
+      ]
+    },
+    {
+      "family": "Times New Roman",
+      "padding": 0.08,
+      "paper": "white",
+      "weight": 700,
+      "text": "GINKGO AUTUMN",
+      "vertical": false,
+      "style": "serif",
+      "selected": "Noto Serif Hebrew",
+      "selectedWeight": 700,
+      "selectedStyle": "serif",
+      "correct": true,
+      "distance": 0.5609449945757046,
+      "directDistance": 0.27563895117443493,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Serif Hebrew",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.5609449945757046
+        },
+        {
+          "family": "Noto Serif Armenian",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.5748109854451815
+        },
+        {
+          "family": "Noto Serif Georgian",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.5748109854451815
+        }
+      ]
+    },
+    {
+      "family": "Times New Roman",
+      "padding": 0.08,
+      "paper": "paper",
+      "weight": 700,
+      "text": "GINKGO AUTUMN",
+      "vertical": false,
+      "style": "serif",
+      "selected": "Noto Serif Hebrew",
+      "selectedWeight": 700,
+      "selectedStyle": "serif",
+      "correct": true,
+      "distance": 0.5609267665254108,
+      "directDistance": 0.2755565913509634,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Serif Hebrew",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.5609267665254108
+        },
+        {
+          "family": "Noto Serif Armenian",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.5747834548416797
+        },
+        {
+          "family": "Noto Serif Georgian",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.5747834548416797
+        }
+      ]
+    },
+    {
+      "family": "Times New Roman",
+      "padding": 0.08,
+      "paper": "noise",
+      "weight": 700,
+      "text": "GINKGO AUTUMN",
+      "vertical": false,
+      "style": "serif",
+      "selected": "Noto Serif Hebrew",
+      "selectedWeight": 700,
+      "selectedStyle": "serif",
+      "correct": true,
+      "distance": 0.5579406573463038,
+      "directDistance": 0.2742284022044352,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Serif Hebrew",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.5579406573463038
+        },
+        {
+          "family": "Noto Serif Armenian",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.5717331041486473
+        },
+        {
+          "family": "Noto Serif Georgian",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.5717331041486473
+        }
+      ]
+    },
+    {
+      "family": "Times New Roman",
+      "padding": 0.15,
+      "paper": "white",
+      "weight": 700,
+      "text": "GINKGO AUTUMN",
+      "vertical": false,
+      "style": "serif",
+      "selected": "Noto Serif Hebrew",
+      "selectedWeight": 700,
+      "selectedStyle": "serif",
+      "correct": true,
+      "distance": 0.5609449945757046,
+      "directDistance": 0.27563895117443493,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Serif Hebrew",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.5609449945757046
+        },
+        {
+          "family": "Noto Serif Armenian",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.5748109854451815
+        },
+        {
+          "family": "Noto Serif Georgian",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.5748109854451815
+        }
+      ]
+    },
+    {
+      "family": "Times New Roman",
+      "padding": 0.15,
+      "paper": "paper",
+      "weight": 700,
+      "text": "GINKGO AUTUMN",
+      "vertical": false,
+      "style": "serif",
+      "selected": "Noto Serif Hebrew",
+      "selectedWeight": 700,
+      "selectedStyle": "serif",
+      "correct": true,
+      "distance": 0.5609267665254108,
+      "directDistance": 0.2755565913509634,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Serif Hebrew",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.5609267665254108
+        },
+        {
+          "family": "Noto Serif Armenian",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.5747834548416797
+        },
+        {
+          "family": "Noto Serif Georgian",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.5747834548416797
+        }
+      ]
+    },
+    {
+      "family": "Times New Roman",
+      "padding": 0.15,
+      "paper": "noise",
+      "weight": 700,
+      "text": "GINKGO AUTUMN",
+      "vertical": false,
+      "style": "serif",
+      "selected": "Noto Serif Hebrew",
+      "selectedWeight": 700,
+      "selectedStyle": "serif",
+      "correct": true,
+      "distance": 0.5592539245027945,
+      "directDistance": 0.27494014860420807,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Serif Hebrew",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.5592539245027945
+        },
+        {
+          "family": "Noto Serif Armenian",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.5730547810784603
+        },
+        {
+          "family": "Noto Serif Georgian",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.5730547810784603
+        }
+      ]
+    },
+    {
+      "family": "Times New Roman",
+      "padding": 0,
+      "paper": "white",
+      "weight": 700,
+      "text": "GINKGO AUTUMN",
+      "vertical": true,
+      "style": "serif",
+      "selected": "Noto Serif",
+      "selectedWeight": 700,
+      "selectedStyle": "serif",
+      "correct": true,
+      "distance": 0.40317050181417824,
+      "directDistance": 0.35283203120715984,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Serif",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.40317050181417824
+        },
+        {
+          "family": "Noto Serif Hebrew",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.40377920453437494
+        },
+        {
+          "family": "Noto Serif Armenian",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.40439041181909685
+        }
+      ]
+    },
+    {
+      "family": "Times New Roman",
+      "padding": 0,
+      "paper": "paper",
+      "weight": 700,
+      "text": "GINKGO AUTUMN",
+      "vertical": true,
+      "style": "serif",
+      "selected": "Noto Serif",
+      "selectedWeight": 700,
+      "selectedStyle": "serif",
+      "correct": true,
+      "distance": 0.403076591557715,
+      "directDistance": 0.35278647112532113,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Serif",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.403076591557715
+        },
+        {
+          "family": "Noto Serif Hebrew",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.40368491693001685
+        },
+        {
+          "family": "Noto Serif Armenian",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.404296638495877
+        }
+      ]
+    },
+    {
+      "family": "Times New Roman",
+      "padding": 0,
+      "paper": "noise",
+      "weight": 700,
+      "text": "GINKGO AUTUMN",
+      "vertical": true,
+      "style": "serif",
+      "selected": "Noto Serif",
+      "selectedWeight": 700,
+      "selectedStyle": "serif",
+      "correct": true,
+      "distance": 0.40093049956203625,
+      "directDistance": 0.3513503060706565,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Serif",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.40093049956203625
+        },
+        {
+          "family": "Noto Serif Hebrew",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.40155288604202727
+        },
+        {
+          "family": "Noto Serif Armenian",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.40215423287556407
+        }
+      ]
+    },
+    {
+      "family": "Times New Roman",
+      "padding": 0.08,
+      "paper": "white",
+      "weight": 700,
+      "text": "GINKGO AUTUMN",
+      "vertical": true,
+      "style": "serif",
+      "selected": "Noto Serif",
+      "selectedWeight": 700,
+      "selectedStyle": "serif",
+      "correct": true,
+      "distance": 0.40317050181417824,
+      "directDistance": 0.35283203120715984,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Serif",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.40317050181417824
+        },
+        {
+          "family": "Noto Serif Hebrew",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.40377920453437494
+        },
+        {
+          "family": "Noto Serif Armenian",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.40439041181909685
+        }
+      ]
+    },
+    {
+      "family": "Times New Roman",
+      "padding": 0.08,
+      "paper": "paper",
+      "weight": 700,
+      "text": "GINKGO AUTUMN",
+      "vertical": true,
+      "style": "serif",
+      "selected": "Noto Serif",
+      "selectedWeight": 700,
+      "selectedStyle": "serif",
+      "correct": true,
+      "distance": 0.403076591557715,
+      "directDistance": 0.35278647112532113,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Serif",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.403076591557715
+        },
+        {
+          "family": "Noto Serif Hebrew",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.40368491693001685
+        },
+        {
+          "family": "Noto Serif Armenian",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.404296638495877
+        }
+      ]
+    },
+    {
+      "family": "Times New Roman",
+      "padding": 0.08,
+      "paper": "noise",
+      "weight": 700,
+      "text": "GINKGO AUTUMN",
+      "vertical": true,
+      "style": "serif",
+      "selected": "Noto Serif",
+      "selectedWeight": 700,
+      "selectedStyle": "serif",
+      "correct": true,
+      "distance": 0.40152230752053797,
+      "directDistance": 0.3518599437695302,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Serif",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.40152230752053797
+        },
+        {
+          "family": "Noto Serif Hebrew",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.40211782406612345
+        },
+        {
+          "family": "Noto Serif Armenian",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.40274795856783197
+        }
+      ]
+    },
+    {
+      "family": "Times New Roman",
+      "padding": 0.15,
+      "paper": "white",
+      "weight": 700,
+      "text": "GINKGO AUTUMN",
+      "vertical": true,
+      "style": "serif",
+      "selected": "Noto Serif",
+      "selectedWeight": 700,
+      "selectedStyle": "serif",
+      "correct": true,
+      "distance": 0.40317050181417824,
+      "directDistance": 0.35283203120715984,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Serif",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.40317050181417824
+        },
+        {
+          "family": "Noto Serif Hebrew",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.40377920453437494
+        },
+        {
+          "family": "Noto Serif Armenian",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.40439041181909685
+        }
+      ]
+    },
+    {
+      "family": "Times New Roman",
+      "padding": 0.15,
+      "paper": "paper",
+      "weight": 700,
+      "text": "GINKGO AUTUMN",
+      "vertical": true,
+      "style": "serif",
+      "selected": "Noto Serif",
+      "selectedWeight": 700,
+      "selectedStyle": "serif",
+      "correct": true,
+      "distance": 0.403076591557715,
+      "directDistance": 0.35278647112532113,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Serif",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.403076591557715
+        },
+        {
+          "family": "Noto Serif Hebrew",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.40368491693001685
+        },
+        {
+          "family": "Noto Serif Armenian",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.404296638495877
+        }
+      ]
+    },
+    {
+      "family": "Times New Roman",
+      "padding": 0.15,
+      "paper": "noise",
+      "weight": 700,
+      "text": "GINKGO AUTUMN",
+      "vertical": true,
+      "style": "serif",
+      "selected": "Noto Serif",
+      "selectedWeight": 700,
+      "selectedStyle": "serif",
+      "correct": true,
+      "distance": 0.40093049956203625,
+      "directDistance": 0.3513503060706565,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Serif",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.40093049956203625
+        },
+        {
+          "family": "Noto Serif Hebrew",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.40155288604202727
+        },
+        {
+          "family": "Noto Serif Armenian",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.40215423287556407
+        }
+      ]
+    },
+    {
+      "family": "Times New Roman",
+      "padding": 0,
+      "paper": "white",
+      "weight": 400,
+      "text": "GINKGO AUTUMN",
+      "vertical": false,
+      "style": "serif",
+      "selected": "Noto Serif",
+      "selectedWeight": 400,
+      "selectedStyle": "serif",
+      "correct": true,
+      "distance": 0.3995278442635341,
+      "directDistance": 0.05561234520180347,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Serif",
+          "weight": 400,
+          "style": "serif",
+          "distance": 0.3995278442635341
+        },
+        {
+          "family": "Noto Serif Armenian",
+          "weight": 400,
+          "style": "serif",
+          "distance": 0.3995278442635341
+        },
+        {
+          "family": "Noto Serif Georgian",
+          "weight": 400,
+          "style": "serif",
+          "distance": 0.3995278442635341
+        }
+      ]
+    },
+    {
+      "family": "Times New Roman",
+      "padding": 0,
+      "paper": "paper",
+      "weight": 400,
+      "text": "GINKGO AUTUMN",
+      "vertical": false,
+      "style": "serif",
+      "selected": "Noto Serif",
+      "selectedWeight": 400,
+      "selectedStyle": "serif",
+      "correct": true,
+      "distance": 0.39942942995470887,
+      "directDistance": 0.05561222577220835,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Serif",
+          "weight": 400,
+          "style": "serif",
+          "distance": 0.39942942995470887
+        },
+        {
+          "family": "Noto Serif Armenian",
+          "weight": 400,
+          "style": "serif",
+          "distance": 0.39942942995470887
+        },
+        {
+          "family": "Noto Serif Georgian",
+          "weight": 400,
+          "style": "serif",
+          "distance": 0.39942942995470887
+        }
+      ]
+    },
+    {
+      "family": "Times New Roman",
+      "padding": 0,
+      "paper": "noise",
+      "weight": 400,
+      "text": "GINKGO AUTUMN",
+      "vertical": false,
+      "style": "serif",
+      "selected": "Noto Serif",
+      "selectedWeight": 400,
+      "selectedStyle": "serif",
+      "correct": true,
+      "distance": 0.3994164908650194,
+      "directDistance": 0.05565828388615056,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Serif",
+          "weight": 400,
+          "style": "serif",
+          "distance": 0.3994164908650194
+        },
+        {
+          "family": "Noto Serif Armenian",
+          "weight": 400,
+          "style": "serif",
+          "distance": 0.3994164908650194
+        },
+        {
+          "family": "Noto Serif Georgian",
+          "weight": 400,
+          "style": "serif",
+          "distance": 0.3994164908650194
+        }
+      ]
+    },
+    {
+      "family": "Times New Roman",
+      "padding": 0.08,
+      "paper": "white",
+      "weight": 400,
+      "text": "GINKGO AUTUMN",
+      "vertical": false,
+      "style": "serif",
+      "selected": "Noto Kufi Arabic",
+      "selectedWeight": 400,
+      "selectedStyle": "other",
+      "correct": false,
+      "distance": 0.5072810932369094,
+      "directDistance": 0.46444404964986186,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Kufi Arabic",
+          "weight": 400,
+          "style": "other",
+          "distance": 0.5072810932369094
+        },
+        {
+          "family": "Noto Kufi Arabic",
+          "weight": 700,
+          "style": "other",
+          "distance": 0.5072810932369094
+        },
+        {
+          "family": "Noto Sans",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.5101284183428964
+        }
+      ]
+    },
+    {
+      "family": "Times New Roman",
+      "padding": 0.08,
+      "paper": "paper",
+      "weight": 400,
+      "text": "GINKGO AUTUMN",
+      "vertical": false,
+      "style": "serif",
+      "selected": "Noto Kufi Arabic",
+      "selectedWeight": 400,
+      "selectedStyle": "other",
+      "correct": false,
+      "distance": 0.5073390832789824,
+      "directDistance": 0.4646142275103957,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Kufi Arabic",
+          "weight": 400,
+          "style": "other",
+          "distance": 0.5073390832789824
+        },
+        {
+          "family": "Noto Kufi Arabic",
+          "weight": 700,
+          "style": "other",
+          "distance": 0.5073390832789824
+        },
+        {
+          "family": "Noto Sans",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.5101879330959549
+        }
+      ]
+    },
+    {
+      "family": "Times New Roman",
+      "padding": 0.08,
+      "paper": "noise",
+      "weight": 400,
+      "text": "GINKGO AUTUMN",
+      "vertical": false,
+      "style": "serif",
+      "selected": "Noto Kufi Arabic",
+      "selectedWeight": 400,
+      "selectedStyle": "other",
+      "correct": false,
+      "distance": 0.5040593716061446,
+      "directDistance": 0.46257365358985647,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Kufi Arabic",
+          "weight": 400,
+          "style": "other",
+          "distance": 0.5040593716061446
+        },
+        {
+          "family": "Noto Kufi Arabic",
+          "weight": 700,
+          "style": "other",
+          "distance": 0.5040593716061446
+        },
+        {
+          "family": "Noto Sans",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.5069608319540533
+        }
+      ]
+    },
+    {
+      "family": "Times New Roman",
+      "padding": 0.15,
+      "paper": "white",
+      "weight": 400,
+      "text": "GINKGO AUTUMN",
+      "vertical": false,
+      "style": "serif",
+      "selected": "Noto Kufi Arabic",
+      "selectedWeight": 400,
+      "selectedStyle": "other",
+      "correct": false,
+      "distance": 0.5072810932369094,
+      "directDistance": 0.46444404964986186,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Kufi Arabic",
+          "weight": 400,
+          "style": "other",
+          "distance": 0.5072810932369094
+        },
+        {
+          "family": "Noto Kufi Arabic",
+          "weight": 700,
+          "style": "other",
+          "distance": 0.5072810932369094
+        },
+        {
+          "family": "Noto Sans",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.5101284183428964
+        }
+      ]
+    },
+    {
+      "family": "Times New Roman",
+      "padding": 0.15,
+      "paper": "paper",
+      "weight": 400,
+      "text": "GINKGO AUTUMN",
+      "vertical": false,
+      "style": "serif",
+      "selected": "Noto Kufi Arabic",
+      "selectedWeight": 400,
+      "selectedStyle": "other",
+      "correct": false,
+      "distance": 0.5073390832789824,
+      "directDistance": 0.4646142275103957,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Kufi Arabic",
+          "weight": 400,
+          "style": "other",
+          "distance": 0.5073390832789824
+        },
+        {
+          "family": "Noto Kufi Arabic",
+          "weight": 700,
+          "style": "other",
+          "distance": 0.5073390832789824
+        },
+        {
+          "family": "Noto Sans",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.5101879330959549
+        }
+      ]
+    },
+    {
+      "family": "Times New Roman",
+      "padding": 0.15,
+      "paper": "noise",
+      "weight": 400,
+      "text": "GINKGO AUTUMN",
+      "vertical": false,
+      "style": "serif",
+      "selected": "Noto Kufi Arabic",
+      "selectedWeight": 400,
+      "selectedStyle": "other",
+      "correct": false,
+      "distance": 0.504157912670446,
+      "directDistance": 0.46260842695252624,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Kufi Arabic",
+          "weight": 400,
+          "style": "other",
+          "distance": 0.504157912670446
+        },
+        {
+          "family": "Noto Kufi Arabic",
+          "weight": 700,
+          "style": "other",
+          "distance": 0.504157912670446
+        },
+        {
+          "family": "Noto Sans",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.5070678436926266
+        }
+      ]
+    },
+    {
+      "family": "Times New Roman",
+      "padding": 0,
+      "paper": "white",
+      "weight": 400,
+      "text": "GINKGO AUTUMN",
+      "vertical": true,
+      "style": "serif",
+      "selected": "Inter UI",
+      "selectedWeight": 400,
+      "selectedStyle": "sans",
+      "correct": false,
+      "distance": 0.3825711652643368,
+      "directDistance": 0.5870965466519622,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Inter UI",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.3825711652643368
+        },
+        {
+          "family": "Noto Sans",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.45889512795047055
+        },
+        {
+          "family": "Noto Sans Armenian",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.45889512795047055
+        }
+      ]
+    },
+    {
+      "family": "Times New Roman",
+      "padding": 0,
+      "paper": "paper",
+      "weight": 400,
+      "text": "GINKGO AUTUMN",
+      "vertical": true,
+      "style": "serif",
+      "selected": "Inter UI",
+      "selectedWeight": 400,
+      "selectedStyle": "sans",
+      "correct": false,
+      "distance": 0.3825084985701726,
+      "directDistance": 0.5869870236622933,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Inter UI",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.3825084985701726
+        },
+        {
+          "family": "Noto Sans",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.4587825381782959
+        },
+        {
+          "family": "Noto Sans Armenian",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.4587825381782959
+        }
+      ]
+    },
+    {
+      "family": "Times New Roman",
+      "padding": 0,
+      "paper": "noise",
+      "weight": 400,
+      "text": "GINKGO AUTUMN",
+      "vertical": true,
+      "style": "serif",
+      "selected": "Inter UI",
+      "selectedWeight": 400,
+      "selectedStyle": "sans",
+      "correct": false,
+      "distance": 0.3801397086325918,
+      "directDistance": 0.5853949579126158,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Inter UI",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.3801397086325918
+        },
+        {
+          "family": "Noto Sans",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.45656864503697764
+        },
+        {
+          "family": "Noto Sans Armenian",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.45656864503697764
+        }
+      ]
+    },
+    {
+      "family": "Times New Roman",
+      "padding": 0.08,
+      "paper": "white",
+      "weight": 400,
+      "text": "GINKGO AUTUMN",
+      "vertical": true,
+      "style": "serif",
+      "selected": "Inter UI",
+      "selectedWeight": 400,
+      "selectedStyle": "sans",
+      "correct": false,
+      "distance": 0.3825711652643368,
+      "directDistance": 0.5870965466519622,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Inter UI",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.3825711652643368
+        },
+        {
+          "family": "Noto Sans",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.45889512795047055
+        },
+        {
+          "family": "Noto Sans Armenian",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.45889512795047055
+        }
+      ]
+    },
+    {
+      "family": "Times New Roman",
+      "padding": 0.08,
+      "paper": "paper",
+      "weight": 400,
+      "text": "GINKGO AUTUMN",
+      "vertical": true,
+      "style": "serif",
+      "selected": "Inter UI",
+      "selectedWeight": 400,
+      "selectedStyle": "sans",
+      "correct": false,
+      "distance": 0.3825084985701726,
+      "directDistance": 0.5869870236622933,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Inter UI",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.3825084985701726
+        },
+        {
+          "family": "Noto Sans",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.4587825381782959
+        },
+        {
+          "family": "Noto Sans Armenian",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.4587825381782959
+        }
+      ]
+    },
+    {
+      "family": "Times New Roman",
+      "padding": 0.08,
+      "paper": "noise",
+      "weight": 400,
+      "text": "GINKGO AUTUMN",
+      "vertical": true,
+      "style": "serif",
+      "selected": "Inter UI",
+      "selectedWeight": 400,
+      "selectedStyle": "sans",
+      "correct": false,
+      "distance": 0.37998748982770036,
+      "directDistance": 0.5845836816850877,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Inter UI",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.37998748982770036
+        },
+        {
+          "family": "Noto Sans",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.4562080280694626
+        },
+        {
+          "family": "Noto Sans Armenian",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.4562080280694626
+        }
+      ]
+    },
+    {
+      "family": "Times New Roman",
+      "padding": 0.15,
+      "paper": "white",
+      "weight": 400,
+      "text": "GINKGO AUTUMN",
+      "vertical": true,
+      "style": "serif",
+      "selected": "Inter UI",
+      "selectedWeight": 400,
+      "selectedStyle": "sans",
+      "correct": false,
+      "distance": 0.3825711652643368,
+      "directDistance": 0.5870965466519622,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Inter UI",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.3825711652643368
+        },
+        {
+          "family": "Noto Sans",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.45889512795047055
+        },
+        {
+          "family": "Noto Sans Armenian",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.45889512795047055
+        }
+      ]
+    },
+    {
+      "family": "Times New Roman",
+      "padding": 0.15,
+      "paper": "paper",
+      "weight": 400,
+      "text": "GINKGO AUTUMN",
+      "vertical": true,
+      "style": "serif",
+      "selected": "Inter UI",
+      "selectedWeight": 400,
+      "selectedStyle": "sans",
+      "correct": false,
+      "distance": 0.3825084985701726,
+      "directDistance": 0.5869870236622933,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Inter UI",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.3825084985701726
+        },
+        {
+          "family": "Noto Sans",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.4587825381782959
+        },
+        {
+          "family": "Noto Sans Armenian",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.4587825381782959
+        }
+      ]
+    },
+    {
+      "family": "Times New Roman",
+      "padding": 0.15,
+      "paper": "noise",
+      "weight": 400,
+      "text": "GINKGO AUTUMN",
+      "vertical": true,
+      "style": "serif",
+      "selected": "Inter UI",
+      "selectedWeight": 400,
+      "selectedStyle": "sans",
+      "correct": false,
+      "distance": 0.38054877061738934,
+      "directDistance": 0.5851096632490729,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Inter UI",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.38054877061738934
+        },
+        {
+          "family": "Noto Sans",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.45678653980703415
+        },
+        {
+          "family": "Noto Sans Armenian",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.45678653980703415
+        }
+      ]
+    },
+    {
+      "family": "Arial",
+      "padding": 0,
+      "paper": "white",
+      "weight": 700,
+      "text": "GINKGO AUTUMN",
+      "vertical": false,
+      "style": "sans",
+      "selected": "Noto Sans Georgian",
+      "selectedWeight": 700,
+      "selectedStyle": "sans",
+      "correct": true,
+      "distance": 0.49692081541663136,
+      "directDistance": 0.05116913715861433,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans Georgian",
+          "weight": 700,
+          "style": "sans",
+          "distance": 0.49692081541663136
+        },
+        {
+          "family": "Noto Sans Armenian",
+          "weight": 700,
+          "style": "sans",
+          "distance": 0.5257081636081735
+        },
+        {
+          "family": "Noto Sans",
+          "weight": 700,
+          "style": "sans",
+          "distance": 0.5258628966538101
+        }
+      ]
+    },
+    {
+      "family": "Arial",
+      "padding": 0,
+      "paper": "paper",
+      "weight": 700,
+      "text": "GINKGO AUTUMN",
+      "vertical": false,
+      "style": "sans",
+      "selected": "Noto Sans Georgian",
+      "selectedWeight": 700,
+      "selectedStyle": "sans",
+      "correct": true,
+      "distance": 0.49691522406710953,
+      "directDistance": 0.05124964556201475,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans Georgian",
+          "weight": 700,
+          "style": "sans",
+          "distance": 0.49691522406710953
+        },
+        {
+          "family": "Noto Sans Armenian",
+          "weight": 700,
+          "style": "sans",
+          "distance": 0.5256704169980678
+        },
+        {
+          "family": "Noto Sans",
+          "weight": 700,
+          "style": "sans",
+          "distance": 0.52581709864962
+        }
+      ]
+    },
+    {
+      "family": "Arial",
+      "padding": 0,
+      "paper": "noise",
+      "weight": 700,
+      "text": "GINKGO AUTUMN",
+      "vertical": false,
+      "style": "sans",
+      "selected": "Noto Sans Georgian",
+      "selectedWeight": 700,
+      "selectedStyle": "sans",
+      "correct": true,
+      "distance": 0.49687598191014504,
+      "directDistance": 0.05142040245039166,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans Georgian",
+          "weight": 700,
+          "style": "sans",
+          "distance": 0.49687598191014504
+        },
+        {
+          "family": "Noto Sans Armenian",
+          "weight": 700,
+          "style": "sans",
+          "distance": 0.5255772829470516
+        },
+        {
+          "family": "Noto Sans",
+          "weight": 700,
+          "style": "sans",
+          "distance": 0.5257089826187828
+        }
+      ]
+    },
+    {
+      "family": "Arial",
+      "padding": 0.08,
+      "paper": "white",
+      "weight": 700,
+      "text": "GINKGO AUTUMN",
+      "vertical": false,
+      "style": "sans",
+      "selected": "Noto Sans Georgian",
+      "selectedWeight": 700,
+      "selectedStyle": "sans",
+      "correct": true,
+      "distance": 0.5090091593425561,
+      "directDistance": 0.09064388042508371,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans Georgian",
+          "weight": 700,
+          "style": "sans",
+          "distance": 0.5090091593425561
+        },
+        {
+          "family": "Noto Sans Armenian",
+          "weight": 700,
+          "style": "sans",
+          "distance": 0.5393396540801547
+        },
+        {
+          "family": "Noto Sans",
+          "weight": 700,
+          "style": "sans",
+          "distance": 0.5415790674644502
+        }
+      ]
+    },
+    {
+      "family": "Arial",
+      "padding": 0.08,
+      "paper": "paper",
+      "weight": 700,
+      "text": "GINKGO AUTUMN",
+      "vertical": false,
+      "style": "sans",
+      "selected": "Noto Sans Georgian",
+      "selectedWeight": 700,
+      "selectedStyle": "sans",
+      "correct": true,
+      "distance": 0.5089465102074991,
+      "directDistance": 0.09064218756054737,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans Georgian",
+          "weight": 700,
+          "style": "sans",
+          "distance": 0.5089465102074991
+        },
+        {
+          "family": "Noto Sans Armenian",
+          "weight": 700,
+          "style": "sans",
+          "distance": 0.5392744015066339
+        },
+        {
+          "family": "Noto Sans",
+          "weight": 700,
+          "style": "sans",
+          "distance": 0.5415127495205289
+        }
+      ]
+    },
+    {
+      "family": "Arial",
+      "padding": 0.08,
+      "paper": "noise",
+      "weight": 700,
+      "text": "GINKGO AUTUMN",
+      "vertical": false,
+      "style": "sans",
+      "selected": "Noto Sans Georgian",
+      "selectedWeight": 700,
+      "selectedStyle": "sans",
+      "correct": true,
+      "distance": 0.5048018697231177,
+      "directDistance": 0.09005179168928434,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans Georgian",
+          "weight": 700,
+          "style": "sans",
+          "distance": 0.5048018697231177
+        },
+        {
+          "family": "Noto Sans Armenian",
+          "weight": 700,
+          "style": "sans",
+          "distance": 0.5349092308829686
+        },
+        {
+          "family": "Noto Sans",
+          "weight": 700,
+          "style": "sans",
+          "distance": 0.5371260890140908
+        }
+      ]
+    },
+    {
+      "family": "Arial",
+      "padding": 0.15,
+      "paper": "white",
+      "weight": 700,
+      "text": "GINKGO AUTUMN",
+      "vertical": false,
+      "style": "sans",
+      "selected": "Noto Sans Georgian",
+      "selectedWeight": 700,
+      "selectedStyle": "sans",
+      "correct": true,
+      "distance": 0.5090091593425561,
+      "directDistance": 0.09064388042508371,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans Georgian",
+          "weight": 700,
+          "style": "sans",
+          "distance": 0.5090091593425561
+        },
+        {
+          "family": "Noto Sans Armenian",
+          "weight": 700,
+          "style": "sans",
+          "distance": 0.5393396540801547
+        },
+        {
+          "family": "Noto Sans",
+          "weight": 700,
+          "style": "sans",
+          "distance": 0.5415790674644502
+        }
+      ]
+    },
+    {
+      "family": "Arial",
+      "padding": 0.15,
+      "paper": "paper",
+      "weight": 700,
+      "text": "GINKGO AUTUMN",
+      "vertical": false,
+      "style": "sans",
+      "selected": "Noto Sans Georgian",
+      "selectedWeight": 700,
+      "selectedStyle": "sans",
+      "correct": true,
+      "distance": 0.5089465102074991,
+      "directDistance": 0.09064218756054737,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans Georgian",
+          "weight": 700,
+          "style": "sans",
+          "distance": 0.5089465102074991
+        },
+        {
+          "family": "Noto Sans Armenian",
+          "weight": 700,
+          "style": "sans",
+          "distance": 0.5392744015066339
+        },
+        {
+          "family": "Noto Sans",
+          "weight": 700,
+          "style": "sans",
+          "distance": 0.5415127495205289
+        }
+      ]
+    },
+    {
+      "family": "Arial",
+      "padding": 0.15,
+      "paper": "noise",
+      "weight": 700,
+      "text": "GINKGO AUTUMN",
+      "vertical": false,
+      "style": "sans",
+      "selected": "Noto Sans Georgian",
+      "selectedWeight": 700,
+      "selectedStyle": "sans",
+      "correct": true,
+      "distance": 0.5048748733469091,
+      "directDistance": 0.09012852023514333,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Sans Georgian",
+          "weight": 700,
+          "style": "sans",
+          "distance": 0.5048748733469091
+        },
+        {
+          "family": "Noto Sans Armenian",
+          "weight": 700,
+          "style": "sans",
+          "distance": 0.534947149115031
+        },
+        {
+          "family": "Noto Sans",
+          "weight": 700,
+          "style": "sans",
+          "distance": 0.5371334853580538
+        }
+      ]
+    },
+    {
+      "family": "Arial",
+      "padding": 0,
+      "paper": "white",
+      "weight": 700,
+      "text": "GINKGO AUTUMN",
+      "vertical": true,
+      "style": "sans",
+      "selected": "Inter UI",
+      "selectedWeight": 700,
+      "selectedStyle": "sans",
+      "correct": true,
+      "distance": 0.24772019067679274,
+      "directDistance": 0.29693365881344796,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Inter UI",
+          "weight": 700,
+          "style": "sans",
+          "distance": 0.24772019067679274
+        },
+        {
+          "family": "Inter UI",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.38345448560504547
+        },
+        {
+          "family": "Noto Sans Georgian",
+          "weight": 700,
+          "style": "sans",
+          "distance": 0.38758652582871717
+        }
+      ]
+    },
+    {
+      "family": "Arial",
+      "padding": 0,
+      "paper": "paper",
+      "weight": 700,
+      "text": "GINKGO AUTUMN",
+      "vertical": true,
+      "style": "sans",
+      "selected": "Inter UI",
+      "selectedWeight": 700,
+      "selectedStyle": "sans",
+      "correct": true,
+      "distance": 0.24765553577790167,
+      "directDistance": 0.2969770336147131,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Inter UI",
+          "weight": 700,
+          "style": "sans",
+          "distance": 0.24765553577790167
+        },
+        {
+          "family": "Inter UI",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.3835090871954738
+        },
+        {
+          "family": "Noto Sans Georgian",
+          "weight": 700,
+          "style": "sans",
+          "distance": 0.3875782117687138
+        }
+      ]
+    },
+    {
+      "family": "Arial",
+      "padding": 0,
+      "paper": "noise",
+      "weight": 700,
+      "text": "GINKGO AUTUMN",
+      "vertical": true,
+      "style": "sans",
+      "selected": "Inter UI",
+      "selectedWeight": 700,
+      "selectedStyle": "sans",
+      "correct": true,
+      "distance": 0.24730775429017401,
+      "directDistance": 0.29623087549152105,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Inter UI",
+          "weight": 700,
+          "style": "sans",
+          "distance": 0.24730775429017401
+        },
+        {
+          "family": "Inter UI",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.3828830969149802
+        },
+        {
+          "family": "Noto Sans Georgian",
+          "weight": 700,
+          "style": "sans",
+          "distance": 0.3868738924710699
+        }
+      ]
+    },
+    {
+      "family": "Arial",
+      "padding": 0.08,
+      "paper": "white",
+      "weight": 700,
+      "text": "GINKGO AUTUMN",
+      "vertical": true,
+      "style": "sans",
+      "selected": "Inter UI",
+      "selectedWeight": 700,
+      "selectedStyle": "sans",
+      "correct": true,
+      "distance": 0.24772019067679274,
+      "directDistance": 0.29693365881344796,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Inter UI",
+          "weight": 700,
+          "style": "sans",
+          "distance": 0.24772019067679274
+        },
+        {
+          "family": "Inter UI",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.38345448560504547
+        },
+        {
+          "family": "Noto Sans Georgian",
+          "weight": 700,
+          "style": "sans",
+          "distance": 0.38758652582871717
+        }
+      ]
+    },
+    {
+      "family": "Arial",
+      "padding": 0.08,
+      "paper": "paper",
+      "weight": 700,
+      "text": "GINKGO AUTUMN",
+      "vertical": true,
+      "style": "sans",
+      "selected": "Inter UI",
+      "selectedWeight": 700,
+      "selectedStyle": "sans",
+      "correct": true,
+      "distance": 0.24765553577790167,
+      "directDistance": 0.2969770336147131,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Inter UI",
+          "weight": 700,
+          "style": "sans",
+          "distance": 0.24765553577790167
+        },
+        {
+          "family": "Inter UI",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.3835090871954738
+        },
+        {
+          "family": "Noto Sans Georgian",
+          "weight": 700,
+          "style": "sans",
+          "distance": 0.3875782117687138
+        }
+      ]
+    },
+    {
+      "family": "Arial",
+      "padding": 0.08,
+      "paper": "noise",
+      "weight": 700,
+      "text": "GINKGO AUTUMN",
+      "vertical": true,
+      "style": "sans",
+      "selected": "Inter UI",
+      "selectedWeight": 700,
+      "selectedStyle": "sans",
+      "correct": true,
+      "distance": 0.2476876702373171,
+      "directDistance": 0.29631636251381965,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Inter UI",
+          "weight": 700,
+          "style": "sans",
+          "distance": 0.2476876702373171
+        },
+        {
+          "family": "Inter UI",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.3830729082599934
+        },
+        {
+          "family": "Noto Sans Georgian",
+          "weight": 700,
+          "style": "sans",
+          "distance": 0.38690449154221757
+        }
+      ]
+    },
+    {
+      "family": "Arial",
+      "padding": 0.15,
+      "paper": "white",
+      "weight": 700,
+      "text": "GINKGO AUTUMN",
+      "vertical": true,
+      "style": "sans",
+      "selected": "Inter UI",
+      "selectedWeight": 700,
+      "selectedStyle": "sans",
+      "correct": true,
+      "distance": 0.24772019067679274,
+      "directDistance": 0.29693365881344796,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Inter UI",
+          "weight": 700,
+          "style": "sans",
+          "distance": 0.24772019067679274
+        },
+        {
+          "family": "Inter UI",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.38345448560504547
+        },
+        {
+          "family": "Noto Sans Georgian",
+          "weight": 700,
+          "style": "sans",
+          "distance": 0.38758652582871717
+        }
+      ]
+    },
+    {
+      "family": "Arial",
+      "padding": 0.15,
+      "paper": "paper",
+      "weight": 700,
+      "text": "GINKGO AUTUMN",
+      "vertical": true,
+      "style": "sans",
+      "selected": "Inter UI",
+      "selectedWeight": 700,
+      "selectedStyle": "sans",
+      "correct": true,
+      "distance": 0.24765553577790167,
+      "directDistance": 0.2969770336147131,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Inter UI",
+          "weight": 700,
+          "style": "sans",
+          "distance": 0.24765553577790167
+        },
+        {
+          "family": "Inter UI",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.3835090871954738
+        },
+        {
+          "family": "Noto Sans Georgian",
+          "weight": 700,
+          "style": "sans",
+          "distance": 0.3875782117687138
+        }
+      ]
+    },
+    {
+      "family": "Arial",
+      "padding": 0.15,
+      "paper": "noise",
+      "weight": 700,
+      "text": "GINKGO AUTUMN",
+      "vertical": true,
+      "style": "sans",
+      "selected": "Inter UI",
+      "selectedWeight": 700,
+      "selectedStyle": "sans",
+      "correct": true,
+      "distance": 0.24719159653082415,
+      "directDistance": 0.29619353341606275,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Inter UI",
+          "weight": 700,
+          "style": "sans",
+          "distance": 0.24719159653082415
+        },
+        {
+          "family": "Inter UI",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.3829291444860464
+        },
+        {
+          "family": "Noto Sans Georgian",
+          "weight": 700,
+          "style": "sans",
+          "distance": 0.38654974062012626
+        }
+      ]
+    },
+    {
+      "family": "Arial",
+      "padding": 0,
+      "paper": "white",
+      "weight": 400,
+      "text": "GINKGO AUTUMN",
+      "vertical": false,
+      "style": "sans",
+      "selected": "Noto Kufi Arabic",
+      "selectedWeight": 400,
+      "selectedStyle": "other",
+      "correct": false,
+      "distance": 0.4735819319527584,
+      "directDistance": 0.04623268051763048,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Kufi Arabic",
+          "weight": 400,
+          "style": "other",
+          "distance": 0.4735819319527584
+        },
+        {
+          "family": "Noto Kufi Arabic",
+          "weight": 700,
+          "style": "other",
+          "distance": 0.4735819319527584
+        },
+        {
+          "family": "Noto Sans",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.48687385932450994
+        }
+      ]
+    },
+    {
+      "family": "Arial",
+      "padding": 0,
+      "paper": "paper",
+      "weight": 400,
+      "text": "GINKGO AUTUMN",
+      "vertical": false,
+      "style": "sans",
+      "selected": "Noto Kufi Arabic",
+      "selectedWeight": 400,
+      "selectedStyle": "other",
+      "correct": false,
+      "distance": 0.47366320761963593,
+      "directDistance": 0.04620442543859225,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Kufi Arabic",
+          "weight": 400,
+          "style": "other",
+          "distance": 0.47366320761963593
+        },
+        {
+          "family": "Noto Kufi Arabic",
+          "weight": 700,
+          "style": "other",
+          "distance": 0.47366320761963593
+        },
+        {
+          "family": "Noto Sans",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.4868920942799917
+        }
+      ]
+    },
+    {
+      "family": "Arial",
+      "padding": 0,
+      "paper": "noise",
+      "weight": 400,
+      "text": "GINKGO AUTUMN",
+      "vertical": false,
+      "style": "sans",
+      "selected": "Noto Kufi Arabic",
+      "selectedWeight": 400,
+      "selectedStyle": "other",
+      "correct": false,
+      "distance": 0.4714608793219742,
+      "directDistance": 0.04605358296052843,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Kufi Arabic",
+          "weight": 400,
+          "style": "other",
+          "distance": 0.4714608793219742
+        },
+        {
+          "family": "Noto Kufi Arabic",
+          "weight": 700,
+          "style": "other",
+          "distance": 0.4714608793219742
+        },
+        {
+          "family": "Noto Sans",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.48430481353411464
+        }
+      ]
+    },
+    {
+      "family": "Arial",
+      "padding": 0.08,
+      "paper": "white",
+      "weight": 400,
+      "text": "GINKGO AUTUMN",
+      "vertical": false,
+      "style": "sans",
+      "selected": "Noto Serif Hebrew",
+      "selectedWeight": 700,
+      "selectedStyle": "serif",
+      "correct": false,
+      "distance": 0.5655712770107161,
+      "directDistance": 0.1539196689988257,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Serif Hebrew",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.5655712770107161
+        },
+        {
+          "family": "Noto Serif Armenian",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.565670224806993
+        },
+        {
+          "family": "Noto Serif Georgian",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.565670224806993
+        }
+      ]
+    },
+    {
+      "family": "Arial",
+      "padding": 0.08,
+      "paper": "paper",
+      "weight": 400,
+      "text": "GINKGO AUTUMN",
+      "vertical": false,
+      "style": "sans",
+      "selected": "Noto Serif Hebrew",
+      "selectedWeight": 700,
+      "selectedStyle": "serif",
+      "correct": false,
+      "distance": 0.5656620878337829,
+      "directDistance": 0.15385531071471664,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Serif Hebrew",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.5656620878337829
+        },
+        {
+          "family": "Noto Serif Armenian",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.5657493694958274
+        },
+        {
+          "family": "Noto Serif Georgian",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.5657493694958274
+        }
+      ]
+    },
+    {
+      "family": "Arial",
+      "padding": 0.08,
+      "paper": "noise",
+      "weight": 400,
+      "text": "GINKGO AUTUMN",
+      "vertical": false,
+      "style": "sans",
+      "selected": "Noto Serif Hebrew",
+      "selectedWeight": 700,
+      "selectedStyle": "serif",
+      "correct": false,
+      "distance": 0.560542800779358,
+      "directDistance": 0.15256047214781543,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Serif Hebrew",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.560542800779358
+        },
+        {
+          "family": "Noto Serif Armenian",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.5606741883849778
+        },
+        {
+          "family": "Noto Serif Georgian",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.5606741883849778
+        }
+      ]
+    },
+    {
+      "family": "Arial",
+      "padding": 0.15,
+      "paper": "white",
+      "weight": 400,
+      "text": "GINKGO AUTUMN",
+      "vertical": false,
+      "style": "sans",
+      "selected": "Noto Serif Hebrew",
+      "selectedWeight": 700,
+      "selectedStyle": "serif",
+      "correct": false,
+      "distance": 0.5655712770107161,
+      "directDistance": 0.1539196689988257,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Serif Hebrew",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.5655712770107161
+        },
+        {
+          "family": "Noto Serif Armenian",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.565670224806993
+        },
+        {
+          "family": "Noto Serif Georgian",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.565670224806993
+        }
+      ]
+    },
+    {
+      "family": "Arial",
+      "padding": 0.15,
+      "paper": "paper",
+      "weight": 400,
+      "text": "GINKGO AUTUMN",
+      "vertical": false,
+      "style": "sans",
+      "selected": "Noto Serif Hebrew",
+      "selectedWeight": 700,
+      "selectedStyle": "serif",
+      "correct": false,
+      "distance": 0.5656620878337829,
+      "directDistance": 0.15385531071471664,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Serif Hebrew",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.5656620878337829
+        },
+        {
+          "family": "Noto Serif Armenian",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.5657493694958274
+        },
+        {
+          "family": "Noto Serif Georgian",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.5657493694958274
+        }
+      ]
+    },
+    {
+      "family": "Arial",
+      "padding": 0.15,
+      "paper": "noise",
+      "weight": 400,
+      "text": "GINKGO AUTUMN",
+      "vertical": false,
+      "style": "sans",
+      "selected": "Noto Serif Hebrew",
+      "selectedWeight": 700,
+      "selectedStyle": "serif",
+      "correct": false,
+      "distance": 0.561481565494581,
+      "directDistance": 0.15278925084908093,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Noto Serif Hebrew",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.561481565494581
+        },
+        {
+          "family": "Noto Serif Armenian",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.5616464381562768
+        },
+        {
+          "family": "Noto Serif Georgian",
+          "weight": 700,
+          "style": "serif",
+          "distance": 0.5616464381562768
+        }
+      ]
+    },
+    {
+      "family": "Arial",
+      "padding": 0,
+      "paper": "white",
+      "weight": 400,
+      "text": "GINKGO AUTUMN",
+      "vertical": true,
+      "style": "sans",
+      "selected": "Inter UI",
+      "selectedWeight": 400,
+      "selectedStyle": "sans",
+      "correct": true,
+      "distance": 0.3972661151418464,
+      "directDistance": 0.4470932280451075,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Inter UI",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.3972661151418464
+        },
+        {
+          "family": "Inter UI",
+          "weight": 700,
+          "style": "sans",
+          "distance": 0.49688597893120334
+        },
+        {
+          "family": "Noto Sans",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.5574009055278758
+        }
+      ]
+    },
+    {
+      "family": "Arial",
+      "padding": 0,
+      "paper": "paper",
+      "weight": 400,
+      "text": "GINKGO AUTUMN",
+      "vertical": true,
+      "style": "sans",
+      "selected": "Inter UI",
+      "selectedWeight": 400,
+      "selectedStyle": "sans",
+      "correct": true,
+      "distance": 0.3973225068857231,
+      "directDistance": 0.44700560525033456,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Inter UI",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.3973225068857231
+        },
+        {
+          "family": "Inter UI",
+          "weight": 700,
+          "style": "sans",
+          "distance": 0.49693865835156464
+        },
+        {
+          "family": "Noto Sans",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.55742267616203
+        }
+      ]
+    },
+    {
+      "family": "Arial",
+      "padding": 0,
+      "paper": "noise",
+      "weight": 400,
+      "text": "GINKGO AUTUMN",
+      "vertical": true,
+      "style": "sans",
+      "selected": "Inter UI",
+      "selectedWeight": 400,
+      "selectedStyle": "sans",
+      "correct": true,
+      "distance": 0.3962899464399823,
+      "directDistance": 0.44548910525317176,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Inter UI",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.3962899464399823
+        },
+        {
+          "family": "Inter UI",
+          "weight": 700,
+          "style": "sans",
+          "distance": 0.494171988172223
+        },
+        {
+          "family": "Noto Sans",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.5560407384660924
+        }
+      ]
+    },
+    {
+      "family": "Arial",
+      "padding": 0.08,
+      "paper": "white",
+      "weight": 400,
+      "text": "GINKGO AUTUMN",
+      "vertical": true,
+      "style": "sans",
+      "selected": "Inter UI",
+      "selectedWeight": 400,
+      "selectedStyle": "sans",
+      "correct": true,
+      "distance": 0.3972661151418464,
+      "directDistance": 0.4470932280451075,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Inter UI",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.3972661151418464
+        },
+        {
+          "family": "Inter UI",
+          "weight": 700,
+          "style": "sans",
+          "distance": 0.49688597893120334
+        },
+        {
+          "family": "Noto Sans",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.5574009055278758
+        }
+      ]
+    },
+    {
+      "family": "Arial",
+      "padding": 0.08,
+      "paper": "paper",
+      "weight": 400,
+      "text": "GINKGO AUTUMN",
+      "vertical": true,
+      "style": "sans",
+      "selected": "Inter UI",
+      "selectedWeight": 400,
+      "selectedStyle": "sans",
+      "correct": true,
+      "distance": 0.3973225068857231,
+      "directDistance": 0.44700560525033456,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Inter UI",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.3973225068857231
+        },
+        {
+          "family": "Inter UI",
+          "weight": 700,
+          "style": "sans",
+          "distance": 0.49693865835156464
+        },
+        {
+          "family": "Noto Sans",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.55742267616203
+        }
+      ]
+    },
+    {
+      "family": "Arial",
+      "padding": 0.08,
+      "paper": "noise",
+      "weight": 400,
+      "text": "GINKGO AUTUMN",
+      "vertical": true,
+      "style": "sans",
+      "selected": "Inter UI",
+      "selectedWeight": 400,
+      "selectedStyle": "sans",
+      "correct": true,
+      "distance": 0.3964915879186128,
+      "directDistance": 0.4457079942427479,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Inter UI",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.3964915879186128
+        },
+        {
+          "family": "Inter UI",
+          "weight": 700,
+          "style": "sans",
+          "distance": 0.4941486746332081
+        },
+        {
+          "family": "Noto Sans",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.5559330251067859
+        }
+      ]
+    },
+    {
+      "family": "Arial",
+      "padding": 0.15,
+      "paper": "white",
+      "weight": 400,
+      "text": "GINKGO AUTUMN",
+      "vertical": true,
+      "style": "sans",
+      "selected": "Inter UI",
+      "selectedWeight": 400,
+      "selectedStyle": "sans",
+      "correct": true,
+      "distance": 0.3972661151418464,
+      "directDistance": 0.4470932280451075,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Inter UI",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.3972661151418464
+        },
+        {
+          "family": "Inter UI",
+          "weight": 700,
+          "style": "sans",
+          "distance": 0.49688597893120334
+        },
+        {
+          "family": "Noto Sans",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.5574009055278758
+        }
+      ]
+    },
+    {
+      "family": "Arial",
+      "padding": 0.15,
+      "paper": "paper",
+      "weight": 400,
+      "text": "GINKGO AUTUMN",
+      "vertical": true,
+      "style": "sans",
+      "selected": "Inter UI",
+      "selectedWeight": 400,
+      "selectedStyle": "sans",
+      "correct": true,
+      "distance": 0.3973225068857231,
+      "directDistance": 0.44700560525033456,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Inter UI",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.3973225068857231
+        },
+        {
+          "family": "Inter UI",
+          "weight": 700,
+          "style": "sans",
+          "distance": 0.49693865835156464
+        },
+        {
+          "family": "Noto Sans",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.55742267616203
+        }
+      ]
+    },
+    {
+      "family": "Arial",
+      "padding": 0.15,
+      "paper": "noise",
+      "weight": 400,
+      "text": "GINKGO AUTUMN",
+      "vertical": true,
+      "style": "sans",
+      "selected": "Inter UI",
+      "selectedWeight": 400,
+      "selectedStyle": "sans",
+      "correct": true,
+      "distance": 0.39628600458651864,
+      "directDistance": 0.4457308992560981,
+      "fallback": false,
+      "top3": [
+        {
+          "family": "Inter UI",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.39628600458651864
+        },
+        {
+          "family": "Inter UI",
+          "weight": 700,
+          "style": "sans",
+          "distance": 0.49402667950896745
+        },
+        {
+          "family": "Noto Sans",
+          "weight": 400,
+          "style": "sans",
+          "distance": 0.5561448379289208
+        }
+      ]
+    }
+  ],
+  "matrix": {
+    "song / 横": {
+      "song": 18
+    },
+    "song / 竖": {
+      "song": 18
+    },
+    "kai / 横": {
+      "song": 9
+    },
+    "kai / 竖": {
+      "song": 9
+    },
+    "hei / 横": {
+      "hei": 27
+    },
+    "hei / 竖": {
+      "hei": 27
+    },
+    "serif / 横": {
+      "sans": 3,
+      "serif": 9,
+      "other": 6
+    },
+    "serif / 竖": {
+      "serif": 9,
+      "sans": 9
+    },
+    "sans / 横": {
+      "sans": 9,
+      "other": 3,
+      "serif": 6
+    },
+    "sans / 竖": {
+      "sans": 18
+    }
+  },
+  "poster": [
+    {
+      "text": "秋日",
+      "box": [
+        49,
+        217,
+        130,
+        72
+      ],
+      "top3": [
+        {
+          "family": "ChillLongCangKaiShu",
+          "weight": 700,
+          "style": "kai",
+          "distance": 0.8241207889003257
+        },
+        {
+          "family": "ChillLongCangKaiShu",
+          "weight": 400,
+          "style": "kai",
+          "distance": 0.8370465076372092
+        },
+        {
+          "family": "Noto Sans CJK",
+          "weight": 400,
+          "style": "hei",
+          "distance": 0.9328185734938346
+        }
+      ],
+      "fallback": true
+    },
+    {
+      "text": "限定美好",
+      "box": [
+        58,
+        296,
+        284,
+        80
+      ],
+      "top3": [
+        {
+          "family": "ChillLongCangKaiShu",
+          "weight": 400,
+          "style": "kai",
+          "distance": 0.7877429007441678
+        },
+        {
+          "family": "ChillLongCangKaiShu",
+          "weight": 700,
+          "style": "kai",
+          "distance": 0.7877628111011892
+        },
+        {
+          "family": "xiaowei",
+          "weight": 400,
+          "style": "song",
+          "distance": 0.8064460633501054
+        }
+      ],
+      "fallback": true
+    }
+  ],
+  "negative": [
+    {
+      "kind": "blank",
+      "padding": 0,
+      "paper": "white",
+      "distance": 0.8499999892943249,
+      "selected": "Source Han Serif CN",
+      "automatic": "SimSun"
+    },
+    {
+      "kind": "blank",
+      "padding": 0,
+      "paper": "paper",
+      "distance": 0.8499999892943249,
+      "selected": "Source Han Serif CN",
+      "automatic": "SimSun"
+    },
+    {
+      "kind": "blank",
+      "padding": 0,
+      "paper": "noise",
+      "distance": 0.48277876301876743,
+      "selected": "ZCOOL_KuHei",
+      "automatic": "ZCOOL_KuHei"
+    },
+    {
+      "kind": "blank",
+      "padding": 0.08,
+      "paper": "white",
+      "distance": 0.8499999892943249,
+      "selected": "Source Han Serif CN",
+      "automatic": "SimSun"
+    },
+    {
+      "kind": "blank",
+      "padding": 0.08,
+      "paper": "paper",
+      "distance": 0.8499999892943249,
+      "selected": "Source Han Serif CN",
+      "automatic": "SimSun"
+    },
+    {
+      "kind": "blank",
+      "padding": 0.08,
+      "paper": "noise",
+      "distance": 0.4840471339555016,
+      "selected": "ZCOOL_KuHei",
+      "automatic": "ZCOOL_KuHei"
+    },
+    {
+      "kind": "blank",
+      "padding": 0.15,
+      "paper": "white",
+      "distance": 0.8499999892943249,
+      "selected": "Source Han Serif CN",
+      "automatic": "SimSun"
+    },
+    {
+      "kind": "blank",
+      "padding": 0.15,
+      "paper": "paper",
+      "distance": 0.8499999892943249,
+      "selected": "Source Han Serif CN",
+      "automatic": "SimSun"
+    },
+    {
+      "kind": "blank",
+      "padding": 0.15,
+      "paper": "noise",
+      "distance": 0.629694924809113,
+      "selected": "ZCOOL_KuHei",
+      "automatic": "ZCOOL_KuHei"
+    },
+    {
+      "kind": "bars",
+      "padding": 0,
+      "paper": "white",
+      "distance": 0.7702668565095123,
+      "selected": "zcoolwenyiti",
+      "automatic": "zcoolwenyiti"
+    },
+    {
+      "kind": "bars",
+      "padding": 0,
+      "paper": "paper",
+      "distance": 0.7700317726077593,
+      "selected": "zcoolwenyiti",
+      "automatic": "zcoolwenyiti"
+    },
+    {
+      "kind": "bars",
+      "padding": 0,
+      "paper": "noise",
+      "distance": 0.7620595399678124,
+      "selected": "zcoolwenyiti",
+      "automatic": "zcoolwenyiti"
+    },
+    {
+      "kind": "bars",
+      "padding": 0.08,
+      "paper": "white",
+      "distance": 0.7702668565095123,
+      "selected": "zcoolwenyiti",
+      "automatic": "zcoolwenyiti"
+    },
+    {
+      "kind": "bars",
+      "padding": 0.08,
+      "paper": "paper",
+      "distance": 0.7700317726077593,
+      "selected": "zcoolwenyiti",
+      "automatic": "zcoolwenyiti"
+    },
+    {
+      "kind": "bars",
+      "padding": 0.08,
+      "paper": "noise",
+      "distance": 0.7619726397677399,
+      "selected": "zcoolwenyiti",
+      "automatic": "zcoolwenyiti"
+    },
+    {
+      "kind": "bars",
+      "padding": 0.15,
+      "paper": "white",
+      "distance": 0.7702668565095123,
+      "selected": "zcoolwenyiti",
+      "automatic": "zcoolwenyiti"
+    },
+    {
+      "kind": "bars",
+      "padding": 0.15,
+      "paper": "paper",
+      "distance": 0.7700317726077593,
+      "selected": "zcoolwenyiti",
+      "automatic": "zcoolwenyiti"
+    },
+    {
+      "kind": "bars",
+      "padding": 0.15,
+      "paper": "noise",
+      "distance": 0.7620595399678124,
+      "selected": "zcoolwenyiti",
+      "automatic": "zcoolwenyiti"
+    },
+    {
+      "kind": "noise",
+      "padding": 0,
+      "paper": "white",
+      "distance": 0.9398451810071176,
+      "selected": "ZCOOL_KuHei",
+      "automatic": "SimSun"
+    },
+    {
+      "kind": "noise",
+      "padding": 0,
+      "paper": "paper",
+      "distance": 0.9387068614880175,
+      "selected": "ZCOOL_KuHei",
+      "automatic": "SimSun"
+    },
+    {
+      "kind": "noise",
+      "padding": 0,
+      "paper": "noise",
+      "distance": 0.9232421602779065,
+      "selected": "ZCOOL_KuHei",
+      "automatic": "SimSun"
+    },
+    {
+      "kind": "noise",
+      "padding": 0.08,
+      "paper": "white",
+      "distance": 0.9398451810071176,
+      "selected": "ZCOOL_KuHei",
+      "automatic": "SimSun"
+    },
+    {
+      "kind": "noise",
+      "padding": 0.08,
+      "paper": "paper",
+      "distance": 0.9387068614880175,
+      "selected": "ZCOOL_KuHei",
+      "automatic": "SimSun"
+    },
+    {
+      "kind": "noise",
+      "padding": 0.08,
+      "paper": "noise",
+      "distance": 0.9233037941007615,
+      "selected": "ZCOOL_KuHei",
+      "automatic": "SimSun"
+    },
+    {
+      "kind": "noise",
+      "padding": 0.15,
+      "paper": "white",
+      "distance": 0.9398451810071176,
+      "selected": "ZCOOL_KuHei",
+      "automatic": "SimSun"
+    },
+    {
+      "kind": "noise",
+      "padding": 0.15,
+      "paper": "paper",
+      "distance": 0.9387068614880175,
+      "selected": "ZCOOL_KuHei",
+      "automatic": "SimSun"
+    },
+    {
+      "kind": "noise",
+      "padding": 0.15,
+      "paper": "noise",
+      "distance": 0.9232421602779065,
+      "selected": "ZCOOL_KuHei",
+      "automatic": "SimSun"
+    }
+  ],
+  "selectedPools": {
+    "中文": [
+      {
+        "family": "Noto Serif SC",
+        "postScriptName": "Noto-Serif-SC",
+        "label": "Noto Serif SC",
+        "weight": 400,
+        "style": "normal"
+      },
+      {
+        "family": "Noto Serif SC",
+        "postScriptName": "Noto-Serif-SC-Bold",
+        "label": "Noto Serif SC Bold",
+        "weight": 700,
+        "style": "normal"
+      },
+      {
+        "family": "Source Han Serif CN",
+        "postScriptName": "SourceHanSerifCN-Regular",
+        "label": "思源宋体 CN",
+        "weight": 400,
+        "style": "normal"
+      },
+      {
+        "family": "Source Han Serif CN",
+        "postScriptName": "SourceHanSerifCN-Bold",
+        "label": "思源宋体 CN Bold",
+        "weight": 700,
+        "style": "normal"
+      },
+      {
+        "family": "xiaowei",
+        "postScriptName": "xiaowei",
+        "label": "站酷小薇LOGO体",
+        "weight": 400,
+        "style": "normal"
+      },
+      {
+        "family": "ChillLongCangKaiShu",
+        "postScriptName": "ChillLongCangKaiShu_Regular",
+        "label": "寒蝉龙藏楷书_Regular",
+        "weight": 400,
+        "style": "normal"
+      },
+      {
+        "family": "ChillLongCangKaiShu",
+        "postScriptName": "ChillLongCangKaiShu_Bold",
+        "label": "寒蝉龙藏楷书_Bold",
+        "weight": 700,
+        "style": "normal"
+      },
+      {
+        "family": "Alimama DongFangDaKai",
+        "postScriptName": "AlimamaDongFangDaKai-Regular",
+        "label": "阿里妈妈东方大楷",
+        "weight": 400,
+        "style": "normal"
+      },
+      {
+        "family": "ZCOOL KuaiLe",
+        "postScriptName": "ZCOOLKuaiLe",
+        "label": "站酷快乐体 开源版",
+        "weight": 400,
+        "style": "normal"
+      },
+      {
+        "family": "Noto Sans SC",
+        "postScriptName": "Noto-Sans-SC",
+        "label": "Noto Sans SC",
+        "weight": 400,
+        "style": "normal"
+      },
+      {
+        "family": "Noto Sans SC",
+        "postScriptName": "Noto-Sans-SC-Bold",
+        "label": "Noto Sans SC Bold",
+        "weight": 700,
+        "style": "normal"
+      },
+      {
+        "family": "Noto Sans CJK",
+        "postScriptName": "NotoSansCJK-Regular",
+        "label": "Noto Sans CJK Regular",
+        "weight": 400,
+        "style": "normal"
+      },
+      {
+        "family": "Noto Sans CJK",
+        "postScriptName": "NotoSansCJK-Bold",
+        "label": "Noto Sans CJK Bold Bold",
+        "weight": 700,
+        "style": "normal"
+      },
+      {
+        "family": "Noto Sans S Chinese",
+        "postScriptName": "NotoSansSChineseRegular",
+        "label": "Noto Sans S Chinese Regular",
+        "weight": 400,
+        "style": "normal"
+      },
+      {
+        "family": "Noto Sans S Chinese",
+        "postScriptName": "NotoSansHans-Black",
+        "label": "Noto Sans S Chinese Black Bold",
+        "weight": 900,
+        "style": "normal"
+      },
+      {
+        "family": "zcoolqingkehuangyouti",
+        "postScriptName": "zcoolqingkehuangyouti-Regular",
+        "label": "站酷庆科黄油体常规",
+        "weight": 400,
+        "style": "normal"
+      },
+      {
+        "family": "zcoolwenyiti",
+        "postScriptName": "zcoolwenyiti",
+        "label": "站酷文艺体",
+        "weight": 400,
+        "style": "normal"
+      },
+      {
+        "family": "Smiley Sans",
+        "postScriptName": "SmileySans-Oblique",
+        "label": "得意黑 斜体",
+        "weight": 400,
+        "style": "italic"
+      },
+      {
+        "family": "Source Han Sans CN",
+        "postScriptName": "SourceHanSansCN-Normal",
+        "label": "思源黑体 CN Normal",
+        "weight": 400,
+        "style": "normal"
+      },
+      {
+        "family": "Source Han Sans CN",
+        "postScriptName": "SourceHanSansCN-Bold",
+        "label": "思源黑体 CN Bold Bold",
+        "weight": 700,
+        "style": "normal"
+      },
+      {
+        "family": "Source Han Sans SC",
+        "postScriptName": "SourceHanSansSC-Normal",
+        "label": "思源黑体 Normal",
+        "weight": 400,
+        "style": "normal"
+      },
+      {
+        "family": "Source Han Sans SC",
+        "postScriptName": "SourceHanSansSC-Bold",
+        "label": "思源黑体 Bold",
+        "weight": 700,
+        "style": "normal"
+      },
+      {
+        "family": "ZCOOL_KuHei",
+        "postScriptName": "ZCOOL_KuHei",
+        "label": "站酷酷黑",
+        "weight": 400,
+        "style": "normal"
+      },
+      {
+        "family": "zcool-gdh",
+        "postScriptName": "zcool-gdh",
+        "label": "站酷高端黑",
+        "weight": 400,
+        "style": "normal"
+      }
+    ],
+    "拉丁": [
+      {
+        "family": "Noto Serif",
+        "postScriptName": "NotoSerif-Regular",
+        "label": "Noto Serif Regular",
+        "weight": 400,
+        "style": "normal"
+      },
+      {
+        "family": "Noto Serif",
+        "postScriptName": "NotoSerif-Bold",
+        "label": "Noto Serif Bold",
+        "weight": 700,
+        "style": "normal"
+      },
+      {
+        "family": "Noto Serif Armenian",
+        "postScriptName": "NotoSerifArmenian-Regular",
+        "label": "Noto Serif Armenian Regular",
+        "weight": 400,
+        "style": "normal"
+      },
+      {
+        "family": "Noto Serif Armenian",
+        "postScriptName": "NotoSerifArmenian-Bold",
+        "label": "Noto Serif Armenian Bold",
+        "weight": 700,
+        "style": "normal"
+      },
+      {
+        "family": "Noto Serif Georgian",
+        "postScriptName": "NotoSerifGeorgian-Regular",
+        "label": "Noto Serif Georgian Regular",
+        "weight": 400,
+        "style": "normal"
+      },
+      {
+        "family": "Noto Serif Georgian",
+        "postScriptName": "NotoSerifGeorgian-Bold",
+        "label": "Noto Serif Georgian Bold",
+        "weight": 700,
+        "style": "normal"
+      },
+      {
+        "family": "Noto Serif Hebrew",
+        "postScriptName": "NotoSerifHebrew-Regular",
+        "label": "Noto Serif Hebrew Regular",
+        "weight": 400,
+        "style": "normal"
+      },
+      {
+        "family": "Noto Serif Hebrew",
+        "postScriptName": "NotoSerifHebrew-Bold",
+        "label": "Noto Serif Hebrew Bold",
+        "weight": 700,
+        "style": "normal"
+      },
+      {
+        "family": "Inter UI",
+        "postScriptName": "InterUI-Regular",
+        "label": "Inter UI",
+        "weight": 400,
+        "style": "normal"
+      },
+      {
+        "family": "Inter UI",
+        "postScriptName": "InterUI-Bold",
+        "label": "Inter UI Bold Bold",
+        "weight": 700,
+        "style": "normal"
+      },
+      {
+        "family": "Noto Sans",
+        "postScriptName": "NotoSans-Regular",
+        "label": "Noto Sans Regular",
+        "weight": 400,
+        "style": "normal"
+      },
+      {
+        "family": "Noto Sans",
+        "postScriptName": "NotoSans-Bold",
+        "label": "Noto Sans Bold",
+        "weight": 700,
+        "style": "normal"
+      },
+      {
+        "family": "Noto Sans Armenian",
+        "postScriptName": "NotoSansArmenian-Regular",
+        "label": "Noto Sans Armenian Regular",
+        "weight": 400,
+        "style": "normal"
+      },
+      {
+        "family": "Noto Sans Armenian",
+        "postScriptName": "NotoSansArmenian-Bold",
+        "label": "Noto Sans Armenian Bold",
+        "weight": 700,
+        "style": "normal"
+      },
+      {
+        "family": "Noto Sans Georgian",
+        "postScriptName": "NotoSansGeorgian-Regular",
+        "label": "Noto Sans Georgian Regular",
+        "weight": 400,
+        "style": "normal"
+      },
+      {
+        "family": "Noto Sans Georgian",
+        "postScriptName": "NotoSansGeorgian-Bold",
+        "label": "Noto Sans Georgian Bold",
+        "weight": 700,
+        "style": "normal"
+      },
+      {
+        "family": "Addict Script One",
+        "postScriptName": "Addict Script One",
+        "label": "ITC Avant Garde Gothic Demi",
+        "weight": 400,
+        "style": "normal"
+      },
+      {
+        "family": "Alex Brush",
+        "postScriptName": "AlexBrush-Regular",
+        "label": "Alex Brush Regular",
+        "weight": 400,
+        "style": "normal"
+      },
+      {
+        "family": "Bad Comic",
+        "postScriptName": "BadComic",
+        "label": "Bad Comic",
+        "weight": 400,
+        "style": "normal"
+      },
+      {
+        "family": "Bradley Hand ITC",
+        "postScriptName": "BradleyHandITC",
+        "label": "Bradley Hand ITC",
+        "weight": 400,
+        "style": "normal"
+      },
+      {
+        "family": "Comic Sans MS",
+        "postScriptName": "ComicSansMS",
+        "label": "Comic Sans MS",
+        "weight": 400,
+        "style": "normal"
+      },
+      {
+        "family": "Comic Sans MS",
+        "postScriptName": "ComicSansMS-Bold",
+        "label": "Comic Sans MS Negreta",
+        "weight": 700,
+        "style": "normal"
+      },
+      {
+        "family": "Noto Kufi Arabic",
+        "postScriptName": "NotoKufiArabic-Regular",
+        "label": "Noto Kufi Arabic Regular",
+        "weight": 400,
+        "style": "normal"
+      },
+      {
+        "family": "Noto Kufi Arabic",
+        "postScriptName": "NotoKufiArabic-Bold",
+        "label": "Noto Kufi Arabic Bold",
+        "weight": 700,
+        "style": "normal"
+      }
+    ]
+  },
+  "legacyUnchanged": true,
+  "errors": []
+}

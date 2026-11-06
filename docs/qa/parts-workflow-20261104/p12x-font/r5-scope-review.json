@@ -1,0 +1,88 @@
+{
+  "reference": "a42e4cb2; pre-R4 snapshots",
+  "files": [
+    {
+      "file": "src/core/partsFontMatch.ts",
+      "sha256": "d9d323522c83cd86bbce2ba2805a48864a9e9a34884d66d10bba4d987383c0c3",
+      "inA42": true,
+      "changedSincePreR4": true,
+      "whitespaceFindings": ""
+    },
+    {
+      "file": "src/core/poster/textLayout.ts",
+      "sha256": "6c7aef231081ebe6316c429ae9a2a0e45c917e126b47dc61d7ab6f54bdb77a81",
+      "inA42": true,
+      "changedSincePreR4": false,
+      "whitespaceFindings": ""
+    },
+    {
+      "file": "scripts/test-parts-font-match.mjs",
+      "sha256": "4fc0caaaf248d811e9cdbb037bf164ff8f2b705e7d01d4b55e48455a25034621",
+      "inA42": true,
+      "changedSincePreR4": true,
+      "whitespaceFindings": ""
+    },
+    {
+      "file": "scripts/test-parts-font-match-runtime.mjs",
+      "sha256": "dc9ead7b6428216ab5a30005280d08e9c14805f669926fc1bc6607e1931b8c0a",
+      "inA42": false,
+      "changedSincePreR4": true,
+      "whitespaceFindings": ""
+    },
+    {
+      "file": "scripts/test-parts-ocr-auto-runtime.mjs",
+      "sha256": "51347db3d403c4a5fc2d5e400fc43b2071c734de9cea1b136eea6c15d6164402",
+      "inA42": true,
+      "changedSincePreR4": true,
+      "whitespaceFindings": ""
+    },
+    {
+      "file": "scripts/test-parts-text-sheet-runtime.mjs",
+      "sha256": "d43d719e8fe231bbbda0eb8be78825b8caff2e6347a286c0b3d8dc41cf2edeec",
+      "inA42": true,
+      "changedSincePreR4": false,
+      "whitespaceFindings": ""
+    },
+    {
+      "file": "scripts/test-parts-text-vector-runtime.mjs",
+      "sha256": "27b07373bd7fa1bd26e652a6c9b1995d3eecc85e71ec4bd4563c0b73ac03c64f",
+      "inA42": true,
+      "changedSincePreR4": false,
+      "whitespaceFindings": ""
+    },
+    {
+      "file": "scripts/test-poster-psd.mjs",
+      "sha256": "043a70ab7c66c82544ac77bc96b0cb6aada11e6ace8f3275ec6543c8ab6c8744",
+      "inA42": true,
+      "changedSincePreR4": false,
+      "whitespaceFindings": ""
+    }
+  ],
+  "untouched": [
+    {
+      "file": "G:\\Project\\momo-wt\\p12x-font\\src\\core\\partsText.ts",
+      "sha256": "E25F39099AA494109BF00FCFE930B7E2B80E7F92E5B54DE99AD47A86B58B656D",
+      "unchanged": true
+    },
+    {
+      "file": "G:\\Project\\momo-wt\\p12x-font\\src\\core\\partsAssembly.ts",
+      "sha256": "3E02561D66E1466E6ECFB0FEEDDCA5E4452AB70FFC819895FE95B589192FEC17",
+      "unchanged": true
+    },
+    {
+      "file": "G:\\Project\\momo-wt\\p12x-font\\src\\core\\partsTextSheet.ts",
+      "sha256": "9E0880C328C77D1A7830A0CCD9401838202E91E7868F4FF4A5CF7988A8E56163",
+      "unchanged": true
+    },
+    {
+      "file": "G:\\Project\\momo-wt\\p12x-font\\src\\core\\poster\\textLayout.ts",
+      "sha256": "6C7AEF231081EBE6316C429AE9A2A0E45C917E126B47DC61D7AB6F54BDB77A81",
+      "unchanged": true
+    },
+    {
+      "file": "G:\\Project\\momo-wt\\p12x-font\\src-tauri\\src\\export.rs",
+      "sha256": "39A74F77CF8E1685EE5CF8496C623CF227C7662C1C549A840407DC9E05948096",
+      "unchanged": true
+    }
+  ]
+}

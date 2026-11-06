@@ -390,17 +390,21 @@ pub struct Status {
     model_version: String,
     message: Option<String>,
     job_memory_limit: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    partial_bytes: Option<u64>,
 }
 fn make_status(
     state: &str,
     message: Option<String>,
     memory: Option<u64>,
+    partial_bytes: Option<u64>,
 ) -> Result<Status, String> {
     Ok(Status {
         state: state.into(),
         model_version: model_version(&lock()?),
         message,
         job_memory_limit: memory,
+        partial_bytes,
     })
 }
 fn check_status(root: &Path, installing: bool) -> Result<Status, String> {
@@ -430,14 +434,14 @@ fn check_status_mode(
     sink: &impl Fn(Progress),
 ) -> Result<Status, String> {
     if installing {
-        return make_status("installing", None, None);
+        return make_status("installing", None, None, None);
     }
     let _check = STATUS_CHECK.lock().map_err(|_| "部件状态检查锁不可用")?;
     if let Some(task) = task {
         task.check()?;
     }
     if !root.exists() {
-        return make_status("notInstalled", None, None);
+        return make_status("notInstalled", None, None, None);
     }
     reject_link(root)?;
     let path = bounded(root, "registry.json")?;
@@ -446,6 +450,7 @@ fn check_status_mode(
             "notInstalled",
             Some("尚未完成安装，可继续安装".into()),
             None,
+            Some(partial_model_bytes(root, data, task)?),
         );
     }
     let mut raw: Value = match fs::read(&path)
@@ -453,19 +458,20 @@ fn check_status_mode(
         .and_then(|v| serde_json::from_slice(&v).ok())
     {
         Some(v) => v,
-        None => return make_status("damaged", Some("安装注册表损坏，请修复".into()), None),
+        None => return make_status("damaged", Some("安装注册表损坏，请修复".into()), None, None),
     };
     let registry: Registry = match serde_json::from_value(raw.clone()) {
         Ok(v) => v,
-        Err(_) => return make_status("damaged", Some("安装注册表损坏，请修复".into()), None),
+        Err(_) => return make_status("damaged", Some("安装注册表损坏，请修复".into()), None, None),
     };
     if registry.schema_version != 1 || registry.fingerprint != fingerprint() {
-        return make_status("needsUpdate", Some("部件识别版本锁已更新".into()), None);
+        return make_status("needsUpdate", Some("部件识别版本锁已更新".into()), None, None);
     }
     if !venv_home_matches(root, data)? {
         return make_status(
             "damaged",
             Some("虚拟环境 Python 路径不符，请修复".into()),
+            None,
             None,
         );
     }
@@ -473,10 +479,10 @@ fn check_status_mode(
         || registry.measured_peak_commit.checked_mul(2) != Some(registry.job_memory_limit)
         || registry.files.is_empty()
     {
-        return make_status("damaged", Some("安装内存测量或文件清单无效".into()), None);
+        return make_status("damaged", Some("安装内存测量或文件清单无效".into()), None, None);
     }
     if registry.model_version != model_version(data) {
-        return make_status("damaged", Some("模型版本记录不符".into()), None);
+        return make_status("damaged", Some("模型版本记录不符".into()), None, None);
     }
     // 模型哈希必须直接匹配发行锁，不能只相信本地注册表。
     let required = std::iter::once("uv/uv.exe".to_string())
@@ -495,7 +501,7 @@ fn check_status_mode(
         .into_iter()
         .any(|name| !registry.files.iter().any(|f| f.file == name))
     {
-        return make_status("damaged", Some("安装清单不完整".into()), None);
+        return make_status("damaged", Some("安装清单不完整".into()), None, None);
     }
     for model in &data.models {
         for file in &model.files {
@@ -505,7 +511,7 @@ fn check_status_mode(
                 .iter()
                 .any(|f| f.file == name && f.sha256 == file.sha256 && f.size == file.size)
             {
-                return make_status("damaged", Some("模型与锁定版本不符".into()), None);
+                return make_status("damaged", Some("模型与锁定版本不符".into()), None, None);
             }
         }
     }
@@ -519,13 +525,14 @@ fn check_status_mode(
             .iter()
             .any(|f| f.file == name && f.sha256 == digest(bytes))
         {
-            return make_status("damaged", Some("运行脚本与发行版本不符".into()), None);
+            return make_status("damaged", Some("运行脚本与发行版本不符".into()), None, None);
         }
     }
     let Some(mtimes) = check_files(root, &registry.files, full, task, sink)? else {
         return make_status(
             "damaged",
             Some("文件缺失或校验失败，请运行完整校验或修复".into()),
+            None,
             None,
         );
     };
@@ -551,7 +558,42 @@ fn check_status_mode(
             &serde_json::to_vec_pretty(&raw).map_err(|e| e.to_string())?,
         )?;
     }
-    make_status("installed", None, Some(registry.job_memory_limit))
+    make_status("installed", None, Some(registry.job_memory_limit), None)
+}
+
+// 未完成安装的进度仅供显示：统计半成品及大小匹配的锁定文件，不读取内容。
+// 真正的大小与 SHA-256 校验仍在安装时执行，不凭此进度判定已安装。
+fn partial_model_bytes(root: &Path, data: &RuntimeLock, task: Option<&Task>) -> Result<u64, String> {
+    fn walk(path: &Path, task: Option<&Task>) -> Result<u64, String> {
+        if !path.exists() { return Ok(0); }
+        reject_link(path)?;
+        let mut total = 0u64;
+        for entry in fs::read_dir(path).map_err(|e| e.to_string())? {
+            if let Some(task) = task { task.check()?; }
+            let entry = entry.map_err(|e| e.to_string())?;
+            let meta = fs::symlink_metadata(entry.path()).map_err(|e| e.to_string())?;
+            reject_metadata_link(&meta)?;
+            if meta.is_dir() { total = total.saturating_add(walk(&entry.path(), task)?); }
+            else if meta.is_file() && entry.path().extension().is_some_and(|e| e == "download") {
+                total = total.saturating_add(meta.len());
+            }
+        }
+        Ok(total)
+    }
+    let mut total = walk(&bounded(root, "models")?, task)?;
+    for model in &data.models {
+        for file in &model.files {
+            if let Some(task) = task { task.check()?; }
+            let path = bounded(root, &format!("models/{}/{}", model.repo.replace('/', "_"), file.file))?;
+            match fs::metadata(&path) {
+                Ok(meta) if meta.is_file() && meta.len() == file.size => total = total.saturating_add(file.size),
+                Ok(_) => {},
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {},
+                Err(e) => return Err(e.to_string()),
+            }
+        }
+    }
+    Ok(total)
 }
 
 fn file_mtime(meta: &fs::Metadata) -> Result<String, String> {
@@ -711,20 +753,61 @@ fn atomic_write(path: &Path, bytes: &[u8]) -> Result<(), String> {
     drop(file);
     fs::rename(part, path).map_err(|e| e.to_string())
 }
+// 网络失败才自动重试；取消、磁盘错误和校验错误立即返回。
+enum DownloadFailure {
+    Network(String),
+    Other(String),
+}
+impl From<String> for DownloadFailure {
+    fn from(error: String) -> Self { Self::Other(error) }
+}
 async fn cancellable<T>(
     future: impl std::future::Future<Output = Result<T, reqwest::Error>>,
     task: &Task,
-) -> Result<T, String> {
+) -> Result<T, DownloadFailure> {
     let mut future = Box::pin(future);
     loop {
         task.check()?;
-        if let Ok(result) = tokio::time::timeout(Duration::from_millis(100), future.as_mut()).await
-        {
-            return result.map_err(|e| format!("部件模型下载失败，请检查网络：{e}"));
+        if let Ok(result) = tokio::time::timeout(Duration::from_millis(100), future.as_mut()).await {
+            return result.map_err(|e| DownloadFailure::Network(e.to_string()));
         }
     }
 }
+fn download_integrity_error(partial: &Path, reason: &str) -> String {
+    match fs::remove_file(partial) {
+        Ok(()) => format!("{reason}；校验失败，已清除半成品，请重试"),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => format!("{reason}；校验失败，已清除半成品，请重试"),
+        Err(e) => format!("{reason}；校验失败，清除半成品失败：{e}"),
+    }
+}
+fn content_range(response: &reqwest::Response, start: u64, size: u64) -> bool {
+    let parse = || {
+        let value = response.headers().get(reqwest::header::CONTENT_RANGE)?.to_str().ok()?;
+        let (range, total) = value.strip_prefix("bytes ")?.split_once('/')?;
+        let (first, last) = range.split_once('-')?;
+        Some((first.parse::<u64>().ok()?, last.parse::<u64>().ok()?, total.parse::<u64>().ok()?))
+    };
+    parse().is_some_and(|(first, last, total)| first == start && total == size && last >= first && last < size
+        && response.content_length().is_none_or(|n| n == last - first + 1))
+}
 fn download(
+    url: &str,
+    path: &Path,
+    size: u64,
+    hash: &str,
+    task: &Task,
+    direct: bool,
+    step: u8,
+    sink: &impl Fn(Progress),
+) -> Result<(), String> {
+    download_inner(url, path, size, hash, task, direct, step, sink).map_err(|error| {
+        if error == "已取消部件识别任务" { error }
+        else if error.contains("校验失败") { format!("部件模型下载失败：{error}") } else {
+            format!("部件模型下载失败：{error}。已下载的部分已保留，可稍后继续，或切换下载源后继续")
+        }
+    })
+}
+fn download_inner(
     url: &str,
     path: &Path,
     size: u64,
@@ -740,69 +823,125 @@ fn download(
         return Ok(());
     }
     let parsed = reqwest::Url::parse(url).map_err(|_| "锁定下载地址无效")?;
-    if parsed.scheme() != "https" || !parsed.username().is_empty() || parsed.password().is_some() {
+    // 仅测试允许回环 HTTP；生产请求及 CDN 重定向始终强制 HTTPS。
+    let test_http = cfg!(test) && parsed.scheme() == "http"
+        && matches!(parsed.host_str(), Some("127.0.0.1" | "localhost" | "[::1]"));
+    if (parsed.scheme() != "https" && !test_http) || !parsed.username().is_empty() || parsed.password().is_some() {
         return Err("锁定下载地址必须为 HTTPS".into());
     }
     fs::create_dir_all(path.parent().ok_or("下载路径无效")?).map_err(|e| e.to_string())?;
     let partial = path.with_extension("download");
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-        .map_err(|e| e.to_string())?;
-    let downloaded = runtime.block_on(async {
-        let mut builder = reqwest::Client::builder()
-            .connect_timeout(Duration::from_secs(20))
-            .read_timeout(Duration::from_secs(30))
-            .timeout(Duration::from_secs(1800))
-            .user_agent("MOMO-vector-parts/1");
-        if direct {
-            builder = builder.no_proxy();
+    reject_link(&partial)?;
+    let partial_len = || -> Result<u64, String> {
+        match fs::metadata(&partial) {
+            Ok(meta) => Ok(meta.len()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(0),
+            Err(e) => Err(e.to_string()),
         }
-        let client = builder.build().map_err(|e| e.to_string())?;
-        let mut response = cancellable(client.get(parsed).send(), task)
-            .await?
-            .error_for_status()
-            .map_err(|e| format!("下载失败：{e}"))?;
-        let mut file = File::create(&partial).map_err(|e| e.to_string())?;
-        let mut received = 0u64;
-        let mut last = Instant::now();
-        while let Some(bytes) = cancellable(response.chunk(), task).await? {
-            received += bytes.len() as u64;
-            if received > size {
-                return Err("下载文件超过锁定大小，拒绝启用".into());
-            }
-            file.write_all(&bytes).map_err(|e| e.to_string())?;
-            if last.elapsed() > Duration::from_millis(180) {
-                report(
-                    task,
-                    step,
-                    &format!(
-                        "下载 {}",
-                        path.file_name().unwrap_or_default().to_string_lossy()
-                    ),
-                    received,
-                    size,
-                    sink,
-                );
-                last = Instant::now();
-            }
-        }
-        file.sync_all().map_err(|e| e.to_string())?;
-        Ok::<_, String>(received)
-    });
-    let result = (|| {
-        let n = downloaded?;
-        report(task, step, "校验 SHA-256", n, size, sink);
-        if !verify(&partial, size, hash, Some(task))? {
-            return Err("文件大小或 SHA-256 不符，未启用部件识别".into());
-        }
-        task.check()?;
-        fs::rename(&partial, path).map_err(|e| e.to_string())
-    })();
-    if result.is_err() {
-        let _ = fs::remove_file(&partial);
+    };
+    if partial_len()? > size {
+        fs::remove_file(&partial).map_err(|e| e.to_string())?;
     }
-    result
+    // 完整半成品直接验哈希，不建连接，也不浪费一次下载。
+    if partial_len()? != size || !partial.exists() {
+        let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().map_err(|e| e.to_string())?;
+        runtime.block_on(async {
+            let mut builder = reqwest::Client::builder()
+                .connect_timeout(Duration::from_secs(20))
+                .read_timeout(Duration::from_secs(30))
+                .https_only(!test_http)
+                .user_agent("MOMO-vector-parts/1");
+            if direct { builder = builder.no_proxy(); }
+            let client = builder.build().map_err(|e| e.to_string())?;
+            let mut retries = 0usize;
+            loop {
+                task.check()?;
+                if partial_len()? == size && partial.exists() { break; }
+                let attempt = async {
+                    let mut restarted = false;
+                    loop {
+                        task.check()?;
+                        let mut received = partial_len()?;
+                        let mut request = client.get(parsed.clone());
+                        if received > 0 {
+                            request = request.header(reqwest::header::RANGE, format!("bytes={received}-"));
+                        }
+                        let mut response = cancellable(request.send(), task).await?;
+                        let status = response.status();
+                        if status == reqwest::StatusCode::RANGE_NOT_SATISFIABLE
+                            || (status == reqwest::StatusCode::PARTIAL_CONTENT && !content_range(&response, received, size)) {
+                            if restarted {
+                                return Err(DownloadFailure::Other(format!("服务器返回无效范围：HTTP {status}")));
+                            }
+                            if partial.exists() { fs::remove_file(&partial).map_err(|e| e.to_string())?; }
+                            restarted = true;
+                            continue;
+                        }
+                        if status.is_server_error() {
+                            return Err(DownloadFailure::Network(format!("HTTP {status}")));
+                        }
+                        if status != reqwest::StatusCode::OK && status != reqwest::StatusCode::PARTIAL_CONTENT {
+                            return Err(DownloadFailure::Other(format!("HTTP {status}")));
+                        }
+                        // 200 表示源不支持 Range；必须截断，不能把全文件追加到半成品。
+                        let append = status == reqwest::StatusCode::PARTIAL_CONTENT && received > 0;
+                        if !append { received = 0; }
+                        if response.content_length().is_some_and(|n| n > size - received) {
+                            return Err(DownloadFailure::Other(download_integrity_error(&partial, "下载文件超过锁定大小，拒绝启用")));
+                        }
+                        let mut file = fs::OpenOptions::new().write(true).create(true).append(append).truncate(!append)
+                            .open(&partial).map_err(|e| e.to_string())?;
+                        let stage = format!("{} {}", if append { "继续下载" } else { "下载" }, path.file_name().unwrap_or_default().to_string_lossy());
+                        report(task, step, &stage, received, size, sink);
+                        let mut last = Instant::now();
+                        while let Some(bytes) = cancellable(response.chunk(), task).await? {
+                            if bytes.len() as u64 > size - received {
+                                drop(file);
+                                return Err(DownloadFailure::Other(download_integrity_error(&partial, "下载文件超过锁定大小，拒绝启用")));
+                            }
+                            file.write_all(&bytes).map_err(|e| e.to_string())?;
+                            received += bytes.len() as u64;
+                            // 只限制连续无进展的重试；本次写入新字节后恢复重试额度。
+                            if !bytes.is_empty() { retries = 0; }
+                            if last.elapsed() > Duration::from_millis(180) {
+                                report(task, step, &stage, received, size, sink);
+                                last = Instant::now();
+                            }
+                        }
+                        file.sync_all().map_err(|e| e.to_string())?;
+                        // CDN 可正常结束较短的 206/200；保留字节并按网络中断续传。
+                        if received < size {
+                            return Err(DownloadFailure::Network(format!("下载连接提前结束：已接收 {received}/{size} 字节")));
+                        }
+                        return Ok::<_, DownloadFailure>(());
+                    }
+                }.await;
+                match attempt {
+                    Ok(()) => break,
+                    Err(DownloadFailure::Other(error)) => return Err(error),
+                    Err(DownloadFailure::Network(error)) => {
+                        if retries == 3 { return Err(error); }
+                        let delay = [2, 5, 10][retries];
+                        retries += 1;
+                        report(task, step, &format!("网络中断，第 {retries} 次重试"), partial_len()?, size, sink);
+                        let wait = tokio::time::sleep(Duration::from_secs(delay));
+                        tokio::pin!(wait);
+                        loop {
+                            task.check()?;
+                            if tokio::time::timeout(Duration::from_millis(100), wait.as_mut()).await.is_ok() { break; }
+                        }
+                    }
+                }
+            }
+            Ok::<_, String>(())
+        })?;
+    }
+    report(task, step, "校验 SHA-256", partial_len()?, size, sink);
+    if !verify(&partial, size, hash, Some(task))? {
+        return Err(download_integrity_error(&partial, "文件大小或 SHA-256 不符，未启用部件识别"));
+    }
+    task.check()?;
+    fs::rename(&partial, path).map_err(|e| e.to_string())
 }
 
 /// 每次子进程均原子加入独有 Windows Job；只轮询本任务取消标记。
@@ -1362,7 +1501,7 @@ fn install(
         &serde_json::to_vec_pretty(&registry).map_err(|e| e.to_string())?,
     )?;
     report(task, 7, "安装完成", 1, 1, sink);
-    make_status("installed", None, Some(memory))
+    make_status("installed", None, Some(memory), None)
 }
 
 fn detect(root: &Path, png: &[u8], task: &Task, sink: &impl Fn(Progress)) -> Result<Value, String> {
@@ -1480,7 +1619,7 @@ pub async fn vector_parts_install(
     })
     .await
     .map_err(|e| format!("部件识别安装线程失败：{e}"))?
-    .map_err(|e| format!("部件识别安装失败：{e}"))
+    .map_err(|e| if e == "已取消部件识别任务" || e.starts_with("部件模型下载失败：") { e } else { format!("部件识别安装失败：{e}") })
 }
 #[tauri::command]
 pub async fn vector_parts_detect(

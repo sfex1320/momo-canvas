@@ -1,0 +1,16 @@
+[
+  "src/core/quickElementRules.ts",
+  "src/core/partsText.ts",
+  "src/core/partsTextSheet.ts",
+  "src/core/partsPrompt.ts",
+  "src/core/partsAssembly.ts",
+  "src/core/elementSplit.ts",
+  "src/core/quickElements.ts",
+  "src/core/types.ts",
+  "scripts/test-parts-merge-text.mjs",
+  "scripts/test-parts-ocr-auto-runtime.mjs",
+  "scripts/test-parts-assembly-cache-runtime.mjs",
+  "scripts/test-parts-redraw-background.mjs",
+  "scripts/test-parts-comfy-engine.mjs",
+  "scripts/test-quick-elements-runtime.mjs"
+]

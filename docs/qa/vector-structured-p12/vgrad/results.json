@@ -1,0 +1,164 @@
+{
+  "crop": [
+    0,
+    0,
+    407,
+    709
+  ],
+  "rows": [
+    {
+      "label": "基线自动色",
+      "objects": 193,
+      "anchors": 7174,
+      "gradientCount": 0,
+      "gradientPixels": 0,
+      "gradientShare": 0,
+      "mae": 10.762783170399532,
+      "rmse": 23.9235111243971,
+      "elapsedMs": 8090.7641
+    },
+    {
+      "label": "改前自动渐变叠放",
+      "objects": 189,
+      "anchors": 6203,
+      "gradientCount": 0,
+      "gradientPixels": 0,
+      "gradientShare": 0,
+      "mae": 10.517428314325352,
+      "rmse": 22.79514923115733,
+      "elapsedMs": 10510.6608
+    },
+    {
+      "label": "改后自动渐变叠放",
+      "objects": 142,
+      "anchors": 4425,
+      "gradientCount": 2,
+      "gradientPixels": 134100,
+      "gradientShare": 0.4647165437010289,
+      "mae": 10.69515149204853,
+      "rmse": 24.095745006217285,
+      "elapsedMs": 19124.822,
+      "timings": {
+        "主色": 6564.147800000001,
+        "部件": 120.05819999999949,
+        "几何": 7714.871999999999,
+        "笔触": 2835.8724,
+        "鞋带": 0.35529999999926076,
+        "层序": 1051.1443,
+        "补全": 0.08270000000266009,
+        "输出": 836.8001000000004,
+        "total": 19124.3897,
+        "compute": {
+          "device": "CPU",
+          "reason": "渐变核心分类使用逐像素预测色，转 CPU"
+        }
+      },
+      "regions": [
+        {
+          "name": "秋日",
+          "box": [
+            44,
+            210,
+            142,
+            86
+          ],
+          "baseline": {
+            "darkPixels": 2337,
+            "originalDarkPixels": 2081,
+            "darkRetention": 1.123017779913503,
+            "mae": 6.610956436292172
+          },
+          "actual": {
+            "darkPixels": 2324,
+            "originalDarkPixels": 2081,
+            "darkRetention": 1.1167707832772706,
+            "mae": 7.006714706845726
+          }
+        },
+        {
+          "name": "限定美好",
+          "box": [
+            49,
+            291,
+            297,
+            96
+          ],
+          "baseline": {
+            "darkPixels": 5544,
+            "originalDarkPixels": 4929,
+            "darkRetention": 1.1247717589774802,
+            "mae": 6.889239618406285
+          },
+          "actual": {
+            "darkPixels": 5550,
+            "originalDarkPixels": 4929,
+            "darkRetention": 1.125989044430919,
+            "mae": 7.16726290684624
+          }
+        },
+        {
+          "name": "深色枝干",
+          "box": [
+            25,
+            400,
+            230,
+            280
+          ],
+          "baseline": {
+            "darkPixels": 9041,
+            "originalDarkPixels": 5590,
+            "darkRetention": 1.6173524150268337,
+            "mae": 13.371216356107661
+          },
+          "actual": {
+            "darkPixels": 8601,
+            "originalDarkPixels": 5590,
+            "darkRetention": 1.5386404293381037,
+            "mae": 13.728814699792961
+          }
+        }
+      ],
+      "dayInteriorObjects": 0,
+      "dayInkObjects": 1
+    }
+  ],
+  "thresholds": {
+    "edgeDelta": 5,
+    "denoiseDelta": 9,
+    "minArea": 64,
+    "minShare": 0.01,
+    "maxResidual": 3.2,
+    "minSpan": 10,
+    "maxSamples": 2048,
+    "maxRegions": 24,
+    "matchDelta": 4.5,
+    "peelRounds": 3,
+    "irlsRounds": 5,
+    "stopCount": 9,
+    "minInlierShare": 0.45,
+    "minCurveSpan": 10,
+    "robustCutoff": 6,
+    "radialSteps": 5,
+    "morphNeighbors": 6,
+    "ownershipDelta": 9,
+    "smallFragmentArea": 64,
+    "componentShare": 0.8,
+    "predictionBins": 4096
+  },
+  "acceptance": {
+    "DARK_CHANNEL_MAX": 100,
+    "DARK_INK_RETENTION_MIN": 0.9,
+    "LOCAL_MAE_BASELINE_MAX": 1.2,
+    "BASELINE_MAE_MAX": 10.76,
+    "STACKED_TIME_MAX_MS": 31531.9824
+  },
+  "gates": {
+    "content": true,
+    "mae": true,
+    "time": true,
+    "gradient": true,
+    "objects": true,
+    "anchors": true,
+    "day": true
+  }
+}

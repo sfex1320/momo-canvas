@@ -1,0 +1,30 @@
+[
+  {
+    "file": "src/core/quickElementRules.ts",
+    "unchanged": true
+  },
+  {
+    "file": "src/core/vectorRebuild/structureAnalysis.ts",
+    "unchanged": true
+  },
+  {
+    "file": "src/core/vectorRebuild/structured/gradientRegions.ts",
+    "unchanged": true
+  },
+  {
+    "file": "src/core/vectorRebuild/structured/gradientPaint.ts",
+    "unchanged": true
+  },
+  {
+    "file": "src/core/vectorRebuild/structured/colorMerge.ts",
+    "unchanged": true
+  },
+  {
+    "file": "src/core/vectorRebuild/structured/svgObjects.ts",
+    "unchanged": true
+  },
+  {
+    "file": "src-tauri/src/vector_parts.rs",
+    "unchanged": true
+  }
+]

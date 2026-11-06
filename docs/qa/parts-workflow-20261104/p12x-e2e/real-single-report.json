@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "dryRun": false,
+  "acceptancePassed": false,
+  "startedAt": "2026-11-05T20:15:33.282Z",
+  "options": {
+    "image": "G:\\Project\\momo-wt\\p12x-e2e\\work\\build-cache\\p12x-e2e\\fixtures\\autumn-poster-screenshot.png",
+    "out": "G:\\Project\\momo-wt\\p12x-e2e\\work\\build-cache\\p12x-e2e\\real-single",
+    "scenarios": [
+      "single"
+    ],
+    "dryRun": false
+  },
+  "constants": {
+    "TARGETS": [
+      "秋日",
+      "限定美好"
+    ],
+    "CHANNEL_TOLERANCE": 0,
+    "BOX_PADDING_FRACTION": 0.12,
+    "BOX_PADDING_MINIMUM": 2,
+    "BOX_RASTER_EDGE": 1
+  },
+  "environment": {
+    "node": "v24.14.0",
+    "port": 1444,
+    "python": "C:/Users/96311/AppData/Roaming/site.jinpengi.momo/poster/runtime/Scripts/python.exe",
+    "worker": "C:/Users/96311/AppData/Roaming/site.jinpengi.momo/poster/worker.py",
+    "models": "C:/Users/96311/AppData/Roaming/site.jinpengi.momo/poster/models",
+    "temp": "G:\\Project\\momo-wt\\p12x-e2e\\work\\build-cache\\p12x-e2e",
+    "paidModels": false
+  },
+  "sourceHashes": {
+    "src/core/partsText.ts": "e25f39099aa494109bf00fcfe930b7e2b80e7f92e5b54de99ad47a86b58b656d",
+    "src/core/partsAssembly.ts": "3e02561d66e1466e6ecfb0feeddca5e4452ab70ffc819895fe95b589192fec17",
+    "src/core/quickElements.ts": "8a8560a5670cdd100ac94f896f0f230a2e32223b16ea24dc1ff6d711248e23e2",
+    "src/core/quickElementRules.ts": "6fcd2ae4a3b0db94c92a321c710dc74406f754b64a4d98e1865783dc006f54a0",
+    "src/core/partsFontMatch.ts": "72de16f657c9110c724e01bbcbfa4c0dc109065f41f54595a864bd20f9c45d1a",
+    "src/core/layering.ts": "be4ab1d02c13c0933420635a17570b51918ff9662992ace87ba5ab5881410476",
+    "src/core/partsVector.ts": "14779a207500ed146fb85db64c5760f2b541f0ae8eb28c86179b4c0f4442811f",
+    "src-tauri/src/export.rs": "39a74f77cf8e1685ee5cf8496c623cf227c7662c1c549a840407dc9e05948096",
+    "tools/poster/worker.py": "6b12c60cafdbff349ed068db39e668c42afb80ac5130ed09b99cad7cf8e820f6",
+    "scripts/p12-text-real-e2e.mjs": "be728d6b76cb00279623d8abab8b6f053b8d41a94035e45034842568d366f3bc",
+    "scripts/p12-text-real-browser.mjs": "7defa31016f1fe0484aa0bde21d0167056d1381c1098389558447f728727a690",
+    "scripts/p12-text-real-native.mjs": "5b5415239582e2a65bab17377b2fb370233927f0085335bcc3e310d16b79d209"
+  },
+  "preflight": [
+    {
+      "name": "python",
+      "status": "blocked",
+      "error": {
+        "message": "Command failed: C:/Users/96311/AppData/Roaming/site.jinpengi.momo/poster/runtime/Scripts/python.exe -B --version\nNo Python at '\"C:\\Users\\96311\\AppData\\Roaming\\uv\\python\\cpython-3.11.15-windows-x86_64-none\\python.exe'\r\n",
+        "code": 103,
+        "exitCode": 103,
+        "stderr": "No Python at '\"C:\\Users\\96311\\AppData\\Roaming\\uv\\python\\cpython-3.11.15-windows-x86_64-none\\python.exe'\r\n",
+        "stdout": ""
+      }
+    },
+    {
+      "name": "worker",
+      "status": "ready",
+      "result": {
+        "sha256": "a8e8bae09f0799e447c43fc8d6b32a2faaa3a6be19d1f2611e86770655b89a83"
+      }
+    }
+  ],
+  "scenarios": [],
+  "workerCalls": [],
+  "browserErrors": [],
+  "blockedRequests": [],
+  "fatal": {
+    "message": "真实环境预检阻塞：python；详见 preflight",
+    "code": null,
+    "exitCode": null,
+    "stderr": "",
+    "stdout": ""
+  },
+  "finishedAt": "2026-11-05T20:15:33.372Z",
+  "exitCode": 1
+}

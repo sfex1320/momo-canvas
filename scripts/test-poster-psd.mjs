@@ -14,7 +14,7 @@ const {readPsd,initializeCanvas}=require('ag-psd');
 initializeCanvas(createCanvas,undefined,(w,h)=>createCanvas(w,h).getContext('2d').createImageData(w,h));
 const dir=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/poster-rebuild/artifacts');await mkdir(dir,{recursive:true});
 const bundle=await build({entryPoints:[resolve('src/core/poster/export.ts')],bundle:true,platform:'node',format:'esm',packages:'external',write:false});
-const modulePath=resolve('node_modules/.cache/poster-qa/export.mjs');await mkdir(resolve('node_modules/.cache/poster-qa'),{recursive:true});await writeFile(modulePath,bundle.outputFiles[0].contents);
+const modulePath=resolve('work/build-cache/p12x-font/poster-export.mjs');await mkdir(resolve('work/build-cache/p12x-font'),{recursive:true});await writeFile(modulePath,bundle.outputFiles[0].contents);
 const {buildPosterPsd,renderPosterComposite}=await import(pathToFileURL(modulePath).href+'?t='+Date.now());
 assert.ok(GlobalFonts.has('Microsoft YaHei'),'本机缺少夹具所用 Microsoft YaHei');
 const bg=createCanvas(2048,2048);bg.getContext('2d').fillStyle='#e9edf2';bg.getContext('2d').fillRect(0,0,2048,2048);

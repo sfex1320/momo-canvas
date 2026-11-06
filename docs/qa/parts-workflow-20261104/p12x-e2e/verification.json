@@ -1,0 +1,81 @@
+{
+  "exitCode": 0,
+  "checkedAt": "2026-11-05T20:16:23.647Z",
+  "dryRunExitCode": 0,
+  "realSingleExitCode": 1,
+  "realPythonExitCode": 103,
+  "singleChecks": 17,
+  "singlePassed": 16,
+  "knownMergeFailedChecks": [
+    {
+      "name": "merged",
+      "count": 11
+    },
+    {
+      "name": "mixed",
+      "count": 10
+    }
+  ],
+  "pixels": {
+    "width": 480,
+    "height": 360,
+    "changed": 3244,
+    "outsideChanged": 0,
+    "outsidePixels": 152796,
+    "maxOutsideDelta": 0,
+    "authorizedBoxes": [
+      [
+        35,
+        50,
+        135,
+        95
+      ],
+      [
+        35,
+        230,
+        205,
+        275
+      ],
+      [
+        36,
+        286,
+        274,
+        319
+      ],
+      [
+        35,
+        50,
+        135,
+        95
+      ],
+      [
+        35,
+        230,
+        205,
+        275
+      ],
+      [
+        36,
+        286,
+        274,
+        319
+      ]
+    ]
+  },
+  "pdfSearch": {
+    "status": "completed",
+    "text": "秋日\r\n限定美好\r\nGINKGO AUTUMN 2026\r\n\r\n\f"
+  },
+  "sourceHashesUnchanged": [
+    "src/core/partsText.ts",
+    "src/core/partsAssembly.ts",
+    "src/core/quickElements.ts",
+    "src/core/quickElementRules.ts",
+    "src/core/partsFontMatch.ts",
+    "src/core/layering.ts",
+    "src/core/partsVector.ts",
+    "src-tauri/src/export.rs",
+    "tools/poster/worker.py"
+  ],
+  "syntaxChecks": 3
+}

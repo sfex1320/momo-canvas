@@ -1,0 +1,136 @@
+[
+  {
+    "script": "scripts/test-vector-structured-parity.mjs",
+    "current": {
+      "exit": 1,
+      "firstError": [
+        "Error: SKIP（缺少本机证据目录）：转矢量测试/画板 1.png"
+      ]
+    },
+    "baseline": {
+      "exit": 1,
+      "firstError": [
+        "Error: SKIP（缺少本机证据目录）：转矢量测试/画板 1.png"
+      ]
+    }
+  },
+  {
+    "script": "scripts/test-vector-structured-corrections.mjs",
+    "current": {
+      "exit": 0,
+      "firstError": [
+        "ℹ tests 9",
+        "ℹ pass 9",
+        "ℹ fail 0"
+      ]
+    },
+    "baseline": {
+      "exit": 0,
+      "firstError": [
+        "ℹ tests 9",
+        "ℹ pass 9",
+        "ℹ fail 0"
+      ]
+    }
+  },
+  {
+    "script": "scripts/test-vector-structured-i3b.mjs",
+    "current": {
+      "exit": 0,
+      "firstError": [
+        "PASS：默认引擎、旧稿、按检测框消歧、16px阈值、改名、SVG顺序、鞋带约束、撤销重做、序列化"
+      ]
+    },
+    "baseline": {
+      "exit": 0,
+      "firstError": [
+        "PASS：默认引擎、旧稿、按检测框消歧、16px阈值、改名、SVG顺序、鞋带约束、撤销重做、序列化"
+      ]
+    }
+  },
+  {
+    "script": "scripts/test-vector-structured-automatic.mjs",
+    "current": {
+      "exit": 1,
+      "firstError": [
+        "    try{await fs.access(file);}catch{throw Error(`SKIP（缺少本机证据目录）：${file}`);}",
+        "Error: SKIP（缺少本机证据目录）：转矢量测试/画板 1.png"
+      ]
+    },
+    "baseline": {
+      "exit": 1,
+      "firstError": [
+        "    try{await fs.access(file);}catch{throw Error(`SKIP（缺少本机证据目录）：${file}`);}",
+        "Error: SKIP（缺少本机证据目录）：转矢量测试/画板 1.png"
+      ]
+    }
+  },
+  {
+    "script": "scripts/qa/vector-structured-i3b.mjs",
+    "current": {
+      "exit": 1,
+      "firstError": [
+        "Error: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p12-vmerge\\转矢量测试\\画板 1.png'",
+        "  code: 'ENOENT',"
+      ]
+    },
+    "baseline": {
+      "exit": 1,
+      "firstError": [
+        "Error: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p12-vmerge\\work\\build-cache\\p12-vmerge\\baseline\\转矢量测试\\画板 1.png'",
+        "  code: 'ENOENT',"
+      ]
+    }
+  },
+  {
+    "script": "scripts/qa/vector-structured-m1.mjs",
+    "current": {
+      "exit": 1,
+      "firstError": [
+        "Error: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p12-vmerge\\转矢量测试\\画板 1.png'",
+        "  code: 'ENOENT',"
+      ]
+    },
+    "baseline": {
+      "exit": 1,
+      "firstError": [
+        "Error: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p12-vmerge\\work\\build-cache\\p12-vmerge\\baseline\\转矢量测试\\画板 1.png'",
+        "  code: 'ENOENT',"
+      ]
+    }
+  },
+  {
+    "script": "scripts/qa/vector-structured-m2.mjs",
+    "current": {
+      "exit": 1,
+      "firstError": [
+        "Error: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p12-vmerge\\转矢量测试\\画板 1.png'",
+        "  code: 'ENOENT',"
+      ]
+    },
+    "baseline": {
+      "exit": 1,
+      "firstError": [
+        "Error: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p12-vmerge\\work\\build-cache\\p12-vmerge\\baseline\\转矢量测试\\画板 1.png'",
+        "  code: 'ENOENT',"
+      ]
+    }
+  },
+  {
+    "script": "scripts/qa/vector-structured-worker.mjs",
+    "current": {
+      "exit": 1,
+      "firstError": [
+        "    try{await fs.access(file);}catch{throw Error(`SKIP（缺少本机证据目录）：${file}`);}",
+        "Error: SKIP（缺少本机证据目录）：转矢量测试/画板 1.png"
+      ]
+    },
+    "baseline": {
+      "exit": 1,
+      "firstError": [
+        "    try{await fs.access(file);}catch{throw Error(`SKIP（缺少本机证据目录）：${file}`);}",
+        "Error: SKIP（缺少本机证据目录）：转矢量测试/画板 1.png"
+      ]
+    }
+  }
+]

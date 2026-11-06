@@ -18,10 +18,10 @@ export function usePartsPreviewPlan(items:QuickElementItem[]|undefined) {
   return ref.current;
 }
 
-export const PartsPreview = memo(function PartsPreview({plan,sourceSize,selectedId,result,src,preview,background,actualPixels,locked,readOnly,mergeSelection,onPreview,onBackground,onPixels,onToggleMerge,onSelect,onChange}: {
+export const PartsPreview = memo(function PartsPreview({plan,sourceSize,selectedId,result,src,preview,background,actualPixels,locked,readOnly,selectionIds,onPreview,onBackground,onPixels,onSelection,onBoxes,onLockedMove,onSelect,onChange}: {
   plan:PartPreviewLayer[];sourceSize:QuickElementJob['sourceSize'];selectedId:string;result:QuickElementItem['result'];src:string|undefined;
-  preview:'source'|'result';background:'checker'|'white'|'black';actualPixels:boolean;locked:boolean;readOnly:boolean;mergeSelection:string[];
-  onPreview:(value:'source'|'result')=>void;onBackground:(value:'checker'|'white'|'black')=>void;onPixels:()=>void;onToggleMerge:(id:string)=>void;onSelect:(id:string)=>void;onChange:(id:string,box:QuickElementItem['box'])=>void;
+  preview:'source'|'result';background:'checker'|'white'|'black';actualPixels:boolean;locked:boolean;readOnly:boolean;selectionIds:string[];
+  onPreview:(value:'source'|'result')=>void;onBackground:(value:'checker'|'white'|'black')=>void;onPixels:()=>void;onSelection:(ids:string[])=>void;onBoxes:(boxes:{id:string;box:QuickElementItem['box']}[])=>void;onLockedMove:()=>void;onSelect:(id:string)=>void;onChange:(id:string,box:QuickElementItem['box'])=>void;
 }) {
   const previewSrc=preview==='result'&&result?result.src:src;
   const unlock=(id:string)=>{const jobId=plan.find(p=>p.id===id)?.jobId,job=useBoard.getState().nodes.map(n=>(n.data as {quickElementJob?:QuickElementJob}).quickElementJob).find(j=>j?.id===jobId);if(!job||locked||readOnly)return;const current=latestQuickElements(job);editQuickElements(current,{items:current.items.map(i=>i.id===id?{...i,boxUnlocked:true}:i)});};
@@ -30,7 +30,7 @@ export const PartsPreview = memo(function PartsPreview({plan,sourceSize,selected
   </div><div className={`qe-image ${preview==='result'?`${background}${actualPixels?' actual':''}`:''}`}><div className="qe-image-stage">{previewSrc&&<img src={previewSrc} alt={preview==='source'?'原图拆件范围':'当前独立素材'}/>}
     {preview==='source'&&<PosterPlanOverlay plan={plan} selectedId={selectedId} size={sourceSize} disabled={locked} readOnly={readOnly}
       locked={id=>!!plan.find(p=>p.id===id)?.boxLocked} onUnlock={unlock}
-      multiSelection={{ids:mergeSelection,onToggle:onToggleMerge}} onSelect={onSelect} onChange={onChange}/>}
-  </div></div><p className="qe-hint">{preview==='source'?`点击选件 · Alt 切换重叠框 · Shift 多选合并${!readOnly?' · 未锁定件可拖动调整范围':''}`:result?`${result.width}×${result.height} 像素 · ${result.mask?.mode==='none'?'不抠底 · 保留整图':result.alpha.message}${result.mask?.mode==='none'&&result.notice?.includes('补满透明区域')?' · '+result.notice:''}`:''}</p>
+      selection={{ids:selectionIds,onChange:onSelection,onBoxes,onLocked:onLockedMove}} onSelect={onSelect} onChange={onChange}/>}
+  </div></div><p className="qe-hint">{preview==='source'?`已选 ${selectionIds.length} 件 · 单击独选 · Shift/Ctrl/Cmd 点击切换 · Alt 循环重叠框 · 空白拖动框选，Shift 任意起点追加${!readOnly?' · 拖动或方向键移动全部未锁定选择':' · 只读预览'}`:result?`${result.width}×${result.height} 像素 · ${result.mask?.mode==='none'?'不抠底 · 保留整图':result.alpha.message}${result.mask?.mode==='none'&&result.notice?.includes('补满透明区域')?' · '+result.notice:''}`:''}</p>
   {preview==='source'&&plan.find(p=>p.id===selectedId)?.boxUnlocked&&<p className="qe-hint" role="status">已解锁：移动或改尺寸后该件需要重绘</p>}</section>;
 });

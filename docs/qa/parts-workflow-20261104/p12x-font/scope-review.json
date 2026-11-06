@@ -1,0 +1,63 @@
+{
+  "baseline": "a42e4cb2a2738c77e8a5666307cbdc389146f86d",
+  "scope": [
+    {
+      "file": "src/core/partsFontMatch.ts",
+      "baseline": "72de16f657c9110c724e01bbcbfa4c0dc109065f41f54595a864bd20f9c45d1a",
+      "current": "ea677a7a9b867d08090460272acf9ec4e119277fe5a69850ba4cd27603f0c8d5",
+      "changed": true
+    },
+    {
+      "file": "src/core/poster/textLayout.ts",
+      "baseline": "b17efe201e322e5422d2edc557a0bf31c299aebe62b6c0d311bfb6dca75eff8b",
+      "current": "3d6bece25256d5d7f7acb1e6ee4df2ec32829a6f1b181d16770afb98060df3d5",
+      "changed": true
+    },
+    {
+      "file": "scripts/test-parts-font-match.mjs",
+      "baseline": "5375f241ce3f7e9b3a23e10b0fbba725112d28e00490b0889d8d02757bb60a9a",
+      "current": "d582d07b8434541594f3b36931028defb138762314c5eb2658f3937ac8707f82",
+      "changed": true
+    },
+    {
+      "file": "scripts/test-parts-font-match-runtime.mjs",
+      "baseline": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "current": "45339a3c0eecf000bc2afb234f734489605ce16fedc15f249563cfc24ed02560",
+      "changed": true
+    },
+    {
+      "file": "scripts/test-parts-ocr-auto-runtime.mjs",
+      "baseline": "50f5749d0fc0b505db2ede73ea3ca4baab13ecaf4bc93f6cb866a07ad14af572",
+      "current": "76a3716486b1fbfc8063f5c4c1dc620b52c887e394da06d72cad471baa263935",
+      "changed": true
+    },
+    {
+      "file": "scripts/test-poster-psd.mjs",
+      "baseline": "56e9453ae5c8e1c9deb7e7745c84b3d88ad4ff7b1b3f70dd4fe97e006312b875",
+      "current": "043a70ab7c66c82544ac77bc96b0cb6aada11e6ace8f3275ec6543c8ab6c8744",
+      "changed": true
+    }
+  ],
+  "protectedAndReused": [
+    {
+      "file": "src/core/partsText.ts",
+      "unchanged": true,
+      "hash": "10bbe6c5d2aae9eb224852c3a8c250c6fd83fb3bd1e486cfa33c3acdbaae7118"
+    },
+    {
+      "file": "src/core/quickElementRules.ts",
+      "unchanged": true,
+      "hash": "4e5e429272f867f3fc9423d3d78e777a06ff02832285e6aa168a42e73fae19f4"
+    },
+    {
+      "file": "scripts/test-parts-text-sheet-runtime.mjs",
+      "unchanged": true,
+      "hash": "dc5b7916faa4263be9116eaaada8dadc16a3e033f83acdcb4975022437427657"
+    },
+    {
+      "file": "scripts/test-parts-text-vector-runtime.mjs",
+      "unchanged": true,
+      "hash": "04f79bbde2d11d3e9a2b5dbf0bc2665eff8ebdab9e3ce5ef460e7ee32287fc33"
+    }
+  ]
+}
