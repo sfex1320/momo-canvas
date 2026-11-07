@@ -141,3 +141,21 @@ docs/qa/**/*.rs
 docs/qa/**/*.diff
 docs/qa/**/*.patch
 docs/research/**/*.png
+
+# 2026-11-07：docs/qa 下逐次运行的 JSON、日志、脚本副本与源码快照只留本机（部分测试会读取）。
+# 需要入库的说明和汇总用 git add -f 显式加入；已入库文件不受影响。
+docs/qa/**/*.json
+docs/qa/**/*.txt
+docs/qa/**/*.tsv
+docs/qa/**/*.csv
+docs/qa/**/*.css
+docs/qa/**/*.ps1
+docs/qa/**/*.html
+docs/qa/**/*.exit
+docs/qa/**/source/
+docs/qa/**/baseline-source/
+docs/qa/**/tmp/
+docs/qa/**/AGENTS.md
+docs/qa/**/*.cpuprofile
+docs/qa/**/*.jsonl
+docs/qa/**/*.thread

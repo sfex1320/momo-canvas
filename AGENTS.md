@@ -333,5 +333,15 @@ src-tauri/              Rust 壳：插件配置（dialog/fs/http/store/opener + 
 - 本项目后续编译、构建缓存、增量产物和构建临时文件必须位于 G 盘相关项目目录；不得默认新建 C 盘 worktree、target 或研究构建副本。与旧 managed worktree 默认位置冲突时，复用 G 盘受限快照/隔离目录，不为本任务新建 C 盘副本。
 - 项目 `.cargo/config.toml` 默认 target 为 `G:/Project/momo智能画布/src-tauri/target`，兼容现有原生收集路径。Cargo 子进程 TEMP/TMP/TMPDIR 强制指向 `G:/Project/momo智能画布/work/build-cache/tmp`；不修改系统或用户级环境。
 - `tools/vector/prepare.ps1` 原有显式 `--target-dir .../tools/vector/worker/target` 保留。CLI `--target-dir` 和 `CARGO_TARGET_DIR` 会覆盖项目默认；执行前必须核验最终绝对路径仍在 G 盘，不能因配置存在就默认安全。若继承 C 盘覆盖值，只能为本进程明确选择 G 路径并记录，不能静默修改全局配置。
-- 隔离研究的源、targets 和临时目录放在当前 G 盘 `work/agent-runs/20261021-vector-path-quality` 独占任务目录，或本项目 `work/build-cache`。直接 rustc/其他构建工具也须显式指定 G 盘产物及本进程临时目录；Cargo 配置不自动约束这些工具。
-- 不移动、不删除、不清理已有 C/G 缓存；清理/迁移另需明确授权。详情见 `docs/vector/BUILD_STORAGE_POLICY.md`。
+- 隔离研究的源、targets 和临时目录放在本轮独占的 G 盘 `work/agent-runs/<日期-任务名>` 目录，或本项目 `work/build-cache/<任务名>`。直接 rustc/其他构建工具也须显式指定 G 盘产物及本进程临时目录；Cargo 配置不自动约束这些工具。
+- 除下一节规定的每轮清理外，不移动、不删除、不清理已有 C/G 缓存；其他清理/迁移另需明确授权。详情见 `docs/vector/BUILD_STORAGE_POLICY.md`。
+
+## 2026-11-07 用户要求：每轮结束清理研究运行和 worker 的编译目录
+
+背景：研究运行和 worker 各自编译、复制项目，跑完不清，`work/agent-runs`、旧 worktree 和 `work/build-cache` 曾堆到 600 多 GB（单个研究目录 182GB），而且没有任何代码或测试再引用它们。
+
+- **每轮任务结束（合并或放弃）后必须清理**本轮研究运行和 worker 自建的编译目录与项目副本：`work/agent-runs/<本轮运行>`、worker worktree（含其 `target`）、`work/build-cache/<本轮任务>` 下的编译产物、安装副本和临时文件。本条覆盖上一节「不清理已有缓存」对这几类的限制。
+- **不清理：** 主仓 `src-tauri/target`（`tauri dev` 增量编译）、共享依赖缓存（如 `work/build-cache/ort`）、测试夹具（`work/build-cache/parts-fixtures`、`work/build-cache/vector-samples`、`work/vector-quality/{p2,eval/out}`、`转矢量测试/`、`测试素材/`），以及被 `scripts/`、`src/`、`tools/` 引用的目录（清理前用 `git grep` 核对）。
+- 功能还在连续迭代时，该功能最近一次的研究目录可保留到下一轮，验收通过后再清。
+- 清理前先把证据（README、汇总 JSON）放进 `docs/qa/`；目录内的链接点全部解除（`Get-ChildItem -Recurse -Force -Attributes ReparsePoint` 后逐个 `cmd /c rmdir`），确认为零再删，前后核对主仓 `node_modules` 条目数。
+- 交付时报告清理了哪些目录、释放了多少空间。
