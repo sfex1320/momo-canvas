@@ -22,7 +22,7 @@ const measure=(pixels,box)=>{const [x0,y0,rw,rh]=box;let dark=0,originalDark=0,e
 };
 // 固定旧树现场生成回评基准；新证据目录不依赖或覆盖 vgrad 的历史文件。
 const baseline=await import(pathToFileURL(await ensureBaseline()).href),rows=[];let baselinePixels,checkpointPixels;
-const checkpointBundle=await build({entryPoints:['src/core/vectorRebuild/structured/index.ts'],bundle:true,write:false,format:'esm',platform:'node',plugins:[{name:'第12轮检查点',setup(b){b.onLoad({filter:/\.ts$/},a=>{const file=path.relative(process.cwd(),a.path).replaceAll('\\','/');if(file.startsWith('src/'))return {loader:'ts',contents:execFileSync('git',['show','2f6083e:'+file],{encoding:'utf8',maxBuffer:10*1024*1024})};});}}]});
+const checkpointBundle=await build({stdin:{contents:"export {structuredRedraw} from './src/core/vectorRebuild/structured/pipeline';export {GRADIENT_THRESHOLDS} from './src/core/vectorRebuild/structured/gradientRegions';",resolveDir:process.cwd()},bundle:true,write:false,format:'esm',platform:'node',plugins:[{name:'第12轮检查点',setup(b){b.onLoad({filter:/\.ts$/},a=>{const file=path.relative(process.cwd(),a.path).replaceAll('\\','/');if(file.startsWith('src/'))return {loader:'ts',contents:execFileSync('git',['show','2f6083e:'+file],{encoding:'utf8',maxBuffer:10*1024*1024})};});}}]});
 await fs.writeFile(cache+'/checkpoint-core.mjs',checkpointBundle.outputFiles[0].text);const checkpoint=await import(pathToFileURL(cache+'/checkpoint-core.mjs'));
 for(const [label,options,api] of [['旧基线缺省',{},baseline],['旧基线叠放',{gradient:'off',layering:'stacked'},baseline],['第12轮自动渐变',{gradient:'auto',layering:'stacked'},checkpoint]]){
  const r=await api.structuredRedraw({...input,options},backend),pixels=(await backend.renderToPixels(r.svg,w,h)).rgba;
@@ -31,7 +31,7 @@ for(const [label,options,api] of [['旧基线缺省',{},baseline],['旧基线叠
  rows.push({label,objects:(r.svg.match(/data-element=/g)??[]).length,anchors:r.metrics.anchors.total,mae:r.metrics.color.maeRGB,gradientCount:r.plan.palette.filter(c=>c.gradient).length,gradientShare:r.plan.palette.filter(c=>c.gradient).reduce((n,c)=>n+c.share,0),regions:regions.map(region=>({...region,actual:measure(pixels,region.box)}))});
  await fs.writeFile(out+'/poster-'+(rows.length-1)+'.svg',r.svg);
 }
-const bundle=await build({entryPoints:['src/core/vectorRebuild/structured/index.ts'],bundle:true,write:false,format:'esm',platform:'node'});
+const bundle=await build({stdin:{contents:"export {structuredRedraw} from './src/core/vectorRebuild/structured/pipeline';export {GRADIENT_THRESHOLDS} from './src/core/vectorRebuild/structured/gradientRegions';",resolveDir:process.cwd()},bundle:true,write:false,format:'esm',platform:'node'});
 await fs.writeFile(cache+'/real-core.mjs',bundle.outputFiles[0].text);const api=await import(pathToFileURL(cache+'/real-core.mjs'));
 // P13 优化另有真实图硬门，本脚本保留原渐变算法的全部质量/耗时阈值。
 const started=performance.now(),result=await api.structuredRedraw({...input,options:{gradient:'auto',layering:'stacked',structureOptimize:'off'}},backend),elapsedMs=performance.now()-started;

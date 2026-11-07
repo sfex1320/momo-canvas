@@ -10,7 +10,7 @@ export {backend};
 export const dir='docs/qa/structured-simplify-20261103',cache='work/build-cache/structured-simplify';
 await fs.mkdir(dir,{recursive:true});await fs.mkdir(cache,{recursive:true});
 export const names=['duck-192','duck-2880','board-1','board-2','board-3'];
-const entry="export * from './src/core/vectorRebuild/structured/index';export * from './src/core/vectorRebuild/structured/refit';export * from './src/core/vectorRebuild/structured/drawing';export * from './src/core/vectorRebuild/structuredCandidate';";
+const entry="export {distanceTransform} from './src/core/vectorRebuild/structured/raster';export {layeredSvg} from './src/core/vectorRebuild/structured/render';export {coreBlackMetrics} from './src/core/vectorRebuild/structured/core';export {svgStructure} from './src/core/vectorRebuild/structured/metrics';export * from './src/core/vectorRebuild/structured/refit';export * from './src/core/vectorRebuild/structured/drawing';export * from './src/core/vectorRebuild/structuredCandidate';";
 const bundle=await build({stdin:{contents:entry,resolveDir:process.cwd()},bundle:true,write:false,format:'esm',platform:'node'}),file=path.resolve(cache,'evidence-api.mjs');
 await fs.writeFile(file,bundle.outputFiles[0].text);export const codeHash=createHash('sha256').update(bundle.outputFiles[0].text).digest('hex'),api=await import(pathToFileURL(file).href+'?'+codeHash);
 const sourceHash=createHash('sha256');

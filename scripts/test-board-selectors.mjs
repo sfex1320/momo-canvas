@@ -41,7 +41,7 @@ assert.deepEqual(useBoardContentNodes(boardHook,false),[],'关闭的内容面板
 assert.equal(reads,0,'关闭时不读取和持有节点快照');checks++;
 assert.equal(useBoardContentNodes(boardHook,true),nodes,'打开后使用现有节点引用');checks++;
 // 精确订阅后，原来由整组 nodes effect 执行的预览作废仍须响应拖动。
-for(const file of ['src/modules/agent/AgentSharedOutputControls.tsx','src/modules/studio/scripts/SegmentWriter.tsx']){
+for(const file of ['src/modules/studio/scripts/SegmentWriter.tsx']){
  const source=await readFile(file,'utf8'),tree=ts.createSourceFile(file,source,99,true);let effect,clearSource;
  const walk=n=>{if(ts.isCallExpression(n)&&n.expression.getText(tree)==='useEffect'&&n.arguments[0]?.getText(tree).includes('useBoard.subscribe'))effect=n.arguments[0].getText(tree);if(ts.isVariableDeclaration(n)&&n.name.getText(tree)==='clear')clearSource=n.initializer?.getText(tree);ts.forEachChild(n,walk);};walk(tree);
  assert.ok(effect,file+' 必须在无 React 整组订阅时保留原拖动作废');checks++;

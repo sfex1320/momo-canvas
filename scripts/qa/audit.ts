@@ -9,7 +9,6 @@ import { createStoryboardGroup, splitGridCells } from "../../src/core/nodeEdit";
 import { layerGroupForExport } from "../../src/core/elementSplit";
 import { flatElementsToCanvas } from "../../src/core/elementFlat";
 import { flatOutputSize, convertFlatUnit } from "../../src/core/elementFlatPlan";
-import { pngDataUrlWithDpi } from "../../src/core/pngDpi";
 import { createScenePreset, SCENE_PRESETS } from "../../src/modules/director/threed/scenePresets";
 import { pixelGrid } from "../../src/core/gridGeometry";
 import { stitchGrid } from "../../src/core/stitchCanvas";
@@ -141,13 +140,6 @@ document.querySelector<HTMLButtonElement>("#run")!.onclick = async event => {
       const px={...flat,unit:"px" as const,width:1024,height:768,dpi:150};
       const converted=convertFlatUnit(convertFlatUnit(px,"mm"),"px");
       assert(converted.width===1024&&converted.height===768,"切换单位改变了图片尺寸");
-    });
-    await test("PNG 写入 DPI：像素不变、只保留一个物理尺寸块",async()=>{
-      const input=fixture(31,23);const output=pngDataUrlWithDpi(pngDataUrlWithDpi(input,150),300);
-      const a=await pixels(input),b=await pixels(output);assert(a.data.every((v,i)=>v===b.data[i]),"DPI 写入改变像素");
-      const bytes=Uint8Array.from(atob(output.split(',')[1]),c=>c.charCodeAt(0));const v=new DataView(bytes.buffer);let count=0;
-      for(let o=8;o<bytes.length;o+=v.getUint32(o)+12){if(String.fromCharCode(...bytes.slice(o+4,o+8))==="pHYs"){count++;assert(v.getUint32(o+8)===11811&&v.getUint32(o+12)===11811&&bytes[o+16]===1,"DPI 元数据不正确");}}
-      assert(count===1,"重复的尺寸块");
     });
     await test("三套场景模板有独立实体、完整机位灯光、平移保持站位",()=>{
       let serial=0;for(const preset of SCENE_PRESETS){const a=createScenePreset(preset.id,()=>`preset-${serial++}`);const b=createScenePreset(preset.id,()=>`preset-${serial++}`,20);

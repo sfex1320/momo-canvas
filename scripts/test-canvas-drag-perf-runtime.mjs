@@ -10,7 +10,7 @@ const require=createRequire(import.meta.url),runtime=process.env.MOMO_QA_NODE_MO
 assert.ok(runtime,'请设置 MOMO_QA_NODE_MODULES');
 const {chromium}=require(join(runtime,'playwright'));
 const root=process.cwd(),phase=process.env.MOMO_QA_PHASE??'after',port=Number(process.env.MOMO_QA_PORT??1435);
-const temp=resolve(process.env.TEMP??'work/build-cache/p10d3'),cache=join(temp,'canvas-drag'),out=resolve('docs/qa/perf-20261104/p10d3');
+const temp=resolve(process.env.TEMP??'work/build-cache/p10d3'),cache=join(temp,'canvas-drag'),out=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/perf-20261104/p10d3');
 const baseline=process.env.MOMO_QA_BASELINE_DIR;
 assert.match(temp,/^G:[/\\]/i,'临时文件必须在 G 盘');
 await mkdir(cache,{recursive:true});await mkdir(out,{recursive:true});
@@ -28,10 +28,7 @@ const harness=`import {createRoot} from 'react-dom/client';import {useState} fro
 import {ReactFlowProvider} from '@xyflow/react';
 import {SmartCanvas} from '/src/modules/canvas/SmartCanvas';import {Titlebar} from '/src/modules/shell/Titlebar';
 import {AssetLibrary} from '/src/modules/assets/AssetLibrary';import {AgentPanel} from '/src/modules/agent/AgentPanel';
-import {AgentInputControls} from '/src/modules/agent/AgentInputControls';import {AgentSeedControls} from '/src/modules/agent/AgentSeedControls';
-import {AgentStaticTextControls} from '/src/modules/agent/AgentStaticTextControls';import {AgentSharedOutputControls} from '/src/modules/agent/AgentSharedOutputControls';
-import {AgentGroupInputControls} from '/src/modules/agent/AgentGroupInputControls';
-import {CanvasInputReview} from '/src/modules/canvas/CanvasInputReview';import {DesignTools} from '/src/modules/canvas/DesignTools';import {ProductionPanel} from '/src/modules/canvas/ProductionPanel';
+import {CanvasInputReview} from '/src/modules/canvas/CanvasInputReview';
 import {PosterRebuildPanel} from '/src/modules/canvas/PosterRebuildPanel';import {SegmentWriter} from '/src/modules/studio/scripts/SegmentWriter';
 import {GenPromptBar} from '/src/modules/canvas/GenPromptBar';
 import {useBoard,defaultData} from '/src/core/stores/boardStore';import {useUi} from '/src/core/stores/uiStore';
@@ -59,7 +56,7 @@ useAgentRuns.setState({loaded:true,runs:[run],error:undefined});
 useCanvasPlans.setState({loaded:true,records:[{schemaVersion:1,taskId:'drag-plan',boardId:'drag-board',sourceNodeId:'image-0',status:'preview',planRevision:1,goal:'隔离方案',nodeIds:{output:'imageGen-0'},plan:{summary:'隔离方案',branches:[],nodes:[],edges:[]},model:{name:'离线示例'},aspect:'1:1',resolution:'1K'}]});
 const poster={schemaVersion:1,id:'drag-poster',boardId:'drag-board',sourceNodeId:'image-0',sourceHash:'offline',sourceSrc:src,sourceSize:{width:320,height:240},inferenceSize:{width:320,height:240},outputSize:{width:320,height:240},sourceToInference:[1,0,0,1,0,0],inferenceToOutput:[1,0,0,1,0,0],stage:'draft',inputRevision:1,revision:1,splitEngine:'sam2',texts:[],layers:[],issues:[],completedStages:{}};
 const studio={...useDirector.getState().projects[0],scenes:[{id:'drag-scene',location:'房间',segments:[{id:'drag-segment',sceneId:'drag-scene',summary:'离线镜头',durationSec:5,dialogue:[],slots:[],takes:[],shots:[{id:'drag-shot',startSec:0,endSec:5,action:'转身',camera:'中景',audio:''}]}]}]};
-function AgentFixtures(){return <div style={{display:'none'}}><AgentInputControls run={run} task={task} busy={false} act={()=>{}}/><AgentSeedControls run={run} task={task} busy={false} act={()=>{}}/><AgentStaticTextControls run={run} task={{...task,kind:'prompt',nodeId:'prompt-0'}} busy={false} act={()=>{}}/><AgentSharedOutputControls run={run} task={task} oldId="image-0" newId="image-1" reason="隔离" disabled={false} pending={false} act={()=>{}}/><AgentGroupInputControls run={run} busy={false} onBoard act={()=>{}}/><CanvasInputReview nodeId="imageGen-0"/><GenPromptBar nodeId="imageGen-0" kind="imageGen"/><ProductionPanel/><SegmentWriter project={studio}/><DesignTools onClose={()=>{}}/><PosterRebuildPanel nodeId="image-0" onClose={()=>{}} fixture={{job:poster,fonts:[]}}/></div>}
+function AgentFixtures(){return <div style={{display:'none'}}><CanvasInputReview nodeId="imageGen-0"/><GenPromptBar nodeId="imageGen-0" kind="imageGen"/><SegmentWriter project={studio}/><PosterRebuildPanel nodeId="image-0" onClose={()=>{}} fixture={{job:poster,fonts:[]}}/></div>}
 function Harness(){const [agent,setAgent]=useState(false);window.setDragAgent=v=>{useUi.setState({agentOpen:v});setAgent(v)};return <ReactFlowProvider><Titlebar/><div style={{height:'calc(100vh - 42px)',display:'flex'}}><SmartCanvas/>{agent?<><AgentPanel/><AgentFixtures/></>:null}</div><AssetLibrary/></ReactFlowProvider>}
 createRoot(document.getElementById('root')).render(<Harness/>);
 window.dragQA={useBoard,useUi,src,nodes,run,refs(){let refs;const walk=(f,inside=false)=>{for(;f;f=f.sibling){const t=f.type,name=(typeof t==='function'?t.name:t?.render?.name||t?.type?.name||'').replace(/\\d+$/,'');const own=inside||name==='GenPromptBar'&&f.memoizedProps.nodeId==='imageGen-0';if(own&&name==='AtTextArea')refs=f.memoizedProps.refs;if(f.child)walk(f.child,own);}};walk(window.__dragRoot.current);return refs;},async drag(id){const start=useBoard.getState().nodes.find(n=>n.id===id).position,frames=[],intervals=[];let previous=0;
@@ -81,7 +78,7 @@ for(const assistant of process.env.MOMO_QA_ASSISTANT_ONLY==='1'?[true]:[false,tr
  await page.evaluate(v=>window.setDragAgent(v),assistant);await page.waitForTimeout(700);
  assert.deepEqual(errors,[]);assert.equal(await page.locator('.react-flow__node').count(),60,'采样期间画布必须仍挂载');
  const mounted=await page.evaluate(()=>{const counts={};const walk=f=>{for(;f;f=f.sibling){const t=f.type,name=(typeof t==='function'?t.displayName||t.name:t?.render?.name||t?.type?.name||'').replace(/\d+$/,'');if(name)counts[name]=(counts[name]||0)+1;if(f.child)walk(f.child);}};walk(window.__dragRoot.current);return counts;});
- if(assistant)for(const name of ['RunMessage','PlanCard','CanvasInputReview','GenPromptBar','ShotBiblePinControls','PosterRebuildPanel','ProductionPanel','DesignTools'])assert.ok(mounted[name],name+' 必须真实挂载');
+ if(assistant)for(const name of ['RunMessage','PlanCard','CanvasInputReview','GenPromptBar','ShotBiblePinControls','PosterRebuildPanel'])assert.ok(mounted[name],name+' 必须真实挂载');
  for(const id of ['prompt-7','image-1']){
   await page.evaluate(()=>Object.assign(window.__dragStats,{enabled:true,commits:0,counts:{},instances:{},cutCalculations:{}}));
   const profile=process.env.MOMO_QA_PROFILE==='1'?await page.context().newCDPSession(page):null;
@@ -96,7 +93,7 @@ for(const assistant of process.env.MOMO_QA_ASSISTANT_ONLY==='1'?[true]:[false,tr
  }
 }
 assert.deepEqual(errors,[]);
-const targets=['NodePreview','PromptNode','MultiAngleNode','RelightNode','SceneCompositeNode','DirectorNode','GroupNode','RunningNodes','Titlebar','CanvasSearch','AssetLibrary','AtTextArea','GenPromptBar','AgentInputControls','AgentGroupInputControls','AgentSharedOutputControls','AgentStaticTextControls','AgentSeedControls','CanvasInputReview','DesignTools','ProductionPanel','PosterRebuildPanel','ShotBiblePinControls','RunMessage','PlanCard'];
+const targets=['NodePreview','PromptNode','MultiAngleNode','RelightNode','SceneCompositeNode','DirectorNode','GroupNode','RunningNodes','Titlebar','CanvasSearch','AssetLibrary','AtTextArea','GenPromptBar','CanvasInputReview','PosterRebuildPanel','ShotBiblePinControls','RunMessage','PlanCard'];
 result.targets=targets;result.violations=[];
 for(const s of result.scenarios){for(const [path,count] of Object.entries(s.instances)){const name=path.split('/').at(-1).split(':')[0].replace(/\d+$/,'');if(!targets.includes(name)||count<=2||name==='GroupNode'&&s.id==='image-1'&&path.endsWith(':group-0')||path.includes(':'+s.id+'/')||path.endsWith(':'+s.id))continue;result.violations.push({assistant:s.assistant,id:s.id,name,count,path});}}
 result.passed={renderCounts:!result.violations.length,cutCalculations:result.scenarios.every(s=>s.flowEdge.maxCutCalculations<=2),p95:result.scenarios.every(s=>s.frameMs.p95<=16),noErrors:!errors.length};

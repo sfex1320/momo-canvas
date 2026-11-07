@@ -13,7 +13,7 @@ await fs.mkdir(dir,{recursive:true});await fs.mkdir(tmp,{recursive:true});
 const require=createRequire(import.meta.url),canvasDir=(await fs.readdir('node_modules/.pnpm')).find(n=>/^@napi-rs\+canvas@1\./.test(n));
 const {createCanvas,ImageData}=require(path.resolve('node_modules/.pnpm',canvasDir,'node_modules/@napi-rs/canvas'));
 const plugins=baseline?[{name:'修复前只读快照',setup(b){b.onLoad({filter:/vectorRebuild[\\/](?:structured[\\/](?:drawing|render)\.ts|structuredCandidate\.ts)$/},async a=>({contents:await fs.readFile(path.join(tmp,'before-src',path.basename(a.path)),'utf8'),loader:'ts'}));}}]:[];
-const bundle=await build({stdin:{contents:"export * from './src/core/vectorRebuild/structured/index';export * from './src/core/vectorRebuild/structuredCandidate';",resolveDir:process.cwd()},bundle:true,write:false,format:'esm',platform:'node',plugins});
+const bundle=await build({stdin:{contents:"export {structuredRedraw} from './src/core/vectorRebuild/structured/pipeline';export {purify,distanceTransform} from './src/core/vectorRebuild/structured/raster';export {coreBlackMetrics} from './src/core/vectorRebuild/structured/core';export * from './src/core/vectorRebuild/structuredCandidate';",resolveDir:process.cwd()},bundle:true,write:false,format:'esm',platform:'node',plugins});
 await fs.writeFile(path.join(tmp,`api-${phase}.mjs`),bundle.outputFiles[0].text);
 const api=await import(pathToFileURL(path.join(tmp,`api-${phase}.mjs`)).href+'?'+Date.now());
 const {compactStructuredResult,structuredSvg,validateStructured}=api;

@@ -8,7 +8,7 @@ const root=process.cwd(),out=resolve('docs/qa/perf-20261104/p10d2'),temp=process
 const baseline=process.argv.includes('--baseline-failures'),retry=process.argv.includes('--retry-failures'),extraUI=process.argv.includes('--extra-ui'),resultFile=join(out,baseline?'regressions-baseline.json':'regressions.json');
 const match=process.argv.find(a=>a.startsWith('--match='))?.slice(8);
 if(!/^G:[/\\]/i.test(temp??''))throw Error('TEMP 必须位于 G 盘');
-const components=/PromptNode|MultiAngleNode|RelightNode|SceneCompositeNode|DirectorNode|GroupNode|CanvasInputReview|DesignTools|ProductionPanel|PosterRebuildPanel|AssetLibrary|AtTextArea|RunningNodes|CanvasSearch|SegmentWriter|AgentInputControls|AgentGroupInputControls|AgentSharedOutputControls|AgentSeedControls|AgentStaticTextControls|CanvasPlanCards|AgentRunFeed/;
+const components=/PromptNode|MultiAngleNode|RelightNode|SceneCompositeNode|DirectorNode|GroupNode|CanvasInputReview|PosterRebuildPanel|AssetLibrary|AtTextArea|RunningNodes|CanvasSearch|SegmentWriter|CanvasPlanCards|AgentRunFeed/;
 const functionality=/groupSelected|fitGroupToMembers|relayoutGroup|reflowStoryboardGroup|createStoryboardGroup|stitchStoryboardGroup/;
 const names=/^test-(scene-|angle-light|run-window|generation-controls|node-controls|node-image-editing|prompt-output|prompt-history-limit|agent-(group|foreign-group|nested|input-group|shared-output|seed-update|static-text-chat|input-consumer-discovery|input-read-revalidation|input-turn-signal))/;
 const files=[];for(const file of (await readdir('scripts')).filter(f=>/^test-.*\.mjs$/.test(f)).sort()){

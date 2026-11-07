@@ -4,7 +4,6 @@ import { useAssets } from "../../src/core/stores/assetStore";
 import { useDesign, emptyBrand } from "../../src/core/stores/designStore";
 import { useSettings } from "../../src/core/stores/settingsStore";
 import { useComfy } from "../../src/core/stores/comfyStore";
-import { artboardSize, createArtboard, renderArtboard } from "../../src/core/artboard";
 import { imageStudioPrompt, runImageStudio } from "../../src/core/studio/imageStudio";
 import { jobCenter, useJobCenter } from "../../src/core/studio/jobCenter";
 import { registerCapability, executeCapability, unregisterCapability } from "../../src/core/capability";
@@ -13,20 +12,11 @@ import { StageEngine } from "../../src/modules/director/threed/stageEngine";
 import { applyLocalRevision, replacementPlan } from "../../src/core/studio/localRevision";
 import { videoDuration, recordSegments } from "../../src/core/videoEdit";
 import { loadImg } from "../../src/core/maskCanvas";
-import type { ArtboardSpec, PrevizEntity } from "../../src/core/types";
+import type { PrevizEntity } from "../../src/core/types";
 
 type Test=(name:string,run:()=>unknown|Promise<unknown>)=>Promise<void>;
 function assert(v:unknown,msg:string):asserts v {if(!v)throw new Error(msg);}
 export async function runExtraAudit(test:Test,image:string){
-  await test("尺寸画板：尺寸、出血、安全区、PNG 与撤销",async()=>{
-    const spec:ArtboardSpec={widthMm:254,heightMm:127,dpi:100,bleedMm:0,safeMm:10,scale:1,background:"#ffffff"};
-    assert(artboardSize(spec).w===1000&&artboardSize(spec).h===500,"尺寸换算错误");
-    const node=useBoard.getState().addNode("image",{x:50,y:40},{src:image,status:"done"});
-    useBoard.getState().onNodesChange(useBoard.getState().nodes.map(n=>({type:"select",id:n.id,selected:n.id===node})));
-    const group=createArtboard(spec);const result=await renderArtboard(group),img=await loadImg(result.png);
-    assert(img.naturalWidth===1000&&img.naturalHeight===500,"导出尺寸错");assert(result.manifest.includes("x=0.00mm"),"尺寸清单偏移");
-    useBoard.getState().undo();assert(!useBoard.getState().nodes.some(n=>n.id===group),"一次撤销没有移除画板");assert(!useBoard.getState().nodes.find(n=>n.id===node)?.parentId,"撤销后素材仍被包裹");
-  });
   const p=useDirector.getState().createProject("qa-extra",useBoard.getState().activeId,"补全回归");
   await test("品牌规则按项目画布隔离，确认稿保持不变",()=>{
     useDesign.setState({brands:{[p.boardId]:{...emptyBrand(),name:"测试品牌",enabled:true,colors:["#d02020"],rules:"不要拉伸标志"}}});

@@ -6,7 +6,6 @@ import "../../src/styles/theme.css";
 import "../../src/styles/base.css";
 import "../../src/modules/canvas/canvas.css";
 import "../../src/modules/studio/studio.css";
-import {DesignTools} from "../../src/modules/canvas/DesignTools";
 import {ThreeDPage} from "../../src/modules/director/ThreeDPage";
 import {ImageStudioStation} from "../../src/modules/studio/image/ImageStudioStation";
 import {GroupNode} from "../../src/modules/canvas/nodes/GroupNode";
@@ -27,7 +26,7 @@ useBoard.getState().addNode("image",{x:0,y:0},{src:c.toDataURL(),status:"done",n
 await useAssets.getState().collect({src:c.toDataURL(),kind:"image",name:"文化墙样稿"});
 const project=useDirector.getState().createProject("qa-finish",useBoard.getState().activeId,"展陈短片验收");useDirector.getState().updateProject(project.id,{threedEntities:createScenePreset("wall",()=>uid(8))});
 const nodeTypes={image:ImageNode,group:GroupNode};
-function Preview(){const [page,setPage]=useState("3d"),[design,setDesign]=useState(false),nodes=useBoard(s=>s.nodes),p=useDirector(s=>s.projects.find(p=>p.id===project.id))!;
-  return <ReactFlowProvider><nav style={{height:46,padding:8,display:"flex",gap:8,background:"var(--panel)"}}><button className="btn sm" onClick={()=>setPage("3d")}>3D 演示</button><button className="btn sm" onClick={()=>setPage("canvas")}>画布演示</button><button className="btn sm" onClick={()=>setPage("image")}>制图演示</button><button className="btn sm" onClick={()=>setDesign(true)}>设计工具</button><button className="btn sm" onClick={()=>{document.documentElement.dataset.theme=document.documentElement.dataset.theme==="light"?"black":"light";}}>切换主题</button><small>独立测试项目，不连接真实模型</small></nav><main style={{height:"calc(100vh - 46px)",display:"flex"}}>{page==="3d"?<ThreeDPage project={p}/>:page==="image"?<ImageStudioStation project={p}/>:<ReactFlow nodeTypes={nodeTypes} nodes={nodes} edges={[]} onNodesChange={useBoard.getState().onNodesChange} fitView><Background/></ReactFlow>}</main>{design&&<DesignTools onClose={()=>setDesign(false)}/>}</ReactFlowProvider>;
+function Preview(){const [page,setPage]=useState("3d"),nodes=useBoard(s=>s.nodes),p=useDirector(s=>s.projects.find(p=>p.id===project.id))!;
+  return <ReactFlowProvider><nav style={{height:46,padding:8,display:"flex",gap:8,background:"var(--panel)"}}><button className="btn sm" onClick={()=>setPage("3d")}>3D 演示</button><button className="btn sm" onClick={()=>setPage("canvas")}>画布演示</button><button className="btn sm" onClick={()=>setPage("image")}>制图演示</button><button className="btn sm" onClick={()=>{document.documentElement.dataset.theme=document.documentElement.dataset.theme==="light"?"black":"light";}}>切换主题</button><small>独立测试项目，不连接真实模型</small></nav><main style={{height:"calc(100vh - 46px)",display:"flex"}}>{page==="3d"?<ThreeDPage project={p}/>:page==="image"?<ImageStudioStation project={p}/>:<ReactFlow nodeTypes={nodeTypes} nodes={nodes} edges={[]} onNodesChange={useBoard.getState().onNodesChange} fitView><Background/></ReactFlow>}</main></ReactFlowProvider>;
 }
 createRoot(document.getElementById("root")!).render(<Preview/>);

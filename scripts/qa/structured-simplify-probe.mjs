@@ -7,7 +7,7 @@ import {build,backend} from '../vector-structured-test-utils.mjs';
 const cache='work/build-cache/structured-simplify';await fs.mkdir(cache,{recursive:true});
 const before=process.argv.includes('--before');
 const sweep=process.env.SIMPLIFY_CONFIG?JSON.parse(process.env.SIMPLIFY_CONFIG):{};
-const bundle=await build({stdin:{contents:"export * from './src/core/vectorRebuild/structured/index';export * from './src/core/vectorRebuild/structured/refit';export * from './src/core/vectorRebuild/structured/drawing';export * from './src/core/vectorRebuild/structuredCandidate';",resolveDir:process.cwd()},bundle:true,write:false,format:'esm',platform:'node',plugins:[{name:'冻结V3或诊断参数',setup(b){b.onLoad({filter:/vectorRebuild[/\\]structured[/\\][^/\\]+\.ts$/},async a=>{
+const bundle=await build({stdin:{contents:"export {layeredSvg} from './src/core/vectorRebuild/structured/render';export {coreBlackMetrics} from './src/core/vectorRebuild/structured/core';export * from './src/core/vectorRebuild/structured/refit';export * from './src/core/vectorRebuild/structured/drawing';export * from './src/core/vectorRebuild/structuredCandidate';",resolveDir:process.cwd()},bundle:true,write:false,format:'esm',platform:'node',plugins:[{name:'冻结V3或诊断参数',setup(b){b.onLoad({filter:/vectorRebuild[/\\]structured[/\\][^/\\]+\.ts$/},async a=>{
  let contents=await fs.readFile(before?path.join(cache,'before-src',path.basename(a.path)):a.path,'utf8');
  for(const [from,to] of Object.entries(sweep))contents=contents.replaceAll(from,to);
  return {loader:'ts',contents};

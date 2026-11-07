@@ -6,20 +6,13 @@ import {useAgent} from '../../src/core/stores/agentStore';
 import {createRoot} from 'react-dom/client';
 import {ReactFlowProvider} from '@xyflow/react';
 import {DirectorStudio} from '../../src/modules/director/DirectorStudio';
-import {AgentDirectorControls} from '../../src/modules/agent/AgentDirectorControls';
-import {AgentDesignControls} from '../../src/modules/agent/AgentDesignControls';
-import {AgentInputControls} from '../../src/modules/agent/AgentInputControls';
-import {AgentAssetReplacementControls} from '../../src/modules/agent/AgentAssetReplacementControls';
-import {AgentImageSizeControls} from '../../src/modules/agent/AgentImageSizeControls';
-import {AgentVideoDurationControls} from '../../src/modules/agent/AgentVideoDurationControls';
-import {AutonomousPanel} from '../../src/modules/agent/AutonomousPanel';
 import {VideoConfigPanel} from '../../src/modules/canvas/GenConfigPanel';
 import {GgufImportDialog} from '../../src/modules/settings/GgufImportDialog';
 import {PromptAiTools} from '../../src/ui/PromptAiTools';
 import {useBoard,defaultData} from '../../src/core/stores/boardStore';
 import {useDirector} from '../../src/core/stores/directorStore';
 import {useDirectorCtx} from '../../src/core/directorContext';
-import {useUi,pushError} from '../../src/core/stores/uiStore';
+import {useUi} from '../../src/core/stores/uiStore';
 import {useAssets} from '../../src/core/stores/assetStore';
 import {useSettings} from '../../src/core/stores/settingsStore';
 import {useSkills} from '../../src/core/stores/skillStore';
@@ -48,9 +41,9 @@ useDirector.setState({loaded:true,projects:[project],init:async()=>{}});useAsset
 const proto={...PROTO_PRESETS.find(p=>p.key==='apimart-video').proto,id:'preset-apimart-video'};
 useSettings.setState(s=>({loaded:true,settings:{...s.settings,customProtocols:[...s.settings.customProtocols.filter(p=>p.id!==proto.id),proto],models:{providers:[{id:'qa',name:'隔离模型',baseUrl:'http://127.0.0.1:1',apiKey:'fixture',models:{chat:{protocol:'ollama',models:['qwen3.5:9b','qwen3.5:4b']},image:{protocol:'openai',models:['gpt-image-2.5']},video:{protocol:'custom:preset-apimart-video',models:['seedance-2.0']}}}],defaults:{}}}}));
 useSkills.setState({loaded:true,skills:[{id:'d1-skill',name:'D1 带选项规则',description:'深层变量验收',contexts:['prompt.text'],enabled:true,variables:[{key:'style',label:'验收风格',type:'select',default:'纪实',options:['纪实','电影']}],system:'',prompt:'{{style}}',createdAt:1,updatedAt:1}]});
-function App(){const [mode,setMode]=useState('agent'),[busy,setBusy]=useState(false);const act=fn=>void fn().catch(e=>pushError('D1 隔离操作',String(e)));Object.assign(window,{d1:{change:(m)=>{useUi.setState({directorOpen:m==='material'||m==='segments',directorNodeId:'director',directorProjectId:project.id,ggufImportOpen:m==='gguf'});if(m==='material'||m==='segments')useDirector.getState().updateProject(project.id,{studioUi:{station:m==='material'?'characters':'director',segId:'seg'}});useAgentRuns.setState({runs:m==='autonomous'?[]:[run]});setMode(m)},writeFailure:async()=>{await useAgent.getState().initPrefs();useAgent.setState({messages:[{id:'d1-write',role:'user',text:'保存失败验证',time:1}]});const original=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k==='momo:agent-conversation.json:v1')throw Error('fixture write failure');return original.call(this,k,v)};let success=false;try{useAgent.setState({draft:'验证检查点写失败',mode:'agent'});await sendAgentMessage();success=!useAgent.getState().messages.some(m=>m.role==='assistant'&&m.text.includes('出错了'));}finally{Storage.prototype.setItem=original}useUi.setState({errlogOpen:true});return{success,error:useAgent.getState().conversationError,log:useUi.getState().errlog}},busy:setBusy,board:useBoard,director:useDirector,runs:useAgentRuns,ui:useUi,run,project}});
+function App(){const [mode,setMode]=useState('video');Object.assign(window,{d1:{change:(m)=>{useUi.setState({directorOpen:m==='material'||m==='segments',directorNodeId:'director',directorProjectId:project.id,ggufImportOpen:m==='gguf'});if(m==='material'||m==='segments')useDirector.getState().updateProject(project.id,{studioUi:{station:m==='material'?'characters':'director',segId:'seg'}});useAgentRuns.setState({runs:[run]});setMode(m)},writeFailure:async()=>{await useAgent.getState().initPrefs();useAgent.setState({messages:[{id:'d1-write',role:'user',text:'保存失败验证',time:1}]});const original=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k==='momo:agent-conversation.json:v1')throw Error('fixture write failure');return original.call(this,k,v)};let success=false;try{useAgent.setState({draft:'验证检查点写失败',mode:'agent'});await sendAgentMessage();success=!useAgent.getState().messages.some(m=>m.role==='assistant'&&m.text.includes('出错了'));}finally{Storage.prototype.setItem=original}useUi.setState({errlogOpen:true});return{success,error:useAgent.getState().conversationError,log:useUi.getState().errlog}},board:useBoard,director:useDirector,runs:useAgentRuns,ui:useUi,run,project}});
 return <ReactFlowProvider><main style={{maxWidth:900,margin:'var(--sp-4) auto',padding:'var(--sp-4)',color:'var(--text-1)',background:'var(--panel)'}}>
-{mode==='errors'?<Titlebar/>:mode==='agent'?<div className="ar-panel"><section className="ar-run" data-case="director"><AgentDirectorControls run={run} busy={busy} act={act}/></section><section className="ar-run" data-case="design"><AgentDesignControls run={run} busy={busy} act={act}/></section><section className="ar-run" data-case="size"><AgentImageSizeControls run={run} task={imageTask} busy={busy} act={act}/></section><section className="ar-run" data-case="duration"><AgentVideoDurationControls run={run} task={videoTask} busy={busy} act={act}/></section><section className="ar-run" data-case="input"><AgentInputControls run={run} task={imageTask} busy={busy} act={act}/></section><section className="ar-run" data-case="replacement"><AgentAssetReplacementControls run={run} task={imageTask} busy={busy} act={act}/></section></div>:mode==='autonomous'?<AutonomousPanel/>:mode==='video'?<div className="gp-scope" style={{position:'relative',height:600}}><VideoConfigPanel/></div>:mode==='prompt'?<PromptAiTools value="原提示词" onApply={v=>Object.assign(window,{d1Prompt:v})}/>:null}
+{mode==='errors'?<Titlebar/>:mode==='video'?<div className="gp-scope" style={{position:'relative',height:600}}><VideoConfigPanel/></div>:mode==='prompt'?<PromptAiTools value="原提示词" onApply={v=>Object.assign(window,{d1Prompt:v})}/>:null}
 </main><DirectorStudio/><GgufImportDialog/></ReactFlowProvider>}
 createRoot(document.getElementById('root')!).render(<App/>);
 

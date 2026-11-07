@@ -9,7 +9,7 @@ await fs.mkdir(out,{recursive:true});await fs.mkdir(evidence,{recursive:true});
 const api=await loadCore();
 // 只从本工作区 Git 的固定基线树读取，首次运行即可重建字节对照。
 const baseFile=path.join(out,'baseline-core.mjs');
-const base=await build({stdin:{contents:"export * from './src/core/vectorRebuild/structured/index.ts';export * from './src/core/vectorRebuild/structured/fallback.ts';",resolveDir:process.cwd()},bundle:true,write:false,format:'esm',platform:'node',plugins:[{name:'任务基线',setup(b){b.onLoad({filter:/\.tsx?$/},args=>{const relative=path.relative(process.cwd(),args.path).replaceAll('\\','/');if(!relative.startsWith('src/'))return;return {loader:relative.endsWith('tsx')?'tsx':'ts',contents:execFileSync('git',['show','a42e4cb2:'+relative],{encoding:'utf8',maxBuffer:10*1024*1024})};});}}]});
+const base=await build({stdin:{contents:"export {structuredRedraw} from './src/core/vectorRebuild/structured/pipeline';export * from './src/core/vectorRebuild/structured/fallback.ts';",resolveDir:process.cwd()},bundle:true,write:false,format:'esm',platform:'node',plugins:[{name:'任务基线',setup(b){b.onLoad({filter:/\.tsx?$/},args=>{const relative=path.relative(process.cwd(),args.path).replaceAll('\\','/');if(!relative.startsWith('src/'))return;return {loader:relative.endsWith('tsx')?'tsx':'ts',contents:execFileSync('git',['show','a42e4cb2:'+relative],{encoding:'utf8',maxBuffer:10*1024*1024})};});}}]});
 await fs.writeFile(baseFile,base.outputFiles[0].text);const baseline=await import(pathToFileURL(baseFile).href+'?'+Date.now());
 if(process.argv.includes('--probe')){
  const image=await backend.decode(await fs.readFile(path.resolve(process.env.MOMO_QA_IMAGE??'work/build-cache/parts-fixtures/autumn-poster-screenshot.png')));

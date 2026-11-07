@@ -6,7 +6,6 @@ import {clone} from 'three/examples/jsm/utils/SkeletonUtils.js';
 import {GLTFExporter} from 'three/examples/jsm/exporters/GLTFExporter.js';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {SkeletalRig,sampleBoneKeys} from '../../src/modules/director/threed/skeletalRig';
-import {alphaContours,cutlineSvg} from '../../src/core/cutline';
 import {useBoard} from '../../src/core/stores/boardStore';
 import {useSettings} from '../../src/core/stores/settingsStore';
 import {useAgent} from '../../src/core/stores/agentStore';
@@ -22,7 +21,6 @@ const entity:any={id:'rig-qa',name:'骨骼测试',kind:'character',preset:'glb',
 const results:Array<any>=[];
 async function test(name:string,fn:()=>Promise<unknown>|unknown,write:(s:string)=>void){const t=performance.now();try{const detail=await fn();results.push({name,passed:true,ms:Math.round(performance.now()-t),detail});write('通过 · '+name+' '+JSON.stringify(detail??''));}catch(e){results.push({name,passed:false,error:String(e)});write('失败 · '+name+' '+String(e));}}
 async function logic(write:(s:string)=>void){
-  await test('刀线外轮廓、孔洞、毫米尺寸与复杂度上限',()=>{const w=20,h=16,a=new Uint8ClampedArray(w*h*4);for(let y=2;y<14;y++)for(let x=2;x<18;x++)if(!(x>=7&&x<12&&y>=6&&y<10))a[(y*w+x)*4+3]=255;const loops=alphaContours(a,w,h);check(loops.length===2&&loops.every(l=>l.length===4),'孔洞或外框丢失');check(cutlineSvg(loops,w,h,100,80).includes('width="100mm"'),'毫米错误');const noise=new Uint8ClampedArray(400*400*4);for(let i=0;i<160000;i++)if(((i%400)+Math.floor(i/400))%2)noise[i*4+3]=255;let blocked=false;try{alphaContours(noise,400,400);}catch{blocked=true;}check(blocked,'噪点图未受限');return{loops:loops.length};},write);
   await test('真实 GLB 导出再导入：骨骼动画、倒放采样、实例隔离',async()=>{
     const scene=new THREE.Scene(),root=new THREE.Bone(),arm=new THREE.Bone();root.name='Hips';arm.name='Arm';arm.position.y=1;root.add(arm);scene.add(root);
     const geometry=new THREE.BoxGeometry(.2,1,.2),n=geometry.attributes.position.count;const indices=new Uint16Array(n*4),weights=new Float32Array(n*4);for(let i=0;i<n;i++){indices[i*4]=geometry.attributes.position.getY(i)>0?1:0;weights[i*4]=1;}geometry.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(indices,4));geometry.setAttribute('skinWeight',new THREE.Float32BufferAttribute(weights,4));const mesh=new THREE.SkinnedMesh(geometry,new THREE.MeshStandardMaterial());mesh.add(root);mesh.bind(new THREE.Skeleton([root,arm]));scene.add(mesh);

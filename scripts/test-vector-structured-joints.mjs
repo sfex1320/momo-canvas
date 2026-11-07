@@ -10,7 +10,7 @@ const source=await fs.readFile('src/core/vectorRebuild/structured/occlusion.ts',
 // I3a唯一差别：联结黑边和白芯固定0.3px；隐藏补全保持原值。
 const before=source.replace('const rimPaths=contours(rim,w,h).map(points=>fitPath(points,true,{tolerance,','const rimPaths=contours(rim,w,h).map(points=>fitPath(points,true,{tolerance:.3,').replace('const rimFacePaths=contours(rimFace,w,h).map(points=>fitPath(points,true,{tolerance,','const rimFacePaths=contours(rimFace,w,h).map(points=>fitPath(points,true,{tolerance:.3,');
 assert.notEqual(source,before);
-const bundle=await build({entryPoints:['src/core/vectorRebuild/structured/index.ts'],bundle:true,write:false,format:'esm',platform:'node',plugins:[{name:'i3a-joint-baseline',setup(b){b.onLoad({filter:/structured[\\/]occlusion\.ts$/},()=>({contents:before,loader:'ts'}));}}]});
+const bundle=await build({stdin:{contents:"export {structuredRedraw} from './src/core/vectorRebuild/structured/pipeline';",resolveDir:process.cwd()},bundle:true,write:false,format:'esm',platform:'node',plugins:[{name:'i3a-joint-baseline',setup(b){b.onLoad({filter:/structured[\\/]occlusion\.ts$/},()=>({contents:before,loader:'ts'}));}}]});
 const file=path.join(out,'i3a-joint-baseline.mjs');await fs.writeFile(file,bundle.outputFiles[0].text);const previous=await import(pathToFileURL(file).href+'?'+Date.now());
 const rows=[];
 for(const [name,corrections] of [['画板 1',false],['画板 1',true],['画板 2',false],['画板 3',false]]){

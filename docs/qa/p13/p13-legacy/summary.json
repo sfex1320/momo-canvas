@@ -1,0 +1,3818 @@
+{
+  "task": "P13-W23",
+  "baseline": "ebc74ea",
+  "state": "cleanup-applied",
+  "constraints": {
+    "solo": true,
+    "workspace": "G:/Project/momo-wt/p13-legacy",
+    "port": 1505,
+    "cache": "work/build-cache/p13-legacy",
+    "noCommitOrPush": true,
+    "noPaidModelCalls": true
+  },
+  "deleted": {
+    "source": [
+      {
+        "file": "src/core/agentRuntime/audioCurrentUse.ts",
+        "bytes": 4328,
+        "lines": 19,
+        "sha256": "35e87d40e9b807f909d0e7e030de418e28998aa9417f4b3a198e31c6d8839577",
+        "crlf": 19,
+        "lf": 0
+      },
+      {
+        "file": "src/core/agentRuntime/goalContinuationWindowHost.ts",
+        "bytes": 4412,
+        "lines": 34,
+        "sha256": "803497ef331d26ba83b5e72c2677ceab7a70dc41dc9a8239eeab6524e103f836",
+        "crlf": 34,
+        "lf": 0
+      },
+      {
+        "file": "src/core/agentRuntime/goalNegativeImageReconcile.ts",
+        "bytes": 8388,
+        "lines": 76,
+        "sha256": "55dd1e04023a8d3bb1f1456cfd7a2b2f287a92022993f79e408509107089ee01",
+        "crlf": 76,
+        "lf": 0
+      },
+      {
+        "file": "src/core/agentRuntime/knownInvalidContentReviewHost.ts",
+        "bytes": 9402,
+        "lines": 59,
+        "sha256": "05f1718ebbc423a3fe4e17b564ed0a551aaadcf85baeee6a6dc3b5ca28d31a9b",
+        "crlf": 59,
+        "lf": 0
+      },
+      {
+        "file": "src/core/agentRuntime/taskDispositionHost.ts",
+        "bytes": 6052,
+        "lines": 56,
+        "sha256": "c319b132b16c7d17812a1af8e2795933032bad8b051469abb0171cb9b85f3de5",
+        "crlf": 56,
+        "lf": 0
+      },
+      {
+        "file": "src/core/agentRuntime/workflowTemplates.ts",
+        "bytes": 8692,
+        "lines": 73,
+        "sha256": "a022290410c1b0e3b8a44b318ecc3891e1867b1aefac5b2f1f1b33b4ef7e2617",
+        "crlf": 73,
+        "lf": 0
+      },
+      {
+        "file": "src/core/artboard.ts",
+        "bytes": 5055,
+        "lines": 57,
+        "sha256": "2d41dae76dcd508012a47e889462b0416a0b099c5d726c86322af75f083a978a",
+        "crlf": 57,
+        "lf": 0
+      },
+      {
+        "file": "src/core/cursorCatalog.ts",
+        "bytes": 10332,
+        "lines": 73,
+        "sha256": "3a2b56bfce67ff0afa22abc1ee763958050f799260df088df5b3a7234c0c1727",
+        "crlf": 73,
+        "lf": 0
+      },
+      {
+        "file": "src/core/cutline.ts",
+        "bytes": 2816,
+        "lines": 27,
+        "sha256": "210f7c132f0c1a4c26b84ea42d400bb3cc2ea6eab5e039ecc8300405b208ba29",
+        "crlf": 27,
+        "lf": 0
+      },
+      {
+        "file": "src/core/pngDpi.ts",
+        "bytes": 2443,
+        "lines": 43,
+        "sha256": "37c952e8d4a0a5b2a8b34d48f74da89d1b9880aba7e62fc43cee241b16e650d7",
+        "crlf": 43,
+        "lf": 0
+      },
+      {
+        "file": "src/core/poster/repair.ts",
+        "bytes": 1058,
+        "lines": 16,
+        "sha256": "e1a59b6477ecde08bd3be86eb568f24d31edf7deab922a1b564a81d02ff03051",
+        "crlf": 16,
+        "lf": 0
+      },
+      {
+        "file": "src/core/vectorRebuild/strokeMeasure.test.ts",
+        "bytes": 10608,
+        "lines": 176,
+        "sha256": "a104fc28b178e78bb1c7765053702c2202923d715b780763b4df079c606e5bb6",
+        "crlf": 176,
+        "lf": 0
+      },
+      {
+        "file": "src/core/vectorRebuild/strokeMeasure.ts",
+        "bytes": 31650,
+        "lines": 509,
+        "sha256": "24f89ff8711b5a3cd93b0e04117976e70121435edf359f1aefcd1272ed5877ec",
+        "crlf": 509,
+        "lf": 0
+      },
+      {
+        "file": "src/core/vectorRebuild/structured/index.ts",
+        "bytes": 678,
+        "lines": 19,
+        "sha256": "b7aa7e1808183b5e1b71ea339dd8585d3b3a2a9551ace20e048d0b90219c571c",
+        "crlf": 19,
+        "lf": 0
+      },
+      {
+        "file": "src/core/vectorRebuild/textMask.ts",
+        "bytes": 1176,
+        "lines": 15,
+        "sha256": "9850f618f0a6b06ea6354e9a970d0a37b43bf960d7702e9b5b67700bd795d851",
+        "crlf": 15,
+        "lf": 0
+      },
+      {
+        "file": "src/modules/agent/AgentAssetReplacementControls.tsx",
+        "bytes": 14724,
+        "lines": 60,
+        "sha256": "9a13c0c58631678ad5e38ea086a1c2d94e2b6a04459481552946caf6ec4d0b98",
+        "crlf": 60,
+        "lf": 0
+      },
+      {
+        "file": "src/modules/agent/AgentDesignControls.tsx",
+        "bytes": 10602,
+        "lines": 75,
+        "sha256": "9f6c40346d8c4cce1792f95dc72885c6f22d0f7e76f49f286b9a2264c36bc0bd",
+        "crlf": 75,
+        "lf": 0
+      },
+      {
+        "file": "src/modules/agent/AgentDirectorControls.tsx",
+        "bytes": 10974,
+        "lines": 90,
+        "sha256": "5af9506796fc8997302ff1cfa0957d334f803e26b007257ad4b1b6d3a13ffdcc",
+        "crlf": 90,
+        "lf": 0
+      },
+      {
+        "file": "src/modules/agent/AgentGroupInputControls.tsx",
+        "bytes": 7759,
+        "lines": 58,
+        "sha256": "a574989975e86451580731f5c28baefce6f3a7c56262e64b085037ddb18431c1",
+        "crlf": 58,
+        "lf": 0
+      },
+      {
+        "file": "src/modules/agent/AgentImageSizeControls.tsx",
+        "bytes": 6802,
+        "lines": 31,
+        "sha256": "8ca14ed220fb8186502c1e5ef11de3337dfbcaf9b32d44f11a8db936eec89a54",
+        "crlf": 31,
+        "lf": 0
+      },
+      {
+        "file": "src/modules/agent/AgentInputControls.tsx",
+        "bytes": 25073,
+        "lines": 110,
+        "sha256": "007c73f8792aa749ea32263efcdd3d2dfb468fd14d58470089a57ee978093ef8",
+        "crlf": 110,
+        "lf": 0
+      },
+      {
+        "file": "src/modules/agent/AgentPlanningReceipts.tsx",
+        "bytes": 1310,
+        "lines": 5,
+        "sha256": "6522df3e87fe1329a775a0190b2475434396f815fd852b514f54e7c3883a8823",
+        "crlf": 5,
+        "lf": 0
+      },
+      {
+        "file": "src/modules/agent/AgentProjectCheckpointControls.tsx",
+        "bytes": 1966,
+        "lines": 9,
+        "sha256": "1a9458930a9e10d9f07899fa17c93c9ffd83f769deebf9baaeaaaee309afa413",
+        "crlf": 9,
+        "lf": 0
+      },
+      {
+        "file": "src/modules/agent/AgentRunCheckpoint.tsx",
+        "bytes": 1229,
+        "lines": 12,
+        "sha256": "00e503c75d132a4e2af7f19454d4f0a1f20f0ee781f1f7bac8ece427f47645aa",
+        "crlf": 12,
+        "lf": 0
+      },
+      {
+        "file": "src/modules/agent/AgentSeedControls.tsx",
+        "bytes": 5279,
+        "lines": 25,
+        "sha256": "ce5402e048735b92900167af2b2f83b77c88ff3742c7fb2b9af473cdc8cda83c",
+        "crlf": 25,
+        "lf": 0
+      },
+      {
+        "file": "src/modules/agent/AgentSharedOutputControls.tsx",
+        "bytes": 9811,
+        "lines": 45,
+        "sha256": "ba54981351fb2c3750dc86f1f1c9351aa5fa9da438e872f8cb88a7550f5fa24f",
+        "crlf": 45,
+        "lf": 0
+      },
+      {
+        "file": "src/modules/agent/AgentStaticTextControls.tsx",
+        "bytes": 5134,
+        "lines": 29,
+        "sha256": "725450b831992d61213be2364579fcb73409f721bf53de188f25406594da0fd1",
+        "crlf": 29,
+        "lf": 0
+      },
+      {
+        "file": "src/modules/agent/AgentVideoDurationControls.tsx",
+        "bytes": 6659,
+        "lines": 36,
+        "sha256": "ae4639719e2960d38d109bd1e3c82c212e7d9727a48568238186e1fdc07660df",
+        "crlf": 36,
+        "lf": 0
+      },
+      {
+        "file": "src/modules/agent/AutonomousPanel.tsx",
+        "bytes": 36019,
+        "lines": 246,
+        "sha256": "19da21631c710af0d5131bd71ced086a1b5820b84765bb2b74ef7522e0bd74e9",
+        "crlf": 246,
+        "lf": 0
+      },
+      {
+        "file": "src/modules/canvas/DesignTools.tsx",
+        "bytes": 5577,
+        "lines": 44,
+        "sha256": "983f8b01e64cd467462e3cae09eebe4dfa2ff2f034a2ef0f454e513e12418bd5",
+        "crlf": 44,
+        "lf": 0
+      },
+      {
+        "file": "src/modules/canvas/ProductionPanel.tsx",
+        "bytes": 5438,
+        "lines": 43,
+        "sha256": "9350dc91dca4a28a9789baf49687b449c4e04c7eff0016715afb69e6f22f63d9",
+        "crlf": 43,
+        "lf": 0
+      },
+      {
+        "file": "src/modules/studio/director/AIDirectorStation.tsx",
+        "bytes": 27589,
+        "lines": 539,
+        "sha256": "284ce763f318e073d5f22930bfc6eac0491d0bce4048b40f801f2cf2c2ea6fe4",
+        "crlf": 539,
+        "lf": 0
+      }
+    ],
+    "tests": [
+      "scripts/test-agent-audio-current-use.mjs",
+      "scripts/test-agent-goal-continuation-window.mjs",
+      "scripts/test-agent-known-invalid-content-review.mjs",
+      "scripts/test-agent-director-controls.mjs",
+      "scripts/test-vector-text-mask.mjs"
+    ],
+    "tools": [
+      "scripts/import-cursor-icons.py"
+    ]
+  },
+  "modified": [
+    {
+      "file": "scripts/test-board-selectors.mjs",
+      "removed": "旧共享输出控件的拖动作废、在途取消与卸载检查",
+      "kept": "全部签名、集合、引用稳定性和 SegmentWriter 拖动作废检查"
+    },
+    {
+      "file": "scripts/test-poster-processing.mjs",
+      "removed": "旧 repair.ts 的 5 条蒙版断言及导入",
+      "kept": "OCR 空间去重/文案、MING 归属/模板、海报校验与 fitTextWidth 全部断言"
+    },
+    {
+      "file": "scripts/test-agent-initial-manual-video.mjs",
+      "removed": "来源摘要中的旧 UI 文件",
+      "kept": "全部生产事务、冷恢复、CAS、拒绝路径与媒体检查断言"
+    },
+    {
+      "file": "scripts/test-cursor-theme.mjs",
+      "removed": "目录导入、旧图标 source/body/提交绑定检查",
+      "kept": "408 个现役资源的所有断言、Tabler/Phosphor MIT 与 Lucide ISC 许可检查"
+    },
+    {
+      "file": "scripts/qa/audit.ts",
+      "removed": "PNG DPI 写入的像素/物理块用例",
+      "kept": "其他审计用例原文保留（含单位换算）"
+    },
+    {
+      "file": "scripts/qa/deep.tsx",
+      "removed": "刀线外框/孔洞/毫米/噪点上限用例",
+      "kept": "GLB 骨骼、录音、语音、画布与 ComfyUI 等其余用例"
+    },
+    {
+      "file": "scripts/qa/extraAudit.ts",
+      "removed": "画板尺寸、出血、PNG 与撤销用例",
+      "kept": "品牌、制图、ComfyUI、取消/幂等、关键帧、视频/局部修订全部用例"
+    },
+    {
+      "file": "scripts/qa/finishVisual.tsx",
+      "removed": "旧设计工具按钮、状态与挂载",
+      "kept": "3D/画布/制图预览与主题切换"
+    },
+    {
+      "file": "scripts/test-canvas-drag-perf-runtime.mjs",
+      "removed": "7 个旧控件的 import、挂载和专属计数目标",
+      "kept": "60 节点/120 帧、现役组件挂载/重渲染、剪刀次数、引用更新与组排序等全部断言；输出可重定向"
+    },
+    {
+      "file": "scripts/test-canvas-subscription-regressions.mjs",
+      "removed": "回归发现/基线组件正则中的旧控件名",
+      "kept": "现役组件、功能与测试名匹配规则"
+    },
+    {
+      "file": "scripts/qa/canvas-subscription-worktree.mjs",
+      "removed": "回归发现/基线组件正则中的旧控件名",
+      "kept": "现役组件、功能与测试名匹配规则"
+    },
+    {
+      "file": "scripts/qa/director-d1.tsx",
+      "removed": "旧 Agent 六组控件、AutonomousPanel 模式及其专属 busy/act",
+      "kept": "导演台素材/分段、视频参数、GGUF、Skill 变量及检查点写失败夹具（保留切模式重置 run）"
+    },
+    {
+      "file": "scripts/qa/director-d1.mjs",
+      "removed": "旧助手六区域、busy 与流程模板用例/截图",
+      "kept": "素材层级命中、资料版本/资产、分段四类资料、视频参数、GGUF、Skill、写失败与全部通用菜单断言；端口/输出沿用任务环境"
+    },
+    {
+      "file": "scripts/qa/director-d1-regressions.mjs",
+      "removed": "已删 AgentDirectorControls 专属脚本项",
+      "kept": "其余串行回归登记"
+    },
+    {
+      "file": "scripts/test-agent-task-disposition.mjs",
+      "removed": "taskDispositionHost 的 Store/所有权/恢复/完成集成用例及其依赖后像",
+      "kept": "纯 taskDisposition proof、grant 篡改、冻结任务、上下游/分组/跨板保护与原夹具不变断言；固定根改本工作区"
+    },
+    {
+      "file": "scripts/test-negative-image-reconcile.mjs",
+      "removed": "旧 reconcile API 的 proof/幂等/拒绝/后像和后续宿主集成用例",
+      "kept": "真实原文目标推导不得将否定句推为正向 image、冻结行不变断言"
+    },
+    {
+      "file": "scripts/test-agent-current-output-selection.mjs",
+      "removed": "旧产物替换控件的 hooks/JSX、picked/订阅/授权/恢复用例和 agentOutputSlotFor 抽取",
+      "kept": "原 assetUrl 非空断言、真实 isTauri/assetUrl 源抽取及源码摘要；隔离 convertFileSrc 不变"
+    },
+    {
+      "file": "scripts/vector-structured-test-utils.mjs",
+      "removed": "旧 structured/index 构建入口",
+      "kept": "全部原有用例、阈值及固定 Git 基线"
+    },
+    {
+      "file": "scripts/vector-structured-gradient-utils.mjs",
+      "removed": "旧 structured/index 构建入口",
+      "kept": "全部原有用例、阈值及固定 Git 基线"
+    },
+    {
+      "file": "scripts/test-vector-structured-joints.mjs",
+      "removed": "旧 structured/index 构建入口",
+      "kept": "全部原有用例、阈值及固定 Git 基线"
+    },
+    {
+      "file": "scripts/test-vector-structured-gradient-real.mjs",
+      "removed": "旧 structured/index 构建入口",
+      "kept": "全部原有用例、阈值及固定 Git 基线"
+    },
+    {
+      "file": "scripts/test-vector-parts-vision.mjs",
+      "removed": "旧 structured/index 聚合路径",
+      "kept": "全部原有用例、阈值及固定 Git 基线"
+    },
+    {
+      "file": "scripts/test-vector-auto-hue.mjs",
+      "removed": "旧 structured/index 聚合路径",
+      "kept": "全部原有用例、阈值及固定 Git 基线"
+    },
+    {
+      "file": "scripts/qa/svg-structure.mjs",
+      "removed": "旧 structured/index 聚合路径",
+      "kept": "全部原有用例、阈值及固定 Git 基线"
+    },
+    {
+      "file": "scripts/qa/structured-simplify-utils.mjs",
+      "removed": "旧 structured/index 聚合路径",
+      "kept": "全部原有用例、阈值及固定 Git 基线"
+    },
+    {
+      "file": "scripts/qa/structured-simplify-probe.mjs",
+      "removed": "旧 structured/index 聚合路径",
+      "kept": "全部原有用例、阈值及固定 Git 基线"
+    },
+    {
+      "file": "scripts/vector-continuous-gradient-utils.mjs",
+      "removed": "旧 structured/index 聚合路径",
+      "kept": "全部原有用例、阈值及固定 Git 基线"
+    },
+    {
+      "file": "scripts/run-task-coverage.json",
+      "removed": "仅属于已删源文件的登记条目",
+      "kept": "reviewed、其余登记与原排列/换行不变"
+    }
+  ],
+  "sourceStats": {
+    "before": {
+      "allSourceFiles": 812,
+      "allSourceLines": 152638,
+      "typescriptFiles": 785,
+      "typescriptLines": 134295,
+      "reachable": 737,
+      "nonTestUnreachable": 32
+    },
+    "after": {
+      "allSourceFiles": 780,
+      "allSourceLines": 149929,
+      "typescriptFiles": 753,
+      "typescriptLines": 131586,
+      "reachable": 737,
+      "nonTestUnreachable": 1
+    }
+  },
+  "manifestEntriesRemoved": [
+    "\"src/core/artboard.ts#exportArtboard#trackRunCommand\": 1,",
+    "\"src/modules/canvas/ProductionPanel.tsx#exportCmyk#productionRun\": 1,",
+    "\"src/modules/canvas/ProductionPanel.tsx#ProductionPanel#productionRun\": 1,",
+    "\"src/modules/studio/director/AIDirectorStation.tsx#send#jobCenter.begin\": 1,",
+    "\"src/modules/studio/director/AIDirectorStation.tsx#runTask#jobCenter.begin\": 1,",
+    "\"src/core/agentRuntime/goalContinuationWindowHost.ts#grantAgentGoalContinuationWindow\": 2,",
+    "\"src/core/agentRuntime/goalNegativeImageReconcile.ts#<模块>\": 3,",
+    "\"src/core/agentRuntime/goalNegativeImageReconcile.ts#reconcileAgentGoalNegativeImage\": 2,",
+    "\"src/core/agentRuntime/knownInvalidContentReviewHost.ts#<模块>\": 1,",
+    "\"src/core/agentRuntime/knownInvalidContentReviewHost.ts#reconcileAgentKnownInvalidContentReview\": 2,",
+    "\"src/core/agentRuntime/taskDispositionHost.ts#<模块>\": 1,",
+    "\"src/core/agentRuntime/taskDispositionHost.ts#disposeAgentGoalTasks\": 2,",
+    "\"src/core/artboard.ts#renderArtboard\": 1,",
+    "\"src/core/artboard.ts#exportArtboard\": 2,",
+    "\"src/core/vectorRebuild/textMask.ts#vectorGlyphMaskFromPng\": 1,",
+    "\"src/modules/agent/AgentAssetReplacementControls.tsx#AgentAssetReplacementControls\": 4,",
+    "\"src/modules/agent/AgentDesignControls.tsx#render\": 1,",
+    "\"src/modules/agent/AgentDesignControls.tsx#readCurrent\": 1,",
+    "\"src/modules/agent/AgentDesignControls.tsx#AgentDesignControls\": 1,",
+    "\"src/modules/agent/AgentDirectorControls.tsx#launchPost\": 1,",
+    "\"src/modules/agent/AgentDirectorControls.tsx#AgentDirectorControls\": 2,",
+    "\"src/modules/agent/AgentGroupInputControls.tsx#AgentGroupInputControls\": 1,",
+    "\"src/modules/agent/AgentImageSizeControls.tsx#AgentImageSizeControls\": 6,",
+    "\"src/modules/agent/AgentInputControls.tsx#AgentInputControls\": 14,",
+    "\"src/modules/agent/AgentProjectCheckpointControls.tsx#AgentProjectCheckpointControls\": 2,",
+    "\"src/modules/agent/AgentSeedControls.tsx#AgentSeedControls\": 2,",
+    "\"src/modules/agent/AgentSharedOutputControls.tsx#AgentSharedOutputControls\": 1,",
+    "\"src/modules/agent/AgentSharedOutputControls.tsx#AgentOutputConsumerStatus\": 1,",
+    "\"src/modules/agent/AgentStaticTextControls.tsx#AgentStaticTextControls\": 2,",
+    "\"src/modules/agent/AgentVideoDurationControls.tsx#AgentVideoDurationControls\": 6,",
+    "\"src/modules/agent/AutonomousPanel.tsx#AgentStoryboardControls\": 2,",
+    "\"src/modules/agent/AutonomousPanel.tsx#TaskRow\": 3,",
+    "\"src/modules/agent/AutonomousPanel.tsx#RunCard\": 1,",
+    "\"src/modules/agent/AutonomousPanel.tsx#AutonomousPanel\": 1,",
+    "\"src/modules/canvas/ProductionPanel.tsx#ProductionPanel\": 5,",
+    "\"src/modules/studio/director/AIDirectorStation.tsx#AIDirectorStation\": 2,",
+    "\"src/modules/studio/director/AIDirectorStation.tsx#ProposalCard\": 1,",
+    "\"src/modules/studio/director/AIDirectorStation.tsx#ExternalProposalCard\": 1,",
+    "\"src/core/artboard.ts\": \"画板导出登记组节点/原画布；内部渲染按同一命令处理。历史工作台未重新开放。\",",
+    "\"src/modules/canvas/ProductionPanel.tsx\": \"历史平面设计工作台内部组件，DesignTools 已无生产入口（src 无其它导入）；不是现役用户命令。保留旧源码，不重新开放该工作台。\",",
+    "\"src/modules/studio/director/AIDirectorStation.tsx\": \"工位长动作通过 jobCenter.begin 登记 projectId/segmentId；useBackgroundSession 持有在途视图，重开原工位/片段；终态由统一桥接发布。\","
+  ],
+  "regression": {
+    "before": {
+      "phase": "before",
+      "finishedAt": "2026-11-07T11:40:13.126Z",
+      "exitCode": 1,
+      "selected": 162,
+      "completed": 164,
+      "passed": 145,
+      "expectedFailed": 13,
+      "failed": 1,
+      "notRun": 5,
+      "productUnchanged": true,
+      "oldEvidenceChanges": [],
+      "results": [
+        {
+          "script": "tsc",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/tsc/before.log",
+          "elapsedMs": 40268
+        },
+        {
+          "script": "build",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/build/before.log",
+          "elapsedMs": 64466
+        },
+        {
+          "script": "test-p13-integ-driver.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-p13-integ-driver/before.log",
+          "elapsedMs": 2682
+        },
+        {
+          "script": "test-p13-integration-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-p13-integration-runtime/before.log",
+          "elapsedMs": 48239
+        },
+        {
+          "script": "test-parts-assemble.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-parts-assemble/before.log",
+          "elapsedMs": 342
+        },
+        {
+          "script": "test-parts-assembly-cache-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-parts-assembly-cache-runtime/before.log",
+          "elapsedMs": 29470
+        },
+        {
+          "script": "test-parts-box-lock-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-parts-box-lock-runtime/before.log",
+          "elapsedMs": 13746
+        },
+        {
+          "script": "test-parts-clean.mjs",
+          "status": "expected-failure",
+          "exitCode": 1,
+          "log": "work/build-cache/p13-legacy/test-parts-clean/before.log",
+          "elapsedMs": 877
+        },
+        {
+          "script": "test-parts-comfy-engine.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-parts-comfy-engine/before.log",
+          "elapsedMs": 692
+        },
+        {
+          "script": "test-parts-comfy-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-parts-comfy-runtime/before.log",
+          "elapsedMs": 14317
+        },
+        {
+          "script": "test-parts-core-perf-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-parts-core-perf-runtime/before.log",
+          "elapsedMs": 73460
+        },
+        {
+          "script": "test-parts-cross-origin.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-parts-cross-origin/before.log",
+          "elapsedMs": 7631
+        },
+        {
+          "script": "test-parts-description-stale.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-parts-description-stale/before.log",
+          "elapsedMs": 17325
+        },
+        {
+          "script": "test-parts-detect.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-parts-detect/before.log",
+          "elapsedMs": 25084
+        },
+        {
+          "script": "test-parts-export-nocanvas.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-parts-export-nocanvas/before.log",
+          "elapsedMs": 14754
+        },
+        {
+          "script": "test-parts-export.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-parts-export/before.log",
+          "elapsedMs": 18627
+        },
+        {
+          "script": "test-parts-fingerprint.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-parts-fingerprint/before.log",
+          "elapsedMs": 2164
+        },
+        {
+          "script": "test-parts-font-files.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-parts-font-files/before.log",
+          "elapsedMs": 15877
+        },
+        {
+          "script": "test-parts-font-latin.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-parts-font-latin/before.log",
+          "elapsedMs": 103527
+        },
+        {
+          "script": "test-parts-font-match-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-parts-font-match-runtime/before.log",
+          "elapsedMs": 133473
+        },
+        {
+          "script": "test-parts-font-match.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-parts-font-match/before.log",
+          "elapsedMs": 7435
+        },
+        {
+          "script": "test-parts-layer-groups-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-parts-layer-groups-runtime/before.log",
+          "elapsedMs": 13178
+        },
+        {
+          "script": "test-parts-mask-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-parts-mask-runtime/before.log",
+          "elapsedMs": 16007
+        },
+        {
+          "script": "test-parts-mask.mjs",
+          "status": "expected-failure",
+          "exitCode": 1,
+          "log": "work/build-cache/p13-legacy/test-parts-mask/before.log",
+          "elapsedMs": 15137
+        },
+        {
+          "script": "test-parts-merge-font-order.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-parts-merge-font-order/before.log",
+          "elapsedMs": 303
+        },
+        {
+          "script": "test-parts-merge-text.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-parts-merge-text/before.log",
+          "elapsedMs": 13697
+        },
+        {
+          "script": "test-parts-nomask-fill.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-parts-nomask-fill/before.log",
+          "elapsedMs": 9155
+        },
+        {
+          "script": "test-parts-ocr-auto-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-parts-ocr-auto-runtime/before.log",
+          "elapsedMs": 25750
+        },
+        {
+          "script": "test-parts-p9a-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-parts-p9a-runtime/before.log",
+          "elapsedMs": 51861
+        },
+        {
+          "script": "test-parts-panel-perf-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-parts-panel-perf-runtime/before.log",
+          "elapsedMs": 33308
+        },
+        {
+          "script": "test-parts-pdf-font-fallback.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-parts-pdf-font-fallback/before.log",
+          "elapsedMs": 807
+        },
+        {
+          "script": "test-parts-pdf-layers.mjs",
+          "status": "not-run",
+          "exitCode": null,
+          "log": "work/build-cache/p13-legacy/test-parts-pdf-layers/before.log",
+          "elapsedMs": 2,
+          "notRun": "未启用真实 rust 环境（MOMO_QA_RUN_RUST=1）；隔离桩不能代替真实验收"
+        },
+        {
+          "script": "test-parts-perf-real-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-parts-perf-real-runtime/before.log",
+          "elapsedMs": 26165
+        },
+        {
+          "script": "test-parts-perf-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-parts-perf-runtime/before.log",
+          "elapsedMs": 19720
+        },
+        {
+          "script": "test-parts-pixel-worker.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-parts-pixel-worker/before.log",
+          "elapsedMs": 10559
+        },
+        {
+          "script": "test-parts-planar-link-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-parts-planar-link-runtime/before.log",
+          "elapsedMs": 25726
+        },
+        {
+          "script": "test-parts-popover-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-parts-popover-runtime/before.log",
+          "elapsedMs": 28655
+        },
+        {
+          "script": "test-parts-ready-compat.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-parts-ready-compat/before.log",
+          "elapsedMs": 964
+        },
+        {
+          "script": "test-parts-recognition-model-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-parts-recognition-model-runtime/before.log",
+          "elapsedMs": 16078
+        },
+        {
+          "script": "test-parts-recognition-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-parts-recognition-runtime/before.log",
+          "elapsedMs": 11563
+        },
+        {
+          "script": "test-parts-redraw-background.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-parts-redraw-background/before.log",
+          "elapsedMs": 1354
+        },
+        {
+          "script": "test-parts-redraw-parallel-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-parts-redraw-parallel-runtime/before.log",
+          "elapsedMs": 9033
+        },
+        {
+          "script": "test-parts-rendered-cache-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-parts-rendered-cache-runtime/before.log",
+          "elapsedMs": 12211
+        },
+        {
+          "script": "test-parts-selection-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-parts-selection-runtime/before.log",
+          "elapsedMs": 69713
+        },
+        {
+          "script": "test-parts-svg-text-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-parts-svg-text-runtime/before.log",
+          "elapsedMs": 5324
+        },
+        {
+          "script": "test-parts-text-color-real.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-parts-text-color-real/before.log",
+          "elapsedMs": 62814
+        },
+        {
+          "script": "test-parts-text-color.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-parts-text-color/before.log",
+          "elapsedMs": 610
+        },
+        {
+          "script": "test-parts-text-dedup.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-parts-text-dedup/before.log",
+          "elapsedMs": 5589
+        },
+        {
+          "script": "test-parts-text-groups.mjs",
+          "status": "not-run",
+          "exitCode": null,
+          "log": "work/build-cache/p13-legacy/test-parts-text-groups/before.log",
+          "elapsedMs": 2,
+          "notRun": "未启用真实 rust 环境（MOMO_QA_RUN_RUST=1）；隔离桩不能代替真实验收"
+        },
+        {
+          "script": "test-parts-text-only.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-parts-text-only/before.log",
+          "elapsedMs": 19837
+        },
+        {
+          "script": "test-parts-text-quality-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-parts-text-quality-runtime/before.log",
+          "elapsedMs": 9604
+        },
+        {
+          "script": "test-parts-text-quality.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-parts-text-quality/before.log",
+          "elapsedMs": 6706
+        },
+        {
+          "script": "test-parts-text-refresh-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-parts-text-refresh-runtime/before.log",
+          "elapsedMs": 18873
+        },
+        {
+          "script": "test-parts-text-sheet-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-parts-text-sheet-runtime/before.log",
+          "elapsedMs": 41464
+        },
+        {
+          "script": "test-parts-text-sheet.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-parts-text-sheet/before.log",
+          "elapsedMs": 503
+        },
+        {
+          "script": "test-parts-text-vector-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-parts-text-vector-runtime/before.log",
+          "elapsedMs": 98931
+        },
+        {
+          "script": "test-parts-text-vector.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-parts-text-vector/before.log",
+          "elapsedMs": 555
+        },
+        {
+          "script": "test-parts-undo-steps-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-parts-undo-steps-runtime/before.log",
+          "elapsedMs": 53878
+        },
+        {
+          "script": "test-parts-vector-panel-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-parts-vector-panel-runtime/before.log",
+          "elapsedMs": 18984
+        },
+        {
+          "script": "test-parts-vector-runner-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-parts-vector-runner-runtime/before.log",
+          "elapsedMs": 10108
+        },
+        {
+          "script": "test-photoshop-tiff-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-photoshop-tiff-runtime/before.log",
+          "elapsedMs": 5025
+        },
+        {
+          "script": "test-planar-step-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-planar-step-runtime/before.log",
+          "elapsedMs": 25227
+        },
+        {
+          "script": "test-quick-elements-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-quick-elements-runtime/before.log",
+          "elapsedMs": 137650
+        },
+        {
+          "script": "test-quick-elements.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-quick-elements/before.log",
+          "elapsedMs": 418
+        },
+        {
+          "script": "test-run-chips-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-run-chips-runtime/before.log",
+          "elapsedMs": 22279
+        },
+        {
+          "script": "test-run-flow-outcome.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-run-flow-outcome/before.log",
+          "elapsedMs": 234
+        },
+        {
+          "script": "test-run-log-submissions.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-run-log-submissions/before.log",
+          "elapsedMs": 1782
+        },
+        {
+          "script": "test-run-task-coverage.mjs",
+          "status": "expected-failure",
+          "exitCode": 1,
+          "log": "work/build-cache/p13-legacy/test-run-task-coverage/before.log",
+          "elapsedMs": 3032
+        },
+        {
+          "script": "test-run-window.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-run-window/before.log",
+          "elapsedMs": 271
+        },
+        {
+          "script": "test-vector-alpha-native.mjs",
+          "status": "expected-failure",
+          "exitCode": 1,
+          "log": "work/build-cache/p13-legacy/test-vector-alpha-native/before.log",
+          "elapsedMs": 2655
+        },
+        {
+          "script": "test-vector-alpha.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-alpha/before.log",
+          "elapsedMs": 2459
+        },
+        {
+          "script": "test-vector-auto-hue.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-auto-hue/before.log",
+          "elapsedMs": 83012
+        },
+        {
+          "script": "test-vector-color-merge-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-color-merge-runtime/before.log",
+          "elapsedMs": 76809
+        },
+        {
+          "script": "test-vector-color-merge.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-color-merge/before.log",
+          "elapsedMs": 3927
+        },
+        {
+          "script": "test-vector-completion-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-completion-runtime/before.log",
+          "elapsedMs": 8435
+        },
+        {
+          "script": "test-vector-compute-gpu.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-compute-gpu/before.log",
+          "elapsedMs": 14283
+        },
+        {
+          "script": "test-vector-continuous-gradient-real.mjs",
+          "status": "expected-failure",
+          "exitCode": 1,
+          "log": "work/build-cache/p13-legacy/test-vector-continuous-gradient-real/before.log",
+          "elapsedMs": 711276,
+          "matrix": [
+            {
+              "group": "qihang/auto",
+              "failedGates": [],
+              "status": "passed"
+            },
+            {
+              "group": "qihang/2",
+              "failedGates": [],
+              "status": "passed"
+            },
+            {
+              "group": "qihang/4",
+              "failedGates": [],
+              "status": "passed"
+            },
+            {
+              "group": "qihang/8",
+              "failedGates": [],
+              "status": "passed"
+            },
+            {
+              "group": "frame/auto",
+              "failedGates": [],
+              "status": "passed"
+            },
+            {
+              "group": "frame/2",
+              "failedGates": [],
+              "status": "passed"
+            },
+            {
+              "group": "frame/4",
+              "failedGates": [],
+              "status": "passed"
+            },
+            {
+              "group": "frame/8",
+              "failedGates": [],
+              "status": "passed"
+            },
+            {
+              "group": "vertical/auto",
+              "failedGates": [],
+              "status": "passed"
+            },
+            {
+              "group": "vertical/2",
+              "failedGates": [],
+              "status": "passed"
+            },
+            {
+              "group": "vertical/4",
+              "failedGates": [],
+              "status": "passed"
+            },
+            {
+              "group": "vertical/8",
+              "failedGates": [],
+              "status": "passed"
+            },
+            {
+              "group": "newyear/auto",
+              "failedGates": [
+                "falseEdges"
+              ],
+              "status": "expected-failure"
+            },
+            {
+              "group": "newyear/2",
+              "failedGates": [],
+              "status": "passed"
+            },
+            {
+              "group": "newyear/4",
+              "failedGates": [
+                "falseEdges"
+              ],
+              "status": "expected-failure"
+            },
+            {
+              "group": "newyear/8",
+              "failedGates": [],
+              "status": "passed"
+            },
+            {
+              "group": "arch/auto",
+              "failedGates": [
+                "buildings",
+                "falseEdges"
+              ],
+              "status": "expected-failure"
+            },
+            {
+              "group": "arch/2",
+              "failedGates": [
+                "buildings",
+                "falseEdges"
+              ],
+              "status": "expected-failure"
+            },
+            {
+              "group": "arch/4",
+              "failedGates": [
+                "buildings",
+                "falseEdges"
+              ],
+              "status": "expected-failure"
+            },
+            {
+              "group": "arch/8",
+              "failedGates": [
+                "buildings",
+                "falseEdges"
+              ],
+              "status": "expected-failure"
+            }
+          ],
+          "matrixValidation": {
+            "complete": true,
+            "failuresMatch": true,
+            "childrenMatch": true,
+            "crashed": false
+          },
+          "matrixFailures": [
+            "newyear/auto: falseEdges",
+            "newyear/4: falseEdges",
+            "arch/auto: falseEdges",
+            "arch/auto: buildings",
+            "arch/2: falseEdges",
+            "arch/2: buildings",
+            "arch/4: falseEdges",
+            "arch/4: buildings",
+            "arch/8: falseEdges",
+            "arch/8: buildings"
+          ]
+        },
+        {
+          "script": "test-vector-continuous-gradient.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-continuous-gradient/before.log",
+          "elapsedMs": 43241
+        },
+        {
+          "script": "test-vector-draft-perf.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-draft-perf/before.log",
+          "elapsedMs": 927
+        },
+        {
+          "script": "test-vector-glyph-editor.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-glyph-editor/before.log",
+          "elapsedMs": 5575
+        },
+        {
+          "script": "test-vector-gpu-real.mjs",
+          "status": "not-run",
+          "exitCode": null,
+          "log": "work/build-cache/p13-legacy/test-vector-gpu-real/before.log",
+          "elapsedMs": 1,
+          "notRun": "未启用真实 gpu 环境（MOMO_QA_RUN_GPU=1）；隔离桩不能代替真实验收"
+        },
+        {
+          "script": "test-vector-gradient-cache.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-gradient-cache/before.log",
+          "elapsedMs": 7096
+        },
+        {
+          "script": "test-vector-gradient-narrow-band.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-gradient-narrow-band/before.log",
+          "elapsedMs": 1834
+        },
+        {
+          "script": "test-vector-hotspots.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-hotspots/before.log",
+          "elapsedMs": 2314
+        },
+        {
+          "script": "test-vector-optimize-visible-blocks.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-optimize-visible-blocks/before.log",
+          "elapsedMs": 5426
+        },
+        {
+          "script": "test-vector-optimize-visual-scan.mjs",
+          "status": "failed",
+          "exitCode": 1,
+          "log": "work/build-cache/p13-legacy/test-vector-optimize-visual-scan/before.log",
+          "elapsedMs": 383426
+        },
+        {
+          "script": "test-vector-palette-real-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-palette-real-runtime/before.log",
+          "elapsedMs": 23089
+        },
+        {
+          "script": "test-vector-palette-worker-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-palette-worker-runtime/before.log",
+          "elapsedMs": 13176
+        },
+        {
+          "script": "test-vector-parallel-vspeed.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-parallel-vspeed/before.log",
+          "elapsedMs": 12738
+        },
+        {
+          "script": "test-vector-parts-status.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-parts-status/before.log",
+          "elapsedMs": 980
+        },
+        {
+          "script": "test-vector-parts-ui.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-parts-ui/before.log",
+          "elapsedMs": 11261
+        },
+        {
+          "script": "test-vector-parts-vision-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-parts-vision-runtime/before.log",
+          "elapsedMs": 58943
+        },
+        {
+          "script": "test-vector-parts-vision.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-parts-vision/before.log",
+          "elapsedMs": 19435
+        },
+        {
+          "script": "test-vector-parts.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-parts/before.log",
+          "elapsedMs": 1136
+        },
+        {
+          "script": "test-vector-rebuild-core.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-rebuild-core/before.log",
+          "elapsedMs": 2908
+        },
+        {
+          "script": "test-vector-rebuild-dpi.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-rebuild-dpi/before.log",
+          "elapsedMs": 43360
+        },
+        {
+          "script": "test-vector-rebuild-export-choice.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-rebuild-export-choice/before.log",
+          "elapsedMs": 419
+        },
+        {
+          "script": "test-vector-rebuild-lifecycle.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-rebuild-lifecycle/before.log",
+          "elapsedMs": 15969
+        },
+        {
+          "script": "test-vector-rebuild-media.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-rebuild-media/before.log",
+          "elapsedMs": 234
+        },
+        {
+          "script": "test-vector-rebuild-svg.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-rebuild-svg/before.log",
+          "elapsedMs": 3069
+        },
+        {
+          "script": "test-vector-rebuild-template.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-rebuild-template/before.log",
+          "elapsedMs": 253
+        },
+        {
+          "script": "test-vector-rebuild-ui-actions.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-rebuild-ui-actions/before.log",
+          "elapsedMs": 21248
+        },
+        {
+          "script": "test-vector-rebuild-ui.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-rebuild-ui/before.log",
+          "elapsedMs": 9235
+        },
+        {
+          "script": "test-vector-reference-projective-faces.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-reference-projective-faces/before.log",
+          "elapsedMs": 5880
+        },
+        {
+          "script": "test-vector-reference-projective-integration.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-reference-projective-integration/before.log",
+          "elapsedMs": 6566
+        },
+        {
+          "script": "test-vector-reference-projective-integration-ui.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-reference-projective-integration-ui/before.log",
+          "elapsedMs": 9812
+        },
+        {
+          "script": "test-vector-reference-projective-projection.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-reference-projective-projection/before.log",
+          "elapsedMs": 301
+        },
+        {
+          "script": "test-vector-reference-projective-redraw.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-reference-projective-redraw/before.log",
+          "elapsedMs": 2003
+        },
+        {
+          "script": "test-vector-reference-projective-visibility.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-reference-projective-visibility/before.log",
+          "elapsedMs": 117483
+        },
+        {
+          "script": "test-vector-reference-redraw-budget.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-reference-redraw-budget/before.log",
+          "elapsedMs": 750,
+          "timingSensitive": true,
+          "timingAttempts": [
+            {
+              "attempt": 1,
+              "code": 0,
+              "signal": null,
+              "timedOut": false,
+              "elapsedMs": 749
+            }
+          ],
+          "passedAfterRetry": false
+        },
+        {
+          "script": "test-vector-reference-redraw-editor-ui.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-reference-redraw-editor-ui/before.log",
+          "elapsedMs": 9267
+        },
+        {
+          "script": "test-vector-reference-redraw-editor.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-reference-redraw-editor/before.log",
+          "elapsedMs": 272
+        },
+        {
+          "script": "test-vector-reference-redraw-lifecycle.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-reference-redraw-lifecycle/before.log",
+          "elapsedMs": 3730
+        },
+        {
+          "script": "test-vector-reference-redraw-media.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-reference-redraw-media/before.log",
+          "elapsedMs": 627
+        },
+        {
+          "script": "test-vector-reference-redraw.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-reference-redraw/before.log",
+          "elapsedMs": 1679
+        },
+        {
+          "script": "test-vector-reference-source-reference.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-reference-source-reference/before.log",
+          "elapsedMs": 255
+        },
+        {
+          "script": "test-vector-reference.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-reference/before.log",
+          "elapsedMs": 1176
+        },
+        {
+          "script": "test-vector-runner-completion-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-runner-completion-runtime/before.log",
+          "elapsedMs": 6749
+        },
+        {
+          "script": "test-vector-stage-ui.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-stage-ui/before.log",
+          "elapsedMs": 6590
+        },
+        {
+          "script": "test-vector-stage-view.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-stage-view/before.log",
+          "elapsedMs": 449
+        },
+        {
+          "script": "test-vector-structure-analysis.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-structure-analysis/before.log",
+          "elapsedMs": 62084
+        },
+        {
+          "script": "test-vector-structure-optimize-alpha-real.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-structure-optimize-alpha-real/before.log",
+          "elapsedMs": 126933
+        },
+        {
+          "script": "test-vector-structure-optimize-fallback-ui.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-structure-optimize-fallback-ui/before.log",
+          "elapsedMs": 5562
+        },
+        {
+          "script": "test-vector-structure-optimize-fallback.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-structure-optimize-fallback/before.log",
+          "elapsedMs": 4673
+        },
+        {
+          "script": "test-vector-structure-optimize-off-baseline.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-structure-optimize-off-baseline/before.log",
+          "elapsedMs": 4487
+        },
+        {
+          "script": "test-vector-structure-optimize-real.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-structure-optimize-real/before.log",
+          "elapsedMs": 136653
+        },
+        {
+          "script": "test-vector-structure-optimize-ui.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-structure-optimize-ui/before.log",
+          "elapsedMs": 13927
+        },
+        {
+          "script": "test-vector-structure-optimize.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-structure-optimize/before.log",
+          "elapsedMs": 3235
+        },
+        {
+          "script": "test-vector-structure-plan.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-structure-plan/before.log",
+          "elapsedMs": 367
+        },
+        {
+          "script": "test-vector-structure-review.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-structure-review/before.log",
+          "elapsedMs": 269
+        },
+        {
+          "script": "test-vector-structured-automatic.mjs",
+          "status": "expected-failure",
+          "exitCode": 1,
+          "log": "work/build-cache/p13-legacy/test-vector-structured-automatic/before.log",
+          "elapsedMs": 740
+        },
+        {
+          "script": "test-vector-structured-checkpoint.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-structured-checkpoint/before.log",
+          "elapsedMs": 1079
+        },
+        {
+          "script": "test-vector-structured-client.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-structured-client/before.log",
+          "elapsedMs": 854
+        },
+        {
+          "script": "test-vector-structured-compute.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-structured-compute/before.log",
+          "elapsedMs": 854
+        },
+        {
+          "script": "test-vector-structured-corrections.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-structured-corrections/before.log",
+          "elapsedMs": 924
+        },
+        {
+          "script": "test-vector-structured-gradient-real.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-structured-gradient-real/before.log",
+          "elapsedMs": 62831
+        },
+        {
+          "script": "test-vector-structured-gradient-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-structured-gradient-runtime/before.log",
+          "elapsedMs": 48663
+        },
+        {
+          "script": "test-vector-structured-gradient.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-structured-gradient/before.log",
+          "elapsedMs": 54925
+        },
+        {
+          "script": "test-vector-structured-i3b.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-structured-i3b/before.log",
+          "elapsedMs": 855
+        },
+        {
+          "script": "test-vector-structured-joints.mjs",
+          "status": "expected-failure",
+          "exitCode": 1,
+          "log": "work/build-cache/p13-legacy/test-vector-structured-joints/before.log",
+          "elapsedMs": 987
+        },
+        {
+          "script": "test-vector-structured-manual.mjs",
+          "status": "expected-failure",
+          "exitCode": 1,
+          "log": "work/build-cache/p13-legacy/test-vector-structured-manual/before.log",
+          "elapsedMs": 942
+        },
+        {
+          "script": "test-vector-structured-panel.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-structured-panel/before.log",
+          "elapsedMs": 1240
+        },
+        {
+          "script": "test-vector-structured-parallel-chrome.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-structured-parallel-chrome/before.log",
+          "elapsedMs": 12933
+        },
+        {
+          "script": "test-vector-structured-parallel-fit.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-structured-parallel-fit/before.log",
+          "elapsedMs": 35779
+        },
+        {
+          "script": "test-vector-structured-parity.mjs",
+          "status": "expected-failure",
+          "exitCode": 1,
+          "log": "work/build-cache/p13-legacy/test-vector-structured-parity/before.log",
+          "elapsedMs": 954
+        },
+        {
+          "script": "test-vector-structured-perf.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-structured-perf/before.log",
+          "elapsedMs": 9722
+        },
+        {
+          "script": "test-vector-structured-refit.mjs",
+          "status": "expected-failure",
+          "exitCode": 1,
+          "log": "work/build-cache/p13-legacy/test-vector-structured-refit/before.log",
+          "elapsedMs": 869
+        },
+        {
+          "script": "test-vector-structured-simplify.mjs",
+          "status": "expected-failure",
+          "exitCode": 1,
+          "log": "work/build-cache/p13-legacy/test-vector-structured-simplify/before.log",
+          "elapsedMs": 1569
+        },
+        {
+          "script": "test-vector-structured-speed.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-structured-speed/before.log",
+          "elapsedMs": 2136
+        },
+        {
+          "script": "test-vector-structured-unit.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-structured-unit/before.log",
+          "elapsedMs": 1900
+        },
+        {
+          "script": "test-vector-structured-width-perf.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-structured-width-perf/before.log",
+          "elapsedMs": 1294
+        },
+        {
+          "script": "test-vector-svg-audit.mjs",
+          "status": "expected-failure",
+          "exitCode": 1,
+          "log": "work/build-cache/p13-legacy/test-vector-svg-audit/before.log",
+          "elapsedMs": 2446
+        },
+        {
+          "script": "test-vector-svg-master-import.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-svg-master-import/before.log",
+          "elapsedMs": 2441
+        },
+        {
+          "script": "test-vector-svg-structure.mjs",
+          "status": "expected-failure",
+          "exitCode": 1,
+          "log": "work/build-cache/p13-legacy/test-vector-svg-structure/before.log",
+          "elapsedMs": 1798
+        },
+        {
+          "script": "test-vector-terminal-state-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-terminal-state-runtime/before.log",
+          "elapsedMs": 8433
+        },
+        {
+          "script": "test-vector-text-mask.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-text-mask/before.log",
+          "elapsedMs": 215
+        },
+        {
+          "script": "test-vector-text-plan.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-text-plan/before.log",
+          "elapsedMs": 261
+        },
+        {
+          "script": "test-vector-vguard-rollback.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-vguard-rollback/before.log",
+          "elapsedMs": 1473
+        },
+        {
+          "script": "p13-vguard-snapshot-fixtures.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/p13-vguard-snapshot-fixtures/before.log",
+          "elapsedMs": 174525
+        },
+        {
+          "script": "test-vector-vguard-snapshot-real.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-vguard-snapshot-real/before.log",
+          "elapsedMs": 7923
+        },
+        {
+          "script": "test-vector-vspeed-timings.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-vspeed-timings/before.log",
+          "elapsedMs": 1519
+        },
+        {
+          "script": "test-vector-vspeed-ui.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/test-vector-vspeed-ui/before.log",
+          "elapsedMs": 8831
+        },
+        {
+          "script": "p12-text-real-e2e.mjs",
+          "status": "not-run",
+          "exitCode": null,
+          "log": "work/build-cache/p13-legacy/p12-text-real-e2e/before.log",
+          "elapsedMs": 1,
+          "notRun": "未启用真实 python 环境（MOMO_QA_RUN_PYTHON=1）；隔离桩不能代替真实验收"
+        },
+        {
+          "script": "test-parts-pdf-font-fallback.mjs#native",
+          "status": "not-run",
+          "exitCode": null,
+          "log": "work/build-cache/p13-legacy/test-parts-pdf-font-fallback.mjs-native/before.log",
+          "elapsedMs": 0,
+          "notRun": "未启用真实 rust 环境（MOMO_QA_RUN_RUST=1）；隔离桩不能代替真实验收"
+        }
+      ]
+    },
+    "after": {
+      "phase": "after",
+      "selected": 161,
+      "completed": 85,
+      "passed": 77,
+      "expectedFailed": 5,
+      "failed": 0,
+      "notRun": 3,
+      "results": [
+        {
+          "script": "tsc",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/tsc/after.log",
+          "elapsedMs": 38374
+        },
+        {
+          "script": "build",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/build/after.log",
+          "elapsedMs": 56901
+        },
+        {
+          "script": "test-p13-integ-driver.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-p13-integ-driver/after.log",
+          "elapsedMs": 1824
+        },
+        {
+          "script": "test-p13-integration-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-p13-integration-runtime/after.log",
+          "elapsedMs": 26881
+        },
+        {
+          "script": "test-parts-assemble.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-parts-assemble/after.log",
+          "elapsedMs": 248
+        },
+        {
+          "script": "test-parts-assembly-cache-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-parts-assembly-cache-runtime/after.log",
+          "elapsedMs": 17989
+        },
+        {
+          "script": "test-parts-box-lock-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-parts-box-lock-runtime/after.log",
+          "elapsedMs": 7514
+        },
+        {
+          "script": "test-parts-clean.mjs",
+          "status": "expected-failure",
+          "exitCode": 1,
+          "log": "work/build-cache/p13-legacy/after-run/test-parts-clean/after.log",
+          "elapsedMs": 779
+        },
+        {
+          "script": "test-parts-comfy-engine.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-parts-comfy-engine/after.log",
+          "elapsedMs": 364
+        },
+        {
+          "script": "test-parts-comfy-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-parts-comfy-runtime/after.log",
+          "elapsedMs": 8230
+        },
+        {
+          "script": "test-parts-core-perf-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-parts-core-perf-runtime/after.log",
+          "elapsedMs": 48536
+        },
+        {
+          "script": "test-parts-cross-origin.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-parts-cross-origin/after.log",
+          "elapsedMs": 3376
+        },
+        {
+          "script": "test-parts-description-stale.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-parts-description-stale/after.log",
+          "elapsedMs": 9589
+        },
+        {
+          "script": "test-parts-detect.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-parts-detect/after.log",
+          "elapsedMs": 23179
+        },
+        {
+          "script": "test-parts-export-nocanvas.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-parts-export-nocanvas/after.log",
+          "elapsedMs": 9709
+        },
+        {
+          "script": "test-parts-export.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-parts-export/after.log",
+          "elapsedMs": 16834
+        },
+        {
+          "script": "test-parts-fingerprint.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-parts-fingerprint/after.log",
+          "elapsedMs": 1877
+        },
+        {
+          "script": "test-parts-font-files.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-parts-font-files/after.log",
+          "elapsedMs": 12190
+        },
+        {
+          "script": "test-parts-font-latin.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-parts-font-latin/after.log",
+          "elapsedMs": 74762
+        },
+        {
+          "script": "test-parts-font-match-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-parts-font-match-runtime/after.log",
+          "elapsedMs": 128617
+        },
+        {
+          "script": "test-parts-font-match.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-parts-font-match/after.log",
+          "elapsedMs": 7252
+        },
+        {
+          "script": "test-parts-layer-groups-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-parts-layer-groups-runtime/after.log",
+          "elapsedMs": 8429
+        },
+        {
+          "script": "test-parts-mask-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-parts-mask-runtime/after.log",
+          "elapsedMs": 8799
+        },
+        {
+          "script": "test-parts-mask.mjs",
+          "status": "expected-failure",
+          "exitCode": 1,
+          "log": "work/build-cache/p13-legacy/after-run/test-parts-mask/after.log",
+          "elapsedMs": 10814
+        },
+        {
+          "script": "test-parts-merge-font-order.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-parts-merge-font-order/after.log",
+          "elapsedMs": 194
+        },
+        {
+          "script": "test-parts-merge-text.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-parts-merge-text/after.log",
+          "elapsedMs": 9402
+        },
+        {
+          "script": "test-parts-nomask-fill.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-parts-nomask-fill/after.log",
+          "elapsedMs": 4495
+        },
+        {
+          "script": "test-parts-ocr-auto-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-parts-ocr-auto-runtime/after.log",
+          "elapsedMs": 19901
+        },
+        {
+          "script": "test-parts-p9a-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-parts-p9a-runtime/after.log",
+          "elapsedMs": 27887
+        },
+        {
+          "script": "test-parts-panel-perf-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-parts-panel-perf-runtime/after.log",
+          "elapsedMs": 21039
+        },
+        {
+          "script": "test-parts-pdf-font-fallback.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-parts-pdf-font-fallback/after.log",
+          "elapsedMs": 359
+        },
+        {
+          "script": "test-parts-pdf-layers.mjs",
+          "status": "not-run",
+          "exitCode": null,
+          "log": "work/build-cache/p13-legacy/after-run/test-parts-pdf-layers/after.log",
+          "elapsedMs": 1,
+          "notRun": "未启用真实 rust 环境（MOMO_QA_RUN_RUST=1）；隔离桩不能代替真实验收"
+        },
+        {
+          "script": "test-parts-perf-real-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-parts-perf-real-runtime/after.log",
+          "elapsedMs": 16678
+        },
+        {
+          "script": "test-parts-perf-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-parts-perf-runtime/after.log",
+          "elapsedMs": 11658
+        },
+        {
+          "script": "test-parts-pixel-worker.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-parts-pixel-worker/after.log",
+          "elapsedMs": 4823
+        },
+        {
+          "script": "test-parts-planar-link-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-parts-planar-link-runtime/after.log",
+          "elapsedMs": 16982
+        },
+        {
+          "script": "test-parts-popover-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-parts-popover-runtime/after.log",
+          "elapsedMs": 19606
+        },
+        {
+          "script": "test-parts-ready-compat.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-parts-ready-compat/after.log",
+          "elapsedMs": 494
+        },
+        {
+          "script": "test-parts-recognition-model-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-parts-recognition-model-runtime/after.log",
+          "elapsedMs": 8666
+        },
+        {
+          "script": "test-parts-recognition-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-parts-recognition-runtime/after.log",
+          "elapsedMs": 8840
+        },
+        {
+          "script": "test-parts-redraw-background.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-parts-redraw-background/after.log",
+          "elapsedMs": 392
+        },
+        {
+          "script": "test-parts-redraw-parallel-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-parts-redraw-parallel-runtime/after.log",
+          "elapsedMs": 6026
+        },
+        {
+          "script": "test-parts-rendered-cache-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-parts-rendered-cache-runtime/after.log",
+          "elapsedMs": 4796
+        },
+        {
+          "script": "test-parts-selection-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-parts-selection-runtime/after.log",
+          "elapsedMs": 54360
+        },
+        {
+          "script": "test-parts-svg-text-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-parts-svg-text-runtime/after.log",
+          "elapsedMs": 2589
+        },
+        {
+          "script": "test-parts-text-color-real.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-parts-text-color-real/after.log",
+          "elapsedMs": 54714
+        },
+        {
+          "script": "test-parts-text-color.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-parts-text-color/after.log",
+          "elapsedMs": 431
+        },
+        {
+          "script": "test-parts-text-dedup.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-parts-text-dedup/after.log",
+          "elapsedMs": 2619
+        },
+        {
+          "script": "test-parts-text-groups.mjs",
+          "status": "not-run",
+          "exitCode": null,
+          "log": "work/build-cache/p13-legacy/after-run/test-parts-text-groups/after.log",
+          "elapsedMs": 1,
+          "notRun": "未启用真实 rust 环境（MOMO_QA_RUN_RUST=1）；隔离桩不能代替真实验收"
+        },
+        {
+          "script": "test-parts-text-only.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-parts-text-only/after.log",
+          "elapsedMs": 15045
+        },
+        {
+          "script": "test-parts-text-quality-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-parts-text-quality-runtime/after.log",
+          "elapsedMs": 6789
+        },
+        {
+          "script": "test-parts-text-quality.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-parts-text-quality/after.log",
+          "elapsedMs": 2798
+        },
+        {
+          "script": "test-parts-text-refresh-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-parts-text-refresh-runtime/after.log",
+          "elapsedMs": 15697
+        },
+        {
+          "script": "test-parts-text-sheet-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-parts-text-sheet-runtime/after.log",
+          "elapsedMs": 26081
+        },
+        {
+          "script": "test-parts-text-sheet.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-parts-text-sheet/after.log",
+          "elapsedMs": 310
+        },
+        {
+          "script": "test-parts-text-vector-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-parts-text-vector-runtime/after.log",
+          "elapsedMs": 63965
+        },
+        {
+          "script": "test-parts-text-vector.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-parts-text-vector/after.log",
+          "elapsedMs": 303
+        },
+        {
+          "script": "test-parts-undo-steps-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-parts-undo-steps-runtime/after.log",
+          "elapsedMs": 39994
+        },
+        {
+          "script": "test-parts-vector-panel-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-parts-vector-panel-runtime/after.log",
+          "elapsedMs": 10130
+        },
+        {
+          "script": "test-parts-vector-runner-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-parts-vector-runner-runtime/after.log",
+          "elapsedMs": 4584
+        },
+        {
+          "script": "test-photoshop-tiff-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-photoshop-tiff-runtime/after.log",
+          "elapsedMs": 2862
+        },
+        {
+          "script": "test-planar-step-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-planar-step-runtime/after.log",
+          "elapsedMs": 14844
+        },
+        {
+          "script": "test-quick-elements-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-quick-elements-runtime/after.log",
+          "elapsedMs": 104076
+        },
+        {
+          "script": "test-quick-elements.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-quick-elements/after.log",
+          "elapsedMs": 309
+        },
+        {
+          "script": "test-run-chips-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-run-chips-runtime/after.log",
+          "elapsedMs": 17772
+        },
+        {
+          "script": "test-run-flow-outcome.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-run-flow-outcome/after.log",
+          "elapsedMs": 200
+        },
+        {
+          "script": "test-run-log-submissions.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-run-log-submissions/after.log",
+          "elapsedMs": 1709
+        },
+        {
+          "script": "test-run-task-coverage.mjs",
+          "status": "expected-failure",
+          "exitCode": 1,
+          "log": "work/build-cache/p13-legacy/after-run/test-run-task-coverage/after.log",
+          "elapsedMs": 2459
+        },
+        {
+          "script": "test-run-window.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-run-window/after.log",
+          "elapsedMs": 201
+        },
+        {
+          "script": "test-vector-alpha-native.mjs",
+          "status": "expected-failure",
+          "exitCode": 1,
+          "log": "work/build-cache/p13-legacy/after-run/test-vector-alpha-native/after.log",
+          "elapsedMs": 1845
+        },
+        {
+          "script": "test-vector-alpha.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-vector-alpha/after.log",
+          "elapsedMs": 1779
+        },
+        {
+          "script": "test-vector-auto-hue.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-vector-auto-hue/after.log",
+          "elapsedMs": 72284
+        },
+        {
+          "script": "test-vector-color-merge-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-vector-color-merge-runtime/after.log",
+          "elapsedMs": 71537
+        },
+        {
+          "script": "test-vector-color-merge.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-vector-color-merge/after.log",
+          "elapsedMs": 2742
+        },
+        {
+          "script": "test-vector-completion-runtime.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-vector-completion-runtime/after.log",
+          "elapsedMs": 6263
+        },
+        {
+          "script": "test-vector-compute-gpu.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-vector-compute-gpu/after.log",
+          "elapsedMs": 11420
+        },
+        {
+          "script": "test-vector-continuous-gradient-real.mjs",
+          "status": "expected-failure",
+          "exitCode": 1,
+          "log": "work/build-cache/p13-legacy/after-run/test-vector-continuous-gradient-real/after.log",
+          "elapsedMs": 675839,
+          "matrix": [
+            {
+              "group": "qihang/auto",
+              "failedGates": [],
+              "status": "passed"
+            },
+            {
+              "group": "qihang/2",
+              "failedGates": [],
+              "status": "passed"
+            },
+            {
+              "group": "qihang/4",
+              "failedGates": [],
+              "status": "passed"
+            },
+            {
+              "group": "qihang/8",
+              "failedGates": [],
+              "status": "passed"
+            },
+            {
+              "group": "frame/auto",
+              "failedGates": [],
+              "status": "passed"
+            },
+            {
+              "group": "frame/2",
+              "failedGates": [],
+              "status": "passed"
+            },
+            {
+              "group": "frame/4",
+              "failedGates": [],
+              "status": "passed"
+            },
+            {
+              "group": "frame/8",
+              "failedGates": [],
+              "status": "passed"
+            },
+            {
+              "group": "vertical/auto",
+              "failedGates": [],
+              "status": "passed"
+            },
+            {
+              "group": "vertical/2",
+              "failedGates": [],
+              "status": "passed"
+            },
+            {
+              "group": "vertical/4",
+              "failedGates": [],
+              "status": "passed"
+            },
+            {
+              "group": "vertical/8",
+              "failedGates": [],
+              "status": "passed"
+            },
+            {
+              "group": "newyear/auto",
+              "failedGates": [
+                "falseEdges"
+              ],
+              "status": "expected-failure"
+            },
+            {
+              "group": "newyear/2",
+              "failedGates": [],
+              "status": "passed"
+            },
+            {
+              "group": "newyear/4",
+              "failedGates": [
+                "falseEdges"
+              ],
+              "status": "expected-failure"
+            },
+            {
+              "group": "newyear/8",
+              "failedGates": [],
+              "status": "passed"
+            },
+            {
+              "group": "arch/auto",
+              "failedGates": [
+                "buildings",
+                "falseEdges"
+              ],
+              "status": "expected-failure"
+            },
+            {
+              "group": "arch/2",
+              "failedGates": [
+                "buildings",
+                "falseEdges"
+              ],
+              "status": "expected-failure"
+            },
+            {
+              "group": "arch/4",
+              "failedGates": [
+                "buildings",
+                "falseEdges"
+              ],
+              "status": "expected-failure"
+            },
+            {
+              "group": "arch/8",
+              "failedGates": [
+                "buildings",
+                "falseEdges"
+              ],
+              "status": "expected-failure"
+            }
+          ],
+          "matrixValidation": {
+            "complete": true,
+            "failuresMatch": true,
+            "childrenMatch": true,
+            "crashed": false
+          },
+          "matrixFailures": [
+            "newyear/auto: falseEdges",
+            "newyear/4: falseEdges",
+            "arch/auto: falseEdges",
+            "arch/auto: buildings",
+            "arch/2: falseEdges",
+            "arch/2: buildings",
+            "arch/4: falseEdges",
+            "arch/4: buildings",
+            "arch/8: falseEdges",
+            "arch/8: buildings"
+          ]
+        },
+        {
+          "script": "test-vector-continuous-gradient.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-vector-continuous-gradient/after.log",
+          "elapsedMs": 42701
+        },
+        {
+          "script": "test-vector-draft-perf.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-vector-draft-perf/after.log",
+          "elapsedMs": 942
+        },
+        {
+          "script": "test-vector-glyph-editor.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-vector-glyph-editor/after.log",
+          "elapsedMs": 4930
+        },
+        {
+          "script": "test-vector-gpu-real.mjs",
+          "status": "not-run",
+          "exitCode": null,
+          "log": "work/build-cache/p13-legacy/after-run/test-vector-gpu-real/after.log",
+          "elapsedMs": 1,
+          "notRun": "未启用真实 gpu 环境（MOMO_QA_RUN_GPU=1）；隔离桩不能代替真实验收"
+        },
+        {
+          "script": "test-vector-gradient-cache.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-vector-gradient-cache/after.log",
+          "elapsedMs": 6263
+        },
+        {
+          "script": "test-vector-gradient-narrow-band.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-vector-gradient-narrow-band/after.log",
+          "elapsedMs": 2055
+        },
+        {
+          "script": "test-vector-hotspots.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-vector-hotspots/after.log",
+          "elapsedMs": 2256
+        },
+        {
+          "script": "test-vector-optimize-visible-blocks.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "log": "work/build-cache/p13-legacy/after-run/test-vector-optimize-visible-blocks/after.log",
+          "elapsedMs": 4923
+        }
+      ]
+    },
+    "comparison": null
+  },
+  "targeted": {
+    "before": {
+      "phase": "before",
+      "rows": [
+        {
+          "script": "scripts/test-board-selectors.mjs",
+          "phase": "before",
+          "exitCode": 0,
+          "signal": null,
+          "elapsedMs": 590,
+          "log": "work/build-cache/p13-legacy/extra-before/test-board-selectors.log"
+        },
+        {
+          "script": "scripts/test-poster-processing.mjs",
+          "phase": "before",
+          "exitCode": 0,
+          "signal": null,
+          "elapsedMs": 424,
+          "log": "work/build-cache/p13-legacy/extra-before/test-poster-processing.log"
+        },
+        {
+          "script": "scripts/test-cursor-theme.mjs",
+          "phase": "before",
+          "exitCode": 0,
+          "signal": null,
+          "elapsedMs": 272,
+          "log": "work/build-cache/p13-legacy/extra-before/test-cursor-theme.log"
+        },
+        {
+          "script": "scripts/test-agent-current-output-selection.mjs",
+          "phase": "before",
+          "exitCode": 0,
+          "signal": null,
+          "elapsedMs": 2074,
+          "log": "work/build-cache/p13-legacy/extra-before/test-agent-current-output-selection.log"
+        },
+        {
+          "script": "scripts/test-agent-initial-manual-video.mjs",
+          "phase": "before",
+          "exitCode": 1,
+          "signal": null,
+          "elapsedMs": 992,
+          "log": "work/build-cache/p13-legacy/extra-before/test-agent-initial-manual-video.log",
+          "tail": "X [ERROR] No matching export in \"port:noSettings\" for import \"resolveModelCard\"\n\n    src/core/agentRuntime/localExecutionScope.ts:6:21:\n      6 │ import { useSettings,resolveModelCard } from '../stores/settingsSto...\n        ╵                      ~~~~~~~~~~~~~~~~\n\nX [ERROR] No matching export in \"port:utils\" for import \"errMsg\"\n\n    src/core/proxyCore.ts:3:18:\n      3 │ import { isTauri, errMsg } from \"./utils\";\n        ╵                   ~~~~~~\n\nX [ERROR] No matching export in \"port:utils\" for import \"toDataUrl\"\n\n    src/core/services/comfy.ts:11:9:\n      11 │ import { toDataUrl, uid, isTauri } from \"../utils\";\n         ╵          ~~~~~~~~~\n\nX [ERROR] No matching export in \"port:utils\" for import \"uid\"\n\n    src/core/services/comfy.ts:11:20:\n      11 │ import { toDataUrl, uid, isTauri } from \"../utils\";\n         ╵                     ~~~\n\nG:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:1748\r\n  let error = new Error(text);\r\n              ^\r\n\r\nError: Build failed with 4 errors:\r\nsrc/core/agentRuntime/localExecutionScope.ts:6:21: ERROR: No matching export in \"port:noSettings\" for import \"resolveModelCard\"\r\nsrc/core/proxyCore.ts:3:18: ERROR: No matching export in \"port:utils\" for import \"errMsg\"\r\nsrc/core/services/comfy.ts:11:9: ERROR: No matching export in \"port:utils\" for import \"toDataUrl\"\r\nsrc/core/services/comfy.ts:11:20: ERROR: No matching export in \"port:utils\" for import \"uid\"\r\n    at failureErrorWithLog (G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:1748:15)\r\n    at G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:1207:25\r\n    at runOnEndCallbacks (G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:1588:45)\r\n    at buildResponseToResult (G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:1205:7)\r\n    at G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:1232:16\r\n    at responseCallbacks.<computed> (G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:884:9)\r\n    at handleIncomingPacket (G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:939:12)\r\n    at Socket.readFromStdout (G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:862:7)\r\n    at Socket.emit (node:events:508:28)\r\n    at addChunk (node:internal/streams/readable:563:12) {\r\n  errors: [Getter/Setter],\r\n  warnings: [Getter/Setter]\r\n}\r\n\r\nNode.js v24.14.0\r\n"
+        },
+        {
+          "script": "scripts/test-agent-task-disposition.mjs",
+          "phase": "before",
+          "exitCode": 1,
+          "signal": null,
+          "elapsedMs": 219,
+          "log": "work/build-cache/p13-legacy/extra-before/test-agent-task-disposition.log",
+          "tail": "node:internal/fs/promises:637\r\n  return new FileHandle(await PromisePrototypeThen(\r\n                        ^\r\n\r\nError: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p13-legacy\\work\\agent-runs\\20261027-autonomy-native-acceptance\\revision-27b\\semantic-layout-native-source-stopped-v15.json'\r\n    at async open (node:internal/fs/promises:637:25)\r\n    at async Object.readFile (node:internal/fs/promises:1269:14)\r\n    at async file:///G:/Project/momo-wt/p13-legacy/scripts/test-agent-task-disposition.mjs:8:26 {\r\n  errno: -4058,\r\n  code: 'ENOENT',\r\n  syscall: 'open',\r\n  path: 'G:\\\\Project\\\\momo-wt\\\\p13-legacy\\\\work\\\\agent-runs\\\\20261027-autonomy-native-acceptance\\\\revision-27b\\\\semantic-layout-native-source-stopped-v15.json'\r\n}\r\n\r\nNode.js v24.14.0\r\n"
+        },
+        {
+          "script": "scripts/test-negative-image-reconcile.mjs",
+          "phase": "before",
+          "exitCode": 1,
+          "signal": null,
+          "elapsedMs": 496,
+          "log": "work/build-cache/p13-legacy/extra-before/test-negative-image-reconcile.log",
+          "tail": "G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:1748\r\n  let error = new Error(text);\r\n              ^\r\n\r\nError: Build failed with 3 errors:\r\nsrc/core/agentRuntime/goalLifecycleHost.ts:20:24: ERROR: No matching export in \"boundary:comfy\" for import \"pingComfy\"\r\nsrc/core/agentRuntime/localExecutionScope.ts:8:8: ERROR: No matching export in \"boundary:assetFiles\" for import \"localAssetPath\"\r\nsrc/core/stores/comfyStore.ts:5:9: ERROR: No matching export in \"boundary:comfy\" for import \"pingComfy\"\r\n    at failureErrorWithLog (G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:1748:15)\r\n    at G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:1207:25\r\n    at runOnEndCallbacks (G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:1588:45)\r\n    at buildResponseToResult (G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:1205:7)\r\n    at G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:1232:16\r\n    at responseCallbacks.<computed> (G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:884:9)\r\n    at handleIncomingPacket (G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:939:12)\r\n    at Socket.readFromStdout (G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:862:7)\r\n    at Socket.emit (node:events:508:28)\r\n    at addChunk (node:internal/streams/readable:563:12) {\r\n  errors: [Getter/Setter],\r\n  warnings: [Getter/Setter]\r\n}\r\n\r\nNode.js v24.14.0\r\n"
+        }
+      ]
+    },
+    "after": {
+      "phase": "after",
+      "rows": [
+        {
+          "script": "scripts/test-board-selectors.mjs",
+          "phase": "after",
+          "exitCode": 0,
+          "signal": null,
+          "elapsedMs": 415,
+          "log": "work/build-cache/p13-legacy/extra-after/test-board-selectors.log"
+        },
+        {
+          "script": "scripts/test-poster-processing.mjs",
+          "phase": "after",
+          "exitCode": 0,
+          "signal": null,
+          "elapsedMs": 283,
+          "log": "work/build-cache/p13-legacy/extra-after/test-poster-processing.log"
+        },
+        {
+          "script": "scripts/test-cursor-theme.mjs",
+          "phase": "after",
+          "exitCode": 0,
+          "signal": null,
+          "elapsedMs": 216,
+          "log": "work/build-cache/p13-legacy/extra-after/test-cursor-theme.log"
+        },
+        {
+          "script": "scripts/test-agent-current-output-selection.mjs",
+          "phase": "after",
+          "exitCode": 0,
+          "signal": null,
+          "elapsedMs": 227,
+          "log": "work/build-cache/p13-legacy/extra-after/test-agent-current-output-selection.log"
+        },
+        {
+          "script": "scripts/test-agent-initial-manual-video.mjs",
+          "phase": "after",
+          "exitCode": 1,
+          "signal": null,
+          "elapsedMs": 436,
+          "log": "work/build-cache/p13-legacy/extra-after/test-agent-initial-manual-video.log",
+          "tail": "X [ERROR] No matching export in \"port:noSettings\" for import \"resolveModelCard\"\n\n    src/core/agentRuntime/localExecutionScope.ts:6:21:\n      6 │ import { useSettings,resolveModelCard } from '../stores/settingsSto...\n        ╵                      ~~~~~~~~~~~~~~~~\n\nX [ERROR] No matching export in \"port:utils\" for import \"errMsg\"\n\n    src/core/proxyCore.ts:3:18:\n      3 │ import { isTauri, errMsg } from \"./utils\";\n        ╵                   ~~~~~~\n\nX [ERROR] No matching export in \"port:utils\" for import \"toDataUrl\"\n\n    src/core/services/comfy.ts:11:9:\n      11 │ import { toDataUrl, uid, isTauri } from \"../utils\";\n         ╵          ~~~~~~~~~\n\nX [ERROR] No matching export in \"port:utils\" for import \"uid\"\n\n    src/core/services/comfy.ts:11:20:\n      11 │ import { toDataUrl, uid, isTauri } from \"../utils\";\n         ╵                     ~~~\n\nG:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:1748\r\n  let error = new Error(text);\r\n              ^\r\n\r\nError: Build failed with 4 errors:\r\nsrc/core/agentRuntime/localExecutionScope.ts:6:21: ERROR: No matching export in \"port:noSettings\" for import \"resolveModelCard\"\r\nsrc/core/proxyCore.ts:3:18: ERROR: No matching export in \"port:utils\" for import \"errMsg\"\r\nsrc/core/services/comfy.ts:11:9: ERROR: No matching export in \"port:utils\" for import \"toDataUrl\"\r\nsrc/core/services/comfy.ts:11:20: ERROR: No matching export in \"port:utils\" for import \"uid\"\r\n    at failureErrorWithLog (G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:1748:15)\r\n    at G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:1207:25\r\n    at runOnEndCallbacks (G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:1588:45)\r\n    at buildResponseToResult (G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:1205:7)\r\n    at G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:1232:16\r\n    at responseCallbacks.<computed> (G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:884:9)\r\n    at handleIncomingPacket (G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:939:12)\r\n    at Socket.readFromStdout (G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:862:7)\r\n    at Socket.emit (node:events:508:28)\r\n    at addChunk (node:internal/streams/readable:563:12) {\r\n  errors: [Getter/Setter],\r\n  warnings: [Getter/Setter]\r\n}\r\n\r\nNode.js v24.14.0\r\n"
+        },
+        {
+          "script": "scripts/test-agent-task-disposition.mjs",
+          "phase": "after",
+          "exitCode": 1,
+          "signal": null,
+          "elapsedMs": 156,
+          "log": "work/build-cache/p13-legacy/extra-after/test-agent-task-disposition.log",
+          "tail": "node:internal/fs/promises:637\r\n  return new FileHandle(await PromisePrototypeThen(\r\n                        ^\r\n\r\nError: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p13-legacy\\work\\agent-runs\\20261027-autonomy-native-acceptance\\revision-27b\\semantic-layout-native-source-stopped-v15.json'\r\n    at async open (node:internal/fs/promises:637:25)\r\n    at async Object.readFile (node:internal/fs/promises:1269:14)\r\n    at async file:///G:/Project/momo-wt/p13-legacy/scripts/test-agent-task-disposition.mjs:8:26 {\r\n  errno: -4058,\r\n  code: 'ENOENT',\r\n  syscall: 'open',\r\n  path: 'G:\\\\Project\\\\momo-wt\\\\p13-legacy\\\\work\\\\agent-runs\\\\20261027-autonomy-native-acceptance\\\\revision-27b\\\\semantic-layout-native-source-stopped-v15.json'\r\n}\r\n\r\nNode.js v24.14.0\r\n"
+        },
+        {
+          "script": "scripts/test-negative-image-reconcile.mjs",
+          "phase": "after",
+          "exitCode": 1,
+          "signal": null,
+          "elapsedMs": 300,
+          "log": "work/build-cache/p13-legacy/extra-after/test-negative-image-reconcile.log",
+          "tail": "G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:1748\r\n  let error = new Error(text);\r\n              ^\r\n\r\nError: Build failed with 3 errors:\r\nsrc/core/agentRuntime/goalLifecycleHost.ts:20:24: ERROR: No matching export in \"boundary:comfy\" for import \"pingComfy\"\r\nsrc/core/agentRuntime/localExecutionScope.ts:8:8: ERROR: No matching export in \"boundary:assetFiles\" for import \"localAssetPath\"\r\nsrc/core/stores/comfyStore.ts:5:9: ERROR: No matching export in \"boundary:comfy\" for import \"pingComfy\"\r\n    at failureErrorWithLog (G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:1748:15)\r\n    at G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:1207:25\r\n    at runOnEndCallbacks (G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:1588:45)\r\n    at buildResponseToResult (G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:1205:7)\r\n    at G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:1232:16\r\n    at responseCallbacks.<computed> (G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:884:9)\r\n    at handleIncomingPacket (G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:939:12)\r\n    at Socket.readFromStdout (G:\\Project\\momo智能画布\\node_modules\\.pnpm\\esbuild@0.28.1\\node_modules\\esbuild\\lib\\main.js:862:7)\r\n    at Socket.emit (node:events:508:28)\r\n    at addChunk (node:internal/streams/readable:563:12) {\r\n  errors: [Getter/Setter],\r\n  warnings: [Getter/Setter]\r\n}\r\n\r\nNode.js v24.14.0\r\n"
+        }
+      ]
+    },
+    "browserBefore": {
+      "phase": "before",
+      "rows": [
+        {
+          "name": "director-d1",
+          "script": "work/build-cache/p13-legacy/prepared/scripts/qa/director-d1.mjs",
+          "exitCode": 0,
+          "signal": null,
+          "elapsedMs": 15558,
+          "log": "work/build-cache/p13-legacy/browser-before/director-d1.log"
+        },
+        {
+          "name": "canvas-drag",
+          "script": "scripts/test-canvas-drag-perf-runtime.mjs",
+          "exitCode": 0,
+          "signal": null,
+          "elapsedMs": 18744,
+          "log": "work/build-cache/p13-legacy/browser-before/canvas-drag.log"
+        }
+      ]
+    },
+    "browserAfter": {
+      "phase": "after",
+      "rows": [
+        {
+          "name": "director-d1",
+          "script": "scripts/qa/director-d1.mjs",
+          "exitCode": 0,
+          "signal": null,
+          "elapsedMs": 16135,
+          "log": "work/build-cache/p13-legacy/browser-after/director-d1.log"
+        },
+        {
+          "name": "canvas-drag",
+          "script": "scripts/test-canvas-drag-perf-runtime.mjs",
+          "exitCode": 0,
+          "signal": null,
+          "elapsedMs": 21706,
+          "log": "work/build-cache/p13-legacy/browser-after/canvas-drag.log"
+        }
+      ]
+    }
+  },
+  "preflight": {
+    "rows": [
+      {
+        "name": "共享矢量测试入口导出一致",
+        "exitCode": 0,
+        "exports": [
+          "CONTINUOUS_GRADIENT_LIMITS",
+          "CORE_METHOD",
+          "GRADIENT_EDGE_LIMITS",
+          "GRADIENT_THRESHOLDS",
+          "NARROW_BAND_LIMITS",
+          "STRUCTURED_RESULT_LIMIT",
+          "STRUCTURED_STAGES",
+          "add",
+          "applyOwnershipLines",
+          "assertResultSize",
+          "bboxOf",
+          "buildDrawingSources",
+          "calibrateWidth",
+          "canvasGradient",
+          "checkG1",
+          "components",
+          "compoundPath",
+          "continueStrokes",
+          "coreBlackMetrics",
+          "corePaletteSampler",
+          "createOffscreenRasterBackend",
+          "cross",
+          "cubicAt",
+          "decideOrder",
+          "detectGradientRegions",
+          "deviation",
+          "dist",
+          "distanceTransform",
+          "dot",
+          "drawingPaints",
+          "drawingPathD",
+          "edgeMap",
+          "english",
+          "extractContours",
+          "fitDrawing",
+          "fitGradientRegion",
+          "fitPath",
+          "flattenSegment",
+          "gradientCoreBarriers",
+          "gradientDef",
+          "gradientEdgeBarriers",
+          "gradientNarrowBands",
+          "gradientOffset",
+          "gradientRgb",
+          "gradientStopRgb",
+          "inferLayers",
+          "inferMissingLaces",
+          "inside",
+          "labToRgb",
+          "laceCorrectionNote",
+          "layeredSvg",
+          "length",
+          "limitGradientCurvature",
+          "mergeDetections",
+          "minimumSegments",
+          "mul",
+          "normalizeLabel",
+          "normalizeProximityWinding",
+          "orderParts",
+          "pairTangents",
+          "partMasks",
+          "pathD",
+          "pixelMetrics",
+          "pointSegment",
+          "prepareDetections",
+          "priors",
+          "purify",
+          "removeNoise",
+          "resample",
+          "resolveStructureCorrections",
+          "rgbToLab",
+          "robustFit",
+          "segmentIndex",
+          "separateLaces",
+          "sidedFeasible",
+          "signedArea",
+          "signedPolylineDistance",
+          "skeletonGraph",
+          "skeletonize",
+          "smoothingParameters",
+          "startStructuredRedraw",
+          "strokePaintOrder",
+          "strokeSources",
+          "structuredRedraw",
+          "sub",
+          "svgGradients",
+          "svgStructure",
+          "unit",
+          "validTJunction",
+          "validateGradient",
+          "validateStructureCorrections",
+          "voteParts"
+        ]
+      },
+      {
+        "name": "scripts/qa/audit.ts",
+        "scope": "源码依赖编译，第三方依赖外置；非浏览器执行",
+        "paired": [
+          {
+            "phase": "before",
+            "exitCode": 1,
+            "errors": [
+              "Could not resolve \"../../src/core/elementFlat\""
+            ]
+          },
+          {
+            "phase": "prepared",
+            "exitCode": 1,
+            "errors": [
+              "Could not resolve \"../../src/core/elementFlat\""
+            ]
+          }
+        ]
+      },
+      {
+        "name": "scripts/qa/deep.tsx",
+        "scope": "源码依赖编译，第三方依赖外置；非浏览器执行",
+        "paired": [
+          {
+            "phase": "before",
+            "exitCode": 0,
+            "bytes": 6411285
+          },
+          {
+            "phase": "prepared",
+            "exitCode": 0,
+            "bytes": 6407234
+          }
+        ]
+      },
+      {
+        "name": "scripts/qa/extraAudit.ts",
+        "scope": "源码依赖编译，第三方依赖外置；非浏览器执行",
+        "paired": [
+          {
+            "phase": "before",
+            "exitCode": 0,
+            "bytes": 1371528
+          },
+          {
+            "phase": "prepared",
+            "exitCode": 0,
+            "bytes": 1359958
+          }
+        ]
+      },
+      {
+        "name": "scripts/qa/finishVisual.tsx",
+        "scope": "源码依赖编译，第三方依赖外置；非浏览器执行",
+        "paired": [
+          {
+            "phase": "before",
+            "exitCode": 0,
+            "bytes": 2613849
+          },
+          {
+            "phase": "prepared",
+            "exitCode": 0,
+            "bytes": 2586071
+          }
+        ]
+      },
+      {
+        "name": "scripts/qa/director-d1.tsx",
+        "scope": "源码依赖编译，第三方依赖外置；非浏览器执行",
+        "paired": [
+          {
+            "phase": "before",
+            "exitCode": 0,
+            "bytes": 6044283
+          },
+          {
+            "phase": "prepared",
+            "exitCode": 0,
+            "bytes": 5822309
+          }
+        ]
+      }
+    ]
+  },
+  "integrity": {
+    "status": "passed",
+    "remainingSourceFilesUnchanged": 780,
+    "productionReachable": 737,
+    "nonTestUnreachable": [
+      {
+        "file": "src/vite-env.d.ts",
+        "incoming": [],
+        "dependencies": []
+      }
+    ],
+    "sourceStats": {
+      "before": {
+        "allSourceFiles": 812,
+        "allSourceLines": 152638,
+        "typescriptFiles": 785,
+        "typescriptLines": 134295,
+        "reachable": 737,
+        "nonTestUnreachable": 32
+      },
+      "after": {
+        "allSourceFiles": 780,
+        "allSourceLines": 149929,
+        "typescriptFiles": 753,
+        "typescriptLines": 131586,
+        "reachable": 737,
+        "nonTestUnreachable": 1
+      }
+    },
+    "protectedFilesUnchanged": [
+      "AGENTS.md",
+      "package.json",
+      "pnpm-lock.yaml",
+      "tsconfig.json",
+      "tsconfig.node.json",
+      "vite.config.ts",
+      "public/licenses/lucide-cursors.txt",
+      "public/licenses/mihomo.txt",
+      "public/licenses/momo-cursors.txt",
+      "public/licenses/phosphor-cursors.txt",
+      "public/licenses/tabler-cursors.txt"
+    ],
+    "manifestEntriesRemoved": 41,
+    "lineEndingsPreserved": true,
+    "sharedVectorExports": [
+      "CONTINUOUS_GRADIENT_LIMITS",
+      "CORE_METHOD",
+      "GRADIENT_EDGE_LIMITS",
+      "GRADIENT_THRESHOLDS",
+      "NARROW_BAND_LIMITS",
+      "STRUCTURED_RESULT_LIMIT",
+      "STRUCTURED_STAGES",
+      "add",
+      "applyOwnershipLines",
+      "assertResultSize",
+      "bboxOf",
+      "buildDrawingSources",
+      "calibrateWidth",
+      "canvasGradient",
+      "checkG1",
+      "components",
+      "compoundPath",
+      "continueStrokes",
+      "coreBlackMetrics",
+      "corePaletteSampler",
+      "createOffscreenRasterBackend",
+      "cross",
+      "cubicAt",
+      "decideOrder",
+      "detectGradientRegions",
+      "deviation",
+      "dist",
+      "distanceTransform",
+      "dot",
+      "drawingPaints",
+      "drawingPathD",
+      "edgeMap",
+      "english",
+      "extractContours",
+      "fitDrawing",
+      "fitGradientRegion",
+      "fitPath",
+      "flattenSegment",
+      "gradientCoreBarriers",
+      "gradientDef",
+      "gradientEdgeBarriers",
+      "gradientNarrowBands",
+      "gradientOffset",
+      "gradientRgb",
+      "gradientStopRgb",
+      "inferLayers",
+      "inferMissingLaces",
+      "inside",
+      "labToRgb",
+      "laceCorrectionNote",
+      "layeredSvg",
+      "length",
+      "limitGradientCurvature",
+      "mergeDetections",
+      "minimumSegments",
+      "mul",
+      "normalizeLabel",
+      "normalizeProximityWinding",
+      "orderParts",
+      "pairTangents",
+      "partMasks",
+      "pathD",
+      "pixelMetrics",
+      "pointSegment",
+      "prepareDetections",
+      "priors",
+      "purify",
+      "removeNoise",
+      "resample",
+      "resolveStructureCorrections",
+      "rgbToLab",
+      "robustFit",
+      "segmentIndex",
+      "separateLaces",
+      "sidedFeasible",
+      "signedArea",
+      "signedPolylineDistance",
+      "skeletonGraph",
+      "skeletonize",
+      "smoothingParameters",
+      "startStructuredRedraw",
+      "strokePaintOrder",
+      "strokeSources",
+      "structuredRedraw",
+      "sub",
+      "svgGradients",
+      "svgStructure",
+      "unit",
+      "validTJunction",
+      "validateGradient",
+      "validateStructureCorrections",
+      "voteParts"
+    ],
+    "pages": [
+      {
+        "file": "scripts/qa/audit.ts",
+        "exitCode": 1,
+        "errors": [
+          "Could not resolve \"../../src/core/elementFlat\""
+        ]
+      },
+      {
+        "file": "scripts/qa/deep.tsx",
+        "exitCode": 0
+      },
+      {
+        "file": "scripts/qa/extraAudit.ts",
+        "exitCode": 0
+      },
+      {
+        "file": "scripts/qa/finishVisual.tsx",
+        "exitCode": 0
+      },
+      {
+        "file": "scripts/qa/director-d1.tsx",
+        "exitCode": 0
+      }
+    ],
+    "assertions": [
+      {
+        "file": "scripts/test-board-selectors.mjs",
+        "before": 11,
+        "after": 11,
+        "removed": [],
+        "added": []
+      },
+      {
+        "file": "scripts/test-poster-processing.mjs",
+        "before": 18,
+        "after": 13,
+        "removed": [
+          "assert.deepEqual([...applyRepairMask(new Uint8ClampedArray([10,20,30,255,40,50,60,255]),new Uint8ClampedArray([99,99,99,255,70,80,90,255]),new Uint8Array([0,255]))],[10,20,30,255,70,80,90,255])",
+          "assert.deepEqual([...protectRepairMask(new Uint8Array([128,255]),new Uint8Array([255,0]))],[0,255])",
+          "assert.throws(()=>validateRepairMask(new Uint8Array([255,255])),/整幅/)",
+          "assert.throws(()=>validateRepairMask(new Uint8Array([0,0])),/空/)",
+          "assert.throws(()=>applyRepairMask(new Uint8ClampedArray(4),new Uint8ClampedArray(8),new Uint8Array(1)),/尺寸/)"
+        ],
+        "added": []
+      },
+      {
+        "file": "scripts/test-agent-initial-manual-video.mjs",
+        "before": 154,
+        "after": 154,
+        "removed": [],
+        "added": []
+      },
+      {
+        "file": "scripts/test-cursor-theme.mjs",
+        "before": 38,
+        "after": 35,
+        "removed": [
+          "assert.match(icon.source,/githubusercontent\\.com\\/.+\\/[a-f0-9]{40}\\//)",
+          "assert.ok(icon.body.includes('<path'))",
+          "assert.ok(license.includes(icon.source.match(/\\/[a-f0-9]{40}\\//)[0].slice(1,-1)))"
+        ],
+        "added": []
+      },
+      {
+        "file": "scripts/qa/audit.ts",
+        "before": 46,
+        "after": 43,
+        "removed": [
+          "assert(a.data.every((v,i)=>v===b.data[i]),\"DPI 写入改变像素\")",
+          "assert(v.getUint32(o+8)===11811&&v.getUint32(o+12)===11811&&bytes[o+16]===1,\"DPI 元数据不正确\")",
+          "assert(count===1,\"重复的尺寸块\")"
+        ],
+        "added": []
+      },
+      {
+        "file": "scripts/qa/deep.tsx",
+        "before": 17,
+        "after": 14,
+        "removed": [
+          "check(loops.length===2&&loops.every(l=>l.length===4),'孔洞或外框丢失')",
+          "check(cutlineSvg(loops,w,h,100,80).includes('width=\"100mm\"'),'毫米错误')",
+          "check(blocked,'噪点图未受限')"
+        ],
+        "added": []
+      },
+      {
+        "file": "scripts/qa/extraAudit.ts",
+        "before": 32,
+        "after": 27,
+        "removed": [
+          "assert(artboardSize(spec).w===1000&&artboardSize(spec).h===500,\"尺寸换算错误\")",
+          "assert(img.naturalWidth===1000&&img.naturalHeight===500,\"导出尺寸错\")",
+          "assert(result.manifest.includes(\"x=0.00mm\"),\"尺寸清单偏移\")",
+          "assert(!useBoard.getState().nodes.some(n=>n.id===group),\"一次撤销没有移除画板\")",
+          "assert(!useBoard.getState().nodes.find(n=>n.id===node)?.parentId,\"撤销后素材仍被包裹\")"
+        ],
+        "added": []
+      },
+      {
+        "file": "scripts/qa/finishVisual.tsx",
+        "before": 0,
+        "after": 0,
+        "removed": [],
+        "added": []
+      },
+      {
+        "file": "scripts/test-canvas-drag-perf-runtime.mjs",
+        "before": 13,
+        "after": 13,
+        "removed": [],
+        "added": []
+      },
+      {
+        "file": "scripts/test-canvas-subscription-regressions.mjs",
+        "before": 0,
+        "after": 0,
+        "removed": [],
+        "added": []
+      },
+      {
+        "file": "scripts/qa/canvas-subscription-worktree.mjs",
+        "before": 0,
+        "after": 0,
+        "removed": [],
+        "added": []
+      },
+      {
+        "file": "scripts/qa/director-d1.tsx",
+        "before": 0,
+        "after": 0,
+        "removed": [],
+        "added": []
+      },
+      {
+        "file": "scripts/qa/director-d1.mjs",
+        "before": 25,
+        "after": 19,
+        "removed": [
+          "assert.equal(await all(s),2)",
+          "assert.equal(await all(s),4)",
+          "assert.equal(await s.getByRole('button',{name:'绘画尺寸比例',exact:true}).count(),0)",
+          "assert.equal(await all(s),2)",
+          "assert.ok(await triggers.count()>=10)",
+          "assert.equal(await triggers.evaluateAll(es=>es.filter(e=>e.getAttribute('aria-label')!=='设计布局任务'&&e.getAttribute('aria-label')!=='设计Logo资产'&&e.getAttribute('aria-label')!=='设计主图资产'&&e.getAttribute('aria-label')!=='设计排版字体').every(e=>e.disabled)),true)"
+        ],
+        "added": []
+      },
+      {
+        "file": "scripts/qa/director-d1-regressions.mjs",
+        "before": 0,
+        "after": 0,
+        "removed": [],
+        "added": []
+      },
+      {
+        "file": "scripts/test-agent-task-disposition.mjs",
+        "before": 87,
+        "after": 12,
+        "removed": [
+          "assert.equal(store.agentGoalHasPendingReceipt(initialStore),true)",
+          "assert.equal(hostProof.tasks.length,14)",
+          "assert.equal(current().limits.maxCalls,42)",
+          "assert.equal(owned,0)",
+          "assert.deepEqual(current().tasks,initialStore.tasks)",
+          "assert.equal(store.agentGoalHasPendingReceipt(current()),false)",
+          "assert.rejects(store.changeAgentRun(run.id,r=>{r.tasks.find(t=>t.id==='script_rework_1_exec').attempts.at(-1).status='done';return r;}))",
+          "assert.deepEqual(current(),stable)",
+          "assert.rejects(store.changeAgentRun(run.id,r=>({...r,taskDispositions:[]})))",
+          "assert.deepEqual(current(),stable)",
+          "assert.rejects(store.changeAgentRun(run.id,r=>({...r,limits:{...r.limits,maxCalls:43}})))",
+          "assert.deepEqual(current(),stable)",
+          "assert.deepEqual(sameProof,hostProof)",
+          "assert.equal(current().limits.maxCalls,42)",
+          "assert.deepEqual(metaAgain,hostProof)",
+          "assert.equal(store.agentGoalReworkEligible(current(),'script_rework_1'),false)",
+          "assert.equal(store.agentKnownGoalResumeBlockReason(current(),{boardId:run.boardId,conversationId:run.conversationId}),'')",
+          "assert.equal(assessment.allowed,true)",
+          "assert.deepEqual(assessment.unresolved,[])",
+          "assert.equal(recovery.status,'complete')",
+          "assert.equal(submitted,0)",
+          "assert.equal(queried,0)",
+          "assert.deepEqual(current().tasks,initialStore.tasks)",
+          "assert.rejects(store.changeAgentRun(run.id,r=>{r.tasks.find(t=>t.id==='script_rework_1_exec').attempts.at(-1).status='failed';const p=store.createAgentTaskDispositionProof(r,grant,liveNow());return{...r,limits:{...r.limits,maxCalls:42},taskDispositions:[p]};}))",
+          "assert.deepEqual(current(),cleanBefore)",
+          "assert(idle.length>1500&&ownership.includes('withAgentTaskDispositionOwnership'))",
+          "assert(f,'真实Runtime函数缺失 '+name)",
+          "assert.throws(()=>actual.auditIdle(run.id,run.boardId))",
+          "assert.equal(now().limits.maxCalls,42)",
+          "assert.deepEqual(actual.auditLocks(),{running:0,controllers:0,boards:0})",
+          "assert.deepEqual(now().tasks,run.tasks)",
+          "assert.equal(actual.agentGoalHasPendingReceipt(now()),false)",
+          "assert.equal(productionPorts.model().key,grant.modelKey)",
+          "assert.throws(()=>productionPorts.model())",
+          "assert.equal(q.toolCalls.at(-1).args.runId,run.id)",
+          "assert.deepEqual(previewArgs,{operation:'preview',scope:'board'})",
+          "assert.equal(wrongScope.kind,'blocked')",
+          "assert.equal(q.toolCalls.length,1)",
+          "assert.equal(q.toolCalls.at(-1).args.runId,undefined)",
+          "assert.deepEqual(q.toolCalls.at(-1).args,{operation:'apply',handle:'controlled'})",
+          "assert.deepEqual(q.toolCalls.at(-1).args,{scope:'board'})",
+          "assert.equal(observation.runId,run.id)",
+          "assert.equal(observation.tasks.length,3)",
+          "assert.equal(observation.taskDisposition.retiredTasks.length,14)",
+          "assert.equal(observation.taskDisposition.ledgerTaskCount,17)",
+          "assert.deepEqual(observation.taskDisposition.actualAssetsReuseReceiptIds,[])",
+          "assert.deepEqual(observation.taskDisposition.actualCanvasApplyReceiptIds,[])",
+          "assert.equal(now().tasks.length,17)",
+          "assert.equal(modelCalls,1)",
+          "assert.rejects(actual.disposeAgentGoalTasks(run.id,grant))",
+          "assert.equal(now().taskDispositions,undefined)",
+          "assert.rejects(actual.disposeAgentGoalTasks(run.id,grant,aborter.signal))",
+          "assert.equal(now().taskDispositions,undefined)",
+          "assert.equal(inspections,0)",
+          "assert.equal(executions,0)",
+          "assert.deepEqual(now().tasks,run.tasks)",
+          "assert.rejects(actual.auditStartProtected(run.id,id))",
+          "assert.rejects(actual.reworkAgentTask(run.id,id))",
+          "assert.rejects(actual.resolveAgentUnknown(run.id,'script_rework_1_exec','not-produced'))",
+          "assert.deepEqual(now().tasks,run.tasks)",
+          "assert.deepEqual(actual.verifyAgentGoalCompletion(now(),coverage),{ok:true})",
+          "assert.deepEqual(actual.verifyAgentGoalCompletion(now(),layoutCoverage),{ok:true},'RED：layout条目自然引用真实apply ID不应被强行当assets.reuse解析')",
+          "assert.deepEqual(actual.verifyAgentGoalCompletion(now(),supplementary),{ok:true})",
+          "assert.equal(actual.verifyAgentGoalCompletion(r,layoutCoverage).ok,false)",
+          "assert.equal(actual.verifyAgentGoalCompletion(now(),badFull).ok,false)",
+          "assert.equal(actual.verifyAgentGoalCompletion(now(),badFull).ok,false)",
+          "assert.equal(actual.verifyAgentGoalCompletion(now(),badMedia).ok,false)",
+          "assert.equal(actual.verifyAgentGoalCompletion(now(),searchLayout).ok,false)",
+          "assert.equal(actual.verifyAgentGoalCompletion(now(),forbidden).ok,false)",
+          "assert.equal(now().goalSupervisor.phase,'completed')",
+          "assert.deepEqual(now().tasks,run.tasks)",
+          "assert.equal(now().tasks.find(t=>t.id==='script_rework_1_exec').attempts.at(-1).status,'unknown')",
+          "assert.equal(now().limits.maxCalls,42)",
+          "assert.equal(actual.agentGoalHasPendingReceipt(otherUnknown),true)",
+          "assert.equal(actual.verifyAgentGoalCompletion(otherUnknown,coverage).ok,false)"
+        ],
+        "added": []
+      },
+      {
+        "file": "scripts/test-negative-image-reconcile.mjs",
+        "before": 63,
+        "after": 4,
+        "removed": [
+          "assert.equal(id,h.run.id)",
+          "assert.rejects(reconcile(h))",
+          "assert.equal(h.writes,0)",
+          "assert.deepEqual(h.run,initial)",
+          "assert.match(api.verifyAgentGoalCompletion(native,negativeFirst).reason,/images-12.*真实image产物/)",
+          "assert.deepEqual(native.goalSupervisor.deliverables,frozen)",
+          "assert(!api.inferAgentGoalDeliverables(source).some(d=>d.kind==='image'))",
+          "assert(api.inferAgentGoalDeliverables('生成两张图片，不要把图片降到1K').some(d=>d.kind==='image'&&d.minCount===2))",
+          "assert(api.inferAgentGoalDeliverables(native.goal).some(d=>d.kind==='image'&&d.sourceText===frozen.find(d=>d.id==='images').sourceText))",
+          "assert(next.updatedAt>=initial.updatedAt)",
+          "assert.deepEqual(next,initial)",
+          "assert.equal(h.run.goalSupervisor.negativeImageReconciliations.length,1)",
+          "assert.equal(h.owners,0)",
+          "assert.equal(h.modelCalls,0)",
+          "assert.equal(proof.originalGoalFingerprint,api.agentFingerprint(native.goal))",
+          "assert.equal(proof.legacyInferenceVersion,api.NEGATIVE_IMAGE_LEGACY_VERSION)",
+          "assert.equal(proof.legacyInferenceSourceSha256,createHash('sha256').update(await fs.readFile(path.join(evidenceRoot,'goalPlan.ts.before'))).digest('hex'))",
+          "assert.deepEqual(again,proof)",
+          "assert.deepEqual(h.run,saved)",
+          "assert.equal(h.writes,1)",
+          "assert.equal(h.run.goalSupervisor.negativeImageReconciliations.length,1)",
+          "assert(api.isReconciledNegativeImageReuse(h.run,'images-12','不重新导入或生成图片',request.toolReceiptIds,coverage))",
+          "assert(!api.verifyAgentGoalCompletion(h.run,ordered).reason?.includes('images-12'))",
+          "assert.equal(api.verifyAgentGoalCompletion(h.run,mutate(structuredClone(ordered))).ok,false)",
+          "assert.equal(report.complete,true)",
+          "assert.equal(report.items[0].requirement.source,'不重新导入或生成图片')",
+          "assert.equal(report.items[0].reusedAssets[0].sourceHash,await api.reuseHashBytes(bytes))",
+          "assert.equal((await delivery(h,mutate(structuredClone(requirements)))).complete,false)",
+          "assert.equal((await delivery(h,requirements,evidence)).complete,false)",
+          "assert.rejects(reconcile(h),name)",
+          "assert.equal(h.writes,0,name)",
+          "assert.deepEqual(h.run,before,name)",
+          "assert.rejects(reconcile(h,req))",
+          "assert.equal(h.writes,0)",
+          "assert.rejects(reconcile(h))",
+          "assert.equal(h.writes,0)",
+          "assert.rejects(reconcile(h))",
+          "assert.equal(h.writes,0)",
+          "assert.rejects(reconcile(h))",
+          "assert.equal(h.writes,0)",
+          "assert.rejects(reconcile(h,request,aborted.signal))",
+          "assert.equal(h.writes,0)",
+          "assert.throws(()=>api.validateAgentGoalRun(bad))",
+          "assert.equal(api.isReconciledNegativeImageReuse(bad,'images-12','不重新导入或生成图片',request.toolReceiptIds,coverage),false)",
+          "assert.throws(()=>api.assertAgentGoalTransition(valid.goalSupervisor,bad))",
+          "assert.throws(()=>api.validateAgentGoalRun(bad))",
+          "assert.equal(api.isReconciledNegativeImageReuse(bad,'images-12','不重新导入或生成图片',request.toolReceiptIds,coverage),false)",
+          "assert(api.isReconciledNegativeImageReuse(later,'images-12','不重新导入或生成图片',request.toolReceiptIds,coverage))",
+          "assert.equal(hostReport.ok,false)",
+          "assert(hostReport.report.todo.length)",
+          "assert(mapped)",
+          "assert.equal(mapped.source,'不重新导入或生成图片')",
+          "assert.equal(mapped.minCount,1)",
+          "assert.deepEqual(mapped.taskIds,[])",
+          "assert.deepEqual(mapped.toolReceiptIds,request.toolReceiptIds)",
+          "assert.deepEqual(h.run.goalSupervisor.deliverables,frozen)",
+          "assert(!catalogSource.includes('reconcileAgentGoalNegativeImage'))",
+          "assert(!catalogSource.includes('goalNegativeImageReconcile'))",
+          "assert.deepEqual(native.goalSupervisor.deliverables,frozen)"
+        ],
+        "added": []
+      },
+      {
+        "file": "scripts/test-agent-current-output-selection.mjs",
+        "before": 57,
+        "after": 6,
+        "removed": [
+          "assert.ok(value,`应有按钮：${label}`)",
+          "assert.ok(labelNode,`应有字段：${label}`)",
+          "assert.equal(select(q,'当前输出').props.value,'picked','图库首项不得覆盖picked身份')",
+          "assert.deepEqual(optionValues(select(q,'当前输出')),['','picked'],'历史候选不得列作当前有效输出')",
+          "assert.deepEqual(optionValues(select(q,'新资产')),['','history','external'],'历史候选和同类新资产仍可用于明确替换')",
+          "assert.equal(q.sharedProps.oldId,'picked')",
+          "assert.deepEqual(q.calls.preview[0],{runId:'run',revision:4,input:{taskId:'task',oldAssetId:'picked',newAssetId:'external',reason:'明确换版'}})",
+          "assert.match(text(q.tree),/状态：ready/)",
+          "assert.equal(q.emit('board'),true,'节点选择器变化必须触发原组件重渲染')",
+          "assert.equal(select(q,'当前输出').props.value,'b')",
+          "assert.equal(q.sharedProps.oldId,'b')",
+          "assert.doesNotMatch(text(q.tree),/状态：ready/,'原board subscribe必须清旧预览')",
+          "assert.equal(select(q,'当前输出').props.value,item.id,representation)",
+          "assert.deepEqual(optionValues(select(q,'当前输出')),['',item.id])",
+          "assert.equal(q.sharedProps.oldId,item.id)",
+          "assert.equal(select(q,'当前输出').props.value,'','过期选择不得回退到另一个当前资产')",
+          "assert.equal(q.sharedProps.oldId,'')",
+          "assert.equal(button(q,'预览产物替换影响').props.disabled,true)",
+          "assert.equal(q.sharedProps.oldId,'b')",
+          "assert.equal(button(q,'预览产物替换影响').props.disabled,false,'用户重新明确选择后恢复可用')",
+          "assert.equal(select(q,'当前输出').props.value,'',mode)",
+          "assert.deepEqual(optionValues(select(q,'当前输出')),[''],mode)",
+          "assert.equal(q.sharedProps.oldId,'',mode)",
+          "assert.equal(select(q,'当前输出').props.value,'')",
+          "assert.deepEqual(optionValues(select(q,'当前输出')),['','dup-a','dup-b'])",
+          "assert.equal(q.sharedProps.oldId,'')",
+          "assert.equal(q.sharedProps.oldId,'dup-b')",
+          "assert.equal(select(video,'当前输出').props.value,'same-video')",
+          "assert.deepEqual(optionValues(select(video,'当前输出')),['','same-video'])",
+          "assert.deepEqual(optionValues(select(video,'新资产')),['','other-video'])",
+          "assert.equal(select(comfy,'当前输出').props.value,'','重复视频slot不能猜唯一身份')",
+          "assert.equal(select(comfy,'当前输出').props.value,'same-video')",
+          "assert.deepEqual(optionValues(select(manual,'新资产')),['',next.id])",
+          "assert.equal(manual.calls.preview[0].input.operation,'complete-manual')",
+          "assert.equal(manual.calls.preview[0].input.oldAssetId,old.id)",
+          "assert.equal(select(q,'当前输出').props.value,'old')",
+          "assert.deepEqual(optionValues(select(q,'新资产')),['','next'])",
+          "assert.deepEqual(q.calls.preview[0].input,{taskId:'task',oldAssetId:'old',newAssetId:'next',reason:'人工单图',operation:'complete-manual'})",
+          "assert.match(text(q.tree),/状态：ready/)",
+          "assert.equal(manualBox(q).props.checked,false,'原assets subscribe须清人工授权')",
+          "assert.doesNotMatch(text(q.tree),/状态：ready/)",
+          "assert.deepEqual(restore.calls.restore,[{runId:'run',taskId:'task'}])",
+          "assert.equal(restore.acts.length,1)",
+          "assert.equal(restore.calls.applyRestore.length,1)",
+          "assert.equal(select(q,'当前输出').props.value,'')",
+          "assert.equal(select(q,'当前输出').props.value,item.id)",
+          "assert.deepEqual(optionValues(select(q,'当前输出')),['',item.id])",
+          "assert.deepEqual(optionValues(select(q,'当前输出')),['',video.id,item.id])",
+          "assert.equal(select(q,'当前输出').props.value,'')",
+          "assert.equal(select(q,'当前输出').props.value,item.id)",
+          "assert.equal(select(q,'当前输出').props.value,'',change)"
+        ],
+        "added": []
+      },
+      {
+        "file": "scripts/vector-structured-test-utils.mjs",
+        "before": 0,
+        "after": 0,
+        "removed": [],
+        "added": []
+      },
+      {
+        "file": "scripts/vector-structured-gradient-utils.mjs",
+        "before": 0,
+        "after": 0,
+        "removed": [],
+        "added": []
+      },
+      {
+        "file": "scripts/test-vector-structured-joints.mjs",
+        "before": 6,
+        "after": 6,
+        "removed": [],
+        "added": []
+      },
+      {
+        "file": "scripts/test-vector-structured-gradient-real.mjs",
+        "before": 7,
+        "after": 7,
+        "removed": [],
+        "added": []
+      },
+      {
+        "file": "scripts/test-vector-parts-vision.mjs",
+        "before": 38,
+        "after": 38,
+        "removed": [],
+        "added": []
+      },
+      {
+        "file": "scripts/test-vector-auto-hue.mjs",
+        "before": 24,
+        "after": 24,
+        "removed": [],
+        "added": []
+      },
+      {
+        "file": "scripts/qa/svg-structure.mjs",
+        "before": 7,
+        "after": 7,
+        "removed": [],
+        "added": []
+      },
+      {
+        "file": "scripts/qa/structured-simplify-utils.mjs",
+        "before": 0,
+        "after": 0,
+        "removed": [],
+        "added": []
+      },
+      {
+        "file": "scripts/qa/structured-simplify-probe.mjs",
+        "before": 0,
+        "after": 0,
+        "removed": [],
+        "added": []
+      },
+      {
+        "file": "scripts/vector-continuous-gradient-utils.mjs",
+        "before": 0,
+        "after": 0,
+        "removed": [],
+        "added": []
+      }
+    ]
+  },
+  "directEntries": {
+    "rows": [
+      {
+        "file": "scripts/vector-structured-test-utils.mjs",
+        "ref": "current",
+        "exitCode": 0,
+        "retiredInputs": []
+      },
+      {
+        "file": "scripts/vector-structured-gradient-utils.mjs",
+        "ref": "current",
+        "exitCode": 0,
+        "retiredInputs": []
+      },
+      {
+        "file": "scripts/vector-structured-gradient-utils.mjs",
+        "ref": "a6164d37cc15222904dce216401e941adec8d150",
+        "exitCode": 0,
+        "retiredInputs": []
+      },
+      {
+        "file": "scripts/test-vector-structured-joints.mjs",
+        "ref": "current",
+        "exitCode": 0,
+        "retiredInputs": []
+      },
+      {
+        "file": "scripts/test-vector-structured-gradient-real.mjs",
+        "ref": "current",
+        "exitCode": 0,
+        "retiredInputs": []
+      },
+      {
+        "file": "scripts/test-vector-structured-gradient-real.mjs",
+        "ref": "2f6083e",
+        "exitCode": 0,
+        "retiredInputs": []
+      },
+      {
+        "file": "scripts/test-vector-parts-vision.mjs",
+        "ref": "current",
+        "exitCode": 0,
+        "retiredInputs": []
+      },
+      {
+        "file": "scripts/test-vector-parts-vision.mjs",
+        "ref": "a42e4cb2",
+        "exitCode": 0,
+        "retiredInputs": []
+      },
+      {
+        "file": "scripts/test-vector-auto-hue.mjs",
+        "ref": "current",
+        "exitCode": 0,
+        "retiredInputs": []
+      },
+      {
+        "file": "scripts/test-vector-auto-hue.mjs",
+        "ref": "2f6083e",
+        "exitCode": 0,
+        "retiredInputs": []
+      },
+      {
+        "file": "scripts/qa/svg-structure.mjs",
+        "ref": "current",
+        "exitCode": 0,
+        "retiredInputs": []
+      },
+      {
+        "file": "scripts/qa/structured-simplify-utils.mjs",
+        "ref": "current",
+        "exitCode": 0,
+        "retiredInputs": []
+      },
+      {
+        "file": "scripts/qa/structured-simplify-probe.mjs",
+        "ref": "current",
+        "exitCode": 0,
+        "retiredInputs": []
+      },
+      {
+        "file": "scripts/vector-continuous-gradient-utils.mjs",
+        "ref": "current",
+        "exitCode": 0,
+        "retiredInputs": []
+      },
+      {
+        "file": "scripts/vector-continuous-gradient-utils.mjs",
+        "ref": "61b8c5e3facc76ce11201beb2f62394f6a57d105",
+        "exitCode": 0,
+        "retiredInputs": []
+      }
+    ]
+  },
+  "postReview": {
+    "trackedChanges": 66,
+    "scopeExact": true,
+    "browser": {
+      "before": {
+        "director": {
+          "checks": [
+            {
+              "name": "素材页来源历史与绑定资产位于450全屏层之上",
+              "pass": true
+            },
+            {
+              "name": "分段四类资料选择及实体版本、配乐与衔接写回",
+              "pass": true
+            },
+            {
+              "name": "视频节点参数画幅值回写",
+              "pass": true
+            },
+            {
+              "name": "导入真实GGUF文件条件表单的GPU与思考模式",
+              "pass": true
+            },
+            {
+              "name": "Skill变量嵌套菜单实际选择和草稿回写",
+              "pass": true
+            },
+            {
+              "name": "真实写失败经报错中心向用户展示中文保护与原因，未报告成功",
+              "pass": true
+            }
+          ],
+          "errors": []
+        },
+        "drag": {
+          "sourceHash": "9f5d4d9544cac3a80bd8230808744ee6fe9600f7bc66496aafb9e3e2e471dddb",
+          "passed": {
+            "renderCounts": true,
+            "cutCalculations": true,
+            "p95": true,
+            "noErrors": true
+          },
+          "violations": [],
+          "scenarios": [
+            {
+              "assistant": false,
+              "id": "prompt-7",
+              "p95": 9.399999998509884,
+              "maxCutCalculations": 1
+            },
+            {
+              "assistant": false,
+              "id": "image-1",
+              "p95": 11.100000001490116,
+              "maxCutCalculations": 1
+            },
+            {
+              "assistant": true,
+              "id": "prompt-7",
+              "p95": 8.199999999254942,
+              "maxCutCalculations": 1
+            },
+            {
+              "assistant": true,
+              "id": "image-1",
+              "p95": 10.299999998882413,
+              "maxCutCalculations": 1
+            }
+          ]
+        }
+      },
+      "after": {
+        "director": {
+          "checks": [
+            {
+              "name": "素材页来源历史与绑定资产位于450全屏层之上",
+              "pass": true
+            },
+            {
+              "name": "分段四类资料选择及实体版本、配乐与衔接写回",
+              "pass": true
+            },
+            {
+              "name": "视频节点参数画幅值回写",
+              "pass": true
+            },
+            {
+              "name": "导入真实GGUF文件条件表单的GPU与思考模式",
+              "pass": true
+            },
+            {
+              "name": "Skill变量嵌套菜单实际选择和草稿回写",
+              "pass": true
+            },
+            {
+              "name": "真实写失败经报错中心向用户展示中文保护与原因，未报告成功",
+              "pass": true
+            }
+          ],
+          "errors": []
+        },
+        "drag": {
+          "sourceHash": "22b185b78cee8bf6ab419da224c0eaec52a40e28a4e300553896dab4d7c79438",
+          "passed": {
+            "renderCounts": true,
+            "cutCalculations": true,
+            "p95": true,
+            "noErrors": true
+          },
+          "violations": [],
+          "scenarios": [
+            {
+              "assistant": false,
+              "id": "prompt-7",
+              "p95": 11.800000000745058,
+              "maxCutCalculations": 1
+            },
+            {
+              "assistant": false,
+              "id": "image-1",
+              "p95": 14.299999998882413,
+              "maxCutCalculations": 1
+            },
+            {
+              "assistant": true,
+              "id": "prompt-7",
+              "p95": 11.199999999254942,
+              "maxCutCalculations": 1
+            },
+            {
+              "assistant": true,
+              "id": "image-1",
+              "p95": 13.200000001117587,
+              "maxCutCalculations": 1
+            }
+          ]
+        }
+      }
+    },
+    "targeted": [
+      {
+        "script": "scripts/test-board-selectors.mjs",
+        "beforeExit": 0,
+        "afterExit": 0,
+        "errorSignatures": []
+      },
+      {
+        "script": "scripts/test-poster-processing.mjs",
+        "beforeExit": 0,
+        "afterExit": 0,
+        "errorSignatures": []
+      },
+      {
+        "script": "scripts/test-cursor-theme.mjs",
+        "beforeExit": 0,
+        "afterExit": 0,
+        "errorSignatures": []
+      },
+      {
+        "script": "scripts/test-agent-current-output-selection.mjs",
+        "beforeExit": 0,
+        "afterExit": 0,
+        "errorSignatures": []
+      },
+      {
+        "script": "scripts/test-agent-initial-manual-video.mjs",
+        "beforeExit": 1,
+        "afterExit": 1,
+        "errorSignatures": [
+          "src/core/agentRuntime/localExecutionScope.ts:6:21: ERROR: No matching export in \"port:noSettings\" for import \"resolveModelCard\"",
+          "src/core/proxyCore.ts:3:18: ERROR: No matching export in \"port:utils\" for import \"errMsg\"",
+          "src/core/services/comfy.ts:11:20: ERROR: No matching export in \"port:utils\" for import \"uid\"",
+          "src/core/services/comfy.ts:11:9: ERROR: No matching export in \"port:utils\" for import \"toDataUrl\""
+        ]
+      },
+      {
+        "script": "scripts/test-agent-task-disposition.mjs",
+        "beforeExit": 1,
+        "afterExit": 1,
+        "errorSignatures": [
+          "Error: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p13-legacy\\work\\agent-runs\\20261027-autonomy-native-acceptance\\revision-27b\\semantic-layout-native-source-stopped-v15.json'"
+        ]
+      },
+      {
+        "script": "scripts/test-negative-image-reconcile.mjs",
+        "beforeExit": 1,
+        "afterExit": 1,
+        "errorSignatures": [
+          "src/core/agentRuntime/goalLifecycleHost.ts:20:24: ERROR: No matching export in \"boundary:comfy\" for import \"pingComfy\"",
+          "src/core/agentRuntime/localExecutionScope.ts:8:8: ERROR: No matching export in \"boundary:assetFiles\" for import \"localAssetPath\"",
+          "src/core/stores/comfyStore.ts:5:9: ERROR: No matching export in \"boundary:comfy\" for import \"pingComfy\""
+        ]
+      }
+    ],
+    "currentHarnessHash": "288ee67b75206980806585d6ee27d89e8de4292e4ee164ca35225cfecb4b9cdc",
+    "harnessMatches": false,
+    "dist": {
+      "files": 101,
+      "byteIdentical": true
+    },
+    "otherUnreachableTests": [
+      "src/core/comfySync/comfySync.test.ts",
+      "src/core/directorIsolation.test.ts",
+      "src/core/interactionRegression.test.ts",
+      "src/core/scriptIngest.test.ts",
+      "src/core/services/comfyVideoSpec.test.ts",
+      "src/core/services/mcpClient.test.ts",
+      "src/core/services/videoGenBodies.test.ts",
+      "src/core/studio/h3Bilingual.test.ts",
+      "src/core/studio/projectAssetRouter.test.ts",
+      "src/core/studio/projectWorkspace.test.ts",
+      "src/core/studio/specCapability.test.ts",
+      "src/core/studio/videoSpec.test.ts",
+      "src/core/vectorRebuild/projectiveRefine.test.ts",
+      "src/core/vectorRebuild/projectiveSilhouette.test.ts",
+      "src/core/vectorRebuild/receiptTolerance.test.ts"
+    ],
+    "inputs": {
+      "nodeUnchanged": true,
+      "configUnchanged": true,
+      "fixturesUnchanged": true
+    }
+  },
+  "screenshots": [
+    {
+      "file": "material-light.png",
+      "bytes": 102567,
+      "width": 1280,
+      "height": 900
+    },
+    {
+      "file": "material-dark.png",
+      "bytes": 104239,
+      "width": 1280,
+      "height": 900
+    },
+    {
+      "file": "material-black.png",
+      "bytes": 103240,
+      "width": 1280,
+      "height": 900
+    }
+  ]
+}

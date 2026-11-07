@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { cursorShape } from '../src/core/cursorShapes.ts';
-import { CURSOR_CATALOG } from '../src/core/cursorCatalog.ts';
 import { CURSOR_KINDS, cursorAsset, cursorCssValue, applyCursorStyle, normalizeCursorStyle, themeCursorDeclaration } from '../src/core/cursorTheme.ts';
 
 const styles = ['ink','fine','paper','volume'];
@@ -79,13 +78,9 @@ applyCursorStyle('system',root);assert.equal(vars.size,0,'恢复系统清掉全�
 applyCursorStyle('ink',root);applyCursorStyle('invalid',root);assert.equal(vars.size,0,'无效配置回到系统');
 
 // 历史目录不再参与运行时；固定来源与许可继续保留，避免素材溯源丢失。
-for (const [key,icon] of Object.entries(CURSOR_CATALOG)) {
-  const library=key.split(':')[0];
-  assert.match(icon.source,/githubusercontent\.com\/.+\/[a-f0-9]{40}\//);
-  assert.ok(icon.body.includes('<path'));
+for (const library of ['tabler','phosphor']) {
   const license=readFileSync(new URL(`../public/licenses/${library}-cursors.txt`,import.meta.url),'utf8');
   assert.match(license,/MIT License/);
-  assert.ok(license.includes(icon.source.match(/\/[a-f0-9]{40}\//)[0].slice(1,-1)));
 }
 assert.match(readFileSync(new URL('../public/licenses/lucide-cursors.txt',import.meta.url),'utf8'),/ISC License/);
 console.log(`通过：${count} 个三主题本地 SVG、四套独立轮廓、三种手势、热点、方向变换、附加标记、主题重应用、系统恢复、迁移与历史许可。`);

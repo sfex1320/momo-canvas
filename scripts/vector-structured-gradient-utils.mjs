@@ -7,7 +7,7 @@ export const cache=path.resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p12
 export async function ensureBaseline(){
  const file=path.join(cache,'baseline-core-a6164d37.mjs');await fs.mkdir(cache,{recursive:true});
  try{await fs.access(file);return file;}catch{}
- const result=await build({entryPoints:['src/core/vectorRebuild/structured/index.ts'],bundle:true,write:false,format:'esm',platform:'browser',plugins:[{name:'固定基线',setup(b){b.onLoad({filter:/\.tsx?$/},args=>{
+ const result=await build({stdin:{contents:"export {structuredRedraw} from './src/core/vectorRebuild/structured/pipeline';",resolveDir:process.cwd()},bundle:true,write:false,format:'esm',platform:'browser',plugins:[{name:'固定基线',setup(b){b.onLoad({filter:/\.tsx?$/},args=>{
   const relative=path.relative(process.cwd(),args.path).replaceAll('\\','/');if(!relative.startsWith('src/'))return;
   return {loader:relative.endsWith('tsx')?'tsx':'ts',contents:execFileSync('git',['show',`a6164d37cc15222904dce216401e941adec8d150:${relative}`],{encoding:'utf8',maxBuffer:10*1024*1024})};
  });}}]});

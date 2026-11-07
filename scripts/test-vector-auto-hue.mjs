@@ -9,7 +9,7 @@ import {backend,build} from './vector-structured-test-utils.mjs';
 const cache=path.resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p13-vcolor'),out=path.resolve(process.env.MOMO_QA_OUT??'docs/qa/p13/p13-vcolor');
 await fs.mkdir(cache,{recursive:true});await fs.mkdir(out,{recursive:true});
 for(const key of ['TEMP','TMP','TMPDIR'])process.env[key]=cache;
-const entry="export * from './src/core/vectorRebuild/structured/index';export * from './src/core/vectorRebuild/structured/colorMerge';";
+const entry="export {structuredRedraw} from './src/core/vectorRebuild/structured/pipeline';export {fitGradientRegion} from './src/core/vectorRebuild/structured/gradientRegions';export {gradientRgb} from './src/core/vectorRebuild/structured/gradientPaint';export * from './src/core/vectorRebuild/structured/colorMerge';";
 async function load(baseline=false){
  const r=await build({stdin:{contents:entry,resolveDir:process.cwd()},bundle:true,write:false,format:'esm',platform:'node',plugins:baseline?[{name:'第12轮只读对照',setup(b){b.onLoad({filter:/\.ts$/},a=>{const file=path.relative(process.cwd(),a.path).replaceAll('\\','/');if(file.startsWith('src/'))return {loader:'ts',contents:execFileSync('git',['show','2f6083e:'+file],{encoding:'utf8',maxBuffer:10*1024*1024})};});}}]:[]});
  const file=path.join(cache,baseline?'auto-hue-before.mjs':'auto-hue-after.mjs');await fs.writeFile(file,r.outputFiles[0].text);return import(pathToFileURL(file).href+'?'+Date.now());
