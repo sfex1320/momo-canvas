@@ -111,3 +111,33 @@ src-tauri/resources/runtime/prepared/**/*.dll
 tools/vector/tmp/
 /--out=*/
 /交付/
+
+# 2026-11-07 整理：本地工作目录与测试夹具只留本机（work/ 下无入库文件）
+/work/
+/测试素材/
+/转矢量测试/
+# 验收证据只提交说明和汇总 JSON；截图、PSD、压缩包与源码快照留在本地
+docs/qa/**/*.png
+docs/qa/**/*.jpg
+docs/qa/**/*.jpeg
+docs/qa/**/*.webp
+docs/qa/**/*.gif
+docs/qa/**/*.svg
+docs/qa/**/*.psd
+docs/qa/**/*.tif
+docs/qa/**/*.tiff
+docs/qa/**/*.pdf
+docs/qa/**/*.zip
+docs/qa/**/*.7z
+docs/qa/**/*.bin
+docs/qa/**/*.mp4
+docs/qa/**/*.webm
+docs/qa/**/*.mjs
+docs/qa/**/*.cjs
+docs/qa/**/*.ts
+docs/qa/**/*.tsx
+docs/qa/**/*.py
+docs/qa/**/*.rs
+docs/qa/**/*.diff
+docs/qa/**/*.patch
+docs/research/**/*.png

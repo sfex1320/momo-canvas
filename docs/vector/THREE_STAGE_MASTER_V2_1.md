@@ -40,7 +40,7 @@ qwen3.5:9b 两图真实生产观察为 10.192／3.926 秒，原生 Logo 观察 1
 
 ## 1. 依据与边界
 
-本规范合并用户三步要求与根目录 `MOMO_Vector_Edit_Codex_Implementation_v1.md` 正文1.1、第18节及现有V2保真合同。该文档的原图保留、共享边界、约束优先、资产/取消/撤销与验收要求继续生效。原 `STRUCTURE_REDRAW_20261025.md` 保留为调研与阶段证据，恢复与当前队列以本规范、`THREE_STAGE_TASKS_V2_1.md`、`RECOVERY.md` 和最新检查点为准。
+本规范合并用户三步要求与`docs/历史方案/MOMO_Vector_Edit_Codex_Implementation_v1.md` 正文1.1、第18节及现有V2保真合同。该文档的原图保留、共享边界、约束优先、资产/取消/撤销与验收要求继续生效。原 `STRUCTURE_REDRAW_20261025.md` 保留为调研与阶段证据，恢复与当前队列以本规范、`THREE_STAGE_TASKS_V2_1.md`、`RECOVERY.md` 和最新检查点为准。
 
 这是现有图片节点内的专项续开发。保留“图片节点→编辑→矢量重建”，扩展现有面板、任务、模型注册、资产与历史，不另建软件、节点类型、Agent Runtime或模型管理器。`docs/agent/OPEN_SOURCE_MASTER_V2.md` 管理另一条Agent主线，本规范不替代它，不修改其他任务的功能或改动。
 

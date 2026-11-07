@@ -1,6 +1,6 @@
 # VEC-00 接入映射（2026-10-21）
 
-依据：根目录 `MOMO_Vector_Edit_Codex_Implementation_v1.md` 正文1.1，特别是18节。本专项不替代Agent/绘画任务。
+依据：`docs/历史方案/MOMO_Vector_Edit_Codex_Implementation_v1.md` 正文1.1，特别是18节。本专项不替代Agent/绘画任务。
 
 | 链路 | 实际证据 | 复用/边界 |
 |---|---|---|
