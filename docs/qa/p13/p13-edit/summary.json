@@ -1,0 +1,756 @@
+{
+  "finishedAt": "2026-11-06T17:40:34.609Z",
+  "baseline": "2f6083eb4bb1d9a49fbfbb4e3cc50f6478d12dc3",
+  "workspace": "G:\\Project\\momo-wt\\p13-edit",
+  "port": 1470,
+  "sourceHashes": {
+    "src/modules/canvas/PosterPlanOverlay.tsx": "229baefd946c0738b5ea8279195385880e56839f8fa282955c509b4e860f9a09",
+    "src/modules/canvas/QuickElementsPanel.tsx": "64c4cc5bebb8a002848d59885cd35bc631da9bc38d827ffaa1607b5a431a2a52",
+    "src/modules/canvas/parts/AssembleStep.tsx": "14de21a0717ce449199fe35254c33fb7192c5649ec722a079cfbc893e16ad359",
+    "src/modules/canvas/parts/AssemblyLayers.tsx": "544ce541168079767d02fbe4e849a2bf888764c711665323cd4cbe2a009455bd",
+    "src/modules/canvas/parts/PartItemPopover.tsx": "e9dfb4cb00f53faa96ff23c170e5d1e1e935c8d68aea5311d9cddf77e10b172e",
+    "src/modules/canvas/parts/PartSheetTextControls.tsx": "319abb36a16d90cbe48f1c9a6d874edeb336e4d81dc12b88b1554bcf95314dbb",
+    "src/modules/canvas/parts/PartTextControls.tsx": "634bdcd45a9f3cc6b9cf1222625875a9f0911d4131f560bbf056b07852913e27",
+    "src/modules/canvas/quickElements.css": "70e8afd0d7460a473af6d905227a58a74430169b7053c2e10089f2ce595a85ff",
+    "scripts/test-parts-selection-runtime.mjs": "cb19ba08f65c0a28f5bee0fb3144ccea6fcb93156b5c69b739c61a0669fe4135",
+    "scripts/test-parts-undo-steps-runtime.mjs": "855ec0f96d41a889130b8b590224f5a33dabcf768e0ce5e46ab298168262c033",
+    "scripts/run-p13-edit-regressions.mjs": "a2f752b3a0e539b76589d09eb872e309ff8ab5e2360cba5328ad6aa9b804c3eb"
+  },
+  "unchanged": {
+    "src/core/quickElementRules.ts": {
+      "unchanged": true,
+      "sha256": "3d1cb443cd42146c913fdc9939c6d5ddd6d9f4b4c7df40c9756975cef3cea1ef"
+    },
+    "src/core/poster/manualPlan.ts": {
+      "unchanged": true,
+      "sha256": "5a7237d69716fc3e42cbfe64712f8621871e3f87809980b1ba2737e615f2f6bb"
+    },
+    "src/core/partsAssembly.ts": {
+      "unchanged": true,
+      "sha256": "fb426fb932a8e5d66dfdf6b3556516b020fcd2300b90e82c5e5ffea697d12aab"
+    },
+    "src/core/backgroundSession.ts": {
+      "unchanged": true,
+      "sha256": "0316ec399ab654d6fbf1382473686cdfde2e712bc463d4859a593dec6441fe7a"
+    },
+    "src/core/types.ts": {
+      "unchanged": true,
+      "sha256": "f46f2c6b5e960268ba482bcc21421ebe9798462e81399a262c18258c047c0a07"
+    },
+    "src/core/partsPixelWorker.ts": {
+      "unchanged": true,
+      "sha256": "0b53c088941a8d42a1c53430e6022765783f8c48dfa8f03f2a34296b85623e34"
+    },
+    "src/core/partsPixelClient.ts": {
+      "unchanged": true,
+      "sha256": "014c39e0325d2d71075c7c0a785efee7fde17df714ef474b94c92e49fcff961c"
+    }
+  },
+  "tests": [
+    {
+      "script": "scripts/test-parts-selection-runtime.mjs",
+      "exitCode": 0,
+      "passed": 40
+    },
+    {
+      "script": "scripts/test-parts-undo-steps-runtime.mjs",
+      "exitCode": 0,
+      "passed": 22
+    },
+    {
+      "script": "scripts/test-parts-popover-runtime.mjs",
+      "exitCode": 0
+    },
+    {
+      "script": "scripts/test-parts-merge-text.mjs",
+      "exitCode": 0
+    },
+    {
+      "script": "scripts/test-parts-layer-groups-runtime.mjs",
+      "exitCode": 0
+    },
+    {
+      "script": "scripts/test-parts-assembly-cache-runtime.mjs",
+      "exitCode": 0
+    },
+    {
+      "script": "scripts/test-parts-panel-perf-runtime.mjs",
+      "exitCode": 0
+    },
+    {
+      "script": "tsc（npm run build 的首段）",
+      "exitCode": 0
+    },
+    {
+      "script": "npm run build -- --configLoader runner --outDir work/build-cache/p13-edit/dist",
+      "exitCode": 0
+    }
+  ],
+  "fixture": {
+    "path": "work/build-cache/parts-fixtures/real-20261106/job.fixture.json",
+    "bytes": 4398237,
+    "items": 6,
+    "sha256": "bbae2eff9940012f52760eb0416a01e21f83ff8c1fa29530288e2c7ee0828a0c"
+  },
+  "performance": {
+    "selection": {
+      "workload": "Ctrl 切换、单框/双框往返移动、相交框选与 Shift 追加",
+      "count": 478,
+      "p95": 7.7000000001862645,
+      "max": 16.90000000037253,
+      "metric": "同显示帧输入到 React 提交和布局的主线程工作量，不含 vsync 空闲"
+    },
+    "multiResize": {
+      "count": 321,
+      "p95": 4.5,
+      "max": 9.899999999906868,
+      "metric": "真实多框缩放输入至 React 提交和布局，同显示帧工作量之和"
+    },
+    "undo": {
+      "samples": [
+        5.7000000001862645,
+        3.7999999998137355,
+        3,
+        3.3000000002793968,
+        2.8000000002793968,
+        3,
+        3.1000000000931323,
+        2.7999999998137355,
+        3.099999999627471,
+        2.7999999998137355,
+        2.6000000000931323,
+        2.7999999998137355,
+        2.6000000000931323,
+        2.5,
+        2.8999999999068677,
+        2.5,
+        2.6999999997206032,
+        2.7000000001862645,
+        2.6000000000931323,
+        2.6999999997206032,
+        2.7999999998137355,
+        2.8999999999068677,
+        2.7000000001862645,
+        2.599999999627471,
+        2.599999999627471,
+        2.5,
+        2.5,
+        2.7999999998137355,
+        2.6000000000931323,
+        2.8000000002793968,
+        2.7000000001862645
+      ],
+      "longTasks": [],
+      "max": 5.7000000001862645,
+      "p95": 3.7999999998137355
+    },
+    "assemblyBefore": {
+      "p95": 18.700000000186265,
+      "max": 24.899999999906868
+    },
+    "assemblyAfter": {
+      "count": 50,
+      "p95": 5.899999999906868,
+      "max": 17.100000000558794,
+      "metric": "输入事件至 React 提交及布局的每显示帧工作时长，排除等待 vsync",
+      "samples": [
+        {
+          "raf": 134,
+          "ms": 0.6000000000931323
+        },
+        {
+          "raf": 136,
+          "ms": 17.100000000558794
+        },
+        {
+          "raf": 139,
+          "ms": 5.500000000465661
+        },
+        {
+          "raf": 141,
+          "ms": 0.900000000372529
+        },
+        {
+          "raf": 143,
+          "ms": 5.599999999627471
+        },
+        {
+          "raf": 145,
+          "ms": 1.3000000002793968
+        },
+        {
+          "raf": 147,
+          "ms": 5.699999999720603
+        },
+        {
+          "raf": 149,
+          "ms": 0.6999999997206032
+        },
+        {
+          "raf": 151,
+          "ms": 5.200000000651926
+        },
+        {
+          "raf": 153,
+          "ms": 1.3000000002793968
+        },
+        {
+          "raf": 155,
+          "ms": 5.7999999998137355
+        },
+        {
+          "raf": 157,
+          "ms": 0.7000000001862645
+        },
+        {
+          "raf": 159,
+          "ms": 5.400000000372529
+        },
+        {
+          "raf": 161,
+          "ms": 1.2999999998137355
+        },
+        {
+          "raf": 163,
+          "ms": 5.7000000001862645
+        },
+        {
+          "raf": 165,
+          "ms": 0.6000000000931323
+        },
+        {
+          "raf": 167,
+          "ms": 5.5
+        },
+        {
+          "raf": 169,
+          "ms": 1.3999999999068677
+        },
+        {
+          "raf": 171,
+          "ms": 5.499999999534339
+        },
+        {
+          "raf": 173,
+          "ms": 0.7000000001862645
+        },
+        {
+          "raf": 175,
+          "ms": 0.20000000018626451
+        },
+        {
+          "raf": 178,
+          "ms": 0.39999999990686774
+        },
+        {
+          "raf": 181,
+          "ms": 0.7000000001862645
+        },
+        {
+          "raf": 184,
+          "ms": 0.5000000004656613
+        },
+        {
+          "raf": 188,
+          "ms": 0.09999999962747097
+        },
+        {
+          "raf": 193,
+          "ms": 0.39999999990686774
+        },
+        {
+          "raf": 194,
+          "ms": 4.7999999998137355
+        },
+        {
+          "raf": 208,
+          "ms": 0.2999999998137355
+        },
+        {
+          "raf": 209,
+          "ms": 0.19999999972060323
+        },
+        {
+          "raf": 210,
+          "ms": 0.20000000018626451
+        },
+        {
+          "raf": 211,
+          "ms": 0.10000000009313226
+        },
+        {
+          "raf": 212,
+          "ms": 0.19999999972060323
+        },
+        {
+          "raf": 213,
+          "ms": 0.19999999972060323
+        },
+        {
+          "raf": 214,
+          "ms": 0.3000000002793968
+        },
+        {
+          "raf": 215,
+          "ms": 0.20000000018626451
+        },
+        {
+          "raf": 216,
+          "ms": 7.2000000001862645
+        },
+        {
+          "raf": 222,
+          "ms": 0.6000000000931323
+        },
+        {
+          "raf": 225,
+          "ms": 0.4999999995343387
+        },
+        {
+          "raf": 226,
+          "ms": 0.10000000009313226
+        },
+        {
+          "raf": 227,
+          "ms": 0.10000000009313226
+        },
+        {
+          "raf": 228,
+          "ms": 0.19999999972060323
+        },
+        {
+          "raf": 229,
+          "ms": 0.10000000009313226
+        },
+        {
+          "raf": 230,
+          "ms": 0.10000000009313226
+        },
+        {
+          "raf": 231,
+          "ms": 0.10000000009313226
+        },
+        {
+          "raf": 232,
+          "ms": 0.09999999962747097
+        },
+        {
+          "raf": 233,
+          "ms": 0.20000000018626451
+        },
+        {
+          "raf": 234,
+          "ms": 0.20000000018626451
+        },
+        {
+          "raf": 235,
+          "ms": 0.10000000009313226
+        },
+        {
+          "raf": 236,
+          "ms": 0.19999999972060323
+        },
+        {
+          "raf": 237,
+          "ms": 5.899999999906868
+        }
+      ]
+    },
+    "layerSelection": {
+      "count": 38,
+      "p95": 4,
+      "max": 6.099999999627471
+    },
+    "panelTargets": {
+      "interactionP95": false,
+      "singleRow": true,
+      "progressRows": true,
+      "progressPanel": true,
+      "progressStatus": true
+    },
+    "panelScenarios": [
+      {
+        "name": "popover-open-close",
+        "median": 6.399999999906868,
+        "p95": 21.800000000279397,
+        "max": 23.800000000279397,
+        "count": 25
+      },
+      {
+        "name": "check-one",
+        "median": 10.799999999813735,
+        "p95": 10.799999999813735,
+        "max": 10.799999999813735,
+        "count": 1
+      },
+      {
+        "name": "drag-check-ten",
+        "median": 6.2000000001862645,
+        "p95": 12.799999999813735,
+        "max": 12.799999999813735,
+        "count": 11
+      },
+      {
+        "name": "select-all-invert",
+        "median": 12.949999999487773,
+        "p95": 15.100000000093132,
+        "max": 15.399999999906868,
+        "count": 20
+      },
+      {
+        "name": "shift-range-selection",
+        "median": 7.149999999906868,
+        "p95": 7.899999999906868,
+        "max": 7.899999999906868,
+        "count": 10
+      },
+      {
+        "name": "progress-only-five-seconds",
+        "median": 0,
+        "p95": 0,
+        "max": 0,
+        "count": 0
+      },
+      {
+        "name": "interact-during-progress",
+        "median": 6.299999999348074,
+        "p95": 62.200000000186265,
+        "max": 62.200000000186265,
+        "count": 13
+      }
+    ]
+  },
+  "build": {
+    "includesTsc": true,
+    "command": "npm run build -- --configLoader runner --outDir work/build-cache/p13-edit/dist",
+    "buildExit": 0,
+    "artifact": "work/build-cache/p13-edit/dist/index.html",
+    "sha256": "5ab4110587a2893fc03ab1d0651c439e1837267ee97708301e22532bcfef1938"
+  },
+  "limitations": [
+    "OCR/LaMa/桌面 IPC 为离线桩；未启动 MOMO、未做原生 GUI 手感验收",
+    "未发真实模型请求；未提交或推送",
+    "附加性能统计仍有差距：P10 弹窗开关 P95 21.8ms、运行中切换预览 P95 62.2ms，超过 16ms。原脚本对这两项未设退出门禁；其单行更新、进度只刷新状态栏等门禁通过。本任务多框缩放 ≤16ms、单次撤销 ≤50ms 已达标；未调整任何旧断言。"
+  ],
+  "screenshots": {
+    "files": [
+      {
+        "capturedPath": "G:\\Project\\momo-wt\\p13-edit\\docs\\qa\\p13\\p13-edit\\regressions\\assembly-cache\\test-assembly-black.png",
+        "relative": "regressions/assembly-cache/test-assembly-black.png",
+        "retained": false,
+        "currentPath": "G:\\Project\\momo-wt\\p13-edit\\work\\build-cache\\p13-edit\\qa-screenshots\\regressions\\assembly-cache\\test-assembly-black.png",
+        "bytes": 94167
+      },
+      {
+        "capturedPath": "G:\\Project\\momo-wt\\p13-edit\\docs\\qa\\p13\\p13-edit\\regressions\\assembly-cache\\test-assembly-dark.png",
+        "relative": "regressions/assembly-cache/test-assembly-dark.png",
+        "retained": false,
+        "currentPath": "G:\\Project\\momo-wt\\p13-edit\\work\\build-cache\\p13-edit\\qa-screenshots\\regressions\\assembly-cache\\test-assembly-dark.png",
+        "bytes": 95646
+      },
+      {
+        "capturedPath": "G:\\Project\\momo-wt\\p13-edit\\docs\\qa\\p13\\p13-edit\\regressions\\assembly-cache\\test-assembly-light.png",
+        "relative": "regressions/assembly-cache/test-assembly-light.png",
+        "retained": true,
+        "currentPath": "G:\\Project\\momo-wt\\p13-edit\\docs\\qa\\p13\\p13-edit\\regressions\\assembly-cache\\test-assembly-light.png",
+        "bytes": 94467
+      },
+      {
+        "capturedPath": "G:\\Project\\momo-wt\\p13-edit\\docs\\qa\\p13\\p13-edit\\regressions\\layer-groups\\layers-black.png",
+        "relative": "regressions/layer-groups/layers-black.png",
+        "retained": true,
+        "currentPath": "G:\\Project\\momo-wt\\p13-edit\\docs\\qa\\p13\\p13-edit\\regressions\\layer-groups\\layers-black.png",
+        "bytes": 73698
+      },
+      {
+        "capturedPath": "G:\\Project\\momo-wt\\p13-edit\\docs\\qa\\p13\\p13-edit\\regressions\\layer-groups\\layers-dark.png",
+        "relative": "regressions/layer-groups/layers-dark.png",
+        "retained": false,
+        "currentPath": "G:\\Project\\momo-wt\\p13-edit\\work\\build-cache\\p13-edit\\qa-screenshots\\regressions\\layer-groups\\layers-dark.png",
+        "bytes": 74788
+      },
+      {
+        "capturedPath": "G:\\Project\\momo-wt\\p13-edit\\docs\\qa\\p13\\p13-edit\\regressions\\layer-groups\\layers-light.png",
+        "relative": "regressions/layer-groups/layers-light.png",
+        "retained": false,
+        "currentPath": "G:\\Project\\momo-wt\\p13-edit\\work\\build-cache\\p13-edit\\qa-screenshots\\regressions\\layer-groups\\layers-light.png",
+        "bytes": 74299
+      },
+      {
+        "capturedPath": "G:\\Project\\momo-wt\\p13-edit\\docs\\qa\\p13\\p13-edit\\regressions\\popover\\batch-black-1280.png",
+        "relative": "regressions/popover/batch-black-1280.png",
+        "retained": false,
+        "currentPath": "G:\\Project\\momo-wt\\p13-edit\\work\\build-cache\\p13-edit\\qa-screenshots\\regressions\\popover\\batch-black-1280.png",
+        "bytes": 126823
+      },
+      {
+        "capturedPath": "G:\\Project\\momo-wt\\p13-edit\\docs\\qa\\p13\\p13-edit\\regressions\\popover\\batch-black-1440.png",
+        "relative": "regressions/popover/batch-black-1440.png",
+        "retained": false,
+        "currentPath": "G:\\Project\\momo-wt\\p13-edit\\work\\build-cache\\p13-edit\\qa-screenshots\\regressions\\popover\\batch-black-1440.png",
+        "bytes": 129963
+      },
+      {
+        "capturedPath": "G:\\Project\\momo-wt\\p13-edit\\docs\\qa\\p13\\p13-edit\\regressions\\popover\\batch-dark-1280.png",
+        "relative": "regressions/popover/batch-dark-1280.png",
+        "retained": false,
+        "currentPath": "G:\\Project\\momo-wt\\p13-edit\\work\\build-cache\\p13-edit\\qa-screenshots\\regressions\\popover\\batch-dark-1280.png",
+        "bytes": 131593
+      },
+      {
+        "capturedPath": "G:\\Project\\momo-wt\\p13-edit\\docs\\qa\\p13\\p13-edit\\regressions\\popover\\batch-dark-1440.png",
+        "relative": "regressions/popover/batch-dark-1440.png",
+        "retained": false,
+        "currentPath": "G:\\Project\\momo-wt\\p13-edit\\work\\build-cache\\p13-edit\\qa-screenshots\\regressions\\popover\\batch-dark-1440.png",
+        "bytes": 134544
+      },
+      {
+        "capturedPath": "G:\\Project\\momo-wt\\p13-edit\\docs\\qa\\p13\\p13-edit\\regressions\\popover\\batch-light-1280.png",
+        "relative": "regressions/popover/batch-light-1280.png",
+        "retained": true,
+        "currentPath": "G:\\Project\\momo-wt\\p13-edit\\docs\\qa\\p13\\p13-edit\\regressions\\popover\\batch-light-1280.png",
+        "bytes": 121992
+      },
+      {
+        "capturedPath": "G:\\Project\\momo-wt\\p13-edit\\docs\\qa\\p13\\p13-edit\\regressions\\popover\\batch-light-1440.png",
+        "relative": "regressions/popover/batch-light-1440.png",
+        "retained": false,
+        "currentPath": "G:\\Project\\momo-wt\\p13-edit\\work\\build-cache\\p13-edit\\qa-screenshots\\regressions\\popover\\batch-light-1440.png",
+        "bytes": 125218
+      },
+      {
+        "capturedPath": "G:\\Project\\momo-wt\\p13-edit\\docs\\qa\\p13\\p13-edit\\regressions\\popover\\item-step2-black-1280.png",
+        "relative": "regressions/popover/item-step2-black-1280.png",
+        "retained": false,
+        "currentPath": "G:\\Project\\momo-wt\\p13-edit\\work\\build-cache\\p13-edit\\qa-screenshots\\regressions\\popover\\item-step2-black-1280.png",
+        "bytes": 135089
+      },
+      {
+        "capturedPath": "G:\\Project\\momo-wt\\p13-edit\\docs\\qa\\p13\\p13-edit\\regressions\\popover\\item-step2-black-1440.png",
+        "relative": "regressions/popover/item-step2-black-1440.png",
+        "retained": false,
+        "currentPath": "G:\\Project\\momo-wt\\p13-edit\\work\\build-cache\\p13-edit\\qa-screenshots\\regressions\\popover\\item-step2-black-1440.png",
+        "bytes": 140963
+      },
+      {
+        "capturedPath": "G:\\Project\\momo-wt\\p13-edit\\docs\\qa\\p13\\p13-edit\\regressions\\popover\\item-step2-dark-1280.png",
+        "relative": "regressions/popover/item-step2-dark-1280.png",
+        "retained": false,
+        "currentPath": "G:\\Project\\momo-wt\\p13-edit\\work\\build-cache\\p13-edit\\qa-screenshots\\regressions\\popover\\item-step2-dark-1280.png",
+        "bytes": 139098
+      },
+      {
+        "capturedPath": "G:\\Project\\momo-wt\\p13-edit\\docs\\qa\\p13\\p13-edit\\regressions\\popover\\item-step2-dark-1440.png",
+        "relative": "regressions/popover/item-step2-dark-1440.png",
+        "retained": false,
+        "currentPath": "G:\\Project\\momo-wt\\p13-edit\\work\\build-cache\\p13-edit\\qa-screenshots\\regressions\\popover\\item-step2-dark-1440.png",
+        "bytes": 145491
+      },
+      {
+        "capturedPath": "G:\\Project\\momo-wt\\p13-edit\\docs\\qa\\p13\\p13-edit\\regressions\\popover\\item-step2-light-1280.png",
+        "relative": "regressions/popover/item-step2-light-1280.png",
+        "retained": false,
+        "currentPath": "G:\\Project\\momo-wt\\p13-edit\\work\\build-cache\\p13-edit\\qa-screenshots\\regressions\\popover\\item-step2-light-1280.png",
+        "bytes": 130800
+      },
+      {
+        "capturedPath": "G:\\Project\\momo-wt\\p13-edit\\docs\\qa\\p13\\p13-edit\\regressions\\popover\\item-step2-light-1440.png",
+        "relative": "regressions/popover/item-step2-light-1440.png",
+        "retained": false,
+        "currentPath": "G:\\Project\\momo-wt\\p13-edit\\work\\build-cache\\p13-edit\\qa-screenshots\\regressions\\popover\\item-step2-light-1440.png",
+        "bytes": 136899
+      },
+      {
+        "capturedPath": "G:\\Project\\momo-wt\\p13-edit\\docs\\qa\\p13\\p13-edit\\regressions\\popover\\item-step3-black-1280.png",
+        "relative": "regressions/popover/item-step3-black-1280.png",
+        "retained": false,
+        "currentPath": "G:\\Project\\momo-wt\\p13-edit\\work\\build-cache\\p13-edit\\qa-screenshots\\regressions\\popover\\item-step3-black-1280.png",
+        "bytes": 151928
+      },
+      {
+        "capturedPath": "G:\\Project\\momo-wt\\p13-edit\\docs\\qa\\p13\\p13-edit\\regressions\\popover\\item-step3-black-1440.png",
+        "relative": "regressions/popover/item-step3-black-1440.png",
+        "retained": false,
+        "currentPath": "G:\\Project\\momo-wt\\p13-edit\\work\\build-cache\\p13-edit\\qa-screenshots\\regressions\\popover\\item-step3-black-1440.png",
+        "bytes": 155161
+      },
+      {
+        "capturedPath": "G:\\Project\\momo-wt\\p13-edit\\docs\\qa\\p13\\p13-edit\\regressions\\popover\\item-step3-dark-1280.png",
+        "relative": "regressions/popover/item-step3-dark-1280.png",
+        "retained": false,
+        "currentPath": "G:\\Project\\momo-wt\\p13-edit\\work\\build-cache\\p13-edit\\qa-screenshots\\regressions\\popover\\item-step3-dark-1280.png",
+        "bytes": 157589
+      },
+      {
+        "capturedPath": "G:\\Project\\momo-wt\\p13-edit\\docs\\qa\\p13\\p13-edit\\regressions\\popover\\item-step3-dark-1440.png",
+        "relative": "regressions/popover/item-step3-dark-1440.png",
+        "retained": false,
+        "currentPath": "G:\\Project\\momo-wt\\p13-edit\\work\\build-cache\\p13-edit\\qa-screenshots\\regressions\\popover\\item-step3-dark-1440.png",
+        "bytes": 160472
+      },
+      {
+        "capturedPath": "G:\\Project\\momo-wt\\p13-edit\\docs\\qa\\p13\\p13-edit\\regressions\\popover\\item-step3-light-1280.png",
+        "relative": "regressions/popover/item-step3-light-1280.png",
+        "retained": false,
+        "currentPath": "G:\\Project\\momo-wt\\p13-edit\\work\\build-cache\\p13-edit\\qa-screenshots\\regressions\\popover\\item-step3-light-1280.png",
+        "bytes": 148975
+      },
+      {
+        "capturedPath": "G:\\Project\\momo-wt\\p13-edit\\docs\\qa\\p13\\p13-edit\\regressions\\popover\\item-step3-light-1440.png",
+        "relative": "regressions/popover/item-step3-light-1440.png",
+        "retained": false,
+        "currentPath": "G:\\Project\\momo-wt\\p13-edit\\work\\build-cache\\p13-edit\\qa-screenshots\\regressions\\popover\\item-step3-light-1440.png",
+        "bytes": 152262
+      },
+      {
+        "capturedPath": "G:\\Project\\momo-wt\\p13-edit\\docs\\qa\\p13\\p13-edit\\regressions\\popover\\list-black-1280.png",
+        "relative": "regressions/popover/list-black-1280.png",
+        "retained": false,
+        "currentPath": "G:\\Project\\momo-wt\\p13-edit\\work\\build-cache\\p13-edit\\qa-screenshots\\regressions\\popover\\list-black-1280.png",
+        "bytes": 89140
+      },
+      {
+        "capturedPath": "G:\\Project\\momo-wt\\p13-edit\\docs\\qa\\p13\\p13-edit\\regressions\\popover\\list-black-1440.png",
+        "relative": "regressions/popover/list-black-1440.png",
+        "retained": false,
+        "currentPath": "G:\\Project\\momo-wt\\p13-edit\\work\\build-cache\\p13-edit\\qa-screenshots\\regressions\\popover\\list-black-1440.png",
+        "bytes": 89773
+      },
+      {
+        "capturedPath": "G:\\Project\\momo-wt\\p13-edit\\docs\\qa\\p13\\p13-edit\\regressions\\popover\\list-dark-1280.png",
+        "relative": "regressions/popover/list-dark-1280.png",
+        "retained": false,
+        "currentPath": "G:\\Project\\momo-wt\\p13-edit\\work\\build-cache\\p13-edit\\qa-screenshots\\regressions\\popover\\list-dark-1280.png",
+        "bytes": 90104
+      },
+      {
+        "capturedPath": "G:\\Project\\momo-wt\\p13-edit\\docs\\qa\\p13\\p13-edit\\regressions\\popover\\list-dark-1440.png",
+        "relative": "regressions/popover/list-dark-1440.png",
+        "retained": false,
+        "currentPath": "G:\\Project\\momo-wt\\p13-edit\\work\\build-cache\\p13-edit\\qa-screenshots\\regressions\\popover\\list-dark-1440.png",
+        "bytes": 92688
+      },
+      {
+        "capturedPath": "G:\\Project\\momo-wt\\p13-edit\\docs\\qa\\p13\\p13-edit\\regressions\\popover\\list-light-1280.png",
+        "relative": "regressions/popover/list-light-1280.png",
+        "retained": false,
+        "currentPath": "G:\\Project\\momo-wt\\p13-edit\\work\\build-cache\\p13-edit\\qa-screenshots\\regressions\\popover\\list-light-1280.png",
+        "bytes": 87482
+      },
+      {
+        "capturedPath": "G:\\Project\\momo-wt\\p13-edit\\docs\\qa\\p13\\p13-edit\\regressions\\popover\\list-light-1440.png",
+        "relative": "regressions/popover/list-light-1440.png",
+        "retained": false,
+        "currentPath": "G:\\Project\\momo-wt\\p13-edit\\work\\build-cache\\p13-edit\\qa-screenshots\\regressions\\popover\\list-light-1440.png",
+        "bytes": 88325
+      },
+      {
+        "capturedPath": "G:\\Project\\momo-wt\\p13-edit\\docs\\qa\\p13\\p13-edit\\regressions\\popover\\merge-black-1280.png",
+        "relative": "regressions/popover/merge-black-1280.png",
+        "retained": false,
+        "currentPath": "G:\\Project\\momo-wt\\p13-edit\\work\\build-cache\\p13-edit\\qa-screenshots\\regressions\\popover\\merge-black-1280.png",
+        "bytes": 90076
+      },
+      {
+        "capturedPath": "G:\\Project\\momo-wt\\p13-edit\\docs\\qa\\p13\\p13-edit\\regressions\\popover\\merge-black-1440.png",
+        "relative": "regressions/popover/merge-black-1440.png",
+        "retained": false,
+        "currentPath": "G:\\Project\\momo-wt\\p13-edit\\work\\build-cache\\p13-edit\\qa-screenshots\\regressions\\popover\\merge-black-1440.png",
+        "bytes": 91824
+      },
+      {
+        "capturedPath": "G:\\Project\\momo-wt\\p13-edit\\docs\\qa\\p13\\p13-edit\\regressions\\popover\\merge-dark-1280.png",
+        "relative": "regressions/popover/merge-dark-1280.png",
+        "retained": false,
+        "currentPath": "G:\\Project\\momo-wt\\p13-edit\\work\\build-cache\\p13-edit\\qa-screenshots\\regressions\\popover\\merge-dark-1280.png",
+        "bytes": 91989
+      },
+      {
+        "capturedPath": "G:\\Project\\momo-wt\\p13-edit\\docs\\qa\\p13\\p13-edit\\regressions\\popover\\merge-dark-1440.png",
+        "relative": "regressions/popover/merge-dark-1440.png",
+        "retained": false,
+        "currentPath": "G:\\Project\\momo-wt\\p13-edit\\work\\build-cache\\p13-edit\\qa-screenshots\\regressions\\popover\\merge-dark-1440.png",
+        "bytes": 94227
+      },
+      {
+        "capturedPath": "G:\\Project\\momo-wt\\p13-edit\\docs\\qa\\p13\\p13-edit\\regressions\\popover\\merge-light-1280.png",
+        "relative": "regressions/popover/merge-light-1280.png",
+        "retained": false,
+        "currentPath": "G:\\Project\\momo-wt\\p13-edit\\work\\build-cache\\p13-edit\\qa-screenshots\\regressions\\popover\\merge-light-1280.png",
+        "bytes": 88256
+      },
+      {
+        "capturedPath": "G:\\Project\\momo-wt\\p13-edit\\docs\\qa\\p13\\p13-edit\\regressions\\popover\\merge-light-1440.png",
+        "relative": "regressions/popover/merge-light-1440.png",
+        "retained": false,
+        "currentPath": "G:\\Project\\momo-wt\\p13-edit\\work\\build-cache\\p13-edit\\qa-screenshots\\regressions\\popover\\merge-light-1440.png",
+        "bytes": 89653
+      },
+      {
+        "capturedPath": "G:\\Project\\momo-wt\\p13-edit\\docs\\qa\\p13\\p13-edit\\regressions\\popover\\nested-black-1280.png",
+        "relative": "regressions/popover/nested-black-1280.png",
+        "retained": false,
+        "currentPath": "G:\\Project\\momo-wt\\p13-edit\\work\\build-cache\\p13-edit\\qa-screenshots\\regressions\\popover\\nested-black-1280.png",
+        "bytes": 88787
+      },
+      {
+        "capturedPath": "G:\\Project\\momo-wt\\p13-edit\\docs\\qa\\p13\\p13-edit\\regressions\\popover\\nested-black-1440.png",
+        "relative": "regressions/popover/nested-black-1440.png",
+        "retained": false,
+        "currentPath": "G:\\Project\\momo-wt\\p13-edit\\work\\build-cache\\p13-edit\\qa-screenshots\\regressions\\popover\\nested-black-1440.png",
+        "bytes": 89855
+      },
+      {
+        "capturedPath": "G:\\Project\\momo-wt\\p13-edit\\docs\\qa\\p13\\p13-edit\\regressions\\popover\\nested-dark-1280.png",
+        "relative": "regressions/popover/nested-dark-1280.png",
+        "retained": false,
+        "currentPath": "G:\\Project\\momo-wt\\p13-edit\\work\\build-cache\\p13-edit\\qa-screenshots\\regressions\\popover\\nested-dark-1280.png",
+        "bytes": 90607
+      },
+      {
+        "capturedPath": "G:\\Project\\momo-wt\\p13-edit\\docs\\qa\\p13\\p13-edit\\regressions\\popover\\nested-dark-1440.png",
+        "relative": "regressions/popover/nested-dark-1440.png",
+        "retained": false,
+        "currentPath": "G:\\Project\\momo-wt\\p13-edit\\work\\build-cache\\p13-edit\\qa-screenshots\\regressions\\popover\\nested-dark-1440.png",
+        "bytes": 92052
+      },
+      {
+        "capturedPath": "G:\\Project\\momo-wt\\p13-edit\\docs\\qa\\p13\\p13-edit\\regressions\\popover\\nested-light-1280.png",
+        "relative": "regressions/popover/nested-light-1280.png",
+        "retained": false,
+        "currentPath": "G:\\Project\\momo-wt\\p13-edit\\work\\build-cache\\p13-edit\\qa-screenshots\\regressions\\popover\\nested-light-1280.png",
+        "bytes": 86637
+      },
+      {
+        "capturedPath": "G:\\Project\\momo-wt\\p13-edit\\docs\\qa\\p13\\p13-edit\\regressions\\popover\\nested-light-1440.png",
+        "relative": "regressions/popover/nested-light-1440.png",
+        "retained": false,
+        "currentPath": "G:\\Project\\momo-wt\\p13-edit\\work\\build-cache\\p13-edit\\qa-screenshots\\regressions\\popover\\nested-light-1440.png",
+        "bytes": 87840
+      },
+      {
+        "capturedPath": "G:\\Project\\momo-wt\\p13-edit\\docs\\qa\\p13\\p13-edit\\selection\\resize-black.png",
+        "relative": "selection/resize-black.png",
+        "retained": true,
+        "currentPath": "G:\\Project\\momo-wt\\p13-edit\\docs\\qa\\p13\\p13-edit\\selection\\resize-black.png",
+        "bytes": 98711
+      },
+      {
+        "capturedPath": "G:\\Project\\momo-wt\\p13-edit\\docs\\qa\\p13\\p13-edit\\selection\\resize-dark.png",
+        "relative": "selection/resize-dark.png",
+        "retained": true,
+        "currentPath": "G:\\Project\\momo-wt\\p13-edit\\docs\\qa\\p13\\p13-edit\\selection\\resize-dark.png",
+        "bytes": 100643
+      },
+      {
+        "capturedPath": "G:\\Project\\momo-wt\\p13-edit\\docs\\qa\\p13\\p13-edit\\selection\\resize-light.png",
+        "relative": "selection/resize-light.png",
+        "retained": true,
+        "currentPath": "G:\\Project\\momo-wt\\p13-edit\\docs\\qa\\p13\\p13-edit\\selection\\resize-light.png",
+        "bytes": 96738
+      }
+    ],
+    "retainedCount": 6,
+    "archiveRoot": "G:\\Project\\momo-wt\\p13-edit\\work\\build-cache\\p13-edit\\qa-screenshots"
+  }
+}

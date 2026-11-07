@@ -1,0 +1,2658 @@
+{
+  "baselineTree": "b5afa6673cbef38b7835831c3c8cd50e74a5c02e",
+  "scope": "当前工作区；不读取其他工作区或 AppData",
+  "searchMethod": {
+    "entry": "src/main.tsx",
+    "ast": "TypeScript AST：静态 import/export、字面 import()、new URL、Worker；剥离 ?/# 后解析路径与 index。",
+    "text": "src、scripts、tools、integrations、uxp-bridge、src-tauri、根配置和隐藏配置，以及其他工作区内文本；逐个文件名/导出名搜索，区分同名字段与消费者。",
+    "dynamic": "另查 import.meta.glob、?worker/?raw、字符串拼接与脚本数组构造路径；new Worker(new URL(...)) 已纳入图。",
+    "excluded": "node_modules 只读依赖；.git、work 与 docs 不作为生产引用入口。历史说明不证明使用。"
+  },
+  "categories": [
+    {
+      "file": "src/core/agentRuntime/audioCurrentUse.ts",
+      "category": "B",
+      "action": "保留",
+      "references": [
+        "scripts/test-agent-audio-current-use.mjs"
+      ],
+      "feature": "音频/目标继续、审阅或任务处置的业务模型仍在；这个旧宿主/评估模块未进入生产 import 图。",
+      "recommendation": "保留；另轮确认旧宿主与现役会话控制器的关系后决定是否整合或退役。",
+      "incoming": []
+    },
+    {
+      "file": "src/core/agentRuntime/goalContinuationWindowHost.ts",
+      "category": "B",
+      "action": "保留",
+      "references": [
+        "scripts/test-agent-goal-continuation-window.mjs"
+      ],
+      "feature": "音频/目标继续、审阅或任务处置的业务模型仍在；这个旧宿主/评估模块未进入生产 import 图。",
+      "recommendation": "保留；另轮确认旧宿主与现役会话控制器的关系后决定是否整合或退役。",
+      "incoming": []
+    },
+    {
+      "file": "src/core/agentRuntime/goalNegativeImageReconcile.ts",
+      "category": "B",
+      "action": "保留",
+      "references": [
+        "scripts/test-negative-image-reconcile.mjs"
+      ],
+      "feature": "音频/目标继续、审阅或任务处置的业务模型仍在；这个旧宿主/评估模块未进入生产 import 图。",
+      "recommendation": "保留；另轮确认旧宿主与现役会话控制器的关系后决定是否整合或退役。",
+      "incoming": []
+    },
+    {
+      "file": "src/core/agentRuntime/knownInvalidContentReviewHost.ts",
+      "category": "B",
+      "action": "保留",
+      "references": [
+        "scripts/test-agent-known-invalid-content-review.mjs"
+      ],
+      "feature": "音频/目标继续、审阅或任务处置的业务模型仍在；这个旧宿主/评估模块未进入生产 import 图。",
+      "recommendation": "保留；另轮确认旧宿主与现役会话控制器的关系后决定是否整合或退役。",
+      "incoming": []
+    },
+    {
+      "file": "src/core/agentRuntime/taskDispositionHost.ts",
+      "category": "B",
+      "action": "保留",
+      "references": [
+        "scripts/test-agent-task-disposition.mjs"
+      ],
+      "feature": "音频/目标继续、审阅或任务处置的业务模型仍在；这个旧宿主/评估模块未进入生产 import 图。",
+      "recommendation": "保留；另轮确认旧宿主与现役会话控制器的关系后决定是否整合或退役。",
+      "incoming": []
+    },
+    {
+      "file": "src/core/agentRuntime/workflowTemplates.ts",
+      "category": "B",
+      "action": "保留",
+      "references": [
+        "scripts/qa/director-d1.tsx → AutonomousPanel.tsx"
+      ],
+      "feature": "音频/目标继续、审阅或任务处置的业务模型仍在；这个旧宿主/评估模块未进入生产 import 图。",
+      "recommendation": "保留；另轮确认旧宿主与现役会话控制器的关系后决定是否整合或退役。",
+      "incoming": [
+        "src/modules/agent/AutonomousPanel.tsx"
+      ]
+    },
+    {
+      "file": "src/core/artboard.ts",
+      "category": "B",
+      "action": "保留",
+      "references": [
+        "scripts/qa/extraAudit.ts",
+        "scripts/test-canvas-drag-perf-runtime.mjs → DesignTools/ProductionPanel"
+      ],
+      "feature": "独立平面设计工作台入口已下线，源模块和旧版打印/刀线/交互回归仍在；持久化兼容字段保留。",
+      "recommendation": "本轮保留；建议以后将旧工作台测试与源码作为同一决策审阅，先确认现役导出覆盖。",
+      "incoming": [
+        "src/modules/canvas/DesignTools.tsx",
+        "src/modules/canvas/ProductionPanel.tsx"
+      ]
+    },
+    {
+      "file": "src/core/comfyBindings.ts",
+      "category": "A",
+      "action": "删除",
+      "incoming": [],
+      "reason": "无生产、脚本、工具或配置消费者；文件名及导出符号的命中均为自身实现、同名持久化字段或历史说明。"
+    },
+    {
+      "file": "src/core/cursorCatalog.ts",
+      "category": "C",
+      "action": "保留",
+      "references": [
+        "scripts/test-cursor-theme.mjs:4",
+        "scripts/qa/cursor-preview.mjs:54",
+        "scripts/import-cursor-icons.py:34"
+      ],
+      "reason": "测试读取且维护生成脚本写入此路径；有非测试工具引用，不能判 A。"
+    },
+    {
+      "file": "src/core/cutline.ts",
+      "category": "B",
+      "action": "保留",
+      "references": [
+        "scripts/qa/deep.tsx",
+        "scripts/test-canvas-drag-perf-runtime.mjs → ProductionPanel"
+      ],
+      "feature": "独立平面设计工作台入口已下线，源模块和旧版打印/刀线/交互回归仍在；持久化兼容字段保留。",
+      "recommendation": "本轮保留；建议以后将旧工作台测试与源码作为同一决策审阅，先确认现役导出覆盖。",
+      "incoming": [
+        "src/modules/canvas/ProductionPanel.tsx"
+      ]
+    },
+    {
+      "file": "src/core/directorQuick.ts",
+      "category": "A",
+      "action": "删除",
+      "incoming": [],
+      "reason": "无生产、脚本、工具或配置消费者；文件名及导出符号的命中均为自身实现、同名持久化字段或历史说明。"
+    },
+    {
+      "file": "src/core/lnk.ts",
+      "category": "A",
+      "action": "删除",
+      "incoming": [],
+      "reason": "无生产、脚本、工具或配置消费者；文件名及导出符号的命中均为自身实现、同名持久化字段或历史说明。"
+    },
+    {
+      "file": "src/core/pngDpi.ts",
+      "category": "B",
+      "action": "保留",
+      "references": [
+        "scripts/qa/audit.ts",
+        "scripts/qa/extraAudit.ts → artboard.ts"
+      ],
+      "feature": "独立平面设计工作台入口已下线，源模块和旧版打印/刀线/交互回归仍在；持久化兼容字段保留。",
+      "recommendation": "本轮保留；建议以后将旧工作台测试与源码作为同一决策审阅，先确认现役导出覆盖。",
+      "incoming": [
+        "src/core/artboard.ts"
+      ]
+    },
+    {
+      "file": "src/core/poster/repair.ts",
+      "category": "B",
+      "action": "保留",
+      "references": [
+        "scripts/test-poster-processing.mjs"
+      ],
+      "feature": "海报修复仍在；这里的纯蒙版函数仅由旧处理回归调用。",
+      "recommendation": "保留纯像素合同测试；不能凭旧入口不可达删除测试依赖。",
+      "incoming": []
+    },
+    {
+      "file": "src/core/vectorRebuild/strokeMeasure.ts",
+      "category": "C",
+      "action": "保留",
+      "references": [
+        "src/core/vectorRebuild/strokeMeasure.test.ts:4"
+      ],
+      "reason": "src 内测试直接 import；不符合“src 无引用”的 A 定义，也不归入仅 scripts 测试的 B。"
+    },
+    {
+      "file": "src/core/vectorRebuild/structured/index.ts",
+      "category": "B",
+      "action": "保留",
+      "references": [
+        "scripts/vector-structured-test-utils.mjs",
+        "scripts/test-vector-auto-hue.mjs",
+        "scripts/qa/svg-structure.mjs",
+        "scripts/qa/structured-simplify-utils.mjs",
+        "scripts/test-vector-structured-gradient-real.mjs"
+      ],
+      "feature": "结构化重绘/文字蒙版相关功能仍在；测试通过聚合导出或专门入口加载。",
+      "recommendation": "保留；聚合 index.ts 是多套现役回归的编译入口。",
+      "incoming": []
+    },
+    {
+      "file": "src/core/vectorRebuild/textMask.ts",
+      "category": "B",
+      "action": "保留",
+      "references": [
+        "scripts/test-vector-text-mask.mjs"
+      ],
+      "feature": "结构化重绘/文字蒙版相关功能仍在；测试通过聚合导出或专门入口加载。",
+      "recommendation": "保留；聚合 index.ts 是多套现役回归的编译入口。",
+      "incoming": []
+    },
+    {
+      "file": "src/modules/agent/AgentAssetReplacementControls.tsx",
+      "category": "B",
+      "action": "保留",
+      "references": [
+        "scripts/qa/director-d1.tsx",
+        "scripts/test-agent-current-output-selection.mjs",
+        "scripts/test-agent-initial-manual-video.mjs"
+      ],
+      "feature": "旧自主面板/控件没有生产入口；业务能力已走连续会话，但旧 UI 的独立 QA、订阅或合同回归仍直接/间接加载这些组件。",
+      "recommendation": "保留；后续可审阅旧 UI 退役和测试迁移，不能本轮单删依赖。",
+      "incoming": [
+        "src/modules/agent/AutonomousPanel.tsx"
+      ]
+    },
+    {
+      "file": "src/modules/agent/AgentDesignControls.tsx",
+      "category": "B",
+      "action": "保留",
+      "references": [
+        "scripts/qa/director-d1.tsx"
+      ],
+      "feature": "旧自主面板/控件没有生产入口；业务能力已走连续会话，但旧 UI 的独立 QA、订阅或合同回归仍直接/间接加载这些组件。",
+      "recommendation": "保留；后续可审阅旧 UI 退役和测试迁移，不能本轮单删依赖。",
+      "incoming": [
+        "src/modules/agent/AutonomousPanel.tsx"
+      ]
+    },
+    {
+      "file": "src/modules/agent/AgentDirectorControls.tsx",
+      "category": "B",
+      "action": "保留",
+      "references": [
+        "scripts/qa/director-d1.tsx",
+        "scripts/test-agent-director-controls.mjs"
+      ],
+      "feature": "旧自主面板/控件没有生产入口；业务能力已走连续会话，但旧 UI 的独立 QA、订阅或合同回归仍直接/间接加载这些组件。",
+      "recommendation": "保留；后续可审阅旧 UI 退役和测试迁移，不能本轮单删依赖。",
+      "incoming": [
+        "src/modules/agent/AutonomousPanel.tsx"
+      ]
+    },
+    {
+      "file": "src/modules/agent/AgentGroupInputControls.tsx",
+      "category": "B",
+      "action": "保留",
+      "references": [
+        "scripts/test-canvas-drag-perf-runtime.mjs"
+      ],
+      "feature": "旧自主面板/控件没有生产入口；业务能力已走连续会话，但旧 UI 的独立 QA、订阅或合同回归仍直接/间接加载这些组件。",
+      "recommendation": "保留；后续可审阅旧 UI 退役和测试迁移，不能本轮单删依赖。",
+      "incoming": [
+        "src/modules/agent/AutonomousPanel.tsx"
+      ]
+    },
+    {
+      "file": "src/modules/agent/AgentImageSizeControls.tsx",
+      "category": "B",
+      "action": "保留",
+      "references": [
+        "scripts/qa/director-d1.tsx"
+      ],
+      "feature": "旧自主面板/控件没有生产入口；业务能力已走连续会话，但旧 UI 的独立 QA、订阅或合同回归仍直接/间接加载这些组件。",
+      "recommendation": "保留；后续可审阅旧 UI 退役和测试迁移，不能本轮单删依赖。",
+      "incoming": [
+        "src/modules/agent/AutonomousPanel.tsx"
+      ]
+    },
+    {
+      "file": "src/modules/agent/AgentInputControls.tsx",
+      "category": "B",
+      "action": "保留",
+      "references": [
+        "scripts/qa/director-d1.tsx",
+        "scripts/test-canvas-drag-perf-runtime.mjs"
+      ],
+      "feature": "旧自主面板/控件没有生产入口；业务能力已走连续会话，但旧 UI 的独立 QA、订阅或合同回归仍直接/间接加载这些组件。",
+      "recommendation": "保留；后续可审阅旧 UI 退役和测试迁移，不能本轮单删依赖。",
+      "incoming": [
+        "src/modules/agent/AutonomousPanel.tsx"
+      ]
+    },
+    {
+      "file": "src/modules/agent/AgentPlanningReceipts.tsx",
+      "category": "B",
+      "action": "保留",
+      "references": [
+        "scripts/qa/director-d1.tsx → AutonomousPanel.tsx"
+      ],
+      "feature": "旧自主面板/控件没有生产入口；业务能力已走连续会话，但旧 UI 的独立 QA、订阅或合同回归仍直接/间接加载这些组件。",
+      "recommendation": "保留；后续可审阅旧 UI 退役和测试迁移，不能本轮单删依赖。",
+      "incoming": [
+        "src/modules/agent/AutonomousPanel.tsx"
+      ]
+    },
+    {
+      "file": "src/modules/agent/AgentProjectCheckpointControls.tsx",
+      "category": "B",
+      "action": "保留",
+      "references": [
+        "scripts/qa/director-d1.tsx → AutonomousPanel.tsx",
+        "scripts/test-run-task-coverage.mjs → scripts/run-task-coverage.json"
+      ],
+      "feature": "旧自主面板/控件没有生产入口；业务能力已走连续会话，但旧 UI 的独立 QA、订阅或合同回归仍直接/间接加载这些组件。",
+      "recommendation": "保留；后续可审阅旧 UI 退役和测试迁移，不能本轮单删依赖。",
+      "incoming": [
+        "src/modules/agent/AutonomousPanel.tsx"
+      ]
+    },
+    {
+      "file": "src/modules/agent/AgentRunCheckpoint.tsx",
+      "category": "B",
+      "action": "保留",
+      "references": [
+        "scripts/qa/director-d1.tsx → AutonomousPanel.tsx"
+      ],
+      "feature": "旧自主面板/控件没有生产入口；业务能力已走连续会话，但旧 UI 的独立 QA、订阅或合同回归仍直接/间接加载这些组件。",
+      "recommendation": "保留；后续可审阅旧 UI 退役和测试迁移，不能本轮单删依赖。",
+      "incoming": [
+        "src/modules/agent/AutonomousPanel.tsx"
+      ]
+    },
+    {
+      "file": "src/modules/agent/AgentSeedControls.tsx",
+      "category": "B",
+      "action": "保留",
+      "references": [
+        "scripts/test-canvas-drag-perf-runtime.mjs"
+      ],
+      "feature": "旧自主面板/控件没有生产入口；业务能力已走连续会话，但旧 UI 的独立 QA、订阅或合同回归仍直接/间接加载这些组件。",
+      "recommendation": "保留；后续可审阅旧 UI 退役和测试迁移，不能本轮单删依赖。",
+      "incoming": [
+        "src/modules/agent/AutonomousPanel.tsx"
+      ]
+    },
+    {
+      "file": "src/modules/agent/AgentSharedOutputControls.tsx",
+      "category": "B",
+      "action": "保留",
+      "references": [
+        "scripts/test-agent-current-output-selection.mjs",
+        "scripts/test-board-selectors.mjs",
+        "scripts/test-canvas-drag-perf-runtime.mjs"
+      ],
+      "feature": "旧自主面板/控件没有生产入口；业务能力已走连续会话，但旧 UI 的独立 QA、订阅或合同回归仍直接/间接加载这些组件。",
+      "recommendation": "保留；后续可审阅旧 UI 退役和测试迁移，不能本轮单删依赖。",
+      "incoming": [
+        "src/modules/agent/AgentAssetReplacementControls.tsx",
+        "src/modules/agent/AutonomousPanel.tsx"
+      ]
+    },
+    {
+      "file": "src/modules/agent/AgentStaticTextControls.tsx",
+      "category": "B",
+      "action": "保留",
+      "references": [
+        "scripts/test-canvas-drag-perf-runtime.mjs"
+      ],
+      "feature": "旧自主面板/控件没有生产入口；业务能力已走连续会话，但旧 UI 的独立 QA、订阅或合同回归仍直接/间接加载这些组件。",
+      "recommendation": "保留；后续可审阅旧 UI 退役和测试迁移，不能本轮单删依赖。",
+      "incoming": [
+        "src/modules/agent/AutonomousPanel.tsx"
+      ]
+    },
+    {
+      "file": "src/modules/agent/AgentVideoDurationControls.tsx",
+      "category": "B",
+      "action": "保留",
+      "references": [
+        "scripts/qa/director-d1.tsx"
+      ],
+      "feature": "旧自主面板/控件没有生产入口；业务能力已走连续会话，但旧 UI 的独立 QA、订阅或合同回归仍直接/间接加载这些组件。",
+      "recommendation": "保留；后续可审阅旧 UI 退役和测试迁移，不能本轮单删依赖。",
+      "incoming": [
+        "src/modules/agent/AutonomousPanel.tsx"
+      ]
+    },
+    {
+      "file": "src/modules/agent/AutonomousPanel.tsx",
+      "category": "B",
+      "action": "保留",
+      "references": [
+        "scripts/qa/director-d1.tsx"
+      ],
+      "feature": "旧自主面板/控件没有生产入口；业务能力已走连续会话，但旧 UI 的独立 QA、订阅或合同回归仍直接/间接加载这些组件。",
+      "recommendation": "保留；后续可审阅旧 UI 退役和测试迁移，不能本轮单删依赖。",
+      "incoming": []
+    },
+    {
+      "file": "src/modules/canvas/DesignTools.tsx",
+      "category": "B",
+      "action": "保留",
+      "references": [
+        "scripts/qa/finishVisual.tsx",
+        "scripts/test-canvas-drag-perf-runtime.mjs"
+      ],
+      "feature": "独立平面设计工作台入口已下线，源模块和旧版打印/刀线/交互回归仍在；持久化兼容字段保留。",
+      "recommendation": "本轮保留；建议以后将旧工作台测试与源码作为同一决策审阅，先确认现役导出覆盖。",
+      "incoming": []
+    },
+    {
+      "file": "src/modules/canvas/ProductionPanel.tsx",
+      "category": "B",
+      "action": "保留",
+      "references": [
+        "scripts/test-canvas-drag-perf-runtime.mjs",
+        "scripts/qa/finishVisual.tsx → DesignTools.tsx"
+      ],
+      "feature": "独立平面设计工作台入口已下线，源模块和旧版打印/刀线/交互回归仍在；持久化兼容字段保留。",
+      "recommendation": "本轮保留；建议以后将旧工作台测试与源码作为同一决策审阅，先确认现役导出覆盖。",
+      "incoming": [
+        "src/modules/canvas/DesignTools.tsx"
+      ]
+    },
+    {
+      "file": "src/modules/studio/director/AIDirectorStation.tsx",
+      "category": "B",
+      "action": "保留",
+      "references": [
+        "scripts/test-run-task-coverage.mjs → scripts/run-task-coverage.json"
+      ],
+      "feature": "默认 AI 导演页由 SegmentWriter 接替；该旧工位仍被长任务覆盖清单显式登记。",
+      "recommendation": "保留；先由维护者决定同步退役该旧页和对应清单条目，本轮不改清单。",
+      "incoming": []
+    }
+  ],
+  "exports": [
+    {
+      "file": "src/core/agentRuntime/assetHandleRecovery.ts",
+      "name": "AGENT_ASSET_NATIVE_AUDIT_SHA256",
+      "line": 6,
+      "kind": "constant",
+      "internalOccurrences": 3,
+      "code": "export const AGENT_ASSET_NATIVE_AUDIT_SHA256='dc9b47312fee43d5e46b93cd8439c00eb9204fcc586c7de4b4d2ad54bc150294';",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/agentRuntime/assetReplacement.ts",
+      "name": "agentOutputTransition",
+      "line": 95,
+      "kind": "function",
+      "internalOccurrences": 3,
+      "code": "export function agentOutputTransition(_kind:string,data:Record<string,unknown>,slot:AgentAssetReplacementSlot,oldSrc:string,newSrc:string,operation?:'adopt-current'|'complete-manual'):{before:Record<string,unknown>;after:Record<string,unkno",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/agentRuntime/audioContract.ts",
+      "name": "judgeAgentAudioTrackContract",
+      "line": 20,
+      "kind": "function",
+      "internalOccurrences": 1,
+      "code": "export function judgeAgentAudioTrackContract(contract:AgentAudioTrackContract|undefined,conclusions:AgentAudioReviewReceipt['conclusions']):AgentAudioTrackJudgment{\r\n const canonical=!contract||agentFingerprint(contract)===agentFingerprint(",
+      "decision": "C：保留",
+      "reason": "Agent 宿主、会话持久化、候选投递或设置迁移等接口，本轮保守保留；不据静态扫描自动删除。"
+    },
+    {
+      "file": "src/core/agentRuntime/audioContract.ts",
+      "name": "agentAudioContractBinding",
+      "line": 27,
+      "kind": "function",
+      "internalOccurrences": 2,
+      "code": "export function agentAudioContractBinding(input:Input):AgentAudioContractBinding{\r\n const{run,task,attempt,policy}=input,answers=run.questions.filter(q=>q.answer),expected=run.goal+(answers.length?'\\n\\n用户已确认的补充要求：\\n'+answers.map(q=>q.text+'",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/agentRuntime/audioContract.ts",
+      "name": "validAgentAudioContractBinding",
+      "line": 32,
+      "kind": "function",
+      "internalOccurrences": 1,
+      "code": "export function validAgentAudioContractBinding(binding:AgentAudioContractBinding,input:Input):boolean{try{return agentFingerprint(binding)===agentFingerprint(agentAudioContractBinding(input));}catch{return false;}}",
+      "decision": "C：保留",
+      "reason": "Agent 宿主、会话持久化、候选投递或设置迁移等接口，本轮保守保留；不据静态扫描自动删除。"
+    },
+    {
+      "file": "src/core/agentRuntime/canvasBridge.ts",
+      "name": "AGENT_CANVAS_ASSET_REGISTRATION_SCHEMA",
+      "line": 26,
+      "kind": "constant",
+      "internalOccurrences": 3,
+      "code": "export const AGENT_CANVAS_ASSET_REGISTRATION_SCHEMA={type:'object',additionalProperties:false,required:['schemaVersion','operation','requestId','boardId','nodeId','inputRevision','sourceSignature'],properties:{schemaVersion:{const:1},operat",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/agentRuntime/canvasBridge.ts",
+      "name": "applyAgentCanvasMediaCommand",
+      "line": 89,
+      "kind": "constant",
+      "internalOccurrences": 1,
+      "code": "export const applyAgentCanvasMediaCommand=mediaCommands.apply;",
+      "decision": "C：保留",
+      "reason": "Agent 宿主、会话持久化、候选投递或设置迁移等接口，本轮保守保留；不据静态扫描自动删除。"
+    },
+    {
+      "file": "src/core/agentRuntime/canvasBridge.ts",
+      "name": "prepareAgentCanvasRunCommand",
+      "line": 101,
+      "kind": "constant",
+      "internalOccurrences": 1,
+      "code": "export const prepareAgentCanvasRunCommand=runCommands.prepare;",
+      "decision": "C：保留",
+      "reason": "Agent 宿主、会话持久化、候选投递或设置迁移等接口，本轮保守保留；不据静态扫描自动删除。"
+    },
+    {
+      "file": "src/core/agentRuntime/canvasBridge.ts",
+      "name": "applyAgentCanvasRunCommand",
+      "line": 102,
+      "kind": "constant",
+      "internalOccurrences": 1,
+      "code": "export const applyAgentCanvasRunCommand=runCommands.apply;",
+      "decision": "C：保留",
+      "reason": "Agent 宿主、会话持久化、候选投递或设置迁移等接口，本轮保守保留；不据静态扫描自动删除。"
+    },
+    {
+      "file": "src/core/agentRuntime/canvasBridge.ts",
+      "name": "inspectAgentCanvas",
+      "line": 114,
+      "kind": "function",
+      "internalOccurrences": 1,
+      "code": "export function inspectAgentCanvas(selectedNodeIds:string[]){\r\n if(!Array.isArray(selectedNodeIds)||selectedNodeIds.length>60||selectedNodeIds.some(id=>typeof id!=='string'||!id||id.length>256)||new Set(selectedNodeIds).size!==selectedNodeI",
+      "decision": "C：保留",
+      "reason": "Agent 宿主、会话持久化、候选投递或设置迁移等接口，本轮保守保留；不据静态扫描自动删除。"
+    },
+    {
+      "file": "src/core/agentRuntime/designDelivery.ts",
+      "name": "agentDesignDeliveryActive",
+      "line": 26,
+      "kind": "function",
+      "internalOccurrences": 1,
+      "code": "export function agentDesignDeliveryActive(runId: string): boolean { return locks.has(runId); }",
+      "decision": "C：保留",
+      "reason": "Agent 宿主、会话持久化、候选投递或设置迁移等接口，本轮保守保留；不据静态扫描自动删除。"
+    },
+    {
+      "file": "src/core/agentRuntime/designDelivery.ts",
+      "name": "assertAgentDesignSourcesForSubmit",
+      "line": 59,
+      "kind": "function",
+      "internalOccurrences": 5,
+      "code": "export function assertAgentDesignSourcesForSubmit(runId: string, taskId: string) { assertDesignSourceSnapshot(runId, taskId); }",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/agentRuntime/designObjectProtocol.ts",
+      "name": "AGENT_DESIGN_OBJECT_PROTOCOL",
+      "line": 6,
+      "kind": "constant",
+      "internalOccurrences": 1,
+      "code": "export const AGENT_DESIGN_OBJECT_PROTOCOL = 2 as const;",
+      "decision": "C：保留",
+      "reason": "Agent 宿主、会话持久化、候选投递或设置迁移等接口，本轮保守保留；不据静态扫描自动删除。"
+    },
+    {
+      "file": "src/core/agentRuntime/goalDeliveryProtocol.ts",
+      "name": "AGENT_GOAL_UNFINISHED_V1_DELIVERY",
+      "line": 111,
+      "kind": "constant",
+      "internalOccurrences": 2,
+      "code": "export const AGENT_GOAL_UNFINISHED_V1_DELIVERY='新版交付已接受但终提交未完成，保留原回执且禁止自动重发';",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/agentRuntime/goalPlan.ts",
+      "name": "agentGoalSupervisorCost",
+      "line": 181,
+      "kind": "constant",
+      "internalOccurrences": 1,
+      "code": "export const agentGoalSupervisorCost = (run: Pick<AgentRuntimeRun, \"goalSupervisor\">) => (run.goalSupervisor?.receipts ?? []).reduce((sum, r) => sum + (r.estimatedCost ?? 0), 0);",
+      "decision": "C：保留",
+      "reason": "Agent 宿主、会话持久化、候选投递或设置迁移等接口，本轮保守保留；不据静态扫描自动删除。"
+    },
+    {
+      "file": "src/core/agentRuntime/goalPreflight.ts",
+      "name": "AGENT_OLLAMA_HEADER_PREFLIGHT_ERROR",
+      "line": 10,
+      "kind": "constant",
+      "internalOccurrences": 4,
+      "code": "export const AGENT_OLLAMA_HEADER_PREFLIGHT_ERROR = '本轮Ollama响应头等待时限无效';",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/agentRuntime/goalPreflight.ts",
+      "name": "AGENT_OLLAMA_HEADER_MAX",
+      "line": 11,
+      "kind": "constant",
+      "internalOccurrences": 6,
+      "code": "export const AGENT_OLLAMA_HEADER_MAX = 600000;",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/agentRuntime/goalSupervisorHost.ts",
+      "name": "agentPersistentGoalSnapshot",
+      "line": 444,
+      "kind": "function",
+      "internalOccurrences": 1,
+      "code": "export function agentPersistentGoalSnapshot(run: AgentRuntimeRun) {\n  const g = run.goalSupervisor;\n  return g ? { runId: run.id, revision: run.revision, originalGoal: g.originalGoal, phase: g.phase,\n    effectiveGoal: agentEffectiveGoal(ru",
+      "decision": "C：保留",
+      "reason": "Agent 宿主、会话持久化、候选投递或设置迁移等接口，本轮保守保留；不据静态扫描自动删除。"
+    },
+    {
+      "file": "src/core/agentRuntime/groupInputs.ts",
+      "name": "agentGroupContributors",
+      "line": 12,
+      "kind": "function",
+      "internalOccurrences": 4,
+      "code": "export function agentGroupContributors(run:AgentRuntimeRun,board:Board,groupId:string,foreignScope?:AgentGroupForeignScope):AgentGroupInputBinding{\r\n const group=board.nodes.find(n=>n.id===groupId);if(!group||group.type!=='group'||group.par",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/agentRuntime/groupOutputBindings.ts",
+      "name": "validateAgentGroupSourceAdvances",
+      "line": 137,
+      "kind": "function",
+      "internalOccurrences": 2,
+      "code": "export function validateAgentGroupSourceAdvances(row:AgentGroupOutputRebinding){\n if(row.sourceAdvances===undefined)return;if(!Array.isArray(row.sourceAdvances)||row.sourceAdvances.length>64||new Set(row.sourceAdvances.map(a=>stable([a.runI",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/agentRuntime/incrementalPreview.ts",
+      "name": "inspectAgentOutputConsumerScope",
+      "line": 60,
+      "kind": "function",
+      "internalOccurrences": 2,
+      "code": "export function inspectAgentOutputConsumerScope(id:string,taskId:string,consumers:import('../types').AgentOutputConsumerSelection[]):import('../types').AgentOutputConsumerScope{\r\n  getAgentRun(id);const b=useBoard.getState();if(!b.activeId)",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/agentRuntime/incrementalPreview.ts",
+      "name": "agentOutputRestoreImpactCurrent",
+      "line": 320,
+      "kind": "function",
+      "internalOccurrences": 1,
+      "code": "export function agentOutputRestoreImpactCurrent(preview: AgentOutputRestorePreview): boolean { try { restoreOutputSource(preview); return preview.scope?sameVersion(preview.plan,planAgentIncrementalChange(sharedOutputProjection(preview.scope",
+      "decision": "C：保留",
+      "reason": "Agent 宿主、会话持久化、候选投递或设置迁移等接口，本轮保守保留；不据静态扫描自动删除。"
+    },
+    {
+      "file": "src/core/agentRuntime/inputRebind.ts",
+      "name": "assertAgentInputReferenceContinuation",
+      "line": 463,
+      "kind": "function",
+      "internalOccurrences": 4,
+      "code": "export function assertAgentInputReferenceContinuation(scope:AgentInputRebindRecord['referenceScope'],before:AgentRuntimeRun,taskId:string):void{\r\n if(!scope)return;const single=agentCommittedInputBindings(before.inputRebind).find(i=>i.taskI",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/agentRuntime/modelAdmission.ts",
+      "name": "validateAgentAdmissionLedger",
+      "line": 47,
+      "kind": "function",
+      "internalOccurrences": 3,
+      "code": "export function validateAgentAdmissionLedger(value: unknown): asserts value is AgentAdmissionLedger {\r\n    const l = value as AgentAdmissionLedger;\r\n    if (!l || !keys(l, ['schemaVersion', 'observedAt', 'entries']) || l.schemaVersion !== 1",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/agentRuntime/modelRouting.ts",
+      "name": "validateAgentTextRouting",
+      "line": 30,
+      "kind": "function",
+      "internalOccurrences": 4,
+      "code": "export function validateAgentTextRouting(snapshot: AgentTextRoutingSnapshot, fingerprint: Fingerprint) {\r\n  const rebuilt = createAgentTextRouting(snapshot?.policy, snapshot?.candidates?.map(c => ({ ...c, role: \"chat\", local: true })) ?? []",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/agentRuntime/outputConsumerReceipts.ts",
+      "name": "validateAgentTransitiveOutputRecord",
+      "line": 79,
+      "kind": "function",
+      "internalOccurrences": 3,
+      "code": "export function validateAgentTransitiveOutputRecord(i:AgentAssetReplacementRecord):void{\r\n const shared=i.sharedOutput,scope=shared?.scope,transitive=scope?.transitive;if(transitive===undefined)return;\r\n exactFields(transitive,['schemaVersi",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/agentRuntime/outputConsumerReceipts.ts",
+      "name": "assertAgentTransitiveConsumerBinding",
+      "line": 132,
+      "kind": "function",
+      "internalOccurrences": 2,
+      "code": "export function assertAgentTransitiveConsumerBinding(i:AgentAssetReplacementRecord,runs:readonly AgentRuntimeRun[],board:TransitiveBoard){\r\n validateAgentTransitiveOutputRecord(i);const shared=i.sharedOutput!,scope=shared.scope,routes=scope",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/agentRuntime/outputConsumers.ts",
+      "name": "agentDirectOutputConsumerScope",
+      "line": 13,
+      "kind": "function",
+      "internalOccurrences": 3,
+      "code": "export function agentDirectOutputConsumerScope(runs:readonly AgentRuntimeRun[],board:Board,producerRunId:string,producerTaskId:string,selection:readonly AgentOutputConsumerSelection[],fingerprint:(value:unknown)=>string):AgentOutputConsumer",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/agentRuntime/outputSourceIdentity.ts",
+      "name": "agentSelectedOutputSource",
+      "line": 95,
+      "kind": "function",
+      "internalOccurrences": 2,
+      "code": "export function agentSelectedOutputSource(task: AgentRuntimeTask, node: AppNode, kind: 'image'|'video'): Array<{src:string;slot:AgentAssetReplacementSlot;sourceIndex?:number}> {\r\n  const d = node.data as Record<string, unknown>;\r\n  if (kind",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/agentRuntime/reusedAssetEvidence.ts",
+      "name": "reusedImageBytes",
+      "line": 24,
+      "kind": "function",
+      "internalOccurrences": 4,
+      "code": "export function reusedImageBytes(source: string): Uint8Array {\n  const m = /^data:image\\/[^;,]+;base64,([A-Za-z0-9+/=\\r\\n]+)$/u.exec(source);\n  if (!m) throw Error('原样图片复用必须读取真实图片字节');\n  return Uint8Array.from(atob(m[1]), c => c.charCodeAt(",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/agentRuntime/runtime.ts",
+      "name": "reconcileAgentPublishedAssetReplacement",
+      "line": 402,
+      "kind": "constant",
+      "internalOccurrences": 1,
+      "code": "export const reconcileAgentPublishedAssetReplacement=(id:string,beforeCheckpoint:AgentRuntimeRun,externalSignal?:AbortSignal,beforeReconcile?:()=>void)=>{\r\n const r=getAgentRun(id),i=r.assetReplacement,before=structuredClone(beforeCheckpoin",
+      "decision": "C：保留",
+      "reason": "Agent 宿主、会话持久化、候选投递或设置迁移等接口，本轮保守保留；不据静态扫描自动删除。"
+    },
+    {
+      "file": "src/core/agentRuntime/runtime.ts",
+      "name": "resumeAgentBibleWrapperReview",
+      "line": 944,
+      "kind": "function",
+      "internalOccurrences": 1,
+      "code": "export function resumeAgentBibleWrapperReview(id: string, taskId: string, attemptId: string, reviewId: string): Promise<void> {\r\n  return startScopedAgentRun(id, taskId, { taskId, attemptId, reviewId });\r\n}",
+      "decision": "C：保留",
+      "reason": "Agent 宿主、会话持久化、候选投递或设置迁移等接口，本轮保守保留；不据静态扫描自动删除。"
+    },
+    {
+      "file": "src/core/agentRuntime/semanticCanvasSections.ts",
+      "name": "SEMANTIC_TITLES",
+      "line": 11,
+      "kind": "constant",
+      "internalOccurrences": 2,
+      "code": "export const SEMANTIC_TITLES:Record<ScriptCategory,string>={history:'历史保留内容',script:'本轮剧本',explanation:'交付说明',reuse:'复用图片',records:'任务定义/记录'};",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/agentRuntime/semanticCanvasSections.ts",
+      "name": "REQUIRED_SECTIONS",
+      "line": 12,
+      "kind": "constant",
+      "internalOccurrences": 2,
+      "code": "export const REQUIRED_SECTIONS:SemanticCategory[]=['history','script','explanation','reuse'];",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/agentRuntime/staticTextAdoption.ts",
+      "name": "validateAgentStaticTextRecord",
+      "line": 22,
+      "kind": "function",
+      "internalOccurrences": 6,
+      "code": "export function validateAgentStaticTextRecord(record:Record){\n const ids=new Set<string>(),rows:Record[]=[];let child:Record|undefined;for(let i:Record|undefined=record;i;i=i.previous){\n  if(ids.size>=32||ids.has(i.id))fail('静态文字采用历史重复或超过32",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/agentRuntime/storyboardAdoption.ts",
+      "name": "agentStoryboardProjectFingerprint",
+      "line": 13,
+      "kind": "function",
+      "internalOccurrences": 4,
+      "code": "export function agentStoryboardProjectFingerprint(project: DirectorProject, fingerprint: AgentBiblePorts[\"fingerprint\"]): string {\r\n  return fingerprint({ ...project, updatedAt: undefined, uiState: undefined, studioUi: undefined, agentStory",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/agentRuntime/taskDispositionHost.ts",
+      "name": "readAgentTaskDispositionLive",
+      "line": 21,
+      "kind": "function",
+      "internalOccurrences": 2,
+      "code": "export function readAgentTaskDispositionLive():AgentTaskDispositionLive{\n  const b=useBoard.getState();if(!b.loaded||!b.activeId)throw Error('原画布尚未加载，未封存');\n  return{boardId:b.activeId,conversationId:useAgent.getState().conversationId,nodes",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/aiPresets.ts",
+      "name": "aiPresetById",
+      "line": 179,
+      "kind": "function",
+      "internalOccurrences": 1,
+      "code": "export function aiPresetById(id: string | undefined): AiPreset | undefined {\r\n  return id ? AI_PRESETS.find((p) => p.id === id) : undefined;\r\n}",
+      "decision": "删除",
+      "reason": "全仓符号检索仅声明命中；函数/常量无注册副作用，已检查动态/聚合路径。"
+    },
+    {
+      "file": "src/core/backgroundSession.ts",
+      "name": "forgetBackgroundSession",
+      "line": 8,
+      "kind": "function",
+      "internalOccurrences": 1,
+      "code": "export function forgetBackgroundSession(key: string) { sessions.delete(key); }",
+      "decision": "删除",
+      "reason": "全仓符号检索仅声明命中；函数/常量无注册副作用，已检查动态/聚合路径。"
+    },
+    {
+      "file": "src/core/canvasTask/execution.ts",
+      "name": "canvasCandidateUrl",
+      "line": 273,
+      "kind": "function",
+      "internalOccurrences": 1,
+      "code": "export function canvasCandidateUrl(assetId: string) { const a = useAssets.getState().items.find(a => a.id === assetId); return a ? assetUrl(a.path) : undefined; }",
+      "decision": "C：保留",
+      "reason": "Agent 宿主、会话持久化、候选投递或设置迁移等接口，本轮保守保留；不据静态扫描自动删除。"
+    },
+    {
+      "file": "src/core/charPresets.ts",
+      "name": "CHAR_PRESETS",
+      "line": 133,
+      "kind": "constant",
+      "internalOccurrences": 1,
+      "code": "export const CHAR_PRESETS: CharPreset[] = [\n  preset(\n    \"sweet-girl\",\n    \"甜妹 · 清新少女\",\n    [\"女\", \"现代\", \"青年\", \"清新\"],\n    \"浅蓝卫衣配白色阔腿裤的邻家甜妹，黑长微卷发，笑容治愈亲和力满分。\",\n    \"一位 20 岁左右的中国甜美少女，黑色长卷发自然蓬松微乱，鹅蛋脸，杏眼明亮，唇色元气粉，穿浅蓝色oversize圆领卫衣、白色阔腿休闲裤、白色帆布鞋，气质",
+      "decision": "删除",
+      "reason": "全仓符号检索仅声明命中；函数/常量无注册副作用，已检查动态/聚合路径。"
+    },
+    {
+      "file": "src/core/codexBridge.ts",
+      "name": "CODEX_IMAGE_MODEL",
+      "line": 9,
+      "kind": "constant",
+      "internalOccurrences": 1,
+      "code": "export const CODEX_IMAGE_MODEL=\"codex-image\";",
+      "decision": "删除",
+      "reason": "全仓符号检索仅声明命中；函数/常量无注册副作用，已检查动态/聚合路径。"
+    },
+    {
+      "file": "src/core/comfySync/classify.ts",
+      "name": "canonicalJson",
+      "line": 68,
+      "kind": "function",
+      "internalOccurrences": 4,
+      "code": "export function canonicalJson(v: unknown): string {\r\n  if (Array.isArray(v)) return `[${v.map(canonicalJson).join(\",\")}]`;\r\n  if (v && typeof v === \"object\") {\r\n    const keys = Object.keys(v as Record<string, unknown>).sort();\r\n    return ",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/comfySync/engine.ts",
+      "name": "keepLocalCopy",
+      "line": 832,
+      "kind": "function",
+      "internalOccurrences": 1,
+      "code": "export function keepLocalCopy(workflowId: string): void {\r\n  const w = sync().workflows.find((x) => x.workflowId === workflowId);\r\n  if (!w) return;\r\n  sync().patchWorkflow(workflowId, { status: \"detached\" });\r\n  log({ workflowId, level: \"i",
+      "decision": "C：保留",
+      "reason": "Agent 宿主、会话持久化、候选投递或设置迁移等接口，本轮保守保留；不据静态扫描自动删除。"
+    },
+    {
+      "file": "src/core/comfySync/engine.ts",
+      "name": "writeBackStateOf",
+      "line": 1118,
+      "kind": "function",
+      "internalOccurrences": 1,
+      "code": "export function writeBackStateOf(workflowId: string): { allowed: boolean; policy: ComfySyncedWorkflow[\"policy\"] } {\r\n  const w = sync().workflows.find((x) => x.workflowId === workflowId);\r\n  if (!w) return { allowed: false, policy: \"comfy_m",
+      "decision": "C：保留",
+      "reason": "Agent 宿主、会话持久化、候选投递或设置迁移等接口，本轮保守保留；不据静态扫描自动删除。"
+    },
+    {
+      "file": "src/core/comfySync/writeBack.ts",
+      "name": "widgetIndexOf",
+      "line": 29,
+      "kind": "function",
+      "internalOccurrences": 3,
+      "code": "export function widgetIndexOf(node: UiNode, input: string, objectInfo: Record<string, any>): number | undefined {\r\n  const layout = widgetLayoutOf(node.type, objectInfo);\r\n  const wvLen = layout.slots.reduce((s, x) => s + (x.cag ? 2 : 1), 0",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/directorAssetCatalog.ts",
+      "name": "normalizeCatalogRelativePath",
+      "line": 38,
+      "kind": "function",
+      "internalOccurrences": 2,
+      "code": "export function normalizeCatalogRelativePath(raw: string): string | null {\r\n  let value = cleanInline(raw).replace(/^<|>$/g, \"\").trim();\r\n  try {\r\n    value = decodeURIComponent(value);\r\n  } catch {\r\n    // 非 URL 编码路径原样继续。\r\n  }\r\n  value = v",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/directorAssetCatalog.ts",
+      "name": "mediaFromPath",
+      "line": 51,
+      "kind": "function",
+      "internalOccurrences": 2,
+      "code": "export function mediaFromPath(path: string): \"image\" | \"video\" | \"audio\" {\r\n  const ext = (path.match(/\\.([^.]+)$/)?.[1] ?? \"\").toLowerCase();\r\n  if (/^(mp4|mov|webm|mkv|m4v|avi)$/.test(ext)) return \"video\";\r\n  if (/^(mp3|wav|m4a|ogg|oga|fl",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/directorAssetCatalog.ts",
+      "name": "catalogReferenceOrder",
+      "line": 106,
+      "kind": "function",
+      "internalOccurrences": 3,
+      "code": "export function catalogReferenceOrder(entry: DirectorAssetCatalogEntry, segmentNumber: number): number {\r\n  return entry.segmentReferenceOrders[segmentNumber] ?? entry.referenceOrder ?? fallbackReferenceOrder(entry);\r\n}",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/directorContinuity.ts",
+      "name": "rebuildCapsule",
+      "line": 103,
+      "kind": "function",
+      "internalOccurrences": 1,
+      "code": "export function rebuildCapsule(projectId: string, segmentId: string): void {\r\n  const proj = useDirector.getState().getById(projectId);\r\n  if (!proj) return;\r\n  // 摘除接力槽（与 runBatch 内 clearRelaySlots 同语义；资产本体保留）\r\n  const scenes = proj.scenes",
+      "decision": "删除",
+      "reason": "全仓符号检索仅声明命中；函数/常量无注册副作用，已检查动态/聚合路径。"
+    },
+    {
+      "file": "src/core/directorContinuity.ts",
+      "name": "capsuleStatusLabel",
+      "line": 121,
+      "kind": "function",
+      "internalOccurrences": 1,
+      "code": "export function capsuleStatusLabel(project: DirectorProject, segmentId: string): { text: string; stale: boolean } | null {\r\n  const cap = capsuleFor(project, segmentId);\r\n  if (!cap) {\r\n    // 没有胶囊但有接力开关时，显示「待接力」（首段/上游无成片）\r\n    return null;",
+      "decision": "删除",
+      "reason": "全仓符号检索仅声明命中；函数/常量无注册副作用，已检查动态/聚合路径。"
+    },
+    {
+      "file": "src/core/directorEngine.ts",
+      "name": "hasExternalSegments",
+      "line": 232,
+      "kind": "function",
+      "internalOccurrences": 2,
+      "code": "export function hasExternalSegments(script: string, delimiter?: string): boolean {\r\n  if (delimiter?.trim()) {\r\n    // 自定义分段标记：至少出现一次就算有外部结构\r\n    return script.split(\"\\n\").some((line) => line.includes(delimiter.trim()));\r\n  }\r\n  if (/^---+\\",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/directorEngine.ts",
+      "name": "comfyRecipeFromTemplate",
+      "line": 1086,
+      "kind": "function",
+      "internalOccurrences": 2,
+      "code": "export function comfyRecipeFromTemplate(tpl: ComfyTplLike): DirectorRecipe {\r\n  const types = Object.values(tpl.workflow as Record<string, { class_type?: string }>).map((n) => n?.class_type ?? \"\");\r\n  const hasVideo = types.some(isVideoLoad",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/directorExport.ts",
+      "name": "audioDuration",
+      "line": 22,
+      "kind": "function",
+      "internalOccurrences": 3,
+      "code": "export function audioDuration(src: string): Promise<number> {\r\n  return new Promise((resolve) => {\r\n    const a = document.createElement(\"audio\");\r\n    a.preload = \"metadata\";\r\n    a.onloadedmetadata = () => resolve(a.duration || 0);\r\n    a",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/directorExport.ts",
+      "name": "collectAudioUrls",
+      "line": 412,
+      "kind": "function",
+      "internalOccurrences": 1,
+      "code": "export function collectAudioUrls(project: DirectorProject): string[] {\r\n  const assets = useAssets.getState().items;\r\n  const urls: string[] = [];\r\n  for (const track of project.audioTracks ?? []) {\r\n    if (!track.assetId) continue;\r\n    c",
+      "decision": "删除",
+      "reason": "全仓符号检索仅声明命中；函数/常量无注册副作用，已检查动态/聚合路径。"
+    },
+    {
+      "file": "src/core/directorExport.ts",
+      "name": "generateSrt",
+      "line": 435,
+      "kind": "function",
+      "internalOccurrences": 1,
+      "code": "export function generateSrt(project: DirectorProject): string {\r\n  const dialogueTracks = (project.audioTracks ?? []).filter((t) => t.kind === \"dialogue\" || t.kind === \"narration\");\r\n  if (!dialogueTracks.length) return \"\";\r\n  const lines: ",
+      "decision": "删除",
+      "reason": "全仓符号检索仅声明命中；函数/常量无注册副作用，已检查动态/聚合路径。"
+    },
+    {
+      "file": "src/core/directorExport.ts",
+      "name": "generateShotList",
+      "line": 460,
+      "kind": "function",
+      "internalOccurrences": 1,
+      "code": "export function generateShotList(project: DirectorProject): string {\r\n  const rows: string[] = [\"序号,场景,片段摘要,时长(秒),景别,机位,动作,采用状态\"];\r\n  let i = 1;\r\n  for (const scene of project.scenes) {\r\n    for (const seg of scene.segments) {\r\n      const ",
+      "decision": "删除",
+      "reason": "全仓符号检索仅声明命中；函数/常量无注册副作用，已检查动态/聚合路径。"
+    },
+    {
+      "file": "src/core/directorExport.ts",
+      "name": "generateProjectManifest",
+      "line": 489,
+      "kind": "function",
+      "internalOccurrences": 1,
+      "code": "export function generateProjectManifest(project: DirectorProject): string {\r\n  return JSON.stringify({\r\n    projectName: project.name,\r\n    targetDurationSec: project.targetDurationSec,\r\n    aspect: project.aspect,\r\n    scenes: project.scen",
+      "decision": "删除",
+      "reason": "全仓符号检索仅声明命中；函数/常量无注册副作用，已检查动态/聚合路径。"
+    },
+    {
+      "file": "src/core/directorPackageExport.ts",
+      "name": "validatePackage",
+      "line": 74,
+      "kind": "function",
+      "internalOccurrences": 2,
+      "code": "export function validatePackage(project: DirectorProject, segScript: string, empty: string[]): PackageValidation[] {\r\n  const out: PackageValidation[] = [];\r\n  const opens = (segScript.match(/<<<PROMPT_START>>>/g) ?? []).length;\r\n  const cl",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/directorPrompt.ts",
+      "name": "H3_SECTION_LABELS",
+      "line": 184,
+      "kind": "constant",
+      "internalOccurrences": 1,
+      "code": "export const H3_SECTION_LABELS: Record<string, string> = {\r\n  subject_definitions: \"角色与场景定义\",\r\n  summary: \"内容摘要\",\r\n  retention_analysis: \"保真分析\",\r\n  detailed_description: \"动作时序描述\",\r\n  overall_soundscape: \"声音环境\",\r\n  non_diegetic_music: \"音乐（非剧",
+      "decision": "删除",
+      "reason": "全仓符号检索仅声明命中；函数/常量无注册副作用，已检查动态/聚合路径。"
+    },
+    {
+      "file": "src/core/directorPrompt.ts",
+      "name": "H3_META_LABELS",
+      "line": 194,
+      "kind": "constant",
+      "internalOccurrences": 1,
+      "code": "export const H3_META_LABELS: Record<string, string> = {\r\n  Purpose: \"段落目的\",\r\n  \"Continuity bridge in\": \"承接桥（入）\",\r\n  \"Continuity bridge out\": \"衔接桥（出）\",\r\n  \"Reference image order\": \"参考图顺序\",\r\n  Characters: \"角色\",\r\n  Scene: \"场景\",\r\n  Props: \"道具\",",
+      "decision": "删除",
+      "reason": "全仓符号检索仅声明命中；函数/常量无注册副作用，已检查动态/聚合路径。"
+    },
+    {
+      "file": "src/core/directorPrompt.ts",
+      "name": "parseH3Prompt",
+      "line": 221,
+      "kind": "function",
+      "internalOccurrences": 1,
+      "code": "export function parseH3Prompt(text: string): ParsedH3Prompt | null {\r\n  const t = text.trim();\r\n  if (!t) return null;\r\n  const lines = t.split(/\\r?\\n/);\r\n  let code = \"\";\r\n  let title = \"\";\r\n  let duration = \"\";\r\n  let i = 0;\r\n  // 标题行：## ",
+      "decision": "删除",
+      "reason": "全仓符号检索仅声明命中；函数/常量无注册副作用，已检查动态/聚合路径。"
+    },
+    {
+      "file": "src/core/directorPrompt.ts",
+      "name": "appearingCharacters",
+      "line": 279,
+      "kind": "function",
+      "internalOccurrences": 3,
+      "code": "export function appearingCharacters(\r\n  project: DirectorProject,\r\n  segment: DirectorSegment,\r\n): DirectorCharacter[] {\r\n  const pinned=resolveShotBiblePins(project,segment); if(pinned)return pinned.characters;\r\n  const all = project.chara",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/directorPrompt.ts",
+      "name": "promptSourceMap",
+      "line": 329,
+      "kind": "function",
+      "internalOccurrences": 1,
+      "code": "export function promptSourceMap(project: DirectorProject, segment: DirectorSegment, finalText: string): PromptSourcePart[] {\r\n  const pinned=resolveShotBiblePins(project,segment);\r\n  if(pinned)return [{key:'shot-bible',label:'本镜明确资料版本（非全局ac",
+      "decision": "删除",
+      "reason": "全仓符号检索仅声明命中；函数/常量无注册副作用，已检查动态/聚合路径。"
+    },
+    {
+      "file": "src/core/directorQuick.ts",
+      "name": "QUICK_MODES",
+      "line": 32,
+      "kind": "constant",
+      "internalOccurrences": 3,
+      "code": "export const QUICK_MODES: QuickModeDef[] = [\r\n  { id: \"t2v\", label: \"文生视频\", desc: \"只靠提示词生成，不需要任何参考图\", want: {} },\r\n  { id: \"first\", label: \"首帧视频\", desc: \"给一张开场画面，从它开始动起来\", want: { firstFrame: true } },\r\n  { id: \"fl\", label: \"首尾帧视频\", desc: \"",
+      "decision": "随 A 类文件删除",
+      "reason": "整个模块无消费者，随 A 类文件一并删除。"
+    },
+    {
+      "file": "src/core/directorQuick.ts",
+      "name": "QUICK_TERM_LABELS",
+      "line": 43,
+      "kind": "constant",
+      "internalOccurrences": 1,
+      "code": "export const QUICK_TERM_LABELS: Record<string, string> = {\r\n  ComfyUI: \"本地生成方案\",\r\n  Variant: \"生成模式\",\r\n  firstFrame: \"开场画面\",\r\n  lastFrame: \"结束画面\",\r\n  referenceVideo: \"动作参考\",\r\n  referenceAudio: \"声音参考\",\r\n  tailFrameRelay: \"连续性接力\",\r\n  freeMemBe",
+      "decision": "随 A 类文件删除",
+      "reason": "整个模块无消费者，随 A 类文件一并删除。"
+    },
+    {
+      "file": "src/core/directorQuick.ts",
+      "name": "matchRecipeForMode",
+      "line": 55,
+      "kind": "function",
+      "internalOccurrences": 2,
+      "code": "export function matchRecipeForMode(project: DirectorProject, modeId: string): { recipeId: string | null; hint: string } {\r\n  const mode = QUICK_MODES.find((m) => m.id === modeId);\r\n  if (!mode) return { recipeId: null, hint: \"未知模式\" };\r\n  co",
+      "decision": "随 A 类文件删除",
+      "reason": "整个模块无消费者，随 A 类文件一并删除。"
+    },
+    {
+      "file": "src/core/directorQuick.ts",
+      "name": "applyQuickMode",
+      "line": 88,
+      "kind": "function",
+      "internalOccurrences": 1,
+      "code": "export function applyQuickMode(projectId: string, modeId: string): boolean {\r\n  const proj = useDirector.getState().getById(projectId);\r\n  if (!proj) return false;\r\n  const { recipeId } = matchRecipeForMode(proj, modeId);\r\n  if (recipeId ==",
+      "decision": "随 A 类文件删除",
+      "reason": "整个模块无消费者，随 A 类文件一并删除。"
+    },
+    {
+      "file": "src/core/directorQuick.ts",
+      "name": "HARDWARE_TIERS",
+      "line": 106,
+      "kind": "constant",
+      "internalOccurrences": 1,
+      "code": "export const HARDWARE_TIERS: Array<{ value: HardwareTier; label: string; desc: string }> = [\r\n  { value: \"eco\", label: \"节省显存\", desc: \"适合 8~12GB 显存：低步数/低精度、每段后清显存\" },\r\n  { value: \"balanced\", label: \"均衡\", desc: \"适合 16~24GB 显存：推荐步数，标准节奏\" },\r\n ",
+      "decision": "随 A 类文件删除",
+      "reason": "整个模块无消费者，随 A 类文件一并删除。"
+    },
+    {
+      "file": "src/core/directorQuick.ts",
+      "name": "applyHardwareTier",
+      "line": 117,
+      "kind": "function",
+      "internalOccurrences": 1,
+      "code": "export function applyHardwareTier(projectId: string, tier: HardwareTier): void {\r\n  const proj = useDirector.getState().getById(projectId);\r\n  if (!proj) return;\r\n  if (tier === \"custom\") {\r\n    useDirector.getState().updateProject(projectI",
+      "decision": "随 A 类文件删除",
+      "reason": "整个模块无消费者，随 A 类文件一并删除。"
+    },
+    {
+      "file": "src/core/directorRefs.ts",
+      "name": "MEDIA_SEMANTIC_LABEL",
+      "line": 37,
+      "kind": "constant",
+      "internalOccurrences": 1,
+      "code": "export const MEDIA_SEMANTIC_LABEL: Partial<Record<ComfySemantic, string>> = {\r\n  referenceVideo: \"视频参考\",\r\n  referenceAudio: \"音频参考\",\r\n};",
+      "decision": "删除",
+      "reason": "全仓符号检索仅声明命中；函数/常量无注册副作用，已检查动态/聚合路径。"
+    },
+    {
+      "file": "src/core/directorTimeline.ts",
+      "name": "ensurePostTimeline",
+      "line": 91,
+      "kind": "function",
+      "internalOccurrences": 10,
+      "code": "export function ensurePostTimeline(project: DirectorProject): PostTimelineData {\r\n  return project.postTimeline ?? { clipOverrides: {}, titleCards: [], subtitles: [], fit: \"contain\" };\r\n}",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/directorTimeline.ts",
+      "name": "reorderSegment",
+      "line": 117,
+      "kind": "function",
+      "internalOccurrences": 1,
+      "code": "export function reorderSegment(\r\n  projectId: string,\r\n  segId: string,\r\n  targetSceneId: string,\r\n  targetIndex: number,\r\n): { affected: string[] } {\r\n  const proj = useDirector.getState().getById(projectId);\r\n  if (!proj) return { affecte",
+      "decision": "删除",
+      "reason": "全仓符号检索仅声明命中；函数/常量无注册副作用，已检查动态/聚合路径。"
+    },
+    {
+      "file": "src/core/directorTimeline.ts",
+      "name": "nudgeSegment",
+      "line": 153,
+      "kind": "function",
+      "internalOccurrences": 1,
+      "code": "export function nudgeSegment(projectId: string, segId: string, dir: -1 | 1): void {\r\n  const proj = useDirector.getState().getById(projectId);\r\n  if (!proj) return;\r\n  for (const sc of proj.scenes) {\r\n    const i = sc.segments.findIndex((s)",
+      "decision": "删除",
+      "reason": "全仓符号检索仅声明命中；函数/常量无注册副作用，已检查动态/聚合路径。"
+    },
+    {
+      "file": "src/core/directorTimeline.ts",
+      "name": "audioAssetUrls",
+      "line": 320,
+      "kind": "function",
+      "internalOccurrences": 1,
+      "code": "export function audioAssetUrls(project: DirectorProject): string[] {\r\n  const urls: string[] = [];\r\n  for (const tr of project.audioTracks ?? []) {\r\n    if (tr.muted) continue;\r\n    if (!tr.assetId) continue;\r\n    const a = useAssets.getSta",
+      "decision": "删除",
+      "reason": "全仓符号检索仅声明命中；函数/常量无注册副作用，已检查动态/聚合路径。"
+    },
+    {
+      "file": "src/core/eagleSyncEngine.ts",
+      "name": "libraryImagesDir",
+      "line": 396,
+      "kind": "function",
+      "internalOccurrences": 3,
+      "code": "export function libraryImagesDir(): string {\r\n  const lib = useEagle.getState().library;\r\n  if (!lib) return \"\";\r\n  return `${lib.path}${/[\\\\/]$/.test(lib.path) ? \"\" : \"\\\\\"}images`;\r\n}",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/ecomPresets.ts",
+      "name": "normalizeEcomAnalysis",
+      "line": 94,
+      "kind": "function",
+      "internalOccurrences": 2,
+      "code": "export function normalizeEcomAnalysis(parsed: unknown): EcomAnalysis | null {\r\n  if (!parsed || typeof parsed !== \"object\") return null;\r\n  const root = parsed as Record<string, unknown>;\r\n  const productRaw = root.product && typeof root.pr",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/editPrompts.ts",
+      "name": "padsSummary",
+      "line": 29,
+      "kind": "function",
+      "internalOccurrences": 2,
+      "code": "export function padsSummary(pads: OutpaintPads): string {\r\n  const parts = DIR_LABEL.filter(([k]) => (pads[k] ?? 0) > 0).map(([k, lab]) => `向${lab}扩展约 ${Math.round((pads[k] ?? 0) * 100)}%`);\r\n  return parts.join(\"、\");\r\n}",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/elementFlatPlan.ts",
+      "name": "FLAT_VIEW_LABEL",
+      "line": 15,
+      "kind": "constant",
+      "internalOccurrences": 2,
+      "code": "export const FLAT_VIEW_LABEL = { front: \"正面平面稿\", back: \"背面推定稿\", bottom: \"底面推定稿\" };",
+      "decision": "删除",
+      "reason": "仅由本轮删除的函数引用，随之失去消费者。"
+    },
+    {
+      "file": "src/core/elementFlatPlan.ts",
+      "name": "flatElementPrompt",
+      "line": 24,
+      "kind": "function",
+      "internalOccurrences": 1,
+      "code": "export function flatElementPrompt(name: string, text: string | undefined, options: ElementFlatOptions) {\r\n  const view = options.view === \"front\"\r\n    ? \"只画正面：视线垂直于物体正面的一个平面，保留这个正面的设计与原配色。只允许看见正面，绝不显示侧面、顶面、底面或背面。立方体示例：只应得到一个正方形正面，不是十字展开图或六边",
+      "decision": "删除",
+      "reason": "全仓符号检索仅声明命中；函数/常量无注册副作用，已检查动态/聚合路径。"
+    },
+    {
+      "file": "src/core/elementSplit.ts",
+      "name": "ELEMENT_ROLE_LABEL",
+      "line": 24,
+      "kind": "constant",
+      "internalOccurrences": 1,
+      "code": "export const ELEMENT_ROLE_LABEL: Record<ElementRole, string> = {\r\n  text: \"文字\",\r\n  subject: \"主体\",\r\n  logo: \"Logo\",\r\n  decoration: \"装饰\",\r\n};",
+      "decision": "删除",
+      "reason": "全仓符号检索仅声明命中；函数/常量无注册副作用，已检查动态/聚合路径。"
+    },
+    {
+      "file": "src/core/enhanceEstimate.ts",
+      "name": "recommendedEnhanceTile",
+      "line": 27,
+      "kind": "function",
+      "internalOccurrences": 2,
+      "code": "export function recommendedEnhanceTile(data: EnhanceLocalData): number {\n  if (data.tileSize > 0) return Math.max(128, Math.round(data.tileSize / 32) * 32);\n  if (data.preset === \"fast\") return 512;\n  if (data.preset === \"professional\" && d",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/gridPresets.ts",
+      "name": "presetForN",
+      "line": 98,
+      "kind": "function",
+      "internalOccurrences": 1,
+      "code": "export function presetForN(n: number): GridPreset {\r\n  if (n === 2) return presetById(\"story4\")!;\r\n  if (n === 5) return presetById(\"board25\")!;\r\n  return presetById(\"shot9\")!;\r\n}",
+      "decision": "删除",
+      "reason": "全仓符号检索仅声明命中；函数/常量无注册副作用，已检查动态/聚合路径。"
+    },
+    {
+      "file": "src/core/groupLayout.ts",
+      "name": "GROUP_HEAD",
+      "line": 4,
+      "kind": "constant",
+      "internalOccurrences": 2,
+      "code": "export const GROUP_HEAD = 44;",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/groupLayout.ts",
+      "name": "GROUP_GAP_X",
+      "line": 6,
+      "kind": "constant",
+      "internalOccurrences": 5,
+      "code": "export const GROUP_GAP_X = 36;",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/groupLayout.ts",
+      "name": "GROUP_GAP_Y",
+      "line": 7,
+      "kind": "constant",
+      "internalOccurrences": 5,
+      "code": "export const GROUP_GAP_Y = 72;",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/groupLayout.ts",
+      "name": "GROUP_MIN_WIDTH",
+      "line": 8,
+      "kind": "constant",
+      "internalOccurrences": 3,
+      "code": "export const GROUP_MIN_WIDTH = 240;",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/groupLayout.ts",
+      "name": "GROUP_MIN_HEIGHT",
+      "line": 9,
+      "kind": "constant",
+      "internalOccurrences": 3,
+      "code": "export const GROUP_MIN_HEIGHT = 150;",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/imageInfo.ts",
+      "name": "exactRatio",
+      "line": 93,
+      "kind": "function",
+      "internalOccurrences": 1,
+      "code": "export function exactRatio(w: number, h: number): string {\r\n  const g = gcd(w, h) || 1;\r\n  const rw = w / g;\r\n  const rh = h / g;\r\n  if (rw <= 50 && rh <= 50) return `${rw}:${rh}`;\r\n  // 化不出简洁比例：保留两位小数的单边比\r\n  const r = w / h;\r\n  return r >=",
+      "decision": "删除",
+      "reason": "全仓符号检索仅声明命中；函数/常量无注册副作用，已检查动态/聚合路径。"
+    },
+    {
+      "file": "src/core/imagePixels.ts",
+      "name": "blobDataUrl",
+      "line": 48,
+      "kind": "constant",
+      "internalOccurrences": 2,
+      "code": "export const blobDataUrl=(blob:Blob)=>new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(Error('图片编码失败'));reader.readAsDataURL(blob);});",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/lnk.ts",
+      "name": "parseLnkTarget",
+      "line": 35,
+      "kind": "function",
+      "internalOccurrences": 1,
+      "code": "export function parseLnkTarget(bytes: Uint8Array): string | null {\n  try {\n    if (bytes.length < 0x4c) return null;\n    const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);\n    if (dv.getUint32(0, true) !== 0x4c) retu",
+      "decision": "随 A 类文件删除",
+      "reason": "整个模块无消费者，随 A 类文件一并删除。"
+    },
+    {
+      "file": "src/core/localModelRegistry.ts",
+      "name": "defaultLocalModelId",
+      "line": 237,
+      "kind": "function",
+      "internalOccurrences": 1,
+      "code": "export function defaultLocalModelId(): string {\n  return LOCAL_MODELS[0].id;\n}",
+      "decision": "删除",
+      "reason": "全仓符号检索仅声明命中；函数/常量无注册副作用，已检查动态/聚合路径。"
+    },
+    {
+      "file": "src/core/modelCatalog.ts",
+      "name": "isGpt25",
+      "line": 11,
+      "kind": "constant",
+      "internalOccurrences": 4,
+      "code": "export const isGpt25 = (name: string) => /^gpt[-_]?image[-_]?2\\.5(?:$|[-_])/i.test(name);",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/modelCatalog.ts",
+      "name": "canRefreshGpt",
+      "line": 52,
+      "kind": "function",
+      "internalOccurrences": 3,
+      "code": "export function canRefreshGpt(p: ProviderCard): boolean {\r\n  const slot = p.models.image;\r\n  if (!slot || !/^https?:/.test(p.baseUrl)) return false;\r\n  if (slot.models.some(m => /^gpt[-_]?image/i.test(m))) return true;\r\n  const probe = { ..",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/modelMeta.ts",
+      "name": "GPT_QUALITIES",
+      "line": 70,
+      "kind": "constant",
+      "internalOccurrences": 4,
+      "code": "export const GPT_QUALITIES: { value: string; label: string }[] = [\r\n  { value: \"auto\", label: \"自动\" },\r\n  { value: \"high\", label: \"高\" },\r\n  { value: \"medium\", label: \"中\" },\r\n  { value: \"low\", label: \"低\" },\r\n];",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/momoflow.ts",
+      "name": "toTemplateNodes",
+      "line": 47,
+      "kind": "function",
+      "internalOccurrences": 3,
+      "code": "export function toTemplateNodes(\n  nodes: AppNode[],\n  edges: Edge[],\n  keepMedia = false,\n): { nodes: TemplateNode[]; edges: TemplateEdge[] } {\n  const ids = new Set(nodes.map((n) => n.id));\n  const abs = (n: AppNode) => {\n    const p = n.",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/nodeDrag.ts",
+      "name": "NODE_CONTROL_SELECTOR",
+      "line": 2,
+      "kind": "constant",
+      "internalOccurrences": 2,
+      "code": "export const NODE_CONTROL_SELECTOR = 'button,input,textarea,select,option,a,label,summary,[contenteditable]:not([contenteditable=\"false\"]),[draggable=\"true\"],[role=\"button\"],[role=\"slider\"],[role=\"textbox\"],[role=\"checkbox\"],[role=\"combobox",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/partsAssembly.ts",
+      "name": "PART_TEXT_DUPLICATE_COVERAGE",
+      "line": 33,
+      "kind": "constant",
+      "internalOccurrences": 2,
+      "code": "export const PART_TEXT_DUPLICATE_COVERAGE=.7;",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/partsAssembly.ts",
+      "name": "partsFontManifest",
+      "line": 480,
+      "kind": "function",
+      "internalOccurrences": 5,
+      "code": "export function partsFontManifest(job:QuickElementJob,fonts:PosterFont[],files:Record<string,string>={}) {\r\n  const used=new Map<string,{text:PosterText;font?:PosterFont;copy:string[]}>();\r\n  for(const item of partsAssemblyItems(job,true))f",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/partsFontMatch.ts",
+      "name": "PART_FONT_LIMIT",
+      "line": 11,
+      "kind": "constant",
+      "internalOccurrences": 4,
+      "code": "export const PART_FONT_LIMIT=24;",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/partsFontMatch.ts",
+      "name": "PART_FONT_GLYPH_CACHE_LIMIT",
+      "line": 17,
+      "kind": "constant",
+      "internalOccurrences": 4,
+      "code": "export const PART_FONT_GLYPH_LIMIT=512,PART_FONT_GLYPH_CACHE_LIMIT=32768;",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/partsFontMatch.ts",
+      "name": "PART_FONT_SCAN_BATCH",
+      "line": 18,
+      "kind": "constant",
+      "internalOccurrences": 2,
+      "code": "export const PART_FONT_SCAN_BATCH=4;",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/partsFontMatch.ts",
+      "name": "PART_FONT_CLUSTER_SIZE_RATIO",
+      "line": 19,
+      "kind": "constant",
+      "internalOccurrences": 2,
+      "code": "export const PART_FONT_CLUSTER_SIZE_RATIO=1.4;",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/partsFontMatch.ts",
+      "name": "PART_FONT_FIT_MIN_SCALE",
+      "line": 21,
+      "kind": "constant",
+      "internalOccurrences": 3,
+      "code": "export const PART_FONT_FIT_MIN_SCALE=.05,PART_FONT_FIT_MAX_SCALE=4;",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/partsFontMatch.ts",
+      "name": "PART_FONT_FIT_MAX_SCALE",
+      "line": 21,
+      "kind": "constant",
+      "internalOccurrences": 2,
+      "code": "export const PART_FONT_FIT_MIN_SCALE=.05,PART_FONT_FIT_MAX_SCALE=4;",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/partsFontMatch.ts",
+      "name": "partFontIsDecorative",
+      "line": 185,
+      "kind": "function",
+      "internalOccurrences": 4,
+      "code": "export function partFontIsDecorative(font:PosterFont) {\r\n  return /ZCOOL|站酷|KuaiLe|KuHei|qingkehuangyou|黄油|文艺|wenyi|(?:^|[\\s_-])gdh(?:$|[\\s_-])|851CHIKARA/i.test(name(font))||['brush','hand','other'].includes(partFontStyle(font,chinese.test",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/partsPrompt.ts",
+      "name": "partNoTextPrompt",
+      "line": 12,
+      "kind": "constant",
+      "internalOccurrences": 4,
+      "code": "export const partNoTextPrompt='本件不绘制任何文字、字母或数字；原文字所在区域按周围底纹、颜色自然补全，保持版面其余部分不变。';",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/partsPrompt.ts",
+      "name": "MAX_PART_PRESERVED_COPY",
+      "line": 13,
+      "kind": "constant",
+      "internalOccurrences": 2,
+      "code": "export const MAX_PART_PRESERVED_COPY=8;",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/partsText.ts",
+      "name": "UNKNOWN_PART_TEXT_CONFIDENCE",
+      "line": 283,
+      "kind": "constant",
+      "internalOccurrences": 2,
+      "code": "export const UNKNOWN_PART_TEXT_CONFIDENCE=.8;",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/partsText.ts",
+      "name": "PART_TEXT_REPAIR_MAX_COVERAGE",
+      "line": 311,
+      "kind": "constant",
+      "internalOccurrences": 2,
+      "code": "export const PART_TEXT_REPAIR_MAX_COVERAGE=.9,PART_TEXT_REPAIR_CONTEXT_RATIO=.2;",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/partsText.ts",
+      "name": "PART_TEXT_REPAIR_CONTEXT_RATIO",
+      "line": 311,
+      "kind": "constant",
+      "internalOccurrences": 3,
+      "code": "export const PART_TEXT_REPAIR_MAX_COVERAGE=.9,PART_TEXT_REPAIR_CONTEXT_RATIO=.2;",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/partsText.ts",
+      "name": "PART_RESULT_OCR_LONG_EDGE",
+      "line": 340,
+      "kind": "constant",
+      "internalOccurrences": 2,
+      "code": "export const PART_RESULT_OCR_LONG_EDGE=2048;",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/partsTextColor.ts",
+      "name": "PART_TEXT_ONLY_RESIDUAL_RATIO",
+      "line": 4,
+      "kind": "constant",
+      "internalOccurrences": 2,
+      "code": "export const PART_TEXT_ONLY_RESIDUAL_RATIO=.015;",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/partsTextColor.ts",
+      "name": "PART_TEXT_ONLY_BACKGROUND_DELTA",
+      "line": 5,
+      "kind": "constant",
+      "internalOccurrences": 2,
+      "code": "export const PART_TEXT_ONLY_BACKGROUND_DELTA=28,PART_TEXT_ONLY_INK_DELTA=48;",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/partsTextColor.ts",
+      "name": "PART_TEXT_ONLY_INK_DELTA",
+      "line": 5,
+      "kind": "constant",
+      "internalOccurrences": 2,
+      "code": "export const PART_TEXT_ONLY_BACKGROUND_DELTA=28,PART_TEXT_ONLY_INK_DELTA=48;",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/partsTextSheet.ts",
+      "name": "PART_TEXT_MIN_CONFIDENCE",
+      "line": 5,
+      "kind": "constant",
+      "internalOccurrences": 3,
+      "code": "export const PART_TEXT_MIN_CONFIDENCE=.6;",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/partsTextSheet.ts",
+      "name": "MERGED_TEXT_OVERLAP_IOU",
+      "line": 94,
+      "kind": "constant",
+      "internalOccurrences": 2,
+      "code": "export const MERGED_TEXT_OVERLAP_IOU=.3;",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/partsTextSheet.ts",
+      "name": "MERGED_TEXT_EXPAND_AREA_RATIO",
+      "line": 95,
+      "kind": "constant",
+      "internalOccurrences": 2,
+      "code": "export const MERGED_TEXT_EXPAND_AREA_RATIO=1.15,MERGED_TEXT_CONTAINMENT_RATIO=.6,MERGED_IGNORED_COVERAGE_RATIO=.6;",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/partsTextSheet.ts",
+      "name": "MERGED_TEXT_CONTAINMENT_RATIO",
+      "line": 95,
+      "kind": "constant",
+      "internalOccurrences": 2,
+      "code": "export const MERGED_TEXT_EXPAND_AREA_RATIO=1.15,MERGED_TEXT_CONTAINMENT_RATIO=.6,MERGED_IGNORED_COVERAGE_RATIO=.6;",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/partsTextSheet.ts",
+      "name": "MERGED_IGNORED_COVERAGE_RATIO",
+      "line": 95,
+      "kind": "constant",
+      "internalOccurrences": 2,
+      "code": "export const MERGED_TEXT_EXPAND_AREA_RATIO=1.15,MERGED_TEXT_CONTAINMENT_RATIO=.6,MERGED_IGNORED_COVERAGE_RATIO=.6;",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/pngDpi.ts",
+      "name": "pngWithDpi",
+      "line": 2,
+      "kind": "function",
+      "internalOccurrences": 2,
+      "code": "export function pngWithDpi(source: Uint8Array, dpi: number): Uint8Array {\r\n  const ppm = Math.round(dpi / .0254);\r\n  if (!Number.isFinite(dpi) || dpi < 1 || ppm > 0xffffffff) throw new Error(\"DPI 超出有效范围\");\r\n  const signature = [137,80,78,71",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/poster/textLayout.ts",
+      "name": "PART_INK_COLOR_FLOOR",
+      "line": 48,
+      "kind": "constant",
+      "internalOccurrences": 3,
+      "code": "export const PART_INK_COLOR_FLOOR=16,PART_INK_PROJECTION_RATIO=.015;",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/poster/textLayout.ts",
+      "name": "PART_INK_PROJECTION_RATIO",
+      "line": 48,
+      "kind": "constant",
+      "internalOccurrences": 3,
+      "code": "export const PART_INK_COLOR_FLOOR=16,PART_INK_PROJECTION_RATIO=.015;",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/poster/textLayout.ts",
+      "name": "PART_INK_MIN_AREA_RATIO",
+      "line": 49,
+      "kind": "constant",
+      "internalOccurrences": 2,
+      "code": "export const PART_INK_MIN_AREA_RATIO=.04,PART_INK_MAX_AREA_RATIO=.97;",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/poster/textLayout.ts",
+      "name": "PART_INK_MAX_AREA_RATIO",
+      "line": 49,
+      "kind": "constant",
+      "internalOccurrences": 2,
+      "code": "export const PART_INK_MIN_AREA_RATIO=.04,PART_INK_MAX_AREA_RATIO=.97;",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/pricing.ts",
+      "name": "DEFAULT_PRICING",
+      "line": 9,
+      "kind": "constant",
+      "internalOccurrences": 2,
+      "code": "export const DEFAULT_PRICING: Record<string, UnitPrice> = {\r\n  \"gpt-image\": { perImage: 0.12 },\r\n  \"dall-e-3\": { perImage: 0.12 },\r\n  banana: { perImage: 0.05 },\r\n  \"gemini-image\": { perImage: 0.05 },\r\n  gemini: { perImage: 0.05, perIn1K: 0",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/quickElementRules.ts",
+      "name": "QUICK_LOCAL_CONCURRENCY",
+      "line": 181,
+      "kind": "constant",
+      "internalOccurrences": 3,
+      "code": "export const QUICK_LOCAL_CONCURRENCY=2,QUICK_QUEUE_CONCURRENCY=6;",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/quickElementRules.ts",
+      "name": "QUICK_QUEUE_CONCURRENCY",
+      "line": 181,
+      "kind": "constant",
+      "internalOccurrences": 2,
+      "code": "export const QUICK_LOCAL_CONCURRENCY=2,QUICK_QUEUE_CONCURRENCY=6;",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/retry.ts",
+      "name": "backoffMs",
+      "line": 20,
+      "kind": "function",
+      "internalOccurrences": 4,
+      "code": "export function backoffMs(attempt: number, base: number, cap: number): number {\r\n  const raw = Math.min(cap, base * 2 ** attempt);\r\n  return Math.round(raw * (0.8 + Math.random() * 0.4));\r\n}",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/retry.ts",
+      "name": "parseRetryAfter",
+      "line": 26,
+      "kind": "function",
+      "internalOccurrences": 2,
+      "code": "export function parseRetryAfter(h: string | null): number | null {\r\n  if (!h) return null;\r\n  const sec = Number(h);\r\n  if (Number.isFinite(sec) && sec >= 0) return Math.min(sec * 1000, 60_000);\r\n  const d = Date.parse(h);\r\n  return Number.",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/retry.ts",
+      "name": "xfetchIdempotent",
+      "line": 78,
+      "kind": "constant",
+      "internalOccurrences": 1,
+      "code": "export const xfetchIdempotent = (input: string | URL, init?: RequestInit) =>\r\n  xfetchRetry(input, init, { max: useSettings.getState().settings.retry.idempotentMax });",
+      "decision": "删除",
+      "reason": "全仓符号检索仅声明命中；函数/常量无注册副作用，已检查动态/聚合路径。"
+    },
+    {
+      "file": "src/core/runControl.ts",
+      "name": "RUN_EDITORS",
+      "line": 14,
+      "kind": "constant",
+      "internalOccurrences": 1,
+      "code": "export const RUN_EDITORS: readonly RunEditor[] = [\"vector\", \"quick\", \"poster\", \"planar\", \"scene\", \"director\", \"media\", \"edit\"];",
+      "decision": "删除",
+      "reason": "全仓符号检索仅声明命中；函数/常量无注册副作用，已检查动态/聚合路径。"
+    },
+    {
+      "file": "src/core/runControl.ts",
+      "name": "RUN_NOTICE_MIN_MS",
+      "line": 21,
+      "kind": "constant",
+      "internalOccurrences": 2,
+      "code": "export const RUN_NOTICE_MIN_MS=5000;",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/sceneComposite/prompt.ts",
+      "name": "SCENE_FUSION_RULES",
+      "line": 7,
+      "kind": "constant",
+      "internalOccurrences": 3,
+      "code": "export const SCENE_FUSION_RULES='以预编辑合成稿为唯一构图和摆放依据，保持所有物体的位置、相对大小、轮廓、原有建筑透视和镜头不变；保留墙布图案、文字标识与产品身份。让新增表面承接环境原有明暗渐变、投射阴影和反射色，不保留平贴图的均匀亮度；布料保持织物粗糙度，陶瓷/玻璃/金属按实际材质表现反光和粗糙度。依据可见光源方向统一受光面、背光面和色温；在物体与桌面/地面的接触处形成尺度正确的柔和接触阴影和环境遮蔽，投影方向、软硬与现场已有阴影一致。消除抠",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/scriptInspect.ts",
+      "name": "SCRIPT_KIND_LABEL",
+      "line": 50,
+      "kind": "constant",
+      "internalOccurrences": 2,
+      "code": "export const SCRIPT_KIND_LABEL: Record<ScriptInspection[\"kind\"], string> = {\r\n  prompts: \"成品提示词包\",\r\n  segmented: \"已分段脚本\",\r\n  full: \"完整剧本\",\r\n};",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/segmentParse.ts",
+      "name": "BARE_TITLE_SRC",
+      "line": 7,
+      "kind": "constant",
+      "internalOccurrences": 4,
+      "code": "export const BARE_TITLE_SRC = \"^\\\\d{1,3}\\\\s*[-－—–|｜][^\\\\n]{1,60}?[-－—–|｜]\\\\s*\\\\d+(?:\\\\.\\\\d+)?\\\\s*(?:秒|s|sec)\\\\s*$\";",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/segmentParse.ts",
+      "name": "SEGMENT_META_LINE_RE",
+      "line": 14,
+      "kind": "constant",
+      "internalOccurrences": 2,
+      "code": "export const SEGMENT_META_LINE_RE =\r\n  /^(?:共\\s*[0-9一二三四五六七八九十百零两]+\\s*(?:分段|段|场|幕)(?:[（(][^\\n）)]*[）)])?|分段数\\s*[:：]?\\s*\\d+|总时长\\s*[:：]?\\s*[\\d.]+\\s*(?:秒|s)?|每段\\s*[\\d.]+\\s*(?:秒|s)|共\\s*[\\d.]+\\s*(?:秒|s))$/i;",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/segmentParse.ts",
+      "name": "cnNumToArabic",
+      "line": 136,
+      "kind": "function",
+      "internalOccurrences": 3,
+      "code": "export function cnNumToArabic(s: string): number {\r\n  if (/^\\d+$/.test(s)) return Number(s);\r\n  const digits: Record<string, number> = { 零: 0, 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };\r\n  const units: Record<string, numb",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/services/comfy.ts",
+      "name": "isOutputClass",
+      "line": 132,
+      "kind": "constant",
+      "internalOccurrences": 2,
+      "code": "export const isOutputClass = (ct: string) => /saveimage|previewimage|save|preview/i.test(ct);",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/services/comfy.ts",
+      "name": "hasDownstream",
+      "line": 305,
+      "kind": "function",
+      "internalOccurrences": 2,
+      "code": "export function hasDownstream(wf: Record<string, ComfyWfNode>, nodeId: string): boolean {\r\n  return Object.values(wf).some((n) => Object.values(n.inputs ?? {}).some((v) => isConnection(v) && v[0] === nodeId));\r\n}",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/services/comfy.ts",
+      "name": "firstConnInput",
+      "line": 310,
+      "kind": "function",
+      "internalOccurrences": 3,
+      "code": "export function firstConnInput(node: ComfyWfNode): [string, number] | null {\r\n  for (const v of Object.values(node.inputs ?? {})) if (isConnection(v)) return v;\r\n  return null;\r\n}",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/services/comfy.ts",
+      "name": "effectiveOutputNodeId",
+      "line": 600,
+      "kind": "function",
+      "internalOccurrences": 2,
+      "code": "export function effectiveOutputNodeId(tpl: ComfyTemplate, variantId?: string): string | undefined {\r\n  const v=activeVariant(tpl,variantId);\r\n  if (v?.outputNodeIds.length) return v.outputNodeIds[0];\r\n  return tpl.outputNodeId;\r\n}",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/services/customProto.ts",
+      "name": "jsonPath",
+      "line": 31,
+      "kind": "function",
+      "internalOccurrences": 10,
+      "code": "export function jsonPath(obj: any, path: string): any[] {\r\n  // 路径缺失时直接返回空（协议里 statusPath 漏填会一路把 undefined 传进来，\r\n  // 老代码在这里 path.split 直接抛原生 TypeError 掐死整个任务）\r\n  if (!path || typeof path !== \"string\") return [];\r\n  let cur: any[] = [obj];\r",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/services/customProto.ts",
+      "name": "DONE_SET",
+      "line": 141,
+      "kind": "constant",
+      "internalOccurrences": 2,
+      "code": "export const DONE_SET = [\"succeeded\", \"success\", \"succeed\", \"completed\", \"complete\", \"done\", \"finished\"];",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/services/customProto.ts",
+      "name": "FAIL_SET",
+      "line": 142,
+      "kind": "constant",
+      "internalOccurrences": 2,
+      "code": "export const FAIL_SET = [\"failed\", \"fail\", \"error\", \"canceled\", \"cancelled\", \"timeout\"];",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/services/customProto.ts",
+      "name": "PENDING_SET",
+      "line": 144,
+      "kind": "constant",
+      "internalOccurrences": 3,
+      "code": "export const PENDING_SET = [\r\n  \"pending\", \"processing\", \"running\", \"queued\", \"queueing\", \"queuing\", \"in_queue\", \"inqueue\",\r\n  \"in_progress\", \"inprogress\", \"starting\", \"waiting\", \"submitted\", \"created\", \"not_start\", \"notstart\",\r\n];",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/services/customProto.ts",
+      "name": "inheritAuthHeaders",
+      "line": 169,
+      "kind": "function",
+      "internalOccurrences": 2,
+      "code": "export function inheritAuthHeaders(submitHeaders?: Record<string, string>): Record<string, string> {\r\n  const src = Object.entries(submitHeaders ?? {}).filter(([k]) => !/^content-type$/i.test(k));\r\n  if (!src.length) return { Authorization:",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/services/customProto.ts",
+      "name": "roleKind",
+      "line": 176,
+      "kind": "function",
+      "internalOccurrences": 5,
+      "code": "export function roleKind(role: string | undefined): \"image\" | \"video\" | \"audio\" {\r\n  return role === \"video\" ? \"video\" : role === \"audio\" ? \"audio\" : \"image\";\r\n}",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/services/customProto.ts",
+      "name": "looksLikeAsset",
+      "line": 190,
+      "kind": "function",
+      "internalOccurrences": 3,
+      "code": "export function looksLikeAsset(s: string): boolean {\r\n  if (s.startsWith(\"data:\") || s.startsWith(\"blob:\")) return true;\r\n  if (s.length > 200) return true; // base64\r\n  if (!/^https?:\\/\\//i.test(s)) return false;\r\n  const path = s.split(\"?",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/services/imageSaver.ts",
+      "name": "embedPngMeta",
+      "line": 36,
+      "kind": "function",
+      "internalOccurrences": 3,
+      "code": "export function embedPngMeta(png: Uint8Array, meta: SaveMeta): Uint8Array {\r\n  const SIG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];\r\n  if (png.length < 40) return png;\r\n  for (let i = 0; i < 8; i++) if (png[i] !== SIG[i]) return pn",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/services/ollama.ts",
+      "name": "generateModelfile",
+      "line": 317,
+      "kind": "function",
+      "internalOccurrences": 2,
+      "code": "export function generateModelfile(p: ModelfileParams): string {\r\n  const lines: string[] = [`FROM ${p.ggufPath}`];\r\n  // mmproj：Ollama 官方 Modelfile 无 PROJECTOR 指令，标记为实验性注释\r\n  if (p.mmprojPath) {\r\n    lines.push(`# 视觉投影文件（需手动用 llama-server 加",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/services/remoteSubmitGuard.ts",
+      "name": "REMOTE_CAPTURE",
+      "line": 21,
+      "kind": "constant",
+      "internalOccurrences": 5,
+      "code": "export const REMOTE_CAPTURE:unique symbol=Symbol('remote-prepare-only');",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/services/remoteSubmitGuard.ts",
+      "name": "remoteEndpoint",
+      "line": 39,
+      "kind": "function",
+      "internalOccurrences": 2,
+      "code": "export function remoteEndpoint(url:string){const u=new URL(url);need(/^https?:$/.test(u.protocol)&&!u.username&&!u.password,'非法服务地址');u.search='';u.hash='';return u.toString();}",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/services/webSearch.ts",
+      "name": "canUseMiniMaxSearch",
+      "line": 47,
+      "kind": "function",
+      "internalOccurrences": 1,
+      "code": "export function canUseMiniMaxSearch(card: Pick<ModelCard, \"baseUrl\" | \"model\">): boolean {\r\n  return !!miniMaxSearchOrigin(card);\r\n}",
+      "decision": "删除",
+      "reason": "全仓符号检索仅声明命中；函数/常量无注册副作用，已检查动态/聚合路径。"
+    },
+    {
+      "file": "src/core/skillEngine.ts",
+      "name": "variableOptions",
+      "line": 67,
+      "kind": "function",
+      "internalOccurrences": 1,
+      "code": "export function variableOptions(v: SkillVariable): string[] {\n  return v.type === \"select\" ? v.options ?? [] : [];\n}",
+      "decision": "删除",
+      "reason": "全仓符号检索仅声明命中；函数/常量无注册副作用，已检查动态/聚合路径。"
+    },
+    {
+      "file": "src/core/stores/settingsStore.ts",
+      "name": "defaultProtocol",
+      "line": 630,
+      "kind": "function",
+      "internalOccurrences": 1,
+      "code": "export function defaultProtocol(role: ModelRole) {\r\n  return PROTOCOLS[role][0].value as ModelCard[\"protocol\"];\r\n}",
+      "decision": "C：保留",
+      "reason": "Agent 宿主、会话持久化、候选投递或设置迁移等接口，本轮保守保留；不据静态扫描自动删除。"
+    },
+    {
+      "file": "src/core/studio/agentGateway.ts",
+      "name": "applyPromptProposal",
+      "line": 194,
+      "kind": "function",
+      "internalOccurrences": 2,
+      "code": "export function applyPromptProposal(projectId: string, segmentId: string, prompt: string): void {\r\n  useDirector.getState().patchSegment(projectId, segmentId, { promptOverride: prompt });\r\n}",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/studio/capabilityProfile.ts",
+      "name": "VIDEO_PROFILES",
+      "line": 37,
+      "kind": "constant",
+      "internalOccurrences": 2,
+      "code": "export const VIDEO_PROFILES: Record<VideoCapabilityProfile[\"family\"], VideoCapabilityProfile> = {\r\n  h3: {\r\n    family: \"h3\",\r\n    channel: \"local\",\r\n    officialAdapter: true, // 本地 ComfyUI 通道已贯通（图/视/音槽、首尾帧、原生音频、微参考）\r\n    modes: [\"t2v\", \"i",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/studio/capabilityProfile.ts",
+      "name": "familyOfName",
+      "line": 122,
+      "kind": "function",
+      "internalOccurrences": 2,
+      "code": "export function familyOfName(name: string): VideoCapabilityProfile[\"family\"] {\r\n  const n = name.toLowerCase();\r\n  if (/h3|t2va|i2va|fl2va|l2va|ref2va|minimax/.test(n)) return \"h3\";\r\n  if (/ltx/.test(n)) return \"ltx\";\r\n  if (/seedance/.test",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/studio/directorAgent.ts",
+      "name": "pushDirectorMsg",
+      "line": 171,
+      "kind": "function",
+      "internalOccurrences": 3,
+      "code": "export function pushDirectorMsg(projectId: string, msg: Omit<DirectorMsg, \"id\" | \"at\">): DirectorMsg {\r\n  const full: DirectorMsg = { id: uid(8), at: Date.now(), ...msg };\r\n  patchSession(projectId, (s) => ({ ...s, messages: [...s.messages,",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/studio/directorAgent.ts",
+      "name": "parseDirectorResponse",
+      "line": 211,
+      "kind": "function",
+      "internalOccurrences": 3,
+      "code": "export function parseDirectorResponse(text: string): DirectorResponse {\r\n  const fenced = text.match(/```(?:json)?\\s*([\\s\\S]*?)```/);\r\n  const candidate = fenced?.[1] ?? (text.includes(\"{\") && text.lastIndexOf(\"}\") > text.indexOf(\"{\") ? tex",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/studio/imageStudio.ts",
+      "name": "imageEngineStatus",
+      "line": 217,
+      "kind": "function",
+      "internalOccurrences": 1,
+      "code": "export function imageEngineStatus(): { comfyHost: string; providerReady: boolean } {\r\n  return {\r\n    comfyHost: useSettings.getState().settings.comfy.host,\r\n    providerReady: (()=>{try{return !!resolveModelCard(\"image\").model;}catch{retur",
+      "decision": "删除",
+      "reason": "全仓符号检索仅声明命中；函数/常量无注册副作用，已检查动态/聚合路径。"
+    },
+    {
+      "file": "src/core/studio/microRef.ts",
+      "name": "MICRO_REF_FRAMES",
+      "line": 22,
+      "kind": "constant",
+      "internalOccurrences": 3,
+      "code": "export const MICRO_REF_FRAMES = 22;",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/studio/skillRoute.ts",
+      "name": "isGenerationSkill",
+      "line": 37,
+      "kind": "function",
+      "internalOccurrences": 1,
+      "code": "export function isGenerationSkill(sk: MomoSkill): boolean {\r\n  const p = purposeOfSkill(sk);\r\n  return p !== \"script-plan\" && p !== \"project-package\" && p !== \"validate\";\r\n}",
+      "decision": "删除",
+      "reason": "全仓符号检索仅声明命中；函数/常量无注册副作用，已检查动态/聚合路径。"
+    },
+    {
+      "file": "src/core/studio/skillRoute.ts",
+      "name": "bindingMatchesRoute",
+      "line": 67,
+      "kind": "function",
+      "internalOccurrences": 2,
+      "code": "export function bindingMatchesRoute(b: SkillBinding, ctx: SkillRouteCtx): boolean {\r\n  if (b.scope === \"local\" && ctx.engine !== \"local\") return false;\r\n  if (b.scope === \"remote\" && ctx.engine !== \"remote\") return false;\r\n  const pat = b.m",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/studio/skillRoute.ts",
+      "name": "applySkillStack",
+      "line": 115,
+      "kind": "function",
+      "internalOccurrences": 1,
+      "code": "export function applySkillStack(prompt: string, stack: RoutedSkill[]): { prompt: string; snapshots: SkillRunSnapshot[] } {\r\n  if (!stack.length) return { prompt, snapshots: [] };\r\n  const skills = useSkills.getState();\r\n  const snapshots: S",
+      "decision": "删除",
+      "reason": "全仓符号检索仅声明命中；函数/常量无注册副作用，已检查动态/聚合路径。"
+    },
+    {
+      "file": "src/core/studio/studioStore.ts",
+      "name": "useStudioSession",
+      "line": 41,
+      "kind": "constant",
+      "internalOccurrences": 1,
+      "code": "export const useStudioSession = create<StudioSessionState>((set) => ({\r\n  jobsPanelOpen: false,\r\n  setJobsPanelOpen: (v) => set({ jobsPanelOpen: v }),\r\n  scriptMergeDraft: null,\r\n  openScriptMerge: (projectId, docId, versionId) => set({ scr",
+      "decision": "C：保留",
+      "reason": "Agent 宿主、会话持久化、候选投递或设置迁移等接口，本轮保守保留；不据静态扫描自动删除。"
+    },
+    {
+      "file": "src/core/studio/videoSpec.ts",
+      "name": "parseVideoSpecFromPrefix",
+      "line": 126,
+      "kind": "function",
+      "internalOccurrences": 1,
+      "code": "export function parseVideoSpecFromPrefix(prefix: string): SegmentVideoSpec {\r\n  return parseVideoSpecFromSegment(prefix, undefined);\r\n}",
+      "decision": "删除",
+      "reason": "全仓符号检索仅声明命中；函数/常量无注册副作用，已检查动态/聚合路径。"
+    },
+    {
+      "file": "src/core/utils.ts",
+      "name": "fmtTime",
+      "line": 12,
+      "kind": "function",
+      "internalOccurrences": 1,
+      "code": "export function fmtTime(ts: number) {\r\n  const d = new Date(ts);\r\n  const p = (n: number) => String(n).padStart(2, \"0\");\r\n  return `${p(d.getHours())}:${p(d.getMinutes())}`;\r\n}",
+      "decision": "删除",
+      "reason": "全仓符号检索仅声明命中；函数/常量无注册副作用，已检查动态/聚合路径。"
+    },
+    {
+      "file": "src/core/vectorRebuild/draft.ts",
+      "name": "isRetiredVectorEngine",
+      "line": 48,
+      "kind": "constant",
+      "internalOccurrences": 8,
+      "code": "export const isRetiredVectorEngine = (engine: unknown): boolean => engine === \"inkvec-constrained\" || engine === \"inkvec-quality\";",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/vectorRebuild/observedCurve.ts",
+      "name": "solveObservedCurveQR",
+      "line": 30,
+      "kind": "function",
+      "internalOccurrences": 2,
+      "code": "export function solveObservedCurveQR(A:number[][],D:Point[],budget:WorkBudget,signal?:AbortSignal):{controls:[Point,Point];singularValues:[number,number];condition:number}{\n  const visit=visitor(budget,signal);visit();if(A.length!==4||D.len",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/vectorRebuild/observedCurve.ts",
+      "name": "fitObservedCurve",
+      "line": 45,
+      "kind": "function",
+      "internalOccurrences": 2,
+      "code": "export function fitObservedCurve(points:Point[],budget:WorkBudget,signal?:AbortSignal):{controls:Cubic;fit:NonNullable<ObservedCurveReport[\"fit\"]>}{\n  const visit=visitor(budget,signal);visit();if(points.length!==6)fail(\"观测三次固定六fit\");const ",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/vectorRebuild/observedCurve.ts",
+      "name": "invertObservedCurveAxis",
+      "line": 54,
+      "kind": "function",
+      "internalOccurrences": 2,
+      "code": "export function invertObservedCurveAxis(c:Cubic,q:Point,axis:0|1,sign:1|-1,budget:WorkBudget,signal?:AbortSignal):Omit<ObservedCurveEvaluation,\"pointId\"|\"role\"|\"upperBoundPx\">{\n  const visit=visitor(budget,signal),target=sign*q[axis],start=",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/vectorRebuild/observedLine.ts",
+      "name": "certifyObservedLineOutput",
+      "line": 97,
+      "kind": "function",
+      "internalOccurrences": 2,
+      "code": "export function certifyObservedLineOutput(R:Homography,projected:[Point,Point],ends:[Point,Point],fit:{reference:Point;parameter:number}[],held:{reference:Point;parameter:number}[],segments:FlattenedCubicSegment[],gate:number,budget:WorkBud",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/vectorRebuild/referenceRedraw.ts",
+      "name": "fitRedrawAffine",
+      "line": 30,
+      "kind": "function",
+      "internalOccurrences": 5,
+      "code": "export function fitRedrawAffine(pairs: { model: P; reference: P }[]) {\n  if (!Array.isArray(pairs) || pairs.length < 3 || pairs.length > 64 || pairs.some(p => !p || !point(p.model) || !point(p.reference))) throw Error(\"正背面分别需要3～64对有限对应点\");\n",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/vectorRebuild/referenceRedrawEditor.ts",
+      "name": "canonicalMasterGeometry",
+      "line": 43,
+      "kind": "function",
+      "internalOccurrences": 3,
+      "code": "export function canonicalMasterGeometry(geometry: Geometry, fillRule: \"nonzero\" | \"evenodd\", visit?: () => void): string {\n  if(![\"nonzero\",\"evenodd\"].includes(fillRule))throw Error(\"fillRule无效\");\n  const payload={geometry:canonicalGeometry",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/vectorRebuild/smartConfig.ts",
+      "name": "SMART_VECTOR_DEFAULTS",
+      "line": 17,
+      "kind": "constant",
+      "internalOccurrences": 2,
+      "code": "export const SMART_VECTOR_DEFAULTS: SmartVectorConfig = {\r\n  preset: \"auto\", colorMode: \"auto\", hierarchical: \"stacked\", colorPrecision: 0,\r\n  filterSpeckle: 0, pathPrecision: 2, geometry: false, quality: \"balanced\", flatColors: 12, exportS",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/vectorRebuild/store.ts",
+      "name": "assertDraftCas",
+      "line": 192,
+      "kind": "function",
+      "internalOccurrences": 2,
+      "code": "export function assertDraftCas(node: AppNode, draft: VectorRebuildDraft): void {\r\n  if (node.id !== draft.nodeId) throw new Error(\"草稿节点归属不符，请重新打开\");\r\n  const part=partSnapshots.get(node) ?? resolvePartVectorTarget(node.id,draft.boardId);\r\n ",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/vectorRebuild/strokeMeasure.ts",
+      "name": "crossProfile",
+      "line": 84,
+      "kind": "function",
+      "internalOccurrences": 2,
+      "code": "export function crossProfile(r: StrokeRaster, center: Point, normal: Point, tangent: Point, halfPx: number, alongHalfPx: number): number[] | null {\r\n  const count = Math.round(halfPx / PROFILE_STEP);\r\n  const along = alongHalfPx > 0 ? [-alo",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/vectorRebuild/strokeMeasure.ts",
+      "name": "profilePeaks",
+      "line": 101,
+      "kind": "function",
+      "internalOccurrences": 2,
+      "code": "export function profilePeaks(values: number[], halfPx: number, minContrast: number): ProfilePeak[] {\r\n  const sorted = values.filter(Number.isFinite).sort((a, b) => a - b);\r\n  const background = sorted[Math.floor(sorted.length * 0.15)];\r\n  ",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/vectorRebuild/strokeMeasure.ts",
+      "name": "trackArm",
+      "line": 290,
+      "kind": "function",
+      "internalOccurrences": 3,
+      "code": "export function trackArm(r: StrokeRaster, origin: Point, arm: ArmSpec, opts?: StrokeMeasureOptions & { startPx?: number; endPx?: number; stepPx?: number; initialWindowPx?: number }): ArmTrack {\r\n  const o = options({ ...opts, windowPx: opts",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/vectorRebuild/structured/compute.ts",
+      "name": "CORE_GPU_MAX_COLORS",
+      "line": 5,
+      "kind": "constant",
+      "internalOccurrences": 9,
+      "code": "export const CORE_GPU_MAX_COLORS=32;",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/vectorRebuild/structured/compute.ts",
+      "name": "CORE_GPU_PREDICTION_BYTES",
+      "line": 8,
+      "kind": "constant",
+      "internalOccurrences": 2,
+      "code": "export const CORE_GPU_PREDICTION_BYTES=32*1024*1024;",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/vectorRebuild/structured/drawing.ts",
+      "name": "bboxOf",
+      "line": 28,
+      "kind": "function",
+      "internalOccurrences": 6,
+      "code": "export function bboxOf(mask: NumericArray,w: number,h: number) {\r\n  let x0=w,y0=h,x1=0,y1=0;for(let i=0;i<mask.length;i++)if(mask[i]){const x=i%w,y=Math.floor(i/w);x0=Math.min(x0,x);x1=Math.max(x1,x+1);y0=Math.min(y0,y);y1=Math.max(y1,y+1);",
+      "decision": "C：W18 独占，保留",
+      "reason": "W18 独占文件，仅记录；不修改。"
+    },
+    {
+      "file": "src/core/vectorRebuild/structured/drawing.ts",
+      "name": "strokeSources",
+      "line": 36,
+      "kind": "function",
+      "internalOccurrences": 3,
+      "code": "export function strokeSources(ink: Uint8Array,partMask: Uint8Array,w: number,h: number,{lace=false}={}): StrokeDetail {\r\n  const [x0,y0,x1,y1]=bboxOf(partMask,w,h),left=Math.max(0,x0-3),top=Math.max(0,y0-3),rw=Math.min(w,x1+3)-left,rh=Math.",
+      "decision": "C：W18 独占，保留",
+      "reason": "W18 独占文件，仅记录；不修改。"
+    },
+    {
+      "file": "src/core/vectorRebuild/structured/gradientRegions.ts",
+      "name": "CONTINUOUS_GRADIENT_LIMITS",
+      "line": 7,
+      "kind": "constant",
+      "internalOccurrences": 22,
+      "code": "export const CONTINUOUS_GRADIENT_LIMITS={maxResidual:8,matchDelta:18,minSupport:.97,minSpan:24,maxBandErrorRatio:.9,minBandGain:.4,robustCutoff:24,searchSamples:512,searchRounds:6,farCenters:[2,4,8,16],minFitAlpha:250,fitAlphaSlack:2,segmen",
+      "decision": "C：W18 独占，保留",
+      "reason": "W18 独占文件，仅记录；不修改。"
+    },
+    {
+      "file": "src/core/vectorRebuild/structured/gradientRegions.ts",
+      "name": "robustFit",
+      "line": 84,
+      "kind": "function",
+      "internalOccurrences": 5,
+      "code": "export function robustFit(samples:number[],rgba:Uint8ClampedArray,labs:Float32Array,w:number,h:number,refine=true):GradientFill|undefined {\r\n const xy=samples.map(i=>[i%w+.5,Math.floor(i/w)+.5]),colors=samples.map(i=>Array.from(labs.subarra",
+      "decision": "C：W18 独占，保留",
+      "reason": "W18 独占文件，仅记录；不修改。"
+    },
+    {
+      "file": "src/core/vectorRebuild/structured/manual.ts",
+      "name": "compactGeometryD",
+      "line": 24,
+      "kind": "function",
+      "internalOccurrences": 2,
+      "code": "export function compactGeometryD(g:AnchorGeometry):string {\n  return pathD({closed:g.closed,anchors:g.anchors.map(a=>({position:pos(a),type:a[2]===null?'smooth':'corner',angle:a[2],handleIn:a[3]===null?null:handle(a,3),handleOut:a[5]===null",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/vectorRebuild/structured/optimize.ts",
+      "name": "STRUCTURE_OPTIMIZE_LIMITS",
+      "line": 19,
+      "kind": "constant",
+      "internalOccurrences": 54,
+      "code": "export const STRUCTURE_OPTIMIZE_LIMITS={\r\n  mergeDeltaE:4.5,fragmentDeltaE:6,fragmentAreaRatio:.0005,adjacencyPx:1.5,\r\n  scaleStart:1024,scaleEnd:3840,largeTolerance:3,maxTolerance:4.5,\r\n  g1Sin:.06,collinearPx:.0001,mergePasses:6,\r\n  objec",
+      "decision": "C：W18 独占，保留",
+      "reason": "W18 独占文件，仅记录；不修改。"
+    },
+    {
+      "file": "src/core/vectorRebuild/structured/optimize.ts",
+      "name": "refitOptimizedPath",
+      "line": 307,
+      "kind": "function",
+      "internalOccurrences": 2,
+      "code": "export function refitOptimizedPath(path:DrawingPath,tolerance:number):DrawingPath {\r\n  if(!path.closed||path.subpaths||['lace','detail','shoelace'].includes(path.role))return path;\r\n  const points=pointsOf(path);if(points.length<4)return pa",
+      "decision": "C：W18 独占，保留",
+      "reason": "W18 独占文件，仅记录；不修改。"
+    },
+    {
+      "file": "src/core/vectorRebuild/structured/parallelFit.ts",
+      "name": "PARALLEL_FIT_MAX_WORKERS",
+      "line": 4,
+      "kind": "constant",
+      "internalOccurrences": 2,
+      "code": "export const PARALLEL_FIT_MAX_WORKERS=16,PARALLEL_FIT_RESERVED_CORES=2;",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/vectorRebuild/structured/parallelFit.ts",
+      "name": "PARALLEL_FIT_RESERVED_CORES",
+      "line": 4,
+      "kind": "constant",
+      "internalOccurrences": 2,
+      "code": "export const PARALLEL_FIT_MAX_WORKERS=16,PARALLEL_FIT_RESERVED_CORES=2;",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/vectorRebuild/structured/partVision.ts",
+      "name": "PART_VISION_SYSTEM",
+      "line": 11,
+      "kind": "constant",
+      "internalOccurrences": 2,
+      "code": "export const PART_VISION_SYSTEM='只返回 JSON：{\"parts\":[{\"label\":\"部件名\",\"box\":[x,y,w,h]}]}。坐标全部归一化到 0..1，x/y 为左上角，w/h 为宽高，框不能越界。最多 48 项。使用用户看得懂的中文名称，例如标题文字、左侧花丛、底板。背景也单列一项。按完整设计部件分组，不强行拆每片叶子或每根鞋带；不要臆造被遮挡内容。框完整包住对应部件，可以重叠。';",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/vectorRebuild/svgAudit.ts",
+      "name": "SVG_AUDIT_MAX_ELEMENTS",
+      "line": 8,
+      "kind": "constant",
+      "internalOccurrences": 2,
+      "code": "export const SVG_AUDIT_MAX_ELEMENTS = 200_000;",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/vectorRebuild/svgAudit.ts",
+      "name": "SVG_AUDIT_MAX_DEPTH",
+      "line": 9,
+      "kind": "constant",
+      "internalOccurrences": 3,
+      "code": "export const SVG_AUDIT_MAX_DEPTH = 256;",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/vectorRebuild/svgAudit.ts",
+      "name": "SVG_AUDIT_MAX_BYTES",
+      "line": 10,
+      "kind": "constant",
+      "internalOccurrences": 3,
+      "code": "export const SVG_AUDIT_MAX_BYTES = 64 * 1024 * 1024;",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/vectorRebuild/svgAudit.ts",
+      "name": "SVG_AUDIT_MAX_OBJECTS",
+      "line": 11,
+      "kind": "constant",
+      "internalOccurrences": 3,
+      "code": "export const SVG_AUDIT_MAX_OBJECTS = 5_000;",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/vectorRebuild/svgMasterImport.ts",
+      "name": "SVG_MASTER_ADAPTER_VERSION",
+      "line": 7,
+      "kind": "constant",
+      "internalOccurrences": 3,
+      "code": "export const SVG_MASTER_ADAPTER_VERSION = `svgloader-three-0.185.1/momo-v1;geometry=${MASTER_GEOMETRY_DOMAIN}`;",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/modules/canvas/NodeShell.tsx",
+      "name": "PortImageIn",
+      "line": 314,
+      "kind": "constant",
+      "internalOccurrences": 1,
+      "code": "export const PortImageIn = PortIn;",
+      "decision": "删除",
+      "reason": "全仓符号检索仅声明命中；函数/常量无注册副作用，已检查动态/聚合路径。"
+    },
+    {
+      "file": "src/modules/canvas/NodeShell.tsx",
+      "name": "PortVideoIn",
+      "line": 315,
+      "kind": "constant",
+      "internalOccurrences": 1,
+      "code": "export const PortVideoIn = PortIn;",
+      "decision": "删除",
+      "reason": "全仓符号检索仅声明命中；函数/常量无注册副作用，已检查动态/聚合路径。"
+    },
+    {
+      "file": "src/modules/canvas/NodeShell.tsx",
+      "name": "PortAudioIn",
+      "line": 316,
+      "kind": "constant",
+      "internalOccurrences": 1,
+      "code": "export const PortAudioIn = PortIn;",
+      "decision": "删除",
+      "reason": "全仓符号检索仅声明命中；函数/常量无注册副作用，已检查动态/聚合路径。"
+    },
+    {
+      "file": "src/modules/comfy/templateIO.ts",
+      "name": "autoTemplate",
+      "line": 90,
+      "kind": "function",
+      "internalOccurrences": 3,
+      "code": "export function autoTemplate(workflow: Record<string, ComfyWfNode>, name: string, objectInfo?: Record<string, any> | null): ComfyTemplate {\r\n  return {\r\n    id: uid(8),\r\n    name,\r\n    workflow,\r\n    params: paramsFromExpose(workflow, autoE",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/modules/comfy/templateIO.ts",
+      "name": "comfyEditFilename",
+      "line": 220,
+      "kind": "function",
+      "internalOccurrences": 4,
+      "code": "export function comfyEditFilename(name: string): string {\r\n  return `MOMO_${name.replace(/[\\\\/:*?\"<>|]/g, \"_\")}.json`;\r\n}",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/modules/director/threed/mannequin.ts",
+      "name": "legacyPos",
+      "line": 427,
+      "kind": "function",
+      "internalOccurrences": 2,
+      "code": "export function legacyPos(e: PrevizEntity): [number, number, number] {\r\n  const y = e.kind === \"camera\" ? 1.6 : e.kind === \"light\" ? 2.6 : 0;\r\n  return [(e.x - 50) * 0.24, y, (e.y - 50) * 0.24];\r\n}",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/modules/settings/SettingsDialog.tsx",
+      "name": "resolveSettingsTab",
+      "line": 72,
+      "kind": "constant",
+      "internalOccurrences": 2,
+      "code": "export const resolveSettingsTab = (tab: string | undefined) => {\n  const key = TAB_ALIAS[tab ?? \"\"] ?? tab ?? \"providers\";\n  return ALL_PAGES.some((p) => p.key === key) ? key : \"providers\";\n};",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/modules/settings/SetUI.tsx",
+      "name": "SetToggle",
+      "line": 66,
+      "kind": "function",
+      "internalOccurrences": 1,
+      "code": "export function SetToggle({ label, desc, help, on, onChange, disabled }: { label: ReactNode; desc?: ReactNode; help?: ReactNode; on: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {\n  return (\n    <SetRow label={label} desc=",
+      "decision": "删除",
+      "reason": "全仓符号检索仅声明命中；函数/常量无注册副作用，已检查动态/聚合路径。"
+    },
+    {
+      "file": "src/modules/settings/shared.tsx",
+      "name": "IcEditSmall",
+      "line": 81,
+      "kind": "function",
+      "internalOccurrences": 1,
+      "code": "export function IcEditSmall() {\n  return (\n    <svg width={11} height={11} viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" strokeWidth={2.2} strokeLinecap=\"round\" strokeLinejoin=\"round\" aria-hidden>\n      <path d=\"m13.7 5 3.3 3.3L9.3 ",
+      "decision": "删除",
+      "reason": "全仓符号检索仅声明命中；函数/常量无注册副作用，已检查动态/聚合路径。"
+    },
+    {
+      "file": "src/ui/VideoThumb.tsx",
+      "name": "makeVideoPoster",
+      "line": 23,
+      "kind": "function",
+      "internalOccurrences": 4,
+      "code": "export function makeVideoPoster(src: string): Promise<Poster> {\r\n  const hit = cache.get(src);\r\n  if (hit) return Promise.resolve(hit);\r\n  const inflight = pending.get(src);\r\n  if (inflight) return inflight;\r\n  const p = new Promise<Poster>",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/ui/VideoThumb.tsx",
+      "name": "videoDimsSync",
+      "line": 75,
+      "kind": "function",
+      "internalOccurrences": 3,
+      "code": "export function videoDimsSync(src: string): { w: number; h: number } | null {\r\n  return cache.get(src)?.dims ?? null;\r\n}",
+      "decision": "内部仍有引用，保留",
+      "reason": "无跨文件字面命中不足以证明声明未使用；本文件内有使用或自引用。"
+    },
+    {
+      "file": "src/core/charPresets.ts",
+      "name": "presetPrompts",
+      "decision": "删除内部辅助声明",
+      "reason": "仅由本轮删除的未使用声明引用，删除后无消费者。"
+    },
+    {
+      "file": "src/core/charPresets.ts",
+      "name": "STUDIO",
+      "decision": "删除内部辅助声明",
+      "reason": "仅由本轮删除的未使用声明引用，删除后无消费者。"
+    },
+    {
+      "file": "src/core/charPresets.ts",
+      "name": "preset",
+      "decision": "删除内部辅助声明",
+      "reason": "仅由本轮删除的未使用声明引用，删除后无消费者。"
+    },
+    {
+      "file": "src/core/directorExport.ts",
+      "name": "srtTime",
+      "decision": "删除内部辅助声明",
+      "reason": "仅由本轮删除的未使用声明引用，删除后无消费者。"
+    },
+    {
+      "file": "src/core/directorExport.ts",
+      "name": "csvField",
+      "decision": "删除内部辅助声明",
+      "reason": "仅由本轮删除的未使用声明引用，删除后无消费者。"
+    },
+    {
+      "file": "src/core/imageInfo.ts",
+      "name": "gcd",
+      "decision": "删除内部辅助声明",
+      "reason": "仅由本轮删除的未使用声明引用，删除后无消费者。"
+    }
+  ],
+  "deletedFiles": [
+    "src/core/comfyBindings.ts",
+    "src/core/directorQuick.ts",
+    "src/core/lnk.ts"
+  ],
+  "legacyScripts": [
+    {
+      "script": "scripts/test-parts-clean.mjs",
+      "recommendation": "① 保留",
+      "feature": "现役拆件去底色；严格旧算法/冻结候选与生产三方对照、宽断口与双衬底 IoU/孔洞门仍有价值。",
+      "required": "docs/qa/parts-workflow-20261104/p9b/r2/before/source/src/core/partsClean.ts；p9b/candidate/partsClean.ts；p9b/before/source/src/core/maskCanvas.ts。",
+      "evidence": "work/build-cache/parts-fixtures/redraws/manifest.json、8 张透明重绘及 real-sheet-gongfu-sunburst.png 已在；冻结 .ts 缺失，不能改用当前生产源码冒充旧基线。",
+      "modified": false
+    },
+    {
+      "script": "scripts/test-parts-mask.mjs",
+      "recommendation": "① 保留",
+      "feature": "自动/矩形/圆角/椭圆/正圆蒙版、背景提示和 Alpha 边界仍在；已有纯像素断言不应丢。",
+      "required": "work/build-cache/real-run/t6/notext-p02.png。",
+      "evidence": "parts-fixtures/redraws 已提供 8 张样本；T6 未在工作区找到。拿 redraw-p02v2 代替会重复已有样本，减少独立真实案例，建议恢复 T6。",
+      "modified": false
+    },
+    {
+      "script": "scripts/test-vector-alpha-native.mjs",
+      "recommendation": "① 保留",
+      "feature": "现役结构化重绘的透明孔洞、白色实体与源像素不变合同。",
+      "required": "work/build-cache/vector-samples/duck-2880.png；转矢量测试/画板 1.png、画板 2.png、画板 3.png。",
+      "evidence": "原图未找到；test-vector-alpha.mjs 自产白色/透明合成图仍在。现有海报/展板图不能替代原图的透明孔洞、白色边缘和多尺度覆盖。",
+      "modified": false
+    },
+    {
+      "script": "scripts/test-vector-structured-automatic.mjs",
+      "recommendation": "① 保留",
+      "feature": "现役自动部件与几何路径，不带人工校对的差异报告仍有价值。",
+      "required": "转矢量测试/画板 1–3.png；work/vector-quality/p2/out/<画板>/plan.json、metrics.json、layered.svg；eval/out/<画板>/gsam-{1,2,3}.json 及对应 mask_png。",
+      "evidence": "原图和同尺寸分割投票/参考计划缺失；real-20261106 原图已有，但没有配套语义标注，直接替换不能保持检查强度。",
+      "modified": false
+    },
+    {
+      "script": "scripts/test-vector-structured-joints.mjs",
+      "recommendation": "① 保留",
+      "feature": "联结拟合、非联结几何不变与核心漏黑/多黑、MAE 门仍对应现役几何功能。",
+      "required": "同 parity 的原图和 P2c 掩码/参考数据；还需脚本内旧实现替换点能匹配当前 occlusion.ts。",
+      "evidence": "先看本轮失败位置；恢复完整夹具后核对旧实现对照，不能只删掉 assert.notEqual 或质量门。",
+      "modified": false
+    },
+    {
+      "script": "scripts/test-vector-structured-manual.mjs",
+      "recommendation": "① 保留",
+      "feature": "手动控制点、G1/Alt、删点、撤销、持久化与缓存重建仍在；前半已有合成曲线单元断言。",
+      "required": "转矢量测试/画板 1.png 与 parity 的配套分割数据。",
+      "evidence": "真实部分硬断言“手（右）”等部件及共用几何；海报素材不含相同标注，替换会丢真实部件/持久化链路覆盖。",
+      "modified": false
+    },
+    {
+      "script": "scripts/test-vector-structured-parity.mjs",
+      "recommendation": "① 保留",
+      "feature": "现役结构化产物集合/z序、鞋带、单侧误差与历史质量不回退门。",
+      "required": "画板 1–3.png、work/vector-quality/p2 和 eval 数据；docs/qa/vector-structured-i3b/baseline.json；docs/qa/svg-structure-20261103/semantic-baseline.json；docs/qa/structured-speed-20261103/semantic-baseline.json。",
+      "evidence": "坐标、部件名与逐部件 SHA/质量基线绑定；不能用任意当前图重录基线代替。工作区内未找到完整原始证据包。",
+      "modified": false
+    },
+    {
+      "script": "scripts/test-vector-structured-refit.mjs",
+      "recommendation": "① 保留",
+      "feature": "点数/平滑参数、部件局部重拟合与 replay/candidate 往返仍在。",
+      "required": "转矢量测试/画板 1.png 与 parity 的掩码/分割。",
+      "evidence": "脚本按“手（右）/鞋（左）/文字”选择部件；现有 PNG 没有同一标注，直接替换会降低或改变部件调节合同。",
+      "modified": false
+    },
+    {
+      "script": "scripts/test-vector-structured-simplify.mjs",
+      "recommendation": "① 保留",
+      "feature": "真实阶梯外缘曲线/单侧限制、旧 V3 距离查询逐值一致和 73–76 档单调仍有价值。",
+      "required": "work/build-cache/vector-samples/duck-192.png。",
+      "evidence": "scripts/fixtures/structured-simplify/geometry-v3.ts 已在；合成曲线可继续测，但现有海报不能等价替换触发过默认档回跳的小黄鸭。",
+      "modified": false
+    },
+    {
+      "script": "scripts/test-vector-svg-structure.mjs",
+      "recommendation": "① 保留",
+      "feature": "对象边界、外轮廓/双眼分离、腮红无新增黑边、Alpha 不回退和持久化仍是产品合同。",
+      "required": "work/build-cache/vector-samples/duck-192.png；docs/qa/svg-structure-20261103/duck-192-cpu-before.png。",
+      "evidence": "真实部分使用固定腮红区域和双眼独立对象；通用海报替换无法保留这些已知缺陷的覆盖。合成拓扑断言本身仍有用。",
+      "modified": false
+    },
+    {
+      "script": "scripts/test-vector-svg-audit.mjs",
+      "recommendation": "① 保留",
+      "feature": "现役生产 auditSvg 的原生 DOM 安全、结构、命名及路径不变验证。",
+      "required": "docs/qa/svg-structure-20261103 下 duck-192/board-{1,2,3}-{cpu,mask}-after.svg 共 8 张，以及 semantic-board-{1,2,3}.svg 共 3 张。",
+      "evidence": "当前目录仅 README；缺 11 份历史 SVG。可用 scripts/qa/svg-structure.mjs 在补齐原输入与掩码后恢复；不能将期望 11 改小，也不能仅以合成攻击样例替代正向兼容覆盖。",
+      "modified": false
+    },
+    {
+      "script": "scripts/test-run-task-coverage.mjs",
+      "recommendation": "① 保留",
+      "feature": "全仓长任务登记、显式归属、异步入口审计、RUNNERS 闸门和编辑器重开映射仍在。",
+      "required": "scripts/run-task-coverage.json 已在；不属于缺图片夹具问题。",
+      "evidence": "当前源码与旧静态清单有差异。后续逐项审计新增/删除入口、登记原因再更新 manifest；不能自动回填为“全过”。本轮保持脚本和 manifest 不变。",
+      "modified": false
+    }
+  ]
+}

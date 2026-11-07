@@ -1,0 +1,48 @@
+{
+  "measuredAt": "2026-11-06T16:50:14.093Z",
+  "baseline": "2f6083e",
+  "normalization": "仅删除日志路径中的 baseline 标记及栈位置行列号；错误、断言与超时时限不变",
+  "comparisons": [
+    {
+      "file": "scripts/test-run-task-coverage.mjs",
+      "baselineExit": 1,
+      "currentExit": 1,
+      "sameNormalizedLog": true,
+      "error": "AssertionError [ERR_ASSERTION]: 长任务入口发生变化：请登记/核对新入口后更新覆盖清单，不可静默放过",
+      "baselineLog": "G:/Project/momo-wt/p13-runchips/work/build-cache/p13-runchips/test-run-task-coverage-baseline.log",
+      "currentLog": "G:/Project/momo-wt/p13-runchips/work/build-cache/p13-runchips/test-run-task-coverage.log",
+      "originalTestUnchangedIgnoringEol": true
+    },
+    {
+      "file": "scripts/qa/background-run.mjs",
+      "baselineExit": 1,
+      "currentExit": 1,
+      "sameNormalizedLog": true,
+      "error": "locator.click: Timeout 20000ms exceeded.",
+      "baselineLog": "G:/Project/momo-wt/p13-runchips/work/build-cache/p13-runchips/background-run-baseline.log",
+      "currentLog": "G:/Project/momo-wt/p13-runchips/work/build-cache/p13-runchips/background-run.log",
+      "originalTestUnchangedIgnoringEol": true
+    },
+    {
+      "file": "scripts/qa/run-window.mjs",
+      "baselineExit": 1,
+      "currentExit": 1,
+      "sameNormalizedLog": true,
+      "error": "ReferenceError: step is not defined",
+      "baselineLog": "G:/Project/momo-wt/p13-runchips/work/build-cache/p13-runchips/run-window-baseline.log",
+      "currentLog": "G:/Project/momo-wt/p13-runchips/work/build-cache/p13-runchips/run-window.log",
+      "originalTestUnchangedIgnoringEol": true
+    },
+    {
+      "file": "scripts/qa/run-window-precision.mjs",
+      "baselineExit": 1,
+      "currentExit": 1,
+      "sameNormalizedLog": true,
+      "error": "locator.click: Timeout 12000ms exceeded.",
+      "baselineLog": "G:/Project/momo-wt/p13-runchips/work/build-cache/p13-runchips/run-window-precision-baseline.log",
+      "currentLog": "G:/Project/momo-wt/p13-runchips/work/build-cache/p13-runchips/run-window-precision.log",
+      "originalTestUnchangedIgnoringEol": true
+    }
+  ],
+  "testSourceComparison": "仅统一 Git blob LF 与工作区 CRLF 后比较 SHA-256"
+}

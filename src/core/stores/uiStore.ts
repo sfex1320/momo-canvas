@@ -1,4 +1,4 @@
-import {useRunTasks,configureRunTaskNotifications,isRunTaskError,markRunViewed,type RunTask,type RunCompletion} from "../runControl";
+import {useRunTasks,configureRunTaskNotifications,isRunTaskError,markRunViewed,runTaskLabel,type RunTask,type RunCompletion} from "../runControl";
 import { compactError } from "../errorText";
 import { create } from "zustand";
 import { uid } from "../utils";
@@ -410,9 +410,10 @@ configureRunTaskNotifications({
     }
     // 兼容旧入口先报错再 finally 的时序：升级为带查看的同一条通知，不重复两次红色提示。
     useUi.setState(s=>({toasts:s.toasts.filter(t=>!(t.type==='ok'&&rows.some(r=>r.id===t.runId))&&(t.type!=='err'||!failed.some(r=>r.id===t.runId||t.msg.includes(compactError(r.error??'')))))}));
+    const viewing=rows.every(row=>row.viewed),elapsed=Math.max(...rows.map(row=>row.finishedAt-row.startedAt));
     const msg=rows.length===1?`${runTaskTitle(rows[0])}${failed.length?`失败：${compactError(rows[0].error??'任务未完成')}`:'已完成'}`:
       `${rows.length} 项任务结束 · ${rows.length-failed.length} 项完成${failed.length?` · ${failed.length} 项失败：${compactError(failed[0].error??'请查看报错中心')}`:''}`;
-    ui.toast(msg,failed.length?'err':'ok',{label:'查看',run:()=>{if(rows.length===1)useUi.getState().navigateRun(rows[0]);else useUi.setState(s=>({runWindowRequest:s.runWindowRequest+1}));}});
+    ui.toast(viewing?`${msg} · 用时 ${Math.round(elapsed/1000)} 秒`:msg,failed.length?'err':'ok',viewing?undefined:{label:'查看',run:()=>{if(rows.length===1)useUi.getState().navigateRun(rows[0]);else useUi.setState(s=>({runWindowRequest:s.runWindowRequest+1}));}});
   },
 });
-function runTaskTitle(task:RunTask){return task.title||task.kind;}
+function runTaskTitle(task:RunTask){return runTaskLabel(task.title||task.kind);}

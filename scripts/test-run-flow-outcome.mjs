@@ -8,10 +8,11 @@ const { transform } = createRequire(require.resolve('vite/package.json'))('esbui
 const source = await readFile('src/core/runner.ts', 'utf8');
 const start = source.indexOf('async function runSequence('), end = source.indexOf('/** 一键运行画布上的所有工作流', start);
 assert.ok(start > 0 && end > start);
-const code = (await transform(source.slice(start, end).replaceAll('export async function', 'async function').replaceAll('export function', 'function'), {loader:'ts',format:'cjs'})).code;
+const code = (await transform(source.slice(start, end).replace("await import('./agentRuntime/store')",'__agentStore').replace("await import('./agentRuntime/assetReplacement')",'__agentReplacement').replaceAll('export async function', 'async function').replaceAll('export function', 'function'), {loader:'ts',format:'cjs'})).code;
 let state;
 let upstreamRuns=0;
-const sandbox = { useBoard:{getState:()=>state}, toast(){}, notifyDone(){}, NODE_LABEL:{}, hasFreshOutput:n=>n.data.status==='done'&&!n.data.stale, nodeOutput:n=>({texts:n.data.result?[n.data.result]:[],images:[],videos:[],audios:[]}), abortNode(){}, visitChain:(_id,_nodes,_edges,_seen,order)=>order.push(...state.order), RUNNERS:{
+const agentRuns=[];
+const sandbox = { __agentStore:{loadAgentRuns:async()=>{},useAgentRuns:{getState:()=>({runs:agentRuns})}},__agentReplacement:{assertAgentAssetReplacementReady:r=>{if(r.blocked)throw Error('采用尚未完成');}},useBoard:{getState:()=>state}, toast(){}, notifyDone(){}, NODE_LABEL:{}, hasFreshOutput:n=>n.data.status==='done'&&!n.data.stale, nodeOutput:n=>({texts:n.data.result?[n.data.result]:[],images:[],videos:[],audios:[]}), abortNode(){}, visitChain:(_id,_nodes,_edges,_seen,order)=>order.push(...state.order), RUNNERS:{
  imageGen:async id=>{const n=state.nodes.find(n=>n.id===id);if(n.data.prompt)n.data.status='done';},
  llmText:async id=>{upstreamRuns++;state.nodes.find(n=>n.id===id).data.status='error';},
 } };
@@ -31,4 +32,5 @@ assert.equal(state.nodes[0].data.result,'手动调整的文字');
 state.nodes[0].data.result='';state.nodes[1].data.status='idle';
 assert.equal(await sandbox.runCurrentForTest('target'),false,'直接上游没有输出时须阻止运行');
 assert.equal(state.nodes[1].data.status,'idle');
+state.activeId='board';agentRuns.push({boardId:'board',blocked:true});state.nodes[1].data.status='idle';await assert.rejects(sandbox.runFlowForTest('target'),/采用尚未完成/);assert.equal(state.nodes[1].data.status,'idle');
 console.log('通过：真实流程调度的空输入早退、上游失败和本轮完成语义。');

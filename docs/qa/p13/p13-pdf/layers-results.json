@@ -1,0 +1,273 @@
+{
+  "checks": [
+    "PDF 保留隐藏件和文字；SVG 沿用旧可见输出；导出不改草稿",
+    "前端夹具无异常、无外网请求",
+    "fallback-hidden.pdf：成功单层导出并返回提示",
+    "fallback-hidden.pdf：隐藏文字及隐藏父组后代不进入文本提取",
+    "fallback-parent.pdf：成功单层导出并返回提示",
+    "fallback-parent.pdf：隐藏文字及隐藏父组后代不进入文本提取",
+    "fallback-nested.pdf：成功单层导出并返回提示",
+    "fallback-nested.pdf：隐藏文字及隐藏父组后代不进入文本提取",
+    "强制图层失败仍保留字体验证：fallback-missing-glyph.pdf",
+    "强制图层失败仍保留字体验证：fallback-missing-font.pdf",
+    "前端成功后显示普通回退提示；正常导出及失败不误报，兼容旧 IPC 返回",
+    "5 个 OCG、中文 UTF-16BE 名称、层级 Order、隐藏件和隐藏文字默认 OFF",
+    "隐藏父组默认 OFF，子层保持各自原状态",
+    "多级组、空图层和非 BMP 中文名称保留",
+    "原生中文文字可检索，隐藏文字不出现在默认文本提取中",
+    "真实缺字报错保持前端严格匹配格式",
+    "default-hidden：150 DPI 逐像素完全一致",
+    "parent-hidden：150 DPI 逐像素完全一致",
+    "nested-gradient-alpha：150 DPI 逐像素完全一致",
+    "fallback-default-hidden：150 DPI 逐像素完全一致",
+    "fallback-parent-hidden：150 DPI 逐像素完全一致",
+    "fallback-nested-hidden：150 DPI 逐像素完全一致",
+    "all-layers-enabled：150 DPI 逐像素完全一致",
+    "shared-font：150 DPI 逐像素完全一致",
+    "开启全部图层后恢复隐藏文字检索",
+    "20 个不同中文字层共用一个字体子集；增加量为图层结构"
+  ],
+  "comparisons": [
+    {
+      "name": "default-hidden",
+      "width": 200,
+      "height": 120,
+      "pagePoints": {
+        "width": 96,
+        "height": 57.6
+      },
+      "maxChannelDifference": 0,
+      "meanAbsoluteDifference": 0,
+      "differingChannels": 0
+    },
+    {
+      "name": "parent-hidden",
+      "width": 200,
+      "height": 120,
+      "pagePoints": {
+        "width": 96,
+        "height": 57.6
+      },
+      "maxChannelDifference": 0,
+      "meanAbsoluteDifference": 0,
+      "differingChannels": 0
+    },
+    {
+      "name": "nested-gradient-alpha",
+      "width": 200,
+      "height": 120,
+      "pagePoints": {
+        "width": 96,
+        "height": 57.6
+      },
+      "maxChannelDifference": 0,
+      "meanAbsoluteDifference": 0,
+      "differingChannels": 0
+    },
+    {
+      "name": "fallback-default-hidden",
+      "width": 200,
+      "height": 120,
+      "pagePoints": {
+        "width": 96,
+        "height": 57.6
+      },
+      "maxChannelDifference": 0,
+      "meanAbsoluteDifference": 0,
+      "differingChannels": 0
+    },
+    {
+      "name": "fallback-parent-hidden",
+      "width": 200,
+      "height": 120,
+      "pagePoints": {
+        "width": 96,
+        "height": 57.6
+      },
+      "maxChannelDifference": 0,
+      "meanAbsoluteDifference": 0,
+      "differingChannels": 0
+    },
+    {
+      "name": "fallback-nested-hidden",
+      "width": 200,
+      "height": 120,
+      "pagePoints": {
+        "width": 96,
+        "height": 57.6
+      },
+      "maxChannelDifference": 0,
+      "meanAbsoluteDifference": 0,
+      "differingChannels": 0
+    },
+    {
+      "name": "all-layers-enabled",
+      "width": 200,
+      "height": 120,
+      "pagePoints": {
+        "width": 96,
+        "height": 57.6
+      },
+      "maxChannelDifference": 0,
+      "meanAbsoluteDifference": 0,
+      "differingChannels": 0
+    },
+    {
+      "name": "shared-font",
+      "width": 200,
+      "height": 120,
+      "pagePoints": {
+        "width": 96,
+        "height": 57.6
+      },
+      "maxChannelDifference": 0,
+      "meanAbsoluteDifference": 0,
+      "differingChannels": 0
+    }
+  ],
+  "files": [
+    {
+      "name": "inplace-layered.pdf",
+      "bytes": 15314,
+      "sha256": "4dae07066f9039ee36916005eca65d6467cd49273f08141479b8ae83650e563b"
+    },
+    {
+      "name": "inplace-baseline.pdf",
+      "bytes": 9849,
+      "sha256": "450142a5940de414b20ef8ea8b8443eb57b2fc7039d33e46f1855b6333524628"
+    },
+    {
+      "name": "inplace-baseline-all.pdf",
+      "bytes": 10896,
+      "sha256": "e6d705dcf7daa6aca357bacda0c90f3e1f4a7942a13b73d8a7dab4982f03d8d1"
+    },
+    {
+      "name": "parent-hidden.pdf",
+      "bytes": 15314,
+      "sha256": "0180da792cc40838fe9f9cfbdca7dce39fabe40f28626643ee63f9d34a45dcda"
+    },
+    {
+      "name": "parent-baseline.pdf",
+      "bytes": 1670,
+      "sha256": "3500beb014845cffcfd7a51fa26defbd2af723db9af4925e83b2a6ef7fa41c08"
+    },
+    {
+      "name": "nested-vector.pdf",
+      "bytes": 7309,
+      "sha256": "6f7dd9698b38e697827c40b78a12e6da4febc86aebf4abf9df9e8b69d3ba4e81"
+    },
+    {
+      "name": "nested-baseline.pdf",
+      "bytes": 3764,
+      "sha256": "2fafa033203dfefbb1260e695d17ad829410569bf50387441022d5aed4dd1c2f"
+    },
+    {
+      "name": "shared-font.pdf",
+      "bytes": 33097,
+      "sha256": "e015ae8988acac89002628863f43ba8775ebee8f7102c838d44a1c929e476116"
+    },
+    {
+      "name": "shared-font-baseline.pdf",
+      "bytes": 14440,
+      "sha256": "e2963cd19aade5a598b701d03b99b895853de4d785264740b4db6499d886dd6c"
+    },
+    {
+      "name": "fallback-hidden.pdf",
+      "bytes": 9849,
+      "sha256": "450142a5940de414b20ef8ea8b8443eb57b2fc7039d33e46f1855b6333524628"
+    },
+    {
+      "name": "fallback-parent.pdf",
+      "bytes": 1670,
+      "sha256": "3500beb014845cffcfd7a51fa26defbd2af723db9af4925e83b2a6ef7fa41c08"
+    },
+    {
+      "name": "fallback-nested.pdf",
+      "bytes": 3764,
+      "sha256": "688efbe19f34a3aa2001a29f1c949c56681f7baaf07d8cd473b29a4aeccfa4da"
+    }
+  ],
+  "native": {
+    "exitCode": 0,
+    "command": [
+      "test",
+      "--offline",
+      "--manifest-path",
+      "G:\\Project\\momo智能画布\\work\\build-cache\\p13-pdf\\native\\Cargo.toml",
+      "export_p13_samples",
+      "--",
+      "--ignored",
+      "--nocapture"
+    ],
+    "sourceSha256": "4a4fbcc582476810e6fa924a5ade4d4175faeae2c79887519ed42939d1407406",
+    "log": "layers-native.log"
+  },
+  "fallbackNative": {
+    "exitCode": 0,
+    "command": [
+      "test",
+      "--offline",
+      "--manifest-path",
+      "G:\\Project\\momo智能画布\\work\\build-cache\\p13-pdf\\native\\Cargo.toml",
+      "export_parts_pdf_fallback_samples",
+      "--",
+      "--ignored",
+      "--nocapture"
+    ],
+    "sourceSha256": "4a4fbcc582476810e6fa924a5ade4d4175faeae2c79887519ed42939d1407406",
+    "log": "layers-fallback-native.log"
+  },
+  "fallbackExport": {
+    "path": "G:\\Project\\momo智能画布\\work\\build-cache\\p13-pdf\\samples\\fallback-hidden.pdf",
+    "bytes": 9849,
+    "format": "pdf",
+    "warning": "本次 PDF 未生成图层，已按单层导出"
+  },
+  "frontend": {
+    "fallback": {
+      "path": "/qa/P12总稿_400×240_原位矢量总稿.pdf",
+      "notices": [
+        {
+          "msg": "本次 PDF 未生成图层，已按单层导出",
+          "type": "info"
+        }
+      ]
+    },
+    "layered": {
+      "path": "/qa/P12总稿_400×240_原位矢量总稿.pdf",
+      "notices": []
+    },
+    "legacy": {
+      "path": "/qa/P12总稿_400×240_原位矢量总稿.pdf",
+      "notices": []
+    },
+    "failed": {
+      "error": "Error: 测试 PDF 写入失败",
+      "notices": []
+    },
+    "unchanged": true
+  },
+  "size": {
+    "sharedFont": {
+      "layers": 20,
+      "fontPrograms": 1,
+      "layeredBytes": 33097,
+      "baselineBytes": 14440,
+      "incrementBytes": 18657
+    },
+    "inplace": {
+      "layeredBytes": 15314,
+      "baselineVisibleBytes": 9849,
+      "baselineAllBytes": 10896
+    }
+  },
+  "finishedAt": "2026-11-06T18:03:00.295Z",
+  "sourceHashes": {
+    "src-tauri/src/export.rs": "4a4fbcc582476810e6fa924a5ade4d4175faeae2c79887519ed42939d1407406",
+    "src/core/partsAssembly.ts": "be411f6772d3d20c612e4408f097eb89e1e1c8bebbe49cdefc7e4e6f504ee996",
+    "src/core/partsVector.ts": "3a3e2a24270c79b1fc87612d65def1bd00dc5d1999201cf23115e216c6ebbe8c",
+    "scripts/test-parts-pdf-layers.mjs": "fc0c1bb931f67189303443b88f28f05cc65f7c789f377d02e02003e92ee3b512"
+  },
+  "reviewer": "Acrobat 与 Illustrator 实际图层面板和开关未验证，由用户确认",
+  "exitCode": 0
+}

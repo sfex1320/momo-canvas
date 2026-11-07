@@ -212,11 +212,3 @@ export function toggleImageRecordFav(projectId: string, recordId: string): void 
     imageStudio: { history: history.map((h) => (h.id === recordId ? { ...h, fav: !h.fav } : h)) },
   });
 }
-
-/** 引擎可用性预检（方案 §6.4：本地显示加载/显存状态，远程显示计费提示由 UI 层做） */
-export function imageEngineStatus(): { comfyHost: string; providerReady: boolean } {
-  return {
-    comfyHost: useSettings.getState().settings.comfy.host,
-    providerReady: (()=>{try{return !!resolveModelCard("image").model;}catch{return false;}})(),
-  };
-}

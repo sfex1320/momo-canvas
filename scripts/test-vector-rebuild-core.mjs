@@ -199,7 +199,7 @@ await test('旧草稿非法分区值仍拒绝整份数据，合法值只保留�
 const runtime = createRequire("C:/Users/96311/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/placeholder.js");
 const { chromium } = runtime("playwright");
 const server = http.createServer((_request, response) => response.end('<!doctype html><title>矢量核心隔离回归</title>'));
-await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+await new Promise(resolve => server.listen(Number(process.env.MOMO_QA_PORT??0), '127.0.0.1', resolve));
 const browser = await chromium.launch({ executablePath: "C:/Program Files/Google/Chrome/Application/chrome.exe", headless: true });
 const page = await browser.newPage();
 const svgBuild = await esbuild.build({ entryPoints: ["src/core/vectorRebuild/svgAudit.ts"], bundle: true, write: false, platform: "browser", format: "iife", globalName: "vectorAudit" });
@@ -210,8 +210,8 @@ try {
 // 真实 runner/store/runControl + 浏览器PNG解码/SHA；仅隔离IPC、board和文件边界。
 const boundary = {
   'stores/boardStore': 'export const useBoard={getState:()=>globalThis.__execution.board.getState(),subscribe:fn=>globalThis.__execution.board.subscribe(fn)};',
-  'stores/uiStore': 'export const toast=()=>{};export const pushError=()=>{};',
-  'utils': 'export const isTauri=true;export const errMsg=e=>e instanceof Error?e.message:String(e);export const uid=()=>crypto.randomUUID();',
+  'stores/uiStore': 'export const toast=()=>{};export const pushError=()=>{};export const useUi={getState:()=>({})};',
+  'utils': 'export const isTauri=true;export const errMsg=e=>e instanceof Error?e.message:String(e);export const uid=()=>crypto.randomUUID();export const parseJsonLoose=JSON.parse;export const toDataUrl=()=>{throw Error("未授权图片转换");};export const shrinkForVision=toDataUrl;',
   'nodeImages': 'export const nodeMainImage=node=>node?.data.src;',
   'services/posterLocal': 'export const posterFonts=async()=>{globalThis.__execution.fontCalls++;return[];};export const recognizePoster=async()=>{throw Error("本用例不得调用OCR");};',
   'services/assetFiles': `export async function fetchBytes(src){const q=globalThis.__execution;q.reads.push(src);if(!q.inputs[src])throw Error("不应读取未启用的文字蒙版");return{bytes:new Uint8Array(q.inputs[src]),mime:"image/png"};}

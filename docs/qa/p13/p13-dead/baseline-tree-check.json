@@ -1,0 +1,7 @@
+{
+  "tree": "b5afa6673cbef38b7835831c3c8cd50e74a5c02e",
+  "tracked": 1820,
+  "normalizedCRLF": true,
+  "different": [],
+  "note": "先比较原始字节 SHA1；仅不匹配时再比较 CRLF→LF，二进制按原始字节匹配。"
+}

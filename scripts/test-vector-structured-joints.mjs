@@ -21,5 +21,5 @@ for(const [name,corrections] of [['画板 1',false],['画板 1',true],['画板 2
  for(const p of next.plan.parts.flatMap(p=>p.paths).filter(p=>p.role.startsWith('joint-')))assert.ok(p.sidedDeviation[p.role==='joint-face'?'outward':'inward']<=.300001);
  const row={name,corrections,before:a,after:b,maeDelta:b.mae-a.mae,parts:partRows};rows.push(row);console.log(JSON.stringify(row));
 }
-await fs.mkdir('docs/qa/vector-structured-i3b',{recursive:true});await fs.writeFile('work/build-cache/vector-structured/i3b-joints.json',JSON.stringify(rows,null,2));
+await fs.mkdir(out,{recursive:true});await fs.writeFile(path.join(out,'i3b-joints.json'),JSON.stringify(rows,null,2));
 console.log('PASS：四组联结拟合前后点数与核心漏黑/多黑/MAE；非联结几何逐字段不变');

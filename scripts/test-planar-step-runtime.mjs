@@ -77,7 +77,7 @@ try{
   const meta=await page.evaluate(()=>window.qeQA.useBoard.getState().nodes.at(-1).data.planarSheet);assert.deepEqual([meta.width,meta.height],[3008,2160]);
  });
  await check('重开读取最新总稿的宽高',async()=>{
-  await page.getByRole('button',{name:'关闭拆件重绘',exact:true}).click();await page.evaluate(()=>window.qeQA.useUi.getState().setLayerEditorNodeId('qa-source'));await width().waitFor();assert.deepEqual(await dims(),[3008,2160]);
+  await page.getByRole('button',{name:'关闭拆件重绘',exact:true}).click();await page.evaluate(()=>window.qeQA.useUi.getState().setLayerEditorNodeId('qa-source'));await page.getByRole('button',{name:'1 平面总稿',exact:true}).click();await width().waitFor();assert.deepEqual(await dims(),[3008,2160]);
  });
  await page.evaluate(()=>{const q=window.qeQA;q.useSettings.setState(s=>({settings:{...s.settings,models:{...s.settings.models,providers:[...s.settings.models.providers,{id:'banana',name:'Banana 测试',baseUrl:'http://127.0.0.1:1494/v1',apiKey:'qa',models:{image:{protocol:'gemini',models:['gemini-3-pro-image-preview']}}}]}}}));});
  await page.locator('.planar-settings .model-picker .pop-trigger').click();await page.getByText('gemini-3-pro-image-preview',{exact:true}).click();
@@ -91,14 +91,14 @@ try{
  await check('OpenAI Banana 2K 横图重开后保留宽高和档位，不把长边超过2560误当4K',async()=>{
   await choose('16:9','2K');await run().click();await confirmation().getByRole('button',{name:'确认生成',exact:true}).click();await page.getByRole('button',{name:'用此总稿继续',exact:true}).waitFor();
   const saved=await page.evaluate(()=>window.qeQA.useBoard.getState().nodes.at(-1).data.planarSheet);
-  await page.getByRole('button',{name:'关闭拆件重绘',exact:true}).click();await page.evaluate(()=>window.qeQA.useUi.getState().setLayerEditorNodeId('qa-source'));await width().waitFor();assert.deepEqual(await dims(),[saved.width,saved.height]);
+  await page.getByRole('button',{name:'关闭拆件重绘',exact:true}).click();await page.evaluate(()=>window.qeQA.useUi.getState().setLayerEditorNodeId('qa-source'));await page.getByRole('button',{name:'1 平面总稿',exact:true}).click();await width().waitFor();assert.deepEqual(await dims(),[saved.width,saved.height]);
   await page.getByRole('button',{name:'重新生成',exact:true}).click();assert.match(await confirmation().innerText(),new RegExp(`${saved.width}×${saved.height}`));await confirmation().getByRole('button',{name:'取消',exact:true}).click();
  });
  await reset();
  await check('P9a 64倍数、1K档位和比例写入最新总稿，重开精确恢复并使旧报价失效',async()=>{
   await choose('4:3','1K');await page.getByRole('button',{name:'64',exact:true}).click();const expected=await dims();assert.ok(expected.every(v=>v%64===0));await run().click();await confirmation().getByRole('button',{name:'确认生成',exact:true}).click();await page.getByRole('button',{name:'用此总稿继续',exact:true}).waitFor();
   const saved=await page.evaluate(()=>window.qeQA.useBoard.getState().nodes.at(-1).data.planarSheet);assert.deepEqual([saved.width,saved.height],expected);assert.equal(saved.multiple,64);assert.equal(saved.resolution,'1K');assert.equal(saved.ratio,'4:3');
-  await page.getByRole('button',{name:'关闭拆件重绘',exact:true}).click();await page.evaluate(()=>window.qeQA.useUi.getState().setLayerEditorNodeId('qa-source'));await width().waitFor();assert.deepEqual(await dims(),expected);assert.equal(await page.getByRole('button',{name:'64',exact:true}).getAttribute('aria-pressed'),'true');assert.equal(await page.getByRole('group',{name:'分辨率',exact:true}).getByRole('button',{name:/^1K/}).getAttribute('aria-pressed'),'true');
+  await page.getByRole('button',{name:'关闭拆件重绘',exact:true}).click();await page.evaluate(()=>window.qeQA.useUi.getState().setLayerEditorNodeId('qa-source'));await page.getByRole('button',{name:'1 平面总稿',exact:true}).click();await width().waitFor();assert.deepEqual(await dims(),expected);assert.equal(await page.getByRole('button',{name:'64',exact:true}).getAttribute('aria-pressed'),'true');assert.equal(await page.getByRole('group',{name:'分辨率',exact:true}).getByRole('button',{name:/^1K/}).getAttribute('aria-pressed'),'true');
   await run().click();await page.getByRole('button',{name:'32',exact:true}).click();assert.equal(await confirmation().count(),0);
  });
  await reset('gpt-image-2.5','codex');

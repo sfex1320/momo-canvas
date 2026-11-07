@@ -178,31 +178,6 @@ export function injectR2VTags(
   return tags.length ? `${basePrompt}\n\n参考素材：\n${tags.join("\n")}` : basePrompt;
 }
 
-/* ---------------- H3 成品提示词解析（分镜卡框格化展示用） ---------------- */
-
-/** H3 六段式正文段名 → 中文标签 */
-export const H3_SECTION_LABELS: Record<string, string> = {
-  subject_definitions: "角色与场景定义",
-  summary: "内容摘要",
-  retention_analysis: "保真分析",
-  detailed_description: "动作时序描述",
-  overall_soundscape: "声音环境",
-  non_diegetic_music: "音乐（非剧情内）",
-};
-
-/** H3 元数据字段 → 中文标签（不认识的字段原样显示） */
-export const H3_META_LABELS: Record<string, string> = {
-  Purpose: "段落目的",
-  "Continuity bridge in": "承接桥（入）",
-  "Continuity bridge out": "衔接桥（出）",
-  "Reference image order": "参考图顺序",
-  Characters: "角色",
-  Scene: "场景",
-  Props: "道具",
-  Dialogue: "对白",
-  Camera: "摄影机",
-};
-
 export type ParsedH3Prompt = {
   /** 标题行三段：H3-01 / 三岁的画 / 12秒 */
   code: string;
@@ -213,64 +188,6 @@ export type ParsedH3Prompt = {
   /** 六段正文 */
   sections: Array<{ name: string; text: string }>;
 };
-
-/**
- * 解析 H3 成品提示词为框格化展示结构（标题行 + 元数据 + 六段正文）。
- * 无 `## H3-` 头且无 `subject_definitions:` 正文时返回 null，调用方回落纯文本预览。
- */
-export function parseH3Prompt(text: string): ParsedH3Prompt | null {
-  const t = text.trim();
-  if (!t) return null;
-  const lines = t.split(/\r?\n/);
-  let code = "";
-  let title = "";
-  let duration = "";
-  let i = 0;
-  // 标题行：## H3-01 | 三岁的画 | 12秒（全角｜/省略尾段都认）
-  const head = lines[0].match(/^##\s*(H3[-_]?[\w-]*)\s*[|｜]\s*([^|｜]*?)\s*(?:[|｜]\s*(.*))?$/i);
-  if (head) {
-    code = head[1];
-    title = head[2].trim();
-    duration = (head[3] ?? "").trim();
-    i = 1;
-  } else if (!/subject_definitions\s*:/i.test(t)) {
-    return null;
-  }
-  const metaBufs: Array<{ label: string; lines: string[] }> = [];
-  const secBufs: Array<{ name: string; lines: string[] }> = [];
-  let curMeta: { label: string; lines: string[] } | null = null;
-  let curSec: { name: string; lines: string[] } | null = null;
-  for (; i < lines.length; i++) {
-    const line = lines[i];
-    const secM = line.match(
-      /^(subject_definitions|summary|retention_analysis|detailed_description|overall_soundscape|non_diegetic_music)\s*:\s*(.*)$/i,
-    );
-    if (secM) {
-      curMeta = null;
-      curSec = { name: secM[1].toLowerCase(), lines: secM[2].trim() ? [secM[2].trim()] : [] };
-      secBufs.push(curSec);
-      continue;
-    }
-    if (curSec) {
-      curSec.lines.push(line.trimEnd());
-      continue;
-    }
-    const metaM = line.match(/^\*\*(.+?)\*\*\s*[:：]?\s*(.*)$/);
-    if (metaM) {
-      curMeta = { label: metaM[1].trim(), lines: metaM[2].trim() ? [metaM[2].trim()] : [] };
-      metaBufs.push(curMeta);
-      continue;
-    }
-    if (curMeta) curMeta.lines.push(line.trim());
-  }
-  return {
-    code,
-    title,
-    duration,
-    meta: metaBufs.filter((m) => m.label).map((m) => ({ label: m.label, value: m.lines.join("\n").trim() })),
-    sections: secBufs.map((s) => ({ name: s.name, text: s.lines.join("\n").trim() })).filter((s) => s.text),
-  };
-}
 
 /**
  * 判断角色是否在本段出场（方案 §13.1：角色按本段实际出场过滤，不默认把项目全部角色写进每段）。
@@ -321,44 +238,6 @@ export type PromptSourcePart = {
   label: string;
   text: string;
 };
-
-/**
- * 解析最终提示词的来源构成（只读分析，不改编译结果）：
- * 项目风格 / 角色连续性 / 片段镜头 / 用户修改 / Skill / 负向规则 / 参考编号。
- */
-export function promptSourceMap(project: DirectorProject, segment: DirectorSegment, finalText: string): PromptSourcePart[] {
-  const pinned=resolveShotBiblePins(project,segment);
-  if(pinned)return [{key:'shot-bible',label:'本镜明确资料版本（非全局active）',text:pinned.text},...pinned.pins.receipts.map(r=>({key:r.selection.entityId,label:r.selection.versionId,text:`来源 ${r.version.source.runId}/${r.version.source.attemptId}；审核 ${r.reviewId}`}))];
-  const parts: PromptSourcePart[] = [];
-  const gStyle = project.ruleSet?.positive.style?.trim();
-  if (gStyle) parts.push({ key: "style", label: "项目风格", text: gStyle });
-  const chars = appearingCharacters(project, segment);
-  if (chars.length) {
-    parts.push({
-      key: "chars",
-      label: "角色连续性",
-      text: chars.map((c) => `${c.name}（${c.continuity}）`).join("；"),
-    });
-  }
-  if (segment.shots.length) {
-    parts.push({
-      key: "shots",
-      label: "片段镜头",
-      text: segment.shots
-        .map((s, i) => `镜${i + 1} ${s.startSec}-${s.endSec}s ${s.shotSize} ${s.camera} ${s.action}`.trim())
-        .join("\n"),
-    });
-  }
-  if (segment.promptOverride?.trim()) parts.push({ key: "user", label: "用户修改（片段提示词）", text: segment.promptOverride.slice(0, 400) });
-  if (segment.promptFinalOverride?.trim()) parts.push({ key: "final", label: "最终稿（锁定自动编译）", text: segment.promptFinalOverride.slice(0, 400) });
-  if (/^参考素材（按序/m.test(finalText)) {
-    const m = finalText.match(/^参考素材（按序[^\n]*\n([\s\S]*?)(?=\n\n|$)/m);
-    if (m) parts.push({ key: "refs", label: "参考编号", text: m[1] });
-  }
-  const neg = finalText.match(/负向：(.+)$/m);
-  if (neg) parts.push({ key: "neg", label: "负向规则", text: neg[1] });
-  return parts;
-}
 
 /**
  * 校验提示词里的 <Picture N> / <Video N> / <Audio N> 引用编号是否越界（方案 §8.2）。

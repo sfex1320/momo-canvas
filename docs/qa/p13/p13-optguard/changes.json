@@ -1,0 +1,93 @@
+{
+  "baseline": "b33b6081d35537b87e33ebb6b22f2f30071edf17",
+  "files": [
+    {
+      "file": "src/core/vectorRebuild/structured/optimize.ts",
+      "beforeSha256": "45813cdb3d1d0ec112b2572f184c631aae1f6040c784ba16988e7f9b049fc17b",
+      "afterSha256": "7137bb14584c422ac7fed285a71e77bf1dc147d7d450493e5d3a4559bf6bf833",
+      "beforeLineEnding": "CRLF",
+      "afterLineEnding": "CRLF",
+      "initialMatchesBaseline": true
+    },
+    {
+      "file": "src/core/vectorRebuild/structured/render.ts",
+      "beforeSha256": "879ee3b59c9b74a311b8cd40bc792332e36f3387a2f7e3110480e1127f2b408e",
+      "afterSha256": "23089801245a89a732c0e1f8ff1812567d15f38f8d9ac0db36d8bcebd963b65b",
+      "beforeLineEnding": "CRLF",
+      "afterLineEnding": "CRLF",
+      "initialMatchesBaseline": true
+    },
+    {
+      "file": "src/core/vectorRebuild/structured/drawing.ts",
+      "beforeSha256": "8645885e85c7464d91ad2c1bd40da204aac5845b6be51dffefe87a4bff9cef12",
+      "afterSha256": "3837e8f2019759dfe65695232f957ff9dd3c652803de914e702b98409d2ba580",
+      "beforeLineEnding": "CRLF",
+      "afterLineEnding": "CRLF",
+      "initialMatchesBaseline": true
+    },
+    {
+      "file": "scripts/run-p13-integ.mjs",
+      "beforeSha256": "e4cc3f301bc2cc1c07ecf19e5095ebb00c52710c98a5dc0ea135debbf4618df9",
+      "afterSha256": "0ca903ee1205870f58840cd90d9abdcc2684d7de5ab747057307779006b63e13",
+      "beforeLineEnding": "CRLF",
+      "afterLineEnding": "CRLF",
+      "initialMatchesBaseline": true
+    },
+    {
+      "file": "scripts/qa/p13-integ-policy.mjs",
+      "beforeSha256": "4583b630c139928c414453a3a7f21a2e50b1d6b2bdb0c516be4dd8d034845950",
+      "afterSha256": "eae26476092ad81fb4d73b01edf44f2585a24751c98a068730f1500d7ccfbe7c",
+      "beforeLineEnding": "CRLF",
+      "afterLineEnding": "CRLF",
+      "initialMatchesBaseline": true
+    },
+    {
+      "file": "scripts/test-p13-integ-driver.mjs",
+      "beforeSha256": "16c018c9f0dc3bf253eb8b3ca4600ef9f1bf580648a7ce699dfb5b3cc3de01e5",
+      "afterSha256": "c76c360d286cbc0bd3cc95d556220a1c5d0c550506b8ff358023cc4c07f53502",
+      "beforeLineEnding": "CRLF",
+      "afterLineEnding": "CRLF",
+      "initialMatchesBaseline": true
+    },
+    {
+      "file": "scripts/test-vector-structured-parity.mjs",
+      "beforeSha256": "2445ee67b0954ad440a73f5db3f58bbb767a90e4d2cd50b5790e788aebfb8889",
+      "afterSha256": "2509c20421f3e3df8f34c3c0026b288ab1d2f71521db69fe7cab39614dfc1962",
+      "beforeLineEnding": "CRLF",
+      "afterLineEnding": "CRLF",
+      "initialMatchesBaseline": true
+    },
+    {
+      "file": "scripts/test-vector-rebuild-dpi.mjs",
+      "beforeSha256": "58ce3386ebb2845b6bcf660d01df537e82e5e1ce45e5e3b13d6cab6a7aee91a4",
+      "afterSha256": "239236ee70517789fae25e3158e6f7653c9b4a15c3ba0240744aee0797b79dfd",
+      "beforeLineEnding": "CRLF",
+      "afterLineEnding": "CRLF",
+      "initialMatchesBaseline": true
+    },
+    {
+      "file": "scripts/test-vector-structured-refit.mjs",
+      "beforeSha256": "c00d91ad018c181c44b8bd31cbc8a8420f055c5fc656f5efa1c6958ee422f478",
+      "afterSha256": "8c8d85ba65d0b557e189e4488d329089ce4d57ee712efeab8b7377353ebc3ef5",
+      "beforeLineEnding": "LF",
+      "afterLineEnding": "LF",
+      "initialMatchesBaseline": true
+    },
+    {
+      "file": "scripts/test-vector-optimize-visible-blocks.mjs",
+      "beforeSha256": null,
+      "afterSha256": "493b5fbe2a799e9894233ffd6e8dfd6cdb094a8824b12e37c02527b63bb306fd",
+      "beforeLineEnding": null,
+      "afterLineEnding": "LF",
+      "initialMatchesBaseline": null
+    },
+    {
+      "file": "scripts/test-vector-optimize-visual-scan.mjs",
+      "beforeSha256": null,
+      "afterSha256": "6d909993f49057b8d8175020085026a9c5ddb491c7357780feda64eb389dfd17",
+      "beforeLineEnding": null,
+      "afterLineEnding": "LF",
+      "initialMatchesBaseline": null
+    }
+  ]
+}

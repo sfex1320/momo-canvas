@@ -1,0 +1,266 @@
+{
+  "baselineCommit": "2f6083e",
+  "measuredAt": "2026-11-06T17:25:48.323Z",
+  "environment": "隔离 Chromium，主管线同一线程，几何使用产品子 Worker；无原生宿主",
+  "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/151.0.7922.34 Safari/537.36",
+  "hardwareConcurrency": 24,
+  "measurements": {
+    "historical": "baseline.json",
+    "pairedBefore": "r3-baseline.json",
+    "after": "after.json",
+    "beforeProfile": "r3-before.json",
+    "afterProfile": "r3-after-profile.json"
+  },
+  "rows": [
+    {
+      "name": "启航新征程",
+      "beforeMs": 54510.30000000028,
+      "afterMs": 26603.599999999627,
+      "pairedRatio": 0.48804721309549737,
+      "historicalBeforeMs": 72470.5,
+      "historicalRatio": 0.3670955768209082,
+      "svgSha256": "9c5fdcce25e1e534f44c5a4c13c77e67e0a72dc3d1489e09fd7663a2267cd64e",
+      "svgAndAllMetricsEqual": true,
+      "beforeTimings": {
+        "主色": 16598.799999999814,
+        "部件": 3913.5999999996275,
+        "几何": 4278.799999999814,
+        "笔触": 4696,
+        "鞋带": 0.6000000000931323,
+        "层序": 20745.30000000028,
+        "补全": 0.10000000009313226,
+        "输出": 4276.5,
+        "total": 54510.30000000028,
+        "compute": {
+          "device": "CPU",
+          "reason": "渐变核心分类使用逐像素预测色，转 CPU"
+        },
+        "parallelFit": {
+          "mode": "parallel",
+          "threads": 8
+        }
+      },
+      "afterTimings": {
+        "主色": 15263.80000000028,
+        "部件": 1330.1000000000931,
+        "几何": 5565.299999999814,
+        "笔触": 1851,
+        "鞋带": 0.39999999990686774,
+        "层序": 0.20000000018626451,
+        "补全": 0,
+        "输出": 2592.100000000093,
+        "total": 26603.599999999627,
+        "rasterMs": 87.20000000018626,
+        "coreMs": 364.5,
+        "pixelMetricsMs": 1940,
+        "compute": {
+          "device": "CPU",
+          "reason": "WebGL2 为软件渲染（ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)）"
+        },
+        "parallelFit": {
+          "mode": "parallel",
+          "threads": 5
+        }
+      },
+      "beforePalettePhases": {
+        "start": 374.10000000009313,
+        "lab": 2258.2999999998137,
+        "histogram": 3571.5,
+        "kmeans": 6.599999999627471,
+        "nearest": 1296.5,
+        "coverage": 3713.600000000093,
+        "purify": 10846.899999999907,
+        "gradientPhases": {
+          "lab": 1779.6999999997206,
+          "smooth": 276.10000000009313,
+          "regionsAndFit": 2867.899999999907,
+          "ownership": 545.3999999999069,
+          "compact": 97.20000000018626
+        },
+        "gradient": 5567.5,
+        "merges": 0.2999999998137355,
+        "noise": 180.79999999981374
+      },
+      "afterPalettePhases": {
+        "start": 2935.399999999907,
+        "lab": 2042.2999999998137,
+        "histogram": 3040.600000000093,
+        "kmeans": 5.399999999906868,
+        "nearest": 1250.6000000000931,
+        "coverage": 3684.399999999907,
+        "purify": 10023.69999999972,
+        "gradientPhases": {
+          "lab": 1777.2000000001863,
+          "smooth": 267.89999999990687,
+          "regionsAndFit": 2425.6999999997206,
+          "ownership": 560.5,
+          "compact": 88.70000000018626
+        },
+        "gradient": 5120.9000000003725,
+        "merges": 0.2999999998137355,
+        "noise": 114
+      }
+    },
+    {
+      "name": "秋日海报",
+      "beforeMs": 12839.30000000028,
+      "afterMs": 8462.799999999814,
+      "pairedRatio": 0.6591325072238853,
+      "historicalBeforeMs": 16440.199999999953,
+      "historicalRatio": 0.5147625941290154,
+      "svgSha256": "3233a2f3b0af25bf975c8e13ac8541d1479f76408946bfe9eb8740238512a075",
+      "svgAndAllMetricsEqual": true,
+      "beforeTimings": {
+        "主色": 4996.399999999907,
+        "部件": 70.70000000018626,
+        "几何": 4499.399999999907,
+        "笔触": 1986,
+        "鞋带": 0,
+        "层序": 688.1000000000931,
+        "补全": 0,
+        "输出": 598.3999999999069,
+        "total": 12839.30000000028,
+        "compute": {
+          "device": "CPU",
+          "reason": "渐变核心分类使用逐像素预测色，转 CPU"
+        },
+        "parallelFit": {
+          "mode": "parallel",
+          "threads": 2
+        }
+      },
+      "afterTimings": {
+        "主色": 4610.899999999907,
+        "部件": 55.39999999990687,
+        "几何": 2015.8999999999069,
+        "笔触": 864.3999999999069,
+        "鞋带": 0,
+        "层序": 588.8999999999069,
+        "补全": 0,
+        "输出": 327,
+        "total": 8462.799999999814,
+        "rasterMs": 7.2000000001862645,
+        "coreMs": 78.89999999990687,
+        "pixelMetricsMs": 93.39999999990687,
+        "compute": {
+          "device": "CPU",
+          "reason": "WebGL2 为软件渲染（ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)）"
+        },
+        "parallelFit": {
+          "mode": "parallel",
+          "threads": 16
+        }
+      },
+      "beforePalettePhases": {
+        "start": 68.89999999990687,
+        "lab": 116.29999999981374,
+        "histogram": 181.70000000018626,
+        "kmeans": 7.7999999998137355,
+        "nearest": 86.89999999990687,
+        "coverage": 271,
+        "purify": 664,
+        "gradientPhases": {
+          "lab": 101.89999999990687,
+          "smooth": 23.399999999906868,
+          "regionsAndFit": 4067.5,
+          "ownership": 105,
+          "compact": 12.800000000279397
+        },
+        "gradient": 4310.700000000186,
+        "merges": 0,
+        "noise": 21.5
+      },
+      "afterPalettePhases": {
+        "start": 569.1000000000931,
+        "lab": 99.5,
+        "histogram": 163.29999999981374,
+        "kmeans": 6.300000000279397,
+        "nearest": 80.5,
+        "coverage": 285.70000000018626,
+        "purify": 635.5,
+        "gradientPhases": {
+          "lab": 92,
+          "smooth": 20.100000000093132,
+          "regionsAndFit": 3718.5,
+          "ownership": 105.6999999997206,
+          "compact": 12.800000000279397
+        },
+        "gradient": 3949.1999999997206,
+        "merges": 0,
+        "noise": 25.899999999906868
+      }
+    }
+  ],
+  "target": {
+    "desiredRatio": 0.52,
+    "historicalBaselineMs": 72470.5,
+    "limitMs": 37684.66,
+    "measuredMs": 26603.599999999627,
+    "historicalRatio": 0.3670955768209082,
+    "pairedRatio": 0.48804721309549737,
+    "layerLimitMs": 3000,
+    "layerMeasuredMs": 0.20000000018626451,
+    "met": true
+  },
+  "hotspots": {
+    "baselineCommit": "2f6083e",
+    "checks": 6785,
+    "exact": true,
+    "measuredAt": "2026-11-06T17:20:38.152Z"
+  },
+  "protectedFiles": {
+    "src/core/vectorRebuild/structured/colorMerge.ts": {
+      "sha256": "77ea50138ec7090fa3b77c7f3af8e7e5e74a0911a0486532c4cf590307aa22e2",
+      "unchangedSinceStart": true
+    },
+    "src/core/vectorRebuild/structured/gradientRegions.ts": {
+      "sha256": "b47e3075c3b85b4151ef4a9de7d69a3c06a8216d1c111f300bbdd9030678fd6f",
+      "unchangedSinceStart": true
+    },
+    "src/core/vectorRebuild/structured/gradientPaint.ts": {
+      "sha256": "05f895eb46216cc64cb408fdcaa6b4014517b9996afc227632aed381de57cf03",
+      "unchangedSinceStart": true
+    },
+    "src/core/vectorRebuild/structured/pipeline.ts": {
+      "sha256": "de9585dd1aaf977e69fe75694eba0eaf28dce206beffc44e48ecff29638be3c9",
+      "unchangedSinceStart": true
+    }
+  },
+  "verification": {
+    "suiteExitCode": 0,
+    "passed": 13,
+    "results": "tests.json"
+  },
+  "previousRoundHardwareGpu": {
+    "environment": {
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5090 (0x00002B85) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "uniformVectors": 1024,
+      "textureSize": 16384,
+      "hardwareConcurrency": 24,
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/151.0.7922.34 Safari/537.36"
+    },
+    "mode": "真实图、真实产品 Worker",
+    "fixtures": [
+      {
+        "name": "启航新征程",
+        "fallback": false,
+        "metricsEqual": true,
+        "cpuMs": 71673.20000000019,
+        "gpuMs": 71968.80000000005,
+        "cpuCoreMs": 499.20000000018626,
+        "gpuCoreMs": 591.6999999999534
+      },
+      {
+        "name": "秋日海报",
+        "fallback": false,
+        "metricsEqual": true,
+        "cpuMs": 12892,
+        "gpuMs": 13214,
+        "cpuCoreMs": 108.5,
+        "gpuCoreMs": 127.0999999998603
+      }
+    ],
+    "nativeHostVerified": false
+  },
+  "nativeHostVerified": false
+}

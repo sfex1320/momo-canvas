@@ -1,0 +1,10 @@
+{
+  "checks": [],
+  "errors": [],
+  "blocked": [],
+  "fixtureBytes": 4398237,
+  "fixtureItems": 6,
+  "filter": "④撤销独显",
+  "failure": "AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\n+ actual - expected\n\n  [\n    'B',\n-   'C'\n  ]\n\n    at file:///G:/Project/momo-wt/p13-edit/scripts/test-parts-undo-steps-runtime.mjs:71:531\n    at async check (file:///G:/Project/momo-wt/p13-edit/scripts/test-parts-undo-steps-runtime.mjs:37:109)\n    at async file:///G:/Project/momo-wt/p13-edit/scripts/test-parts-undo-steps-runtime.mjs:71:2",
+  "passed": 0
+}

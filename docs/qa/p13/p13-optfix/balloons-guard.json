@@ -1,0 +1,42 @@
+{
+  "guard": "逐对象色差/墨迹保留守门，退回失败对象后再次检查",
+  "attempts": [
+    {
+      "attempt": 1,
+      "budget": 2.9545454545454546,
+      "initialFailures": 16,
+      "remainingFailures": 1,
+      "paths": [
+        "part-other-1-base-face-22"
+      ]
+    },
+    {
+      "attempt": 2,
+      "budget": 1.4772727272727273,
+      "initialFailures": 38,
+      "remainingFailures": 3,
+      "paths": [
+        "part-other-1-base-face-35",
+        "part-other-1-face-44",
+        "part-other-1-face-50"
+      ]
+    },
+    {
+      "attempt": 3,
+      "budget": 0.7386363636363636,
+      "initialFailures": 38,
+      "remainingFailures": 8,
+      "paths": [
+        "part-other-1-base-face-28",
+        "part-other-1-base-face-35",
+        "part-other-1-face-44",
+        "part-other-1-face-50",
+        "part-other-1-base-face-52",
+        "part-other-1-face-55",
+        "part-other-1-base-face-58",
+        "part-other-1-base-face-59"
+      ]
+    }
+  ],
+  "finalSvgByteEqual": true
+}

@@ -1,0 +1,535 @@
+[
+  {
+    "test": "test-parts-panel-perf-runtime.mjs",
+    "command": "node scripts/test-parts-panel-perf-runtime.mjs",
+    "exitCode": 0,
+    "durationMs": 24915,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-parts-panel-perf-runtime.mjs.log",
+    "finishedAt": "2026-11-06T16:55:06.660Z"
+  },
+  {
+    "test": "test-parts-assembly-cache-runtime.mjs",
+    "command": "node scripts/test-parts-assembly-cache-runtime.mjs",
+    "exitCode": 1,
+    "durationMs": 13746,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-parts-assembly-cache-runtime.mjs.log",
+    "finishedAt": "2026-11-06T16:55:20.411Z"
+  },
+  {
+    "test": "test-parts-text-vector-runtime.mjs",
+    "command": "node scripts/test-parts-text-vector-runtime.mjs",
+    "exitCode": 0,
+    "durationMs": 62444,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-parts-text-vector-runtime.mjs.log",
+    "finishedAt": "2026-11-06T16:56:22.856Z"
+  },
+  {
+    "test": "test-parts-text-sheet-runtime.mjs",
+    "command": "node scripts/test-parts-text-sheet-runtime.mjs",
+    "exitCode": 0,
+    "durationMs": 28372,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-parts-text-sheet-runtime.mjs.log",
+    "finishedAt": "2026-11-06T16:56:51.229Z"
+  },
+  {
+    "test": "test-vector-parts-ui.mjs",
+    "command": "node scripts/test-vector-parts-ui.mjs",
+    "exitCode": 0,
+    "durationMs": 12809,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-vector-parts-ui.mjs.log",
+    "finishedAt": "2026-11-06T16:57:04.039Z"
+  },
+  {
+    "test": "test-vector-parts-status.mjs",
+    "command": "node scripts/test-vector-parts-status.mjs",
+    "exitCode": 0,
+    "durationMs": 1000,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-vector-parts-status.mjs.log",
+    "finishedAt": "2026-11-06T16:57:05.040Z"
+  },
+  {
+    "test": "test-vector-structured-gradient.mjs",
+    "command": "node scripts/test-vector-structured-gradient.mjs",
+    "exitCode": 0,
+    "durationMs": 58958,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-vector-structured-gradient.mjs.log",
+    "finishedAt": "2026-11-06T16:58:03.999Z"
+  },
+  {
+    "test": "test-parts-export.mjs",
+    "command": "node scripts/test-parts-export.mjs",
+    "exitCode": 0,
+    "durationMs": 17543,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-parts-export.mjs.log",
+    "finishedAt": "2026-11-06T16:58:21.544Z"
+  },
+  {
+    "test": "test-vector-terminal-state-runtime.mjs",
+    "command": "node scripts/test-vector-terminal-state-runtime.mjs",
+    "exitCode": 0,
+    "durationMs": 10732,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-vector-terminal-state-runtime.mjs.log",
+    "finishedAt": "2026-11-06T16:58:32.277Z"
+  },
+  {
+    "test": "test-vector-draft-perf.mjs",
+    "command": "node scripts/test-vector-draft-perf.mjs",
+    "exitCode": 0,
+    "durationMs": 1149,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-vector-draft-perf.mjs.log",
+    "finishedAt": "2026-11-06T16:58:33.428Z"
+  },
+  {
+    "test": "test-vector-completion-runtime.mjs",
+    "command": "node scripts/test-vector-completion-runtime.mjs",
+    "exitCode": 0,
+    "durationMs": 9482,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-vector-completion-runtime.mjs.log",
+    "finishedAt": "2026-11-06T16:58:42.911Z"
+  },
+  {
+    "test": "test-parts-rendered-cache-runtime.mjs",
+    "command": "node scripts/test-parts-rendered-cache-runtime.mjs",
+    "exitCode": 0,
+    "durationMs": 8074,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-parts-rendered-cache-runtime.mjs.log",
+    "finishedAt": "2026-11-06T16:58:50.986Z"
+  },
+  {
+    "test": "test-vector-rebuild-core.mjs",
+    "command": "node scripts/test-vector-rebuild-core.mjs",
+    "exitCode": 1,
+    "durationMs": 3870,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-vector-rebuild-core.mjs.log",
+    "finishedAt": "2026-11-06T16:58:54.858Z"
+  },
+  {
+    "test": "test-board-save-snapshot.mjs",
+    "command": "node scripts/test-board-save-snapshot.mjs",
+    "exitCode": 0,
+    "durationMs": 423,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-board-save-snapshot.mjs.log",
+    "finishedAt": "2026-11-06T16:58:55.282Z"
+  },
+  {
+    "test": "test-blob-lru.mjs",
+    "command": "node scripts/test-blob-lru.mjs",
+    "exitCode": 0,
+    "durationMs": 1715,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-blob-lru.mjs.log",
+    "finishedAt": "2026-11-06T16:58:56.998Z"
+  },
+  {
+    "test": "test-parts-perf-real-runtime.mjs",
+    "command": "node scripts/test-parts-perf-real-runtime.mjs",
+    "exitCode": 1,
+    "durationMs": 130840,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-parts-perf-real-runtime.mjs.log",
+    "finishedAt": "2026-11-06T17:02:36.981Z"
+  },
+  {
+    "test": "test-vector-runner-completion-runtime.mjs",
+    "command": "node scripts/test-vector-runner-completion-runtime.mjs",
+    "exitCode": 1,
+    "durationMs": 10771,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-vector-runner-completion-runtime.mjs.log",
+    "finishedAt": "2026-11-06T17:02:47.756Z"
+  },
+  {
+    "test": "test-vector-terminal-state-runtime.mjs",
+    "command": "node scripts/test-vector-terminal-state-runtime.mjs",
+    "exitCode": 0,
+    "durationMs": 10963,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-vector-terminal-state-runtime.mjs.log",
+    "finishedAt": "2026-11-06T17:04:05.421Z"
+  },
+  {
+    "test": "test-vector-runner-completion-runtime.mjs",
+    "command": "node scripts/test-vector-runner-completion-runtime.mjs",
+    "exitCode": 0,
+    "durationMs": 7952,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-vector-runner-completion-runtime.mjs.log",
+    "finishedAt": "2026-11-06T17:04:13.379Z"
+  },
+  {
+    "test": "test-parts-assembly-cache-runtime.mjs",
+    "command": "node scripts/test-parts-assembly-cache-runtime.mjs",
+    "exitCode": 1,
+    "durationMs": 12127,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-parts-assembly-cache-runtime.mjs.log",
+    "finishedAt": "2026-11-06T17:04:25.508Z"
+  },
+  {
+    "test": "test-board-save-snapshot.mjs",
+    "command": "node scripts/test-board-save-snapshot.mjs",
+    "exitCode": 0,
+    "durationMs": 545,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-board-save-snapshot.mjs.log",
+    "finishedAt": "2026-11-06T17:08:24.646Z"
+  },
+  {
+    "test": "test-blob-lru.mjs",
+    "command": "node scripts/test-blob-lru.mjs",
+    "exitCode": 0,
+    "durationMs": 1926,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-blob-lru.mjs.log",
+    "finishedAt": "2026-11-06T17:08:26.575Z"
+  },
+  {
+    "test": "test-vector-terminal-state-runtime.mjs",
+    "command": "node scripts/test-vector-terminal-state-runtime.mjs",
+    "exitCode": 0,
+    "durationMs": 9860,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-vector-terminal-state-runtime.mjs.log",
+    "finishedAt": "2026-11-06T17:09:51.100Z"
+  },
+  {
+    "test": "tsc --noEmit",
+    "command": "node node_modules/typescript/bin/tsc --noEmit",
+    "exitCode": 0,
+    "log": "work/build-cache/p13-perf/tsc-final.log",
+    "recordedAt": "2026-11-06T17:12:06.402Z"
+  },
+  {
+    "test": "build",
+    "command": "npm run build -- --configLoader runner --outDir work/build-cache/p13-perf/dist",
+    "exitCode": 0,
+    "log": "work/build-cache/p13-perf/build.log",
+    "recordedAt": "2026-11-06T17:12:06.404Z"
+  },
+  {
+    "test": "git diff --check",
+    "command": "git diff --check",
+    "exitCode": 0,
+    "recordedAt": "2026-11-06T17:12:06.404Z"
+  },
+  {
+    "test": "test-vector-palette-worker-runtime.mjs",
+    "command": "node scripts/test-vector-palette-worker-runtime.mjs",
+    "exitCode": 0,
+    "durationMs": 9770,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-vector-palette-worker-runtime.mjs.log",
+    "finishedAt": "2026-11-06T17:28:51.088Z"
+  },
+  {
+    "test": "test-parts-perf-real-runtime.mjs",
+    "command": "node scripts/test-parts-perf-real-runtime.mjs",
+    "exitCode": 1,
+    "durationMs": 20808,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-parts-perf-real-runtime.mjs.log",
+    "finishedAt": "2026-11-06T17:29:11.898Z"
+  },
+  {
+    "test": "test-vector-palette-real-runtime.mjs",
+    "command": "node scripts/test-vector-palette-real-runtime.mjs",
+    "exitCode": 0,
+    "durationMs": 27110,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-vector-palette-real-runtime.mjs.log",
+    "finishedAt": "2026-11-06T17:29:39.009Z"
+  },
+  {
+    "test": "test-vector-color-merge.mjs",
+    "command": "node scripts/test-vector-color-merge.mjs",
+    "exitCode": 0,
+    "durationMs": 2255,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-vector-color-merge.mjs.log",
+    "finishedAt": "2026-11-06T17:29:41.266Z"
+  },
+  {
+    "test": "test-vector-color-merge-runtime.mjs",
+    "command": "node scripts/test-vector-color-merge-runtime.mjs",
+    "exitCode": 1,
+    "durationMs": 63811,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-vector-color-merge-runtime.mjs.log",
+    "finishedAt": "2026-11-06T17:30:45.078Z"
+  },
+  {
+    "test": "test-vector-terminal-state-runtime.mjs",
+    "command": "node scripts/test-vector-terminal-state-runtime.mjs",
+    "exitCode": 0,
+    "durationMs": 11997,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-vector-terminal-state-runtime.mjs.log",
+    "finishedAt": "2026-11-06T17:30:57.076Z"
+  },
+  {
+    "test": "test-vector-parts-ui.mjs",
+    "command": "node scripts/test-vector-parts-ui.mjs",
+    "exitCode": 0,
+    "durationMs": 12590,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-vector-parts-ui.mjs.log",
+    "finishedAt": "2026-11-06T17:31:09.667Z"
+  },
+  {
+    "test": "test-parts-panel-perf-runtime.mjs",
+    "command": "node scripts/test-parts-panel-perf-runtime.mjs",
+    "exitCode": 0,
+    "durationMs": 22479,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-parts-panel-perf-runtime.mjs.log",
+    "finishedAt": "2026-11-06T17:31:32.147Z"
+  },
+  {
+    "test": "test-parts-assembly-cache-runtime.mjs",
+    "command": "node scripts/test-parts-assembly-cache-runtime.mjs",
+    "exitCode": 0,
+    "durationMs": 17316,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-parts-assembly-cache-runtime.mjs.log",
+    "finishedAt": "2026-11-06T17:31:49.464Z"
+  },
+  {
+    "test": "test-vector-color-merge-runtime.mjs",
+    "command": "node scripts/test-vector-color-merge-runtime.mjs",
+    "exitCode": 1,
+    "durationMs": 60967,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-vector-color-merge-runtime.mjs.log",
+    "finishedAt": "2026-11-06T17:33:38.259Z"
+  },
+  {
+    "test": "test-vector-draft-perf.mjs",
+    "command": "node scripts/test-vector-draft-perf.mjs",
+    "exitCode": 0,
+    "durationMs": 1148,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-vector-draft-perf.mjs.log",
+    "finishedAt": "2026-11-06T17:34:45.425Z"
+  },
+  {
+    "test": "test-parts-perf-real-runtime.mjs",
+    "command": "node scripts/test-parts-perf-real-runtime.mjs",
+    "exitCode": 1,
+    "durationMs": 20072,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-parts-perf-real-runtime.mjs.log",
+    "finishedAt": "2026-11-06T17:35:05.501Z"
+  },
+  {
+    "test": "test-vector-color-merge-runtime.mjs",
+    "command": "node scripts/test-vector-color-merge-runtime.mjs",
+    "exitCode": 0,
+    "durationMs": 71661,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-vector-color-merge-runtime.mjs.log",
+    "finishedAt": "2026-11-06T17:36:17.163Z"
+  },
+  {
+    "test": "test-parts-perf-real-runtime.mjs",
+    "command": "node scripts/test-parts-perf-real-runtime.mjs",
+    "exitCode": 0,
+    "durationMs": 31468,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-parts-perf-real-runtime.mjs.log",
+    "finishedAt": "2026-11-06T17:38:36.834Z"
+  },
+  {
+    "test": "test-vector-palette-worker-runtime.mjs",
+    "command": "node scripts/test-vector-palette-worker-runtime.mjs",
+    "exitCode": 0,
+    "durationMs": 9795,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-vector-palette-worker-runtime.mjs.log",
+    "finishedAt": "2026-11-06T17:38:46.632Z"
+  },
+  {
+    "test": "test-vector-palette-real-runtime.mjs",
+    "command": "node scripts/test-vector-palette-real-runtime.mjs",
+    "exitCode": 0,
+    "durationMs": 23219,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-vector-palette-real-runtime.mjs.log",
+    "finishedAt": "2026-11-06T17:39:09.852Z"
+  },
+  {
+    "test": "test-vector-terminal-state-runtime.mjs",
+    "command": "node scripts/test-vector-terminal-state-runtime.mjs",
+    "exitCode": 0,
+    "durationMs": 8595,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-vector-terminal-state-runtime.mjs.log",
+    "finishedAt": "2026-11-06T17:39:18.448Z"
+  },
+  {
+    "test": "test-vector-runner-completion-runtime.mjs",
+    "command": "node scripts/test-vector-runner-completion-runtime.mjs",
+    "exitCode": 0,
+    "durationMs": 5962,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-vector-runner-completion-runtime.mjs.log",
+    "finishedAt": "2026-11-06T17:39:24.411Z"
+  },
+  {
+    "test": "test-parts-perf-real-runtime.mjs",
+    "command": "node scripts/test-parts-perf-real-runtime.mjs",
+    "exitCode": 0,
+    "durationMs": 14842,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-parts-perf-real-runtime.mjs.log",
+    "finishedAt": "2026-11-06T17:40:23.480Z"
+  },
+  {
+    "test": "test-vector-palette-worker-runtime.mjs",
+    "command": "node scripts/test-vector-palette-worker-runtime.mjs",
+    "exitCode": 0,
+    "durationMs": 9091,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-vector-palette-worker-runtime.mjs.log",
+    "finishedAt": "2026-11-06T17:40:32.573Z"
+  },
+  {
+    "test": "test-vector-palette-real-runtime.mjs",
+    "command": "node scripts/test-vector-palette-real-runtime.mjs",
+    "exitCode": 0,
+    "durationMs": 21471,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-vector-palette-real-runtime.mjs.log",
+    "finishedAt": "2026-11-06T17:40:54.045Z"
+  },
+  {
+    "test": "test-vector-color-merge.mjs",
+    "command": "node scripts/test-vector-color-merge.mjs",
+    "exitCode": 0,
+    "durationMs": 1810,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-vector-color-merge.mjs.log",
+    "finishedAt": "2026-11-06T17:40:55.856Z"
+  },
+  {
+    "test": "test-vector-color-merge-runtime.mjs",
+    "command": "node scripts/test-vector-color-merge-runtime.mjs",
+    "exitCode": 0,
+    "durationMs": 68486,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-vector-color-merge-runtime.mjs.log",
+    "finishedAt": "2026-11-06T17:42:04.343Z"
+  },
+  {
+    "test": "test-vector-terminal-state-runtime.mjs",
+    "command": "node scripts/test-vector-terminal-state-runtime.mjs",
+    "exitCode": 0,
+    "durationMs": 9163,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-vector-terminal-state-runtime.mjs.log",
+    "finishedAt": "2026-11-06T17:42:13.507Z"
+  },
+  {
+    "test": "test-vector-parts-ui.mjs",
+    "command": "node scripts/test-vector-parts-ui.mjs",
+    "exitCode": 0,
+    "durationMs": 10316,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-vector-parts-ui.mjs.log",
+    "finishedAt": "2026-11-06T17:42:23.824Z"
+  },
+  {
+    "test": "test-parts-panel-perf-runtime.mjs",
+    "command": "node scripts/test-parts-panel-perf-runtime.mjs",
+    "exitCode": 0,
+    "durationMs": 21357,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-parts-panel-perf-runtime.mjs.log",
+    "finishedAt": "2026-11-06T17:42:45.183Z"
+  },
+  {
+    "test": "test-vector-draft-perf.mjs",
+    "command": "node scripts/test-vector-draft-perf.mjs",
+    "exitCode": 0,
+    "durationMs": 961,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-vector-draft-perf.mjs.log",
+    "finishedAt": "2026-11-06T17:42:46.146Z"
+  },
+  {
+    "test": "test-vector-runner-completion-runtime.mjs",
+    "command": "node scripts/test-vector-runner-completion-runtime.mjs",
+    "exitCode": 0,
+    "durationMs": 7313,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-vector-runner-completion-runtime.mjs.log",
+    "finishedAt": "2026-11-06T17:42:53.460Z"
+  },
+  {
+    "test": "test-vector-completion-runtime.mjs",
+    "command": "node scripts/test-vector-completion-runtime.mjs",
+    "exitCode": 0,
+    "durationMs": 6847,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-vector-completion-runtime.mjs.log",
+    "finishedAt": "2026-11-06T17:43:00.308Z"
+  },
+  {
+    "test": "test-vector-svg-audit.mjs",
+    "command": "node scripts/test-vector-svg-audit.mjs",
+    "exitCode": 1,
+    "durationMs": 2646,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-vector-svg-audit.mjs.log",
+    "finishedAt": "2026-11-06T17:43:02.955Z"
+  },
+  {
+    "test": "test-vector-stage-ui.mjs",
+    "command": "node scripts/test-vector-stage-ui.mjs",
+    "exitCode": 1,
+    "durationMs": 11674,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-vector-stage-ui.mjs.log",
+    "finishedAt": "2026-11-06T17:43:14.631Z"
+  },
+  {
+    "test": "test-vector-runner-completion-runtime.mjs",
+    "command": "node scripts/test-vector-runner-completion-runtime.mjs",
+    "exitCode": 1,
+    "durationMs": 8461,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-vector-runner-completion-runtime.mjs.log",
+    "finishedAt": "2026-11-06T17:45:52.949Z"
+  },
+  {
+    "test": "test-vector-runner-completion-runtime.mjs",
+    "command": "node scripts/test-vector-runner-completion-runtime.mjs",
+    "exitCode": 1,
+    "durationMs": 5970,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-vector-runner-completion-runtime.mjs.log",
+    "finishedAt": "2026-11-06T17:46:50.111Z"
+  },
+  {
+    "test": "test-vector-runner-completion-runtime.mjs",
+    "command": "node scripts/test-vector-runner-completion-runtime.mjs",
+    "exitCode": 0,
+    "durationMs": 5494,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-vector-runner-completion-runtime.mjs.log",
+    "finishedAt": "2026-11-06T17:47:10.685Z"
+  },
+  {
+    "test": "test-parts-perf-real-runtime.mjs",
+    "command": "node scripts/test-parts-perf-real-runtime.mjs",
+    "exitCode": 0,
+    "durationMs": 15735,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-parts-perf-real-runtime.mjs.log",
+    "finishedAt": "2026-11-06T17:47:26.423Z"
+  },
+  {
+    "test": "test-vector-palette-worker-runtime.mjs",
+    "command": "node scripts/test-vector-palette-worker-runtime.mjs",
+    "exitCode": 1,
+    "durationMs": 10977,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-vector-palette-worker-runtime.mjs.log",
+    "finishedAt": "2026-11-06T17:50:03.326Z"
+  },
+  {
+    "test": "test-vector-palette-worker-runtime.mjs",
+    "command": "node scripts/test-vector-palette-worker-runtime.mjs",
+    "exitCode": 0,
+    "durationMs": 10085,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-vector-palette-worker-runtime.mjs.log",
+    "finishedAt": "2026-11-06T17:50:37.745Z"
+  },
+  {
+    "test": "test-parts-perf-real-runtime.mjs",
+    "command": "node scripts/test-parts-perf-real-runtime.mjs",
+    "exitCode": 0,
+    "durationMs": 16717,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-parts-perf-real-runtime.mjs.log",
+    "finishedAt": "2026-11-06T17:50:54.465Z"
+  },
+  {
+    "test": "build",
+    "command": "pnpm run build --configLoader runner --outDir work/build-cache/p13-perf/dist",
+    "exitCode": 127,
+    "durationMs": 1326,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/build-command-unavailable.json",
+    "finishedAt": "2026-11-06T17:44:31.500954Z",
+    "reason": "pnpm.cmd 不在 PATH，构建未执行；PowerShell 保留的上一条 LASTEXITCODE 不是本命令退出码"
+  },
+  {
+    "test": "tsc",
+    "command": "node node_modules/typescript/bin/tsc --noEmit",
+    "exitCode": 0,
+    "durationMs": 37069,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/tsc-final.log",
+    "finishedAt": "2026-11-06T17:52:32.5630305Z"
+  },
+  {
+    "test": "build",
+    "command": "npm run build -- --configLoader runner --outDir work/build-cache/p13-perf/dist",
+    "exitCode": 0,
+    "durationMs": 53256,
+    "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/build-final.log",
+    "finishedAt": "2026-11-06T17:53:25.8924971Z"
+  }
+]

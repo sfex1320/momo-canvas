@@ -7,13 +7,13 @@ const runtime=process.env.MOMO_QA_NODE_MODULES;assert.ok(runtime,'请指定MOMO_
 const {createCanvas,loadImage,ImageData,Image,GlobalFonts}=require(join(runtime,'@napi-rs/canvas'));
 const {initializeCanvas,readPsd}=require('ag-psd');initializeCanvas(createCanvas,(w,h)=>new ImageData(w,h));
 const out=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/parts-workflow-20261104/p3/fix/export'),sample=out;await mkdir(out,{recursive:true});
-const writes=[],invokes=[],dialogs=[],removes=[];let cancel=false,sequence=0,failWrite=0,failInvoke=false,failRemove=false;
+const writes=[],fontManifests=[],invokes=[],dialogs=[],removes=[];let cancel=false,sequence=0,failWrite=0,failInvoke=false,failRemove=false;
 let installedFonts=[{postScriptName:'MicrosoftYaHei',family:'Microsoft YaHei'}];
 const state={nodes:[],edges:[],activeId:'qa',snapshot(){},updateData(id,patch){this.nodes=this.nodes.map(n=>n.id===id?{...n,data:{...n.data,...patch}}:n);}};
 const board={getState:()=>state,setState:patch=>Object.assign(state,patch),subscribe:()=>()=>{}};
 globalThis.__partsTest={writes,invokes,dialogs,removes,board,save:opts=>{dialogs.push(opts);return cancel?null:'G:/fixture/output.tif';},load:src=>loadImage(src==='asset://green'?green:src),uid:()=>String(++sequence),
  fonts:()=>installedFonts,
- write:async(path,bytes)=>{assert.ok(bytes instanceof Uint8Array);writes.push({path,bytes:bytes.slice()});if(failWrite&&--failWrite===0)throw Error('测试写入失败');},
+ write:async(path,bytes)=>{assert.ok(bytes instanceof Uint8Array);if(path.endsWith('字体清单.txt')){fontManifests.push({path,text:new TextDecoder().decode(bytes)});return;}writes.push({path,bytes:bytes.slice()});if(failWrite&&--failWrite===0)throw Error('测试写入失败');},
  invoke:async(cmd,args)=>{invokes.push({cmd,args});if(failInvoke)throw Error('测试Rust失败');},
  remove:async path=>{removes.push(path);if(failRemove)throw Error('测试删除失败');}};
 globalThis.document={createElement:tag=>{assert.equal(tag,'canvas');return createCanvas(1,1);}};globalThis.Image=Image;
@@ -21,10 +21,10 @@ globalThis.ImageData=ImageData;
 const stubs={
  './stores/localGgufStore':'export const useLocalGguf={getState:()=>({})};',
  './services/assetFiles':'export const assetsDir=async()=>"G:/fixture";',
- '@tauri-apps/api/path':'export const join=async(...p)=>p.join("/");',
+ '@tauri-apps/api/path':'export const dirname=async p=>p.slice(0,p.lastIndexOf("/"));export const join=async(...p)=>p.join("/");',
  '@tauri-apps/api/core':'export const invoke=(...args)=>globalThis.__partsTest.invoke(...args);',
  '@tauri-apps/plugin-dialog':'export const save=async opts=>globalThis.__partsTest.save(opts);',
- '@tauri-apps/plugin-fs':'export const writeFile=(...args)=>globalThis.__partsTest.write(...args);export const remove=path=>globalThis.__partsTest.remove(path);',
+ '@tauri-apps/plugin-fs':'export const writeFile=(...args)=>globalThis.__partsTest.write(...args);export const remove=path=>globalThis.__partsTest.remove(path);export const mkdir=()=>{};export const copyFile=()=>{throw Error("此夹具不附字体文件");};export const readFile=()=>{};',
  './stores/boardStore':'export const useBoard=globalThis.__partsTest.board;',
  './stores/uiStore':'export const toast=()=>{};',
  './nodeEdit':'export const nodeMainImage=n=>n?.data.src;',
@@ -85,6 +85,7 @@ ok('PSD层序/隐藏/中文文字/位置与透明Alpha回读',()=>{
  assert.equal(flat[4].canvas.getContext('2d').getImageData(100,100,1,1).data[3],127);
 });
 await a.exportParts(job,'tiff',300);
+ok('分层TIF在同目录另写真实用字的字体清单',()=>{assert.equal(fontManifests.length,1);assert.match(fontManifests[0].text,/Microsoft YaHei/);assert.match(fontManifests[0].text,/奔跑/);assert.match(fontManifests[0].text,/非开源字体不复制/);});
 const bytesAt=path=>{assert.equal(typeof path,'string');assert.match(path,/^G:\/fixture\/\.momo_export_\w+_(png|layr)\.bin$/);return writes.find(w=>w.path===path)?.bytes;};
 ok('面板导出仅传路径，同源Layr二进制完整，finally清理两份文件',()=>{
  assert.equal(invokes.length,1);assert.equal(invokes[0].cmd,'layer_export_photoshop_tiff');assert.deepEqual(bytesAt(invokes[0].args.layerInfoPath),layr);assert.equal(invokes[0].args.dpi,300);assert.equal(writes.length,2);

@@ -1,0 +1,21 @@
+/** 固定同一未优化稿，直接对比旧/新守门，隔离主色搜索带来的差异。 */
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import {loadApi,backend,cache,out,comparison} from './vector-continuous-gradient-utils.mjs';
+const api=await loadApi(),old=await loadApi(true,false,'b5afa6673cbef38b7835831c3c8cd50e74a5c02e');
+const input=await backend.decode(await fs.readFile(path.join('work/build-cache/parts-fixtures/real-20261106/assets',process.env.P13_GUARD_FILE??'1793900229269_iKXdwk.png')));
+const caseName=process.env.P13_GUARD_CASE??'balloons-gold';
+const options={tolerance:1,colorCount:process.env.P13_GUARD_COLORS&&process.env.P13_GUARD_COLORS!=='auto'?Number(process.env.P13_GUARD_COLORS):undefined,gradient:process.env.P13_GUARD_GRADIENT??'auto',layering:process.env.P13_GUARD_LAYERING??'stacked',structureOptimize:'off'},source={...input,options};
+const before=await api.structuredRedraw(source,backend,p=>{if(p.completed===0||p.stage==='输出')console.log('阶段 '+p.stage);});
+await fs.writeFile(path.join(cache,caseName+'-before-result.json'),JSON.stringify(before));
+const measure=r=>({objects:api.svgStructure(r.svg).paths,anchors:api.svgStructure(r.svg).anchors,mae:r.metrics.color.maeRGB});
+const row={options,before:measure(before)};console.log(JSON.stringify(row));await fs.writeFile(path.join(out,caseName+'-guard.json'),JSON.stringify(row,null,2));
+const baseline=await old.optimizeStructure(before,[],source,backend);row.baseline=measure(baseline);row.baselineOptimization={...baseline.optimization,alternate:undefined};console.log(JSON.stringify({baseline:row.baseline,optimization:row.baselineOptimization}));
+const after=await api.optimizeStructure(before,[],source,backend);row.after=measure(after);row.optimization={...after.optimization,alternate:undefined};console.log(JSON.stringify({after:row.after,optimization:row.optimization}));
+await fs.writeFile(path.join(cache,caseName+'-after-result.json'),JSON.stringify(after));
+row.gates={objects:row.after.objects<row.before.objects*.8,anchors:row.after.anchors<row.before.anchors*.8,mae:row.after.mae<=row.before.mae+1};
+await fs.writeFile(path.join(out,caseName+'-guard.json'),JSON.stringify(row,null,2));
+const a=(await backend.renderToPixels(before.svg,input.width,input.height)).rgba,b=(await backend.renderToPixels(baseline.svg,input.width,input.height)).rgba,c=(await backend.renderToPixels(after.svg,input.width,input.height)).rgba;
+await comparison(path.join(out,caseName+'-guard.png'),input,[input.rgba,a,b,c],['source','off','baseline guard','iterative guard']);
+assert.ok(Object.values(row.gates).every(Boolean),'气球对象与锚点须明显减少，MAE 不放宽');

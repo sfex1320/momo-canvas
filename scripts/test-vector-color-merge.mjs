@@ -5,7 +5,7 @@ import {pathToFileURL} from 'node:url';
 import test from 'node:test';
 import {backend} from './vector-structured-test-utils.mjs';
 import assert from 'node:assert/strict';
-const root=process.cwd(),tmp=path.resolve('work/build-cache/p12-vmerge');
+const root=process.cwd(),tmp=path.resolve(process.env.MOMO_QA_CACHE??process.env.TEMP??'work/build-cache/p12-vmerge','color-merge-unit');
 for(const k of ['TEMP','TMP','TMPDIR'])process.env[k]=tmp;
 await fs.mkdir(tmp,{recursive:true});
 const require=createRequire(path.resolve('package.json')),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');

@@ -122,11 +122,6 @@ export function parseVideoSpecFromSegment(rawSegment: string, titleLine?: string
   return spec;
 }
 
-/** 项目前言统一规格识别（作为项目默认值候选；§6.3：分段明确值优先于它） */
-export function parseVideoSpecFromPrefix(prefix: string): SegmentVideoSpec {
-  return parseVideoSpecFromSegment(prefix, undefined);
-}
-
 /* ---------------- 解析优先级 ---------------- */
 
 export type SpecCapability = {

@@ -1,0 +1,20 @@
+/** 阶段耗时的候选压缩、JSON 往返与白名单边界；旧候选仍可回开。 */
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {backend} from './vector-structured-test-utils.mjs';
+import {build,cache,evidence} from './vector-vspeed-utils.mjs';
+const bundle=await build({stdin:{contents:"export * from './src/core/vectorRebuild/structured/pipeline';export * from './src/core/vectorRebuild/structuredCandidate';export {normalizeVectorCandidate} from './src/core/vectorRebuild/draft';",resolveDir:process.cwd()},bundle:true,write:false,format:'esm',platform:'node'}),file=path.join(cache,'timings-core.mjs');
+await fs.writeFile(file,bundle.outputFiles[0].text);const api=await import(pathToFileURL(file).href+'?'+Date.now());
+const w=32,h=32,rgba=new Uint8ClampedArray(w*h*4).fill(255);for(let y=8;y<24;y++)for(let x=8;x<24;x++)rgba.fill(0,(y*w+x)*4,(y*w+x)*4+3);
+const result=await api.structuredRedraw({rgba,width:w,height:h,options:{computeDevice:'gpu'}},backend),candidate=api.compactStructuredResult(result,1),{compute,...timings}=result.timings;
+assert.deepEqual(candidate.timings,timings,'compact 必须保留全部阶段耗时');assert.deepEqual(candidate.compute,compute);
+assert.deepEqual(api.validateStructured(JSON.parse(JSON.stringify(candidate))).timings,timings);
+const source={hash:result.plan.sourceSha256,width:w,height:h},saved={id:'timings-test',engine:'structured-redraw',structured:candidate,svg:api.structuredSvg(candidate,w,h),width:w,height:h,elapsedMs:result.timings.total,quality:{status:'NEEDS_REVIEW'}};
+const reopened=api.normalizeVectorCandidate(JSON.parse(JSON.stringify(saved)),source);
+assert.ok(reopened,'真实草稿规范化须接受新耗时字段');assert.deepEqual(reopened.structured.timings,timings);assert.deepEqual(reopened.structured.compute,compute);
+const old={...candidate};delete old.timings;assert.ok(api.validateStructured(old));
+for(const invalid of [{...timings,主色:-1},{...timings,几何:NaN},{...timings,unknown:0},{total:10},{...timings,parallelFit:{mode:'parallel',threads:17}},{...timings,parallelFit:{mode:'parallel',threads:1.5}}])assert.throws(()=>api.validateStructured({...candidate,timings:invalid}));
+const withThreads={...candidate,timings:{...timings,parallelFit:{mode:'parallel',threads:16}}};assert.equal(api.validateStructured(withThreads).timings.parallelFit.threads,16);
+await fs.writeFile(path.join(evidence,'timings.json'),JSON.stringify({timings:candidate.timings,compute:candidate.compute,jsonRoundTrip:true,draftRoundTrip:true,oldCandidate:true,invalidRejected:6},null,2));console.log('PASS：候选与草稿阶段耗时/设备往返、旧稿兼容、负值/非数/未知字段/线程越界拒绝');

@@ -3,7 +3,7 @@ import { ComfyLaunchButton } from "../../ui/ComfyLaunchButton";
  * 自绘标题栏 — 品牌 / 画板切换 / 主题 / 设置 / 窗口控制
  */
 import { useEffect, useMemo, useRef, useState } from "react";
-import {abortNode,abortNodeTasks,useRunTasks,runTaskLabel,trackRunCommand,type RunTask} from "../../core/runControl";
+import {abortNode,abortNodeTasks,useRunTasks,runTaskLabel,trackRunCommand,mergeRunTasks} from "../../core/runControl";
 import {PopLayer} from "../../ui/PopSelect";
 import { useBoard } from "../../core/stores/boardStore";
 import {useBoardContentNodes} from '../../core/stores/boardSelectors';
@@ -638,15 +638,7 @@ export function Titlebar() {
 export function RunningNodes(){
   const tasks=useRunTasks(s=>s.tasks),recent=useRunTasks(s=>s.recent),boards=useBoard(s=>s.boards),nodes=useBoardContentNodes(useBoard),activeId=useBoard(s=>s.activeId),request=useUi(s=>s.runWindowRequest);
   const [open,setOpen]=useState(false),[now,setNow]=useState(Date.now()),anchor=useRef<HTMLDivElement>(null);
-  const entries=useMemo(()=>{
-    const grouped=new Map<string,RunTask>();
-    for(const [id,task] of Object.entries(tasks)){
-      if(task.batchNodes)continue;
-      const key=task.scope==='global'?id:task.boardId+':'+task.nodeId,previous=grouped.get(key);
-      grouped.set(key,previous?{...previous,...task,cancellable:previous.cancellable!==false||task.cancellable!==false,editor:task.editor??previous.editor,progress:task.progress??previous.progress,percent:task.percent??previous.percent,startedAt:Math.min(previous.startedAt,task.startedAt)}:task);
-    }
-    return [...grouped.values()].sort((a,b)=>a.startedAt-b.startedAt);
-  },[tasks]);
+  const entries=useMemo(()=>mergeRunTasks(tasks),[tasks]);
   const unread=recent.filter(row=>!row.viewed).length;
   const visible=entries.length>0||unread>0;
   useEffect(()=>{if(!open)return;const timer=setInterval(()=>setNow(Date.now()),1000);return()=>clearInterval(timer);},[open]);

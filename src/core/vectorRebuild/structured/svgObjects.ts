@@ -4,7 +4,7 @@ import { gradientDef, gradientRgb } from './gradientPaint';
 import { rgbToLab } from './raster';
 import { GRADIENT_THRESHOLDS } from './gradientRegions';
 
-export type SvgPaint = { d: string; fill: string; stroke: string; width: number; gradient?:GradientFill; role?:string; sourceId?:string; laceIndex?:number; over?:string[]; under?:string[] };
+export type SvgPaint = { d: string; fill: string; stroke: string; width: number; gradient?:GradientFill; compound?:boolean; fillRule?:'nonzero'; role?:string; sourceId?:string; laceIndex?:number; over?:string[]; under?:string[] };
 export const xmlEscape=(s:string)=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]!));
 const xmlName=(s:string)=>'对象_'+s.replace(/[^\p{L}\p{N}_.-]/gu,'_');
 const pointInside=(p:Point,polygon:Point[])=>{
@@ -39,7 +39,7 @@ function polygon(d:string):Point[]|null {
   return points.length>=3?points:null;
 }
 export function splitPaint(paint:SvgPaint):SvgPaint[] {
-  if(paint.fill==='none'||paint.stroke!=='none')return [paint];
+  if(paint.compound||paint.fill==='none'||paint.stroke!=='none')return [paint];
   const loops=paint.d.match(/M[^M]*/g);
   if(!loops||loops.length<2||loops.some(d=>!d.trimEnd().endsWith('Z')))return [paint];
   const polygons=loops.map(polygon);if(polygons.some(p=>!p))return [paint];
@@ -163,7 +163,7 @@ export function paintGroups(paints:SvgPaint[],key:string,offset:Point=[0,0]):str
     const element=`${layer}_${name}_连通元素_${++index}`,id=xmlName(`${key}_${element}`),d=absolutePath(paint.d,offset);
     const metadata=paint.role?` data-role="${xmlEscape(paint.role)}"${paint.sourceId?` data-source-path="${xmlEscape(paint.sourceId)}"`:''}${paint.laceIndex!==undefined?` data-lace-index="${paint.laceIndex}" data-over="${xmlEscape((paint.over??[]).join(' '))}" data-under="${xmlEscape((paint.under??[]).join(' '))}"`:''}`:'';
     let hash=2166136261;for(const c of `${key}_${index}`)hash=Math.imul(hash^c.charCodeAt(0),16777619);const gradientId=`vrg_${(hash>>>0).toString(16)}`;
-    groups[groups.length-1].paths.push(`${paint.gradient?gradientDef(paint.gradient,gradientId,offset):''}<path id="${xmlEscape(id)}" data-element="${element}"${metadata} d="${d}" fill="${paint.gradient?`url(#${gradientId})`:paint.fill}" fill-rule="evenodd" stroke="${paint.stroke}" stroke-width="${paint.width}" stroke-linecap="round" stroke-linejoin="round"/>`);
+    groups[groups.length-1].paths.push(`${paint.gradient?gradientDef(paint.gradient,gradientId,offset):''}<path id="${xmlEscape(id)}" data-element="${element}"${metadata} d="${d}" fill="${paint.gradient?`url(#${gradientId})`:paint.fill}" fill-rule="${paint.fillRule??'evenodd'}" stroke="${paint.stroke}" stroke-width="${paint.width}" stroke-linecap="round" stroke-linejoin="round"/>`);
   }
   return groups.map((g,i)=>`<g id="${xmlEscape(xmlName(`${key}_${g.name}_${i+1}`))}" data-layer="${g.name}">${g.paths.join('')}</g>`).join('');
 }

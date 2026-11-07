@@ -1,0 +1,111 @@
+{
+  "measuredAt": "2026-11-06T16:57:44.972Z",
+  "results": [
+    {
+      "name": "test-vector-compute-gpu.mjs",
+      "exitCode": 0,
+      "elapsedMs": 13373,
+      "command": "node scripts/test-vector-compute-gpu.mjs",
+      "log": "work/build-cache/p13-vspeed/checks/test-vector-compute-gpu/output.log"
+    },
+    {
+      "name": "test-vector-parallel-vspeed.mjs",
+      "exitCode": 0,
+      "elapsedMs": 13028,
+      "command": "node scripts/test-vector-parallel-vspeed.mjs",
+      "log": "work/build-cache/p13-vspeed/checks/test-vector-parallel-vspeed/output.log"
+    },
+    {
+      "name": "test-vector-vspeed-timings.mjs",
+      "exitCode": 0,
+      "elapsedMs": 2118,
+      "command": "node scripts/test-vector-vspeed-timings.mjs",
+      "log": "work/build-cache/p13-vspeed/checks/test-vector-vspeed-timings/output.log"
+    },
+    {
+      "name": "test-vector-vspeed-ui.mjs",
+      "exitCode": 0,
+      "elapsedMs": 10551,
+      "command": "node scripts/test-vector-vspeed-ui.mjs",
+      "log": "work/build-cache/p13-vspeed/checks/test-vector-vspeed-ui/output.log"
+    },
+    {
+      "name": "test-vector-structured-gradient.mjs",
+      "exitCode": 0,
+      "elapsedMs": 55616,
+      "command": "node scripts/test-vector-structured-gradient.mjs",
+      "log": "work/build-cache/p13-vspeed/checks/test-vector-structured-gradient/output.log"
+    },
+    {
+      "name": "test-vector-structured-gradient-real.mjs",
+      "exitCode": 0,
+      "elapsedMs": 49458,
+      "command": "node scripts/test-vector-structured-gradient-real.mjs",
+      "log": "work/build-cache/p13-vspeed/checks/test-vector-structured-gradient-real/output.log"
+    },
+    {
+      "name": "test-vector-structured-gradient-runtime.mjs",
+      "exitCode": 0,
+      "elapsedMs": 53059,
+      "command": "node scripts/test-vector-structured-gradient-runtime.mjs",
+      "log": "work/build-cache/p13-vspeed/checks/test-vector-structured-gradient-runtime/output.log"
+    },
+    {
+      "name": "test-vector-color-merge.mjs",
+      "exitCode": 0,
+      "elapsedMs": 3222,
+      "command": "node scripts/test-vector-color-merge.mjs",
+      "log": "work/build-cache/p13-vspeed/checks/test-vector-color-merge/output.log"
+    },
+    {
+      "name": "test-vector-parts.mjs",
+      "exitCode": 0,
+      "elapsedMs": 1590,
+      "command": "node scripts/test-vector-parts.mjs",
+      "log": "work/build-cache/p13-vspeed/checks/test-vector-parts/output.log"
+    },
+    {
+      "name": "test-vector-parts-ui.mjs",
+      "exitCode": 0,
+      "elapsedMs": 17407,
+      "command": "node scripts/test-vector-parts-ui.mjs",
+      "log": "work/build-cache/p13-vspeed/checks/test-vector-parts-ui/output.log"
+    },
+    {
+      "name": "tsc",
+      "exitCode": 0,
+      "elapsedMs": 47445,
+      "command": "node node_modules/typescript/bin/tsc --noEmit",
+      "log": "work/build-cache/p13-vspeed/checks/tsc/output.log"
+    },
+    {
+      "name": "build",
+      "exitCode": 0,
+      "elapsedMs": 74055,
+      "command": "npm run build -- --configLoader runner --outDir work/build-cache/p13-vspeed/dist",
+      "log": "work/build-cache/p13-vspeed/checks/build/output.log"
+    }
+  ],
+  "additionalChecks": [
+    {
+      "command": "node scripts/bench-vector-vspeed.mjs --baseline",
+      "exitCode": 0,
+      "log": "work/build-cache/p13-vspeed/baseline-final.log"
+    },
+    {
+      "command": "node scripts/bench-vector-vspeed.mjs",
+      "exitCode": 0,
+      "log": "work/build-cache/p13-vspeed/after-final.log"
+    },
+    {
+      "command": "node scripts/test-vector-gpu-real.mjs --probe-only",
+      "exitCode": 0,
+      "log": "work/build-cache/p13-vspeed/gpu-real-probe.log"
+    },
+    {
+      "command": "node scripts/test-vector-gpu-real.mjs --require-gpu",
+      "exitCode": 0,
+      "log": "work/build-cache/p13-vspeed/gpu-real.log"
+    }
+  ]
+}

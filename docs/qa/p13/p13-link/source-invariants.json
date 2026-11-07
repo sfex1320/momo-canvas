@@ -1,0 +1,18 @@
+{
+  "at": "2026-11-06T16:52:32.262Z",
+  "baseline": "2f6083e",
+  "checks": [
+    {
+      "file": "src/core/stores/boardStore.ts",
+      "function": "wouldCycle",
+      "unchanged": true,
+      "sha256": "4dff8bb193cb9d56d73c9e19d8aef24589a950fc8e0e70ab34dc3c2e1377bded"
+    },
+    {
+      "file": "src/core/quickElementRules.ts",
+      "function": "quickElementFingerprint",
+      "unchanged": true,
+      "sha256": "f916c4511499fbdeb5a9a915d97aee4ee20c1dfd4f007ccc91da2f4292ebf5ea"
+    }
+  ]
+}

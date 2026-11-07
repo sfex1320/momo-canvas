@@ -51,13 +51,13 @@ import { PopSelect, PopLayer } from "../../ui/PopSelect";
 import { IcUndo, IcRedo, IcCheck, IcClose, IcCursor, IcDirectSelect, IcDownload, IcChevronD, IcHand, IcMove, IcVector } from "../../ui/icons";
 import { sameReferenceRedrawInputs, VectorReferenceRedrawControls } from "./VectorReferenceRedrawControls";
 import { candidateSupportsMove, candidateSupportsDirect, STAGE_MAX_ZOOM, STAGE_MIN_ZOOM, wheelZoom, zoomAtPoint } from "./vectorStageView";
-import { VectorStructuredParts, VectorStructuredStage, VectorStructureCorrections, VectorCorrectionStage, VectorStructuredDevice } from './VectorStructuredControls';
-import { commitPartRefit, commitPartMove, travelPartMove, renameStructuredPart, reorderStructuredPart, partBounds, structuredSvg, structuredMarkdown, type StructuredCandidate, type MoveHistory } from '../../core/vectorRebuild/structuredCandidate';
+import { VectorStructuredParts, VectorStructuredStage, VectorStructureCorrections, VectorCorrectionStage, VectorStructuredDevice, VectorStructureOptimizeSetting, VectorStructureOptimization } from './VectorStructuredControls';
+import { commitPartRefit, commitPartMove, travelPartMove, renameStructuredPart, reorderStructuredPart, partBounds, structuredSvg, structuredMarkdown, switchStructureOptimization, type StructuredCandidate, type MoveHistory } from '../../core/vectorRebuild/structuredCandidate';
 import type { CorrectionGesture } from "../../core/vectorRebuild/structuredEditing";
 import type { StructureCorrection } from "../../core/vectorRebuild/structured/types";
 import { VectorDirectSelection } from './VectorDirectSelection';
 import { VectorStructuredAdjustment, type AdjustmentActivity } from './VectorStructuredAdjustment';
-import { startRefitParts } from '../../core/vectorRebuild/structured/client';
+import { startRefitParts, releaseStructuredSession } from '../../core/vectorRebuild/structured/client';
 import { createOffscreenRasterBackend } from '../../core/vectorRebuild/structured/backend';
 import { structuredPng } from '../../core/vectorRebuild/structuredRender';
 import "./vectorRebuild.css";
@@ -260,6 +260,7 @@ export function VectorRebuildEditor({
   useEffect(()=>{if(!adjustmentActivity?.busy)return;const tick=()=>{const seconds=Math.floor((Date.now()-adjustmentActivity.startedAt)/1000);setAdjustmentElapsed(`${String(Math.floor(seconds/60)).padStart(2,'0')}:${String(seconds%60).padStart(2,'0')}`);};tick();const timer=setInterval(tick,1000);return()=>clearInterval(timer);},[adjustmentActivity?.busy,adjustmentActivity?.startedAt]);
   const [refitRevision,setRefitRevision]=useState(0);
   const [moveBusy, setMoveBusy] = useState(false);
+  const [optimizationBusy,setOptimizationBusy]=useState(false);
   const moveHistory = useRef<MoveHistory>({past:[],future:[]});
   const [view, setView] = useState<ViewMode>("overlay");
   const [background, setBackground] = useState<Background>("checker");
@@ -345,6 +346,28 @@ export function VectorRebuildEditor({
     };
   }, [nodeId, retryTick]);
 
+  const syncTerminal = (boardState: (typeof import("../../core/stores/boardStore"))["useBoard"]) => {
+    if (fixtureRef.current || !mounted.current || pendingPatch.current || savePromise.current) return;
+    const local = draftRef.current;
+    if (!local || local.execution !== "running") return;
+    const s = boardState.getState();
+    if (s.activeId !== local.boardId) return;
+    const node = local.partsTarget ? vectorHost.currentMainImage(local.nodeId,local.boardId)?.node : s.nodes.find(n=>n.id===local.nodeId);
+    const persisted = local.partsTarget ? vectorHost.readVectorDraft(node) : asVectorRebuildDraft(node ? (node.data as Record<string,unknown>).vectorRebuild : undefined);
+    if (!persisted || persisted.id !== local.id || persisted.boardId !== local.boardId || persisted.nodeId !== local.nodeId) return;
+    if (persisted.operationRevision <= local.operationRevision || persisted.execution === "running") return;
+    // 草稿终态高于组件外缓存；中止过期等待并释放登记，旧回调不得覆盖新任务。
+    runAbort.current?.abort();
+    runAbort.current = null;
+    working.current = false;
+    endTask(`vector-editor:${nodeId}`,taskSignal(`vector-editor:${nodeId}`),{error:persisted.execution==='failed'?persisted.error||'矢量重建失败':undefined,cancelled:persisted.execution==='canceled'||persisted.execution==='interrupted'});
+    authRef.current = persisted;
+    draftRef.current = persisted;
+    setDraft(persisted);
+    if (persisted.execution === "failed") setError(persisted.error || "矢量重建失败，请查看任务状态");
+    setProgress(`任务结束：${EXEC_LABELS[persisted.execution]}`);
+  };
+
   // 关闭仅卸载视图；运行会话、取消通道与 Worker 由模块持有。
   /* 关闭后立即重开：旧任务仍在运行时 open 返回 running，仅初始化一次会永久 busy。
      仅当草稿处于 running 时惰性订阅 board 权威草稿（常见非运行路径不引入 boardStore 模块请求）：
@@ -355,27 +378,6 @@ export function VectorRebuildEditor({
     if (fixtureRef.current || draft?.execution !== "running") return;
     let alive = true;
     let unsubscribe: (() => void) | undefined;
-    const syncTerminal = (boardState: (typeof import("../../core/stores/boardStore"))["useBoard"]) => {
-      if (!mounted.current || pendingPatch.current || savePromise.current) return;
-      const local = draftRef.current;
-      if (!local || local.execution !== "running") return;
-      const s = boardState.getState();
-      if (s.activeId !== local.boardId) return;
-      const node = local.partsTarget ? vectorHost.currentMainImage(local.nodeId,local.boardId)?.node : s.nodes.find(n=>n.id===local.nodeId);
-      const persisted = local.partsTarget ? vectorHost.readVectorDraft(node) : asVectorRebuildDraft(node ? (node.data as Record<string,unknown>).vectorRebuild : undefined);
-      if (!persisted || persisted.id !== local.id || persisted.boardId !== local.boardId || persisted.nodeId !== local.nodeId) return;
-      if (persisted.operationRevision <= local.operationRevision || persisted.execution === "running") return;
-      // 草稿终态高于组件外缓存；中止过期等待并释放登记，旧回调不得覆盖新任务。
-      runAbort.current?.abort();
-      runAbort.current = null;
-      working.current = false;
-      endTask(`vector-editor:${nodeId}`,taskSignal(`vector-editor:${nodeId}`),{error:persisted.execution==='failed'?persisted.error||'矢量重建失败':undefined,cancelled:persisted.execution==='canceled'||persisted.execution==='interrupted'});
-      authRef.current = persisted;
-      draftRef.current = persisted;
-      setDraft(persisted);
-      if (persisted.execution === "failed") setError(persisted.error || "矢量重建失败，请查看任务状态");
-      setProgress(`任务结束：${EXEC_LABELS[persisted.execution]}`);
-    };
     void import("../../core/stores/boardStore")
       .then(({ useBoard }) => {
         if (!alive) return;
@@ -452,7 +454,7 @@ export function VectorRebuildEditor({
   const src = draft?.source;
   const running = draft?.execution === "running";
   /** 运行中冻结一切影响本次重建输入的动作：旧结果不得覆盖运行期间的新修改 */
-  const frozen = running || moveBusy || refitBusy || manualBusy || !!manualPreview;
+  const frozen = running || moveBusy || refitBusy || manualBusy || !!manualPreview || optimizationBusy;
   const frozenReason=refitBusy?"部件调节计算中":manualBusy?"手动编辑保存中":manualPreview?"手动编辑预览尚未应用：请先完成或取消编辑":moveBusy?"部件调整保存中":running?"重建进行中":"";
   const candidate = useMemo(
     () => draft?.candidates.find((c: VectorRebuildCandidate) => c.id === draft.selectedCandidateId) ?? null,
@@ -480,6 +482,8 @@ export function VectorRebuildEditor({
   const vectorKey = useMemo(() => ({ draftId: draft?.id, source: draft?.source, candidate, svg: candidate?.svg }), [draft?.id, draft?.source, candidate, candidate?.svg]);
   useEffect(() => {
     let owned: string | undefined;
+    // 结构化候选由已校验的 paints 逐属性绘制，不消费 SVG 图片副本。
+    if(vectorKey.candidate?.structured){setVectorPreviewState({key:vectorKey});return;}
     if (!showVector || !vectorKey.svg) {
       setVectorPreviewState({ key: vectorKey, ...(showVector && hasVectorCandidate ? { error: "矢量预览校验失败：SVG为空，未用PNG代替矢量（原图与候选副本保留）" } : {}) });
       return;
@@ -573,7 +577,12 @@ export function VectorRebuildEditor({
       }
     })();
     savePromise.current = job;
-    const clear = () => { if (savePromise.current === job) savePromise.current = null; };
+    const clear = () => {
+      if(savePromise.current!==job)return;
+      savePromise.current=null;
+      // 终态通知可能在保存期间被挡住；排空后主动补核，不等待下一次画布事件。
+      if(mounted.current&&draftRef.current?.execution==='running')void import('../../core/stores/boardStore').then(({useBoard})=>syncTerminal(useBoard)).catch(()=>{});
+    };
     void job.then(clear, clear);
     return job;
   };
@@ -609,6 +618,9 @@ export function VectorRebuildEditor({
     } finally {
       if (taskSignal(id) === signal) working.current = false;
       signal.removeEventListener("abort",cancel);endTask(id,signal,{error:failure,cancelled:!!failure&&isAbortError(failure)});
+      if(mounted.current&&draftRef.current?.execution==='running'){
+        try{const {useBoard}=await import('../../core/stores/boardStore');syncTerminal(useBoard);}catch{/* 权威源不可读时保留原错误。 */}
+      }
     }
   };
 
@@ -718,6 +730,16 @@ export function VectorRebuildEditor({
       patch({candidates:live.candidates.map(c=>c.id===base.id?next:c)}); await drainSaves();
       setProgress('部件调整已保存，可撤销或重做');
     } catch(e) { setError(errMsg(e));endTask(taskId,owned,{error:errMsg(e),cancelled:signal.aborted});throw e; } finally { owned.removeEventListener("abort",stop);outerSignal?.removeEventListener("abort",stop);endTask(taskId,owned,{cancelled:signal.aborted});working.current=false; if(mounted.current)setMoveBusy(false); }
+  };
+  const switchOptimization=async(active:'before'|'after')=>{
+    if(!candidate?.structured||frozen||optimizationBusy||candidate.structured.optimization?.active===active)return;
+    const base=candidate,history={past:[...moveHistory.current.past],future:[...moveHistory.current.future]};setOptimizationBusy(true);
+    try{
+      const value=await switchStructureOptimization(base.structured!,active);
+      if(draftRef.current?.candidates.find(c=>c.id===base.id)!==base)throw Error('候选已变化，请重新切换');
+      await persistStructured(commitPartRefit(base.structured!,value,history),undefined,()=>{moveHistory.current=history;releaseStructuredSession(base.id);setRefitRevision(v=>v+1);});
+      setSelectedPart(null);setHiddenParts(new Set());
+    }catch(e){setError(errMsg(e));}finally{setOptimizationBusy(false);}
   };
   const commitManual=async(value:StructuredCandidate,partId:string)=>{
     if(!candidate?.structured||running||moveBusy||manualBusy||refitBusy)return;
@@ -1347,7 +1369,7 @@ export function VectorRebuildEditor({
                       { value: "custom", label: "指定颜色", icon: <IcVector size={14} /> },
                     ]} onChange={value => patch({ config: { ...draft.config, outputBackground: value === "custom" ? "#000000" : value } })} /></label>
                     {draft.config.outputBackground && !["preserve", "#ffffff"].includes(draft.config.outputBackground) ? <label>背景颜色<input aria-label="输出背景颜色" type="color" value={draft.config.outputBackground} disabled={frozen} onChange={event => patch({ config: { ...draft.config, outputBackground: event.target.value } })} /></label> : null}
-                    {draft.config.engine === 'structured-redraw' ? <div className="vr-key-settings"><label>细节</label><div className="vr-seg" role="group" aria-label="结构化细节">{[['精细',0.5],['标准',1],['简洁',1.5]].map(([name,value])=><button key={name} type="button" aria-pressed={draft.config.tolerance===value} className={draft.config.tolerance===value?'on':''} onClick={()=>patch({config:{...draft.config,tolerance:Number(value)}})}>{name}</button>)}</div><div className="vr-setting-row" data-vr-structured-colors><label>颜色数<InfoTip>自动选择主色；固定数量适合限制色盘。</InfoTip><PopSelect title="颜色数" value={String(draft.config.colorCount??'auto')} triggerIcon options={['auto',2,3,4,6,8,12,16,24,32].map(n=>({value:String(n),label:n==='auto'?'自动':String(n),icon:<IcVector size={14}/>}))} onChange={v=>{const config={...draft.config};if(v==='auto')delete config.colorCount;else config.colorCount=Number(v);patch({config});}}/></label><label>渐变<InfoTip>自动按边缘分区，保留平滑渐变。</InfoTip><PopSelect title="渐变" value={draft.config.gradient??'off'} triggerIcon options={[{value:'auto',label:'自动',icon:<IcVector size={14}/>},{value:'off',label:'关闭',icon:<IcVector size={14}/>}]} onChange={v=>patch({config:{...draft.config,gradient:v as 'auto'|'off'}})}/></label><label>文字孔洞<InfoTip>叠放让文字孔洞露出底色，减少碎片和接缝。</InfoTip><PopSelect title="文字孔洞" value={draft.config.layering??'cutout'} triggerIcon options={[{value:'stacked',label:'叠放',icon:<IcVector size={14}/>},{value:'cutout',label:'挖空',icon:<IcVector size={14}/>}]} onChange={v=>patch({config:{...draft.config,layering:v as 'stacked'|'cutout'}})}/></label></div><VectorStructuredDevice value={draft.config.computeDevice??'auto'} disabled={frozen} onChange={computeDevice=>patch({config:{...draft.config,computeDevice}})}/><VectorPartsStatus config={draft.config} onChange={value=>patch({config:{...draft.config,...value}})} disabled={frozen} onOpenSettings={async()=>{try{await drainSaves();if(mounted.current){closePanel();openVectorPartsSettings();}}catch(e){setError(errMsg(e));}}}/></div> : null}
+                    {draft.config.engine === 'structured-redraw' ? <div className="vr-key-settings"><label>细节</label><div className="vr-seg" role="group" aria-label="结构化细节">{[['精细',0.5],['标准',1],['简洁',1.5]].map(([name,value])=><button key={name} type="button" aria-pressed={draft.config.tolerance===value} className={draft.config.tolerance===value?'on':''} onClick={()=>patch({config:{...draft.config,tolerance:Number(value)}})}>{name}</button>)}</div><div className="vr-setting-row" data-vr-structured-colors><label>颜色数<InfoTip>自动选择主色；固定数量适合限制色盘。</InfoTip><PopSelect title="颜色数" value={String(draft.config.colorCount??'auto')} triggerIcon options={['auto',2,3,4,6,8,12,16,24,32].map(n=>({value:String(n),label:n==='auto'?'自动':String(n),icon:<IcVector size={14}/>}))} onChange={v=>{const config={...draft.config};if(v==='auto')delete config.colorCount;else config.colorCount=Number(v);patch({config});}}/></label><label>渐变<InfoTip>自动按边缘分区，保留平滑渐变。</InfoTip><PopSelect title="渐变" value={draft.config.gradient??'off'} triggerIcon options={[{value:'auto',label:'自动',icon:<IcVector size={14}/>},{value:'off',label:'关闭',icon:<IcVector size={14}/>}]} onChange={v=>patch({config:{...draft.config,gradient:v as 'auto'|'off'}})}/></label><label>文字孔洞<InfoTip>叠放让文字孔洞露出底色，减少碎片和接缝。</InfoTip><PopSelect title="文字孔洞" value={draft.config.layering??'cutout'} triggerIcon options={[{value:'stacked',label:'叠放',icon:<IcVector size={14}/>},{value:'cutout',label:'挖空',icon:<IcVector size={14}/>}]} onChange={v=>patch({config:{...draft.config,layering:v as 'stacked'|'cutout'}})}/></label></div><VectorStructureOptimizeSetting value={draft.config.structureOptimize??'auto'} disabled={frozen} onChange={structureOptimize=>patch({config:{...draft.config,structureOptimize}})}/><VectorStructuredDevice value={draft.config.computeDevice??'auto'} disabled={frozen} onChange={computeDevice=>patch({config:{...draft.config,computeDevice}})}/><VectorPartsStatus config={draft.config} onChange={value=>patch({config:{...draft.config,...value}})} disabled={frozen} onOpenSettings={async()=>{try{await drainSaves();if(mounted.current){closePanel();openVectorPartsSettings();}}catch(e){setError(errMsg(e));}}}/></div> : null}
                     {draft.config.engine === "smart-vector" ? <span className="vr-context-help" data-vr-vtracer-tol="true"><InfoTip label="VTracer参数说明">通用轮廓容差在本模式不生效；使用下方VTracer参数。保护、锁色与文字恢复设置保留。</InfoTip></span> : null}
                     {draft.config.engine === "smart-vector" ? <VectorSmartControls disabled={frozen} value={normalizeSmartVectorConfig(draft.config.smart)} onChange={value => { const current = draftRef.current; if (current && current.execution !== "running") patch({config:{...current.config, smartBaseline: undefined, smart: normalizeSmartVectorConfig({...current.config.smart,...value})}}); }} /> : null}
                   </fieldset>
@@ -1415,7 +1437,7 @@ export function VectorRebuildEditor({
                   ) : null}</fieldset>
                                         {candidate?.parameters?.flatColors === undefined && candidate?.document?.sourceBoundaryFallback === "pixel-label-grid-v1" ? <div className="vr-warn" role="alert" data-vr-pixel-grid="true">当前仍为旧像素格候选，请整图重建。<InfoTip label="旧候选说明">当前预览仍是旧像素格候选，可能出现像素台阶与过渡伪色对象；修改参数不会改变它。可使用结构化重绘建立新候选；现有结果与原图保留。</InfoTip></div> : null}
                     {candidate && (candidate.engine === "inkvec-constrained" || candidate.engine === "inkvec-quality") ? <span className="vr-badge" data-vr-retired-candidate title="历史候选可查看、导出和应用；新运行使用结构化重绘，旧引擎局部重算与共边编辑已停用">旧引擎候选（已下线）</span> : null}
-                    {candidate?.structured ? <><header className="vr-setting-row"><b className="vr-quality-title">质量小结<InfoTip>像素测量随拟合更新，手动移动后不重新评分。补全仅以核心实际记录为准；无接触证据的区域可能未补全，请检查移动后的遮挡。</InfoTip></b>{candidate.structured.corrections.length?<span className="vr-badge" data-vr-correction-count>含人工校对 {candidate.structured.corrections.length} 条</span>:null}<span className="vr-badge q-NEEDS_REVIEW">待复核</span></header><div className="vr-quality-metrics" data-vr-structured-metrics="true"><span><span className="vr-metric-label">颜色数</span><b>{new Set(structuredShown!.parts.flatMap(p=>p.paints.filter(p=>p.fill!=='none').map(p=>p.gradient?JSON.stringify(p.gradient):p.fill)).concat(structuredShown!.paper==='none'?[]:[structuredShown!.paper])).size}</b></span><span><span className="vr-metric-label">渐变数</span><b>{new Set(structuredShown!.parts.flatMap(p=>p.paints.filter(p=>p.gradient).map(p=>JSON.stringify(p.gradient)))).size}</b></span><span><span className="vr-metric-label">对象数</span><b>{structuredShown!.parts.reduce((n,p)=>n+p.paints.length,structuredShown!.paper==='none'?0:1)}</b></span><span><span className="vr-metric-label">部件数</span><b>{candidate.structured.parts.length}</b></span><span><span className="vr-metric-label">锚点数</span><b>{structuredShown!.metrics.anchors}</b></span>{structuredShown!.metrics.shoelaces||structuredShown!.parts.some(p=>p.reference?.part==='鞋'||p.reference?.part==='鞋带')?<span><span className="vr-metric-label">鞋带根数</span><b>{structuredShown!.metrics.shoelaces}</b></span>:null}<span><span className="vr-metric-label">核心漏黑<InfoTip>{structuredShown!.metrics.coreMissing} 像素；源核心黑色 {structuredShown!.metrics.coreBlackPixels??"未知（旧稿请重新生成）"} 像素</InfoTip></span><b>{structuredShown!.metrics.coreBlackPixels!==undefined?`${(structuredShown!.metrics.coreMissing/Math.max(1,structuredShown!.metrics.coreBlackPixels)*100).toFixed(3)}%`:"—"}</b></span><span><span className="vr-metric-label">核心多黑<InfoTip>{structuredShown!.metrics.coreExtra} 像素；源核心白/彩色 {structuredShown!.metrics.coreColorPixels??"未知（旧稿请重新生成）"} 像素</InfoTip></span><b>{structuredShown!.metrics.coreColorPixels!==undefined?`${(structuredShown!.metrics.coreExtra/Math.max(1,structuredShown!.metrics.coreColorPixels)*100).toFixed(3)}%`:"—"}</b></span><span><span className="vr-metric-label">用时</span><b>{(candidate.elapsedMs/1000).toFixed(1)}s</b></span></div>{Object.keys(candidate.structured.offsets).length ? <span className="vr-badge">已手动调整</span> : null}{candidate.structured.compute?<p className="vr-hint vr-compute-report" data-vr-compute-report>栅格检查：{candidate.structured.compute.device}{candidate.structured.compute.reason?<InfoTip>GPU 回退：{candidate.structured.compute.reason}</InfoTip>:null} · 几何拟合：CPU</p>:null}<VectorStructureCorrections src={draft.source.src} onColors={colors=>{setHighlightColors(colors);if(colors.length)setView("vector");}} value={candidate.structured} corrections={draft.structureCorrections??candidate.structured.corrections} gesture={correctionGesture} tool={correctionTool} disabled={frozen} width={candidate.width} height={candidate.height} onTool={tool=>{setCorrectionTool(tool);setCorrectionGesture(null);setShowAnchors(false);setView("source");setStageTool("object");}} onCancel={()=>{setCorrectionTool(null);setCorrectionGesture(null);}} onChange={changeCorrections} onRun={list=>{if(list)changeCorrections(list);setCorrectionTool(null);setCorrectionGesture(null);setHighlightColors([]);runAll(false);}}/><VectorStructuredParts disabled={frozen} onLocate={id=>{setSelectedPart(id);setView("vector");locatePart(id);}} onRename={(id,name)=>editPart(id,"rename",name)} onReorder={(id,direction)=>editPart(id,direction)} adjustment={selectedPart&&candidate.structured.parts.some(p=>p.id===selectedPart)?<VectorStructuredAdjustment key={candidate.id+selectedPart+refitRevision} sessionId={candidate.id+":"+refitRevision} nodeId={nodeId} boardId={draft.boardId} base={candidate.structured} partId={selectedPart} disabled={running||moveBusy||manualBusy||!!manualPreview||JSON.stringify(draft.structureCorrections??candidate.structured.corrections)!==JSON.stringify(candidate.structured.corrections)} onBusy={setRefitBusy} onActivity={setAdjustmentActivity} onRefit={async(adjustments,signal,onProgress)=>{
+                    {candidate?.structured ? <><header className="vr-setting-row"><b className="vr-quality-title">质量小结<InfoTip>像素测量随拟合更新，手动移动后不重新评分。补全仅以核心实际记录为准；无接触证据的区域可能未补全，请检查移动后的遮挡。</InfoTip></b>{candidate.structured.corrections.length?<span className="vr-badge" data-vr-correction-count>含人工校对 {candidate.structured.corrections.length} 条</span>:null}<span className="vr-badge q-NEEDS_REVIEW">待复核</span></header><div className="vr-quality-metrics" data-vr-structured-metrics="true"><span><span className="vr-metric-label">颜色数</span><b>{new Set(structuredShown!.parts.flatMap(p=>p.paints.filter(p=>p.fill!=='none').map(p=>p.gradient?JSON.stringify(p.gradient):p.fill)).concat(structuredShown!.paper==='none'?[]:[structuredShown!.paper])).size}</b></span><span><span className="vr-metric-label">渐变数</span><b>{new Set(structuredShown!.parts.flatMap(p=>p.paints.filter(p=>p.gradient).map(p=>JSON.stringify(p.gradient)))).size}</b></span><span><span className="vr-metric-label">对象数</span><b>{structuredShown!.parts.reduce((n,p)=>n+p.paints.length,structuredShown!.paper==='none'?0:1)}</b></span><span><span className="vr-metric-label">部件数</span><b>{candidate.structured.parts.length}</b></span><span><span className="vr-metric-label">锚点数</span><b>{structuredShown!.metrics.anchors}</b></span>{structuredShown!.metrics.shoelaces||structuredShown!.parts.some(p=>p.reference?.part==='鞋'||p.reference?.part==='鞋带')?<span><span className="vr-metric-label">鞋带根数</span><b>{structuredShown!.metrics.shoelaces}</b></span>:null}<span><span className="vr-metric-label">核心漏黑<InfoTip>{structuredShown!.metrics.coreMissing} 像素；源核心黑色 {structuredShown!.metrics.coreBlackPixels??"未知（旧稿请重新生成）"} 像素</InfoTip></span><b>{structuredShown!.metrics.coreBlackPixels!==undefined?`${(structuredShown!.metrics.coreMissing/Math.max(1,structuredShown!.metrics.coreBlackPixels)*100).toFixed(3)}%`:"—"}</b></span><span><span className="vr-metric-label">核心多黑<InfoTip>{structuredShown!.metrics.coreExtra} 像素；源核心白/彩色 {structuredShown!.metrics.coreColorPixels??"未知（旧稿请重新生成）"} 像素</InfoTip></span><b>{structuredShown!.metrics.coreColorPixels!==undefined?`${(structuredShown!.metrics.coreExtra/Math.max(1,structuredShown!.metrics.coreColorPixels)*100).toFixed(3)}%`:"—"}</b></span><span><span className="vr-metric-label">用时</span><b>{(candidate.elapsedMs/1000).toFixed(1)}s</b></span></div>{Object.keys(candidate.structured.offsets).length ? <span className="vr-badge">已手动调整</span> : null}{candidate.structured.compute?<p className="vr-hint vr-compute-report" data-vr-compute-report title={JSON.stringify({说明:"初次生成阶段用时（毫秒），设备仅指栅格检查；几何仍在 CPU",timings:candidate.structured.timings,compute:candidate.structured.compute},null,2)}>{candidate.structured.timings?<>主色 {(candidate.structured.timings.主色/1000).toFixed(2)} 秒 · 几何 {(candidate.structured.timings.几何/1000).toFixed(2)} 秒 · </>:null}设备 {candidate.structured.compute.device} · 几何拟合：CPU {candidate.structured.timings?.parallelFit?.threads??1} 线程{candidate.structured.compute.reason?<span data-vr-gpu-fallback> · GPU 回退：{candidate.structured.compute.reason}</span>:null}{candidate.structured.timings?.parallelFit?.reason?<span> · 并行回退：{candidate.structured.timings.parallelFit.reason}</span>:null}</p>:null}<VectorStructureOptimization value={candidate.structured} disabled={frozen||optimizationBusy} onSwitch={active=>void switchOptimization(active)}/><VectorStructureCorrections src={draft.source.src} onColors={colors=>{setHighlightColors(colors);if(colors.length)setView("vector");}} value={candidate.structured} corrections={draft.structureCorrections??candidate.structured.corrections} gesture={correctionGesture} tool={correctionTool} disabled={frozen} width={candidate.width} height={candidate.height} onTool={tool=>{setCorrectionTool(tool);setCorrectionGesture(null);setShowAnchors(false);setView("source");setStageTool("object");}} onCancel={()=>{setCorrectionTool(null);setCorrectionGesture(null);}} onChange={changeCorrections} onRun={list=>{if(list)changeCorrections(list);setCorrectionTool(null);setCorrectionGesture(null);setHighlightColors([]);runAll(false);}}/><VectorStructuredParts disabled={frozen} onLocate={id=>{setSelectedPart(id);setView("vector");locatePart(id);}} onRename={(id,name)=>editPart(id,"rename",name)} onReorder={(id,direction)=>editPart(id,direction)} adjustment={selectedPart&&candidate.structured.parts.some(p=>p.id===selectedPart)?<VectorStructuredAdjustment key={candidate.id+selectedPart+refitRevision} sessionId={candidate.id+":"+refitRevision} nodeId={nodeId} boardId={draft.boardId} base={candidate.structured} partId={selectedPart} disabled={running||moveBusy||manualBusy||!!manualPreview||JSON.stringify(draft.structureCorrections??candidate.structured.corrections)!==JSON.stringify(candidate.structured.corrections)} onBusy={setRefitBusy} onActivity={setAdjustmentActivity} onRefit={async(adjustments,signal,onProgress)=>{
                       if(JSON.stringify(draftRef.current?.structureCorrections??candidate.structured!.corrections)!==JSON.stringify(candidate.structured!.corrections))throw Error("校对已变化，请按校对重新生成，不能复用旧主色缓存");
                       const base=candidate,source=draft.source;
                       const result=await startRefitParts(base.id,{...base.structured!,options:{...base.structured!.options,computeDevice:authRef.current?.config.computeDevice??'auto'}},adjustments,{signal,onProgress,recover:async()=>{const {fetchBytes}=await import("../../core/services/assetFiles");const {bytes}=await fetchBytes(source.src);if(signal.aborted)throw new DOMException("已取消","AbortError");if(await sha256Hex(bytes)!==source.hash)throw Error("原图内容已变化，不能重建缓存");return createOffscreenRasterBackend().decode(bytes);}}).promise;

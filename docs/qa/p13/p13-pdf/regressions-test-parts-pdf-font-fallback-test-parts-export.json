@@ -1,0 +1,110 @@
+[
+  {
+    "name": "test-parts-pdf-font-fallback",
+    "sourceSha256": "85e65d41a2beb1b5486eaac729d9e08761e7d43c4a103b74735b39a37de675be",
+    "command": [
+      "node",
+      "G:\\Project\\momo-wt\\p13-pdf\\work\\build-cache\\p13-pdf\\test-parts-pdf-font-fallback.mjs"
+    ],
+    "changes": "仅输出/缓存路径及共用夹具基线；不改断言",
+    "exitCode": 0,
+    "elapsedMs": 694,
+    "details": {
+      "checks": [
+        "第一次缺字第二次成功、SVG换字、job不变、成功提示与清理",
+        "最多三次重试、同family字重排除、失败保留最后字体和字",
+        "非缺字错误与变更文案不重试",
+        "没有可用兜底明确报原始缺字"
+      ]
+    }
+  },
+  {
+    "name": "test-parts-export",
+    "sourceSha256": "d778d176baa5092aa43bd23524593e63af75973c0dd0bd22205bdc0f52a69f48",
+    "command": [
+      "node",
+      "G:\\Project\\momo-wt\\p13-pdf\\work\\build-cache\\p13-pdf\\test-parts-export.mjs"
+    ],
+    "changes": "仅输出/缓存路径及共用夹具基线；不改断言",
+    "exitCode": 0,
+    "elapsedMs": 18264,
+    "details": {
+      "count": 34,
+      "checks": [
+        "P2/P4真实组装：底色、多个透明件、隐藏参考和中文原生文字",
+        "PSD层序/隐藏/中文文字/位置与透明Alpha回读",
+        "面板导出仅传路径，同源Layr二进制完整，finally清理两份文件",
+        "合成图尺寸不匹配时拒绝，未打开保存框或调用Rust",
+        "取消保存不调用Rust也不写临时文件",
+        "海报精修posterJob分支同源Layr可导出且清理",
+        "RGB导出只传PNG路径，二进制白底且finally清理",
+        "RGB取消保存不创建临时文件",
+        "Photoshop write异常仍清理全部临时路径，保留原错误",
+        "Photoshop invoke异常仍清理全部临时路径，保留原错误",
+        "Photoshop remove异常仍清理全部临时路径，保留原错误",
+        "RGB write异常仍清理全部临时路径，保留原错误",
+        "RGB invoke异常仍清理全部临时路径，保留原错误",
+        "RGB remove异常仍清理全部临时路径，保留原错误",
+        "两个TIFF invoke均不包含Array.from且各次临时路径独立",
+        "浏览器直接调用给中文桌面提示",
+        "右键入口及旧多页接口删除",
+        "PDF与SVG字节同源、DPI毫米和位图开关：false",
+        "PDF与SVG字节同源、DPI毫米和位图开关：true",
+        "混合PDF包含未矢量化部件与P4原生文字，使用当前DPI",
+        "PDF字体已卸载时指出文字和字体，并且不写临时文件",
+        "PDF字体族不做包含匹配，拒绝同PostScript名但族名不同",
+        "PDF本机字体精确匹配忽略大小写",
+        "PDF取消保存不写临时文件、不调用Rust、不清理无关文件",
+        "PDF write异常finally清理且保留原始错误",
+        "PDF invoke异常finally清理且保留原始错误",
+        "PDF remove异常finally清理且保留原始错误",
+        "保存框期间矢量改变，阻止写入与Rust",
+        "临时写入期间矢量改变，阻止转换并清理",
+        "仅有原生文字也可导出纯矢量PDF，不要求位图件先矢量化",
+        "无矢量件且无原生文字时中文报错且不落盘",
+        "没有矢量件仍可显式导出混合PDF",
+        "没有原生文字时不启用Rust文字路径",
+        "PDF浏览器入口直接调用给中文提示，不落盘"
+      ],
+      "structure": {
+        "width": 800,
+        "height": 480,
+        "dpi": 300,
+        "layers": [
+          {
+            "name": "原总稿（参考）",
+            "hidden": true,
+            "left": 0,
+            "top": 0,
+            "right": 800,
+            "bottom": 480
+          },
+          {
+            "name": "底色",
+            "hidden": false,
+            "left": 0,
+            "top": 0,
+            "right": 800,
+            "bottom": 480
+          },
+          {
+            "name": "绿件",
+            "hidden": false,
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          {
+            "name": "半透明蓝圆",
+            "hidden": false,
+            "left": 480,
+            "top": 144,
+            "right": 680,
+            "bottom": 344
+          }
+        ]
+      }
+    }
+  }
+]

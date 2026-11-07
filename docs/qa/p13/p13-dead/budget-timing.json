@@ -1,0 +1,82 @@
+{
+  "source": "src/core/vectorRebuild/referenceRedraw.ts",
+  "baselineTree": "b5afa6673cbef38b7835831c3c8cd50e74a5c02e",
+  "baselineCodeSha256": "b58e35cd03e0967697a4818ca8c6ced011950b6d9965ebd8eaf95b10df04f90c",
+  "afterCodeSha256": "b58e35cd03e0967697a4818ca8c6ced011950b6d9965ebd8eaf95b10df04f90c",
+  "identicalExecutableCode": true,
+  "testSha256": "87d3a0deede7ac4b79c26c044a58d29b88220f116db8551e9dfb0b49bdd78379",
+  "threshold": "100 <= abortDeliveredAtMs < 1000（原断言不变）",
+  "fullRuns": [
+    {
+      "phase": "before",
+      "abortDeliveredAtMs": [
+        99.28789999999998
+      ],
+      "log": "work/build-cache/p13-dead/integ/test-vector-reference-redraw-budget/before.log"
+    },
+    {
+      "phase": "after",
+      "abortDeliveredAtMs": [
+        103.75039999999996
+      ],
+      "log": "work/build-cache/p13-dead/integ/test-vector-reference-redraw-budget/after.log"
+    }
+  ],
+  "pairedReplays": [
+    {
+      "phase": "baseline",
+      "repeat": 1,
+      "code": 0,
+      "signal": null,
+      "abortDeliveredAtMs": 110.23070000000001,
+      "error": "AbortError: This operation was aborted",
+      "log": "work/build-cache/p13-dead/budget-replay/baseline-1/run.log"
+    },
+    {
+      "phase": "after",
+      "repeat": 1,
+      "code": 0,
+      "signal": null,
+      "abortDeliveredAtMs": 100.52459999999996,
+      "error": "AbortError: This operation was aborted",
+      "log": "work/build-cache/p13-dead/budget-replay/after-1/run.log"
+    },
+    {
+      "phase": "baseline",
+      "repeat": 2,
+      "code": 0,
+      "signal": null,
+      "abortDeliveredAtMs": 107.25549999999998,
+      "error": "AbortError: This operation was aborted",
+      "log": "work/build-cache/p13-dead/budget-replay/baseline-2/run.log"
+    },
+    {
+      "phase": "after",
+      "repeat": 2,
+      "code": 0,
+      "signal": null,
+      "abortDeliveredAtMs": 108.39589999999998,
+      "error": "AbortError: This operation was aborted",
+      "log": "work/build-cache/p13-dead/budget-replay/after-2/run.log"
+    },
+    {
+      "phase": "baseline",
+      "repeat": 3,
+      "code": 0,
+      "signal": null,
+      "abortDeliveredAtMs": 102.08200000000005,
+      "error": "AbortError: This operation was aborted",
+      "log": "work/build-cache/p13-dead/budget-replay/baseline-3/run.log"
+    },
+    {
+      "phase": "after",
+      "repeat": 3,
+      "code": 0,
+      "signal": null,
+      "abortDeliveredAtMs": 109.99270000000001,
+      "error": "AbortError: This operation was aborted",
+      "log": "work/build-cache/p13-dead/budget-replay/after-3/run.log"
+    }
+  ],
+  "note": "全量基线与删除后差异原样保留；配对复验只用于诊断计时波动，不覆盖全量结果。"
+}

@@ -1,0 +1,495 @@
+{
+  "mode": "真实图、真实产品 Worker",
+  "measuredAt": "2026-11-06T16:58:40.792Z",
+  "environment": {
+    "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5090 (0x00002B85) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "uniformVectors": 1024,
+    "textureSize": 16384,
+    "hardwareConcurrency": 24,
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/151.0.7922.34 Safari/537.36"
+  },
+  "fixtures": [
+    {
+      "name": "启航新征程",
+      "width": 3840,
+      "height": 1584,
+      "options": {
+        "colorCount": 2,
+        "gradient": "auto",
+        "layering": "stacked",
+        "tolerance": 1,
+        "computeDevice": "gpu"
+      },
+      "rows": [
+        {
+          "device": "cpu",
+          "elapsedMs": 72242.1000000001,
+          "timings": {
+            "主色": 23938,
+            "部件": 5168,
+            "几何": 5497.90000000014,
+            "笔触": 6201.5,
+            "鞋带": 0.39999999990686774,
+            "层序": 26998.199999999953,
+            "补全": 0.09999999986030161,
+            "输出": 3867.9000000001397,
+            "total": 71673.20000000019,
+            "rasterMs": 100.29999999981374,
+            "coreMs": 499.20000000018626,
+            "pixelMetricsMs": 3048.399999999907,
+            "compute": {
+              "device": "CPU"
+            },
+            "parallelFit": {
+              "mode": "parallel",
+              "threads": 5
+            }
+          },
+          "compute": {
+            "device": "CPU"
+          },
+          "metrics": {
+            "color": {
+              "maeRGB": 9.355998461174243,
+              "rmseRGB": 17.18151197853514,
+              "maxChannelError": 133,
+              "range": "0–255 sRGB，白底，RGB三通道等权"
+            },
+            "edge": {
+              "mean": 38.25427392088159,
+              "max": 583.928955078125,
+              "directional": [
+                {
+                  "mean": 0.12156476591173575,
+                  "max": 1,
+                  "pixels": 22342
+                },
+                {
+                  "mean": 68.55160635119228,
+                  "max": 583.928955078125,
+                  "pixels": 28120
+                }
+              ],
+              "threshold": 30,
+              "method": "原尺寸邻像素RGB-RMS>=30；双向边缘点到另一边缘像素的精确欧氏距离"
+            },
+            "anchors": {
+              "total": 7064,
+              "paper": 0,
+              "byPart": [
+                {
+                  "id": "part-other-1",
+                  "part": "部件 1",
+                  "z": 1,
+                  "anchors": 7064,
+                  "silhouetteAnchors": 3116
+                }
+              ]
+            },
+            "shoelaceStrokes": 0,
+            "core": {
+              "blackPixels": 1636237,
+              "renderMissingBlackPixels": 1116,
+              "renderMissingBlackRatio": 0.0006820527833070637,
+              "coreBlackPixels": 1624852,
+              "coreColorPixels": 2813924,
+              "coreMissingBlackPixels": 0,
+              "coreExtraBlackPixels": 0,
+              "coreMissingBlackRatio": 0,
+              "coreExtraBlackRatio": 0,
+              "method": "原图主色标签（去噪前），黑/白蓝像素单元边界>=1px；八邻域排除边缘；渲染按最近RGB主色判黑，分别以源核心黑/源核心白蓝为分母"
+            }
+          }
+        },
+        {
+          "device": "gpu",
+          "elapsedMs": 72376,
+          "timings": {
+            "主色": 21719.699999999953,
+            "部件": 5038.700000000186,
+            "几何": 5611.600000000093,
+            "笔触": 6675.899999999907,
+            "鞋带": 0.2999999998137355,
+            "层序": 29063,
+            "补全": 0,
+            "输出": 3858.4000000001397,
+            "total": 71968.80000000005,
+            "rasterMs": 100.9000000001397,
+            "coreMs": 591.6999999999534,
+            "pixelMetricsMs": 2934.600000000093,
+            "compute": {
+              "device": "GPU",
+              "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5090 (0x00002B85) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+            },
+            "parallelFit": {
+              "mode": "parallel",
+              "threads": 5
+            }
+          },
+          "compute": {
+            "device": "GPU",
+            "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5090 (0x00002B85) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+          },
+          "metrics": {
+            "color": {
+              "maeRGB": 9.355998461174243,
+              "rmseRGB": 17.18151197853514,
+              "maxChannelError": 133,
+              "range": "0–255 sRGB，白底，RGB三通道等权"
+            },
+            "edge": {
+              "mean": 38.25427392088159,
+              "max": 583.928955078125,
+              "directional": [
+                {
+                  "mean": 0.12156476591173575,
+                  "max": 1,
+                  "pixels": 22342
+                },
+                {
+                  "mean": 68.55160635119228,
+                  "max": 583.928955078125,
+                  "pixels": 28120
+                }
+              ],
+              "threshold": 30,
+              "method": "原尺寸邻像素RGB-RMS>=30；双向边缘点到另一边缘像素的精确欧氏距离"
+            },
+            "anchors": {
+              "total": 7064,
+              "paper": 0,
+              "byPart": [
+                {
+                  "id": "part-other-1",
+                  "part": "部件 1",
+                  "z": 1,
+                  "anchors": 7064,
+                  "silhouetteAnchors": 3116
+                }
+              ]
+            },
+            "shoelaceStrokes": 0,
+            "core": {
+              "blackPixels": 1636237,
+              "renderMissingBlackPixels": 1116,
+              "renderMissingBlackRatio": 0.0006820527833070637,
+              "coreBlackPixels": 1624852,
+              "coreColorPixels": 2813924,
+              "coreMissingBlackPixels": 0,
+              "coreExtraBlackPixels": 0,
+              "coreMissingBlackRatio": 0,
+              "coreExtraBlackRatio": 0,
+              "method": "原图主色标签（去噪前），黑/白蓝像素单元边界>=1px；八邻域排除边缘；渲染按最近RGB主色判黑，分别以源核心黑/源核心白蓝为分母"
+            }
+          }
+        }
+      ],
+      "fallback": false,
+      "equal": true
+    },
+    {
+      "name": "秋日海报",
+      "width": 407,
+      "height": 709,
+      "options": {
+        "gradient": "auto",
+        "layering": "stacked",
+        "tolerance": 1,
+        "computeDevice": "gpu"
+      },
+      "rows": [
+        {
+          "device": "cpu",
+          "elapsedMs": 13247.600000000093,
+          "timings": {
+            "主色": 6483.300000000047,
+            "部件": 116.29999999981374,
+            "几何": 2026.8999999999069,
+            "笔触": 2778.7000000001863,
+            "鞋带": 0.30000000004656613,
+            "层序": 977.6000000000931,
+            "补全": 0.09999999986030161,
+            "输出": 507.69999999995343,
+            "total": 12892,
+            "rasterMs": 13.600000000093132,
+            "coreMs": 108.5,
+            "pixelMetricsMs": 158.5,
+            "compute": {
+              "device": "CPU"
+            },
+            "parallelFit": {
+              "mode": "parallel",
+              "threads": 16
+            }
+          },
+          "compute": {
+            "device": "CPU"
+          },
+          "metrics": {
+            "color": {
+              "maeRGB": 10.707054149931443,
+              "rmseRGB": 24.116350286474923,
+              "maxChannelError": 215,
+              "range": "0–255 sRGB，白底，RGB三通道等权"
+            },
+            "edge": {
+              "mean": 0.5063897529797499,
+              "max": 23.0867919921875,
+              "directional": [
+                {
+                  "mean": 0.8140442343046306,
+                  "max": 23.0867919921875,
+                  "pixels": 42764
+                },
+                {
+                  "mean": 0.13833357216575112,
+                  "max": 12,
+                  "pixels": 35746
+                }
+              ],
+              "threshold": 30,
+              "method": "原尺寸邻像素RGB-RMS>=30；双向边缘点到另一边缘像素的精确欧氏距离"
+            },
+            "anchors": {
+              "total": 4476,
+              "paper": 4,
+              "byPart": [
+                {
+                  "id": "part-geometry-1",
+                  "part": "背景",
+                  "z": 1,
+                  "anchors": 91,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-2",
+                  "part": "部件 2",
+                  "z": 2,
+                  "anchors": 37,
+                  "silhouetteAnchors": 37
+                },
+                {
+                  "id": "part-geometry-3",
+                  "part": "部件 3",
+                  "z": 3,
+                  "anchors": 157,
+                  "silhouetteAnchors": 157
+                },
+                {
+                  "id": "part-geometry-4",
+                  "part": "部件 4",
+                  "z": 4,
+                  "anchors": 4164,
+                  "silhouetteAnchors": 1456
+                },
+                {
+                  "id": "part-geometry-10",
+                  "part": "部件 10",
+                  "z": 5,
+                  "anchors": 3,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-5",
+                  "part": "部件 5",
+                  "z": 6,
+                  "anchors": 7,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-6",
+                  "part": "部件 6",
+                  "z": 7,
+                  "anchors": 4,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-7",
+                  "part": "部件 7",
+                  "z": 8,
+                  "anchors": 2,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-8",
+                  "part": "部件 8",
+                  "z": 9,
+                  "anchors": 5,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-9",
+                  "part": "部件 9",
+                  "z": 10,
+                  "anchors": 6,
+                  "silhouetteAnchors": 6
+                }
+              ]
+            },
+            "shoelaceStrokes": 0,
+            "core": {
+              "blackPixels": 32063,
+              "renderMissingBlackPixels": 856,
+              "renderMissingBlackRatio": 0.026697439416149455,
+              "coreBlackPixels": 18275,
+              "coreColorPixels": 242112,
+              "coreMissingBlackPixels": 0,
+              "coreExtraBlackPixels": 0,
+              "coreMissingBlackRatio": 0,
+              "coreExtraBlackRatio": 0,
+              "method": "原图主色标签（去噪前），黑/白蓝像素单元边界>=1px；八邻域排除边缘；渲染按最近RGB主色判黑，分别以源核心黑/源核心白蓝为分母"
+            }
+          }
+        },
+        {
+          "device": "gpu",
+          "elapsedMs": 13575.5,
+          "timings": {
+            "主色": 6624.800000000047,
+            "部件": 119.89999999990687,
+            "几何": 1984.4000000001397,
+            "笔触": 2928.100000000093,
+            "鞋带": 0.30000000004656613,
+            "层序": 1014,
+            "补全": 0,
+            "输出": 541.6999999999534,
+            "total": 13214,
+            "rasterMs": 10.300000000046566,
+            "coreMs": 127.0999999998603,
+            "pixelMetricsMs": 176.70000000018626,
+            "compute": {
+              "device": "GPU",
+              "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5090 (0x00002B85) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+            },
+            "parallelFit": {
+              "mode": "parallel",
+              "threads": 16
+            }
+          },
+          "compute": {
+            "device": "GPU",
+            "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5090 (0x00002B85) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+          },
+          "metrics": {
+            "color": {
+              "maeRGB": 10.707054149931443,
+              "rmseRGB": 24.116350286474923,
+              "maxChannelError": 215,
+              "range": "0–255 sRGB，白底，RGB三通道等权"
+            },
+            "edge": {
+              "mean": 0.5063897529797499,
+              "max": 23.0867919921875,
+              "directional": [
+                {
+                  "mean": 0.8140442343046306,
+                  "max": 23.0867919921875,
+                  "pixels": 42764
+                },
+                {
+                  "mean": 0.13833357216575112,
+                  "max": 12,
+                  "pixels": 35746
+                }
+              ],
+              "threshold": 30,
+              "method": "原尺寸邻像素RGB-RMS>=30；双向边缘点到另一边缘像素的精确欧氏距离"
+            },
+            "anchors": {
+              "total": 4476,
+              "paper": 4,
+              "byPart": [
+                {
+                  "id": "part-geometry-1",
+                  "part": "背景",
+                  "z": 1,
+                  "anchors": 91,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-2",
+                  "part": "部件 2",
+                  "z": 2,
+                  "anchors": 37,
+                  "silhouetteAnchors": 37
+                },
+                {
+                  "id": "part-geometry-3",
+                  "part": "部件 3",
+                  "z": 3,
+                  "anchors": 157,
+                  "silhouetteAnchors": 157
+                },
+                {
+                  "id": "part-geometry-4",
+                  "part": "部件 4",
+                  "z": 4,
+                  "anchors": 4164,
+                  "silhouetteAnchors": 1456
+                },
+                {
+                  "id": "part-geometry-10",
+                  "part": "部件 10",
+                  "z": 5,
+                  "anchors": 3,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-5",
+                  "part": "部件 5",
+                  "z": 6,
+                  "anchors": 7,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-6",
+                  "part": "部件 6",
+                  "z": 7,
+                  "anchors": 4,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-7",
+                  "part": "部件 7",
+                  "z": 8,
+                  "anchors": 2,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-8",
+                  "part": "部件 8",
+                  "z": 9,
+                  "anchors": 5,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-9",
+                  "part": "部件 9",
+                  "z": 10,
+                  "anchors": 6,
+                  "silhouetteAnchors": 6
+                }
+              ]
+            },
+            "shoelaceStrokes": 0,
+            "core": {
+              "blackPixels": 32063,
+              "renderMissingBlackPixels": 856,
+              "renderMissingBlackRatio": 0.026697439416149455,
+              "coreBlackPixels": 18275,
+              "coreColorPixels": 242112,
+              "coreMissingBlackPixels": 0,
+              "coreExtraBlackPixels": 0,
+              "coreMissingBlackRatio": 0,
+              "coreExtraBlackRatio": 0,
+              "method": "原图主色标签（去噪前），黑/白蓝像素单元边界>=1px；八邻域排除边缘；渲染按最近RGB主色判黑，分别以源核心黑/源核心白蓝为分母"
+            }
+          }
+        }
+      ],
+      "fallback": false,
+      "equal": true
+    }
+  ],
+  "hardwareGpuVerified": true
+}

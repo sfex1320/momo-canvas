@@ -1,0 +1,35 @@
+{
+  "scope": "额外合成压力诊断；独立于143项必需叶子回归",
+  "command": "node scripts/p13-optimize-stress.mjs --transparent-only",
+  "exitCode": 1,
+  "opaque": {
+    "workerFile": "structuredWorker--damwLwf.js",
+    "transparent": false,
+    "run": {
+      "mode": "parallel",
+      "threads": 6
+    },
+    "refit": {
+      "mode": "parallel",
+      "threads": 6
+    },
+    "parts": 1,
+    "paths": 600,
+    "interiorPaths": 0,
+    "byteEqual": true
+  },
+  "transparent": {
+    "error": "TypeError: Cannot read properties of undefined (reading 'gradient')",
+    "rootFile": "src/core/vectorRebuild/structured/optimize.ts",
+    "rootLine": 200,
+    "failedExpression": "drawingPaints(normalized, stacked).find(p=>p.compound) 返回 undefined，svg([compound]) 访问 gradient",
+    "status": "未修复；未能证明由合并引入，按本轮产品修改范围交接Claude/W6"
+  },
+  "instrumentation": "仅将正式打包Worker既有错误脱敏分支改为返回原始栈；原算法、超时和质量断言不变",
+  "logs": [
+    "work/build-cache/p13-integ/diagnostic-600.log",
+    "work/build-cache/p13-integ/diagnostic-600-transparent.log"
+  ],
+  "sourceUnchanged": true,
+  "sourceSha256": "60f955f2eccf6c903ceb37e4a135515cfb91379d0789d6222927ee2e5e6946f2"
+}

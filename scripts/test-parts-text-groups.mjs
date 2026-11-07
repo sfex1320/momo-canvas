@@ -5,6 +5,7 @@ import {nativePdf,nativeTiff} from './p12-native-pdf.mjs';
 import {writeFile,readFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {evidence,cache} from './p12-group-harness.mjs';
+import {canonicalPdfBytes} from './qa/p13-pdf-byte-contract.mjs';
 const result={checks:[]};let h;
 const check=(name,fn)=>{fn();result.checks.push(name);console.log('通过：'+name);};
 try{
@@ -38,8 +39,9 @@ try{
  check('无文字 job 与 0e45d1d 的图层/合成/PSD/SVG/ZIP 逐字节一致',()=>{for(const key of ['composite','layers','psd','svg','zip','tiffInputs'])assert.equal(result.baseline[key],true,key);});
  const native=await page.evaluate(()=>window.p12.noTextNative),nativeBytes=[];
  for(const [n,kind]of ['current','baseline'].entries()){const svgPath=join(cache,'no-text-'+kind+'.svg'),pdfPath=join(cache,'no-text-'+kind+'.pdf');await writeFile(svgPath,native.svg[kind]);await nativePdf(svgPath,pdfPath);const tiff=await nativeTiff(Buffer.from(native.rgba),Buffer.from(native.tiffs[n].layr),join(cache,'no-text-'+kind+'.tif'));nativeBytes.push({pdf:await readFile(pdfPath),tiff});}
- // 相同 SVG 经现有 Rust 转换器也可能交换 XObject 字典条目，仅规范此无序字典，其他字节仍严格比较。
- const normalizePdf=bytes=>Buffer.from(bytes.toString('latin1').replace(/(\/XObject <<\n)((?:[ \t]+\/xo\d+ \d+ \d+ R\n)+)([ \t]+>>)/g,(_,start,entries,end)=>start+entries.trimEnd().split('\n').sort().join('\n')+'\n'+end),'latin1');
- result.baseline.pdfRawBytes=nativeBytes[0].pdf.equals(nativeBytes[1].pdf);result.baseline.pdfResourceOrderNormalized=normalizePdf(nativeBytes[0].pdf).equals(normalizePdf(nativeBytes[1].pdf));result.baseline.tiff=nativeBytes[0].tiff.equals(nativeBytes[1].tiff);check('无文字 TIF 逐字节一致，PDF 只规范既有 XObject 字典次序后逐字节一致',()=>{assert.equal(result.baseline.pdfResourceOrderNormalized,true);assert.equal(result.baseline.tiff,true);});
+ // W11 图层包装对象由 HashMap 输出，物理次序不固定；先严格核验 xref，再按 ID 比较全部对象字节。
+ const normalized=nativeBytes.map(b=>canonicalPdfBytes(b.pdf));
+ result.baseline.pdfRawBytes=nativeBytes[0].pdf.equals(nativeBytes[1].pdf);result.baseline.pdfResourceOrderNormalized=normalized[0].equals(normalized[1]);result.baseline.tiff=nativeBytes[0].tiff.equals(nativeBytes[1].tiff);check('无文字 TIF 逐字节一致，PDF 仅规范 XObject 字典与间接对象物理次序后全部字节一致',()=>{assert.equal(result.baseline.pdfResourceOrderNormalized,true);assert.equal(result.baseline.tiff,true);});
+ check('PDF 字节比较不放过内容变化或错误 xref',()=>{const raw=nativeBytes[0].pdf.toString('latin1'),changed=raw.replace('/Part Do','/Part XX');assert.notEqual(changed,raw);assert.equal(canonicalPdfBytes(Buffer.from(changed,'latin1')).equals(normalized[0]),false);assert.throws(()=>canonicalPdfBytes(Buffer.from(raw.replace(/startxref\s+\d+/,'startxref\n0'),'latin1')),/xref/);});
  check('离线浏览器无异常',()=>{assert.deepEqual(h.errors,[]);assert.deepEqual(h.blocked,[]);});
 }catch(e){result.failure=e.stack;process.exitCode=1;}finally{if(h)await h.close();await report('text-groups',result);}

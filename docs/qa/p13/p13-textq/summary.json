@@ -1,0 +1,287 @@
+{
+  "baselineTree": "9f04125278a900a6c6c70ac350c3ee646734bc65",
+  "completedWithOpenFindings": true,
+  "assertionsRelaxed": false,
+  "truthChanged": false,
+  "paidCalls": 0,
+  "delegatedAgents": 0,
+  "commits": 0,
+  "pushes": 0,
+  "checks": {
+    "color": {
+      "exitCode": 0,
+      "truthPassed": 78,
+      "truthTotal": 78,
+      "contrastPassed": 31,
+      "contrastTotal": 31,
+      "failures": [],
+      "benchmarks": [
+        {
+          "sample": "exhibition",
+          "index": 2,
+          "pixels": 680901,
+          "w2": [
+            2302.699999999255,
+            2339.5,
+            2344.9000000003725
+          ],
+          "current": [
+            266.40000000037253,
+            267.80000000074506,
+            283.09999999962747
+          ],
+          "w2Median": 2339.5,
+          "currentMedian": 267.80000000074506,
+          "ratio": 0.11446890361220136
+        },
+        {
+          "sample": "exhibition",
+          "index": 13,
+          "pixels": 325042,
+          "w2": [
+            1091.300000000745,
+            1099.0999999996275,
+            1109.7999999988824
+          ],
+          "current": [
+            236.69999999925494,
+            236.7000000011176,
+            252.40000000037253
+          ],
+          "w2Median": 1099.0999999996275,
+          "currentMedian": 236.7000000011176,
+          "ratio": 0.21535802019943392
+        }
+      ],
+      "log": "work/build-cache/p13-textq/r2-color-real.log"
+    },
+    "textQuality": {
+      "exitCode": 0,
+      "checks": 11,
+      "passed": 11,
+      "log": "G:\\Project\\momo-wt\\p13-textq\\work\\build-cache\\p13-textq\\r2-quality.log"
+    },
+    "runtime": {
+      "exitCode": 0,
+      "owner": [
+        {
+          "itemId": "B",
+          "textId": "inner-line"
+        }
+      ],
+      "panelIds": [
+        "B::text::inner-line"
+      ],
+      "pixels": {
+        "expectedDark": 101,
+        "visibleDark": 101,
+        "missingDark": 0,
+        "coveredDark": 0,
+        "bands": [
+          {
+            "expected": 28,
+            "visible": 28
+          },
+          {
+            "expected": 5,
+            "visible": 5
+          },
+          {
+            "expected": 13,
+            "visible": 13
+          },
+          {
+            "expected": 10,
+            "visible": 10
+          },
+          {
+            "expected": 33,
+            "visible": 33
+          },
+          {
+            "expected": 12,
+            "visible": 12
+          }
+        ]
+      },
+      "cases": 9,
+      "previewUpdates": 6,
+      "previewCacheMisses": 6,
+      "noOverlap": {
+        "composite": true,
+        "svg": true,
+        "zip": true,
+        "tiffLayerInfo": true,
+        "tiffPng": true,
+        "pdfSvg": true,
+        "nativeRows": 2,
+        "layers": true,
+        "psd": true
+      },
+      "textOnly": [
+        {
+          "text": "2",
+          "index": 15,
+          "textOnly": true,
+          "residualRatio": 0
+        },
+        {
+          "text": "0",
+          "index": 16,
+          "textOnly": true,
+          "residualRatio": 0
+        },
+        {
+          "text": "2",
+          "index": 17,
+          "textOnly": true,
+          "residualRatio": 0
+        }
+      ],
+      "erasure": [
+        {
+          "id": "A",
+          "preprocessed": true,
+          "method": "lama",
+          "remainingDarkPixels": 0
+        },
+        {
+          "id": "B",
+          "preprocessed": true,
+          "method": "lama",
+          "remainingDarkPixels": 0
+        }
+      ],
+      "psdTexts": [
+        "满199包邮"
+      ],
+      "tiff": {
+        "nativeTextBlocks": 1
+      },
+      "log": "G:\\Project\\momo-wt\\p13-textq\\work\\build-cache\\p13-textq\\r2-runtime.log"
+    },
+    "regressions": [
+      {
+        "name": "test-parts-ocr-auto-runtime",
+        "exitCode": 0,
+        "ms": 11337,
+        "log": "G:\\Project\\momo-wt\\p13-textq\\work\\build-cache\\p13-textq\\regressions\\test-parts-ocr-auto-runtime\\run.log"
+      },
+      {
+        "name": "test-parts-text-groups",
+        "exitCode": 1,
+        "ms": 7118,
+        "log": "G:\\Project\\momo-wt\\p13-textq\\work\\build-cache\\p13-textq\\regressions\\test-parts-text-groups\\run.log"
+      },
+      {
+        "name": "test-parts-text-only",
+        "exitCode": 0,
+        "ms": 14032,
+        "log": "G:\\Project\\momo-wt\\p13-textq\\work\\build-cache\\p13-textq\\regressions\\test-parts-text-only\\run.log"
+      },
+      {
+        "name": "test-parts-font-match",
+        "exitCode": 0,
+        "ms": 7136,
+        "log": "G:\\Project\\momo-wt\\p13-textq\\work\\build-cache\\p13-textq\\regressions\\test-parts-font-match\\run.log"
+      },
+      {
+        "name": "test-parts-font-latin",
+        "exitCode": 0,
+        "ms": 64746,
+        "log": "G:\\Project\\momo-wt\\p13-textq\\work\\build-cache\\p13-textq\\regressions\\test-parts-font-latin\\run.log"
+      },
+      {
+        "name": "test-parts-export",
+        "exitCode": 0,
+        "ms": 16941,
+        "log": "G:\\Project\\momo-wt\\p13-textq\\work\\build-cache\\p13-textq\\regressions\\test-parts-export\\run.log"
+      },
+      {
+        "name": "test-parts-pdf-font-fallback",
+        "exitCode": 1,
+        "ms": 263,
+        "log": "G:\\Project\\momo-wt\\p13-textq\\work\\build-cache\\p13-textq\\regressions\\test-parts-pdf-font-fallback\\run.log"
+      },
+      {
+        "name": "test-parts-text-sheet",
+        "exitCode": 0,
+        "ms": 277,
+        "log": "G:\\Project\\momo-wt\\p13-textq\\work\\build-cache\\p13-textq\\regressions\\test-parts-text-sheet\\run.log"
+      },
+      {
+        "name": "test-parts-text-color",
+        "exitCode": 0,
+        "ms": 437,
+        "log": "G:\\Project\\momo-wt\\p13-textq\\work\\build-cache\\p13-textq\\regressions\\test-parts-text-color\\run.log"
+      }
+    ],
+    "regressionCommand": {
+      "name": "regressions",
+      "exitCode": 1,
+      "ms": 122387,
+      "command": "C:\\Program Files\\nodejs\\node.exe scripts/run-p13-textq-regressions.mjs",
+      "log": "G:\\Project\\momo-wt\\p13-textq\\work\\build-cache\\p13-textq\\r2-regressions.log"
+    },
+    "tsc": {
+      "name": "tsc",
+      "exitCode": 0,
+      "ms": 28232,
+      "command": "C:\\Program Files\\nodejs\\node.exe node_modules/typescript/bin/tsc --noEmit",
+      "log": "G:\\Project\\momo-wt\\p13-textq\\work\\build-cache\\p13-textq\\r2-tsc.log"
+    },
+    "build": {
+      "name": "build",
+      "exitCode": 0,
+      "ms": 45216,
+      "command": "C:\\WINDOWS\\system32\\cmd.exe /d /c npm run build -- --configLoader runner --outDir work/build-cache/p13-textq/dist",
+      "log": "G:\\Project\\momo-wt\\p13-textq\\work\\build-cache\\p13-textq\\r2-build.log"
+    }
+  },
+  "knownOpenFindings": [
+    "complex-44 两行交叠44.186%，未达到指定70%门槛，仍保留",
+    "按指定隐藏规则，单独隐藏最上层文字后底板仍可见，下层恢复行的55个核心墨迹像素被该底板遮挡；等于独立计算的覆盖数55；取消隐藏后完整行恢复",
+    "PDF字体回退旧测试桩缺少 cachePartTextRendered；既有基线同样失败",
+    "文字分组旧测试前6项通过，原生PDF测试壳缺少pdf_writer；除Git检出换行外相关输入与基线一致"
+  ],
+  "notVerified": [
+    "本轮亲自运行真实OCR/LaMa（用户已提供Claude的10输入复核结果）",
+    "原生PDF最终文件",
+    "Photoshop GUI",
+    "原生MOMO桌面"
+  ],
+  "revision": "r2",
+  "fixtureCorrection": {
+    "by": "Claude",
+    "sample": "gongfu/7",
+    "truth": {
+      "max": 90
+    },
+    "modifiedByThisRun": false
+  },
+  "redGreen": {
+    "unitBefore": {
+      "exitCode": 1,
+      "log": "work/build-cache/p13-textq/r2-quality-red.log"
+    },
+    "runtimeBefore": {
+      "exitCode": 1,
+      "expectedDark": 101,
+      "visibleDark": 46,
+      "missingDark": 55,
+      "log": "work/build-cache/p13-textq/r2-runtime-red-final-fixture.log"
+    },
+    "runtimeAfter": {
+      "exitCode": 0,
+      "expectedDark": 101,
+      "visibleDark": 101,
+      "missingDark": 0
+    }
+  },
+  "r2ChangedSources": [
+    "src/core/partsAssembly.ts",
+    "src/core/partsTextColor.ts",
+    "scripts/test-parts-text-quality.mjs",
+    "scripts/test-parts-text-quality-runtime.mjs"
+  ]
+}

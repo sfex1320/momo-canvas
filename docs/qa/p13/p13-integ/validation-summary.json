@@ -1,0 +1,155 @@
+{
+  "checkedAt": "2026-11-06T20:50:00.730Z",
+  "baseline": "bcac3226b69093843206e584cb5fcac36de0f95a",
+  "initial": {
+    "total": 141,
+    "passed": 92,
+    "failed": 49,
+    "invalidResults": [
+      "test-vector-structure-review.mjs"
+    ]
+  },
+  "fullRun": {
+    "total": 143,
+    "passed": 124,
+    "failed": 19,
+    "exitCode": 1,
+    "report": "final.json"
+  },
+  "latestPerScript": {
+    "total": 143,
+    "passed": 131,
+    "failed": 12,
+    "exitCode": 1,
+    "report": "summary.json"
+  },
+  "integration": {
+    "passed": 5,
+    "total": 5,
+    "report": "integration-results.json"
+  },
+  "checks": [
+    {
+      "command": "node node_modules/typescript/bin/tsc --noEmit",
+      "exitCode": 0,
+      "log": "work/build-cache/p13-integ/tsc-final.log"
+    },
+    {
+      "command": "npm run build -- --configLoader runner --outDir work/build-cache/p13-integ/dist",
+      "exitCode": 0,
+      "includes": "tsc",
+      "log": "work/build-cache/p13-integ/build-final.log"
+    },
+    {
+      "command": "cargo test --offline --manifest-path src-tauri/Cargo.toml --features ort/alternative-backend poster_local",
+      "exitCode": 0,
+      "passed": 6,
+      "log": "work/build-cache/p13-integ/cargo-poster-local.log"
+    },
+    {
+      "command": "cargo test --offline --manifest-path src-tauri/Cargo.toml --features ort/alternative-backend export",
+      "exitCode": 0,
+      "passed": 38,
+      "ignored": 3,
+      "log": "work/build-cache/p13-integ/cargo-export.log"
+    }
+  ],
+  "productChanges": [
+    "src/modules/canvas/parts/useEmptyPartTextFonts.ts",
+    "tools/poster/worker.py"
+  ],
+  "scriptChanges": 79,
+  "scriptSyntax": {
+    "total": 78,
+    "failed": 0,
+    "eolNormalization": {
+      "file": "scripts/test-vector-rebuild-lifecycle.mjs",
+      "beforeSha256": "f01b39c1e77dc8a81fcf62712ffce07a49b428e435ca82c44a6938ddc973d2d8",
+      "afterSha256": "7992c8dca0ef010b6a4c8f732c2e0cfe22ea3905ccc575e769686c0adc466486",
+      "normalizedEqual": true,
+      "syntaxExitCode": 0
+    }
+  },
+  "protectedFilesUnchanged": true,
+  "additionalStress": {
+    "exitCode": 1,
+    "status": "未修复；未能证明由合并引入，按本轮产品修改范围交接Claude/W6",
+    "report": "additional-stress.json"
+  },
+  "fontRealCheck": "未在沙箱外执行；脚本与命令见 README",
+  "remainingFailures": [
+    {
+      "script": "test-parts-mask.mjs",
+      "category": "测试桩及缺夹具",
+      "rootCause": "旧桩缺 updateTask；本机 Canvas 拒绝带 caBX 元数据的有效 PNG（移除该元数据后可解码），继续后还缺 T6 历史夹具。",
+      "log": "work/build-cache/p13-integ/test-parts-mask/final-fixes.log"
+    },
+    {
+      "script": "test-run-task-coverage.mjs",
+      "category": "既有审计失败",
+      "rootCause": "11-03 清单与 P12 起新增的 async/Worker 入口不匹配；完整 2f6083e 源码+原清单也退出 1。",
+      "log": "work/build-cache/p13-integ/test-run-task-coverage/final.log"
+    },
+    {
+      "script": "test-parts-clean.mjs",
+      "category": "缺历史夹具",
+      "rootCause": "缺冻结历史 partsClean.ts 源码和 candidate 证据，不在 bcac3226/2f6083e 中。",
+      "log": "work/build-cache/p13-integ/test-parts-clean/final.log"
+    },
+    {
+      "script": "test-vector-alpha-native.mjs",
+      "category": "缺历史夹具",
+      "rootCause": "缺 work/build-cache/vector-samples/duck-2880.png。",
+      "log": "work/build-cache/p13-integ/test-vector-alpha-native/final.log"
+    },
+    {
+      "script": "test-vector-structured-automatic.mjs",
+      "category": "缺历史夹具",
+      "rootCause": "缺 转矢量测试/画板 1.png 及后续 P2c 只读证据；基线树也未收录。",
+      "log": "work/build-cache/p13-integ/test-vector-structured-automatic/final.log"
+    },
+    {
+      "script": "test-vector-structured-joints.mjs",
+      "category": "缺历史夹具",
+      "rootCause": "缺 转矢量测试/画板 1.png 及后续 P2c 只读证据；基线树也未收录。",
+      "log": "work/build-cache/p13-integ/test-vector-structured-joints/final.log"
+    },
+    {
+      "script": "test-vector-structured-manual.mjs",
+      "category": "缺历史夹具",
+      "rootCause": "缺 转矢量测试/画板 1.png 及后续 P2c 只读证据；基线树也未收录。",
+      "log": "work/build-cache/p13-integ/test-vector-structured-manual/final.log"
+    },
+    {
+      "script": "test-vector-structured-parity.mjs",
+      "category": "缺历史夹具",
+      "rootCause": "缺 转矢量测试/画板 1.png 及后续 P2c 只读证据；基线树也未收录。",
+      "log": "work/build-cache/p13-integ/test-vector-structured-parity/final.log"
+    },
+    {
+      "script": "test-vector-structured-refit.mjs",
+      "category": "缺历史夹具",
+      "rootCause": "缺 转矢量测试/画板 1.png 及后续 P2c 只读证据；基线树也未收录。",
+      "log": "work/build-cache/p13-integ/test-vector-structured-refit/final.log"
+    },
+    {
+      "script": "test-vector-structured-simplify.mjs",
+      "category": "缺历史夹具",
+      "rootCause": "缺 work/build-cache/vector-samples/duck-192.png。",
+      "log": "work/build-cache/p13-integ/test-vector-structured-simplify/final.log"
+    },
+    {
+      "script": "test-vector-svg-structure.mjs",
+      "category": "缺历史夹具",
+      "rootCause": "缺 work/build-cache/vector-samples/duck-192.png。",
+      "log": "work/build-cache/p13-integ/test-vector-svg-structure/final.log"
+    },
+    {
+      "script": "test-vector-svg-audit.mjs",
+      "category": "缺历史夹具",
+      "rootCause": "历史 SVG 目录缺预期 11 个 duck/board/semantic 文件，实际 0；两个基线树也未收录。",
+      "log": "work/build-cache/p13-integ/test-vector-svg-audit/final.log"
+    }
+  ],
+  "sourceHashScope": "fullRun 的 productSha256 是批次开始时 src 摘要；最终关键复测与 build-and-rust.json 记录最新源码。"
+}

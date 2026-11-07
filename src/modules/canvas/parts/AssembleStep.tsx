@@ -15,8 +15,8 @@ import {AssemblyLayers} from './AssemblyLayers';
 const scales=['1','2','4'].map(value=>({value,label:value+' 倍',icon:<IcLayers size={14}/>}));
 const backgrounds=[{value:'sampled',label:'取样底色',icon:<IcImage size={14}/>},{value:'transparent',label:'透明',icon:<IcMaskNone size={14}/>}];
 export function AssembleStep({job,busy,onPatch,onAction,onRedraw,onError,selectedId,onSelect,onPrepared}: {
-  job:QuickElementJob;current:boolean;busy:boolean;onPatch:(patch:Partial<QuickElementJob>)=>void;
-  onAction:(fn:()=>Promise<QuickElementJob|void>)=>void;onRedraw:(id:string)=>void;onError:(message:string)=>void;
+  job:QuickElementJob;current:boolean;busy:boolean;onPatch:(patch:Partial<QuickElementJob>,record?:boolean,assemblyKeys?:(keyof NonNullable<QuickElementJob['assembly']>)[])=>void;
+  onAction:(fn:()=>Promise<QuickElementJob|void>,edit?:'assembly')=>void;onRedraw:(id:string)=>void;onError:(message:string)=>void;
   selectedId?:string;onSelect?:(id:string)=>void;onPrepared?:(job:QuickElementJob)=>void;
 }) {
   const [prepared,setPrepared]=useState<QuickElementJob>(()=>cachedPartsAssembly(job)??job),[preview,setPreview]=useState(()=>cachedPartsPreview(job)??''),[reference,setReference]=useState(job.sourceSrc),[localSelected,setLocalSelected]=useState(''),[loading,setLoading]=useState(!cachedPartsPreview(job));
@@ -46,8 +46,8 @@ export function AssembleStep({job,busy,onPatch,onAction,onRedraw,onError,selecte
   const active=textSelection||items.some(i=>i.id===selected)?selected:items[items.length-1]?.id??'';
   const select=(id:string)=>{setLocalSelected(id);onSelect?.(id);};
   const skipped=useMemo(()=>job.items.filter(i=>i.selected&&!quickElementReady(job,i)),[job]);
-  const patchItem=(id:string,patch:Partial<QuickElementItem>)=>onPatch({items:view.items.map(i=>i.id===id?{...i,...patch}:i)});
-  const config=(patch:Partial<NonNullable<QuickElementJob['assembly']>>)=>onPatch({items:view.items,assembly:{outputScale:2,background:'sampled',fingerprint:'',...c,...patch}});
+  const patchItem=(id:string,patch:Partial<QuickElementItem>)=>onPatch({items:job.items.map(i=>i.id===id?{...i,...patch}:i)});
+  const config=(patch:Partial<NonNullable<QuickElementJob['assembly']>>)=>onPatch({assembly:{outputScale:2,background:'sampled',fingerprint:'',...c,...patch}},true,Object.keys(patch) as (keyof NonNullable<QuickElementJob['assembly']>)[]);
   return <div className="qe-body qe-assemble">
     <AssemblyPreview src={preview} reference={reference} loading={loading}>
       {!!visible.length&&<PosterPlanOverlay plan={visible.map(i=>({...i,role:'subject',box:visibleBox(i.placement!.box,i.placement!.alpha)}))} selectedId={textSelection?'':active} size={job.sourceSize} disabled={busy} stacking="order"
@@ -61,7 +61,7 @@ export function AssembleStep({job,busy,onPatch,onAction,onRedraw,onError,selecte
       <label>背景<PopSelect value={c?.background??'sampled'} options={backgrounds} triggerIcon onChange={v=>config({background:v as 'sampled'|'transparent'})}/></label></div>
       <p className="qe-output-size">{size.width} × {size.height} <small>像素</small></p>
       {limited&&<p className="qe-hint">已限制在 8192 边、2400 万像素以内。</p>}
-      <div className="qe-toolbar"><button className="btn primary" disabled={loading||!items.length} onClick={()=>onAction(()=>assembleParts(job,{},prepared))}>组装到画布</button>
+      <div className="qe-toolbar"><button className="btn primary" disabled={loading||!items.length} onClick={()=>onAction(()=>assembleParts(job,{},prepared),'assembly')}>组装到画布</button>
       <button className="btn" disabled={!job.assembly?.groupId} onClick={()=>{try{focusPartsAssembly(job);}catch(e){onError(errMsg(e));}}}>定位到图层组</button></div>
       <p className="qe-hint">画布输出可选，当前图层可直接导出。</p></fieldset>
       <AssemblyLayers job={view} items={items} size={size} selectedId={active} busy={busy} onSelect={select} onPatchItem={patchItem} onConfig={config} onRedraw={onRedraw}

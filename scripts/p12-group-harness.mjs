@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {join,resolve,relative,isAbsolute} from 'node:path';
-import {createServer} from 'vite';
+import {createServer} from './qa/p13-integ-vite.mjs';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-export const evidence=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/parts-workflow-20261104/p12-group');
-export const cache=resolve('work/build-cache/p12-group');
+export const evidence=resolve(process.env.MOMO_QA_EVIDENCE??'work/build-cache/p12-group');
+export const cache=resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p12-group');
 const buildCache=resolve('work/build-cache'),port=Number(process.env.MOMO_QA_PORT??1433),origin=`http://127.0.0.1:${port}`;
-export async function harness(name,{baseline=false}={}) {
+export async function harness(name,{baseline=false,baselineRef=process.env.MOMO_QA_GROUP_BASELINE_REF??'0e45d1d'}={}) {
  for(const key of ['TEMP','TMP','TMPDIR']){const value=process.env[key],sub=relative(buildCache,resolve(value??''));assert.ok(value&&!sub.startsWith('..')&&!isAbsolute(sub),key+' 必须显式设为本 worktree 的 work/build-cache 内目录');}
  await mkdir(cache,{recursive:true});await mkdir(evidence,{recursive:true});
  const require=createRequire(import.meta.url),{chromium}=require(join(process.env.MOMO_QA_NODE_MODULES,'playwright'));
@@ -45,7 +45,7 @@ for(const type of ['pointerdown','pointermove','pointerup','click','keydown']){w
 await q.setupGroups();q.ready=true;`;
  await writeFile(join(dir,'harness.tsx'),source);await writeFile(join(dir,'index.html'),'<!doctype html><html data-theme="light"><head><meta charset="utf-8"></head><body><div id="root"></div><script type="module" src="./harness.tsx"></script></body></html>');
  const plugin={name:'p12-transparent-counters',enforce:'pre',async load(id){const path=id.replaceAll('\\','/').split('?')[0];
-  if(id.includes('?p12-baseline')){const rel=path.slice(path.indexOf('/src/')+1);return execFileSync('git',['show','0e45d1d:'+rel],{encoding:'utf8',cwd:process.cwd()}).replace("'./layering'","'./layering.ts?p12-baseline'").replace("'./partsVector'","'./partsVector.ts?p12-baseline'");}
+  if(id.includes('?p12-baseline')){const rel=path.slice(path.indexOf('/src/')+1);return execFileSync('git',['show',baselineRef+':'+rel],{encoding:'utf8',cwd:process.cwd()}).replace("'./layering'","'./layering.ts?p12-baseline'").replace("'./partsVector'","'./partsVector.ts?p12-baseline'");}
   if(baseline&&id.includes('?p12-head-core'))return execFileSync('git',['show','HEAD:src/core/partsAssembly.ts'],{encoding:'utf8',cwd:process.cwd()});
   if(baseline&&/\/src\/modules\/canvas\/parts\/(AssembleStep|AssemblyPreview)\.tsx$/.test(path)){const rel=path.slice(path.indexOf('/src/')+1);return execFileSync('git',['show','HEAD:'+rel],{encoding:'utf8',cwd:process.cwd()}).replace("'../../../core/partsAssembly'","'/src/core/partsAssembly.ts?p12-head-core'");}
   if(path.endsWith('/src/core/partsPixelClient.ts')){const t=await readFile(path,'utf8');return t.replace('options.signal?.throwIfAborted();const task={...input}',"window.p12?.stats.tasks.push({type:input.type,count:input.items?.length??1});options.signal?.throwIfAborted();const task={...input}");}
@@ -61,6 +61,7 @@ await q.setupGroups();q.ready=true;`;
   if(cmd==='plugin:fs|remove')return;
   if(cmd==='plugin:fs|exists')return true;
   if(cmd==='plugin:path|join')return args.paths.join('/');
+  if(cmd==='plugin:path|dirname')return args.path.slice(0,args.path.lastIndexOf('/'));
   if(cmd==='plugin:path|resolve_directory')return '/qa/data';
   if(cmd==='poster_local'){if(args.operation==='fonts')return {fonts:[{postScriptName:'MicrosoftYaHei',family:'Microsoft YaHei',label:'微软雅黑'}]};if(args.operation==='ocr')return {texts:[]};throw Error('未授权像素模型调用 '+args.operation);}
   if(['layer_export_photoshop_tiff','parts_vector_pdf','layer_export_rgb_tiff','production_run'].includes(cmd)){ipc.calls.push({cmd,args});return;}
@@ -72,7 +73,7 @@ await q.setupGroups();q.ready=true;`;
   throw Error('未预期 IPC '+cmd);
  }};});
  await page.route('**/*',r=>r.request().url().startsWith(origin+'/')||/^(data:|blob:)/.test(r.request().url())?r.continue():(blocked.push(r.request().url()),r.abort()));
- try{await page.goto(origin+'/work/build-cache/p12-group/'+name+'/index.html',{timeout:180000});await page.waitForFunction(()=>window.p12?.ready);console.log('夹具已就绪：'+name);}catch(e){await browser.close();await server.close();throw Error(e.message+'; browser errors: '+JSON.stringify(errors)+'; console: '+JSON.stringify(consoleErrors)+'; blocked: '+JSON.stringify(blocked));}
+ try{await page.goto(origin+'/'+relative(process.cwd(),join(dir,'index.html')).replaceAll('\\','/'),{timeout:180000});await page.waitForFunction(()=>window.p12?.ready);console.log('夹具已就绪：'+name);}catch(e){await browser.close();await server.close();throw Error(e.message+'; browser errors: '+JSON.stringify(errors)+'; console: '+JSON.stringify(consoleErrors)+'; blocked: '+JSON.stringify(blocked));}
  return {page,errors,blocked,close:async()=>{await browser.close();await server.close();}};
 }
 export async function report(name,result){result.environment={node:process.version,port,TEMP:process.env.TEMP,TMP:process.env.TMP,TMPDIR:process.env.TMPDIR,offline:true,desktopIpc:'桩；不调用原生模型/文件/生产工具'};result.sourceHashes={};for(const file of ['src/core/layering.ts','src/core/partsVector.ts','src/core/partsAssembly.ts','src/core/partsAssemble.ts','src/modules/canvas/parts/AssembleStep.tsx','src/modules/canvas/parts/AssemblyLayers.tsx','src/modules/canvas/parts/AssemblyPreview.tsx','src/modules/canvas/parts/ExportStep.tsx','scripts/p12-group-harness.mjs','scripts/test-parts-assembly-cache-runtime.mjs','scripts/test-parts-export-nocanvas.mjs'])result.sourceHashes[file]=createHash('sha256').update(await readFile(file)).digest('hex');result.finishedAt=new Date().toISOString();await mkdir(evidence,{recursive:true});await writeFile(join(evidence,'test-'+name+'.json'),JSON.stringify(result,null,2));console.log(JSON.stringify(result,null,2));}

@@ -1,0 +1,548 @@
+{
+  "baseline": "61b8c5e3facc76ce11201beb2f62394f6a57d105",
+  "rows": [
+    {
+      "name": "qihang",
+      "file": "1793975966184_gPwZZ1.png",
+      "colorCount": "auto",
+      "objects": 31,
+      "anchors": 2515,
+      "mae": 5.637091948127105,
+      "elapsedMs": 51115.6506,
+      "gradientObjects": 4,
+      "gradients": [
+        {
+          "share": 0.3749087555239899,
+          "type": "linear",
+          "stops": 13
+        }
+      ],
+      "falseEdges": {
+        "count": 271,
+        "scanned": 57250,
+        "examples": [
+          {
+            "x": 76,
+            "y": 794,
+            "sourceJump": 1,
+            "resultJump": 32
+          },
+          {
+            "x": 76,
+            "y": 795,
+            "sourceJump": 1,
+            "resultJump": 28
+          },
+          {
+            "x": 76,
+            "y": 954,
+            "sourceJump": 0,
+            "resultJump": 20
+          },
+          {
+            "x": 76,
+            "y": 955,
+            "sourceJump": 1,
+            "resultJump": 24
+          },
+          {
+            "x": 76,
+            "y": 1151,
+            "sourceJump": 0,
+            "resultJump": 43
+          },
+          {
+            "x": 153,
+            "y": 737,
+            "sourceJump": 1,
+            "resultJump": 60
+          },
+          {
+            "x": 153,
+            "y": 941,
+            "sourceJump": 1,
+            "resultJump": 30
+          },
+          {
+            "x": 153,
+            "y": 942,
+            "sourceJump": 2,
+            "resultJump": 14
+          },
+          {
+            "x": 153,
+            "y": 1137,
+            "sourceJump": 2,
+            "resultJump": 36
+          },
+          {
+            "x": 230,
+            "y": 732,
+            "sourceJump": 1,
+            "resultJump": 36
+          },
+          {
+            "x": 230,
+            "y": 733,
+            "sourceJump": 1,
+            "resultJump": 34
+          },
+          {
+            "x": 230,
+            "y": 922,
+            "sourceJump": 0,
+            "resultJump": 22
+          },
+          {
+            "x": 230,
+            "y": 923,
+            "sourceJump": 1,
+            "resultJump": 22
+          },
+          {
+            "x": 230,
+            "y": 1121,
+            "sourceJump": 1,
+            "resultJump": 34
+          },
+          {
+            "x": 307,
+            "y": 388,
+            "sourceJump": 0,
+            "resultJump": 33
+          },
+          {
+            "x": 307,
+            "y": 710,
+            "sourceJump": 1,
+            "resultJump": 25
+          }
+        ]
+      },
+      "wallMs": 51253.7578,
+      "gates": {
+        "gradient": true,
+        "stops": true,
+        "falseEdges": false,
+        "gradientObjects": false,
+        "objects": false,
+        "anchors": false,
+        "mae": false
+      }
+    },
+    {
+      "name": "qihang",
+      "file": "1793975966184_gPwZZ1.png",
+      "colorCount": 2,
+      "objects": 8,
+      "anchors": 686,
+      "mae": 9.373191112514029,
+      "elapsedMs": 32350.161399999997,
+      "gradientObjects": 2,
+      "gradients": [
+        {
+          "share": 0.46393311368897305,
+          "type": "linear",
+          "stops": 9
+        }
+      ],
+      "falseEdges": {
+        "count": 80,
+        "scanned": 57250,
+        "examples": [
+          {
+            "x": 76,
+            "y": 925,
+            "sourceJump": 1,
+            "resultJump": 62
+          },
+          {
+            "x": 76,
+            "y": 926,
+            "sourceJump": 2,
+            "resultJump": 57
+          },
+          {
+            "x": 153,
+            "y": 916,
+            "sourceJump": 1,
+            "resultJump": 37
+          },
+          {
+            "x": 153,
+            "y": 917,
+            "sourceJump": 1,
+            "resultJump": 81
+          },
+          {
+            "x": 230,
+            "y": 896,
+            "sourceJump": 1,
+            "resultJump": 95
+          },
+          {
+            "x": 230,
+            "y": 897,
+            "sourceJump": 1,
+            "resultJump": 19
+          },
+          {
+            "x": 307,
+            "y": 877,
+            "sourceJump": 0,
+            "resultJump": 32
+          },
+          {
+            "x": 307,
+            "y": 878,
+            "sourceJump": 2,
+            "resultJump": 78
+          },
+          {
+            "x": 384,
+            "y": 855,
+            "sourceJump": 2,
+            "resultJump": 95
+          },
+          {
+            "x": 460,
+            "y": 832,
+            "sourceJump": 0,
+            "resultJump": 50
+          },
+          {
+            "x": 460,
+            "y": 833,
+            "sourceJump": 1,
+            "resultJump": 51
+          },
+          {
+            "x": 537,
+            "y": 806,
+            "sourceJump": 1,
+            "resultJump": 71
+          },
+          {
+            "x": 537,
+            "y": 807,
+            "sourceJump": 1,
+            "resultJump": 24
+          },
+          {
+            "x": 614,
+            "y": 788,
+            "sourceJump": 1,
+            "resultJump": 22
+          },
+          {
+            "x": 614,
+            "y": 789,
+            "sourceJump": 1,
+            "resultJump": 70
+          },
+          {
+            "x": 691,
+            "y": 774,
+            "sourceJump": 1,
+            "resultJump": 89
+          }
+        ]
+      },
+      "wallMs": 32488.720699999998,
+      "gates": {
+        "gradient": true,
+        "stops": true,
+        "falseEdges": false,
+        "gradientObjects": true,
+        "objects": true,
+        "anchors": true,
+        "mae": false
+      }
+    },
+    {
+      "name": "qihang",
+      "file": "1793975966184_gPwZZ1.png",
+      "colorCount": 4,
+      "objects": 35,
+      "anchors": 2426,
+      "mae": 7.397591967855639,
+      "elapsedMs": 46188.812800000014,
+      "gradientObjects": 19,
+      "gradients": [
+        {
+          "share": 0.27565252130681817,
+          "type": "linear",
+          "stops": 12
+        }
+      ],
+      "falseEdges": {
+        "count": 223,
+        "scanned": 57250,
+        "examples": [
+          {
+            "x": 76,
+            "y": 955,
+            "sourceJump": 1,
+            "resultJump": 72
+          },
+          {
+            "x": 153,
+            "y": 941,
+            "sourceJump": 1,
+            "resultJump": 24
+          },
+          {
+            "x": 153,
+            "y": 942,
+            "sourceJump": 2,
+            "resultJump": 48
+          },
+          {
+            "x": 153,
+            "y": 1268,
+            "sourceJump": 1,
+            "resultJump": 70
+          },
+          {
+            "x": 230,
+            "y": 593,
+            "sourceJump": 1,
+            "resultJump": 54
+          },
+          {
+            "x": 230,
+            "y": 594,
+            "sourceJump": 1,
+            "resultJump": 22
+          },
+          {
+            "x": 230,
+            "y": 922,
+            "sourceJump": 0,
+            "resultJump": 14
+          },
+          {
+            "x": 230,
+            "y": 923,
+            "sourceJump": 1,
+            "resultJump": 58
+          },
+          {
+            "x": 230,
+            "y": 1250,
+            "sourceJump": 0,
+            "resultJump": 67
+          },
+          {
+            "x": 307,
+            "y": 575,
+            "sourceJump": 1,
+            "resultJump": 58
+          },
+          {
+            "x": 307,
+            "y": 576,
+            "sourceJump": 0,
+            "resultJump": 18
+          },
+          {
+            "x": 307,
+            "y": 903,
+            "sourceJump": 1,
+            "resultJump": 52
+          },
+          {
+            "x": 307,
+            "y": 904,
+            "sourceJump": 0,
+            "resultJump": 20
+          },
+          {
+            "x": 307,
+            "y": 1229,
+            "sourceJump": 1,
+            "resultJump": 41
+          },
+          {
+            "x": 307,
+            "y": 1230,
+            "sourceJump": 1,
+            "resultJump": 22
+          },
+          {
+            "x": 384,
+            "y": 567,
+            "sourceJump": 1,
+            "resultJump": 16
+          }
+        ]
+      },
+      "wallMs": 46335.346000000005,
+      "gates": {
+        "gradient": true,
+        "stops": true,
+        "falseEdges": false,
+        "gradientObjects": false,
+        "objects": false,
+        "anchors": false
+      }
+    },
+    {
+      "name": "qihang",
+      "file": "1793975966184_gPwZZ1.png",
+      "colorCount": 8,
+      "objects": 28,
+      "anchors": 2614,
+      "mae": 5.236883976483586,
+      "elapsedMs": 44932.395699999994,
+      "gradientObjects": 4,
+      "gradients": [
+        {
+          "share": 0.4003810895412458,
+          "type": "linear",
+          "stops": 9
+        }
+      ],
+      "falseEdges": {
+        "count": 306,
+        "scanned": 57250,
+        "examples": [
+          {
+            "x": 76,
+            "y": 942,
+            "sourceJump": 1,
+            "resultJump": 14
+          },
+          {
+            "x": 76,
+            "y": 943,
+            "sourceJump": 1,
+            "resultJump": 22
+          },
+          {
+            "x": 76,
+            "y": 1100,
+            "sourceJump": 2,
+            "resultJump": 31
+          },
+          {
+            "x": 153,
+            "y": 813,
+            "sourceJump": 1,
+            "resultJump": 24
+          },
+          {
+            "x": 153,
+            "y": 815,
+            "sourceJump": 0,
+            "resultJump": 14
+          },
+          {
+            "x": 153,
+            "y": 816,
+            "sourceJump": 1,
+            "resultJump": 18
+          },
+          {
+            "x": 153,
+            "y": 822,
+            "sourceJump": 0,
+            "resultJump": 21
+          },
+          {
+            "x": 153,
+            "y": 926,
+            "sourceJump": 2,
+            "resultJump": 41
+          },
+          {
+            "x": 153,
+            "y": 1082,
+            "sourceJump": 1,
+            "resultJump": 30
+          },
+          {
+            "x": 230,
+            "y": 612,
+            "sourceJump": 0,
+            "resultJump": 18
+          },
+          {
+            "x": 230,
+            "y": 797,
+            "sourceJump": 1,
+            "resultJump": 24
+          },
+          {
+            "x": 230,
+            "y": 914,
+            "sourceJump": 1,
+            "resultJump": 25
+          },
+          {
+            "x": 230,
+            "y": 1063,
+            "sourceJump": 1,
+            "resultJump": 32
+          },
+          {
+            "x": 307,
+            "y": 381,
+            "sourceJump": 0,
+            "resultJump": 14
+          },
+          {
+            "x": 307,
+            "y": 382,
+            "sourceJump": 1,
+            "resultJump": 27
+          },
+          {
+            "x": 307,
+            "y": 606,
+            "sourceJump": 1,
+            "resultJump": 19
+          }
+        ]
+      },
+      "wallMs": 45079.37149999998,
+      "gates": {
+        "gradient": true,
+        "stops": true,
+        "falseEdges": false,
+        "gradientObjects": false,
+        "objects": false,
+        "anchors": false,
+        "mae": false
+      }
+    }
+  ],
+  "FALSE_EDGE_LIMITS": {
+    "resultJump": 12,
+    "sourceJump": 6,
+    "interiorRadius": 4,
+    "scanLines": 49,
+    "minSourceAlpha": 128,
+    "maxAlphaSpread": 2,
+    "minScanned": 100,
+    "maxFalseEdges": 2
+  },
+  "failures": [
+    "qihang/auto: falseEdges",
+    "qihang/auto: gradientObjects",
+    "qihang/auto: objects",
+    "qihang/auto: anchors",
+    "qihang/auto: mae",
+    "qihang/2: falseEdges",
+    "qihang/2: mae",
+    "qihang/4: falseEdges",
+    "qihang/4: gradientObjects",
+    "qihang/4: objects",
+    "qihang/4: anchors",
+    "qihang/8: falseEdges",
+    "qihang/8: gradientObjects",
+    "qihang/8: objects",
+    "qihang/8: anchors",
+    "qihang/8: mae"
+  ]
+}

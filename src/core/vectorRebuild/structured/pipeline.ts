@@ -12,6 +12,7 @@ import { validateStructureCorrections, resolveStructureCorrections, applyOwnersh
 import { layeredSvg, drawingPathD } from './render';
 import { checkCore,computeDetail } from './compute';
 import { pixelMetrics, svgStructure } from './metrics';
+import { optimizeStructure } from './optimize';
 
 export const STRUCTURED_RESULT_LIMIT = 20 * 1024 * 1024;
 export function assertResultSize(result: unknown): void {
@@ -83,13 +84,27 @@ export async function structuredRedraw(input: StructuredRedrawInput, backend: Ra
   const variant: VariantSummary={tolerance,anchors:4+allPaths.reduce((n,p)=>n+p.anchors.length,0),paths:allPaths.length,maxDeviation:Math.max(0,...allPaths.map(p=>p.deviation.max)),meanDeviation:allPaths.reduce((n,p)=>n+p.deviation.mean*p.deviation.samples,0)/(samples||1),overTolerance:allPaths.filter(p=>p.deviation.max>tolerance).length,g1MaxSin:Math.max(0,...allPaths.map(p=>p.g1.maxSin))};
   const sourceSha256=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new Uint8Array(rgba)))).map(n=>n.toString(16).padStart(2,'0')).join('');
   const plan: DrawingPlan={transparent:rgba.some((v,i)=>i%4===3&&v<255),schema:'momo-part-redraw-p2',schemaVersion:2,name:'结构化重绘',width:w,height:h,sourceSha256,options:{tolerance,...Object.fromEntries(['colorCount','gradient','layering','partEngine','partVisionModelId'].filter(k=>input.options?.[k as keyof typeof input.options]!==undefined).map(k=>[k,input.options![k as keyof typeof input.options]])),...(input.options?.computeDevice?{computeDevice:input.options.computeDevice}:{}),scoreThreshold:.3,nmsThreshold:.55},...(structureCorrections.length?{structureCorrections}:{}),palette:purified.palette,white:state.white,black:state.black,parts,occlusion,variants:[variant],layers:{accepted:layers.accepted,rejected:layers.rejected,evidence:layers.evidence??[]},segmentation:{sources:loaded.detections.map(d=>({source:d.source})),missingDefaultGroups:[],suppressed:loaded.suppressed,detections:loaded.detections.map(({mask: _mask,...d})=>d),diagnostics:state.diagnostics,noise}};
-  const svg=layeredSvg(plan),rendered=await backend.renderToPixels(svg,w,h);
+  const svg=layeredSvg(plan),rasterStart=performance.now(),rendered=await backend.renderToPixels(svg,w,h);timings.rasterMs=performance.now()-rasterStart;
   if(rendered.width!==w||rendered.height!==h||rendered.rgba.length!==w*h*4)throw Error('栅格后端返回的像素尺寸不一致');
-  const checked=await checkCore(sourceLabels,rendered.rgba,plan.palette,state.black,w,h,input.options?.computeDevice),core=checked.metrics,pixels=pixelMetrics(visiblePixels(rgba),visiblePixels(rendered.rgba),w,h);
+  const coreStart=performance.now(),checked=await checkCore(sourceLabels,rendered.rgba,plan.palette,state.black,w,h,input.options?.computeDevice),core=checked.metrics;timings.coreMs=performance.now()-coreStart;
+  const pixelStart=performance.now(),pixels=pixelMetrics(visiblePixels(rgba),visiblePixels(rendered.rgba),w,h);timings.pixelMetricsMs=performance.now()-pixelStart;
   timings.compute=checked.report;onProgress?.({stage:'输出',completed:8,total:8,detail:computeDetail(checked.report)});
   const byPart=parts.map(p=>({id:p.id,part:p.part,z:p.z!,anchors:p.paths.reduce((s,p)=>s+p.anchors.length,0),silhouetteAnchors:p.paths.filter(p=>p.role==='silhouette').reduce((s,p)=>s+p.anchors.length,0)}));
   const result: StructuredRedrawResult={svg,plan,parts:parts.map((p,i)=>({id:p.id,name:p.part,z:p.z!,parentId:p.parentShoe??p.parentId??null,semantic:p.semantic??false,anchors:byPart[i].anchors,paths:p.paths.map(path=>({id:path.id,d:drawingPathD(path),role:path.role==='lace'?'鞋带':path.role==='face'||path.role.endsWith('-face')?'面':path.role==='detail'||path.role==='shoelace'?'笔触':'剪影',sourceRole:path.role,color:path.color,anchors:path.anchors.length}))})),metrics:{...pixels,anchors:{total:svgStructure(svg).anchors,paper:plan.transparent?0:4,byPart},shoelaceStrokes:allPaths.filter(p=>p.role==='lace').length,core},timings};
-  assertResultSize(result);
   timings['输出']=performance.now()-outputStart;timings.total=performance.now()-totalStart;
-  return result;
+  let optimized=result;
+  if(input.options?.structureOptimize!=='off'){
+    const started=performance.now(),optimizationSources=sources.map(source=>({...source}));
+    try{
+      // 后处理只在成功且大小验收通过后提交缓存，异常不能污染未优化结果。
+      const next=await optimizeStructure({...result,timings:{...timings}},optimizationSources,input,backend,sourceLabels);
+      assertResultSize(next);optimized=next;sources.forEach((source,i)=>{source.geometries=optimizationSources[i].geometries;});
+    }catch(error){
+      if(error&&typeof error==='object'&&'name' in error&&error.name==='AbortError')throw error;
+      const measure={objects:svgStructure(svg).paths,anchors:result.metrics.anchors.total,mae:result.metrics.color.maeRGB},reason=error instanceof Error?error.message:typeof error==='string'?error:'未知异常';
+      optimized={...result,optimization:{before:measure,after:{...measure},revertedObjects:measure.objects,elapsedMs:performance.now()-started,tolerance,attempts:1,active:'before',failure:reason.trim().slice(0,400)||'未知异常'}};
+    }
+  }
+  assertResultSize(optimized);timings.total=performance.now()-totalStart;optimized.timings.total=timings.total;
+  return optimized;
 }

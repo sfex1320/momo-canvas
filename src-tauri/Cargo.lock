@@ -2773,6 +2773,7 @@ dependencies = [
  "notify",
  "nvml-wrapper",
  "ort",
+ "pdf-writer",
  "reqwest 0.12.28",
  "resvg",
  "roxmltree",

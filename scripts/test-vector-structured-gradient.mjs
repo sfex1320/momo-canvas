@@ -6,7 +6,8 @@ import {ensureBaseline,fixture} from './vector-structured-gradient-utils.mjs';
 import {pathToFileURL} from 'node:url';
 import {loadCore,backend,build} from './vector-structured-test-utils.mjs';
 const api=await loadCore();
-const run=(input,options)=>api.structuredRedraw({...input,options},backend);
+// P13 默认增加独立优化；旧渐变合同显式关闭该后处理，原断言和阈值保持。
+const run=(input,options)=>api.structuredRedraw({...input,options:{...options,structureOptimize:'off'}},backend);
 test('非线性底色与低色差花草连通时剥离背景，硬边日字保持独立',async()=>{
  const w=160,h=200,rgba=new Uint8ClampedArray(w*h*4),ink=[],background=[];
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
@@ -44,7 +45,7 @@ test('硬边不吞，日字压渐变仍独立；叠放删除孔中孤岛且回�
  const hard=fixture();for(let y=0;y<96;y++)for(let x=48;x<96;x++)hard.rgba.set([30,90,160,255],(y*96+x)*4);
  const r=await run(hard,{gradient:'auto',layering:'stacked'});assert.ok((r.svg.match(/data-element=/g)||[]).length>=2);assert.ok(r.metrics.color.maeRGB<6);
 });
-test('缺省输出与改前逐字节一致（排除时间），显式关闭也一致',async()=>{
+test('结构优化关闭时缺省颜色输出与改前逐字节一致（排除时间）',async()=>{
  const baseFile=await ensureBaseline();
  const base=await import(pathToFileURL(baseFile).href);
  for(const f of [fixture(),fixture('radial',2,true)]){
@@ -56,7 +57,7 @@ test('缺省输出与改前逐字节一致（排除时间），显式关闭也�
 test('渐变关闭的挖空与旧校对记录相对 a6164d37 逐字节一致',async()=>{
  const base=await import(pathToFileURL(await ensureBaseline()).href);
  for(const f of [fixture('linear',0,true),fixture('radial',2,true)])for(const structureCorrections of [[],[{kind:'regionMerge',source:'旧记录',box:[0,0,48,48],partial:true}]]){
-  const input={...f,options:{gradient:'off',layering:'cutout',colorCount:8},structureCorrections},before=await base.structuredRedraw(input,backend),after=await api.structuredRedraw(input,backend);
+  const input={...f,options:{gradient:'off',layering:'cutout',colorCount:8,structureOptimize:'off'},structureCorrections},before=await base.structuredRedraw(input,backend),after=await api.structuredRedraw(input,backend);
   assert.equal(after.svg,before.svg);assert.deepEqual(after.plan,before.plan);assert.deepEqual(after.parts,before.parts);assert.deepEqual(after.metrics,before.metrics);
  }
 });
@@ -77,7 +78,7 @@ test('渐变关闭的叠放保留旧校对与全部像素，背景独立且 MAE 
    rows.push({kind,corrected:!!structureCorrections.length,beforeMae:before.metrics.color.maeRGB,afterMae:after.metrics.color.maeRGB,beforeParts:before.parts.length,afterParts:after.parts.length});
   }
  }
- const out=process.env.MOMO_QA_OUT??'docs/qa/vector-structured-p12/vjoint';await fs.mkdir(out,{recursive:true});await fs.writeFile(out+'/compatibility.json',JSON.stringify({STACKED_MAE_TOLERANCE,rows},null,2));
+ const out=process.env.MOMO_QA_OUT??'work/build-cache/vector-structured-p12/vjoint';await fs.mkdir(out,{recursive:true});await fs.writeFile(out+'/compatibility.json',JSON.stringify({STACKED_MAE_TOLERANCE,rows},null,2));
 });
 
 test('透明孔洞及不匹配的内色不能被底色吞并',async()=>{
@@ -96,7 +97,7 @@ test('16MP 边缘分区有界完成，不随主色带增加拟合次数',()=>{
  const start=performance.now();api.detectGradientRegions(p,rgba,w,h);const ms=performance.now()-start;
  assert.equal(p.palette.length,1);assert.equal(p.palette[0].gradient.type,'linear');assert.ok(ms<60000,`16MP 扫描 ${ms}ms`);
  const result={pixels:N,width:w,height:h,gradientMs:ms,regions:p.palette.length,thresholds:api.GRADIENT_THRESHOLDS};
- const out=process.env.MOMO_QA_OUT??'docs/qa/vector-structured-p12/vjoint';return fs.mkdir(out,{recursive:true}).then(()=>fs.writeFile(out+'/large.json',JSON.stringify(result,null,2)));
+ const out=process.env.MOMO_QA_OUT??'work/build-cache/vector-structured-p12/vjoint';return fs.mkdir(out,{recursive:true}).then(()=>fs.writeFile(out+'/large.json',JSON.stringify(result,null,2)));
 });
 
 test('导出保留渐变 SVG/PDF 协议，EPS 在保存前明确拒绝降色',async()=>{

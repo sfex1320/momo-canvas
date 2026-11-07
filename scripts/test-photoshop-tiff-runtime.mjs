@@ -14,7 +14,7 @@ const opts={width:4,height:3,composite:c.toDataURL(),layers:[{name:'透明件',s
 window.runTiff=async()=>{window.expectedLayr=Array.from(extractPsdLayerInfo(await layeredPsdBytes(opts,300)).layerInfo);return exportPhotoshopTiff(opts,300);};
 createRoot(document.getElementById('root')).render(<ExportStep current={!location.search.includes('stale')} job={{items:[],sourceSrc:'',assembly:{background:'sampled'}}} busy={false} onError={m=>window.errors.push(m)} onAction={fn=>fn().then(()=>window.done=true).catch(e=>window.errors.push(e.message))}/>);`;
 const stubs={
- partsAssembly:`export const partsAssemblyCurrent=()=>!location.search.includes('stale');export const partsExportData=async()=>({composite:''});export const partsFilename=()=>"P3夹具";export const exportParts=async(job,format,dpi)=>{window.calls.push({format,dpi});await window.runTiff();};`,
+ partsAssembly:`export const PARTS_FONT_FILES_NOTICE='测试字体声明';export const partsAssemblyCurrent=()=>!location.search.includes('stale');export const partsExportData=async()=>({composite:''});export const partsFilename=()=>"P3夹具";export const exportParts=async(job,format,dpi)=>{window.calls.push({format,dpi});await window.runTiff();};`,
  partsVector:`export const partMember=()=>undefined;export const readPartVector=()=>undefined;`,
  // 此用例使用空部件清单，只检查 TIFF 接口；真实就绪过滤由 P9a 面板与规则回归覆盖。
  quickElementRules:`export const quickElementReady=()=>true;`,

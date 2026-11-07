@@ -1,0 +1,244 @@
+{
+  "baseline": "61b8c5e3facc76ce11201beb2f62394f6a57d105",
+  "rows": [
+    {
+      "name": "frame",
+      "file": "1793975416714_N-UCLW.png",
+      "colorCount": "auto",
+      "objects": 2,
+      "anchors": 82,
+      "mae": 2.0379122862011316,
+      "elapsedMs": 48303.968799999995,
+      "gradientObjects": 1,
+      "gradients": [
+        {
+          "share": 0.511162712191358,
+          "type": "linear",
+          "stops": 13
+        }
+      ],
+      "falseEdges": {
+        "count": 0,
+        "scanned": 86925,
+        "examples": []
+      },
+      "wallMs": 48600.4146,
+      "timings": {
+        "主色": 22280.250399999997,
+        "部件": 1745.3464000000022,
+        "几何": 7642.178999999996,
+        "笔触": 4551.903299999998,
+        "鞋带": 0.5340999999971245,
+        "层序": 0.3320000000021537,
+        "补全": 0.05709999999817228,
+        "输出": 3232.473299999998,
+        "total": 48303.968799999995,
+        "rasterMs": 86.36699999999837,
+        "coreMs": 306.4881000000023,
+        "pixelMetricsMs": 2615.2122000000018,
+        "compute": {
+          "device": "CPU",
+          "reason": "当前环境没有离屏 WebGL2"
+        }
+      },
+      "candidateBytes": 135033,
+      "solids": 3,
+      "gates": {
+        "gradient": true,
+        "stops": true,
+        "falseEdges": true,
+        "scanned": true,
+        "mae": true,
+        "snapshot": true,
+        "candidate": true,
+        "pureBudget": true,
+        "svg": true
+      },
+      "audit": {
+        "ok": true
+      }
+    },
+    {
+      "name": "frame",
+      "file": "1793975416714_N-UCLW.png",
+      "colorCount": 2,
+      "objects": 2,
+      "anchors": 102,
+      "mae": 2.036035196437757,
+      "elapsedMs": 43364.019400000005,
+      "gradientObjects": 1,
+      "gradients": [
+        {
+          "share": 0.511162712191358,
+          "type": "linear",
+          "stops": 13
+        }
+      ],
+      "falseEdges": {
+        "count": 0,
+        "scanned": 86925,
+        "examples": []
+      },
+      "wallMs": 43646.3605,
+      "timings": {
+        "主色": 16783.762499999997,
+        "部件": 1648.0963000000047,
+        "几何": 8816.400699999998,
+        "笔触": 4449.220199999996,
+        "鞋带": 0.5947000000014668,
+        "层序": 0.34549999999580905,
+        "补全": 0.06630000000586733,
+        "输出": 3286.2037000000128,
+        "total": 43364.019400000005,
+        "rasterMs": 85.18649999999616,
+        "coreMs": 432.928899999999,
+        "pixelMetricsMs": 2554.031999999992,
+        "compute": {
+          "device": "CPU",
+          "reason": "当前环境没有离屏 WebGL2"
+        }
+      },
+      "candidateBytes": 152144,
+      "solids": 1,
+      "gates": {
+        "gradient": true,
+        "stops": true,
+        "falseEdges": true,
+        "scanned": true,
+        "mae": true,
+        "snapshot": true,
+        "candidate": true,
+        "pureBudget": true,
+        "svg": true
+      },
+      "audit": {
+        "ok": true
+      }
+    },
+    {
+      "name": "frame",
+      "file": "1793975416714_N-UCLW.png",
+      "colorCount": 4,
+      "objects": 2,
+      "anchors": 58,
+      "mae": 2.0377922453703703,
+      "elapsedMs": 45640.359699999986,
+      "gradientObjects": 1,
+      "gradients": [
+        {
+          "share": 0.5111631944444445,
+          "type": "linear",
+          "stops": 13
+        }
+      ],
+      "falseEdges": {
+        "count": 0,
+        "scanned": 86925,
+        "examples": []
+      },
+      "wallMs": 45917.5209,
+      "timings": {
+        "主色": 18637.305699999997,
+        "部件": 1521.6260000000038,
+        "几何": 9199.366699999999,
+        "笔触": 4563.5533,
+        "鞋带": 0.5865000000048894,
+        "层序": 0.33580000000074506,
+        "补全": 0.07980000000679865,
+        "输出": 3236.7102000000014,
+        "total": 45640.359699999986,
+        "rasterMs": 85.91590000000724,
+        "coreMs": 369.18069999999716,
+        "pixelMetricsMs": 2570.756500000003,
+        "compute": {
+          "device": "CPU",
+          "reason": "当前环境没有离屏 WebGL2"
+        }
+      },
+      "candidateBytes": 126294,
+      "solids": 2,
+      "gates": {
+        "gradient": true,
+        "stops": true,
+        "falseEdges": true,
+        "scanned": true,
+        "mae": true,
+        "snapshot": true,
+        "candidate": true,
+        "pureBudget": true,
+        "svg": true
+      },
+      "audit": {
+        "ok": true
+      }
+    },
+    {
+      "name": "frame",
+      "file": "1793975416714_N-UCLW.png",
+      "colorCount": 8,
+      "objects": 3,
+      "anchors": 64,
+      "mae": 2.036762233153292,
+      "elapsedMs": 48671.38560000001,
+      "gradientObjects": 1,
+      "gradients": [
+        {
+          "share": 0.5111625916280864,
+          "type": "linear",
+          "stops": 13
+        }
+      ],
+      "falseEdges": {
+        "count": 0,
+        "scanned": 86925,
+        "examples": []
+      },
+      "wallMs": 48962.76670000001,
+      "timings": {
+        "主色": 20976.318900000013,
+        "部件": 1618.1261000000231,
+        "几何": 8965.397499999992,
+        "笔触": 5166.49980000002,
+        "鞋带": 0.599499999982072,
+        "层序": 0.3380999999935739,
+        "补全": 0.06940000000759028,
+        "输出": 3391.493699999992,
+        "total": 48671.38560000001,
+        "rasterMs": 86.33929999999236,
+        "coreMs": 468.29939999998896,
+        "pixelMetricsMs": 2624.049400000018,
+        "compute": {
+          "device": "CPU",
+          "reason": "当前环境没有离屏 WebGL2"
+        }
+      },
+      "candidateBytes": 134242,
+      "solids": 5,
+      "gates": {
+        "gradient": true,
+        "stops": true,
+        "falseEdges": true,
+        "scanned": true,
+        "mae": true,
+        "snapshot": true,
+        "candidate": true,
+        "pureBudget": true,
+        "svg": true
+      },
+      "audit": {
+        "ok": true
+      }
+    }
+  ],
+  "FALSE_EDGE_LIMITS": {
+    "resultJump": 12,
+    "sourceJump": 6,
+    "interiorRadius": 4,
+    "scanLines": 49,
+    "minSourceAlpha": 128,
+    "maxAlphaSpread": 2,
+    "minScanned": 100,
+    "maxFalseEdges": 2
+  },
+  "failures": []
+}

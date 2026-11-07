@@ -1,0 +1,32 @@
+[
+  {
+    "file": "src/core/quickElementRules.ts",
+    "unchanged": true,
+    "before": "9e68b2ca9da10a9182598d1f3703e9cdf5b916621cc3beb9919339cec1589243",
+    "after": "9e68b2ca9da10a9182598d1f3703e9cdf5b916621cc3beb9919339cec1589243"
+  },
+  {
+    "file": "src/core/vectorRebuild/structured/gradientRegions.ts",
+    "unchanged": true,
+    "before": "ad0d176fd34c09f2fc8cd18d483d793dc9336ed38b041bdc1b5f604014c743e3",
+    "after": "ad0d176fd34c09f2fc8cd18d483d793dc9336ed38b041bdc1b5f604014c743e3"
+  },
+  {
+    "file": "src/core/vectorRebuild/structured/colorMerge.ts",
+    "unchanged": true,
+    "before": "e08b6676f14bba9d309ee10ef4c6cfbb0ee26e863ecdda0ff6c5bc7fabc0c6ae",
+    "after": "e08b6676f14bba9d309ee10ef4c6cfbb0ee26e863ecdda0ff6c5bc7fabc0c6ae"
+  },
+  {
+    "file": "src/core/vectorRebuild/structured/gradientPaint.ts",
+    "unchanged": true,
+    "before": "a492803ce77173a40bcc0e0d696eef5a784fc3e61033f7368891269bcb7bd530",
+    "after": "a492803ce77173a40bcc0e0d696eef5a784fc3e61033f7368891269bcb7bd530"
+  },
+  {
+    "file": ".cargo/config.toml",
+    "unchanged": true,
+    "before": "27dc18a18f90e620a9006465a4c19b056751b63ce90d7ef5d652e7e83ae60cc2",
+    "after": "27dc18a18f90e620a9006465a4c19b056751b63ce90d7ef5d652e7e83ae60cc2"
+  }
+]

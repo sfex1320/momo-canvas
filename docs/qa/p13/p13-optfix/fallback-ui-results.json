@@ -1,0 +1,26 @@
+{
+  "svgEqual": true,
+  "metricsEqual": true,
+  "failure": "测试优化栅格失败",
+  "themes": [
+    {
+      "theme": "light",
+      "color": "rgb(90, 99, 118)",
+      "fontSize": "11px",
+      "graySmall": true
+    },
+    {
+      "theme": "dark",
+      "color": "rgb(166, 178, 214)",
+      "fontSize": "11px",
+      "graySmall": true
+    },
+    {
+      "theme": "black",
+      "color": "rgb(163, 167, 173)",
+      "fontSize": "11px",
+      "graySmall": true
+    }
+  ],
+  "errors": []
+}

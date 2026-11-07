@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {mkdir,writeFile,readFile} from 'node:fs/promises';
 import {resolve,join} from 'node:path';
-const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('vite/package.json'))('esbuild'),{createServer}=await import('vite');
+const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('vite/package.json'))('esbuild'),{createServer}=await import('./qa/p13-integ-vite.mjs');
 const {chromium}=require(join(process.env.MOMO_QA_NODE_MODULES,'playwright'));
-const dir=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/parts-workflow-20261104/p12x-textstate'),cache=resolve('work/build-cache/p12x-textstate');await mkdir(dir,{recursive:true});await mkdir(cache,{recursive:true});
+const dir=resolve(process.env.MOMO_QA_EVIDENCE??'work/build-cache/p12x-textstate'),cache=resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p12x-textstate');await mkdir(dir,{recursive:true});await mkdir(cache,{recursive:true});
 const source=`
 import React from 'react';import {createRoot} from 'react-dom/client';
 import {useUi} from './src/core/stores/uiStore';import {useBoard} from './src/core/stores/boardStore';import {useSettings} from './src/core/stores/settingsStore';import {useAssets} from './src/core/stores/assetStore';

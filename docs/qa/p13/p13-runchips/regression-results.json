@@ -1,0 +1,98 @@
+{
+  "measuredAt": "2026-11-06T16:47:39.882Z",
+  "baseline": false,
+  "selected": [
+    "scripts/test-run-window.mjs",
+    "scripts/test-run-task-coverage.mjs",
+    "scripts/test-background-run.mjs",
+    "scripts/test-background-stage.mjs",
+    "scripts/test-quick-elements.mjs",
+    "scripts/qa/background-run.mjs",
+    "scripts/qa/run-window.mjs",
+    "scripts/qa/run-window-precision.mjs",
+    "scripts/qa/run-window-visual.mjs",
+    "scripts/test-quick-elements-runtime.mjs"
+  ],
+  "results": [
+    {
+      "file": "scripts/test-run-window.mjs",
+      "exitCode": 0,
+      "durationMs": 401,
+      "log": "G:/Project/momo-wt/p13-runchips/work/build-cache/p13-runchips/test-run-window.log",
+      "adaptations": "仅缓存副本：TEMP/TMP/TMPDIR 与旧证据路径转到本任务 G 盘目录；断言不变",
+      "baseline": false
+    },
+    {
+      "file": "scripts/test-run-task-coverage.mjs",
+      "exitCode": 1,
+      "durationMs": 3654,
+      "log": "G:/Project/momo-wt/p13-runchips/work/build-cache/p13-runchips/test-run-task-coverage.log",
+      "adaptations": "仅缓存副本：TEMP/TMP/TMPDIR 与旧证据路径转到本任务 G 盘目录；断言不变",
+      "baseline": false
+    },
+    {
+      "file": "scripts/test-background-run.mjs",
+      "exitCode": 0,
+      "durationMs": 932,
+      "log": "G:/Project/momo-wt/p13-runchips/work/build-cache/p13-runchips/test-background-run.log",
+      "adaptations": "仅缓存副本：TEMP/TMP/TMPDIR 与旧证据路径转到本任务 G 盘目录；断言不变",
+      "baseline": false
+    },
+    {
+      "file": "scripts/test-background-stage.mjs",
+      "exitCode": 0,
+      "durationMs": 586,
+      "log": "G:/Project/momo-wt/p13-runchips/work/build-cache/p13-runchips/test-background-stage.log",
+      "adaptations": "仅缓存副本：TEMP/TMP/TMPDIR 与旧证据路径转到本任务 G 盘目录；断言不变",
+      "baseline": false
+    },
+    {
+      "file": "scripts/test-quick-elements.mjs",
+      "exitCode": 0,
+      "durationMs": 413,
+      "log": "G:/Project/momo-wt/p13-runchips/work/build-cache/p13-runchips/test-quick-elements.log",
+      "adaptations": "仅缓存副本：TEMP/TMP/TMPDIR 与旧证据路径转到本任务 G 盘目录；断言不变",
+      "baseline": false
+    },
+    {
+      "file": "scripts/qa/background-run.mjs",
+      "exitCode": 1,
+      "durationMs": 29334,
+      "log": "G:/Project/momo-wt/p13-runchips/work/build-cache/p13-runchips/background-run.log",
+      "adaptations": "仅缓存副本：TEMP/TMP/TMPDIR 与旧证据路径转到本任务 G 盘目录；断言不变",
+      "baseline": false
+    },
+    {
+      "file": "scripts/qa/run-window.mjs",
+      "exitCode": 1,
+      "durationMs": 3880,
+      "log": "G:/Project/momo-wt/p13-runchips/work/build-cache/p13-runchips/run-window.log",
+      "adaptations": "仅缓存副本：TEMP/TMP/TMPDIR 与旧证据路径转到本任务 G 盘目录；断言不变",
+      "baseline": false
+    },
+    {
+      "file": "scripts/qa/run-window-precision.mjs",
+      "exitCode": 1,
+      "durationMs": 15601,
+      "log": "G:/Project/momo-wt/p13-runchips/work/build-cache/p13-runchips/run-window-precision.log",
+      "adaptations": "仅缓存副本：TEMP/TMP/TMPDIR 与旧证据路径转到本任务 G 盘目录；断言不变",
+      "baseline": false
+    },
+    {
+      "file": "scripts/qa/run-window-visual.mjs",
+      "exitCode": 0,
+      "durationMs": 11201,
+      "log": "G:/Project/momo-wt/p13-runchips/work/build-cache/p13-runchips/run-window-visual.log",
+      "adaptations": "仅缓存副本：TEMP/TMP/TMPDIR 与旧证据路径转到本任务 G 盘目录；断言不变",
+      "baseline": false
+    },
+    {
+      "file": "scripts/test-quick-elements-runtime.mjs",
+      "exitCode": 0,
+      "durationMs": 121319,
+      "log": "G:/Project/momo-wt/p13-runchips/work/build-cache/p13-runchips/test-quick-elements-runtime.log",
+      "adaptations": "仅缓存副本：TEMP/TMP/TMPDIR 与旧证据路径转到本任务 G 盘目录；断言不变",
+      "baseline": false
+    }
+  ]
+}

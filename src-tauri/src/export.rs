@@ -26,6 +26,8 @@ pub struct ExportResult {
     pub path: String,
     pub bytes: usize,
     pub format: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub warning: Option<String>,
 }
 
 const SVG2AI_VBS: &str = r#"Option Explicit
@@ -458,6 +460,7 @@ pub fn run(svg: &str, format: &str, out_path: &str, w_mm: f64, h_mm: f64) -> SRe
         path: out_path.to_string(),
         bytes: meta.len() as usize,
         format: format.to_string(),
+        warning: None,
     })
 }
 
@@ -472,11 +475,11 @@ fn reject_unverified_live_text(svg:&str)->SResult<()> {
     Ok(())
 }
 fn run_pdf(svg:&str,out_path:&str,w_mm:f64,h_mm:f64)->SResult<ExportResult>{
-    let bytes=pdf_bytes_from_svg(svg,w_mm,h_mm,false,false)?;
+    let (bytes,warning)=pdf_bytes_from_svg(svg,w_mm,h_mm,false,false)?;
     std::fs::write(out_path,&bytes).map_err(|e|e.to_string())?;
-    Ok(ExportResult{path:out_path.into(),bytes:bytes.len(),format:"pdf".into()})
+    Ok(ExportResult{path:out_path.into(),bytes:bytes.len(),format:"pdf".into(),warning})
 }
-fn pdf_bytes_from_svg(svg:&str,w_mm:f64,h_mm:f64,allow_embedded_images:bool,allow_live_text:bool)->SResult<Vec<u8>>{
+fn pdf_bytes_from_svg(svg:&str,w_mm:f64,h_mm:f64,allow_embedded_images:bool,allow_live_text:bool)->SResult<(Vec<u8>,Option<String>)>{
     if !allow_embedded_images && !allow_live_text { reject_unverified_live_text(svg)?; }
     else {
         if !allow_embedded_images && svg.len()>64*1024*1024{return Err("SVG超过导出预算".into());}
@@ -505,11 +508,185 @@ fn pdf_bytes_from_svg(svg:&str,w_mm:f64,h_mm:f64,allow_embedded_images:bool,allo
     let font_error=if allow_live_text {Some(verify_live_text_fonts(svg,&mut opts)?)} else {None};
     opts.image_href_resolver.resolve_string=Box::new(|_,_|None);
     let tree=svg2pdf::usvg::Tree::from_str(svg,&opts).map_err(|e|format!("SVG 解析失败：{e}"))?;
-    if let Some(error)=font_error.and_then(|error|error.lock().unwrap().take()){return Err(error);}
+    if let Some(error)=font_error.as_ref().and_then(|error|error.lock().unwrap().take()){return Err(error);}
     if (w_mm/h_mm-tree.size().width() as f64/tree.size().height() as f64).abs()>0.01{return Err("导出宽高比与矢量稿不一致，请保持原稿比例".into());}
     let dpi=(tree.size().width() as f64*25.4/w_mm) as f32;
+    let (tree,warning)=match parts_layered_pdf(svg,&opts,dpi,allow_live_text){
+        Ok(Some(bytes))=>return Ok((bytes,None)),
+        Ok(None)=>(tree,None),
+        Err(_)=>{
+            // 只恢复图层增强阶段；输入和字体已验证，原生单层转换失败仍向上报错。
+            // data-part-hidden 是图层元数据，to_pdf 不会识别，必须先删掉整个隐藏子树。
+            let visible=parts_pdf_visible_svg(svg)?;
+            let tree=svg2pdf::usvg::Tree::from_str(&visible,&opts).map_err(|e|format!("SVG 解析失败：{e}"))?;
+            if let Some(error)=font_error.as_ref().and_then(|error|error.lock().unwrap().take()){return Err(error);}
+            (tree,Some("本次 PDF 未生成图层，已按单层导出".into()))
+        }
+    };
     let bytes=svg2pdf::to_pdf(&tree,svg2pdf::ConversionOptions{embed_text:allow_live_text,..Default::default()},svg2pdf::PageOptions{dpi}).map_err(|e|format!("PDF 转换失败：{e}"))?;
-    Ok(bytes)
+    Ok((bytes,warning))
+}
+fn parts_pdf_visible_svg(svg:&str)->SResult<String>{
+    let doc=roxmltree::Document::parse(svg).map_err(|e|format!("SVG解析失败：{e}"))?;
+    let mut visible=String::with_capacity(svg.len());let mut cursor=0;
+    for node in doc.descendants().filter(|n|n.is_element()&&n.attribute("data-part-hidden")==Some("true")){
+        let range=node.range();
+        // 文档顺序先遇到父节点；跳过已被隐藏父组的范围覆盖的后代，避免重复删除。
+        if range.start<cursor{continue;}
+        visible.push_str(&svg[cursor..range.start]);cursor=range.end;
+    }
+    visible.push_str(&svg[cursor..]);Ok(visible)
+}
+
+// 一个转换上下文收集全部字形；只包装 Form，不改字体、图片或压缩流。
+struct PartsPdfLayer { name:String, hidden:bool, parent:Option<usize> }
+struct PartsPdfUnit { svg:String, layers:Vec<usize>, id:String }
+struct PartsPdfRaw<'a>(&'a [u8]);
+impl pdf_writer::Primitive for PartsPdfRaw<'_> { fn write(self,buf:&mut Vec<u8>){buf.extend_from_slice(self.0);} }
+
+fn parts_svg_tags<'a>(node:roxmltree::Node<'_, '_>,svg:&'a str)->(&'a str,&'a str){
+    let source=&svg[node.range()];let mut quote=None;
+    let end=source.char_indices().find_map(|(i,c)|{
+        if let Some(q)=quote {if c==q{quote=None;}}else if c=='\''||c=='"'{quote=Some(c);}else if c=='>'{return Some(i+1);}None
+    }).unwrap();
+    (&source[..end],&source[source.rfind("</").unwrap_or(source.len())..])
+}
+fn parts_pdf_collect(node:roxmltree::Node<'_, '_>,svg:&str,ancestors:&mut Vec<(String,String)>,chain:&mut Vec<usize>,layers:&mut Vec<PartsPdfLayer>,units:&mut Vec<PartsPdfUnit>){
+    if !node.is_element()||["title","desc","metadata","defs","style"].contains(&node.tag_name().name()){return;}
+    let part=node.attribute("data-part");let group=node.attribute("data-part-group");
+    let meta=part.or(group).map(|id|{
+        let name=node.children().find(|n|n.is_element()&&n.tag_name().name()=="title").map(|n|n.descendants().filter_map(|c|c.text().filter(|_|c.is_text())).collect::<String>()).filter(|s|!s.is_empty()).unwrap_or_else(||id.into());
+        let index=layers.len();layers.push(PartsPdfLayer{name,hidden:node.attribute("data-part-hidden")==Some("true"),parent:chain.last().copied()});chain.push(index);index
+    });
+    // 没有部件元数据的子树整体保留；有元数据的容器拆成同序 Form，保留祖先表现属性。
+    let container=part.is_none()&&node.descendants().skip(1).any(|n|n.has_attribute("data-part")||n.has_attribute("data-part-group"));
+    if group.is_some()||container {
+        let (open,close)=parts_svg_tags(node,svg);ancestors.push((open.into(),close.into()));
+        for child in node.children(){parts_pdf_collect(child,svg,ancestors,chain,layers,units);}
+        ancestors.pop();
+    }else{
+        let mut content=String::new();for (open,_) in ancestors.iter(){content.push_str(open);}
+        content.push_str(&svg[node.range()]);for (_,close) in ancestors.iter().rev(){content.push_str(close);}
+        units.push(PartsPdfUnit{svg:content,layers:chain.clone(),id:String::new()});
+    }
+    if meta.is_some(){chain.pop();}
+}
+fn parts_pdf_find(bytes:&[u8],needle:&[u8])->Option<usize>{bytes.windows(needle.len()).position(|b|b==needle)}
+#[cfg(test)]
+thread_local! { static PARTS_PDF_FAIL_LAYERS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }; }
+/// 仅解析当前 svg2pdf/pdf-writer 产生的 Chunk；按 /Length 跨过二进制，不按 endobj 猜边界。
+fn parts_pdf_objects(chunk:&pdf_writer::Chunk)->SResult<Vec<(pdf_writer::Ref,&[u8])>>{
+    #[cfg(test)]
+    if PARTS_PDF_FAIL_LAYERS.with(|fail|fail.get()){return Err("测试注入：PDF图层对象结构不符".into());}
+    let bytes=chunk.as_bytes();let mut cursor=0;let mut objects=Vec::new();
+    for id in chunk.refs(){
+        let header=format!("{} 0 obj\n",id.get());
+        if !bytes[cursor..].starts_with(header.as_bytes()){return Err("PDF图层对象头无效".into());}
+        let start=cursor+header.len();let rest=&bytes[start..];
+        let endobj=parts_pdf_find(rest,b"\nendobj\n\n").ok_or("PDF图层对象未结束")?;
+        let end=if let Some(stream)=parts_pdf_find(rest,b"\nstream\n").filter(|&s|s<endobj){
+            let dict=std::str::from_utf8(&rest[..stream]).map_err(|_|"PDF图层字典无效")?;
+            let length=dict.split("/Length ").nth(1).and_then(|s|s.split_whitespace().next()).and_then(|s|s.parse::<usize>().ok()).ok_or("PDF图层流缺少长度")?;
+            let end=stream.checked_add(8).and_then(|s|s.checked_add(length)).ok_or("PDF图层流长度溢出")?;
+            if !rest.get(end..).is_some_and(|s|s.starts_with(b"\nendstream\nendobj\n\n")){return Err("PDF图层流边界无效".into());}end+10
+        }else{endobj};
+        objects.push((id,&rest[..end]));cursor=start+end+9;
+    }
+    if cursor!=bytes.len(){return Err("PDF图层对象长度不一致".into());}Ok(objects)
+}
+fn parts_pdf_dict(bytes:&[u8])->SResult<&str>{
+    std::str::from_utf8(&bytes[..parts_pdf_find(bytes,b"\nstream\n").unwrap_or(bytes.len())]).map_err(|_|"PDF图层字典无效".into())
+}
+fn parts_pdf_root_forms(dict:&str)->SResult<Vec<pdf_writer::Ref>>{
+    let Some(tail)=dict.split("/XObject <<").nth(1) else{return Ok(Vec::new());};
+    let tokens:Vec<_>=tail.split(">>").next().unwrap().split_whitespace().collect();let mut forms=Vec::new();
+    for entry in tokens.chunks(4){
+        if entry.len()!=4||entry[2]!="0"||entry[3]!="R"{return Err("PDF图层Form引用无效".into());}
+        let index=entry[0].strip_prefix("/xo").and_then(|s|s.parse::<usize>().ok()).ok_or("PDF图层Form名称无效")?;
+        let id=entry[1].parse::<i32>().ok().filter(|&n|n>0).ok_or("PDF图层Form编号无效")?;forms.push((index,pdf_writer::Ref::new(id)));
+    }
+    forms.sort_by_key(|&(index,_)|index);Ok(forms.into_iter().map(|(_,id)|id).collect())
+}
+// 外层隔离仅用于让 svg2pdf 生成 Form；移除额外透明合成与紧 BBox，避免边缘裁切和抗锯齿舍入。
+fn parts_pdf_form_body(body:&[u8],width:f32,height:f32)->SResult<(Vec<u8>,[f32;4])>{
+    let mut dict=parts_pdf_dict(body)?.to_string();
+    let bbox:Vec<f32>=dict.split("/BBox [").nth(1).and_then(|s|s.split(']').next()).ok_or("PDF图层缺少边界")?.split_whitespace().map(|s|s.parse().map_err(|_|"PDF图层边界无效")).collect::<Result<_,_>>()?;
+    if bbox.len()!=4{return Err("PDF图层边界无效".into());}
+    let pad=width.max(height);let bounds=[bbox[0].min(0.)-pad,bbox[1].min(0.)-pad,bbox[2].max(width)+pad,bbox[3].max(height)+pad];
+    let start=dict.find("/BBox [").unwrap();let end=start+dict[start..].find(']').unwrap()+1;
+    dict.replace_range(start..end,&format!("/BBox [{} {} {} {}]",bounds[0],bounds[1],bounds[2],bounds[3]));
+    if let Some(start)=dict.find("/Group <<"){let end=start+dict[start..].find(">>").ok_or("PDF图层透明组无效")?+2;dict.replace_range(start..end,"");}
+    let original=parts_pdf_dict(body)?.len();let mut bytes=dict.into_bytes();bytes.extend_from_slice(&body[original..]);Ok((bytes,bounds))
+}
+fn parts_pdf_order(order:&mut pdf_writer::Array<'_>,layers:&[PartsPdfLayer],refs:&[pdf_writer::Ref],parent:Option<usize>){
+    for (i,_) in layers.iter().enumerate().rev().filter(|(_,l)|l.parent==parent){
+        order.item(refs[i]);
+        if layers.iter().any(|l|l.parent==Some(i)){parts_pdf_order(&mut order.push().array(),layers,refs,Some(i));}
+    }
+}
+fn parts_layered_pdf(svg:&str,opts:&svg2pdf::usvg::Options<'_>,dpi:f32,embed_text:bool)->SResult<Option<Vec<u8>>>{
+    use pdf_writer::{Content,Finish,Name,Pdf,Rect,Ref,Str,TextStr};
+    let doc=roxmltree::Document::parse(svg).map_err(|e|format!("SVG解析失败：{e}"))?;
+    if !doc.descendants().any(|n|n.is_element()&&(n.has_attribute("data-part")||n.has_attribute("data-part-group"))){return Ok(None);}
+    let root=doc.root_element();let mut layers=Vec::new();let mut units=Vec::new();let mut shared=String::new();
+    for child in root.children().filter(|n|n.is_element()){
+        if ["defs","style"].contains(&child.tag_name().name()){shared.push_str(&svg[child.range()]);}
+        else{parts_pdf_collect(child,svg,&mut Vec::new(),&mut Vec::new(),&mut layers,&mut units);}
+    }
+    let mut prefix="__momo_pdf_unit_".to_string();while svg.contains(&prefix){prefix.push('_');}
+    let (open,close)=parts_svg_tags(root,svg);let mut prepared=format!("{open}{shared}");
+    for (i,unit) in units.iter_mut().enumerate(){
+        unit.id=format!("{prefix}{i}");prepared.push_str(&format!("<g id=\"{}\" style=\"isolation:isolate\">{}</g>",unit.id,unit.svg));
+    }prepared.push_str(close);
+    let tree=svg2pdf::usvg::Tree::from_str(&prepared,opts).map_err(|e|format!("SVG 解析失败：{e}"))?;
+    let (chunk,root_ref)=svg2pdf::to_chunk(&tree,svg2pdf::ConversionOptions{embed_text,..Default::default()}).map_err(|e|format!("PDF 转换失败：{e}"))?;
+    let objects=parts_pdf_objects(&chunk)?;let root_object=objects.iter().find(|(id,_)|*id==root_ref).ok_or("PDF图层缺少根Form")?;
+    let forms=parts_pdf_root_forms(parts_pdf_dict(root_object.1)?)?;
+    let rendered:Vec<_>=units.iter().filter(|u|tree.node_by_id(&u.id).is_some()).collect();
+    if forms.len()!=rendered.len(){return Err("PDF图层Form与部件数量不一致".into());}
+    let mut alloc=Ref::new(chunk.refs().map(|id|id.get()).max().unwrap_or(0)+1);
+    let catalog_ref=alloc.bump();let pages_ref=alloc.bump();let page_ref=alloc.bump();let content_ref=alloc.bump();
+    let ocgs:Vec<_>=layers.iter().map(|_|alloc.bump()).collect();let mut wrappers=std::collections::HashMap::new();
+    for (&form,unit) in forms.iter().zip(&rendered){if !unit.layers.is_empty(){wrappers.insert(form,(alloc.bump(),unit));}}
+    let mut pdf=Pdf::new();let mut bounds=std::collections::HashMap::new();
+    for &(id,body) in &objects{
+        let actual=wrappers.get(&id).map(|&(actual,_)|actual).unwrap_or(id);
+        if forms.contains(&id){let (bytes,bbox)=parts_pdf_form_body(body,tree.size().width(),tree.size().height())?;bounds.insert(id,bbox);pdf.indirect(actual).primitive(PartsPdfRaw(&bytes));}
+        else if id==root_ref{
+            // to_chunk 的默认单位方块 Matrix 有额外小数舍入；页面直接沿用旧 to_pdf 的 DPI 变换。
+            let dict=parts_pdf_dict(body)?;let start=dict.find("/Matrix [").ok_or("PDF图层根Form缺少变换")?;let end=start+dict[start..].find(']').ok_or("PDF图层根Form变换无效")?+1;
+            let mut bytes=body.to_vec();bytes.drain(start..end);pdf.indirect(actual).primitive(PartsPdfRaw(&bytes));
+        }else{pdf.indirect(actual).primitive(PartsPdfRaw(body));}
+    }
+    for (&form,&(actual,unit)) in &wrappers{
+        let bbox=bounds.get(&form).ok_or("PDF图层缺少部件边界")?;
+        let mut content=Content::new();for &index in &unit.layers{content.begin_marked_content_with_properties(Name(b"OC")).properties_named(Name(format!("MC{index}").as_bytes()));}
+        content.x_object(Name(b"Part"));for _ in &unit.layers{content.end_marked_content();}
+        let bytes=content.finish();let mut wrapper=pdf.form_xobject(form,&bytes);wrapper.bbox(Rect::new(bbox[0],bbox[1],bbox[2],bbox[3]));
+        let mut resources=wrapper.resources();resources.x_objects().pair(Name(b"Part"),actual);
+        {let mut properties=resources.insert(Name(b"Properties")).dict();for &index in &unit.layers{properties.pair(Name(format!("MC{index}").as_bytes()),ocgs[index]);}}
+        resources.finish();wrapper.finish();
+    }
+    for (layer,&id) in layers.iter().zip(&ocgs){
+        let name:Vec<u8>=[0xfe,0xff].into_iter().chain(layer.name.encode_utf16().flat_map(u16::to_be_bytes)).collect();
+        pdf.indirect(id).dict().pair(Name(b"Type"),Name(b"OCG")).pair(Name(b"Name"),Str(&name));
+    }
+    {let mut catalog=pdf.catalog(catalog_ref);catalog.pages(pages_ref);catalog.pair(Name(b"PageMode"),Name(b"UseOC"));
+        let mut properties=catalog.insert(Name(b"OCProperties")).dict();properties.insert(Name(b"OCGs")).array().items(ocgs.iter().copied());
+        let mut default=properties.insert(Name(b"D")).dict();default.pair(Name(b"BaseState"),Name(b"ON"));
+        default.insert(Name(b"ON")).array().items(layers.iter().zip(&ocgs).filter(|(l,_)|!l.hidden).map(|(_,id)|*id));
+        default.insert(Name(b"OFF")).array().items(layers.iter().zip(&ocgs).filter(|(l,_)|l.hidden).map(|(_,id)|*id));
+        parts_pdf_order(&mut default.insert(Name(b"Order")).array(),&layers,&ocgs,None);
+    }
+    let ratio=72./dpi;let width=tree.size().width()*ratio;let height=tree.size().height()*ratio;
+    pdf.pages(pages_ref).count(1).kids([page_ref]);
+    {let mut page=pdf.page(page_ref);page.parent(pages_ref).media_box(Rect::new(0.,0.,width,height)).contents(content_ref);
+        page.resources().x_objects().pair(Name(b"Sheet"),root_ref);
+        let mut group=page.group();group.transparency().isolated(true).knockout(false);
+        if let Some((id,_))=objects.iter().find(|(_,body)|parts_pdf_dict(body).is_ok_and(|d|d.contains("/N 3\n"))){group.color_space().icc_based(*id);}else{group.color_space().device_rgb();}
+    }
+    let mut content=Content::new();content.transform([ratio,0.,0.,ratio,0.,0.]).x_object(Name(b"Sheet"));pdf.stream(content_ref,&content.finish());
+    pdf.document_info(alloc.bump()).producer(TextStr("svg2pdf"));Ok(Some(pdf.finish()))
 }
 
 fn installed_font_family(db:&svg2pdf::usvg::fontdb::Database,name:&str)->Option<String>{
@@ -558,7 +735,7 @@ pub fn parts_vector_pdf_from_path(svg_path:&str,out_path:&str,w_mm:f64,h_mm:f64,
     let mut input=Vec::new();file.take(LIMIT+1).read_to_end(&mut input).map_err(|e|format!("读取SVG临时文件失败：{e}"))?;
     if input.len() as u64>LIMIT{return Err("SVG临时文件超过256MiB上限".into());}
     let svg=std::str::from_utf8(&input).map_err(|e|format!("SVG不是有效UTF-8：{e}"))?;
-    let bytes=pdf_bytes_from_svg(svg,w_mm,h_mm,allow_embedded_images,allow_live_text)?;
+    let (bytes,warning)=pdf_bytes_from_svg(svg,w_mm,h_mm,allow_embedded_images,allow_live_text)?;
     let path=std::path::Path::new(out_path);
     let mut temp_name=path.file_name().ok_or("PDF输出路径无效")?.to_os_string();
     temp_name.push(format!(".momo-pdf-{}-{}.tmp",std::process::id(),unique_nanos()));
@@ -569,7 +746,7 @@ pub fn parts_vector_pdf_from_path(svg_path:&str,out_path:&str,w_mm:f64,h_mm:f64,
         let cleanup=std::fs::remove_file(&temp_path);
         return Err(format!("写入或替换PDF失败：{}{}",error,cleanup.err().map(|e|format!("；清理临时文件失败：{e}")).unwrap_or_default()));
     }
-    Ok(ExportResult{path:out_path.into(),bytes:bytes.len(),format:"pdf".into()})
+    Ok(ExportResult{path:out_path.into(),bytes:bytes.len(),format:"pdf".into(),warning})
 }
 /// 从矢量曲线直接重新栅格化，不放大原图的马赛克。w_px 是用户指定的输出像素宽。
 fn run_png(svg:&str,out_path:&str,w_px:u32)->SResult<ExportResult>{
@@ -581,7 +758,7 @@ fn run_png(svg:&str,out_path:&str,w_px:u32)->SResult<ExportResult>{
     let mut pix=resvg::tiny_skia::Pixmap::new(w_px,h).ok_or("无法分配输出画布")?;
     resvg::render(&tree,resvg::tiny_skia::Transform::from_scale(scale,scale),&mut pix.as_mut());
     pix.save_png(out_path).map_err(|e|e.to_string())?;let bytes=std::fs::metadata(out_path).map_err(|e|e.to_string())?.len() as usize;
-    Ok(ExportResult{path:out_path.into(),bytes,format:"png".into()})
+    Ok(ExportResult{path:out_path.into(),bytes,format:"png".into(),warning:None})
 }
 
 fn unique_nanos() -> u128 {
@@ -622,6 +799,7 @@ pub fn run_eps(svg: &str, out_path: &str) -> SResult<ExportResult> {
         path: out_path.to_string(),
         bytes: meta.len() as usize,
         format: "eps".to_string(),
+        warning: None,
     })
 }
 
@@ -1135,10 +1313,102 @@ mod parts_pdf_tests {
     }
     #[test]
     fn export_parts_pdf_vector_page_mm() {
-        let bytes=pdf_bytes_from_svg(VECTOR,800./300.*25.4,480./300.*25.4,false,false).unwrap();
+        let (bytes,_)=pdf_bytes_from_svg(VECTOR,800./300.*25.4,480./300.*25.4,false,false).unwrap();
         assert!(bytes.starts_with(b"%PDF"));let page=page_size(&bytes);
         assert!((page[2]-192.).abs()<=0.5&&(page[3]-115.2).abs()<=0.5);
         assert!(!String::from_utf8_lossy(&bytes).contains("/Subtype /Image"));
+    }
+
+    #[test]
+    fn export_parts_pdf_layers_have_hierarchy_names_and_default_off() {
+        let svg=r##"<svg xmlns="http://www.w3.org/2000/svg" width="800" height="480"><rect width="800" height="480" fill="#fff"/><g data-part-group="group"><title>秋日组</title><g data-part="board"><title>底板</title><rect x="20" y="30" width="200" height="100" fill="#168447"/></g><g data-part="hidden" data-part-hidden="true"><title>隐藏图层</title><circle cx="300" cy="200" r="50" fill="#285ac8"/></g></g><g data-part="empty"><title>空图层</title></g></svg>"##;
+        let (bytes,warning)=pdf_bytes_from_svg(svg,80.,48.,false,false).unwrap();let pdf=String::from_utf8_lossy(&bytes);
+        assert!(warning.is_none(),"正常分层导出没有回退提示");
+        assert!(pdf.contains("/OCProperties"),"必须生成可选内容组");
+        assert_eq!(pdf.matches("/Type /OCG").count(),4,"组、底板、隐藏层及空层都保留");
+        let mut ids=Vec::new();
+        for name in ["秋日组","底板","隐藏图层","空图层"] {
+            let hex=format!("<FEFF{}>",name.encode_utf16().map(|c|format!("{c:04X}")).collect::<String>());
+            assert!(pdf.contains(&hex),"名称必须用 UTF-16BE：{name}");
+            let prefix=&pdf[..pdf.find(&hex).unwrap()];
+            ids.push(prefix.rsplit_once(" 0 obj\n").unwrap().0.split_whitespace().last().unwrap().parse::<i32>().unwrap());
+        }
+        let compact: String=pdf.chars().filter(|c|!c.is_whitespace()).collect();
+        assert!(compact.contains(&format!("/Order[{}0R{}0R[{}0R{}0R]]",ids[3],ids[0],ids[2],ids[1])),"图层面板按顶到底显示组与子层");
+        assert!(compact.contains(&format!("/OFF[{}0R]",ids[2])),"只关闭隐藏图层");
+        assert!(pdf.contains("/OC /MC"),"内容必须关联 OCG");
+        assert_eq!(page_size(&bytes),page_size(&pdf_bytes_from_svg(VECTOR,80.,48.,false,false).unwrap().0));
+    }
+    #[test]
+    fn export_parts_pdf_layered_text_shares_subset_and_tounicode() {
+        let Some(family)=chinese_system_family() else {return;};
+        let svg=format!(r#"<svg xmlns="http://www.w3.org/2000/svg" width="800" height="480"><g data-part-group="text"><title>文字组</title><g data-part="a"><title>奔跑</title><text x="20" y="60" font-family="{family}" font-size="48">奔跑</text></g><g data-part="b" data-part-hidden="true"><title>新程</title><text x="20" y="120" font-family="{family}" font-size="48">新程</text></g></g></svg>"#);
+        let (bytes,_)=pdf_bytes_from_svg(&svg,80.,48.,false,true).unwrap();let pdf=String::from_utf8_lossy(&bytes);
+        assert_eq!(pdf.matches("/Type /OCG").count(),3);
+        assert_eq!(pdf.matches("/ToUnicode").count(),1,"各层共享字符映射");
+        assert_eq!(pdf.matches("/FontFile2").count(),1,"各层不能重复嵌入字体子集");
+        assert!(!pdf.contains("/Subtype /Image"));
+    }
+    #[test]
+    fn export_parts_pdf_layered_missing_glyph_keeps_error_format() {
+        let plain=live_svg("Arial");let layered=plain.replace("<text ","<g data-part=\"a\"><title>缺字图层</title><text ").replace("</svg>","</g></svg>");
+        let expected=pdf_bytes_from_svg(&plain,80.,48.,false,true).unwrap_err();
+        assert!(expected.starts_with("字体 ")&&expected.contains(" 缺少字形「")&&expected.ends_with("」，不允许替换字体"),"{expected}");
+        assert_eq!(pdf_bytes_from_svg(&layered,80.,48.,false,true).unwrap_err(),expected);
+    }
+    fn with_layer_failure<T>(run:impl FnOnce()->T)->T {
+        struct Reset(bool);
+        impl Drop for Reset { fn drop(&mut self){PARTS_PDF_FAIL_LAYERS.with(|fail|fail.set(self.0));} }
+        let _reset=Reset(PARTS_PDF_FAIL_LAYERS.with(|fail|fail.replace(true)));
+        run()
+    }
+    #[test]
+    fn export_parts_pdf_layer_failure_falls_back_to_visible_content() {
+        let visible=r##"<svg xmlns="http://www.w3.org/2000/svg" width="800" height="480"><rect width="800" height="480" fill="#eee"/><g data-part="visible"><text x="20" y="80" font-family="Arial" font-size="32">VISIBLE</text></g></svg>"##;
+        let hidden=r##"<g data-part="hidden" data-part-hidden="true"><title>隐藏文字</title><rect width="800" height="480" fill="red"/><text x="20" y="160" font-family="Arial" font-size="32">HIDDEN</text><g data-part-hidden="true"><circle cx="400" cy="200" r="150"/></g></g><g data-part-group="parent" data-part-hidden="true"><g data-part="child"><text x="20" y="240" font-family="Arial" font-size="32">HIDDENCHILD</text></g></g>"##;
+        let svg=visible.replace("</svg>",&format!("{hidden}</svg>"));
+        let plain=visible.replace(" data-part=\"visible\"","");
+        let (expected,warning)=pdf_bytes_from_svg(&plain,80.,48.,false,true).unwrap();assert!(warning.is_none());
+        let dir=PdfDir::new();let input=dir.0.join("hidden.svg");let output=dir.0.join("fallback.pdf");std::fs::write(&input,svg).unwrap();
+        let result=with_layer_failure(||parts_vector_pdf_from_path(input.to_str().unwrap(),output.to_str().unwrap(),80.,48.,false,true)).unwrap_or_else(|e|panic!("图层增强失败仍应导出：{e}"));
+        // 与仅含可见内容的原转换逐字节相同，隐藏图形、文字及其字体子集都不能进入文件。
+        assert_eq!(std::fs::read(&output).unwrap(),expected);
+        assert_eq!(serde_json::to_value(result).unwrap()["warning"],"本次 PDF 未生成图层，已按单层导出");
+    }
+    #[test]
+    fn export_parts_pdf_layer_failure_preserves_font_errors() {
+        let missing=live_svg("Arial").replace("<text ","<g data-part=\"missing\"><text ").replace("</svg>","</g></svg>");
+        let expected=pdf_bytes_from_svg(&missing,80.,48.,false,true).unwrap_err();
+        assert!(expected.contains(" 缺少字形「")&&expected.ends_with("」，不允许替换字体"));
+        assert_eq!(with_layer_failure(||pdf_bytes_from_svg(&missing,80.,48.,false,true)).unwrap_err(),expected);
+        let unknown=live_svg("MOMO-Missing-Font-For-P13");
+        assert!(with_layer_failure(||pdf_bytes_from_svg(&unknown,80.,48.,false,true)).unwrap_err().contains("文字缺少本机字体"));
+    }
+    #[test]
+    fn export_parts_pdf_layer_failure_preserves_conversion_errors_and_existing_file() {
+        // 格式和 PNG 头合法，但 IDAT 已损坏；usvg 可解析，svg2pdf 两种转换都必须拒绝。
+        let mut png=base64::engine::general_purpose::STANDARD.decode(png_url().split(',').nth(1).unwrap()).unwrap();
+        let idat=png.windows(4).position(|bytes|bytes==b"IDAT").unwrap();png[idat+4]^=0xff;
+        let svg=image_svg(&format!("data:image/png;base64,{}",base64::engine::general_purpose::STANDARD.encode(png)),"href").replace("<image ","<g data-part=\"invalid-image\"><image ").replace("</svg>","</g></svg>");
+        let expected=pdf_bytes_from_svg(&svg,80.,48.,true,false).unwrap_err();assert!(expected.starts_with("PDF 转换失败："),"{expected}");
+        assert_eq!(with_layer_failure(||pdf_bytes_from_svg(&svg,80.,48.,true,false)).unwrap_err(),expected);
+        let dir=PdfDir::new();let input=dir.0.join("invalid.svg");let output=dir.0.join("previous.pdf");
+        std::fs::write(&input,svg).unwrap();std::fs::write(&output,b"previous").unwrap();
+        assert!(with_layer_failure(||parts_vector_pdf_from_path(input.to_str().unwrap(),output.to_str().unwrap(),80.,48.,true,false)).is_err());
+        assert_eq!(std::fs::read(output).unwrap(),b"previous");
+    }
+    #[test]
+    #[ignore]
+    fn export_parts_pdf_fallback_samples() {
+        // 仅显式离线验收时写入调用者指定的 G 盘缓存；强制失败点不会编译进产品。
+        let manifest=std::env::var("MOMO_QA_PDF_CASES").expect("请指定退回样例清单");
+        let cases:serde_json::Value=serde_json::from_slice(&std::fs::read(manifest).unwrap()).unwrap();
+        with_layer_failure(||for case in cases.as_array().unwrap(){
+            let svg=case["svg"].as_str().unwrap();let pdf=case["pdf"].as_str().unwrap();
+            let result=parts_vector_pdf_from_path(svg,pdf,case["wMm"].as_f64().unwrap(),case["hMm"].as_f64().unwrap(),case["images"].as_bool().unwrap_or(true),case["text"].as_bool().unwrap_or(true));
+            if let Some(expected)=case["error"].as_str(){let error=result.err().expect("应保留原转换错误");assert!(error.contains(expected),"{error}");std::fs::write(format!("{pdf}.error.txt"),error).unwrap();}
+            else{let result=result.unwrap_or_else(|e|panic!("{svg}: {e}"));assert!(result.warning.is_some());std::fs::write(format!("{pdf}.result.json"),serde_json::to_vec(&result).unwrap()).unwrap();}
+        });
     }
     fn chinese_system_family() -> Option<String> {
         let mut db=svg2pdf::usvg::fontdb::Database::new();db.load_system_fonts();
@@ -1153,7 +1423,7 @@ mod parts_pdf_tests {
     #[test]
     fn export_parts_pdf_live_text_embeds_chinese_font_and_tounicode() {
         let Some(family)=chinese_system_family() else {return;};
-        let bytes=pdf_bytes_from_svg(&live_svg(&family),80.,48.,false,true).expect("原生中文字应可导出");
+        let (bytes,_)=pdf_bytes_from_svg(&live_svg(&family),80.,48.,false,true).expect("原生中文字应可导出");
         let pdf=String::from_utf8_lossy(&bytes);
         assert!(pdf.contains("/FontFile2")||pdf.contains("/FontFile3")||pdf.contains("/CIDFont"),"应嵌入字体子集");
         assert!(pdf.contains("/ToUnicode"),"中文必须可选择、可搜索");
@@ -1164,7 +1434,7 @@ mod parts_pdf_tests {
         let Some(family)=chinese_system_family() else {return;};
         // 与 P9c SVG 相同：单 text、每字显式坐标，不使用 writing-mode。
         let svg=format!(r#"<svg xmlns="http://www.w3.org/2000/svg" width="800" height="480"><text transform="matrix(1 0 0 1 160 80)" font-family="{family}" font-size="48" text-anchor="middle"><tspan x="0" y="0">共</tspan><tspan x="0" y="52">赴</tspan><tspan x="0" y="104">新</tspan><tspan x="0" y="156">程</tspan></text></svg>"#);
-        let bytes=pdf_bytes_from_svg(&svg,80.,48.,false,true).expect("竖排逐字 tspan 应保留可编辑文字");
+        let (bytes,_)=pdf_bytes_from_svg(&svg,80.,48.,false,true).expect("竖排逐字 tspan 应保留可编辑文字");
         let pdf=String::from_utf8_lossy(&bytes);
         assert!(pdf.contains("/FontFile2")||pdf.contains("/FontFile3")||pdf.contains("/CIDFont"),"应嵌入真实本机字体子集");
         assert!(pdf.contains("/ToUnicode"),"竖排中文必须保留字符映射");
@@ -1217,7 +1487,7 @@ mod parts_pdf_tests {
         for attribute in ["href","xlink:href"] {
             let svg=image_svg(&png_url(),attribute);
             assert!(pdf_bytes_from_svg(&svg,80.,48.,false,false).unwrap_err().contains("纯矢量"));
-            let bytes=pdf_bytes_from_svg(&svg,80.,48.,true,false).unwrap();
+            let (bytes,_)=pdf_bytes_from_svg(&svg,80.,48.,true,false).unwrap();
             assert!(bytes.starts_with(b"%PDF"));assert!(String::from_utf8_lossy(&bytes).contains("/Subtype /Image"));
         }
     }
@@ -1275,9 +1545,10 @@ fn legacy_pdf_bytes(svg:&str,w_mm:f64,h_mm:f64)->SResult<Vec<u8>>{
     #[test]
     fn export_parts_pdf_legacy_vector_export_bytes_unchanged() {
         let expected=legacy_pdf_bytes(VECTOR,80.,48.).unwrap();
-        assert_eq!(pdf_bytes_from_svg(VECTOR,80.,48.,false,false).unwrap(),expected);
+        let (bytes,warning)=pdf_bytes_from_svg(VECTOR,80.,48.,false,false).unwrap();assert_eq!(bytes,expected);assert!(warning.is_none());
         let dir=PdfDir::new();let out=dir.0.join("legacy.pdf");
         let result=run(VECTOR,"pdf",out.to_str().unwrap(),80.,48.).unwrap();
+        assert!(serde_json::to_value(&result).unwrap().get("warning").is_none(),"其他调用方不增加空字段");
         assert_eq!(result.bytes,expected.len());assert_eq!(std::fs::read(out).unwrap(),expected);
     }
     #[test]

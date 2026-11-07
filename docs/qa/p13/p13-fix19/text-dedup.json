@@ -1,0 +1,211 @@
+{
+  "before": {
+    "benchmark": {
+      "parts": 30,
+      "rows": 100,
+      "fullPreviewCalls": 30,
+      "cold": {
+        "ms": 11.199999999254942,
+        "rows": 100
+      },
+      "fresh": {
+        "minMs": 6.100000001490116,
+        "medianMs": 7.600000001490116,
+        "p95Ms": 8.399999998509884,
+        "maxMs": 10.100000001490116,
+        "rows": 100
+      },
+      "sameJob": {
+        "minMs": 5.899999998509884,
+        "medianMs": 6,
+        "p95Ms": 7.299999997019768,
+        "maxMs": 7.900000002235174,
+        "rows": 100
+      }
+    },
+    "checks": []
+  },
+  "after": {
+    "benchmark": {
+      "parts": 30,
+      "rows": 100,
+      "fullPreviewCalls": 30,
+      "cold": {
+        "ms": 1.8999999985098839,
+        "rows": 100
+      },
+      "fresh": {
+        "minMs": 0.19999999925494194,
+        "medianMs": 0.5999999977648258,
+        "p95Ms": 1,
+        "maxMs": 1.5,
+        "rows": 100
+      },
+      "sameJob": {
+        "minMs": 0,
+        "medianMs": 0,
+        "p95Ms": 0.10000000149011612,
+        "maxMs": 0.10000000149011612,
+        "rows": 100
+      }
+    },
+    "checks": [
+      {
+        "name": "纯函数非法框保留：undefined",
+        "pass": true
+      },
+      {
+        "name": "纯函数非法框保留：null",
+        "pass": true
+      },
+      {
+        "name": "纯函数非法框保留：0,0,0,20",
+        "pass": true
+      },
+      {
+        "name": "纯函数非法框保留：0,0,-1,20",
+        "pass": true
+      },
+      {
+        "name": "纯函数非法框保留：0,0,100,NaN",
+        "pass": true
+      },
+      {
+        "name": "纯函数非法框保留：0,0,Infinity,20",
+        "pass": true
+      },
+      {
+        "name": "纯函数非法框保留：NaN,0,100,20",
+        "pass": true
+      },
+      {
+        "name": "纯函数正常重复仍去除",
+        "pass": true
+      },
+      {
+        "name": "实际导出只保留顶层重复",
+        "pass": true
+      },
+      {
+        "name": "新 job 调序立即改变归属",
+        "pass": true
+      },
+      {
+        "name": "新 job 隐藏保留两行",
+        "pass": true
+      },
+      {
+        "name": "实际导出非法几何照常输出：box/undefined",
+        "pass": true
+      },
+      {
+        "name": "实际导出非法几何照常输出：box/null",
+        "pass": true
+      },
+      {
+        "name": "实际导出非法几何照常输出：box/0,0,0,20",
+        "pass": true
+      },
+      {
+        "name": "实际导出非法几何照常输出：box/0,0,-1,20",
+        "pass": true
+      },
+      {
+        "name": "实际导出非法几何照常输出：box/0,0,100,NaN",
+        "pass": true
+      },
+      {
+        "name": "实际导出非法几何照常输出：box/0,0,Infinity,20",
+        "pass": true
+      },
+      {
+        "name": "实际导出非法几何照常输出：box/NaN,0,100,20",
+        "pass": true
+      },
+      {
+        "name": "实际导出非法几何照常输出：sourceBox/undefined",
+        "pass": true
+      },
+      {
+        "name": "实际导出非法几何照常输出：sourceBox/null",
+        "pass": true
+      },
+      {
+        "name": "实际导出非法几何照常输出：sourceBox/0,0,0,20",
+        "pass": true
+      },
+      {
+        "name": "实际导出非法几何照常输出：sourceBox/0,0,-1,20",
+        "pass": true
+      },
+      {
+        "name": "实际导出非法几何照常输出：sourceBox/0,0,100,NaN",
+        "pass": true
+      },
+      {
+        "name": "实际导出非法几何照常输出：sourceBox/0,0,Infinity,20",
+        "pass": true
+      },
+      {
+        "name": "实际导出非法几何照常输出：sourceBox/NaN,0,100,20",
+        "pass": true
+      },
+      {
+        "name": "实际导出非法几何照常输出：sourceSize/undefined",
+        "pass": true
+      },
+      {
+        "name": "实际导出非法几何照常输出：sourceSize/null",
+        "pass": true
+      },
+      {
+        "name": "实际导出非法几何照常输出：sourceSize/0,0,0,20",
+        "pass": true
+      },
+      {
+        "name": "实际导出非法几何照常输出：sourceSize/0,0,-1,20",
+        "pass": true
+      },
+      {
+        "name": "实际导出非法几何照常输出：sourceSize/0,0,100,NaN",
+        "pass": true
+      },
+      {
+        "name": "实际导出非法几何照常输出：sourceSize/0,0,Infinity,20",
+        "pass": true
+      },
+      {
+        "name": "实际导出非法几何照常输出：resultSize/undefined",
+        "pass": true
+      },
+      {
+        "name": "实际导出非法几何照常输出：resultSize/null",
+        "pass": true
+      },
+      {
+        "name": "实际导出非法几何照常输出：resultSize/0,0,0,20",
+        "pass": true
+      },
+      {
+        "name": "实际导出非法几何照常输出：resultSize/0,0,-1,20",
+        "pass": true
+      },
+      {
+        "name": "实际导出非法几何照常输出：resultSize/0,0,100,NaN",
+        "pass": true
+      },
+      {
+        "name": "实际导出非法几何照常输出：resultSize/0,0,Infinity,20",
+        "pass": true
+      },
+      {
+        "name": "单个带渲染文字部件直接返回原数组",
+        "pass": true
+      },
+      {
+        "name": "有效行去重时仍保留无 sourceBox 的行",
+        "pass": true
+      }
+    ]
+  }
+}

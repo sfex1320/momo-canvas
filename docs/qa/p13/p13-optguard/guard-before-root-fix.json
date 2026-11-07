@@ -1,0 +1,22 @@
+{
+  "broken": {
+    "corePixels": 668,
+    "limit": 16,
+    "radius": 2,
+    "objects": 18,
+    "anchors": 470,
+    "mae": 2.645191333912037,
+    "reportedMetricAnchors": 497
+  },
+  "guardOnly": {
+    "corePixels": 0,
+    "limit": 16,
+    "radius": 2,
+    "objects": 20,
+    "anchors": 560,
+    "mae": 2.6796422887731484,
+    "reverted": 11,
+    "attempts": 1
+  },
+  "note": "旧 metrics.anchors.total 在展示拆分前计数497，最终SVG/optimization.after实际470；本轮将展示拆分移入渲染守门之前，统一计数与像素。"
+}

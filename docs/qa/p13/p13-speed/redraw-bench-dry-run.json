@@ -1,0 +1,114 @@
+{
+  "mode": "simulated",
+  "modelDelayMs": 20,
+  "fixtures": [
+    "共创辉煌镂空相框",
+    "周年盛典拱形主视觉",
+    "感恩同行竖牌",
+    "新春竖牌与气球组合",
+    "启航新征程云形展板",
+    "首位灰色数字2"
+  ],
+  "baselineSeconds": {
+    "total": 699,
+    "model": 256,
+    "localGaps": 443,
+    "source": "任务 brief 及用户日志，非本轮对照实测"
+  },
+  "records": [],
+  "run": {
+    "totalMs": 3093.2000000001863,
+    "modelPeak": 1,
+    "localPeak": 2,
+    "modelCalls": 6,
+    "usageRecords": 6,
+    "percent": 100,
+    "items": [
+      {
+        "id": "5VoA9lUs-n",
+        "name": "件-0 共创辉煌镂空相框",
+        "status": "done",
+        "timings": {
+          "preprocessMs": 303,
+          "modelMs": 49,
+          "checkMs": 141,
+          "removeTextMs": 248,
+          "totalMs": 1576
+        },
+        "residuals": [],
+        "adopted": true
+      },
+      {
+        "id": "QWyLcMDyO9",
+        "name": "件-1 周年盛典拱形主视觉",
+        "status": "done",
+        "timings": {
+          "preprocessMs": 689,
+          "modelMs": 27,
+          "checkMs": 76,
+          "removeTextMs": 264,
+          "totalMs": 1915
+        },
+        "residuals": [],
+        "adopted": true
+      },
+      {
+        "id": "js6I1bWH6q",
+        "name": "件-2 感恩同行竖牌",
+        "status": "done",
+        "timings": {
+          "preprocessMs": 512,
+          "modelMs": 21,
+          "checkMs": 123,
+          "removeTextMs": 139,
+          "totalMs": 1683
+        },
+        "residuals": [],
+        "adopted": true
+      },
+      {
+        "id": "A4RS8X8ZOx",
+        "name": "件-3 新春竖牌与气球组合",
+        "status": "done",
+        "timings": {
+          "preprocessMs": 281,
+          "modelMs": 20,
+          "checkMs": 200,
+          "removeTextMs": 124,
+          "totalMs": 2007
+        },
+        "residuals": [],
+        "adopted": true
+      },
+      {
+        "id": "5rjXinm2iw",
+        "name": "件-4 启航新征程云形展板",
+        "status": "done",
+        "timings": {
+          "preprocessMs": 341,
+          "modelMs": 22,
+          "checkMs": 60,
+          "removeTextMs": 151,
+          "totalMs": 2126
+        },
+        "residuals": [],
+        "adopted": true
+      },
+      {
+        "id": "Gh3s9qvKbw",
+        "name": "件-5 首位灰色数字2",
+        "status": "done",
+        "timings": {
+          "preprocessMs": 479,
+          "modelMs": 22,
+          "checkMs": 87,
+          "removeTextMs": 128,
+          "totalMs": 2222
+        },
+        "residuals": [],
+        "adopted": true
+      }
+    ]
+  },
+  "pythonStarts": 0
+}

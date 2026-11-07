@@ -69,7 +69,8 @@ export function partMasks(state: PartState,parts=state.parts): Map<number,Uint8A
   return masks;
 }
 export function buildDrawingSources(purified: Purified,state: PartState,layers: LayerOrder,w: number,h: number,masks=partMasks(state,layers.ordered),layering?:'cutout'|'stacked'): DrawingSource[] {
-  const {labels,coverages,palette}=purified,ink=Uint8Array.from(labels,c=>c===state.black?1:0),sources: DrawingSource[]=[];
+  const {labels,coverages,palette}=purified,sources: DrawingSource[]=[];
+  let ink:Uint8Array|undefined;
   for(const part of layers.ordered) {
     const mask=masks.get(part.index)!,hasFaces=state.faces.some(f=>f.owner===part.index),bbox=bboxOf(mask,w,h),lace=!state.pureGeometry&&part.part==='鞋带';
     // 不能铺全黑剪影：它既把眼睛连入外轮廓，也会在色面收缩后伪造黑边。
@@ -89,7 +90,9 @@ export function buildDrawingSources(purified: Purified,state: PartState,layers: 
         for(let i=0;i<mask.length;i++)if(mask[i]&&interior[i]<=1){boundary++;if(labels[i]===state.white)whiteBoundary++;}
         // 白色包边的透明贴纸保留独立白色材料底形；覆盖率来自源Alpha，而非补黑。
         const whiteSticker=!!boundary&&whiteBoundary/boundary>.98;
-        if(whiteSticker&&!materialBase){
+        // 单一连续渐变场没有白色贴纸材料；均值色承托会在优化前就盖住整片真实色场。
+        const continuousField=palette[0]?.continuousField,continuousOnly=!!continuousField&&palette.every(c=>c.gradient&&c.continuousField===continuousField);
+        if(whiteSticker&&!materialBase&&!continuousOnly){
           const coverage=new Float32Array(w*h);
           for(const c of coverages)for(let i=0;i<coverage.length;i++)coverage[i]+=c[i];
           for(const points of outlines(mask,coverage,w,h))geometries.push({role:'base-face',color:palette[state.white].hex,points,closed:true,materialSide:materialSide(points,mask,w,h),description:'透明内区底色承托',preserveAlpha:true});
@@ -106,7 +109,9 @@ export function buildDrawingSources(purified: Purified,state: PartState,layers: 
       // 白底形在最底，彩色在中间，实际存在的墨迹在最上；没有自动描边。
       const colors=[state.white,...palette.map((_,i)=>i).filter(i=>i!==state.white&&i!==state.black),state.black];
       for(const color of [...new Set(colors)]){
-        const material=Uint8Array.from(mask,(v,i)=>v&&labels[i]===color?1:0),coverage=new Float32Array(w*h);
+        const material=new Uint8Array(mask.length),coverage=new Float32Array(w*h);
+        // TypedArray.from 的逐像素回调会创建中间列表；这里只需按原索引填 0/1。
+        for(let i=0;i<mask.length;i++)if(mask[i]&&labels[i]===color)material[i]=1;
         // 像素归属线不是可见墨迹边缘；同色黑线跨部件时仅在原黑像素内搭接2px。
         // 否则两条独立抗锯齿边会在黑线内部透底，造成核心漏黑。
         if(color===state.black&&state.parts.length>1)for(let step=0;step<2;step++){
@@ -137,6 +142,7 @@ export function buildDrawingSources(purified: Purified,state: PartState,layers: 
       sources.push({...part,bbox,geometries:layering==='stacked'?stackGeometries(geometries):geometries,laceEntries:[],laceColor:palette[state.black].hex,crossings:[],strokeCalibrations:[],hasFaces});
       continue;
     }
+    ink??=Uint8Array.from(labels,c=>c===state.black?1:0);
     const detail=hasFaces||lace?strokeSources(ink,mask,w,h,{lace}):{strokes:[],crossings:[],inkMask:new Uint8Array(w*h)};
     const silhouetteCoverage=new Float32Array(w*h);
     for(let i=0;i<mask.length;i++)silhouetteCoverage[i]=mask[i]?(labels[i]===state.black?Math.max(.500001,coverages[state.black][i]):1):state.owners[i]<0?Math.min(.499999,coverages[state.black][i]):0;

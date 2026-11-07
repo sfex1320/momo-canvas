@@ -5448,6 +5448,41 @@
 .sysmon-toggle.on {
   opacity: 1;
 }
+.run-chips {
+  position: absolute;
+  top: 0;
+  right: calc(100% + var(--sp-2));
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--sp-1);
+}
+.run-chip,
+.run-chips-more {
+  height: 30px;
+  padding: 0 var(--sp-2);
+  border-radius: var(--r-sm);
+  color: var(--text-2);
+  font-size: var(--fs-11);
+  cursor: pointer;
+  transition: border-color 0.16s var(--ease), color 0.16s var(--ease);
+}
+.run-chip {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  flex: 1 1 112px;
+  max-width: 148px;
+  min-width: 0;
+}
+.run-chip svg { flex: none; color: var(--accent); }
+.run-chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.run-chip-value { margin-left: auto; flex: none; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.run-chips-more { flex: none; font-variant-numeric: tabular-nums; }
+.run-chip:hover,
+.run-chips-more:hover { color: var(--text-1); border-color: color-mix(in srgb, var(--accent) 40%, var(--panel-border)); }
+.run-chip:focus-visible,
+.run-chips-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .sysmon {
   display: flex;
   gap: 14px;

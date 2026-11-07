@@ -1,0 +1,57 @@
+{
+  "phase": "unit-repair3",
+  "startedAt": "2026-11-06T19:44:14.306Z",
+  "baseline": "bcac3226b69093843206e584cb5fcac36de0f95a",
+  "port": 1473,
+  "excluded": {
+    "test-parts-p5b-suite.mjs": "旧总控含 Python/默认构建；叶子用例由本驱动直接运行",
+    "test-parts-p6b-suite.mjs": "旧总控含 Python/默认构建；叶子用例由本驱动直接运行",
+    "test-parts-p6c-suite.mjs": "旧总控含默认构建；叶子用例由本驱动直接运行",
+    "test-parts-p11-regression.mjs": "历史总控读外部主仓并建立基线；本任务禁止跨工作区",
+    "test-parts-w5-regression.mjs": "历史总控建立外部基线；本任务改为逐叶子回归",
+    "test-parts-selection-regressions.mjs": "历史总控引用 AppData Python；改为逐叶子回归",
+    "test-p13-perf-suite.mjs": "总控重复执行同批叶子并覆盖旧证据",
+    "test-vector-vspeed-suite.mjs": "总控含默认构建；叶子和本轮定向构建分别执行"
+  },
+  "results": [
+    {
+      "script": "test-vector-reference-redraw-budget.mjs",
+      "code": 0,
+      "signal": null,
+      "elapsedMs": 555,
+      "sourceSha256": "80d71098d5b177d9a5b807ae6a5aa4f5b75eb935767e4e0a03aeda06dd18511b",
+      "productSha256": "ce2462f35cbb259f289ca05cb4c1461252d898594efdd98407e10c4089a8f829",
+      "log": "work/build-cache/p13-integ/test-vector-reference-redraw-budget/unit-repair3.log"
+    },
+    {
+      "script": "test-vector-reference-redraw-media.mjs",
+      "code": 0,
+      "signal": null,
+      "elapsedMs": 577,
+      "sourceSha256": "7ab0311f69aaebe9b3bc1c75c524a275b9e8cc20510767007a3a4d4de43a2c9f",
+      "productSha256": "ce2462f35cbb259f289ca05cb4c1461252d898594efdd98407e10c4089a8f829",
+      "log": "work/build-cache/p13-integ/test-vector-reference-redraw-media/unit-repair3.log"
+    },
+    {
+      "script": "test-vector-reference.mjs",
+      "code": 0,
+      "signal": null,
+      "elapsedMs": 1153,
+      "sourceSha256": "26e51453bac1a99d1d683b3011f2ff378103157d94de02b12678ef00cc962e92",
+      "productSha256": "ce2462f35cbb259f289ca05cb4c1461252d898594efdd98407e10c4089a8f829",
+      "log": "work/build-cache/p13-integ/test-vector-reference/unit-repair3.log"
+    },
+    {
+      "script": "test-vector-structure-analysis.mjs",
+      "code": 1,
+      "signal": null,
+      "elapsedMs": 15411,
+      "sourceSha256": "e5b065a535c20fb2bdf33ce86c10a421036d0cca565a2c6476e5d49b361e4f73",
+      "productSha256": "ce2462f35cbb259f289ca05cb4c1461252d898594efdd98407e10c4089a8f829",
+      "log": "work/build-cache/p13-integ/test-vector-structure-analysis/unit-repair3.log"
+    }
+  ],
+  "finishedAt": "2026-11-06T19:44:32.233Z",
+  "passed": 3,
+  "failed": 1
+}

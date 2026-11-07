@@ -1,0 +1,674 @@
+{
+  "phase": "after",
+  "sourceCommit": "2f6083e",
+  "thresholds": {
+    "panel": 200,
+    "assembly": 500,
+    "completion": 300
+  },
+  "steps": [
+    {
+      "round": 1,
+      "name": "open-parts",
+      "duration": 224.4000000001397,
+      "maxBlocking": 0,
+      "totalBlocking": 0,
+      "longtasks": [],
+      "normalizeCalls": 0,
+      "counts": {},
+      "functionMs": {},
+      "heap": 59827483
+    },
+    {
+      "round": 1,
+      "name": "step-3",
+      "duration": 202.19999999995343,
+      "maxBlocking": 0,
+      "totalBlocking": 0,
+      "longtasks": [],
+      "normalizeCalls": 0,
+      "counts": {},
+      "functionMs": {},
+      "heap": 60999922
+    },
+    {
+      "round": 1,
+      "name": "assembly-first",
+      "duration": 5511.700000000186,
+      "maxBlocking": 257,
+      "totalBlocking": 962,
+      "longtasks": [
+        {
+          "start": 2379.100000000093,
+          "duration": 257
+        },
+        {
+          "start": 6546,
+          "duration": 128
+        },
+        {
+          "start": 6736.699999999953,
+          "duration": 85
+        },
+        {
+          "start": 6910.199999999953,
+          "duration": 96
+        },
+        {
+          "start": 7115.800000000047,
+          "duration": 132
+        },
+        {
+          "start": 7312.899999999907,
+          "duration": 92
+        },
+        {
+          "start": 7458.100000000093,
+          "duration": 76
+        },
+        {
+          "start": 7582.800000000047,
+          "duration": 96
+        }
+      ],
+      "normalizeCalls": 6,
+      "counts": {
+        "asVectorRebuildDraft": 18,
+        "normalizeVectorCandidate": 6,
+        "validateStructured": 3,
+        "structuredSvg": 6,
+        "auditSvg": 1
+      },
+      "functionMs": {
+        "validateStructured": 74,
+        "structuredSvg": 71.19999999995343,
+        "normalizeVectorCandidate": 172.89999999990687,
+        "asVectorRebuildDraft": 177.6999999997206,
+        "auditSvg": 15.099999999860302
+      },
+      "heap": 93426958
+    },
+    {
+      "round": 1,
+      "name": "assembly-reentry",
+      "duration": 340.39999999990687,
+      "maxBlocking": 64,
+      "totalBlocking": 64,
+      "longtasks": [
+        {
+          "start": 8015.899999999907,
+          "duration": 64
+        }
+      ],
+      "normalizeCalls": 0,
+      "counts": {
+        "asVectorRebuildDraft": 36
+      },
+      "functionMs": {
+        "asVectorRebuildDraft": 0.10000000009313226
+      },
+      "heap": 104869580
+    },
+    {
+      "round": 1,
+      "name": "open-vector",
+      "duration": 22175.300000000047,
+      "maxBlocking": 21455,
+      "totalBlocking": 21912,
+      "longtasks": [
+        {
+          "start": 8377,
+          "duration": 403
+        },
+        {
+          "start": 8780.199999999953,
+          "duration": 54
+        },
+        {
+          "start": 8910.5,
+          "duration": 21455
+        }
+      ],
+      "normalizeCalls": 0,
+      "counts": {
+        "asVectorRebuildDraft": 3,
+        "auditSvg": 1,
+        "prepareColorPalette": 1,
+        "removeNoise": 1
+      },
+      "functionMs": {
+        "asVectorRebuildDraft": 0,
+        "auditSvg": 17.0999999998603,
+        "prepareColorPalette": 21089.899999999907,
+        "removeNoise": 263.5999999998603
+      },
+      "heap": 666619094
+    },
+    {
+      "round": 1,
+      "name": "switch-candidate",
+      "duration": 20863.59999999986,
+      "maxBlocking": 20224,
+      "totalBlocking": 20386,
+      "longtasks": [
+        {
+          "start": 30786.199999999953,
+          "duration": 162
+        },
+        {
+          "start": 31006.300000000047,
+          "duration": 20224
+        }
+      ],
+      "normalizeCalls": 8,
+      "counts": {
+        "auditSvg": 2,
+        "asVectorRebuildDraft": 4,
+        "normalizeVectorCandidate": 8,
+        "prepareColorPalette": 1,
+        "removeNoise": 1
+      },
+      "functionMs": {
+        "auditSvg": 77.00000000023283,
+        "asVectorRebuildDraft": 0.20000000018626451,
+        "normalizeVectorCandidate": 0,
+        "prepareColorPalette": 19846.300000000047,
+        "removeNoise": 293.0999999998603
+      },
+      "heap": 552495880
+    },
+    {
+      "round": 1,
+      "name": "close-vector",
+      "duration": 109.5999999998603,
+      "maxBlocking": 0,
+      "totalBlocking": 0,
+      "longtasks": [],
+      "normalizeCalls": 0,
+      "counts": {},
+      "functionMs": {},
+      "heap": 525748916
+    },
+    {
+      "round": 1,
+      "name": "complete-writeback",
+      "duration": 164.80000000004657,
+      "maxBlocking": 104,
+      "totalBlocking": 104,
+      "longtasks": [
+        {
+          "start": 51359.89999999991,
+          "duration": 104
+        }
+      ],
+      "normalizeCalls": 15,
+      "counts": {
+        "asVectorRebuildDraft": 6,
+        "normalizeVectorCandidate": 15,
+        "validateStructured": 1,
+        "structuredSvg": 2
+      },
+      "functionMs": {
+        "normalizeVectorCandidate": 93.39999999990687,
+        "asVectorRebuildDraft": 4.800000000046566,
+        "validateStructured": 40.9000000001397,
+        "structuredSvg": 36.5
+      },
+      "heap": 532545967
+    },
+    {
+      "round": 1,
+      "name": "save-15mb",
+      "duration": 199.30000000004657,
+      "maxBlocking": 58,
+      "totalBlocking": 113,
+      "longtasks": [
+        {
+          "start": 51635.30000000005,
+          "duration": 58
+        },
+        {
+          "start": 51693.5,
+          "duration": 55
+        }
+      ],
+      "normalizeCalls": 0,
+      "counts": {},
+      "functionMs": {},
+      "heap": 571457292
+    },
+    {
+      "round": 2,
+      "name": "open-parts",
+      "duration": 134.39999999990687,
+      "maxBlocking": 66,
+      "totalBlocking": 66,
+      "longtasks": [
+        {
+          "start": 51970.69999999995,
+          "duration": 66
+        }
+      ],
+      "normalizeCalls": 4,
+      "counts": {
+        "asVectorRebuildDraft": 4,
+        "normalizeVectorCandidate": 4,
+        "auditSvg": 1
+      },
+      "functionMs": {
+        "normalizeVectorCandidate": 0.10000000009313226,
+        "asVectorRebuildDraft": 0.20000000018626451,
+        "auditSvg": 43.199999999953434
+      },
+      "heap": 61294434
+    },
+    {
+      "round": 2,
+      "name": "step-3",
+      "duration": 256.5,
+      "maxBlocking": 0,
+      "totalBlocking": 0,
+      "longtasks": [],
+      "normalizeCalls": 0,
+      "counts": {},
+      "functionMs": {},
+      "heap": 60825010
+    },
+    {
+      "round": 2,
+      "name": "assembly-first",
+      "duration": 254.89999999990687,
+      "maxBlocking": 59,
+      "totalBlocking": 59,
+      "longtasks": [
+        {
+          "start": 52411,
+          "duration": 59
+        }
+      ],
+      "normalizeCalls": 0,
+      "counts": {
+        "asVectorRebuildDraft": 42
+      },
+      "functionMs": {
+        "asVectorRebuildDraft": 0
+      },
+      "heap": 66959273
+    },
+    {
+      "round": 2,
+      "name": "assembly-reentry",
+      "duration": 516.2999999998137,
+      "maxBlocking": 59,
+      "totalBlocking": 59,
+      "longtasks": [
+        {
+          "start": 52937.39999999991,
+          "duration": 59
+        }
+      ],
+      "normalizeCalls": 0,
+      "counts": {
+        "asVectorRebuildDraft": 36
+      },
+      "functionMs": {
+        "asVectorRebuildDraft": 0
+      },
+      "heap": 66753545
+    },
+    {
+      "round": 2,
+      "name": "open-vector",
+      "duration": 325.5,
+      "maxBlocking": 110,
+      "totalBlocking": 110,
+      "longtasks": [
+        {
+          "start": 53156.10000000009,
+          "duration": 110
+        }
+      ],
+      "normalizeCalls": 0,
+      "counts": {
+        "asVectorRebuildDraft": 3,
+        "auditSvg": 1
+      },
+      "functionMs": {
+        "asVectorRebuildDraft": 0.09999999986030161,
+        "auditSvg": 38.4000000001397
+      },
+      "heap": 77389397
+    },
+    {
+      "round": 2,
+      "name": "switch-candidate",
+      "duration": 46826.60000000009,
+      "maxBlocking": 25077,
+      "totalBlocking": 46193,
+      "longtasks": [
+        {
+          "start": 53448.30000000005,
+          "duration": 20990
+        },
+        {
+          "start": 74914.69999999995,
+          "duration": 126
+        },
+        {
+          "start": 75106.30000000005,
+          "duration": 25077
+        }
+      ],
+      "normalizeCalls": 8,
+      "counts": {
+        "prepareColorPalette": 2,
+        "removeNoise": 2,
+        "auditSvg": 2,
+        "asVectorRebuildDraft": 4,
+        "normalizeVectorCandidate": 8
+      },
+      "functionMs": {
+        "prepareColorPalette": 45167.80000000005,
+        "removeNoise": 731.2999999998137,
+        "auditSvg": 24.699999999953434,
+        "asVectorRebuildDraft": 0.30000000004656613,
+        "normalizeVectorCandidate": 0
+      },
+      "heap": 533130398
+    },
+    {
+      "round": 2,
+      "name": "close-vector",
+      "duration": 131.5,
+      "maxBlocking": 0,
+      "totalBlocking": 0,
+      "longtasks": [],
+      "normalizeCalls": 0,
+      "counts": {},
+      "functionMs": {},
+      "heap": 533264024
+    },
+    {
+      "round": 2,
+      "name": "complete-writeback",
+      "duration": 169.19999999995343,
+      "maxBlocking": 105,
+      "totalBlocking": 105,
+      "longtasks": [
+        {
+          "start": 100394.80000000005,
+          "duration": 105
+        }
+      ],
+      "normalizeCalls": 15,
+      "counts": {
+        "asVectorRebuildDraft": 6,
+        "normalizeVectorCandidate": 15,
+        "validateStructured": 1,
+        "structuredSvg": 2
+      },
+      "functionMs": {
+        "normalizeVectorCandidate": 97.60000000009313,
+        "asVectorRebuildDraft": 1.9000000001396984,
+        "validateStructured": 44.5999999998603,
+        "structuredSvg": 35.799999999813735
+      },
+      "heap": 96609527
+    },
+    {
+      "round": 2,
+      "name": "save-15mb",
+      "duration": 136.5999999998603,
+      "maxBlocking": 77,
+      "totalBlocking": 77,
+      "longtasks": [
+        {
+          "start": 100691.3999999999,
+          "duration": 77
+        }
+      ],
+      "normalizeCalls": 0,
+      "counts": {},
+      "functionMs": {},
+      "heap": 132707684
+    },
+    {
+      "round": 3,
+      "name": "open-parts",
+      "duration": 157.69999999995343,
+      "maxBlocking": 0,
+      "totalBlocking": 0,
+      "longtasks": [],
+      "normalizeCalls": 4,
+      "counts": {
+        "asVectorRebuildDraft": 4,
+        "normalizeVectorCandidate": 4
+      },
+      "functionMs": {
+        "normalizeVectorCandidate": 0,
+        "asVectorRebuildDraft": 0.19999999995343387
+      },
+      "heap": 60250060
+    },
+    {
+      "round": 3,
+      "name": "step-3",
+      "duration": 280.5999999998603,
+      "maxBlocking": 0,
+      "totalBlocking": 0,
+      "longtasks": [],
+      "normalizeCalls": 0,
+      "counts": {},
+      "functionMs": {},
+      "heap": 59553901
+    },
+    {
+      "round": 3,
+      "name": "assembly-first",
+      "duration": 318.80000000004657,
+      "maxBlocking": 85,
+      "totalBlocking": 85,
+      "longtasks": [
+        {
+          "start": 101459.69999999995,
+          "duration": 85
+        }
+      ],
+      "normalizeCalls": 0,
+      "counts": {
+        "asVectorRebuildDraft": 40
+      },
+      "functionMs": {
+        "asVectorRebuildDraft": 0
+      },
+      "heap": 60746024
+    },
+    {
+      "round": 3,
+      "name": "assembly-reentry",
+      "duration": 631,
+      "maxBlocking": 81,
+      "totalBlocking": 81,
+      "longtasks": [
+        {
+          "start": 102145.3999999999,
+          "duration": 81
+        }
+      ],
+      "normalizeCalls": 0,
+      "counts": {
+        "asVectorRebuildDraft": 36
+      },
+      "functionMs": {
+        "asVectorRebuildDraft": 0.10000000009313226
+      },
+      "heap": 65391448
+    },
+    {
+      "round": 3,
+      "name": "open-vector",
+      "duration": 417.89999999990687,
+      "maxBlocking": 162,
+      "totalBlocking": 162,
+      "longtasks": [
+        {
+          "start": 102413,
+          "duration": 162
+        }
+      ],
+      "normalizeCalls": 0,
+      "counts": {
+        "asVectorRebuildDraft": 3,
+        "auditSvg": 1
+      },
+      "functionMs": {
+        "asVectorRebuildDraft": 0,
+        "auditSvg": 60.39999999990687
+      },
+      "heap": 90527936
+    },
+    {
+      "round": 3,
+      "name": "switch-candidate",
+      "duration": 801.1000000000931,
+      "maxBlocking": 150,
+      "totalBlocking": 150,
+      "longtasks": [
+        {
+          "start": 125261.8999999999,
+          "duration": 150
+        }
+      ],
+      "normalizeCalls": 8,
+      "counts": {
+        "auditSvg": 2,
+        "asVectorRebuildDraft": 4,
+        "normalizeVectorCandidate": 8
+      },
+      "functionMs": {
+        "auditSvg": 28.49999999976717,
+        "asVectorRebuildDraft": 0.09999999986030161,
+        "normalizeVectorCandidate": 0
+      },
+      "heap": 556030986
+    },
+    {
+      "round": 3,
+      "name": "close-vector",
+      "duration": 199.20000000018626,
+      "maxBlocking": 121,
+      "totalBlocking": 121,
+      "longtasks": [
+        {
+          "start": 125517.19999999995,
+          "duration": 121
+        }
+      ],
+      "normalizeCalls": 0,
+      "counts": {},
+      "functionMs": {},
+      "heap": 590752419
+    },
+    {
+      "round": 3,
+      "name": "complete-writeback",
+      "duration": 198.5,
+      "maxBlocking": 132,
+      "totalBlocking": 132,
+      "longtasks": [
+        {
+          "start": 125701.5,
+          "duration": 132
+        }
+      ],
+      "normalizeCalls": 15,
+      "counts": {
+        "asVectorRebuildDraft": 6,
+        "normalizeVectorCandidate": 15,
+        "validateStructured": 1,
+        "structuredSvg": 2
+      },
+      "functionMs": {
+        "normalizeVectorCandidate": 114.20000000018626,
+        "asVectorRebuildDraft": 2,
+        "validateStructured": 43.700000000186265,
+        "structuredSvg": 34.60000000009313
+      },
+      "heap": 597573406
+    },
+    {
+      "round": 3,
+      "name": "save-15mb",
+      "duration": 131.80000000004657,
+      "maxBlocking": 72,
+      "totalBlocking": 72,
+      "longtasks": [
+        {
+          "start": 126045.5,
+          "duration": 72
+        }
+      ],
+      "normalizeCalls": 0,
+      "counts": {},
+      "functionMs": {},
+      "heap": 635359271
+    }
+  ],
+  "rounds": [
+    {
+      "round": 1,
+      "heap": 26868884
+    },
+    {
+      "round": 2,
+      "heap": 27185552
+    },
+    {
+      "round": 3,
+      "heap": 29096812
+    }
+  ],
+  "environment": {
+    "node": "v24.14.0",
+    "port": 1465,
+    "offline": true,
+    "ipc": "隔离桩；plugin-store set 仍执行 JSON 序列化；模型零请求"
+  },
+  "errors": [],
+  "blocked": [],
+  "failures": [
+    {
+      "round": 1,
+      "name": "open-vector",
+      "ms": 21455
+    },
+    {
+      "round": 1,
+      "name": "switch-candidate",
+      "ms": 20224
+    },
+    {
+      "round": 2,
+      "name": "switch-candidate",
+      "ms": 25077
+    }
+  ],
+  "heapGrowth": 2227928,
+  "failure": "AssertionError [ERR_ASSERTION]: 真实夹具主线程阻塞超出目标\n+ actual - expected\n\n+ [\n+   {\n+     ms: 21455,\n+     name: 'open-vector',\n+     round: 1\n+   },\n+   {\n+     ms: 20224,\n+     name: 'switch-candidate',\n+     round: 1\n+   },\n+   {\n+     ms: 25077,\n+     name: 'switch-candidate',\n+     round: 2\n+   }\n+ ]\n- []\n\n    at runPerformance (file:///G:/Project/momo-wt/p13-perf/scripts/test-parts-perf-real-runtime.mjs:86:165)\n    at async file:///G:/Project/momo-wt/p13-perf/scripts/test-parts-perf-real-runtime.mjs:90:84",
+  "pageState": {
+    "text": "打开拆件",
+    "errors": [],
+    "job": "quick_hH3om-sgyUtb"
+  },
+  "finishedAt": "2026-11-06T17:02:36.875Z",
+  "sourceHashes": {
+    "src/core/vectorRebuild/draft.ts": "429bd602179f91f15fb9e271ad71ffc64a98ec87482c01e70f60c0628e1b4b9d",
+    "src/core/vectorRebuild/store.ts": "9436ebb285f0fe2f6ac514f08aeefd730a583f896e33db1c2919cad7349652a8",
+    "src/core/vectorRebuild/runner.ts": "7a098e03011fe9c485a69a88d12b8f61087bb5544c3b7291a3c4fbafd8402fdd",
+    "src/core/partsVector.ts": "f8c88d80aaf430d4ebb42409e9825c75d98e189b62dea4e495fde0d7f66b9aa0",
+    "src/core/partsAssembly.ts": "9d52611fb49ab76fa515cf8dca3a03c18197f30529f85afb4437fccba5da8944",
+    "src/core/partsText.ts": "794befad79fd19f7ba372b6c7182c1874bbc0af51d85b51b2864c6dffe8086bc",
+    "src/core/blobStore.ts": "c1216d5bd823d6ac9b5ff1e9ad476ba79793eb7911fc5be3d40f7ab2aa47e000",
+    "src/modules/canvas/VectorRebuildPanel.tsx": "8b26d0b0e95747847314e75e4115944a3e4bc9463d9303187f0c332ae74faba1"
+  }
+}

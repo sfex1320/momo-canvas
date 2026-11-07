@@ -11,13 +11,24 @@ import { create } from "zustand";
 import {compactError} from './errorText';
 
 export type RunEditor = "vector" | "quick" | "poster" | "planar" | "scene" | "director" | "media" | "edit";
-export const RUN_EDITORS: readonly RunEditor[] = ["vector", "quick", "poster", "planar", "scene", "director", "media", "edit"];
 export type RunTask = { kind: string; startedAt: number; nodeId?: string; boardId?: string; projectId?:string; segmentId?:string; title?: string; cancellable?: boolean; editView?: string; reopen?:()=>void; sessionId?:number; boardName?: string; progress?: string; percent?: number; editor?: RunEditor; mediaMode?: "crop" | "inpaint" | "mark" | "gridsplit" | "outpaint"; scope?: "global"; error?: string; runId?: string; batchId?: string; batchNodes?: string[] };
 export type RunTaskDetails = Partial<Omit<RunTask, "startedAt" | "kind">>;
 export type RunOutcome = { error?: string; cancelled?: boolean };
 export type RunCompletion = RunTask & { id: string; finishedAt: number; status: "succeeded" | "failed"; viewed: boolean };
-const KIND_LABELS:Record<string,string>={chat:'节点对话',imageGen:'生图',videoGen:'生视频',comfy:'ComfyUI',llmText:'文本生成',enhanceLocal:'本地超分',vectorize:'智能矢量',vectorRebuild:'矢量重建',sceneComposite:'智能合成',multiAngle:'多角度',relight:'打光',audioGen:'音频生成',charCard:'角色卡',ecomImage:'电商长图',storyboard:'分镜',videoDub:'视频配音'};
+const KIND_LABELS:Record<string,string>={chat:'节点对话',imageGen:'生图',videoGen:'生视频',comfy:'ComfyUI',llmText:'文本生成',enhanceLocal:'本地超分',vectorize:'智能矢量',vectorRebuild:'矢量重建',矢量操作:'矢量重建',sceneComposite:'智能合成',multiAngle:'多角度',relight:'打光',audioGen:'音频生成',charCard:'角色卡',ecomImage:'电商长图',storyboard:'分镜',videoDub:'视频配音'};
 export const runTaskLabel=(kind:string)=>KIND_LABELS[kind]??kind;
+export const RUN_NOTICE_MIN_MS=5000;
+/** 标题栏与画布共用：同一画布的同节点命令只展示一次，保留引擎的有效进度。 */
+export function mergeRunTasks(tasks:Record<string,RunTask>):RunTask[]{
+  const grouped=new Map<string,RunTask>();
+  for(const [id,task] of Object.entries(tasks)){
+    if(task.batchNodes)continue;
+    const key=task.scope==='global'||!task.nodeId?id:task.boardId+':'+task.nodeId,previous=grouped.get(key);
+    grouped.set(key,previous?{...previous,...task,cancellable:previous.cancellable!==false||task.cancellable!==false,editor:task.editor??previous.editor,progress:task.progress??previous.progress,percent:task.percent??previous.percent,startedAt:Math.min(previous.startedAt,task.startedAt)}:task);
+  }
+  return [...grouped.values()].sort((a,b)=>a.startedAt-b.startedAt);
+}
+const viewedRunNotice=(row:RunCompletion)=>row.status==='succeeded'&&row.finishedAt-row.startedAt>=RUN_NOTICE_MIN_MS;
 let resolveContext: (id: string, kind: string, details: RunTaskDetails) => RunTaskDetails = () => ({});
 let resolveOutcome: (task: RunTask) => RunOutcome = () => ({});
 /** 由画布桥注入归属，避免运行控制反向依赖 store。 */
@@ -50,7 +61,7 @@ export function flushRunNotifications() {
   for (const [id, row] of pendingNotices) {
     if (row.batchId && tasks.some(t => t.batchId === row.batchId || t.runId === row.batchId)) continue;
     pendingNotices.delete(id);
-    if (!row.viewed) ready.push(row);
+    if (!row.viewed||viewedRunNotice(row)) ready.push(row);
   }
   if (ready.length) notifications.onComplete(ready);
 }
@@ -137,7 +148,7 @@ export function endTask(id: string, expectedSignal?: AbortSignal, outcome?: RunO
   settling.delete(runId);
   if (cancelledRuns.delete(runId)) return;
   useRunTasks.setState(s => ({recent: [row, ...s.recent].slice(0, 30)}));
-  if (!row.viewed) { pendingNotices.set(row.id, row); scheduleNotices(); }
+  if (!row.viewed||viewedRunNotice(row)) { pendingNotices.set(row.id, row); scheduleNotices(); }
 }
 
 /** 节点当前的中止信号（runner 往服务层传） */

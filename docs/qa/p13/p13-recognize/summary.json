@@ -1,0 +1,123 @@
+{
+  "baseline": "2f6083e",
+  "revision": "P13-W1 描述规则修正 R3",
+  "completedAt": "2026-11-06T17:13:45.008Z",
+  "environment": {
+    "workspace": "G:/Project/momo-wt/p13-recognize",
+    "qaPort": 1461,
+    "temp": "G:/Project/momo-wt/p13-recognize/work/build-cache/p13-recognize",
+    "models": "仅隔离桩"
+  },
+  "tests": [
+    {
+      "label": "test-parts-description-stale.mjs",
+      "command": "C:\\Program Files\\nodejs\\node.exe scripts/test-parts-description-stale.mjs",
+      "exitCode": 0,
+      "startedAt": "2026-11-06T17:08:43.448Z",
+      "durationMs": 11555,
+      "passedLines": 16,
+      "log": "work/build-cache/p13-recognize/r3-final/test-parts-description-stale.mjs.log"
+    },
+    {
+      "label": "test-parts-recognition-model-runtime.mjs",
+      "command": "C:\\Program Files\\nodejs\\node.exe scripts/test-parts-recognition-model-runtime.mjs",
+      "exitCode": 0,
+      "startedAt": "2026-11-06T17:08:55.006Z",
+      "durationMs": 10100,
+      "passedLines": 8,
+      "log": "work/build-cache/p13-recognize/r3-final/test-parts-recognition-model-runtime.mjs.log"
+    },
+    {
+      "label": "test-parts-merge-text.mjs",
+      "command": "C:\\Program Files\\nodejs\\node.exe scripts/test-parts-merge-text.mjs",
+      "exitCode": 0,
+      "startedAt": "2026-11-06T17:09:05.107Z",
+      "durationMs": 8867,
+      "passedLines": 37,
+      "log": "work/build-cache/p13-recognize/r3-final/test-parts-merge-text.mjs.log"
+    },
+    {
+      "label": "test-quick-elements-runtime.mjs",
+      "command": "C:\\Program Files\\nodejs\\node.exe scripts/test-quick-elements-runtime.mjs",
+      "exitCode": 0,
+      "startedAt": "2026-11-06T17:09:13.975Z",
+      "durationMs": 115502,
+      "passedLines": 195,
+      "log": "work/build-cache/p13-recognize/r3-final/test-quick-elements-runtime.mjs.log"
+    },
+    {
+      "label": "test-parts-selection-runtime.mjs",
+      "command": "C:\\Program Files\\nodejs\\node.exe scripts/test-parts-selection-runtime.mjs",
+      "exitCode": 0,
+      "startedAt": "2026-11-06T17:11:09.479Z",
+      "durationMs": 44779,
+      "passedLines": 34,
+      "log": "work/build-cache/p13-recognize/r3-final/test-parts-selection-runtime.mjs.log"
+    },
+    {
+      "label": "tsc",
+      "command": "C:\\Program Files\\nodejs\\node.exe node_modules/typescript/bin/tsc --noEmit",
+      "exitCode": 0,
+      "startedAt": "2026-11-06T17:11:54.259Z",
+      "durationMs": 42615,
+      "passedLines": 0,
+      "log": "work/build-cache/p13-recognize/r3-final/tsc.log"
+    },
+    {
+      "label": "build",
+      "command": "C:\\WINDOWS\\system32\\cmd.exe /d /c npm run build -- --configLoader runner --outDir work/build-cache/p13-recognize/dist",
+      "exitCode": 0,
+      "startedAt": "2026-11-06T17:12:36.876Z",
+      "durationMs": 68129,
+      "passedLines": 0,
+      "log": "work/build-cache/p13-recognize/r3-final/build.log"
+    }
+  ],
+  "sameSourcesAfterTestsAndBuild": true,
+  "sources": [
+    {
+      "path": "src/core/partsPrompt.ts",
+      "sha256": "0dbfae787fa37f689dd57d891c2c0277d54d192416dd362a23592e8b10fa5066"
+    },
+    {
+      "path": "src/core/quickElements.ts",
+      "sha256": "d8df942f2ea3677e502da184527cc1805344c808e4b205fe04665ca95d9b1120"
+    },
+    {
+      "path": "src/core/types.ts",
+      "sha256": "a60d4fa227a024673f11e913bb3975ae3c3ef079baa9fe80a55bca4dc391d8b0"
+    },
+    {
+      "path": "src/modules/canvas/QuickElementsPanel.tsx",
+      "sha256": "00341dda88642d33323c79f62c06b6e15074973aaeb87a2f1b75b8fc8889c719"
+    },
+    {
+      "path": "scripts/test-parts-description-stale.mjs",
+      "sha256": "bed8ba630398bb6e8ed9451f76c3e483b7ad83405b6f9d1d44afb0fb0e99cda3"
+    },
+    {
+      "path": "scripts/test-quick-elements-runtime.mjs",
+      "sha256": "cb240fb1aba6462ae65e7c363886d66218e2d13ca29af2fa74d0b2c14b562c66"
+    },
+    {
+      "path": "scripts/test-parts-merge-text.mjs",
+      "sha256": "c184ae04c5cfe37cb6b0faa3c4618f8b4f61bbc2ca151798b519f21f04e006c5"
+    }
+  ],
+  "unverified": [
+    "真实视觉/绘画模型效果",
+    "原生桌面与 Photoshop GUI"
+  ],
+  "audit": {
+    "file": "audit-results.json",
+    "fingerprintUnchanged": true,
+    "readinessUnchanged": true,
+    "diffCheckExitCode": 0,
+    "sameSourcesAfterTestsAndBuild": true
+  },
+  "buildWarnings": [
+    "继承环境 npm store-dir 配置提示",
+    "原有动态/静态混合导入提示",
+    "原有大 chunk 提示"
+  ]
+}

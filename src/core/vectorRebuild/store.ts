@@ -8,6 +8,7 @@ import { auditSvg } from "./svgAudit";
 import { useRunTasks } from "../runControl";
 import { quickElementReady } from "../quickElementRules";
 import { imageFingerprint } from "../imageKey";
+import { probeImageTransparency } from './structured/paletteClient';
 
 /** 与partsText.partBitmapSrc相同的只读取源规则，桥接层不加载OCR/生成依赖。 */
 function partBitmapSrc(item:QuickElementItem):string {
@@ -112,7 +113,7 @@ import { sha256Hex } from "./hash";
 export { sha256Hex } from "./hash";
 export async function probeVectorAsset(src: string, revision: number, signal?: AbortSignal): Promise<VectorSourceProbe & { bytes: Uint8Array }> {
   signal?.throwIfAborted();
-  const { bytes } = await fetchBytes(src);
+  const { bytes, mime } = await fetchBytes(src);
   if (!bytes.byteLength || bytes.byteLength > 96 * 1024 * 1024) throw new Error("图片为空或超过96MB预算");
   signal?.throwIfAborted();
   const url = URL.createObjectURL(new Blob([bytes.slice()]));
@@ -131,12 +132,18 @@ export async function probeVectorAsset(src: string, revision: number, signal?: A
     if (!dims || dims.w < 1 || dims.h < 1 || Math.max(dims.w, dims.h) > 16384 || dims.w * dims.h > 64_000_000) throw new Error("图片无法解码或超过16384边长/64MP预算");
     let hasTransparency = vectorSourceTransparency(hash);
     if (hasTransparency === undefined) {
+      if(typeof Worker!=='undefined'&&typeof OffscreenCanvas!=='undefined'&&typeof createImageBitmap!=='undefined'){
+        try{hasTransparency=await probeImageTransparency(bytes,mime,signal);}
+        catch{signal?.throwIfAborted();} // 源探针保留旧环境兼容；颜色分析本身不在主线程回退。
+      }
+      if(hasTransparency===undefined){
       // 复用已加载的源图，分条读取像素，避免大图额外分配整幅RGBA或再次解码。
       const canvas = document.createElement("canvas"); canvas.width = dims.w; canvas.height = Math.min(256, dims.h);
       const context = canvas.getContext("2d", { willReadFrequently: true });
       if (!context) throw Error("无法探测原图透明像素");
       hasTransparency = false;
       for (let y = 0; y < dims.h && !hasTransparency; y += canvas.height) {
+        await new Promise<void>(resolve=>setTimeout(resolve,0));
         signal?.throwIfAborted();
         const h = Math.min(canvas.height, dims.h - y);
         context.clearRect(0, 0, dims.w, canvas.height);
@@ -145,6 +152,7 @@ export async function probeVectorAsset(src: string, revision: number, signal?: A
         for (let i = 3; i < pixels.length; i += 4) if (pixels[i] < 255) { hasTransparency = true; break; }
       }
       canvas.width = canvas.height = 0;
+      }
       vectorSourceTransparency(hash, hasTransparency);
     }
     return { src, hash, width: dims.w, height: dims.h, revision, bytes, hasTransparency };
@@ -228,7 +236,9 @@ export function assertHostProbe(draft: VectorRebuildDraft, probe: VectorSourcePr
 export function saveVectorDraft(draft: VectorRebuildDraft): VectorRebuildDraft {
   const node=requireActiveDraft(draft);
   if (!Number.isSafeInteger(draft.operationRevision) || draft.operationRevision < 0 || draft.operationRevision >= Number.MAX_SAFE_INTEGER - 1) throw new Error("草稿操作版本超出安全范围");
-  const saved = { ...draft, operationRevision: draft.operationRevision + 1 };
+  const checked=asVectorRebuildDraft(draft);
+  if(!checked)throw Error('矢量草稿格式损坏，未写入');
+  const saved = { ...draft, ...checked, operationRevision: draft.operationRevision + 1 };
   const part=partSnapshots.get(node);
   if (part) return savePartDraft(part,saved);
   useBoard.getState().updateData(draft.nodeId, { vectorRebuild: saved }, { result: true, boardId: draft.boardId });
@@ -250,7 +260,9 @@ export function replaceVectorDraft(node: AppNode, next: VectorRebuildDraft, expe
   const actual = readVectorDraft(node);
   if (actual?.id !== expected?.id || actual?.operationRevision !== expected?.operationRevision) throw new Error("草稿已被另一窗口更新");
   const history = (node.data as Record<string, unknown>).vectorRebuildHistory;
-  const saved = { ...next, operationRevision: 1 };
+  const checked=asVectorRebuildDraft(next);
+  if(!checked)throw Error('矢量草稿格式损坏，未写入');
+  const saved = { ...next, ...checked, operationRevision: 1 };
   const patch: Record<string, unknown> = { vectorRebuild: saved };
   if (actual) patch.vectorRebuildHistory = [...(Array.isArray(history) ? history : []), actual];
   s.updateData(node.id, patch, { result: true, boardId: next.boardId });
@@ -259,7 +271,9 @@ export function replaceVectorDraft(node: AppNode, next: VectorRebuildDraft, expe
 
 /** 所有单件写回均经作业编辑口；同步提交前已完成元数据，订阅不会看见半更新版本。 */
 function savePartDraft(target:PartVectorTarget, draft:VectorRebuildDraft, previous?:VectorRebuildDraft):VectorRebuildDraft {
-  const saved:VectorRebuildDraft={...draft,partsTarget:targetMetadata(target,target.job.revision+1)};
+  const checked=asVectorRebuildDraft(draft);
+  if(!checked)throw Error('拆件矢量草稿格式损坏，未写入');
+  const saved:VectorRebuildDraft={...draft,...checked,partsTarget:targetMetadata(target,target.job.revision+1)};
   const canonical={...saved,nodeId:partVectorTargetId(target.sourceNodeId,target.itemId)};
   const history=[...(target.item.vectorRebuildHistory??[])];
   if (previous && target.item.vectorRebuild) history.push(target.item.vectorRebuild);

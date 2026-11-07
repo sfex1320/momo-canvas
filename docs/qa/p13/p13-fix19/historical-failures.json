@@ -1,0 +1,102 @@
+{
+  "baseline": "38cbc0a6de3cd379e12c9cc4d1cf4e0502fcbe4c",
+  "comparison": "原脚本与基线 blob 逐字节（规范换行）比较；实际日志均在缺历史输入处失败，涉及的矢量产品源码亦与基线一致；未改旧断言。",
+  "rows": [
+    {
+      "script": "test-vector-structured-joints.mjs",
+      "reason": "缺历史画板 1.png",
+      "code": 1,
+      "sourceMatchesBaseline": true,
+      "classification": "expected-failure",
+      "log": "work/build-cache/p13-fix19/integ/test-vector-structured-joints/run-2026-11-06T23-44-53-204Z.log"
+    },
+    {
+      "script": "test-vector-structured-manual.mjs",
+      "reason": "缺历史画板 1.png",
+      "code": 1,
+      "sourceMatchesBaseline": true,
+      "classification": "expected-failure",
+      "log": "work/build-cache/p13-fix19/integ/test-vector-structured-manual/run-2026-11-06T23-44-53-204Z.log"
+    },
+    {
+      "script": "test-vector-structured-refit.mjs",
+      "reason": "缺历史画板 1.png",
+      "code": 1,
+      "sourceMatchesBaseline": true,
+      "classification": "expected-failure",
+      "log": "work/build-cache/p13-fix19/integ/test-vector-structured-refit/run-2026-11-06T23-44-53-204Z.log"
+    },
+    {
+      "script": "test-vector-svg-audit.mjs",
+      "reason": "缺 11 份真实 V2 SVG 夹具（当前为 0）；其余四个审计用例通过",
+      "code": 1,
+      "sourceMatchesBaseline": true,
+      "classification": "expected-failure",
+      "log": "work/build-cache/p13-fix19/integ/test-vector-svg-audit/run-2026-11-06T23-44-53-204Z.log"
+    },
+    {
+      "script": "test-parts-clean.mjs",
+      "reason": "缺 P9b 冻结 partsClean.ts 历史源码夹具",
+      "code": 1,
+      "sourceMatchesBaseline": true,
+      "classification": "expected-failure",
+      "log": "work/build-cache/p13-fix19/integ/test-parts-clean/run-2026-11-06T23-44-53-204Z.log"
+    },
+    {
+      "script": "test-parts-mask.mjs",
+      "reason": "缺历史去字夹具 notext-p02.png",
+      "code": 1,
+      "sourceMatchesBaseline": true,
+      "classification": "expected-failure",
+      "log": "work/build-cache/p13-fix19/integ/test-parts-mask/run-2026-11-06T23-44-53-204Z.log"
+    },
+    {
+      "script": "test-vector-alpha-native.mjs",
+      "reason": "缺历史 duck-2880 / 画板原图",
+      "code": 1,
+      "sourceMatchesBaseline": true,
+      "classification": "expected-failure",
+      "log": "work/build-cache/p13-fix19/integ/test-vector-alpha-native/run-2026-11-06T23-44-53-204Z.log"
+    },
+    {
+      "script": "test-vector-structured-automatic.mjs",
+      "reason": "缺画板原图及历史语义证据",
+      "code": 1,
+      "sourceMatchesBaseline": true,
+      "classification": "expected-failure",
+      "log": "work/build-cache/p13-fix19/integ/test-vector-structured-automatic/run-2026-11-06T23-44-53-204Z.log"
+    },
+    {
+      "script": "test-vector-structured-parity.mjs",
+      "reason": "缺画板原图及历史语义证据",
+      "code": 1,
+      "sourceMatchesBaseline": true,
+      "classification": "expected-failure",
+      "log": "work/build-cache/p13-fix19/integ/test-vector-structured-parity/run-2026-11-06T23-44-53-204Z.log"
+    },
+    {
+      "script": "test-vector-structured-simplify.mjs",
+      "reason": "缺历史 duck-192.png",
+      "code": 1,
+      "sourceMatchesBaseline": true,
+      "classification": "expected-failure",
+      "log": "work/build-cache/p13-fix19/integ/test-vector-structured-simplify/run-2026-11-06T23-44-53-204Z.log"
+    },
+    {
+      "script": "test-vector-svg-structure.mjs",
+      "reason": "缺历史 duck-192.png",
+      "code": 1,
+      "sourceMatchesBaseline": true,
+      "classification": "expected-failure",
+      "log": "work/build-cache/p13-fix19/integ/test-vector-svg-structure/run-2026-11-06T23-44-53-204Z.log"
+    },
+    {
+      "script": "test-run-task-coverage.mjs",
+      "reason": "已知长任务登记清单与当前源码不一致",
+      "code": 1,
+      "sourceMatchesBaseline": true,
+      "classification": "expected-failure",
+      "log": "work/build-cache/p13-fix19/integ/test-run-task-coverage/run-2026-11-06T23-44-53-204Z.log"
+    }
+  ]
+}

@@ -1,0 +1,202 @@
+{
+  "checks": [
+    "W2+W5 纯文字件与内存缓存",
+    "W11+W2 PDF 图层与纯文字件",
+    "W10+W1+W4 撤销、模型菜单与溯源打开",
+    "W3+W7 并行重绘、分段耗时与小窗百分比",
+    "W6+W5 优化切换与候选瘦身"
+  ],
+  "cases": {
+    "W2+W5 纯文字件与内存缓存": {
+      "requests": 0,
+      "method": "text-only",
+      "cached": true,
+      "enumerable": false,
+      "serialized": false,
+      "texts": [
+        "2027"
+      ],
+      "ready": true
+    },
+    "W11+W2 PDF 图层与纯文字件": {
+      "error": "",
+      "requests": 0,
+      "call": {
+        "cmd": "parts_vector_pdf",
+        "args": {
+          "svgPath": "/stub/assets/.momo_export_i0_a_0R-np_svg.bin",
+          "outPath": "/export/P13_3840×1920_原位矢量总稿.pdf",
+          "wMm": 325.12,
+          "hMm": 162.56,
+          "allowEmbeddedImages": false,
+          "allowLiveText": true
+        }
+      },
+      "texts": [
+        "2027"
+      ],
+      "images": 0,
+      "groups": 1
+    },
+    "W10+W1+W4 撤销、模型菜单与溯源打开": {
+      "before": {
+        "model": "qa::gpt-4.1",
+        "items": [
+          "A",
+          "B",
+          "C"
+        ]
+      },
+      "after": {
+        "model": "qa::gpt-4.1",
+        "items": [
+          "A",
+          "B",
+          "C"
+        ],
+        "requests": 0
+      }
+    },
+    "W3+W7 并行重绘、分段耗时与小窗百分比": {
+      "peak": 3,
+      "requests": 6,
+      "usage": 6,
+      "status": [
+        "done",
+        "done",
+        "done",
+        "done",
+        "done",
+        "done"
+      ],
+      "timings": [
+        {
+          "preprocessMs": 47,
+          "modelMs": 395,
+          "checkMs": 42,
+          "removeTextMs": 85,
+          "totalMs": 592
+        },
+        {
+          "preprocessMs": 57,
+          "modelMs": 388,
+          "checkMs": 39,
+          "removeTextMs": 88,
+          "totalMs": 594
+        },
+        {
+          "preprocessMs": 58,
+          "modelMs": 387,
+          "checkMs": 32,
+          "removeTextMs": 64,
+          "totalMs": 689
+        },
+        {
+          "preprocessMs": 57,
+          "modelMs": 366,
+          "checkMs": 32,
+          "removeTextMs": 64,
+          "totalMs": 926
+        },
+        {
+          "preprocessMs": 55,
+          "modelMs": 359,
+          "checkMs": 34,
+          "removeTextMs": 64,
+          "totalMs": 924
+        },
+        {
+          "preprocessMs": 47,
+          "modelMs": 357,
+          "checkMs": 34,
+          "removeTextMs": 67,
+          "totalMs": 1024
+        }
+      ],
+      "percent": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        17,
+        33,
+        33,
+        50,
+        50,
+        50,
+        50,
+        50,
+        50,
+        50,
+        50,
+        50,
+        67,
+        83,
+        83,
+        100
+      ],
+      "observed": [
+        "33%"
+      ]
+    },
+    "W6+W5 优化切换与候选瘦身": {
+      "compact": {
+        "count": 1,
+        "selected": "integ-copy-0",
+        "active": "before"
+      },
+      "final": {
+        "count": 1,
+        "svgRestored": true,
+        "execution": "done"
+      }
+    }
+  }
+}

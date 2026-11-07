@@ -1,0 +1,82 @@
+[
+  {
+    "file": "src/core/quickElements.ts",
+    "sha256": "0474097919123d4e40d285aeab53004b8199ee2695b899fa4c4f81338e2883ed"
+  },
+  {
+    "file": "src/core/quickElementRules.ts",
+    "sha256": "9e68b2ca9da10a9182598d1f3703e9cdf5b916621cc3beb9919339cec1589243"
+  },
+  {
+    "file": "src/core/partsText.ts",
+    "sha256": "47e184b9afee4b01487478c481c4fcb588e9398079aa88aa5a0b6b0287a01035"
+  },
+  {
+    "file": "src/core/services/posterLocal.ts",
+    "sha256": "4ec5ca223e727fa3d40efa318e59cf04f4c7e0bb47ed8f5ff6f4b35162b5ccaa"
+  },
+  {
+    "file": "src/core/posterEnv.ts",
+    "sha256": "94fb68aaa0ebde12d21cc0b282bac8f93cc0d21ff9da528559f1b06df604b22b"
+  },
+  {
+    "file": "src/core/types.ts",
+    "sha256": "b20818fbe4fdc560c5f084102be35c5e77fb30cf9a3ae226e06c94ffeeac6107"
+  },
+  {
+    "file": "src/modules/canvas/parts/PartsStatusBar.tsx",
+    "sha256": "2dc51ff3172cb8d0deb67c64868d72b4f888f4bf99716e24835b39df210691f2"
+  },
+  {
+    "file": "src-tauri/src/poster_local.rs",
+    "sha256": "2ab567b6f4370c8428b010e4d9d36517d7e1636564e7264d20c635cf241d2932"
+  },
+  {
+    "file": "tools/poster/worker.py",
+    "sha256": "f5aea751eccff63c7a45b1978235744d7edff2e2ba9ded8c71e37eb7d61cfc1a"
+  },
+  {
+    "file": "tools/poster/setup.ps1",
+    "sha256": "1929474ea442bfba64a560cbcfa9d35f6daa7f82e00d1de33ecea983a62b254f"
+  },
+  {
+    "file": "scripts/test-quick-elements-runtime.mjs",
+    "sha256": "44b32c16de6089c62787050f607d73925d238bb87e6c4003b710f9a4a2066762"
+  },
+  {
+    "file": "scripts/test-parts-text-only.mjs",
+    "sha256": "82105d566d6bfe730d0f329d9230e7f60bb34708ef29eded47cbe9640e813468"
+  },
+  {
+    "file": "scripts/test-parts-redraw-parallel-runtime.mjs",
+    "sha256": "042582f164c8cea472e12cfd0c62bbb22c16c08fec8af7a70a3e2ab0a55704ea"
+  },
+  {
+    "file": "scripts/p13-ocr-recall.mjs",
+    "sha256": "fb63a5c20ea5d4edbabbd4c3ea6f22ed41d06e41b0fb82bd01c0dfc6482358ba"
+  },
+  {
+    "file": "scripts/p13-redraw-bench.mjs",
+    "sha256": "c89cf066f22967dfed8b6df6b1e2ed2986fab8df2c16d9dcbdf5e1d7a07e5c12"
+  },
+  {
+    "file": "scripts/p13-speed-harness.mjs",
+    "sha256": "63eadd45e41a6247183f806d49fcb2689c28777dd74725f9d5618f1f9f3d165b"
+  },
+  {
+    "file": "scripts/p13-local-runner.mjs",
+    "sha256": "f555e581d353a90a3a8d8f1cabdc92acb31cc517c90cbf445921cee0c659d800"
+  },
+  {
+    "file": "scripts/p13-speed-validate.mjs",
+    "sha256": "e54354a6e092a7e68a3760b7807a5536a6bd2f92d869bc5bd58d8cb909f6c980"
+  },
+  {
+    "file": "scripts/test-photoshop-tiff-runtime.mjs",
+    "sha256": "b2253530e5bea417afbdc552a5ceeda2e02dcda32fb7c7d078b7b92eac688f93"
+  },
+  {
+    "file": "scripts/p13-serve-subprocess.mjs",
+    "sha256": "a80c2056d8b620a5b5127b09e5bb41bbd8ecb29dbb8987eac1d16241dce98ef3"
+  }
+]

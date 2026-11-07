@@ -1,0 +1,150 @@
+{
+  "baselineTree": "9f04125278a900a6c6c70ac350c3ee646734bc65",
+  "files": [
+    {
+      "path": "src/core/partsTextColor.ts",
+      "sha256": "f55de7b9fd6b1e3d59aeeca0de10d634b621ce84baa9ce406e8c17575c53bb4c",
+      "baselineSha256": "74308748ef23679909a94318d5749ec5f7cd175961f08c37d278cf8eda048f6e",
+      "changed": true,
+      "crlf": 129,
+      "newlines": 129
+    },
+    {
+      "path": "src/core/partsTextSheet.ts",
+      "sha256": "9eaa1988bd083649f7be0c5e51c269f685e7d1e2c9f2aa84e6bab1ab92ce6127",
+      "baselineSha256": "5a8c80a292a982cf230ea729e8de71bd7de919853b73cc12200728b53e787d33",
+      "changed": true,
+      "crlf": 137,
+      "newlines": 137
+    },
+    {
+      "path": "src/core/partsFontMatch.ts",
+      "sha256": "47280cb00ae99a866f4c43162f566b40c1063de24084f71a7925fbb53c385f9d",
+      "baselineSha256": "b8e6214bde99e9e0bec4e8c527831bda50f4fe4dd2d82f50dbdae7c58ef61a07",
+      "changed": true,
+      "crlf": 325,
+      "newlines": 325
+    },
+    {
+      "path": "src/core/partsAssembly.ts",
+      "sha256": "097a980fd97f2b497378a0c5431fcdaeaff663251448a5aa2a5bb3ddbbe4d2b6",
+      "baselineSha256": "0cf9a8da9bacbceea44e21c2d07da0d975ae2b47f14ee257c79ee8f0622e768f",
+      "changed": true,
+      "crlf": 623,
+      "newlines": 623
+    },
+    {
+      "path": "scripts/test-parts-text-color-real.mjs",
+      "sha256": "fadfc02cfdb9631c988b0272ea3cbcdc865c03077968fad3d097e12d6a48e62b",
+      "baselineSha256": "c3dcff6afb64495a386fb1b62b3a994080f1d5f0052e2a5e1d8f6856449199dc",
+      "changed": true,
+      "crlf": 61,
+      "newlines": 61
+    },
+    {
+      "path": "scripts/test-parts-text-quality.mjs",
+      "sha256": "c3ff3515e05aa5d187f0cc9c0d0baa2f5064c86c7d4f4dcbd691aaa17b49e559",
+      "baselineSha256": null,
+      "changed": true,
+      "crlf": 0,
+      "newlines": 41
+    },
+    {
+      "path": "scripts/test-parts-text-quality-runtime.mjs",
+      "sha256": "8c4fbca6a6884cdceda74f91a0bf2dda371eecc8fe24e870a76ddf83f692ee09",
+      "baselineSha256": null,
+      "changed": true,
+      "crlf": 0,
+      "newlines": 109
+    },
+    {
+      "path": "scripts/run-p13-textq-regressions.mjs",
+      "sha256": "a6d72643272bad819253a2fabc5f9699af1860be73400f1696d3c86f9935d572",
+      "baselineSha256": null,
+      "changed": true,
+      "crlf": 0,
+      "newlines": 12
+    },
+    {
+      "path": "scripts/qa/p13-text-harness.mjs",
+      "sha256": "2cbe44aba4a7fe6ef8a1b7bb11feb13a45f3107a56524e2aedb44da7e8e84dfc",
+      "baselineSha256": "d3d329df88d323605645077df53d8e33e9bee533eddc35ab3c894dea52f97050",
+      "changed": true,
+      "crlf": 27,
+      "newlines": 27
+    },
+    {
+      "path": "scripts/qa/p13-parts-runtime.mjs",
+      "sha256": "ac90a539447fe0cec98108afa8755efd086880b6e09694324afb524d5d2846df",
+      "baselineSha256": "6d1bf7121026de6408620d985f1eda8168bf9782b4b31c11aef7b1a4a5b7a885",
+      "changed": true,
+      "crlf": 31,
+      "newlines": 31
+    },
+    {
+      "path": "scripts/p12-group-harness.mjs",
+      "sha256": "6c9e3717fbbf8e24f35c06531f4712964565287d2491ddd920e743304cdd62bc",
+      "baselineSha256": "6f4dffbaf4944d0ec004f057a7f022b4255e966611625b709cd3b447c229a90d",
+      "changed": true,
+      "crlf": 79,
+      "newlines": 79
+    },
+    {
+      "path": "scripts/test-parts-ocr-auto-runtime.mjs",
+      "sha256": "69b96016e08734e58268d1476ea803674d26670bd92c479a330a9b286a3c1cb4",
+      "baselineSha256": "96aa0881ba0066c0659bf62b158ab9fd77381e92bfe1de483127eb6728b4a79f",
+      "changed": true,
+      "crlf": 106,
+      "newlines": 106
+    }
+  ],
+  "revision": "r2",
+  "r2ChangedSources": [
+    "src/core/partsAssembly.ts",
+    "src/core/partsTextColor.ts",
+    "scripts/test-parts-text-quality.mjs",
+    "scripts/test-parts-text-quality-runtime.mjs"
+  ],
+  "r2Artifacts": [
+    {
+      "path": "docs/qa/p13/p13-textq/README.md",
+      "sha256": "f4bf96ce80a7203eeecec9e43bbc7cba5ecb83d54d53d887f5626335295dbfdb"
+    },
+    {
+      "path": "docs/qa/p13/p13-textq/color-rows.md",
+      "sha256": "5283b35efa1c92983c356863afeeb03ca58f121b2b09b5f925b06352421d6a90"
+    },
+    {
+      "path": "docs/qa/p13/p13-textq/color-real.json",
+      "sha256": "56d8ae2e8e6dc1dfab429700c7413aa239a9688195065922815a3511013fecfa"
+    },
+    {
+      "path": "docs/qa/p13/p13-textq/text-quality.json",
+      "sha256": "1f45d9101caa344e43a3cadc0886779993b58a8bb37a8a78613107f50f1bc07d"
+    },
+    {
+      "path": "docs/qa/p13/p13-textq/text-quality-runtime.json",
+      "sha256": "d20bda65988140cf0d8bdf2680ae1a6d93e10e0c8311f2b86687b8af5b1602af"
+    },
+    {
+      "path": "docs/qa/p13/p13-textq/assembly-dedup.png",
+      "sha256": "65875fefb1e21bc588e23cbde1faf30566dbd89ba38f36be12893fd11009cacc"
+    },
+    {
+      "path": "docs/qa/p13/p13-textq/regressions.json",
+      "sha256": "63d92398aa0f27d9dd402717a81d22548d8c88ff03db7c3845bda48aeffeeb5a"
+    },
+    {
+      "path": "docs/qa/p13/p13-textq/r2-checks.json",
+      "sha256": "d86e91f88c6a8295d9db2af5c8cbdc0b82e26b0d2674870d7c245f4655572d6c"
+    },
+    {
+      "path": "docs/qa/p13/p13-textq/r2-input-audit.json",
+      "sha256": "86f6b1257e9b7a3f9b12dd06de703d0c41f183c99ddc3be59ec2a481d1228d58"
+    },
+    {
+      "path": "docs/qa/p13/p13-textq/summary.json",
+      "sha256": "11bbfab408e817de0ab221a8b725ebaed6691008130c148425bf9d2dab60127a"
+    }
+  ]
+}

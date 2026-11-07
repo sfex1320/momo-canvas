@@ -1,0 +1,36 @@
+{
+  "assembly": {
+    "baseline": {
+      "command": "node work/build-cache/p13-perf/assembly-baseline.mjs",
+      "exitCode": 1,
+      "p95": 22.699999999720603,
+      "max": 30.399999999674037,
+      "source": "harness baseline:true：HEAD（2f6083e）partsAssembly 与原 UI 调用路径，其余依赖保持本工作区",
+      "log": "work/build-cache/p13-perf/assembly-baseline.log"
+    },
+    "after": {
+      "exitCode": 1,
+      "p95": 19.9000000001397,
+      "max": 29.59999999962747,
+      "checksBeforeFailure": 13
+    }
+  },
+  "core": {
+    "baseline": {
+      "command": "node work/build-cache/p13-perf/core-baseline.mjs",
+      "exitCode": 1,
+      "source": "所有 src 模块由 git show 2f6083e 加载",
+      "log": "work/build-cache/p13-perf/core-baseline.log"
+    },
+    "after": {
+      "exitCode": 1,
+      "log": "work/build-cache/p13-perf/test-vector-rebuild-core.mjs.log"
+    },
+    "sameMissingExports": [
+      "toDataUrl",
+      "shrinkForVision",
+      "useUi",
+      "parseJsonLoose"
+    ]
+  }
+}

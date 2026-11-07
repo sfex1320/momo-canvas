@@ -1,0 +1,118 @@
+scripts\collect-app.mjs:343:- 桌面快捷方式：每次启动核对目标路径（COM IShellLink 直写 .lnk）；缺失则创建、旧链接则更新为当前程序、正确则跳过
+src-tauri\src\comfy_launcher.rs:66:            "exe" | "lnk" if lower.contains("绘世") || lower.contains("comfyui") => Some(("ComfyUI 软件启动器".into(), None)),
+src-tauri\src\app_shortcuts.rs:15: $links=@($roots | ForEach-Object {Get-ChildItem -LiteralPath $_ -Filter '*.lnk' -Recurse -ErrorAction SilentlyContinue})
+src-tauri\src\app_shortcuts.rs:24:if ([IO.Path]::GetExtension($p) -eq '.lnk') {$link=(New-Object -ComObject WScript.Shell).CreateShortcut($p); if ($link.TargetPath) {$target=$link.TargetPath}}
+src-tauri\src\app_shortcuts.rs:63:            let file=dir.join(format!("{:x}.lnk",Sha256::digest(&bytes)));
+src-tauri\src\app_shortcuts.rs:79:        if !["exe","lnk","bat","cmd","appref-ms"].contains(&ext.as_str()) {return Err("请选择软件启动文件".into());}
+src-tauri\src\app_shortcuts.rs:84:            let meta=if ext=="lnk" && asset.is_some(){Some(inspect(&path,"")?)}else{None};
+src-tauri\src\app_shortcuts.rs:109:        let path=root.join("中文 软件启动.lnk");
+src-tauri\src\shortcut.rs:3://! 实现方式：Windows COM IShellLink + IPersistFile 直接生成 .lnk 文件，
+src-tauri\src\shortcut.rs:46:    // 名称去非法字符（文件名不允许的字符替换掉），防止用户可见名写出非法 .lnk 文件名
+src-tauri\src\shortcut.rs:80:        let lnk_path = find_existing_shortcut(&desktops, &exe)?
+src-tauri\src\shortcut.rs:82:        sync_shortcut_file(&lnk_path, &exe)
+src-tauri\src\shortcut.rs:88:    let preferred = desktop.join(format!("{name}.lnk"));
+src-tauri\src\shortcut.rs:99:        let path = desktop.join(format!("{name}{suffix}.lnk"));
+src-tauri\src\shortcut.rs:136:                .filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("lnk")))
+src-tauri\src\shortcut.rs:168:/// 把文件同步与桌面定位分开，回归测试只操作临时 .lnk，不修改用户桌面。
+src-tauri\src\shortcut.rs:171:    lnk_path: &std::path::Path,
+src-tauri\src\shortcut.rs:195:    let lnk_text = lnk_path.to_string_lossy().into_owned();
+src-tauri\src\shortcut.rs:196:    let existed = lnk_path.exists();
+src-tauri\src\shortcut.rs:197:    let lnk_w = to_wide(&lnk_text);
+src-tauri\src\shortcut.rs:211:            let loaded = old_file.Load(PCWSTR(lnk_w.as_ptr()), STGM_READ).is_ok();
+src-tauri\src\shortcut.rs:223:                    path: lnk_text,
+src-tauri\src\shortcut.rs:253:        // IShellLinkW → IPersistFile 接口转换后落盘为 .lnk
+src-tauri\src\shortcut.rs:258:            .Save(PCWSTR(lnk_w.as_ptr()), true)
+src-tauri\src\shortcut.rs:264:            path: lnk_text,
+src-tauri\src\shortcut.rs:299:        let link = dir.join("MOMO 智能画布.lnk");
+src-tauri\src\shortcut.rs:319:        let renamed = dir.join("我的创作画布.lnk");
+src\core\directorContinuity.ts:103:export function rebuildCapsule(projectId: string, segmentId: string): void {
+src\core\directorContinuity.ts:121:export function capsuleStatusLabel(project: DirectorProject, segmentId: string): { text: string; stale: boolean } | null {
+src\core\charPresets.ts:133:export const CHAR_PRESETS: CharPreset[] = [
+src\core\comfyBindings.ts:43:export function suggestBindings(tpl: ComfyTemplate, variant: ComfyVariant): SlotSuggestion[] {
+src\core\comfyBindings.ts:96:export function validateBindings(tpl: ComfyTemplate, variant: ComfyVariant): BindingValidation {
+src\core\comfyBindings.ts:144:export function resolveSlotWrites(
+src\core\comfyBindings.ts:185:export function workflowFingerprint(tpl: ComfyTemplate, variantId?: string): string {
+src\core\comfyBindings.ts:204:export function markVerified(tpl: ComfyTemplate, variantId: string): ComfyVariant[] {
+src\core\comfyBindings.ts:205:  const fp = workflowFingerprint(tpl, variantId);
+src\core\codexBridge.ts:9:export const CODEX_IMAGE_MODEL="codex-image";
+src\core\backgroundSession.ts:8:export function forgetBackgroundSession(key: string) { sessions.delete(key); }
+src\core\aiPresets.ts:179:export function aiPresetById(id: string | undefined): AiPreset | undefined {
+src\core\comfyRuntime.ts:46:  const path=await open({title:"选择 ComfyUI 启动器或启动脚本",filters:[{name:"启动文件",extensions:["exe","bat","cmd","lnk"]}]});
+src\core\directorTimeline.ts:117:export function reorderSegment(
+src\core\directorTimeline.ts:153:export function nudgeSegment(projectId: string, segId: string, dir: -1 | 1): void {
+src\core\directorTimeline.ts:320:export function audioAssetUrls(project: DirectorProject): string[] {
+src\core\elementSplit.ts:24:export const ELEMENT_ROLE_LABEL: Record<ElementRole, string> = {
+src\core\gridPresets.ts:98:export function presetForN(n: number): GridPreset {
+src\core\elementFlatPlan.ts:15:export const FLAT_VIEW_LABEL = { front: "正面平面稿", back: "背面推定稿", bottom: "底面推定稿" };
+src\core\elementFlatPlan.ts:24:export function flatElementPrompt(name: string, text: string | undefined, options: ElementFlatOptions) {
+src\core\elementFlatPlan.ts:31:    `本次唯一输出：${FLAT_VIEW_LABEL[options.view]}。${view}`,
+src\core\directorExport.ts:412:export function collectAudioUrls(project: DirectorProject): string[] {
+src\core\directorExport.ts:435:export function generateSrt(project: DirectorProject): string {
+src\core\directorExport.ts:460:export function generateShotList(project: DirectorProject): string {
+src\core\directorExport.ts:489:export function generateProjectManifest(project: DirectorProject): string {
+src\core\directorMigration.ts:14:import { parseH3PromptBody } from "./studio/h3Bilingual";
+src\core\directorMigration.ts:120:          const en = parseH3PromptBody(seg.promptFinalOverride ?? seg.promptOverride ?? "", seg.summary);
+src\core\directorRefs.ts:37:export const MEDIA_SEMANTIC_LABEL: Partial<Record<ComfySemantic, string>> = {
+src\core\directorEngine.ts:19:import { parseH3PromptBody } from "./studio/h3BilingualCore";
+src\core\directorEngine.ts:799:      const parsed = parseH3PromptBody(cleaned, seg.summary);
+src\core\directorQuick.ts:32:export const QUICK_MODES: QuickModeDef[] = [
+src\core\directorQuick.ts:43:export const QUICK_TERM_LABELS: Record<string, string> = {
+src\core\directorQuick.ts:55:export function matchRecipeForMode(project: DirectorProject, modeId: string): { recipeId: string | null; hint: string } {
+src\core\directorQuick.ts:56:  const mode = QUICK_MODES.find((m) => m.id === modeId);
+src\core\directorQuick.ts:88:export function applyQuickMode(projectId: string, modeId: string): boolean {
+src\core\directorQuick.ts:91:  const { recipeId } = matchRecipeForMode(proj, modeId);
+src\core\directorQuick.ts:93:  const mode = QUICK_MODES.find((m) => m.id === modeId);
+src\core\directorQuick.ts:106:export const HARDWARE_TIERS: Array<{ value: HardwareTier; label: string; desc: string }> = [
+src\core\directorQuick.ts:117:export function applyHardwareTier(projectId: string, tier: HardwareTier): void {
+src\core\directorPrompt.ts:184:export const H3_SECTION_LABELS: Record<string, string> = {
+src\core\directorPrompt.ts:194:export const H3_META_LABELS: Record<string, string> = {
+src\core\directorPrompt.ts:221:export function parseH3Prompt(text: string): ParsedH3Prompt | null {
+src\core\directorPrompt.ts:329:export function promptSourceMap(project: DirectorProject, segment: DirectorSegment, finalText: string): PromptSourcePart[] {
+src\core\imageInfo.ts:93:export function exactRatio(w: number, h: number): string {
+src\core\lnk.ts:2: * Windows .lnk（Shell Link，MS-SHLLINK）二进制解析 — 只取目标路径
+src\core\lnk.ts:4: * 但 .lnk 快捷方式文件的字节里写着目标路径，借此支持「把快捷方式拖进来固定」。
+src\core\lnk.ts:34:/** 解析 .lnk 目标路径；非法/网络路径等解析不出时返回 null */
+src\core\lnk.ts:35:export function parseLnkTarget(bytes: Uint8Array): string | null {
+src\core\localModelRegistry.ts:237:export function defaultLocalModelId(): string {
+src\core\skillEngine.ts:67:export function variableOptions(v: SkillVariable): string[] {
+src\modules\settings\shared.tsx:81:export function IcEditSmall() {
+src\core\utils.ts:12:export function fmtTime(ts: number) {
+src\modules\settings\SetUI.tsx:66:export function SetToggle({ label, desc, help, on, onChange, disabled }: { label: ReactNode; desc?: ReactNode; help?: ReactNode; on: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
+src\core\types.ts:693:  modelRevision?: string; workflowFingerprint?: string; layerPlanFingerprint?: string;
+src\core\types.ts:2811:  workflowFingerprint?: string;
+src\core\services\webSearch.ts:47:export function canUseMiniMaxSearch(card: Pick<ModelCard, "baseUrl" | "model">): boolean {
+src\core\poster\state.ts:15:  const decomposition={requestFormat:'poster-masks-v1-ming-ownership-v4',engine:job.splitEngine??'ming',inference:job.inferenceTier??job.inferenceSize,model:job.modelRevision,workflow:job.workflowFingerprint,plan:job.plan??job.layerPlanFingerprint,seed:job.seed};
+src\core\poster\pipeline.ts:54: const job:PosterJob={schemaVersion:1,id:`poster_${uid(12)}`,boardId,sourceNodeId,sourceHash,sourceSrc:src,inputRevision:0,revision:0,stage:'draft',sourceSize,inferenceSize,inferenceTier:1024,outputSize,sourceToInference:containPosterMatrix(sourceSize,inferenceSize),inferenceToOutput:containPosterMatrix(inferenceSize,outputSize),layers:[],texts:[],issues:[],completedStages:{},seed:20260925,ocrRevision:'paddleocr-3.3.2-ppocrv5',modelRevision:'MING-INT8-3c2e514',workflowFingerprint:JSON.stringify(posterTemplate(1024).workflow)};
+src\core\poster\pipeline.ts:84: if(stage==='decomposing')job={...job,workflowFingerprint:job.splitEngine&&job.splitEngine!=='ming'?'poster-masks-qwen21-v1':JSON.stringify(posterTemplate(input.inferenceTier??1024).workflow)};
+src\core\poster\pipeline.ts:244: const report={version:1,sourceHash:job.sourceHash,modelRevision:job.modelRevision,workflowFingerprint:job.workflowFingerprint,planSkillFingerprint:job.planSkillFingerprint,layers:job.layers.map(({src,...layer})=>layer),texts:job.texts,width:job.outputSize.width,height:job.outputSize.height,inference:job.inferenceSize,dpi,textLayers:job.texts.filter(t=>t.mode==='editable').map(t=>({text:t.confirmedText,font:t.fontPostScriptName})),issues:job.issues,notice:'Photoshop 首次打开可能提示更新文字；点击更新后可编辑，另提供原生 Photoshop 脚本交付包。'};
+src\core\studio\videoSpec.ts:126:export function parseVideoSpecFromPrefix(prefix: string): SegmentVideoSpec {
+src\core\studio\skillRoute.ts:37:export function isGenerationSkill(sk: MomoSkill): boolean {
+src\core\studio\skillRoute.ts:115:export function applySkillStack(prompt: string, stack: RoutedSkill[]): { prompt: string; snapshots: SkillRunSnapshot[] } {
+src\core\studio\projectWorkspace.ts:341:  const { parseH3PromptBody } = await import("./h3BilingualCore");
+src\core\studio\projectWorkspace.ts:353:      const zh = parseH3PromptBody(pair.zh, sg.summary);
+src\core\studio\h3Authoring.ts:12:import {extractDialogue,parseH3PromptBody} from "./h3BilingualCore";
+src\core\studio\h3Authoring.ts:50:  patchH3Authoring(pid,sid,{promptOverride:a.enDraft,h3Prompt:{en:parseH3PromptBody(a.enDraft,seg.summary),zh:parseH3PromptBody(a.reviewDraft,seg.summary),source:"skill",syncStatus:"synced",generatedAt:Date.now()},h3Authoring:{zh:a.zh,rules:a.rules},dialogue});
+src\core\runControl.ts:14:export const RUN_EDITORS: readonly RunEditor[] = ["vector", "quick", "poster", "planar", "scene", "director", "media", "edit"];
+src\core\retry.ts:78:export const xfetchIdempotent = (input: string | URL, init?: RequestInit) =>
+src\core\studio\imageStudio.ts:217:export function imageEngineStatus(): { comfyHost: string; providerReady: boolean } {
+src\core\studio\h3BilingualCore.ts:90:export function parseH3PromptBody(body: string, fallbackTitle = ""): H3PromptLanguageData {
+src\core\studio\h3BilingualCore.ts:280:  const en = parseH3PromptBody(enBody, fallbackTitle);
+src\core\studio\h3BilingualCore.ts:281:  const zh = zhBody ? parseH3PromptBody(zhBody, fallbackTitle) : undefined;
+src\core\studio\h3Bilingual.ts:12:import { parseH3PromptBody, extractDialogue, extractContinuityMode, pairBilingualDocs, h3PatchForSegment, validateZhAgainstEn } from "./h3BilingualCore";
+src\core\studio\h3Bilingual.ts:13:export { parseH3PromptBody, extractDialogue, extractContinuityMode, pairBilingualDocs, h3PatchForSegment, validateZhAgainstEn };
+src\core\studio\h3Bilingual.ts:55:  const zh = parseH3PromptBody(zhBody, h3.en.title);
+src\core\studio\h3Bilingual.test.ts:5:import { parseH3PromptBody, extractDialogue, extractContinuityMode, pairBilingualDocs, validateZhAgainstEn } from "./h3BilingualCore.ts";
+src\core\studio\h3Bilingual.test.ts:29:const r = parseH3PromptBody(LEGACY_EN, "雨夜古寺");
+src\core\studio\h3Bilingual.test.ts:35:eq("summary 兜底标题", parseH3PromptBody(LEGACY_EN).title, "三十字内的本段摘要");
+src\core\studio\h3Bilingual.test.ts:57:const official = parseH3PromptBody(OFFICIAL_EN, "坠井");
+src\core\studio\h3Bilingual.test.ts:71:const r2 = parseH3PromptBody("**Purpose**: 深夜初遇\n承接上段：雨中赶路后抵达\n结束状态：二人对视\n空间锁：佛像居左，门在右\n<d>[中文]台词甲</d>");
+scripts\test-director-p1-timeline.mjs:21:  "./studio/h3BilingualCore": "export const parseH3PromptBody=()=>({});",
+src\modules\assets\ShortcutBar.tsx:100:        : { title: "选择软件（exe）", filters: [{ name: "程序", extensions: ["exe", "lnk", "bat", "cmd", "appref-ms"] }] },
+src\modules\assets\ShortcutBar.tsx:103:    const name = path.split(/[\\/]/).filter(Boolean).pop()?.replace(/\.(exe|lnk|bat)$/i, "") ?? "快捷方式";
+src\modules\assets\ShortcutBar.tsx:137:   *  Windows 限制：HTML5 拖放拿不到文件夹/程序本体的路径，但 .lnk 的字节里有目标路径，可解析 */
+src\modules\assets\ShortcutBar.tsx:149:        const bytes=!path&&/\.lnk$/i.test(f.name)?Array.from(new Uint8Array(await f.arrayBuffer())):undefined;
+src\modules\canvas\NodeShell.tsx:314:export const PortImageIn = PortIn;
+src\modules\canvas\NodeShell.tsx:315:export const PortVideoIn = PortIn;
+src\modules\canvas\NodeShell.tsx:316:export const PortAudioIn = PortIn;
+scripts\test-poster-contract.mjs:19:const job={schemaVersion:1,id:'j',boardId:'a',sourceNodeId:'n',sourceHash:'source',inputRevision:4,revision:1,stage:'draft',sourceSize:source,inferenceSize:inference,outputSize:output,sourceToInference:si,inferenceToOutput:io,layers:[],texts:[{id:'t',confirmedText:'初稿',fontPostScriptName:'字体A'}],issues:[],completedStages:{},modelRevision:'ming-a',workflowFingerprint:'wf-a'};
+scripts\test-poster-contract.mjs:24:const legacyDecomposition=JSON.stringify({stage:'decomposing',source:job.sourceHash,size:job.sourceSize,inference:job.inferenceSize,model:job.modelRevision,workflow:job.workflowFingerprint});

@@ -3,10 +3,10 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
-import {createServer} from 'vite';
+import {createServer} from './qa/p13-integ-vite.mjs';
 import react from '@vitejs/plugin-react';
 import {ensureBaseline} from './vector-structured-gradient-utils.mjs';
-const root=process.cwd(),tmp=path.resolve(process.env.MOMO_QA_CACHE??process.env.TEMP??'work/build-cache/p12x-final','gradient-runtime'),out=path.resolve(process.env.MOMO_QA_OUT??'docs/qa/vector-structured-p12/gradient-runtime'),port=Number(process.env.MOMO_QA_PORT??1434);
+const root=process.cwd(),tmp=path.resolve(process.env.MOMO_QA_CACHE??process.env.TEMP??'work/build-cache/p12x-final','gradient-runtime'),out=path.resolve(process.env.MOMO_QA_OUT??'work/build-cache/vector-structured-p12/gradient-runtime'),port=Number(process.env.MOMO_QA_PORT??1434);
 const baselineUrl='/'+path.relative(root,await ensureBaseline()).replaceAll('\\','/');
 await fs.mkdir(tmp,{recursive:true});await fs.mkdir(out,{recursive:true});for(const key of ['TEMP','TMP','TMPDIR'])process.env[key]=tmp;
 const {chromium}=createRequire(path.resolve(process.env.MOMO_QA_NODE_MODULES??'C:/Users/96311/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules','placeholder.js'))('playwright');
@@ -81,11 +81,13 @@ try{
  const checks=await page.evaluate(()=>window.check());assert.equal(checks.tauri,false);assert.ok(checks.left[0]-checks.right[0]>40);assert.ok(checks.previewMae<.01);assert.ok(checks.moveMae<.01);assert.ok(checks.gradientsAfter>0);assert.deepEqual(checks.bad,[false,false,false]);assert.equal(checks.canceled,'AbortError');assert.equal(checks.options.colorCount,8);assert.equal(checks.parameters.gradient,'auto');
  await page.evaluate(()=>window.reopen());await page.waitForSelector('[data-vr-structured-metrics]',{state:'attached'});await page.locator('[data-vr-step="3"] > summary').evaluate(e=>e.parentElement.open=true);assert.match(await page.locator('[data-vr-structured-metrics]').innerText(),/颜色数.*渐变数.*对象数/s);
 
+ // W5 色板改为按展开懒算；真实打开入口后仍逐项比较同源主色结果。
+ await page.locator('[data-vr-colors] > summary').click();
  const palette=await page.evaluate(()=>window.paletteCheck());await page.waitForFunction(expected=>{const keys=[...document.querySelectorAll('[data-vr-color]')].map(e=>e.dataset.vrColor);return JSON.stringify(keys)===JSON.stringify(expected);},palette.map(c=>c.key));
  const gradientColor=palette.find(c=>c.gradient),solidColor=palette.find(c=>!c.gradient);assert.ok(gradientColor&&solidColor,'固定 8 色＋渐变的色板同时包含渐变和文字');
  await page.locator('[data-vr-color]').filter({hasText:gradientColor.label.split(' · ')[0]}).first().click();await page.locator('[data-vr-color]').filter({hasText:solidColor.label}).first().click({modifiers:['Control']});
  const picker=page.locator('[data-vr-colors] .vr-tool-row').last().locator('button').first();await picker.click();await page.locator('.pop-layer').getByText(gradientColor.label,{exact:true}).click();await page.getByRole('button',{name:'合并所选',exact:true}).click();
- const waitMerge=async()=>{await page.waitForFunction(()=>['done','failed'].includes(window.getDraft()?.execution));const state=await page.evaluate(()=>window.getDraft());assert.equal(state.execution,'done',state.error);await page.waitForFunction(()=>!!document.querySelector('[data-vr-colors] fieldset')&&!document.querySelector('[data-vr-colors] fieldset').disabled);};await waitMerge();
+ const waitMerge=async()=>{await page.waitForFunction(()=>['done','failed'].includes(window.getDraft()?.execution));const state=await page.evaluate(()=>window.getDraft());assert.equal(state.execution,'done',state.error);const colors=page.locator('[data-vr-colors]');if(!await colors.evaluate(e=>e.open))await colors.locator(':scope > summary').click();await page.waitForFunction(()=>!!document.querySelector('[data-vr-colors] fieldset')&&!document.querySelector('[data-vr-colors] fieldset').disabled);};await waitMerge();
  const mergeState=await page.evaluate(()=>{const d=window.getDraft();return d.candidates.find(c=>c.id===d.selectedCandidateId).structured;});assert.equal(mergeState.corrections[0].into,gradientColor.key);assert.ok(mergeState.parts.some(p=>p.paints.some(p=>p.gradient)));
  const restore=async()=>{await page.locator('[data-vr-corrections]').evaluate(e=>e.open=true);await page.getByRole('button',{name:'删除校对1',exact:true}).click();await page.getByRole('button',{name:'按校对重新生成',exact:true}).click();await waitMerge();};await restore();
  await page.locator('[data-vr-corrections]').evaluate(e=>e.open=true);await page.getByRole('button',{name:'框选合并',exact:true}).click();const stageBox=await page.locator('[data-vr-correction-stage]').boundingBox();await page.mouse.move(stageBox.x+stageBox.width*5/96,stageBox.y+stageBox.height*5/96);await page.mouse.down();await page.mouse.move(stageBox.x+stageBox.width*20/96,stageBox.y+stageBox.height*15/96,{steps:4});await page.mouse.up();

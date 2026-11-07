@@ -1,0 +1,14 @@
+{
+  "oldReported": 13257,
+  "oldSvg": 13257,
+  "oldOptimization": {
+    "objects": 459,
+    "anchors": 13257,
+    "mae": 2.94359170751634
+  },
+  "oldReverted": 410,
+  "currentSvg": 13521,
+  "svgByteEqual": false,
+  "oldSvgSha": "2e96ccca636abe76fc654c5dbf13069d972d5b6a4aaa3e682ca5c6753792fef7",
+  "currentSvgSha": "5e1d01b53a96908575bc65ac56941f0e55527b97dba3ca136d834cbe4f6ba0bc"
+}

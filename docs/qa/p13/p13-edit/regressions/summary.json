@@ -1,0 +1,101 @@
+{
+  "port": 1470,
+  "paths": [
+    [
+      "work/build-cache/p11-w4",
+      "work/build-cache/p13-edit/regressions/assembly-cache"
+    ],
+    [
+      "work/build-cache/p12-group",
+      "work/build-cache/p13-edit/regressions/layer-groups"
+    ],
+    [
+      "work/build-cache/p12x-textstate",
+      "work/build-cache/p13-edit/regressions/merge-text"
+    ],
+    [
+      "work/build-cache/p10c2/panel-perf",
+      "work/build-cache/p13-edit/regressions/panel-perf"
+    ],
+    [
+      "docs/qa/parts-workflow-20261104/p10c2",
+      "docs/qa/p13/p13-edit/regressions/panel-perf"
+    ]
+  ],
+  "manifest": [
+    {
+      "file": "p11-runtime-harness.mjs",
+      "sourceHash": "13c27f0bbe43161eecfef648e8e6d531f17203cad9e62e91c099842cf408b6ac",
+      "preparedHash": "83f4b21c83a011766bb8c253bd088f2b478bb682fcacb1d8018c7a8f4a6785a7",
+      "assertionsUnchanged": true
+    },
+    {
+      "file": "p12-group-harness.mjs",
+      "sourceHash": "db008c85cc13a9829a8224293ff197a04b7d2ffe7ab9572ebc7a801ee20ddc8e",
+      "preparedHash": "f1e14c066c0e3cd5aea0085a10750621e9bf0929a8d1e7dedb62f6c35f9edce1",
+      "assertionsUnchanged": true
+    },
+    {
+      "file": "test-parts-popover-runtime.mjs",
+      "sourceHash": "c42222144a5da112ab5fc45a1a90da61a35c6f35a4c9486e1fda89a1e70a5571",
+      "preparedHash": "c42222144a5da112ab5fc45a1a90da61a35c6f35a4c9486e1fda89a1e70a5571",
+      "assertionsUnchanged": true
+    },
+    {
+      "file": "test-parts-merge-text.mjs",
+      "sourceHash": "2c3d3d61d416ed2f8289631366c9200f883fa3aaed95211d30a45afc457ee6ec",
+      "preparedHash": "d3e5354439e38d09f7ad8c9b96234ad97852a508f4357ae89ee76b9ad54d67cd",
+      "assertionsUnchanged": true
+    },
+    {
+      "file": "test-parts-layer-groups-runtime.mjs",
+      "sourceHash": "839d3b4e5134aa6f2bdfeacd0c744265b046f3b670a3b7459058fb61446dd6a6",
+      "preparedHash": "839d3b4e5134aa6f2bdfeacd0c744265b046f3b670a3b7459058fb61446dd6a6",
+      "assertionsUnchanged": true
+    },
+    {
+      "file": "test-parts-assembly-cache-runtime.mjs",
+      "sourceHash": "62a071a6fbcbde380b77697196042ff600db0969d310cebfe01b24afe3808638",
+      "preparedHash": "62a071a6fbcbde380b77697196042ff600db0969d310cebfe01b24afe3808638",
+      "assertionsUnchanged": true
+    },
+    {
+      "file": "test-parts-panel-perf-runtime.mjs",
+      "sourceHash": "37639c70789887b9149caa2d79ed1de4919011b3337fea9e4bda875fdf306ce9",
+      "preparedHash": "cb6c8b2edcef27d4bf8b09ea77100a3033c6541f22a788c7e6c80cc981584b6a",
+      "assertionsUnchanged": true
+    }
+  ],
+  "checks": [
+    {
+      "script": "scripts/test-parts-popover-runtime.mjs",
+      "exitCode": 0,
+      "startedAt": "2026-11-06T17:36:58.964Z",
+      "finishedAt": "2026-11-06T17:37:17.087Z"
+    },
+    {
+      "script": "scripts/test-parts-merge-text.mjs",
+      "exitCode": 0,
+      "startedAt": "2026-11-06T17:37:17.088Z",
+      "finishedAt": "2026-11-06T17:37:23.473Z"
+    },
+    {
+      "script": "scripts/test-parts-layer-groups-runtime.mjs",
+      "exitCode": 0,
+      "startedAt": "2026-11-06T17:37:23.474Z",
+      "finishedAt": "2026-11-06T17:37:29.773Z"
+    },
+    {
+      "script": "scripts/test-parts-assembly-cache-runtime.mjs",
+      "exitCode": 0,
+      "startedAt": "2026-11-06T17:37:29.774Z",
+      "finishedAt": "2026-11-06T17:37:47.931Z"
+    },
+    {
+      "script": "scripts/test-parts-panel-perf-runtime.mjs",
+      "exitCode": 0,
+      "startedAt": "2026-11-06T17:37:47.932Z",
+      "finishedAt": "2026-11-06T17:38:25.055Z"
+    }
+  ]
+}

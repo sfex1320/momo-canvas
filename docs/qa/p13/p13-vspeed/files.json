@@ -1,0 +1,93 @@
+{
+  "baselineCommit": "2f6083e",
+  "incrementalProductFiles": [
+    "src/core/vectorRebuild/structured/drawing.ts",
+    "src/core/vectorRebuild/structured/fallback.ts",
+    "src/core/vectorRebuild/structured/parts.ts",
+    "src/core/vectorRebuild/structured/raster.ts"
+  ],
+  "incrementalSupportFiles": [
+    "scripts/bench-vector-vspeed.mjs",
+    "scripts/vector-vspeed-utils.mjs",
+    "scripts/vector-vspeed-profile.mjs",
+    "scripts/test-vector-hotspots.mjs",
+    "scripts/test-vector-vspeed-suite.mjs",
+    "scripts/vector-structured-test-utils.mjs",
+    "scripts/vector-structured-gradient-utils.mjs",
+    "scripts/test-vector-color-merge.mjs",
+    "src/core/vectorRebuild/structured/README.md",
+    "docs/qa/p13/p13-vspeed/"
+  ],
+  "allWorktreeFiles": [
+    "docs/qa/p13/p13-vspeed/README.md",
+    "docs/qa/p13/p13-vspeed/after.json",
+    "docs/qa/p13/p13-vspeed/baseline.json",
+    "docs/qa/p13/p13-vspeed/compute-gpu.json",
+    "docs/qa/p13/p13-vspeed/files.json",
+    "docs/qa/p13/p13-vspeed/gpu-real-probe.json",
+    "docs/qa/p13/p13-vspeed/gpu-real.json",
+    "docs/qa/p13/p13-vspeed/hotspots.json",
+    "docs/qa/p13/p13-vspeed/parallel-fit.json",
+    "docs/qa/p13/p13-vspeed/r2-README.md",
+    "docs/qa/p13/p13-vspeed/r2-after.json",
+    "docs/qa/p13/p13-vspeed/r2-files.json",
+    "docs/qa/p13/p13-vspeed/r2-summary.json",
+    "docs/qa/p13/p13-vspeed/r2-tests.json",
+    "docs/qa/p13/p13-vspeed/r3-after-profile.json",
+    "docs/qa/p13/p13-vspeed/r3-after.json",
+    "docs/qa/p13/p13-vspeed/r3-after1.json",
+    "docs/qa/p13/p13-vspeed/r3-baseline.json",
+    "docs/qa/p13/p13-vspeed/r3-before.json",
+    "docs/qa/p13/p13-vspeed/summary.json",
+    "docs/qa/p13/p13-vspeed/tests.json",
+    "docs/qa/p13/p13-vspeed/timings-black.png",
+    "docs/qa/p13/p13-vspeed/timings-dark.png",
+    "docs/qa/p13/p13-vspeed/timings-light.png",
+    "docs/qa/p13/p13-vspeed/timings-ui.json",
+    "docs/qa/p13/p13-vspeed/timings.json",
+    "scripts/bench-vector-vspeed.mjs",
+    "scripts/test-vector-color-merge.mjs",
+    "scripts/test-vector-compute-gpu.mjs",
+    "scripts/test-vector-gpu-real.mjs",
+    "scripts/test-vector-hotspots.mjs",
+    "scripts/test-vector-parallel-vspeed.mjs",
+    "scripts/test-vector-vspeed-suite.mjs",
+    "scripts/test-vector-vspeed-timings.mjs",
+    "scripts/test-vector-vspeed-ui.mjs",
+    "scripts/vector-structured-gradient-utils.mjs",
+    "scripts/vector-structured-test-utils.mjs",
+    "scripts/vector-vspeed-profile.mjs",
+    "scripts/vector-vspeed-utils.mjs",
+    "src/core/vectorRebuild/structured/README.md",
+    "src/core/vectorRebuild/structured/compute.ts",
+    "src/core/vectorRebuild/structured/core.ts",
+    "src/core/vectorRebuild/structured/drawing.ts",
+    "src/core/vectorRebuild/structured/fallback.ts",
+    "src/core/vectorRebuild/structured/parallelFit.ts",
+    "src/core/vectorRebuild/structured/parts.ts",
+    "src/core/vectorRebuild/structured/pipeline.ts",
+    "src/core/vectorRebuild/structured/raster.ts",
+    "src/core/vectorRebuild/structured/refit.ts",
+    "src/core/vectorRebuild/structured/types.ts",
+    "src/core/vectorRebuild/structuredCandidate.ts",
+    "src/modules/canvas/VectorRebuildPanel.tsx"
+  ],
+  "protectedFiles": {
+    "src/core/vectorRebuild/structured/colorMerge.ts": {
+      "sha256": "77ea50138ec7090fa3b77c7f3af8e7e5e74a0911a0486532c4cf590307aa22e2",
+      "unchangedSinceStart": true
+    },
+    "src/core/vectorRebuild/structured/gradientRegions.ts": {
+      "sha256": "b47e3075c3b85b4151ef4a9de7d69a3c06a8216d1c111f300bbdd9030678fd6f",
+      "unchangedSinceStart": true
+    },
+    "src/core/vectorRebuild/structured/gradientPaint.ts": {
+      "sha256": "05f895eb46216cc64cb408fdcaa6b4014517b9996afc227632aed381de57cf03",
+      "unchangedSinceStart": true
+    },
+    "src/core/vectorRebuild/structured/pipeline.ts": {
+      "sha256": "de9585dd1aaf977e69fe75694eba0eaf28dce206beffc44e48ecff29638be3c9",
+      "unchangedSinceStart": true
+    }
+  }
+}

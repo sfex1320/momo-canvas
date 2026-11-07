@@ -1,0 +1,1203 @@
+{
+  "mode": "simulated",
+  "policy": {
+    "longEdge": 2048,
+    "tiles": "auto",
+    "baseline": "原始大小全图加切块",
+    "unknownConfidence": 0.8
+  },
+  "cases": [
+    {
+      "name": "共创辉煌镂空相框",
+      "kind": "model-original",
+      "size": [
+        2400,
+        3456
+      ],
+      "options": {
+        "maxLongEdge": 2048,
+        "tiles": "auto",
+        "minTextHeight": 374.2419867167196
+      },
+      "baseline": [
+        {
+          "text": "共创辉煌",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              240,
+              1209.6
+            ],
+            [
+              1440,
+              1209.6
+            ],
+            [
+              1440,
+              1382.4
+            ],
+            [
+              240,
+              1382.4
+            ]
+          ]
+        }
+      ],
+      "current": [
+        {
+          "text": "共创辉煌",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              240,
+              1209.6
+            ],
+            [
+              1440,
+              1209.6
+            ],
+            [
+              1440,
+              1382.4
+            ],
+            [
+              240,
+              1382.4
+            ]
+          ]
+        }
+      ],
+      "lost": [],
+      "syntheticBaselineFound": true,
+      "syntheticOptimizedFound": true,
+      "coordinatesValid": true
+    },
+    {
+      "name": "共创辉煌镂空相框",
+      "kind": "synthetic-residual",
+      "size": [
+        2400,
+        3456
+      ],
+      "options": {
+        "maxLongEdge": 2048,
+        "tiles": "auto",
+        "minTextHeight": 374.2419867167196
+      },
+      "baseline": [
+        {
+          "text": "P13 RESIDUAL 2027",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              240,
+              1209.6
+            ],
+            [
+              1440,
+              1209.6
+            ],
+            [
+              1440,
+              1382.4
+            ],
+            [
+              240,
+              1382.4
+            ]
+          ]
+        }
+      ],
+      "current": [
+        {
+          "text": "P13 RESIDUAL 2027",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              240,
+              1209.6
+            ],
+            [
+              1440,
+              1209.6
+            ],
+            [
+              1440,
+              1382.4
+            ],
+            [
+              240,
+              1382.4
+            ]
+          ]
+        }
+      ],
+      "lost": [],
+      "syntheticBaselineFound": true,
+      "syntheticOptimizedFound": true,
+      "coordinatesValid": true
+    },
+    {
+      "name": "周年盛典拱形主视觉",
+      "kind": "model-original",
+      "size": [
+        3216,
+        2576
+      ],
+      "options": {
+        "maxLongEdge": 2048,
+        "tiles": "auto",
+        "minTextHeight": 109.64586428925209
+      },
+      "baseline": [
+        {
+          "text": "20周年盛典",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              321.6,
+              901.5999999999999
+            ],
+            [
+              1929.6,
+              901.5999999999999
+            ],
+            [
+              1929.6,
+              1030.4
+            ],
+            [
+              321.6,
+              1030.4
+            ]
+          ]
+        }
+      ],
+      "current": [
+        {
+          "text": "20周年盛典",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              321.6,
+              901.5999999999999
+            ],
+            [
+              1929.6,
+              901.5999999999999
+            ],
+            [
+              1929.6,
+              1030.4
+            ],
+            [
+              321.6,
+              1030.4
+            ]
+          ]
+        }
+      ],
+      "lost": [],
+      "syntheticBaselineFound": true,
+      "syntheticOptimizedFound": true,
+      "coordinatesValid": true
+    },
+    {
+      "name": "周年盛典拱形主视觉",
+      "kind": "synthetic-residual",
+      "size": [
+        3216,
+        2576
+      ],
+      "options": {
+        "maxLongEdge": 2048,
+        "tiles": "auto",
+        "minTextHeight": 109.64586428925209
+      },
+      "baseline": [
+        {
+          "text": "P13 RESIDUAL 2027",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              321.6,
+              901.5999999999999
+            ],
+            [
+              1929.6,
+              901.5999999999999
+            ],
+            [
+              1929.6,
+              1030.4
+            ],
+            [
+              321.6,
+              1030.4
+            ]
+          ]
+        }
+      ],
+      "current": [
+        {
+          "text": "P13 RESIDUAL 2027",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              321.6,
+              901.5999999999999
+            ],
+            [
+              1929.6,
+              901.5999999999999
+            ],
+            [
+              1929.6,
+              1030.4
+            ],
+            [
+              321.6,
+              1030.4
+            ]
+          ]
+        }
+      ],
+      "lost": [],
+      "syntheticBaselineFound": true,
+      "syntheticOptimizedFound": true,
+      "coordinatesValid": true
+    },
+    {
+      "name": "感恩同行竖牌",
+      "kind": "model-original",
+      "size": [
+        1424,
+        3840
+      ],
+      "options": {
+        "maxLongEdge": 2048,
+        "tiles": "auto",
+        "minTextHeight": 115.88678166396645
+      },
+      "baseline": [
+        {
+          "text": "2027",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              142.4,
+              1344
+            ],
+            [
+              854.4,
+              1344
+            ],
+            [
+              854.4,
+              1536
+            ],
+            [
+              142.4,
+              1536
+            ]
+          ]
+        }
+      ],
+      "current": [
+        {
+          "text": "2027",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              142.4,
+              1344
+            ],
+            [
+              854.4,
+              1344
+            ],
+            [
+              854.4,
+              1536
+            ],
+            [
+              142.4,
+              1536
+            ]
+          ]
+        }
+      ],
+      "lost": [],
+      "syntheticBaselineFound": true,
+      "syntheticOptimizedFound": true,
+      "coordinatesValid": true
+    },
+    {
+      "name": "感恩同行竖牌",
+      "kind": "synthetic-residual",
+      "size": [
+        1424,
+        3840
+      ],
+      "options": {
+        "maxLongEdge": 2048,
+        "tiles": "auto",
+        "minTextHeight": 115.88678166396645
+      },
+      "baseline": [
+        {
+          "text": "P13 RESIDUAL 2027",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              142.4,
+              1344
+            ],
+            [
+              854.4,
+              1344
+            ],
+            [
+              854.4,
+              1536
+            ],
+            [
+              142.4,
+              1536
+            ]
+          ]
+        }
+      ],
+      "current": [
+        {
+          "text": "P13 RESIDUAL 2027",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              142.4,
+              1344
+            ],
+            [
+              854.4,
+              1344
+            ],
+            [
+              854.4,
+              1536
+            ],
+            [
+              142.4,
+              1536
+            ]
+          ]
+        }
+      ],
+      "lost": [],
+      "syntheticBaselineFound": true,
+      "syntheticOptimizedFound": true,
+      "coordinatesValid": true
+    },
+    {
+      "name": "新春竖牌与气球组合",
+      "kind": "model-original",
+      "size": [
+        2192,
+        3776
+      ],
+      "options": {
+        "maxLongEdge": 2048,
+        "tiles": "auto",
+        "minTextHeight": 198.76245869880438
+      },
+      "baseline": [
+        {
+          "text": "羊年大吉",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              219.20000000000002,
+              1321.6
+            ],
+            [
+              1315.2,
+              1321.6
+            ],
+            [
+              1315.2,
+              1510.4
+            ],
+            [
+              219.20000000000002,
+              1510.4
+            ]
+          ]
+        }
+      ],
+      "current": [
+        {
+          "text": "羊年大吉",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              219.20000000000002,
+              1321.6
+            ],
+            [
+              1315.2,
+              1321.6
+            ],
+            [
+              1315.2,
+              1510.4
+            ],
+            [
+              219.20000000000002,
+              1510.4
+            ]
+          ]
+        }
+      ],
+      "lost": [],
+      "syntheticBaselineFound": true,
+      "syntheticOptimizedFound": true,
+      "coordinatesValid": true
+    },
+    {
+      "name": "新春竖牌与气球组合",
+      "kind": "synthetic-residual",
+      "size": [
+        2192,
+        3776
+      ],
+      "options": {
+        "maxLongEdge": 2048,
+        "tiles": "auto",
+        "minTextHeight": 198.76245869880438
+      },
+      "baseline": [
+        {
+          "text": "P13 RESIDUAL 2027",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              219.20000000000002,
+              1321.6
+            ],
+            [
+              1315.2,
+              1321.6
+            ],
+            [
+              1315.2,
+              1510.4
+            ],
+            [
+              219.20000000000002,
+              1510.4
+            ]
+          ]
+        }
+      ],
+      "current": [
+        {
+          "text": "P13 RESIDUAL 2027",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              219.20000000000002,
+              1321.6
+            ],
+            [
+              1315.2,
+              1321.6
+            ],
+            [
+              1315.2,
+              1510.4
+            ],
+            [
+              219.20000000000002,
+              1510.4
+            ]
+          ]
+        }
+      ],
+      "lost": [],
+      "syntheticBaselineFound": true,
+      "syntheticOptimizedFound": true,
+      "coordinatesValid": true
+    },
+    {
+      "name": "启航新征程云形展板",
+      "kind": "model-original",
+      "size": [
+        3840,
+        1584
+      ],
+      "options": {
+        "maxLongEdge": 2048,
+        "tiles": "auto",
+        "minTextHeight": 220.727202022166
+      },
+      "baseline": [
+        {
+          "text": "启航新征程",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              384,
+              554.4
+            ],
+            [
+              2304,
+              554.4
+            ],
+            [
+              2304,
+              633.6
+            ],
+            [
+              384,
+              633.6
+            ]
+          ]
+        }
+      ],
+      "current": [
+        {
+          "text": "启航新征程",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              384,
+              554.4
+            ],
+            [
+              2304,
+              554.4
+            ],
+            [
+              2304,
+              633.6
+            ],
+            [
+              384,
+              633.6
+            ]
+          ]
+        }
+      ],
+      "lost": [],
+      "syntheticBaselineFound": true,
+      "syntheticOptimizedFound": true,
+      "coordinatesValid": true
+    },
+    {
+      "name": "启航新征程云形展板",
+      "kind": "synthetic-residual",
+      "size": [
+        3840,
+        1584
+      ],
+      "options": {
+        "maxLongEdge": 2048,
+        "tiles": "auto",
+        "minTextHeight": 220.727202022166
+      },
+      "baseline": [
+        {
+          "text": "P13 RESIDUAL 2027",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              384,
+              554.4
+            ],
+            [
+              2304,
+              554.4
+            ],
+            [
+              2304,
+              633.6
+            ],
+            [
+              384,
+              633.6
+            ]
+          ]
+        }
+      ],
+      "current": [
+        {
+          "text": "P13 RESIDUAL 2027",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              384,
+              554.4
+            ],
+            [
+              2304,
+              554.4
+            ],
+            [
+              2304,
+              633.6
+            ],
+            [
+              384,
+              633.6
+            ]
+          ]
+        }
+      ],
+      "lost": [],
+      "syntheticBaselineFound": true,
+      "syntheticOptimizedFound": true,
+      "coordinatesValid": true
+    },
+    {
+      "name": "首位灰色数字2",
+      "kind": "model-original",
+      "size": [
+        3840,
+        1312
+      ],
+      "options": {
+        "maxLongEdge": 2048,
+        "tiles": "auto",
+        "minTextHeight": 1312.562201154998
+      },
+      "baseline": [
+        {
+          "text": "2027",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              384,
+              459.2
+            ],
+            [
+              2304,
+              459.2
+            ],
+            [
+              2304,
+              524.8000000000001
+            ],
+            [
+              384,
+              524.8000000000001
+            ]
+          ]
+        }
+      ],
+      "current": [
+        {
+          "text": "2027",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              384,
+              459.2
+            ],
+            [
+              2304,
+              459.2
+            ],
+            [
+              2304,
+              524.8000000000001
+            ],
+            [
+              384,
+              524.8000000000001
+            ]
+          ]
+        }
+      ],
+      "lost": [],
+      "syntheticBaselineFound": true,
+      "syntheticOptimizedFound": true,
+      "coordinatesValid": true
+    },
+    {
+      "name": "首位灰色数字2",
+      "kind": "synthetic-residual",
+      "size": [
+        3840,
+        1312
+      ],
+      "options": {
+        "maxLongEdge": 2048,
+        "tiles": "auto",
+        "minTextHeight": 1312.562201154998
+      },
+      "baseline": [
+        {
+          "text": "P13 RESIDUAL 2027",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              384,
+              459.2
+            ],
+            [
+              2304,
+              459.2
+            ],
+            [
+              2304,
+              524.8000000000001
+            ],
+            [
+              384,
+              524.8000000000001
+            ]
+          ]
+        }
+      ],
+      "current": [
+        {
+          "text": "P13 RESIDUAL 2027",
+          "confidence": 0.99,
+          "polygon": [
+            [
+              384,
+              459.2
+            ],
+            [
+              2304,
+              459.2
+            ],
+            [
+              2304,
+              524.8000000000001
+            ],
+            [
+              384,
+              524.8000000000001
+            ]
+          ]
+        }
+      ],
+      "lost": [],
+      "syntheticBaselineFound": true,
+      "syntheticOptimizedFound": true,
+      "coordinatesValid": true
+    }
+  ],
+  "records": [
+    {
+      "operation": "ocr",
+      "task": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\recall-1793989959603\\001-ocr",
+      "startedAt": 1793989967318,
+      "simulated": true,
+      "ms": 1,
+      "device": "stub"
+    },
+    {
+      "operation": "ocr",
+      "task": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\recall-1793989959603\\002-ocr",
+      "options": {
+        "maxLongEdge": 2048,
+        "tiles": "auto",
+        "minTextHeight": 374.2419867167196
+      },
+      "startedAt": 1793989968220,
+      "simulated": true,
+      "ms": 1,
+      "device": "stub"
+    },
+    {
+      "operation": "ocr",
+      "task": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\recall-1793989959603\\003-ocr",
+      "options": {
+        "maxLongEdge": 2048,
+        "tiles": "auto",
+        "minTextHeight": 374.2419867167196
+      },
+      "startedAt": 1793989968776,
+      "simulated": true,
+      "ms": 1,
+      "device": "stub"
+    },
+    {
+      "operation": "ocr",
+      "task": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\recall-1793989959603\\004-ocr",
+      "startedAt": 1793989969133,
+      "simulated": true,
+      "ms": 1,
+      "device": "stub"
+    },
+    {
+      "operation": "ocr",
+      "task": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\recall-1793989959603\\005-ocr",
+      "options": {
+        "maxLongEdge": 2048,
+        "tiles": "auto",
+        "minTextHeight": 374.2419867167196
+      },
+      "startedAt": 1793989969769,
+      "simulated": true,
+      "ms": 1,
+      "device": "stub"
+    },
+    {
+      "operation": "ocr",
+      "task": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\recall-1793989959603\\006-ocr",
+      "options": {
+        "maxLongEdge": 2048,
+        "tiles": "auto",
+        "minTextHeight": 374.2419867167196
+      },
+      "startedAt": 1793989970073,
+      "simulated": true,
+      "ms": 1,
+      "device": "stub"
+    },
+    {
+      "operation": "ocr",
+      "task": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\recall-1793989959603\\007-ocr",
+      "startedAt": 1793989970793,
+      "simulated": true,
+      "ms": 1,
+      "device": "stub"
+    },
+    {
+      "operation": "ocr",
+      "task": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\recall-1793989959603\\008-ocr",
+      "options": {
+        "maxLongEdge": 2048,
+        "tiles": "auto",
+        "minTextHeight": 109.64586428925209
+      },
+      "startedAt": 1793989971901,
+      "simulated": true,
+      "ms": 1,
+      "device": "stub"
+    },
+    {
+      "operation": "ocr",
+      "task": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\recall-1793989959603\\009-ocr",
+      "options": {
+        "maxLongEdge": 2048,
+        "tiles": "auto",
+        "minTextHeight": 109.64586428925209
+      },
+      "startedAt": 1793989972708,
+      "simulated": true,
+      "ms": 1,
+      "device": "stub"
+    },
+    {
+      "operation": "ocr",
+      "task": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\recall-1793989959603\\010-ocr",
+      "startedAt": 1793989973130,
+      "simulated": true,
+      "ms": 1,
+      "device": "stub"
+    },
+    {
+      "operation": "ocr",
+      "task": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\recall-1793989959603\\011-ocr",
+      "options": {
+        "maxLongEdge": 2048,
+        "tiles": "auto",
+        "minTextHeight": 109.64586428925209
+      },
+      "startedAt": 1793989973962,
+      "simulated": true,
+      "ms": 1,
+      "device": "stub"
+    },
+    {
+      "operation": "ocr",
+      "task": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\recall-1793989959603\\012-ocr",
+      "options": {
+        "maxLongEdge": 2048,
+        "tiles": "auto",
+        "minTextHeight": 109.64586428925209
+      },
+      "startedAt": 1793989974372,
+      "simulated": true,
+      "ms": 1,
+      "device": "stub"
+    },
+    {
+      "operation": "ocr",
+      "task": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\recall-1793989959603\\013-ocr",
+      "startedAt": 1793989974633,
+      "simulated": true,
+      "ms": 1,
+      "device": "stub"
+    },
+    {
+      "operation": "ocr",
+      "task": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\recall-1793989959603\\014-ocr",
+      "options": {
+        "maxLongEdge": 2048,
+        "tiles": "auto",
+        "minTextHeight": 115.88678166396645
+      },
+      "startedAt": 1793989975232,
+      "simulated": true,
+      "ms": 1,
+      "device": "stub"
+    },
+    {
+      "operation": "ocr",
+      "task": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\recall-1793989959603\\015-ocr",
+      "options": {
+        "maxLongEdge": 2048,
+        "tiles": "auto",
+        "minTextHeight": 115.88678166396645
+      },
+      "startedAt": 1793989975625,
+      "simulated": true,
+      "ms": 1,
+      "device": "stub"
+    },
+    {
+      "operation": "ocr",
+      "task": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\recall-1793989959603\\016-ocr",
+      "startedAt": 1793989976004,
+      "simulated": true,
+      "ms": 1,
+      "device": "stub"
+    },
+    {
+      "operation": "ocr",
+      "task": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\recall-1793989959603\\017-ocr",
+      "options": {
+        "maxLongEdge": 2048,
+        "tiles": "auto",
+        "minTextHeight": 115.88678166396645
+      },
+      "startedAt": 1793989976727,
+      "simulated": true,
+      "ms": 1,
+      "device": "stub"
+    },
+    {
+      "operation": "ocr",
+      "task": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\recall-1793989959603\\018-ocr",
+      "options": {
+        "maxLongEdge": 2048,
+        "tiles": "auto",
+        "minTextHeight": 115.88678166396645
+      },
+      "startedAt": 1793989977111,
+      "simulated": true,
+      "ms": 1,
+      "device": "stub"
+    },
+    {
+      "operation": "ocr",
+      "task": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\recall-1793989959603\\019-ocr",
+      "startedAt": 1793989977711,
+      "simulated": true,
+      "ms": 1,
+      "device": "stub"
+    },
+    {
+      "operation": "ocr",
+      "task": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\recall-1793989959603\\020-ocr",
+      "options": {
+        "maxLongEdge": 2048,
+        "tiles": "auto",
+        "minTextHeight": 198.76245869880438
+      },
+      "startedAt": 1793989978700,
+      "simulated": true,
+      "ms": 1,
+      "device": "stub"
+    },
+    {
+      "operation": "ocr",
+      "task": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\recall-1793989959603\\021-ocr",
+      "options": {
+        "maxLongEdge": 2048,
+        "tiles": "auto",
+        "minTextHeight": 198.76245869880438
+      },
+      "startedAt": 1793989979415,
+      "simulated": true,
+      "ms": 1,
+      "device": "stub"
+    },
+    {
+      "operation": "ocr",
+      "task": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\recall-1793989959603\\022-ocr",
+      "startedAt": 1793989979872,
+      "simulated": true,
+      "ms": 1,
+      "device": "stub"
+    },
+    {
+      "operation": "ocr",
+      "task": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\recall-1793989959603\\023-ocr",
+      "options": {
+        "maxLongEdge": 2048,
+        "tiles": "auto",
+        "minTextHeight": 198.76245869880438
+      },
+      "startedAt": 1793989980725,
+      "simulated": true,
+      "ms": 1,
+      "device": "stub"
+    },
+    {
+      "operation": "ocr",
+      "task": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\recall-1793989959603\\024-ocr",
+      "options": {
+        "maxLongEdge": 2048,
+        "tiles": "auto",
+        "minTextHeight": 198.76245869880438
+      },
+      "startedAt": 1793989981149,
+      "simulated": true,
+      "ms": 1,
+      "device": "stub"
+    },
+    {
+      "operation": "ocr",
+      "task": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\recall-1793989959603\\025-ocr",
+      "startedAt": 1793989981569,
+      "simulated": true,
+      "ms": 1,
+      "device": "stub"
+    },
+    {
+      "operation": "ocr",
+      "task": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\recall-1793989959603\\026-ocr",
+      "options": {
+        "maxLongEdge": 2048,
+        "tiles": "auto",
+        "minTextHeight": 220.727202022166
+      },
+      "startedAt": 1793989982317,
+      "simulated": true,
+      "ms": 1,
+      "device": "stub"
+    },
+    {
+      "operation": "ocr",
+      "task": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\recall-1793989959603\\027-ocr",
+      "options": {
+        "maxLongEdge": 2048,
+        "tiles": "auto",
+        "minTextHeight": 220.727202022166
+      },
+      "startedAt": 1793989982850,
+      "simulated": true,
+      "ms": 1,
+      "device": "stub"
+    },
+    {
+      "operation": "ocr",
+      "task": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\recall-1793989959603\\028-ocr",
+      "startedAt": 1793989983188,
+      "simulated": true,
+      "ms": 1,
+      "device": "stub"
+    },
+    {
+      "operation": "ocr",
+      "task": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\recall-1793989959603\\029-ocr",
+      "options": {
+        "maxLongEdge": 2048,
+        "tiles": "auto",
+        "minTextHeight": 220.727202022166
+      },
+      "startedAt": 1793989983832,
+      "simulated": true,
+      "ms": 1,
+      "device": "stub"
+    },
+    {
+      "operation": "ocr",
+      "task": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\recall-1793989959603\\030-ocr",
+      "options": {
+        "maxLongEdge": 2048,
+        "tiles": "auto",
+        "minTextHeight": 220.727202022166
+      },
+      "startedAt": 1793989984132,
+      "simulated": true,
+      "ms": 1,
+      "device": "stub"
+    },
+    {
+      "operation": "ocr",
+      "task": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\recall-1793989959603\\031-ocr",
+      "startedAt": 1793989984356,
+      "simulated": true,
+      "ms": 1,
+      "device": "stub"
+    },
+    {
+      "operation": "ocr",
+      "task": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\recall-1793989959603\\032-ocr",
+      "options": {
+        "maxLongEdge": 2048,
+        "tiles": "auto",
+        "minTextHeight": 1312.562201154998
+      },
+      "startedAt": 1793989984812,
+      "simulated": true,
+      "ms": 1,
+      "device": "stub"
+    },
+    {
+      "operation": "ocr",
+      "task": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\recall-1793989959603\\033-ocr",
+      "options": {
+        "maxLongEdge": 2048,
+        "tiles": "auto",
+        "minTextHeight": 1312.562201154998
+      },
+      "startedAt": 1793989985068,
+      "simulated": true,
+      "ms": 1,
+      "device": "stub"
+    },
+    {
+      "operation": "ocr",
+      "task": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\recall-1793989959603\\034-ocr",
+      "startedAt": 1793989985376,
+      "simulated": true,
+      "ms": 1,
+      "device": "stub"
+    },
+    {
+      "operation": "ocr",
+      "task": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\recall-1793989959603\\035-ocr",
+      "options": {
+        "maxLongEdge": 2048,
+        "tiles": "auto",
+        "minTextHeight": 1312.562201154998
+      },
+      "startedAt": 1793989985911,
+      "simulated": true,
+      "ms": 1,
+      "device": "stub"
+    },
+    {
+      "operation": "ocr",
+      "task": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\recall-1793989959603\\036-ocr",
+      "options": {
+        "maxLongEdge": 2048,
+        "tiles": "auto",
+        "minTextHeight": 1312.562201154998
+      },
+      "startedAt": 1793989986168,
+      "simulated": true,
+      "ms": 1,
+      "device": "stub"
+    }
+  ],
+  "realRecallVerified": false,
+  "pythonStarts": 0
+}

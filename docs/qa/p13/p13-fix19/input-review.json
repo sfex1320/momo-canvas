@@ -1,0 +1,24 @@
+{
+  "verificationInputs": {
+    "scripts": "3f0b908a987dd10ab64e4f4cfcd59d5b9306a703091f4ff540dba3395f3938f2",
+    "fixtures": "d6224da857a7c994b2882787d473084c551f83fbe206364c7829694486cbedd1",
+    "config": {
+      "package.json": "0de5866cc80114975b0b1240051aacd711b1cb489c288238e37ea506f8285e76",
+      "pnpm-lock.yaml": "348d6af35b31c70495d8990a6e7402f0c31723729e45c7cb3804fc4d1ab04d7d",
+      "package-lock.json": null,
+      "tsconfig.json": "3d14f8cf41c0d2cda26f545629e93765ebeb2845750c9945b701e2e0f9a7cfca",
+      "tsconfig.app.json": null,
+      "tsconfig.node.json": "6ec602b8aa146888c76f0b41ca3515f91f95919f6e6417a4670decaba8fcb982",
+      "vite.config.ts": "0aa97f7a7a9015cbdfc29164ab554c821a3d6617a3ca7a81f634a4ddd2987860"
+    },
+    "environment": "5a03e12f06711363245112b477c24ff8e005e780ad66e9e7d857ab9c045df25f",
+    "node": "v24.14.0"
+  },
+  "review": {
+    "reviewedAt": "2026-11-07T00:40:43.220Z",
+    "method": "核对本轮完整实际命令、原始日志、环境与源码；脚本宿主、夹具和产品在运行期间均未修改。仅调度/分类/驱动自测三份元数据文件有更新，续跑将重验驱动自测与失败构建。",
+    "modifiedSharedInputs": [],
+    "originalProductUnchanged": true,
+    "originalRun": "run-2026-11-06T23-44-53-204Z"
+  }
+}

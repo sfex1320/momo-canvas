@@ -1,0 +1,365 @@
+{
+  "rows": [
+    {
+      "name": "全幅多色",
+      "colorCount": "auto",
+      "objects": 1,
+      "anchors": 13,
+      "mae": 0.2773070987654321,
+      "elapsedMs": 1759.1092,
+      "gradientObjects": 1,
+      "gradients": [
+        {
+          "share": 1,
+          "type": "linear",
+          "stops": 12
+        }
+      ],
+      "falseEdges": {
+        "count": 0,
+        "scanned": 8379,
+        "examples": []
+      },
+      "narrowBands": {
+        "count": 0,
+        "scanned": 8778,
+        "maxExcess": 1.055555555555543,
+        "examples": []
+      }
+    },
+    {
+      "name": "全幅多色",
+      "colorCount": 2,
+      "objects": 1,
+      "anchors": 13,
+      "mae": 0.2773070987654321,
+      "elapsedMs": 1782.7098999999998,
+      "gradientObjects": 1,
+      "gradients": [
+        {
+          "share": 1,
+          "type": "linear",
+          "stops": 12
+        }
+      ],
+      "falseEdges": {
+        "count": 0,
+        "scanned": 8379,
+        "examples": []
+      },
+      "narrowBands": {
+        "count": 0,
+        "scanned": 8778,
+        "maxExcess": 1.055555555555543,
+        "examples": []
+      }
+    },
+    {
+      "name": "全幅多色",
+      "colorCount": 4,
+      "objects": 1,
+      "anchors": 13,
+      "mae": 0.2773070987654321,
+      "elapsedMs": 1906.7317000000003,
+      "gradientObjects": 1,
+      "gradients": [
+        {
+          "share": 1,
+          "type": "linear",
+          "stops": 12
+        }
+      ],
+      "falseEdges": {
+        "count": 0,
+        "scanned": 8379,
+        "examples": []
+      },
+      "narrowBands": {
+        "count": 0,
+        "scanned": 8778,
+        "maxExcess": 1.055555555555543,
+        "examples": []
+      }
+    },
+    {
+      "name": "全幅多色",
+      "colorCount": 8,
+      "objects": 1,
+      "anchors": 13,
+      "mae": 0.2773070987654321,
+      "elapsedMs": 1772.7550999999994,
+      "gradientObjects": 1,
+      "gradients": [
+        {
+          "share": 1,
+          "type": "linear",
+          "stops": 12
+        }
+      ],
+      "falseEdges": {
+        "count": 0,
+        "scanned": 8379,
+        "examples": []
+      },
+      "narrowBands": {
+        "count": 0,
+        "scanned": 8778,
+        "maxExcess": 1.055555555555543,
+        "examples": []
+      }
+    },
+    {
+      "name": "颗粒噪点",
+      "colorCount": "auto",
+      "objects": 1,
+      "anchors": 13,
+      "mae": 3.270733024691358,
+      "elapsedMs": 1942.5841999999993,
+      "gradientObjects": 1,
+      "gradients": [
+        {
+          "share": 1,
+          "type": "linear",
+          "stops": 13
+        }
+      ],
+      "falseEdges": {
+        "count": 0,
+        "scanned": 4134,
+        "examples": []
+      },
+      "narrowBands": {
+        "count": 0,
+        "scanned": 0,
+        "maxExcess": 0,
+        "examples": []
+      }
+    },
+    {
+      "name": "颗粒噪点",
+      "colorCount": 2,
+      "objects": 1,
+      "anchors": 13,
+      "mae": 3.270733024691358,
+      "elapsedMs": 1611.1958999999988,
+      "gradientObjects": 1,
+      "gradients": [
+        {
+          "share": 1,
+          "type": "linear",
+          "stops": 13
+        }
+      ],
+      "falseEdges": {
+        "count": 0,
+        "scanned": 4134,
+        "examples": []
+      },
+      "narrowBands": {
+        "count": 0,
+        "scanned": 0,
+        "maxExcess": 0,
+        "examples": []
+      }
+    },
+    {
+      "name": "颗粒噪点",
+      "colorCount": 4,
+      "objects": 1,
+      "anchors": 13,
+      "mae": 3.270733024691358,
+      "elapsedMs": 1748.6687000000002,
+      "gradientObjects": 1,
+      "gradients": [
+        {
+          "share": 1,
+          "type": "linear",
+          "stops": 13
+        }
+      ],
+      "falseEdges": {
+        "count": 0,
+        "scanned": 4134,
+        "examples": []
+      },
+      "narrowBands": {
+        "count": 0,
+        "scanned": 0,
+        "maxExcess": 0,
+        "examples": []
+      }
+    },
+    {
+      "name": "颗粒噪点",
+      "colorCount": 8,
+      "objects": 1,
+      "anchors": 13,
+      "mae": 3.270733024691358,
+      "elapsedMs": 1770.3059000000012,
+      "gradientObjects": 1,
+      "gradients": [
+        {
+          "share": 1,
+          "type": "linear",
+          "stops": 13
+        }
+      ],
+      "falseEdges": {
+        "count": 0,
+        "scanned": 4134,
+        "examples": []
+      },
+      "narrowBands": {
+        "count": 0,
+        "scanned": 0,
+        "maxExcess": 0,
+        "examples": []
+      }
+    },
+    {
+      "name": "弯曲等色线",
+      "colorCount": "auto",
+      "objects": 1,
+      "anchors": 13,
+      "mae": 2.018973765432099,
+      "elapsedMs": 1971.8889000000017,
+      "gradientObjects": 1,
+      "gradients": [
+        {
+          "share": 1,
+          "type": "radial",
+          "stops": 12
+        }
+      ],
+      "falseEdges": {
+        "count": 0,
+        "scanned": 7347,
+        "examples": []
+      },
+      "narrowBands": {
+        "count": 0,
+        "scanned": 2,
+        "maxExcess": 0,
+        "examples": []
+      }
+    },
+    {
+      "name": "弯曲等色线",
+      "colorCount": 2,
+      "objects": 1,
+      "anchors": 13,
+      "mae": 2.018973765432099,
+      "elapsedMs": 1784.2513,
+      "gradientObjects": 1,
+      "gradients": [
+        {
+          "share": 1,
+          "type": "radial",
+          "stops": 12
+        }
+      ],
+      "falseEdges": {
+        "count": 0,
+        "scanned": 7347,
+        "examples": []
+      },
+      "narrowBands": {
+        "count": 0,
+        "scanned": 2,
+        "maxExcess": 0,
+        "examples": []
+      }
+    },
+    {
+      "name": "弯曲等色线",
+      "colorCount": 4,
+      "objects": 1,
+      "anchors": 13,
+      "mae": 2.018973765432099,
+      "elapsedMs": 1687.3881000000001,
+      "gradientObjects": 1,
+      "gradients": [
+        {
+          "share": 1,
+          "type": "radial",
+          "stops": 12
+        }
+      ],
+      "falseEdges": {
+        "count": 0,
+        "scanned": 7347,
+        "examples": []
+      },
+      "narrowBands": {
+        "count": 0,
+        "scanned": 2,
+        "maxExcess": 0,
+        "examples": []
+      }
+    },
+    {
+      "name": "弯曲等色线",
+      "colorCount": 8,
+      "objects": 1,
+      "anchors": 13,
+      "mae": 2.018973765432099,
+      "elapsedMs": 1664.0769,
+      "gradientObjects": 1,
+      "gradients": [
+        {
+          "share": 1,
+          "type": "radial",
+          "stops": 12
+        }
+      ],
+      "falseEdges": {
+        "count": 0,
+        "scanned": 7347,
+        "examples": []
+      },
+      "narrowBands": {
+        "count": 0,
+        "scanned": 2,
+        "maxExcess": 0,
+        "examples": []
+      }
+    },
+    {
+      "name": "轻透明色场",
+      "colorCount": 2,
+      "objects": 1,
+      "anchors": 12,
+      "mae": 5.144151234567901,
+      "elapsedMs": 2002.3400000000038,
+      "gradientObjects": 1,
+      "gradients": [
+        {
+          "share": 1,
+          "type": "radial",
+          "stops": 14
+        }
+      ],
+      "falseEdges": {
+        "count": 0,
+        "scanned": 1188,
+        "examples": []
+      },
+      "narrowBands": {
+        "count": 0,
+        "scanned": 0,
+        "maxExcess": 0,
+        "examples": []
+      }
+    }
+  ],
+  "FALSE_EDGE_LIMITS": {
+    "resultJump": 12,
+    "sourceJump": 6,
+    "interiorRadius": 4,
+    "scanLines": 49,
+    "minSourceAlpha": 128,
+    "maxAlphaSpread": 2,
+    "minScanned": 100,
+    "maxFalseEdges": 2
+  }
+}

@@ -8,7 +8,7 @@ import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
-const evidence=process.env.VECTOR_GLYPH_EVIDENCE_DIR||path.join(root,'work/agent-runs/20261021-vector-rebuild/vec10-native-impl/glyph-editor');
+const evidence=process.env.MOMO_QA_EVIDENCE||process.env.VECTOR_GLYPH_EVIDENCE_DIR||path.join(root,'work/agent-runs/20261021-vector-rebuild/vec10-native-impl/glyph-editor');
 const runtime='C:/Users/96311/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules';
 const req=createRequire(path.join(root,'package.json')),{build}=createRequire(req.resolve('vite/package.json'))('esbuild');
 const {chromium}=createRequire(path.join(runtime,'package.json'))('playwright');
@@ -26,7 +26,7 @@ import './src/styles/theme.css';import './src/styles/base.css';import './src/mod
 const host=createRoot(document.getElementById('root'));
 window.__nativeCalls=0;window.__saved=null;window.__closed=0;
 window.__mount=props=>host.render(createElement(PrecisionCutout,{...props,onSave:png=>window.__saved=png,onClose:()=>window.__closed++}));
-`,resolveDir:root,loader:'tsx'},bundle:true,format:'esm',platform:'browser',jsx:'automatic',define:{'import.meta.env.DEV':'false'},write:false,outdir:'glyph-editor-qa',plugins:[{name:'仅隔离原生计算边界',setup(b){b.onLoad({filter:/PrecisionCutout\.tsx$/},a=>normalized(a.path)===normalized(sourceFile)?{loader:'tsx',contents:testedSource,resolveDir:path.dirname(sourceFile)}:undefined);b.onResolve({filter:/.*/},a=>{if(!a.path.startsWith('.'))return;return normalized(path.resolve(path.dirname(a.importer),a.path))===nativeBoundary?{path:'native',namespace:'glyph-qa'}:undefined;});b.onLoad({filter:/.*/,namespace:'glyph-qa'},()=>({loader:'js',contents:'export async function productionRun(){window.__nativeCalls++;throw Error("测试禁止原生计算/模型/下载");}'}));}}]});
+`,resolveDir:root,loader:'tsx'},bundle:true,format:'esm',platform:'browser',loader:{'.md':'text'},jsx:'automatic',define:{'import.meta.env.DEV':'false'},write:false,outdir:'glyph-editor-qa',plugins:[{name:'仅隔离原生计算边界',setup(b){b.onLoad({filter:/PrecisionCutout\.tsx$/},a=>normalized(a.path)===normalized(sourceFile)?{loader:'tsx',contents:testedSource,resolveDir:path.dirname(sourceFile)}:undefined);b.onResolve({filter:/.*/},a=>{if(!a.path.startsWith('.'))return;return normalized(path.resolve(path.dirname(a.importer),a.path))===nativeBoundary?{path:'native',namespace:'glyph-qa'}:undefined;});b.onLoad({filter:/.*/,namespace:'glyph-qa'},()=>({loader:'js',contents:'export async function productionRun(){window.__nativeCalls++;throw Error("测试禁止原生计算/模型/下载");}'}));}}]});
 const js=compiled.outputFiles.find(f=>f.path.endsWith('.js')).text,css=compiled.outputFiles.find(f=>f.path.endsWith('.css')).text;
 const server=http.createServer((q,r)=>{if(q.url==='/bundle.mjs'){r.setHeader('content-type','text/javascript; charset=utf-8');r.end(js);}else if(q.url==='/style.css'){r.setHeader('content-type','text/css; charset=utf-8');r.end(css);}else if(q.url==='/'){r.setHeader('content-type','text/html; charset=utf-8');r.end('<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8"><link rel="stylesheet" href="/style.css"></head><body><div id="root"></div><script type="module" src="/bundle.mjs"></script></body></html>');}else{r.statusCode=404;r.end();}});
 const rows=[];let browser;

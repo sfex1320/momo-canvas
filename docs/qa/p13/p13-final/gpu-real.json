@@ -1,0 +1,929 @@
+{
+  "mode": "真实图、真实产品 Worker",
+  "measuredAt": "2026-11-07T05:59:31.299Z",
+  "environment": {
+    "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5090 (0x00002B85) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "uniformVectors": 1024,
+    "textureSize": 16384,
+    "hardwareConcurrency": 24,
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/151.0.7922.34 Safari/537.36"
+  },
+  "fixtures": [
+    {
+      "name": "启航新征程",
+      "width": 3840,
+      "height": 1584,
+      "options": {
+        "colorCount": 2,
+        "gradient": "auto",
+        "layering": "stacked",
+        "tolerance": 1,
+        "computeDevice": "gpu"
+      },
+      "rows": [
+        {
+          "device": "cpu",
+          "elapsedMs": 38089.5,
+          "timings": {
+            "主色": 17444.80000000447,
+            "部件": 1564.8999999985099,
+            "几何": 4963.70000000298,
+            "笔触": 2502.5999999940395,
+            "鞋带": 0.29999999701976776,
+            "层序": 0.30000000447034836,
+            "补全": 0,
+            "输出": 3584.1999999955297,
+            "total": 37777.20000000298,
+            "rasterMs": 98.29999999701977,
+            "coreMs": 1015.4000000059605,
+            "pixelMetricsMs": 2373.5999999940395,
+            "compute": {
+              "device": "CPU"
+            },
+            "parallelFit": {
+              "mode": "parallel",
+              "threads": 6
+            }
+          },
+          "compute": {
+            "device": "CPU"
+          },
+          "metrics": {
+            "color": {
+              "maeRGB": 4.676650675592733,
+              "rmseRGB": 7.679811760892816,
+              "maxChannelError": 217,
+              "range": "0–255 sRGB，白底，RGB三通道等权"
+            },
+            "edge": {
+              "mean": 0.25589593655429055,
+              "max": 23.021728515625,
+              "directional": [
+                {
+                  "mean": 0.19442522279279917,
+                  "max": 2.2360680103302,
+                  "pixels": 22342
+                },
+                {
+                  "mean": 0.31703552996831535,
+                  "max": 23.021728515625,
+                  "pixels": 22463
+                }
+              ],
+              "threshold": 30,
+              "method": "原尺寸邻像素RGB-RMS>=30；双向边缘点到另一边缘像素的精确欧氏距离"
+            },
+            "anchors": {
+              "total": 170,
+              "paper": 0,
+              "byPart": [
+                {
+                  "id": "part-other-1",
+                  "part": "部件 1",
+                  "z": 1,
+                  "anchors": 17,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-other-1-object-2",
+                  "part": "部件 1",
+                  "z": 2,
+                  "anchors": 14,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-other-1-object-3",
+                  "part": "部件 1",
+                  "z": 3,
+                  "anchors": 32,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-other-1-object-4",
+                  "part": "部件 1",
+                  "z": 4,
+                  "anchors": 36,
+                  "silhouetteAnchors": 32
+                },
+                {
+                  "id": "part-other-1-object-5",
+                  "part": "部件 1",
+                  "z": 5,
+                  "anchors": 71,
+                  "silhouetteAnchors": 0
+                }
+              ]
+            },
+            "shoelaceStrokes": 0,
+            "core": {
+              "blackPixels": 0,
+              "renderMissingBlackPixels": 0,
+              "renderMissingBlackRatio": 0,
+              "coreBlackPixels": 0,
+              "coreColorPixels": 4449963,
+              "coreMissingBlackPixels": 0,
+              "coreExtraBlackPixels": 0,
+              "coreMissingBlackRatio": 0,
+              "coreExtraBlackRatio": 0,
+              "method": "原图主色标签（去噪前），黑/白蓝像素单元边界>=1px；八邻域排除边缘；渲染按最近RGB主色判黑，分别以源核心黑/源核心白蓝为分母"
+            }
+          }
+        },
+        {
+          "device": "gpu",
+          "elapsedMs": 37256.29999999702,
+          "timings": {
+            "主色": 16192.5,
+            "部件": 1657.8999999985099,
+            "几何": 5046.9000000059605,
+            "笔触": 2442.5999999940395,
+            "鞋带": 0.3999999985098839,
+            "层序": 0.4000000059604645,
+            "补全": 0,
+            "输出": 3802.5999999940395,
+            "total": 37034.89999999851,
+            "rasterMs": 94.5,
+            "coreMs": 1279,
+            "pixelMetricsMs": 2322.7000000029802,
+            "compute": {
+              "device": "GPU",
+              "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5090 (0x00002B85) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+            },
+            "parallelFit": {
+              "mode": "parallel",
+              "threads": 6
+            }
+          },
+          "compute": {
+            "device": "GPU",
+            "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5090 (0x00002B85) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+          },
+          "metrics": {
+            "color": {
+              "maeRGB": 4.676650675592733,
+              "rmseRGB": 7.679811760892816,
+              "maxChannelError": 217,
+              "range": "0–255 sRGB，白底，RGB三通道等权"
+            },
+            "edge": {
+              "mean": 0.25589593655429055,
+              "max": 23.021728515625,
+              "directional": [
+                {
+                  "mean": 0.19442522279279917,
+                  "max": 2.2360680103302,
+                  "pixels": 22342
+                },
+                {
+                  "mean": 0.31703552996831535,
+                  "max": 23.021728515625,
+                  "pixels": 22463
+                }
+              ],
+              "threshold": 30,
+              "method": "原尺寸邻像素RGB-RMS>=30；双向边缘点到另一边缘像素的精确欧氏距离"
+            },
+            "anchors": {
+              "total": 170,
+              "paper": 0,
+              "byPart": [
+                {
+                  "id": "part-other-1",
+                  "part": "部件 1",
+                  "z": 1,
+                  "anchors": 17,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-other-1-object-2",
+                  "part": "部件 1",
+                  "z": 2,
+                  "anchors": 14,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-other-1-object-3",
+                  "part": "部件 1",
+                  "z": 3,
+                  "anchors": 32,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-other-1-object-4",
+                  "part": "部件 1",
+                  "z": 4,
+                  "anchors": 36,
+                  "silhouetteAnchors": 32
+                },
+                {
+                  "id": "part-other-1-object-5",
+                  "part": "部件 1",
+                  "z": 5,
+                  "anchors": 71,
+                  "silhouetteAnchors": 0
+                }
+              ]
+            },
+            "shoelaceStrokes": 0,
+            "core": {
+              "blackPixels": 0,
+              "renderMissingBlackPixels": 0,
+              "renderMissingBlackRatio": 0,
+              "coreBlackPixels": 0,
+              "coreColorPixels": 4449963,
+              "coreMissingBlackPixels": 0,
+              "coreExtraBlackPixels": 0,
+              "coreMissingBlackRatio": 0,
+              "coreExtraBlackRatio": 0,
+              "method": "原图主色标签（去噪前），黑/白蓝像素单元边界>=1px；八邻域排除边缘；渲染按最近RGB主色判黑，分别以源核心黑/源核心白蓝为分母"
+            }
+          }
+        }
+      ],
+      "fallback": false,
+      "equal": true
+    },
+    {
+      "name": "秋日海报",
+      "width": 407,
+      "height": 709,
+      "options": {
+        "gradient": "auto",
+        "layering": "stacked",
+        "tolerance": 1,
+        "computeDevice": "gpu"
+      },
+      "rows": [
+        {
+          "device": "cpu",
+          "elapsedMs": 14394.39999999851,
+          "timings": {
+            "主色": 5479.79999999702,
+            "部件": 67.39999999850988,
+            "几何": 1837.3000000044703,
+            "笔触": 1193.8999999985099,
+            "鞋带": 0.29999999701976776,
+            "层序": 628.8999999985099,
+            "补全": 0,
+            "输出": 363.40000000596046,
+            "total": 14192.30000000447,
+            "rasterMs": 8.5,
+            "coreMs": 80.70000000298023,
+            "pixelMetricsMs": 117.89999999850988,
+            "compute": {
+              "device": "CPU"
+            },
+            "parallelFit": {
+              "mode": "parallel",
+              "threads": 16
+            }
+          },
+          "compute": {
+            "device": "CPU"
+          },
+          "metrics": {
+            "color": {
+              "maeRGB": 10.022480359574859,
+              "rmseRGB": 23.03390104600145,
+              "maxChannelError": 215,
+              "range": "0–255 sRGB，白底，RGB三通道等权"
+            },
+            "edge": {
+              "mean": 0.5390257978147148,
+              "max": 24.020824432373047,
+              "directional": [
+                {
+                  "mean": 0.8492364272490575,
+                  "max": 23,
+                  "pixels": 42764
+                },
+                {
+                  "mean": 0.16608583669104013,
+                  "max": 24.020824432373047,
+                  "pixels": 35571
+                }
+              ],
+              "threshold": 30,
+              "method": "原尺寸邻像素RGB-RMS>=30；双向边缘点到另一边缘像素的精确欧氏距离"
+            },
+            "anchors": {
+              "total": 2026,
+              "paper": 4,
+              "byPart": [
+                {
+                  "id": "part-geometry-1",
+                  "part": "背景",
+                  "z": 1,
+                  "anchors": 15,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-2",
+                  "part": "部件 2",
+                  "z": 2,
+                  "anchors": 8,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-3",
+                  "part": "部件 3",
+                  "z": 3,
+                  "anchors": 53,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-4",
+                  "part": "部件 4",
+                  "z": 4,
+                  "anchors": 268,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-4-object-2",
+                  "part": "部件 4",
+                  "z": 5,
+                  "anchors": 169,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-4-object-3",
+                  "part": "部件 4",
+                  "z": 6,
+                  "anchors": 607,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-4-object-4",
+                  "part": "部件 4",
+                  "z": 7,
+                  "anchors": 40,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-4-object-5",
+                  "part": "部件 4",
+                  "z": 8,
+                  "anchors": 9,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-4-object-6",
+                  "part": "部件 4",
+                  "z": 9,
+                  "anchors": 13,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-4-object-7",
+                  "part": "部件 4",
+                  "z": 10,
+                  "anchors": 54,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-4-object-8",
+                  "part": "部件 4",
+                  "z": 11,
+                  "anchors": 14,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-4-object-9",
+                  "part": "部件 4",
+                  "z": 12,
+                  "anchors": 140,
+                  "silhouetteAnchors": 140
+                },
+                {
+                  "id": "part-geometry-4-object-10",
+                  "part": "部件 4",
+                  "z": 13,
+                  "anchors": 51,
+                  "silhouetteAnchors": 51
+                },
+                {
+                  "id": "part-geometry-4-object-11",
+                  "part": "部件 4",
+                  "z": 14,
+                  "anchors": 16,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-4-object-12",
+                  "part": "部件 4",
+                  "z": 15,
+                  "anchors": 4,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-4-object-13",
+                  "part": "部件 4",
+                  "z": 16,
+                  "anchors": 2,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-4-object-14",
+                  "part": "部件 4",
+                  "z": 17,
+                  "anchors": 3,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-4-object-15",
+                  "part": "部件 4",
+                  "z": 18,
+                  "anchors": 3,
+                  "silhouetteAnchors": 3
+                },
+                {
+                  "id": "part-geometry-4-object-16",
+                  "part": "部件 4",
+                  "z": 19,
+                  "anchors": 3,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-4-object-17",
+                  "part": "部件 4",
+                  "z": 20,
+                  "anchors": 2,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-4-object-18",
+                  "part": "部件 4",
+                  "z": 21,
+                  "anchors": 7,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-4-object-19",
+                  "part": "部件 4",
+                  "z": 22,
+                  "anchors": 36,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-4-object-20",
+                  "part": "部件 4",
+                  "z": 23,
+                  "anchors": 4,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-4-object-21",
+                  "part": "部件 4",
+                  "z": 24,
+                  "anchors": 2,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-4-object-22",
+                  "part": "部件 4",
+                  "z": 25,
+                  "anchors": 13,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-4-object-23",
+                  "part": "部件 4",
+                  "z": 26,
+                  "anchors": 2,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-4-object-24",
+                  "part": "部件 4",
+                  "z": 27,
+                  "anchors": 2,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-4-object-25",
+                  "part": "部件 4",
+                  "z": 28,
+                  "anchors": 3,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-4-object-26",
+                  "part": "部件 4",
+                  "z": 29,
+                  "anchors": 2,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-4-object-27",
+                  "part": "部件 4",
+                  "z": 30,
+                  "anchors": 55,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-4-object-28",
+                  "part": "部件 4",
+                  "z": 31,
+                  "anchors": 412,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-10",
+                  "part": "部件 10",
+                  "z": 32,
+                  "anchors": 2,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-5",
+                  "part": "部件 5",
+                  "z": 33,
+                  "anchors": 3,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-6",
+                  "part": "部件 6",
+                  "z": 34,
+                  "anchors": 2,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-7",
+                  "part": "部件 7",
+                  "z": 35,
+                  "anchors": 2,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-8",
+                  "part": "部件 8",
+                  "z": 36,
+                  "anchors": 2,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-9",
+                  "part": "部件 9",
+                  "z": 37,
+                  "anchors": 3,
+                  "silhouetteAnchors": 0
+                }
+              ]
+            },
+            "shoelaceStrokes": 0,
+            "core": {
+              "blackPixels": 8267,
+              "renderMissingBlackPixels": 1009,
+              "renderMissingBlackRatio": 0.12205153018023467,
+              "coreBlackPixels": 4324,
+              "coreColorPixels": 276252,
+              "coreMissingBlackPixels": 0,
+              "coreExtraBlackPixels": 0,
+              "coreMissingBlackRatio": 0,
+              "coreExtraBlackRatio": 0,
+              "method": "原图主色标签（去噪前），黑/白蓝像素单元边界>=1px；八邻域排除边缘；渲染按最近RGB主色判黑，分别以源核心黑/源核心白蓝为分母"
+            }
+          }
+        },
+        {
+          "device": "gpu",
+          "elapsedMs": 14485.80000000447,
+          "timings": {
+            "主色": 5490.89999999851,
+            "部件": 87.69999999552965,
+            "几何": 1869.2999999970198,
+            "笔触": 1058.8000000044703,
+            "鞋带": 0.30000000447034836,
+            "层序": 648,
+            "补全": 0.10000000149011612,
+            "输出": 394.8999999985099,
+            "total": 14284.39999999851,
+            "rasterMs": 9,
+            "coreMs": 80.20000000298023,
+            "pixelMetricsMs": 127.79999999701977,
+            "compute": {
+              "device": "GPU",
+              "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5090 (0x00002B85) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+            },
+            "parallelFit": {
+              "mode": "parallel",
+              "threads": 16
+            }
+          },
+          "compute": {
+            "device": "GPU",
+            "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5090 (0x00002B85) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+          },
+          "metrics": {
+            "color": {
+              "maeRGB": 10.022480359574859,
+              "rmseRGB": 23.03390104600145,
+              "maxChannelError": 215,
+              "range": "0–255 sRGB，白底，RGB三通道等权"
+            },
+            "edge": {
+              "mean": 0.5390257978147148,
+              "max": 24.020824432373047,
+              "directional": [
+                {
+                  "mean": 0.8492364272490575,
+                  "max": 23,
+                  "pixels": 42764
+                },
+                {
+                  "mean": 0.16608583669104013,
+                  "max": 24.020824432373047,
+                  "pixels": 35571
+                }
+              ],
+              "threshold": 30,
+              "method": "原尺寸邻像素RGB-RMS>=30；双向边缘点到另一边缘像素的精确欧氏距离"
+            },
+            "anchors": {
+              "total": 2026,
+              "paper": 4,
+              "byPart": [
+                {
+                  "id": "part-geometry-1",
+                  "part": "背景",
+                  "z": 1,
+                  "anchors": 15,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-2",
+                  "part": "部件 2",
+                  "z": 2,
+                  "anchors": 8,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-3",
+                  "part": "部件 3",
+                  "z": 3,
+                  "anchors": 53,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-4",
+                  "part": "部件 4",
+                  "z": 4,
+                  "anchors": 268,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-4-object-2",
+                  "part": "部件 4",
+                  "z": 5,
+                  "anchors": 169,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-4-object-3",
+                  "part": "部件 4",
+                  "z": 6,
+                  "anchors": 607,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-4-object-4",
+                  "part": "部件 4",
+                  "z": 7,
+                  "anchors": 40,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-4-object-5",
+                  "part": "部件 4",
+                  "z": 8,
+                  "anchors": 9,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-4-object-6",
+                  "part": "部件 4",
+                  "z": 9,
+                  "anchors": 13,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-4-object-7",
+                  "part": "部件 4",
+                  "z": 10,
+                  "anchors": 54,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-4-object-8",
+                  "part": "部件 4",
+                  "z": 11,
+                  "anchors": 14,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-4-object-9",
+                  "part": "部件 4",
+                  "z": 12,
+                  "anchors": 140,
+                  "silhouetteAnchors": 140
+                },
+                {
+                  "id": "part-geometry-4-object-10",
+                  "part": "部件 4",
+                  "z": 13,
+                  "anchors": 51,
+                  "silhouetteAnchors": 51
+                },
+                {
+                  "id": "part-geometry-4-object-11",
+                  "part": "部件 4",
+                  "z": 14,
+                  "anchors": 16,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-4-object-12",
+                  "part": "部件 4",
+                  "z": 15,
+                  "anchors": 4,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-4-object-13",
+                  "part": "部件 4",
+                  "z": 16,
+                  "anchors": 2,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-4-object-14",
+                  "part": "部件 4",
+                  "z": 17,
+                  "anchors": 3,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-4-object-15",
+                  "part": "部件 4",
+                  "z": 18,
+                  "anchors": 3,
+                  "silhouetteAnchors": 3
+                },
+                {
+                  "id": "part-geometry-4-object-16",
+                  "part": "部件 4",
+                  "z": 19,
+                  "anchors": 3,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-4-object-17",
+                  "part": "部件 4",
+                  "z": 20,
+                  "anchors": 2,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-4-object-18",
+                  "part": "部件 4",
+                  "z": 21,
+                  "anchors": 7,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-4-object-19",
+                  "part": "部件 4",
+                  "z": 22,
+                  "anchors": 36,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-4-object-20",
+                  "part": "部件 4",
+                  "z": 23,
+                  "anchors": 4,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-4-object-21",
+                  "part": "部件 4",
+                  "z": 24,
+                  "anchors": 2,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-4-object-22",
+                  "part": "部件 4",
+                  "z": 25,
+                  "anchors": 13,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-4-object-23",
+                  "part": "部件 4",
+                  "z": 26,
+                  "anchors": 2,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-4-object-24",
+                  "part": "部件 4",
+                  "z": 27,
+                  "anchors": 2,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-4-object-25",
+                  "part": "部件 4",
+                  "z": 28,
+                  "anchors": 3,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-4-object-26",
+                  "part": "部件 4",
+                  "z": 29,
+                  "anchors": 2,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-4-object-27",
+                  "part": "部件 4",
+                  "z": 30,
+                  "anchors": 55,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-4-object-28",
+                  "part": "部件 4",
+                  "z": 31,
+                  "anchors": 412,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-10",
+                  "part": "部件 10",
+                  "z": 32,
+                  "anchors": 2,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-5",
+                  "part": "部件 5",
+                  "z": 33,
+                  "anchors": 3,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-6",
+                  "part": "部件 6",
+                  "z": 34,
+                  "anchors": 2,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-7",
+                  "part": "部件 7",
+                  "z": 35,
+                  "anchors": 2,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-8",
+                  "part": "部件 8",
+                  "z": 36,
+                  "anchors": 2,
+                  "silhouetteAnchors": 0
+                },
+                {
+                  "id": "part-geometry-9",
+                  "part": "部件 9",
+                  "z": 37,
+                  "anchors": 3,
+                  "silhouetteAnchors": 0
+                }
+              ]
+            },
+            "shoelaceStrokes": 0,
+            "core": {
+              "blackPixels": 8267,
+              "renderMissingBlackPixels": 1009,
+              "renderMissingBlackRatio": 0.12205153018023467,
+              "coreBlackPixels": 4324,
+              "coreColorPixels": 276252,
+              "coreMissingBlackPixels": 0,
+              "coreExtraBlackPixels": 0,
+              "coreMissingBlackRatio": 0,
+              "coreExtraBlackRatio": 0,
+              "method": "原图主色标签（去噪前），黑/白蓝像素单元边界>=1px；八邻域排除边缘；渲染按最近RGB主色判黑，分别以源核心黑/源核心白蓝为分母"
+            }
+          }
+        }
+      ],
+      "fallback": false,
+      "equal": true
+    }
+  ],
+  "hardwareGpuVerified": true
+}

@@ -1,0 +1,39 @@
+{
+  "themes": [
+    "light",
+    "dark",
+    "black"
+  ],
+  "pipelineRuns": 1,
+  "groupSelection": {
+    "textParts": [
+      "part-geometry-4-object-10",
+      "part-geometry-4-object-9"
+    ],
+    "offset": [
+      8,
+      5.999999999999972
+    ],
+    "reopened": true,
+    "offsetSwitch": true,
+    "pipelineRuns": 1,
+    "previewMae": 0,
+    "moveMae": 0
+  },
+  "passed": true,
+  "before": {
+    "objects": 2,
+    "anchors": 63,
+    "mae": 0.4934353298611111
+  },
+  "after": {
+    "objects": 2,
+    "anchors": 32,
+    "mae": 1.0414767795138888
+  },
+  "snapshot": {
+    "rawBytes": 11849,
+    "bytes": 4263
+  },
+  "errors": []
+}

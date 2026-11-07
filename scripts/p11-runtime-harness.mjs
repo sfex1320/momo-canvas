@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {join,resolve,relative,isAbsolute} from 'node:path';
-import {createServer} from 'vite';
+import {createServer} from './qa/p13-integ-vite.mjs';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 export const evidence=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/parts-workflow-20261104/p11-w4');

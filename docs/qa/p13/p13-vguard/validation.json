@@ -1,0 +1,310 @@
+{
+  "baseline": "b5afa6673cbef38b7835831c3c8cd50e74a5c02e",
+  "sourceHash": "f983efdf70baf6fc42b7b926024055655f5a827f747b2fb851d50600ad9cc2af",
+  "sourceFiles": [
+    {
+      "file": "src/core/vectorRebuild/structured/optimize.ts",
+      "sha256": "45813cdb3d1d0ec112b2572f184c631aae1f6040c784ba16988e7f9b049fc17b",
+      "crlf": true,
+      "loneLF": false
+    },
+    {
+      "file": "src/core/vectorRebuild/structured/gradientRegions.ts",
+      "sha256": "a74a505e1252057aece48e35e060861de3c7065a0d06763a4f17f8d3a1cabecf",
+      "crlf": true,
+      "loneLF": false
+    },
+    {
+      "file": "src/core/vectorRebuild/structured/gradientPaint.ts",
+      "sha256": "69976dc0cc5ea723b589f615c89ee5e885fc865afad175c842144b33482f67d0",
+      "crlf": true,
+      "loneLF": false
+    },
+    {
+      "file": "src/core/vectorRebuild/structured/raster.ts",
+      "sha256": "6a28d9f577f493cee32d55f269bd5737078ab5b7a77da1ab901871cfb493a100",
+      "crlf": true,
+      "loneLF": false
+    }
+  ],
+  "guardConstantsUnchanged": true,
+  "unchangedFiles": [
+    "colorMerge.ts",
+    "drawing.ts",
+    "types.ts"
+  ],
+  "regressions": [
+    {
+      "name": "test-vector-gradient-cache",
+      "exitCode": 0,
+      "sourceUnchanged": true
+    },
+    {
+      "name": "test-vector-gradient-narrow-band",
+      "exitCode": 0,
+      "sourceUnchanged": true
+    },
+    {
+      "name": "test-vector-vguard-rollback",
+      "exitCode": 0,
+      "sourceUnchanged": true
+    },
+    {
+      "name": "test-vector-continuous-gradient",
+      "exitCode": 0,
+      "sourceUnchanged": true
+    },
+    {
+      "name": "test-vector-structure-optimize",
+      "exitCode": 0,
+      "sourceUnchanged": true
+    },
+    {
+      "name": "test-vector-structure-optimize-fallback",
+      "exitCode": 0,
+      "sourceUnchanged": true
+    },
+    {
+      "name": "test-vector-structure-optimize-real",
+      "exitCode": 0,
+      "sourceUnchanged": true
+    },
+    {
+      "name": "test-vector-color-merge",
+      "exitCode": 0,
+      "sourceUnchanged": true
+    },
+    {
+      "name": "test-vector-auto-hue",
+      "exitCode": 0,
+      "sourceUnchanged": true
+    },
+    {
+      "name": "test-vector-structured-gradient",
+      "exitCode": 0,
+      "sourceUnchanged": true
+    },
+    {
+      "name": "test-vector-parts",
+      "exitCode": 0,
+      "sourceUnchanged": true
+    },
+    {
+      "name": "test-vector-structure-optimize-off-baseline",
+      "exitCode": 0,
+      "sourceUnchanged": true
+    }
+  ],
+  "tsc": 0,
+  "build": 0,
+  "matrix": {
+    "groups": 20,
+    "passed": 14,
+    "exitCode": 1,
+    "failures": [
+      "newyear/auto: falseEdges",
+      "newyear/4: falseEdges",
+      "arch/auto: falseEdges",
+      "arch/auto: buildings",
+      "arch/2: falseEdges",
+      "arch/2: buildings",
+      "arch/4: falseEdges",
+      "arch/4: buildings",
+      "arch/8: falseEdges",
+      "arch/8: buildings"
+    ]
+  },
+  "narrowBandsAllPassed": true,
+  "snapshots": [
+    {
+      "name": "balloons-gold",
+      "candidateBytes": 4012814,
+      "snapshotChars": 1530988,
+      "snapshotRawBytes": 3331299,
+      "paintByteEqual": true
+    },
+    {
+      "name": "balloons",
+      "candidateBytes": 2493334,
+      "snapshotChars": 1547324,
+      "snapshotRawBytes": 3755916,
+      "paintByteEqual": true
+    }
+  ],
+  "optimizationRows": [
+    {
+      "name": "金色气球组合",
+      "before": {
+        "objects": 890,
+        "anchors": 27946,
+        "mae": 2.893171083537582
+      },
+      "after": {
+        "objects": 459,
+        "anchors": 13257,
+        "mae": 2.94359170751634
+      }
+    },
+    {
+      "name": "arch",
+      "before": {
+        "objects": 784,
+        "anchors": 20037,
+        "mae": 7.581333353290483
+      },
+      "after": {
+        "objects": 379,
+        "anchors": 14818,
+        "mae": 7.6287969685089045
+      }
+    },
+    {
+      "name": "newyear",
+      "before": {
+        "objects": 333,
+        "anchors": 8357,
+        "mae": 3.699356964462452
+      },
+      "after": {
+        "objects": 97,
+        "anchors": 2578,
+        "mae": 3.7230308627417625
+      }
+    },
+    {
+      "name": "qihang",
+      "before": {
+        "objects": 23,
+        "anchors": 3604,
+        "mae": 4.638630719083193
+      },
+      "after": {
+        "objects": 8,
+        "anchors": 121,
+        "mae": 4.6748903970258135
+      }
+    },
+    {
+      "name": "秋日",
+      "before": {
+        "objects": 125,
+        "anchors": 4406,
+        "mae": 9.712330871710279,
+        "totalMs": 13853.43
+      },
+      "after": {
+        "objects": 37,
+        "anchors": 2018,
+        "mae": 10.02393238218344,
+        "totalMs": 16531.52260000001
+      }
+    },
+    {
+      "name": "新春8色关闭渐变压力例",
+      "before": {
+        "objects": 659,
+        "anchors": 29402,
+        "mae": 6.107611315801683
+      },
+      "after": {
+        "objects": 105,
+        "anchors": 4364,
+        "mae": 6.142944884647305
+      }
+    }
+  ],
+  "timingRows": [
+    {
+      "name": "qihang",
+      "version": "w9",
+      "offMs": 17098.7987,
+      "autoMs": 23025.9254,
+      "gradientOverheadMs": 5927.126700000001
+    },
+    {
+      "name": "qihang",
+      "version": "w14",
+      "offMs": 16380.776700000002,
+      "autoMs": 27913.286500000002,
+      "gradientOverheadMs": 11532.5098
+    },
+    {
+      "name": "qihang",
+      "version": "current",
+      "offMs": 6188.706799999985,
+      "autoMs": 13099.324599999993,
+      "gradientOverheadMs": 6910.617800000007
+    },
+    {
+      "name": "arch",
+      "version": "w9",
+      "offMs": 23596.4323,
+      "autoMs": 30895.13560000001,
+      "gradientOverheadMs": 7298.703300000008
+    },
+    {
+      "name": "arch",
+      "version": "w14",
+      "offMs": 22496.47469999999,
+      "autoMs": 121252.37219999998,
+      "gradientOverheadMs": 98755.89749999999
+    },
+    {
+      "name": "arch",
+      "version": "current",
+      "offMs": 11143.575799999991,
+      "autoMs": 65138.447999999975,
+      "gradientOverheadMs": 53994.87219999998
+    }
+  ],
+  "byteEquality": [
+    {
+      "name": "qihang",
+      "offAllBytes": true,
+      "autoAllBytes": true,
+      "autoLabels": true,
+      "autoCoverage": true
+    },
+    {
+      "name": "arch",
+      "offAllBytes": true,
+      "autoAllBytes": false,
+      "autoLabels": true,
+      "autoCoverage": true
+    }
+  ],
+  "quiet": {
+    "name": "arch",
+    "elapsedMs": 130795.83019999997,
+    "timings": {
+      "主色": 64608.174100000004,
+      "部件": 2168.868300000031,
+      "几何": 17860.97960000002,
+      "笔触": 5214.729600000021,
+      "鞋带": 0.5719000000390224,
+      "层序": 0.33329999999841675,
+      "补全": 0.0704000000259839,
+      "输出": 5888.700599999982,
+      "total": 130567.96370000002,
+      "rasterMs": 142.71899999998277,
+      "coreMs": 2540.9270999999717,
+      "pixelMetricsMs": 2656.355900000024,
+      "compute": {
+        "device": "CPU",
+        "reason": "当前环境没有离屏 WebGL2"
+      }
+    },
+    "optimizationMs": 34163.33039999998,
+    "objects": 379,
+    "anchors": 14818,
+    "mae": 7.6287969685089045,
+    "candidateBytes": 4333912,
+    "snapshotChars": 1638452,
+    "svgSha256": "ef59f23b346f7db73d61de422a8b29ec910d03bf6b0968b3d1e18cc3e68f25d2"
+  },
+  "goals": {
+    "cloudMainUnder15s": true,
+    "archTotalUnder100s": false
+  },
+  "evidenceBytes": 17248962
+}

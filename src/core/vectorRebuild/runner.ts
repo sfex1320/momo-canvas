@@ -21,13 +21,10 @@ import { assertReferenceRedrawAllowed, buildReferenceRedraw } from "./referenceR
 import { buildProjectiveRedraw, snapshotProjectiveRedrawPlan } from "./projectiveRedraw";
 import type { WorkBudget } from "./projectiveProjection";
 import { ProjectiveCalibrationFailure, bindProjectiveFailure } from "./projectiveDiagnostic";
-import { startStructuredRedraw } from './structured/client';
+import { startStructuredRedraw, prepareStructuredOutput, releaseStructuredSession } from './structured/client';
 import { createOffscreenRasterBackend } from './structured/backend';
 import { detectParts, partDetectionPng } from './structured/partDetection';
 import type { PartMask } from './structured/types';
-import { compactStructuredResult, structuredSvg } from './structuredCandidate';
-import { structuredPng } from './structuredRender';
-import { createReplay } from './structured/refit';
 import { fillVectorOutputBackground, vectorOutputBackground } from './outputBackground';
 
 type VectorRebuildEvent = { kind: "stage" | "progress" | "log"; data: { stage?: string; pct?: number; msg?: string } };
@@ -135,6 +132,7 @@ async function run(draft: VectorRebuildDraft, report: (message: string) => void,
   let stagedReference: string | undefined;
   let smartSvgPath: string | undefined;
   let attached = false;
+  let structuredSessionId:string|undefined;
   let referenceAttached = false;
   const persist = (next: VectorRebuildDraft) => {
     saving = true;
@@ -171,28 +169,29 @@ async function run(draft: VectorRebuildDraft, report: (message: string) => void,
       const pixels = await createOffscreenRasterBackend().decode(original.bytes); guard();
       if (pixels.width !== running.source.width || pixels.height !== running.source.height) throw Error('结构化原图像素尺寸不一致');
       const detection = masks ? {masks,semantic:masks.length>0,modelVersion:undefined} : config.partEngine==='vision' ? await (await import('./structured/partVision')).detectPartsByVision(pixels,config.partVisionModelId,ctrl.signal,progress) : config.partEngine==='geometry' ? {masks:[],semantic:false,modelVersion:undefined} : await detectParts(isTauri?await partDetectionPng(pixels):new Uint8Array(),pixels,ctrl.signal,undefined,message=>progress(message)); guard();
-      const candidateId=`cand_${uid(10)}`;
+      const candidateId=structuredSessionId=`cand_${uid(10)}`;
       const result = await startStructuredRedraw({...pixels, masks:detection.masks, structureCorrections:structuredClone(running.structureCorrections??[]), options:{...structuredColorOptions(config),tolerance:config.tolerance,computeDevice:config.computeDevice??'auto'}}, {candidateId,signal:ctrl.signal, onProgress:p=>{updateTask(key,{percent:p.total?Math.round(100*p.completed/p.total):undefined},taskSignal);progress(`结构化重绘 · ${p.stage}（${p.completed}/${p.total}）${p.detail?` · ${p.detail}`:''}`);}}).promise; guard();
-      const structured = compactStructuredResult(result, config.tolerance);
-      const background = vectorOutputBackground(config.outputBackground);
-      if (structured.paper === 'none' && background) structured.paper = background;
-      const svg = structuredSvg(structured, pixels.width, pixels.height);
-      structured.semantic=detection.semantic;
-      structured.replay=await createReplay(result,detection.masks);guard();
-      if(detection.modelVersion)structured.modelVersion=detection.modelVersion;
-      const audit = auditSvg(svg); if (!audit.ok) throw Error(`结构化SVG校验失败：${audit.reason}`);
-      const bytes = await structuredPng(structured, pixels.width, pixels.height, ctrl.signal); guard();
-      const previewHash = await sha256Hex(bytes); guard();
-      const verify = async () => {
-        const source = await probeVectorAsset(running.source.src, running.source.revision, ctrl.signal); guard();
-        if (!sourceMatches(running.source,source)) throw Error('结构化重绘期间原图内容已变化，结果已拒绝');
-        assertHostProbe(running, await probeVectorSource(requireActiveDraft(running),ctrl.signal)); guard();
-      };
-      await verify();
-      const stored = staged = await storeAssetFile(bytes,'png','image'); guard(); await verify();
+      progress('保存结果…');
+      const breathe=async()=>{await new Promise<void>(resolve=>setTimeout(resolve,0));guard();};
+      await breathe();
+      const {structured,svg,bytes}=await prepareStructuredOutput({result,tolerance:config.tolerance,background:vectorOutputBackground(config.outputBackground)??null,masks:detection.masks,semantic:detection.semantic,modelVersion:detection.modelVersion},{signal:ctrl.signal,onProgress:progress});guard();
+      await breathe();
+      const audit=auditSvg(svg);if(!audit.ok)throw Error(`结构化SVG校验失败：${audit.reason}`);
+      await breathe();
+      const previewHash=await sha256Hex(bytes);guard();
+      progress('保存结果…写入预览');
+      const stored=staged=await storeAssetFile(bytes,'png','image');guard();
+      // 写盘之后只核验一次；同一原图/宿主共用探针，仍检查期间字节和 CAS 是否改变。
+      progress('保存结果…核验原图');
+      const source=await probeVectorAsset(running.source.src,running.source.revision,ctrl.signal);guard();
+      if(!sourceMatches(running.source,source))throw Error('结构化重绘期间原图内容已变化，结果已拒绝');
+      const current=requireActiveDraft(running);
+      const hostProbe=source.src===frozen.src?{...source,revision:nodeRevision(current)}:await probeVectorSource(current,ctrl.signal);
+      guard();assertHostProbe(running,hostProbe);
+      await breathe();progress('保存结果…校验候选');
       const candidate = normalizeVectorCandidate({id:candidateId, engine:'structured-redraw',engineVersion:'momo-structured-i3-v1',svg,structured,parameters:structuredClone(config),preview:assetUrl(stored.path),previewHash,width:pixels.width,height:pixels.height,elapsedMs:result.timings.total,objects:[],objectsTruncated:false,quality:{status:'NEEDS_REVIEW',profile:'structured-redraw',issues:[]},operation:'trace',createdAt:Date.now()},running.source);
       if (!candidate) throw Error('结构化候选持久化校验失败');
-      const completed = persist({...running,execution:'done',candidates:[...running.candidates,candidate],selectedCandidateId:candidate.id,selectedObjectIds:[],error:undefined}); attached=true; return completed;
+      const completed = persist({...running,execution:'done',candidates:[...running.candidates,candidate],selectedCandidateId:candidate.id,selectedObjectIds:[],error:undefined}); attached=completed.candidates.some(c=>c.id===candidateId); return completed;
     }
     release = await acquireSlot(ctrl.signal);
     guard();
@@ -374,6 +373,7 @@ async function run(draft: VectorRebuildDraft, report: (message: string) => void,
     signal?.removeEventListener("abort", abort);
     taskSignal.removeEventListener("abort", abort);
     release?.();
+    if(structuredSessionId&&!attached)releaseStructuredSession(structuredSessionId);
     endTask(key, taskSignal,outcome);
     // 只回收本attempt新建且尚未挂接的文件；正常候选/撤销历史仍拥有其媒体。
     if (staged && !attached) await deleteAssetFile(staged.path, staged.thumb);

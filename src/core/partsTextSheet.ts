@@ -44,14 +44,14 @@ export function mergeSheetTextLines(rows:PosterOcrCandidate[],size:PosterSize):P
 }
 
 export function sheetTextsFromOcr(rows:PosterOcrCandidate[],size:PosterSize,options?:{ignored?:PosterOcrCandidate[];restoreIgnored?:boolean}):PosterText[] {
-  const low=(row:PosterOcrCandidate)=>row.confidence!==null&&row.confidence<PART_TEXT_MIN_CONFIDENCE;
+  const low=(row:PosterOcrCandidate)=>(row.confidence!==null&&row.confidence<PART_TEXT_MIN_CONFIDENCE)||!/[\p{L}\p{N}\p{Sc}]/u.test(row.text);
   options?.ignored?.push(...rows.filter(low));
   return textsFromOcr(mergeSheetTextLines(options?.restoreIgnored?rows:rows.filter(r=>!low(r)),size),size,size).map(t=>{
     const d=sheetTextDirection({text:t.rawText,polygon:t.sourcePolygon,confidence:t.confidence}),[x,y,w,h]=t.sourceBox;
     const count=Math.max(1,[...t.confirmedText.replace(/\s/g,'')].length);
     const round=(n:number)=>Math.round(n*10)/10,fontSizePx=round(Math.max(1,(d.orientation==='vertical'?Math.min(w,h/count):d.rotationDeg?w:h)*.9));
     const tx=d.orientation==='vertical'?x+w/2:d.rotationDeg===90?x+w:x,ty=d.rotationDeg===-90?y+h:y;
-    return {...t,...d,source:'sheet',mode:'editable',fontSizePx,lineHeightPx:round(fontSizePx*1.2),baselinePx:round(fontSizePx*.85),align:d.orientation==='vertical'?'center':'left',transform:[1,0,0,1,tx,ty]};
+    return {...t,...d,source:'sheet',mode:'editable',fontManual:false,colorManual:false,fontSizePx,lineHeightPx:round(fontSizePx*1.2),baselinePx:round(fontSizePx*.85),align:d.orientation==='vertical'?'center':'left',transform:[1,0,0,1,tx,ty]};
   });
 }
 
@@ -129,5 +129,9 @@ export function mergedPartIgnoredText(ignored:PosterOcrCandidate[],incoming:Post
 export function dismissPartText(conversion:NonNullable<QuickElementItem['textConversion']>,text:PosterText) {
   const ignored=text.id.startsWith('manual-')||!text.rawText.trim()?conversion.ignored:
     [...(conversion.ignored??[]),{text:text.rawText,polygon:text.sourcePolygon,confidence:text.confidence,dismissed:true}];
-  return {texts:conversion.texts.filter(t=>t.id!==text.id),ignored,candidate:undefined,rendered:undefined};
+  return {texts:conversion.texts.filter(t=>t.id!==text.id),ignored,candidate:undefined,rendered:undefined,textOnly:undefined,textOnlyResidualRatio:undefined};
+}
+/** 旧合并缺少成员记录，按名称成员数作保守提示，补 OCR 后标记已复核。 */
+export function legacyMergedPartText(item:QuickElementItem) {
+  const c=item.textConversion;return item.textMode==='editable'&&!c?.mergeOcrPending&&!c?.mergeOcrChecked&&item.name.includes('＋')&&(c?.texts.length??0)<item.name.split('＋').filter(Boolean).length;
 }

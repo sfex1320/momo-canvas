@@ -3,9 +3,9 @@ import {detectSheetParts} from './partsDetect';
 import {cleanPartPixels,samplePartEdgeColor} from './partsClean';
 import {fillPartPixels,inspectPartPixels,shapeMaskPixels} from './partsMask';
 import {alphaBounds,referenceBoundsFor,sheetReferenceBounds,type SheetBackground} from './partsAssemble';
-import {partTextHasTransparency,compositePartTextPixels} from './partsTextColor';
+import {partTextHasTransparency,compositePartTextPixels,partTextOnlyPixels,sampleTextColor} from './partsTextColor';
 import {checkImageSize,decodeImagePixels,pixelsPng,type ImagePixels,type PixelResource} from './imagePixels';
-import type {QuickElementItem} from './types';
+import type {QuickElementItem,PosterText,PosterOcrCandidate} from './types';
 type Item=Pick<QuickElementItem,'box'|'fgBox'>;
 export type PixelInspection=ReturnType<typeof inspectPartPixels>&{width:number;height:number};
 export type PartsPixelTasks={
@@ -14,6 +14,9 @@ export type PartsPixelTasks={
   crop:{sheet:PixelResource;box:QuickElementItem['box']};references:{sheet:PixelResource;items:Item[]};
   mask:{image:PixelResource;sheet?:PixelResource;item?:Item;mask:NonNullable<QuickElementItem['mask']>;background?:SheetBackground;assemblyBackgroundColor?:string;keyColor?:[number,number,number]};
   textScan:{image:PixelResource};textComposite:{image:PixelResource;repaired:PixelResource;maskImage:PixelResource};
+  textOnly:{sheet:PixelResource;box:QuickElementItem['box'];texts:PosterText[];ignored?:PosterOcrCandidate[]};
+  textColors:{image:PixelResource;texts:PosterText[]};textEmpty:{width:number;height:number};
+  textContext:{image:PixelResource;sheet?:PixelResource;box?:QuickElementItem['box'];padding:[number,number]};textCrop:{image:PixelResource;box:QuickElementItem['box']};
 };
 export type PartsPixelResults={
   pixels:ImagePixels;detect:ReturnType<typeof detectSheetParts>;inspect:PixelInspection;
@@ -21,6 +24,8 @@ export type PartsPixelResults={
   crop:{png:string;reference:ReturnType<typeof sheetReferenceBounds>;colors?:[number,number,number][]};
   references:{detection:ReturnType<typeof detectSheetParts>;refs:ReturnType<typeof referenceBoundsFor>[]};
   mask:PixelInspection&{png:string;notice?:string;fillColor?:string};textScan:{transparent:boolean};textComposite:{png:string};
+  textOnly:{textOnly:boolean;residualRatio:number};textColors:Array<{id:string}&ReturnType<typeof sampleTextColor>>;textEmpty:{png:string};
+  textContext:{png:string};textCrop:{png:string};
 };
 export type PartsPixelTask={[K in keyof PartsPixelTasks]:{type:K}&PartsPixelTasks[K]}[keyof PartsPixelTasks];
 function cropPixels(image:ImagePixels,box:QuickElementItem['box']) {
@@ -81,6 +86,30 @@ export function createPartsPixelExecutor(decode:(resource:PixelResource)=>Promis
           return {png,notice:cleaned.notice,fillColor:cleaned.fillColor,...inspection};
         }
         case 'textScan':return {transparent:partTextHasTransparency((await read(task.image)).data)};
+        case 'textColors':{const i=await read(task.image);return task.texts.map(t=>({id:t.id,...sampleTextColor(i.data,i.width,i.height,{box:t.sourceBox,polygon:t.sourcePolygon})}));}
+        case 'textEmpty':{checkImageSize(task.width,task.height);return {png:await pixelsPng({width:task.width,height:task.height,data:new Uint8ClampedArray(task.width*task.height*4)})};}
+        case 'textCrop':return {png:await pixelsPng(cropPixels(await read(task.image),task.box))};
+        case 'textContext':{
+          const image=await read(task.image),sheet=task.sheet&&task.box?await read(task.sheet):image,[px,py]=task.padding;
+          if(![px,py].every(n=>Number.isInteger(n)&&n>=0))throw Error('去字上下文边距无效');
+          const width=image.width+2*px,height=image.height+2*py;checkImageSize(width,height,'去字上下文超过安全尺寸');
+          const data=new Uint8ClampedArray(width*height*4),ox=task.box?Math.round(task.box[0]*sheet.width):0,oy=task.box?Math.round(task.box[1]*sheet.height):0;
+          for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+            const inside=x>=px&&x<px+image.width&&y>=py&&y<py+image.height;
+            const i=inside?image:sheet,sx=inside?x-px:Math.max(0,Math.min(i.width-1,ox+x-px)),sy=inside?y-py:Math.max(0,Math.min(i.height-1,oy+y-py)),k=(sy*i.width+sx)*4;
+            data.set(i.data.subarray(k,k+4),(y*width+x)*4);
+          }
+          return {png:await pixelsPng({data,width,height})};
+        }
+        case 'textOnly':{
+          const i=await read(task.sheet),d=detect(i);if(!d.uniform)return {textOnly:false,residualRatio:1};
+          const crop=cropPixels(i,task.box),ox=Math.max(0,Math.min(i.width-1,Math.round(task.box[0]*i.width))),oy=Math.max(0,Math.min(i.height-1,Math.round(task.box[1]*i.height)));
+          const texts=task.texts.map(t=>({...t,sourceBox:[t.sourceBox[0]-ox,t.sourceBox[1]-oy,t.sourceBox[2],t.sourceBox[3]] as PosterText['sourceBox'],sourcePolygon:t.sourcePolygon.map(([x,y])=>[x-ox,y-oy] as [number,number])}));
+          const ignored=task.ignored?.map(r=>({...r,polygon:r.polygon.map(([x,y])=>[x-ox,y-oy] as [number,number])}));
+          // 旧 OCR 可能存了错误字色；判定始终以本次真实像素取色，不改用户的文字颜色。
+          const sampled=texts.map((t,n)=>({...t,color:sampleTextColor(i.data,i.width,i.height,{box:task.texts[n].sourceBox,polygon:task.texts[n].sourcePolygon}).color}));
+          return partTextOnlyPixels(crop.data,crop.width,crop.height,sampled,d.background,ignored);
+        }
         case 'textComposite':{const image=await read(task.image),repaired=await read(task.repaired),mask=await read(task.maskImage);if(image.width!==repaired.width||image.height!==repaired.height)throw Error('去字候选尺寸变化，未采用');return {png:await pixelsPng({...image,data:compositePartTextPixels(image.data,repaired.data,mask.data)})};}
       }
     },

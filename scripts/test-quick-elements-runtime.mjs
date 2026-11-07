@@ -9,10 +9,10 @@ assert.ok(existsSync('scripts/qa/quick-elements.html'),'应通过隔离浏览器
 const runtime=process.env.MOMO_QA_NODE_MODULES;
 assert.ok(runtime,'请通过 MOMO_QA_NODE_MODULES 指定隔离浏览器/画布运行时');
 const require=createRequire(import.meta.url),{chromium}=require(join(runtime,'playwright')),{createCanvas}=require(join(runtime,'@napi-rs/canvas'));
-const dir=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/quick-elements-20261010');await mkdir(dir,{recursive:true});
+const dir=resolve(process.env.MOMO_QA_EVIDENCE??'work/build-cache/quick-elements-20261010');await mkdir(dir,{recursive:true});
 const png=(w,h,opaque=false)=>{const c=createCanvas(w,h),ctx=c.getContext('2d');if(opaque){ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);}ctx.fillStyle='#358452';ctx.fillRect(Math.floor(w*.2),Math.floor(h*.2),Math.ceil(w*.6),Math.ceil(h*.6));return c.toBuffer('image/png').toString('base64');};
-const {createServer}=await import('vite');
-const qaServer=process.env.MOMO_QA_URL?undefined:await createServer({configFile:false,root:process.cwd(),cacheDir:resolve('work/build-cache/p12x-textstate/quick-runtime-vite'),optimizeDeps:{entries:['scripts/qa/quick-elements.html'],noDiscovery:true,include:['react','react/jsx-runtime','react/jsx-dev-runtime','react-dom','react-dom/client','zustand','zustand/react/shallow','nanoid','@xyflow/react','ag-psd','jszip','pdfjs-dist','opencc-js','opencc-js/t2cn','@tauri-apps/api/core','@tauri-apps/api/path','@tauri-apps/api/event','@tauri-apps/api/app','@tauri-apps/api/window','@tauri-apps/plugin-dialog','@tauri-apps/plugin-fs','@tauri-apps/plugin-store','@tauri-apps/plugin-http','@tauri-apps/plugin-updater','@tauri-apps/plugin-process','@crabnebula/tauri-plugin-drag']},server:{host:'::1',port:Number(process.env.MOMO_QA_PORT??1493),strictPort:true,hmr:false,watch:{ignored:['**/work/**','**/docs/**','**/src-tauri/**']}}});
+const {createServer}=await import('./qa/p13-integ-vite.mjs');
+const qaServer=process.env.MOMO_QA_URL?undefined:await createServer({configFile:false,root:process.cwd(),cacheDir:resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p12x-textstate','quick-runtime-vite'),optimizeDeps:{entries:['scripts/qa/quick-elements.html'],noDiscovery:true,include:['react','react/jsx-runtime','react/jsx-dev-runtime','react-dom','react-dom/client','zustand','zustand/react/shallow','nanoid','@xyflow/react','ag-psd','jszip','pdfjs-dist','opencc-js','opencc-js/t2cn','@tauri-apps/api/core','@tauri-apps/api/path','@tauri-apps/api/event','@tauri-apps/api/app','@tauri-apps/api/window','@tauri-apps/plugin-dialog','@tauri-apps/plugin-fs','@tauri-apps/plugin-store','@tauri-apps/plugin-http','@tauri-apps/plugin-updater','@tauri-apps/plugin-process','@crabnebula/tauri-plugin-drag']},server:{host:'::1',port:Number(process.env.MOMO_QA_PORT??1493),strictPort:true,hmr:false,watch:{ignored:['**/work/**','**/docs/**','**/src-tauri/**']}}});
 await qaServer?.listen();
 const browser=await chromium.launch({headless:true});let count=0;const results=[];
 const ok=(name,fn)=>{fn();count++;results.push(name);console.log(`通过：${name}`);};
@@ -21,7 +21,7 @@ const page=await browser.newPage({viewport:{width:1280,height:900},acceptDownloa
 page.setDefaultNavigationTimeout(120000);
 const errors=[];page.on('pageerror',error=>errors.push(error.message));
 const pendingRequests=new Set();page.on('request',r=>pendingRequests.add(r.url()));page.on('requestfinished',r=>pendingRequests.delete(r.url()));page.on('requestfailed',r=>pendingRequests.delete(r.url()));
-let requestCount=0,mode='good',release,entered;
+let requestCount=0,mode='good',release,entered;const imageWaiters=new Set();
 let requestBodies=[],chatCount=0,chatBodies=[],originReads=0;
 const qaUrl=process.env.MOMO_QA_URL??`http://[::1]:${process.env.MOMO_QA_PORT??1493}/scripts/qa/quick-elements.html`;
 await page.route('**/*',route=>{const url=route.request().url();return url.startsWith(new URL(qaUrl).origin+'/')||url.startsWith('http://127.0.0.1:1494/')||url.startsWith('data:')||url.startsWith('blob:')?route.continue():route.abort();});
@@ -39,7 +39,8 @@ await page.route('http://127.0.0.1:1494/**',async route=>{
  }
  requestCount++;const body=route.request().postDataBuffer().toString('utf8');requestBodies.push(body);
  if(mode==='failB'&&body.includes('元素B')){await route.fulfill({status:500,body:'测试：元素B失败'});return;}
- if(mode==='wait'){entered?.();await new Promise(r=>release=r);}
+ // P13：等待三路模型均已发出，再测停止；释放全部在途桩响应，不能只唤醒最后一个。
+ if(mode==='wait'){await new Promise(r=>{imageWaiters.add(r);release=()=>{for(const done of imageWaiters)done();imageWaiters.clear();};if(requestCount===3)entered?.();});}
  const size=body.match(/name="size"\r\n\r\n(\d+)x(\d+)/);
  const w=mode==='low'?32:size?+size[1]:60,h=mode==='low'?32:size?+size[2]:60;
  await route.fulfill({json:{data:[{b64_json:png(w,h,mode==='opaque')}]}}).catch(()=>{});
@@ -118,11 +119,11 @@ try{
  mode='describe';
  const described=await page.evaluate(async()=>{const q=window.qeQA,j=q.job(),items=[...j.items,{...j.items[0],id:'manual-desc',name:'部件 3',description:'用户描述'},{...j.items[0],id:'four',name:'部件 4'}];items[1]={...items[1],name:'用户命名'};const before=q.engine.editQuickElements(j,{items});return {before,after:await q.engine.describeQuickElements(before,()=>{})};});
  ok('AI命名只填语义、不动任何框，保留手改名称和描述，忽略越界和重复索引',()=>{const {before,after}=described;assert.deepEqual(after.items.map(i=>i.box),before.items.map(i=>i.box));assert.deepEqual(after.items.map(i=>i.fgBox),before.items.map(i=>i.fgBox));assert.equal(after.items[0].name,'叶片');assert.equal(after.items[0].description,'绿色叶片，保持完整轮廓');assert.deepEqual(after.items[1],before.items[1]);assert.deepEqual(after.items[2],before.items[2]);assert.equal(after.items[3].name,'有效第四件');assert.equal(after.items[3].role,'logo');assert.equal(chatCount,1);const content=chatBodies.at(-1).messages.at(-1).content;assert.equal(content.filter(c=>c.type==='image_url').length,2);});
- const shifted=await page.evaluate(async()=>{const q=window.qeQA,j=q.job();const before=q.engine.editQuickElements(j,{items:[{...j.items[0],name:'部件 9',description:''}]});return q.engine.describeQuickElements(before,()=>{});});
+ const shifted=await page.evaluate(async()=>{const q=window.qeQA,j=q.job();const before=q.engine.editQuickElements(j,{items:[{...j.items[0],name:'部件 9',description:'',describedBox:undefined,describedName:undefined}]});return q.engine.describeQuickElements(before,()=>{});});
  ok('删除部件后默认名序号前移仍可AI命名',()=>{assert.equal(shifted.items[0].name,'叶片');assert.equal(shifted.items[0].description,'绿色叶片，保持完整轮廓');});
- const merged=await page.evaluate(async()=>{const q=window.qeQA,{mergeQuickItems}=await import('/src/core/quickElementRules.ts'),j=q.job();const items=[1,2].map(n=>({...j.items[0],id:'merge'+n,name:`部件 ${n}`,description:''}));const before=q.engine.editQuickElements(j,{items:mergeQuickItems(items,items.map(i=>i.id))});return q.engine.describeQuickElements(before,()=>{});});
+ const merged=await page.evaluate(async()=>{const q=window.qeQA,{mergeQuickItems}=await import('/src/core/quickElementRules.ts'),j=q.job();const items=[1,2].map(n=>({...j.items[0],id:'merge'+n,name:`部件 ${n}`,description:'',describedBox:undefined,describedName:undefined}));const before=q.engine.editQuickElements(j,{items:mergeQuickItems(items,items.map(i=>i.id))});return q.engine.describeQuickElements(before,()=>{});});
  ok('默认合并名称与自动组合描述仍可AI命名',()=>{assert.equal(merged.items[0].name,'叶片');assert.equal(merged.items[0].description,'绿色叶片，保持完整轮廓');});
- // 恢复原命名稿继续原有迟到保护断言。
+ // 恢复原命名稿；全部 AI 描述有效时主动刷新仍可取消。
  await page.evaluate(items=>{const q=window.qeQA;q.engine.editQuickElements(q.job(),{items});},described.after.items);
  mode='describeWait';const describeEntered=new Promise(r=>entered=r);
  const naming=page.evaluate(async()=>{const q=window.qeQA,j=q.job();try{await q.engine.describeQuickElements(j,()=>{});return false;}catch{return !q.engine.quickElementsBusy(j.id);}});
@@ -204,7 +205,7 @@ try{
   if(change==='board'){
    const original=await page.evaluate(()=>window.qeQA.useBoard.getState().boards['qa-board'].nodes.find(n=>n.id==='qa-source').data.quickElementJob.items.map(i=>i.status));
    ok('R1 切换画布后继续后台任务，并写回原画布',()=>{assert.equal(requestCount,3);assert.ok(statuses.every(s=>s==='done'));assert.deepEqual(original,statuses);});
-  }else ok(`${change} 时取消当前请求且不提交余下项`,()=>{assert.equal(requestCount,1);assert.ok(!statuses.includes('done'));});
+  }else ok(`${change} 时取消当前请求且不提交余下项`,()=>{assert.equal(requestCount,3);assert.ok(!statuses.includes('done'));});
  }
  await page.evaluate(()=>window.qeQA.reset());await page.evaluate(()=>window.qeQA.seed());mode='good';
  const manual=await page.evaluate(async()=>{const q=window.qeQA,j=q.job();try{q.engine.editQuickElements(j,{config:{...j.config,modelId:'missing::gpt-image-2.5'}});q.engine.quoteQuickElements(q.job());return false;}catch{return true;}});

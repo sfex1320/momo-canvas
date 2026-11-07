@@ -1,0 +1,18 @@
+{
+  "rows": [
+    {
+      "name": "balloons-gold",
+      "candidateBytes": 4012814,
+      "snapshotChars": 1530988,
+      "snapshotRawBytes": 3331299,
+      "paintByteEqual": true
+    },
+    {
+      "name": "balloons",
+      "candidateBytes": 2493334,
+      "snapshotChars": 1547324,
+      "snapshotRawBytes": 3755916,
+      "paintByteEqual": true
+    }
+  ]
+}

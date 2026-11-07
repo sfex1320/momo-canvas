@@ -1,0 +1,209 @@
+{
+  "baseline": "61b8c5e3facc76ce11201beb2f62394f6a57d105",
+  "rows": [
+    {
+      "name": "arch",
+      "file": "1793975561865_P3IlTR.png",
+      "colorCount": 4,
+      "objects": 247,
+      "anchors": 11609,
+      "mae": 7.533866921538786,
+      "elapsedMs": 180776.5497,
+      "gradientObjects": 13,
+      "gradients": [
+        {
+          "share": 0.6388214932712215,
+          "type": "radial",
+          "stops": 14
+        },
+        {
+          "share": 0.0040197160548190725,
+          "type": "linear",
+          "stops": 13
+        },
+        {
+          "share": 0.003914337474120083,
+          "type": "linear",
+          "stops": 11
+        },
+        {
+          "share": 0.0004230835341923921,
+          "type": "radial",
+          "stops": 9
+        },
+        {
+          "share": 0.0006214077129878557,
+          "type": "radial",
+          "stops": 9
+        },
+        {
+          "share": 0.105465973702914,
+          "type": "radial",
+          "stops": 14
+        },
+        {
+          "share": 0.00024540052068848305,
+          "type": "linear",
+          "stops": 10
+        }
+      ],
+      "falseEdges": {
+        "count": 48,
+        "scanned": 99648,
+        "examples": [
+          {
+            "x": 192,
+            "y": 1994,
+            "sourceJump": 4,
+            "resultJump": 34
+          },
+          {
+            "x": 836,
+            "y": 2068,
+            "sourceJump": 1,
+            "resultJump": 13
+          },
+          {
+            "x": 836,
+            "y": 2069,
+            "sourceJump": 0,
+            "resultJump": 34
+          },
+          {
+            "x": 1929,
+            "y": 2193,
+            "sourceJump": 0,
+            "resultJump": 36
+          },
+          {
+            "x": 1929,
+            "y": 2215,
+            "sourceJump": 1,
+            "resultJump": 35
+          },
+          {
+            "x": 1929,
+            "y": 2220,
+            "sourceJump": 1,
+            "resultJump": 16
+          },
+          {
+            "x": 2122,
+            "y": 2133,
+            "sourceJump": 3,
+            "resultJump": 33
+          },
+          {
+            "x": 2122,
+            "y": 2134,
+            "sourceJump": 1,
+            "resultJump": 53
+          },
+          {
+            "x": 2122,
+            "y": 2135,
+            "sourceJump": 2,
+            "resultJump": 21
+          },
+          {
+            "x": 2251,
+            "y": 2051,
+            "sourceJump": 1,
+            "resultJump": 13
+          },
+          {
+            "x": 2251,
+            "y": 2052,
+            "sourceJump": 1,
+            "resultJump": 75
+          },
+          {
+            "x": 2315,
+            "y": 2045,
+            "sourceJump": 1,
+            "resultJump": 22
+          },
+          {
+            "x": 2315,
+            "y": 2046,
+            "sourceJump": 1,
+            "resultJump": 66
+          },
+          {
+            "x": 2444,
+            "y": 2232,
+            "sourceJump": 1,
+            "resultJump": 16
+          },
+          {
+            "x": 2637,
+            "y": 2229,
+            "sourceJump": 2,
+            "resultJump": 71
+          },
+          {
+            "x": 2637,
+            "y": 2230,
+            "sourceJump": 1,
+            "resultJump": 17
+          }
+        ]
+      },
+      "wallMs": 181838.6391,
+      "timings": {
+        "主色": 115858.0425,
+        "部件": 2230.813399999999,
+        "几何": 16886.44889999999,
+        "笔触": 4848.176500000001,
+        "鞋带": 0.5630999999993946,
+        "层序": 0.448499999998603,
+        "补全": 0.08759999999892898,
+        "输出": 6294.185200000007,
+        "total": 180776.5497,
+        "rasterMs": 141.7335000000021,
+        "coreMs": 2914.974099999992,
+        "pixelMetricsMs": 2696.3027,
+        "compute": {
+          "device": "CPU",
+          "reason": "当前环境没有离屏 WebGL2"
+        }
+      },
+      "candidateBytes": 3518131,
+      "solids": 4,
+      "gates": {
+        "gradient": true,
+        "stops": true,
+        "falseEdges": false,
+        "scanned": true,
+        "mae": true,
+        "snapshot": true,
+        "candidate": true,
+        "pureBudget": true,
+        "buildings": false,
+        "svg": true
+      },
+      "buildingEdges": {
+        "source": 765,
+        "retained": 565,
+        "retention": 0.738562091503268
+      },
+      "audit": {
+        "ok": true
+      }
+    }
+  ],
+  "FALSE_EDGE_LIMITS": {
+    "resultJump": 12,
+    "sourceJump": 6,
+    "interiorRadius": 4,
+    "scanLines": 49,
+    "minSourceAlpha": 128,
+    "maxAlphaSpread": 2,
+    "minScanned": 100,
+    "maxFalseEdges": 2
+  },
+  "failures": [
+    "arch/4: falseEdges",
+    "arch/4: buildings"
+  ]
+}

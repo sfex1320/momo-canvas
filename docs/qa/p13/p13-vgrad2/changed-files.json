@@ -1,0 +1,103 @@
+{
+  "baseline": "61b8c5e3facc76ce11201beb2f62394f6a57d105",
+  "sourceHash": "7e8624d1a029f5461161b32ada00e9571ca2f52f3715442fd0d48d0f68339707",
+  "files": [
+    {
+      "file": "src/core/vectorRebuild/structured/gradientRegions.ts",
+      "beforeSha256": "ad0d176fd34c09f2fc8cd18d483d793dc9336ed38b041bdc1b5f604014c743e3",
+      "afterSha256": "af63fe4c871254e167ee29de18364efe07111441e9f99dd82eb5ab40f6e54e0b",
+      "originalCrlf": true,
+      "currentCrlf": true,
+      "changed": true
+    },
+    {
+      "file": "src/core/vectorRebuild/structured/colorMerge.ts",
+      "beforeSha256": "e08b6676f14bba9d309ee10ef4c6cfbb0ee26e863ecdda0ff6c5bc7fabc0c6ae",
+      "afterSha256": "5ab2ee3bc051b590c174d79771ae9d3609e18de1011eae618077b0fe68b99ecf",
+      "originalCrlf": true,
+      "currentCrlf": true,
+      "changed": true
+    },
+    {
+      "file": "src/core/vectorRebuild/structured/raster.ts",
+      "beforeSha256": "b36ce5efa33294ea9dc2ceb3b96c029790539145994cf5f77e0250a7cc1754b2",
+      "afterSha256": "9b52169ee2eb52d3e21ae57a8a0c740f4b9970f31b7592db6ad46a4d0635bdb3",
+      "originalCrlf": true,
+      "currentCrlf": true,
+      "changed": true
+    },
+    {
+      "file": "src/core/vectorRebuild/structured/optimize.ts",
+      "beforeSha256": "60f955f2eccf6c903ceb37e4a135515cfb91379d0789d6222927ee2e5e6946f2",
+      "afterSha256": "b5c441cc93c1c43577442286059430eb8e53eb1f441737e5c79f1f70e42914fa",
+      "originalCrlf": true,
+      "currentCrlf": true,
+      "changed": true
+    },
+    {
+      "file": "src/core/vectorRebuild/structured/types.ts",
+      "beforeSha256": "1cf83f91446b82f7df5deb2f469d34545b6fd4f652be687a1b978c9340f626c3",
+      "afterSha256": "2ccc47c6913e206c720fc502953c88816938115f7728db7c358b06b12ccaf009",
+      "originalCrlf": true,
+      "currentCrlf": true,
+      "changed": true
+    },
+    {
+      "file": "scripts/test-vector-auto-hue.mjs",
+      "beforeSha256": "0b9d60c46f0952bb175ba926eef66e140adab0232f0c99db148e022f907feb26",
+      "afterSha256": "547c39e4f44b3e11f33ed0bc47fd94419f98e6cbfdcd759b47147c9f9f743220",
+      "originalCrlf": true,
+      "currentCrlf": true,
+      "changed": true
+    },
+    {
+      "file": "scripts/test-vector-structured-gradient-runtime.mjs",
+      "beforeSha256": "a974cf15f49b77d68a417fc09815b8c4f8a2e6cfeacc121805863f739f2989aa",
+      "afterSha256": "68576723b98675ec4315baacb527003ca838627e26bb9bb6b110b592566f2ced",
+      "originalCrlf": true,
+      "currentCrlf": true,
+      "changed": true
+    },
+    {
+      "file": "scripts/test-vector-structure-optimize.mjs",
+      "beforeSha256": "5039a2cdb5e48dd5abef9b2db2230cd3550614577b523fd63a92293b906e3723",
+      "afterSha256": "f3d589ea6622b2914441857f1d75cfa96650a1186c63fdf2149965d1a30b0a89",
+      "originalCrlf": true,
+      "currentCrlf": true,
+      "changed": true
+    },
+    {
+      "file": "scripts/test-vector-structure-optimize-real.mjs",
+      "beforeSha256": "f07ab48dcadc30a0b5291c3a2a04d0282da0a2445f83298249c20130ac63eb55",
+      "afterSha256": "060e6a1b1e2ea2506603ab7fa707f6e3c8c67cc2c193b50453c3f806aea58d17",
+      "originalCrlf": true,
+      "currentCrlf": true,
+      "changed": true
+    },
+    {
+      "file": "scripts/vector-continuous-gradient-utils.mjs",
+      "new": true,
+      "afterSha256": "4dce56fa52d4dacb103a9a2e7d1626059daded55fb4d4b1cc4cb69ae94f72a5e"
+    },
+    {
+      "file": "scripts/vector-continuous-optimize-utils.mjs",
+      "new": true,
+      "afterSha256": "cfb37a13e3b998300975ee5d1db0d3c6ca15cddb5b086a3fb0360ed024b02a44"
+    },
+    {
+      "file": "scripts/test-vector-continuous-gradient.mjs",
+      "new": true,
+      "afterSha256": "b4b4f1a90db242c0c997a22ae7d39172b3a8746a6847152b28896757e75e0f02"
+    },
+    {
+      "file": "scripts/test-vector-continuous-gradient-real.mjs",
+      "new": true,
+      "afterSha256": "0167a1d782509803a96e68ff2a07215689f52b32881177c647777b4ef4892b69"
+    },
+    {
+      "file": "scripts/run-vector-continuous-regressions.mjs",
+      "new": true,
+      "afterSha256": "342569fbe721a52ee31379bf4b53d4d33e2f3eae5ca85531b493dd614d20dcd8"
+    }
+  ]
+}

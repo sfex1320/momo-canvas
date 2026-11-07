@@ -28,7 +28,7 @@ try{
     q.dimensions=async bytes=>{const bitmap=await createImageBitmap(new Blob([new Uint8Array(bytes)]));try{return{w:bitmap.width,h:bitmap.height};}finally{bitmap.close();}};
     q.defer=()=>{let resolve;const promise=new Promise(r=>resolve=r);return{promise,resolve};};q.tick=()=>new Promise(r=>setTimeout(r,0));
     q.until=async fn=>{for(let i=0;i<1000;i++){if(fn())return;await q.tick();}throw Error('bounded lifecycle wait failed');};
-    q.board=pipelineApi.createStore(set=>({activeId:'board',boards:{board:{}},nodes:[{id:'n',data:{src:'G:/source.png',rev:0,vectorRebuild:structuredClone(draft)}}],edges:[],updateData(id,patch){set(s=>({nodes:s.nodes.map(n=>n.id===id?{...n,data:{...n.data,...patch}}:n)}));}}));
+    q.board=pipelineApi.createStore(set=>({activeId:'board',boards:{board:{nodes:[],edges:[]}},nodes:[{id:'n',data:{src:'G:/source.png',rev:0,vectorRebuild:structuredClone(draft)}}],edges:[],updateData(id,patch){set(s=>({nodes:s.nodes.map(n=>n.id===id?{...n,data:{...n.data,...patch}}:n)}));}}));
     q.plan={schemaVersion:1,source:{hash:draft.source.hash,width:20,height:15,revision:0},reference:{hash:draft.reference.hash,width:40,height:30},referenceToSource:[.5,0,0,.5,0,0],maxResidualPx:.5,objects:[{id:'rect',geometry:{kind:'rectangle',x:0,y:0,width:10,height:10},front:[{model:[0,0],reference:[4,4]},{model:[10,0],reference:[24,4]},{model:[0,10],reference:[4,24]}],planar:true,joins:[],style:{fill:'none',stroke:'#1557cc',strokeWidth:1,opacity:1},occluders:[]}]};
     q.start=()=>pipelineApi.runVectorReferenceRedraw(q.draft,q.plan,()=>{});
    },{draft:seed.draft,files:Object.fromEntries(Object.entries(seed.files).map(([p,v])=>[p,Array.from(v)]))});

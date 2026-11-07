@@ -1,0 +1,15 @@
+// 只调整 QA 路径、生产者产物衔接及指定基线，不改用例、断言、超时或退出码。
+import {registerHooks} from 'node:module';
+import {readFileSync} from 'node:fs';
+const driver=new URL('../../../scripts/run-p13-integ.mjs',import.meta.url).href;
+registerHooks({load(url,context,nextLoad){
+ if(url!==driver)return nextLoad(url,context);
+ let source=readFileSync(new URL(url),'utf8');
+ for(const [before,after] of [
+  ["cache=resolve('work/build-cache/p13-integ'),evidence=resolve('docs/qa/p13/p13-integ')","cache=resolve('work/build-cache/p13-dead/integ'),evidence=resolve('work/build-cache/p13-dead/integ-results')"],
+  ["baseline:'bcac3226b69093843206e584cb5fcac36de0f95a'","baseline:'b5afa6673cbef38b7835831c3c8cd50e74a5c02e'"],
+  ["MOMO_QA_DIST:join(cache,'dist')","MOMO_QA_DIST:resolve('work/build-cache/p13-dead/dist')"],
+  [" for(const key of ['VECTOR_GLYPH_EVIDENCE_DIR'"," if(name==='test-vector-structure-optimize-ui.mjs')env.MOMO_QA_REAL_CACHE=join(cache,'test-vector-structure-optimize-real');\n if(name==='test-parts-text-quality-runtime.mjs')env.MOMO_QA_EVIDENCE=join(cache,'test-parts-text-color-real');\n for(const key of ['VECTOR_GLYPH_EVIDENCE_DIR'"]
+ ]){if(!source.includes(before))throw Error('驱动路径适配点不匹配：'+before);source=source.replace(before,after);}
+ return {format:'module',source,shortCircuit:true};
+}});

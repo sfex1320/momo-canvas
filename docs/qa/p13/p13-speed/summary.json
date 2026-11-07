@@ -1,0 +1,270 @@
+{
+  "baselineTree": "55053c903299128fdb7c823b45e7ee0182d4ad2b",
+  "baselineRealSeconds": {
+    "total": 699,
+    "model": 256,
+    "localGaps": 443,
+    "source": "用户 brief；非本轮实测"
+  },
+  "constants": {
+    "ocrLongEdge": 2048,
+    "smallTextPx": 28,
+    "localConcurrency": 2,
+    "pipelineConcurrency": 6,
+    "defaultGlobalModelConcurrency": 3,
+    "threads": "min(12, max(1, available_parallelism/2))",
+    "idleSeconds": 90
+  },
+  "quickRuntimeCore": {
+    "checks": 67,
+    "exitCode": 0,
+    "parentExitCode": 0,
+    "fix": "TIFF 桩仅补 PARTS_FONT_FILES_NOTICE 导出；断言未改",
+    "historicalFailureEvidence": "baseline-test-blocker.json"
+  },
+  "rust": {
+    "exitCode": 0,
+    "passed": 6,
+    "command": "cargo --config work/build-cache/p13-speed/cargo-local.toml test --manifest-path src-tauri/Cargo.toml poster_local --features ort/alternative-backend --offline",
+    "resourcesOverride": "TAURI_CONFIG={\"bundle\":{\"resources\":[]}}",
+    "log": "work\\build-cache\\p13-speed\\r2-cargo-poster-local.log",
+    "localConfig": "work/build-cache/p13-speed/cargo-local.toml（原 .cargo/config.toml 已恢复；后续以 cargo --config 该文件使用本工作区缓存）"
+  },
+  "powerShellSyntax": {
+    "exitCode": 0,
+    "note": "仅 Parser.ParseFile 检查；未执行安装脚本"
+  },
+  "tsc": {
+    "exitCode": 0,
+    "command": "node node_modules/typescript/bin/tsc --noEmit",
+    "log": "work\\build-cache\\p13-speed\\r2-tsc.log"
+  },
+  "build": {
+    "exitCode": 0,
+    "command": "node node_modules/vite/bin/vite.js build --configLoader runner --outDir work/build-cache/p13-speed/dist",
+    "log": "work\\build-cache\\p13-speed\\r2-build.log",
+    "warnings": "既有包体大小和静态/动态导入提示；Rust 既有未用代码提示"
+  },
+  "realLocalPerformance": {
+    "status": "pending-outside-sandbox",
+    "recallVerified": false,
+    "gpuVerified": false,
+    "note": "用户提供 Claude 真实 Paddle 死锁根因及修法结果；本轮独立真实召回和基准仍由 Claude 沙箱外执行"
+  },
+  "dryRun": {
+    "note": "仅管线连通性，不能与 699 秒真实基线计算提速比",
+    "pipelineMs": 3223.5
+  },
+  "tests": [
+    {
+      "name": "text-sheet",
+      "command": "C:\\Program Files\\nodejs\\node.exe scripts/test-parts-text-sheet-runtime.mjs",
+      "exitCode": 0,
+      "durationMs": 27523,
+      "log": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\checks\\text-sheet\\command.log"
+    },
+    {
+      "name": "quick-rules",
+      "command": "C:\\Program Files\\nodejs\\node.exe scripts/test-quick-elements.mjs",
+      "exitCode": 0,
+      "durationMs": 325,
+      "log": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\checks\\quick-rules\\command.log"
+    },
+    {
+      "name": "parallel",
+      "command": "C:\\Program Files\\nodejs\\node.exe scripts/test-parts-redraw-parallel-runtime.mjs",
+      "exitCode": 0,
+      "durationMs": 6079,
+      "log": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\checks\\parallel\\command.log"
+    },
+    {
+      "name": "recall-dry",
+      "command": "C:\\Program Files\\nodejs\\node.exe scripts/p13-ocr-recall.mjs --dry-run",
+      "exitCode": 0,
+      "durationMs": 26955,
+      "log": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\checks\\recall-dry\\command.log"
+    },
+    {
+      "name": "bench-dry",
+      "command": "C:\\Program Files\\nodejs\\node.exe scripts/p13-redraw-bench.mjs --dry-run",
+      "exitCode": 0,
+      "durationMs": 7685,
+      "log": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\checks\\bench-dry\\command.log"
+    },
+    {
+      "name": "text-only",
+      "command": "C:\\Program Files\\nodejs\\node.exe scripts/test-parts-text-only.mjs",
+      "exitCode": 0,
+      "durationMs": 26217,
+      "log": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\checks\\text-only\\command.log"
+    },
+    {
+      "name": "ocr-auto",
+      "command": "C:\\Program Files\\nodejs\\node.exe scripts/test-parts-ocr-auto-runtime.mjs",
+      "exitCode": 0,
+      "durationMs": 11557,
+      "log": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\checks\\ocr-auto\\command.log"
+    },
+    {
+      "name": "quick-runtime",
+      "command": "C:\\Program Files\\nodejs\\node.exe scripts/test-quick-elements-runtime.mjs",
+      "exitCode": 0,
+      "durationMs": 89779,
+      "log": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\checks\\quick-runtime\\command.log"
+    },
+    {
+      "name": "p12-real-dry",
+      "command": "C:\\Program Files\\nodejs\\node.exe scripts/p12-text-real-e2e.mjs --dry-run",
+      "exitCode": 0,
+      "durationMs": 38757,
+      "log": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\checks\\p12-real-dry\\command.log"
+    }
+  ],
+  "modifiedFiles": [
+    "src/core/quickElements.ts",
+    "src/core/quickElementRules.ts",
+    "src/core/partsText.ts",
+    "src/core/services/posterLocal.ts",
+    "src/core/posterEnv.ts",
+    "src/core/types.ts",
+    "src/modules/canvas/parts/PartsStatusBar.tsx",
+    "src-tauri/src/poster_local.rs",
+    "tools/poster/worker.py",
+    "tools/poster/setup.ps1",
+    "scripts/test-quick-elements-runtime.mjs",
+    "scripts/test-parts-text-only.mjs",
+    "scripts/test-parts-redraw-parallel-runtime.mjs",
+    "scripts/p13-ocr-recall.mjs",
+    "scripts/p13-redraw-bench.mjs",
+    "scripts/p13-speed-harness.mjs",
+    "scripts/p13-local-runner.mjs",
+    "scripts/p13-speed-validate.mjs",
+    "scripts/test-photoshop-tiff-runtime.mjs",
+    "scripts/p13-serve-subprocess.mjs"
+  ],
+  "evidenceFiles": [
+    "baseline-test-blocker.json",
+    "ocr-recall-dry-run.json",
+    "parallel-runtime.json",
+    "README.md",
+    "redraw-bench-dry-run.json",
+    "source-hashes.json",
+    "summary.json",
+    "validation.json"
+  ],
+  "evidenceBytes": 70673,
+  "correctionR2": {
+    "date": "2026-11-06",
+    "executor": "Codex 本人；无子 Agent 或外部服务",
+    "changedFiles": [
+      "tools/poster/worker.py",
+      "scripts/p13-local-runner.mjs",
+      "tools/poster/setup.ps1",
+      "src/core/posterEnv.ts",
+      "scripts/test-photoshop-tiff-runtime.mjs",
+      "scripts/p13-serve-subprocess.mjs"
+    ],
+    "requiredCommands": 10,
+    "requiredCommandsExitCode": 0,
+    "tests": [
+      {
+        "name": "parallel",
+        "command": "C:\\Program Files\\nodejs\\node.exe scripts/test-parts-redraw-parallel-runtime.mjs",
+        "exitCode": 0,
+        "durationMs": 6079,
+        "log": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\checks\\parallel\\command.log"
+      },
+      {
+        "name": "recall-dry",
+        "command": "C:\\Program Files\\nodejs\\node.exe scripts/p13-ocr-recall.mjs --dry-run",
+        "exitCode": 0,
+        "durationMs": 26955,
+        "log": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\checks\\recall-dry\\command.log"
+      },
+      {
+        "name": "bench-dry",
+        "command": "C:\\Program Files\\nodejs\\node.exe scripts/p13-redraw-bench.mjs --dry-run",
+        "exitCode": 0,
+        "durationMs": 7685,
+        "log": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\checks\\bench-dry\\command.log"
+      },
+      {
+        "name": "text-only",
+        "command": "C:\\Program Files\\nodejs\\node.exe scripts/test-parts-text-only.mjs",
+        "exitCode": 0,
+        "durationMs": 26217,
+        "log": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\checks\\text-only\\command.log"
+      },
+      {
+        "name": "ocr-auto",
+        "command": "C:\\Program Files\\nodejs\\node.exe scripts/test-parts-ocr-auto-runtime.mjs",
+        "exitCode": 0,
+        "durationMs": 11557,
+        "log": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\checks\\ocr-auto\\command.log"
+      },
+      {
+        "name": "quick-runtime",
+        "command": "C:\\Program Files\\nodejs\\node.exe scripts/test-quick-elements-runtime.mjs",
+        "exitCode": 0,
+        "durationMs": 89779,
+        "log": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\checks\\quick-runtime\\command.log"
+      },
+      {
+        "name": "p12-real-dry",
+        "command": "C:\\Program Files\\nodejs\\node.exe scripts/p12-text-real-e2e.mjs --dry-run",
+        "exitCode": 0,
+        "durationMs": 38757,
+        "log": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\checks\\p12-real-dry\\command.log"
+      }
+    ],
+    "rust": {
+      "exitCode": 0,
+      "passed": 6,
+      "log": "work\\build-cache\\p13-speed\\r2-cargo-poster-local.log"
+    },
+    "ownedProcessCleanup": {
+      "exitCode": 0,
+      "passed": 5,
+      "log": "work\\build-cache\\p13-speed\\r2-cargo-cleanup.log",
+      "sourceHooks": "lib.rs 的 ExitRequested 与 Exit 均调用 poster_local::stop_all"
+    },
+    "tsc": {
+      "exitCode": 0,
+      "command": "node node_modules/typescript/bin/tsc --noEmit",
+      "log": "work\\build-cache\\p13-speed\\r2-tsc.log"
+    },
+    "build": {
+      "exitCode": 0,
+      "command": "node node_modules/vite/bin/vite.js build --configLoader runner --outDir work/build-cache/p13-speed/dist",
+      "log": "work\\build-cache\\p13-speed\\r2-build.log",
+      "warnings": "既有包体大小和静态/动态导入提示；Rust 既有未用代码提示"
+    },
+    "serveSubprocess": {
+      "status": "pending-outside-sandbox-no-python",
+      "syntaxExitCode": 0,
+      "sourceGuard": "旧实现失败，修正后通过",
+      "attemptedCommand": "node scripts/p13-serve-subprocess.mjs --python python",
+      "attemptExitCode": 1,
+      "error": "spawn python ENOENT；py -3.11 同样无可用运行时",
+      "externalCommand": "node scripts/p13-serve-subprocess.mjs --python <python.exe>",
+      "log": "work\\build-cache\\p13-speed\\r2-serve-python.log",
+      "originalFailureLog": "work\\build-cache\\p13-speed\\r2-serve-red.log"
+    },
+    "gpuEnvironmentSize": {
+      "approximateGb": 5.8,
+      "source": "用户提供的沙箱外实测，非本轮测量"
+    },
+    "preserved": {
+      "tiffAssertions": true,
+      "pixelRepairAndExecuteBody": true,
+      "existingWorkspaceEdits": true
+    },
+    "snapshot": "work\\build-cache\\p13-speed\\r2-before",
+    "constraints": {
+      "allArtifactsOnG": true,
+      "noAppLaunch": true,
+      "noAppDataWrites": true,
+      "noCommitOrPush": true
+    }
+  }
+}

@@ -1,0 +1,80 @@
+{
+  "baseline": "2f6083e",
+  "revision": "P13-W1 描述规则修正 R3",
+  "completedAt": "2026-11-06T17:15:03.119Z",
+  "changedThisRevision": [
+    "src/core/partsPrompt.ts",
+    "src/core/quickElements.ts",
+    "src/core/types.ts",
+    "src/modules/canvas/QuickElementsPanel.tsx",
+    "scripts/test-parts-description-stale.mjs",
+    "scripts/test-quick-elements-runtime.mjs",
+    "scripts/test-parts-merge-text.mjs"
+  ],
+  "unchangedExistingSourceFiles": [
+    "scripts/qa/p13-recognition-harness.mjs",
+    "scripts/test-parts-recognition-model-runtime.mjs",
+    "src/modules/canvas/parts/PartsRecognitionMenu.tsx",
+    "src/core/quickElementRules.ts",
+    "src/modules/canvas/parts/PartItemPopover.tsx",
+    "src/modules/canvas/parts/PartRow.tsx",
+    "src/modules/canvas/parts/PartsStatusBar.tsx",
+    "src/modules/canvas/parts/PartsStepToolbar.tsx",
+    "src/modules/canvas/posterRebuild.css",
+    "src/modules/canvas/quickElements.css"
+  ],
+  "files": [
+    {
+      "path": "src/core/partsPrompt.ts",
+      "bytes": 4008,
+      "sha256": "0dbfae787fa37f689dd57d891c2c0277d54d192416dd362a23592e8b10fa5066",
+      "beforeSha256": "013d065f0ac674032d8f6776295ee8768139bdbee17363a09ff5e7282b2caf9f"
+    },
+    {
+      "path": "src/core/quickElements.ts",
+      "bytes": 43917,
+      "sha256": "d8df942f2ea3677e502da184527cc1805344c808e4b205fe04665ca95d9b1120",
+      "beforeSha256": "19d46edaa15fc1432dcd2354e9075e9448e314e585cbdf629e7605e7abc4b7f0"
+    },
+    {
+      "path": "src/core/types.ts",
+      "bytes": 230387,
+      "sha256": "a60d4fa227a024673f11e913bb3975ae3c3ef079baa9fe80a55bca4dc391d8b0",
+      "beforeSha256": "bb3a314e9fc4bc7026fdbe54e9793367f3744c6c239e81131168e2867a4d9408"
+    },
+    {
+      "path": "src/modules/canvas/QuickElementsPanel.tsx",
+      "bytes": 42204,
+      "sha256": "00341dda88642d33323c79f62c06b6e15074973aaeb87a2f1b75b8fc8889c719",
+      "beforeSha256": "77007180facd436e419d0a5558f4bf75a59ff5aea122ff38e1f5365a1fd3b601"
+    },
+    {
+      "path": "scripts/test-parts-description-stale.mjs",
+      "bytes": 15822,
+      "sha256": "bed8ba630398bb6e8ed9451f76c3e483b7ad83405b6f9d1d44afb0fb0e99cda3",
+      "beforeSha256": "9de2c13c8f7e767b5bdbdaa34f974230c87803303aa2399bd59e27cab42d5733"
+    },
+    {
+      "path": "scripts/test-quick-elements-runtime.mjs",
+      "bytes": 52361,
+      "sha256": "cb240fb1aba6462ae65e7c363886d66218e2d13ca29af2fa74d0b2c14b562c66",
+      "beforeSha256": "3d54976f06cc1b98603cb0ef08b619753c4844aa40386b64c41f275f2fefe423"
+    },
+    {
+      "path": "scripts/test-parts-merge-text.mjs",
+      "bytes": 43721,
+      "sha256": "c184ae04c5cfe37cb6b0faa3c4618f8b4f61bbc2ca151798b519f21f04e006c5",
+      "beforeSha256": "993e24ceb6a050a1033210000bcaf21a8b68a4120081c06720262b1c812c6928"
+    }
+  ],
+  "fingerprintUnchanged": true,
+  "readinessUnchanged": true,
+  "functionComparison": "固定P12函数正文，统一CRLF/LF后逐字比较",
+  "descriptionStaleFieldRemoved": true,
+  "sameSourcesAfterTestsAndBuild": true,
+  "diffCheckExitCode": 0,
+  "descriptionChecks": 16,
+  "recognitionChecks": 8,
+  "evidenceBytes": 362516,
+  "review": "已逐文件检查本轮与开始前副本的实际差异；模型菜单、超时重试和黑框实现保持字节不变。"
+}

@@ -1,0 +1,22 @@
+{
+  "rows": [
+    {
+      "version": "baseline",
+      "structureOptimize": "off",
+      "mae": 49.956689814814816,
+      "objects": 2
+    },
+    {
+      "version": "current",
+      "structureOptimize": "off",
+      "mae": 49.9565200617284,
+      "objects": 2
+    },
+    {
+      "version": "current",
+      "structureOptimize": "auto",
+      "mae": 5.165516975308642,
+      "objects": 1
+    }
+  ]
+}

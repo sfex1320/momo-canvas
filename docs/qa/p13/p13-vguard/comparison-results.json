@@ -1,0 +1,1748 @@
+{
+  "baseline": "b5afa6673cbef38b7835831c3c8cd50e74a5c02e",
+  "limits": {
+    "scanAcross": 33,
+    "scanAlong": 97,
+    "windowRatios": [
+      0.015,
+      0.03,
+      0.06
+    ],
+    "sourceJump": 6,
+    "resultJump": 24,
+    "minAlpha": 128,
+    "maxAlphaSpread": 2,
+    "minExcess": 6,
+    "minCoherent": 3,
+    "maxBands": 0
+  },
+  "rows": [
+    {
+      "name": "qihang",
+      "color": "auto",
+      "before": {
+        "objects": 8,
+        "anchors": 121,
+        "mae": 4.6748903970258135,
+        "falseEdges": 0,
+        "narrowBands": 0,
+        "mainMs": 28975.3828,
+        "totalMs": 46114.1585,
+        "gates": {
+          "gradient": true,
+          "stops": true,
+          "falseEdges": true,
+          "scanned": true,
+          "mae": true,
+          "snapshot": true,
+          "candidate": true,
+          "pureBudget": true,
+          "gradientObjects": true,
+          "objects": true,
+          "anchors": true,
+          "svg": true,
+          "narrowBands": true
+        },
+        "optimization": {
+          "before": {
+            "objects": 23,
+            "anchors": 3604,
+            "mae": 4.638630719083193
+          },
+          "after": {
+            "objects": 8,
+            "anchors": 121,
+            "mae": 4.6748903970258135
+          },
+          "revertedObjects": 0,
+          "attempts": 1,
+          "elapsedMs": 6440.352500000001
+        }
+      },
+      "after": {
+        "objects": 8,
+        "anchors": 121,
+        "mae": 4.6748903970258135,
+        "falseEdges": 0,
+        "narrowBands": 0,
+        "mainMs": 13736.0234,
+        "totalMs": 32449.567900000002,
+        "gates": {
+          "gradient": true,
+          "stops": true,
+          "falseEdges": true,
+          "scanned": true,
+          "narrowBands": true,
+          "mae": true,
+          "snapshot": true,
+          "candidate": true,
+          "pureBudget": true,
+          "gradientObjects": true,
+          "objects": true,
+          "anchors": true,
+          "svg": true
+        },
+        "optimization": {
+          "before": {
+            "objects": 23,
+            "anchors": 3604,
+            "mae": 4.638630719083193
+          },
+          "after": {
+            "objects": 8,
+            "anchors": 121,
+            "mae": 4.6748903970258135
+          },
+          "revertedObjects": 0,
+          "attempts": 1,
+          "elapsedMs": 7129.3526999999995
+        }
+      },
+      "gates": {
+        "maeBudget": true,
+        "cloud": true,
+        "frameVertical": true
+      },
+      "screenshot": "compare-qihang-auto.png"
+    },
+    {
+      "name": "qihang",
+      "color": 2,
+      "before": {
+        "objects": 5,
+        "anchors": 170,
+        "mae": 4.6724101365214645,
+        "falseEdges": 0,
+        "narrowBands": 0,
+        "mainMs": 22495.2785,
+        "totalMs": 39948.8908,
+        "gates": {
+          "gradient": true,
+          "stops": true,
+          "falseEdges": true,
+          "scanned": true,
+          "mae": true,
+          "snapshot": true,
+          "candidate": true,
+          "pureBudget": true,
+          "gradientObjects": true,
+          "objects": true,
+          "anchors": true,
+          "svg": true,
+          "narrowBands": true
+        },
+        "optimization": {
+          "before": {
+            "objects": 42,
+            "anchors": 3699,
+            "mae": 4.641049601921997
+          },
+          "after": {
+            "objects": 5,
+            "anchors": 170,
+            "mae": 4.6724101365214645
+          },
+          "revertedObjects": 0,
+          "attempts": 1,
+          "elapsedMs": 6445.7023000000045
+        }
+      },
+      "after": {
+        "objects": 5,
+        "anchors": 170,
+        "mae": 4.6724101365214645,
+        "falseEdges": 0,
+        "narrowBands": 0,
+        "mainMs": 12892.591,
+        "totalMs": 30403.6103,
+        "gates": {
+          "gradient": true,
+          "stops": true,
+          "falseEdges": true,
+          "scanned": true,
+          "narrowBands": true,
+          "mae": true,
+          "snapshot": true,
+          "candidate": true,
+          "pureBudget": true,
+          "gradientObjects": true,
+          "objects": true,
+          "anchors": true,
+          "svg": true
+        },
+        "optimization": {
+          "before": {
+            "objects": 42,
+            "anchors": 3699,
+            "mae": 4.641049601921997
+          },
+          "after": {
+            "objects": 5,
+            "anchors": 170,
+            "mae": 4.6724101365214645
+          },
+          "revertedObjects": 0,
+          "attempts": 1,
+          "elapsedMs": 6368.925499999998
+        }
+      },
+      "gates": {
+        "maeBudget": true,
+        "cloud": true,
+        "frameVertical": true
+      },
+      "screenshot": "compare-qihang-2.png"
+    },
+    {
+      "name": "qihang",
+      "color": 4,
+      "before": {
+        "objects": 6,
+        "anchors": 130,
+        "mae": 4.669322237128227,
+        "falseEdges": 0,
+        "narrowBands": 0,
+        "mainMs": 24189.424,
+        "totalMs": 41235.367,
+        "gates": {
+          "gradient": true,
+          "stops": true,
+          "falseEdges": true,
+          "scanned": true,
+          "mae": true,
+          "snapshot": true,
+          "candidate": true,
+          "pureBudget": true,
+          "gradientObjects": true,
+          "objects": true,
+          "anchors": true,
+          "svg": true,
+          "narrowBands": true
+        },
+        "optimization": {
+          "before": {
+            "objects": 31,
+            "anchors": 3662,
+            "mae": 4.638538268974467
+          },
+          "after": {
+            "objects": 6,
+            "anchors": 130,
+            "mae": 4.669322237128227
+          },
+          "revertedObjects": 0,
+          "attempts": 1,
+          "elapsedMs": 6177.402500000011
+        }
+      },
+      "after": {
+        "objects": 6,
+        "anchors": 130,
+        "mae": 4.669322237128227,
+        "falseEdges": 0,
+        "narrowBands": 0,
+        "mainMs": 12461.011199999994,
+        "totalMs": 30432.391600000003,
+        "gates": {
+          "gradient": true,
+          "stops": true,
+          "falseEdges": true,
+          "scanned": true,
+          "narrowBands": true,
+          "mae": true,
+          "snapshot": true,
+          "candidate": true,
+          "pureBudget": true,
+          "gradientObjects": true,
+          "objects": true,
+          "anchors": true,
+          "svg": true
+        },
+        "optimization": {
+          "before": {
+            "objects": 31,
+            "anchors": 3662,
+            "mae": 4.638538268974467
+          },
+          "after": {
+            "objects": 6,
+            "anchors": 130,
+            "mae": 4.669322237128227
+          },
+          "revertedObjects": 0,
+          "attempts": 1,
+          "elapsedMs": 6552.6993000000075
+        }
+      },
+      "gates": {
+        "maeBudget": true,
+        "cloud": true,
+        "frameVertical": true
+      },
+      "screenshot": "compare-qihang-4.png"
+    },
+    {
+      "name": "qihang",
+      "color": 8,
+      "before": {
+        "objects": 6,
+        "anchors": 96,
+        "mae": 4.6687256133382435,
+        "falseEdges": 0,
+        "narrowBands": 0,
+        "mainMs": 26879.891700000007,
+        "totalMs": 45139.0468,
+        "gates": {
+          "gradient": true,
+          "stops": true,
+          "falseEdges": true,
+          "scanned": true,
+          "mae": true,
+          "snapshot": true,
+          "candidate": true,
+          "pureBudget": true,
+          "gradientObjects": true,
+          "objects": true,
+          "anchors": true,
+          "svg": true,
+          "narrowBands": true
+        },
+        "optimization": {
+          "before": {
+            "objects": 13,
+            "anchors": 3596,
+            "mae": 4.650723324828142
+          },
+          "after": {
+            "objects": 6,
+            "anchors": 96,
+            "mae": 4.6687256133382435
+          },
+          "revertedObjects": 0,
+          "attempts": 1,
+          "elapsedMs": 6263.417100000021
+        }
+      },
+      "after": {
+        "objects": 6,
+        "anchors": 96,
+        "mae": 4.6687256133382435,
+        "falseEdges": 0,
+        "narrowBands": 0,
+        "mainMs": 13537.101500000004,
+        "totalMs": 32278.098499999993,
+        "gates": {
+          "gradient": true,
+          "stops": true,
+          "falseEdges": true,
+          "scanned": true,
+          "narrowBands": true,
+          "mae": true,
+          "snapshot": true,
+          "candidate": true,
+          "pureBudget": true,
+          "gradientObjects": true,
+          "objects": true,
+          "anchors": true,
+          "svg": true
+        },
+        "optimization": {
+          "before": {
+            "objects": 13,
+            "anchors": 3596,
+            "mae": 4.650723324828142
+          },
+          "after": {
+            "objects": 6,
+            "anchors": 96,
+            "mae": 4.6687256133382435
+          },
+          "revertedObjects": 0,
+          "attempts": 1,
+          "elapsedMs": 6493.940000000002
+        }
+      },
+      "gates": {
+        "maeBudget": true,
+        "cloud": true,
+        "frameVertical": true
+      },
+      "screenshot": "compare-qihang-8.png"
+    },
+    {
+      "name": "frame",
+      "color": "auto",
+      "before": {
+        "objects": 2,
+        "anchors": 82,
+        "mae": 2.0379122862011316,
+        "falseEdges": 0,
+        "narrowBands": 0,
+        "mainMs": 23156.296199999997,
+        "totalMs": 49275.4205,
+        "gates": {
+          "gradient": true,
+          "stops": true,
+          "falseEdges": true,
+          "scanned": true,
+          "mae": true,
+          "snapshot": true,
+          "candidate": true,
+          "pureBudget": true,
+          "svg": true,
+          "narrowBands": true
+        },
+        "optimization": {
+          "before": {
+            "objects": 24,
+            "anchors": 1482,
+            "mae": 2.048373722029321
+          },
+          "after": {
+            "objects": 2,
+            "anchors": 82,
+            "mae": 2.0379122862011316
+          },
+          "revertedObjects": 0,
+          "attempts": 1,
+          "elapsedMs": 8788.223900000005
+        }
+      },
+      "after": {
+        "objects": 2,
+        "anchors": 82,
+        "mae": 2.0379122862011316,
+        "falseEdges": 0,
+        "narrowBands": 0,
+        "mainMs": 12125.5494,
+        "totalMs": 41249.1242,
+        "gates": {
+          "gradient": true,
+          "stops": true,
+          "falseEdges": true,
+          "scanned": true,
+          "narrowBands": true,
+          "mae": true,
+          "snapshot": true,
+          "candidate": true,
+          "pureBudget": true,
+          "svg": true
+        },
+        "optimization": {
+          "before": {
+            "objects": 24,
+            "anchors": 1482,
+            "mae": 2.048373722029321
+          },
+          "after": {
+            "objects": 2,
+            "anchors": 82,
+            "mae": 2.0379122862011316
+          },
+          "revertedObjects": 0,
+          "attempts": 1,
+          "elapsedMs": 9217.5648
+        }
+      },
+      "gates": {
+        "maeBudget": true,
+        "cloud": true,
+        "frameVertical": true
+      },
+      "screenshot": "compare-frame-auto.png"
+    },
+    {
+      "name": "frame",
+      "color": 2,
+      "before": {
+        "objects": 2,
+        "anchors": 102,
+        "mae": 2.036035196437757,
+        "falseEdges": 0,
+        "narrowBands": 0,
+        "mainMs": 17251.937900000004,
+        "totalMs": 44161.9175,
+        "gates": {
+          "gradient": true,
+          "stops": true,
+          "falseEdges": true,
+          "scanned": true,
+          "mae": true,
+          "snapshot": true,
+          "candidate": true,
+          "pureBudget": true,
+          "svg": true,
+          "narrowBands": true
+        },
+        "optimization": {
+          "before": {
+            "objects": 52,
+            "anchors": 1615,
+            "mae": 2.045558609825103
+          },
+          "after": {
+            "objects": 2,
+            "anchors": 102,
+            "mae": 2.036035196437757
+          },
+          "revertedObjects": 0,
+          "attempts": 1,
+          "elapsedMs": 8605.517999999996
+        }
+      },
+      "after": {
+        "objects": 2,
+        "anchors": 102,
+        "mae": 2.036035196437757,
+        "falseEdges": 0,
+        "narrowBands": 0,
+        "mainMs": 10698.8767,
+        "totalMs": 38295.013699999996,
+        "gates": {
+          "gradient": true,
+          "stops": true,
+          "falseEdges": true,
+          "scanned": true,
+          "narrowBands": true,
+          "mae": true,
+          "snapshot": true,
+          "candidate": true,
+          "pureBudget": true,
+          "svg": true
+        },
+        "optimization": {
+          "before": {
+            "objects": 52,
+            "anchors": 1615,
+            "mae": 2.045558609825103
+          },
+          "after": {
+            "objects": 2,
+            "anchors": 102,
+            "mae": 2.036035196437757
+          },
+          "revertedObjects": 0,
+          "attempts": 1,
+          "elapsedMs": 8447.34030000001
+        }
+      },
+      "gates": {
+        "maeBudget": true,
+        "cloud": true,
+        "frameVertical": true
+      },
+      "screenshot": "compare-frame-2.png"
+    },
+    {
+      "name": "frame",
+      "color": 4,
+      "before": {
+        "objects": 2,
+        "anchors": 58,
+        "mae": 2.0377922453703703,
+        "falseEdges": 0,
+        "narrowBands": 0,
+        "mainMs": 18983.473499999993,
+        "totalMs": 45897.82280000001,
+        "gates": {
+          "gradient": true,
+          "stops": true,
+          "falseEdges": true,
+          "scanned": true,
+          "mae": true,
+          "snapshot": true,
+          "candidate": true,
+          "pureBudget": true,
+          "svg": true,
+          "narrowBands": true
+        },
+        "optimization": {
+          "before": {
+            "objects": 12,
+            "anchors": 1456,
+            "mae": 2.0491393389917696
+          },
+          "after": {
+            "objects": 2,
+            "anchors": 58,
+            "mae": 2.0377922453703703
+          },
+          "revertedObjects": 0,
+          "attempts": 1,
+          "elapsedMs": 8606.746600000013
+        }
+      },
+      "after": {
+        "objects": 2,
+        "anchors": 58,
+        "mae": 2.0377922453703703,
+        "falseEdges": 0,
+        "narrowBands": 0,
+        "mainMs": 10925.210999999996,
+        "totalMs": 39719.6231,
+        "gates": {
+          "gradient": true,
+          "stops": true,
+          "falseEdges": true,
+          "scanned": true,
+          "narrowBands": true,
+          "mae": true,
+          "snapshot": true,
+          "candidate": true,
+          "pureBudget": true,
+          "svg": true
+        },
+        "optimization": {
+          "before": {
+            "objects": 12,
+            "anchors": 1456,
+            "mae": 2.0491393389917696
+          },
+          "after": {
+            "objects": 2,
+            "anchors": 58,
+            "mae": 2.0377922453703703
+          },
+          "revertedObjects": 0,
+          "attempts": 1,
+          "elapsedMs": 8753.193899999998
+        }
+      },
+      "gates": {
+        "maeBudget": true,
+        "cloud": true,
+        "frameVertical": true
+      },
+      "screenshot": "compare-frame-4.png"
+    },
+    {
+      "name": "frame",
+      "color": 8,
+      "before": {
+        "objects": 3,
+        "anchors": 64,
+        "mae": 2.036762233153292,
+        "falseEdges": 0,
+        "narrowBands": 0,
+        "mainMs": 21923.995200000005,
+        "totalMs": 49874.19829999999,
+        "gates": {
+          "gradient": true,
+          "stops": true,
+          "falseEdges": true,
+          "scanned": true,
+          "mae": true,
+          "snapshot": true,
+          "candidate": true,
+          "pureBudget": true,
+          "svg": true,
+          "narrowBands": true
+        },
+        "optimization": {
+          "before": {
+            "objects": 14,
+            "anchors": 1542,
+            "mae": 2.036015584812243
+          },
+          "after": {
+            "objects": 3,
+            "anchors": 64,
+            "mae": 2.036762233153292
+          },
+          "revertedObjects": 0,
+          "attempts": 1,
+          "elapsedMs": 8777.945500000002
+        }
+      },
+      "after": {
+        "objects": 3,
+        "anchors": 64,
+        "mae": 2.036762233153292,
+        "falseEdges": 0,
+        "narrowBands": 0,
+        "mainMs": 11110.28880000001,
+        "totalMs": 40301.7898,
+        "gates": {
+          "gradient": true,
+          "stops": true,
+          "falseEdges": true,
+          "scanned": true,
+          "narrowBands": true,
+          "mae": true,
+          "snapshot": true,
+          "candidate": true,
+          "pureBudget": true,
+          "svg": true
+        },
+        "optimization": {
+          "before": {
+            "objects": 14,
+            "anchors": 1542,
+            "mae": 2.036015584812243
+          },
+          "after": {
+            "objects": 3,
+            "anchors": 64,
+            "mae": 2.036762233153292
+          },
+          "revertedObjects": 0,
+          "attempts": 1,
+          "elapsedMs": 9058.998599999992
+        }
+      },
+      "gates": {
+        "maeBudget": true,
+        "cloud": true,
+        "frameVertical": true
+      },
+      "screenshot": "compare-frame-8.png"
+    },
+    {
+      "name": "vertical",
+      "color": "auto",
+      "before": {
+        "objects": 1,
+        "anchors": 14,
+        "mae": 6.0590587449282145,
+        "falseEdges": 0,
+        "narrowBands": 0,
+        "mainMs": 24961.4122,
+        "totalMs": 41560.485700000005,
+        "gates": {
+          "gradient": true,
+          "stops": true,
+          "falseEdges": true,
+          "scanned": true,
+          "mae": true,
+          "snapshot": true,
+          "candidate": true,
+          "pureBudget": true,
+          "svg": true,
+          "narrowBands": true
+        },
+        "optimization": {
+          "before": {
+            "objects": 2,
+            "anchors": 426,
+            "mae": 29.256126253316168
+          },
+          "after": {
+            "objects": 1,
+            "anchors": 14,
+            "mae": 6.0590587449282145
+          },
+          "revertedObjects": 0,
+          "attempts": 1,
+          "elapsedMs": 4028.1189000000013
+        }
+      },
+      "after": {
+        "objects": 1,
+        "anchors": 14,
+        "mae": 6.0590587449282145,
+        "falseEdges": 0,
+        "narrowBands": 0,
+        "mainMs": 12752.2156,
+        "totalMs": 29878.464500000002,
+        "gates": {
+          "gradient": true,
+          "stops": true,
+          "falseEdges": true,
+          "scanned": true,
+          "narrowBands": true,
+          "mae": true,
+          "snapshot": true,
+          "candidate": true,
+          "pureBudget": true,
+          "svg": true
+        },
+        "optimization": {
+          "before": {
+            "objects": 2,
+            "anchors": 426,
+            "mae": 29.256126253316168
+          },
+          "after": {
+            "objects": 1,
+            "anchors": 14,
+            "mae": 6.0590587449282145
+          },
+          "revertedObjects": 0,
+          "attempts": 1,
+          "elapsedMs": 4166.755000000001
+        }
+      },
+      "gates": {
+        "maeBudget": true,
+        "cloud": true,
+        "frameVertical": true
+      },
+      "screenshot": "compare-vertical-auto.png"
+    },
+    {
+      "name": "vertical",
+      "color": 2,
+      "before": {
+        "objects": 1,
+        "anchors": 14,
+        "mae": 6.0590587449282145,
+        "falseEdges": 0,
+        "narrowBands": 0,
+        "mainMs": 20285.0535,
+        "totalMs": 37694.4129,
+        "gates": {
+          "gradient": true,
+          "stops": true,
+          "falseEdges": true,
+          "scanned": true,
+          "mae": true,
+          "snapshot": true,
+          "candidate": true,
+          "pureBudget": true,
+          "svg": true,
+          "narrowBands": true
+        },
+        "optimization": {
+          "before": {
+            "objects": 2,
+            "anchors": 426,
+            "mae": 29.256126253316168
+          },
+          "after": {
+            "objects": 1,
+            "anchors": 14,
+            "mae": 6.0590587449282145
+          },
+          "revertedObjects": 0,
+          "attempts": 1,
+          "elapsedMs": 3943.7430999999924
+        }
+      },
+      "after": {
+        "objects": 1,
+        "anchors": 14,
+        "mae": 6.0590587449282145,
+        "falseEdges": 0,
+        "narrowBands": 0,
+        "mainMs": 10944.5389,
+        "totalMs": 28961.349899999997,
+        "gates": {
+          "gradient": true,
+          "stops": true,
+          "falseEdges": true,
+          "scanned": true,
+          "narrowBands": true,
+          "mae": true,
+          "snapshot": true,
+          "candidate": true,
+          "pureBudget": true,
+          "svg": true
+        },
+        "optimization": {
+          "before": {
+            "objects": 2,
+            "anchors": 426,
+            "mae": 29.256126253316168
+          },
+          "after": {
+            "objects": 1,
+            "anchors": 14,
+            "mae": 6.0590587449282145
+          },
+          "revertedObjects": 0,
+          "attempts": 1,
+          "elapsedMs": 3934.804400000001
+        }
+      },
+      "gates": {
+        "maeBudget": true,
+        "cloud": true,
+        "frameVertical": true
+      },
+      "screenshot": "compare-vertical-2.png"
+    },
+    {
+      "name": "vertical",
+      "color": 4,
+      "before": {
+        "objects": 1,
+        "anchors": 14,
+        "mae": 6.0590587449282145,
+        "falseEdges": 0,
+        "narrowBands": 0,
+        "mainMs": 21433.850699999995,
+        "totalMs": 38968.5465,
+        "gates": {
+          "gradient": true,
+          "stops": true,
+          "falseEdges": true,
+          "scanned": true,
+          "mae": true,
+          "snapshot": true,
+          "candidate": true,
+          "pureBudget": true,
+          "svg": true,
+          "narrowBands": true
+        },
+        "optimization": {
+          "before": {
+            "objects": 2,
+            "anchors": 426,
+            "mae": 29.256126253316168
+          },
+          "after": {
+            "objects": 1,
+            "anchors": 14,
+            "mae": 6.0590587449282145
+          },
+          "revertedObjects": 0,
+          "attempts": 1,
+          "elapsedMs": 3959.5602999999974
+        }
+      },
+      "after": {
+        "objects": 1,
+        "anchors": 14,
+        "mae": 6.0590587449282145,
+        "falseEdges": 0,
+        "narrowBands": 0,
+        "mainMs": 11320.338100000008,
+        "totalMs": 29061.355600000003,
+        "gates": {
+          "gradient": true,
+          "stops": true,
+          "falseEdges": true,
+          "scanned": true,
+          "narrowBands": true,
+          "mae": true,
+          "snapshot": true,
+          "candidate": true,
+          "pureBudget": true,
+          "svg": true
+        },
+        "optimization": {
+          "before": {
+            "objects": 2,
+            "anchors": 426,
+            "mae": 29.256126253316168
+          },
+          "after": {
+            "objects": 1,
+            "anchors": 14,
+            "mae": 6.0590587449282145
+          },
+          "revertedObjects": 0,
+          "attempts": 1,
+          "elapsedMs": 3935.694399999993
+        }
+      },
+      "gates": {
+        "maeBudget": true,
+        "cloud": true,
+        "frameVertical": true
+      },
+      "screenshot": "compare-vertical-4.png"
+    },
+    {
+      "name": "vertical",
+      "color": 8,
+      "before": {
+        "objects": 1,
+        "anchors": 14,
+        "mae": 6.0590587449282145,
+        "falseEdges": 0,
+        "narrowBands": 0,
+        "mainMs": 24298.022100000002,
+        "totalMs": 41532.754100000006,
+        "gates": {
+          "gradient": true,
+          "stops": true,
+          "falseEdges": true,
+          "scanned": true,
+          "mae": true,
+          "snapshot": true,
+          "candidate": true,
+          "pureBudget": true,
+          "svg": true,
+          "narrowBands": true
+        },
+        "optimization": {
+          "before": {
+            "objects": 2,
+            "anchors": 426,
+            "mae": 29.256126253316168
+          },
+          "after": {
+            "objects": 1,
+            "anchors": 14,
+            "mae": 6.0590587449282145
+          },
+          "revertedObjects": 0,
+          "attempts": 1,
+          "elapsedMs": 3960.8306999999913
+        }
+      },
+      "after": {
+        "objects": 1,
+        "anchors": 14,
+        "mae": 6.0590587449282145,
+        "falseEdges": 0,
+        "narrowBands": 0,
+        "mainMs": 11872.184499999988,
+        "totalMs": 30049.5205,
+        "gates": {
+          "gradient": true,
+          "stops": true,
+          "falseEdges": true,
+          "scanned": true,
+          "narrowBands": true,
+          "mae": true,
+          "snapshot": true,
+          "candidate": true,
+          "pureBudget": true,
+          "svg": true
+        },
+        "optimization": {
+          "before": {
+            "objects": 2,
+            "anchors": 426,
+            "mae": 29.256126253316168
+          },
+          "after": {
+            "objects": 1,
+            "anchors": 14,
+            "mae": 6.0590587449282145
+          },
+          "revertedObjects": 0,
+          "attempts": 1,
+          "elapsedMs": 3994.139599999995
+        }
+      },
+      "gates": {
+        "maeBudget": true,
+        "cloud": true,
+        "frameVertical": true
+      },
+      "screenshot": "compare-vertical-8.png"
+    },
+    {
+      "name": "newyear",
+      "color": "auto",
+      "before": {
+        "objects": 82,
+        "anchors": 878,
+        "mae": 3.725406564768135,
+        "falseEdges": 30,
+        "narrowBands": 0,
+        "mainMs": 64403.719000000005,
+        "totalMs": 94848.0407,
+        "gates": {
+          "gradient": true,
+          "stops": true,
+          "falseEdges": false,
+          "scanned": true,
+          "mae": true,
+          "snapshot": true,
+          "candidate": true,
+          "pureBudget": true,
+          "svg": true,
+          "narrowBands": true
+        },
+        "optimization": {
+          "before": {
+            "objects": 333,
+            "anchors": 8357,
+            "mae": 3.699356964462452
+          },
+          "after": {
+            "objects": 82,
+            "anchors": 878,
+            "mae": 3.725406564768135
+          },
+          "revertedObjects": 57,
+          "attempts": 1,
+          "elapsedMs": 13730.150799999989
+        }
+      },
+      "after": {
+        "objects": 97,
+        "anchors": 2578,
+        "mae": 3.7230308627417625,
+        "falseEdges": 30,
+        "narrowBands": 0,
+        "mainMs": 32294.8587,
+        "totalMs": 61478.0779,
+        "gates": {
+          "gradient": true,
+          "stops": true,
+          "falseEdges": false,
+          "scanned": true,
+          "narrowBands": true,
+          "mae": true,
+          "snapshot": true,
+          "candidate": true,
+          "pureBudget": true,
+          "svg": true
+        },
+        "optimization": {
+          "before": {
+            "objects": 333,
+            "anchors": 8357,
+            "mae": 3.699356964462452
+          },
+          "after": {
+            "objects": 97,
+            "anchors": 2578,
+            "mae": 3.7230308627417625
+          },
+          "revertedObjects": 74,
+          "attempts": 1,
+          "elapsedMs": 12456.970399999998
+        }
+      },
+      "gates": {
+        "maeBudget": true,
+        "cloud": true,
+        "frameVertical": true
+      },
+      "screenshot": "compare-newyear-auto.png"
+    },
+    {
+      "name": "newyear",
+      "color": 2,
+      "before": {
+        "objects": 7,
+        "anchors": 350,
+        "mae": 5.689376889575343,
+        "falseEdges": 0,
+        "narrowBands": 0,
+        "mainMs": 51595.25450000001,
+        "totalMs": 76427.57960000001,
+        "gates": {
+          "gradient": true,
+          "stops": true,
+          "falseEdges": true,
+          "scanned": true,
+          "mae": true,
+          "snapshot": true,
+          "candidate": true,
+          "pureBudget": true,
+          "svg": true,
+          "narrowBands": true
+        },
+        "optimization": {
+          "before": {
+            "objects": 93,
+            "anchors": 4613,
+            "mae": 5.673546299589674
+          },
+          "after": {
+            "objects": 7,
+            "anchors": 350,
+            "mae": 5.689376889575343
+          },
+          "revertedObjects": 1,
+          "attempts": 1,
+          "elapsedMs": 8834.775900000008
+        }
+      },
+      "after": {
+        "objects": 8,
+        "anchors": 728,
+        "mae": 5.686277897413295,
+        "falseEdges": 0,
+        "narrowBands": 0,
+        "mainMs": 28225.8117,
+        "totalMs": 52546.2466,
+        "gates": {
+          "gradient": true,
+          "stops": true,
+          "falseEdges": true,
+          "scanned": true,
+          "narrowBands": true,
+          "mae": true,
+          "snapshot": true,
+          "candidate": true,
+          "pureBudget": true,
+          "svg": true
+        },
+        "optimization": {
+          "before": {
+            "objects": 93,
+            "anchors": 4613,
+            "mae": 5.673546299589674
+          },
+          "after": {
+            "objects": 8,
+            "anchors": 728,
+            "mae": 5.686277897413295
+          },
+          "revertedObjects": 3,
+          "attempts": 1,
+          "elapsedMs": 8849.978000000003
+        }
+      },
+      "gates": {
+        "maeBudget": true,
+        "cloud": true,
+        "frameVertical": true
+      },
+      "screenshot": "compare-newyear-2.png"
+    },
+    {
+      "name": "newyear",
+      "color": 4,
+      "before": {
+        "objects": 81,
+        "anchors": 957,
+        "mae": 3.734757868559013,
+        "falseEdges": 30,
+        "narrowBands": 0,
+        "mainMs": 52286.392900000006,
+        "totalMs": 82547.1869,
+        "gates": {
+          "gradient": true,
+          "stops": true,
+          "falseEdges": false,
+          "scanned": true,
+          "mae": true,
+          "snapshot": true,
+          "candidate": true,
+          "pureBudget": true,
+          "svg": true,
+          "narrowBands": true
+        },
+        "optimization": {
+          "before": {
+            "objects": 353,
+            "anchors": 8287,
+            "mae": 3.7103751378922842
+          },
+          "after": {
+            "objects": 81,
+            "anchors": 957,
+            "mae": 3.734757868559013
+          },
+          "revertedObjects": 58,
+          "attempts": 1,
+          "elapsedMs": 13405.824800000002
+        }
+      },
+      "after": {
+        "objects": 93,
+        "anchors": 2564,
+        "mae": 3.733015287035032,
+        "falseEdges": 30,
+        "narrowBands": 0,
+        "mainMs": 28913.02919999999,
+        "totalMs": 59848.513300000006,
+        "gates": {
+          "gradient": true,
+          "stops": true,
+          "falseEdges": false,
+          "scanned": true,
+          "narrowBands": true,
+          "mae": true,
+          "snapshot": true,
+          "candidate": true,
+          "pureBudget": true,
+          "svg": true
+        },
+        "optimization": {
+          "before": {
+            "objects": 353,
+            "anchors": 8287,
+            "mae": 3.7103751378922842
+          },
+          "after": {
+            "objects": 93,
+            "anchors": 2564,
+            "mae": 3.733015287035032
+          },
+          "revertedObjects": 71,
+          "attempts": 1,
+          "elapsedMs": 12631.750900000014
+        }
+      },
+      "gates": {
+        "maeBudget": true,
+        "cloud": true,
+        "frameVertical": true
+      },
+      "screenshot": "compare-newyear-4.png"
+    },
+    {
+      "name": "newyear",
+      "color": 8,
+      "before": {
+        "objects": 32,
+        "anchors": 531,
+        "mae": 3.6059531449750506,
+        "falseEdges": 0,
+        "narrowBands": 0,
+        "mainMs": 56794.594700000016,
+        "totalMs": 86810.98569999996,
+        "gates": {
+          "gradient": true,
+          "stops": true,
+          "falseEdges": true,
+          "scanned": true,
+          "mae": true,
+          "snapshot": true,
+          "candidate": true,
+          "pureBudget": true,
+          "svg": true,
+          "narrowBands": true
+        },
+        "optimization": {
+          "before": {
+            "objects": 195,
+            "anchors": 7807,
+            "mae": 3.578935358803456
+          },
+          "after": {
+            "objects": 32,
+            "anchors": 531,
+            "mae": 3.6059531449750506
+          },
+          "revertedObjects": 0,
+          "attempts": 1,
+          "elapsedMs": 12276.547300000035
+        }
+      },
+      "after": {
+        "objects": 32,
+        "anchors": 531,
+        "mae": 3.6059531449750506,
+        "falseEdges": 0,
+        "narrowBands": 0,
+        "mainMs": 27650.244000000006,
+        "totalMs": 57947.534400000004,
+        "gates": {
+          "gradient": true,
+          "stops": true,
+          "falseEdges": true,
+          "scanned": true,
+          "narrowBands": true,
+          "mae": true,
+          "snapshot": true,
+          "candidate": true,
+          "pureBudget": true,
+          "svg": true
+        },
+        "optimization": {
+          "before": {
+            "objects": 195,
+            "anchors": 7807,
+            "mae": 3.578935358803456
+          },
+          "after": {
+            "objects": 32,
+            "anchors": 531,
+            "mae": 3.6059531449750506
+          },
+          "revertedObjects": 0,
+          "attempts": 1,
+          "elapsedMs": 12162.70120000001
+        }
+      },
+      "gates": {
+        "maeBudget": true,
+        "cloud": true,
+        "frameVertical": true
+      },
+      "screenshot": "compare-newyear-8.png"
+    },
+    {
+      "name": "arch",
+      "color": "auto",
+      "before": {
+        "objects": 353,
+        "anchors": 14595,
+        "mae": 7.457797266578598,
+        "falseEdges": 32,
+        "narrowBands": 881,
+        "mainMs": 125619.6348,
+        "totalMs": 194962.34689999997,
+        "gates": {
+          "gradient": true,
+          "stops": true,
+          "falseEdges": false,
+          "scanned": true,
+          "narrowBands": false,
+          "mae": true,
+          "snapshot": true,
+          "candidate": true,
+          "pureBudget": true,
+          "buildings": false,
+          "svg": true
+        },
+        "optimization": {
+          "before": {
+            "objects": 784,
+            "anchors": 20037,
+            "mae": 7.402591886581585
+          },
+          "after": {
+            "objects": 353,
+            "anchors": 14595,
+            "mae": 7.457797266578598
+          },
+          "revertedObjects": 395,
+          "attempts": 1,
+          "elapsedMs": 38383.616500000004
+        },
+        "buildingEdges": {
+          "source": 765,
+          "retained": 634,
+          "retention": 0.8287581699346406
+        }
+      },
+      "after": {
+        "objects": 379,
+        "anchors": 14818,
+        "mae": 7.6287969685089045,
+        "falseEdges": 32,
+        "narrowBands": 0,
+        "mainMs": 64757.253899999996,
+        "totalMs": 130240.65269999999,
+        "gates": {
+          "gradient": true,
+          "stops": true,
+          "falseEdges": false,
+          "scanned": true,
+          "narrowBands": true,
+          "mae": true,
+          "snapshot": true,
+          "candidate": true,
+          "pureBudget": true,
+          "buildings": false,
+          "svg": true
+        },
+        "optimization": {
+          "before": {
+            "objects": 784,
+            "anchors": 20037,
+            "mae": 7.581333353290483
+          },
+          "after": {
+            "objects": 379,
+            "anchors": 14818,
+            "mae": 7.6287969685089045
+          },
+          "revertedObjects": 421,
+          "attempts": 1,
+          "elapsedMs": 33488.53730000001
+        },
+        "buildingEdges": {
+          "source": 765,
+          "retained": 634,
+          "retention": 0.8287581699346406
+        }
+      },
+      "gates": {
+        "maeBudget": true,
+        "cloud": true,
+        "frameVertical": true
+      },
+      "screenshot": "compare-arch-auto.png"
+    },
+    {
+      "name": "arch",
+      "color": 2,
+      "before": {
+        "objects": 137,
+        "anchors": 8324,
+        "mae": 8.268056030342594,
+        "falseEdges": 6,
+        "narrowBands": 881,
+        "mainMs": 113594.7221,
+        "totalMs": 151325.3637,
+        "gates": {
+          "gradient": true,
+          "stops": true,
+          "falseEdges": false,
+          "scanned": true,
+          "narrowBands": false,
+          "mae": true,
+          "snapshot": true,
+          "candidate": true,
+          "pureBudget": true,
+          "buildings": false,
+          "svg": true
+        },
+        "optimization": {
+          "before": {
+            "objects": 371,
+            "anchors": 12260,
+            "mae": 8.250218804399328
+          },
+          "after": {
+            "objects": 137,
+            "anchors": 8324,
+            "mae": 8.268056030342594
+          },
+          "revertedObjects": 148,
+          "attempts": 1,
+          "elapsedMs": 16674.788499999995
+        },
+        "buildingEdges": {
+          "source": 765,
+          "retained": 563,
+          "retention": 0.7359477124183007
+        }
+      },
+      "after": {
+        "objects": 137,
+        "anchors": 8324,
+        "mae": 8.446132473308921,
+        "falseEdges": 7,
+        "narrowBands": 0,
+        "mainMs": 58969.9504,
+        "totalMs": 95038.8474,
+        "gates": {
+          "gradient": true,
+          "stops": true,
+          "falseEdges": false,
+          "scanned": true,
+          "narrowBands": true,
+          "mae": true,
+          "snapshot": true,
+          "candidate": true,
+          "pureBudget": true,
+          "buildings": false,
+          "svg": true
+        },
+        "optimization": {
+          "before": {
+            "objects": 371,
+            "anchors": 12260,
+            "mae": 8.428592713515755
+          },
+          "after": {
+            "objects": 137,
+            "anchors": 8324,
+            "mae": 8.446132473308921
+          },
+          "revertedObjects": 148,
+          "attempts": 1,
+          "elapsedMs": 14835.647899999996
+        },
+        "buildingEdges": {
+          "source": 765,
+          "retained": 564,
+          "retention": 0.7372549019607844
+        }
+      },
+      "gates": {
+        "maeBudget": true,
+        "cloud": true,
+        "frameVertical": true
+      },
+      "screenshot": "compare-arch-2.png"
+    },
+    {
+      "name": "arch",
+      "color": 4,
+      "before": {
+        "objects": 247,
+        "anchors": 11609,
+        "mae": 7.533866921538786,
+        "falseEdges": 48,
+        "narrowBands": 906,
+        "mainMs": 114629.1838,
+        "totalMs": 179144.86370000002,
+        "gates": {
+          "gradient": true,
+          "stops": true,
+          "falseEdges": false,
+          "scanned": true,
+          "narrowBands": false,
+          "mae": true,
+          "snapshot": true,
+          "candidate": true,
+          "pureBudget": true,
+          "buildings": false,
+          "svg": true
+        },
+        "optimization": {
+          "before": {
+            "objects": 557,
+            "anchors": 16947,
+            "mae": 7.473192356990925
+          },
+          "after": {
+            "objects": 247,
+            "anchors": 11609,
+            "mae": 7.533866921538786
+          },
+          "revertedObjects": 299,
+          "attempts": 1,
+          "elapsedMs": 34556.15149999998
+        },
+        "buildingEdges": {
+          "source": 765,
+          "retained": 565,
+          "retention": 0.738562091503268
+        }
+      },
+      "after": {
+        "objects": 239,
+        "anchors": 11587,
+        "mae": 7.707561402034857,
+        "falseEdges": 48,
+        "narrowBands": 0,
+        "mainMs": 59588.6114,
+        "totalMs": 120939.4082,
+        "gates": {
+          "gradient": true,
+          "stops": true,
+          "falseEdges": false,
+          "scanned": true,
+          "narrowBands": true,
+          "mae": true,
+          "snapshot": true,
+          "candidate": true,
+          "pureBudget": true,
+          "buildings": false,
+          "svg": true
+        },
+        "optimization": {
+          "before": {
+            "objects": 541,
+            "anchors": 16812,
+            "mae": 7.651684037434463
+          },
+          "after": {
+            "objects": 239,
+            "anchors": 11587,
+            "mae": 7.707561402034857
+          },
+          "revertedObjects": 290,
+          "attempts": 1,
+          "elapsedMs": 31207.9197
+        },
+        "buildingEdges": {
+          "source": 765,
+          "retained": 591,
+          "retention": 0.7725490196078432
+        }
+      },
+      "gates": {
+        "maeBudget": true,
+        "cloud": true,
+        "frameVertical": true
+      },
+      "screenshot": "compare-arch-4.png"
+    },
+    {
+      "name": "arch",
+      "color": 8,
+      "before": {
+        "objects": 341,
+        "anchors": 12212,
+        "mae": 7.252436623172955,
+        "falseEdges": 37,
+        "narrowBands": 912,
+        "mainMs": 129101.38899999998,
+        "totalMs": 219280.6758,
+        "gates": {
+          "gradient": true,
+          "stops": true,
+          "falseEdges": false,
+          "scanned": true,
+          "narrowBands": false,
+          "mae": true,
+          "snapshot": true,
+          "candidate": true,
+          "pureBudget": true,
+          "buildings": false,
+          "svg": true
+        },
+        "optimization": {
+          "before": {
+            "objects": 898,
+            "anchors": 22402,
+            "mae": 7.153880209138057
+          },
+          "after": {
+            "objects": 341,
+            "anchors": 12212,
+            "mae": 7.252436623172955
+          },
+          "revertedObjects": 277,
+          "attempts": 1,
+          "elapsedMs": 51655.2236
+        },
+        "buildingEdges": {
+          "source": 765,
+          "retained": 566,
+          "retention": 0.7398692810457517
+        }
+      },
+      "after": {
+        "objects": 364,
+        "anchors": 12434,
+        "mae": 7.424710283340029,
+        "falseEdges": 40,
+        "narrowBands": 0,
+        "mainMs": 64993.9636,
+        "totalMs": 144668.8572,
+        "gates": {
+          "gradient": true,
+          "stops": true,
+          "falseEdges": false,
+          "scanned": true,
+          "narrowBands": true,
+          "mae": true,
+          "snapshot": true,
+          "candidate": true,
+          "pureBudget": true,
+          "buildings": false,
+          "svg": true
+        },
+        "optimization": {
+          "before": {
+            "objects": 899,
+            "anchors": 22413,
+            "mae": 7.3324363077212285
+          },
+          "after": {
+            "objects": 364,
+            "anchors": 12434,
+            "mae": 7.424710283340029
+          },
+          "revertedObjects": 299,
+          "attempts": 1,
+          "elapsedMs": 42358.42159999999
+        },
+        "buildingEdges": {
+          "source": 765,
+          "retained": 568,
+          "retention": 0.742483660130719
+        }
+      },
+      "gates": {
+        "maeBudget": true,
+        "cloud": true,
+        "frameVertical": true
+      },
+      "screenshot": "compare-arch-8.png"
+    }
+  ],
+  "beforePassed": 14,
+  "afterPassed": 14,
+  "failures": [
+    "newyear/auto: falseEdges",
+    "newyear/4: falseEdges",
+    "arch/auto: falseEdges",
+    "arch/auto: buildings",
+    "arch/2: falseEdges",
+    "arch/2: buildings",
+    "arch/4: falseEdges",
+    "arch/4: buildings",
+    "arch/8: falseEdges",
+    "arch/8: buildings"
+  ],
+  "regressions": []
+}

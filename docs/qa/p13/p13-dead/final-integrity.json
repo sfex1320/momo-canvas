@@ -1,0 +1,34 @@
+{
+  "sourceFilesChanged": 28,
+  "deletedFiles": [
+    "src/core/comfyBindings.ts",
+    "src/core/directorQuick.ts",
+    "src/core/lnk.ts"
+  ],
+  "sourceLinesRemoved": 1130,
+  "jsBytesSaved": 472,
+  "tests": {
+    "before": {
+      "passed": 135,
+      "failed": 16,
+      "exit": 1
+    },
+    "after": {
+      "passed": 136,
+      "failed": 15,
+      "exit": 1
+    },
+    "newFailures": 0,
+    "sameOutcomes": 150,
+    "timingDifference": 1,
+    "testScriptHashesUnchanged": true
+  },
+  "codeShaKinds": {
+    "before": 1,
+    "after": 1
+  },
+  "evidenceBytes": 739583,
+  "evidenceFiles": 26,
+  "strictExitCodeIdentityMet": false,
+  "evidenceSizeScope": "生成本文件前的26份证据；不含 final-integrity.json 自身"
+}

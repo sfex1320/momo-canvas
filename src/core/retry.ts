@@ -74,10 +74,6 @@ export async function xfetchRetry(
   return xfetch(input, init);
 }
 
-/** 幂等 GET 便捷封装（带设置里的默认重试次数） */
-export const xfetchIdempotent = (input: string | URL, init?: RequestInit) =>
-  xfetchRetry(input, init, { max: useSettings.getState().settings.retry.idempotentMax });
-
 /**
  * 生成类（生图/生视频/生音频）重试 + 备用模型兜底。
  * 主模型瞬时错误按 submitMax 重试 → 耗尽换备用 card 再试 1 次 → 成功标注 usedFallback。

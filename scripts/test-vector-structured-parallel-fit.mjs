@@ -8,7 +8,7 @@ const bundle=await build({stdin:{contents:"export * from './src/core/vectorRebui
 const file=path.join(out,'parallel-fit-contract.mjs');await fs.writeFile(file,bundle.outputFiles[0].text);
 const {createParallelPartFitter,fitDrawing,StructuredRefitSessions,compactStructuredResult}=await import(pathToFileURL(file).href+'?'+Date.now());
 const source={id:'part-test',index:0,part:'手',label:'hand',detection:null,semanticNotes:['保留注记'],bbox:[0,0,100,100],laceEntries:[],laceColor:'#000000',crossings:[],strokeCalibrations:[],hasFaces:true,
- geometries:Array.from({length:15},(_,i)=>({role:i%2?'face':'silhouette',color:i%2?'#ffffff':'#000000',closed:true,materialSide:1,points:Array.from({length:8+i},(_,j)=>{const t=j*2*Math.PI/(8+i);return [30+15*Math.cos(t),30+10*Math.sin(t)];})}))};
+ geometries:Array.from({length:15},(_,i)=>({role:i%2?'face':'silhouette',color:i%2?'#ffffff':'#000000',closed:true,materialSide:1,points:Array.from({length:160+i},(_,j)=>{const t=j*2*Math.PI/(160+i);return [30+15*Math.cos(t),30+10*Math.sin(t)];})}))};
 source.crossings=[{strokeIds:[0,1],upperStroke:1}];
 source.laceEntries=[0,1].map(i=>({index:i+1,stroke:{sourceStrokeIndex:i,width:2,startWidth:2,endWidth:2,calibration:{width:2}},centerline:[[0,0],[10,10]],hiddenExtensions:[],contours:[{points:[[0,0],[10,0],[10,10],[0,10]],materialSide:1}]}));
 const original={Worker:globalThis.Worker,setTimeout:globalThis.setTimeout,clearTimeout:globalThis.clearTimeout};
@@ -36,6 +36,9 @@ globalThis.Worker=class {
  }
 };
 try{
+ // W8 小轮廓合批后不足两批走串行，不应创建线程或触发回退。
+ reset('construct');const small={...source,geometries:source.geometries.map(g=>({...g,points:g.points.slice(0,8)}))},smallFitter=createParallelPartFitter();
+ assert.deepEqual(await smallFitter(small,1,75),fitDrawing([small],1,75)[0]);assert.equal(created,0);assert.equal(smallFitter.disabled,false);assert.equal(smallFitter.diagnostics.mode,'serial');
  for(const failure of ['construct','error','messageerror','silent','post','reply-error']){
   reset(failure);const fitter=createParallelPartFitter(),expected=fitDrawing([source],1,75)[0];
   const promise=fitter(source,1,75);
@@ -67,13 +70,11 @@ try{
  larger.geometries=source.geometries;for(const fn of [...timers.values()])fn();await pending;
  assert.equal(fitter.diagnostics.mode,'serial-fallback');assert.equal(timers.size,0);
  console.log('PASS：成功路径逐字段一致、并行池复用、规模超时、成功后失败仍禁用');
- // 真实管线生成一个带15个独立轮廓的文字部件，覆盖 run 与 M1 共用 fitter。
+ // 原 15 方块等比放大 6 倍，单部件总点数跨 2048，确保逐件 M1 也触发并行。
  globalThis.setTimeout=original.setTimeout;globalThis.clearTimeout=original.clearTimeout;
- const width=96,height=64,rgba=new Uint8ClampedArray(width*height*4).fill(255),mask=new Uint8Array(width*height);
- for(let n=0;n<15;n++)for(let y=10+Math.floor(n/5)*15;y<17+Math.floor(n/5)*15;y++)for(let x=10+n%5*15;x<17+n%5*15;x++){
-  const i=y*width+x;mask[i]=1;rgba[i*4]=rgba[i*4+1]=rgba[i*4+2]=0;
- }
- const input={width,height,rgba,masks:[{label:'text',score:.99,bbox:[5,5,80,50],mask}],options:{tolerance:1}};
+ const scale=6,width=96*scale,height=64*scale,rgba=new Uint8ClampedArray(width*height*4).fill(255),mask=new Uint8Array(width*height);
+ for(let n=0;n<15;n++){const left=(10+n%5*15)*scale,top=(10+Math.floor(n/5)*15)*scale;for(let y=top;y<top+7*scale;y++)for(let x=left;x<left+7*scale;x++){const i=y*width+x;mask[i]=1;rgba[i*4]=rgba[i*4+1]=rgba[i*4+2]=0;}}
+ const input={width,height,rgba,masks:[{label:'text',score:.99,bbox:[5*scale,5*scale,80*scale,50*scale],mask}],options:{tolerance:1}};
  const serial=new StructuredRefitSessions(),base=await serial.run('serial',input,backend),candidate=compactStructuredResult(base,1);
  assert.equal(base.timings.parallelFit.mode,'serial');
  for(const failAt of ['run','refit']){

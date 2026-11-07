@@ -1,0 +1,55 @@
+{
+  "checks": [
+    "展开显示底板和两条文字子层",
+    "子层清单顶部为最上层，底板位于文字之下",
+    "收起/重开与选中文字预览高亮",
+    "文字眼睛只切换子层，不隐藏构件",
+    "组眼睛恢复后保留单条文字隐藏状态",
+    "组整体长按拖动调序，子层跟随",
+    "选择交互处理帧 P95 ≤16ms",
+    "文字高亮贴合预览归一化文字框",
+    "三主题截图且无异常或外网请求"
+  ],
+  "frames": {
+    "count": 38,
+    "p95": 4,
+    "max": 6.099999999627471
+  },
+  "highlight": {
+    "actual": [
+      45.5,
+      45.5,
+      81.75,
+      26.5
+    ],
+    "expected": [
+      45.5,
+      45.5,
+      81.75,
+      26.5
+    ]
+  },
+  "environment": {
+    "node": "v24.14.0",
+    "port": 1470,
+    "TEMP": "G:/Project/momo-wt/p13-edit/work/build-cache/p13-edit",
+    "TMP": "G:/Project/momo-wt/p13-edit/work/build-cache/p13-edit",
+    "TMPDIR": "G:/Project/momo-wt/p13-edit/work/build-cache/p13-edit",
+    "offline": true,
+    "desktopIpc": "桩；不调用原生模型/文件/生产工具"
+  },
+  "sourceHashes": {
+    "src/core/layering.ts": "be4ab1d02c13c0933420635a17570b51918ff9662992ace87ba5ab5881410476",
+    "src/core/partsVector.ts": "14779a207500ed146fb85db64c5760f2b541f0ae8eb28c86179b4c0f4442811f",
+    "src/core/partsAssembly.ts": "fb426fb932a8e5d66dfdf6b3556516b020fcd2300b90e82c5e5ffea697d12aab",
+    "src/core/partsAssemble.ts": "0a4e2f784f4c7148e0a191b6a32f2f0f3fa35f2649575d7e6d82d20340d4964d",
+    "src/modules/canvas/parts/AssembleStep.tsx": "14de21a0717ce449199fe35254c33fb7192c5649ec722a079cfbc893e16ad359",
+    "src/modules/canvas/parts/AssemblyLayers.tsx": "544ce541168079767d02fbe4e849a2bf888764c711665323cd4cbe2a009455bd",
+    "src/modules/canvas/parts/AssemblyPreview.tsx": "83e8c19714e07a7cfb73a32213091cf929bc8d236925c1f92051a46a57f20582",
+    "src/modules/canvas/parts/ExportStep.tsx": "d901aedc2ae81a1f2a401e8fbc7974a77a37c939b24aaf22b4da2f7f59decb5b",
+    "scripts/p12-group-harness.mjs": "db008c85cc13a9829a8224293ff197a04b7d2ffe7ab9572ebc7a801ee20ddc8e",
+    "scripts/test-parts-assembly-cache-runtime.mjs": "62a071a6fbcbde380b77697196042ff600db0969d310cebfe01b24afe3808638",
+    "scripts/test-parts-export-nocanvas.mjs": "994ba512be84681812592031394bec859c3751db6726222459709f0ca7398b34"
+  },
+  "finishedAt": "2026-11-06T17:37:29.730Z"
+}

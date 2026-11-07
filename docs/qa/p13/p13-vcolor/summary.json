@@ -1,0 +1,492 @@
+{
+  "task": "P13-W8",
+  "workspace": "G:/Project/momo-wt/p13-vcolor",
+  "baseline": "2f6083e",
+  "branch": "codex/p13-vcolor",
+  "port": 1468,
+  "generatedAt": "2026-11-06T17:09:37.437Z",
+  "sourceHashes": {
+    "src/core/vectorRebuild/structured/colorMerge.ts": "e08b6676f14bba9d309ee10ef4c6cfbb0ee26e863ecdda0ff6c5bc7fabc0c6ae",
+    "src/core/vectorRebuild/structured/gradientRegions.ts": "ad0d176fd34c09f2fc8cd18d483d793dc9336ed38b041bdc1b5f604014c743e3",
+    "src/core/vectorRebuild/structured/gradientPaint.ts": "a492803ce77173a40bcc0e0d696eef5a784fc3e61033f7368891269bcb7bd530",
+    "scripts/test-vector-auto-hue.mjs": "0b9d60c46f0952bb175ba926eef66e140adab0232f0c99db148e022f907feb26",
+    "scripts/test-vector-structured-gradient-real.mjs": "9200bf8ef9ddf252da588e90e8e36a8b9eb3e9df7d7715df4bf514685e6af6a2"
+  },
+  "sourceHashesUnchanged": true,
+  "fixtureHashes": {
+    "work/build-cache/parts-fixtures/autumn-poster-crop.png": "9270893d164add98073dbe8735c994833bb82fee39b3b3b4d14bc37331e7a13b",
+    "work/build-cache/parts-fixtures/real-20261106/assets/1793975966184_gPwZZ1.png": "8764d6b1c385750f543a4d6054a2bafe22cd659c5dee239029417ab755ced890"
+  },
+  "thresholds": {
+    "mae": 10.52,
+    "objects": 145,
+    "anchors": 4476
+  },
+  "before": {
+    "label": "第12轮自动渐变",
+    "objects": 145,
+    "anchors": 4476,
+    "mae": 10.703543651357474,
+    "gradientCount": 3,
+    "gradientShare": 0.46606460287701473,
+    "regions": [
+      {
+        "name": "秋日",
+        "box": [
+          44,
+          210,
+          142,
+          86
+        ],
+        "actual": {
+          "darkPixels": 2322,
+          "originalDarkPixels": 2081,
+          "darkRetention": 1.1158097068716963,
+          "mae": 6.948165738617753
+        }
+      },
+      {
+        "name": "限定美好",
+        "box": [
+          49,
+          291,
+          297,
+          96
+        ],
+        "actual": {
+          "darkPixels": 5554,
+          "originalDarkPixels": 4929,
+          "darkRetention": 1.126800568066545,
+          "mae": 7.183735503179948
+        }
+      },
+      {
+        "name": "深色枝干",
+        "box": [
+          25,
+          400,
+          230,
+          280
+        ],
+        "actual": {
+          "darkPixels": 8634,
+          "originalDarkPixels": 5590,
+          "darkRetention": 1.5445438282647586,
+          "mae": 13.76611801242236
+        }
+      }
+    ]
+  },
+  "after": {
+    "label": "改后自动渐变叠放",
+    "objects": 125,
+    "anchors": 4406,
+    "gradientCount": 2,
+    "gradientPixels": 134373,
+    "gradientShare": 0.4656626109376462,
+    "mae": 9.712330871710279,
+    "rmse": 22.526844023998365,
+    "elapsedMs": 23963.021300000008,
+    "timings": {
+      "主色": 9200.469499999992,
+      "部件": 173.08110000001034,
+      "几何": 8137.655599999998,
+      "笔触": 4345.085099999997,
+      "鞋带": 0.4009000000078231,
+      "层序": 1190.158500000005,
+      "补全": 0.1235000000015134,
+      "输出": 914.3565999999992,
+      "total": 23962.465900000003,
+      "compute": {
+        "device": "CPU",
+        "reason": "渐变核心分类使用逐像素预测色，转 CPU"
+      }
+    },
+    "regions": [
+      {
+        "name": "秋日",
+        "box": [
+          44,
+          210,
+          142,
+          86
+        ],
+        "baseline": {
+          "darkPixels": 2337,
+          "originalDarkPixels": 2081,
+          "darkRetention": 1.123017779913503,
+          "mae": 6.610956436292172
+        },
+        "actual": {
+          "darkPixels": 2266,
+          "originalDarkPixels": 2081,
+          "darkRetention": 1.0888995675156175,
+          "mae": 4.338355715689485
+        }
+      },
+      {
+        "name": "限定美好",
+        "box": [
+          49,
+          291,
+          297,
+          96
+        ],
+        "baseline": {
+          "darkPixels": 5544,
+          "originalDarkPixels": 4929,
+          "darkRetention": 1.1247717589774802,
+          "mae": 6.889239618406285
+        },
+        "actual": {
+          "darkPixels": 5410,
+          "originalDarkPixels": 4929,
+          "darkRetention": 1.0975857171840129,
+          "mae": 4.753554059109614
+        }
+      },
+      {
+        "name": "深色枝干",
+        "box": [
+          25,
+          400,
+          230,
+          280
+        ],
+        "baseline": {
+          "darkPixels": 9041,
+          "originalDarkPixels": 5590,
+          "darkRetention": 1.6173524150268337,
+          "mae": 13.371216356107661
+        },
+        "actual": {
+          "darkPixels": 7292,
+          "originalDarkPixels": 5590,
+          "darkRetention": 1.3044722719141324,
+          "mae": 12.085103519668737
+        }
+      }
+    ],
+    "dayInteriorObjects": 0,
+    "dayInkObjects": 1
+  },
+  "autoHue": {
+    "before": {
+      "brown": {
+        "id": 2,
+        "count": 7680,
+        "total": 7680,
+        "color": {
+          "id": "主色-3",
+          "rgb": [
+            39,
+            39,
+            39
+          ],
+          "lab": [
+            15.637957141762318,
+            -0.000004545683163215131,
+            0.0000018182732652860523
+          ],
+          "hex": "#272727",
+          "pixels": 32063,
+          "share": 0.11111265131011253
+        }
+      },
+      "green": {
+        "id": 2,
+        "count": 631,
+        "total": 631,
+        "color": {
+          "id": "主色-3",
+          "rgb": [
+            39,
+            39,
+            39
+          ],
+          "lab": [
+            15.637957141762318,
+            -0.000004545683163215131,
+            0.0000018182732652860523
+          ],
+          "hex": "#272727",
+          "pixels": 32063,
+          "share": 0.11111265131011253
+        }
+      }
+    },
+    "after": {
+      "brown": {
+        "id": 3,
+        "count": 7680,
+        "total": 7680,
+        "color": {
+          "id": "色相-3",
+          "rgb": [
+            56,
+            22,
+            3
+          ],
+          "hex": "#381603",
+          "lab": [
+            12.099340465235294,
+            15.395430791060164,
+            17.161762213696345
+          ],
+          "pixels": 8267,
+          "share": 0.02864885657551384
+        }
+      },
+      "green": {
+        "id": 5,
+        "count": 631,
+        "total": 631,
+        "color": {
+          "id": "色相-5",
+          "rgb": [
+            86,
+            90,
+            29
+          ],
+          "hex": "#565a1d",
+          "lab": [
+            36.70517024442858,
+            -10.680121443852553,
+            33.52927972303492
+          ],
+          "pixels": 10019,
+          "share": 0.034720321039079856
+        }
+      }
+    },
+    "beforeDiagnostics": {
+      "stablePixels": 216186,
+      "mixedPixels": 30501,
+      "candidates": [
+        {
+          "k": 3,
+          "labMse": 45.607367899665476
+        },
+        {
+          "k": 4,
+          "labMse": 17.54542950953682
+        },
+        {
+          "k": 5,
+          "labMse": 12.962078120422827
+        },
+        {
+          "k": 6,
+          "labMse": 10.014907987461854
+        }
+      ],
+      "selected": 3,
+      "selection": "稳定内区Lab加权KMeans；误差<4或增色收益<25%停止；主色间ΔE>=14；不使用边缘灰增色",
+      "alphaPolicy": "原始RGB；Alpha>=128归属前景，覆盖率参与边缘拟合；低于阈值不生成独立路径"
+    },
+    "afterDiagnostics": {
+      "stablePixels": 216186,
+      "mixedPixels": 30501,
+      "candidates": [
+        {
+          "k": 3,
+          "labMse": 45.607367899665476
+        },
+        {
+          "k": 4,
+          "labMse": 17.54542950953682
+        },
+        {
+          "k": 5,
+          "labMse": 12.962078120422827
+        },
+        {
+          "k": 6,
+          "labMse": 10.014907987461854
+        }
+      ],
+      "selected": 6,
+      "selection": "稳定内区Lab加权KMeans；误差<4或增色收益<25%停止；主色间ΔE>=14；不使用边缘灰增色；稳定连通内区按 LCh 色相补色（灰色及连续色场除外）",
+      "alphaPolicy": "原始RGB；Alpha>=128归属前景，覆盖率参与边缘拟合；低于阈值不生成独立路径"
+    }
+  },
+  "gradientBands": {
+    "beforeColors": 8,
+    "afterColors": 7,
+    "beforeGradients": 2,
+    "afterGradients": 1
+  },
+  "fit": {
+    "note": "色场在所属源像素上的 RGB MAE；不包含 SVG 轮廓和叠放误差，不能代替成片指标。",
+    "rows": [
+      {
+        "name": "第12轮",
+        "fields": [
+          {
+            "type": "radial",
+            "stops": 9,
+            "pixels": 128707,
+            "mae": 1.2207835822568054
+          },
+          {
+            "type": "radial",
+            "stops": 9,
+            "pixels": 116,
+            "mae": 2.5235721408206215
+          },
+          {
+            "type": "linear",
+            "stops": 9,
+            "pixels": 5666,
+            "mae": 2.2483830931417663
+          }
+        ]
+      },
+      {
+        "name": "本轮",
+        "fields": [
+          {
+            "type": "radial",
+            "stops": 9,
+            "pixels": 128707,
+            "mae": 1.2207835822568054
+          },
+          {
+            "type": "radial",
+            "stops": 9,
+            "pixels": 5666,
+            "mae": 1.9986489722521181
+          }
+        ]
+      }
+    ],
+    "narrow": [
+      {
+        "name": "第12轮",
+        "type": "radial",
+        "stops": 9,
+        "mae": 3.433623562795043
+      },
+      {
+        "name": "本轮",
+        "type": "linear",
+        "stops": 11,
+        "mae": 0.30276912944668943
+      }
+    ]
+  },
+  "chromium": [
+    {
+      "label": "改前",
+      "objects": 193,
+      "anchors": 7174,
+      "colors": 3,
+      "gradients": 0,
+      "mae": 10.764467378007575,
+      "rmse": 23.927896893057394,
+      "elapsedMs": 10847.699999999953
+    },
+    {
+      "label": "改后",
+      "objects": 125,
+      "anchors": 4406,
+      "colors": 8,
+      "gradients": 2,
+      "mae": 9.717944897070426,
+      "rmse": 22.543841913399447,
+      "elapsedMs": 21670.800000000047
+    }
+  ],
+  "commands": [
+    {
+      "id": "structured-gradient-real",
+      "command": "node scripts/test-vector-structured-gradient-real.mjs",
+      "exitCode": 0,
+      "log": "work/build-cache/p13-vcolor/refine-real.log",
+      "results": "work/build-cache/p13-vcolor/refine-real/results.json",
+      "reused": true,
+      "note": "已核对同一核心代码与脚本，未使用末尾优化"
+    },
+    {
+      "id": "test-vector-auto-hue",
+      "command": "node scripts/test-vector-auto-hue.mjs",
+      "exitCode": 0,
+      "startedAt": "2026-11-06T16:58:06.607Z",
+      "elapsedMs": 112659.90669999999,
+      "log": "work/build-cache/p13-vcolor/test-vector-auto-hue.log"
+    },
+    {
+      "id": "test-vector-color-merge",
+      "command": "node scripts/test-vector-color-merge.mjs",
+      "exitCode": 0,
+      "startedAt": "2026-11-06T16:59:59.272Z",
+      "elapsedMs": 4313.835299999992,
+      "log": "work/build-cache/p13-vcolor/test-vector-color-merge.log"
+    },
+    {
+      "id": "test-vector-color-merge-runtime",
+      "command": "node scripts/test-vector-color-merge-runtime.mjs",
+      "exitCode": 0,
+      "startedAt": "2026-11-06T17:00:03.588Z",
+      "elapsedMs": 113233.49590000001,
+      "log": "work/build-cache/p13-vcolor/test-vector-color-merge-runtime.log"
+    },
+    {
+      "id": "test-vector-structured-gradient",
+      "command": "node scripts/test-vector-structured-gradient.mjs",
+      "exitCode": 0,
+      "startedAt": "2026-11-06T17:01:56.829Z",
+      "elapsedMs": 71183.21599999999,
+      "log": "work/build-cache/p13-vcolor/test-vector-structured-gradient.log"
+    },
+    {
+      "id": "test-vector-structured-gradient-runtime",
+      "command": "node scripts/test-vector-structured-gradient-runtime.mjs",
+      "exitCode": 0,
+      "startedAt": "2026-11-06T17:03:08.015Z",
+      "elapsedMs": 63632.77590000001,
+      "log": "work/build-cache/p13-vcolor/test-vector-structured-gradient-runtime.log"
+    },
+    {
+      "id": "test-vector-parts",
+      "command": "node scripts/test-vector-parts.mjs",
+      "exitCode": 0,
+      "startedAt": "2026-11-06T17:04:11.654Z",
+      "elapsedMs": 1606.9533999999985,
+      "log": "work/build-cache/p13-vcolor/test-vector-parts.log"
+    },
+    {
+      "id": "tsc",
+      "command": "node node_modules/typescript/bin/tsc --noEmit",
+      "exitCode": 0,
+      "startedAt": "2026-11-06T17:04:13.264Z",
+      "elapsedMs": 62644.98729999998,
+      "log": "work/build-cache/p13-vcolor/tsc.log"
+    },
+    {
+      "id": "build",
+      "command": "npm run build -- --configLoader runner --outDir work/build-cache/p13-vcolor/dist",
+      "exitCode": 0,
+      "startedAt": "2026-11-06T17:06:30.2628227Z",
+      "elapsedMs": 83008.8659,
+      "log": "work/build-cache/p13-vcolor/build.log"
+    }
+  ],
+  "allRequiredCommandsPassed": true,
+  "unresolvedFailures": [],
+  "visualReview": {
+    "file": "before-after.png",
+    "left": "2f6083e",
+    "right": "本轮",
+    "confirmed": "棕字与橄榄绿枝叶分色；有限主色重绘仍省略细微色调"
+  },
+  "constraints": {
+    "noOptimize": true,
+    "noOtherAgents": true,
+    "noPaidRequests": true,
+    "noMomoLaunch": true,
+    "noAppDataWrite": true,
+    "noCommitOrPush": true,
+    "gitIndexWrite": "git add 权限拒绝，未暂存，使用只读 diff 审查"
+  }
+}

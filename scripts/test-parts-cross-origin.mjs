@@ -37,7 +37,7 @@ const stubs={
  ui:`export const useUi={getState:()=>({})};`,
  log:`export const redactSecrets=s=>s;export const sanitizeBody=s=>s;export const shouldSkipLog=()=>true;export const useRunLog={getState:()=>({push(){}})};`,
  node:`export const nodeMainImage=n=>n?.data.src;`,
- control:`export const useRunTasks={getState:()=>({tasks:window.cross.tasks})};export const beginTask=id=>{const c=new AbortController();window.cross.controllers[id]=c;return c.signal;};export const endTask=id=>{delete window.cross.controllers[id];};export const abortNode=id=>window.cross.controllers[id]?.abort();export const acquireSlot=async()=>()=>{};`,
+ control:`export const useRunTasks={getState:()=>({tasks:window.cross.tasks})};export const beginTask=id=>{const c=new AbortController();window.cross.controllers[id]=c;return c.signal;};export const endTask=id=>{delete window.cross.controllers[id];};export const updateTask=()=>{};export const abortNode=id=>window.cross.controllers[id]?.abort();export const acquireSlot=async()=>()=>{};`,
  poster:`export const posterFonts=async()=>[];export const recognizePoster=async(src,signal)=>{signal.throwIfAborted();window.cross.ocr.push(src);return [{text:'TITLE',polygon:[[10,8],[60,8],[60,30],[10,30]],confidence:.99}];};export const repairPoster=()=>{throw Error('不调用修补')};`,
  model:`export const generateImage=()=>{throw Error('不调用模型')};`,
  llm:`export const chatStream=()=>{throw Error('不调用模型')};`,

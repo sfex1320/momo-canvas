@@ -76,12 +76,3 @@ export function fromDraft(d: ProviderDraft): ProviderCard {
   const fallback = d.baseUrl.replace(/^https?:\/\//, "").split("/")[0] || "未命名服务商";
   return { id: d.id, name: d.name.trim() || fallback, baseUrl: d.baseUrl, apiKey: d.apiKey, logo: d.logo, models };
 }
-
-/** 小号编辑图标（協議 chip 内联用） */
-export function IcEditSmall() {
-  return (
-    <svg width={11} height={11} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d="m13.7 5 3.3 3.3L9.3 16 5 17l1-4.3L13.7 5Z" />
-    </svg>
-  );
-}

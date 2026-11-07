@@ -1,0 +1,140 @@
+{
+  "rows": [
+    {
+      "name": "balloons",
+      "label": "新春竖牌与气球组合",
+      "file": "1793975819938_oRx6gO.png",
+      "width": 2192,
+      "height": 3776,
+      "alpha": {
+        "min": 0,
+        "max": 254,
+        "zero": 542548,
+        "partial": 7734444,
+        "opaque": 0,
+        "transparentShare": 1
+      },
+      "options": {
+        "tolerance": 1,
+        "colorCount": 8,
+        "gradient": "auto",
+        "layering": "stacked",
+        "structureOptimize": "off"
+      },
+      "before": {
+        "objects": 388,
+        "anchors": 16884,
+        "mae": 4.416253754987319
+      },
+      "after": {
+        "objects": 388,
+        "anchors": 16884,
+        "mae": 4.416253754987319
+      },
+      "optimization": {
+        "before": {
+          "objects": 388,
+          "anchors": 16884,
+          "mae": 4.416253754987319
+        },
+        "after": {
+          "objects": 388,
+          "anchors": 16884,
+          "mae": 4.416253754987319
+        },
+        "revertedObjects": 388,
+        "elapsedMs": 68670.3228,
+        "tolerance": 2.9545454545454546,
+        "attempts": 3,
+        "active": "after",
+        "alternate": {
+          "encoding": "gzip-base64",
+          "data": "省略正文",
+          "rawBytes": 2890286,
+          "bytes": 991383
+        }
+      },
+      "optimizationMae": 0,
+      "afterAlpha": {
+        "min": 0,
+        "max": 255,
+        "zero": 2219236,
+        "partial": 11236,
+        "opaque": 6046520,
+        "transparentShare": 0.2694785738587158
+      },
+      "gates": {
+        "noFailure": true,
+        "mae": true
+      }
+    },
+    {
+      "name": "frame",
+      "label": "共创辉煌镂空相框",
+      "file": "1793975416714_N-UCLW.png",
+      "width": 2400,
+      "height": 3456,
+      "alpha": {
+        "min": 0,
+        "max": 254,
+        "zero": 2304930,
+        "partial": 5989470,
+        "opaque": 0,
+        "transparentShare": 1
+      },
+      "options": {
+        "tolerance": 1,
+        "colorCount": 8,
+        "gradient": "auto",
+        "layering": "stacked",
+        "structureOptimize": "off"
+      },
+      "before": {
+        "objects": 18,
+        "anchors": 1619,
+        "mae": 2.044226666988169
+      },
+      "after": {
+        "objects": 10,
+        "anchors": 126,
+        "mae": 2.043956323945473
+      },
+      "optimization": {
+        "before": {
+          "objects": 18,
+          "anchors": 1619,
+          "mae": 2.044226666988169
+        },
+        "after": {
+          "objects": 10,
+          "anchors": 126,
+          "mae": 2.043956323945473
+        },
+        "revertedObjects": 0,
+        "elapsedMs": 8245.518500000006,
+        "tolerance": 2.7272727272727275,
+        "attempts": 1,
+        "active": "after",
+        "alternate": {
+          "encoding": "gzip-base64",
+          "data": "省略正文",
+          "rawBytes": 266831,
+          "bytes": 92129
+        }
+      },
+      "optimizationMae": 0.05081419198337494,
+      "afterAlpha": {
+        "min": 0,
+        "max": 255,
+        "zero": 4054000,
+        "partial": 15306,
+        "opaque": 4225094,
+        "transparentShare": 0.4906088445216049
+      },
+      "gates": {
+        "noFailure": true,
+        "mae": true
+      }
+    }
+  ]
+}

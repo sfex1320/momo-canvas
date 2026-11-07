@@ -74,8 +74,10 @@ export async function generatePlanarSheet(nodeId:string,prompt:string,modelId:st
       if(!asset)throw Error("平面总稿未能保存到资产库");
       signal.throwIfAborted();if(!current())return null;
       const parent=node.parentId?board.nodes.find(n=>n.id===node.parentId):undefined;
-      return useBoard.getState().addNode("image",{x:node.position.x+(parent?.position.x??0)+(node.measured?.width??320)+100,y:node.position.y+(parent?.position.y??0)},
+      const id=useBoard.getState().addNode("image",{x:node.position.x+(parent?.position.x??0)+(node.measured?.width??320)+100,y:node.position.y+(parent?.position.y??0)},
         {src:results[0],name:"平面部件总稿",status:"done",planarSheet:{sourceNodeId:nodeId,prompt,modelId,width:sentWidth,height:sentHeight,...{multiple:options.multiple,resolution:options.resolution,ratio:options.ratio,aspect:options.aspect}}},origin);
+      useBoard.getState().repairPlanarSheetLinks(origin);
+      return id;
     }catch(e){if(!billed)useUsage.getState().record(card,{ok:false,durMs:Date.now()-start});throw e;}finally{release();}
   }catch(error){failure=error instanceof Error?error.message:String(error);throw error;}
   finally{unsubscribe();endTask(taskId,signal,{error:failure});running.delete(nodeId);}

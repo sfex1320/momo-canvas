@@ -1,0 +1,199 @@
+{
+  "baseline": "61b8c5e3facc76ce11201beb2f62394f6a57d105",
+  "rows": [
+    {
+      "name": "arch",
+      "file": "1793975561865_P3IlTR.png",
+      "colorCount": "auto",
+      "objects": 353,
+      "anchors": 14595,
+      "mae": 7.457797266578598,
+      "elapsedMs": 195923.5541,
+      "gradientObjects": 6,
+      "gradients": [
+        {
+          "share": 0.6387145454791261,
+          "type": "radial",
+          "stops": 14
+        },
+        {
+          "share": 0.00041922085998578537,
+          "type": "radial",
+          "stops": 9
+        },
+        {
+          "share": 0.0006160965359537715,
+          "type": "radial",
+          "stops": 11
+        },
+        {
+          "share": 0.10546464590865548,
+          "type": "radial",
+          "stops": 14
+        },
+        {
+          "share": 0.00024540052068848305,
+          "type": "linear",
+          "stops": 10
+        }
+      ],
+      "falseEdges": {
+        "count": 32,
+        "scanned": 99648,
+        "examples": [
+          {
+            "x": 192,
+            "y": 1994,
+            "sourceJump": 4,
+            "resultJump": 81
+          },
+          {
+            "x": 836,
+            "y": 2116,
+            "sourceJump": 1,
+            "resultJump": 47
+          },
+          {
+            "x": 836,
+            "y": 2117,
+            "sourceJump": 1,
+            "resultJump": 56
+          },
+          {
+            "x": 900,
+            "y": 2231,
+            "sourceJump": 2,
+            "resultJump": 26
+          },
+          {
+            "x": 2122,
+            "y": 2134,
+            "sourceJump": 1,
+            "resultJump": 63
+          },
+          {
+            "x": 2122,
+            "y": 2135,
+            "sourceJump": 2,
+            "resultJump": 38
+          },
+          {
+            "x": 2251,
+            "y": 1981,
+            "sourceJump": 1,
+            "resultJump": 31
+          },
+          {
+            "x": 2251,
+            "y": 1982,
+            "sourceJump": 2,
+            "resultJump": 23
+          },
+          {
+            "x": 2315,
+            "y": 2014,
+            "sourceJump": 1,
+            "resultJump": 47
+          },
+          {
+            "x": 2315,
+            "y": 2281,
+            "sourceJump": 1,
+            "resultJump": 14
+          },
+          {
+            "x": 2315,
+            "y": 2332,
+            "sourceJump": 4,
+            "resultJump": 18
+          },
+          {
+            "x": 2444,
+            "y": 2232,
+            "sourceJump": 1,
+            "resultJump": 46
+          },
+          {
+            "x": 2444,
+            "y": 2368,
+            "sourceJump": 1,
+            "resultJump": 31
+          },
+          {
+            "x": 2444,
+            "y": 2369,
+            "sourceJump": 1,
+            "resultJump": 14
+          },
+          {
+            "x": 2572,
+            "y": 2344,
+            "sourceJump": 0,
+            "resultJump": 42
+          },
+          {
+            "x": 2572,
+            "y": 2349,
+            "sourceJump": 0,
+            "resultJump": 16
+          }
+        ]
+      },
+      "wallMs": 197139.5707,
+      "timings": {
+        "主色": 124140.4881,
+        "部件": 2066.3701999999903,
+        "几何": 17846.276899999997,
+        "笔触": 5193.283100000001,
+        "鞋带": 0.5577000000048429,
+        "层序": 0.3334999999933643,
+        "补全": 0.06719999999040738,
+        "输出": 6056.385799999989,
+        "total": 195923.5541,
+        "rasterMs": 152.91819999998552,
+        "coreMs": 2653.3635999999824,
+        "pixelMetricsMs": 2689.353999999992,
+        "compute": {
+          "device": "CPU",
+          "reason": "当前环境没有离屏 WebGL2"
+        }
+      },
+      "candidateBytes": 4281815,
+      "solids": 6,
+      "gates": {
+        "gradient": true,
+        "stops": true,
+        "falseEdges": false,
+        "scanned": true,
+        "mae": true,
+        "snapshot": true,
+        "candidate": true,
+        "pureBudget": true,
+        "buildings": false,
+        "svg": true
+      },
+      "buildingEdges": {
+        "source": 765,
+        "retained": 634,
+        "retention": 0.8287581699346406
+      },
+      "audit": {
+        "ok": true
+      }
+    }
+  ],
+  "FALSE_EDGE_LIMITS": {
+    "resultJump": 12,
+    "sourceJump": 6,
+    "interiorRadius": 4,
+    "scanLines": 49,
+    "minSourceAlpha": 128,
+    "maxAlphaSpread": 2,
+    "minScanned": 100,
+    "maxFalseEdges": 2
+  },
+  "failures": [
+    "arch/auto: falseEdges",
+    "arch/auto: buildings"
+  ]
+}

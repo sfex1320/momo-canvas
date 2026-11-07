@@ -4,7 +4,7 @@ import {createRequire} from 'node:module';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
 import {join,resolve} from 'node:path';
-import {createServer} from 'vite';
+import {createServer} from './qa/p13-integ-vite.mjs';
 const require=createRequire(import.meta.url),runtime=process.env.MOMO_QA_NODE_MODULES;
 assert.ok(runtime,'请指定 MOMO_QA_NODE_MODULES');
 const {chromium}=require(join(runtime,'playwright'));

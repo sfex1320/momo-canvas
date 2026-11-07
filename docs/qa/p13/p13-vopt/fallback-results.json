@@ -1,0 +1,26 @@
+{
+  "coincident": {
+    "beforeObjects": 4,
+    "afterObjects": 3,
+    "pixelEqual": true
+  },
+  "synthetic": {
+    "beforeObjects": 180,
+    "afterObjects": 2,
+    "beforeAnchors": 1560,
+    "afterAnchors": 300,
+    "beforeMae": 0.7442220052083334,
+    "afterMae": 1.6507975260416667
+  },
+  "fallback": {
+    "svgEqual": true,
+    "geometryEqual": true,
+    "metricsEqual": true,
+    "cachePreserved": true,
+    "persisted": true,
+    "failure": "注入优化异常"
+  },
+  "abortPropagated": true,
+  "snapshotFailurePreserved": true,
+  "offEqual": true
+}

@@ -4,11 +4,11 @@ import {existsSync} from 'node:fs';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
 import {resolve,join} from 'node:path';
-import {createServer} from 'vite';
+import {createServer} from './qa/p13-integ-vite.mjs';
 assert.ok(existsSync('src/core/partsPixelWorker.ts'),'缺少拆件像素 Worker');
 assert.ok(existsSync('src/core/partsPixelClient.ts'),'缺少拆件像素 Client');
 const require=createRequire(import.meta.url),{chromium}=require(join(process.env.MOMO_QA_NODE_MODULES,'playwright'));
-const dir=resolve('docs/qa/parts-workflow-20261104/p10c1'),cache=resolve(process.env.TEMP??'work/build-cache/p10c1'),port=Number(process.env.MOMO_QA_PORT??1433),origin=`http://[::1]:${port}`;
+const dir=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/parts-workflow-20261104/p10c1'),cache=resolve(process.env.TEMP??'work/build-cache/p10c1'),port=Number(process.env.MOMO_QA_PORT??1433),origin=`http://[::1]:${port}`;
 await mkdir(dir,{recursive:true});const checks=[],errors=[];let browser;
 const server=await createServer({configFile:false,root:process.cwd(),cacheDir:join(cache,'vite-worker'),optimizeDeps:{entries:[]},server:{watch:{ignored:['**/work/**','**/docs/**','**/src-tauri/**']},host:'::1',port,strictPort:true,hmr:false},logLevel:'error',plugins:[{name:'pixel-test',configureServer(s){s.middlewares.use((req,res,next)=>{if(req.url!=='/__pixel_test__')return next();res.setHeader('Content-Type','text/html');res.end('<!doctype html><script type="module">import * as client from "/src/core/partsPixelClient.ts";import * as mask from "/src/core/partsMask.ts";window.px={client,mask};</script>');});}}]});
 try{

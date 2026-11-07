@@ -5,8 +5,6 @@ import {isTauri,uid,toDataUrl} from "./utils";
 import type {ImageGenReq} from "./services/imageGen";
 import type {CodexOriginalRecord,CodexOriginalResult,CodexOriginalInventory} from './types';
 const sameOriginalScope=(a:CodexOriginalRecord['scope']|undefined,b:CodexOriginalRecord['scope']|undefined)=>a==null||b==null?a==null&&b==null:(['boardId','nodeId','inputSignature','runId','taskId','attemptId'] as const).every(key=>(a[key]??null)===(b[key]??null));
-
-export const CODEX_IMAGE_MODEL="codex-image";
 export type CodexTextMessage = { role: "user" | "assistant"; text: string; images?: string[] };
 export type CodexTextEvent = { delta?: string; stage?: string };
 export async function codexText(request: { mode: "chat" | "task"; conversationId?: string; workspace?: string; system?: string; messages: CodexTextMessage[]; outputSchema?: Record<string, unknown> }, signal: AbortSignal, progress: (event: CodexTextEvent) => void) {

@@ -1,0 +1,5 @@
+{
+  "includesTsc": true,
+  "command": "npm run build -- --configLoader runner --outDir work/build-cache/p13-edit/dist",
+  "buildExit": 0
+}

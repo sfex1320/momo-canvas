@@ -1,0 +1,114 @@
+{
+  "mode": "仅着色器探针",
+  "measuredAt": "2026-11-06T16:56:33.596Z",
+  "environment": {
+    "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5090 (0x00002B85) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "uniformVectors": 1024,
+    "textureSize": 16384,
+    "hardwareConcurrency": 24,
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/151.0.7922.34 Safari/537.36"
+  },
+  "fixtures": [
+    {
+      "name": "2色渐变 GPU 探针",
+      "rows": [
+        {
+          "device": "cpu",
+          "metrics": {
+            "blackPixels": 1898,
+            "renderMissingBlackPixels": 1696,
+            "renderMissingBlackRatio": 0.8935721812434141,
+            "coreBlackPixels": 0,
+            "coreColorPixels": 0,
+            "coreMissingBlackPixels": 0,
+            "coreExtraBlackPixels": 0,
+            "coreMissingBlackRatio": 0,
+            "coreExtraBlackRatio": 0,
+            "method": "原图主色标签（去噪前），黑/白蓝像素单元边界>=1px；八邻域排除边缘；渲染按最近RGB主色判黑，分别以源核心黑/源核心白蓝为分母"
+          },
+          "compute": {
+            "device": "CPU"
+          },
+          "timings": {
+            "coreMs": 3
+          }
+        },
+        {
+          "device": "gpu",
+          "metrics": {
+            "blackPixels": 1898,
+            "renderMissingBlackPixels": 1696,
+            "renderMissingBlackRatio": 0.8935721812434141,
+            "coreBlackPixels": 0,
+            "coreColorPixels": 0,
+            "coreMissingBlackPixels": 0,
+            "coreExtraBlackPixels": 0,
+            "coreMissingBlackRatio": 0,
+            "coreExtraBlackRatio": 0,
+            "method": "原图主色标签（去噪前），黑/白蓝像素单元边界>=1px；八邻域排除边缘；渲染按最近RGB主色判黑，分别以源核心黑/源核心白蓝为分母"
+          },
+          "compute": {
+            "device": "GPU",
+            "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5090 (0x00002B85) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+          },
+          "timings": {
+            "coreMs": 111.30000000004657
+          }
+        }
+      ],
+      "fallback": false,
+      "equal": true
+    },
+    {
+      "name": "32色渐变 GPU 探针",
+      "rows": [
+        {
+          "device": "cpu",
+          "metrics": {
+            "blackPixels": 146,
+            "renderMissingBlackPixels": 141,
+            "renderMissingBlackRatio": 0.9657534246575342,
+            "coreBlackPixels": 0,
+            "coreColorPixels": 3358,
+            "coreMissingBlackPixels": 0,
+            "coreExtraBlackPixels": 52,
+            "coreMissingBlackRatio": 0,
+            "coreExtraBlackRatio": 0.015485407980941036,
+            "method": "原图主色标签（去噪前），黑/白蓝像素单元边界>=1px；八邻域排除边缘；渲染按最近RGB主色判黑，分别以源核心黑/源核心白蓝为分母"
+          },
+          "compute": {
+            "device": "CPU"
+          },
+          "timings": {
+            "coreMs": 7
+          }
+        },
+        {
+          "device": "gpu",
+          "metrics": {
+            "blackPixels": 146,
+            "renderMissingBlackPixels": 141,
+            "renderMissingBlackRatio": 0.9657534246575342,
+            "coreBlackPixels": 0,
+            "coreColorPixels": 3358,
+            "coreMissingBlackPixels": 0,
+            "coreExtraBlackPixels": 52,
+            "coreMissingBlackRatio": 0,
+            "coreExtraBlackRatio": 0.015485407980941036,
+            "method": "原图主色标签（去噪前），黑/白蓝像素单元边界>=1px；八邻域排除边缘；渲染按最近RGB主色判黑，分别以源核心黑/源核心白蓝为分母"
+          },
+          "compute": {
+            "device": "GPU",
+            "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5090 (0x00002B85) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+          },
+          "timings": {
+            "coreMs": 30.399999999906868
+          }
+        }
+      ],
+      "fallback": false,
+      "equal": true
+    }
+  ],
+  "hardwareGpuVerified": true
+}

@@ -1,0 +1,102 @@
+{
+  "files": [
+    {
+      "file": "src/core/vectorRebuild/structured/optimize.ts",
+      "sha256": "1efa092312853685fee6f2840694ea446e3cd6b3480eb53e6b9eecebc9c0a111",
+      "baselineCRLF": 329,
+      "currentCRLF": 332,
+      "bareLF": 0
+    },
+    {
+      "file": "src/core/vectorRebuild/structured/pipeline.ts",
+      "sha256": "2e4c09630d4e892e7f383de805f1151cadc51386a4fa235bcd4a09481f69da32",
+      "baselineCRLF": 98,
+      "currentCRLF": 110,
+      "bareLF": 0
+    },
+    {
+      "file": "src/core/vectorRebuild/structured/types.ts",
+      "sha256": "4e4ef18f7b68eabcc2bf42cde83360f442f77668e7bdbfeefbe53278871a983e",
+      "baselineCRLF": 156,
+      "currentCRLF": 156,
+      "bareLF": 0
+    },
+    {
+      "file": "src/core/vectorRebuild/structuredCandidate.ts",
+      "sha256": "92af39315867024d64aec2850210ad0e5892b7d5dced347c38035eb72da417f5",
+      "baselineCRLF": 311,
+      "currentCRLF": 316,
+      "bareLF": 0
+    },
+    {
+      "file": "src/modules/canvas/VectorStructuredControls.tsx",
+      "sha256": "d489358adfcf903d51f7793296a8f1fd13572490d324b17a73f9a846760c812e",
+      "baselineCRLF": 185,
+      "currentCRLF": 186,
+      "bareLF": 0
+    },
+    {
+      "file": "scripts/p13-optimize-stress.mjs",
+      "sha256": "1dcbbf3c7f8cf31cb98142f069733aac7eba38d2fc1b6de11f60ac38d8ca191d",
+      "baselineCRLF": 57,
+      "currentCRLF": 58,
+      "bareLF": 0
+    },
+    {
+      "file": "scripts/vector-structure-optimize-utils.mjs",
+      "sha256": "9118272b221e9f0195b55e9ae7dfc8ce8b0e5760c6330e955bff13753ca72ec4",
+      "baselineCRLF": 13,
+      "currentCRLF": 13,
+      "bareLF": 0
+    },
+    {
+      "file": "scripts/test-vector-structure-optimize-ui.mjs",
+      "sha256": "18360baa7d1ceaca1d4b9313e66ab35dc6659bc0fd22213ba710b7a1eecabaf2",
+      "baselineCRLF": 88,
+      "currentCRLF": 89,
+      "bareLF": 0
+    },
+    {
+      "file": "scripts/test-vector-structure-optimize-fallback.mjs",
+      "sha256": "c35c6b0399d77e0ad592e1fe2daa5829aa02c8dd18599fc6768d336c62c8f8ce",
+      "added": true
+    },
+    {
+      "file": "scripts/test-vector-structure-optimize-alpha-real.mjs",
+      "sha256": "80e0311edfe9be2350f48ed4e26ba26a8ed51835961b3d7d661e55e702e4b187",
+      "added": true
+    },
+    {
+      "file": "scripts/test-vector-structure-optimize-off-baseline.mjs",
+      "sha256": "ebc39099ac09fb99e33ce7e1c82cd79f2b2f2dcca0b301c76dc69bbee1262aae",
+      "added": true
+    },
+    {
+      "file": "scripts/test-vector-structure-optimize-fallback-ui.mjs",
+      "sha256": "83599771e6d8cdb51a80cdfeccbaf435deaa6b7c2c53cd26ca4b27c0f355b56f",
+      "added": true
+    }
+  ],
+  "protectedFiles": [
+    {
+      "file": "src/core/vectorRebuild/structured/gradientRegions.ts",
+      "byteEqualIgnoringCRLF": true
+    },
+    {
+      "file": "src/core/vectorRebuild/structured/colorMerge.ts",
+      "byteEqualIgnoringCRLF": true
+    },
+    {
+      "file": "src/core/vectorRebuild/structured/gradientPaint.ts",
+      "byteEqualIgnoringCRLF": true
+    },
+    {
+      "file": "src/core/vectorRebuild/structured/render.ts",
+      "byteEqualIgnoringCRLF": true
+    },
+    {
+      "file": "src/core/vectorRebuild/structured/drawing.ts",
+      "byteEqualIgnoringCRLF": true
+    }
+  ]
+}

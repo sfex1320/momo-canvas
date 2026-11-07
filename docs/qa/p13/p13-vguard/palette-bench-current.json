@@ -1,0 +1,148 @@
+{
+  "rows": [
+    {
+      "version": "w9",
+      "name": "qihang",
+      "gradient": "off",
+      "elapsedMs": 17098.7987,
+      "hash": "bcb3467775c3b632e1e2a0281e715b0b1810d3070d12f15aa49a4c5bcc63e0f5",
+      "paletteHash": "065673c18ec79a86a3a33dd538757ed94855d71017d4aff6eacd020e42db908e",
+      "labelsHash": "137e880a90ae58951c626d5bcdffeb05cd119ad49545b67a6b7a839013fa1bd3",
+      "coverageHash": "66f6f34c2c5d9f98a4be1fd30d39caf8fe3eea407984aaf46a624877babb132e",
+      "colors": 6,
+      "gradients": 0
+    },
+    {
+      "version": "w9",
+      "name": "qihang",
+      "gradient": "auto",
+      "elapsedMs": 23025.9254,
+      "hash": "c2a590bd456bf312826e795d66b3ce026961ce44399d8d7067fb40f9e726ef7d",
+      "paletteHash": "6c3a1ea85df21c3c030140adf48b3b8b9a95c3115d3bfaa5f4f7556da446c7be",
+      "labelsHash": "74bfa2af61d55b8d9e145c5c75cabab469162e1762060541b804818e57f2d9dc",
+      "coverageHash": "b97fedfaf9b7be15cd58eda19dcf1118f58026585f651712601754af002248c0",
+      "colors": 7,
+      "gradients": 1
+    },
+    {
+      "version": "w9",
+      "name": "arch",
+      "gradient": "off",
+      "elapsedMs": 23596.4323,
+      "hash": "77194df8510252ada69e27621bcaa1e6b7df61858100793c98f0a56821ed7d8f",
+      "paletteHash": "297378de83fb01cb51c028c13505f32babb9a866586691f5f15f22b18e0f1559",
+      "labelsHash": "c4119f7203c6f718c15321658bc01646b939e45e9258bf92ed0f793f36bb68ca",
+      "coverageHash": "4f1a4ebf2109354e7ce659b698f357e85544a5e94c554df708e320e2a024b2bb",
+      "colors": 6,
+      "gradients": 0
+    },
+    {
+      "version": "w9",
+      "name": "arch",
+      "gradient": "auto",
+      "elapsedMs": 30895.13560000001,
+      "hash": "32d27a6480805132de1ebf8ad13b903ac984677bb265c2636debbd391b1b0ecb",
+      "paletteHash": "bd17eb100ee6902b9ef2766d94ddcffd46a5b7420ba4ca00cee2d8292c7d3e5b",
+      "labelsHash": "6c022378bc708f839abe271a5d182cd84d19d92af493ef601d4ab79ef46c5425",
+      "coverageHash": "8306fddfaa9ffac5991193e78fe24cb1f3b9db0718592f424e989fdf4c494592",
+      "colors": 5,
+      "gradients": 0
+    },
+    {
+      "version": "w14",
+      "name": "qihang",
+      "gradient": "off",
+      "elapsedMs": 16380.776700000002,
+      "hash": "bcb3467775c3b632e1e2a0281e715b0b1810d3070d12f15aa49a4c5bcc63e0f5",
+      "paletteHash": "065673c18ec79a86a3a33dd538757ed94855d71017d4aff6eacd020e42db908e",
+      "labelsHash": "137e880a90ae58951c626d5bcdffeb05cd119ad49545b67a6b7a839013fa1bd3",
+      "coverageHash": "66f6f34c2c5d9f98a4be1fd30d39caf8fe3eea407984aaf46a624877babb132e",
+      "colors": 6,
+      "gradients": 0
+    },
+    {
+      "version": "w14",
+      "name": "qihang",
+      "gradient": "auto",
+      "elapsedMs": 27913.286500000002,
+      "hash": "117199507367ef6d1ace3fc6ede4888bbeabfba6d7618c0c21c6edef639c4366",
+      "paletteHash": "9fa6a8a37f450d6b7a01a45700de641266a5c90461dbcf9222279aa7ad23a092",
+      "labelsHash": "f64ae29d1b48af811874afb9247f8c321d15a1ac5ad45d9878cf3224b53b5235",
+      "coverageHash": "7870ae9495c8ec0282055224f6fb090aee8d3220ae578c6ffec754d3884cada8",
+      "colors": 9,
+      "gradients": 3
+    },
+    {
+      "version": "w14",
+      "name": "arch",
+      "gradient": "off",
+      "elapsedMs": 22496.47469999999,
+      "hash": "77194df8510252ada69e27621bcaa1e6b7df61858100793c98f0a56821ed7d8f",
+      "paletteHash": "297378de83fb01cb51c028c13505f32babb9a866586691f5f15f22b18e0f1559",
+      "labelsHash": "c4119f7203c6f718c15321658bc01646b939e45e9258bf92ed0f793f36bb68ca",
+      "coverageHash": "4f1a4ebf2109354e7ce659b698f357e85544a5e94c554df708e320e2a024b2bb",
+      "colors": 6,
+      "gradients": 0
+    },
+    {
+      "version": "w14",
+      "name": "arch",
+      "gradient": "auto",
+      "elapsedMs": 121252.37219999998,
+      "hash": "addbefc5b0685f28866cc60ef00fe303edaa19299e53eb97f357118860819738",
+      "paletteHash": "e456d60f4bf22f3da919b2ae93e24ad58047475a48e6386d7cd739dbc0500eb1",
+      "labelsHash": "44f74a5cd46f442c76d2dc55c58d58aa89935d8104665a5b4dbcf644cef1dca8",
+      "coverageHash": "f3d9ea5e508077240b6298a9e3889978a9f1cc870cc4a697eb92bd08665f60ad",
+      "colors": 11,
+      "gradients": 5
+    },
+    {
+      "version": "current",
+      "name": "qihang",
+      "gradient": "off",
+      "elapsedMs": 6188.706799999985,
+      "hash": "bcb3467775c3b632e1e2a0281e715b0b1810d3070d12f15aa49a4c5bcc63e0f5",
+      "paletteHash": "065673c18ec79a86a3a33dd538757ed94855d71017d4aff6eacd020e42db908e",
+      "labelsHash": "137e880a90ae58951c626d5bcdffeb05cd119ad49545b67a6b7a839013fa1bd3",
+      "coverageHash": "66f6f34c2c5d9f98a4be1fd30d39caf8fe3eea407984aaf46a624877babb132e",
+      "colors": 6,
+      "gradients": 0
+    },
+    {
+      "version": "current",
+      "name": "qihang",
+      "gradient": "auto",
+      "elapsedMs": 13099.324599999993,
+      "hash": "117199507367ef6d1ace3fc6ede4888bbeabfba6d7618c0c21c6edef639c4366",
+      "paletteHash": "9fa6a8a37f450d6b7a01a45700de641266a5c90461dbcf9222279aa7ad23a092",
+      "labelsHash": "f64ae29d1b48af811874afb9247f8c321d15a1ac5ad45d9878cf3224b53b5235",
+      "coverageHash": "7870ae9495c8ec0282055224f6fb090aee8d3220ae578c6ffec754d3884cada8",
+      "colors": 9,
+      "gradients": 3
+    },
+    {
+      "version": "current",
+      "name": "arch",
+      "gradient": "off",
+      "elapsedMs": 11143.575799999991,
+      "hash": "77194df8510252ada69e27621bcaa1e6b7df61858100793c98f0a56821ed7d8f",
+      "paletteHash": "297378de83fb01cb51c028c13505f32babb9a866586691f5f15f22b18e0f1559",
+      "labelsHash": "c4119f7203c6f718c15321658bc01646b939e45e9258bf92ed0f793f36bb68ca",
+      "coverageHash": "4f1a4ebf2109354e7ce659b698f357e85544a5e94c554df708e320e2a024b2bb",
+      "colors": 6,
+      "gradients": 0
+    },
+    {
+      "version": "current",
+      "name": "arch",
+      "gradient": "auto",
+      "elapsedMs": 65138.447999999975,
+      "hash": "fd3f390642531fb2241a041307c2915e89bc58a292125b636825eb70a148a246",
+      "paletteHash": "43db4e099a37e94f7568d40b36d0a7b1860308cd542b45fbbbe63b40a10ef8d2",
+      "labelsHash": "44f74a5cd46f442c76d2dc55c58d58aa89935d8104665a5b4dbcf644cef1dca8",
+      "coverageHash": "f3d9ea5e508077240b6298a9e3889978a9f1cc870cc4a697eb92bd08665f60ad",
+      "colors": 11,
+      "gradients": 5
+    }
+  ]
+}

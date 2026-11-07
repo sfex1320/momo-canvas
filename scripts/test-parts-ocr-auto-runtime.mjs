@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {mkdir,writeFile,readFile} from 'node:fs/promises';
 import {resolve,join} from 'node:path';
-const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('vite/package.json'))('esbuild'),{createServer}=await import('vite');
+const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('vite/package.json'))('esbuild'),{createServer}=await import('./qa/p13-integ-vite.mjs');
 const {chromium}=require(join(process.env.MOMO_QA_NODE_MODULES,'playwright'));
-const dir=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/parts-workflow-20261104/p12-ocr/runtime'),cache=resolve('work/build-cache/p12-ocr');await mkdir(dir,{recursive:true});await mkdir(cache,{recursive:true});
+const dir=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/parts-workflow-20261104/p12-ocr/runtime'),cache=resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p12-ocr');await mkdir(dir,{recursive:true});await mkdir(cache,{recursive:true});
 const source=`
 import React from 'react';import {createRoot} from 'react-dom/client';
 import {useBoard} from './src/core/stores/boardStore';import {useSettings} from './src/core/stores/settingsStore';import {useAssets} from './src/core/stores/assetStore';
@@ -13,7 +13,7 @@ import {DEFAULT_SETTINGS} from './src/core/types';import * as text from './src/c
 import {layeredPsdBytes} from './src/core/layering';import {PartTextControls} from './src/modules/canvas/parts/PartTextControls';
 import {renderText} from './src/core/poster/export';import {fontRenderer} from './src/core/poster/textLayout';
 const root=createRoot(document.getElementById('root')),canvas=document.createElement('canvas');canvas.width=400;canvas.height=240;
-const ctx=canvas.getContext('2d');ctx.fillStyle='#edc987';ctx.fillRect(0,0,400,240);ctx.fillStyle='#123456';ctx.font='21px Arial';ctx.fillText('AUTUMN',35,141);for(let x=40;x<190;x+=22)ctx.fillRect(x,53,12,15);for(let x=40;x<130;x+=18)ctx.fillRect(x,123,10,15);const src=canvas.toDataURL();
+const ctx=canvas.getContext('2d');ctx.fillStyle='#edc987';ctx.fillRect(0,0,400,240);ctx.fillStyle='#c48e38';ctx.fillRect(240,30,100,70);ctx.fillStyle='#123456';ctx.font='21px Arial';ctx.fillText('AUTUMN',35,141);for(let x=40;x<190;x+=22)ctx.fillRect(x,53,12,15);for(let x=40;x<130;x+=18)ctx.fillRect(x,123,10,15);const src=canvas.toDataURL();
 const provider={id:'qa',name:'隔离模型',baseUrl:'http://127.0.0.1:9/v1',apiKey:'qa-only',models:{image:{protocol:'openai',models:['gpt-image-2.5']}}};
 const localFonts=['SimSun','Microsoft YaHei','Noto Sans SC','LXGW WenKai','Times New Roman','Arial','Inter'].map(f=>({postScriptName:f.replaceAll(' ',''),family:f,label:f,weight:400,style:'normal'}));
 function job(){return useBoard.getState().nodes.find(n=>n.id==='source').data.quickElementJob;}
@@ -63,6 +63,7 @@ try{
  ok('界面自动选中字体，无人工确认门槛，无长小数字号');
  const prompt=await page.evaluate(()=>{const q=window.ocrQA;return q.rules.quickElementRequest({model:'gpt-image-2.5',protocol:'openai'},q.job().config,q.job().items[0],q.job().sourceSize).prompt;});
  ok('提示词列出全部OCR文字并明确图1只定位与干净底板',()=>{for(const t of j.items[0].textConversion.texts)assert.ok(prompt.includes(t.confirmedText));assert.match(prompt,/不绘制这些文字/);assert.match(prompt,/图1的文字只用于定位/);assert.match(prompt,/渐变和图案/);});
+ ok('含独立装饰的标牌仍走原模型链路',()=>assert.equal(j.items[0].textConversion.textOnly,false));
  await page.evaluate(()=>window.ocrQA.run());j=await page.evaluate(()=>window.ocrQA.job());
  const reference=await page.evaluate(async()=>{const q=window.ocrQA,refs=q.modelCalls[0].refs;const pixels=async src=>{const i=new Image();i.src=src;await i.decode();const c=document.createElement('canvas');c.width=i.width;c.height=i.height;const ctx=c.getContext('2d');ctx.drawImage(i,0,0);return [...ctx.getImageData(35,50,170,21).data];};const a=await pixels(q.src),b=await pixels(refs[1]);return {whole:refs[0]===q.src,changed:a.some((v,i)=>v!==b[i]),n:q.modelCalls.length,repairs:q.repairCalls.length};});
  ok('图1原样、图2本地去字；重绘残字自动LaMa并采用，模型只调用一次',()=>{assert.equal(reference.whole,true);assert.equal(reference.changed,true);assert.equal(reference.n,1);assert.equal(reference.repairs,2);assert.equal(j.items[0].textConversion.candidate.adopted,true);assert.deepEqual(j.items[0].result.textResiduals,[]);assert.equal(j.items[0].result.rawSrc,j.sourceSrc);});

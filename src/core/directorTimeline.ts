@@ -9,7 +9,6 @@
  *  - 成片时间轴视图（buildPostTimeline：把派生时间线 + 覆盖 + 标题卡 + 音频轨排成一条轴）
  */
 import { useDirector } from "./stores/directorStore";
-import { useAssets } from "./stores/assetStore";
 import { deriveTimeline } from "./directorEngine";
 import { storySegments } from "./directorContinuity";
 import { uid } from "./utils";
@@ -106,65 +105,6 @@ export function patchClipOverride(projectId: string, segmentId: string, patch: P
   useDirector.getState().updateProject(projectId, {
     postTimeline: { ...pt, clipOverrides: { ...pt.clipOverrides, [segmentId]: { ...cur, ...patch, segmentId } } },
   });
-}
-
-/* ---------------- 片段排序（场景树 / Sequence Dock 共用） ---------------- */
-
-/**
- * 把片段移动到目标场景的目标位置（拖动排序）。
- * 返回受连续性影响的下游片段描述（UI 提示「接力将过期」用，方案 §6.2）。
- */
-export function reorderSegment(
-  projectId: string,
-  segId: string,
-  targetSceneId: string,
-  targetIndex: number,
-): { affected: string[] } {
-  const proj = useDirector.getState().getById(projectId);
-  if (!proj) return { affected: [] };
-  const before = storySegments(proj).map((s) => s.id);
-  // 摘出片段
-  let moved: DirectorSegment | undefined;
-  const scenes = proj.scenes.map((sc) => ({
-    ...sc,
-    segments: sc.segments.filter((seg) => {
-      if (seg.id === segId) {
-        moved = seg;
-        return false;
-      }
-      return true;
-    }),
-  }));
-  if (!moved) return { affected: [] };
-  const target = scenes.find((sc) => sc.id === targetSceneId) ?? scenes[0];
-  if (!target) return { affected: [] };
-  const idx = Math.max(0, Math.min(targetIndex, target.segments.length));
-  target.segments.splice(idx, 0, { ...moved, sceneId: target.id });
-  // 涉及场景重建（splice 直接改了新数组，安全：filter 已产出新数组）
-  const nextScenes = scenes.map((sc) => (sc.id === target.id ? { ...sc, segments: [...target.segments] } : sc));
-  useDirector.getState().updateProject(projectId, { scenes: nextScenes });
-  // 影响范围：移动前后顺序变化的片段，其下游接力可能失配（不自动作废，只提示）
-  const after = nextScenes.flatMap((sc) => sc.segments).map((s) => s.id);
-  const changed = after.filter((id, i) => before[i] !== id);
-  return { affected: changed.filter((id) => id !== segId) };
-}
-
-/** 上移/下移片段（无障碍替代入口，方案 §19） */
-export function nudgeSegment(projectId: string, segId: string, dir: -1 | 1): void {
-  const proj = useDirector.getState().getById(projectId);
-  if (!proj) return;
-  for (const sc of proj.scenes) {
-    const i = sc.segments.findIndex((s) => s.id === segId);
-    if (i < 0) continue;
-    const j = i + dir;
-    if (j < 0 || j >= sc.segments.length) return; // 不跨场景移动（跨场景用拖动）
-    const segs = [...sc.segments];
-    [segs[i], segs[j]] = [segs[j], segs[i]];
-    useDirector.getState().updateProject(projectId, {
-      scenes: proj.scenes.map((x) => (x.id === sc.id ? { ...x, segments: segs } : x)),
-    });
-    return;
-  }
 }
 
 /* ---------------- 成片时间轴视图（预演 / 导出共用） ---------------- */
@@ -314,16 +254,4 @@ export function patchAudioTrack(projectId: string, trackId: string, patch: Parti
   useDirector.getState().updateProject(projectId, {
     audioTracks: (proj.audioTracks ?? []).map((t) => (t.id === trackId ? { ...t, ...patch } : t)),
   });
-}
-
-/** 计划文本（方案 §15.1）：范围 / 引擎 / 接力 / 后处理一览，任务条与确认卡共用 */
-export function audioAssetUrls(project: DirectorProject): string[] {
-  const urls: string[] = [];
-  for (const tr of project.audioTracks ?? []) {
-    if (tr.muted) continue;
-    if (!tr.assetId) continue;
-    const a = useAssets.getState().items.find((x) => x.id === tr.assetId);
-    if (a) urls.push(a.path);
-  }
-  return urls;
 }

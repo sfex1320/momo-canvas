@@ -41,7 +41,7 @@ const stubs={
  './capability/budget':`export const budgetGate=()=>({});`,
  './partsText':`export const checkPartResultText=async(_,r)=>r;export const partTextReference=async(_,__,src)=>({src,preprocessed:false});export const supplementMergedPartText=async j=>j;export const autoCleanPartText=async i=>i;`,
  './partsPixelClient':`export const retainPartsPixelSheet=()=>()=>{};export const runPartsPixelTask=async t=>globalThis.__p11.pixel(t);`,
- './runControl':`export const beginTask=()=>new AbortController().signal;export const endTask=()=>{};export const abortNode=()=>{};export const acquireSlot=async()=>()=>{};export const useRunTasks={getState:()=>({tasks:{}})};`,
+ './runControl':`export const beginTask=()=>new AbortController().signal;export const endTask=()=>{};export const updateTask=()=>{};export const abortNode=()=>{};export const acquireSlot=async()=>()=>{};export const useRunTasks={getState:()=>({tasks:{}})};`,
  './utils':`let n=0;export const uid=()=>String(++n);export const errMsg=e=>e.message;export const parseJsonLoose=JSON.parse;export const sanitizeFilename=s=>s;export const isTauri=false;`,
 };
 const engineBundle=await build({entryPoints:['src/core/quickElements.ts'],bundle:true,platform:'node',format:'esm',write:false,plugins:[{name:'p11-isolated',setup(b){b.onResolve({filter:/.*/},a=>a.importer.endsWith('quickElements.ts')&&stubs[a.path]?{path:a.path,namespace:'p11-isolated'}:undefined);b.onLoad({filter:/.*/,namespace:'p11-isolated'},a=>({contents:stubs[a.path]}));}}]});
@@ -55,7 +55,7 @@ function setup({mode='auto',kind='opaque',fail=false,card=cards[1]}={}){
 }
 for(const mode of ['auto','none','ellipse']){
  const {j,calls,requests}=setup({mode,kind:mode==='none'?'transparent':'opaque'});
- const out=await engine.runQuickElements(j,['a'],'redraw',()=>{},{revision:0,cards:new Map([['a',cards[1]]]),cost:0});
+ const out=await engine.runQuickElements(j,['a'],'redraw',()=>{},engine.quoteQuickElements(j,['a']));
  assert.equal(out.items[0].status,'done');assert.equal(out.items[0].boxUnlocked,undefined);
  const result=out.items[0].result;assert.equal(result.rawSrc,'model-raw');assert.equal(result.src,'local-masked');assert.equal(result.mask.mode,mode);
  assert.equal(requests[0].background,undefined);const task=calls.find(t=>t.type==='mask');assert.ok(task);assert.equal(task.mask.mode,mode);assert.equal(task.sheet.src,'sheet');assert.deepEqual(task.item.box,item.box);assert.equal(task.assemblyBackgroundColor,'#123456');
@@ -64,11 +64,11 @@ for(const mode of ['auto','none','ellipse']){
 }
 {
  const {j,calls}=setup({kind:'transparent',card:supported});
- const out=await engine.runQuickElements(j,['a'],'redraw',()=>{},{revision:0,cards:new Map([['a',supported]]),cost:0});
+ const out=await engine.runQuickElements(j,['a'],'redraw',()=>{},engine.quoteQuickElements(j,['a']));
  assert.equal(out.items[0].result.src,'model-raw');assert.ok(!calls.some(t=>t.type==='mask'));checks++;
 }
 {
- const {j}=setup({fail:true});const out=await engine.runQuickElements(j,['a'],'redraw',()=>{},{revision:0,cards:new Map([['a',cards[1]]]),cost:0});
+ const {j}=setup({fail:true});const out=await engine.runQuickElements(j,['a'],'redraw',()=>{},engine.quoteQuickElements(j,['a']));
  assert.equal(out.items[0].status,'done');assert.equal(out.items[0].result.src,'model-raw');assert.match(out.items[0].result.notice,/本地蒙版未完成.*原始结果已保留/);checks++;
 }
 {

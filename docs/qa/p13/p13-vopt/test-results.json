@@ -1,0 +1,246 @@
+{
+  "updatedAt": "2026-11-06T18:04:07.530Z",
+  "workspace": "G:\\Project\\momo-wt\\p13-vopt",
+  "environment": {
+    "TEMP": "G:\\Project\\momo-wt\\p13-vopt\\work\\build-cache\\p13-vopt",
+    "TMP": "G:\\Project\\momo-wt\\p13-vopt\\work\\build-cache\\p13-vopt",
+    "TMPDIR": "G:\\Project\\momo-wt\\p13-vopt\\work\\build-cache\\p13-vopt",
+    "MOMO_QA_PORT": 1466,
+    "MOMO_QA_NODE_MODULES": "C:/Users/96311/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules"
+  },
+  "checks": [
+    {
+      "command": "node scripts/test-vector-structure-optimize.mjs",
+      "exitCode": 0,
+      "log": "work/build-cache/p13-vopt/unit-final.log",
+      "verification": "同一执行命令的单测退出 0 后才进入 real lane；17 项全部通过"
+    },
+    {
+      "command": "node scripts/test-vector-structure-optimize-real.mjs",
+      "exitCode": 0,
+      "start": "2026-11-06T17:55:51.694Z",
+      "end": "2026-11-06T17:59:21.815Z",
+      "log": "work/build-cache/p13-vopt/checks/test-vector-structure-optimize-real/run.log"
+    },
+    {
+      "log": "work/build-cache/p13-vopt/checks/test-vector-structure-optimize-ui/run-final.log",
+      "start": "2026-11-06T18:00:49.6737982Z",
+      "command": "node scripts/test-vector-structure-optimize-ui.mjs",
+      "end": "2026-11-06T18:01:02.9634195Z",
+      "exitCode": 0
+    },
+    {
+      "command": "node scripts/test-vector-auto-hue.mjs",
+      "exitCode": 0,
+      "start": "2026-11-06T17:50:36.683Z",
+      "end": "2026-11-06T17:52:11.731Z",
+      "log": "work/build-cache/p13-vopt/checks/test-vector-auto-hue/run.log"
+    },
+    {
+      "start": "2026-11-06T18:00:37.7972490Z",
+      "log": "work/build-cache/p13-vopt/checks/test-vector-structured-gradient/run-final.log",
+      "command": "node scripts/test-vector-structured-gradient.mjs",
+      "end": "2026-11-06T18:01:25.6489618Z",
+      "exitCode": 0
+    },
+    {
+      "command": "node scripts/test-vector-structured-gradient-real.mjs",
+      "exitCode": 0,
+      "start": "2026-11-06T17:53:06.317Z",
+      "end": "2026-11-06T17:54:05.150Z",
+      "log": "work/build-cache/p13-vopt/checks/test-vector-structured-gradient-real/run.log"
+    },
+    {
+      "command": "node scripts/test-vector-structured-gradient-runtime.mjs",
+      "exitCode": 0,
+      "start": "2026-11-06T17:50:48.052Z",
+      "end": "2026-11-06T17:51:42.014Z",
+      "log": "work/build-cache/p13-vopt/checks/test-vector-structured-gradient-runtime/run.log"
+    },
+    {
+      "command": "node scripts/test-vector-color-merge.mjs",
+      "exitCode": 0,
+      "start": "2026-11-06T17:54:05.152Z",
+      "end": "2026-11-06T17:54:08.496Z",
+      "log": "work/build-cache/p13-vopt/checks/test-vector-color-merge/run.log"
+    },
+    {
+      "command": "node scripts/test-vector-parts.mjs",
+      "exitCode": 0,
+      "start": "2026-11-06T17:54:08.498Z",
+      "end": "2026-11-06T17:54:09.502Z",
+      "log": "work/build-cache/p13-vopt/checks/test-vector-parts/run.log"
+    },
+    {
+      "command": "node scripts/test-vector-parts-ui.mjs",
+      "exitCode": 0,
+      "start": "2026-11-06T17:51:42.017Z",
+      "end": "2026-11-06T17:51:54.946Z",
+      "log": "work/build-cache/p13-vopt/checks/test-vector-parts-ui/run.log"
+    },
+    {
+      "exitCode": 0,
+      "command": "node node_modules/typescript/bin/tsc --noEmit",
+      "log": "work/build-cache/p13-vopt/tsc-final.log",
+      "start": "2026-11-06T18:01:17.0644502Z",
+      "end": "2026-11-06T18:01:45.7151461Z"
+    },
+    {
+      "exitCode": 0,
+      "command": "npm run build -- --configLoader runner --outDir work/build-cache/p13-vopt/dist",
+      "log": "work/build-cache/p13-vopt/build-final.log",
+      "start": "2026-11-06T18:01:45.7345793Z",
+      "end": "2026-11-06T18:02:27.7714075Z"
+    }
+  ],
+  "finalWorkspaceSha256": [
+    {
+      "file": "src/core/vectorRebuild/structured/optimize.ts",
+      "sha256": "8afb93ad857293ec1604857421ab87a8c264d29df6cc9197a48149aec1dc07fb"
+    },
+    {
+      "file": "src/core/vectorRebuild/structured/render.ts",
+      "sha256": "879ee3b59c9b74a311b8cd40bc792332e36f3387a2f7e3110480e1127f2b408e"
+    },
+    {
+      "file": "src/core/vectorRebuild/structured/svgObjects.ts",
+      "sha256": "edfcecd4e97b5d920f71e194cb076e56dc8f0fc5b1207f2c4e4670a4d224fc72"
+    },
+    {
+      "file": "src/core/vectorRebuild/structured/types.ts",
+      "sha256": "3befa99f087cc2c536f653f5db35b77b23edb2a1458ac779130810b824584b6b"
+    },
+    {
+      "file": "src/core/vectorRebuild/structured/refit.ts",
+      "sha256": "1cdf5f890734f8970390cdba4d561922cec8788e1efee232e47dfaf01fa626ca"
+    },
+    {
+      "file": "src/core/vectorRebuild/structuredCandidate.ts",
+      "sha256": "15aa446a259c8a8076d45d21b7578a3bb01e540315bd4d13935c42c99640a5c2"
+    },
+    {
+      "file": "src/core/vectorRebuild/structuredRender.ts",
+      "sha256": "a4b737cf0562c0425677d6fdedb45d9d6e131aa20a38a80a03d8aaba653ce9be"
+    },
+    {
+      "file": "src/modules/canvas/VectorStructuredControls.tsx",
+      "sha256": "4739cc6316954f6a0d48e28facfc1e05700ea1bd107706786cc27273af73a801"
+    },
+    {
+      "file": "scripts/test-vector-structure-optimize.mjs",
+      "sha256": "750b2458db0086013eaef288db7bc37ebc12ecaa52f17801767409b5a56abc7d"
+    },
+    {
+      "file": "scripts/test-vector-structure-optimize-real.mjs",
+      "sha256": "b147792cdca77f7b54f2f158a81252d5dd86d62d5d2cad51bb6971003a251b40"
+    },
+    {
+      "file": "scripts/test-vector-structure-optimize-ui.mjs",
+      "sha256": "2039d74180352648d6d3d3e7779f33ed75e4f2ec8d9f532aaa3a32c3fe3a39db"
+    },
+    {
+      "file": "scripts/vector-structure-optimize-utils.mjs",
+      "sha256": "5da352225f7e90aa8114b60f8773ef8d1fcddfeaa51e687bdf2ad1eeb62c2dd0"
+    },
+    {
+      "file": "scripts/vector-structured-test-utils.mjs",
+      "sha256": "394f0f2fdd79d9f67c012d5814994f4498139495e552cdf182438cb45ba33086"
+    },
+    {
+      "file": "scripts/vector-structured-gradient-utils.mjs",
+      "sha256": "a82021d15d5b6dbe5a544502d13a77e3c2f51e5ccbf9bc6fe8ad46c291ed9ae9"
+    },
+    {
+      "file": "scripts/test-vector-color-merge.mjs",
+      "sha256": "8e56e4b86d6e1175732d9ce53bd33941100223678fe58cf5f29fdb06737e8da5"
+    }
+  ],
+  "preservedW8FilesSha256": [
+    {
+      "file": "src/core/vectorRebuild/structured/colorMerge.ts",
+      "sha256": "e08b6676f14bba9d309ee10ef4c6cfbb0ee26e863ecdda0ff6c5bc7fabc0c6ae"
+    },
+    {
+      "file": "src/core/vectorRebuild/structured/gradientRegions.ts",
+      "sha256": "ad0d176fd34c09f2fc8cd18d483d793dc9336ed38b041bdc1b5f604014c743e3"
+    },
+    {
+      "file": "src/core/vectorRebuild/structured/gradientPaint.ts",
+      "sha256": "a492803ce77173a40bcc0e0d696eef5a784fc3e61033f7368891269bcb7bd530"
+    },
+    {
+      "file": "scripts/test-vector-auto-hue.mjs",
+      "sha256": "0b9d60c46f0952bb175ba926eef66e140adab0232f0c99db148e022f907feb26"
+    },
+    {
+      "file": "scripts/test-vector-structured-gradient-real.mjs",
+      "sha256": "db92365c7cd77c0df8104e9b6938c23069169ebb22d30fbe6e1cbb3d118f47f8"
+    }
+  ],
+  "real": [
+    {
+      "name": "qihang",
+      "before": {
+        "objects": 29,
+        "anchors": 7064,
+        "mae": 9.352061138731061,
+        "totalMs": 58810.0399
+      },
+      "after": {
+        "objects": 8,
+        "anchors": 686,
+        "mae": 9.373191112514029,
+        "totalMs": 77076.61560000002
+      },
+      "optimizationShare": 0.10139465827817166,
+      "gates": {
+        "objects": true,
+        "anchors": true,
+        "mae": true,
+        "time": true,
+        "audit": true
+      }
+    },
+    {
+      "name": "autumn",
+      "before": {
+        "objects": 125,
+        "anchors": 4406,
+        "mae": 9.712330871710279,
+        "totalMs": 18525.41930000001
+      },
+      "after": {
+        "objects": 37,
+        "anchors": 2018,
+        "mae": 10.02393238218344,
+        "totalMs": 22673.839999999997
+      },
+      "optimizationShare": 0.20961028656813266,
+      "gates": {
+        "objects": true,
+        "anchors": true,
+        "mae": true,
+        "time": true,
+        "text": true,
+        "textObjects": true,
+        "day": true,
+        "textParts": true,
+        "replayRefit": true,
+        "audit": true
+      }
+    }
+  ],
+  "earlierFailures": [
+    {
+      "command": "node scripts/test-vector-structured-gradient.mjs",
+      "exitCode": 1,
+      "reason": "拆分对象重复继承源像素统计，已改为同一源 index 只统计一次；完整 20 项重测通过",
+      "log": "work/build-cache/p13-vopt/checks/test-vector-structured-gradient/run-before-pixel-fix.log"
+    }
+  ],
+  "notes": [
+    "配色、原渐变实图、Runtime、相近色、部件识别及面板的未受影响首轮通过结果复用；受影响的优化、渐变、实图和分组 UI 已重验。",
+    "构建含既有动态/静态导入混用与大 chunk 提示，退出 0。",
+    "没有修改候选数量、单候选 5MB 限制或缓存读取合同。"
+  ]
+}

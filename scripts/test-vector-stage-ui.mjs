@@ -31,7 +31,7 @@ try{
  await test('U2 工具切换、保护框清理、可配置键及aria-pressed',{},async page=>{
   const select=page.getByRole('button',{name:'选择工具',exact:true}),hand=page.getByRole('button',{name:'抓手工具',exact:true}),move=page.getByRole('button',{name:'移动工具',exact:true});
   assert.equal(await select.getAttribute('aria-pressed'),'true');assert.equal(await move.isDisabled(),true);
-  assert.ok((await move.getAttribute('title')).includes('共边结构'));assert.ok((await select.getAttribute('title')).includes('Shift+V'));
+  assert.ok((await move.getAttribute('title')).includes('共边编辑不可用'));assert.ok((await select.getAttribute('title')).includes('Shift+V'));
   await hand.click();assert.equal(await hand.getAttribute('aria-pressed'),'true');assert.equal(await select.getAttribute('aria-pressed'),'false');
   const saves=(await stats(page)).saves;await page.locator('.vr-hit-path').dispatchEvent('click');assert.equal((await stats(page)).saves,saves);
   await page.keyboard.press('Shift+V');assert.equal(await select.getAttribute('aria-pressed'),'true');
@@ -40,9 +40,8 @@ try{
   await select.click();await page.keyboard.press('Shift+H');assert.equal(await select.getAttribute('aria-pressed'),'true');
   await page.keyboard.press('Alt+W');assert.equal(await hand.getAttribute('aria-pressed'),'true');
   await page.keyboard.press('Alt+Q');assert.equal(await select.getAttribute('aria-pressed'),'true');
-  await protection(page);await page.getByRole('button',{name:'在图上画保护框',exact:true}).click();
-  assert.equal(await hand.getAttribute('aria-pressed'),'false');assert.equal(await select.getAttribute('aria-pressed'),'false');
-  await select.click();assert.equal(await page.locator('[data-vr-capture]').count(),0);assert.equal(await select.getAttribute('aria-pressed'),'true');
+  assert.equal(await page.getByRole('button',{name:'在图上画保护框',exact:true}).count(),0,'旧引擎保护框入口已下线');
+  await hand.click();await select.click();assert.equal(await page.locator('[data-vr-capture]').count(),0);assert.equal(await select.getAttribute('aria-pressed'),'true');
  });
  await test('U2 空格捕获、重复键、输入焦点、失焦与卸载清理',{},async page=>{
   const stage=page.locator('.vr-stage'),select=page.getByRole('button',{name:'选择工具',exact:true});
@@ -50,7 +49,7 @@ try{
   await select.focus();await page.keyboard.down('Space');await page.keyboard.down('Space');
   assert.equal(await stage.evaluate(el=>getComputedStyle(el).cursor),'grab');assert.equal(await page.evaluate(()=>window.__bubbled),0);
   await page.keyboard.up('Space');assert.equal(await select.getAttribute('aria-pressed'),'true');assert.notEqual(await stage.evaluate(el=>getComputedStyle(el).cursor),'grab');
-  await advanced(page);const input=page.getByLabel('锁定色板',{exact:true});await input.focus();await page.keyboard.down('Space');
+  await vrSection(page,'结构校对（人工观察）');const input=page.getByLabel('结构主体观察',{exact:true});await input.focus();await page.keyboard.down('Space');
   assert.notEqual(await stage.evaluate(el=>getComputedStyle(el).cursor),'grab');await page.keyboard.up('Space');
   await page.keyboard.press('Shift+H');assert.equal(await select.getAttribute('aria-pressed'),'true');
   for(const tag of ['textarea','select','div']){

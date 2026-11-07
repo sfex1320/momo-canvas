@@ -1,0 +1,1952 @@
+{
+  "baseline": "61b8c5e3facc76ce11201beb2f62394f6a57d105",
+  "rows": [
+    {
+      "name": "qihang",
+      "file": "1793975966184_gPwZZ1.png",
+      "colorCount": "auto",
+      "objects": 8,
+      "anchors": 121,
+      "mae": 4.6748903970258135,
+      "elapsedMs": 48484.961500000005,
+      "gradientObjects": 3,
+      "gradients": [
+        {
+          "share": 0.16833898884680135,
+          "type": "radial",
+          "stops": 6
+        },
+        {
+          "share": 0.3173172151199495,
+          "type": "radial",
+          "stops": 11
+        },
+        {
+          "share": 0.24725378787878788,
+          "type": "radial",
+          "stops": 8
+        }
+      ],
+      "falseEdges": {
+        "count": 0,
+        "scanned": 57250,
+        "examples": []
+      },
+      "wallMs": 48755.0901,
+      "timings": {
+        "主色": 30297.765000000003,
+        "部件": 1753.1359000000011,
+        "几何": 4174.9467,
+        "笔触": 2499.502099999998,
+        "鞋带": 0.7254000000029919,
+        "层序": 0.3580999999976484,
+        "补全": 0.07499999999708962,
+        "输出": 3001.2711000000054,
+        "total": 48484.961500000005,
+        "rasterMs": 79.29769999999553,
+        "coreMs": 876.7448999999979,
+        "pixelMetricsMs": 1944.9069999999992,
+        "compute": {
+          "device": "CPU",
+          "reason": "当前环境没有离屏 WebGL2"
+        }
+      },
+      "candidateBytes": 331532,
+      "solids": 6,
+      "gates": {
+        "gradient": true,
+        "stops": true,
+        "falseEdges": true,
+        "scanned": true,
+        "mae": true,
+        "snapshot": true,
+        "candidate": true,
+        "pureBudget": true,
+        "gradientObjects": true,
+        "objects": true,
+        "anchors": true,
+        "svg": true
+      },
+      "audit": {
+        "ok": true
+      }
+    },
+    {
+      "name": "qihang",
+      "file": "1793975966184_gPwZZ1.png",
+      "colorCount": 2,
+      "objects": 5,
+      "anchors": 170,
+      "mae": 4.6724101365214645,
+      "elapsedMs": 40672.53769999999,
+      "gradientObjects": 3,
+      "gradients": [
+        {
+          "share": 0.16833339909511785,
+          "type": "radial",
+          "stops": 6
+        },
+        {
+          "share": 0.3173109677504209,
+          "type": "radial",
+          "stops": 11
+        },
+        {
+          "share": 0.24725378787878788,
+          "type": "radial",
+          "stops": 8
+        }
+      ],
+      "falseEdges": {
+        "count": 0,
+        "scanned": 57250,
+        "examples": []
+      },
+      "wallMs": 40916.1072,
+      "timings": {
+        "主色": 22956.766600000003,
+        "部件": 1390.6008000000002,
+        "几何": 4660.1299,
+        "笔触": 2209.4738999999972,
+        "鞋带": 0.5715999999956694,
+        "层序": 0.33630000000994187,
+        "补全": 0.07389999998849817,
+        "输出": 2878.3682000000117,
+        "total": 40672.53769999999,
+        "rasterMs": 69.9600999999966,
+        "coreMs": 769.875199999995,
+        "pixelMetricsMs": 1949.1551999999938,
+        "compute": {
+          "device": "CPU",
+          "reason": "当前环境没有离屏 WebGL2"
+        }
+      },
+      "candidateBytes": 350252,
+      "solids": 2,
+      "gates": {
+        "gradient": true,
+        "stops": true,
+        "falseEdges": true,
+        "scanned": true,
+        "mae": true,
+        "snapshot": true,
+        "candidate": true,
+        "pureBudget": true,
+        "gradientObjects": true,
+        "objects": true,
+        "anchors": true,
+        "svg": true
+      },
+      "audit": {
+        "ok": true
+      }
+    },
+    {
+      "name": "qihang",
+      "file": "1793975966184_gPwZZ1.png",
+      "colorCount": 4,
+      "objects": 6,
+      "anchors": 130,
+      "mae": 4.669322237128227,
+      "elapsedMs": 41216.750799999994,
+      "gradientObjects": 3,
+      "gradients": [
+        {
+          "share": 0.16833339909511785,
+          "type": "radial",
+          "stops": 6
+        },
+        {
+          "share": 0.31731080334595957,
+          "type": "radial",
+          "stops": 11
+        },
+        {
+          "share": 0.24725411668771044,
+          "type": "radial",
+          "stops": 8
+        }
+      ],
+      "falseEdges": {
+        "count": 0,
+        "scanned": 57250,
+        "examples": []
+      },
+      "wallMs": 41450.0883,
+      "timings": {
+        "主色": 23951.184200000003,
+        "部件": 1285.1609000000026,
+        "几何": 4355.853099999993,
+        "笔触": 2361.0659000000014,
+        "鞋带": 0.5910999999905471,
+        "层序": 0.34229999998933636,
+        "补全": 0.0625,
+        "输出": 2917.3138000000035,
+        "total": 41216.750799999994,
+        "rasterMs": 73.47500000000582,
+        "coreMs": 841.1866999999911,
+        "pixelMetricsMs": 1917.1963000000105,
+        "compute": {
+          "device": "CPU",
+          "reason": "当前环境没有离屏 WebGL2"
+        }
+      },
+      "candidateBytes": 337339,
+      "solids": 4,
+      "gates": {
+        "gradient": true,
+        "stops": true,
+        "falseEdges": true,
+        "scanned": true,
+        "mae": true,
+        "snapshot": true,
+        "candidate": true,
+        "pureBudget": true,
+        "gradientObjects": true,
+        "objects": true,
+        "anchors": true,
+        "svg": true
+      },
+      "audit": {
+        "ok": true
+      }
+    },
+    {
+      "name": "qihang",
+      "file": "1793975966184_gPwZZ1.png",
+      "colorCount": 8,
+      "objects": 6,
+      "anchors": 96,
+      "mae": 4.6687256133382435,
+      "elapsedMs": 45401.7978,
+      "gradientObjects": 3,
+      "gradients": [
+        {
+          "share": 0.16833635837542088,
+          "type": "radial",
+          "stops": 6
+        },
+        {
+          "share": 0.317318694760101,
+          "type": "radial",
+          "stops": 11
+        },
+        {
+          "share": 0.24725411668771044,
+          "type": "radial",
+          "stops": 8
+        }
+      ],
+      "falseEdges": {
+        "count": 0,
+        "scanned": 57250,
+        "examples": []
+      },
+      "wallMs": 45615.611600000004,
+      "timings": {
+        "主色": 27311.028099999996,
+        "部件": 1660.8763000000035,
+        "几何": 4583.294399999984,
+        "笔触": 2592.008600000001,
+        "鞋带": 0.6316999999980908,
+        "层序": 0.3575999999884516,
+        "补全": 0.07730000000447035,
+        "输出": 3011.233500000002,
+        "total": 45401.7978,
+        "rasterMs": 69.56369999999879,
+        "coreMs": 971.2072000000044,
+        "pixelMetricsMs": 1885.853700000007,
+        "compute": {
+          "device": "CPU",
+          "reason": "当前环境没有离屏 WebGL2"
+        }
+      },
+      "candidateBytes": 322639,
+      "solids": 8,
+      "gates": {
+        "gradient": true,
+        "stops": true,
+        "falseEdges": true,
+        "scanned": true,
+        "mae": true,
+        "snapshot": true,
+        "candidate": true,
+        "pureBudget": true,
+        "gradientObjects": true,
+        "objects": true,
+        "anchors": true,
+        "svg": true
+      },
+      "audit": {
+        "ok": true
+      }
+    },
+    {
+      "name": "frame",
+      "file": "1793975416714_N-UCLW.png",
+      "colorCount": "auto",
+      "objects": 2,
+      "anchors": 82,
+      "mae": 2.0379122862011316,
+      "elapsedMs": 52218.8718,
+      "gradientObjects": 1,
+      "gradients": [
+        {
+          "share": 0.511162712191358,
+          "type": "linear",
+          "stops": 13
+        }
+      ],
+      "falseEdges": {
+        "count": 0,
+        "scanned": 86925,
+        "examples": []
+      },
+      "wallMs": 52510.7889,
+      "timings": {
+        "主色": 24026.2491,
+        "部件": 1942.8574999999983,
+        "几何": 8437.170700000002,
+        "笔触": 5331.873399999997,
+        "鞋带": 1.1666000000004715,
+        "层序": 0.8226999999969848,
+        "补全": 0.06489999999757856,
+        "输出": 3304.102899999998,
+        "total": 52218.8718,
+        "rasterMs": 90.96770000000106,
+        "coreMs": 328.07910000000265,
+        "pixelMetricsMs": 2665.8582000000024,
+        "compute": {
+          "device": "CPU",
+          "reason": "当前环境没有离屏 WebGL2"
+        }
+      },
+      "candidateBytes": 135010,
+      "solids": 3,
+      "gates": {
+        "gradient": true,
+        "stops": true,
+        "falseEdges": true,
+        "scanned": true,
+        "mae": true,
+        "snapshot": true,
+        "candidate": true,
+        "pureBudget": true,
+        "svg": true
+      },
+      "audit": {
+        "ok": true
+      }
+    },
+    {
+      "name": "frame",
+      "file": "1793975416714_N-UCLW.png",
+      "colorCount": 2,
+      "objects": 2,
+      "anchors": 102,
+      "mae": 2.036035196437757,
+      "elapsedMs": 44984.7185,
+      "gradientObjects": 1,
+      "gradients": [
+        {
+          "share": 0.511162712191358,
+          "type": "linear",
+          "stops": 13
+        }
+      ],
+      "falseEdges": {
+        "count": 0,
+        "scanned": 86925,
+        "examples": []
+      },
+      "wallMs": 45268.390799999994,
+      "timings": {
+        "主色": 17539.103700000007,
+        "部件": 1644.216499999995,
+        "几何": 9497.913799999995,
+        "笔触": 4565.183600000004,
+        "鞋带": 0.5610999999917112,
+        "层序": 0.34130000000004657,
+        "补全": 0.07369999999355059,
+        "输出": 3271.3459000000003,
+        "total": 44984.7185,
+        "rasterMs": 92.56209999999555,
+        "coreMs": 295.5100999999995,
+        "pixelMetricsMs": 2663.6507999999885,
+        "compute": {
+          "device": "CPU",
+          "reason": "当前环境没有离屏 WebGL2"
+        }
+      },
+      "candidateBytes": 152133,
+      "solids": 1,
+      "gates": {
+        "gradient": true,
+        "stops": true,
+        "falseEdges": true,
+        "scanned": true,
+        "mae": true,
+        "snapshot": true,
+        "candidate": true,
+        "pureBudget": true,
+        "svg": true
+      },
+      "audit": {
+        "ok": true
+      }
+    },
+    {
+      "name": "frame",
+      "file": "1793975416714_N-UCLW.png",
+      "colorCount": 4,
+      "objects": 2,
+      "anchors": 58,
+      "mae": 2.0377922453703703,
+      "elapsedMs": 46367.07370000001,
+      "gradientObjects": 1,
+      "gradients": [
+        {
+          "share": 0.5111631944444445,
+          "type": "linear",
+          "stops": 13
+        }
+      ],
+      "falseEdges": {
+        "count": 0,
+        "scanned": 86925,
+        "examples": []
+      },
+      "wallMs": 46638.7234,
+      "timings": {
+        "主色": 19006.055999999997,
+        "部件": 1621.481799999994,
+        "几何": 9268.260299999994,
+        "笔触": 4670.275500000003,
+        "鞋带": 0.5607999999920139,
+        "层序": 0.33650000000488944,
+        "补全": 0.0650000000023283,
+        "输出": 3306.7385999999824,
+        "total": 46367.07370000001,
+        "rasterMs": 93.23140000001877,
+        "coreMs": 416.19779999999446,
+        "pixelMetricsMs": 2585.897400000016,
+        "compute": {
+          "device": "CPU",
+          "reason": "当前环境没有离屏 WebGL2"
+        }
+      },
+      "candidateBytes": 126293,
+      "solids": 2,
+      "gates": {
+        "gradient": true,
+        "stops": true,
+        "falseEdges": true,
+        "scanned": true,
+        "mae": true,
+        "snapshot": true,
+        "candidate": true,
+        "pureBudget": true,
+        "svg": true
+      },
+      "audit": {
+        "ok": true
+      }
+    },
+    {
+      "name": "frame",
+      "file": "1793975416714_N-UCLW.png",
+      "colorCount": 8,
+      "objects": 3,
+      "anchors": 64,
+      "mae": 2.036762233153292,
+      "elapsedMs": 50502.617,
+      "gradientObjects": 1,
+      "gradients": [
+        {
+          "share": 0.5111625916280864,
+          "type": "linear",
+          "stops": 13
+        }
+      ],
+      "falseEdges": {
+        "count": 0,
+        "scanned": 86925,
+        "examples": []
+      },
+      "wallMs": 50783.84849999999,
+      "timings": {
+        "主色": 22508.372499999998,
+        "部件": 1498.0473000000056,
+        "几何": 9192.006900000008,
+        "笔触": 5096.513800000015,
+        "鞋带": 0.5740999999979977,
+        "层序": 0.3451000000059139,
+        "补全": 0.08619999999064021,
+        "输出": 3436.6728000000003,
+        "total": 50502.617,
+        "rasterMs": 92.9941000000108,
+        "coreMs": 485.6110000000044,
+        "pixelMetricsMs": 2640.959599999973,
+        "compute": {
+          "device": "CPU",
+          "reason": "当前环境没有离屏 WebGL2"
+        }
+      },
+      "candidateBytes": 134235,
+      "solids": 5,
+      "gates": {
+        "gradient": true,
+        "stops": true,
+        "falseEdges": true,
+        "scanned": true,
+        "mae": true,
+        "snapshot": true,
+        "candidate": true,
+        "pureBudget": true,
+        "svg": true
+      },
+      "audit": {
+        "ok": true
+      }
+    },
+    {
+      "name": "vertical",
+      "file": "1793975695672_WNkHEG.png",
+      "colorCount": "auto",
+      "objects": 1,
+      "anchors": 14,
+      "mae": 6.0590587449282145,
+      "elapsedMs": 41940.115099999995,
+      "gradientObjects": 1,
+      "gradients": [
+        {
+          "share": 1,
+          "type": "radial",
+          "stops": 14
+        }
+      ],
+      "falseEdges": {
+        "count": 0,
+        "scanned": 187214,
+        "examples": []
+      },
+      "wallMs": 42208.1825,
+      "timings": {
+        "主色": 25216.574099999998,
+        "部件": 1548.0408000000025,
+        "几何": 7703.110299999997,
+        "笔触": 1104.982799999998,
+        "鞋带": 0.5645999999978812,
+        "层序": 0.34979999999995925,
+        "补全": 0.07090000000607688,
+        "输出": 2350.9547999999995,
+        "total": 41940.115099999995,
+        "rasterMs": 52.885400000006484,
+        "coreMs": 485.4464999999982,
+        "pixelMetricsMs": 1779.9901000000027,
+        "compute": {
+          "device": "CPU",
+          "reason": "当前环境没有离屏 WebGL2"
+        }
+      },
+      "candidateBytes": 47647,
+      "solids": 0,
+      "gates": {
+        "gradient": true,
+        "stops": true,
+        "falseEdges": true,
+        "scanned": true,
+        "mae": true,
+        "snapshot": true,
+        "candidate": true,
+        "pureBudget": true,
+        "svg": true
+      },
+      "audit": {
+        "ok": true
+      }
+    },
+    {
+      "name": "vertical",
+      "file": "1793975695672_WNkHEG.png",
+      "colorCount": 2,
+      "objects": 1,
+      "anchors": 14,
+      "mae": 6.0590587449282145,
+      "elapsedMs": 39781.7057,
+      "gradientObjects": 1,
+      "gradients": [
+        {
+          "share": 1,
+          "type": "radial",
+          "stops": 14
+        }
+      ],
+      "falseEdges": {
+        "count": 0,
+        "scanned": 187214,
+        "examples": []
+      },
+      "wallMs": 40058.97,
+      "timings": {
+        "主色": 21013.8814,
+        "部件": 1476.114999999998,
+        "几何": 9515.554900000003,
+        "笔触": 1104.244599999991,
+        "鞋带": 0.5764000000053784,
+        "层序": 0.34279999999853317,
+        "补全": 0.08179999999993015,
+        "输出": 2384.927199999991,
+        "total": 39781.7057,
+        "rasterMs": 55.64299999999639,
+        "coreMs": 466.85400000000664,
+        "pixelMetricsMs": 1832.0977999999886,
+        "compute": {
+          "device": "CPU",
+          "reason": "当前环境没有离屏 WebGL2"
+        }
+      },
+      "candidateBytes": 47652,
+      "solids": 0,
+      "gates": {
+        "gradient": true,
+        "stops": true,
+        "falseEdges": true,
+        "scanned": true,
+        "mae": true,
+        "snapshot": true,
+        "candidate": true,
+        "pureBudget": true,
+        "svg": true
+      },
+      "audit": {
+        "ok": true
+      }
+    },
+    {
+      "name": "vertical",
+      "file": "1793975695672_WNkHEG.png",
+      "colorCount": 4,
+      "objects": 1,
+      "anchors": 14,
+      "mae": 6.0590587449282145,
+      "elapsedMs": 41691.00319999999,
+      "gradientObjects": 1,
+      "gradients": [
+        {
+          "share": 1,
+          "type": "radial",
+          "stops": 14
+        }
+      ],
+      "falseEdges": {
+        "count": 0,
+        "scanned": 187214,
+        "examples": []
+      },
+      "wallMs": 41984.389200000005,
+      "timings": {
+        "主色": 23548.930999999997,
+        "部件": 1407.362500000003,
+        "几何": 8940.747999999992,
+        "笔触": 1141.8315000000002,
+        "鞋带": 0.5890999999974156,
+        "层序": 0.34879999999247957,
+        "补全": 0.09550000001036096,
+        "输出": 2400.3861000000034,
+        "total": 41691.00319999999,
+        "rasterMs": 55.27820000000065,
+        "coreMs": 478.6082999999926,
+        "pixelMetricsMs": 1837.2611000000034,
+        "compute": {
+          "device": "CPU",
+          "reason": "当前环境没有离屏 WebGL2"
+        }
+      },
+      "candidateBytes": 47671,
+      "solids": 0,
+      "gates": {
+        "gradient": true,
+        "stops": true,
+        "falseEdges": true,
+        "scanned": true,
+        "mae": true,
+        "snapshot": true,
+        "candidate": true,
+        "pureBudget": true,
+        "svg": true
+      },
+      "audit": {
+        "ok": true
+      }
+    },
+    {
+      "name": "vertical",
+      "file": "1793975695672_WNkHEG.png",
+      "colorCount": 8,
+      "objects": 1,
+      "anchors": 14,
+      "mae": 6.0590587449282145,
+      "elapsedMs": 43153.125299999985,
+      "gradientObjects": 1,
+      "gradients": [
+        {
+          "share": 1,
+          "type": "radial",
+          "stops": 14
+        }
+      ],
+      "falseEdges": {
+        "count": 0,
+        "scanned": 187214,
+        "examples": []
+      },
+      "wallMs": 43422.5374,
+      "timings": {
+        "主色": 25168.958600000013,
+        "部件": 1338.3643999999913,
+        "几何": 9325.51999999999,
+        "笔触": 1070.9896000000008,
+        "鞋带": 0.5629999999946449,
+        "层序": 0.34870000000228174,
+        "补全": 0.0637999999744352,
+        "输出": 2341.0288,
+        "total": 43153.125299999985,
+        "rasterMs": 53.825700000015786,
+        "coreMs": 462.57870000001276,
+        "pixelMetricsMs": 1795.5488000000187,
+        "compute": {
+          "device": "CPU",
+          "reason": "当前环境没有离屏 WebGL2"
+        }
+      },
+      "candidateBytes": 47677,
+      "solids": 0,
+      "gates": {
+        "gradient": true,
+        "stops": true,
+        "falseEdges": true,
+        "scanned": true,
+        "mae": true,
+        "snapshot": true,
+        "candidate": true,
+        "pureBudget": true,
+        "svg": true
+      },
+      "audit": {
+        "ok": true
+      }
+    },
+    {
+      "name": "newyear",
+      "file": "1793975819938_oRx6gO.png",
+      "colorCount": "auto",
+      "objects": 82,
+      "anchors": 878,
+      "mae": 3.725406564768135,
+      "elapsedMs": 94210.8863,
+      "gradientObjects": 64,
+      "gradients": [
+        {
+          "share": 0.6072076667465669,
+          "type": "radial",
+          "stops": 14
+        },
+        {
+          "share": 0.0006062588921192626,
+          "type": "radial",
+          "stops": 13
+        },
+        {
+          "share": 0.0199103732370407,
+          "type": "radial",
+          "stops": 9
+        }
+      ],
+      "falseEdges": {
+        "count": 30,
+        "scanned": 133770,
+        "examples": [
+          {
+            "x": 1578,
+            "y": 2528,
+            "sourceJump": 1,
+            "resultJump": 33
+          },
+          {
+            "x": 1578,
+            "y": 2529,
+            "sourceJump": 1,
+            "resultJump": 39
+          },
+          {
+            "x": 1578,
+            "y": 2549,
+            "sourceJump": 1,
+            "resultJump": 24
+          },
+          {
+            "x": 1578,
+            "y": 2550,
+            "sourceJump": 0,
+            "resultJump": 63
+          },
+          {
+            "x": 1578,
+            "y": 2552,
+            "sourceJump": 0,
+            "resultJump": 66
+          },
+          {
+            "x": 1578,
+            "y": 2553,
+            "sourceJump": 1,
+            "resultJump": 25
+          },
+          {
+            "x": 1578,
+            "y": 2584,
+            "sourceJump": 1,
+            "resultJump": 89
+          },
+          {
+            "x": 1578,
+            "y": 2587,
+            "sourceJump": 1,
+            "resultJump": 64
+          },
+          {
+            "x": 1578,
+            "y": 2588,
+            "sourceJump": 0,
+            "resultJump": 29
+          },
+          {
+            "x": 1578,
+            "y": 2614,
+            "sourceJump": 1,
+            "resultJump": 78
+          },
+          {
+            "x": 1578,
+            "y": 2615,
+            "sourceJump": 0,
+            "resultJump": 14
+          },
+          {
+            "x": 1578,
+            "y": 2617,
+            "sourceJump": 0,
+            "resultJump": 63
+          },
+          {
+            "x": 1578,
+            "y": 2618,
+            "sourceJump": 2,
+            "resultJump": 32
+          },
+          {
+            "x": 1622,
+            "y": 2546,
+            "sourceJump": 1,
+            "resultJump": 18
+          },
+          {
+            "x": 1622,
+            "y": 2548,
+            "sourceJump": 1,
+            "resultJump": 21
+          },
+          {
+            "x": 1622,
+            "y": 2551,
+            "sourceJump": 1,
+            "resultJump": 83
+          }
+        ]
+      },
+      "wallMs": 94787.6193,
+      "timings": {
+        "主色": 62915.206,
+        "部件": 2190.4047000000064,
+        "几何": 6880.658899999995,
+        "笔触": 3505.207699999999,
+        "鞋带": 0.6347999999998137,
+        "层序": 0.4058999999979278,
+        "补全": 0.07119999999122228,
+        "输出": 4320.819299999988,
+        "total": 94210.8863,
+        "rasterMs": 125.3015000000014,
+        "coreMs": 1294.195200000002,
+        "pixelMetricsMs": 2675.1699999999983,
+        "compute": {
+          "device": "CPU",
+          "reason": "当前环境没有离屏 WebGL2"
+        }
+      },
+      "candidateBytes": 985157,
+      "solids": 5,
+      "gates": {
+        "gradient": true,
+        "stops": true,
+        "falseEdges": false,
+        "scanned": true,
+        "mae": true,
+        "snapshot": true,
+        "candidate": true,
+        "pureBudget": true,
+        "svg": true
+      },
+      "audit": {
+        "ok": true
+      }
+    },
+    {
+      "name": "newyear",
+      "file": "1793975819938_oRx6gO.png",
+      "colorCount": 2,
+      "objects": 7,
+      "anchors": 350,
+      "mae": 5.689376889575343,
+      "elapsedMs": 75396.7943,
+      "gradientObjects": 3,
+      "gradients": [
+        {
+          "share": 0.6072025924393789,
+          "type": "radial",
+          "stops": 14
+        },
+        {
+          "share": 0.0199103732370407,
+          "type": "radial",
+          "stops": 9
+        }
+      ],
+      "falseEdges": {
+        "count": 0,
+        "scanned": 133770,
+        "examples": []
+      },
+      "wallMs": 75784.02449999998,
+      "timings": {
+        "主色": 51055.73739999998,
+        "部件": 1842.3306999999913,
+        "几何": 6626.610400000005,
+        "笔触": 2925.103299999988,
+        "鞋带": 0.5774000000092201,
+        "层序": 0.35099999999511056,
+        "补全": 0.07099999999627471,
+        "输出": 4011.010900000023,
+        "total": 75396.7943,
+        "rasterMs": 105.29300000000512,
+        "coreMs": 1042.4476999999897,
+        "pixelMetricsMs": 2739.868199999997,
+        "compute": {
+          "device": "CPU",
+          "reason": "当前环境没有离屏 WebGL2"
+        }
+      },
+      "candidateBytes": 450735,
+      "solids": 2,
+      "gates": {
+        "gradient": true,
+        "stops": true,
+        "falseEdges": true,
+        "scanned": true,
+        "mae": true,
+        "snapshot": true,
+        "candidate": true,
+        "pureBudget": true,
+        "svg": true
+      },
+      "audit": {
+        "ok": true
+      }
+    },
+    {
+      "name": "newyear",
+      "file": "1793975819938_oRx6gO.png",
+      "colorCount": 4,
+      "objects": 81,
+      "anchors": 957,
+      "mae": 3.734757868559013,
+      "elapsedMs": 87028.3021,
+      "gradientObjects": 64,
+      "gradients": [
+        {
+          "share": 0.6072076667465669,
+          "type": "radial",
+          "stops": 14
+        },
+        {
+          "share": 0.0006352549331931213,
+          "type": "linear",
+          "stops": 13
+        },
+        {
+          "share": 0.0199103732370407,
+          "type": "radial",
+          "stops": 9
+        }
+      ],
+      "falseEdges": {
+        "count": 30,
+        "scanned": 133770,
+        "examples": [
+          {
+            "x": 1578,
+            "y": 2528,
+            "sourceJump": 1,
+            "resultJump": 33
+          },
+          {
+            "x": 1578,
+            "y": 2529,
+            "sourceJump": 1,
+            "resultJump": 39
+          },
+          {
+            "x": 1578,
+            "y": 2549,
+            "sourceJump": 1,
+            "resultJump": 24
+          },
+          {
+            "x": 1578,
+            "y": 2550,
+            "sourceJump": 0,
+            "resultJump": 63
+          },
+          {
+            "x": 1578,
+            "y": 2552,
+            "sourceJump": 0,
+            "resultJump": 66
+          },
+          {
+            "x": 1578,
+            "y": 2553,
+            "sourceJump": 1,
+            "resultJump": 25
+          },
+          {
+            "x": 1578,
+            "y": 2584,
+            "sourceJump": 1,
+            "resultJump": 89
+          },
+          {
+            "x": 1578,
+            "y": 2587,
+            "sourceJump": 1,
+            "resultJump": 64
+          },
+          {
+            "x": 1578,
+            "y": 2588,
+            "sourceJump": 0,
+            "resultJump": 29
+          },
+          {
+            "x": 1578,
+            "y": 2614,
+            "sourceJump": 1,
+            "resultJump": 78
+          },
+          {
+            "x": 1578,
+            "y": 2615,
+            "sourceJump": 0,
+            "resultJump": 14
+          },
+          {
+            "x": 1578,
+            "y": 2617,
+            "sourceJump": 0,
+            "resultJump": 63
+          },
+          {
+            "x": 1578,
+            "y": 2618,
+            "sourceJump": 2,
+            "resultJump": 32
+          },
+          {
+            "x": 1622,
+            "y": 2546,
+            "sourceJump": 1,
+            "resultJump": 18
+          },
+          {
+            "x": 1622,
+            "y": 2548,
+            "sourceJump": 1,
+            "resultJump": 21
+          },
+          {
+            "x": 1622,
+            "y": 2551,
+            "sourceJump": 1,
+            "resultJump": 83
+          }
+        ]
+      },
+      "wallMs": 87571.3812,
+      "timings": {
+        "主色": 55184.27710000001,
+        "部件": 1854.077500000014,
+        "几何": 7843.289300000004,
+        "笔触": 3598.2093999999925,
+        "鞋带": 0.6342000000004191,
+        "层序": 0.35699999998905696,
+        "补全": 0.09090000001015142,
+        "输出": 4803.841600000014,
+        "total": 87028.3021,
+        "rasterMs": 127.11549999998533,
+        "coreMs": 1714.82190000001,
+        "pixelMetricsMs": 2746.3234999999986,
+        "compute": {
+          "device": "CPU",
+          "reason": "当前环境没有离屏 WebGL2"
+        }
+      },
+      "candidateBytes": 999160,
+      "solids": 4,
+      "gates": {
+        "gradient": true,
+        "stops": true,
+        "falseEdges": false,
+        "scanned": true,
+        "mae": true,
+        "snapshot": true,
+        "candidate": true,
+        "pureBudget": true,
+        "svg": true
+      },
+      "audit": {
+        "ok": true
+      }
+    },
+    {
+      "name": "newyear",
+      "file": "1793975819938_oRx6gO.png",
+      "colorCount": 8,
+      "objects": 32,
+      "anchors": 531,
+      "mae": 3.6059531449750506,
+      "elapsedMs": 87280.9032,
+      "gradientObjects": 5,
+      "gradients": [
+        {
+          "share": 0.6072398040254238,
+          "type": "radial",
+          "stops": 14
+        },
+        {
+          "share": 0.030182583237968574,
+          "type": "radial",
+          "stops": 9
+        },
+        {
+          "share": 0.02195302351385624,
+          "type": "radial",
+          "stops": 12
+        },
+        {
+          "share": 0.017872676450575282,
+          "type": "linear",
+          "stops": 9
+        },
+        {
+          "share": 0.01991061487071632,
+          "type": "radial",
+          "stops": 9
+        }
+      ],
+      "falseEdges": {
+        "count": 0,
+        "scanned": 133770,
+        "examples": []
+      },
+      "wallMs": 87747.55299999999,
+      "timings": {
+        "主色": 56871.245199999976,
+        "部件": 1627.0985000000219,
+        "几何": 7011.216000000015,
+        "笔触": 3865.8423000000184,
+        "鞋带": 0.6145000000251457,
+        "层序": 0.34529999998630956,
+        "补全": 0.07119999994756654,
+        "输出": 5659.526499999978,
+        "total": 87280.9032,
+        "rasterMs": 115.67219999997178,
+        "coreMs": 2695.6241000000155,
+        "pixelMetricsMs": 2670.4351000000024,
+        "compute": {
+          "device": "CPU",
+          "reason": "当前环境没有离屏 WebGL2"
+        }
+      },
+      "candidateBytes": 746070,
+      "solids": 8,
+      "gates": {
+        "gradient": true,
+        "stops": true,
+        "falseEdges": true,
+        "scanned": true,
+        "mae": true,
+        "snapshot": true,
+        "candidate": true,
+        "pureBudget": true,
+        "svg": true
+      },
+      "audit": {
+        "ok": true
+      }
+    },
+    {
+      "name": "arch",
+      "file": "1793975561865_P3IlTR.png",
+      "colorCount": "auto",
+      "objects": 353,
+      "anchors": 14595,
+      "mae": 7.457797266578598,
+      "elapsedMs": 194616.5283,
+      "gradientObjects": 6,
+      "gradients": [
+        {
+          "share": 0.6387145454791261,
+          "type": "radial",
+          "stops": 14
+        },
+        {
+          "share": 0.00041922085998578537,
+          "type": "radial",
+          "stops": 9
+        },
+        {
+          "share": 0.0006160965359537715,
+          "type": "radial",
+          "stops": 11
+        },
+        {
+          "share": 0.10546464590865548,
+          "type": "radial",
+          "stops": 14
+        },
+        {
+          "share": 0.00024540052068848305,
+          "type": "linear",
+          "stops": 10
+        }
+      ],
+      "falseEdges": {
+        "count": 32,
+        "scanned": 99648,
+        "examples": [
+          {
+            "x": 192,
+            "y": 1994,
+            "sourceJump": 4,
+            "resultJump": 81
+          },
+          {
+            "x": 836,
+            "y": 2116,
+            "sourceJump": 1,
+            "resultJump": 47
+          },
+          {
+            "x": 836,
+            "y": 2117,
+            "sourceJump": 1,
+            "resultJump": 56
+          },
+          {
+            "x": 900,
+            "y": 2231,
+            "sourceJump": 2,
+            "resultJump": 26
+          },
+          {
+            "x": 2122,
+            "y": 2134,
+            "sourceJump": 1,
+            "resultJump": 63
+          },
+          {
+            "x": 2122,
+            "y": 2135,
+            "sourceJump": 2,
+            "resultJump": 38
+          },
+          {
+            "x": 2251,
+            "y": 1981,
+            "sourceJump": 1,
+            "resultJump": 31
+          },
+          {
+            "x": 2251,
+            "y": 1982,
+            "sourceJump": 2,
+            "resultJump": 23
+          },
+          {
+            "x": 2315,
+            "y": 2014,
+            "sourceJump": 1,
+            "resultJump": 47
+          },
+          {
+            "x": 2315,
+            "y": 2281,
+            "sourceJump": 1,
+            "resultJump": 14
+          },
+          {
+            "x": 2315,
+            "y": 2332,
+            "sourceJump": 4,
+            "resultJump": 18
+          },
+          {
+            "x": 2444,
+            "y": 2232,
+            "sourceJump": 1,
+            "resultJump": 46
+          },
+          {
+            "x": 2444,
+            "y": 2368,
+            "sourceJump": 1,
+            "resultJump": 31
+          },
+          {
+            "x": 2444,
+            "y": 2369,
+            "sourceJump": 1,
+            "resultJump": 14
+          },
+          {
+            "x": 2572,
+            "y": 2344,
+            "sourceJump": 0,
+            "resultJump": 42
+          },
+          {
+            "x": 2572,
+            "y": 2349,
+            "sourceJump": 0,
+            "resultJump": 16
+          }
+        ]
+      },
+      "wallMs": 195823.0632,
+      "timings": {
+        "主色": 123965.2911,
+        "部件": 2261.887699999992,
+        "几何": 17415.56640000001,
+        "笔触": 5766.243600000002,
+        "鞋带": 0.560299999997369,
+        "层序": 0.3364000000001397,
+        "补全": 0.07190000000991859,
+        "输出": 5983.518599999981,
+        "total": 194616.5283,
+        "rasterMs": 152.04199999998673,
+        "coreMs": 2532.1318999999785,
+        "pixelMetricsMs": 2712.3955000000133,
+        "compute": {
+          "device": "CPU",
+          "reason": "当前环境没有离屏 WebGL2"
+        }
+      },
+      "candidateBytes": 4281810,
+      "solids": 6,
+      "gates": {
+        "gradient": true,
+        "stops": true,
+        "falseEdges": false,
+        "scanned": true,
+        "mae": true,
+        "snapshot": true,
+        "candidate": true,
+        "pureBudget": true,
+        "buildings": false,
+        "svg": true
+      },
+      "buildingEdges": {
+        "source": 765,
+        "retained": 634,
+        "retention": 0.8287581699346406
+      },
+      "audit": {
+        "ok": true
+      }
+    },
+    {
+      "name": "arch",
+      "file": "1793975561865_P3IlTR.png",
+      "colorCount": 2,
+      "objects": 137,
+      "anchors": 8324,
+      "mae": 8.268056030342594,
+      "elapsedMs": 152437.0626,
+      "gradientObjects": 5,
+      "gradients": [
+        {
+          "share": 0.6387139419362813,
+          "type": "radial",
+          "stops": 14
+        },
+        {
+          "share": 0.0004230835341923921,
+          "type": "radial",
+          "stops": 9
+        },
+        {
+          "share": 0.0006239425929359414,
+          "type": "radial",
+          "stops": 10
+        },
+        {
+          "share": 0.10546428378294861,
+          "type": "radial",
+          "stops": 14
+        },
+        {
+          "share": 0.00024540052068848305,
+          "type": "linear",
+          "stops": 10
+        }
+      ],
+      "falseEdges": {
+        "count": 6,
+        "scanned": 99648,
+        "examples": [
+          {
+            "x": 192,
+            "y": 1994,
+            "sourceJump": 4,
+            "resultJump": 106
+          },
+          {
+            "x": 2444,
+            "y": 2232,
+            "sourceJump": 1,
+            "resultJump": 47
+          },
+          {
+            "x": 2894,
+            "y": 2030,
+            "sourceJump": 1,
+            "resultJump": 72
+          },
+          {
+            "x": 3087,
+            "y": 2106,
+            "sourceJump": 1,
+            "resultJump": 29
+          },
+          {
+            "x": 3087,
+            "y": 2107,
+            "sourceJump": 2,
+            "resultJump": 174
+          },
+          {
+            "x": 3087,
+            "y": 2108,
+            "sourceJump": 1,
+            "resultJump": 15
+          }
+        ]
+      },
+      "wallMs": 153262.1392,
+      "timings": {
+        "主色": 115158.2077,
+        "部件": 2193.361699999994,
+        "几何": 9286.228100000008,
+        "笔触": 3814.092199999999,
+        "鞋带": 0.5616999999911059,
+        "层序": 0.3580999999976484,
+        "补全": 0.07180000000516884,
+        "输出": 5452.621699999989,
+        "total": 152437.0626,
+        "rasterMs": 131.64029999999912,
+        "coreMs": 2332.538899999985,
+        "pixelMetricsMs": 2679.917699999991,
+        "compute": {
+          "device": "CPU",
+          "reason": "当前环境没有离屏 WebGL2"
+        }
+      },
+      "candidateBytes": 2492570,
+      "solids": 2,
+      "gates": {
+        "gradient": true,
+        "stops": true,
+        "falseEdges": false,
+        "scanned": true,
+        "mae": true,
+        "snapshot": true,
+        "candidate": true,
+        "pureBudget": true,
+        "buildings": false,
+        "svg": true
+      },
+      "buildingEdges": {
+        "source": 765,
+        "retained": 563,
+        "retention": 0.7359477124183007
+      },
+      "audit": {
+        "ok": true
+      }
+    },
+    {
+      "name": "arch",
+      "file": "1793975561865_P3IlTR.png",
+      "colorCount": 4,
+      "objects": 247,
+      "anchors": 11609,
+      "mae": 7.533866921538786,
+      "elapsedMs": 179354.0485,
+      "gradientObjects": 13,
+      "gradients": [
+        {
+          "share": 0.6388214932712215,
+          "type": "radial",
+          "stops": 14
+        },
+        {
+          "share": 0.0040197160548190725,
+          "type": "linear",
+          "stops": 13
+        },
+        {
+          "share": 0.003914337474120083,
+          "type": "linear",
+          "stops": 11
+        },
+        {
+          "share": 0.0004230835341923921,
+          "type": "radial",
+          "stops": 9
+        },
+        {
+          "share": 0.0006214077129878557,
+          "type": "radial",
+          "stops": 9
+        },
+        {
+          "share": 0.105465973702914,
+          "type": "radial",
+          "stops": 14
+        },
+        {
+          "share": 0.00024540052068848305,
+          "type": "linear",
+          "stops": 10
+        }
+      ],
+      "falseEdges": {
+        "count": 48,
+        "scanned": 99648,
+        "examples": [
+          {
+            "x": 192,
+            "y": 1994,
+            "sourceJump": 4,
+            "resultJump": 34
+          },
+          {
+            "x": 836,
+            "y": 2068,
+            "sourceJump": 1,
+            "resultJump": 13
+          },
+          {
+            "x": 836,
+            "y": 2069,
+            "sourceJump": 0,
+            "resultJump": 34
+          },
+          {
+            "x": 1929,
+            "y": 2193,
+            "sourceJump": 0,
+            "resultJump": 36
+          },
+          {
+            "x": 1929,
+            "y": 2215,
+            "sourceJump": 1,
+            "resultJump": 35
+          },
+          {
+            "x": 1929,
+            "y": 2220,
+            "sourceJump": 1,
+            "resultJump": 16
+          },
+          {
+            "x": 2122,
+            "y": 2133,
+            "sourceJump": 3,
+            "resultJump": 33
+          },
+          {
+            "x": 2122,
+            "y": 2134,
+            "sourceJump": 1,
+            "resultJump": 53
+          },
+          {
+            "x": 2122,
+            "y": 2135,
+            "sourceJump": 2,
+            "resultJump": 21
+          },
+          {
+            "x": 2251,
+            "y": 2051,
+            "sourceJump": 1,
+            "resultJump": 13
+          },
+          {
+            "x": 2251,
+            "y": 2052,
+            "sourceJump": 1,
+            "resultJump": 75
+          },
+          {
+            "x": 2315,
+            "y": 2045,
+            "sourceJump": 1,
+            "resultJump": 22
+          },
+          {
+            "x": 2315,
+            "y": 2046,
+            "sourceJump": 1,
+            "resultJump": 66
+          },
+          {
+            "x": 2444,
+            "y": 2232,
+            "sourceJump": 1,
+            "resultJump": 16
+          },
+          {
+            "x": 2637,
+            "y": 2229,
+            "sourceJump": 2,
+            "resultJump": 71
+          },
+          {
+            "x": 2637,
+            "y": 2230,
+            "sourceJump": 1,
+            "resultJump": 17
+          }
+        ]
+      },
+      "wallMs": 180382.91,
+      "timings": {
+        "主色": 114781.858,
+        "部件": 2099.324099999998,
+        "几何": 16887.373499999987,
+        "笔触": 4635.579100000003,
+        "鞋带": 0.5463000000017928,
+        "层序": 0.3346999999921536,
+        "补全": 0.10819999998784624,
+        "输出": 6119.912100000016,
+        "total": 179354.0485,
+        "rasterMs": 144.84859999999753,
+        "coreMs": 2871.3225000000093,
+        "pixelMetricsMs": 2574.514599999995,
+        "compute": {
+          "device": "CPU",
+          "reason": "当前环境没有离屏 WebGL2"
+        }
+      },
+      "candidateBytes": 3518154,
+      "solids": 4,
+      "gates": {
+        "gradient": true,
+        "stops": true,
+        "falseEdges": false,
+        "scanned": true,
+        "mae": true,
+        "snapshot": true,
+        "candidate": true,
+        "pureBudget": true,
+        "buildings": false,
+        "svg": true
+      },
+      "buildingEdges": {
+        "source": 765,
+        "retained": 565,
+        "retention": 0.738562091503268
+      },
+      "audit": {
+        "ok": true
+      }
+    },
+    {
+      "name": "arch",
+      "file": "1793975561865_P3IlTR.png",
+      "colorCount": 8,
+      "objects": 341,
+      "anchors": 12212,
+      "mae": 7.252436623172955,
+      "elapsedMs": 206190.91760000002,
+      "gradientObjects": 26,
+      "gradients": [
+        {
+          "share": 0.6388409273508235,
+          "type": "radial",
+          "stops": 14
+        },
+        {
+          "share": 0.009887480300361547,
+          "type": "linear",
+          "stops": 13
+        },
+        {
+          "share": 0.0018449097679305337,
+          "type": "linear",
+          "stops": 13
+        },
+        {
+          "share": 0.0009253518896202218,
+          "type": "linear",
+          "stops": 13
+        },
+        {
+          "share": 0.004147184303637094,
+          "type": "linear",
+          "stops": 12
+        },
+        {
+          "share": 0.003998109220975866,
+          "type": "linear",
+          "stops": 11
+        },
+        {
+          "share": 0.00405423870554062,
+          "type": "radial",
+          "stops": 10
+        },
+        {
+          "share": 0.0004195829856926547,
+          "type": "radial",
+          "stops": 9
+        },
+        {
+          "share": 0.0006203213358672476,
+          "type": "radial",
+          "stops": 9
+        },
+        {
+          "share": 0.10546452520008652,
+          "type": "radial",
+          "stops": 14
+        },
+        {
+          "share": 0.00024540052068848305,
+          "type": "linear",
+          "stops": 12
+        }
+      ],
+      "falseEdges": {
+        "count": 37,
+        "scanned": 99648,
+        "examples": [
+          {
+            "x": 192,
+            "y": 1994,
+            "sourceJump": 4,
+            "resultJump": 120
+          },
+          {
+            "x": 707,
+            "y": 2039,
+            "sourceJump": 6,
+            "resultJump": 14
+          },
+          {
+            "x": 771,
+            "y": 2258,
+            "sourceJump": 2,
+            "resultJump": 14
+          },
+          {
+            "x": 2122,
+            "y": 2161,
+            "sourceJump": 2,
+            "resultJump": 34
+          },
+          {
+            "x": 2122,
+            "y": 2162,
+            "sourceJump": 1,
+            "resultJump": 26
+          },
+          {
+            "x": 2122,
+            "y": 2200,
+            "sourceJump": 1,
+            "resultJump": 21
+          },
+          {
+            "x": 2122,
+            "y": 2316,
+            "sourceJump": 0,
+            "resultJump": 19
+          },
+          {
+            "x": 2315,
+            "y": 1998,
+            "sourceJump": 1,
+            "resultJump": 30
+          },
+          {
+            "x": 2444,
+            "y": 2232,
+            "sourceJump": 1,
+            "resultJump": 53
+          },
+          {
+            "x": 2572,
+            "y": 2129,
+            "sourceJump": 2,
+            "resultJump": 68
+          },
+          {
+            "x": 2572,
+            "y": 2130,
+            "sourceJump": 0,
+            "resultJump": 49
+          },
+          {
+            "x": 2637,
+            "y": 2106,
+            "sourceJump": 2,
+            "resultJump": 37
+          },
+          {
+            "x": 2637,
+            "y": 2109,
+            "sourceJump": 2,
+            "resultJump": 32
+          },
+          {
+            "x": 2637,
+            "y": 2111,
+            "sourceJump": 1,
+            "resultJump": 38
+          },
+          {
+            "x": 2637,
+            "y": 2154,
+            "sourceJump": 1,
+            "resultJump": 32
+          },
+          {
+            "x": 2637,
+            "y": 2167,
+            "sourceJump": 1,
+            "resultJump": 24
+          }
+        ]
+      },
+      "wallMs": 207390.86059999999,
+      "timings": {
+        "主色": 123833.4642,
+        "部件": 2232.792200000011,
+        "几何": 19101.122200000013,
+        "笔触": 5976.0332999999955,
+        "鞋带": 0.5668000000005122,
+        "层序": 0.44210000000020955,
+        "补全": 0.08009999999194406,
+        "输出": 8126.871199999994,
+        "total": 206190.91760000002,
+        "rasterMs": 155.54550000000745,
+        "coreMs": 4713.0148000000045,
+        "pixelMetricsMs": 2671.731599999999,
+        "compute": {
+          "device": "CPU",
+          "reason": "当前环境没有离屏 WebGL2"
+        }
+      },
+      "candidateBytes": 4120090,
+      "solids": 8,
+      "gates": {
+        "gradient": true,
+        "stops": true,
+        "falseEdges": false,
+        "scanned": true,
+        "mae": true,
+        "snapshot": true,
+        "candidate": true,
+        "pureBudget": true,
+        "buildings": false,
+        "svg": true
+      },
+      "buildingEdges": {
+        "source": 765,
+        "retained": 566,
+        "retention": 0.7398692810457517
+      },
+      "audit": {
+        "ok": true
+      }
+    }
+  ],
+  "FALSE_EDGE_LIMITS": {
+    "resultJump": 12,
+    "sourceJump": 6,
+    "interiorRadius": 4,
+    "scanLines": 49,
+    "minSourceAlpha": 128,
+    "maxAlphaSpread": 2,
+    "minScanned": 100,
+    "maxFalseEdges": 2
+  },
+  "failures": [
+    "newyear/auto: falseEdges",
+    "newyear/4: falseEdges",
+    "arch/auto: falseEdges",
+    "arch/auto: buildings",
+    "arch/2: falseEdges",
+    "arch/2: buildings",
+    "arch/4: falseEdges",
+    "arch/4: buildings",
+    "arch/8: falseEdges",
+    "arch/8: buildings"
+  ],
+  "exits": [
+    {
+      "name": "qihang",
+      "exitCode": 0
+    },
+    {
+      "name": "frame",
+      "exitCode": 0
+    },
+    {
+      "name": "vertical",
+      "exitCode": 0
+    },
+    {
+      "name": "newyear",
+      "exitCode": 1
+    },
+    {
+      "name": "arch",
+      "exitCode": 1
+    }
+  ]
+}

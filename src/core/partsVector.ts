@@ -23,6 +23,17 @@ export function partMember(job:QuickElementJob,itemId:string,vectorTarget=false)
   if(!job.items.find(i=>i.id===itemId)?.vectorRebuild&&!(member?.data as {vectorRebuild?:unknown}|undefined)?.vectorRebuild)return undefined;
   return vectorStore.currentMainImage(vectorStore.partVectorTargetId(job.sourceNodeId,itemId),job.boardId)?.node;
 }
+// 同一 SVG 的审计结果共用有界 LRU；缓存失败也不会绕过安全审计。
+const auditCache=new Map<string,ReturnType<typeof auditSvg>>();
+let auditChars=0;
+function cachedAudit(svg:string) {
+  const hit=auditCache.get(svg);if(hit){auditCache.delete(svg);auditCache.set(svg,hit);return hit;}
+  const value=auditSvg(svg),chars=svg.length+(value.ok?value.svg.length:0);
+  if(chars<=16*1024*1024){auditCache.set(svg,value);auditChars+=chars;
+    while(auditCache.size>32||auditChars>16*1024*1024){const [key,old]=auditCache.entries().next().value!;auditChars-=key.length+(old.ok?old.svg.length:0);auditCache.delete(key);}
+  }
+  return value;
+}
 /** 公开读口负责旧稿归一化；只选当前候选，不读未经校验的节点内部值。 */
 export function readPartVector(target:AppNode|QuickElementJob|undefined,itemId?:string) {
   const job=target&&'items' in target?target:undefined;
@@ -34,14 +45,14 @@ export function readPartVector(target:AppNode|QuickElementJob|undefined,itemId?:
   const src=part?.src??(node.data as ImageData).src;
   if((draft.host??draft.source).src!==src&&!((job||part)&&draft.source.src===src))return undefined;
   const candidate=draft.candidates.find(c=>c.id===draft.selectedCandidateId);if(!candidate||candidate.quality.status==='FAIL')return undefined;
-  const audit=auditSvg(candidate.svg);if(!audit.ok)return undefined;
+  const audit=cachedAudit(candidate.svg);if(!audit.ok)return undefined;
   return {svg:audit.svg,draft,candidate};
 }
 export function openPartVector(job:QuickElementJob,id:string) {
   const item=job.items.find(i=>i.id===id);if(!item||!quickElementReady(job,item))throw Error('请先完成本件重绘');
   useUi.getState().setVectorRebuildNodeId(vectorStore.partVectorTargetId(job.sourceNodeId,id));
 }
-export type PartVectorRow={id:string;name:string;box:NonNullable<QuickElementItem['placement']>['box'];svg?:string;bitmap?:string;text?:PosterText;group?:{id:string;name:string}};
+export type PartVectorRow={id:string;name:string;box:NonNullable<QuickElementItem['placement']>['box'];svg?:string;bitmap?:string;text?:PosterText;hidden?:boolean;group?:{id:string;name:string;hidden?:boolean}};
 const ns='http://www.w3.org/2000/svg';
 function parsed(svg:string) {
   const doc=new DOMParser().parseFromString(svg,'image/svg+xml');
@@ -55,7 +66,7 @@ export function buildPartsSvg(rows:PartVectorRow[],output:{width:number;height:n
   const groups=new Map<string,Element>();
   rows.forEach((row,index)=>{
     if(!row.text&&!includeVectorPart(!!row.svg,options.includeBitmaps))return;
-    const rect=layerRect(row.box,output.width,output.height),g=doc.createElementNS(ns,'g');g.setAttribute('data-part',row.id);const title=doc.createElementNS(ns,'title');title.textContent=row.name;g.append(title);
+    const rect=layerRect(row.box,output.width,output.height),g=doc.createElementNS(ns,'g');g.setAttribute('data-part',row.id);if(row.hidden)g.setAttribute('data-part-hidden','true');const title=doc.createElementNS(ns,'title');title.textContent=row.name;g.append(title);
     if(row.text){
       const text=parsed(`<svg xmlns="${ns}">${partSvgText(row.text)}</svg>`).documentElement.firstElementChild!;g.append(doc.importNode(text,true));
     }else if(row.svg){
@@ -77,7 +88,7 @@ export function buildPartsSvg(rows:PartVectorRow[],output:{width:number;height:n
     }else return;
     if(row.group){
       let parent=groups.get(row.group.id);
-      if(!parent){parent=doc.createElementNS(ns,'g');parent.setAttribute('data-part-group',row.group.id);const title=doc.createElementNS(ns,'title');title.textContent=row.group.name;parent.append(title);root.append(parent);groups.set(row.group.id,parent);}
+      if(!parent){parent=doc.createElementNS(ns,'g');parent.setAttribute('data-part-group',row.group.id);if(row.group.hidden)parent.setAttribute('data-part-hidden','true');const title=doc.createElementNS(ns,'title');title.textContent=row.group.name;parent.append(title);root.append(parent);groups.set(row.group.id,parent);}
       parent.append(g);
     }else root.append(g);
   });

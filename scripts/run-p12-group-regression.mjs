@@ -3,7 +3,7 @@ import {mkdir,writeFile,readFile} from 'node:fs/promises';
 import {createWriteStream} from 'node:fs';
 import {resolve,join} from 'node:path';
 import {pathToFileURL} from 'node:url';
-const out=resolve('docs/qa/parts-workflow-20261104/p12-group'),cache=resolve('work/build-cache/p12-group');await mkdir(out,{recursive:true});
+const out=resolve(process.env.MOMO_QA_EVIDENCE??'work/build-cache/p12-group'),cache=resolve('work/build-cache/p12-group');await mkdir(out,{recursive:true});
 const scripts=['test-parts-assembly-cache-runtime','test-parts-export-nocanvas','test-parts-export','test-parts-assemble','test-parts-svg-text-runtime','test-parts-text-vector-runtime','test-parts-text-sheet-runtime','test-photoshop-tiff-runtime','test-poster-psd','test-poster-product-psd'];
 const only=process.argv.slice(2),results=only.length?JSON.parse(await readFile(join(out,'regression.json'),'utf8')):[];
 for(const name of scripts.filter(n=>!only.length||only.includes(n))){

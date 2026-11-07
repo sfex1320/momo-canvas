@@ -1,0 +1,50 @@
+{
+  "sourceHash": "f983efdf70baf6fc42b7b926024055655f5a827f747b2fb851d50600ad9cc2af",
+  "sourceFiles": [
+    {
+      "file": "src/core/vectorRebuild/structured/optimize.ts",
+      "sha256": "45813cdb3d1d0ec112b2572f184c631aae1f6040c784ba16988e7f9b049fc17b",
+      "crlf": true,
+      "loneLF": false
+    },
+    {
+      "file": "src/core/vectorRebuild/structured/gradientRegions.ts",
+      "sha256": "a74a505e1252057aece48e35e060861de3c7065a0d06763a4f17f8d3a1cabecf",
+      "crlf": true,
+      "loneLF": false
+    },
+    {
+      "file": "src/core/vectorRebuild/structured/gradientPaint.ts",
+      "sha256": "69976dc0cc5ea723b589f615c89ee5e885fc865afad175c842144b33482f67d0",
+      "crlf": true,
+      "loneLF": false
+    },
+    {
+      "file": "src/core/vectorRebuild/structured/raster.ts",
+      "sha256": "6a28d9f577f493cee32d55f269bd5737078ab5b7a77da1ab901871cfb493a100",
+      "crlf": true,
+      "loneLF": false
+    }
+  ],
+  "changedScripts": [
+    "scripts/p13-vguard-autumn-baseline.mjs",
+    "scripts/p13-vguard-balloon-guard.mjs",
+    "scripts/p13-vguard-compact-evidence.mjs",
+    "scripts/p13-vguard-compare.mjs",
+    "scripts/p13-vguard-final-evidence.mjs",
+    "scripts/p13-vguard-optimize-cached.mjs",
+    "scripts/p13-vguard-palette-bench.mjs",
+    "scripts/run-vector-vguard-regressions.mjs",
+    "scripts/test-vector-continuous-gradient-real.mjs",
+    "scripts/test-vector-gradient-cache.mjs",
+    "scripts/test-vector-gradient-narrow-band.mjs",
+    "scripts/test-vector-vguard-rollback.mjs",
+    "scripts/test-vector-vguard-snapshot-real.mjs",
+    "scripts/vector-continuous-gradient-utils.mjs",
+    "scripts/vector-gradient-band-utils.mjs"
+  ],
+  "baseline": "b5afa6673cbef38b7835831c3c8cd50e74a5c02e",
+  "node": "v24.14.0",
+  "noCommitOrPush": true,
+  "port": 1482
+}

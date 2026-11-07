@@ -1,0 +1,5001 @@
+{
+  "rows": [
+    {
+      "sample": "autumn",
+      "index": 0,
+      "text": "秋日",
+      "box": [
+        44,
+        210,
+        142,
+        86
+      ],
+      "p12": "#381603",
+      "w2": "#381603",
+      "w2Recomputed": "#381603",
+      "color": "#381603",
+      "candidates": [
+        {
+          "color": "#381603",
+          "share": 1
+        }
+      ],
+      "confidence": 0.8500000000000001,
+      "background": "#faf3df",
+      "truth": {
+        "max": 110
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "autumn",
+      "index": 1,
+      "text": "限定美好",
+      "box": [
+        49,
+        291,
+        297,
+        96
+      ],
+      "p12": "#391603",
+      "w2": "#391603",
+      "w2Recomputed": "#391603",
+      "color": "#391603",
+      "candidates": [
+        {
+          "color": "#391603",
+          "share": 1
+        }
+      ],
+      "confidence": 0.8500000000000001,
+      "background": "#faf3df",
+      "truth": {
+        "max": 110
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "complex-41",
+      "index": 0,
+      "text": "日咖啡节",
+      "box": [
+        167,
+        105,
+        161,
+        56
+      ],
+      "p12": "#5e5a56",
+      "w2": "#0d0a07",
+      "w2Recomputed": "#0d0a07",
+      "color": "#020100",
+      "candidates": [
+        {
+          "color": "#020100",
+          "share": 0.47203325774754346
+        },
+        {
+          "color": "#211d1a",
+          "share": 0.09977324263038549
+        },
+        {
+          "color": "#46423f",
+          "share": 0.11300075585789872
+        },
+        {
+          "color": "#201409",
+          "share": 0.009070294784580499
+        }
+      ],
+      "confidence": 0.34440665154950867,
+      "background": "#fdf9f3",
+      "truth": {
+        "max": 90
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "complex-41",
+      "index": 1,
+      "text": "日胡慢注感",
+      "box": [
+        1238,
+        149,
+        197,
+        23
+      ],
+      "p12": "#aba7a3",
+      "w2": "#aba7a3",
+      "w2Recomputed": "#aba7a3",
+      "color": "#3a3736",
+      "candidates": [
+        {
+          "color": "#3a3736",
+          "share": 0.06869734283862605
+        },
+        {
+          "color": "#575551",
+          "share": 0.26053143227478937
+        },
+        {
+          "color": "#1e1819",
+          "share": 0.016850291639662993
+        },
+        {
+          "color": "#82807d",
+          "share": 0.09267660401814647
+        }
+      ],
+      "confidence": 0.26373946856772523,
+      "background": "#fcf8f0",
+      "truth": {
+        "max": 150
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "complex-41",
+      "index": 2,
+      "text": "把慢",
+      "box": [
+        69,
+        300,
+        191,
+        342
+      ],
+      "p12": "#5b544e",
+      "w2": "#261810",
+      "w2Recomputed": "#261810",
+      "color": "#261810",
+      "candidates": [
+        {
+          "color": "#261810",
+          "share": 0.49750864348179785
+        },
+        {
+          "color": "#fcf9f3",
+          "share": 0.5024913565182022
+        }
+      ],
+      "confidence": 0.7495017286963596,
+      "background": "#fdfaf3",
+      "truth": {
+        "max": 90
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "complex-41",
+      "index": 3,
+      "text": "日子",
+      "box": [
+        215,
+        309,
+        335,
+        171
+      ],
+      "p12": "#3d271a",
+      "w2": "#25160e",
+      "w2Recomputed": "#25160e",
+      "color": "#25160e",
+      "candidates": [
+        {
+          "color": "#25160e",
+          "share": 1
+        }
+      ],
+      "confidence": 0.8500000000000001,
+      "background": "#fdfaf3",
+      "truth": {
+        "max": 90
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "complex-41",
+      "index": 4,
+      "text": "慢冲开",
+      "box": [
+        215,
+        463,
+        483,
+        177
+      ],
+      "p12": "#7b6b63",
+      "w2": "#261710",
+      "w2Recomputed": "#261710",
+      "color": "#261710",
+      "candidates": [
+        {
+          "color": "#261710",
+          "share": 1
+        }
+      ],
+      "confidence": 0.8500000000000001,
+      "background": "#fdfaf3",
+      "truth": {
+        "max": 90
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "complex-41",
+      "index": 5,
+      "text": "子",
+      "box": [
+        372,
+        308,
+        175,
+        171
+      ],
+      "p12": "#a6a09e",
+      "w2": "#2b1910",
+      "w2Recomputed": "#2b1910",
+      "color": "#2b1910",
+      "candidates": [
+        {
+          "color": "#2b1910",
+          "share": 1
+        }
+      ],
+      "confidence": 0.8500000000000001,
+      "background": "#fdfaf3",
+      "truth": {
+        "max": 90
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "complex-41",
+      "index": 6,
+      "text": "第",
+      "box": [
+        91,
+        752,
+        88,
+        91
+      ],
+      "p12": "#8c400a",
+      "w2": "#8c400a",
+      "w2Recomputed": "#8c400a",
+      "color": "#7f3203",
+      "candidates": [
+        {
+          "color": "#7f3203",
+          "share": 0.5136406396989652
+        },
+        {
+          "color": "#661e00",
+          "share": 0.10442144873000941
+        },
+        {
+          "color": "#804422",
+          "share": 0.041392285983066796
+        },
+        {
+          "color": "#8f5634",
+          "share": 0.08513640639698965
+        }
+      ],
+      "confidence": 0.352728127939793,
+      "background": "#fdfaf3",
+      "truth": {
+        "near": "#92460d",
+        "tol": 40
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "complex-41",
+      "index": 7,
+      "text": "件半价",
+      "box": [
+        232,
+        751,
+        264,
+        92
+      ],
+      "p12": "#a5785a",
+      "w2": "#92460d",
+      "w2Recomputed": "#92460d",
+      "color": "#92460d",
+      "candidates": [
+        {
+          "color": "#92460d",
+          "share": 1
+        }
+      ],
+      "confidence": 0.8500000000000001,
+      "background": "#fdfaf3",
+      "truth": {
+        "near": "#92460d",
+        "tol": 40
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "complex-41",
+      "index": 8,
+      "text": "9",
+      "box": [
+        292,
+        911,
+        194,
+        255
+      ],
+      "p12": "#d7a182",
+      "w2": "#c1601b",
+      "w2Recomputed": "#c1601b",
+      "color": "#c1601b",
+      "candidates": [
+        {
+          "color": "#c1601b",
+          "share": 1
+        }
+      ],
+      "confidence": 0.8500000000000001,
+      "background": "#fdf9f2",
+      "truth": {
+        "near": "#c1601b",
+        "tol": 40
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "complex-41",
+      "index": 9,
+      "text": "精品芦与巷",
+      "box": [
+        102,
+        1351,
+        192,
+        36
+      ],
+      "p12": "#0d0b08",
+      "w2": "#dad5cd",
+      "w2Recomputed": "#dad5cd",
+      "color": "#000000",
+      "candidates": [
+        {
+          "color": "#000000",
+          "share": 0.17562557924003708
+        },
+        {
+          "color": "#24201c",
+          "share": 0.17191844300278036
+        },
+        {
+          "color": "#48443f",
+          "share": 0.17145505097312327
+        },
+        {
+          "color": "#76726d",
+          "share": 0.0917516218721038
+        }
+      ],
+      "confidence": 0.2851251158480074,
+      "background": "#fcf9f2",
+      "truth": {
+        "max": 90
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "complex-41",
+      "index": 10,
+      "text": "89",
+      "box": [
+        158,
+        1580,
+        217,
+        178
+      ],
+      "p12": "#bc5f18",
+      "w2": "#bc5f18",
+      "w2Recomputed": "#bc5f18",
+      "color": "#bc5f18",
+      "candidates": [
+        {
+          "color": "#bc5f18",
+          "share": 1
+        }
+      ],
+      "confidence": 0.8500000000000001,
+      "background": "#fdfaf3",
+      "truth": {
+        "near": "#c1601b",
+        "tol": 40
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "complex-41",
+      "index": 11,
+      "text": "活动时间",
+      "box": [
+        620,
+        1615,
+        141,
+        38
+      ],
+      "p12": "#0c0804",
+      "w2": "#0c0804",
+      "w2Recomputed": "#0c0804",
+      "color": "#010000",
+      "candidates": [
+        {
+          "color": "#010000",
+          "share": 0.2926972909305065
+        },
+        {
+          "color": "#241e1a",
+          "share": 0.1348645465253239
+        },
+        {
+          "color": "#5b554f",
+          "share": 0.20200235571260305
+        },
+        {
+          "color": "#46413c",
+          "share": 0.04122497055359246
+        }
+      ],
+      "confidence": 0.3085394581861013,
+      "background": "#fdfaf3",
+      "truth": {
+        "max": 90
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "complex-41",
+      "index": 12,
+      "text": "￥",
+      "box": [
+        93,
+        1661,
+        57,
+        80
+      ],
+      "p12": "#1f1510",
+      "w2": "#1f1510",
+      "w2Recomputed": "#1f1510",
+      "color": "#1f1510",
+      "candidates": [
+        {
+          "color": "#1f1510",
+          "share": 1
+        }
+      ],
+      "confidence": 0.8500000000000001,
+      "background": "#fdfaf3",
+      "contrast": {
+        "maximum": 243,
+        "selectedContrast": 228,
+        "ratio": 0.9382716049382716,
+        "background": [
+          251,
+          249,
+          243
+        ],
+        "support": 8,
+        "stablePixels": 3997
+      }
+    },
+    {
+      "sample": "complex-41",
+      "index": 13,
+      "text": "预证开顾门",
+      "box": [
+        1096,
+        1665,
+        165,
+        27
+      ],
+      "p12": "#a8a49e",
+      "w2": "#a8a49e",
+      "w2Recomputed": "#a8a49e",
+      "color": "#282621",
+      "candidates": [
+        {
+          "color": "#282621",
+          "share": 0.024207011686143573
+        },
+        {
+          "color": "#4a4944",
+          "share": 0.0642737896494157
+        },
+        {
+          "color": "#686561",
+          "share": 0.22203672787979967
+        },
+        {
+          "color": "#96928d",
+          "share": 0.36811352253756263
+        }
+      ],
+      "confidence": 0.25484140233722874,
+      "background": "#fdf8f1",
+      "truth": {
+        "max": 150
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "complex-41",
+      "index": 14,
+      "text": "10.01—10.07",
+      "box": [
+        622,
+        1668,
+        191,
+        30
+      ],
+      "p12": "#0e0c07",
+      "w2": "#0e0c07",
+      "w2Recomputed": "#0e0c07",
+      "color": "#040300",
+      "candidates": [
+        {
+          "color": "#040300",
+          "share": 0.27530017152658665
+        },
+        {
+          "color": "#221e18",
+          "share": 0.12950257289879932
+        },
+        {
+          "color": "#413c35",
+          "share": 0.060034305317324184
+        },
+        {
+          "color": "#59544d",
+          "share": 0.1457975986277873
+        }
+      ],
+      "confidence": 0.30506003430531736,
+      "background": "#fdf9f2",
+      "truth": {
+        "max": 90
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "complex-41",
+      "index": 15,
+      "text": "每日限量100份",
+      "box": [
+        131,
+        1787,
+        240,
+        40
+      ],
+      "p12": "#0e0805",
+      "w2": "#0e0805",
+      "w2Recomputed": "#0e0805",
+      "color": "#010000",
+      "candidates": [
+        {
+          "color": "#010000",
+          "share": 0.2232945091514143
+        },
+        {
+          "color": "#692f08",
+          "share": 0.10083194675540766
+        },
+        {
+          "color": "#221c15",
+          "share": 0.1211314475873544
+        },
+        {
+          "color": "#3b3731",
+          "share": 0.0718801996672213
+        }
+      ],
+      "confidence": 0.29465890183028287,
+      "background": "#fcf9f3",
+      "truth": {
+        "max": 90
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "complex-41",
+      "index": 16,
+      "text": "满199包邮",
+      "box": [
+        1095,
+        1790,
+        205,
+        47
+      ],
+      "p12": "#0c0602",
+      "w2": "#0c0602",
+      "w2Recomputed": "#0c0602",
+      "color": "#040000",
+      "candidates": [
+        {
+          "color": "#040000",
+          "share": 0.22010688042752172
+        },
+        {
+          "color": "#8b3700",
+          "share": 0.2154308617234469
+        },
+        {
+          "color": "#251d18",
+          "share": 0.13360053440213762
+        },
+        {
+          "color": "#a54f12",
+          "share": 0.047428189712758854
+        }
+      ],
+      "confidence": 0.2940213760855043,
+      "background": "#fdf9f2",
+      "contrast": {
+        "maximum": 248,
+        "selectedContrast": 248,
+        "ratio": 1,
+        "background": [
+          251,
+          248,
+          241
+        ],
+        "support": 8,
+        "stablePixels": 7012
+      }
+    },
+    {
+      "sample": "complex-41",
+      "index": 17,
+      "text": "新客立减20元",
+      "box": [
+        620,
+        1793,
+        219,
+        41
+      ],
+      "p12": "#0b0703",
+      "w2": "#0b0703",
+      "w2Recomputed": "#0b0703",
+      "color": "#010000",
+      "candidates": [
+        {
+          "color": "#010000",
+          "share": 0.2429614181438999
+        },
+        {
+          "color": "#873602",
+          "share": 0.13590545707334029
+        },
+        {
+          "color": "#221d18",
+          "share": 0.08898157803267293
+        },
+        {
+          "color": "#a04b0b",
+          "share": 0.01564129301355579
+        }
+      ],
+      "confidence": 0.29859228362878,
+      "background": "#fdf9f3",
+      "contrast": {
+        "maximum": 248,
+        "selectedContrast": 250,
+        "ratio": 1.0080645161290323,
+        "background": [
+          251,
+          248,
+          242
+        ],
+        "support": 8,
+        "stablePixels": 6124
+      }
+    },
+    {
+      "sample": "complex-41",
+      "index": 18,
+      "text": "门店与线上同步",
+      "box": [
+        623,
+        1877,
+        187,
+        27
+      ],
+      "p12": "#5a574f",
+      "w2": "#c8c5bd",
+      "w2Recomputed": "#c8c5bd",
+      "color": "#48453e",
+      "candidates": [
+        {
+          "color": "#48453e",
+          "share": 0.28409947249434814
+        },
+        {
+          "color": "#2d2c26",
+          "share": 0.031650339110776186
+        },
+        {
+          "color": "#1a1510",
+          "share": 0.0052750565184626974
+        },
+        {
+          "color": "#716f67",
+          "share": 0.10776186887716654
+        }
+      ],
+      "confidence": 0.30681989449886965,
+      "background": "#fcf9f2",
+      "truth": {
+        "max": 150
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "complex-41",
+      "index": 19,
+      "text": "89",
+      "box": [
+        160,
+        1581,
+        216,
+        174
+      ],
+      "p12": "#bc5f18",
+      "w2": "#bc5f18",
+      "w2Recomputed": "#bc5f18",
+      "color": "#bc5f18",
+      "candidates": [
+        {
+          "color": "#bc5f18",
+          "share": 1
+        }
+      ],
+      "confidence": 0.8500000000000001,
+      "background": "#fdfaf3",
+      "truth": {
+        "near": "#c1601b",
+        "tol": 40
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "complex-41",
+      "index": 20,
+      "text": "每日限量100份",
+      "box": [
+        133,
+        1791,
+        238,
+        34
+      ],
+      "p12": "#0e0805",
+      "w2": "#0e0805",
+      "w2Recomputed": "#0e0805",
+      "color": "#010000",
+      "candidates": [
+        {
+          "color": "#010000",
+          "share": 0.22344322344322345
+        },
+        {
+          "color": "#692f08",
+          "share": 0.1008991008991009
+        },
+        {
+          "color": "#221c15",
+          "share": 0.12121212121212122
+        },
+        {
+          "color": "#3b3731",
+          "share": 0.07192807192807193
+        }
+      ],
+      "confidence": 0.2946886446886447,
+      "background": "#fcf9f3",
+      "truth": {
+        "max": 90
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "complex-41",
+      "index": 21,
+      "text": "199包邮",
+      "box": [
+        1140,
+        1789,
+        160,
+        49
+      ],
+      "p12": "#943f06",
+      "w2": "#943f06",
+      "w2Recomputed": "#943f06",
+      "color": "#8b3700",
+      "candidates": [
+        {
+          "color": "#8b3700",
+          "share": 0.2799479166666667
+        },
+        {
+          "color": "#040000",
+          "share": 0.1853298611111111
+        },
+        {
+          "color": "#241c17",
+          "share": 0.07421875
+        },
+        {
+          "color": "#a54f12",
+          "share": 0.06163194444444445
+        }
+      ],
+      "confidence": 0.30598958333333337,
+      "background": "#fdf9f2",
+      "truth": {
+        "near": "#943f06",
+        "tol": 40
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "complex-42",
+      "index": 0,
+      "text": "香遇秋光",
+      "box": [
+        90,
+        147,
+        441,
+        110
+      ],
+      "p12": "#090a0a",
+      "w2": "#090a0a",
+      "w2Recomputed": "#090a0a",
+      "color": "#090a0a",
+      "candidates": [
+        {
+          "color": "#090a0a",
+          "share": 0.9975186104218362
+        },
+        {
+          "color": "#e5e3e1",
+          "share": 0.0024813895781637717
+        }
+      ],
+      "confidence": 0.8495037220843673,
+      "background": "#d6d2cd",
+      "truth": {
+        "max": 90
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "complex-42",
+      "index": 1,
+      "text": "50mL/￥299",
+      "box": [
+        105,
+        487,
+        248,
+        39
+      ],
+      "p12": "#545350",
+      "w2": "#e2e0db",
+      "w2Recomputed": "#e2e0db",
+      "color": "#000000",
+      "candidates": [
+        {
+          "color": "#000000",
+          "share": 0.38213399503722084
+        },
+        {
+          "color": "#21211f",
+          "share": 0.11066997518610422
+        },
+        {
+          "color": "#42423f",
+          "share": 0.04962779156327544
+        },
+        {
+          "color": "#545450",
+          "share": 0.15831265508684864
+        }
+      ],
+      "confidence": 0.3264267990074442,
+      "background": "#d8d3cf",
+      "truth": {
+        "max": 110
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "complex-43",
+      "index": 0,
+      "text": "早晚养护三重奏",
+      "box": [
+        85,
+        111,
+        329,
+        53
+      ],
+      "p12": "#222422",
+      "w2": "#222422",
+      "w2Recomputed": "#222422",
+      "color": "#171817",
+      "candidates": [
+        {
+          "color": "#171817",
+          "share": 0.5047978067169294
+        },
+        {
+          "color": "#404241",
+          "share": 0.10640849897189857
+        },
+        {
+          "color": "#08090a",
+          "share": 0.0035983550376970526
+        },
+        {
+          "color": "#5f6462",
+          "share": 0.08464701850582591
+        }
+      ],
+      "confidence": 0.3509595613433859,
+      "background": "#f2fbf8",
+      "contrast": {
+        "maximum": 231,
+        "selectedContrast": 227,
+        "ratio": 0.9826839826839827,
+        "background": [
+          242,
+          251,
+          247
+        ],
+        "support": 8,
+        "stablePixels": 13121
+      }
+    },
+    {
+      "sample": "complex-43",
+      "index": 1,
+      "text": "早晚养护三重奏",
+      "box": [
+        587,
+        110,
+        318,
+        52
+      ],
+      "p12": "#222422",
+      "w2": "#222422",
+      "w2Recomputed": "#222422",
+      "color": "#161817",
+      "candidates": [
+        {
+          "color": "#161817",
+          "share": 0.5025380710659898
+        },
+        {
+          "color": "#080708",
+          "share": 0.01172763871871171
+        },
+        {
+          "color": "#434644",
+          "share": 0.1391563101697882
+        },
+        {
+          "color": "#3c3f3f",
+          "share": 0.009452126728513916
+        }
+      ],
+      "confidence": 0.350507614213198,
+      "background": "#f2faf5",
+      "contrast": {
+        "maximum": 234,
+        "selectedContrast": 226,
+        "ratio": 0.9658119658119658,
+        "background": [
+          242,
+          250,
+          245
+        ],
+        "support": 8,
+        "stablePixels": 12269
+      }
+    },
+    {
+      "sample": "complex-43",
+      "index": 2,
+      "text": "按肤况搭配你的日",
+      "box": [
+        1080,
+        117,
+        301,
+        41
+      ],
+      "p12": "#393b39",
+      "w2": "#0f100e",
+      "w2Recomputed": "#0f100e",
+      "color": "#040504",
+      "candidates": [
+        {
+          "color": "#040504",
+          "share": 0.23706666666666668
+        },
+        {
+          "color": "#222422",
+          "share": 0.1744
+        },
+        {
+          "color": "#434542",
+          "share": 0.1048
+        },
+        {
+          "color": "#626462",
+          "share": 0.10106666666666667
+        }
+      ],
+      "confidence": 0.2974133333333333,
+      "background": "#f2faf5",
+      "contrast": {
+        "maximum": 244,
+        "selectedContrast": 244,
+        "ratio": 1,
+        "background": [
+          241,
+          249,
+          245
+        ],
+        "support": 8,
+        "stablePixels": 8308
+      }
+    },
+    {
+      "sample": "complex-43",
+      "index": 3,
+      "text": "REΛRE",
+      "box": [
+        1177,
+        573,
+        172,
+        42
+      ],
+      "p12": "#223928",
+      "w2": "#7e9b76",
+      "w2Recomputed": "#7e9b76",
+      "color": "#213523",
+      "candidates": [
+        {
+          "color": "#213523",
+          "share": 0.0357958872810358
+        },
+        {
+          "color": "#93a989",
+          "share": 0.09215536938309216
+        },
+        {
+          "color": "#63706d",
+          "share": 0.014470677837014471
+        },
+        {
+          "color": "#818d93",
+          "share": 0.015232292460015232
+        }
+      ],
+      "confidence": 0.6571591774562072,
+      "background": "#b3c5a6",
+      "contrast": {
+        "maximum": 125,
+        "selectedContrast": 178,
+        "ratio": 1.424,
+        "background": [
+          211,
+          225,
+          202
+        ],
+        "support": 8,
+        "stablePixels": 6321
+      }
+    },
+    {
+      "sample": "complex-43",
+      "index": 4,
+      "text": "JOLLDG",
+      "box": [
+        1225,
+        614,
+        73,
+        17
+      ],
+      "p12": "#70816a",
+      "w2": "#b2c4a6",
+      "w2Recomputed": "#b2c4a6",
+      "color": "#5d6c54",
+      "candidates": [
+        {
+          "color": "#5d6c54",
+          "share": 0.16956521739130434
+        },
+        {
+          "color": "#7a8470",
+          "share": 0.4956521739130435
+        },
+        {
+          "color": "#364432",
+          "share": 0.06086956521739131
+        },
+        {
+          "color": "#2a3b2a",
+          "share": 0.008695652173913044
+        }
+      ],
+      "confidence": 0.28391304347826085,
+      "background": "#b2c4a5",
+      "contrast": {
+        "maximum": 60,
+        "selectedContrast": 69,
+        "ratio": 1.15,
+        "background": [
+          157,
+          177,
+          147
+        ],
+        "support": 8,
+        "stablePixels": 980
+      }
+    },
+    {
+      "sample": "complex-43",
+      "index": 5,
+      "text": "SIRCEEAAGAIADNG",
+      "box": [
+        1194,
+        1003,
+        130,
+        14
+      ],
+      "p12": "#708268",
+      "w2": "#9fb796",
+      "w2Recomputed": "#9fb796",
+      "color": "#52604b",
+      "candidates": [
+        {
+          "color": "#52604b",
+          "share": 0.10893246187363835
+        },
+        {
+          "color": "#6c7a65",
+          "share": 0.4008714596949891
+        },
+        {
+          "color": "#404c38",
+          "share": 0.013071895424836602
+        },
+        {
+          "color": "#99a18f",
+          "share": 0.27450980392156865
+        }
+      ],
+      "confidence": 0.2717864923747277,
+      "background": "#bcd0b3",
+      "contrast": {
+        "maximum": 52,
+        "selectedContrast": 86,
+        "ratio": 1.6538461538461537,
+        "background": [
+          165,
+          182,
+          157
+        ],
+        "support": 8,
+        "stablePixels": 1180
+      }
+    },
+    {
+      "sample": "complex-43",
+      "index": 6,
+      "text": "PEIRE",
+      "box": [
+        185,
+        1021,
+        115,
+        27
+      ],
+      "p12": "#7a888b",
+      "w2": "#a8d5e6",
+      "w2Recomputed": "#a8d5e6",
+      "color": "#f8fdfc",
+      "candidates": [
+        {
+          "color": "#f8fdfc",
+          "share": 0.010869565217391304
+        },
+        {
+          "color": "#d3eff8",
+          "share": 0.9710144927536232
+        },
+        {
+          "color": "#b1dff2",
+          "share": 0.018115942028985508
+        }
+      ],
+      "confidence": 0.6521739130434783,
+      "background": "#cae9f4",
+      "contrast": {
+        "maximum": 124,
+        "selectedContrast": 106,
+        "ratio": 0.8548387096774194,
+        "background": [
+          142,
+          159,
+          170
+        ],
+        "support": 8,
+        "stablePixels": 2120
+      }
+    },
+    {
+      "sample": "complex-43",
+      "index": 7,
+      "text": "10 LU2E",
+      "box": [
+        218,
+        1048,
+        52,
+        10
+      ],
+      "p12": "#a0b2b6",
+      "w2": "#bcd7df",
+      "w2Recomputed": "#bcd7df",
+      "color": "#727f85",
+      "candidates": [
+        {
+          "color": "#727f85",
+          "share": 0.09174311926605505
+        },
+        {
+          "color": "#67757d",
+          "share": 0.027522935779816515
+        },
+        {
+          "color": "#8d9fa4",
+          "share": 0.1834862385321101
+        },
+        {
+          "color": "#5e686c",
+          "share": 0.009174311926605505
+        }
+      ],
+      "confidence": 0.268348623853211,
+      "background": "#d0ecf6",
+      "contrast": {
+        "maximum": 37,
+        "selectedContrast": 111,
+        "ratio": 3,
+        "background": [
+          199,
+          234,
+          244
+        ],
+        "support": 8,
+        "stablePixels": 340
+      }
+    },
+    {
+      "sample": "complex-43",
+      "index": 8,
+      "text": "PEΛDE",
+      "box": [
+        683,
+        1064,
+        143,
+        28
+      ],
+      "p12": "#8d8976",
+      "w2": "#f1f1e7",
+      "w2Recomputed": "#f1f1e7",
+      "color": "#7d7967",
+      "candidates": [
+        {
+          "color": "#7d7967",
+          "share": 0.542654028436019
+        },
+        {
+          "color": "#6e6d56",
+          "share": 0.04739336492890995
+        },
+        {
+          "color": "#aba899",
+          "share": 0.31635071090047395
+        },
+        {
+          "color": "#a2a08e",
+          "share": 0.035545023696682464
+        }
+      ],
+      "confidence": 0.3585308056872038,
+      "background": "#d9d8c9",
+      "contrast": {
+        "maximum": 113,
+        "selectedContrast": 112,
+        "ratio": 0.9911504424778761,
+        "background": [
+          228,
+          227,
+          215
+        ],
+        "support": 8,
+        "stablePixels": 3252
+      }
+    },
+    {
+      "sample": "complex-43",
+      "index": 9,
+      "text": "1OLIDE",
+      "box": [
+        724,
+        1092,
+        64,
+        16
+      ],
+      "p12": "#a8a595",
+      "w2": "#ddddd0",
+      "w2Recomputed": "#ddddd0",
+      "color": "#8f8c79",
+      "candidates": [
+        {
+          "color": "#8f8c79",
+          "share": 0.26973684210526316
+        },
+        {
+          "color": "#aba897",
+          "share": 0.6973684210526315
+        },
+        {
+          "color": "#f1f3e5",
+          "share": 0.03289473684210526
+        }
+      ],
+      "confidence": 0.30394736842105263,
+      "background": "#d8d7c8",
+      "contrast": {
+        "maximum": 42,
+        "selectedContrast": 83,
+        "ratio": 1.9761904761904763,
+        "background": [
+          220,
+          220,
+          204
+        ],
+        "support": 8,
+        "stablePixels": 726
+      }
+    },
+    {
+      "sample": "complex-43",
+      "index": 10,
+      "text": "01",
+      "box": [
+        114,
+        1388,
+        70,
+        58
+      ],
+      "p12": "#2e3435",
+      "w2": "#2a2f32",
+      "w2Recomputed": "#2a2f32",
+      "color": "#1e2327",
+      "candidates": [
+        {
+          "color": "#1e2327",
+          "share": 0.6488095238095238
+        },
+        {
+          "color": "#3c4042",
+          "share": 0.04642857142857143
+        },
+        {
+          "color": "#545c62",
+          "share": 0.02857142857142857
+        },
+        {
+          "color": "#6a7479",
+          "share": 0.04523809523809524
+        }
+      ],
+      "confidence": 0.37976190476190474,
+      "background": "#d4e9ee",
+      "contrast": {
+        "maximum": 200,
+        "selectedContrast": 200,
+        "ratio": 1,
+        "background": [
+          212,
+          234,
+          239
+        ],
+        "support": 8,
+        "stablePixels": 3565
+      }
+    },
+    {
+      "sample": "complex-43",
+      "index": 11,
+      "text": "精华",
+      "box": [
+        225,
+        1384,
+        123,
+        70
+      ],
+      "p12": "#262828",
+      "w2": "#262828",
+      "w2Recomputed": "#262828",
+      "color": "#1a1c1d",
+      "candidates": [
+        {
+          "color": "#1a1c1d",
+          "share": 0.5676229508196722
+        },
+        {
+          "color": "#3f4242",
+          "share": 0.12254098360655738
+        },
+        {
+          "color": "#5d6261",
+          "share": 0.027049180327868853
+        },
+        {
+          "color": "#75797a",
+          "share": 0.07950819672131147
+        }
+      ],
+      "confidence": 0.36352459016393446,
+      "background": "#f3fbf8",
+      "contrast": {
+        "maximum": 228,
+        "selectedContrast": 223,
+        "ratio": 0.9780701754385965,
+        "background": [
+          243,
+          251,
+          248
+        ],
+        "support": 8,
+        "stablePixels": 7127
+      }
+    },
+    {
+      "sample": "complex-43",
+      "index": 12,
+      "text": "面霜",
+      "box": [
+        784,
+        1386,
+        82,
+        68
+      ],
+      "p12": "#c8cdc9",
+      "w2": "#282b29",
+      "w2Recomputed": "#282b29",
+      "color": "#1e211f",
+      "candidates": [
+        {
+          "color": "#1e211f",
+          "share": 0.5699456253089471
+        },
+        {
+          "color": "#414543",
+          "share": 0.10034602076124567
+        },
+        {
+          "color": "#606463",
+          "share": 0.05239742956005932
+        },
+        {
+          "color": "#888d89",
+          "share": 0.14829461196243204
+        }
+      ],
+      "confidence": 0.36398912506178943,
+      "background": "#f4faf6",
+      "contrast": {
+        "maximum": 225,
+        "selectedContrast": 217,
+        "ratio": 0.9644444444444444,
+        "background": [
+          244,
+          250,
+          246
+        ],
+        "support": 8,
+        "stablePixels": 4363
+      }
+    },
+    {
+      "sample": "complex-43",
+      "index": 13,
+      "text": "乳液",
+      "box": [
+        1259,
+        1385,
+        123,
+        67
+      ],
+      "p12": "#262927",
+      "w2": "#262927",
+      "w2Recomputed": "#262927",
+      "color": "#1b1e1d",
+      "candidates": [
+        {
+          "color": "#1b1e1d",
+          "share": 0.6005046257359126
+        },
+        {
+          "color": "#414542",
+          "share": 0.1063919259882254
+        },
+        {
+          "color": "#5f6462",
+          "share": 0.0567703952901598
+        },
+        {
+          "color": "#0a0d0c",
+          "share": 0.001261564339781329
+        }
+      ],
+      "confidence": 0.3701009251471825,
+      "background": "#f3faf6",
+      "contrast": {
+        "maximum": 227,
+        "selectedContrast": 220,
+        "ratio": 0.9691629955947136,
+        "background": [
+          243,
+          250,
+          245
+        ],
+        "support": 8,
+        "stablePixels": 6586
+      }
+    },
+    {
+      "sample": "complex-43",
+      "index": 14,
+      "text": "用拿茂/大",
+      "box": [
+        138,
+        1660,
+        207,
+        37
+      ],
+      "p12": "#1b191e",
+      "w2": "#c6cdcc",
+      "w2Recomputed": "#c6cdcc",
+      "color": "#37373a",
+      "candidates": [
+        {
+          "color": "#37373a",
+          "share": 0.2548910005589715
+        },
+        {
+          "color": "#1a191d",
+          "share": 0.040804918949133594
+        },
+        {
+          "color": "#5f6365",
+          "share": 0.14812744550027948
+        },
+        {
+          "color": "#000000",
+          "share": 0.002794857462269424
+        }
+      ],
+      "confidence": 0.3009782001117943,
+      "background": "#f3fbf8",
+      "contrast": {
+        "maximum": 153,
+        "selectedContrast": 152,
+        "ratio": 0.9934640522875817,
+        "background": [
+          198,
+          207,
+          204
+        ],
+        "support": 8,
+        "stablePixels": 5549
+      }
+    },
+    {
+      "sample": "complex-43",
+      "index": 15,
+      "text": "痛糍椎湿/膩大",
+      "box": [
+        1157,
+        1660,
+        214,
+        36
+      ],
+      "p12": "#b8bdbc",
+      "w2": "#e1e7e5",
+      "w2Recomputed": "#e1e7e5",
+      "color": "#25262a",
+      "candidates": [
+        {
+          "color": "#25262a",
+          "share": 0.18384021788470267
+        },
+        {
+          "color": "#0e0d12",
+          "share": 0.026781661370857923
+        },
+        {
+          "color": "#505254",
+          "share": 0.13345438039037677
+        },
+        {
+          "color": "#727677",
+          "share": 0.2333182024512029
+        }
+      ],
+      "confidence": 0.2867680435769405,
+      "background": "#f3faf6",
+      "contrast": {
+        "maximum": 171,
+        "selectedContrast": 204,
+        "ratio": 1.1929824561403508,
+        "background": [
+          236,
+          242,
+          238
+        ],
+        "support": 8,
+        "stablePixels": 5096
+      }
+    },
+    {
+      "sample": "complex-44",
+      "index": 0,
+      "text": "二余路线·随心出发",
+      "box": [
+        62,
+        237,
+        354,
+        19
+      ],
+      "p12": "#42403f",
+      "w2": "#040303",
+      "w2Recomputed": "#040303",
+      "color": "#000000",
+      "candidates": [
+        {
+          "color": "#000000",
+          "share": 0.4268774703557312
+        },
+        {
+          "color": "#22201f",
+          "share": 0.11413043478260869
+        },
+        {
+          "color": "#434140",
+          "share": 0.0825098814229249
+        },
+        {
+          "color": "#666563",
+          "share": 0.1225296442687747
+        }
+      ],
+      "confidence": 0.33537549407114625,
+      "background": "#f8f5ef",
+      "truth": {
+        "max": 90
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "complex-44",
+      "index": 1,
+      "text": "把周末交给山海",
+      "box": [
+        43,
+        69,
+        789,
+        136
+      ],
+      "p12": "#232221",
+      "w2": "#232221",
+      "w2Recomputed": "#232221",
+      "color": "#232221",
+      "candidates": [
+        {
+          "color": "#232221",
+          "share": 1
+        }
+      ],
+      "confidence": 0.8500000000000001,
+      "background": "#f9f6ef",
+      "truth": {
+        "max": 90
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "complex-44",
+      "index": 2,
+      "text": "随心出发",
+      "box": [
+        263,
+        215,
+        137,
+        43
+      ],
+      "p12": "#9e9e9b",
+      "w2": "#030303",
+      "w2Recomputed": "#030303",
+      "color": "#000000",
+      "candidates": [
+        {
+          "color": "#000000",
+          "share": 0.4499710815500289
+        },
+        {
+          "color": "#252422",
+          "share": 0.1307113938692886
+        },
+        {
+          "color": "#53514f",
+          "share": 0.09022556390977443
+        },
+        {
+          "color": "#747270",
+          "share": 0.04569115095430885
+        }
+      ],
+      "confidence": 0.3399942163100058,
+      "background": "#f9f6f0",
+      "truth": {
+        "max": 90
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "complex-44",
+      "index": 3,
+      "text": "谷漫步",
+      "box": [
+        227,
+        1168,
+        185,
+        71
+      ],
+      "p12": "#577997",
+      "w2": "#094980",
+      "w2Recomputed": "#094980",
+      "color": "#03427a",
+      "candidates": [
+        {
+          "color": "#03427a",
+          "share": 0.49508893018316963
+        },
+        {
+          "color": "#003466",
+          "share": 0.14600477833820016
+        },
+        {
+          "color": "#22507a",
+          "share": 0.07512609503583753
+        },
+        {
+          "color": "#446b8f",
+          "share": 0.05972922750199097
+        }
+      ],
+      "confidence": 0.3490177860366339,
+      "background": "#faf9f4",
+      "truth": {
+        "near": "#094980",
+        "tol": 40
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "complex-44",
+      "index": 4,
+      "text": "02",
+      "box": [
+        762,
+        1162,
+        98,
+        77
+      ],
+      "p12": "#282726",
+      "w2": "#282726",
+      "w2Recomputed": "#282726",
+      "color": "#282726",
+      "candidates": [
+        {
+          "color": "#282726",
+          "share": 1
+        }
+      ],
+      "confidence": 0.8500000000000001,
+      "background": "#fbf9f4",
+      "truth": {
+        "max": 90
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "complex-44",
+      "index": 5,
+      "text": "灯塔日",
+      "box": [
+        879,
+        1171,
+        134,
+        66
+      ],
+      "p12": "#b99893",
+      "w2": "#75201a",
+      "w2Recomputed": "#75201a",
+      "color": "#68140f",
+      "candidates": [
+        {
+          "color": "#68140f",
+          "share": 0.5899280575539568
+        },
+        {
+          "color": "#510705",
+          "share": 0.06891329042029534
+        },
+        {
+          "color": "#783632",
+          "share": 0.05376751230594472
+        },
+        {
+          "color": "#8c5a56",
+          "share": 0.11207875804619462
+        }
+      ],
+      "confidence": 0.36798561151079134,
+      "background": "#faf8f3",
+      "truth": {
+        "near": "#75201a",
+        "tol": 40
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "complex-44",
+      "index": 6,
+      "text": "03",
+      "box": [
+        1422,
+        1163,
+        98,
+        75
+      ],
+      "p12": "#274324",
+      "w2": "#274324",
+      "w2Recomputed": "#274324",
+      "color": "#274324",
+      "candidates": [
+        {
+          "color": "#274324",
+          "share": 1
+        }
+      ],
+      "confidence": 0.8500000000000001,
+      "background": "#fbf9f4",
+      "truth": {
+        "near": "#274324",
+        "tol": 40
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "complex-44",
+      "index": 7,
+      "text": "森林小住",
+      "box": [
+        1539,
+        1174,
+        216,
+        60
+      ],
+      "p12": "#26421a",
+      "w2": "#26421a",
+      "w2Recomputed": "#26421a",
+      "color": "#26421a",
+      "candidates": [
+        {
+          "color": "#26421a",
+          "share": 1
+        }
+      ],
+      "confidence": 0.8500000000000001,
+      "background": "#faf8f4",
+      "truth": {
+        "near": "#26421a",
+        "tol": 40
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "complex-44",
+      "index": 8,
+      "text": "展心线的角与交果，离天革，",
+      "box": [
+        97,
+        1266,
+        400,
+        25
+      ],
+      "p12": "#090809",
+      "w2": "#d8d6d2",
+      "w2Recomputed": "#d8d6d2",
+      "color": "#000000",
+      "candidates": [
+        {
+          "color": "#000000",
+          "share": 0.06580915345498056
+        },
+        {
+          "color": "#252422",
+          "share": 0.13251570445707447
+        },
+        {
+          "color": "#474543",
+          "share": 0.19413700269219264
+        },
+        {
+          "color": "#757371",
+          "share": 0.14657493269518396
+        }
+      ],
+      "confidence": 0.26316183069099613,
+      "background": "#faf8f3",
+      "truth": {
+        "max": 150
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "complex-44",
+      "index": 9,
+      "text": "月蕉息，",
+      "box": [
+        775,
+        1266,
+        240,
+        25
+      ],
+      "p12": "#080708",
+      "w2": "#dad8d3",
+      "w2Recomputed": "#dad8d3",
+      "color": "#1a1917",
+      "candidates": [
+        {
+          "color": "#1a1917",
+          "share": 0.14240218380345768
+        },
+        {
+          "color": "#000000",
+          "share": 0.012738853503184714
+        },
+        {
+          "color": "#454341",
+          "share": 0.12283894449499545
+        },
+        {
+          "color": "#676562",
+          "share": 0.2111010009099181
+        }
+      ],
+      "confidence": 0.27848043676069156,
+      "background": "#f9f7f2",
+      "truth": {
+        "max": 150
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "complex-44",
+      "index": 10,
+      "text": "，来出去商底两测，",
+      "box": [
+        985,
+        1263,
+        244,
+        30
+      ],
+      "p12": "#8c8984",
+      "w2": "#dad8d3",
+      "w2Recomputed": "#dad8d3",
+      "color": "#0d0b09",
+      "candidates": [
+        {
+          "color": "#0d0b09",
+          "share": 0.04693971468016567
+        },
+        {
+          "color": "#272524",
+          "share": 0.1573861021629084
+        },
+        {
+          "color": "#575350",
+          "share": 0.14358030372756558
+        },
+        {
+          "color": "#787471",
+          "share": 0.23239760699493786
+        }
+      ],
+      "confidence": 0.2593879429360331,
+      "background": "#faf8f2",
+      "truth": {
+        "max": 150
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "complex-44",
+      "index": 11,
+      "text": "三菱缩鱼至生艺满芯大：黑亚摩航伏。",
+      "box": [
+        1433,
+        1264,
+        484,
+        28
+      ],
+      "p12": "#5a5958",
+      "w2": "#cbcac6",
+      "w2Recomputed": "#cbcac6",
+      "color": "#040305",
+      "candidates": [
+        {
+          "color": "#040305",
+          "share": 0.050556361877116596
+        },
+        {
+          "color": "#262423",
+          "share": 0.10159651669085631
+        },
+        {
+          "color": "#474644",
+          "share": 0.21456216739235606
+        },
+        {
+          "color": "#74726f",
+          "share": 0.1463473633284954
+        }
+      ],
+      "confidence": 0.2601112723754233,
+      "background": "#faf8f3",
+      "truth": {
+        "max": 150
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "complex-44",
+      "index": 12,
+      "text": "夫弱露度的缺建失一美。",
+      "box": [
+        1432,
+        1347,
+        267,
+        31
+      ],
+      "p12": "#5a5856",
+      "w2": "#dad9d4",
+      "w2Recomputed": "#dad9d4",
+      "color": "#050303",
+      "candidates": [
+        {
+          "color": "#050303",
+          "share": 0.05420401195049082
+        },
+        {
+          "color": "#252221",
+          "share": 0.10542040119504908
+        },
+        {
+          "color": "#494544",
+          "share": 0.22535211267605634
+        },
+        {
+          "color": "#777472",
+          "share": 0.22407170294494239
+        }
+      ],
+      "confidence": 0.26084080239009816,
+      "background": "#faf8f3",
+      "truth": {
+        "max": 150
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "complex-44",
+      "index": 13,
+      "text": "两天一夜",
+      "box": [
+        91,
+        1404,
+        160,
+        43
+      ],
+      "p12": "#181818",
+      "w2": "#060503",
+      "w2Recomputed": "#060503",
+      "color": "#000000",
+      "candidates": [
+        {
+          "color": "#000000",
+          "share": 0.4161290322580645
+        },
+        {
+          "color": "#23211f",
+          "share": 0.10903225806451614
+        },
+        {
+          "color": "#464440",
+          "share": 0.07225806451612904
+        },
+        {
+          "color": "#686562",
+          "share": 0.08516129032258064
+        }
+      ],
+      "confidence": 0.3332258064516129,
+      "background": "#fbf9f5",
+      "truth": {
+        "max": 90
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "complex-44",
+      "index": 14,
+      "text": "￥699",
+      "box": [
+        220,
+        1393,
+        155,
+        61
+      ],
+      "p12": "#181818",
+      "w2": "#100f0e",
+      "w2Recomputed": "#100f0e",
+      "color": "#030202",
+      "candidates": [
+        {
+          "color": "#030202",
+          "share": 0.4247234247234247
+        },
+        {
+          "color": "#232121",
+          "share": 0.2510822510822511
+        },
+        {
+          "color": "#454240",
+          "share": 0.061087061087061086
+        },
+        {
+          "color": "#656463",
+          "share": 0.07263107263107263
+        }
+      ],
+      "confidence": 0.33494468494468493,
+      "background": "#faf8f4",
+      "truth": {
+        "max": 90
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "complex-44",
+      "index": 15,
+      "text": "起",
+      "box": [
+        361,
+        1411,
+        31,
+        34
+      ],
+      "p12": "#b9b5b3",
+      "w2": "#070705",
+      "w2Recomputed": "#070705",
+      "color": "#000000",
+      "candidates": [
+        {
+          "color": "#000000",
+          "share": 0.35509138381201044
+        },
+        {
+          "color": "#252221",
+          "share": 0.13315926892950392
+        },
+        {
+          "color": "#454541",
+          "share": 0.10704960835509138
+        },
+        {
+          "color": "#64625d",
+          "share": 0.08093994778067885
+        }
+      ],
+      "confidence": 0.3210182767624021,
+      "background": "#faf8f4",
+      "truth": {
+        "max": 90
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "complex-44",
+      "index": 16,
+      "text": "含交通与住宿",
+      "box": [
+        770,
+        1406,
+        204,
+        39
+      ],
+      "p12": "#050403",
+      "w2": "#050403",
+      "w2Recomputed": "#050403",
+      "color": "#000000",
+      "candidates": [
+        {
+          "color": "#000000",
+          "share": 0.41090376875228685
+        },
+        {
+          "color": "#22201e",
+          "share": 0.10318331503841932
+        },
+        {
+          "color": "#42403d",
+          "share": 0.092938163190633
+        },
+        {
+          "color": "#63615d",
+          "share": 0.04171240395170143
+        }
+      ],
+      "confidence": 0.33218075375045736,
+      "background": "#fbf9f5",
+      "truth": {
+        "max": 90
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "complex-44",
+      "index": 17,
+      "text": "每周五出发",
+      "box": [
+        1430,
+        1403,
+        174,
+        44
+      ],
+      "p12": "#060504",
+      "w2": "#060503",
+      "w2Recomputed": "#060503",
+      "color": "#000000",
+      "candidates": [
+        {
+          "color": "#000000",
+          "share": 0.39274657231313576
+        },
+        {
+          "color": "#252422",
+          "share": 0.19195046439628483
+        },
+        {
+          "color": "#53514e",
+          "share": 0.08536045997346307
+        },
+        {
+          "color": "#787672",
+          "share": 0.1172047766475011
+        }
+      ],
+      "confidence": 0.32854931446262714,
+      "background": "#fbf9f4",
+      "truth": {
+        "max": 90
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "complex-45",
+      "index": 0,
+      "text": "器物",
+      "box": [
+        41,
+        64,
+        347,
+        182
+      ],
+      "p12": "#9a9a96",
+      "w2": "#090908",
+      "w2Recomputed": "#090908",
+      "color": "#090908",
+      "candidates": [
+        {
+          "color": "#090908",
+          "share": 1
+        }
+      ],
+      "confidence": 0.8500000000000001,
+      "background": "#ebe8e3",
+      "truth": {
+        "max": 90
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "complex-45",
+      "index": 1,
+      "text": "之间",
+      "box": [
+        364,
+        62,
+        326,
+        184
+      ],
+      "p12": "#848280",
+      "w2": "#090908",
+      "w2Recomputed": "#090908",
+      "color": "#090908",
+      "candidates": [
+        {
+          "color": "#090908",
+          "share": 1
+        }
+      ],
+      "confidence": 0.8500000000000001,
+      "background": "#ebe7e2",
+      "truth": {
+        "max": 90
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "complex-45",
+      "index": 2,
+      "text": "界贵有这厦既谷模个真卅有",
+      "box": [
+        998,
+        198,
+        424,
+        26
+      ],
+      "p12": "#b5b2ad",
+      "w2": "#cac7c2",
+      "w2Recomputed": "#cac7c2",
+      "color": "#1b1917",
+      "candidates": [
+        {
+          "color": "#1b1917",
+          "share": 0.03186991869918699
+        },
+        {
+          "color": "#3a3633",
+          "share": 0.15317073170731707
+        },
+        {
+          "color": "#050105",
+          "share": 0.0022764227642276423
+        },
+        {
+          "color": "#65615e",
+          "share": 0.061138211382113825
+        }
+      ],
+      "confidence": 0.2563739837398374,
+      "background": "#eae6e1",
+      "contrast": {
+        "maximum": 105,
+        "selectedContrast": 171,
+        "ratio": 1.6285714285714286,
+        "background": [
+          198,
+          195,
+          189
+        ],
+        "support": 8,
+        "stablePixels": 7096
+      }
+    },
+    {
+      "sample": "complex-45",
+      "index": 3,
+      "text": "代陶艺特展",
+      "box": [
+        120,
+        246,
+        437,
+        85
+      ],
+      "p12": "#bab8b4",
+      "w2": "#100e0c",
+      "w2Recomputed": "#100e0c",
+      "color": "#100e0c",
+      "candidates": [
+        {
+          "color": "#100e0c",
+          "share": 0.9987797437461867
+        },
+        {
+          "color": "#242321",
+          "share": 0.0012202562538133007
+        }
+      ],
+      "confidence": 0.8497559487492374,
+      "background": "#ebe8e3",
+      "contrast": {
+        "maximum": 237,
+        "selectedContrast": 219,
+        "ratio": 0.9240506329113924,
+        "background": [
+          235,
+          232,
+          227
+        ],
+        "support": 8,
+        "stablePixels": 31333
+      }
+    },
+    {
+      "sample": "complex-45",
+      "index": 4,
+      "text": "以双手感受泥土的温度",
+      "box": [
+        1000,
+        372,
+        310,
+        33
+      ],
+      "p12": "#060404",
+      "w2": "#060404",
+      "w2Recomputed": "#060404",
+      "color": "#000000",
+      "candidates": [
+        {
+          "color": "#000000",
+          "share": 0.25998789346246975
+        },
+        {
+          "color": "#252421",
+          "share": 0.14043583535108958
+        },
+        {
+          "color": "#55534f",
+          "share": 0.10320823244552058
+        },
+        {
+          "color": "#201d1c",
+          "share": 0.006053268765133172
+        }
+      ],
+      "confidence": 0.30199757869249394,
+      "background": "#eae7e2",
+      "truth": {
+        "max": 90
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "complex-45",
+      "index": 5,
+      "text": "看见日常器物的另一种可能",
+      "box": [
+        997,
+        415,
+        373,
+        35
+      ],
+      "p12": "#040303",
+      "w2": "#040303",
+      "w2Recomputed": "#040303",
+      "color": "#000000",
+      "candidates": [
+        {
+          "color": "#000000",
+          "share": 0.2571279100183102
+        },
+        {
+          "color": "#23221f",
+          "share": 0.10122940099398378
+        },
+        {
+          "color": "#42423f",
+          "share": 0.04551399424535705
+        },
+        {
+          "color": "#575753",
+          "share": 0.20925974365681402
+        }
+      ],
+      "confidence": 0.30142558200366204,
+      "background": "#eae7e2",
+      "truth": {
+        "max": 90
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "complex-45",
+      "index": 6,
+      "text": "手作现场",
+      "box": [
+        184,
+        1322,
+        145,
+        37
+      ],
+      "p12": "#000000",
+      "w2": "#000000",
+      "w2Recomputed": "#000000",
+      "color": "#000000",
+      "candidates": [
+        {
+          "color": "#000000",
+          "share": 0.3167259786476868
+        },
+        {
+          "color": "#171614",
+          "share": 0.15302491103202848
+        },
+        {
+          "color": "#464542",
+          "share": 0.16370106761565836
+        },
+        {
+          "color": "#757470",
+          "share": 0.08659549228944247
+        }
+      ],
+      "confidence": 0.31334519572953734,
+      "background": "#eae7e2",
+      "contrast": {
+        "maximum": 236,
+        "selectedContrast": 235,
+        "ratio": 0.9957627118644068,
+        "background": [
+          235,
+          232,
+          227
+        ],
+        "support": 8,
+        "stablePixels": 3721
+      }
+    },
+    {
+      "sample": "complex-45",
+      "index": 7,
+      "text": "V",
+      "box": [
+        81,
+        1447,
+        31,
+        38
+      ],
+      "p12": "#947466",
+      "w2": "#947466",
+      "w2Recomputed": "#947466",
+      "color": "#431308",
+      "candidates": [
+        {
+          "color": "#431308",
+          "share": 0.10526315789473684
+        },
+        {
+          "color": "#653727",
+          "share": 0.11052631578947368
+        },
+        {
+          "color": "#7f4b3f",
+          "share": 0.11052631578947368
+        },
+        {
+          "color": "#855f55",
+          "share": 0.22631578947368422
+        }
+      ],
+      "confidence": 0.2710526315789474,
+      "background": "#ece9e4",
+      "contrast": {
+        "maximum": 23,
+        "selectedContrast": 219,
+        "ratio": 9.521739130434783,
+        "background": [
+          235,
+          232,
+          227
+        ],
+        "support": 8,
+        "stablePixels": 940
+      }
+    },
+    {
+      "sample": "complex-45",
+      "index": 8,
+      "text": "01一手前，腿上手止德通自，",
+      "box": [
+        83,
+        1522,
+        432,
+        21
+      ],
+      "p12": "#b7b3ae",
+      "w2": "#cac6c1",
+      "w2Recomputed": "#cac6c1",
+      "color": "#40160b",
+      "candidates": [
+        {
+          "color": "#40160b",
+          "share": 0.011376564277588168
+        },
+        {
+          "color": "#4b4846",
+          "share": 0.04702313234736443
+        },
+        {
+          "color": "#633023",
+          "share": 0.008722032612817596
+        },
+        {
+          "color": "#696562",
+          "share": 0.12400455062571103
+        }
+      ],
+      "confidence": 0.25227531285551763,
+      "background": "#e9e6e2",
+      "contrast": {
+        "maximum": 176,
+        "selectedContrast": 175,
+        "ratio": 0.9943181818181818,
+        "background": [
+          195,
+          190,
+          186
+        ],
+        "support": 8,
+        "stablePixels": 5863
+      }
+    },
+    {
+      "sample": "complex-45",
+      "index": 9,
+      "text": "02—直用核物的远开生，，",
+      "box": [
+        83,
+        1583,
+        344,
+        25
+      ],
+      "p12": "#b7b4af",
+      "w2": "#c7c4bf",
+      "w2Recomputed": "#c7c4bf",
+      "color": "#4f1503",
+      "candidates": [
+        {
+          "color": "#4f1503",
+          "share": 0.01879871618523613
+        },
+        {
+          "color": "#64321f",
+          "share": 0.009170105456212746
+        },
+        {
+          "color": "#4e494a",
+          "share": 0.0453920220082531
+        },
+        {
+          "color": "#2d2a2a",
+          "share": 0.009628610729023384
+        }
+      ],
+      "confidence": 0.25375974323704725,
+      "background": "#eae7e2",
+      "contrast": {
+        "maximum": 95,
+        "selectedContrast": 187,
+        "ratio": 1.9684210526315788,
+        "background": [
+          210,
+          196,
+          190
+        ],
+        "support": 8,
+        "stablePixels": 5875
+      }
+    },
+    {
+      "sample": "complex-45",
+      "index": 10,
+      "text": "上、绿入出烫灵针·层+饺，婆均学头拘。",
+      "box": [
+        141,
+        1613,
+        322,
+        18
+      ],
+      "p12": "#b6b2ae",
+      "w2": "#c7c4c0",
+      "w2Recomputed": "#c7c4c0",
+      "color": "#5a5553",
+      "candidates": [
+        {
+          "color": "#5a5553",
+          "share": 0.10070558050032072
+        },
+        {
+          "color": "#3f393b",
+          "share": 0.013470173187940988
+        },
+        {
+          "color": "#787370",
+          "share": 0.18537524053880694
+        },
+        {
+          "color": "#989490",
+          "share": 0.2745349583066068
+        }
+      ],
+      "confidence": 0.27014111610006414,
+      "background": "#e9e6e2",
+      "contrast": {
+        "maximum": 84,
+        "selectedContrast": 99,
+        "ratio": 1.1785714285714286,
+        "background": [
+          187,
+          184,
+          181
+        ],
+        "support": 8,
+        "stablePixels": 3778
+      }
+    },
+    {
+      "sample": "complex-45",
+      "index": 11,
+      "text": "02",
+      "box": [
+        83,
+        1641,
+        34,
+        25
+      ],
+      "p12": "#bca395",
+      "w2": "#bda495",
+      "w2Recomputed": "#bda495",
+      "color": "#4d1002",
+      "candidates": [
+        {
+          "color": "#4d1002",
+          "share": 0.18061674008810572
+        },
+        {
+          "color": "#693423",
+          "share": 0.13656387665198239
+        },
+        {
+          "color": "#804e3a",
+          "share": 0.07048458149779736
+        },
+        {
+          "color": "#8e6654",
+          "share": 0.1762114537444934
+        }
+      ],
+      "confidence": 0.2861233480176211,
+      "background": "#ebe9e4",
+      "contrast": {
+        "maximum": 191,
+        "selectedContrast": 227,
+        "ratio": 1.1884816753926701,
+        "background": [
+          234,
+          233,
+          229
+        ],
+        "support": 8,
+        "stablePixels": 592
+      }
+    },
+    {
+      "sample": "complex-45",
+      "index": 12,
+      "text": "十刻奏详率二种可能。",
+      "box": [
+        139,
+        1718,
+        170,
+        18
+      ],
+      "p12": "#a8a4a1",
+      "w2": "#c8c5c1",
+      "w2Recomputed": "#c8c5c1",
+      "color": "#585552",
+      "candidates": [
+        {
+          "color": "#585552",
+          "share": 0.125
+        },
+        {
+          "color": "#403d3d",
+          "share": 0.030373831775700934
+        },
+        {
+          "color": "#767270",
+          "share": 0.17523364485981308
+        },
+        {
+          "color": "#1c171a",
+          "share": 0.0035046728971962616
+        }
+      ],
+      "confidence": 0.275,
+      "background": "#e9e6e2",
+      "contrast": {
+        "maximum": 71,
+        "selectedContrast": 101,
+        "ratio": 1.4225352112676057,
+        "background": [
+          189,
+          185,
+          180
+        ],
+        "support": 8,
+        "stablePixels": 1969
+      }
+    },
+    {
+      "sample": "complex-45",
+      "index": 13,
+      "text": "3生活美学",
+      "box": [
+        96,
+        1753,
+        153,
+        33
+      ],
+      "p12": "#050403",
+      "w2": "#c5c2c0",
+      "w2Recomputed": "#c5c2c0",
+      "color": "#000000",
+      "candidates": [
+        {
+          "color": "#000000",
+          "share": 0.1783582089552239
+        },
+        {
+          "color": "#23211f",
+          "share": 0.07611940298507462
+        },
+        {
+          "color": "#5c1d0b",
+          "share": 0.018656716417910446
+        },
+        {
+          "color": "#44413f",
+          "share": 0.041791044776119404
+        }
+      ],
+      "confidence": 0.28567164179104476,
+      "background": "#ebe8e4",
+      "truth": {
+        "max": 110
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "exhibition",
+      "index": 0,
+      "text": "共创辉煌",
+      "box": [
+        364,
+        188,
+        439,
+        120
+      ],
+      "p12": "#fefafa",
+      "w2": "#fefafa",
+      "w2Recomputed": "#fefafa",
+      "color": "#fefafa",
+      "candidates": [
+        {
+          "color": "#fefafa",
+          "share": 0.9777490668963538
+        },
+        {
+          "color": "#ef4735",
+          "share": 0.01126902095894344
+        },
+        {
+          "color": "#f06f56",
+          "share": 0.010981912144702842
+        }
+      ],
+      "confidence": 0.8455498133792708,
+      "background": "#ef5a43",
+      "truth": {
+        "min": 225
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "exhibition",
+      "index": 1,
+      "text": "20周年盛典",
+      "box": [
+        1484,
+        197,
+        408,
+        101
+      ],
+      "p12": "#fefcfc",
+      "w2": "#fefcfc",
+      "w2Recomputed": "#fefcfc",
+      "color": "#fefcfc",
+      "candidates": [
+        {
+          "color": "#fefcfc",
+          "share": 0.9448491155046826
+        },
+        {
+          "color": "#f05847",
+          "share": 0.055150884495317375
+        }
+      ],
+      "confidence": 0.8389698231009366,
+      "background": "#ee4438",
+      "truth": {
+        "min": 225
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "exhibition",
+      "index": 2,
+      "text": "一起耀未来",
+      "box": [
+        1021,
+        244,
+        1343,
+        507
+      ],
+      "p12": "#ef6048",
+      "w2": "#fefcfc",
+      "w2Recomputed": "#fefcfc",
+      "color": "#fefcfc",
+      "candidates": [
+        {
+          "color": "#fefcfc",
+          "share": 0.2181457610312345
+        },
+        {
+          "color": "#ec3933",
+          "share": 0.06550983308544042
+        },
+        {
+          "color": "#ef5449",
+          "share": 0.3259791769955379
+        },
+        {
+          "color": "#ec586b",
+          "share": 0.03797719385225583
+        }
+      ],
+      "confidence": 0.6936291522062469,
+      "background": "#ec96b0",
+      "truth": {
+        "min": 225
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "exhibition",
+      "index": 3,
+      "text": "Together Toward the Future",
+      "box": [
+        1441,
+        674,
+        509,
+        55
+      ],
+      "p12": "#fefcfd",
+      "w2": "#fefcfd",
+      "w2Recomputed": "#fefcfd",
+      "color": "#fefcfd",
+      "candidates": [
+        {
+          "color": "#fefcfd",
+          "share": 0.997090203685742
+        },
+        {
+          "color": "#de7c98",
+          "share": 0.002909796314258002
+        }
+      ],
+      "confidence": 0.8494180407371484,
+      "background": "#e695a5",
+      "truth": {
+        "min": 225
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "exhibition",
+      "index": 4,
+      "text": "2027企业年度盛典",
+      "box": [
+        1386,
+        763,
+        613,
+        89
+      ],
+      "p12": "#fdfcfd",
+      "w2": "#fdfcfd",
+      "w2Recomputed": "#fdfcfd",
+      "color": "#fdfcfd",
+      "candidates": [
+        {
+          "color": "#fdfcfd",
+          "share": 0.9997694790225911
+        },
+        {
+          "color": "#dbb8d5",
+          "share": 0.0002305209774089442
+        }
+      ],
+      "confidence": 0.8499538958045183,
+      "background": "#d3a8c9",
+      "truth": {
+        "min": 225
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "exhibition",
+      "index": 5,
+      "text": "2027",
+      "box": [
+        2555,
+        214,
+        233,
+        93
+      ],
+      "p12": "#f9fbfd",
+      "w2": "#f9fbfd",
+      "w2Recomputed": "#f9fbfd",
+      "color": "#f9fbfd",
+      "candidates": [
+        {
+          "color": "#f9fbfd",
+          "share": 1
+        }
+      ],
+      "confidence": 0.8500000000000001,
+      "background": "#5b8fd5",
+      "truth": {
+        "min": 225
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "exhibition",
+      "index": 6,
+      "text": "感恩同行",
+      "box": [
+        2550,
+        327,
+        121,
+        438
+      ],
+      "p12": "#fcfbfd",
+      "w2": "#fcfbfd",
+      "w2Recomputed": "#fcfbfd",
+      "color": "#fcfbfd",
+      "candidates": [
+        {
+          "color": "#fcfbfd",
+          "share": 0.9926798485485907
+        },
+        {
+          "color": "#598dd7",
+          "share": 0.0020193521245267143
+        },
+        {
+          "color": "#91a6db",
+          "share": 0.0026924694993689523
+        },
+        {
+          "color": "#75a7e0",
+          "share": 0.001766933108960875
+        }
+      ],
+      "confidence": 0.8485359697097181,
+      "background": "#9494cd",
+      "truth": {
+        "min": 225
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "exhibition",
+      "index": 7,
+      "text": "Together Always",
+      "box": [
+        2555,
+        787,
+        264,
+        38
+      ],
+      "p12": "#fdf9fc",
+      "w2": "#fdf9fc",
+      "w2Recomputed": "#fdf9fc",
+      "color": "#fffeff",
+      "candidates": [
+        {
+          "color": "#fffeff",
+          "share": 0.6682908545727136
+        },
+        {
+          "color": "#f4deec",
+          "share": 0.17278860569715143
+        },
+        {
+          "color": "#e2bad3",
+          "share": 0.15854572713643178
+        },
+        {
+          "color": "#bb81ac",
+          "share": 0.0003748125937031484
+        }
+      ],
+      "confidence": 0.38365817091454274,
+      "background": "#cb8fb8",
+      "truth": {
+        "min": 225
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "exhibition",
+      "index": 8,
+      "text": "羊年大吉",
+      "box": [
+        3008,
+        426,
+        404,
+        115
+      ],
+      "p12": "#fdfafc",
+      "w2": "#fdfafc",
+      "w2Recomputed": "#fdfafc",
+      "color": "#fdfafc",
+      "candidates": [
+        {
+          "color": "#fdfafc",
+          "share": 0.9965337954939342
+        },
+        {
+          "color": "#ce87ba",
+          "share": 0.0034662045060658577
+        }
+      ],
+      "confidence": 0.8493067590987868,
+      "background": "#d178a7",
+      "truth": {
+        "min": 225
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "exhibition",
+      "index": 9,
+      "text": "逐梦前行",
+      "box": [
+        3006,
+        546,
+        408,
+        112
+      ],
+      "p12": "#fcfbfc",
+      "w2": "#fcfbfc",
+      "w2Recomputed": "#fcfbfc",
+      "color": "#fcfbfc",
+      "candidates": [
+        {
+          "color": "#fcfbfc",
+          "share": 0.9993159386299229
+        },
+        {
+          "color": "#bd6db0",
+          "share": 0.0006840613700772012
+        }
+      ],
+      "confidence": 0.8498631877259846,
+      "background": "#c27db7",
+      "truth": {
+        "min": 225
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "exhibition",
+      "index": 10,
+      "text": "Happy New Year",
+      "box": [
+        3017,
+        684,
+        322,
+        50
+      ],
+      "p12": "#fdfbfd",
+      "w2": "#fdfbfd",
+      "w2Recomputed": "#fdfbfd",
+      "color": "#fdfbfd",
+      "candidates": [
+        {
+          "color": "#fdfbfd",
+          "share": 1
+        }
+      ],
+      "confidence": 0.8500000000000001,
+      "background": "#bb80c0",
+      "truth": {
+        "min": 225
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "exhibition",
+      "index": 11,
+      "text": "7",
+      "box": [
+        2923,
+        1405,
+        343,
+        451
+      ],
+      "p12": "#181818",
+      "w2": "#c4cdd2",
+      "w2Recomputed": "#c4cdd2",
+      "color": "#c4cdd2",
+      "candidates": [
+        {
+          "color": "#c4cdd2",
+          "share": 1
+        }
+      ],
+      "confidence": 0.8500000000000001,
+      "background": "#fefefe",
+      "truth": {
+        "near": "#c4cdd2",
+        "tol": 20
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "exhibition",
+      "index": 12,
+      "text": "🎉",
+      "box": [
+        126,
+        1171,
+        409,
+        679
+      ],
+      "p12": "#c4bae9",
+      "w2": "#a8b3e4",
+      "w2Recomputed": "#a8b3e4",
+      "color": "#f29d5d",
+      "candidates": [
+        {
+          "color": "#f29d5d",
+          "share": 0.186933213086828
+        },
+        {
+          "color": "#7192d7",
+          "share": 0.03321809709905306
+        },
+        {
+          "color": "#77b5eb",
+          "share": 0.0939676336489804
+        },
+        {
+          "color": "#5d63c2",
+          "share": 0.0007014379477929756
+        }
+      ],
+      "confidence": 0.6873866426173656,
+      "background": "#fefefe",
+      "contrast": {
+        "maximum": 165,
+        "selectedContrast": 160,
+        "ratio": 0.9696969696969697,
+        "background": [
+          254,
+          253,
+          253
+        ],
+        "support": 8,
+        "stablePixels": 16090
+      }
+    },
+    {
+      "sample": "exhibition",
+      "index": 13,
+      "text": "启航新征程",
+      "box": [
+        767,
+        1397,
+        982,
+        331
+      ],
+      "p12": "#626bc3",
+      "w2": "#626bc3",
+      "w2Recomputed": "#626bc3",
+      "color": "#626bc3",
+      "candidates": [
+        {
+          "color": "#626bc3",
+          "share": 0.24248639428153684
+        },
+        {
+          "color": "#fefefe",
+          "share": 0.007412070506051499
+        },
+        {
+          "color": "#e7a19c",
+          "share": 0.15012996507188692
+        },
+        {
+          "color": "#d0abc7",
+          "share": 0.1345950775729023
+        }
+      ],
+      "confidence": 0.6984972788563074,
+      "background": "#ec9e9e",
+      "truth": {
+        "near": "#626bc3",
+        "tol": 40
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "exhibition",
+      "index": 14,
+      "text": "携手并进温情相伴",
+      "box": [
+        964,
+        1687,
+        667,
+        86
+      ],
+      "p12": "#fdfdfe",
+      "w2": "#fdfdfe",
+      "w2Recomputed": "#fdfdfe",
+      "color": "#fdfdfe",
+      "candidates": [
+        {
+          "color": "#fdfdfe",
+          "share": 0.9996449283938927
+        },
+        {
+          "color": "#95b8e7",
+          "share": 0.00023671440407148776
+        },
+        {
+          "color": "#7a9ddd",
+          "share": 0.00011835720203574388
+        }
+      ],
+      "confidence": 0.8499289856787786,
+      "background": "#99a9dd",
+      "truth": {
+        "min": 225
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "exhibition",
+      "index": 15,
+      "text": "2",
+      "box": [
+        2044,
+        1391,
+        345,
+        448
+      ],
+      "p12": "#181818",
+      "w2": "#c4ced3",
+      "w2Recomputed": "#c4ced3",
+      "color": "#c4ced3",
+      "candidates": [
+        {
+          "color": "#c4ced3",
+          "share": 1
+        }
+      ],
+      "confidence": 0.8500000000000001,
+      "background": "#fefefe",
+      "truth": {
+        "near": "#c4cdd2",
+        "tol": 20
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "exhibition",
+      "index": 16,
+      "text": "0",
+      "box": [
+        2352,
+        1401,
+        325,
+        436
+      ],
+      "p12": "#c4cdd2",
+      "w2": "#c4cdd2",
+      "w2Recomputed": "#c4cdd2",
+      "color": "#c4cdd2",
+      "candidates": [
+        {
+          "color": "#c4cdd2",
+          "share": 1
+        }
+      ],
+      "confidence": 0.8500000000000001,
+      "background": "#fefefe",
+      "truth": {
+        "near": "#c4cdd2",
+        "tol": 20
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "exhibition",
+      "index": 17,
+      "text": "2",
+      "box": [
+        2633,
+        1388,
+        358,
+        460
+      ],
+      "p12": "#181818",
+      "w2": "#c4cdd2",
+      "w2Recomputed": "#c4cdd2",
+      "color": "#c4cdd2",
+      "candidates": [
+        {
+          "color": "#c4cdd2",
+          "share": 1
+        }
+      ],
+      "confidence": 0.8500000000000001,
+      "background": "#fefefe",
+      "truth": {
+        "near": "#c4cdd2",
+        "tol": 20
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "gongfu",
+      "index": 0,
+      "text": "2027",
+      "box": [
+        312,
+        483,
+        171,
+        74
+      ],
+      "p12": "#fefcfb",
+      "w2": "#fefcfb",
+      "w2Recomputed": "#fefcfb",
+      "color": "#fefcfb",
+      "candidates": [
+        {
+          "color": "#fefcfb",
+          "share": 1
+        }
+      ],
+      "confidence": 0.8500000000000001,
+      "background": "#fa8e67",
+      "contrast": {
+        "maximum": 156,
+        "selectedContrast": 148,
+        "ratio": 0.9487179487179487,
+        "background": [
+          252,
+          144,
+          103
+        ],
+        "support": 8,
+        "stablePixels": 10646
+      }
+    },
+    {
+      "sample": "gongfu",
+      "index": 1,
+      "text": "梦想正燃",
+      "box": [
+        216,
+        558,
+        332,
+        99
+      ],
+      "p12": "#fefcfc",
+      "w2": "#eea191",
+      "w2Recomputed": "#eea191",
+      "color": "#fefcfc",
+      "candidates": [
+        {
+          "color": "#fefcfc",
+          "share": 0.8603662524525834
+        },
+        {
+          "color": "#f48e70",
+          "share": 0.13963374754741661
+        }
+      ],
+      "confidence": 0.8220732504905167,
+      "background": "#f39881",
+      "truth": {
+        "min": 225
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "gongfu",
+      "index": 2,
+      "text": "年度盛典",
+      "box": [
+        214,
+        651,
+        333,
+        104
+      ],
+      "p12": "#fdfcfd",
+      "w2": "#fdfcfd",
+      "w2Recomputed": "#fdfcfd",
+      "color": "#fdfcfd",
+      "candidates": [
+        {
+          "color": "#fdfcfd",
+          "share": 0.9993141289437586
+        },
+        {
+          "color": "#edb3ae",
+          "share": 0.0006858710562414266
+        }
+      ],
+      "confidence": 0.8498628257887517,
+      "background": "#dfa5b1",
+      "truth": {
+        "min": 225
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "gongfu",
+      "index": 3,
+      "text": "致敬每一位",
+      "box": [
+        271,
+        1076,
+        392,
+        92
+      ],
+      "p12": "#fefdfd",
+      "w2": "#fefdfd",
+      "w2Recomputed": "#fefdfd",
+      "color": "#fefdfd",
+      "candidates": [
+        {
+          "color": "#fefdfd",
+          "share": 1
+        }
+      ],
+      "confidence": 0.8500000000000001,
+      "background": "#eeb8a6",
+      "truth": {
+        "min": 225
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "gongfu",
+      "index": 4,
+      "text": "出色的你",
+      "box": [
+        369,
+        1164,
+        312,
+        95
+      ],
+      "p12": "#fdfdfe",
+      "w2": "#d0c5e1",
+      "w2Recomputed": "#d0c5e1",
+      "color": "#fdfdfe",
+      "candidates": [
+        {
+          "color": "#fdfdfe",
+          "share": 1
+        }
+      ],
+      "confidence": 0.8500000000000001,
+      "background": "#c7bddf",
+      "truth": {
+        "min": 225
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "gongfu",
+      "index": 5,
+      "text": "因你闪耀",
+      "box": [
+        1531,
+        408,
+        613,
+        189
+      ],
+      "p12": "#0c0c0c",
+      "w2": "#e8cef5",
+      "w2Recomputed": "#e8cef5",
+      "color": "#0c0c0c",
+      "candidates": [
+        {
+          "color": "#0c0c0c",
+          "share": 0.8133075338618064
+        },
+        {
+          "color": "#4d2b96",
+          "share": 0.0018725422882466761
+        },
+        {
+          "color": "#e7e6f7",
+          "share": 0.18357156232444916
+        },
+        {
+          "color": "#cde1f9",
+          "share": 0.001248361525497784
+        }
+      ],
+      "confidence": 0.8126615067723613,
+      "background": "#dfdaf7",
+      "truth": {
+        "max": 90
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "gongfu",
+      "index": 6,
+      "text": "Together Toward the Future",
+      "box": [
+        1698,
+        613,
+        318,
+        24
+      ],
+      "p12": "#868691",
+      "w2": "#cacfef",
+      "w2Recomputed": "#cacfef",
+      "color": "#000001",
+      "candidates": [
+        {
+          "color": "#000001",
+          "share": 0.2380030959752322
+        },
+        {
+          "color": "#1f1d23",
+          "share": 0.1118421052631579
+        },
+        {
+          "color": "#3d3c43",
+          "share": 0.11996904024767802
+        },
+        {
+          "color": "#636267",
+          "share": 0.05456656346749226
+        }
+      ],
+      "confidence": 0.29760061919504643,
+      "background": "#e7e6f7",
+      "truth": {
+        "max": 90
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "gongfu",
+      "index": 7,
+      "text": "拾光逐梦年度盛典",
+      "box": [
+        1596,
+        736,
+        509,
+        64
+      ],
+      "p12": "#070808",
+      "w2": "#e7ebf6",
+      "w2Recomputed": "#e7ebf6",
+      "color": "#000000",
+      "candidates": [
+        {
+          "color": "#000000",
+          "share": 0.4247171453437772
+        },
+        {
+          "color": "#1d2021",
+          "share": 0.07647954743255005
+        },
+        {
+          "color": "#393f43",
+          "share": 0.08181026979982593
+        },
+        {
+          "color": "#5f6265",
+          "share": 0.054177545691906005
+        }
+      ],
+      "confidence": 0.33494342906875546,
+      "background": "#e1e9f7",
+      "truth": {
+        "max": 90
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "gongfu",
+      "index": 8,
+      "text": "共赴新程",
+      "box": [
+        2472,
+        332,
+        187,
+        579
+      ],
+      "p12": "#10100f",
+      "w2": "#10100f",
+      "w2Recomputed": "#10100f",
+      "color": "#10100f",
+      "candidates": [
+        {
+          "color": "#10100f",
+          "share": 0.6479246663009691
+        },
+        {
+          "color": "#edc4dc",
+          "share": 0.35143536295483635
+        },
+        {
+          "color": "#eedee1",
+          "share": 0.0006399707441945512
+        }
+      ],
+      "confidence": 0.7795849332601938,
+      "background": "#efc3d8",
+      "truth": {
+        "max": 90
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "gongfu",
+      "index": 9,
+      "text": "再启新篇",
+      "box": [
+        2647,
+        357,
+        59,
+        213
+      ],
+      "p12": "#0e0a0f",
+      "w2": "#e8bfdc",
+      "w2Recomputed": "#e8bfdc",
+      "color": "#030103",
+      "candidates": [
+        {
+          "color": "#030103",
+          "share": 0.3152439024390244
+        },
+        {
+          "color": "#231a22",
+          "share": 0.14390243902439023
+        },
+        {
+          "color": "#3d323f",
+          "share": 0.11402439024390244
+        },
+        {
+          "color": "#625161",
+          "share": 0.07317073170731707
+        }
+      ],
+      "confidence": 0.3130487804878049,
+      "background": "#dab4df",
+      "truth": {
+        "max": 90
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "gongfu",
+      "index": 10,
+      "text": "Happy Nevr Year",
+      "box": [
+        2714,
+        358,
+        47,
+        295
+      ],
+      "p12": "#100e10",
+      "w2": "#cba7df",
+      "w2Recomputed": "#cba7df",
+      "color": "#0c0a0d",
+      "candidates": [
+        {
+          "color": "#0c0a0d",
+          "share": 0.2750391236306729
+        },
+        {
+          "color": "#272126",
+          "share": 0.09507042253521127
+        },
+        {
+          "color": "#382c34",
+          "share": 0.15610328638497653
+        },
+        {
+          "color": "#6e5b69",
+          "share": 0.0892018779342723
+        }
+      ],
+      "confidence": 0.3050078247261346,
+      "background": "#e1b9dd",
+      "truth": {
+        "max": 90
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "gongfu",
+      "index": 11,
+      "text": "2027",
+      "box": [
+        974,
+        1587,
+        214,
+        96
+      ],
+      "p12": "#042e93",
+      "w2": "#042e93",
+      "w2Recomputed": "#042e93",
+      "color": "#042e93",
+      "candidates": [
+        {
+          "color": "#042e93",
+          "share": 0.9995835068721366
+        },
+        {
+          "color": "#102f7c",
+          "share": 0.00041649312786339027
+        }
+      ],
+      "confidence": 0.8499167013744273,
+      "background": "#dcd8f5",
+      "contrast": {
+        "maximum": 235,
+        "selectedContrast": 228,
+        "ratio": 0.9702127659574468,
+        "background": [
+          232,
+          214,
+          246
+        ],
+        "support": 8,
+        "stablePixels": 17273
+      }
+    },
+    {
+      "sample": "gongfu",
+      "index": 12,
+      "text": "Happy Year Of The Sheep",
+      "box": [
+        841,
+        1685,
+        485,
+        55
+      ],
+      "p12": "#072793",
+      "w2": "#052b97",
+      "w2Recomputed": "#052b97",
+      "color": "#022495",
+      "candidates": [
+        {
+          "color": "#022495",
+          "share": 0.4453537936913896
+        },
+        {
+          "color": "#2544a3",
+          "share": 0.09940323955669224
+        },
+        {
+          "color": "#475eb3",
+          "share": 0.07655583972719522
+        },
+        {
+          "color": "#000a84",
+          "share": 0.0023870417732310316
+        }
+      ],
+      "confidence": 0.3390707587382779,
+      "background": "#d3d7f5",
+      "truth": {
+        "near": "#052b97",
+        "tol": 40
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "gongfu",
+      "index": 13,
+      "text": "感恩同行",
+      "box": [
+        1727,
+        1631,
+        404,
+        108
+      ],
+      "p12": "#032b93",
+      "w2": "#032b93",
+      "w2Recomputed": "#032b93",
+      "color": "#032b93",
+      "candidates": [
+        {
+          "color": "#032b93",
+          "share": 0.8616214057507987
+        },
+        {
+          "color": "#0b287c",
+          "share": 0.007787539936102236
+        },
+        {
+          "color": "#c0cff1",
+          "share": 0.12899361022364217
+        },
+        {
+          "color": "#e8e2fc",
+          "share": 0.001597444089456869
+        }
+      ],
+      "confidence": 0.8223242811501598,
+      "background": "#c0d4f7",
+      "truth": {
+        "near": "#032b93",
+        "tol": 40
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "text-control",
+      "index": 0,
+      "text": "2",
+      "box": [
+        36,
+        75,
+        293,
+        398
+      ],
+      "p12": "#c4ced3",
+      "w2": "#c4ced3",
+      "w2Recomputed": "#c4ced3",
+      "color": "#c4ced3",
+      "candidates": [
+        {
+          "color": "#c4ced3",
+          "share": 1
+        }
+      ],
+      "confidence": 0.8500000000000001,
+      "background": "#fefefe",
+      "truth": {
+        "near": "#c4cdd2",
+        "tol": 20
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "text-control",
+      "index": 1,
+      "text": "0",
+      "box": [
+        332,
+        75,
+        300,
+        404
+      ],
+      "p12": "#c4cdd2",
+      "w2": "#c4cdd2",
+      "w2Recomputed": "#c4cdd2",
+      "color": "#c4cdd2",
+      "candidates": [
+        {
+          "color": "#c4cdd2",
+          "share": 1
+        }
+      ],
+      "confidence": 0.8500000000000001,
+      "background": "#fefefe",
+      "truth": {
+        "near": "#c4cdd2",
+        "tol": 20
+      },
+      "truthPass": true
+    },
+    {
+      "sample": "text-control",
+      "index": 2,
+      "text": "2",
+      "box": [
+        629,
+        75,
+        296,
+        398
+      ],
+      "p12": "#c4cdd2",
+      "w2": "#c4cdd2",
+      "w2Recomputed": "#c4cdd2",
+      "color": "#c4cdd2",
+      "candidates": [
+        {
+          "color": "#c4cdd2",
+          "share": 1
+        }
+      ],
+      "confidence": 0.8500000000000001,
+      "background": "#fefefe",
+      "truth": {
+        "near": "#c4cdd2",
+        "tol": 20
+      },
+      "truthPass": true
+    }
+  ],
+  "timings": [
+    {
+      "sample": "autumn",
+      "index": 0,
+      "pixels": 12212,
+      "p12": 22,
+      "w2": 55.899999998509884,
+      "current": 48.5
+    },
+    {
+      "sample": "autumn",
+      "index": 1,
+      "pixels": 28512,
+      "p12": 43.79999999888241,
+      "w2": 120.5,
+      "current": 96.20000000111759
+    },
+    {
+      "sample": "complex-41",
+      "index": 0,
+      "pixels": 9016,
+      "p12": 11.199999999254942,
+      "w2": 32.600000001490116,
+      "current": 30.799999998882413
+    },
+    {
+      "sample": "complex-41",
+      "index": 1,
+      "pixels": 4531,
+      "p12": 6.5,
+      "w2": 16.59999999962747,
+      "current": 18.5
+    },
+    {
+      "sample": "complex-41",
+      "index": 2,
+      "pixels": 65322,
+      "p12": 99.30000000074506,
+      "w2": 267.30000000074506,
+      "current": 170.09999999962747
+    },
+    {
+      "sample": "complex-41",
+      "index": 3,
+      "pixels": 57285,
+      "p12": 78,
+      "w2": 219.30000000074506,
+      "current": 125.19999999925494
+    },
+    {
+      "sample": "complex-41",
+      "index": 4,
+      "pixels": 85491,
+      "p12": 123.90000000037253,
+      "w2": 339.80000000074506,
+      "current": 284.2999999988824
+    },
+    {
+      "sample": "complex-41",
+      "index": 5,
+      "pixels": 29925,
+      "p12": 41.59999999962747,
+      "w2": 125.30000000074506,
+      "current": 115.90000000037253
+    },
+    {
+      "sample": "complex-41",
+      "index": 6,
+      "pixels": 8008,
+      "p12": 11,
+      "w2": 35.79999999888241,
+      "current": 24.600000001490116
+    },
+    {
+      "sample": "complex-41",
+      "index": 7,
+      "pixels": 24288,
+      "p12": 31.40000000037253,
+      "w2": 105.59999999962747,
+      "current": 48.79999999888241
+    },
+    {
+      "sample": "complex-41",
+      "index": 8,
+      "pixels": 49470,
+      "p12": 81.5,
+      "w2": 186.80000000074506,
+      "current": 131.59999999962747
+    },
+    {
+      "sample": "complex-41",
+      "index": 9,
+      "pixels": 6912,
+      "p12": 17.09999999962747,
+      "w2": 23.600000001490116,
+      "current": 15.299999998882413
+    },
+    {
+      "sample": "complex-41",
+      "index": 10,
+      "pixels": 38626,
+      "p12": 61.90000000037253,
+      "w2": 155.30000000074506,
+      "current": 99.40000000037253
+    },
+    {
+      "sample": "complex-41",
+      "index": 11,
+      "pixels": 5358,
+      "p12": 7.099999999627471,
+      "w2": 19.40000000037253,
+      "current": 14.099999999627471
+    },
+    {
+      "sample": "complex-41",
+      "index": 12,
+      "pixels": 4560,
+      "p12": 7.400000000372529,
+      "w2": 18.90000000037253,
+      "current": 12.099999999627471
+    },
+    {
+      "sample": "complex-41",
+      "index": 13,
+      "pixels": 4455,
+      "p12": 7.399999998509884,
+      "w2": 12.900000000372529,
+      "current": 8.400000000372529
+    },
+    {
+      "sample": "complex-41",
+      "index": 14,
+      "pixels": 5730,
+      "p12": 7.199999999254942,
+      "w2": 22.800000000745058,
+      "current": 11.900000000372529
+    },
+    {
+      "sample": "complex-41",
+      "index": 15,
+      "pixels": 9600,
+      "p12": 12.900000000372529,
+      "w2": 37.399999998509884,
+      "current": 17.5
+    },
+    {
+      "sample": "complex-41",
+      "index": 16,
+      "pixels": 9635,
+      "p12": 14.800000000745058,
+      "w2": 45.19999999925494,
+      "current": 22
+    },
+    {
+      "sample": "complex-41",
+      "index": 17,
+      "pixels": 8979,
+      "p12": 13.699999999254942,
+      "w2": 44,
+      "current": 19.800000000745058
+    },
+    {
+      "sample": "complex-41",
+      "index": 18,
+      "pixels": 5049,
+      "p12": 8.199999999254942,
+      "w2": 18.199999999254942,
+      "current": 9.5
+    },
+    {
+      "sample": "complex-41",
+      "index": 19,
+      "pixels": 37584,
+      "p12": 70.40000000037253,
+      "w2": 153.59999999962747,
+      "current": 94.10000000149012
+    },
+    {
+      "sample": "complex-41",
+      "index": 20,
+      "pixels": 8092,
+      "p12": 10.5,
+      "w2": 32.19999999925494,
+      "current": 15
+    },
+    {
+      "sample": "complex-41",
+      "index": 21,
+      "pixels": 7840,
+      "p12": 12.300000000745058,
+      "w2": 37.69999999925494,
+      "current": 16.300000000745058
+    },
+    {
+      "sample": "complex-42",
+      "index": 0,
+      "pixels": 48510,
+      "p12": 75,
+      "w2": 168.90000000037253,
+      "current": 95
+    },
+    {
+      "sample": "complex-42",
+      "index": 1,
+      "pixels": 9672,
+      "p12": 17.200000001117587,
+      "w2": 36,
+      "current": 18.09999999962747
+    },
+    {
+      "sample": "complex-43",
+      "index": 0,
+      "pixels": 17437,
+      "p12": 27.700000001117587,
+      "w2": 52.09999999962747,
+      "current": 34.09999999962747
+    },
+    {
+      "sample": "complex-43",
+      "index": 1,
+      "pixels": 16536,
+      "p12": 22.699999999254942,
+      "w2": 59.600000001490116,
+      "current": 34.29999999888241
+    },
+    {
+      "sample": "complex-43",
+      "index": 2,
+      "pixels": 12341,
+      "p12": 14.900000000372529,
+      "w2": 66.40000000037253,
+      "current": 36.90000000037253
+    },
+    {
+      "sample": "complex-43",
+      "index": 3,
+      "pixels": 7224,
+      "p12": 13.900000000372529,
+      "w2": 29.09999999962747,
+      "current": 16.299999998882413
+    },
+    {
+      "sample": "complex-43",
+      "index": 4,
+      "pixels": 1241,
+      "p12": 2.700000001117587,
+      "w2": 5.900000000372529,
+      "current": 3.099999999627471
+    },
+    {
+      "sample": "complex-43",
+      "index": 5,
+      "pixels": 1820,
+      "p12": 2.600000001490116,
+      "w2": 6.099999999627471,
+      "current": 4.299999998882413
+    },
+    {
+      "sample": "complex-43",
+      "index": 6,
+      "pixels": 3105,
+      "p12": 5.199999999254942,
+      "w2": 11,
+      "current": 7.5
+    },
+    {
+      "sample": "complex-43",
+      "index": 7,
+      "pixels": 520,
+      "p12": 1.400000000372529,
+      "w2": 2.899999998509884,
+      "current": 2.100000001490116
+    },
+    {
+      "sample": "complex-43",
+      "index": 8,
+      "pixels": 4004,
+      "p12": 6.900000000372529,
+      "w2": 13.800000000745058,
+      "current": 9.599999999627471
+    },
+    {
+      "sample": "complex-43",
+      "index": 9,
+      "pixels": 1024,
+      "p12": 1.5,
+      "w2": 3,
+      "current": 2.5
+    },
+    {
+      "sample": "complex-43",
+      "index": 10,
+      "pixels": 4060,
+      "p12": 5.699999999254942,
+      "w2": 16.199999999254942,
+      "current": 10.800000000745058
+    },
+    {
+      "sample": "complex-43",
+      "index": 11,
+      "pixels": 8610,
+      "p12": 12.699999999254942,
+      "w2": 30.40000000037253,
+      "current": 21.40000000037253
+    },
+    {
+      "sample": "complex-43",
+      "index": 12,
+      "pixels": 5576,
+      "p12": 7.099999999627471,
+      "w2": 18.09999999962747,
+      "current": 15.400000000372529
+    },
+    {
+      "sample": "complex-43",
+      "index": 13,
+      "pixels": 8241,
+      "p12": 11.699999999254942,
+      "w2": 41.40000000037253,
+      "current": 17
+    },
+    {
+      "sample": "complex-43",
+      "index": 14,
+      "pixels": 7659,
+      "p12": 11.700000001117587,
+      "w2": 29.299999998882413,
+      "current": 14.800000000745058
+    },
+    {
+      "sample": "complex-43",
+      "index": 15,
+      "pixels": 7704,
+      "p12": 12,
+      "w2": 30.09999999962747,
+      "current": 14.199999999254942
+    },
+    {
+      "sample": "complex-44",
+      "index": 0,
+      "pixels": 6726,
+      "p12": 10.099999999627471,
+      "w2": 34.19999999925494,
+      "current": 16.5
+    },
+    {
+      "sample": "complex-44",
+      "index": 1,
+      "pixels": 107304,
+      "p12": 171.59999999962747,
+      "w2": 430.2999999988824,
+      "current": 219.40000000037253
+    },
+    {
+      "sample": "complex-44",
+      "index": 2,
+      "pixels": 5891,
+      "p12": 7,
+      "w2": 22.700000001117587,
+      "current": 11.799999998882413
+    },
+    {
+      "sample": "complex-44",
+      "index": 3,
+      "pixels": 13135,
+      "p12": 18.5,
+      "w2": 54.30000000074506,
+      "current": 28.09999999962747
+    },
+    {
+      "sample": "complex-44",
+      "index": 4,
+      "pixels": 7546,
+      "p12": 10.400000000372529,
+      "w2": 28.90000000037253,
+      "current": 15.699999999254942
+    },
+    {
+      "sample": "complex-44",
+      "index": 5,
+      "pixels": 8844,
+      "p12": 11.300000000745058,
+      "w2": 42.5,
+      "current": 17.199999999254942
+    },
+    {
+      "sample": "complex-44",
+      "index": 6,
+      "pixels": 7350,
+      "p12": 9.900000000372529,
+      "w2": 28.299999998882413,
+      "current": 17.5
+    },
+    {
+      "sample": "complex-44",
+      "index": 7,
+      "pixels": 12960,
+      "p12": 18,
+      "w2": 44,
+      "current": 23.200000001117587
+    },
+    {
+      "sample": "complex-44",
+      "index": 8,
+      "pixels": 10000,
+      "p12": 12.5,
+      "w2": 35.79999999888241,
+      "current": 27.5
+    },
+    {
+      "sample": "complex-44",
+      "index": 9,
+      "pixels": 6000,
+      "p12": 6.800000000745058,
+      "w2": 20.40000000037253,
+      "current": 12.900000000372529
+    },
+    {
+      "sample": "complex-44",
+      "index": 10,
+      "pixels": 7320,
+      "p12": 9.199999999254942,
+      "w2": 26.5,
+      "current": 14.199999999254942
+    },
+    {
+      "sample": "complex-44",
+      "index": 11,
+      "pixels": 13552,
+      "p12": 18.40000000037253,
+      "w2": 51,
+      "current": 25.5
+    },
+    {
+      "sample": "complex-44",
+      "index": 12,
+      "pixels": 8277,
+      "p12": 11.300000000745058,
+      "w2": 34.19999999925494,
+      "current": 17.5
+    },
+    {
+      "sample": "complex-44",
+      "index": 13,
+      "pixels": 6880,
+      "p12": 10.700000001117587,
+      "w2": 23.59999999962747,
+      "current": 13.599999999627471
+    },
+    {
+      "sample": "complex-44",
+      "index": 14,
+      "pixels": 9455,
+      "p12": 15.699999999254942,
+      "w2": 37.5,
+      "current": 18.200000001117587
+    },
+    {
+      "sample": "complex-44",
+      "index": 15,
+      "pixels": 1054,
+      "p12": 1.599999999627471,
+      "w2": 3.300000000745058,
+      "current": 3.699999999254942
+    },
+    {
+      "sample": "complex-44",
+      "index": 16,
+      "pixels": 7956,
+      "p12": 12.099999999627471,
+      "w2": 28.90000000037253,
+      "current": 15
+    },
+    {
+      "sample": "complex-44",
+      "index": 17,
+      "pixels": 7656,
+      "p12": 11.400000000372529,
+      "w2": 30,
+      "current": 14
+    },
+    {
+      "sample": "complex-45",
+      "index": 0,
+      "pixels": 63154,
+      "p12": 103.69999999925494,
+      "w2": 268.7000000011176,
+      "current": 146.69999999925494
+    },
+    {
+      "sample": "complex-45",
+      "index": 1,
+      "pixels": 59984,
+      "p12": 110.30000000074506,
+      "w2": 265.7999999988824,
+      "current": 123
+    },
+    {
+      "sample": "complex-45",
+      "index": 2,
+      "pixels": 11024,
+      "p12": 15.5,
+      "w2": 39,
+      "current": 22.90000000037253
+    },
+    {
+      "sample": "complex-45",
+      "index": 3,
+      "pixels": 37145,
+      "p12": 55.70000000111759,
+      "w2": 138.40000000037253,
+      "current": 66.79999999888241
+    },
+    {
+      "sample": "complex-45",
+      "index": 4,
+      "pixels": 10230,
+      "p12": 13.5,
+      "w2": 32.90000000037253,
+      "current": 18.09999999962747
+    },
+    {
+      "sample": "complex-45",
+      "index": 5,
+      "pixels": 13055,
+      "p12": 19.5,
+      "w2": 40.30000000074506,
+      "current": 24.40000000037253
+    },
+    {
+      "sample": "complex-45",
+      "index": 6,
+      "pixels": 5365,
+      "p12": 7.5,
+      "w2": 17.5,
+      "current": 10.599999999627471
+    },
+    {
+      "sample": "complex-45",
+      "index": 7,
+      "pixels": 1178,
+      "p12": 1.900000000372529,
+      "w2": 4.200000001117587,
+      "current": 3.899999998509884
+    },
+    {
+      "sample": "complex-45",
+      "index": 8,
+      "pixels": 9072,
+      "p12": 13,
+      "w2": 36,
+      "current": 17.40000000037253
+    },
+    {
+      "sample": "complex-45",
+      "index": 9,
+      "pixels": 8600,
+      "p12": 11.900000000372529,
+      "w2": 32.90000000037253,
+      "current": 17.90000000037253
+    },
+    {
+      "sample": "complex-45",
+      "index": 10,
+      "pixels": 5796,
+      "p12": 8.300000000745058,
+      "w2": 19.59999999962747,
+      "current": 12.599999999627471
+    },
+    {
+      "sample": "complex-45",
+      "index": 11,
+      "pixels": 850,
+      "p12": 1.299999998882413,
+      "w2": 2.900000000372529,
+      "current": 1.900000000372529
+    },
+    {
+      "sample": "complex-45",
+      "index": 12,
+      "pixels": 3060,
+      "p12": 4.300000000745058,
+      "w2": 10.900000000372529,
+      "current": 6.5
+    },
+    {
+      "sample": "complex-45",
+      "index": 13,
+      "pixels": 5049,
+      "p12": 7.700000001117587,
+      "w2": 19.5,
+      "current": 9.799999998882413
+    },
+    {
+      "sample": "exhibition",
+      "index": 0,
+      "pixels": 52680,
+      "p12": 87.5,
+      "w2": 201.89999999850988,
+      "current": 112.90000000037253
+    },
+    {
+      "sample": "exhibition",
+      "index": 1,
+      "pixels": 41208,
+      "p12": 66.5,
+      "w2": 157.2000000011176,
+      "current": 78.79999999888241
+    },
+    {
+      "sample": "exhibition",
+      "index": 2,
+      "pixels": 680901,
+      "p12": 1362,
+      "w2": 2952.9000000003725,
+      "current": 265.40000000037253
+    },
+    {
+      "sample": "exhibition",
+      "index": 3,
+      "pixels": 27995,
+      "p12": 41.19999999925494,
+      "w2": 105.10000000149012,
+      "current": 47.29999999888241
+    },
+    {
+      "sample": "exhibition",
+      "index": 4,
+      "pixels": 54557,
+      "p12": 89.30000000074506,
+      "w2": 197.90000000037253,
+      "current": 114.29999999888241
+    },
+    {
+      "sample": "exhibition",
+      "index": 5,
+      "pixels": 21669,
+      "p12": 38.5,
+      "w2": 84.20000000111759,
+      "current": 46.899999998509884
+    },
+    {
+      "sample": "exhibition",
+      "index": 6,
+      "pixels": 52998,
+      "p12": 98.20000000111759,
+      "w2": 220.90000000037253,
+      "current": 111.39999999850988
+    },
+    {
+      "sample": "exhibition",
+      "index": 7,
+      "pixels": 10032,
+      "p12": 16,
+      "w2": 35.5,
+      "current": 20.299999998882413
+    },
+    {
+      "sample": "exhibition",
+      "index": 8,
+      "pixels": 46460,
+      "p12": 82.20000000111759,
+      "w2": 176,
+      "current": 121.5
+    },
+    {
+      "sample": "exhibition",
+      "index": 9,
+      "pixels": 45696,
+      "p12": 71.19999999925494,
+      "w2": 188.69999999925494,
+      "current": 90.10000000149012
+    },
+    {
+      "sample": "exhibition",
+      "index": 10,
+      "pixels": 16100,
+      "p12": 19.899999998509884,
+      "w2": 54.90000000037253,
+      "current": 29
+    },
+    {
+      "sample": "exhibition",
+      "index": 11,
+      "pixels": 154693,
+      "p12": 197.5,
+      "w2": 496.2000000011176,
+      "current": 383.5
+    },
+    {
+      "sample": "exhibition",
+      "index": 12,
+      "pixels": 277711,
+      "p12": 484.40000000037253,
+      "w2": 1513.2999999988824,
+      "current": 267.80000000074506
+    },
+    {
+      "sample": "exhibition",
+      "index": 13,
+      "pixels": 325042,
+      "p12": 695.9000000003725,
+      "w2": 1397.7000000011176,
+      "current": 239.5
+    },
+    {
+      "sample": "exhibition",
+      "index": 14,
+      "pixels": 57362,
+      "p12": 77.89999999850988,
+      "w2": 235.40000000037253,
+      "current": 120
+    },
+    {
+      "sample": "exhibition",
+      "index": 15,
+      "pixels": 154560,
+      "p12": 184.80000000074506,
+      "w2": 531.5999999996275,
+      "current": 402.09999999962747
+    },
+    {
+      "sample": "exhibition",
+      "index": 16,
+      "pixels": 141700,
+      "p12": 246.5,
+      "w2": 506.6000000014901,
+      "current": 391.2999999988824
+    },
+    {
+      "sample": "exhibition",
+      "index": 17,
+      "pixels": 164680,
+      "p12": 204.2000000011176,
+      "w2": 593.6999999992549,
+      "current": 411.7000000011176
+    },
+    {
+      "sample": "gongfu",
+      "index": 0,
+      "pixels": 12654,
+      "p12": 28,
+      "w2": 43.09999999962747,
+      "current": 23
+    },
+    {
+      "sample": "gongfu",
+      "index": 1,
+      "pixels": 32868,
+      "p12": 43.30000000074506,
+      "w2": 127.90000000037253,
+      "current": 63.09999999962747
+    },
+    {
+      "sample": "gongfu",
+      "index": 2,
+      "pixels": 34632,
+      "p12": 45.30000000074506,
+      "w2": 121.79999999888241,
+      "current": 75.30000000074506
+    },
+    {
+      "sample": "gongfu",
+      "index": 3,
+      "pixels": 36064,
+      "p12": 39.79999999888241,
+      "w2": 142.5,
+      "current": 69.10000000149012
+    },
+    {
+      "sample": "gongfu",
+      "index": 4,
+      "pixels": 29640,
+      "p12": 33.40000000037253,
+      "w2": 111.29999999888241,
+      "current": 60.30000000074506
+    },
+    {
+      "sample": "gongfu",
+      "index": 5,
+      "pixels": 115857,
+      "p12": 162,
+      "w2": 641.1999999992549,
+      "current": 257.30000000074506
+    },
+    {
+      "sample": "gongfu",
+      "index": 6,
+      "pixels": 7632,
+      "p12": 7.700000001117587,
+      "w2": 45.29999999888241,
+      "current": 17.90000000037253
+    },
+    {
+      "sample": "gongfu",
+      "index": 7,
+      "pixels": 32576,
+      "p12": 40.5,
+      "w2": 116.09999999962747,
+      "current": 73.70000000111759
+    },
+    {
+      "sample": "gongfu",
+      "index": 8,
+      "pixels": 108273,
+      "p12": 135.89999999850988,
+      "w2": 417.80000000074506,
+      "current": 206.90000000037253
+    },
+    {
+      "sample": "gongfu",
+      "index": 9,
+      "pixels": 12567,
+      "p12": 17.299999998882413,
+      "w2": 42.5,
+      "current": 25.40000000037253
+    },
+    {
+      "sample": "gongfu",
+      "index": 10,
+      "pixels": 13865,
+      "p12": 16.100000001490116,
+      "w2": 49.59999999962747,
+      "current": 26.799999998882413
+    },
+    {
+      "sample": "gongfu",
+      "index": 11,
+      "pixels": 20544,
+      "p12": 24.59999999962747,
+      "w2": 83.5,
+      "current": 45.5
+    },
+    {
+      "sample": "gongfu",
+      "index": 12,
+      "pixels": 26675,
+      "p12": 31.899999998509884,
+      "w2": 107.10000000149012,
+      "current": 51.19999999925494
+    },
+    {
+      "sample": "gongfu",
+      "index": 13,
+      "pixels": 43632,
+      "p12": 51.19999999925494,
+      "w2": 173.30000000074506,
+      "current": 77.09999999962747
+    },
+    {
+      "sample": "text-control",
+      "index": 0,
+      "pixels": 116614,
+      "p12": 179.2000000011176,
+      "w2": 436.69999999925494,
+      "current": 328.30000000074506
+    },
+    {
+      "sample": "text-control",
+      "index": 1,
+      "pixels": 121200,
+      "p12": 210.09999999962747,
+      "w2": 459.30000000074506,
+      "current": 364.59999999962747
+    },
+    {
+      "sample": "text-control",
+      "index": 2,
+      "pixels": 117808,
+      "p12": 218,
+      "w2": 443.5,
+      "current": 317.7999999988824
+    }
+  ],
+  "benchmarks": [
+    {
+      "sample": "exhibition",
+      "index": 2,
+      "pixels": 680901,
+      "w2": [
+        2859.4000000003725,
+        2869.4000000003725,
+        2892.9000000003725
+      ],
+      "current": [
+        268,
+        271.3999999985099,
+        295.69999999925494
+      ],
+      "w2Median": 2869.4000000003725,
+      "currentMedian": 271.3999999985099,
+      "ratio": 0.0945842336371627
+    },
+    {
+      "sample": "exhibition",
+      "index": 13,
+      "pixels": 325042,
+      "w2": [
+        1311,
+        1315.300000000745,
+        1347.5999999996275
+      ],
+      "current": [
+        242.19999999925494,
+        252.30000000074506,
+        276.7000000011176
+      ],
+      "w2Median": 1315.300000000745,
+      "currentMedian": 252.30000000074506,
+      "ratio": 0.19181935680118767
+    }
+  ],
+  "crops": [],
+  "summary": {
+    "rows": 109,
+    "truth": 78,
+    "truthPassed": 78,
+    "invariants": 31,
+    "invariantsPassed": 31,
+    "failures": [],
+    "invariantFailures": []
+  }
+}

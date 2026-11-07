@@ -1,0 +1,49 @@
+{
+  "checks": [
+    {
+      "command": "node scripts/p13-multisample.mjs --dry-run",
+      "exitCode": 0,
+      "sampleCount": 10,
+      "flowErrors": 0,
+      "psdReadBack": 10,
+      "pngCount": 50,
+      "pdf": "simulated",
+      "pythonStarts": 0,
+      "localCalls": 183
+    },
+    {
+      "command": "node node_modules/typescript/bin/tsc --noEmit",
+      "exitCode": 0
+    },
+    {
+      "command": "node --check scripts/p13-multisample.mjs",
+      "exitCode": 0
+    },
+    {
+      "command": "独立产物完整性、源码哈希与 helper 兼容性检查",
+      "exitCode": 0
+    }
+  ],
+  "sourceHashes": {
+    "src/core/quickElements.ts": "0474097919123d4e40d285aeab53004b8199ee2695b899fa4c4f81338e2883ed",
+    "src/core/quickElementRules.ts": "9e68b2ca9da10a9182598d1f3703e9cdf5b916621cc3beb9919339cec1589243",
+    "src/core/partsText.ts": "fef64fa6a14690fa76b6bb9ae865dad59a5700aa84f5f7783b9a37071cbf2552",
+    "src/core/partsTextColor.ts": "e9ce78d80622f55d5e052df4fd513b3659e5328618b1fc3113bea787e5be6f5f",
+    "src/core/partsTextSheet.ts": "59ce00bdaf62ef2351a65c16fc221e9d2a16129c1ea959f5ebbbe79e79e54c22",
+    "src/core/partsFontMatch.ts": "4335eda3ce1c4928dfa6136b80b50ce561b78842c89d404f5596fe1831e15174",
+    "src/core/partsPixelWorker.ts": "fbdf826568bb4888ca0f5bd85051af811a4506e6f8e1229cd0387d508c911417",
+    "src/core/partsAssembly.ts": "be411f6772d3d20c612e4408f097eb89e1e1c8bebbe49cdefc7e4e6f504ee996",
+    "src/core/layering.ts": "be4ab1d02c13c0933420635a17570b51918ff9662992ace87ba5ab5881410476",
+    "src-tauri/src/export.rs": "4a4fbcc582476810e6fa924a5ade4d4175faeae2c79887519ed42939d1407406",
+    "tools/poster/worker.py": "bfb65336d45c68af704c5804cef4f8eb24fcfbfc446fb8f71aecfd23f97c5c8e",
+    "scripts/p13-local-runner.mjs": "b26951563cec725b1d1359962e24cbe20f68b399bcf408737b259264804f4b26",
+    "scripts/p13-multisample.mjs": "bd991c94645747458f796340352867f9fc8bbf085f71d8061407669c627bbd3c"
+  },
+  "notVerified": [
+    "真实 OCR / LaMa",
+    "原生 Rust PDF 编译与可检索文字",
+    "真实图片的颜色、字体、去字质量",
+    "Photoshop / 原生 GUI"
+  ],
+  "evidenceBytes": 886894
+}

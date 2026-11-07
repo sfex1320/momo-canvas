@@ -1,0 +1,64 @@
+{
+  "psdList": "MOMO 字体清单\r\n编辑文字需在目标电脑安装同名字体。\r\n仅附带已知文件路径的开源字体；找不到文件的会在清单中说明。当前本机字体表未提供路径时，仅输出清单。\r\n\r\n字体：Noto Sans\r\nPostScript：NotoSans\r\n是否开源：是（沿用本机字体名称判定，许可请以字体发行说明为准）\r\n字体文件：已附带 fonts/NotoSans.ttf\r\n用于文字：\r\n  字体件 0：2027\r\n\r\n字体：Arial\r\nPostScript：Arial\r\n是否开源：未识别为开源，仅列名称，不复制\r\n字体文件：非开源字体不复制\r\n用于文字：\r\n  字体件 1：2027\r\n\r\n字体：Noto Serif\r\nPostScript：NotoSerif\r\n是否开源：是（沿用本机字体名称判定，许可请以字体发行说明为准）\r\n字体文件：产品字体表未提供可用路径，未附带文件\r\n用于文字：\r\n  字体件 2：2027\r\n",
+  "calls": [
+    {
+      "from": "G:/fixture/open.ttf",
+      "to": "/export/fonts/NotoSans.ttf"
+    },
+    {
+      "from": "G:/fixture/open.ttf",
+      "to": "/export/fonts/NotoSans.ttf"
+    }
+  ],
+  "included": {
+    "files": [
+      "01-字体件_0.png",
+      "01-字体件_0_原高清.png",
+      "01-字体件_0_文字1.png",
+      "02-字体件_1.png",
+      "02-字体件_1_原高清.png",
+      "02-字体件_1_文字1.png",
+      "03-字体件_2.png",
+      "03-字体件_2_原高清.png",
+      "03-字体件_2_文字1.png",
+      "原总稿.png",
+      "组装合成图.png",
+      "素材信息.json",
+      "fonts/",
+      "fonts/NotoSans.ttf",
+      "字体清单.txt"
+    ],
+    "bytes": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "list": "MOMO 字体清单\r\n编辑文字需在目标电脑安装同名字体。\r\n仅附带已知文件路径的开源字体；找不到文件的会在清单中说明。当前本机字体表未提供路径时，仅输出清单。\r\n\r\n字体：Noto Sans\r\nPostScript：NotoSans\r\n是否开源：是（沿用本机字体名称判定，许可请以字体发行说明为准）\r\n字体文件：已附带 fonts/NotoSans.ttf\r\n用于文字：\r\n  字体件 0：2027\r\n\r\n字体：Arial\r\nPostScript：Arial\r\n是否开源：未识别为开源，仅列名称，不复制\r\n字体文件：非开源字体不复制\r\n用于文字：\r\n  字体件 1：2027\r\n\r\n字体：Noto Serif\r\nPostScript：NotoSerif\r\n是否开源：是（沿用本机字体名称判定，许可请以字体发行说明为准）\r\n字体文件：产品字体表未提供可用路径，未附带文件\r\n用于文字：\r\n  字体件 2：2027\r\n"
+  },
+  "excluded": {
+    "files": [
+      "01-字体件_0.png",
+      "01-字体件_0_原高清.png",
+      "01-字体件_0_文字1.png",
+      "02-字体件_1.png",
+      "02-字体件_1_原高清.png",
+      "02-字体件_1_文字1.png",
+      "03-字体件_2.png",
+      "03-字体件_2_原高清.png",
+      "03-字体件_2_文字1.png",
+      "原总稿.png",
+      "组装合成图.png",
+      "素材信息.json",
+      "字体清单.txt"
+    ],
+    "list": "MOMO 字体清单\r\n编辑文字需在目标电脑安装同名字体。\r\n仅附带已知文件路径的开源字体；找不到文件的会在清单中说明。当前本机字体表未提供路径时，仅输出清单。\r\n\r\n字体：Noto Sans\r\nPostScript：NotoSans\r\n是否开源：是（沿用本机字体名称判定，许可请以字体发行说明为准）\r\n字体文件：未选择附带字体文件\r\n用于文字：\r\n  字体件 0：2027\r\n\r\n字体：Arial\r\nPostScript：Arial\r\n是否开源：未识别为开源，仅列名称，不复制\r\n字体文件：非开源字体不复制\r\n用于文字：\r\n  字体件 1：2027\r\n\r\n字体：Noto Serif\r\nPostScript：NotoSerif\r\n是否开源：是（沿用本机字体名称判定，许可请以字体发行说明为准）\r\n字体文件：产品字体表未提供可用路径，未附带文件\r\n用于文字：\r\n  字体件 2：2027\r\n"
+  },
+  "failureList": "MOMO 字体清单\r\n编辑文字需在目标电脑安装同名字体。\r\n仅附带已知文件路径的开源字体；找不到文件的会在清单中说明。当前本机字体表未提供路径时，仅输出清单。\r\n\r\n字体：Noto Sans\r\nPostScript：NotoSans\r\n是否开源：是（沿用本机字体名称判定，许可请以字体发行说明为准）\r\n字体文件：附带失败：隔离复制失败\r\n用于文字：\r\n  字体件 0：2027\r\n\r\n字体：Arial\r\nPostScript：Arial\r\n是否开源：未识别为开源，仅列名称，不复制\r\n字体文件：非开源字体不复制\r\n用于文字：\r\n  字体件 1：2027\r\n\r\n字体：Noto Serif\r\nPostScript：NotoSerif\r\n是否开源：是（沿用本机字体名称判定，许可请以字体发行说明为准）\r\n字体文件：产品字体表未提供可用路径，未附带文件\r\n用于文字：\r\n  字体件 2：2027\r\n",
+  "requests": 0,
+  "productionTable": {
+    "count": 1654,
+    "paths": 0
+  }
+}

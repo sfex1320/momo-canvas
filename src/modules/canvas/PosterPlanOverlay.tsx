@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import type {PosterBox,PosterPlanLayer} from '../../core/types';
-import {dragPosterPlanBox,type PosterPlanHandle} from '../../core/poster/manualPlan';
+import {clampPosterPlanBox,dragPosterPlanBox,type PosterPlanHandle} from '../../core/poster/manualPlan';
 import {IcLock} from '../../ui/icons';
 
 /** 复用原图预览定位元素，拖动预览只在松手后提交一次草稿。 */
@@ -61,15 +61,19 @@ function LegacyPlanOverlay({plan,selectedId,size,disabled,onSelect,onChange,aspe
 function PartsSelectionOverlay({plan,selectedId,size,disabled,readOnly,locked,onUnlock,selection}:OverlayProps&{selection:PartsSelection}){
  const MODIFIED_CLICK_SLOP=6,CLICK_SLOP=3; // CSS 像素：修饰键点击容忍手抖，普通拖动保持原阈值。
  const layers=plan.filter(i=>i.role!=='background'&&i.role!=='text'),stacked=[...layers].sort((a,b)=>b.box[2]*b.box[3]-a.box[2]*a.box[3]);
- type Gesture={x:number;y:number;width:number;height:number;left:number;top:number;hit?:string;handle:PosterPlanHandle;ids:string[];base:string[];boxes:{id:string;box:PosterBox}[];rubber:boolean;toggle:boolean;shift:boolean;alt:boolean;moved:boolean};
+ type Handle=PosterPlanHandle|'n'|'s'|'w'|'e';
+ type Gesture={x:number;y:number;width:number;height:number;left:number;top:number;hit?:string;handle:Handle;ids:string[];base:string[];boxes:{id:string;box:PosterBox}[];bounds?:PosterBox;next?:{id:string;box:PosterBox}[];rubber:boolean;toggle:boolean;shift:boolean;alt:boolean;moved:boolean};
  const gesture=useRef<Gesture|null>(null),[draft,setDraft]=useState<{id:string;box:PosterBox}[]>([]),[rubber,setRubber]=useState<PosterBox|null>(null);
  const rootRef=useRef<HTMLDivElement>(null),cancelGesture=useRef<()=>boolean>(()=>false);
  useEffect(()=>{const root=rootRef.current, cancel=(e:Event)=>{if(cancelGesture.current())e.preventDefault();};root?.addEventListener('parts-cancel-gesture',cancel);return()=>root?.removeEventListener('parts-cancel-gesture',cancel);},[]);
  const toggle=(id:string,base=selection.ids)=>base.includes(id)?base.filter(v=>v!==id):[...base,id];
+ const enclosing=(boxes:PosterBox[]):PosterBox=>{const x=Math.min(...boxes.map(b=>b[0])),y=Math.min(...boxes.map(b=>b[1]));return [x,y,Math.max(...boxes.map(b=>b[0]+b[2]))-x,Math.max(...boxes.map(b=>b[1]+b[3]))-y];};
+ const selected=layers.filter(i=>selection.ids.includes(i.id)),lockedCount=selected.filter(i=>locked?.(i.id)).length;
+ const bounds=selected.length>=2?enclosing(selected.map(i=>draft.find(d=>d.id===i.id)?.box??i.box)):undefined;
  const finish=(cancel=false)=>{const g=gesture.current;gesture.current=null;rootRef.current?.removeAttribute('data-parts-gesture');
   if(g&&cancel)selection.onChange(g.base);
-  if(g&&!cancel&&!disabled){if(!g.moved||g.toggle&&!g.shift){if(g.hit)selection.onChange(g.toggle?toggle(g.hit,g.base):[g.hit]);else selection.onChange(g.toggle?g.base:[]);}
-   else if(!g.rubber&&!readOnly&&draft.length)selection.onBoxes(draft);}
+  if(g&&!cancel&&!disabled){if(!g.moved||g.toggle&&!g.shift){if(g.bounds)return;if(g.hit)selection.onChange(g.toggle?toggle(g.hit,g.base):[g.hit]);else selection.onChange(g.toggle?g.base:[]);}
+   else if(!g.rubber&&!readOnly&&g.next?.length)selection.onBoxes(g.next);}
   setDraft([]);setRubber(null);
  };
  cancelGesture.current=()=>{if(!gesture.current)return false;finish(true);return true;};
@@ -77,11 +81,11 @@ function PartsSelectionOverlay({plan,selectedId,size,disabled,readOnly,locked,on
   if(disabled||e.button!==0||(e.target as HTMLElement).closest('.qe-overlay-lock'))return;e.preventDefault();e.stopPropagation();
   const root=e.currentTarget,rect=root.getBoundingClientRect(),x=(e.clientX-rect.left)/rect.width,y=(e.clientY-rect.top)/rect.height;
   const hits=layers.filter(i=>x>=i.box[0]&&y>=i.box[1]&&x<=i.box[0]+i.box[2]&&y<=i.box[1]+i.box[3]).sort((a,b)=>a.box[2]*a.box[3]-b.box[2]*b.box[3]);
-  const handle=(e.target as HTMLElement).dataset.resize as PosterPlanHandle|undefined;
-  const hit=e.altKey&&hits.length?hits[(hits.findIndex(i=>i.id===selectedId)+1)%hits.length]:e.ctrlKey||e.metaKey?hits[0]:e.shiftKey?(hits.find(i=>!selection.ids.includes(i.id))??hits[0]):handle?layers.find(i=>i.id===selectedId):hits[0];
-  const base=[...selection.ids],modified=e.shiftKey||e.ctrlKey||e.metaKey,ids=hit?(base.includes(hit.id)?base:[hit.id]):[];
+  const handle=(e.target as HTMLElement).dataset.resize as Handle|undefined,group=!!(e.target as HTMLElement).dataset.groupResize;
+  const hit=handle?layers.find(i=>i.id===selectedId):e.altKey&&hits.length?hits[(hits.findIndex(i=>i.id===selectedId)+1)%hits.length]:e.ctrlKey||e.metaKey?hits[0]:e.shiftKey?(hits.find(i=>!selection.ids.includes(i.id))??hits[0]):hits[0];
+  const base=[...selection.ids],modified=!handle&&(e.shiftKey||e.ctrlKey||e.metaKey),ids=group?base:hit?(base.includes(hit.id)?base:[hit.id]):[];
   const boxes=layers.filter(i=>ids.includes(i.id)&&!locked?.(i.id)).map(i=>({id:i.id,box:[...i.box] as PosterBox}));
-  gesture.current={x:e.clientX,y:e.clientY,width:rect.width,height:rect.height,left:rect.left,top:rect.top,hit:hit?.id,handle:handle??'move',ids,base,boxes,rubber:!e.ctrlKey&&!e.metaKey&&(e.shiftKey||!hit),toggle:modified,shift:e.shiftKey&&!e.ctrlKey&&!e.metaKey,alt:e.altKey,moved:false};
+  gesture.current={x:e.clientX,y:e.clientY,width:rect.width,height:rect.height,left:rect.left,top:rect.top,hit:hit?.id,handle:handle??'move',ids,base,boxes,bounds:group?bounds:undefined,rubber:!handle&&!e.ctrlKey&&!e.metaKey&&(e.shiftKey||!hit),toggle:modified,shift:!handle&&e.shiftKey&&!e.ctrlKey&&!e.metaKey,alt:!handle&&e.altKey,moved:false};
   root.dataset.partsGesture='true';
   (hit?Array.from(root.querySelectorAll<HTMLButtonElement>('[data-selection-id]')).find(el=>el.dataset.selectionId===hit.id):root)?.focus({preventScroll:true});root.setPointerCapture(e.pointerId);
   if(hit&&!modified&&!base.includes(hit.id))selection.onChange([hit.id]);
@@ -97,8 +101,20 @@ function PartsSelectionOverlay({plan,selectedId,size,disabled,readOnly,locked,on
   if(g.handle==='move'){
    dx=Math.max(Math.max(...g.boxes.map(i=>-i.box[0])),Math.min(dx,Math.min(...g.boxes.map(i=>1-i.box[0]-i.box[2]))));
    dy=Math.max(Math.max(...g.boxes.map(i=>-i.box[1])),Math.min(dy,Math.min(...g.boxes.map(i=>1-i.box[1]-i.box[3]))));
-   setDraft(g.boxes.map(i=>({id:i.id,box:[i.box[0]+dx,i.box[1]+dy,i.box[2],i.box[3]]})));
-  }else {const i=g.boxes.find(i=>i.id===g.hit);if(i)setDraft([{id:i.id,box:dragPosterPlanBox(i.box,dx,dy,g.handle,[1/size.width,1/size.height])}]);}
+   g.next=g.boxes.map(i=>({id:i.id,box:[i.box[0]+dx,i.box[1]+dy,i.box[2],i.box[3]]}));
+  }else if(g.bounds){
+   const [x,y,w,h]=g.bounds,axisX=/[we]/.test(g.handle),axisY=/[ns]/.test(g.handle),center=e.altKey,ratio=e.shiftKey&&axisX&&axisY;
+   const ax=center?x+w/2:g.handle.includes('w')?x+w:x,ay=center?y+h/2:g.handle.includes('n')?y+h:y;
+   let sx=axisX?1+(g.handle.includes('w')?-dx:dx)/w*(center?2:1):1,sy=axisY?1+(g.handle.includes('n')?-dy:dy)/h*(center?2:1):1;
+   // 先约束整个仿射变换，避免逐框夹紧导致相对位置或比例漂移。
+   const limit=(start:number,length:number,anchor:number)=>Math.min(...[start-anchor,start+length-anchor].filter(v=>v!==0).map(v=>v>0?(1-anchor)/v:-anchor/v));
+   const minX=Math.max(...g.boxes.map(i=>1/size.width/i.box[2])),minY=Math.max(...g.boxes.map(i=>1/size.height/i.box[3]));
+   const maxX=limit(x,w,ax),maxY=limit(y,h,ay),clamp=(v:number,min:number,max:number)=>Math.max(min,Math.min(max,v));
+   if(ratio)sx=sy=clamp(Math.abs(sx-1)>=Math.abs(sy-1)?sx:sy,Math.max(minX,minY),Math.min(maxX,maxY));
+   else {if(axisX)sx=clamp(sx,minX,maxX);if(axisY)sy=clamp(sy,minY,maxY);}
+   g.next=g.boxes.map(i=>({id:i.id,box:clampPosterPlanBox([ax+(i.box[0]-ax)*sx,ay+(i.box[1]-ay)*sy,i.box[2]*sx,i.box[3]*sy],[1/size.width,1/size.height])}));
+  }else {const i=g.boxes.find(i=>i.id===g.hit);if(i)g.next=[{id:i.id,box:dragPosterPlanBox(i.box,dx,dy,g.handle as PosterPlanHandle,[1/size.width,1/size.height])}];}
+  if(g.next)setDraft(g.next);
  }} onPointerUp={()=>finish()} onPointerCancel={()=>finish(true)} onLostPointerCapture={()=>{if(gesture.current)finish(true);}} tabIndex={-1}>
  {layers.map(layer=>{const box=draft.find(i=>i.id===layer.id)?.box??layer.box,selected=selection.ids.includes(layer.id),primary=selected&&selectedId===layer.id,boxLocked=!!locked?.(layer.id);
   return <button type="button" key={layer.id} data-selection-id={layer.id} className={`poster-plan-box${primary?' on':''}${selected?' merge-selected':''}`} aria-label={`编辑元素范围：${layer.name}`} aria-pressed={selected} data-merge-selected={selected} disabled={disabled}
@@ -107,9 +123,13 @@ function PartsSelectionOverlay({plan,selectedId,size,disabled,readOnly,locked,on
    onClick={e=>{if(e.detail===0)selection.onChange(e.shiftKey||e.ctrlKey||e.metaKey?toggle(layer.id):[layer.id]);}}>
    <span className="poster-plan-box-name">{layer.name}</span>
    {boxLocked&&<span className="qe-overlay-lock" role="button" tabIndex={disabled?-1:0} aria-label={`解锁识别框：${layer.name}`} title="已完成重绘，点击解锁识别框" onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();if(!disabled&&!readOnly)onUnlock?.(layer.id);}} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();if(!disabled&&!readOnly)onUnlock?.(layer.id);}}}><IcLock size={14}/></span>}
-   {primary&&!readOnly&&!boxLocked&&(['nw','ne','sw','se'] as const).map(handle=><span key={handle} data-resize={handle} className={`poster-plan-handle ${handle}`} aria-hidden="true"/>)}
+   {primary&&!bounds&&!readOnly&&!boxLocked&&(['nw','ne','sw','se'] as const).map(handle=><span key={handle} data-resize={handle} className={`poster-plan-handle ${handle}`} aria-hidden="true"/>)}
   </button>;
  })}
+ {bounds&&!readOnly&&<div className="qe-selection-bounds" style={{left:`${bounds[0]*100}%`,top:`${bounds[1]*100}%`,width:`${bounds[2]*100}%`,height:`${bounds[3]*100}%`}}>
+  {!!lockedCount&&<small className="qe-selection-locks">{lockedCount} 件已锁定未缩放</small>}
+  {(['nw','n','ne','e','se','s','sw','w'] as const).map(handle=><button type="button" key={handle} aria-label={`缩放选区：${handle}`} title="拖动缩放全部未锁定选择；Shift 锁定比例，Alt 从中心缩放" disabled={disabled||lockedCount===selected.length} data-resize={handle} data-group-resize="true" className={`poster-plan-handle ${handle}`}/>)}
+ </div>}
  {rubber&&<div className="qe-selection-marquee" style={{left:`${rubber[0]*100}%`,top:`${rubber[1]*100}%`,width:`${rubber[2]*100}%`,height:`${rubber[3]*100}%`}}/>}
  </div>;
 }

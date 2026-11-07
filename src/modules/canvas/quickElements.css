@@ -76,6 +76,13 @@ button.qe-color-swatch{cursor:pointer}
 .qe-dialog .poster-plan-box.merge-selected .poster-plan-box-name{color:var(--accent)}
 .qe-dialog .qe-selection-overlay{pointer-events:auto;touch-action:none}
 .qe-selection-marquee{position:absolute;pointer-events:none;z-index:1000;border:1px solid var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent);box-shadow:0 0 var(--sp-1) color-mix(in srgb,var(--accent) 20%,transparent)}
+.qe-selection-bounds{position:absolute;pointer-events:none;z-index:1001;border:1px solid var(--accent);box-shadow:0 0 var(--sp-1) color-mix(in srgb,var(--accent) 20%,transparent)}
+.qe-selection-bounds .poster-plan-handle{pointer-events:auto;padding:0;min-width:0;border-radius:0}
+.qe-selection-bounds .poster-plan-handle.n,.qe-selection-bounds .poster-plan-handle.s{left:calc(50% - 5px);cursor:ns-resize}
+.qe-selection-bounds .poster-plan-handle.n{top:-5px}.qe-selection-bounds .poster-plan-handle.s{bottom:-5px}
+.qe-selection-bounds .poster-plan-handle.w,.qe-selection-bounds .poster-plan-handle.e{top:calc(50% - 5px);cursor:ew-resize}
+.qe-selection-bounds .poster-plan-handle.w{left:-5px}.qe-selection-bounds .poster-plan-handle.e{right:-5px}
+.qe-selection-locks{position:absolute;left:0;bottom:100%;white-space:nowrap;font-size:var(--fs-11);color:var(--text-3);background:var(--panel-solid);padding:var(--sp-1)}
 .pop-layer.qe-popover{width:min(calc(var(--sp-8) * 13),calc(100vw - var(--sp-4) * 2));max-width:calc(100vw - var(--sp-4) * 2);max-height:min(calc(var(--sp-8) * 22),calc(100dvh - var(--sp-8) * 6));padding:0;gap:0;animation:none;font-family:var(--font-ui);font-size:var(--fs-13);color:var(--text-1)}
 .pop-layer.qe-popover:is(.up,.down){animation:none;transform:none;opacity:1}
 .qe-popover *{box-sizing:border-box}
@@ -224,3 +231,10 @@ button.qe-color-swatch{cursor:pointer}
 .qe-layer.insert-before::before,.qe-layer.insert-after::after{content:'';position:absolute;left:0;right:0;height:2px;background:var(--accent);box-shadow:0 0 var(--sp-1) color-mix(in srgb,var(--accent) 45%,transparent);pointer-events:none;z-index:1}
 .qe-layer.insert-before::before{top:calc(var(--sp-1) * -1)}.qe-layer.insert-after::after{bottom:calc(var(--sp-1) * -1)}
 @media(prefers-reduced-motion:reduce){.qe-layer{transition:none}}
+
+/* 识图配置沿用 PopSelect 浮层；进度按钮与秒级状态仅在状态栏内更新。 */
+.pop-layer.qe-recognition-menu{width:calc(var(--sp-8) * 10);max-width:calc(100vw - var(--sp-4));padding:var(--sp-3);gap:var(--sp-2);animation:none}
+.qe-recognition-model{display:grid;gap:var(--sp-1);font-size:var(--fs-12);color:var(--text-2)}
+.qe-recognition-model .model-picker{min-width:0}.qe-recognition-model .pop-trigger{width:100%}
+.qe-status{display:flex;align-items:center;flex-wrap:wrap;gap:var(--sp-2);flex:1;min-width:calc(var(--sp-8) * 5)}.qe-status>span{overflow-wrap:anywhere}
+.qe-stale-notice{padding:var(--sp-2) var(--sp-4)}

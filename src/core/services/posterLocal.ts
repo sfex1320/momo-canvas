@@ -4,7 +4,9 @@ import type {SceneRegion,SceneQuad,ScenePoint,ScenePathPoint} from '../types';
 import { fetchBytes } from './assetFiles';
 import { isTauri, uid } from '../utils';
 
-async function run<T>(operation:string,src?:string,mask?:string,signal?:AbortSignal):Promise<T> {
+/** 仅拆件结果复检传入；未传时海报与总稿保持原始全图加切块。 */
+export type PosterOcrOptions={maxLongEdge?:number;tiles?:'auto'|'always'|'never';minTextHeight?:number};
+async function run<T>(operation:string,src?:string,mask?:string,signal?:AbortSignal,options?:PosterOcrOptions):Promise<T> {
   if(!isTauri)throw Error('本地 OCR 和修补需在 MOMO 桌面应用运行');
   signal?.throwIfAborted();
   const taskId=`poster_${uid(16)}`;
@@ -14,7 +16,7 @@ async function run<T>(operation:string,src?:string,mask?:string,signal?:AbortSig
   // 轮询取消覆盖进程尚未登记时的竞态；停止仅作用于本任务。
   const timer=setInterval(()=>{if(signal?.aborted)cancel();},200);
   signal?.addEventListener('abort',cancel,{once:true});
-  try { const result=await invoke<T>('poster_local',{taskId,operation,source,mask:maskBytes});signal?.throwIfAborted();return result; }
+  try { const result=await invoke<T>('poster_local',{taskId,operation,source,mask:maskBytes,options});signal?.throwIfAborted();return result; }
   finally {clearInterval(timer);signal?.removeEventListener('abort',cancel);}
 }
 let fonts:Promise<PosterFont[]>|undefined;
@@ -25,8 +27,8 @@ export function posterFonts(refresh=false,signal?:AbortSignal):Promise<PosterFon
   const pending=run<{fonts:PosterFont[]}>('fonts').then(r=>r.fonts).catch(e=>{if(fonts===pending)fonts=undefined;throw e;});
   fonts=pending;return pending;
 }
-export async function recognizePoster(src:string,signal:AbortSignal) {return (await run<{texts:PosterOcrCandidate[]}>('ocr',src,undefined,signal)).texts;}
-export async function repairPoster(src:string,mask:string,signal:AbortSignal,method:'telea'|'lama'|'erase'='telea') {return run<{src:string;method:string;needsReview:boolean}>(method==='lama'?'inpaint_lama':method==='erase'?'erase_alpha':'inpaint',src,mask,signal);}
+export async function recognizePoster(src:string,signal:AbortSignal,options?:PosterOcrOptions) {return (await run<{texts:PosterOcrCandidate[]}>('ocr',src,undefined,signal,options)).texts;}
+export async function repairPoster(src:string,mask:string,signal:AbortSignal,method:'telea'|'lama'|'erase'='telea') {return run<{src:string;method:string;needsReview:boolean;device?:'cpu'|'cuda';fallbackReason?:string}>(method==='lama'?'inpaint_lama':method==='erase'?'erase_alpha':'inpaint',src,mask,signal);}
 
 export type ScenePixelResult={src:string;quad?:SceneQuad;path?:ScenePathPoint[];polygon?:ScenePoint[];holes?:ScenePoint[][];method:string;snappedEdges:number;visibleFraction:number};
 /** 旧稿只校准方向，复用既有轮廓，不加载 SAM 或再次请求视觉模型。 */

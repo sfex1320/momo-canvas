@@ -1,0 +1,747 @@
+[
+  {
+    "phase": "before",
+    "script": "test-parts-clean.mjs",
+    "code": 1,
+    "signal": null,
+    "log": "work/build-cache/p13-dead/integ/test-parts-clean/before.log",
+    "logSha256": "05cb2e0cb4a7d28290e96749538aced726ab69f1926741c867df5a8029ee2115",
+    "errorLines": [
+      "Error: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p13-dead\\docs\\qa\\parts-workflow-20261104\\p9b\\r2\\before\\source\\src\\core\\partsClean.ts'",
+      "  code: 'ENOENT',"
+    ],
+    "tail": [
+      "    at async file:///G:/Project/momo-wt/p13-dead/scripts/test-parts-clean.mjs:21:14 {",
+      "  errno: -4058,",
+      "  code: 'ENOENT',",
+      "  syscall: 'open',",
+      "  path: 'G:\\\\Project\\\\momo-wt\\\\p13-dead\\\\docs\\\\qa\\\\parts-workflow-20261104\\\\p9b\\\\r2\\\\before\\\\source\\\\src\\\\core\\\\partsClean.ts'",
+      "}",
+      "",
+      "Node.js v24.14.0",
+      ""
+    ]
+  },
+  {
+    "phase": "before",
+    "script": "test-parts-font-files.mjs",
+    "code": 1,
+    "signal": null,
+    "log": "work/build-cache/p13-dead/integ/test-parts-font-files/before.log",
+    "logSha256": "39e3aa816e2433974b4dea9b69e6120d9acd1840c069a063c9f65d6443a6e777",
+    "errorLines": [
+      "page.evaluate: TypeError: Cannot read properties of null (reading 'async')"
+    ],
+    "tail": [
+      "    at async <anonymous>:337:30",
+      "    at runtimeQA.nativeFonts (G:\\Project\\momo-wt\\p13-dead\\scripts\\test-parts-font-files.mjs:8:41)",
+      "    at browserQA (G:\\Project\\momo-wt\\p13-dead\\scripts\\qa\\p13-text-harness.mjs:22:90)",
+      "    at async file:///G:/Project/momo-wt/p13-dead/scripts/test-parts-font-files.mjs:8:14 {",
+      "  log: []",
+      "}",
+      "",
+      "Node.js v24.14.0",
+      ""
+    ]
+  },
+  {
+    "phase": "before",
+    "script": "test-parts-mask.mjs",
+    "code": 1,
+    "signal": null,
+    "log": "work/build-cache/p13-dead/integ/test-parts-mask/before.log",
+    "logSha256": "bc05a4503d88febd0a3aa72df98063beec8be2c19a46870966d2b9b36d91f269",
+    "errorLines": [
+      "Error: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p13-dead\\work\\build-cache\\real-run\\t6\\notext-p02.png'",
+      "  code: 'ENOENT',"
+    ],
+    "tail": [
+      "    at async file:///G:/Project/momo-wt/p13-dead/scripts/test-parts-mask.mjs:80:10 {",
+      "  errno: -4058,",
+      "  code: 'ENOENT',",
+      "  syscall: 'open',",
+      "  path: 'G:\\\\Project\\\\momo-wt\\\\p13-dead\\\\work\\\\build-cache\\\\real-run\\\\t6\\\\notext-p02.png'",
+      "}",
+      "",
+      "Node.js v24.14.0",
+      ""
+    ]
+  },
+  {
+    "phase": "before",
+    "script": "test-parts-pdf-font-fallback.mjs",
+    "code": 1,
+    "signal": null,
+    "log": "work/build-cache/p13-dead/integ/test-parts-pdf-font-fallback/before.log",
+    "logSha256": "ca6d42eabba366f51bde0bcca3981eb4efe7dac16ceba8bd7ee106848a6341f1",
+    "errorLines": [
+      "[TypeError: Cannot read properties of undefined (reading '2')]"
+    ],
+    "tail": [
+      "    const sx = item.box[2] * job.sourceSize.width / from[2], sy = item.box[3] * job.sourceSize.height / from[3];",
+      "                       ^",
+      "",
+      "[TypeError: Cannot read properties of undefined (reading '2')]",
+      "",
+      "Node.js v24.14.0",
+      ""
+    ]
+  },
+  {
+    "phase": "before",
+    "script": "test-run-task-coverage.mjs",
+    "code": 1,
+    "signal": null,
+    "log": "work/build-cache/p13-dead/integ/test-run-task-coverage/before.log",
+    "logSha256": "19567a3d717298790e10bb4b7a8110b79dd415382f56f04e87e1ecb8269228c5",
+    "errorLines": [
+      "AssertionError [ERR_ASSERTION]: 长任务入口发生变化：请登记/核对新入口后更新覆盖清单，不可静默放过",
+      "  actual: {",
+      "  expected: {"
+    ],
+    "tail": [
+      "    'src/ui/Thumb.tsx#<模块>#账本:pending': 1,",
+      "    'src/ui/VideoThumb.tsx#<模块>#账本:pending': 1",
+      "  },",
+      "  operator: 'deepStrictEqual',",
+      "  diff: 'simple'",
+      "}",
+      "",
+      "Node.js v24.14.0",
+      ""
+    ]
+  },
+  {
+    "phase": "before",
+    "script": "test-vector-alpha-native.mjs",
+    "code": 1,
+    "signal": null,
+    "log": "work/build-cache/p13-dead/integ/test-vector-alpha-native/before.log",
+    "logSha256": "6cf507d7e88838cfbd4977b3be2b40920e94b152b3cdaff6e0b9c7816585cacd",
+    "errorLines": [
+      "Error: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p13-dead\\work\\build-cache\\vector-samples\\duck-2880.png'",
+      "  code: 'ENOENT',"
+    ],
+    "tail": [
+      "    at async file:///G:/Project/momo-wt/p13-dead/scripts/test-vector-alpha-native.mjs:9:14 {",
+      "  errno: -4058,",
+      "  code: 'ENOENT',",
+      "  syscall: 'open',",
+      "  path: 'G:\\\\Project\\\\momo-wt\\\\p13-dead\\\\work\\\\build-cache\\\\vector-samples\\\\duck-2880.png'",
+      "}",
+      "",
+      "Node.js v24.14.0",
+      ""
+    ]
+  },
+  {
+    "phase": "before",
+    "script": "test-vector-continuous-gradient-real.mjs",
+    "code": 1,
+    "signal": null,
+    "log": "work/build-cache/p13-dead/integ/test-vector-continuous-gradient-real/before.log",
+    "logSha256": "9e19e1724994125106dad7b7dac9c2baa8918d54df2b22441938df8eac5bed54",
+    "errorLines": [
+      "AssertionError [ERR_ASSERTION]: 真实连续渐变未达到硬目标；详见 after-real-results.json",
+      "  actual: [ 'arch/2: falseEdges', 'arch/2: buildings' ],",
+      "  expected: [],",
+      "AssertionError [ERR_ASSERTION]: 真实连续渐变未达到硬目标；详见 after-real-results.json",
+      "  actual: [ 'arch/auto: falseEdges', 'arch/auto: buildings' ],",
+      "  expected: [],",
+      "AssertionError [ERR_ASSERTION]: 真实连续渐变未达到硬目标；详见 after-real-results.json",
+      "  actual: [ 'newyear/auto: falseEdges', 'newyear/4: falseEdges' ],",
+      "  expected: [],",
+      "AssertionError [ERR_ASSERTION]: 真实连续渐变未达到硬目标；详见 after-real-results.json",
+      "  actual: [ 'arch/4: falseEdges', 'arch/4: buildings' ],",
+      "  expected: [],",
+      "AssertionError [ERR_ASSERTION]: 真实连续渐变未达到硬目标；详见 after-real-results.json",
+      "  actual: [ 'arch/8: falseEdges', 'arch/8: buildings' ],",
+      "  expected: [],",
+      "AssertionError [ERR_ASSERTION]: 拱形真实检查未达到硬目标"
+    ],
+    "tail": [
+      "    'arch/8: buildings'",
+      "  ],",
+      "  expected: [],",
+      "  operator: 'deepStrictEqual',",
+      "  diff: 'simple'",
+      "}",
+      "",
+      "Node.js v24.14.0",
+      ""
+    ]
+  },
+  {
+    "phase": "before",
+    "script": "test-vector-reference-redraw-budget.mjs",
+    "code": 1,
+    "signal": null,
+    "log": "work/build-cache/p13-dead/integ/test-vector-reference-redraw-budget/before.log",
+    "logSha256": "2d3add13887cc2400a23eec6780c9f5d739846ff4e7187ea2021361acc25d60f",
+    "errorLines": [
+      "      \"error\": \"AbortError: This operation was aborted\"",
+      "AssertionError [ERR_ASSERTION]: 必须实际递送运行中取消，不能以预算拒绝或超时替代",
+      "  actual: false,",
+      "  expected: true,"
+    ],
+    "tail": [
+      "  code: 'ERR_ASSERTION',",
+      "  actual: false,",
+      "  expected: true,",
+      "  operator: '==',",
+      "  diff: 'simple'",
+      "}",
+      "",
+      "Node.js v24.14.0",
+      ""
+    ]
+  },
+  {
+    "phase": "before",
+    "script": "test-vector-structured-automatic.mjs",
+    "code": 1,
+    "signal": null,
+    "log": "work/build-cache/p13-dead/integ/test-vector-structured-automatic/before.log",
+    "logSha256": "ea62e0abf0f3246006fcd1071f7198f35601663e6639a55d63d40879ddb73bfd",
+    "errorLines": [
+      "    try{await fs.access(file);}catch{throw Error(`SKIP（缺少本机证据目录）：${file}`);}",
+      "Error: SKIP（缺少本机证据目录）：转矢量测试/画板 1.png"
+    ],
+    "tail": [
+      "    try{await fs.access(file);}catch{throw Error(`SKIP（缺少本机证据目录）：${file}`);}",
+      "                                           ^",
+      "",
+      "Error: SKIP（缺少本机证据目录）：转矢量测试/画板 1.png",
+      "    at requireEvidence (file:///G:/Project/momo-wt/p13-dead/scripts/test-vector-structured-parity.mjs:12:44)",
+      "    at async file:///G:/Project/momo-wt/p13-dead/scripts/test-vector-structured-automatic.mjs:7:1",
+      "",
+      "Node.js v24.14.0",
+      ""
+    ]
+  },
+  {
+    "phase": "before",
+    "script": "test-vector-structured-joints.mjs",
+    "code": 1,
+    "signal": null,
+    "log": "work/build-cache/p13-dead/integ/test-vector-structured-joints/before.log",
+    "logSha256": "4ab655629233220fa3bfbbd8df117a401811e9c89e11d1e08580262f66067e43",
+    "errorLines": [
+      "Error: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p13-dead\\转矢量测试\\画板 1.png'",
+      "  code: 'ENOENT',"
+    ],
+    "tail": [
+      "    at async file:///G:/Project/momo-wt/p13-dead/scripts/test-vector-structured-joints.mjs:17:14 {",
+      "  errno: -4058,",
+      "  code: 'ENOENT',",
+      "  syscall: 'open',",
+      "  path: 'G:\\\\Project\\\\momo-wt\\\\p13-dead\\\\转矢量测试\\\\画板 1.png'",
+      "}",
+      "",
+      "Node.js v24.14.0",
+      ""
+    ]
+  },
+  {
+    "phase": "before",
+    "script": "test-vector-structured-manual.mjs",
+    "code": 1,
+    "signal": null,
+    "log": "work/build-cache/p13-dead/integ/test-vector-structured-manual/before.log",
+    "logSha256": "d8273db1c2c6bdd2d2f0cc65f02b8f0778da9373d8a700f84d5e7d1796243e2e",
+    "errorLines": [
+      "Error: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p13-dead\\转矢量测试\\画板 1.png'",
+      "  code: 'ENOENT',"
+    ],
+    "tail": [
+      "    at async file:///G:/Project/momo-wt/p13-dead/scripts/test-vector-structured-manual.mjs:14:77 {",
+      "  errno: -4058,",
+      "  code: 'ENOENT',",
+      "  syscall: 'open',",
+      "  path: 'G:\\\\Project\\\\momo-wt\\\\p13-dead\\\\转矢量测试\\\\画板 1.png'",
+      "}",
+      "",
+      "Node.js v24.14.0",
+      ""
+    ]
+  },
+  {
+    "phase": "before",
+    "script": "test-vector-structured-parity.mjs",
+    "code": 1,
+    "signal": null,
+    "log": "work/build-cache/p13-dead/integ/test-vector-structured-parity/before.log",
+    "logSha256": "b5f10cbab318cce93269d62ff88b313abec02137ef348c1df4e79e45f3ae3017",
+    "errorLines": [
+      "Error: SKIP（缺少本机证据目录）：转矢量测试/画板 1.png"
+    ],
+    "tail": [
+      "Error: SKIP（缺少本机证据目录）：转矢量测试/画板 1.png",
+      "    at requireEvidence (file:///G:/Project/momo-wt/p13-dead/scripts/test-vector-structured-parity.mjs:12:44)",
+      "    at async runParity (file:///G:/Project/momo-wt/p13-dead/scripts/test-vector-structured-parity.mjs:60:3)",
+      "    at async file:///G:/Project/momo-wt/p13-dead/scripts/test-vector-structured-parity.mjs:106:7",
+      ""
+    ]
+  },
+  {
+    "phase": "before",
+    "script": "test-vector-structured-refit.mjs",
+    "code": 1,
+    "signal": null,
+    "log": "work/build-cache/p13-dead/integ/test-vector-structured-refit/before.log",
+    "logSha256": "29061ea5d0bcab181f46345f2bbc2fb8ab4e9cfd8bd153cca83b385433be3821",
+    "errorLines": [
+      "Error: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p13-dead\\转矢量测试\\画板 1.png'",
+      "  code: 'ENOENT',"
+    ],
+    "tail": [
+      "    at async file:///G:/Project/momo-wt/p13-dead/scripts/test-vector-structured-refit.mjs:18:13 {",
+      "  errno: -4058,",
+      "  code: 'ENOENT',",
+      "  syscall: 'open',",
+      "  path: 'G:\\\\Project\\\\momo-wt\\\\p13-dead\\\\转矢量测试\\\\画板 1.png'",
+      "}",
+      "",
+      "Node.js v24.14.0",
+      ""
+    ]
+  },
+  {
+    "phase": "before",
+    "script": "test-vector-structured-simplify.mjs",
+    "code": 1,
+    "signal": null,
+    "log": "work/build-cache/p13-dead/integ/test-vector-structured-simplify/before.log",
+    "logSha256": "3114842f44c1138dff38c772f3f9e86af3dab8eb31b6d0005799a2d4716dabee",
+    "errorLines": [
+      "Error: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p13-dead\\work\\build-cache\\vector-samples\\duck-192.png'",
+      "  code: 'ENOENT',"
+    ],
+    "tail": [
+      "    at async file:///G:/Project/momo-wt/p13-dead/scripts/test-vector-structured-simplify.mjs:26:34 {",
+      "  errno: -4058,",
+      "  code: 'ENOENT',",
+      "  syscall: 'open',",
+      "  path: 'G:\\\\Project\\\\momo-wt\\\\p13-dead\\\\work\\\\build-cache\\\\vector-samples\\\\duck-192.png'",
+      "}",
+      "",
+      "Node.js v24.14.0",
+      ""
+    ]
+  },
+  {
+    "phase": "before",
+    "script": "test-vector-svg-audit.mjs",
+    "code": 1,
+    "signal": null,
+    "log": "work/build-cache/p13-dead/integ/test-vector-svg-audit/before.log",
+    "logSha256": "7ce0da6cb88713acda583cdfdf39a118d0eae832aba07d74e9916c5a2f2dd128",
+    "errorLines": [
+      "✖ 真实 V2 duck-192、画板1–3与语义候选通过审计；所有 id/data-*、路径及几何原样保留 (3.0026ms)",
+      "✖ failing tests:",
+      "✖ 真实 V2 duck-192、画板1–3与语义候选通过审计；所有 id/data-*、路径及几何原样保留 (3.0026ms)",
+      "  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:"
+    ],
+    "tail": [
+      "      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {",
+      "    generatedMessage: true,",
+      "    code: 'ERR_ASSERTION',",
+      "    actual: 0,",
+      "    expected: 11,",
+      "    operator: 'strictEqual',",
+      "    diff: 'simple'",
+      "  }",
+      ""
+    ]
+  },
+  {
+    "phase": "before",
+    "script": "test-vector-svg-structure.mjs",
+    "code": 1,
+    "signal": null,
+    "log": "work/build-cache/p13-dead/integ/test-vector-svg-structure/before.log",
+    "logSha256": "10485f2cab07a7f8a7959e3c79f34b14fbfa0e44010e182c49de216c35645735",
+    "errorLines": [
+      "✖ 真实小黄鸭的未描边腮红不能在深色衬底上透出新黑线 (0.7022ms)",
+      "✖ 透明内区底色可持久化并参与实际部件重拟合，PNG与导出仍同源 (0.2762ms)",
+      "✖ failing tests:",
+      "✖ 真实小黄鸭的未描边腮红不能在深色衬底上透出新黑线 (0.7022ms)",
+      "  Error: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p13-dead\\work\\build-cache\\vector-samples\\duck-192.png'",
+      "    code: 'ENOENT',",
+      "✖ 透明内区底色可持久化并参与实际部件重拟合，PNG与导出仍同源 (0.2762ms)",
+      "  Error: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p13-dead\\work\\build-cache\\vector-samples\\duck-192.png'",
+      "    code: 'ENOENT',"
+    ],
+    "tail": [
+      "      at async TestContext.<anonymous> (file:///G:/Project/momo-wt/p13-dead/scripts/test-vector-svg-structure.mjs:74:35)",
+      "      at async Test.run (node:internal/test_runner/test:1125:7)",
+      "      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {",
+      "    errno: -4058,",
+      "    code: 'ENOENT',",
+      "    syscall: 'open',",
+      "    path: 'G:\\\\Project\\\\momo-wt\\\\p13-dead\\\\work\\\\build-cache\\\\vector-samples\\\\duck-192.png'",
+      "  }",
+      ""
+    ]
+  },
+  {
+    "phase": "after",
+    "script": "test-parts-clean.mjs",
+    "code": 1,
+    "signal": null,
+    "log": "work/build-cache/p13-dead/integ/test-parts-clean/after.log",
+    "logSha256": "05cb2e0cb4a7d28290e96749538aced726ab69f1926741c867df5a8029ee2115",
+    "errorLines": [
+      "Error: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p13-dead\\docs\\qa\\parts-workflow-20261104\\p9b\\r2\\before\\source\\src\\core\\partsClean.ts'",
+      "  code: 'ENOENT',"
+    ],
+    "tail": [
+      "    at async file:///G:/Project/momo-wt/p13-dead/scripts/test-parts-clean.mjs:21:14 {",
+      "  errno: -4058,",
+      "  code: 'ENOENT',",
+      "  syscall: 'open',",
+      "  path: 'G:\\\\Project\\\\momo-wt\\\\p13-dead\\\\docs\\\\qa\\\\parts-workflow-20261104\\\\p9b\\\\r2\\\\before\\\\source\\\\src\\\\core\\\\partsClean.ts'",
+      "}",
+      "",
+      "Node.js v24.14.0",
+      ""
+    ]
+  },
+  {
+    "phase": "after",
+    "script": "test-parts-font-files.mjs",
+    "code": 1,
+    "signal": null,
+    "log": "work/build-cache/p13-dead/integ/test-parts-font-files/after.log",
+    "logSha256": "39e3aa816e2433974b4dea9b69e6120d9acd1840c069a063c9f65d6443a6e777",
+    "errorLines": [
+      "page.evaluate: TypeError: Cannot read properties of null (reading 'async')"
+    ],
+    "tail": [
+      "    at async <anonymous>:337:30",
+      "    at runtimeQA.nativeFonts (G:\\Project\\momo-wt\\p13-dead\\scripts\\test-parts-font-files.mjs:8:41)",
+      "    at browserQA (G:\\Project\\momo-wt\\p13-dead\\scripts\\qa\\p13-text-harness.mjs:22:90)",
+      "    at async file:///G:/Project/momo-wt/p13-dead/scripts/test-parts-font-files.mjs:8:14 {",
+      "  log: []",
+      "}",
+      "",
+      "Node.js v24.14.0",
+      ""
+    ]
+  },
+  {
+    "phase": "after",
+    "script": "test-parts-mask.mjs",
+    "code": 1,
+    "signal": null,
+    "log": "work/build-cache/p13-dead/integ/test-parts-mask/after.log",
+    "logSha256": "bc05a4503d88febd0a3aa72df98063beec8be2c19a46870966d2b9b36d91f269",
+    "errorLines": [
+      "Error: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p13-dead\\work\\build-cache\\real-run\\t6\\notext-p02.png'",
+      "  code: 'ENOENT',"
+    ],
+    "tail": [
+      "    at async file:///G:/Project/momo-wt/p13-dead/scripts/test-parts-mask.mjs:80:10 {",
+      "  errno: -4058,",
+      "  code: 'ENOENT',",
+      "  syscall: 'open',",
+      "  path: 'G:\\\\Project\\\\momo-wt\\\\p13-dead\\\\work\\\\build-cache\\\\real-run\\\\t6\\\\notext-p02.png'",
+      "}",
+      "",
+      "Node.js v24.14.0",
+      ""
+    ]
+  },
+  {
+    "phase": "after",
+    "script": "test-parts-pdf-font-fallback.mjs",
+    "code": 1,
+    "signal": null,
+    "log": "work/build-cache/p13-dead/integ/test-parts-pdf-font-fallback/after.log",
+    "logSha256": "ca6d42eabba366f51bde0bcca3981eb4efe7dac16ceba8bd7ee106848a6341f1",
+    "errorLines": [
+      "[TypeError: Cannot read properties of undefined (reading '2')]"
+    ],
+    "tail": [
+      "    const sx = item.box[2] * job.sourceSize.width / from[2], sy = item.box[3] * job.sourceSize.height / from[3];",
+      "                       ^",
+      "",
+      "[TypeError: Cannot read properties of undefined (reading '2')]",
+      "",
+      "Node.js v24.14.0",
+      ""
+    ]
+  },
+  {
+    "phase": "after",
+    "script": "test-run-task-coverage.mjs",
+    "code": 1,
+    "signal": null,
+    "log": "work/build-cache/p13-dead/integ/test-run-task-coverage/after.log",
+    "logSha256": "19567a3d717298790e10bb4b7a8110b79dd415382f56f04e87e1ecb8269228c5",
+    "errorLines": [
+      "AssertionError [ERR_ASSERTION]: 长任务入口发生变化：请登记/核对新入口后更新覆盖清单，不可静默放过",
+      "  actual: {",
+      "  expected: {"
+    ],
+    "tail": [
+      "    'src/ui/Thumb.tsx#<模块>#账本:pending': 1,",
+      "    'src/ui/VideoThumb.tsx#<模块>#账本:pending': 1",
+      "  },",
+      "  operator: 'deepStrictEqual',",
+      "  diff: 'simple'",
+      "}",
+      "",
+      "Node.js v24.14.0",
+      ""
+    ]
+  },
+  {
+    "phase": "after",
+    "script": "test-vector-alpha-native.mjs",
+    "code": 1,
+    "signal": null,
+    "log": "work/build-cache/p13-dead/integ/test-vector-alpha-native/after.log",
+    "logSha256": "6cf507d7e88838cfbd4977b3be2b40920e94b152b3cdaff6e0b9c7816585cacd",
+    "errorLines": [
+      "Error: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p13-dead\\work\\build-cache\\vector-samples\\duck-2880.png'",
+      "  code: 'ENOENT',"
+    ],
+    "tail": [
+      "    at async file:///G:/Project/momo-wt/p13-dead/scripts/test-vector-alpha-native.mjs:9:14 {",
+      "  errno: -4058,",
+      "  code: 'ENOENT',",
+      "  syscall: 'open',",
+      "  path: 'G:\\\\Project\\\\momo-wt\\\\p13-dead\\\\work\\\\build-cache\\\\vector-samples\\\\duck-2880.png'",
+      "}",
+      "",
+      "Node.js v24.14.0",
+      ""
+    ]
+  },
+  {
+    "phase": "after",
+    "script": "test-vector-continuous-gradient-real.mjs",
+    "code": 1,
+    "signal": null,
+    "log": "work/build-cache/p13-dead/integ/test-vector-continuous-gradient-real/after.log",
+    "logSha256": "83bb2a1e00ccaebb1b1b17edab750bbee2b2da47881557ab5a0bdfe264f69ea4",
+    "errorLines": [
+      "AssertionError [ERR_ASSERTION]: 真实连续渐变未达到硬目标；详见 after-real-results.json",
+      "  actual: [ 'arch/2: falseEdges', 'arch/2: buildings' ],",
+      "  expected: [],",
+      "AssertionError [ERR_ASSERTION]: 真实连续渐变未达到硬目标；详见 after-real-results.json",
+      "  actual: [ 'newyear/auto: falseEdges', 'newyear/4: falseEdges' ],",
+      "  expected: [],",
+      "AssertionError [ERR_ASSERTION]: 真实连续渐变未达到硬目标；详见 after-real-results.json",
+      "  actual: [ 'arch/auto: falseEdges', 'arch/auto: buildings' ],",
+      "  expected: [],",
+      "AssertionError [ERR_ASSERTION]: 真实连续渐变未达到硬目标；详见 after-real-results.json",
+      "  actual: [ 'arch/4: falseEdges', 'arch/4: buildings' ],",
+      "  expected: [],",
+      "AssertionError [ERR_ASSERTION]: 真实连续渐变未达到硬目标；详见 after-real-results.json",
+      "  actual: [ 'arch/8: falseEdges', 'arch/8: buildings' ],",
+      "  expected: [],",
+      "AssertionError [ERR_ASSERTION]: 拱形真实检查未达到硬目标"
+    ],
+    "tail": [
+      "    'arch/8: buildings'",
+      "  ],",
+      "  expected: [],",
+      "  operator: 'deepStrictEqual',",
+      "  diff: 'simple'",
+      "}",
+      "",
+      "Node.js v24.14.0",
+      ""
+    ]
+  },
+  {
+    "phase": "after",
+    "script": "test-vector-structured-automatic.mjs",
+    "code": 1,
+    "signal": null,
+    "log": "work/build-cache/p13-dead/integ/test-vector-structured-automatic/after.log",
+    "logSha256": "ea62e0abf0f3246006fcd1071f7198f35601663e6639a55d63d40879ddb73bfd",
+    "errorLines": [
+      "    try{await fs.access(file);}catch{throw Error(`SKIP（缺少本机证据目录）：${file}`);}",
+      "Error: SKIP（缺少本机证据目录）：转矢量测试/画板 1.png"
+    ],
+    "tail": [
+      "    try{await fs.access(file);}catch{throw Error(`SKIP（缺少本机证据目录）：${file}`);}",
+      "                                           ^",
+      "",
+      "Error: SKIP（缺少本机证据目录）：转矢量测试/画板 1.png",
+      "    at requireEvidence (file:///G:/Project/momo-wt/p13-dead/scripts/test-vector-structured-parity.mjs:12:44)",
+      "    at async file:///G:/Project/momo-wt/p13-dead/scripts/test-vector-structured-automatic.mjs:7:1",
+      "",
+      "Node.js v24.14.0",
+      ""
+    ]
+  },
+  {
+    "phase": "after",
+    "script": "test-vector-structured-joints.mjs",
+    "code": 1,
+    "signal": null,
+    "log": "work/build-cache/p13-dead/integ/test-vector-structured-joints/after.log",
+    "logSha256": "4ab655629233220fa3bfbbd8df117a401811e9c89e11d1e08580262f66067e43",
+    "errorLines": [
+      "Error: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p13-dead\\转矢量测试\\画板 1.png'",
+      "  code: 'ENOENT',"
+    ],
+    "tail": [
+      "    at async file:///G:/Project/momo-wt/p13-dead/scripts/test-vector-structured-joints.mjs:17:14 {",
+      "  errno: -4058,",
+      "  code: 'ENOENT',",
+      "  syscall: 'open',",
+      "  path: 'G:\\\\Project\\\\momo-wt\\\\p13-dead\\\\转矢量测试\\\\画板 1.png'",
+      "}",
+      "",
+      "Node.js v24.14.0",
+      ""
+    ]
+  },
+  {
+    "phase": "after",
+    "script": "test-vector-structured-manual.mjs",
+    "code": 1,
+    "signal": null,
+    "log": "work/build-cache/p13-dead/integ/test-vector-structured-manual/after.log",
+    "logSha256": "d8273db1c2c6bdd2d2f0cc65f02b8f0778da9373d8a700f84d5e7d1796243e2e",
+    "errorLines": [
+      "Error: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p13-dead\\转矢量测试\\画板 1.png'",
+      "  code: 'ENOENT',"
+    ],
+    "tail": [
+      "    at async file:///G:/Project/momo-wt/p13-dead/scripts/test-vector-structured-manual.mjs:14:77 {",
+      "  errno: -4058,",
+      "  code: 'ENOENT',",
+      "  syscall: 'open',",
+      "  path: 'G:\\\\Project\\\\momo-wt\\\\p13-dead\\\\转矢量测试\\\\画板 1.png'",
+      "}",
+      "",
+      "Node.js v24.14.0",
+      ""
+    ]
+  },
+  {
+    "phase": "after",
+    "script": "test-vector-structured-parity.mjs",
+    "code": 1,
+    "signal": null,
+    "log": "work/build-cache/p13-dead/integ/test-vector-structured-parity/after.log",
+    "logSha256": "b5f10cbab318cce93269d62ff88b313abec02137ef348c1df4e79e45f3ae3017",
+    "errorLines": [
+      "Error: SKIP（缺少本机证据目录）：转矢量测试/画板 1.png"
+    ],
+    "tail": [
+      "Error: SKIP（缺少本机证据目录）：转矢量测试/画板 1.png",
+      "    at requireEvidence (file:///G:/Project/momo-wt/p13-dead/scripts/test-vector-structured-parity.mjs:12:44)",
+      "    at async runParity (file:///G:/Project/momo-wt/p13-dead/scripts/test-vector-structured-parity.mjs:60:3)",
+      "    at async file:///G:/Project/momo-wt/p13-dead/scripts/test-vector-structured-parity.mjs:106:7",
+      ""
+    ]
+  },
+  {
+    "phase": "after",
+    "script": "test-vector-structured-refit.mjs",
+    "code": 1,
+    "signal": null,
+    "log": "work/build-cache/p13-dead/integ/test-vector-structured-refit/after.log",
+    "logSha256": "29061ea5d0bcab181f46345f2bbc2fb8ab4e9cfd8bd153cca83b385433be3821",
+    "errorLines": [
+      "Error: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p13-dead\\转矢量测试\\画板 1.png'",
+      "  code: 'ENOENT',"
+    ],
+    "tail": [
+      "    at async file:///G:/Project/momo-wt/p13-dead/scripts/test-vector-structured-refit.mjs:18:13 {",
+      "  errno: -4058,",
+      "  code: 'ENOENT',",
+      "  syscall: 'open',",
+      "  path: 'G:\\\\Project\\\\momo-wt\\\\p13-dead\\\\转矢量测试\\\\画板 1.png'",
+      "}",
+      "",
+      "Node.js v24.14.0",
+      ""
+    ]
+  },
+  {
+    "phase": "after",
+    "script": "test-vector-structured-simplify.mjs",
+    "code": 1,
+    "signal": null,
+    "log": "work/build-cache/p13-dead/integ/test-vector-structured-simplify/after.log",
+    "logSha256": "3114842f44c1138dff38c772f3f9e86af3dab8eb31b6d0005799a2d4716dabee",
+    "errorLines": [
+      "Error: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p13-dead\\work\\build-cache\\vector-samples\\duck-192.png'",
+      "  code: 'ENOENT',"
+    ],
+    "tail": [
+      "    at async file:///G:/Project/momo-wt/p13-dead/scripts/test-vector-structured-simplify.mjs:26:34 {",
+      "  errno: -4058,",
+      "  code: 'ENOENT',",
+      "  syscall: 'open',",
+      "  path: 'G:\\\\Project\\\\momo-wt\\\\p13-dead\\\\work\\\\build-cache\\\\vector-samples\\\\duck-192.png'",
+      "}",
+      "",
+      "Node.js v24.14.0",
+      ""
+    ]
+  },
+  {
+    "phase": "after",
+    "script": "test-vector-svg-audit.mjs",
+    "code": 1,
+    "signal": null,
+    "log": "work/build-cache/p13-dead/integ/test-vector-svg-audit/after.log",
+    "logSha256": "21be569df43f108c50d65c3635b4bc086dce06fa281e9139ed43590bafc33f41",
+    "errorLines": [
+      "✖ 真实 V2 duck-192、画板1–3与语义候选通过审计；所有 id/data-*、路径及几何原样保留 (2.0136ms)",
+      "✖ failing tests:",
+      "✖ 真实 V2 duck-192、画板1–3与语义候选通过审计；所有 id/data-*、路径及几何原样保留 (2.0136ms)",
+      "  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:"
+    ],
+    "tail": [
+      "      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {",
+      "    generatedMessage: true,",
+      "    code: 'ERR_ASSERTION',",
+      "    actual: 0,",
+      "    expected: 11,",
+      "    operator: 'strictEqual',",
+      "    diff: 'simple'",
+      "  }",
+      ""
+    ]
+  },
+  {
+    "phase": "after",
+    "script": "test-vector-svg-structure.mjs",
+    "code": 1,
+    "signal": null,
+    "log": "work/build-cache/p13-dead/integ/test-vector-svg-structure/after.log",
+    "logSha256": "274f492dd4b404e41a4081e49862f0c64ad08aaab2974971d73dcf38b9eee259",
+    "errorLines": [
+      "✖ 真实小黄鸭的未描边腮红不能在深色衬底上透出新黑线 (0.6364ms)",
+      "✖ 透明内区底色可持久化并参与实际部件重拟合，PNG与导出仍同源 (0.2615ms)",
+      "✖ failing tests:",
+      "✖ 真实小黄鸭的未描边腮红不能在深色衬底上透出新黑线 (0.6364ms)",
+      "  Error: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p13-dead\\work\\build-cache\\vector-samples\\duck-192.png'",
+      "    code: 'ENOENT',",
+      "✖ 透明内区底色可持久化并参与实际部件重拟合，PNG与导出仍同源 (0.2615ms)",
+      "  Error: ENOENT: no such file or directory, open 'G:\\Project\\momo-wt\\p13-dead\\work\\build-cache\\vector-samples\\duck-192.png'",
+      "    code: 'ENOENT',"
+    ],
+    "tail": [
+      "      at async TestContext.<anonymous> (file:///G:/Project/momo-wt/p13-dead/scripts/test-vector-svg-structure.mjs:74:35)",
+      "      at async Test.run (node:internal/test_runner/test:1125:7)",
+      "      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {",
+      "    errno: -4058,",
+      "    code: 'ENOENT',",
+      "    syscall: 'open',",
+      "    path: 'G:\\\\Project\\\\momo-wt\\\\p13-dead\\\\work\\\\build-cache\\\\vector-samples\\\\duck-192.png'",
+      "  }",
+      ""
+    ]
+  }
+]

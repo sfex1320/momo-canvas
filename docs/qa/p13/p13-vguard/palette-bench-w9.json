@@ -1,0 +1,52 @@
+{
+  "rows": [
+    {
+      "version": "w9",
+      "name": "qihang",
+      "gradient": "off",
+      "elapsedMs": 17098.7987,
+      "hash": "bcb3467775c3b632e1e2a0281e715b0b1810d3070d12f15aa49a4c5bcc63e0f5",
+      "paletteHash": "065673c18ec79a86a3a33dd538757ed94855d71017d4aff6eacd020e42db908e",
+      "labelsHash": "137e880a90ae58951c626d5bcdffeb05cd119ad49545b67a6b7a839013fa1bd3",
+      "coverageHash": "66f6f34c2c5d9f98a4be1fd30d39caf8fe3eea407984aaf46a624877babb132e",
+      "colors": 6,
+      "gradients": 0
+    },
+    {
+      "version": "w9",
+      "name": "qihang",
+      "gradient": "auto",
+      "elapsedMs": 23025.9254,
+      "hash": "c2a590bd456bf312826e795d66b3ce026961ce44399d8d7067fb40f9e726ef7d",
+      "paletteHash": "6c3a1ea85df21c3c030140adf48b3b8b9a95c3115d3bfaa5f4f7556da446c7be",
+      "labelsHash": "74bfa2af61d55b8d9e145c5c75cabab469162e1762060541b804818e57f2d9dc",
+      "coverageHash": "b97fedfaf9b7be15cd58eda19dcf1118f58026585f651712601754af002248c0",
+      "colors": 7,
+      "gradients": 1
+    },
+    {
+      "version": "w9",
+      "name": "arch",
+      "gradient": "off",
+      "elapsedMs": 23596.4323,
+      "hash": "77194df8510252ada69e27621bcaa1e6b7df61858100793c98f0a56821ed7d8f",
+      "paletteHash": "297378de83fb01cb51c028c13505f32babb9a866586691f5f15f22b18e0f1559",
+      "labelsHash": "c4119f7203c6f718c15321658bc01646b939e45e9258bf92ed0f793f36bb68ca",
+      "coverageHash": "4f1a4ebf2109354e7ce659b698f357e85544a5e94c554df708e320e2a024b2bb",
+      "colors": 6,
+      "gradients": 0
+    },
+    {
+      "version": "w9",
+      "name": "arch",
+      "gradient": "auto",
+      "elapsedMs": 30895.13560000001,
+      "hash": "32d27a6480805132de1ebf8ad13b903ac984677bb265c2636debbd391b1b0ecb",
+      "paletteHash": "bd17eb100ee6902b9ef2766d94ddcffd46a5b7420ba4ca00cee2d8292c7d3e5b",
+      "labelsHash": "6c022378bc708f839abe271a5d182cd84d19d92af493ef601d4ab79ef46c5425",
+      "coverageHash": "8306fddfaa9ffac5991193e78fe24cb1f3b9db0718592f424e989fdf4c494592",
+      "colors": 5,
+      "gradients": 0
+    }
+  ]
+}

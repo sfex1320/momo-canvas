@@ -1,0 +1,331 @@
+{
+  "baseline": "38cbc0a6de3cd379e12c9cc4d1cf4e0502fcbe4c",
+  "entries": 1830,
+  "changed": [
+    "scripts/p12-group-harness.mjs",
+    "scripts/p12-text-real-e2e.mjs",
+    "scripts/qa/p13-integ-vite.mjs",
+    "scripts/run-p12-group-regression.mjs",
+    "scripts/run-p13-integ.mjs",
+    "scripts/test-parts-font-files.mjs",
+    "scripts/test-parts-merge-text.mjs",
+    "scripts/test-parts-text-quality-runtime.mjs",
+    "scripts/test-quick-elements-runtime.mjs",
+    "scripts/test-vector-color-merge-runtime.mjs",
+    "scripts/test-vector-parts-vision-runtime.mjs",
+    "scripts/test-vector-parts-vision.mjs",
+    "scripts/test-vector-structured-gradient-real.mjs",
+    "scripts/test-vector-structured-gradient-runtime.mjs",
+    "scripts/test-vector-structured-gradient.mjs",
+    "scripts/vector-vspeed-utils.mjs",
+    "src/core/partsAssembly.ts"
+  ],
+  "newScripts": [
+    "scripts/p13-vguard-snapshot-fixtures.mjs",
+    "scripts/qa/p13-integ-policy.mjs",
+    "scripts/test-p13-integ-driver.mjs",
+    "scripts/test-parts-text-dedup.mjs"
+  ],
+  "missing": [],
+  "productScopeValid": true,
+  "vectorAlgorithmsUnchanged": true,
+  "fontMatchingUnchanged": true,
+  "newline": [
+    {
+      "file": "scripts/p12-group-harness.mjs",
+      "baselineGitBlob": {
+        "crlf": 0,
+        "lfOnly": 79
+      },
+      "workingTree": {
+        "crlf": 79,
+        "lfOnly": 0
+      },
+      "originalWorkingSnapshot": null,
+      "check": "编辑时按原工作文件检测的换行符写回；索引 LF 由 core.autocrlf 归一化"
+    },
+    {
+      "file": "scripts/p12-text-real-e2e.mjs",
+      "baselineGitBlob": {
+        "crlf": 0,
+        "lfOnly": 220
+      },
+      "workingTree": {
+        "crlf": 220,
+        "lfOnly": 0
+      },
+      "originalWorkingSnapshot": null,
+      "check": "编辑时按原工作文件检测的换行符写回；索引 LF 由 core.autocrlf 归一化"
+    },
+    {
+      "file": "scripts/qa/p13-integ-vite.mjs",
+      "baselineGitBlob": {
+        "crlf": 0,
+        "lfOnly": 10
+      },
+      "workingTree": {
+        "crlf": 10,
+        "lfOnly": 0
+      },
+      "originalWorkingSnapshot": null,
+      "check": "编辑时按原工作文件检测的换行符写回；索引 LF 由 core.autocrlf 归一化"
+    },
+    {
+      "file": "scripts/run-p12-group-regression.mjs",
+      "baselineGitBlob": {
+        "crlf": 0,
+        "lfOnly": 16
+      },
+      "workingTree": {
+        "crlf": 0,
+        "lfOnly": 16
+      },
+      "originalWorkingSnapshot": null,
+      "check": "编辑时按原工作文件检测的换行符写回；索引 LF 由 core.autocrlf 归一化"
+    },
+    {
+      "file": "scripts/run-p13-integ.mjs",
+      "baselineGitBlob": {
+        "crlf": 0,
+        "lfOnly": 65
+      },
+      "workingTree": {
+        "crlf": 113,
+        "lfOnly": 0
+      },
+      "originalWorkingSnapshot": {
+        "crlf": 65,
+        "lfOnly": 0
+      },
+      "check": "与任务开始的原始工作文件快照对比",
+      "sameWorkingMode": true
+    },
+    {
+      "file": "scripts/test-parts-font-files.mjs",
+      "baselineGitBlob": {
+        "crlf": 0,
+        "lfOnly": 25
+      },
+      "workingTree": {
+        "crlf": 29,
+        "lfOnly": 0
+      },
+      "originalWorkingSnapshot": {
+        "crlf": 25,
+        "lfOnly": 0
+      },
+      "check": "与任务开始的原始工作文件快照对比",
+      "sameWorkingMode": true
+    },
+    {
+      "file": "scripts/test-parts-merge-text.mjs",
+      "baselineGitBlob": {
+        "crlf": 0,
+        "lfOnly": 154
+      },
+      "workingTree": {
+        "crlf": 154,
+        "lfOnly": 0
+      },
+      "originalWorkingSnapshot": null,
+      "check": "编辑时按原工作文件检测的换行符写回；索引 LF 由 core.autocrlf 归一化"
+    },
+    {
+      "file": "scripts/test-parts-text-quality-runtime.mjs",
+      "baselineGitBlob": {
+        "crlf": 0,
+        "lfOnly": 109
+      },
+      "workingTree": {
+        "crlf": 109,
+        "lfOnly": 0
+      },
+      "originalWorkingSnapshot": null,
+      "check": "编辑时按原工作文件检测的换行符写回；索引 LF 由 core.autocrlf 归一化"
+    },
+    {
+      "file": "scripts/test-quick-elements-runtime.mjs",
+      "baselineGitBlob": {
+        "crlf": 0,
+        "lfOnly": 334
+      },
+      "workingTree": {
+        "crlf": 334,
+        "lfOnly": 0
+      },
+      "originalWorkingSnapshot": null,
+      "check": "编辑时按原工作文件检测的换行符写回；索引 LF 由 core.autocrlf 归一化"
+    },
+    {
+      "file": "scripts/test-vector-color-merge-runtime.mjs",
+      "baselineGitBlob": {
+        "crlf": 0,
+        "lfOnly": 76
+      },
+      "workingTree": {
+        "crlf": 76,
+        "lfOnly": 0
+      },
+      "originalWorkingSnapshot": null,
+      "check": "编辑时按原工作文件检测的换行符写回；索引 LF 由 core.autocrlf 归一化"
+    },
+    {
+      "file": "scripts/test-vector-parts-vision-runtime.mjs",
+      "baselineGitBlob": {
+        "crlf": 0,
+        "lfOnly": 79
+      },
+      "workingTree": {
+        "crlf": 79,
+        "lfOnly": 0
+      },
+      "originalWorkingSnapshot": null,
+      "check": "编辑时按原工作文件检测的换行符写回；索引 LF 由 core.autocrlf 归一化"
+    },
+    {
+      "file": "scripts/test-vector-parts-vision.mjs",
+      "baselineGitBlob": {
+        "crlf": 0,
+        "lfOnly": 53
+      },
+      "workingTree": {
+        "crlf": 53,
+        "lfOnly": 0
+      },
+      "originalWorkingSnapshot": null,
+      "check": "编辑时按原工作文件检测的换行符写回；索引 LF 由 core.autocrlf 归一化"
+    },
+    {
+      "file": "scripts/test-vector-structured-gradient-real.mjs",
+      "baselineGitBlob": {
+        "crlf": 0,
+        "lfOnly": 49
+      },
+      "workingTree": {
+        "crlf": 49,
+        "lfOnly": 0
+      },
+      "originalWorkingSnapshot": null,
+      "check": "编辑时按原工作文件检测的换行符写回；索引 LF 由 core.autocrlf 归一化"
+    },
+    {
+      "file": "scripts/test-vector-structured-gradient-runtime.mjs",
+      "baselineGitBlob": {
+        "crlf": 0,
+        "lfOnly": 102
+      },
+      "workingTree": {
+        "crlf": 102,
+        "lfOnly": 0
+      },
+      "originalWorkingSnapshot": null,
+      "check": "编辑时按原工作文件检测的换行符写回；索引 LF 由 core.autocrlf 归一化"
+    },
+    {
+      "file": "scripts/test-vector-structured-gradient.mjs",
+      "baselineGitBlob": {
+        "crlf": 0,
+        "lfOnly": 142
+      },
+      "workingTree": {
+        "crlf": 142,
+        "lfOnly": 0
+      },
+      "originalWorkingSnapshot": null,
+      "check": "编辑时按原工作文件检测的换行符写回；索引 LF 由 core.autocrlf 归一化"
+    },
+    {
+      "file": "scripts/vector-vspeed-utils.mjs",
+      "baselineGitBlob": {
+        "crlf": 0,
+        "lfOnly": 63
+      },
+      "workingTree": {
+        "crlf": 63,
+        "lfOnly": 0
+      },
+      "originalWorkingSnapshot": null,
+      "check": "编辑时按原工作文件检测的换行符写回；索引 LF 由 core.autocrlf 归一化"
+    },
+    {
+      "file": "src/core/partsAssembly.ts",
+      "baselineGitBlob": {
+        "crlf": 0,
+        "lfOnly": 623
+      },
+      "workingTree": {
+        "crlf": 647,
+        "lfOnly": 0
+      },
+      "originalWorkingSnapshot": {
+        "crlf": 623,
+        "lfOnly": 0
+      },
+      "check": "与任务开始的原始工作文件快照对比",
+      "sameWorkingMode": true
+    }
+  ],
+  "assertionAudit": [
+    {
+      "file": "scripts/test-parts-font-files.mjs",
+      "before": 11,
+      "after": 11,
+      "unchanged": true
+    },
+    {
+      "file": "scripts/test-parts-merge-text.mjs",
+      "before": 119,
+      "after": 119,
+      "unchanged": true
+    },
+    {
+      "file": "scripts/test-parts-text-quality-runtime.mjs",
+      "before": 35,
+      "after": 35,
+      "unchanged": true
+    },
+    {
+      "file": "scripts/test-quick-elements-runtime.mjs",
+      "before": 183,
+      "after": 183,
+      "unchanged": true
+    },
+    {
+      "file": "scripts/test-vector-color-merge-runtime.mjs",
+      "before": 21,
+      "after": 21,
+      "unchanged": true
+    },
+    {
+      "file": "scripts/test-vector-parts-vision-runtime.mjs",
+      "before": 25,
+      "after": 25,
+      "unchanged": true
+    },
+    {
+      "file": "scripts/test-vector-parts-vision.mjs",
+      "before": 38,
+      "after": 38,
+      "unchanged": true
+    },
+    {
+      "file": "scripts/test-vector-structured-gradient-real.mjs",
+      "before": 7,
+      "after": 7,
+      "unchanged": true
+    },
+    {
+      "file": "scripts/test-vector-structured-gradient-runtime.mjs",
+      "before": 28,
+      "after": 28,
+      "unchanged": true
+    },
+    {
+      "file": "scripts/test-vector-structured-gradient.mjs",
+      "before": 61,
+      "after": 61,
+      "unchanged": true
+    }
+  ],
+  "gitAutocrlf": "true"
+}

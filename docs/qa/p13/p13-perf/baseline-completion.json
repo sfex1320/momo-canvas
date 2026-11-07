@@ -1,0 +1,198 @@
+{
+  "phase": "before",
+  "sourceCommit": "2f6083e",
+  "thresholds": {
+    "panel": 200,
+    "assembly": 500,
+    "completion": 300
+  },
+  "steps": [
+    {
+      "round": 1,
+      "name": "complete-writeback",
+      "duration": 1186.2999999970198,
+      "maxBlocking": 1122,
+      "totalBlocking": 1122,
+      "longtasks": [
+        {
+          "start": 1707.1000000014901,
+          "duration": 1122
+        }
+      ],
+      "normalizeCalls": 25,
+      "counts": {
+        "asVectorRebuildDraft": 4,
+        "normalizeVectorCandidate": 25,
+        "validateStructured": 25,
+        "structuredSvg": 50
+      },
+      "functionMs": {
+        "validateStructured": 467.20000000298023,
+        "structuredSvg": 461.09999999403954,
+        "normalizeVectorCandidate": 1116.7000000178814,
+        "asVectorRebuildDraft": 1047.0000000074506
+      },
+      "heap": 135743392
+    },
+    {
+      "round": 1,
+      "name": "save-15mb",
+      "duration": 242.80000000447035,
+      "maxBlocking": 75,
+      "totalBlocking": 142,
+      "longtasks": [
+        {
+          "start": 3048.60000000149,
+          "duration": 67
+        },
+        {
+          "start": 3116.3000000044703,
+          "duration": 75
+        }
+      ],
+      "normalizeCalls": 0,
+      "counts": {},
+      "functionMs": {},
+      "heap": 151888655
+    },
+    {
+      "round": 2,
+      "name": "complete-writeback",
+      "duration": 2195.39999999851,
+      "maxBlocking": 2129,
+      "totalBlocking": 2129,
+      "longtasks": [
+        {
+          "start": 3301.9000000059605,
+          "duration": 2129
+        }
+      ],
+      "normalizeCalls": 33,
+      "counts": {
+        "asVectorRebuildDraft": 4,
+        "normalizeVectorCandidate": 33,
+        "validateStructured": 33,
+        "structuredSvg": 66
+      },
+      "functionMs": {
+        "validateStructured": 821.9999999925494,
+        "structuredSvg": 833.4999999850988,
+        "normalizeVectorCandidate": 2113.39999999851,
+        "asVectorRebuildDraft": 2039.8999999985099
+      },
+      "heap": 171681358
+    },
+    {
+      "round": 2,
+      "name": "save-15mb",
+      "duration": 140.89999999850988,
+      "maxBlocking": 77,
+      "totalBlocking": 77,
+      "longtasks": [
+        {
+          "start": 5561.10000000149,
+          "duration": 77
+        }
+      ],
+      "normalizeCalls": 0,
+      "counts": {},
+      "functionMs": {},
+      "heap": 201428847
+    },
+    {
+      "round": 3,
+      "name": "complete-writeback",
+      "duration": 2900.4000000059605,
+      "maxBlocking": 2843,
+      "totalBlocking": 2843,
+      "longtasks": [
+        {
+          "start": 5754.4000000059605,
+          "duration": 2843
+        }
+      ],
+      "normalizeCalls": 41,
+      "counts": {
+        "asVectorRebuildDraft": 4,
+        "normalizeVectorCandidate": 41,
+        "validateStructured": 41,
+        "structuredSvg": 82
+      },
+      "functionMs": {
+        "validateStructured": 1111.9999999776483,
+        "structuredSvg": 1093.5000000149012,
+        "normalizeVectorCandidate": 2828.60000000149,
+        "asVectorRebuildDraft": 2747.300000011921
+      },
+      "heap": 135375772
+    },
+    {
+      "round": 3,
+      "name": "save-15mb",
+      "duration": 154.79999999701977,
+      "maxBlocking": 86,
+      "totalBlocking": 86,
+      "longtasks": [
+        {
+          "start": 8788.80000000447,
+          "duration": 86
+        }
+      ],
+      "normalizeCalls": 0,
+      "counts": {},
+      "functionMs": {},
+      "heap": 86429256
+    }
+  ],
+  "rounds": [
+    {
+      "round": 1,
+      "heap": 27487448
+    },
+    {
+      "round": 2,
+      "heap": 35734820
+    },
+    {
+      "round": 3,
+      "heap": 31310508
+    }
+  ],
+  "environment": {
+    "node": "v24.14.0",
+    "port": 1465,
+    "offline": true,
+    "ipc": "隔离桩；plugin-store set 仍执行 JSON 序列化；模型零请求"
+  },
+  "errors": [],
+  "blocked": [],
+  "failures": [
+    {
+      "round": 1,
+      "name": "complete-writeback",
+      "ms": 1122
+    },
+    {
+      "round": 2,
+      "name": "complete-writeback",
+      "ms": 2129
+    },
+    {
+      "round": 3,
+      "name": "complete-writeback",
+      "ms": 2843
+    }
+  ],
+  "heapGrowth": 3823060,
+  "finishedAt": "2026-11-06T16:28:36.760Z",
+  "sourceHashes": {
+    "src/core/vectorRebuild/draft.ts": "a105df795a5f760376ea2651143aceeeb814c783982b31606e9af9932a54775b",
+    "src/core/vectorRebuild/store.ts": "2dcd0010a30407bd1a49a5dfe665b50f3bf563de2fd595c735a06116ef984670",
+    "src/core/vectorRebuild/runner.ts": "cb454332f4a0b9e5889dcf989fa415b98d95305636773c789a2027590d8b2640",
+    "src/core/partsVector.ts": "14779a207500ed146fb85db64c5760f2b541f0ae8eb28c86179b4c0f4442811f",
+    "src/core/partsAssembly.ts": "fb426fb932a8e5d66dfdf6b3556516b020fcd2300b90e82c5e5ffea697d12aab",
+    "src/core/partsText.ts": "78782eea3e70a7b0d7f4f8e3033630c1479c9e6c9f5585ab1b75ce759b2f3a9f",
+    "src/core/blobStore.ts": "30d5028fc4c3e57e6ac458b3ce0dd14f987a96508a7708f67af99d76d811f996",
+    "src/modules/canvas/VectorRebuildPanel.tsx": "281e49f6b6d397eb84aed841b8840588e6a01c3a2c96dfc97d9c1d08e01c4462"
+  }
+}

@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {build} from './vector-structured-test-utils.mjs';
-export const cache=path.resolve('work/build-cache/p12-vgrad');
+export const cache=path.resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p12-vgrad');
 export async function ensureBaseline(){
  const file=path.join(cache,'baseline-core-a6164d37.mjs');await fs.mkdir(cache,{recursive:true});
  try{await fs.access(file);return file;}catch{}

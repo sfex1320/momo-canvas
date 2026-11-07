@@ -83,23 +83,6 @@ export function useImageDims(src?: string): ImgDims | null {
   return d;
 }
 
-/** 求最大公约数，用于把宽高化成最简比例 */
-function gcd(a: number, b: number): number {
-  while (b) [a, b] = [b, a % b];
-  return a;
-}
-
-/** 宽高 → 最简比例串；化简后仍很大（如 1774:887 → 2:1 才算正常）就返回约数近似 */
-export function exactRatio(w: number, h: number): string {
-  const g = gcd(w, h) || 1;
-  const rw = w / g;
-  const rh = h / g;
-  if (rw <= 50 && rh <= 50) return `${rw}:${rh}`;
-  // 化不出简洁比例：保留两位小数的单边比
-  const r = w / h;
-  return r >= 1 ? `${r.toFixed(2)}:1` : `1:${(1 / r).toFixed(2)}`;
-}
-
 /**
  * 媒体节点宽度：随内容比例自适应（竖图窄、横图宽，如 LibLib 每个结果节点大小不同）。
  * 平方根阻尼避免极端比例失控：1:1→base，16:9→≈1.33×base，9:16→≈0.75×base。

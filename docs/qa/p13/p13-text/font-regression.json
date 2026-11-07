@@ -1,0 +1,79 @@
+{
+  "fontCount": 1654,
+  "fontTable": {
+    "path": "G:\\Project\\momo-wt\\p13-text\\work\\build-cache\\parts-fixtures\\production-fonts.json",
+    "source": "worker.py fonts",
+    "fallback": false,
+    "sha256": "3a7ac8c7fc584aabb62d5511eb3519b46192a223f5519be78dc0279e9b4ab448"
+  },
+  "title": [
+    {
+      "text": "秋日",
+      "font": "ChillLongCangKaiShu",
+      "postScriptName": "ChillLongCangKaiShu_Bold",
+      "weight": 700,
+      "color": "#381603",
+      "size": 78.8,
+      "ink": [
+        45,
+        223,
+        141,
+        60
+      ],
+      "notice": "与同组文字保持一致，字体候选：ChillLongCangKaiShu（可调整）"
+    },
+    {
+      "text": "限定美好",
+      "font": "ChillLongCangKaiShu",
+      "postScriptName": "ChillLongCangKaiShu_Bold",
+      "weight": 700,
+      "color": "#391603",
+      "size": 73.2,
+      "ink": [
+        50,
+        307,
+        295,
+        64
+      ],
+      "notice": "与同组文字保持一致，字体候选：ChillLongCangKaiShu（可调整）"
+    }
+  ],
+  "mergedTitle": [
+    {
+      "text": "秋日",
+      "font": "ChillLongCangKaiShu",
+      "postScriptName": "ChillLongCangKaiShu_Bold",
+      "weight": 700,
+      "style": "kai",
+      "notice": "字体候选：ChillLongCangKaiShu（可调整）"
+    },
+    {
+      "text": "限定美好",
+      "font": "ChillLongCangKaiShu",
+      "postScriptName": "ChillLongCangKaiShu_Bold",
+      "weight": 700,
+      "style": "kai",
+      "notice": "字体候选：ChillLongCangKaiShu（可调整）"
+    }
+  ],
+  "performance": {
+    "fontCount": 1654,
+    "firstScanMs": 5274,
+    "firstMatchMs": 10789.199999999953,
+    "longTasks": [],
+    "maxLongTaskMs": 0,
+    "ticks": 2634,
+    "scanTiming": "首行候选扫描、去重至首个距离渲染前；首次匹配包含两行选择与排字拟合"
+  },
+  "legacyUnchanged": true,
+  "coverage": {
+    "arial": false,
+    "simSun": true,
+    "arialLatin": true
+  },
+  "errors": [],
+  "sourceHashes": {
+    "src/core/partsFontMatch.ts": "4335eda3ce1c4928dfa6136b80b50ce561b78842c89d404f5596fe1831e15174",
+    "scripts/test-parts-font-match-runtime.mjs": "aae0004da477f0701fd942e0644ae2de297b82a8680d44e276dea5339caec3fa"
+  }
+}

@@ -1,0 +1,140 @@
+{
+  "baseline": "38cbc0a6de3cd379e12c9cc4d1cf4e0502fcbe4c",
+  "status": "expected-failure",
+  "matrix": [
+    {
+      "group": "qihang/auto",
+      "failedGates": [],
+      "status": "passed"
+    },
+    {
+      "group": "qihang/2",
+      "failedGates": [],
+      "status": "passed"
+    },
+    {
+      "group": "qihang/4",
+      "failedGates": [],
+      "status": "passed"
+    },
+    {
+      "group": "qihang/8",
+      "failedGates": [],
+      "status": "passed"
+    },
+    {
+      "group": "frame/auto",
+      "failedGates": [],
+      "status": "passed"
+    },
+    {
+      "group": "frame/2",
+      "failedGates": [],
+      "status": "passed"
+    },
+    {
+      "group": "frame/4",
+      "failedGates": [],
+      "status": "passed"
+    },
+    {
+      "group": "frame/8",
+      "failedGates": [],
+      "status": "passed"
+    },
+    {
+      "group": "vertical/auto",
+      "failedGates": [],
+      "status": "passed"
+    },
+    {
+      "group": "vertical/2",
+      "failedGates": [],
+      "status": "passed"
+    },
+    {
+      "group": "vertical/4",
+      "failedGates": [],
+      "status": "passed"
+    },
+    {
+      "group": "vertical/8",
+      "failedGates": [],
+      "status": "passed"
+    },
+    {
+      "group": "newyear/auto",
+      "failedGates": [
+        "falseEdges"
+      ],
+      "status": "expected-failure"
+    },
+    {
+      "group": "newyear/2",
+      "failedGates": [],
+      "status": "passed"
+    },
+    {
+      "group": "newyear/4",
+      "failedGates": [
+        "falseEdges"
+      ],
+      "status": "expected-failure"
+    },
+    {
+      "group": "newyear/8",
+      "failedGates": [],
+      "status": "passed"
+    },
+    {
+      "group": "arch/auto",
+      "failedGates": [
+        "buildings",
+        "falseEdges"
+      ],
+      "status": "expected-failure"
+    },
+    {
+      "group": "arch/2",
+      "failedGates": [
+        "buildings",
+        "falseEdges"
+      ],
+      "status": "expected-failure"
+    },
+    {
+      "group": "arch/4",
+      "failedGates": [
+        "buildings",
+        "falseEdges"
+      ],
+      "status": "expected-failure"
+    },
+    {
+      "group": "arch/8",
+      "failedGates": [
+        "buildings",
+        "falseEdges"
+      ],
+      "status": "expected-failure"
+    }
+  ],
+  "matrixValidation": {
+    "complete": true,
+    "failuresMatch": true,
+    "childrenMatch": true,
+    "crashed": false
+  },
+  "matrixFailures": [
+    "newyear/auto: falseEdges",
+    "newyear/4: falseEdges",
+    "arch/auto: falseEdges",
+    "arch/auto: buildings",
+    "arch/2: falseEdges",
+    "arch/2: buildings",
+    "arch/4: falseEdges",
+    "arch/4: buildings",
+    "arch/8: falseEdges",
+    "arch/8: buildings"
+  ]
+}

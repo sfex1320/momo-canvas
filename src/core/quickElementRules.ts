@@ -2,7 +2,7 @@ import type {ModelCard, QuickElementConfig, QuickElementItem, QuickElementJob} f
 import type {ImageGenReq} from './services/imageGen';
 import {resolveImageSize} from './imageAutoSize';
 import {imageFamily,transparentBackgroundSupport} from './modelMeta';
-import {composeItemPrompt,partPromptWithoutCopy,partRemoveCopyPrompt} from './partsPrompt';
+import {composeItemPrompt,partPromptWithoutCopy,partRemoveCopyPrompt,partDescriptionStale} from './partsPrompt';
 import {imageFingerprint,keyedForFingerprint} from './imageKey';
 import {mergePartTextState} from './partsTextSheet';
 export {composeItemPrompt} from './partsPrompt';
@@ -54,11 +54,11 @@ export function quickElementRequest(card: ModelCard, config: QuickElementConfig,
     if (tall && w / h < lower) w = Math.ceil(h * lower / 16) * 16;
     size.size = `${w}x${h}`;
   }
-  const text = item.spec ? item.spec.text : item.text, background=opts?.background??partRedrawBackground(card,item.mask), transparent=background.background==='transparent';
+  const stale=partDescriptionStale(item),text = stale ? undefined : item.spec ? item.spec.text : item.text, background=opts?.background??partRedrawBackground(card,item.mask), transparent=background.background==='transparent';
   const prompt = [
-    '只重绘一件独立素材。图1是完整原图，用于锁定身份、设计风格、配色和组成；图2是局部参考，用于锁定本件元素。',
+    stale ? '只重绘图2当前框选范围中的一件素材。图1仅参考设计风格和配色，不按旧名称或旧描述补回框外内容。' : '只重绘一件独立素材。图1是完整原图，用于锁定身份、设计风格、配色和组成；图2是局部参考，用于锁定本件元素。',
     ...(opts?.withOrigin ? ['图3是原始立体效果图，只用于核对本件的细节、文字和材质；不得引入透视、厚度、投影，也不得引入图3中的其他物件。'] : []),
-    `本件：${partPromptWithoutCopy(item,item.name)||'独立底板或装饰'}。要求：${composeItemPrompt(item) || '保留原设计、轮廓、比例和配色，补齐被遮挡部分。'}`,
+    `本件：${stale?'图2当前框选中的素材':partPromptWithoutCopy(item,item.name)||'独立底板或装饰'}。要求：${composeItemPrompt(item) || '保留原设计、轮廓、比例和配色，补齐被遮挡部分。'}`,
     config.view === 'front' ? '输出正面正投影平面稿，去除透视、厚度及立体投影，不生成展开图或多视图。' : '保持原图的朝向、轮廓、比例和设计关系。',
     item.textMode!=='editable' && item.role === 'text' && text ? `文字逐字使用用户确认的「${text}」，保持原字形风格。` : '不猜测乱码，不增加标签、文字或水印。',
     '本件若包含多个物件，保留其相对位置，作为一组完整素材输出。排除范围之外的独立物件。',
@@ -122,7 +122,12 @@ export function compactQuickElementJob(job:QuickElementJob):QuickElementJob {
 }
 export function quickElementReady(job: QuickElementJob, item: QuickElementItem) {
   const r = item.result;
-  return !!r && r.inputFingerprint === quickElementFingerprint(job, item) && r.alpha.kind !== 'empty';
+  return !!r && r.inputFingerprint === quickElementFingerprint(job, item) && (r.method==='text-only'?quickElementTextOnly(item,job):r.alpha.kind !== 'empty');
+}
+/** 仅派生缓存生效；框或总稿变化立即失效，重绘指纹的输入保持原样。 */
+export function quickElementTextOnly(item:QuickElementItem,job?:Pick<QuickElementJob,'sourceSrc'|'sourceSize'>) {
+  const c=item.textConversion;return item.textMode==='editable'&&c?.mode==='editable'&&c.source==='sheet'&&c.textOnly===true&&c.texts.some(t=>t.confirmedText.trim())&&
+    JSON.stringify(c.sheetBox)===JSON.stringify(item.box)&&(!job||c.baseSrc===job.sourceSrc&&c.sourceSize?.width===job.sourceSize.width&&c.sourceSize.height===job.sourceSize.height);
 }
 export function quickElementTargets(job: QuickElementJob, ids?: string[], failuresOnly = false) {
   return job.items.filter(item => (ids ? ids.includes(item.id) : item.selected) &&
@@ -172,17 +177,35 @@ export function mergeQuickItems(items: QuickElementItem[], ids: string[], job?:Q
   return items.flatMap(item => item.id === merged.id ? [merged] : ids.includes(item.id) ? [] : [item]);
 }
 
-/** 每项独立结束；中途失败继续剩余项，停止则不认领迟到结果。 */
-export async function runQuickQueue<T>(ids: string[], signal: AbortSignal, process: (id: string) => Promise<T>,
-  onState: (id: string, state: QuickElementItem['status'], value?: T, error?: unknown) => void) {
-  for (const id of ids) {
-    if (signal.aborted) { onState(id, 'stopped'); continue; }
-    onState(id, 'running');
-    try {
-      const result = await process(id);
-      if (signal.aborted) onState(id, 'stopped'); else onState(id, 'done', result);
-    } catch (error) {
-      onState(id, signal.aborted ? 'stopped' : 'failed', undefined, error);
-    }
-  }
+/** 本地像素/OCR/LaMa 不占模型额度；跨批次共用两路，排队可立即取消。 */
+export const QUICK_LOCAL_CONCURRENCY=2,QUICK_QUEUE_CONCURRENCY=6;
+let localActive=0;
+const localWaiters:Array<{wake:()=>void;cancel:()=>void;signal:AbortSignal}>=[];
+export async function withQuickLocalTask<T>(signal:AbortSignal,work:()=>Promise<T>):Promise<T> {
+  signal.throwIfAborted();
+  await new Promise<void>((resolve,reject)=>{
+    const entry={signal,wake:()=>{signal.removeEventListener('abort',entry.cancel);localActive++;resolve();},cancel:()=>{const i=localWaiters.indexOf(entry);if(i>=0)localWaiters.splice(i,1);signal.removeEventListener('abort',entry.cancel);reject(new DOMException('已取消','AbortError'));}};
+    if(localActive<QUICK_LOCAL_CONCURRENCY)entry.wake();else {localWaiters.push(entry);signal.addEventListener('abort',entry.cancel,{once:true});}
+  });
+  try{signal.throwIfAborted();return await work();}
+  finally{localActive--;while(localActive<QUICK_LOCAL_CONCURRENCY&&localWaiters.length){const next=localWaiters.shift()!;if(next.signal.aborted)next.cancel();else next.wake();}}
+}
+/** 每项独立结束；提交回调同步执行，取消立即结束队列且不认领任何迟到结果。 */
+export async function runQuickQueue<T>(ids:string[],signal:AbortSignal,process:(id:string)=>Promise<T>,
+  onState:(id:string,state:QuickElementItem['status'],value?:T,error?:unknown)=>void,concurrency=QUICK_QUEUE_CONCURRENCY) {
+  let cursor=0;
+  const finished=new Set<string>();
+  await new Promise<void>(resolve=>{
+    const stop=()=>{for(const id of ids)if(!finished.has(id)){finished.add(id);onState(id,'stopped');}resolve();};
+    if(signal.aborted){stop();return;}
+    signal.addEventListener('abort',stop,{once:true});
+    const worker=async()=>{
+      while(cursor<ids.length&&!signal.aborted){
+        const id=ids[cursor++];onState(id,'running');
+        try{const result=await process(id);if(!finished.has(id)){finished.add(id);onState(id,signal.aborted?'stopped':'done',signal.aborted?undefined:result);}}
+        catch(error){if(!finished.has(id)){finished.add(id);onState(id,signal.aborted?'stopped':'failed',undefined,error);}}
+      }
+    };
+    void Promise.all(Array.from({length:Math.min(ids.length,Math.max(1,Math.floor(concurrency)||1))},worker)).finally(()=>{signal.removeEventListener('abort',stop);resolve();});
+  });
 }

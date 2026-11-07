@@ -1,0 +1,251 @@
+{
+  "rows": [
+    {
+      "name": "qihang",
+      "width": 3840,
+      "height": 1584,
+      "before": {
+        "objects": 29,
+        "anchors": 7064,
+        "mae": 9.352061138731061,
+        "totalMs": 61579.4739
+      },
+      "after": {
+        "objects": 8,
+        "anchors": 686,
+        "mae": 9.373191112514029,
+        "totalMs": 76403.46840000001
+      },
+      "optimization": {
+        "before": {
+          "objects": 29,
+          "anchors": 7064,
+          "mae": 9.352061138731061
+        },
+        "after": {
+          "objects": 8,
+          "anchors": 686,
+          "mae": 9.373191112514029
+        },
+        "revertedObjects": 0,
+        "elapsedMs": 7727.691000000006,
+        "tolerance": 3,
+        "attempts": 1,
+        "active": "after",
+        "alternate": {
+          "encoding": "gzip-base64",
+          "data": "省略正文",
+          "rawBytes": 1170852,
+          "bytes": 409493
+        }
+      },
+      "elapsedMs": 76461.3879,
+      "storage": {
+        "beforeCandidateBytes": 1170749,
+        "afterBodyBytes": 137744,
+        "withSnapshotBytes": 684053,
+        "gzipBytes": 409493,
+        "base64Chars": 545992,
+        "rawSnapshotBytes": 1170852
+      },
+      "optimizationShare": 0.10114319626882286,
+      "gates": {
+        "objects": true,
+        "anchors": true,
+        "mae": true,
+        "time": true,
+        "audit": true
+      },
+      "audit": [
+        {
+          "ok": true
+        },
+        {
+          "ok": true
+        },
+        {
+          "ok": true
+        },
+        {
+          "ok": true
+        }
+      ]
+    },
+    {
+      "name": "autumn",
+      "width": 407,
+      "height": 709,
+      "before": {
+        "objects": 125,
+        "anchors": 4406,
+        "mae": 9.712330871710279,
+        "totalMs": 16756.1483
+      },
+      "after": {
+        "objects": 37,
+        "anchors": 2018,
+        "mae": 10.02393238218344,
+        "totalMs": 21324.617899999983
+      },
+      "optimization": {
+        "before": {
+          "objects": 125,
+          "anchors": 4406,
+          "mae": 9.712330871710279
+        },
+        "after": {
+          "objects": 37,
+          "anchors": 2018,
+          "mae": 10.02393238218344
+        },
+        "revertedObjects": 0,
+        "elapsedMs": 4799.488200000022,
+        "tolerance": 1,
+        "attempts": 1,
+        "active": "after",
+        "alternate": {
+          "encoding": "gzip-base64",
+          "data": "省略正文",
+          "rawBytes": 720121,
+          "bytes": 297471
+        }
+      },
+      "elapsedMs": 21423.38710000002,
+      "storage": {
+        "beforeCandidateBytes": 720018,
+        "afterBodyBytes": 394479,
+        "withSnapshotBytes": 791426,
+        "gzipBytes": 297471,
+        "base64Chars": 396628,
+        "rawSnapshotBytes": 720121
+      },
+      "optimizationShare": 0.22506795772411123,
+      "gates": {
+        "objects": true,
+        "anchors": true,
+        "mae": true,
+        "time": true,
+        "text": true,
+        "textObjects": true,
+        "day": true,
+        "textParts": true,
+        "replayRefit": true,
+        "audit": true
+      },
+      "text": [
+        {
+          "name": "秋日",
+          "beforeInk": 2266,
+          "retainedInk": 2179,
+          "retention": 0.9616063548102383
+        },
+        {
+          "name": "限定美好",
+          "beforeInk": 5410,
+          "retainedInk": 5225,
+          "retention": 0.9658040665434381
+        }
+      ],
+      "textObjects": [
+        {
+          "name": "秋日",
+          "members": [
+            {
+              "id": "对象_part-geometry-4-object-10_线条_黑色_连通元素_1",
+              "fill": "#381603",
+              "box": [
+                51.3739,
+                218.6446,
+                175.5711,
+                287.5494
+              ]
+            }
+          ],
+          "contained": true
+        },
+        {
+          "name": "限定美好",
+          "members": [
+            {
+              "id": "对象_part-geometry-4-object-9_线条_黑色_连通元素_1",
+              "fill": "#381603",
+              "box": [
+                58.9348,
+                297.0158,
+                340.104,
+                378.2383
+              ]
+            }
+          ],
+          "contained": true
+        }
+      ],
+      "day": {
+        "interiorObjects": 0,
+        "holes": [
+          {
+            "y": 237,
+            "before": [
+              250,
+              244,
+              223
+            ],
+            "after": [
+              250,
+              244,
+              223
+            ]
+          },
+          {
+            "y": 265,
+            "before": [
+              250,
+              244,
+              223
+            ],
+            "after": [
+              250,
+              244,
+              223
+            ]
+          }
+        ]
+      },
+      "textParts": [
+        {
+          "name": "秋日",
+          "parts": [
+            "part-geometry-4-object-10"
+          ]
+        },
+        {
+          "name": "限定美好",
+          "parts": [
+            "part-geometry-4-object-9"
+          ]
+        }
+      ],
+      "replayRefit": {
+        "part": "part-geometry-4-object-10",
+        "warm": true,
+        "cold": true,
+        "offsetsPreserved": true,
+        "otherPartsUnchanged": true
+      },
+      "audit": [
+        {
+          "ok": true
+        },
+        {
+          "ok": true
+        },
+        {
+          "ok": true
+        },
+        {
+          "ok": true
+        }
+      ]
+    }
+  ]
+}

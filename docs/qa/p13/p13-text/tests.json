@@ -1,0 +1,760 @@
+{
+  "startedAt": "2026-11-06T16:51:19.338Z",
+  "cwd": "G:\\Project\\momo-wt\\p13-text",
+  "port": 1462,
+  "results": [
+    {
+      "name": "test-parts-text-only",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts/test-parts-text-only.mjs"
+      ],
+      "exitCode": 1,
+      "seconds": 33.7,
+      "log": "work\\build-cache\\p13-text\\regression\\test-parts-text-only\\command.log",
+      "sha256": "8e0c10513389f9828393206b300a6f9e12d0d1b88c155d29fae0028b1627c05a"
+    },
+    {
+      "name": "test-parts-text-color-real",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts/test-parts-text-color-real.mjs"
+      ],
+      "exitCode": 0,
+      "seconds": 13.9,
+      "log": "work\\build-cache\\p13-text\\regression\\test-parts-text-color-real\\command.log",
+      "sha256": "380e171037dcff2944a419a13ff44720186b5b727d505dff30373edee7b59370"
+    },
+    {
+      "name": "test-parts-font-latin",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts/test-parts-font-latin.mjs"
+      ],
+      "exitCode": 0,
+      "seconds": 86.9,
+      "log": "work\\build-cache\\p13-text\\regression\\test-parts-font-latin\\command.log",
+      "sha256": "5f4af6b4a2691859d0493a2a2459be69f14ff3e031543cd4cde8dd5e0ede8797"
+    },
+    {
+      "name": "test-parts-text-refresh-runtime",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts/test-parts-text-refresh-runtime.mjs"
+      ],
+      "exitCode": 0,
+      "seconds": 18.6,
+      "log": "work\\build-cache\\p13-text\\regression\\test-parts-text-refresh-runtime\\command.log",
+      "sha256": "016af4ee50c98187886b0972eaade1ea1cc1bfbe1d2917567df887188238a549"
+    },
+    {
+      "name": "test-parts-font-match",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts/test-parts-font-match.mjs"
+      ],
+      "exitCode": 0,
+      "seconds": 5.1,
+      "log": "work\\build-cache\\p13-text\\regression\\test-parts-font-match\\command.log",
+      "sha256": "da22127e39143939696a3ca573492b1f4cdbe51d28dee649c13425ef20dd6b00"
+    },
+    {
+      "name": "test-parts-font-match-runtime",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts/test-parts-font-match-runtime.mjs"
+      ],
+      "exitCode": 0,
+      "seconds": 112.5,
+      "log": "work\\build-cache\\p13-text\\regression\\test-parts-font-match-runtime\\command.log",
+      "sha256": "aae0004da477f0701fd942e0644ae2de297b82a8680d44e276dea5339caec3fa"
+    },
+    {
+      "name": "test-parts-merge-text",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts/test-parts-merge-text.mjs"
+      ],
+      "exitCode": 1,
+      "seconds": 6.5,
+      "log": "work\\build-cache\\p13-text\\regression\\test-parts-merge-text\\command.log",
+      "sha256": "2c3d3d61d416ed2f8289631366c9200f883fa3aaed95211d30a45afc457ee6ec"
+    },
+    {
+      "name": "test-parts-ocr-auto-runtime",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts/test-parts-ocr-auto-runtime.mjs"
+      ],
+      "exitCode": 1,
+      "seconds": 7.3,
+      "log": "work\\build-cache\\p13-text\\regression\\test-parts-ocr-auto-runtime\\command.log",
+      "sha256": "ccb7118eb996ecf4d5a4ce0ab9e81627aae517ef219ff33ae429ca6a36f3a492"
+    },
+    {
+      "name": "test-parts-text-sheet-runtime",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts/test-parts-text-sheet-runtime.mjs"
+      ],
+      "exitCode": 0,
+      "seconds": 28.1,
+      "log": "work\\build-cache\\p13-text\\regression\\test-parts-text-sheet-runtime\\command.log",
+      "sha256": "d43d719e8fe231bbbda0eb8be78825b8caff2e6347a286c0b3d8dc41cf2edeec"
+    },
+    {
+      "name": "test-parts-text-vector-runtime",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts/test-parts-text-vector-runtime.mjs"
+      ],
+      "exitCode": 1,
+      "seconds": 41.6,
+      "log": "work\\build-cache\\p13-text\\regression\\test-parts-text-vector-runtime\\command.log",
+      "sha256": "27b07373bd7fa1bd26e652a6c9b1995d3eecc85e71ec4bd4563c0b73ac03c64f"
+    },
+    {
+      "name": "test-parts-text-groups",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts/test-parts-text-groups.mjs"
+      ],
+      "exitCode": 1,
+      "seconds": 6.8,
+      "log": "work\\build-cache\\p13-text\\regression\\test-parts-text-groups\\command.log",
+      "sha256": "ec42cc6a16c9218a6eec84d078474361f612abb81cb6f71059a0c3f7dd397a6c"
+    },
+    {
+      "name": "test-parts-pdf-font-fallback",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts/test-parts-pdf-font-fallback.mjs"
+      ],
+      "exitCode": 1,
+      "seconds": 0.3,
+      "log": "work\\build-cache\\p13-text\\regression\\test-parts-pdf-font-fallback\\command.log",
+      "sha256": "fa545b58170053ff6a2247b52d618aec5f8a45ed4539d6152aaeb8e148d6704a"
+    },
+    {
+      "name": "test-parts-export",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts/test-parts-export.mjs"
+      ],
+      "exitCode": 1,
+      "seconds": 1.7,
+      "log": "work\\build-cache\\p13-text\\regression\\test-parts-export\\command.log",
+      "sha256": "d778d176baa5092aa43bd23524593e63af75973c0dd0bd22205bdc0f52a69f48"
+    },
+    {
+      "name": "p12-text-real-e2e-dry-run",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts/p12-text-real-e2e.mjs",
+        "--dry-run"
+      ],
+      "exitCode": 0,
+      "seconds": 57.2,
+      "log": "work\\build-cache\\p13-text\\regression\\p12-text-real-e2e-dry-run\\command.log",
+      "sha256": "db5a0576f393f8e67ea608a8b07bc6faa76e766ee8be7914c03e53f7ec031c40"
+    },
+    {
+      "name": "tsc",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "node_modules/typescript/bin/tsc",
+        "--noEmit"
+      ],
+      "exitCode": 0,
+      "seconds": 53.1,
+      "log": "work\\build-cache\\p13-text\\regression\\tsc\\command.log"
+    },
+    {
+      "name": "build",
+      "command": [
+        "powershell.exe",
+        "-NoProfile",
+        "-Command",
+        "& npm.cmd run build -- --configLoader runner --outDir work/build-cache/p13-text/dist"
+      ],
+      "exitCode": 0,
+      "seconds": 67.2,
+      "log": "work\\build-cache\\p13-text\\regression\\build\\command.log"
+    },
+    {
+      "name": "test-parts-text-only",
+      "attempt": 2,
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts/test-parts-text-only.mjs"
+      ],
+      "exitCode": 0,
+      "seconds": 34.6,
+      "log": "work\\build-cache\\p13-text\\regression\\test-parts-text-only-attempt-2\\command.log",
+      "sourceHashes": {
+        "src/core/partsText.ts": "f63a5cb5a0012b4458048f0f3ed1c0228425c0c1d3cce69fa5342aee3e611ef9",
+        "src/core/partsTextColor.ts": "5431dc73e904cd94bf272d13277414a5cec3a9d77580733cea343f94ceab1b49",
+        "src/core/partsTextSheet.ts": "59ce00bdaf62ef2351a65c16fc221e9d2a16129c1ea959f5ebbbe79e79e54c22",
+        "src/core/partsFontMatch.ts": "4335eda3ce1c4928dfa6136b80b50ce561b78842c89d404f5596fe1831e15174",
+        "src/core/partsPixelWorker.ts": "fbdf826568bb4888ca0f5bd85051af811a4506e6f8e1229cd0387d508c911417",
+        "src/core/partsAssembly.ts": "367e48382ab24abb8a593c2e01e7c4585e25c3802318bf5fe17e93b63caddf9f",
+        "src/core/quickElements.ts": "d8587a85fd4cb792ece46930d2c32f1d39c29b2ec32099eb7c574a259cae6b46",
+        "src/core/quickElementRules.ts": "4a2c48974c6a4e83a39e373c6534179541e629585fc308a8c073c6cb2754a652",
+        "src/modules/canvas/parts/ExportStep.tsx": "da1efad8ea00b81290f4096febeb14ab50422947de052e38ca3ee41d9478ebe1"
+      },
+      "sha256": "45c9da99c9857e264019101687859d0b22b320dfe8a47810596439d99b2f26ea"
+    },
+    {
+      "name": "test-parts-text-color-real",
+      "attempt": 2,
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts/test-parts-text-color-real.mjs"
+      ],
+      "exitCode": 0,
+      "seconds": 20,
+      "log": "work\\build-cache\\p13-text\\regression\\test-parts-text-color-real-attempt-2\\command.log",
+      "sourceHashes": {
+        "src/core/partsText.ts": "f63a5cb5a0012b4458048f0f3ed1c0228425c0c1d3cce69fa5342aee3e611ef9",
+        "src/core/partsTextColor.ts": "5431dc73e904cd94bf272d13277414a5cec3a9d77580733cea343f94ceab1b49",
+        "src/core/partsTextSheet.ts": "59ce00bdaf62ef2351a65c16fc221e9d2a16129c1ea959f5ebbbe79e79e54c22",
+        "src/core/partsFontMatch.ts": "4335eda3ce1c4928dfa6136b80b50ce561b78842c89d404f5596fe1831e15174",
+        "src/core/partsPixelWorker.ts": "fbdf826568bb4888ca0f5bd85051af811a4506e6f8e1229cd0387d508c911417",
+        "src/core/partsAssembly.ts": "367e48382ab24abb8a593c2e01e7c4585e25c3802318bf5fe17e93b63caddf9f",
+        "src/core/quickElements.ts": "d8587a85fd4cb792ece46930d2c32f1d39c29b2ec32099eb7c574a259cae6b46",
+        "src/core/quickElementRules.ts": "4a2c48974c6a4e83a39e373c6534179541e629585fc308a8c073c6cb2754a652",
+        "src/modules/canvas/parts/ExportStep.tsx": "da1efad8ea00b81290f4096febeb14ab50422947de052e38ca3ee41d9478ebe1"
+      },
+      "sha256": "0e08afd531e84e7fb328c5b46d7c430941f7b15402c21daa8767a2aa7ca8a650"
+    },
+    {
+      "name": "test-parts-text-refresh-runtime",
+      "attempt": 2,
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts/test-parts-text-refresh-runtime.mjs"
+      ],
+      "exitCode": 0,
+      "seconds": 21.3,
+      "log": "work\\build-cache\\p13-text\\regression\\test-parts-text-refresh-runtime-attempt-2\\command.log",
+      "sourceHashes": {
+        "src/core/partsText.ts": "f63a5cb5a0012b4458048f0f3ed1c0228425c0c1d3cce69fa5342aee3e611ef9",
+        "src/core/partsTextColor.ts": "5431dc73e904cd94bf272d13277414a5cec3a9d77580733cea343f94ceab1b49",
+        "src/core/partsTextSheet.ts": "59ce00bdaf62ef2351a65c16fc221e9d2a16129c1ea959f5ebbbe79e79e54c22",
+        "src/core/partsFontMatch.ts": "4335eda3ce1c4928dfa6136b80b50ce561b78842c89d404f5596fe1831e15174",
+        "src/core/partsPixelWorker.ts": "fbdf826568bb4888ca0f5bd85051af811a4506e6f8e1229cd0387d508c911417",
+        "src/core/partsAssembly.ts": "367e48382ab24abb8a593c2e01e7c4585e25c3802318bf5fe17e93b63caddf9f",
+        "src/core/quickElements.ts": "d8587a85fd4cb792ece46930d2c32f1d39c29b2ec32099eb7c574a259cae6b46",
+        "src/core/quickElementRules.ts": "4a2c48974c6a4e83a39e373c6534179541e629585fc308a8c073c6cb2754a652",
+        "src/modules/canvas/parts/ExportStep.tsx": "da1efad8ea00b81290f4096febeb14ab50422947de052e38ca3ee41d9478ebe1"
+      },
+      "sha256": "016af4ee50c98187886b0972eaade1ea1cc1bfbe1d2917567df887188238a549"
+    },
+    {
+      "name": "test-parts-font-files",
+      "attempt": 1,
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts/test-parts-font-files.mjs"
+      ],
+      "exitCode": 0,
+      "seconds": 17.6,
+      "log": "work\\build-cache\\p13-text\\regression\\test-parts-font-files\\command.log",
+      "sourceHashes": {
+        "src/core/partsText.ts": "f63a5cb5a0012b4458048f0f3ed1c0228425c0c1d3cce69fa5342aee3e611ef9",
+        "src/core/partsTextColor.ts": "5431dc73e904cd94bf272d13277414a5cec3a9d77580733cea343f94ceab1b49",
+        "src/core/partsTextSheet.ts": "59ce00bdaf62ef2351a65c16fc221e9d2a16129c1ea959f5ebbbe79e79e54c22",
+        "src/core/partsFontMatch.ts": "4335eda3ce1c4928dfa6136b80b50ce561b78842c89d404f5596fe1831e15174",
+        "src/core/partsPixelWorker.ts": "fbdf826568bb4888ca0f5bd85051af811a4506e6f8e1229cd0387d508c911417",
+        "src/core/partsAssembly.ts": "367e48382ab24abb8a593c2e01e7c4585e25c3802318bf5fe17e93b63caddf9f",
+        "src/core/quickElements.ts": "d8587a85fd4cb792ece46930d2c32f1d39c29b2ec32099eb7c574a259cae6b46",
+        "src/core/quickElementRules.ts": "4a2c48974c6a4e83a39e373c6534179541e629585fc308a8c073c6cb2754a652",
+        "src/modules/canvas/parts/ExportStep.tsx": "da1efad8ea00b81290f4096febeb14ab50422947de052e38ca3ee41d9478ebe1"
+      },
+      "sha256": "7800590274996e4f74e7c92b28dd2af893311d6a92d7f6428f4db3b28e19fc82"
+    },
+    {
+      "name": "test-parts-merge-text",
+      "attempt": 2,
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts/test-parts-merge-text.mjs"
+      ],
+      "exitCode": 0,
+      "seconds": 12.8,
+      "log": "work\\build-cache\\p13-text\\regression\\test-parts-merge-text-attempt-2\\command.log",
+      "sourceHashes": {
+        "src/core/partsText.ts": "f63a5cb5a0012b4458048f0f3ed1c0228425c0c1d3cce69fa5342aee3e611ef9",
+        "src/core/partsTextColor.ts": "5431dc73e904cd94bf272d13277414a5cec3a9d77580733cea343f94ceab1b49",
+        "src/core/partsTextSheet.ts": "59ce00bdaf62ef2351a65c16fc221e9d2a16129c1ea959f5ebbbe79e79e54c22",
+        "src/core/partsFontMatch.ts": "4335eda3ce1c4928dfa6136b80b50ce561b78842c89d404f5596fe1831e15174",
+        "src/core/partsPixelWorker.ts": "fbdf826568bb4888ca0f5bd85051af811a4506e6f8e1229cd0387d508c911417",
+        "src/core/partsAssembly.ts": "367e48382ab24abb8a593c2e01e7c4585e25c3802318bf5fe17e93b63caddf9f",
+        "src/core/quickElements.ts": "d8587a85fd4cb792ece46930d2c32f1d39c29b2ec32099eb7c574a259cae6b46",
+        "src/core/quickElementRules.ts": "4a2c48974c6a4e83a39e373c6534179541e629585fc308a8c073c6cb2754a652",
+        "src/modules/canvas/parts/ExportStep.tsx": "da1efad8ea00b81290f4096febeb14ab50422947de052e38ca3ee41d9478ebe1"
+      },
+      "sha256": "2c3d3d61d416ed2f8289631366c9200f883fa3aaed95211d30a45afc457ee6ec"
+    },
+    {
+      "name": "test-parts-ocr-auto-runtime",
+      "attempt": 2,
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts/test-parts-ocr-auto-runtime.mjs"
+      ],
+      "exitCode": 0,
+      "seconds": 16.7,
+      "log": "work\\build-cache\\p13-text\\regression\\test-parts-ocr-auto-runtime-attempt-2\\command.log",
+      "sourceHashes": {
+        "src/core/partsText.ts": "f63a5cb5a0012b4458048f0f3ed1c0228425c0c1d3cce69fa5342aee3e611ef9",
+        "src/core/partsTextColor.ts": "5431dc73e904cd94bf272d13277414a5cec3a9d77580733cea343f94ceab1b49",
+        "src/core/partsTextSheet.ts": "59ce00bdaf62ef2351a65c16fc221e9d2a16129c1ea959f5ebbbe79e79e54c22",
+        "src/core/partsFontMatch.ts": "4335eda3ce1c4928dfa6136b80b50ce561b78842c89d404f5596fe1831e15174",
+        "src/core/partsPixelWorker.ts": "fbdf826568bb4888ca0f5bd85051af811a4506e6f8e1229cd0387d508c911417",
+        "src/core/partsAssembly.ts": "367e48382ab24abb8a593c2e01e7c4585e25c3802318bf5fe17e93b63caddf9f",
+        "src/core/quickElements.ts": "d8587a85fd4cb792ece46930d2c32f1d39c29b2ec32099eb7c574a259cae6b46",
+        "src/core/quickElementRules.ts": "4a2c48974c6a4e83a39e373c6534179541e629585fc308a8c073c6cb2754a652",
+        "src/modules/canvas/parts/ExportStep.tsx": "da1efad8ea00b81290f4096febeb14ab50422947de052e38ca3ee41d9478ebe1"
+      },
+      "sha256": "c71c3acf67a0adb22c12ddcc88b3259a84ee37e4542d4b8b97d28ed746342735"
+    },
+    {
+      "name": "test-parts-text-vector-runtime",
+      "attempt": 2,
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts/test-parts-text-vector-runtime.mjs"
+      ],
+      "exitCode": 0,
+      "seconds": 71.3,
+      "log": "work\\build-cache\\p13-text\\regression\\test-parts-text-vector-runtime-attempt-2\\command.log",
+      "sourceHashes": {
+        "src/core/partsText.ts": "f63a5cb5a0012b4458048f0f3ed1c0228425c0c1d3cce69fa5342aee3e611ef9",
+        "src/core/partsTextColor.ts": "5431dc73e904cd94bf272d13277414a5cec3a9d77580733cea343f94ceab1b49",
+        "src/core/partsTextSheet.ts": "59ce00bdaf62ef2351a65c16fc221e9d2a16129c1ea959f5ebbbe79e79e54c22",
+        "src/core/partsFontMatch.ts": "4335eda3ce1c4928dfa6136b80b50ce561b78842c89d404f5596fe1831e15174",
+        "src/core/partsPixelWorker.ts": "fbdf826568bb4888ca0f5bd85051af811a4506e6f8e1229cd0387d508c911417",
+        "src/core/partsAssembly.ts": "367e48382ab24abb8a593c2e01e7c4585e25c3802318bf5fe17e93b63caddf9f",
+        "src/core/quickElements.ts": "d8587a85fd4cb792ece46930d2c32f1d39c29b2ec32099eb7c574a259cae6b46",
+        "src/core/quickElementRules.ts": "4a2c48974c6a4e83a39e373c6534179541e629585fc308a8c073c6cb2754a652",
+        "src/modules/canvas/parts/ExportStep.tsx": "da1efad8ea00b81290f4096febeb14ab50422947de052e38ca3ee41d9478ebe1"
+      },
+      "sha256": "27b07373bd7fa1bd26e652a6c9b1995d3eecc85e71ec4bd4563c0b73ac03c64f"
+    },
+    {
+      "name": "test-parts-text-groups",
+      "attempt": 2,
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts/test-parts-text-groups.mjs"
+      ],
+      "exitCode": 0,
+      "seconds": 58,
+      "log": "work\\build-cache\\p13-text\\regression\\test-parts-text-groups-attempt-2\\command.log",
+      "sourceHashes": {
+        "src/core/partsText.ts": "f63a5cb5a0012b4458048f0f3ed1c0228425c0c1d3cce69fa5342aee3e611ef9",
+        "src/core/partsTextColor.ts": "5431dc73e904cd94bf272d13277414a5cec3a9d77580733cea343f94ceab1b49",
+        "src/core/partsTextSheet.ts": "59ce00bdaf62ef2351a65c16fc221e9d2a16129c1ea959f5ebbbe79e79e54c22",
+        "src/core/partsFontMatch.ts": "4335eda3ce1c4928dfa6136b80b50ce561b78842c89d404f5596fe1831e15174",
+        "src/core/partsPixelWorker.ts": "fbdf826568bb4888ca0f5bd85051af811a4506e6f8e1229cd0387d508c911417",
+        "src/core/partsAssembly.ts": "367e48382ab24abb8a593c2e01e7c4585e25c3802318bf5fe17e93b63caddf9f",
+        "src/core/quickElements.ts": "d8587a85fd4cb792ece46930d2c32f1d39c29b2ec32099eb7c574a259cae6b46",
+        "src/core/quickElementRules.ts": "4a2c48974c6a4e83a39e373c6534179541e629585fc308a8c073c6cb2754a652",
+        "src/modules/canvas/parts/ExportStep.tsx": "da1efad8ea00b81290f4096febeb14ab50422947de052e38ca3ee41d9478ebe1"
+      },
+      "sha256": "ec42cc6a16c9218a6eec84d078474361f612abb81cb6f71059a0c3f7dd397a6c"
+    },
+    {
+      "name": "test-parts-pdf-font-fallback",
+      "attempt": 2,
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts/test-parts-pdf-font-fallback.mjs"
+      ],
+      "exitCode": 0,
+      "seconds": 0.5,
+      "log": "work\\build-cache\\p13-text\\regression\\test-parts-pdf-font-fallback-attempt-2\\command.log",
+      "sourceHashes": {
+        "src/core/partsText.ts": "f63a5cb5a0012b4458048f0f3ed1c0228425c0c1d3cce69fa5342aee3e611ef9",
+        "src/core/partsTextColor.ts": "5431dc73e904cd94bf272d13277414a5cec3a9d77580733cea343f94ceab1b49",
+        "src/core/partsTextSheet.ts": "59ce00bdaf62ef2351a65c16fc221e9d2a16129c1ea959f5ebbbe79e79e54c22",
+        "src/core/partsFontMatch.ts": "4335eda3ce1c4928dfa6136b80b50ce561b78842c89d404f5596fe1831e15174",
+        "src/core/partsPixelWorker.ts": "fbdf826568bb4888ca0f5bd85051af811a4506e6f8e1229cd0387d508c911417",
+        "src/core/partsAssembly.ts": "367e48382ab24abb8a593c2e01e7c4585e25c3802318bf5fe17e93b63caddf9f",
+        "src/core/quickElements.ts": "d8587a85fd4cb792ece46930d2c32f1d39c29b2ec32099eb7c574a259cae6b46",
+        "src/core/quickElementRules.ts": "4a2c48974c6a4e83a39e373c6534179541e629585fc308a8c073c6cb2754a652",
+        "src/modules/canvas/parts/ExportStep.tsx": "da1efad8ea00b81290f4096febeb14ab50422947de052e38ca3ee41d9478ebe1"
+      },
+      "sha256": "941891398c9500963887352e553a01bc7ac2d1ed2d94f59654ecf9f142c9b0e8"
+    },
+    {
+      "name": "test-parts-export",
+      "attempt": 2,
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts/test-parts-export.mjs"
+      ],
+      "exitCode": 0,
+      "seconds": 17.3,
+      "log": "work\\build-cache\\p13-text\\regression\\test-parts-export-attempt-2\\command.log",
+      "sourceHashes": {
+        "src/core/partsText.ts": "f63a5cb5a0012b4458048f0f3ed1c0228425c0c1d3cce69fa5342aee3e611ef9",
+        "src/core/partsTextColor.ts": "5431dc73e904cd94bf272d13277414a5cec3a9d77580733cea343f94ceab1b49",
+        "src/core/partsTextSheet.ts": "59ce00bdaf62ef2351a65c16fc221e9d2a16129c1ea959f5ebbbe79e79e54c22",
+        "src/core/partsFontMatch.ts": "4335eda3ce1c4928dfa6136b80b50ce561b78842c89d404f5596fe1831e15174",
+        "src/core/partsPixelWorker.ts": "fbdf826568bb4888ca0f5bd85051af811a4506e6f8e1229cd0387d508c911417",
+        "src/core/partsAssembly.ts": "367e48382ab24abb8a593c2e01e7c4585e25c3802318bf5fe17e93b63caddf9f",
+        "src/core/quickElements.ts": "d8587a85fd4cb792ece46930d2c32f1d39c29b2ec32099eb7c574a259cae6b46",
+        "src/core/quickElementRules.ts": "4a2c48974c6a4e83a39e373c6534179541e629585fc308a8c073c6cb2754a652",
+        "src/modules/canvas/parts/ExportStep.tsx": "da1efad8ea00b81290f4096febeb14ab50422947de052e38ca3ee41d9478ebe1"
+      },
+      "sha256": "f2695a99b2223736f1e9d04af9e3a0621b1e94c24f6db1ec525b66fee3e7b77e"
+    },
+    {
+      "name": "p12-text-real-e2e-dry-run",
+      "attempt": 2,
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts/p12-text-real-e2e.mjs",
+        "--dry-run"
+      ],
+      "exitCode": 0,
+      "seconds": 62.8,
+      "log": "work\\build-cache\\p13-text\\regression\\p12-text-real-e2e-dry-run-attempt-2\\command.log",
+      "sourceHashes": {
+        "src/core/partsText.ts": "f63a5cb5a0012b4458048f0f3ed1c0228425c0c1d3cce69fa5342aee3e611ef9",
+        "src/core/partsTextColor.ts": "5431dc73e904cd94bf272d13277414a5cec3a9d77580733cea343f94ceab1b49",
+        "src/core/partsTextSheet.ts": "59ce00bdaf62ef2351a65c16fc221e9d2a16129c1ea959f5ebbbe79e79e54c22",
+        "src/core/partsFontMatch.ts": "4335eda3ce1c4928dfa6136b80b50ce561b78842c89d404f5596fe1831e15174",
+        "src/core/partsPixelWorker.ts": "fbdf826568bb4888ca0f5bd85051af811a4506e6f8e1229cd0387d508c911417",
+        "src/core/partsAssembly.ts": "367e48382ab24abb8a593c2e01e7c4585e25c3802318bf5fe17e93b63caddf9f",
+        "src/core/quickElements.ts": "d8587a85fd4cb792ece46930d2c32f1d39c29b2ec32099eb7c574a259cae6b46",
+        "src/core/quickElementRules.ts": "4a2c48974c6a4e83a39e373c6534179541e629585fc308a8c073c6cb2754a652",
+        "src/modules/canvas/parts/ExportStep.tsx": "da1efad8ea00b81290f4096febeb14ab50422947de052e38ca3ee41d9478ebe1"
+      },
+      "sha256": "db5a0576f393f8e67ea608a8b07bc6faa76e766ee8be7914c03e53f7ec031c40"
+    },
+    {
+      "name": "tsc",
+      "attempt": 2,
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "node_modules/typescript/bin/tsc",
+        "--noEmit"
+      ],
+      "exitCode": 0,
+      "seconds": 48.8,
+      "log": "work\\build-cache\\p13-text\\regression\\tsc-attempt-2\\command.log",
+      "sourceHashes": {
+        "src/core/partsText.ts": "f63a5cb5a0012b4458048f0f3ed1c0228425c0c1d3cce69fa5342aee3e611ef9",
+        "src/core/partsTextColor.ts": "5431dc73e904cd94bf272d13277414a5cec3a9d77580733cea343f94ceab1b49",
+        "src/core/partsTextSheet.ts": "59ce00bdaf62ef2351a65c16fc221e9d2a16129c1ea959f5ebbbe79e79e54c22",
+        "src/core/partsFontMatch.ts": "4335eda3ce1c4928dfa6136b80b50ce561b78842c89d404f5596fe1831e15174",
+        "src/core/partsPixelWorker.ts": "fbdf826568bb4888ca0f5bd85051af811a4506e6f8e1229cd0387d508c911417",
+        "src/core/partsAssembly.ts": "367e48382ab24abb8a593c2e01e7c4585e25c3802318bf5fe17e93b63caddf9f",
+        "src/core/quickElements.ts": "d8587a85fd4cb792ece46930d2c32f1d39c29b2ec32099eb7c574a259cae6b46",
+        "src/core/quickElementRules.ts": "4a2c48974c6a4e83a39e373c6534179541e629585fc308a8c073c6cb2754a652",
+        "src/modules/canvas/parts/ExportStep.tsx": "da1efad8ea00b81290f4096febeb14ab50422947de052e38ca3ee41d9478ebe1"
+      }
+    },
+    {
+      "name": "build",
+      "attempt": 2,
+      "command": [
+        "powershell.exe",
+        "-NoProfile",
+        "-Command",
+        "& npm.cmd run build -- --configLoader runner --outDir work/build-cache/p13-text/dist"
+      ],
+      "exitCode": 0,
+      "seconds": 68.9,
+      "log": "work\\build-cache\\p13-text\\regression\\build-attempt-2\\command.log",
+      "sourceHashes": {
+        "src/core/partsText.ts": "f63a5cb5a0012b4458048f0f3ed1c0228425c0c1d3cce69fa5342aee3e611ef9",
+        "src/core/partsTextColor.ts": "5431dc73e904cd94bf272d13277414a5cec3a9d77580733cea343f94ceab1b49",
+        "src/core/partsTextSheet.ts": "59ce00bdaf62ef2351a65c16fc221e9d2a16129c1ea959f5ebbbe79e79e54c22",
+        "src/core/partsFontMatch.ts": "4335eda3ce1c4928dfa6136b80b50ce561b78842c89d404f5596fe1831e15174",
+        "src/core/partsPixelWorker.ts": "fbdf826568bb4888ca0f5bd85051af811a4506e6f8e1229cd0387d508c911417",
+        "src/core/partsAssembly.ts": "367e48382ab24abb8a593c2e01e7c4585e25c3802318bf5fe17e93b63caddf9f",
+        "src/core/quickElements.ts": "d8587a85fd4cb792ece46930d2c32f1d39c29b2ec32099eb7c574a259cae6b46",
+        "src/core/quickElementRules.ts": "4a2c48974c6a4e83a39e373c6534179541e629585fc308a8c073c6cb2754a652",
+        "src/modules/canvas/parts/ExportStep.tsx": "da1efad8ea00b81290f4096febeb14ab50422947de052e38ca3ee41d9478ebe1"
+      }
+    },
+    {
+      "name": "test-parts-text-only",
+      "attempt": 3,
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts/test-parts-text-only.mjs"
+      ],
+      "exitCode": 0,
+      "seconds": 35.5,
+      "log": "work\\build-cache\\p13-text\\regression\\test-parts-text-only-attempt-3\\command.log",
+      "sourceHashes": {
+        "src/core/partsText.ts": "f63a5cb5a0012b4458048f0f3ed1c0228425c0c1d3cce69fa5342aee3e611ef9",
+        "src/core/partsTextColor.ts": "e9ce78d80622f55d5e052df4fd513b3659e5328618b1fc3113bea787e5be6f5f",
+        "src/core/partsTextSheet.ts": "59ce00bdaf62ef2351a65c16fc221e9d2a16129c1ea959f5ebbbe79e79e54c22",
+        "src/core/partsFontMatch.ts": "4335eda3ce1c4928dfa6136b80b50ce561b78842c89d404f5596fe1831e15174",
+        "src/core/partsPixelWorker.ts": "fbdf826568bb4888ca0f5bd85051af811a4506e6f8e1229cd0387d508c911417",
+        "src/core/partsAssembly.ts": "367e48382ab24abb8a593c2e01e7c4585e25c3802318bf5fe17e93b63caddf9f",
+        "src/core/quickElements.ts": "d8587a85fd4cb792ece46930d2c32f1d39c29b2ec32099eb7c574a259cae6b46",
+        "src/core/quickElementRules.ts": "4a2c48974c6a4e83a39e373c6534179541e629585fc308a8c073c6cb2754a652",
+        "src/modules/canvas/parts/ExportStep.tsx": "da1efad8ea00b81290f4096febeb14ab50422947de052e38ca3ee41d9478ebe1"
+      },
+      "sha256": "5f0427f5cccc5871ed4708857411e1b827311a46b44b3bc26b8fb474aa489b88"
+    },
+    {
+      "name": "test-parts-text-color-real",
+      "attempt": 3,
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts/test-parts-text-color-real.mjs"
+      ],
+      "exitCode": 0,
+      "seconds": 22.6,
+      "log": "work\\build-cache\\p13-text\\regression\\test-parts-text-color-real-attempt-3\\command.log",
+      "sourceHashes": {
+        "src/core/partsText.ts": "f63a5cb5a0012b4458048f0f3ed1c0228425c0c1d3cce69fa5342aee3e611ef9",
+        "src/core/partsTextColor.ts": "e9ce78d80622f55d5e052df4fd513b3659e5328618b1fc3113bea787e5be6f5f",
+        "src/core/partsTextSheet.ts": "59ce00bdaf62ef2351a65c16fc221e9d2a16129c1ea959f5ebbbe79e79e54c22",
+        "src/core/partsFontMatch.ts": "4335eda3ce1c4928dfa6136b80b50ce561b78842c89d404f5596fe1831e15174",
+        "src/core/partsPixelWorker.ts": "fbdf826568bb4888ca0f5bd85051af811a4506e6f8e1229cd0387d508c911417",
+        "src/core/partsAssembly.ts": "367e48382ab24abb8a593c2e01e7c4585e25c3802318bf5fe17e93b63caddf9f",
+        "src/core/quickElements.ts": "d8587a85fd4cb792ece46930d2c32f1d39c29b2ec32099eb7c574a259cae6b46",
+        "src/core/quickElementRules.ts": "4a2c48974c6a4e83a39e373c6534179541e629585fc308a8c073c6cb2754a652",
+        "src/modules/canvas/parts/ExportStep.tsx": "da1efad8ea00b81290f4096febeb14ab50422947de052e38ca3ee41d9478ebe1"
+      },
+      "sha256": "c3dcff6afb64495a386fb1b62b3a994080f1d5f0052e2a5e1d8f6856449199dc"
+    },
+    {
+      "name": "test-parts-text-refresh-runtime",
+      "attempt": 3,
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts/test-parts-text-refresh-runtime.mjs"
+      ],
+      "exitCode": 0,
+      "seconds": 17.7,
+      "log": "work\\build-cache\\p13-text\\regression\\test-parts-text-refresh-runtime-attempt-3\\command.log",
+      "sourceHashes": {
+        "src/core/partsText.ts": "f63a5cb5a0012b4458048f0f3ed1c0228425c0c1d3cce69fa5342aee3e611ef9",
+        "src/core/partsTextColor.ts": "e9ce78d80622f55d5e052df4fd513b3659e5328618b1fc3113bea787e5be6f5f",
+        "src/core/partsTextSheet.ts": "59ce00bdaf62ef2351a65c16fc221e9d2a16129c1ea959f5ebbbe79e79e54c22",
+        "src/core/partsFontMatch.ts": "4335eda3ce1c4928dfa6136b80b50ce561b78842c89d404f5596fe1831e15174",
+        "src/core/partsPixelWorker.ts": "fbdf826568bb4888ca0f5bd85051af811a4506e6f8e1229cd0387d508c911417",
+        "src/core/partsAssembly.ts": "367e48382ab24abb8a593c2e01e7c4585e25c3802318bf5fe17e93b63caddf9f",
+        "src/core/quickElements.ts": "d8587a85fd4cb792ece46930d2c32f1d39c29b2ec32099eb7c574a259cae6b46",
+        "src/core/quickElementRules.ts": "4a2c48974c6a4e83a39e373c6534179541e629585fc308a8c073c6cb2754a652",
+        "src/modules/canvas/parts/ExportStep.tsx": "da1efad8ea00b81290f4096febeb14ab50422947de052e38ca3ee41d9478ebe1"
+      },
+      "sha256": "016af4ee50c98187886b0972eaade1ea1cc1bfbe1d2917567df887188238a549"
+    },
+    {
+      "name": "test-parts-merge-text",
+      "attempt": 3,
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts/test-parts-merge-text.mjs"
+      ],
+      "exitCode": 0,
+      "seconds": 9.8,
+      "log": "work\\build-cache\\p13-text\\regression\\test-parts-merge-text-attempt-3\\command.log",
+      "sourceHashes": {
+        "src/core/partsText.ts": "f63a5cb5a0012b4458048f0f3ed1c0228425c0c1d3cce69fa5342aee3e611ef9",
+        "src/core/partsTextColor.ts": "e9ce78d80622f55d5e052df4fd513b3659e5328618b1fc3113bea787e5be6f5f",
+        "src/core/partsTextSheet.ts": "59ce00bdaf62ef2351a65c16fc221e9d2a16129c1ea959f5ebbbe79e79e54c22",
+        "src/core/partsFontMatch.ts": "4335eda3ce1c4928dfa6136b80b50ce561b78842c89d404f5596fe1831e15174",
+        "src/core/partsPixelWorker.ts": "fbdf826568bb4888ca0f5bd85051af811a4506e6f8e1229cd0387d508c911417",
+        "src/core/partsAssembly.ts": "367e48382ab24abb8a593c2e01e7c4585e25c3802318bf5fe17e93b63caddf9f",
+        "src/core/quickElements.ts": "d8587a85fd4cb792ece46930d2c32f1d39c29b2ec32099eb7c574a259cae6b46",
+        "src/core/quickElementRules.ts": "4a2c48974c6a4e83a39e373c6534179541e629585fc308a8c073c6cb2754a652",
+        "src/modules/canvas/parts/ExportStep.tsx": "da1efad8ea00b81290f4096febeb14ab50422947de052e38ca3ee41d9478ebe1"
+      },
+      "sha256": "2c3d3d61d416ed2f8289631366c9200f883fa3aaed95211d30a45afc457ee6ec"
+    },
+    {
+      "name": "test-parts-ocr-auto-runtime",
+      "attempt": 3,
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts/test-parts-ocr-auto-runtime.mjs"
+      ],
+      "exitCode": 0,
+      "seconds": 13.1,
+      "log": "work\\build-cache\\p13-text\\regression\\test-parts-ocr-auto-runtime-attempt-3\\command.log",
+      "sourceHashes": {
+        "src/core/partsText.ts": "f63a5cb5a0012b4458048f0f3ed1c0228425c0c1d3cce69fa5342aee3e611ef9",
+        "src/core/partsTextColor.ts": "e9ce78d80622f55d5e052df4fd513b3659e5328618b1fc3113bea787e5be6f5f",
+        "src/core/partsTextSheet.ts": "59ce00bdaf62ef2351a65c16fc221e9d2a16129c1ea959f5ebbbe79e79e54c22",
+        "src/core/partsFontMatch.ts": "4335eda3ce1c4928dfa6136b80b50ce561b78842c89d404f5596fe1831e15174",
+        "src/core/partsPixelWorker.ts": "fbdf826568bb4888ca0f5bd85051af811a4506e6f8e1229cd0387d508c911417",
+        "src/core/partsAssembly.ts": "367e48382ab24abb8a593c2e01e7c4585e25c3802318bf5fe17e93b63caddf9f",
+        "src/core/quickElements.ts": "d8587a85fd4cb792ece46930d2c32f1d39c29b2ec32099eb7c574a259cae6b46",
+        "src/core/quickElementRules.ts": "4a2c48974c6a4e83a39e373c6534179541e629585fc308a8c073c6cb2754a652",
+        "src/modules/canvas/parts/ExportStep.tsx": "da1efad8ea00b81290f4096febeb14ab50422947de052e38ca3ee41d9478ebe1"
+      },
+      "sha256": "c71c3acf67a0adb22c12ddcc88b3259a84ee37e4542d4b8b97d28ed746342735"
+    },
+    {
+      "name": "p12-text-real-e2e-dry-run",
+      "attempt": 3,
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts/p12-text-real-e2e.mjs",
+        "--dry-run"
+      ],
+      "exitCode": 0,
+      "seconds": 56.3,
+      "log": "work\\build-cache\\p13-text\\regression\\p12-text-real-e2e-dry-run-attempt-3\\command.log",
+      "sourceHashes": {
+        "src/core/partsText.ts": "f63a5cb5a0012b4458048f0f3ed1c0228425c0c1d3cce69fa5342aee3e611ef9",
+        "src/core/partsTextColor.ts": "e9ce78d80622f55d5e052df4fd513b3659e5328618b1fc3113bea787e5be6f5f",
+        "src/core/partsTextSheet.ts": "59ce00bdaf62ef2351a65c16fc221e9d2a16129c1ea959f5ebbbe79e79e54c22",
+        "src/core/partsFontMatch.ts": "4335eda3ce1c4928dfa6136b80b50ce561b78842c89d404f5596fe1831e15174",
+        "src/core/partsPixelWorker.ts": "fbdf826568bb4888ca0f5bd85051af811a4506e6f8e1229cd0387d508c911417",
+        "src/core/partsAssembly.ts": "367e48382ab24abb8a593c2e01e7c4585e25c3802318bf5fe17e93b63caddf9f",
+        "src/core/quickElements.ts": "d8587a85fd4cb792ece46930d2c32f1d39c29b2ec32099eb7c574a259cae6b46",
+        "src/core/quickElementRules.ts": "4a2c48974c6a4e83a39e373c6534179541e629585fc308a8c073c6cb2754a652",
+        "src/modules/canvas/parts/ExportStep.tsx": "da1efad8ea00b81290f4096febeb14ab50422947de052e38ca3ee41d9478ebe1"
+      },
+      "sha256": "db5a0576f393f8e67ea608a8b07bc6faa76e766ee8be7914c03e53f7ec031c40"
+    },
+    {
+      "name": "tsc",
+      "attempt": 3,
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "node_modules/typescript/bin/tsc",
+        "--noEmit"
+      ],
+      "exitCode": 0,
+      "seconds": 52.3,
+      "log": "work\\build-cache\\p13-text\\regression\\tsc-attempt-3\\command.log",
+      "sourceHashes": {
+        "src/core/partsText.ts": "f63a5cb5a0012b4458048f0f3ed1c0228425c0c1d3cce69fa5342aee3e611ef9",
+        "src/core/partsTextColor.ts": "e9ce78d80622f55d5e052df4fd513b3659e5328618b1fc3113bea787e5be6f5f",
+        "src/core/partsTextSheet.ts": "59ce00bdaf62ef2351a65c16fc221e9d2a16129c1ea959f5ebbbe79e79e54c22",
+        "src/core/partsFontMatch.ts": "4335eda3ce1c4928dfa6136b80b50ce561b78842c89d404f5596fe1831e15174",
+        "src/core/partsPixelWorker.ts": "fbdf826568bb4888ca0f5bd85051af811a4506e6f8e1229cd0387d508c911417",
+        "src/core/partsAssembly.ts": "367e48382ab24abb8a593c2e01e7c4585e25c3802318bf5fe17e93b63caddf9f",
+        "src/core/quickElements.ts": "d8587a85fd4cb792ece46930d2c32f1d39c29b2ec32099eb7c574a259cae6b46",
+        "src/core/quickElementRules.ts": "4a2c48974c6a4e83a39e373c6534179541e629585fc308a8c073c6cb2754a652",
+        "src/modules/canvas/parts/ExportStep.tsx": "da1efad8ea00b81290f4096febeb14ab50422947de052e38ca3ee41d9478ebe1"
+      }
+    },
+    {
+      "name": "build",
+      "attempt": 3,
+      "command": [
+        "powershell.exe",
+        "-NoProfile",
+        "-Command",
+        "& npm.cmd run build -- --configLoader runner --outDir work/build-cache/p13-text/dist"
+      ],
+      "exitCode": 0,
+      "seconds": 67.2,
+      "log": "work\\build-cache\\p13-text\\regression\\build-attempt-3\\command.log",
+      "sourceHashes": {
+        "src/core/partsText.ts": "f63a5cb5a0012b4458048f0f3ed1c0228425c0c1d3cce69fa5342aee3e611ef9",
+        "src/core/partsTextColor.ts": "e9ce78d80622f55d5e052df4fd513b3659e5328618b1fc3113bea787e5be6f5f",
+        "src/core/partsTextSheet.ts": "59ce00bdaf62ef2351a65c16fc221e9d2a16129c1ea959f5ebbbe79e79e54c22",
+        "src/core/partsFontMatch.ts": "4335eda3ce1c4928dfa6136b80b50ce561b78842c89d404f5596fe1831e15174",
+        "src/core/partsPixelWorker.ts": "fbdf826568bb4888ca0f5bd85051af811a4506e6f8e1229cd0387d508c911417",
+        "src/core/partsAssembly.ts": "367e48382ab24abb8a593c2e01e7c4585e25c3802318bf5fe17e93b63caddf9f",
+        "src/core/quickElements.ts": "d8587a85fd4cb792ece46930d2c32f1d39c29b2ec32099eb7c574a259cae6b46",
+        "src/core/quickElementRules.ts": "4a2c48974c6a4e83a39e373c6534179541e629585fc308a8c073c6cb2754a652",
+        "src/modules/canvas/parts/ExportStep.tsx": "da1efad8ea00b81290f4096febeb14ab50422947de052e38ca3ee41d9478ebe1"
+      }
+    }
+  ],
+  "finishedAt": "2026-11-06T17:15:23.894Z",
+  "latest": [
+    {
+      "name": "test-parts-text-only",
+      "exitCode": 0,
+      "log": "work\\build-cache\\p13-text\\regression\\test-parts-text-only-attempt-3\\command.log"
+    },
+    {
+      "name": "test-parts-text-color-real",
+      "exitCode": 0,
+      "log": "work\\build-cache\\p13-text\\regression\\test-parts-text-color-real-attempt-3\\command.log"
+    },
+    {
+      "name": "test-parts-font-latin",
+      "exitCode": 0,
+      "log": "work\\build-cache\\p13-text\\regression\\test-parts-font-latin\\command.log"
+    },
+    {
+      "name": "test-parts-text-refresh-runtime",
+      "exitCode": 0,
+      "log": "work\\build-cache\\p13-text\\regression\\test-parts-text-refresh-runtime-attempt-3\\command.log"
+    },
+    {
+      "name": "test-parts-font-match",
+      "exitCode": 0,
+      "log": "work\\build-cache\\p13-text\\regression\\test-parts-font-match\\command.log"
+    },
+    {
+      "name": "test-parts-font-match-runtime",
+      "exitCode": 0,
+      "log": "work\\build-cache\\p13-text\\regression\\test-parts-font-match-runtime\\command.log"
+    },
+    {
+      "name": "test-parts-merge-text",
+      "exitCode": 0,
+      "log": "work\\build-cache\\p13-text\\regression\\test-parts-merge-text-attempt-3\\command.log"
+    },
+    {
+      "name": "test-parts-ocr-auto-runtime",
+      "exitCode": 0,
+      "log": "work\\build-cache\\p13-text\\regression\\test-parts-ocr-auto-runtime-attempt-3\\command.log"
+    },
+    {
+      "name": "test-parts-text-sheet-runtime",
+      "exitCode": 0,
+      "log": "work\\build-cache\\p13-text\\regression\\test-parts-text-sheet-runtime\\command.log"
+    },
+    {
+      "name": "test-parts-text-vector-runtime",
+      "exitCode": 0,
+      "log": "work\\build-cache\\p13-text\\regression\\test-parts-text-vector-runtime-attempt-2\\command.log"
+    },
+    {
+      "name": "test-parts-text-groups",
+      "exitCode": 0,
+      "log": "work\\build-cache\\p13-text\\regression\\test-parts-text-groups-attempt-2\\command.log"
+    },
+    {
+      "name": "test-parts-pdf-font-fallback",
+      "exitCode": 0,
+      "log": "work\\build-cache\\p13-text\\regression\\test-parts-pdf-font-fallback-attempt-2\\command.log"
+    },
+    {
+      "name": "test-parts-export",
+      "exitCode": 0,
+      "log": "work\\build-cache\\p13-text\\regression\\test-parts-export-attempt-2\\command.log"
+    },
+    {
+      "name": "p12-text-real-e2e-dry-run",
+      "exitCode": 0,
+      "log": "work\\build-cache\\p13-text\\regression\\p12-text-real-e2e-dry-run-attempt-3\\command.log"
+    },
+    {
+      "name": "tsc",
+      "exitCode": 0,
+      "log": "work\\build-cache\\p13-text\\regression\\tsc-attempt-3\\command.log"
+    },
+    {
+      "name": "build",
+      "exitCode": 0,
+      "log": "work\\build-cache\\p13-text\\regression\\build-attempt-3\\command.log"
+    },
+    {
+      "name": "test-parts-font-files",
+      "exitCode": 0,
+      "log": "work\\build-cache\\p13-text\\regression\\test-parts-font-files\\command.log"
+    }
+  ]
+}

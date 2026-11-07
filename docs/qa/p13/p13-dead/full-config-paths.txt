@@ -1,0 +1,1 @@
+.\src\core\lnk.ts:35:export function parseLnkTarget(bytes: Uint8Array): string | null {

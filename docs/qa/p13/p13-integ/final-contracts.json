@@ -1,0 +1,61 @@
+{
+  "phase": "final-contracts",
+  "startedAt": "2026-11-06T20:33:58.619Z",
+  "baseline": "bcac3226b69093843206e584cb5fcac36de0f95a",
+  "port": 1473,
+  "excluded": {
+    "test-parts-p5b-suite.mjs": "旧总控含 Python/默认构建；叶子用例由本驱动直接运行",
+    "test-parts-p6b-suite.mjs": "旧总控含 Python/默认构建；叶子用例由本驱动直接运行",
+    "test-parts-p6c-suite.mjs": "旧总控含默认构建；叶子用例由本驱动直接运行",
+    "test-parts-p11-regression.mjs": "历史总控读外部主仓并建立基线；本任务禁止跨工作区",
+    "test-parts-w5-regression.mjs": "历史总控建立外部基线；本任务改为逐叶子回归",
+    "test-parts-selection-regressions.mjs": "历史总控引用 AppData Python；改为逐叶子回归",
+    "test-p13-perf-suite.mjs": "总控重复执行同批叶子并覆盖旧证据",
+    "test-vector-vspeed-suite.mjs": "总控含默认构建；叶子和本轮定向构建分别执行"
+  },
+  "results": [
+    {
+      "script": "test-vector-reference-projective-integration.mjs",
+      "code": 0,
+      "signal": null,
+      "elapsedMs": 6060,
+      "sourceSha256": "655f3d1fb44a17e3adac5367023a7a484602d1920570d994bbd117a1a51493c2",
+      "productSha256": "d0b0d0cb01f375ac4167b3022c379e379947b6257d6890a97566d40ee11cc967",
+      "productSha256Scope": "test-start",
+      "log": "work/build-cache/p13-integ/test-vector-reference-projective-integration/final-contracts.log"
+    },
+    {
+      "script": "test-vector-reference-projective-integration-ui.mjs",
+      "code": 0,
+      "signal": null,
+      "elapsedMs": 8902,
+      "sourceSha256": "ecea21aa93c5759cf76a1fb0585ad6e5d20bf6965da9a1e6e3681efd7cb65a9d",
+      "productSha256": "d0b0d0cb01f375ac4167b3022c379e379947b6257d6890a97566d40ee11cc967",
+      "productSha256Scope": "test-start",
+      "log": "work/build-cache/p13-integ/test-vector-reference-projective-integration-ui/final-contracts.log"
+    },
+    {
+      "script": "test-vector-structured-parallel-chrome.mjs",
+      "code": 0,
+      "signal": null,
+      "elapsedMs": 11096,
+      "sourceSha256": "abe98df2a9f24d7694bcbeaff00664d10bd323b7d66a6dbae76015aedcfe6a71",
+      "productSha256": "d0b0d0cb01f375ac4167b3022c379e379947b6257d6890a97566d40ee11cc967",
+      "productSha256Scope": "test-start",
+      "log": "work/build-cache/p13-integ/test-vector-structured-parallel-chrome/final-contracts.log"
+    },
+    {
+      "script": "test-vector-structured-parallel-fit.mjs",
+      "code": 0,
+      "signal": null,
+      "elapsedMs": 31335,
+      "sourceSha256": "e6524f561e5759e79d62a1cdd98c8bd30c26496395c333ecb335e72ca1a4a1a5",
+      "productSha256": "d0b0d0cb01f375ac4167b3022c379e379947b6257d6890a97566d40ee11cc967",
+      "productSha256Scope": "test-start",
+      "log": "work/build-cache/p13-integ/test-vector-structured-parallel-fit/final-contracts.log"
+    }
+  ],
+  "finishedAt": "2026-11-06T20:34:56.872Z",
+  "passed": 4,
+  "failed": 0
+}

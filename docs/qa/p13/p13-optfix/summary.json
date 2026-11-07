@@ -1,0 +1,278 @@
+{
+  "task": "P13-W17",
+  "branch": "codex/p13-optfix",
+  "baseline": "052ad4225634a7d30be839252ad0d71c5e6af423",
+  "rootCause": "透明填面外环与异色内腔的路径字符串相同，旧 Map<d,path> 覆盖真实归属；不是重复 ID。",
+  "tests": [
+    {
+      "command": "node --test scripts/test-vector-structure-optimize-fallback.mjs scripts/test-vector-structure-optimize.mjs scripts/test-vector-color-merge.mjs",
+      "exitCode": 0,
+      "tests": 42,
+      "passed": 42,
+      "log": "unit.log"
+    },
+    {
+      "command": "node scripts/p13-optimize-stress.mjs",
+      "exitCode": 0,
+      "variants": [
+        "opaque",
+        "transparent"
+      ],
+      "forbidsExceptionFallback": true,
+      "log": "stress-final.log"
+    },
+    {
+      "command": "node scripts/test-vector-structure-optimize-off-baseline.mjs",
+      "exitCode": 0,
+      "variants": 4,
+      "log": "off-baseline.log"
+    },
+    {
+      "command": "node scripts/test-vector-structure-optimize-real.mjs",
+      "exitCode": 0,
+      "fixtures": [
+        "qihang",
+        "autumn"
+      ],
+      "log": "real-regression.log"
+    },
+    {
+      "command": "node scripts/test-vector-structure-optimize-alpha-real.mjs",
+      "exitCode": 0,
+      "fixtures": [
+        "balloons",
+        "frame"
+      ],
+      "log": "alpha-real.log"
+    },
+    {
+      "command": "node scripts/test-vector-structure-optimize-ui.mjs",
+      "exitCode": 0,
+      "themes": [
+        "light",
+        "dark",
+        "black"
+      ],
+      "log": "ui.log"
+    },
+    {
+      "command": "node scripts/test-vector-structure-optimize-fallback-ui.mjs",
+      "exitCode": 0,
+      "themes": [
+        "light",
+        "dark",
+        "black"
+      ],
+      "log": "fallback-ui.log"
+    },
+    {
+      "command": "node node_modules/typescript/bin/tsc --noEmit",
+      "exitCode": 0,
+      "log": "tsc.log"
+    },
+    {
+      "command": "npm run build -- --configLoader runner --outDir work/build-cache/p13-optfix/dist",
+      "exitCode": 0,
+      "log": "build.log"
+    }
+  ],
+  "stress": [
+    {
+      "workerFile": "structuredWorker-keE5rElt.js",
+      "transparent": false,
+      "run": {
+        "mode": "parallel",
+        "threads": 6
+      },
+      "refit": {
+        "mode": "parallel",
+        "threads": 6
+      },
+      "parts": 1,
+      "paths": 600,
+      "optimization": {
+        "before": {
+          "objects": 601,
+          "anchors": 3604,
+          "mae": 5.84716796875
+        },
+        "after": {
+          "objects": 601,
+          "anchors": 3604,
+          "mae": 5.33447265625
+        },
+        "attempts": 3
+      },
+      "interiorPaths": 0,
+      "byteEqual": true
+    },
+    {
+      "workerFile": "structuredWorker-keE5rElt.js",
+      "transparent": true,
+      "run": {
+        "mode": "parallel",
+        "threads": 15
+      },
+      "refit": {
+        "mode": "parallel",
+        "threads": 15
+      },
+      "parts": 1,
+      "paths": 2400,
+      "optimization": {
+        "before": {
+          "objects": 1800,
+          "anchors": 15600,
+          "mae": 3.1778971354166665
+        },
+        "after": {
+          "objects": 1800,
+          "anchors": 15600,
+          "mae": 3.1778971354166665
+        },
+        "attempts": 3
+      },
+      "interiorPaths": 600,
+      "byteEqual": true
+    }
+  ],
+  "synthetic": {
+    "coincident": {
+      "beforeObjects": 4,
+      "afterObjects": 3,
+      "pixelEqual": true
+    },
+    "synthetic": {
+      "beforeObjects": 180,
+      "afterObjects": 2,
+      "beforeAnchors": 1560,
+      "afterAnchors": 300,
+      "beforeMae": 0.7442220052083334,
+      "afterMae": 1.6507975260416667
+    },
+    "fallback": {
+      "svgEqual": true,
+      "geometryEqual": true,
+      "metricsEqual": true,
+      "cachePreserved": true,
+      "persisted": true,
+      "failure": "注入优化异常"
+    },
+    "abortPropagated": true,
+    "snapshotFailurePreserved": true,
+    "offEqual": true
+  },
+  "real": [
+    {
+      "name": "qihang",
+      "before": {
+        "objects": 29,
+        "anchors": 7064,
+        "mae": 9.352061138731061,
+        "totalMs": 26161.3299
+      },
+      "after": {
+        "objects": 8,
+        "anchors": 686,
+        "mae": 9.373191112514029,
+        "totalMs": 31643.814
+      },
+      "gates": {
+        "objects": true,
+        "anchors": true,
+        "mae": true,
+        "time": true,
+        "audit": true
+      }
+    },
+    {
+      "name": "autumn",
+      "before": {
+        "objects": 125,
+        "anchors": 4406,
+        "mae": 9.712330871710279,
+        "totalMs": 14529.354699999996
+      },
+      "after": {
+        "objects": 37,
+        "anchors": 2018,
+        "mae": 10.02393238218344,
+        "totalMs": 18365.438200000004
+      },
+      "gates": {
+        "objects": true,
+        "anchors": true,
+        "mae": true,
+        "time": true,
+        "text": true,
+        "textObjects": true,
+        "day": true,
+        "textParts": true,
+        "replayRefit": true,
+        "audit": true
+      }
+    }
+  ],
+  "alphaReal": [
+    {
+      "name": "balloons",
+      "alpha": {
+        "min": 0,
+        "max": 254,
+        "zero": 542548,
+        "partial": 7734444,
+        "opaque": 0,
+        "transparentShare": 1
+      },
+      "before": {
+        "objects": 388,
+        "anchors": 16884,
+        "mae": 4.416253754987319
+      },
+      "after": {
+        "objects": 388,
+        "anchors": 16884,
+        "mae": 4.416253754987319
+      },
+      "optimizationMae": 0,
+      "gates": {
+        "noFailure": true,
+        "mae": true
+      }
+    },
+    {
+      "name": "frame",
+      "alpha": {
+        "min": 0,
+        "max": 254,
+        "zero": 2304930,
+        "partial": 5989470,
+        "opaque": 0,
+        "transparentShare": 1
+      },
+      "before": {
+        "objects": 18,
+        "anchors": 1619,
+        "mae": 2.044226666988169
+      },
+      "after": {
+        "objects": 10,
+        "anchors": 126,
+        "mae": 2.043956323945473
+      },
+      "optimizationMae": 0.05081419198337494,
+      "gates": {
+        "noFailure": true,
+        "mae": true
+      }
+    }
+  ],
+  "unresolvedTestFailures": [],
+  "limitations": [
+    "气球组合三轮逐对象检查仍未通过，因此原 SVG 完全保留，未减少对象。",
+    "600轮廓透明压力保留1800对象/15600锚点；60轮廓叠放合成图180→2，真实相框18→10、启航29→8。",
+    "未启动MOMO，未验收原生桌面GUI。"
+  ],
+  "noCommit": true,
+  "noPush": true
+}

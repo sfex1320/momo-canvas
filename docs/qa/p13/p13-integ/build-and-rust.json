@@ -1,0 +1,47 @@
+{
+  "checks": [
+    {
+      "command": "node node_modules/typescript/bin/tsc --noEmit",
+      "exitCode": 0,
+      "log": "work/build-cache/p13-integ/tsc-final.log"
+    },
+    {
+      "command": "npm run build -- --configLoader runner --outDir work/build-cache/p13-integ/dist",
+      "exitCode": 0,
+      "includes": "tsc",
+      "log": "work/build-cache/p13-integ/build-final.log"
+    },
+    {
+      "command": "cargo test --offline --manifest-path src-tauri/Cargo.toml --features ort/alternative-backend poster_local",
+      "exitCode": 0,
+      "passed": 6,
+      "log": "work/build-cache/p13-integ/cargo-poster-local.log"
+    },
+    {
+      "command": "cargo test --offline --manifest-path src-tauri/Cargo.toml --features ort/alternative-backend export",
+      "exitCode": 0,
+      "passed": 38,
+      "ignored": 3,
+      "log": "work/build-cache/p13-integ/cargo-export.log"
+    }
+  ],
+  "environment": {
+    "TEMP": "G:\\Project\\momo-wt\\p13-integ/work/build-cache/p13-integ",
+    "TMP": "G:\\Project\\momo-wt\\p13-integ/work/build-cache/p13-integ",
+    "TMPDIR": "G:\\Project\\momo-wt\\p13-integ/work/build-cache/p13-integ",
+    "CARGO_TARGET_DIR": "G:\\Project\\momo-wt\\p13-integ/work/build-cache/p13-integ/cargo-target",
+    "TAURI_CONFIG": {
+      "bundle": {
+        "resources": []
+      }
+    }
+  },
+  "sourceHashes": {
+    "tools/poster/worker.py": "570cea79b03f3d2a79fdaeb9a5ee712e0e2101306fcfde8499b43dd24645d3ec",
+    "src/modules/canvas/parts/useEmptyPartTextFonts.ts": "548765456af7a3e5d3a5caeb3960dd48c8b808ef5c7c48adae6264a227198ac3",
+    "src-tauri/src/poster_local.rs": "2ab567b6f4370c8428b010e4d9d36517d7e1636564e7264d20c635cf241d2932",
+    "src-tauri/src/export.rs": "4a4fbcc582476810e6fa924a5ade4d4175faeae2c79887519ed42939d1407406"
+  },
+  "checkedAt": "2026-11-06T20:39:05.921Z",
+  "rustEvidenceReuse": "Rust两份源码及嵌入的worker.py与已通过测试时SHA256相同；后续仅修改前端Hook和测试，未重复Rust测试。"
+}

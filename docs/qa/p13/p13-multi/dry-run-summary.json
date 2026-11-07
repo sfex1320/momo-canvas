@@ -1,0 +1,253 @@
+{
+  "mode": "dry-run",
+  "simulated": true,
+  "qualityGate": false,
+  "realQualityVerified": false,
+  "startedAt": "2026-11-06T19:11:22.366Z",
+  "finishedAt": "2026-11-06T19:11:35.059Z",
+  "report": "work/build-cache/p13-multi/out/dry-run/summary.json",
+  "sampleCount": 10,
+  "flowErrors": [],
+  "samples": [
+    {
+      "id": "autumn",
+      "path": "work/build-cache/parts-fixtures/autumn-poster-crop.png",
+      "categories": [
+        "中文",
+        "书写字体",
+        "复杂背景"
+      ],
+      "status": "completed",
+      "ocrLines": 2,
+      "lowConfidence": 0,
+      "colorSuspicious": 4,
+      "fontFallback": 6,
+      "residualOcr": 0,
+      "textOnly": 0,
+      "psd": "read-back",
+      "pdf": "simulated",
+      "ms": 1122,
+      "issues": [
+        "取色核心差异/无核心 4",
+        "字体兜底 6"
+      ]
+    },
+    {
+      "id": "gongfu",
+      "path": "work/build-cache/parts-fixtures/real-sheet-gongfu-sunburst.png",
+      "categories": [
+        "竖排中文",
+        "英文",
+        "渐变花纹",
+        "多部件"
+      ],
+      "status": "completed",
+      "ocrLines": 2,
+      "lowConfidence": 0,
+      "colorSuspicious": 4,
+      "fontFallback": 6,
+      "residualOcr": 0,
+      "textOnly": 0,
+      "psd": "read-back",
+      "pdf": "simulated",
+      "ms": 1040,
+      "issues": [
+        "取色核心差异/无核心 4",
+        "字体兜底 6"
+      ]
+    },
+    {
+      "id": "exhibition",
+      "path": "work/build-cache/parts-fixtures/real-20261106/assets/blob-68007130e305.png",
+      "categories": [
+        "竖排中文",
+        "英文",
+        "书法",
+        "渐变",
+        "多部件"
+      ],
+      "status": "completed",
+      "ocrLines": 2,
+      "lowConfidence": 0,
+      "colorSuspicious": 4,
+      "fontFallback": 6,
+      "residualOcr": 0,
+      "textOnly": 0,
+      "psd": "read-back",
+      "pdf": "simulated",
+      "ms": 1084,
+      "issues": [
+        "取色核心差异/无核心 4",
+        "字体兜底 6"
+      ]
+    },
+    {
+      "id": "complex-41",
+      "path": "work/build-cache/parts-fixtures/poster-rebuild-complex/41.png",
+      "categories": [
+        "小字密集",
+        "价格",
+        "多层级"
+      ],
+      "status": "completed",
+      "ocrLines": 2,
+      "lowConfidence": 0,
+      "colorSuspicious": 4,
+      "fontFallback": 6,
+      "residualOcr": 0,
+      "textOnly": 0,
+      "psd": "read-back",
+      "pdf": "simulated",
+      "ms": 1001,
+      "issues": [
+        "取色核心差异/无核心 4",
+        "字体兜底 6"
+      ]
+    },
+    {
+      "id": "complex-42",
+      "path": "work/build-cache/parts-fixtures/poster-rebuild-complex/42.png",
+      "categories": [
+        "拉丁单位",
+        "摄影背景",
+        "多元素"
+      ],
+      "status": "completed",
+      "ocrLines": 2,
+      "lowConfidence": 0,
+      "colorSuspicious": 4,
+      "fontFallback": 6,
+      "residualOcr": 0,
+      "textOnly": 0,
+      "psd": "read-back",
+      "pdf": "simulated",
+      "ms": 993,
+      "issues": [
+        "取色核心差异/无核心 4",
+        "字体兜底 6"
+      ]
+    },
+    {
+      "id": "complex-43",
+      "path": "work/build-cache/parts-fixtures/poster-rebuild-complex/43.png",
+      "categories": [
+        "小字密集",
+        "三产品",
+        "浅色文字"
+      ],
+      "status": "completed",
+      "ocrLines": 2,
+      "lowConfidence": 0,
+      "colorSuspicious": 4,
+      "fontFallback": 6,
+      "residualOcr": 0,
+      "textOnly": 0,
+      "psd": "read-back",
+      "pdf": "simulated",
+      "ms": 938,
+      "issues": [
+        "取色核心差异/无核心 4",
+        "字体兜底 6"
+      ]
+    },
+    {
+      "id": "complex-44",
+      "path": "work/build-cache/parts-fixtures/poster-rebuild-complex/44.png",
+      "categories": [
+        "照片拼贴",
+        "复杂背景",
+        "小字密集"
+      ],
+      "status": "completed",
+      "ocrLines": 2,
+      "lowConfidence": 0,
+      "colorSuspicious": 4,
+      "fontFallback": 6,
+      "residualOcr": 0,
+      "textOnly": 0,
+      "psd": "read-back",
+      "pdf": "simulated",
+      "ms": 948,
+      "issues": [
+        "取色核心差异/无核心 4",
+        "字体兜底 6"
+      ]
+    },
+    {
+      "id": "complex-45",
+      "path": "work/build-cache/parts-fixtures/poster-rebuild-complex/45.png",
+      "categories": [
+        "图文混排",
+        "小字密集",
+        "艺术标题"
+      ],
+      "status": "completed",
+      "ocrLines": 2,
+      "lowConfidence": 0,
+      "colorSuspicious": 4,
+      "fontFallback": 6,
+      "residualOcr": 0,
+      "textOnly": 0,
+      "psd": "read-back",
+      "pdf": "simulated",
+      "ms": 1037,
+      "issues": [
+        "取色核心差异/无核心 4",
+        "字体兜底 6"
+      ]
+    },
+    {
+      "id": "text-control",
+      "path": "work/build-cache/parts-fixtures/real-20261106/assets/blob-68007130e305.png",
+      "crop": [
+        0.53,
+        0.7,
+        0.33,
+        0.27
+      ],
+      "categories": [
+        "纯文字",
+        "数字"
+      ],
+      "status": "completed",
+      "ocrLines": 2,
+      "lowConfidence": 0,
+      "colorSuspicious": 4,
+      "fontFallback": 6,
+      "residualOcr": 0,
+      "textOnly": 0,
+      "psd": "read-back",
+      "pdf": "simulated",
+      "ms": 1038,
+      "issues": [
+        "取色核心差异/无核心 4",
+        "字体兜底 6"
+      ]
+    },
+    {
+      "id": "no-text-control",
+      "path": "work/build-cache/parts-fixtures/poster-rebuild-complex/44.png",
+      "crop": [
+        0.06,
+        0.3,
+        0.22,
+        0.3
+      ],
+      "categories": [
+        "无文字",
+        "照片"
+      ],
+      "status": "completed",
+      "ocrLines": 0,
+      "lowConfidence": 0,
+      "colorSuspicious": 0,
+      "fontFallback": 0,
+      "residualOcr": 0,
+      "textOnly": 0,
+      "psd": "read-back",
+      "pdf": "simulated",
+      "ms": 662,
+      "issues": []
+    }
+  ]
+}

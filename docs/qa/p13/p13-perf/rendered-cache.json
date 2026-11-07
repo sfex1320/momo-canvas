@@ -1,0 +1,3 @@
+{
+  "failure": "AssertionError [ERR_ASSERTION]: TEMP 必须在 p13-perf 缓存目录\n    at realHarness (file:///G:/Project/momo%E6%99%BA%E8%83%BD%E7%94%BB%E5%B8%83/scripts/test-parts-perf-real-runtime.mjs:13:107)\n    at file:///G:/Project/momo%E6%99%BA%E8%83%BD%E7%94%BB%E5%B8%83/scripts/test-parts-rendered-cache-runtime.mjs:8:10\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)"
+}

@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {resolve,join} from 'node:path';
-import {createServer} from 'vite';
+import {createServer} from './qa/p13-integ-vite.mjs';
 const require=createRequire(import.meta.url),{chromium}=require(join(process.env.MOMO_QA_NODE_MODULES,'playwright'));
-const cache=resolve('work/build-cache/p11-w2/box-lock'),dir=resolve('docs/qa/parts-workflow-20261104/p11-w2');
+const cache=resolve('work/build-cache/p11-w2/box-lock'),dir=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/parts-workflow-20261104/p11-w2');
 await mkdir(cache,{recursive:true});await mkdir(dir,{recursive:true});
 await writeFile(join(cache,'index.html'),'<!doctype html><html lang="zh-CN"><meta charset="utf-8"><div id="root"></div><script type="module" src="./harness.tsx"></script></html>');
 await writeFile(join(cache,'harness.tsx'),`import '/scripts/qa/quick-elements';import * as rules from '/src/core/quickElementRules';
 const q=window.qeQA;q.rules=rules;q.seedLocked=async()=>{q.reset();let j=await q.seed();const c=document.createElement('canvas');c.width=96;c.height=96;const x=c.getContext('2d');x.fillStyle='#247746';x.fillRect(6,6,84,84);const png=c.toDataURL();let i={...j.items[0],name:'锁定件',box:[.1,.15,.3,.5],status:'done'};i={...i,result:{src:png,rawSrc:png,width:96,height:96,alpha:{kind:'transparent',transparentFraction:.2,visibleFraction:.8,message:'检测到真实透明底'},method:'redraw',meetsTarget:true,inputFingerprint:rules.quickElementFingerprint(j,i)}};j=q.engine.editQuickElements(j,{items:[i,{...j.items[1],id:'free',name:'未重绘件'}]});q.useAssets.setState({items:[],collect:async input=>({id:'saved',path:input.src,...input})});q.useSettings.setState(s=>({settings:{...s.settings,models:{providers:[{id:'qa',name:'隔离 Codex',apiKey:'qa',baseUrl:'http://127.0.0.1:1',models:{image:{protocol:'codex',models:['gpt-image-2.5']},chat:{protocol:'openai',models:['gpt-4o']}}}],defaults:{image:'qa::gpt-image-2.5',chat:'qa::gpt-4o'}}}}));q.useUi.setState({quickElementStep:3});return j;};`);
-const origin='http://[::1]:1432',server=await createServer({configLoader:'runner',root:process.cwd(),cacheDir:join(cache,'vite-cache'),server:{host:'::1',port:1432,strictPort:true,open:false,hmr:false,watch:{ignored:['**/work/**','**/docs/**','**/src-tauri/**']}},logLevel:'error'});
+const origin=`http://[::1]:${process.env.MOMO_QA_PORT??1432}`,server=await createServer({configLoader:'runner',root:process.cwd(),cacheDir:join(cache,'vite-cache'),server:{host:'::1',port:Number(process.env.MOMO_QA_PORT??1432),strictPort:true,open:false,hmr:false,watch:{ignored:['**/work/**','**/docs/**','**/src-tauri/**']}},logLevel:'error'});
 let browser;const checks=[],errors=[],screenshots=[];
 const check=async(name,fn)=>{await fn();checks.push(name);console.log('通过：'+name);};
 try{

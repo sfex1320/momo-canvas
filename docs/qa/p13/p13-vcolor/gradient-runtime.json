@@ -1,0 +1,180 @@
+{
+  "checks": {
+    "audit": true,
+    "left": [
+      240,
+      199,
+      132,
+      255
+    ],
+    "right": [
+      175,
+      109,
+      83,
+      255
+    ],
+    "previewMae": 0,
+    "moveMae": 0,
+    "gradientsBefore": 1,
+    "gradientsAfter": 1,
+    "options": {
+      "tolerance": 1,
+      "colorCount": 8,
+      "gradient": "auto",
+      "layering": "stacked",
+      "computeDevice": "auto"
+    },
+    "parameters": {
+      "colorCount": 8,
+      "gradient": "auto",
+      "layering": "stacked",
+      "computeDevice": "auto",
+      "outputBackground": "preserve",
+      "engine": "structured-redraw",
+      "protectDetails": false,
+      "tolerance": 1,
+      "lockedPalette": []
+    },
+    "canceled": "AbortError",
+    "cancelPixels": 16777216,
+    "bad": [
+      false,
+      false,
+      false
+    ],
+    "composedAudit": true,
+    "tauri": false,
+    "paletteReplay": [
+      {
+        "key": "#231a19",
+        "label": "#231a19",
+        "gradient": false
+      },
+      {
+        "key": "gradient:渐变-1",
+        "label": "#d09a6c · 渐变",
+        "gradient": true
+      }
+    ],
+    "gradientTargetMerge": true,
+    "manualGradientReplay": true
+  },
+  "layouts": [
+    {
+      "theme": "light",
+      "client": 327,
+      "scroll": 327,
+      "rows": [
+        {
+          "top": 414,
+          "bottom": 446,
+          "left": 1001,
+          "right": 1181,
+          "triggerRight": 1181,
+          "height": 32
+        },
+        {
+          "top": 454,
+          "bottom": 486,
+          "left": 1001,
+          "right": 1181,
+          "triggerRight": 1181,
+          "height": 32
+        },
+        {
+          "top": 494,
+          "bottom": 526,
+          "left": 1001,
+          "right": 1181,
+          "triggerRight": 1181,
+          "height": 32
+        }
+      ]
+    },
+    {
+      "theme": "dark",
+      "client": 327,
+      "scroll": 327,
+      "rows": [
+        {
+          "top": 414,
+          "bottom": 446,
+          "left": 1001,
+          "right": 1181,
+          "triggerRight": 1181,
+          "height": 32
+        },
+        {
+          "top": 454,
+          "bottom": 486,
+          "left": 1001,
+          "right": 1181,
+          "triggerRight": 1181,
+          "height": 32
+        },
+        {
+          "top": 494,
+          "bottom": 526,
+          "left": 1001,
+          "right": 1181,
+          "triggerRight": 1181,
+          "height": 32
+        }
+      ]
+    },
+    {
+      "theme": "black",
+      "client": 327,
+      "scroll": 327,
+      "rows": [
+        {
+          "top": 414,
+          "bottom": 446,
+          "left": 1001,
+          "right": 1181,
+          "triggerRight": 1181,
+          "height": 32
+        },
+        {
+          "top": 454,
+          "bottom": 486,
+          "left": 1001,
+          "right": 1181,
+          "triggerRight": 1181,
+          "height": 32
+        },
+        {
+          "top": 494,
+          "bottom": 526,
+          "left": 1001,
+          "right": 1181,
+          "triggerRight": 1181,
+          "height": 32
+        }
+      ]
+    }
+  ],
+  "samples": [
+    {
+      "label": "改前",
+      "objects": 193,
+      "anchors": 7174,
+      "colors": 3,
+      "gradients": 0,
+      "mae": 10.764467378007575,
+      "rmse": 23.927896893057394,
+      "elapsedMs": 10847.699999999953
+    },
+    {
+      "label": "改后",
+      "objects": 125,
+      "anchors": 4406,
+      "colors": 8,
+      "gradients": 2,
+      "mae": 9.717944897070426,
+      "rmse": 22.543841913399447,
+      "elapsedMs": 21670.800000000047
+    }
+  ],
+  "errors": []
+}

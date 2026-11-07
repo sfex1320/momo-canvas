@@ -1,0 +1,312 @@
+{
+  "mode": "real-local-with-simulated-model",
+  "modelDelayMs": 45000,
+  "fixtures": [
+    "共创辉煌镂空相框",
+    "周年盛典拱形主视觉",
+    "感恩同行竖牌",
+    "新春竖牌与气球组合",
+    "启航新征程云形展板",
+    "首位灰色数字2"
+  ],
+  "baselineSeconds": {
+    "total": 699,
+    "model": 256,
+    "localGaps": 443,
+    "source": "任务 brief 及用户日志，非本轮对照实测"
+  },
+  "records": [
+    {
+      "operation": "inpaint_lama",
+      "task": "G:\\Project\\momo智能画布\\work\\build-cache\\p13-speed\\bench-1794036086246\\001-inpaint_lama",
+      "startedAt": 1794036092112,
+      "pid": 37004,
+      "ms": 6891,
+      "device": "cpu"
+    },
+    {
+      "operation": "inpaint_lama",
+      "task": "G:\\Project\\momo智能画布\\work\\build-cache\\p13-speed\\bench-1794036086246\\002-inpaint_lama",
+      "startedAt": 1794036099011,
+      "pid": 37004,
+      "ms": 7168,
+      "device": "cpu"
+    },
+    {
+      "operation": "inpaint_lama",
+      "task": "G:\\Project\\momo智能画布\\work\\build-cache\\p13-speed\\bench-1794036086246\\003-inpaint_lama",
+      "startedAt": 1794036106187,
+      "pid": 37004,
+      "ms": 2387,
+      "device": "cpu"
+    },
+    {
+      "operation": "inpaint_lama",
+      "task": "G:\\Project\\momo智能画布\\work\\build-cache\\p13-speed\\bench-1794036086246\\004-inpaint_lama",
+      "startedAt": 1794036108581,
+      "pid": 37004,
+      "ms": 1794,
+      "device": "cpu"
+    },
+    {
+      "operation": "inpaint_lama",
+      "task": "G:\\Project\\momo智能画布\\work\\build-cache\\p13-speed\\bench-1794036086246\\005-inpaint_lama",
+      "startedAt": 1794036110381,
+      "pid": 37004,
+      "ms": 3963,
+      "device": "cpu"
+    },
+    {
+      "operation": "inpaint_lama",
+      "task": "G:\\Project\\momo智能画布\\work\\build-cache\\p13-speed\\bench-1794036086246\\006-inpaint_lama",
+      "startedAt": 1794036114350,
+      "pid": 37004,
+      "ms": 4763,
+      "device": "cpu"
+    },
+    {
+      "operation": "ocr",
+      "task": "G:\\Project\\momo智能画布\\work\\build-cache\\p13-speed\\bench-1794036086246\\007-ocr",
+      "options": {
+        "maxLongEdge": 2048,
+        "tiles": "auto",
+        "minTextHeight": 374.2419867167196
+      },
+      "startedAt": 1794036145714,
+      "pid": 17556,
+      "ms": 14507,
+      "device": "cpu",
+      "ocr": {
+        "originalSize": [
+          2400,
+          3456
+        ],
+        "inputSize": [
+          1422,
+          2048
+        ],
+        "inferenceCount": 1,
+        "tiled": false
+      },
+      "textCount": 0
+    },
+    {
+      "operation": "ocr",
+      "task": "G:\\Project\\momo智能画布\\work\\build-cache\\p13-speed\\bench-1794036086246\\008-ocr",
+      "options": {
+        "maxLongEdge": 2048,
+        "tiles": "auto",
+        "minTextHeight": 109.64586428925209
+      },
+      "startedAt": 1794036160233,
+      "pid": 17556,
+      "ms": 4597,
+      "device": "cpu",
+      "ocr": {
+        "originalSize": [
+          3216,
+          2576
+        ],
+        "inputSize": [
+          2048,
+          1640
+        ],
+        "inferenceCount": 1,
+        "tiled": false
+      },
+      "textCount": 0
+    },
+    {
+      "operation": "ocr",
+      "task": "G:\\Project\\momo智能画布\\work\\build-cache\\p13-speed\\bench-1794036086246\\009-ocr",
+      "options": {
+        "maxLongEdge": 2048,
+        "tiles": "auto",
+        "minTextHeight": 115.88678166396645
+      },
+      "startedAt": 1794036164843,
+      "pid": 17556,
+      "ms": 2034,
+      "device": "cpu",
+      "ocr": {
+        "originalSize": [
+          1424,
+          3840
+        ],
+        "inputSize": [
+          759,
+          2048
+        ],
+        "inferenceCount": 1,
+        "tiled": false
+      },
+      "textCount": 0
+    },
+    {
+      "operation": "ocr",
+      "task": "G:\\Project\\momo智能画布\\work\\build-cache\\p13-speed\\bench-1794036086246\\010-ocr",
+      "options": {
+        "maxLongEdge": 2048,
+        "tiles": "auto",
+        "minTextHeight": 198.76245869880438
+      },
+      "startedAt": 1794036190945,
+      "pid": 17556,
+      "ms": 2986,
+      "device": "cpu",
+      "ocr": {
+        "originalSize": [
+          2192,
+          3776
+        ],
+        "inputSize": [
+          1189,
+          2048
+        ],
+        "inferenceCount": 1,
+        "tiled": false
+      },
+      "textCount": 0
+    },
+    {
+      "operation": "ocr",
+      "task": "G:\\Project\\momo智能画布\\work\\build-cache\\p13-speed\\bench-1794036086246\\011-ocr",
+      "options": {
+        "maxLongEdge": 2048,
+        "tiles": "auto",
+        "minTextHeight": 220.727202022166
+      },
+      "startedAt": 1794036198015,
+      "pid": 17556,
+      "ms": 2478,
+      "device": "cpu",
+      "ocr": {
+        "originalSize": [
+          3840,
+          1584
+        ],
+        "inputSize": [
+          2048,
+          845
+        ],
+        "inferenceCount": 1,
+        "tiled": false
+      },
+      "textCount": 0
+    },
+    {
+      "operation": "ocr",
+      "task": "G:\\Project\\momo智能画布\\work\\build-cache\\p13-speed\\bench-1794036086246\\012-ocr",
+      "options": {
+        "maxLongEdge": 2048,
+        "tiles": "auto",
+        "minTextHeight": 1312.562201154998
+      },
+      "startedAt": 1794036200503,
+      "pid": 17556,
+      "ms": 2481,
+      "device": "cpu",
+      "ocr": {
+        "originalSize": [
+          3840,
+          1312
+        ],
+        "inputSize": [
+          2048,
+          700
+        ],
+        "inferenceCount": 1,
+        "tiled": false
+      },
+      "textCount": 2
+    }
+  ],
+  "run": {
+    "totalMs": 113188.20000000298,
+    "modelPeak": 3,
+    "modelCalls": 6,
+    "usageRecords": 6,
+    "percent": 100,
+    "items": [
+      {
+        "id": "5VoA9lUs-n",
+        "name": "件-0 共创辉煌镂空相框",
+        "status": "done",
+        "timings": {
+          "preprocessMs": 7715,
+          "modelMs": 45006,
+          "checkMs": 16100,
+          "removeTextMs": 0,
+          "totalMs": 69506
+        },
+        "residuals": []
+      },
+      {
+        "id": "QWyLcMDyO9",
+        "name": "件-1 周年盛典拱形主视觉",
+        "status": "done",
+        "timings": {
+          "preprocessMs": 15487,
+          "modelMs": 45013,
+          "checkMs": 13196,
+          "removeTextMs": 0,
+          "totalMs": 74115
+        },
+        "residuals": []
+      },
+      {
+        "id": "js6I1bWH6q",
+        "name": "件-2 感恩同行竖牌",
+        "status": "done",
+        "timings": {
+          "preprocessMs": 10039,
+          "modelMs": 45002,
+          "checkMs": 6655,
+          "removeTextMs": 0,
+          "totalMs": 76162
+        },
+        "residuals": []
+      },
+      {
+        "id": "A4RS8X8ZOx",
+        "name": "件-3 新春竖牌与气球组合",
+        "status": "done",
+        "timings": {
+          "preprocessMs": 4055,
+          "modelMs": 45010,
+          "checkMs": 4799,
+          "removeTextMs": 0,
+          "totalMs": 103216
+        },
+        "residuals": []
+      },
+      {
+        "id": "5rjXinm2iw",
+        "name": "件-4 启航新征程云形展板",
+        "status": "done",
+        "timings": {
+          "preprocessMs": 6053,
+          "modelMs": 45002,
+          "checkMs": 3857,
+          "removeTextMs": 0,
+          "totalMs": 109778
+        },
+        "residuals": []
+      },
+      {
+        "id": "Gh3s9qvKbw",
+        "name": "件-5 首位灰色数字2",
+        "status": "done",
+        "timings": {
+          "preprocessMs": 9065,
+          "modelMs": 45003,
+          "checkMs": 4282,
+          "removeTextMs": 0,
+          "totalMs": 112270
+        },
+        "residuals": []
+      }
+    ]
+  },
+  "pythonStarts": 2
+}

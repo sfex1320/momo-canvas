@@ -2,7 +2,7 @@ import type {AppNode, GroupData, ImageData, QuickElementJob, QuickElementItem, P
 import {useBoard} from './stores/boardStore';
 import {nodeMainImage} from './nodeEdit';
 import {quickElementsBusy} from './quickElements';
-import {quickElementReady} from './quickElementRules';
+import {quickElementReady,quickElementTextOnly,quickElementPixelBox} from './quickElementRules';
 import {imageFingerprint,keyedForFingerprint} from './imageKey';
 import {imagePng} from './imagePixels';
 import {runPartsPixelTask,retainPartsPixelSheet} from './partsPixelClient';
@@ -11,9 +11,10 @@ import {layerOutputSize, layerRect} from './layerGeometry';
 import {composePositionedLayers, layeredPsdBytes, exportPhotoshopTiff, type ExportLayer} from './layering';
 import {dataUrlToBytes, isTauri, sanitizeFilename, uid} from './utils';
 import {productionPrefs, productionRun} from './productionTools';
-import {partBitmapSrc, partTextState, partTextActive, preparePartText} from './partsText';
+import {partBitmapSrc, partTextState, partTextActive, preparePartText, cachePartTextRendered} from './partsText';
 import {posterFonts} from './services/posterLocal';
 import {partMember, readPartVector, buildPartsSvg, type PartVectorRow} from './partsVector';
+import {partFontIsOpen,partFontDisplayName} from './partsFontMatch';
 
 export type AssemblyOptions = Partial<Pick<NonNullable<QuickElementJob['assembly']>, 'outputScale' | 'background' | 'backgroundColor' | 'order' | 'hidden'>>;
 /** 草稿层序为底→顶；旧稿沿用 items 顺序，未知或重复 ID 不影响其余构件。 */
@@ -28,10 +29,81 @@ export function partsAssemblyItems(job: QuickElementJob, includeHidden = false) 
 const chosen = (job: QuickElementJob) => partsAssemblyItems(job);
 const textUsable = (job:QuickElementJob,item:QuickElementItem) => (!job.assembly?.warnings?.[item.id]||!!partTextState(item)?.rendered?.length) && partTextActive(item);
 export const partTextLayerId=(itemId:string,textId:string)=>itemId+'::text::'+textId;
-/** 面板、画布与各格式共用文字缓存；单行可降级位图，字体环境失效才退回整件。 */
-export const partsAssemblyTexts=(job:QuickElementJob,item:QuickElementItem)=>textUsable(job,item)?partTextState(item)?.rendered??[]:[];
+type PartTextRow={itemId:string;textId:string;box:PosterText['sourceBox'];text:string;hidden?:boolean};
+export const PART_TEXT_DUPLICATE_COVERAGE=.7;
+const validTextBox=(box:unknown):box is PosterText['sourceBox']=>Array.isArray(box)&&box.length===4&&box.every(Number.isFinite)&&box[2]>0&&box[3]>0;
+const validTextSize=(size:{width:number;height:number}|undefined)=>!!size&&Number.isFinite(size.width)&&size.width>0&&Number.isFinite(size.height)&&size.height>0;
+/** 输入按部件底→顶排列；隐藏行原样保留，内容取最长，渲染归属取最上层。 */
+export function deduplicatePartTextRows<T extends PartTextRow>(rows:T[]):T[] {
+  const normal=(value:string)=>(typeof value==='string'?value:'').normalize('NFKC').replace(/\s/gu,'').toLowerCase();
+  const ranked=rows.map((row,index)=>({row,index,text:normal(row.text)})).filter(entry=>!entry.row.hidden&&validTextBox(entry.row.box))
+    .sort((a,b)=>[...b.text].length-[...a.text].length||b.index-a.index);
+  const groups:Array<{content:typeof ranked[number];owner:typeof ranked[number];indices:number[]}>=[];
+  for(const entry of ranked){
+    const group=entry.text&&groups.find(({content:other})=>{
+      if(other.row.itemId===entry.row.itemId||!other.text||!other.text.includes(entry.text)&&!entry.text.includes(other.text))return false;
+      const a=entry.row.box,b=other.row.box,area=Math.min(a[2]*a[3],b[2]*b[3]);
+      return area>0&&Math.max(0,Math.min(a[0]+a[2],b[0]+b[2])-Math.max(a[0],b[0]))*Math.max(0,Math.min(a[1]+a[3],b[1]+b[3])-Math.max(a[1],b[1]))/area>=PART_TEXT_DUPLICATE_COVERAGE;
+    });
+    if(group){group.indices.push(entry.index);if(entry.index>group.owner.index)group.owner=entry;}
+    else groups.push({content:entry,owner:entry,indices:[entry.index]});
+  }
+  const removed=new Set<number>(),replacements=new Map<number,T>();
+  for(const {content,owner,indices} of groups){
+    for(const index of indices)if(index!==owner.index)removed.add(index);
+    if(content!==owner)replacements.set(owner.index,{...content.row,itemId:owner.row.itemId,textId:owner.row.textId});
+  }
+  return removed.size?rows.flatMap((row,index)=>removed.has(index)?[]:[replacements.get(index)??row]):rows;
+}
+/** 旧结果图局部坐标先映射到总稿；总稿 OCR 保留原始框，不使用导出字号或 placement。 */
+function assemblyTextRows(job:QuickElementJob,items:QuickElementItem[]) {
+  if(!validTextSize(job.sourceSize))return [];
+  const hidden=new Set(job.assembly?.hidden??[]);
+  return items.flatMap(item=>{
+    const conversion=partTextState(item),box=item.box;
+    if(!conversion||!validTextBox(box))return [];
+    const rendered=new Map(conversion.rendered?.map(r=>[r.text.id,r]));
+    const size=conversion.sourceSize??job.sourceSize,old=conversion.sheetBox??box;
+    if(conversion.source==='sheet'&&(!validTextSize(size)||!validTextBox(old)))return [];
+    const from=conversion.source==='sheet'?[old[0]*size.width,old[1]*size.height,old[2]*size.width,old[3]*size.height]:[0,0,item.result?.width,item.result?.height];
+    if(!validTextBox(from))return [];
+    const sx=box[2]*job.sourceSize.width/from[2],sy=box[3]*job.sourceSize.height/from[3];
+    return conversion.texts.flatMap(text=>{
+      const layer=rendered.get(text.id),source=text.sourceBox;
+      if(!layer||!validTextBox(source))return [];
+      const mapped=[box[0]*job.sourceSize.width+(source[0]-from[0])*sx,box[1]*job.sourceSize.height+(source[1]-from[1])*sy,source[2]*sx,source[3]*sy];
+      return validTextBox(mapped)?[{itemId:item.id,textId:text.id,text:text.confirmedText,layer,hidden:hidden.has(item.id)||hidden.has(partTextLayerId(item.id,text.id)),box:mapped}]:[];
+    });
+  });
+}
+type RenderedPartTexts=NonNullable<NonNullable<QuickElementItem['textConversion']>['rendered']>;
+// 草稿按对象替换；调序、显隐、内容编辑及异步补字产生新 job，旧缓存可随对象回收。
+const assemblyTextCache=new WeakMap<QuickElementJob,Map<string,RenderedPartTexts>>();
+/** 面板、画布与各格式共用文字缓存；无效几何保留原层，不影响预览和导出。 */
+export function partsAssemblyTexts(job:QuickElementJob,item:QuickElementItem) {
+  const rendered=textUsable(job,item)?partTextState(item)?.rendered??[]:[];
+  if(!rendered.length)return rendered;
+  let cached=assemblyTextCache.get(job);
+  if(!cached){
+    const items=partsAssemblyItems(job,true).filter(i=>textUsable(job,i)&&partTextState(i)?.rendered?.length);
+    cached=new Map(items.map(i=>[i.id,partTextState(i)?.rendered??[]]));
+    // 单件无跨部件重复的可能，也无需读取旧稿可能缺失的框与尺寸。
+    if(items.length>=2){
+      const rows=assemblyTextRows(job,items),kept=deduplicatePartTextRows(rows);
+      if(rows!==kept){
+        const layers=new Map(items.map(i=>[i.id,new Map((cached?.get(i.id)??[]).map(r=>[r.text.id,r]))]));
+        for(const row of rows)layers.get(row.itemId)?.delete(row.textId);
+        for(const row of kept)layers.get(row.itemId)?.set(row.textId,row.layer.text.id===row.textId?row.layer:{...row.layer,text:{...row.layer.text,id:row.textId}});
+        for(const i of items){const byId=layers.get(i.id);cached.set(i.id,(cached.get(i.id)??[]).flatMap(row=>{const content=byId?.get(row.text.id);return content?[content]:[];}));}
+      }
+    }
+    assemblyTextCache.set(job,cached);
+  }
+  return cached.get(item.id)??rendered;
+}
 const textVisible=(job:QuickElementJob,itemId:string,textId:string)=>!job.assembly?.hidden?.includes(partTextLayerId(itemId,textId));
 const bitmapFor = (job:QuickElementJob,item:QuickElementItem) => job.assembly?.warnings?.[item.id]&&!partTextState(item)?.rendered?.length ? item.result!.src : partBitmapSrc(item);
+const hasPartBitmap=(item:QuickElementItem)=>item.result?.method!=='text-only'||!quickElementTextOnly(item);
 // 整件文字准备失败时保留含原字位图，不能以去字矢量覆盖兜底图。
 const readAssemblyVector=(job:QuickElementJob,id:string)=>job.assembly?.warnings?.[id]&&!partTextState(job.items.find(i=>i.id===id)!)?.rendered?.length?undefined:readPartVector(partMember(job,id,true));
 const partLayerSrc=(job:QuickElementJob,item:QuickElementItem)=>{
@@ -49,7 +121,7 @@ function scaleAssemblyText(text:PosterText,sx:number,sy:number,source:'sheet'|'r
     letterSpacingPx:text.letterSpacingPx*scale,baselinePx:text.baselinePx*scale,transform:[a,b,c,d,x*sx,y*sy]};
 }
 type Bounds = {width:number;height:number;alpha:PixelBounds|null};
-type CachedText = {key:string;rendered:NonNullable<QuickElementItem['textConversion']>['rendered'];warning?:string};
+type CachedText = {key:string;conversion?:QuickElementItem['textConversion'];warning?:string};
 type AssemblyCache = {
   source:string; keys?:Set<string>; prepared?:QuickElementJob; preview?:{key:string;src:string};foreground?:{key:string;src:string};reference?:{width:number;height:number;src:string};
   output?:{key:string;composite:string;width:number;height:number}; color?:string;
@@ -68,7 +140,7 @@ function cacheFor(job:QuickElementJob, create = true) {
   while (assemblyCache.size > 4) assemblyCache.delete(assemblyCache.keys().next().value!);
   return entry;
 }
-// 候选选择与 SVG 内容改变立即刷新合成，不影响重绘或画布组装指纹。
+// 排序与部件/文字显隐已纳入组装指纹；候选和 SVG 变化同样使预览缓存失效。
 const assemblyCacheKey = (job:QuickElementJob) => JSON.stringify([job.id,partsAssemblyFingerprint(job),partsAssemblyItems(job,true).map(i=>[i.id,i.box,i.fgBox,imageFingerprint(readAssemblyVector(job,i.id)?.svg)])]);
 const itemPreparationKey=(item:QuickElementItem)=>{
   const text=partTextState(item);
@@ -79,12 +151,14 @@ function mergePrepared(job:QuickElementJob, prepared:QuickElementJob):QuickEleme
   const cached = new Map(prepared.items.map(i=>[i.id,i]));
   return {...job,items:job.items.map(item=>{
     const ready = cached.get(item.id); if (!ready?.placement || !quickElementReady(job,item)) return item;
-    return {...item,placement:ready.placement,...(item.textConversion ? {textConversion:{...item.textConversion,rendered:ready.textConversion?.rendered}} : {})};
+    return {...item,placement:ready.placement,...(item.textConversion ? {textConversion:cachePartTextRendered(item.textConversion,ready.textConversion?.rendered)} : {})};
   }),assembly:{...configFor(job),backgroundColor:job.assembly?.backgroundColor ?? prepared.assembly?.backgroundColor,warnings:prepared.assembly?.warnings}};
 }
+// 缓存被驱逐或加载旧文件时重算文字，不能把缺失的派生 PNG 当作永久位图降级。
+const renderedReady=(job:QuickElementJob,item:QuickElementItem)=>!partTextActive(item)||!partTextState(item)?.texts.length||partTextState(item)?.rendered!==undefined||!!job.assembly?.warnings?.[item.id]?.startsWith('文字未组装');
 export function cachedPartsAssembly(job:QuickElementJob):QuickElementJob|undefined {
   const entry = cacheFor(job,false);
-  return entry?.prepared && entry.keys?.has(assemblyCacheKey(job)) ? mergePrepared(job,entry.prepared) : undefined;
+  return entry?.prepared && partsAssemblyItems(entry.prepared,true).every(i=>renderedReady(entry.prepared!,i)) && entry.keys?.has(assemblyCacheKey(job)) ? mergePrepared(job,entry.prepared) : undefined;
 }
 export function cachedPartsPreview(job:QuickElementJob):string|undefined {
   const entry = cacheFor(job,false);
@@ -146,7 +220,7 @@ export function partsAssemblyCurrent(job: QuickElementJob) {
   if (!data?.layerGroup || data.layerOutputScale !== c.outputScale || data.layerCanvasSize?.width !== job.sourceSize.width || data.layerCanvasSize.height !== job.sourceSize.height) return false;
   const members = s.nodes.filter(n => n.parentId === c.groupId);
   const expected = [...(c.background === 'sampled' ? [{id:'__background__',src:undefined,box:undefined,text:undefined}] : []),
-    ...items.flatMap(item => [{id:item.id,src:partLayerSrc(job,item),box:item.placement?.box,text:undefined as import('./types').PosterText|undefined},
+    ...items.flatMap(item => [...(hasPartBitmap(item)?[{id:item.id,src:partLayerSrc(job,item),box:item.placement?.box,text:undefined as import('./types').PosterText|undefined}]:[]),
       ...partsAssemblyTexts(job,item).filter(r=>textVisible(job,item.id,r.text.id)).map(r=>({id:partTextLayerId(item.id,r.text.id),src:r.src,box:r.box,text:r.bitmapFallback?undefined:r.text}))])];
   return members.length === expected.length && members.every((n, index) => {
     const d = n.data as ImageData, e = expected[index];
@@ -185,7 +259,7 @@ export async function preparePartsAssembly(input: QuickElementJob, opts: Assembl
   const entry=cacheFor(job)!,key=assemblyCacheKey(job);
   // 已持久化并校验一致的准备结果在重启或 LRU 驱逐后仍直接可用。
   const targets=partsAssemblyItems(job,true);
-  if(job.assembly?.fingerprint===partsAssemblyFingerprint(job)&&targets.length&&targets.every(item=>item.placement)){
+  if(job.assembly?.fingerprint===partsAssemblyFingerprint(job)&&targets.length&&targets.every(item=>item.placement&&renderedReady(job,item)&&(hasPartBitmap(item)||partsAssemblyTexts(job,item).length))){
     const warnings={...job.assembly.warnings};
     for(const item of targets)if(partTextActive(item)&&!partTextState(item)?.rendered?.length)warnings[item.id]='文字缓存不可用，已保留原位图';
     const prepared={...job,assembly:{...job.assembly,warnings}};
@@ -202,7 +276,7 @@ export async function preparePartsAssembly(input: QuickElementJob, opts: Assembl
       const refKey=(item:QuickElementItem)=>JSON.stringify([item.box,item.fgBox]);
       const previous=entry.prepared,previousItems=new Map(previous?.items.map(i=>[i.id,i]));
       const reusable=new Set(targets.filter(item=>{
-        const old=previousItems.get(item.id);return old?.placement&&itemPreparationKey(old)===itemPreparationKey(item);
+        const old=previousItems.get(item.id);return old?.placement&&renderedReady(previous!,old)&&itemPreparationKey(old)===itemPreparationKey(item);
       }).map(item=>item.id));
       const changed=targets.filter(i=>!reusable.has(i.id)&&entry.refs.get(i.id)?.key!==refKey(i));
       if(changed.length || !entry.color) {
@@ -226,39 +300,40 @@ export async function preparePartsAssembly(input: QuickElementJob, opts: Assembl
           const sx=output.width/oldOutput.width,sy=output.height/oldOutput.height;
           const rendered=old.textConversion?.rendered?.map(layer=>({...layer,text:scaleAssemblyText(layer.text,sx,sy,old.textConversion?.source)}));
           if(previous?.assembly?.warnings?.[original.id])warnings[original.id]=previous.assembly.warnings[original.id];
-          items.push({...original,placement:old.placement,...(original.textConversion?{textConversion:{...original.textConversion,rendered}}:{})});continue;
+          items.push({...original,placement:old.placement,...(original.textConversion?{textConversion:cachePartTextRendered(original.textConversion,rendered)}:{})});continue;
         }
-        let hd=entry.bounds.get(boundsKey);
+        const textOnly=!hasPartBitmap(original);
+        let hd=textOnly?{width:original.result!.width,height:original.result!.height,alpha:null}:entry.bounds.get(boundsKey);
         if(!hd) {
           const src=original.result!.mask?.mode==='none'?(original.result!.rawSrc ?? original.result!.src):original.result!.src;
           hd=await runPartsPixelTask({type:'bounds',image:{src,...limits}},{signal});
           entry.bounds.set(boundsKey,hd);
         }
-        const ref=entry.refs.get(original.id)!.value,alpha=hd.alpha;
+        const ref=textOnly?quickElementPixelBox(original.box,job.sourceSize):entry.refs.get(original.id)!.value,alpha=hd.alpha;
         const placementKey=JSON.stringify([boundsKey,ref,original.placement?.fit ?? 'contain',original.placement?.manual?original.placement.box:undefined]);
         let placement=entry.placements.get(original.id);
         if(placement?.key!==placementKey){
-          const value={...placementFor({hdSize:hd,hdAlpha:alpha,ref,sheetSize:job.sourceSize,fit:original.placement?.fit ?? 'contain'}),alpha:[alpha!.x/hd.width,alpha!.y/hd.height,alpha!.w/hd.width,alpha!.h/hd.height] as [number,number,number,number]};
+          const value=textOnly?{box:[ref.x/job.sourceSize.width,ref.y/job.sourceSize.height,ref.w/job.sourceSize.width,ref.h/job.sourceSize.height] as QuickElementItem['box'],fit:original.placement?.fit??'contain' as const,deviation:0}:{...placementFor({hdSize:hd,hdAlpha:alpha,ref,sheetSize:job.sourceSize,fit:original.placement?.fit ?? 'contain'}),alpha:[alpha!.x/hd.width,alpha!.y/hd.height,alpha!.w/hd.width,alpha!.h/hd.height] as [number,number,number,number]};
           placement={key:placementKey,value:original.placement?.manual?{...value,box:original.placement.box,manual:true}:value};entry.placements.set(original.id,placement);
         }
         let item:QuickElementItem={...original,placement:placement.value};
         const c=partTextState(item),textKey=JSON.stringify(keyedForFingerprint([imageFingerprint(item.result!.src),item.placement,c?{...c,rendered:undefined}:undefined,item.textMode,ref]));
         let text=entry.texts.get(item.id);
-        if(text?.key!==textKey) {
+        if(text?.key!==textKey||partTextActive(item)&&text.conversion&&text.conversion.rendered===undefined) {
           try {
             if(partTextActive(item)&&!fonts&&!fontError){try{fonts=await posterFonts(true);}catch(e){fontError=e instanceof Error?e.message:String(e);}}
             if(partTextActive(item)&&fontError)throw Error(fontError);
             const prepared=await preparePartText(item,canonical,fonts ?? [],ref,job);
             const rendered=prepared.textConversion?.rendered;
-            text={key:textKey,rendered,warning:rendered?.filter(r=>r.bitmapFallback).map(r=>'文字「'+r.text.confirmedText+'」渲染失败，已从原稿裁片保留位图').join('；')||undefined};
-          }catch(e){signal.throwIfAborted();text={key:textKey,rendered:undefined,warning:'文字未组装，已保留原位图：'+(e instanceof Error?e.message:String(e))};}
+            text={key:textKey,conversion:prepared.textConversion,warning:rendered?.filter(r=>r.bitmapFallback).map(r=>'文字「'+r.text.confirmedText+'」渲染失败，已从原稿裁片保留位图').join('；')||undefined};
+          }catch(e){signal.throwIfAborted();if(textOnly)throw e;text={key:textKey,warning:'文字未组装，已保留原位图：'+(e instanceof Error?e.message:String(e))};}
           entry.texts.set(item.id,text);
         }
         if(text.warning)warnings[item.id]=text.warning;
         if(item.textConversion) {
           const sx=output.width/canonical.width,sy=output.height/canonical.height;
-          const rendered=text.rendered?.map(layer=>({...layer,text:scaleAssemblyText(layer.text,sx,sy,item.textConversion?.source)}));
-          item={...item,textConversion:{...item.textConversion,rendered}};
+          const rendered=text.conversion?.rendered?.map(layer=>({...layer,text:scaleAssemblyText(layer.text,sx,sy,item.textConversion?.source)}));
+          item={...item,textConversion:cachePartTextRendered(item.textConversion,rendered)};
         }
         items.push(item);
       }
@@ -307,9 +382,9 @@ export function partsPreviewLayers(job: QuickElementJob, includeHidden = false):
   return [...(c.background === 'sampled' ? [{name: '底色', src: solid(c.backgroundColor ?? '#ffffff'), box: [0, 0, 1, 1] as [number, number, number, number]}] : []),
     ...partsAssemblyItems(job,includeHidden).filter(i=>i.placement).flatMap<ExportLayer>(i=>{
       const hidden=job.assembly?.hidden?.includes(i.id)||undefined,texts=partsAssemblyTexts(job,i);
-      if(!texts.length)return [{name:i.name,src:partLayerSrc(job,i),box:i.placement!.box,hidden}];
+      if(!texts.length)return hasPartBitmap(i)?[{name:i.name,src:partLayerSrc(job,i),box:i.placement!.box,hidden}]:[];
       const group={id:i.id,name:i.name,hidden};
-      return [{name:i.name,src:partLayerSrc(job,i),box:i.placement!.box,group},
+      return [...(hasPartBitmap(i)?[{name:i.name,src:partLayerSrc(job,i),box:i.placement!.box,group}]:[]),
         ...texts.filter(r=>includeHidden||textVisible(job,i.id,r.text.id)).map(r=>({name:'文字 · '+r.text.confirmedText,src:r.src,box:r.box,posterText:r.bitmapFallback?undefined:r.text,group,hidden:!textVisible(job,i.id,r.text.id)||undefined}))];
     })];
 }
@@ -326,7 +401,7 @@ export async function assembleParts(input: QuickElementJob, opts: AssemblyOption
   if (old && state.nodes.some(n => n.parentId === old.id && (n.data as ImageData).partsSource?.sourceNodeId !== input.sourceNodeId))
     throw Error('图层组含有手动加入的其他成员，请先移出这些成员再更新，避免覆盖人工内容');
   const groupId = old?.id ?? `n_${uid(8)}`, targets = chosen(ready).filter(i => quickElementReady(ready, i));
-  const layers = partsPreviewLayers(ready), ids = [...(ready.assembly!.background === 'sampled' ? ['__background__'] : []), ...targets.flatMap(i => [i.id,...partsAssemblyTexts(ready,i).filter(r=>textVisible(ready,i.id,r.text.id)).map(r=>partTextLayerId(i.id,r.text.id))])];
+  const layers = partsPreviewLayers(ready), ids = [...(ready.assembly!.background === 'sampled' ? ['__background__'] : []), ...targets.flatMap(i => [...(hasPartBitmap(i)?[i.id]:[]),...partsAssemblyTexts(ready,i).filter(r=>textVisible(ready,i.id,r.text.id)).map(r=>partTextLayerId(i.id,r.text.id))])];
   const CW = 720, CH = Math.round(CW * input.sourceSize.height / input.sourceSize.width);
   const members: AppNode[] = layers.map((l, index) => {
     const itemId = ids[index], existing = state.nodes.find(n => n.parentId === groupId && (n.data as ImageData).partsSource?.sourceNodeId === input.sourceNodeId && (n.data as ImageData).partsSource?.itemId === itemId);
@@ -376,8 +451,8 @@ export async function partsExportData(job: QuickElementJob) {
     let index=0;
     if(job.assembly?.background==='sampled'){layers[0]={...layers[0],name:names.get('__background__') ?? layers[0].name};index++;}
     for(const item of partsAssemblyItems(job,true)){
-      layers[index]={...layers[index],name:names.get(item.id) ?? layers[index].name};index++;
-      if(textUsable(job,item))for(const layer of partTextState(item)?.rendered??[]){
+      if(hasPartBitmap(item)){layers[index]={...layers[index],name:names.get(item.id) ?? layers[index].name};index++;}
+      for(const layer of partsAssemblyTexts(job,item)){
         layers[index]={...layers[index],name:names.get(item.id+'::text::'+layer.text.id) ?? layers[index].name};index++;
       }
     }
@@ -404,14 +479,14 @@ async function saveBytes(bytes: Uint8Array, filename: string, extension: string,
   a.href = url; a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); return filename;
 }
 /** SVG 与 PDF 共用部件、原生文字、底色及放置坐标。 */
-async function partsVectorSvg(job: QuickElementJob, data: {width:number;height:number}, vectors: Map<string, ReturnType<typeof readPartVector>>, options: {includeBitmaps?:boolean;includeBackground?:boolean}) {
+async function partsVectorSvg(job: QuickElementJob, data: {width:number;height:number}, vectors: Map<string, ReturnType<typeof readPartVector>>, options: {includeBitmaps?:boolean;includeBackground?:boolean;pdfLayers?:boolean}) {
   const rows: PartVectorRow[]=[];
-  for(const item of chosen(job)) {
+  for(const item of partsAssemblyItems(job,!!options.pdfLayers)) {
     const vector=vectors.get(item.id);
-    const texts=partsAssemblyTexts(job,item),group=texts.length?{id:item.id,name:item.name}:undefined;
-    rows.push({id:item.id,name:item.name,box:item.placement!.box,svg:vector?.svg,bitmap:await imagePng(bitmapFor(job,item)),group});
-    for(const layer of texts.filter(r=>textVisible(job,item.id,r.text.id)))
-      rows.push({id:partTextLayerId(item.id,layer.text.id),name:layer.text.confirmedText,box:layer.box,...(layer.bitmapFallback?{bitmap:await imagePng(layer.src)}:{text:layer.text}),group});
+    const texts=partsAssemblyTexts(job,item),hidden=options.pdfLayers&&job.assembly?.hidden?.includes(item.id)||undefined,group=texts.length?{id:item.id,name:item.name,hidden}:undefined;
+    if(hasPartBitmap(item))rows.push({id:item.id,name:item.name,box:item.placement!.box,svg:vector?.svg,bitmap:await imagePng(bitmapFor(job,item)),hidden:group?undefined:hidden,group});
+    for(const layer of texts.filter(r=>options.pdfLayers||textVisible(job,item.id,r.text.id)))
+      rows.push({id:partTextLayerId(item.id,layer.text.id),name:layer.text.confirmedText,box:layer.box,hidden:options.pdfLayers&&!textVisible(job,item.id,layer.text.id)||undefined,...(layer.bitmapFallback?{bitmap:await imagePng(layer.src)}:{text:layer.text}),group});
   }
   const texts=rows.flatMap(row=>row.text?[row.text]:[]);
   if (!options.includeBitmaps && !texts.length && ![...vectors.values()].some(Boolean)) throw Error('请先矢量化至少一件，或勾选“包含未矢量化部件”');
@@ -424,11 +499,46 @@ export function parsePartsPdfMissingGlyph(error:unknown):{font:string;glyph:stri
   const match=/^字体 (.+) 缺少字形「([^」]+)」，不允许替换字体$/.exec(message);
   return match?{font:match[1],glyph:match[2]}:null;
 }
-export async function exportParts(job: QuickElementJob, format: 'psd' | 'tiff' | 'rgb' | 'cmyk' | 'zip' | 'svg' | 'pdf', dpi = 300, vectorOptions: {includeBitmaps?:boolean;includeBackground?:boolean} = {}) {
+export const PARTS_FONT_FILES_NOTICE='仅附带已知文件路径的开源字体；找不到文件的会在清单中说明。当前本机字体表未提供路径时，仅输出清单。';
+/** 只记录实际导出的原生文字（含隐藏层），复用现有开源家族规则；绝不复制商业字体。 */
+export function partsFontManifest(job:QuickElementJob,fonts:PosterFont[],files:Record<string,string>={}) {
+  const used=new Map<string,{text:PosterText;font?:PosterFont;copy:string[]}>();
+  for(const item of partsAssemblyItems(job,true))for(const layer of partsAssemblyTexts(job,item).filter(r=>!r.bitmapFallback)){
+    const t=layer.text,key=t.fontPostScriptName||t.fontFamily||'未指定字体',font=fonts.find(f=>f.postScriptName===t.fontPostScriptName&&(!t.fontFamily||f.family===t.fontFamily));
+    const entry=used.get(key)??{text:t,font,copy:[]};entry.copy.push(`${item.name}：${t.confirmedText}`);used.set(key,entry);
+  }
+  if(!used.size)return '';
+  return ['MOMO 字体清单','编辑文字需在目标电脑安装同名字体。',PARTS_FONT_FILES_NOTICE,'',...Array.from(used.values()).flatMap(({text:t,font,copy})=>[
+    `字体：${font?partFontDisplayName({...font,label:font.label||font.family||font.postScriptName}):t.fontFamily||t.fontPostScriptName}`,
+    `PostScript：${t.fontPostScriptName}`,
+    `是否开源：${font?(partFontIsOpen(font)?'是（沿用本机字体名称判定，许可请以字体发行说明为准）':'未识别为开源，仅列名称，不复制'):'未知（产品字体表未找到对应条目）'}`,
+    `字体文件：${files[t.fontPostScriptName]??(!font?'产品字体表未找到条目，未附带文件':!partFontIsOpen(font)?'非开源字体不复制':!font.filePath?'产品字体表未提供可用路径，未附带文件':'未选择附带字体文件')}`,
+    '用于文字：',...copy.map(s=>'  '+s),'',
+  ])].join('\r\n');
+}
+async function partsFontFiles(job:QuickElementJob,fonts:PosterFont[],copy:(font:PosterFont,filename:string)=>Promise<void>) {
+  const files:Record<string,string>={},used=new Set(partsAssemblyItems(job,true).flatMap(i=>partsAssemblyTexts(job,i).filter(r=>!r.bitmapFallback).map(r=>r.text.fontPostScriptName))),names=new Set<string>();
+  for(const font of fonts){if(!used.delete(font.postScriptName)||!partFontIsOpen(font)||!font.filePath)continue;
+    const extension=/\.(ttf|otf|ttc)$/i.exec(font.filePath)?.[1];if(!extension){files[font.postScriptName]='文件格式不受支持，未附带';continue;}
+    const base=sanitizeFilename(font.postScriptName)||'font';let filename=base+'.'+extension.toLowerCase(),n=1;while(names.has(filename.toLowerCase()))filename=base+'-'+(n++)+'.'+extension.toLowerCase();names.add(filename.toLowerCase());
+    try{await copy(font,filename);files[font.postScriptName]='已附带 fonts/'+filename;}catch(e){files[font.postScriptName]='附带失败：'+(e instanceof Error?e.message:String(e));}
+  }
+  return files;
+}
+async function writePartsFontManifest(job:QuickElementJob,path:string,includeOpenFonts=false) {
+  const fonts=await posterFonts(true).catch(()=>[] as PosterFont[]);if(!partsFontManifest(job,fonts))return;
+  if(isTauri){const {writeFile,mkdir,copyFile}=await import('@tauri-apps/plugin-fs'),{dirname,join}=await import('@tauri-apps/api/path'),dir=await dirname(path);
+    const files=includeOpenFonts?await partsFontFiles(job,fonts,async(font,filename)=>{const folder=await join(dir,'fonts');await mkdir(folder,{recursive:true});await copyFile(font.filePath!,await join(folder,filename));}):{};
+    await writeFile(await join(dir,'字体清单.txt'),new TextEncoder().encode(partsFontManifest(job,fonts,files)));
+  }
+  else await saveBytes(new TextEncoder().encode(partsFontManifest(job,fonts)),'字体清单.txt','txt','text/plain;charset=utf-8');
+}
+export async function exportParts(job: QuickElementJob, format: 'psd' | 'tiff' | 'rgb' | 'cmyk' | 'zip' | 'svg' | 'pdf', dpi = 300, vectorOptions: {includeBitmaps?:boolean;includeBackground?:boolean;includeOpenFonts?:boolean} = {}) {
   if (format === 'pdf' && !isTauri) throw Error('原位矢量总稿 PDF 仅桌面版支持');
   const data = await partsExportData(job);job=data.job;const filename = partsFilename(job);
-  const vectors = new Map(chosen(job).map(item=>[item.id,readAssemblyVector(job,item.id)]));
-  const guardVectors=()=>{guard(job);for(const item of chosen(job))if(readAssemblyVector(job,item.id)?.svg!==vectors.get(item.id)?.svg)throw Error('矢量选择已变化，请重新导出');};
+  const vectorItems=format==='pdf'?partsAssemblyItems(job,true):chosen(job);
+  const vectors = new Map(vectorItems.map(item=>[item.id,readAssemblyVector(job,item.id)]));
+  const guardVectors=()=>{guard(job);for(const item of vectorItems)if(readAssemblyVector(job,item.id)?.svg!==vectors.get(item.id)?.svg)throw Error('矢量选择已变化，请重新导出');};
   if (format === 'svg' || format === 'pdf') {
     if (format === 'svg') {
       const {svg}=await partsVectorSvg(job,data,vectors,vectorOptions);guardVectors();
@@ -437,7 +547,8 @@ export async function exportParts(job: QuickElementJob, format: 'psd' | 'tiff' |
     const {save}=await import('@tauri-apps/plugin-dialog');
     const outPath=await save({defaultPath:`${filename}_原位矢量总稿.pdf`,filters:[{name:'PDF',extensions:['pdf']}]});
     if (!outPath) throw Error('已取消导出');guardVectors();
-    let {svg,texts}=await partsVectorSvg(job,data,vectors,vectorOptions);guardVectors();
+    const pdfOptions={...vectorOptions,pdfLayers:true};
+    let {svg,texts}=await partsVectorSvg(job,data,vectors,pdfOptions);guardVectors();
     const fonts=texts.length?await posterFonts(true):[];guardVectors();
     if(texts.length){
       for(const text of texts){const family=text.fontFamily?.trim()||text.fontPostScriptName;
@@ -454,8 +565,10 @@ export async function exportParts(job: QuickElementJob, format: 'psd' | 'tiff' |
       const originalTexts=texts;
       for(let retry=0;;retry++){
         await writeFile(svgPath,new TextEncoder().encode(svg));guardVectors();
+        let warning:string|undefined;
         try {
-          await invoke('parts_vector_pdf',{svgPath,outPath,wMm:data.width/dpi*25.4,hMm:data.height/dpi*25.4,allowEmbeddedImages:!!vectorOptions.includeBitmaps,allowLiveText:texts.length>0});
+          const result=await invoke<{warning?:string}>('parts_vector_pdf',{svgPath,outPath,wMm:data.width/dpi*25.4,hMm:data.height/dpi*25.4,allowEmbeddedImages:!!vectorOptions.includeBitmaps,allowLiveText:texts.length>0});
+          warning=result?.warning;
         }catch(error){
           const missing=parsePartsPdfMissingGlyph(error);
           if(!missing||retry>=PART_PDF_FONT_MAX_RETRIES)throw error;
@@ -469,19 +582,20 @@ export async function exportParts(job: QuickElementJob, format: 'psd' | 'tiff' |
             replacements.set(text,{...text,fontFamily:fallback.family,fontPostScriptName:fallback.postScriptName,fontWeight:fallback.weight??400,fontStyle:fallback.style??'normal'});
             notices.set(text.fontFamily||text.fontPostScriptName,fallback.family);
           }
-          const copy:QuickElementJob={...job,items:job.items.map(item=>({...item,textConversion:item.textConversion?{...item.textConversion,rendered:item.textConversion.rendered?.map(layer=>({...layer,text:replacements.get(layer.text)??layer.text}))}:undefined}))};
-          ({svg,texts}=await partsVectorSvg(copy,data,vectors,vectorOptions));guardVectors();continue;
+          const copy:QuickElementJob={...job,items:job.items.map(item=>({...item,textConversion:item.textConversion?cachePartTextRendered(item.textConversion,item.textConversion.rendered?.map(layer=>({...layer,text:replacements.get(layer.text)??layer.text}))):undefined}))};
+          ({svg,texts}=await partsVectorSvg(copy,data,vectors,pdfOptions));guardVectors();continue;
         }
         guardVectors();
         for(const [from,to] of notices)toast(`字体 ${from} 无法嵌入 PDF，本次导出已换用 ${to}`);
+        if(warning)toast(warning,'info');
         return outPath;
       }
     } finally { await remove(svgPath).catch(()=>{}); }
   }
-  if (format === 'tiff') { guard(job); return exportPhotoshopTiff(data, dpi); }
+  if (format === 'tiff') { guard(job);const path=await exportPhotoshopTiff(data, dpi);await writePartsFontManifest(job,path,vectorOptions.includeOpenFonts);return path; }
   if (format === 'psd') {
     const bytes = await layeredPsdBytes(data, dpi); guard(job);
-    return saveBytes(bytes, `${filename}.psd`, 'psd', 'image/vnd.adobe.photoshop');
+    const path=await saveBytes(bytes, `${filename}.psd`, 'psd', 'image/vnd.adobe.photoshop');await writePartsFontManifest(job,path,vectorOptions.includeOpenFonts);return path;
   }
   if (format === 'zip') {
     const {default: JSZip} = await import('jszip'), zip = new JSZip(), manifest = [];
@@ -504,6 +618,9 @@ export async function exportParts(job: QuickElementJob, format: 'psd' | 'tiff' |
     }
     zip.file('原总稿.png', dataUrlToBytes(await imagePng(job.sourceSrc))); zip.file('组装合成图.png', dataUrlToBytes(data.composite));
     zip.file('素材信息.json', JSON.stringify({sourceSize: job.sourceSize, outputSize: {width: data.width, height: data.height}, background: job.assembly!.background, backgroundColor: job.assembly!.backgroundColor, items: manifest}, null, 2));
+    const fonts=await posterFonts(true).catch(()=>[] as PosterFont[]);
+    const fontFiles=vectorOptions.includeOpenFonts&&isTauri?await partsFontFiles(job,fonts,async(font,filename)=>{const {readFile}=await import('@tauri-apps/plugin-fs');zip.file('fonts/'+filename,await readFile(font.filePath!));}):{};
+    const fontList=partsFontManifest(job,fonts,fontFiles);if(fontList)zip.file('字体清单.txt',fontList);
     const bytes = await zip.generateAsync({type: 'uint8array'}); guardVectors();
     return saveBytes(bytes, `${filename}_素材包.zip`, 'zip', 'application/zip');
   }

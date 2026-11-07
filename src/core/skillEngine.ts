@@ -10,7 +10,7 @@
  *  - 预览差异 UI —— 复用现有「直接替换」链路，预览留到后续
  *  - 参考资料文件读取 —— references 暂不注入
  */
-import type { MomoSkill, SkillVariable } from "./skillTypes";
+import type { MomoSkill } from "./skillTypes";
 import { llmTextTransform } from "./runner";
 
 /** 把变量值注入 Skill 指令，拼成最终 system prompt */
@@ -61,9 +61,4 @@ export async function runSkill(
   // isCaptionOp 判断：如果 Skill 指令里包含「分析图片/反推」且提供了 image，走 image 分支
   const isCaption = /分析.*图|反推|描述.*图|看图/.test(skill.instructions) && !!image;
   return llmTextTransform("custom", system, isCaption ? "请分析这张图片。" : text, isCaption ? image : undefined);
-}
-
-/** 类型便利：给 UI 用，拿到变量的合法值列表（select 类型） */
-export function variableOptions(v: SkillVariable): string[] {
-  return v.type === "select" ? v.options ?? [] : [];
 }

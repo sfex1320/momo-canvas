@@ -9,12 +9,6 @@ export function clamp(v: number, min: number, max: number) {
   return Math.min(max, Math.max(min, v));
 }
 
-export function fmtTime(ts: number) {
-  const d = new Date(ts);
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${p(d.getHours())}:${p(d.getMinutes())}`;
-}
-
 /** File → dataURL */
 export function fileToDataUrl(file: File): Promise<string> {
   return new Promise((res, rej) => {

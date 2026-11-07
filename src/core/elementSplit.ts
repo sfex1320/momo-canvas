@@ -21,13 +21,6 @@ export type ElementItem = {
   text?: string;
 };
 
-export const ELEMENT_ROLE_LABEL: Record<ElementRole, string> = {
-  text: "文字",
-  subject: "主体",
-  logo: "Logo",
-  decoration: "装饰",
-};
-
 /** 图层组合成（组头「合成图层」按钮）：成员带 elemMeta.box 时按原图位置拼回（画布=背景层尺寸，数组序=层序）；
  *  老图层组没有 box 则回退 y 序居中堆叠。产物放组右侧 */
 export async function composeLayerGroup(groupId: string): Promise<void> {

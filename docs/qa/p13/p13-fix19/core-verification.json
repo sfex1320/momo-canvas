@@ -1,0 +1,86 @@
+{
+  "baseline": "38cbc0a6de3cd379e12c9cc4d1cf4e0502fcbe4c",
+  "productSha256": "eb9d732f428e6ecdff470d6a45f808a5e90dc955c2b549a48cdcde48079ea793",
+  "rows": [
+    {
+      "script": "test-parts-font-files.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-font-files.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 11441,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-font-files/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "56f9427a3f269c68ecd5fd4b4b85c26ce3d76656c9dbec30124346e2fbaf8270"
+    },
+    {
+      "script": "test-parts-pdf-font-fallback.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-pdf-font-fallback.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 305,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-pdf-font-fallback/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "34715a141cdfc1a29014ff5d28f2cfe5b51f211bbf48b47f4e4eedad7b6ac0bf"
+    },
+    {
+      "script": "test-parts-text-quality.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-text-quality.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 2390,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-text-quality/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "dde87ad2d07070b978db676e3fe4bf6ec93478d2c0cdd4eb727a1f12f04e7711"
+    },
+    {
+      "script": "test-parts-text-quality-runtime.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-text-quality-runtime.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 6322,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-text-quality-runtime/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "fa27a686d797eb0801c9287666d6d26d68ef8eb09f8a75a6d69d5e06ac17f32b"
+    },
+    {
+      "script": "test-parts-export.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-export.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 16651,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-export/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "f2695a99b2223736f1e9d04af9e3a0621b1e94c24f6db1ec525b66fee3e7b77e"
+    }
+  ]
+}

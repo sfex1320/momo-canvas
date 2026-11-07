@@ -1,0 +1,59 @@
+{
+  "note": "色场在所属源像素上的 RGB MAE；不包含 SVG 轮廓和叠放误差，不能代替成片指标。",
+  "rows": [
+    {
+      "name": "第12轮",
+      "fields": [
+        {
+          "type": "radial",
+          "stops": 9,
+          "pixels": 128707,
+          "mae": 1.2207835822568054
+        },
+        {
+          "type": "radial",
+          "stops": 9,
+          "pixels": 116,
+          "mae": 2.5235721408206215
+        },
+        {
+          "type": "linear",
+          "stops": 9,
+          "pixels": 5666,
+          "mae": 2.2483830931417663
+        }
+      ]
+    },
+    {
+      "name": "本轮",
+      "fields": [
+        {
+          "type": "radial",
+          "stops": 9,
+          "pixels": 128707,
+          "mae": 1.2207835822568054
+        },
+        {
+          "type": "radial",
+          "stops": 9,
+          "pixels": 5666,
+          "mae": 1.9986489722521181
+        }
+      ]
+    }
+  ],
+  "narrow": [
+    {
+      "name": "第12轮",
+      "type": "radial",
+      "stops": 9,
+      "mae": 3.433623562795043
+    },
+    {
+      "name": "本轮",
+      "type": "linear",
+      "stops": 11,
+      "mae": 0.30276912944668943
+    }
+  ]
+}

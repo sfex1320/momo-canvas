@@ -6,7 +6,7 @@ import {resolve,join} from 'node:path';
 import {legacyBlobSource,legacySaveSource} from './p10d1-save-legacy.mjs';
 const require=createRequire(import.meta.url);
 export const {transform}=createRequire(require.resolve('vite/package.json'))('esbuild');
-export const root=resolve('.'),cache=resolve('work/build-cache/p10d1'),evidence=resolve('docs/qa/perf-20261104/p10d1');
+export const root=resolve('.'),cache=resolve('work/build-cache/p10d1'),evidence=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/perf-20261104/p10d1');
 export {legacyBlobSource,legacySaveSource};
 export const digest=s=>createHash('sha256').update(s).digest('hex');
 export const dataURL=(size,id)=>'data:image/png;base64,'+String(id).padStart(12,'0')+'A'.repeat(size-34);

@@ -5,7 +5,7 @@ import path from 'node:path';
 import http from 'node:http';
 import {createRequire} from 'node:module';
 import {build,out} from './vector-structured-test-utils.mjs';
-const root=process.cwd(),dist=path.join(root,'dist'),tmp=path.join(out,'fx1-chrome');
+const root=process.cwd(),dist=path.resolve(process.env.MOMO_QA_DIST??'dist'),tmp=path.join(out,'fx1-chrome');
 await fs.mkdir(tmp,{recursive:true});
 const workers=(await fs.readdir(path.join(dist,'assets'))).filter(n=>/^structuredWorker-.*\.js$/.test(n));
 assert.equal(workers.length,1,'先运行 pnpm build，必须使用当前正式产物');
@@ -29,12 +29,16 @@ try{
  const results=[];
  for(const transparent of [false,true])results.push(await page.evaluate(async ({workerFile,transparent})=>{
   const api=await import('/helper.js'),backend=api.createOffscreenRasterBackend();
-  const width=96,height=64,rgba=new Uint8ClampedArray(width*height*4),mask=new Uint8Array(width*height);if(!transparent)rgba.fill(255);
-  for(let n=0;n<15;n++)for(let y=10+Math.floor(n/5)*15;y<17+Math.floor(n/5)*15;y++)for(let x=10+n%5*15;x<17+n%5*15;x++){
-   const i=y*width+x;mask[i]=1;rgba[i*4]=rgba[i*4+1]=rgba[i*4+2]=0;rgba[i*4+3]=255;
-   if(transparent&&x>11+n%5*15&&x<15+n%5*15&&y>11+Math.floor(n/5)*15&&y<15+Math.floor(n/5)*15)rgba.set([10,120,220,255],i*4);
+  // 原 15 方块等比放大 6 倍，使单部件轮廓总点数跨 2048；M1 逐部件拟合也必须真正并行。
+  const scale=6,width=96*scale,height=64*scale,rgba=new Uint8ClampedArray(width*height*4),mask=new Uint8Array(width*height);if(!transparent)rgba.fill(255);
+  for(let n=0;n<15;n++){
+   const left=(10+n%5*15)*scale,top=(10+Math.floor(n/5)*15)*scale;
+   for(let y=top;y<top+7*scale;y++)for(let x=left;x<left+7*scale;x++){
+    const i=y*width+x;mask[i]=1;rgba[i*4]=rgba[i*4+1]=rgba[i*4+2]=0;rgba[i*4+3]=255;
+    if(transparent&&x>=left+2*scale&&x<left+5*scale&&y>=top+2*scale&&y<top+5*scale)rgba.set([10,120,220,255],i*4);
+   }
   }
-  const input={width,height,rgba,masks:[{label:'text',score:.99,bbox:[5,5,80,50],mask}],options:{tolerance:1}};
+  const input={width,height,rgba,masks:[{label:'text',score:.99,bbox:[5*scale,5*scale,80*scale,50*scale],mask}],options:{tolerance:1}};
   const worker=new Worker('/assets/'+workerFile,{type:'module'});
   const progress=[];
   const call=request=>new Promise((resolve,reject)=>{

@@ -1,0 +1,35 @@
+{
+  "firstEqual": true,
+  "largeEqual": true,
+  "batchEqual": true,
+  "manyEqual": true,
+  "alphaEqual": true,
+  "firstDiagnostics": {
+    "mode": "serial",
+    "threads": 1
+  },
+  "largeDiagnostics": {
+    "mode": "parallel",
+    "threads": 2
+  },
+  "batchDiagnostics": {
+    "mode": "parallel",
+    "threads": 3
+  },
+  "manyDiagnostics": {
+    "mode": "parallel",
+    "threads": 16
+  },
+  "hasDispose": true,
+  "hardwareConcurrency": 24,
+  "canceled": "AbortError",
+  "fallbackEqual": true,
+  "fallbackDiagnostics": {
+    "mode": "serial-fallback",
+    "reason": "部件轮廓任务发送失败：message=测试：无法克隆部件轮廓；stack=Error: 测试：无法克隆部件轮廓\n    at globalThis.Worker.postMessage (http://127.0.0.1:1469/work/build-cache/p13-vspeed/parallel-fit/harness.js:17:109)\n    at part (http://127.0.0.1:1469/src/core/vectorRebuild/structured/parallelFit.ts:90:24)\n    at new Promise (<anonymous>)\n"
+  },
+  "failedDisabled": true,
+  "created": 19,
+  "terminated": 19,
+  "maxLive": 16
+}

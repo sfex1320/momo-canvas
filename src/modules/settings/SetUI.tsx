@@ -4,7 +4,6 @@
  * 类名沿用 .set-page / .set-card 体系，旧页面与新页面共用同一套样式。
  */
 import { useId, useState, type ReactNode } from "react";
-import { Switch } from "../../ui/kit";
 import { IcChevronD } from "../../ui/icons";
 import { SecHelp } from "./shared";
 
@@ -60,16 +59,6 @@ export function SetRow({ label, desc, help, stack, children }: { label: ReactNod
       </div>
       <div className="set-row-ctrl">{children}</div>
     </div>
-  );
-}
-
-export function SetToggle({ label, desc, help, on, onChange, disabled }: { label: ReactNode; desc?: ReactNode; help?: ReactNode; on: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
-  return (
-    <SetRow label={label} desc={desc} help={help}>
-      <span className={disabled ? "set-disabled" : undefined}>
-        <Switch on={on} onChange={(v) => { if (!disabled) onChange(v); }} label={typeof label === "string" ? label : undefined} />
-      </span>
-    </SetRow>
   );
 }
 

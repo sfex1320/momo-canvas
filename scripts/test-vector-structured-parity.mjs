@@ -63,7 +63,8 @@ export async function runParity(){
   const v3file='docs/qa/structured-speed-20261103/semantic-baseline.json',recordV3=process.argv.includes('--record-v3'),v3=recordV3||record?null:JSON.parse(await fs.readFile(v3file,'utf8'));
   const changes=[];
   for(const name of names){
-    const input=await loadInput(name),dir=path.join(evidence,'p2/out',name),reference=JSON.parse(await fs.readFile(path.join(dir,'plan.json'),'utf8')),metrics=JSON.parse(await fs.readFile(path.join(dir,'metrics.json'),'utf8'));
+    // P2c/V2/V3 锁定原拟合几何；优化允许简化鞋带，所以基线对照显式关闭（同 W15）。
+    const input=await loadInput(name);input.options={...input.options,structureOptimize:'off'};const dir=path.join(evidence,'p2/out',name),reference=JSON.parse(await fs.readFile(path.join(dir,'plan.json'),'utf8')),metrics=JSON.parse(await fs.readFile(path.join(dir,'metrics.json'),'utf8'));
     const start=performance.now(),result=await api.structuredRedraw(input,backend),elapsed=performance.now()-start;
     await fs.writeFile(path.join(out,`${name}-v2-diagnostic.json`),JSON.stringify(result));
     const baselines=JSON.parse(await fs.readFile('docs/qa/vector-structured-i3b/baseline.json','utf8')),baseline=baselines.find(r=>r.name===name&&r.corrections===!!input.structureCorrections);
@@ -74,6 +75,10 @@ export async function runParity(){
     const referenceLaces=reference.parts.flatMap(p=>p.paths).filter(p=>p.role==='lace').length;
     assert.equal(result.metrics.shoelaceStrokes,referenceLaces,name+' 鞋带根数');
     for(const p of result.plan.parts){const other=reference.parts.find(q=>q.id===p.id);assert.equal(p.paths.filter(p=>p.role==='lace').length,other.paths.filter(p=>p.role==='lace').length,p.id+' 逐组根数');}
+    const optimized=await api.structuredRedraw({...input,options:{...input.options,structureOptimize:'auto'}},backend);
+    const optimizedLaces=optimized.plan.parts.flatMap(p=>p.paths).filter(p=>p.role==='lace');
+    assert.ok(optimizedLaces.length>=referenceLaces,name+' 开优化时鞋带根数不减少');
+    for(const p of result.plan.parts.filter(p=>p.paths.some(q=>q.role==='lace'))){const next=optimized.plan.parts.find(q=>q.id===p.id);assert.ok(next&&next.paths.filter(q=>q.role==='lace').length>=p.paths.filter(q=>q.role==='lace').length,p.id+' 开优化时逐组鞋带根数不减少');}
     assert.ok(result.metrics.core.coreMissingBlackRatio<=.005,name+' 核心漏黑');assert.ok(result.metrics.core.coreExtraBlackRatio<=.005,name+' 核心多黑');
     const maeDelta=result.metrics.color.maeRGB-metrics.color.maeRGB;assert.ok(maeDelta<=.05,name+' 联结重拟合MAE增量须≤0.05');
     assert.ok(result.metrics.color.maeRGB<=baseline.after.mae,name+' V2 MAE不得回退');
@@ -92,7 +97,7 @@ export async function runParity(){
     if(input.structureCorrections)for(const part of result.plan.parts.filter(p=>['腿','袜子'].includes(p.part)||p.semanticNotes.some(n=>n.includes('鞋带推断限定'))))assert.ok(part.semanticNotes.some(n=>n.includes('人工校对')),part.id+' 人工校对注记');
     await assertDrawingContract(api,result,input);
     assert.ok(!/<(?:image|use|rect|polygon|text)\b/i.test(result.svg));assert.equal((result.svg.match(/data-part-id=/g)||[]).length,result.parts.length,'内部填色/线条子组不计为新部件');
-    const row={name,parts:result.parts.length,z:'一致',anchors:result.metrics.anchors.total,referenceAnchors:metrics.anchors.total,maxAnchorDelta,shoelaceStrokes:referenceLaces,coreMissing:result.metrics.core.coreMissingBlackRatio,coreExtra:result.metrics.core.coreExtraBlackRatio,mae:result.metrics.color.maeRGB,referenceMae:metrics.color.maeRGB,maeDelta,elapsedMs:elapsed,timings:result.timings,within30s:elapsed<=30000};
+    const row={name,parts:result.parts.length,z:'一致',anchors:result.metrics.anchors.total,referenceAnchors:metrics.anchors.total,maxAnchorDelta,shoelaceStrokes:referenceLaces,optimizedShoelaceStrokes:optimizedLaces.length,coreMissing:result.metrics.core.coreMissingBlackRatio,coreExtra:result.metrics.core.coreExtraBlackRatio,mae:result.metrics.color.maeRGB,referenceMae:metrics.color.maeRGB,maeDelta,elapsedMs:elapsed,timings:result.timings,within30s:elapsed<=30000};
     rows.push(row);console.log(JSON.stringify(row));
     await fs.writeFile(path.join(out,`${name}-result.json`),JSON.stringify(result));await fs.writeFile(path.join(out,`${name}.svg`),result.svg);
     if(!row.within30s)console.warn(`${name}：未达到 30 秒性能目标（${(elapsed/1000).toFixed(3)} 秒），质量门与性能目标分别记录`);

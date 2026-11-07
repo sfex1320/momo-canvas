@@ -63,7 +63,8 @@ export function verifyFixture(r){
 }
 export async function p8Fixtures(out,options={}){
  const runtime=process.env.MOMO_QA_NODE_MODULES;assert.ok(runtime,'请指定 MOMO_QA_NODE_MODULES');
- for(const key of ['TEMP','TMP','TMPDIR'])process.env[key]=resolve('work/build-cache/tmp');
+ for(const key of ['TEMP','TMP','TMPDIR'])process.env[key]??=resolve('work/build-cache/tmp');
+ await mkdir(process.env.TEMP,{recursive:true});
  const {chromium}=require(join(runtime,'playwright'));await mkdir(out,{recursive:true});
  const inputs=await Promise.all(definitions.filter(d=>!options.fixture||d.id===options.fixture).map(async d=>({...d,src:`data:image/png;base64,${(await readFile(join('work/build-cache/parts-fixtures',d.file))).toString('base64')}`})));
  const bundle=await build({...options.source?{stdin:{contents:options.source,loader:'ts',resolveDir:process.cwd()}}:{entryPoints:['src/core/partsDetect.ts']},bundle:true,platform:'browser',format:'iife',globalName:'partsDetector',write:false});

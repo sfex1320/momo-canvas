@@ -1,0 +1,90 @@
+{
+  "baselineTree": "9f04125278a900a6c6c70ac350c3ee646734bc65",
+  "checks": {
+    "src-tauri/src/export.rs": {
+      "sha256": "4a4fbcc582476810e6fa924a5ade4d4175faeae2c79887519ed42939d1407406",
+      "baselineSha256": "b5c0b89dd4c8804a6dce6be7ae8ae96e4b459db85c1753dca277a7a4d5cbd1b9",
+      "matchesBaseline": false,
+      "normalizedSha256": "b5c0b89dd4c8804a6dce6be7ae8ae96e4b459db85c1753dca277a7a4d5cbd1b9",
+      "baselineNormalizedSha256": "b5c0b89dd4c8804a6dce6be7ae8ae96e4b459db85c1753dca277a7a4d5cbd1b9",
+      "matchesBaselineIgnoringCheckoutEol": true
+    },
+    "scripts/p12-native-pdf.mjs": {
+      "sha256": "38f8b4acd56f5bdc999c210e09e2b74c399cfd5fa60c5ed172c991b230ebff6b",
+      "baselineSha256": "e2324c49f3385d8db337c84f17bd8e5d0dc6d4f0a3a7decbe603a2f6c4fd923d",
+      "matchesBaseline": false,
+      "normalizedSha256": "e2324c49f3385d8db337c84f17bd8e5d0dc6d4f0a3a7decbe603a2f6c4fd923d",
+      "baselineNormalizedSha256": "e2324c49f3385d8db337c84f17bd8e5d0dc6d4f0a3a7decbe603a2f6c4fd923d",
+      "matchesBaselineIgnoringCheckoutEol": true
+    },
+    "scripts/test-parts-pdf-font-fallback.mjs": {
+      "sha256": "941891398c9500963887352e553a01bc7ac2d1ed2d94f59654ecf9f142c9b0e8",
+      "baselineSha256": "e58c9885a477573016ff2e0a1c0e9b97e8070a84ddc50a9aafaa2d478f1ce2a0",
+      "matchesBaseline": false,
+      "normalizedSha256": "e58c9885a477573016ff2e0a1c0e9b97e8070a84ddc50a9aafaa2d478f1ce2a0",
+      "baselineNormalizedSha256": "e58c9885a477573016ff2e0a1c0e9b97e8070a84ddc50a9aafaa2d478f1ce2a0",
+      "matchesBaselineIgnoringCheckoutEol": true
+    },
+    "src/core/partsAssembly.ts": {
+      "sha256": "097a980fd97f2b497378a0c5431fcdaeaff663251448a5aa2a5bb3ddbbe4d2b6",
+      "crlf": 623,
+      "newlines": 623
+    },
+    "src/core/partsTextColor.ts": {
+      "sha256": "f55de7b9fd6b1e3d59aeeca0de10d634b621ce84baa9ce406e8c17575c53bb4c",
+      "crlf": 129,
+      "newlines": 129
+    },
+    "color": {
+      "gongfu7": {
+        "sample": "gongfu",
+        "index": 7,
+        "text": "拾光逐梦年度盛典",
+        "box": [
+          1596,
+          736,
+          509,
+          64
+        ],
+        "p12": "#070808",
+        "w2": "#e7ebf6",
+        "w2Recomputed": "#e7ebf6",
+        "color": "#000000",
+        "candidates": [
+          {
+            "color": "#000000",
+            "share": 0.4247171453437772
+          },
+          {
+            "color": "#1d2021",
+            "share": 0.07647954743255005
+          },
+          {
+            "color": "#393f43",
+            "share": 0.08181026979982593
+          },
+          {
+            "color": "#5f6265",
+            "share": 0.054177545691906005
+          }
+        ],
+        "confidence": 0.33494342906875546,
+        "background": "#e1e9f7",
+        "truth": {
+          "max": 90
+        },
+        "truthPass": true
+      },
+      "truth": {
+        "rows": 109,
+        "truth": 78,
+        "truthPassed": 78,
+        "invariants": 31,
+        "invariantsPassed": 31,
+        "failures": [],
+        "invariantFailures": []
+      },
+      "log": "work/build-cache/p13-textq/r2-color-real.log"
+    }
+  }
+}

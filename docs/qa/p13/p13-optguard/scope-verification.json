@@ -1,0 +1,21 @@
+{
+  "checkedFiles": [
+    "src/core/vectorRebuild/structured/optimize.ts",
+    "src/core/vectorRebuild/structured/render.ts",
+    "src/core/vectorRebuild/structured/drawing.ts",
+    "scripts/run-p13-integ.mjs",
+    "scripts/qa/p13-integ-policy.mjs",
+    "scripts/test-p13-integ-driver.mjs",
+    "scripts/test-vector-structured-parity.mjs",
+    "scripts/test-vector-rebuild-dpi.mjs",
+    "scripts/test-vector-structured-refit.mjs",
+    "scripts/test-vector-optimize-visible-blocks.mjs",
+    "scripts/test-vector-optimize-visual-scan.mjs"
+  ],
+  "finalHashesMatch": true,
+  "originalLineEndingsPreserved": true,
+  "svgStructureTestUnchanged": true,
+  "svgStructureTestSha256": "376b291fb03334747f2818ab03ff998352fa98adc7bdefebd9db51519df91fec",
+  "stagedFiles": [],
+  "branch": "codex/p13-optguard"
+}

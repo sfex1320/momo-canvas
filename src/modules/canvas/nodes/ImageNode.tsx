@@ -115,8 +115,8 @@ export const ImageNode = memo(function ImageNode({ id, data, selected }: NodePro
         />
       </div>
       <PortOut kind="image" />
-      {/* 分镜组切片：输入口只作原图溯源连线展示（点击「传入」不显示——NODE_INPUTS.image 为空） */}
-      {d.storyTile ? <PortIn /> : null}
+      {/* 分镜切片与平面总稿：输入口只作原图溯源展示。 */}
+      {d.storyTile || d.planarSheet ? <PortIn /> : null}
     </NodeShell>
   );
 });

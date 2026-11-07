@@ -1,0 +1,28 @@
+{
+  "baseline": "38cbc0a6de3cd379e12c9cc4d1cf4e0502fcbe4c",
+  "code": [
+    "scripts/p12-group-harness.mjs",
+    "scripts/p12-text-real-e2e.mjs",
+    "scripts/qa/p13-integ-vite.mjs",
+    "scripts/run-p12-group-regression.mjs",
+    "scripts/run-p13-integ.mjs",
+    "scripts/test-parts-font-files.mjs",
+    "scripts/test-parts-merge-text.mjs",
+    "scripts/test-parts-text-quality-runtime.mjs",
+    "scripts/test-quick-elements-runtime.mjs",
+    "scripts/test-vector-color-merge-runtime.mjs",
+    "scripts/test-vector-parts-vision-runtime.mjs",
+    "scripts/test-vector-parts-vision.mjs",
+    "scripts/test-vector-structured-gradient-real.mjs",
+    "scripts/test-vector-structured-gradient-runtime.mjs",
+    "scripts/test-vector-structured-gradient.mjs",
+    "scripts/vector-vspeed-utils.mjs",
+    "src/core/partsAssembly.ts",
+    "scripts/p13-vguard-snapshot-fixtures.mjs",
+    "scripts/qa/p13-integ-policy.mjs",
+    "scripts/test-p13-integ-driver.mjs",
+    "scripts/test-parts-text-dedup.mjs"
+  ],
+  "evidence": "docs/qa/p13/p13-fix19",
+  "head": "2f6083eb4bb1d9a49fbfbb4e3cc50f6478d12dc3"
+}

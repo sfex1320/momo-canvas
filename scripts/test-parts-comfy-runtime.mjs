@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {resolve,join} from 'node:path';
-import {createServer} from 'vite';
+import {createServer} from './qa/p13-integ-vite.mjs';
 const require=createRequire(import.meta.url),{chromium}=require(join(process.env.MOMO_QA_NODE_MODULES,'playwright'));
-const dir=resolve('docs/qa/parts-workflow-20261104/p11-w5'),cache=resolve('work/build-cache/p11-w5/comfy-ui');await mkdir(dir,{recursive:true});await mkdir(cache,{recursive:true});
-const origin='http://[::1]:1432',server=await createServer({configLoader:'runner',cacheDir:join(cache,'vite'),server:{host:'::1',port:1432,strictPort:true,hmr:false,watch:{ignored:['**/work/**','**/docs/**','**/src-tauri/**']}},logLevel:'error'});
+const dir=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/parts-workflow-20261104/p11-w5'),cache=resolve('work/build-cache/p11-w5/comfy-ui');await mkdir(dir,{recursive:true});await mkdir(cache,{recursive:true});
+const origin=`http://[::1]:${process.env.MOMO_QA_PORT??1432}`,server=await createServer({configLoader:'runner',cacheDir:join(cache,'vite'),server:{host:'::1',port:Number(process.env.MOMO_QA_PORT??1432),strictPort:true,hmr:false,watch:{ignored:['**/work/**','**/docs/**','**/src-tauri/**']}},logLevel:'error'});
 let browser;const checks=[],errors=[],screenshots=[],check=async(name,fn)=>{await fn();checks.push(name);console.log('通过：'+name);};
 try{
  await server.listen();browser=await chromium.launch({headless:true});const page=await browser.newPage({viewport:{width:1280,height:900}});page.setDefaultTimeout(10000);page.setDefaultNavigationTimeout(180000);page.on('pageerror',e=>errors.push(e.message));

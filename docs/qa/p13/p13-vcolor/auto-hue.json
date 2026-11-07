@@ -1,0 +1,811 @@
+{
+  "rows": [
+    {
+      "name": "窄转折渐变",
+      "type": "linear",
+      "stops": [
+        {
+          "offset": 0,
+          "color": "#f5b46e"
+        },
+        {
+          "offset": 0.08163265306122455,
+          "color": "#f5d7a0"
+        },
+        {
+          "offset": 0.125,
+          "color": "#e4b684"
+        },
+        {
+          "offset": 0.2244897959183672,
+          "color": "#bd6d45"
+        },
+        {
+          "offset": 0.25,
+          "color": "#bd6c45"
+        },
+        {
+          "offset": 0.375,
+          "color": "#bb6343"
+        },
+        {
+          "offset": 0.5,
+          "color": "#b75a3f"
+        },
+        {
+          "offset": 0.625,
+          "color": "#b5513d"
+        },
+        {
+          "offset": 0.75,
+          "color": "#ab4a33"
+        },
+        {
+          "offset": 0.875,
+          "color": "#a14329"
+        },
+        {
+          "offset": 1,
+          "color": "#973d1f"
+        }
+      ],
+      "mae": 0.30276912944668943
+    },
+    {
+      "name": "合成小面积异色",
+      "palette": [
+        {
+          "hex": "#f8f2da",
+          "pixels": 19450
+        },
+        {
+          "hex": "#f4c231",
+          "pixels": 11050
+        },
+        {
+          "hex": "#335323",
+          "pixels": 750
+        },
+        {
+          "hex": "#552915",
+          "pixels": 750
+        }
+      ]
+    },
+    {
+      "name": "噪点与颜色预算",
+      "grey": 3,
+      "noise": 4,
+      "noiseBaseline": 4,
+      "many": 12
+    },
+    {
+      "name": "秋日海报",
+      "before": {
+        "brown": {
+          "id": 2,
+          "count": 7680,
+          "total": 7680,
+          "color": {
+            "id": "主色-3",
+            "rgb": [
+              39,
+              39,
+              39
+            ],
+            "lab": [
+              15.637957141762318,
+              -0.000004545683163215131,
+              0.0000018182732652860523
+            ],
+            "hex": "#272727",
+            "pixels": 32063,
+            "share": 0.11111265131011253
+          }
+        },
+        "green": {
+          "id": 2,
+          "count": 631,
+          "total": 631,
+          "color": {
+            "id": "主色-3",
+            "rgb": [
+              39,
+              39,
+              39
+            ],
+            "lab": [
+              15.637957141762318,
+              -0.000004545683163215131,
+              0.0000018182732652860523
+            ],
+            "hex": "#272727",
+            "pixels": 32063,
+            "share": 0.11111265131011253
+          }
+        }
+      },
+      "after": {
+        "brown": {
+          "id": 3,
+          "count": 7680,
+          "total": 7680,
+          "color": {
+            "id": "色相-3",
+            "rgb": [
+              56,
+              22,
+              3
+            ],
+            "hex": "#381603",
+            "lab": [
+              12.099340465235294,
+              15.395430791060164,
+              17.161762213696345
+            ],
+            "pixels": 8267,
+            "share": 0.02864885657551384
+          }
+        },
+        "green": {
+          "id": 5,
+          "count": 631,
+          "total": 631,
+          "color": {
+            "id": "色相-5",
+            "rgb": [
+              86,
+              90,
+              29
+            ],
+            "hex": "#565a1d",
+            "lab": [
+              36.70517024442858,
+              -10.680121443852553,
+              33.52927972303492
+            ],
+            "pixels": 10019,
+            "share": 0.034720321039079856
+          }
+        }
+      },
+      "beforeDiagnostics": {
+        "stablePixels": 216186,
+        "mixedPixels": 30501,
+        "candidates": [
+          {
+            "k": 3,
+            "labMse": 45.607367899665476
+          },
+          {
+            "k": 4,
+            "labMse": 17.54542950953682
+          },
+          {
+            "k": 5,
+            "labMse": 12.962078120422827
+          },
+          {
+            "k": 6,
+            "labMse": 10.014907987461854
+          }
+        ],
+        "selected": 3,
+        "selection": "稳定内区Lab加权KMeans；误差<4或增色收益<25%停止；主色间ΔE>=14；不使用边缘灰增色",
+        "alphaPolicy": "原始RGB；Alpha>=128归属前景，覆盖率参与边缘拟合；低于阈值不生成独立路径"
+      },
+      "afterDiagnostics": {
+        "stablePixels": 216186,
+        "mixedPixels": 30501,
+        "candidates": [
+          {
+            "k": 3,
+            "labMse": 45.607367899665476
+          },
+          {
+            "k": 4,
+            "labMse": 17.54542950953682
+          },
+          {
+            "k": 5,
+            "labMse": 12.962078120422827
+          },
+          {
+            "k": 6,
+            "labMse": 10.014907987461854
+          }
+        ],
+        "selected": 6,
+        "selection": "稳定内区Lab加权KMeans；误差<4或增色收益<25%停止；主色间ΔE>=14；不使用边缘灰增色；稳定连通内区按 LCh 色相补色（灰色及连续色场除外）",
+        "alphaPolicy": "原始RGB；Alpha>=128归属前景，覆盖率参与边缘拟合；低于阈值不生成独立路径"
+      },
+      "beforePalette": [
+        {
+          "hex": "#faf3de",
+          "pixels": 83500
+        },
+        {
+          "hex": "#fdd34b",
+          "pixels": 38511
+        },
+        {
+          "hex": "#272727",
+          "pixels": 32063
+        },
+        {
+          "hex": "#faf3de",
+          "pixels": 128707,
+          "gradient": {
+            "type": "radial",
+            "cx": 244.2,
+            "cy": 177.25,
+            "r": 516.690190055898,
+            "stops": [
+              {
+                "offset": 0,
+                "color": "#faf3df"
+              },
+              {
+                "offset": 0.125,
+                "color": "#faf4df"
+              },
+              {
+                "offset": 0.25,
+                "color": "#faf4df"
+              },
+              {
+                "offset": 0.375,
+                "color": "#faf3df"
+              },
+              {
+                "offset": 0.5,
+                "color": "#faf3de"
+              },
+              {
+                "offset": 0.625,
+                "color": "#faf3dd"
+              },
+              {
+                "offset": 0.75,
+                "color": "#faf3da"
+              },
+              {
+                "offset": 0.875,
+                "color": "#fccf4f"
+              },
+              {
+                "offset": 1,
+                "color": "#f7bf2e"
+              }
+            ],
+            "opaqueSource": true
+          }
+        },
+        {
+          "hex": "#fbce55",
+          "pixels": 116,
+          "gradient": {
+            "type": "radial",
+            "cx": 218.76250000000005,
+            "cy": 319.05,
+            "r": 383.3311837122698,
+            "stops": [
+              {
+                "offset": 0,
+                "color": "#fdd879"
+              },
+              {
+                "offset": 0.125,
+                "color": "#fdd879"
+              },
+              {
+                "offset": 0.25,
+                "color": "#fdd879"
+              },
+              {
+                "offset": 0.375,
+                "color": "#fdd879"
+              },
+              {
+                "offset": 0.5,
+                "color": "#fdd879"
+              },
+              {
+                "offset": 0.625,
+                "color": "#fcd571"
+              },
+              {
+                "offset": 0.75,
+                "color": "#fcd25a"
+              },
+              {
+                "offset": 0.875,
+                "color": "#fbca44"
+              },
+              {
+                "offset": 1,
+                "color": "#f6bf36"
+              }
+            ],
+            "opaqueSource": true
+          }
+        },
+        {
+          "hex": "#fce8b7",
+          "pixels": 5666,
+          "gradient": {
+            "type": "linear",
+            "x1": 0,
+            "y1": 111.5,
+            "x2": 0,
+            "y2": 680.5,
+            "stops": [
+              {
+                "offset": 0,
+                "color": "#c5b597"
+              },
+              {
+                "offset": 0.125,
+                "color": "#fef4e2"
+              },
+              {
+                "offset": 0.25,
+                "color": "#d2c7b5"
+              },
+              {
+                "offset": 0.375,
+                "color": "#e1d8c8"
+              },
+              {
+                "offset": 0.5,
+                "color": "#dfd3b9"
+              },
+              {
+                "offset": 0.625,
+                "color": "#e1dacc"
+              },
+              {
+                "offset": 0.75,
+                "color": "#fbd064"
+              },
+              {
+                "offset": 0.875,
+                "color": "#fce7b3"
+              },
+              {
+                "offset": 1,
+                "color": "#fce9ba"
+              }
+            ],
+            "opaqueSource": true
+          }
+        }
+      ],
+      "afterPalette": [
+        {
+          "hex": "#faf3de",
+          "pixels": 83483
+        },
+        {
+          "hex": "#fdd34b",
+          "pixels": 37726
+        },
+        {
+          "hex": "#272727",
+          "pixels": 13991
+        },
+        {
+          "hex": "#381603",
+          "pixels": 8267
+        },
+        {
+          "hex": "#d27c0d",
+          "pixels": 704
+        },
+        {
+          "hex": "#565a1d",
+          "pixels": 10019
+        },
+        {
+          "hex": "#faf3de",
+          "pixels": 128707,
+          "gradient": {
+            "type": "radial",
+            "cx": 244.2,
+            "cy": 177.25,
+            "r": 516.690190055898,
+            "stops": [
+              {
+                "offset": 0,
+                "color": "#faf3df"
+              },
+              {
+                "offset": 0.125,
+                "color": "#faf4df"
+              },
+              {
+                "offset": 0.25,
+                "color": "#faf4df"
+              },
+              {
+                "offset": 0.375,
+                "color": "#faf3df"
+              },
+              {
+                "offset": 0.5,
+                "color": "#faf3de"
+              },
+              {
+                "offset": 0.625,
+                "color": "#faf3dd"
+              },
+              {
+                "offset": 0.75,
+                "color": "#faf3da"
+              },
+              {
+                "offset": 0.875,
+                "color": "#fccf4f"
+              },
+              {
+                "offset": 1,
+                "color": "#f7bf2e"
+              }
+            ],
+            "opaqueSource": true
+          }
+        },
+        {
+          "hex": "#fce8b7",
+          "pixels": 5666,
+          "gradient": {
+            "type": "radial",
+            "cx": 86.4875,
+            "cy": 212.7,
+            "r": 547.7855101736901,
+            "stops": [
+              {
+                "offset": 0,
+                "color": "#cec1b1"
+              },
+              {
+                "offset": 0.125,
+                "color": "#d7ccb9"
+              },
+              {
+                "offset": 0.25,
+                "color": "#ddd3c1"
+              },
+              {
+                "offset": 0.375,
+                "color": "#ddd3c1"
+              },
+              {
+                "offset": 0.5,
+                "color": "#dbd2c2"
+              },
+              {
+                "offset": 0.625,
+                "color": "#f9d676"
+              },
+              {
+                "offset": 0.75,
+                "color": "#fce9ba"
+              },
+              {
+                "offset": 0.875,
+                "color": "#fce7b6"
+              },
+              {
+                "offset": 1,
+                "color": "#fceabd"
+              }
+            ],
+            "opaqueSource": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "启航新征程渐变件",
+      "beforePalette": [
+        {
+          "hex": "#a7a8ea",
+          "pixels": 155
+        },
+        {
+          "hex": "#d395c4",
+          "pixels": 651194
+        },
+        {
+          "hex": "#eb8a98",
+          "pixels": 545146
+        },
+        {
+          "hex": "#73a8ed",
+          "pixels": 2619
+        },
+        {
+          "hex": "#f5785c",
+          "pixels": 661387
+        },
+        {
+          "hex": "#ed4530",
+          "pixels": 319815
+        },
+        {
+          "hex": "#ac93b9",
+          "pixels": 2280405,
+          "gradient": {
+            "type": "linear",
+            "x1": 119.03350091760578,
+            "y1": 1705.2284506519936,
+            "x2": 14.537925771600152,
+            "y2": 208.26476956566395,
+            "stops": [
+              {
+                "offset": 0,
+                "color": "#279feb"
+              },
+              {
+                "offset": 0.125,
+                "color": "#4fa7ef"
+              },
+              {
+                "offset": 0.25,
+                "color": "#77a8ed"
+              },
+              {
+                "offset": 0.375,
+                "color": "#9fa6e9"
+              },
+              {
+                "offset": 0.5,
+                "color": "#c59fdb"
+              },
+              {
+                "offset": 0.625,
+                "color": "#e993a8"
+              },
+              {
+                "offset": 0.75,
+                "color": "#f77f64"
+              },
+              {
+                "offset": 0.875,
+                "color": "#f04f32"
+              },
+              {
+                "offset": 1,
+                "color": "#ec331c"
+              }
+            ]
+          }
+        },
+        {
+          "hex": "#d0a9d6",
+          "pixels": 382,
+          "gradient": {
+            "type": "linear",
+            "x1": 0,
+            "y1": 656.5,
+            "x2": 0,
+            "y2": 1151.5,
+            "stops": [
+              {
+                "offset": 0,
+                "color": "#dd8eb1"
+              },
+              {
+                "offset": 0.125,
+                "color": "#d890b5"
+              },
+              {
+                "offset": 0.25,
+                "color": "#cc92c3"
+              },
+              {
+                "offset": 0.375,
+                "color": "#bc94ce"
+              },
+              {
+                "offset": 0.5,
+                "color": "#e0a9cc"
+              },
+              {
+                "offset": 0.625,
+                "color": "#d7a8d1"
+              },
+              {
+                "offset": 0.75,
+                "color": "#d4a9d5"
+              },
+              {
+                "offset": 0.875,
+                "color": "#cfabd9"
+              },
+              {
+                "offset": 1,
+                "color": "#c8abdd"
+              }
+            ]
+          }
+        }
+      ],
+      "afterPalette": [
+        {
+          "hex": "#a7a8ea",
+          "pixels": 4
+        },
+        {
+          "hex": "#d395c4",
+          "pixels": 9
+        },
+        {
+          "hex": "#eb8a98",
+          "pixels": 66
+        },
+        {
+          "hex": "#73a8ed",
+          "pixels": 2591
+        },
+        {
+          "hex": "#f5785c",
+          "pixels": 396
+        },
+        {
+          "hex": "#ed4530",
+          "pixels": 68
+        },
+        {
+          "hex": "#f26149",
+          "pixels": 1023932,
+          "gradient": {
+            "type": "radial",
+            "cx": 3321.6,
+            "cy": 29447.67519808045,
+            "r": 29634.415822344843,
+            "stops": [
+              {
+                "offset": 0,
+                "color": "#f08e8f"
+              },
+              {
+                "offset": 0.9758813999051243,
+                "color": "#f08e8f"
+              },
+              {
+                "offset": 0.9802346745585648,
+                "color": "#f6785b"
+              },
+              {
+                "offset": 0.9861347220660144,
+                "color": "#f05133"
+              },
+              {
+                "offset": 0.9926063753669224,
+                "color": "#eb301b"
+              },
+              {
+                "offset": 1,
+                "color": "#eb301b"
+              }
+            ]
+          }
+        },
+        {
+          "hex": "#ce9abe",
+          "pixels": 1930101,
+          "gradient": {
+            "type": "radial",
+            "cx": 3321.6,
+            "cy": 21138.831837571608,
+            "r": 20876.767364624615,
+            "stops": [
+              {
+                "offset": 0,
+                "color": "#80a8ec"
+              },
+              {
+                "offset": 0.9619703801270345,
+                "color": "#80a8ec"
+              },
+              {
+                "offset": 0.9676104573753592,
+                "color": "#a6a6e8"
+              },
+              {
+                "offset": 0.974182786954343,
+                "color": "#c6a1d9"
+              },
+              {
+                "offset": 0.9758937124241028,
+                "color": "#ca9cd1"
+              },
+              {
+                "offset": 0.9775516710942931,
+                "color": "#d29ecd"
+              },
+              {
+                "offset": 0.9822713010069989,
+                "color": "#e598b3"
+              },
+              {
+                "offset": 0.9835843623978899,
+                "color": "#e795ac"
+              },
+              {
+                "offset": 0.9853391280366268,
+                "color": "#ef939b"
+              },
+              {
+                "offset": 0.9959136383720223,
+                "color": "#f6785b"
+              },
+              {
+                "offset": 1,
+                "color": "#f46a4d"
+              }
+            ]
+          }
+        },
+        {
+          "hex": "#70a7ec",
+          "pixels": 1503936,
+          "gradient": {
+            "type": "radial",
+            "cx": 3321.6,
+            "cy": 12829.988477062765,
+            "r": 12233.55349920892,
+            "stops": [
+              {
+                "offset": 0,
+                "color": "#2b9feb"
+              },
+              {
+                "offset": 0.9192740668351174,
+                "color": "#2b9feb"
+              },
+              {
+                "offset": 0.9272099389222882,
+                "color": "#2b9feb"
+              },
+              {
+                "offset": 0.9409593067397855,
+                "color": "#47a6ee"
+              },
+              {
+                "offset": 0.9582045222293757,
+                "color": "#75a8ed"
+              },
+              {
+                "offset": 0.9787608182176575,
+                "color": "#a6a6e8"
+              },
+              {
+                "offset": 0.997566311917256,
+                "color": "#c6a1d9"
+              },
+              {
+                "offset": 1,
+                "color": "#c89ed5"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "thresholds": {
+    "maxColors": 12,
+    "minChroma": 14,
+    "hueDegrees": 16,
+    "representedDelta": 14,
+    "flatDelta": 3,
+    "maxSpread": 6,
+    "minComponentArea": 12,
+    "minArea": 64,
+    "minShare": 0.0003,
+    "mergeDelta": 10
+  }
+}

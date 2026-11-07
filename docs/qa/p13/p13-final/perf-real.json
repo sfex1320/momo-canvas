@@ -1,0 +1,647 @@
+{
+  "phase": "after",
+  "sourceCommit": "2f6083e",
+  "thresholds": {
+    "panel": 200,
+    "assembly": 500,
+    "completion": 300
+  },
+  "steps": [
+    {
+      "round": 1,
+      "name": "open-parts",
+      "duration": 192,
+      "maxBlocking": 0,
+      "totalBlocking": 0,
+      "longtasks": [],
+      "normalizeCalls": 0,
+      "counts": {},
+      "functionMs": {},
+      "heap": 61772861
+    },
+    {
+      "round": 1,
+      "name": "step-3",
+      "duration": 197.60000000149012,
+      "maxBlocking": 0,
+      "totalBlocking": 0,
+      "longtasks": [],
+      "normalizeCalls": 0,
+      "counts": {},
+      "functionMs": {},
+      "heap": 60283908
+    },
+    {
+      "round": 1,
+      "name": "assembly-first",
+      "duration": 5747.10000000149,
+      "maxBlocking": 226,
+      "totalBlocking": 1485,
+      "longtasks": [
+        {
+          "start": 2062.10000000149,
+          "duration": 226
+        },
+        {
+          "start": 5757.39999999851,
+          "duration": 115
+        },
+        {
+          "start": 5876.89999999851,
+          "duration": 114
+        },
+        {
+          "start": 6046.19999999553,
+          "duration": 92
+        },
+        {
+          "start": 6162.79999999702,
+          "duration": 80
+        },
+        {
+          "start": 6326.39999999851,
+          "duration": 84
+        },
+        {
+          "start": 6458.60000000149,
+          "duration": 96
+        },
+        {
+          "start": 6581.10000000149,
+          "duration": 110
+        },
+        {
+          "start": 6752.10000000149,
+          "duration": 112
+        },
+        {
+          "start": 6879.60000000149,
+          "duration": 92
+        },
+        {
+          "start": 7086.29999999702,
+          "duration": 81
+        },
+        {
+          "start": 7194.60000000149,
+          "duration": 67
+        },
+        {
+          "start": 7322.89999999851,
+          "duration": 55
+        },
+        {
+          "start": 7382.10000000149,
+          "duration": 87
+        },
+        {
+          "start": 7554.10000000149,
+          "duration": 74
+        }
+      ],
+      "normalizeCalls": 6,
+      "counts": {
+        "asVectorRebuildDraft": 24,
+        "normalizeVectorCandidate": 6,
+        "validateStructured": 3,
+        "structuredSvg": 6,
+        "auditSvg": 1
+      },
+      "functionMs": {
+        "validateStructured": 63.100000001490116,
+        "structuredSvg": 60.49999998509884,
+        "normalizeVectorCandidate": 146.70000000298023,
+        "asVectorRebuildDraft": 150.60000000149012,
+        "auditSvg": 14.5
+      },
+      "heap": 99709621
+    },
+    {
+      "round": 1,
+      "name": "assembly-reentry",
+      "duration": 288.69999999552965,
+      "maxBlocking": 0,
+      "totalBlocking": 0,
+      "longtasks": [],
+      "normalizeCalls": 0,
+      "counts": {
+        "asVectorRebuildDraft": 56
+      },
+      "functionMs": {
+        "asVectorRebuildDraft": 0
+      },
+      "heap": 110654011
+    },
+    {
+      "round": 1,
+      "name": "open-vector",
+      "duration": 568.1999999955297,
+      "maxBlocking": 76,
+      "totalBlocking": 76,
+      "longtasks": [
+        {
+          "start": 8290.39999999851,
+          "duration": 76
+        }
+      ],
+      "normalizeCalls": 0,
+      "counts": {
+        "asVectorRebuildDraft": 3
+      },
+      "functionMs": {
+        "asVectorRebuildDraft": 0
+      },
+      "heap": 111638304
+    },
+    {
+      "round": 1,
+      "name": "switch-candidate",
+      "duration": 642.3999999985099,
+      "maxBlocking": 68,
+      "totalBlocking": 68,
+      "longtasks": [
+        {
+          "start": 9094.89999999851,
+          "duration": 68
+        }
+      ],
+      "normalizeCalls": 8,
+      "counts": {
+        "asVectorRebuildDraft": 4,
+        "normalizeVectorCandidate": 8
+      },
+      "functionMs": {
+        "asVectorRebuildDraft": 0.10000000149011612,
+        "normalizeVectorCandidate": 0
+      },
+      "heap": 121985535
+    },
+    {
+      "round": 1,
+      "name": "close-vector",
+      "duration": 89.10000000149012,
+      "maxBlocking": 0,
+      "totalBlocking": 0,
+      "longtasks": [],
+      "normalizeCalls": 0,
+      "counts": {},
+      "functionMs": {},
+      "heap": 122145843
+    },
+    {
+      "round": 1,
+      "name": "complete-writeback",
+      "duration": 139,
+      "maxBlocking": 80,
+      "totalBlocking": 80,
+      "longtasks": [
+        {
+          "start": 9361.29999999702,
+          "duration": 80
+        }
+      ],
+      "normalizeCalls": 15,
+      "counts": {
+        "asVectorRebuildDraft": 6,
+        "normalizeVectorCandidate": 15,
+        "validateStructured": 1,
+        "structuredSvg": 2
+      },
+      "functionMs": {
+        "normalizeVectorCandidate": 75.79999999701977,
+        "asVectorRebuildDraft": 1.1000000014901161,
+        "validateStructured": 33.399999998509884,
+        "structuredSvg": 32.100000001490116
+      },
+      "heap": 69379586
+    },
+    {
+      "round": 1,
+      "name": "save-15mb",
+      "duration": 208.20000000298023,
+      "maxBlocking": 55,
+      "totalBlocking": 105,
+      "longtasks": [
+        {
+          "start": 9602.39999999851,
+          "duration": 55
+        },
+        {
+          "start": 9658.10000000149,
+          "duration": 50
+        }
+      ],
+      "normalizeCalls": 0,
+      "counts": {},
+      "functionMs": {},
+      "heap": 88921522
+    },
+    {
+      "round": 2,
+      "name": "open-parts",
+      "duration": 194.60000000149012,
+      "maxBlocking": 81,
+      "totalBlocking": 81,
+      "longtasks": [
+        {
+          "start": 9861.10000000149,
+          "duration": 81
+        }
+      ],
+      "normalizeCalls": 4,
+      "counts": {
+        "asVectorRebuildDraft": 8,
+        "normalizeVectorCandidate": 4,
+        "auditSvg": 1
+      },
+      "functionMs": {
+        "normalizeVectorCandidate": 0.10000000149011612,
+        "asVectorRebuildDraft": 0.4000000059604645,
+        "auditSvg": 49.599999994039536
+      },
+      "heap": 62499905
+    },
+    {
+      "round": 2,
+      "name": "step-3",
+      "duration": 190.20000000298023,
+      "maxBlocking": 0,
+      "totalBlocking": 0,
+      "longtasks": [],
+      "normalizeCalls": 0,
+      "counts": {
+        "asVectorRebuildDraft": 4
+      },
+      "functionMs": {
+        "asVectorRebuildDraft": 0
+      },
+      "heap": 62706785
+    },
+    {
+      "round": 2,
+      "name": "assembly-first",
+      "duration": 229.60000000149012,
+      "maxBlocking": 68,
+      "totalBlocking": 68,
+      "longtasks": [
+        {
+          "start": 10286.5,
+          "duration": 68
+        }
+      ],
+      "normalizeCalls": 0,
+      "counts": {
+        "asVectorRebuildDraft": 62
+      },
+      "functionMs": {
+        "asVectorRebuildDraft": 0
+      },
+      "heap": 68401008
+    },
+    {
+      "round": 2,
+      "name": "assembly-reentry",
+      "duration": 476.69999999552965,
+      "maxBlocking": 132,
+      "totalBlocking": 183,
+      "longtasks": [
+        {
+          "start": 10542.69999999553,
+          "duration": 132
+        },
+        {
+          "start": 10726.29999999702,
+          "duration": 51
+        }
+      ],
+      "normalizeCalls": 0,
+      "counts": {
+        "asVectorRebuildDraft": 56
+      },
+      "functionMs": {
+        "asVectorRebuildDraft": 0.10000000149011612
+      },
+      "heap": 66723928
+    },
+    {
+      "round": 2,
+      "name": "open-vector",
+      "duration": 186.89999999850988,
+      "maxBlocking": 65,
+      "totalBlocking": 65,
+      "longtasks": [
+        {
+          "start": 10965.5,
+          "duration": 65
+        }
+      ],
+      "normalizeCalls": 0,
+      "counts": {
+        "asVectorRebuildDraft": 3
+      },
+      "functionMs": {
+        "asVectorRebuildDraft": 0
+      },
+      "heap": 83417149
+    },
+    {
+      "round": 2,
+      "name": "switch-candidate",
+      "duration": 265.20000000298023,
+      "maxBlocking": 110,
+      "totalBlocking": 110,
+      "longtasks": [
+        {
+          "start": 11178.29999999702,
+          "duration": 110
+        }
+      ],
+      "normalizeCalls": 8,
+      "counts": {
+        "asVectorRebuildDraft": 4,
+        "normalizeVectorCandidate": 8
+      },
+      "functionMs": {
+        "asVectorRebuildDraft": 0.19999999552965164,
+        "normalizeVectorCandidate": 0
+      },
+      "heap": 86580116
+    },
+    {
+      "round": 2,
+      "name": "close-vector",
+      "duration": 61,
+      "maxBlocking": 0,
+      "totalBlocking": 0,
+      "longtasks": [],
+      "normalizeCalls": 0,
+      "counts": {},
+      "functionMs": {},
+      "heap": 86703904
+    },
+    {
+      "round": 2,
+      "name": "complete-writeback",
+      "duration": 228.20000000298023,
+      "maxBlocking": 111,
+      "totalBlocking": 111,
+      "longtasks": [
+        {
+          "start": 11428.89999999851,
+          "duration": 111
+        }
+      ],
+      "normalizeCalls": 15,
+      "counts": {
+        "asVectorRebuildDraft": 6,
+        "normalizeVectorCandidate": 15,
+        "validateStructured": 1,
+        "structuredSvg": 2
+      },
+      "functionMs": {
+        "normalizeVectorCandidate": 94.20000000298023,
+        "asVectorRebuildDraft": 1.8999999985098839,
+        "validateStructured": 43.600000001490116,
+        "structuredSvg": 34.70000000298023
+      },
+      "heap": 79279044
+    },
+    {
+      "round": 2,
+      "name": "save-15mb",
+      "duration": 138.10000000149012,
+      "maxBlocking": 79,
+      "totalBlocking": 79,
+      "longtasks": [
+        {
+          "start": 11789.79999999702,
+          "duration": 79
+        }
+      ],
+      "normalizeCalls": 0,
+      "counts": {},
+      "functionMs": {},
+      "heap": 97683813
+    },
+    {
+      "round": 3,
+      "name": "open-parts",
+      "duration": 107.09999999403954,
+      "maxBlocking": 0,
+      "totalBlocking": 0,
+      "longtasks": [],
+      "normalizeCalls": 4,
+      "counts": {
+        "asVectorRebuildDraft": 8,
+        "normalizeVectorCandidate": 4
+      },
+      "functionMs": {
+        "normalizeVectorCandidate": 0.10000000149011612,
+        "asVectorRebuildDraft": 0.10000000149011612
+      },
+      "heap": 60321471
+    },
+    {
+      "round": 3,
+      "name": "step-3",
+      "duration": 222.39999999850988,
+      "maxBlocking": 0,
+      "totalBlocking": 0,
+      "longtasks": [],
+      "normalizeCalls": 0,
+      "counts": {
+        "asVectorRebuildDraft": 4
+      },
+      "functionMs": {
+        "asVectorRebuildDraft": 0
+      },
+      "heap": 60473580
+    },
+    {
+      "round": 3,
+      "name": "assembly-first",
+      "duration": 227.79999999701977,
+      "maxBlocking": 54,
+      "totalBlocking": 54,
+      "longtasks": [
+        {
+          "start": 12378.39999999851,
+          "duration": 54
+        }
+      ],
+      "normalizeCalls": 0,
+      "counts": {
+        "asVectorRebuildDraft": 56
+      },
+      "functionMs": {
+        "asVectorRebuildDraft": 0
+      },
+      "heap": 61368291
+    },
+    {
+      "round": 3,
+      "name": "assembly-reentry",
+      "duration": 471.59999999403954,
+      "maxBlocking": 168,
+      "totalBlocking": 219,
+      "longtasks": [
+        {
+          "start": 12683.79999999702,
+          "duration": 168
+        },
+        {
+          "start": 12858.29999999702,
+          "duration": 51
+        }
+      ],
+      "normalizeCalls": 0,
+      "counts": {
+        "asVectorRebuildDraft": 56
+      },
+      "functionMs": {
+        "asVectorRebuildDraft": 0.09999999403953552
+      },
+      "heap": 64934223
+    },
+    {
+      "round": 3,
+      "name": "open-vector",
+      "duration": 196.89999999850988,
+      "maxBlocking": 61,
+      "totalBlocking": 61,
+      "longtasks": [
+        {
+          "start": 13075.5,
+          "duration": 61
+        }
+      ],
+      "normalizeCalls": 0,
+      "counts": {
+        "asVectorRebuildDraft": 3
+      },
+      "functionMs": {
+        "asVectorRebuildDraft": 0
+      },
+      "heap": 78864023
+    },
+    {
+      "round": 3,
+      "name": "switch-candidate",
+      "duration": 263.79999999701977,
+      "maxBlocking": 100,
+      "totalBlocking": 100,
+      "longtasks": [
+        {
+          "start": 13281.69999999553,
+          "duration": 100
+        }
+      ],
+      "normalizeCalls": 8,
+      "counts": {
+        "asVectorRebuildDraft": 4,
+        "normalizeVectorCandidate": 8
+      },
+      "functionMs": {
+        "asVectorRebuildDraft": 0,
+        "normalizeVectorCandidate": 0
+      },
+      "heap": 80816537
+    },
+    {
+      "round": 3,
+      "name": "close-vector",
+      "duration": 72.89999999850988,
+      "maxBlocking": 0,
+      "totalBlocking": 0,
+      "longtasks": [],
+      "normalizeCalls": 0,
+      "counts": {},
+      "functionMs": {},
+      "heap": 80939701
+    },
+    {
+      "round": 3,
+      "name": "complete-writeback",
+      "duration": 198.5,
+      "maxBlocking": 90,
+      "totalBlocking": 90,
+      "longtasks": [
+        {
+          "start": 13545.29999999702,
+          "duration": 90
+        }
+      ],
+      "normalizeCalls": 15,
+      "counts": {
+        "asVectorRebuildDraft": 6,
+        "normalizeVectorCandidate": 15,
+        "validateStructured": 1,
+        "structuredSvg": 2
+      },
+      "functionMs": {
+        "normalizeVectorCandidate": 78,
+        "asVectorRebuildDraft": 1.6000000014901161,
+        "validateStructured": 36.100000001490116,
+        "structuredSvg": 28.299999997019768
+      },
+      "heap": 78192432
+    },
+    {
+      "round": 3,
+      "name": "save-15mb",
+      "duration": 129.09999999403954,
+      "maxBlocking": 72,
+      "totalBlocking": 72,
+      "longtasks": [
+        {
+          "start": 13861,
+          "duration": 72
+        }
+      ],
+      "normalizeCalls": 0,
+      "counts": {},
+      "functionMs": {},
+      "heap": 89342641
+    }
+  ],
+  "rounds": [
+    {
+      "round": 1,
+      "heap": 27811376
+    },
+    {
+      "round": 2,
+      "heap": 27381524
+    },
+    {
+      "round": 3,
+      "heap": 29279468
+    }
+  ],
+  "environment": {
+    "node": "v24.14.0",
+    "port": 1480,
+    "offline": true,
+    "ipc": "隔离桩；plugin-store set 仍执行 JSON 序列化；模型零请求"
+  },
+  "errors": [],
+  "blocked": [],
+  "failures": [],
+  "heapGrowth": 1468092,
+  "finishedAt": "2026-11-07T05:29:35.133Z",
+  "sourceHashes": {
+    "src/core/vectorRebuild/draft.ts": "0f48bbf217078460f80ec6470d75fcaea9b6a14f5de10fa5acaf79aae11e19d7",
+    "src/core/vectorRebuild/store.ts": "29da2f1cff1314937c0e62f69f1cbf553be59b95ad98427b935fce9d5d29567d",
+    "src/core/vectorRebuild/runner.ts": "7a098e03011fe9c485a69a88d12b8f61087bb5544c3b7291a3c4fbafd8402fdd",
+    "src/core/partsVector.ts": "3a3e2a24270c79b1fc87612d65def1bd00dc5d1999201cf23115e216c6ebbe8c",
+    "src/core/partsAssembly.ts": "e90e83095ffcc7bf7011d731d8e9497aec12ed0b491a492f896552fd4a8aa14c",
+    "src/core/partsText.ts": "fef64fa6a14690fa76b6bb9ae865dad59a5700aa84f5f7783b9a37071cbf2552",
+    "src/core/blobStore.ts": "c1216d5bd823d6ac9b5ff1e9ad476ba79793eb7911fc5be3d40f7ab2aa47e000",
+    "src/modules/canvas/VectorRebuildPanel.tsx": "bc6ee8669443a8c91655b1e835bbe8f88573b82b5889199953a656e41e34bb3d",
+    "src/modules/canvas/VectorStructuredControls.tsx": "d489358adfcf903d51f7793296a8f1fd13572490d324b17a73f9a846760c812e",
+    "src/core/vectorRebuild/structured/paletteClient.ts": "82c93e99bf62ceeacee6c8d2a364a4a308501c405a59f51f3b2efdd8102b0d88",
+    "src/core/vectorRebuild/structured/paletteWorker.ts": "366ba749673aad440b41ce5379d2cf338b63682b87623ab868b16c7386eea3fd",
+    "src/core/vectorRebuild/structured/colorMerge.ts": "5ab2ee3bc051b590c174d79771ae9d3609e18de1011eae618077b0fe68b99ecf",
+    "src/core/vectorRebuild/structured/gradientRegions.ts": "a74a505e1252057aece48e35e060861de3c7065a0d06763a4f17f8d3a1cabecf"
+  }
+}

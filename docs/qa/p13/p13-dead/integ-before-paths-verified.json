@@ -1,0 +1,51 @@
+{
+  "phase": "before-paths-verified",
+  "startedAt": "2026-11-06T22:30:01.971Z",
+  "baseline": "b5afa6673cbef38b7835831c3c8cd50e74a5c02e",
+  "port": 1481,
+  "excluded": {
+    "test-parts-p5b-suite.mjs": "旧总控含 Python/默认构建；叶子用例由本驱动直接运行",
+    "test-parts-p6b-suite.mjs": "旧总控含 Python/默认构建；叶子用例由本驱动直接运行",
+    "test-parts-p6c-suite.mjs": "旧总控含默认构建；叶子用例由本驱动直接运行",
+    "test-parts-p11-regression.mjs": "历史总控读外部主仓并建立基线；本任务禁止跨工作区",
+    "test-parts-w5-regression.mjs": "历史总控建立外部基线；本任务改为逐叶子回归",
+    "test-parts-selection-regressions.mjs": "历史总控引用 AppData Python；改为逐叶子回归",
+    "test-p13-perf-suite.mjs": "总控重复执行同批叶子并覆盖旧证据",
+    "test-vector-vspeed-suite.mjs": "总控含默认构建；叶子和本轮定向构建分别执行"
+  },
+  "results": [
+    {
+      "script": "test-parts-text-quality-runtime.mjs",
+      "code": 0,
+      "signal": null,
+      "elapsedMs": 6445,
+      "sourceSha256": "33f50dbe056467206b5a71461c13b26289bf151c90c7562fa4089356e4d6b134",
+      "productSha256": "2c24350f6e3d4b90745d2656875ff4d83552d35b69e776b49be5427224059442",
+      "productSha256Scope": "test-start",
+      "log": "work/build-cache/p13-dead/integ/test-parts-text-quality-runtime/before-paths-verified.log"
+    },
+    {
+      "script": "test-vector-structure-optimize-ui.mjs",
+      "code": 0,
+      "signal": null,
+      "elapsedMs": 10928,
+      "sourceSha256": "18360baa7d1ceaca1d4b9313e66ab35dc6659bc0fd22213ba710b7a1eecabaf2",
+      "productSha256": "2c24350f6e3d4b90745d2656875ff4d83552d35b69e776b49be5427224059442",
+      "productSha256Scope": "test-start",
+      "log": "work/build-cache/p13-dead/integ/test-vector-structure-optimize-ui/before-paths-verified.log"
+    },
+    {
+      "script": "test-vector-structured-parallel-chrome.mjs",
+      "code": 0,
+      "signal": null,
+      "elapsedMs": 10974,
+      "sourceSha256": "193740262a89897490dffa9a59bec972ae70a51d74ec1c353fbcfffcf8245fde",
+      "productSha256": "2c24350f6e3d4b90745d2656875ff4d83552d35b69e776b49be5427224059442",
+      "productSha256Scope": "test-start",
+      "log": "work/build-cache/p13-dead/integ/test-vector-structured-parallel-chrome/before-paths-verified.log"
+    }
+  ],
+  "finishedAt": "2026-11-06T22:30:30.969Z",
+  "passed": 3,
+  "failed": 0
+}

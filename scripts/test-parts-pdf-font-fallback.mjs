@@ -5,7 +5,7 @@ import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import {resolve,join} from 'node:path';
 Error.stackTraceLimit=0;
 const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
-const dir=resolve('docs/qa/parts-workflow-20261104/p12x-fontpdf/pdf');await mkdir(dir,{recursive:true});
+const dir=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/parts-workflow-20261104/p12x-fontpdf/pdf');await mkdir(dir,{recursive:true});
 const font=family=>({family,postScriptName:family.replaceAll(' ',''),label:family,weight:400,style:'normal'});
 const installed=['ToneOZ-Pinyin-WenKai-Medium','SimSun','SimSun Bold','KaiTi','FangSong','SimHei','Microsoft YaHei'].map(font);
 const text={id:'t',color:'#283144',letterSpacingPx:0,align:'left',rotationDeg:0,confirmedText:'限定美好',fontFamily:installed[0].family,fontPostScriptName:installed[0].postScriptName,fontSizePx:40,lineHeightPx:48,baselinePx:35,transform:[1,0,0,1,20,60]};
@@ -17,19 +17,19 @@ const stubs={
  './stores/uiStore':'export const toast=(message)=>globalThis.pdfQA.notices.push(message);',
  './nodeEdit':'export const nodeMainImage=n=>n.data.src;',
  './quickElements':'export const quickElementsBusy=()=>false;',
- './quickElementRules':'export const quickElementReady=()=>true;',
+ './quickElementRules':'export const quickElementReady=()=>true;export const quickElementTextOnly=()=>false;export const quickElementPixelBox=()=>{};',
  './imagePixels':'export const imagePng=async s=>s;',
  './partsPixelClient':'export const runPartsPixelTask=()=>{};export const retainPartsPixelSheet=()=>{};',
  './layering':'export const composePositionedLayers=()=>{};export const layeredPsdBytes=()=>{};export const exportPhotoshopTiff=()=>{};',
  './productionTools':'export const productionPrefs=()=>{};export const productionRun=()=>{};',
- './partsText':'export const partBitmapSrc=i=>i.result.src;export const partTextState=i=>i.textConversion;export const partTextActive=()=>true;export const preparePartText=()=>{};',
+ './partsText':'export const partBitmapSrc=i=>i.result.src;export const partTextState=i=>i.textConversion;export const partTextActive=()=>true;export const preparePartText=()=>{};export const cachePartTextRendered=(c,layers)=>({...c,rendered:layers});',
  './services/posterLocal':'export const posterFonts=async()=>globalThis.pdfQA.installed;',
  './partsVector':`import {partSvgText} from './src/core/partsSvgText';export const partMember=()=>undefined;export const readPartVector=()=>undefined;export const buildPartsSvg=(rows,data)=>'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="240" viewBox="0 0 400 240">'+rows.filter(r=>r.text).map(r=>partSvgText(r.text)).join('')+'</svg>';`,
  './utils':'export const isTauri=true;export const uid=()=>"test";export const sanitizeFilename=s=>s;export const dataUrlToBytes=()=>{};',
  './services/assetFiles':'export const assetsDir=async()=>"G:/fixture";',
  '@tauri-apps/plugin-dialog':'export const save=async()=>"G:/fixture/out.pdf";',
- '@tauri-apps/api/path':'export const join=async(...p)=>p.join("/");',
- '@tauri-apps/plugin-fs':'export const writeFile=async(p,b)=>globalThis.pdfQA.writes.push(new TextDecoder().decode(b));export const remove=async p=>globalThis.pdfQA.removed.push(p);',
+ '@tauri-apps/api/path':'export const dirname=async p=>p.slice(0,p.lastIndexOf("/"));export const join=async(...p)=>p.join("/");',
+ '@tauri-apps/plugin-fs':'export const copyFile=()=>{throw Error("PDF不复制字体");};export const mkdir=()=>{};export const readFile=()=>{};export const writeFile=async(p,b)=>globalThis.pdfQA.writes.push(new TextDecoder().decode(b));export const remove=async p=>globalThis.pdfQA.removed.push(p);',
  '@tauri-apps/api/core':'export const invoke=async(cmd,args)=>{const q=globalThis.pdfQA;q.calls.push({cmd,args,svg:q.writes.at(-1)});if(q.failure)await q.failure(q.calls.length,q.writes.at(-1));};'
 };
 const bundle=await build({entryPoints:['src/core/partsAssembly.ts'],bundle:true,platform:'node',format:'esm',write:false,plugins:[{name:'本机边界',setup(b){

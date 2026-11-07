@@ -1,0 +1,721 @@
+{
+  "phase": "after",
+  "sourceSize": {
+    "width": 3840,
+    "height": 2160
+  },
+  "items": 10,
+  "port": 1470,
+  "reactHook": "onCommitFiberRoot + PerformedWork function fibers",
+  "frameMetric": "每个显示帧内，输入事件到 React 提交和强制布局的主线程工作量之和（ms；排除等待 vsync）",
+  "errors": [],
+  "blocked": [],
+  "scenarios": [
+    {
+      "components": {
+        "QuickElementsPanel": 24,
+        "IcClose": 36,
+        "I": 336,
+        "PartRow": 24,
+        "IcLock": 36,
+        "IcTrash": 24,
+        "IcUndo": 24,
+        "IcRedo": 24,
+        "PartItemPopover": 12,
+        "PartsPopover": 12,
+        "PopLayer": 36,
+        "PopSelect": 96,
+        "IcLayers": 72,
+        "IcChevronD": 96,
+        "NumberInput": 48,
+        "PartEngineConfigFields": 12,
+        "IcSparkles": 12,
+        "PartMaskControls": 12,
+        "IcMaskAuto": 12,
+        "PartMaskPreview": 12,
+        "InfoTip": 12,
+        "PartTextControls": 12,
+        "PartSheetTextControls": 24
+      },
+      "instances": {
+        "QuickElementsPanel": 24,
+        "IcClose": 36,
+        "I": 336,
+        "PartRow:part-0": 24,
+        "IcLock": 36,
+        "IcTrash": 24,
+        "IcUndo": 24,
+        "IcRedo": 24,
+        "PartItemPopover:part-0": 12,
+        "PartsPopover": 12,
+        "PopLayer": 36,
+        "PopSelect": 96,
+        "IcLayers": 72,
+        "IcChevronD": 96,
+        "NumberInput": 48,
+        "PartEngineConfigFields": 12,
+        "IcSparkles": 12,
+        "PartMaskControls": 12,
+        "IcMaskAuto": 12,
+        "PartMaskPreview": 12,
+        "InfoTip": 12,
+        "PartTextControls:part-0": 12,
+        "PartSheetTextControls:part-0": 24
+      },
+      "rootCommits": 60,
+      "frames": [
+        {
+          "raf": 18,
+          "workMs": 23.800000000279397,
+          "events": 4
+        },
+        {
+          "raf": 23,
+          "workMs": 6.399999999906868,
+          "events": 4
+        },
+        {
+          "raf": 27,
+          "workMs": 19.800000000745058,
+          "events": 4
+        },
+        {
+          "raf": 31,
+          "workMs": 6.199999999720603,
+          "events": 4
+        },
+        {
+          "raf": 37,
+          "workMs": 19.799999999348074,
+          "events": 4
+        },
+        {
+          "raf": 44,
+          "workMs": 6.199999999720603,
+          "events": 4
+        },
+        {
+          "raf": 49,
+          "workMs": 21.800000000279397,
+          "events": 4
+        },
+        {
+          "raf": 54,
+          "workMs": 6.2000000001862645,
+          "events": 4
+        },
+        {
+          "raf": 57,
+          "workMs": 18.899999999441206,
+          "events": 4
+        },
+        {
+          "raf": 71,
+          "workMs": 5.7999999998137355,
+          "events": 4
+        },
+        {
+          "raf": 79,
+          "workMs": 17.699999999720603,
+          "events": 4
+        },
+        {
+          "raf": 91,
+          "workMs": 0.20000000018626451,
+          "events": 1
+        },
+        {
+          "raf": 92,
+          "workMs": 5.100000000093132,
+          "events": 3
+        },
+        {
+          "raf": 96,
+          "workMs": 19.700000000186265,
+          "events": 4
+        },
+        {
+          "raf": 100,
+          "workMs": 5.600000000093132,
+          "events": 4
+        },
+        {
+          "raf": 103,
+          "workMs": 18.299999999813735,
+          "events": 4
+        },
+        {
+          "raf": 109,
+          "workMs": 6.099999999627471,
+          "events": 4
+        },
+        {
+          "raf": 116,
+          "workMs": 18.600000000558794,
+          "events": 4
+        },
+        {
+          "raf": 120,
+          "workMs": 5.7000000001862645,
+          "events": 4
+        },
+        {
+          "raf": 126,
+          "workMs": 17.699999999720603,
+          "events": 4
+        },
+        {
+          "raf": 131,
+          "workMs": 5.7000000001862645,
+          "events": 4
+        },
+        {
+          "raf": 135,
+          "workMs": 18.100000000093132,
+          "events": 4
+        },
+        {
+          "raf": 140,
+          "workMs": 5.900000000372529,
+          "events": 4
+        },
+        {
+          "raf": 146,
+          "workMs": 19,
+          "events": 4
+        },
+        {
+          "raf": 153,
+          "workMs": 5.5,
+          "events": 4
+        }
+      ],
+      "name": "popover-open-close",
+      "frameMs": {
+        "median": 6.399999999906868,
+        "p95": 21.800000000279397,
+        "max": 23.800000000279397,
+        "count": 25
+      }
+    },
+    {
+      "components": {
+        "QuickElementsPanel": 1,
+        "IcClose": 1,
+        "I": 5,
+        "PartsListToolbar": 1,
+        "InfoTip": 1,
+        "PartRow": 1,
+        "IcLock": 1,
+        "IcTrash": 1,
+        "PartsStatusBar": 1,
+        "IcUndo": 1,
+        "IcRedo": 1
+      },
+      "instances": {
+        "QuickElementsPanel": 1,
+        "IcClose": 1,
+        "I": 5,
+        "PartsListToolbar": 1,
+        "InfoTip": 1,
+        "PartRow:part-4": 1,
+        "IcLock": 1,
+        "IcTrash": 1,
+        "PartsStatusBar": 1,
+        "IcUndo": 1,
+        "IcRedo": 1
+      },
+      "rootCommits": 1,
+      "frames": [
+        {
+          "raf": 167,
+          "workMs": 10.799999999813735,
+          "events": 4
+        }
+      ],
+      "name": "check-one",
+      "frameMs": {
+        "median": 10.799999999813735,
+        "p95": 10.799999999813735,
+        "max": 10.799999999813735,
+        "count": 1
+      }
+    },
+    {
+      "components": {
+        "QuickElementsPanel": 10,
+        "IcClose": 10,
+        "I": 50,
+        "PartsListToolbar": 10,
+        "InfoTip": 10,
+        "PartRow": 10,
+        "IcLock": 10,
+        "IcTrash": 10,
+        "PartsStatusBar": 10,
+        "IcUndo": 10,
+        "IcRedo": 10
+      },
+      "instances": {
+        "QuickElementsPanel": 10,
+        "IcClose": 10,
+        "I": 50,
+        "PartsListToolbar": 10,
+        "InfoTip": 10,
+        "PartRow:part-0": 1,
+        "IcLock": 10,
+        "IcTrash": 10,
+        "PartsStatusBar": 10,
+        "IcUndo": 10,
+        "IcRedo": 10,
+        "PartRow:part-1": 1,
+        "PartRow:part-2": 1,
+        "PartRow:part-3": 1,
+        "PartRow:part-4": 1,
+        "PartRow:part-5": 1,
+        "PartRow:part-6": 1,
+        "PartRow:part-7": 1,
+        "PartRow:part-8": 1,
+        "PartRow:part-9": 1
+      },
+      "rootCommits": 10,
+      "frames": [
+        {
+          "raf": 176,
+          "workMs": 0,
+          "events": 1
+        },
+        {
+          "raf": 177,
+          "workMs": 12.799999999813735,
+          "events": 2
+        },
+        {
+          "raf": 181,
+          "workMs": 6.5,
+          "events": 1
+        },
+        {
+          "raf": 186,
+          "workMs": 7,
+          "events": 1
+        },
+        {
+          "raf": 190,
+          "workMs": 6.2000000001862645,
+          "events": 1
+        },
+        {
+          "raf": 193,
+          "workMs": 6.099999999627471,
+          "events": 1
+        },
+        {
+          "raf": 197,
+          "workMs": 6,
+          "events": 1
+        },
+        {
+          "raf": 200,
+          "workMs": 6.399999999906868,
+          "events": 1
+        },
+        {
+          "raf": 204,
+          "workMs": 5.899999999906868,
+          "events": 1
+        },
+        {
+          "raf": 209,
+          "workMs": 6.5,
+          "events": 1
+        },
+        {
+          "raf": 212,
+          "workMs": 1.1999999997206032,
+          "events": 2
+        }
+      ],
+      "name": "drag-check-ten",
+      "frameMs": {
+        "median": 6.2000000001862645,
+        "p95": 12.799999999813735,
+        "max": 12.799999999813735,
+        "count": 11
+      }
+    },
+    {
+      "components": {
+        "QuickElementsPanel": 20,
+        "IcClose": 20,
+        "I": 460,
+        "PartsListToolbar": 20,
+        "InfoTip": 20,
+        "PartRow": 200,
+        "IcLock": 200,
+        "IcTrash": 200,
+        "PartsStatusBar": 20,
+        "IcUndo": 20,
+        "IcRedo": 20
+      },
+      "instances": {
+        "QuickElementsPanel": 20,
+        "IcClose": 20,
+        "I": 460,
+        "PartsListToolbar": 20,
+        "InfoTip": 20,
+        "PartRow:part-0": 20,
+        "IcLock": 200,
+        "IcTrash": 200,
+        "PartRow:part-1": 20,
+        "PartRow:part-2": 20,
+        "PartRow:part-3": 20,
+        "PartRow:part-4": 20,
+        "PartRow:part-5": 20,
+        "PartRow:part-6": 20,
+        "PartRow:part-7": 20,
+        "PartRow:part-8": 20,
+        "PartRow:part-9": 20,
+        "PartsStatusBar": 20,
+        "IcUndo": 20,
+        "IcRedo": 20
+      },
+      "rootCommits": 20,
+      "frames": [
+        {
+          "raf": 220,
+          "workMs": 13.199999999720603,
+          "events": 4
+        },
+        {
+          "raf": 223,
+          "workMs": 15.399999999906868,
+          "events": 4
+        },
+        {
+          "raf": 225,
+          "workMs": 15.100000000093132,
+          "events": 4
+        },
+        {
+          "raf": 229,
+          "workMs": 13.700000000186265,
+          "events": 4
+        },
+        {
+          "raf": 232,
+          "workMs": 12.700000000186265,
+          "events": 4
+        },
+        {
+          "raf": 236,
+          "workMs": 12,
+          "events": 4
+        },
+        {
+          "raf": 240,
+          "workMs": 14.300000000279397,
+          "events": 4
+        },
+        {
+          "raf": 242,
+          "workMs": 12.299999999813735,
+          "events": 4
+        },
+        {
+          "raf": 246,
+          "workMs": 12.200000000186265,
+          "events": 4
+        },
+        {
+          "raf": 248,
+          "workMs": 13,
+          "events": 4
+        },
+        {
+          "raf": 252,
+          "workMs": 12.399999999906868,
+          "events": 4
+        },
+        {
+          "raf": 255,
+          "workMs": 12.899999999441206,
+          "events": 4
+        },
+        {
+          "raf": 258,
+          "workMs": 12.999999999534339,
+          "events": 4
+        },
+        {
+          "raf": 261,
+          "workMs": 13.200000000186265,
+          "events": 4
+        },
+        {
+          "raf": 264,
+          "workMs": 13.500000000465661,
+          "events": 4
+        },
+        {
+          "raf": 267,
+          "workMs": 12.800000000279397,
+          "events": 4
+        },
+        {
+          "raf": 270,
+          "workMs": 12.500000000465661,
+          "events": 4
+        },
+        {
+          "raf": 273,
+          "workMs": 13,
+          "events": 4
+        },
+        {
+          "raf": 277,
+          "workMs": 12.299999999348074,
+          "events": 4
+        },
+        {
+          "raf": 279,
+          "workMs": 12.899999999441206,
+          "events": 4
+        }
+      ],
+      "name": "select-all-invert",
+      "frameMs": {
+        "median": 12.949999999487773,
+        "p95": 15.100000000093132,
+        "max": 15.399999999906868,
+        "count": 20
+      }
+    },
+    {
+      "components": {
+        "QuickElementsPanel": 10,
+        "IcClose": 10,
+        "I": 66,
+        "PartsPreview": 10,
+        "IcUndo": 10,
+        "IcRedo": 10,
+        "PartsListToolbar": 9,
+        "InfoTip": 9,
+        "PartRow": 18,
+        "IcLock": 18,
+        "IcTrash": 18
+      },
+      "instances": {
+        "QuickElementsPanel": 10,
+        "IcClose": 10,
+        "I": 66,
+        "PartsPreview": 10,
+        "IcUndo": 10,
+        "IcRedo": 10,
+        "PartsListToolbar": 9,
+        "InfoTip": 9,
+        "PartRow:part-0": 1,
+        "IcLock": 18,
+        "IcTrash": 18,
+        "PartRow:part-1": 2,
+        "PartRow:part-2": 2,
+        "PartRow:part-3": 2,
+        "PartRow:part-4": 2,
+        "PartRow:part-5": 2,
+        "PartRow:part-6": 2,
+        "PartRow:part-7": 2,
+        "PartRow:part-8": 2,
+        "PartRow:part-9": 1
+      },
+      "rootCommits": 10,
+      "frames": [
+        {
+          "raf": 289,
+          "workMs": 4.300000000279397,
+          "events": 4
+        },
+        {
+          "raf": 292,
+          "workMs": 7.899999999906868,
+          "events": 4
+        },
+        {
+          "raf": 296,
+          "workMs": 6.999999999534339,
+          "events": 4
+        },
+        {
+          "raf": 304,
+          "workMs": 6.7000000001862645,
+          "events": 4
+        },
+        {
+          "raf": 308,
+          "workMs": 7.399999999906868,
+          "events": 4
+        },
+        {
+          "raf": 312,
+          "workMs": 7.300000000279397,
+          "events": 4
+        },
+        {
+          "raf": 316,
+          "workMs": 6.800000000279397,
+          "events": 4
+        },
+        {
+          "raf": 323,
+          "workMs": 7.399999999906868,
+          "events": 4
+        },
+        {
+          "raf": 328,
+          "workMs": 7.399999999906868,
+          "events": 4
+        },
+        {
+          "raf": 331,
+          "workMs": 6.899999999906868,
+          "events": 4
+        }
+      ],
+      "name": "shift-range-selection",
+      "frameMs": {
+        "median": 7.149999999906868,
+        "p95": 7.899999999906868,
+        "max": 7.899999999906868,
+        "count": 10
+      }
+    },
+    {
+      "components": {
+        "PartsStatusBar": 5
+      },
+      "instances": {
+        "PartsStatusBar": 5
+      },
+      "rootCommits": 5,
+      "frames": [],
+      "name": "progress-only-five-seconds",
+      "frameMs": {
+        "median": 0,
+        "p95": 0,
+        "max": 0,
+        "count": 0
+      }
+    },
+    {
+      "components": {
+        "QuickElementsPanel": 11,
+        "IcClose": 11,
+        "I": 93,
+        "PartsPreview": 11,
+        "PosterPlanOverlay": 6,
+        "PartsSelectionOverlay": 6,
+        "IcLock": 60,
+        "IcUndo": 11,
+        "IcRedo": 11,
+        "PartsStatusBar": 4
+      },
+      "instances": {
+        "QuickElementsPanel": 11,
+        "IcClose": 11,
+        "I": 93,
+        "PartsPreview": 11,
+        "PosterPlanOverlay": 6,
+        "PartsSelectionOverlay": 6,
+        "IcLock": 60,
+        "IcUndo": 11,
+        "IcRedo": 11,
+        "PartsStatusBar": 4
+      },
+      "rootCommits": 15,
+      "frames": [
+        {
+          "raf": 706,
+          "workMs": 1.6000000000931323,
+          "events": 4
+        },
+        {
+          "raf": 711,
+          "workMs": 62.200000000186265,
+          "events": 4
+        },
+        {
+          "raf": 719,
+          "workMs": 6.299999999348074,
+          "events": 4
+        },
+        {
+          "raf": 723,
+          "workMs": 9.800000000279397,
+          "events": 4
+        },
+        {
+          "raf": 727,
+          "workMs": 5.600000000093132,
+          "events": 4
+        },
+        {
+          "raf": 732,
+          "workMs": 9.100000000093132,
+          "events": 4
+        },
+        {
+          "raf": 736,
+          "workMs": 5.300000000279397,
+          "events": 4
+        },
+        {
+          "raf": 742,
+          "workMs": 0.19999999972060323,
+          "events": 1
+        },
+        {
+          "raf": 743,
+          "workMs": 9.199999999720603,
+          "events": 3
+        },
+        {
+          "raf": 751,
+          "workMs": 5.899999999906868,
+          "events": 4
+        },
+        {
+          "raf": 760,
+          "workMs": 9.300000000279397,
+          "events": 4
+        },
+        {
+          "raf": 768,
+          "workMs": 6.000000000465661,
+          "events": 4
+        },
+        {
+          "raf": 775,
+          "workMs": 9.600000000093132,
+          "events": 4
+        }
+      ],
+      "name": "interact-during-progress",
+      "frameMs": {
+        "median": 6.299999999348074,
+        "p95": 62.200000000186265,
+        "max": 62.200000000186265,
+        "count": 13
+      }
+    }
+  ],
+  "heapBefore": 15630284,
+  "heapAfter": 15908980,
+  "heapDelta": 278696,
+  "sourceBytes": 11154506,
+  "targets": {
+    "interactionP95": false,
+    "singleRow": true,
+    "progressRows": true,
+    "progressPanel": true,
+    "progressStatus": true
+  },
+  "sourceHash": "64c4cc5bebb8a002848d59885cd35bc631da9bc38d827ffaa1607b5a431a2a52"
+}

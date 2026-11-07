@@ -1,0 +1,1392 @@
+{
+  "setup": [
+    {
+      "align": "left",
+      "baselinePx": 94.8,
+      "color": "#000000",
+      "confidence": 0.9969096183776855,
+      "confirmed": true,
+      "confirmedText": "共创辉煌",
+      "fontConfirmed": true,
+      "fontFamily": "Noto Sans",
+      "fontPostScriptName": "NotoSans",
+      "fontSizePx": 111.5,
+      "fontStyle": "normal",
+      "fontWeight": 700,
+      "id": "auto",
+      "letterSpacingPx": 0,
+      "lineHeightPx": 133.8,
+      "mode": "editable",
+      "orientation": "horizontal",
+      "partsFontCandidates": [
+        "NotoSansSC-Bold",
+        "NotoSansCJK-Bold",
+        "NotoSansHans-Bold",
+        "SourceHanSansCN-Bold",
+        "SourceHanSansSC-Bold",
+        "HarmonyOS_Sans_SC_Bold",
+        "NotoSansSC-Regular",
+        "NotoSansSChineseRegular",
+        "HarmonyOS_Sans_SC",
+        "NotoSansCJK-Regular",
+        "SourceHanSansCN-Regular",
+        "SourceHanSansSC-Regular",
+        "SourceHanSerifCN-Bold",
+        "ZCOOLKuaiLe",
+        "zcoolwenyiti",
+        "zcool-gdh",
+        "ZCOOL_KuHei",
+        "SourceHanSerifCN-Regular",
+        "SmileySans-Oblique",
+        "NotoSerifSC-ExtraLight",
+        "zcoolqingkehuangyouti-Regular",
+        "ChillLongCangKaiShu_Bold",
+        "ChillLongCangKaiShu_Regular",
+        "AlimamaDongFangDaKai-Regular"
+      ],
+      "partsFontNotice": "字体候选：Noto Sans SC Bold（可调整）",
+      "rawText": "共创辉煌",
+      "rotationDeg": 0,
+      "source": "sheet",
+      "sourceBox": [
+        364,
+        188,
+        439,
+        120
+      ],
+      "sourcePolygon": [
+        [
+          364,
+          190
+        ],
+        [
+          802,
+          188
+        ],
+        [
+          803,
+          305
+        ],
+        [
+          365,
+          308
+        ]
+      ],
+      "transform": [
+        1,
+        0,
+        0,
+        1,
+        360.3,
+        195.7
+      ],
+      "fontManual": false,
+      "colorManual": false
+    },
+    {
+      "align": "left",
+      "baselinePx": 94.8,
+      "color": "#123456",
+      "confidence": 0.9969096183776855,
+      "confirmed": true,
+      "confirmedText": "共创辉煌",
+      "fontConfirmed": true,
+      "fontFamily": "Arial",
+      "fontPostScriptName": "Arial",
+      "fontSizePx": 111.5,
+      "fontStyle": "normal",
+      "fontWeight": 700,
+      "id": "manual",
+      "letterSpacingPx": 0,
+      "lineHeightPx": 133.8,
+      "mode": "editable",
+      "orientation": "horizontal",
+      "partsFontCandidates": [
+        "NotoSansSC-Bold",
+        "NotoSansCJK-Bold",
+        "NotoSansHans-Bold",
+        "SourceHanSansCN-Bold",
+        "SourceHanSansSC-Bold",
+        "HarmonyOS_Sans_SC_Bold",
+        "NotoSansSC-Regular",
+        "NotoSansSChineseRegular",
+        "HarmonyOS_Sans_SC",
+        "NotoSansCJK-Regular",
+        "SourceHanSansCN-Regular",
+        "SourceHanSansSC-Regular",
+        "SourceHanSerifCN-Bold",
+        "ZCOOLKuaiLe",
+        "zcoolwenyiti",
+        "zcool-gdh",
+        "ZCOOL_KuHei",
+        "SourceHanSerifCN-Regular",
+        "SmileySans-Oblique",
+        "NotoSerifSC-ExtraLight",
+        "zcoolqingkehuangyouti-Regular",
+        "ChillLongCangKaiShu_Bold",
+        "ChillLongCangKaiShu_Regular",
+        "AlimamaDongFangDaKai-Regular"
+      ],
+      "partsFontNotice": "字体候选：Noto Sans SC Bold（可调整）",
+      "rawText": "共创辉煌",
+      "rotationDeg": 0,
+      "source": "sheet",
+      "sourceBox": [
+        364,
+        188,
+        439,
+        120
+      ],
+      "sourcePolygon": [
+        [
+          364,
+          190
+        ],
+        [
+          802,
+          188
+        ],
+        [
+          803,
+          305
+        ],
+        [
+          365,
+          308
+        ]
+      ],
+      "transform": [
+        1,
+        0,
+        0,
+        1,
+        360.3,
+        195.7
+      ],
+      "fontManual": true,
+      "colorManual": true
+    },
+    {
+      "align": "left",
+      "baselinePx": 94.8,
+      "color": "#654321",
+      "confidence": 0.9969096183776855,
+      "confirmed": true,
+      "confirmedText": "共创辉煌",
+      "fontConfirmed": true,
+      "fontFamily": "Arial",
+      "fontPostScriptName": "Arial",
+      "fontSizePx": 111.5,
+      "fontStyle": "normal",
+      "fontWeight": 700,
+      "id": "legacy",
+      "letterSpacingPx": 0,
+      "lineHeightPx": 133.8,
+      "mode": "editable",
+      "orientation": "horizontal",
+      "partsFontCandidates": [
+        "NotoSansSC-Bold",
+        "NotoSansCJK-Bold",
+        "NotoSansHans-Bold",
+        "SourceHanSansCN-Bold",
+        "SourceHanSansSC-Bold",
+        "HarmonyOS_Sans_SC_Bold",
+        "NotoSansSC-Regular",
+        "NotoSansSChineseRegular",
+        "HarmonyOS_Sans_SC",
+        "NotoSansCJK-Regular",
+        "SourceHanSansCN-Regular",
+        "SourceHanSansSC-Regular",
+        "SourceHanSerifCN-Bold",
+        "ZCOOLKuaiLe",
+        "zcoolwenyiti",
+        "zcool-gdh",
+        "ZCOOL_KuHei",
+        "SourceHanSerifCN-Regular",
+        "SmileySans-Oblique",
+        "NotoSerifSC-ExtraLight",
+        "zcoolqingkehuangyouti-Regular",
+        "ChillLongCangKaiShu_Bold",
+        "ChillLongCangKaiShu_Regular",
+        "AlimamaDongFangDaKai-Regular"
+      ],
+      "partsFontNotice": "字体候选：Noto Sans SC Bold（可调整）",
+      "rawText": "共创辉煌",
+      "rotationDeg": 0,
+      "source": "sheet",
+      "sourceBox": [
+        364,
+        188,
+        439,
+        120
+      ],
+      "sourcePolygon": [
+        [
+          364,
+          190
+        ],
+        [
+          802,
+          188
+        ],
+        [
+          803,
+          305
+        ],
+        [
+          365,
+          308
+        ]
+      ],
+      "transform": [
+        1,
+        0,
+        0,
+        1,
+        360.3,
+        195.7
+      ]
+    },
+    {
+      "align": "left",
+      "baselinePx": 94.8,
+      "color": "#112233",
+      "confidence": 0.9969096183776855,
+      "confirmed": true,
+      "confirmedText": "共创辉煌",
+      "fontConfirmed": true,
+      "fontFamily": "",
+      "fontPostScriptName": "",
+      "fontSizePx": 111.5,
+      "fontStyle": "normal",
+      "fontWeight": 700,
+      "id": "empty",
+      "letterSpacingPx": 0,
+      "lineHeightPx": 133.8,
+      "mode": "editable",
+      "orientation": "horizontal",
+      "partsFontCandidates": [
+        "NotoSansSC-Bold",
+        "NotoSansCJK-Bold",
+        "NotoSansHans-Bold",
+        "SourceHanSansCN-Bold",
+        "SourceHanSansSC-Bold",
+        "HarmonyOS_Sans_SC_Bold",
+        "NotoSansSC-Regular",
+        "NotoSansSChineseRegular",
+        "HarmonyOS_Sans_SC",
+        "NotoSansCJK-Regular",
+        "SourceHanSansCN-Regular",
+        "SourceHanSansSC-Regular",
+        "SourceHanSerifCN-Bold",
+        "ZCOOLKuaiLe",
+        "zcoolwenyiti",
+        "zcool-gdh",
+        "ZCOOL_KuHei",
+        "SourceHanSerifCN-Regular",
+        "SmileySans-Oblique",
+        "NotoSerifSC-ExtraLight",
+        "zcoolqingkehuangyouti-Regular",
+        "ChillLongCangKaiShu_Bold",
+        "ChillLongCangKaiShu_Regular",
+        "AlimamaDongFangDaKai-Regular"
+      ],
+      "partsFontNotice": "字体候选：Noto Sans SC Bold（可调整）",
+      "rawText": "共创辉煌",
+      "rotationDeg": 0,
+      "source": "sheet",
+      "sourceBox": [
+        364,
+        188,
+        439,
+        120
+      ],
+      "sourcePolygon": [
+        [
+          364,
+          190
+        ],
+        [
+          802,
+          188
+        ],
+        [
+          803,
+          305
+        ],
+        [
+          365,
+          308
+        ]
+      ],
+      "transform": [
+        1,
+        0,
+        0,
+        1,
+        360.3,
+        195.7
+      ]
+    }
+  ],
+  "opened": [
+    {
+      "align": "left",
+      "baselinePx": 94.8,
+      "color": "#000000",
+      "confidence": 0.9969096183776855,
+      "confirmed": true,
+      "confirmedText": "共创辉煌",
+      "fontConfirmed": true,
+      "fontFamily": "Noto Sans",
+      "fontPostScriptName": "NotoSans",
+      "fontSizePx": 111.5,
+      "fontStyle": "normal",
+      "fontWeight": 700,
+      "id": "auto",
+      "letterSpacingPx": 0,
+      "lineHeightPx": 133.8,
+      "mode": "editable",
+      "orientation": "horizontal",
+      "partsFontCandidates": [
+        "NotoSansSC-Bold",
+        "NotoSansCJK-Bold",
+        "NotoSansHans-Bold",
+        "SourceHanSansCN-Bold",
+        "SourceHanSansSC-Bold",
+        "HarmonyOS_Sans_SC_Bold",
+        "NotoSansSC-Regular",
+        "NotoSansSChineseRegular",
+        "HarmonyOS_Sans_SC",
+        "NotoSansCJK-Regular",
+        "SourceHanSansCN-Regular",
+        "SourceHanSansSC-Regular",
+        "SourceHanSerifCN-Bold",
+        "ZCOOLKuaiLe",
+        "zcoolwenyiti",
+        "zcool-gdh",
+        "ZCOOL_KuHei",
+        "SourceHanSerifCN-Regular",
+        "SmileySans-Oblique",
+        "NotoSerifSC-ExtraLight",
+        "zcoolqingkehuangyouti-Regular",
+        "ChillLongCangKaiShu_Bold",
+        "ChillLongCangKaiShu_Regular",
+        "AlimamaDongFangDaKai-Regular"
+      ],
+      "partsFontNotice": "字体候选：Noto Sans SC Bold（可调整）",
+      "rawText": "共创辉煌",
+      "rotationDeg": 0,
+      "source": "sheet",
+      "sourceBox": [
+        364,
+        188,
+        439,
+        120
+      ],
+      "sourcePolygon": [
+        [
+          364,
+          190
+        ],
+        [
+          802,
+          188
+        ],
+        [
+          803,
+          305
+        ],
+        [
+          365,
+          308
+        ]
+      ],
+      "transform": [
+        1,
+        0,
+        0,
+        1,
+        360.3,
+        195.7
+      ],
+      "fontManual": false,
+      "colorManual": false
+    },
+    {
+      "align": "left",
+      "baselinePx": 94.8,
+      "color": "#123456",
+      "confidence": 0.9969096183776855,
+      "confirmed": true,
+      "confirmedText": "共创辉煌",
+      "fontConfirmed": true,
+      "fontFamily": "Arial",
+      "fontPostScriptName": "Arial",
+      "fontSizePx": 111.5,
+      "fontStyle": "normal",
+      "fontWeight": 700,
+      "id": "manual",
+      "letterSpacingPx": 0,
+      "lineHeightPx": 133.8,
+      "mode": "editable",
+      "orientation": "horizontal",
+      "partsFontCandidates": [
+        "NotoSansSC-Bold",
+        "NotoSansCJK-Bold",
+        "NotoSansHans-Bold",
+        "SourceHanSansCN-Bold",
+        "SourceHanSansSC-Bold",
+        "HarmonyOS_Sans_SC_Bold",
+        "NotoSansSC-Regular",
+        "NotoSansSChineseRegular",
+        "HarmonyOS_Sans_SC",
+        "NotoSansCJK-Regular",
+        "SourceHanSansCN-Regular",
+        "SourceHanSansSC-Regular",
+        "SourceHanSerifCN-Bold",
+        "ZCOOLKuaiLe",
+        "zcoolwenyiti",
+        "zcool-gdh",
+        "ZCOOL_KuHei",
+        "SourceHanSerifCN-Regular",
+        "SmileySans-Oblique",
+        "NotoSerifSC-ExtraLight",
+        "zcoolqingkehuangyouti-Regular",
+        "ChillLongCangKaiShu_Bold",
+        "ChillLongCangKaiShu_Regular",
+        "AlimamaDongFangDaKai-Regular"
+      ],
+      "partsFontNotice": "字体候选：Noto Sans SC Bold（可调整）",
+      "rawText": "共创辉煌",
+      "rotationDeg": 0,
+      "source": "sheet",
+      "sourceBox": [
+        364,
+        188,
+        439,
+        120
+      ],
+      "sourcePolygon": [
+        [
+          364,
+          190
+        ],
+        [
+          802,
+          188
+        ],
+        [
+          803,
+          305
+        ],
+        [
+          365,
+          308
+        ]
+      ],
+      "transform": [
+        1,
+        0,
+        0,
+        1,
+        360.3,
+        195.7
+      ],
+      "fontManual": true,
+      "colorManual": true
+    },
+    {
+      "align": "left",
+      "baselinePx": 94.8,
+      "color": "#654321",
+      "confidence": 0.9969096183776855,
+      "confirmed": true,
+      "confirmedText": "共创辉煌",
+      "fontConfirmed": true,
+      "fontFamily": "Arial",
+      "fontPostScriptName": "Arial",
+      "fontSizePx": 111.5,
+      "fontStyle": "normal",
+      "fontWeight": 700,
+      "id": "legacy",
+      "letterSpacingPx": 0,
+      "lineHeightPx": 133.8,
+      "mode": "editable",
+      "orientation": "horizontal",
+      "partsFontCandidates": [
+        "NotoSansSC-Bold",
+        "NotoSansCJK-Bold",
+        "NotoSansHans-Bold",
+        "SourceHanSansCN-Bold",
+        "SourceHanSansSC-Bold",
+        "HarmonyOS_Sans_SC_Bold",
+        "NotoSansSC-Regular",
+        "NotoSansSChineseRegular",
+        "HarmonyOS_Sans_SC",
+        "NotoSansCJK-Regular",
+        "SourceHanSansCN-Regular",
+        "SourceHanSansSC-Regular",
+        "SourceHanSerifCN-Bold",
+        "ZCOOLKuaiLe",
+        "zcoolwenyiti",
+        "zcool-gdh",
+        "ZCOOL_KuHei",
+        "SourceHanSerifCN-Regular",
+        "SmileySans-Oblique",
+        "NotoSerifSC-ExtraLight",
+        "zcoolqingkehuangyouti-Regular",
+        "ChillLongCangKaiShu_Bold",
+        "ChillLongCangKaiShu_Regular",
+        "AlimamaDongFangDaKai-Regular"
+      ],
+      "partsFontNotice": "字体候选：Noto Sans SC Bold（可调整）",
+      "rawText": "共创辉煌",
+      "rotationDeg": 0,
+      "source": "sheet",
+      "sourceBox": [
+        364,
+        188,
+        439,
+        120
+      ],
+      "sourcePolygon": [
+        [
+          364,
+          190
+        ],
+        [
+          802,
+          188
+        ],
+        [
+          803,
+          305
+        ],
+        [
+          365,
+          308
+        ]
+      ],
+      "transform": [
+        1,
+        0,
+        0,
+        1,
+        360.3,
+        195.7
+      ]
+    },
+    {
+      "align": "left",
+      "baselinePx": 93.6,
+      "color": "#112233",
+      "confidence": 0.9969096183776855,
+      "confirmed": true,
+      "confirmedText": "共创辉煌",
+      "fontConfirmed": true,
+      "fontFamily": "Microsoft YaHei",
+      "fontPostScriptName": "MicrosoftYaHei",
+      "fontSizePx": 110.1,
+      "fontStyle": "normal",
+      "fontWeight": 400,
+      "id": "empty",
+      "letterSpacingPx": 0,
+      "lineHeightPx": 132.1,
+      "mode": "editable",
+      "orientation": "horizontal",
+      "partsFontCandidates": [
+        "MicrosoftYaHei",
+        "SimSun"
+      ],
+      "partsFontNotice": "字体候选：Microsoft YaHei（可调整）",
+      "rawText": "共创辉煌",
+      "rotationDeg": 0,
+      "source": "sheet",
+      "sourceBox": [
+        364,
+        188,
+        439,
+        120
+      ],
+      "sourcePolygon": [
+        [
+          364,
+          190
+        ],
+        [
+          802,
+          188
+        ],
+        [
+          803,
+          305
+        ],
+        [
+          365,
+          308
+        ]
+      ],
+      "transform": [
+        1,
+        0,
+        0,
+        1,
+        363.4,
+        192.9
+      ],
+      "fontManual": false
+    }
+  ],
+  "refreshed": [
+    {
+      "align": "left",
+      "baselinePx": 93.6,
+      "color": "#fefafa",
+      "confidence": 0.9969096183776855,
+      "confirmed": true,
+      "confirmedText": "共创辉煌",
+      "fontConfirmed": true,
+      "fontFamily": "Microsoft YaHei",
+      "fontPostScriptName": "MicrosoftYaHei",
+      "fontSizePx": 110.1,
+      "fontStyle": "normal",
+      "fontWeight": 400,
+      "id": "auto",
+      "letterSpacingPx": 0,
+      "lineHeightPx": 132.1,
+      "mode": "editable",
+      "orientation": "horizontal",
+      "partsFontCandidates": [
+        "MicrosoftYaHei",
+        "SimSun"
+      ],
+      "partsFontNotice": "与同组文字保持一致，字体候选：Microsoft YaHei（可调整）",
+      "rawText": "共创辉煌",
+      "rotationDeg": 0,
+      "source": "sheet",
+      "sourceBox": [
+        364,
+        188,
+        439,
+        120
+      ],
+      "sourcePolygon": [
+        [
+          364,
+          190
+        ],
+        [
+          802,
+          188
+        ],
+        [
+          803,
+          305
+        ],
+        [
+          365,
+          308
+        ]
+      ],
+      "transform": [
+        1,
+        0,
+        0,
+        1,
+        363.4,
+        192.9
+      ],
+      "fontManual": false,
+      "colorManual": false
+    },
+    {
+      "align": "left",
+      "baselinePx": 94.8,
+      "color": "#123456",
+      "confidence": 0.9969096183776855,
+      "confirmed": true,
+      "confirmedText": "共创辉煌",
+      "fontConfirmed": true,
+      "fontFamily": "Arial",
+      "fontPostScriptName": "Arial",
+      "fontSizePx": 111.5,
+      "fontStyle": "normal",
+      "fontWeight": 700,
+      "id": "manual",
+      "letterSpacingPx": 0,
+      "lineHeightPx": 133.8,
+      "mode": "editable",
+      "orientation": "horizontal",
+      "partsFontCandidates": [
+        "NotoSansSC-Bold",
+        "NotoSansCJK-Bold",
+        "NotoSansHans-Bold",
+        "SourceHanSansCN-Bold",
+        "SourceHanSansSC-Bold",
+        "HarmonyOS_Sans_SC_Bold",
+        "NotoSansSC-Regular",
+        "NotoSansSChineseRegular",
+        "HarmonyOS_Sans_SC",
+        "NotoSansCJK-Regular",
+        "SourceHanSansCN-Regular",
+        "SourceHanSansSC-Regular",
+        "SourceHanSerifCN-Bold",
+        "ZCOOLKuaiLe",
+        "zcoolwenyiti",
+        "zcool-gdh",
+        "ZCOOL_KuHei",
+        "SourceHanSerifCN-Regular",
+        "SmileySans-Oblique",
+        "NotoSerifSC-ExtraLight",
+        "zcoolqingkehuangyouti-Regular",
+        "ChillLongCangKaiShu_Bold",
+        "ChillLongCangKaiShu_Regular",
+        "AlimamaDongFangDaKai-Regular"
+      ],
+      "partsFontNotice": "字体候选：Noto Sans SC Bold（可调整）",
+      "rawText": "共创辉煌",
+      "rotationDeg": 0,
+      "source": "sheet",
+      "sourceBox": [
+        364,
+        188,
+        439,
+        120
+      ],
+      "sourcePolygon": [
+        [
+          364,
+          190
+        ],
+        [
+          802,
+          188
+        ],
+        [
+          803,
+          305
+        ],
+        [
+          365,
+          308
+        ]
+      ],
+      "transform": [
+        1,
+        0,
+        0,
+        1,
+        360.3,
+        195.7
+      ],
+      "fontManual": true,
+      "colorManual": true
+    },
+    {
+      "align": "left",
+      "baselinePx": 94.8,
+      "color": "#654321",
+      "confidence": 0.9969096183776855,
+      "confirmed": true,
+      "confirmedText": "共创辉煌",
+      "fontConfirmed": true,
+      "fontFamily": "Arial",
+      "fontPostScriptName": "Arial",
+      "fontSizePx": 111.5,
+      "fontStyle": "normal",
+      "fontWeight": 700,
+      "id": "legacy",
+      "letterSpacingPx": 0,
+      "lineHeightPx": 133.8,
+      "mode": "editable",
+      "orientation": "horizontal",
+      "partsFontCandidates": [
+        "NotoSansSC-Bold",
+        "NotoSansCJK-Bold",
+        "NotoSansHans-Bold",
+        "SourceHanSansCN-Bold",
+        "SourceHanSansSC-Bold",
+        "HarmonyOS_Sans_SC_Bold",
+        "NotoSansSC-Regular",
+        "NotoSansSChineseRegular",
+        "HarmonyOS_Sans_SC",
+        "NotoSansCJK-Regular",
+        "SourceHanSansCN-Regular",
+        "SourceHanSansSC-Regular",
+        "SourceHanSerifCN-Bold",
+        "ZCOOLKuaiLe",
+        "zcoolwenyiti",
+        "zcool-gdh",
+        "ZCOOL_KuHei",
+        "SourceHanSerifCN-Regular",
+        "SmileySans-Oblique",
+        "NotoSerifSC-ExtraLight",
+        "zcoolqingkehuangyouti-Regular",
+        "ChillLongCangKaiShu_Bold",
+        "ChillLongCangKaiShu_Regular",
+        "AlimamaDongFangDaKai-Regular"
+      ],
+      "partsFontNotice": "字体候选：Noto Sans SC Bold（可调整）",
+      "rawText": "共创辉煌",
+      "rotationDeg": 0,
+      "source": "sheet",
+      "sourceBox": [
+        364,
+        188,
+        439,
+        120
+      ],
+      "sourcePolygon": [
+        [
+          364,
+          190
+        ],
+        [
+          802,
+          188
+        ],
+        [
+          803,
+          305
+        ],
+        [
+          365,
+          308
+        ]
+      ],
+      "transform": [
+        1,
+        0,
+        0,
+        1,
+        360.3,
+        195.7
+      ]
+    },
+    {
+      "align": "left",
+      "baselinePx": 93.7,
+      "color": "#112233",
+      "confidence": 0.9969096183776855,
+      "confirmed": true,
+      "confirmedText": "共创辉煌",
+      "fontConfirmed": true,
+      "fontFamily": "Microsoft YaHei",
+      "fontPostScriptName": "MicrosoftYaHei",
+      "fontSizePx": 110.2,
+      "fontStyle": "normal",
+      "fontWeight": 400,
+      "id": "empty",
+      "letterSpacingPx": 0,
+      "lineHeightPx": 132.2,
+      "mode": "editable",
+      "orientation": "horizontal",
+      "partsFontCandidates": [
+        "MicrosoftYaHei",
+        "SimSun"
+      ],
+      "partsFontNotice": "与同组文字保持一致，字体候选：Microsoft YaHei（可调整）",
+      "rawText": "共创辉煌",
+      "rotationDeg": 0,
+      "source": "sheet",
+      "sourceBox": [
+        364,
+        188,
+        439,
+        120
+      ],
+      "sourcePolygon": [
+        [
+          364,
+          190
+        ],
+        [
+          802,
+          188
+        ],
+        [
+          803,
+          305
+        ],
+        [
+          365,
+          308
+        ]
+      ],
+      "transform": [
+        1,
+        0,
+        0,
+        1,
+        363.2,
+        192.8
+      ],
+      "fontManual": false
+    }
+  ],
+  "edited": {
+    "align": "left",
+    "baselinePx": 93.6,
+    "color": "#246810",
+    "confidence": 0.9969096183776855,
+    "confirmed": true,
+    "confirmedText": "共创辉煌",
+    "fontConfirmed": true,
+    "fontFamily": "Microsoft YaHei",
+    "fontPostScriptName": "MicrosoftYaHei",
+    "fontSizePx": 110.1,
+    "fontStyle": "normal",
+    "fontWeight": 400,
+    "id": "auto",
+    "letterSpacingPx": 0,
+    "lineHeightPx": 132.1,
+    "mode": "editable",
+    "orientation": "horizontal",
+    "partsFontCandidates": [
+      "MicrosoftYaHei",
+      "SimSun"
+    ],
+    "partsFontNotice": "与同组文字保持一致，字体候选：Microsoft YaHei（可调整）",
+    "rawText": "共创辉煌",
+    "rotationDeg": 0,
+    "source": "sheet",
+    "sourceBox": [
+      364,
+      188,
+      439,
+      120
+    ],
+    "sourcePolygon": [
+      [
+        364,
+        190
+      ],
+      [
+        802,
+        188
+      ],
+      [
+        803,
+        305
+      ],
+      [
+        365,
+        308
+      ]
+    ],
+    "transform": [
+      1,
+      0,
+      0,
+      1,
+      363.4,
+      192.9
+    ],
+    "fontManual": false,
+    "colorManual": true
+  },
+  "guard": {
+    "align": "left",
+    "baselinePx": 93.7,
+    "color": "#246810",
+    "confidence": 0.9969096183776855,
+    "confirmed": true,
+    "confirmedText": "共创辉煌",
+    "fontConfirmed": true,
+    "fontFamily": "Microsoft YaHei",
+    "fontPostScriptName": "MicrosoftYaHei",
+    "fontSizePx": 110.2,
+    "fontStyle": "normal",
+    "fontWeight": 400,
+    "id": "auto",
+    "letterSpacingPx": 0,
+    "lineHeightPx": 132.2,
+    "mode": "editable",
+    "orientation": "horizontal",
+    "partsFontCandidates": [
+      "MicrosoftYaHei",
+      "SimSun"
+    ],
+    "partsFontNotice": "与同组文字保持一致，字体候选：Microsoft YaHei（可调整）",
+    "rawText": "共创辉煌",
+    "rotationDeg": 0,
+    "source": "sheet",
+    "sourceBox": [
+      364,
+      188,
+      439,
+      120
+    ],
+    "sourcePolygon": [
+      [
+        364,
+        190
+      ],
+      [
+        802,
+        188
+      ],
+      [
+        803,
+        305
+      ],
+      [
+        365,
+        308
+      ]
+    ],
+    "transform": [
+      1,
+      0,
+      0,
+      1,
+      363.2,
+      192.8
+    ],
+    "fontManual": false,
+    "colorManual": true
+  },
+  "panelBefore": [
+    {
+      "align": "left",
+      "baselinePx": 94.8,
+      "color": "#fefafa",
+      "confidence": 0.9969096183776855,
+      "confirmed": true,
+      "confirmedText": "共创辉煌",
+      "fontConfirmed": true,
+      "fontFamily": "Arial",
+      "fontPostScriptName": "Arial",
+      "fontSizePx": 111.5,
+      "fontStyle": "normal",
+      "fontWeight": 700,
+      "id": "text-1",
+      "letterSpacingPx": 0,
+      "lineHeightPx": 133.8,
+      "mode": "editable",
+      "orientation": "horizontal",
+      "partsFontCandidates": [
+        "NotoSansSC-Bold",
+        "NotoSansCJK-Bold",
+        "NotoSansHans-Bold",
+        "SourceHanSansCN-Bold",
+        "SourceHanSansSC-Bold",
+        "HarmonyOS_Sans_SC_Bold",
+        "NotoSansSC-Regular",
+        "NotoSansSChineseRegular",
+        "HarmonyOS_Sans_SC",
+        "NotoSansCJK-Regular",
+        "SourceHanSansCN-Regular",
+        "SourceHanSansSC-Regular",
+        "SourceHanSerifCN-Bold",
+        "ZCOOLKuaiLe",
+        "zcoolwenyiti",
+        "zcool-gdh",
+        "ZCOOL_KuHei",
+        "SourceHanSerifCN-Regular",
+        "SmileySans-Oblique",
+        "NotoSerifSC-ExtraLight",
+        "zcoolqingkehuangyouti-Regular",
+        "ChillLongCangKaiShu_Bold",
+        "ChillLongCangKaiShu_Regular",
+        "AlimamaDongFangDaKai-Regular"
+      ],
+      "partsFontNotice": "字体候选：Noto Sans SC Bold（可调整）",
+      "rawText": "共创辉煌",
+      "rotationDeg": 0,
+      "source": "sheet",
+      "sourceBox": [
+        364,
+        188,
+        439,
+        120
+      ],
+      "sourcePolygon": [
+        [
+          364,
+          190
+        ],
+        [
+          802,
+          188
+        ],
+        [
+          803,
+          305
+        ],
+        [
+          365,
+          308
+        ]
+      ],
+      "transform": [
+        1,
+        0,
+        0,
+        1,
+        360.3,
+        195.7
+      ]
+    }
+  ],
+  "panelOpened": [
+    [
+      {
+        "align": "left",
+        "baselinePx": 94.8,
+        "color": "#fefafa",
+        "confidence": 0.9969096183776855,
+        "confirmed": true,
+        "confirmedText": "共创辉煌",
+        "fontConfirmed": true,
+        "fontFamily": "Arial",
+        "fontPostScriptName": "Arial",
+        "fontSizePx": 111.5,
+        "fontStyle": "normal",
+        "fontWeight": 700,
+        "id": "text-1",
+        "letterSpacingPx": 0,
+        "lineHeightPx": 133.8,
+        "mode": "editable",
+        "orientation": "horizontal",
+        "partsFontCandidates": [
+          "NotoSansSC-Bold",
+          "NotoSansCJK-Bold",
+          "NotoSansHans-Bold",
+          "SourceHanSansCN-Bold",
+          "SourceHanSansSC-Bold",
+          "HarmonyOS_Sans_SC_Bold",
+          "NotoSansSC-Regular",
+          "NotoSansSChineseRegular",
+          "HarmonyOS_Sans_SC",
+          "NotoSansCJK-Regular",
+          "SourceHanSansCN-Regular",
+          "SourceHanSansSC-Regular",
+          "SourceHanSerifCN-Bold",
+          "ZCOOLKuaiLe",
+          "zcoolwenyiti",
+          "zcool-gdh",
+          "ZCOOL_KuHei",
+          "SourceHanSerifCN-Regular",
+          "SmileySans-Oblique",
+          "NotoSerifSC-ExtraLight",
+          "zcoolqingkehuangyouti-Regular",
+          "ChillLongCangKaiShu_Bold",
+          "ChillLongCangKaiShu_Regular",
+          "AlimamaDongFangDaKai-Regular"
+        ],
+        "partsFontNotice": "字体候选：Noto Sans SC Bold（可调整）",
+        "rawText": "共创辉煌",
+        "rotationDeg": 0,
+        "source": "sheet",
+        "sourceBox": [
+          364,
+          188,
+          439,
+          120
+        ],
+        "sourcePolygon": [
+          [
+            364,
+            190
+          ],
+          [
+            802,
+            188
+          ],
+          [
+            803,
+            305
+          ],
+          [
+            365,
+            308
+          ]
+        ],
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          360.3,
+          195.7
+        ]
+      }
+    ],
+    [
+      {
+        "align": "left",
+        "baselinePx": 537.8,
+        "color": "#fefefe",
+        "confidence": 0.9999165534973145,
+        "confirmed": true,
+        "confirmedText": "2027",
+        "fontConfirmed": true,
+        "fontFamily": "Times New Roman",
+        "fontPostScriptName": "TimesNewRoman",
+        "fontSizePx": 632.8,
+        "fontStyle": "normal",
+        "fontWeight": 400,
+        "id": "text-1",
+        "letterSpacingPx": 0,
+        "lineHeightPx": 759.3,
+        "mode": "editable",
+        "orientation": "horizontal",
+        "partsFontCandidates": [
+          "NotoSerif",
+          "NotoSans"
+        ],
+        "partsFontNotice": "未找到更接近的字体，已用兜底：Times New Roman（可调整）",
+        "rawText": "2027",
+        "rotationDeg": 0,
+        "source": "sheet",
+        "sourceBox": [
+          2040,
+          1388,
+          1236,
+          448
+        ],
+        "sourcePolygon": [
+          [
+            2040,
+            1388
+          ],
+          [
+            3276,
+            1388
+          ],
+          [
+            3276,
+            1836
+          ],
+          [
+            2040,
+            1836
+          ]
+        ],
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          2030.1,
+          1286.8
+        ],
+        "fontManual": false
+      }
+    ]
+  ],
+  "tested": [
+    {
+      "name": "周年盛典拱形主视觉",
+      "preprocessed": false,
+      "reason": "LaMa：隔离 LaMa 故障",
+      "maskCoverage": 0.4648438595156181,
+      "maskRatios": [
+        0.4648438595156181
+      ],
+      "repairs": 1,
+      "baseline": [
+        {
+          "text": "20周年盛典",
+          "status": "accepted"
+        },
+        {
+          "text": "一起耀未来",
+          "status": "accepted"
+        },
+        {
+          "text": "Together Toward the Future",
+          "error": "文字「Together Toward the Future」区域为空或过大，请校准文字框"
+        },
+        {
+          "text": "2027企业年度盛典",
+          "status": "accepted"
+        }
+      ],
+      "success": {
+        "preprocessed": true,
+        "method": "lama",
+        "width": 1546,
+        "height": 1292,
+        "maskCoverage": 0.4648438595156181,
+        "repairCoverage": 0.4648438595156181,
+        "outsideChanged": 0,
+        "changed": 928494
+      },
+      "crop": [
+        1546,
+        1292
+      ]
+    },
+    {
+      "name": "首位灰色数字2",
+      "preprocessed": false,
+      "reason": "LaMa：隔离 LaMa 故障",
+      "maskCoverage": 1,
+      "maskRatios": [
+        0.5090834203674556
+      ],
+      "repairs": 1,
+      "baseline": [
+        {
+          "text": "2027",
+          "error": "文字「2027」区域为空或过大，请校准文字框"
+        }
+      ],
+      "success": {
+        "preprocessed": true,
+        "method": "lama",
+        "width": 1236,
+        "height": 448,
+        "maskCoverage": 1,
+        "repairCoverage": 0.5090834203674556,
+        "outsideChanged": 0,
+        "changed": 553728
+      },
+      "crop": [
+        1236,
+        448
+      ]
+    }
+  ],
+  "residual": [
+    {
+      "text": "-",
+      "hit": false
+    },
+    {
+      "text": "…",
+      "hit": false
+    },
+    {
+      "text": "★",
+      "hit": false
+    },
+    {
+      "text": "＋",
+      "hit": false
+    },
+    {
+      "text": "!?",
+      "hit": false
+    },
+    {
+      "text": "A",
+      "hit": true
+    },
+    {
+      "text": "1",
+      "hit": true
+    }
+  ],
+  "warning": true,
+  "supplemented": {
+    "count": 2,
+    "warning": false,
+    "checked": true
+  },
+  "notice": "本地去字未完成：LaMa：故障证据，已改用文字清单提示",
+  "cancelled": true
+}

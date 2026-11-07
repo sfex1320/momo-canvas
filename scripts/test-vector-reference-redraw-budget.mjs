@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
+import path from 'node:path';
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
-const out = 'work/agent-runs/20261027-vector-closeout/reference-redraw/budget-fix/occlusion-budget-result.json';
+const out = process.env.MOMO_QA_EVIDENCE?path.join(process.env.MOMO_QA_EVIDENCE,'occlusion-budget-result.json'):'work/agent-runs/20261027-vector-closeout/reference-redraw/budget-fix/occlusion-budget-result.json';
 if (isMainThread) {
+  await fs.mkdir(path.dirname(out),{recursive:true});
   const req=createRequire(import.meta.url), ts=req('typescript');
   const code=ts.transpileModule(await fs.readFile('src/core/vectorRebuild/referenceRedraw.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
   const worker = new Worker(new URL(import.meta.url),{workerData:{code,cancel:!process.argv.includes('--budget-only')}});

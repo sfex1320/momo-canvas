@@ -1,0 +1,56 @@
+[
+  {
+    "name": "test-parts-ocr-auto-runtime",
+    "exitCode": 0,
+    "ms": 11337,
+    "log": "G:\\Project\\momo-wt\\p13-textq\\work\\build-cache\\p13-textq\\regressions\\test-parts-ocr-auto-runtime\\run.log"
+  },
+  {
+    "name": "test-parts-text-groups",
+    "exitCode": 1,
+    "ms": 7118,
+    "log": "G:\\Project\\momo-wt\\p13-textq\\work\\build-cache\\p13-textq\\regressions\\test-parts-text-groups\\run.log"
+  },
+  {
+    "name": "test-parts-text-only",
+    "exitCode": 0,
+    "ms": 14032,
+    "log": "G:\\Project\\momo-wt\\p13-textq\\work\\build-cache\\p13-textq\\regressions\\test-parts-text-only\\run.log"
+  },
+  {
+    "name": "test-parts-font-match",
+    "exitCode": 0,
+    "ms": 7136,
+    "log": "G:\\Project\\momo-wt\\p13-textq\\work\\build-cache\\p13-textq\\regressions\\test-parts-font-match\\run.log"
+  },
+  {
+    "name": "test-parts-font-latin",
+    "exitCode": 0,
+    "ms": 64746,
+    "log": "G:\\Project\\momo-wt\\p13-textq\\work\\build-cache\\p13-textq\\regressions\\test-parts-font-latin\\run.log"
+  },
+  {
+    "name": "test-parts-export",
+    "exitCode": 0,
+    "ms": 16941,
+    "log": "G:\\Project\\momo-wt\\p13-textq\\work\\build-cache\\p13-textq\\regressions\\test-parts-export\\run.log"
+  },
+  {
+    "name": "test-parts-pdf-font-fallback",
+    "exitCode": 1,
+    "ms": 263,
+    "log": "G:\\Project\\momo-wt\\p13-textq\\work\\build-cache\\p13-textq\\regressions\\test-parts-pdf-font-fallback\\run.log"
+  },
+  {
+    "name": "test-parts-text-sheet",
+    "exitCode": 0,
+    "ms": 277,
+    "log": "G:\\Project\\momo-wt\\p13-textq\\work\\build-cache\\p13-textq\\regressions\\test-parts-text-sheet\\run.log"
+  },
+  {
+    "name": "test-parts-text-color",
+    "exitCode": 0,
+    "ms": 437,
+    "log": "G:\\Project\\momo-wt\\p13-textq\\work\\build-cache\\p13-textq\\regressions\\test-parts-text-color\\run.log"
+  }
+]

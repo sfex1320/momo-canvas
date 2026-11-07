@@ -1,0 +1,248 @@
+{
+  "count": 1654,
+  "excluded": 42,
+  "pools": [
+    {
+      "text": "2027",
+      "fonts": [
+        "Noto Serif",
+        "Noto Serif",
+        "Playfair Display",
+        "Playfair Display",
+        "Playfair Display SC",
+        "Playfair Display SC",
+        "Inter UI",
+        "Inter UI",
+        "Noto Sans",
+        "Noto Sans",
+        "Roboto",
+        "Roboto",
+        "Roboto Serif",
+        "Roboto Serif",
+        "3",
+        "Alex Brush",
+        "Bad Comic",
+        "Bradley Hand ITC",
+        "Comic Sans MS",
+        "Comic Sans MS",
+        "Alimama DongFangDaKai",
+        "CommercialScript",
+        "Dancing Script",
+        "Dancing Script"
+      ]
+    },
+    {
+      "text": "Together Always",
+      "fonts": [
+        "Noto Serif",
+        "Noto Serif",
+        "Playfair Display",
+        "Playfair Display",
+        "Playfair Display SC",
+        "Playfair Display SC",
+        "Inter UI",
+        "Inter UI",
+        "Noto Sans",
+        "Noto Sans",
+        "Roboto",
+        "Roboto",
+        "Roboto Serif",
+        "Roboto Serif",
+        "3",
+        "Alex Brush",
+        "Bad Comic",
+        "Bradley Hand ITC",
+        "Comic Sans MS",
+        "Comic Sans MS",
+        "Alimama DongFangDaKai",
+        "CommercialScript",
+        "Dancing Script",
+        "Dancing Script"
+      ]
+    }
+  ],
+  "rows": [
+    {
+      "part": "共创辉煌镂空相框",
+      "text": "共创辉煌",
+      "box": [
+        364,
+        188,
+        439,
+        120
+      ],
+      "font": "Noto Sans SC",
+      "postScriptName": "NotoSansSC-Bold",
+      "notice": "字体候选：Noto Sans SC Bold（可调整）"
+    },
+    {
+      "part": "周年盛典拱形主视觉",
+      "text": "20周年盛典",
+      "box": [
+        1484,
+        197,
+        408,
+        101
+      ],
+      "font": "Noto Sans SC",
+      "postScriptName": "NotoSansSC-Bold",
+      "notice": "与同组文字保持一致，字体候选：Noto Sans SC Bold（可调整）"
+    },
+    {
+      "part": "周年盛典拱形主视觉",
+      "text": "一起耀未来",
+      "box": [
+        1021,
+        244,
+        1343,
+        507
+      ],
+      "font": "SimSun",
+      "postScriptName": "SimSun",
+      "notice": "未找到更接近的字体，已用兜底：SimSun（可调整）"
+    },
+    {
+      "part": "周年盛典拱形主视觉",
+      "text": "Together Toward the Future",
+      "box": [
+        1441,
+        674,
+        509,
+        55
+      ],
+      "font": "Inter UI",
+      "postScriptName": "InterUI-Bold",
+      "notice": "字体候选：Inter UI Bold Bold（可调整）"
+    },
+    {
+      "part": "周年盛典拱形主视觉",
+      "text": "2027企业年度盛典",
+      "box": [
+        1386,
+        763,
+        613,
+        89
+      ],
+      "font": "Noto Sans SC",
+      "postScriptName": "NotoSansSC-Bold",
+      "notice": "与同组文字保持一致，字体候选：Noto Sans SC Bold（可调整）"
+    },
+    {
+      "part": "感恩同行竖牌",
+      "text": "2027",
+      "box": [
+        2555,
+        214,
+        233,
+        93
+      ],
+      "font": "Roboto",
+      "postScriptName": "Roboto-Bold",
+      "notice": "字体候选：Roboto Bold（可调整）"
+    },
+    {
+      "part": "感恩同行竖牌",
+      "text": "感恩同行",
+      "box": [
+        2550,
+        327,
+        121,
+        438
+      ],
+      "font": "Noto Sans SC",
+      "postScriptName": "NotoSansSC-Bold",
+      "notice": "字体候选：Noto Sans SC Bold（可调整）"
+    },
+    {
+      "part": "感恩同行竖牌",
+      "text": "Together Always",
+      "box": [
+        2555,
+        787,
+        264,
+        38
+      ],
+      "font": "Noto Sans",
+      "postScriptName": "NotoSans-Regular",
+      "notice": "字体候选：Noto Sans Regular（可调整）"
+    },
+    {
+      "part": "新春竖牌与气球组合",
+      "text": "羊年大吉",
+      "box": [
+        3006,
+        424,
+        406,
+        119
+      ],
+      "font": "Noto Sans SC",
+      "postScriptName": "NotoSansSC-Bold",
+      "notice": "与同组文字保持一致，字体候选：Noto Sans SC Bold（可调整）"
+    },
+    {
+      "part": "新春竖牌与气球组合",
+      "text": "逐梦前行",
+      "box": [
+        3007,
+        546,
+        405,
+        110
+      ],
+      "font": "Noto Sans SC",
+      "postScriptName": "NotoSansSC-Bold",
+      "notice": "与同组文字保持一致，字体候选：Noto Sans SC Bold（可调整）"
+    },
+    {
+      "part": "新春竖牌与气球组合",
+      "text": "Happy New Year",
+      "box": [
+        3017,
+        683,
+        322,
+        51
+      ],
+      "font": "Inter UI",
+      "postScriptName": "InterUI-Regular",
+      "notice": "字体候选：Inter UI（可调整）"
+    },
+    {
+      "part": "启航新征程云形展板",
+      "text": "启航新征程",
+      "box": [
+        767,
+        1397,
+        982,
+        331
+      ],
+      "font": "SimSun",
+      "postScriptName": "SimSun",
+      "notice": "未找到更接近的字体，已用兜底：SimSun（可调整）"
+    },
+    {
+      "part": "启航新征程云形展板",
+      "text": "携手并进温情相伴",
+      "box": [
+        964,
+        1687,
+        667,
+        86
+      ],
+      "font": "Noto Sans SC",
+      "postScriptName": "NotoSansSC-Bold",
+      "notice": "字体候选：Noto Sans SC Bold（可调整）"
+    },
+    {
+      "part": "首位灰色数字2",
+      "text": "2027",
+      "box": [
+        2040,
+        1388,
+        1236,
+        448
+      ],
+      "font": "Roboto",
+      "postScriptName": "Roboto-Bold",
+      "notice": "字体候选：Roboto Bold（可调整）"
+    }
+  ]
+}

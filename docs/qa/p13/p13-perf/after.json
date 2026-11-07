@@ -1,0 +1,34 @@
+{
+  "phase": "after",
+  "sourceCommit": "2f6083e",
+  "thresholds": {
+    "panel": 200,
+    "assembly": 500,
+    "completion": 300
+  },
+  "steps": [],
+  "rounds": [],
+  "environment": {
+    "node": "v24.14.0",
+    "port": 1480,
+    "offline": true,
+    "ipc": "隔离桩；plugin-store set 仍执行 JSON 序列化；模型零请求"
+  },
+  "failure": "AssertionError [ERR_ASSERTION]: TEMP 必须在 p13-perf 缓存目录\n    at realHarness (file:///G:/Project/momo%E6%99%BA%E8%83%BD%E7%94%BB%E5%B8%83/scripts/test-parts-perf-real-runtime.mjs:13:107)\n    at runPerformance (file:///G:/Project/momo%E6%99%BA%E8%83%BD%E7%94%BB%E5%B8%83/scripts/test-parts-perf-real-runtime.mjs:63:14)\n    at file:///G:/Project/momo%E6%99%BA%E8%83%BD%E7%94%BB%E5%B8%83/scripts/test-parts-perf-real-runtime.mjs:90:90\n    at ModuleJob.run (node:internal/modules/esm/module_job:430:25)\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:661:26)\n    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5)",
+  "finishedAt": "2026-11-06T18:08:14.235Z",
+  "sourceHashes": {
+    "src/core/vectorRebuild/draft.ts": "0f48bbf217078460f80ec6470d75fcaea9b6a14f5de10fa5acaf79aae11e19d7",
+    "src/core/vectorRebuild/store.ts": "29da2f1cff1314937c0e62f69f1cbf553be59b95ad98427b935fce9d5d29567d",
+    "src/core/vectorRebuild/runner.ts": "7a098e03011fe9c485a69a88d12b8f61087bb5544c3b7291a3c4fbafd8402fdd",
+    "src/core/partsVector.ts": "3a3e2a24270c79b1fc87612d65def1bd00dc5d1999201cf23115e216c6ebbe8c",
+    "src/core/partsAssembly.ts": "be411f6772d3d20c612e4408f097eb89e1e1c8bebbe49cdefc7e4e6f504ee996",
+    "src/core/partsText.ts": "aa712e8f87120f422e1abc17ccaf0561a9727dcc403a5fea235f35179abd8d1e",
+    "src/core/blobStore.ts": "c1216d5bd823d6ac9b5ff1e9ad476ba79793eb7911fc5be3d40f7ab2aa47e000",
+    "src/modules/canvas/VectorRebuildPanel.tsx": "fdd79826901e07bad2c81121dd142039b63abdb2b4acb221fa1b6944c46ca6a4",
+    "src/modules/canvas/VectorStructuredControls.tsx": "d48d2f02c2973031dec46471110d27dba15eee78758a7800f9ffbc0aee3f2b67",
+    "src/core/vectorRebuild/structured/paletteClient.ts": "82c93e99bf62ceeacee6c8d2a364a4a308501c405a59f51f3b2efdd8102b0d88",
+    "src/core/vectorRebuild/structured/paletteWorker.ts": "366ba749673aad440b41ce5379d2cf338b63682b87623ab868b16c7386eea3fd",
+    "src/core/vectorRebuild/structured/colorMerge.ts": "e08b6676f14bba9d309ee10ef4c6cfbb0ee26e863ecdda0ff6c5bc7fabc0c6ae",
+    "src/core/vectorRebuild/structured/gradientRegions.ts": "ad0d176fd34c09f2fc8cd18d483d793dc9336ed38b041bdc1b5f604014c743e3"
+  }
+}

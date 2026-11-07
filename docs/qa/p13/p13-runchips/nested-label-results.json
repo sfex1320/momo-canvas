@@ -1,0 +1,185 @@
+{
+  "recordedAt": "2026-11-06T17:00:47.363Z",
+  "scope": "P13-W7 嵌套任务的完成提示文案修正",
+  "workspace": "G:\\Project\\momo-wt\\p13-runchips",
+  "environment": {
+    "TEMP": "G:\\Project\\momo-wt\\p13-runchips\\work\\build-cache\\p13-runchips",
+    "TMP": "G:\\Project\\momo-wt\\p13-runchips\\work\\build-cache\\p13-runchips",
+    "TMPDIR": "G:\\Project\\momo-wt\\p13-runchips\\work\\build-cache\\p13-runchips",
+    "MOMO_QA_PORT": "1467",
+    "MOMO_QA_NODE_MODULES": "C:/Users/96311/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules"
+  },
+  "productionChange": "KIND_LABELS 增加 矢量操作→矢量重建；合并逻辑逐字不变",
+  "sourceHashes": [
+    {
+      "file": "src/core/runControl.ts",
+      "sha256": "ac9f110113c497e8b7943106b9c8813a27a40482ac905aaefb16fad336381b19"
+    },
+    {
+      "file": "scripts/test-run-chips-runtime.mjs",
+      "sha256": "ade8e33eb7f38fdcbdce0da6af6f1ab03387f62d83233f42a324f55ad1d8e9db"
+    },
+    {
+      "file": "docs/qa/p13/p13-runchips/README.md",
+      "sha256": "7a24291675b376a18842e943997b617cad69548bdbe177ff5659af4eca283af6"
+    }
+  ],
+  "preexistingFilesPreserved": [
+    "src/core/quickElements.ts",
+    "src/core/stores/uiStore.ts",
+    "src/modules/canvas/SysMonitor.tsx",
+    "src/modules/canvas/canvas.css",
+    "src/modules/shell/Titlebar.tsx",
+    "src/modules/canvas/RunChips.tsx",
+    "scripts/qa/run-chips.html",
+    "scripts/qa/run-chips.tsx",
+    "scripts/run-p13-runchips-regressions.mjs"
+  ],
+  "verification": [
+    {
+      "command": "node scripts/test-run-chips-runtime.mjs",
+      "exitCode": 0,
+      "checks": 29,
+      "unitChecks": 11,
+      "componentChecks": 18,
+      "measuredAt": "2026-11-06T16:59:21.588Z",
+      "log": "work/build-cache/p13-runchips/nested-label-runtime.log"
+    },
+    {
+      "command": "node scripts/test-run-window.mjs",
+      "exitCode": 0,
+      "log": "work/build-cache/p13-runchips/nested-label-run-window.log"
+    },
+    {
+      "command": "node node_modules/typescript/bin/tsc --noEmit",
+      "exitCode": 0,
+      "output": ""
+    }
+  ],
+  "preFixReproduction": {
+    "command": "node scripts/test-run-chips-runtime.mjs --unit-only",
+    "exitCode": 1,
+    "actual": "矢量操作",
+    "expected": "矢量重建",
+    "log": "work/build-cache/p13-runchips/nested-label-red.log"
+  },
+  "intermediateHarnessFailure": {
+    "exitCode": 1,
+    "cause": "已查看任务完成后隐藏标题栏入口，直接点击选择器超时；改用原有 runWindowRequest 打开列表",
+    "log": "work/build-cache/p13-runchips/nested-label-runtime-first.log"
+  },
+  "nestedCompletions": [
+    {
+      "editor": "vector",
+      "viewing": true,
+      "runId": "vector-editor:n1:23",
+      "engineRunId": "vector-editor:n1:23",
+      "afterEngine": {
+        "toasts": [],
+        "recent": []
+      },
+      "toasts": [
+        {
+          "msg": "矢量重建已完成 · 用时 48 秒",
+          "type": "ok"
+        }
+      ],
+      "recent": [
+        {
+          "id": "vector-editor:n1:23",
+          "kind": "矢量操作",
+          "viewed": true,
+          "status": "succeeded",
+          "duration": 48000
+        }
+      ]
+    },
+    {
+      "editor": "vector",
+      "viewing": false,
+      "runId": "vector-editor:n1:24",
+      "engineRunId": "vector-editor:n1:24",
+      "afterEngine": {
+        "toasts": [],
+        "recent": []
+      },
+      "toasts": [
+        {
+          "msg": "矢量重建已完成",
+          "action": "查看",
+          "type": "ok"
+        }
+      ],
+      "recent": [
+        {
+          "id": "vector-editor:n1:24",
+          "kind": "矢量操作",
+          "viewed": false,
+          "status": "succeeded",
+          "duration": 48000
+        }
+      ]
+    },
+    {
+      "editor": "quick",
+      "viewing": true,
+      "runId": "quick-panel:n1:25",
+      "engineRunId": "quick-panel:n1:25",
+      "afterEngine": {
+        "toasts": [],
+        "recent": []
+      },
+      "toasts": [
+        {
+          "msg": "高清重绘已完成 · 用时 48 秒",
+          "type": "ok"
+        }
+      ],
+      "recent": [
+        {
+          "id": "quick-panel:n1:25",
+          "kind": "高清重绘",
+          "viewed": true,
+          "status": "succeeded",
+          "duration": 48000
+        }
+      ]
+    },
+    {
+      "editor": "quick",
+      "viewing": false,
+      "runId": "quick-panel:n1:26",
+      "engineRunId": "quick-panel:n1:26",
+      "afterEngine": {
+        "toasts": [],
+        "recent": []
+      },
+      "toasts": [
+        {
+          "msg": "高清重绘已完成",
+          "action": "查看",
+          "type": "ok"
+        }
+      ],
+      "recent": [
+        {
+          "id": "quick-panel:n1:26",
+          "kind": "高清重绘",
+          "viewed": false,
+          "status": "succeeded",
+          "duration": 48000
+        }
+      ]
+    }
+  ],
+  "screenshots": [
+    "chips-nested-vector-viewing.png",
+    "chips-nested-vector-away.png",
+    "chips-nested-quick-viewing.png",
+    "chips-nested-quick-away.png"
+  ],
+  "limitations": [
+    "不启动桌面 MOMO，不写 AppData，不调用真实模型",
+    "仅复跑本轮要求的三项门禁；此前完整 W7 旧回归失败记录保留"
+  ]
+}

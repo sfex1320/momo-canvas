@@ -33,12 +33,6 @@ export const REF_SEMANTICS: Array<{ value: ComfySemantic; label: string }> = [
   { value: "lighting", label: "光线参考" },
 ];
 
-/** 视频/音频参考的语义标签（分镜卡片的视/音槽用，不进图片接入点下拉） */
-export const MEDIA_SEMANTIC_LABEL: Partial<Record<ComfySemantic, string>> = {
-  referenceVideo: "视频参考",
-  referenceAudio: "音频参考",
-};
-
 /** 单例语义：首帧/尾帧只生效第一张，且片段槽可覆盖全局同名单例槽 */
 const SINGLETON_SEMANTICS = new Set<ComfySemantic>(["firstFrame", "lastFrame"]);
 

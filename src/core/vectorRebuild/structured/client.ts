@@ -59,3 +59,29 @@ export function startStructuredRedraw(input:StructuredRedrawInput,options:{candi
 export function startRefitParts(candidateId:string,candidate:StructuredCandidate,adjustments:PartAdjustments,options:{signal?:AbortSignal;qualityParts?:string[];onProgress?:ProgressListener;recover:()=>Promise<StructuredRedrawInput>}){
   return request<RefitResult>(candidateId,{type:'refitParts',candidateId,candidate,adjustments,qualityParts:options.qualityParts},options);
 }
+
+/** 收尾线程仅存活到本次结果交付/取消；不占用可恢复的拟合会话。 */
+export async function prepareStructuredOutput(input:import('../structuredRender').StructuredOutputRequest,options:{signal?:AbortSignal;onProgress?:(message:string)=>void}={}):Promise<import('../structuredRender').PreparedStructuredOutput> {
+  options.signal?.throwIfAborted();
+  if(typeof Worker==='undefined'){
+    await new Promise<void>(resolve=>setTimeout(resolve,0));options.signal?.throwIfAborted();
+    return (await import('../structuredRender')).prepareStructuredOutputLocal(input,options.signal,options.onProgress);
+  }
+  return new Promise((resolve,reject)=>{
+    const worker=new Worker(new URL('../structuredRender.ts',import.meta.url),{type:'module'});
+    let settled=false;
+    const finish=(error?:unknown,value?:import('../structuredRender').PreparedStructuredOutput)=>{
+      if(settled)return;settled=true;options.signal?.removeEventListener('abort',abort);worker.terminate();
+      error?reject(error):resolve(value!);
+    };
+    const abort=()=>finish(new DOMException('结构化结果保存已取消','AbortError'));
+    worker.onmessage=({data})=>{
+      try{if(data.stage)options.onProgress?.(data.stage);else if(data.error)finish(Error(data.error));else if(data.value)finish(undefined,data.value);else finish(Error('结构化结果消息无效'));}
+      catch(e){finish(e);}
+    };
+    worker.onerror=()=>finish(Error('结构化结果工作线程运行失败'));
+    worker.onmessageerror=()=>finish(Error('结构化结果无法读取'));
+    options.signal?.addEventListener('abort',abort,{once:true});
+    try{if(options.signal?.aborted)abort();else worker.postMessage(input);}catch(e){finish(e);}
+  });
+}

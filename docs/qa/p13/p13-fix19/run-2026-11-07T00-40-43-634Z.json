@@ -1,0 +1,4092 @@
+{
+  "schemaVersion": 2,
+  "cache": "G:\\Project\\momo-wt\\p13-fix19\\work\\build-cache\\p13-fix19\\integ",
+  "evidence": "G:\\Project\\momo-wt\\p13-fix19\\docs\\qa\\p13\\p13-fix19",
+  "dist": "G:\\Project\\momo-wt\\p13-fix19\\work\\build-cache\\p13-fix19\\dist",
+  "baseline": "38cbc0a6de3cd379e12c9cc4d1cf4e0502fcbe4c",
+  "port": 1485,
+  "tests": [
+    {
+      "script": "test-p13-integ-driver.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-p13-integration-runtime.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-parts-assemble.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-parts-assembly-cache-runtime.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-parts-box-lock-runtime.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-parts-clean.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-parts-comfy-engine.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-parts-comfy-runtime.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-parts-core-perf-runtime.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-parts-cross-origin.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-parts-description-stale.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-parts-detect.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-parts-export-nocanvas.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-parts-export.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-parts-fingerprint.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-parts-font-files.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-parts-font-latin.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-parts-font-match-runtime.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-parts-font-match.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-parts-layer-groups-runtime.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-parts-mask-runtime.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-parts-mask.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-parts-merge-font-order.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-parts-merge-text.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-parts-nomask-fill.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-parts-ocr-auto-runtime.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-parts-p9a-runtime.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-parts-panel-perf-runtime.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-parts-pdf-font-fallback.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-parts-pdf-layers.mjs",
+      "group": "rust",
+      "dependencies": []
+    },
+    {
+      "script": "test-parts-perf-real-runtime.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-parts-perf-runtime.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-parts-pixel-worker.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-parts-planar-link-runtime.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-parts-popover-runtime.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-parts-ready-compat.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-parts-recognition-model-runtime.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-parts-recognition-runtime.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-parts-redraw-background.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-parts-redraw-parallel-runtime.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-parts-rendered-cache-runtime.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-parts-selection-runtime.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-parts-svg-text-runtime.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-parts-text-color-real.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-parts-text-color.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-parts-text-dedup.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-parts-text-groups.mjs",
+      "group": "rust",
+      "dependencies": []
+    },
+    {
+      "script": "test-parts-text-only.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-parts-text-quality-runtime.mjs",
+      "group": "offline",
+      "dependencies": [
+        "test-parts-text-color-real.mjs"
+      ]
+    },
+    {
+      "script": "test-parts-text-quality.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-parts-text-refresh-runtime.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-parts-text-sheet-runtime.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-parts-text-sheet.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-parts-text-vector-runtime.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-parts-text-vector.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-parts-undo-steps-runtime.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-parts-vector-panel-runtime.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-parts-vector-runner-runtime.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-photoshop-tiff-runtime.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-planar-step-runtime.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-quick-elements-runtime.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-quick-elements.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-run-chips-runtime.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-run-flow-outcome.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-run-log-submissions.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-run-task-coverage.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-run-window.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-alpha-native.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-alpha.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-auto-hue.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-color-merge-runtime.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-color-merge.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-completion-runtime.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-compute-gpu.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-continuous-gradient-real.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-continuous-gradient.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-draft-perf.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-glyph-editor.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-gpu-real.mjs",
+      "group": "gpu",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-gradient-cache.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-gradient-narrow-band.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-hotspots.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-palette-real-runtime.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-palette-worker-runtime.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-parallel-vspeed.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-parts-status.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-parts-ui.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-parts-vision-runtime.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-parts-vision.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-parts.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-rebuild-core.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-rebuild-dpi.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-rebuild-export-choice.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-rebuild-lifecycle.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-rebuild-media.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-rebuild-svg.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-rebuild-template.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-rebuild-ui-actions.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-rebuild-ui.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-reference-projective-faces.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-reference-projective-integration.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-reference-projective-integration-ui.mjs",
+      "group": "offline",
+      "dependencies": [
+        "test-vector-reference-projective-integration.mjs"
+      ]
+    },
+    {
+      "script": "test-vector-reference-projective-projection.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-reference-projective-redraw.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-reference-projective-visibility.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-reference-redraw-budget.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-reference-redraw-editor-ui.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-reference-redraw-editor.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-reference-redraw-lifecycle.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-reference-redraw-media.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-reference-redraw.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-reference-source-reference.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-reference.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-runner-completion-runtime.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-stage-ui.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-stage-view.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-structure-analysis.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-structure-optimize-alpha-real.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-structure-optimize-fallback-ui.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-structure-optimize-fallback.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-structure-optimize-off-baseline.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-structure-optimize-real.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-structure-optimize-ui.mjs",
+      "group": "offline",
+      "dependencies": [
+        "test-vector-structure-optimize-real.mjs"
+      ]
+    },
+    {
+      "script": "test-vector-structure-optimize.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-structure-plan.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-structure-review.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-structured-automatic.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-structured-checkpoint.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-structured-client.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-structured-compute.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-structured-corrections.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-structured-gradient-real.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-structured-gradient-runtime.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-structured-gradient.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-structured-i3b.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-structured-joints.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-structured-manual.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-structured-panel.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-structured-parallel-chrome.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-structured-parallel-fit.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-structured-parity.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-structured-perf.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-structured-refit.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-structured-simplify.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-structured-speed.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-structured-unit.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-structured-width-perf.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-svg-audit.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-svg-master-import.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-svg-structure.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-terminal-state-runtime.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-text-mask.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-text-plan.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-vguard-rollback.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "p13-vguard-snapshot-fixtures.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-vguard-snapshot-real.mjs",
+      "group": "offline",
+      "dependencies": [
+        "p13-vguard-snapshot-fixtures.mjs"
+      ]
+    },
+    {
+      "script": "test-vector-vspeed-timings.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "test-vector-vspeed-ui.mjs",
+      "group": "offline",
+      "dependencies": []
+    },
+    {
+      "script": "p12-text-real-e2e.mjs",
+      "group": "python",
+      "dependencies": []
+    },
+    {
+      "script": "test-parts-pdf-font-fallback.mjs#native",
+      "group": "rust",
+      "dependencies": []
+    }
+  ],
+  "excluded": {
+    "test-parts-p5b-suite.mjs": "旧总控含 Python/默认构建；逐叶子执行",
+    "test-parts-p6b-suite.mjs": "旧总控含 Python/默认构建；逐叶子执行",
+    "test-parts-p6c-suite.mjs": "旧总控含默认构建；逐叶子执行",
+    "test-parts-p11-regression.mjs": "旧总控读取外部工作区与 AppData；逐叶子执行",
+    "test-parts-w5-regression.mjs": "旧总控读取外部工作区与 AppData；逐叶子执行",
+    "test-parts-selection-regressions.mjs": "旧总控含 AppData Python；逐叶子执行",
+    "test-p13-perf-suite.mjs": "重复叶子并覆盖旧证据；逐叶子执行",
+    "test-vector-vspeed-suite.mjs": "重复叶子并含默认构建；逐叶子执行"
+  },
+  "expectedFailures": {
+    "historical": {
+      "test-vector-structured-joints.mjs": {
+        "reason": "缺历史画板 1.png",
+        "signature": "ENOENT[\\s\\S]*转矢量测试[\\s\\S]*画板 1\\.png"
+      },
+      "test-vector-structured-manual.mjs": {
+        "reason": "缺历史画板 1.png",
+        "signature": "ENOENT[\\s\\S]*转矢量测试[\\s\\S]*画板 1\\.png"
+      },
+      "test-vector-structured-refit.mjs": {
+        "reason": "缺历史画板 1.png",
+        "signature": "ENOENT[\\s\\S]*转矢量测试[\\s\\S]*画板 1\\.png"
+      },
+      "test-vector-svg-audit.mjs": {
+        "reason": "缺 11 份真实 V2 SVG 夹具（当前为 0）；其余四个审计用例通过",
+        "fixtureAssertion": true,
+        "signature": "真实 V2 duck-192[\\s\\S]*ℹ pass 4[\\s\\S]*ℹ fail 1[\\s\\S]*0 !== 11[\\s\\S]*actual: 0,[\\s\\S]*expected: 11"
+      },
+      "test-parts-clean.mjs": {
+        "reason": "缺 P9b 冻结 partsClean.ts 历史源码夹具",
+        "signature": "ENOENT[\\s\\S]*p9b[\\s\\S]*partsClean\\.ts"
+      },
+      "test-parts-mask.mjs": {
+        "reason": "缺历史去字夹具 notext-p02.png",
+        "signature": "ENOENT[\\s\\S]*notext-p02\\.png"
+      },
+      "test-vector-alpha-native.mjs": {
+        "reason": "缺历史 duck-2880 / 画板原图",
+        "signature": "ENOENT[\\s\\S]*(duck-2880|画板)"
+      },
+      "test-vector-structured-automatic.mjs": {
+        "reason": "缺画板原图及历史语义证据",
+        "signature": "缺少本机证据目录"
+      },
+      "test-vector-structured-parity.mjs": {
+        "reason": "缺画板原图及历史语义证据",
+        "signature": "缺少本机证据目录"
+      },
+      "test-vector-structured-simplify.mjs": {
+        "reason": "缺历史 duck-192.png",
+        "signature": "ENOENT[\\s\\S]*duck-192\\.png"
+      },
+      "test-vector-svg-structure.mjs": {
+        "reason": "缺历史 duck-192.png",
+        "signature": "ENOENT[\\s\\S]*duck-192\\.png"
+      },
+      "test-run-task-coverage.mjs": {
+        "reason": "已知长任务登记清单与当前源码不一致",
+        "signature": "AssertionError"
+      }
+    },
+    "continuous": [
+      {
+        "group": "newyear/auto",
+        "gates": [
+          "falseEdges"
+        ]
+      },
+      {
+        "group": "newyear/4",
+        "gates": [
+          "falseEdges"
+        ]
+      },
+      {
+        "group": "arch/auto",
+        "gates": [
+          "buildings",
+          "falseEdges"
+        ]
+      },
+      {
+        "group": "arch/2",
+        "gates": [
+          "buildings",
+          "falseEdges"
+        ]
+      },
+      {
+        "group": "arch/4",
+        "gates": [
+          "buildings",
+          "falseEdges"
+        ]
+      },
+      {
+        "group": "arch/8",
+        "gates": [
+          "buildings",
+          "falseEdges"
+        ]
+      }
+    ]
+  },
+  "node": "v24.14.0",
+  "phase": "run-2026-11-07T00-40-43-634Z",
+  "startedAt": "2026-11-07T00:40:43.637Z",
+  "results": [
+    {
+      "script": "tsc",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "node_modules/typescript/bin/tsc",
+        "--noEmit"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 32417,
+      "log": "work/build-cache/p13-fix19/integ/tsc/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "build",
+      "command": [
+        "powershell.exe",
+        "-NoProfile",
+        "-NonInteractive",
+        "-Command",
+        "& npm.cmd run build -- --configLoader runner --outDir 'work/build-cache/p13-fix19/dist'"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 51032,
+      "log": "work/build-cache/p13-fix19/integ/build/run-2026-11-07T00-40-43-634Z.log",
+      "status": "passed",
+      "attempts": [
+        {
+          "script": "build",
+          "command": [
+            "C:\\WINDOWS\\system32\\cmd.exe",
+            "/d",
+            "/s",
+            "/c",
+            "npm run build -- --configLoader runner --outDir \"work\\build-cache\\p13-fix19\\dist\""
+          ],
+          "group": "offline",
+          "code": 1,
+          "signal": null,
+          "timedOut": false,
+          "exitCode": 1,
+          "elapsedMs": 50591,
+          "log": "work/build-cache/p13-fix19/integ/build/run-2026-11-06T23-44-53-204Z.log",
+          "status": "failed"
+        }
+      ]
+    },
+    {
+      "script": "test-p13-integ-driver.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-p13-integ-driver.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 1210,
+      "log": "work/build-cache/p13-fix19/integ/test-p13-integ-driver/run-2026-11-07T00-40-43-634Z.log",
+      "status": "passed",
+      "scriptSha256": "a4dadd4fdc74f22ab2ec4f215e12f05646a0fd070d0e105f93f5a8fad08e21e3",
+      "attempts": [
+        {
+          "script": "test-p13-integ-driver.mjs",
+          "command": [
+            "C:\\Program Files\\nodejs\\node.exe",
+            "scripts\\test-p13-integ-driver.mjs"
+          ],
+          "group": "offline",
+          "code": 0,
+          "signal": null,
+          "timedOut": false,
+          "exitCode": 0,
+          "elapsedMs": 1226,
+          "log": "work/build-cache/p13-fix19/integ/test-p13-integ-driver/run-2026-11-06T23-44-53-204Z.log",
+          "status": "passed",
+          "scriptSha256": "21e9c6f72214dfa4cc31ad911ce58ee7e37e10f406fe529a3f2e7dcb897c3551"
+        }
+      ]
+    },
+    {
+      "script": "test-p13-integration-runtime.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-p13-integration-runtime.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 25231,
+      "log": "work/build-cache/p13-fix19/integ/test-p13-integration-runtime/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "c70ac65ab6061a36a7e4619659d55045008c8c286082fa2bc0140e33970974e3",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-parts-assemble.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-assemble.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 194,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-assemble/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "30e2f69338ca9925f54b6d74b8656ca75db9505aad32823c7ec62493904f4924",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-parts-assembly-cache-runtime.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-assembly-cache-runtime.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 17027,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-assembly-cache-runtime/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "62a071a6fbcbde380b77697196042ff600db0969d310cebfe01b24afe3808638",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-parts-box-lock-runtime.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-box-lock-runtime.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 7067,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-box-lock-runtime/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "9634ae95844d8eb26418ffada927fe673b047618d68efab0bcfe9787062c8b35",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-parts-clean.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-clean.mjs"
+      ],
+      "group": "offline",
+      "code": 1,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 1,
+      "elapsedMs": 686,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-clean/run-2026-11-06T23-44-53-204Z.log",
+      "status": "expected-failure",
+      "scriptSha256": "86eac8ff35797b6f98c4307849100a6a575b774b40d7361c10ace8e821d647a8",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-parts-comfy-engine.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-comfy-engine.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 330,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-comfy-engine/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "d318c817b3881684c3eae04aafc27311175cb869e716f869e64c6df0c21bb483",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-parts-comfy-runtime.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-comfy-runtime.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 8418,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-comfy-runtime/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "ac5977e5532cd1d27ca6b880b344899820acca54d214aa078f329041cbcadcde",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-parts-core-perf-runtime.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-core-perf-runtime.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "baseline": {
+        "code": 0,
+        "signal": null,
+        "timedOut": false
+      },
+      "exitCode": 0,
+      "elapsedMs": 47797,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-core-perf-runtime/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "659ae4ca0a1410f80d23b901c8db1ac6a36288f59b47bfc2ca89619ed2225595",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-parts-cross-origin.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-cross-origin.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 3507,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-cross-origin/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "dd539f8774654e74e53aa3a7effb9a926e11b1b33a0922bcd3ea63ac2f6021b3",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-parts-description-stale.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-description-stale.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 9166,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-description-stale/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "bed8ba630398bb6e8ed9451f76c3e483b7ad83405b6f9d1d44afb0fb0e99cda3",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-parts-detect.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-detect.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 21470,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-detect/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "29b6f4e2f07e5223475494592f2f7e9f16e067eb2ad01821107177f77eaa0a8a",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-parts-export-nocanvas.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-export-nocanvas.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 8822,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-export-nocanvas/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "d4f819b1bd65d4ee5a83ed627d98350b78586c9644bad5284fa42adcdf4dbc66",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-parts-export.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-export.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 16651,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-export/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "f2695a99b2223736f1e9d04af9e3a0621b1e94c24f6db1ec525b66fee3e7b77e",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-parts-fingerprint.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-fingerprint.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 1702,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-fingerprint/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "922cf19f8c5100f3de2557de40acdb3104608f6c9a2dc9df2f74b06dcd29f99d",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-parts-font-files.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-font-files.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 11441,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-font-files/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "56f9427a3f269c68ecd5fd4b4b85c26ce3d76656c9dbec30124346e2fbaf8270",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-parts-font-latin.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-font-latin.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 73040,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-font-latin/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "bce3d1a56751c4808771b11f74582bc069401858d897c2da41486997f1b867cd",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-parts-font-match-runtime.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-font-match-runtime.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 99692,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-font-match-runtime/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "aae0004da477f0701fd942e0644ae2de297b82a8680d44e276dea5339caec3fa",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-parts-font-match.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-font-match.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 4121,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-font-match/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "da22127e39143939696a3ca573492b1f4cdbe51d28dee649c13425ef20dd6b00",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-parts-layer-groups-runtime.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-layer-groups-runtime.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 7293,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-layer-groups-runtime/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "0ffb42951ee744eb421888b6e7dcdde7ec00d30eaa9249d1946bc8b292eced19",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-parts-mask-runtime.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-mask-runtime.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 8730,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-mask-runtime/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "675588f9ae67db3058e9727c7cc7941dd2a3ead9291bd10cb387456c461500c4",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-parts-mask.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-mask.mjs"
+      ],
+      "group": "offline",
+      "code": 1,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 1,
+      "elapsedMs": 12025,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-mask/run-2026-11-06T23-44-53-204Z.log",
+      "status": "expected-failure",
+      "scriptSha256": "b5ad962c0a1cf4b19ae3f5a9afe7e06567fc3343d7a28aa4217a0afcf4299321",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-parts-merge-font-order.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-merge-font-order.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 176,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-merge-font-order/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "694928aa5523f4451c3dc25e3b4de60d1228269b2a7ebb15cc834e402886be57",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-parts-merge-text.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-merge-text.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 7871,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-merge-text/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "c79d828116705bd9b88a81978e34f31f1688f4fb8f1c451a41e34408fef3e8b0",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-parts-nomask-fill.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-nomask-fill.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 3259,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-nomask-fill/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "2114fef109ad41f13edbf9126f6660562564844ef41eec3468ca2fba89e8ab43",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-parts-ocr-auto-runtime.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-ocr-auto-runtime.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 12658,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-ocr-auto-runtime/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "9087c095b49f94f873fd54b3d656f97b29c1f1ce357f53b97c63ca802bdd5df7",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-parts-p9a-runtime.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-p9a-runtime.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 27240,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-p9a-runtime/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "08cdb260d4ce4c90844deac5dbf48f08326a48f417c5f24f2a962aa98e48ef9b",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-parts-panel-perf-runtime.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-panel-perf-runtime.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 20837,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-panel-perf-runtime/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "38578c62e3714e96bee9727ce0d5ef3a056b3366cb57a124e2ac92120e2be8c9",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-parts-pdf-font-fallback.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-pdf-font-fallback.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 305,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-pdf-font-fallback/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "34715a141cdfc1a29014ff5d28f2cfe5b51f211bbf48b47f4e4eedad7b6ac0bf",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-parts-pdf-layers.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-pdf-layers.mjs"
+      ],
+      "group": "rust",
+      "code": null,
+      "notRun": "未启用真实 rust 环境（MOMO_QA_RUN_RUST=1）；隔离桩不能代替真实验收",
+      "exitCode": null,
+      "elapsedMs": 1,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-pdf-layers/run-2026-11-07T00-40-43-634Z.log",
+      "status": "not-run",
+      "scriptSha256": "0a23d3a8951836fdaa8aa2cb7cea317fd818aed751496ca4ccc79f203624d241",
+      "attempts": [
+        {
+          "script": "test-parts-pdf-layers.mjs",
+          "command": [
+            "C:\\Program Files\\nodejs\\node.exe",
+            "scripts\\test-parts-pdf-layers.mjs"
+          ],
+          "group": "rust",
+          "code": null,
+          "notRun": "未启用真实 rust 环境（MOMO_QA_RUN_RUST=1）；隔离桩不能代替真实验收",
+          "exitCode": null,
+          "elapsedMs": 1,
+          "log": "work/build-cache/p13-fix19/integ/test-parts-pdf-layers/run-2026-11-06T23-44-53-204Z.log",
+          "status": "not-run",
+          "scriptSha256": "0a23d3a8951836fdaa8aa2cb7cea317fd818aed751496ca4ccc79f203624d241"
+        }
+      ]
+    },
+    {
+      "script": "test-parts-perf-real-runtime.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-perf-real-runtime.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 16924,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-perf-real-runtime/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "150b1cc1c86aa3244f4c2c4105a65a396b8188b939f23b7663041c48c88e2afd",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-parts-perf-runtime.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-perf-runtime.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 11252,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-perf-runtime/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "1215b8ba763899ba055dd2d11c674aa333f84c8115054a36467e24616f2e5023",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-parts-pixel-worker.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-pixel-worker.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 4497,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-pixel-worker/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "bebb1b1038b9f3d84285a1353daa09bac80e429babafa79204bc6dc92e01f46d",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-parts-planar-link-runtime.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-planar-link-runtime.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 17421,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-planar-link-runtime/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "adb4bf367e9ee0d3890084f4c3c978fbaab6223855f4bf0fe9f885aeeb3c949f",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-parts-popover-runtime.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-popover-runtime.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 19734,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-popover-runtime/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "c42222144a5da112ab5fc45a1a90da61a35c6f35a4c9486e1fda89a1e70a5571",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-parts-ready-compat.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-ready-compat.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 454,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-ready-compat/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "3538f20bd9df9c88942617d8c45e59056542cccdfae974cc3579cb758bb2b288",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-parts-recognition-model-runtime.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-recognition-model-runtime.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 8351,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-recognition-model-runtime/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "75ccfa06e134dd7cbcce29baacdc4f573dcccec01527a7b1c488e52a996d8ef8",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-parts-recognition-runtime.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-recognition-runtime.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 8730,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-recognition-runtime/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "42a659a3ddc88e0ead14daeb051d4df7df542bc27602f832f767124a74239c35",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-parts-redraw-background.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-redraw-background.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 367,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-redraw-background/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "dbf0a6f1692ec9588cb4fe0ae13120dd9bf4576d8924f1c944ad105bbae0ef0d",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-parts-redraw-parallel-runtime.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-redraw-parallel-runtime.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 5822,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-redraw-parallel-runtime/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "66d9d79a452cb298c6229cd352d2f3e12f22bc989a67065fae4808a0f127963a",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-parts-rendered-cache-runtime.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-rendered-cache-runtime.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 4709,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-rendered-cache-runtime/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "a0831c6d5fcd47634683f2bf1aabdaa951db98aae6532ac1358700478f3a2530",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-parts-selection-runtime.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-selection-runtime.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 62979,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-selection-runtime/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "027f7f2668fd65aaa48035b03cf09d98a400ea5d6d494827e4e852ed16ff06bd",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-parts-svg-text-runtime.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-svg-text-runtime.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 2908,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-svg-text-runtime/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "307abcb3e418bcb1bb53fd94195aea25cf0b5ca467b037fdc340ae1adc8c74d5",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-parts-text-color-real.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-text-color-real.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 68171,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-text-color-real/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "fadfc02cfdb9631c988b0272ea3cbcdc865c03077968fad3d097e12d6a48e62b",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-parts-text-color.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-text-color.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 563,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-text-color/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "786f9ab2ec0a4c869940246b0c51abc2d2d39f8e78cf42f3fa174cda97fe7e25",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-parts-text-dedup.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-text-dedup.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 2356,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-text-dedup/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "a964dd102d2c9704391789fe395b9ec52495b010d8758b47eda79937bd80ad4b",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-parts-text-groups.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-text-groups.mjs"
+      ],
+      "group": "rust",
+      "code": null,
+      "notRun": "未启用真实 rust 环境（MOMO_QA_RUN_RUST=1）；隔离桩不能代替真实验收",
+      "exitCode": null,
+      "elapsedMs": 1,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-text-groups/run-2026-11-07T00-40-43-634Z.log",
+      "status": "not-run",
+      "scriptSha256": "a0eb1bbc9a32bc0f5f78f863e841edf0666b4669089a8e7f7bd360ddcffee989",
+      "attempts": [
+        {
+          "script": "test-parts-text-groups.mjs",
+          "command": [
+            "C:\\Program Files\\nodejs\\node.exe",
+            "scripts\\test-parts-text-groups.mjs"
+          ],
+          "group": "rust",
+          "code": null,
+          "notRun": "未启用真实 rust 环境（MOMO_QA_RUN_RUST=1）；隔离桩不能代替真实验收",
+          "exitCode": null,
+          "elapsedMs": 1,
+          "log": "work/build-cache/p13-fix19/integ/test-parts-text-groups/run-2026-11-06T23-44-53-204Z.log",
+          "status": "not-run",
+          "scriptSha256": "a0eb1bbc9a32bc0f5f78f863e841edf0666b4669089a8e7f7bd360ddcffee989"
+        }
+      ]
+    },
+    {
+      "script": "test-parts-text-only.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-text-only.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 15750,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-text-only/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "7ec0b3f2d3947baae591d5766ae613d106f6b1e2e5ef6fe7e469dac2c52f2e83",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-parts-text-quality-runtime.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-text-quality-runtime.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 6322,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-text-quality-runtime/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "fa27a686d797eb0801c9287666d6d26d68ef8eb09f8a75a6d69d5e06ac17f32b",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-parts-text-quality.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-text-quality.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 2390,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-text-quality/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "dde87ad2d07070b978db676e3fe4bf6ec93478d2c0cdd4eb727a1f12f04e7711",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-parts-text-refresh-runtime.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-text-refresh-runtime.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 14290,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-text-refresh-runtime/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "a1e958271949daa3d2e314736c9b94ce291cf8512e5d320d7142552d3d6c35b8",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-parts-text-sheet-runtime.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-text-sheet-runtime.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 24717,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-text-sheet-runtime/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "d43d719e8fe231bbbda0eb8be78825b8caff2e6347a286c0b3d8dc41cf2edeec",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-parts-text-sheet.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-text-sheet.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 301,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-text-sheet/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "920cfafd50cf9ecc311331933c81bee62227724c1c4f7c5d581dff028b630d51",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-parts-text-vector-runtime.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-text-vector-runtime.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 65990,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-text-vector-runtime/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "27b07373bd7fa1bd26e652a6c9b1995d3eecc85e71ec4bd4563c0b73ac03c64f",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-parts-text-vector.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-text-vector.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 286,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-text-vector/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "f4464e1566cca8d9d32e00b59acf0f9d40efd1dc3a32594a8958aecb48002449",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-parts-undo-steps-runtime.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-undo-steps-runtime.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 42877,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-undo-steps-runtime/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "78f8d7d285a32c27d86c16dd3ebe7d8b8c1602452b7c0419846f3fa0b7780532",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-parts-vector-panel-runtime.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-vector-panel-runtime.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 10128,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-vector-panel-runtime/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "a9ec1065a702831cd0d708a158c914d1db120232811c37b83d7d6f123148755e",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-parts-vector-runner-runtime.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-vector-runner-runtime.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 4614,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-vector-runner-runtime/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "866659b54be534f1bd2a680d252242c7c2f198d228e70d223f7dda2398f87960",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-photoshop-tiff-runtime.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-photoshop-tiff-runtime.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 2810,
+      "log": "work/build-cache/p13-fix19/integ/test-photoshop-tiff-runtime/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "c0eef17611d3ebdf772620a538e4357e8458e73f1f0e783d8de96fd27176ebd0",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-planar-step-runtime.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-planar-step-runtime.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 15631,
+      "log": "work/build-cache/p13-fix19/integ/test-planar-step-runtime/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "fe658456d557f4e7130e69e1bfd9143cb390f7602a592a4f320f964d08eb9172",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-quick-elements-runtime.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-quick-elements-runtime.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 105167,
+      "log": "work/build-cache/p13-fix19/integ/test-quick-elements-runtime/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "69edc2811ad62e38adb51ea29878e6f62126a2a161711fa4b8e96a20aa207fc8",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-quick-elements.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-quick-elements.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 293,
+      "log": "work/build-cache/p13-fix19/integ/test-quick-elements/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "6f08964c0e588473c0f24fd1a07cbc431b5f39fc2b425fb6b89c6a4d86c8a00c",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-run-chips-runtime.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-run-chips-runtime.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 18301,
+      "log": "work/build-cache/p13-fix19/integ/test-run-chips-runtime/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "0df38104d6e8ac505906413eefd763d2ec99b1acdb366cc6ffee91ab291f96a2",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-run-flow-outcome.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-run-flow-outcome.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 179,
+      "log": "work/build-cache/p13-fix19/integ/test-run-flow-outcome/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "c5a6342983659b00b9d7591e1d274d6f948600bd61e6bd65a700e9bd367d8701",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-run-log-submissions.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-run-log-submissions.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 1701,
+      "log": "work/build-cache/p13-fix19/integ/test-run-log-submissions/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "ebbf1d58f600b1ad0c65393470edb8bdce53b241bc91ef86a66fcb73610e07e2",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-run-task-coverage.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-run-task-coverage.mjs"
+      ],
+      "group": "offline",
+      "code": 1,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 1,
+      "elapsedMs": 2418,
+      "log": "work/build-cache/p13-fix19/integ/test-run-task-coverage/run-2026-11-06T23-44-53-204Z.log",
+      "status": "expected-failure",
+      "scriptSha256": "07c54053acc0ce15bc49c92e99900832a703117b0ec81eb3117fd0380750e984",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-run-window.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-run-window.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 202,
+      "log": "work/build-cache/p13-fix19/integ/test-run-window/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "fdf2e16f6332ab27d4db4e97aba30e577eab2240d9c597accd52c57a7a7220b2",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-alpha-native.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-alpha-native.mjs"
+      ],
+      "group": "offline",
+      "code": 1,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 1,
+      "elapsedMs": 1856,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-alpha-native/run-2026-11-06T23-44-53-204Z.log",
+      "status": "expected-failure",
+      "scriptSha256": "84a9b0473c090a108f176714ccc92c5070978a671cf1451ed5fc29ae8cc011b2",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-alpha.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-alpha.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 1722,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-alpha/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "85c31f6cea5f28007f6b4df7e2f669884b86adb9655b068c3cd06ea5d0930d56",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-auto-hue.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-auto-hue.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 82127,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-auto-hue/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "547c39e4f44b3e11f33ed0bc47fd94419f98e6cbfdcd759b47147c9f9f743220",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-color-merge-runtime.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-color-merge-runtime.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 80365,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-color-merge-runtime/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "458462e97489d6e7416c59d6202316d698639397a09e9160b090429c04c9de81",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-color-merge.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-color-merge.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 2731,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-color-merge/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "69533fed6f3fba754815afdfc977baf781dbfe6dbe9962792207bfc03c15da83",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-completion-runtime.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-completion-runtime.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 6265,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-completion-runtime/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "a461e96b1d25283deac39a62969a68e70486496c218f012605701cf4cdaab93d",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-compute-gpu.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-compute-gpu.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 12722,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-compute-gpu/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "5a99e1f29e8a227dd969813ebab3c5763256632025b4f540101f586413bea502",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-continuous-gradient-real.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-continuous-gradient-real.mjs"
+      ],
+      "group": "offline",
+      "code": 1,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 1,
+      "elapsedMs": 722353,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-continuous-gradient-real/run-2026-11-06T23-44-53-204Z.log",
+      "status": "expected-failure",
+      "matrix": [
+        {
+          "group": "qihang/auto",
+          "failedGates": [],
+          "status": "passed"
+        },
+        {
+          "group": "qihang/2",
+          "failedGates": [],
+          "status": "passed"
+        },
+        {
+          "group": "qihang/4",
+          "failedGates": [],
+          "status": "passed"
+        },
+        {
+          "group": "qihang/8",
+          "failedGates": [],
+          "status": "passed"
+        },
+        {
+          "group": "frame/auto",
+          "failedGates": [],
+          "status": "passed"
+        },
+        {
+          "group": "frame/2",
+          "failedGates": [],
+          "status": "passed"
+        },
+        {
+          "group": "frame/4",
+          "failedGates": [],
+          "status": "passed"
+        },
+        {
+          "group": "frame/8",
+          "failedGates": [],
+          "status": "passed"
+        },
+        {
+          "group": "vertical/auto",
+          "failedGates": [],
+          "status": "passed"
+        },
+        {
+          "group": "vertical/2",
+          "failedGates": [],
+          "status": "passed"
+        },
+        {
+          "group": "vertical/4",
+          "failedGates": [],
+          "status": "passed"
+        },
+        {
+          "group": "vertical/8",
+          "failedGates": [],
+          "status": "passed"
+        },
+        {
+          "group": "newyear/auto",
+          "failedGates": [
+            "falseEdges"
+          ],
+          "status": "expected-failure"
+        },
+        {
+          "group": "newyear/2",
+          "failedGates": [],
+          "status": "passed"
+        },
+        {
+          "group": "newyear/4",
+          "failedGates": [
+            "falseEdges"
+          ],
+          "status": "expected-failure"
+        },
+        {
+          "group": "newyear/8",
+          "failedGates": [],
+          "status": "passed"
+        },
+        {
+          "group": "arch/auto",
+          "failedGates": [
+            "buildings",
+            "falseEdges"
+          ],
+          "status": "expected-failure"
+        },
+        {
+          "group": "arch/2",
+          "failedGates": [
+            "buildings",
+            "falseEdges"
+          ],
+          "status": "expected-failure"
+        },
+        {
+          "group": "arch/4",
+          "failedGates": [
+            "buildings",
+            "falseEdges"
+          ],
+          "status": "expected-failure"
+        },
+        {
+          "group": "arch/8",
+          "failedGates": [
+            "buildings",
+            "falseEdges"
+          ],
+          "status": "expected-failure"
+        }
+      ],
+      "scriptSha256": "c9d23132cecf80347c096879fd847120324872e4da4afc7ba84515ee3e535323",
+      "matrixValidation": {
+        "complete": true,
+        "failuresMatch": true,
+        "childrenMatch": true,
+        "crashed": false
+      },
+      "matrixFailures": [
+        "newyear/auto: falseEdges",
+        "newyear/4: falseEdges",
+        "arch/auto: falseEdges",
+        "arch/auto: buildings",
+        "arch/2: falseEdges",
+        "arch/2: buildings",
+        "arch/4: falseEdges",
+        "arch/4: buildings",
+        "arch/8: falseEdges",
+        "arch/8: buildings"
+      ],
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-continuous-gradient.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-continuous-gradient.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 44735,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-continuous-gradient/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "4741beb111bdc19662c1e46e136f68ea4f7e6bbb8aab76b53275f26feab8d129",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-draft-perf.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-draft-perf.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 845,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-draft-perf/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "d8eff6fd7bd51f2df3ce8d9aad7579ed49d6f11e2ad198936ef5c9d24a76709f",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-glyph-editor.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-glyph-editor.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 4450,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-glyph-editor/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "3eceb70b08c2f9889091c312bc038a619ac47c2f3087f0c65a93788c05c5b29c",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-gpu-real.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-gpu-real.mjs"
+      ],
+      "group": "gpu",
+      "code": null,
+      "notRun": "未启用真实 gpu 环境（MOMO_QA_RUN_GPU=1）；隔离桩不能代替真实验收",
+      "exitCode": null,
+      "elapsedMs": 0,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-gpu-real/run-2026-11-07T00-40-43-634Z.log",
+      "status": "not-run",
+      "scriptSha256": "3eb05b9649ed713717fedc56b1da42c834c8cf2b1a4491a18675b25954654afc",
+      "attempts": [
+        {
+          "script": "test-vector-gpu-real.mjs",
+          "command": [
+            "C:\\Program Files\\nodejs\\node.exe",
+            "scripts\\test-vector-gpu-real.mjs"
+          ],
+          "group": "gpu",
+          "code": null,
+          "notRun": "未启用真实 gpu 环境（MOMO_QA_RUN_GPU=1）；隔离桩不能代替真实验收",
+          "exitCode": null,
+          "elapsedMs": 1,
+          "log": "work/build-cache/p13-fix19/integ/test-vector-gpu-real/run-2026-11-06T23-44-53-204Z.log",
+          "status": "not-run",
+          "scriptSha256": "3eb05b9649ed713717fedc56b1da42c834c8cf2b1a4491a18675b25954654afc"
+        }
+      ]
+    },
+    {
+      "script": "test-vector-gradient-cache.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-gradient-cache.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 5538,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-gradient-cache/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "7291c46c599f0c13f7bef3311b02cd50c9f37da55e8e4c354e29397ea58eb5ef",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-gradient-narrow-band.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-gradient-narrow-band.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 1296,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-gradient-narrow-band/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "db0730c9d9349f5aff3e7ffecbafe2c2da53c9d6fb64f927d211754c3677d238",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-hotspots.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-hotspots.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 1970,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-hotspots/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "94b1e0cf459e0910c21500960d64eee68367e206c6c5a82aa6abba542603ff1e",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-palette-real-runtime.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-palette-real-runtime.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 25734,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-palette-real-runtime/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "57ba662fcbe4a9efb29a6d7fd85f221d0adaa1a9bd77efd58704a7eea75c65e1",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-palette-worker-runtime.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-palette-worker-runtime.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 12816,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-palette-worker-runtime/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "8da61e9b481934bae9007edef9af9613b9937068351844fb4969d09bea380614",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-parallel-vspeed.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-parallel-vspeed.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 12882,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-parallel-vspeed/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "171b4cbc28bd3d19eb752efa865979f72d4d0b97f5ffcb05af649ab6f688a9b3",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-parts-status.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-parts-status.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 893,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-parts-status/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "ad538d15761dc6c5f912abfc510f6ad3829e7609f1a9f558f87e2b1c4a7b34c2",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-parts-ui.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-parts-ui.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 10183,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-parts-ui/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "3c53c6bc01bf429cd0075720f46cfe4c7c00153be72f113836b31efdcbdc220f",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-parts-vision-runtime.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-parts-vision-runtime.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 61371,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-parts-vision-runtime/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "064e0d69731e4680fd52634e5c8503ab0760ebf43bb69b0e8b2e3ea7b75cb337",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-parts-vision.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-parts-vision.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 20616,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-parts-vision/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "a5b9301beec8b84b15bbc90d3ea81428a2b887e5d8a85c24ff2d637410676004",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-parts.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-parts.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 904,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-parts/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "74e6cf126a6c1fe19bd86e92d1a4de9bc7353b7b710a0ee6331bab7181e45315",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-rebuild-core.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-rebuild-core.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 2397,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-rebuild-core/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "8431ad46d6b3532bcd1f3e79d1127e0799b747c2fd6b13f8aba10883d5ccfca7",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-rebuild-dpi.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-rebuild-dpi.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 39940,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-rebuild-dpi/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "58ce3386ebb2845b6bcf660d01df537e82e5e1ce45e5e3b13d6cab6a7aee91a4",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-rebuild-export-choice.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-rebuild-export-choice.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 405,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-rebuild-export-choice/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "c7d36eabb9875a264efdeea9b1ed1a86487f8d30ac2486f3d022ae827aad6d78",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-rebuild-lifecycle.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-rebuild-lifecycle.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 14349,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-rebuild-lifecycle/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "7992c8dca0ef010b6a4c8f732c2e0cfe22ea3905ccc575e769686c0adc466486",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-rebuild-media.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-rebuild-media.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 207,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-rebuild-media/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "f7992051eb7b7b0951d7142ff9898e13c7088de3928c95ee38c4d0a06c5fa59f",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-rebuild-svg.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-rebuild-svg.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 2767,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-rebuild-svg/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "63f57aa68f3df43b00d7aa032cf63b034ef98a4eb83b71fdfbb5104a9f1d00a7",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-rebuild-template.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-rebuild-template.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 204,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-rebuild-template/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "a2932725ef4c003eb9e240c71f356ab825e43679447d45ca4cc26f2854959d50",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-rebuild-ui-actions.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-rebuild-ui-actions.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 19922,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-rebuild-ui-actions/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "1408b88deef3ca09361c11f6a2c41216db31bfd9f0fee605c38746122400d3eb",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-rebuild-ui.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-rebuild-ui.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 8416,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-rebuild-ui/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "2f5636a42148d2e9c30e1b9724ef8b9807f010cc4f233cea06de3776b555318e",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-reference-projective-faces.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-reference-projective-faces.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 2676,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-reference-projective-faces/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "e02d02d57f5881188d69f33be764a83bdf1eb3fde48d07ce4a8f42bea88e92a3",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-reference-projective-integration.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-reference-projective-integration.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 5674,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-reference-projective-integration/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "655f3d1fb44a17e3adac5367023a7a484602d1920570d994bbd117a1a51493c2",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-reference-projective-integration-ui.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-reference-projective-integration-ui.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 8736,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-reference-projective-integration-ui/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "aa4bdc8ddc36f02e288511b4329fc79bf5cee6a8c7abe7e6bf52ab0b23850dd3",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-reference-projective-projection.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-reference-projective-projection.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 247,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-reference-projective-projection/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "6329b241ccdc5668c3473f26b73687d9de97820a86563afdeda3c74d0bbabe9e",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-reference-projective-redraw.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-reference-projective-redraw.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 1006,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-reference-projective-redraw/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "d430c23bcf37f05bf0dfe04f4919015df7ca58e0b9b791120054a3c09a4bb387",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-reference-projective-visibility.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-reference-projective-visibility.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 55093,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-reference-projective-visibility/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "9978b5d9c843fb3e3e54ca649f2900bcac1b991d22dda37d22108035d4fa8ebc",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-reference-redraw-budget.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-reference-redraw-budget.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 553,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-reference-redraw-budget/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "87d3a0deede7ac4b79c26c044a58d29b88220f116db8551e9dfb0b49bdd78379",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-reference-redraw-editor-ui.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-reference-redraw-editor-ui.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 7440,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-reference-redraw-editor-ui/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "73c2826e98abc1c52d839f5417fbec7e4fa15e1ad35c533c8237b16f346c3c08",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-reference-redraw-editor.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-reference-redraw-editor.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 237,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-reference-redraw-editor/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "d8c9858e16a360d932df8b19e8e14da6531ca435222bb16fa8482ba932d7bd6a",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-reference-redraw-lifecycle.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-reference-redraw-lifecycle.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 3172,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-reference-redraw-lifecycle/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "af1bcf1831ac51c33f1695b468e3d7b58325bb0bb2959a12397a237383166d1a",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-reference-redraw-media.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-reference-redraw-media.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 553,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-reference-redraw-media/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "6bae2c1b7f9834fb08b5542f4d4717aac17470c2182cabe3b91135febea972ce",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-reference-redraw.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-reference-redraw.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 987,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-reference-redraw/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "2998d95fe8498d23a5c771a2a6be68ee606b5fb61dccb98a92aea404009f128b",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-reference-source-reference.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-reference-source-reference.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 248,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-reference-source-reference/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "c5eec97ec11d272aae570664be5e23c77b54e4368c3ad0b53215059f8fe444b3",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-reference.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-reference.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 1083,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-reference/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "26e51453bac1a99d1d683b3011f2ff378103157d94de02b12678ef00cc962e92",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-runner-completion-runtime.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-runner-completion-runtime.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 5672,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-runner-completion-runtime/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "2dcab1167575dde0c360468b56e171ebbf417f3f7f2b0d10947322dd0c206f77",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-stage-ui.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-stage-ui.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 6106,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-stage-ui/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "0a89c5bcf64acf41106858cc47cade2ddc21b8a7ad92c54681e770456c116619",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-stage-view.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-stage-view.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 429,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-stage-view/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "f6612aad57c3a7f986933445e6cc46355b818cf8abf0fdc922cba85761f09ef3",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-structure-analysis.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-structure-analysis.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 62033,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-structure-analysis/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "5d820b5a60f53f583a739df80831bb93ec0e48c49a54dd5f764242d1a041d6f7",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-structure-optimize-alpha-real.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-structure-optimize-alpha-real.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 116881,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-structure-optimize-alpha-real/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "3fbb5f9bdafb17e624407d898fa2d4f88ecab8610669ba747392fc496a49ef5e",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-structure-optimize-fallback-ui.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-structure-optimize-fallback-ui.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 4809,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-structure-optimize-fallback-ui/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "04f7bf871114c53dc667fbb3403835fb29cc73a955d109dc83222b4c4954e3dd",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-structure-optimize-fallback.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-structure-optimize-fallback.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 4227,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-structure-optimize-fallback/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "5bf2c8adf677da2c13dac3268bc07c0b2a9fe74405c5bf37c68a4195d3794ff3",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-structure-optimize-off-baseline.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-structure-optimize-off-baseline.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 3919,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-structure-optimize-off-baseline/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "768a08fc79b56f95c4737de20b3586a5146e1066b3e5499da6c8a76deaaab431",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-structure-optimize-real.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-structure-optimize-real.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 132979,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-structure-optimize-real/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "060e6a1b1e2ea2506603ab7fa707f6e3c8c67cc2c193b50453c3f806aea58d17",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-structure-optimize-ui.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-structure-optimize-ui.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 12043,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-structure-optimize-ui/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "18360baa7d1ceaca1d4b9313e66ab35dc6659bc0fd22213ba710b7a1eecabaf2",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-structure-optimize.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-structure-optimize.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 3747,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-structure-optimize/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "f3d589ea6622b2914441857f1d75cfa96650a1186c63fdf2149965d1a30b0a89",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-structure-plan.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-structure-plan.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 406,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-structure-plan/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "b8a557cea36ac36c7a7215b2d6f85b420a90c199b0c92de1924b99273c33bf34",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-structure-review.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-structure-review.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 303,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-structure-review/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "36830bfc1b4de0488447fae26e777843031f525a0bf5502a7496daef1588235d",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-structured-automatic.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-structured-automatic.mjs"
+      ],
+      "group": "offline",
+      "code": 1,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 1,
+      "elapsedMs": 906,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-structured-automatic/run-2026-11-06T23-44-53-204Z.log",
+      "status": "expected-failure",
+      "scriptSha256": "8d2a9955983bdb200b2e4bbeb6c3e22f3414641a253e991fc711b97014fae603",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-structured-checkpoint.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-structured-checkpoint.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 1201,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-structured-checkpoint/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "5d6058b285ff83dd21f49f77a04f4d4b9da47df713a1ab0d2365c5b0b7433d7f",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-structured-client.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-structured-client.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 917,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-structured-client/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "f309f0eee81e247b8e307e9af7c6e9ac2d34652e5daf06379734b5afb04ee691",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-structured-compute.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-structured-compute.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 886,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-structured-compute/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "a5482effb46fe77018f4ca68d6fea3234e10acb16793805e9c78847cd0b9a8c7",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-structured-corrections.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-structured-corrections.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 981,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-structured-corrections/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "51f4bef49ebff45e5d2bdd4a97184e7b56673189a7d5fdaf2053b0a7c6e68351",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-structured-gradient-real.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-structured-gradient-real.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 59753,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-structured-gradient-real/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "199bbf8b98ab71971cf7e50e64dbf49e3ee24c42ef9c8f4536a3d27f339bd7db",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-structured-gradient-runtime.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-structured-gradient-runtime.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 46664,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-structured-gradient-runtime/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "ff0881b1f882601447937130b4918a37a36cce3fbd5bdbb98335f6a427091ea0",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-structured-gradient.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-structured-gradient.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 51957,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-structured-gradient/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "e95f6a35c7e38e94ed7bdef54fa3d51ce51b3d333fb8492558a0d8347ee6eaa3",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-structured-i3b.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-structured-i3b.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 907,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-structured-i3b/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "f26d20da32db2294fd258421a6628f5c02c206688894490d5be86560dc9b8b2f",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-structured-joints.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-structured-joints.mjs"
+      ],
+      "group": "offline",
+      "code": 1,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 1,
+      "elapsedMs": 916,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-structured-joints/run-2026-11-06T23-44-53-204Z.log",
+      "status": "expected-failure",
+      "scriptSha256": "d6020ea248d64c20acebe844c64ad322258cc0de7d2d1b584d9e6125cf83ec59",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-structured-manual.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-structured-manual.mjs"
+      ],
+      "group": "offline",
+      "code": 1,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 1,
+      "elapsedMs": 898,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-structured-manual/run-2026-11-06T23-44-53-204Z.log",
+      "status": "expected-failure",
+      "scriptSha256": "2b9ede32a8338bcd4fa0e347c04e0d1e6c5d34fd4312d58ee56a72233379bd09",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-structured-panel.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-structured-panel.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 1063,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-structured-panel/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "016956cab9d408cce0c96dbce428352b7332ea07197a99a83c217387ab179f1a",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-structured-parallel-chrome.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-structured-parallel-chrome.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 11940,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-structured-parallel-chrome/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "193740262a89897490dffa9a59bec972ae70a51d74ec1c353fbcfffcf8245fde",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-structured-parallel-fit.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-structured-parallel-fit.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 37826,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-structured-parallel-fit/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "3decf76283c0a90f6bbcb5c6520efbe161911098ddcb09a2e9663012fd672575",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-structured-parity.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-structured-parity.mjs"
+      ],
+      "group": "offline",
+      "code": 1,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 1,
+      "elapsedMs": 759,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-structured-parity/run-2026-11-06T23-44-53-204Z.log",
+      "status": "expected-failure",
+      "scriptSha256": "2445ee67b0954ad440a73f5db3f58bbb767a90e4d2cd50b5790e788aebfb8889",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-structured-perf.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-structured-perf.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 10084,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-structured-perf/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "af9eccb09da2078f48d44c0c0def99790a84ae292e374426f462a5f2bc1d41f4",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-structured-refit.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-structured-refit.mjs"
+      ],
+      "group": "offline",
+      "code": 1,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 1,
+      "elapsedMs": 871,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-structured-refit/run-2026-11-06T23-44-53-204Z.log",
+      "status": "expected-failure",
+      "scriptSha256": "c00d91ad018c181c44b8bd31cbc8a8420f055c5fc656f5efa1c6958ee422f478",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-structured-simplify.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-structured-simplify.mjs"
+      ],
+      "group": "offline",
+      "code": 1,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 1,
+      "elapsedMs": 1595,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-structured-simplify/run-2026-11-06T23-44-53-204Z.log",
+      "status": "expected-failure",
+      "scriptSha256": "3c222b043f6baf7f9ac313e2f034ca3277441d73eed6186994873020ddca2414",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-structured-speed.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-structured-speed.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 2131,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-structured-speed/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "ddd49d04862bce992183f7461b546cb6f18492bc8a4c367f1f99bacdc1057fa9",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-structured-unit.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-structured-unit.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 1694,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-structured-unit/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "b90c574d234b8fc3bbfc5320367476a5f9c703d221e91b584c6c2cca2a5835a7",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-structured-width-perf.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-structured-width-perf.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 1247,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-structured-width-perf/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "524aff100b7e275e394951fcd5cfe378710fad423bdcaf44653f3900a59f77b1",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-svg-audit.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-svg-audit.mjs"
+      ],
+      "group": "offline",
+      "code": 1,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 1,
+      "elapsedMs": 2406,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-svg-audit/run-2026-11-06T23-44-53-204Z.log",
+      "status": "expected-failure",
+      "scriptSha256": "ddc46fb0ddac4013bef8f99f33cb72b01d21bfe4c93d1a751c17f7441ef10988",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-svg-master-import.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-svg-master-import.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 2527,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-svg-master-import/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "6d1dd00005fa3c6c0992d5d051abf5a554884d7fe142c095ab1af541490457a2",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-svg-structure.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-svg-structure.mjs"
+      ],
+      "group": "offline",
+      "code": 1,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 1,
+      "elapsedMs": 1866,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-svg-structure/run-2026-11-06T23-44-53-204Z.log",
+      "status": "expected-failure",
+      "scriptSha256": "376b291fb03334747f2818ab03ff998352fa98adc7bdefebd9db51519df91fec",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-terminal-state-runtime.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-terminal-state-runtime.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 8257,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-terminal-state-runtime/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "1062d1b25f832a6ae87bf1b2f60ab0b6038b69e7d29ce2e14f1b5f5acc01d10f",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-text-mask.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-text-mask.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 190,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-text-mask/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "e36e163cb95f66b3fb25c6309f86bdcea981e6179c0847e4a452e0760a5969a6",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-text-plan.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-text-plan.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 272,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-text-plan/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "cc16bd26e1397f48d0030c6b10eb87bc272c80410add276dbccc9903d1af891f",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-vguard-rollback.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-vguard-rollback.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 1416,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-vguard-rollback/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "92d78e2ac9e385e78848ed12d27e6b5c506d7072c3171ef5bb9652c8f3a2f42a",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "p13-vguard-snapshot-fixtures.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\p13-vguard-snapshot-fixtures.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 186200,
+      "log": "work/build-cache/p13-fix19/integ/p13-vguard-snapshot-fixtures/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "626f05f3b68d08fa587a70ee21b8cb56db56086f7d7dcd9ec887942275a194d6",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-vguard-snapshot-real.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-vguard-snapshot-real.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 8074,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-vguard-snapshot-real/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "174873e638456278bedae9930a3db4c2b0d3dcdd9ac1ab4b699eef5faaea900c",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-vspeed-timings.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-vspeed-timings.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 1450,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-vspeed-timings/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "1d5b3ce859a4bc3d3959ee570b0660a62007f653913c7fbc28aa9854565428fc",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "test-vector-vspeed-ui.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-vspeed-ui.mjs"
+      ],
+      "group": "offline",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "exitCode": 0,
+      "elapsedMs": 8994,
+      "log": "work/build-cache/p13-fix19/integ/test-vector-vspeed-ui/run-2026-11-06T23-44-53-204Z.log",
+      "status": "passed",
+      "scriptSha256": "016b68f9fcea21477effb1efeeb5df2970be6267bd14e6ac11ed01f4ff6a043e",
+      "reusedFrom": "run-2026-11-06T23-44-53-204Z"
+    },
+    {
+      "script": "p12-text-real-e2e.mjs",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\p12-text-real-e2e.mjs"
+      ],
+      "group": "python",
+      "code": null,
+      "notRun": "未启用真实 python 环境（MOMO_QA_RUN_PYTHON=1）；隔离桩不能代替真实验收",
+      "exitCode": null,
+      "elapsedMs": 1,
+      "log": "work/build-cache/p13-fix19/integ/p12-text-real-e2e/run-2026-11-07T00-40-43-634Z.log",
+      "status": "not-run",
+      "scriptSha256": "7f30db450f41663715d6f801e79bf76d97cb48d09625b6487643612db0f2989f",
+      "attempts": [
+        {
+          "script": "p12-text-real-e2e.mjs",
+          "command": [
+            "C:\\Program Files\\nodejs\\node.exe",
+            "scripts\\p12-text-real-e2e.mjs"
+          ],
+          "group": "python",
+          "code": null,
+          "notRun": "未启用真实 python 环境（MOMO_QA_RUN_PYTHON=1）；隔离桩不能代替真实验收",
+          "exitCode": null,
+          "elapsedMs": 1,
+          "log": "work/build-cache/p13-fix19/integ/p12-text-real-e2e/run-2026-11-06T23-44-53-204Z.log",
+          "status": "not-run",
+          "scriptSha256": "7f30db450f41663715d6f801e79bf76d97cb48d09625b6487643612db0f2989f"
+        }
+      ]
+    },
+    {
+      "script": "test-parts-pdf-font-fallback.mjs#native",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-parts-pdf-font-fallback.mjs",
+        "--native"
+      ],
+      "group": "rust",
+      "code": null,
+      "notRun": "未启用真实 rust 环境（MOMO_QA_RUN_RUST=1）；隔离桩不能代替真实验收",
+      "exitCode": null,
+      "elapsedMs": 0,
+      "log": "work/build-cache/p13-fix19/integ/test-parts-pdf-font-fallback.mjs-native/run-2026-11-07T00-40-43-634Z.log",
+      "status": "not-run",
+      "scriptSha256": "34715a141cdfc1a29014ff5d28f2cfe5b51f211bbf48b47f4e4eedad7b6ac0bf",
+      "attempts": [
+        {
+          "script": "test-parts-pdf-font-fallback.mjs#native",
+          "command": [
+            "C:\\Program Files\\nodejs\\node.exe",
+            "scripts\\test-parts-pdf-font-fallback.mjs",
+            "--native"
+          ],
+          "group": "rust",
+          "code": null,
+          "notRun": "未启用真实 rust 环境（MOMO_QA_RUN_RUST=1）；隔离桩不能代替真实验收",
+          "exitCode": null,
+          "elapsedMs": 1,
+          "log": "work/build-cache/p13-fix19/integ/test-parts-pdf-font-fallback.mjs-native/run-2026-11-06T23-44-53-204Z.log",
+          "status": "not-run",
+          "scriptSha256": "34715a141cdfc1a29014ff5d28f2cfe5b51f211bbf48b47f4e4eedad7b6ac0bf"
+        }
+      ]
+    }
+  ],
+  "expectedFailureTable": [
+    {
+      "script": "test-vector-structured-joints.mjs",
+      "reason": "缺历史画板 1.png",
+      "signature": "ENOENT[\\s\\S]*转矢量测试[\\s\\S]*画板 1\\.png",
+      "actual": "expected-failure"
+    },
+    {
+      "script": "test-vector-structured-manual.mjs",
+      "reason": "缺历史画板 1.png",
+      "signature": "ENOENT[\\s\\S]*转矢量测试[\\s\\S]*画板 1\\.png",
+      "actual": "expected-failure"
+    },
+    {
+      "script": "test-vector-structured-refit.mjs",
+      "reason": "缺历史画板 1.png",
+      "signature": "ENOENT[\\s\\S]*转矢量测试[\\s\\S]*画板 1\\.png",
+      "actual": "expected-failure"
+    },
+    {
+      "script": "test-vector-svg-audit.mjs",
+      "reason": "缺 11 份真实 V2 SVG 夹具（当前为 0）；其余四个审计用例通过",
+      "fixtureAssertion": true,
+      "signature": "真实 V2 duck-192[\\s\\S]*ℹ pass 4[\\s\\S]*ℹ fail 1[\\s\\S]*0 !== 11[\\s\\S]*actual: 0,[\\s\\S]*expected: 11",
+      "actual": "expected-failure"
+    },
+    {
+      "script": "test-parts-clean.mjs",
+      "reason": "缺 P9b 冻结 partsClean.ts 历史源码夹具",
+      "signature": "ENOENT[\\s\\S]*p9b[\\s\\S]*partsClean\\.ts",
+      "actual": "expected-failure"
+    },
+    {
+      "script": "test-parts-mask.mjs",
+      "reason": "缺历史去字夹具 notext-p02.png",
+      "signature": "ENOENT[\\s\\S]*notext-p02\\.png",
+      "actual": "expected-failure"
+    },
+    {
+      "script": "test-vector-alpha-native.mjs",
+      "reason": "缺历史 duck-2880 / 画板原图",
+      "signature": "ENOENT[\\s\\S]*(duck-2880|画板)",
+      "actual": "expected-failure"
+    },
+    {
+      "script": "test-vector-structured-automatic.mjs",
+      "reason": "缺画板原图及历史语义证据",
+      "signature": "缺少本机证据目录",
+      "actual": "expected-failure"
+    },
+    {
+      "script": "test-vector-structured-parity.mjs",
+      "reason": "缺画板原图及历史语义证据",
+      "signature": "缺少本机证据目录",
+      "actual": "expected-failure"
+    },
+    {
+      "script": "test-vector-structured-simplify.mjs",
+      "reason": "缺历史 duck-192.png",
+      "signature": "ENOENT[\\s\\S]*duck-192\\.png",
+      "actual": "expected-failure"
+    },
+    {
+      "script": "test-vector-svg-structure.mjs",
+      "reason": "缺历史 duck-192.png",
+      "signature": "ENOENT[\\s\\S]*duck-192\\.png",
+      "actual": "expected-failure"
+    },
+    {
+      "script": "test-run-task-coverage.mjs",
+      "reason": "已知长任务登记清单与当前源码不一致",
+      "signature": "AssertionError",
+      "actual": "expected-failure"
+    },
+    {
+      "script": "test-vector-continuous-gradient-real.mjs",
+      "group": "newyear/auto",
+      "gates": [
+        "falseEdges"
+      ],
+      "actual": "expected-failure"
+    },
+    {
+      "script": "test-vector-continuous-gradient-real.mjs",
+      "group": "newyear/4",
+      "gates": [
+        "falseEdges"
+      ],
+      "actual": "expected-failure"
+    },
+    {
+      "script": "test-vector-continuous-gradient-real.mjs",
+      "group": "arch/auto",
+      "gates": [
+        "buildings",
+        "falseEdges"
+      ],
+      "actual": "expected-failure"
+    },
+    {
+      "script": "test-vector-continuous-gradient-real.mjs",
+      "group": "arch/2",
+      "gates": [
+        "buildings",
+        "falseEdges"
+      ],
+      "actual": "expected-failure"
+    },
+    {
+      "script": "test-vector-continuous-gradient-real.mjs",
+      "group": "arch/4",
+      "gates": [
+        "buildings",
+        "falseEdges"
+      ],
+      "actual": "expected-failure"
+    },
+    {
+      "script": "test-vector-continuous-gradient-real.mjs",
+      "group": "arch/8",
+      "gates": [
+        "buildings",
+        "falseEdges"
+      ],
+      "actual": "expected-failure"
+    }
+  ],
+  "oldEvidenceFiles": 545,
+  "productSha256": "eb9d732f428e6ecdff470d6a45f808a5e90dc955c2b549a48cdcde48079ea793",
+  "verificationInputs": {
+    "scripts": "3f0b908a987dd10ab64e4f4cfcd59d5b9306a703091f4ff540dba3395f3938f2",
+    "fixtures": "d6224da857a7c994b2882787d473084c551f83fbe206364c7829694486cbedd1",
+    "config": {
+      "package.json": "0de5866cc80114975b0b1240051aacd711b1cb489c288238e37ea506f8285e76",
+      "pnpm-lock.yaml": "348d6af35b31c70495d8990a6e7402f0c31723729e45c7cb3804fc4d1ab04d7d",
+      "package-lock.json": null,
+      "tsconfig.json": "3d14f8cf41c0d2cda26f545629e93765ebeb2845750c9945b701e2e0f9a7cfca",
+      "tsconfig.app.json": null,
+      "tsconfig.node.json": "6ec602b8aa146888c76f0b41ca3515f91f95919f6e6417a4670decaba8fcb982",
+      "vite.config.ts": "0aa97f7a7a9015cbdfc29164ab554c821a3d6617a3ca7a81f634a4ddd2987860"
+    },
+    "environment": "5a03e12f06711363245112b477c24ff8e005e780ad66e9e7d857ab9c045df25f",
+    "node": "v24.14.0"
+  },
+  "resumedFrom": "run-2026-11-06T23-44-53-204Z",
+  "passed": 144,
+  "expectedFailed": 13,
+  "failed": 0,
+  "notRun": 5,
+  "updatedAt": "2026-11-07T00:41:37.686Z",
+  "finishedAt": "2026-11-07T00:41:37.290Z",
+  "productUnchanged": true,
+  "oldEvidenceChanges": [],
+  "exitCode": 0
+}

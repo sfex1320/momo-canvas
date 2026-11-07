@@ -1,0 +1,17 @@
+{
+  "baseline": {
+    "objects": 37,
+    "anchors": 2018,
+    "mae": 10.02393238218344
+  },
+  "after": {
+    "objects": 37,
+    "anchors": 2018,
+    "mae": 10.02393238218344
+  },
+  "gates": {
+    "objects": true,
+    "anchors": true,
+    "mae": true
+  }
+}

@@ -1,0 +1,153 @@
+{
+  "changedFiles": [
+    {
+      "file": "src/core/aiPresets.ts",
+      "beforeSha256": "d79871a4c8c24897f39ccf2453a4dab462c76e5d1f91fd968d3375d888de10f5",
+      "afterSha256": "9f4a272283f700654f24405ff6d09eca83238c84ce0be556cc148cc7020ae189"
+    },
+    {
+      "file": "src/core/backgroundSession.ts",
+      "beforeSha256": "fd4471da370d0b1816e8f6ad4ede2f9a48f2503e0c37bd59986c487a14770016",
+      "afterSha256": "b6413c3d4822dd50a9ee62b785ad27bbf995beabfbd67386b8a674cd10cb78ee"
+    },
+    {
+      "file": "src/core/charPresets.ts",
+      "beforeSha256": "ad8dc5afba9f4c0553d1d76a2d31ae1a1f717e87db5b18d977ad605a20cdc466",
+      "afterSha256": "2d8129c25e550b1b1c7f204c19ebbc8c9d6954aba8a9d1f1838970bb075930c0"
+    },
+    {
+      "file": "src/core/codexBridge.ts",
+      "beforeSha256": "c8d97dc6c173a2ea975ea891e2945441ae7a3a4b00e9cd4bf19c19a80adc9f82",
+      "afterSha256": "3f66f2aa76f72a11322487b287cab03a5911b3eee40159b5a2d0650a773738b5"
+    },
+    {
+      "file": "src/core/comfyBindings.ts",
+      "beforeSha256": "83d2bf6d0a357bdfa6ed23d67ad88a9f855ace0110f1cb88d055898f233b0e8b",
+      "afterSha256": null
+    },
+    {
+      "file": "src/core/directorContinuity.ts",
+      "beforeSha256": "317d89ba466d86ec410d4f058dc97506ad7ff48b130c3a7fd8068f4dd5f66de9",
+      "afterSha256": "28201a7c2018c011738d267729bef726a2863d738155c7091049c35e1ce877f9"
+    },
+    {
+      "file": "src/core/directorExport.ts",
+      "beforeSha256": "4afc55410ad5644f99c1983b4a48adf41a49f1561016d04e42e147518a70a044",
+      "afterSha256": "8d28bec44745d357cafedef9c8590528b2edaca5497f4e1324d03c4aa314f7dc"
+    },
+    {
+      "file": "src/core/directorPrompt.ts",
+      "beforeSha256": "99f1578c54d9b3c07509212c87154baf7692de65ede2f3e361d6c7b3b9e58e64",
+      "afterSha256": "e4518ba4f65fd8bb39aee97e891697db5b34bba10fcdfc5991ca9d35d5b6f842"
+    },
+    {
+      "file": "src/core/directorQuick.ts",
+      "beforeSha256": "ac3aac270d90ca8beaa036c805442522e3ec7d8b88226bdf9c241cd9f283e98e",
+      "afterSha256": null
+    },
+    {
+      "file": "src/core/directorRefs.ts",
+      "beforeSha256": "f5f2892bac50da6e9cf30d312e59f9ed06e4cff62ab66620812909009b45f9dc",
+      "afterSha256": "903e21aa0585f56cb4776076070e38845265f3f4da038dc86d7bbe386af110f6"
+    },
+    {
+      "file": "src/core/directorTimeline.ts",
+      "beforeSha256": "48ed62e02136c5bfbe76ee78b8d88bbee87c8e24bb8a656763455101ca3062d0",
+      "afterSha256": "34c1eaa09794dd047db39eab21aff06c3e0dc0030560913f16f7e57c73fe9948"
+    },
+    {
+      "file": "src/core/elementFlatPlan.ts",
+      "beforeSha256": "0740c4bd76c7b95c595105114d5f94a7c27f0655ef9f61d7ee85721e97a7bf2f",
+      "afterSha256": "9e92da91d58edce69436434f382e547085f36702dd0c7c88e86901831f4d9786"
+    },
+    {
+      "file": "src/core/elementSplit.ts",
+      "beforeSha256": "ff03e038c98e7150a010da9bd89b259b9179dfad71d316fde486f4f7db3b6eb9",
+      "afterSha256": "1bc6518f18fc4afec7a92bddaeb6a251577469a96ad800df0cf7f3e07fa3891c"
+    },
+    {
+      "file": "src/core/gridPresets.ts",
+      "beforeSha256": "1a513ee85fb97924e8f2fcd07973507756fdd8444a04e97c34fb3fad7c88303c",
+      "afterSha256": "d57d40c5e35914bfd35a6e43a24bc8e4ed011073e7523e7ef7abac7e1aac7cb6"
+    },
+    {
+      "file": "src/core/imageInfo.ts",
+      "beforeSha256": "7284094ab54483c4af28d7e95886e2f3de13eb69cd1bc2b02de7cdd9e4ce8d4b",
+      "afterSha256": "8e68c3bf0263994c784766c1857f3a0d18d35afaf25ada16162eec76f70bc52c"
+    },
+    {
+      "file": "src/core/lnk.ts",
+      "beforeSha256": "7eb5b00d86faabc3255d995bcd033e73c378a57e59f16212c1e3fa18c8dd5edf",
+      "afterSha256": null
+    },
+    {
+      "file": "src/core/localModelRegistry.ts",
+      "beforeSha256": "3c3fed38ad664246894ab969d3a050045d7a67b73fb1221ac23769d6edf8b5e8",
+      "afterSha256": "7c3918223808160bc9930c7dcea4a640b74a5eda0a629d8f8f718b5c84df76be"
+    },
+    {
+      "file": "src/core/retry.ts",
+      "beforeSha256": "247f8bcff79b5cbf2463814b77866d00728d1b9ae9eb4288d7b75a1086b5c768",
+      "afterSha256": "616e2311733af0b695782c7b53e7f7afc536c1857e08e33b47d4ededdf547f89"
+    },
+    {
+      "file": "src/core/runControl.ts",
+      "beforeSha256": "ac9f110113c497e8b7943106b9c8813a27a40482ac905aaefb16fad336381b19",
+      "afterSha256": "78cf51c0cfdf49c53b3fdbff8bb7b366c70ec1b4f1f382d687ee5e3712d46697"
+    },
+    {
+      "file": "src/core/services/webSearch.ts",
+      "beforeSha256": "837c27ffcd3fdf19e13b998c81e5215275bd6ee9c93cb17ae054f888c8158c8a",
+      "afterSha256": "3fea9a066af65c30ec924b6098f9b01eb6175237d594f4af26c44bf0b4a8793b"
+    },
+    {
+      "file": "src/core/skillEngine.ts",
+      "beforeSha256": "892c6c5894d9e47e9cb32a59490a5d05f024e81b4dae37d720803e50fc2ec693",
+      "afterSha256": "8978c68c500ec2128fab2429c463fac5a8e78920ebe3addbc39db34a579a455f"
+    },
+    {
+      "file": "src/core/studio/imageStudio.ts",
+      "beforeSha256": "da0819c8e6d08e5ca987a0e289f5fa307da4ec7e866e7cd964fedd9b9b987f02",
+      "afterSha256": "0972e186e1ea476480d896842c461d2ccf0e8a296eea53152198beb3bb854586"
+    },
+    {
+      "file": "src/core/studio/skillRoute.ts",
+      "beforeSha256": "9e29c82669bdac665592ca6bfb75f50649a94f87d5c1315283464c404bb51f87",
+      "afterSha256": "766bc56caa349d1e1b033401f59144c52e6eb5925060efc0c783097804580e5a"
+    },
+    {
+      "file": "src/core/studio/videoSpec.ts",
+      "beforeSha256": "c69fd0cbd83736a4894bb3224889cb22a64e9ba91ad9805fb0bcbd6d6107362d",
+      "afterSha256": "16576e37c85a407d241557ac655c7978961b88e289981ff765d42853c2051f28"
+    },
+    {
+      "file": "src/core/utils.ts",
+      "beforeSha256": "827c53cc6d13700d43cc911e6d24a2dbd3560b908a4494bef5e7ff8b0eb25993",
+      "afterSha256": "67f6d449caddc7e0cd501e7838581503e83a44974db645ebace5dc018c4028f0"
+    },
+    {
+      "file": "src/modules/canvas/NodeShell.tsx",
+      "beforeSha256": "5bfc05ca5674fbfa87d7f33c18b65eff40528957d1f0c4d1560232863ed969e3",
+      "afterSha256": "c8add1878b79facf00dee63cc88b21c0159882d8e311b4d2b798ca918bac8791"
+    },
+    {
+      "file": "src/modules/settings/SetUI.tsx",
+      "beforeSha256": "9e64229e17256e7dd2baab31b89b294ca23997b8eafc3b6ca0064dc2df184bf2",
+      "afterSha256": "f1ffe613e1d4c178b19237aa949cd07748d7c0b4740ca2b93bc06d88dcf16c15"
+    },
+    {
+      "file": "src/modules/settings/shared.tsx",
+      "beforeSha256": "966deba32ee23f37763a3b123af15029a7c76dee2f24835f5baa72f4b39d3f21",
+      "afterSha256": "7166f37bdeff74bddf12b0e560d0c1145567bba295509e5d45e2800d8a94cc99"
+    }
+  ],
+  "unexpectedChanges": [],
+  "unexpectedNewTextFiles": [],
+  "expectedAfterHashMismatches": [],
+  "diffAddedLines": 2,
+  "nonDeletionFiles": [],
+  "protectedChanges": [],
+  "pureDeletion": true,
+  "note": "清除具名 import 中的孤立项会显示为整行 -/+；每份结果仍是原始字节的子序列，并与审核删除范围的 SHA256 一致。",
+  "baselineTree": "b5afa6673cbef38b7835831c3c8cd50e74a5c02e"
+}

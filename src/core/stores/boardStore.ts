@@ -20,7 +20,7 @@ import {
   type EdgeChange,
   type Connection,
 } from "@xyflow/react";
-import type { AppNode, BoardMeta, GroupData, GroupLayoutMode, NodeKind, PortType, AgentInputGroupScopeProof } from "../types";
+import type { AppNode, BoardMeta, GroupData, GroupLayoutMode, ImageData, NodeKind, PortType, AgentInputGroupScopeProof } from "../types";
 import { absoluteNodePosition, GROUP_BODY_TOP, GROUP_PADDING as GP_PAD, groupNodeSize, isOrdinaryGroup, layoutGroupMembers, shrinkGroupGeometry } from "../groupLayout";
 import { uid } from "../utils";
 import { abortNode, abortNodeTasks, configureRunTaskContext, useRunTasks, taskSignal } from "../runControl";
@@ -273,6 +273,8 @@ type BoardState = {
   onNodesChange: (changes: NodeChange<AppNode>[]) => void;
   onEdgesChange: (changes: EdgeChange[]) => void;
   onConnect: (conn: Connection) => void;
+  /** 旧平面稿只补一次溯源线；linked 标记独立于线，尊重用户手动删线。 */
+  repairPlanarSheetLinks: (boardId?: string) => void;
   /** 显式输入更新：精确CAS、一次强撤销，只替换一个入边来源。 */
   replaceNodeInputEdges: (boardId: string, targetId: string, expected: Edge[], replacement: Edge[], groupScope?:AgentInputGroupScopeProof,mappedScope?:import('../types').AgentComfyMappedInputScope,referenceTransition?:import('../types').AgentInputRebindRecord) => void;
   /** 显式消费者集合：全部核对后，一个同步CAS和一个撤销快照，不逐项产生部分成功。 */
@@ -457,14 +459,15 @@ function normOutHandle(h?: string | null): string {
 function sanitizeEdges(edges: Edge[], nodes: AppNode[]): Edge[] {
   const byId = new Map(nodes.map((n) => [n.id, n]));
   // 无输入口的类型（源素材/便签）：指向它们的边一律是旧数据残留（如旧编辑节点转成图片节点后的入边），丢弃；
-  // 分镜切片图片节点（storyTile）带可见输入口（连线来自原图，纯溯源展示），例外保留
+  // 分镜切片和平面总稿带可见输入口，原图溯源线例外保留。
   const noInput = new Set(
     nodes
       .filter(
         (n) =>
           n.type !== "group" &&
           !Object.keys(NODE_INPUTS[n.type as NodeKind] ?? {}).length &&
-          !(n.data as Record<string, unknown> | undefined)?.storyTile,
+          !(n.data as Record<string, unknown> | undefined)?.storyTile &&
+          !(n.type === 'image' && (n.data as ImageData)?.planarSheet),
       )
       .map((n) => n.id),
   );
@@ -484,6 +487,21 @@ function sanitizeEdges(edges: Edge[], nodes: AppNode[]): Edge[] {
     out.push(sh === e.sourceHandle && th === e.targetHandle ? e : { ...e, sourceHandle: sh, targetHandle: th });
   }
   return out;
+}
+
+/** 补线与标记在同一次状态更新中完成，不修改草稿、结果或撤销历史。 */
+function repairPlanarLinks(nodes: AppNode[], edges: Edge[]): Snapshot {
+  const ids = new Set(nodes.map(n=>n.id)), pairs = new Set(edges.map(e=>`${e.source}|${e.target}`));
+  const added: Edge[] = []; let changed = false;
+  const next = nodes.map(n=>{
+    const meta = n.type === 'image' ? (n.data as ImageData).planarSheet : undefined;
+    if (!meta || meta.linked || meta.sourceNodeId === n.id || !ids.has(meta.sourceNodeId)) return n;
+    const key = `${meta.sourceNodeId}|${n.id}`;
+    if (!pairs.has(key)) {added.push({id:`e_${uid(8)}`,source:meta.sourceNodeId,target:n.id,sourceHandle:'out',targetHandle:'in',className:'',interactionWidth:28});pairs.add(key);}
+    changed = true;
+    return {...n,data:{...n.data,planarSheet:{...meta,linked:true}}} as AppNode;
+  });
+  return {nodes:changed?next:nodes,edges:added.length?[...edges,...added]:edges};
 }
 
 /** 端口统一单色后，连线不再按类型上色；保留函数供旧调用点引用，统一返回空类名 */
@@ -824,15 +842,17 @@ export const useBoard = create<BoardState>((set, get) => {
           const activeId = saved.boards[saved.activeId] ? saved.activeId : saved.order[0];
           const cur = saved.boards[activeId];
           const { nodes, freshlyInterrupted } = sanitizeNodes(cur?.nodes ?? []);
+          const graph = repairPlanarLinks(nodes, sanitizeEdges(cur?.edges ?? [], nodes));
           set({
             boards: saved.boards,
             order: saved.order,
             activeId,
             archived: saved.archived ?? {},
-            nodes,
-            edges: sanitizeEdges(cur?.edges ?? [], nodes),
+            ...graph,
             loaded: true,
           });
+          // 首次补线即落盘；用户无需再编辑，下一次加载也能识别已迁移关系。
+          if (graph.nodes !== nodes) persist();
           // 上次退出时有任务在运行 → 明确告知，而不是静默消失。
           // 只对"这次新检测到的中断"弹一次（freshlyInterrupted），不再扫持久的 error 字段——
           // 否则首次标记后 error 被落盘，之后每次启动都会重复弹窗+报错音（死循环）。
@@ -845,6 +865,14 @@ export const useBoard = create<BoardState>((set, get) => {
         const b = makeBoard("画布 1");
         set({ boards: { [b.meta.id]: b }, order: [b.meta.id], activeId: b.meta.id, nodes: [], edges: [], loaded: true });
       })()),
+
+    repairPlanarSheetLinks: (boardId) => {
+      const state=get(),id=boardId??state.activeId,board=state.boards[id];if(!board)return;
+      const nodes=id===state.activeId?state.nodes:board.nodes,edges=id===state.activeId?state.edges:board.edges;
+      const graph=repairPlanarLinks(nodes,edges);if(graph.nodes===nodes&&graph.edges===edges)return;
+      if(id===state.activeId)set(graph);else set({boards:{...state.boards,[id]:{...board,...graph}}});
+      persist();
+    },
 
     setViewport: (vp) => {
       const { boards, activeId } = get();
@@ -1762,6 +1790,9 @@ export const useBoard = create<BoardState>((set, get) => {
         delete d.inputSig;
         delete d.rev;
         delete d.fallbackModel;
+        // 来源与总稿一起复制时，溯源元数据和已复制的线使用同一组新 ID。
+        const planar=(n.data as ImageData).planarSheet;
+        if(n.type==='image'&&planar&&map.has(planar.sourceNodeId))d.planarSheet={...planar,sourceNodeId:map.get(planar.sourceNodeId)!};
         // 导演台副本清空 projectId，让 DirectorNode 的 effect 自动建新项目（避免两节点共用一个项目）
         if (n.type === "director") {
           delete d.projectId;
@@ -1822,7 +1853,7 @@ export const useBoard = create<BoardState>((set, get) => {
       // markInterrupted=false：本会话切走时仍在跑的任务还会继续（updateData 会写回它所属画布），
       // 切回来不能把它误标成「任务中断」
       const { nodes: nextNodes } = sanitizeNodes(next.nodes, false);
-      set({ boards: stash, activeId: id, nodes: nextNodes, edges: sanitizeEdges(next.edges, nextNodes) });
+      set({ boards: stash, activeId: id, ...repairPlanarLinks(nextNodes, sanitizeEdges(next.edges, nextNodes)) });
       persist();
     },
 
@@ -1858,8 +1889,7 @@ export const useBoard = create<BoardState>((set, get) => {
           order: nextOrder,
           activeId: nid,
           archived: nextArchived,
-          nodes: nbNodes,
-          edges: sanitizeEdges(nb.edges, nbNodes),
+          ...repairPlanarLinks(nbNodes, sanitizeEdges(nb.edges, nbNodes)),
         });
       } else {
         set({ boards: nextBoards, order: nextOrder, archived: nextArchived });

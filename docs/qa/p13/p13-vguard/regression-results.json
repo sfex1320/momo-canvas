@@ -1,0 +1,112 @@
+{
+  "rows": [
+    {
+      "name": "test-vector-gradient-cache",
+      "command": "node scripts/test-vector-gradient-cache.mjs",
+      "exitCode": 0,
+      "elapsedMs": 5924.3993,
+      "sourceHash": "f983efdf70baf6fc42b7b926024055655f5a827f747b2fb851d50600ad9cc2af",
+      "sourceUnchanged": true,
+      "log": "work/build-cache/p13-vguard/test-vector-gradient-cache.log"
+    },
+    {
+      "name": "test-vector-gradient-narrow-band",
+      "command": "node scripts/test-vector-gradient-narrow-band.mjs",
+      "exitCode": 0,
+      "elapsedMs": 1569.8553000000002,
+      "sourceHash": "f983efdf70baf6fc42b7b926024055655f5a827f747b2fb851d50600ad9cc2af",
+      "sourceUnchanged": true,
+      "log": "work/build-cache/p13-vguard/test-vector-gradient-narrow-band.log"
+    },
+    {
+      "name": "test-vector-vguard-rollback",
+      "command": "node scripts/test-vector-vguard-rollback.mjs",
+      "exitCode": 0,
+      "elapsedMs": 1544.5091999999995,
+      "sourceHash": "f983efdf70baf6fc42b7b926024055655f5a827f747b2fb851d50600ad9cc2af",
+      "sourceUnchanged": true,
+      "log": "work/build-cache/p13-vguard/test-vector-vguard-rollback.log"
+    },
+    {
+      "name": "test-vector-continuous-gradient",
+      "command": "node scripts/test-vector-continuous-gradient.mjs",
+      "exitCode": 0,
+      "elapsedMs": 36776.8407,
+      "sourceHash": "f983efdf70baf6fc42b7b926024055655f5a827f747b2fb851d50600ad9cc2af",
+      "sourceUnchanged": true,
+      "log": "work/build-cache/p13-vguard/test-vector-continuous-gradient.log"
+    },
+    {
+      "name": "test-vector-structure-optimize",
+      "command": "node scripts/test-vector-structure-optimize.mjs",
+      "exitCode": 0,
+      "elapsedMs": 3246.0520000000033,
+      "sourceHash": "f983efdf70baf6fc42b7b926024055655f5a827f747b2fb851d50600ad9cc2af",
+      "sourceUnchanged": true,
+      "log": "work/build-cache/p13-vguard/test-vector-structure-optimize.log"
+    },
+    {
+      "name": "test-vector-structure-optimize-fallback",
+      "command": "node scripts/test-vector-structure-optimize-fallback.mjs",
+      "exitCode": 0,
+      "elapsedMs": 4434.999500000005,
+      "sourceHash": "f983efdf70baf6fc42b7b926024055655f5a827f747b2fb851d50600ad9cc2af",
+      "sourceUnchanged": true,
+      "log": "work/build-cache/p13-vguard/test-vector-structure-optimize-fallback.log"
+    },
+    {
+      "name": "test-vector-structure-optimize-real",
+      "command": "node scripts/test-vector-structure-optimize-real.mjs",
+      "exitCode": 0,
+      "elapsedMs": 110579.5069,
+      "sourceHash": "f983efdf70baf6fc42b7b926024055655f5a827f747b2fb851d50600ad9cc2af",
+      "sourceUnchanged": true,
+      "log": "work/build-cache/p13-vguard/test-vector-structure-optimize-real.log"
+    },
+    {
+      "name": "test-vector-color-merge",
+      "command": "node scripts/test-vector-color-merge.mjs",
+      "exitCode": 0,
+      "elapsedMs": 2791.184799999988,
+      "sourceHash": "f983efdf70baf6fc42b7b926024055655f5a827f747b2fb851d50600ad9cc2af",
+      "sourceUnchanged": true,
+      "log": "work/build-cache/p13-vguard/test-vector-color-merge.log"
+    },
+    {
+      "name": "test-vector-auto-hue",
+      "command": "node scripts/test-vector-auto-hue.mjs",
+      "exitCode": 0,
+      "elapsedMs": 65445.66649999999,
+      "sourceHash": "f983efdf70baf6fc42b7b926024055655f5a827f747b2fb851d50600ad9cc2af",
+      "sourceUnchanged": true,
+      "log": "work/build-cache/p13-vguard/test-vector-auto-hue.log"
+    },
+    {
+      "name": "test-vector-structured-gradient",
+      "command": "node scripts/test-vector-structured-gradient.mjs",
+      "exitCode": 0,
+      "elapsedMs": 42172.905299999984,
+      "sourceHash": "f983efdf70baf6fc42b7b926024055655f5a827f747b2fb851d50600ad9cc2af",
+      "sourceUnchanged": true,
+      "log": "work/build-cache/p13-vguard/test-vector-structured-gradient.log"
+    },
+    {
+      "name": "test-vector-parts",
+      "command": "node scripts/test-vector-parts.mjs",
+      "exitCode": 0,
+      "elapsedMs": 1158.3665000000037,
+      "sourceHash": "f983efdf70baf6fc42b7b926024055655f5a827f747b2fb851d50600ad9cc2af",
+      "sourceUnchanged": true,
+      "log": "work/build-cache/p13-vguard/test-vector-parts.log"
+    },
+    {
+      "name": "test-vector-structure-optimize-off-baseline",
+      "command": "node scripts/test-vector-structure-optimize-off-baseline.mjs",
+      "exitCode": 0,
+      "elapsedMs": 4237.28879999998,
+      "sourceHash": "f983efdf70baf6fc42b7b926024055655f5a827f747b2fb851d50600ad9cc2af",
+      "sourceUnchanged": true,
+      "log": "work/build-cache/p13-vguard/test-vector-structure-optimize-off-baseline.log"
+    }
+  ]
+}

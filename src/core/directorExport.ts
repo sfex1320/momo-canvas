@@ -13,7 +13,6 @@ import { useDirector } from "./stores/directorStore";
 import { assetUrl } from "./services/assetFiles";
 import { uid } from "./utils";
 import { pushError } from "./stores/uiStore";
-import { deriveTimeline } from "./directorEngine";
 import type { DirectorProject, DirectorAudioTrack, DirectorAudioKind, DirectorTimelineEntry, DirectorSegment } from "./types";
 
 /* ================ 时长策略（方案 §23.5） ================ */
@@ -406,96 +405,4 @@ export function createAudioTrack(
     audioTracks: [...(proj.audioTracks ?? []), track],
   });
   return track;
-}
-
-/** 把音频轨道按时间线导出为资产地址列表（供 SeqPlayer 预览或交付） */
-export function collectAudioUrls(project: DirectorProject): string[] {
-  const assets = useAssets.getState().items;
-  const urls: string[] = [];
-  for (const track of project.audioTracks ?? []) {
-    if (!track.assetId) continue;
-    const asset = assets.find((a) => a.id === track.assetId);
-    if (asset) urls.push(assetUrl(asset.path));
-  }
-  return urls;
-}
-
-/* ================ 剪映稳定交付包（公开格式，方案 §23.6） ================ */
-
-/** 秒 → SRT 时间码（HH:MM:SS,mmm） */
-function srtTime(sec: number): string {
-  const h = Math.floor(sec / 3600);
-  const m = Math.floor((sec % 3600) / 60);
-  const s = Math.floor(sec % 60);
-  const ms = Math.round((sec - Math.floor(sec)) * 1000);
-  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")},${String(ms).padStart(3, "0")}`;
-}
-
-/** 从项目对白生成 SRT 字幕文本（按时间线顺序，只含采用片段） */
-export function generateSrt(project: DirectorProject): string {
-  const dialogueTracks = (project.audioTracks ?? []).filter((t) => t.kind === "dialogue" || t.kind === "narration");
-  if (!dialogueTracks.length) return "";
-  const lines: string[] = [];
-  let idx = 1;
-  let cursor = 0;
-  // 按 deriveTimeline（只含采用片段，与视频轨一致）累加，缺片不会造成字幕错位
-  for (const entry of deriveTimeline(project)) {
-    const seg = findSegment(project, entry.segmentId);
-    if (!seg) continue;
-    const track = dialogueTracks.find((t) => t.segmentId === seg.id);
-    if (!track || !track.text.trim()) {
-      cursor += entry.durationSec;
-      continue;
-    }
-    lines.push(String(idx++));
-    lines.push(`${srtTime(cursor)} --> ${srtTime(cursor + entry.durationSec)}`);
-    lines.push(track.text);
-    lines.push("");
-    cursor += entry.durationSec;
-  }
-  return lines.join("\n");
-}
-
-/** 生成镜头清单 CSV（可在 Excel / 剪映 / Premiere 参考用） */
-export function generateShotList(project: DirectorProject): string {
-  const rows: string[] = ["序号,场景,片段摘要,时长(秒),景别,机位,动作,采用状态"];
-  let i = 1;
-  for (const scene of project.scenes) {
-    for (const seg of scene.segments) {
-      const approved = seg.takes?.some((t) => t.id === seg.approvedTakeId && t.status === "done");
-      for (const shot of seg.shots) {
-        rows.push([
-          i++,
-          csvField(scene.location),
-          csvField(seg.summary),
-          seg.durationSec,
-          csvField(shot.shotSize),
-          csvField(shot.camera),
-          csvField(shot.action),
-          approved ? "已采用" : "缺片",
-        ].join(","));
-      }
-    }
-  }
-  return rows.join("\n");
-}
-
-function csvField(s: string): string {
-  const needs = /[",\n\r]/.test(s);
-  return needs ? `"${s.replace(/"/g, '""')}"` : s;
-}
-
-/** 生成项目清单 JSON（含元数据 + 时间线 + 音频轨道） */
-export function generateProjectManifest(project: DirectorProject): string {
-  return JSON.stringify({
-    projectName: project.name,
-    targetDurationSec: project.targetDurationSec,
-    aspect: project.aspect,
-    scenes: project.scenes.length,
-    segments: project.scenes.reduce((n, s) => n + s.segments.length, 0),
-    characters: project.characters,
-    timeline: project.timeline,
-    audioTracks: project.audioTracks?.map((t) => ({ kind: t.kind, text: t.text, segmentId: t.segmentId })),
-    exportedAt: new Date().toISOString(),
-  }, null, 2);
 }

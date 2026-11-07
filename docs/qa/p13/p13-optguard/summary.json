@@ -1,0 +1,259 @@
+{
+  "baseline": "b33b6081d35537b87e33ebb6b22f2f30071edf17",
+  "sourceSha256": "650aadea2456eb11a4cf4b554fa2180936e2a258b69e498f1b827c6dfbe21b55",
+  "sourceUnchanged": true,
+  "exitCode": 0,
+  "checks": 16,
+  "results": [
+    {
+      "script": "tsc",
+      "exitCode": 0,
+      "status": "passed",
+      "elapsedMs": 37591,
+      "log": "work/build-cache/p13-optguard/verified2-regressions/tsc/run-2026-11-07T04-30-28-872Z.log",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "node_modules/typescript/bin/tsc",
+        "--noEmit"
+      ]
+    },
+    {
+      "script": "build",
+      "exitCode": 0,
+      "status": "passed",
+      "elapsedMs": 55714,
+      "log": "work/build-cache/p13-optguard/verified2-regressions/build/run-2026-11-07T04-30-28-872Z.log",
+      "command": [
+        "powershell.exe",
+        "-NoProfile",
+        "-NonInteractive",
+        "-Command",
+        "& npm.cmd run build -- --configLoader runner --outDir 'work/build-cache/p13-optguard/verified2-regressions/dist'"
+      ]
+    },
+    {
+      "script": "test-p13-integ-driver.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "elapsedMs": 1803,
+      "log": "work/build-cache/p13-optguard/verified2-regressions/test-p13-integ-driver/run-2026-11-07T04-30-28-872Z.log",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-p13-integ-driver.mjs"
+      ],
+      "scriptSha256": "c76c360d286cbc0bd3cc95d556220a1c5d0c550506b8ff358023cc4c07f53502"
+    },
+    {
+      "script": "test-vector-color-merge.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "elapsedMs": 2800,
+      "log": "work/build-cache/p13-optguard/verified2-regressions/test-vector-color-merge/run-2026-11-07T04-30-28-872Z.log",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-color-merge.mjs"
+      ],
+      "scriptSha256": "69533fed6f3fba754815afdfc977baf781dbfe6dbe9962792207bfc03c15da83"
+    },
+    {
+      "script": "test-vector-continuous-gradient.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "elapsedMs": 47370,
+      "log": "work/build-cache/p13-optguard/verified2-regressions/test-vector-continuous-gradient/run-2026-11-07T04-30-28-872Z.log",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-continuous-gradient.mjs"
+      ],
+      "scriptSha256": "4741beb111bdc19662c1e46e136f68ea4f7e6bbb8aab76b53275f26feab8d129"
+    },
+    {
+      "script": "test-vector-optimize-visible-blocks.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "elapsedMs": 5665,
+      "log": "work/build-cache/p13-optguard/verified2-regressions/test-vector-optimize-visible-blocks/run-2026-11-07T04-30-28-872Z.log",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-optimize-visible-blocks.mjs"
+      ],
+      "scriptSha256": "493b5fbe2a799e9894233ffd6e8dfd6cdb094a8824b12e37c02527b63bb306fd"
+    },
+    {
+      "script": "test-vector-rebuild-dpi.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "elapsedMs": 45642,
+      "log": "work/build-cache/p13-optguard/verified2-regressions/test-vector-rebuild-dpi/run-2026-11-07T04-30-28-872Z.log",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-rebuild-dpi.mjs"
+      ],
+      "scriptSha256": "239236ee70517789fae25e3158e6f7653c9b4a15c3ba0240744aee0797b79dfd"
+    },
+    {
+      "script": "test-vector-reference-redraw-budget.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "elapsedMs": 621,
+      "log": "work/build-cache/p13-optguard/verified2-regressions/test-vector-reference-redraw-budget/run-2026-11-07T04-30-28-872Z.log",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-reference-redraw-budget.mjs"
+      ],
+      "scriptSha256": "87d3a0deede7ac4b79c26c044a58d29b88220f116db8551e9dfb0b49bdd78379",
+      "timingSensitive": true,
+      "timingAttempts": [
+        {
+          "attempt": 1,
+          "code": 0,
+          "signal": null,
+          "timedOut": false,
+          "elapsedMs": 620
+        }
+      ],
+      "passedAfterRetry": false
+    },
+    {
+      "script": "test-vector-structure-optimize-fallback.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "elapsedMs": 4975,
+      "log": "work/build-cache/p13-optguard/verified2-regressions/test-vector-structure-optimize-fallback/run-2026-11-07T04-30-28-872Z.log",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-structure-optimize-fallback.mjs"
+      ],
+      "scriptSha256": "5bf2c8adf677da2c13dac3268bc07c0b2a9fe74405c5bf37c68a4195d3794ff3"
+    },
+    {
+      "script": "test-vector-structure-optimize-off-baseline.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "elapsedMs": 5119,
+      "log": "work/build-cache/p13-optguard/verified2-regressions/test-vector-structure-optimize-off-baseline/run-2026-11-07T04-30-28-872Z.log",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-structure-optimize-off-baseline.mjs"
+      ],
+      "scriptSha256": "768a08fc79b56f95c4737de20b3586a5146e1066b3e5499da6c8a76deaaab431"
+    },
+    {
+      "script": "test-vector-structure-optimize.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "elapsedMs": 3268,
+      "log": "work/build-cache/p13-optguard/verified2-regressions/test-vector-structure-optimize/run-2026-11-07T04-30-28-872Z.log",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-structure-optimize.mjs"
+      ],
+      "scriptSha256": "f3d589ea6622b2914441857f1d75cfa96650a1186c63fdf2149965d1a30b0a89"
+    },
+    {
+      "script": "test-vector-structured-parity.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "elapsedMs": 163351,
+      "log": "work/build-cache/p13-optguard/verified2-regressions/test-vector-structured-parity/run-2026-11-07T04-30-28-872Z.log",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-structured-parity.mjs"
+      ],
+      "scriptSha256": "2509c20421f3e3df8f34c3c0026b288ab1d2f71521db69fe7cab39614dfc1962"
+    },
+    {
+      "script": "test-vector-svg-structure.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "elapsedMs": 6358,
+      "log": "work/build-cache/p13-optguard/verified2-regressions/test-vector-svg-structure/run-2026-11-07T04-30-28-872Z.log",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-svg-structure.mjs"
+      ],
+      "scriptSha256": "376b291fb03334747f2818ab03ff998352fa98adc7bdefebd9db51519df91fec"
+    },
+    {
+      "script": "test-vector-vguard-rollback.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "elapsedMs": 1592,
+      "log": "work/build-cache/p13-optguard/verified2-regressions/test-vector-vguard-rollback/run-2026-11-07T04-30-28-872Z.log",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-vguard-rollback.mjs"
+      ],
+      "scriptSha256": "92d78e2ac9e385e78848ed12d27e6b5c506d7072c3171ef5bb9652c8f3a2f42a"
+    },
+    {
+      "script": "test-vector-structured-refit.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "elapsedMs": 311983,
+      "log": "work/build-cache/p13-optguard/verified2-refit/test-vector-structured-refit/run-2026-11-07T04-30-28-712Z.log",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts\\test-vector-structured-refit.mjs"
+      ],
+      "scriptSha256": "8c8d85ba65d0b557e189e4488d329089ce4d57ee712efeab8b7377353ebc3ef5"
+    },
+    {
+      "script": "test-vector-optimize-visual-scan.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "elapsedMs": 1410522.1936035156,
+      "groups": 32,
+      "log": "work/build-cache/p13-optguard/verified2-scan.log",
+      "scriptSha256": "6d909993f49057b8d8175020085026a9c5ddb491c7357780feda64eb389dfd17"
+    }
+  ],
+  "visualScan": {
+    "groups": 32,
+    "failures": [],
+    "guardCost": {
+      "minMs": 0.14620000001741573,
+      "medianMs": 8.058749999967404,
+      "maxMs": 86.39339999994263,
+      "additionalRenders": 0,
+      "scope": "32组全尺寸RGBA，按扫描更严格的半径2独立计时；实际优化缩放半径与核心数另见各行 effectiveRadius/effectiveCorePixels。并非端到端耗时差。"
+    }
+  },
+  "timingSensitiveTests": [
+    {
+      "script": "test-vector-reference-redraw-budget.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "timingAttempts": [
+        {
+          "attempt": 1,
+          "code": 0,
+          "signal": null,
+          "timedOut": false,
+          "elapsedMs": 620
+        }
+      ],
+      "passedAfterRetry": false,
+      "log": "work/build-cache/p13-optguard/verified2-regressions/test-vector-reference-redraw-budget/run-2026-11-07T04-30-28-872Z.log"
+    }
+  ],
+  "developmentFailures": [
+    {
+      "phase": "仅新增回归，未加门",
+      "result": "复合点阵遮挡、透明白色消失及门函数缺失三项失败；随后新增门通过"
+    },
+    {
+      "phase": "仅新增门，未修根因",
+      "result": "真实小鸭668核心像素被拦，退回后0核心；见 guard-before-root-fix.json"
+    },
+    {
+      "phase": "首轮集成回归",
+      "result": "轻透明渐变被错误均值承托遮住；嵌套墨迹合并违背3对象合同；refit临时目录ENOENT。三项已修复并重新完整验收。"
+    },
+    {
+      "phase": "第一次32组扫描",
+      "result": "32组核心门均通过，但金色气球叠放自动配置13521锚点超过13257，扫描退出1。确认多退回一条264锚点路径；调整逐对象与全图核心处理顺序后重新完整扫描，保持原门限与原断言。"
+    }
+  ],
+  "reusedWorkerOrCiResults": false
+}

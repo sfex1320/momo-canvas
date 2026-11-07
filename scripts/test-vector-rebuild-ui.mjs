@@ -101,7 +101,7 @@ ok("QA 页 DEV 装载含运行/竖图/宽条/CAS只读预设与 document 统计�
 console.log("[2] 真实 DOM 行为测试（Playwright + 隔离 Vite，仅 QA 布局页）");
 const RUNTIME_NM = "C:/Users/96311/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules";
 const CHROME = "C:/Program Files/Google/Chrome/Application/chrome.exe";
-const PORT = 1430;
+const PORT = Number(process.env.MOMO_QA_PORT??1430);
 const BASE = `http://[::1]:${PORT}`;
 let viteProc = null;
 let browser = null;

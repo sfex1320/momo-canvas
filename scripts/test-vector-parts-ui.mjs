@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import {createServer} from 'vite';
+import {createServer} from './qa/p13-integ-vite.mjs';
 import {pathToFileURL} from 'node:url';
 const root=process.cwd(),out=path.resolve(process.env.MOMO_QA_EVIDENCE??'work/build-cache/vr-i2-shots'),tmp=process.env.TEMP??path.resolve('work/build-cache/p11-w6'),port=Number(process.env.MOMO_QA_PORT??1432);
 await fs.mkdir(out,{recursive:true});await fs.mkdir(tmp,{recursive:true});

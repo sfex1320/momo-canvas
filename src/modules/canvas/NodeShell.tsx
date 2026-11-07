@@ -311,9 +311,6 @@ export const PortOut = (_props?: { kind?: "text" | "image" | "video" | "audio"; 
 );
 /* 旧名保留为 PortIn 别名，便于单口节点零改动；多口节点务必改用单个 <PortIn/>（同节点多个 id="in" 会冲突） */
 export const PortTextIn = PortIn;
-export const PortImageIn = PortIn;
-export const PortVideoIn = PortIn;
-export const PortAudioIn = PortIn;
 
 /** 统一主结果预览入口，和选择节点/打开参数面板分离。 */
 const NodePreview = memo(function NodePreview({ id }: { id: string }) {

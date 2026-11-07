@@ -1,0 +1,120 @@
+{
+  "tests": [
+    "未展开零像素计算/零 Worker",
+    "真实 Worker 与 Transferable",
+    "主色/线性/径向/透明/合并/去噪逐项一致",
+    "18 组包含/相交统计一致",
+    "源图 Alpha 探针在线程中保持原结果",
+    "候选返回命中、不重算、两份 LRU、64MiB 上限",
+    "加载时禁用颜色按钮、其他校对可用",
+    "切候选终止、迟到结果不写状态/缓存",
+    "真实 UI 框选只显示 Worker 统计",
+    "卸载终止 Worker 并拒绝迟到缓存",
+    "解码失败显示原因",
+    "原生字符串错误也显示原因",
+    "Worker 不可用时明确失败，无主线程回退"
+  ],
+  "errors": [],
+  "requests": [],
+  "parity": [
+    {
+      "options": {
+        "colorCount": 2,
+        "gradient": "off"
+      },
+      "palette": true,
+      "diagnostics": true,
+      "labels": true,
+      "transparent": true
+    },
+    {
+      "options": {
+        "colorCount": 4,
+        "gradient": "off"
+      },
+      "palette": true,
+      "diagnostics": true,
+      "labels": true,
+      "transparent": true
+    },
+    {
+      "options": {
+        "colorCount": 6,
+        "gradient": "auto"
+      },
+      "palette": true,
+      "diagnostics": true,
+      "labels": true,
+      "transparent": true
+    },
+    {
+      "corrections": [
+        {
+          "kind": "paletteMerge",
+          "source": "测试",
+          "into": "#ffffff",
+          "from": [
+            "#ffffff"
+          ]
+        }
+      ],
+      "palette": true,
+      "diagnostics": true,
+      "labels": true,
+      "transparent": true
+    },
+    {
+      "corrections": [
+        {
+          "kind": "regionMerge",
+          "source": "测试",
+          "box": [
+            5,
+            7,
+            70,
+            55
+          ],
+          "mode": "gradient"
+        }
+      ],
+      "palette": true,
+      "diagnostics": true,
+      "labels": true,
+      "transparent": true
+    },
+    {
+      "kind": "linear",
+      "palette": true,
+      "diagnostics": true,
+      "labels": true,
+      "transparent": true,
+      "gradients": 1
+    },
+    {
+      "kind": "radial",
+      "palette": true,
+      "diagnostics": true,
+      "labels": true,
+      "transparent": true,
+      "gradients": 1
+    },
+    {
+      "kind": "alpha",
+      "palette": true,
+      "diagnostics": true,
+      "labels": true,
+      "transparent": true,
+      "gradients": 0
+    }
+  ],
+  "cache": {
+    "same": true,
+    "hitWorkers": 2,
+    "totalWorkers": 4,
+    "evicted": true,
+    "retained": true,
+    "two": true,
+    "bytes": true,
+    "limit": 67108864
+  }
+}

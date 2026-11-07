@@ -1,0 +1,57 @@
+{
+  "phase": "core-integration",
+  "startedAt": "2026-11-06T19:45:02.973Z",
+  "baseline": "bcac3226b69093843206e584cb5fcac36de0f95a",
+  "port": 1473,
+  "excluded": {
+    "test-parts-p5b-suite.mjs": "旧总控含 Python/默认构建；叶子用例由本驱动直接运行",
+    "test-parts-p6b-suite.mjs": "旧总控含 Python/默认构建；叶子用例由本驱动直接运行",
+    "test-parts-p6c-suite.mjs": "旧总控含默认构建；叶子用例由本驱动直接运行",
+    "test-parts-p11-regression.mjs": "历史总控读外部主仓并建立基线；本任务禁止跨工作区",
+    "test-parts-w5-regression.mjs": "历史总控建立外部基线；本任务改为逐叶子回归",
+    "test-parts-selection-regressions.mjs": "历史总控引用 AppData Python；改为逐叶子回归",
+    "test-p13-perf-suite.mjs": "总控重复执行同批叶子并覆盖旧证据",
+    "test-vector-vspeed-suite.mjs": "总控含默认构建；叶子和本轮定向构建分别执行"
+  },
+  "results": [
+    {
+      "script": "test-p13-integration-runtime.mjs",
+      "code": 1,
+      "signal": null,
+      "elapsedMs": 39680,
+      "sourceSha256": "a0a3966705467e9c9c371c81cbc7ed278b5db562cde2e476f21e58f4bb369689",
+      "productSha256": "ce2462f35cbb259f289ca05cb4c1461252d898594efdd98407e10c4089a8f829",
+      "log": "work/build-cache/p13-integ/test-p13-integration-runtime/core-integration.log"
+    },
+    {
+      "script": "test-parts-panel-perf-runtime.mjs",
+      "code": 0,
+      "signal": null,
+      "elapsedMs": 20240,
+      "sourceSha256": "38578c62e3714e96bee9727ce0d5ef3a056b3366cb57a124e2ac92120e2be8c9",
+      "productSha256": "ce2462f35cbb259f289ca05cb4c1461252d898594efdd98407e10c4089a8f829",
+      "log": "work/build-cache/p13-integ/test-parts-panel-perf-runtime/core-integration.log"
+    },
+    {
+      "script": "test-parts-pdf-layers.mjs",
+      "code": 1,
+      "signal": null,
+      "elapsedMs": 5179,
+      "sourceSha256": "0a23d3a8951836fdaa8aa2cb7cea317fd818aed751496ca4ccc79f203624d241",
+      "productSha256": "ce2462f35cbb259f289ca05cb4c1461252d898594efdd98407e10c4089a8f829",
+      "log": "work/build-cache/p13-integ/test-parts-pdf-layers/core-integration.log"
+    },
+    {
+      "script": "test-parts-selection-runtime.mjs",
+      "code": 0,
+      "signal": null,
+      "elapsedMs": 47426,
+      "sourceSha256": "027f7f2668fd65aaa48035b03cf09d98a400ea5d6d494827e4e852ed16ff06bd",
+      "productSha256": "ce2462f35cbb259f289ca05cb4c1461252d898594efdd98407e10c4089a8f829",
+      "log": "work/build-cache/p13-integ/test-parts-selection-runtime/core-integration.log"
+    }
+  ],
+  "finishedAt": "2026-11-06T19:46:55.709Z",
+  "passed": 2,
+  "failed": 2
+}

@@ -1,0 +1,10 @@
+{
+  "checks": [],
+  "errors": [],
+  "blocked": [],
+  "fixtureBytes": 4398237,
+  "fixtureItems": 6,
+  "filter": "③已组装件颜色",
+  "failure": "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n+ actual - expected\n\n+ '#123456'\n- '#181818'\n     ^\n\n    at file:///G:/Project/momo-wt/p13-edit/scripts/test-parts-undo-steps-runtime.mjs:74:1042\n    at async check (file:///G:/Project/momo-wt/p13-edit/scripts/test-parts-undo-steps-runtime.mjs:37:109)\n    at async file:///G:/Project/momo-wt/p13-edit/scripts/test-parts-undo-steps-runtime.mjs:74:2",
+  "passed": 0
+}

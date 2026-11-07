@@ -1,0 +1,94 @@
+{
+  "rows": [
+    {
+      "name": "test-vector-continuous-gradient",
+      "command": "node scripts/test-vector-continuous-gradient.mjs",
+      "exitCode": 0,
+      "elapsedMs": 45071.5195,
+      "sourceHash": "7e8624d1a029f5461161b32ada00e9571ca2f52f3715442fd0d48d0f68339707",
+      "sourceUnchanged": true,
+      "log": "work/build-cache/p13-vgrad2/test-vector-continuous-gradient.log"
+    },
+    {
+      "name": "test-vector-auto-hue",
+      "command": "node scripts/test-vector-auto-hue.mjs",
+      "exitCode": 0,
+      "elapsedMs": 84308.5538,
+      "sourceHash": "7e8624d1a029f5461161b32ada00e9571ca2f52f3715442fd0d48d0f68339707",
+      "sourceUnchanged": true,
+      "log": "work/build-cache/p13-vgrad2/test-vector-auto-hue.log"
+    },
+    {
+      "name": "test-vector-structured-gradient",
+      "command": "node scripts/test-vector-structured-gradient.mjs",
+      "exitCode": 0,
+      "elapsedMs": 46550.64709999999,
+      "sourceHash": "7e8624d1a029f5461161b32ada00e9571ca2f52f3715442fd0d48d0f68339707",
+      "sourceUnchanged": true,
+      "log": "work/build-cache/p13-vgrad2/test-vector-structured-gradient.log"
+    },
+    {
+      "name": "test-vector-structured-gradient-real",
+      "command": "node scripts/test-vector-structured-gradient-real.mjs",
+      "exitCode": 0,
+      "elapsedMs": 49824.636,
+      "sourceHash": "7e8624d1a029f5461161b32ada00e9571ca2f52f3715442fd0d48d0f68339707",
+      "sourceUnchanged": true,
+      "log": "work/build-cache/p13-vgrad2/test-vector-structured-gradient-real.log"
+    },
+    {
+      "name": "test-vector-structured-gradient-runtime",
+      "command": "node scripts/test-vector-structured-gradient-runtime.mjs",
+      "exitCode": 0,
+      "elapsedMs": 40404.330799999996,
+      "sourceHash": "7e8624d1a029f5461161b32ada00e9571ca2f52f3715442fd0d48d0f68339707",
+      "sourceUnchanged": true,
+      "log": "work/build-cache/p13-vgrad2/test-vector-structured-gradient-runtime.log"
+    },
+    {
+      "name": "test-vector-color-merge",
+      "command": "node scripts/test-vector-color-merge.mjs",
+      "exitCode": 0,
+      "elapsedMs": 3247.0293999999994,
+      "sourceHash": "7e8624d1a029f5461161b32ada00e9571ca2f52f3715442fd0d48d0f68339707",
+      "sourceUnchanged": true,
+      "log": "work/build-cache/p13-vgrad2/test-vector-color-merge.log"
+    },
+    {
+      "name": "test-vector-color-merge-runtime",
+      "command": "node scripts/test-vector-color-merge-runtime.mjs",
+      "exitCode": 0,
+      "elapsedMs": 73658.21890000004,
+      "sourceHash": "7e8624d1a029f5461161b32ada00e9571ca2f52f3715442fd0d48d0f68339707",
+      "sourceUnchanged": true,
+      "log": "work/build-cache/p13-vgrad2/test-vector-color-merge-runtime.log"
+    },
+    {
+      "name": "test-vector-structure-optimize",
+      "command": "node scripts/test-vector-structure-optimize.mjs",
+      "exitCode": 0,
+      "elapsedMs": 3080.587200000009,
+      "sourceHash": "7e8624d1a029f5461161b32ada00e9571ca2f52f3715442fd0d48d0f68339707",
+      "sourceUnchanged": true,
+      "log": "work/build-cache/p13-vgrad2/test-vector-structure-optimize.log"
+    },
+    {
+      "name": "test-vector-structure-optimize-real",
+      "command": "node scripts/test-vector-structure-optimize-real.mjs",
+      "exitCode": 0,
+      "elapsedMs": 138684.2217,
+      "sourceHash": "7e8624d1a029f5461161b32ada00e9571ca2f52f3715442fd0d48d0f68339707",
+      "sourceUnchanged": true,
+      "log": "work/build-cache/p13-vgrad2/test-vector-structure-optimize-real.log"
+    },
+    {
+      "name": "test-vector-parts",
+      "command": "node scripts/test-vector-parts.mjs",
+      "exitCode": 0,
+      "elapsedMs": 1041.4952000000048,
+      "sourceHash": "7e8624d1a029f5461161b32ada00e9571ca2f52f3715442fd0d48d0f68339707",
+      "sourceUnchanged": true,
+      "log": "work/build-cache/p13-vgrad2/test-vector-parts.log"
+    }
+  ]
+}

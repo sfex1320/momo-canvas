@@ -1,0 +1,106 @@
+{
+  "at": "2026-11-06T16:57:47.229Z",
+  "phase": "before",
+  "fixture": "work/build-cache/parts-fixtures/real-20261106/board.fixture.json",
+  "sourceSHA256": {
+    "src/core/planarSheet.ts": "aa90fa896f3c06dfb9353b145fafac62cc01b1223053a8f774de7cf7c8e6f09e",
+    "src/core/quickElements.ts": "be9e660c497da85b229f140cd373fe8b6e902ebf0e71d9e9e0e5e3f0da0137e0",
+    "src/core/runner.ts": "b1b5598e149c4c7c5635fe0dd0b318a5ee988bcd3c11323e4424d109cfeb8256",
+    "src/core/stores/boardStore.ts": "c514ab9947ea3d66ee0f8d7df46569871a1c839299b3a3be52cfa599328aad0d",
+    "src/core/types.ts": "0d78af699e733050bc459169900dbf4110dcf3a9a4b7a167306ae73438a8e2a7",
+    "src/modules/canvas/QuickElementsPanel.tsx": "bfc04be0b8d01a24f5632c52ead872c10c10db04edf02e51102aa96631a1178c",
+    "src/modules/canvas/nodes/ImageNode.tsx": "76a52f0e30483319348ed34307b3e423a518a9935c89287a060dd5f51bce6f82",
+    "src/modules/canvas/parts/PlanarStep.tsx": "238ec3e8662c1f5e4ad6a4769659f2c369cc95df7db5dc96c7005d9050f03439"
+  },
+  "port": 1464,
+  "modelsAdded": 0,
+  "metrics": {
+    "loaded": {
+      "links": 0,
+      "marked": 0
+    },
+    "migration": {
+      "links": 0,
+      "marked": 0
+    },
+    "initialOpen": {
+      "nodeId": "n_gYSeT5dC",
+      "step": "1",
+      "items": 0
+    }
+  },
+  "checks": [
+    {
+      "name": "首次加载即保存补线标记，不依赖后续用户编辑",
+      "status": "FAIL",
+      "error": "AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\n+ actual - expected\n\n  {\n+   links: 0,\n+   marked: 0\n-   links: 2,\n-   marked: 2\n  }\n"
+    },
+    {
+      "name": "旧数据在切入画布时补线、标记且幂等，手动删线后不补",
+      "status": "FAIL",
+      "error": "AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\n+ actual - expected\n\n  {\n+   links: 0,\n+   marked: 0\n-   deleted: true,\n-   links: 2,\n-   marked: 2,\n-   relation: true,\n-   stable: true\n  }\n"
+    },
+    {
+      "name": "从立体图打开读取平面稿6件和完成状态，来源草稿逐字不变",
+      "status": "FAIL",
+      "error": "TimeoutError: page.waitForFunction: Timeout 10000ms exceeded."
+    },
+    {
+      "name": "下游只收平面稿，引用顺序和@图N与补线前完全一致",
+      "status": "FAIL",
+      "error": "Error: page.evaluate: TypeError: q.useBoard.getState(...).repairPlanarSheetLinks is not a function\n    at eval (eval at evaluate (:311:30), <anonymous>:2:181)\n    at UtilityScript.evaluate (<anonymous>:313:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:44)"
+    },
+    {
+      "name": "组内总稿和额外参考图保持原顺序、明细与@图N编号",
+      "status": "FAIL",
+      "error": "Error: page.evaluate: TypeError: q.useBoard.getState(...).repairPlanarSheetLinks is not a function\n    at eval (eval at evaluate (:311:30), <anonymous>:2:456)\n    at UtilityScript.evaluate (<anonymous>:313:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:44)"
+    },
+    {
+      "name": "溯源来源是未就绪生成节点时，下游执行链也不补跑它",
+      "status": "FAIL",
+      "error": "Error: page.evaluate: TypeError: q.useBoard.getState(...).repairPlanarSheetLinks is not a function\n    at eval (eval at evaluate (:311:30), <anonymous>:1:473)\n    at UtilityScript.evaluate (<anonymous>:313:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:44)"
+    },
+    {
+      "name": "多张总稿默认最新，①可切换，继续恢复所选草稿当前步骤",
+      "status": "FAIL",
+      "error": "TimeoutError: page.waitForFunction: Timeout 10000ms exceeded."
+    },
+    {
+      "name": "从平面稿返回①再生成，仍用原立体图并为新结果连线",
+      "status": "FAIL",
+      "error": "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n+ actual - expected\n\n+ undefined\n- true\n"
+    },
+    {
+      "name": "删除全部关联平面稿后，来源回到①未绘制状态",
+      "status": "PASS"
+    },
+    {
+      "name": "复制画布草稿归属独立，编辑副本不改原件，切画布不串",
+      "status": "FAIL",
+      "error": "TimeoutError: page.waitForFunction: Timeout 10000ms exceeded."
+    },
+    {
+      "name": "运行中任务和查看导航继续归属平面稿节点",
+      "status": "FAIL",
+      "error": "TimeoutError: page.waitForFunction: Timeout 10000ms exceeded."
+    },
+    {
+      "name": "同时复制来源图和总稿后，副本关系和草稿来源均指向副本",
+      "status": "FAIL",
+      "error": "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n+ actual - expected\n\n+ 'n_gYSeT5dC'\n- 'n_vEAWQFWV'\n     ^\n"
+    },
+    {
+      "name": "平面稿输入口可见，普通图片仍无输入口；普通回环判定不变",
+      "status": "FAIL",
+      "error": "TimeoutError: locator.waitFor: Timeout 10000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('.react-flow__node[data-id=\"n_Fs2Tt8VO\"] .react-flow__handle.target')\u001b[22m\n"
+    },
+    {
+      "name": "浏览器无未处理异常",
+      "status": "PASS"
+    }
+  ],
+  "errors": [],
+  "screenshots": [],
+  "pass": 2,
+  "fail": 12
+}

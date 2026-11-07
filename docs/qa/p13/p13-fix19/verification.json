@@ -1,0 +1,87 @@
+{
+  "exitCode": 0,
+  "results": 162,
+  "uniqueResults": 162,
+  "passed": 144,
+  "expectedFailed": 13,
+  "unexpected": 0,
+  "notRun": 5,
+  "required": [
+    {
+      "script": "test-parts-font-files.mjs",
+      "code": 0
+    },
+    {
+      "script": "test-parts-pdf-font-fallback.mjs",
+      "code": 0
+    },
+    {
+      "script": "test-parts-text-quality.mjs",
+      "code": 0
+    },
+    {
+      "script": "test-parts-text-quality-runtime.mjs",
+      "code": 0
+    },
+    {
+      "script": "test-parts-export.mjs",
+      "code": 0
+    }
+  ],
+  "tsc": 0,
+  "build": 0,
+  "productUnchanged": true,
+  "oldEvidenceChanges": [],
+  "expectedFailureRows": 18,
+  "matrixGroups": 20,
+  "scopeValid": true,
+  "evidenceBytes": 419066,
+  "evidenceMB": 0.39965248107910156,
+  "head": "2f6083eb4bb1d9a49fbfbb4e3cc50f6478d12dc3",
+  "files": [
+    {
+      "file": "changed-files.json",
+      "bytes": 1091
+    },
+    {
+      "file": "continuous-matrix.json",
+      "bytes": 2660
+    },
+    {
+      "file": "core-verification.json",
+      "bytes": 2874
+    },
+    {
+      "file": "historical-failures.json",
+      "bytes": 4140
+    },
+    {
+      "file": "input-review.json",
+      "bytes": 1295
+    },
+    {
+      "file": "README.md",
+      "bytes": 9955
+    },
+    {
+      "file": "run-2026-11-06T23-44-53-204Z.json",
+      "bytes": 115315
+    },
+    {
+      "file": "run-2026-11-07T00-40-43-634Z.json",
+      "bytes": 133754
+    },
+    {
+      "file": "scope-audit.json",
+      "bytes": 8874
+    },
+    {
+      "file": "summary.json",
+      "bytes": 133754
+    },
+    {
+      "file": "text-dedup.json",
+      "bytes": 5354
+    }
+  ]
+}

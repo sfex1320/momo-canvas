@@ -4,7 +4,7 @@ import { structuredRedraw, type RefitIntermediate } from './pipeline';
 import { fitDrawing } from './drawing';
 import { fitPath, signedPolylineDistance } from './geometry';
 import { compoundPath } from './laces';
-import { layeredSvg } from './render';
+import { layeredSvg, normalizeProximityWinding } from './render';
 import { coreBlackMetrics } from './core';
 import {checkCore,computeDetail} from './compute';
 import { svgStructure } from './metrics';
@@ -40,7 +40,7 @@ export function replayMasks(candidate:StructuredCandidate,width:number,height:nu
 /** 最近两候选，取消时客户端保留检查点并 terminate Worker 立即打断同步拟合。 */
 export class StructuredRefitSessions {
   private sessions=new Map<string,Session>();
-  constructor(private parallelFit?: ((source:import('./types').DrawingSource,tolerance:number,smoothing?:number,onContour?:()=>void)=>Promise<DrawingPart>) & Partial<Pick<PartFitter,'diagnostics'>>){}
+  constructor(private parallelFit?: ((source:import('./types').DrawingSource,tolerance:number,smoothing?:number,onContour?:()=>void)=>Promise<DrawingPart>) & Partial<Pick<PartFitter,'diagnostics'|'fitSources'>>){}
   private fitDiagnostics():ParallelFitDiagnostics{return this.parallelFit?.diagnostics??{mode:'serial'};}
   private geometryDetail(){const d=this.fitDiagnostics();return `几何拟合：CPU ${d.mode==='parallel'?d.threads??1:1} 线程${d.reason?`（并行回退：${d.reason}）`:''}`;}
   get size(){return this.sessions.size;}
@@ -52,7 +52,8 @@ export class StructuredRefitSessions {
     let state!:RefitIntermediate;const result=await structuredRedraw(input,backend,onProgress,s=>state=s,this.parallelFit?async(sources,tolerance)=>{
       let completed=0;const total=sources.reduce((n,s)=>n+s.geometries.length+s.laceEntries.reduce((n,e)=>n+e.contours.length,0),0),tick=()=>onProgress?.({stage:'几何',completed:++completed,total,detail:this.geometryDetail()});
       onProgress?.({stage:'几何',completed,total,detail:this.geometryDetail()});
-      const parts:DrawingPart[]=[];for(const source of sources)parts.push(source.geometries.length>=2?await this.parallelFit!(source,tolerance,undefined,tick):fitDrawing([source],tolerance,undefined,undefined,tick)[0]);return parts;
+      if(this.parallelFit!.fitSources)return this.parallelFit!.fitSources(sources,tolerance,undefined,tick);
+      const parts:DrawingPart[]=[];for(const source of sources)parts.push(source.geometries.length>=1?await this.parallelFit!(source,tolerance,undefined,tick):fitDrawing([source],tolerance,undefined,undefined,tick)[0]);return parts;
     }:undefined);
     Object.assign(result.timings,{parallelFit:this.fitDiagnostics()});
     const compact=compactStructuredResult(result,result.plan.options.tolerance);
@@ -72,21 +73,22 @@ export class StructuredRefitSessions {
     this.remember(id,session);
     const {state,result}=session,adjustments={...candidate.adjustments,...patch},changed=Object.keys(patch);
     const jobs=[...Object.keys(candidate.adjustments??{}),...changed];
-    const count=(partId:string)=>{const s=state.sources.find(s=>s.id===partId)!;return s.geometries.length+s.laceEntries.reduce((n,e)=>n+e.contours.length,0)+state.completions.filter(c=>c.partId===partId).reduce((n,c)=>n+c.contours.length,0);};
+    const sourceId=(partId:string)=>result.plan.parts.find(p=>p.id===partId)?.sourcePartId??partId;
+    const count=(partId:string)=>{const s=state.sources.find(s=>s.id===sourceId(partId))!;return s.geometries.length+s.laceEntries.reduce((n,e)=>n+e.contours.length,0)+state.completions.filter(c=>c.partId===sourceId(partId)).reduce((n,c)=>n+c.contours.length,0);};
     const total=[...jobs].reduce((n,id)=>n+count(id),0);let completed=0;
     const tick=(n=1)=>onProgress?.({stage:'几何',completed:completed+=n,total,detail:this.geometryDetail()});
     onProgress?.({stage:'几何',completed,total,detail:this.geometryDetail()});
     const distanceFor=(points:import("./types").Point[],side?:number)=>{let distance=session!.distances.get(points);if(!distance){distance=signedPolylineDistance(points,true,side);session!.distances.set(points,distance);}return distance;};
     const fitPart=async(partId:string,tolerance:number,smoothing:number)=>{
       const key=JSON.stringify([partId,tolerance,smoothing]);const existing=session!.fitted.get(key);if(existing){tick(count(partId));return existing;}
-      const original=result.plan.parts.find(p=>p.id===partId)!,source=state.sources.find(p=>p.id===partId)!;
+      const original=result.plan.parts.find(p=>p.id===partId)!,source=state.sources.find(p=>p.id===sourceId(partId))!;
       if(tolerance===candidate.options.tolerance&&smoothing===50){session!.fitted.set(key,original);tick(count(partId));return original;}
-      const fitted=this.parallelFit&&source.geometries.length>=2?await this.parallelFit(source,tolerance,smoothing,()=>tick()):fitDrawing([source],tolerance,smoothing,distanceFor,()=>tick())[0],paths=new Map(fitted.paths.map(p=>[p.id,p]));
-      for(const c of state.completions.filter(c=>c.partId===partId)){
+      const fitted=this.parallelFit&&source.geometries.length>=1?await this.parallelFit(source,tolerance,smoothing,()=>tick()):fitDrawing([source],tolerance,smoothing,distanceFor,()=>tick())[0],paths=new Map(fitted.paths.map(p=>[p.id,p]));
+      for(const c of state.completions.filter(c=>c.partId===sourceId(partId))){
         const fits=c.contours.map(contour=>{const fit=fitPath(contour.points,true,{...contour.options,signedDistance:distanceFor(contour.points,contour.options.materialSide),sidePolicy:c.path.role.endsWith('face')?'face':'silhouette',tolerance,smoothing});tick();return fit;});
         paths.set(c.path.id,{...c.path,...compoundPath(fits,c.path)});
       }
-      const part={...original,paths:original.paths.map(p=>paths.get(p.id)??p)};
+      const part=normalizeProximityWinding({...original,paths:original.paths.map(p=>paths.get(p.id)??p)});
       for(const path of part.paths)for(const fit of path.subpaths??[path])if(fit.sidedDeviation){const side=fit.optimizer.sidePolicy==='face'?'outward':'inward';if(fit.sidedDeviation[side]>(fit.optimizer.limitedSide??.3)+1e-9)throw Error('局部拟合违反单侧黑线限制，已拒绝候选');}
       session!.fitted.set(key,part);if(session!.fitted.size>128)session!.fitted.delete(session!.fitted.keys().next().value!);return part;
     };
@@ -111,7 +113,8 @@ export class StructuredRefitSessions {
     const pixels=await backend.renderToPixels(structuredSvg({...compact,offsets:{}},result.plan.width,result.plan.height),result.plan.width,result.plan.height),refitMetrics={...candidate.refitMetrics};
     for(const partId of qualityParts??changed){const part=view.plan.parts.find(p=>p.id===partId)!,mask=state.masks.get(part.index)!,w=result.plan.width,h=result.plan.height,region=new Uint8Array(w*h);
       // 部件掩码外扩3px，核心分类仍读取完整源标签的八邻域，不把裁切边当核心。
-      for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(mask[y*w+x])for(let yy=Math.max(0,y-3);yy<=Math.min(h-1,y+3);yy++)for(let xx=Math.max(0,x-3);xx<=Math.min(w-1,x+3);xx++)region[yy*w+xx]=1;
+      const [x0,y0,x1,y1]=part.sourcePartId?part.bbox:[0,0,w,h];
+      for(let y=Math.max(0,Math.floor(y0));y<Math.min(h,Math.ceil(y1));y++)for(let x=Math.max(0,Math.floor(x0));x<Math.min(w,Math.ceil(x1));x++)if(mask[y*w+x])for(let yy=Math.max(0,y-3);yy<=Math.min(h-1,y+3);yy++)for(let xx=Math.max(0,x-3);xx<=Math.min(w-1,x+3);xx++)region[yy*w+xx]=1;
       const core=coreBlackMetrics(state.sourceLabels,pixels.rgba,result.plan.palette,result.plan.black,w,h,region);
       refitMetrics[partId]={maxDeviation:Math.max(0,...part.paths.map(p=>p.deviation.max)),coreMissing:core.coreMissingBlackPixels,coreExtra:core.coreExtraBlackPixels,coreBlackPixels:core.coreBlackPixels,coreColorPixels:core.coreColorPixels};
     }

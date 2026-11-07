@@ -322,12 +322,14 @@ export function orderedInEdges(
   nodes: LiteN[],
   edges: { source: string; target: string; sourceHandle?: string | null; targetHandle?: string | null }[],
 ) {
+  const target = nodes.find(n=>n.id===nodeId);
+  const planarSource = target?.type === 'image' ? (target.data as ImageData).planarSheet?.sourceNodeId : undefined;
   const absPos = (n: LiteN) => {
     const p = n.parentId ? nodes.find((x) => x.id === n.parentId) : undefined;
     return { x: n.position.x + (p?.position.x ?? 0), y: n.position.y + (p?.position.y ?? 0) };
   };
   return edges
-    .filter((e) => e.target === nodeId)
+    .filter((e) => e.target === nodeId && e.source !== planarSource)
     .sort((a, b) => {
       const na = nodes.find((n) => n.id === a.source);
       const nb = nodes.find((n) => n.id === b.source);
@@ -3053,7 +3055,9 @@ function visitChain(
   seen.add(id);
   const n = nodes.find((x) => x.id === id);
   if (!n || (n.data as Record<string, unknown>).ignored) return;
-  for (const e of edges) if (e.target === id) visitChain(e.source, nodes, edges, seen, order);
+  // 平面稿是已保存的独立图片；溯源线不带入原效果图的生成任务。
+  const planarSource = n.type === 'image' ? (n.data as ImageData).planarSheet?.sourceNodeId : undefined;
+  for (const e of edges) if (e.target === id && e.source !== planarSource) visitChain(e.source, nodes, edges, seen, order);
   if (n.type === "group") {
     for (const m of nodes.filter((x) => x.parentId === id)) visitChain(m.id, nodes, edges, seen, order);
     return;

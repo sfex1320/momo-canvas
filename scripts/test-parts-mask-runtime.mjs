@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {mkdir,writeFile,copyFile} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
-import {createServer} from 'vite';
+import {createServer} from './qa/p13-integ-vite.mjs';
 const require=createRequire(import.meta.url),{chromium}=require(join(process.env.MOMO_QA_NODE_MODULES,'playwright'));
 const root=process.cwd(),cache=resolve('work/build-cache/qa/p10b'),dir=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/parts-workflow-20261104/p10b');await mkdir(cache,{recursive:true});await mkdir(dir,{recursive:true});
 const source=`import '/scripts/qa/quick-elements';

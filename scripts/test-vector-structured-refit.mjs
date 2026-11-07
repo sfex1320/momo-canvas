@@ -18,14 +18,14 @@ console.log('PASS：点数容差反向单调、平滑参数正向单调、50保�
 const input=await loadInput('画板 1'),sessions=new api.StructuredRefitSessions();
 const base=await sessions.run('board1',input,backend),candidate=api.compactStructuredResult(base,1);
 candidate.replay=await api.createReplay(base,input.masks);
-await fs.writeFile(path.resolve('work/build-cache/tmp/m1-base.json'),JSON.stringify({base,candidate}));
+await fs.writeFile(path.join(out,'m1-base.json'),JSON.stringify({base,candidate}));
 assert.deepEqual(api.replayMasks(candidate,input.width,input.height),input.masks);
 const selected=['手（右）','鞋（左）','文字'].map(name=>{const p=candidate.parts.find(p=>p.name===name);assert.ok(p,name);return p;}),rows=[];
 for(const p of selected)for(const smoothing of [0,50,100])for(const slider of [0,25,50,75,100]){
  const adjustment={tolerance:api.pointSliderTolerance(slider),smoothing};
  const r=await sessions.refit('board1',candidate,{[p.id]:adjustment},backend),part=r.parts[0],m=r.candidate.refitMetrics[p.id];
  const row={part:p.name,id:p.id,slider,...adjustment,anchors:part.anchors,corners:part.paths.flatMap(p=>(p.subpaths.length?p.subpaths:[p]).flatMap(p=>p.anchors)).filter(a=>a[2]!==null).length,...m,missingRatio:m.coreMissing/(m.coreBlackPixels||1),extraRatio:m.coreExtra/(m.coreColorPixels||1),elapsedMs:r.elapsedMs};rows.push(row);console.log(JSON.stringify(row));
- await fs.writeFile(path.resolve('work/build-cache/vr-m1-data.json'),JSON.stringify(rows,null,2));
+ await fs.writeFile(path.join(out,'vr-m1-data.json'),JSON.stringify(rows,null,2));
  assert.equal(api.structuredSvg(api.validateStructured(JSON.parse(JSON.stringify(r.candidate))),input.width,input.height),r.svg);
 }
 for(const p of selected){

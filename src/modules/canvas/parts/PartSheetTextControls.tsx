@@ -4,7 +4,7 @@ import {partTextState,partsTextAvailability,setPartTextMode,recognizeSheetPartTe
 import {partFontDisplayName,ensurePartTextFont,roundPartTextNumber} from '../../../core/partsFontMatch';
 import {sheetTextsFromOcr,positionSheetText,dismissPartText} from '../../../core/partsTextSheet';
 import {quickElementReady,quickElementFingerprint} from '../../../core/quickElementRules';
-import {editQuickElements} from '../../../core/quickElements';
+import {editQuickElements,latestQuickElements} from '../../../core/quickElements';
 import {assembleParts} from '../../../core/partsAssembly';
 import {clampPosterPlanBox} from '../../../core/poster/manualPlan';
 import {uid} from '../../../core/utils';
@@ -16,7 +16,7 @@ import {PartTextColorControl} from './PartTextColorControl';
 
 export function PartSheetTextControls({job,item,busy,onPatch,onAction,onRedraw}: {
   job:QuickElementJob;item:QuickElementItem;busy:boolean;onPatch:(value:Partial<QuickElementJob>)=>void;
-  onAction:(fn:()=>Promise<QuickElementJob|void>)=>void;onRedraw?:(anchor:HTMLElement)=>void;
+  onAction:(fn:()=>Promise<QuickElementJob|void>,edit?:'assembly-edit')=>void;onRedraw?:(anchor:HTMLElement)=>void;
 }) {
   const [available,setAvailable]=useState<{fonts:PosterFont[];ready:boolean;ocrReady?:boolean;lamaReady?:boolean;message:string}>({fonts:[],ready:false,message:'正在检查本地 OCR 环境…'});
   const [positionId,setPositionId]=useState(''),[ranked,setRanked]=useState<Record<string,PosterFont[]>>({});
@@ -27,10 +27,10 @@ export function PartSheetTextControls({job,item,busy,onPatch,onAction,onRedraw}:
   const options=(values:[string,string][])=>values.map(([value,label])=>({value,label,icon:<IcLayers size={14}/>}));
   const update=(patch:Partial<NonNullable<QuickElementItem['textConversion']>>)=>onPatch({items:job.items.map(i=>i.id===item.id?{...i,textConversion:{...c!,...patch}}:i)});
   const change=(id:string,patch:Partial<PosterText>)=>{
-    const colorOnly=Object.keys(patch).length===1&&patch.color!==undefined;
+    const colorOnly=Object.keys(patch).every(k=>k==='color'||k==='colorManual')&&patch.color!==undefined;
     const next={...c!,texts:c!.texts.map(t=>t.id===id?{...t,...patch}:t),candidate:patch.sourceBox||patch.sourcePolygon?undefined:c!.candidate,rendered:undefined};
-    if(colorOnly&&ready&&job.assembly?.groupId&&allConfirmed)onAction(async()=>assembleParts(editQuickElements(job,{items:job.items.map(i=>i.id===item.id?{...i,textConversion:next}:i)})));
-    else update(next);
+    update(next);
+    if(colorOnly&&ready&&job.assembly?.groupId&&allConfirmed)onAction(()=>assembleParts(latestQuickElements(job)),'assembly-edit');
   };
   const adopt=()=>onAction(async()=>{
     if(!ready&&!partTextCanUseResult(job,item))throw Error('本件要求已变化，请重新重绘');
@@ -41,7 +41,7 @@ export function PartSheetTextControls({job,item,busy,onPatch,onAction,onRedraw}:
   });
   const add=()=>{
     const [x,y,w,h]=item.box,s=job.sourceSize,b:[number,number,number,number]=[(x+w*.15)*s.width,(y+h*.35)*s.height,w*s.width*.7,Math.max(1,h*s.height*.15)];
-    const t=ensurePartTextFont({...sheetTextsFromOcr([{text:'新文字',polygon:[[b[0],b[1]],[b[0]+b[2],b[1]],[b[0]+b[2],b[1]+b[3]],[b[0],b[1]+b[3]]],confidence:null}],s)[0],id:'manual-'+uid(8)},available.fonts);
+    const t=ensurePartTextFont({...sheetTextsFromOcr([{text:'新文字',polygon:[[b[0],b[1]],[b[0]+b[2],b[1]],[b[0]+b[2],b[1]+b[3]],[b[0],b[1]+b[3]]],confidence:null}],s)[0],id:'manual-'+uid(8),fontManual:true,colorManual:true},available.fonts);
     const conversion=c?.source==='sheet'?c:{source:'sheet' as const,baseSrc:job.sourceSrc,sourceSize:job.sourceSize,sheetBox:[...item.box] as QuickElementItem['box'],mode:'editable' as const,texts:[]};
     onPatch({items:job.items.map(i=>i.id===item.id?{...i,textMode:'editable',textConversion:{...conversion,texts:[...conversion.texts,t],candidate:undefined,rendered:undefined}}:i)});setPositionId(t.id);
   };
@@ -61,10 +61,10 @@ export function PartSheetTextControls({job,item,busy,onPatch,onAction,onRedraw}:
           {t.confidence!==null&&t.confidence<.98&&<span className="qe-badge qe-confidence">低置信度 {(t.confidence*100).toFixed(1)}% · 请校对</span>}
           <input className="input sm" aria-label="校对文字" value={t.confirmedText} disabled={busy} onChange={e=>change(t.id,{confirmedText:e.target.value,confirmed:true})}/>
           <div className="qe-toolbar"><button className="btn sm" disabled={busy} onClick={()=>update(dismissPartText(c,t))}>删除误识别</button></div>
-          <label>本机字体<PopSelect triggerIcon value={t.fontPostScriptName} title="本机字体" disabled={busy} options={fonts.map(f=>({value:f.postScriptName,label:partFontDisplayName(f),icon:<IcLayers size={14}/>}))} onChange={name=>{const f=available.fonts.find(f=>f.postScriptName===name);if(f)change(t.id,{fontPostScriptName:name,fontFamily:f.family,fontWeight:f.weight,fontStyle:f.style,fontConfirmed:true});}}/></label>
+          <label>本机字体<PopSelect triggerIcon value={t.fontPostScriptName} title="本机字体" disabled={busy} options={fonts.map(f=>({value:f.postScriptName,label:partFontDisplayName(f),icon:<IcLayers size={14}/>}))} onChange={name=>{const f=available.fonts.find(f=>f.postScriptName===name);if(f)change(t.id,{fontPostScriptName:name,fontFamily:f.family,fontWeight:f.weight,fontStyle:f.style,fontConfirmed:true,fontManual:true});}}/></label>
           <div className="qe-toolbar"><button className="btn sm" disabled={busy||!available.fonts.length} onClick={()=>onAction(async()=>{const matches=await partFontMatches(item,t,available.fonts);setRanked(value=>({...value,[t.id]:matches.map(v=>v.font)}));})}>匹配字体候选</button></div>
-          <div className="qe-config"><label>字号（像素）<NumberInput className="input sm" aria-label="文字字号" min={1} max={4096} step={0.1} value={roundPartTextNumber(t.fontSizePx)} disabled={busy} onChange={e=>{const size=roundPartTextNumber(Number(e.target.value));if(size>0)change(t.id,{fontSizePx:size,lineHeightPx:roundPartTextNumber(size*1.2),baselinePx:roundPartTextNumber(size*.85)});}}/></label><label>方向<PopSelect triggerIcon value={t.orientation==='vertical'?'vertical':t.rotationDeg===90?'rotate90':t.rotationDeg===-90?'rotate-90':'horizontal'} disabled={busy} options={options([['horizontal','横排'],['vertical','竖排（逐字）'],['rotate90','旋转 90°'],['rotate-90','旋转 -90°']])} onChange={value=>change(t.id,positionSheetText({...t,orientation:value==='vertical'?'vertical':'horizontal',rotationDeg:value==='rotate90'?90:value==='rotate-90'?-90:0}))}/></label></div>
-          {t.partsFontNotice&&<p className="qe-hint">{t.partsFontNotice}</p>}<PartTextColorControl color={t.color} candidates={c.colorCandidates?.[t.id]} disabled={busy} onCommit={color=>change(t.id,{color})}/>
+          <div className="qe-config"><label>字号（像素）<NumberInput className="input sm" aria-label="文字字号" min={1} max={4096} step={0.1} value={roundPartTextNumber(t.fontSizePx)} disabled={busy} onChange={e=>{const size=roundPartTextNumber(Number(e.target.value));if(size>0)change(t.id,{fontManual:true,fontSizePx:size,lineHeightPx:roundPartTextNumber(size*1.2),baselinePx:roundPartTextNumber(size*.85)});}}/></label><label>方向<PopSelect triggerIcon value={t.orientation==='vertical'?'vertical':t.rotationDeg===90?'rotate90':t.rotationDeg===-90?'rotate-90':'horizontal'} disabled={busy} options={options([['horizontal','横排'],['vertical','竖排（逐字）'],['rotate90','旋转 90°'],['rotate-90','旋转 -90°']])} onChange={value=>change(t.id,positionSheetText({...t,orientation:value==='vertical'?'vertical':'horizontal',rotationDeg:value==='rotate90'?90:value==='rotate-90'?-90:0}))}/></label></div>
+          {t.partsFontNotice&&<p className="qe-hint">{t.partsFontNotice}</p>}<PartTextColorControl color={t.color} candidates={c.colorCandidates?.[t.id]} disabled={busy} onCommit={color=>change(t.id,{color,colorManual:true})}/>
           {c.source==='sheet'&&<button className="btn sm" aria-pressed={positionId===t.id} disabled={busy} onClick={()=>setPositionId(positionId===t.id?'':t.id)}>在总稿上定位</button>}
         </div>;
       })}

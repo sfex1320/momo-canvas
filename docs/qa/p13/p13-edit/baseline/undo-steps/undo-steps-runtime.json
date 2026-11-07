@@ -1,0 +1,10 @@
+{
+  "checks": [],
+  "errors": [],
+  "blocked": [],
+  "fixtureBytes": 4398237,
+  "fixtureItems": 6,
+  "filter": "",
+  "failure": "AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\n+ actual - expected\n\n+ 'Baseline'\n- 'Hello'\n\n    at roundTrip (file:///G:/Project/momo-wt/p13-edit/scripts/test-parts-undo-steps-runtime.mjs:54:178)\n    at async file:///G:/Project/momo-wt/p13-edit/scripts/test-parts-undo-steps-runtime.mjs:55:64\n    at async check (file:///G:/Project/momo-wt/p13-edit/scripts/test-parts-undo-steps-runtime.mjs:37:109)\n    at async file:///G:/Project/momo-wt/p13-edit/scripts/test-parts-undo-steps-runtime.mjs:55:14",
+  "passed": 0
+}

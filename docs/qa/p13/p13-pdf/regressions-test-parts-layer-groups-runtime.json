@@ -1,0 +1,68 @@
+[
+  {
+    "name": "test-parts-layer-groups-runtime",
+    "sourceSha256": "839d3b4e5134aa6f2bdfeacd0c744265b046f3b670a3b7459058fb61446dd6a6",
+    "command": [
+      "node",
+      "G:\\Project\\momo-wt\\p13-pdf\\work\\build-cache\\p13-pdf\\test-parts-layer-groups-runtime.mjs"
+    ],
+    "changes": "仅输出/缓存路径及共用夹具基线；不改断言",
+    "exitCode": 0,
+    "elapsedMs": 9877,
+    "details": {
+      "checks": [
+        "展开显示底板和两条文字子层",
+        "子层清单顶部为最上层，底板位于文字之下",
+        "收起/重开与选中文字预览高亮",
+        "文字眼睛只切换子层，不隐藏构件",
+        "组眼睛恢复后保留单条文字隐藏状态",
+        "组整体长按拖动调序，子层跟随",
+        "选择交互处理帧 P95 ≤16ms",
+        "文字高亮贴合预览归一化文字框",
+        "三主题截图且无异常或外网请求"
+      ],
+      "frames": {
+        "count": 38,
+        "p95": 6.800000000046566,
+        "max": 7.199999999953434
+      },
+      "highlight": {
+        "actual": [
+          45.5,
+          45.5,
+          81.75,
+          26.5
+        ],
+        "expected": [
+          45.5,
+          45.5,
+          81.75,
+          26.5
+        ]
+      },
+      "environment": {
+        "node": "v24.14.0",
+        "port": 1471,
+        "TEMP": "G:\\Project\\momo-wt\\p13-pdf\\work\\build-cache\\p13-pdf\\tmp",
+        "TMP": "G:\\Project\\momo-wt\\p13-pdf\\work\\build-cache\\p13-pdf\\tmp",
+        "TMPDIR": "G:\\Project\\momo-wt\\p13-pdf\\work\\build-cache\\p13-pdf\\tmp",
+        "offline": true,
+        "desktopIpc": "桩；不调用原生模型/文件/生产工具"
+      },
+      "sourceHashes": {
+        "src/core/layering.ts": "be4ab1d02c13c0933420635a17570b51918ff9662992ace87ba5ab5881410476",
+        "src/core/partsVector.ts": "71a65ba9b0ac1a4a53afff061db135611a754a4f2e4a1d01808111525d222230",
+        "src/core/partsAssembly.ts": "c6e2fdfb3070f9ec65dfc8902587894daa30c457a58853f58ced6d75f49bb8d8",
+        "src/core/partsAssemble.ts": "0a4e2f784f4c7148e0a191b6a32f2f0f3fa35f2649575d7e6d82d20340d4964d",
+        "src/modules/canvas/parts/AssembleStep.tsx": "ed216a516c91015bd6fc6c0fc8c44671def204013f9b3896f82f46257c16d51c",
+        "src/modules/canvas/parts/AssemblyLayers.tsx": "eedf0d48c00a244490f0d93f45cf4e4feedb5c02eb8c8b66d1173d9fc975a485",
+        "src/modules/canvas/parts/AssemblyPreview.tsx": "83e8c19714e07a7cfb73a32213091cf929bc8d236925c1f92051a46a57f20582",
+        "src/modules/canvas/parts/ExportStep.tsx": "d901aedc2ae81a1f2a401e8fbc7974a77a37c939b24aaf22b4da2f7f59decb5b",
+        "scripts/p12-group-harness.mjs": "db008c85cc13a9829a8224293ff197a04b7d2ffe7ab9572ebc7a801ee20ddc8e",
+        "scripts/test-parts-assembly-cache-runtime.mjs": "62a071a6fbcbde380b77697196042ff600db0969d310cebfe01b24afe3808638",
+        "scripts/test-parts-export-nocanvas.mjs": "994ba512be84681812592031394bec859c3751db6726222459709f0ca7398b34"
+      },
+      "finishedAt": "2026-11-06T16:49:54.483Z"
+    }
+  }
+]

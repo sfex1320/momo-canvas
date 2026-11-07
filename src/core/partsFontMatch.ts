@@ -1,12 +1,13 @@
 import type {PosterFont,PosterJob,PosterText,QuickElementItem} from './types';
 import {matchPosterFonts} from './poster/textLayout';
 
-const cjk=/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
+const cjk=/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\u3000\uff01-\uff60\uffe0-\uffe6]/u;
 const name=(f:PosterFont)=>`${f.family} ${f.postScriptName} ${f.label}`;
 const chinese=/CJK|(?:Sans|Serif)[ -]?(?:SC|TC|HK|JP|KR)\b|S Chinese|Source Han|思源|LXGW|霞鹜|WenKai|Smiley|得意|ZCOOL|站酷|HarmonyOS|MiSans|SimSun|宋体|SimHei|黑体|YaHei|雅黑|KaiShu|KaiTi|SongTi|MingTi|HeiTi|XingShu|CaoShu|LiShu|ShouXie|楷体|FangSong|仿宋|DengXian|等线|PingFang|苹方|中文|汉|华文|方正|汉仪|[宋明楷隶魏篆行草]|书法|手写|毛笔/i;
 const open=/Source Han|思源|Noto|LXGW|霞鹜|WenKai|ChillLongCangKaiShu|寒蝉龙藏楷书|Smiley|得意|ZCOOL|站酷|Source Sans|Source Serif|Inter\b|Roboto|Open Sans|Lato\b|Playfair Display|Merriweather/i;
 const free=/HarmonyOS|MiSans|Alimama DongFangDaKai|阿里妈妈东方大楷/i;
 const preferred=(f:PosterFont)=>open.test(name(f))?0:free.test(name(f))?1:2;
+export const partFontIsOpen=(f:PosterFont)=>open.test(name(f));
 export const PART_FONT_LIMIT=24;
 export const PART_FONT_STYLE_QUOTAS={song:6,kai:4,brush:6,hei:6,other:2,serif:8,sans:8,hand:6} as const;
 // 绝对阈值保留自匹配校准；异款字体须明显优于兜底，且不超过拒绝上限，见 P12x 证据。
@@ -137,7 +138,12 @@ export function partFontHasNormalMetrics(font:PosterFont,text:string) {
   return typeof document==='undefined'||checkedGlyphs(text).every(c=>probeGlyph(font,c).inkRatio<=PART_FONT_MAX_INK_HEIGHT_RATIO);
 }
 const safeFont=(f:PosterFont,text:string)=>!excluded.test(name(f))&&partFontHasNormalMetrics(f,text);
-const languageFont=(f:PosterFont,han:boolean)=>han||!chinese.test(name(f));
+/** 专用脚本含拉丁字形不等于拉丁字体；CJK 名称仍交原中文规则与字形覆盖检查。 */
+export function partFontLatinEligible(f:PosterFont) {
+  const family=partFontBaseFamily(f.family);
+  return !/^noto(?:sans|serif|kufi|naskh)/i.test(family)||/^noto(?:sans|serif)(?:display|(?:cjk)?(?:sc|tc|hk|jp|kr))?$/i.test(family);
+}
+const languageFont=(f:PosterFont,han:boolean)=>han||!chinese.test(name(f))&&partFontLatinEligible(f);
 const missingGlyphs=(f:PosterFont,text:string)=>typeof document==='undefined'?[]:checkedGlyphs(text).filter(c=>!probeGlyph(f,c).covered);
 const limitNotice=(text:string)=>uniqueGlyphs(text).length>PART_FONT_GLYPH_LIMIT?`；全文超过 ${PART_FONT_GLYPH_LIMIT} 个不同字符，仅检查前 ${PART_FONT_GLYPH_LIMIT} 个非空白字符`:'';
 const withLimitNotice=(notice:string|undefined,text:string)=>(notice??'').replace(/；全文超过 \d+ 个不同字符，仅检查前 \d+ 个非空白字符/g,'')+limitNotice(text);
@@ -167,9 +173,17 @@ export function partFontCandidates(text:string,fonts:PosterFont[],supports?:(fon
   return chosen.slice(0,PART_FONT_LIMIT);
 }
 export function partFontFallback(text:string,fonts:PosterFont[],supports=(f:PosterFont)=>partFontCoversText(f,text)) {
-  const han=cjk.test(text),fallback=han?/^(SimSun|宋体)$/i:/^Times ?New ?Roman(?:PSMT)?$/i;
+  const han=cjk.test(text);
   const available=fonts.filter(f=>!excluded.test(name(f))&&supports(f)&&partFontHasNormalMetrics(f,text));
-  return available.find(f=>fallback.test(f.family)||fallback.test(f.postScriptName))??available.find(f=>han?chinese.test(name(f)):languageFont(f,han))??(typeof document!=='undefined'?available[0]:undefined);
+  for(const pattern of standardFallbacks(han)){const found=available.find(f=>pattern.test(f.family)||pattern.test(f.postScriptName));if(found)return found;}
+  return available.find(f=>han?chinese.test(name(f)):languageFont(f,han))??(typeof document!=='undefined'?available[0]:undefined);
+}
+const standardFallbacks=(han:boolean)=>han?[/^(SimSun|宋体)$/i,/^(?:NSimSun|新宋体|Songti(?: SC)?|STSong)$/i,/^(?:Noto ?Serif(?: ?CJK)? ?SC|Source ?Han ?Serif ?(?:CN|SC))$/i,/^(?:Microsoft ?YaHei|微软雅黑)$/i,/^(?:Noto ?Sans(?: ?CJK)? ?SC|Source ?Han ?Sans ?(?:CN|SC)|HarmonyOS ?Sans ?SC)$/i,/^(?:SimHei|黑体|DengXian|等线|PingFang ?SC)$/i]:
+  [/^Times ?New ?Roman(?:PSMT)?$/i,/^Liberation ?Serif$/i,/^Noto ?Serif$/i,/^Source ?Serif(?: ?4)?$/i,/^(?:Georgia|Cambria)$/i,/^Arial(?:MT)?$/i,/^(?:Helvetica|Liberation ?Sans)$/i,/^Noto ?Sans$/i,/^(?:Inter(?: UI)?|Roboto|Segoe ?UI|Calibri|Tahoma|Verdana)$/i];
+const fallbackNotice=(font:PosterFont|undefined,text:string)=>font&&!standardFallbacks(cjk.test(text)).some(p=>p.test(font.family)||p.test(font.postScriptName))?`；常见标准字体不可用，已用本机替代字体 ${partFontDisplayName(font)}，请检查字形`:'';
+/** 未知装饰风格和书写字体同样只接受绝对命中；常规宋/黑/楷和西文衬线不受影响。 */
+export function partFontIsDecorative(font:PosterFont) {
+  return /ZCOOL|站酷|KuaiLe|KuHei|qingkehuangyou|黄油|文艺|wenyi|(?:^|[\s_-])gdh(?:$|[\s_-])|851CHIKARA/i.test(name(font))||['brush','hand','other'].includes(partFontStyle(font,chinese.test(name(font))));
 }
 /** 手选仍优先保留；缺失或卸载的字体改用本机兜底，不丢文字。 */
 export function ensurePartTextFont(t:PosterText,fonts:PosterFont[]):PosterText {
@@ -180,10 +194,10 @@ export function ensurePartTextFont(t:PosterText,fonts:PosterFont[]):PosterText {
   const notice=!usable?`${reason}${f&&f!==installed?`，已自动替换为本机字体：${partFontDisplayName(f)}`:'，没有覆盖全文的可用兜底，导出可能失败或出现方框'}`:t.partsFontNotice;
   return {...t,...(f?{fontPostScriptName:f.postScriptName,fontFamily:f.family,fontWeight:f.weight??400,fontStyle:f.style??'normal',fontConfirmed:true}:{}),
     confirmed:true,fontSizePx:roundPartTextNumber(t.fontSizePx),lineHeightPx:roundPartTextNumber(t.lineHeightPx),baselinePx:roundPartTextNumber(t.baselinePx),
-    partsFontNotice:withLimitNotice(notice,t.confirmedText)};
+    partsFontNotice:withLimitNotice((notice??'')+(!usable?fallbackNotice(f,t.confirmedText):''),t.confirmedText)};
 }
 const pause=()=>new Promise<void>(resolve=>setTimeout(resolve,0));
-type Match={font:PosterFont;distance:number;hasInk?:boolean};
+type Match={font:PosterFont;distance:number;rawDistance?:number;hasInk?:boolean};
 type Ranking={matches:Match[];fallback?:Match};
 const cache=new Map<string,{source:string;key:string;ranking:Ranking}>();
 /** 每次只比较一个字体，复用海报边缘算法；拆件独立加权，不改变海报匹配行为。 */
@@ -218,7 +232,7 @@ async function rankPartFonts(item:QuickElementItem,t:PosterText,job:PosterJob,fo
     const [match]=await matchPosterFonts(t,job,[font],{orientation:t.orientation,tightInk:true});
     if(match&&Number.isFinite(match.distance)){
       if(font===fallback)ranking.fallback=match; // 兜底始终保存未加权距离，候选许可优先级不影响它。
-      if(candidates.includes(font))ranking.matches.push({...match,distance:match.distance*(preferred(font)===0?PART_FONT_OPEN_WEIGHT:preferred(font)===1?PART_FONT_FREE_WEIGHT:1)});
+      if(candidates.includes(font))ranking.matches.push({...match,rawDistance:match.distance,distance:match.distance*(preferred(font)===0?PART_FONT_OPEN_WEIGHT:preferred(font)===1?PART_FONT_FREE_WEIGHT:1)});
     }
   }
   ranking.matches.sort((a,b)=>a.distance-b.distance);
@@ -258,19 +272,22 @@ export async function fitPartText(t:PosterText):Promise<PosterText> {
   return {...fitted,transform:[1,0,0,1,roundPartTextNumber(x+(w-ink.right-ink.left)/2),roundPartTextNumber(y+(h-ink.bottom-ink.top)/2)]};
 }
 const acceptDistance=(distance:number,fallback?:number)=>distance<=PART_FONT_REJECT_DISTANCE&&(distance<=PART_FONT_MAX_DISTANCE||fallback!==undefined&&distance<=fallback-PART_FONT_FALLBACK_MARGIN);
+const acceptMatch=(match:Match,fallback?:number)=>match.hasInk!==false&&(partFontIsDecorative(match.font)?(match.rawDistance??match.distance)<=PART_FONT_MAX_DISTANCE:acceptDistance(match.distance,fallback));
+/** 候选已经按距离排序；首个装饰候选被拒绝后仍继续查普通候选。 */
+export const selectPartFontMatch=(matches:Match[],fallback?:number)=>matches.find(match=>acceptMatch(match,fallback));
 export async function autoMatchPartFonts(item:QuickElementItem,job:PosterJob,fonts:PosterFont[],signal?:AbortSignal) {
-  const rows:Array<{original:PosterText;matches:Match[];fallback?:Match;accepted:boolean;hasInk?:boolean;font?:PosterFont;notice:string}>=[];
+  const rows:Array<{original:PosterText;matches:Match[];match?:Match;fallback?:Match;accepted:boolean;hasInk?:boolean;font?:PosterFont;notice:string}>=[];
   for(const t of item.textConversion?.texts??[]){
     let ranking:Ranking={matches:[]};
     try{ranking=await rankPartFonts(item,t,job,fonts,signal);}catch{signal?.throwIfAborted();}
-    const {matches,fallback}=ranking,best=matches[0],hasInk=best?.hasInk??fallback?.hasInk;
-    const accepted=!!best&&hasInk!==false&&acceptDistance(best.distance,fallback?.distance);
+    const {matches,fallback}=ranking,best=selectPartFontMatch(matches,fallback?.distance),hasInk=best?.hasInk??matches[0]?.hasInk??fallback?.hasInk;
+    const accepted=!!best;
     let f=accepted?best.font:fallback?.font??partFontFallback(t.confirmedText,fonts);
     if(!f){
       let nearest:Match[]=[];try{nearest=(await rankPartFonts(item,t,job,fonts,signal,true)).matches;}catch{signal?.throwIfAborted();}
       f=nearest[0]?.font??fonts.find(f=>safeFont(f,t.confirmedText)&&languageFont(f,cjk.test(t.confirmedText)));
     }
-    rows.push({original:t,matches,fallback,accepted,hasInk,font:f,notice:f?`${accepted?'字体候选':'未找到更接近的字体，已用兜底'}：${partFontDisplayName(f)}（可调整）`:'没有覆盖全文的可用字体，导出可能失败或出现方框（可调整）'});
+    rows.push({original:t,matches,match:best,fallback,accepted,hasInk,font:f,notice:f?`${accepted?'字体候选':'未找到更接近的字体，已用兜底'}：${partFontDisplayName(f)}（可调整）${accepted?'':fallbackNotice(f,t.confirmedText)}`:'没有覆盖全文的可用字体，导出可能失败或出现方框（可调整）'});
     await pause();signal?.throwIfAborted();
   }
   const directions=new Map<string,typeof rows>();
@@ -282,19 +299,19 @@ export async function autoMatchPartFonts(item:QuickElementItem,job:PosterJob,fon
       const common:Match[]=[];
       if(cluster.length>1&&cluster.every(row=>row.hasInk!==false))for(const candidate of cluster[0].matches){
         const matches=cluster.map(row=>row.matches.find(m=>m.font===candidate.font));
-        if(matches.every((m):m is Match=>!!m&&m.hasInk!==false)&&cluster.every(row=>partFontCoversText(candidate.font,row.original.confirmedText)&&safeFont(candidate.font,row.original.confirmedText)))
-          common.push({...candidate,distance:matches.reduce((sum,m)=>sum+m.distance,0)/cluster.length});
+        if(matches.every((m):m is Match=>!!m&&m.hasInk!==false&&(!partFontIsDecorative(m.font)||acceptMatch(m)))&&cluster.every(row=>partFontCoversText(candidate.font,row.original.confirmedText)&&safeFont(candidate.font,row.original.confirmedText)))
+          common.push({...candidate,rawDistance:matches.reduce((sum,m)=>sum+(m.rawDistance??m.distance),0)/cluster.length,distance:matches.reduce((sum,m)=>sum+m.distance,0)/cluster.length});
       }
       common.sort((a,b)=>a.distance-b.distance);
-      const best=common[0],fallback=cluster.every(row=>row.fallback)?cluster.reduce((sum,row)=>sum+row.fallback!.distance,0)/cluster.length:undefined;
+      const fallback=cluster.every(row=>row.fallback)?cluster.reduce((sum,row)=>sum+row.fallback!.distance,0)/cluster.length:undefined,best=selectPartFontMatch(common,fallback);
       // 距离已含许可权重；同簇合并证据后仍使用原绝对、相对和拒绝阈值。
-      if(best&&acceptDistance(best.distance,fallback)){
+      if(best){
         for(const row of cluster){row.font=best.font;row.notice=`与同组文字保持一致，字体候选：${partFontDisplayName(best.font)}（可调整）`;}
         continue;
       }
-      const accepted=cluster.filter(row=>row.accepted).sort((a,b)=>a.matches[0].distance-b.matches[0].distance);
+      const accepted=cluster.filter(row=>row.accepted).sort((a,b)=>a.match!.distance-b.match!.distance);
       for(const row of cluster.filter(row=>!row.accepted&&row.hasInk!==false)){
-        const peer=accepted.find(peer=>partFontCoversText(peer.font!,row.original.confirmedText)&&safeFont(peer.font!,row.original.confirmedText));
+        const peer=accepted.find(peer=>(!partFontIsDecorative(peer.font!)||row.matches.some(m=>m.font===peer.font&&acceptMatch(m)))&&partFontCoversText(peer.font!,row.original.confirmedText)&&safeFont(peer.font!,row.original.confirmedText));
         if(peer){row.font=peer.font;row.notice=`与同组文字保持一致，字体候选：${partFontDisplayName(peer.font!)}（可调整）`;}
       }
     }

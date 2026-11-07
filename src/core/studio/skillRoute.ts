@@ -14,7 +14,7 @@ import { useSkills } from "../stores/skillStore";
 import { useComfy } from "../stores/comfyStore";
 import { buildSkillSystem } from "../skillEngine";
 import type { DirectorProject } from "../types";
-import type { SkillBinding, SkillPurpose, SkillRunSnapshot } from "../skillTypes";
+import type { SkillBinding, SkillPurpose } from "../skillTypes";
 import type { MomoSkill } from "../skillTypes";
 
 /**
@@ -31,12 +31,6 @@ export function purposeOfSkill(sk: Pick<MomoSkill, "purpose" | "name" | "instruc
   if (sk.phase === "model-adapter") return "compile-video-prompt";
   if (sk.phase === "validate") return "validate";
   return "segment-authoring";
-}
-
-/** 生成提示词栈是否允许该 Skill 参与（拆分/项目包/校验类一律不进） */
-export function isGenerationSkill(sk: MomoSkill): boolean {
-  const p = purposeOfSkill(sk);
-  return p !== "script-plan" && p !== "project-package" && p !== "validate";
 }
 
 /** 规划类 Skill 的指令文本（剧本拆分/精读链路注入用）：只要 script-plan / segment-authoring，
@@ -109,23 +103,6 @@ export function routeSkillBindings(
     out.push({ binding: b, system: buildSkillSystem(sk, b.values), skillName: sk.name, purpose });
   }
   return out;
-}
-
-/** 把路由后的 Skill 栈拼成提示词尾注（生成路径用），同时产出追溯快照 */
-export function applySkillStack(prompt: string, stack: RoutedSkill[]): { prompt: string; snapshots: SkillRunSnapshot[] } {
-  if (!stack.length) return { prompt, snapshots: [] };
-  const skills = useSkills.getState();
-  const snapshots: SkillRunSnapshot[] = stack.map(({ binding, skillName }) => {
-    const sk = skills.getById(binding.skillId);
-    return {
-      skillId: binding.skillId,
-      name: skillName,
-      version: sk?.version ?? "",
-      instructionFingerprint: sk?.instructionFingerprint ?? "",
-      values: binding.values,
-    };
-  });
-  return { prompt: `${prompt}\n\n${stack.map((s) => s.system).join("\n\n")}`, snapshots };
 }
 
 /**

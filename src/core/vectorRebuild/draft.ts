@@ -219,7 +219,23 @@ export function normalizeProjectiveReceipt(c:Record<string,unknown>,calibration:
   } catch { return; }
 }
 
-export function normalizeVectorCandidate(v: unknown, source?: { hash: string; width: number; height: number; revision?: number }): VectorRebuildCandidate | undefined {
+// Zustand 草稿按不可变对象发布；缓存绑定源合同，不跨源复用校验结果。
+const candidateCache = new WeakMap<object, Map<string, VectorRebuildCandidate | undefined>>();
+const draftCache = new WeakMap<object, VectorRebuildDraft | undefined>();
+type CandidateSource = { hash:string; width:number; height:number; revision?:number };
+export function normalizeVectorCandidate(v:unknown,source?:CandidateSource):VectorRebuildCandidate|undefined {
+  if (!v || typeof v !== 'object') return undefined;
+  const key=JSON.stringify(source?[source.hash,source.width,source.height,source.revision]:null);
+  let cache=candidateCache.get(v);
+  if(cache?.has(key))return cache.get(key);
+  const value=validateVectorCandidate(v,source);
+  if(!cache){cache=new Map();candidateCache.set(v,cache);}
+  if(cache.size>=4)cache.delete(cache.keys().next().value!);
+  cache.set(key,value);
+  if(value)candidateCache.set(value,new Map([[key,value]]));
+  return value;
+}
+function validateVectorCandidate(v: unknown, source?: { hash: string; width: number; height: number; revision?: number }): VectorRebuildCandidate | undefined {
   if (!v || typeof v !== "object") return undefined;
   const c = v as Record<string, unknown>;
   if (typeof c.id !== "string" || !c.id) return undefined;
@@ -342,6 +358,14 @@ export function normalizeVectorCandidate(v: unknown, source?: { hash: string; wi
  * 不浅信任持久化数据。结构性不可用（无 id/源/配置骨架）返回 undefined。
  */
 export function asVectorRebuildDraft(value: unknown): VectorRebuildDraft | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  if(draftCache.has(value))return draftCache.get(value);
+  const result=validateVectorDraft(value);
+  draftCache.set(value,result);
+  if(result)draftCache.set(result,result);
+  return result;
+}
+function validateVectorDraft(value: unknown): VectorRebuildDraft | undefined {
   if (!value || typeof value !== "object") return undefined;
   const d = value as Record<string, unknown>;
   if (d.schemaVersion !== 1) return undefined;
@@ -397,8 +421,7 @@ export function asVectorRebuildDraft(value: unknown): VectorRebuildDraft | undef
     host: { src: str(host.src), hash: str(host.hash), width: num(host.width), height: num(host.height), revision: num(host.revision) },
     config: { ...structuredColorOptions(cfg), computeDevice: cfg.computeDevice==='gpu'||cfg.computeDevice==='cpu'?cfg.computeDevice:'auto', ...(cfg.engine === "vtracer-baseline" || cfg.smartBaseline === true ? { smartBaseline: true as const } : {}), ...(smart ? { smart } : {}), outputBackground: /^#[0-9a-f]{6}$/i.test(str(cfg.outputBackground)) ? str(cfg.outputBackground) : "preserve", engine, protectDetails: bool(cfg.protectDetails), tolerance, lockedPalette: strArray(cfg.lockedPalette), ...(hasFlatColors ? { flatColors: cfg.flatColors as number } : {}) },
     execution, attachment,
-    candidates,
-    selectedCandidateId,
+    ...compactVectorCandidates(candidates,selectedCandidateId),
     protectedRegions: regions,
     selectedObjectIds: strArray(d.selectedObjectIds),
     operationRevision: num(d.operationRevision),
@@ -502,3 +525,21 @@ export function constraintRefusal(draft: VectorRebuildDraft): string | null {
 }
 
 export const VECTOR_REBUILD_ENGINES: VectorRebuildEngine[] = ENGINES.filter(e => e !== "vtracer-baseline" && !isRetiredVectorEngine(e));
+
+const candidateKeys=new WeakMap<VectorRebuildCandidate,string>();
+function candidateKey(c:VectorRebuildCandidate):string {
+  const hit=candidateKeys.get(c);if(hit)return hit;
+  const stable=(v:unknown):unknown=>Array.isArray(v)?v.map(stable):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,stable((v as Record<string,unknown>)[k])])):v;
+  let hash=2166136261;for(let i=0;i<c.svg.length;i++)hash=Math.imul(hash^c.svg.charCodeAt(i),16777619);
+  const key=JSON.stringify([c.engine,c.width,c.height,stable(c.parameters),stable(c.structured?.corrections),c.svg.length,hash>>>0]);candidateKeys.set(c,key);return key;
+}
+/** 哈希只作索引，命中后仍比较原 SVG，避免碰撞吞掉不同结果；不改原数组和撤销历史。 */
+export function compactVectorCandidates(input:VectorRebuildCandidate[],selectedCandidateId?:string) {
+  const buckets=new Map<string,VectorRebuildCandidate[]>(),unique:VectorRebuildCandidate[]=[];
+  for(const c of input){const key=candidateKey(c),bucket=buckets.get(key)??[],same=bucket.find(p=>p.svg===c.svg);
+    if(same){if(selectedCandidateId===c.id)selectedCandidateId=same.id;continue;}
+    bucket.push(c);buckets.set(key,bucket);unique.push(c);
+  }
+  const recent=new Set(unique.slice(-3));
+  return {candidates:unique.filter(c=>recent.has(c)||c.id===selectedCandidateId),selectedCandidateId};
+}

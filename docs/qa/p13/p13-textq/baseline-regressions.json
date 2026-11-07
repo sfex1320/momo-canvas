@@ -1,0 +1,25 @@
+[
+  {
+    "name": "test-parts-export",
+    "tree": "9f041252",
+    "exitCode": 0,
+    "tail": "通过：P2/P4真实组装：底色、多个透明件、隐藏参考和中文原生文字\n通过：PSD层序/隐藏/中文文字/位置与透明Alpha回读\n通过：分层TIF在同目录另写真实用字的字体清单\n通过：面板导出仅传路径，同源Layr二进制完整，finally清理两份文件\n通过：合成图尺寸不匹配时拒绝，未打开保存框或调用Rust\n通过：取消保存不调用Rust也不写临时文件\n通过：海报精修posterJob分支同源Layr可导出且清理\n通过：RGB导出只传PNG路径，二进制白底且finally清理\n通过：RGB取消保存不创建临时文件\n通过：Photoshop write异常仍清理全部临时路径，保留原错误\n通过：Photoshop invoke异常仍清理全部临时路径，保留原错误\n通过：Photoshop remove异常仍清理全部临时路径，保留原错误\n通过：RGB write异常仍清理全部临时路径，保留原错误\n通过：RGB invoke异常仍清理全部临时路径，保留原错误\n通过：RGB remove异常仍清理全部临时路径，保留原错误\n通过：两个TIFF invoke均不包含Array.from且各次临时路径独立\n通过：浏览器直接调用给中文桌面提示\n通过：右键入口及旧多页接口删除\n通过：PDF与SVG字节同源、DPI毫米和位图开关：false\n通过：PDF与SVG字节同源、DPI毫米和位图开关：true\n通过：混合PDF包含未矢量化部件与P4原生文字，使用当前DPI\n通过：PDF字体已卸载时指出文字和字体，并且不写临时文件\n通过：PDF字体族不做包含匹配，拒绝同PostScript名但族名不同\n通过：PDF本机字体精确匹配忽略大小写\n通过：PDF取消保存不写临时文件、不调用Rust、不清理无关文件\n通过：PDF write异常finally清理且保留原始错误\n通过：PDF invoke异常finally清理且保留原始错误\n通过：PDF remove异常finally清理且保留原始错误\n通过：保存框期间矢量改变，阻止写入与Rust\n通过：临时写入期间矢量改变，阻止转换并清理\n通过：仅有原生文字也可导出纯矢量PDF，不要求位图件先矢量化\n通过：无矢量件且无原生文字时中文报错且不落盘\n通过：没有矢量件仍可显式导出混合PDF\n通过：没有原生文字时不启用Rust文字路径\n通过：PDF浏览器入口直接调用给中文提示，不落盘\n分层导出 35 组通过\n"
+  },
+  {
+    "name": "test-parts-pdf-font-fallback",
+    "tree": "9f041252",
+    "exitCode": 1,
+    "tail": "X [ERROR] No matching export in \"stub:./partsText\" for import \"cachePartTextRendered\"\n\n    src/core/partsAssembly.ts:14:71:\n      14 │ ...ctive, preparePartText, cachePartTextRendered} from './partsText';\n         ╵                            ~~~~~~~~~~~~~~~~~~~~~\n\nnode:internal/modules/run_main:107\r\n    triggerUncaughtException(\r\n    ^\r\n\r\n[Error: Build failed with 1 error:\r\nsrc/core/partsAssembly.ts:14:71: ERROR: No matching export in \"stub:./partsText\" for import \"cachePartTextRendered\"] {\r\n  errors: [Getter/Setter],\r\n  warnings: [Getter/Setter]\r\n}\r\n\r\nNode.js v24.14.0\r\n"
+  },
+  {
+    "name": "test-parts-text-groups",
+    "exitCode": 1,
+    "passedChecks": 6,
+    "failure": "原生 PDF 测试壳 Cargo.toml 缺少 pdf-writer 直接依赖（E0432/E0433）；产品 Rust 与测试壳生成脚本均与基线树逐字一致，未修改它们",
+    "baselineInputIdentity": {
+      "src-tauri/src/export.rs": true,
+      "scripts/p12-native-pdf.mjs": true
+    },
+    "log": "work/build-cache/p13-textq/group-rerun.log"
+  }
+]

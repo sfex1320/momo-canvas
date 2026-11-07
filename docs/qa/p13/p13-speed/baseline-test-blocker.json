@@ -1,0 +1,10 @@
+{
+  "baselineTree": "55053c903299128fdb7c823b45e7ee0182d4ad2b",
+  "file": "scripts/test-photoshop-tiff-runtime.mjs",
+  "identicalToBaseline": true,
+  "sha256": "d06c2d1ead87b2c09b89c937be927d1ed87f345a975e50698ec41d09b135f984",
+  "reason": "ExportStep 在基线已导入 PARTS_FONT_FILES_NOTICE，但旧 TIFF 隔离桩未导出，esbuild 在启动断言前失败",
+  "proposedPatch": "work/build-cache/p13-speed/tiff-stub-proposal.patch",
+  "approval": "pending",
+  "untouched": true
+}

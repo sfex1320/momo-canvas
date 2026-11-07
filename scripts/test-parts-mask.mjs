@@ -55,7 +55,7 @@ const stubs={
  './pricing':`export const estimateCost=()=>0;`,
  './capability/budget':`export const budgetGate=()=>({});`,
  './partsText':`export const checkPartResultText=async(_,r)=>r;export const partTextReference=async(_,__,src)=>({src,preprocessed:false});export const supplementMergedPartText=async j=>j;export const autoCleanPartText=async i=>i;`,
- './runControl':`export const beginTask=()=>new AbortController().signal;export const endTask=()=>{};export const abortNode=()=>{};export const acquireSlot=async()=>()=>{};export const useRunTasks={getState:()=>({tasks:{}})};`,
+ './runControl':`export const beginTask=()=>new AbortController().signal;export const endTask=()=>{};export const updateTask=()=>{};export const abortNode=()=>{};export const acquireSlot=async()=>()=>{};export const useRunTasks={getState:()=>({tasks:{}})};`,
  './utils':`let n=0;export const uid=()=>String(++n);export const errMsg=e=>e.message;export const parseJsonLoose=JSON.parse;export const sanitizeFilename=s=>s;export const isTauri=false;`,
 };
 const executor=await build({entryPoints:['src/core/quickElements.ts'],bundle:true,platform:'node',format:'esm',write:false,plugins:[{name:'node-boundaries',setup(b){b.onResolve({filter:/.*/},a=>a.importer.endsWith('quickElements.ts')&&stubs[a.path]?{path:a.path,namespace:'node-boundary'}:undefined);b.onLoad({filter:/.*/,namespace:'node-boundary'},a=>({contents:stubs[a.path]}));}}]});
@@ -68,7 +68,9 @@ const first=await engine.runQuickElements(draft,['A'],'clean',()=>{}),second=awa
 ok('真实执行器形状始终从rawSrc重做，两次结果逐字节相同且已透明仍可应用',()=>{assert.equal(first.items[0].result.src,second.items[0].result.src);assert.notEqual(first.items[0].result.src,raw);assert.equal(second.items[0].previousResults.length,2);assert.equal(second.items[0].result.rawSrc,raw);assert.equal(second.items[0].result.inputFingerprint,element.result.inputFingerprint);});
 const restore=engine.editQuickElements(second,{items:second.items.map(i=>({...i,mask:{mode:'none'}}))}),none=await engine.runQuickElements(restore,['A'],'clean',()=>{});
 ok('真实执行器none恢复rawSrc并重新扫描，不失效重绘或④放行',()=>{const i=none.items[0];assert.equal(i.result.src,raw);assert.equal(i.result.mask.mode,'none');assert.equal(i.result.alpha.kind,'opaque');assert.equal(api.quickElementReady(none,i),true);});
-async function decode(path){const i=await loadImage(path),c=createCanvas(i.width,i.height),x=c.getContext('2d');x.drawImage(i,0,0);return {data:new Uint8ClampedArray(x.getImageData(0,0,i.width,i.height).data),width:i.width,height:i.height};}
+// 本机 Canvas 拒绝带 caBX 元数据的有效 PNG；Sharp 解码保留原夹具及 RGBA 像素。
+const sharp=require(join(runtime,'sharp'));
+async function decode(path){const {data,info}=await sharp(await readFile(path)).ensureAlpha().raw().toBuffer({resolveWithObject:true});return {data:new Uint8ClampedArray(data),width:info.width,height:info.height};}
 const root=resolve('work/build-cache/parts-fixtures'),manifest=JSON.parse(await readFile(join(root,'redraws/manifest.json'),'utf8'));
 const sheet=await decode(join(root,'real-sheet-gongfu-sunburst.png'));
 const detectionBundle=await build({entryPoints:['src/core/partsDetect.ts'],bundle:true,platform:'node',format:'esm',write:false}),{detectSheetParts}=await import('data:text/javascript;base64,'+Buffer.from(detectionBundle.outputFiles[0].text).toString('base64'));

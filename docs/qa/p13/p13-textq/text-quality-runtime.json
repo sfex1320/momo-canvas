@@ -1,0 +1,1313 @@
+{
+  "masks": [
+    {
+      "id": "A",
+      "preprocessed": true,
+      "method": "lama",
+      "remainingDarkPixels": 0
+    },
+    {
+      "id": "B",
+      "preprocessed": true,
+      "method": "lama",
+      "remainingDarkPixels": 0
+    }
+  ],
+  "native": [
+    "满199包邮"
+  ],
+  "pixels": {
+    "expectedDark": 101,
+    "visibleDark": 101,
+    "missingDark": 0,
+    "coveredDark": 0,
+    "bands": [
+      {
+        "expected": 28,
+        "visible": 28
+      },
+      {
+        "expected": 5,
+        "visible": 5
+      },
+      {
+        "expected": 13,
+        "visible": 13
+      },
+      {
+        "expected": 10,
+        "visible": 10
+      },
+      {
+        "expected": 33,
+        "visible": 33
+      },
+      {
+        "expected": 12,
+        "visible": 12
+      }
+    ]
+  },
+  "owner": [
+    {
+      "itemId": "B",
+      "textId": "inner-line"
+    }
+  ],
+  "psdTexts": [
+    "满199包邮"
+  ],
+  "svgTexts": [
+    "满199包邮"
+  ],
+  "zipTexts": [
+    "满199包邮"
+  ],
+  "pdf": [
+    {
+      "allowLiveText": true,
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"400\" height=\"240\" viewBox=\"0 0 400 240\"><g data-part=\"A\"><title>完整行部件</title><image x=\"20\" y=\"24\" width=\"360\" height=\"192\" preserveAspectRatio=\"none\" href=\"data:image/png;base64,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\"/></g><g data-part-group=\"B\"><title>内嵌行部件</title><g data-part=\"B\"><title>内嵌行部件</title><image x=\"135\" y=\"48\" width=\"185\" height=\"120\" preserveAspectRatio=\"none\" href=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALkAAAB4CAYAAACuGVNNAAADkElEQVR4AezSQY4bMQxEUWPuf8Sss80RkqVhoGF0JEpNkW+AAWx3iyr++j+/fv/56x+Dyg78vPwhUJwAyYsXbL3Xi+QsKE+A5OUrtiDJUzggxEoCJF9J1+wUBEieogYhVhIg+Uq6ZqcgQPIUNQixkgDJV9I1OwWB25KnSCsEAgMESD4AzZGzCJD8rL6kHSBA8gFojpxFgORn9SXtAAGSD0B78IirBwiQfACaI2cRIPlZfUk7QIDkA9AcOYsAyc/qS9oBAiQfgObIWQTiJT9rf2kbECB5g5K7r0jy7gY02J/kDUruviLJuxvQYH+SFy3ZWm8CJH+z8KkoAZIXLdZabwIkf7PwqSgBkhct1lpvAiR/s/CpKIEHJS9K1FrpCJA8XSUCRRMgeTRR89IRIHm6SgSKJkDyaKLmpSNA8nSVbA7U4DqSNyi5+4ok725Ag/1J3qDk7iuSvLsBDfYneYOSu694guTdO7L/JAGSTwJ0PD8BkufvSMJJAiSfBOh4fgIkz9+RhJMESD4JsM/xczcl+bndSX6TAMlvgvLauQRIfm53kt8kQPKboLx2LgGSn9ud5DcJlJL85s5ea0aA5M0K77guyTu23mxnkjcrvOO6JO/YerOdSd6s8A3rpruC5OkqESiaAMmjiZqXjgDJ01UiUDQBkkcTNS8dAZKnq0SgaAI9JY+maF5qAiRPXY9wEQRIHkHRjNQESJ66HuEiCJA8gqIZqQmQPHU9tcPt2o7ku0i75zECJH8MvYt3ESD5LtLueYwAyR9D7+JdBEi+i7R7HiNA8q/oPaxAgOQVWrTDVwIk/4rHwwoESF6hRTt8JUDyr3g8rECA5BVarL7D5H4knwToeH4CJM/fkYSTBEg+CdDx/ARInr8jCScJkHwSoOP5CZA8piNTEhMgeeJyRIshQPIYjqYkJkDyxOWIFkOA5DEcTUlMgOSJyxHtfwlcv0/yay5+LUSA5IXKtMo1AZJfc/FrIQIkL1SmVa4JkPyai18LESD55jJdt58Ayfczd+NmAiTfDNx1+wmQfD9zN24mQPLNwF23nwDJ9zN342YCF5JvTuA6BBYTIPliwMY/T4Dkz3cgwWICJF8M2PjnCZD8+Q4kWEyA5IsBD493MIwAycNQGpSVAMmzNiNXGAGSh6E0KCsBkmdtRq4wAiQPQ2lQVgIzkmfdSS4EPgiQ/AOHLxUJkLxiq3b6IEDyDxy+VCTwDwAA//9NJ1z8AAAABklEQVQDAK++qz+XP/k4AAAAAElFTkSuQmCC\"/></g><g data-part=\"B::text::inner-line\"><title>满199包邮</title><text transform=\"matrix(1 0 0 1 60 107.5)\" font-family=\"&quot;SimSun&quot;\" font-size=\"32.4\" font-weight=\"400\" font-style=\"normal\" fill=\"#181818\" text-anchor=\"start\" letter-spacing=\"0\" xml:space=\"preserve\" style=\"white-space:pre\"><tspan x=\"0\" y=\"0\" dy=\"0\">满199包邮</tspan></text></g></g></svg>"
+    }
+  ],
+  "tiff": {
+    "nativeTextBlocks": 1
+  },
+  "liveEdit": 1,
+  "noOverlap": {
+    "composite": true,
+    "svg": true,
+    "zip": true,
+    "tiffLayerInfo": true,
+    "tiffPng": true,
+    "pdfSvg": true,
+    "nativeRows": 2,
+    "layers": true,
+    "psd": true
+  },
+  "only": [
+    {
+      "text": "2",
+      "index": 15,
+      "textOnly": true,
+      "residualRatio": 0
+    },
+    {
+      "text": "0",
+      "index": 16,
+      "textOnly": true,
+      "residualRatio": 0
+    },
+    {
+      "text": "2",
+      "index": 17,
+      "textOnly": true,
+      "residualRatio": 0
+    }
+  ],
+  "emoji": {
+    "ignored": 1,
+    "native": 0,
+    "maskInk": false
+  },
+  "panelRows": 1,
+  "panelText": [
+    "满199包邮",
+    "底板"
+  ],
+  "panelIds": [
+    "B::text::inner-line"
+  ],
+  "cases": [
+    {
+      "name": "内层在上",
+      "order": [
+        "A",
+        "B"
+      ],
+      "visible": [
+        {
+          "itemId": "B",
+          "textId": "inner-line",
+          "text": "满199包邮"
+        }
+      ],
+      "psd": [
+        {
+          "text": "满199包邮",
+          "group": "内嵌行部件",
+          "hidden": false
+        }
+      ],
+      "pixels": {
+        "expectedDark": 101,
+        "visibleDark": 101,
+        "missingDark": 0,
+        "coveredDark": 0,
+        "bands": [
+          {
+            "expected": 28,
+            "visible": 28
+          },
+          {
+            "expected": 5,
+            "visible": 5
+          },
+          {
+            "expected": 13,
+            "visible": 13
+          },
+          {
+            "expected": 10,
+            "visible": 10
+          },
+          {
+            "expected": 33,
+            "visible": 33
+          },
+          {
+            "expected": 12,
+            "visible": 12
+          }
+        ]
+      },
+      "previewPixels": {
+        "expectedDark": 101,
+        "visibleDark": 101,
+        "missingDark": 0,
+        "coveredDark": 0,
+        "bands": [
+          {
+            "expected": 28,
+            "visible": 28
+          },
+          {
+            "expected": 5,
+            "visible": 5
+          },
+          {
+            "expected": 13,
+            "visible": 13
+          },
+          {
+            "expected": 10,
+            "visible": 10
+          },
+          {
+            "expected": 33,
+            "visible": 33
+          },
+          {
+            "expected": 12,
+            "visible": 12
+          }
+        ]
+      },
+      "draftUnchanged": true,
+      "fingerprintsUnchanged": true
+    },
+    {
+      "name": "外层在上",
+      "order": [
+        "B",
+        "A"
+      ],
+      "visible": [
+        {
+          "itemId": "A",
+          "textId": "outer-line",
+          "text": "满199包邮"
+        }
+      ],
+      "psd": [
+        {
+          "text": "满199包邮",
+          "group": "完整行部件",
+          "hidden": false
+        }
+      ],
+      "pixels": {
+        "expectedDark": 101,
+        "visibleDark": 101,
+        "missingDark": 0,
+        "coveredDark": 0,
+        "bands": [
+          {
+            "expected": 28,
+            "visible": 28
+          },
+          {
+            "expected": 5,
+            "visible": 5
+          },
+          {
+            "expected": 13,
+            "visible": 13
+          },
+          {
+            "expected": 10,
+            "visible": 10
+          },
+          {
+            "expected": 33,
+            "visible": 33
+          },
+          {
+            "expected": 12,
+            "visible": 12
+          }
+        ]
+      },
+      "previewPixels": {
+        "expectedDark": 101,
+        "visibleDark": 101,
+        "missingDark": 0,
+        "coveredDark": 0,
+        "bands": [
+          {
+            "expected": 28,
+            "visible": 28
+          },
+          {
+            "expected": 5,
+            "visible": 5
+          },
+          {
+            "expected": 13,
+            "visible": 13
+          },
+          {
+            "expected": 10,
+            "visible": 10
+          },
+          {
+            "expected": 33,
+            "visible": 33
+          },
+          {
+            "expected": 12,
+            "visible": 12
+          }
+        ]
+      },
+      "draftUnchanged": true,
+      "fingerprintsUnchanged": true
+    },
+    {
+      "name": "相同文字外层在上",
+      "order": [
+        "B",
+        "A"
+      ],
+      "equal": true,
+      "visible": [
+        {
+          "itemId": "A",
+          "textId": "outer-line",
+          "text": "满199包邮"
+        }
+      ],
+      "psd": [
+        {
+          "text": "满199包邮",
+          "group": "完整行部件",
+          "hidden": false
+        }
+      ],
+      "pixels": {
+        "expectedDark": 101,
+        "visibleDark": 101,
+        "missingDark": 0,
+        "coveredDark": 0,
+        "bands": [
+          {
+            "expected": 28,
+            "visible": 28
+          },
+          {
+            "expected": 5,
+            "visible": 5
+          },
+          {
+            "expected": 13,
+            "visible": 13
+          },
+          {
+            "expected": 10,
+            "visible": 10
+          },
+          {
+            "expected": 33,
+            "visible": 33
+          },
+          {
+            "expected": 12,
+            "visible": 12
+          }
+        ]
+      },
+      "previewPixels": {
+        "expectedDark": 101,
+        "visibleDark": 101,
+        "missingDark": 0,
+        "coveredDark": 0,
+        "bands": [
+          {
+            "expected": 28,
+            "visible": 28
+          },
+          {
+            "expected": 5,
+            "visible": 5
+          },
+          {
+            "expected": 13,
+            "visible": 13
+          },
+          {
+            "expected": 10,
+            "visible": 10
+          },
+          {
+            "expected": 33,
+            "visible": 33
+          },
+          {
+            "expected": 12,
+            "visible": 12
+          }
+        ]
+      },
+      "draftUnchanged": true,
+      "fingerprintsUnchanged": true
+    },
+    {
+      "name": "相同文字内层在上",
+      "order": [
+        "A",
+        "B"
+      ],
+      "equal": true,
+      "visible": [
+        {
+          "itemId": "B",
+          "textId": "inner-line",
+          "text": "满199包邮"
+        }
+      ],
+      "psd": [
+        {
+          "text": "满199包邮",
+          "group": "内嵌行部件",
+          "hidden": false
+        }
+      ],
+      "pixels": {
+        "expectedDark": 101,
+        "visibleDark": 101,
+        "missingDark": 0,
+        "coveredDark": 0,
+        "bands": [
+          {
+            "expected": 28,
+            "visible": 28
+          },
+          {
+            "expected": 5,
+            "visible": 5
+          },
+          {
+            "expected": 13,
+            "visible": 13
+          },
+          {
+            "expected": 10,
+            "visible": 10
+          },
+          {
+            "expected": 33,
+            "visible": 33
+          },
+          {
+            "expected": 12,
+            "visible": 12
+          }
+        ]
+      },
+      "previewPixels": {
+        "expectedDark": 101,
+        "visibleDark": 101,
+        "missingDark": 0,
+        "coveredDark": 0,
+        "bands": [
+          {
+            "expected": 28,
+            "visible": 28
+          },
+          {
+            "expected": 5,
+            "visible": 5
+          },
+          {
+            "expected": 13,
+            "visible": 13
+          },
+          {
+            "expected": 10,
+            "visible": 10
+          },
+          {
+            "expected": 33,
+            "visible": 33
+          },
+          {
+            "expected": 12,
+            "visible": 12
+          }
+        ]
+      },
+      "draftUnchanged": true,
+      "fingerprintsUnchanged": true
+    },
+    {
+      "name": "隐藏上层部件",
+      "order": [
+        "A",
+        "B"
+      ],
+      "hidden": [
+        "B"
+      ],
+      "visible": [
+        {
+          "itemId": "A",
+          "textId": "outer-line",
+          "text": "满199包邮"
+        }
+      ],
+      "psd": [
+        {
+          "text": "满199包邮",
+          "group": "完整行部件",
+          "hidden": false
+        },
+        {
+          "text": "199包邮",
+          "group": "内嵌行部件",
+          "hidden": true
+        }
+      ],
+      "pixels": {
+        "expectedDark": 101,
+        "visibleDark": 101,
+        "missingDark": 0,
+        "coveredDark": 0,
+        "bands": [
+          {
+            "expected": 28,
+            "visible": 28
+          },
+          {
+            "expected": 5,
+            "visible": 5
+          },
+          {
+            "expected": 13,
+            "visible": 13
+          },
+          {
+            "expected": 10,
+            "visible": 10
+          },
+          {
+            "expected": 33,
+            "visible": 33
+          },
+          {
+            "expected": 12,
+            "visible": 12
+          }
+        ]
+      },
+      "previewPixels": {
+        "expectedDark": 101,
+        "visibleDark": 101,
+        "missingDark": 0,
+        "coveredDark": 0,
+        "bands": [
+          {
+            "expected": 28,
+            "visible": 28
+          },
+          {
+            "expected": 5,
+            "visible": 5
+          },
+          {
+            "expected": 13,
+            "visible": 13
+          },
+          {
+            "expected": 10,
+            "visible": 10
+          },
+          {
+            "expected": 33,
+            "visible": 33
+          },
+          {
+            "expected": 12,
+            "visible": 12
+          }
+        ]
+      },
+      "draftUnchanged": true,
+      "fingerprintsUnchanged": true
+    },
+    {
+      "name": "隐藏内容部件",
+      "order": [
+        "A",
+        "B"
+      ],
+      "hidden": [
+        "A"
+      ],
+      "visible": [
+        {
+          "itemId": "B",
+          "textId": "inner-line",
+          "text": "199包邮"
+        }
+      ],
+      "psd": [
+        {
+          "text": "满199包邮",
+          "group": "完整行部件",
+          "hidden": true
+        },
+        {
+          "text": "199包邮",
+          "group": "内嵌行部件",
+          "hidden": false
+        }
+      ],
+      "pixels": {
+        "expectedDark": 71,
+        "visibleDark": 71,
+        "missingDark": 0,
+        "coveredDark": 0,
+        "bands": [
+          {
+            "expected": 22,
+            "visible": 22
+          },
+          {
+            "expected": 19,
+            "visible": 19
+          },
+          {
+            "expected": 11,
+            "visible": 11
+          },
+          {
+            "expected": 4,
+            "visible": 4
+          },
+          {
+            "expected": 4,
+            "visible": 4
+          },
+          {
+            "expected": 11,
+            "visible": 11
+          }
+        ]
+      },
+      "previewPixels": {
+        "expectedDark": 71,
+        "visibleDark": 71,
+        "missingDark": 0,
+        "coveredDark": 0,
+        "bands": [
+          {
+            "expected": 22,
+            "visible": 22
+          },
+          {
+            "expected": 19,
+            "visible": 19
+          },
+          {
+            "expected": 11,
+            "visible": 11
+          },
+          {
+            "expected": 4,
+            "visible": 4
+          },
+          {
+            "expected": 4,
+            "visible": 4
+          },
+          {
+            "expected": 11,
+            "visible": 11
+          }
+        ]
+      },
+      "draftUnchanged": true,
+      "fingerprintsUnchanged": true
+    },
+    {
+      "name": "隐藏上层文字",
+      "order": [
+        "A",
+        "B"
+      ],
+      "hidden": [
+        "B::text::inner-line"
+      ],
+      "visible": [
+        {
+          "itemId": "A",
+          "textId": "outer-line",
+          "text": "满199包邮"
+        }
+      ],
+      "psd": [
+        {
+          "text": "满199包邮",
+          "group": "完整行部件",
+          "hidden": false
+        },
+        {
+          "text": "199包邮",
+          "group": "内嵌行部件",
+          "hidden": true
+        }
+      ],
+      "pixels": {
+        "expectedDark": 101,
+        "visibleDark": 46,
+        "missingDark": 55,
+        "coveredDark": 55,
+        "bands": [
+          {
+            "expected": 28,
+            "visible": 28
+          },
+          {
+            "expected": 5,
+            "visible": 5
+          },
+          {
+            "expected": 13,
+            "visible": 13
+          },
+          {
+            "expected": 10,
+            "visible": 0
+          },
+          {
+            "expected": 33,
+            "visible": 0
+          },
+          {
+            "expected": 12,
+            "visible": 0
+          }
+        ]
+      },
+      "previewPixels": {
+        "expectedDark": 101,
+        "visibleDark": 46,
+        "missingDark": 55,
+        "coveredDark": 55,
+        "bands": [
+          {
+            "expected": 28,
+            "visible": 28
+          },
+          {
+            "expected": 5,
+            "visible": 5
+          },
+          {
+            "expected": 13,
+            "visible": 13
+          },
+          {
+            "expected": 10,
+            "visible": 0
+          },
+          {
+            "expected": 33,
+            "visible": 0
+          },
+          {
+            "expected": 12,
+            "visible": 0
+          }
+        ]
+      },
+      "draftUnchanged": true,
+      "fingerprintsUnchanged": true
+    },
+    {
+      "name": "隐藏内容文字",
+      "order": [
+        "A",
+        "B"
+      ],
+      "hidden": [
+        "A::text::outer-line"
+      ],
+      "visible": [
+        {
+          "itemId": "B",
+          "textId": "inner-line",
+          "text": "199包邮"
+        }
+      ],
+      "psd": [
+        {
+          "text": "满199包邮",
+          "group": "完整行部件",
+          "hidden": true
+        },
+        {
+          "text": "199包邮",
+          "group": "内嵌行部件",
+          "hidden": false
+        }
+      ],
+      "pixels": {
+        "expectedDark": 71,
+        "visibleDark": 71,
+        "missingDark": 0,
+        "coveredDark": 0,
+        "bands": [
+          {
+            "expected": 22,
+            "visible": 22
+          },
+          {
+            "expected": 19,
+            "visible": 19
+          },
+          {
+            "expected": 11,
+            "visible": 11
+          },
+          {
+            "expected": 4,
+            "visible": 4
+          },
+          {
+            "expected": 4,
+            "visible": 4
+          },
+          {
+            "expected": 11,
+            "visible": 11
+          }
+        ]
+      },
+      "previewPixels": {
+        "expectedDark": 71,
+        "visibleDark": 71,
+        "missingDark": 0,
+        "coveredDark": 0,
+        "bands": [
+          {
+            "expected": 22,
+            "visible": 22
+          },
+          {
+            "expected": 19,
+            "visible": 19
+          },
+          {
+            "expected": 11,
+            "visible": 11
+          },
+          {
+            "expected": 4,
+            "visible": 4
+          },
+          {
+            "expected": 4,
+            "visible": 4
+          },
+          {
+            "expected": 11,
+            "visible": 11
+          }
+        ]
+      },
+      "draftUnchanged": true,
+      "fingerprintsUnchanged": true
+    },
+    {
+      "name": "取消隐藏",
+      "order": [
+        "A",
+        "B"
+      ],
+      "hidden": [],
+      "visible": [
+        {
+          "itemId": "B",
+          "textId": "inner-line",
+          "text": "满199包邮"
+        }
+      ],
+      "psd": [
+        {
+          "text": "满199包邮",
+          "group": "内嵌行部件",
+          "hidden": false
+        }
+      ],
+      "pixels": {
+        "expectedDark": 101,
+        "visibleDark": 101,
+        "missingDark": 0,
+        "coveredDark": 0,
+        "bands": [
+          {
+            "expected": 28,
+            "visible": 28
+          },
+          {
+            "expected": 5,
+            "visible": 5
+          },
+          {
+            "expected": 13,
+            "visible": 13
+          },
+          {
+            "expected": 10,
+            "visible": 10
+          },
+          {
+            "expected": 33,
+            "visible": 33
+          },
+          {
+            "expected": 12,
+            "visible": 12
+          }
+        ]
+      },
+      "previewPixels": {
+        "expectedDark": 101,
+        "visibleDark": 101,
+        "missingDark": 0,
+        "coveredDark": 0,
+        "bands": [
+          {
+            "expected": 28,
+            "visible": 28
+          },
+          {
+            "expected": 5,
+            "visible": 5
+          },
+          {
+            "expected": 13,
+            "visible": 13
+          },
+          {
+            "expected": 10,
+            "visible": 10
+          },
+          {
+            "expected": 33,
+            "visible": 33
+          },
+          {
+            "expected": 12,
+            "visible": 12
+          }
+        ]
+      },
+      "draftUnchanged": true,
+      "fingerprintsUnchanged": true
+    }
+  ],
+  "step": [
+    {
+      "name": "初始内层在上",
+      "visible": [
+        {
+          "itemId": "B",
+          "textId": "inner-line",
+          "text": "满199包邮"
+        }
+      ],
+      "pixels": {
+        "expectedDark": 101,
+        "visibleDark": 101,
+        "missingDark": 0,
+        "coveredDark": 0,
+        "bands": [
+          {
+            "expected": 28,
+            "visible": 28
+          },
+          {
+            "expected": 5,
+            "visible": 5
+          },
+          {
+            "expected": 13,
+            "visible": 13
+          },
+          {
+            "expected": 10,
+            "visible": 10
+          },
+          {
+            "expected": 33,
+            "visible": 33
+          },
+          {
+            "expected": 12,
+            "visible": 12
+          }
+        ]
+      },
+      "prepared": 1
+    },
+    {
+      "name": "调序外层在上",
+      "visible": [
+        {
+          "itemId": "A",
+          "textId": "outer-line",
+          "text": "满199包邮"
+        }
+      ],
+      "pixels": {
+        "expectedDark": 101,
+        "visibleDark": 101,
+        "missingDark": 0,
+        "coveredDark": 0,
+        "bands": [
+          {
+            "expected": 28,
+            "visible": 28
+          },
+          {
+            "expected": 5,
+            "visible": 5
+          },
+          {
+            "expected": 13,
+            "visible": 13
+          },
+          {
+            "expected": 10,
+            "visible": 10
+          },
+          {
+            "expected": 33,
+            "visible": 33
+          },
+          {
+            "expected": 12,
+            "visible": 12
+          }
+        ]
+      },
+      "prepared": 2,
+      "previewChanged": true
+    },
+    {
+      "name": "隐藏部件",
+      "visible": [
+        {
+          "itemId": "B",
+          "textId": "inner-line",
+          "text": "199包邮"
+        }
+      ],
+      "pixels": {
+        "expectedDark": 71,
+        "visibleDark": 71,
+        "missingDark": 0,
+        "coveredDark": 0,
+        "bands": [
+          {
+            "expected": 22,
+            "visible": 22
+          },
+          {
+            "expected": 19,
+            "visible": 19
+          },
+          {
+            "expected": 11,
+            "visible": 11
+          },
+          {
+            "expected": 4,
+            "visible": 4
+          },
+          {
+            "expected": 4,
+            "visible": 4
+          },
+          {
+            "expected": 11,
+            "visible": 11
+          }
+        ]
+      },
+      "prepared": 3,
+      "previewChanged": true
+    },
+    {
+      "name": "取消隐藏部件",
+      "visible": [
+        {
+          "itemId": "A",
+          "textId": "outer-line",
+          "text": "满199包邮"
+        }
+      ],
+      "pixels": {
+        "expectedDark": 101,
+        "visibleDark": 101,
+        "missingDark": 0,
+        "coveredDark": 0,
+        "bands": [
+          {
+            "expected": 28,
+            "visible": 28
+          },
+          {
+            "expected": 5,
+            "visible": 5
+          },
+          {
+            "expected": 13,
+            "visible": 13
+          },
+          {
+            "expected": 10,
+            "visible": 10
+          },
+          {
+            "expected": 33,
+            "visible": 33
+          },
+          {
+            "expected": 12,
+            "visible": 12
+          }
+        ]
+      },
+      "prepared": 4,
+      "previewChanged": true
+    },
+    {
+      "name": "恢复内层在上",
+      "visible": [
+        {
+          "itemId": "B",
+          "textId": "inner-line",
+          "text": "满199包邮"
+        }
+      ],
+      "pixels": {
+        "expectedDark": 101,
+        "visibleDark": 101,
+        "missingDark": 0,
+        "coveredDark": 0,
+        "bands": [
+          {
+            "expected": 28,
+            "visible": 28
+          },
+          {
+            "expected": 5,
+            "visible": 5
+          },
+          {
+            "expected": 13,
+            "visible": 13
+          },
+          {
+            "expected": 10,
+            "visible": 10
+          },
+          {
+            "expected": 33,
+            "visible": 33
+          },
+          {
+            "expected": 12,
+            "visible": 12
+          }
+        ]
+      },
+      "prepared": 5,
+      "previewChanged": true
+    },
+    {
+      "name": "隐藏文字层",
+      "visible": [
+        {
+          "itemId": "A",
+          "textId": "outer-line",
+          "text": "满199包邮"
+        }
+      ],
+      "pixels": {
+        "expectedDark": 101,
+        "visibleDark": 46,
+        "missingDark": 55,
+        "coveredDark": 55,
+        "bands": [
+          {
+            "expected": 28,
+            "visible": 28
+          },
+          {
+            "expected": 5,
+            "visible": 5
+          },
+          {
+            "expected": 13,
+            "visible": 13
+          },
+          {
+            "expected": 10,
+            "visible": 0
+          },
+          {
+            "expected": 33,
+            "visible": 0
+          },
+          {
+            "expected": 12,
+            "visible": 0
+          }
+        ]
+      },
+      "prepared": 6,
+      "previewChanged": true
+    },
+    {
+      "name": "取消隐藏文字层",
+      "visible": [
+        {
+          "itemId": "B",
+          "textId": "inner-line",
+          "text": "满199包邮"
+        }
+      ],
+      "pixels": {
+        "expectedDark": 101,
+        "visibleDark": 101,
+        "missingDark": 0,
+        "coveredDark": 0,
+        "bands": [
+          {
+            "expected": 28,
+            "visible": 28
+          },
+          {
+            "expected": 5,
+            "visible": 5
+          },
+          {
+            "expected": 13,
+            "visible": 13
+          },
+          {
+            "expected": 10,
+            "visible": 10
+          },
+          {
+            "expected": 33,
+            "visible": 33
+          },
+          {
+            "expected": 12,
+            "visible": 12
+          }
+        ]
+      },
+      "prepared": 7,
+      "previewChanged": true
+    }
+  ],
+  "hiddenPanelIds": [
+    {
+      "id": "B::text::inner-line",
+      "hidden": true
+    },
+    {
+      "id": "A::text::outer-line",
+      "hidden": false
+    }
+  ],
+  "stepChanges": [
+    {
+      "order": [
+        "B",
+        "A"
+      ],
+      "cacheHit": false
+    },
+    {
+      "order": [
+        "B",
+        "A"
+      ],
+      "hidden": [
+        "A"
+      ],
+      "cacheHit": false
+    },
+    {
+      "order": [
+        "B",
+        "A"
+      ],
+      "hidden": [],
+      "cacheHit": false
+    },
+    {
+      "order": [
+        "A",
+        "B"
+      ],
+      "hidden": [],
+      "cacheHit": false
+    },
+    {
+      "order": [
+        "A",
+        "B"
+      ],
+      "hidden": [
+        "B::text::inner-line"
+      ],
+      "cacheHit": false
+    },
+    {
+      "order": [
+        "A",
+        "B"
+      ],
+      "hidden": [],
+      "cacheHit": false
+    }
+  ],
+  "stepError": ""
+}

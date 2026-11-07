@@ -2,13 +2,13 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
-import {join,resolve} from 'node:path';
+import {join,resolve,relative} from 'node:path';
 import {createHash} from 'node:crypto';
-import {createServer} from 'vite';
+import {createServer} from './qa/p13-integ-vite.mjs';
 
-const cache=resolve('work/build-cache/p11-w4');
+const cache=resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p11-w4');
 const dir=join(cache,'panel-runtime');
-const evidence=resolve('docs/qa/parts-workflow-20261104/p11-w4');
+const evidence=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/parts-workflow-20261104/p11-w4');
 for(const key of ['TEMP','TMP','TMPDIR'])assert.equal(resolve(process.env[key]??''),cache,`${key} 必须显式指向本轮 G 盘缓存`);
 assert.match(cache,/^G:/i);
 await mkdir(dir,{recursive:true});await mkdir(evidence,{recursive:true});
@@ -86,7 +86,7 @@ const open=async({running=false}={})=>{await ready();await page.getByRole('butto
 const close=async()=>{await page.getByRole('button',{name:'关闭矢量重建',exact:true}).click();await page.getByRole('dialog',{name:'矢量重建',exact:true}).waitFor({state:'detached'});};
 const run=async({hold=false}={})=>{await page.evaluate(hold=>window.panelQA.hold=hold,hold);await page.evaluate(()=>{const e=document.querySelector('[data-vr-step="3"]');if(e)e.open=true;});await page.locator('[data-vr-run]').click();await page.waitForFunction(()=>window.panelQA.runs.length>0);if(!hold){await page.waitForFunction(()=>window.panelQA.runs[0]?.finishedAt);const state=await page.evaluate(()=>({draft:window.panelQA.item().vectorRebuild?.execution,run:window.panelQA.runs[0],message:document.querySelector('[data-vr-footer-status]')?.textContent}));assert.equal(state.draft,'done',JSON.stringify(state));}};
 try{
- server=await createServer({configFile:false,root:process.cwd(),cacheDir:join(dir,'vite-cache'),plugins:[plugin],esbuild:{jsx:'automatic'},optimizeDeps:{entries:[],noDiscovery:true,include},server:{host:'127.0.0.1',port:1431,strictPort:true,open:false,hmr:false,watch:{ignored:['**/work/**','**/docs/**','**/src-tauri/**']}},logLevel:'error'});await server.listen();
+ server=await createServer({configFile:false,root:process.cwd(),cacheDir:join(dir,'vite-cache'),plugins:[plugin],esbuild:{jsx:'automatic'},optimizeDeps:{entries:[],noDiscovery:true,include},server:{host:'127.0.0.1',port:Number(process.env.MOMO_QA_PORT??1431),strictPort:true,open:false,hmr:false,watch:{ignored:['**/work/**','**/docs/**','**/src-tauri/**']}},logLevel:'error'});await server.listen();
  context=await chromium.launchPersistentContext(join(dir,'chromium-profile'),{headless:true,viewport:{width:1440,height:1000}});page=context.pages()[0]??await context.newPage();page.setDefaultTimeout(45000);
  page.on('pageerror',e=>result.errors.push(e.message));page.on('console',m=>{if(m.type()==='error')result.consoleErrors.push(m.text());});
  await page.addInitScript(()=>{const ipc=window.panelIPC={calls:[],files:{},saved:[],stores:{},nextRid:1};window.__TAURI_INTERNALS__={metadata:{currentWindow:{label:'panel-qa'},currentWebview:{label:'panel-qa'}},convertFileSrc:p=>p,transformCallback:()=>1,invoke:async(cmd,args={},options={})=>{
@@ -101,8 +101,8 @@ try{
   if(cmd==='poster_local'&&args.operation==='fonts')return {fonts:[]};
   throw Error('本测试禁止未声明 IPC：'+cmd);
  }};});
- await page.route('**/*',r=>r.request().url().startsWith('http://127.0.0.1:1431/')||/^(data:|blob:)/.test(r.request().url())?r.continue():(result.blocked.push(r.request().url()),r.abort()));
- await page.goto('http://127.0.0.1:1431/work/build-cache/p11-w4/panel-runtime/index.html',{timeout:180000});await page.waitForFunction(()=>window.panelQA?.ready);
+ await page.route('**/*',r=>r.request().url().startsWith('http://127.0.0.1:'+Number(process.env.MOMO_QA_PORT??1431)+'/')||/^(data:|blob:)/.test(r.request().url())?r.continue():(result.blocked.push(r.request().url()),r.abort()));
+ await page.goto('http://127.0.0.1:'+Number(process.env.MOMO_QA_PORT??1431)+'/'+relative(process.cwd(),join(dir,'index.html')).replaceAll('\\','/'),{timeout:180000});await page.waitForFunction(()=>window.panelQA?.ready);
 
  await check('未组装④真实按钮可打开矢量面板并使用虚拟目标',async()=>{await ready();const before=await snapshot();assert.equal(before.nodes,1);assert.equal(before.assemblyCurrent,false);await open();const after=await snapshot();const target=await page.evaluate(()=>window.panelQA.store.partVectorTargetId('source','A'));assert.equal(after.uiTarget,target);assert.equal(after.nodes,1);assert.ok(after.draft);return{target,nodes:after.nodes};});
  const baseline=await snapshot();
@@ -157,6 +157,6 @@ try{
  result.passed=true;
 }catch(e){result.passed=false;result.failure=e.stack??String(e);process.exitCode=1;console.error(result.failure);if(page)result.failureState=await page.evaluate(()=>{const q=window.panelQA;if(!q)return null;const d=q.job()?.items[0]?.vectorRebuild;return{draft:d?{nodeId:d.nodeId,id:d.id,operationRevision:d.operationRevision,execution:d.execution,attachment:d.attachment,error:d.error,candidates:d.candidates.length}:null,runs:q.runs,uiErrors:q.uiErrors,body:document.body.innerText};}).catch(()=>null);}
 finally{if(context)await context.close();if(server)await server.close();
- result.finishedAt=new Date().toISOString();result.environment={node:process.version,port:1431,TEMP:process.env.TEMP,TMP:process.env.TMP,TMPDIR:process.env.TMPDIR,browserProfile:join(dir,'chromium-profile'),offline:true};result.sourceHashes={};
+ result.finishedAt=new Date().toISOString();result.environment={node:process.version,port:Number(process.env.MOMO_QA_PORT??1431),TEMP:process.env.TEMP,TMP:process.env.TMP,TMPDIR:process.env.TMPDIR,browserProfile:join(dir,'chromium-profile'),offline:true};result.sourceHashes={};
  for(const file of ['scripts/test-parts-vector-panel-runtime.mjs','src/core/partsVector.ts','src/core/partsAssembly.ts','src/core/vectorRebuild.ts','src/core/vectorRebuild/store.ts','src/core/vectorRebuild/apply.ts','src/modules/canvas/parts/AssembleStep.tsx','src/modules/canvas/parts/AssemblyLayers.tsx','src/modules/canvas/VectorRebuildPanel.tsx'])result.sourceHashes[file]=createHash('sha256').update(await readFile(file)).digest('hex');
  await writeFile(join(evidence,'panel-runtime.json'),JSON.stringify(result,null,2));console.log(JSON.stringify(result,null,2));}

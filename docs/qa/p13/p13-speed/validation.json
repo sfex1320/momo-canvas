@@ -1,0 +1,65 @@
+[
+  {
+    "name": "text-sheet",
+    "command": "C:\\Program Files\\nodejs\\node.exe scripts/test-parts-text-sheet-runtime.mjs",
+    "exitCode": 0,
+    "durationMs": 27523,
+    "log": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\checks\\text-sheet\\command.log"
+  },
+  {
+    "name": "quick-rules",
+    "command": "C:\\Program Files\\nodejs\\node.exe scripts/test-quick-elements.mjs",
+    "exitCode": 0,
+    "durationMs": 325,
+    "log": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\checks\\quick-rules\\command.log"
+  },
+  {
+    "name": "parallel",
+    "command": "C:\\Program Files\\nodejs\\node.exe scripts/test-parts-redraw-parallel-runtime.mjs",
+    "exitCode": 0,
+    "durationMs": 6079,
+    "log": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\checks\\parallel\\command.log"
+  },
+  {
+    "name": "recall-dry",
+    "command": "C:\\Program Files\\nodejs\\node.exe scripts/p13-ocr-recall.mjs --dry-run",
+    "exitCode": 0,
+    "durationMs": 26955,
+    "log": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\checks\\recall-dry\\command.log"
+  },
+  {
+    "name": "bench-dry",
+    "command": "C:\\Program Files\\nodejs\\node.exe scripts/p13-redraw-bench.mjs --dry-run",
+    "exitCode": 0,
+    "durationMs": 7685,
+    "log": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\checks\\bench-dry\\command.log"
+  },
+  {
+    "name": "text-only",
+    "command": "C:\\Program Files\\nodejs\\node.exe scripts/test-parts-text-only.mjs",
+    "exitCode": 0,
+    "durationMs": 26217,
+    "log": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\checks\\text-only\\command.log"
+  },
+  {
+    "name": "ocr-auto",
+    "command": "C:\\Program Files\\nodejs\\node.exe scripts/test-parts-ocr-auto-runtime.mjs",
+    "exitCode": 0,
+    "durationMs": 11557,
+    "log": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\checks\\ocr-auto\\command.log"
+  },
+  {
+    "name": "quick-runtime",
+    "command": "C:\\Program Files\\nodejs\\node.exe scripts/test-quick-elements-runtime.mjs",
+    "exitCode": 0,
+    "durationMs": 89779,
+    "log": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\checks\\quick-runtime\\command.log"
+  },
+  {
+    "name": "p12-real-dry",
+    "command": "C:\\Program Files\\nodejs\\node.exe scripts/p12-text-real-e2e.mjs --dry-run",
+    "exitCode": 0,
+    "durationMs": 38757,
+    "log": "G:\\Project\\momo-wt\\p13-speed\\work\\build-cache\\p13-speed\\checks\\p12-real-dry\\command.log"
+  }
+]

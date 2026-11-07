@@ -1,28 +1,46 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CompactPart, StructuredCandidate } from '../../core/vectorRebuild/structuredCandidate';
 import { anchorLabelsVisible, hiddenPath, laceInstructions, partBounds, partSummary, pathInstructions, pathSummary, sortedPaths } from '../../core/vectorRebuild/structuredCandidate';
-import type { PaletteColor, Purified, StructureCorrection } from '../../core/vectorRebuild/structured/types';
+import type { PaletteColor, StructureCorrection } from '../../core/vectorRebuild/structured/types';
 import { correctionParts, makeCorrection, type CorrectionGesture } from '../../core/vectorRebuild/structuredEditing';
 import { IcEye, IcEyeOff, IcBox, IcChevronD, IcCheck, IcVector } from '../../ui/icons';
 import { InfoTip } from '../../ui/InfoTip';
 import { PopSelect } from '../../ui/PopSelect';
-import { paletteColorKey, prepareColorPalette, colorMergeRegions, similarColorGroups } from '../../core/vectorRebuild/structured/colorMerge';
-import { removeNoise } from '../../core/vectorRebuild/structured/raster';
-import { readImagePixels } from '../../core/imagePixels';
+import { paletteColorKey, similarColorGroups } from '../../core/vectorRebuild/structured/colorMerge';
+import { analyzeMergePalette, cachedMergePalette, mergePaletteKey, mergePaletteRegions } from '../../core/vectorRebuild/structured/paletteClient';
+import type { MergePalette } from '../../core/vectorRebuild/structured/paletteWorker';
 
 /** 只重放主色及颜色校对，色板与区域预览与完整生成使用同一算法。 */
-function useMergePalette(src:string|undefined,value:StructuredCandidate,width:number,height:number){
-  const [state,setState]=useState<{key:string;value?:Purified;error?:string}>({key:''});
-  const key=JSON.stringify([src,width,height,value.corrections,value.options]);
-  useEffect(()=>{let canceled=false;setState({key});
-    if(src)void readImagePixels(src).then(image=>{
-      if(canceled)return;if(image.width!==width||image.height!==height)throw Error('原图尺寸已变化，请重新生成');
-      const p=prepareColorPalette(image.data,width,height,JSON.parse(key)[4],JSON.parse(key)[3]);removeNoise(p.labels,width,height,3);
-      if(!canceled)setState({key,value:p});
-    }).catch(e=>{if(!canceled)setState({key,error:(e as Error).message});});
-    return ()=>{canceled=true;};
-  },[key]);
-  return state.key===key?state:{key};
+function useMergePalette(src:string|undefined,value:StructuredCandidate,width:number,height:number,enabled:boolean){
+  const [state,setState]=useState<{key:string;value?:MergePalette;error?:string}>({key:''});
+  const key=mergePaletteKey(src,width,height,value.options,value.corrections);
+  useEffect(()=>{
+    if(!enabled){setState({key});return;}
+    const hit=cachedMergePalette(key);if(hit){setState({key,value:hit});return;}
+    if(!src){setState({key,error:'原图不可用，无法分析颜色'});return;}
+    const controller=new AbortController();setState({key});
+    void analyzeMergePalette(key,{src,width,height,options:value.options,corrections:value.corrections},controller.signal)
+      .then(result=>{if(!controller.signal.aborted)setState({key,value:result});})
+      .catch(error=>{if(!controller.signal.aborted)setState({key,error:error instanceof Error?error.message:String(error)});});
+    return ()=>controller.abort();
+  },[key,enabled]);
+  return enabled?(state.key===key?state:{key,value:cachedMergePalette(key)}):{key};
+}
+/** 框选后只取各色块数，不能在 render/useMemo 中遍历整图标签。 */
+function useMergeRegions(value:MergePalette|undefined,gesture:CorrectionGesture|null,width:number,height:number,partial:boolean){
+  const [state,setState]=useState<{key:string;source?:MergePalette;value?:Uint32Array;error?:string}>({key:''});
+  const box=gesture?.kind==='regionMerge'?[Math.min(gesture.start[0],gesture.end[0]),Math.min(gesture.start[1],gesture.end[1]),Math.max(gesture.start[0],gesture.end[0]),Math.max(gesture.start[1],gesture.end[1])] as [number,number,number,number]:null;
+  const key=JSON.stringify([box,width,height,partial]);
+  useEffect(()=>{
+    setState({key,source:value});if(!value||!box)return;
+    const controller=new AbortController();
+    void mergePaletteRegions(value,box,width,height,partial,controller.signal)
+      .then(result=>{if(!controller.signal.aborted)setState({key,source:value,value:result});})
+      .catch(error=>{if(!controller.signal.aborted)setState({key,source:value,error:error instanceof Error?error.message:String(error)});});
+    return ()=>controller.abort();
+  },[value,key]);
+  // 换候选时即刻撤去旧色块，不能在 effect 启动前沿用旧确认按钮。
+  return state.source===value&&state.key===key?state:{key};
 }
 /** 渐变仅作色板显示；目标条目的完整元数据由核心原样保留。 */
 export function paletteSwatch(p:PaletteColor):string {
@@ -33,6 +51,15 @@ export function paletteSwatch(p:PaletteColor):string {
 
 export function VectorStructuredDevice({value,disabled,onChange}:{value:'auto'|'gpu'|'cpu';disabled:boolean;onChange:(value:'auto'|'gpu'|'cpu')=>void}){
   return <div className="vr-compute-device" data-vr-compute-device><label>计算设备 <InfoTip>GPU 用于渲染后的核心漏黑/多黑分类（整数 WebGL2）；CPU 汇总。主色、部件与几何仍由 CPU 处理，几何按可用核数并行。自动优先 GPU；不支持、软件渲染或失败时回落 CPU 并显示原因。</InfoTip></label><PopSelect triggerIcon value={value} disabled={disabled} onChange={v=>onChange(v as 'auto'|'gpu'|'cpu')} options={[{value:'auto',label:'自动',icon:<IcCheck size={14}/>},{value:'gpu',label:'GPU',icon:<IcVector size={14}/>},{value:'cpu',label:'CPU',icon:<IcBox size={14}/>}]}/></div>;
+}
+
+export function VectorStructureOptimizeSetting({value,disabled,onChange}:{value:'auto'|'off';disabled:boolean;onChange:(value:'auto'|'off')=>void}){
+  return <div className="vr-setting-row" data-vr-optimize-setting><label>结构优化 <InfoTip>合并近色碎块，精简锚点。可切回优化前。</InfoTip><PopSelect title="结构优化" triggerIcon value={value} disabled={disabled} onChange={v=>onChange(v as 'auto'|'off')} options={[{value:'auto',label:'自动',icon:<IcVector size={14}/>},{value:'off',label:'关闭',icon:<IcBox size={14}/>}]} /></label></div>;
+}
+export function VectorStructureOptimization({value,disabled,onSwitch}:{value:StructuredCandidate;disabled:boolean;onSwitch:(active:'before'|'after')=>void}){
+  const o=value.optimization;if(!o)return null;
+  if(o.failure)return <p className="vr-hint" data-vr-optimization-failure title={o.failure}>结构优化未生效，已保留原结果</p>;
+  return <div data-vr-optimization><p className="vr-hint" data-vr-optimization-summary>对象 {o.before.objects}→{o.after.objects}，锚点 {o.before.anchors}→{o.after.anchors}</p><div className="vr-tool-row"><div className="vr-seg" role="group" aria-label="优化对比">{(['before','after'] as const).map(active=><button key={active} type="button" aria-pressed={o.active===active} className={o.active===active?'on':''} disabled={disabled} onClick={()=>onSwitch(active)}>{active==='before'?'优化前':'优化后'}</button>)}</div><button type="button" className="btn sm" disabled={disabled||o.active==='before'} onClick={()=>onSwitch('before')}>退回优化前</button><InfoTip>RGB MAE {o.before.mae.toFixed(2)}→{o.after.mae.toFixed(2)}；{o.revertedObjects} 个对象退回原结构。</InfoTip></div></div>;
 }
 
 export function VectorStructuredParts({value,selected,hidden,disabled,onSelect,onLocate,onHide,onRename,onReorder,adjustment}: {value:StructuredCandidate;selected:string|null;hidden:Set<string>;disabled:boolean;onSelect:(id:string)=>void;onLocate:(id:string)=>void;onHide:(id:string)=>void;onRename:(id:string,name:string)=>void;onReorder:(id:string,direction:'up'|'down')=>void;adjustment?:React.ReactNode}) {
@@ -63,13 +90,13 @@ export function VectorStructuredParts({value,selected,hidden,disabled,onSelect,o
 export function VectorStructureCorrections({value,src,corrections,gesture,tool,disabled,width,height,onTool,onCancel,onChange,onRun,onColors}: {value:StructuredCandidate;src?:string;corrections:StructureCorrection[];gesture:CorrectionGesture|null;tool:CorrectionGesture['kind']|null;disabled:boolean;width:number;height:number;onTool:(tool:CorrectionGesture['kind'])=>void;onCancel:()=>void;onChange:(list:StructureCorrection[])=>void;onRun:(list?:StructureCorrection[])=>void;onColors?:(colors:string[])=>void}) {
   const [a,setA]=useState(''),[b,setB]=useState(''),[side,setSide]=useState<'left'|'right'>('left'),[error,setError]=useState('');
   const [delta,setDelta]=useState(10),[selected,setSelected]=useState<string[]>([]),[target,setTarget]=useState(''),[partial,setPartial]=useState(false),[regionTarget,setRegionTarget]=useState(''),[regionMode,setRegionMode]=useState<'solid'|'gradient'>('solid');
-  const anchor=useRef(0),analysis=useMergePalette(src,value,width,height),palette=analysis.value?.palette??[];
-  const signature=JSON.stringify([src,value.corrections,value.options]);
+  const [paletteOpen,setPaletteOpen]=useState(false);
+  const anchor=useRef(0),analysis=useMergePalette(src,value,width,height,paletteOpen||tool==='regionMerge'||gesture?.kind==='regionMerge'),palette=analysis.value?.palette??[];
+  const signature=analysis.key;
   useEffect(()=>{setSelected([]);setTarget('');onColors?.([]);},[signature]);
   const groups=useMemo(()=>similarColorGroups(palette,delta),[palette,delta]);
-  const regionBox=gesture?.kind==='regionMerge'?[Math.min(gesture.start[0],gesture.end[0]),Math.min(gesture.start[1],gesture.end[1]),Math.max(gesture.start[0],gesture.end[0]),Math.max(gesture.start[1],gesture.end[1])] as [number,number,number,number]:null;
-  const regions=useMemo(()=>analysis.value&&regionBox?colorMergeRegions(analysis.value,regionBox,width,height,partial):[],[analysis.value,gesture,partial,width,height]);
-  const regionColors=palette.map((p,i)=>({...p,blocks:regions.filter(r=>r.color===i).length})).filter(p=>p.blocks);
+  const regions=useMergeRegions(analysis.value,gesture,width,height,partial);
+  const regionColors=palette.map((p,i)=>({...p,blocks:regions.value?.[i]??0})).filter(p=>p.blocks),regionCount=regions.value?.reduce((n,count)=>n+count,0)??0;
   const candidates=gesture&&gesture.kind!=='regionMerge'?correctionParts(value,gesture):[],options=candidates.map(p=>({value:p.id,label:p.name,icon:<IcBox size={14}/>}));
   const selectedA=candidates.some(p=>p.id===a)?a:candidates[0]?.id??'',selectedB=candidates.some(p=>p.id===b)?b:candidates.find(p=>p.id!==selectedA)?.id??'';
   const dominant=(list:PaletteColor[])=>list.length?paletteColorKey(list.slice().sort((a,b)=>b.pixels-a.pixels)[0]):undefined;
@@ -79,7 +106,7 @@ export function VectorStructureCorrections({value,src,corrections,gesture,tool,d
   const run=(list:StructureCorrection[])=>{try{setError('');onCancel();onRun(list);}catch(e){setError((e as Error).message);}};
   const pending=JSON.stringify(corrections)!==JSON.stringify(value.corrections);
   return <>
-    <section className="vr-colors" aria-label="颜色" data-vr-colors><h4>颜色 <InfoTip>单击选择；Ctrl 切换，Shift 连选。舞台描边显示所选颜色。Lab 色差按单链聚类，合并到每组占比最大的颜色。合并只修改重建结果；删除记录后重新生成可恢复。</InfoTip></h4>
+    <details className="vr-more vr-colors" aria-label="颜色" data-vr-colors open={paletteOpen} onToggle={event=>{if(event.target===event.currentTarget)setPaletteOpen(event.currentTarget.open);}}><summary>颜色与相近色合并 <InfoTip>单击选择；Ctrl 切换，Shift 连选。舞台描边显示所选颜色。Lab 色差按单链聚类，合并到每组占比最大的颜色。合并只修改重建结果；删除记录后重新生成可恢复。</InfoTip></summary>
       <fieldset disabled={disabled||pending||!analysis.value}>
         <div className="vr-palette" role="listbox" aria-label="色板" aria-multiselectable="true">{palette.map((p,i)=><button key={paletteColorKey(p)} type="button" role="option" aria-selected={selected.includes(paletteColorKey(p))} data-vr-color={paletteColorKey(p)} className={`vr-color-row ${selected.includes(paletteColorKey(p))?'on':''}`} onClick={e=>{
           let next:string[];if(e.shiftKey){const range=palette.slice(Math.min(anchor.current,i),Math.max(anchor.current,i)+1).map(paletteColorKey);next=e.ctrlKey||e.metaKey?[...new Set([...selected,...range])]:range;}else{next=e.ctrlKey||e.metaKey?(selected.includes(paletteColorKey(p))?selected.filter(c=>c!==paletteColorKey(p)):[...selected,paletteColorKey(p)]):[paletteColorKey(p)];anchor.current=i;}setSelected(next);onColors?.(palette.filter(p=>next.includes(paletteColorKey(p))).map(p=>p.hex));
@@ -89,19 +116,20 @@ export function VectorStructureCorrections({value,src,corrections,gesture,tool,d
         <div className="vr-tool-row"><PopSelect value={mergeTarget} disabled={disabled||pending||selected.length<2} options={colorOptions(selectedPalette)} onChange={setTarget}/><button className="btn sm" disabled={disabled||pending||selected.length<2} onClick={()=>run([...corrections,{kind:'paletteMerge',source:'面板所选颜色合并',from:selected,into:mergeTarget}])}>合并所选</button></div>
       </fieldset>
       {analysis.value?.diagnostics.mergeWarnings?.map((warning,i)=><p key={i} className="vr-hint" role="status">{warning}</p>)}
-      {analysis.error?<p className="vr-warn" role="alert">{analysis.error}</p>:!analysis.value?<p className="vr-hint">正在读取色板…</p>:null}
+      {analysis.error?<p className="vr-warn" role="alert">{analysis.error}</p>:paletteOpen&&!analysis.value?<p className="vr-hint" role="status">正在分析颜色…</p>:null}
       {pending?<p className="vr-hint">校对有变更，请按校对重新生成。</p>:null}
-    </section>
+    </details>
     <details className="vr-more vr-corrections" data-vr-corrections><summary>结构校对 <span>{corrections.length} 条</span></summary><fieldset disabled={disabled}>
-    <div className="vr-tool-row"><button className={`btn sm ${tool==='ownershipLine'?'on':''}`} onClick={()=>{setError('');onTool('ownershipLine');}}>画分界线</button><button className={`btn sm ${tool==='laceRegion'?'on':''}`} onClick={()=>{setError('');onTool('laceRegion');}}>框选鞋带区域</button><button className={`btn sm ${tool==='regionMerge'?'on':''}`} disabled={pending||!analysis.value} onClick={()=>{setError('');setRegionTarget('');onTool('regionMerge');}}>框选合并</button>{tool?<button className="btn sm" onClick={onCancel}>取消绘制</button>:null}</div>
+    <div className="vr-tool-row"><button className={`btn sm ${tool==='ownershipLine'?'on':''}`} onClick={()=>{setError('');onTool('ownershipLine');}}>画分界线</button><button className={`btn sm ${tool==='laceRegion'?'on':''}`} onClick={()=>{setError('');onTool('laceRegion');}}>框选鞋带区域</button><button className={`btn sm ${tool==='regionMerge'?'on':''}`} disabled={pending||(tool==='regionMerge'&&!analysis.value)} onClick={()=>{setError('');setRegionTarget('');onTool('regionMerge');}}>框选合并</button>{tool?<button className="btn sm" onClick={onCancel}>取消绘制</button>:null}</div>
     {tool?<p className="vr-hint">在原图上拖出{tool==='ownershipLine'?'有向直线；左/右按起点→终点的方向判断':tool==='regionMerge'?'合并区域框':'鞋带区域框'}。</p>:null}
     {gesture?<div className="vr-correction-choice" data-vr-correction-choice><p className="vr-hint">{gesture.kind==='ownershipLine'?'选择线两侧相交的部件':gesture.kind==='regionMerge'?'确认框内色块':'选择区域相交的鞋'}（{gesture.start.map(Math.round).join(',')} → {gesture.end.map(Math.round).join(',')}）</p>
       {gesture.kind==='regionMerge'?<>
         <label>选框范围 <InfoTip>默认只包含完全在框内的四连通色块。“相交”会修改整个相交块，可能包含框外背景。</InfoTip><PopSelect value={partial?'partial':'inside'} options={[{value:'inside',label:'完全在框内',icon:<IcBox size={14}/>},{value:'partial',label:'相交',icon:<IcVector size={14}/> }]} onChange={v=>setPartial(v==='partial')}/></label>
-        <p className="vr-hint" data-vr-region-preview>{regionColors.length} 色 · {regions.length} 块{regionColors.map(p=>` · ${p.hex} ${p.blocks}块`).join('')}</p>
+        <p className="vr-hint" data-vr-region-preview>{regionColors.length} 色 · {regionCount} 块{regionColors.map(p=>` · ${p.hex} ${p.blocks}块`).join('')}</p>
+        {regions.error||analysis.error?<p className="vr-warn" role="alert">{regions.error??analysis.error}</p>:!regions.value?<p className="vr-hint" role="status">正在分析颜色…</p>:null}
         <label>合并方式<PopSelect value={regionMode} options={[{value:'solid',label:'合并为纯色',icon:<IcBox size={14}/>},{value:'gradient',label:'合并为渐变',icon:<IcVector size={14}/>}]} onChange={v=>setRegionMode(v as 'solid'|'gradient')}/></label>
-        <label>目标色<PopSelect value={palette.some(p=>paletteColorKey(p)===regionTarget)?regionTarget:''} options={[{value:'',label:'框内面积最大色',icon:<IcBox size={14}/>},...colorOptions(palette)]} onChange={setRegionTarget}/></label>
-        <button className="btn sm" disabled={!regions.length||pending} onClick={()=>{try{const c=makeCorrection(value,gesture,'','','left',width,height);if(c.kind!=='regionMerge')return;run([...corrections,{...c,partial,...(regionMode==='gradient'?{mode:regionMode}:{}),...(regionTarget?{into:regionTarget}:{})}]);}catch(e){setError((e as Error).message);}}}>确认合并</button>
+        <label>目标色<PopSelect disabled={!analysis.value} value={palette.some(p=>paletteColorKey(p)===regionTarget)?regionTarget:''} options={[{value:'',label:'框内面积最大色',icon:<IcBox size={14}/>},...colorOptions(palette)]} onChange={setRegionTarget}/></label>
+        <button className="btn sm" disabled={!regionCount||pending} onClick={()=>{try{const c=makeCorrection(value,gesture,'','','left',width,height);if(c.kind!=='regionMerge')return;run([...corrections,{...c,partial,...(regionMode==='gradient'?{mode:regionMode}:{}),...(regionTarget?{into:regionTarget}:{})}]);}catch(e){setError((e as Error).message);}}}>确认合并</button>
       </>:<>
         <label>{gesture.kind==='ownershipLine'?'部件 A':'所属鞋'}<PopSelect value={selectedA} options={options} onChange={setA} disabled={disabled}/></label>
         {gesture.kind==='ownershipLine'?<><label>部件 B<PopSelect value={selectedB} options={options} onChange={setB} disabled={disabled}/></label><label>A 所在侧<PopSelect value={side} options={[{value:'left',label:'左侧（起点→终点）',icon:<IcBox size={14}/>},{value:'right',label:'右侧（起点→终点）',icon:<IcBox size={14}/>}]} onChange={v=>setSide(v as 'left'|'right')} disabled={disabled}/></label></>:null}
@@ -142,7 +170,7 @@ export function VectorStructuredStage({value,colors=[],width,height,selected,hid
     {value.parts.slice().sort((a,b)=>a.z-b.z).filter(p=>!hidden.has(p.id)).map(part=>{
       const offset=preview?.id===part.id?preview.offset:value.offsets[part.id]??[0,0],on=part.id===selected,bounds=partBounds(part);
       return <g key={part.id} data-vr-paint-part={part.id} transform={`translate(${offset.join(' ')})`}>
-        {part.paints.map((paint,i)=><path key={i} data-vr-color-highlight={colors.includes(paint.fill)||colors.includes(paint.stroke)||undefined} d={paint.d} fill={paint.fill} fillRule="evenodd" stroke={colors.includes(paint.fill)||colors.includes(paint.stroke)?"var(--accent)":paint.stroke} strokeWidth={colors.includes(paint.fill)||colors.includes(paint.stroke)?Math.max(paint.width,2*unit):paint.width} strokeLinecap="round" strokeLinejoin="round" style={{pointerEvents:interactive?'painted':'none',cursor:move?'move':undefined}} data-vr-part-path={part.id}
+        {part.paints.map((paint,i)=><path key={i} data-vr-color-highlight={colors.includes(paint.fill)||colors.includes(paint.stroke)||undefined} d={paint.d} fill={paint.fill} fillRule={paint.fillRule??'evenodd'} stroke={colors.includes(paint.fill)||colors.includes(paint.stroke)?"var(--accent)":paint.stroke} strokeWidth={colors.includes(paint.fill)||colors.includes(paint.stroke)?Math.max(paint.width,2*unit):paint.width} strokeLinecap="round" strokeLinejoin="round" style={{pointerEvents:interactive?'painted':'none',cursor:move?'move':undefined}} data-vr-part-path={part.id}
           onPointerDown={event=>{if(!interactive)return;event.stopPropagation();onSelect(part.id);if(move){event.preventDefault();const [x,y]=position(event.clientX,event.clientY);drag.current={id:part.id,x,y,base:offset,pointer:event.pointerId};svg.current?.setPointerCapture(event.pointerId);}}}><title>{part.name}</title></path>)}
         {on?<rect x={bounds[0]} y={bounds[1]} width={bounds[2]-bounds[0]} height={bounds[3]-bounds[1]} fill="none" stroke="var(--accent)" strokeWidth={unit} strokeDasharray={`${4*unit} ${4*unit}`} pointerEvents="none"/>:null}
         {on&&anchors?sortedPaths(part).filter(p=>!hiddenPath(p)).flatMap(path=>(path.subpaths.length?path.subpaths:[path]).map((geometry,gi)=><g key={`${path.id}-${gi}`} data-vr-anchor-path={path.id}>{geometry.anchors.map((a,i)=>{

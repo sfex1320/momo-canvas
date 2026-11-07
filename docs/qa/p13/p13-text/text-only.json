@@ -1,0 +1,158 @@
+{
+  "analyzed": [
+    {
+      "name": "共创辉煌镂空相框",
+      "textOnly": false,
+      "residualRatio": 0.44503505836882423
+    },
+    {
+      "name": "周年盛典拱形主视觉",
+      "textOnly": false,
+      "residualRatio": 0.7060000040051426
+    },
+    {
+      "name": "感恩同行竖牌",
+      "textOnly": false,
+      "residualRatio": 0.7241201779311329
+    },
+    {
+      "name": "新春竖牌与气球组合",
+      "textOnly": false,
+      "residualRatio": 0.7611882139425643
+    },
+    {
+      "name": "启航新征程云形展板",
+      "textOnly": false,
+      "residualRatio": 0.5564484553084755
+    },
+    {
+      "name": "首位灰色数字2",
+      "textOnly": true,
+      "residualRatio": 0
+    }
+  ],
+  "ocr": {
+    "textOnly": true,
+    "texts": [
+      {
+        "text": "2027",
+        "font": "TimesNewRoman",
+        "color": "#c4cdd2"
+      }
+    ]
+  },
+  "protectedAnalysis": {
+    "textOnly": false,
+    "residualRatio": 0.4296405455386038
+  },
+  "protectedTiny": {
+    "textOnly": false,
+    "residualRatio": 0.0009
+  },
+  "gradientAnalysis": {
+    "textOnly": false,
+    "residualRatio": 1
+  },
+  "coldTexts": 1,
+  "cost": 0,
+  "models": [
+    "1 件纯文字，不调用模型（¥0）"
+  ],
+  "requests": 0,
+  "repairs": 0,
+  "ready": true,
+  "result": {
+    "width": 1236,
+    "height": 448,
+    "alpha": {
+      "kind": "empty",
+      "transparentFraction": 1,
+      "visibleFraction": 0,
+      "message": "纯文字，无需重绘"
+    },
+    "method": "text-only",
+    "meetsTarget": true,
+    "inputFingerprint": "[\"imgkey:5770078:1654832882:2222454286\",{\"height\":1920,\"width\":3840},\"保留设计\",{\"resolution\":\"original\",\"quality\":\"auto\",\"view\":\"original\",\"modelId\":\"qa::gpt-image-2.5\"},\"首位灰色数字2\",\"text\",\"外观：粗体无衬线数字，顶部圆润，底横宽厚平直\\n色彩：浅冷灰色\\n形状：圆弧顶部连接斜向中段，下接水平底横\\n材质：单色平涂，无描边与阴影\\n文字原文：2\\n补齐要求：补齐圆弧、斜笔与底横，保持原有字重及平滑轮廓\",\"2\",[0.5312291666666666,0.7228749999999999,0.3219398194941546,0.233233391197727],{\"spec\":[\"粗体无衬线数字，顶部圆润，底横宽厚平直\",\"浅冷灰色\",\"圆弧顶部连接斜向中段，下接水平底横\",\"单色平涂，无描边与阴影\",\"2\",\"补齐圆弧、斜笔与底横，保持原有字重及平滑轮廓\",\"\",\"ai\"]},{\"textMode\":\"editable\"}]",
+    "notice": "纯文字，无需重绘；仅输出原生文字层"
+  },
+  "invalid": false,
+  "rasterCost": 0.12,
+  "rasterCards": 1,
+  "layers": [
+    {
+      "name": "原总稿（参考）"
+    },
+    {
+      "name": "底色"
+    },
+    {
+      "name": "文字 · 2027",
+      "text": "2027",
+      "group": {
+        "id": "Gh3s9qvKbw",
+        "name": "首位灰色数字2"
+      }
+    }
+  ],
+  "mappingError": 4.547473508864641e-13,
+  "manualMappingError": 0,
+  "psd": [
+    {
+      "name": "原总稿（参考）"
+    },
+    {
+      "name": "底色"
+    },
+    {
+      "name": "首位灰色数字2",
+      "children": [
+        {
+          "name": "文字 · 2027",
+          "text": "2027"
+        }
+      ]
+    }
+  ],
+  "files": [
+    "/export/P13_6928×3464_原位矢量总稿.svg",
+    "/stub/assets/.momo_export_2yIZY2VMaj_svg.bin",
+    "/export/P13_6928×3464.psd",
+    "/export/字体清单.txt",
+    "/stub/assets/.momo_export_KY9T8t201k_png.bin",
+    "/stub/assets/.momo_export_KY9T8t201k_layr.bin",
+    "/export/P13_6928×3464_素材包.zip"
+  ],
+  "nativeCalls": [
+    {
+      "cmd": "parts_vector_pdf",
+      "args": {
+        "svgPath": "/stub/assets/.momo_export_2yIZY2VMaj_svg.bin",
+        "outPath": "/export/P13_6928×3464_原位矢量总稿.pdf",
+        "wMm": 586.5706666666666,
+        "hMm": 293.2853333333333,
+        "allowEmbeddedImages": false,
+        "allowLiveText": true
+      }
+    },
+    {
+      "cmd": "layer_export_photoshop_tiff",
+      "args": {
+        "pngPath": "/stub/assets/.momo_export_KY9T8t201k_png.bin",
+        "layerInfoPath": "/stub/assets/.momo_export_KY9T8t201k_layr.bin",
+        "outPath": "/export/MOMO分层_1793985705573.tif",
+        "dpi": 300
+      }
+    }
+  ],
+  "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"6928\" height=\"3464\" viewBox=\"0 0 6928 3464\"><g data-part-group=\"Gh3s9qvKbw\"><title>首位灰色数字2</title><g data-part=\"Gh3s9qvKbw::text::text-1\"><title>2027</title><text transform=\"matrix(1 0 0 1 3662.6387499999996 3291.8824999999997)\" font-family=\"&quot;Times New Roman&quot;\" font-size=\"1141.6766666666665\" font-weight=\"400\" font-style=\"normal\" fill=\"#c4cdd2\" text-anchor=\"start\" letter-spacing=\"0\" xml:space=\"preserve\" style=\"white-space:pre\"><tspan x=\"0\" y=\"0\" dy=\"0\">2027</tspan></text></g></g></svg>",
+  "zip": [
+    "01-首位灰色数字2.png",
+    "01-首位灰色数字2_原高清.png",
+    "01-首位灰色数字2_文字1.png",
+    "原总稿.png",
+    "组装合成图.png",
+    "素材信息.json",
+    "字体清单.txt"
+  ],
+  "fontList": "MOMO 字体清单\r\n编辑文字需在目标电脑安装同名字体。\r\n仅附带已知文件路径的开源字体；找不到文件的会在清单中说明。当前本机字体表未提供路径时，仅输出清单。\r\n\r\n字体：Times New Roman\r\nPostScript：TimesNewRoman\r\n是否开源：未识别为开源，仅列名称，不复制\r\n字体文件：非开源字体不复制\r\n用于文字：\r\n  首位灰色数字2：2027\r\n"
+}

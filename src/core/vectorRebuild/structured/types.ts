@@ -25,14 +25,19 @@ export type StructureCorrection = { source: string } & (
 );
 export type ComputeDevice = 'auto' | 'gpu' | 'cpu';
 export interface ComputeReport { device:'GPU'|'CPU'; reason?:string; renderer?:string }
-export interface StructuredOptions { partEngine?: 'local'|'vision'|'geometry'; partVisionModelId?: string; tolerance?: number; computeDevice?: ComputeDevice; colorCount?: number; gradient?: 'off'|'auto'; layering?: 'cutout'|'stacked' }
+export interface StructuredOptions { structureOptimize?: 'auto'|'off'; partEngine?: 'local'|'vision'|'geometry'; partVisionModelId?: string; tolerance?: number; computeDevice?: ComputeDevice; colorCount?: number; gradient?: 'off'|'auto'; layering?: 'cutout'|'stacked' }
+export interface OptimizationMetrics { objects:number; anchors:number; mae:number }
+export interface StructureOptimization {
+  before:OptimizationMetrics; after:OptimizationMetrics; revertedObjects:number; elapsedMs:number; tolerance:number; attempts:number;
+  active:'before'|'after'; failure?:string; alternate?:{encoding:'gzip-base64';data:string;rawBytes:number;bytes:number};
+}
 export interface StructuredRedrawInput extends RasterPixels { masks?: PartMask[]; options?: StructuredOptions; structureCorrections?: StructureCorrection[] }
 export const STRUCTURED_STAGES = ['主色', '部件', '几何', '笔触', '鞋带', '层序', '补全', '输出'] as const;
 export type StructuredStage = typeof STRUCTURED_STAGES[number];
 export interface StructuredProgress { stage: StructuredStage; completed: number; total: number; detail?:string }
 export type ProgressListener = (progress: StructuredProgress) => void;
 export type GradientFill = ({type:'linear';x1:number;y1:number;x2:number;y2:number}|{type:'radial';cx:number;cy:number;r:number}) & {stops:{offset:number;color:string}[]; opaqueSource?:true};
-export interface PaletteColor { id: string; rgb: number[]; lab: number[]; hex: string; pixels: number; share: number; gradient?: GradientFill }
+export interface PaletteColor { id: string; rgb: number[]; lab: number[]; hex: string; pixels: number; share: number; gradient?: GradientFill; continuousField?: string }
 export interface Purified {
   transparent?: boolean;
   labels: Int16Array; coverages: Float32Array[]; palette: PaletteColor[];
@@ -114,7 +119,7 @@ export interface DrawingPathMetadata {
   occlusionUpper?: string; jointLower?: string;
 }
 export interface DrawingPath extends FitPath, DrawingPathMetadata { subpaths?: FitPath[] }
-export interface DrawingPart extends Part { bbox: number[]; paths: DrawingPath[]; crossings: Crossing[]; strokeCalibrations: Omit<Stroke, 'points'>[]; hasFaces: boolean; laceColor: string }
+export interface DrawingPart extends Part { bbox: number[]; paths: DrawingPath[]; proximityGroups?: string[][]; sourcePartId?: string; crossings: Crossing[]; strokeCalibrations: Omit<Stroke, 'points'>[]; hasFaces: boolean; laceColor: string }
 export interface OcclusionRecord {
   id: string; lower: string; upper: string; depth: number; overlap: number; interfaceCenter: Point; tangent: Point;
   contactSamples: number; paths: string[]; anchors: number; hiddenPixels: number; basis: string;
@@ -138,10 +143,12 @@ export interface StructuredPart {
   id: string; name: string; z: number; parentId: string | null; semantic: boolean; anchors: number;
   paths: { id: string; d: string; role: '剪影' | '面' | '笔触' | '鞋带'; sourceRole: string; color: string; anchors: number }[];
 }
+export type StructuredTimings = Record<StructuredStage|'total',number> & {parallelFit?:import('./parallelFit').ParallelFitDiagnostics;rasterMs?:number;coreMs?:number;pixelMetricsMs?:number};
 export interface StructuredRedrawResult {
+  optimization?:StructureOptimization;
   svg: string; parts: StructuredPart[]; plan: DrawingPlan;
   metrics: PixelMetrics & { anchors: { total: number; paper: number; byPart: { id: string; part: string; z: number; anchors: number; silhouetteAnchors: number }[] }; shoelaceStrokes: number; core: CoreBlackMetrics };
-  timings: Record<StructuredStage | 'total', number> & {compute?:ComputeReport};
+  timings: StructuredTimings & {compute?:ComputeReport};
 }
 export interface PartAdjustment { tolerance: number; smoothing: number }
 export type PartAdjustments = Record<string, PartAdjustment>;

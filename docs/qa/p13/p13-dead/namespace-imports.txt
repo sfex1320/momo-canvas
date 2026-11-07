@@ -1,0 +1,3 @@
+scripts\p13-speed-harness.mjs:11:import {DEFAULT_SETTINGS} from './src/core/types';import * as engine from './src/core/quickElements';import * as rules from './src/core/quickElementRules';import * as control from './src/core/runControl';import * as text from './src/core/partsText';import * as pixels from './src/core/partsPixelClient';
+scripts\test-parts-merge-text.mjs:13:import * as prompt from './src/core/partsPrompt';import * as sheet from './src/core/partsTextSheet';import * as split from './src/core/elementSplit';
+scripts\test-parts-planar-link-runtime.mjs:24:import * as runner from '/src/core/runner';import {quickElementReady,quickElementFingerprint} from '/src/core/quickElementRules';import {beginTask,endTask,useRunTasks} from '/src/core/runControl';

@@ -1,0 +1,529 @@
+{
+  "rows": [
+    {
+      "kind": "2色",
+      "cpu": {
+        "blackPixels": 79328,
+        "renderMissingBlackPixels": 59505,
+        "renderMissingBlackRatio": 0.750113453005244,
+        "coreBlackPixels": 51959,
+        "coreColorPixels": 51960,
+        "coreMissingBlackPixels": 38938,
+        "coreExtraBlackPixels": 13013,
+        "coreMissingBlackRatio": 0.7493985642525838,
+        "coreExtraBlackRatio": 0.2504426481909161,
+        "method": "原图主色标签（去噪前），黑/白蓝像素单元边界>=1px；八邻域排除边缘；渲染按最近RGB主色判黑，分别以源核心黑/源核心白蓝为分母"
+      },
+      "gpu": {
+        "blackPixels": 79328,
+        "renderMissingBlackPixels": 59505,
+        "renderMissingBlackRatio": 0.750113453005244,
+        "coreBlackPixels": 51959,
+        "coreColorPixels": 51960,
+        "coreMissingBlackPixels": 38938,
+        "coreExtraBlackPixels": 13013,
+        "coreMissingBlackRatio": 0.7493985642525838,
+        "coreExtraBlackRatio": 0.2504426481909161,
+        "method": "原图主色标签（去噪前），黑/白蓝像素单元边界>=1px；八邻域排除边缘；渲染按最近RGB主色判黑，分别以源核心黑/源核心白蓝为分母"
+      },
+      "legacy": {
+        "blackPixels": 79328,
+        "renderMissingBlackPixels": 59505,
+        "renderMissingBlackRatio": 0.750113453005244,
+        "coreBlackPixels": 51959,
+        "coreColorPixels": 51960,
+        "coreMissingBlackPixels": 38938,
+        "coreExtraBlackPixels": 13013,
+        "coreMissingBlackRatio": 0.7493985642525838,
+        "coreExtraBlackRatio": 0.2504426481909161,
+        "method": "原图主色标签（去噪前），黑/白蓝像素单元边界>=1px；八邻域排除边缘；渲染按最近RGB主色判黑，分别以源核心黑/源核心白蓝为分母"
+      },
+      "diffEqual": true,
+      "regionEqual": true,
+      "report": {
+        "device": "GPU",
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+      }
+    },
+    {
+      "kind": "32色",
+      "cpu": {
+        "blackPixels": 4963,
+        "renderMissingBlackPixels": 4923,
+        "renderMissingBlackRatio": 0.9919403586540398,
+        "coreBlackPixels": 3263,
+        "coreColorPixels": 129659,
+        "coreMissingBlackPixels": 3239,
+        "coreExtraBlackPixels": 881,
+        "coreMissingBlackRatio": 0.9926448053938094,
+        "coreExtraBlackRatio": 0.006794746218928112,
+        "method": "原图主色标签（去噪前），黑/白蓝像素单元边界>=1px；八邻域排除边缘；渲染按最近RGB主色判黑，分别以源核心黑/源核心白蓝为分母"
+      },
+      "gpu": {
+        "blackPixels": 4963,
+        "renderMissingBlackPixels": 4923,
+        "renderMissingBlackRatio": 0.9919403586540398,
+        "coreBlackPixels": 3263,
+        "coreColorPixels": 129659,
+        "coreMissingBlackPixels": 3239,
+        "coreExtraBlackPixels": 881,
+        "coreMissingBlackRatio": 0.9926448053938094,
+        "coreExtraBlackRatio": 0.006794746218928112,
+        "method": "原图主色标签（去噪前），黑/白蓝像素单元边界>=1px；八邻域排除边缘；渲染按最近RGB主色判黑，分别以源核心黑/源核心白蓝为分母"
+      },
+      "legacy": {
+        "blackPixels": 4963,
+        "renderMissingBlackPixels": 4923,
+        "renderMissingBlackRatio": 0.9919403586540398,
+        "coreBlackPixels": 3263,
+        "coreColorPixels": 129659,
+        "coreMissingBlackPixels": 3239,
+        "coreExtraBlackPixels": 881,
+        "coreMissingBlackRatio": 0.9926448053938094,
+        "coreExtraBlackRatio": 0.006794746218928112,
+        "method": "原图主色标签（去噪前），黑/白蓝像素单元边界>=1px；八邻域排除边缘；渲染按最近RGB主色判黑，分别以源核心黑/源核心白蓝为分母"
+      },
+      "diffEqual": true,
+      "regionEqual": true,
+      "report": {
+        "device": "GPU",
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+      }
+    },
+    {
+      "kind": "线性渐变",
+      "cpu": {
+        "blackPixels": 79328,
+        "renderMissingBlackPixels": 74215,
+        "renderMissingBlackRatio": 0.935546087131908,
+        "coreBlackPixels": 51959,
+        "coreColorPixels": 51960,
+        "coreMissingBlackPixels": 48560,
+        "coreExtraBlackPixels": 3334,
+        "coreMissingBlackRatio": 0.9345830366250313,
+        "coreExtraBlackRatio": 0.06416474210931486,
+        "method": "原图主色标签（去噪前），黑/白蓝像素单元边界>=1px；八邻域排除边缘；渲染按最近RGB主色判黑，分别以源核心黑/源核心白蓝为分母"
+      },
+      "gpu": {
+        "blackPixels": 79328,
+        "renderMissingBlackPixels": 74215,
+        "renderMissingBlackRatio": 0.935546087131908,
+        "coreBlackPixels": 51959,
+        "coreColorPixels": 51960,
+        "coreMissingBlackPixels": 48560,
+        "coreExtraBlackPixels": 3334,
+        "coreMissingBlackRatio": 0.9345830366250313,
+        "coreExtraBlackRatio": 0.06416474210931486,
+        "method": "原图主色标签（去噪前），黑/白蓝像素单元边界>=1px；八邻域排除边缘；渲染按最近RGB主色判黑，分别以源核心黑/源核心白蓝为分母"
+      },
+      "legacy": {
+        "blackPixels": 79328,
+        "renderMissingBlackPixels": 74215,
+        "renderMissingBlackRatio": 0.935546087131908,
+        "coreBlackPixels": 51959,
+        "coreColorPixels": 51960,
+        "coreMissingBlackPixels": 48560,
+        "coreExtraBlackPixels": 3334,
+        "coreMissingBlackRatio": 0.9345830366250313,
+        "coreExtraBlackRatio": 0.06416474210931486,
+        "method": "原图主色标签（去噪前），黑/白蓝像素单元边界>=1px；八邻域排除边缘；渲染按最近RGB主色判黑，分别以源核心黑/源核心白蓝为分母"
+      },
+      "diffEqual": true,
+      "regionEqual": true,
+      "report": {
+        "device": "GPU",
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+      }
+    },
+    {
+      "kind": "径向渐变",
+      "cpu": {
+        "blackPixels": 79328,
+        "renderMissingBlackPixels": 74099,
+        "renderMissingBlackRatio": 0.9340838039532069,
+        "coreBlackPixels": 51959,
+        "coreColorPixels": 51960,
+        "coreMissingBlackPixels": 48479,
+        "coreExtraBlackPixels": 3505,
+        "coreMissingBlackRatio": 0.9330241151677284,
+        "coreExtraBlackRatio": 0.06745573518090839,
+        "method": "原图主色标签（去噪前），黑/白蓝像素单元边界>=1px；八邻域排除边缘；渲染按最近RGB主色判黑，分别以源核心黑/源核心白蓝为分母"
+      },
+      "gpu": {
+        "blackPixels": 79328,
+        "renderMissingBlackPixels": 74099,
+        "renderMissingBlackRatio": 0.9340838039532069,
+        "coreBlackPixels": 51959,
+        "coreColorPixels": 51960,
+        "coreMissingBlackPixels": 48479,
+        "coreExtraBlackPixels": 3505,
+        "coreMissingBlackRatio": 0.9330241151677284,
+        "coreExtraBlackRatio": 0.06745573518090839,
+        "method": "原图主色标签（去噪前），黑/白蓝像素单元边界>=1px；八邻域排除边缘；渲染按最近RGB主色判黑，分别以源核心黑/源核心白蓝为分母"
+      },
+      "legacy": {
+        "blackPixels": 79328,
+        "renderMissingBlackPixels": 74099,
+        "renderMissingBlackRatio": 0.9340838039532069,
+        "coreBlackPixels": 51959,
+        "coreColorPixels": 51960,
+        "coreMissingBlackPixels": 48479,
+        "coreExtraBlackPixels": 3505,
+        "coreMissingBlackRatio": 0.9330241151677284,
+        "coreExtraBlackRatio": 0.06745573518090839,
+        "method": "原图主色标签（去噪前），黑/白蓝像素单元边界>=1px；八邻域排除边缘；渲染按最近RGB主色判黑，分别以源核心黑/源核心白蓝为分母"
+      },
+      "diffEqual": true,
+      "regionEqual": true,
+      "report": {
+        "device": "GPU",
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+      }
+    },
+    {
+      "kind": "32色混合渐变",
+      "cpu": {
+        "blackPixels": 4963,
+        "renderMissingBlackPixels": 4949,
+        "renderMissingBlackRatio": 0.997179125528914,
+        "coreBlackPixels": 3263,
+        "coreColorPixels": 129659,
+        "coreMissingBlackPixels": 3255,
+        "coreExtraBlackPixels": 454,
+        "coreMissingBlackRatio": 0.9975482684646031,
+        "coreExtraBlackRatio": 0.0035014923761559165,
+        "method": "原图主色标签（去噪前），黑/白蓝像素单元边界>=1px；八邻域排除边缘；渲染按最近RGB主色判黑，分别以源核心黑/源核心白蓝为分母"
+      },
+      "gpu": {
+        "blackPixels": 4963,
+        "renderMissingBlackPixels": 4949,
+        "renderMissingBlackRatio": 0.997179125528914,
+        "coreBlackPixels": 3263,
+        "coreColorPixels": 129659,
+        "coreMissingBlackPixels": 3255,
+        "coreExtraBlackPixels": 454,
+        "coreMissingBlackRatio": 0.9975482684646031,
+        "coreExtraBlackRatio": 0.0035014923761559165,
+        "method": "原图主色标签（去噪前），黑/白蓝像素单元边界>=1px；八邻域排除边缘；渲染按最近RGB主色判黑，分别以源核心黑/源核心白蓝为分母"
+      },
+      "legacy": {
+        "blackPixels": 4963,
+        "renderMissingBlackPixels": 4949,
+        "renderMissingBlackRatio": 0.997179125528914,
+        "coreBlackPixels": 3263,
+        "coreColorPixels": 129659,
+        "coreMissingBlackPixels": 3255,
+        "coreExtraBlackPixels": 454,
+        "coreMissingBlackRatio": 0.9975482684646031,
+        "coreExtraBlackRatio": 0.0035014923761559165,
+        "method": "原图主色标签（去噪前），黑/白蓝像素单元边界>=1px；八邻域排除边缘；渲染按最近RGB主色判黑，分别以源核心黑/源核心白蓝为分母"
+      },
+      "diffEqual": true,
+      "regionEqual": true,
+      "report": {
+        "device": "GPU",
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+      }
+    },
+    {
+      "kind": "32色31层渐变",
+      "cpu": {
+        "blackPixels": 4963,
+        "renderMissingBlackPixels": 4779,
+        "renderMissingBlackRatio": 0.9629256498085835,
+        "coreBlackPixels": 3263,
+        "coreColorPixels": 129659,
+        "coreMissingBlackPixels": 3141,
+        "coreExtraBlackPixels": 4902,
+        "coreMissingBlackRatio": 0.9626110940851976,
+        "coreExtraBlackRatio": 0.037806862616555734,
+        "method": "原图主色标签（去噪前），黑/白蓝像素单元边界>=1px；八邻域排除边缘；渲染按最近RGB主色判黑，分别以源核心黑/源核心白蓝为分母"
+      },
+      "gpu": {
+        "blackPixels": 4963,
+        "renderMissingBlackPixels": 4779,
+        "renderMissingBlackRatio": 0.9629256498085835,
+        "coreBlackPixels": 3263,
+        "coreColorPixels": 129659,
+        "coreMissingBlackPixels": 3141,
+        "coreExtraBlackPixels": 4902,
+        "coreMissingBlackRatio": 0.9626110940851976,
+        "coreExtraBlackRatio": 0.037806862616555734,
+        "method": "原图主色标签（去噪前），黑/白蓝像素单元边界>=1px；八邻域排除边缘；渲染按最近RGB主色判黑，分别以源核心黑/源核心白蓝为分母"
+      },
+      "legacy": {
+        "blackPixels": 4963,
+        "renderMissingBlackPixels": 4779,
+        "renderMissingBlackRatio": 0.9629256498085835,
+        "coreBlackPixels": 3263,
+        "coreColorPixels": 129659,
+        "coreMissingBlackPixels": 3141,
+        "coreExtraBlackPixels": 4902,
+        "coreMissingBlackRatio": 0.9626110940851976,
+        "coreExtraBlackRatio": 0.037806862616555734,
+        "method": "原图主色标签（去噪前），黑/白蓝像素单元边界>=1px；八邻域排除边缘；渲染按最近RGB主色判黑，分别以源核心黑/源核心白蓝为分母"
+      },
+      "diffEqual": true,
+      "regionEqual": true,
+      "report": {
+        "device": "GPU",
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+      }
+    },
+    {
+      "kind": "黑色条目渐变",
+      "cpu": {
+        "blackPixels": 0,
+        "renderMissingBlackPixels": 0,
+        "renderMissingBlackRatio": 0,
+        "coreBlackPixels": 0,
+        "coreColorPixels": 134911,
+        "coreMissingBlackPixels": 0,
+        "coreExtraBlackPixels": 0,
+        "coreMissingBlackRatio": 0,
+        "coreExtraBlackRatio": 0,
+        "method": "原图主色标签（去噪前），黑/白蓝像素单元边界>=1px；八邻域排除边缘；渲染按最近RGB主色判黑，分别以源核心黑/源核心白蓝为分母"
+      },
+      "gpu": {
+        "blackPixels": 0,
+        "renderMissingBlackPixels": 0,
+        "renderMissingBlackRatio": 0,
+        "coreBlackPixels": 0,
+        "coreColorPixels": 134911,
+        "coreMissingBlackPixels": 0,
+        "coreExtraBlackPixels": 0,
+        "coreMissingBlackRatio": 0,
+        "coreExtraBlackRatio": 0,
+        "method": "原图主色标签（去噪前），黑/白蓝像素单元边界>=1px；八邻域排除边缘；渲染按最近RGB主色判黑，分别以源核心黑/源核心白蓝为分母"
+      },
+      "legacy": {
+        "blackPixels": 0,
+        "renderMissingBlackPixels": 0,
+        "renderMissingBlackRatio": 0,
+        "coreBlackPixels": 0,
+        "coreColorPixels": 134911,
+        "coreMissingBlackPixels": 0,
+        "coreExtraBlackPixels": 0,
+        "coreMissingBlackRatio": 0,
+        "coreExtraBlackRatio": 0,
+        "method": "原图主色标签（去噪前），黑/白蓝像素单元边界>=1px；八邻域排除边缘；渲染按最近RGB主色判黑，分别以源核心黑/源核心白蓝为分母"
+      },
+      "diffEqual": true,
+      "regionEqual": true,
+      "report": {
+        "device": "GPU",
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+      }
+    },
+    {
+      "kind": "小数等距",
+      "cpu": {
+        "blackPixels": 79328,
+        "renderMissingBlackPixels": 59577,
+        "renderMissingBlackRatio": 0.7510210770471965,
+        "coreBlackPixels": 51959,
+        "coreColorPixels": 51960,
+        "coreMissingBlackPixels": 39121,
+        "coreExtraBlackPixels": 12853,
+        "coreMissingBlackRatio": 0.7529205719894532,
+        "coreExtraBlackRatio": 0.24736335642802154,
+        "method": "原图主色标签（去噪前），黑/白蓝像素单元边界>=1px；八邻域排除边缘；渲染按最近RGB主色判黑，分别以源核心黑/源核心白蓝为分母"
+      },
+      "gpu": {
+        "blackPixels": 79328,
+        "renderMissingBlackPixels": 59577,
+        "renderMissingBlackRatio": 0.7510210770471965,
+        "coreBlackPixels": 51959,
+        "coreColorPixels": 51960,
+        "coreMissingBlackPixels": 39121,
+        "coreExtraBlackPixels": 12853,
+        "coreMissingBlackRatio": 0.7529205719894532,
+        "coreExtraBlackRatio": 0.24736335642802154,
+        "method": "原图主色标签（去噪前），黑/白蓝像素单元边界>=1px；八邻域排除边缘；渲染按最近RGB主色判黑，分别以源核心黑/源核心白蓝为分母"
+      },
+      "legacy": {
+        "blackPixels": 79328,
+        "renderMissingBlackPixels": 59577,
+        "renderMissingBlackRatio": 0.7510210770471965,
+        "coreBlackPixels": 51959,
+        "coreColorPixels": 51960,
+        "coreMissingBlackPixels": 39121,
+        "coreExtraBlackPixels": 12853,
+        "coreMissingBlackRatio": 0.7529205719894532,
+        "coreExtraBlackRatio": 0.24736335642802154,
+        "method": "原图主色标签（去噪前），黑/白蓝像素单元边界>=1px；八邻域排除边缘；渲染按最近RGB主色判黑，分别以源核心黑/源核心白蓝为分母"
+      },
+      "diffEqual": true,
+      "regionEqual": true,
+      "report": {
+        "device": "GPU",
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+      }
+    },
+    {
+      "kind": "小数纯色",
+      "cpu": {
+        "blackPixels": 79328,
+        "renderMissingBlackPixels": 39654,
+        "renderMissingBlackRatio": 0.4998739411052844,
+        "coreBlackPixels": 51959,
+        "coreColorPixels": 51960,
+        "coreMissingBlackPixels": 25934,
+        "coreExtraBlackPixels": 26040,
+        "coreMissingBlackRatio": 0.49912430955176196,
+        "coreExtraBlackRatio": 0.5011547344110855,
+        "method": "原图主色标签（去噪前），黑/白蓝像素单元边界>=1px；八邻域排除边缘；渲染按最近RGB主色判黑，分别以源核心黑/源核心白蓝为分母"
+      },
+      "gpu": {
+        "blackPixels": 79328,
+        "renderMissingBlackPixels": 39654,
+        "renderMissingBlackRatio": 0.4998739411052844,
+        "coreBlackPixels": 51959,
+        "coreColorPixels": 51960,
+        "coreMissingBlackPixels": 25934,
+        "coreExtraBlackPixels": 26040,
+        "coreMissingBlackRatio": 0.49912430955176196,
+        "coreExtraBlackRatio": 0.5011547344110855,
+        "method": "原图主色标签（去噪前），黑/白蓝像素单元边界>=1px；八邻域排除边缘；渲染按最近RGB主色判黑，分别以源核心黑/源核心白蓝为分母"
+      },
+      "legacy": {
+        "blackPixels": 79328,
+        "renderMissingBlackPixels": 39654,
+        "renderMissingBlackRatio": 0.4998739411052844,
+        "coreBlackPixels": 51959,
+        "coreColorPixels": 51960,
+        "coreMissingBlackPixels": 25934,
+        "coreExtraBlackPixels": 26040,
+        "coreMissingBlackRatio": 0.49912430955176196,
+        "coreExtraBlackRatio": 0.5011547344110855,
+        "method": "原图主色标签（去噪前），黑/白蓝像素单元边界>=1px；八邻域排除边缘；渲染按最近RGB主色判黑，分别以源核心黑/源核心白蓝为分母"
+      },
+      "diffEqual": true,
+      "regionEqual": true,
+      "report": {
+        "device": "GPU",
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+      }
+    }
+  ],
+  "product": {
+    "metrics": {
+      "blackPixels": 2,
+      "renderMissingBlackPixels": 0,
+      "renderMissingBlackRatio": 0,
+      "coreBlackPixels": 0,
+      "coreColorPixels": 0,
+      "coreMissingBlackPixels": 0,
+      "coreExtraBlackPixels": 0,
+      "coreMissingBlackRatio": 0,
+      "coreExtraBlackRatio": 0,
+      "method": "原图主色标签（去噪前），黑/白蓝像素单元边界>=1px；八邻域排除边缘；渲染按最近RGB主色判黑，分别以源核心黑/源核心白蓝为分母"
+    },
+    "report": {
+      "device": "CPU",
+      "reason": "WebGL2 为软件渲染（ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)）"
+    }
+  },
+  "tinyGpu": {
+    "metrics": {
+      "blackPixels": 2,
+      "renderMissingBlackPixels": 0,
+      "renderMissingBlackRatio": 0,
+      "coreBlackPixels": 0,
+      "coreColorPixels": 0,
+      "coreMissingBlackPixels": 0,
+      "coreExtraBlackPixels": 0,
+      "coreMissingBlackRatio": 0,
+      "coreExtraBlackRatio": 0,
+      "method": "原图主色标签（去噪前），黑/白蓝像素单元边界>=1px；八邻域排除边缘；渲染按最近RGB主色判黑，分别以源核心黑/源核心白蓝为分母"
+    },
+    "report": {
+      "device": "GPU",
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+    }
+  },
+  "missing": {
+    "metrics": {
+      "blackPixels": 2,
+      "renderMissingBlackPixels": 0,
+      "renderMissingBlackRatio": 0,
+      "coreBlackPixels": 0,
+      "coreColorPixels": 0,
+      "coreMissingBlackPixels": 0,
+      "coreExtraBlackPixels": 0,
+      "coreMissingBlackRatio": 0,
+      "coreExtraBlackRatio": 0,
+      "method": "原图主色标签（去噪前），黑/白蓝像素单元边界>=1px；八邻域排除边缘；渲染按最近RGB主色判黑，分别以源核心黑/源核心白蓝为分母"
+    },
+    "report": {
+      "device": "CPU",
+      "reason": "当前环境没有离屏 WebGL2"
+    }
+  },
+  "uniforms": {
+    "metrics": {
+      "blackPixels": 2,
+      "renderMissingBlackPixels": 0,
+      "renderMissingBlackRatio": 0,
+      "coreBlackPixels": 0,
+      "coreColorPixels": 0,
+      "coreMissingBlackPixels": 0,
+      "coreExtraBlackPixels": 0,
+      "coreMissingBlackRatio": 0,
+      "coreExtraBlackRatio": 0,
+      "method": "原图主色标签（去噪前），黑/白蓝像素单元边界>=1px；八邻域排除边缘；渲染按最近RGB主色判黑，分别以源核心黑/源核心白蓝为分母"
+    },
+    "report": {
+      "device": "CPU",
+      "reason": "GPU fragment uniform 上限 8，32色检查需要 72"
+    }
+  },
+  "texture": {
+    "metrics": {
+      "blackPixels": 2,
+      "renderMissingBlackPixels": 0,
+      "renderMissingBlackRatio": 0,
+      "coreBlackPixels": 0,
+      "coreColorPixels": 0,
+      "coreMissingBlackPixels": 0,
+      "coreExtraBlackPixels": 0,
+      "coreMissingBlackRatio": 0,
+      "coreExtraBlackRatio": 0,
+      "method": "原图主色标签（去噪前），黑/白蓝像素单元边界>=1px；八邻域排除边缘；渲染按最近RGB主色判黑，分别以源核心黑/源核心白蓝为分母"
+    },
+    "report": {
+      "device": "CPU",
+      "reason": "图像超过 GPU 纹理尺寸上限"
+    }
+  },
+  "oversized": {
+    "metrics": {
+      "blackPixels": 2,
+      "renderMissingBlackPixels": 0,
+      "renderMissingBlackRatio": 0,
+      "coreBlackPixels": 0,
+      "coreColorPixels": 0,
+      "coreMissingBlackPixels": 0,
+      "coreExtraBlackPixels": 0,
+      "coreMissingBlackRatio": 0,
+      "coreExtraBlackRatio": 0,
+      "method": "原图主色标签（去噪前），黑/白蓝像素单元边界>=1px；八邻域排除边缘；渲染按最近RGB主色判黑，分别以源核心黑/源核心白蓝为分母"
+    },
+    "report": {
+      "device": "CPU",
+      "reason": "GPU 实际主色数 33 超过 32 色上限"
+    }
+  },
+  "expected": {
+    "blackPixels": 2,
+    "renderMissingBlackPixels": 0,
+    "renderMissingBlackRatio": 0,
+    "coreBlackPixels": 0,
+    "coreColorPixels": 0,
+    "coreMissingBlackPixels": 0,
+    "coreExtraBlackPixels": 0,
+    "coreMissingBlackRatio": 0,
+    "coreExtraBlackRatio": 0,
+    "method": "原图主色标签（去噪前），黑/白蓝像素单元边界>=1px；八邻域排除边缘；渲染按最近RGB主色判黑，分别以源核心黑/源核心白蓝为分母"
+  }
+}

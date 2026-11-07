@@ -1,0 +1,7 @@
+{
+  "passed": 0,
+  "checks": [],
+  "errors": [],
+  "screenshots": [],
+  "failure": "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n\n0 !== 8\n\n    at file:///G:/Project/momo-wt/p13-edit/scripts/test-parts-selection-runtime.mjs:43:230\n    at async check (file:///G:/Project/momo-wt/p13-edit/scripts/test-parts-selection-runtime.mjs:26:30)\n    at async file:///G:/Project/momo-wt/p13-edit/scripts/test-parts-selection-runtime.mjs:43:2"
+}

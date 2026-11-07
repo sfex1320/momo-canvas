@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { getSystemStats, type SystemStats } from "../../core/services/sysmon";
 import { isTauri } from "../../core/utils";
 import { IcActivity } from "../../ui/icons";
+import { RunChips } from "./RunChips";
 
 /** r=10 的圆周长（环形仪表用） */
 const CIRC = 2 * Math.PI * 10;
@@ -96,6 +97,7 @@ export function SysMonitor({ shift }: { shift: number }) {
 
   return (
     <div className="sysmon-wrap" style={{ right: 16 + shift }} ref={ref}>
+      <RunChips monitorOpen={open} shift={shift}/>
       {open ? (
         <div className="sysmon glass">
           <Gauge pct={stats ? stats.cpu : null} label="CPU" title={cpuTitle} />

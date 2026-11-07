@@ -1,0 +1,45 @@
+{
+  "tree": "052ad4225634a7d30be839252ad0d71c5e6af423",
+  "rows": [
+    {
+      "transparent": false,
+      "layering": "cutout",
+      "svgBytes": 14756,
+      "svgSha256": "f38c46c5e9c63580dcfd80b5e8581ce53d4a9385b928c2dfbdbf4388acc75bf8",
+      "svgByteEqual": true,
+      "planEqual": true,
+      "partsEqual": true,
+      "metricsEqual": true
+    },
+    {
+      "transparent": false,
+      "layering": "stacked",
+      "svgBytes": 17837,
+      "svgSha256": "8733bfb6766a2971f46fb083d70b40eae71e95462a736f7cd3a6b4bd8d6028c5",
+      "svgByteEqual": true,
+      "planEqual": true,
+      "partsEqual": true,
+      "metricsEqual": true
+    },
+    {
+      "transparent": true,
+      "layering": "cutout",
+      "svgBytes": 21246,
+      "svgSha256": "00cbe701616afb642e88d8814f916d97d8021a755887c33f79a9dd0d8a023c37",
+      "svgByteEqual": true,
+      "planEqual": true,
+      "partsEqual": true,
+      "metricsEqual": true
+    },
+    {
+      "transparent": true,
+      "layering": "stacked",
+      "svgBytes": 21246,
+      "svgSha256": "87f9c344c9ef422b09173c0aba6b0137b036a03ddd4980f1d1708254dfbb5cf5",
+      "svgByteEqual": true,
+      "planEqual": true,
+      "partsEqual": true,
+      "metricsEqual": true
+    }
+  ]
+}

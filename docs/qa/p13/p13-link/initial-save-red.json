@@ -1,0 +1,99 @@
+{
+  "at": "2026-11-06T16:45:54.342Z",
+  "phase": "after",
+  "fixture": "work/build-cache/parts-fixtures/real-20261106/board.fixture.json",
+  "sourceSHA256": {
+    "src/core/planarSheet.ts": "2119505281d103102521a4217de5ef935b348abacee2dcbe72ac488eda5dd3e1",
+    "src/core/quickElements.ts": "de2452fd340564516b6651f4dae34abe22ce73d6ad7f33eef5527885114f2d26",
+    "src/core/runner.ts": "838997f982ea51fcd59830cef1511b04876419727435e3af9315516919d66638",
+    "src/core/stores/boardStore.ts": "83cb68707aae95b0e5a535306b8c6594609da0bd9b5c65605156c559e7fc25f0",
+    "src/core/types.ts": "af1f2f585024b20d4be59c63bbb5b91ae0bed442744cd220d9fa448a8e00de92",
+    "src/modules/canvas/QuickElementsPanel.tsx": "ca1d4d71af5b0dd7ff9bd5dc81e580388d6e46473fa238fb105be047e1180ed9",
+    "src/modules/canvas/nodes/ImageNode.tsx": "ddceac508a4c741c7e5aae1ba648d5ed0cdf77486ee13fe2b8bc3977306f2dc3",
+    "src/modules/canvas/parts/PlanarStep.tsx": "1be27cd5ac5cd62153f0781f46d16955daf0517ef596179a76f05895b647abc4"
+  },
+  "port": 1464,
+  "modelsAdded": 0,
+  "metrics": {
+    "loaded": {
+      "links": 2,
+      "marked": 2
+    },
+    "migration": {
+      "links": 2,
+      "marked": 2,
+      "stable": true,
+      "deleted": true,
+      "relation": true
+    },
+    "open": {
+      "step": "3",
+      "items": 6,
+      "ready": 6,
+      "sourceUnchanged": true
+    }
+  },
+  "checks": [
+    {
+      "name": "首次加载即保存补线标记，不依赖后续用户编辑",
+      "status": "FAIL",
+      "error": "TimeoutError: page.waitForFunction: Timeout 3000ms exceeded."
+    },
+    {
+      "name": "旧数据在切入画布时补线、标记且幂等，手动删线后不补",
+      "status": "PASS"
+    },
+    {
+      "name": "从立体图打开读取平面稿6件和完成状态，来源草稿逐字不变",
+      "status": "PASS"
+    },
+    {
+      "name": "下游只收平面稿，引用顺序和@图N与补线前完全一致",
+      "status": "PASS"
+    },
+    {
+      "name": "溯源来源是未就绪生成节点时，下游执行链也不补跑它",
+      "status": "PASS"
+    },
+    {
+      "name": "多张总稿默认最新，①可切换，继续恢复所选草稿当前步骤",
+      "status": "PASS"
+    },
+    {
+      "name": "从平面稿返回①再生成，仍用原立体图并为新结果连线",
+      "status": "PASS"
+    },
+    {
+      "name": "删除全部关联平面稿后，来源回到①未绘制状态",
+      "status": "PASS"
+    },
+    {
+      "name": "复制画布草稿归属独立，编辑副本不改原件，切画布不串",
+      "status": "PASS"
+    },
+    {
+      "name": "运行中任务和查看导航继续归属平面稿节点",
+      "status": "PASS"
+    },
+    {
+      "name": "同时复制来源图和总稿后，副本关系和草稿来源均指向副本",
+      "status": "PASS"
+    },
+    {
+      "name": "平面稿输入口可见，普通图片仍无输入口；普通回环判定不变",
+      "status": "PASS"
+    },
+    {
+      "name": "浏览器无未处理异常",
+      "status": "PASS"
+    }
+  ],
+  "errors": [],
+  "screenshots": [
+    "work\\build-cache\\p13-link\\initial-save-red\\linked-sheet-light.png",
+    "work\\build-cache\\p13-link\\initial-save-red\\linked-sheet-dark.png",
+    "work\\build-cache\\p13-link\\initial-save-red\\linked-sheet-black.png"
+  ],
+  "pass": 12,
+  "fail": 1
+}

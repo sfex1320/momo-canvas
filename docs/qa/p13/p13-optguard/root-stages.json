@@ -1,0 +1,586 @@
+[
+  {
+    "stage": "before",
+    "parts": 1,
+    "structure": {
+      "anchors": 1468,
+      "paths": 17,
+      "subpaths": 34,
+      "fillCount": 17,
+      "strokeCount": 0,
+      "colorCount": 5,
+      "colors": [
+        "#fdfdfd",
+        "#fdd622",
+        "#fd9449",
+        "#ff7b1a",
+        "#300e00"
+      ],
+      "countMethod": "SVG命令解析；M/每个显式或隐式段终点计1；Z不新增；闭合重复终点扣除，控制点不计锚点",
+      "closedEndpointDuplicates": 34
+    },
+    "paints": [
+      {
+        "color": "#fdfdfd",
+        "rings": 1
+      },
+      {
+        "color": "#fdfdfd",
+        "rings": 1
+      },
+      {
+        "color": "#fdd622",
+        "rings": 3
+      },
+      {
+        "color": "#fdd622",
+        "rings": 9
+      },
+      {
+        "color": "#fd9449",
+        "rings": 1
+      },
+      {
+        "color": "#fd9449",
+        "rings": 1
+      },
+      {
+        "color": "#ff7b1a",
+        "rings": 1
+      },
+      {
+        "color": "#ff7b1a",
+        "rings": 1
+      },
+      {
+        "color": "#ff7b1a",
+        "rings": 1
+      },
+      {
+        "color": "#ff7b1a",
+        "rings": 1
+      },
+      {
+        "color": "#300e00",
+        "rings": 4
+      },
+      {
+        "color": "#300e00",
+        "rings": 1
+      },
+      {
+        "color": "#300e00",
+        "rings": 1
+      },
+      {
+        "color": "#300e00",
+        "rings": 2
+      },
+      {
+        "color": "#300e00",
+        "rings": 2
+      },
+      {
+        "color": "#300e00",
+        "rings": 3
+      },
+      {
+        "color": "#300e00",
+        "rings": 1
+      }
+    ],
+    "difference": {
+      "corePixels": 0,
+      "limit": 16,
+      "radius": 2
+    }
+  },
+  {
+    "stage": "refit",
+    "parts": 1,
+    "structure": {
+      "anchors": 304,
+      "paths": 17,
+      "subpaths": 34,
+      "fillCount": 17,
+      "strokeCount": 0,
+      "colorCount": 5,
+      "colors": [
+        "#fdfdfd",
+        "#fdd622",
+        "#fd9449",
+        "#ff7b1a",
+        "#300e00"
+      ],
+      "countMethod": "SVG命令解析；M/每个显式或隐式段终点计1；Z不新增；闭合重复终点扣除，控制点不计锚点",
+      "closedEndpointDuplicates": 34
+    },
+    "paints": [
+      {
+        "color": "#fdfdfd",
+        "rings": 1
+      },
+      {
+        "color": "#fdfdfd",
+        "rings": 1
+      },
+      {
+        "color": "#fdd622",
+        "rings": 3
+      },
+      {
+        "color": "#fdd622",
+        "rings": 9
+      },
+      {
+        "color": "#fd9449",
+        "rings": 1
+      },
+      {
+        "color": "#fd9449",
+        "rings": 1
+      },
+      {
+        "color": "#ff7b1a",
+        "rings": 1
+      },
+      {
+        "color": "#ff7b1a",
+        "rings": 1
+      },
+      {
+        "color": "#ff7b1a",
+        "rings": 1
+      },
+      {
+        "color": "#ff7b1a",
+        "rings": 1
+      },
+      {
+        "color": "#300e00",
+        "rings": 4
+      },
+      {
+        "color": "#300e00",
+        "rings": 1
+      },
+      {
+        "color": "#300e00",
+        "rings": 1
+      },
+      {
+        "color": "#300e00",
+        "rings": 2
+      },
+      {
+        "color": "#300e00",
+        "rings": 2
+      },
+      {
+        "color": "#300e00",
+        "rings": 3
+      },
+      {
+        "color": "#300e00",
+        "rings": 1
+      }
+    ],
+    "difference": {
+      "corePixels": 0,
+      "limit": 16,
+      "radius": 2
+    }
+  },
+  {
+    "stage": "absorb",
+    "parts": 1,
+    "structure": {
+      "anchors": 268,
+      "paths": 20,
+      "subpaths": 29,
+      "fillCount": 20,
+      "strokeCount": 0,
+      "colorCount": 5,
+      "colors": [
+        "#fdfdfd",
+        "#fdd622",
+        "#fd9449",
+        "#ff7b1a",
+        "#300e00"
+      ],
+      "countMethod": "SVG命令解析；M/每个显式或隐式段终点计1；Z不新增；闭合重复终点扣除，控制点不计锚点",
+      "closedEndpointDuplicates": 29
+    },
+    "paints": [
+      {
+        "color": "#fdfdfd",
+        "rings": 1
+      },
+      {
+        "color": "#fdfdfd",
+        "rings": 1
+      },
+      {
+        "color": "#fdd622",
+        "rings": 3
+      },
+      {
+        "color": "#fdd622",
+        "rings": 1
+      },
+      {
+        "color": "#fdd622",
+        "rings": 1
+      },
+      {
+        "color": "#fdd622",
+        "rings": 1
+      },
+      {
+        "color": "#fdd622",
+        "rings": 1
+      },
+      {
+        "color": "#fd9449",
+        "rings": 1
+      },
+      {
+        "color": "#fd9449",
+        "rings": 1
+      },
+      {
+        "color": "#ff7b1a",
+        "rings": 1
+      },
+      {
+        "color": "#ff7b1a",
+        "rings": 1
+      },
+      {
+        "color": "#ff7b1a",
+        "rings": 1
+      },
+      {
+        "color": "#ff7b1a",
+        "rings": 1
+      },
+      {
+        "color": "#300e00",
+        "rings": 4
+      },
+      {
+        "color": "#300e00",
+        "rings": 1
+      },
+      {
+        "color": "#300e00",
+        "rings": 1
+      },
+      {
+        "color": "#300e00",
+        "rings": 2
+      },
+      {
+        "color": "#300e00",
+        "rings": 2
+      },
+      {
+        "color": "#300e00",
+        "rings": 3
+      },
+      {
+        "color": "#300e00",
+        "rings": 1
+      }
+    ],
+    "difference": {
+      "corePixels": 0,
+      "limit": 16,
+      "radius": 2
+    }
+  },
+  {
+    "stage": "adjacent",
+    "parts": 1,
+    "structure": {
+      "anchors": 268,
+      "paths": 20,
+      "subpaths": 29,
+      "fillCount": 20,
+      "strokeCount": 0,
+      "colorCount": 5,
+      "colors": [
+        "#fdfdfd",
+        "#fdd622",
+        "#fd9449",
+        "#ff7b1a",
+        "#300e00"
+      ],
+      "countMethod": "SVG命令解析；M/每个显式或隐式段终点计1；Z不新增；闭合重复终点扣除，控制点不计锚点",
+      "closedEndpointDuplicates": 29
+    },
+    "paints": [
+      {
+        "color": "#fdfdfd",
+        "rings": 1
+      },
+      {
+        "color": "#fdfdfd",
+        "rings": 1
+      },
+      {
+        "color": "#fdd622",
+        "rings": 3
+      },
+      {
+        "color": "#fdd622",
+        "rings": 1
+      },
+      {
+        "color": "#fdd622",
+        "rings": 1
+      },
+      {
+        "color": "#fdd622",
+        "rings": 1
+      },
+      {
+        "color": "#fdd622",
+        "rings": 1
+      },
+      {
+        "color": "#fd9449",
+        "rings": 1
+      },
+      {
+        "color": "#fd9449",
+        "rings": 1
+      },
+      {
+        "color": "#ff7b1a",
+        "rings": 1
+      },
+      {
+        "color": "#ff7b1a",
+        "rings": 1
+      },
+      {
+        "color": "#ff7b1a",
+        "rings": 1
+      },
+      {
+        "color": "#ff7b1a",
+        "rings": 1
+      },
+      {
+        "color": "#300e00",
+        "rings": 4
+      },
+      {
+        "color": "#300e00",
+        "rings": 1
+      },
+      {
+        "color": "#300e00",
+        "rings": 1
+      },
+      {
+        "color": "#300e00",
+        "rings": 2
+      },
+      {
+        "color": "#300e00",
+        "rings": 2
+      },
+      {
+        "color": "#300e00",
+        "rings": 3
+      },
+      {
+        "color": "#300e00",
+        "rings": 1
+      }
+    ],
+    "difference": {
+      "corePixels": 0,
+      "limit": 16,
+      "radius": 2
+    }
+  },
+  {
+    "stage": "nearby",
+    "parts": 1,
+    "structure": {
+      "anchors": 268,
+      "paths": 15,
+      "subpaths": 29,
+      "fillCount": 15,
+      "strokeCount": 0,
+      "colorCount": 5,
+      "colors": [
+        "#fdfdfd",
+        "#fdd622",
+        "#fd9449",
+        "#ff7b1a",
+        "#300e00"
+      ],
+      "countMethod": "SVG命令解析；M/每个显式或隐式段终点计1；Z不新增；闭合重复终点扣除，控制点不计锚点",
+      "closedEndpointDuplicates": 29
+    },
+    "paints": [
+      {
+        "color": "#fdfdfd",
+        "rings": 1
+      },
+      {
+        "color": "#fdfdfd",
+        "rings": 1
+      },
+      {
+        "color": "#fdd622",
+        "rings": 3
+      },
+      {
+        "color": "#fdd622",
+        "rings": 1
+      },
+      {
+        "color": "#fdd622",
+        "rings": 3
+      },
+      {
+        "color": "#fd9449",
+        "rings": 1
+      },
+      {
+        "color": "#fd9449",
+        "rings": 1
+      },
+      {
+        "color": "#ff7b1a",
+        "rings": 2
+      },
+      {
+        "color": "#ff7b1a",
+        "rings": 1
+      },
+      {
+        "color": "#ff7b1a",
+        "rings": 1
+      },
+      {
+        "color": "#300e00",
+        "rings": 4
+      },
+      {
+        "color": "#300e00",
+        "rings": 1
+      },
+      {
+        "color": "#300e00",
+        "rings": 1
+      },
+      {
+        "color": "#300e00",
+        "rings": 7
+      },
+      {
+        "color": "#300e00",
+        "rings": 1
+      }
+    ],
+    "difference": {
+      "corePixels": 226,
+      "limit": 16,
+      "radius": 2
+    }
+  },
+  {
+    "stage": "exposed",
+    "parts": 15,
+    "structure": {
+      "anchors": 258,
+      "paths": 15,
+      "subpaths": 25,
+      "fillCount": 15,
+      "strokeCount": 0,
+      "colorCount": 5,
+      "colors": [
+        "#fdfdfd",
+        "#300e00",
+        "#fdd622",
+        "#ff7b1a",
+        "#fd9449"
+      ],
+      "countMethod": "SVG命令解析；M/每个显式或隐式段终点计1；Z不新增；闭合重复终点扣除，控制点不计锚点",
+      "closedEndpointDuplicates": 25
+    },
+    "paints": [
+      {
+        "color": "#fdfdfd",
+        "rings": 1
+      },
+      {
+        "color": "#fdfdfd",
+        "rings": 1
+      },
+      {
+        "color": "#300e00",
+        "rings": 4
+      },
+      {
+        "color": "#fdd622",
+        "rings": 3
+      },
+      {
+        "color": "#ff7b1a",
+        "rings": 1
+      },
+      {
+        "color": "#ff7b1a",
+        "rings": 1
+      },
+      {
+        "color": "#fdd622",
+        "rings": 1
+      },
+      {
+        "color": "#300e00",
+        "rings": 1
+      },
+      {
+        "color": "#ff7b1a",
+        "rings": 2
+      },
+      {
+        "color": "#300e00",
+        "rings": 3
+      },
+      {
+        "color": "#fd9449",
+        "rings": 1
+      },
+      {
+        "color": "#fdd622",
+        "rings": 3
+      },
+      {
+        "color": "#fd9449",
+        "rings": 1
+      },
+      {
+        "color": "#300e00",
+        "rings": 1
+      },
+      {
+        "color": "#300e00",
+        "rings": 1
+      }
+    ],
+    "difference": {
+      "corePixels": 670,
+      "limit": 16,
+      "radius": 2
+    }
+  }
+]

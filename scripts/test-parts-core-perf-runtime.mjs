@@ -2,11 +2,12 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
-import {join,resolve} from 'node:path';
-import {createServer} from 'vite';
+import {join,resolve,relative} from 'node:path';
+import {execFileSync} from 'node:child_process';
+import {createServer} from './qa/p13-integ-vite.mjs';
 import {existsSync} from 'node:fs';
 const require=createRequire(import.meta.url),{chromium}=require(join(process.env.MOMO_QA_NODE_MODULES,'playwright'));
-const root=process.cwd(),cache=resolve(process.env.TEMP??'work/build-cache/p10c1'),dir=resolve('docs/qa/parts-workflow-20261104/p10c1');
+const root=process.cwd(),cache=resolve(process.env.TEMP??'work/build-cache/p10c1'),dir=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/parts-workflow-20261104/p10c1');
 const phase=process.env.MOMO_QA_PHASE??'after',port=Number(process.env.MOMO_QA_PORT??1433),origin=`http://[::1]:${port}`;
 await mkdir(cache,{recursive:true});await mkdir(dir,{recursive:true});
 const source=`
@@ -30,9 +31,9 @@ q.shape=()=>engine.editQuickElements(q.job(),{items:q.job().items.map(i=>({...i,
 q.ready=()=>q.job().items.every(i=>quickElementReady(q.job(),i));q.loaded=true;
 `;
 const baseline=join(cache,'baseline','src','core');
-const plugin={name:'parts-core-perf',enforce:'pre',async load(id){if(phase!=='before')return;const name=id.replaceAll('\\','/').split('/').at(-1)?.split('?')[0];if(!name||!id.replaceAll('\\','/').includes('/src/core/'))return;const path=join(baseline,name);if(existsSync(path))return readFile(path,'utf8');},configureServer(s){s.middlewares.use((req,res,next)=>{if(req.url==='/__parts_perf__'){res.setHeader('Content-Type','text/html');res.end('<!doctype html><meta charset="utf-8"><script type="module" src="/__parts_perf__.ts"></script>');}else if(req.url==='/__parts_perf__.ts'){res.setHeader('Content-Type','text/javascript');res.end(source);}else next();});}};
+const plugin={name:'parts-core-perf',enforce:'pre',async load(id){if(phase!=='before')return;const sourcePath=id.replaceAll('\\','/').split('?')[0];if(process.env.MOMO_QA_BASELINE_REF&&sourcePath.includes('/src/'))return execFileSync('git',['show',process.env.MOMO_QA_BASELINE_REF+':'+relative(root,sourcePath).replaceAll('\\','/')],{encoding:'utf8',maxBuffer:16*1024**2});const name=id.replaceAll('\\','/').split('/').at(-1)?.split('?')[0];if(!name||!id.replaceAll('\\','/').includes('/src/core/'))return;const path=join(baseline,name);if(existsSync(path))return readFile(path,'utf8');},configureServer(s){s.middlewares.use((req,res,next)=>{if(req.url==='/__parts_perf__'){res.setHeader('Content-Type','text/html');res.end('<!doctype html><meta charset="utf-8"><script type="module" src="/__parts_perf__.ts"></script>');}else if(req.url==='/__parts_perf__.ts'){res.setHeader('Content-Type','text/javascript');res.end(source);}else next();});}};
 const server=await createServer({configFile:false,root,cacheDir:join(cache,'vite-core-perf'),optimizeDeps:{entries:[]},plugins:[plugin],server:{watch:{ignored:['**/work/**','**/docs/**','**/src-tauri/**']},host:'::1',port,strictPort:true,open:false,hmr:false},logLevel:'error'});
-let browser;const report={phase,scenario:{width:3840,height:2160,parts:10,model:'预编码透明 PNG；实际请求尺寸'},flows:[],errors:[],temp:cache};
+let browser;const report={phase,baselineRef:process.env.MOMO_QA_BASELINE_REF??null,scenario:{width:3840,height:2160,parts:10,model:'预编码透明 PNG；实际请求尺寸'},flows:[],errors:[],temp:cache};
 try{
  await server.listen();browser=await chromium.launch({headless:true,args:['--js-flags=--expose-gc']});const page=await browser.newPage();page.setDefaultTimeout(180000);
  page.on('pageerror',e=>report.errors.push(e.message));await page.route('**/*',r=>r.request().url().startsWith(origin+'/')||/^(data:|blob:)/.test(r.request().url())?r.continue():r.abort());

@@ -1,0 +1,54 @@
+{
+  "detail": {
+    "说明": "初次生成阶段用时（毫秒），设备仅指栅格检查；几何仍在 CPU",
+    "timings": {
+      "主色": 406.59999999962747,
+      "部件": 4.399999999906868,
+      "几何": 271.40000000037253,
+      "笔触": 8.899999999906868,
+      "鞋带": 0.3000000002793968,
+      "层序": 16.199999999720603,
+      "补全": 0.09999999962747097,
+      "输出": 84.70000000018626,
+      "total": 793.2000000001863,
+      "rasterMs": 56.5,
+      "coreMs": 15.100000000093132,
+      "pixelMetricsMs": 7.7999999998137355,
+      "parallelFit": {
+        "mode": "parallel",
+        "threads": 2
+      }
+    },
+    "compute": {
+      "device": "CPU",
+      "reason": "WebGL2 为软件渲染（ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)）"
+    }
+  },
+  "themes": [
+    {
+      "theme": "light",
+      "color": "rgb(90, 99, 118)",
+      "fontSize": "12px",
+      "width": 327,
+      "visible": true,
+      "overflow": false
+    },
+    {
+      "theme": "dark",
+      "color": "rgb(166, 178, 214)",
+      "fontSize": "12px",
+      "width": 327,
+      "visible": true,
+      "overflow": false
+    },
+    {
+      "theme": "black",
+      "color": "rgb(163, 167, 173)",
+      "fontSize": "12px",
+      "width": 327,
+      "visible": true,
+      "overflow": false
+    }
+  ],
+  "reopened": true
+}

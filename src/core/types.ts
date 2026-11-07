@@ -557,18 +557,22 @@ export type ElementAlphaCheck = {
   transparentFraction: number; visibleFraction: number; message: string;
 };
 export type QuickElementResult = {
+  /** 分段毫秒数仅用于诊断，不参与重绘指纹。 */
+  timings?: {preprocessMs:number;modelMs:number;checkMs:number;removeTextMs:number;totalMs?:number};
   mask?: {mode: 'auto' | 'none' | 'rect' | 'roundRect' | 'ellipse' | 'circle'; inset: number; radius: number; feather: number};
   maskHint?: 'full-bleed';
   textResiduals?: string[]; textCheckError?: string;
   src: string; rawSrc: string; width: number; height: number;
   alpha: ElementAlphaCheck; inputFingerprint: string; meetsTarget: boolean;
   requestedSize?: string; requestedResolution?: string; notice?: string;
-  method: 'crop' | 'redraw'; model?: string; reviewed?: boolean;
+  method: 'crop' | 'redraw' | 'text-only'; model?: string; reviewed?: boolean;
   allowLowerResolution?: boolean; publishedNodeId?: string;
 };
 export type QuickElementItem = {
   /** 就绪结果的识别框缺省锁定；显式解锁不参与重绘指纹。 */
   boxUnlocked?: boolean;
+  /** 描述的识别范围与 AI 原名；不参与重绘指纹，合并后以组合框为基准并清除原名。 */
+  describedBox?: [number, number, number, number]; describedName?: string;
   /** 蒙版仅作后处理，不参与重绘指纹。 */
   mask?: {mode: 'auto' | 'none' | 'rect' | 'roundRect' | 'ellipse' | 'circle'; inset?: number; radius?: number; feather?: number};
   id: string; name: string; role: ElementRole; description: string; text?: string;
@@ -587,10 +591,13 @@ export type QuickElementItem = {
   textConversion?: {baseSrc: string; mode: 'bitmap' | 'editable'; texts: PosterText[]; ignored?: PosterOcrCandidate[]; colorCandidates?: Record<string, string[]>;
     /** 缺省 result 兼容 P4；sheet 的文字坐标为总稿原像素。 */
     source?: 'sheet' | 'result'; sourceSize?: PosterSize; sheetBox?: PosterBox; ocrError?: string; mergeOcrPending?: boolean;
+    textOnly?: boolean; textOnlyResidualRatio?: number; mergeOcrChecked?: boolean;
     candidate?: {src: string; residuals: string[]; adopted: boolean};
     rendered?: Array<{src: string; box: PosterBox; text: PosterText; bitmapFallback?: boolean}>};
 };
 export type QuickElementJob = {
+  /** 拆件流程最近停留的步骤；①可随时查看，不覆盖后续工作进度。 */
+  step?: 2 | 3 | 4 | 5;
   version: 1; id: string; boardId: string; sourceNodeId: string; sourceSrc: string;
   sourceSize: {width: number; height: number}; revision: number;
   requirements: string; recognitionModelId?: string; planError?: string; config: QuickElementConfig;
@@ -602,7 +609,7 @@ export type QuickElementJob = {
 
 export type PosterSize = { width: number; height: number };
 export type PosterOcrCandidate = {text:string;polygon:Array<[number,number]>;confidence:number|null;dismissed?:boolean};
-export type PosterFont = {postScriptName:string;family:string;label:string;weight?:number;style?:'normal'|'italic'};
+export type PosterFont = {postScriptName:string;family:string;label:string;weight?:number;style?:'normal'|'italic';filePath?:string};
 export type PosterEffect = 'shadow'|'glow'|'reflection';
 export type PosterPlanLayer = {id:string;name:string;description:string;role:PosterLayer['role'];box:PosterBox;text?:string;productId?:string;effect?:PosterEffect;attachments?:string[];positivePoints?:Array<[number,number]>;negativePoints?:Array<[number,number]>;transparentMaterial?:boolean};
 export type PosterRecognitionConfig = {modelId?:string;reviewerIds?:string[]};
@@ -629,6 +636,8 @@ export type PosterText = {
   fontFamily?: string; fontWeight?:number; fontStyle?:"normal"|"italic";
   /** 拆件自动匹配的本机候选与缺字体现用提示，不参与重绘指纹。 */
   partsFontCandidates?: string[]; partsFontNotice?: string;
+  /** 缺省视为旧稿人工值；仅显式 false 的自动值允许批量重新匹配。 */
+  fontManual?: boolean; colorManual?: boolean;
   fontSizePx: number; lineHeightPx: number; letterSpacingPx: number; color: string;
   align: 'left' | 'center' | 'right'; rotationDeg: number;
   /** 尺寸及基线均为最终输出像素；transform 为局部文字到输出画布的变换。 */
@@ -710,7 +719,7 @@ export type ImageData = {
   /** 采用海报后的产品联动标识，仅在同一海报组内生效。 */
   posterProductId?: string;
   /** 立体转平面矢量的溯源；与抠图图层元数据分开。 */
-  planarSheet?: { sourceNodeId: string; prompt: string; modelId?: string; width: number; height: number };
+  planarSheet?: { sourceNodeId: string; prompt: string; modelId?: string; width: number; height: number; linked?: boolean };
   status: RunStatus;
   error?: string;
   src?: string;
@@ -4224,7 +4233,7 @@ export type VectorRebuildDraft = {
   source: { src: string; hash: string; width: number; height: number; revision: number };
   /** 当前节点承载图守卫；应用后跟随预览更新，source始终保留原图 */
   host?: { src: string; hash: string; width: number; height: number; revision: number };
-  config: { partEngine?: 'local'|'vision'|'geometry'; partVisionModelId?: string; colorCount?: number; gradient?: 'off'|'auto'; layering?: 'cutout'|'stacked'; computeDevice?: 'auto' | 'gpu' | 'cpu'; smartBaseline?: true; smart?: SmartVectorConfig; outputBackground?: "preserve" | string; engine: VectorRebuildEngine; protectDetails: boolean; tolerance: number; lockedPalette: string[]; flatColors?: number };
+  config: { structureOptimize?: 'auto'|'off'; partEngine?: 'local'|'vision'|'geometry'; partVisionModelId?: string; colorCount?: number; gradient?: 'off'|'auto'; layering?: 'cutout'|'stacked'; computeDevice?: 'auto' | 'gpu' | 'cpu'; smartBaseline?: true; smart?: SmartVectorConfig; outputBackground?: "preserve" | string; engine: VectorRebuildEngine; protectDetails: boolean; tolerance: number; lockedPalette: string[]; flatColors?: number };
   execution: "idle" | "running" | "done" | "failed" | "canceled" | "interrupted";
   attachment: "draft" | "applied" | "stale";
   candidates: VectorRebuildCandidate[];

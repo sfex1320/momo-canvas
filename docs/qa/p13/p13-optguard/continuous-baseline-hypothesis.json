@@ -1,0 +1,44 @@
+{
+  "rows": [
+    {
+      "structureOptimize": "off",
+      "mae": 5.11633487654321,
+      "paths": [
+        {
+          "role": "silhouette",
+          "gradient": true,
+          "description": "原像素墨迹"
+        }
+      ]
+    },
+    {
+      "structureOptimize": "auto",
+      "mae": 5.144151234567901,
+      "paths": [
+        {
+          "role": "silhouette",
+          "gradient": true,
+          "description": "原像素墨迹"
+        }
+      ],
+      "optimization": {
+        "before": {
+          "objects": 1,
+          "anchors": 36,
+          "mae": 5.116304012345679
+        },
+        "after": {
+          "objects": 1,
+          "anchors": 12,
+          "mae": 5.144151234567901
+        },
+        "reverted": 0
+      }
+    }
+  ],
+  "difference": {
+    "corePixels": 0,
+    "limit": 16,
+    "radius": 2
+  }
+}

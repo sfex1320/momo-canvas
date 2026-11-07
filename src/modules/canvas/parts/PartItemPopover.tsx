@@ -1,6 +1,6 @@
 import type {RefObject} from 'react';
 import type {QuickElementItem, QuickElementJob, QuickElementConfig} from '../../../core/types';
-import {composeItemPrompt,partPromptWithoutCopy} from '../../../core/partsPrompt';
+import {composeItemPrompt,partPromptWithoutCopy,partDescriptionStale} from '../../../core/partsPrompt';
 import {quickElementFingerprint, quickElementRequest,quickElementReady,partRedrawBackground} from '../../../core/quickElementRules';
 import {useSettings,describeModelSelection,providersOfRole,modelKey,splitModelKey} from '../../../core/stores/settingsStore';
 import {useComfy,useComfyTemplates} from '../../../core/stores/comfyStore';
@@ -46,9 +46,9 @@ const fields = {appearance: '外观', colors: '色彩', shape: '形状', materia
 
 export function PartItemPopover({job, item, step, busy, locked, anchorRef, onClose, onPatch, onPatchItem, onBox, onRedraw, onClean, onPrecision, onEnhance, onRemove, onAction}: {
   job: QuickElementJob; item: QuickElementItem; step: 2 | 3; busy: boolean; locked: boolean; anchorRef: RefObject<HTMLElement | null>;
-  onClose: () => void; onPatch: (v: Partial<QuickElementJob>) => void; onPatchItem: (v: Partial<QuickElementItem>) => void;
+  onClose: () => void; onPatch: (v: Partial<QuickElementJob>,record?:boolean) => void; onPatchItem: (v: Partial<QuickElementItem>) => void;
   onBox: (box: QuickElementItem['box']) => void; onRedraw: (anchor: HTMLElement) => void; onClean: () => void;
-  onPrecision: () => void; onEnhance: () => void; onRemove: () => void; onAction: (fn: () => Promise<QuickElementJob | void>) => void;
+  onPrecision: () => void; onEnhance: () => void; onRemove: () => void; onAction: (fn: () => Promise<QuickElementJob | void>,edit?:'restore-text'|'assembly-edit') => void;
 }) {
   const spec = item.spec as EditableSpec | undefined;
   const value: Spec = spec ?? {appearance: item.description, colors: '', shape: '', material: '', text: item.text ?? '', completion: '', extra: '', source: 'user'};
@@ -68,6 +68,7 @@ export function PartItemPopover({job, item, step, busy, locked, anchorRef, onClo
     footer={<button className="btn primary" disabled={locked || !!unavailable} title={unavailable} onClick={e => onRedraw(e.currentTarget)}>重绘本件</button>}>
     <fieldset disabled={locked}>
       <section className="qe-popover-section"><h4>提示词{ai && <button className="btn sm" disabled={spec?.source === 'ai'} onClick={() => onPatchItem({spec: ai.spec, description: ai.description, text: ai.text})}>恢复 AI 描述</button>}</h4>
+        {partDescriptionStale(item)&&<p className="qe-hint">描述待更新</p>}
         <div className="qe-spec-fields">{(Object.keys(fields) as Array<keyof typeof fields>).map(key => <label key={key} className={key === 'appearance' ? 'wide' : ''}>{fields[key]}<textarea className="input" aria-label={fields[key]} rows={2} value={value[key]} onChange={e => updateSpec(key, e.target.value)}/></label>)}</div>
         <details><summary>最终重绘提示词</summary><textarea className="input qe-prompt" aria-label="最终重绘提示词" readOnly value={prompt}/></details>
       </section>

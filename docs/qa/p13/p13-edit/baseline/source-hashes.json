@@ -1,0 +1,11 @@
+{
+  "baseline": "2f6083eb4bb1d9a49fbfbb4e3cc50f6478d12dc3",
+  "files": {
+    "src/modules/canvas/PosterPlanOverlay.tsx": "23644b322ff00cddd8d16e5fa04081015a4953e7b26a0b7fd43ecc47a7f101ab",
+    "src/modules/canvas/QuickElementsPanel.tsx": "bfc04be0b8d01a24f5632c52ead872c10c10db04edf02e51102aa96631a1178c",
+    "src/modules/canvas/parts/AssembleStep.tsx": "ff862a5e4a234b0890008f861615cbbaadaf313bb60805740bd3cb4de05a00da",
+    "src/modules/canvas/parts/AssemblyPreview.tsx": "6f31b5a5b3f5267efe5d8096ce1bb7d5b99777c80c2929454c68b0ecb12a1096",
+    "src/modules/canvas/parts/AssemblyLayers.tsx": "f72e098a801976c1d80ce218f0b53dfd897eb43e51cdb908f34e585ab091ae54",
+    "src/core/partsAssembly.ts": "c1c05cf01afb4a981619239a3088ef289d03a6834e11a70138a23422b2b2e31a"
+  }
+}

@@ -1,0 +1,265 @@
+{
+  "at": "2026-11-06T17:01:40.739Z",
+  "baseline": "2f6083e",
+  "scope": "P13-W4 立体图与平面图关联",
+  "modelsAdded": 0,
+  "port": 1464,
+  "sourceSHA256": {
+    "src/core/planarSheet.ts": "2119505281d103102521a4217de5ef935b348abacee2dcbe72ac488eda5dd3e1",
+    "src/core/quickElements.ts": "de2452fd340564516b6651f4dae34abe22ce73d6ad7f33eef5527885114f2d26",
+    "src/core/runner.ts": "838997f982ea51fcd59830cef1511b04876419727435e3af9315516919d66638",
+    "src/core/stores/boardStore.ts": "24d75577176f8eaf65cf957a693b701e8466a41f4633dcace0a929f63174210c",
+    "src/core/types.ts": "af1f2f585024b20d4be59c63bbb5b91ae0bed442744cd220d9fa448a8e00de92",
+    "src/modules/canvas/QuickElementsPanel.tsx": "ca1d4d71af5b0dd7ff9bd5dc81e580388d6e46473fa238fb105be047e1180ed9",
+    "src/modules/canvas/nodes/ImageNode.tsx": "ddceac508a4c741c7e5aae1ba648d5ed0cdf77486ee13fe2b8bc3977306f2dc3",
+    "src/modules/canvas/parts/PlanarStep.tsx": "9739cbbb074d4087aa32081fe29a3c63aeb1fa63cc292e37465dedb747869f31"
+  },
+  "tests": [
+    {
+      "command": "node scripts/test-parts-planar-link-runtime.mjs",
+      "exitCode": 0,
+      "checks": 14,
+      "evidence": "docs/qa/p13/p13-link/runtime.json"
+    },
+    {
+      "command": "node scripts/test-quick-elements-runtime.mjs",
+      "exitCode": 0,
+      "log": "G:/Project/momo-wt/p13-link/work/build-cache/p13-link/test-quick-elements-runtime/console.log"
+    },
+    {
+      "command": "node scripts/test-parts-popover-runtime.mjs",
+      "exitCode": 0,
+      "log": "G:/Project/momo-wt/p13-link/work/build-cache/p13-link/test-parts-popover-runtime/console.log"
+    },
+    {
+      "command": "node scripts/test-planar-step-runtime.mjs",
+      "exitCode": 0,
+      "checks": 14,
+      "evidence": "work/build-cache/p13-link/planar-step-final/results.json"
+    },
+    {
+      "command": "node scripts/test-parts-selection-runtime.mjs",
+      "exitCode": 0,
+      "checks": 34,
+      "evidence": "work/build-cache/p13-link/selection-rerun/selection-runtime.json"
+    },
+    {
+      "command": "node scripts/test-flow-edge-drag-runtime.mjs",
+      "exitCode": 0,
+      "log": "G:/Project/momo-wt/p13-link/work/build-cache/p13-link/test-flow-edge-drag-runtime/console.log"
+    },
+    {
+      "command": "node scripts/test-runner-nested-groups.mjs",
+      "exitCode": 0,
+      "log": "G:/Project/momo-wt/p13-link/work/build-cache/p13-link/test-runner-nested-groups/console.log"
+    },
+    {
+      "command": "node scripts/test-scene-runner.mjs",
+      "exitCode": 0,
+      "log": "work/build-cache/p13-link/scene-runner-current.log"
+    },
+    {
+      "command": "node scripts/test-comfy-input-map.mjs",
+      "exitCode": 0,
+      "checks": 12,
+      "log": "work/build-cache/p13-link/comfy-input-map-current.log"
+    },
+    {
+      "command": "node node_modules/typescript/bin/tsc --noEmit",
+      "exitCode": 0,
+      "log": "work/build-cache/p13-link/tsc-passed-final.log"
+    },
+    {
+      "command": "npm run build -- --configLoader runner --outDir work/build-cache/p13-link/dist",
+      "exitCode": 0,
+      "log": "work/build-cache/p13-link/build-final.log"
+    }
+  ],
+  "adaptation": [
+    {
+      "script": "test-quick-elements-runtime",
+      "changes": "仅缓存/输出路径",
+      "assertionsUnchanged": true,
+      "originalSHA256": "4588fd0b2c9f0573267ef96da4279d3897be090f729f72f424e4dcfce5b35a19"
+    },
+    {
+      "script": "test-flow-edge-drag-runtime",
+      "changes": "仅缓存/输出路径",
+      "assertionsUnchanged": true,
+      "originalSHA256": "780371312802c5b5607b998576458f178e5c4f8f9c62ac12e66325657f8d809e"
+    },
+    {
+      "script": "test-runner-nested-groups",
+      "changes": "仅缓存/输出路径",
+      "assertionsUnchanged": true,
+      "originalSHA256": "8cbfbcebe2b5597f51e53cd0e9857075cde11885e9b156585c1332f6bb94d53f"
+    }
+  ],
+  "baselineReproduction": {
+    "exitCode": 1,
+    "pass": 2,
+    "fail": 12,
+    "metrics": {
+      "loaded": {
+        "links": 0,
+        "marked": 0
+      },
+      "migration": {
+        "links": 0,
+        "marked": 0
+      },
+      "initialOpen": {
+        "nodeId": "n_gYSeT5dC",
+        "step": "1",
+        "items": 0
+      }
+    },
+    "evidence": "docs/qa/p13/p13-link/red.json"
+  },
+  "measurements": {
+    "loaded": {
+      "links": 2,
+      "marked": 2
+    },
+    "saved": {
+      "links": 2,
+      "marked": 2
+    },
+    "migration": {
+      "links": 2,
+      "marked": 2,
+      "stable": true,
+      "deleted": true,
+      "relation": true
+    },
+    "initialOpen": {
+      "nodeId": "n_Fs2Tt8VO",
+      "step": "3",
+      "items": 6
+    },
+    "open": {
+      "step": "3",
+      "items": 6,
+      "ready": 6,
+      "sourceUnchanged": true
+    },
+    "upstream": {
+      "images": 1,
+      "refs": 1,
+      "identical": true,
+      "sourceIncluded": false
+    },
+    "groupRefs": {
+      "count": 2,
+      "identical": true
+    }
+  },
+  "selectionFrameMs": {
+    "workload": "Ctrl 切换、单框/双框往返移动、相交框选与 Shift 追加",
+    "count": 484,
+    "p95": 9.100000000325963,
+    "max": 14.599999999627471,
+    "metric": "同显示帧输入到 React 提交和布局的主线程工作量，不含 vsync 空闲"
+  },
+  "sourceInvariants": {
+    "at": "2026-11-06T16:52:32.262Z",
+    "baseline": "2f6083e",
+    "checks": [
+      {
+        "file": "src/core/stores/boardStore.ts",
+        "function": "wouldCycle",
+        "unchanged": true,
+        "sha256": "4dff8bb193cb9d56d73c9e19d8aef24589a950fc8e0e70ab34dc3c2e1377bded"
+      },
+      {
+        "file": "src/core/quickElementRules.ts",
+        "function": "quickElementFingerprint",
+        "unchanged": true,
+        "sha256": "f916c4511499fbdeb5a9a915d97aee4ee20c1dfd4f007ccc91da2f4292ebf5ea"
+      }
+    ]
+  },
+  "knownFailure": {
+    "script": "scripts/test-canvas-wire-apply.mjs",
+    "baseline": "2f6083e",
+    "results": [
+      {
+        "phase": "current",
+        "exitCode": 1,
+        "errors": [
+          "No matching export in \"mock:modelMeta\" for import \"GPT_RATIOS\"",
+          "No matching export in \"mock:modelMeta\" for import \"GPT_TIERS\"",
+          "No matching export in \"mock:modelMeta\" for import \"familyMaxCount\"",
+          "No matching export in \"mock:modelMeta\" for import \"familyMaxRef\"",
+          "No matching export in \"mock:modelMeta\" for import \"gptSize\"",
+          "No matching export in \"mock:modelMeta\" for import \"grsaiGptRoute\"",
+          "No matching export in \"mock:modelMeta\" for import \"imageFamily\"",
+          "No matching export in \"mock:modelMeta\" for import \"nearestAspect\"",
+          "No matching export in \"mock:modelMeta\" for import \"transparentBackgroundSupport\"",
+          "No matching export in \"mock:settingsStore\" for import \"useSettings\"",
+          "No matching export in \"mock:utils\" for import \"errMsg\"",
+          "No matching export in \"mock:utils\" for import \"isTauri\""
+        ]
+      },
+      {
+        "phase": "baseline",
+        "exitCode": 1,
+        "errors": [
+          "No matching export in \"mock:modelMeta\" for import \"GPT_RATIOS\"",
+          "No matching export in \"mock:modelMeta\" for import \"GPT_TIERS\"",
+          "No matching export in \"mock:modelMeta\" for import \"familyMaxCount\"",
+          "No matching export in \"mock:modelMeta\" for import \"familyMaxRef\"",
+          "No matching export in \"mock:modelMeta\" for import \"gptSize\"",
+          "No matching export in \"mock:modelMeta\" for import \"grsaiGptRoute\"",
+          "No matching export in \"mock:modelMeta\" for import \"imageFamily\"",
+          "No matching export in \"mock:modelMeta\" for import \"nearestAspect\"",
+          "No matching export in \"mock:modelMeta\" for import \"transparentBackgroundSupport\"",
+          "No matching export in \"mock:settingsStore\" for import \"useSettings\"",
+          "No matching export in \"mock:utils\" for import \"errMsg\"",
+          "No matching export in \"mock:utils\" for import \"isTauri\""
+        ]
+      }
+    ],
+    "sameErrors": true
+  },
+  "initialFailures": [
+    {
+      "script": "test-parts-planar-link-runtime.mjs",
+      "reason": "首次加载未保存 linked，新增测试失败后修复",
+      "evidence": "docs/qa/p13/p13-link/initial-save-red.json"
+    },
+    {
+      "script": "test-planar-step-runtime.mjs",
+      "reason": "旧测试重开后直接等待①尺寸框；按新入口补三处点击①，保留原断言",
+      "evidence": "work/build-cache/p13-link/test-planar-step-runtime/console.log"
+    },
+    {
+      "script": "test-parts-selection-runtime.mjs",
+      "reason": "首轮 Hook 初始化异常，0 项执行；相同原脚本及缓存重跑34项通过",
+      "evidence": "work/build-cache/p13-link/test-parts-selection-runtime/selection-runtime.json"
+    },
+    {
+      "command": "tsc --noEmit",
+      "exitCode": 2,
+      "reason": "triggerIcon 应为布尔值，已修正并重新类型检查/构建",
+      "evidence": "work/build-cache/p13-link/tsc-final.log"
+    }
+  ],
+  "limitations": [
+    "附加旧 test-canvas-wire-apply.mjs 与基线同样退出1，不计通过",
+    "无原生 MOMO/Photoshop GUI、真实付费生成、真实 OCR/LaMa 验收"
+  ],
+  "changedFiles": [
+    "src/core/planarSheet.ts",
+    "src/core/quickElements.ts",
+    "src/core/runner.ts",
+    "src/core/stores/boardStore.ts",
+    "src/core/types.ts",
+    "src/modules/canvas/QuickElementsPanel.tsx",
+    "src/modules/canvas/nodes/ImageNode.tsx",
+    "src/modules/canvas/parts/PlanarStep.tsx",
+    "scripts/test-parts-planar-link-runtime.mjs",
+    "scripts/test-planar-step-runtime.mjs",
+    "docs/qa/p13/p13-link/"
+  ]
+}

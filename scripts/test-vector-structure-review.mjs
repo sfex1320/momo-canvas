@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {createRequire} from 'node:module';
 import {createHash} from 'node:crypto';
 const root=path.resolve(fileURLToPath(new URL('..',import.meta.url)));
-const main=process.env.VECTOR_STRUCTURE_PROJECT??'G:/Project/momo智能画布';
+const main=process.env.VECTOR_STRUCTURE_PROJECT??root;
 const req=createRequire(path.join(main,'package.json')),{build}=createRequire(req.resolve('vite/package.json'))('esbuild');
 const normalize=p=>path.resolve(p).replaceAll('\\','/');
 const allowed=['src/core/types.ts','src/core/vectorRebuild/draft.ts','src/core/vectorRebuild/structurePlan.ts','src/core/vectorRebuild/structureReview.ts','src/core/vectorRebuild/structureAnalysis.ts','src/core/vectorRebuild/runner.ts','src/core/vectorRebuild.ts','src/core/services/http.ts','src/core/services/ollama.ts','src/modules/canvas/VectorRebuildPanel.tsx'];

@@ -4,7 +4,7 @@ import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {execFileSync} from 'node:child_process';
 import {build,backend,loadCore} from './vector-structured-test-utils.mjs';
-const out=path.resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p12x-final','vision'),evidence=path.resolve(process.env.MOMO_QA_OUT??'docs/qa/vector-structured-p12/vision');
+const out=path.resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p12x-final','vision'),evidence=path.resolve(process.env.MOMO_QA_OUT??'work/build-cache/vector-structured-p12/vision');
 await fs.mkdir(out,{recursive:true});await fs.mkdir(evidence,{recursive:true});
 const api=await loadCore();
 // 只从本工作区 Git 的固定基线树读取，首次运行即可重建字节对照。
@@ -36,7 +36,9 @@ state.vision=false;await assert.rejects(v.detectPartsByVision(pixels),/支持识
 const ctrl=new AbortController();ctrl.abort();await assert.rejects(v.detectPartsByVision(pixels,undefined,ctrl.signal),{name:'AbortError'});assert.equal(state.calls.length,0);state.missing='已失效默认';await assert.rejects(v.detectPartsByVision(pixels),/未改用其他模型/);state.missing=undefined;await assert.rejects(v.detectPartsByVision(pixels,'removed::model'),/未改用其他模型/);assert.equal(state.calls.length,0);
 
 const image=await backend.decode(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48"><path fill="white" d="M0 0H48V48H0Z"/><path fill="red" d="M10 10H30V30H10Z"/></svg>'));
-for(const options of [undefined,{gradient:'off',layering:'cutout'}]){const input={...image,options};const a=await baseline.structuredRedraw(input,backend),b=await api.structuredRedraw(input,backend);assert.equal(a.svg,b.svg,'缺省/off/cutout 输出字节');assert.deepEqual(a.parts,b.parts);assert.deepEqual(a.plan,b.plan);assert.deepEqual(a.metrics,b.metrics);}
+for(const options of [undefined,{gradient:'off',layering:'cutout'}]){const input={...image,options};const a=await baseline.structuredRedraw(input,backend),b=await api.structuredRedraw({...input,options:{...options,structureOptimize:'off'}},backend);assert.equal(a.svg,b.svg,'显式关闭 P13 结构优化后，缺省/off/cutout 输出字节');assert.deepEqual(a.parts,b.parts);assert.deepEqual(a.plan,b.plan);assert.deepEqual(a.metrics,b.metrics);}
+// W6 默认增加结构优化；旧字节合同只在明确关闭新优化时对照，逐字段断言保持。
+const auto=await api.structuredRedraw(image,backend);assert.equal(auto.optimization?.active,'after','缺省仍须启用 W6 优化');
 const detected=v.visionPartMasks([rows[0],{label:'标题文字',box:[10/48,10/48,20/48,20/48]}],48,48);const result=await api.structuredRedraw({...image,masks:detected,options:{partEngine:'vision'}},backend);
 assert.ok(result.parts.some(p=>p.name==='标题文字'));assert.ok(result.parts.some(p=>p.name==='底板'));assert.equal(result.plan.layers.accepted.some(l=>l.basis==='先验'),false);
 const laceNamed=await api.structuredRedraw({...image,masks:detected.map((m,i)=>({...m,label:i?'鞋带':m.label})),options:{partEngine:'vision'}},backend);assert.ok(laceNamed.parts.some(p=>p.name==='鞋带'));assert.equal(laceNamed.metrics.shoelaceStrokes,0);assert.equal(laceNamed.plan.parts.some(p=>p.paths.some(q=>q.role==='base-face')),false);

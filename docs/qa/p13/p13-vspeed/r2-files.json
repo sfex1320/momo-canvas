@@ -1,0 +1,41 @@
+{
+  "changedSourceFiles": [
+    "src/core/vectorRebuild/structured/compute.ts",
+    "src/core/vectorRebuild/structured/core.ts",
+    "src/core/vectorRebuild/structured/parallelFit.ts",
+    "src/core/vectorRebuild/structured/pipeline.ts",
+    "src/core/vectorRebuild/structured/refit.ts",
+    "src/core/vectorRebuild/structured/types.ts",
+    "src/core/vectorRebuild/structuredCandidate.ts",
+    "src/modules/canvas/VectorRebuildPanel.tsx"
+  ],
+  "newScripts": [
+    "scripts/bench-vector-vspeed.mjs",
+    "scripts/test-vector-compute-gpu.mjs",
+    "scripts/test-vector-gpu-real.mjs",
+    "scripts/test-vector-parallel-vspeed.mjs",
+    "scripts/test-vector-vspeed-suite.mjs",
+    "scripts/test-vector-vspeed-timings.mjs",
+    "scripts/test-vector-vspeed-ui.mjs",
+    "scripts/vector-vspeed-utils.mjs"
+  ],
+  "evidenceFiles": [
+    "docs/qa/p13/p13-vspeed/README.md",
+    "docs/qa/p13/p13-vspeed/after.json",
+    "docs/qa/p13/p13-vspeed/baseline.json",
+    "docs/qa/p13/p13-vspeed/compute-gpu.json",
+    "docs/qa/p13/p13-vspeed/files.json",
+    "docs/qa/p13/p13-vspeed/gpu-real-probe.json",
+    "docs/qa/p13/p13-vspeed/gpu-real.json",
+    "docs/qa/p13/p13-vspeed/parallel-fit.json",
+    "docs/qa/p13/p13-vspeed/summary.json",
+    "docs/qa/p13/p13-vspeed/tests.json",
+    "docs/qa/p13/p13-vspeed/timings-black.png",
+    "docs/qa/p13/p13-vspeed/timings-dark.png",
+    "docs/qa/p13/p13-vspeed/timings-light.png",
+    "docs/qa/p13/p13-vspeed/timings-ui.json",
+    "docs/qa/p13/p13-vspeed/timings.json"
+  ],
+  "scopeCheck": true,
+  "evidenceBytes": 130535
+}

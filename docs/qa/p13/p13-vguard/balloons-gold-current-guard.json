@@ -1,0 +1,49 @@
+{
+  "file": "1793900229269_iKXdwk.png",
+  "options": {
+    "tolerance": 1,
+    "gradient": "auto",
+    "layering": "stacked",
+    "scoreThreshold": 0.3,
+    "nmsThreshold": 0.55
+  },
+  "before": {
+    "objects": 890,
+    "anchors": 27946,
+    "mae": 2.893171083537582
+  },
+  "after": {
+    "objects": 459,
+    "anchors": 13257,
+    "mae": 2.94359170751634
+  },
+  "optimization": {
+    "before": {
+      "objects": 890,
+      "anchors": 27946,
+      "mae": 2.893171083537582
+    },
+    "after": {
+      "objects": 459,
+      "anchors": 13257,
+      "mae": 2.94359170751634
+    },
+    "revertedObjects": 410,
+    "elapsedMs": 50221.2067,
+    "tolerance": 3,
+    "attempts": 1,
+    "active": "after"
+  },
+  "elapsedMs": 51422.4798,
+  "gates": {
+    "objects": true,
+    "anchors": true,
+    "mae": true
+  },
+  "name": "balloons-gold",
+  "candidateBytes": 4012814,
+  "snapshotChars": 1530988,
+  "snapshotRawBytes": 3331299,
+  "paintByteEqual": true,
+  "candidateValidated": true
+}

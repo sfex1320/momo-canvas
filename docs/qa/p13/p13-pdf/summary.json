@@ -1,0 +1,299 @@
+{
+  "revision": "P13-W11-R3",
+  "baseline": "2f6083e",
+  "finishedAt": "2026-11-06T17:07:01.235Z",
+  "sourceHashes": {
+    "src-tauri/src/export.rs": "4a4fbcc582476810e6fa924a5ade4d4175faeae2c79887519ed42939d1407406",
+    "src/core/partsAssembly.ts": "d5ea1cf1dc28eb8baaa1997f286c55e60a399e7240d1355652f8a2e6603d9bd6",
+    "src/core/partsVector.ts": "71a65ba9b0ac1a4a53afff061db135611a754a4f2e4a1d01808111525d222230",
+    "scripts/test-parts-pdf-layers.mjs": "159688b6662fea495ae78b6713cc1510dc299242bb318dae279a4eb4de5f2242",
+    "scripts/test-parts-pdf-font-fallback.mjs": "85e65d41a2beb1b5486eaac729d9e08761e7d43c4a103b74735b39a37de675be",
+    "scripts/test-parts-export.mjs": "d778d176baa5092aa43bd23524593e63af75973c0dd0bd22205bdc0f52a69f48",
+    "scripts/p13-pdf-native.mjs": "b7b5d4d2da8ecc5a3862763a60e090c6d62db0835f70bd77c3237c3792adf41c",
+    "scripts/p13-pdf-regressions.mjs": "77bdc3401493a0cd9d54ba303bf858b8c18eac3964717ad9617603111bd641aa",
+    "docs/qa/p13/p13-pdf/README.md": "12520d8e6b08c287c86ce7ebbbb3e35da04d7dbdf949189f0aba5efd33fceb00"
+  },
+  "preservedExistingFiles": [
+    ".cargo/config.toml",
+    "src-tauri/Cargo.toml",
+    "src-tauri/Cargo.lock",
+    "src/core/partsVector.ts",
+    "scripts/p13-pdf-native.mjs",
+    "scripts/p13-pdf-regressions.mjs",
+    "scripts/test-parts-pdf-font-fallback.mjs",
+    "scripts/test-parts-export.mjs"
+  ],
+  "checks": [
+    {
+      "name": "cargo test export",
+      "exitCode": 0,
+      "passed": 38,
+      "failed": 0,
+      "ignored": 3,
+      "command": "cargo test --offline --features ort/alternative-backend --manifest-path src-tauri/Cargo.toml export",
+      "env": {
+        "TAURI_CONFIG": "{\"bundle\":{\"resources\":[]}}",
+        "CARGO_TARGET_DIR": "G:\\Project\\momo-wt\\p13-pdf\\work\\build-cache\\p13-pdf\\target",
+        "ORT_CACHE_DIR": "G:\\Project\\momo-wt\\p13-pdf\\work\\build-cache\\p13-pdf\\ort"
+      },
+      "log": "work/build-cache/p13-pdf/cargo-export-offline.log",
+      "reason": "沿用 README 的本地测试资源覆盖与 alternative-backend，不修改产品 features"
+    },
+    {
+      "name": "test-parts-pdf-layers.mjs",
+      "exitCode": 0,
+      "checks": 26,
+      "command": "node scripts/test-parts-pdf-layers.mjs",
+      "log": "work/build-cache/p13-pdf/layers-final.log",
+      "native": {
+        "exitCode": 0,
+        "command": [
+          "test",
+          "--offline",
+          "--manifest-path",
+          "G:\\Project\\momo-wt\\p13-pdf\\work\\build-cache\\p13-pdf\\native\\Cargo.toml",
+          "export_p13_samples",
+          "--",
+          "--ignored",
+          "--nocapture"
+        ],
+        "sourceSha256": "4a4fbcc582476810e6fa924a5ade4d4175faeae2c79887519ed42939d1407406",
+        "log": "layers-native.log"
+      },
+      "fallbackNative": {
+        "exitCode": 0,
+        "command": [
+          "test",
+          "--offline",
+          "--manifest-path",
+          "G:\\Project\\momo-wt\\p13-pdf\\work\\build-cache\\p13-pdf\\native\\Cargo.toml",
+          "export_parts_pdf_fallback_samples",
+          "--",
+          "--ignored",
+          "--nocapture"
+        ],
+        "sourceSha256": "4a4fbcc582476810e6fa924a5ade4d4175faeae2c79887519ed42939d1407406",
+        "log": "layers-fallback-native.log"
+      }
+    },
+    {
+      "name": "test-parts-pdf-font-fallback.mjs",
+      "exitCode": 0,
+      "checks": 4,
+      "command": [
+        "node",
+        "G:\\Project\\momo-wt\\p13-pdf\\work\\build-cache\\p13-pdf\\test-parts-pdf-font-fallback.mjs"
+      ],
+      "log": "work/build-cache/p13-pdf/test-parts-pdf-font-fallback.log",
+      "wrapper": "node scripts/p13-pdf-regressions.mjs test-parts-pdf-font-fallback test-parts-export"
+    },
+    {
+      "name": "test-parts-export.mjs",
+      "exitCode": 0,
+      "checks": 34,
+      "command": [
+        "node",
+        "G:\\Project\\momo-wt\\p13-pdf\\work\\build-cache\\p13-pdf\\test-parts-export.mjs"
+      ],
+      "log": "work/build-cache/p13-pdf/test-parts-export.log",
+      "wrapper": "node scripts/p13-pdf-regressions.mjs test-parts-pdf-font-fallback test-parts-export"
+    },
+    {
+      "name": "tsc --noEmit",
+      "exitCode": 0,
+      "command": "node node_modules/typescript/bin/tsc --noEmit",
+      "log": "work/build-cache/p13-pdf/tsc.log"
+    },
+    {
+      "name": "build",
+      "exitCode": 0,
+      "command": "npm run build -- --configLoader runner --outDir work/build-cache/p13-pdf/dist",
+      "log": "work/build-cache/p13-pdf/build.log",
+      "warnings": "保留现有 npm store-dir 与 chunk 大小提示"
+    },
+    {
+      "name": "git diff --check",
+      "exitCode": 0
+    }
+  ],
+  "regressionReproduction": {
+    "red": {
+      "exitCode": 1,
+      "log": "work/build-cache/p13-pdf/r3-red-native.log",
+      "reason": "注入图层对象结构错误使原导出失败"
+    },
+    "green": {
+      "exitCode": 0,
+      "passed": 3,
+      "log": "work/build-cache/p13-pdf/r3-green-native.log"
+    }
+  },
+  "rendering": [
+    {
+      "name": "default-hidden",
+      "width": 200,
+      "height": 120,
+      "pagePoints": {
+        "width": 96,
+        "height": 57.6
+      },
+      "maxChannelDifference": 0,
+      "meanAbsoluteDifference": 0,
+      "differingChannels": 0
+    },
+    {
+      "name": "parent-hidden",
+      "width": 200,
+      "height": 120,
+      "pagePoints": {
+        "width": 96,
+        "height": 57.6
+      },
+      "maxChannelDifference": 0,
+      "meanAbsoluteDifference": 0,
+      "differingChannels": 0
+    },
+    {
+      "name": "nested-gradient-alpha",
+      "width": 200,
+      "height": 120,
+      "pagePoints": {
+        "width": 96,
+        "height": 57.6
+      },
+      "maxChannelDifference": 0,
+      "meanAbsoluteDifference": 0,
+      "differingChannels": 0
+    },
+    {
+      "name": "fallback-default-hidden",
+      "width": 200,
+      "height": 120,
+      "pagePoints": {
+        "width": 96,
+        "height": 57.6
+      },
+      "maxChannelDifference": 0,
+      "meanAbsoluteDifference": 0,
+      "differingChannels": 0
+    },
+    {
+      "name": "fallback-parent-hidden",
+      "width": 200,
+      "height": 120,
+      "pagePoints": {
+        "width": 96,
+        "height": 57.6
+      },
+      "maxChannelDifference": 0,
+      "meanAbsoluteDifference": 0,
+      "differingChannels": 0
+    },
+    {
+      "name": "fallback-nested-hidden",
+      "width": 200,
+      "height": 120,
+      "pagePoints": {
+        "width": 96,
+        "height": 57.6
+      },
+      "maxChannelDifference": 0,
+      "meanAbsoluteDifference": 0,
+      "differingChannels": 0
+    },
+    {
+      "name": "all-layers-enabled",
+      "width": 200,
+      "height": 120,
+      "pagePoints": {
+        "width": 96,
+        "height": 57.6
+      },
+      "maxChannelDifference": 0,
+      "meanAbsoluteDifference": 0,
+      "differingChannels": 0
+    },
+    {
+      "name": "shared-font",
+      "width": 200,
+      "height": 120,
+      "pagePoints": {
+        "width": 96,
+        "height": 57.6
+      },
+      "maxChannelDifference": 0,
+      "meanAbsoluteDifference": 0,
+      "differingChannels": 0
+    }
+  ],
+  "size": {
+    "sharedFont": {
+      "layers": 20,
+      "fontPrograms": 1,
+      "layeredBytes": 33097,
+      "baselineBytes": 14440,
+      "incrementBytes": 18657
+    },
+    "inplace": {
+      "layeredBytes": 15314,
+      "baselineVisibleBytes": 9849,
+      "baselineAllBytes": 10896
+    }
+  },
+  "frontend": {
+    "fallback": {
+      "path": "/qa/P12总稿_400×240_原位矢量总稿.pdf",
+      "notices": [
+        {
+          "msg": "本次 PDF 未生成图层，已按单层导出",
+          "type": "info"
+        }
+      ]
+    },
+    "layered": {
+      "path": "/qa/P12总稿_400×240_原位矢量总稿.pdf",
+      "notices": []
+    },
+    "legacy": {
+      "path": "/qa/P12总稿_400×240_原位矢量总稿.pdf",
+      "notices": []
+    },
+    "failed": {
+      "error": "Error: 测试 PDF 写入失败",
+      "notices": []
+    },
+    "unchanged": true
+  },
+  "fallbackExport": {
+    "path": "G:\\Project\\momo-wt\\p13-pdf\\work\\build-cache\\p13-pdf\\samples\\fallback-hidden.pdf",
+    "bytes": 9849,
+    "format": "pdf",
+    "warning": "本次 PDF 未生成图层，已按单层导出"
+  },
+  "evidenceBytes": 258190,
+  "logsInEvidence": [],
+  "archivedLogs": "work/build-cache/p13-pdf/r3-prior-evidence-logs/",
+  "ignoredGenerators": [
+    "export_parts_pdf_samples（原有）",
+    "layer_export_photoshop_sample_assembled（原有）",
+    "export_parts_pdf_fallback_samples（由图层脚本显式执行通过）"
+  ],
+  "limits": [
+    "未启动 MOMO，原生 GUI / Acrobat / Illustrator 图层面板未验",
+    "旧三主题截图及 runtime JSON 为上一轮历史证据，本轮未重复执行",
+    "完整 PDF、dist、临时文件与全部运行日志均在 G 盘缓存"
+  ],
+  "environment": {
+    "MOMO_QA_PORT": 1471,
+    "MOMO_QA_NODE_MODULES": "C:/Users/96311/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules",
+    "TEMP": "G:/Project/momo-wt/p13-pdf/work/build-cache/p13-pdf",
+    "TMP": "G:/Project/momo-wt/p13-pdf/work/build-cache/p13-pdf",
+    "TMPDIR": "G:/Project/momo-wt/p13-pdf/work/build-cache/p13-pdf"
+  },
+  "externalAgents": false,
+  "builtInSubagents": false,
+  "appDataWrites": false,
+  "paidModelRequests": 0,
+  "committed": false,
+  "pushed": false
+}

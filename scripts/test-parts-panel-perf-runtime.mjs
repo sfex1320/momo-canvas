@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {mkdir,writeFile,readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
-import {resolve,join} from 'node:path';
-import {createServer} from 'vite';
+import {resolve,join,relative} from 'node:path';
+import {createServer} from './qa/p13-integ-vite.mjs';
 import {createServer as createPortProbe} from 'node:net';
 
 const require=createRequire(import.meta.url),{chromium}=require(join(process.env.MOMO_QA_NODE_MODULES,'playwright'));
-const phase=process.env.MOMO_QA_PHASE??'after',root=process.cwd(),cache=resolve('work/build-cache/p10c2/panel-perf');
-const evidence=resolve('docs/qa/parts-workflow-20261104/p10c2'),port=Number(process.env.MOMO_QA_PORT??1434),origin=`http://[::1]:${port}`;
+const phase=process.env.MOMO_QA_PHASE??'after',root=process.cwd(),cache=resolve(process.env.MOMO_QA_CACHE??process.env.TEMP??'work/build-cache/p10c2/panel-perf','panel-perf');
+const evidence=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/parts-workflow-20261104/p10c2'),port=Number(process.env.MOMO_QA_PORT??1434),origin=`http://[::1]:${port}`;
 assert.ok(['before','after'].includes(phase),'MOMO_QA_PHASE 必须为 before 或 after');
 for(const key of ['TEMP','TMP','TMPDIR'])assert.match(process.env[key]??'',/^G:[\\/]/i,key+' 必须在 G 盘');
 await mkdir(cache,{recursive:true});await mkdir(evidence,{recursive:true});
@@ -68,7 +68,7 @@ try{
  page.on('pageerror',e=>errors.push(e.message));page.on('crash',()=>errors.push('Chromium renderer crash'));
  await page.route('**/*',r=>{const u=r.request().url();if(u.startsWith(origin+'/')||/^(data:|blob:)/.test(u))return r.continue();blocked.push(u);return r.abort();});
  await page.route('**/src/core/quickElements.ts',r=>r.fulfill({contentType:'text/javascript',body:`export * from '/src/core/quickElements.ts?qa-real';import {beginTask,endTask} from '/src/core/runControl.ts';export async function runQuickElements(job,ids,kind,report){const q=window.panelQA,signal=beginTask('quick-elements:'+job.id,'隔离重绘',{nodeId:job.sourceNodeId,boardId:job.boardId,editor:'quick'});return new Promise(resolve=>{report('重绘 1/10：部件 1 · 已用 0 秒');const timer=setInterval(()=>{q.progressTicks++;report('重绘 1/10：部件 1 · 已用 '+q.progressTicks+' 秒');},1000);q.stop=()=>{clearInterval(timer);endTask('quick-elements:'+job.id,signal,{cancelled:true});resolve(job);};});}export function stopQuickElements(){window.panelQA.stop?.();}`}));
- await page.goto(origin+'/work/build-cache/p10c2/panel-perf/index.html',{timeout:180000});
+ await page.goto(origin+'/'+relative(root,join(cache,'index.html')).replaceAll('\\','/'),{timeout:180000});
  await page.waitForFunction(()=>window.panelQA&&document.querySelectorAll('.qe-task').length===10&&document.querySelector('.qe-image-stage img')?.complete);
  const settle=()=>page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
  const popup=()=>page.getByRole('dialog',{name:/构件设置/}),trigger=()=>page.getByRole('button',{name:'设置构件：部件 1',exact:true});

@@ -1,0 +1,50 @@
+{
+  "file": "1793975819938_oRx6gO.png",
+  "options": {
+    "tolerance": 1,
+    "colorCount": 8,
+    "gradient": "off",
+    "layering": "stacked",
+    "scoreThreshold": 0.3,
+    "nmsThreshold": 0.55
+  },
+  "before": {
+    "objects": 659,
+    "anchors": 29402,
+    "mae": 6.107611315801683
+  },
+  "after": {
+    "objects": 105,
+    "anchors": 4364,
+    "mae": 6.142944884647305
+  },
+  "optimization": {
+    "before": {
+      "objects": 659,
+      "anchors": 29402,
+      "mae": 6.107611315801683
+    },
+    "after": {
+      "objects": 105,
+      "anchors": 4364,
+      "mae": 6.142944884647305
+    },
+    "revertedObjects": 38,
+    "elapsedMs": 42288.882900000004,
+    "tolerance": 2.9545454545454546,
+    "attempts": 1,
+    "active": "after"
+  },
+  "elapsedMs": 43316.920000000006,
+  "gates": {
+    "objects": true,
+    "anchors": true,
+    "mae": true
+  },
+  "name": "balloons",
+  "candidateBytes": 2493334,
+  "snapshotChars": 1547324,
+  "snapshotRawBytes": 3755916,
+  "paintByteEqual": true,
+  "candidateValidated": true
+}

@@ -54,13 +54,13 @@ try{
  await check('全未就绪时④禁用原因列出件数与名称',async()=>{await reset(3);const b=page.getByRole('button',{name:'继续原位组装',exact:true});assert.equal(await b.isDisabled(),true);assert.match(await b.getAttribute('title'),/3 件尚未重绘.*元素A.*元素B.*元素C/);});
  await check('批量重绘完成恢复底栏计数并放行④；没有可重试件使用准确info提示',async()=>{
   await reset(3);const before=calls;await page.getByRole('button',{name:'批量重绘',exact:true}).click();await page.getByRole('button',{name:'确认重绘',exact:true}).click();
-  await page.waitForFunction(()=>window.qeQA.job().items.every(i=>i.status==='done'));await page.waitForFunction(()=>document.querySelector('.qe-footer>span')?.textContent==='已选 3 · 就绪 3');assert.equal(calls-before,3);
+  await page.waitForFunction(()=>window.qeQA.job().items.every(i=>i.status==='done'));await page.waitForFunction(()=>document.querySelector('.qe-status [role=status]')?.textContent==='已选 3 · 就绪 3');assert.equal(calls-before,3);
   assert.equal(await page.getByRole('button',{name:'继续原位组装',exact:true}).isEnabled(),true);await page.getByRole('button',{name:'重试未完成',exact:true}).click();await notice().getByText('没有需要重试的件',{exact:true}).waitFor();assert.equal(await notice().getAttribute('data-tone'),'info');
   await page.keyboard.press('Escape');assert.equal(await notice().count(),0);assert.equal(await page.locator('.qe-dialog').count(),1);
  });
  await check('运行失败与停止都恢复底栏，失败写报错中心且不重复toast',async()=>{
-  await reset(3);mode='fail';await page.evaluate(()=>window.qeQA.useUi.setState({toasts:[],errlog:[]}));await page.getByRole('button',{name:'批量重绘',exact:true}).click();await page.getByRole('button',{name:'确认重绘',exact:true}).click();await page.waitForFunction(()=>window.qeQA.job().items.every(i=>i.status==='failed'));await page.waitForFunction(()=>document.querySelector('.qe-footer>span')?.textContent==='已选 3 · 就绪 0');
-  await reset(3);mode='wait';const request=new Promise(r=>entered=r);await page.getByRole('button',{name:'批量重绘',exact:true}).click();await page.getByRole('button',{name:'确认重绘',exact:true}).click();await request;await page.getByRole('button',{name:'停止任务',exact:true}).click();release();mode='good';await page.waitForFunction(()=>document.querySelector('.qe-footer>span')?.textContent==='已选 3 · 就绪 0');
+  await reset(3);mode='fail';await page.evaluate(()=>window.qeQA.useUi.setState({toasts:[],errlog:[]}));await page.getByRole('button',{name:'批量重绘',exact:true}).click();await page.getByRole('button',{name:'确认重绘',exact:true}).click();await page.waitForFunction(()=>window.qeQA.job().items.every(i=>i.status==='failed'));await page.waitForFunction(()=>document.querySelector('.qe-status [role=status]')?.textContent==='已选 3 · 就绪 0');
+  await reset(3);mode='wait';const request=new Promise(r=>entered=r);await page.getByRole('button',{name:'批量重绘',exact:true}).click();await page.getByRole('button',{name:'确认重绘',exact:true}).click();await request;await page.getByRole('button',{name:'停止任务',exact:true}).click();release();mode='good';await page.waitForFunction(()=>document.querySelector('.qe-status [role=status]')?.textContent==='已选 3 · 就绪 0');
  });
  await check('共享提示info3秒/error6秒、悬停暂停、旧调用不自动消失',async()=>{
   const frozen=new Date('2026-11-05T12:00:00Z');await page.clock.install({time:frozen});await page.clock.pauseAt(new Date(frozen.getTime()+1000));const show=p=>page.evaluate(p=>window.p9aNotice.show(p),p),host=page.locator('#p9a-notices');

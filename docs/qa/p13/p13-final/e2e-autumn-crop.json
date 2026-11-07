@@ -1,0 +1,93 @@
+{
+ "acceptancePassed": true,
+ "image": "autumn-poster-crop.png",
+ "scenarios": [
+  {
+   "name": "single",
+   "status": "passed",
+   "failed": [],
+   "textInk": [
+    {
+     "text": "秋日",
+     "iou": 0.7942540133465555,
+     "offset": 0.029469153569634948
+    },
+    {
+     "text": "限定美好",
+     "iou": 0.7718138551031201,
+     "offset": 0.06123388837994487
+    }
+   ],
+   "fonts": [
+    {
+     "text": "秋日",
+     "color": "#381603",
+     "family": "ChillLongCangKaiShu"
+    },
+    {
+     "text": "限定美好",
+     "color": "#391603",
+     "family": "ChillLongCangKaiShu"
+    }
+   ]
+  },
+  {
+   "name": "merged",
+   "status": "passed",
+   "failed": [],
+   "textInk": [
+    {
+     "text": "秋日",
+     "iou": 0.7917975340687865,
+     "offset": 0.04159451654038515
+    },
+    {
+     "text": "限定美好",
+     "iou": 0.7718138551031201,
+     "offset": 0.06123388837994487
+    }
+   ],
+   "fonts": [
+    {
+     "text": "秋日",
+     "color": "#381603",
+     "family": "ChillLongCangKaiShu"
+    },
+    {
+     "text": "限定美好",
+     "color": "#391603",
+     "family": "ChillLongCangKaiShu"
+    }
+   ]
+  },
+  {
+   "name": "mixed",
+   "status": "passed",
+   "failed": [],
+   "textInk": [
+    {
+     "text": "秋日",
+     "iou": 0.7917975340687865,
+     "offset": 0.04159451654038515
+    },
+    {
+     "text": "限定美好",
+     "iou": 0.7718138551031201,
+     "offset": 0.06123388837994487
+    }
+   ],
+   "fonts": [
+    {
+     "text": "秋日",
+     "color": "#381603",
+     "family": "ChillLongCangKaiShu"
+    },
+    {
+     "text": "限定美好",
+     "color": "#391603",
+     "family": "ChillLongCangKaiShu"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,29 @@
+{
+  "at": "2026-11-06T18:08:13.628Z",
+  "phase": "after",
+  "fixture": "work/build-cache/parts-fixtures/real-20261106/board.fixture.json",
+  "sourceSHA256": {
+    "src/core/planarSheet.ts": "2119505281d103102521a4217de5ef935b348abacee2dcbe72ac488eda5dd3e1",
+    "src/core/quickElements.ts": "8e3fccda87149f9533ecbdf4812dafc672567a95a2c724b9480137700a8b573c",
+    "src/core/runner.ts": "838997f982ea51fcd59830cef1511b04876419727435e3af9315516919d66638",
+    "src/core/stores/boardStore.ts": "24d75577176f8eaf65cf957a693b701e8466a41f4633dcace0a929f63174210c",
+    "src/core/types.ts": "4ef514c3e69e9aa1b18f548b1b82b7471b0040de9bbf1eb4078078740b8983d6",
+    "src/modules/canvas/QuickElementsPanel.tsx": "7d69b37bff8e78d578475048e6411b94f530a958f8cbd0778b711e6701f60adb",
+    "src/modules/canvas/nodes/ImageNode.tsx": "ddceac508a4c741c7e5aae1ba648d5ed0cdf77486ee13fe2b8bc3977306f2dc3",
+    "src/modules/canvas/parts/PlanarStep.tsx": "9739cbbb074d4087aa32081fe29a3c63aeb1fa63cc292e37465dedb747869f31"
+  },
+  "port": 1480,
+  "modelsAdded": 0,
+  "metrics": {},
+  "checks": [
+    {
+      "name": "验收环境初始化或清理",
+      "status": "FAIL",
+      "error": "TimeoutError: page.waitForFunction: Timeout 180000ms exceeded."
+    }
+  ],
+  "errors": [],
+  "screenshots": [],
+  "pass": 0,
+  "fail": 1
+}

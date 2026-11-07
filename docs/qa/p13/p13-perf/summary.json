@@ -1,0 +1,286 @@
+{
+  "scope": "P13-W5 续修；本次指定门禁通过，额外历史脚本限制另列",
+  "fullyAccepted": true,
+  "cwd": "G:\\Project\\momo-wt\\p13-perf",
+  "port": 1465,
+  "cache": "G:\\Project\\momo-wt\\p13-perf\\work\\build-cache\\p13-perf",
+  "requiredChecksPassed": true,
+  "requiredChecks": [
+    {
+      "test": "test-parts-perf-real-runtime.mjs",
+      "command": "node scripts/test-parts-perf-real-runtime.mjs",
+      "exitCode": 0,
+      "durationMs": 16717,
+      "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-parts-perf-real-runtime.mjs.log",
+      "finishedAt": "2026-11-06T17:50:54.465Z"
+    },
+    {
+      "test": "test-vector-color-merge.mjs",
+      "command": "node scripts/test-vector-color-merge.mjs",
+      "exitCode": 0,
+      "durationMs": 1810,
+      "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-vector-color-merge.mjs.log",
+      "finishedAt": "2026-11-06T17:40:55.856Z"
+    },
+    {
+      "test": "test-vector-color-merge-runtime.mjs",
+      "command": "node scripts/test-vector-color-merge-runtime.mjs",
+      "exitCode": 0,
+      "durationMs": 68486,
+      "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-vector-color-merge-runtime.mjs.log",
+      "finishedAt": "2026-11-06T17:42:04.343Z"
+    },
+    {
+      "test": "test-vector-terminal-state-runtime.mjs",
+      "command": "node scripts/test-vector-terminal-state-runtime.mjs",
+      "exitCode": 0,
+      "durationMs": 9163,
+      "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-vector-terminal-state-runtime.mjs.log",
+      "finishedAt": "2026-11-06T17:42:13.507Z"
+    },
+    {
+      "test": "test-vector-parts-ui.mjs",
+      "command": "node scripts/test-vector-parts-ui.mjs",
+      "exitCode": 0,
+      "durationMs": 10316,
+      "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-vector-parts-ui.mjs.log",
+      "finishedAt": "2026-11-06T17:42:23.824Z"
+    },
+    {
+      "test": "test-parts-panel-perf-runtime.mjs",
+      "command": "node scripts/test-parts-panel-perf-runtime.mjs",
+      "exitCode": 0,
+      "durationMs": 21357,
+      "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-parts-panel-perf-runtime.mjs.log",
+      "finishedAt": "2026-11-06T17:42:45.183Z"
+    },
+    {
+      "test": "tsc",
+      "command": "node node_modules/typescript/bin/tsc --noEmit",
+      "exitCode": 0,
+      "durationMs": 37069,
+      "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/tsc-final.log",
+      "finishedAt": "2026-11-06T17:52:32.5630305Z"
+    },
+    {
+      "test": "build",
+      "command": "npm run build -- --configLoader runner --outDir work/build-cache/p13-perf/dist",
+      "exitCode": 0,
+      "durationMs": 53256,
+      "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/build-final.log",
+      "finishedAt": "2026-11-06T17:53:25.8924971Z"
+    }
+  ],
+  "additionalPassedChecks": [
+    {
+      "test": "test-vector-palette-worker-runtime.mjs",
+      "command": "node scripts/test-vector-palette-worker-runtime.mjs",
+      "exitCode": 0,
+      "durationMs": 10085,
+      "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-vector-palette-worker-runtime.mjs.log",
+      "finishedAt": "2026-11-06T17:50:37.745Z"
+    },
+    {
+      "test": "test-vector-palette-real-runtime.mjs",
+      "command": "node scripts/test-vector-palette-real-runtime.mjs",
+      "exitCode": 0,
+      "durationMs": 21471,
+      "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-vector-palette-real-runtime.mjs.log",
+      "finishedAt": "2026-11-06T17:40:54.045Z"
+    },
+    {
+      "test": "test-vector-draft-perf.mjs",
+      "command": "node scripts/test-vector-draft-perf.mjs",
+      "exitCode": 0,
+      "durationMs": 961,
+      "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-vector-draft-perf.mjs.log",
+      "finishedAt": "2026-11-06T17:42:46.146Z"
+    },
+    {
+      "test": "test-vector-runner-completion-runtime.mjs",
+      "command": "node scripts/test-vector-runner-completion-runtime.mjs",
+      "exitCode": 0,
+      "durationMs": 5494,
+      "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-vector-runner-completion-runtime.mjs.log",
+      "finishedAt": "2026-11-06T17:47:10.685Z"
+    },
+    {
+      "test": "test-vector-completion-runtime.mjs",
+      "command": "node scripts/test-vector-completion-runtime.mjs",
+      "exitCode": 0,
+      "durationMs": 6847,
+      "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-vector-completion-runtime.mjs.log",
+      "finishedAt": "2026-11-06T17:43:00.308Z"
+    },
+    {
+      "test": "test-parts-assembly-cache-runtime.mjs",
+      "command": "node scripts/test-parts-assembly-cache-runtime.mjs",
+      "exitCode": 0,
+      "durationMs": 17316,
+      "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-parts-assembly-cache-runtime.mjs.log",
+      "finishedAt": "2026-11-06T17:31:49.464Z"
+    }
+  ],
+  "thresholds": {
+    "panel": 200,
+    "assembly": 500,
+    "completion": 300
+  },
+  "algorithmsUnchanged": [
+    "src/core/vectorRebuild/structured/colorMerge.ts",
+    "src/core/vectorRebuild/structured/gradientRegions.ts"
+  ],
+  "sourceHashes": {
+    "src/core/vectorRebuild/draft.ts": "0f48bbf217078460f80ec6470d75fcaea9b6a14f5de10fa5acaf79aae11e19d7",
+    "src/core/vectorRebuild/store.ts": "29da2f1cff1314937c0e62f69f1cbf553be59b95ad98427b935fce9d5d29567d",
+    "src/core/vectorRebuild/runner.ts": "7a098e03011fe9c485a69a88d12b8f61087bb5544c3b7291a3c4fbafd8402fdd",
+    "src/core/partsVector.ts": "f8c88d80aaf430d4ebb42409e9825c75d98e189b62dea4e495fde0d7f66b9aa0",
+    "src/core/partsAssembly.ts": "9d52611fb49ab76fa515cf8dca3a03c18197f30529f85afb4437fccba5da8944",
+    "src/core/partsText.ts": "794befad79fd19f7ba372b6c7182c1874bbc0af51d85b51b2864c6dffe8086bc",
+    "src/core/blobStore.ts": "c1216d5bd823d6ac9b5ff1e9ad476ba79793eb7911fc5be3d40f7ab2aa47e000",
+    "src/modules/canvas/VectorRebuildPanel.tsx": "fcd4748d0024f6d1ee22de0add8406a87b7caf7cdac55143e24e3ac8bd91482c",
+    "src/modules/canvas/VectorStructuredControls.tsx": "d48d2f02c2973031dec46471110d27dba15eee78758a7800f9ffbc0aee3f2b67",
+    "src/core/vectorRebuild/structured/paletteClient.ts": "e44f7309c0edf2648d5c87197e0eac65fa7e401c5162ee3ca61a823758413330",
+    "src/core/vectorRebuild/structured/paletteWorker.ts": "d12663b5d867f02f65863fcaf1b423856a3d58a1004ddf3a571a15f01da4dce6",
+    "src/core/vectorRebuild/structured/colorMerge.ts": "77ea50138ec7090fa3b77c7f3af8e7e5e74a0911a0486532c4cf590307aa22e2",
+    "src/core/vectorRebuild/structured/gradientRegions.ts": "b47e3075c3b85b4151ef4a9de7d69a3c06a8216d1c111f300bbdd9030678fd6f"
+  },
+  "builtWorkers": [
+    {
+      "name": "paletteWorker-B2fuKkz2.js",
+      "bytes": 23225
+    }
+  ],
+  "metrics": {
+    "before": {
+      "open-vector": [
+        21455,
+        110,
+        162
+      ],
+      "switch-candidate": [
+        20224,
+        25077,
+        150
+      ]
+    },
+    "after": {
+      "open-parts": [
+        0,
+        58,
+        0
+      ],
+      "step-3": [
+        0,
+        0,
+        0
+      ],
+      "assembly-first": [
+        356,
+        55,
+        61
+      ],
+      "assembly-reentry": [
+        54,
+        65,
+        193
+      ],
+      "open-vector": [
+        75,
+        78,
+        66
+      ],
+      "switch-candidate": [
+        65,
+        148,
+        102
+      ],
+      "close-vector": [
+        0,
+        0,
+        0
+      ],
+      "complete-writeback": [
+        79,
+        112,
+        102
+      ],
+      "save-15mb": [
+        65,
+        79,
+        75
+      ]
+    },
+    "heapGrowthBytes": 1420040,
+    "zeroWorkerReentry": true,
+    "activePalette": [
+      {
+        "name": "expand-real-palette",
+        "durationMs": 15411.400000000373,
+        "maxBlocking": 0,
+        "longtasks": [],
+        "counts": {},
+        "paletteWorkers": 1,
+        "colors": 1
+      },
+      {
+        "name": "real-region-counts",
+        "durationMs": 634.2000000001863,
+        "maxBlocking": 0,
+        "longtasks": [],
+        "counts": {},
+        "paletteWorkers": 1,
+        "colors": 1,
+        "region": "0 色 · 0 块"
+      },
+      {
+        "name": "reopen-cached-real-palette",
+        "durationMs": 123.20000000018626,
+        "maxBlocking": 0,
+        "longtasks": [],
+        "counts": {},
+        "paletteWorkers": 0,
+        "colors": 1
+      }
+    ]
+  },
+  "additionalLegacyFailures": [
+    {
+      "test": "test-vector-svg-audit.mjs",
+      "command": "node scripts/test-vector-svg-audit.mjs",
+      "exitCode": 1,
+      "durationMs": 2646,
+      "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-vector-svg-audit.mjs.log",
+      "finishedAt": "2026-11-06T17:43:02.955Z",
+      "passed": 4,
+      "total": 5,
+      "reason": "真实历史 SVG 夹具缺失：期望11个，当前工作区0个；其余4组生产审计通过"
+    },
+    {
+      "test": "test-vector-stage-ui.mjs",
+      "command": "node scripts/test-vector-stage-ui.mjs",
+      "exitCode": 1,
+      "durationMs": 11674,
+      "log": "G:/Project/momo-wt/p13-perf/work/build-cache/p13-perf/test-vector-stage-ui.mjs.log",
+      "finishedAt": "2026-11-06T17:43:14.631Z",
+      "passed": 3,
+      "total": 5,
+      "reason": "旧工具标题要求共边结构、旧高级参数 summary；当前UI不再使用这些文案，3组其他交互通过"
+    }
+  ],
+  "historicalAssemblyBaseline": {
+    "p95Ms": 22.7,
+    "exitCode": 1,
+    "previousAfterP95Ms": 19.9,
+    "currentSingleRunP95Ms": 15.1,
+    "currentExitCode": 0,
+    "thresholdMs": 16,
+    "evidence": "existing-test-failures.json；不反推历史基线通过"
+  },
+  "limitations": [
+    "后台隔离浏览器、真实资产、桌面IPC及模型桩；未做原生GUI或付费模型验收",
+    "主动色板/框选实图路径在最后仅补字符串错误显示前测量；运算路径未改，复用该测量。整面板性能及错误测试已对最终源码复跑",
+    "build 仍有原有混合导入和大块警告；pnpm 不可用的尝试未执行构建，后续使用已安装 npm 的原 build 脚本"
+  ],
+  "finishedAt": "2026-11-06T17:54:38.490Z"
+}

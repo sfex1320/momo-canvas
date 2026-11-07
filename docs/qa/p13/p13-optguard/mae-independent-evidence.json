@@ -1,0 +1,19 @@
+{
+  "oldDuck": {
+    "reportedMae": 2.645191333912037,
+    "actualFinalSvgMae": 8.766918041087964,
+    "reportedAnchors": 497,
+    "actualSvgAnchors": 470
+  },
+  "dilutedOcclusion": {
+    "width": 800,
+    "height": 800,
+    "globalMae": 0.419765625,
+    "corePixels": 625,
+    "limit": 16,
+    "radius": 2,
+    "rejected": [
+      "compound-dots"
+    ]
+  }
+}

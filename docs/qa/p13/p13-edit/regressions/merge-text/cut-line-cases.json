@@ -1,0 +1,1958 @@
+{
+  "expanded": {
+    "before": {
+      "id": "cut-title",
+      "rawText": "限定美好",
+      "confirmedText": "限定美好",
+      "confirmed": true,
+      "sourceBox": [
+        35,
+        50,
+        170,
+        21
+      ],
+      "sourcePolygon": [
+        [
+          35,
+          50
+        ],
+        [
+          205,
+          50
+        ],
+        [
+          205,
+          71
+        ],
+        [
+          35,
+          71
+        ]
+      ],
+      "confidence": 0.99,
+      "fontPostScriptName": "Arial",
+      "fontSizePx": 16,
+      "lineHeightPx": 20,
+      "letterSpacingPx": 1,
+      "color": "#234567",
+      "align": "center",
+      "rotationDeg": 0,
+      "baselinePx": 14,
+      "transform": [
+        1,
+        0,
+        0,
+        1,
+        35,
+        50
+      ],
+      "mode": "editable",
+      "fontConfirmed": true,
+      "orientation": "horizontal",
+      "source": "sheet",
+      "fontFamily": "Arial",
+      "fontWeight": 700,
+      "fontStyle": "italic",
+      "partsFontNotice": "人工保留"
+    },
+    "after": {
+      "source": "sheet",
+      "baseSrc": "data:image/png;base64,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",
+      "sourceSize": {
+        "width": 400,
+        "height": 240
+      },
+      "sheetBox": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "mode": "editable",
+      "texts": [
+        {
+          "id": "cut-title",
+          "rawText": "限定美好",
+          "confirmedText": "限定美好",
+          "confirmed": true,
+          "sourceBox": [
+            30,
+            48,
+            180,
+            48
+          ],
+          "sourcePolygon": [
+            [
+              30,
+              48
+            ],
+            [
+              210,
+              48
+            ],
+            [
+              210,
+              96
+            ],
+            [
+              30,
+              96
+            ]
+          ],
+          "confidence": 0.99,
+          "fontPostScriptName": "Arial",
+          "fontSizePx": 42.3,
+          "lineHeightPx": 50.7,
+          "letterSpacingPx": 1,
+          "color": "#234567",
+          "align": "center",
+          "rotationDeg": 0,
+          "baselinePx": 35.9,
+          "transform": [
+            1,
+            0,
+            0,
+            1,
+            116.6,
+            51.1
+          ],
+          "mode": "editable",
+          "fontConfirmed": true,
+          "orientation": "horizontal",
+          "source": "sheet",
+          "fontFamily": "Arial",
+          "fontWeight": 700,
+          "fontStyle": "italic",
+          "partsFontNotice": "人工保留"
+        }
+      ],
+      "ignored": [
+        {
+          "text": "保留Logo",
+          "polygon": [
+            [
+              100,
+              65
+            ],
+            [
+              125,
+              65
+            ],
+            [
+              125,
+              75
+            ],
+            [
+              100,
+              75
+            ]
+          ],
+          "confidence": 0.4,
+          "dismissed": true
+        }
+      ],
+      "colorCandidates": {
+        "cut-title": [
+          "#234567"
+        ]
+      }
+    },
+    "full": {
+      "id": "text-1",
+      "rawText": "限定美好",
+      "confirmedText": "限定美好",
+      "confirmed": false,
+      "sourceBox": [
+        30,
+        48,
+        180,
+        48
+      ],
+      "sourcePolygon": [
+        [
+          30,
+          48
+        ],
+        [
+          210,
+          48
+        ],
+        [
+          210,
+          96
+        ],
+        [
+          30,
+          96
+        ]
+      ],
+      "confidence": 0.99,
+      "fontPostScriptName": "",
+      "fontSizePx": 43.2,
+      "lineHeightPx": 51.8,
+      "letterSpacingPx": 0,
+      "color": "#181818",
+      "align": "left",
+      "rotationDeg": 0,
+      "baselinePx": 36.7,
+      "transform": [
+        1,
+        0,
+        0,
+        1,
+        30,
+        48
+      ],
+      "mode": "editable",
+      "fontConfirmed": false,
+      "orientation": "horizontal",
+      "source": "sheet"
+    },
+    "protection": {
+      "autoMask": 255,
+      "dismissedMask": 0,
+      "prompt": "图1的文字只用于定位，不要照画。图2可能仍有文字，也要全部去掉。\n补全原稿背景，把文字全部去掉，留下干净的背景。\n必须去掉的全部文字：\"限定美好\"。\n不绘制这些文字，用周围底纹、渐变和图案自然补全原文字区域，留下干净的底板；文字将由可编辑文字层回填。\n以下内容属于图形的一部分，保留原样：\"保留Logo\"。",
+      "residual": false,
+      "adopted": true
+    }
+  },
+  "manual": {
+    "before": {
+      "id": "cut-title",
+      "rawText": "限定美好",
+      "confirmedText": "人工修改标题",
+      "confirmed": true,
+      "sourceBox": [
+        35,
+        50,
+        170,
+        21
+      ],
+      "sourcePolygon": [
+        [
+          35,
+          50
+        ],
+        [
+          205,
+          50
+        ],
+        [
+          205,
+          71
+        ],
+        [
+          35,
+          71
+        ]
+      ],
+      "confidence": 0.99,
+      "fontPostScriptName": "Arial",
+      "fontSizePx": 16,
+      "lineHeightPx": 20,
+      "letterSpacingPx": 1,
+      "color": "#234567",
+      "align": "center",
+      "rotationDeg": 0,
+      "baselinePx": 14,
+      "transform": [
+        1,
+        0,
+        0,
+        1,
+        35,
+        50
+      ],
+      "mode": "editable",
+      "fontConfirmed": true,
+      "orientation": "horizontal",
+      "source": "sheet",
+      "fontFamily": "Arial",
+      "fontWeight": 700,
+      "fontStyle": "italic",
+      "partsFontNotice": "人工保留"
+    },
+    "after": {
+      "source": "sheet",
+      "baseSrc": "data:image/png;base64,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",
+      "sourceSize": {
+        "width": 400,
+        "height": 240
+      },
+      "sheetBox": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "mode": "editable",
+      "texts": [
+        {
+          "id": "cut-title",
+          "rawText": "限定美好",
+          "confirmedText": "人工修改标题",
+          "confirmed": true,
+          "sourceBox": [
+            35,
+            50,
+            170,
+            21
+          ],
+          "sourcePolygon": [
+            [
+              35,
+              50
+            ],
+            [
+              205,
+              50
+            ],
+            [
+              205,
+              71
+            ],
+            [
+              35,
+              71
+            ]
+          ],
+          "confidence": 0.99,
+          "fontPostScriptName": "Arial",
+          "fontSizePx": 16,
+          "lineHeightPx": 20,
+          "letterSpacingPx": 1,
+          "color": "#234567",
+          "align": "center",
+          "rotationDeg": 0,
+          "baselinePx": 14,
+          "transform": [
+            1,
+            0,
+            0,
+            1,
+            35,
+            50
+          ],
+          "mode": "editable",
+          "fontConfirmed": true,
+          "orientation": "horizontal",
+          "source": "sheet",
+          "fontFamily": "Arial",
+          "fontWeight": 700,
+          "fontStyle": "italic",
+          "partsFontNotice": "人工保留"
+        }
+      ],
+      "ignored": [
+        {
+          "text": "保留Logo",
+          "polygon": [
+            [
+              100,
+              65
+            ],
+            [
+              125,
+              65
+            ],
+            [
+              125,
+              75
+            ],
+            [
+              100,
+              75
+            ]
+          ],
+          "confidence": 0.4,
+          "dismissed": true
+        }
+      ],
+      "colorCandidates": {
+        "cut-title": [
+          "#234567"
+        ]
+      }
+    },
+    "full": {
+      "id": "text-1",
+      "rawText": "限定美好",
+      "confirmedText": "限定美好",
+      "confirmed": false,
+      "sourceBox": [
+        30,
+        48,
+        180,
+        48
+      ],
+      "sourcePolygon": [
+        [
+          30,
+          48
+        ],
+        [
+          210,
+          48
+        ],
+        [
+          210,
+          96
+        ],
+        [
+          30,
+          96
+        ]
+      ],
+      "confidence": 0.99,
+      "fontPostScriptName": "",
+      "fontSizePx": 43.2,
+      "lineHeightPx": 51.8,
+      "letterSpacingPx": 0,
+      "color": "#181818",
+      "align": "left",
+      "rotationDeg": 0,
+      "baselinePx": 36.7,
+      "transform": [
+        1,
+        0,
+        0,
+        1,
+        30,
+        48
+      ],
+      "mode": "editable",
+      "fontConfirmed": false,
+      "orientation": "horizontal",
+      "source": "sheet"
+    }
+  },
+  "small": {
+    "before": {
+      "id": "cut-title",
+      "rawText": "限定美好",
+      "confirmedText": "限定美好",
+      "confirmed": true,
+      "sourceBox": [
+        35,
+        50,
+        170,
+        21
+      ],
+      "sourcePolygon": [
+        [
+          35,
+          50
+        ],
+        [
+          205,
+          50
+        ],
+        [
+          205,
+          71
+        ],
+        [
+          35,
+          71
+        ]
+      ],
+      "confidence": 0.99,
+      "fontPostScriptName": "Arial",
+      "fontSizePx": 16,
+      "lineHeightPx": 20,
+      "letterSpacingPx": 1,
+      "color": "#234567",
+      "align": "center",
+      "rotationDeg": 0,
+      "baselinePx": 14,
+      "transform": [
+        1,
+        0,
+        0,
+        1,
+        35,
+        50
+      ],
+      "mode": "editable",
+      "fontConfirmed": true,
+      "orientation": "horizontal",
+      "source": "sheet",
+      "fontFamily": "Arial",
+      "fontWeight": 700,
+      "fontStyle": "italic",
+      "partsFontNotice": "人工保留"
+    },
+    "after": {
+      "source": "sheet",
+      "baseSrc": "data:image/png;base64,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",
+      "sourceSize": {
+        "width": 400,
+        "height": 240
+      },
+      "sheetBox": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "mode": "editable",
+      "texts": [
+        {
+          "id": "cut-title",
+          "rawText": "限定美好",
+          "confirmedText": "限定美好",
+          "confirmed": true,
+          "sourceBox": [
+            35,
+            50,
+            170,
+            21
+          ],
+          "sourcePolygon": [
+            [
+              35,
+              50
+            ],
+            [
+              205,
+              50
+            ],
+            [
+              205,
+              71
+            ],
+            [
+              35,
+              71
+            ]
+          ],
+          "confidence": 0.99,
+          "fontPostScriptName": "Arial",
+          "fontSizePx": 16,
+          "lineHeightPx": 20,
+          "letterSpacingPx": 1,
+          "color": "#234567",
+          "align": "center",
+          "rotationDeg": 0,
+          "baselinePx": 14,
+          "transform": [
+            1,
+            0,
+            0,
+            1,
+            35,
+            50
+          ],
+          "mode": "editable",
+          "fontConfirmed": true,
+          "orientation": "horizontal",
+          "source": "sheet",
+          "fontFamily": "Arial",
+          "fontWeight": 700,
+          "fontStyle": "italic",
+          "partsFontNotice": "人工保留"
+        }
+      ],
+      "ignored": [
+        {
+          "text": "い",
+          "polygon": [
+            [
+              50,
+              72
+            ],
+            [
+              190,
+              72
+            ],
+            [
+              190,
+              87
+            ],
+            [
+              50,
+              87
+            ]
+          ],
+          "confidence": 0.48
+        },
+        {
+          "text": "保留Logo",
+          "polygon": [
+            [
+              100,
+              65
+            ],
+            [
+              125,
+              65
+            ],
+            [
+              125,
+              75
+            ],
+            [
+              100,
+              75
+            ]
+          ],
+          "confidence": 0.4,
+          "dismissed": true
+        }
+      ],
+      "colorCandidates": {
+        "cut-title": [
+          "#234567"
+        ]
+      }
+    },
+    "full": {
+      "id": "text-1",
+      "rawText": "限定美好",
+      "confirmedText": "限定美好",
+      "confirmed": false,
+      "sourceBox": [
+        30,
+        48,
+        187.00000000000003,
+        21
+      ],
+      "sourcePolygon": [
+        [
+          30,
+          48
+        ],
+        [
+          217.00000000000003,
+          48
+        ],
+        [
+          217.00000000000003,
+          69
+        ],
+        [
+          30,
+          69
+        ]
+      ],
+      "confidence": 0.99,
+      "fontPostScriptName": "",
+      "fontSizePx": 18.9,
+      "lineHeightPx": 22.7,
+      "letterSpacingPx": 0,
+      "color": "#181818",
+      "align": "left",
+      "rotationDeg": 0,
+      "baselinePx": 16.1,
+      "transform": [
+        1,
+        0,
+        0,
+        1,
+        30,
+        48
+      ],
+      "mode": "editable",
+      "fontConfirmed": false,
+      "orientation": "horizontal",
+      "source": "sheet"
+    }
+  },
+  "boundary": {
+    "before": {
+      "id": "cut-title",
+      "rawText": "限定美好",
+      "confirmedText": "限定美好",
+      "confirmed": true,
+      "sourceBox": [
+        35,
+        50,
+        170,
+        21
+      ],
+      "sourcePolygon": [
+        [
+          35,
+          50
+        ],
+        [
+          205,
+          50
+        ],
+        [
+          205,
+          71
+        ],
+        [
+          35,
+          71
+        ]
+      ],
+      "confidence": 0.99,
+      "fontPostScriptName": "Arial",
+      "fontSizePx": 16,
+      "lineHeightPx": 20,
+      "letterSpacingPx": 1,
+      "color": "#234567",
+      "align": "center",
+      "rotationDeg": 0,
+      "baselinePx": 14,
+      "transform": [
+        1,
+        0,
+        0,
+        1,
+        35,
+        50
+      ],
+      "mode": "editable",
+      "fontConfirmed": true,
+      "orientation": "horizontal",
+      "source": "sheet",
+      "fontFamily": "Arial",
+      "fontWeight": 700,
+      "fontStyle": "italic",
+      "partsFontNotice": "人工保留"
+    },
+    "after": {
+      "source": "sheet",
+      "baseSrc": "data:image/png;base64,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",
+      "sourceSize": {
+        "width": 400,
+        "height": 240
+      },
+      "sheetBox": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "mode": "editable",
+      "texts": [
+        {
+          "id": "cut-title",
+          "rawText": "限定美好",
+          "confirmedText": "限定美好",
+          "confirmed": true,
+          "sourceBox": [
+            35,
+            50,
+            170,
+            21
+          ],
+          "sourcePolygon": [
+            [
+              35,
+              50
+            ],
+            [
+              205,
+              50
+            ],
+            [
+              205,
+              71
+            ],
+            [
+              35,
+              71
+            ]
+          ],
+          "confidence": 0.99,
+          "fontPostScriptName": "Arial",
+          "fontSizePx": 16,
+          "lineHeightPx": 20,
+          "letterSpacingPx": 1,
+          "color": "#234567",
+          "align": "center",
+          "rotationDeg": 0,
+          "baselinePx": 14,
+          "transform": [
+            1,
+            0,
+            0,
+            1,
+            35,
+            50
+          ],
+          "mode": "editable",
+          "fontConfirmed": true,
+          "orientation": "horizontal",
+          "source": "sheet",
+          "fontFamily": "Arial",
+          "fontWeight": 700,
+          "fontStyle": "italic",
+          "partsFontNotice": "人工保留"
+        }
+      ],
+      "ignored": [
+        {
+          "text": "い",
+          "polygon": [
+            [
+              50,
+              72
+            ],
+            [
+              190,
+              72
+            ],
+            [
+              190,
+              87
+            ],
+            [
+              50,
+              87
+            ]
+          ],
+          "confidence": 0.48
+        },
+        {
+          "text": "保留Logo",
+          "polygon": [
+            [
+              100,
+              65
+            ],
+            [
+              125,
+              65
+            ],
+            [
+              125,
+              75
+            ],
+            [
+              100,
+              75
+            ]
+          ],
+          "confidence": 0.4,
+          "dismissed": true
+        }
+      ],
+      "colorCandidates": {
+        "cut-title": [
+          "#234567"
+        ]
+      }
+    },
+    "full": {
+      "id": "text-1",
+      "rawText": "限定美好",
+      "confirmedText": "限定美好",
+      "confirmed": false,
+      "sourceBox": [
+        30,
+        48,
+        195.49999999999997,
+        21
+      ],
+      "sourcePolygon": [
+        [
+          30,
+          48
+        ],
+        [
+          225.49999999999997,
+          48
+        ],
+        [
+          225.49999999999997,
+          69
+        ],
+        [
+          30,
+          69
+        ]
+      ],
+      "confidence": 0.99,
+      "fontPostScriptName": "",
+      "fontSizePx": 18.9,
+      "lineHeightPx": 22.7,
+      "letterSpacingPx": 0,
+      "color": "#181818",
+      "align": "left",
+      "rotationDeg": 0,
+      "baselinePx": 16.1,
+      "transform": [
+        1,
+        0,
+        0,
+        1,
+        30,
+        48
+      ],
+      "mode": "editable",
+      "fontConfirmed": false,
+      "orientation": "horizontal",
+      "source": "sheet"
+    }
+  },
+  "different": {
+    "before": {
+      "id": "cut-title",
+      "rawText": "另一标题",
+      "confirmedText": "另一标题",
+      "confirmed": true,
+      "sourceBox": [
+        35,
+        50,
+        170,
+        21
+      ],
+      "sourcePolygon": [
+        [
+          35,
+          50
+        ],
+        [
+          205,
+          50
+        ],
+        [
+          205,
+          71
+        ],
+        [
+          35,
+          71
+        ]
+      ],
+      "confidence": 0.99,
+      "fontPostScriptName": "Arial",
+      "fontSizePx": 16,
+      "lineHeightPx": 20,
+      "letterSpacingPx": 1,
+      "color": "#234567",
+      "align": "center",
+      "rotationDeg": 0,
+      "baselinePx": 14,
+      "transform": [
+        1,
+        0,
+        0,
+        1,
+        35,
+        50
+      ],
+      "mode": "editable",
+      "fontConfirmed": true,
+      "orientation": "horizontal",
+      "source": "sheet",
+      "fontFamily": "Arial",
+      "fontWeight": 700,
+      "fontStyle": "italic",
+      "partsFontNotice": "人工保留"
+    },
+    "after": {
+      "source": "sheet",
+      "baseSrc": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAZAAAADwCAYAAAAuPDIiAAAQAElEQVR4AezcW4xdVRkH8DWlrS29F2uhQGugRUpKL4IS0xhFgZj4QPSBGKPyYkIiPmAUo5GgoIaoGI2BRBNjYgwvPBB5MBKMiFFDqoZiKUGpESkINkBqy6XQq7NPmTIzzJzZZ87ee621949wZs6cs/b6vvX7Tuafns50zos7bjvhxsBrwGvAa8BrYNDXwJzgPwIECBAgMAsBATILNJcQqETAJgQyFxAgmQ9Q+wQIEIglIEBiyatLgACBzAUyDpDM5bVPgACBzAUESOYD1D4BAgRiCQiQWPLqEshYQOsECgEBUii4ESBAgMDAAgJkYDIXECBAgEAhIEAKhaZv6hEgQKAFAgKkBUN0BAIECMQQECAx1NUkQCCWgLoVCgiQCjFtRYAAgS4JCJAuTdtZCRAgUKGAAKkQswtbOSMBAgTGBATImITPBAgQIDCQgAAZiMtiAgQIxBJIr64ASW8mOiJAgEAWAgIkizFpkgABAukJCJD0ZqKjegTsSoBAxQICpGJQ2xEgQKArAgKkK5N2TgIECFQsUDpAKq5rOwIECBDIXECAZD5A7RMgQCCWgACJJa8ugdICFhJIU0CApDkXXREgQCB5AQGS/Ig0SIAAgTQFuhAgacrrigABApkLCJDMB6h9AgQIxBIQILHk1SXQBQFnbLWAAGn1eB2OAAEC9QkIkPps7UyAAIFWCwiQpMerOQIECKQrIEDSnY3OCBAgkLSAAEl6PJojQCCWgLozCwiQmY2sIECAAIEpBATIFCgeIkCAAIGZBQTIzEZWzEbANQQItF5AgLR+xA5IgACBegQESD2udiVAgEAsgcbqCpDGqBUiQIBAuwQESLvm6TQECBBoTECANEatUC4C+iRAoJyAACnnZBUBAgQITBIQIJNAfEmAAAEC5QSqD5Byda0iQIAAgcwFBEjmA9Q+AQIEYgkIkFjy6hKoXsCOBBoVECCNcitGgACB9ggIkPbM0kkIECDQqIAAGcftLgECBAiUFxAg5a2sJECAAIFxAskHyIbrd4ZBbuPO1vfuIHsWa/tuNu7JYu0gt3GX9r07yJ7F2r6bjXuyWDvIbdylfe8Osmextu9m454s1g5yG3epu0kLaC5HgeQDJEdUPRMgQKALAgKkC1N2RgIECNQgIEBqQI2wpZIECBBoXECANE6uIAECBNohIEDaMUenIEAglkCH6wqQDg/f0QkQIDCMgAAZRs+1BAgQ6LCAAOnw8NM4ui4IEMhVQIDkOjl9EyBAILKAAIk8AOUJECAQS2DYugJkWEHXEyBAoKMCAqSjg3dsAgQIDCsgQIYVdH13BZycQMcFBEjHXwCOT4AAgdkKJB8ge+7cFga5lYUYZM9irX1PzqGtDmXPZR0BAm8KRAyQN5twjwABAgTyExAg+c1MxwQIEEhCQIAkMQZNEGhWQDUCVQgIkCoU7UGAAIEOCgiQDg7dkQkQIFCFgACZjaJrCBAgQCAIEC8CAgQIEJiVgACZFZuLCBCIJKBsQgICJKFhaIUAAQI5CQiQnKalVwIECCQkIEASGkYTrahBgACBqgQESFWS9iFAgEDHBARIxwbuuAQIxBJoX10B0r6ZOhEBAgQaERAgjTArQoAAgfYJCJD2zbStJ3IuAgQSExAgiQ1EOwQIEMhFQIDkMil9EiBAIJbANHUFyDQwHiZAgACB/gICpL+PZwkQIEBgGgEBMg2MhwlUJ2AnAu0UECDtnKtTESBAoHYBAVI7sQIECBBop0AOAdJOeaciQIBA5gICJPMBap8AAQKxBARILHl1CeQgoEcCfQQESB8cTxEgQIDA9AICZHobzxAgQIBAHwEB0gdn+KfsQIAAgfYKCJD2ztbJCBAgUKuAAKmV1+YECMQSULd+AQFSv7EKBAgQaKWAAGnlWB2KAAEC9QsIkPqN86ygawIECMwgIEBmAPI0AQIECEwtIECmdvEoAQIEYglkU1eAZDMqjRIgQCAtAQGS1jx0Q4AAgWwEBEg2o9JoWQHrCBBoRkCANOOsCgECBFonIEBaN1IHIkCAQDMCbw2QZuqqQoAAAQKZCwiQzAeofQIECMQSECCx5NUl8FYBjxDISkCAZDUuzRIgQCAdAQGSzix0QoAAgawEWhUgWclrlgABApkLCJDMB6h9AgQIxBIQILHk1SXQKgGH6aKAAOni1J2ZAAECFQgIkAoQbUGAAIEuCgiQNKauCwIECGQnIECyG5mGCRAgkIaAAEljDrogQCCWgLqzFkg+QDZcvzOUuc0kUGaPYk1X95np3J4nQIDAZIHkA2Ryw74mQIAAgTQEBEgac8i4C60TINBVgdYEyG93Hei91XXjz58aapbF21j9boNu/pP79/X6Kj6PXfvoU6+O3S31+da7n+ntsfmGR8L4a8fvOdNGxZkKo5nWeZ4AAQJlBZIOkJdfO1b2HJWtO3PFvLBy8Wm9/UZGQli9bG4oHhu79Z5o8MPzB46EP/39YIMVlSJAIBeB2H0mHSB7nj3UuM8fvrUp/PRz68PCeSPhPesXhftuvigUj43dmm7o8WcOhb3PHw5z54ymWdPF1SNAgEAfgWQD5MSJE+Hev+zv03o3nnpg94GwdtX8cOn5i7pxYKckQCAbgWQD5IWDR8ND/3gpG8i6Gv3daIBsv3Dp6Nto8+sq0d19nZwAgaEE5gx1dY0X79jzUvjXvtdrrJDH1s/tPxI+vHlZHs3qkgCBTgkkGSCvHT4efrljf5h38u+yOzWQyYfddO7CsOnc0yc/7GsCBAhEFxgiQOrrfe8Lr4eHn3w5XHSOb5zbNy4NyxZJ0vpebXYmQGC2AkkGyH07/xdeOnQ8XLl1+WzP1ZrrPrRpaWvO4iAECLRLILkAOfDKsfDg6F8cF8y33/ts8Snr2/HjJ3r9z/btuPVnLexd7wOB8QLuE0hBILkA+du/XwmP7j0Uzl45P1yz/YzSRm9fOi8smDcS9h04HF55/Xjp6+pcWPwo8p7nTv4uy7pVC2ZVaslCb1/NCs5FBAjULpBUgBw9djzcs+PF3qG/dPVZ4dufXNu7X+ZD8RvjK5fMDbv3vhr+82IaP71V/CjyY08fCstOPy2sW/W2MsewhgABAtkIJBUgxY+s/vWfL/f++ZAt7zz5i3N77twWJt/u/uKG3k9oFaHxwC0X9Z5fvXxeuHLz8t7fnXzlF0+FJ/e9NmEID922KVy1dVnvsctH/15h1w+29K6bvHdvQZ8PY+ufuGNruPaDq3orL167MNx/88YJ+71w8Ej4xt1P934U+d3nLQpnnzG/t3bsQ/Gb7u/dsCjs/P7m3nWP/2hL+Ogly8OShXPCeavfFsaeG1vf7/OPrzuvt8dYb2Ofb/nEuf0u8xwBAgSGEkgqQB587ODoW1BHwxVblodzJn3DHX/KDWsWhm2j35T3HTga/vjGvxM1MjISPnvFO0Lxzbx4C+yqWx8Pl9y4K7z/pt29z+/76u5w/yMHwvqzFoSvX3NOWDh/uKOPjFRbb+5pc8IVm5f1ArD4/ZePbFsRFi8Y7u2rj122Mlw+GpbBfwQIEKhBYLjvohU2VPzDifftPPlPl1w5GiAjIyPT7l58Yy2+wRYLfjMaCocOn/w7jzNXzA93feGC8J3PrA0XrFkw+s34WPjv/iPh4KvHTgXHPV9+1+ifBqp5O6nqepeevzisWTmv96eQyzYsLo431K0IyRuvXhNWLJo71D4uJlChgK1aJJBMgBShcNcNF/Teitl+4ZIZiT/9gVW9tT/7/PoJf5oovml+/LIzwq++tjE8ccebb3/9+qaN4VOj1xTPz7T5xetOD7t+uDUU/RR99Vtf7Ddoven2LwLp99/cFB6+fctoAE786avvXbuu11Nx7Vg/1121umfQ7zfViz+t/fm7F8+4bmxPnwkQIFBWIJkAKduwdQQIECCQhoAASWMOpbuwkAABAqkICJBUJqEPAgQIZCYgQDIbmHYJEIgloO5kAQEyWcTXBAgQIFBKQICUYrKIAAECBCYLCJDJIr6uS8C+BAi0TECAtGygjkOAAIGmBARIU9LqECBAIJZATXUFSE2wtiVAgEDbBQRI2yfsfAQIEKhJQIDUBGvbNgk4CwECUwkIkKlUPEaAAAECMwoIkBmJLCBAgACBqQSaCJCp6nqMAAECBDIXECCZD1D7BAgQiCUgQGLJq0ugCQE1CNQoIEBqxLU1AQIE2iwgQNo8XWcjQIBAjQICpC+uJwkQIEBgOgEBMp2MxwkQIECgr4AA6cvjSQIEYgmom76AAEl/RjokQIBAkgICJMmxaIoAAQLpCwiQ9Gc0uw5dRYAAgZoFBEjNwLYnQIBAWwUESFsn61wECMQS6ExdAdKZUTsoAQIEqhUQINV62o0AAQKdERAgnRl1PgfVKQECeQgIkDzmpEsCBAgkJyBAkhuJhggQIBBLYLC6AmQwL6sJECBA4A0BAfIGhE8E2iyw4fqdwS0/g9RfkwIk9QnpLycBvRLolIAA6dS4HZYAAQLVCQiQ6iztRIAAgU4JJBUgnZJ3WAIECGQuIEAyH6D2CRAgEEtAgMSSV5dAUgKaITC4gAAZ3MwVBAgQIDAqIEBGEfxPgAABAoMLCJDBzaa6wmMECBDonIAA6dzIHZgAAQLVCAiQahztQoBALAF1owkIkGj0ChMgQCBvAQGS9/x0T4AAgWgCAiQafSqF9UGAAIHZCQiQ2bm5igABAp0XECCdfwkAIEAglkDudQVI7hPUPwECBCIJCJBI8MoSIEAgdwEBkvsEu9y/sxMgEFVAgETlV5wAAQL5CgiQfGencwKlBfbcuS245WdQesDNL+xVFCA9Bh8IECBAYFABATKomPUECBAg0BMQID0GHwg0K6AagTYICJA2TNEZCBAgEEFAgERAV5IAAQJtEMgzQNog7wwECBDIXECAZD5A7RMgQCCWgACJJa8ugTwFdE3glIAAOUXhDgECBAgMIiBABtGylgABAgROCQiQUxTN3FGFAAECbREQIG2ZpHMQIECgYQEB0jC4cgQIxBJQt2oBAVK1qP0IECDQEQEB0pFBOyYBAgSqFhAgVYu2dz8nI0CAwAQBATKBwxcECBAgUFZAgJSVso4AAQKxBBKtK0ASHYy2CBAgkLqAAEl9QvojQIBAogICJNHBaKtKAXsRIFCHgACpQ9WeBAgQ6ICAAOnAkB2RAAECdQiUCZA66tqTAAECBDIXECCZD1D7BAgQiCUgQGLJq0ugjIA1BBIWECAJD0drBAgQSFlAgKQ8Hb0RIEAgYYGWB0jC8lojQIBA5gICJPMBap8AAQKxBARILHl1CbRcwPHaLyBA2j9jJyRAgEAtAgKkFlabEiBAoP0CAiTVGeuLAAECiQsIkMQHpD0CBAikKiBAUp2MvggQiCWgbkkBAVISyjICBAgQmCggQCZ6+IoAAQIESgoIkJJQlpUXsJIAgW4ICJBuzNkpCRAgULmAAKmc1IYECBCIJdBsXQHSrLdqBAgQaI2AAGnNKB2EAAECzQr8IBKOVwAAAAVJREFUHwAA//8QGktlAAAABklEQVQDAOQWDyhF+db2AAAAAElFTkSuQmCC",
+      "sourceSize": {
+        "width": 400,
+        "height": 240
+      },
+      "sheetBox": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "mode": "editable",
+      "texts": [
+        {
+          "id": "cut-title",
+          "rawText": "另一标题",
+          "confirmedText": "另一标题",
+          "confirmed": true,
+          "sourceBox": [
+            35,
+            50,
+            170,
+            21
+          ],
+          "sourcePolygon": [
+            [
+              35,
+              50
+            ],
+            [
+              205,
+              50
+            ],
+            [
+              205,
+              71
+            ],
+            [
+              35,
+              71
+            ]
+          ],
+          "confidence": 0.99,
+          "fontPostScriptName": "Arial",
+          "fontSizePx": 16,
+          "lineHeightPx": 20,
+          "letterSpacingPx": 1,
+          "color": "#234567",
+          "align": "center",
+          "rotationDeg": 0,
+          "baselinePx": 14,
+          "transform": [
+            1,
+            0,
+            0,
+            1,
+            35,
+            50
+          ],
+          "mode": "editable",
+          "fontConfirmed": true,
+          "orientation": "horizontal",
+          "source": "sheet",
+          "fontFamily": "Arial",
+          "fontWeight": 700,
+          "fontStyle": "italic",
+          "partsFontNotice": "人工保留"
+        }
+      ],
+      "ignored": [
+        {
+          "text": "保留Logo",
+          "polygon": [
+            [
+              100,
+              65
+            ],
+            [
+              125,
+              65
+            ],
+            [
+              125,
+              75
+            ],
+            [
+              100,
+              75
+            ]
+          ],
+          "confidence": 0.4,
+          "dismissed": true
+        }
+      ],
+      "colorCandidates": {
+        "cut-title": [
+          "#234567"
+        ]
+      }
+    },
+    "full": {
+      "id": "text-1",
+      "rawText": "限定美好",
+      "confirmedText": "限定美好",
+      "confirmed": false,
+      "sourceBox": [
+        30,
+        48,
+        180,
+        48
+      ],
+      "sourcePolygon": [
+        [
+          30,
+          48
+        ],
+        [
+          210,
+          48
+        ],
+        [
+          210,
+          96
+        ],
+        [
+          30,
+          96
+        ]
+      ],
+      "confidence": 0.99,
+      "fontPostScriptName": "",
+      "fontSizePx": 43.2,
+      "lineHeightPx": 51.8,
+      "letterSpacingPx": 0,
+      "color": "#181818",
+      "align": "left",
+      "rotationDeg": 0,
+      "baselinePx": 36.7,
+      "transform": [
+        1,
+        0,
+        0,
+        1,
+        30,
+        48
+      ],
+      "mode": "editable",
+      "fontConfirmed": false,
+      "orientation": "horizontal",
+      "source": "sheet"
+    }
+  },
+  "contained": {
+    "before": {
+      "id": "cut-title",
+      "rawText": "限定美好",
+      "confirmedText": "限定美好",
+      "confirmed": true,
+      "sourceBox": [
+        35,
+        50,
+        40,
+        21
+      ],
+      "sourcePolygon": [
+        [
+          35,
+          50
+        ],
+        [
+          75,
+          50
+        ],
+        [
+          75,
+          71
+        ],
+        [
+          35,
+          71
+        ]
+      ],
+      "confidence": 0.99,
+      "fontPostScriptName": "Arial",
+      "fontSizePx": 16,
+      "lineHeightPx": 20,
+      "letterSpacingPx": 1,
+      "color": "#234567",
+      "align": "center",
+      "rotationDeg": 0,
+      "baselinePx": 14,
+      "transform": [
+        1,
+        0,
+        0,
+        1,
+        35,
+        50
+      ],
+      "mode": "editable",
+      "fontConfirmed": true,
+      "orientation": "horizontal",
+      "source": "sheet",
+      "fontFamily": "Arial",
+      "fontWeight": 700,
+      "fontStyle": "italic",
+      "partsFontNotice": "人工保留"
+    },
+    "after": {
+      "source": "sheet",
+      "baseSrc": "data:image/png;base64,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",
+      "sourceSize": {
+        "width": 400,
+        "height": 240
+      },
+      "sheetBox": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "mode": "editable",
+      "texts": [
+        {
+          "id": "cut-title",
+          "rawText": "限定美好",
+          "confirmedText": "限定美好",
+          "confirmed": true,
+          "sourceBox": [
+            30,
+            48,
+            300,
+            100
+          ],
+          "sourcePolygon": [
+            [
+              30,
+              48
+            ],
+            [
+              330,
+              48
+            ],
+            [
+              330,
+              148
+            ],
+            [
+              30,
+              148
+            ]
+          ],
+          "confidence": 0.99,
+          "fontPostScriptName": "Arial",
+          "fontSizePx": 71.2,
+          "lineHeightPx": 85.4,
+          "letterSpacingPx": 1,
+          "color": "#234567",
+          "align": "center",
+          "rotationDeg": 0,
+          "baselinePx": 60.5,
+          "transform": [
+            1,
+            0,
+            0,
+            1,
+            173.6,
+            62.5
+          ],
+          "mode": "editable",
+          "fontConfirmed": true,
+          "orientation": "horizontal",
+          "source": "sheet",
+          "fontFamily": "Arial",
+          "fontWeight": 700,
+          "fontStyle": "italic",
+          "partsFontNotice": "人工保留"
+        }
+      ],
+      "ignored": [
+        {
+          "text": "保留Logo",
+          "polygon": [
+            [
+              100,
+              65
+            ],
+            [
+              125,
+              65
+            ],
+            [
+              125,
+              75
+            ],
+            [
+              100,
+              75
+            ]
+          ],
+          "confidence": 0.4,
+          "dismissed": true
+        }
+      ],
+      "colorCandidates": {
+        "cut-title": [
+          "#234567"
+        ]
+      }
+    },
+    "full": {
+      "id": "text-1",
+      "rawText": "限定美好",
+      "confirmedText": "限定美好",
+      "confirmed": false,
+      "sourceBox": [
+        30,
+        48,
+        300,
+        100
+      ],
+      "sourcePolygon": [
+        [
+          30,
+          48
+        ],
+        [
+          330,
+          48
+        ],
+        [
+          330,
+          148
+        ],
+        [
+          30,
+          148
+        ]
+      ],
+      "confidence": 0.99,
+      "fontPostScriptName": "",
+      "fontSizePx": 90,
+      "lineHeightPx": 108,
+      "letterSpacingPx": 0,
+      "color": "#181818",
+      "align": "left",
+      "rotationDeg": 0,
+      "baselinePx": 76.5,
+      "transform": [
+        1,
+        0,
+        0,
+        1,
+        30,
+        48
+      ],
+      "mode": "editable",
+      "fontConfirmed": false,
+      "orientation": "horizontal",
+      "source": "sheet"
+    }
+  },
+  "included": {
+    "before": {
+      "id": "cut-title",
+      "rawText": "限定",
+      "confirmedText": "限定",
+      "confirmed": true,
+      "sourceBox": [
+        35,
+        50,
+        170,
+        21
+      ],
+      "sourcePolygon": [
+        [
+          35,
+          50
+        ],
+        [
+          205,
+          50
+        ],
+        [
+          205,
+          71
+        ],
+        [
+          35,
+          71
+        ]
+      ],
+      "confidence": 0.99,
+      "fontPostScriptName": "Arial",
+      "fontSizePx": 16,
+      "lineHeightPx": 20,
+      "letterSpacingPx": 1,
+      "color": "#234567",
+      "align": "center",
+      "rotationDeg": 0,
+      "baselinePx": 14,
+      "transform": [
+        1,
+        0,
+        0,
+        1,
+        35,
+        50
+      ],
+      "mode": "editable",
+      "fontConfirmed": true,
+      "orientation": "horizontal",
+      "source": "sheet",
+      "fontFamily": "Arial",
+      "fontWeight": 700,
+      "fontStyle": "italic",
+      "partsFontNotice": "人工保留"
+    },
+    "after": {
+      "source": "sheet",
+      "baseSrc": "data:image/png;base64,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",
+      "sourceSize": {
+        "width": 400,
+        "height": 240
+      },
+      "sheetBox": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "mode": "editable",
+      "texts": [
+        {
+          "id": "cut-title",
+          "rawText": "限定美好",
+          "confirmedText": "限定美好",
+          "confirmed": true,
+          "sourceBox": [
+            30,
+            48,
+            180,
+            48
+          ],
+          "sourcePolygon": [
+            [
+              30,
+              48
+            ],
+            [
+              210,
+              48
+            ],
+            [
+              210,
+              96
+            ],
+            [
+              30,
+              96
+            ]
+          ],
+          "confidence": 0.99,
+          "fontPostScriptName": "Arial",
+          "fontSizePx": 42.3,
+          "lineHeightPx": 50.7,
+          "letterSpacingPx": 1,
+          "color": "#234567",
+          "align": "center",
+          "rotationDeg": 0,
+          "baselinePx": 35.9,
+          "transform": [
+            1,
+            0,
+            0,
+            1,
+            116.6,
+            51.1
+          ],
+          "mode": "editable",
+          "fontConfirmed": true,
+          "orientation": "horizontal",
+          "source": "sheet",
+          "fontFamily": "Arial",
+          "fontWeight": 700,
+          "fontStyle": "italic",
+          "partsFontNotice": "人工保留"
+        }
+      ],
+      "ignored": [
+        {
+          "text": "保留Logo",
+          "polygon": [
+            [
+              100,
+              65
+            ],
+            [
+              125,
+              65
+            ],
+            [
+              125,
+              75
+            ],
+            [
+              100,
+              75
+            ]
+          ],
+          "confidence": 0.4,
+          "dismissed": true
+        }
+      ],
+      "colorCandidates": {
+        "cut-title": [
+          "#234567"
+        ]
+      }
+    },
+    "full": {
+      "id": "text-1",
+      "rawText": "限定美好",
+      "confirmedText": "限定美好",
+      "confirmed": false,
+      "sourceBox": [
+        30,
+        48,
+        180,
+        48
+      ],
+      "sourcePolygon": [
+        [
+          30,
+          48
+        ],
+        [
+          210,
+          48
+        ],
+        [
+          210,
+          96
+        ],
+        [
+          30,
+          96
+        ]
+      ],
+      "confidence": 0.99,
+      "fontPostScriptName": "",
+      "fontSizePx": 43.2,
+      "lineHeightPx": 51.8,
+      "letterSpacingPx": 0,
+      "color": "#181818",
+      "align": "left",
+      "rotationDeg": 0,
+      "baselinePx": 36.7,
+      "transform": [
+        1,
+        0,
+        0,
+        1,
+        30,
+        48
+      ],
+      "mode": "editable",
+      "fontConfirmed": false,
+      "orientation": "horizontal",
+      "source": "sheet"
+    }
+  },
+  "low": {
+    "before": {
+      "id": "cut-title",
+      "rawText": "限定美好",
+      "confirmedText": "限定美好",
+      "confirmed": true,
+      "sourceBox": [
+        35,
+        50,
+        170,
+        21
+      ],
+      "sourcePolygon": [
+        [
+          35,
+          50
+        ],
+        [
+          205,
+          50
+        ],
+        [
+          205,
+          71
+        ],
+        [
+          35,
+          71
+        ]
+      ],
+      "confidence": 0.99,
+      "fontPostScriptName": "Arial",
+      "fontSizePx": 16,
+      "lineHeightPx": 20,
+      "letterSpacingPx": 1,
+      "color": "#234567",
+      "align": "center",
+      "rotationDeg": 0,
+      "baselinePx": 14,
+      "transform": [
+        1,
+        0,
+        0,
+        1,
+        35,
+        50
+      ],
+      "mode": "editable",
+      "fontConfirmed": true,
+      "orientation": "horizontal",
+      "source": "sheet",
+      "fontFamily": "Arial",
+      "fontWeight": 700,
+      "fontStyle": "italic",
+      "partsFontNotice": "人工保留"
+    },
+    "after": {
+      "source": "sheet",
+      "baseSrc": "data:image/png;base64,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",
+      "sourceSize": {
+        "width": 400,
+        "height": 240
+      },
+      "sheetBox": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "mode": "editable",
+      "texts": [
+        {
+          "id": "cut-title",
+          "rawText": "限定美好",
+          "confirmedText": "限定美好",
+          "confirmed": true,
+          "sourceBox": [
+            35,
+            50,
+            170,
+            21
+          ],
+          "sourcePolygon": [
+            [
+              35,
+              50
+            ],
+            [
+              205,
+              50
+            ],
+            [
+              205,
+              71
+            ],
+            [
+              35,
+              71
+            ]
+          ],
+          "confidence": 0.99,
+          "fontPostScriptName": "Arial",
+          "fontSizePx": 16,
+          "lineHeightPx": 20,
+          "letterSpacingPx": 1,
+          "color": "#234567",
+          "align": "center",
+          "rotationDeg": 0,
+          "baselinePx": 14,
+          "transform": [
+            1,
+            0,
+            0,
+            1,
+            35,
+            50
+          ],
+          "mode": "editable",
+          "fontConfirmed": true,
+          "orientation": "horizontal",
+          "source": "sheet",
+          "fontFamily": "Arial",
+          "fontWeight": 700,
+          "fontStyle": "italic",
+          "partsFontNotice": "人工保留"
+        }
+      ],
+      "ignored": [
+        {
+          "text": "い",
+          "polygon": [
+            [
+              50,
+              72
+            ],
+            [
+              190,
+              72
+            ],
+            [
+              190,
+              87
+            ],
+            [
+              50,
+              87
+            ]
+          ],
+          "confidence": 0.48
+        },
+        {
+          "text": "保留Logo",
+          "polygon": [
+            [
+              100,
+              65
+            ],
+            [
+              125,
+              65
+            ],
+            [
+              125,
+              75
+            ],
+            [
+              100,
+              75
+            ]
+          ],
+          "confidence": 0.4,
+          "dismissed": true
+        },
+        {
+          "text": "限定美好",
+          "polygon": [
+            [
+              30,
+              48
+            ],
+            [
+              210,
+              48
+            ],
+            [
+              210,
+              96
+            ],
+            [
+              30,
+              96
+            ]
+          ],
+          "confidence": 0.59
+        }
+      ],
+      "colorCandidates": {
+        "cut-title": [
+          "#234567"
+        ]
+      }
+    }
+  },
+  "vertical": {
+    "before": {
+      "id": "cut-title",
+      "rawText": "限定美好",
+      "confirmedText": "限定美好",
+      "confirmed": true,
+      "sourceBox": [
+        35,
+        50,
+        21,
+        80
+      ],
+      "sourcePolygon": [
+        [
+          35,
+          50
+        ],
+        [
+          56,
+          50
+        ],
+        [
+          56,
+          130
+        ],
+        [
+          35,
+          130
+        ]
+      ],
+      "confidence": 0.99,
+      "fontPostScriptName": "Arial",
+      "fontSizePx": 16,
+      "lineHeightPx": 20,
+      "letterSpacingPx": 1,
+      "color": "#234567",
+      "align": "center",
+      "rotationDeg": 0,
+      "baselinePx": 14,
+      "transform": [
+        1,
+        0,
+        0,
+        1,
+        45.5,
+        50
+      ],
+      "mode": "editable",
+      "fontConfirmed": true,
+      "orientation": "vertical",
+      "source": "sheet",
+      "fontFamily": "Arial",
+      "fontWeight": 700,
+      "fontStyle": "italic",
+      "partsFontNotice": "人工保留"
+    },
+    "after": {
+      "source": "sheet",
+      "baseSrc": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAZAAAADwCAYAAAAuPDIiAAAQAElEQVR4AezcW4xdVRkH8DWlrS29F2uhQGugRUpKL4IS0xhFgZj4QPSBGKPyYkIiPmAUo5GgoIaoGI2BRBNjYgwvPBB5MBKMiFFDqoZiKUGpESkINkBqy6XQq7NPmTIzzJzZZ87ee621949wZs6cs/b6vvX7Tuafns50zos7bjvhxsBrwGvAa8BrYNDXwJzgPwIECBAgMAsBATILNJcQqETAJgQyFxAgmQ9Q+wQIEIglIEBiyatLgACBzAUyDpDM5bVPgACBzAUESOYD1D4BAgRiCQiQWPLqEshYQOsECgEBUii4ESBAgMDAAgJkYDIXECBAgEAhIEAKhaZv6hEgQKAFAgKkBUN0BAIECMQQECAx1NUkQCCWgLoVCgiQCjFtRYAAgS4JCJAuTdtZCRAgUKGAAKkQswtbOSMBAgTGBATImITPBAgQIDCQgAAZiMtiAgQIxBJIr64ASW8mOiJAgEAWAgIkizFpkgABAukJCJD0ZqKjegTsSoBAxQICpGJQ2xEgQKArAgKkK5N2TgIECFQsUDpAKq5rOwIECBDIXECAZD5A7RMgQCCWgACJJa8ugdICFhJIU0CApDkXXREgQCB5AQGS/Ig0SIAAgTQFuhAgacrrigABApkLCJDMB6h9AgQIxBIQILHk1SXQBQFnbLWAAGn1eB2OAAEC9QkIkPps7UyAAIFWCwiQpMerOQIECKQrIEDSnY3OCBAgkLSAAEl6PJojQCCWgLozCwiQmY2sIECAAIEpBATIFCgeIkCAAIGZBQTIzEZWzEbANQQItF5AgLR+xA5IgACBegQESD2udiVAgEAsgcbqCpDGqBUiQIBAuwQESLvm6TQECBBoTECANEatUC4C+iRAoJyAACnnZBUBAgQITBIQIJNAfEmAAAEC5QSqD5Byda0iQIAAgcwFBEjmA9Q+AQIEYgkIkFjy6hKoXsCOBBoVECCNcitGgACB9ggIkPbM0kkIECDQqIAAGcftLgECBAiUFxAg5a2sJECAAIFxAskHyIbrd4ZBbuPO1vfuIHsWa/tuNu7JYu0gt3GX9r07yJ7F2r6bjXuyWDvIbdylfe8Osmextu9m454s1g5yG3epu0kLaC5HgeQDJEdUPRMgQKALAgKkC1N2RgIECNQgIEBqQI2wpZIECBBoXECANE6uIAECBNohIEDaMUenIEAglkCH6wqQDg/f0QkQIDCMgAAZRs+1BAgQ6LCAAOnw8NM4ui4IEMhVQIDkOjl9EyBAILKAAIk8AOUJECAQS2DYugJkWEHXEyBAoKMCAqSjg3dsAgQIDCsgQIYVdH13BZycQMcFBEjHXwCOT4AAgdkKJB8ge+7cFga5lYUYZM9irX1PzqGtDmXPZR0BAm8KRAyQN5twjwABAgTyExAg+c1MxwQIEEhCQIAkMQZNEGhWQDUCVQgIkCoU7UGAAIEOCgiQDg7dkQkQIFCFgACZjaJrCBAgQCAIEC8CAgQIEJiVgACZFZuLCBCIJKBsQgICJKFhaIUAAQI5CQiQnKalVwIECCQkIEASGkYTrahBgACBqgQESFWS9iFAgEDHBARIxwbuuAQIxBJoX10B0r6ZOhEBAgQaERAgjTArQoAAgfYJCJD2zbStJ3IuAgQSExAgiQ1EOwQIEMhFQIDkMil9EiBAIJbANHUFyDQwHiZAgACB/gICpL+PZwkQIEBgGgEBMg2MhwlUJ2AnAu0UECDtnKtTESBAoHYBAVI7sQIECBBop0AOAdJOeaciQIBA5gICJPMBap8AAQKxBARILHl1CeQgoEcCfQQESB8cTxEgQIDA9AICZHobzxAgQIBAHwEB0gdn+KfsQIAAgfYKCJD2ztbJCBAgUKuAAKmV1+YECMQSULd+AQFSv7EKBAgQaKWAAGnlWB2KAAEC9QsIkPqN86ygawIECMwgIEBmAPI0AQIECEwtIECmdvEoAQIEYglkU1eAZDMqjRIgQCAtAQGS1jx0Q4AAgWwEBEg2o9JoWQHrCBBoRkCANOOsCgECBFonIEBaN1IHIkCAQDMCbw2QZuqqQoAAAQKZCwiQzAeofQIECMQSECCx5NUl8FYBjxDISkCAZDUuzRIgQCAdAQGSzix0QoAAgawEWhUgWclrlgABApkLCJDMB6h9AgQIxBIQILHk1SXQKgGH6aKAAOni1J2ZAAECFQgIkAoQbUGAAIEuCgiQNKauCwIECGQnIECyG5mGCRAgkIaAAEljDrogQCCWgLqzFkg+QDZcvzOUuc0kUGaPYk1X95np3J4nQIDAZIHkA2Ryw74mQIAAgTQEBEgac8i4C60TINBVgdYEyG93Hei91XXjz58aapbF21j9boNu/pP79/X6Kj6PXfvoU6+O3S31+da7n+ntsfmGR8L4a8fvOdNGxZkKo5nWeZ4AAQJlBZIOkJdfO1b2HJWtO3PFvLBy8Wm9/UZGQli9bG4oHhu79Z5o8MPzB46EP/39YIMVlSJAIBeB2H0mHSB7nj3UuM8fvrUp/PRz68PCeSPhPesXhftuvigUj43dmm7o8WcOhb3PHw5z54ymWdPF1SNAgEAfgWQD5MSJE+Hev+zv03o3nnpg94GwdtX8cOn5i7pxYKckQCAbgWQD5IWDR8ND/3gpG8i6Gv3daIBsv3Dp6Nto8+sq0d19nZwAgaEE5gx1dY0X79jzUvjXvtdrrJDH1s/tPxI+vHlZHs3qkgCBTgkkGSCvHT4efrljf5h38u+yOzWQyYfddO7CsOnc0yc/7GsCBAhEFxgiQOrrfe8Lr4eHn3w5XHSOb5zbNy4NyxZJ0vpebXYmQGC2AkkGyH07/xdeOnQ8XLl1+WzP1ZrrPrRpaWvO4iAECLRLILkAOfDKsfDg6F8cF8y33/ts8Snr2/HjJ3r9z/btuPVnLexd7wOB8QLuE0hBILkA+du/XwmP7j0Uzl45P1yz/YzSRm9fOi8smDcS9h04HF55/Xjp6+pcWPwo8p7nTv4uy7pVC2ZVaslCb1/NCs5FBAjULpBUgBw9djzcs+PF3qG/dPVZ4dufXNu7X+ZD8RvjK5fMDbv3vhr+82IaP71V/CjyY08fCstOPy2sW/W2MsewhgABAtkIJBUgxY+s/vWfL/f++ZAt7zz5i3N77twWJt/u/uKG3k9oFaHxwC0X9Z5fvXxeuHLz8t7fnXzlF0+FJ/e9NmEID922KVy1dVnvsctH/15h1w+29K6bvHdvQZ8PY+ufuGNruPaDq3orL167MNx/88YJ+71w8Ej4xt1P934U+d3nLQpnnzG/t3bsQ/Gb7u/dsCjs/P7m3nWP/2hL+Ogly8OShXPCeavfFsaeG1vf7/OPrzuvt8dYb2Ofb/nEuf0u8xwBAgSGEkgqQB587ODoW1BHwxVblodzJn3DHX/KDWsWhm2j35T3HTga/vjGvxM1MjISPnvFO0Lxzbx4C+yqWx8Pl9y4K7z/pt29z+/76u5w/yMHwvqzFoSvX3NOWDh/uKOPjFRbb+5pc8IVm5f1ArD4/ZePbFsRFi8Y7u2rj122Mlw+GpbBfwQIEKhBYLjvohU2VPzDifftPPlPl1w5GiAjIyPT7l58Yy2+wRYLfjMaCocOn/w7jzNXzA93feGC8J3PrA0XrFkw+s34WPjv/iPh4KvHTgXHPV9+1+ifBqp5O6nqepeevzisWTmv96eQyzYsLo431K0IyRuvXhNWLJo71D4uJlChgK1aJJBMgBShcNcNF/Teitl+4ZIZiT/9gVW9tT/7/PoJf5oovml+/LIzwq++tjE8ccebb3/9+qaN4VOj1xTPz7T5xetOD7t+uDUU/RR99Vtf7Ddoven2LwLp99/cFB6+fctoAE786avvXbuu11Nx7Vg/1121umfQ7zfViz+t/fm7F8+4bmxPnwkQIFBWIJkAKduwdQQIECCQhoAASWMOpbuwkAABAqkICJBUJqEPAgQIZCYgQDIbmHYJEIgloO5kAQEyWcTXBAgQIFBKQICUYrKIAAECBCYLCJDJIr6uS8C+BAi0TECAtGygjkOAAIGmBARIU9LqECBAIJZATXUFSE2wtiVAgEDbBQRI2yfsfAQIEKhJQIDUBGvbNgk4CwECUwkIkKlUPEaAAAECMwoIkBmJLCBAgACBqQSaCJCp6nqMAAECBDIXECCZD1D7BAgQiCUgQGLJq0ugCQE1CNQoIEBqxLU1AQIE2iwgQNo8XWcjQIBAjQICpC+uJwkQIEBgOgEBMp2MxwkQIECgr4AA6cvjSQIEYgmom76AAEl/RjokQIBAkgICJMmxaIoAAQLpCwiQ9Gc0uw5dRYAAgZoFBEjNwLYnQIBAWwUESFsn61wECMQS6ExdAdKZUTsoAQIEqhUQINV62o0AAQKdERAgnRl1PgfVKQECeQgIkDzmpEsCBAgkJyBAkhuJhggQIBBLYLC6AmQwL6sJECBA4A0BAfIGhE8E2iyw4fqdwS0/g9RfkwIk9QnpLycBvRLolIAA6dS4HZYAAQLVCQiQ6iztRIAAgU4JJBUgnZJ3WAIECGQuIEAyH6D2CRAgEEtAgMSSV5dAUgKaITC4gAAZ3MwVBAgQIDAqIEBGEfxPgAABAoMLCJDBzaa6wmMECBDonIAA6dzIHZgAAQLVCAiQahztQoBALAF1owkIkGj0ChMgQCBvAQGS9/x0T4AAgWgCAiQafSqF9UGAAIHZCQiQ2bm5igABAp0XECCdfwkAIEAglkDudQVI7hPUPwECBCIJCJBI8MoSIEAgdwEBkvsEu9y/sxMgEFVAgETlV5wAAQL5CgiQfGencwKlBfbcuS245WdQesDNL+xVFCA9Bh8IECBAYFABATKomPUECBAg0BMQID0GHwg0K6AagTYICJA2TNEZCBAgEEFAgERAV5IAAQJtEMgzQNog7wwECBDIXECAZD5A7RMgQCCWgACJJa8ugTwFdE3glIAAOUXhDgECBAgMIiBABtGylgABAgROCQiQUxTN3FGFAAECbREQIG2ZpHMQIECgYQEB0jC4cgQIxBJQt2oBAVK1qP0IECDQEQEB0pFBOyYBAgSqFhAgVYu2dz8nI0CAwAQBATKBwxcECBAgUFZAgJSVso4AAQKxBBKtK0ASHYy2CBAgkLqAAEl9QvojQIBAogICJNHBaKtKAXsRIFCHgACpQ9WeBAgQ6ICAAOnAkB2RAAECdQiUCZA66tqTAAECBDIXECCZD1D7BAgQiCUgQGLJq0ugjIA1BBIWECAJD0drBAgQSFlAgKQ8Hb0RIEAgYYGWB0jC8lojQIBA5gICJPMBap8AAQKxBARILHl1CbRcwPHaLyBA2j9jJyRAgEAtAgKkFlabEiBAoP0CAiTVGeuLAAECiQsIkMQHpD0CBAikKiBAUp2MvggQiCWgbkkBAVISyjICBAgQmCggQCZ6+IoAAQIESgoIkJJQlpUXsJIAgW4ICJBuzNkpCRAgULmAAKmc1IYECBCIJdBsXQHSrLdqBAgQaI2AAGnNKB2EAAECzQr8IBKOVwAAAAVJREFUHwAA//8QGktlAAAABklEQVQDAOQWDyhF+db2AAAAAElFTkSuQmCC",
+      "sourceSize": {
+        "width": 400,
+        "height": 240
+      },
+      "sheetBox": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "mode": "editable",
+      "texts": [
+        {
+          "id": "cut-title",
+          "rawText": "限定美好",
+          "confirmedText": "限定美好",
+          "confirmed": true,
+          "sourceBox": [
+            30,
+            48,
+            48,
+            180
+          ],
+          "sourcePolygon": [
+            [
+              30,
+              48
+            ],
+            [
+              78,
+              48
+            ],
+            [
+              78,
+              228
+            ],
+            [
+              30,
+              228
+            ]
+          ],
+          "confidence": 0.99,
+          "fontPostScriptName": "Arial",
+          "fontSizePx": 40.5,
+          "lineHeightPx": 48.6,
+          "letterSpacingPx": 1,
+          "color": "#234567",
+          "align": "center",
+          "rotationDeg": 0,
+          "baselinePx": 34.4,
+          "transform": [
+            1,
+            0,
+            0,
+            1,
+            50.3,
+            54.4
+          ],
+          "mode": "editable",
+          "fontConfirmed": true,
+          "orientation": "vertical",
+          "source": "sheet",
+          "fontFamily": "Arial",
+          "fontWeight": 700,
+          "fontStyle": "italic",
+          "partsFontNotice": "人工保留"
+        }
+      ],
+      "ignored": [
+        {
+          "text": "い",
+          "polygon": [
+            [
+              50,
+              72
+            ],
+            [
+              190,
+              72
+            ],
+            [
+              190,
+              87
+            ],
+            [
+              50,
+              87
+            ]
+          ],
+          "confidence": 0.48
+        },
+        {
+          "text": "保留Logo",
+          "polygon": [
+            [
+              100,
+              65
+            ],
+            [
+              125,
+              65
+            ],
+            [
+              125,
+              75
+            ],
+            [
+              100,
+              75
+            ]
+          ],
+          "confidence": 0.4,
+          "dismissed": true
+        }
+      ],
+      "colorCandidates": {
+        "cut-title": [
+          "#234567"
+        ]
+      }
+    },
+    "full": {
+      "id": "text-1",
+      "rawText": "限定美好",
+      "confirmedText": "限定美好",
+      "confirmed": false,
+      "sourceBox": [
+        30,
+        48,
+        48,
+        180
+      ],
+      "sourcePolygon": [
+        [
+          30,
+          48
+        ],
+        [
+          78,
+          48
+        ],
+        [
+          78,
+          228
+        ],
+        [
+          30,
+          228
+        ]
+      ],
+      "confidence": 0.99,
+      "fontPostScriptName": "",
+      "fontSizePx": 40.5,
+      "lineHeightPx": 48.6,
+      "letterSpacingPx": 0,
+      "color": "#181818",
+      "align": "center",
+      "rotationDeg": 0,
+      "baselinePx": 34.4,
+      "transform": [
+        1,
+        0,
+        0,
+        1,
+        54,
+        48
+      ],
+      "mode": "editable",
+      "fontConfirmed": false,
+      "orientation": "vertical",
+      "source": "sheet"
+    }
+  }
+}

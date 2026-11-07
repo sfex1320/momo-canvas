@@ -234,10 +234,6 @@ export const LOCAL_MODELS: LocalModel[] = [
   },
 ];
 
-export function defaultLocalModelId(): string {
-  return LOCAL_MODELS[0].id;
-}
-
 /** 某模型的磁盘绝对路径（AppData/models/<fileName>）——语义是「AppData 副本路径/下载目标」，
  *  不代表实际生效路径（生效路径可能在内嵌目录，见 resolveLocalModel） */
 export async function modelFilePath(id: string): Promise<string | null> {

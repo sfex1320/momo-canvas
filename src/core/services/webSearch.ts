@@ -43,11 +43,6 @@ function miniMaxSearchOrigin(card: Pick<ModelCard, "baseUrl" | "model">): string
   }
 }
 
-/** 当前对话模型能否直接复用其服务商配置调用 MiniMax 官方联网搜索。 */
-export function canUseMiniMaxSearch(card: Pick<ModelCard, "baseUrl" | "model">): boolean {
-  return !!miniMaxSearchOrigin(card);
-}
-
 export type ModelSearchResult = {
   hits: SearchHit[];
   /** 执行轨迹里展示真实来源，避免“选了 A 却像在用默认”的错觉。 */

@@ -1,0 +1,1253 @@
+{
+  "measuredAt": "2026-11-06T18:10:22.356Z",
+  "scope": "真实React组件/SmartCanvas/任务账本/本地Pixel Worker；浏览器仅移除SysMonitor原生环境显示门槛，不启动MOMO",
+  "checks": [
+    "共用合并按画布和节点区分、排除批次占位并保留进度",
+    "面板内不足 5 秒不提示，历史已查看",
+    "面板内满 5 秒完成也通知，历史仍已查看",
+    "面板内失败不重复完成提示",
+    "取消不提示",
+    "面板外短任务沿用未查看通知",
+    "面板内长任务仍按显式批次合并",
+    "矢量重建嵌套任务面板内：引擎先结束、面板后结束，只发布一条可读记录",
+    "矢量重建嵌套任务面板外：引擎先结束、面板后结束，只发布一条可读记录",
+    "高清重绘嵌套任务面板内：引擎先结束、面板后结束，只发布一条可读记录",
+    "高清重绘嵌套任务面板外：引擎先结束、面板后结束，只发布一条可读记录",
+    "1 个运行节点显示 1 个小窗",
+    "3 个运行节点显示 3 个小窗",
+    "5 个运行节点显示 3 个小窗 和 +2",
+    "+N 打开标题栏完整运行列表",
+    "同节点面板与引擎合并，保留有效百分比和完整阶段",
+    "无百分比只显示真实已用时间，计时器只属于活动小窗",
+    "100 次进度更新不重渲染 SmartCanvas、监控容器或其他小窗",
+    "点击小窗经真实 navigateRun 选中聚焦并打开二级界面",
+    "其他画布任务也能切板、定位并打开",
+    "两件真实本地提取按 0→50→100 更新百分比，结果指纹输入不变",
+    "面板内长任务完成：可读中文名称、用时、无查看且已查看",
+    "4999/5000ms 边界、面板外查看、取消和面板内失败提示规则",
+    "矢量重建真实嵌套面板内：提示可读、无查看、仅一次，最近完成名称可读",
+    "矢量重建真实嵌套面板外：提示可读、带查看、仅一次，最近完成名称可读",
+    "高清重绘真实嵌套面板内：提示可读、无查看、仅一次，最近完成名称可读",
+    "高清重绘真实嵌套面板外：提示可读、带查看、仅一次，最近完成名称可读",
+    "展开表盘、窄窗口、右侧面板、生成栏和添加坞实测无重叠，按钮原位",
+    "三主题截图、禅模式隐藏、清空任务后小窗与计时器退出"
+  ],
+  "metrics": {
+    "baseline": {
+      "commit": "2f6083e",
+      "viewingDurationMs": 48000,
+      "notices": 0,
+      "viewed": true
+    },
+    "progressUpdates": {
+      "count": 100,
+      "canvasRenders": 0,
+      "monitorRenders": 0,
+      "listRenders": 0,
+      "chipRenders": 100
+    },
+    "quickPercent": {
+      "values": [
+        0,
+        50,
+        100
+      ],
+      "status": [
+        "done",
+        "done"
+      ],
+      "unchanged": true
+    },
+    "viewingCompletion": {
+      "durationMs": 48000,
+      "toasts": [
+        {
+          "msg": "矢量重建已完成 · 用时 48 秒",
+          "type": "ok"
+        }
+      ],
+      "recent": [
+        {
+          "viewed": true,
+          "status": "succeeded"
+        }
+      ]
+    },
+    "nestedCompletions": [
+      {
+        "editor": "vector",
+        "viewing": true,
+        "runId": "vector-editor:n1:23",
+        "engineRunId": "vector-editor:n1:23",
+        "afterEngine": {
+          "toasts": [],
+          "recent": []
+        },
+        "toasts": [
+          {
+            "msg": "矢量重建已完成 · 用时 48 秒",
+            "type": "ok"
+          }
+        ],
+        "recent": [
+          {
+            "id": "vector-editor:n1:23",
+            "kind": "矢量操作",
+            "viewed": true,
+            "status": "succeeded",
+            "duration": 48000
+          }
+        ]
+      },
+      {
+        "editor": "vector",
+        "viewing": false,
+        "runId": "vector-editor:n1:24",
+        "engineRunId": "vector-editor:n1:24",
+        "afterEngine": {
+          "toasts": [],
+          "recent": []
+        },
+        "toasts": [
+          {
+            "msg": "矢量重建已完成",
+            "action": "查看",
+            "type": "ok"
+          }
+        ],
+        "recent": [
+          {
+            "id": "vector-editor:n1:24",
+            "kind": "矢量操作",
+            "viewed": false,
+            "status": "succeeded",
+            "duration": 48000
+          }
+        ]
+      },
+      {
+        "editor": "quick",
+        "viewing": true,
+        "runId": "quick-panel:n1:25",
+        "engineRunId": "quick-panel:n1:25",
+        "afterEngine": {
+          "toasts": [],
+          "recent": []
+        },
+        "toasts": [
+          {
+            "msg": "高清重绘已完成 · 用时 48 秒",
+            "type": "ok"
+          }
+        ],
+        "recent": [
+          {
+            "id": "quick-panel:n1:25",
+            "kind": "高清重绘",
+            "viewed": true,
+            "status": "succeeded",
+            "duration": 48000
+          }
+        ]
+      },
+      {
+        "editor": "quick",
+        "viewing": false,
+        "runId": "quick-panel:n1:26",
+        "engineRunId": "quick-panel:n1:26",
+        "afterEngine": {
+          "toasts": [],
+          "recent": []
+        },
+        "toasts": [
+          {
+            "msg": "高清重绘已完成",
+            "action": "查看",
+            "type": "ok"
+          }
+        ],
+        "recent": [
+          {
+            "id": "quick-panel:n1:26",
+            "kind": "高清重绘",
+            "viewed": false,
+            "status": "succeeded",
+            "duration": 48000
+          }
+        ]
+      }
+    ],
+    "layouts": [
+      {
+        "width": 1280,
+        "height": 900,
+        "opened": false,
+        "gallery": false,
+        "agent": false,
+        "button": {
+          "left": 1234,
+          "right": 1264,
+          "top": 60,
+          "bottom": 90,
+          "width": 30,
+          "height": 30
+        },
+        "chips": [
+          {
+            "left": 740.640625,
+            "right": 888.640625,
+            "top": 60,
+            "bottom": 90,
+            "width": 148,
+            "height": 30
+          },
+          {
+            "left": 892.640625,
+            "right": 1040.640625,
+            "top": 60,
+            "bottom": 90,
+            "width": 148,
+            "height": 30
+          },
+          {
+            "left": 1044.640625,
+            "right": 1192.640625,
+            "top": 60,
+            "bottom": 90,
+            "width": 148,
+            "height": 30
+          },
+          {
+            "left": 1196.640625,
+            "right": 1226,
+            "top": 60,
+            "bottom": 90,
+            "width": 29.359375,
+            "height": 30
+          }
+        ],
+        "gauge": null,
+        "obstacles": [
+          {
+            "left": 138.5,
+            "right": 1141.5,
+            "top": 759,
+            "bottom": 831,
+            "width": 1003,
+            "height": 72
+          },
+          {
+            "left": 14,
+            "right": 366.21875,
+            "top": 839,
+            "bottom": 884,
+            "width": 352.21875,
+            "height": 45
+          },
+          {
+            "left": 16,
+            "right": 1264,
+            "top": 634.109375,
+            "bottom": 751,
+            "width": 1248,
+            "height": 116.890625
+          }
+        ]
+      },
+      {
+        "width": 1280,
+        "height": 900,
+        "opened": true,
+        "gallery": false,
+        "agent": false,
+        "button": {
+          "left": 1234,
+          "right": 1264,
+          "top": 60,
+          "bottom": 90,
+          "width": 30,
+          "height": 30
+        },
+        "chips": [
+          {
+            "left": 558.640625,
+            "right": 706.640625,
+            "top": 60,
+            "bottom": 90,
+            "width": 148,
+            "height": 30
+          },
+          {
+            "left": 710.640625,
+            "right": 858.640625,
+            "top": 60,
+            "bottom": 90,
+            "width": 148,
+            "height": 30
+          },
+          {
+            "left": 862.640625,
+            "right": 1010.640625,
+            "top": 60,
+            "bottom": 90,
+            "width": 148,
+            "height": 30
+          },
+          {
+            "left": 1014.640625,
+            "right": 1044,
+            "top": 60,
+            "bottom": 90,
+            "width": 29.359375,
+            "height": 30
+          }
+        ],
+        "gauge": {
+          "left": 1052,
+          "right": 1226,
+          "top": 60,
+          "bottom": 112,
+          "width": 174,
+          "height": 52
+        },
+        "obstacles": [
+          {
+            "left": 138.5,
+            "right": 1141.5,
+            "top": 759,
+            "bottom": 831,
+            "width": 1003,
+            "height": 72
+          },
+          {
+            "left": 14,
+            "right": 366.21875,
+            "top": 839,
+            "bottom": 884,
+            "width": 352.21875,
+            "height": 45
+          },
+          {
+            "left": 16,
+            "right": 1264,
+            "top": 634.109375,
+            "bottom": 751,
+            "width": 1248,
+            "height": 116.890625
+          }
+        ]
+      },
+      {
+        "width": 1024,
+        "height": 768,
+        "opened": true,
+        "gallery": false,
+        "agent": false,
+        "button": {
+          "left": 978,
+          "right": 1008,
+          "top": 60,
+          "bottom": 90,
+          "width": 30,
+          "height": 30
+        },
+        "chips": [
+          {
+            "left": 302.640625,
+            "right": 450.640625,
+            "top": 60,
+            "bottom": 90,
+            "width": 148,
+            "height": 30
+          },
+          {
+            "left": 454.640625,
+            "right": 602.640625,
+            "top": 60,
+            "bottom": 90,
+            "width": 148,
+            "height": 30
+          },
+          {
+            "left": 606.640625,
+            "right": 754.640625,
+            "top": 60,
+            "bottom": 90,
+            "width": 148,
+            "height": 30
+          },
+          {
+            "left": 758.640625,
+            "right": 788,
+            "top": 60,
+            "bottom": 90,
+            "width": 29.359375,
+            "height": 30
+          }
+        ],
+        "gauge": {
+          "left": 796,
+          "right": 970,
+          "top": 60,
+          "bottom": 112,
+          "width": 174,
+          "height": 52
+        },
+        "obstacles": [
+          {
+            "left": 298.875,
+            "right": 725.125,
+            "top": 563,
+            "bottom": 699,
+            "width": 426.25,
+            "height": 136
+          },
+          {
+            "left": 14,
+            "right": 366.21875,
+            "top": 707,
+            "bottom": 752,
+            "width": 352.21875,
+            "height": 45
+          },
+          {
+            "left": 16,
+            "right": 1008,
+            "top": 438.109375,
+            "bottom": 555,
+            "width": 992,
+            "height": 116.890625
+          }
+        ]
+      },
+      {
+        "width": 1024,
+        "height": 768,
+        "opened": true,
+        "gallery": true,
+        "agent": false,
+        "button": {
+          "left": 674,
+          "right": 704,
+          "top": 60,
+          "bottom": 90,
+          "width": 30,
+          "height": 30
+        },
+        "chips": [
+          {
+            "left": 8,
+            "right": 152.875,
+            "top": 60,
+            "bottom": 90,
+            "width": 144.875,
+            "height": 30
+          },
+          {
+            "left": 156.875,
+            "right": 301.765625,
+            "top": 60,
+            "bottom": 90,
+            "width": 144.890625,
+            "height": 30
+          },
+          {
+            "left": 305.765625,
+            "right": 450.640625,
+            "top": 60,
+            "bottom": 90,
+            "width": 144.875,
+            "height": 30
+          },
+          {
+            "left": 454.640625,
+            "right": 484,
+            "top": 60,
+            "bottom": 90,
+            "width": 29.359375,
+            "height": 30
+          }
+        ],
+        "gauge": {
+          "left": 492,
+          "right": 666,
+          "top": 60,
+          "bottom": 112,
+          "width": 174,
+          "height": 52
+        },
+        "obstacles": [
+          {
+            "left": 146.875,
+            "right": 573.125,
+            "top": 563,
+            "bottom": 699,
+            "width": 426.25,
+            "height": 136
+          },
+          {
+            "left": 14,
+            "right": 366.21875,
+            "top": 707,
+            "bottom": 752,
+            "width": 352.21875,
+            "height": 45
+          },
+          {
+            "left": 16,
+            "right": 1008,
+            "top": 438.109375,
+            "bottom": 555,
+            "width": 992,
+            "height": 116.890625
+          },
+          {
+            "left": 720,
+            "right": 1012,
+            "top": 58,
+            "bottom": 756,
+            "width": 292,
+            "height": 698
+          }
+        ]
+      },
+      {
+        "width": 1024,
+        "height": 768,
+        "opened": true,
+        "gallery": false,
+        "agent": true,
+        "button": {
+          "left": 978,
+          "right": 1008,
+          "top": 60,
+          "bottom": 90,
+          "width": 30,
+          "height": 30
+        },
+        "chips": [
+          {
+            "left": 130.640625,
+            "right": 278.640625,
+            "top": 60,
+            "bottom": 90,
+            "width": 148,
+            "height": 30
+          },
+          {
+            "left": 282.640625,
+            "right": 430.640625,
+            "top": 60,
+            "bottom": 90,
+            "width": 148,
+            "height": 30
+          },
+          {
+            "left": 434.640625,
+            "right": 582.640625,
+            "top": 60,
+            "bottom": 90,
+            "width": 148,
+            "height": 30
+          },
+          {
+            "left": 586.640625,
+            "right": 616,
+            "top": 60,
+            "bottom": 90,
+            "width": 29.359375,
+            "height": 30
+          }
+        ],
+        "gauge": {
+          "left": 796,
+          "right": 970,
+          "top": 60,
+          "bottom": 112,
+          "width": 174,
+          "height": 52
+        },
+        "obstacles": [
+          {
+            "left": 98.875,
+            "right": 525.125,
+            "top": 563,
+            "bottom": 699,
+            "width": 426.25,
+            "height": 136
+          },
+          {
+            "left": 14,
+            "right": 366.21875,
+            "top": 707,
+            "bottom": 752,
+            "width": 352.21875,
+            "height": 45
+          },
+          {
+            "left": 16,
+            "right": 1008,
+            "top": 438.109375,
+            "bottom": 555,
+            "width": 992,
+            "height": 116.890625
+          },
+          {
+            "left": 624,
+            "right": 1024,
+            "top": 46,
+            "bottom": 768,
+            "width": 400,
+            "height": 722
+          }
+        ]
+      },
+      {
+        "width": 1024,
+        "height": 768,
+        "opened": true,
+        "gallery": true,
+        "agent": true,
+        "button": {
+          "left": 674,
+          "right": 704,
+          "top": 60,
+          "bottom": 90,
+          "width": 30,
+          "height": 30
+        },
+        "chips": [
+          {
+            "left": 8,
+            "right": 152.875,
+            "top": 60,
+            "bottom": 90,
+            "width": 144.875,
+            "height": 30
+          },
+          {
+            "left": 156.875,
+            "right": 301.765625,
+            "top": 60,
+            "bottom": 90,
+            "width": 144.890625,
+            "height": 30
+          },
+          {
+            "left": 305.765625,
+            "right": 450.640625,
+            "top": 60,
+            "bottom": 90,
+            "width": 144.875,
+            "height": 30
+          },
+          {
+            "left": 454.640625,
+            "right": 484,
+            "top": 60,
+            "bottom": 90,
+            "width": 29.359375,
+            "height": 30
+          }
+        ],
+        "gauge": {
+          "left": 492,
+          "right": 666,
+          "top": 60,
+          "bottom": 112,
+          "width": 174,
+          "height": 52
+        },
+        "obstacles": [
+          {
+            "left": 98.875,
+            "right": 525.125,
+            "top": 563,
+            "bottom": 699,
+            "width": 426.25,
+            "height": 136
+          },
+          {
+            "left": 14,
+            "right": 366.21875,
+            "top": 707,
+            "bottom": 752,
+            "width": 352.21875,
+            "height": 45
+          },
+          {
+            "left": 16,
+            "right": 1008,
+            "top": 438.109375,
+            "bottom": 555,
+            "width": 992,
+            "height": 116.890625
+          },
+          {
+            "left": 624,
+            "right": 1024,
+            "top": 46,
+            "bottom": 768,
+            "width": 400,
+            "height": 722
+          },
+          {
+            "left": 720,
+            "right": 1012,
+            "top": 58,
+            "bottom": 756,
+            "width": 292,
+            "height": 698
+          }
+        ]
+      },
+      {
+        "width": 800,
+        "height": 700,
+        "opened": true,
+        "gallery": true,
+        "agent": false,
+        "button": {
+          "left": 450,
+          "right": 480,
+          "top": 60,
+          "bottom": 90,
+          "width": 30,
+          "height": 30
+        },
+        "chips": [
+          {
+            "left": 8,
+            "right": 132,
+            "top": 60,
+            "bottom": 90,
+            "width": 124,
+            "height": 30
+          },
+          {
+            "left": 136,
+            "right": 260,
+            "top": 60,
+            "bottom": 90,
+            "width": 124,
+            "height": 30
+          },
+          {
+            "left": 78.640625,
+            "right": 226.640625,
+            "top": 94,
+            "bottom": 124,
+            "width": 148,
+            "height": 30
+          },
+          {
+            "left": 230.640625,
+            "right": 260,
+            "top": 94,
+            "bottom": 124,
+            "width": 29.359375,
+            "height": 30
+          }
+        ],
+        "gauge": {
+          "left": 268,
+          "right": 442,
+          "top": 60,
+          "bottom": 112,
+          "width": 174,
+          "height": 52
+        },
+        "obstacles": [
+          {
+            "left": 34.875,
+            "right": 461.125,
+            "top": 495,
+            "bottom": 631,
+            "width": 426.25,
+            "height": 136
+          },
+          {
+            "left": 14,
+            "right": 366.21875,
+            "top": 639,
+            "bottom": 684,
+            "width": 352.21875,
+            "height": 45
+          },
+          {
+            "left": 16,
+            "right": 784,
+            "top": 332.109375,
+            "bottom": 487,
+            "width": 768,
+            "height": 154.890625
+          },
+          {
+            "left": 496,
+            "right": 788,
+            "top": 58,
+            "bottom": 688,
+            "width": 292,
+            "height": 630
+          }
+        ]
+      },
+      {
+        "width": 800,
+        "height": 700,
+        "opened": true,
+        "gallery": false,
+        "agent": true,
+        "button": {
+          "left": 754,
+          "right": 784,
+          "top": 60,
+          "bottom": 90,
+          "width": 30,
+          "height": 30
+        },
+        "chips": [
+          {
+            "left": 8,
+            "right": 122.203125,
+            "top": 60,
+            "bottom": 90,
+            "width": 114.203125,
+            "height": 30
+          },
+          {
+            "left": 126.203125,
+            "right": 240.421875,
+            "top": 60,
+            "bottom": 90,
+            "width": 114.21875,
+            "height": 30
+          },
+          {
+            "left": 244.421875,
+            "right": 358.640625,
+            "top": 60,
+            "bottom": 90,
+            "width": 114.21875,
+            "height": 30
+          },
+          {
+            "left": 362.640625,
+            "right": 392,
+            "top": 60,
+            "bottom": 90,
+            "width": 29.359375,
+            "height": 30
+          }
+        ],
+        "gauge": {
+          "left": 572,
+          "right": 746,
+          "top": 60,
+          "bottom": 112,
+          "width": 174,
+          "height": 52
+        },
+        "obstacles": [
+          {
+            "left": 16,
+            "right": 384,
+            "top": 495,
+            "bottom": 631,
+            "width": 368,
+            "height": 136
+          },
+          {
+            "left": 14,
+            "right": 366.21875,
+            "top": 639,
+            "bottom": 684,
+            "width": 352.21875,
+            "height": 45
+          },
+          {
+            "left": 16,
+            "right": 784,
+            "top": 332.109375,
+            "bottom": 487,
+            "width": 768,
+            "height": 154.890625
+          },
+          {
+            "left": 400,
+            "right": 800,
+            "top": 46,
+            "bottom": 700,
+            "width": 400,
+            "height": 654
+          }
+        ]
+      },
+      {
+        "width": 640,
+        "height": 700,
+        "opened": true,
+        "gallery": false,
+        "agent": false,
+        "button": {
+          "left": 594,
+          "right": 624,
+          "top": 60,
+          "bottom": 90,
+          "width": 30,
+          "height": 30
+        },
+        "chips": [
+          {
+            "left": 8,
+            "right": 126.203125,
+            "top": 60,
+            "bottom": 90,
+            "width": 118.203125,
+            "height": 30
+          },
+          {
+            "left": 130.203125,
+            "right": 248.421875,
+            "top": 60,
+            "bottom": 90,
+            "width": 118.21875,
+            "height": 30
+          },
+          {
+            "left": 252.421875,
+            "right": 370.640625,
+            "top": 60,
+            "bottom": 90,
+            "width": 118.21875,
+            "height": 30
+          },
+          {
+            "left": 374.640625,
+            "right": 404,
+            "top": 60,
+            "bottom": 90,
+            "width": 29.359375,
+            "height": 30
+          }
+        ],
+        "gauge": {
+          "left": 412,
+          "right": 586,
+          "top": 60,
+          "bottom": 112,
+          "width": 174,
+          "height": 52
+        },
+        "obstacles": [
+          {
+            "left": 106.875,
+            "right": 533.125,
+            "top": 495,
+            "bottom": 631,
+            "width": 426.25,
+            "height": 136
+          },
+          {
+            "left": 14,
+            "right": 366.21875,
+            "top": 639,
+            "bottom": 684,
+            "width": 352.21875,
+            "height": 45
+          },
+          {
+            "left": 16,
+            "right": 624,
+            "top": 256.109375,
+            "bottom": 487,
+            "width": 608,
+            "height": 230.890625
+          }
+        ]
+      },
+      {
+        "width": 640,
+        "height": 700,
+        "opened": true,
+        "gallery": true,
+        "agent": false,
+        "button": {
+          "left": 290,
+          "right": 320,
+          "top": 60,
+          "bottom": 90,
+          "width": 30,
+          "height": 30
+        },
+        "chips": [
+          {
+            "left": 8,
+            "right": 143,
+            "top": 120,
+            "bottom": 150,
+            "width": 135,
+            "height": 30
+          },
+          {
+            "left": 147,
+            "right": 282,
+            "top": 120,
+            "bottom": 150,
+            "width": 135,
+            "height": 30
+          },
+          {
+            "left": 100.640625,
+            "right": 248.640625,
+            "top": 154,
+            "bottom": 184,
+            "width": 148,
+            "height": 30
+          },
+          {
+            "left": 252.640625,
+            "right": 282,
+            "top": 154,
+            "bottom": 184,
+            "width": 29.359375,
+            "height": 30
+          }
+        ],
+        "gauge": {
+          "left": 108,
+          "right": 282,
+          "top": 60,
+          "bottom": 112,
+          "width": 174,
+          "height": 52
+        },
+        "obstacles": [
+          {
+            "left": 16,
+            "right": 320,
+            "top": 495,
+            "bottom": 631,
+            "width": 304,
+            "height": 136
+          },
+          {
+            "left": 14,
+            "right": 366.21875,
+            "top": 639,
+            "bottom": 684,
+            "width": 352.21875,
+            "height": 45
+          },
+          {
+            "left": 16,
+            "right": 624,
+            "top": 256.109375,
+            "bottom": 487,
+            "width": 608,
+            "height": 230.890625
+          },
+          {
+            "left": 336,
+            "right": 628,
+            "top": 58,
+            "bottom": 688,
+            "width": 292,
+            "height": 630
+          }
+        ]
+      },
+      {
+        "width": 640,
+        "height": 700,
+        "opened": true,
+        "gallery": false,
+        "agent": true,
+        "button": {
+          "left": 594,
+          "right": 624,
+          "top": 60,
+          "bottom": 90,
+          "width": 30,
+          "height": 30
+        },
+        "chips": [
+          {
+            "left": 84,
+            "right": 232,
+            "top": 60,
+            "bottom": 90,
+            "width": 148,
+            "height": 30
+          },
+          {
+            "left": 84,
+            "right": 232,
+            "top": 94,
+            "bottom": 124,
+            "width": 148,
+            "height": 30
+          },
+          {
+            "left": 50.640625,
+            "right": 198.640625,
+            "top": 128,
+            "bottom": 158,
+            "width": 148,
+            "height": 30
+          },
+          {
+            "left": 202.640625,
+            "right": 232,
+            "top": 128,
+            "bottom": 158,
+            "width": 29.359375,
+            "height": 30
+          }
+        ],
+        "gauge": {
+          "left": 412,
+          "right": 586,
+          "top": 60,
+          "bottom": 112,
+          "width": 174,
+          "height": 52
+        },
+        "obstacles": [
+          {
+            "left": 16,
+            "right": 224,
+            "top": 495,
+            "bottom": 631,
+            "width": 208,
+            "height": 136
+          },
+          {
+            "left": 14,
+            "right": 366.21875,
+            "top": 639,
+            "bottom": 684,
+            "width": 352.21875,
+            "height": 45
+          },
+          {
+            "left": 16,
+            "right": 624,
+            "top": 256.109375,
+            "bottom": 487,
+            "width": 608,
+            "height": 230.890625
+          },
+          {
+            "left": 240,
+            "right": 640,
+            "top": 46,
+            "bottom": 700,
+            "width": 400,
+            "height": 654
+          }
+        ]
+      },
+      {
+        "width": 640,
+        "height": 700,
+        "opened": true,
+        "gallery": true,
+        "agent": true,
+        "button": {
+          "left": 290,
+          "right": 320,
+          "top": 60,
+          "bottom": 90,
+          "width": 30,
+          "height": 30
+        },
+        "chips": [
+          {
+            "left": 84,
+            "right": 232,
+            "top": 120,
+            "bottom": 150,
+            "width": 148,
+            "height": 30
+          },
+          {
+            "left": 84,
+            "right": 232,
+            "top": 154,
+            "bottom": 184,
+            "width": 148,
+            "height": 30
+          },
+          {
+            "left": 50.640625,
+            "right": 198.640625,
+            "top": 188,
+            "bottom": 218,
+            "width": 148,
+            "height": 30
+          },
+          {
+            "left": 202.640625,
+            "right": 232,
+            "top": 188,
+            "bottom": 218,
+            "width": 29.359375,
+            "height": 30
+          }
+        ],
+        "gauge": {
+          "left": 108,
+          "right": 282,
+          "top": 60,
+          "bottom": 112,
+          "width": 174,
+          "height": 52
+        },
+        "obstacles": [
+          {
+            "left": 16,
+            "right": 224,
+            "top": 495,
+            "bottom": 631,
+            "width": 208,
+            "height": 136
+          },
+          {
+            "left": 14,
+            "right": 366.21875,
+            "top": 639,
+            "bottom": 684,
+            "width": 352.21875,
+            "height": 45
+          },
+          {
+            "left": 16,
+            "right": 624,
+            "top": 256.109375,
+            "bottom": 487,
+            "width": 608,
+            "height": 230.890625
+          },
+          {
+            "left": 240,
+            "right": 640,
+            "top": 46,
+            "bottom": 700,
+            "width": 400,
+            "height": 654
+          },
+          {
+            "left": 336,
+            "right": 628,
+            "top": 58,
+            "bottom": 688,
+            "width": 292,
+            "height": 630
+          }
+        ]
+      }
+    ]
+  },
+  "errors": []
+}

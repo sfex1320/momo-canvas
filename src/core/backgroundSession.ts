@@ -5,7 +5,6 @@ type Cell = {value: unknown; set?: (next: unknown) => void};
 type Session = {id:number;cells: Cell[]; refs: {current: unknown}[]; version: number; mounted:number; touched:number; listeners: Set<() => void>};
 const sessions = new Map<string, Session>();
 let sessionSerial=0;
-export function forgetBackgroundSession(key: string) { sessions.delete(key); }
 function hasTask(key: string) {
   const id = key.split(':')[1];
   return Object.values(useRunTasks.getState().tasks).some(task => task.nodeId === id || task.projectId === id);

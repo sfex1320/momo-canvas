@@ -1,9 +1,10 @@
 import type { SmartVectorConfig } from "../types";
 import type { StructuredOptions } from './structured/types';
 
-/** 缺省键不注入：旧草稿继续走旧算法；显式损坏的设置拒绝保存。 */
-export function structuredColorOptions(value:unknown):Pick<StructuredOptions,'colorCount'|'gradient'|'layering'|'partEngine'|'partVisionModelId'> {
-  const c=(value??{}) as Record<string,unknown>,result:Pick<StructuredOptions,'colorCount'|'gradient'|'layering'|'partEngine'|'partVisionModelId'>={};
+/** 旧主色键缺省不注入；结构优化缺省自动，显式损坏的设置拒绝保存。 */
+export function structuredColorOptions(value:unknown):Pick<StructuredOptions,'colorCount'|'gradient'|'layering'|'partEngine'|'partVisionModelId'|'structureOptimize'> {
+  const c=(value??{}) as Record<string,unknown>,result:Pick<StructuredOptions,'colorCount'|'gradient'|'layering'|'partEngine'|'partVisionModelId'|'structureOptimize'>={};
+  if(c.structureOptimize!==undefined){if(c.structureOptimize!=='auto'&&c.structureOptimize!=='off')throw Error('结构优化选项无效');result.structureOptimize=c.structureOptimize;}
   if(c.colorCount!==undefined){if(typeof c.colorCount!=='number'||!Number.isInteger(c.colorCount)||c.colorCount<2||c.colorCount>32)throw Error('颜色数必须为2–32的整数');result.colorCount=c.colorCount;}
   if(c.gradient!==undefined){if(c.gradient!=='off'&&c.gradient!=='auto')throw Error('渐变选项无效');result.gradient=c.gradient;}
   if(c.layering!==undefined){if(c.layering!=='cutout'&&c.layering!=='stacked')throw Error('文字孔洞选项无效');result.layering=c.layering;}

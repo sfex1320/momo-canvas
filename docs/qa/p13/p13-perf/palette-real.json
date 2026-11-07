@@ -1,0 +1,35 @@
+{
+  "steps": [
+    {
+      "name": "expand-real-palette",
+      "durationMs": 15411.400000000373,
+      "maxBlocking": 0,
+      "longtasks": [],
+      "counts": {},
+      "paletteWorkers": 1,
+      "colors": 1
+    },
+    {
+      "name": "real-region-counts",
+      "durationMs": 634.2000000001863,
+      "maxBlocking": 0,
+      "longtasks": [],
+      "counts": {},
+      "paletteWorkers": 1,
+      "colors": 1,
+      "region": "0 色 · 0 块"
+    },
+    {
+      "name": "reopen-cached-real-palette",
+      "durationMs": 123.20000000018626,
+      "maxBlocking": 0,
+      "longtasks": [],
+      "counts": {},
+      "paletteWorkers": 0,
+      "colors": 1
+    }
+  ],
+  "thresholdMs": 200,
+  "errors": [],
+  "blocked": []
+}

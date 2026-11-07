@@ -1,34 +1,28 @@
-import {dismissPartText} from '../../../core/partsTextSheet';
+import {dismissPartText,legacyMergedPartText} from '../../../core/partsTextSheet';
 import {useEffect,useState} from 'react';
 import type {QuickElementJob,QuickElementItem,PosterFont,PosterText} from '../../../core/types';
-import {partTextState,partsTextAvailability,recognizePartText,removePartText,partFontMatches,restoreIgnoredPartText} from '../../../core/partsText';
-import {editQuickElements} from '../../../core/quickElements';
+import {partTextState,partsTextAvailability,recognizePartText,removePartText,partFontMatches,restoreIgnoredPartText,refreshPartText,supplementMergedPartText} from '../../../core/partsText';
+import {editQuickElements,latestQuickElements} from '../../../core/quickElements';
 import {assembleParts} from '../../../core/partsAssembly';
 import {quickElementReady} from '../../../core/quickElementRules';
 import {PopSelect} from '../../../ui/PopSelect';
 import {IcLayers} from '../../../ui/icons';
 import {PartTextColorControl} from './PartTextColorControl';
 import {PartSheetTextControls} from './PartSheetTextControls';
-import {partFontDisplayName,ensurePartTextFont} from '../../../core/partsFontMatch';
+import {partFontDisplayName} from '../../../core/partsFontMatch';
+import {useEmptyPartTextFonts} from './useEmptyPartTextFonts';
 
 type Props={
-  job:QuickElementJob;item:QuickElementItem;busy:boolean;onPatch:(value:Partial<QuickElementJob>)=>void;
-  onAction:(fn:()=>Promise<QuickElementJob|void>)=>void;
+  job:QuickElementJob;item:QuickElementItem;busy:boolean;onPatch:(value:Partial<QuickElementJob>,record?:boolean)=>void;
+  onAction:(fn:()=>Promise<QuickElementJob|void>,edit?:'restore-text'|'assembly-edit')=>void;
   sheetMode?:boolean;onRedraw?:(anchor:HTMLElement)=>void;
 };
 export function PartTextControls(props:Props) {
-  const c=partTextState(props.item);
-  useEffect(()=>{
-    if(props.busy||c?.mode!=='editable'||!c.texts.some(t=>!t.fontPostScriptName||!t.fontConfirmed||!t.confirmed))return;
-    let stopped=false;
-    void partsTextAvailability().then(({fonts})=>{
-      if(stopped||!fonts.length)return;
-      props.onPatch({items:props.job.items.map(i=>i.id===props.item.id?{...i,textConversion:{...c,texts:c.texts.map(t=>ensurePartTextFont(t,fonts)),rendered:undefined}}:i)});
-    });
-    return()=>{stopped=true;};
-  },[c,props.busy,props.job,props.item.id,props.onPatch]);
-  return <>{c?.mode==='editable'&&!!c.ignored?.length&&<div className="qe-toolbar" role="status"><span className="qe-hint">已忽略 {c.ignored.length} 条低置信度识别</span><button className="btn sm" disabled={props.busy} onClick={()=>props.onAction(()=>restoreIgnoredPartText(props.job,props.item.id))}>恢复</button></div>}
-    {(props.sheetMode&&!(props.item.textConversion?.mode==='editable'&&!props.item.textMode)||props.item.textMode!==undefined)?<PartSheetTextControls {...props}/>:<LegacyPartTextControls {...props}/>}</>;
+  const c=partTextState(props.item);useEmptyPartTextFonts(props.job,props.busy,props.onAction);
+  return <>{c?.mode==='editable'&&!!c.ignored?.length&&<div className="qe-toolbar" role="status"><span className="qe-hint">已忽略 {c.ignored.length} 条低置信度识别</span><button className="btn sm" disabled={props.busy} onClick={()=>props.onAction(()=>restoreIgnoredPartText(props.job,props.item.id),'restore-text')}>恢复</button></div>}
+    {(props.sheetMode&&!(props.item.textConversion?.mode==='editable'&&!props.item.textMode)||props.item.textMode!==undefined)?<PartSheetTextControls {...props}/>:<LegacyPartTextControls {...props}/>}
+    {c?.mode==='editable'&&<><button className="btn sm" disabled={props.busy||!c.texts.length} onClick={()=>props.onAction(()=>refreshPartText(props.job,[props.item.id]))}>重新匹配字体和颜色</button><p className="qe-hint">只更新标记为自动的字体和颜色；手改值及旧稿中未标记的已有值均保留，空字体会补齐。</p></>}
+    {legacyMergedPartText(props.item)&&<div role="status"><p className="qe-hint">这件是旧版合并的，可能缺文字</p><button className="btn sm" disabled={props.busy} onClick={()=>props.onAction(()=>supplementMergedPartText(props.job,props.item.id))}>本地补 OCR</button></div>}</>;
 }
 /** 已有 P4 记录保留原入口和结果坐标；新件使用总稿 OCR。 */
 function LegacyPartTextControls({job,item,busy,onPatch,onAction}:Props) {
@@ -37,13 +31,10 @@ function LegacyPartTextControls({job,item,busy,onPatch,onAction}:Props) {
   useEffect(()=>{let stopped=false;if(c?.mode==='editable')void partsTextAvailability().then(v=>{if(!stopped)setAvailable(v);});return()=>{stopped=true;};},[c?.mode]);
   const update=(patch:Partial<NonNullable<QuickElementItem['textConversion']>>)=>onPatch({items:job.items.map(i=>i.id===item.id?{...i,textConversion:{baseSrc:item.result!.src,mode:'bitmap',texts:[],...c,...patch}}:i)});
   const text=(id:string,patch:Partial<PosterText>)=>{
-    const colorOnly=Object.keys(patch).length===1&&patch.color!==undefined;
+    const colorOnly=Object.keys(patch).every(k=>k==='color'||k==='colorManual')&&patch.color!==undefined;
     const conversion={...c!,texts:c!.texts.map(t=>t.id===id?{...t,...patch}:t),candidate:patch.sourceBox||patch.sourcePolygon?undefined:c!.candidate,rendered:undefined};
-    if(colorOnly&&c?.candidate?.adopted&&job.assembly?.groupId)onAction(async()=>{
-      const next=editQuickElements(job,{items:job.items.map(i=>i.id===item.id?{...i,textConversion:conversion}:i)});
-      return assembleParts(next);
-    });
-    else update(conversion);
+    update(conversion);
+    if(colorOnly&&c?.candidate?.adopted&&job.assembly?.groupId)onAction(()=>assembleParts(latestQuickElements(job)),'assembly-edit');
   };
   const options=(pairs:[string,string][])=>pairs.map(([value,label])=>({value,label,icon:<IcLayers size={14}/>}));
   const adopt=()=>onAction(async()=>{const next=editQuickElements(job,{items:job.items.map(i=>i.id===item.id?{...i,textConversion:{...c!,candidate:{...c!.candidate!,adopted:true}}}:i)});return next.assembly?.groupId?assembleParts(next):next;});
@@ -58,10 +49,10 @@ function LegacyPartTextControls({job,item,busy,onPatch,onAction}:Props) {
       {c.texts.map(t=>{const local=(t.partsFontCandidates??[t.fontPostScriptName]).flatMap(name=>available.fonts.filter(f=>f.postScriptName===name)),fonts=[...local,...available.fonts.filter(f=>!local.includes(f))];return <div className="qe-text-row" key={t.id}>
         <input className="input" aria-label="校对文字" value={t.confirmedText} disabled={busy} onChange={e=>text(t.id,{confirmedText:e.target.value,confirmed:true})}/>
         <div className="qe-toolbar"><button className="btn sm" disabled={busy} onClick={()=>update(dismissPartText(c,t))}>删除误识别</button></div>
-        <PopSelect triggerIcon value={t.fontPostScriptName} disabled={busy} title="本机字体" options={fonts.map(f=>({value:f.postScriptName,label:partFontDisplayName(f),icon:<IcLayers size={14}/>}))} onChange={name=>{const f=available.fonts.find(f=>f.postScriptName===name)!;text(t.id,{fontPostScriptName:name,fontFamily:f.family,fontWeight:f.weight,fontStyle:f.style,fontConfirmed:true});}}/>
-        <div className="qe-toolbar"><button className="btn sm" disabled={busy||!available.fonts.length} onClick={()=>onAction(async()=>{const ranked=await partFontMatches(item,t,available.fonts);const f=ranked[0]?.font;if(f)text(t.id,{fontPostScriptName:f.postScriptName,fontFamily:f.family,fontWeight:f.weight,fontStyle:f.style,fontConfirmed:true});})}>匹配字体候选</button>
+        <PopSelect triggerIcon value={t.fontPostScriptName} disabled={busy} title="本机字体" options={fonts.map(f=>({value:f.postScriptName,label:partFontDisplayName(f),icon:<IcLayers size={14}/>}))} onChange={name=>{const f=available.fonts.find(f=>f.postScriptName===name)!;text(t.id,{fontPostScriptName:name,fontFamily:f.family,fontWeight:f.weight,fontStyle:f.style,fontConfirmed:true,fontManual:true});}}/>
+        <div className="qe-toolbar"><button className="btn sm" disabled={busy||!available.fonts.length} onClick={()=>onAction(async()=>{const ranked=await partFontMatches(item,t,available.fonts);const f=ranked[0]?.font;if(f)text(t.id,{fontPostScriptName:f.postScriptName,fontFamily:f.family,fontWeight:f.weight,fontStyle:f.style,fontConfirmed:true,fontManual:true});})}>匹配字体候选</button>
         </div>
-        {t.partsFontNotice&&<p className="qe-hint">{t.partsFontNotice}</p>}<PartTextColorControl color={t.color} candidates={c.colorCandidates?.[t.id]} disabled={busy} onCommit={color=>text(t.id,{color})}/>
+        {t.partsFontNotice&&<p className="qe-hint">{t.partsFontNotice}</p>}<PartTextColorControl color={t.color} candidates={c.colorCandidates?.[t.id]} disabled={busy} onCommit={color=>text(t.id,{color,colorManual:true})}/>
       </div>;})}
       <button className="btn sm" disabled={busy||!available.ready||!c.texts.length||c.texts.some(t=>!t.confirmed||!t.fontConfirmed||!t.confirmedText.trim())} onClick={()=>onAction(()=>removePartText(job,item.id))}>去字并检查残留</button>
       {c.candidate&&<div className="qe-text-candidate"><div className="qe-text-compare"><figure><img src={item.result!.src} alt="原高清件"/><figcaption>原高清件</figcaption></figure><figure><img src={c.candidate.src} alt="去字候选"/><figcaption>去字候选</figcaption></figure></div>

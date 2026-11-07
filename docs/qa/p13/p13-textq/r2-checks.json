@@ -1,0 +1,43 @@
+[
+  {
+    "name": "color",
+    "exitCode": 0,
+    "command": "node scripts/test-parts-text-color-real.mjs",
+    "log": "work/build-cache/p13-textq/r2-color-real.log"
+  },
+  {
+    "name": "quality",
+    "exitCode": 0,
+    "ms": 2680,
+    "command": "C:\\Program Files\\nodejs\\node.exe scripts/test-parts-text-quality.mjs",
+    "log": "G:\\Project\\momo-wt\\p13-textq\\work\\build-cache\\p13-textq\\r2-quality.log"
+  },
+  {
+    "name": "runtime",
+    "exitCode": 0,
+    "ms": 6375,
+    "command": "C:\\Program Files\\nodejs\\node.exe scripts/test-parts-text-quality-runtime.mjs",
+    "log": "G:\\Project\\momo-wt\\p13-textq\\work\\build-cache\\p13-textq\\r2-runtime.log"
+  },
+  {
+    "name": "regressions",
+    "exitCode": 1,
+    "ms": 122387,
+    "command": "C:\\Program Files\\nodejs\\node.exe scripts/run-p13-textq-regressions.mjs",
+    "log": "G:\\Project\\momo-wt\\p13-textq\\work\\build-cache\\p13-textq\\r2-regressions.log"
+  },
+  {
+    "name": "tsc",
+    "exitCode": 0,
+    "ms": 28232,
+    "command": "C:\\Program Files\\nodejs\\node.exe node_modules/typescript/bin/tsc --noEmit",
+    "log": "G:\\Project\\momo-wt\\p13-textq\\work\\build-cache\\p13-textq\\r2-tsc.log"
+  },
+  {
+    "name": "build",
+    "exitCode": 0,
+    "ms": 45216,
+    "command": "C:\\WINDOWS\\system32\\cmd.exe /d /c npm run build -- --configLoader runner --outDir work/build-cache/p13-textq/dist",
+    "log": "G:\\Project\\momo-wt\\p13-textq\\work\\build-cache\\p13-textq\\r2-build.log"
+  }
+]

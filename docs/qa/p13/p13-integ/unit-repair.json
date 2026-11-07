@@ -1,0 +1,101 @@
+{
+  "phase": "unit-repair",
+  "startedAt": "2026-11-06T19:16:57.350Z",
+  "baseline": "bcac3226b69093843206e584cb5fcac36de0f95a",
+  "port": 1473,
+  "excluded": {
+    "test-parts-p5b-suite.mjs": "旧总控含 Python/默认构建；叶子用例由本驱动直接运行",
+    "test-parts-p6b-suite.mjs": "旧总控含 Python/默认构建；叶子用例由本驱动直接运行",
+    "test-parts-p6c-suite.mjs": "旧总控含默认构建；叶子用例由本驱动直接运行",
+    "test-parts-p11-regression.mjs": "历史总控读外部主仓并建立基线；本任务禁止跨工作区",
+    "test-parts-w5-regression.mjs": "历史总控建立外部基线；本任务改为逐叶子回归",
+    "test-parts-selection-regressions.mjs": "历史总控引用 AppData Python；改为逐叶子回归",
+    "test-p13-perf-suite.mjs": "总控重复执行同批叶子并覆盖旧证据",
+    "test-vector-vspeed-suite.mjs": "总控含默认构建；叶子和本轮定向构建分别执行"
+  },
+  "results": [
+    {
+      "script": "test-parts-assemble.mjs",
+      "code": 0,
+      "signal": null,
+      "elapsedMs": 217,
+      "sourceSha256": "d1a88dfeaba0440d00e31df44bb114838e9a5a71fecffc999b79be18f1d37c50",
+      "log": "work/build-cache/p13-integ/test-parts-assemble/unit-repair.log"
+    },
+    {
+      "script": "test-parts-comfy-engine.mjs",
+      "code": 0,
+      "signal": null,
+      "elapsedMs": 342,
+      "sourceSha256": "d318c817b3881684c3eae04aafc27311175cb869e716f869e64c6df0c21bb483",
+      "log": "work/build-cache/p13-integ/test-parts-comfy-engine/unit-repair.log"
+    },
+    {
+      "script": "test-parts-cross-origin.mjs",
+      "code": 1,
+      "signal": null,
+      "elapsedMs": 1449,
+      "sourceSha256": "5953c36a6370b98075b52ab26ff2c30ed3c22e2315dfba433e2a5fdba635ad03",
+      "log": "work/build-cache/p13-integ/test-parts-cross-origin/unit-repair.log"
+    },
+    {
+      "script": "test-parts-mask.mjs",
+      "code": 1,
+      "signal": null,
+      "elapsedMs": 11747,
+      "sourceSha256": "985cdd0782d9f5bdf960af34f239870f48008424ca3fce5280d5bc337f24ce4a",
+      "log": "work/build-cache/p13-integ/test-parts-mask/unit-repair.log"
+    },
+    {
+      "script": "test-parts-merge-font-order.mjs",
+      "code": 0,
+      "signal": null,
+      "elapsedMs": 221,
+      "sourceSha256": "64c4a04ea386fcb26c8951dc83243734f1ef8cc43fd556d7777d158f05e5da55",
+      "log": "work/build-cache/p13-integ/test-parts-merge-font-order/unit-repair.log"
+    },
+    {
+      "script": "test-parts-pdf-font-fallback.mjs",
+      "code": 0,
+      "signal": null,
+      "elapsedMs": 408,
+      "sourceSha256": "34715a141cdfc1a29014ff5d28f2cfe5b51f211bbf48b47f4e4eedad7b6ac0bf",
+      "log": "work/build-cache/p13-integ/test-parts-pdf-font-fallback/unit-repair.log"
+    },
+    {
+      "script": "test-parts-redraw-background.mjs",
+      "code": 1,
+      "signal": null,
+      "elapsedMs": 464,
+      "sourceSha256": "3bacd44ea2c316f40727184b4977caa8a24c7a2cc7f60631345ea1baccdacbc9",
+      "log": "work/build-cache/p13-integ/test-parts-redraw-background/unit-repair.log"
+    },
+    {
+      "script": "test-parts-text-vector.mjs",
+      "code": 0,
+      "signal": null,
+      "elapsedMs": 343,
+      "sourceSha256": "c48d589c267c9c2e0abb8ca98cf92cf4c668df1e098681202571cb73107a9693",
+      "log": "work/build-cache/p13-integ/test-parts-text-vector/unit-repair.log"
+    },
+    {
+      "script": "test-quick-elements.mjs",
+      "code": 0,
+      "signal": null,
+      "elapsedMs": 359,
+      "sourceSha256": "6f08964c0e588473c0f24fd1a07cbc431b5f39fc2b425fb6b89c6a4d86c8a00c",
+      "log": "work/build-cache/p13-integ/test-quick-elements/unit-repair.log"
+    },
+    {
+      "script": "test-run-flow-outcome.mjs",
+      "code": 0,
+      "signal": null,
+      "elapsedMs": 207,
+      "sourceSha256": "f4406a2a36d46323b376aa331bb4ef4141496b47285cb1adc9e98be7e72297f9",
+      "log": "work/build-cache/p13-integ/test-run-flow-outcome/unit-repair.log"
+    }
+  ],
+  "finishedAt": "2026-11-06T19:17:13.128Z",
+  "passed": 7,
+  "failed": 3
+}

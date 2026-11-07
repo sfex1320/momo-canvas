@@ -1,0 +1,41 @@
+{
+  "measuredAt": "2026-11-06T16:47:29.508Z",
+  "baseline": "2f6083e",
+  "files": [
+    {
+      "file": "src/core/runControl.ts",
+      "sha256": "dfac5292d265e5ee55a1a3c0727c61e3384ab344fa121ffbf1c08a6487264519",
+      "baseline": "1b2746c854a9c82622e52086a019031080447c990f81254be57aa72d8c903ca4"
+    },
+    {
+      "file": "src/core/stores/uiStore.ts",
+      "sha256": "a28e5c9b6a5d389fc9d3458ceda51160f5bbdb3956d23d8ebbc08791093af42a",
+      "baseline": "c3b83b4e9f804b2a80f867d58899481b3d661e66b5379923c73d8e7f50aeff84"
+    },
+    {
+      "file": "src/core/quickElements.ts",
+      "sha256": "aea7809590aed6121e3710844e690f4e9e9d0828d9a4680d8ee8f7269d6e8a96",
+      "baseline": "be9e660c497da85b229f140cd373fe8b6e902ebf0e71d9e9e0e5e3f0da0137e0"
+    },
+    {
+      "file": "src/modules/shell/Titlebar.tsx",
+      "sha256": "9932553c84510580b7c9d82942cf9014bb26b6a2169a066539367c2171b57a20",
+      "baseline": "48ada6dd97fe915823a81e61845be65190536e84b0ad65a45b75a4366211b30e"
+    },
+    {
+      "file": "src/modules/canvas/SysMonitor.tsx",
+      "sha256": "35455f1bd1dbe2f91f556daa1ef0e777f542e426be79074c2fce132e39bc3b34",
+      "baseline": "9f74db9943a635af864f3855e016e9a895efa0c306117491d794c868d812e60f"
+    },
+    {
+      "file": "src/modules/canvas/canvas.css",
+      "sha256": "52a951acc1d80933986c71fdad91c7a5f341e9f3fab89eed3d638056b1f86081",
+      "baseline": "472596e37333c2909865c3d8488cfc362f590b78c4262568938c29d91f06a050"
+    },
+    {
+      "file": "src/modules/canvas/RunChips.tsx",
+      "sha256": "b0c26aabf32ebb99e3b731b5d326adf44645e372578651a9cde1b1f185dd09d2",
+      "baseline": null
+    }
+  ]
+}

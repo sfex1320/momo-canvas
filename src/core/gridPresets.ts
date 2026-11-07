@@ -94,13 +94,6 @@ export function presetById(id: string | undefined): GridPreset | undefined {
   return id ? GRID_PRESETS.find((p) => p.id === id) : undefined;
 }
 
-/** 生成模式未指定模板时按宫格数自动匹配：2→剧情推演、5→连贯分镜、其余→多机位（其连贯性约束对任意 N 通用） */
-export function presetForN(n: number): GridPreset {
-  if (n === 2) return presetById("story4")!;
-  if (n === 5) return presetById("board25")!;
-  return presetById("shot9")!;
-}
-
 /** 预设基准（16:9）按目标画幅换算整图尺寸：竖屏翻转、方形面积守恒取 64 倍数 */
 export function gridDims(preset: GridPreset, aspect: GridAspect): { w: number; h: number } {
   if (aspect === "9:16") return { w: preset.h, h: preset.w };

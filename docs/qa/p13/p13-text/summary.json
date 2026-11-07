@@ -1,0 +1,184 @@
+{
+  "finishedAt": "2026-11-06T17:16:32.546Z",
+  "baseline": "2f6083e",
+  "workspace": "G:\\Project\\momo-wt\\p13-text",
+  "changedCodeFiles": [
+    "scripts/p12-group-harness.mjs",
+    "scripts/p12-text-real-e2e.mjs",
+    "scripts/qa/p13-parts-runtime.mjs",
+    "scripts/qa/p13-text-harness.mjs",
+    "scripts/qa/run-p13-text-tests.mjs",
+    "scripts/test-parts-export.mjs",
+    "scripts/test-parts-font-files.mjs",
+    "scripts/test-parts-font-latin.mjs",
+    "scripts/test-parts-ocr-auto-runtime.mjs",
+    "scripts/test-parts-pdf-font-fallback.mjs",
+    "scripts/test-parts-svg-text-runtime.mjs",
+    "scripts/test-parts-text-color-real.mjs",
+    "scripts/test-parts-text-only.mjs",
+    "scripts/test-parts-text-refresh-runtime.mjs",
+    "src/core/partsAssembly.ts",
+    "src/core/partsFontMatch.ts",
+    "src/core/partsPixelWorker.ts",
+    "src/core/partsText.ts",
+    "src/core/partsTextColor.ts",
+    "src/core/partsTextSheet.ts",
+    "src/core/quickElementRules.ts",
+    "src/core/quickElements.ts",
+    "src/core/types.ts",
+    "src/modules/canvas/parts/ExportStep.tsx",
+    "src/modules/canvas/parts/PartRow.tsx",
+    "src/modules/canvas/parts/PartSheetTextControls.tsx",
+    "src/modules/canvas/parts/PartTextControls.tsx",
+    "src/modules/canvas/parts/PartsBatchPopover.tsx",
+    "src/modules/canvas/parts/PartsStatusBar.tsx",
+    "src/modules/canvas/parts/useEmptyPartTextFonts.ts"
+  ],
+  "tests": [
+    {
+      "name": "test-parts-text-only",
+      "exitCode": 0,
+      "log": "work\\build-cache\\p13-text\\regression\\test-parts-text-only-attempt-3\\command.log"
+    },
+    {
+      "name": "test-parts-text-color-real",
+      "exitCode": 0,
+      "log": "work\\build-cache\\p13-text\\regression\\test-parts-text-color-real-attempt-3\\command.log"
+    },
+    {
+      "name": "test-parts-font-latin",
+      "exitCode": 0,
+      "log": "work\\build-cache\\p13-text\\regression\\test-parts-font-latin\\command.log"
+    },
+    {
+      "name": "test-parts-text-refresh-runtime",
+      "exitCode": 0,
+      "log": "work\\build-cache\\p13-text\\regression\\test-parts-text-refresh-runtime-attempt-3\\command.log"
+    },
+    {
+      "name": "test-parts-font-match",
+      "exitCode": 0,
+      "log": "work\\build-cache\\p13-text\\regression\\test-parts-font-match\\command.log"
+    },
+    {
+      "name": "test-parts-font-match-runtime",
+      "exitCode": 0,
+      "log": "work\\build-cache\\p13-text\\regression\\test-parts-font-match-runtime\\command.log"
+    },
+    {
+      "name": "test-parts-merge-text",
+      "exitCode": 0,
+      "log": "work\\build-cache\\p13-text\\regression\\test-parts-merge-text-attempt-3\\command.log"
+    },
+    {
+      "name": "test-parts-ocr-auto-runtime",
+      "exitCode": 0,
+      "log": "work\\build-cache\\p13-text\\regression\\test-parts-ocr-auto-runtime-attempt-3\\command.log"
+    },
+    {
+      "name": "test-parts-text-sheet-runtime",
+      "exitCode": 0,
+      "log": "work\\build-cache\\p13-text\\regression\\test-parts-text-sheet-runtime\\command.log"
+    },
+    {
+      "name": "test-parts-text-vector-runtime",
+      "exitCode": 0,
+      "log": "work\\build-cache\\p13-text\\regression\\test-parts-text-vector-runtime-attempt-2\\command.log"
+    },
+    {
+      "name": "test-parts-text-groups",
+      "exitCode": 0,
+      "log": "work\\build-cache\\p13-text\\regression\\test-parts-text-groups-attempt-2\\command.log"
+    },
+    {
+      "name": "test-parts-pdf-font-fallback",
+      "exitCode": 0,
+      "log": "work\\build-cache\\p13-text\\regression\\test-parts-pdf-font-fallback-attempt-2\\command.log"
+    },
+    {
+      "name": "test-parts-export",
+      "exitCode": 0,
+      "log": "work\\build-cache\\p13-text\\regression\\test-parts-export-attempt-2\\command.log"
+    },
+    {
+      "name": "p12-text-real-e2e-dry-run",
+      "exitCode": 0,
+      "log": "work\\build-cache\\p13-text\\regression\\p12-text-real-e2e-dry-run-attempt-3\\command.log"
+    },
+    {
+      "name": "tsc",
+      "exitCode": 0,
+      "log": "work\\build-cache\\p13-text\\regression\\tsc-attempt-3\\command.log"
+    },
+    {
+      "name": "build",
+      "exitCode": 0,
+      "log": "work\\build-cache\\p13-text\\regression\\build-attempt-3\\command.log"
+    },
+    {
+      "name": "test-parts-font-files",
+      "exitCode": 0,
+      "log": "work\\build-cache\\p13-text\\regression\\test-parts-font-files\\command.log"
+    }
+  ],
+  "checks": 17,
+  "allExitCodesZero": true,
+  "guardrails": {
+    "fingerprintUnchanged": true,
+    "requestPromptUnchanged": true,
+    "rustPythonUntouched": true,
+    "withinAllowedFiles": true,
+    "finalBuildSourceHashesMatch": true
+  },
+  "sourceHashes": {
+    "scripts/p12-group-harness.mjs": "9ddb525b148d3cc9d4fff93413359a4cfe4a7a07fb63b5aa72e1d9f4d087efde",
+    "scripts/p12-text-real-e2e.mjs": "db5a0576f393f8e67ea608a8b07bc6faa76e766ee8be7914c03e53f7ec031c40",
+    "scripts/qa/p13-parts-runtime.mjs": "6d1bf7121026de6408620d985f1eda8168bf9782b4b31c11aef7b1a4a5b7a885",
+    "scripts/qa/p13-text-harness.mjs": "d3d329df88d323605645077df53d8e33e9bee533eddc35ab3c894dea52f97050",
+    "scripts/qa/run-p13-text-tests.mjs": "1fd724b720c31150d0a00556124c9eca0aa6875a90921d57e0e1f5190c2556d4",
+    "scripts/test-parts-export.mjs": "f2695a99b2223736f1e9d04af9e3a0621b1e94c24f6db1ec525b66fee3e7b77e",
+    "scripts/test-parts-font-files.mjs": "7800590274996e4f74e7c92b28dd2af893311d6a92d7f6428f4db3b28e19fc82",
+    "scripts/test-parts-font-latin.mjs": "5f4af6b4a2691859d0493a2a2459be69f14ff3e031543cd4cde8dd5e0ede8797",
+    "scripts/test-parts-ocr-auto-runtime.mjs": "c71c3acf67a0adb22c12ddcc88b3259a84ee37e4542d4b8b97d28ed746342735",
+    "scripts/test-parts-pdf-font-fallback.mjs": "941891398c9500963887352e553a01bc7ac2d1ed2d94f59654ecf9f142c9b0e8",
+    "scripts/test-parts-svg-text-runtime.mjs": "307abcb3e418bcb1bb53fd94195aea25cf0b5ca467b037fdc340ae1adc8c74d5",
+    "scripts/test-parts-text-color-real.mjs": "c3dcff6afb64495a386fb1b62b3a994080f1d5f0052e2a5e1d8f6856449199dc",
+    "scripts/test-parts-text-only.mjs": "5f0427f5cccc5871ed4708857411e1b827311a46b44b3bc26b8fb474aa489b88",
+    "scripts/test-parts-text-refresh-runtime.mjs": "016af4ee50c98187886b0972eaade1ea1cc1bfbe1d2917567df887188238a549",
+    "src/core/partsAssembly.ts": "367e48382ab24abb8a593c2e01e7c4585e25c3802318bf5fe17e93b63caddf9f",
+    "src/core/partsFontMatch.ts": "4335eda3ce1c4928dfa6136b80b50ce561b78842c89d404f5596fe1831e15174",
+    "src/core/partsPixelWorker.ts": "fbdf826568bb4888ca0f5bd85051af811a4506e6f8e1229cd0387d508c911417",
+    "src/core/partsText.ts": "f63a5cb5a0012b4458048f0f3ed1c0228425c0c1d3cce69fa5342aee3e611ef9",
+    "src/core/partsTextColor.ts": "e9ce78d80622f55d5e052df4fd513b3659e5328618b1fc3113bea787e5be6f5f",
+    "src/core/partsTextSheet.ts": "59ce00bdaf62ef2351a65c16fc221e9d2a16129c1ea959f5ebbbe79e79e54c22",
+    "src/core/quickElementRules.ts": "4a2c48974c6a4e83a39e373c6534179541e629585fc308a8c073c6cb2754a652",
+    "src/core/quickElements.ts": "d8587a85fd4cb792ece46930d2c32f1d39c29b2ec32099eb7c574a259cae6b46",
+    "src/core/types.ts": "a8054a1a2e863cd0fbc700946c1a495a9cacb3b68ca40d78c500aaf86598bf9a",
+    "src/modules/canvas/parts/ExportStep.tsx": "da1efad8ea00b81290f4096febeb14ab50422947de052e38ca3ee41d9478ebe1",
+    "src/modules/canvas/parts/PartRow.tsx": "5887869bb0c93757d201d9a3685a441ee97cf706580d3ac3b2007f81075257d3",
+    "src/modules/canvas/parts/PartSheetTextControls.tsx": "2999871e5ffb1c9733295c7993a358d30912c441cf79767042ada730a7b59f83",
+    "src/modules/canvas/parts/PartTextControls.tsx": "fdfe8da48051abc5fe150b1fcaa66c946682cdf7bfc4ea219d5739fb33ef6730",
+    "src/modules/canvas/parts/PartsBatchPopover.tsx": "542c2981c52d747986c3568fb94b29ecd86add08f554658c456a713659c6fcec",
+    "src/modules/canvas/parts/PartsStatusBar.tsx": "8146c707fb2ed81d3e4d14a0b0af9dd0efed651a66c0acd4cef57e7fa2660542",
+    "src/modules/canvas/parts/useEmptyPartTextFonts.ts": "31b8e4d11bf3399015a3c29840046811a349bca538acb30f02a78e267c37869f"
+  },
+  "fontTable": {
+    "count": 1654,
+    "paths": 0
+  },
+  "redGreen": {
+    "protectedTinyRed": "work/build-cache/p13-text/text-only-protected-red.log",
+    "redExitCode": 1,
+    "green": {
+      "name": "test-parts-text-only",
+      "exitCode": 0,
+      "log": "work\\build-cache\\p13-text\\regression\\test-parts-text-only-attempt-3\\command.log"
+    }
+  },
+  "boundaries": [
+    "真实 OCR/LaMa 未运行；请求和故障均用桩",
+    "真实字体表无文件路径，实机仅清单；附带文件及失败以隔离桩验证",
+    "未启动 MOMO，未操作 Photoshop，原生 GUI 未验证",
+    "没有付费模型请求、外部 Agent、提交或推送"
+  ]
+}

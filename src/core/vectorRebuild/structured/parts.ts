@@ -1,5 +1,5 @@
 /** 从本机 P1/P2c 原型移植；数学公式、阈值与遍历顺序保持不变。 */
-import type { Purified, Detection, SuppressedDetection, Part, Face, PartState, LayerEvidence, LayerRelation, LayerOrder } from './types';
+import type { Purified, Detection, SuppressedDetection, Part, Face, PartState, LayerEvidence, LayerRelation, LayerOrder, Components } from './types';
 import {components,distanceTransform,skeletonize,skeletonGraph} from './raster';
 import {pairTangents} from './strokes';
 import {sub,unit,dot,dist} from './baseGeometry';
@@ -75,10 +75,10 @@ export function orderParts<T extends Pick<Part,"id"|"part">>(parts: T[],relation
   return {ordered,accepted,rejected};
 }
 const adjacent=(i: number,w: number,h: number)=>{const x=i%w,y=Math.floor(i/w);return [x?i-1:-1,x<w-1?i+1:-1,y?i-w:-1,y<h-1?i+w:-1].filter(i=>i>=0);};
-export function voteParts(purified: Pick<Purified,"labels"|"palette"|"transparent">,detections: Detection[],w: number,h: number, pureGeometry=false): PartState {
+export function voteParts(purified: Pick<Purified,"labels"|"palette"|"transparent">,detections: Detection[],w: number,h: number, pureGeometry=false,connected?:{colors:Components;foreground:Components}): PartState {
   const {labels,palette}=purified,N=w*h,black=palette.reduce((a,b,i)=>palette[a].rgb.reduce((a,b)=>a+b)>b.rgb.reduce((a,b)=>a+b)?i:a,0),white=palette.reduce((a,b,i)=>palette[a].rgb.reduce((a,b)=>a+b)<b.rgb.reduce((a,b)=>a+b)?i:a,0);
   const transparent=purified.transparent??labels.includes(-1);
-  const cc=components(labels,w,h),foregroundCount=N-labels.reduce((n,c)=>n+(c<0?1:0),0)-cc.regions.filter(r=>!transparent&&r.color===white&&(r.bbox[0]===0||r.bbox[1]===0||r.bbox[2]===w||r.bbox[3]===h)).reduce((s,r)=>s+r.area,0),fallbackOnlyMasks: string[]=[];
+  const cc=connected?.colors??components(labels,w,h),foregroundCount=N-labels.reduce((n,c)=>n+(c<0?1:0),0)-cc.regions.filter(r=>!transparent&&r.color===white&&(r.bbox[0]===0||r.bbox[1]===0||r.bbox[2]===w||r.bbox[3]===h)).reduce((s,r)=>s+r.area,0),fallbackOnlyMasks: string[]=[];
   if(pureGeometry)detections=[...detections].sort((a,b)=>a.mask_pixels-b.mask_pixels);
   detections=detections.map(d=>{const actual=d.mask.reduce((s,v)=>s+v,0),fallbackOnly=actual>foregroundCount*.3;if(fallbackOnly)fallbackOnlyMasks.push(d.source);return {...d,fallbackOnly};});
   const parts: Part[]=[],counts: Record<string,number>={},detToPart=new Map<string,number>();
@@ -117,7 +117,7 @@ export function voteParts(purified: Pick<Purified,"labels"|"palette"|"transparen
     faces.push({...r,owner,voteCounts:Object.fromEntries(sums),voteConfidence:(rank[0]?.[1]||0)/r.area});
   }
   // 未检测到的封闭面保留像素连通性，不凭空补 SAM 边界。
-  const foregroundCC=components(foreground,w,h),fallback=new Map<number,number>(),textNeighbor=new Map<number,number>();
+  const foregroundCC=connected?.foreground??components(foreground,w,h),fallback=new Map<number,number>(),textNeighbor=new Map<number,number>();
   for(const r of foregroundCC.regions)if(r.color===1) {
     const candidates=new Map<number,number>();for(const i of r.pixels)if(votes[i]>=0)candidates.set(votes[i],(candidates.get(votes[i])!||0)+1);
     const anatomy=[...candidates.keys()].some(id=>['手','手臂','腿','袜子','鞋','鞋带'].includes(parts[id].part));
@@ -131,7 +131,8 @@ export function voteParts(purified: Pick<Purified,"labels"|"palette"|"transparen
     face.owner=id;
   }
   // 无面黑块（实心手臂/腿等）只能由部件掩码投票提供内部种子，边界仍取原黑像素。
-  const seeds: number[][]=parts.map(()=>[]),inkRadius=distanceTransform(Uint8Array.from(labels,c=>c===black?1:0),w,h);for(const f of faces)for(const i of f.pixels){owners[i]=f.owner;seeds[f.owner].push(i);}
+  const ink=new Uint8Array(N);for(let i=0;i<N;i++)if(labels[i]===black)ink[i]=1;
+  const seeds: number[][]=parts.map(()=>[]),inkRadius=distanceTransform(ink,w,h);for(const f of faces)for(const i of f.pixels){owners[i]=f.owner;seeds[f.owner].push(i);}
   // 未检测的粗黑主体也必须有种子，否则整片黑网会被邻近的手臂/鞋面吞并。
   for(let i=0;i<N;i++)if(!pureGeometry&&labels[i]===black&&votes[i]<0&&inkRadius[i]>=2.5) {
     const connected=foregroundCC.ids[i];let id=fallback.get(connected)!;
@@ -172,7 +173,9 @@ export function voteParts(purified: Pick<Purified,"labels"|"palette"|"transparen
   const pixelCounts=parts.map(()=>0);for(const o of owners)if(o>=0)pixelCounts[o]++;
   const active=parts.filter(p=>pixelCounts[p.index]>0).map(p=>({...p,pixels:pixelCounts[p.index]}));
   const diagnosticsExtra={foregroundCount,fallbackOnlyMasks,bodyGroups:active.filter(p=>p.part==='主体').length};
-  return {...(pureGeometry?{pureGeometry:true}:{}),parts:active,allParts:parts,owners,votes,faces,foreground,background,black,white,ties,cc,diagnostics:{...diagnosticsExtra,maskPixelsWithoutVote:Array.from(foreground).reduce((s,v,i)=>s+(v&&votes[i]<0?1:0),0),unassignedBlack:Array.from(labels).reduce((s,c,i)=>s+(c===black&&owners[i]<0?1:0),0),boundary:pureGeometry?'框只投票；最终按原图颜色连通面归属，小框优先，大框补空':'SAM 只投票；最终由主色连通面及其最近黑像素决定，不沿 SAM 边界描线'}};
+  let maskPixelsWithoutVote=0,unassignedBlack=0;
+  for(let i=0;i<N;i++){if(foreground[i]&&votes[i]<0)maskPixelsWithoutVote++;if(labels[i]===black&&owners[i]<0)unassignedBlack++;}
+  return {...(pureGeometry?{pureGeometry:true}:{}),parts:active,allParts:parts,owners,votes,faces,foreground,background,black,white,ties,cc,diagnostics:{...diagnosticsExtra,maskPixelsWithoutVote,unassignedBlack,boundary:pureGeometry?'框只投票；最终按原图颜色连通面归属，小框优先，大框补空':'SAM 只投票；最终由主色连通面及其最近黑像素决定，不沿 SAM 边界描线'}};
 }
 export function inferLayers(state: PartState,labels: Int16Array,w: number,h: number): LayerOrder {
   const {parts,allParts,owners,black}=state,pairs=new Map<string,{a:number;b:number;boundaryPixels:number}>();

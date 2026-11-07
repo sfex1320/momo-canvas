@@ -1,0 +1,204 @@
+{
+  "measuredAt": "2026-11-06T16:51:51.326Z",
+  "baseline": "2f6083e",
+  "productionSourceHashesMatch": true,
+  "allRequiredGatesPassed": false,
+  "taskSpecificRuntime": {
+    "command": "node scripts/test-run-chips-runtime.mjs",
+    "exitCode": 0,
+    "checks": 21,
+    "log": "work/build-cache/p13-runchips/run-chips-final.log",
+    "measuredAt": "2026-11-06T16:49:39.552Z"
+  },
+  "typecheck": {
+    "command": "node node_modules/typescript/bin/tsc --noEmit",
+    "exitCode": 0,
+    "alsoVerifiedByBuild": true
+  },
+  "build": {
+    "command": "npm run build -- --configLoader runner --outDir work/build-cache/p13-runchips/dist",
+    "exitCode": 0,
+    "viteModules": 1229,
+    "viteSeconds": 18.75,
+    "log": "work/build-cache/p13-runchips/build.log"
+  },
+  "regressions": [
+    {
+      "file": "scripts/test-run-window.mjs",
+      "exitCode": 0,
+      "durationMs": 401,
+      "log": "G:/Project/momo-wt/p13-runchips/work/build-cache/p13-runchips/test-run-window.log",
+      "adaptations": "仅缓存副本：TEMP/TMP/TMPDIR 与旧证据路径转到本任务 G 盘目录；断言不变",
+      "baseline": false
+    },
+    {
+      "file": "scripts/test-run-task-coverage.mjs",
+      "exitCode": 1,
+      "durationMs": 3654,
+      "log": "G:/Project/momo-wt/p13-runchips/work/build-cache/p13-runchips/test-run-task-coverage.log",
+      "adaptations": "仅缓存副本：TEMP/TMP/TMPDIR 与旧证据路径转到本任务 G 盘目录；断言不变",
+      "baseline": false
+    },
+    {
+      "file": "scripts/test-background-run.mjs",
+      "exitCode": 0,
+      "durationMs": 932,
+      "log": "G:/Project/momo-wt/p13-runchips/work/build-cache/p13-runchips/test-background-run.log",
+      "adaptations": "仅缓存副本：TEMP/TMP/TMPDIR 与旧证据路径转到本任务 G 盘目录；断言不变",
+      "baseline": false
+    },
+    {
+      "file": "scripts/test-background-stage.mjs",
+      "exitCode": 0,
+      "durationMs": 586,
+      "log": "G:/Project/momo-wt/p13-runchips/work/build-cache/p13-runchips/test-background-stage.log",
+      "adaptations": "仅缓存副本：TEMP/TMP/TMPDIR 与旧证据路径转到本任务 G 盘目录；断言不变",
+      "baseline": false
+    },
+    {
+      "file": "scripts/test-quick-elements.mjs",
+      "exitCode": 0,
+      "durationMs": 413,
+      "log": "G:/Project/momo-wt/p13-runchips/work/build-cache/p13-runchips/test-quick-elements.log",
+      "adaptations": "仅缓存副本：TEMP/TMP/TMPDIR 与旧证据路径转到本任务 G 盘目录；断言不变",
+      "baseline": false
+    },
+    {
+      "file": "scripts/qa/background-run.mjs",
+      "exitCode": 1,
+      "durationMs": 29334,
+      "log": "G:/Project/momo-wt/p13-runchips/work/build-cache/p13-runchips/background-run.log",
+      "adaptations": "仅缓存副本：TEMP/TMP/TMPDIR 与旧证据路径转到本任务 G 盘目录；断言不变",
+      "baseline": false
+    },
+    {
+      "file": "scripts/qa/run-window.mjs",
+      "exitCode": 1,
+      "durationMs": 3880,
+      "log": "G:/Project/momo-wt/p13-runchips/work/build-cache/p13-runchips/run-window.log",
+      "adaptations": "仅缓存副本：TEMP/TMP/TMPDIR 与旧证据路径转到本任务 G 盘目录；断言不变",
+      "baseline": false
+    },
+    {
+      "file": "scripts/qa/run-window-precision.mjs",
+      "exitCode": 1,
+      "durationMs": 15601,
+      "log": "G:/Project/momo-wt/p13-runchips/work/build-cache/p13-runchips/run-window-precision.log",
+      "adaptations": "仅缓存副本：TEMP/TMP/TMPDIR 与旧证据路径转到本任务 G 盘目录；断言不变",
+      "baseline": false
+    },
+    {
+      "file": "scripts/qa/run-window-visual.mjs",
+      "exitCode": 0,
+      "durationMs": 11201,
+      "log": "G:/Project/momo-wt/p13-runchips/work/build-cache/p13-runchips/run-window-visual.log",
+      "adaptations": "仅缓存副本：TEMP/TMP/TMPDIR 与旧证据路径转到本任务 G 盘目录；断言不变",
+      "baseline": false
+    },
+    {
+      "file": "scripts/test-quick-elements-runtime.mjs",
+      "exitCode": 0,
+      "durationMs": 121319,
+      "log": "G:/Project/momo-wt/p13-runchips/work/build-cache/p13-runchips/test-quick-elements-runtime.log",
+      "adaptations": "仅缓存副本：TEMP/TMP/TMPDIR 与旧证据路径转到本任务 G 盘目录；断言不变",
+      "baseline": false
+    }
+  ],
+  "baselineFailures": [
+    {
+      "file": "scripts/test-run-task-coverage.mjs",
+      "baselineExit": 1,
+      "currentExit": 1,
+      "sameNormalizedLog": true,
+      "error": "AssertionError [ERR_ASSERTION]: 长任务入口发生变化：请登记/核对新入口后更新覆盖清单，不可静默放过",
+      "baselineLog": "G:/Project/momo-wt/p13-runchips/work/build-cache/p13-runchips/test-run-task-coverage-baseline.log",
+      "currentLog": "G:/Project/momo-wt/p13-runchips/work/build-cache/p13-runchips/test-run-task-coverage.log",
+      "originalTestUnchangedIgnoringEol": true
+    },
+    {
+      "file": "scripts/qa/background-run.mjs",
+      "baselineExit": 1,
+      "currentExit": 1,
+      "sameNormalizedLog": true,
+      "error": "locator.click: Timeout 20000ms exceeded.",
+      "baselineLog": "G:/Project/momo-wt/p13-runchips/work/build-cache/p13-runchips/background-run-baseline.log",
+      "currentLog": "G:/Project/momo-wt/p13-runchips/work/build-cache/p13-runchips/background-run.log",
+      "originalTestUnchangedIgnoringEol": true
+    },
+    {
+      "file": "scripts/qa/run-window.mjs",
+      "baselineExit": 1,
+      "currentExit": 1,
+      "sameNormalizedLog": true,
+      "error": "ReferenceError: step is not defined",
+      "baselineLog": "G:/Project/momo-wt/p13-runchips/work/build-cache/p13-runchips/run-window-baseline.log",
+      "currentLog": "G:/Project/momo-wt/p13-runchips/work/build-cache/p13-runchips/run-window.log",
+      "originalTestUnchangedIgnoringEol": true
+    },
+    {
+      "file": "scripts/qa/run-window-precision.mjs",
+      "baselineExit": 1,
+      "currentExit": 1,
+      "sameNormalizedLog": true,
+      "error": "locator.click: Timeout 12000ms exceeded.",
+      "baselineLog": "G:/Project/momo-wt/p13-runchips/work/build-cache/p13-runchips/run-window-precision-baseline.log",
+      "currentLog": "G:/Project/momo-wt/p13-runchips/work/build-cache/p13-runchips/run-window-precision.log",
+      "originalTestUnchangedIgnoringEol": true
+    }
+  ],
+  "metrics": {
+    "baseline": {
+      "commit": "2f6083e",
+      "viewingDurationMs": 48000,
+      "notices": 0,
+      "viewed": true
+    },
+    "viewingCompletion": {
+      "durationMs": 48000,
+      "toasts": [
+        {
+          "msg": "矢量重建已完成 · 用时 48 秒",
+          "type": "ok"
+        }
+      ],
+      "recent": [
+        {
+          "viewed": true,
+          "status": "succeeded"
+        }
+      ]
+    },
+    "progressUpdates": {
+      "count": 100,
+      "canvasRenders": 0,
+      "monitorRenders": 0,
+      "listRenders": 0,
+      "chipRenders": 100
+    },
+    "quickPercent": {
+      "values": [
+        0,
+        50,
+        100
+      ],
+      "status": [
+        "done",
+        "done"
+      ],
+      "unchanged": true
+    },
+    "layoutCases": 12
+  },
+  "limitations": [
+    "4 项旧回归当前/基线均退出 1，日志归一化后一致，未放宽断言",
+    "原生桌面 GUI 未验收；隔离浏览器解除 SysMonitor 原生显示门槛，图库/助手为同尺寸表面",
+    "无真实付费模型请求、无 AppData 读写、无 MOMO 启动/重启、无提交/推送"
+  ],
+  "evidenceFiles": [
+    "chips-black.png",
+    "chips-completed.png",
+    "chips-dark.png",
+    "chips-light.png",
+    "chips-narrow.png"
+  ]
+}

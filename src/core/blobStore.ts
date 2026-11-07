@@ -89,7 +89,7 @@ async function readBlob(hash: string): Promise<string | undefined> {
 }
 
 /** 深走结构：字符串命中条件时经 fn 替换（异步），其余原样拷贝 */
-async function walk(v: unknown, fn: (s: string) => Promise<unknown>): Promise<unknown> {
+async function walk(v: unknown, fn: (s: string) => Promise<unknown>, textConversion=false): Promise<unknown> {
   if (typeof v === "string") return fn(v);
   if (Array.isArray(v)) {
     const out = new Array(v.length);
@@ -98,7 +98,10 @@ async function walk(v: unknown, fn: (s: string) => Promise<unknown>): Promise<un
   }
   if (v && typeof v === "object") {
     const out: Record<string, unknown> = {};
-    for (const [k, val] of Object.entries(v)) out[k] = await walk(val, fn);
+    for (const [k, val] of Object.entries(v)) {
+      if(textConversion&&k==='rendered')continue;
+      out[k] = await walk(val, fn, k==='textConversion');
+    }
     return out;
   }
   return v;
@@ -110,7 +113,7 @@ const boardSnapshots = new WeakMap<object, BlobSnapshot>();
 /** 当刻同步复制容器；未知大字符串留占位，异步阶段只读待办，不再读源状态。 */
 function capture(v: unknown, root = false, captured = new WeakMap<object, BlobSnapshot>()): BlobSnapshot {
   const snapshot: BlobSnapshot = { value: undefined, pending: [], children: [] };
-  const copy = (value: unknown, put: (v: unknown) => void, top = false, boards = false): void => {
+  const copy = (value: unknown, put: (v: unknown) => void, top = false, boards = false, textConversion = false): void => {
     if (typeof value === "string") {
       if (!isTauri || value.length < BIG || !value.startsWith("data:")) { put(value); return; }
       const hash = cached(hashCache, value);
@@ -125,6 +128,7 @@ function capture(v: unknown, root = false, captured = new WeakMap<object, BlobSn
     } else if (value && typeof value === "object") {
       const out: Record<string, unknown> = {}; put(out);
       for (const [key, val] of Object.entries(value)) {
+        if(textConversion&&key==='rendered')continue;
         if (boards && val && typeof val === "object") {
           let child = boardSnapshots.get(val) ?? captured.get(val);
           if (!child) {
@@ -133,7 +137,7 @@ function capture(v: unknown, root = false, captured = new WeakMap<object, BlobSn
             ready.publish = () => { boardSnapshots.set(val, ready); };
           }
           out[key] = child.value; snapshot.children.push(child);
-        } else copy(val, v => { out[key] = v; }, false, top && (key === "boards" || key === "archived"));
+        } else copy(val, v => { out[key] = v; }, false, top && (key === "boards" || key === "archived"), key === "textConversion");
       }
     } else put(value);
   };
@@ -168,7 +172,7 @@ export async function externalizeBoards<T>(shape: T, ready?: () => Promise<void>
 
 /** 载入后调用：momoblob 引用 → 原文（文件缺失回填 undefined） */
 export async function hydrateBoards<T>(shape: T): Promise<T> {
-  if (!isTauri) return shape;
+  if (!isTauri) return await walk(shape, async s=>s) as T;
   return (await walk(shape, async (s) => {
     if (!s.startsWith(REF_PREFIX)) return s;
     const content = await readBlob(s.slice(REF_PREFIX.length));

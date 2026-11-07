@@ -1,0 +1,861 @@
+{
+  "checks": [
+    {
+      "name": "符号和表情自动 ignored，Unicode 字母/数字/货币保留",
+      "pass": true,
+      "details": {
+        "ignored": [
+          "🎉",
+          "-",
+          "… • + ="
+        ],
+        "texts": [
+          "￥",
+          "$",
+          "€",
+          "１２３",
+          "中文",
+          "café",
+          "Ω"
+        ]
+      }
+    },
+    {
+      "name": "手动恢复仍可采用符号行",
+      "pass": true
+    },
+    {
+      "name": "真实 complex-41 四组跨部件重复去除",
+      "pass": true,
+      "details": [
+        {
+          "sample": "autumn",
+          "before": 2,
+          "after": 2,
+          "removed": [],
+          "kept": [
+            {
+              "itemId": "whole-sheet",
+              "textId": "0",
+              "text": "秋日"
+            },
+            {
+              "itemId": "whole-sheet",
+              "textId": "1",
+              "text": "限定美好"
+            }
+          ]
+        },
+        {
+          "sample": "complex-41",
+          "before": 22,
+          "after": 18,
+          "removed": [
+            {
+              "index": 3,
+              "text": "日子"
+            },
+            {
+              "index": 10,
+              "text": "89"
+            },
+            {
+              "index": 15,
+              "text": "每日限量100份"
+            },
+            {
+              "index": 16,
+              "text": "满199包邮"
+            }
+          ],
+          "kept": [
+            {
+              "itemId": "USHBqdmJ5v",
+              "textId": "0",
+              "text": "日咖啡节"
+            },
+            {
+              "itemId": "iOSIwDCMqU",
+              "textId": "1",
+              "text": "日胡慢注感"
+            },
+            {
+              "itemId": "RDelsbIUb9",
+              "textId": "2",
+              "text": "把慢"
+            },
+            {
+              "itemId": "AnpW_wWHxx",
+              "textId": "4",
+              "text": "慢冲开"
+            },
+            {
+              "itemId": "cjUuRTpbaV",
+              "textId": "5",
+              "text": "日子"
+            },
+            {
+              "itemId": "OIWWixW5vx",
+              "textId": "6",
+              "text": "第"
+            },
+            {
+              "itemId": "TZZ8259Aq1",
+              "textId": "7",
+              "text": "件半价"
+            },
+            {
+              "itemId": "Y_7uvQ103A",
+              "textId": "8",
+              "text": "9"
+            },
+            {
+              "itemId": "LE2zJEKuRD",
+              "textId": "9",
+              "text": "精品芦与巷"
+            },
+            {
+              "itemId": "r3E2Wke8rh",
+              "textId": "11",
+              "text": "活动时间"
+            },
+            {
+              "itemId": "r3E2Wke8rh",
+              "textId": "12",
+              "text": "￥"
+            },
+            {
+              "itemId": "r3E2Wke8rh",
+              "textId": "13",
+              "text": "预证开顾门"
+            },
+            {
+              "itemId": "r3E2Wke8rh",
+              "textId": "14",
+              "text": "10.01—10.07"
+            },
+            {
+              "itemId": "r3E2Wke8rh",
+              "textId": "17",
+              "text": "新客立减20元"
+            },
+            {
+              "itemId": "r3E2Wke8rh",
+              "textId": "18",
+              "text": "门店与线上同步"
+            },
+            {
+              "itemId": "hdKL78nKP-",
+              "textId": "19",
+              "text": "89"
+            },
+            {
+              "itemId": "gRaKqsKxK0",
+              "textId": "20",
+              "text": "每日限量100份"
+            },
+            {
+              "itemId": "CR3JZOaHFU",
+              "textId": "21",
+              "text": "满199包邮"
+            }
+          ]
+        },
+        {
+          "sample": "complex-42",
+          "before": 2,
+          "after": 2,
+          "removed": [],
+          "kept": [
+            {
+              "itemId": "Eh6Koo13ws",
+              "textId": "0",
+              "text": "香遇秋光"
+            },
+            {
+              "itemId": "Pu_kVptwO8",
+              "textId": "1",
+              "text": "50mL/￥299"
+            }
+          ]
+        },
+        {
+          "sample": "complex-43",
+          "before": 16,
+          "after": 16,
+          "removed": [],
+          "kept": [
+            {
+              "itemId": "K2uH72fCrq",
+              "textId": "0",
+              "text": "早晚养护三重奏"
+            },
+            {
+              "itemId": "kIUsMEZVFI",
+              "textId": "1",
+              "text": "早晚养护三重奏"
+            },
+            {
+              "itemId": "txaokk9msx",
+              "textId": "2",
+              "text": "按肤况搭配你的日"
+            },
+            {
+              "itemId": "I2RI1CFkI5",
+              "textId": "3",
+              "text": "REΛRE"
+            },
+            {
+              "itemId": "I2RI1CFkI5",
+              "textId": "4",
+              "text": "JOLLDG"
+            },
+            {
+              "itemId": "I2RI1CFkI5",
+              "textId": "5",
+              "text": "SIRCEEAAGAIADNG"
+            },
+            {
+              "itemId": "iawo2ZqOuA",
+              "textId": "6",
+              "text": "PEIRE"
+            },
+            {
+              "itemId": "iawo2ZqOuA",
+              "textId": "7",
+              "text": "10 LU2E"
+            },
+            {
+              "itemId": "3cEDWQGh3m",
+              "textId": "8",
+              "text": "PEΛDE"
+            },
+            {
+              "itemId": "3cEDWQGh3m",
+              "textId": "9",
+              "text": "1OLIDE"
+            },
+            {
+              "itemId": "2pvT8szGLf",
+              "textId": "10",
+              "text": "01"
+            },
+            {
+              "itemId": "13f4k1_4Vp",
+              "textId": "11",
+              "text": "精华"
+            },
+            {
+              "itemId": "Ike7FO0k7K",
+              "textId": "12",
+              "text": "面霜"
+            },
+            {
+              "itemId": "a_XfNMrrQz",
+              "textId": "13",
+              "text": "乳液"
+            },
+            {
+              "itemId": "MhgB80e9I4",
+              "textId": "14",
+              "text": "用拿茂/大"
+            },
+            {
+              "itemId": "hYi7SlMbRZ",
+              "textId": "15",
+              "text": "痛糍椎湿/膩大"
+            }
+          ]
+        },
+        {
+          "sample": "complex-44",
+          "before": 18,
+          "after": 18,
+          "removed": [],
+          "kept": [
+            {
+              "itemId": "nnZvR_tdTa",
+              "textId": "0",
+              "text": "二余路线·随心出发"
+            },
+            {
+              "itemId": "Se-XiBHgyN",
+              "textId": "1",
+              "text": "把周末交给山海"
+            },
+            {
+              "itemId": "PCHWvp4vLp",
+              "textId": "2",
+              "text": "随心出发"
+            },
+            {
+              "itemId": "JNvCBjlmE1",
+              "textId": "3",
+              "text": "谷漫步"
+            },
+            {
+              "itemId": "nw4xNHQzqH",
+              "textId": "4",
+              "text": "02"
+            },
+            {
+              "itemId": "9wG0pA8DPd",
+              "textId": "5",
+              "text": "灯塔日"
+            },
+            {
+              "itemId": "ZIIoJQFxMD",
+              "textId": "6",
+              "text": "03"
+            },
+            {
+              "itemId": "OBQIPGFtRd",
+              "textId": "7",
+              "text": "森林小住"
+            },
+            {
+              "itemId": "T-_JYDcbYd",
+              "textId": "8",
+              "text": "展心线的角与交果，离天革，"
+            },
+            {
+              "itemId": "FiZb6pssqX",
+              "textId": "9",
+              "text": "月蕉息，"
+            },
+            {
+              "itemId": "P1n00vPmHA",
+              "textId": "10",
+              "text": "，来出去商底两测，"
+            },
+            {
+              "itemId": "venikN9iKR",
+              "textId": "11",
+              "text": "三菱缩鱼至生艺满芯大：黑亚摩航伏。"
+            },
+            {
+              "itemId": "venikN9iKR",
+              "textId": "12",
+              "text": "夫弱露度的缺建失一美。"
+            },
+            {
+              "itemId": "pKTiNfqRcr",
+              "textId": "13",
+              "text": "两天一夜"
+            },
+            {
+              "itemId": "NunNN-B-Ln",
+              "textId": "14",
+              "text": "￥699"
+            },
+            {
+              "itemId": "NunNN-B-Ln",
+              "textId": "15",
+              "text": "起"
+            },
+            {
+              "itemId": "ChbhVXkJZr",
+              "textId": "16",
+              "text": "含交通与住宿"
+            },
+            {
+              "itemId": "LGmuFPDKN-",
+              "textId": "17",
+              "text": "每周五出发"
+            }
+          ]
+        },
+        {
+          "sample": "complex-45",
+          "before": 14,
+          "after": 14,
+          "removed": [],
+          "kept": [
+            {
+              "itemId": "b3vGzSt8Iv",
+              "textId": "0",
+              "text": "器物"
+            },
+            {
+              "itemId": "4_Aw_tq-gH",
+              "textId": "1",
+              "text": "之间"
+            },
+            {
+              "itemId": "ZyyIO68BWi",
+              "textId": "2",
+              "text": "界贵有这厦既谷模个真卅有"
+            },
+            {
+              "itemId": "oO-2xgDHYW",
+              "textId": "3",
+              "text": "代陶艺特展"
+            },
+            {
+              "itemId": "UjU4JC9mQi",
+              "textId": "4",
+              "text": "以双手感受泥土的温度"
+            },
+            {
+              "itemId": "UjU4JC9mQi",
+              "textId": "5",
+              "text": "看见日常器物的另一种可能"
+            },
+            {
+              "itemId": "KZRUBOwR33",
+              "textId": "6",
+              "text": "手作现场"
+            },
+            {
+              "itemId": "z7vlAV_E3E",
+              "textId": "7",
+              "text": "V"
+            },
+            {
+              "itemId": "z7vlAV_E3E",
+              "textId": "8",
+              "text": "01一手前，腿上手止德通自，"
+            },
+            {
+              "itemId": "CtXoVgXvLy",
+              "textId": "9",
+              "text": "02—直用核物的远开生，，"
+            },
+            {
+              "itemId": "CtXoVgXvLy",
+              "textId": "10",
+              "text": "上、绿入出烫灵针·层+饺，婆均学头拘。"
+            },
+            {
+              "itemId": "CtXoVgXvLy",
+              "textId": "11",
+              "text": "02"
+            },
+            {
+              "itemId": "CtXoVgXvLy",
+              "textId": "12",
+              "text": "十刻奏详率二种可能。"
+            },
+            {
+              "itemId": "2mhW13R0z9",
+              "textId": "13",
+              "text": "3生活美学"
+            }
+          ]
+        },
+        {
+          "sample": "exhibition",
+          "before": 18,
+          "after": 18,
+          "removed": [],
+          "kept": [
+            {
+              "itemId": "XIUVNfnO4J",
+              "textId": "0",
+              "text": "共创辉煌"
+            },
+            {
+              "itemId": "zGVi9GzlYM",
+              "textId": "1",
+              "text": "20周年盛典"
+            },
+            {
+              "itemId": "zGVi9GzlYM",
+              "textId": "2",
+              "text": "一起耀未来"
+            },
+            {
+              "itemId": "zGVi9GzlYM",
+              "textId": "3",
+              "text": "Together Toward the Future"
+            },
+            {
+              "itemId": "zGVi9GzlYM",
+              "textId": "4",
+              "text": "2027企业年度盛典"
+            },
+            {
+              "itemId": "IMsl9m0-XJ",
+              "textId": "5",
+              "text": "2027"
+            },
+            {
+              "itemId": "IMsl9m0-XJ",
+              "textId": "6",
+              "text": "感恩同行"
+            },
+            {
+              "itemId": "IMsl9m0-XJ",
+              "textId": "7",
+              "text": "Together Always"
+            },
+            {
+              "itemId": "y4nTEEF-hM",
+              "textId": "8",
+              "text": "羊年大吉"
+            },
+            {
+              "itemId": "y4nTEEF-hM",
+              "textId": "9",
+              "text": "逐梦前行"
+            },
+            {
+              "itemId": "y4nTEEF-hM",
+              "textId": "10",
+              "text": "Happy New Year"
+            },
+            {
+              "itemId": "y4nTEEF-hM",
+              "textId": "11",
+              "text": "7"
+            },
+            {
+              "itemId": "9Ke4O_eMks",
+              "textId": "12",
+              "text": "🎉"
+            },
+            {
+              "itemId": "7F7VQfH6q7",
+              "textId": "13",
+              "text": "启航新征程"
+            },
+            {
+              "itemId": "7F7VQfH6q7",
+              "textId": "14",
+              "text": "携手并进温情相伴"
+            },
+            {
+              "itemId": "7OQnWBX19b",
+              "textId": "15",
+              "text": "2"
+            },
+            {
+              "itemId": "05bW-2CZ3U",
+              "textId": "16",
+              "text": "0"
+            },
+            {
+              "itemId": "cVLq098X7X",
+              "textId": "17",
+              "text": "2"
+            }
+          ]
+        },
+        {
+          "sample": "gongfu",
+          "before": 14,
+          "after": 14,
+          "removed": [],
+          "kept": [
+            {
+              "itemId": "aWedp57I3B",
+              "textId": "0",
+              "text": "2027"
+            },
+            {
+              "itemId": "aWedp57I3B",
+              "textId": "1",
+              "text": "梦想正燃"
+            },
+            {
+              "itemId": "aWedp57I3B",
+              "textId": "2",
+              "text": "年度盛典"
+            },
+            {
+              "itemId": "aWedp57I3B",
+              "textId": "3",
+              "text": "致敬每一位"
+            },
+            {
+              "itemId": "aWedp57I3B",
+              "textId": "4",
+              "text": "出色的你"
+            },
+            {
+              "itemId": "w60ZNJuiS0",
+              "textId": "5",
+              "text": "因你闪耀"
+            },
+            {
+              "itemId": "w60ZNJuiS0",
+              "textId": "6",
+              "text": "Together Toward the Future"
+            },
+            {
+              "itemId": "w60ZNJuiS0",
+              "textId": "7",
+              "text": "拾光逐梦年度盛典"
+            },
+            {
+              "itemId": "JOmfSkqTnx",
+              "textId": "8",
+              "text": "共赴新程"
+            },
+            {
+              "itemId": "JOmfSkqTnx",
+              "textId": "9",
+              "text": "再启新篇"
+            },
+            {
+              "itemId": "JOmfSkqTnx",
+              "textId": "10",
+              "text": "Happy Nevr Year"
+            },
+            {
+              "itemId": "n3YCOLzFcR",
+              "textId": "11",
+              "text": "2027"
+            },
+            {
+              "itemId": "n3YCOLzFcR",
+              "textId": "12",
+              "text": "Happy Year Of The Sheep"
+            },
+            {
+              "itemId": "G2pHM0gMp8",
+              "textId": "13",
+              "text": "感恩同行"
+            }
+          ]
+        },
+        {
+          "sample": "no-text-control",
+          "before": 0,
+          "after": 0,
+          "removed": [],
+          "kept": []
+        },
+        {
+          "sample": "text-control",
+          "before": 3,
+          "after": 3,
+          "removed": [],
+          "kept": [
+            {
+              "itemId": "B-aTl3yLGX",
+              "textId": "0",
+              "text": "2"
+            },
+            {
+              "itemId": "ieJHFd1cf4",
+              "textId": "1",
+              "text": "0"
+            },
+            {
+              "itemId": "8Ej61svVkn",
+              "textId": "2",
+              "text": "2"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "真实 complex-44 交叠仅44.19%，严格遵守70%门槛",
+      "pass": true,
+      "details": {
+        "coverage": 0.4418604651162791,
+        "unresolved": "二余路线·随心出发 / 随心出发 未达到指定几何门槛"
+      }
+    },
+    {
+      "name": "规范化等长取最上层，调序立即改归属，70%边界不变",
+      "pass": true
+    },
+    {
+      "name": "最长内容移到最上层的部件与文字ID，内容坐标保留",
+      "pass": true,
+      "details": [
+        {
+          "itemId": "b",
+          "textId": "inner",
+          "box": [
+            0,
+            0,
+            100,
+            20
+          ],
+          "text": "满199包邮",
+          "index": 0
+        }
+      ]
+    },
+    {
+      "name": "隐藏行不参与比较且原样输出，取消隐藏恢复去重",
+      "pass": true
+    },
+    {
+      "name": "无重叠原数组不变，同部件和不相符文字不去重",
+      "pass": true
+    },
+    {
+      "name": "全角￥按中文兜底，Times 不可用先试标准字体",
+      "pass": true
+    },
+    {
+      "name": "记录的装饰误选不能靠相对规则入选",
+      "pass": true,
+      "details": [
+        {
+          "sample": "complex-41",
+          "text": "日胡慢注感",
+          "font": {
+            "family": "ZCOOL KuaiLe",
+            "postScriptName": "ZCOOLKuaiLe",
+            "fallback": false,
+            "distance": 0.8415629994086598
+          },
+          "accepted": false
+        },
+        {
+          "sample": "complex-41",
+          "text": "精品芦与巷",
+          "font": {
+            "family": "ZCOOL_KuHei",
+            "postScriptName": "ZCOOL_KuHei",
+            "fallback": false,
+            "distance": 0.9301759514729588
+          },
+          "accepted": false
+        },
+        {
+          "sample": "complex-41",
+          "text": "满199包邮",
+          "font": {
+            "family": "zcoolwenyiti",
+            "postScriptName": "zcoolwenyiti",
+            "fallback": false,
+            "distance": 0.8469925460285612
+          },
+          "accepted": false
+        },
+        {
+          "sample": "complex-41",
+          "text": "新客立减20元",
+          "font": {
+            "family": "ZCOOL KuaiLe",
+            "postScriptName": "ZCOOLKuaiLe",
+            "fallback": false,
+            "distance": 0.757661560057605
+          },
+          "accepted": false
+        },
+        {
+          "sample": "complex-43",
+          "text": "用拿茂/大",
+          "font": {
+            "family": "ZCOOL_KuHei",
+            "postScriptName": "ZCOOL_KuHei",
+            "fallback": false,
+            "distance": 1.0564904924734753
+          },
+          "accepted": false
+        },
+        {
+          "sample": "complex-44",
+          "text": "二余路线·随心出发",
+          "font": {
+            "family": "zcool-gdh",
+            "postScriptName": "zcool-gdh",
+            "fallback": false,
+            "distance": 0.7689658454305832
+          },
+          "accepted": false
+        },
+        {
+          "sample": "complex-44",
+          "text": "展心线的角与交果，离天革，",
+          "font": {
+            "family": "ZCOOL_KuHei",
+            "postScriptName": "ZCOOL_KuHei",
+            "fallback": false,
+            "distance": 0.8329816276738742
+          },
+          "accepted": false
+        },
+        {
+          "sample": "complex-44",
+          "text": "月蕉息，",
+          "font": {
+            "family": "zcoolqingkehuangyouti",
+            "postScriptName": "zcoolqingkehuangyouti-Regular",
+            "fallback": false,
+            "distance": 0.8822527807830737
+          },
+          "accepted": false
+        },
+        {
+          "sample": "complex-44",
+          "text": "，来出去商底两测，",
+          "font": {
+            "family": "zcool-gdh",
+            "postScriptName": "zcool-gdh",
+            "fallback": false,
+            "distance": 0.8273619327084253
+          },
+          "accepted": false
+        },
+        {
+          "sample": "complex-45",
+          "text": "代陶艺特展",
+          "font": {
+            "family": "zcool-gdh",
+            "postScriptName": "zcool-gdh",
+            "fallback": false,
+            "distance": 0.8984703051399733
+          },
+          "accepted": false
+        },
+        {
+          "sample": "complex-45",
+          "text": "01一手前，腿上手止德通自，",
+          "font": {
+            "family": "ZCOOL KuaiLe",
+            "postScriptName": "ZCOOLKuaiLe",
+            "fallback": false,
+            "distance": 0.8667526657437925
+          },
+          "accepted": false
+        },
+        {
+          "sample": "complex-45",
+          "text": "上、绿入出烫灵针·层+饺，婆均学头拘。",
+          "font": {
+            "family": "zcoolqingkehuangyouti",
+            "postScriptName": "zcoolqingkehuangyouti-Regular",
+            "fallback": false,
+            "distance": 0.8243017412903066
+          },
+          "accepted": false
+        },
+        {
+          "sample": "complex-45",
+          "text": "3生活美学",
+          "font": {
+            "family": "zcoolqingkehuangyouti",
+            "postScriptName": "zcoolqingkehuangyouti-Regular",
+            "fallback": false,
+            "distance": 1.0385422718232655
+          },
+          "accepted": false
+        },
+        {
+          "sample": "gongfu",
+          "text": "拾光逐梦年度盛典",
+          "font": {
+            "family": "zcool-gdh",
+            "postScriptName": "zcool-gdh",
+            "fallback": false,
+            "distance": 0.8296351907061186
+          },
+          "accepted": false
+        }
+      ]
+    },
+    {
+      "name": "跳过装饰首项继续普通候选；装饰绝对命中保留",
+      "pass": true
+    }
+  ]
+}

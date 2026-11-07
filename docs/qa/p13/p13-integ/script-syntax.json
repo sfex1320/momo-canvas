@@ -1,0 +1,405 @@
+{
+  "checkedAt": "2026-11-06T20:40:34.138Z",
+  "total": 78,
+  "failed": 0,
+  "eolChanges": [],
+  "rows": [
+    {
+      "file": "scripts/p11-runtime-harness.mjs",
+      "exitCode": 0,
+      "sha256": "ca50528f765af210ed8b78f259fe700db6d3b776f77cdeb1bc16a1be60a2ba2b"
+    },
+    {
+      "file": "scripts/p12-group-harness.mjs",
+      "exitCode": 0,
+      "sha256": "427964090e31230d67be090f6e4710291b2f999bcde658cb1e702a3270c1e524"
+    },
+    {
+      "file": "scripts/p12-native-pdf.mjs",
+      "exitCode": 0,
+      "sha256": "b701ca7106b362c953cc14cecb64bddb1cf9246e2505fc8ea559b7178840bbce"
+    },
+    {
+      "file": "scripts/p13-pdf-native.mjs",
+      "exitCode": 0,
+      "sha256": "bca7e7bda6323fa37ee23bb01aeffccb012608d5c5903754b0351553c8b34e78"
+    },
+    {
+      "file": "scripts/p13-speed-harness.mjs",
+      "exitCode": 0,
+      "sha256": "97a887b4a46cffe7fa7f53106d5a179b8d3b64374cd33e7f22d9c2062185a03b"
+    },
+    {
+      "file": "scripts/qa/p13-cargo-options.mjs",
+      "exitCode": 0,
+      "sha256": "bb320b302df91125864254c05de4c6d34b4ac436f71d68fe687ba6dc84709394"
+    },
+    {
+      "file": "scripts/qa/p13-integ-serve.mjs",
+      "exitCode": 0,
+      "sha256": "9dd74a9f62fa405488217ce1c863be21e1b2ac5191cf58a192f341d3ba801f02"
+    },
+    {
+      "file": "scripts/qa/p13-integ-vite.mjs",
+      "exitCode": 0,
+      "sha256": "52c4962cc1d2b70546991949a68b8ae8c8bf8411ae95fcfd16e8cb6a38545222"
+    },
+    {
+      "file": "scripts/qa/p13-parts-runtime.mjs",
+      "exitCode": 0,
+      "sha256": "b419e38e2fc0e4ad06d31cf708844113480ce946f9b665a76b0da17247f44e07"
+    },
+    {
+      "file": "scripts/qa/p13-pdf-byte-contract.mjs",
+      "exitCode": 0,
+      "sha256": "df9fc3fff328359205d254d88f1d6879b100cdc3c15cf03ea783ce04372ff63e"
+    },
+    {
+      "file": "scripts/qa/p13-recognition-harness.mjs",
+      "exitCode": 0,
+      "sha256": "0335956e2f0b66fd75e52596dc1e3069f1d5df1c6b8f2ba5436134d1e6f7a7ef"
+    },
+    {
+      "file": "scripts/qa/p13-text-harness.mjs",
+      "exitCode": 0,
+      "sha256": "2cbe44aba4a7fe6ef8a1b7bb11feb13a45f3107a56524e2aedb44da7e8e84dfc"
+    },
+    {
+      "file": "scripts/qa/parts-detect-p8-fixtures.mjs",
+      "exitCode": 0,
+      "sha256": "fb4a19cc525301fbd8ec4ebb257197f7b3922e79b9a62fa704f92eedb944dce4"
+    },
+    {
+      "file": "scripts/run-p13-integ.mjs",
+      "exitCode": 0,
+      "sha256": "178dfdca2a4f4699c760a2783cd09f4b0c334c1f89d074e5034cd32ab32f8cf8"
+    },
+    {
+      "file": "scripts/test-p13-integration-runtime.mjs",
+      "exitCode": 0,
+      "sha256": "8f2e9343b18097b0767407b070fa6f1daf804fd81a04b428dfe06f57bd2eb7fc"
+    },
+    {
+      "file": "scripts/test-parts-assemble.mjs",
+      "exitCode": 0,
+      "sha256": "d1a88dfeaba0440d00e31df44bb114838e9a5a71fecffc999b79be18f1d37c50"
+    },
+    {
+      "file": "scripts/test-parts-box-lock-runtime.mjs",
+      "exitCode": 0,
+      "sha256": "9634ae95844d8eb26418ffada927fe673b047618d68efab0bcfe9787062c8b35"
+    },
+    {
+      "file": "scripts/test-parts-comfy-engine.mjs",
+      "exitCode": 0,
+      "sha256": "d318c817b3881684c3eae04aafc27311175cb869e716f869e64c6df0c21bb483"
+    },
+    {
+      "file": "scripts/test-parts-comfy-runtime.mjs",
+      "exitCode": 0,
+      "sha256": "51f8c69fe2dfa6eb23bb9c3323580a677d55da679eb62d0a01598f709204d62a"
+    },
+    {
+      "file": "scripts/test-parts-core-perf-runtime.mjs",
+      "exitCode": 0,
+      "sha256": "659ae4ca0a1410f80d23b901c8db1ac6a36288f59b47bfc2ca89619ed2225595"
+    },
+    {
+      "file": "scripts/test-parts-cross-origin.mjs",
+      "exitCode": 0,
+      "sha256": "f7e9ab69880afedecc9a1ef98ce1d51f3a3813734e555410242e71788eda3916"
+    },
+    {
+      "file": "scripts/test-parts-font-files.mjs",
+      "exitCode": 0,
+      "sha256": "6084b6fb63e051b35633ed607245c3ef6e1b373f6755deb53266701d9dff8c81"
+    },
+    {
+      "file": "scripts/test-parts-mask-runtime.mjs",
+      "exitCode": 0,
+      "sha256": "675588f9ae67db3058e9727c7cc7941dd2a3ead9291bd10cb387456c461500c4"
+    },
+    {
+      "file": "scripts/test-parts-mask.mjs",
+      "exitCode": 0,
+      "sha256": "b5ad962c0a1cf4b19ae3f5a9afe7e06567fc3343d7a28aa4217a0afcf4299321"
+    },
+    {
+      "file": "scripts/test-parts-merge-font-order.mjs",
+      "exitCode": 0,
+      "sha256": "680859c66229238a139095d4f0c8be51e8bae5cab734d9988889f98c1de0d989"
+    },
+    {
+      "file": "scripts/test-parts-merge-text.mjs",
+      "exitCode": 0,
+      "sha256": "1d5f515f255d872c2d291f64bc89881b1025470c0150d136230be9de5cace917"
+    },
+    {
+      "file": "scripts/test-parts-nomask-fill.mjs",
+      "exitCode": 0,
+      "sha256": "2114fef109ad41f13edbf9126f6660562564844ef41eec3468ca2fba89e8ab43"
+    },
+    {
+      "file": "scripts/test-parts-ocr-auto-runtime.mjs",
+      "exitCode": 0,
+      "sha256": "1c207b0c5c95fad4f6ae6d81e0d3686bb5e5d43f303353289cecaf065f83c90c"
+    },
+    {
+      "file": "scripts/test-parts-p9a-runtime.mjs",
+      "exitCode": 0,
+      "sha256": "08cdb260d4ce4c90844deac5dbf48f08326a48f417c5f24f2a962aa98e48ef9b"
+    },
+    {
+      "file": "scripts/test-parts-panel-perf-runtime.mjs",
+      "exitCode": 0,
+      "sha256": "38578c62e3714e96bee9727ce0d5ef3a056b3366cb57a124e2ac92120e2be8c9"
+    },
+    {
+      "file": "scripts/test-parts-pdf-font-fallback.mjs",
+      "exitCode": 0,
+      "sha256": "34715a141cdfc1a29014ff5d28f2cfe5b51f211bbf48b47f4e4eedad7b6ac0bf"
+    },
+    {
+      "file": "scripts/test-parts-pdf-layers.mjs",
+      "exitCode": 0,
+      "sha256": "0a23d3a8951836fdaa8aa2cb7cea317fd818aed751496ca4ccc79f203624d241"
+    },
+    {
+      "file": "scripts/test-parts-perf-real-runtime.mjs",
+      "exitCode": 0,
+      "sha256": "150b1cc1c86aa3244f4c2c4105a65a396b8188b939f23b7663041c48c88e2afd"
+    },
+    {
+      "file": "scripts/test-parts-perf-runtime.mjs",
+      "exitCode": 0,
+      "sha256": "1215b8ba763899ba055dd2d11c674aa333f84c8115054a36467e24616f2e5023"
+    },
+    {
+      "file": "scripts/test-parts-pixel-worker.mjs",
+      "exitCode": 0,
+      "sha256": "bebb1b1038b9f3d84285a1353daa09bac80e429babafa79204bc6dc92e01f46d"
+    },
+    {
+      "file": "scripts/test-parts-planar-link-runtime.mjs",
+      "exitCode": 0,
+      "sha256": "adb4bf367e9ee0d3890084f4c3c978fbaab6223855f4bf0fe9f885aeeb3c949f"
+    },
+    {
+      "file": "scripts/test-parts-redraw-background.mjs",
+      "exitCode": 0,
+      "sha256": "dbf0a6f1692ec9588cb4fe0ae13120dd9bf4576d8924f1c944ad105bbae0ef0d"
+    },
+    {
+      "file": "scripts/test-parts-selection-runtime.mjs",
+      "exitCode": 0,
+      "sha256": "027f7f2668fd65aaa48035b03cf09d98a400ea5d6d494827e4e852ed16ff06bd"
+    },
+    {
+      "file": "scripts/test-parts-text-groups.mjs",
+      "exitCode": 0,
+      "sha256": "977decb9b8495601817cdb884873a0703459d498065bb4d3808b4dc8e3aa4db6"
+    },
+    {
+      "file": "scripts/test-parts-text-only.mjs",
+      "exitCode": 0,
+      "sha256": "7ec0b3f2d3947baae591d5766ae613d106f6b1e2e5ef6fe7e469dac2c52f2e83"
+    },
+    {
+      "file": "scripts/test-parts-text-vector.mjs",
+      "exitCode": 0,
+      "sha256": "c48d589c267c9c2e0abb8ca98cf92cf4c668df1e098681202571cb73107a9693"
+    },
+    {
+      "file": "scripts/test-parts-undo-steps-runtime.mjs",
+      "exitCode": 0,
+      "sha256": "78f8d7d285a32c27d86c16dd3ebe7d8b8c1602452b7c0419846f3fa0b7780532"
+    },
+    {
+      "file": "scripts/test-parts-vector-panel-runtime.mjs",
+      "exitCode": 0,
+      "sha256": "a9ec1065a702831cd0d708a158c914d1db120232811c37b83d7d6f123148755e"
+    },
+    {
+      "file": "scripts/test-parts-vector-runner-runtime.mjs",
+      "exitCode": 0,
+      "sha256": "866659b54be534f1bd2a680d252242c7c2f198d228e70d223f7dda2398f87960"
+    },
+    {
+      "file": "scripts/test-quick-elements-runtime.mjs",
+      "exitCode": 0,
+      "sha256": "25e299969022d783b6b83c148cb067781e5a7cbbd69b6dae01165d135b562e66"
+    },
+    {
+      "file": "scripts/test-quick-elements.mjs",
+      "exitCode": 0,
+      "sha256": "6f08964c0e588473c0f24fd1a07cbc431b5f39fc2b425fb6b89c6a4d86c8a00c"
+    },
+    {
+      "file": "scripts/test-run-chips-runtime.mjs",
+      "exitCode": 0,
+      "sha256": "0df38104d6e8ac505906413eefd763d2ec99b1acdb366cc6ffee91ab291f96a2"
+    },
+    {
+      "file": "scripts/test-run-flow-outcome.mjs",
+      "exitCode": 0,
+      "sha256": "623c65bc40a69d11c55b9e5439be818358a2182f0ea89fe447c2130ea68c5124"
+    },
+    {
+      "file": "scripts/test-run-task-coverage.mjs",
+      "exitCode": 0,
+      "sha256": "2a8b482d5ca8946503412a146eaa4d1d906c9f31c1b51ed4291802af51814a00"
+    },
+    {
+      "file": "scripts/test-vector-alpha-native.mjs",
+      "exitCode": 0,
+      "sha256": "84a9b0473c090a108f176714ccc92c5070978a671cf1451ed5fc29ae8cc011b2"
+    },
+    {
+      "file": "scripts/test-vector-alpha.mjs",
+      "exitCode": 0,
+      "sha256": "85c31f6cea5f28007f6b4df7e2f669884b86adb9655b068c3cd06ea5d0930d56"
+    },
+    {
+      "file": "scripts/test-vector-color-merge-runtime.mjs",
+      "exitCode": 0,
+      "sha256": "3f21fb3cb4bb2d7459f21cc09809bb0e33c97d5932870bd5291f65f90e4e17e0"
+    },
+    {
+      "file": "scripts/test-vector-glyph-editor.mjs",
+      "exitCode": 0,
+      "sha256": "7ab0ab8fc773150f83f62dae3ec037d10c3e9889363f8caa2c20d99f229706de"
+    },
+    {
+      "file": "scripts/test-vector-palette-worker-runtime.mjs",
+      "exitCode": 0,
+      "sha256": "8da61e9b481934bae9007edef9af9613b9937068351844fb4969d09bea380614"
+    },
+    {
+      "file": "scripts/test-vector-parts-ui.mjs",
+      "exitCode": 0,
+      "sha256": "3c53c6bc01bf429cd0075720f46cfe4c7c00153be72f113836b31efdcbdc220f"
+    },
+    {
+      "file": "scripts/test-vector-parts-vision-runtime.mjs",
+      "exitCode": 0,
+      "sha256": "f3697e8f4385859b1191cfd879c0be5a5a80dfdc0beee90681de335b06f08446"
+    },
+    {
+      "file": "scripts/test-vector-parts-vision.mjs",
+      "exitCode": 0,
+      "sha256": "2e153368228e1fab6dff554d65e6a5a1bb7315734ef9644bc7592bc4424bd389"
+    },
+    {
+      "file": "scripts/test-vector-rebuild-core.mjs",
+      "exitCode": 0,
+      "sha256": "8431ad46d6b3532bcd1f3e79d1127e0799b747c2fd6b13f8aba10883d5ccfca7"
+    },
+    {
+      "file": "scripts/test-vector-rebuild-dpi.mjs",
+      "exitCode": 0,
+      "sha256": "58ce3386ebb2845b6bcf660d01df537e82e5e1ce45e5e3b13d6cab6a7aee91a4"
+    },
+    {
+      "file": "scripts/test-vector-rebuild-lifecycle.mjs",
+      "exitCode": 0,
+      "sha256": "7992c8dca0ef010b6a4c8f732c2e0cfe22ea3905ccc575e769686c0adc466486"
+    },
+    {
+      "file": "scripts/test-vector-rebuild-ui.mjs",
+      "exitCode": 0,
+      "sha256": "2f5636a42148d2e9c30e1b9724ef8b9807f010cc4f233cea06de3776b555318e"
+    },
+    {
+      "file": "scripts/test-vector-reference-projective-integration-ui.mjs",
+      "exitCode": 0,
+      "sha256": "ecea21aa93c5759cf76a1fb0585ad6e5d20bf6965da9a1e6e3681efd7cb65a9d"
+    },
+    {
+      "file": "scripts/test-vector-reference-projective-integration.mjs",
+      "exitCode": 0,
+      "sha256": "655f3d1fb44a17e3adac5367023a7a484602d1920570d994bbd117a1a51493c2"
+    },
+    {
+      "file": "scripts/test-vector-reference-redraw-budget.mjs",
+      "exitCode": 0,
+      "sha256": "80d71098d5b177d9a5b807ae6a5aa4f5b75eb935767e4e0a03aeda06dd18511b"
+    },
+    {
+      "file": "scripts/test-vector-reference-redraw-lifecycle.mjs",
+      "exitCode": 0,
+      "sha256": "af1bcf1831ac51c33f1695b468e3d7b58325bb0bb2959a12397a237383166d1a"
+    },
+    {
+      "file": "scripts/test-vector-reference-redraw-media.mjs",
+      "exitCode": 0,
+      "sha256": "7ab0311f69aaebe9b3bc1c75c524a275b9e8cc20510767007a3a4d4de43a2c9f"
+    },
+    {
+      "file": "scripts/test-vector-reference.mjs",
+      "exitCode": 0,
+      "sha256": "26e51453bac1a99d1d683b3011f2ff378103157d94de02b12678ef00cc962e92"
+    },
+    {
+      "file": "scripts/test-vector-stage-ui.mjs",
+      "exitCode": 0,
+      "sha256": "0a89c5bcf64acf41106858cc47cade2ddc21b8a7ad92c54681e770456c116619"
+    },
+    {
+      "file": "scripts/test-vector-structure-analysis.mjs",
+      "exitCode": 0,
+      "sha256": "5d820b5a60f53f583a739df80831bb93ec0e48c49a54dd5f764242d1a041d6f7"
+    },
+    {
+      "file": "scripts/test-vector-structure-optimize-ui.mjs",
+      "exitCode": 0,
+      "sha256": "91ad710057cfab3f688277a60e897eb25470bb1c00bd31dccae861dc0bb0e425"
+    },
+    {
+      "file": "scripts/test-vector-structure-review.mjs",
+      "exitCode": 0,
+      "sha256": "a0b765e5fdfe0b53822c2cb1fb57e873e9c6f4f4f9d89b17dab84c6bc70e4bb1"
+    },
+    {
+      "file": "scripts/test-vector-structured-gradient-runtime.mjs",
+      "exitCode": 0,
+      "sha256": "33ef3efb8aaa27fe1f2367f09c9e8ac1dc161636db668d545b50a159592438df"
+    },
+    {
+      "file": "scripts/test-vector-structured-joints.mjs",
+      "exitCode": 0,
+      "sha256": "9213b93bb2a8d2acb9dd29a01a37f8ba21772422296009e5463922f50b5e50c5"
+    },
+    {
+      "file": "scripts/test-vector-structured-parallel-chrome.mjs",
+      "exitCode": 0,
+      "sha256": "abe98df2a9f24d7694bcbeaff00664d10bd323b7d66a6dbae76015aedcfe6a71"
+    },
+    {
+      "file": "scripts/test-vector-structured-parallel-fit.mjs",
+      "exitCode": 0,
+      "sha256": "e6524f561e5759e79d62a1cdd98c8bd30c26496395c333ecb335e72ca1a4a1a5"
+    },
+    {
+      "file": "scripts/vector-structure-optimize-utils.mjs",
+      "exitCode": 0,
+      "sha256": "7cff4c97ca9af8b1f15b8bb865fae280b98d6d396915872e980a37960fd13571"
+    },
+    {
+      "file": "scripts/vector-vspeed-utils.mjs",
+      "exitCode": 0,
+      "sha256": "12ad07822d3602dc9fc0901c2cac3af2e5619bc65a4d458642c50812c92cbc79"
+    },
+    {
+      "file": "scripts/p13-optimize-stress.mjs",
+      "exitCode": 0,
+      "sha256": "fcec0548c70ef057a20485ebfca1aacf9bdc3014cfbb3c52fd986a5197825f77"
+    }
+  ],
+  "eolNormalization": {
+    "file": "scripts/test-vector-rebuild-lifecycle.mjs",
+    "beforeSha256": "f01b39c1e77dc8a81fcf62712ffce07a49b428e435ca82c44a6938ddc973d2d8",
+    "afterSha256": "7992c8dca0ef010b6a4c8f732c2e0cfe22ea3905ccc575e769686c0adc466486",
+    "normalizedEqual": true,
+    "syntaxExitCode": 0
+  }
+}

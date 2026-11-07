@@ -1,0 +1,74 @@
+[
+  {
+    "file": "scripts/test-parts-clean.mjs",
+    "baseline": "bcac3226",
+    "snapshotMatchesBaseline": true,
+    "originalSha256": "86eac8ff35797b6f98c4307849100a6a575b774b40d7361c10ace8e821d647a8"
+  },
+  {
+    "file": "scripts/test-parts-mask.mjs",
+    "baseline": "bcac3226",
+    "snapshotMatchesBaseline": true,
+    "originalSha256": "92a52db96e68dd2209d411041a7cbdf172ff2e707c2a1cf76e69b6bc1a95437f"
+  },
+  {
+    "file": "scripts/test-run-task-coverage.mjs",
+    "baseline": "bcac3226",
+    "snapshotMatchesBaseline": true,
+    "originalSha256": "918b7ba8c5c45646d7ccbdb8ed76f983ffb7e231a09438bad096c29aebdc7730"
+  },
+  {
+    "file": "scripts/test-vector-alpha-native.mjs",
+    "baseline": "bcac3226",
+    "snapshotMatchesBaseline": true,
+    "originalSha256": "9e45e01241b0df6aa77b1d21ed23f58faccb09e521327b69decdfac1aa2ea53b"
+  },
+  {
+    "file": "scripts/test-vector-structured-automatic.mjs",
+    "baseline": "bcac3226",
+    "snapshotMatchesBaseline": true,
+    "originalSha256": "8d2a9955983bdb200b2e4bbeb6c3e22f3414641a253e991fc711b97014fae603"
+  },
+  {
+    "file": "scripts/test-vector-structured-joints.mjs",
+    "baseline": "bcac3226",
+    "snapshotMatchesBaseline": true,
+    "originalSha256": "e084a674a9c478f6444a063ec058e305b2e3a732a8c2bb4f99d5affaf1cbf5c5"
+  },
+  {
+    "file": "scripts/test-vector-structured-manual.mjs",
+    "baseline": "bcac3226",
+    "snapshotMatchesBaseline": true,
+    "originalSha256": "2b9ede32a8338bcd4fa0e347c04e0d1e6c5d34fd4312d58ee56a72233379bd09"
+  },
+  {
+    "file": "scripts/test-vector-structured-parity.mjs",
+    "baseline": "bcac3226",
+    "snapshotMatchesBaseline": true,
+    "originalSha256": "2445ee67b0954ad440a73f5db3f58bbb767a90e4d2cd50b5790e788aebfb8889"
+  },
+  {
+    "file": "scripts/test-vector-structured-refit.mjs",
+    "baseline": "bcac3226",
+    "snapshotMatchesBaseline": true,
+    "originalSha256": "c00d91ad018c181c44b8bd31cbc8a8420f055c5fc656f5efa1c6958ee422f478"
+  },
+  {
+    "file": "scripts/test-vector-structured-simplify.mjs",
+    "baseline": "bcac3226",
+    "snapshotMatchesBaseline": true,
+    "originalSha256": "3c222b043f6baf7f9ac313e2f034ca3277441d73eed6186994873020ddca2414"
+  },
+  {
+    "file": "scripts/test-vector-svg-audit.mjs",
+    "baseline": "bcac3226",
+    "snapshotMatchesBaseline": true,
+    "originalSha256": "ddc46fb0ddac4013bef8f99f33cb72b01d21bfe4c93d1a751c17f7441ef10988"
+  },
+  {
+    "file": "scripts/test-vector-svg-structure.mjs",
+    "baseline": "bcac3226",
+    "snapshotMatchesBaseline": true,
+    "originalSha256": "376b291fb03334747f2818ab03ff998352fa98adc7bdefebd9db51519df91fec"
+  }
+]

@@ -1,0 +1,2004 @@
+{
+  "baselineCommit": "2f6083e",
+  "comparisonFile": "baseline.json",
+  "profiled": true,
+  "environment": "隔离 Chromium，主管线同一线程，几何使用产品子 Worker；无原生宿主",
+  "measuredAt": "2026-11-06T17:20:21.464Z",
+  "rows": [
+    {
+      "name": "启航新征程",
+      "width": 3840,
+      "height": 1584,
+      "options": {
+        "colorCount": 2,
+        "gradient": "auto",
+        "layering": "stacked",
+        "tolerance": 1,
+        "computeDevice": "gpu"
+      },
+      "elapsedMs": 25563.80000000028,
+      "timings": {
+        "主色": 15447.900000000373,
+        "部件": 1386.3000000002794,
+        "几何": 4288.899999999907,
+        "笔触": 1920.4000000003725,
+        "鞋带": 0.2999999998137355,
+        "层序": 0.2999999998137355,
+        "补全": 0,
+        "输出": 2385.5999999996275,
+        "total": 25430.5,
+        "rasterMs": 71.29999999981374,
+        "coreMs": 363.39999999990687,
+        "pixelMetricsMs": 1783.9000000003725,
+        "compute": {
+          "device": "CPU",
+          "reason": "WebGL2 为软件渲染（ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)）"
+        },
+        "parallelFit": {
+          "mode": "parallel",
+          "threads": 5
+        }
+      },
+      "palettePhases": {
+        "start": 241.39999999990687,
+        "lab": 2086.3000000002794,
+        "histogram": 3101.0999999996275,
+        "kmeans": 6.2000000001862645,
+        "nearest": 1360.7000000001863,
+        "coverage": 3614.7999999998137,
+        "purify": 10169.30000000028,
+        "gradientPhases": {
+          "lab": 1734.6000000000931,
+          "smooth": 272.39999999990687,
+          "regionsAndFit": 2506.899999999907,
+          "ownership": 549.8000000002794,
+          "compact": 93
+        },
+        "gradient": 5157.5,
+        "merges": 0.39999999990686774,
+        "noise": 115.60000000009313
+      },
+      "geometries": [
+        {
+          "id": "part-other-1",
+          "contours": [
+            11170,
+            10666,
+            11236,
+            10,
+            10,
+            8,
+            8,
+            5180,
+            70,
+            56,
+            36,
+            24,
+            12,
+            14,
+            14,
+            10,
+            8,
+            10,
+            8,
+            8,
+            8,
+            8,
+            10,
+            8,
+            10,
+            8,
+            8,
+            8,
+            8,
+            8,
+            8,
+            8,
+            8
+          ],
+          "laces": 0
+        }
+      ],
+      "colors": 3,
+      "gradients": 1,
+      "svgSha256": "9c5fdcce25e1e534f44c5a4c13c77e67e0a72dc3d1489e09fd7663a2267cd64e",
+      "metrics": {
+        "color": {
+          "maeRGB": 9.355998461174243,
+          "rmseRGB": 17.18151197853514,
+          "maxChannelError": 133,
+          "range": "0–255 sRGB，白底，RGB三通道等权"
+        },
+        "edge": {
+          "mean": 38.25427392088159,
+          "max": 583.928955078125,
+          "directional": [
+            {
+              "mean": 0.12156476591173575,
+              "max": 1,
+              "pixels": 22342
+            },
+            {
+              "mean": 68.55160635119228,
+              "max": 583.928955078125,
+              "pixels": 28120
+            }
+          ],
+          "threshold": 30,
+          "method": "原尺寸邻像素RGB-RMS>=30；双向边缘点到另一边缘像素的精确欧氏距离"
+        },
+        "anchors": {
+          "total": 7064,
+          "paper": 0,
+          "byPart": [
+            {
+              "id": "part-other-1",
+              "part": "部件 1",
+              "z": 1,
+              "anchors": 7064,
+              "silhouetteAnchors": 3116
+            }
+          ]
+        },
+        "shoelaceStrokes": 0,
+        "core": {
+          "blackPixels": 1636237,
+          "renderMissingBlackPixels": 1116,
+          "renderMissingBlackRatio": 0.0006820527833070637,
+          "coreBlackPixels": 1624852,
+          "coreColorPixels": 2813924,
+          "coreMissingBlackPixels": 0,
+          "coreExtraBlackPixels": 0,
+          "coreMissingBlackRatio": 0,
+          "coreExtraBlackRatio": 0,
+          "method": "原图主色标签（去噪前），黑/白蓝像素单元边界>=1px；八邻域排除边缘；渲染按最近RGB主色判黑，分别以源核心黑/源核心白蓝为分母"
+        }
+      },
+      "device": {
+        "mode": "parallel",
+        "threads": 5
+      },
+      "hardwareConcurrency": 24,
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/151.0.7922.34 Safari/537.36",
+      "cpuProfile": {
+        "file": "work/build-cache/p13-vspeed/r3-after-profile-1.cpuprofile",
+        "sampledMs": 25696.737,
+        "idleMs": 4307.128,
+        "activeMs": 21389.609,
+        "bySelf": [
+          {
+            "function": "purify",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 227,
+            "selfMs": 6875.543,
+            "inclusiveMs": 9461.767,
+            "selfPercent": 26.756482739423298,
+            "inclusivePercent": 36.82088897123397,
+            "activeSelfPercent": 32.144313624433245
+          },
+          {
+            "function": "(idle)",
+            "url": "",
+            "line": 0,
+            "selfMs": 4307.128,
+            "inclusiveMs": 4307.128,
+            "selfPercent": 16.761381026703898,
+            "inclusivePercent": 16.761381026703898,
+            "activeSelfPercent": 20.136543870437276
+          },
+          {
+            "function": "detectGradientRegions",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 717,
+            "selfMs": 2307.352,
+            "inclusiveMs": 4985.645,
+            "selfPercent": 8.979163385608063,
+            "inclusivePercent": 19.401860243967942,
+            "activeSelfPercent": 10.787256559949272
+          },
+          {
+            "function": "rgbToLab",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 177,
+            "selfMs": 1082.266,
+            "inclusiveMs": 3067.351,
+            "selfPercent": 4.21168648766573,
+            "inclusivePercent": 11.93673344596242,
+            "activeSelfPercent": 5.059774584939818
+          },
+          {
+            "function": "(anonymous)",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 178,
+            "selfMs": 1003.064,
+            "inclusiveMs": 1003.064,
+            "selfPercent": 3.9034683664311154,
+            "inclusivePercent": 3.9034683664311154,
+            "activeSelfPercent": 4.689491986506159
+          },
+          {
+            "function": "f",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 182,
+            "selfMs": 982.021,
+            "inclusiveMs": 982.021,
+            "selfPercent": 3.8215785918655745,
+            "inclusivePercent": 3.8215785918655745,
+            "activeSelfPercent": 4.591112441559825
+          },
+          {
+            "function": "pixelMetrics",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 3212,
+            "selfMs": 847.008,
+            "inclusiveMs": 1593.718,
+            "selfPercent": 3.2961694708553853,
+            "inclusivePercent": 6.2020247940429165,
+            "activeSelfPercent": 3.9599040823981397
+          },
+          {
+            "function": "components",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 324,
+            "selfMs": 743.393,
+            "inclusiveMs": 743.393,
+            "selfPercent": 2.892947069505362,
+            "inclusivePercent": 2.892947069505362,
+            "activeSelfPercent": 3.475486625304838
+          },
+          {
+            "function": "buildDrawingSources",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 2628,
+            "selfMs": 627.869,
+            "inclusiveMs": 1745.512,
+            "selfPercent": 2.443380262638015,
+            "inclusivePercent": 6.792737926219972,
+            "activeSelfPercent": 2.9353926011457245
+          },
+          {
+            "function": "edt1",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 429,
+            "selfMs": 569.119,
+            "inclusiveMs": 569.119,
+            "selfPercent": 2.2147520130668727,
+            "inclusivePercent": 2.2147520130668727,
+            "activeSelfPercent": 2.6607265237994766
+          },
+          {
+            "function": "sq",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 172,
+            "selfMs": 559.483,
+            "inclusiveMs": 559.483,
+            "selfPercent": 2.1772530885925323,
+            "inclusivePercent": 2.1772530885925323,
+            "activeSelfPercent": 2.6156766119474177
+          },
+          {
+            "function": "(garbage collector)",
+            "url": "",
+            "line": 0,
+            "selfMs": 555.131,
+            "inclusiveMs": 555.131,
+            "selfPercent": 2.1603170861732366,
+            "inclusivePercent": 2.1603170861732366,
+            "activeSelfPercent": 2.595330283971063
+          },
+          {
+            "function": "voteParts",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 1334,
+            "selfMs": 521.078,
+            "inclusiveMs": 988.976,
+            "selfPercent": 2.0277983154047923,
+            "inclusivePercent": 3.848644285070124,
+            "activeSelfPercent": 2.4361268127902664
+          },
+          {
+            "function": "distanceTransform",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 454,
+            "selfMs": 475.575,
+            "inclusiveMs": 1044.694,
+            "selfPercent": 1.850721358124185,
+            "inclusivePercent": 4.065473371191058,
+            "activeSelfPercent": 2.2233926763224146
+          },
+          {
+            "function": "prepareColorPalette",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 1049,
+            "selfMs": 428.268,
+            "inclusiveMs": 14879.198,
+            "selfPercent": 1.6666240542524913,
+            "inclusivePercent": 57.90306372361596,
+            "activeSelfPercent": 2.0022245380923045
+          },
+          {
+            "function": "(anonymous)",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 283,
+            "selfMs": 426.633,
+            "inclusiveMs": 648.713,
+            "selfPercent": 1.660261378711235,
+            "inclusivePercent": 2.5244956198135196,
+            "activeSelfPercent": 1.9945806395993495
+          },
+          {
+            "function": "curveError",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 700,
+            "selfMs": 371.462,
+            "inclusiveMs": 374.599,
+            "selfPercent": 1.4455609675267331,
+            "inclusivePercent": 1.4577687431676636,
+            "activeSelfPercent": 1.7366469859266713
+          },
+          {
+            "function": "flood",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 790,
+            "selfMs": 318.894,
+            "inclusiveMs": 318.894,
+            "selfPercent": 1.2409902471274854,
+            "inclusivePercent": 1.2409902471274854,
+            "activeSelfPercent": 1.4908827926681596
+          },
+          {
+            "function": "edgeMap",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 3197,
+            "selfMs": 312.429,
+            "inclusiveMs": 312.429,
+            "selfPercent": 1.215831410812976,
+            "inclusivePercent": 1.215831410812976,
+            "activeSelfPercent": 1.4606578362418874
+          },
+          {
+            "function": "val",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 379,
+            "selfMs": 210.311,
+            "inclusiveMs": 210.311,
+            "selfPercent": 0.8184346518392588,
+            "inclusivePercent": 0.8184346518392588,
+            "activeSelfPercent": 0.9832391045577318
+          },
+          {
+            "function": "visiblePixels",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 3315,
+            "selfMs": 143.416,
+            "inclusiveMs": 143.416,
+            "selfPercent": 0.5581097709020411,
+            "inclusivePercent": 0.5581097709020411,
+            "activeSelfPercent": 0.6704937897649275
+          },
+          {
+            "function": "extractContours",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 377,
+            "selfMs": 132.902,
+            "inclusiveMs": 351.122,
+            "selfPercent": 0.5171940702043221,
+            "inclusivePercent": 1.3664069488666986,
+            "activeSelfPercent": 0.6213390810463155
+          },
+          {
+            "function": "sample",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 2958,
+            "selfMs": 131.181,
+            "inclusiveMs": 131.181,
+            "selfPercent": 0.5104967218211401,
+            "inclusivePercent": 0.5104967218211401,
+            "activeSelfPercent": 0.6132931181677982
+          },
+          {
+            "function": "coreBlackMetrics",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 2984,
+            "selfMs": 128.399,
+            "inclusiveMs": 352.361,
+            "selfPercent": 0.49967044453932025,
+            "inclusivePercent": 1.3712285727172286,
+            "activeSelfPercent": 0.6002868028115895
+          },
+          {
+            "function": "(program)",
+            "url": "",
+            "line": 0,
+            "selfMs": 109.769,
+            "inclusiveMs": 109.769,
+            "selfPercent": 0.4271709672710585,
+            "inclusivePercent": 0.4271709672710585,
+            "activeSelfPercent": 0.5131884364973666
+          },
+          {
+            "function": "partMasks",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 2619,
+            "selfMs": 98.663,
+            "inclusiveMs": 98.663,
+            "selfPercent": 0.38395147212659725,
+            "inclusivePercent": 0.38395147212659725,
+            "activeSelfPercent": 0.46126602875255923
+          },
+          {
+            "function": "nearest2",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 2969,
+            "selfMs": 94.678,
+            "inclusiveMs": 223.962,
+            "selfPercent": 0.3684436666024951,
+            "inclusivePercent": 0.8715581281779082,
+            "activeSelfPercent": 0.4426354871657542
+          },
+          {
+            "function": "(anonymous)",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 593,
+            "selfMs": 94.306,
+            "inclusiveMs": 94.306,
+            "selfPercent": 0.36699601198393395,
+            "inclusivePercent": 0.36699601198393395,
+            "activeSelfPercent": 0.44089632493983405
+          },
+          {
+            "function": "fitCurve",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 622,
+            "selfMs": 87.845,
+            "inclusiveMs": 289.789,
+            "selfPercent": 0.3418527418481187,
+            "inclusivePercent": 1.1277268394037734,
+            "activeSelfPercent": 0.41069006918265777
+          },
+          {
+            "function": "regress",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 569,
+            "selfMs": 75.182,
+            "inclusiveMs": 76.668,
+            "selfPercent": 0.29257411164693786,
+            "inclusivePercent": 0.29835694703183524,
+            "activeSelfPercent": 0.3514884259922657
+          },
+          {
+            "function": "renderToPixels",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 4147,
+            "selfMs": 68.273,
+            "inclusiveMs": 70.784,
+            "selfPercent": 0.2656874294973716,
+            "inclusivePercent": 0.27545909817265907,
+            "activeSelfPercent": 0.31918769529634694
+          },
+          {
+            "function": "scanPixels",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 2353,
+            "selfMs": 51.536,
+            "inclusiveMs": 66.901,
+            "selfPercent": 0.20055464629614256,
+            "inclusivePercent": 0.26034823020525916,
+            "activeSelfPercent": 0.24093942063176566
+          },
+          {
+            "function": "bboxOf",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 2568,
+            "selfMs": 48.273,
+            "inclusiveMs": 48.273,
+            "selfPercent": 0.18785653602634453,
+            "inclusivePercent": 0.18785653602634453,
+            "activeSelfPercent": 0.2256843498167732
+          },
+          {
+            "function": "(anonymous)",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 1554,
+            "selfMs": 43.616,
+            "inclusiveMs": 43.616,
+            "selfPercent": 0.16973361248161586,
+            "inclusivePercent": 0.16973361248161586,
+            "activeSelfPercent": 0.2039120958218544
+          },
+          {
+            "function": "polygon",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 2306,
+            "selfMs": 42.765,
+            "inclusiveMs": 70.699,
+            "selfPercent": 0.16642190796442366,
+            "inclusivePercent": 0.2751283168754072,
+            "activeSelfPercent": 0.19993352847169857
+          }
+        ],
+        "byInclusive": [
+          {
+            "function": "(root)",
+            "url": "",
+            "line": 0,
+            "selfMs": 0,
+            "inclusiveMs": 25696.737,
+            "selfPercent": 0,
+            "inclusivePercent": 100,
+            "activeSelfPercent": 0
+          },
+          {
+            "function": "structuredRedraw",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 3360,
+            "selfMs": 36.274,
+            "inclusiveMs": 20545.967,
+            "selfPercent": 0.1411618914884018,
+            "inclusivePercent": 79.9555484418119,
+            "activeSelfPercent": 0.1695870176963029
+          },
+          {
+            "function": "run",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 3877,
+            "selfMs": 5.599,
+            "inclusiveMs": 18338.233,
+            "selfPercent": 0.021788758627214033,
+            "inclusivePercent": 71.36405295349365,
+            "activeSelfPercent": 0.02617626156700667
+          },
+          {
+            "function": "window.measure",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/after/harness.js",
+            "line": 3,
+            "selfMs": 0,
+            "inclusiveMs": 18213.305,
+            "selfPercent": 0,
+            "inclusivePercent": 70.87789006051625,
+            "activeSelfPercent": 0
+          },
+          {
+            "function": "stage",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 3365,
+            "selfMs": 0,
+            "inclusiveMs": 18202.262,
+            "selfPercent": 0,
+            "inclusivePercent": 70.83491573268623,
+            "activeSelfPercent": 0
+          },
+          {
+            "function": "(anonymous)",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 3374,
+            "selfMs": 4.114,
+            "inclusiveMs": 14998.529,
+            "selfPercent": 0.01600981478699027,
+            "inclusivePercent": 58.36744564105552,
+            "activeSelfPercent": 0.019233638165148323
+          },
+          {
+            "function": "prepareColorPalette",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 1049,
+            "selfMs": 428.268,
+            "inclusiveMs": 14879.198,
+            "selfPercent": 1.6666240542524913,
+            "inclusivePercent": 57.90306372361596,
+            "activeSelfPercent": 2.0022245380923045
+          },
+          {
+            "function": "purify",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 227,
+            "selfMs": 6875.543,
+            "inclusiveMs": 9461.767,
+            "selfPercent": 26.756482739423298,
+            "inclusivePercent": 36.82088897123397,
+            "activeSelfPercent": 32.144313624433245
+          },
+          {
+            "function": "detectGradientRegions",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 717,
+            "selfMs": 2307.352,
+            "inclusiveMs": 4985.645,
+            "selfPercent": 8.979163385608063,
+            "inclusivePercent": 19.401860243967942,
+            "activeSelfPercent": 10.787256559949272
+          },
+          {
+            "function": "(idle)",
+            "url": "",
+            "line": 0,
+            "selfMs": 4307.128,
+            "inclusiveMs": 4307.128,
+            "selfPercent": 16.761381026703898,
+            "inclusivePercent": 16.761381026703898,
+            "activeSelfPercent": 20.136543870437276
+          },
+          {
+            "function": "rgbToLab",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 177,
+            "selfMs": 1082.266,
+            "inclusiveMs": 3067.351,
+            "selfPercent": 4.21168648766573,
+            "inclusivePercent": 11.93673344596242,
+            "activeSelfPercent": 5.059774584939818
+          },
+          {
+            "function": "(anonymous)",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 3394,
+            "selfMs": 13.758,
+            "inclusiveMs": 1857.933,
+            "selfPercent": 0.05353987161871952,
+            "inclusivePercent": 7.230229269965288,
+            "activeSelfPercent": 0.06432095135539878
+          },
+          {
+            "function": "buildDrawingSources",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 2628,
+            "selfMs": 627.869,
+            "inclusiveMs": 1745.512,
+            "selfPercent": 2.443380262638015,
+            "inclusivePercent": 6.792737926219972,
+            "activeSelfPercent": 2.9353926011457245
+          },
+          {
+            "function": "pixelMetrics",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 3212,
+            "selfMs": 847.008,
+            "inclusiveMs": 1593.718,
+            "selfPercent": 3.2961694708553853,
+            "inclusivePercent": 6.2020247940429165,
+            "activeSelfPercent": 3.9599040823981397
+          },
+          {
+            "function": "geometricParts",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 1534,
+            "selfMs": 19.277,
+            "inclusiveMs": 1345.409,
+            "selfPercent": 0.07501730667204945,
+            "inclusivePercent": 5.235719227698054,
+            "activeSelfPercent": 0.09012319954048716
+          },
+          {
+            "function": "(anonymous)",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 3386,
+            "selfMs": 0,
+            "inclusiveMs": 1345.409,
+            "selfPercent": 0,
+            "inclusivePercent": 5.235719227698054,
+            "activeSelfPercent": 0
+          },
+          {
+            "function": "distanceTransform",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 454,
+            "selfMs": 475.575,
+            "inclusiveMs": 1044.694,
+            "selfPercent": 1.850721358124185,
+            "inclusivePercent": 4.065473371191058,
+            "activeSelfPercent": 2.2233926763224146
+          },
+          {
+            "function": "(anonymous)",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 178,
+            "selfMs": 1003.064,
+            "inclusiveMs": 1003.064,
+            "selfPercent": 3.9034683664311154,
+            "inclusivePercent": 3.9034683664311154,
+            "activeSelfPercent": 4.689491986506159
+          },
+          {
+            "function": "voteParts",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 1334,
+            "selfMs": 521.078,
+            "inclusiveMs": 988.976,
+            "selfPercent": 2.0277983154047923,
+            "inclusivePercent": 3.848644285070124,
+            "activeSelfPercent": 2.4361268127902664
+          },
+          {
+            "function": "f",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 182,
+            "selfMs": 982.021,
+            "inclusiveMs": 982.021,
+            "selfPercent": 3.8215785918655745,
+            "inclusivePercent": 3.8215785918655745,
+            "activeSelfPercent": 4.591112441559825
+          },
+          {
+            "function": "components",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 324,
+            "selfMs": 743.393,
+            "inclusiveMs": 743.393,
+            "selfPercent": 2.892947069505362,
+            "inclusivePercent": 2.892947069505362,
+            "activeSelfPercent": 3.475486625304838
+          },
+          {
+            "function": "outlines",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 2579,
+            "selfMs": 11.319,
+            "inclusiveMs": 699.767,
+            "selfPercent": 0.04404839415992778,
+            "inclusivePercent": 2.7231745415770106,
+            "activeSelfPercent": 0.052918218374164765
+          },
+          {
+            "function": "(anonymous)",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 283,
+            "selfMs": 426.633,
+            "inclusiveMs": 648.713,
+            "selfPercent": 1.660261378711235,
+            "inclusivePercent": 2.5244956198135196,
+            "activeSelfPercent": 1.9945806395993495
+          },
+          {
+            "function": "edt1",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 429,
+            "selfMs": 569.119,
+            "inclusiveMs": 569.119,
+            "selfPercent": 2.2147520130668727,
+            "inclusivePercent": 2.2147520130668727,
+            "activeSelfPercent": 2.6607265237994766
+          },
+          {
+            "function": "sq",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 172,
+            "selfMs": 559.483,
+            "inclusiveMs": 559.483,
+            "selfPercent": 2.1772530885925323,
+            "inclusivePercent": 2.1772530885925323,
+            "activeSelfPercent": 2.6156766119474177
+          },
+          {
+            "function": "(garbage collector)",
+            "url": "",
+            "line": 0,
+            "selfMs": 555.131,
+            "inclusiveMs": 555.131,
+            "selfPercent": 2.1603170861732366,
+            "inclusivePercent": 2.1603170861732366,
+            "activeSelfPercent": 2.595330283971063
+          },
+          {
+            "function": "curveError",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 700,
+            "selfMs": 371.462,
+            "inclusiveMs": 374.599,
+            "selfPercent": 1.4455609675267331,
+            "inclusivePercent": 1.4577687431676636,
+            "activeSelfPercent": 1.7366469859266713
+          },
+          {
+            "function": "checkCore",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 3182,
+            "selfMs": 2.015,
+            "inclusiveMs": 362.718,
+            "selfPercent": 0.007841462517205978,
+            "inclusivePercent": 1.4115333009012,
+            "activeSelfPercent": 0.009420462057067055
+          },
+          {
+            "function": "coreBlackMetrics",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 2984,
+            "selfMs": 128.399,
+            "inclusiveMs": 352.361,
+            "selfPercent": 0.49967044453932025,
+            "inclusivePercent": 1.3712285727172286,
+            "activeSelfPercent": 0.6002868028115895
+          },
+          {
+            "function": "extractContours",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 377,
+            "selfMs": 132.902,
+            "inclusiveMs": 351.122,
+            "selfPercent": 0.5171940702043221,
+            "inclusivePercent": 1.3664069488666986,
+            "activeSelfPercent": 0.6213390810463155
+          },
+          {
+            "function": "flood",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 790,
+            "selfMs": 318.894,
+            "inclusiveMs": 318.894,
+            "selfPercent": 1.2409902471274854,
+            "inclusivePercent": 1.2409902471274854,
+            "activeSelfPercent": 1.4908827926681596
+          },
+          {
+            "function": "edgeMap",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 3197,
+            "selfMs": 312.429,
+            "inclusiveMs": 312.429,
+            "selfPercent": 1.215831410812976,
+            "inclusivePercent": 1.215831410812976,
+            "activeSelfPercent": 1.4606578362418874
+          },
+          {
+            "function": "robustFit",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 669,
+            "selfMs": 6.08,
+            "inclusiveMs": 304.737,
+            "selfPercent": 0.023660591615192232,
+            "inclusivePercent": 1.185897649184019,
+            "activeSelfPercent": 0.02842501702579042
+          },
+          {
+            "function": "fitCurve",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 622,
+            "selfMs": 87.845,
+            "inclusiveMs": 289.789,
+            "selfPercent": 0.3418527418481187,
+            "inclusivePercent": 1.1277268394037734,
+            "activeSelfPercent": 0.41069006918265777
+          },
+          {
+            "function": "nearest2",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 2969,
+            "selfMs": 94.678,
+            "inclusiveMs": 223.962,
+            "selfPercent": 0.3684436666024951,
+            "inclusivePercent": 0.8715581281779082,
+            "activeSelfPercent": 0.4426354871657542
+          }
+        ]
+      },
+      "comparison": {
+        "svgEqual": true,
+        "metricsEqual": true,
+        "totalRatio": 0.3509083006188725
+      }
+    },
+    {
+      "name": "秋日海报",
+      "width": 407,
+      "height": 709,
+      "options": {
+        "gradient": "auto",
+        "layering": "stacked",
+        "tolerance": 1,
+        "computeDevice": "gpu"
+      },
+      "elapsedMs": 8471.600000000093,
+      "timings": {
+        "主色": 4560.600000000093,
+        "部件": 54,
+        "几何": 1929.8000000002794,
+        "笔触": 864,
+        "鞋带": 0,
+        "层序": 562.6999999997206,
+        "补全": 0,
+        "输出": 345.29999999981374,
+        "total": 8316.600000000093,
+        "rasterMs": 7.699999999720603,
+        "coreMs": 84.70000000018626,
+        "pixelMetricsMs": 105.20000000018626,
+        "compute": {
+          "device": "CPU",
+          "reason": "WebGL2 为软件渲染（ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)）"
+        },
+        "parallelFit": {
+          "mode": "parallel",
+          "threads": 16
+        }
+      },
+      "palettePhases": {
+        "start": 123.70000000018626,
+        "lab": 101.29999999981374,
+        "histogram": 170.10000000009313,
+        "kmeans": 7.100000000093132,
+        "nearest": 73.20000000018626,
+        "coverage": 253.10000000009313,
+        "purify": 605.1000000000931,
+        "gradientPhases": {
+          "lab": 91.39999999990687,
+          "smooth": 19.200000000186265,
+          "regionsAndFit": 3697.899999999907,
+          "ownership": 108.60000000009313,
+          "compact": 12.399999999906868
+        },
+        "gradient": 3929.5,
+        "merges": 0,
+        "noise": 25.700000000186265
+      },
+      "geometries": [
+        {
+          "id": "part-geometry-1",
+          "contours": [
+            2186
+          ],
+          "laces": 0
+        },
+        {
+          "id": "part-geometry-2",
+          "contours": [
+            864
+          ],
+          "laces": 0
+        },
+        {
+          "id": "part-geometry-3",
+          "contours": [
+            1916,
+            1900
+          ],
+          "laces": 0
+        },
+        {
+          "id": "part-geometry-4",
+          "contours": [
+            4486,
+            2632,
+            28,
+            30,
+            20,
+            20,
+            30,
+            18,
+            20,
+            16,
+            8,
+            8,
+            3998,
+            268,
+            104,
+            62,
+            52,
+            58,
+            36,
+            32,
+            14,
+            8,
+            1076,
+            444,
+            424,
+            684,
+            52,
+            222,
+            170,
+            278,
+            8,
+            668,
+            224,
+            276,
+            290,
+            218,
+            364,
+            236,
+            100,
+            390,
+            364,
+            340,
+            482,
+            166,
+            304,
+            12,
+            260,
+            158,
+            250,
+            184,
+            104,
+            168,
+            104,
+            94,
+            94,
+            112,
+            104,
+            80,
+            132,
+            62,
+            92,
+            66,
+            128,
+            82,
+            78,
+            84,
+            64,
+            74,
+            84,
+            52,
+            68,
+            48,
+            46,
+            80,
+            56,
+            48,
+            56,
+            46,
+            40,
+            40,
+            46,
+            38,
+            40,
+            38,
+            34,
+            42,
+            40,
+            38,
+            34,
+            34,
+            36,
+            36,
+            44,
+            34,
+            54,
+            50,
+            40,
+            28,
+            34,
+            30,
+            32,
+            22,
+            28,
+            24,
+            34,
+            28,
+            48,
+            34,
+            34,
+            26,
+            24,
+            28,
+            18,
+            18,
+            18,
+            18,
+            16,
+            20,
+            20,
+            20,
+            16,
+            12,
+            14,
+            14,
+            18,
+            20,
+            16,
+            16,
+            16,
+            14,
+            12,
+            12,
+            14,
+            12,
+            12,
+            18,
+            10,
+            10,
+            12,
+            10,
+            10,
+            12,
+            12,
+            10,
+            10,
+            10,
+            8,
+            8,
+            8,
+            8,
+            8,
+            8,
+            8,
+            10,
+            10,
+            8,
+            10,
+            8,
+            8,
+            8
+          ],
+          "laces": 0
+        },
+        {
+          "id": "part-geometry-10",
+          "contours": [
+            18
+          ],
+          "laces": 0
+        },
+        {
+          "id": "part-geometry-5",
+          "contours": [
+            124
+          ],
+          "laces": 0
+        },
+        {
+          "id": "part-geometry-6",
+          "contours": [
+            38
+          ],
+          "laces": 0
+        },
+        {
+          "id": "part-geometry-7",
+          "contours": [
+            16
+          ],
+          "laces": 0
+        },
+        {
+          "id": "part-geometry-8",
+          "contours": [
+            26
+          ],
+          "laces": 0
+        },
+        {
+          "id": "part-geometry-9",
+          "contours": [
+            18
+          ],
+          "laces": 0
+        }
+      ],
+      "colors": 6,
+      "gradients": 3,
+      "svgSha256": "3233a2f3b0af25bf975c8e13ac8541d1479f76408946bfe9eb8740238512a075",
+      "metrics": {
+        "color": {
+          "maeRGB": 10.707054149931443,
+          "rmseRGB": 24.116350286474923,
+          "maxChannelError": 215,
+          "range": "0–255 sRGB，白底，RGB三通道等权"
+        },
+        "edge": {
+          "mean": 0.5063897529797499,
+          "max": 23.0867919921875,
+          "directional": [
+            {
+              "mean": 0.8140442343046306,
+              "max": 23.0867919921875,
+              "pixels": 42764
+            },
+            {
+              "mean": 0.13833357216575112,
+              "max": 12,
+              "pixels": 35746
+            }
+          ],
+          "threshold": 30,
+          "method": "原尺寸邻像素RGB-RMS>=30；双向边缘点到另一边缘像素的精确欧氏距离"
+        },
+        "anchors": {
+          "total": 4476,
+          "paper": 4,
+          "byPart": [
+            {
+              "id": "part-geometry-1",
+              "part": "背景",
+              "z": 1,
+              "anchors": 91,
+              "silhouetteAnchors": 0
+            },
+            {
+              "id": "part-geometry-2",
+              "part": "部件 2",
+              "z": 2,
+              "anchors": 37,
+              "silhouetteAnchors": 37
+            },
+            {
+              "id": "part-geometry-3",
+              "part": "部件 3",
+              "z": 3,
+              "anchors": 157,
+              "silhouetteAnchors": 157
+            },
+            {
+              "id": "part-geometry-4",
+              "part": "部件 4",
+              "z": 4,
+              "anchors": 4164,
+              "silhouetteAnchors": 1456
+            },
+            {
+              "id": "part-geometry-10",
+              "part": "部件 10",
+              "z": 5,
+              "anchors": 3,
+              "silhouetteAnchors": 0
+            },
+            {
+              "id": "part-geometry-5",
+              "part": "部件 5",
+              "z": 6,
+              "anchors": 7,
+              "silhouetteAnchors": 0
+            },
+            {
+              "id": "part-geometry-6",
+              "part": "部件 6",
+              "z": 7,
+              "anchors": 4,
+              "silhouetteAnchors": 0
+            },
+            {
+              "id": "part-geometry-7",
+              "part": "部件 7",
+              "z": 8,
+              "anchors": 2,
+              "silhouetteAnchors": 0
+            },
+            {
+              "id": "part-geometry-8",
+              "part": "部件 8",
+              "z": 9,
+              "anchors": 5,
+              "silhouetteAnchors": 0
+            },
+            {
+              "id": "part-geometry-9",
+              "part": "部件 9",
+              "z": 10,
+              "anchors": 6,
+              "silhouetteAnchors": 6
+            }
+          ]
+        },
+        "shoelaceStrokes": 0,
+        "core": {
+          "blackPixels": 32063,
+          "renderMissingBlackPixels": 856,
+          "renderMissingBlackRatio": 0.026697439416149455,
+          "coreBlackPixels": 18275,
+          "coreColorPixels": 242112,
+          "coreMissingBlackPixels": 0,
+          "coreExtraBlackPixels": 0,
+          "coreMissingBlackRatio": 0,
+          "coreExtraBlackRatio": 0,
+          "method": "原图主色标签（去噪前），黑/白蓝像素单元边界>=1px；八邻域排除边缘；渲染按最近RGB主色判黑，分别以源核心黑/源核心白蓝为分母"
+        }
+      },
+      "device": {
+        "mode": "parallel",
+        "threads": 16
+      },
+      "hardwareConcurrency": 24,
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/151.0.7922.34 Safari/537.36",
+      "cpuProfile": {
+        "file": "work/build-cache/p13-vspeed/r3-after-profile-2.cpuprofile",
+        "sampledMs": 8576.623,
+        "idleMs": 1877.789,
+        "activeMs": 6698.834,
+        "bySelf": [
+          {
+            "function": "(idle)",
+            "url": "",
+            "line": 0,
+            "selfMs": 1877.789,
+            "inclusiveMs": 1877.789,
+            "selfPercent": 21.894270040784118,
+            "inclusivePercent": 21.894270040784118,
+            "activeSelfPercent": 28.0315798241903
+          },
+          {
+            "function": "fitCurve",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 622,
+            "selfMs": 716.806,
+            "inclusiveMs": 2757.558,
+            "selfPercent": 8.357671778274502,
+            "inclusivePercent": 32.15202533677882,
+            "activeSelfPercent": 10.700459214245345
+          },
+          {
+            "function": "regress",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 569,
+            "selfMs": 564.247,
+            "inclusiveMs": 570.254,
+            "selfPercent": 6.5788947468018595,
+            "inclusivePercent": 6.648933968532836,
+            "activeSelfPercent": 8.423062879301083
+          },
+          {
+            "function": "(anonymous)",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 593,
+            "selfMs": 384.79,
+            "inclusiveMs": 400.169,
+            "selfPercent": 4.486497774240513,
+            "inclusivePercent": 4.665810774240631,
+            "activeSelfPercent": 5.744133979137265
+          },
+          {
+            "function": "purify",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 227,
+            "selfMs": 383.983,
+            "inclusiveMs": 556.3,
+            "selfPercent": 4.477088476431808,
+            "inclusivePercent": 6.486235899607573,
+            "activeSelfPercent": 5.732087106502416
+          },
+          {
+            "function": "(anonymous)",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 178,
+            "selfMs": 324.69,
+            "inclusiveMs": 324.69,
+            "selfPercent": 3.785755768908112,
+            "inclusivePercent": 3.785755768908112,
+            "activeSelfPercent": 4.846962919218479
+          },
+          {
+            "function": "buildDrawingSources",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 2628,
+            "selfMs": 310.423,
+            "inclusiveMs": 778.498,
+            "selfPercent": 3.6194082449467584,
+            "inclusivePercent": 9.076975868007722,
+            "activeSelfPercent": 4.633985556292334
+          },
+          {
+            "function": "detectGradientRegions",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 717,
+            "selfMs": 239.419,
+            "inclusiveMs": 3807.363,
+            "selfPercent": 2.791529952989656,
+            "inclusivePercent": 44.392332506628776,
+            "activeSelfPercent": 3.5740399000781333
+          },
+          {
+            "function": "(anonymous)",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 625,
+            "selfMs": 238.099,
+            "inclusiveMs": 238.099,
+            "selfPercent": 2.7761392799940023,
+            "inclusivePercent": 2.7761392799940023,
+            "activeSelfPercent": 3.554334978296223
+          },
+          {
+            "function": "f",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 182,
+            "selfMs": 230.548,
+            "inclusiveMs": 230.548,
+            "selfPercent": 2.6880976346984125,
+            "inclusivePercent": 2.6880976346984125,
+            "activeSelfPercent": 3.4416138689210687
+          },
+          {
+            "function": "(anonymous)",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 626,
+            "selfMs": 219.372,
+            "inclusiveMs": 331.507,
+            "selfPercent": 2.5577899366685464,
+            "inclusivePercent": 3.8652392672500584,
+            "activeSelfPercent": 3.274778864500897
+          },
+          {
+            "function": "components",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 324,
+            "selfMs": 202.272,
+            "inclusiveMs": 202.272,
+            "selfPercent": 2.3584107637703093,
+            "inclusivePercent": 2.3584107637703093,
+            "activeSelfPercent": 3.019510559598879
+          },
+          {
+            "function": "contoursFor",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 1581,
+            "selfMs": 176.597,
+            "inclusiveMs": 306.397,
+            "selfPercent": 2.059050514404096,
+            "inclusivePercent": 3.5724666923100155,
+            "activeSelfPercent": 2.636234902969681
+          },
+          {
+            "function": "rgbToLab",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 177,
+            "selfMs": 161.815,
+            "inclusiveMs": 717.053,
+            "selfPercent": 1.8866982960542862,
+            "inclusivePercent": 8.36055169966081,
+            "activeSelfPercent": 2.4155696349543816
+          },
+          {
+            "function": "(anonymous)",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 639,
+            "selfMs": 157.856,
+            "inclusiveMs": 822.897,
+            "selfPercent": 1.8405379366680803,
+            "inclusivePercent": 9.59465048189713,
+            "activeSelfPercent": 2.356469797579698
+          },
+          {
+            "function": "pointInside",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 2298,
+            "selfMs": 152.4,
+            "inclusiveMs": 152.4,
+            "selfPercent": 1.776923154952713,
+            "inclusivePercent": 1.776923154952713,
+            "activeSelfPercent": 2.2750227875478033
+          },
+          {
+            "function": "predict",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 634,
+            "selfMs": 137.181,
+            "inclusiveMs": 246.356,
+            "selfPercent": 1.5994756910732815,
+            "inclusivePercent": 2.872412603422116,
+            "activeSelfPercent": 2.0478339961850076
+          },
+          {
+            "function": "(program)",
+            "url": "",
+            "line": 0,
+            "selfMs": 130.081,
+            "inclusiveMs": 130.081,
+            "selfPercent": 1.516692525717873,
+            "inclusivePercent": 1.516692525717873,
+            "activeSelfPercent": 1.9418454017520064
+          },
+          {
+            "function": "(anonymous)",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 627,
+            "selfMs": 114.766,
+            "inclusiveMs": 114.766,
+            "selfPercent": 1.3381257401660305,
+            "inclusivePercent": 1.3381257401660305,
+            "activeSelfPercent": 1.7132235251687082
+          },
+          {
+            "function": "(anonymous)",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 636,
+            "selfMs": 109.175,
+            "inclusiveMs": 109.175,
+            "selfPercent": 1.2729369123488348,
+            "inclusivePercent": 1.2729369123488348,
+            "activeSelfPercent": 1.6297612390454816
+          },
+          {
+            "function": "inside",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 58,
+            "selfMs": 108.912,
+            "inclusiveMs": 108.912,
+            "selfPercent": 1.2698704373504583,
+            "inclusivePercent": 1.2698704373504583,
+            "activeSelfPercent": 1.6258351826601465
+          },
+          {
+            "function": "prepareColorPalette",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 1049,
+            "selfMs": 99.49,
+            "inclusiveMs": 4463.153,
+            "selfPercent": 1.1600136790436049,
+            "inclusivePercent": 52.03858208527995,
+            "activeSelfPercent": 1.4851838394562398
+          },
+          {
+            "function": "(garbage collector)",
+            "url": "",
+            "line": 0,
+            "selfMs": 92.287,
+            "inclusiveMs": 92.287,
+            "selfPercent": 1.0760295748105053,
+            "inclusivePercent": 1.0760295748105053,
+            "activeSelfPercent": 1.3776576640054075
+          },
+          {
+            "function": "(anonymous)",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 608,
+            "selfMs": 84.426,
+            "inclusiveMs": 84.426,
+            "selfPercent": 0.9843734532810875,
+            "inclusivePercent": 0.9843734532810875,
+            "activeSelfPercent": 1.2603088836057141
+          },
+          {
+            "function": "extractContours",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 377,
+            "selfMs": 83.102,
+            "inclusiveMs": 146.364,
+            "selfPercent": 0.9689361418824168,
+            "inclusivePercent": 1.7065458047998612,
+            "activeSelfPercent": 1.2405442499396164
+          },
+          {
+            "function": "distanceTransform",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 454,
+            "selfMs": 65.877,
+            "inclusiveMs": 121.563,
+            "selfPercent": 0.7680995188898941,
+            "inclusivePercent": 1.4173760464928913,
+            "activeSelfPercent": 0.9834099486567364
+          },
+          {
+            "function": "skeletonize",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 482,
+            "selfMs": 60.19,
+            "inclusiveMs": 69.186,
+            "selfPercent": 0.7017913694002872,
+            "inclusivePercent": 0.8066811377858162,
+            "activeSelfPercent": 0.898514577313007
+          },
+          {
+            "function": "(anonymous)",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 3394,
+            "selfMs": 59.115,
+            "inclusiveMs": 839.733,
+            "selfPercent": 0.6892572985894332,
+            "inclusivePercent": 9.790951520196236,
+            "activeSelfPercent": 0.8824670084375877
+          },
+          {
+            "function": "sq",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 172,
+            "selfMs": 57.639,
+            "inclusiveMs": 57.639,
+            "selfPercent": 0.6720477278761117,
+            "inclusivePercent": 0.6720477278761117,
+            "activeSelfPercent": 0.8604333231723611
+          },
+          {
+            "function": "edt1",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 429,
+            "selfMs": 55.686,
+            "inclusiveMs": 55.686,
+            "selfPercent": 0.6492765276029971,
+            "inclusivePercent": 0.6492765276029971,
+            "activeSelfPercent": 0.8312789957177623
+          },
+          {
+            "function": "val",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 379,
+            "selfMs": 50.484,
+            "inclusiveMs": 50.484,
+            "selfPercent": 0.5886232844792175,
+            "inclusivePercent": 0.5886232844792175,
+            "activeSelfPercent": 0.7536236903317801
+          },
+          {
+            "function": "pixelMetrics",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 3212,
+            "selfMs": 41.133,
+            "inclusiveMs": 97.844,
+            "selfPercent": 0.47959435782591825,
+            "inclusivePercent": 1.1408219762020553,
+            "activeSelfPercent": 0.6140322330722033
+          },
+          {
+            "function": "inferLayers",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 1496,
+            "selfMs": 40.399,
+            "inclusiveMs": 137.471,
+            "selfPercent": 0.47103621087227454,
+            "inclusivePercent": 1.6028569752920236,
+            "activeSelfPercent": 0.6030751023237776
+          },
+          {
+            "function": "sample",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 2958,
+            "selfMs": 32.731,
+            "inclusiveMs": 32.731,
+            "selfPercent": 0.3816303922884333,
+            "inclusivePercent": 0.3816303922884333,
+            "activeSelfPercent": 0.48860742033613613
+          },
+          {
+            "function": "curveError",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 700,
+            "selfMs": 32.37,
+            "inclusiveMs": 38.191,
+            "selfPercent": 0.3774212764161372,
+            "inclusivePercent": 0.4452918124068179,
+            "activeSelfPercent": 0.48321842278820465
+          }
+        ],
+        "byInclusive": [
+          {
+            "function": "(root)",
+            "url": "",
+            "line": 0,
+            "selfMs": 0,
+            "inclusiveMs": 8576.623,
+            "selfPercent": 0,
+            "inclusivePercent": 100,
+            "activeSelfPercent": 0
+          },
+          {
+            "function": "structuredRedraw",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 3360,
+            "selfMs": 8.962,
+            "inclusiveMs": 6290.204,
+            "selfPercent": 0.10449334195988327,
+            "inclusivePercent": 73.34126730299326,
+            "activeSelfPercent": 0.1337844765223321
+          },
+          {
+            "function": "run",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 3877,
+            "selfMs": 4.703,
+            "inclusiveMs": 6103.449,
+            "selfPercent": 0.05483510234739244,
+            "inclusivePercent": 71.16377856412717,
+            "activeSelfPercent": 0.0702062478335782
+          },
+          {
+            "function": "window.measure",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/after/harness.js",
+            "line": 3,
+            "selfMs": 0,
+            "inclusiveMs": 5953.073,
+            "selfPercent": 0,
+            "inclusivePercent": 69.41045444110112,
+            "activeSelfPercent": 0
+          },
+          {
+            "function": "stage",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 3365,
+            "selfMs": 1.617,
+            "inclusiveMs": 5939.515,
+            "selfPercent": 0.018853574419675435,
+            "inclusivePercent": 69.25237357407455,
+            "activeSelfPercent": 0.024138529182839878
+          },
+          {
+            "function": "(anonymous)",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 3374,
+            "selfMs": 0,
+            "inclusiveMs": 4487.816,
+            "selfPercent": 0,
+            "inclusivePercent": 52.32614281868283,
+            "activeSelfPercent": 0
+          },
+          {
+            "function": "prepareColorPalette",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 1049,
+            "selfMs": 99.49,
+            "inclusiveMs": 4463.153,
+            "selfPercent": 1.1600136790436049,
+            "inclusivePercent": 52.03858208527995,
+            "activeSelfPercent": 1.4851838394562398
+          },
+          {
+            "function": "detectGradientRegions",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 717,
+            "selfMs": 239.419,
+            "inclusiveMs": 3807.363,
+            "selfPercent": 2.791529952989656,
+            "inclusivePercent": 44.392332506628776,
+            "activeSelfPercent": 3.5740399000781333
+          },
+          {
+            "function": "robustFit",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 669,
+            "selfMs": 14.366,
+            "inclusiveMs": 2815.942,
+            "selfPercent": 0.167501824436028,
+            "inclusivePercent": 32.832759467216874,
+            "activeSelfPercent": 0.2144552320597883
+          },
+          {
+            "function": "fitCurve",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 622,
+            "selfMs": 716.806,
+            "inclusiveMs": 2757.558,
+            "selfPercent": 8.357671778274502,
+            "inclusivePercent": 32.15202533677882,
+            "activeSelfPercent": 10.700459214245345
+          },
+          {
+            "function": "trial",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 685,
+            "selfMs": 21.696,
+            "inclusiveMs": 2237.425,
+            "selfPercent": 0.2529666979649216,
+            "inclusivePercent": 26.0874822176514,
+            "activeSelfPercent": 0.323877259833577
+          },
+          {
+            "function": "(idle)",
+            "url": "",
+            "line": 0,
+            "selfMs": 1877.789,
+            "inclusiveMs": 1877.789,
+            "selfPercent": 21.894270040784118,
+            "inclusivePercent": 21.894270040784118,
+            "activeSelfPercent": 28.0315798241903
+          },
+          {
+            "function": "(anonymous)",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 3394,
+            "selfMs": 59.115,
+            "inclusiveMs": 839.733,
+            "selfPercent": 0.6892572985894332,
+            "inclusivePercent": 9.790951520196236,
+            "activeSelfPercent": 0.8824670084375877
+          },
+          {
+            "function": "(anonymous)",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 639,
+            "selfMs": 157.856,
+            "inclusiveMs": 822.897,
+            "selfPercent": 1.8405379366680803,
+            "inclusivePercent": 9.59465048189713,
+            "activeSelfPercent": 2.356469797579698
+          },
+          {
+            "function": "buildDrawingSources",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 2628,
+            "selfMs": 310.423,
+            "inclusiveMs": 778.498,
+            "selfPercent": 3.6194082449467584,
+            "inclusivePercent": 9.076975868007722,
+            "activeSelfPercent": 4.633985556292334
+          },
+          {
+            "function": "rgbToLab",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 177,
+            "selfMs": 161.815,
+            "inclusiveMs": 717.053,
+            "selfPercent": 1.8866982960542862,
+            "inclusivePercent": 8.36055169966081,
+            "activeSelfPercent": 2.4155696349543816
+          },
+          {
+            "function": "fit",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 589,
+            "selfMs": 4.135,
+            "inclusiveMs": 633.914,
+            "selfPercent": 0.048212449118959756,
+            "inclusivePercent": 7.391184152550485,
+            "activeSelfPercent": 0.0617271602789381
+          },
+          {
+            "function": "trial",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 606,
+            "selfMs": 25.921,
+            "inclusiveMs": 599.116,
+            "selfPercent": 0.30222851115176685,
+            "inclusivePercent": 6.9854533655029485,
+            "activeSelfPercent": 0.38694793750673623
+          },
+          {
+            "function": "regress",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 569,
+            "selfMs": 564.247,
+            "inclusiveMs": 570.254,
+            "selfPercent": 6.5788947468018595,
+            "inclusivePercent": 6.648933968532836,
+            "activeSelfPercent": 8.423062879301083
+          },
+          {
+            "function": "geometricLayers",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 1567,
+            "selfMs": 0.146,
+            "inclusiveMs": 558.756,
+            "selfPercent": 0.0017023017101253023,
+            "inclusivePercent": 6.514871879060092,
+            "activeSelfPercent": 0.002179483772847633
+          },
+          {
+            "function": "(anonymous)",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 3393,
+            "selfMs": 0,
+            "inclusiveMs": 558.756,
+            "selfPercent": 0,
+            "inclusivePercent": 6.514871879060092,
+            "activeSelfPercent": 0
+          },
+          {
+            "function": "purify",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 227,
+            "selfMs": 383.983,
+            "inclusiveMs": 556.3,
+            "selfPercent": 4.477088476431808,
+            "inclusivePercent": 6.486235899607573,
+            "activeSelfPercent": 5.732087106502416
+          },
+          {
+            "function": "error",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 593,
+            "selfMs": 6.898,
+            "inclusiveMs": 405.316,
+            "selfPercent": 0.0804279260030434,
+            "inclusivePercent": 4.725822739322925,
+            "activeSelfPercent": 0.10297314428152719
+          },
+          {
+            "function": "(anonymous)",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 593,
+            "selfMs": 384.79,
+            "inclusiveMs": 400.169,
+            "selfPercent": 4.486497774240513,
+            "inclusivePercent": 4.665810774240631,
+            "activeSelfPercent": 5.744133979137265
+          },
+          {
+            "function": "(anonymous)",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 626,
+            "selfMs": 219.372,
+            "inclusiveMs": 331.507,
+            "selfPercent": 2.5577899366685464,
+            "inclusivePercent": 3.8652392672500584,
+            "activeSelfPercent": 3.274778864500897
+          },
+          {
+            "function": "(anonymous)",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 178,
+            "selfMs": 324.69,
+            "inclusiveMs": 324.69,
+            "selfPercent": 3.785755768908112,
+            "inclusivePercent": 3.785755768908112,
+            "activeSelfPercent": 4.846962919218479
+          },
+          {
+            "function": "contoursFor",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 1581,
+            "selfMs": 176.597,
+            "inclusiveMs": 306.397,
+            "selfPercent": 2.059050514404096,
+            "inclusivePercent": 3.5724666923100155,
+            "activeSelfPercent": 2.636234902969681
+          },
+          {
+            "function": "predict",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 634,
+            "selfMs": 137.181,
+            "inclusiveMs": 246.356,
+            "selfPercent": 1.5994756910732815,
+            "inclusivePercent": 2.872412603422116,
+            "activeSelfPercent": 2.0478339961850076
+          },
+          {
+            "function": "(anonymous)",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 625,
+            "selfMs": 238.099,
+            "inclusiveMs": 238.099,
+            "selfPercent": 2.7761392799940023,
+            "inclusivePercent": 2.7761392799940023,
+            "activeSelfPercent": 3.554334978296223
+          },
+          {
+            "function": "f",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 182,
+            "selfMs": 230.548,
+            "inclusiveMs": 230.548,
+            "selfPercent": 2.6880976346984125,
+            "inclusivePercent": 2.6880976346984125,
+            "activeSelfPercent": 3.4416138689210687
+          },
+          {
+            "function": "components",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 324,
+            "selfMs": 202.272,
+            "inclusiveMs": 202.272,
+            "selfPercent": 2.3584107637703093,
+            "inclusivePercent": 2.3584107637703093,
+            "activeSelfPercent": 3.019510559598879
+          },
+          {
+            "function": "outlines",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 2579,
+            "selfMs": 9.027,
+            "inclusiveMs": 196.366,
+            "selfPercent": 0.10525121600891167,
+            "inclusivePercent": 2.2895491617155144,
+            "activeSelfPercent": 0.1347547946403807
+          },
+          {
+            "function": "splitPaint",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 2335,
+            "selfMs": 0,
+            "inclusiveMs": 187.103,
+            "selfPercent": 0,
+            "inclusivePercent": 2.181546279928592,
+            "activeSelfPercent": 0
+          },
+          {
+            "function": "drawingPaints",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 2928,
+            "selfMs": 1.83,
+            "inclusiveMs": 162.272,
+            "selfPercent": 0.021337069380337692,
+            "inclusivePercent": 1.8920267335989935,
+            "activeSelfPercent": 0.02731818701582992
+          },
+          {
+            "function": "stackGeometries",
+            "url": "http://127.0.0.1:1469/work/build-cache/p13-vspeed/current-core.mjs",
+            "line": 2551,
+            "selfMs": 1.558,
+            "inclusiveMs": 161.694,
+            "selfPercent": 0.018165657975172746,
+            "inclusivePercent": 1.8852874843630179,
+            "activeSelfPercent": 0.023257778891072684
+          }
+        ]
+      },
+      "comparison": {
+        "svgEqual": true,
+        "metricsEqual": true,
+        "totalRatio": 0.5058697582754539
+      }
+    }
+  ]
+}

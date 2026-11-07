@@ -1,0 +1,141 @@
+{
+  "phase": "final-fixes",
+  "startedAt": "2026-11-06T20:29:57.103Z",
+  "baseline": "bcac3226b69093843206e584cb5fcac36de0f95a",
+  "port": 1473,
+  "excluded": {
+    "test-parts-p5b-suite.mjs": "旧总控含 Python/默认构建；叶子用例由本驱动直接运行",
+    "test-parts-p6b-suite.mjs": "旧总控含 Python/默认构建；叶子用例由本驱动直接运行",
+    "test-parts-p6c-suite.mjs": "旧总控含默认构建；叶子用例由本驱动直接运行",
+    "test-parts-p11-regression.mjs": "历史总控读外部主仓并建立基线；本任务禁止跨工作区",
+    "test-parts-w5-regression.mjs": "历史总控建立外部基线；本任务改为逐叶子回归",
+    "test-parts-selection-regressions.mjs": "历史总控引用 AppData Python；改为逐叶子回归",
+    "test-p13-perf-suite.mjs": "总控重复执行同批叶子并覆盖旧证据",
+    "test-vector-vspeed-suite.mjs": "总控含默认构建；叶子和本轮定向构建分别执行"
+  },
+  "results": [
+    {
+      "script": "test-vector-reference-projective-integration.mjs",
+      "code": 0,
+      "signal": null,
+      "elapsedMs": 6860,
+      "sourceSha256": "655f3d1fb44a17e3adac5367023a7a484602d1920570d994bbd117a1a51493c2",
+      "productSha256": "d0b0d0cb01f375ac4167b3022c379e379947b6257d6890a97566d40ee11cc967",
+      "productSha256Scope": "test-start",
+      "log": "work/build-cache/p13-integ/test-vector-reference-projective-integration/final-fixes.log"
+    },
+    {
+      "script": "test-p13-integration-runtime.mjs",
+      "code": 0,
+      "signal": null,
+      "elapsedMs": 28434,
+      "sourceSha256": "8f2e9343b18097b0767407b070fa6f1daf804fd81a04b428dfe06f57bd2eb7fc",
+      "productSha256": "d0b0d0cb01f375ac4167b3022c379e379947b6257d6890a97566d40ee11cc967",
+      "productSha256Scope": "test-start",
+      "log": "work/build-cache/p13-integ/test-p13-integration-runtime/final-fixes.log"
+    },
+    {
+      "script": "test-parts-mask.mjs",
+      "code": 1,
+      "signal": null,
+      "elapsedMs": 10176,
+      "sourceSha256": "b5ad962c0a1cf4b19ae3f5a9afe7e06567fc3343d7a28aa4217a0afcf4299321",
+      "productSha256": "d0b0d0cb01f375ac4167b3022c379e379947b6257d6890a97566d40ee11cc967",
+      "productSha256Scope": "test-start",
+      "log": "work/build-cache/p13-integ/test-parts-mask/final-fixes.log"
+    },
+    {
+      "script": "test-parts-merge-font-order.mjs",
+      "code": 0,
+      "signal": null,
+      "elapsedMs": 167,
+      "sourceSha256": "680859c66229238a139095d4f0c8be51e8bae5cab734d9988889f98c1de0d989",
+      "productSha256": "d0b0d0cb01f375ac4167b3022c379e379947b6257d6890a97566d40ee11cc967",
+      "productSha256Scope": "test-start",
+      "log": "work/build-cache/p13-integ/test-parts-merge-font-order/final-fixes.log"
+    },
+    {
+      "script": "test-parts-text-groups.mjs",
+      "code": 0,
+      "signal": null,
+      "elapsedMs": 19381,
+      "sourceSha256": "977decb9b8495601817cdb884873a0703459d498065bb4d3808b4dc8e3aa4db6",
+      "productSha256": "d0b0d0cb01f375ac4167b3022c379e379947b6257d6890a97566d40ee11cc967",
+      "productSha256Scope": "test-start",
+      "log": "work/build-cache/p13-integ/test-parts-text-groups/final-fixes.log"
+    },
+    {
+      "script": "test-parts-vector-panel-runtime.mjs",
+      "code": 0,
+      "signal": null,
+      "elapsedMs": 9220,
+      "sourceSha256": "a9ec1065a702831cd0d708a158c914d1db120232811c37b83d7d6f123148755e",
+      "productSha256": "d0b0d0cb01f375ac4167b3022c379e379947b6257d6890a97566d40ee11cc967",
+      "productSha256Scope": "test-start",
+      "log": "work/build-cache/p13-integ/test-parts-vector-panel-runtime/final-fixes.log"
+    },
+    {
+      "script": "test-parts-vector-runner-runtime.mjs",
+      "code": 0,
+      "signal": null,
+      "elapsedMs": 4569,
+      "sourceSha256": "866659b54be534f1bd2a680d252242c7c2f198d228e70d223f7dda2398f87960",
+      "productSha256": "d0b0d0cb01f375ac4167b3022c379e379947b6257d6890a97566d40ee11cc967",
+      "productSha256Scope": "test-start",
+      "log": "work/build-cache/p13-integ/test-parts-vector-runner-runtime/final-fixes.log"
+    },
+    {
+      "script": "test-vector-rebuild-lifecycle.mjs",
+      "code": 0,
+      "signal": null,
+      "elapsedMs": 13992,
+      "sourceSha256": "f01b39c1e77dc8a81fcf62712ffce07a49b428e435ca82c44a6938ddc973d2d8",
+      "productSha256": "d0b0d0cb01f375ac4167b3022c379e379947b6257d6890a97566d40ee11cc967",
+      "productSha256Scope": "test-start",
+      "log": "work/build-cache/p13-integ/test-vector-rebuild-lifecycle/final-fixes.log"
+    },
+    {
+      "script": "test-vector-reference-projective-integration-ui.mjs",
+      "code": 1,
+      "signal": null,
+      "elapsedMs": 527,
+      "sourceSha256": "cec0ece5d0c2fa14bcce7747c117aa8003941580cd30af5567c7452f6a381ef5",
+      "productSha256": "d0b0d0cb01f375ac4167b3022c379e379947b6257d6890a97566d40ee11cc967",
+      "productSha256Scope": "test-start",
+      "log": "work/build-cache/p13-integ/test-vector-reference-projective-integration-ui/final-fixes.log"
+    },
+    {
+      "script": "test-vector-structure-review.mjs",
+      "code": 0,
+      "signal": null,
+      "elapsedMs": 251,
+      "sourceSha256": "a0b765e5fdfe0b53822c2cb1fb57e873e9c6f4f4f9d89b17dab84c6bc70e4bb1",
+      "productSha256": "d0b0d0cb01f375ac4167b3022c379e379947b6257d6890a97566d40ee11cc967",
+      "productSha256Scope": "test-start",
+      "log": "work/build-cache/p13-integ/test-vector-structure-review/final-fixes.log"
+    },
+    {
+      "script": "test-vector-structured-parallel-chrome.mjs",
+      "code": 1,
+      "signal": null,
+      "elapsedMs": 4381,
+      "sourceSha256": "a0fba37c910391795445e7e85115759a890c0fb885223b16a2780916f8f4de30",
+      "productSha256": "d0b0d0cb01f375ac4167b3022c379e379947b6257d6890a97566d40ee11cc967",
+      "productSha256Scope": "test-start",
+      "log": "work/build-cache/p13-integ/test-vector-structured-parallel-chrome/final-fixes.log"
+    },
+    {
+      "script": "test-vector-structured-parallel-fit.mjs",
+      "code": 1,
+      "signal": null,
+      "elapsedMs": 21396,
+      "sourceSha256": "6439d829b93f9a93fb9d3eff2edd9ca27ef414b1c69015ebc5005d3e9742229c",
+      "productSha256": "d0b0d0cb01f375ac4167b3022c379e379947b6257d6890a97566d40ee11cc967",
+      "productSha256Scope": "test-start",
+      "log": "work/build-cache/p13-integ/test-vector-structured-parallel-fit/final-fixes.log"
+    }
+  ],
+  "finishedAt": "2026-11-06T20:31:58.872Z",
+  "passed": 8,
+  "failed": 4
+}

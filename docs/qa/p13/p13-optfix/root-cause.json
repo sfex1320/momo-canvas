@@ -1,0 +1,31 @@
+{
+  "baseline": "052ad4225634a7d30be839252ad0d71c5e6af423",
+  "pathCount": 2398,
+  "uniqueIds": 2398,
+  "groupIds": [
+    "part-text-1-silhouette-1919",
+    "part-text-1-silhouette-1920"
+  ],
+  "objects": [
+    {
+      "id": "part-text-1-silhouette-1919",
+      "role": "silhouette",
+      "color": "#000000",
+      "paintRole": "silhouette",
+      "fill": "#000000"
+    },
+    {
+      "id": "part-text-1-silhouette-1920",
+      "role": "silhouette",
+      "color": "#000000",
+      "paintRole": "face",
+      "fill": "#0a78dc"
+    }
+  ],
+  "baselinePressureExitCode": 1,
+  "baselineRegression": {
+    "tests": 7,
+    "pass": 2,
+    "fail": 5
+  }
+}

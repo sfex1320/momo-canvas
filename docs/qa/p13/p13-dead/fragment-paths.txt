@@ -1,0 +1,7 @@
+.\src\modules\assets\ShortcutBar.tsx:100:        : { title: "选择软件（exe）", filters: [{ name: "程序", extensions: ["exe", "lnk", "bat", "cmd", "appref-ms"] }] },
+.\src-tauri\src\comfy_launcher.rs:66:            "exe" | "lnk" if lower.contains("绘世") || lower.contains("comfyui") => Some(("ComfyUI 软件启动器".into(), None)),
+.\src-tauri\src\app_shortcuts.rs:79:        if !["exe","lnk","bat","cmd","appref-ms"].contains(&ext.as_str()) {return Err("请选择软件启动文件".into());}
+.\src-tauri\src\app_shortcuts.rs:84:            let meta=if ext=="lnk" && asset.is_some(){Some(inspect(&path,"")?)}else{None};
+.\src-tauri\src\shortcut.rs:136:                .filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("lnk")))
+.\src\core\comfyRuntime.ts:46:  const path=await open({title:"选择 ComfyUI 启动器或启动脚本",filters:[{name:"启动文件",extensions:["exe","bat","cmd","lnk"]}]});
+.\src\core\lnk.ts:35:export function parseLnkTarget(bytes: Uint8Array): string | null {

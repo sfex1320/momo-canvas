@@ -1,0 +1,274 @@
+{
+  "mode": "real",
+  "simulated": false,
+  "qualityGate": false,
+  "realQualityVerified": false,
+  "startedAt": "2026-11-07T01:00:09.618Z",
+  "finishedAt": "2026-11-07T01:18:37.485Z",
+  "report": "work/build-cache/p13-multi/out/real/summary.json",
+  "sampleCount": 10,
+  "flowErrors": [],
+  "samples": [
+    {
+      "id": "autumn",
+      "path": "work/build-cache/parts-fixtures/autumn-poster-crop.png",
+      "categories": [
+        "中文",
+        "书写字体",
+        "复杂背景"
+      ],
+      "status": "completed",
+      "ocrLines": 2,
+      "lowConfidence": 0,
+      "colorSuspicious": 0,
+      "fontFallback": 0,
+      "residualOcr": 0,
+      "textOnly": 0,
+      "psd": "read-back",
+      "pdf": "read-back",
+      "ms": 60971,
+      "issues": [
+        "本地框选未适用，整图手动框继续：总稿边缘底色不均匀，可能存在渐变或杂乱背景"
+      ]
+    },
+    {
+      "id": "gongfu",
+      "path": "work/build-cache/parts-fixtures/real-sheet-gongfu-sunburst.png",
+      "categories": [
+        "竖排中文",
+        "英文",
+        "渐变花纹",
+        "多部件"
+      ],
+      "status": "completed",
+      "ocrLines": 43,
+      "lowConfidence": 1,
+      "colorSuspicious": 2,
+      "fontFallback": 0,
+      "residualOcr": 0,
+      "textOnly": 0,
+      "psd": "read-back",
+      "pdf": "read-back",
+      "ms": 149998,
+      "issues": [
+        "低置信度行 1",
+        "取色核心差异/无核心 2",
+        "PDF 未检索到导出的文字 2"
+      ]
+    },
+    {
+      "id": "exhibition",
+      "path": "work/build-cache/parts-fixtures/real-20261106/assets/blob-68007130e305.png",
+      "categories": [
+        "竖排中文",
+        "英文",
+        "书法",
+        "渐变",
+        "多部件"
+      ],
+      "status": "completed",
+      "ocrLines": 18,
+      "lowConfidence": 1,
+      "colorSuspicious": 2,
+      "fontFallback": 5,
+      "residualOcr": 1,
+      "textOnly": 3,
+      "psd": "read-back",
+      "pdf": "read-back",
+      "ms": 231650,
+      "issues": [
+        "OCR 缺少锚点：一起耀未来",
+        "低置信度行 1",
+        "取色核心差异/无核心 2",
+        "字体兜底 5",
+        "底板 OCR 残字 1（按产品已知字/未知字规则，原始行另存）"
+      ]
+    },
+    {
+      "id": "complex-41",
+      "path": "work/build-cache/parts-fixtures/poster-rebuild-complex/41.png",
+      "categories": [
+        "小字密集",
+        "价格",
+        "多层级"
+      ],
+      "status": "completed",
+      "ocrLines": 114,
+      "lowConfidence": 14,
+      "colorSuspicious": 10,
+      "fontFallback": 4,
+      "residualOcr": 0,
+      "textOnly": 2,
+      "psd": "read-back",
+      "pdf": "read-back",
+      "ms": 155034,
+      "issues": [
+        "框选未覆盖 OCR 行 20",
+        "低置信度行 14",
+        "取色核心差异/无核心 10",
+        "字体兜底 4",
+        "授权文字蒙版外变化 9 件",
+        "PDF 未检索到导出的文字 1"
+      ]
+    },
+    {
+      "id": "complex-42",
+      "path": "work/build-cache/parts-fixtures/poster-rebuild-complex/42.png",
+      "categories": [
+        "拉丁单位",
+        "摄影背景",
+        "多元素"
+      ],
+      "status": "completed",
+      "ocrLines": 12,
+      "lowConfidence": 0,
+      "colorSuspicious": 1,
+      "fontFallback": 0,
+      "residualOcr": 0,
+      "textOnly": 0,
+      "psd": "read-back",
+      "pdf": "read-back",
+      "ms": 48997,
+      "issues": [
+        "框选未覆盖 OCR 行 6",
+        "取色核心差异/无核心 1",
+        "授权文字蒙版外变化 5 件"
+      ]
+    },
+    {
+      "id": "complex-43",
+      "path": "work/build-cache/parts-fixtures/poster-rebuild-complex/43.png",
+      "categories": [
+        "小字密集",
+        "三产品",
+        "浅色文字"
+      ],
+      "status": "completed",
+      "ocrLines": 144,
+      "lowConfidence": 21,
+      "colorSuspicious": 10,
+      "fontFallback": 5,
+      "residualOcr": 0,
+      "textOnly": 0,
+      "psd": "read-back",
+      "pdf": "read-back",
+      "ms": 119741,
+      "issues": [
+        "框选未覆盖 OCR 行 40",
+        "低置信度行 21",
+        "取色核心差异/无核心 10",
+        "字体兜底 5",
+        "授权文字蒙版外变化 7 件"
+      ]
+    },
+    {
+      "id": "complex-44",
+      "path": "work/build-cache/parts-fixtures/poster-rebuild-complex/44.png",
+      "categories": [
+        "照片拼贴",
+        "复杂背景",
+        "小字密集"
+      ],
+      "status": "completed",
+      "ocrLines": 94,
+      "lowConfidence": 31,
+      "colorSuspicious": 7,
+      "fontFallback": 3,
+      "residualOcr": 0,
+      "textOnly": 0,
+      "psd": "read-back",
+      "pdf": "read-back",
+      "ms": 162349,
+      "issues": [
+        "框选未覆盖 OCR 行 6",
+        "低置信度行 31",
+        "取色核心差异/无核心 7",
+        "字体兜底 3",
+        "授权文字蒙版外变化 7 件",
+        "PDF 未检索到导出的文字 4"
+      ]
+    },
+    {
+      "id": "complex-45",
+      "path": "work/build-cache/parts-fixtures/poster-rebuild-complex/45.png",
+      "categories": [
+        "图文混排",
+        "小字密集",
+        "艺术标题"
+      ],
+      "status": "completed",
+      "ocrLines": 107,
+      "lowConfidence": 40,
+      "colorSuspicious": 11,
+      "fontFallback": 3,
+      "residualOcr": 0,
+      "textOnly": 0,
+      "psd": "read-back",
+      "pdf": "read-back",
+      "ms": 154619,
+      "issues": [
+        "框选未覆盖 OCR 行 20",
+        "低置信度行 40",
+        "取色核心差异/无核心 11",
+        "字体兜底 3",
+        "授权文字蒙版外变化 10 件"
+      ]
+    },
+    {
+      "id": "text-control",
+      "path": "work/build-cache/parts-fixtures/real-20261106/assets/blob-68007130e305.png",
+      "crop": [
+        0.53,
+        0.7,
+        0.33,
+        0.27
+      ],
+      "categories": [
+        "纯文字",
+        "数字"
+      ],
+      "status": "completed",
+      "ocrLines": 1,
+      "lowConfidence": 0,
+      "colorSuspicious": 0,
+      "fontFallback": 2,
+      "residualOcr": 1,
+      "textOnly": 3,
+      "psd": "read-back",
+      "pdf": "read-back",
+      "ms": 14341,
+      "issues": [
+        "字体兜底 2",
+        "底板 OCR 残字 1（按产品已知字/未知字规则，原始行另存）"
+      ]
+    },
+    {
+      "id": "no-text-control",
+      "path": "work/build-cache/parts-fixtures/poster-rebuild-complex/44.png",
+      "crop": [
+        0.06,
+        0.3,
+        0.22,
+        0.3
+      ],
+      "categories": [
+        "无文字",
+        "照片"
+      ],
+      "status": "completed",
+      "ocrLines": 0,
+      "lowConfidence": 0,
+      "colorSuspicious": 0,
+      "fontFallback": 0,
+      "residualOcr": 0,
+      "textOnly": 0,
+      "psd": "read-back",
+      "pdf": "read-back",
+      "ms": 3773,
+      "issues": [
+        "本地框选未适用，整图手动框继续：总稿边缘底色不均匀，可能存在渐变或杂乱背景",
+        "授权文字蒙版外变化 1 件"
+      ]
+    }
+  ]
+}

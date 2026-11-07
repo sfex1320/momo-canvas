@@ -24,7 +24,9 @@ for(let n=0;n<argv.length;n++){
  else if(a==='--help'){console.log('node scripts/p12-text-real-e2e.mjs [--image 路径] [--out 目录] [--scenario single,merged,mixed] [--dry-run]');process.exit(0);}
  else throw Error('未知参数 '+a);
 }
-if(options.scenarios.some(s=>!['single','merged','mixed'].includes(s)))throw Error('--scenario 仅允许 single,merged,mixed');
+if(options.dryRun&&!argv.includes('--scenario'))options.scenarios.push('text-only');
+if(options.scenarios.includes('text-only')&&!options.dryRun)throw Error('纯文字场景为本地隔离验收，请使用 --dry-run');
+if(options.scenarios.some(s=>!['single','merged','mixed','text-only'].includes(s)))throw Error('--scenario 仅允许 single,merged,mixed,text-only');
 if(options.dryRun&&!argv.includes('--out')&&!process.env.MOMO_QA_OUT)options.out=join(CACHE,'dry-run');
 const within=(base,path)=>{const r=relative(base,resolve(path));return !r.startsWith('..')&&!isAbsolute(r);};
 if(resolve(process.cwd())!==ROOT)throw Error('请在脚本所属工作区根目录运行');
@@ -32,12 +34,12 @@ if(!/^[gG]:/.test(ROOT)||!within(ROOT,options.out))throw Error('--out 必须在�
 if(!within(ROOT,options.image))throw Error('--image 必须在当前工作区');
 for(const key of ['TEMP','TMP','TMPDIR'])process.env[key]=BUILD_CACHE;
 await mkdir(CACHE,{recursive:true});await mkdir(options.out,{recursive:true});
-const env={...process.env,PYTHONUTF8:'1',PYTHONDONTWRITEBYTECODE:'1',MOMO_POSTER_MODELS:'C:/Users/96311/AppData/Roaming/site.jinpengi.momo/poster/models',HF_HUB_OFFLINE:'1',TRANSFORMERS_OFFLINE:'1',PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK:'True'};
+const env={...process.env,PYTHONUTF8:'1',PYTHONDONTWRITEBYTECODE:'1',MOMO_POSTER_MODELS:process.env.MOMO_POSTER_MODELS??join(CACHE,'models'),HF_HUB_OFFLINE:'1',TRANSFORMERS_OFFLINE:'1',PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK:'True'};
 for(const key of ['XDG_CACHE_HOME','HF_HOME','TORCH_HOME','PADDLE_HOME','PADDLEOCR_HOME','PADDLEX_HOME','PADDLE_PDX_CACHE_HOME','MPLCONFIGDIR','UV_CACHE_DIR'])env[key]=join(CACHE,'engine-cache',key);
 // 仅本次子进程重定向 home；保留 WINDIR/LOCALAPPDATA 供字体操作只读枚举。
 env.HOME=env.USERPROFILE=join(CACHE,'engine-home');await mkdir(env.HOME,{recursive:true});
-const python=process.env.MOMO_QA_PYTHON??'C:/Users/96311/AppData/Roaming/site.jinpengi.momo/poster/runtime/Scripts/python.exe';
-const worker='C:/Users/96311/AppData/Roaming/site.jinpengi.momo/poster/worker.py';
+const python=process.env.MOMO_QA_PYTHON??join(CACHE,'python.exe');
+const worker=resolve(process.env.MOMO_QA_POSTER_WORKER??'tools/poster/worker.py');
 const require=createRequire(import.meta.url),exec=promisify(execFile),port=Number(process.env.MOMO_QA_PORT??1444),origin=`http://127.0.0.1:${port}`;
 const report={schemaVersion:1,dryRun:options.dryRun,acceptancePassed:false,unknownAfterOcr:[],startedAt:new Date().toISOString(),options,constants:{MAX_REMAINING_DARK_RATIO,MIN_TEXT_INK_IOU,MAX_TEXT_INK_CENTER_OFFSET_RATIO,DARK_PIXEL_MAX_LUMINANCE,DARK_PIXEL_MIN_ALPHA,TARGETS,CHANNEL_TOLERANCE,BOX_PADDING_FRACTION,BOX_PADDING_MINIMUM,BOX_RASTER_EDGE},environment:{node:process.version,port,python,worker,models:env.MOMO_POSTER_MODELS,temp:BUILD_CACHE,paidModels:false},sourceHashes:{},preflight:[],scenarios:[],workerCalls:[],browserErrors:[],blockedRequests:[]};
 const errorInfo=e=>({message:e.message,code:e.code??null,exitCode:typeof e.code==='number'?e.code:null,stderr:e.stderr??'',stdout:e.stdout??''});
@@ -90,6 +92,10 @@ async function png(path,src){if(!src?.startsWith('data:image/png;base64,'))throw
 async function step(r,name,fn){console.log(`[${r.name}] ${name}`);try{const value=await fn();await saveReport();return value;}catch(e){r.errors.push({stage:name,...errorInfo(e)});console.error(`[${r.name}] ${name}：${e.message}`);await saveReport();return undefined;}}
 try{
  await saveReport();
+ if(options.scenarios.includes('text-only')){
+  const result=await exec(process.execPath,['scripts/test-parts-text-only.mjs'],{cwd:ROOT,env:{...process.env,TEMP:BUILD_CACHE,TMP:BUILD_CACHE,TMPDIR:BUILD_CACHE},maxBuffer:2*1024*1024});
+  report.textOnlyScenario={status:'simulated',exitCode:0,stdout:result.stdout,evidence:'docs/qa/p13/p13-text/text-only.json'};await saveReport();
+ }
  if(!options.dryRun){
   // 即使环境不可用也落盘确切的启动错误；不更换解释器、不写 venv/AppData。
   for(const [name,fn] of [['python',()=>exec(python,['-B','--version'],{cwd:CACHE,env,windowsHide:true,timeout:30000})],['worker',async()=>({sha256:hash(await readFile(worker))})]]){
@@ -102,6 +108,7 @@ try{
  server=await createServer({root:ROOT,configFile:false,cacheDir:join(CACHE,'vite-cache'),plugins:[{name:'p12-real-isolated-ipc',enforce:'pre',resolveId(id){const k=stubFor(id);if(k)return '\0p12-real:'+k;},load(id){if(id.startsWith('\0p12-real:'))return stubs[id.split(':')[1]];}}],optimizeDeps:{entries:['scripts/p12-text-real-browser.mjs']},server:{host:'127.0.0.1',port,strictPort:true,open:false,hmr:false,watch:{ignored:['**/work/**','**/docs/**','**/src-tauri/**']}},logLevel:'error'});
  await server.listen();browser=await chromium.launch({headless:true});
  for(const name of options.scenarios){
+  if(name==='text-only'){report.scenarios.push({name,status:'simulated',errors:[],checks:[{name:'真实纯文字：零模型、空 Alpha 就绪与文字导出',status:report.textOnlyScenario?.exitCode===0?'passed':'failed'}],artifacts:{summary:report.textOnlyScenario?.evidence}});continue;}
   currentScenario=name;const dir=join(options.out,name);await mkdir(dir,{recursive:true});
   const r={name,status:'running',unknownAfterOcr:[],checks:[],errors:[],warnings:[],artifacts:{}};report.scenarios.push(r);pdf=undefined;
   page=await browser.newPage();page.setDefaultTimeout(120000);
@@ -203,7 +210,7 @@ try{
   await writeFile(join(dir,'report.json'),JSON.stringify(r,null,2));await saveReport();await page.close();
  }
  // 三个场景均使用相同断言；dry-run 仅替换引擎和 PDF 转换边界。
- report.dryRunHarnessPassed=options.dryRun&&report.scenarios.length===options.scenarios.length&&report.scenarios.every(s=>s.errors.length===0&&['before','after','diff','layers','psd','svg'].every(a=>s.artifacts[a])&&s.checks.every(c=>c.status!=='failed'))&&report.browserErrors.length===0&&report.blockedRequests.length===0;
+ report.dryRunHarnessPassed=options.dryRun&&report.scenarios.length===options.scenarios.length&&report.scenarios.every(s=>s.errors.length===0&&(s.name==='text-only'?report.textOnlyScenario?.exitCode===0:['before','after','diff','layers','psd','svg'].every(a=>s.artifacts[a]))&&s.checks.every(c=>c.status!=='failed'))&&report.browserErrors.length===0&&report.blockedRequests.length===0;
  report.acceptancePassed=!options.dryRun&&report.scenarios.length===options.scenarios.length&&report.scenarios.every(s=>s.status==='passed')&&report.browserErrors.length===0&&report.blockedRequests.length===0;
  process.exitCode=(options.dryRun?report.dryRunHarnessPassed:report.acceptancePassed)?0:1;
 }catch(e){report.fatal=errorInfo(e);process.exitCode=1;console.error(e.message);}

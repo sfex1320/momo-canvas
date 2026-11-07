@@ -175,7 +175,3 @@ export const AI_PRESETS: AiPreset[] = [
       `Product design sheet of the SAME product as the reference image: one hero shot plus side/top/detail views arranged neatly on a clean studio background, consistent materials, proportions, logo placement and lighting across all views. Commercial product-photography look. No text or labels.\n${scene(s, "以参考图产品为准")}`,
   },
 ];
-
-export function aiPresetById(id: string | undefined): AiPreset | undefined {
-  return id ? AI_PRESETS.find((p) => p.id === id) : undefined;
-}

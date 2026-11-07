@@ -1,4 +1,5 @@
 import {useEffect, useLayoutEffect, useState as useViewState} from 'react';
+import {useShallow} from 'zustand/react/shallow';
 import type {ImageData} from '../../../core/types';
 import {useBoard} from '../../../core/stores/boardStore';
 import {resolveModelCard, useSettings} from '../../../core/stores/settingsStore';
@@ -17,18 +18,22 @@ import {ArIcon} from '../../../ui/AspectSelector';
 import {IcLock, IcUnlock, IcImage} from '../../../ui/icons';
 import {InfoTip} from '../../../ui/InfoTip';
 import {ErrorNotice} from '../../../ui/ErrorNotice';
+import {PopSelect} from '../../../ui/PopSelect';
 
 /** 生成会话独立于当前步骤和面板挂载，关闭或返回不会停止请求。 */
-export function PlanarStep({nodeId, onDirect}: {nodeId: string; onDirect: () => void}) {
+export function PlanarStep({nodeId, onDirect, onContinue}: {nodeId: string; onDirect: () => void; onContinue?: () => void}) {
   const node = useBoard(s => s.nodes.find(n => n.id === nodeId));
   const meta = (node?.data as ImageData)?.planarSheet, sourceId = meta?.sourceNodeId ?? nodeId;
   const latest = useBoard(s=>{
+    if(meta)return s.nodes.find(n=>n.id===nodeId);
     for(let n=s.nodes.length-1;n>=0;n--)if((s.nodes[n].data as ImageData)?.planarSheet?.sourceNodeId===sourceId)return s.nodes[n];
     return meta?s.nodes.find(n=>n.id===nodeId):undefined;
   });
+  const sheets=useBoard(useShallow(s=>s.nodes.filter(n=>(n.data as ImageData).planarSheet?.sourceNodeId===sourceId).map(n=>n.id)));
   const sourceNode=useBoard(s=>s.nodes.find(n=>n.id===sourceId));
   const saved = (latest?.data as ImageData)?.planarSheet as (NonNullable<ImageData['planarSheet']> & PlanarSheetSizeMemory) | undefined;
-  const {useState, useRef} = useBackgroundSession(`parts-planar:${nodeId}`);
+  const boardId=useBoard(s=>s.activeId);
+  const {useState, useRef} = useBackgroundSession(`parts-planar:${nodeId}:${boardId}`);
   const [prompt, setPrompt] = useState(saved?.prompt ?? PLANAR_SHEET_RULES), [model, setModel] = useState(saved?.modelId);
   const [width, setWidth] = useState(saved?.width ?? 2048), [height, setHeight] = useState(saved?.height ?? 1536);
   const [localBusy, setBusy] = useState(false), [error, setError] = useState(''), [tone, setTone] = useState<'info'|'error'>('error');
@@ -108,6 +113,7 @@ export function PlanarStep({nodeId, onDirect}: {nodeId: string; onDirect: () => 
     </div><p className="qe-hint">完整总稿会单独保存在画布，继续后再识别部件。</p></section>
     <section className="qe-controls">
       <h3>① 平面总稿 <InfoTip label="平面总稿说明">先把立体效果图转成完整的正面拆件总稿，再对总稿框选和重绘。生成沿用当前模型的预算与确认规则；关闭面板后继续运行。</InfoTip></h3>
+      {sheets.length>1&&<label>已有平面总稿<PopSelect aria-label="已有平面总稿" triggerIcon value={latest?.id??''} options={sheets.map((id,index)=>({value:id,label:`平面总稿 ${index+1}${index===sheets.length-1?' · 最新':''}`,icon:<IcImage size={14}/>}))} onChange={id=>{useUi.setState({layerEditorMode:'quick',quickElementStep:1});useUi.getState().setLayerEditorNodeId(id);}}/></label>}
       <fieldset disabled={busy}>
         <details className="planar-prompt"><summary>平面化提示词 · 展开编辑</summary><textarea className="input" aria-label="平面化提示词" rows={10} value={prompt} onChange={e => setPrompt(e.target.value)}/></details>
         <div className="planar-settings"><label>绘画模型<ModelPicker role="image" value={model} onChange={v => {setModel(v);setAspect(undefined);setAlignment('');}} compact disabled={busy}/></label>
@@ -124,7 +130,7 @@ export function PlanarStep({nodeId, onDirect}: {nodeId: string; onDirect: () => 
         </div>
         <button className="btn primary" disabled={!source || !!sizeError || !!quote} onClick={prepare}>{result ? '重新生成' : '生成平面总稿'}</button>
         {quote && <div className="qe-confirm" role="region" aria-label="确认生成平面总稿"><span>将生成 1 张平面总稿 · {quote.card.name} · {quote.card.model} · {quote.sizeLabel} · 预估 ¥{quote.cost.toFixed(2)}</span><button className="btn primary" onClick={() => void run(quote)}>确认生成</button><button className="btn" onClick={() => setQuote(undefined)}>取消</button></div>}
-        {result && <><button className="btn primary" onClick={() => {useUi.setState({layerEditorMode: 'quick', quickElementStep: 2}); useUi.getState().setLayerEditorNodeId(latest!.id);}}>用此总稿继续</button><button className="btn" onClick={() => {useUi.getState().setLayerEditorNodeId(null); useUi.getState().openMediaEdit(latest!.id, 'inpaint');}}>局部修正总稿</button>
+        {result && <><button className="btn primary" onClick={() => {if(onContinue&&latest?.id===nodeId)onContinue();else {useUi.setState({layerEditorMode: 'quick', quickElementStep: 2}); useUi.getState().setLayerEditorNodeId(latest!.id);}}}>用此总稿继续</button><button className="btn" onClick={() => {useUi.getState().setLayerEditorNodeId(null); useUi.getState().openMediaEdit(latest!.id, 'inpaint');}}>局部修正总稿</button>
           <details><summary>更多</summary><button className="btn sm" disabled={!isTauri} title={!isTauri ? '请在 MOMO 桌面端转换 SVG' : undefined} onClick={() => void vector()}>清理色块并转 SVG</button></details></>}
         <button className="btn" onClick={onDirect}>已是平面图，直接拆件</button>
       </fieldset>
