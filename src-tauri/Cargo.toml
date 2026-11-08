@@ -81,3 +81,12 @@ img-parts = "0.4.0"
 # sysinfo：CPU / 内存占用；nvml-wrapper：运行时加载 nvml.dll 读 NVIDIA 显卡核心占用与显存（非 N 卡降级 None）
 sysinfo = "0.37"
 nvml-wrapper = "0.11"
+
+# 2026-11-07：开发模式（tauri dev）也做优化。本项目代码一级优化、依赖库三级优化；
+# 实测放大 512→3840 从 259 秒降到 15 秒，改代码后的增量编译时间不变（约 20 秒），
+# 只是切换后第一次完整编译约 8 分钟。发行版打包不受影响。
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3
