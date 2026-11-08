@@ -205,12 +205,12 @@ async function schedulingCases(){
  await put('work/seq-durations.json',JSON.stringify({'test-short.mjs':5,'test-medium.mjs':50,'test-long.mjs':100,'test-serial-a.mjs':30,'test-serial-b.mjs':40,'test-after-serial.mjs':10}));
  await writeFile(env.MOMO_QA_RESULTS_CACHE,JSON.stringify({schemaVersion:2,tests:{'test-short.mjs':{elapsedMs:200,status:'failed'}}}));
  const planFor=(args=[],extra={})=>createPlan({root,env,args:['--skip-build',...args],tests:Object.keys(definitions),overrides:definitions,fixtureRoots:[],...extra});
- const normal=await planFor(),full=await planFor(['--full']);
+ const normal=await planFor(['--normal']),full=await planFor(['--full']);
  assert.equal(normal.speed,'normal');assert.equal(normal.concurrency.jobs,Math.min(6,normal.logicalCores));assert.equal(normal.concurrency.browserJobs,Math.min(4,normal.concurrency.jobs));
  assert.equal(full.speed,'full');assert.equal(full.concurrency.jobs,Math.min(12,full.logicalCores));assert.equal(full.concurrency.browserJobs,Math.min(6,full.concurrency.jobs));
  assert.equal((await planFor([],{env:{...env,MOMO_QA_SPEED:'full'}})).speed,'full');
  const limited=await planFor(['--full'],{logicalCores:2,env:{...env,MOMO_QA_JOBS:'20',MOMO_QA_BROWSER_JOBS:'20'}});assert.deepEqual(limited.concurrency,{jobs:2,browserJobs:2});
- assert.deepEqual((await planFor([],{env:{...env,MOMO_QA_JOBS:'20',MOMO_QA_BROWSER_JOBS:'20'}})).concurrency,normal.concurrency,'旧环境变量不能突破档位上限');
+ assert.deepEqual((await planFor(['--normal'],{env:{...env,MOMO_QA_JOBS:'20',MOMO_QA_BROWSER_JOBS:'20'}})).concurrency,normal.concurrency,'旧环境变量不能突破档位上限');
  const defaultPorts={...env};delete defaultPorts.MOMO_QA_PORT;delete defaultPorts.MOMO_QA_PORT_END;
  const autoPorts=await planFor(['--full'],{env:defaultPorts});assert.equal(autoPorts.port,1510);assert.equal(autoPorts.portEnd,1569);
  await assert.rejects(planFor(['--full'],{env:{...env,MOMO_QA_PORT_END:env.MOMO_QA_PORT}}),/端口范围不足/);
@@ -239,7 +239,7 @@ async function schedulingCases(){
  try{process.env.MOMO_QA_SHARD_COUNT='3';for(let i=0;i<3;i++){process.env.MOMO_QA_SHARD_INDEX=String(i);assert.deepEqual(shardCases(['a','b','c','d','e']),[['a','d'],['b','e'],['c']][i]);}process.env.MOMO_QA_SHARD_INDEX='3';assert.throws(()=>shardCases([1]),/SHARD/);}finally{for(const [i,key]of ['MOMO_QA_SHARD_INDEX','MOMO_QA_SHARD_COUNT'].entries())if(previous[i]===undefined)delete process.env[key];else process.env[key]=previous[i];}
  const body=(extra='')=>`import fs from 'node:fs/promises';import {shardCases} from './qa/shard.mjs';import '../src/a.ts';await fs.writeFile(process.env.MOMO_QA_OUT+'/shard-env.json',JSON.stringify(Object.fromEntries(['MOMO_QA_SHARD_INDEX','MOMO_QA_SHARD_COUNT','MOMO_QA_PORT','TEMP','TMP','TMPDIR','MOMO_QA_OUT'].map(k=>[k,process.env[k]]))));const rows=shardCases([{case:'a',status:'passed'},{case:'known',status:'failed',error:'已有拒绝'},{case:'c',status:'passed'}]);${extra||"await fs.writeFile(process.env.MOMO_QA_OUT+'/case-results.json',JSON.stringify(rows));process.exitCode=rows.some(r=>r.status==='failed')?1:0;"}`;
  for(const [name,extra]of [['test-shard.mjs',''],['test-not-declared.mjs',''],['test-missing-shard.mjs',"if(process.env.MOMO_QA_SHARD_INDEX==='1')await fs.writeFile(process.env.MOMO_QA_OUT+'/case-results.json',JSON.stringify(rows));process.exitCode=rows.some(r=>r.status==='failed')?1:0;"],['test-crashed-shard.mjs',"await fs.writeFile(process.env.MOMO_QA_OUT+'/case-results.json',JSON.stringify(rows));throw Error('结果写出后仍然崩溃');"]])await put('scripts/'+name,body(extra));
- const shardPlan=(name,option={},args=[])=>createPlan({root,env,args:['--skip-build',...args],tests:[name],overrides:{[name]:{shards:{normal:2,full:3},expectedCases:['known'],...option}},fixtureRoots:[]});
+ const shardPlan=(name,option={},args=['--normal'])=>createPlan({root,env,args:['--skip-build',...args],tests:[name],overrides:{[name]:{shards:{normal:2,full:3},expectedCases:['known'],...option}},fixtureRoots:[]});
  const expanded=await shardPlan('test-shard.mjs');assert.deepEqual(expanded.tests.map(t=>t.script),['test-shard.mjs#shard-1-of-2','test-shard.mjs#shard-2-of-2']);assert.equal((await shardPlan('test-shard.mjs',{},['--full'])).tests.length,3);
  const merged=await runPlan(expanded,{env,verifyWorkspace:false});assert.equal(merged.results.length,1);assert.equal(merged.results[0].status,'expected-failure');assert.equal(merged.results[0].exitCode,1);assert.equal(merged.shardResults.length,2);assert.deepEqual(merged.results[0].caseResults.map(r=>r.case).sort(),['a','c','known']);
  assert.equal(new Set(merged.shardResults.map(r=>r.outputDir)).size,2,'分片输出和 TEMP 必须隔离');
@@ -281,7 +281,7 @@ async function schedulingCases(){
  };
  assert.deepEqual(Object.fromEntries(Object.entries(policy.testOverrides).filter(([,value])=>value.shards).map(([name,value])=>[name,value.shards])),realShards,'真实测试分片的名单和两档数量必须与约定一致');
  for(const speed of ['normal','full']){
-  const actual=await createPlan({env,args:speed==='full'?['--full']:[],tests:Object.keys(realShards),fixtureRoots:[]});
+  const actual=await createPlan({env,args:speed==='full'?['--full']:['--normal'],tests:Object.keys(realShards),fixtureRoots:[]});
   assert.equal(actual.speed,speed);
   assert.equal(actual.tests.length,Object.values(realShards).reduce((sum,counts)=>sum+counts[speed],0),speed+' 档不得出现额外或缺失的队列项');
   for(const [name,counts]of Object.entries(realShards)){

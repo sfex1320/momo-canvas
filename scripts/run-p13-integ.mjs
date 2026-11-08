@@ -11,11 +11,14 @@ import ts from 'typescript';
 import {suiteOnly,dependencies,historicalFailures,continuousKnownFailures,expectedCaseFailures,nativeGroups,classifyExit,classifyContinuous,testExecutionPolicy,runWithTimingRetry,policyVersion,fixtureRoots as knownFixtureRoots,fixtureExcludes,sharedServers,smokeTests,serialModules,parallelModules,testOverrides,producerOutputs} from './qa/p13-integ-policy.mjs';
 import {readDependencyReport,dependencySchemaVersion} from './qa/deps-hook.mjs';
 import {classifyContinuousShard,mergeContinuousShards} from './qa/continuous-gradient-shards.mjs';
+import {fingerprintParts,explainFingerprint,packFingerprintParts,expandFingerprintParts} from './qa/cache-fingerprint.mjs';
+import {checkBundleProbes} from './qa/bundle-check.mjs';
 
 const runnerFile=fileURLToPath(import.meta.url),policyFile=fileURLToPath(new URL('./qa/p13-integ-policy.mjs',import.meta.url));
 const hookFile=fileURLToPath(new URL('./qa/deps-hook.mjs',import.meta.url)),hookURL=pathToFileURL(hookFile).href;
 const shardFile=fileURLToPath(new URL('./qa/shard.mjs',import.meta.url));
 const continuousProtocolFile=fileURLToPath(new URL('./qa/continuous-gradient-shards.mjs',import.meta.url));
+const fingerprintFile=fileURLToPath(new URL('./qa/cache-fingerprint.mjs',import.meta.url));
 const slash=value=>value.replaceAll('\\','/'),hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 const matches=n=>/^test-(parts-|vector-|quick-elements|planar-step|photoshop-tiff|run-chips|run-window|run-task-coverage|run-log-submissions|run-flow-outcome|p13-integration|p13-integ-driver|enhance-(?:seedvr|visibility|engines|vector|vector-precheck)\.mjs$)/.test(n)&&n.endsWith('.mjs');
 const within=(root,path)=>{const rel=relative(root,path);return rel!=='..'&&!rel.startsWith('..'+(process.platform==='win32'?'\\':'/'))&&!isAbsolute(rel);};
@@ -109,7 +112,7 @@ function auditResources(script,closure,group,option){
  if(timing)reasons.push('计时/性能测量独占');if(native)reasons.push('真实环境或原生编译独占');
  return {lane:reasons.length?'serial':browser?'browser':'cpu',audit:sort(reasons),timing,browser};
 }
-const ignoredEnvironment=new Set(['MOMO_QA_RUN_LABEL','MOMO_QA_JOBS','MOMO_QA_BROWSER_JOBS','MOMO_QA_SPEED','MOMO_QA_SHARD_INDEX','MOMO_QA_SHARD_COUNT','MOMO_QA_PORT','MOMO_QA_PORT_END','MOMO_QA_NO_CACHE','MOMO_QA_CACHE','MOMO_QA_EVIDENCE','MOMO_QA_OUT','MOMO_QA_DIST','MOMO_QA_RESULTS_CACHE','MOMO_QA_DEPS_OUT','MOMO_QA_URL','QA_URL','QA_PORT']);
+const ignoredEnvironment=new Set(['MOMO_QA_DURATIONS_FILE','MOMO_QA_QUICK_SECONDS','MOMO_QA_BUNDLE_CHECK','MOMO_QA_RUN_LABEL','MOMO_QA_JOBS','MOMO_QA_BROWSER_JOBS','MOMO_QA_SPEED','MOMO_QA_SHARD_INDEX','MOMO_QA_SHARD_COUNT','MOMO_QA_PORT','MOMO_QA_PORT_END','MOMO_QA_NO_CACHE','MOMO_QA_CACHE','MOMO_QA_EVIDENCE','MOMO_QA_OUT','MOMO_QA_DIST','MOMO_QA_RESULTS_CACHE','MOMO_QA_DEPS_OUT','MOMO_QA_URL','QA_URL','QA_PORT']);
 function behaviorEnvironment(env){return Object.fromEntries(Object.entries(env).filter(([key])=>/^(?:MOMO_|P13_|VECTOR_|QA_|NODE_|VITE_|ESBUILD_|PYTHON|OMP_|MKL_|RAYON_|PATH$|PATHEXT$|COMSPEC$|(?:HTTP|HTTPS|ALL|NO)_PROXY$|CI$|TZ$|LANG$|LC_|CARGO_|RUST|ORT_)/i.test(key)&&!ignoredEnvironment.has(key.toUpperCase())&&!/^MOMO_QA_DEPS_/i.test(key)).sort(([a],[b])=>a.localeCompare(b)).map(([key,value])=>[key,hash(value)]));}
 async function fixtureManifest(plan,roots){
  const files=[],missing=[];
@@ -119,13 +122,16 @@ async function fixtureManifest(plan,roots){
 const inputSnapshots=new WeakMap();
 const conservativeSnapshots=new WeakMap();
 async function conservativeFiles(plan){if(!conservativeSnapshots.has(plan))conservativeSnapshots.set(plan,Promise.all(['src','scripts'].map(dir=>sourceFiles(plan.root,dir))).then(rows=>sort(rows.flat())));return conservativeSnapshots.get(plan);}
-function updateInputs(plan,test,files,mode,reasons=[],directories=[]){
+function updateInputs(plan,test,files,mode,reasons=[],directories=[],fixtureInputs){
  test.inputs.files=sort([...test.inputs.fixedFiles,...files]);test.inputs.mode=mode;test.inputs.reasons=sort(reasons);test.inputs.directories=sort(directories);
+ test.inputs.fixtureInputs=mode==='runtime'&&!test.inputs.fixturesDeclared?fixtureInputs:undefined;
  const set=hash(JSON.stringify(test.inputs.files));test.inputs.fileSet=set;plan.inputSets[set]=test.inputs.files;
 }
 function reusableDependencies(row){
  if(!row)return undefined;
  const deps=row?.runtimeDependencies;
+ const safeFixturePath=path=>typeof path==='string'&&!!path&&!isAbsolute(path)&&!/^\w:/.test(path)&&!path.includes('\\')&&!path.split('/').includes('..');
+ if(deps?.fixtureInputs&&['files','directories','stats','outputs'].some(key=>deps.fixtureInputs[key]!==undefined&&(!Array.isArray(deps.fixtureInputs[key])||!deps.fixtureInputs[key].every(safeFixturePath))))return undefined;
  return row?.cacheable!==false&&['passed','expected-failure'].includes(row.status)&&!row.timedOut&&!row.notRun&&deps?.schemaVersion===dependencySchemaVersion&&['runtime','conservative'].includes(deps.mode)&&Array.isArray(deps.files)&&deps.files.length&&deps.files.every(f=>typeof f.path==='string'&&!isAbsolute(f.path)&&!f.path.includes('\\')&&!f.path.split('/').includes('..')&&(f.sha256===null||/^[a-f0-9]{64}$/.test(f.sha256)))&&Array.isArray(deps.directories)&&deps.directories.every(d=>typeof d==='string'&&(d==='src'||d==='scripts'||d.startsWith('src/')||d.startsWith('scripts/'))&&!d.split('/').includes('..'))?deps:undefined;
 }
 async function fingerprint(plan,test,{dependencyResults=[]}={}){
@@ -133,9 +139,17 @@ async function fingerprint(plan,test,{dependencyResults=[]}={}){
  const digest=path=>{if(!memo.files.has(path))memo.files.set(path,readFile(path).then(hash,()=>null));return memo.files.get(path);};
  const files=[];for(const path of test.inputs.files)files.push([path,await digest(resolve(plan.root,path))]);
  const directories=[];for(const path of test.inputs.directories??[])directories.push([path,await readdir(resolve(plan.root,path),{withFileTypes:true}).then(entries=>hash(JSON.stringify(entries.map(e=>[e.name,e.isDirectory(),e.isSymbolicLink()]).sort((a,b)=>a[0].localeCompare(b[0])))),()=>null)]);
- const key=JSON.stringify(test.inputs.fixtureRoots);if(!memo.fixtures.has(key))memo.fixtures.set(key,fixtureManifest(plan,test.inputs.fixtureRoots));const fixtures=await memo.fixtures.get(key);
- const data={version:policyVersion,dependencySchemaVersion,files,directories,fixtures,node:process.version,platform:process.platform,arch:process.arch,environment:plan.environment,locations:[plan.cache,plan.evidence,plan.dist],runner:await digest(runnerFile),policy:await digest(policyFile),hook:await digest(hookFile),shardHelper:await digest(shardFile),continuousProtocol:test.baseScript==='test-vector-continuous-gradient-real.mjs'?await digest(continuousProtocolFile):undefined,execution:{script:test.script,shard:test.shard,expectedCases:test.expectedCases},dependencyResults};
- return {fingerprint:hash(JSON.stringify(data)),fixtures,files:files.map(([path,sha256])=>({path,sha256}))};
+ const key=JSON.stringify([test.inputs.fixtureRoots,test.inputs.fixtureInputs]);
+ if(!memo.fixtures.has(key))memo.fixtures.set(key,(async()=>{
+  if(!test.inputs.fixtureInputs)return fixtureManifest(plan,test.inputs.fixtureRoots);
+  const {files:paths=[],directories:dirs=[],stats=[],outputs=[]}=test.inputs.fixtureInputs,files=[];
+  for(const path of paths)files.push({path,sha256:await digest(resolve(plan.root,path))});
+  for(const path of dirs){const entries=await readdir(resolve(plan.root,path),{withFileTypes:true}).then(rows=>rows.filter(e=>!outputs.includes(slash(join(path,e.name)))).map(e=>[e.name,e.isDirectory(),e.isSymbolicLink()]).sort((a,b)=>a[0].localeCompare(b[0])),()=>null);files.push({path,sha256:hash(JSON.stringify(entries)),directory:true});}
+  for(const path of stats){const info=await stat(resolve(plan.root,path)).then(s=>[s.isFile(),s.isDirectory(),s.size,s.mtimeMs,s.mode],()=>null);files.push({path,sha256:hash(JSON.stringify(info)),metadata:true});}
+  return {roots:test.inputs.fixtureRoots,excluded:[],missing:[],files:files.sort((a,b)=>a.path.localeCompare(b.path)),mode:'runtime'};
+ })());const fixtures=await memo.fixtures.get(key);
+ const data={version:policyVersion,dependencySchemaVersion,files,directories,fixtures,node:process.version,platform:process.platform,arch:process.arch,environment:plan.environment,locations:[plan.cache,plan.evidence,plan.dist],runner:await digest(runnerFile),policy:await digest(policyFile),hook:await digest(hookFile),shardHelper:await digest(shardFile),fingerprintHelper:await digest(fingerprintFile),continuousProtocol:test.baseScript==='test-vector-continuous-gradient-real.mjs'?await digest(continuousProtocolFile):undefined,execution:{script:test.script,shard:test.shard,expectedCases:test.expectedCases},dependencyResults};
+ return {fingerprint:hash(JSON.stringify(data)),fingerprintParts:packFingerprintParts(fingerprintParts(data),plan.fingerprintEvidence??={}),fixtures,files:files.map(([path,sha256])=>({path,sha256}))};
 }
 /** 清单与合成验收共用；不执行测试，也不执行测试模块的顶层代码。 */
 export async function createPlan({root=process.cwd(),env=process.env,args=[],tests,overrides={},fixtureRoots=knownFixtureRoots,logicalCores=cpus().length}={}){
@@ -151,14 +165,15 @@ export async function createPlan({root=process.cwd(),env=process.env,args=[],tes
  if(!selected.length)throw Error('没有匹配的叶子测试：'+only.join('、'));
  const seen=new Set(),active=new Set(),ordered=[];
  function visit(name){if(seen.has(name))return;if(active.has(name))throw Error('循环依赖：'+name);active.add(name);deps(name).forEach(visit);active.delete(name);seen.add(name);ordered.push(name);}selected.forEach(visit);
- const speed=args.includes('--full')||env.MOMO_QA_SPEED==='full'?'full':'normal',requestedJobs=Number(env.MOMO_QA_JOBS??(speed==='full'?12:6)),requestedBrowser=Number(env.MOMO_QA_BROWSER_JOBS??(speed==='full'?6:4));
+ const speed=args.includes('--normal')?'normal':args.includes('--full')?'full':env.MOMO_QA_SPEED==='normal'?'normal':'full',requestedJobs=Number(env.MOMO_QA_JOBS??(speed==='full'?12:6)),requestedBrowser=Number(env.MOMO_QA_BROWSER_JOBS??(speed==='full'?6:4));
  if(!Number.isSafeInteger(requestedJobs)||requestedJobs<1||!Number.isSafeInteger(requestedBrowser)||requestedBrowser<1||!Number.isSafeInteger(logicalCores)||logicalCores<1)throw Error('并发数与逻辑核数必须是正整数');
  const jobs=Math.min(requestedJobs,logicalCores,speed==='full'?12:6),browserJobs=Math.min(jobs,requestedBrowser,speed==='full'?6:4),port=Number(env.MOMO_QA_PORT??1510),portEnd=Number(env.MOMO_QA_PORT_END??port+(speed==='full'?59:39));
  if(!Number.isInteger(port)||!Number.isInteger(portEnd)||port<1024||portEnd>65535||portEnd<port||portEnd-port+1<jobs)throw Error('端口范围不足以隔离并行测试');
  const config=(await readdir(root)).filter(n=>/^(?:package\.json|(?:package-lock|npm-shrinkwrap)\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?|tsconfig.*\.json|vite\.config\.ts|Cargo\.(?:toml|lock))$/.test(n));
  const plan={root,cache,evidence,dist,resultsFile:local(root,env.MOMO_QA_RESULTS_CACHE??'work/build-cache/integ-cache/results.json','MOMO_QA_RESULTS_CACHE'),baseline:env.MOMO_QA_BASELINE_REF??'38cbc0a6de3cd379e12c9cc4d1cf4e0502fcbe4c',port,portEnd,speed,logicalCores,concurrency:{jobs,browserJobs},environment:behaviorEnvironment(env),args,noCache:args.includes('--no-cache')||env.MOMO_QA_NO_CACHE==='1',tests:[],excluded:suiteOnly,expectedFailures:{historical:historicalFailures,continuous:continuousKnownFailures,cases:expectedCaseFailures},fixtureSets:{},inputSets:{}};
  plan.node=process.version;plan.configFiles=config;plan.driverInputs={policyVersion,dependencySchemaVersion,runnerSha256:await readFile(runnerFile).then(hash),policySha256:await readFile(policyFile).then(hash),hookSha256:await readFile(hookFile).then(hash)};
- const saved=await jsonFile(plan.resultsFile),records=saved?.schemaVersion===2?saved.tests??{}:{},durations=await jsonFile(join(root,'work/seq-durations.json'))??{};let rust;
+ const saved=await jsonFile(plan.resultsFile),records=saved?.schemaVersion===2?saved.tests??{}:{},durations=await jsonFile(env.MOMO_QA_DURATIONS_FILE?local(root,env.MOMO_QA_DURATIONS_FILE,'MOMO_QA_DURATIONS_FILE'):join(root,'work/seq-durations.json'))??{};let rust;
+ plan.fingerprintEvidence={...saved?.fingerprintEvidence};
  plan.buildEstimates=Object.fromEntries(['tsc','build'].map(name=>[name,records[name]?.elapsedMs>0?records[name].elapsedMs:durations[name]>0?durations[name]:30000]));
  const expanded=[];
  for(const baseScript of ordered){
@@ -175,16 +190,26 @@ export async function createPlan({root=process.cwd(),env=process.env,args=[],tes
   const group=option.group??nativeGroups[baseScript]??'offline',execution=testExecutionPolicy(baseScript),audit=auditResources(baseScript,closure,group,option);
   const previous=reusableDependencies(records[script]),mode=previous?.mode??'conservative',reason=previous?.reasons??['尚无完整的成功运行时依赖报告'];
   const fixedFiles=['scripts/'+script.split('#')[0],...config];
-  for(const file of [runnerFile,policyFile,hookFile,shardFile])if(within(root,file))fixedFiles.push(slash(relative(root,file)));
+  for(const file of [runnerFile,policyFile,hookFile,shardFile,fingerprintFile])if(within(root,file))fixedFiles.push(slash(relative(root,file)));
   if(group!=='offline'||audit.audit.some(r=>r.includes('原生编译'))){rust??=[...(await walk(root,'src-tauri',{skip:[join(root,'src-tauri/target')]})).map(f=>f.path),'.cargo/config.toml',...await sourceFiles(root,'.cargo')];fixedFiles.push(...rust);}
   const smoke=option.smoke??smokeTests[baseScript],cachedMs=records[script]?.elapsedMs,baseMs=records[baseScript]?.workMs??records[baseScript]?.elapsedMs,measured=Number.isFinite(cachedMs)&&cachedMs>0?cachedMs:Number.isFinite(baseMs)&&baseMs>0?baseMs/(shard?.count??1):undefined,seqMs=durations[baseScript],estimatedMs=measured??(Number.isFinite(seqMs)&&seqMs>0?seqMs/(shard?.count??1):30000);
   const redirects=Object.fromEntries([...closure.modules.keys()].filter(f=>parallelModules[f]).map(f=>[f,parallelModules[f]]));
   const expectedCases=(option.expectedCases??expectedCaseFailures[baseScript]??[]).map(row=>typeof row==='string'?{case:row}:row);
   if(expectedCases.some(row=>!row||typeof row.case!=='string'||!row.case.trim())||new Set(expectedCases.map(row=>row.case)).size!==expectedCases.length)throw Error(baseScript+' 的预期失败 case id 无效或重复');
   const test={script,baseScript,...(shard?{shard}:{}),group,...execution,timeoutMs:option.timeoutMs??execution.timeoutMs,dependencies:deps(baseScript),lane:option.lane??(execution.exclusive?'serial':audit.lane),audit:[...audit.audit,...(execution.exclusive?['计时敏感取消检查独占']:[])],redirects,expectedCases,estimatedMs,durationSource:measured!==undefined?'cache':Number.isFinite(seqMs)&&seqMs>0?'seq-durations':'fallback-30s',smoke:smoke??false,alwaysRun:!!(option.alwaysRun||smoke||execution.timingSensitive||audit.timing),inputs:{fixedFiles:sort(fixedFiles),staticScripts:closure.files,srcEntries:closure.roots,files:[],fixtureRoots:option.fixtures??fixtureRoots}};
-  updateInputs(plan,test,mode==='runtime'?previous.files.map(f=>f.path):await conservativeFiles(plan),mode,reason,mode==='runtime'?previous.directories:[]);
-  const value=await fingerprint(plan,test);test.fingerprint=value.fingerprint;const fixtureSet=hash(JSON.stringify(value.fixtures));plan.fixtureSets[fixtureSet]=value.fixtures;test.inputs.fixtureSet=fixtureSet;
+  test.inputs.fixturesDeclared=option.fixtures!==undefined;
+  updateInputs(plan,test,mode==='runtime'?previous.files.map(f=>f.path):await conservativeFiles(plan),mode,reason,mode==='runtime'?previous.directories:[],previous?.fixtureInputs);
+  const value=await fingerprint(plan,test);test.fingerprint=value.fingerprint;test.fingerprintParts=value.fingerprintParts;const fixtureSet=hash(JSON.stringify(value.fixtures));plan.fixtureSets[fixtureSet]=value.fixtures;test.inputs.fixtureSet=fixtureSet;
   const fileSet=hash(JSON.stringify(test.inputs.files));plan.inputSets[fileSet]=test.inputs.files;test.inputs.fileSet=fileSet;Object.defineProperty(test.inputs,'files',{enumerable:false});plan.tests.push(test);
+ }
+ if(args.includes('--quick')){
+  const quickSeconds=Number(args.find(a=>a.startsWith('--quick-seconds='))?.split('=')[1]??env.MOMO_QA_QUICK_SECONDS??60);
+  if(!Number.isFinite(quickSeconds)||quickSeconds<=0)throw Error('快档阈值必须是正秒数');
+  const byBase=new Map();for(const test of plan.tests){if(!byBase.has(test.baseScript))byBase.set(test.baseScript,[]);byBase.get(test.baseScript).push(test);}
+  const safe=name=>byBase.get(name)?.every(t=>t.smoke||t.group==='offline'&&!t.timingSensitive&&!t.audit.some(r=>/原生|计时|性能/.test(r))&&!/perf|benchmark|bench|vspeed|timing|gpu|native|cargo|(?:^|-)real(?:-|\.)/i.test(t.baseScript)&&!t.shard&&t.durationSource!=='fallback-30s'&&t.estimatedMs<=quickSeconds*1000);
+  const eligible=new Map();const choose=(name,stack=new Set())=>{if(eligible.has(name))return eligible.get(name);if(stack.has(name)||!safe(name))return false;stack.add(name);const pass=byBase.get(name).every(t=>t.dependencies.every(d=>choose(d,new Set(stack))));eligible.set(name,pass);return pass;};
+  const all=plan.tests;plan.tests=all.filter(t=>choose(t.baseScript));
+  plan.quick={thresholdSeconds:quickSeconds,bundleCheck:true,selected:sort(plan.tests.map(t=>t.baseScript)),excluded:sort(all.filter(t=>!plan.tests.includes(t)).map(t=>t.baseScript)),note:'仅用于中间迭代；提交前必须整套回归。无历史耗时或真实夹具重测试不入选，链路冒烟每次必跑。'};
  }
  return plan;
 }
@@ -215,7 +240,7 @@ async function oldEvidence(root){
 }
 async function sourceDigest(root,dir='src'){const rows=[];for(const file of await sourceFiles(root,dir))rows.push([file,await readFile(resolve(root,file)).then(hash,()=>null)]);return hash(JSON.stringify(rows));}
 function testEnvironment(plan,test,env,port){
- const dir=testDir(plan,test.script),runId=randomUUID(),common={...env,TEMP:dir,TMP:dir,TMPDIR:dir,MOMO_P13_INTEG:'1',MOMO_QA_PHASE:'after',MOMO_QA_BASELINE_REF:plan.baseline,MOMO_QA_PORT:String(port),QA_PORT:String(port),MOMO_QA_DIST:plan.dist,MOMO_QA_NATIVE_PDF_CACHE:join(plan.cache,'native-pdf'),MOMO_QA_NODE_MODULES:env.MOMO_QA_NODE_MODULES??'C:/Users/96311/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules',npm_config_cache:join(dir,'npm-cache'),PATH:'C:/Program Files/Git/mingw64/bin;'+env.PATH,MOMO_QA_CACHE:dir,MOMO_QA_EVIDENCE:dir,MOMO_QA_OUT:dir,MOMO_QA_VITE_CACHE:join(dir,'vite'),MOMO_QA_DEPS_OUT:join(dir,'deps-'+runId+'.jsonl'),MOMO_QA_DEPS_ROOT:plan.root,MOMO_QA_DEPS_RUN:runId,NODE_OPTIONS:[env.NODE_OPTIONS,'--import='+hookURL].filter(Boolean).join(' '),VECTOR_REFERENCE_PROJECT:plan.root,VECTOR_STRUCTURE_PROJECT:plan.root,VECTOR_REBUILD_EVIDENCE_DIR:dir,MOMO_QA_COLOR_RESULTS:join(testDir(plan,'test-parts-text-color-real.mjs'),'color-real.json'),MOMO_QA_REAL_CACHE:testDir(plan,'test-vector-structure-optimize-real.mjs'),VECTOR_PROJECTIVE_INTEGRATION_OUT:join(plan.cache,'projective-fixture'),VECTOR_PROJECTIVE_FILE_EVIDENCE:join(plan.cache,'projective-fixture'),VECTOR_PROJECTIVE_UI_OUT:dir};
+ const dir=testDir(plan,test.script),runId=randomUUID(),common={...env,TEMP:dir,TMP:dir,TMPDIR:dir,MOMO_P13_INTEG:'1',MOMO_QA_PHASE:'after',MOMO_QA_BASELINE_REF:plan.baseline,MOMO_QA_PORT:String(port),QA_PORT:String(port),MOMO_QA_DIST:plan.dist,MOMO_QA_NATIVE_PDF_CACHE:join(plan.cache,'native-pdf'),MOMO_QA_NODE_MODULES:env.MOMO_QA_NODE_MODULES??'C:/Users/96311/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules',npm_config_cache:join(dir,'npm-cache'),PATH:'C:/Program Files/Git/mingw64/bin;'+env.PATH,MOMO_QA_CACHE:dir,MOMO_QA_EVIDENCE:dir,MOMO_QA_OUT:dir,MOMO_QA_VITE_CACHE:join(dir,'vite'),MOMO_QA_DEPS_OUT:join(dir,'deps-'+runId+'.jsonl'),MOMO_QA_DEPS_ROOT:plan.root,MOMO_QA_DEPS_RUN:runId,MOMO_QA_DEPS_FIXTURES:JSON.stringify(test.inputs.fixtureRoots),NODE_OPTIONS:[env.NODE_OPTIONS,'--import='+hookURL].filter(Boolean).join(' '),VECTOR_REFERENCE_PROJECT:plan.root,VECTOR_STRUCTURE_PROJECT:plan.root,VECTOR_REBUILD_EVIDENCE_DIR:dir,MOMO_QA_COLOR_RESULTS:join(testDir(plan,'test-parts-text-color-real.mjs'),'color-real.json'),MOMO_QA_REAL_CACHE:testDir(plan,'test-vector-structure-optimize-real.mjs'),VECTOR_PROJECTIVE_INTEGRATION_OUT:join(plan.cache,'projective-fixture'),VECTOR_PROJECTIVE_FILE_EVIDENCE:join(plan.cache,'projective-fixture'),VECTOR_PROJECTIVE_UI_OUT:dir};
  for(const key of ['MOMO_QA_URL','QA_URL','P13_CONTINUOUS_FIXTURE','P13_CONTINUOUS_CHILD','P13_CONTINUOUS_CASE','P13_CONTINUOUS_COLORS','P13_CONTINUOUS_BASELINE','P13_CONTINUOUS_PREFIX'])delete common[key];
  for(const key of ['VECTOR_GLYPH_EVIDENCE_DIR','VECTOR_PROJECTION_EVIDENCE_DIR','VECTOR_PROJECTIVE_EVIDENCE_DIR','VECTOR_VISIBILITY_EVIDENCE_DIR','VECTOR_REFERENCE_EDITOR_EVIDENCE_DIR','VECTOR_SOURCE_REFERENCE_OUT'])common[key]=dir;
  for(const route of Object.values(test.redirects??{}))for(const [key,value]of Object.entries(route.environment??{}))common[key]=local(plan.root,join(dir,value),key);
@@ -227,6 +252,38 @@ async function artifacts(plan,test){
  const producer=producerOutputs[test.script];if(!producer)return undefined;
  const path=producer.test?join(testDir(plan,producer.test),producer.path):join(plan.cache,producer.cache),files=(await walk(plan.root,path)).filter(r=>!r.path.endsWith('.log'));
  return {path:slash(relative(plan.root,path)),files,digest:hash(JSON.stringify(files))};
+}
+async function cacheDecision(plan,test,previous,inputs,{notRun}={}){
+ const reasons=[];
+ if(notRun)reasons.push(notRun);
+ if(plan.noCache)reasons.push('已禁用缓存');
+ if(test.alwaysRun)reasons.push('链路冒烟或计时检查每次必跑');
+ if(!reusableDependencies(previous))reasons.push('没有可复用的成功记录或依赖报告不完整');
+ const changes=previous?.fingerprint===inputs.fingerprint?[]:explainFingerprint(expandFingerprintParts(previous?.fingerprintParts,plan.fingerprintEvidence??{}),expandFingerprintParts(inputs.fingerprintParts,plan.fingerprintEvidence??{}));
+ if(previous?.fingerprint!==inputs.fingerprint)reasons.push('输入指纹变化');
+ if(!previous?.log||!within(plan.root,resolve(plan.root,previous.log))||!await stat(resolve(plan.root,previous.log)).catch(()=>undefined))reasons.push('原日志不存在或不在工作区');
+ const dir=testDir(plan,test.script),caseHash=await readFile(join(dir,'case-results.json')).then(hash,()=>undefined);
+ if(!(previous?.caseResultsSha256?previous.caseResultsSha256===caseHash:!test.shard&&!caseHash))reasons.push('用例报告缺失或变化');
+ if(test.shard&&test.baseScript==='test-vector-continuous-gradient-real.mjs'&&previous?.continuousResultSha256!==await readFile(join(dir,'after-real-results.json')).then(hash,()=>undefined))reasons.push('完整渐变报告缺失或变化');
+ const output=await artifacts(plan,test);if(output&&(!output.files.length||previous?.artifacts?.digest!==output.digest))reasons.push('生产者产物缺失或变化');
+ return {hit:!reasons.length,reasons,changes};
+}
+/** 只读：与执行器共用日志、产物、指纹和强制执行判定，不创建目录或启动测试。 */
+export async function explainCache(plan,{env=process.env}={}){
+ const saved=await jsonFile(plan.resultsFile),records=saved?.schemaVersion===2?saved.tests??{}:{},completed=new Map(),shards=new Map(),rows=[];
+ for(const test of plan.tests){
+  const dependencyResults=[];
+  for(const script of test.dependencies){const row=completed.get(script),producer=plan.tests.find(t=>t.script===script);dependencyResults.push({script,status:row?.status,fingerprint:row?.fingerprint,artifacts:producer?(await artifacts(plan,producer))?.digest:undefined});}
+  const inputs=await fingerprint(plan,test,{dependencyResults}),previous=records[test.script];
+  let notRun=test.group!=='offline'&&env['MOMO_QA_RUN_'+test.group.toUpperCase()]!=='1'?'未启用 '+test.group:undefined;
+  if(test.group==='python'&&!notRun&&(!env.MOMO_QA_PYTHON||!env.MOMO_POSTER_MODELS))notRun='缺少显式 Python / OCR / LaMa 模型路径';
+  const decision=await cacheDecision(plan,test,previous,inputs,{notRun});
+  const dependencyMiss=test.dependencies.filter(name=>!completed.get(name)?.wouldReuse);if(dependencyMiss.length)decision.condition='前置生产者 '+dependencyMiss.join('、')+' 将执行；命中判断以其仍成功且实际产物不变为条件';
+  rows.push({script:test.script,...decision});
+  const row={...previous,script:test.script,shard:test.shard,status:previous?.status??'not-run',exitCode:previous?.exitCode??null,fingerprint:inputs.fingerprint,wouldReuse:decision.hit};completed.set(test.script,row);
+  if(test.shard){if(!shards.has(test.baseScript))shards.set(test.baseScript,[]);const group=shards.get(test.baseScript);group.push(row);if(group.length===test.shard.count)completed.set(test.baseScript,{...mergeShards(test,group.map(r=>({...r,cached:true}))),wouldReuse:group.every(r=>r.wouldReuse)});}
+ }
+ return {speed:plan.speed,executed:false,hits:rows.filter(r=>r.hit).length,misses:rows.filter(r=>!r.hit).length,tests:rows};
 }
 /** 所有 JSON 目标共享同一写队列；测试可在真实文件系统的 rename 边界注入短暂占用。 */
 export function createJsonWriter({renameFile=rename,sleep=ms=>new Promise(r=>setTimeout(r,ms))}={}){
@@ -266,7 +323,8 @@ export function estimatePlan(plan){
    for(let i=running.length-1;i>=0;i--)if(running[i].end===wall){const {test}=running.splice(i,1)[0];finished.add(test.script);const base=test.baseScript??test.script;if(groups.get(base).every(name=>finished.has(name)))completed.add(base);}
   }phaseMs.push(wall-start);
  }
- return {speed:plan.speed,logicalCores:plan.logicalCores,concurrency:plan.concurrency,portRange:[plan.port,plan.portEnd],exclusivePosition:'last',logicalTests:groups.size,queueItems:plan.tests.length,estimatedWallMs:wall,totalWorkMs,averageParallelism:wall?totalWorkMs/wall:0,maxParallel,buildWallMs,parallelWallMs:phaseMs[0],exclusiveWallMs:phaseMs[1],durationSources:Object.fromEntries(['cache','seq-durations','fallback-30s'].map(source=>[source,plan.tests.filter(t=>t.durationSource===source).length])),unknownDurations:plan.tests.filter(t=>t.durationSource==='fallback-30s').map(t=>t.script),assumption:'所选项全部执行，不扣除缓存命中或未启用的原生项；缺耗时的项按30秒，忽略负载变化及调度开销'};
+ const bundleCheckMs=plan.quick?180000:0;
+ return {speed:plan.speed,logicalCores:plan.logicalCores,concurrency:plan.concurrency,portRange:[plan.port,plan.portEnd],exclusivePosition:'last',logicalTests:groups.size,queueItems:plan.tests.length,estimatedWallMs:wall+bundleCheckMs,bundleCheckBudgetMs:bundleCheckMs,...(plan.quick?{quick:plan.quick}:{}),totalWorkMs,averageParallelism:wall?totalWorkMs/wall:0,maxParallel,buildWallMs,parallelWallMs:phaseMs[0],exclusiveWallMs:phaseMs[1],durationSources:Object.fromEntries(['cache','seq-durations','fallback-30s'].map(source=>[source,plan.tests.filter(t=>t.durationSource===source).length])),unknownDurations:plan.tests.filter(t=>t.durationSource==='fallback-30s').map(t=>t.script),assumption:'所选项全部执行，不扣除缓存命中或未启用的原生项；缺耗时的项按30秒，忽略负载变化及调度开销；快档另留180秒打包预算'};
 }
 async function caseResults(dir,test,result,log){
  let bytes;
@@ -285,6 +343,7 @@ function mergeShards(test,rows){
  const status=duplicates.length||rows.some(r=>!['passed','expected-failure'].includes(r.status))?'failed':rows.some(r=>r.status==='expected-failure')?'expected-failure':'passed';
  const executed=rows.filter(r=>!r.cached),exitCode=rows.every(r=>r.exitCode===0)?status==='failed'?1:0:rows.find(r=>r.exitCode!==0).exitCode??1;
  const merged={script:test.baseScript,group:test.group,status,code:exitCode,exitCode,elapsedMs:executed.length?Math.max(...executed.map(r=>Date.parse(r.time)))-Math.min(...executed.map(r=>Date.parse(r.startedAt))):0,workMs:rows.reduce((n,r)=>n+r.elapsedMs,0),cached:rows.every(r=>r.cached),lane:test.lane,shards:rows.map(r=>r.script),caseResults:cases,fingerprint:hash(JSON.stringify(rows.map(r=>[r.script,r.fingerprint,r.status,r.caseResultsSha256,...(r.continuousResultSha256?[r.continuousResultSha256]:[])]))),...(duplicates.length?{caseResultsError:'分片重复 case id：'+duplicates.join('、')}:{})};
+ merged.fingerprintParts={shards:{hash:merged.fingerprint,entries:Object.fromEntries(rows.map(r=>[r.script,r.fingerprint]))}};
  if(test.baseScript==='test-vector-continuous-gradient-real.mjs'){Object.assign(merged,mergeContinuousShards(rows));if(duplicates.length)merged.status='failed';if(merged.status==='failed'&&merged.exitCode===0)merged.code=merged.exitCode=1;}return merged;
 }
 /** 临时伪项目也使用同一调度器；生产 CLI 使用当前工作区和完整发现清单。 */
@@ -313,7 +372,7 @@ export async function runPlan(plan,{env=process.env,onEvent=()=>{},verifyWorkspa
   summary.timingSensitiveTests=summary.results.filter(r=>r.timingSensitive).map(({script,exitCode,status,timingAttempts,passedAfterRetry,log})=>({script,exitCode,status,timingAttempts,passedAfterRetry,log}));
   summary.expectedFailureTable=[...Object.entries(historicalFailures).map(([script,known])=>({script,...known,actual:summary.results.find(r=>r.script===script)?.status??'未选择'})),...continuousKnownFailures.map(row=>({script:'test-vector-continuous-gradient-real.mjs',...row,actual:summary.results.find(r=>r.script==='test-vector-continuous-gradient-real.mjs')?.matrix?.find(r=>r.group===row.group)?.status??'未执行'})),...Object.entries(expectedCaseFailures).flatMap(([script,rows])=>rows.map(row=>({script,...row,actual:summary.results.find(r=>r.script===script)?.caseResults?.find(r=>r.case===row.case)?.status??'未上报'})))];
  }
- function persist(){persistQueue=persistQueue.then(async()=>{totals();summary.updatedAt=new Date().toISOString();await writeJson(join(plan.evidence,'summary.json'),summary);await writeJson(join(plan.evidence,phase+'.json'),summary);await writeJson(plan.resultsFile,{schemaVersion:2,node:process.version,updatedAt:summary.updatedAt,tests:records});});return persistQueue;}
+ function persist(){persistQueue=persistQueue.then(async()=>{totals();summary.updatedAt=new Date().toISOString();await writeJson(join(plan.evidence,'summary.json'),summary);await writeJson(join(plan.evidence,phase+'.json'),summary);const references=new Set(Object.values(records).flatMap(r=>Object.values(r.fingerprintParts??{}).map(p=>p.entriesRef).filter(Boolean)));await writeJson(plan.resultsFile,{schemaVersion:2,node:process.version,updatedAt:summary.updatedAt,fingerprintEvidence:Object.fromEntries([...references].filter(key=>plan.fingerprintEvidence[key]).map(key=>[key,plan.fingerprintEvidence[key]])),tests:records});});return persistQueue;}
  async function dependencyInputs(test){const rows=[];for(const script of test.dependencies){const row=byName.get(script),producer=plan.tests.find(t=>t.script===script);rows.push({script,status:row?.status,fingerprint:row?.fingerprint,artifacts:producer?(await artifacts(plan,producer))?.digest:undefined});}return rows;}
  async function runTest(test,port,{command,argv,startReady=Promise.resolve(),releaseStart=()=>{}}={}){
   const dir=testDir(plan,test.script);await mkdir(dir,{recursive:true});const effective=testEnvironment(plan,test,env,port),dependencyResults=await dependencyInputs(test),inputs=await fingerprint(plan,test,{dependencyResults});let notRun;
@@ -321,10 +380,11 @@ export async function runPlan(plan,{env=process.env,onEvent=()=>{},verifyWorkspa
   if(test.group!=='offline'&&env['MOMO_QA_RUN_'+test.group.toUpperCase()]!=='1')notRun='未启用真实 '+test.group+' 环境（MOMO_QA_RUN_'+test.group.toUpperCase()+'=1）；隔离桩不能代替真实验收';
   if(test.group==='python'&&!notRun){if(!effective.MOMO_QA_PYTHON||!effective.MOMO_POSTER_MODELS)notRun='缺少显式 Python / OCR / LaMa 模型路径';else{local(plan.root,effective.MOMO_QA_PYTHON,'MOMO_QA_PYTHON');local(plan.root,effective.MOMO_POSTER_MODELS,'MOMO_POSTER_MODELS');}}
   const blocked=test.dependencies.find(dep=>byName.get(dep)?.status!=='passed');if(blocked)notRun='前置生产者失败：'+blocked;
-  const previous=records[test.script],output=await artifacts(plan,test),caseFile=join(dir,'case-results.json'),caseHash=await readFile(caseFile).then(hash,()=>undefined),caseCacheValid=previous?.caseResultsSha256?previous.caseResultsSha256===caseHash:!test.shard&&!caseHash;
-  const continuousFile=test.shard&&test.baseScript==='test-vector-continuous-gradient-real.mjs'?join(dir,'after-real-results.json'):undefined,continuousHash=continuousFile?await readFile(continuousFile).then(hash,()=>undefined):undefined;
+  const previous=records[test.script],caseFile=join(dir,'case-results.json');
+  const continuousFile=test.shard&&test.baseScript==='test-vector-continuous-gradient-real.mjs'?join(dir,'after-real-results.json'):undefined;
   await startReady;
-  if(!notRun&&!plan.noCache&&!test.alwaysRun&&caseCacheValid&&(!continuousFile||continuousHash&&previous?.continuousResultSha256===continuousHash)&&reusableDependencies(previous)&&previous.fingerprint===inputs.fingerprint&&previous.log&&within(plan.root,resolve(plan.root,previous.log))&&await stat(resolve(plan.root,previous.log)).catch(()=>undefined)&&(!output||output.files.length&&previous.artifacts?.digest===output.digest)){
+  const decision=await cacheDecision(plan,test,previous,inputs,{notRun});
+  if(decision.hit){
    releaseStart();const row={...previous,cached:true,lane:test.lane,elapsedMs:0,reusedFrom:previous.time};recordResult(test,row);console.log('缓存 '+test.script+' '+row.status+' exit='+row.exitCode);await persist();return row;
   }
   const logPath=join(dir,phase+'.log'),stream=createWriteStream(logPath),started=Date.now();let result,server,didStart=false;command??=process.execPath;argv??=[join('scripts',test.script.split('#')[0]),...(test.script.includes('#native')?['--native']:[])];const timeoutMs=Number(env.MOMO_QA_TEST_TIMEOUT_MS??test.timeoutMs);
@@ -339,15 +399,15 @@ export async function runPlan(plan,{env=process.env,onEvent=()=>{},verifyWorkspa
    }
   }catch(error){result={code:1,error:error.stack};stream.write(error.stack+'\n');}
   finally{await server?.close();await new Promise(r=>stream.end(r));if(didStart)onEvent({type:'end',script:test.script,lane:test.lane,port});}
-  const log=await readFile(logPath,'utf8'),row={script:test.script,baseScript:test.baseScript,...(test.shard?{shard:test.shard}:{}),command:[command,...argv],group:test.group,...result,exitCode:result.code,elapsedMs:Date.now()-started,startedAt:new Date(started).toISOString(),outputDir:slash(relative(plan.root,dir)),log:slash(relative(plan.root,logPath)),status:classifyExit(test.baseScript??test.script,result,log),cached:false,lane:test.lane,port,fingerprint:inputs.fingerprint,time:new Date().toISOString()};
+  const log=await readFile(logPath,'utf8'),row={script:test.script,baseScript:test.baseScript,...(test.shard?{shard:test.shard}:{}),command:[command,...argv],group:test.group,...result,exitCode:result.code,elapsedMs:Date.now()-started,startedAt:new Date(started).toISOString(),outputDir:slash(relative(plan.root,dir)),log:slash(relative(plan.root,logPath)),status:classifyExit(test.baseScript??test.script,result,log),cached:false,lane:test.lane,port,fingerprint:inputs.fingerprint,fingerprintParts:inputs.fingerprintParts,cacheDecision:decision,time:new Date().toISOString()};
   if(!result.notRun)Object.assign(row,await caseResults(dir,test,result,log));
   if(continuousFile&&!result.notRun){try{const bytes=await readFile(continuousFile);row.continuousResult=JSON.parse(bytes);row.continuousResultSha256=hash(bytes);Object.assign(row,classifyContinuousShard(row.continuousResult,row,log));if(row.caseResultsError)row.status='failed';}catch(error){row.status='failed';row.matrixError=error.message;}}
   if(test.script==='test-vector-continuous-gradient-real.mjs'&&!result.notRun&&!row.caseResults&&!row.caseResultsError){try{Object.assign(row,classifyContinuous(JSON.parse(await readFile(join(dir,'after-real-results.json'),'utf8')),log,result));}catch(error){row.status='failed';row.matrixError=error.message;}}
   if(!['tsc','build'].includes(test.script)&&['passed','expected-failure'].includes(row.status)&&!row.timedOut){
-   const pids=[result.pid,server?.pid,...(result.timingAttempts??[]).map(a=>a.pid),result.baseline?.pid],report=await readDependencyReport(effective.MOMO_QA_DEPS_OUT,{root:plan.root,runId:effective.MOMO_QA_DEPS_RUN,pids,entry:'scripts/'+test.script.split('#')[0]});
-   updateInputs(plan,test,report.mode==='runtime'?report.files:await conservativeFiles(plan),report.mode,report.reasons,report.mode==='runtime'?report.directories:[]);
-   const final=await fingerprint(plan,test,{dependencyResults});row.fingerprint=final.fingerprint;test.fingerprint=final.fingerprint;
-   row.runtimeDependencies={schemaVersion:dependencySchemaVersion,mode:report.mode,reasons:report.reasons,files:final.files,directories:test.inputs.directories,reportedFileCount:report.files.length,processCount:report.processCount??0,sources:report.sources??[],systemProbes:report.systemProbes??[]};
+   const pids=[result.pid,server?.pid,...(result.timingAttempts??[]).map(a=>a.pid),result.baseline?.pid],report=await readDependencyReport(effective.MOMO_QA_DEPS_OUT,{root:plan.root,runId:effective.MOMO_QA_DEPS_RUN,pids,entry:'scripts/'+test.script.split('#')[0],fixtureRoots:test.inputs.fixtureRoots});
+   updateInputs(plan,test,report.mode==='runtime'?report.files:await conservativeFiles(plan),report.mode,report.reasons,report.mode==='runtime'?report.directories:[],report.fixtureInputs);
+   const final=await fingerprint(plan,test,{dependencyResults});row.fingerprint=final.fingerprint;row.fingerprintParts=final.fingerprintParts;test.fingerprint=final.fingerprint;
+   row.runtimeDependencies={schemaVersion:dependencySchemaVersion,mode:report.mode,reasons:report.reasons,files:final.files,directories:test.inputs.directories,fixtureInputs:report.fixtureInputs,reportedFileCount:report.files.length,processCount:report.processCount??0,sources:report.sources??[],systemProbes:report.systemProbes??[]};
    if(report.mode==='conservative')console.log('依赖回退 '+test.script+'：'+report.reasons.join('；'));
   }
   row.scriptSha256=await readFile(join(plan.root,'scripts',test.script.split('#')[0])).then(hash,()=>null);row.artifacts=await artifacts(plan,test);records[test.script]={...row};recordResult(test,row);console.log(row.status.toUpperCase()+' '+test.script+' exit='+row.exitCode+' '+row.elapsedMs+'ms');await persist();return row;
@@ -379,7 +439,14 @@ export async function runPlan(plan,{env=process.env,onEvent=()=>{},verifyWorkspa
 }
 async function main(){
  const args=process.argv.slice(2),plan=await createPlan({args});if(args.some(a=>['--list','--dry-run','--inputs'].includes(a))){console.log(JSON.stringify(plan,null,2));return;}
+ if(args.includes('--explain-cache')){console.log(JSON.stringify(await explainCache(plan),null,2));return;}
  if(args.includes('--estimate')){console.log(JSON.stringify(estimatePlan(plan),null,2));return;}
+ if(args.includes('--bundle-check')||args.includes('--quick')){
+  const bundlePlan=args.includes('--quick')?await createPlan({args:args.filter(a=>a!=='--quick'&&!a.startsWith('--quick-seconds='))}):plan;
+  const precheck=await checkBundleProbes(bundlePlan,{onResult:row=>{console.log('BUNDLE '+row.status.toUpperCase()+' '+row.script+' '+row.elapsedMs+'ms'+(row.errors.length?'：'+row.errors[0].error:''));}});
+  console.log(JSON.stringify({mode:'bundle-check',speed:precheck.speed,passed:precheck.passed,failed:precheck.failed,unsupported:precheck.unsupported,partial:precheck.partial,elapsedMs:precheck.elapsedMs,report:join(bundlePlan.evidence,'bundle-check/summary.json'),exitCode:precheck.exitCode}));
+  if(args.includes('--bundle-check')||precheck.exitCode){process.exitCode=precheck.exitCode;return;}
+ }
  const summary=await runPlan(plan);console.log(JSON.stringify({speed:summary.speed,passed:summary.passed,expectedFailed:summary.expectedFailed,failed:summary.failed,notRun:summary.notRun,cached:summary.cached,elapsedMs:summary.elapsedMs,maxParallel:summary.maxParallel,oldEvidenceChanges:summary.oldEvidenceChanges,summary:join(plan.evidence,'summary.json'),exitCode:summary.exitCode}));process.exitCode=summary.exitCode;
 }
 if(process.argv[1]&&resolve(process.argv[1])===runnerFile)await main();

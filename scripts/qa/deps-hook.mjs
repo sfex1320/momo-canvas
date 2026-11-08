@@ -9,9 +9,9 @@ import {fileURLToPath} from 'node:url';
 import {randomUUID} from 'node:crypto';
 import {promisify} from 'node:util';
 
-export const dependencySchemaVersion=1;
+export const dependencySchemaVersion=2;
 const slash=s=>s.replaceAll('\\','/'),rawAppend=fs.appendFileSync;
-let config=process.env.MOMO_QA_DEPS_OUT&&process.env.MOMO_QA_DEPS_RUN?{out:process.env.MOMO_QA_DEPS_OUT,root:absolute(process.env.MOMO_QA_DEPS_ROOT??process.cwd()),runId:process.env.MOMO_QA_DEPS_RUN}:undefined;
+let config=process.env.MOMO_QA_DEPS_OUT&&process.env.MOMO_QA_DEPS_RUN?{out:process.env.MOMO_QA_DEPS_OUT,root:absolute(process.env.MOMO_QA_DEPS_ROOT??process.cwd()),runId:process.env.MOMO_QA_DEPS_RUN,fixtureRoots:JSON.parse(process.env.MOMO_QA_DEPS_FIXTURES??'[]')}:undefined;
 const writer=process.pid+':'+threads.threadId+':'+randomUUID(),seen=new Set(),pending=new Set();let sequence=0,writeError=false;
 function emit(type,data={}){
  if(!config)return;
@@ -28,8 +28,17 @@ function codePath(value,base=config?.root,{directory=false}={}){
   if(!isAbsolute(rel)&&(rel.startsWith('src/')||rel.startsWith('scripts/')||directory&&['src','scripts'].includes(rel)))return rel;
  }catch{}
 }
-function recordFile(value,source,base){const path=codePath(value,base),key='file:'+source+':'+path;if(path&&!seen.has(key)){seen.add(key);emit('file',{path,source});}return path;}
+function recordFile(value,source,base){
+ const path=codePath(value,base),key='file:'+source+':'+path;if(path&&!seen.has(key)){seen.add(key);emit('file',{path,source});}
+ if(['node-load','node-resolve','commonjs','esbuild','vite'].includes(source))try{fixtureAccess(typeof value==='string'&&value.startsWith('file:')?new URL(value):typeof value==='string'?absolute(base??config?.root??process.cwd(),value):value,'read');}catch{}
+ return path;
+}
 function recordDirectory(value){const path=codePath(value,process.cwd(),{directory:true});if(path&&!seen.has('directory:'+path)){seen.add('directory:'+path);emit('directory',{path});}}
+function fixturePath(value){
+ if(!config||value==null)return;
+ try{const path=value instanceof URL?fileURLToPath(value):Buffer.isBuffer(value)?value.toString():value;if(typeof path!=='string')return;const rel=slash(relative(config.root,absolute(path)));if(!isAbsolute(rel)&&!rel.split('/').includes('..')&&(config.fixtureRoots??[]).some(root=>rel===root||rel.startsWith(root+'/')))return rel;}catch{}
+}
+function fixtureAccess(value,operation){const path=fixturePath(value),key='fixture:'+operation+':'+path;if(path&&!seen.has(key)){seen.add(key);emit('fixture-'+operation,{path});}}
 function expectedLibrary(url){
  const path=slash(url),kind=/\/esbuild\/lib\/main\.js(?:$|\?)/.test(path)?'esbuild':/\/vite\/dist\/node\/index\.(?:js|mjs)(?:$|\?)/.test(path)?'vite':undefined;
  if(kind&&!seen.has('expected:'+kind)){seen.add('expected:'+kind);emit('source-expected',{kind});}
@@ -105,9 +114,11 @@ function install(){
   }
   return value;
  };
- for(const [target,names,record]of [[fs,['readFile','readFileSync','open','openSync','createReadStream'],value=>recordFile(value,'fs',process.cwd())],[fsp,['readFile','open'],value=>recordFile(value,'fs',process.cwd())],[fs,['readdir','readdirSync','opendir','opendirSync'],recordDirectory],[fsp,['readdir','opendir'],recordDirectory]])for(const name of names){
-  const original=target[name];target[name]=function(...args){record(args[0]);return original.apply(this,args);};
+ for(const [target,names,record]of [[fs,['readFile','readFileSync','open','openSync','createReadStream','stat','statSync','lstat','lstatSync','access','accessSync','exists','existsSync'],value=>recordFile(value,'fs',process.cwd())],[fsp,['readFile','open','stat','lstat','access'],value=>recordFile(value,'fs',process.cwd())],[fs,['readdir','readdirSync','opendir','opendirSync'],recordDirectory],[fsp,['readdir','opendir'],recordDirectory]])for(const name of names){
+  const original=target[name],observe=fn=>function(...args){record(args[0]);const metadata=/stat|access|exists/i.test(name),writing=name.startsWith('open')&&(typeof args[1]==='number'?!!(args[1]&(fs.constants.O_WRONLY|fs.constants.O_RDWR)):typeof args[1]==='string'&&/[wa+]/.test(args[1]));if(metadata)recordDirectory(args[0]);fixtureAccess(args[0],writing?'write':/readdir|opendir/.test(name)?'directory':metadata?'stat':'read');return fn.apply(this,args);};
+  target[name]=observe(original);if(typeof original[promisify.custom]==='function')Object.defineProperty(target[name],promisify.custom,{value:observe(original[promisify.custom]),configurable:true});
  }
+ for(const [target,names]of [[fs,['writeFile','writeFileSync','appendFile','appendFileSync','createWriteStream','mkdir','mkdirSync','unlink','unlinkSync','rm','rmSync','rename','renameSync','copyFile','copyFileSync']],[fsp,['writeFile','appendFile','mkdir','unlink','rm','rename','copyFile']]])for(const name of names){const original=target[name];target[name]=function(...args){fixtureAccess(args[0],'write');if(/rename|copyFile/.test(name))fixtureAccess(args[1],'write');return original.apply(this,args);};}
  // execFile/exec 带 util.promisify.custom：promisify 后应得到 {stdout,stderr}。包装时必须一并包装这个
  // 定制版本，否则 promisify(execFile) 只拿到 stdout 字符串（P15 原生 PDF 测试因此写出 NaN 日志）。
  const observe=(name,original)=>function(...args){
@@ -147,15 +158,19 @@ export async function load(url,context,nextLoad){
 if(config&&!threads.isInternalThread&&(threads.isMainThread||threads.isInternalThread===false))install();
 
 /** 严格读取当前一次报告；缺钩子、子进程遗漏、未结束来源、坏行或空图一律保守。 */
-export async function readDependencyReport(file,{root,runId,pids=[],entry}={}){
+export async function readDependencyReport(file,{root,runId,pids=[],entry,fixtureRoots=[]}={}){
  const reasons=[],files=new Set(),directories=new Set(),nodes=new Map(),loaders=new Set(),sources=new Map(),expected=new Map(),ready=new Set(),children=[],writers=new Map(),systemProbes=new Set();let rows;
  try{const text=await fsp.readFile(file,'utf8');if(!text.trim())throw Error('上报文件为空');rows=text.trimEnd().split('\n').map(line=>JSON.parse(line));}catch(error){return {mode:'conservative',files:[],directories:[],reasons:['运行时依赖报告缺失或损坏：'+error.message]};}
- const local=path=>typeof path==='string'&&!isAbsolute(path)&&!path.includes('\\')&&!path.split('/').includes('..')&&(path==='src'||path==='scripts'||path.startsWith('src/')||path.startsWith('scripts/'));
+ const safe=path=>typeof path==='string'&&!isAbsolute(path)&&!path.includes('\\')&&!path.split('/').includes('..');
+ const local=path=>safe(path)&&(path==='src'||path==='scripts'||path.startsWith('src/')||path.startsWith('scripts/'));
+ const fixture=path=>safe(path)&&fixtureRoots.some(root=>path===root||path.startsWith(root+'/'));
+ const fixtureReads=new Set(),fixtureDirectories=new Set(),fixtureWrites=new Set(),fixtureStats=new Set();
  const scope=e=>e.pid+':'+(e.ownerThreadId??e.threadId);
  const kind=e=>['esbuild','vite'].includes(e.kind),count=n=>n===undefined||Number.isInteger(n)&&n>=0;
  const valid=e=>{
   if(!e||typeof e!=='object'||Array.isArray(e))return false;
   if(['file','directory'].includes(e.type))return local(e.path);
+  if(['fixture-read','fixture-directory','fixture-write','fixture-stat'].includes(e.type))return fixture(e.path);
   if(e.type==='node-start')return Number.isInteger(e.ppid);
   if(e.type==='loader-start')return true;
   if(e.type==='node-end')return typeof e.writeError==='boolean'&&Array.isArray(e.pending)&&e.pending.every(id=>typeof id==='string');
@@ -168,7 +183,8 @@ export async function readDependencyReport(file,{root,runId,pids=[],entry}={}){
  for(const e of rows){
   if(!valid(e)||e.v!==dependencySchemaVersion||e.runId!==runId||!Number.isInteger(e.pid)||e.pid<=0||!Number.isInteger(e.threadId)||e.threadId<0||!Number.isInteger(e.ownerThreadId)||e.ownerThreadId<0||typeof e.writer!=='string'||e.seq!==(writers.get(e.writer)??0)+1){reasons.push('依赖报告结构、版本、会话或行序不完整');continue;}writers.set(e.writer,e.seq);
   const key=scope(e);
-  if(e.type==='file'||e.type==='directory'){if(!local(e.path))reasons.push('依赖报告路径无效');else(e.type==='file'?files:directories).add(e.path);}
+  if(e.type.startsWith('fixture-')){if(e.type==='fixture-write')fixtureWrites.add(e.path);else if(e.type==='fixture-read'&&!fixtureWrites.has(e.path))fixtureReads.add(e.path);else if(e.type==='fixture-directory')fixtureDirectories.add(e.path);else if(e.type==='fixture-stat'&&!fixtureWrites.has(e.path))fixtureStats.add(e.path);}
+  else if(e.type==='file'||e.type==='directory'){if(!local(e.path))reasons.push('依赖报告路径无效');else(e.type==='file'?files:directories).add(e.path);}
   else if(e.type==='node-start')nodes.set(key,{...e,ended:false});
   else if(e.type==='loader-start')loaders.add(key);
   else if(e.type==='node-end'){if(!nodes.has(key))reasons.push('缺少 Node 预加载起始标记');else nodes.get(key).ended=true;if(e.writeError||e.pending?.length)reasons.push('Node 上报写入失败或来源未结束');}
@@ -188,5 +204,5 @@ export async function readDependencyReport(file,{root,runId,pids=[],entry}={}){
  for(const source of sources.values())if(!source.ended)reasons.push(source.kind+' 未完成上报');
  for(const [key,kinds]of expected)for(const kind of kinds)if(kind==='esbuild'?!ready.has(key+':esbuild'):![...sources.values()].some(s=>scope(s)===key&&s.kind===kind&&s.ended))reasons.push(kind+' 已加载但没有完整采集入口');
  if(!nodes.size||!files.size||entry&&!files.has(entry))reasons.push('运行时依赖为空或缺少测试入口');
- const unique=[...new Set(reasons)].sort();return {mode:unique.length?'conservative':'runtime',files:[...files].sort(),directories:[...directories].sort(),reasons:unique,processCount:new Set([...nodes.values()].map(n=>n.pid)).size,systemProbes:[...systemProbes],sources:[...sources.values()].map(({kind,complete,inputs,modules})=>({kind,complete,...(inputs!==undefined?{inputs}:{}),...(modules!==undefined?{modules}:{})}))};
+ const unique=[...new Set(reasons)].sort();return {mode:unique.length?'conservative':'runtime',files:[...files].sort(),directories:[...directories].sort(),fixtureInputs:{files:[...fixtureReads].sort(),directories:[...fixtureDirectories].sort(),stats:[...fixtureStats].filter(path=>!fixtureWrites.has(path)).sort(),outputs:[...fixtureWrites].filter(path=>!fixtureReads.has(path)).sort()},reasons:unique,processCount:new Set([...nodes.values()].map(n=>n.pid)).size,systemProbes:[...systemProbes],sources:[...sources.values()].map(({kind,complete,inputs,modules})=>({kind,complete,...(inputs!==undefined?{inputs}:{}),...(modules!==undefined?{modules}:{})}))};
 }
