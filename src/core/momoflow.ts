@@ -1,3 +1,4 @@
+import { splitModelKey } from './modelKeys';
 /**
  * .momoflow 分享包组装/解析 — v2 可内嵌素材。复用 blobStore 的 externalizeToMap/hydrateFromMap
  * 与 templateStore 的 nodes↔template 转换（toTemplateNodes 复刻自 saveFrom，加 keepMedia 开关）。
@@ -87,7 +88,7 @@ async function extractRequires(tpl: BoardTemplate): Promise<MomoflowRequires> {
   const models = new Set<string>();
   let protocols: CustomProtocol[] = [];
   try {
-    const { useSettings, splitModelKey } = await import("./stores/settingsStore");
+    const { useSettings } = await import("./stores/settingsStore");
     const s = useSettings.getState().settings;
     for (const tn of tpl.nodes) {
       for (const f of MODEL_FIELDS) {

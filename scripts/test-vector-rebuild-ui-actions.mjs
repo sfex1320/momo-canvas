@@ -46,6 +46,7 @@ const mocks={
   "core/stores/settingsStore":`
     const settings={theme:'light',modelPickerMode:'flat',models:{providers:[],defaults:{}},network:{directAll:false}};
     export const useSettings=Object.assign(select=>select({settings}),{getState:()=>({settings})});
+    export {flattenModelCard as flattenCard} from ${JSON.stringify(path.join(root,"src/core/modelCards.ts"))};
     export const providersOfRole=()=>[];export const describeModelSelection=()=>({source:'none'});
     export const modelKey=(provider,model)=>provider+'::'+model;
     export const splitModelKey=key=>{const value=key??'',index=value.indexOf('::');return index<0?{pid:value||undefined}:{pid:value.slice(0,index),model:value.slice(index+2)};};
@@ -116,9 +117,9 @@ const server=http.createServer(async(request,response)=>{
     response.end('<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8"><title>矢量面板独立动作回归</title><link rel="stylesheet" href="/style.css"></head><body><div id="root"></div></body></html>');
   }else{response.statusCode=404;response.end();}
 });
-await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
+await new Promise(resolve=>server.listen(Number(process.env.MOMO_QA_PORT??0),"127.0.0.1",resolve));
 const base=`http://127.0.0.1:${server.address().port}`;
-console.log(`独立测试地址：${base}（随机端口，无Vite、无产品fixture）`);
+console.log(`独立测试地址：${base}（隔离HTTP，无Vite、无产品fixture）`);
 
 async function fixture({width=480,height=320,secondCandidate=false,textPlan=false,constraints=false,failedCandidate=false,staleRun=false,assetPreview=false,referencePreview=false,flatColors,pixelGrid=false,c1Plan,c2Size,c2Plan}={}){
   const page=await browser.newPage({viewport:{width:1400,height:900}});

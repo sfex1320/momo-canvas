@@ -9,7 +9,8 @@ import { mergeScenePrompt,sceneOutputImages } from './sceneComposite/prompt';
  * 节点运行引擎：收集上游 → 调用对应服务 → 结果写回节点 + 收录资产库
  */
 import { NODE_LABEL, outPortType, useBoard } from "./stores/boardStore";
-import { useSettings, resolveModelCard, modelKey } from "./stores/settingsStore";
+import { useSettings, resolveModelCard } from "./stores/settingsStore";
+import { modelKey } from "./modelKeys";
 import { useComfy } from "./stores/comfyStore";
 import { pushError, toast, useUi } from "./stores/uiStore";
 import { useAssets } from "./stores/assetStore";

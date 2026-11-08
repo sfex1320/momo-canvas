@@ -1,0 +1,32 @@
+| 底→顶 | 对象名 / SVG id | data-role |
+|---:|---|---|
+| 1 | 线条_黑色_连通元素_1<br>`对象_part-other-1_线条_黑色_连通元素_1` | silhouette |
+| 2 | 白色底形_白色_连通元素_1<br>`对象_part-other-1-object-2_白色底形_白色_连通元素_1` | face |
+| 3 | 填色_蓝色_连通元素_1<br>`对象_part-other-1-object-3_填色_蓝色_连通元素_1` | face |
+| 4 | 填色_红色_连通元素_1<br>`对象_part-other-1-object-4_填色_红色_连通元素_1` | face |
+| 5 | 填色_蓝色_连通元素_1<br>`对象_part-other-1-object-5_填色_蓝色_连通元素_1` | face |
+| 6 | 填色_黄色_连通元素_1<br>`对象_part-other-1-object-6_填色_黄色_连通元素_1` | face |
+| 7 | 填色_蓝色_连通元素_1<br>`对象_part-other-1-object-7_填色_蓝色_连通元素_1` | face |
+| 8 | 填色_黄色_连通元素_1<br>`对象_part-other-1-object-8_填色_黄色_连通元素_1` | face |
+| 9 | 填色_黄色_连通元素_1<br>`对象_part-other-1-object-9_填色_黄色_连通元素_1` | face |
+| 10 | 填色_黄色_连通元素_1<br>`对象_part-other-1-object-10_填色_黄色_连通元素_1` | face |
+| 11 | 填色_蓝色_连通元素_1<br>`对象_part-other-1-object-11_填色_蓝色_连通元素_1` | face |
+| 12 | 填色_蓝色_连通元素_1<br>`对象_part-other-1-object-12_填色_蓝色_连通元素_1` | face |
+| 13 | 填色_蓝色_连通元素_1<br>`对象_part-other-1-object-13_填色_蓝色_连通元素_1` | face |
+| 14 | 填色_蓝色_连通元素_1<br>`对象_part-other-1-object-14_填色_蓝色_连通元素_1` | face |
+| 15 | 填色_蓝色_连通元素_1<br>`对象_part-other-1-object-15_填色_蓝色_连通元素_1` | face |
+| 16 | 填色_蓝色_连通元素_1<br>`对象_part-other-1-object-16_填色_蓝色_连通元素_1` | face |
+| 17 | 填色_蓝色_连通元素_1<br>`对象_part-other-1-object-17_填色_蓝色_连通元素_1` | face |
+| 18 | 填色_蓝色_连通元素_1<br>`对象_part-other-1-object-18_填色_蓝色_连通元素_1` | face |
+| 19 | 填色_蓝色_连通元素_1<br>`对象_part-other-1-object-19_填色_蓝色_连通元素_1` | face |
+| 20 | 填色_蓝色_连通元素_1<br>`对象_part-other-1-object-20_填色_蓝色_连通元素_1` | face |
+| 21 | 填色_蓝色_连通元素_1<br>`对象_part-other-1-object-21_填色_蓝色_连通元素_1` | face |
+| 22 | 填色_蓝色_连通元素_1<br>`对象_part-other-1-object-22_填色_蓝色_连通元素_1` | face |
+| 23 | 填色_蓝色_连通元素_1<br>`对象_part-other-1-object-23_填色_蓝色_连通元素_1` | face |
+| 24 | 填色_蓝色_连通元素_1<br>`对象_part-other-1-object-24_填色_蓝色_连通元素_1` | face |
+| 25 | 填色_蓝色_连通元素_1<br>`对象_part-other-1-object-25_填色_蓝色_连通元素_1` | face |
+| 26 | 填色_蓝色_连通元素_1<br>`对象_part-other-1-object-26_填色_蓝色_连通元素_1` | face |
+| 27 | 填色_蓝色_连通元素_1<br>`对象_part-other-1-object-27_填色_蓝色_连通元素_1` | face |
+| 28 | 填色_蓝色_连通元素_1<br>`对象_part-other-1-object-28_填色_蓝色_连通元素_1` | face |
+| 29 | 填色_蓝色_连通元素_1<br>`对象_part-other-1-object-29_填色_蓝色_连通元素_1` | face |
+| 30 | 填色_蓝色_连通元素_1<br>`对象_part-other-1-object-30_填色_蓝色_连通元素_1` | face |

@@ -1,4 +1,4 @@
-/** P11-W1：4K 十件组装缓存、真实输入工作帧与 HEAD 旧文字故障证据。 */
+/** P11-W1：4K 十件组装缓存、真实输入工作帧与 P10 旧文字故障证据。 */
 import assert from 'node:assert/strict';
 import {harness,report,evidence} from './p11-runtime-harness.mjs';
 import {join} from 'node:path';
@@ -91,8 +91,8 @@ try {
  await h.page.evaluate(()=>window.p11.render('panel'));await h.page.locator('.qe-steps button').filter({hasText:'高清重绘'}).click();await h.page.getByRole('button',{name:'设置构件：部件 1',exact:true}).click();
  const textTrigger=h.page.locator('.qe-text-controls .pop-trigger').first();await textTrigger.click();await h.page.getByRole('button',{name:'转为可编辑文字',exact:true}).click();
  await h.page.waitForTimeout(400);await h.page.evaluate(()=>window.p11.render());await h.page.waitForTimeout(400);
- result.headText={isolation:'HEAD AssembleStep + AssemblyPreview + 专用HEAD partsAssembly，其余依赖当前相同环境',beforeTasks:baselineBefore,afterTasks:await h.page.evaluate(()=>window.p11.stats.tasks.length),readyItems:await h.page.evaluate(()=>window.p11.readyItems()),errors:await h.page.evaluate(()=>window.p11.errors),text:await h.page.locator('.qe-controls').innerText(),boxes:await h.page.locator('.qe-assembly-stage .poster-plan-box').count()};
- check('HEAD 旧④切换文字后的失败有可复现证据',()=>{assert.ok(result.headText.boxes<10||result.headText.errors.length>0||result.headText.text.includes('要求已变化'),JSON.stringify(result.headText));});
+ result.headText={baselineRef:process.env.MOMO_QA_ASSEMBLY_BASELINE_REF??'780fb66',isolation:'固定P10 AssembleStep + AssemblyPreview + 同版本partsAssembly，其余依赖当前相同环境',beforeTasks:baselineBefore,afterTasks:await h.page.evaluate(()=>window.p11.stats.tasks.length),readyItems:await h.page.evaluate(()=>window.p11.readyItems()),errors:await h.page.evaluate(()=>window.p11.errors),text:await h.page.locator('.qe-controls').innerText(),boxes:await h.page.locator('.qe-assembly-stage .poster-plan-box').count()};
+ check('P10 旧④切换文字后的失败有可复现证据',()=>{assert.ok(result.headText.boxes<10||result.headText.errors.length>0||result.headText.text.includes('要求已变化'),JSON.stringify(result.headText));});
  check('改倍率、prepared直接组装和LRU持久稿恢复均零像素任务',()=>{assert.equal(api.scaleTasks.length,0);assert.equal(api.assembleTasks.length,0);assert.equal(api.evictedTasks.length,0);assert.equal(api.evictedPreparedTasks.length,0,'LRU驱逐后第三参仍复用冷prepared');assert.equal(api.merged.revision,api.revision);assert.equal(api.merged.name,'最新名称');});
  check('旧editable缺合法conversion及缺字体均降级保留位图，PSD无原生字层且不阻断',()=>{assert.ok(api.warning);assert.equal(api.warningLayers,11);assert.match(api.missingFontWarning,/QA Missing/);assert.equal(api.missingFontNativeLayers,0);assert.match(api.missingFontPsd,/\.psd$/);});
 }catch(e){result.failure=e.stack;process.exitCode=1;}finally{if(h)await h.close();await report('assembly-cache-runtime',result);}

@@ -11,7 +11,7 @@ import {layerOutputSize, layerRect} from './layerGeometry';
 import {composePositionedLayers, layeredPsdBytes, exportPhotoshopTiff, type ExportLayer} from './layering';
 import {dataUrlToBytes, isTauri, sanitizeFilename, uid} from './utils';
 import {productionPrefs, productionRun} from './productionTools';
-import {partBitmapSrc, partTextState, partTextActive, preparePartText, cachePartTextRendered} from './partsText';
+import {partBitmapSrc, partTextState, partTextActive, preparePartText, cachePartTextRendered} from './partsTextLayout';
 import {posterFonts} from './services/posterLocal';
 import {partMember, readPartVector, buildPartsSvg, type PartVectorRow} from './partsVector';
 import {partFontIsOpen,partFontDisplayName} from './partsFontMatch';

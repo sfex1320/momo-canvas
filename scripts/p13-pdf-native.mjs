@@ -41,7 +41,7 @@ export async function prepareNativePdf(outputCache=cache){
 }
 export async function nativeCargo(args,label,extraEnv={}){
  const {manifest,sourceSha256}=await prepareNativePdf();
- const env={...process.env,...extraEnv,TEMP:join(cache,'tmp'),TMP:join(cache,'tmp'),TMPDIR:join(cache,'tmp'),CARGO_TARGET_DIR:join(cache,'native-target')};
+ const env={...process.env,...extraEnv,TEMP:join(cache,'tmp'),TMP:join(cache,'tmp'),TMPDIR:join(cache,'tmp'),CARGO_TARGET_DIR:resolve(extraEnv.CARGO_TARGET_DIR??process.env.CARGO_TARGET_DIR??join(cache,'native-target'))};
  const command=['test',...cargoEnvArgs(env.TEMP),'--offline','--manifest-path',manifest,...args];
  try{const result=await exec('cargo',command,{cwd:process.cwd(),env,maxBuffer:16*1024*1024});await writeFile(join(cache,label+'.log'),result.stdout+result.stderr);return {exitCode:0,command,sourceSha256,log:label+'.log'};}
  catch(error){await writeFile(join(cache,label+'.log'),(error.stdout??'')+(error.stderr??''));throw error;}

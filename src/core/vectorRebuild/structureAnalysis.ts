@@ -1,6 +1,7 @@
 /** 显式本机视觉观察：不生成像素、不下载、不跟随默认服务，不保存原始响应。 */
 import type { ModelCard, VectorRebuildDraft, VectorStructureReview } from "../types";
-import { providersOfRole, modelKey } from "../stores/settingsStore";
+import { providersOfRole } from "../stores/settingsStore";
+import { modelKey } from "../modelKeys";
 import { xfetch } from "../services/http";
 import { streamOllamaChat } from "../services/ollama";
 import { VECTOR_STRUCTURE_PLAN_SCHEMA, VECTOR_STRUCTURE_PLAN_SYSTEM } from "./structurePlan";

@@ -79,7 +79,7 @@ export function buildDrawingSources(purified: Purified,state: PartState,layers: 
       const geometries:DrawingGeometry[]=[],interior=distanceTransform(mask,w,h);
       // 有层间隐藏补全时保留白色材料底形，遮住下层推断；墨迹仍独立在最上层。
       // 不能用黑底形承担遮挡，否则又会把所有黑色元素连在一起。
-      const materialBase=!state.pureGeometry&&!!part.semantic&&state.parts.length>1;
+      const materialBase=layering!=='stacked'&&!state.pureGeometry&&!!part.semantic&&state.parts.length>1;
       if(materialBase){
         const coverage=Float32Array.from(mask,v=>v?1:0);
         for(const points of outlines(mask,coverage,w,h))geometries.push({role:'base-face',color:palette[state.white].hex,points,closed:true,materialSide:materialSide(points,mask,w,h)});
@@ -98,7 +98,9 @@ export function buildDrawingSources(purified: Purified,state: PartState,layers: 
           for(const points of outlines(mask,coverage,w,h))geometries.push({role:'base-face',color:palette[state.white].hex,points,closed:true,materialSide:materialSide(points,mask,w,h),description:'透明内区底色承托',preserveAlpha:true});
         }
         const color=counts.reduce((best,n,i)=>i!==state.black&&n>counts[best]?i:best,state.white);
-        if(counts.filter(n=>n>0).length>1&&color!==state.black&&(!(materialBase||whiteSticker)||color!==state.white)){
+        // 叠放只能从真实色区向上层的隐藏区域承托；整件内缩会包含下层可见的粗墨迹。
+        // 后面的 stackGeometries 按实际填色填孔，不能另铺一张接近外轮廓的均值底面。
+        if(layering!=='stacked'&&counts.filter(n=>n>0).length>1&&color!==state.black&&(!(materialBase||whiteSticker)||color!==state.white)){
           const inner=Uint8Array.from(mask,(v,i)=>v&&interior[i]>=1.5&&(color===state.white||labels[i]!==state.white)?1:0),coverage=Float32Array.from(inner);
           for(const points of outlines(inner,coverage,w,h)){
             const clearance=points.reduce((n,[x,y])=>Math.min(n,interior[Math.min(h-1,Math.max(0,Math.floor(y)))*w+Math.min(w-1,Math.max(0,Math.floor(x)))]),Infinity);
@@ -139,7 +141,7 @@ export function buildDrawingSources(purified: Purified,state: PartState,layers: 
         const ordered=geometries.filter(g=>!redundant.includes(g)&&!hidden.includes(g));let index=-1;ordered.forEach((g,i)=>{if(g.preserveAlpha)index=i;});
         ordered.splice(index+1,0,...hidden);geometries.splice(0,geometries.length,...ordered);
       }
-      sources.push({...part,bbox,geometries:layering==='stacked'?stackGeometries(geometries):geometries,laceEntries:[],laceColor:palette[state.black].hex,crossings:[],strokeCalibrations:[],hasFaces});
+      sources.push({...part,...(layering==='stacked'?{layering}:{}),bbox,geometries:layering==='stacked'?stackGeometries(geometries):geometries,laceEntries:[],laceColor:palette[state.black].hex,crossings:[],strokeCalibrations:[],hasFaces});
       continue;
     }
     ink??=Uint8Array.from(labels,c=>c===state.black?1:0);
@@ -200,13 +202,14 @@ export function inferMissingLaces(state: PartState,labels: Int16Array,w: number,
   }
 }
 export function fitDrawing(sources: DrawingSource[],tolerance: number,smoothing?: number,distanceFor?: (points:Point[],side?:number)=>((p:Point)=>number),onContour?:()=>void): DrawingPart[] {
-  return sources.map(part=>{const {hasAlphaBase:_,...partData}=part;return {...partData,paths:[...part.geometries.map((source,i)=>{
+  return sources.map(part=>{const {hasAlphaBase:_,layering:__,...partData}=part;return {...partData,paths:[...part.geometries.map((source,i)=>{
     const {points,...rest}=source;
     if(source.preserveAlpha){onContour?.();return {...rest,id:`${part.id}-${source.role}-${i+1}`,...(source.alphaInset?fitAlphaPaint(points,source.materialSide,source.alphaInset,{tolerance,smoothing:smoothing??50}):fitInteriorPaint(points,source.materialSide,{tolerance,smoothing:smoothing??50,maxTolerance:undefined}))};}
     if(source.description==='透明内区底色承托'){onContour?.();return {...rest,id:`${part.id}-${source.role}-${i+1}`,...fitInteriorPaint(points,source.materialSide,source.preserveAlpha?undefined:{tolerance,smoothing:smoothing??50,maxTolerance:source.underlayMax})};}
     // 内部色面向交界搭接0.2px，减少两条抗锯齿边透底；外部 Alpha 边界仍沿用原偏置。
     const sticker=part.hasAlphaBase??part.geometries.some(g=>g.role==='base-face'&&g.preserveAlpha);
-    const biases=source.description==='内部填色交界'?[-.2]:source.description==='原像素墨迹'?[sticker?.03:.08]:part.part==='手'&&source.role==='silhouette'?[Math.min(.25,tolerance*.5),Math.max(0,(tolerance-.3)/2)]:[.08];
+    // 叠放下面已有完整承托，顶面沿原色区边界拟合，不再为挖空接缝向可见墨迹外扩。
+    const biases=part.layering==='stacked'&&source.role==='face'?[0]:source.description==='内部填色交界'?[-.2]:source.description==='原像素墨迹'?[sticker?.03:.08]:part.part==='手'&&source.role==='silhouette'?[Math.min(.25,tolerance*.5),Math.max(0,(tolerance-.3)/2)]:[.08];
     // 标准档1映射为0.4px，调节全程沿用同一层级；不因默认参数跳回另一套高点数解。
     const profile=simplificationParameters(tolerance,points,smoothing);
     const fitTolerance=sticker&&source.role==='face'?(tolerance<=1?.22+1.78*(tolerance-.3)/.7:2+profile.s*1.5):profile.tolerance;

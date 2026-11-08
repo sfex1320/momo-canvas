@@ -987,6 +987,23 @@
   font-weight: 600;
   line-height: 1.5;
 }
+.pe-chip-chat {
+  width: 100%;
+  min-width: 0;
+  border-radius: var(--r-sm);
+}
+.pe-chip-chat .pe-chip-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pe-chat-vision {
+  flex: 0 1 184px;
+  min-width: 0;
+  max-width: 100%;
+}
 .pe-chip > button {
   display: inline-flex;
   align-items: center;

@@ -17,16 +17,16 @@ const DARK_PIXEL_MAX_LUMINANCE=128,DARK_PIXEL_MIN_ALPHA=128;
 const MAX_REMAINING_DARK_RATIO=.1,MIN_TEXT_INK_IOU=.70,MAX_TEXT_INK_CENTER_OFFSET_RATIO=.25;
 // 框外逐通道不允许变化；文字授权框按产品文字修补规则外扩，另留 1px 像素边界。
 const CHANNEL_TOLERANCE=0,BOX_PADDING_FRACTION=.12,BOX_PADDING_MINIMUM=2,BOX_RASTER_EDGE=1;
-const argv=process.argv.slice(2),options={image:resolve(process.env.MOMO_QA_IMAGE??join(ROOT,'work/build-cache/parts-fixtures/autumn-poster-screenshot.png')),out:resolve(process.env.MOMO_QA_OUT??join(CACHE,'real')),scenarios:['single','merged','mixed'],dryRun:false};
+const argv=process.argv.slice(2),options={image:resolve(process.env.MOMO_QA_IMAGE??join(ROOT,'work/build-cache/parts-fixtures/autumn-poster-screenshot.png')),out:resolve(process.env.MOMO_QA_OUT??join(CACHE,'real')),scenarios:['single','merged','mixed','uncooperative'],dryRun:false};
 for(let n=0;n<argv.length;n++){
  const a=argv[n];if(a==='--dry-run')options.dryRun=true;
  else if(['--image','--out','--scenario'].includes(a)){const value=argv[++n];if(!value||value.startsWith('--'))throw Error(a+' 缺少参数');if(a==='--scenario')options.scenarios=value.split(',');else options[a.slice(2)]=resolve(value);}
- else if(a==='--help'){console.log('node scripts/p12-text-real-e2e.mjs [--image 路径] [--out 目录] [--scenario single,merged,mixed] [--dry-run]');process.exit(0);}
+ else if(a==='--help'){console.log('node scripts/p12-text-real-e2e.mjs [--image 路径] [--out 目录] [--scenario single,merged,mixed,uncooperative] [--dry-run]');process.exit(0);}
  else throw Error('未知参数 '+a);
 }
 if(options.dryRun&&!argv.includes('--scenario'))options.scenarios.push('text-only');
 if(options.scenarios.includes('text-only')&&!options.dryRun)throw Error('纯文字场景为本地隔离验收，请使用 --dry-run');
-if(options.scenarios.some(s=>!['single','merged','mixed','text-only'].includes(s)))throw Error('--scenario 仅允许 single,merged,mixed,text-only');
+if(options.scenarios.some(s=>!['single','merged','mixed','uncooperative','text-only'].includes(s)))throw Error('--scenario 仅允许 single,merged,mixed,uncooperative,text-only');
 if(options.dryRun&&!argv.includes('--out')&&!process.env.MOMO_QA_OUT)options.out=join(CACHE,'dry-run');
 const within=(base,path)=>{const r=relative(base,resolve(path));return !r.startsWith('..')&&!isAbsolute(r);};
 if(resolve(process.cwd())!==ROOT)throw Error('请在脚本所属工作区根目录运行');
@@ -45,7 +45,7 @@ const report={schemaVersion:1,dryRun:options.dryRun,acceptancePassed:false,unkno
 const errorInfo=e=>({message:e.message,code:e.code??null,exitCode:typeof e.code==='number'?e.code:null,stderr:e.stderr??'',stdout:e.stdout??''});
 const saveReport=()=>writeFile(join(options.out,'report.json'),JSON.stringify(report,null,2));
 const hash=b=>createHash('sha256').update(b).digest('hex');
-for(const file of ['src/core/partsText.ts','src/core/partsTextSheet.ts','src/core/types.ts','src/core/partsAssembly.ts','src/core/quickElements.ts','src/core/quickElementRules.ts','src/core/partsFontMatch.ts','src/core/layering.ts','src/core/partsVector.ts','src-tauri/src/export.rs','tools/poster/worker.py',...['e2e','browser','native'].map(s=>'scripts/p12-text-real-'+s+'.mjs')])report.sourceHashes[file]=hash(await readFile(join(ROOT,file)));
+for(const file of ['src/core/partsText.ts','src/core/partsTextRepair.ts','src/core/partsPrompt.ts','src/core/stores/usageStore.ts','src/modules/canvas/parts/PartTextRepairStatus.tsx','src/core/partsTextSheet.ts','src/core/types.ts','src/core/partsAssembly.ts','src/core/quickElements.ts','src/core/quickElementRules.ts','src/core/partsFontMatch.ts','src/core/layering.ts','src/core/partsVector.ts','src-tauri/src/export.rs','tools/poster/worker.py',...['e2e','browser','native'].map(s=>'scripts/p12-text-real-'+s+'.mjs')])report.sourceHashes[file]=hash(await readFile(join(ROOT,file)));
 let fontsCache,callNumber=0,currentScenario='preflight',server,browser,page,pdf;
 // Rust 保留原生工具链 home；Python 的隔离 home 仅用于 worker，不影响已安装的 rustup。
 const nativePdf=nativePdfRunner(CACHE,{...process.env});
@@ -77,7 +77,7 @@ const stubs={
  path:`export const appDataDir=async()=>'/qa/data';export const join=async(...p)=>p.join('/');export const basename=p=>p.split('/').pop();export const dirname=p=>p.slice(0,p.lastIndexOf('/'));export const extname=p=>p.slice(p.lastIndexOf('.'));`,
  fs:`export const exists=p=>window.p12Invoke('qa_exists',{path:p});export const mkdir=async()=>{};export const writeFile=async(p,b)=>{window.p12real.files[p]=new Uint8Array(b);};export const readFile=async p=>{if(!window.p12real.files[p])throw Error('隔离文件不存在 '+p);return window.p12real.files[p];};export const remove=async p=>{delete window.p12real.files[p];};export const readDir=async()=>[];export const stat=async()=>({});export const rename=async()=>{};export const copyFile=async()=>{};export const readTextFile=async p=>new TextDecoder().decode(await readFile(p));export const writeTextFile=async(p,s)=>writeFile(p,new TextEncoder().encode(s));`,
  dialog:`export const save=async o=>'/qa/'+window.p12real.scenario+'/'+o.defaultPath;export const open=async()=>null;`,
- image:`export async function generateImage(card,req){const q=window.p12real;q.modelCalls.push({prompt:req.prompt,refs:req.refImages});req.onRequestSpec?.({requestedSize:req.size});return [q.src];}`,
+ image:`export async function generateImage(card,req){return window.p12real.modelReply(card,req);}`,
  llm:`export const chatStream=()=>{throw Error('验收禁止对话模型请求');};export const chatOnce=chatStream;export const chatPromptResult=chatStream;export const prepareVisionMessages=chatStream;export const OPTIMIZE_SYSTEM='隔离验收禁止模型请求';`,
 };
 function stubFor(id){if(id==='@tauri-apps/api/core')return 'core';if(id==='@tauri-apps/api/path')return 'path';if(id==='@tauri-apps/plugin-fs')return 'fs';if(id==='@tauri-apps/plugin-dialog')return 'dialog';if(/(?:^|\/)imageGeneration(?:\.ts)?$/.test(id))return 'image';if(/(?:^|\/)services\/llm(?:\.ts)?$/.test(id)||id==='./llm')return 'llm';}
@@ -94,7 +94,7 @@ try{
  await saveReport();
  if(options.scenarios.includes('text-only')){
   const result=await exec(process.execPath,['scripts/test-parts-text-only.mjs'],{cwd:ROOT,env:{...process.env,TEMP:BUILD_CACHE,TMP:BUILD_CACHE,TMPDIR:BUILD_CACHE},maxBuffer:2*1024*1024});
-  report.textOnlyScenario={status:'simulated',exitCode:0,stdout:result.stdout,evidence:'docs/qa/p13/p13-text/text-only.json'};await saveReport();
+  report.textOnlyScenario={status:'simulated',exitCode:0,stdout:result.stdout,evidence:relative(ROOT,join(process.env.MOMO_QA_EVIDENCE??'docs/qa/p13/p13-text','text-only.json')).replaceAll('\\','/')};await saveReport();
  }
  if(!options.dryRun){
   // 即使环境不可用也落盘确切的启动错误；不更换解释器、不写 venv/AppData。
@@ -147,11 +147,43 @@ try{
     const converted=r.ocr?.afterMerge.flatMap(i=>i.texts)??[],original=r.ocr?.beforeMerge.flatMap(i=>i.texts)??[];
     r.selectedFonts=converted.map(fontSummary);r.warnings.push(...(r.ocr?.beforeMerge??[]).flatMap(i=>i.ocrError?[i.ocrError]:[]));
     addCheck(r,'合并后文字范围有效',!!r.ocr&&r.ocr.afterMerge.every(i=>i.textMode!=='editable'||i.stateActive));
-    addCheck(r,'合并保留全部已识别文字',!!r.ocr&&original.every(t=>converted.some(c=>normal(c.confirmedText)===normal(t.confirmedText))));
-    const redraw=await step(r,'重绘桩返回带字原图并自动清底',()=>page.evaluate(()=>window.p12real.redraw()));
+    const missing=original.filter(t=>!converted.some(c=>normal(c.confirmedText).includes(normal(t.confirmedText))));
+    const duplicateRows=converted.filter((t,n)=>converted.some((c,k)=>k<n&&normal(c.confirmedText)===normal(t.confirmedText)));
+    r.mergeTextIntegrity={before:original.map(t=>t.confirmedText),after:converted.map(t=>t.confirmedText),missing:missing.map(t=>({id:t.id,text:t.confirmedText,box:t.sourceBox})),duplicates:duplicateRows.map(t=>({id:t.id,text:t.confirmedText,box:t.sourceBox}))};
+    addCheck(r,'合并不丢已识别文字（允许截断行接回）',!!r.ocr&&missing.length===0,r.mergeTextIntegrity);
+    addCheck(r,'合并后无完全重复文字行',!!r.ocr&&duplicateRows.length===0,r.mergeTextIntegrity.duplicates);
+    const redraw=await step(r,name==='uncooperative'?'不听话模型：带字原图与一次局部去字':'听话模型：按图2标注去字并自动采用',()=>page.evaluate(()=>window.p12real.redraw()));
     if(redraw){
-     r.redraw={...redraw,before:undefined,after:undefined};r.autoAdopted=redraw.autoAdopted;if(redraw.result.textCheckError)r.warnings.push(redraw.result.textCheckError);
+     r.redraw={...redraw,before:undefined,after:undefined,modelInput:undefined,annotation:undefined,candidate:undefined};r.autoAdopted=redraw.autoAdopted;if(redraw.result.textCheckError)r.warnings.push(redraw.result.textCheckError);
      await png(join(dir,'before.png'),redraw.before);await png(join(dir,'after.png'),redraw.after);r.artifacts.before='before.png';r.artifacts.after='after.png';
+     await png(join(dir,'model-input.png'),redraw.modelInput);r.artifacts.modelInput='model-input.png';
+     if(redraw.annotation){await png(join(dir,'annotation.png'),redraw.annotation);r.artifacts.annotation='annotation.png';}
+     const first=redraw.modelCalls[0],reference=first?.reference,prompt=first?.prompt??'';
+     addCheck(r,'图1为未改动的原图裁片',redraw.sourceUnchanged,{changed:redraw.sourcePixelChanges});
+     addCheck(r,'图2为同尺寸半透明红色文字标注',first?.referenceCount===2&&!first.hasMask&&reference?.markedPixels>0&&reference.redTintPixels===reference.markedPixels,reference);
+     addCheck(r,'提示词遵循图1原图与图2标注去字契约',/图1.*原始裁片/.test(prompt)&&/图2.*半透明红色.*标注/.test(prompt)&&/区域以外.*图1/.test(prompt)&&/标记颜色.*不能画进/.test(prompt)&&/可编辑文字层回填/.test(prompt)&&converted.every(t=>prompt.includes(JSON.stringify(t.confirmedText.trim()))),{prompt});
+     if(name==='uncooperative'){
+      r.afterOcr=await step(r,'不听话结果独立 OCR',()=>page.evaluate(src=>window.p12real.scan(src),redraw.after));
+      for(const target of TARGETS)addCheck(r,'不听话模型仍返回原文 '+target,!!r.afterOcr&&copyFound(r.afterOcr,target));
+      addCheck(r,'大残字只追加一次模型局部去字',redraw.result.textRemoval?.coverage>.04&&redraw.result.textRemoval.extraCalls===1&&redraw.callsBeforeRecheck===2&&redraw.modelCalls.length===2&&redraw.automaticRechecks===2,{coverage:redraw.result.textRemoval?.coverage,extraCalls:redraw.result.textRemoval?.extraCalls,callsBeforeRecheck:redraw.callsBeforeRecheck,callsAfterRecheck:redraw.modelCalls.length,automaticRechecks:redraw.automaticRechecks});
+      const totals=redraw.usage.reduce((a,row)=>({calls:a.calls+row.calls,images:a.images+row.images,fails:a.fails+row.fails}),{calls:0,images:0,fails:0});
+      addCheck(r,'绘画桩次数与用量记录均为2',redraw.modelCalls.length===2&&redraw.usage.length===1&&totals.calls===2&&totals.images===2&&totals.fails===0,{totals,rows:redraw.usage});
+      const extra=redraw.modelCalls[1];
+      addCheck(r,'额外局部去字沿用同模型与原生蒙版',extra?.cardId===first?.cardId&&extra?.model===first?.model&&extra?.hasMask&&extra.referenceCount===1,{first,extra});
+      addCheck(r,'候选保留待审阅且不自动采用',redraw.candidatePresent&&!redraw.candidateAdopted&&!redraw.autoAdopted,{candidatePresent:redraw.candidatePresent,candidateAdopted:redraw.candidateAdopted,residuals:redraw.candidateResiduals,report:redraw.result.textRemoval});
+      if(redraw.candidate){await png(join(dir,'candidate.png'),redraw.candidate);r.artifacts.candidate='candidate.png';}
+      const preserved=await step(r,'待审阅期间保留高清底板',()=>page.evaluate(a=>window.p12real.pixels(a),{before:redraw.before,after:redraw.after,boxes:[],channelTolerance:CHANNEL_TOLERANCE}));
+      if(preserved)addCheck(r,'未采用候选时底板像素不变',preserved.changed===0,{changed:preserved.changed,maxDelta:preserved.maxOutsideDelta});
+      const visible=await step(r,'实际去字浮层显示失败原因或模糊提示',async()=>{
+       await page.addStyleTag({content:(await Promise.all(['src/styles/theme.css','src/styles/base.css','src/modules/canvas/quickElements.css'].map(p=>readFile(join(ROOT,p),'utf8')))).join('\n')});
+       await page.evaluate(async()=>{document.documentElement.dataset.theme='light';await window.p12real.showRepairStatus();});await page.getByRole('button',{name:'去字方式与质量',exact:true}).click();
+       const tip=page.getByRole('tooltip');await tip.waitFor({state:'visible'});const content=await tip.innerText();
+       await page.locator('.pop-layer').last().evaluate(async element=>{await Promise.all(element.getAnimations().map(animation=>animation.finished));});
+       await tip.screenshot({path:join(dir,'review-status.png')});r.artifacts.reviewStatus='review-status.png';
+       return {content,visible:await tip.isVisible(),messageVisible:!!redraw.result.textRemoval?.message&&await tip.getByText(redraw.result.textRemoval.message,{exact:true}).isVisible()};
+      });
+      r.reviewStatus=visible;addCheck(r,'失败原因或模糊提示可见',!!visible?.visible&&!!visible.messageVisible&&/仍有文字|未完成|可能模糊/.test(visible.content),visible);
+     }else{
      r.beforeOcr=await step(r,'去字前独立 OCR',()=>page.evaluate(src=>window.p12real.scan(src),redraw.before));
      r.afterOcr=await step(r,'去字后独立 OCR',()=>page.evaluate(src=>window.p12real.scan(src),redraw.after));
      r.residuals={before:r.beforeOcr?classify(r.beforeOcr,converted):null,after:r.afterOcr?classify(r.afterOcr,converted):null};
@@ -203,14 +235,15 @@ try{
      if(options.dryRun)r.checks.push({name:'PDF 可检索文字',status:'simulated',detail:r.pdf});
      else addCheck(r,'PDF 可检索至少一条原生文字',r.pdf.status==='completed'&&original.some(t=>normal(r.pdf.text).includes(normal(t.confirmedText))),r.pdf);
      if(r.afterOcr&&r.residuals.after.unknown.length)r.warnings.push('去字后仍有未知 OCR 文案，参见 residuals.after.unknown');
+     }
     }
    }
   }
   r.status=r.errors.length||r.checks.some(c=>c.status==='failed')?'failed':options.dryRun?'simulated':'passed';
   await writeFile(join(dir,'report.json'),JSON.stringify(r,null,2));await saveReport();await page.close();
  }
- // 三个场景均使用相同断言；dry-run 仅替换引擎和 PDF 转换边界。
- report.dryRunHarnessPassed=options.dryRun&&report.scenarios.length===options.scenarios.length&&report.scenarios.every(s=>s.errors.length===0&&(s.name==='text-only'?report.textOnlyScenario?.exitCode===0:['before','after','diff','layers','psd','svg'].every(a=>s.artifacts[a]))&&s.checks.every(c=>c.status!=='failed'))&&report.browserErrors.length===0&&report.blockedRequests.length===0;
+ // 主场景共用原有阈值；不听话模型单独验证计费上限、待审阅候选及可见提示。dry-run 仅替换引擎与 PDF 边界。
+ report.dryRunHarnessPassed=options.dryRun&&report.scenarios.length===options.scenarios.length&&report.scenarios.every(s=>s.errors.length===0&&(s.name==='text-only'?report.textOnlyScenario?.exitCode===0:(s.name==='uncooperative'?['before','after','candidate','modelInput','annotation','reviewStatus']:['before','after','diff','layers','psd','svg','modelInput','annotation']).every(a=>s.artifacts[a]))&&s.checks.every(c=>c.status!=='failed'))&&report.browserErrors.length===0&&report.blockedRequests.length===0;
  report.acceptancePassed=!options.dryRun&&report.scenarios.length===options.scenarios.length&&report.scenarios.every(s=>s.status==='passed')&&report.browserErrors.length===0&&report.blockedRequests.length===0;
  process.exitCode=(options.dryRun?report.dryRunHarnessPassed:report.acceptancePassed)?0:1;
 }catch(e){report.fatal=errorInfo(e);process.exitCode=1;console.error(e.message);}

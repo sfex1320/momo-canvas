@@ -6,6 +6,7 @@ import * as assembly from '/src/core/partsAssembly';
 import {useBoard} from '/src/core/stores/boardStore';
 import {useSettings} from '/src/core/stores/settingsStore';
 import {useAssets} from '/src/core/stores/assetStore';
+import {useUsage} from '/src/core/stores/usageStore';
 import {DEFAULT_SETTINGS} from '/src/core/types';
 import {posterFonts,recognizePoster} from '/src/core/services/posterLocal';
 
@@ -13,6 +14,50 @@ const q=window.p12real={text,engine,rules,assembly,modelCalls:[],files:{},stage:
 q.job=()=>useBoard.getState().nodes.find(n=>n.id==='source').data.quickElementJob;
 q.put=j=>{useBoard.setState({nodes:useBoard.getState().nodes.map(n=>n.id==='source'?{...n,data:{...n.data,quickElementJob:j}}:n)});return j;};
 q.canvas=async src=>{const im=new Image();im.src=src;await im.decode();const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;c.getContext('2d').drawImage(im,0,0);return c;};
+// 模型桩只读取收到的原图和红色标注，不读取 OCR 行、产品蒙版或样本坐标。
+q.annotationReply=async(source,annotation,fill)=>{
+ const [canvas,marked]=await Promise.all([q.canvas(source),q.canvas(annotation)]),width=canvas.width,height=canvas.height;
+ if(marked.width!==width||marked.height!==height)throw Error('图1与图2尺寸不一致');
+ const ctx=canvas.getContext('2d'),original=ctx.getImageData(0,0,width,height),overlay=marked.getContext('2d').getImageData(0,0,width,height).data;
+ const mask=new Uint8Array(width*height),tint=[255,34,34],regions=[];let markedPixels=0,redTintPixels=0;
+ for(let i=0;i<mask.length;i++){
+  const n=i*4;if(original.data.subarray(n,n+4).every((v,c)=>v===overlay[n+c]))continue;
+  mask[i]=1;markedPixels++;
+  if(tint.every((v,c)=>Math.abs(overlay[n+c]-(original.data[n+c]*.45+v*.55))<=2)&&overlay[n+3]===original.data[n+3])redTintPixels++;
+ }
+ if(!markedPixels)throw Error('图2没有标出文字范围');
+ if(fill){
+  const queue=new Uint32Array(mask.length);
+  for(let start=0;start<mask.length;start++){
+   if(mask[start]!==1)continue;
+   let head=0,tail=1,left=width,top=height,right=0,bottom=0;queue[0]=start;mask[start]=2;
+   while(head<tail){
+    const i=queue[head++],x=i%width,y=Math.floor(i/width);left=Math.min(left,x);top=Math.min(top,y);right=Math.max(right,x);bottom=Math.max(bottom,y);
+    for(const next of [x?i-1:-1,x+1<width?i+1:-1,y?i-width:-1,y+1<height?i+width:-1])if(next>=0&&mask[next]===1){mask[next]=2;queue[tail++]=next;}
+   }
+   // 从标注连通区域外圈取各通道中值，只改图2实际标出的像素。
+   const pad=Math.max(2,Math.round(Math.min(right-left+1,bottom-top+1)*.12)),bins=new Uint32Array(4*256);let samples=0;
+   for(let y=Math.max(0,top-pad);y<=Math.min(height-1,bottom+pad);y++)for(let x=Math.max(0,left-pad);x<=Math.min(width-1,right+pad);x++){
+    if(x>=left&&x<=right&&y>=top&&y<=bottom||mask[y*width+x])continue;
+    const n=(y*width+x)*4;for(let c=0;c<4;c++)bins[c*256+original.data[n+c]]++;samples++;
+   }
+   if(!samples)throw Error('标注外圈没有可采样的背景');
+   const color=Array.from({length:4},(_,c)=>{let count=0;for(let v=0;v<256;v++){count+=bins[c*256+v];if(count>samples/2)return v;}return 255;});
+   for(let i=0;i<tail;i++)for(let c=0;c<4;c++)original.data[queue[i]*4+c]=color[c];
+   regions.push({box:[left,top,right-left+1,bottom-top+1],pixels:tail,color,samples});
+  }
+  ctx.putImageData(original,0,0);
+ }
+ return {src:fill?canvas.toDataURL():source,reference:{width,height,markedPixels,redTintPixels,regions}};
+};
+q.modelReply=async(card,req)=>{
+ req.signal.throwIfAborted();
+ const call={card,prompt:req.prompt,refs:[...req.refImages],mask:req.mask};q.modelCalls.push(call);
+ const obedient=q.scenario!=='uncooperative';
+ if(req.refImages.length===2){const reply=await q.annotationReply(req.refImages[0],req.refImages[1],obedient);call.reference=reply.reference;call.output=reply.src;}
+ else{if(obedient)throw Error('听话模型的主重绘必须收到图1和图2');call.output=req.refImages[0];}
+ req.onRequestSpec?.({requestedSize:req.size});return [call.output];
+};
 q.rows=rows=>rows.map(t=>({...t,box:t.polygon?[Math.min(...t.polygon.map(p=>p[0])),Math.min(...t.polygon.map(p=>p[1])),Math.max(...t.polygon.map(p=>p[0]))-Math.min(...t.polygon.map(p=>p[0])),Math.max(...t.polygon.map(p=>p[1]))-Math.min(...t.polygon.map(p=>p[1]))]:t.sourceBox}));
 q.snapshot=()=>q.job().items.map(i=>({id:i.id,box:i.box,textMode:i.textMode,stateActive:!!text.partTextState(i),texts:i.textConversion?.texts??[],ignored:i.textConversion?.ignored??[],ocrError:i.textConversion?.ocrError}));
 q.setup=async({src,scenario,dryRun})=>{
@@ -35,7 +80,8 @@ q.setup=async({src,scenario,dryRun})=>{
  const provider={id:'qa',name:'隔离绘画桩',baseUrl:'http://127.0.0.1:9/v1',apiKey:'qa-only',models:{image:{protocol:'openai',models:['gpt-image-2.5']}}};
  useSettings.setState({settings:{...DEFAULT_SETTINGS,models:{providers:[provider],defaults:{image:'qa::gpt-image-2.5'}}}});
  useAssets.setState({items:[],loaded:false,collect:async input=>({path:input.src})});
- const boxes=scenario==='single'?[[0,0,1,1]]:[[0,0,1,.5],[0,.5,1,.5]];
+ useUsage.setState({loaded:true,rows:{}});
+ const boxes=['single','uncooperative'].includes(scenario)?[[0,0,1,1]]:[[0,0,1,.5],[0,.5,1,.5]];
  const items=boxes.map((box,n)=>({id:'part-'+n,name:n?'下半海报':'秋日海报',role:'decoration',description:'保留原背景和构图',box,mask:{mode:'none'},selected:true,status:'idle'}));
  const j={version:1,id:'p12-real-'+scenario+'-'+Date.now(),boardId:'qa-board',sourceNodeId:'source',sourceSrc:src,sourceSize:q.size,revision:0,requirements:'保留原图',config:{resolution:'original',quality:'auto',view:'original',modelId:'qa::gpt-image-2.5'},assembly:{outputScale:1,background:'transparent',fingerprint:''},items};
  const nodes=[{id:'source',type:'image',position:{x:0,y:0},data:{src,name:'真实文字链路',quickElementJob:j}}];
@@ -47,7 +93,7 @@ q.enable=async()=>{
  const ids=q.job().items.slice(0,q.scenario==='mixed'?1:2).map(i=>i.id);
  await text.setPartTextMode(q.job(),ids,'editable');
  const before=q.snapshot();
- if(q.scenario!=='single'){
+ if(!['single','uncooperative'].includes(q.scenario)){
   q.stage='合并';const j=q.job();engine.editQuickElements(j,{items:rules.mergeQuickItems(j.items,j.items.map(i=>i.id),j)});
   const deadline=performance.now()+120000;
   while(q.job().items.some(i=>i.textConversion?.mergeOcrPending)||engine.quickElementsBusy(q.job().id)){
@@ -58,11 +104,30 @@ q.enable=async()=>{
  return {beforeMerge:before,afterMerge:q.snapshot()};
 };
 q.redraw=async()=>{
- q.stage='结果残字 / 自动 LaMa';const j=q.job(),ids=j.items.map(i=>i.id);
+ q.stage='模型按区域去字 / 残字复检';const j=q.job(),ids=j.items.map(i=>i.id);
  await engine.runQuickElements(j,ids,'redraw',()=>{},engine.quoteQuickElements(j,ids));
- const i=q.job().items[0],c=i.textConversion;
- const before=i.result?.src??q.src,after=i.result?text.partBitmapSrc(i):q.src;
- return {before,after,result:{status:i.status,error:i.error,textResiduals:i.result?.textResiduals,textCheckError:i.result?.textCheckError,rawPreserved:i.result?.rawSrc===q.src},autoAdopted:!!c?.candidate?.adopted,candidateResiduals:c?.candidate?.residuals??[],texts:c?.texts??[],modelCalls:q.modelCalls.map(c=>({prompt:c.prompt,referenceCount:c.refs.length})),snapshot:q.snapshot()};
+ const callsBeforeRecheck=q.modelCalls.length;
+ // 同一高清结果再次自动处理也不得追加第二笔局部去字费用。
+ if(q.scenario==='uncooperative')for(let n=0;n<2;n++){
+  const current=q.job(),item=current.items[0],next=await text.autoCleanPartText(item,new AbortController().signal,undefined,undefined,{card:q.modelCalls[0].card});
+  q.put({...current,items:[next,...current.items.slice(1)]});
+ }
+ const i=q.job().items[0],c=i.textConversion,first=q.modelCalls[0];
+ const before=first?.refs[0]??q.src,after=i.result?text.partBitmapSrc(i):q.src;
+ const sourcePixels=await q.pixels({before:q.src,after:before,boxes:[],channelTolerance:0});
+ // 模型直接去干净时没有 LaMa 候选，以产品实际采用底板且复检通过作为自动采用。
+ const directModelAccepted=i.status==='done'&&!c?.candidate&&!i.result?.textResiduals?.length&&!i.result?.textCheckError&&after===i.result?.src&&i.result?.rawSrc===first?.output;
+ return {before,after,modelInput:before,annotation:first?.refs[1],candidate:c?.candidate?.src,
+  result:{status:i.status,error:i.error,textResiduals:i.result?.textResiduals,textCheckError:i.result?.textCheckError,textRemoval:i.result?.textRemoval,rawPreserved:!!first&&i.result?.rawSrc===first.output},
+  autoAdopted:!!c?.candidate?.adopted||directModelAccepted,directModelAccepted,candidatePresent:!!c?.candidate,candidateAdopted:!!c?.candidate?.adopted,candidateResiduals:c?.candidate?.residuals??[],
+  sourceUnchanged:sourcePixels.changed===0,sourcePixelChanges:sourcePixels.changed,callsBeforeRecheck,automaticRechecks:q.scenario==='uncooperative'?2:0,
+  usage:Object.entries(useUsage.getState().rows).map(([key,value])=>({key,...value})),texts:c?.texts??[],
+  modelCalls:q.modelCalls.map(call=>({prompt:call.prompt,referenceCount:call.refs.length,hasMask:!!call.mask,cardId:call.card.id,model:call.card.model,reference:call.reference})),snapshot:q.snapshot()};
+};
+q.showRepairStatus=async()=>{
+ const [{createElement},{createRoot},{PartTextRepairStatus}]=await Promise.all([import('react'),import('react-dom/client'),import('/src/modules/canvas/parts/PartTextRepairStatus')]);
+ const mount=document.createElement('div');document.body.append(mount);
+ createRoot(mount).render(createElement(PartTextRepairStatus,{job:q.job(),item:q.job().items[0],busy:false,onAction:()=>{throw Error('本场景只读检查去字提示');}}));
 };
 q.scan=async src=>q.rows(await recognizePoster(src,new AbortController().signal));
 q.fonts=()=>posterFonts(true);

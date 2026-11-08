@@ -7,6 +7,14 @@ import { InfoTip } from '../../ui/InfoTip';
 import {PopSelect} from '../../ui/PopSelect';
 import {ModelPicker} from '../../ui/ModelPicker';
 import {IcBox,IcBrain,IcVector} from '../../ui/icons';
+import type {StructuredCandidate} from '../../core/vectorRebuild/structuredCandidate';
+
+/** 使用候选中持久化的对应版本报告，切换优化前后及重新打开面板时保持同源。 */
+export function VectorSourceStatus({value}:{value:StructuredCandidate}) {
+  if(value.options.layering!=='stacked')return null;
+  const note=value.parts.flatMap(p=>p.notes).find(n=>n.startsWith('回源检查：'));
+  return <p className="vr-hint" data-vr-source-comparison role="status" title="初次生成的最终SVG按原尺寸与原图比较；通道差大于48并按容差腐蚀。核心占比大于0.5%或MAE大于12时提示与原图差异，只提示，不自动切换模式。手动调整后请重新生成以更新报告。">{note??'旧稿未记录回源检查，请重新生成。'}</p>;
+}
 type PartConfig=Pick<StructuredOptions,'partEngine'|'partVisionModelId'>;
 export function VectorPartsStatus({config={},onChange,disabled=false,onRefresh,onOpenSettings=openVectorPartsSettings}:{config?:PartConfig;onChange?:(value:PartConfig)=>void;disabled?:boolean;onRefresh?:()=>void;onOpenSettings?:()=>void}) {
   const status=useVectorParts(s=>s.status);

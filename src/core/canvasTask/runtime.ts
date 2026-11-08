@@ -1,7 +1,8 @@
 import type { CanvasPlanRecord } from "../types";
 import { useBoard } from "../stores/boardStore";
 import { useAgent } from "../stores/agentStore";
-import { modelKey, resolveModelCard } from "../stores/settingsStore";
+import { resolveModelCard } from "../stores/settingsStore";
+import { modelKey } from "../modelKeys";
 import { nodeMainImage } from "../nodeImages";
 import { imageDims } from "../imageInfo";
 import { uid } from "../utils";

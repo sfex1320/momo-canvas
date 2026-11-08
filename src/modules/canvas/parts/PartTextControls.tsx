@@ -11,6 +11,7 @@ import {PartTextColorControl} from './PartTextColorControl';
 import {PartSheetTextControls} from './PartSheetTextControls';
 import {partFontDisplayName} from '../../../core/partsFontMatch';
 import {useEmptyPartTextFonts} from './useEmptyPartTextFonts';
+import {PartTextRepairStatus} from './PartTextRepairStatus';
 
 type Props={
   job:QuickElementJob;item:QuickElementItem;busy:boolean;onPatch:(value:Partial<QuickElementJob>,record?:boolean)=>void;
@@ -43,7 +44,7 @@ function LegacyPartTextControls({job,item,busy,onPatch,onAction}:Props) {
       const next=editQuickElements(job,{items:job.items.map(i=>i.id===item.id?{...i,textConversion:{baseSrc:item.result!.src,texts:[],...c,mode:mode as 'bitmap'|'editable'}}:i)});
       return mode==='bitmap'&&next.assembly?.groupId?assembleParts(next):next;
     })}/></label>
-    {c?.mode==='editable'&&<><p className="qe-hint">已自动匹配字体与颜色，可逐条调整</p>
+    {c?.mode==='editable'&&<><p className="qe-hint">字体与颜色可逐条调整 · <PartTextRepairStatus job={job} item={item} busy={busy} onAction={onAction}/></p>
       <button className="btn sm" disabled={busy||!ready||!available.ready} title={!available.ready?available.message:undefined} onClick={()=>onAction(()=>recognizePartText(job,item.id))}>识别本件文字（本地）</button>
       {!available.ready&&<p className="qe-hint">{available.message}</p>}
       {c.texts.map(t=>{const local=(t.partsFontCandidates??[t.fontPostScriptName]).flatMap(name=>available.fonts.filter(f=>f.postScriptName===name)),fonts=[...local,...available.fonts.filter(f=>!local.includes(f))];return <div className="qe-text-row" key={t.id}>

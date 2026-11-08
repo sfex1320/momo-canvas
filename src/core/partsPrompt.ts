@@ -9,13 +9,15 @@ export function partDescriptionStale(item:Partial<Pick<QuickElementItem,'box'|'d
   const union=a[2]*a[3]+b[2]*b[3]-intersection;
   return union>0&&intersection/union<DESCRIPTION_STALE_IOU;
 }
-export const partNoTextPrompt='本件不绘制任何文字、字母或数字；原文字所在区域按周围底纹、颜色自然补全，保持版面其余部分不变。';
+export const partNoTextPrompt='只删除标出区域内需去掉的文字，按周围底纹、颜色自然补全，标出区域以外照图1重绘，受保护的图形文字保留原样。';
 export const MAX_PART_PRESERVED_COPY=8;
 export function partRemoveCopyPrompt(item:PromptItem,preprocessed=false) {
   if(item.textMode!=='editable')return '';
   const texts=[...new Set((item.textConversion?.texts??[]).map(t=>t.confirmedText.trim()).filter(Boolean))];
   const ignored=[...new Set((item.textConversion?.ignored??[]).map(t=>t.text.trim()).filter(Boolean))].slice(0,MAX_PART_PRESERVED_COPY);
-  return ['图1的文字只用于定位，不要照画。'+(preprocessed?'图2已做本地去字预处理，按其底板重绘。':'图2可能仍有文字，也要全部去掉。'),'补全原稿背景，把文字全部去掉，留下干净的背景。',texts.length?`必须去掉的全部文字：${texts.map(t=>JSON.stringify(t)).join('、')}。`:'',
+  return ['图1是原始裁片（含文字），图2是同一裁片的半透明红色文字区域标注。',
+    preprocessed?'图2标出区域内的文字全部不要画，按周围补全背景和图案；标出区域以外照图1重绘。':'图2未能标出文字区域，请仅按已确认文字的位置去字，不改其他内容。',
+    '图2上的标记颜色本身不能画进结果。只在文字蒙版内去除文字，区域外保持原图。',texts.length?`必须去掉的全部文字：${texts.map(t=>JSON.stringify(t)).join('、')}。`:'',
     '不绘制这些文字，用周围底纹、渐变和图案自然补全原文字区域，留下干净的底板；文字将由可编辑文字层回填。',ignored.length?`以下内容属于图形的一部分，保留原样：${ignored.map(t=>JSON.stringify(t)).join('、')}。`:''].filter(Boolean).join('\n');
 }
 /** 原文也可能被 AI 写进外观、名称或整体要求，统一去除所有已知文案。 */

@@ -1,14 +1,14 @@
-import type {PosterJob, PosterText, PosterFont, PosterMatrix, PosterOcrCandidate, QuickElementJob, QuickElementItem, QuickElementResult} from './types';
+import type {PosterText, PosterFont, PosterMatrix, PosterOcrCandidate, QuickElementJob, QuickElementItem, QuickElementResult} from './types';
 import {useBoard} from './stores/boardStore';
+import { providersOfRole } from './stores/settingsStore';
+import { splitModelKey, modelKey } from './modelKeys';
 import {nodeMainImage} from './nodeEdit';
 import {recognizePoster, repairPoster, posterFonts,type PosterOcrOptions} from './services/posterLocal';
 import {imageCanvas,canvasPng} from './imagePixels';
 import {runPartsPixelTask} from './partsPixelClient';
 import {mergeOcrCandidates} from './poster/ocr';
-import {fontRenderer, fitPosterText} from './poster/textLayout';
+import {fitPosterText} from './poster/textLayout';
 import {autoMatchPartFonts,ensurePartTextFont,matchPartFonts,fitPartText} from './partsFontMatch';
-import {renderText} from './poster/export';
-import {multiplyPosterMatrices} from './poster/geometry';
 import {textRepairPadding} from './poster/originalSplit';
 import {residualTextIssues} from './poster/quality';
 import {beginTask, endTask, abortNode} from './runControl';
@@ -17,42 +17,17 @@ import {quickElementReady,quickElementTextOnly,quickElementPixelBox,quickElement
 import {errMsg,uid} from './utils';
 import {sampleTextColor} from './partsTextColor';
 import {sheetTextsFromOcr,sheetTextToOutput,mergeSheetTextLines,partTextOverlaps,supplementPartTextLines,mergedPartIgnoredText} from './partsTextSheet';
-import {visibleBox,type PixelBounds} from './partsAssemble';
+import type {PixelBounds} from './partsAssemble';
 import {posterModelFiles} from './posterEnv';
+import {annotateMaskOnImage} from './maskCanvas';
+import {partTextAlphaMask,inspectPartTextRepair,modelPartTextRepair,PART_TEXT_SMALL_REPAIR_COVERAGE,type PartTextRepairReport} from './partsTextRepair';
+import {partsRedrawCard} from './partsComfyEngine';
+import {partRemoveCopyPrompt} from './partsPrompt';
+
+import {partTextJob,partTextState} from './partsTextLayout';
+export {cachePartTextRendered,partTextTransform,partTextJob,partTextState,partTextActive,partBitmapSrc,preparePartText} from './partsTextLayout';
 
 type TextConversion=NonNullable<QuickElementItem['textConversion']>;
-const renderedCache=new Map<object,{layers:NonNullable<TextConversion['rendered']>;chars:number}>();
-let renderedChars=0;
-/** 派生 PNG 仅存 32M 字符/128 项 LRU。非枚举读口兼容现有调用，JSON/展开/撤销快照均不携带 PNG。 */
-export function cachePartTextRendered(conversion:TextConversion,layers:TextConversion['rendered']):TextConversion {
-  const copy={...conversion};delete copy.rendered;
-  if(!layers)return copy;
-  const key={},chars=layers.reduce((n,l)=>n+l.src.length,0);
-  if(chars<=32*1024*1024){renderedCache.set(key,{layers,chars});renderedChars+=chars;
-    while(renderedChars>32*1024*1024||renderedCache.size>128){const [old,entry]=renderedCache.entries().next().value!;renderedChars-=entry.chars;renderedCache.delete(old);}
-  }
-  Object.defineProperty(copy,'rendered',{enumerable:false,configurable:true,get(){const entry=renderedCache.get(key);if(entry){renderedCache.delete(key);renderedCache.set(key,entry);}return entry?.layers;}});
-  return copy;
-}
-
-/** placement 已经包含 contain/stretch 的最终整件画板，不能再做一次居中。 */
-export function partTextTransform(box: number[], local: {width:number;height:number}, output: {width:number;height:number}): PosterMatrix {
-  if (![...box,local.width,local.height,output.width,output.height].every(Number.isFinite) || Math.min(local.width,local.height,output.width,output.height,box[2],box[3])<=0) throw Error('文字放置尺寸无效');
-  return [box[2]*output.width/local.width,0,0,box[3]*output.height/local.height,box[0]*output.width,box[1]*output.height];
-}
-/** 仅给旧排字/蒙版函数提供件内的恒等空间，不改变海报作业。 */
-export function partTextJob(item: QuickElementItem): PosterJob {
-  const c=item.textConversion,r=item.result!,sheet=c?.source==='sheet',size=sheet?c.sourceSize!:{width:r.width,height:r.height},src=sheet?c.baseSrc:r.src;
-  return {schemaVersion:1,id:item.id,boardId:'',sourceNodeId:'',sourceHash:src,inputRevision:0,revision:0,stage:'review_text',sourceSrc:src,
-    sourceSize:size,inferenceSize:size,outputSize:size,sourceToInference:[1,0,0,1,0,0],inferenceToOutput:[1,0,0,1,0,0],layers:[],texts:item.textConversion?.texts??[],issues:[],completedStages:{}};
-}
-export const partTextState=(item:QuickElementItem)=>item.textConversion?.source==='sheet'?
-  (item.textMode==='editable'&&JSON.stringify(item.textConversion.sheetBox)===JSON.stringify(item.box)?item.textConversion:undefined):
-  item.textConversion?.baseSrc===item.result?.src?item.textConversion:undefined;
-export const partTextActive=(item:QuickElementItem)=>{const c=partTextState(item);return c?.mode==='editable'&&(c.source==='sheet'||!!c.candidate?.adopted);};
-export function partBitmapSrc(item:QuickElementItem) {
-  const c=partTextState(item);return c?.mode==='editable'&&c.candidate?.adopted?c.candidate.src:item.result!.src;
-}
 export async function partsTextAvailability() {
   try {
     const fonts=await posterFonts(true);
@@ -242,9 +217,30 @@ export async function refreshPartText(input:QuickElementJob,ids:string[],emptyOn
 export function removePartText(job:QuickElementJob,id:string) {
   const item=job.items.find(i=>i.id===id);if(item&&quickElementTextOnly(item,job)&&item.result?.method==='text-only')return Promise.resolve(job);
   if(!item||!partTextCanUseResult(job,item))return Promise.reject(Error('已有高清件已过期，请先重绘本件'));
-  return task(job,id,(item,signal,guard)=>repairPartTextItem(item,signal,guard),false);
+  return task(job,id,(item,signal,guard)=>repairPartTextItem(item,signal,guard,undefined,{mode:'lama'}),false);
 }
-async function repairPartTextItem(item:QuickElementItem,signal:AbortSignal,guard:()=>void,checked?:PartResultOcr):Promise<QuickElementItem> {
+type PartTextRepairOptions={mode?:'auto'|'lama'|'model';card?:import('./types').ModelCard;onProgress?:(message:string)=>void};
+/** 手动入口冻结本件已选模型；失效时只报错，不追随新的默认模型。 */
+export function modelRemovePartText(job:QuickElementJob,id:string) {
+  const item=job.items.find(i=>i.id===id);if(!item||!partTextCanUseResult(job,item))return Promise.reject(Error('已有高清件已过期，请先重绘本件'));
+  const key=item.result?.textRemoval?.modelId??item.config?.modelId??job.config.modelId;
+  if(!key)return Promise.reject(Error('请先为本件选择模型，再用模型局部去字'));
+  if(!key.startsWith('comfy-template:')){
+    const {pid,model}=splitModelKey(key),provider=providersOfRole('image').find(p=>p.id===pid);
+    if(!provider||!model||!provider.models.image?.models.includes(model))return Promise.reject(Error('所选模型已不可用，请重新选择；未改用默认模型'));
+  }
+  const card=partsRedrawCard(key);
+  return task(job,id,(item,signal,guard)=>repairPartTextItem(item,signal,guard,undefined,{mode:'model',card}),false);
+}
+/** 保留原高清件中的文字并关闭原生文字回填，避免位图字与原生字重复。 */
+export function keepPartOriginalText(job:QuickElementJob,id:string) {
+  const item=job.items.find(i=>i.id===id);if(!item)return job;
+  if(!partTextCanUseResult(job,item))throw Error('已有高清件已过期，请先重绘本件');
+  const updated={...item,textMode:'raster' as const,textConversion:item.textConversion?{...item.textConversion,mode:'bitmap' as const,candidate:item.textConversion.candidate?{...item.textConversion.candidate,adopted:false}:undefined,rendered:undefined}:undefined};
+  if(updated.result)updated.result={...updated.result,inputFingerprint:quickElementFingerprint(job,updated),...(updated.result.textRemoval?{textRemoval:{...updated.result.textRemoval,message:'已保留原文字，未采用去字候选'}}:{})};
+  return editQuickElements(job,{items:job.items.map(i=>i.id===id?updated:i)});
+}
+async function repairPartTextItem(item:QuickElementItem,signal:AbortSignal,guard:()=>void,checked?:PartResultOcr,options:PartTextRepairOptions={}):Promise<QuickElementItem> {
     const conversion=partTextState(item);if(!conversion)throw Error('请先识别或添加文字');
     const fonts=await posterFonts(true,signal);guard();const adapter=partTextJob({...item,textConversion:{...conversion,source:'result'}}),texts:PosterText[]=[];
     let sheetMapping:{ref:PixelBounds;visible:PixelBounds}|undefined;
@@ -259,25 +255,53 @@ async function repairPartTextItem(item:QuickElementItem,signal:AbortSignal,guard
       }else texts.push(t.orientation==='vertical'||t.rotationDeg? t:await fitPosterText(t,adapter));guard();}
     const original=await canvasFrom(item.result!.src);
     // 模型可能移动字块：补上结果 OCR 的真实位置，不能只依赖总稿映射框。
-    const ignored=partIgnoredInResult(item,item.result!);
+    const ignored=[...partIgnoredInResult(item,item.result!),...(sheetMapping?(conversion.ignored??[]).map(row=>({...row,polygon:row.polygon.map(([x,y])=>[sheetMapping!.visible.x+(x-sheetMapping!.ref.x)*sheetMapping!.visible.w/sheetMapping!.ref.w,sheetMapping!.visible.y+(y-sheetMapping!.ref.y)*sheetMapping!.visible.h/sheetMapping!.ref.h] as [number,number])})):[])];
     const reusable=checked?.src===item.result!.src?checked:undefined;
     const hits=(reusable?.rows??await recognize(item.result!.src,signal)).filter(hit=>partResidualHit(hit,texts,ignored));guard();
     const detected=sheetTextsFromOcr(hits,adapter.sourceSize,{restoreIgnored:true});
-    const mask=partTextRemovalMask(original.width,original.height,[...texts,...detected],ignored);
-    const {src}=await repairPartMask(item.result!.src,mask,signal);guard();
-    const recognized=await recognize(src,signal,reusable?.options);guard();
-    const residuals=[...new Set([...residualTextIssues({...adapter,texts},recognized.filter(hit=>knownPartText(hit,texts)||!ignoredPartText(hit,ignored))).map(i=>i.message),...recognized.filter(hit=>partResidualHit(hit,texts,ignored)).map(hit=>partResidualMessage(hit,texts))])];
-    return {...item,textConversion:{...conversion,texts:conversion.source==='sheet'?conversion.texts:texts,rendered:undefined,candidate:{src,residuals,adopted:false}}};
+    // 重绘后的残字用当前 OCR 的真实框；无命中时手动修补才使用映射文字框。
+    const mask=partTextRemovalMask(original.width,original.height,detected.length?detected:texts,ignored),coverage=partMaskCoverage(mask);
+    if(!coverage)return {...item,result:{...item.result!,textResiduals:[],textCheckError:undefined},textConversion:{...conversion,candidate:{src:item.result!.src,residuals:[],adopted:true},rendered:undefined}};
+    const previous=item.result!.textRemoval,report:PartTextRepairReport={method:'lama',extraCalls:previous?.extraCalls??0,modelId:options.card?(options.card.id.startsWith('comfy-template:')?options.card.id:modelKey(splitModelKey(options.card.id).pid!,options.card.model)):previous?.modelId,coverage};
+    const residualsFor=async(src:string)=>{const recognized=await recognize(src,signal,reusable?.options);guard();return [...new Set([...residualTextIssues({...adapter,texts},recognized.filter(hit=>!ignoredPartText(hit,ignored))).map(i=>i.message),...recognized.filter(hit=>partResidualHit(hit,texts,ignored)).map(hit=>partResidualMessage(hit,texts))])];};
+    let candidate:NonNullable<TextConversion['candidate']>|undefined=options.mode==='model'&&conversion.candidate?{...conversion.candidate,adopted:false}:undefined,lamaError='';
+    if(candidate)report.blur=previous?.blur;
+    const localRepair=async()=>{
+      try{const [lama]=await posterModelFiles(['big-lama.pt']);guard();if(!lama)throw Error('本地 LaMa 不可用');
+        options.onProgress?.('LaMa 去字');const {src}=await repairPartMask(item.result!.src,mask,signal);guard();
+        report.blur=await inspectPartTextRepair(src,mask);report.lamaBlurred=report.blur.suspected;guard();candidate={src,residuals:await residualsFor(src),adopted:false};
+      }catch(e){guard();lamaError=errMsg(e);}
+    };
+    const large=coverage>PART_TEXT_SMALL_REPAIR_COVERAGE,mode=options.mode??'lama';
+    // 旧件 OCR 没有计费模型上下文时仍提供免费候选，但大面积候选只供审阅。
+    if(mode==='lama'||mode==='auto'&&(!large||!options.card))await localRepair();
+    if(mode==='model'||mode==='auto'&&(large||report.blur?.suspected)){
+      if(options.card){
+        report.method='model-inpaint';
+        try{
+          const prompt=['只删除蒙版内的文字，按周围颜色、背景和图案补全，不制造模糊色块；蒙版以外不变。','图1是带残字的原高清件。',...partRemoveCopyPrompt(item,true).split('\n').filter(line=>!/^图[12]/.test(line))].join('\n');
+          const src=await modelPartTextRepair(item.result!.src,mask,options.card,prompt,signal,()=>{report.extraCalls++;options.onProgress?.(options.card!.id.startsWith('comfy-template:')?'模型局部去字 · 本地额外 1 次':'模型局部去字 · 多计费 1 次');});guard();
+          const blur=await inspectPartTextRepair(src,mask);guard();const residuals=await residualsFor(src);
+          // 模型同样不能自动采用明显模糊的结果；不再自动提交第二次模型请求。
+          if(blur.suspected)throw Error('模型去字区域仍可能模糊，未自动采用');
+          candidate={src,residuals,adopted:mode==='auto'&&!residuals.length};report.blur=blur;
+          report.message=[report.lamaBlurred?'LaMa 去字区域可能模糊，已改用模型局部去字':'',residuals.length?'模型局部去字后仍有文字，请检查候选':'已按膨胀文字蒙版合回，蒙版外像素保持'].filter(Boolean).join('；');
+        }catch(e){guard();const reason=errMsg(e);if(!candidate)await localRepair();
+          report.message=`模型局部去字未完成：${reason}；${candidate?'已保留 LaMa 候选':'LaMa 候选也未完成：'+lamaError}`;
+        }
+      }else report.message='残字面积较大或去字区域可能模糊，请用模型局部去字；未自动调用计费模型';
+    }
+    const rejected=!!report.blur?.suspected;
+    if(candidate){candidate={...candidate,adopted:candidate.adopted||mode==='auto'&&!large&&report.method==='lama'&&!candidate.residuals.length&&!rejected};if(rejected)candidate.adopted=false;}
+    if(rejected)report.message=['去字区域可能模糊，未自动采用',report.message].filter(Boolean).join('；');
+    return {...item,result:{...item.result!,textRemoval:report,textResiduals:candidate?.adopted?candidate.residuals:item.result!.textResiduals,textCheckError:!candidate?(report.message||lamaError):undefined},textConversion:{...conversion,texts:conversion.source==='sheet'?conversion.texts:texts,rendered:undefined,candidate}};
 }
-/** OCR 后及重绘残字共用一次免费修补；失败只留提示，取消仍向上传播。 */
-export async function autoCleanPartText(item:QuickElementItem,signal:AbortSignal,guard=()=>signal.throwIfAborted(),checked?:PartResultOcr):Promise<QuickElementItem> {
+/** OCR 后保持免费路径；已确认重绘的同模型最多额外局部去字一次。取消仍向上传播。 */
+export async function autoCleanPartText(item:QuickElementItem,signal:AbortSignal,guard=()=>signal.throwIfAborted(),checked?:PartResultOcr,options:Omit<PartTextRepairOptions,'mode'>={}):Promise<QuickElementItem> {
   const conversion=partTextState(item);if(!item.result||quickElementTextOnly(item)&&item.result.method==='text-only'||conversion?.mode!=='editable'||conversion.candidate?.adopted)return item;
+  if(options.card&&item.result.textRemoval?.extraCalls)return item; // 同一高清结果不自动重复计费；手动按钮可明确重试。
   try {
-    const [lama]=await posterModelFiles(['big-lama.pt']);guard();
-    if(!lama)return {...item,result:{...item.result,textCheckError:'本地 LaMa 不可用，已保留高清结果，可安装环境后去字'}};
-    const cleaned=await repairPartTextItem(item,signal,guard,checked),candidate=cleaned.textConversion!.candidate!;
-    return {...cleaned,result:{...item.result,textResiduals:candidate.residuals,textCheckError:undefined},
-      textConversion:{...cleaned.textConversion!,candidate:{...candidate,adopted:!candidate.residuals.length}}};
+    return await repairPartTextItem(item,signal,guard,checked,{...options,mode:'auto'});
   }catch(e){guard();return {...item,result:{...item.result,textCheckError:'本地自动去字未完成：'+errMsg(e)}};}
 }
 export const UNKNOWN_PART_TEXT_CONFIDENCE=.8;
@@ -335,7 +359,7 @@ async function repairPartMask(src:string,mask:HTMLCanvasElement,signal:AbortSign
   const result=px||py?await runPartsPixelTask({type:'textCrop',image:{src:composed.png},box:[px/working.width,py/working.height,mask.width/working.width,mask.height/working.height]},{signal}):composed;
   return {src:result.png,maskCoverage,repairCoverage};
 }
-export const partResidualHit=(hit:PosterOcrCandidate,texts:PosterText[],ignored:PosterOcrCandidate[]=[])=>!!hit.text.trim()&&(knownPartText(hit,texts)||/[\p{L}\p{N}]/u.test(hit.text)&&!ignoredPartText(hit,ignored)&&(hit.confidence??0)>=UNKNOWN_PART_TEXT_CONFIDENCE);
+export const partResidualHit=(hit:PosterOcrCandidate,texts:PosterText[],ignored:PosterOcrCandidate[]=[])=>!!hit.text.trim()&&!ignoredPartText(hit,ignored)&&(knownPartText(hit,texts)||/[\p{L}\p{N}]/u.test(hit.text)&&(hit.confidence??0)>=UNKNOWN_PART_TEXT_CONFIDENCE);
 const partResidualMessage=(hit:PosterOcrCandidate,texts:PosterText[])=>knownPartText(hit,texts)?hit.text:'结果上新出现的文字：'+hit.text;
 export const PART_RESULT_OCR_LONG_EDGE=2048;
 /** 只在内存中沿本次复检传递，既不持久化也不参与指纹。 */
@@ -351,51 +375,15 @@ export async function checkPartResultText(item:QuickElementItem,result:QuickElem
   if(item.textMode!=='editable')return result;
   try {
     const options=resultOcrOptions(item,result),rows=await recognize(result.src,signal,options);capture?.({src:result.src,rows,options});
-    const merged=mergeSheetTextLines(rows.filter(hit=>knownPartText(hit,texts)||!ignoredPartText(hit,ignored)),{width:result.width,height:result.height});
+    const merged=mergeSheetTextLines(rows.filter(hit=>!ignoredPartText(hit,ignored)),{width:result.width,height:result.height});
     // 未知文字按原始命中置信度判定，不能被同行低置信度花纹拉低。
     const hits=[...merged.filter(hit=>knownPartText(hit,texts)),...rows.filter(hit=>!knownPartText(hit,texts)&&partResidualHit(hit,texts,ignored))];
     const residuals=hits.map(hit=>partResidualMessage(hit,texts));
     return {...result,textResiduals:[...new Set(residuals)]};
   }catch(e){signal.throwIfAborted();return {...result,textCheckError:errMsg(e)};}
 }
-/** 文字语义与缓存同用输出空间；框用实际字形缓存边界。 */
-export async function preparePartText(item:QuickElementItem,output:{width:number;height:number},fonts:PosterFont[],reference?:PixelBounds,sheet?:Pick<QuickElementJob,'sourceSrc'|'sourceSize'>) {
-  const c=partTextState(item);if(item.textMode==='editable'&&!c)throw Error('文字来源或范围已变化，请重新识别总稿裁片');if(!partTextActive(item))return item;
-  const matrix=partTextTransform(item.placement!.box,item.result!,output),renderer=fontRenderer(fonts),rendered=[];
-  if(!fonts.length&&c!.texts.length)throw Error('本机字体清单不可用：'+c!.texts.map(t=>t.fontFamily||t.fontPostScriptName).join('、'));
-  const texts=c!.texts.map(t=>ensurePartTextFont(t,fonts));
-  for(const original of texts){
-    const toOutput=(t:PosterText):PosterText=>{
-      if(c!.source==='sheet'){
-        const only=quickElementTextOnly(item),ref=only?quickElementPixelBox(item.box,c!.sourceSize!):reference;if(!ref)throw Error('缺少总稿文字紧框');
-        const b=only?item.placement!.box:visibleBox(item.placement!.box,item.placement!.alpha);
-        return sheetTextToOutput(t,ref,{x:b[0]*output.width,y:b[1]*output.height,w:b[2]*output.width,h:b[3]*output.height},output);
-      }
-      return {...t,transform:multiplyPosterMatrices(matrix,t.transform),mode:'editable'};
-    };
-    let text=original,layer:ReturnType<typeof renderText>|undefined;
-    try{text=toOutput(original);layer=renderText(text,renderer);}catch{
-      // 单行先强制使用已安装兜底字体重试，不影响其他原生文字。
-      try{text=toOutput(ensurePartTextFont({...original,fontFamily:'',fontPostScriptName:''},fonts));layer=renderText(text,renderer);}catch{}
-    }
-    if(layer){rendered.push({src:layer.canvas.toDataURL('image/png'),text,box:[layer.left/output.width,layer.top/output.height,layer.canvas.width/output.width,layer.canvas.height/output.height] as [number,number,number,number]});continue;}
-    const [x,y,w,h]=original.sourceBox,crop=document.createElement('canvas');
-    let sample=original.sourceBox,src=c!.baseSrc;
-    if(c!.source!=='sheet'&&sheet){const b=item.box,s=sheet.sourceSize;src=sheet.sourceSrc;sample=[b[0]*s.width+x*b[2]*s.width/item.result!.width,b[1]*s.height+y*b[3]*s.height/item.result!.height,w*b[2]*s.width/item.result!.width,h*b[3]*s.height/item.result!.height];}
-    const source=await canvasFrom(src);crop.width=Math.max(1,Math.ceil(sample[2]));crop.height=Math.max(1,Math.ceil(sample[3]));
-    crop.getContext('2d')!.drawImage(source,...sample,0,0,crop.width,crop.height);
-    let b:QuickElementItem['box'];
-    if(c!.source==='sheet'){
-      const v=quickElementTextOnly(item)?item.placement!.box:visibleBox(item.placement!.box,item.placement!.alpha),r=quickElementTextOnly(item)?quickElementPixelBox(item.box,c!.sourceSize!):reference!;
-      b=[v[0]+(x-r.x)*v[2]/r.w,v[1]+(y-r.y)*v[3]/r.h,w*v[2]/r.w,h*v[3]/r.h];
-    }else {const p=item.placement!.box;b=[p[0]+x*p[2]/item.result!.width,p[1]+y*p[3]/item.result!.height,w*p[2]/item.result!.width,h*p[3]/item.result!.height];}
-    rendered.push({src:await canvasPng(crop),text:original,box:b,bitmapFallback:true});
-  }
-  return {...item,textConversion:cachePartTextRendered({...c!,texts},rendered)};
-}
-
-/** 仅处理上传副本；原图和已付费原始素材保持不动，失败不阻断重绘。 */
-export async function partTextReference(job:QuickElementJob,item:QuickElementItem,cropSrc:string,signal:AbortSignal):Promise<{src:string;preprocessed:boolean;reason?:string;method?:'lama'|'median';maskCoverage?:number;repairCoverage?:number}> {
+/** 仅标注上传副本；原图和已付费素材保持不动，定位失败由重绘入口阻止提交。 */
+export async function partTextReference(job:QuickElementJob,item:QuickElementItem,cropSrc:string,signal:AbortSignal):Promise<{src:string;preprocessed:boolean;reason?:string;method?:'model-regions';maskCoverage?:number;repairCoverage?:number}> {
   const conversion=partTextState(item);if(item.textMode!=='editable'||!conversion?.texts.length)return {src:cropSrc,preprocessed:false};
   try {
     const canvas=await canvasFrom(cropSrc),box=quickElementPixelBox(item.box,job.sourceSize);
@@ -408,25 +396,9 @@ export async function partTextReference(job:QuickElementJob,item:QuickElementIte
     }
     const texts=conversion.texts.map(t=>{const [x,y,w,h]=t.sourceBox,[left,top]=map([x,y]),[right,bottom]=map([x+w,y+h]);
       return {...t,sourceBox:[left,top,right-left,bottom-top] as PosterText['sourceBox'],sourcePolygon:t.sourcePolygon.map(map)};});
-    const mask=partTextRemovalMask(canvas.width,canvas.height,texts,(conversion.ignored??[]).map(row=>({...row,polygon:row.polygon.map(map)}))),mc=mask.getContext('2d')!,maskCoverage=partMaskCoverage(mask);
+    const mask=partTextRemovalMask(canvas.width,canvas.height,texts,(conversion.ignored??[]).map(row=>({...row,polygon:row.polygon.map(map)}))),maskCoverage=partMaskCoverage(mask);
     if(!maskCoverage)return {src:cropSrc,preprocessed:false,reason:'文字蒙版为空，请校准文字框',maskCoverage};
-    let lama=false,reason='';try{[lama]=await posterModelFiles(['big-lama.pt']);}catch(e){signal.throwIfAborted();reason='无法检查 LaMa：'+errMsg(e);}signal.throwIfAborted();
-    if(lama){try{
-      const repaired=await repairPartMask(cropSrc,mask,signal,{sheet:{src:job.sourceSrc},box:item.box});
-      return {...repaired,preprocessed:true,method:'lama'};
-    }catch(e){signal.throwIfAborted();reason='LaMa：'+errMsg(e);}}
-    // 无 LaMa 时从文字框周边非蒙版像素取中值色，填充副本中的蒙版范围。
-    const ctx=canvas.getContext('2d')!,pixels=ctx.getImageData(0,0,canvas.width,canvas.height),maskPixels=mc.getImageData(0,0,mask.width,mask.height).data;
-    let complete=true;
-    for(const t of texts){
-      const [x,y,w,h]=t.sourceBox,pad=textRepairPadding(t)+3,left=Math.max(0,Math.floor(x-pad)),top=Math.max(0,Math.floor(y-pad)),right=Math.min(canvas.width,Math.ceil(x+w+pad)),bottom=Math.min(canvas.height,Math.ceil(y+h+pad));
-      const colors:number[][]=[[],[],[]];
-      for(let py=top;py<bottom;py++)for(let px=left;px<right;px++){const i=(py*canvas.width+px)*4;if(!maskPixels[i]&&pixels.data[i+3]>=240)for(let k=0;k<3;k++)colors[k].push(pixels.data[i+k]);}
-      if(!colors[0].length){complete=false;continue;}
-      const rgb=colors.map(values=>values.sort((a,b)=>a-b)[Math.floor(values.length/2)]);
-      for(let py=top;py<bottom;py++)for(let px=left;px<right;px++){const i=(py*canvas.width+px)*4;if(maskPixels[i])for(let k=0;k<3;k++)pixels.data[i+k]=rgb[k];}
-      await new Promise<void>(resolve=>setTimeout(resolve,0));signal.throwIfAborted();
-    }
-    ctx.putImageData(pixels,0,0);return {src:await canvasPng(canvas),preprocessed:complete,method:'median',maskCoverage,reason:reason||(!lama?'本地 LaMa 未安装，仅用周边中值色补底':!complete?'文字框周边没有可用于补底的像素':undefined)};
+    const src=await annotateMaskOnImage(cropSrc,await partTextAlphaMask(mask));signal.throwIfAborted();
+    return {src,preprocessed:true,method:'model-regions',maskCoverage};
   }catch(e){signal.throwIfAborted();const message=errMsg(e);return {src:cropSrc,preprocessed:false,reason:message.includes('区域为空或过大')?'文字蒙版为空或覆盖裁片超过 90%，请校准文字框或扩大裁片范围':message};}
 }

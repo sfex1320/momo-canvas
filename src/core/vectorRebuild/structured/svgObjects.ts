@@ -88,24 +88,22 @@ export function stackPaints(paints:SvgPaint[]):SvgPaint[] {
   };
   // 外环面积大的底形先处理；只在同一部件内建立叠放，不跨语义部件改归属。
   const area=(p:Point[]|null)=>p?Math.abs(p.reduce((n,a,i)=>{const b=p[(i+1)%p.length];return n+a[0]*b[1]-a[1]*b[0];},0)):0;
-  const areas=polys.map(p=>area(p[0])),order=paints.map((_,i)=>i).sort((a,b)=>areas[b]-areas[a]);
+  const areas=polys.map(p=>area(p[0])),order=paints.map((_,i)=>i).sort((a,b)=>areas[b]-areas[a]),rank=new Map(order.map((i,z)=>[i,z]));
   const hasGradients=paints.some(p=>p.gradient);
   for(const base of order){
     if(removed.has(base)||paints[base].fill==='none'||paints[base].stroke!=='none')continue;
-    // 渐变底已填孔后，墨迹外框不能再吞同色文字；其原始复合轮廓必须保留。
-    // 没有角色的独立调用也保守保留纯色，旧纯色叠放路径仍不变。
-    if(hasGradients&&!paints[base].gradient&&(!paints[base].role||paints[base].role==='silhouette'))continue;
+    // 没有材料角色的调用仍保守保留；已知墨迹也可由上层真实色面垫成完整底形。
+    if(hasGradients&&!paints[base].gradient&&!paints[base].role)continue;
     let covered:Uint8Array|undefined,bounds:number[]=[];
-    if(hasGradients&&polys[base].length>1&&!paints[base].gradient?.opaqueSource){bounds=boxes.get(polys[base][0]!)!.map((n,i)=>i<2?Math.floor(n):Math.ceil(n));const width=bounds[2]-bounds[0],height=bounds[3]-bounds[1];
-      if(width*height<=16777216){covered=new Uint8Array(width*height);for(const i of order)if(i!==base&&!removed.has(i)&&area(polys[i][0])<area(polys[base][0])&&paints[i].fill!=='none'&&paints[i].stroke==='none')scanPixels(polys[i],(x,y)=>{if(x>=bounds[0]&&x<bounds[2]&&y>=bounds[1]&&y<bounds[3])covered![(y-bounds[1])*width+x-bounds[0]]=1;});}
+    if(hasGradients&&polys[base].length>1){bounds=boxes.get(polys[base][0]!)!.map((n,i)=>i<2?Math.floor(n):Math.ceil(n));const width=bounds[2]-bounds[0],height=bounds[3]-bounds[1];
+      if(width*height<=16777216){covered=new Uint8Array(width*height);for(const i of order)if(rank.get(i)!>rank.get(base)!&&!removed.has(i)&&paints[i].fill!=='none'&&paints[i].stroke==='none')scanPixels(polys[i],(x,y)=>{if(x>=bounds[0]&&x<bounds[2]&&y>=bounds[1]&&y<bounds[3])covered![(y-bounds[1])*width+x-bounds[0]]=1;});}
     }
     for(let hole=1;hole<polys[base].length;hole++){
       const h=polys[base][hole];if(!h)continue;
-      if(paints[base].gradient?.opaqueSource){if(!filled.has(base))filled.set(base,new Set());filled.get(base)!.add(hole);for(const i of order)if(i!==base&&!removed.has(i)&&within(polys[i][0],h)&&same(paints[base],paints[i],polys[i][0]??[]))removed.add(i);continue;}
       if(covered){let count=0,missing=0;scanPixels([h],(x,y)=>{count++;if(!covered![(y-bounds[1])*(bounds[2]-bounds[0])+x-bounds[0]])missing++;});
         if(count&&!missing){if(!filled.has(base))filled.set(base,new Set());filled.get(base)!.add(hole);for(const i of order)if(i!==base&&!removed.has(i)&&within(polys[i][0],h)&&same(paints[base],paints[i],polys[i][0]??[]))removed.add(i);continue;}
       }
-      const upper=order.find(i=>i!==base&&!removed.has(i)&&within(h,polys[i][0])&&within(polys[i][0],polys[base][0])&&!same(paints[base],paints[i],polys[i][0]??[]));
+      const upper=order.find(i=>rank.get(i)!>rank.get(base)!&&!removed.has(i)&&within(h,polys[i][0])&&within(polys[i][0],polys[base][0])&&!same(paints[base],paints[i],polys[i][0]??[]));
       if(upper===undefined)continue;
       const islands=order.filter(i=>i!==base&&i!==upper&&!removed.has(i)&&within(polys[i][0],h));
       // 上层自身所有孔洞必须由匹配底色的岛覆盖，不能把真正透明孔填实。

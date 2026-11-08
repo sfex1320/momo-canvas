@@ -109,6 +109,7 @@ export interface LayerOrder { ordered: (Part & { z: number })[]; accepted: Layer
 export interface DrawingGeometry { role: string; color: string; gradient?: GradientFill; points: Point[]; closed: boolean; materialSide?: number; paintMode?: string; description?: string; preserveAlpha?:boolean; alphaInset?:number; underlayMax?:number; sourceStrokeIndices?: number[] }
 export interface DrawingSource extends Part {
   hasAlphaBase?: boolean;
+  layering?: 'cutout'|'stacked';
   bbox: number[]; geometries: DrawingGeometry[]; laceEntries: (Omit<LaceEntry, 'mask'> & { mask?: undefined; contours: { points: Point[]; materialSide: number }[] })[];
   laceColor: string; crossings: Crossing[]; strokeCalibrations: Omit<Stroke, 'points'>[]; hasFaces: boolean;
 }
@@ -130,6 +131,7 @@ export interface DrawingPlan {
   schema: 'momo-part-redraw-p2'; schemaVersion: 2; name: string; width: number; height: number; sourceSha256: string;
   options: StructuredOptions & { tolerance: number; scoreThreshold: number; nmsThreshold: number }; palette: PaletteColor[]; white: number; black: number;
   structureCorrections?: StructureCorrection[];
+  sourceComparison?: SourceComparison;
   parts: DrawingPart[]; occlusion: OcclusionRecord[]; variants: VariantSummary[];
   layers: { accepted: LayerRelation[]; rejected: LayerRelation[]; evidence: LayerEvidence[] };
   segmentation: { sources: { source: string }[]; missingDefaultGroups: number[]; suppressed: SuppressedDetection[]; detections: Omit<Detection, 'mask'>[]; diagnostics: PartState['diagnostics']; noise: { regions: number; pixels: number; minArea: number } };
@@ -139,6 +141,9 @@ export interface PixelMetrics {
   color: { maeRGB: number; rmseRGB: number; maxChannelError: number; range: string };
   edge: { mean: number; max: number; directional: { mean: number; max: number; pixels: number }[]; threshold: number; method: string };
 }
+/** 原尺寸最终合成对原图的可见差异；不以优化前结果充当原图。 */
+export interface SourceFidelity { maeRGB:number; corePixels:number; coreRatio:number; radius:number; limit:number }
+export interface SourceComparison { stacked:SourceFidelity; noticeableDifference:boolean }
 export interface StructuredPart {
   id: string; name: string; z: number; parentId: string | null; semantic: boolean; anchors: number;
   paths: { id: string; d: string; role: '剪影' | '面' | '笔触' | '鞋带'; sourceRole: string; color: string; anchors: number }[];
@@ -147,7 +152,7 @@ export type StructuredTimings = Record<StructuredStage|'total',number> & {parall
 export interface StructuredRedrawResult {
   optimization?:StructureOptimization;
   svg: string; parts: StructuredPart[]; plan: DrawingPlan;
-  metrics: PixelMetrics & { anchors: { total: number; paper: number; byPart: { id: string; part: string; z: number; anchors: number; silhouetteAnchors: number }[] }; shoelaceStrokes: number; core: CoreBlackMetrics };
+  metrics: PixelMetrics & { sourceComparison?:SourceComparison; anchors: { total: number; paper: number; byPart: { id: string; part: string; z: number; anchors: number; silhouetteAnchors: number }[] }; shoelaceStrokes: number; core: CoreBlackMetrics };
   timings: StructuredTimings & {compute?:ComputeReport};
 }
 export interface PartAdjustment { tolerance: number; smoothing: number }

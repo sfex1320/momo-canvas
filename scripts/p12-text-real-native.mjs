@@ -7,14 +7,15 @@ import {prepareNativePdf} from './p13-pdf-native.mjs';
 const exec=promisify(execFile);
 export function nativePdfRunner(cache,env){
  let prepared;
- const dir=join(cache,'native-pdf');
+ // 原生编译统一复用本工作区 target，临时源码和日志仍在任务缓存。
+ const dir=join(cache,'native-pdf'),target=resolve('src-tauri/target');
  async function prepare(){
   await mkdir(join(dir,'.cargo'),{recursive:true});
   const {manifest}=await prepareNativePdf(dir);
   await writeFile(join(dir,'native/src/main.rs'),'fn main(){let a:Vec<String>=std::env::args().collect();p13_native_pdf::parts_vector_pdf_from_path(&a[1],&a[2],a[3].parse().unwrap(),a[4].parse().unwrap(),a[5].parse().unwrap(),a[6].parse().unwrap()).unwrap();}');
-  await writeFile(join(dir,'.cargo/config.toml'),`[build]\ntarget-dir="${join(dir,'target').replaceAll('\\','/')}"\n[env]\nTEMP={value="${cache.replaceAll('\\','/')}",force=true}\nTMP={value="${cache.replaceAll('\\','/')}",force=true}\nTMPDIR={value="${cache.replaceAll('\\','/')}",force=true}\n`);
-  try{const r=await exec('cargo',['build','--offline','--manifest-path',manifest,'--target-dir',join(dir,'target')],{cwd:dir,env:{...env,CARGO_TARGET_DIR:join(dir,'target')},windowsHide:true,timeout:600000,maxBuffer:8*1024*1024});await writeFile(join(dir,'build.log'),r.stdout+r.stderr);}catch(e){await writeFile(join(dir,'build.log'),(e.stdout??'')+(e.stderr??'')+'\n'+e.message);throw e;}
-  return join(dir,'target/debug/p13-native-pdf.exe');
+  await writeFile(join(dir,'.cargo/config.toml'),`[build]\ntarget-dir="${target.replaceAll('\\','/')}"\n[env]\nTEMP={value="${cache.replaceAll('\\','/')}",force=true}\nTMP={value="${cache.replaceAll('\\','/')}",force=true}\nTMPDIR={value="${cache.replaceAll('\\','/')}",force=true}\n`);
+  try{const r=await exec('cargo',['build','--offline','--manifest-path',manifest,'--target-dir',target],{cwd:dir,env:{...env,CARGO_TARGET_DIR:target},windowsHide:true,timeout:600000,maxBuffer:8*1024*1024});await writeFile(join(dir,'build.log'),r.stdout+r.stderr);}catch(e){await writeFile(join(dir,'build.log'),(e.stdout??'')+(e.stderr??'')+'\n'+e.message);throw e;}
+  return join(target,'debug/p13-native-pdf.exe');
  }
  return async(svgPath,pdfPath,args)=>{
   // 缺检索工具时仍尝试生成 PDF，生成与检索的阻塞分别记录。

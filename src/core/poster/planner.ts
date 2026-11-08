@@ -1,7 +1,8 @@
 import rules from '../../../skills/poster-reconstruction/SKILL.md?raw';
 import type {PosterJob,PosterRecognitionReport} from '../types';
 import {chatStream} from '../services/llm';
-import {resolveModelCard,providersOfRole,splitModelKey,modelKey} from '../stores/settingsStore';
+import { resolveModelCard, providersOfRole } from '../stores/settingsStore';
+import { splitModelKey, modelKey } from '../modelKeys';
 import {useSkills} from '../stores/skillStore';
 import {chatCaps} from '../modelMeta';
 import {parseJsonLoose} from '../utils';

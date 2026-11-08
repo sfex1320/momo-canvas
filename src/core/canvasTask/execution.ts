@@ -2,7 +2,8 @@ import type { AppNode, CanvasAttempt, CanvasExecution, CanvasPlanRecord } from "
 import { useBoard } from "../stores/boardStore";
 import { useAssets } from "../stores/assetStore";
 import { useAgent } from "../stores/agentStore";
-import { modelKey, resolveModelCard, useSettings } from "../stores/settingsStore";
+import { resolveModelCard, useSettings } from "../stores/settingsStore";
+import { modelKey } from "../modelKeys";
 import { collectUpstream, imagePromptInput, runCanvasTaskNode } from "../runner";
 import { assetToDataUrl, assetUrl } from "../services/assetFiles";
 import { videoDuration } from "../videoEdit";

@@ -1,6 +1,7 @@
 /** 本机服务只开放显式目录，不转发用户配置的其他 MCP 服务器。 */
 import { useBoard } from "../stores/boardStore";
-import { useSettings, modelKey } from "../stores/settingsStore";
+import { useSettings } from "../stores/settingsStore";
+import { modelKey } from "../modelKeys";
 import { useUi } from "../stores/uiStore";
 import { useDirector } from "../stores/directorStore";
 import { useComfy } from "../stores/comfyStore";

@@ -4,11 +4,12 @@
  * 列表经 providersOfRole 取数：本地 GGUF 模型（虚拟服务商 local-gguf）也一并列出。
  */
 import type { ReactNode } from "react";
-import { describeModelSelection, modelKey, splitModelKey, providersOfRole } from "../core/stores/settingsStore";
+import { describeModelSelection, flattenCard, modelKey, splitModelKey, providersOfRole } from "../core/stores/settingsStore";
 import { useSettings } from "../core/stores/settingsStore";
 import { useLocalGguf } from "../core/stores/localGgufStore";
 import { useLocalAsr } from "../core/stores/localAsrStore";
 import type { ModelRole } from "../core/types";
+import { chatCaps } from "../core/modelMeta";
 import { PopSelect, type PopOption } from "./PopSelect";
 import { IcBrain, IcImage, IcMic, IcMusic, IcSparkles, IcVideo } from "./icons";
 
@@ -46,9 +47,10 @@ export function ModelPicker({
   const providers = providersOfRole(role);
 
   const entries = providers.flatMap((p) =>
-    (p.models[role]?.models ?? []).map((m) => ({ key: modelKey(p.id, m), model: p.id === "local-asr" ? (asr?.models.find(v => v.id === m)?.name ?? m) : p.id === "codex-membership" ? (m === "codex-chat" ? "Codex 对话" : "Codex 生图") : m, provider: p.name })),
+    (p.models[role]?.models ?? []).map((m) => ({ key: modelKey(p.id, m), model: p.id === "local-asr" ? (asr?.models.find(v => v.id === m)?.name ?? m) : p.id === "codex-membership" ? (m === "codex-chat" ? "Codex 对话" : "Codex 生图") : m, provider: p.name, vision: role === "chat" && chatCaps(flattenCard(p, role, m)!).vision })),
   );
   const def = describeModelSelection(role);
+  const defVision = entries.find(e => e.key === def.key)?.vision;
 
   // 旧数据只存了服务商 id → 映射到该服务商的第一个模型，保证能正确回显
   let current = value ?? "";
@@ -64,8 +66,8 @@ export function ModelPicker({
     {
       value: "",
       label: `默认 · ${def.error ? "本地 ASR（未就绪）" : def.modelLabel ?? "未配置"}`,
-      desc: def.error ?? (def.source === "fallback" && def.missing ? "默认已失效，实际使用第一个可用"
-        : def.codex ? "Codex 会员 · 模型由 Codex 决定" : def.providerName ?? "尚未配置模型"),
+      desc: def.error ?? ((def.source === "fallback" && def.missing ? "默认已失效，实际使用第一个可用"
+        : def.codex ? "Codex 会员 · 模型由 Codex 决定" : def.providerName ?? "尚未配置模型") + (defVision && !def.codex ? " · 视觉" : "")),
       icon: <IcSparkles size={16} />,
     },
     ...(missing ? [{
@@ -75,10 +77,10 @@ export function ModelPicker({
       icon: ROLE_ICON[role],
       disabled: true,
     }] : []),
-    ...(grouped?providers.map(p=>({value:`provider:${p.id}`,label:p.name,desc:`${p.models[role]?.models.length??0} 个模型`,icon:ROLE_ICON[role],children:entries.filter(e=>splitModelKey(e.key).pid===p.id).map(e=>({value:e.key,label:e.model,icon:ROLE_ICON[role]}))})):entries.map((e) => ({
+    ...(grouped?providers.map(p=>({value:`provider:${p.id}`,label:p.name,desc:`${p.models[role]?.models.length??0} 个模型`,icon:ROLE_ICON[role],children:entries.filter(e=>splitModelKey(e.key).pid===p.id).map(e=>({value:e.key,label:e.model,desc:e.vision?"视觉":undefined,icon:ROLE_ICON[role]}))})):entries.map((e) => ({
       value: e.key,
       label: e.model,
-      desc: e.provider,
+      desc: e.provider + (e.vision ? " · 视觉" : ""),
       icon: ROLE_ICON[role],
     }))),
   ];

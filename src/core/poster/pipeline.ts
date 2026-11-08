@@ -1,3 +1,4 @@
+import {splitModelKey} from '../modelKeys';
 import {beginTask,endTask,updateTask,taskSignal} from '../runControl';
 import type {AppNode,ComfyImageOutput,PosterFont,PosterJob,PosterLayer,PosterStage,PosterRepairConfig,ImageResultDiagnostic} from '../types';
 import {useBoard} from '../stores/boardStore';
@@ -188,7 +189,7 @@ export async function repairLayer(job:PosterJob,layerId:string,mask:string,onPro
   let result:{src:string;method:string;model?:string;diagnostic?:ImageResultDiagnostic};
   if(method==='model'||method==='qwen21'){
    if(!config)throw Error('请先配置局部修补模型');
-   const [{resolveModelCard,providersOfRole,splitModelKey},{generateImage},{modelRepair}]=await Promise.all([import('../stores/settingsStore'),import('../imageGeneration'),import('./modelRepair')]);
+   const [{resolveModelCard,providersOfRole},{generateImage},{modelRepair}]=await Promise.all([import('../stores/settingsStore'),import('../imageGeneration'),import('./modelRepair')]);
    if(method==='model'&&config.modelId){const {pid,model}=splitModelKey(config.modelId),provider=providersOfRole('image').find(p=>p.id===pid);if(!provider||(model&&!provider.models.image?.models.includes(model)))throw Error('所选修补模型已不可用，请重新选择；未改用默认模型');}
    const card=method==='qwen21'?posterQwenCard:resolveModelCard('image',config.modelId);
    let regionDiagnostic:ImageResultDiagnostic|undefined;

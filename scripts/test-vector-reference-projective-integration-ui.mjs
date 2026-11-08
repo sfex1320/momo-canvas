@@ -16,6 +16,8 @@ import fs from 'node:fs/promises';import path from 'node:path';import assert fro
 const root=process.cwd(),out=path.resolve(process.env.VECTOR_PROJECTIVE_UI_OUT||'work/agent-runs/20261027-vector-reference-production/t4b/ui-integration');await fs.mkdir(out,{recursive:true});const tmp=path.resolve(process.env.TEMP??'work/build-cache/tmp');await fs.mkdir(tmp,{recursive:true});process.env.TEMP=process.env.TMP=process.env.TMPDIR=tmp;
 const integration=path.resolve(process.env.VECTOR_PROJECTIVE_FILE_EVIDENCE||'work/agent-runs/20261027-vector-reference-production/t4b/integration-final-2');
 let protocol=await fs.readFile(path.join(integration,'protocol.mjs'),'utf8');
+// 纯模型卡片 re-export 需要工作区解析目录，仍使用真实纯函数。
+protocol=protocol.replace("contents:boundary[args.path],loader:'ts'","contents:boundary[args.path],loader:'ts',resolveDir:root");
 // 部件状态会在模块加载时预取，早于本测试的几何夹具初始化；仅隔离此只读宿主查询。
 protocol=protocol.replace('const protocolEntry=',`boundary['@tauri-apps/api/core']=boundary['@tauri-apps/api/core'].replace('const q=globalThis.__q;',"if(cmd==='vector_parts_status')return{state:'notInstalled'};const q=globalThis.__q;");\nconst protocolEntry=`);
 // 新增面板快捷键复用生产匹配函数；隔离宿主仍不读取真实账户或设置。
@@ -25,6 +27,7 @@ const extraUtils=['hashDataUrl','sanitizeFilename','dataUrlToBytes'].map(name=>{
 protocol=protocol.replace('const protocolEntry=',`boundary['utils']+=${JSON.stringify(matchSource+extraUtils)};\nconst protocolEntry=`);
 protocol=protocol.replace('const protocolEntry=',`boundary['stores/uiStore']+='export const useUi=Object.assign(fn=>fn({vectorRebuildNodeId:null}),{getState:()=>({setVectorRebuildNodeId(){}})});';
 boundary['stores/settingsStore']+='export const describeModelSelection=()=>({error:"未配置模型"});';
+boundary['stores/settingsStore']+=${JSON.stringify('export {flattenModelCard as flattenCard} from '+JSON.stringify(path.join(root,'src/core/modelCards.ts'))+';')};
 boundary['@tauri-apps/plugin-dialog']='export const save=async()=>"G:/synthetic-ui-export.svg";';
 boundary['@tauri-apps/plugin-fs']+='export const writeFile=async(p,bytes)=>{globalThis.__q.exported={path:p,bytes:[...bytes]};};';
 boundary['services/assetFiles']+='export const assetToBlobUrl=async p=>p;export const controlledImageAssetId=async()=>{throw Error("禁止新增资产")};export const extFromMime=()=>"png";export const kindFromExt=()=>"image";export const mimeFromExt=()=>"image/png";export const makeImageThumb=async()=>null;export const makeVideoThumb=async()=>null;';

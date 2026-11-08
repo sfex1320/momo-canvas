@@ -1,6 +1,7 @@
 import type { AppNode, CanvasPlanSnapshot } from "../types";
 import { useBoard, outPortType } from "../stores/boardStore";
-import { resolveModelCard, modelKey } from "../stores/settingsStore";
+import { resolveModelCard } from "../stores/settingsStore";
+import { modelKey } from "../modelKeys";
 import { useAgent } from "../stores/agentStore";
 import { nodeMainImage } from "../nodeImages";
 import { chatCaps, imageFamily } from "../modelMeta";

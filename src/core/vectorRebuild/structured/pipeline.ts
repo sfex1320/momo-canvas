@@ -13,6 +13,7 @@ import { layeredSvg, drawingPathD } from './render';
 import { checkCore,computeDetail } from './compute';
 import { pixelMetrics, svgStructure } from './metrics';
 import { optimizeStructure } from './optimize';
+import { measureSourceFidelity, compareSourceFidelity, recordSourceComparison } from './sourceComparison';
 import { StructuredStageCache, structuredStageKeys, reuseProgress, cacheHash } from './stageCache';
 
 export const STRUCTURED_RESULT_LIMIT = 20 * 1024 * 1024;
@@ -117,9 +118,14 @@ export async function structuredRedraw(input: StructuredRedrawInput, backend: Ra
   if(rendered.width!==w||rendered.height!==h||rendered.rgba.length!==w*h*4)throw Error('栅格后端返回的像素尺寸不一致');
   const coreStart=performance.now(),checked=await checkCore(sourceLabels,rendered.rgba,plan.palette,state.black,w,h,input.options?.computeDevice),core=checked.metrics;timings.coreMs=performance.now()-coreStart;
   const pixelStart=performance.now(),pixels=pixelMetrics(visiblePixels(rgba),visiblePixels(rendered.rgba),w,h);timings.pixelMetricsMs=performance.now()-pixelStart;
-  timings.compute=checked.report;onProgress?.({stage:'输出',completed:8,total:8,detail:computeDetail(checked.report)});
+  timings.compute=checked.report;onProgress?.({stage:'输出',completed:input.options?.layering==='stacked'?7:8,total:8,detail:computeDetail(checked.report)});
   const byPart=parts.map(p=>({id:p.id,part:p.part,z:p.z!,anchors:p.paths.reduce((s,p)=>s+p.anchors.length,0),silhouetteAnchors:p.paths.filter(p=>p.role==='silhouette').reduce((s,p)=>s+p.anchors.length,0)}));
-  const result: StructuredRedrawResult={svg,plan,parts:parts.map((p,i)=>({id:p.id,name:p.part,z:p.z!,parentId:p.parentShoe??p.parentId??null,semantic:p.semantic??false,anchors:byPart[i].anchors,paths:p.paths.map(path=>({id:path.id,d:drawingPathD(path),role:path.role==='lace'?'鞋带':path.role==='face'||path.role.endsWith('-face')?'面':path.role==='detail'||path.role==='shoelace'?'笔触':'剪影',sourceRole:path.role,color:path.color,anchors:path.anchors.length}))})),metrics:{...pixels,anchors:{total:svgStructure(svg).anchors,paper:plan.transparent?0:4,byPart},shoelaceStrokes:allPaths.filter(p=>p.role==='lace').length,core},timings};
+  let result: StructuredRedrawResult={svg,plan,parts:parts.map((p,i)=>({id:p.id,name:p.part,z:p.z!,parentId:p.parentShoe??p.parentId??null,semantic:p.semantic??false,anchors:byPart[i].anchors,paths:p.paths.map(path=>({id:path.id,d:drawingPathD(path),role:path.role==='lace'?'鞋带':path.role==='face'||path.role.endsWith('-face')?'面':path.role==='detail'||path.role==='shoelace'?'笔触':'剪影',sourceRole:path.role,color:path.color,anchors:path.anchors.length}))})),metrics:{...pixels,anchors:{total:svgStructure(svg).anchors,paper:plan.transparent?0:4,byPart},shoelaceStrokes:allPaths.filter(p=>p.role==='lace').length,core},timings};
+  if(input.options?.layering==='stacked'){
+    onProgress?.({stage:'输出',completed:7,total:8,detail:'回源检查：按原尺寸与原图比较'});
+    // 优化前快照复用已有回渲；只比较原图，不生成第二套挖空结果或缓存其测量值。
+    result=recordSourceComparison(result,compareSourceFidelity(measureSourceFidelity(rgba,rendered.rgba,w,h,tolerance)));
+  }
   timings['输出']=performance.now()-outputStart;timings.total=performance.now()-totalStart;
   let optimized=result;
   if(input.options?.structureOptimize!=='off'){
@@ -133,6 +139,16 @@ export async function structuredRedraw(input: StructuredRedrawInput, backend: Ra
       const measure={objects:svgStructure(svg).paths,anchors:result.metrics.anchors.total,mae:result.metrics.color.maeRGB},reason=error instanceof Error?error.message:typeof error==='string'?error:'未知异常';
       optimized={...result,optimization:{before:measure,after:{...measure},revertedObjects:measure.objects,elapsedMs:performance.now()-started,tolerance,attempts:1,active:'before',failure:reason.trim().slice(0,400)||'未知异常'}};
     }
+  }
+  if(input.options?.layering==='stacked'){
+    const started=performance.now();
+    if(optimized.svg!==svg){
+      const final=await backend.renderToPixels(optimized.svg,w,h);
+      optimized=recordSourceComparison(optimized,compareSourceFidelity(measureSourceFidelity(rgba,final.rgba,w,h,tolerance)));
+    }
+    // 最终稿未变化时直接沿用报告，不重复比较；用时仍计入原有输出阶段。
+    optimized.timings['输出']+=performance.now()-started;
+    onProgress?.({stage:'输出',completed:8,total:8,detail:optimized.plan.parts[0]?.semanticNotes.find(n=>n.startsWith('回源检查：'))});
   }
   assertResultSize(optimized);timings.total=performance.now()-totalStart;optimized.timings.total=timings.total;
   if(keys)cache!.set(keys.source,keys.output,{result:optimized,intermediate:{sources,completions,sourceLabels,masks}},{...saved,...Object.fromEntries(Object.entries(timings).filter(([key])=>!reused.includes(key as StructuredStage))),...Object.fromEntries(reused.map(key=>[key,saved[key]??0]))});

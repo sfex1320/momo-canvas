@@ -11,7 +11,9 @@ const cache=path.resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p12x-final
 await fs.mkdir(cache,{recursive:true});await fs.mkdir(out,{recursive:true});
 for(const key of ['TEMP','TMP','TMPDIR'])process.env[key]=cache;
 const DARK_CHANNEL_MAX=100,DARK_INK_RETENTION_MIN=.9,LOCAL_MAE_BASELINE_MAX=1.2;
-const BASELINE_MAE_MAX=10.52,OBJECTS_MAX=145,ANCHORS_MAX=4476,STACKED_TIME_MAX_MS=10510.6608*3;
+// 锚点预算 4476→5207：P16 叠放修复保留真实内边界（优化关闭时 4406→5207，对象 125 不变）；
+// Claude 2026-11-08 看秋日日字/枝干/花四倍裁片无可见差异后接受，按实测值收紧不留余量。证据 docs/qa/p16/i/。
+const BASELINE_MAE_MAX=10.52,OBJECTS_MAX=145,ANCHORS_MAX=5207,STACKED_TIME_MAX_MS=10510.6608*3;
 const regions=[{name:'秋日',box:[44,210,142,86]},{name:'限定美好',box:[49,291,297,96]},{name:'深色枝干',box:[25,400,230,280]}];
 const raw=await backend.decode(await fs.readFile(path.resolve(process.env.MOMO_QA_IMAGE??'work/build-cache/parts-fixtures/autumn-poster-screenshot.png'))),w=407,h=709,rgba=new Uint8ClampedArray(w*h*4);
 for(let y=0;y<h;y++)rgba.set(raw.rgba.subarray(y*raw.width*4,y*raw.width*4+w*4),y*w*4);
@@ -46,4 +48,4 @@ const require=createRequire(path.resolve('package.json')),entry=(await fs.readdi
 for(const [file,images] of [['rebuild.png',[pixels]],['comparison.png',[rgba,pixels]],['before-after.png',[checkpointPixels,pixels]]]){const canvas=createCanvas(w*images.length,h),ctx=canvas.getContext('2d');for(let j=0;j<images.length;j++){const image=ctx.createImageData(w,h);image.data.set(images[j]);ctx.putImageData(image,j*w,0);}await fs.writeFile(out+'/'+file,canvas.toBuffer('image/png'));}
 const gates={content:row.regions.every(r=>r.actual.darkRetention>=DARK_INK_RETENTION_MIN&&r.actual.mae<=r.baseline.mae*LOCAL_MAE_BASELINE_MAX),mae:row.mae<=BASELINE_MAE_MAX,time:row.elapsedMs<=STACKED_TIME_MAX_MS,gradient:row.gradientShare>.25,objects:row.objects<=OBJECTS_MAX,anchors:row.anchors<=ANCHORS_MAX,day:row.dayInteriorObjects===0&&row.dayInkObjects===1};
 rows.push(row);await fs.writeFile(out+'/results.json',JSON.stringify({crop:[0,0,w,h],rows,thresholds:api.GRADIENT_THRESHOLDS,acceptance:{DARK_CHANNEL_MAX,DARK_INK_RETENTION_MIN,LOCAL_MAE_BASELINE_MAX,BASELINE_MAE_MAX,OBJECTS_MAX,ANCHORS_MAX,STACKED_TIME_MAX_MS},gates},null,2));console.log(JSON.stringify({row,gates},null,2));
-assert.ok(gates.content,'标题/枝干的深色保留率或局部 MAE 未达标');assert.ok(gates.mae,'MAE须不高于10.52');assert.ok(gates.time,'耗时须不高于改前叠放3倍');assert.ok(gates.gradient,'渐变须覆盖大片背景');assert.ok(gates.objects,'对象须不高于145');assert.ok(gates.anchors,'锚点须不高于4476');assert.ok(gates.day,'日字棕色墨迹独立、内腔不单独成对象');
+assert.ok(gates.content,'标题/枝干的深色保留率或局部 MAE 未达标');assert.ok(gates.mae,'MAE须不高于10.52');assert.ok(gates.time,'耗时须不高于改前叠放3倍');assert.ok(gates.gradient,'渐变须覆盖大片背景');assert.ok(gates.objects,'对象须不高于145');assert.ok(gates.anchors,'锚点须不高于5207');assert.ok(gates.day,'日字棕色墨迹独立、内腔不单独成对象');

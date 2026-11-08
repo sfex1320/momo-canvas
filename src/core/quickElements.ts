@@ -1,7 +1,8 @@
 import type {ModelCard, ModelRole, QuickElementItem, QuickElementJob, QuickElementResult} from './types';
 import {useBoard} from './stores/boardStore';
 import {useAssets} from './stores/assetStore';
-import {providersOfRole, resolveModelCard, splitModelKey} from './stores/settingsStore';
+import { providersOfRole, resolveModelCard } from './stores/settingsStore';
+import { splitModelKey, modelKey } from './modelKeys';
 import {useUsage} from './stores/usageStore';
 import {nodeMainImage} from './nodeEdit';
 import {assetUrl, assetToDataUrl, fetchBytes} from './services/assetFiles';
@@ -454,8 +455,9 @@ export async function runQuickElements(input: QuickElementJob, ids: string[], ac
       const referenceBounds = prepared.reference ?? undefined;
       const mask=normalizePartMask(item.mask),redrawBackground=partRedrawBackground(card,mask,prepared.colors);
       const referenceText=await local('preprocessMs','预处理',()=>partTextReference(input,item,cropSrc,signal));signal.throwIfAborted();
-      const cleanCrop=referenceText.src;
+      if(item.textMode==='editable'&&item.textConversion?.texts.length&&!referenceText.preprocessed)throw Error('文字区域标注未完成：'+(referenceText.reason||'请校准文字框'));
       const req = quickElementRequest(card, config, item, input.sourceSize, {withOrigin, referenceBounds,background:redrawBackground,textPreprocessed:referenceText.preprocessed});
+      if(item.textMode==='editable')req.prompt=req.prompt.replace(/^[^\n]+/,'只重绘本件。图1是原图裁片（含文字），图2是同一裁片的半透明文字区域标注，用于定位需要删除的文字。');
       phase('等待模型');
       const release = await acquireSlot(signal), started = Date.now(); let received = false;
       phase('模型请求');
@@ -463,7 +465,7 @@ export async function runQuickElements(input: QuickElementJob, ids: string[], ac
       let sent: {requestedSize?: string; requestedResolution?: string} = {};
       try {
         const prompt = `${req.prompt}\n整体拆件要求：${partPromptWithoutCopy(item,input.requirements)}`;
-        const references = withOrigin ? [reference, cleanCrop, originReference] : [reference, cleanCrop];
+        const references = item.textMode==='editable'?[cropSrc,referenceText.src,...(withOrigin?[originReference]:[])]:withOrigin?[reference,cropSrc,originReference]:[reference,cropSrc];
         results = comfy ? await runPartsComfy(card.id, prompt, references, req.size, signal, onProgress) :
           await generateImage(card, {...req, prompt, refImages: references, signal, onRequestSpec: value => {sent = value;}});
         if (!results[0]) throw Error('模型未返回元素素材');
@@ -491,7 +493,7 @@ export async function runQuickElements(input: QuickElementJob, ids: string[], ac
           }
         }
         if (sent.requestedSize && sent.requestedSize !== req.size) result.notice = `通道实际采用 ${sent.requestedSize}；${result.notice ?? `返回 ${result.width}×${result.height}，请核对内容。`}`;
-        if(referenceText.reason)result.notice=[result.notice,`本地去字未完成：${referenceText.reason}，已改用文字清单提示`].filter(Boolean).join('；');
+        if(item.textMode==='editable')result.textRemoval={method:'model-regions',extraCalls:0,modelId:comfy?card.id:modelKey(splitModelKey(card.id).pid!,card.model),coverage:referenceText.maskCoverage,message:'图1原始裁片 · 图2标出文字区域，保留受保护文字'};
         const conversion=item.textConversion;
         const textItem={...item,result,...(conversion&&conversion.source!=='sheet'?{textConversion:{...conversion,baseSrc:result.src,candidate:undefined,rendered:undefined}}:{textConversion:conversion?{...conversion,candidate:undefined,rendered:undefined}:undefined})};
         let scan:PartResultOcr|undefined;
@@ -499,7 +501,7 @@ export async function runQuickElements(input: QuickElementJob, ids: string[], ac
         let cleaned:QuickElementItem={...textItem,result:checked};
         if(checked.textResiduals?.length){
           phase('去字');const start=Date.now();
-          try{cleaned=await autoCleanPartText(cleaned,signal,()=>signal.throwIfAborted(),scan);}
+          try{cleaned=await autoCleanPartText(cleaned,signal,()=>signal.throwIfAborted(),scan,{card,onProgress:phase});}
           finally{const elapsed=Date.now()-start;timings.removeTextMs+=elapsed;timings.checkMs-=elapsed;}
         }
         if(cleaned.textConversion)textUpdates.set(id,cleaned.textConversion);

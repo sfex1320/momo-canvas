@@ -13,6 +13,7 @@ import {NumberInput} from '../../../ui/NumberInput';
 import {IcLayers} from '../../../ui/icons';
 import {PosterPlanOverlay} from '../PosterPlanOverlay';
 import {PartTextColorControl} from './PartTextColorControl';
+import {PartTextRepairStatus} from './PartTextRepairStatus';
 
 export function PartSheetTextControls({job,item,busy,onPatch,onAction,onRedraw}: {
   job:QuickElementJob;item:QuickElementItem;busy:boolean;onPatch:(value:Partial<QuickElementJob>)=>void;
@@ -50,7 +51,7 @@ export function PartSheetTextControls({job,item,busy,onPatch,onAction,onRedraw}:
     <h4>文字{!!residuals?.length&&<span className="qe-badge qe-residual-badge" role="status">残留文字</span>}</h4>
     <label>文字处理<PopSelect triggerIcon value={editable?'editable':'raster'} disabled={busy} options={options([['raster','保留位图（默认）'],['editable','转为可编辑文字']])} onChange={value=>onAction(()=>setPartTextMode(job,[item.id],value as 'raster'|'editable'))}/></label>
     {editable&&<>
-      <p className="qe-hint">已自动匹配字体与颜色，可逐条调整</p>
+      <p className="qe-hint">字体与颜色可逐条调整 · <PartTextRepairStatus job={job} item={item} busy={busy} onAction={onAction}/></p>
       <div className="qe-toolbar"><button className="btn sm" disabled={busy||!ocrReady} title={!ocrReady?available.message:undefined} onClick={()=>onAction(()=>recognizeSheetPartText(job,item.id))}>识别总稿裁片（本地）</button><button className="btn sm" disabled={busy} onClick={add}>手动添加文字</button></div>
       {(!ocrReady||c?.ocrError)&&<p className="qe-hint" role="status">{c?.ocrError||available.message}；可手动添加文字并在总稿上定位。</p>}
       {item.result&&!ready&&<div className="qe-text-paths"><p className="qe-hint">已有带字高清件，选择处理方式：</p><button className="btn sm" disabled={busy||!onRedraw} onClick={e=>onRedraw?.(e.currentTarget)}>去字重绘本件（推荐，计费 1 次）</button><button className="btn sm" disabled={busy||!available.ready||!partTextCanUseResult(job,item)} onClick={()=>onAction(()=>usePartResultText(job,item.id))}>本地 LaMa 去字（免费）</button></div>}

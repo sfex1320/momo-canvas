@@ -23,7 +23,7 @@ const mocks={
  export:`export async function renderPosterComposite(){return {toDataURL:()=> 'preview'}}export async function buildPosterPsd(){return new Uint8Array()};`,
 };
 const result=await build({entryPoints:['src/core/poster/pipeline.ts'],bundle:true,platform:'node',format:'cjs',write:false,packages:'external',plugins:[{name:'fake-host',setup(b){b.onResolve({filter:/.*/},a=>{const key=a.path.split('/').at(-1);if(key in mocks)return {path:key,namespace:'mock'};});b.onLoad({filter:/.*/,namespace:'mock'},a=>({contents:mocks[a.path],loader:'js'}));}}]});
-await mkdir('node_modules/.cache/poster-pipeline',{recursive:true});const file=resolve('node_modules/.cache/poster-pipeline/test.cjs');await writeFile(file,result.outputFiles[0].contents);const api=require(file);
+const cache=resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p16-m/poster-pipeline');await mkdir(cache,{recursive:true});const file=resolve(cache,'test.cjs');await writeFile(file,result.outputFiles[0].contents);const api=require(file);
 let job=await api.newPoster('source','original');
 q.hook=()=>{board.boards.a={nodes:board.nodes};board.nodes=[{id:'other',data:{}}];board.activeId='b';};
 job=await api.runPosterStage(job,'analyzing',()=>{});assert.equal(board.nodes[0].data.posterDraft,undefined);assert.equal(board.boards.a.nodes[0].data.posterDraft.texts[0].rawText,'秋日');

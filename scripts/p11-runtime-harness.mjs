@@ -7,9 +7,9 @@ import {createServer} from './qa/p13-integ-vite.mjs';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 export const evidence=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/parts-workflow-20261104/p11-w4');
-export const cache=resolve('work/build-cache/p11-w4');
+export const cache=resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p11-w4');
 const buildCache=resolve('work/build-cache'),port=Number(process.env.MOMO_QA_PORT??1431),origin=`http://127.0.0.1:${port}`;
-export async function harness(name,{baseline=false}={}) {
+export async function harness(name,{baseline=false,baselineRef=process.env.MOMO_QA_ASSEMBLY_BASELINE_REF??'780fb66'}={}) {
  for(const key of ['TEMP','TMP','TMPDIR']){const value=process.env[key],sub=relative(buildCache,resolve(value??''));assert.ok(value&&!sub.startsWith('..')&&!isAbsolute(sub),key+' 必须显式设为本 worktree 的 work/build-cache 内目录');}
  await mkdir(cache,{recursive:true});await mkdir(evidence,{recursive:true});
  const require=createRequire(import.meta.url),{chromium}=require(join(process.env.MOMO_QA_NODE_MODULES,'playwright'));
@@ -42,8 +42,8 @@ for(const type of ['pointerdown','pointermove','pointerup','click','keydown']){w
 q.ready=true;`;
  await writeFile(join(dir,'harness.tsx'),source);await writeFile(join(dir,'index.html'),'<!doctype html><html data-theme="light"><head><meta charset="utf-8"></head><body><div id="root"></div><script type="module" src="./harness.tsx"></script></body></html>');
  const plugin={name:'p11-transparent-counters',enforce:'pre',async load(id){const path=id.replaceAll('\\','/').split('?')[0];
-  if(baseline&&id.includes('?p11-head-core'))return execFileSync('git',['show','HEAD:src/core/partsAssembly.ts'],{encoding:'utf8',cwd:process.cwd()});
-  if(baseline&&/\/src\/modules\/canvas\/parts\/(AssembleStep|AssemblyPreview)\.tsx$/.test(path)){const rel=path.slice(path.indexOf('/src/')+1);return execFileSync('git',['show','HEAD:'+rel],{encoding:'utf8',cwd:process.cwd()}).replace("'../../../core/partsAssembly'","'/src/core/partsAssembly.ts?p11-head-core'");}
+  if(baseline&&id.includes('?p11-head-core'))return execFileSync('git',['show',baselineRef+':src/core/partsAssembly.ts'],{encoding:'utf8',cwd:process.cwd()});
+  if(baseline&&/\/src\/modules\/canvas\/parts\/(AssembleStep|AssemblyPreview)\.tsx$/.test(path)){const rel=path.slice(path.indexOf('/src/')+1);return execFileSync('git',['show',baselineRef+':'+rel],{encoding:'utf8',cwd:process.cwd()}).replace("'../../../core/partsAssembly'","'/src/core/partsAssembly.ts?p11-head-core'");}
   if(path.endsWith('/src/core/partsPixelClient.ts')){const t=await readFile(path,'utf8');return t.replace('options.signal?.throwIfAborted();const task={...input}',"window.p11?.stats.tasks.push({type:input.type,count:input.items?.length??1});options.signal?.throwIfAborted();const task={...input}");}
   if(path.endsWith('/src/core/layering.ts')){const t=await readFile(path,'utf8');return t.replace('export async function composePositionedLayers(layers: ExportLayer[], width: number, height: number) {',"export async function composePositionedLayers(layers: ExportLayer[], width: number, height: number) { window.p11?.stats.composes.push({width,height,layers:layers.length});");}
  }};
@@ -68,7 +68,7 @@ q.ready=true;`;
   throw Error('未预期 IPC '+cmd);
  }};});
  await page.route('**/*',r=>r.request().url().startsWith(origin+'/')||/^(data:|blob:)/.test(r.request().url())?r.continue():(blocked.push(r.request().url()),r.abort()));
- try{await page.goto(origin+'/work/build-cache/p11-w4/'+name+'/index.html',{timeout:180000});await page.waitForFunction(()=>window.p11?.ready);console.log('夹具已就绪：'+name);}catch(e){await browser.close();await server.close();throw Error(e.message+'; browser errors: '+JSON.stringify(errors)+'; console: '+JSON.stringify(consoleErrors)+'; blocked: '+JSON.stringify(blocked));}
+ try{await page.goto(origin+'/'+relative(process.cwd(),join(dir,'index.html')).replaceAll('\\','/'),{timeout:180000});await page.waitForFunction(()=>window.p11?.ready);console.log('夹具已就绪：'+name);}catch(e){await browser.close();await server.close();throw Error(e.message+'; browser errors: '+JSON.stringify(errors)+'; console: '+JSON.stringify(consoleErrors)+'; blocked: '+JSON.stringify(blocked));}
  return {page,errors,blocked,close:async()=>{await browser.close();await server.close();}};
 }
 export async function report(name,result){result.environment={node:process.version,port,TEMP:process.env.TEMP,TMP:process.env.TMP,TMPDIR:process.env.TMPDIR,offline:true,desktopIpc:'桩；不调用原生模型/文件/生产工具'};result.sourceHashes={};for(const file of ['src/core/partsAssembly.ts','src/core/partsAssemble.ts','src/modules/canvas/parts/AssembleStep.tsx','src/modules/canvas/parts/AssemblyLayers.tsx','src/modules/canvas/parts/AssemblyPreview.tsx','src/modules/canvas/parts/ExportStep.tsx','scripts/p11-runtime-harness.mjs','scripts/test-parts-assembly-cache-runtime.mjs','scripts/test-parts-export-nocanvas.mjs'])result.sourceHashes[file]=createHash('sha256').update(await readFile(file)).digest('hex');result.finishedAt=new Date().toISOString();await mkdir(evidence,{recursive:true});await writeFile(join(evidence,'test-'+name+'.json'),JSON.stringify(result,null,2));console.log(JSON.stringify(result,null,2));}

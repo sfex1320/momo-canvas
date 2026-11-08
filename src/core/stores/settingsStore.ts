@@ -23,7 +23,9 @@ import { PROTO_PRESETS, presetProtoId } from "../protoPresets";
 import { useLocalGguf } from "./localGgufStore";
 import { useLocalAsr } from "./localAsrStore";
 import { toast } from "./uiStore";
-import { grsaiGptRoute } from "../modelMeta";
+import { modelKey, splitModelKey } from "../modelKeys";
+import { flattenModelCard } from "../modelCards";
+export { modelKey, splitModelKey } from "../modelKeys";
 import { normalizeHotkeys } from "../hotkeys";
 import { normalizeProxyEndpoint } from "../proxyEndpoint";
 import { normalizeProxyCore, proxyCoreSecrets } from "../proxyCoreImport";
@@ -130,25 +132,19 @@ function injectLocalGgufProviders(providers: ProviderCard[]): ProviderCard[] {
 /** 导出常量供 llm.ts / localLlm.ts 复用 */
 export { LOCAL_GGUF_PROVIDER_ID as LOCAL_GGUF_PID };
 
-/** 「服务商 + 模型」复合键（节点选择 / 角色默认 都用它） */
-export function modelKey(providerId: string, model: string) {
-  return `${providerId}::${model}`;
-}
-
-export function splitModelKey(key?: string): { pid?: string; model?: string } {
-  if (!key) return {};
-  const i = key.indexOf("::");
-  if (i < 0) return { pid: key }; // 旧数据：只有服务商 id
-  return { pid: key.slice(0, i), model: key.slice(i + 2) };
-}
-
 /** 兼容 v3 单模型槽位：model → models[]，顺带去重去空 */
-function normalizeSlot(raw: LegacyRoleSlotV3 | RoleSlot): RoleSlot {
+function normalizeSlot(raw: LegacyRoleSlotV3 | RoleSlot, role: ModelRole): RoleSlot {
   const legacy = raw as LegacyRoleSlotV3;
   const list = (legacy.models ?? (legacy.model ? [legacy.model] : []))
     .map((m) => m.trim())
     .filter(Boolean);
-  return { protocol: raw.protocol, models: [...new Set(list)] };
+  const models = [...new Set(list)];
+  // 兼容旧配置：不补覆盖即为自动；导入时只接收当前对话模型的布尔值。
+  const overrides = (raw as RoleSlot).visionOverrides;
+  const visionOverrides = role === "chat" && overrides && typeof overrides === "object" && !Array.isArray(overrides)
+    ? Object.fromEntries(models.filter(m => typeof overrides[m] === "boolean").map(m => [m, overrides[m]]))
+    : {};
+  return { protocol: raw.protocol, models, ...(Object.keys(visionOverrides).length ? { visionOverrides } : {}) };
 }
 
 function normalizeProviders(providers: ProviderCard[]): ProviderCard[] {
@@ -157,7 +153,7 @@ function normalizeProviders(providers: ProviderCard[]): ProviderCard[] {
     for (const role of ROLES) {
       const slot = p.models?.[role];
       if (!slot) continue;
-      const fixed = normalizeSlot(slot);
+      const fixed = normalizeSlot(slot, role);
       if (fixed.models.length) models[role] = fixed;
     }
     return { ...p, models };
@@ -477,6 +473,8 @@ export const useSettings = create<SettingsState>((set, get) => {
     },
 
     upsertProvider: (p) => {
+      // 与加载、导入同一路规整，删除或改名模型后清除失效的识图覆盖。
+      p = normalizeProviders([p])[0];
       const s = get().settings;
       const exists = s.models.providers.some((x) => x.id === p.id);
       const providers = exists ? s.models.providers.map((x) => (x.id === p.id ? p : x)) : [...s.models.providers, p];
@@ -534,20 +532,9 @@ export const useSettings = create<SettingsState>((set, get) => {
   };
 });
 
-/** 服务商卡片 + 角色（+ 指定模型，缺省取该槽第一个）→ 扁平化模型配置（服务层消费） */
+/** 服务商卡片兼容入口；只有本地能力快照留在 store 边界。 */
 export function flattenCard(p: ProviderCard, role: ModelRole, model?: string): ModelCard | null {
-  const slot = p.models[role];
-  if (!slot?.models.length) return null;
-  const card: ModelCard = {
-    id: p.id,
-    role,
-    name: p.name,
-    protocol: slot.protocol,
-    baseUrl: p.baseUrl,
-    apiKey: p.apiKey,
-    model: model && slot.models.includes(model) ? model : slot.models[0],
-  };
-  return role === "image" ? grsaiGptRoute(card) : card;
+  return flattenModelCard(p, role, model, role === "chat" ? useLocalGguf.getState().models : []);
 }
 
 export type ModelSelection = {

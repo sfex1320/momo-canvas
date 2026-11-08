@@ -562,6 +562,9 @@ export type QuickElementResult = {
   mask?: {mode: 'auto' | 'none' | 'rect' | 'roundRect' | 'ellipse' | 'circle'; inset: number; radius: number; feather: number};
   maskHint?: 'full-bleed';
   textResiduals?: string[]; textCheckError?: string;
+  /** 本次去字路线和守门结果，不参与重绘指纹。 */
+  textRemoval?: {method:'model-regions'|'lama'|'model-inpaint'; extraCalls:number; modelId?:string; coverage?:number; message?:string; lamaBlurred?:boolean;
+    blur?:{suspected:boolean;novelFraction:number;novelPatchFraction?:number;innerTexture:number;ringTexture:number;textureRatio:number;samples:number;ringSamples:number;reasons:string[]}};
   src: string; rawSrc: string; width: number; height: number;
   alpha: ElementAlphaCheck; inputFingerprint: string; meetsTarget: boolean;
   requestedSize?: string; requestedResolution?: string; notice?: string;
@@ -1464,6 +1467,8 @@ export type ProtocolId = AnyProtocol | (string & {});
 export type RoleSlot = {
   protocol: ProtocolId;
   models: string[];
+  /** 仅 chat：按模型名覆盖识图能力；缺省为自动（按名单判断）。 */
+  visionOverrides?: Record<string, boolean>;
 };
 
 /** v3 单模型槽位旧结构，用于迁移 */
@@ -1497,6 +1502,8 @@ export type ModelCard = {
   apiKey: string;
   model: string;
   size?: string;
+  /** chat 识图覆盖；本地 GGUF 未手动覆盖时，由注册表填入自动能力。仅运行时传递。 */
+  visionOverride?: boolean;
 };
 
 /* ---------------- 本地 GGUF 模型（llama-server 后端） ---------------- */

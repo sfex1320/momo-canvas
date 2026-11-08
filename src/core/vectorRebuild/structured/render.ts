@@ -45,7 +45,8 @@ export function drawingPaints(part:DrawingPart,layering?:'cutout'|'stacked'):Svg
     return ordered.flatMap((p,i)=>groups.has(i)?[groups.get(i)!]:deleted.has(i)?[]:[p]);
 }
 export function layeredSvg(plan: Pick<DrawingPlan,"parts"|"width"|"height"|"name"|"palette"|"white"|"transparent"> & {options?:DrawingPlan['options']}) {
-  const content=plan.parts.map(part=>`<g id="${escape(partGroupId(part.part,part.id))}" data-part-id="${escape(part.id)}" data-part="${escape(part.part)}" data-z="${part.z}"${part.parentShoe?` data-parent-shoe="${escape(part.parentShoe)}"`:''}>${paintGroups(drawingPaints(part,plan.options?.layering),part.id)}</g>`);
+  const parts=plan.options?.layering==='stacked'?plan.parts.slice().sort((a,b)=>(a.z??0)-(b.z??0)):plan.parts;
+  const content=parts.map(part=>`<g id="${escape(partGroupId(part.part,part.id))}" data-part-id="${escape(part.id)}" data-part="${escape(part.part)}" data-z="${part.z}"${part.parentShoe?` data-parent-shoe="${escape(part.parentShoe)}"`:''}>${paintGroups(drawingPaints(part,plan.options?.layering),part.id)}</g>`);
   const description=plan.parts.some(p=>p.proximityGroups?.length)?'按部件、填色和线条分组；近邻同色元素使用复合路径，内腔保留，远处元素独立。推断及失败见 plan.json。':'按部件、填色和线条分组；每个连通元素独立，复合路径仅保留自身孔洞。推断及失败见 plan.json。';
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${plan.width}" height="${plan.height}" viewBox="0 0 ${plan.width} ${plan.height}"><title>${escape(plan.name)} 结构化重绘</title><desc>${description}</desc>${plan.transparent||plan.options?.gradient==='auto'||plan.options?.layering==='stacked'?'':`<path id="背景纸张" data-element="背景纸张" fill="${plan.palette[plan.white].hex}" d="M0,0L${plan.width},0L${plan.width},${plan.height}L0,${plan.height}Z"/>`}${content.join('\n')}</svg>`;
 }

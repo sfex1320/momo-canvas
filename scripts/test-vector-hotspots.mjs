@@ -30,7 +30,12 @@ for(let n=0;n<24;n++){
   const a=before.geometricParts(purified,w,h,includeBackground),b=after.geometricParts(purified,w,h,includeBackground);same(b,a,'几何部件与全部诊断');
   const la=before.geometricLayers(a,labels,w,h),lb=after.geometricLayers(b,labels,w,h);same(lb,la,'几何层序、父子、证据与拒绝项');same(b.owners,a.owners,'层序等距归属');
   same(after.partMasks(b),before.partMasks(a),'部件掩码');
-  for(const layering of ['cutout','stacked'])same(after.buildDrawingSources(purified,b,lb,w,h,after.partMasks(b),layering),before.buildDrawingSources(purified,a,la,w,h,before.partMasks(a),layering),'完整绘制源及几何顺序');
+  // P16 叠放修复新增 DrawingSource.layering，Claude 2026-11-08 接受。
+  // 只按调用输入补齐旧参照的叠放元数据，完整对象比较仍覆盖 layering 及其余所有字段。
+  for(const layering of ['cutout','stacked']){
+   const expected=before.buildDrawingSources(purified,a,la,w,h,before.partMasks(a),layering).map(source=>layering==='stacked'?{...source,layering}:source);
+   same(after.buildDrawingSources(purified,b,lb,w,h,after.partMasks(b),layering),expected,'完整绘制源及几何顺序（含 layering）');
+  }
  }
 }
 // 同一所有者的厚黑块，以及有包含关系的多个视觉部件；不能丢父子关系或 T 接点。

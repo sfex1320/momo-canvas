@@ -22,7 +22,7 @@ const stubs={
  './partsPixelClient':'export const runPartsPixelTask=()=>{};export const retainPartsPixelSheet=()=>{};',
  './layering':'export const composePositionedLayers=()=>{};export const layeredPsdBytes=()=>{};export const exportPhotoshopTiff=()=>{};',
  './productionTools':'export const productionPrefs=()=>{};export const productionRun=()=>{};',
- './partsText':'export const partBitmapSrc=i=>i.result.src;export const partTextState=i=>i.textConversion;export const partTextActive=()=>true;export const preparePartText=()=>{};export const cachePartTextRendered=(c,layers)=>({...c,rendered:layers});',
+ './partsTextLayout':'export const partBitmapSrc=i=>i.result.src;export const partTextState=i=>i.textConversion;export const partTextActive=()=>true;export const preparePartText=()=>{};export const cachePartTextRendered=(c,layers)=>({...c,rendered:layers});',
  './services/posterLocal':'export const posterFonts=async()=>globalThis.pdfQA.installed;',
  './partsVector':`import {partSvgText} from './src/core/partsSvgText';export const partMember=()=>undefined;export const readPartVector=()=>undefined;export const buildPartsSvg=(rows,data)=>'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="240" viewBox="0 0 400 240">'+rows.filter(r=>r.text).map(r=>partSvgText(r.text)).join('')+'</svg>';`,
  './utils':'export const isTauri=true;export const uid=()=>"test";export const sanitizeFilename=s=>s;export const dataUrlToBytes=()=>{};',

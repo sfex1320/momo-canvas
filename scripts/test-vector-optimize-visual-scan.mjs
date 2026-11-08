@@ -75,7 +75,9 @@ for(const {sample,layering,gradient,key}of assigned){
   if(!row.passed)failures.push(key+': '+row.corePixels+' > '+row.limit);
   // W18 的叠放质量/收益基线不能因修复挖空而退步。
   if(layering==='stacked'&&gradient==='auto'){
-   const budgets={qihang:[8,121],autumn:[37,2018],balloon:[459,13257]};
+   // P16 叠放修复（上层不再盖住下层可见描边）后，保留真实内边界使秋日锚点 2018→2174、气球对象 459→465；
+   // Claude 2026-11-08 看图接受（docs/qa/p16/claude-review.md），按新实测值收紧，不留余量。
+   const budgets={qihang:[8,121],autumn:[37,2174],balloon:[465,13257]};
    if(budgets[sample.id]){const [objects,anchors]=budgets[sample.id];row.stackedBudget={objects,anchors};if(row.after.objects>objects||row.after.anchors>anchors)failures.push(key+': 叠放对象/锚点退步 '+JSON.stringify(row.after));}
   }
   rows.push(row);await fs.writeFile(path.join(out,'visual-scan.json'),JSON.stringify({sourceSha256,rows,failures},null,2));console.log(JSON.stringify(row));

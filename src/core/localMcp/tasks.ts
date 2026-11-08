@@ -1,7 +1,8 @@
 /** 外部 MCP 任务：冻结输入、在本机审阅、复用既有执行与停止路径。 */
 import { create } from "zustand";
 import { defaultData, useBoard, wouldCycle } from "../stores/boardStore";
-import { useSettings, resolveModelCard, modelKey } from "../stores/settingsStore";
+import { useSettings, resolveModelCard } from "../stores/settingsStore";
+import { modelKey } from "../modelKeys";
 import { useDirector } from "../stores/directorStore";
 import { useComfy } from "../stores/comfyStore";
 import { toast, useUi } from "../stores/uiStore";

@@ -54,7 +54,7 @@ export function toDraft(p?: ProviderCard): ProviderDraft {
   const slot = (role: ModelRole): RoleSlot => {
     const s = p?.models[role];
     return s
-      ? { protocol: s.protocol, models: [...s.models] }
+      ? { protocol: s.protocol, models: [...s.models], ...(role === "chat" && s.visionOverrides ? { visionOverrides: { ...s.visionOverrides } } : {}) }
       : { protocol: PROTOCOLS[role][0].value as AnyProtocol, models: [] };
   };
   return {
@@ -71,7 +71,7 @@ export function fromDraft(d: ProviderDraft): ProviderCard {
   const models: ProviderCard["models"] = {};
   for (const role of ROLES) {
     const s = d.slots[role];
-    if (s.models.length) models[role] = { protocol: s.protocol, models: [...s.models] };
+    if (s.models.length) models[role] = { protocol: s.protocol, models: [...s.models], ...(role === "chat" && s.visionOverrides ? { visionOverrides: { ...s.visionOverrides } } : {}) };
   }
   const fallback = d.baseUrl.replace(/^https?:\/\//, "").split("/")[0] || "未命名服务商";
   return { id: d.id, name: d.name.trim() || fallback, baseUrl: d.baseUrl, apiKey: d.apiKey, logo: d.logo, models };

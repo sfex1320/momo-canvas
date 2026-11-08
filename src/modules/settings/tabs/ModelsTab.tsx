@@ -14,6 +14,7 @@ import { fetchModelList } from "../../../core/services/modelList";
 import { privateHost } from "../../../core/services/http";
 import { errMsg } from "../../../core/utils";
 import { modelAssignmentIssue } from "../../../core/modelAssignment";
+import { chatCaps } from "../../../core/modelMeta";
 import { openExternal } from "../../../core/external";
 import { OLLAMA_PRESET, PROVIDER_PRESETS, buildPresetProvider, type ProviderPreset } from "../../../core/providerPresets";
 import { useLocalGguf } from "../../../core/stores/localGgufStore";
@@ -23,6 +24,8 @@ import {
   IcCheck,
   IcClose,
   IcDownload,
+  IcEye,
+  IcEyeOff,
   IcGlobe,
   IcLoading,
   IcPlus,
@@ -434,8 +437,12 @@ function ProviderEditor({
     setInputs((s) => ({ ...s, [role]: "" }));
   };
 
-  const removeModel = (role: ModelRole, m: string) =>
-    patchSlot(role, { models: draft.slots[role].models.filter((x) => x !== m) });
+  const removeModel = (role: ModelRole, m: string) => {
+    const slot = draft.slots[role];
+    const visionOverrides = { ...slot.visionOverrides };
+    delete visionOverrides[m];
+    patchSlot(role, { models: slot.models.filter((x) => x !== m), visionOverrides: Object.keys(visionOverrides).length ? visionOverrides : undefined });
+  };
 
   const customProtocols = useSettings((s) => s.settings.customProtocols);
 
@@ -579,16 +586,40 @@ function ProviderEditor({
             </Row>
             {slot.models.length ? (
               <div className="pe-chips">
-                {slot.models.map((m) => (
-                  <span key={m} className="pe-chip" title={m}>
-                    {m}
-                    <button onClick={() => removeModel(role, m)} aria-label={`移除 ${m}`}>
-                      <IcClose size={11} />
-                    </button>
-                  </span>
-                ))}
+                {slot.models.map((m) => {
+                  const autoVision = role === "chat" && chatCaps({ id: draft.id, protocol: slot.protocol, model: m }, { ...slot, visionOverrides: undefined }).vision;
+                  const override = slot.visionOverrides?.[m];
+                  return (
+                    <span key={m} className={`pe-chip${role === "chat" ? " pe-chip-chat" : ""}`}>
+                      <span className="pe-chip-name" title={m}>{m}</span>
+                      {role === "chat" ? <PopSelect
+                        className="pe-chat-vision"
+                        aria-label={`识图 · ${m}`}
+                        title={`识图 · ${m}`}
+                        size="sm"
+                        value={override === true ? "yes" : override === false ? "no" : "auto"}
+                        options={[
+                          { value: "auto", label: `自动 · ${autoVision ? "支持识图" : "不支持识图"}`, desc: "按内置名单判断", icon: <IcSparkles size={14} /> },
+                          { value: "yes", label: "支持识图", desc: "手动指定支持图片输入", icon: <IcEye size={14} /> },
+                          { value: "no", label: "不支持识图", desc: "手动指定仅使用文本", icon: <IcEyeOff size={14} /> },
+                        ]}
+                        triggerIcon
+                        onChange={value => {
+                          const visionOverrides = { ...slot.visionOverrides };
+                          if (value === "auto") delete visionOverrides[m];
+                          else visionOverrides[m] = value === "yes";
+                          patchSlot(role, { visionOverrides: Object.keys(visionOverrides).length ? visionOverrides : undefined });
+                        }}
+                      /> : null}
+                      <button onClick={() => removeModel(role, m)} aria-label={`移除 ${m}`}>
+                        <IcClose size={11} />
+                      </button>
+                    </span>
+                  );
+                })}
               </div>
             ) : null}
+            {role === "chat" && slot.models.length ? <p className="set-hint" style={{ marginTop: 8 }}>选错会导致图片被忽略或请求报错，以服务商文档为准</p> : null}
             {list.length ? (
               <>
                 <div className="pe-search">

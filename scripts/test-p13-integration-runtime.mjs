@@ -5,6 +5,7 @@ import {resolve,join} from 'node:path';
 import {runtimeQA as textQA} from './qa/p13-parts-runtime.mjs';
 import {fixture,realJob} from './qa/p13-text-harness.mjs';
 import {runtimeQA as speedQA} from './p13-speed-harness.mjs';
+import {redrawSource,assertTextRedraw} from './qa/p16-i2-redraw-harness.mjs';
 import {recognitionHarness} from './qa/p13-recognition-harness.mjs';
 import {realHarness} from './test-parts-perf-real-runtime.mjs';
 const out=resolve(process.env.MOMO_QA_EVIDENCE??'work/build-cache/p13-integ/integration');await mkdir(out,{recursive:true});
@@ -50,14 +51,18 @@ await check('W10+W1+W4 撤销、模型菜单与溯源打开',async()=>{
  }finally{await h.close();}
 });
 await check('W3+W7 并行重绘、分段耗时与小窗百分比',()=>speedQA(async page=>{
- await page.evaluate(()=>{const q=window.qa;q.reset(6,true);q.modelMs=350;q.residual=true;q.showChips();window.integRun=q.run();});
+ // P16/T2：主场景从请求的图1/图2像素差恢复标注，模型一次去净；不再做 LaMa 预底板。
+ await page.evaluate(()=>{const q=window.qa;q.resetText();q.modelMs=350;q.showChips();window.integRun=q.run();});
  await page.locator('.run-chip').waitFor();const observed=[];
  await page.waitForFunction(()=>window.qa.progress.some(p=>p.percent>0&&p.percent<100));
  observed.push(await page.locator('.run-chip-value').innerText());
- const values=await page.evaluate(async()=>{const j=await window.integRun,q=window.qa;return {peak:q.modelPeak,requests:q.requests.length,usage:q.usage.length,status:j.items.map(i=>i.status),timings:j.items.map(i=>i.result.timings),percent:q.progress.filter(p=>Number.isFinite(p.percent)).map(p=>p.percent)};});
+ const values=await page.evaluate(async()=>window.qa.redrawSummary(await window.integRun));
  await page.waitForFunction(()=>!document.querySelector('.run-chip'));
- assert.ok(observed.every(s=>/^\d+%$/.test(s)));assert.equal(values.peak,3);assert.equal(values.requests,6);assert.equal(values.usage,6);assert.deepEqual(values.status,Array(6).fill('done'));assert.equal(values.percent.at(-1),100);assert.ok(values.percent.every((v,n,a)=>v>=0&&v<=100&&(!n||v>=a[n-1])));assert.ok(values.timings.every(t=>['preprocessMs','modelMs','checkMs','removeTextMs'].every(k=>Number.isFinite(t[k])&&t[k]>=0)&&t.checkMs>0&&t.removeTextMs>0));return {...values,observed};
-},{extraSource:`import React from 'react';import {createRoot} from 'react-dom/client';import {RunChips} from './src/modules/canvas/RunChips';const chipRoot=createRoot(document.getElementById('root'));window.qa.showChips=()=>chipRoot.render(<RunChips monitorOpen={false} shift={0}/>);`}));
+ assert.ok(observed.every(s=>/^\d+%$/.test(s)));assertTextRedraw(values,6);
+ // 保留不听话模型：每件1次重绘+最多1次局部去字，计费2次且拒绝自动采用；模型3/本地2限流不变。
+ const uncooperative=await page.evaluate(async()=>{const q=window.qa;q.resetText(6,'uncooperative');q.modelMs=350;return q.recheckText(await q.run());});
+ assertTextRedraw(uncooperative,6,{uncooperative:true});return {...values,observed,uncooperative};
+},{extraSource:redrawSource+`import React from 'react';import {createRoot} from 'react-dom/client';import {RunChips} from './src/modules/canvas/RunChips';const chipRoot=createRoot(document.getElementById('root'));window.qa.showChips=()=>chipRoot.render(<RunChips monitorOpen={false} shift={0}/>);`}));
 await check('W6+W5 优化切换与候选瘦身',async()=>{
  const h=await realHarness('integ-optimize-compact'),{page}=h;
  try{

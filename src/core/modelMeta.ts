@@ -8,7 +8,7 @@
  *  - kolors   可图/可灵图像：1K 级预设
  *  - generic  其他 OpenAI 兼容生图：预设尺寸 + 自定义宽高
  */
-import type { CustomProtocol, ModelCard } from "./types";
+import type { CustomProtocol, ModelCard, RoleSlot } from "./types";
 
 export function imageQualityNotice(card: ModelCard, protocols: CustomProtocol[]): string | undefined {
   if (!card.protocol.startsWith("custom:")) return;
@@ -298,35 +298,32 @@ export type ChatCaps = {
   note?: string;
 };
 
-/** 按模型名/协议推断对话模型能力——名字会不断出新，规则按家族特征匹配，宁可漏判不误判 */
-export function chatCaps(card: Pick<ModelCard, "id" | "protocol" | "model">): ChatCaps {
-  if (card.protocol === "codex") return { vision: true, builtinSearch: false, note: "Codex 会员 · 视觉与创作" };
-  // 本地 GGUF 模型：能力来自注册表（capabilities.vision 由 mmproj 是否存在决定），不靠名字猜
+/** 识图先读草稿槽位或运行卡片的覆盖，再按名单判断；不访问任何 store。 */
+export function chatCaps(card: Pick<ModelCard, "id" | "protocol" | "model" | "visionOverride">, slot?: RoleSlot): ChatCaps {
+  const saved = slot
+    ? slot.protocol === card.protocol && slot.models.includes(card.model) ? slot.visionOverrides?.[card.model] : undefined
+    : card.visionOverride;
+  const override = typeof saved === "boolean" ? saved : undefined;
+  if (card.protocol === "codex") return { vision: override ?? true, builtinSearch: false, note: override === false ? "Codex 会员" : "Codex 会员 · 视觉与创作" };
+  // 本地 GGUF 的注册表能力由生成卡片的一端携带，不靠名字猜。
   if (card.protocol === "llamacpp" || (card.id && card.id.startsWith("local-gguf"))) {
-    // 动态查 localGgufStore（避免顶层 import 造成循环依赖）
-    const localModel = lookupLocalGguf(card.model);
-    if (localModel) {
-      return {
-        vision: localModel.capabilities.vision,
-        builtinSearch: false, // 本地模型不联网
-        note: localModel.capabilities.vision ? "本地视觉模型" : "本地文本模型",
-      };
-    }
-    // 注册表里找不到（可能尚未 init）：按非视觉处理，不误判
-    return { vision: false, builtinSearch: false, note: "本地模型" };
+    return { vision: override ?? false, builtinSearch: false,
+      note: override === undefined ? "本地模型" : override ? "本地视觉模型" : "本地文本模型" };
   }
   const m = card.model.toLowerCase();
   // 协议本身不等于视觉能力（Anthropic 兼容端点也可能承载纯文本模型）。
   // MiniMax Anthropic 官方：M3 支持图/视频，M2.x 仅文本与工具块，因此只能精确放行 M3。
-  const vision =
+  const vision = override ?? (!isGptImageModel(m) && (
+    // GPT 5 及以后沿用视觉输入；生图专用 GPT Image 不属于对话模型。
+    /gpt-(?:[5-9]|[1-9]\d+)(?:[.-]|$)/.test(m) ||
     // 本机中转站的 Kimi k3 别名已通过真实图像请求验证；不泛化放行 k 系列。
     m === "k3" ||
     card.protocol === "gemini" ||
     /(claude|gemini)/.test(m) ||
     // 明确带视觉的系列 / 视觉后缀（vl、-v、vision、omni）；纯推理模型（o1/o3）不算。
-    /(gpt-4o|gpt-4\.1|gpt-4v|gpt-5|kimi|moonshot|minimax[-_ ]?m3|glm-4\.\dv|glm-4v|glm-5|qwen.*(vl|omni)|doubao.*(vision|seed-1|1\.5-vision)|step-1o|step-1v|hunyuan-vision|internvl|minicpm-v|llava|deepseek-vl|pixtral|llama.*vision|grok.*vision)/.test(
+    /(gpt-4o|gpt-4\.1|gpt-4v|kimi|moonshot|minimax[-_ ]?m3|glm-4\.\dv|glm-4v|glm-5|qwen.*(vl|omni)|doubao.*(vision|seed-1|1\.5-vision)|step-1o|step-1v|hunyuan-vision|internvl|minicpm-v|llava|deepseek-vl|pixtral|llama.*vision|grok.*vision)/.test(
       m,
-    );
+    )));
   // 「自带联网」以能否真的构造出该协议下的 tools 请求体为准，判定与发送不再各说各话：
   // anthropic 协议走服务端 web_search 工具形态；gemini/ollama 没有对应形态，不注入
   const builtinSearch =
@@ -368,17 +365,4 @@ export function anthropicWebSearchTools(model: string): unknown[] | undefined {
     return [{ type: "web_search_20250305", name: "web_search", max_uses: 5 }];
   }
   return undefined;
-}
-
-/**
- * 查 localGgufStore，按模型名找本地 GGUF 注册项。
- *
- * 直接同步 import（实际无循环依赖：localGgufStore 不 import modelMeta）。
- * 之前用动态 import 是过度保守，会导致首次调用返回 undefined，让本地视觉模型在启动竞态窗口
- * 内被误判为非视觉并抛错阻断生成。
- */
-import { useLocalGguf } from "./stores/localGgufStore";
-
-function lookupLocalGguf(name: string): { capabilities: { vision: boolean } } | undefined {
-  return useLocalGguf.getState().getByName(name);
 }
