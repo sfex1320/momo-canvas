@@ -2,8 +2,8 @@
 //!
 //! 关键决策（对照实施文档）：
 //! - ort 2.x + DirectML（5090 是 sm_120，CUDA EP 无 kernel，DirectML 走 DX12 唯一稳路）。
-//! - §5 倍率策略 + 内存上限 CAP：目标≤原图→不跑 SR 只重采样；否则预算模型输入使输出≈min(目标,CAP)，
-//!   避免大图 4x 产生 16K 中间图在融合阶段爆内存/卡顿（曾卡 82% 的根因）。
+//! - 模型始终读取原图分辨率；整数倍率完成融合/保护/去纹理/一致性，最后面积缩小或防振铃放大。
+//! - 滤波使用带重叠的横条缓冲，保留完整整数倍率结果，不用预缩小掩盖资源开销。
 //! - 主模型(NomosWebPhoto)保色结构 + 细节模型(UltraSharp)补高频，内容掩膜×权重路由，
 //!   双频段融合（比拉普拉斯金字塔快 ~3x，文档 §4.6 允许的等价多频段）。
 //! - 笨 Tile + 三角窗无缝拼接；Alpha 单独缩放回贴；精确缩放到目标长边（可上采到目标）；原子写。
@@ -13,13 +13,14 @@ use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use crate::enhance2::{
-    analyze, content_mask, enforce_source_consistency, fuse_2band, gate_candidate_weight,
-    guard_detail_deviation, hard_edge_mask, suppress_halos, FidelityReport, QualityReport,
+    analyze, enforce_source_consistency, resize_array, smooth_flat_areas, source_bounds,
+    FidelityReport, QualityReport, EDGE_MARGIN,
 };
 use image::{imageops, GenericImageView, ImageBuffer, Luma, Rgba, RgbaImage};
 use ndarray::{Array2, Array3, Array4, Ix4};
 use ort::{session::Session, value::TensorRef};
 use serde::{Deserialize, Serialize};
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tauri::ipc::Channel;
 
@@ -53,7 +54,7 @@ pub fn request_cancel(task_id: &str) {
     }
 }
 
-#[derive(Deserialize, Clone)]
+#[derive(Deserialize, Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct EnhanceConfig {
     pub scale: u32,
@@ -268,6 +269,81 @@ fn target_dims(iw: u32, ih: u32, t: u32) -> (u32, u32) {
     )
 }
 
+fn resize_rgba(input: &RgbaImage, w: u32, h: u32) -> RgbaImage {
+    if input.dimensions() == (w, h) {
+        return input.clone();
+    }
+    let a = Array3::from_shape_fn(
+        (input.height() as usize, input.width() as usize, 4),
+        |(y, x, c)| input.get_pixel(x as u32, y as u32)[c] as f32 / 255.0,
+    );
+    let out = resize_array(a.view(), h as usize, w as usize);
+    ImageBuffer::from_fn(w, h, |x, y| {
+        Rgba(std::array::from_fn(|c| {
+            (out[(y as usize, x as usize, c)].clamp(0.0, 1.0) * 255.0).round() as u8
+        }))
+    })
+}
+
+fn resize_alpha(
+    input: &ImageBuffer<Luma<u8>, Vec<u8>>,
+    w: u32,
+    h: u32,
+) -> ImageBuffer<Luma<u8>, Vec<u8>> {
+    if input.dimensions() == (w, h) {
+        return input.clone();
+    }
+    let a = Array3::from_shape_fn(
+        (input.height() as usize, input.width() as usize, 1),
+        |(y, x, _)| input.get_pixel(x as u32, y as u32)[0] as f32 / 255.0,
+    );
+    let out = resize_array(a.view(), h as usize, w as usize);
+    ImageBuffer::from_fn(w, h, |x, y| {
+        Luma([(out[(y as usize, x as usize, 0)].clamp(0.0, 1.0) * 255.0).round() as u8])
+    })
+}
+
+/// 与前端估算保持相同保守上界；安全门仍为 2.68 亿最终像素、24GB 内存。
+fn validate_working_set(iw: u32, ih: u32, cfg: &EnhanceConfig) -> SResult<()> {
+    let scale = cfg.scale.max(1) as u64;
+    let (fw, fh) = cfg.target_long_edge.map_or(
+        (
+            iw.saturating_mul(scale as u32),
+            ih.saturating_mul(scale as u32),
+        ),
+        |t| target_dims(iw, ih, t),
+    );
+    let pixels = fw as u64 * fh as u64;
+    let sr = cfg.target_long_edge.is_none_or(|t| t > iw.max(ih));
+    let intermediate = if sr {
+        iw as u64 * ih as u64 * scale * scale
+    } else {
+        0
+    };
+    let fusion = cfg.detail_weight != 0.0 && cfg.detail_model_path.is_some();
+    let strip = if sr {
+        iw as u64 * scale * (ih as u64 * scale).min(crate::enhance2::POST_STRIP_ROWS as u64 + 16)
+    } else {
+        0
+    };
+    let ram = intermediate * if fusion { 36 } else { 16 }
+        + pixels * if cfg.bit_depth == 16 { 32 } else { 24 }
+        + iw as u64 * ih as u64 * 80
+        + strip * 192;
+    if pixels > 268_000_000
+        || fw > 32768
+        || fh > 32768
+        || ram > 24_000 * 1048576
+        || iw as u64 * scale > u32::MAX as u64
+        || ih as u64 * scale > u32::MAX as u64
+    {
+        return Err(
+            "原图整数倍率中间图或目标尺寸超出生产安全上限（2.68亿像素 / 24GB），请分区放大".into(),
+        );
+    }
+    Ok(())
+}
+
 /// 按指定格式写图（PNG/TIFF 保 Alpha；JPEG 先压平到 RGB）。不依赖文件扩展名。
 fn extract_icc(input: &[u8]) -> Option<Vec<u8>> {
     use img_parts::{DynImage, ImageICC};
@@ -454,6 +530,198 @@ fn bytemuck_u16_bytes(data: &[u16]) -> Vec<u8> {
     data.iter().flat_map(|value| value.to_ne_bytes()).collect()
 }
 
+// 诊断开关在每个进程内只读一次。关闭时只判断 Option，不复制/转换任何像素。
+static SR_DUMP_ROOT: OnceLock<Option<PathBuf>> = OnceLock::new();
+pub(crate) fn sr_dump_root() -> Option<&'static Path> {
+    SR_DUMP_ROOT
+        .get_or_init(|| {
+            std::env::var_os("MOMO_SR_DUMP_DIR")
+                .filter(|v| !v.is_empty())
+                .map(PathBuf::from)
+        })
+        .as_deref()
+}
+
+#[cfg(test)]
+thread_local! {
+    // 基准逐项分目录，不反复修改进程环境，也不干扰其他测试线程。
+    static SR_DUMP_SUBDIR: std::cell::RefCell<PathBuf> = std::cell::RefCell::new(PathBuf::new());
+}
+#[cfg(test)]
+pub(crate) fn with_dump_subdir<T>(subdir: &Path, run: impl FnOnce() -> T) -> T {
+    struct Restore(PathBuf);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            SR_DUMP_SUBDIR.with(|p| *p.borrow_mut() = self.0.clone());
+        }
+    }
+    let _restore = Restore(SR_DUMP_SUBDIR.with(|p| p.replace(subdir.to_path_buf())));
+    run()
+}
+
+#[derive(Serialize)]
+struct SrDumpStage {
+    name: &'static str,
+    file: String,
+    width: u32,
+    height: u32,
+    written: bool,
+}
+
+#[derive(Serialize)]
+struct SrDump {
+    #[serde(skip)]
+    dir: PathBuf,
+    schema_version: u32,
+    source: [u32; 2],
+    model_in: Option<[u32; 2]>,
+    pre_downscaled: bool,
+    scale: u32,
+    qa: QualityReport,
+    stages: Vec<SrDumpStage>,
+    errors: Vec<String>,
+}
+
+// 解析尚未创建的尾部，并识别现有目录/文件别名；诊断文件不得占据正式输出路径。
+fn dump_resolved_path(path: &Path) -> std::io::Result<PathBuf> {
+    let absolute = if path.is_absolute() {
+        path.to_path_buf()
+    } else {
+        std::env::current_dir()?.join(path)
+    };
+    let mut normalized = PathBuf::new();
+    for part in absolute.components() {
+        match part {
+            std::path::Component::ParentDir => {
+                normalized.pop();
+            }
+            std::path::Component::CurDir => {}
+            part => normalized.push(part.as_os_str()),
+        }
+    }
+    if let Ok(resolved) = normalized.canonicalize() {
+        return Ok(resolved);
+    }
+    let invalid = || std::io::Error::new(std::io::ErrorKind::InvalidInput, "无法解析诊断路径");
+    let parent = normalized.parent().ok_or_else(invalid)?;
+    let name = normalized.file_name().ok_or_else(invalid)?;
+    Ok(dump_resolved_path(parent)?.join(name))
+}
+
+pub(crate) fn dump_conflicts_with_output(dir: &Path, out_path: &str) -> std::io::Result<bool> {
+    let comparable = |path: PathBuf| {
+        #[cfg(windows)]
+        {
+            PathBuf::from(path.to_string_lossy().to_lowercase())
+        }
+        #[cfg(not(windows))]
+        {
+            path
+        }
+    };
+    let output = comparable(dump_resolved_path(Path::new(out_path))?);
+    let dir = dump_resolved_path(dir)?;
+    if comparable(dir.clone()).starts_with(&output) {
+        return Ok(true);
+    }
+    for name in [
+        "00-model-input.png",
+        "01-after-dejpg.png",
+        "02-main-up.png",
+        "03-fused.png",
+        "04-edge-protected.png",
+        "05-faces.png",
+        "05b-flat-smoothed.png",
+        "06-consistency.png",
+        "07-final.png",
+        "stages.json",
+    ] {
+        if comparable(dump_resolved_path(&dir.join(name))?) == output {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+impl SrDump {
+    fn from_env(qa: &QualityReport, scale: u32, out_path: &str) -> Option<Self> {
+        let root = sr_dump_root()?;
+        let dir = root.to_path_buf();
+        #[cfg(test)]
+        let dir = SR_DUMP_SUBDIR.with(|p| dir.join(&*p.borrow()));
+        match dump_conflicts_with_output(&dir, out_path) {
+            Ok(false) => {}
+            _ => {
+                eprintln!("SR 诊断路径与输出冲突或无法解析，跳过导出，原任务继续");
+                return None;
+            }
+        }
+        if let Err(e) = std::fs::create_dir_all(&dir) {
+            eprintln!("SR 诊断目录不可用，原任务继续：{}：{e}", dir.display());
+            return None;
+        }
+        Some(Self {
+            dir,
+            schema_version: 1,
+            source: [qa.width, qa.height],
+            model_in: None,
+            pre_downscaled: false,
+            scale,
+            qa: qa.clone(),
+            stages: Vec::new(),
+            errors: Vec::new(),
+        })
+    }
+
+    fn record(&mut self, name: &'static str, image: &RgbaImage) {
+        let file = format!("{name}.png");
+        let result = image.save_with_format(self.dir.join(&file), image::ImageFormat::Png);
+        self.stages.push(SrDumpStage {
+            name,
+            file,
+            width: image.width(),
+            height: image.height(),
+            written: result.is_ok(),
+        });
+        if let Err(e) = result {
+            self.error(format!("{name}：{e}"));
+        }
+        // 每阶段刷新清单，失败/取消时也保留已经实际经过的阶段。
+        match serde_json::to_vec_pretty(self) {
+            Ok(json) => {
+                if let Err(e) = std::fs::write(self.dir.join("stages.json"), json) {
+                    self.error(format!("stages.json：{e}"));
+                }
+            }
+            Err(e) => self.error(format!("阶段清单编码：{e}")),
+        }
+    }
+
+    fn record_rgb(
+        &mut self,
+        name: &'static str,
+        rgb: &Array3<f32>,
+        alpha: &ImageBuffer<Luma<u8>, Vec<u8>>,
+    ) {
+        let (h, w, _) = rgb.dim();
+        let alpha = resize_alpha(alpha, w as u32, h as u32);
+        self.record(name, &array3_to_rgba(rgb, &alpha));
+    }
+
+    fn record_final(&mut self, out_path: &str) {
+        // 回读正式文件，确保 JPEG 编码、16→8 位转换也与最终写盘内容对应。
+        match image::open(out_path) {
+            Ok(image) => self.record("07-final", &image.to_rgba8()),
+            Err(e) => self.error(format!("最终图回读：{e}")),
+        }
+    }
+
+    fn error(&mut self, message: String) {
+        eprintln!("SR 诊断导出失败，原任务继续：{message}");
+        self.errors.push(message);
+    }
+}
+
 pub fn run_core(
     task_id: &str,
     input_bytes: &[u8],
@@ -481,7 +749,9 @@ pub fn run_core(
     let img = image::load_from_memory(input_bytes).map_err(|e| format!("解码输入图失败：{}", e))?;
     let (iw, ih) = img.dimensions();
     let rgba: RgbaImage = img.to_rgba8();
+    validate_working_set(iw, ih, cfg)?;
     let qa = analyze(&rgba);
+    let mut dump = SrDump::from_env(&qa, cfg.scale.max(1), out_path);
     // detail_weight<0 表示“自动”：前端只给保守基准，最终按本次输入的真实分析结果调节。
     // 显式内容模式/手动强度传正数，不在这里擅自改用户选择。
     let detail_weight = if cfg.detail_weight < 0.0 {
@@ -529,10 +799,6 @@ pub fn run_core(
 
     let src_long = iw.max(ih);
     let scale = cfg.scale.max(1);
-    /// 模型输出长边上限（融合的内存/时间预算）：>此值则预算下采样输入。
-    /// 6144：4K 输出用 ~4K 融合（几秒），8K 输出用 ~6K 融合。5090 32GB 远够，且 CPU 侧融合不爆。
-    const CAP: u32 = 6144;
-
     // 文档 §5：目标 ≤ 源长边 → 不跑超分，仅高质量重采样（可选修复留阶段三）
     if let Some(t) = cfg.target_long_edge {
         if t <= src_long {
@@ -544,21 +810,49 @@ pub fn run_core(
             let out_img: RgbaImage = if (tw, th) == (iw, ih) {
                 rgba.clone()
             } else {
-                imageops::resize(&rgba, tw, th, imageops::FilterType::Lanczos3)
+                resize_rgba(&rgba, tw, th)
             };
             progress(SrEvent::Stage {
                 stage: "编码输出".into(),
                 pct: 0.97,
             });
             let tmp = format!("{}.tmp", out_path);
-            save_image(
-                &out_img,
-                &tmp,
-                &cfg.output_format,
-                cfg.output_dpi.unwrap_or(72),
-                input_icc.as_deref(),
-            )?;
+            if cfg.bit_depth == 16
+                && !matches!(
+                    cfg.output_format.to_ascii_lowercase().as_str(),
+                    "jpeg" | "jpg"
+                )
+            {
+                let src = Array3::from_shape_fn((ih as usize, iw as usize, 4), |(y, x, c)| {
+                    rgba.get_pixel(x as u32, y as u32)[c] as f32 / 255.0
+                });
+                let resized = resize_array(src.view(), th as usize, tw as usize);
+                let out16 = ImageBuffer::from_fn(tw, th, |x, y| {
+                    Rgba(std::array::from_fn(|c| {
+                        (resized[(y as usize, x as usize, c)].clamp(0.0, 1.0) * 65535.0).round()
+                            as u16
+                    }))
+                });
+                save_image_16(
+                    &out16,
+                    &tmp,
+                    &cfg.output_format,
+                    cfg.output_dpi.unwrap_or(72),
+                    input_icc.as_deref(),
+                )?;
+            } else {
+                save_image(
+                    &out_img,
+                    &tmp,
+                    &cfg.output_format,
+                    cfg.output_dpi.unwrap_or(72),
+                    input_icc.as_deref(),
+                )?;
+            }
             std::fs::rename(&tmp, out_path).map_err(|e| format!("移动输出文件失败：{}", e))?;
+            if let Some(dump) = &mut dump {
+                dump.record_final(out_path);
+            }
             progress(SrEvent::Stage {
                 stage: "完成".into(),
                 pct: 1.0,
@@ -572,7 +866,7 @@ pub fn run_core(
                 tile_size_used: 0,
                 estimated_vram_mb: 0,
                 backend: "cpu(重采样)".into(),
-                pipeline: "目标≤原图，仅重采样(未跑超分)".into(),
+                pipeline: "目标≤原图，仅面积平均缩放(未跑超分)".into(),
                 quality: Some(qa),
                 fidelity: None,
                 analysis_path,
@@ -612,29 +906,14 @@ pub fn run_core(
         }
     }
 
-    // ---- §5 + CAP：决定喂给模型的输入长边，使输出 ≈ min(目标, CAP)，不爆内存 ----
-    let full_out = src_long.saturating_mul(scale);
-    let model_in_long: u32 = if full_out <= CAP {
-        src_long // 整图喂模型，质量最佳
-    } else {
-        // 预降输入使模型输出 ≈ min(target, CAP)
-        let want_out = cfg.target_long_edge.unwrap_or(CAP).min(CAP);
-        ((want_out as f32 / scale as f32).round() as u32).max(1)
-    };
-    let (miw, mih) = if model_in_long >= src_long {
-        (iw, ih)
-    } else {
-        let r = model_in_long as f32 / src_long as f32;
-        (
-            (iw as f32 * r).round().max(1.0) as u32,
-            (ih as f32 * r).round().max(1.0) as u32,
-        )
-    };
-    let model_rgba: RgbaImage = if (miw, mih) == (iw, ih) {
-        rgba.clone()
-    } else {
-        imageops::resize(&rgba, miw, mih, imageops::FilterType::Lanczos3)
-    };
+    // 模型输入保持原图尺寸；只允许最后一步改变输出尺寸。
+    let (miw, mih) = (iw, ih);
+    let model_rgba = rgba.clone();
+    if let Some(dump) = &mut dump {
+        dump.model_in = Some([miw, mih]);
+        dump.pre_downscaled = false;
+        dump.record("00-model-input", &model_rgba);
+    }
 
     // alpha plane（与模型输入同尺寸）
     let mut alpha: ImageBuffer<Luma<u8>, Vec<u8>> = ImageBuffer::new(miw, mih);
@@ -687,6 +966,9 @@ pub fn run_core(
                     ) {
                         Ok(rgb) if rgb.dim() == (mih as usize, miw as usize, 3) => {
                             model_rgba = array3_to_rgba(&rgb, &alpha);
+                            if let Some(dump) = &mut dump {
+                                dump.record("01-after-dejpg", &model_rgba);
+                            }
                             progress(SrEvent::Log {
                                 msg: "去压缩完成（JPEG 块效应已抑制）".into(),
                             });
@@ -791,6 +1073,9 @@ pub fn run_core(
     };
 
     // ---- 细节放大 + 双频段融合 ----
+    if let Some(dump) = &mut dump {
+        dump.record_rgb("02-main-up", &main_up, &alpha);
+    }
     let mut candidate_rejected_ratio = 0.0f32;
     let (mut fused, pipeline_desc): (Array3<f32>, &'static str) =
         if let (Some(da), Some((din, dout))) = (detail_arc.as_ref(), detail_names.as_ref()) {
@@ -848,41 +1133,39 @@ pub fn run_core(
                         stage: "融合(细节掩膜)".into(),
                         pct: 0.82,
                     });
-                    let mask = content_mask(&main_up);
-                    let proposed = mask.mapv(|v| v * detail_weight);
-                    let (mut w, rejected_ratio) =
-                        gate_candidate_weight(&main_up, &detail_up, &proposed);
-                    candidate_rejected_ratio = rejected_ratio;
-                    // 人像档：皮肤区细节权重 ×0.6（文档 §11——别把皮肤纹理/毛孔灌成砂纸）
-                    if !faces.is_empty() {
-                        let (oh, ow, _) = main_up.dim();
-                        let out_faces: Vec<crate::face::FaceBox> =
-                            faces.iter().map(|f| scale_face(f, scale)).collect();
-                        let fm = crate::face::face_mask(ow as u32, oh as u32, &out_faces, 24);
-                        w = ndarray::Zip::from(&w)
-                            .and(&fm)
-                            .map_collect(|&wv, &fv| wv * (1.0 - 0.4 * fv));
+                    let mut fused = main_up;
+                    candidate_rejected_ratio = crate::enhance2::fuse_guarded_strips(
+                        &mut fused,
+                        &detail_up,
+                        detail_weight,
+                        &|weight, start| {
+                            if faces.is_empty() {
+                                return;
+                            }
+                            let local: Vec<_> = faces
+                                .iter()
+                                .map(|f| {
+                                    let mut f = scale_face(f, scale);
+                                    f.y1 -= start as f32;
+                                    f.y2 -= start as f32;
+                                    f
+                                })
+                                .collect();
+                            let (h, w) = weight.dim();
+                            let mask = crate::face::face_mask(w as u32, h as u32, &local, 24);
+                            ndarray::Zip::from(weight)
+                                .and(&mask)
+                                .for_each(|w, &m| *w *= 1.0 - 0.4 * m);
+                        },
+                        &|f| {
+                            progress(SrEvent::Progress {
+                                pct: 0.84 + f * 0.07,
+                            })
+                        },
+                    );
+                    if let Some(dump) = &mut dump {
+                        dump.record_rgb("03-fused", &fused, &alpha);
                     }
-                    progress(SrEvent::Stage {
-                        stage: "融合(低频主色 + 高频细节)".into(),
-                        pct: 0.84,
-                    });
-                    // 融合是全图单线程 CPU 重活（两轮三通道模糊 + 逐像素混合），按阶段回报——否则进度条长时间钉在一个值上像卡死
-                    let mut fused = fuse_2band(&main_up, &detail_up, &w, &|f| {
-                        progress(SrEvent::Progress {
-                            pct: 0.84 + f * 0.04,
-                        });
-                    });
-                    progress(SrEvent::Stage {
-                        stage: "光晕抑制".into(),
-                        pct: 0.88,
-                    });
-                    fused = suppress_halos(&fused, &main_up, &mask);
-                    progress(SrEvent::Stage {
-                        stage: "质量守卫".into(),
-                        pct: 0.895,
-                    });
-                    fused = guard_detail_deviation(&fused, &main_up, &mask);
                     // 两个学习模型本身都带高频倾向，末端不再追加 USM；避免文字双边、皮肤砂纸和发丝假纹理。
                     progress(SrEvent::Progress { pct: 0.91 });
                     (fused, "主模型+细节模型(保守双频段融合+光晕抑制)")
@@ -901,12 +1184,10 @@ pub fn run_core(
             (main_up, "单模型直放大")
         };
 
-    // 海报/扁平插画无论单模型还是融合，都把源图硬边轻量回注；学习模型不能重画字形骨架与规则几何。
-    let poster_structure_protected = qa.content_type == "poster"
-        || (qa.content_type == "illustration" && qa.flat_ratio > 0.45)
-        || (qa.hard_edge_ratio > 0.055 && qa.flat_ratio > 0.50);
-    if poster_structure_protected {
-        protect_source_edges(&mut fused, &model_rgba, scale, 0.42);
+    // 所有内容都限制已有硬边附近的过冲，不掺插值基线、不重画字形。
+    protect_source_edges(&mut fused, &rgba, scale, 0.42);
+    if let Some(dump) = &mut dump {
+        dump.record_rgb("04-edge-protected", &fused, &alpha);
     }
 
     // ---- 人脸 ROI 增强（人像档；文档 §11 脸宽路由。在融合之后、转 RGBA 之前贴回）----
@@ -936,7 +1217,7 @@ pub fn run_core(
         ) {
             Ok(mut rep) => {
                 if protected_faces > 0 {
-                    rep.push_str(&format!("；{} 张已回注原图五官结构", protected_faces));
+                    rep.push_str(&format!("；{} 张已按原图邻域钳制五官过冲", protected_faces));
                 }
                 progress(SrEvent::Log { msg: rep.clone() });
                 face_report = Some(rep);
@@ -950,10 +1231,21 @@ pub fn run_core(
                 });
             }
         }
+        if let Some(dump) = &mut dump {
+            dump.record_rgb("05-faces", &fused, &alpha);
+        }
     }
 
-    // 所有学习型分支（包括可选人脸修复）结束后再做低频反投影，报告才代表最终像素。
-    // 每个 scale×scale 块只加同一残差，不会抹掉块内高频；海报/色块严格，照片更宽松。
+    progress(SrEvent::Stage {
+        stage: "平坦区去纹理".into(),
+        pct: 0.912,
+    });
+    smooth_flat_areas(&mut fused, &rgba);
+    if let Some(dump) = &mut dump {
+        dump.record_rgb("05b-flat-smoothed", &fused, &alpha);
+    }
+
+    // 学习型分支结束后，平滑低频残差连续回投；不再按 4×4 块加常数。
     progress(SrEvent::Stage {
         stage: "保真一致性校验".into(),
         pct: 0.915,
@@ -965,11 +1257,14 @@ pub fn run_core(
     };
     let fidelity = enforce_source_consistency(
         &mut fused,
-        &model_rgba,
+        &rgba,
         scale,
         consistency_strength,
         candidate_rejected_ratio,
     );
+    if let Some(dump) = &mut dump {
+        dump.record_rgb("06-consistency", &fused, &alpha);
+    }
 
     // ---- → RGBA（8 位或 16 位，专业印刷档可选 16 位无损）----
     let out_w = miw * scale;
@@ -988,17 +1283,6 @@ pub fn run_core(
             msg: "JPEG 不支持 16 位，已按 8 位输出".into(),
         });
     }
-    // alpha 放大（8/16 位路径共用）
-    let a_big = if has_transparency {
-        Some(imageops::resize(
-            &alpha,
-            out_w,
-            out_h,
-            imageops::FilterType::Lanczos3,
-        ))
-    } else {
-        None
-    };
     let (fw, fh) = match cfg.target_long_edge {
         Some(t) => target_dims(out_w, out_h, t),
         None => (out_w, out_h),
@@ -1007,30 +1291,44 @@ pub fn run_core(
         stage: "精确缩放".into(),
         pct: 0.95,
     });
+    let final_rgb = if (fw, fh) == (out_w, out_h) {
+        fused
+    } else {
+        let resized = resize_array(fused.view(), fh as usize, fw as usize);
+        drop(fused);
+        resized
+    };
+    // Alpha 与 RGB 使用相同倍率路径，避免振铃造成透明轮廓白边；保持浮点到编码。
+    let final_alpha = if has_transparency {
+        let a = Array3::from_shape_fn((mih as usize, miw as usize, 1), |(y, x, _)| {
+            alpha.get_pixel(x as u32, y as u32)[0] as f32 / 255.0
+        });
+        let big = resize_array(a.view(), out_h as usize, out_w as usize);
+        Some(if (fw, fh) == (out_w, out_h) {
+            big
+        } else {
+            resize_array(big.view(), fh as usize, fw as usize)
+        })
+    } else {
+        None
+    };
     progress(SrEvent::Stage {
         stage: "编码输出".into(),
         pct: 0.97,
     });
     let tmp = format!("{}.tmp", out_path);
     if use16 {
-        let mut full16: ImageBuffer<Rgba<u16>, Vec<u16>> = ImageBuffer::new(out_w, out_h);
-        for y in 0..out_h {
-            for x in 0..out_w {
-                let r = (fused[(y as usize, x as usize, 0)].clamp(0., 1.) * 65535.) as u16;
-                let g = (fused[(y as usize, x as usize, 1)].clamp(0., 1.) * 65535.) as u16;
-                let b = (fused[(y as usize, x as usize, 2)].clamp(0., 1.) * 65535.) as u16;
-                let a = match &a_big {
-                    Some(ab) => ab.get_pixel(x, y).0[0] as u16 * 257, // u8→u16 等比放大
-                    None => 65535,
-                };
-                full16.put_pixel(x, y, Rgba([r, g, b, a]));
-            }
-        }
-        let final16 = if (fw, fh) == (out_w, out_h) {
-            full16
-        } else {
-            imageops::resize(&full16, fw, fh, imageops::FilterType::Lanczos3)
-        };
+        let final16 = ImageBuffer::from_fn(fw, fh, |x, y| {
+            let a = final_alpha
+                .as_ref()
+                .map_or(1.0, |a| a[(y as usize, x as usize, 0)]);
+            Rgba([
+                (final_rgb[(y as usize, x as usize, 0)].clamp(0.0, 1.0) * 65535.0).round() as u16,
+                (final_rgb[(y as usize, x as usize, 1)].clamp(0.0, 1.0) * 65535.0).round() as u16,
+                (final_rgb[(y as usize, x as usize, 2)].clamp(0.0, 1.0) * 65535.0).round() as u16,
+                (a.clamp(0.0, 1.0) * 65535.0).round() as u16,
+            ])
+        });
         save_image_16(
             &final16,
             &tmp,
@@ -1039,29 +1337,19 @@ pub fn run_core(
             input_icc.as_deref(),
         )?;
     } else {
-        let mut full: RgbaImage = ImageBuffer::new(out_w, out_h);
-        for y in 0..out_h {
-            for x in 0..out_w {
-                let r = fused[(y as usize, x as usize, 0)].clamp(0., 1.) * 255.;
-                let g = fused[(y as usize, x as usize, 1)].clamp(0., 1.) * 255.;
-                let b = fused[(y as usize, x as usize, 2)].clamp(0., 1.) * 255.;
-                full.put_pixel(x, y, Rgba([r as u8, g as u8, b as u8, 255]));
-            }
-        }
-        if let Some(ab) = &a_big {
-            for y in 0..out_h {
-                for x in 0..out_w {
-                    full.get_pixel_mut(x, y).0[3] = ab.get_pixel(x, y).0[0];
-                }
-            }
-        }
-        let final_img: RgbaImage = if (fw, fh) == (out_w, out_h) {
-            full
-        } else {
-            imageops::resize(&full, fw, fh, imageops::FilterType::Lanczos3)
-        };
+        let final_image = ImageBuffer::from_fn(fw, fh, |x, y| {
+            let a = final_alpha
+                .as_ref()
+                .map_or(1.0, |a| a[(y as usize, x as usize, 0)]);
+            Rgba([
+                (final_rgb[(y as usize, x as usize, 0)].clamp(0.0, 1.0) * 255.0).round() as u8,
+                (final_rgb[(y as usize, x as usize, 1)].clamp(0.0, 1.0) * 255.0).round() as u8,
+                (final_rgb[(y as usize, x as usize, 2)].clamp(0.0, 1.0) * 255.0).round() as u8,
+                (a.clamp(0.0, 1.0) * 255.0).round() as u8,
+            ])
+        });
         save_image(
-            &final_img,
+            &final_image,
             &tmp,
             &cfg.output_format,
             cfg.output_dpi.unwrap_or(72),
@@ -1069,21 +1357,31 @@ pub fn run_core(
         )?;
     }
     std::fs::rename(&tmp, out_path).map_err(|e| format!("移动输出文件失败：{}", e))?;
+    if let Some(dump) = &mut dump {
+        dump.record_final(out_path);
+    }
 
     progress(SrEvent::Stage {
         stage: "完成".into(),
         pct: 1.0,
     });
     let mut final_pipeline = pipeline_desc.to_string();
-    if poster_structure_protected {
-        final_pipeline.push_str("；已回注原图文字/几何边缘");
-    }
-    if fw > out_w || fh > out_h {
-        final_pipeline.push_str(&format!(
-            "；神经超分至 {}×{}，再以 Lanczos 精确扩展至 {}×{}",
-            out_w, out_h, fw, fh
-        ));
-    }
+    final_pipeline.push_str(&format!("；模型输入为原图 {}×{}；整数 {}× 完成硬边/人脸防振铃钳制、平坦区去纹理、平滑残差一致性校正",
+        iw,ih,scale));
+    final_pipeline.push_str(&format!(
+        "；最终 {}×{}→{}×{}（{}）",
+        out_w,
+        out_h,
+        fw,
+        fh,
+        if (fw, fh) == (out_w, out_h) {
+            "整数尺寸直出"
+        } else if fw <= out_w && fh <= out_h {
+            "面积平均缩小"
+        } else {
+            "邻域钳制插值放大"
+        }
+    ));
     if use16 {
         final_pipeline.push_str("；16位输出容器（模型管线为8位源采样）");
     }
@@ -1091,7 +1389,7 @@ pub fn run_core(
         final_pipeline.push_str("；已保留输入 ICC 色彩配置");
     }
     final_pipeline.push_str(&format!(
-        "；保真守卫 {:.0}分(缩回误差 {:.2}%→{:.2}%，校正 {:.0}%，候选拒绝 {:.0}%)",
+        "；保真守卫 {:.0}分(缩回误差 {:.2}%→{:.2}%，修正像素 {:.0}%，候选拒绝 {:.0}%)",
         fidelity.score * 100.0,
         fidelity.source_mae_before * 100.0,
         fidelity.source_mae_after * 100.0,
@@ -1198,59 +1496,28 @@ fn scale_face(f: &crate::face::FaceBox, scale: u32) -> crate::face::FaceBox {
     }
 }
 
-/// Array3<f32>(0..1) → u8 RGBA（ROI 重采样中转，精度损失可接受）
-fn array3_to_img8(a: &Array3<f32>) -> RgbaImage {
-    let (h, w, _) = a.dim();
-    let mut img: RgbaImage = ImageBuffer::new(w as u32, h as u32);
-    for y in 0..h {
-        for x in 0..w {
-            let r = (a[(y, x, 0)].clamp(0., 1.) * 255.) as u8;
-            let g = (a[(y, x, 1)].clamp(0., 1.) * 255.) as u8;
-            let b = (a[(y, x, 2)].clamp(0., 1.) * 255.) as u8;
-            img.put_pixel(x as u32, y as u32, Rgba([r, g, b, 255]));
-        }
-    }
-    img
-}
-
 /// 把 ROI 结果重采样到目标尺寸（scale≠4 或生成式模型固定 512² 输出时对齐用）
 fn fit_array3(a: &Array3<f32>, tw: u32, th: u32) -> Array3<f32> {
     let (h, w, _) = a.dim();
     if w == tw as usize && h == th as usize {
         return a.clone();
     }
-    crate::face::rgba_to_array3(&imageops::resize(
-        &array3_to_img8(a),
-        tw,
-        th,
-        imageops::FilterType::Lanczos3,
-    ))
+    resize_array(a.view(), th as usize, tw as usize)
 }
 
-/// 海报结构保护：仅在原图已有的高对比边缘回注一部分 Lanczos 基线。
-/// 学习模型仍负责放大，但不能轻易重画字形骨架、细线和规则几何边界。
+/// 硬边附近只钳制原图 3×3 邻域范围；不混入插值基线。
 fn protect_source_edges(fused: &mut Array3<f32>, input: &RgbaImage, scale: u32, amount: f32) {
-    let (oh, ow, _) = fused.dim();
-    let expected_w = input.width().saturating_mul(scale);
-    let expected_h = input.height().saturating_mul(scale);
-    if ow as u32 != expected_w || oh as u32 != expected_h {
+    let (h, w, _) = fused.dim();
+    if amount <= 0.0
+        || w != input.width() as usize * scale as usize
+        || h != input.height() as usize * scale as usize
+    {
         return;
     }
-    let base_img = imageops::resize(input, ow as u32, oh as u32, imageops::FilterType::Lanczos3);
-    let base = crate::face::rgba_to_array3(&base_img);
-    let edge = hard_edge_mask(&base);
-    for y in 0..oh {
-        for x in 0..ow {
-            let w = (edge[(y, x)] * amount).clamp(0.0, 0.35);
-            for c in 0..3 {
-                fused[(y, x, c)] = fused[(y, x, c)] * (1.0 - w) + base[(y, x, c)] * w;
-            }
-        }
-    }
+    crate::enhance2::clamp_source_edges(fused, input);
 }
 
-/// 人脸原貌保护：把 Lanczos 放大的原始五官低频结构回注到神经超分结果。
-/// 这不是人脸生成，不会凭空补眼睫毛/毛孔；输入越小回注越强，优先避免身份和五官漂移。
+/// 人脸原貌保护也采用源邻域钳制，避免插值基线冲淡五官。
 fn protect_face_identity(
     fused: &mut Array3<f32>,
     input: &RgbaImage,
@@ -1258,40 +1525,44 @@ fn protect_face_identity(
     scale: u32,
     tiny_only: bool,
 ) -> usize {
-    let (oh, ow, _) = fused.dim();
-    let base_img = imageops::resize(input, ow as u32, oh as u32, imageops::FilterType::Lanczos3);
-    let base = crate::face::rgba_to_array3(&base_img);
-    let mut weight = Array2::<f32>::zeros((oh, ow));
-    let mut count = 0usize;
-    for face in faces {
-        if tiny_only && face.w() >= 128.0 {
+    let (h, w, _) = fused.dim();
+    let selected: Vec<_> = faces
+        .iter()
+        .filter(|f| !tiny_only || f.w() < 128.0)
+        .collect();
+    for face in &selected {
+        // 只为 ROI 分配掩膜，不分配整幅高清人脸权重图。
+        let f = scale_face(face, scale);
+        let x1 = (f.x1 - f.w() * 0.2 - 24.0).max(0.0) as usize;
+        let y1 = (f.y1 - f.h() * 0.3 - 24.0).max(0.0) as usize;
+        let x2 = ((f.x2 + f.w() * 0.2 + 24.0).ceil() as usize).min(w);
+        let y2 = ((f.y2 + f.h() * 0.3 + 24.0).ceil() as usize).min(h);
+        if x1 >= x2 || y1 >= y2 {
             continue;
         }
-        let amount = if face.w() < 128.0 {
-            0.52
-        } else if face.w() < 256.0 {
-            0.38
-        } else {
-            0.22
+        let local = crate::face::FaceBox {
+            x1: f.x1 - x1 as f32,
+            y1: f.y1 - y1 as f32,
+            x2: f.x2 - x1 as f32,
+            y2: f.y2 - y1 as f32,
+            score: f.score,
         };
-        let fm = crate::face::face_mask(ow as u32, oh as u32, &[scale_face(face, scale)], 24);
-        ndarray::Zip::from(&mut weight)
-            .and(&fm)
-            .for_each(|w, &m| *w = (*w).max(m * amount));
-        count += 1;
-    }
-    if count == 0 {
-        return 0;
-    }
-    for y in 0..oh {
-        for x in 0..ow {
-            let w = weight[(y, x)].clamp(0.0, 0.65);
-            for c in 0..3 {
-                fused[(y, x, c)] = fused[(y, x, c)] * (1.0 - w) + base[(y, x, c)] * w;
+        let mask = crate::face::face_mask((x2 - x1) as u32, (y2 - y1) as u32, &[local], 24);
+        for y in y1..y2 {
+            for x in x1..x2 {
+                if mask[(y - y1, x - x1)] <= 0.0 {
+                    continue;
+                }
+                let (low, high) = source_bounds(input, y / scale as usize, x / scale as usize);
+                for c in 0..3 {
+                    fused[(y, x, c)] = fused[(y, x, c)]
+                        .clamp(low[c] - EDGE_MARGIN, high[c] + EDGE_MARGIN)
+                        .clamp(0.0, 1.0);
+                }
             }
         }
     }
-    count
+    selected.len()
 }
 
 /// 人脸 ROI 增强主流程：按输入空间脸宽路由（文档 §11）
@@ -1417,7 +1688,7 @@ fn face_restore_roi(
     let (x1, y1, x2, y2) = crate::face::expand_box(f, 1.4, iw, ih);
     let (cw, ch) = (x2 - x1, y2 - y1);
     let crop = imageops::crop_imm(input, x1, y1, cw, ch).to_image();
-    let sq = imageops::resize(&crop, GS, GS, imageops::FilterType::Lanczos3);
+    let sq = resize_rgba(&crop, GS, GS);
     // NCHW RGB [-1,1]
     let mut t: Array4<f32> = Array4::zeros((1, 3, GS as usize, GS as usize));
     for y in 0..GS {
@@ -1572,12 +1843,12 @@ fn upscale_tiled(
             progress(SrEvent::Progress { pct });
         }
     }
-    let mut out_rgb = Array3::<f32>::zeros((out_h as usize, out_w as usize, 3));
+    // 累加缓冲原地归一化，避免再分配一整幅 4× RGB。
     for y in 0..out_h {
         for x in 0..out_w {
             let w = wsum[(y as usize, x as usize)];
             for c in 0..3 {
-                out_rgb[(y as usize, x as usize, c)] = if w > 0.0 {
+                acc[(y as usize, x as usize, c)] = if w > 0.0 {
                     (acc[(y as usize, x as usize, c)] / w).clamp(0., 1.)
                 } else {
                     0.0
@@ -1585,7 +1856,7 @@ fn upscale_tiled(
             }
         }
     }
-    Ok(out_rgb)
+    Ok(acc)
 }
 
 fn crop_rgb_padded(rgba: &RgbaImage, tx: u32, ty: u32, tw: u32, th: u32) -> Array3<f32> {
@@ -1709,6 +1980,100 @@ fn place_tile(
 mod tests {
     use super::*;
     use std::io::Cursor;
+
+    #[test]
+    fn p14_source_edges_clamp_model_overshoot() {
+        let src = ImageBuffer::from_fn(12, 8, |x, _| Rgba([if x < 6 { 40 } else { 190 }; 4]));
+        let mut out = Array3::from_elem((32, 48, 3), 1.2);
+        protect_source_edges(&mut out, &src, 4, 0.42);
+        assert!(
+            out[(16, 23, 0)] <= 192.0 / 255.0 + 1e-6,
+            "硬边只允许原图邻域最大值加 2/255 余量，得 {}",
+            out[(16, 23, 0)]
+        );
+    }
+
+    #[test]
+    fn p14_resample_only_area_alpha_and_sixteen_bit() {
+        let src: RgbaImage = ImageBuffer::from_fn(3, 1, |x, _| {
+            Rgba([
+                if x == 1 { 180 } else { 0 },
+                90,
+                120,
+                if x == 1 { 255 } else { 0 },
+            ])
+        });
+        let mut buf = Cursor::new(Vec::new());
+        src.write_to(&mut buf, image::ImageFormat::Png).unwrap();
+        for bit_depth in [8, 16] {
+            let cfg = EnhanceConfig {
+                scale: 4,
+                tile_size: 64,
+                tile_overlap: 16,
+                target_long_edge: Some(2),
+                detail_model_path: None,
+                detail_weight: 0.0,
+                dejpeg: "off".into(),
+                dejpeg_model_path: None,
+                bit_depth,
+                face_detect_model_path: None,
+                face_upscale_model_path: None,
+                face_restore: "identity".into(),
+                face_restore_model_path: None,
+                output_format: "png".into(),
+                output_dpi: Some(72),
+                emit_assets: false,
+            };
+            let out = format!("{}/p14-area-{bit_depth}.png", env!("OUT_DIR"));
+            let result = run_core(
+                &format!("p14-area-{bit_depth}"),
+                buf.get_ref(),
+                &out,
+                "missing-model-must-not-load",
+                &cfg,
+                &|_| {},
+            )
+            .unwrap();
+            assert_eq!((result.width, result.height), (2, 1));
+            assert_eq!(result.tiles, 0);
+            let image = image::open(out).unwrap();
+            if bit_depth == 16 {
+                assert_eq!(image.color(), image::ColorType::Rgba16);
+                let p = image.to_rgba16();
+                assert_eq!(p.get_pixel(0, 0)[3], 21845);
+                assert_eq!(p.get_pixel(1, 0)[3], 21845);
+            } else {
+                let p = image.to_rgba8();
+                assert_eq!(p.get_pixel(0, 0)[0], 60);
+                assert_eq!(p.get_pixel(1, 0)[0], 60);
+                assert_eq!(p.get_pixel(0, 0)[3], 85);
+                assert_eq!(p.get_pixel(1, 0)[3], 85);
+            }
+        }
+    }
+
+    #[test]
+    fn p14_working_set_checks_full_integer_intermediate() {
+        let mut cfg: EnhanceConfig = serde_json::from_value(serde_json::json!({
+            "scale":4,"tileSize":384,"tileOverlap":32,"targetLongEdge":8193,
+            "detailWeight":0.0,"outputFormat":"png","emitAssets":false
+        }))
+        .unwrap();
+        assert!(
+            validate_working_set(8192, 8192, &cfg).is_err(),
+            "完整 4× 工作集超 24GB 必须拒绝"
+        );
+        cfg.target_long_edge = Some(1024);
+        assert!(
+            validate_working_set(8192, 8192, &cfg).is_ok(),
+            "只缩小不分配 4× 工作集"
+        );
+        cfg.target_long_edge = Some(20000);
+        assert!(
+            validate_working_set(1024, 1024, &cfg).is_err(),
+            "最终像素数上限不得放宽"
+        );
+    }
 
     fn model(p: &str) -> String {
         format!("{}/../models/sr/{}", env!("CARGO_MANIFEST_DIR"), p)

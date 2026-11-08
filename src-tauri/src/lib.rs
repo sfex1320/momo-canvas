@@ -24,6 +24,7 @@ mod media_extract;
 mod model_cache;
 mod project_pack;
 mod sr;
+#[cfg(test)] mod sr_bench;
 mod vec;
 mod vec_score;
 mod dpapi;

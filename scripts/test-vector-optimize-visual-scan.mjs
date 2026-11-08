@@ -5,8 +5,10 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {createHash} from 'node:crypto';
 import {loadOptimizeApi,backend,fixtureRoot} from './vector-structure-optimize-utils.mjs';
+import {shardCases} from './qa/shard.mjs';
 const api=await loadOptimizeApi(),cache=path.resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p13-optguard'),out=path.resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/p13/p13-optguard');
-await fs.mkdir(cache,{recursive:true});await fs.mkdir(out,{recursive:true});
+const resultOut=path.resolve(process.env.MOMO_QA_OUT??out);
+await fs.mkdir(cache,{recursive:true});await fs.mkdir(out,{recursive:true});await fs.mkdir(resultOut,{recursive:true});
 const require=createRequire(path.resolve('package.json')),entry=(await fs.readdir('node_modules/.pnpm')).find(n=>/^@napi-rs\+canvas@1\./.test(n)),{createCanvas}=require(path.resolve('node_modules/.pnpm',entry,'node_modules/@napi-rs/canvas'));
 // 先跑已暴露的叠放锚点回归，再覆盖其余全部组合。
 const samples=[
@@ -38,11 +40,25 @@ async function comparison(file,images,difference,w,h){
  await fs.writeFile(path.join(out,file),canvas.toBuffer('image/png'));
 }
 const sources=['src/core/vectorRebuild/structured/optimize.ts','src/core/vectorRebuild/structured/render.ts','src/core/vectorRebuild/structured/drawing.ts','scripts/test-vector-optimize-visual-scan.mjs'],sourceSha256={};for(const file of sources)sourceSha256[file]=createHash('sha256').update(await fs.readFile(file)).digest('hex');
-const rows=[],failures=[],selected=process.argv.find(a=>a.startsWith('--sample='))?.slice(9),metrics=r=>({objects:api.svgStructure(r.svg).paths,anchors:api.svgStructure(r.svg).anchors,mae:r.metrics.color.maeRGB});
-for(const sample of samples.filter(s=>!selected||s.id===selected)){
- const input=await backend.decode(await fs.readFile(sample.file)),w=input.width,h=input.height;
- for(const layering of ['cutout','stacked'])for(const gradient of ['default','auto']){
-  const options={tolerance:1,layering,...(gradient==='auto'?{gradient:'auto'}:{})},key=sample.id+'-'+layering+'-'+gradient;let renders=0;
+const rows=[],failures=[],caseResults=[],selected=process.argv.find(a=>a.startsWith('--sample='))?.slice(9),metrics=r=>({objects:api.svgStructure(r.svg).paths,anchors:api.svgStructure(r.svg).anchors,mae:r.metrics.color.maeRGB});
+const cases=samples.filter(s=>!selected||s.id===selected).flatMap(sample=>['cutout','stacked'].flatMap(layering=>['default','auto'].map(gradient=>({sample,layering,gradient,key:sample.id+'-'+layering+'-'+gradient}))));
+assert.equal(cases.length,selected?4:32,'必须覆盖八图、两种分层与两种渐变设置');assert.equal(new Set(cases.map(c=>c.key)).size,cases.length,'用例标识必须唯一');
+const assigned=shardCases(cases);
+// 仅枚举标识，不运行其他片；用同一分片协议证明所有片合起来不重不漏。
+if(process.env.MOMO_QA_SHARD_COUNT!==undefined){
+ const originalIndex=process.env.MOMO_QA_SHARD_INDEX,union=[];
+ try{for(let index=0;index<Number(process.env.MOMO_QA_SHARD_COUNT);index++){process.env.MOMO_QA_SHARD_INDEX=String(index);union.push(...shardCases(cases).map(c=>c.key));}
+  assert.deepEqual(union.sort(),cases.map(c=>c.key).sort(),'所有分片的并集必须恰好覆盖原用例集合');
+ }finally{process.env.MOMO_QA_SHARD_INDEX=originalIndex;}
+}
+// 源码指纹、准备和覆盖检查每片执行，成本低，且便于独立复现；逐用例等价检查随所属用例执行。
+const writeCaseResults=()=>fs.writeFile(path.join(resultOut,'case-results.json'),JSON.stringify(caseResults,null,2));
+await writeCaseResults();let input,decodedSample;
+for(const {sample,layering,gradient,key}of assigned){
+ const failureStart=failures.length;
+ try{
+  if(decodedSample!==sample){input=await backend.decode(await fs.readFile(sample.file));decodedSample=sample;}
+  const w=input.width,h=input.height,options={tolerance:1,layering,...(gradient==='auto'?{gradient:'auto'}:{})};let renders=0;
   const counted={...backend,async renderToPixels(...args){renders++;return backend.renderToPixels(...args);}};
   // 一次真实前序管线保留原几何/标签，直接执行生产优化核，避免为开关对照重复量化、分件和拟合。
   let state;const before=await api.structuredRedraw({...input,options:{...options,structureOptimize:'off'}},counted,undefined,s=>state=s);
@@ -64,7 +80,9 @@ for(const sample of samples.filter(s=>!selected||s.id===selected)){
   }
   rows.push(row);await fs.writeFile(path.join(out,'visual-scan.json'),JSON.stringify({sourceSha256,rows,failures},null,2));console.log(JSON.stringify(row));
   await fs.writeFile(path.join(cache,key+'-after.svg'),after.svg);
- }
+  const errors=failures.slice(failureStart);caseResults.push({case:key,status:errors.length?'failed':'passed',...(errors.length?{error:errors.join('；')}:{})});
+ }catch(error){caseResults.push({case:key,status:'failed',error:error.stack??String(error)});throw error;}
+ finally{await writeCaseResults();}
 }
-assert.equal(rows.length,selected?4:32,'必须覆盖八图、两种分层与两种渐变设置');assert.deepEqual(failures,[],'可见块门或叠放收益回归，详见 visual-scan.json');
+assert.equal(rows.length,assigned.length,'本片必须覆盖全部已分配用例');assert.deepEqual(caseResults.map(r=>r.case),assigned.map(c=>c.key),'报告必须逐项覆盖本片用例');assert.deepEqual(failures,[],'可见块门或叠放收益回归，详见 visual-scan.json');
 console.log('PASS：'+rows.length+' 组真实图可见块检查及叠放收益基线');

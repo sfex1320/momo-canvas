@@ -11,11 +11,13 @@ import { svgStructure } from './metrics';
 import { compactStructuredResult, compactResultParts, structuredSvg, validateStructured, validatePartAdjustments, type StructuredCandidate } from '../structuredCandidate';
 import { applyManualEdits } from './manual';
 import type { PartFitter, ParallelFitDiagnostics } from './parallelFit';
+import { StructuredStageCache, retainedBytes, STRUCTURED_STAGE_CACHE_BYTES } from './stageCache';
 export { smoothingParameters } from './geometry';
 export const pointSliderTolerance=(value:number)=>Number((3-2.7*value/100).toFixed(6));
 export const tolerancePointSlider=(value:number)=>(3-value)/2.7*100;
 export interface RefitResult { candidate:StructuredCandidate; svg:string; parts:StructuredCandidate['parts']; elapsedMs:number; notes?:{parallelFit:ParallelFitDiagnostics} }
-interface Session { state:RefitIntermediate; result:StructuredRedrawResult; fingerprint:string; fitted:Map<string,DrawingPart>; verified:Set<string>; distances:WeakMap<import("./types").Point[],(p:import("./types").Point)=>number> }
+type SessionState=Omit<RefitIntermediate,'purified'>;
+interface Session { state:SessionState; result:StructuredRedrawResult; fingerprint:string; fitted:Map<string,DrawingPart>; verified:Set<string>; distances:WeakMap<import("./types").Point[],(p:import("./types").Point)=>number> }
 /** 仅内存检查点，距离函数缓存不可克隆；原始轮廓与已完成拟合保留。 */
 export type RefitCheckpoint=Omit<Session,'distances'>;
 const digest=async(value:string)=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value)))).map(v=>v.toString(16).padStart(2,'0')).join('');
@@ -40,32 +42,42 @@ export function replayMasks(candidate:StructuredCandidate,width:number,height:nu
 /** 最近两候选，取消时客户端保留检查点并 terminate Worker 立即打断同步拟合。 */
 export class StructuredRefitSessions {
   private sessions=new Map<string,Session>();
-  constructor(private parallelFit?: ((source:import('./types').DrawingSource,tolerance:number,smoothing?:number,onContour?:()=>void)=>Promise<DrawingPart>) & Partial<Pick<PartFitter,'diagnostics'|'fitSources'>>){}
+  private replaySources=new Map<string,string>();
+  constructor(private parallelFit?: ((source:import('./types').DrawingSource,tolerance:number,smoothing?:number,onContour?:()=>void)=>Promise<DrawingPart>) & Partial<Pick<PartFitter,'diagnostics'|'fitSources'>>, readonly stageCache=new StructuredStageCache()){}
   private fitDiagnostics():ParallelFitDiagnostics{return this.parallelFit?.diagnostics??{mode:'serial'};}
   private geometryDetail(){const d=this.fitDiagnostics();return `几何拟合：CPU ${d.mode==='parallel'?d.threads??1:1} 线程${d.reason?`（并行回退：${d.reason}）`:''}`;}
+  get retainedBytes(){return retainedBytes([...this.sessions.values()])+this.stageCache.bytes;}
+  release(id:string){this.sessions.delete(id);}
   get size(){return this.sessions.size;}
+  canRecover(candidate:StructuredCandidate){const source=this.replaySources.get(candidate.replay?.fingerprint??'');return !!source&&this.stageCache.has(source,'pixels');}
   has(id:string){return this.sessions.has(id);}
   checkpoint(id:string):RefitCheckpoint|undefined{const session=this.sessions.get(id);if(!session)return;const {distances:_,...checkpoint}=session;return checkpoint;}
   restore(id:string,checkpoint:RefitCheckpoint){this.remember(id,{...checkpoint,distances:new WeakMap()});}
   private remember(id:string,session:Session){this.sessions.delete(id);this.sessions.set(id,session);while(this.sessions.size>2)this.sessions.delete(this.sessions.keys().next().value!);}
   async run(id:string,input:StructuredRedrawInput,backend:RasterBackend,onProgress?:(p:StructuredProgress)=>void){
-    let state!:RefitIntermediate;const result=await structuredRedraw(input,backend,onProgress,s=>state=s,this.parallelFit?async(sources,tolerance)=>{
+    let state!:SessionState;const result=await structuredRedraw(input,backend,onProgress,({sources,completions,sourceLabels,masks})=>state={sources,completions,sourceLabels,masks},this.parallelFit?async(sources,tolerance)=>{
       let completed=0;const total=sources.reduce((n,s)=>n+s.geometries.length+s.laceEntries.reduce((n,e)=>n+e.contours.length,0),0),tick=()=>onProgress?.({stage:'几何',completed:++completed,total,detail:this.geometryDetail()});
       onProgress?.({stage:'几何',completed,total,detail:this.geometryDetail()});
       if(this.parallelFit!.fitSources)return this.parallelFit!.fitSources(sources,tolerance,undefined,tick);
       const parts:DrawingPart[]=[];for(const source of sources)parts.push(source.geometries.length>=1?await this.parallelFit!(source,tolerance,undefined,tick):fitDrawing([source],tolerance,undefined,undefined,tick)[0]);return parts;
-    }:undefined);
+    }:undefined,this.stageCache);
     Object.assign(result.timings,{parallelFit:this.fitDiagnostics()});
-    const compact=compactStructuredResult(result,result.plan.options.tolerance);
-    this.remember(id,{state,result,fingerprint:await originalFingerprint(result),fitted:new Map(),distances:new WeakMap(),verified:new Set([JSON.stringify(compact.parts.map(p=>[p.id,p.paths,p.paints]))])});return result;
+    // 草稿仍只支持现有三档；管线的连续容差可回传原始结果，不伪造可恢复草稿。
+    if(![.5,1,1.5].includes(result.plan.options.tolerance)){this.stageCache.trimTo(STRUCTURED_STAGE_CACHE_BYTES-retainedBytes([...this.sessions.values()]));return result;}
+    const compact=compactStructuredResult(result,result.plan.options.tolerance),fingerprint=await originalFingerprint(result),source=`${input.width}x${input.height}:${result.plan.sourceSha256}`;
+    if(!this.stageCache.has(source,'pixels'))this.stageCache.set(source,'pixels',{width:input.width,height:input.height,rgba:input.rgba});
+    this.replaySources.delete(fingerprint);this.replaySources.set(fingerprint,source);while(this.replaySources.size>32)this.replaySources.delete(this.replaySources.keys().next().value!);
+    this.remember(id,{state,result,fingerprint,fitted:new Map(),distances:new WeakMap(),verified:new Set([JSON.stringify(compact.parts.map(p=>[p.id,p.paths,p.paints]))])});
+    this.stageCache.trimTo(STRUCTURED_STAGE_CACHE_BYTES-retainedBytes([...this.sessions.values()]));return result;
   }
   async refit(id:string,raw:StructuredCandidate,patch:PartAdjustments,backend:RasterBackend,onProgress?:(p:StructuredProgress)=>void,input?:StructuredRedrawInput,qualityParts?:string[]):Promise<RefitResult>{
     const start=performance.now(),candidate=validateStructured(raw);
     patch=validatePartAdjustments(patch,candidate.parts.map(p=>p.id));
     let session=this.sessions.get(id);
     if(!session){
+      const source=this.replaySources.get(candidate.replay?.fingerprint??'');
+      input??=source?this.stageCache.get<import('./types').RasterPixels>(source,'pixels')?.value:undefined;
       if(!input)throw Error('结构化会话缓存缺失');
-      onProgress?.({stage:'主色',completed:0,total:8});
       await this.run(id,{...input,options:candidate.options,structureCorrections:candidate.corrections,masks:replayMasks(candidate,input.width,input.height)},backend,onProgress);
       session=this.sessions.get(id)!;
     }
@@ -124,6 +136,7 @@ export class StructuredRefitSessions {
     const next=validateStructured({...candidate,compute:checked.report,...(candidate.manualEdits?{manualEdits}:{}),adjustments,refitMetrics,parts:candidate.parts.map(p=>({...p,paths:compact.parts.find(q=>q.id===p.id)!.paths,paints:compact.parts.find(q=>q.id===p.id)!.paints,anchors:compact.parts.find(q=>q.id===p.id)!.anchors})),metrics:{...candidate.metrics,anchors:compact.metrics.anchors,coreMissing:core.coreMissingBlackPixels,coreExtra:core.coreExtraBlackPixels,coreBlackPixels:core.coreBlackPixels,coreColorPixels:core.coreColorPixels}});
     session.verified.add(JSON.stringify(next.parts.map(p=>[p.id,p.paths,p.paints])));if(session.verified.size>64)session.verified.delete(session.verified.values().next().value!);
     onProgress?.({stage:'输出',completed:changed.length+1,total:changed.length+1});
+    this.stageCache.trimTo(STRUCTURED_STAGE_CACHE_BYTES-retainedBytes([...this.sessions.values()]));
     return {candidate:next,svg:structuredSvg(next,result.plan.width,result.plan.height),parts:next.parts.filter(p=>changed.includes(p.id)),elapsedMs:performance.now()-start,notes:{parallelFit:this.fitDiagnostics()}};
   }
 }

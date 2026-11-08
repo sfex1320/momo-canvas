@@ -5,7 +5,7 @@ import {join} from 'node:path';
 import {realHarness,evidence} from './test-parts-perf-real-runtime.mjs';
 const result={};let h;
 try{
- h=await realHarness('completion',{plugin:{name:'inspect-structured-session-lifetime',enforce:'pre',transform(code,id){if(id.replaceAll('\\','/').split('?')[0].endsWith('/structured/client.ts'))return code+'\nexport const __sessionStats=()=>({workers:workers.size,checkpoints:checkpoints.size,busy:[...workers.values()].filter(e=>e.busy).length});';}}});
+ h=await realHarness('completion',{plugin:{name:'inspect-structured-session-lifetime',enforce:'pre',transform(code,id){if(id.replaceAll('\\','/').split('?')[0].endsWith('/structured/client.ts'))return code+'\nexport const __sessionStats=()=>({workers:workers.size,checkpoints:checkpoints.size,busy:[...workers.values()].filter(e=>e.busy).length});\nexport const __discardSessionSource=id=>discard(sourceFor(id));';}}});
  result.worker=await h.page.evaluate(async()=>{
   const client=await import('/src/core/vectorRebuild/structured/client.ts');
   if(typeof client.prepareStructuredOutput!=='function')throw Error('完成结果尚未交给独立 Worker');
@@ -17,8 +17,8 @@ try{
   const input={width,height,rgba,options:{gradient:'off',layering:'cutout',tolerance:1,computeDevice:'cpu',partEngine:'geometry',colorCount:4}};
   const result=await structuredRedraw(input,createOffscreenRasterBackend());
   const request={result,tolerance:1,background:null,masks:[],semantic:false},expected=await local.prepareStructuredOutputLocal(request);
-  const Original=window.Worker,live=new Set();let created=0;
-  window.Worker=class extends Original{constructor(...args){super(...args);live.add(this);created++;}terminate(){live.delete(this);super.terminate();}};
+  const Original=window.Worker,live=new Set(),releaseMessages=[];let created=0;
+  window.Worker=class extends Original{constructor(...args){super(...args);live.add(this);created++;}postMessage(...args){if(args[0]?.type==='release')releaseMessages.push(args[0].candidateId);return super.postMessage(...args);}terminate(){live.delete(this);super.terminate();}};
   try{
     const stages=[],actual=await client.prepareStructuredOutput(request,{onProgress:p=>stages.push(p)});
     if(actual.svg!==expected.svg||JSON.stringify(actual.structured)!==JSON.stringify(expected.structured)||actual.bytes.length!==expected.bytes.length||!actual.bytes.every((n,i)=>n===expected.bytes[i]))throw Error('Worker/原收尾输出字节不同');
@@ -30,8 +30,14 @@ try{
     for(let i=0;i<3;i++){await client.startStructuredRedraw(input,{candidateId:'qa-session-'+i}).promise;sessions.push(client.__sessionStats());}
     if(sessions.some(s=>s.workers>2||s.checkpoints>2||s.busy))throw Error('拟合会话或检查点无界增长');
     for(let i=0;i<3;i++)client.releaseStructuredSession('qa-session-'+i);
-    const released=client.__sessionStats();if(released.workers||released.checkpoints||live.size)throw Error('显式释放后仍持有会话/检查点');
-    return {created,live:live.size,stages,cancelled,invalid,sessions,released,svgChars:actual.svg.length,pngBytes:actual.bytes.length,byteIdentical:true};
+    const released=client.__sessionStats(),releasedCache=client.structuredCacheStats();
+    if(released.checkpoints||released.busy||released.workers!==1||live.size!==1||releasedCache.workerCount!==1)throw Error('显式释放后检查点、忙碌状态或常驻 Worker 数量不正确');
+    if(JSON.stringify(releaseMessages)!==JSON.stringify(['qa-session-0','qa-session-1','qa-session-2']))throw Error('未向 Worker 发送全部候选的会话释放消息');
+    if(!Number.isFinite(releasedCache.totalBytes)||!Number.isFinite(releasedCache.limitBytes)||releasedCache.totalBytes<0||releasedCache.limitBytes<=0||releasedCache.totalBytes>releasedCache.limitBytes)throw Error('结构化缓存保留字节超限或统计无效');
+    client.__discardSessionSource('qa-session-0');
+    const discarded=client.__sessionStats(),discardedCache=client.structuredCacheStats();
+    if(discarded.workers||discarded.checkpoints||discarded.busy||live.size||discardedCache.workerCount||discardedCache.imageCount||discardedCache.workerBytes||discardedCache.inputBytes||discardedCache.totalBytes!==discardedCache.checkpointBytes)throw Error('丢弃图片缓存后 Worker 或缓存统计未归零');
+    return {created,live:live.size,stages,cancelled,invalid,sessions,released,releasedCache,releaseMessages,discarded,discardedCache,svgChars:actual.svg.length,pngBytes:actual.bytes.length,byteIdentical:true};
   }finally{for(const w of live)w.terminate();window.Worker=Original;}
  });
  assert.equal(result.worker.byteIdentical,true);assert.equal(result.worker.live,0);assert.ok(result.worker.stages.every(p=>p.startsWith('保存结果')));assert.deepEqual(h.errors,[]);

@@ -11,6 +11,10 @@ async function openProfessional(page) {
 async function proMore(page) {
  const more=page.locator('[data-vr-redraw-more]');if(!await more.evaluate(el=>el.open))await more.locator(':scope > summary').click();
 }
+async function waitProperty(page,locator,property,value){
+ const element=await locator.elementHandle();
+ try{await page.waitForFunction(([el,key,expected])=>el[key]===expected,[element,property,value],{timeout:15000});}finally{await element?.dispose();}
+}
 /** 实际 React + 已安装系统 Chrome；仅合成数据和可控持久宿主，不运行桌面/引擎。 */
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -80,9 +84,9 @@ export async function runUi(){
     await page.getByLabel('测点不确定度',{exact:true}).fill('');await page.getByLabel('测点不确定度',{exact:true}).press('Tab');
     assert.equal(await page.evaluate(()=>window.draft.referenceRedrawEditor.plan.objects[0].surfaces[0].points[0].uncertaintyPx),null,'数值控件清空仍表示未知，不能变为0或恢复旧数值');
     await page.evaluate(()=>window.reopen());await page.waitForFunction(()=>window.draft.referenceRedrawEditor.plan.objects[0].surfaces[0].points[0].model?.[1]===14);
-    await page.evaluate(()=>window.freeze(true));assert.equal(await page.getByRole('button',{name:'添加对应点',exact:true}).isDisabled(),true);await page.evaluate(()=>window.freeze(false));
-    await page.getByLabel('确认当前母版形状').check();await page.locator('[data-vr-master-details] > summary').click({position:{x:5,y:8}});await page.getByLabel('母版版本').fill('2');assert.equal(await page.getByLabel('确认当前母版形状').isChecked(),false);await page.getByText(/母版几何\/版本已变化/).waitFor();
-    await page.getByRole('button',{name:'已核对当前母版与对应点，重新绑定',exact:true}).click();assert.equal(await page.getByText(/母版几何\/版本已变化/).count(),0);
+    await page.evaluate(()=>window.freeze(true));await waitProperty(page,page.getByRole('button',{name:'添加对应点',exact:true}),'disabled',true);assert.equal(await page.getByRole('button',{name:'添加对应点',exact:true}).isDisabled(),true);await page.evaluate(()=>window.freeze(false));await waitProperty(page,page.getByRole('button',{name:'添加对应点',exact:true}),'disabled',false);
+    await page.getByLabel('确认当前母版形状').check();await page.locator('[data-vr-master-details] > summary').click({position:{x:5,y:8}});await page.getByLabel('母版版本').fill('2');await waitProperty(page,page.getByLabel('确认当前母版形状'),'checked',false);assert.equal(await page.getByLabel('确认当前母版形状').isChecked(),false);await page.getByText(/母版几何\/版本已变化/).waitFor();
+    await page.getByRole('button',{name:'已核对当前母版与对应点，重新绑定',exact:true}).click();await page.getByText(/母版几何\/版本已变化/).waitFor({state:'detached'});assert.equal(await page.getByText(/母版几何\/版本已变化/).count(),0);
     await page.getByRole('button',{name:'1×',exact:true}).click();await page.screenshot({path:path.join(out,'ui','wide.png'),fullPage:true});
     await page.getByRole('button',{name:'删除对应点 1',exact:true}).click();assert.equal(await page.evaluate(()=>window.draft.referenceRedrawEditor.plan.objects[0].surfaces[0].points.length),0);
     await page.locator('input[type=file]').setInputFiles({name:'synth.svg',mimeType:'image/svg+xml',buffer:Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M0 0L10 0L10 10Z"/></svg>')});
@@ -92,9 +96,9 @@ export async function runUi(){
     const delayed={name:'delayed.svg',mimeType:'image/svg+xml',buffer:Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10"/></svg>')};
     for(const mode of ['cancel','freeze','reference']){
       await page.locator('input[type=file]').setInputFiles(delayed);await page.waitForFunction(()=>!!window.deliverFile);
-      if(mode==='cancel')await page.getByRole('button',{name:'取消导入',exact:true}).click();else if(mode==='freeze')await page.evaluate(()=>window.freeze(true));else await page.evaluate(()=>window.swapRef());
+      if(mode==='cancel')await page.getByRole('button',{name:'取消导入',exact:true}).click();else if(mode==='freeze'){await page.evaluate(()=>window.freeze(true));await waitProperty(page,page.getByRole('button',{name:'添加对应点',exact:true}),'disabled',true);}else await page.evaluate(()=>window.swapRef());
       await page.evaluate(async()=>{await window.deliverFile();delete window.deliverFile;});await page.getByRole('alert').filter({hasText:/取消|变化/}).waitFor();assert.equal(await page.evaluate(()=>window.draft.referenceRedrawEditor.plan.objects.length),2);
-      if(mode==='freeze')await page.evaluate(()=>window.freeze(false));if(mode==='reference')await page.evaluate(()=>window.restoreRef());
+      if(mode==='freeze'){await page.evaluate(()=>window.freeze(false));await waitProperty(page,page.getByRole('button',{name:'添加对应点',exact:true}),'disabled',false);}if(mode==='reference')await page.evaluate(()=>window.restoreRef());
     }
     for(const theme of ['light','dark','black']){await page.locator('html').evaluate((e,t)=>e.setAttribute('data-theme',t),theme);await page.setViewportSize({width:360,height:900});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));}
     await page.screenshot({path:path.join(out,'ui','narrow.png'),fullPage:true});
@@ -144,7 +148,7 @@ export async function runLargeReferenceUi(){
     const oldImg=await img.getAttribute('src'),beforeAlias=await dragStart();await page.mouse.move(beforeAlias.x+20,beforeAlias.y+15,{steps:5});await page.evaluate(()=>window.largeAlias());await page.mouse.up();
     assert.deepEqual(await page.evaluate(()=>window.largeDraft.referenceRedrawEditor.plan.objects[0].surfaces[0].points[0].reference),committed,'same hash/dim但src变动必须拒绝旧drag');
     assert.deepEqual(await page.evaluate(()=>window.perfStats.swapImages),[0],'src变化的第一个React commit必须撤下旧预览');await img.waitFor();assert.notEqual(await img.getAttribute('src'),oldImg);
-    const freezeStart=await dragStart();await page.mouse.move(freezeStart.x+15,freezeStart.y+10,{steps:5});await page.evaluate(()=>window.largeFreeze(true));await page.mouse.up();assert.deepEqual(await page.evaluate(()=>window.largeDraft.referenceRedrawEditor.plan.objects[0].surfaces[0].points[0].reference),committed);await page.evaluate(()=>window.largeFreeze(false));
+    const freezeStart=await dragStart();await page.mouse.move(freezeStart.x+15,freezeStart.y+10,{steps:5});await page.evaluate(()=>window.largeFreeze(true));await waitProperty(page,page.getByRole('button',{name:'创建矩形母版',exact:true}),'disabled',true);await page.mouse.up();assert.deepEqual(await page.evaluate(()=>window.largeDraft.referenceRedrawEditor.plan.objects[0].surfaces[0].points[0].reference),committed);await page.evaluate(()=>window.largeFreeze(false));await waitProperty(page,page.getByRole('button',{name:'创建矩形母版',exact:true}),'disabled',false);
     const geometryStart=await dragStart();await page.mouse.move(geometryStart.x+15,geometryStart.y+10,{steps:5});await page.evaluate(()=>window.largeGeometry());await page.mouse.up();assert.deepEqual(await page.evaluate(()=>window.largeDraft.referenceRedrawEditor.plan.objects[0].surfaces[0].points[0].reference),committed);
     const guard=await page.evaluate(()=>window.exerciseInputGuard());assert.deepEqual(guard,{available:true,same:true,sourceSrc:false,refSrc:false,revision:false,refHash:false});
     await page.getByRole('button',{name:'创建矩形母版',exact:true}).click();await page.waitForFunction(()=>window.largeDraft.referenceRedrawEditor.plan.objects.length===2);

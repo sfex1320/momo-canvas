@@ -2,16 +2,34 @@
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {resolve,join} from 'node:path';
-import {dependencies,orderTests,classifyExit,nativeGroups,classifyContinuous,historicalFailures,continuousKnownFailures,testExecutionPolicy,runWithTimingRetry} from './qa/p13-integ-policy.mjs';
+import {dependencies,orderTests,classifyExit,nativeGroups,classifyContinuous,historicalFailures,continuousKnownFailures,testExecutionPolicy,runWithTimingRetry,testOverrides} from './qa/p13-integ-policy.mjs';
 assert.equal(Object.keys(historicalFailures).filter(n=>n!=='test-run-task-coverage.mjs').length,11);assert.equal(continuousKnownFailures.length,6);
 const root=process.cwd(),cache=resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p13-integ-driver');
-const env={...process.env,MOMO_QA_CACHE:join(cache,'config-cache'),MOMO_QA_EVIDENCE:join(cache,'config-evidence'),MOMO_QA_DIST:join(cache,'config-dist'),MOMO_QA_BASELINE_REF:'38cbc0a6de3cd379e12c9cc4d1cf4e0502fcbe4c',MOMO_QA_PORT:'1485'};
-function list(e){const r=spawnSync(process.execPath,['scripts/run-p13-integ.mjs','--list'],{env:e,encoding:'utf8',windowsHide:true});assert.equal(r.status,0,r.stderr);return JSON.parse(r.stdout);}
-const plan=list(env);assert.equal(plan.cache,env.MOMO_QA_CACHE);assert.equal(plan.evidence,env.MOMO_QA_EVIDENCE);assert.equal(plan.dist,env.MOMO_QA_DIST);assert.equal(plan.baseline,env.MOMO_QA_BASELINE_REF);assert.equal(plan.port,1485);
+const env={...process.env,MOMO_QA_CACHE:join(cache,'config-cache'),MOMO_QA_EVIDENCE:join(cache,'config-evidence'),MOMO_QA_DIST:join(cache,'config-dist'),MOMO_QA_BASELINE_REF:'38cbc0a6de3cd379e12c9cc4d1cf4e0502fcbe4c',MOMO_QA_PORT:process.env.MOMO_QA_PORT??'1510'};
+function list(e){const r=spawnSync(process.execPath,['scripts/run-p13-integ.mjs','--list'],{env:e,encoding:'utf8',windowsHide:true,maxBuffer:16*1024*1024});assert.equal(r.status,0,r.stderr);return JSON.parse(r.stdout);}
+const plan=list(env);assert.equal(plan.cache,env.MOMO_QA_CACHE);assert.equal(plan.evidence,env.MOMO_QA_EVIDENCE);assert.equal(plan.dist,env.MOMO_QA_DIST);assert.equal(plan.baseline,env.MOMO_QA_BASELINE_REF);assert.equal(plan.port,Number(env.MOMO_QA_PORT));
 const defaults={...env};for(const key of ['MOMO_QA_CACHE','MOMO_QA_EVIDENCE','MOMO_QA_DIST','MOMO_QA_BASELINE_REF'])delete defaults[key];const p=list(defaults);assert.equal(p.cache,resolve('work/build-cache/p13-integ'));assert.equal(p.evidence,p.cache);assert.equal(p.dist,join(p.cache,'dist'));
-const names=plan.tests.map(t=>t.script);for(const [name,deps]of Object.entries(dependencies))for(const dep of deps){assert.ok(names.indexOf(dep)>=0&&names.indexOf(dep)<names.indexOf(name),dep+' 必须先于 '+name);const subset=orderTests([name]);assert.ok(subset.indexOf(dep)<subset.indexOf(name));}
-for(const name of ['test-vector-continuous-gradient','test-vector-continuous-gradient-real','test-vector-gradient-narrow-band','test-vector-gradient-cache','test-vector-optimize-visual-scan','test-vector-optimize-visible-blocks','test-vector-vguard-rollback','test-vector-structure-optimize-fallback','test-vector-structure-optimize-fallback-ui','test-vector-structure-optimize-alpha-real','test-vector-structure-optimize-ui','test-parts-text-quality','test-parts-text-quality-runtime','test-parts-text-color-real'])assert.ok(names.includes(name+'.mjs'),name+' 不得漏测');
-for(const [script,group]of Object.entries(nativeGroups))assert.equal(plan.tests.find(t=>t.script===script)?.group,group);
+function listed(plan,script){
+ const rows=plan.tests.filter(t=>t.baseScript===script||t.script===script||t.script.startsWith(script+'#shard-')),shards=testOverrides[script]?.shards;
+ if(shards){
+  const count=typeof shards==='number'?shards:shards[plan.speed];
+  assert.deepEqual(rows.map(t=>t.script),Array.from({length:count},(_,i)=>script+'#shard-'+(i+1)+'-of-'+count),script+' 的分片不得漏测、重复或保留原名');
+ }else assert.deepEqual(rows.map(t=>t.script),[script],script+' 不得漏测或重复');
+ return rows;
+}
+for(const [script,options]of Object.entries(testOverrides))if(options.shards)listed(plan,script);
+for(const [name,deps]of Object.entries(dependencies))for(const dep of deps){
+ const consumers=listed(plan,name).map(t=>plan.tests.indexOf(t)),producers=listed(plan,dep).map(t=>plan.tests.indexOf(t));
+ assert.ok(Math.max(...producers)<Math.min(...consumers),dep+' 的全部分片必须先于 '+name);
+ const subset=orderTests([name]);assert.ok(subset.indexOf(dep)<subset.indexOf(name));
+}
+for(const pixel of listed(plan,'test-parts-pixel-worker.mjs')){assert.equal(pixel.lane,'browser','依赖采集钩子不得使普通 Vite 测试误入原生独占队');assert.ok(!plan.inputSets[pixel.inputs.fileSet].some(f=>f.startsWith('src-tauri/')),'纯浏览器测试不得因采集钩子附加 Rust 输入');}
+for(const driver of listed(plan,'test-p13-integ-driver.mjs')){assert.equal(driver.lane,'cpu','策略说明中的工具名不得让驱动自测误入原生独占队');assert.ok(!plan.inputSets[driver.inputs.fileSet].some(f=>f.startsWith('src-tauri/')));}
+for(const name of ['test-vector-continuous-gradient','test-vector-continuous-gradient-real','test-vector-gradient-narrow-band','test-vector-gradient-cache','test-vector-optimize-visual-scan','test-vector-optimize-visible-blocks','test-vector-vguard-rollback','test-vector-structure-optimize-fallback','test-vector-structure-optimize-fallback-ui','test-vector-structure-optimize-alpha-real','test-vector-structure-optimize-ui','test-parts-text-quality','test-parts-text-quality-runtime','test-parts-text-color-real'])listed(plan,name+'.mjs');
+for(const [script,group]of Object.entries(nativeGroups))for(const row of listed(plan,script))assert.equal(row.group,group);
+const guardedScript='test-vector-continuous-gradient-real.mjs',guardedShard=listed(plan,guardedScript)[0];
+for(const tests of [plan.tests.filter(t=>t!==guardedShard),[...plan.tests,guardedShard],[...plan.tests,{...guardedShard,script:guardedScript}]])assert.throws(()=>listed({...plan,tests},guardedScript),assert.AssertionError,'漏片、重复片或原名不得通过清单检查');
+assert.throws(()=>listed({...plan,tests:plan.tests.filter(t=>t.script!=='test-vector-continuous-gradient.mjs')},'test-vector-continuous-gradient.mjs'),assert.AssertionError,'未分片测试漏测也必须拒绝');
 assert.equal(classifyExit('test-parts-mask.mjs',{code:1},'ENOENT notext-p02.png'),'expected-failure');assert.equal(classifyExit('test-parts-mask.mjs',{code:0},''),'passed');assert.equal(classifyExit('test-parts-mask.mjs',{code:1},'AssertionError: 产品回归'),'failed');assert.equal(classifyExit('test-parts-mask.mjs',{code:124,timedOut:true},'ENOENT notext-p02.png'),'failed');assert.equal(classifyExit('any',{code:null,notRun:'缺环境'},''),'not-run');assert.equal(classifyExit('any',{code:1},'ENOENT'),'failed');
 const bad=spawnSync(process.execPath,['scripts/run-p13-integ.mjs','--list'],{env:{...env,MOMO_QA_CACHE:'C:/outside'},encoding:'utf8',windowsHide:true});assert.equal(bad.status,1);assert.match(bad.stderr,/当前 G 盘工作区/);
 const known=[{group:'qihang/2',gates:['mae']}],matrix={rows:['qihang','frame','vertical','newyear','arch'].flatMap(name=>['auto',2,4,8].map(colorCount=>({name,colorCount,gates:{mae:name!=='qihang'||colorCount!==2}}))),failures:['qihang/2: mae'],exits:['qihang','frame','vertical','newyear','arch'].map(name=>({name,exitCode:name==='qihang'?1:0}))};
@@ -19,6 +37,9 @@ assert.equal(classifyContinuous(matrix,'',{code:1},known).status,'expected-failu
 console.log('驱动配置、生产依赖、W14/W16/W17/W18清单、真实环境分组与严格失败分类：通过');
 
 assert.equal(testExecutionPolicy('test-vector-structured-refit.mjs').timeoutMs,600000);
+assert.ok(testExecutionPolicy('test-vector-structured-stage-cache.mjs').timeoutMs>=2700000,'约 2000 秒的阶段缓存检查应留足余量');
+for(const script of ['test-vector-optimize-visual-scan.mjs','test-vector-continuous-gradient-real.mjs','test-vector-structured-stage-cache.mjs','test-vector-structured-stage-cache-limit.mjs'])for(const row of listed(plan,script))assert.notEqual(row.lane,'serial','只有耗时长或导入只读基线不得独占：'+row.script);
+for(const script of ['test-parts-core-perf-runtime.mjs','test-vector-structured-stage-cache-bench.mjs','test-vector-reference-redraw-budget.mjs'])for(const row of listed(plan,script))assert.equal(row.lane,'serial','真实计时检查必须保留独占：'+row.script);
 assert.equal(testExecutionPolicy('test-vector-optimize-visual-scan.mjs').timeoutMs,3600000,'32组大图实测超过30分钟，驱动须覆盖完整扫描');
 const sensitive='test-vector-reference-redraw-budget.mjs';assert.equal(testExecutionPolicy(sensitive).timingSensitive,true);
 for(const exits of [[1,0],[1,1],[0]]){

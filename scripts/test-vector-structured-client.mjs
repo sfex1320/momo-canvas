@@ -12,11 +12,11 @@ globalThis.Worker=class{
  reply(id){this.onmessage?.({data:{type:'result',result:{id},checkpoint:{id}}});}
 };
 try{
- const a=api.startStructuredRedraw({}, {candidateId:'a'});pool[0].reply('a');await a.promise;
- const b=api.startStructuredRedraw({}, {candidateId:'b'});pool[1].reply('b');await b.promise;
+ const a=api.startStructuredRedraw({}, {candidateId:'a',sourceHash:'image-a'});pool[0].reply('a');await a.promise;
+ const b=api.startStructuredRedraw({}, {candidateId:'b',sourceHash:'image-b'});pool[1].reply('b');await b.promise;
  const options={recover:async()=>{throw Error('协议测试不可恢复原图');}};
  const pendingA=api.startRefitParts('a',{}, {},options),pendingB=api.startRefitParts('b',{}, {},options);
- const c=api.startStructuredRedraw({}, {candidateId:'c'});pool[2].reply('c');await c.promise;
+ const c=api.startStructuredRedraw({}, {candidateId:'c',sourceHash:'image-c'});pool[2].reply('c');await c.promise;
  assert.equal(!!pool[0].terminated,false,'淘汰主线程检查点不得终止正在调节的 a Worker');
  assert.equal(!!pool[1].terminated,false,'不得影响正在调节的 b Worker');
  pool[0].reply('a');await pendingA.promise;pool[1].reply('b');await pendingB.promise;

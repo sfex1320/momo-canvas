@@ -3,7 +3,7 @@
 //! 全部是确定性的像素/数值运算，不碰 ort、不碰 IO，便于 `cargo test` 独立验证。
 //! sr.rs 在「标准/专业」预设下调用这些函数做主模型(NomosWebPhoto)+细节模型(UltraSharp)融合。
 use image::{ImageBuffer, Luma, RgbaImage};
-use ndarray::{Array2, Array3};
+use ndarray::{s, Array2, Array3, ArrayView3};
 use serde::Serialize;
 
 /* ============================ 质量分析（§4.2）============================ */
@@ -42,7 +42,7 @@ pub struct FidelityReport {
     pub source_mae_before: f32,
     /// 低频残差回投后的平均绝对误差。
     pub source_mae_after: f32,
-    /// 实际进行低频校正的源像素块比例。
+    /// 实际被修正的输出像素比例；保留字段名兼容旧稿。
     pub corrected_block_ratio: f32,
     /// 细节候选因色偏、反相边缘或异常高频而被削弱的像素比例。
     pub candidate_rejected_ratio: f32,
@@ -787,11 +787,455 @@ pub fn gate_candidate_weight(
     (out, ratio)
 }
 
-/// 一次轻量迭代反投影：把高清结果按整数倍率分块缩回源尺寸，
-/// 将低频残差回投到对应高清块。块内所有像素加同一颜色残差，
-/// 因而不会抹掉学习模型生成的可信高频，却能显著压低整体色偏与亮度漂移。
-///
-/// `strength` 由内容路由决定：文字/色块更严格，照片允许更多生成自由。
+// 横条限制临时滤波缓冲，不降低模型输入分辨率。半径以对应图像的像素计。
+pub(crate) const POST_STRIP_ROWS: usize = 256;
+const FLAT_SIGMA: f32 = 1.5;
+const FLAT_RADIUS: usize = 5;
+const FLAT_STD_FULL: f32 = 2.0 / 255.0;
+const FLAT_STD_ZERO: f32 = 6.0 / 255.0;
+const PLANE_RESIDUAL_FULL: f32 = 1.0 / 255.0;
+const PLANE_RESIDUAL_ZERO: f32 = 3.0 / 255.0;
+const PLANE_MAX_SLOPE: f32 = 16.0 / 255.0;
+const HARD_DELTA: f32 = 24.0 / 255.0;
+const FLAT_EROSION: usize = 2;
+const RESIDUAL_SIGMA: f32 = 1.0;
+const RESIDUAL_RADIUS: usize = 3;
+pub(crate) const EDGE_MARGIN: f32 = 2.0 / 255.0;
+const FUSION_HALO: usize = 8; // 梯度 1 + 两次半径 2 模糊共 5，留 3 像素余量。
+
+/// 融合的全局归一化不随横条改变；临时掩膜、候选门控和模糊均只分配当前横条。
+pub(crate) fn fuse_guarded_strips(
+    main: &mut Array3<f32>,
+    detail: &Array3<f32>,
+    weight: f32,
+    adjust: &dyn Fn(&mut Array2<f32>, usize),
+    progress: &dyn Fn(f32),
+) -> f32 {
+    fuse_guarded_rows(main, detail, weight, adjust, progress, POST_STRIP_ROWS)
+}
+
+fn fuse_guarded_rows(
+    main: &mut Array3<f32>,
+    detail: &Array3<f32>,
+    weight: f32,
+    adjust: &dyn Fn(&mut Array2<f32>, usize),
+    progress: &dyn Fn(f32),
+    rows: usize,
+) -> f32 {
+    assert_eq!(main.dim(), detail.dim());
+    let (h, w, _) = main.dim();
+    let lum = |a: ArrayView3<'_, f32>, y: usize, x: usize| {
+        0.299 * a[(y, x, 0)] + 0.587 * a[(y, x, 1)] + 0.114 * a[(y, x, 2)]
+    };
+    let mag = |a: ArrayView3<'_, f32>, y: usize, x: usize| {
+        (lum(a, y, x + 1) - lum(a, y, x - 1)).hypot(lum(a, y + 1, x) - lum(a, y - 1, x))
+    };
+    let mut maximum = 1e-6f32;
+    for y in 1..h.saturating_sub(1) {
+        for x in 1..w.saturating_sub(1) {
+            maximum = maximum.max(mag(main.view(), y, x));
+        }
+    }
+    let (mut rejected, mut considered, mut core_start) = (0usize, 0usize, 0usize);
+    filter_strips(main, rows, FUSION_HALO, |a, start| {
+        let bh = a.dim().0;
+        let det = detail.slice(s![start..start + bh, .., ..]).to_owned();
+        let base = a.to_owned();
+        let mut m = Array2::<f32>::zeros((bh, w));
+        for y in 1..bh.saturating_sub(1) {
+            for x in 1..w.saturating_sub(1) {
+                m[(y, x)] = ((mag(a, y, x) / maximum - 0.08) / 0.92).clamp(0.0, 1.0);
+            }
+        }
+        let mask = blur2d(&m, 2);
+        let proposed = mask.mapv(|v| v * weight);
+        let (mut gated, _) = gate_candidate_weight(&base, &det, &proposed);
+        let core_end = (core_start + rows.max(1)).min(h);
+        for y in core_start - start..core_end - start {
+            for x in 0..w {
+                let pw = proposed[(y, x)];
+                if pw > 1e-5 {
+                    considered += 1;
+                    rejected += usize::from(gated[(y, x)] < pw * 0.5);
+                }
+            }
+        }
+        adjust(&mut gated, start);
+        let fused = fuse_2band(&base, &det, &gated, &|_| {});
+        let guarded = guard_detail_deviation(&suppress_halos(&fused, &base, &mask), &base, &mask);
+        core_start = core_end;
+        progress(core_end as f32 / h.max(1) as f32);
+        guarded
+    });
+    rejected as f32 / considered.max(1) as f32
+}
+
+fn smooth_fall(value: f32, full: f32, zero: f32) -> f32 {
+    let t = ((value - full) / (zero - full)).clamp(0.0, 1.0);
+    1.0 - t * t * (3.0 - 2.0 * t)
+}
+
+/// 原图 RGB 分别拟合平面，兼顾亮度和色度；等亮异色硬边也不能抹平。
+pub(crate) fn flat_weights(source: &RgbaImage) -> Array2<f32> {
+    let (w, h) = (source.width() as usize, source.height() as usize);
+    let mut raw = Array2::<f32>::zeros((h, w));
+    let padded = ImageBuffer::from_fn(w as u32 + 2, h as u32 + 2, |x, y| {
+        *source.get_pixel(
+            x.saturating_sub(1).min(w as u32 - 1),
+            y.saturating_sub(1).min(h as u32 - 1),
+        )
+    });
+    let source = &padded;
+    for y in 1..=h {
+        for x in 1..=w {
+            let (mut sum, mut dx, mut dy) = ([0.0f32; 3], [0.0f32; 3], [0.0f32; 3]);
+            let (mut valid, mut hard) = (true, false);
+            for yy in y - 1..=y + 1 {
+                for xx in x - 1..=x + 1 {
+                    let p = source.get_pixel(xx as u32, yy as u32);
+                    valid &= p[3] == 255;
+                    for c in 0..3 {
+                        let v = p[c] as f32 / 255.0;
+                        sum[c] += v;
+                        dx[c] += v * (xx as f32 - x as f32);
+                        dy[c] += v * (yy as f32 - y as f32);
+                        if xx < x + 1 {
+                            hard |= (p[c] as f32
+                                - source.get_pixel(xx as u32 + 1, yy as u32)[c] as f32)
+                                .abs()
+                                / 255.0
+                                >= HARD_DELTA;
+                        }
+                        if yy < y + 1 {
+                            hard |= (p[c] as f32
+                                - source.get_pixel(xx as u32, yy as u32 + 1)[c] as f32)
+                                .abs()
+                                / 255.0
+                                >= HARD_DELTA;
+                        }
+                    }
+                }
+            }
+            if !valid || hard {
+                continue;
+            }
+            let (mut std, mut residual, mut slope) = (0.0f32, 0.0f32, 0.0f32);
+            for c in 0..3 {
+                let (mean, gx, gy) = (sum[c] / 9.0, dx[c] / 6.0, dy[c] / 6.0);
+                let (mut variance, mut error) = (0.0, 0.0);
+                for yy in y - 1..=y + 1 {
+                    for xx in x - 1..=x + 1 {
+                        let v = source.get_pixel(xx as u32, yy as u32)[c] as f32 / 255.0 - mean;
+                        variance += v * v;
+                        let r = v - gx * (xx as f32 - x as f32) - gy * (yy as f32 - y as f32);
+                        error += r * r;
+                    }
+                }
+                std = std.max((variance / 9.0).sqrt());
+                residual = residual.max((error / 9.0).sqrt());
+                slope = slope.max(gx.hypot(gy));
+            }
+            raw[(y - 1, x - 1)] = smooth_fall(std, FLAT_STD_FULL, FLAT_STD_ZERO).max(
+                smooth_fall(residual, PLANE_RESIDUAL_FULL, PLANE_RESIDUAL_ZERO)
+                    * smooth_fall(slope, PLANE_MAX_SLOPE * 0.75, PLANE_MAX_SLOPE),
+            );
+        }
+    }
+    // 源尺度收缩后再映射；双线性羽化不会侵入硬边。
+    let mut eroded = raw.clone();
+    for y in 0..h {
+        for x in 0..w {
+            let mut value = 1.0f32;
+            for yy in y.saturating_sub(FLAT_EROSION)..=(y + FLAT_EROSION).min(h - 1) {
+                for xx in x.saturating_sub(FLAT_EROSION)..=(x + FLAT_EROSION).min(w - 1) {
+                    value = value.min(raw[(yy, xx)]);
+                }
+            }
+            eroded[(y, x)] = value;
+        }
+    }
+    eroded
+}
+
+/// 像素中心坐标；边界复制，正权双线性本身不产生过冲。
+pub(crate) fn linear_axis(index: usize, src: usize, dst: usize) -> (usize, usize, f32) {
+    let p = ((index as f64 + 0.5) * src as f64 / dst as f64 - 0.5).clamp(0.0, (src - 1) as f64);
+    let lo = p.floor() as usize;
+    (lo, (lo + 1).min(src - 1), (p - lo as f64) as f32)
+}
+
+fn sample2(a: &Array2<f32>, y: usize, x: usize, h: usize, w: usize) -> f32 {
+    let (sh, sw) = a.dim();
+    let (y0, y1, fy) = linear_axis(y, sh, h);
+    let (x0, x1, fx) = linear_axis(x, sw, w);
+    (a[(y0, x0)] * (1.0 - fx) + a[(y0, x1)] * fx) * (1.0 - fy)
+        + (a[(y1, x0)] * (1.0 - fx) + a[(y1, x1)] * fx) * fy
+}
+
+pub(crate) fn sample_linear(
+    a: ArrayView3<'_, f32>,
+    y: usize,
+    x: usize,
+    h: usize,
+    w: usize,
+    c: usize,
+) -> f32 {
+    let (sh, sw, _) = a.dim();
+    let (y0, y1, fy) = linear_axis(y, sh, h);
+    let (x0, x1, fx) = linear_axis(x, sw, w);
+    (a[(y0, x0, c)] * (1.0 - fx) + a[(y0, x1, c)] * fx) * (1.0 - fy)
+        + (a[(y1, x0, c)] * (1.0 - fx) + a[(y1, x1, c)] * fx) * fy
+}
+
+/// 缩小用精确面积覆盖；放大用 Catmull-Rom，钳制到中心相邻 2×2 像素范围。
+fn axis_weights(src: usize, dst: usize) -> Vec<Vec<(usize, f32)>> {
+    (0..dst)
+        .map(|i| {
+            if dst <= src {
+                let a = i as f64 * src as f64 / dst as f64;
+                let b = (i + 1) as f64 * src as f64 / dst as f64;
+                (a.floor() as usize..(b.ceil() as usize).min(src))
+                    .map(|j| {
+                        (
+                            j,
+                            ((b.min((j + 1) as f64) - a.max(j as f64)) / (b - a)) as f32,
+                        )
+                    })
+                    .collect()
+            } else {
+                let p = (i as f64 + 0.5) * src as f64 / dst as f64 - 0.5;
+                let base = p.floor() as isize;
+                (-1..=2)
+                    .map(|d| {
+                        let t = (p - (base + d) as f64).abs() as f32;
+                        let weight = if t < 1.0 {
+                            1.5 * t * t * t - 2.5 * t * t + 1.0
+                        } else if t < 2.0 {
+                            -0.5 * t * t * t + 2.5 * t * t - 4.0 * t + 2.0
+                        } else {
+                            0.0
+                        };
+                        ((base + d).clamp(0, src as isize - 1) as usize, weight)
+                    })
+                    .collect()
+            }
+        })
+        .collect()
+}
+
+pub(crate) fn resize_array(a: ArrayView3<'_, f32>, th: usize, tw: usize) -> Array3<f32> {
+    let (h, w, c) = a.dim();
+    assert!(h > 0 && w > 0 && th > 0 && tw > 0);
+    let (xs, ys) = (axis_weights(w, tw), axis_weights(h, th));
+    let mut out = Array3::zeros((th, tw, c));
+    for y in 0..th {
+        // 只保存当前行的横向结果，不分配整幅重采样临时图。
+        let mut row = vec![0.0f32; tw * c];
+        for &(sy, wy) in &ys[y] {
+            for x in 0..tw {
+                for ch in 0..c {
+                    let mut value = 0.0;
+                    for &(sx, wx) in &xs[x] {
+                        value += a[(sy, sx, ch)] * wx;
+                    }
+                    row[x * c + ch] += value * wy;
+                }
+            }
+        }
+        for x in 0..tw {
+            let (y0, y1, _) = linear_axis(y, h, th);
+            let (x0, x1, _) = linear_axis(x, w, tw);
+            for ch in 0..c {
+                let mut value = row[x * c + ch];
+                if tw >= w && th >= h && (tw > w || th > h) {
+                    let v = [
+                        a[(y0, x0, ch)],
+                        a[(y0, x1, ch)],
+                        a[(y1, x0, ch)],
+                        a[(y1, x1, ch)],
+                    ];
+                    value = value.clamp(
+                        v.iter().copied().fold(f32::INFINITY, f32::min),
+                        v.iter().copied().fold(f32::NEG_INFINITY, f32::max),
+                    );
+                }
+                out[(y, x, ch)] = value;
+            }
+        }
+    }
+    out
+}
+
+/// 保留下一条需要的原始 halo，不能读取上一条已改过的像素。
+fn filter_strips(
+    a: &mut Array3<f32>,
+    rows: usize,
+    halo: usize,
+    mut filter: impl FnMut(ArrayView3<'_, f32>, usize) -> Array3<f32>,
+) {
+    let (h, _, _) = a.dim();
+    let mut carry: Option<(usize, Array3<f32>)> = None;
+    for top in (0..h).step_by(rows.max(1)) {
+        let end = (top + rows.max(1)).min(h);
+        let start = top.saturating_sub(halo);
+        let bottom = (end + halo).min(h);
+        let mut input = a.slice(s![start..bottom, .., ..]).to_owned();
+        if let Some((old_start, old)) = &carry {
+            let from = start.max(*old_start);
+            input
+                .slice_mut(s![from - start..top - start, .., ..])
+                .assign(&old.slice(s![from - old_start..top - old_start, .., ..]));
+        }
+        let keep = end.saturating_sub(halo);
+        carry = Some((
+            keep,
+            input
+                .slice(s![keep - start..end - start, .., ..])
+                .to_owned(),
+        ));
+        let result = filter(input.view(), start);
+        a.slice_mut(s![top..end, .., ..]).assign(&result.slice(s![
+            top - start..end - start,
+            ..,
+            ..
+        ]));
+    }
+}
+
+fn gaussian_rgb(a: ArrayView3<'_, f32>, sigma: f32, radius: usize) -> Array3<f32> {
+    let (h, w, c) = a.dim();
+    let mut kernel: Vec<f32> = (0..radius * 2 + 1)
+        .map(|i| (-0.5 * ((i as f32 - radius as f32) / sigma).powi(2)).exp())
+        .collect();
+    let sum: f32 = kernel.iter().sum();
+    for v in &mut kernel {
+        *v /= sum;
+    }
+    let mut tmp = Array3::<f32>::zeros((h, w, c));
+    let mut out = Array3::<f32>::zeros((h, w, c));
+    for y in 0..h {
+        for x in 0..w {
+            for ch in 0..c {
+                for (i, k) in kernel.iter().enumerate() {
+                    let xx = (x as isize + i as isize - radius as isize).clamp(0, w as isize - 1)
+                        as usize;
+                    tmp[(y, x, ch)] += a[(y, xx, ch)] * k;
+                }
+            }
+        }
+    }
+    for y in 0..h {
+        for x in 0..w {
+            for ch in 0..c {
+                for (i, k) in kernel.iter().enumerate() {
+                    let yy = (y as isize + i as isize - radius as isize).clamp(0, h as isize - 1)
+                        as usize;
+                    out[(y, x, ch)] += tmp[(yy, x, ch)] * k;
+                }
+            }
+        }
+    }
+    out
+}
+
+pub(crate) fn smooth_flat_areas(output: &mut Array3<f32>, source: &RgbaImage) {
+    smooth_flat_strips(output, source, POST_STRIP_ROWS);
+}
+
+fn smooth_flat_strips(output: &mut Array3<f32>, source: &RgbaImage, rows: usize) {
+    let weights = flat_weights(source);
+    let (h, w, c) = output.dim();
+    filter_strips(output, rows, FLAT_RADIUS, |a, start| {
+        let mut low = gaussian_rgb(a, FLAT_SIGMA, FLAT_RADIUS);
+        for y in 0..a.dim().0 {
+            for x in 0..w {
+                let weight = sample2(&weights, y + start, x, h, w);
+                for ch in 0..c {
+                    // 零权重必须逐位保持，不能因浮点混合改到硬边。
+                    low[(y, x, ch)] = if weight == 0.0 {
+                        a[(y, x, ch)]
+                    } else {
+                        a[(y, x, ch)] + (low[(y, x, ch)] - a[(y, x, ch)]) * weight
+                    };
+                }
+            }
+        }
+        low
+    });
+}
+
+pub(crate) fn source_bounds(source: &RgbaImage, y: usize, x: usize) -> ([f32; 3], [f32; 3]) {
+    let (mut low, mut high) = ([1.0f32; 3], [0.0f32; 3]);
+    for yy in y.saturating_sub(1)..=(y + 1).min(source.height() as usize - 1) {
+        for xx in x.saturating_sub(1)..=(x + 1).min(source.width() as usize - 1) {
+            for c in 0..3 {
+                let v = source.get_pixel(xx as u32, yy as u32)[c] as f32 / 255.0;
+                low[c] = low[c].min(v);
+                high[c] = high[c].max(v);
+            }
+        }
+    }
+    (low, high)
+}
+
+fn edge_constraints(source: &RgbaImage) -> (Array2<f32>, Array3<f32>, Array3<f32>) {
+    let (sh, sw) = (source.height() as usize, source.width() as usize);
+    let rgb = Array3::from_shape_fn((sh, sw, 3), |(y, x, c)| {
+        source.get_pixel(x as u32, y as u32)[c] as f32 / 255.0
+    });
+    let edges = hard_edge_mask(&rgb);
+    let (mut low, mut high) = (
+        Array3::<f32>::zeros((sh, sw, 3)),
+        Array3::<f32>::zeros((sh, sw, 3)),
+    );
+    for y in 0..sh {
+        for x in 0..sw {
+            let (lo, hi) = source_bounds(source, y, x);
+            for c in 0..3 {
+                low[(y, x, c)] = lo[c];
+                high[(y, x, c)] = hi[c];
+            }
+        }
+    }
+    (edges, low, high)
+}
+
+fn clamp_edge_pixel(
+    value: f32,
+    y: usize,
+    x: usize,
+    c: usize,
+    limits: &(Array2<f32>, Array3<f32>, Array3<f32>),
+) -> f32 {
+    if limits.0[(y, x)] <= 0.0 {
+        value
+    } else {
+        value
+            .clamp(
+                limits.1[(y, x, c)] - EDGE_MARGIN,
+                limits.2[(y, x, c)] + EDGE_MARGIN,
+            )
+            .clamp(0.0, 1.0)
+    }
+}
+
+pub(crate) fn clamp_source_edges(output: &mut Array3<f32>, source: &RgbaImage) {
+    let (h, w, _) = output.dim();
+    let (sh, sw) = (source.height() as usize, source.width() as usize);
+    let limits = edge_constraints(source);
+    for y in 0..h {
+        for x in 0..w {
+            let sy = (((y as f64 + 0.5) * sh as f64 / h as f64).floor() as usize).min(sh - 1);
+            let sx = (((x as f64 + 0.5) * sw as f64 / w as f64).floor() as usize).min(sw - 1);
+            for c in 0..3 {
+                output[(y, x, c)] = clamp_edge_pixel(output[(y, x, c)], sy, sx, c, &limits);
+            }
+        }
+    }
+}
+
+/// 面积平均缩回原图，平滑残差后连续回投；不再给 4×4 块加常数。
+/// scale 保留调用兼容，实际映射取输出/原图尺寸，非整数倍率也成立。
 pub fn enforce_source_consistency(
     output: &mut Array3<f32>,
     source: &RgbaImage,
@@ -800,106 +1244,85 @@ pub fn enforce_source_consistency(
     candidate_rejected_ratio: f32,
 ) -> FidelityReport {
     let (h, w, c) = output.dim();
-    if c != 3
-        || scale == 0
-        || w != source.width() as usize * scale as usize
-        || h != source.height() as usize * scale as usize
-    {
+    let (sw, sh) = (source.width() as usize, source.height() as usize);
+    if c != 3 || scale == 0 || w == 0 || h == 0 || sw == 0 || sh == 0 {
         return FidelityReport {
             candidate_rejected_ratio,
-            score: 0.0,
             ..FidelityReport::default()
         };
     }
-
-    let s = scale as usize;
-    let gain = strength.clamp(0.0, 1.0);
+    let mut residual = resize_array(output.view(), sh, sw);
     let mut before_sum = 0.0f64;
-    let mut after_sum = 0.0f64;
-    let mut corrected = 0usize;
-    let mut max_correction = 0.0f32;
-    let total = source.width() as usize * source.height() as usize;
-
-    for sy in 0..source.height() as usize {
-        for sx in 0..source.width() as usize {
-            let mut mean = [0.0f32; 3];
-            for oy in sy * s..(sy + 1) * s {
-                for ox in sx * s..(sx + 1) * s {
-                    for ch in 0..3 {
-                        mean[ch] += output[(oy, ox, ch)];
-                    }
+    let mut visible = 0usize;
+    for y in 0..sh {
+        for x in 0..sw {
+            let p = source.get_pixel(x as u32, y as u32);
+            visible += usize::from(p[3] > 0);
+            for ch in 0..3 {
+                let delta = p[ch] as f32 / 255.0 - residual[(y, x, ch)];
+                if p[3] > 0 {
+                    before_sum += delta.abs() as f64;
                 }
+                residual[(y, x, ch)] = if p[3] > 0 { delta } else { 0.0 };
             }
-            let inv = 1.0 / (s * s) as f32;
-            for v in &mut mean {
-                *v *= inv;
-            }
-            let p = source.get_pixel(sx as u32, sy as u32);
-            let src = [
-                p.0[0] as f32 / 255.0,
-                p.0[1] as f32 / 255.0,
-                p.0[2] as f32 / 255.0,
-            ];
-            let err =
-                ((src[0] - mean[0]).abs() + (src[1] - mean[1]).abs() + (src[2] - mean[2]).abs())
-                    / 3.0;
-            before_sum += err as f64;
-
-            // 源图强边处，分块均值天然受采样相位影响，适度放宽；平坦区则严格纠正色偏。
-            let left = sx.saturating_sub(1) as u32;
-            let right = (sx + 1).min(source.width() as usize - 1) as u32;
-            let top = sy.saturating_sub(1) as u32;
-            let bottom = (sy + 1).min(source.height() as usize - 1) as u32;
-            let pl = source.get_pixel(left, sy as u32);
-            let pr = source.get_pixel(right, sy as u32);
-            let pt = source.get_pixel(sx as u32, top);
-            let pb = source.get_pixel(sx as u32, bottom);
-            let luma = |px: &image::Rgba<u8>| {
-                (0.299 * px.0[0] as f32 + 0.587 * px.0[1] as f32 + 0.114 * px.0[2] as f32) / 255.0
-            };
-            let edge = ((luma(pr) - luma(pl)).powi(2) + (luma(pb) - luma(pt)).powi(2))
-                .sqrt()
-                .clamp(0.0, 1.0);
-            let tolerance = 0.006 + 0.022 * edge;
-            let trigger = ((err - tolerance) / 0.055).clamp(0.0, 1.0);
-            let local_gain = gain * trigger * trigger * (3.0 - 2.0 * trigger);
-            let limit = 0.035 + 0.070 * edge;
-            let mut correction = [0.0f32; 3];
-            let mut after_mean = mean;
-            if local_gain > 1e-5 {
-                corrected += 1;
-                for ch in 0..3 {
-                    correction[ch] = ((src[ch] - mean[ch]) * local_gain).clamp(-limit, limit);
-                    max_correction = max_correction.max(correction[ch].abs());
-                    after_mean[ch] = 0.0;
-                }
-                for oy in sy * s..(sy + 1) * s {
-                    for ox in sx * s..(sx + 1) * s {
-                        for ch in 0..3 {
-                            output[(oy, ox, ch)] =
-                                (output[(oy, ox, ch)] + correction[ch]).clamp(0.0, 1.0);
-                            after_mean[ch] += output[(oy, ox, ch)];
-                        }
-                    }
-                }
-                for v in &mut after_mean {
-                    *v *= inv;
-                }
-            }
-            after_sum += (((src[0] - after_mean[0]).abs()
-                + (src[1] - after_mean[1]).abs()
-                + (src[2] - after_mean[2]).abs())
-                / 3.0) as f64;
         }
     }
-
-    let denom = total.max(1) as f64;
+    filter_strips(&mut residual, POST_STRIP_ROWS, RESIDUAL_RADIUS, |a, _| {
+        gaussian_rgb(a, RESIDUAL_SIGMA, RESIDUAL_RADIUS)
+    });
+    for y in 0..sh {
+        for x in 0..sw {
+            let (low, high) = source_bounds(source, y, x);
+            let edge = (0..3).map(|c| high[c] - low[c]).fold(0.0f32, f32::max);
+            let err = (0..3).map(|c| residual[(y, x, c)].abs()).sum::<f32>() / 3.0;
+            let trigger = 1.0 - smooth_fall(err, 0.006 + 0.022 * edge, 0.061 + 0.022 * edge);
+            for ch in 0..3 {
+                residual[(y, x, ch)] = (residual[(y, x, ch)] * strength.clamp(0.0, 1.0) * trigger)
+                    .clamp(-0.035 - 0.070 * edge, 0.035 + 0.070 * edge);
+            }
+        }
+    }
+    let limits = edge_constraints(source);
+    let mut corrected = 0usize;
+    let mut max_correction = 0.0f32;
+    for y in 0..h {
+        for x in 0..w {
+            let sy = (((y as f64 + 0.5) * sh as f64 / h as f64).floor() as usize).min(sh - 1);
+            let sx = (((x as f64 + 0.5) * sw as f64 / w as f64).floor() as usize).min(sw - 1);
+            let mut changed = false;
+            for ch in 0..3 {
+                let before = output[(y, x, ch)];
+                output[(y, x, ch)] =
+                    (before + sample_linear(residual.view(), y, x, h, w, ch)).clamp(0.0, 1.0);
+                output[(y, x, ch)] = clamp_edge_pixel(output[(y, x, ch)], sy, sx, ch, &limits);
+                let delta = (output[(y, x, ch)] - before).abs();
+                changed |= delta > 1e-5;
+                max_correction = max_correction.max(delta);
+            }
+            corrected += usize::from(changed);
+        }
+    }
+    // 校正与硬边约束均计入实际修正像素，报告测量最终像素。
+    let after = resize_array(output.view(), sh, sw);
+    let mut after_sum = 0.0f64;
+    for y in 0..sh {
+        for x in 0..sw {
+            let p = source.get_pixel(x as u32, y as u32);
+            if p[3] == 0 {
+                continue;
+            }
+            for ch in 0..3 {
+                after_sum += (p[ch] as f32 / 255.0 - after[(y, x, ch)]).abs() as f64;
+            }
+        }
+    }
+    let denom = (visible.max(1) * 3) as f64;
     let source_mae_before = (before_sum / denom) as f32;
     let source_mae_after = (after_sum / denom) as f32;
     FidelityReport {
         source_mae_before,
         source_mae_after,
-        corrected_block_ratio: corrected as f32 / total.max(1) as f32,
+        corrected_block_ratio: corrected as f32 / (h * w).max(1) as f32,
         candidate_rejected_ratio,
         max_correction,
         score: (1.0 - source_mae_after * 12.0).clamp(0.0, 1.0),
@@ -927,6 +1350,223 @@ pub fn unsharp(img: &Array3<f32>, edge: &Array2<f32>, amount: f32) -> Array3<f32
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn p14_consistency_supports_noninteger_output() {
+        let src = ImageBuffer::from_pixel(7, 5, image::Rgba([80, 110, 140, 255]));
+        let mut out = Array3::from_shape_fn((17, 23, 3), |(_, _, c)| {
+            [80.0, 110.0, 140.0][c] / 255.0 + 0.08
+        });
+        let rep = enforce_source_consistency(&mut out, &src, 4, 0.92, 0.25);
+        assert!(rep.source_mae_before > 0.07, "必须测量实际非整数尺寸");
+        assert!(rep.source_mae_after < rep.source_mae_before * 0.7);
+        assert!(rep.corrected_block_ratio > 0.99);
+        assert_eq!(rep.candidate_rejected_ratio, 0.25);
+    }
+
+    #[test]
+    fn p14_area_resampling_and_clamped_interpolation_include_alpha() {
+        // 三个等宽单元压到两个：权重分别为 2/3、1/3，Alpha 同样面积平均。
+        let a = Array3::from_shape_vec(
+            (1, 3, 4),
+            vec![0.0, 0.2, 0.4, 0.0, 0.6, 0.5, 0.4, 1.0, 0.3, 0.8, 0.4, 0.0],
+        )
+        .unwrap();
+        let small = resize_array(a.view(), 1, 2);
+        assert!((small[(0, 0, 0)] - 0.2).abs() < 1e-6);
+        assert!((small[(0, 1, 0)] - 0.4).abs() < 1e-6);
+        assert!((small[(0, 0, 3)] - 1.0 / 3.0).abs() < 1e-6);
+        assert!((small[(0, 1, 3)] - 1.0 / 3.0).abs() < 1e-6);
+        let step =
+            Array3::from_shape_fn(
+                (5, 7, 4),
+                |(y, x, c)| if (x + 2 * y + c) % 4 == 0 { 0.9 } else { 0.1 },
+            );
+        for (h, w) in [(5, 7), (19, 27), (29, 43)] {
+            let out = resize_array(step.view(), h, w);
+            assert_eq!(out.dim(), (h, w, 4));
+            for y in 0..h {
+                for x in 0..w {
+                    for c in 0..4 {
+                        let (y0, y1, _) = linear_axis(y, 5, h);
+                        let (x0, x1, _) = linear_axis(x, 7, w);
+                        let values = [
+                            step[(y0, x0, c)],
+                            step[(y0, x1, c)],
+                            step[(y1, x0, c)],
+                            step[(y1, x1, c)],
+                        ];
+                        assert!(
+                            out[(y, x, c)]
+                                >= values.iter().copied().fold(f32::INFINITY, f32::min) - 1e-6
+                        );
+                        assert!(
+                            out[(y, x, c)]
+                                <= values.iter().copied().fold(f32::NEG_INFINITY, f32::max) + 1e-6
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn p14_flat_smoothing_preserves_zero_weight_edges_and_chroma() {
+        let source = ImageBuffer::from_fn(32, 24, |x, _| {
+            if x < 16 {
+                image::Rgba([20, 100, 180, 255])
+            } else {
+                image::Rgba([180, 40, 30, 255])
+            }
+        });
+        let weights = flat_weights(&source);
+        let mut out = Array3::from_shape_fn((96, 128, 3), |(y, x, c)| {
+            ((x * 3 + y * 7 + c) % 31) as f32 / 31.0
+        });
+        let before = out.clone();
+        smooth_flat_areas(&mut out, &source);
+        let mut untouched = 0;
+        for y in 0..96 {
+            for x in 0..128 {
+                if sample2(&weights, y, x, 96, 128) == 0.0 {
+                    for c in 0..3 {
+                        assert_eq!(out[(y, x, c)].to_bits(), before[(y, x, c)].to_bits());
+                    }
+                    untouched += 1;
+                }
+            }
+        }
+        assert!(untouched >= 96 * 16, "硬边附近必须留下足够的零权重保护带");
+        assert_eq!(weights[(12, 15)], 0.0);
+        assert!(weights[(12, 5)] > 0.99);
+    }
+
+    #[test]
+    fn p14_flat_gradient_checkerboard_is_near_bilinear_reference() {
+        let source = ImageBuffer::from_fn(48, 40, |x, y| {
+            image::Rgba([(60 + x + y) as u8, (100 + x) as u8, 130, 255])
+        });
+        let src = Array3::from_shape_fn((40, 48, 3), |(y, x, c)| {
+            source.get_pixel(x as u32, y as u32)[c] as f32 / 255.0
+        });
+        let base = Array3::from_shape_fn((160, 192, 3), |(y, x, c)| {
+            sample_linear(src.view(), y, x, 160, 192, c)
+        });
+        for period in [2, 4] {
+            let mut out = Array3::from_shape_fn((160, 192, 3), |(y, x, c)| {
+                base[(y, x, c)]
+                    + if (x / (period / 2) + y / (period / 2)) % 2 == 0 {
+                        0.04
+                    } else {
+                        -0.04
+                    }
+            });
+            smooth_flat_areas(&mut out, &source);
+            let lap = |a: &Array3<f32>| {
+                let mut sum = 0.0f64;
+                for y in 16..144 {
+                    for x in 16..176 {
+                        sum += (4.0 * a[(y, x, 0)]
+                            - a[(y - 1, x, 0)]
+                            - a[(y + 1, x, 0)]
+                            - a[(y, x - 1, 0)]
+                            - a[(y, x + 1, 0)])
+                            .abs() as f64;
+                    }
+                }
+                sum / (128 * 160) as f64
+            };
+            let hf = lap(&out);
+            assert!(
+                hf <= lap(&base) * 3.0 + 0.001,
+                "周期 {period} 高频 {hf} 未接近双线性参照"
+            );
+            let mean_delta = out
+                .slice(s![16..144, 16..176, ..])
+                .iter()
+                .zip(base.slice(s![16..144, 16..176, ..]).iter())
+                .map(|(a, b)| (a - b).abs())
+                .sum::<f32>()
+                / (128 * 160 * 3) as f32;
+            assert!(mean_delta < 0.0003, "低频色调不能漂移：{mean_delta}");
+        }
+    }
+
+    #[test]
+    fn p14_strips_match_whole_filters_and_fusion() {
+        let source = ImageBuffer::from_fn(31, 29, |x, y| {
+            image::Rgba([(50 + x + y) as u8, 100, 130, 255])
+        });
+        let model = Array3::from_shape_fn((116, 124, 3), |(y, x, c)| {
+            0.3 + ((x * 17 + y * 31 + c * 7) % 57) as f32 / 300.0
+        });
+        let mut whole = model.clone();
+        smooth_flat_strips(&mut whole, &source, 116);
+        for rows in [1, 3, 17, 32] {
+            let mut strips = model.clone();
+            smooth_flat_strips(&mut strips, &source, rows);
+            let max = strips
+                .iter()
+                .zip(whole.iter())
+                .map(|(a, b)| (a - b).abs())
+                .fold(0.0f32, f32::max);
+            assert!(max <= 1e-6, "去纹理横条 {rows} 与整图差异 {max}");
+        }
+        let detail = model.mapv(|v| (v * 1.03 + 0.01).min(1.0));
+        let mut whole = model.clone();
+        let rejected = fuse_guarded_rows(&mut whole, &detail, 0.25, &|_, _| {}, &|_| {}, 116);
+        // 与既有整图语义比较，避免只检验横条函数自己的两个参数。
+        let mask = content_mask(&model);
+        let (gate, expected_rejected) =
+            gate_candidate_weight(&model, &detail, &mask.mapv(|v| v * 0.25));
+        let raw = fuse_2band(&model, &detail, &gate, &|_| {});
+        let expected = guard_detail_deviation(&suppress_halos(&raw, &model, &mask), &model, &mask);
+        assert!((rejected - expected_rejected).abs() < 1e-6);
+        assert!(whole
+            .iter()
+            .zip(expected.iter())
+            .all(|(a, b)| (a - b).abs() <= 1e-6));
+        for rows in [1, 3, 17, 32] {
+            let mut strips = model.clone();
+            let ratio = fuse_guarded_rows(&mut strips, &detail, 0.25, &|_, _| {}, &|_| {}, rows);
+            let max = strips
+                .iter()
+                .zip(whole.iter())
+                .map(|(a, b)| (a - b).abs())
+                .fold(0.0f32, f32::max);
+            assert!(max <= 1e-6, "融合横条 {rows} 与整图差异 {max}");
+            assert!((ratio - rejected).abs() < 1e-6);
+        }
+    }
+
+    #[test]
+    fn p14_residual_has_no_four_pixel_steps_and_counts_output_pixels() {
+        let source = ImageBuffer::from_pixel(16, 8, image::Rgba([100, 110, 120, 255]));
+        let mut out = Array3::from_shape_fn((29, 59, 3), |(_, x, c)| {
+            [100.0, 110.0, 120.0][c] / 255.0 + 0.02 + 0.08 * x as f32 / 58.0
+        });
+        let before = out.clone();
+        let rep = enforce_source_consistency(&mut out, &source, 4, 0.92, 0.0);
+        assert!(rep.source_mae_after < rep.source_mae_before);
+        let mut count = 0;
+        let mut max_step = 0.0f32;
+        for y in 0..29 {
+            for x in 0..59 {
+                if (0..3).any(|c| (before[(y, x, c)] - out[(y, x, c)]).abs() > 1e-5) {
+                    count += 1;
+                }
+                if x > 0 {
+                    max_step = max_step.max(
+                        ((out[(y, x, 0)] - before[(y, x, 0)])
+                            - (out[(y, x - 1, 0)] - before[(y, x - 1, 0)]))
+                            .abs(),
+                    );
+                }
+            }
+        }
+        assert!((rep.corrected_block_ratio - count as f32 / (29 * 59) as f32).abs() < 1e-6);
+        assert!(max_step < 0.003, "平滑残差不应产生像素块台阶：{max_step}");
+    }
 
     fn gradient_rgb(w: usize, h: usize) -> Array3<f32> {
         let mut a = Array3::zeros((h, w, 3));
@@ -1130,14 +1770,15 @@ mod tests {
                 }
             }
         }
-        let before_detail = out[(2, 2, 0)] - out[(2, 3, 0)];
+        // 连续残差允许一阶低频变化；二阶差分才检验局部高频是否被抹掉。
+        let before_detail = out[(2, 3, 0)] - (out[(2, 2, 0)] + out[(2, 4, 0)]) * 0.5;
         let rep = enforce_source_consistency(&mut out, &src, 4, 1.0, 0.25);
-        let after_detail = out[(2, 2, 0)] - out[(2, 3, 0)];
+        let after_detail = out[(2, 3, 0)] - (out[(2, 2, 0)] + out[(2, 4, 0)]) * 0.5;
         assert!(rep.source_mae_after < rep.source_mae_before * 0.7);
         assert!(rep.corrected_block_ratio > 0.9);
         assert!(
             (after_detail - before_detail).abs() < 1e-4,
-            "块内高频应被保留"
+            "平滑残差不应抹掉局部二阶高频"
         );
         assert_eq!(rep.candidate_rejected_ratio, 0.25);
     }

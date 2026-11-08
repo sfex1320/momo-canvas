@@ -45,23 +45,27 @@ export function estimateEnhanceResources(inputW: number, inputH: number, data: E
   const pixels = width * height;
   const tile = recommendedEnhanceTile(data);
   const overlap = data.preset === "professional" ? 48 : globalOverlap;
-  const tiles = tileCount(inputW, tile, overlap) * tileCount(inputH, tile, overlap);
   const targetRatio = long / Math.max(1, inputW, inputH);
+  const runSr = targetRatio > 1;
+  const tiles = runSr ? tileCount(inputW, tile, overlap) * tileCount(inputH, tile, overlap) : 0;
   const manualDetail = data.detailStrength > 0 && data.detailStrength !== 45;
   // 第二神经模型只在用户手动把细节强度调到 >0 且目标不超过 8× 时启用。
   // 印刷精修默认是单主模型 + 确定性保真链，不能再按双模型高估资源。
-  const fusion = manualDetail && targetRatio <= 8;
+  const fusion = runSr && manualDetail && targetRatio <= 8;
   // Tile 推理的显存主要由中间特征图决定，近似与 tile² 成正比；双模型不会同时执行，
   // 但 Session 权重会同时驻留。数值是保守排期估算，不冒充驱动层实时读数。
   const archFactor = fusion ? 13.5 : data.preset === "fast" ? 5.2 : 10.5;
   const residentModelsMb = fusion ? 420 : data.preset === "fast" ? 120 : 260;
-  const vramMb = Math.ceil(residentModelsMb + (tile * tile * archFactor) / 1024);
-  // Rust 管线同时持有模型输出、融合浮点数组、权重与编码缓冲；按实测结构给保守上界。
-  const bytesPerPixelPeak = fusion ? 74 : 48;
-  const ramMb = Math.ceil((pixels * bytesPerPixelPeak + inputW * inputH * 20) / 1048576);
+  const vramMb = runSr ? Math.ceil(residentModelsMb + (tile * tile * archFactor) / 1024) : 0;
+  // 模型读取完整原图，4× 中间图与最终图分开计入。横条含最大 8px halo，不按目标像素掩盖开销。
+  // 与 Rust 安全门一致：整幅累加/主细节缓冲 + 最终浮点/Alpha/编码 + 源尺度分析 + 横条临时数组。
+  const intermediatePixels = runSr ? inputW * inputH * 16 : 0;
+  const stripPixels = runSr ? inputW * 4 * Math.min(inputH * 4, 256 + 16) : 0;
+  const ramMb = Math.ceil((intermediatePixels * (fusion ? 36 : 16)
+    + pixels * (data.bitDepth === 16 ? 32 : 24) + inputW * inputH * 80 + stripPixels * 192) / 1048576);
   const bytesPerPixelDisk = data.outputFormat === "tiff" ? (data.bitDepth === 16 ? 5.4 : 3.1) : data.outputFormat === "jpeg" ? 0.55 : data.bitDepth === 16 ? 4.0 : 2.1;
   const diskMb = Math.ceil((pixels * bytesPerPixelDisk) / 1048576);
-  // DirectML 的单次模型 Tile 远重于最终 Lanczos/编码；旧公式只按输出像素估算，会把 50 秒任务报成 2–6 秒。
+  // 模型 Tile 远重于最终重采样/编码；原图完整输入的 Tile 数决定推理排期。
   const perTile = data.preset === "fast" ? [1.2, 6] : fusion ? [18, 58] : data.preset === "portrait" ? [9, 34] : [7, 28];
   const finalMp = pixels / 1_000_000;
   let secondsLow = Math.ceil(Math.max(2, tiles * perTile[0] + finalMp * 0.12));
@@ -74,7 +78,8 @@ export function estimateEnhanceResources(inputW: number, inputH: number, data: E
   }
   const risk = ramMb > 12_000 || pixels > 180_000_000 ? "critical" : ramMb > 5_000 || pixels > 70_000_000 ? "warn" : "ok";
   const note = targetRatio > 8
-    ? "目标超过源图 8×：无法恢复真实细节，已自动关闭细节模型并用 Lanczos 完成尺寸"
-    : targetRatio > 4 ? "目标超过神经 4× 输出，后段包含 Lanczos 精确扩展" : undefined;
+    ? "目标超过源图 8×：无法恢复真实细节，已自动关闭细节模型并用邻域钳制插值完成尺寸"
+    : targetRatio > 4 ? "原图完整输入模型，4× 结果以防振铃钳制插值放大到目标"
+      : runSr ? "原图完整输入模型，4× 去纹理后以面积平均缩到目标" : "目标不大于原图，仅面积平均缩放";
   return { width, height, pixels, tiles, tileSize: tile, vramMb, ramMb, diskMb, secondsLow, secondsHigh, risk, note };
 }

@@ -1,0 +1,186 @@
+/** P14：只上报依赖；预加载传给子 Node，加载器在独立线程同步追加 JSONL。 */
+import fs from 'node:fs';
+import fsp from 'node:fs/promises';
+import Module,{register,syncBuiltinESMExports} from 'node:module';
+import childProcess from 'node:child_process';
+import * as threads from 'node:worker_threads';
+import {resolve as absolute,relative,isAbsolute,basename,dirname} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {randomUUID} from 'node:crypto';
+
+export const dependencySchemaVersion=1;
+const slash=s=>s.replaceAll('\\','/'),rawAppend=fs.appendFileSync;
+let config=process.env.MOMO_QA_DEPS_OUT&&process.env.MOMO_QA_DEPS_RUN?{out:process.env.MOMO_QA_DEPS_OUT,root:absolute(process.env.MOMO_QA_DEPS_ROOT??process.cwd()),runId:process.env.MOMO_QA_DEPS_RUN}:undefined;
+const writer=process.pid+':'+threads.threadId+':'+randomUUID(),seen=new Set(),pending=new Set();let sequence=0,writeError=false;
+function emit(type,data={}){
+ if(!config)return;
+ try{rawAppend(config.out,JSON.stringify({v:dependencySchemaVersion,runId:config.runId,pid:process.pid,threadId:threads.threadId,ownerThreadId:config.ownerThreadId??threads.threadId,writer,seq:++sequence,type,...data})+'\n');}catch{writeError=true;}
+}
+function codePath(value,base=config?.root,{directory=false}={}){
+ if(!config||value==null)return;
+ try{
+  let path=value instanceof URL?fileURLToPath(value):Buffer.isBuffer(value)?value.toString():value;
+  if(typeof path!=='string'||path.includes('\0'))return;
+  if(path.startsWith('file:')){const url=new URL(path);url.search='';url.hash='';path=fileURLToPath(url);}
+  else path=path.replace(/^\/@fs\//,'').split('?')[0];
+  const file=absolute(base,path),rel=slash(relative(config.root,file));
+  if(!isAbsolute(rel)&&(rel.startsWith('src/')||rel.startsWith('scripts/')||directory&&['src','scripts'].includes(rel)))return rel;
+ }catch{}
+}
+function recordFile(value,source,base){const path=codePath(value,base),key='file:'+source+':'+path;if(path&&!seen.has(key)){seen.add(key);emit('file',{path,source});}return path;}
+function recordDirectory(value){const path=codePath(value,process.cwd(),{directory:true});if(path&&!seen.has('directory:'+path)){seen.add('directory:'+path);emit('directory',{path});}}
+function expectedLibrary(url){
+ const path=slash(url),kind=/\/esbuild\/lib\/main\.js(?:$|\?)/.test(path)?'esbuild':/\/vite\/dist\/node\/index\.(?:js|mjs)(?:$|\?)/.test(path)?'vite':undefined;
+ if(kind&&!seen.has('expected:'+kind)){seen.add('expected:'+kind);emit('source-expected',{kind});}
+}
+const startSource=kind=>{const id=randomUUID();pending.add(id);emit('source-start',{kind,id});return id;};
+function endSource(kind,id,complete,extra={}){pending.delete(id);emit('source-end',{kind,id,complete,...extra});}
+function reportMetafile(result,options,id){
+ const inputs=result?.metafile?.inputs;
+ if(!inputs||typeof inputs!=='object'){endSource('esbuild',id,false,{reason:'缺少 esbuild metafile.inputs'});return;}
+ for(const file of Object.keys(inputs))recordFile(file,'esbuild',options.absWorkingDir??process.cwd());
+ endSource('esbuild',id,!(result.errors?.length),{inputs:Object.keys(inputs).length});
+}
+const hideMetafile=(result,options)=>{if(options.metafile)return result;const {metafile,...original}=result;return original;};
+const wrappedBuilds=new WeakMap();
+function observeEsbuild(api){
+ if(wrappedBuilds.has(api))return wrappedBuilds.get(api);
+ emit('source-ready',{kind:'esbuild'});
+ const wrapBuild=(name,sync)=>function(options={}){
+  const id=startSource('esbuild');
+  try{
+   const result=api[name]({...options,metafile:true});
+   if(sync){reportMetafile(result,options,id);return hideMetafile(result,options);}
+   return result.then(r=>{reportMetafile(r,options,id);return hideMetafile(r,options);},e=>{endSource('esbuild',id,false,{reason:'esbuild 执行失败'});throw e;});
+  }catch(e){endSource('esbuild',id,false,{reason:'esbuild 执行失败'});throw e;}
+ };
+ const wrapped={...api,build:wrapBuild('build',false),buildSync:wrapBuild('buildSync',true),context:async(options={})=>{
+  const id=startSource('esbuild');let buildId;
+  try{
+   const context=await api.context({...options,metafile:true,plugins:[...options.plugins??[],{name:'momo-qa-deps',setup(build){
+    build.onStart(()=>{buildId=startSource('esbuild');});build.onEnd(result=>reportMetafile(result,options,buildId));
+   }}]});
+   endSource('esbuild',id,true,{context:true});
+   return {...context,rebuild:async()=>hideMetafile(await context.rebuild(),options)};
+  }catch(e){endSource('esbuild',id,false,{reason:'esbuild context 创建失败'});throw e;}
+ }};
+ for(const key of Reflect.ownKeys(api))if(!Object.prototype.propertyIsEnumerable.call(api,key))Object.defineProperty(wrapped,key,Object.getOwnPropertyDescriptor(api,key));
+ wrappedBuilds.set(api,wrapped);wrappedBuilds.set(wrapped,wrapped);return wrapped;
+}
+
+const observedServers=new WeakSet();
+/** 公共 Vite 入口及驱动自建服务共用；关闭前读取，关闭成功后才提交完整标记。 */
+export function observeViteServer(server){
+ if(!config||observedServers.has(server))return server;
+ observedServers.add(server);const id=startSource('vite'),close=server.close;let reported=false;
+ server.close=function(...args){
+  if(reported)return close.apply(this,args);reported=true;let modules=0,complete=true,reason;
+  try{
+   const graphs=new Set([server.moduleGraph,...Object.values(server.environments??{}).map(e=>e.moduleGraph)].filter(Boolean));
+   if(!graphs.size)throw Error('Vite 没有可读取的 moduleGraph');
+   for(const graph of graphs){
+    if(!graph.idToModuleMap&&!graph.fileToModulesMap)throw Error('Vite moduleGraph 格式不支持');
+    for(const module of graph.idToModuleMap?.values()??[]){modules++;recordFile(module.file??module.id,'vite');}
+    for(const file of graph.fileToModulesMap?.keys()??[])recordFile(file,'vite');
+   }
+   if(!modules)throw Error('Vite 模块图为空');
+  }catch(error){complete=false;reason=error.message;}
+  try{return Promise.resolve(close.apply(this,args)).then(value=>{endSource('vite',id,complete,{modules,...(reason?{reason}:{})});return value;},error=>{endSource('vite',id,false,{reason:'Vite 关闭失败'});throw error;});}
+  catch(error){endSource('vite',id,false,{reason:'Vite 关闭失败'});throw error;}
+ };
+ return server;
+}
+
+function install(){
+ emit('node-start',{ppid:process.ppid});
+ register(import.meta.url,{parentURL:import.meta.url,data:{...config,ownerThreadId:threads.threadId}});
+ const originalLoad=Module._load;
+ Module._load=function(request,parent,isMain){
+  let value,file;try{value=originalLoad.apply(this,arguments);}catch(error){const candidate=String(request).startsWith('.')&&parent?.filename?absolute(dirname(parent.filename),request):request;if(codePath(candidate,process.cwd()))emit('incomplete',{reason:'CommonJS 源码加载失败，可能有可选依赖：'+request});throw error;}
+  try{file=Module._resolveFilename(request,parent,isMain);}catch{}
+  if(typeof file==='string'){
+   recordFile(file,'commonjs');expectedLibrary(file);
+   if(/\/esbuild\/lib\/main\.js$/.test(slash(file))){const wrapped=observeEsbuild(value);if(Module._cache[file])Module._cache[file].exports=wrapped;return wrapped;}
+  }
+  return value;
+ };
+ for(const [target,names,record]of [[fs,['readFile','readFileSync','open','openSync','createReadStream'],value=>recordFile(value,'fs',process.cwd())],[fsp,['readFile','open'],value=>recordFile(value,'fs',process.cwd())],[fs,['readdir','readdirSync','opendir','opendirSync'],recordDirectory],[fsp,['readdir','opendir'],recordDirectory]])for(const name of names){
+  const original=target[name];target[name]=function(...args){record(args[0]);return original.apply(this,args);};
+ }
+ for(const name of ['spawn','spawnSync','execFile','execFileSync','fork','exec','execSync']){
+  const original=childProcess[name];childProcess[name]=function(...args){
+   const node=name==='fork'||/^node(?:js)?(?:\.exe)?$/i.test(basename(String(args[0])));
+   // Vite 在 Windows 用此只读系统查询处理盘符；它不加载项目代码。
+   if((name==='exec'||name==='execSync')&&/^\s*net(?:\.exe)?\s+use\s*$/i.test(String(args[0]))){emit('system-probe',{kind:'windows-network-drives'});return original.apply(this,args);}
+   if(!node){if(name==='exec'||name==='execSync'||/^(?:npm|npx|pnpm|yarn|corepack|cmd|powershell|pwsh|bash|sh|python\d*|py|cargo|rustc)(?:\.(?:cmd|bat|exe))?$/i.test(basename(String(args[0]))))emit('incomplete',{reason:'外部解释器无法证明完整采集：'+(name==='exec'||name==='execSync'?'shell':basename(String(args[0])))});return original.apply(this,args);}
+   const options=args.find((a,i)=>i>0&&a&&typeof a==='object'&&!Array.isArray(a))??{},env=options.env??process.env;
+   const inherited=env.MOMO_QA_DEPS_OUT===config.out&&env.MOMO_QA_DEPS_RUN===config.runId&&String(env.NODE_OPTIONS??'').includes(import.meta.url);
+   let child;try{child=original.apply(this,args);return child;}finally{emit('node-child',{childPid:child?.pid??null,inherited,method:name});}
+  };
+ }
+ syncBuiltinESMExports();
+ process.once('exit',()=>emit('node-end',{pending:[...pending],writeError}));
+}
+
+/** register 的加载器导出；resolve 与 load 都记录，避免 CJS 和 strip-types 分支漏报。 */
+export function initialize(data){config=data;emit('loader-start');}
+export async function resolve(specifier,context,nextResolve){
+ let result;try{result=await nextResolve(specifier,context);}catch(error){let candidate=specifier;try{if(specifier.startsWith('.'))candidate=new URL(specifier,context.parentURL).href;}catch{}if(codePath(candidate))emit('incomplete',{reason:'源码模块解析失败，可能有可选依赖：'+specifier});throw error;}
+ recordFile(result.url,'node-resolve');expectedLibrary(result.url);
+ // Node 的 CJS→ESM 翻译器可保留旧 exports 快照；用薄 ESM 入口显式取包装后的 require 导出。
+ if(context.conditions?.includes('import')&&/\/esbuild\/lib\/main\.js(?:$|\?)/.test(result.url))return {url:'momo-qa-esbuild:'+encodeURIComponent(result.url),shortCircuit:true};
+ return result;
+}
+export async function load(url,context,nextLoad){
+ if(url.startsWith('momo-qa-esbuild:')){
+  const original=decodeURIComponent(url.slice('momo-qa-esbuild:'.length));
+  return {format:'module',shortCircuit:true,source:`import {createRequire} from 'node:module';const api=createRequire(${JSON.stringify(original)})(${JSON.stringify(fileURLToPath(original))});export const {build,buildSync,context,transform,transformSync,formatMessages,formatMessagesSync,analyzeMetafile,analyzeMetafileSync,initialize,stop,version}=api;export default api;`};
+ }
+ const result=await nextLoad(url,context);recordFile(url,'node-load');expectedLibrary(url);return result;
+}
+if(config&&!threads.isInternalThread&&(threads.isMainThread||threads.isInternalThread===false))install();
+
+/** 严格读取当前一次报告；缺钩子、子进程遗漏、未结束来源、坏行或空图一律保守。 */
+export async function readDependencyReport(file,{root,runId,pids=[],entry}={}){
+ const reasons=[],files=new Set(),directories=new Set(),nodes=new Map(),loaders=new Set(),sources=new Map(),expected=new Map(),ready=new Set(),children=[],writers=new Map(),systemProbes=new Set();let rows;
+ try{const text=await fsp.readFile(file,'utf8');if(!text.trim())throw Error('上报文件为空');rows=text.trimEnd().split('\n').map(line=>JSON.parse(line));}catch(error){return {mode:'conservative',files:[],directories:[],reasons:['运行时依赖报告缺失或损坏：'+error.message]};}
+ const local=path=>typeof path==='string'&&!isAbsolute(path)&&!path.includes('\\')&&!path.split('/').includes('..')&&(path==='src'||path==='scripts'||path.startsWith('src/')||path.startsWith('scripts/'));
+ const scope=e=>e.pid+':'+(e.ownerThreadId??e.threadId);
+ const kind=e=>['esbuild','vite'].includes(e.kind),count=n=>n===undefined||Number.isInteger(n)&&n>=0;
+ const valid=e=>{
+  if(!e||typeof e!=='object'||Array.isArray(e))return false;
+  if(['file','directory'].includes(e.type))return local(e.path);
+  if(e.type==='node-start')return Number.isInteger(e.ppid);
+  if(e.type==='loader-start')return true;
+  if(e.type==='node-end')return typeof e.writeError==='boolean'&&Array.isArray(e.pending)&&e.pending.every(id=>typeof id==='string');
+  if(e.type==='node-child')return (e.childPid===null||Number.isInteger(e.childPid)&&e.childPid>0)&&typeof e.inherited==='boolean'&&typeof e.method==='string';
+  if(['source-ready','source-expected'].includes(e.type))return kind(e);
+  if(e.type==='source-start')return kind(e)&&typeof e.id==='string';
+  if(e.type==='source-end')return kind(e)&&typeof e.id==='string'&&typeof e.complete==='boolean'&&count(e.inputs)&&count(e.modules);
+  return e.type==='incomplete'?typeof e.reason==='string':e.type==='system-probe'&&e.kind==='windows-network-drives';
+ };
+ for(const e of rows){
+  if(!valid(e)||e.v!==dependencySchemaVersion||e.runId!==runId||!Number.isInteger(e.pid)||e.pid<=0||!Number.isInteger(e.threadId)||e.threadId<0||!Number.isInteger(e.ownerThreadId)||e.ownerThreadId<0||typeof e.writer!=='string'||e.seq!==(writers.get(e.writer)??0)+1){reasons.push('依赖报告结构、版本、会话或行序不完整');continue;}writers.set(e.writer,e.seq);
+  const key=scope(e);
+  if(e.type==='file'||e.type==='directory'){if(!local(e.path))reasons.push('依赖报告路径无效');else(e.type==='file'?files:directories).add(e.path);}
+  else if(e.type==='node-start')nodes.set(key,{...e,ended:false});
+  else if(e.type==='loader-start')loaders.add(key);
+  else if(e.type==='node-end'){if(!nodes.has(key))reasons.push('缺少 Node 预加载起始标记');else nodes.get(key).ended=true;if(e.writeError||e.pending?.length)reasons.push('Node 上报写入失败或来源未结束');}
+  else if(e.type==='node-child')children.push(e);
+  else if(e.type==='source-ready')ready.add(key+':'+e.kind);
+  else if(e.type==='system-probe'){if(e.kind==='windows-network-drives')systemProbes.add(e.kind);else reasons.push('未知系统查询');}
+  else if(e.type==='incomplete')reasons.push(e.reason??'采集入口未覆盖');
+  else if(e.type==='source-expected'){if(!expected.has(key))expected.set(key,new Set());expected.get(key).add(e.kind);}
+  else if(e.type==='source-start')sources.set(e.id,{...e,ended:false});
+  else if(e.type==='source-end'){const source=sources.get(e.id);if(!source||source.kind!==e.kind||scope(source)!==key)reasons.push('采集来源起止不匹配');else Object.assign(source,e,{ended:true});if(!e.complete)reasons.push(e.reason??e.kind+' 上报不完整');}
+  else reasons.push('未知依赖报告记录');
+ }
+ for(const pid of pids.filter(Boolean))if(![...nodes.values()].some(n=>n.pid===pid&&n.threadId===0))reasons.push('Node 钩子未加载：pid '+pid);
+ for(const [key,node]of nodes){if(!node.ended||!loaders.has(key))reasons.push('Node/加载器未完整上报：'+key);}
+ for(const child of children){if(!child.inherited)reasons.push('派生 Node 未继承依赖钩子');if(child.childPid&&!nodes.has(child.childPid+':0'))reasons.push('派生 Node 缺少上报：pid '+child.childPid);}
+ const anonymous=children.filter(c=>!c.childPid);for(const pid of new Set(anonymous.map(c=>c.pid)))if(anonymous.filter(c=>c.pid===pid).length>[...nodes.values()].filter(n=>n.ppid===pid).length)reasons.push('同步派生 Node 上报数量不足');
+ for(const source of sources.values())if(!source.ended)reasons.push(source.kind+' 未完成上报');
+ for(const [key,kinds]of expected)for(const kind of kinds)if(kind==='esbuild'?!ready.has(key+':esbuild'):![...sources.values()].some(s=>scope(s)===key&&s.kind===kind&&s.ended))reasons.push(kind+' 已加载但没有完整采集入口');
+ if(!nodes.size||!files.size||entry&&!files.has(entry))reasons.push('运行时依赖为空或缺少测试入口');
+ const unique=[...new Set(reasons)].sort();return {mode:unique.length?'conservative':'runtime',files:[...files].sort(),directories:[...directories].sort(),reasons:unique,processCount:new Set([...nodes.values()].map(n=>n.pid)).size,systemProbes:[...systemProbes],sources:[...sources.values()].map(({kind,complete,inputs,modules})=>({kind,complete,...(inputs!==undefined?{inputs}:{}),...(modules!==undefined?{modules}:{})}))};
+}

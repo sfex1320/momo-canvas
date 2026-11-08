@@ -23,7 +23,8 @@ import type { WorkBudget } from "./projectiveProjection";
 import { ProjectiveCalibrationFailure, bindProjectiveFailure } from "./projectiveDiagnostic";
 import { startStructuredRedraw, prepareStructuredOutput, releaseStructuredSession } from './structured/client';
 import { createOffscreenRasterBackend } from './structured/backend';
-import { detectParts, partDetectionPng } from './structured/partDetection';
+import { cachedStructuredInput, cacheHash } from './structured/stageCache';
+import { detectParts, partDetectionPng, partDetectionStatus } from './structured/partDetection';
 import type { PartMask } from './structured/types';
 import { fillVectorOutputBackground, vectorOutputBackground } from './outputBackground';
 
@@ -38,8 +39,8 @@ const inflight = new Map<string, Inflight>();
 let epoch = 0;
 export function isVectorRebuildRunning(id: string): boolean { return inflight.has(id); }
 export function cancelVectorRebuild(draft: VectorRebuildDraft): void { inflight.get(draft.id)?.ctrl.abort(); }
-export function runVectorRebuild(draft: VectorRebuildDraft, progress: (message: string) => void, signal?: AbortSignal, partMasks?: PartMask[]): Promise<VectorRebuildDraft> {
-  return run(draft, progress, signal, false, false, false, undefined, undefined, partMasks);
+export function runVectorRebuild(draft: VectorRebuildDraft, progress: (message: string) => void, signal?: AbortSignal, partMasks?: PartMask[], options?:{refreshParts?:boolean}): Promise<VectorRebuildDraft> {
+  return run(draft, progress, signal, false, false, false, undefined, undefined, partMasks, options?.refreshParts);
 }
 export function runVectorRebuildLocal(_draft: VectorRebuildDraft, _progress: (message: string) => void, _signal?: AbortSignal): Promise<VectorRebuildDraft> {
   return Promise.reject(Error("旧引擎已下线，不能局部重算或编辑共边；历史候选仍可导出和应用"));
@@ -90,7 +91,7 @@ async function redrawPreview(svg: string, width: number, height: number, signal:
     signal.throwIfAborted(); return new Uint8Array(await png.arrayBuffer());
   } finally { URL.revokeObjectURL(url); }
 }
-async function run(draft: VectorRebuildDraft, report: (message: string) => void, signal: AbortSignal | undefined, local: boolean, ocr=false, reference=false, structure?: { key: string; card: ModelCard }, redraw?: { plan: unknown; budget?: WorkBudget }, partMasks?: PartMask[]): Promise<VectorRebuildDraft> {
+async function run(draft: VectorRebuildDraft, report: (message: string) => void, signal: AbortSignal | undefined, local: boolean, ocr=false, reference=false, structure?: { key: string; card: ModelCard }, redraw?: { plan: unknown; budget?: WorkBudget }, partMasks?: PartMask[], refreshParts=false): Promise<VectorRebuildDraft> {
   const plan = getVectorRebuildExecutionPlan(draft);
   draft = { ...draft, config: { ...draft.config, engine: plan.config.engine, tolerance: plan.config.tolerance } };
   const structuredMode = draft.config.engine === 'structured-redraw' && !local && !ocr && !reference && !structure && !redraw;
@@ -166,11 +167,27 @@ async function run(draft: VectorRebuildDraft, report: (message: string) => void,
     guard();
     if (!sourceMatches(running.source, { ...original, revision: running.source.revision })) throw new Error("保存的原图内容已变化，请重新导入原图");
     if (structuredMode) {
-      const pixels = await createOffscreenRasterBackend().decode(original.bytes); guard();
+      const decoded=await cachedStructuredInput(original.hash,'decode',()=>createOffscreenRasterBackend().decode(original.bytes),ctrl.signal);guard();
+      const pixels=decoded.value;if(decoded.reused)progress('复用：解码');
       if (pixels.width !== running.source.width || pixels.height !== running.source.height) throw Error('结构化原图像素尺寸不一致');
-      const detection = masks ? {masks,semantic:masks.length>0,modelVersion:undefined} : config.partEngine==='vision' ? await (await import('./structured/partVision')).detectPartsByVision(pixels,config.partVisionModelId,ctrl.signal,progress) : config.partEngine==='geometry' ? {masks:[],semantic:false,modelVersion:undefined} : await detectParts(isTauri?await partDetectionPng(pixels):new Uint8Array(),pixels,ctrl.signal,undefined,message=>progress(message)); guard();
+      let detection:Pick<import('./structured/partDetection').PartDetection,'masks'|'semantic'|'modelVersion'>;
+      if(masks&&!refreshParts)detection={masks,semantic:masks.length>0};
+      else {
+        const engine=config.partEngine??'local',vision=engine==='vision'?(await import('./structured/partVision')).detectPartsByVision:undefined;let settings:unknown=engine;
+        if(engine==='vision'){
+          const {resolveModelCard,describeModelSelection}=await import('../stores/settingsStore');
+          const selection=describeModelSelection('chat',config.partVisionModelId);
+          if(selection.missing||selection.source==='fallback')throw Error('默认或所选部件识图模型已不可用，请重新选择；未改用其他模型');
+          // 配置仅参与内存哈希，不写日志或草稿；默认模型/服务商/协议/认证变化均使识别失效。
+          const {name:_displayName,size:_displaySize,...requestCard}=resolveModelCard('chat',config.partVisionModelId);
+          settings=requestCard;
+        }else if(engine==='local'){const {state,modelVersion}=await partDetectionStatus();settings={state,modelVersion};}
+        const detectionKey='detection:'+await cacheHash(JSON.stringify([engine,settings]));guard();
+        const detected=await cachedStructuredInput(original.hash,detectionKey,async()=>engine==='vision'?await vision!(pixels,config.partVisionModelId,ctrl.signal,progress):engine==='geometry'?{masks:[],semantic:false}:await detectParts(isTauri?await partDetectionPng(pixels):new Uint8Array(),pixels,ctrl.signal,undefined,message=>progress(message)),ctrl.signal,refreshParts);guard();
+        detection=detected.value;if(detected.reused)progress('复用：部件识别 · 节省约 '+Math.round(detected.elapsedMs/1000)+' 秒');
+      }
       const candidateId=structuredSessionId=`cand_${uid(10)}`;
-      const result = await startStructuredRedraw({...pixels, masks:detection.masks, structureCorrections:structuredClone(running.structureCorrections??[]), options:{...structuredColorOptions(config),tolerance:config.tolerance,computeDevice:config.computeDevice??'auto'}}, {candidateId,signal:ctrl.signal, onProgress:p=>{updateTask(key,{percent:p.total?Math.round(100*p.completed/p.total):undefined},taskSignal);progress(`结构化重绘 · ${p.stage}（${p.completed}/${p.total}）${p.detail?` · ${p.detail}`:''}`);}}).promise; guard();
+      const result = await startStructuredRedraw({...pixels, masks:detection.masks, structureCorrections:structuredClone(running.structureCorrections??[]), options:{...structuredColorOptions(config),tolerance:config.tolerance,computeDevice:config.computeDevice??'auto'}}, {candidateId,sourceHash:original.hash,signal:ctrl.signal, onProgress:p=>{updateTask(key,{percent:p.total?Math.round(100*p.completed/p.total):undefined},taskSignal);progress(`结构化重绘 · ${p.stage}（${p.completed}/${p.total}）${p.detail?` · ${p.detail}`:''}`);}}).promise; guard();
       progress('保存结果…');
       const breathe=async()=>{await new Promise<void>(resolve=>setTimeout(resolve,0));guard();};
       await breathe();

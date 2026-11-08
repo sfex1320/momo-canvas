@@ -13,6 +13,7 @@ import { layeredSvg, drawingPathD } from './render';
 import { checkCore,computeDetail } from './compute';
 import { pixelMetrics, svgStructure } from './metrics';
 import { optimizeStructure } from './optimize';
+import { StructuredStageCache, structuredStageKeys, reuseProgress, cacheHash } from './stageCache';
 
 export const STRUCTURED_RESULT_LIMIT = 20 * 1024 * 1024;
 export function assertResultSize(result: unknown): void {
@@ -56,8 +57,8 @@ export function prepareDetections(masks: PartMask[], height: number) {
   }
   return merged;
 }
-export interface RefitIntermediate { sources: import('./types').DrawingSource[]; completions: import('./occlusion').CompletionSource[]; purified: import('./types').Purified; sourceLabels:Int16Array; masks:Map<number,Uint8Array> }
-export async function structuredRedraw(input: StructuredRedrawInput, backend: RasterBackend, onProgress?: ProgressListener, retain?: (state:RefitIntermediate)=>void, fitSources?: (sources:import('./types').DrawingSource[],tolerance:number)=>Promise<import('./types').DrawingPart[]>): Promise<StructuredRedrawResult> {
+export interface RefitIntermediate { sources: import('./types').DrawingSource[]; completions: import('./occlusion').CompletionSource[]; purified?: import('./types').Purified; sourceLabels:Int16Array; masks:Map<number,Uint8Array> }
+export async function structuredRedraw(input: StructuredRedrawInput, backend: RasterBackend, onProgress?: ProgressListener, retain?: (state:RefitIntermediate)=>void, fitSources?: (sources:import('./types').DrawingSource[],tolerance:number)=>Promise<import('./types').DrawingPart[]>, cache?: StructuredStageCache): Promise<StructuredRedrawResult> {
   const totalStart=performance.now(), tolerance=validate(input), {width:w,height:h,rgba}=input;
   const structureCorrections=structuredClone(input.structureCorrections??[]);
   const timings = Object.fromEntries([...STRUCTURED_STAGES,'total'].map(s=>[s,0])) as unknown as StructuredRedrawResult['timings'];
@@ -66,23 +67,51 @@ export async function structuredRedraw(input: StructuredRedrawInput, backend: Ra
     onProgress?.({stage:name,completed:completed++,total:8,detail:name==='几何'?'几何拟合：CPU 1 线程':`${name}：CPU`});
     const start=performance.now();try{return fn();}finally{timings[name]+=performance.now()-start;}
   };
-  const {purified,sourceLabels,noise}=stage('主色',()=>{const purified=prepareColorPalette(rgba,w,h,input.options,structureCorrections),sourceLabels=purified.labels.slice(),noise=removeNoise(purified.labels,w,h,3);return {purified,sourceLabels,noise};});
-  const loaded=prepareDetections(input.masks??[],h), semantic=loaded.detections.length>0, vision=semantic&&loaded.detections.every(d=>d.source.startsWith('vision-'));
-  const state=stage('部件',()=>semantic?voteParts(vision||input.options?.gradient==='auto'||input.options?.layering==='stacked'||purified.palette.some(c=>c.gradient)?{...purified,transparent:true}:purified,loaded.detections,w,h,vision):geometricParts(purified,w,h,input.options?.gradient==='auto'||input.options?.layering==='stacked'));
-  for (const p of state.parts) if (semantic) p.semantic=!!p.detection;
-  stage('鞋带',()=>{const corrections=resolveStructureCorrections(state,structureCorrections,w,h);if(semantic&&!vision)inferMissingLaces(state,purified.labels,w,h,corrections);applyOwnershipLines(state,corrections,w,h);});
-  const layers=stage('层序',()=>semantic&&!vision?inferLayers(state,purified.labels,w,h):geometricLayers(state,purified.labels,w,h));
-  const {sources,masks}=stage('笔触',()=>{const masks=partMasks(state);return {sources:buildDrawingSources(purified,state,layers,w,h,masks,input.options?.layering),masks};});
+  const keys=cache?await structuredStageKeys(input):undefined;
+  type PaletteState={purified:import('./types').Purified;sourceLabels:Int16Array;noise:ReturnType<typeof removeNoise>};
+  type StrokeState={sources:import('./types').DrawingSource[];masks:Map<number,Uint8Array>};
+  type OutputState={result:StructuredRedrawResult;intermediate:RefitIntermediate};
+  const outputHit=keys?cache!.get<OutputState>(keys.source,keys.output):undefined;
+  if(outputHit){
+    const {result,intermediate}=outputHit.value;retain?.(intermediate);
+    onProgress?.(reuseProgress(['主色','部件','鞋带','层序','笔触','几何','补全','输出'],outputHit.timings,'输出'));
+    result.timings={...timings,compute:result.timings.compute,rasterMs:0,coreMs:0,pixelMetricsMs:0,total:performance.now()-totalStart};return result;
+  }
+  const paletteHit=keys?cache!.get<PaletteState>(keys.source,keys.palette):undefined;
+  const strokesHit=keys?cache!.get<StrokeState>(keys.source,keys.strokes):undefined;
+  const partsHit=keys?cache!.get<{loaded:ReturnType<typeof prepareDetections>;state:import('./types').PartState;layers:import('./types').LayerOrder;semantic:boolean;vision:boolean}>(keys.source,keys.parts):undefined;
+  const geometryHit=keys?cache!.get<import('./types').DrawingPart[]>(keys.source,keys.geometry):undefined;
+  const reused:StructuredStage[]=[],saved:Partial<StructuredRedrawResult['timings']>={};
+  for(const [hit,names] of [[paletteHit,['主色']],[partsHit,['部件','鞋带','层序']],[strokesHit,['笔触']],[geometryHit,['几何']]] as const)if(hit){reused.push(...names as readonly StructuredStage[]);Object.assign(saved,hit.timings);}
+  if(reused.length)onProgress?.(reuseProgress(reused,saved,!paletteHit?'主色':!partsHit?'部件':!strokesHit?'笔触':!geometryHit?'几何':'补全'));
+  const paletteState=paletteHit?.value??stage('主色',()=>{const purified=prepareColorPalette(rgba,w,h,input.options,structureCorrections),sourceLabels=purified.labels.slice(),noise=removeNoise(purified.labels,w,h,3);return {purified,sourceLabels,noise};});
+  if(keys&&!paletteHit)cache!.set(keys.source,keys.palette,paletteState,{'主色':timings['主色']});
+  const {purified,sourceLabels,noise}=paletteState;
+  const partState=partsHit?.value??(()=>{
+    const loaded=prepareDetections(input.masks??[],h),semantic=loaded.detections.length>0,vision=semantic&&loaded.detections.every(d=>d.source.startsWith('vision-'));
+    const state=stage('部件',()=>semantic?voteParts(vision||input.options?.gradient==='auto'||input.options?.layering==='stacked'||purified.palette.some(c=>c.gradient)?{...purified,transparent:true}:purified,loaded.detections,w,h,vision):geometricParts(purified,w,h,input.options?.gradient==='auto'||input.options?.layering==='stacked'));
+    for(const p of state.parts)if(semantic)p.semantic=!!p.detection;
+    stage('鞋带',()=>{const corrections=resolveStructureCorrections(state,structureCorrections,w,h);if(semantic&&!vision)inferMissingLaces(state,purified.labels,w,h,corrections);applyOwnershipLines(state,corrections,w,h);});
+    const layers=stage('层序',()=>semantic&&!vision?inferLayers(state,purified.labels,w,h):geometricLayers(state,purified.labels,w,h));
+    return {loaded,state,layers,semantic,vision};
+  })();
+  if(keys&&!partsHit)cache!.set(keys.source,keys.parts,partState,{'部件':timings['部件'],'鞋带':timings['鞋带'],'层序':timings['层序']});
+  const {loaded,state,layers,semantic,vision}=partState;
+  const strokeState=strokesHit?.value??stage('笔触',()=>{const masks=partMasks(state);return {sources:buildDrawingSources(purified,state,layers,w,h,masks,input.options?.layering),masks};});
+  if(keys&&!strokesHit)cache!.set(keys.source,keys.strokes,strokeState,{'笔触':timings['笔触']});
+  const {sources,masks}=strokeState;
   let parts:import('./types').DrawingPart[];
-  if(fitSources){onProgress?.({stage:'几何',completed:completed++,total:8});const start=performance.now();try{parts=await fitSources(sources,tolerance);}finally{timings['几何']+=performance.now()-start;}}
+  if(geometryHit)parts=geometryHit.value;
+  else if(fitSources){onProgress?.({stage:'几何',completed:completed++,total:8});const start=performance.now();try{parts=await fitSources(sources,tolerance);}finally{timings['几何']+=performance.now()-start;}}
   else parts=stage('几何',()=>{let completed=0;const total=sources.reduce((n,s)=>n+s.geometries.length+s.laceEntries.reduce((n,e)=>n+e.contours.length,0),0);onProgress?.({stage:'几何',completed,total});return fitDrawing(sources,tolerance,undefined,undefined,()=>onProgress?.({stage:'几何',completed:++completed,total}));});
+  if(keys&&!geometryHit)cache!.set(keys.source,keys.geometry,parts,{'几何':timings['几何']});
   const completions:import('./occlusion').CompletionSource[]=[];
-  const occlusion=stage('补全',()=>semantic&&!vision?completeOcclusion(parts,state,purified,w,h,masks,tolerance,retain?source=>completions.push(source):undefined):[]);
+  const occlusion=stage('补全',()=>semantic&&!vision?completeOcclusion(parts,state,purified,w,h,masks,tolerance,retain||cache?source=>completions.push(source):undefined):[]);
   retain?.({sources,completions,purified,sourceLabels,masks});
   onProgress?.({stage:'输出',completed:7,total:8});const outputStart=performance.now();
   const allPaths=parts.flatMap(p=>p.paths),samples=allPaths.reduce((n,p)=>n+p.deviation.samples,0);
   const variant: VariantSummary={tolerance,anchors:4+allPaths.reduce((n,p)=>n+p.anchors.length,0),paths:allPaths.length,maxDeviation:Math.max(0,...allPaths.map(p=>p.deviation.max)),meanDeviation:allPaths.reduce((n,p)=>n+p.deviation.mean*p.deviation.samples,0)/(samples||1),overTolerance:allPaths.filter(p=>p.deviation.max>tolerance).length,g1MaxSin:Math.max(0,...allPaths.map(p=>p.g1.maxSin))};
-  const sourceSha256=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new Uint8Array(rgba)))).map(n=>n.toString(16).padStart(2,'0')).join('');
+  const sourceSha256=keys?.sourceSha256??await cacheHash(rgba);
   const plan: DrawingPlan={transparent:rgba.some((v,i)=>i%4===3&&v<255),schema:'momo-part-redraw-p2',schemaVersion:2,name:'结构化重绘',width:w,height:h,sourceSha256,options:{tolerance,...Object.fromEntries(['colorCount','gradient','layering','partEngine','partVisionModelId'].filter(k=>input.options?.[k as keyof typeof input.options]!==undefined).map(k=>[k,input.options![k as keyof typeof input.options]])),...(input.options?.computeDevice?{computeDevice:input.options.computeDevice}:{}),scoreThreshold:.3,nmsThreshold:.55},...(structureCorrections.length?{structureCorrections}:{}),palette:purified.palette,white:state.white,black:state.black,parts,occlusion,variants:[variant],layers:{accepted:layers.accepted,rejected:layers.rejected,evidence:layers.evidence??[]},segmentation:{sources:loaded.detections.map(d=>({source:d.source})),missingDefaultGroups:[],suppressed:loaded.suppressed,detections:loaded.detections.map(({mask: _mask,...d})=>d),diagnostics:state.diagnostics,noise}};
   const svg=layeredSvg(plan),rasterStart=performance.now(),rendered=await backend.renderToPixels(svg,w,h);timings.rasterMs=performance.now()-rasterStart;
   if(rendered.width!==w||rendered.height!==h||rendered.rgba.length!==w*h*4)throw Error('栅格后端返回的像素尺寸不一致');
@@ -106,5 +135,7 @@ export async function structuredRedraw(input: StructuredRedrawInput, backend: Ra
     }
   }
   assertResultSize(optimized);timings.total=performance.now()-totalStart;optimized.timings.total=timings.total;
+  if(keys)cache!.set(keys.source,keys.output,{result:optimized,intermediate:{sources,completions,sourceLabels,masks}},{...saved,...Object.fromEntries(Object.entries(timings).filter(([key])=>!reused.includes(key as StructuredStage))),...Object.fromEntries(reused.map(key=>[key,saved[key]??0]))});
+  optimized.timings.total=performance.now()-totalStart;
   return optimized;
 }

@@ -1173,7 +1173,7 @@ export async function runEnhanceLocal(id: string) {
       }>("enhance_upscale", { taskId: id, inputBytes: bytes, outPath, modelPath: main.path, config: cfg, onEvent });
       const url = assetUrl(result.outPath);
       const q = result.quality;
-      // 目标不大于源图时 Rust 只做无损重采样，不产生 fidelity；这条路径按 100 分通过。
+      // 目标不大于源图时 Rust 只做面积平均缩放，不产生 fidelity；这条路径按 100 分通过。
       const fidelityScore = result.fidelity ? Math.round(result.fidelity.score * 100) : 100;
       const consistencyWorse = Boolean(result.fidelity && result.fidelity.sourceMaeAfter > result.fidelity.sourceMaeBefore + 0.001);
       const qualityGate: NonNullable<EnhanceLocalData["qualityGate"]> = consistencyWorse || fidelityScore < 70
