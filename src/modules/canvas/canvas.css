@@ -4987,6 +4987,30 @@
   padding: 4px 10px 8px;
   text-align: center;
 }
+.enh-local-report {
+  color: var(--text-3);
+  line-height: 1.5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: help;
+}
+.enh-config-panel .enh-engine-status { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; max-width: 740px; }
+.enh-config-panel .enh-engine-status > span { min-width: 0; overflow-wrap: anywhere; }
+.enh-config-panel .enh-engine-status > span:last-child { flex-basis: 100%; }
+.enh-config-panel .gd-toolbar { flex-wrap: wrap; }
+.enh-blocked { padding: 20px 16px; color: var(--text-3); line-height: 1.6; }
+.enh-blocked span { overflow-wrap: anywhere; }
+.enh-preset-control {
+  position: relative;
+  display: flex;
+}
+.enh-preset-control > .info-tip {
+  position: absolute;
+  right: -3px;
+  top: -10px;
+  z-index: 1;
+}
 .enh-fidelity {
   position: absolute;
   top: 8px;

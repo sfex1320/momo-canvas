@@ -17,7 +17,7 @@ const hookFile=fileURLToPath(new URL('./qa/deps-hook.mjs',import.meta.url)),hook
 const shardFile=fileURLToPath(new URL('./qa/shard.mjs',import.meta.url));
 const continuousProtocolFile=fileURLToPath(new URL('./qa/continuous-gradient-shards.mjs',import.meta.url));
 const slash=value=>value.replaceAll('\\','/'),hash=bytes=>createHash('sha256').update(bytes).digest('hex');
-const matches=n=>/^test-(parts-|vector-|quick-elements|planar-step|photoshop-tiff|run-chips|run-window|run-task-coverage|run-log-submissions|run-flow-outcome|p13-integration|p13-integ-driver)/.test(n)&&n.endsWith('.mjs');
+const matches=n=>/^test-(parts-|vector-|quick-elements|planar-step|photoshop-tiff|run-chips|run-window|run-task-coverage|run-log-submissions|run-flow-outcome|p13-integration|p13-integ-driver|enhance-(?:seedvr|visibility|engines|vector|vector-precheck)\.mjs$)/.test(n)&&n.endsWith('.mjs');
 const within=(root,path)=>{const rel=relative(root,path);return rel!=='..'&&!rel.startsWith('..'+(process.platform==='win32'?'\\':'/'))&&!isAbsolute(rel);};
 function local(root,value,name){const path=resolve(root,value);if(!/^G:[\\/]/i.test(path)||!within(root,path))throw Error(name+' 必须位于当前 G 盘工作区');return path;}
 const testDir=(plan,name)=>join(plan.cache,name.replaceAll('#','-').replace(/\.mjs\b/,''));

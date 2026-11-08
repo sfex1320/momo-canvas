@@ -993,7 +993,7 @@ function openProgressSocket(
 }
 
 /** 共享元数据请求可以继续缓存；已停止的任务立即退出等待且不再提交工作流。 */
-function awaitComfyTask<T>(task:Promise<T>,signal?:AbortSignal):Promise<T> {
+export function awaitComfyTask<T>(task:Promise<T>,signal?:AbortSignal):Promise<T> {
   if(!signal)return task;
   if(signal.aborted)return Promise.reject(signal.reason??new Error('已取消'));
   return new Promise<T>((resolve,reject)=>{

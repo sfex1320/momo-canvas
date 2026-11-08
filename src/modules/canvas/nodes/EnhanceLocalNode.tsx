@@ -1,10 +1,10 @@
 /**
- * 超清放大节点 — 本地 DirectML 超分放大（非破坏：输出是新资产，原图不动）
+ * 超清放大节点 — 本地 / SeedVR2 / 矢量三种方式（非破坏：输出是新资产，原图不动）
  *
  * 输入：image（上游图片）；输出：image（放大后的新资产）。
  * 参数（目标/质量/格式/高级）全部收在底部「超清放大」面板（EditPanels.tsx，选中本节点时出现），
  * 节点本体只留 预览 / 运行进度 / 空态。
- * 运行走 runner.runEnhanceLocal → Rust enhance_upscale（ort + DirectML + 笨 Tile）。
+ * 运行由 runner.runEnhanceLocal 按方式分支；节点展示阶段、筛查原因和处理报告。
  */
 import { memo } from "react";
 import type { NodeProps } from "@xyflow/react";
@@ -23,12 +23,13 @@ export const EnhanceLocalNode = memo(function EnhanceLocalNode({ id, data, selec
   const running = d.status === "running";
   const main = d.result;
   const dims = useImageDims(main);
+  const engineLabel = d.engine === 'seedvr' ? 'SeedVR2 增强' : d.engine === 'vector' ? '矢量放大' : '本地放大';
 
   const save = async () => {
     if (!main) return;
     if (d.productionReady === false && !window.confirm(`${d.qualityMessage ?? "这张图片未通过生产质量门禁"}\n\n仍要保存到本地吗？`)) return;
     try {
-      const p = await saveImageAs(main, useSettings.getState().settings.save, { model: "本地放大" });
+      const p = await saveImageAs(main, useSettings.getState().settings.save, { model: engineLabel });
       if (p) toast(`已保存 → ${p}`, "ok");
     } catch (e) {
       toast(errMsg(e), "err");
@@ -38,7 +39,7 @@ export const EnhanceLocalNode = memo(function EnhanceLocalNode({ id, data, selec
   return (
     <NodeShell
       id={id}
-      title="本地放大"
+      title={engineLabel}
       icon={<IcUpscale size={17} />}
       status={d.status}
       error={d.error}
@@ -64,7 +65,7 @@ export const EnhanceLocalNode = memo(function EnhanceLocalNode({ id, data, selec
             <div className="enh-bar">
               <div className="enh-bar-fill" style={{ width: `${d.progressPct ?? 0}%` }} />
             </div>
-            <div className="enh-pct">{d.progressPct ?? 0}%</div>
+            <div className="enh-pct">{d.progressPct === undefined ? '处理中…' : `${d.progressPct}%`}</div>
           </div>
         ) : main ? (
           <div className="media-main">
@@ -78,6 +79,8 @@ export const EnhanceLocalNode = memo(function EnhanceLocalNode({ id, data, selec
               </div>
             ) : null}
           </div>
+        ) : d.blockedReason ? (
+          <div className="gen-empty enh-blocked" role="status"><IcUpscale size={24} /><span>{d.blockedReason}</span></div>
         ) : (
           <div className="gen-empty">
             <IcImage size={24} />
@@ -88,6 +91,11 @@ export const EnhanceLocalNode = memo(function EnhanceLocalNode({ id, data, selec
             </span>
           </div>
         )}
+        {!running && (main || d.blockedReason) && (d.report || d.reportDetail) ? (
+          <div className="enh-report enh-local-report" title={d.reportDetail ?? d.report} aria-label={`${engineLabel}处理报告`}>
+            {d.report ?? "处理报告 · 悬停查看"}
+          </div>
+        ) : null}
       </div>
       <PortIn />
       <PortOut kind="image" />

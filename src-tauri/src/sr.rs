@@ -13,7 +13,7 @@ use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use crate::enhance2::{
-    analyze, enforce_source_consistency, resize_array, smooth_flat_areas, source_bounds,
+    analyze, enforce_source_consistency, for_rows, resize_array, smooth_flat_areas, source_bounds,
     FidelityReport, QualityReport, EDGE_MARGIN,
 };
 use image::{imageops, GenericImageView, ImageBuffer, Luma, Rgba, RgbaImage};
@@ -99,6 +99,13 @@ pub enum SrEvent {
     Log { msg: String },
 }
 
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StageTiming {
+    pub stage: String,
+    pub ms: u64,
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EnhanceResult {
@@ -106,6 +113,10 @@ pub struct EnhanceResult {
     pub width: u32,
     pub height: u32,
     pub elapsed_ms: u64,
+    pub stage_timings: Vec<StageTiming>,
+    pub steps: Vec<String>,
+    /// 未运行模型时为 [0, 0]；其余为实际模型输入宽高。
+    pub model_input: [u32; 2],
     pub tiles: u32,
     /// 主模型实际使用的 Tile；显存回退后可能小于请求值
     pub tile_size_used: u32,
@@ -273,16 +284,27 @@ fn resize_rgba(input: &RgbaImage, w: u32, h: u32) -> RgbaImage {
     if input.dimensions() == (w, h) {
         return input.clone();
     }
-    let a = Array3::from_shape_fn(
-        (input.height() as usize, input.width() as usize, 4),
-        |(y, x, c)| input.get_pixel(x as u32, y as u32)[c] as f32 / 255.0,
+    let mut a = Array3::<f32>::zeros((input.height() as usize, input.width() as usize, 4));
+    for_rows(
+        a.as_slice_mut().unwrap(),
+        input.width() as usize * 4,
+        |y, row| {
+            let offset = y * row.len();
+            for (i, v) in row.iter_mut().enumerate() {
+                *v = input.as_raw()[offset + i] as f32 / 255.0;
+            }
+        },
     );
     let out = resize_array(a.view(), h as usize, w as usize);
-    ImageBuffer::from_fn(w, h, |x, y| {
-        Rgba(std::array::from_fn(|c| {
-            (out[(y as usize, x as usize, c)].clamp(0.0, 1.0) * 255.0).round() as u8
-        }))
-    })
+    let mut bytes = vec![0u8; w as usize * h as usize * 4];
+    for_rows(&mut bytes, w as usize * 4, |y, row| {
+        let offset = y * row.len();
+        let pixels = out.as_slice().unwrap();
+        for (i, v) in row.iter_mut().enumerate() {
+            *v = (pixels[offset + i].clamp(0.0, 1.0) * 255.0).round() as u8;
+        }
+    });
+    ImageBuffer::from_raw(w, h, bytes).unwrap()
 }
 
 fn resize_alpha(
@@ -722,6 +744,67 @@ impl SrDump {
     }
 }
 
+// 单调时钟只记录实际经过的阶段；推理与分块开销分开，不重复累计。
+struct StageClock {
+    last: Instant,
+    timings: Vec<StageTiming>,
+}
+impl StageClock {
+    fn new() -> Self {
+        Self {
+            last: Instant::now(),
+            timings: Vec::new(),
+        }
+    }
+    fn finish(&mut self, stage: impl Into<String>) {
+        let now = Instant::now();
+        self.timings.push(StageTiming {
+            stage: stage.into(),
+            ms: now.duration_since(self.last).as_millis() as u64,
+        });
+        self.last = now;
+    }
+    fn model(&mut self, name: &str, stats: &TileStats) {
+        let now = Instant::now();
+        self.timings.push(StageTiming {
+            stage: format!("{}推理（{} 块）", name, stats.tiles),
+            ms: stats.inference.as_millis() as u64,
+        });
+        self.timings.push(StageTiming {
+            stage: format!("{}分块拼接", name),
+            ms: now
+                .duration_since(self.last)
+                .saturating_sub(stats.inference)
+                .as_millis() as u64,
+        });
+        self.last = now;
+    }
+}
+#[derive(Default)]
+struct TileStats {
+    tiles: u32,
+    inference: Duration,
+}
+
+#[cfg(test)]
+pub(crate) fn test_cpu_environment() {
+    if std::env::var("MOMO_SR_BENCH_CPU").is_ok_and(|v| v == "1") {
+        static CPU: OnceLock<()> = OnceLock::new();
+        CPU.get_or_init(|| {
+            assert!(
+                ort::init()
+                    .with_execution_providers([ort::ep::CPU::default().build()])
+                    .commit(),
+                "CPU 测试必须在 ORT 初始化前固定执行提供者"
+            );
+            eprintln!(
+                "P15 测试执行提供者：显式 CPU，可用逻辑核 {}",
+                std::thread::available_parallelism().map_or(1, |n| n.get())
+            );
+        });
+    }
+}
+
 pub fn run_core(
     task_id: &str,
     input_bytes: &[u8],
@@ -730,7 +813,11 @@ pub fn run_core(
     cfg: &EnhanceConfig,
     progress: &dyn Fn(SrEvent),
 ) -> SResult<EnhanceResult> {
+    #[cfg(test)]
+    test_cpu_environment();
     let start = Instant::now();
+    let mut clock = StageClock::new();
+    let mut steps = Vec::new();
     let cancel = register_task(task_id);
     struct Clean(String);
     impl Drop for Clean {
@@ -750,7 +837,9 @@ pub fn run_core(
     let (iw, ih) = img.dimensions();
     let rgba: RgbaImage = img.to_rgba8();
     validate_working_set(iw, ih, cfg)?;
+    clock.finish("解码输入");
     let qa = analyze(&rgba);
+    clock.finish("质量分析");
     let mut dump = SrDump::from_env(&qa, cfg.scale.max(1), out_path);
     // detail_weight<0 表示“自动”：前端只给保守基准，最终按本次输入的真实分析结果调节。
     // 显式内容模式/手动强度传正数，不在这里擅自改用户选择。
@@ -797,6 +886,9 @@ pub fn run_core(
         (None, None)
     };
 
+    if cfg.emit_assets {
+        clock.finish("生成分析与矢量引导资产");
+    }
     let src_long = iw.max(ih);
     let scale = cfg.scale.max(1);
     // 文档 §5：目标 ≤ 源长边 → 不跑超分，仅高质量重采样（可选修复留阶段三）
@@ -812,6 +904,12 @@ pub fn run_core(
             } else {
                 resize_rgba(&rgba, tw, th)
             };
+            clock.finish("面积平均缩放");
+            steps.push(if (tw, th) == (iw, ih) {
+                "原尺寸输出".into()
+            } else {
+                format!("面积平均缩放至 {}×{}", tw, th)
+            });
             progress(SrEvent::Stage {
                 stage: "编码输出".into(),
                 pct: 0.97,
@@ -850,8 +948,10 @@ pub fn run_core(
                 )?;
             }
             std::fs::rename(&tmp, out_path).map_err(|e| format!("移动输出文件失败：{}", e))?;
+            clock.finish("转换 RGBA 与编码输出");
             if let Some(dump) = &mut dump {
                 dump.record_final(out_path);
+                clock.finish("诊断导出");
             }
             progress(SrEvent::Stage {
                 stage: "完成".into(),
@@ -862,6 +962,9 @@ pub fn run_core(
                 width: tw,
                 height: th,
                 elapsed_ms: start.elapsed().as_millis() as u64,
+                stage_timings: clock.timings,
+                steps,
+                model_input: [0, 0],
                 tiles: 0,
                 tile_size_used: 0,
                 estimated_vram_mb: 0,
@@ -883,6 +986,7 @@ pub fn run_core(
     });
     let main_arc = crate::model_cache::get_or_load(model_path)?;
     let (main_in, main_out_name) = session_names(&main_arc);
+    clock.finish("加载主模型");
 
     let mut detail_arc: Option<SharedSession> = None;
     let mut detail_names: Option<(String, String)> = None;
@@ -906,6 +1010,10 @@ pub fn run_core(
         }
     }
 
+    if detail_weight > 0.0 && cfg.detail_model_path.is_some() {
+        clock.finish("加载细节模型");
+    }
+
     // 模型输入保持原图尺寸；只允许最后一步改变输出尺寸。
     let (miw, mih) = (iw, ih);
     let model_rgba = rgba.clone();
@@ -913,21 +1021,19 @@ pub fn run_core(
         dump.model_in = Some([miw, mih]);
         dump.pre_downscaled = false;
         dump.record("00-model-input", &model_rgba);
+        clock.finish("诊断导出模型输入");
     }
 
     // alpha plane（与模型输入同尺寸）
     let mut alpha: ImageBuffer<Luma<u8>, Vec<u8>> = ImageBuffer::new(miw, mih);
-    let mut has_transparency = false;
-    for y in 0..mih {
-        for x in 0..miw {
-            let p = model_rgba.get_pixel(x, y);
-            alpha.put_pixel(x, y, Luma([p.0[3]]));
-            if p.0[3] < 255 {
-                has_transparency = true;
-            }
+    for_rows(alpha.as_mut(), miw as usize, |y, row| {
+        for (x, v) in row.iter_mut().enumerate() {
+            *v = model_rgba.as_raw()[(y * miw as usize + x) * 4 + 3];
         }
-    }
+    });
+    let has_transparency = alpha.as_raw().iter().any(|&a| a < 255);
 
+    clock.finish("提取 Alpha");
     let tile = if cfg.tile_size == 0 {
         miw.max(mih)
     } else {
@@ -939,6 +1045,7 @@ pub fn run_core(
     let mut model_rgba = model_rgba;
     if should_dejpg(&cfg.dejpeg, qa.jpeg_score, cfg.dejpeg_model_path.is_some()) {
         if let Some(dp) = &cfg.dejpeg_model_path {
+            let mut stats = TileStats::default();
             progress(SrEvent::Stage {
                 stage: "去压缩(DeJPG)".into(),
                 pct: 0.13,
@@ -963,9 +1070,11 @@ pub fn run_core(
                         0.15,
                         None,
                         None,
+                        &mut stats,
                     ) {
                         Ok(rgb) if rgb.dim() == (mih as usize, miw as usize, 3) => {
                             model_rgba = array3_to_rgba(&rgb, &alpha);
+                            steps.push("去 JPEG".into());
                             if let Some(dump) = &mut dump {
                                 dump.record("01-after-dejpg", &model_rgba);
                             }
@@ -990,11 +1099,13 @@ pub fn run_core(
                     msg: format!("DeJPG 模型加载失败，已跳过：{}", e),
                 }),
             }
+            clock.model("去 JPEG 模型", &stats);
         }
     }
 
     // ---- 人脸检测（人像档；文档 §11。在 DeJPG 之后、主超分之前，检测坐标为模型输入空间）----
     let mut faces: Vec<crate::face::FaceBox> = Vec::new();
+    let mut face_detection_done = false;
     if let Some(fp) = &cfg.face_detect_model_path {
         progress(SrEvent::Stage {
             stage: "人脸检测".into(),
@@ -1012,6 +1123,7 @@ pub fn run_core(
                             },
                         });
                         faces = f;
+                        face_detection_done = true;
                     }
                     Err(e) => progress(SrEvent::Log {
                         msg: format!("人脸检测失败，按无人脸继续：{}", e),
@@ -1026,6 +1138,13 @@ pub fn run_core(
         }
     }
 
+    if cfg.face_detect_model_path.is_some() {
+        clock.finish("人脸检测");
+        if face_detection_done {
+            steps.push(format!("人脸检测 {} 处", faces.len()));
+        }
+    }
+
     // ---- 主放大（OOM/推理异常 → Tile 减半重试一次，文档 §21.6 OOM 降级链）----
     let has_detail = detail_arc.is_some();
     let (lo, hi) = if has_detail {
@@ -1034,6 +1153,7 @@ pub fn run_core(
         (0.15, 0.82)
     };
     let mut try_tile = tile;
+    let mut main_stats = TileStats::default();
     let main_up = loop {
         match upscale_tiled(
             &mut main_arc.lock().unwrap(),
@@ -1051,6 +1171,7 @@ pub fn run_core(
             hi,
             None,
             None,
+            &mut main_stats,
         ) {
             Ok(r) => break r,
             Err(e) => {
@@ -1072,9 +1193,13 @@ pub fn run_core(
         }
     };
 
+    clock.model("主模型", &main_stats);
+    steps.push(format!("主模型放大 {} 倍", scale));
+
     // ---- 细节放大 + 双频段融合 ----
     if let Some(dump) = &mut dump {
         dump.record_rgb("02-main-up", &main_up, &alpha);
+        clock.finish("诊断导出主模型");
     }
     let mut candidate_rejected_ratio = 0.0f32;
     let (mut fused, pipeline_desc): (Array3<f32>, &'static str) =
@@ -1097,6 +1222,8 @@ pub fn run_core(
                 Duration::from_secs(180)
             };
             let detail_deadline = Some(Instant::now() + detail_budget);
+            clock.finish("细节区域分析");
+            let mut detail_stats = TileStats::default();
             let detail_res = loop {
                 match upscale_tiled(
                     &mut da.lock().unwrap(),
@@ -1114,6 +1241,7 @@ pub fn run_core(
                     0.78,
                     Some(&edge_map),
                     detail_deadline,
+                    &mut detail_stats,
                 ) {
                     Ok(r) => break Ok(r),
                     Err(e) if e == "已取消" => break Err(e),
@@ -1127,6 +1255,7 @@ pub fn run_core(
                     Err(e) => break Err(e),
                 }
             };
+            clock.model("细节模型", &detail_stats);
             match detail_res {
                 Ok(detail_up) => {
                     progress(SrEvent::Stage {
@@ -1163,8 +1292,11 @@ pub fn run_core(
                             })
                         },
                     );
+                    clock.finish("双模型融合");
+                    steps.push("双模型细节融合".into());
                     if let Some(dump) = &mut dump {
                         dump.record_rgb("03-fused", &fused, &alpha);
+                        clock.finish("诊断导出融合");
                     }
                     // 两个学习模型本身都带高频倾向，末端不再追加 USM；避免文字双边、皮肤砂纸和发丝假纹理。
                     progress(SrEvent::Progress { pct: 0.91 });
@@ -1186,8 +1318,11 @@ pub fn run_core(
 
     // 所有内容都限制已有硬边附近的过冲，不掺插值基线、不重画字形。
     protect_source_edges(&mut fused, &rgba, scale, 0.42);
+    clock.finish("硬边防振铃");
+    steps.push("硬边防振铃".into());
     if let Some(dump) = &mut dump {
         dump.record_rgb("04-edge-protected", &fused, &alpha);
+        clock.finish("诊断导出硬边");
     }
 
     // ---- 人脸 ROI 增强（人像档；文档 §11 脸宽路由。在融合之后、转 RGBA 之前贴回）----
@@ -1204,6 +1339,10 @@ pub fn run_core(
         } else {
             0
         };
+    if protected_faces > 0 {
+        clock.finish("人脸防振铃");
+        steps.push(format!("人脸防振铃 {} 处", protected_faces));
+    }
     let mut face_report: Option<String> = None;
     if !faces.is_empty() {
         match face_enhance(
@@ -1215,7 +1354,10 @@ pub fn run_core(
             cancel.as_ref(),
             progress,
         ) {
-            Ok(mut rep) => {
+            Ok((mut rep, enhanced)) => {
+                if enhanced > 0 {
+                    steps.push(format!("人脸增强 {} 处", enhanced));
+                }
                 if protected_faces > 0 {
                     rep.push_str(&format!("；{} 张已按原图邻域钳制五官过冲", protected_faces));
                 }
@@ -1231,8 +1373,10 @@ pub fn run_core(
                 });
             }
         }
+        clock.finish("人脸增强处理");
         if let Some(dump) = &mut dump {
             dump.record_rgb("05-faces", &fused, &alpha);
+            clock.finish("诊断导出人脸");
         }
     }
 
@@ -1241,8 +1385,11 @@ pub fn run_core(
         pct: 0.912,
     });
     smooth_flat_areas(&mut fused, &rgba);
+    clock.finish("平坦区去纹理");
+    steps.push("平坦区去纹理".into());
     if let Some(dump) = &mut dump {
         dump.record_rgb("05b-flat-smoothed", &fused, &alpha);
+        clock.finish("诊断导出去纹理");
     }
 
     // 学习型分支结束后，平滑低频残差连续回投；不再按 4×4 块加常数。
@@ -1262,8 +1409,11 @@ pub fn run_core(
         consistency_strength,
         candidate_rejected_ratio,
     );
+    clock.finish("平滑残差校正");
+    steps.push("平滑残差校正".into());
     if let Some(dump) = &mut dump {
         dump.record_rgb("06-consistency", &fused, &alpha);
+        clock.finish("诊断导出残差");
     }
 
     // ---- → RGBA（8 位或 16 位，专业印刷档可选 16 位无损）----
@@ -1298,10 +1448,21 @@ pub fn run_core(
         drop(fused);
         resized
     };
+    clock.finish("最终尺寸缩放");
+    steps.push(if (fw, fh) == (out_w, out_h) {
+        "整数尺寸直出".into()
+    } else if fw <= out_w && fh <= out_h {
+        format!("面积平均缩放至 {}×{}", fw, fh)
+    } else {
+        format!("钳制插值缩放至 {}×{}", fw, fh)
+    });
     // Alpha 与 RGB 使用相同倍率路径，避免振铃造成透明轮廓白边；保持浮点到编码。
     let final_alpha = if has_transparency {
-        let a = Array3::from_shape_fn((mih as usize, miw as usize, 1), |(y, x, _)| {
-            alpha.get_pixel(x as u32, y as u32)[0] as f32 / 255.0
+        let mut a = Array3::zeros((mih as usize, miw as usize, 1));
+        for_rows(a.as_slice_mut().unwrap(), miw as usize, |y, row| {
+            for (x, v) in row.iter_mut().enumerate() {
+                *v = alpha.as_raw()[y * miw as usize + x] as f32 / 255.0;
+            }
         });
         let big = resize_array(a.view(), out_h as usize, out_w as usize);
         Some(if (fw, fh) == (out_w, out_h) {
@@ -1312,23 +1473,23 @@ pub fn run_core(
     } else {
         None
     };
+    if has_transparency {
+        clock.finish("Alpha 缩放");
+        steps.push("保留透明通道".into());
+    }
     progress(SrEvent::Stage {
         stage: "编码输出".into(),
         pct: 0.97,
     });
     let tmp = format!("{}.tmp", out_path);
     if use16 {
-        let final16 = ImageBuffer::from_fn(fw, fh, |x, y| {
-            let a = final_alpha
-                .as_ref()
-                .map_or(1.0, |a| a[(y as usize, x as usize, 0)]);
-            Rgba([
-                (final_rgb[(y as usize, x as usize, 0)].clamp(0.0, 1.0) * 65535.0).round() as u16,
-                (final_rgb[(y as usize, x as usize, 1)].clamp(0.0, 1.0) * 65535.0).round() as u16,
-                (final_rgb[(y as usize, x as usize, 2)].clamp(0.0, 1.0) * 65535.0).round() as u16,
-                (a.clamp(0.0, 1.0) * 65535.0).round() as u16,
-            ])
-        });
+        let final16 = ImageBuffer::<Rgba<u16>, _>::from_raw(
+            fw,
+            fh,
+            output_rgba(&final_rgb, final_alpha.as_ref(), 65535.0, |v| v as u16),
+        )
+        .unwrap();
+        clock.finish("转换 RGBA");
         save_image_16(
             &final16,
             &tmp,
@@ -1337,17 +1498,13 @@ pub fn run_core(
             input_icc.as_deref(),
         )?;
     } else {
-        let final_image = ImageBuffer::from_fn(fw, fh, |x, y| {
-            let a = final_alpha
-                .as_ref()
-                .map_or(1.0, |a| a[(y as usize, x as usize, 0)]);
-            Rgba([
-                (final_rgb[(y as usize, x as usize, 0)].clamp(0.0, 1.0) * 255.0).round() as u8,
-                (final_rgb[(y as usize, x as usize, 1)].clamp(0.0, 1.0) * 255.0).round() as u8,
-                (final_rgb[(y as usize, x as usize, 2)].clamp(0.0, 1.0) * 255.0).round() as u8,
-                (a.clamp(0.0, 1.0) * 255.0).round() as u8,
-            ])
-        });
+        let final_image = ImageBuffer::<Rgba<u8>, _>::from_raw(
+            fw,
+            fh,
+            output_rgba(&final_rgb, final_alpha.as_ref(), 255.0, |v| v as u8),
+        )
+        .unwrap();
+        clock.finish("转换 RGBA");
         save_image(
             &final_image,
             &tmp,
@@ -1357,8 +1514,10 @@ pub fn run_core(
         )?;
     }
     std::fs::rename(&tmp, out_path).map_err(|e| format!("移动输出文件失败：{}", e))?;
+    clock.finish("编码输出");
     if let Some(dump) = &mut dump {
         dump.record_final(out_path);
+        clock.finish("诊断导出最终图");
     }
 
     progress(SrEvent::Stage {
@@ -1403,6 +1562,9 @@ pub fn run_core(
         width: fw,
         height: fh,
         elapsed_ms: start.elapsed().as_millis() as u64,
+        stage_timings: clock.timings,
+        steps,
+        model_input: [miw, mih],
         tiles: tiles_count(miw, mih, try_tile, overlap.min(try_tile.saturating_sub(1))),
         tile_size_used: try_tile,
         estimated_vram_mb,
@@ -1467,19 +1629,44 @@ fn session_names(s: &SharedSession) -> (String, String) {
 }
 
 /// f32 RGB(0..1) + alpha 平面 → RgbaImage（DeJPG 等 1x 预处理回写用，透明度不动）
+fn output_rgba<T: Send + Default + Clone>(
+    rgb: &Array3<f32>,
+    alpha: Option<&Array3<f32>>,
+    maximum: f32,
+    convert: impl Fn(f32) -> T + Sync,
+) -> Vec<T> {
+    let (h, w, _) = rgb.dim();
+    let rgb = rgb.as_slice().unwrap();
+    let alpha = alpha.map(|a| a.as_slice().unwrap());
+    let mut out = vec![T::default(); h * w * 4];
+    for_rows(&mut out, w * 4, |y, row| {
+        for x in 0..w {
+            for c in 0..3 {
+                row[x * 4 + c] =
+                    convert((rgb[(y * w + x) * 3 + c].clamp(0.0, 1.0) * maximum).round());
+            }
+            row[x * 4 + 3] =
+                convert((alpha.map_or(1.0, |a| a[y * w + x]).clamp(0.0, 1.0) * maximum).round());
+        }
+    });
+    out
+}
+
 fn array3_to_rgba(rgb: &Array3<f32>, alpha: &ImageBuffer<Luma<u8>, Vec<u8>>) -> RgbaImage {
     let (h, w, _) = rgb.dim();
-    let mut img: RgbaImage = ImageBuffer::new(w as u32, h as u32);
-    for y in 0..h {
+    let standard = rgb.as_standard_layout();
+    let rgb = standard.as_slice().unwrap();
+    let alpha = alpha.as_raw();
+    let mut bytes = vec![0u8; w * h * 4];
+    for_rows(&mut bytes, w * 4, |y, row| {
         for x in 0..w {
-            let r = (rgb[(y, x, 0)].clamp(0., 1.) * 255.) as u8;
-            let g = (rgb[(y, x, 1)].clamp(0., 1.) * 255.) as u8;
-            let b = (rgb[(y, x, 2)].clamp(0., 1.) * 255.) as u8;
-            let a = alpha.get_pixel(x as u32, y as u32).0[0];
-            img.put_pixel(x as u32, y as u32, Rgba([r, g, b, a]));
+            for c in 0..3 {
+                row[x * 4 + c] = (rgb[(y * w + x) * 3 + c].clamp(0.0, 1.0) * 255.0) as u8;
+            }
+            row[x * 4 + 3] = alpha[y * w + x];
         }
-    }
-    img
+    });
+    ImageBuffer::from_raw(w as u32, h as u32, bytes).unwrap()
 }
 
 /* ---------------- 人脸分支（人像档，文档 §11） ---------------- */
@@ -1548,19 +1735,25 @@ fn protect_face_identity(
             score: f.score,
         };
         let mask = crate::face::face_mask((x2 - x1) as u32, (y2 - y1) as u32, &[local], 24);
-        for y in y1..y2 {
-            for x in x1..x2 {
-                if mask[(y - y1, x - x1)] <= 0.0 {
-                    continue;
+        let mask = mask.as_slice().unwrap();
+        for_rows(
+            &mut fused.as_slice_mut().unwrap()[y1 * w * 3..y2 * w * 3],
+            w * 3,
+            |ry, row| {
+                let y = y1 + ry;
+                for x in x1..x2 {
+                    if mask[(y - y1) * (x2 - x1) + x - x1] <= 0.0 {
+                        continue;
+                    }
+                    let (low, high) = source_bounds(input, y / scale as usize, x / scale as usize);
+                    for c in 0..3 {
+                        row[x * 3 + c] = row[x * 3 + c]
+                            .clamp(low[c] - EDGE_MARGIN, high[c] + EDGE_MARGIN)
+                            .clamp(0.0, 1.0);
+                    }
                 }
-                let (low, high) = source_bounds(input, y / scale as usize, x / scale as usize);
-                for c in 0..3 {
-                    fused[(y, x, c)] = fused[(y, x, c)]
-                        .clamp(low[c] - EDGE_MARGIN, high[c] + EDGE_MARGIN)
-                        .clamp(0.0, 1.0);
-                }
-            }
-        }
+            },
+        );
     }
     selected.len()
 }
@@ -1575,7 +1768,7 @@ fn face_enhance(
     cfg: &EnhanceConfig,
     cancel: &AtomicBool,
     progress: &dyn Fn(SrEvent),
-) -> SResult<String> {
+) -> SResult<(String, u32)> {
     let mut roi_n = 0u32;
     let mut gen_n = 0u32;
     let mut big_n = 0u32;
@@ -1646,7 +1839,7 @@ fn face_enhance(
             tiny_unfixed
         ));
     }
-    Ok(parts.join("；"))
+    Ok((parts.join("；"), roi_n + gen_n))
 }
 
 /// FaceUpDAT ROI：裁脸（1.4x context）→ 4x 增强 → 羽化贴回融合图（输出空间）
@@ -1784,6 +1977,7 @@ fn upscale_tiled(
     pct_hi: f32,
     skip_mask: Option<&Array2<f32>>,
     deadline: Option<Instant>,
+    stats: &mut TileStats,
 ) -> SResult<Array3<f32>> {
     let out_w = iw * scale;
     let out_h = ih * scale;
@@ -1827,7 +2021,11 @@ fn upscale_tiled(
                 }
             }
             let rgb = crop_rgb_padded(rgba, tx, ty, model_tw, model_th);
-            let out = run_tile(session, in_name, out_name, &rgb)?;
+            let inference_start = Instant::now();
+            let result = run_tile(session, in_name, out_name, &rgb);
+            stats.tiles += 1;
+            stats.inference += inference_start.elapsed();
+            let out = result?;
             place_tile(
                 &mut acc,
                 &mut wsum,
@@ -1843,35 +2041,35 @@ fn upscale_tiled(
             progress(SrEvent::Progress { pct });
         }
     }
-    // 累加缓冲原地归一化，避免再分配一整幅 4× RGB。
-    for y in 0..out_h {
-        for x in 0..out_w {
-            let w = wsum[(y as usize, x as usize)];
+    // 每个像素的块累加顺序不变，只并行最终归一化。
+    let weights = wsum.as_slice().unwrap();
+    for_rows(acc.as_slice_mut().unwrap(), out_w as usize * 3, |y, row| {
+        for x in 0..out_w as usize {
+            let w = weights[y * out_w as usize + x];
             for c in 0..3 {
-                acc[(y as usize, x as usize, c)] = if w > 0.0 {
-                    (acc[(y as usize, x as usize, c)] / w).clamp(0., 1.)
+                row[x * 3 + c] = if w > 0.0 {
+                    (row[x * 3 + c] / w).clamp(0.0, 1.0)
                 } else {
                     0.0
                 };
             }
         }
-    }
+    });
     Ok(acc)
 }
 
 fn crop_rgb_padded(rgba: &RgbaImage, tx: u32, ty: u32, tw: u32, th: u32) -> Array3<f32> {
     let (iw, ih) = rgba.dimensions();
     let mut a = Array3::zeros((th as usize, tw as usize, 3));
-    for y in 0..th {
-        for x in 0..tw {
-            let sx = (tx + x).min(iw.saturating_sub(1));
-            let sy = (ty + y).min(ih.saturating_sub(1));
-            let p = rgba.get_pixel(sx, sy);
-            a[(y as usize, x as usize, 0)] = p.0[0] as f32 / 255.;
-            a[(y as usize, x as usize, 1)] = p.0[1] as f32 / 255.;
-            a[(y as usize, x as usize, 2)] = p.0[2] as f32 / 255.;
+    for_rows(a.as_slice_mut().unwrap(), tw as usize * 3, |y, row| {
+        let sy = (ty + y as u32).min(ih.saturating_sub(1)) as usize;
+        for x in 0..tw as usize {
+            let sx = (tx + x as u32).min(iw.saturating_sub(1)) as usize;
+            for c in 0..3 {
+                row[x * 3 + c] = rgba.as_raw()[(sy * iw as usize + sx) * 4 + c] as f32 / 255.0;
+            }
         }
-    }
+    });
     a
 }
 
@@ -1883,13 +2081,13 @@ fn run_tile(
 ) -> SResult<Array3<f32>> {
     let (h, w, _) = rgb.dim();
     let mut input: Array4<f32> = Array4::zeros((1, 3, h, w));
-    for c in 0..3 {
-        for y in 0..h {
-            for x in 0..w {
-                input[[0, c, y, x]] = rgb[(y, x, c)];
-            }
+    let rgb = rgb.as_slice().unwrap();
+    for_rows(input.as_slice_mut().unwrap(), w, |cy, row| {
+        let (c, y) = (cy / h, cy % h);
+        for x in 0..w {
+            row[x] = rgb[(y * w + x) * 3 + c];
         }
-    }
+    });
     let outputs = session
         .run(ort::inputs![in_name.to_string() => TensorRef::from_array_view(&input).map_err(es)?])
         .map_err(es)?;
@@ -1901,13 +2099,14 @@ fn run_tile(
         .to_owned();
     let (_, _, h2, w2) = out.dim();
     let mut rgb_out = Array3::<f32>::zeros((h2, w2, 3));
-    for c in 0..3 {
-        for y in 0..h2 {
-            for x in 0..w2 {
-                rgb_out[(y, x, c)] = out[[0, c, y, x]];
+    let out = out.as_slice().unwrap();
+    for_rows(rgb_out.as_slice_mut().unwrap(), w2 * 3, |y, row| {
+        for x in 0..w2 {
+            for c in 0..3 {
+                row[x * 3 + c] = out[(c * h2 + y) * w2 + x];
             }
         }
-    }
+    });
     Ok(rgb_out)
 }
 
@@ -1956,23 +2155,36 @@ fn place_tile(
             w
         })
         .collect();
-    for ly in 0..th {
-        let gy = oy + ly;
-        if gy >= out_h {
-            break;
-        }
-        for lx in 0..tw {
-            let gx = ox + lx;
-            if gx >= out_w {
-                break;
-            }
-            let w = wx[lx as usize] * wy[ly as usize];
-            for c in 0..3 {
-                acc[(gy as usize, gx as usize, c)] += tile_out[(ly as usize, lx as usize, c)] * w;
-            }
-            wsum[(gy as usize, gx as usize)] += w;
-        }
+    let stride = out_w as usize;
+    let rows = (th.min(out_h.saturating_sub(oy))) as usize;
+    let cols = (tw.min(out_w.saturating_sub(ox))) as usize;
+    if rows == 0 || cols == 0 {
+        return;
     }
+    let tile_out = tile_out.as_slice().unwrap();
+    for_rows(
+        &mut acc.as_slice_mut().unwrap()
+            [oy as usize * stride * 3..(oy as usize + rows) * stride * 3],
+        stride * 3,
+        |ly, row| {
+            for lx in 0..cols {
+                let w = wx[lx] * wy[ly];
+                for c in 0..3 {
+                    row[(ox as usize + lx) * 3 + c] +=
+                        tile_out[(ly * tw as usize + lx) * 3 + c] * w;
+                }
+            }
+        },
+    );
+    for_rows(
+        &mut wsum.as_slice_mut().unwrap()[oy as usize * stride..(oy as usize + rows) * stride],
+        stride,
+        |ly, row| {
+            for lx in 0..cols {
+                row[ox as usize + lx] += wx[lx] * wy[ly];
+            }
+        },
+    );
 }
 
 /* ---------------- 单测 ---------------- */
@@ -2036,6 +2248,12 @@ mod tests {
             .unwrap();
             assert_eq!((result.width, result.height), (2, 1));
             assert_eq!(result.tiles, 0);
+            let json = serde_json::to_value(&result).unwrap();
+            assert_eq!(json["modelInput"], serde_json::json!([0, 0]));
+            assert!(json["stageTimings"]
+                .as_array()
+                .is_some_and(|v| !v.is_empty()));
+            assert!(json["steps"].as_array().is_some_and(|v| !v.is_empty()));
             let image = image::open(out).unwrap();
             if bit_depth == 16 {
                 assert_eq!(image.color(), image::ColorType::Rgba16);
@@ -2076,6 +2294,7 @@ mod tests {
     }
 
     fn model(p: &str) -> String {
+        test_cpu_environment();
         format!("{}/../models/sr/{}", env!("CARGO_MANIFEST_DIR"), p)
     }
     fn main_model() -> String {
@@ -2173,6 +2392,94 @@ mod tests {
     }
 
     #[test]
+    fn parallel_rgba_and_alpha_preserve_original_quantization() {
+        let rgb = Array3::from_shape_fn((149, 197, 3), |(y, x, c)| {
+            ((y * 71 + x * 23 + c) % 4093) as f32 / 4000.0 - 0.01
+        });
+        let alpha =
+            Array3::from_shape_fn((149, 197, 1), |(y, x, _)| ((y + x) % 256) as f32 / 255.0);
+        for a in [None, Some(&alpha)] {
+            let bytes = output_rgba(&rgb, a, 255.0, |v| v as u8);
+            let words = output_rgba(&rgb, a, 65535.0, |v| v as u16);
+            let serial = crate::enhance2::serial_rows(|| output_rgba(&rgb, a, 255.0, |v| v as u8));
+            assert_eq!(bytes, serial);
+            for y in 0..149 {
+                for x in 0..197 {
+                    for c in 0..4 {
+                        let value = if c == 3 {
+                            a.map_or(1.0, |a| a[(y, x, 0)])
+                        } else {
+                            rgb[(y, x, c)]
+                        };
+                        let i = (y * 197 + x) * 4 + c;
+                        assert_eq!(bytes[i], (value.clamp(0.0, 1.0) * 255.0).round() as u8);
+                        assert_eq!(words[i], (value.clamp(0.0, 1.0) * 65535.0).round() as u16);
+                    }
+                }
+            }
+        }
+        let a = ImageBuffer::from_fn(197, 149, |x, y| Luma([((x + y) % 256) as u8]));
+        let converted = array3_to_rgba(&rgb, &a);
+        for (x, y, p) in converted.enumerate_pixels() {
+            for c in 0..3 {
+                assert_eq!(
+                    p[c],
+                    (rgb[(y as usize, x as usize, c)].clamp(0.0, 1.0) * 255.0) as u8
+                );
+            }
+            assert_eq!(p[3], a.get_pixel(x, y)[0]);
+        }
+    }
+
+    #[test]
+    fn parallel_face_pixels_match_serial() {
+        let source = ImageBuffer::from_fn(197, 149, |x, y| {
+            Rgba([((x * 7) % 256) as u8, ((y * 9) % 256) as u8, 111, 255])
+        });
+        let rgb = crate::face::rgba_to_array3(&source);
+        let serial = crate::enhance2::serial_rows(|| crate::face::rgba_to_array3(&source));
+        assert_eq!(rgb, serial);
+        let faces = vec![
+            crate::face::FaceBox {
+                x1: 10.0,
+                y1: 10.0,
+                x2: 140.0,
+                y2: 120.0,
+                score: 0.9,
+            },
+            crate::face::FaceBox {
+                x1: 70.0,
+                y1: 40.0,
+                x2: 190.0,
+                y2: 145.0,
+                score: 0.8,
+            },
+            crate::face::FaceBox {
+                x1: 5.0,
+                y1: 1000.0,
+                x2: 30.0,
+                y2: 1100.0,
+                score: 0.7,
+            },
+        ];
+        let mask = crate::face::face_mask(197, 149, &faces, 24);
+        let serial = crate::enhance2::serial_rows(|| crate::face::face_mask(197, 149, &faces, 24));
+        assert_eq!(mask, serial);
+        let mut parallel = rgb.clone();
+        let mut serial = rgb.clone();
+        crate::face::paste_feathered(&mut parallel, &rgb, 13, 17, 24);
+        crate::enhance2::serial_rows(|| {
+            crate::face::paste_feathered(&mut serial, &rgb, 13, 17, 24)
+        });
+        assert_eq!(parallel, serial);
+        protect_face_identity(&mut parallel, &source, &faces[..2], 1, false);
+        crate::enhance2::serial_rows(|| {
+            protect_face_identity(&mut serial, &source, &faces[..2], 1, false)
+        });
+        assert_eq!(parallel, serial);
+    }
+
+    #[test]
     fn single_model_runs_twice() {
         let bytes = synthetic_png(96, 64);
         assert!(std::path::Path::new(&detail_model()).exists(), "模型缺失");
@@ -2213,6 +2520,16 @@ mod tests {
         )
         .unwrap();
         assert_eq!((r1.width, r1.height), (384, 256));
+        assert_eq!(r1.model_input, [96, 64]);
+        assert!(r1
+            .stage_timings
+            .iter()
+            .any(|t| t.stage == "主模型推理（2 块）"));
+        for absent in ["去 JPEG", "人脸", "融合"] {
+            assert!(!r1.steps.iter().any(|s| s.contains(absent)));
+        }
+        assert!(r1.steps.iter().any(|s| s == "平坦区去纹理"));
+        assert!(r1.steps.iter().any(|s| s == "整数尺寸直出"));
         assert_eq!((r1.width, r1.height), (r2.width, r2.height));
         let fidelity = r1.fidelity.as_ref().expect("超分结果必须带保真报告");
         assert!(
@@ -2373,6 +2690,7 @@ mod tests {
         )
         .expect("§5 缩放应完成");
         let dur = t0.elapsed().as_secs();
+        eprintln!("P15 单独目标缩放：{}", serde_json::to_string(&r).unwrap());
         // 512×4=2048 < 3840 目标 → 精确缩放到 3840（上采）；长边应为 3840
         assert_eq!(r.width, 3840);
         assert_eq!(r.height, 3840);
@@ -2802,16 +3120,22 @@ mod tests {
 
     #[test]
     fn codeformer_restore_runs_with_fidelity_probe() {
-        // 生成式修复：CodeFormer 双输入（fidelity w=0.7 探测）真实推理。
-        // 可选模型不进测试模型目录 → 指 AppData；不存在则跳过（不强制 377MB 进仓库）。
+        // 生成式修复的可选夹具：优先读本工作区 models/sr；主仓没有时只读 AppData 里已下载的模型
+        // （worktree 沙箱不许读 AppData，那里会跳过）。都没有则跳过，不强制 377MB 进仓库。
+        // model() 同时先固定 CPU 环境，不能让此探针抢先初始化其他执行提供者。
+        let workspace = model("codeformer.onnx");
         let appdata = format!(
             "{}/site.jinpengi.momo/models/codeformer.onnx",
             std::env::var("APPDATA").unwrap_or_default()
         );
-        if !std::path::Path::new(&appdata).exists() {
-            eprintln!("跳过：CodeFormer 未下载（{}）", appdata);
+        let model_path = if std::path::Path::new(&workspace).is_file() {
+            workspace
+        } else if std::path::Path::new(&appdata).is_file() {
+            appdata
+        } else {
+            eprintln!("跳过真实 CodeFormer 推理：工作区和 AppData 都没有 codeformer.onnx");
             return;
-        }
+        };
         let input = image::load_from_memory(&synthetic_png(200, 200))
             .unwrap()
             .to_rgba8();
@@ -2823,7 +3147,7 @@ mod tests {
             score: 0.9,
         }; // 小脸 80px <128
         let mut fused = Array3::<f32>::zeros((800, 800, 3));
-        face_restore_roi(&mut fused, &input, &f, 4, &appdata)
+        face_restore_roi(&mut fused, &input, &f, 4, &model_path)
             .expect("CodeFormer 修复应成功（fidelity 探测不炸）");
         let mut nonzero = 0u32;
         for y in 200..600 {

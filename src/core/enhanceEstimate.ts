@@ -1,3 +1,7 @@
+import type { RasterPixels } from './vectorRebuild/structured/types';
+import type { VectorUpscalePrecheck } from './enhanceVector';
+import { prepareColorPalette } from './vectorRebuild/structured/colorMerge';
+import { gradientRgb } from './vectorRebuild/structured/gradientPaint';
 import type { EnhanceLocalData } from "./types";
 
 export type EnhanceEstimate = {
@@ -82,4 +86,59 @@ export function estimateEnhanceResources(inputW: number, inputH: number, data: E
     : targetRatio > 4 ? "原图完整输入模型，4× 结果以防振铃钳制插值放大到目标"
       : runSr ? "原图完整输入模型，4× 去纹理后以面积平均缩到目标" : "目标不大于原图，仅面积平均缩放";
   return { width, height, pixels, tiles, tileSize: tile, vramMb, ramMb, diskMb, secondsLow, secondsHigh, risk, note };
+}
+
+/** 矢量入口的廉价主色估计；独立 Worker 入口保证构建后不加载应用主入口。 */
+export async function measureVectorPrecheck(source: RasterPixels, T: Readonly<{longEdge:number;minLongEdge:number;labMse:number;maeRGB:number;stableRatio:number}>, signal?: AbortSignal): Promise<VectorUpscalePrecheck> {
+  const started = performance.now();
+  const check = (signal?: AbortSignal) => signal?.throwIfAborted();
+  check(signal);
+  if (!(source.rgba instanceof Uint8ClampedArray) || source.rgba.length !== source.width * source.height * 4) throw Error('预检原图像素无效');
+  if (Math.max(source.width, source.height) < T.minLongEdge)
+    return { rejected: false, skipped: true, width: source.width, height: source.height, elapsedMs: performance.now() - started };
+  const scale = Math.min(1, T.longEdge / Math.max(source.width, source.height));
+  const width = Math.max(1, Math.round(source.width * scale)), height = Math.max(1, Math.round(source.height * scale));
+  const rgba = new Uint8ClampedArray(width * height * 4);
+  // 筛查副本用面积平均，透明 RGB 按覆盖率加权；完整原像素仍原封不动进入后续管线。
+  for (let y = 0; y < height; y++) {
+    check(signal);
+    for (let x = 0; x < width; x++) {
+      const sums = [0, 0, 0]; let alpha = 0, area = 0;
+      const left = x * source.width / width, right = (x + 1) * source.width / width;
+      const top = y * source.height / height, bottom = (y + 1) * source.height / height;
+      for (let sy = Math.floor(top); sy < Math.ceil(bottom); sy++) for (let sx = Math.floor(left); sx < Math.ceil(right); sx++) {
+        const weight = (Math.min(sx + 1, right) - Math.max(sx, left)) * (Math.min(sy + 1, bottom) - Math.max(sy, top));
+        const i = (sy * source.width + sx) * 4, a = source.rgba[i + 3] / 255 * weight;
+        for (let c = 0; c < 3; c++) sums[c] += source.rgba[i + c] * a;
+        alpha += a; area += weight;
+      }
+      const i = (y * width + x) * 4;
+      for (let c = 0; c < 3; c++) rgba[i + c] = alpha ? Math.round(sums[c] / alpha) : 255;
+      rgba[i + 3] = Math.round(alpha / area * 255);
+    }
+    if (y % 32 === 0) await new Promise<void>(resolve => setTimeout(resolve, 0));
+  }
+  // 固定自动主色只用于内容筛查，与用户选择输出 8–32 色的参数独立。
+  check(signal);
+  const p = prepareColorPalette(rgba, width, height, { gradient: 'auto', layering: 'stacked' });
+  let absolute = 0, squared = 0, count = 0;
+  for (let i = 0; i < width * height; i++) {
+    const color = p.palette[p.labels[i]]; if (!color || rgba[i * 4 + 3] < 128) continue;
+    const rgb = color.gradient ? gradientRgb(color.gradient, i % width, Math.floor(i / width)) : color.rgb;
+    for (let c = 0; c < 3; c++) { const d = rgba[i * 4 + c] - rgb[c]; absolute += Math.abs(d); squared += d * d; }
+    count++;
+  }
+  check(signal);
+  const maeRGB = absolute / (count * 3 || 1), rmseRGB = Math.sqrt(squared / (count * 3 || 1));
+  const labMse = Math.min(...p.diagnostics.candidates.map(c => c.labMse));
+  const stableRatio = p.diagnostics.stablePixels / (width * height);
+  return { rejected: Number.isFinite(labMse) && labMse > T.labMse && (maeRGB > T.maeRGB || stableRatio < T.stableRatio),
+    width, height, elapsedMs: performance.now() - started, maeRGB, rmseRGB, labMse, stableRatio };
+}
+
+if (typeof document === 'undefined' && typeof self !== 'undefined' && self.name === 'momo-vector-precheck' && typeof self.postMessage === 'function') {
+  self.onmessage = async (event: MessageEvent<{ source: RasterPixels; limits: Parameters<typeof measureVectorPrecheck>[1] }>) => {
+    try { self.postMessage({ result: await measureVectorPrecheck(event.data.source, event.data.limits) }); }
+    catch (error) { self.postMessage({ error: error instanceof Error ? error.message : String(error) }); }
+  };
 }

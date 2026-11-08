@@ -880,6 +880,12 @@ export type ImageGenData = {
 
 /** 超清放大（本地 DirectML 超分）节点数据 — 非破坏：输出是新资产，原图不动 */
 export type EnhanceLocalData = {
+  /** 缺省沿用本地放大；参数仅存节点，不改全局设置。 */
+  engine?: "local" | "seedvr" | "vector";
+  seedvrDitModel?: string;
+  vectorColorCount?: 8 | 16 | 24 | 32;
+  /** 适用性拒绝是正常筛查，不是运行故障。 */
+  blockedReason?: string;
   lastEditReport?: LastEditReport;
   status: RunStatus;
   error?: string;
@@ -895,6 +901,8 @@ export type EnhanceLocalData = {
   detailStrength: number;
   /** 内容模式：决定细节模型融合权重查表行（面板「高级」里可调） */
   contentMode: "auto" | "photo" | "illustration" | "poster" | "portrait";
+  /** 最近一次结果的内容判断；不覆盖用户选择，旧节点可缺省 */
+  detectedContentType?: "photo" | "illustration" | "poster";
   /** 去压缩（1x-DeJPG 预处理）：auto=jpegScore>0.3 时自动跑；off=关闭；on=强制 */
   dejpeg?: "auto" | "on" | "off";
   /** 人脸处理：identity=原貌保护（默认，不生成五官）；faceup=FaceUpDAT ROI；gfpgan/codeformer=生成式修复 */
@@ -931,7 +939,7 @@ export type EnhanceLocalData = {
   qualityMessage?: string;
   /** 是否由运行看门狗自动停止，而非用户主动取消 */
   timedOut?: boolean;
-  /** 节点底部一行摘要：只放关键指标（分辨率 · 耗时），详见 reportDetail 悬停 */
+  /** 节点底部一行摘要：实际处理步骤与耗时，详见 reportDetail 悬停 */
   report?: string;
   /** 完整运行报告（管线/门禁/Tile/显存等），节点摘要不展示，悬停 title 查看 */
   reportDetail?: string;

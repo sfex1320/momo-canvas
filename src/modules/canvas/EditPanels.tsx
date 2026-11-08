@@ -15,10 +15,13 @@ import { useAssets } from "../../core/stores/assetStore";
 import { toast, pushError } from "../../core/stores/uiStore";
 import { runFlow } from "../../core/runner";
 import { estimateEnhanceResources } from "../../core/enhanceEstimate";
+import { checkSeedvrAvailability, type SeedvrAvailability } from '../../core/enhanceSeedvr';
+import { launchComfy, useComfyRuntime } from '../../core/comfyRuntime';
 import { nodeMainImage } from "../../core/nodeEdit";
 import { useImageDims } from "../../core/imageInfo";
 import { useSettings } from "../../core/stores/settingsStore";
 import { PopSelect } from "../../ui/PopSelect";
+import { InfoTip } from "../../ui/InfoTip";
 import { NodeParamsPop } from "../../ui/NodeParamsPop";
 import { NumInput, Switch, TxBadge } from "../../ui/kit";
 import {
@@ -61,6 +64,39 @@ function ParamsPop({ icon, label, title, children }: { icon?: ReactNode; label: 
 
 /* ================= 超清放大 ================= */
 
+const ENH_ENGINE_OPTS = [
+  { value: 'local', label: '本地放大', desc: '默认 · 保留文字、色块与原图结构', icon: <IcUpscale size={15} /> },
+  { value: 'seedvr', label: 'SeedVR2 增强', desc: '通过本机 ComfyUI 运行，细节最好，需要显卡', icon: <IcSparkles size={15} /> },
+  { value: 'vector', label: '矢量放大', desc: '线稿、平面色块；照片和复杂渐变会被拦下', icon: <IcVector size={15} /> },
+];
+const ENH_COLOR_OPTS = [
+  { value: 'auto', label: '自动', icon: <IcSparkles size={15} /> },
+  ...[8, 16, 24, 32].map(n => ({ value: String(n), label: `${n} 色`, icon: <IcLayers size={15} /> })),
+];
+function seedvrModelLabel(model?: string) {
+  return model ? `SeedVR2 ${/3b/i.test(model) ? '3B' : /7b/i.test(model) ? '7B' : model}${/q4/i.test(model) ? ' Q4' : ''}` : 'SeedVR2 3B Q4';
+}
+/** 浮层实际打开时才重新请求；核心模块复用 60 秒缓存，无轮询。 */
+function EnhanceSeedvrParams({ host, model, onModel, onStatus }: {
+  host: string; model?: string; onModel: (value: string) => void; onStatus: (status: SeedvrAvailability) => void;
+}) {
+  const [status, setStatus] = useState<SeedvrAvailability>();
+  useEffect(() => {
+    const ctrl = new AbortController();
+    void checkSeedvrAvailability({ host, signal: ctrl.signal }).then(s => { if (!ctrl.signal.aborted) { setStatus(s); onStatus(s); } }).catch(() => {});
+    return () => ctrl.abort();
+  }, [host]);
+  const choices = status?.models.dit ?? [];
+  return <>
+    <div className="gp-sec-title">DiT 模型<span className="gp-hint">来自 ComfyUI 模型清单，默认 3B Q4</span></div>
+    <PopSelect title="DiT 模型" aria-label="DiT 模型" triggerIcon value={model ?? status?.defaults.dit ?? ''}
+      placeholder={status ? '没有可用的 DiT 模型' : '读取模型清单…'} disabled={!choices.length}
+      options={[...(model && !choices.includes(model) ? [{ value: model, label: model, desc: '当前模型不在可用清单中，请重新选择', disabled: true, icon: <IcSparkles size={15} /> }] : []),
+        ...choices.map(value => ({ value, label: value, icon: <IcSparkles size={15} /> }))]} onChange={onModel} />
+    <div className="gp-foot">生成式模型可能改动细节，请核对文字、纹理和人脸。{status && !status.ok ? status.message : ''}</div>
+  </>;
+}
+
 const ENH_TARGET_OPTS = [
   { value: "4k", label: "4K", desc: "3840 长边", icon: <TxBadge t="4K" /> },
   { value: "8k", label: "8K", desc: "7680 长边", icon: <TxBadge t="8K" /> },
@@ -79,11 +115,11 @@ const ENH_FORMAT_OPTS = [
   { value: "jpeg", label: "JPEG", desc: "有损 · 体积小", icon: <TxBadge t="JPEG" wide /> },
 ];
 const ENH_CM_OPTS = [
-  { value: "auto", label: "自动", desc: "均衡权重（通用）", icon: <IcSparkles size={15} /> },
-  { value: "photo", label: "照片", desc: "低细节权重，保自然质感", icon: <IcImage size={15} /> },
-  { value: "illustration", label: "插画", desc: "高细节权重，锐化线条", icon: <IcBrush size={15} /> },
-  { value: "poster", label: "海报", desc: "中高权重，色块干净", icon: <IcLayers size={15} /> },
-  { value: "portrait", label: "人像", desc: "最低权重，保肤质", icon: <IcIdCard size={15} /> },
+  { value: "auto", label: "自动", desc: "识别图片类型，运行后显示判断", icon: <IcSparkles size={15} /> },
+  { value: "photo", label: "照片", desc: "自然照片，优先保留原有质感", icon: <IcImage size={15} /> },
+  { value: "illustration", label: "插画", desc: "插画线稿，可配合细节增强", icon: <IcBrush size={15} /> },
+  { value: "poster", label: "海报", desc: "文字与大色块，建议保真强度", icon: <IcLayers size={15} /> },
+  { value: "portrait", label: "人像", desc: "人物肤质，建议搭配人像档", icon: <IcIdCard size={15} /> },
 ];
 const ENH_DEJPG_OPTS = [
   { value: "auto", label: "自动", desc: "压缩痕迹明显时才跑（默认）", icon: <IcSparkles size={15} /> },
@@ -107,6 +143,17 @@ export function EnhanceConfigPanel() {
   });
   const inputDims = useImageDims(input);
   const overlap = useSettings((s) => s.settings.enhance.tileOverlap);
+  const comfyHost = useSettings(s => s.settings.comfy.host);
+  const launching = useComfyRuntime(s => s.launching || s.selecting);
+  const [seedvrStatus, setSeedvrStatus] = useState<SeedvrAvailability>();
+  const engine = (node?.data as EnhanceLocalData | undefined)?.engine ?? 'local';
+  useEffect(() => {
+    setSeedvrStatus(undefined);
+    if (!selId || engine !== 'seedvr') return;
+    const ctrl = new AbortController();
+    void checkSeedvrAvailability({ host: comfyHost, signal: ctrl.signal }).then(s => { if (!ctrl.signal.aborted) setSeedvrStatus(s); }).catch(() => {});
+    return () => ctrl.abort();
+  }, [selId, engine, comfyHost]);
   const upd = useBoard((s) => s.updateData);
   if (!selId || !node) return null;
   const d = node.data as EnhanceLocalData;
@@ -117,53 +164,71 @@ export function EnhanceConfigPanel() {
   const targetKey = typeof d.target === "string" ? d.target : isPrint ? "print" : "4k";
   const pxW = print ? Math.round((print.wMm / 25.4) * print.dpi) : 0;
   const pxH = print ? Math.round((print.hMm / 25.4) * print.dpi) : 0;
-  const estimate = inputDims ? estimateEnhanceResources(inputDims.w, inputDims.h, d, overlap) : null;
+  const estimate = inputDims && engine === 'local' ? estimateEnhanceResources(inputDims.w, inputDims.h, d, overlap) : null;
+  const detectedLabel = d.detectedContentType ? { photo: "照片", illustration: "插画", poster: "海报" }[d.detectedContentType] : undefined;
+  const contentOptions = ENH_CM_OPTS.map((option) => option.value === "auto" && detectedLabel
+    ? { ...option, label: `自动 · 判断为${detectedLabel}` } : option);
 
   return (
-    <div className="gen-panel">
+    <div className="gen-panel enh-config-panel">
       <div className="ed-main glass nowheel">
         <div className="gd-toolbar">
           <span className="ed-title">
             <IcUpscale size={15} /> 超清放大
           </span>
+          <PopSelect triggerIcon up title="方式" aria-label="方式" value={engine} options={ENH_ENGINE_OPTS}
+            disabled={running} onChange={value => upd(selId, { engine: value as EnhanceLocalData['engine'], blockedReason: undefined })} />
           <PopSelect
             triggerIcon
             up
             title="目标尺寸"
             value={targetKey}
-            options={ENH_TARGET_OPTS}
+            options={engine === 'local' ? ENH_TARGET_OPTS : ENH_TARGET_OPTS.map(o => o.value === '16k' ? { ...o, desc: '按当前方式处理，受目标像素与设备限制' } : o)}
             onChange={(v) => {
               if (v === "print") upd(selId, { target: { mode: "print", wMm: 1000, hMm: 700, dpi: 300 } });
               else upd(selId, { target: v as "4k" | "8k" | "16k" });
             }}
           />
-          <PopSelect
-            triggerIcon
-            up
-            title="质量"
-            value={d.preset}
-            options={ENH_PRESET_OPTS}
-            onChange={(v) => upd(selId, { preset: v as EnhanceLocalData["preset"] })}
-          />
+          {engine === 'local' ? <div className="enh-preset-control">
+            <PopSelect
+              triggerIcon
+              up
+              title="质量"
+              value={d.preset}
+              options={ENH_PRESET_OPTS}
+              onChange={(v) => upd(selId, { preset: v as EnhanceLocalData["preset"] })}
+            />
+            <InfoTip label="质量档位说明">极速适合快速预览；海报·文化墙保文字与色块；人像保护五官；印刷精修增加拼接重叠，适合后期输出。</InfoTip>
+          </div> : null}
           <PopSelect
             triggerIcon
             up
             title="输出格式"
-            value={d.outputFormat}
+            value={engine === 'vector' ? 'png' : d.outputFormat}
+            disabled={engine === 'vector'}
             options={ENH_FORMAT_OPTS}
             onChange={(v) => upd(selId, { outputFormat: v as EnhanceLocalData["outputFormat"] })}
           />
-          <ParamsPop icon={<IcGear size={14} />} label="高级" title="精度高级参数（影响双模型融合）">
+          <ParamsPop icon={<IcGear size={14} />} label="高级" title={engine === 'seedvr' ? 'SeedVR2 模型参数' : engine === 'vector' ? '矢量颜色参数' : '内容类型、细节与修复参数'}>
+            {engine === 'seedvr' ? <EnhanceSeedvrParams key={selId} host={comfyHost} model={d.seedvrDitModel}
+              onModel={value => upd(selId, { seedvrDitModel: value })} onStatus={setSeedvrStatus} /> : engine === 'vector' ? <>
+              <div className="gp-sec-title">颜色数<span className="gp-hint">少色线稿与平面色块；其余参数自动</span></div>
+              <PopSelect title="颜色数" aria-label="颜色数" triggerIcon value={String(d.vectorColorCount ?? 'auto')} options={ENH_COLOR_OPTS}
+                onChange={value => upd(selId, { vectorColorCount: value === 'auto' ? undefined : Number(value) as EnhanceLocalData['vectorColorCount'] })} />
+              <div className="gp-foot">本地几何处理，不外发、不调用视觉模型；通过回评后同时收入 PNG 和 SVG。</div>
+            </> : <>
             <div className="gp-sec-title">
-              内容模式<span className="gp-hint">决定细节模型的融合权重（精度杠杆）</span>
+              内容类型<span className="gp-hint">自动判断供参考；手动选择用于细节路线</span>
             </div>
             <PopSelect
-              value={d.contentMode}
-              options={ENH_CM_OPTS}
+              triggerIcon
+              title="内容类型"
+              value={d.contentMode ?? "auto"}
+              options={contentOptions}
               onChange={(v) => upd(selId, { contentMode: v as EnhanceLocalData["contentMode"] })}
             />
             <div className="gp-sec-title">
-              细节强度<span className="gp-hint">0 = 生产保真；&gt;0 启用 UltraSharp V2（非商业许可）</span>
+              细节强度<span className="gp-hint">越高越锐，也可能增加假纹理；0 保真，&gt;0 用非商用细节模型</span>
             </div>
             <label className="ne-slider nodrag">
               <span>强度</span>
@@ -176,12 +241,14 @@ export function EnhanceConfigPanel() {
                 value={d.detailStrength}
                 onChange={(e) => upd(selId, { detailStrength: Number(e.target.value) })}
               />
-              <b>{d.detailStrength === 0 ? "自动" : d.detailStrength}</b>
+              <b>{d.detailStrength === 0 ? "保真" : d.detailStrength}</b>
             </label>
             <div className="gp-sec-title">
-              去压缩<span className="gp-hint">JPEG 块效应预处理（1x-DeJPG），超分前跑</span>
+              去 JPEG<span className="gp-hint">超分前减少压缩方块，强制开启可能抹去细节</span>
             </div>
             <PopSelect
+              triggerIcon
+              title="去 JPEG"
               value={d.dejpeg ?? "auto"}
               options={ENH_DEJPG_OPTS}
               onChange={(v) => upd(selId, { dejpeg: v as EnhanceLocalData["dejpeg"] })}
@@ -189,9 +256,11 @@ export function EnhanceConfigPanel() {
             {d.preset === "portrait" ? (
               <>
                 <div className="gp-sec-title">
-                  人脸处理<span className="gp-hint">默认保护身份；FaceUpDAT/生成式修复均需显式选择</span>
+                  人脸处理<span className="gp-hint">原貌保护保留五官；增强与生成式修复可能改变细节</span>
                 </div>
                 <PopSelect
+                  triggerIcon
+                  title="人脸处理"
                   value={d.faceRestore ?? "identity"}
                   options={ENH_FACE_OPTS}
                   onChange={(v) => upd(selId, { faceRestore: v as EnhanceLocalData["faceRestore"] })}
@@ -210,11 +279,12 @@ export function EnhanceConfigPanel() {
               Tile 边长<span className="gp-hint">0 = 自动平衡显存/速度；失败会继续自动降档</span>
             </div>
             <NumInput className="input nodrag" min={0} step={32} value={d.tileSize} onCommit={(n) => upd(selId, { tileSize: n })} />
+            </>}
           </ParamsPop>
           <span className="gd-toolbar-sp" />
           <button className="btn primary" disabled={running} onClick={() => void runFlow(selId)}>
             {running ? <IcLoading size={15} /> : <IcSparkles size={15} />}
-            {running ? `增强中 ${d.progressPct ?? 0}%` : "增强"}
+            {running ? `增强中${d.progressPct === undefined ? '…' : ` ${d.progressPct}%`}` : "增强"}
           </button>
         </div>
         {isPrint && print ? (
@@ -234,7 +304,18 @@ export function EnhanceConfigPanel() {
             <span className="enh-px">≈ {pxW}×{pxH}px · 文化墙/展陈按实际尺寸算像素</span>
           </div>
         ) : null}
-        {estimate ? (
+        {engine === 'seedvr' ? <div className="gp-foot enh-engine-status" role="status">
+          <span>{!seedvrStatus ? '正在检查本机 ComfyUI…' : seedvrStatus.ok
+            ? d.seedvrDitModel && !seedvrStatus.models.dit.includes(d.seedvrDitModel) ? '所选 DiT 模型不可用，请在高级中重新选择' : `ComfyUI 已连接 · ${seedvrModelLabel(d.seedvrDitModel ?? seedvrStatus.defaults.dit)}`
+            : seedvrStatus.message}</span>
+          {seedvrStatus && ['offline', 'unconfigured'].includes(seedvrStatus.reason) ? <button className="btn sm" disabled={launching || running}
+            onClick={() => void launchComfy().then(() => checkSeedvrAvailability({ host: comfyHost, refresh: true })).then(setSeedvrStatus).catch(e => toast(errMsg(e), 'err'))}>
+            <IcZap size={13} />{launching ? 'ComfyUI 启动中…' : '启动 ComfyUI'}</button> : null}
+          <span>首次运行需加载模型（约半分钟），之后每张约 10–20 秒</span>
+        </div> : engine === 'vector' ? <div className="gp-foot enh-engine-status" role="status">
+          <span>线稿、平面色块 · 本地 CPU 几何 · 输出 PNG＋SVG；复杂照片先做快速预检</span>
+          {d.blockedReason ? <span>{d.blockedReason}</span> : <span>大面积颜色可能有偏差，完成后请核对。照片和复杂渐变建议用本地放大。</span>}
+        </div> : estimate ? (
           <div className={`enh-est ${estimate.risk}`} role="status">
             <span>预计 {estimate.width}×{estimate.height}</span>
             <span>{estimate.tiles} Tile</span>

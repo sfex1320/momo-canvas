@@ -1014,6 +1014,60 @@ export async function runImageGen(id: string, policy?: CanvasRunnerPolicy) {
 /** 超清放大（本地）：取上游图 → 调 Rust enhance_upscale（ort + DirectML + 笨 Tile）→ 输出新资产（非破坏，原图不动）。
  *  进度经 Channel 回写 data.progress/progressPct；用户停止 → 桥接 enhance_cancel，Rust 在下一 tile 边界返回「已取消」。
  *  首跑缺模型时由 resolveLocalModel 自动从镜像下载 + SHA-256 校验。 */
+/** 两种新方式复用素材文件层；SeedVR2 的 JPEG/TIFF 仅转换输出容器。 */
+async function storeEnhanceOutput(src: string | Uint8Array, format: EnhanceLocalData['outputFormat'], dpi: number, signal?: AbortSignal) {
+  const { storeAssetFile, assetToDataUrl } = await import('./services/assetFiles');
+  const { toDataUrl, convertImage } = await import('./utils');
+  signal?.throwIfAborted();
+  let bytes: Uint8Array;
+  if (typeof src === 'string') {
+    const png = await toDataUrl(src);
+    bytes = (await fetchBytes(format === 'jpeg' ? await convertImage(png, 'jpeg') : png)).bytes;
+  } else bytes = src;
+  signal?.throwIfAborted();
+  const file = await storeAssetFile(bytes, format === 'jpeg' ? 'jpg' : 'png', 'image');
+  signal?.throwIfAborted();
+  let path = file.path;
+  if (format === 'tiff') {
+    const { join } = await import('@tauri-apps/api/path');
+    path = await join(await assetsDir(), `${Date.now()}_${uid(6)}.tif`);
+    await invoke('layer_export_rgb_tiff', { pngPath: file.path, outPath: path, dpi });
+    signal?.throwIfAborted();
+  }
+  return { url: assetUrl(path), dataUrl: await assetToDataUrl(path) };
+}
+
+function enhanceSeedvrDetail(result: import('./enhanceSeedvr').SeedvrResult, model?: string) {
+  const labels = { checking: '检查', uploading: '上传', queued: '排队', loading: '加载模型', upscaling: '放大', decoding: '解码', aligning: '对齐', done: '完成', cancelled: '取消' };
+  return [
+    '方式：SeedVR2 增强（生成式模型，可能改动细节）',
+    `DiT 模型：${result.models?.dit ?? model ?? '未提供（未进入模型执行）'}`,
+    ...(result.ok ? [`VAE 模型：${result.models.vae}`, `实际请求：短边 ${result.request.resolution} / 长边上限 ${result.request.maxResolution}`,
+      `插件输出：${result.seedvrSize.width}×${result.seedvrSize.height}；目标 ${result.width}×${result.height}；${result.resized ? '已对齐尺寸' : '无需对齐尺寸'}`,
+      ...result.notices] : [
+        ...(result.request ? [`实际请求：短边 ${result.request.resolution} / 长边上限 ${result.request.maxResolution}`] : []),
+        ...(result.seedvrSize ? [`插件输出：${result.seedvrSize.width}×${result.seedvrSize.height}；目标 ${result.target?.width}×${result.target?.height}；未采用、未执行尺寸对齐`] : []),
+        `未采用原因：${result.message}`]),
+    `首次观察：${result.warmup.firstRun ? '是' : '否'}；疑似预热：${result.warmup.suspected ? '是（含预热，仅按执行耗时推断）' : '否'}；模型执行 ${result.warmup.executionMs === null ? '未提供' : (result.warmup.executionMs / 1000).toFixed(2) + ' 秒'}`,
+    `各阶段耗时（按观察到的进度划分，放大/解码边界为估计）：\n${result.stageTimings.map(t => `  ${labels[t.stage]}：${(t.ms / 1000).toFixed(2)} 秒`).join('\n')}`,
+    `SeedVR2 总耗时：${(result.durationMs / 1000).toFixed(1)} 秒`,
+  ].join('\n');
+}
+
+function enhanceVectorDetail(result: import('./enhanceVector').VectorUpscaleResult) {
+  const m = result.metrics, f = m.fidelity, p = m.precheck, c = m.colorShift;
+  return ['方式：矢量放大（本地 CPU 几何，不外发、不调用视觉模型）',
+    `目标：${result.width}×${result.height} PNG + SVG${result.suitable ? '；按原图比例，无额外对齐' : '（未生成目标结果）'}`,
+    `适用性：${result.suitable ? '完整回评通过' : result.reason}`,
+    p ? `快速预检：${p.skipped ? '小图直接完整回评' : `${p.width}×${p.height}；MAE ${p.maeRGB?.toFixed(3)}；RMSE ${p.rmseRGB?.toFixed(3)}；Lab MSE ${p.labMse?.toFixed(3)}；稳定色块 ${((p.stableRatio ?? 0) * 100).toFixed(2)}%`}；${(p.elapsedMs / 1000).toFixed(2)} 秒` : '',
+    f ? `原尺寸回评：MAE ${f.maeRGB.toFixed(3)} / 12；RMSE ${f.rmseRGB.toFixed(3)} / 26；大色差核心 ${(f.coreRatio * 100).toFixed(3)}% / 0.5%；Alpha MAE ${f.alphaMae.toFixed(3)} / 4` : '原尺寸回评：未进入完整矢量化',
+    c ? `分块平均色差：${c.blockSide}×${c.blockSide} 块，均差>${c.meanError} 的面积 ${(c.areaRatio * 100).toFixed(2)}%；${c.warning ? '部分大面积颜色与原图有偏差，请核对' : '未触发提醒'}` : '',
+    `对象 ${m.objects ?? '未生成'}；锚点 ${m.anchors ?? '未生成'}`,
+    `各阶段耗时：矢量化 ${((m.vectorizeMs ?? 0) / 1000).toFixed(2)} 秒；优化 ${((m.optimizeMs ?? 0) / 1000).toFixed(2)} 秒；回评 ${((m.checkMs ?? 0) / 1000).toFixed(2)} 秒；渲染 ${((m.renderMs ?? 0) / 1000).toFixed(2)} 秒`,
+    ...result.notices, `总耗时：${(m.elapsedMs / 1000).toFixed(1)} 秒`,
+  ].filter(Boolean).join('\n');
+}
+
 export async function runEnhanceLocal(id: string) {
   const node = useBoard.getState().nodes.find((n) => n.id === id);
   if (!node) return;
@@ -1035,15 +1089,79 @@ export async function runEnhanceLocal(id: string) {
   }
   upd(id, {
     status: "running", error: undefined, progress: "准备中…", progressPct: 0, result: undefined, report: undefined,
+    reportDetail: undefined, detectedContentType: undefined, blockedReason: undefined,
+    resultW: undefined, resultH: undefined, elapsedMs: undefined, tiles: undefined, tileSizeUsed: undefined,
+    estimatedVramMb: undefined, analysisMapPath: undefined, vectorGuidePath: undefined,
     fidelityScore: undefined, sourceConsistencyMae: undefined, correctedBlockRatio: undefined,
     rejectedCandidateRatio: undefined, qualityGate: undefined, productionReady: undefined,
     qualityMessage: undefined, timedOut: undefined,
   });
   let automaticTimeout = false;
+  const started = performance.now(), signal = taskSignal(id);
+  let seedvrFallback: import('./enhanceSeedvr').SeedvrResult | undefined;
   try {
     const enhance = useSettings.getState().settings.enhance;
     const inputSize = await imageDims(input);
     if (!inputSize) throw new Error("无法读取输入图片尺寸，请换用有效的 PNG、JPEG、WebP 或 TIFF 图片");
+    signal?.throwIfAborted();
+    const engine = data.engine ?? 'local';
+    const scale = targetLong / Math.max(inputSize.w, inputSize.h);
+    const target = { width: Math.max(1, Math.round(inputSize.w * scale)), height: Math.max(1, Math.round(inputSize.h * scale)) };
+    const dpi = typeof data.target !== 'string' && tObj.mode === 'print' ? tObj.dpi ?? 300 : 72;
+    if (engine === 'seedvr') {
+      const { runSeedvrUpscale } = await import('./enhanceSeedvr');
+      const result = await runSeedvrUpscale(input, target, { ditModel: data.seedvrDitModel }, {
+        signal, onProgress: p => { if (!signal?.aborted) upd(id, { progress: p.message, progressPct: p.percent === undefined ? undefined : Math.round(p.percent) }); },
+      });
+      signal?.throwIfAborted();
+      if (!result.ok) {
+        if (result.reason === 'cancelled') throw new DOMException('已取消 SeedVR2 增强', 'AbortError');
+        if (result.reason !== 'blank') throw Error(`${result.message}；可把方式改为本地放大`);
+        seedvrFallback = result;
+        upd(id, { progress: 'SeedVR2 输出空白，已改用本地放大', progressPct: 0 });
+      } else {
+        const output = await storeEnhanceOutput(result.src, data.outputFormat, dpi, signal);
+        signal?.throwIfAborted();
+        const detail = enhanceSeedvrDetail(result);
+        upd(id, { status: 'done', result: output.url, resultW: result.width, resultH: result.height, elapsedMs: result.durationMs,
+          progress: undefined, progressPct: 100, productionReady: true,
+          report: `SeedVR2 ${/3b/i.test(result.models.dit) ? '3B' : /7b/i.test(result.models.dit) ? '7B' : ''}${result.warmup.suspected ? ' · 含预热' : ''} · ${(result.durationMs / 1000).toFixed(1)} 秒`,
+          reportDetail: detail });
+        await Promise.all(collectToLibrary('image', [output.dataUrl], { prompt: `SeedVR2 增强 ${result.width}×${result.height}（生成式模型，可能改动细节）`, model: `SeedVR2 · ${result.models.dit}`, nodeId: id, durationMs: result.durationMs }, () => ({ assertCurrent: () => signal?.throwIfAborted() })));
+        notifyDone('SeedVR2 增强'); return;
+      }
+    } else if (engine === 'vector') {
+      const { vectorUpscale } = await import('./enhanceVector');
+      const result = await vectorUpscale(input, target, { colorCount: data.vectorColorCount }, {
+        signal, onProgress: p => { if (!signal?.aborted) upd(id, { progress: `${p.stage} · ${p.detail}`, progressPct: Math.round(p.fraction * 100) }); },
+      });
+      signal?.throwIfAborted();
+      const detail = enhanceVectorDetail(result);
+      if (!result.suitable) {
+        const reason = result.reason.includes('建议改用本地放大') ? result.reason : `${result.reason}；建议改用本地放大`;
+        upd(id, { status: 'idle', blockedReason: reason, progress: undefined, progressPct: undefined,
+          report: `矢量 · 不适用 · ${(result.metrics.elapsedMs / 1000).toFixed(1)} 秒`, reportDetail: detail, elapsedMs: result.metrics.elapsedMs });
+        return;
+      }
+      const output = await storeEnhanceOutput(result.png, 'png', dpi, signal);
+      signal?.throwIfAborted();
+      const { toDataUrl } = await import('./utils');
+      const svgUrl = URL.createObjectURL(new Blob([result.svg], { type: 'image/svg+xml' }));
+      let svg: string;
+      try { svg = await toDataUrl(svgUrl); } finally { URL.revokeObjectURL(svgUrl); }
+      signal?.throwIfAborted();
+      const groupId = `enhance-${uid(12)}`, groupLabel = `矢量放大 ${result.width}×${result.height}`;
+      const meta = { prompt: groupLabel, model: '本地矢量', nodeId: id, durationMs: result.metrics.elapsedMs };
+      await Promise.all([
+        useAssets.getState().collect({ src: output.dataUrl, kind: 'image', ...meta, group: { groupId, groupLabel, groupKind: 'generation', groupSlot: 'png', groupCover: true } }, { assertCurrent: () => signal?.throwIfAborted() }),
+        useAssets.getState().collect({ src: svg, kind: 'vector', ...meta, group: { groupId, groupLabel, groupKind: 'generation', groupSlot: 'svg' } }, { assertCurrent: () => signal?.throwIfAborted() }),
+      ]);
+      signal?.throwIfAborted();
+      upd(id, { status: 'done', result: output.url, resultW: result.width, resultH: result.height, progress: undefined, progressPct: 100,
+        elapsedMs: result.metrics.elapsedMs, productionReady: true,
+        report: `矢量 · ${result.metrics.objects} 对象 · ${(result.metrics.elapsedMs / 1000).toFixed(1)} 秒${result.metrics.colorShift?.warning ? ' · 请核对颜色' : ''}`, reportDetail: detail });
+      notifyDone('矢量放大'); return;
+    }
     const estimate = estimateEnhanceResources(inputSize.w, inputSize.h, data, enhance.tileOverlap);
     // 16K 横竖图仍可运行；只拦截会让最终像素缓冲和融合工作集失控的异常自定义/印刷尺寸。
     if (estimate.pixels > 268_000_000 || estimate.ramMb > 24_000 || estimate.width > 32_768 || estimate.height > 32_768) {
@@ -1150,7 +1268,6 @@ export async function runEnhanceLocal(id: string) {
       else if (e.kind === "progress") upd(id, { progressPct: Math.round(e.data.pct * 100) });
     };
     // 取消桥接：节点 AbortController 触发 → 调 enhance_cancel；Rust 在下一个 tile 边界抛「已取消」
-    const signal = taskSignal(id);
     let watchdog = 0;
     const onCancel = () => {
       window.clearTimeout(watchdog);
@@ -1165,12 +1282,15 @@ export async function runEnhanceLocal(id: string) {
       void invoke("enhance_cancel", { taskId: id });
     }, overallTimeoutMs);
     try {
+      signal?.throwIfAborted();
       const result = await invoke<{
         outPath: string; width: number; height: number; elapsedMs: number; tiles: number; tileSizeUsed: number; estimatedVramMb: number; backend: string;
+        stageTimings?: { stage: string; ms: number }[]; steps?: string[]; modelInput?: [number, number];
         pipeline: string; quality: { contentType: string; jpegScore: number; edgeDensity: number; hardEdgeRatio: number; flatRatio: number; noise: number; blur: number } | null;
         fidelity: { sourceMaeBefore: number; sourceMaeAfter: number; correctedBlockRatio: number; candidateRejectedRatio: number; maxCorrection: number; score: number } | null;
         analysisPath: string | null; vectorGuidePath: string | null; faceReport: string | null;
       }>("enhance_upscale", { taskId: id, inputBytes: bytes, outPath, modelPath: main.path, config: cfg, onEvent });
+      signal?.throwIfAborted();
       const url = assetUrl(result.outPath);
       const q = result.quality;
       // 目标不大于源图时 Rust 只做面积平均缩放，不产生 fidelity；这条路径按 100 分通过。
@@ -1185,12 +1305,46 @@ export async function runEnhanceLocal(id: string) {
         : qualityGate === "warning"
           ? `保真 ${fidelityScore}：需要人工检查文字、Logo 和细线，结果未自动入库`
           : `保真 ${fidelityScore}：未通过生产门禁，建议改用单主模型/降低细节强度后重跑`;
-      const qLine = q ? ` · 类型:${q.contentType} 边缘:${Math.round(q.edgeDensity * 100)}% 硬边:${Math.round(q.hardEdgeRatio * 100)}% 色块:${Math.round(q.flatRatio * 100)}% 压缩:${Math.round(q.jpegScore * 100)}%` : "";
+      const contentLabels = { photo: "照片", illustration: "插画", poster: "海报" };
+      const detectedContentType = q && (q.contentType === "photo" || q.contentType === "illustration" || q.contentType === "poster") ? q.contentType : undefined;
+      const qLine = q ? ` · 类型:${detectedContentType ? contentLabels[detectedContentType] : q.contentType} 边缘:${Math.round(q.edgeDensity * 100)}% 硬边:${Math.round(q.hardEdgeRatio * 100)}% 色块:${Math.round(q.flatRatio * 100)}% 压缩:${Math.round(q.jpegScore * 100)}%` : "";
       const assetLine = result.analysisPath ? " · 已输出矢量引导/分析资产" : "";
-      const faceLine = result.faceReport ? ` · ${result.faceReport}` : "";
+      // 新引擎的实际步骤优先；旧引擎只解析返回的管线，不根据开关猜测处理成功。
+      const steps = (result.steps?.length ? result.steps : result.pipeline.split(/[；;、]/)).map((step) => step.trim()).filter(Boolean);
+      const notApplied = /未(?:执行|启用|运行|进行|完成|跑|触发)|跳过|关闭|失败|回退|不做/;
+      const applied = steps.filter((step) => !notApplied.test(step));
+      const resizeOnly = /未跑超分|未运行模型|仅.*缩放/.test(result.pipeline);
+      const summary = [
+        ...(/回退|降级/.test(result.pipeline) || steps.some((step) => /回退|降级/.test(step)) ? ["已回退"] : []),
+        ...(applied.some((step) => /去纹理/.test(step)) ? ["去纹理"] : []),
+        ...(applied.some((step) => /防振铃|硬边.*钳制/.test(step)) ? ["防振铃"] : []),
+      ];
+      if (!summary.length) summary.push(resizeOnly ? "仅缩放" : "本地处理");
+      const inputMatch = result.pipeline.match(/模型输入(?:为原图)?[\s：:]*(\d+)\s*[×xX*]\s*(\d+)/);
+      const modelInput = result.modelInput?.every((n) => Number.isFinite(n) && n > 0) ? result.modelInput : inputMatch ? [Number(inputMatch[1]), Number(inputMatch[2])] : undefined;
+      const modelInputText = resizeOnly ? "未运行模型（仅缩放）" : modelInput ? modelInput.join("×") : "未提供";
+      const timings = result.stageTimings?.filter((t) => t.stage?.trim() && Number.isFinite(t.ms) && t.ms >= 0);
+      const timingText = timings?.length ? timings.map((t) => `  ${t.stage}：${(t.ms / 1000).toFixed(2)} 秒`).join("\n") : "  未提供分步耗时（保留总耗时）";
+      const jpegSteps = steps.filter((step) => /JPEG|DeJPG|去压缩/i.test(step));
+      const jpegState = cfg.dejpeg === "off" ? "未执行（已关闭）" : resizeOnly ? "未执行（仅缩放）"
+        : jpegSteps.length ? (jpegSteps.some((step) => notApplied.test(step)) ? jpegSteps.join("；") : "已执行")
+          : result.steps ? "未执行（本次步骤未包含去 JPEG）" : "旧引擎未报告执行状态";
+      const faceState = result.faceReport || (resizeOnly ? "未执行（仅缩放）" : data.preset !== "portrait" ? "未启用（仅人像档开启）" : "未报告人脸处理结果，请核对人脸区域");
+      const reportDetail = [
+        ...(seedvrFallback ? ['SeedVR2 输出空白，已改用本地放大', enhanceSeedvrDetail(seedvrFallback, data.seedvrDitModel)] : []),
+        '方式：本地放大',
+        `处理步骤：\n${steps.map((step, i) => `  ${i + 1}. ${step}`).join("\n") || "  未提供"}`,
+        `各步耗时：\n${timingText}`,
+        `模型输入：${modelInputText}`,
+        `内容判断：${detectedContentType ? contentLabels[detectedContentType] : "未提供"}`,
+        `去 JPEG：${jpegState}`,
+        `人脸处理：${faceState}`,
+        `完整管线：${result.pipeline}${detailNote}`,
+        `${qualityMessage} · ${result.backend} · Tile ${result.tileSizeUsed}×${result.tiles} · 显存估算${result.estimatedVramMb}MB · 总耗时 ${(result.elapsedMs / 1000).toFixed(1)} 秒 · ${result.width}×${result.height}${qLine}${assetLine}`,
+      ].join("\n");
       upd(id, {
         status: "done", result: url, resultW: result.width, resultH: result.height,
-        elapsedMs: result.elapsedMs, tiles: result.tiles, tileSizeUsed: result.tileSizeUsed, estimatedVramMb: result.estimatedVramMb, progress: undefined, progressPct: 100,
+        elapsedMs: seedvrFallback ? performance.now() - started : result.elapsedMs, tiles: result.tiles, tileSizeUsed: result.tileSizeUsed, estimatedVramMb: result.estimatedVramMb, progress: undefined, progressPct: 100,
         fidelityScore,
         sourceConsistencyMae: result.fidelity?.sourceMaeAfter,
         correctedBlockRatio: result.fidelity?.correctedBlockRatio,
@@ -1198,8 +1352,9 @@ export async function runEnhanceLocal(id: string) {
         qualityGate, productionReady, qualityMessage, timedOut: false,
         analysisMapPath: result.analysisPath ?? undefined,
         vectorGuidePath: result.vectorGuidePath ?? undefined,
-        // 节点不再显示底部报告行（关键信息已有分辨率/保真角标），完整诊断保留在数据里备查
-        reportDetail: `${result.pipeline}${detailNote} · ${qualityMessage} · Tile ${result.tileSizeUsed}×${result.tiles} · 显存估算${result.estimatedVramMb}MB · ${(result.elapsedMs / 1000).toFixed(1)}s · ${result.width}×${result.height}${qLine}${assetLine}${faceLine}`,
+        detectedContentType,
+        report: seedvrFallback ? `已改用本地${seedvrFallback.warmup.suspected ? ' · 含预热' : ''} · ${((performance.now() - started) / 1000).toFixed(1)} 秒` : `${summary.slice(0, 2).join(" · ")} · ${(result.elapsedMs / 1000).toFixed(1)} 秒`,
+        reportDetail,
       });
       // 只有通过生产门禁的结果自动入库；警告/失败结果仍保留在节点，可预览或人工确认后保存。
       if (productionReady) {

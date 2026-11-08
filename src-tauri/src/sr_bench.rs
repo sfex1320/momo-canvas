@@ -882,6 +882,24 @@ fn model_file(name: &str) -> String {
         .into_owned()
 }
 
+fn benchmark_tile(value: Option<&str>) -> u32 {
+    let tile = value
+        .map(|s| s.parse::<u32>().expect("MOMO_SR_BENCH_TILE 必须是正整数"))
+        .unwrap_or(384);
+    assert!(tile > 0, "MOMO_SR_BENCH_TILE 必须大于 0");
+    tile
+}
+
+#[test]
+fn tile_override_preserves_default_and_validates_input() {
+    assert_eq!(benchmark_tile(None), 384);
+    assert_eq!(benchmark_tile(Some("256")), 256);
+    assert_eq!(benchmark_tile(Some("512")), 512);
+    for invalid in ["0", "-1", "abc", "4294967296", ""] {
+        assert!(std::panic::catch_unwind(|| benchmark_tile(Some(invalid))).is_err());
+    }
+}
+
 fn frontend_config(preset: &str, target: u32) -> (String, EnhanceConfig) {
     // runner.runEnhanceLocal + recommendedEnhanceTile；默认节点 tileSize=0、detailStrength=0。
     let main = match preset {
@@ -902,7 +920,7 @@ fn frontend_config(preset: &str, target: u32) -> (String, EnhanceConfig) {
         model_file(&main),
         EnhanceConfig {
             scale: 4,
-            tile_size: 384,
+            tile_size: benchmark_tile(std::env::var("MOMO_SR_BENCH_TILE").ok().as_deref()),
             tile_overlap: 32,
             target_long_edge: Some(target),
             detail_model_path: None,
@@ -1097,6 +1115,7 @@ fn bench_case(
         "output": out, "output_sha256": format!("{:x}", Sha256::digest(&final_bytes)),
         "model_in": model_in, "pre_downscaled": model_in.is_some_and(|dims| dims != [source.luma.w as u32, source.luma.h as u32]),
         "model_in_source": if dump_dir.is_some() { "verified_against_dump" } else { "original_source_dimensions" },
+        "stageTimings": result.stage_timings, "steps": result.steps, "modelInput": result.model_input,
         "elapsed_ms": result.elapsed_ms, "run_wall_ms": run_wall_ms,
         "metrics_ms": metrics_start.elapsed().as_millis() as u64,
         "pipeline": result.pipeline, "backend_reported": result.backend, "backend_verified": false,
@@ -1112,12 +1131,7 @@ fn upscale_benchmark() {
     // 独立基准进程先固定 CPU 环境；产品缓存的后续 init 不会覆盖已提交的环境。
     let force_cpu = std::env::var("MOMO_SR_BENCH_CPU").is_ok_and(|v| v == "1");
     if force_cpu {
-        assert!(
-            ort::init()
-                .with_execution_providers([ort::ep::CPU::default().build()])
-                .commit(),
-            "CPU 基准必须在未初始化 ORT 的独立测试进程运行"
-        );
+        crate::sr::test_cpu_environment();
         eprintln!("P14 基准执行提供者：显式 CPU（无 DirectML 提供者）");
     }
     let manifest_path = env_path(
@@ -1188,6 +1202,7 @@ fn upscale_benchmark() {
         "target_long_edge": target, "presets": presets, "only": only, "metric_parameters": parameters,
         "backend_note": "产品 directml 标签不是设备证明；CPU 基准以独立进程在模型加载前固定 CPU EP",
         "cpu_environment_committed": force_cpu,
+        "cpu_threads_available": std::thread::available_parallelism().map_or(1,|n|n.get()),
         "entries": [],
     });
     let mut failures = 0;

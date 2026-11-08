@@ -7,6 +7,7 @@ import * as threads from 'node:worker_threads';
 import {resolve as absolute,relative,isAbsolute,basename,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {randomUUID} from 'node:crypto';
+import {promisify} from 'node:util';
 
 export const dependencySchemaVersion=1;
 const slash=s=>s.replaceAll('\\','/'),rawAppend=fs.appendFileSync;
@@ -107,16 +108,21 @@ function install(){
  for(const [target,names,record]of [[fs,['readFile','readFileSync','open','openSync','createReadStream'],value=>recordFile(value,'fs',process.cwd())],[fsp,['readFile','open'],value=>recordFile(value,'fs',process.cwd())],[fs,['readdir','readdirSync','opendir','opendirSync'],recordDirectory],[fsp,['readdir','opendir'],recordDirectory]])for(const name of names){
   const original=target[name];target[name]=function(...args){record(args[0]);return original.apply(this,args);};
  }
- for(const name of ['spawn','spawnSync','execFile','execFileSync','fork','exec','execSync']){
-  const original=childProcess[name];childProcess[name]=function(...args){
+ // execFile/exec 带 util.promisify.custom：promisify 后应得到 {stdout,stderr}。包装时必须一并包装这个
+ // 定制版本，否则 promisify(execFile) 只拿到 stdout 字符串（P15 原生 PDF 测试因此写出 NaN 日志）。
+ const observe=(name,original)=>function(...args){
    const node=name==='fork'||/^node(?:js)?(?:\.exe)?$/i.test(basename(String(args[0])));
    // Vite 在 Windows 用此只读系统查询处理盘符；它不加载项目代码。
    if((name==='exec'||name==='execSync')&&/^\s*net(?:\.exe)?\s+use\s*$/i.test(String(args[0]))){emit('system-probe',{kind:'windows-network-drives'});return original.apply(this,args);}
    if(!node){if(name==='exec'||name==='execSync'||/^(?:npm|npx|pnpm|yarn|corepack|cmd|powershell|pwsh|bash|sh|python\d*|py|cargo|rustc)(?:\.(?:cmd|bat|exe))?$/i.test(basename(String(args[0]))))emit('incomplete',{reason:'外部解释器无法证明完整采集：'+(name==='exec'||name==='execSync'?'shell':basename(String(args[0])))});return original.apply(this,args);}
    const options=args.find((a,i)=>i>0&&a&&typeof a==='object'&&!Array.isArray(a))??{},env=options.env??process.env;
    const inherited=env.MOMO_QA_DEPS_OUT===config.out&&env.MOMO_QA_DEPS_RUN===config.runId&&String(env.NODE_OPTIONS??'').includes(import.meta.url);
-   let child;try{child=original.apply(this,args);return child;}finally{emit('node-child',{childPid:child?.pid??null,inherited,method:name});}
-  };
+   let child;try{const result=original.apply(this,args);child=result?.child??result;return result;}finally{emit('node-child',{childPid:child?.pid??null,inherited,method:name});}
+ };
+ for(const name of ['spawn','spawnSync','execFile','execFileSync','fork','exec','execSync']){
+  const original=childProcess[name],wrapped=observe(name,original),custom=original[promisify.custom];
+  if(typeof custom==='function')Object.defineProperty(wrapped,promisify.custom,{value:observe(name,custom),configurable:true});
+  childProcess[name]=wrapped;
  }
  syncBuiltinESMExports();
  process.once('exit',()=>emit('node-end',{pending:[...pending],writeError}));

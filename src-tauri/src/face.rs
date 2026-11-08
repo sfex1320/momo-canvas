@@ -203,25 +203,33 @@ pub fn face_mask(w: u32, h: u32, faces: &[FaceBox], edge: u32) -> Array2<f32> {
         let y1 = (cy - ry - edge as f32).max(0.0) as u32;
         let x2 = ((cx + rx + edge as f32).min(w as f32)) as u32;
         let y2 = ((cy + ry + edge as f32).min(h as f32)) as u32;
-        for y in y1..y2 {
-            for x in x1..x2 {
-                let dx = (x as f32 - cx) / rx;
-                let dy = (y as f32 - cy) / ry;
-                let d = (dx * dx + dy * dy).sqrt(); // 到椭圆边界的归一化距离
-                let v = if d <= 1.0 {
-                    1.0
-                } else if edge > 0 && d <= 1.0 + edge as f32 / rx.max(ry) {
-                    // 羽化带：随距离线性衰减
-                    1.0 - (d - 1.0) / (edge as f32 / rx.max(ry))
-                } else {
-                    0.0
-                };
-                let cur = m[(y as usize, x as usize)];
-                if v > cur {
-                    m[(y as usize, x as usize)] = v;
-                }
-            }
+        if y1 >= y2 || x1 >= x2 {
+            continue;
         }
+        crate::enhance2::for_rows(
+            &mut m.as_slice_mut().unwrap()[y1 as usize * w as usize..y2 as usize * w as usize],
+            w as usize,
+            |row_index, row| {
+                let y = y1 + row_index as u32;
+                for x in x1..x2 {
+                    let dx = (x as f32 - cx) / rx;
+                    let dy = (y as f32 - cy) / ry;
+                    let d = (dx * dx + dy * dy).sqrt(); // 到椭圆边界的归一化距离
+                    let v = if d <= 1.0 {
+                        1.0
+                    } else if edge > 0 && d <= 1.0 + edge as f32 / rx.max(ry) {
+                        // 羽化带：随距离线性衰减
+                        1.0 - (d - 1.0) / (edge as f32 / rx.max(ry))
+                    } else {
+                        0.0
+                    };
+                    let cur = row[x as usize];
+                    if v > cur {
+                        row[x as usize] = v;
+                    }
+                }
+            },
+        );
     }
     m
 }
@@ -230,43 +238,48 @@ pub fn face_mask(w: u32, h: u32, faces: &[FaceBox], edge: u32) -> Array2<f32> {
 pub fn paste_feathered(dst: &mut Array3<f32>, src: &Array3<f32>, ox: u32, oy: u32, feather: u32) {
     let (sh, sw, _) = src.dim();
     let (dh, dw, _) = dst.dim();
-    for y in 0..sh {
-        let gy = oy as usize + y;
-        if gy >= dh {
-            break;
-        }
-        for x in 0..sw {
-            let gx = ox as usize + x;
-            if gx >= dw {
-                break;
-            }
-            // 到四边的最小距离 → 羽化权重
-            let dl = x.min(y).min(sw - 1 - x).min(sh - 1 - y) as f32;
-            let wgt = if feather == 0 {
-                1.0
-            } else {
-                (dl / feather as f32).min(1.0)
-            };
-            for c in 0..3 {
-                let s = src[(y, x, c)].clamp(0.0, 1.0);
-                dst[(gy, gx, c)] = dst[(gy, gx, c)] * (1.0 - wgt) + s * wgt;
-            }
-        }
+    let rows = sh.min(dh.saturating_sub(oy as usize));
+    if rows == 0 {
+        return;
     }
+    let standard = src.as_standard_layout();
+    let src = standard.as_slice().unwrap();
+    crate::enhance2::for_rows(
+        &mut dst.as_slice_mut().unwrap()[oy as usize * dw * 3..(oy as usize + rows) * dw * 3],
+        dw * 3,
+        |y, row| {
+            for x in 0..sw {
+                let gx = ox as usize + x;
+                if gx >= dw {
+                    break;
+                }
+                // 到四边的最小距离 → 羽化权重
+                let dl = x.min(y).min(sw - 1 - x).min(sh - 1 - y) as f32;
+                let wgt = if feather == 0 {
+                    1.0
+                } else {
+                    (dl / feather as f32).min(1.0)
+                };
+                for c in 0..3 {
+                    let s = src[(y * sw + x) * 3 + c].clamp(0.0, 1.0);
+                    row[gx * 3 + c] = row[gx * 3 + c] * (1.0 - wgt) + s * wgt;
+                }
+            }
+        },
+    );
 }
 
 /// f32 RGB(0..1) ↔ RgbaImage（人脸 ROI 裁剪/贴回用；丢 alpha 无所谓，人脸区不透明）
 pub fn rgba_to_array3(img: &RgbaImage) -> Array3<f32> {
     let (w, h) = (img.width() as usize, img.height() as usize);
     let mut a = Array3::zeros((h, w, 3));
-    for y in 0..h {
+    crate::enhance2::for_rows(a.as_slice_mut().unwrap(), w * 3, |y, row| {
         for x in 0..w {
-            let p = img.get_pixel(x as u32, y as u32);
             for c in 0..3 {
-                a[(y, x, c)] = p.0[c] as f32 / 255.0;
+                row[x * 3 + c] = img.as_raw()[(y * w + x) * 4 + c] as f32 / 255.0;
             }
         }
-    }
+    });
     a
 }
 
