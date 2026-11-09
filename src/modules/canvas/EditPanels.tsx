@@ -14,12 +14,13 @@ import { useBoard } from "../../core/stores/boardStore";
 import { useAssets } from "../../core/stores/assetStore";
 import { toast, pushError } from "../../core/stores/uiStore";
 import { runFlow } from "../../core/runner";
-import { estimateEnhanceResources } from "../../core/enhanceEstimate";
+import { enhanceTargetLong, estimateEnhanceResources } from "../../core/enhanceEstimate";
 import { checkSeedvrAvailability, type SeedvrAvailability } from '../../core/enhanceSeedvr';
 import { launchComfy, useComfyRuntime } from '../../core/comfyRuntime';
-import { nodeMainImage } from "../../core/nodeEdit";
+import { buildEnhanceModelRequest, nodeMainImage } from "../../core/nodeEdit";
 import { useImageDims } from "../../core/imageInfo";
-import { useSettings } from "../../core/stores/settingsStore";
+import { resolveModelCard, useSettings } from "../../core/stores/settingsStore";
+import { ModelPicker } from "../../ui/ModelPicker";
 import { PopSelect } from "../../ui/PopSelect";
 import { InfoTip } from "../../ui/InfoTip";
 import { NodeParamsPop } from "../../ui/NodeParamsPop";
@@ -68,6 +69,12 @@ const ENH_ENGINE_OPTS = [
   { value: 'local', label: '本地放大', desc: '默认 · 保留文字、色块与原图结构', icon: <IcUpscale size={15} /> },
   { value: 'seedvr', label: 'SeedVR2 增强', desc: '通过本机 ComfyUI 运行，细节最好，需要显卡', icon: <IcSparkles size={15} /> },
   { value: 'vector', label: '矢量放大', desc: '线稿、平面色块；照片和复杂渐变会被拦下', icon: <IcVector size={15} /> },
+  { value: 'model', label: '模型重绘（付费）', desc: '用绘画模型重画细节，按次计费；会改动细节，适合想要更精致的效果', icon: <IcBrush size={15} /> },
+];
+const ENH_FOCUS_OPTS = [
+  { value: 'detail', label: '细节纹理', icon: <IcSparkles size={15} /> },
+  { value: 'face', label: '人物面部', icon: <IcIdCard size={15} /> },
+  { value: 'none', label: '纯放大', desc: '提示模型保留原貌，仍会重绘细节', icon: <IcUpscale size={15} /> },
 ];
 const ENH_COLOR_OPTS = [
   { value: 'auto', label: '自动', icon: <IcSparkles size={15} /> },
@@ -102,6 +109,7 @@ const ENH_TARGET_OPTS = [
   { value: "8k", label: "8K", desc: "7680 长边", icon: <TxBadge t="8K" /> },
   { value: "16k", label: "16K 尺寸", desc: "15360 · 神经超分后插值扩展", icon: <TxBadge t="16K" /> },
   { value: "print", label: "印刷尺寸", desc: "mm × DPI 算像素（文化墙/展陈）", icon: <TxBadge t="mm" /> },
+  { value: "custom", label: "自定义像素", desc: "按原图比例设置精确长边", icon: <TxBadge t="px" /> },
 ];
 const ENH_PRESET_OPTS = [
   { value: "fast", label: "极速", desc: "SPAN 单模型 · 秒级出图", icon: <IcZap size={15} /> },
@@ -143,6 +151,7 @@ export function EnhanceConfigPanel() {
   });
   const inputDims = useImageDims(input);
   const overlap = useSettings((s) => s.settings.enhance.tileOverlap);
+  useSettings(s => s.settings.models);
   const comfyHost = useSettings(s => s.settings.comfy.host);
   const launching = useComfyRuntime(s => s.launching || s.selecting);
   const [seedvrStatus, setSeedvrStatus] = useState<SeedvrAvailability>();
@@ -161,13 +170,23 @@ export function EnhanceConfigPanel() {
   const tObj = d.target as { mode?: "print"; wMm?: number; hMm?: number; dpi?: number };
   const isPrint = typeof d.target !== "string" && tObj.mode === "print";
   const print = isPrint ? { wMm: tObj.wMm ?? 0, hMm: tObj.hMm ?? 0, dpi: tObj.dpi ?? 300 } : null;
-  const targetKey = typeof d.target === "string" ? d.target : isPrint ? "print" : "4k";
+  const isCustom = typeof d.target !== 'string' && 'longEdge' in d.target;
+  const targetKey = typeof d.target === "string" ? d.target : isPrint ? "print" : "custom";
   const pxW = print ? Math.round((print.wMm / 25.4) * print.dpi) : 0;
   const pxH = print ? Math.round((print.hMm / 25.4) * print.dpi) : 0;
   const estimate = inputDims && engine === 'local' ? estimateEnhanceResources(inputDims.w, inputDims.h, d, overlap) : null;
   const detectedLabel = d.detectedContentType ? { photo: "照片", illustration: "插画", poster: "海报" }[d.detectedContentType] : undefined;
   const contentOptions = ENH_CM_OPTS.map((option) => option.value === "auto" && detectedLabel
     ? { ...option, label: `自动 · 判断为${detectedLabel}` } : option);
+  let modelPlan: ReturnType<typeof buildEnhanceModelRequest> | undefined, modelHint: string | undefined;
+  if (engine === 'model' && inputDims) {
+    try {
+      modelPlan = buildEnhanceModelRequest(input ?? '', inputDims, enhanceTargetLong(d.target), resolveModelCard('image', d.imageModelId), d.modelFocus);
+      modelHint = enhanceTargetLong(d.target) > modelPlan.maxLongEdge
+        ? isTauri ? '模型重绘 → 本地放大；后段免费，自动完成目标尺寸。' : '浏览器预览仅输出模型上限内的实际尺寸；桌面版可接续本地放大。'
+        : '模型返回后无振铃对齐到目标尺寸。';
+    } catch (error) { modelHint = errMsg(error); }
+  }
 
   return (
     <div className="gen-panel enh-config-panel">
@@ -182,10 +201,12 @@ export function EnhanceConfigPanel() {
             triggerIcon
             up
             title="目标尺寸"
+            aria-label="目标尺寸"
             value={targetKey}
             options={engine === 'local' ? ENH_TARGET_OPTS : ENH_TARGET_OPTS.map(o => o.value === '16k' ? { ...o, desc: '按当前方式处理，受目标像素与设备限制' } : o)}
             onChange={(v) => {
               if (v === "print") upd(selId, { target: { mode: "print", wMm: 1000, hMm: 700, dpi: 300 } });
+              else if (v === 'custom') upd(selId, { target: { longEdge: enhanceTargetLong(d.target) } });
               else upd(selId, { target: v as "4k" | "8k" | "16k" });
             }}
           />
@@ -204,13 +225,22 @@ export function EnhanceConfigPanel() {
             triggerIcon
             up
             title="输出格式"
+            aria-label="输出格式"
             value={engine === 'vector' ? 'png' : d.outputFormat}
             disabled={engine === 'vector'}
             options={ENH_FORMAT_OPTS}
             onChange={(v) => upd(selId, { outputFormat: v as EnhanceLocalData["outputFormat"] })}
           />
-          <ParamsPop icon={<IcGear size={14} />} label="高级" title={engine === 'seedvr' ? 'SeedVR2 模型参数' : engine === 'vector' ? '矢量颜色参数' : '内容类型、细节与修复参数'}>
-            {engine === 'seedvr' ? <EnhanceSeedvrParams key={selId} host={comfyHost} model={d.seedvrDitModel}
+          <ParamsPop icon={<IcGear size={14} />} label="高级" title={engine === 'model' ? '模型重绘参数 · 按次计费' : engine === 'seedvr' ? 'SeedVR2 模型参数' : engine === 'vector' ? '矢量颜色参数' : '内容类型、细节与修复参数'}>
+            {engine === 'model' ? <>
+              <div className="gp-sec-title">绘画模型<span className="gp-hint">空值跟随全局默认</span></div>
+              <ModelPicker role="image" value={d.imageModelId} disabled={running} onChange={value => upd(selId, { imageModelId: value })} />
+              <div className="gp-sec-title">增强侧重<span className="gp-hint">会重画细节，请核对文字与人脸</span></div>
+              <PopSelect title="增强侧重" aria-label="增强侧重" triggerIcon value={d.modelFocus ?? 'detail'} options={ENH_FOCUS_OPTS}
+                disabled={running} onChange={value => upd(selId, { modelFocus: value as EnhanceLocalData['modelFocus'] })} />
+              <div className="gp-foot">按次计费，每次增强只请求模型一次；不自动重试或换模型。{modelHint}</div>
+              {modelPlan ? <div className="gp-foot">请求 {modelPlan.request.resolution ? `${modelPlan.request.resolution} · ${modelPlan.request.aspect}` : `${modelPlan.width}×${modelPlan.height}`}；此比例上限长边 {modelPlan.maxLongEdge}px。实际尺寸以返回为准。</div> : null}
+            </> : engine === 'seedvr' ? <EnhanceSeedvrParams key={selId} host={comfyHost} model={d.seedvrDitModel}
               onModel={value => upd(selId, { seedvrDitModel: value })} onStatus={setSeedvrStatus} /> : engine === 'vector' ? <>
               <div className="gp-sec-title">颜色数<span className="gp-hint">少色线稿与平面色块；其余参数自动</span></div>
               <PopSelect title="颜色数" aria-label="颜色数" triggerIcon value={String(d.vectorColorCount ?? 'auto')} options={ENH_COLOR_OPTS}
@@ -287,6 +317,11 @@ export function EnhanceConfigPanel() {
             {running ? `增强中${d.progressPct === undefined ? '…' : ` ${d.progressPct}%`}` : "增强"}
           </button>
         </div>
+        {isCustom ? <div className="enh-print nodrag">
+          <label>长边(px)<NumInput className="input sm enh-long-edge" min={64} max={32768} value={enhanceTargetLong(d.target)}
+            onCommit={longEdge => upd(selId, { target: { longEdge } })} /></label>
+          <span className="enh-px">保留原图比例 · 编辑菜单按原图倍率精确换算</span>
+        </div> : null}
         {isPrint && print ? (
           <div className="enh-print nodrag">
             <label>
@@ -304,7 +339,10 @@ export function EnhanceConfigPanel() {
             <span className="enh-px">≈ {pxW}×{pxH}px · 文化墙/展陈按实际尺寸算像素</span>
           </div>
         ) : null}
-        {engine === 'seedvr' ? <div className="gp-foot enh-engine-status" role="status">
+        {engine === 'model' ? <div className="gp-foot enh-engine-status" role="status">
+          <span>按次计费 · 用绘画模型重画细节，适合想要更精致的效果；会改动细节。模型与侧重在「高级」中设置。</span>
+          <span>{modelHint ?? '连接原图后显示请求尺寸与后续处理方式。'}{!isTauri && d.outputFormat === 'tiff' ? '浏览器预览暂输出 PNG。' : ''}</span>
+        </div> : engine === 'seedvr' ? <div className="gp-foot enh-engine-status" role="status">
           <span>{!seedvrStatus ? '正在检查本机 ComfyUI…' : seedvrStatus.ok
             ? d.seedvrDitModel && !seedvrStatus.models.dit.includes(d.seedvrDitModel) ? '所选 DiT 模型不可用，请在高级中重新选择' : `ComfyUI 已连接 · ${seedvrModelLabel(d.seedvrDitModel ?? seedvrStatus.defaults.dit)}`
             : seedvrStatus.message}</span>

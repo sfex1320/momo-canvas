@@ -3,7 +3,7 @@ import {beginTask,endTask,taskSignal,isAbortError,abortNode} from "./runControl"
  * 节点图片直接编辑引擎 — 悬浮工具条「编辑」的执行层：
  *  聚焦裁剪：节点图上框选 → 裁出局部，输出一个新图片节点（保持连线语境）；
  *  局部重绘：节点图上涂抹蒙版 → 只重绘选区，结果就地写回本节点；
- *  扩图 / 尺寸调整 / 高清增强：弹卡参数 → 结果就地写回本节点。
+ *  扩图 / 尺寸调整：弹卡参数 → 结果就地写回本节点；模型高清改由放大节点输出新结果。
  * 「就地写回」规则：图片节点换 src；生成/打光/多角度等节点替换当前选中的结果图（commit 入撤销历史，Ctrl+Z 可回退）。
  */
 import { useBoard } from "./stores/boardStore";
@@ -13,7 +13,7 @@ import { useAssets } from "./stores/assetStore";
 import { generateImage } from "./imageGeneration";
 import { autoSaveImage } from "./services/imageSaver";
 import { imageDims } from "./imageInfo";
-import { imageFamily, nearestAspect } from "./modelMeta";
+import { imageFamily, nearestAspect, normalizeImageSize } from "./modelMeta";
 import { presetById, buildGridPrompt, gridSizePatch } from "./gridPresets";
 import { pixelGrid, tileLayout } from "./gridGeometry";
 import { stitchGrid } from "./stitchCanvas";
@@ -25,7 +25,8 @@ import { errMsg,uid } from "./utils";
 import { notifyDone } from "./sound";
 import { composeMarkedImage } from "./markCanvas";
 import { CHAR_DELIVERABLES } from "./charPresets";
-import type { AppNode, EditChannel, EnhanceParams, ImageData, LastEditReport, OutpaintPads, ResizeParams } from "./types";
+import type { AppNode, EditChannel, EnhanceParams, ImageData, LastEditReport, ModelCard, OutpaintPads, ResizeParams } from "./types";
+import type { ImageGenReq } from "./services/imageGen";
 
 import { nodeMainImage } from "./nodeImages";
 export { nodeMainImage } from "./nodeImages";
@@ -646,43 +647,24 @@ async function applyOutpaintInner(id: string, pads: OutpaintPads, prompt: string
   }
 }
 
-/* ---------- 高清增强：重绘式增强 + 放大（绘画模型引擎） → 就地写回 ---------- */
-async function applyEnhanceInner(id: string, params: EnhanceParams) {
-  const node = useBoard.getState().nodes.find((n) => n.id === id);
-  const src = nodeMainImage(node);
-  if (!node || !src) {
-    toast("当前节点还没有可编辑的图片", "err");
-    return;
-  }
-  if (node.data.status === "running") return;
-  setStatus(id, { status: "running", error: undefined });
-  try {
-    const card = resolveModelCard("image", undefined);
-    const family = imageFamily(card);
-    const dims = await imageDims(src);
-    if (!dims) throw new Error("无法读取原图尺寸");
-    const factor = params.factor ?? 2;
-    const prompt = enhanceInstruct(params.focus ?? "detail");
-    // 目标尺寸：原图 × 倍率，长边不超过 3840，取 16 的倍数
-    const capScale = Math.min(factor, 3840 / Math.max(dims.w, dims.h));
-    const to16 = (v: number) => Math.max(256, Math.round(v / 16) * 16);
-    const tw = to16(dims.w * capScale);
-    const th = to16(dims.h * capScale);
-    const results = await generateImage(card, { ...mediaRequest(id),
-      prompt,
-      refImages: [src],
-      n: 1,
-      size: family === "banana" ? "auto" : `${tw}x${th}`,
-      aspect: family === "banana" ? nearestAspect(dims.w / dims.h) : undefined,
-      resolution: family === "banana" ? (factor >= 4 || Math.max(tw, th) > 2048 ? "4K" : "2K") : undefined,
-      quality: family === "gpt" ? "high" : undefined,
-    });
-    writeMainImage(id, results[0]);
-    finishNodeEdit(id, "高清增强", results, `${factor}× 增强`, card.name, card.model);
-  } catch (e) {
-    setStatus(id, { status: "error", error: errMsg(e) });
-    if(!isAbortError(e))pushError("高清增强", errMsg(e));
-  }
+/* ---------- 模型高清：面板预告与放大 runner 共用请求构造，不写回原图 ---------- */
+export function buildEnhanceModelRequest(src: string, dims: { w: number; h: number }, targetLong: number, card: ModelCard, focus: EnhanceParams['focus'] = 'detail') {
+  if (![dims.w, dims.h, targetLong].every(v => Number.isFinite(v) && v > 0)) throw Error('模型重绘的原图或目标尺寸无效');
+  const family = imageFamily(card), sourceLong = Math.max(dims.w, dims.h);
+  // 沿用高清路线的 3840 上限；Banana 使用原生 4K 档。其他家族再由统一规则收紧。
+  const cap = family === 'banana' ? 4096 : 3840;
+  const sizeAt = (long: number) => normalizeImageSize(dims.w * long / sourceLong, dims.h * long / sourceLong, { family });
+  const maximum = sizeAt(cap), requested = sizeAt(family === 'banana' ? (targetLong > 2048 ? 4096 : 2048) : Math.min(targetLong, cap));
+  const request: ImageGenReq = {
+    prompt: enhanceInstruct(focus), refImages: [src], n: 1, operation: 'edit', singleSubmit: true,
+    size: family === 'banana' && card.protocol === 'gemini' ? 'auto' : `${requested.w}x${requested.h}`,
+    aspect: family === 'banana' ? nearestAspect(dims.w / dims.h) : undefined,
+    resolution: family === 'banana' ? (targetLong > 2048 ? '4K' : '2K') : undefined,
+    quality: family === 'gpt' ? 'high' : undefined,
+    newConversation: card.protocol === 'codex' ? true : undefined,
+  };
+  return { request, maxLongEdge: Math.max(maximum.w, maximum.h), width: requested.w, height: requested.h,
+    focusLabel: focus === 'face' ? '人物面部' : focus === 'none' ? '纯放大' : focus === 'flat' ? '平面清理' : '细节纹理' };
 }
 
 /* ---------- 尺寸调整：本地真实重采样（不调模型） → 就地写回 ---------- */
@@ -722,8 +704,6 @@ export async function retouchElementText(id:string,newText:string){await mediaCo
 export async function applyInpaint(id:string){await mediaCommand(id,"局部重绘",undefined,()=>applyInpaintInner(id));}
 
 export async function applyOutpaint(id:string,pads:OutpaintPads,prompt:string,channel:EditChannel){await mediaCommand(id,"扩图","outpaint",()=>applyOutpaintInner(id,pads,prompt,channel));}
-
-export async function applyEnhance(id:string,params:EnhanceParams){await mediaCommand(id,"模型高清","enhance",()=>applyEnhanceInner(id,params));}
 
 export async function applyResize(id:string,params:ResizeParams){await mediaCommand(id,"调整尺寸","resize",()=>applyResizeInner(id,params));}
 

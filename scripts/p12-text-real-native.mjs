@@ -1,10 +1,16 @@
 /** 复用同源完整 PDF 导出壳，尺寸取实际 IPC；所有构建写入本任务缓存。 */
-import {mkdir,writeFile} from 'node:fs/promises';
+import {mkdir,writeFile,access} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {prepareNativePdf} from './p13-pdf-native.mjs';
 const exec=promisify(execFile);
+// P17 诊断：不能依赖启动终端的 PATH；与其他原生 PDF 验收共用 Git 自带工具，并在编译前报告缺失。
+export async function pdfTextTool(env=process.env){
+ const path=env.MOMO_QA_PDFTOTEXT??'C:/Program Files/Git/mingw64/bin/pdftotext.exe';
+ try{await access(path);}catch{throw Error('PDF 检索工具不存在：'+path+'；请设置 MOMO_QA_PDFTOTEXT 为可执行文件完整路径');}
+ return path;
+}
 export function nativePdfRunner(cache,env){
  let prepared;
  // 原生编译统一复用本工作区 target，临时源码和日志仍在任务缓存。
@@ -18,8 +24,8 @@ export function nativePdfRunner(cache,env){
   return join(target,'debug/p13-native-pdf.exe');
  }
  return async(svgPath,pdfPath,args)=>{
-  // 缺检索工具时仍尝试生成 PDF，生成与检索的阻塞分别记录。
+  const pdftotext=await pdfTextTool(env);
   const exe=await(prepared??=prepare());await exec(exe,[resolve(svgPath),resolve(pdfPath),String(args.wMm),String(args.hMm),String(!!args.allowEmbeddedImages),String(!!args.allowLiveText)],{cwd:dir,env,windowsHide:true,timeout:120000,maxBuffer:8*1024*1024});
-  try{const r=await exec('pdftotext',['-enc','UTF-8',resolve(pdfPath),'-'],{env,windowsHide:true,timeout:120000,maxBuffer:8*1024*1024});await writeFile(pdfPath+'.txt',r.stdout);return {status:'completed',text:r.stdout};}catch(e){return {status:'blocked',reason:e.message,stderr:e.stderr??'',text:null};}
+  try{const r=await exec(pdftotext,['-enc','UTF-8',resolve(pdfPath),'-'],{env,windowsHide:true,timeout:120000,maxBuffer:8*1024*1024});await writeFile(pdfPath+'.txt',r.stdout);return {status:'completed',text:r.stdout};}catch(e){return {status:'blocked',reason:e.message,stderr:e.stderr??'',text:null};}
  };
 }

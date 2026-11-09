@@ -5,6 +5,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { resolve, join, relative, isAbsolute } from 'node:path';
 import { createServer } from 'vite';
+import {prepareVirtualVite,routeVirtualServer} from './qa/no-listen-server.mjs';
 
 const root = process.cwd(), cache = resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p15-u4');
 const evidence = resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/p15/u4'), port = Number(process.env.MOMO_QA_PORT ?? 1610);
@@ -48,6 +49,7 @@ const check = (name, fn) => { fn(); result.checks.push(name); console.log('通�
 let server, browser;
 try {
   server = await createServer({ configFile: false, root, cacheDir: join(cache, 'vite'), plugins: [plugin], esbuild: { jsx: 'automatic' }, optimizeDeps: { entries: [], noDiscovery: true, include }, logLevel: 'error', server: { host: '127.0.0.1', port, strictPort: true, open: false, hmr: false, watch: { ignored: ['**/work/**', '**/docs/**', '**/src-tauri/**'] } } });
+  if(process.argv.includes('--no-listen'))await prepareVirtualVite(server,port);
   await server.listen();
   browser = await chromium.launch({ headless: true });
   const page = await browser.newPage({ viewport: { width: 1440, height: 960 } });
@@ -70,6 +72,7 @@ try {
       throw Error('未预期 IPC：' + cmd);
     } };
   });
+  if(process.argv.includes('--no-listen'))await routeVirtualServer(page,server.httpServer,port);
   await page.goto(`http://127.0.0.1:${port}/${relative(root, join(cache, 'index.html')).replaceAll('\\', '/')}`, { timeout: 120000 });
   try { await page.waitForFunction(() => window.enhanceQa?.ready); }
   catch (e) { throw Error(e.message + '; 页面异常：' + JSON.stringify({ errors, consoleErrors, blocked })); }

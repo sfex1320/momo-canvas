@@ -1,5 +1,5 @@
 /**
- * 超清放大节点 — 本地 / SeedVR2 / 矢量三种方式（非破坏：输出是新资产，原图不动）
+ * 超清放大节点 — 本地 / SeedVR2 / 矢量 / 模型重绘四种方式（非破坏：输出是新资产，原图不动）
  *
  * 输入：image（上游图片）；输出：image（放大后的新资产）。
  * 参数（目标/质量/格式/高级）全部收在底部「超清放大」面板（EditPanels.tsx，选中本节点时出现），
@@ -23,7 +23,7 @@ export const EnhanceLocalNode = memo(function EnhanceLocalNode({ id, data, selec
   const running = d.status === "running";
   const main = d.result;
   const dims = useImageDims(main);
-  const engineLabel = d.engine === 'seedvr' ? 'SeedVR2 增强' : d.engine === 'vector' ? '矢量放大' : '本地放大';
+  const engineLabel = d.engine === 'model' ? '模型重绘（付费）' : d.engine === 'seedvr' ? 'SeedVR2 增强' : d.engine === 'vector' ? '矢量放大' : '本地放大';
 
   const save = async () => {
     if (!main) return;
@@ -91,7 +91,7 @@ export const EnhanceLocalNode = memo(function EnhanceLocalNode({ id, data, selec
             </span>
           </div>
         )}
-        {!running && (main || d.blockedReason) && (d.report || d.reportDetail) ? (
+        {!running && (main || d.blockedReason || d.report) && (d.report || d.reportDetail) ? (
           <div className="enh-report enh-local-report" title={d.reportDetail ?? d.report} aria-label={`${engineLabel}处理报告`}>
             {d.report ?? "处理报告 · 悬停查看"}
           </div>

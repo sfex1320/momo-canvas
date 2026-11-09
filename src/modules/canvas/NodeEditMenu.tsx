@@ -1,14 +1,15 @@
 /**
- * 悬浮工具条「编辑」— 全部直接作用于当前节点，不再派生下游处理节点：
+ * 悬浮工具条「编辑」— 图片编辑与下游高清处理入口：
  *   聚焦裁剪：进入图上框选（EditSurface），本胶囊变为比例/确认条，确认后裁出局部生成新图片节点；
  *   局部重绘：进入图上蒙版涂抹，本胶囊变为工具条（工具/笔刷/提示词/通道/运行），结果就地写回；
- *   高清增强 / 扩图 / 尺寸调整：弹卡内调参运行，结果就地写回（可 Ctrl+Z 撤销）；
+ *   高清增强：弹卡调参后新建下游放大节点，由用户点击增强；扩图 / 尺寸调整仍就地写回；
  *   视频节点：视频配音（产物是新音轨视频，仍派生下游节点）。
  */
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { outPortType, useBoard } from "../../core/stores/boardStore";
 import { evenSplit, toast, useUi } from "../../core/stores/uiStore";
-import { applyCropToNewNode, applyEnhance, applyGridSplitFractional, applyInpaint, applyMark, applyOutpaint, applyResize, createStoryboardGroup, nodeMainImage, redrawElementImage, retouchElementText, spawnAiPresetNode } from "../../core/nodeEdit";
+import { applyCropToNewNode, applyGridSplitFractional, applyInpaint, applyMark, applyOutpaint, applyResize, createStoryboardGroup, nodeMainImage, redrawElementImage, retouchElementText, spawnAiPresetNode } from "../../core/nodeEdit";
+import { enhanceTargetForFactor } from "../../core/enhanceEstimate";
 import { AI_PRESETS, AI_PRESET_GROUPS, type AiPreset } from "../../core/aiPresets";
 import { collectUpstreamParts } from "../../core/runner";
 import { imageDims } from "../../core/imageInfo";
@@ -138,7 +139,7 @@ function EditMenuButton({ id, imageValid }: { id: string; imageValid: boolean })
           ) : view === 'cutout' ? <SemanticCutoutCard id={id} onBack={()=>setView('menu')} onDone={close}/> : view === "quality" ? (
             <><CardHead title="高清" onBack={() => setView("menu")} /><div className="ne-quality">
               <EditTool label="本地放大" desc="超分模型放大，生成新节点" icon={<IcUpscale />} onClick={() => { close(); useBoard.getState().spawnEdit(id, "enhanceLocal"); }} />
-              <EditTool label="模型重绘" desc="绘图模型补细节，可能改变外观" icon={<IcEnhance />} onClick={() => setView("enhance")} />
+              <EditTool label="模型重绘" desc="新建放大节点，按次计费，点击增强后运行" icon={<IcEnhance />} onClick={() => setView("enhance")} />
             </div></>
           ) : view === "enhance" ? (
             <EnhanceCard id={id} onBack={() => setView("menu")} onDone={close} />
@@ -190,9 +191,24 @@ function RunBtn({ id, label, onRun, disabled }: { id: string; label: string; onR
 function EnhanceCard({ id, onBack, onDone }: { id: string; onBack: () => void; onDone: () => void }) {
   const [factor, setFactor] = useState(2);
   const [focus, setFocus] = useState<"detail" | "face" | "none">("detail");
+  const { dims } = useEditDimensions(id);
+  const create = async () => {
+    const board = useBoard.getState(), src = nodeMainImage(board.nodes.find(n => n.id === id));
+    if (!src) { toast('当前节点还没有可编辑的图片', 'err'); return; }
+    try {
+      const current = await imageDims(src);
+      if (!current) throw Error('无法读取原图尺寸');
+      if (useBoard.getState().activeId !== board.activeId || nodeMainImage(useBoard.getState().nodes.find(n => n.id === id)) !== src) return;
+      const target = enhanceTargetForFactor(current.w, current.h, factor);
+      board.spawnEdit(id, 'enhanceLocal');
+      const created = useBoard.getState().nodes.find(n => n.selected && n.type === 'enhanceLocal' && n.id !== id);
+      if (created) useBoard.getState().updateData(created.id, { engine: 'model', imageModelId: undefined, modelFocus: focus, target, status: 'idle' });
+      onDone();
+    } catch (error) { toast(error instanceof Error ? error.message : '新建放大节点失败', 'err'); }
+  };
   return (
     <>
-      <CardHead title="高清增强" onBack={onBack} />
+      <CardHead title="模型重绘（付费）" onBack={onBack} />
       <div className="gp-sec-title">放大倍率</div>
       <div className="gp-seg">
         {[2, 4].map((f) => (
@@ -202,7 +218,7 @@ function EnhanceCard({ id, onBack, onDone }: { id: string; onBack: () => void; o
         ))}
       </div>
       <div className="gp-sec-title">
-        增强侧重<span className="gp-hint">重绘式增强（绘画模型）；更专业的放大可接 ComfyUI 节点</span>
+        增强侧重<span className="gp-hint">用绘画模型重画细节，按次计费</span>
       </div>
       <div className="gp-seg ne-enhance-options">
         {([["detail", "细节纹理"], ["face", "人物面部"], ["none", "纯放大"]] as const).map(([v, lab]) => (
@@ -213,12 +229,11 @@ function EnhanceCard({ id, onBack, onDone }: { id: string; onBack: () => void; o
       </div>
       <RunBtn
         id={id}
-        label={`增强并写回（${factor}×）`}
-        onRun={() => {
-          onDone();
-          void applyEnhance(id, { factor, focus });
-        }}
+        label={`新建放大节点（${factor}×）`}
+        disabled={!dims}
+        onRun={() => void create()}
       />
+      <div className="gp-foot">{dims ? `目标长边 ${Math.round(Math.max(dims.w, dims.h) * factor)}px，按倍率精确换算为尺寸档或自定义像素。` : '正在读取原图尺寸…'}创建后不自动运行；在底栏点「增强」才调用模型，原图保留。</div>
     </>
   );
 }

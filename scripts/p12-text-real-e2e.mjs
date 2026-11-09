@@ -8,11 +8,11 @@ import {promisify} from 'node:util';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {createServer} from 'vite';
-import {nativePdfRunner} from './p12-text-real-native.mjs';
+import {nativePdfRunner,pdfTextTool} from './p12-text-real-native.mjs';
 
 const ROOT=resolve(fileURLToPath(new URL('..',import.meta.url))),BUILD_CACHE=resolve(process.env.MOMO_QA_CACHE??join(ROOT,'work/build-cache/p12x-final')),CACHE=join(BUILD_CACHE,'real-e2e');
 const TARGETS=['秋日','限定美好'];
-// 按真实 single 的原稿墨迹框校准；三个场景共用，OCR 行框留白不进入目标。
+// P17：保留全部原门槛；按授权行的局部极性数墨迹，OCR 行框留白不进入墨迹目标。
 const DARK_PIXEL_MAX_LUMINANCE=128,DARK_PIXEL_MIN_ALPHA=128;
 const MAX_REMAINING_DARK_RATIO=.1,MIN_TEXT_INK_IOU=.70,MAX_TEXT_INK_CENTER_OFFSET_RATIO=.25;
 // 框外逐通道不允许变化；文字授权框按产品文字修补规则外扩，另留 1px 像素边界。
@@ -98,7 +98,7 @@ try{
  }
  if(!options.dryRun){
   // 即使环境不可用也落盘确切的启动错误；不更换解释器、不写 venv/AppData。
-  for(const [name,fn] of [['python',()=>exec(python,['-B','--version'],{cwd:CACHE,env,windowsHide:true,timeout:30000})],['worker',async()=>({sha256:hash(await readFile(worker))})]]){
+  for(const [name,fn] of [['python',()=>exec(python,['-B','--version'],{cwd:CACHE,env,windowsHide:true,timeout:30000})],['worker',async()=>({sha256:hash(await readFile(worker))})],['pdftotext',()=>pdfTextTool(env)]]){
    try{report.preflight.push({name,status:'ready',result:await fn()});}catch(e){report.preflight.push({name,status:'blocked',error:errorInfo(e)});}
   }
   const blocked=report.preflight.find(p=>p.status==='blocked');if(blocked)throw Error('真实环境预检阻塞：'+blocked.name+'；详见 preflight');
@@ -145,10 +145,13 @@ try{
     for(const target of TARGETS)addCheck(r,'原图 OCR 检出 '+target,!!r.sourceOcr&&copyFound(r.sourceOcr,target));
     r.ocr=await step(r,'开启 OCR 并合并',()=>page.evaluate(()=>window.p12real.enable()));
     const converted=r.ocr?.afterMerge.flatMap(i=>i.texts)??[],original=r.ocr?.beforeMerge.flatMap(i=>i.texts)??[];
+    r.authorizedTextRows=await page.evaluate(()=>window.p12real.authorizedTextRows());
     r.selectedFonts=converted.map(fontSummary);r.warnings.push(...(r.ocr?.beforeMerge??[]).flatMap(i=>i.ocrError?[i.ocrError]:[]));
     addCheck(r,'合并后文字范围有效',!!r.ocr&&r.ocr.afterMerge.every(i=>i.textMode!=='editable'||i.stateActive));
     const missing=original.filter(t=>!converted.some(c=>normal(c.confirmedText).includes(normal(t.confirmedText))));
-    const duplicateRows=converted.filter((t,n)=>converted.some((c,k)=>k<n&&normal(c.confirmedText)===normal(t.confirmedText)));
+    // P17：重复行 = 同文且同位（框 IoU≥0.5）；不同位置的同名文字（如两处「风格」）是合法的两行，不算重复。
+    const boxIou=(a,b)=>{const x=Math.max(0,Math.min(a[0]+a[2],b[0]+b[2])-Math.max(a[0],b[0])),y=Math.max(0,Math.min(a[1]+a[3],b[1]+b[3])-Math.max(a[1],b[1])),i=x*y;return i/Math.max(1,a[2]*a[3]+b[2]*b[3]-i);};
+    const duplicateRows=converted.filter((t,n)=>converted.some((c,k)=>k<n&&normal(c.confirmedText)===normal(t.confirmedText)&&boxIou(c.sourceBox,t.sourceBox)>=.5));
     r.mergeTextIntegrity={before:original.map(t=>t.confirmedText),after:converted.map(t=>t.confirmedText),missing:missing.map(t=>({id:t.id,text:t.confirmedText,box:t.sourceBox})),duplicates:duplicateRows.map(t=>({id:t.id,text:t.confirmedText,box:t.sourceBox}))};
     addCheck(r,'合并不丢已识别文字（允许截断行接回）',!!r.ocr&&missing.length===0,r.mergeTextIntegrity);
     addCheck(r,'合并后无完全重复文字行',!!r.ocr&&duplicateRows.length===0,r.mergeTextIntegrity.duplicates);
@@ -188,19 +191,22 @@ try{
      r.afterOcr=await step(r,'去字后独立 OCR',()=>page.evaluate(src=>window.p12real.scan(src),redraw.after));
      r.residuals={before:r.beforeOcr?classify(r.beforeOcr,converted):null,after:r.afterOcr?classify(r.afterOcr,converted):null};
      r.unknownAfterOcr=r.residuals.after?.unknown??[];if(r.unknownAfterOcr.length){report.unknownAfterOcr.push({scenario:name,hits:r.unknownAfterOcr});console.error('【去字后未知 OCR】'+name+' '+JSON.stringify(r.unknownAfterOcr));}
-     r.cleanPixels=await step(r,'真实行框内深色像素比例',()=>page.evaluate(a=>window.p12real.cleanMetrics(a),{before:setup.src,after:redraw.after,rows:r.sourceOcr??[],darkMaximum:DARK_PIXEL_MAX_LUMINANCE,alphaMinimum:DARK_PIXEL_MIN_ALPHA}));
-     addCheck(r,'原文字区域深色像素相对原图低于门槛',!!r.cleanPixels?.length&&r.cleanPixels.every(m=>m.remainingRatio!==null&&m.remainingRatio<MAX_REMAINING_DARK_RATIO),{maximum:MAX_REMAINING_DARK_RATIO,rows:r.cleanPixels});
+     // P17 诊断：总稿 OCR 不是去字授权；ignored/dismissed 及部件外行不应要求被清除，浅字深底也按局部对比数墨迹。
+     r.cleanPixels=await step(r,'授权行框内对比墨迹比例',()=>page.evaluate(a=>window.p12real.cleanMetrics(a),{before:setup.src,after:redraw.after,rows:r.authorizedTextRows,darkMaximum:DARK_PIXEL_MAX_LUMINANCE,alphaMinimum:DARK_PIXEL_MIN_ALPHA}));
+     addCheck(r,'原文字区域对比墨迹相对原图低于门槛',!!r.cleanPixels?.length&&r.cleanPixels.every(m=>m.remainingRatio!==null&&m.remainingRatio<MAX_REMAINING_DARK_RATIO),{maximum:MAX_REMAINING_DARK_RATIO,rows:r.cleanPixels});
      for(const target of TARGETS)addCheck(r,'去字后残字清零 '+target,!!r.afterOcr&&!copyFound(r.afterOcr,target));
      addCheck(r,'自动采用清底候选',redraw.autoAdopted);addCheck(r,'仅一次绘画桩且原始返回保留',redraw.modelCalls.length===1&&redraw.result.rawPreserved);
-     const boxes=[...original.map(t=>t.sourceBox),...(r.beforeOcr??[]).map(t=>t.box)];
+     // P17：合并补行会改变授权框（旧框漏掉「填充：100%」下沿及补回的完整行）；用本次重绘实际收到的 texts，外扩与零容差均不变。
+     const boxes=r.authorizedTextRows.map(t=>t.box);
      const pixels=await step(r,'像素差异与框外保护',()=>page.evaluate(a=>window.p12real.pixels(a),{before:redraw.before,after:redraw.after,boxes,channelTolerance:CHANNEL_TOLERANCE,boxPaddingFraction:BOX_PADDING_FRACTION,boxPaddingMinimum:BOX_PADDING_MINIMUM,boxRasterEdge:BOX_RASTER_EDGE}));
      if(pixels){await png(join(dir,'diff.png'),pixels.diff);r.pixels={...pixels,diff:undefined};r.artifacts.diff='diff.png';addCheck(r,'底板像素确实改变',pixels.changed>0);addCheck(r,'授权文字框外像素不变',pixels.outsidePixels>0&&pixels.outsideChanged===0,r.pixels);}
      const preview=await step(r,'④预览',()=>page.evaluate(()=>window.p12real.preview()));
      if(preview){
       await png(join(dir,'layers.png'),preview.preview);r.artifacts.layers='layers.png';r.warnings.push(...Object.values(preview.warnings??{}));r.prepared=preview.snapshot;r.selectedFontsAfterPreparation=preview.snapshot.flatMap(i=>i.texts).map(fontSummary);
       r.textInk=await step(r,'最终与原稿实际墨迹框 IoU / 中心偏移',()=>page.evaluate(a=>window.p12real.inkMetrics(a),{rows:r.sourceOcr??[],darkMaximum:DARK_PIXEL_MAX_LUMINANCE,alphaMinimum:DARK_PIXEL_MIN_ALPHA}));
-      addCheck(r,'每条最终文字墨迹占满原位置',!!r.textInk?.length&&r.textInk.length===converted.length&&r.textInk.every(m=>m.iou>=MIN_TEXT_INK_IOU),{minimum:MIN_TEXT_INK_IOU,rows:r.textInk});
-      addCheck(r,'每条最终文字墨迹中心偏移不超过原稿墨迹短边比例',!!r.textInk?.length&&r.textInk.length===converted.length&&r.textInk.every(m=>Number.isFinite(m.centerOffsetRatio)&&m.centerOffsetRatio<=MAX_TEXT_INK_CENTER_OFFSET_RATIO),{maximum:MAX_TEXT_INK_CENTER_OFFSET_RATIO,rows:r.textInk});
+      // P17：只评估④实际输出的原生文字；位图兜底、隐藏行及派生去重后未渲染的行不充当失败墨迹。
+      addCheck(r,'每条最终文字墨迹占满原位置',!!r.textInk?.length&&r.textInk.length===preview.nativeTextCount&&r.textInk.every(m=>m.iou>=MIN_TEXT_INK_IOU),{minimum:MIN_TEXT_INK_IOU,nativeTextCount:preview.nativeTextCount,rows:r.textInk});
+      addCheck(r,'每条最终文字墨迹中心偏移不超过原稿墨迹短边比例',!!r.textInk?.length&&r.textInk.length===preview.nativeTextCount&&r.textInk.every(m=>Number.isFinite(m.centerOffsetRatio)&&m.centerOffsetRatio<=MAX_TEXT_INK_CENTER_OFFSET_RATIO),{maximum:MAX_TEXT_INK_CENTER_OFFSET_RATIO,nativeTextCount:preview.nativeTextCount,rows:r.textInk});
       if(options.dryRun){
        const paddedRows=(r.sourceOcr??[]).map(row=>({...row,box:[row.box[0],row.box[1]-8,row.box[2],row.box[3]+16]}));
        const padded=await step(r,'OCR 行框留白对照',()=>page.evaluate(a=>window.p12real.inkMetrics(a),{rows:paddedRows,darkMaximum:DARK_PIXEL_MAX_LUMINANCE,alphaMinimum:DARK_PIXEL_MIN_ALPHA}));

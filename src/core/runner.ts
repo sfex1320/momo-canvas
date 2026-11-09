@@ -49,9 +49,9 @@ import type { AgentProviderJob } from "./types";
 import { budgetGate } from "./capability/budget";
 import { useUsage } from "./stores/usageStore";
 import { estimateCost } from "./pricing";
-import { nodeMainImage } from "./nodeEdit";
+import { buildEnhanceModelRequest, nodeMainImage } from "./nodeEdit";
 import { renderToMp4, type RenderClipPlan, type RenderPlan } from "./directorRender";
-import { estimateEnhanceResources } from "./enhanceEstimate";
+import { enhanceTargetLong, estimateEnhanceResources } from "./enhanceEstimate";
 import { assetUrl, fetchBytes, assetsDir,assetToDataUrl,localAssetPath } from "./services/assetFiles";
 import { notifyDone } from "./sound";
 import { dubVideo } from "./videoEdit";
@@ -1069,21 +1069,41 @@ function enhanceVectorDetail(result: import('./enhanceVector').VectorUpscaleResu
   ].filter(Boolean).join('\n');
 }
 
+type EnhanceModelStage = {
+  card: ModelCard; plan: ReturnType<typeof buildEnhanceModelRequest>;
+  returned: { w: number; h: number }; modelMs: number; requestText: string; localStarted?: number;
+};
+
+function enhanceModelDetail(stage: EnhanceModelStage, width: number, height: number, localMs?: number, notes: string[] = []) {
+  return [
+    `方式：${localMs === undefined && stage.localStarted === undefined ? '模型重绘' : '模型重绘 → 本地放大'}`,
+    `绘画模型：${stage.card.name} · ${stage.card.model}；增强侧重：${stage.plan.focusLabel}`,
+    `请求尺寸：${stage.requestText}；此比例模型上限长边 ${stage.plan.maxLongEdge}`,
+    `实际返回尺寸：${stage.returned.w}×${stage.returned.h}；最终输出：${width > 0 && height > 0 ? `${width}×${height}` : '未生成最终结果'}`,
+    `接续本地放大：${localMs !== undefined ? '是（免费，海报·文化墙保真管线）' : stage.localStarted !== undefined ? '已开始但未完成（免费）' : '否'}`,
+    `各段耗时：模型重绘 ${(stage.modelMs / 1000).toFixed(2)} 秒${localMs === undefined ? '' : `；本地放大 ${(localMs / 1000).toFixed(2)} 秒`}`,
+    '计费次数：1（绘画模型一次；本地处理免费）',
+    ...notes,
+  ].join('\n');
+}
+
+function checkEnhanceSafety(estimate: ReturnType<typeof estimateEnhanceResources>) {
+  if (estimate.pixels > 268_000_000 || estimate.ramMb > 24_000 || estimate.width > 32_768 || estimate.height > 32_768) {
+    throw Error(`目标 ${estimate.width}×${estimate.height} 预计需要约 ${(estimate.ramMb / 1024).toFixed(1)}GB 内存，超出生产安全上限。请降低尺寸/DPI，或分区放大后再拼接。`);
+  }
+}
+
 export async function runEnhanceLocal(id: string) {
   const node = useBoard.getState().nodes.find((n) => n.id === id);
   if (!node) return;
-  const data = node.data as EnhanceLocalData;
+  let data = node.data as EnhanceLocalData;
   if (data.status === "running") return;
-  if (!isTauri) { toast("超清放大仅桌面版支持", "err"); return; }
+  if (!isTauri && data.engine !== 'model') { toast("超清放大仅桌面版支持", "err"); return; }
   const { images } = collectUpstream(id);
   const input = images[0];
   if (!input) { toast("请把一张图片连到「超清放大」节点的左侧入口", "err"); return; }
   const tObj = data.target as { mode?: "print"; wMm?: number; hMm?: number; dpi?: number; longEdge?: number };
-  const targetLong = typeof data.target === "string"
-    ? ({ "4k": 3840, "8k": 7680, "16k": 15360 } as Record<string, number>)[data.target]
-    : tObj.mode === "print"
-      ? Math.round((Math.max(tObj.wMm ?? 0, tObj.hMm ?? 0) / 25.4) * (tObj.dpi ?? 300))
-      : (tObj.longEdge ?? 0);
+  const targetLong = enhanceTargetLong(data.target);
   if (!Number.isFinite(targetLong) || targetLong < 64) {
     toast("目标尺寸无效，请检查像素尺寸或印刷尺寸与 DPI", "err");
     return;
@@ -1100,16 +1120,91 @@ export async function runEnhanceLocal(id: string) {
   let automaticTimeout = false;
   const started = performance.now(), signal = taskSignal(id);
   let seedvrFallback: import('./enhanceSeedvr').SeedvrResult | undefined;
+  let redraw: EnhanceModelStage | undefined;
+  let localInput = input;
   try {
     const enhance = useSettings.getState().settings.enhance;
-    const inputSize = await imageDims(input);
+    let inputSize = await imageDims(input);
     if (!inputSize) throw new Error("无法读取输入图片尺寸，请换用有效的 PNG、JPEG、WebP 或 TIFF 图片");
     signal?.throwIfAborted();
     const engine = data.engine ?? 'local';
     const scale = targetLong / Math.max(inputSize.w, inputSize.h);
     const target = { width: Math.max(1, Math.round(inputSize.w * scale)), height: Math.max(1, Math.round(inputSize.h * scale)) };
     const dpi = typeof data.target !== 'string' && tObj.mode === 'print' ? tObj.dpi ?? 300 : 72;
-    if (engine === 'seedvr') {
+    if (engine === 'model') {
+      const card = resolveModelCard('image', data.imageModelId);
+      if (data.imageModelId && data.imageModelId !== (data.imageModelId.includes('::') ? modelKey(card.id, card.model) : card.id)) {
+        throw Error('所选绘画模型已不可用，请在「高级」中重新选择；未自动切换模型。');
+      }
+      const plan = buildEnhanceModelRequest(input, inputSize, targetLong, card, data.modelFocus);
+      const continued = targetLong > plan.maxLongEdge;
+      // 隐藏的本地参数不影响付费方式；接续采用免费、无细节模型的默认保真管线。
+      const localData: EnhanceLocalData = { ...data, preset: 'balanced', detailStrength: 0, contentMode: 'auto',
+        tileSize: 0, dejpeg: 'off', faceRestore: 'identity', bitDepth: 8 };
+      // 在计费前拦截不可能完成的桌面大目标，浏览器不会为超限目标分配像素。
+      if (isTauri || !continued) checkEnhanceSafety(estimateEnhanceResources(plan.width, plan.height, localData, enhance.tileOverlap));
+      const gate = budgetGate(estimateCost(card.model, { images: 1 }), '模型重绘 1 张图片', { billing: card.protocol === 'codex' ? 'subscription' : undefined });
+      if (gate.block) throw Error(gate.block);
+      if (gate.confirm && !window.confirm(gate.confirm)) { upd(id, { status: 'idle', progress: undefined, progressPct: undefined }); return; }
+      signal?.throwIfAborted();
+      upd(id, { progress: '模型重绘 · 正在提交（按次计费）', progressPct: undefined });
+      const modelStarted = performance.now();
+      let modelSrc: string, returned: { w: number; h: number };
+      let requestText = plan.request.resolution ? `${plan.request.resolution} · ${plan.request.aspect}` : plan.request.size ?? '模型默认';
+      try {
+        // singleSubmit 禁止适配器兼容重投；此处不使用重试/备用模型包装。
+        const results = await generateImage(card, { ...plan.request, signal,
+          onProgress: stage => { if (!signal?.aborted) upd(id, { progress: `模型重绘 · ${stage}`, progressPct: undefined }); },
+          onRequestSpec: spec => { requestText = [spec.requestedSize && spec.requestedSize !== 'auto' ? spec.requestedSize.replace('x', '×') : '', spec.requestedResolution, spec.requestedResolution ? plan.request.aspect : ''].filter(Boolean).join(' · ') || requestText; },
+        });
+        signal?.throwIfAborted();
+        if (!results[0]) throw Error('绘画模型未返回图片');
+        modelSrc = results[0];
+        const dims = await imageDims(modelSrc);
+        signal?.throwIfAborted();
+        if (!dims) throw Error('无法读取绘画模型返回的图片');
+        returned = dims;
+      } catch (error) {
+        useUsage.getState().record(card, { ok: false, durMs: performance.now() - modelStarted });
+        if (isAbortError(error)) throw error;
+        throw Error(`模型重绘失败：${errMsg(error)}`);
+      }
+      const modelMs = performance.now() - modelStarted;
+      useUsage.getState().record(card, { ok: true, images: 1, durMs: modelMs });
+      redraw = { card, plan, returned, modelMs, requestText };
+      signal?.throwIfAborted();
+      if (continued && isTauri) {
+        redraw.localStarted = performance.now();
+        localInput = modelSrc;
+        inputSize = returned;
+        data = localData;
+        upd(id, { progress: '模型重绘完成 → 本地放大（免费）', progressPct: 0 });
+      } else {
+        const { readImagePixels, pixelsPng } = await import('./imagePixels');
+        const { resizeSeedvrPixels } = await import('./enhanceSeedvrPixels');
+        const alignStarted = performance.now(), notes: string[] = [];
+        upd(id, { progress: continued ? '模型已返回 · 保留浏览器预览尺寸' : '模型重绘完成 → 对齐目标尺寸', progressPct: 95 });
+        // 浏览器超限时保留模型返回的像素，不在预览里冒充已完成 8K/16K。
+        const outputSize = continued ? { width: returned.w, height: returned.h } : target;
+        const pixels = await readImagePixels(modelSrc, { signal });
+        const resized = pixels.width !== outputSize.width || pixels.height !== outputSize.height;
+        const png = await pixelsPng(resized ? await resizeSeedvrPixels(pixels, outputSize, signal) : pixels);
+        signal?.throwIfAborted();
+        notes.push(`${resized ? '无振铃对齐（面积平均缩小 / 双线性放大）' : '无需尺寸对齐'}：${((performance.now() - alignStarted) / 1000).toFixed(2)} 秒`);
+        if (continued) notes.push('浏览器预览无法接续本地放大，仅保留模型上限内的实际返回尺寸；请在桌面版运行以完成目标尺寸。');
+        const format = !isTauri && data.outputFormat === 'tiff' ? 'png' : data.outputFormat;
+        if (format !== data.outputFormat) notes.push('浏览器预览不支持 TIFF 容器，已输出 PNG；桌面版可输出 TIFF。');
+        const output = await storeEnhanceOutput(png, format, dpi, signal);
+        signal?.throwIfAborted();
+        const elapsedMs = performance.now() - started;
+        upd(id, { status: 'done', result: output.url, resultW: outputSize.width, resultH: outputSize.height,
+          elapsedMs, progress: undefined, progressPct: 100, productionReady: true,
+          report: `模型重绘${continued ? ' · 预览上限' : ''} · ${card.model} · ${(elapsedMs / 1000).toFixed(1)} 秒`,
+          reportDetail: enhanceModelDetail(redraw, outputSize.width, outputSize.height, undefined, notes) });
+        await Promise.all(collectToLibrary('image', [output.dataUrl], { prompt: `模型重绘 · ${plan.focusLabel} · ${outputSize.width}×${outputSize.height}`, model: card.model, nodeId: id, durationMs: elapsedMs }, () => ({ assertCurrent: () => signal?.throwIfAborted() })));
+        notifyDone('模型重绘'); return;
+      }
+    } else if (engine === 'seedvr') {
       const { runSeedvrUpscale } = await import('./enhanceSeedvr');
       const result = await runSeedvrUpscale(input, target, { ditModel: data.seedvrDitModel }, {
         signal, onProgress: p => { if (!signal?.aborted) upd(id, { progress: p.message, progressPct: p.percent === undefined ? undefined : Math.round(p.percent) }); },
@@ -1165,12 +1260,8 @@ export async function runEnhanceLocal(id: string) {
     }
     const estimate = estimateEnhanceResources(inputSize.w, inputSize.h, data, enhance.tileOverlap);
     // 16K 横竖图仍可运行；只拦截会让最终像素缓冲和融合工作集失控的异常自定义/印刷尺寸。
-    if (estimate.pixels > 268_000_000 || estimate.ramMb > 24_000 || estimate.width > 32_768 || estimate.height > 32_768) {
-      throw new Error(
-        `目标 ${estimate.width}×${estimate.height} 预计需要约 ${(estimate.ramMb / 1024).toFixed(1)}GB 内存，超出生产安全上限。请降低尺寸/DPI，或分区放大后再拼接。`,
-      );
-    }
-    const { bytes } = await fetchBytes(input);
+    checkEnhanceSafety(estimate);
+    const { bytes } = await fetchBytes(localInput);
     const { resolveLocalModel, modelStatus, modelFilePath } = await import("./localModelRegistry");
     // 四档路由：默认优先保真。海报/人像先走单主模型，只有用户手动增加细节或印刷精修才启用第二模型。
     const ROUTE: Record<string, { main: string; detail?: string }> = {
@@ -1265,7 +1356,8 @@ export async function runEnhanceLocal(id: string) {
     type SrEvent = { kind: "stage"; data: { stage: string; pct: number } } | { kind: "progress"; data: { pct: number } } | { kind: "log"; data: { msg: string } };
     const onEvent = new Channel<SrEvent>();
     onEvent.onmessage = (e: SrEvent) => {
-      if (e.kind === "stage") upd(id, { progress: e.data.stage, progressPct: Math.round(e.data.pct * 100) });
+      if (signal?.aborted) return;
+      if (e.kind === "stage") upd(id, { progress: `${redraw ? '模型重绘 → 本地放大 · ' : ''}${e.data.stage}`, progressPct: Math.round(e.data.pct * 100) });
       else if (e.kind === "progress") upd(id, { progressPct: Math.round(e.data.pct * 100) });
     };
     // 取消桥接：节点 AbortController 触发 → 调 enhance_cancel；Rust 在下一个 tile 边界抛「已取消」
@@ -1332,6 +1424,7 @@ export async function runEnhanceLocal(id: string) {
           : result.steps ? "未执行（本次步骤未包含去 JPEG）" : "旧引擎未报告执行状态";
       const faceState = result.faceReport || (resizeOnly ? "未执行（仅缩放）" : data.preset !== "portrait" ? "未启用（仅人像档开启）" : "未报告人脸处理结果，请核对人脸区域");
       const reportDetail = [
+        ...(redraw ? [enhanceModelDetail(redraw, result.width, result.height, result.elapsedMs)] : []),
         ...(seedvrFallback ? ['SeedVR2 输出空白，已改用本地放大', enhanceSeedvrDetail(seedvrFallback, data.seedvrDitModel)] : []),
         '方式：本地放大',
         `处理步骤：\n${steps.map((step, i) => `  ${i + 1}. ${step}`).join("\n") || "  未提供"}`,
@@ -1345,7 +1438,7 @@ export async function runEnhanceLocal(id: string) {
       ].join("\n");
       upd(id, {
         status: "done", result: url, resultW: result.width, resultH: result.height,
-        elapsedMs: seedvrFallback ? performance.now() - started : result.elapsedMs, tiles: result.tiles, tileSizeUsed: result.tileSizeUsed, estimatedVramMb: result.estimatedVramMb, progress: undefined, progressPct: 100,
+        elapsedMs: seedvrFallback || redraw ? performance.now() - started : result.elapsedMs, tiles: result.tiles, tileSizeUsed: result.tileSizeUsed, estimatedVramMb: result.estimatedVramMb, progress: undefined, progressPct: 100,
         fidelityScore,
         sourceConsistencyMae: result.fidelity?.sourceMaeAfter,
         correctedBlockRatio: result.fidelity?.correctedBlockRatio,
@@ -1354,7 +1447,7 @@ export async function runEnhanceLocal(id: string) {
         analysisMapPath: result.analysisPath ?? undefined,
         vectorGuidePath: result.vectorGuidePath ?? undefined,
         detectedContentType,
-        report: seedvrFallback ? `已改用本地${seedvrFallback.warmup.suspected ? ' · 含预热' : ''} · ${((performance.now() - started) / 1000).toFixed(1)} 秒` : `${summary.slice(0, 2).join(" · ")} · ${(result.elapsedMs / 1000).toFixed(1)} 秒`,
+        report: redraw ? `模型重绘→本地 · ${redraw.card.model} · ${((performance.now() - started) / 1000).toFixed(1)} 秒` : seedvrFallback ? `已改用本地${seedvrFallback.warmup.suspected ? ' · 含预热' : ''} · ${((performance.now() - started) / 1000).toFixed(1)} 秒` : `${summary.slice(0, 2).join(" · ")} · ${(result.elapsedMs / 1000).toFixed(1)} 秒`,
         reportDetail,
       });
       // 只有通过生产门禁的结果自动入库；警告/失败结果仍保留在节点，可预览或人工确认后保存。
@@ -1362,7 +1455,7 @@ export async function runEnhanceLocal(id: string) {
         try {
           const { assetToDataUrl } = await import("./services/assetFiles");
           const dataUrl = await assetToDataUrl(result.outPath);
-          collectToLibrary("image", [dataUrl], { prompt: `超清放大 ${result.width}×${result.height}`, model: main.model.displayName, nodeId: id, durationMs: result.elapsedMs });
+          collectToLibrary("image", [dataUrl], { prompt: `${redraw ? '模型重绘 → 本地放大' : '超清放大'} ${result.width}×${result.height}`, model: redraw ? `${redraw.card.model} → ${main.model.displayName}` : main.model.displayName, nodeId: id, durationMs: redraw ? performance.now() - started : result.elapsedMs });
         } catch (e) {
           console.warn("[超清放大] 资产库收录失败", e);
         }
@@ -1376,6 +1469,8 @@ export async function runEnhanceLocal(id: string) {
       signal?.removeEventListener("abort", onCancel);
     }
   } catch (e) {
+    if (redraw) upd(id, { report: `模型已重绘 · ${isAbortError(e) ? '已停止' : '后续失败'}`,
+      reportDetail: enhanceModelDetail(redraw, 0, 0, undefined, [`${isAbortError(e) ? '后续处理已停止' : '后续处理未完成'}：${errMsg(e)}；模型已成功调用一次，不会自动重试。`]) });
     if (automaticTimeout) {
       const msg = "超清放大超过动态安全时限，已在 Tile 边界自动停止。请改用更小 Tile、较低目标尺寸，或关闭手动细节模型后重试。";
       upd(id, { status: "error", error: msg, progress: undefined, progressPct: undefined, timedOut: true, productionReady: false, qualityGate: "failed", qualityMessage: msg });

@@ -19,6 +19,21 @@ export type EnhanceEstimate = {
   note?: string;
 };
 
+/** 目标尺寸的共同语义：尺寸档 / 印刷 / 精确自定义长边。 */
+export function enhanceTargetLong(target: EnhanceLocalData['target']): number {
+  if (typeof target === 'string') return ({ '4k': 3840, '8k': 7680, '16k': 15360 })[target];
+  return 'mode' in target && target.mode === 'print'
+    ? Math.round(Math.max(target.wMm ?? 0, target.hMm ?? 0) / 25.4 * (target.dpi ?? 300))
+    : 'longEdge' in target ? target.longEdge ?? 0 : 0;
+}
+
+/** 编辑菜单倍率精确换算；只在像素相等时使用尺寸档，不向上跳档。 */
+export function enhanceTargetForFactor(width: number, height: number, factor: number): EnhanceLocalData['target'] {
+  const longEdge = Math.round(Math.max(width, height) * factor);
+  if (!Number.isFinite(longEdge) || longEdge < 64) throw Error('无法按原图倍率计算放大尺寸');
+  return longEdge === 3840 ? '4k' : longEdge === 7680 ? '8k' : longEdge === 15360 ? '16k' : { longEdge };
+}
+
 function tileCount(length: number, tile: number, overlap: number) {
   if (length <= tile) return 1;
   return 1 + Math.ceil((length - tile) / Math.max(1, tile - overlap));

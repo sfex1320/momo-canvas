@@ -884,7 +884,11 @@ export type ImageGenData = {
 /** 超清放大（本地 DirectML 超分）节点数据 — 非破坏：输出是新资产，原图不动 */
 export type EnhanceLocalData = {
   /** 缺省沿用本地放大；参数仅存节点，不改全局设置。 */
-  engine?: "local" | "seedvr" | "vector";
+  engine?: "local" | "seedvr" | "vector" | "model";
+  /** 模型重绘的绘画模型；空值跟随全局 image 默认，不与本地 modelId 混用。 */
+  imageModelId?: string;
+  /** 模型重绘侧重，缺省沿用细节纹理。 */
+  modelFocus?: EnhanceParams["focus"];
   seedvrDitModel?: string;
   vectorColorCount?: 8 | 16 | 24 | 32;
   /** 适用性拒绝是正常筛查，不是运行故障。 */

@@ -76,6 +76,28 @@ ok('人工改过文案完全不动，不追加重叠新行',()=>{assert.deepEqua
 ok('面积没有明显变大或恰为门槛、文案不同、低置信度新行均不替换',()=>{for(const key of ['small','boundary','different','low'])assert.deepEqual(cutLines[key].after.texts,[cutLines[key].before],key);});
 ok('IoU很小但旧框多数在新框内仍可替换；包含文案和竖排几何同步更新',()=>{for(const key of ['contained','included','vertical'])assert.deepEqual(cutLines[key].after.texts[0].sourceBox,cutLines[key].full.sourceBox,key);assert.equal(cutLines.included.after.texts[0].rawText,'限定美好');assert.equal(cutLines.vertical.after.texts[0].orientation,'vertical');});
 ok('完整行清除自动残缺ignored，dismissed保留且不进蒙版、复检和提示词保留',()=>{const c=cutLines.expanded;assert.equal(c.after.ignored.length,1);assert.equal(c.after.ignored[0].dismissed,true);assert.equal(c.protection.autoMask,255);assert.equal(c.protection.dismissedMask,0);assert.equal(c.protection.residual,false);assert.equal(c.protection.adopted,false,'大面积免费候选只供审阅，不自动采用');assert.match(c.protection.prompt,/以下内容属于图形的一部分，保留原样："保留Logo"/);assert.doesNotMatch(c.protection.prompt,/い/);});
+// P17-A1：真实调用方收敛多段及旧重复，清除被吸收 ID 的颜色候选和旧渲染引用。
+const absorbedCases=await page.evaluate(async()=>{
+ const q=window.ocrQA,out=[],row=(text,x,w)=>({text,confidence:.99,polygon:[[x,20],[x+w,20],[x+w,40],[x,40]]});
+ for(const kind of ['two','three','legacy']){
+  const j=q.reset(),full=row('填充：100%',10,200),pieces=kind==='legacy'?[full,full]:kind==='three'?[row('填充',10,60),row('：',70,20),row('100%',90,120)]:[row('填充：',10,80),row('100%',90,120)];
+  const texts=pieces.map((r,n)=>({...q.sheet.sheetTextsFromOcr([r],j.sourceSize,{restoreIgnored:true})[0],id:'old-'+n,fontFamily:'Arial',fontPostScriptName:'Arial',fontWeight:700,fontStyle:'italic',fontManual:true,color:'#234567',colorManual:true,letterSpacingPx:1,align:'center',confirmed:true,fontConfirmed:true,partsFontNotice:'人工保留'}));
+  const ignored={...row('保留Logo',250,40),confidence:.4,dismissed:true},colorCandidates=Object.fromEntries(texts.map((t,n)=>[t.id,n?['#abcdef']:['#234567']]));
+  const conversion={source:'sheet',baseSrc:q.src,sourceSize:j.sourceSize,sheetBox:j.items[0].box,mode:'editable',texts,ignored:[ignored],colorCandidates,mergeOcrPending:true,rendered:texts.map(t=>({src:q.src,text:t,box:[0,0,1,1]}))};
+  q.useBoard.getState().updateData('source',{quickElementJob:{...j,items:[{...j.items[0],textMode:'editable',textConversion:conversion}]}},{result:true});q.ocrRowsQueue=[[full]];
+  await q.text.supplementMergedPartText(q.job(),'A');const first=q.job().items[0].textConversion;
+  q.ocrRowsQueue=[[full]];await q.text.supplementMergedPartText(q.job(),'A');const second=q.job().items[0].textConversion;
+  out.push({kind,before:conversion,first,second});
+ }
+ return out;
+});
+await writeFile(join(dir,'absorbed-line-cases.json'),JSON.stringify(absorbedCases,null,2));
+for(const c of absorbedCases)ok(c.kind+' 合并补行只留一条、引用无悬挂、再次补行不增多',()=>{
+ assert.deepEqual(c.first.texts.map(t=>t.id),['old-0']);assert.equal(c.first.texts[0].rawText,'填充：100%');
+ for(const key of ['fontFamily','fontPostScriptName','fontWeight','fontStyle','fontManual','color','colorManual','letterSpacingPx','align','confirmed','fontConfirmed','partsFontNotice'])assert.deepEqual(c.first.texts[0][key],c.before.texts[0][key],key);
+ assert.deepEqual(c.first.colorCandidates,{'old-0':['#234567']});assert.equal(c.first.rendered,undefined);assert.equal(c.first.mergeOcrPending,undefined);assert.equal(c.first.mergeOcrChecked,true);assert.deepEqual(c.first.ignored,c.before.ignored);
+ assert.deepEqual(c.second.texts,c.first.texts);assert.deepEqual(c.second.colorCandidates,{'old-0':['#234567']});
+});
 // 删除按钮必须把 OCR 行送到可恢复的 ignored；手动行则直接删除。
 for(const source of ['sheet','result']){
  await page.evaluate(source=>{const q=window.ocrQA,j=q.reset(true),row={text:'保留Logo',polygon:[[250,175],[360,175],[360,196],[250,196]],confidence:.95},texts=q.sheet.sheetTextsFromOcr([row],j.sourceSize).map(t=>({...t,source}));q.legacy=source==='result';const item={...j.items[0],...(source==='sheet'?{textMode:'editable'}:{}),textConversion:{source,baseSrc:q.src,sourceSize:j.sourceSize,sheetBox:j.items[0].box,mode:'editable',texts}};item.result.inputFingerprint=q.rules.quickElementFingerprint(j,item);q.useBoard.getState().updateData('source',{quickElementJob:{...j,items:[item]}},{result:true});q.render();},source);

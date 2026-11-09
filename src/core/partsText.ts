@@ -82,11 +82,13 @@ export function recognizeSheetPartText(job:QuickElementJob,id:string,supplement=
     if(supplement){
       const previous={...item.textConversion,source:'sheet' as const,baseSrc:job.sourceSrc,sourceSize:job.sourceSize,sheetBox:[...item.box] as QuickElementItem['box'],mode:'editable' as const,texts:item.textConversion?.texts??[]},merged=supplementPartTextLines(previous.texts,texts),fresh=merged.fresh;
       for(let n=0;n<merged.texts.length;n++)if(merged.refit.has(merged.texts[n].id)){merged.texts[n]=await fitPartText(merged.texts[n]);guard();}
-      const freshColors=Object.fromEntries(fresh.map(t=>[t.id,colorCandidates[t.id]]));
-      let updated:QuickElementItem={...item,textConversion:{...previous,texts:fresh,colorCandidates:freshColors,mergeOcrPending:undefined}};
+      const previousColors=Object.fromEntries(Object.entries(previous.colorCandidates??{}).filter(([id])=>!merged.removed.has(id)));
+      const freshColors=Object.fromEntries(fresh.map(t=>[t.id,colorCandidates[t.id]])),addedColors:Record<string,string[]>={};
+      // 字体选择随保留的文字行承接；被吸收 ID 的候选色和旧渲染缓存不再沿用。
+      let updated:QuickElementItem={...item,textConversion:{...previous,texts:fresh,colorCandidates:freshColors,mergeOcrPending:undefined,rendered:undefined}};
       try{const fonts=await posterFonts(false,signal);guard();if(!fonts.length)throw Error('本机字体清单不可用');updated=await autoMatchPartFonts(updated,partTextJob(updated),fonts,signal);guard();}catch(e){guard();updated={...updated,textConversion:{...updated.textConversion!,ocrError:'合并件字体自动匹配未完成：'+errMsg(e)}};}
-      const used=new Set(previous.texts.map(t=>t.id)),added=updated.textConversion!.texts.map(t=>{let id=t.id;while(used.has(id))id+='-new';used.add(id);if(freshColors[t.id])freshColors[id]=freshColors[t.id];return {...t,id};});
-      return classifyPartText(job,{...updated,textConversion:{...updated.textConversion!,texts:[...merged.texts,...added],ignored:mergedPartIgnoredText([...(previous.ignored??[]),...ignored.map(r=>({...r,polygon:r.polygon.map(([x,y])=>[x+box.x,y+box.y] as [number,number])}))],texts),colorCandidates:{...previous.colorCandidates,...freshColors},mergeOcrChecked:true}},signal,guard);
+      const used=new Set(previous.texts.map(t=>t.id)),added=updated.textConversion!.texts.map(t=>{let id=t.id;while(used.has(id))id+='-new';used.add(id);if(freshColors[t.id])addedColors[id]=freshColors[t.id];return {...t,id};});
+      return classifyPartText(job,{...updated,textConversion:{...updated.textConversion!,texts:[...merged.texts,...added],ignored:mergedPartIgnoredText([...(previous.ignored??[]),...ignored.map(r=>({...r,polygon:r.polygon.map(([x,y])=>[x+box.x,y+box.y] as [number,number])}))],texts),colorCandidates:{...previousColors,...addedColors},mergeOcrChecked:true}},signal,guard);
     }
     return completePartOcr(job,{...item,textMode:'editable',textConversion:{source:'sheet',baseSrc:job.sourceSrc,sourceSize:job.sourceSize,sheetBox:[...item.box],mode:'editable',texts,colorCandidates,
       ignored:ignored.map(r=>({...r,polygon:r.polygon.map(([x,y])=>[x+box.x,y+box.y])}))}},signal,guard);

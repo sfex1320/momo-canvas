@@ -135,7 +135,7 @@ q.preview=async()=>{
  q.stage='④预览';const p=await assembly.partsAssemblyPreview(q.job());q.put(p.job);
  const bitmap=assembly.partsPreviewLayers(p.job,true).find(l=>!l.posterText&&l.name!=='底色');
  const c=await q.canvas(p.preview);q.outputSize={width:c.width,height:c.height};
- return {preview:p.preview,bitmap:bitmap?.src,warnings:p.job.assembly?.warnings,snapshot:q.snapshot()};
+ return {preview:p.preview,bitmap:bitmap?.src,warnings:p.job.assembly?.warnings,snapshot:q.snapshot(),nativeTextCount:q.nativeTextLayers().length};
 };
 q.export=async format=>{
  q.stage='导出 '+format;await assembly.exportParts(q.job(),format,300,{includeBitmaps:true});
@@ -152,29 +152,53 @@ q.pixels=async({before,after,boxes,channelTolerance,boxPaddingFraction,boxPaddin
  for(let n=0;n<p.data.length;n+=4){const px=(n/4)%a.width,py=Math.floor(n/4/a.width),inside=rects.some(v=>px>=v[0]&&py>=v[1]&&px<v[2]&&py<v[3]);let delta=0;for(let c=0;c<4;c++)delta=Math.max(delta,Math.abs(p.data[n+c]-r.data[n+c]));if(!inside){outsidePixels++;maxOutsideDelta=Math.max(maxOutsideDelta,delta);if(delta>channelTolerance)outsideChanged++;}if(delta>channelTolerance)changed++;d.data[n]=delta?255:0;d.data[n+1]=delta?40:0;d.data[n+2]=delta?40:0;d.data[n+3]=255;}
  x.putImageData(d,0,0);return {diff:a.toDataURL(),width:a.width,height:a.height,changed,outsideChanged,outsidePixels,maxOutsideDelta,authorizedBoxes:rects};
 };
-// 墨迹来自实际 PNG 像素；不得把 sourceBox 或图层画板边界当成墨迹框。
-q.inkBox=(image,darkMaximum,alphaMinimum)=>{
+// P17 诊断：只认本次部件 texts 的授权，不能把总稿 OCR（含部件外界面文字）当成去字清单。
+q.normalText=s=>(s??'').normalize('NFKC').replace(/\s/g,'').toLowerCase();
+q.overlapArea=(a,b)=>Math.max(0,Math.min(a[0]+a[2],b[0]+b[2])-Math.max(a[0],b[0]))*Math.max(0,Math.min(a[1]+a[3],b[1]+b[3])-Math.max(a[1],b[1]));
+q.authorizedTextRows=(items=q.snapshot())=>items.filter(i=>i.textMode==='editable'&&i.stateActive).flatMap(item=>item.texts.filter(t=>q.normalText(t.confirmedText)&&!t.ignored&&!t.dismissed&&!(item.ignored??[]).some(r=>q.normalText(r.text)===q.normalText(t.rawText??t.confirmedText)&&q.overlapArea(q.rows([r])[0].box,t.sourceBox)>0)).map(t=>({id:t.id,partId:item.id,text:t.confirmedText,box:t.sourceBox,polygon:t.sourcePolygon})));
+// 原生文字以④实际可见的导出图层为准：位图兜底、隐藏行和跨件去重后未输出的行不参与墨迹验收。
+q.nativeTextLayers=()=>assembly.partsPreviewLayers(q.job()).filter(l=>l.posterText&&!l.hidden).map(l=>({...l,text:l.posterText}));
+q.isInk=(p,n,darkMaximum,alphaMinimum,polarity)=>p[n+3]>=alphaMinimum&&(polarity==='alpha'||(polarity==='light'?255-(.2126*p[n]+.7152*p[n+1]+.0722*p[n+2]):.2126*p[n]+.7152*p[n+1]+.0722*p[n+2])<darkMaximum);
+// P17 诊断：截图深底浅字不能把背景数成墨迹；用原图行框外圈中值固定极性，前后共用同一判定。
+q.inkPolarity=(canvas,box,darkMaximum,alphaMinimum)=>{
+ const [x,y,w,h]=box,pad=Math.max(2,Math.round(.12*Math.min(w,h))),left=Math.max(0,Math.floor(x-pad)),top=Math.max(0,Math.floor(y-pad)),right=Math.min(canvas.width,Math.ceil(x+w+pad)),bottom=Math.min(canvas.height,Math.ceil(y+h+pad)),bins=new Uint32Array(256);let count=0;
+ const p=canvas.getContext('2d').getImageData(left,top,right-left,bottom-top).data;
+ for(let py=top;py<bottom;py++)for(let px=left;px<right;px++){const n=((py-top)*(right-left)+px-left)*4;if(px>=x&&px<x+w&&py>=y&&py<y+h||p[n+3]<alphaMinimum)continue;bins[Math.round(.2126*p[n]+.7152*p[n+1]+.0722*p[n+2])]++;count++;}
+ if(!count)return {polarity:'alpha',backgroundLuminance:null};
+ let total=0;for(let value=0;value<256;value++){total+=bins[value];if(total>count/2)return {polarity:value<darkMaximum?'light':'dark',backgroundLuminance:value};}
+};
+// 墨迹来自实际 PNG 像素；不得把 sourceBox 或图层画板边界当成墨迹框。透明文字层直接按 Alpha 取紧框。
+q.inkBox=(image,darkMaximum,alphaMinimum,polarity='dark')=>{
  let left=image.width,top=image.height,right=-1,bottom=-1,count=0;
- for(let y=0;y<image.height;y++)for(let x=0;x<image.width;x++){const n=(y*image.width+x)*4,p=image.data;if(p[n+3]>=alphaMinimum&&.2126*p[n]+.7152*p[n+1]+.0722*p[n+2]<darkMaximum){left=Math.min(left,x);top=Math.min(top,y);right=Math.max(right,x);bottom=Math.max(bottom,y);count++;}}
+ for(let y=0;y<image.height;y++)for(let x=0;x<image.width;x++){const n=(y*image.width+x)*4;if(q.isInk(image.data,n,darkMaximum,alphaMinimum,polarity)){left=Math.min(left,x);top=Math.min(top,y);right=Math.max(right,x);bottom=Math.max(bottom,y);count++;}}
  return count?[left,top,right-left+1,bottom-top+1]:null;
 };
 q.cleanMetrics=async({before,after,rows,darkMaximum,alphaMinimum})=>{
  const a=await q.canvas(before),b=await q.canvas(after),sx=b.width/a.width,sy=b.height/a.height;
- return rows.map(row=>{const box=row.box,counts=[a,b].map((c,index)=>{const scaleX=index?sx:1,scaleY=index?sy:1,left=Math.max(0,Math.floor(box[0]*scaleX)),top=Math.max(0,Math.floor(box[1]*scaleY)),right=Math.min(c.width,Math.ceil((box[0]+box[2])*scaleX)),bottom=Math.min(c.height,Math.ceil((box[1]+box[3])*scaleY));const p=c.getContext('2d').getImageData(left,top,right-left,bottom-top);let dark=0;for(let n=0;n<p.data.length;n+=4)if(p.data[n+3]>=alphaMinimum&&.2126*p.data[n]+.7152*p.data[n+1]+.0722*p.data[n+2]<darkMaximum)dark++;return {dark,pixels:p.width*p.height,fraction:dark/(p.width*p.height)};});return {text:row.text,box,before:counts[0],after:counts[1],remainingRatio:counts[0].fraction?counts[1].fraction/counts[0].fraction:null};});
+ return rows.map(row=>{const box=row.box,contrast=q.inkPolarity(a,box,darkMaximum,alphaMinimum),counts=[a,b].map((c,index)=>{const scaleX=index?sx:1,scaleY=index?sy:1,left=Math.max(0,Math.floor(box[0]*scaleX)),top=Math.max(0,Math.floor(box[1]*scaleY)),right=Math.min(c.width,Math.ceil((box[0]+box[2])*scaleX)),bottom=Math.min(c.height,Math.ceil((box[1]+box[3])*scaleY));const p=c.getContext('2d').getImageData(left,top,right-left,bottom-top);let ink=0;for(let n=0;n<p.data.length;n+=4)if(q.isInk(p.data,n,darkMaximum,alphaMinimum,contrast.polarity))ink++;return {ink,pixels:p.width*p.height,fraction:ink/(p.width*p.height)};});return {id:row.id,partId:row.partId,text:row.text,box,...contrast,before:counts[0],after:counts[1],remainingRatio:counts[0].fraction?counts[1].fraction/counts[0].fraction:null};});
 };
-q.inkMetrics=async({rows,darkMaximum,alphaMinimum,layers=q.job().items.flatMap(item=>item.textConversion?.rendered??[])})=>{
- const normal=s=>s.normalize('NFKC').replace(/\s/g,'').toLowerCase(),out=[],size=q.outputSize;
+// P17 诊断：先限定源位置，再精确比文案；只允许几何相邻的 OCR 切词精确拼回，禁止跨位置按子串并框。
+q.matchSourceRows=(rows,text)=>{
+ const copy=q.normalText(text.confirmedText),box=text.sourceBox,score=r=>q.overlapArea(r.box,box)/(r.box[2]*r.box[3]+box[2]*box[3]-q.overlapArea(r.box,box));
+ const nearby=rows.filter(r=>q.overlapArea(r.box,box)>0),exact=nearby.filter(r=>q.normalText(r.text)===copy).sort((a,b)=>score(b)-score(a));
+ if(exact.length)return [exact[0]];
+ const axis=text.orientation==='vertical'?1:0,ordered=nearby.sort((a,b)=>a.box[axis]-b.box[axis]);
+ for(let start=0;start<ordered.length;start++)for(let end=start+1;end<=ordered.length;end++){const group=ordered.slice(start,end);if(q.normalText(group.map(r=>r.text).join(''))===copy)return group;}
+ return [];
+};
+q.inkMetrics=async({rows,darkMaximum,alphaMinimum,layers=q.nativeTextLayers()})=>{
+ const out=[],size=q.outputSize;
  const source=await q.canvas(q.src),context=source.getContext('2d');
- // OCR 框只限定原图采样范围；目标必须是范围内同一定义的真实深色墨迹紧框。
+ // OCR 框只限定原图采样范围；目标必须是按原图局部极性检测的真实墨迹紧框。
  const sourceRows=rows.map(row=>{
   const [x,y,w,h]=row.box,left=Math.max(0,Math.floor(x)),top=Math.max(0,Math.floor(y)),right=Math.min(source.width,Math.ceil(x+w)),bottom=Math.min(source.height,Math.ceil(y+h));
-  const local=right>left&&bottom>top?q.inkBox(context.getImageData(left,top,right-left,bottom-top),darkMaximum,alphaMinimum):null;
-  return {...row,ink:local?[left+local[0],top+local[1],local[2],local[3]]:null};
+  const contrast=q.inkPolarity(source,row.box,darkMaximum,alphaMinimum),local=right>left&&bottom>top?q.inkBox(context.getImageData(left,top,right-left,bottom-top),darkMaximum,alphaMinimum,contrast.polarity):null;
+  return {...row,...contrast,ink:local?[left+local[0],top+local[1],local[2],local[3]]:null};
  });
- for(const layer of layers){
-  const c=await q.canvas(layer.src),local=q.inkBox(c.getContext('2d').getImageData(0,0,c.width,c.height),darkMaximum,alphaMinimum),b=layer.box;
+ for(const layer of layers.filter(l=>!l.bitmapFallback)){
+  const c=await q.canvas(layer.src),local=q.inkBox(c.getContext('2d').getImageData(0,0,c.width,c.height),darkMaximum,alphaMinimum,'alpha'),b=layer.box;
   const ink=local?[b[0]*size.width+local[0]*b[2]*size.width/c.width,b[1]*size.height+local[1]*b[3]*size.height/c.height,local[2]*b[2]*size.width/c.width,local[3]*b[3]*size.height/c.height]:null;
-  const copy=normal(layer.text.confirmedText),matches=sourceRows.filter(r=>{const s=normal(r.text);return s&&copy&&(s.includes(copy)||copy.includes(s));});
+  const matches=q.matchSourceRows(sourceRows,layer.text);
   const truth=matches.length&&matches.every(r=>r.ink)?[Math.min(...matches.map(r=>r.ink[0])),Math.min(...matches.map(r=>r.ink[1])),Math.max(...matches.map(r=>r.ink[0]+r.ink[2])),Math.max(...matches.map(r=>r.ink[1]+r.ink[3]))]:null;
   const target=truth?[truth[0]*size.width/q.size.width,truth[1]*size.height/q.size.height,(truth[2]-truth[0])*size.width/q.size.width,(truth[3]-truth[1])*size.height/q.size.height]:null;
   const intersection=ink&&target?Math.max(0,Math.min(ink[0]+ink[2],target[0]+target[2])-Math.max(ink[0],target[0]))*Math.max(0,Math.min(ink[1]+ink[3],target[1]+target[3])-Math.max(ink[1],target[1])):0;

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
+import {virtualListen,routeVirtualServer} from './qa/no-listen-server.mjs';
 import {createHash} from 'node:crypto';
 import {deflateSync} from 'node:zlib';
 import {createRequire} from 'node:module';
@@ -196,6 +197,7 @@ try {
     socket.on('data',data=>{if((data[0]&15)===8)socket.end(Buffer.from([0x88,0]));});
     socket.on('error',()=>{});
   });
+  if(process.argv.includes('--no-listen'))virtualListen(server,port);
   await new Promise((resolveListen,reject)=>{server.once('error',reject);server.listen(port,'127.0.0.1',resolveListen);});
   const profile=await import('node:fs/promises').then(fs=>fs.mkdtemp(join(cache,'browser-')));
   try {
@@ -203,6 +205,7 @@ try {
     const page=await browser.newPage();
     page.on('pageerror',error=>pageErrors.push(error.message));
     page.on('request',req=>{const u=new URL(req.url());if(!['127.0.0.1'].includes(u.hostname)&&!['data:','blob:'].includes(u.protocol))remote.push(req.url());});
+    if(process.argv.includes('--no-listen'))await routeVirtualServer(page,server,port);
     await page.goto('http://127.0.0.1:'+port);
     const evaluate=(fn,arg)=>page.evaluate(fn,arg);
     const availability=state=>evaluate(host=>seedvr.checkSeedvrAvailability({host}),state.host);

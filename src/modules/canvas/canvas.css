@@ -5064,6 +5064,7 @@
   color: var(--text-1, #333);
   outline: none;
 }
+.enh-print input.enh-long-edge { width: calc(var(--sp-8) * 3); }
 .enh-px {
   font-size: 11.5px;
   color: var(--text-3, #999);

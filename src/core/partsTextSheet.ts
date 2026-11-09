@@ -103,18 +103,33 @@ export function partTextOverlaps(a:PosterText['sourceBox'],b:PosterText['sourceB
 
 /** 完整行只补回未经改文案的截断几何；已有字体、颜色、字距及校对状态不变。 */
 export function supplementPartTextLines(previous:PosterText[],incoming:PosterText[]) {
-  const texts=[...previous],fresh:PosterText[]=[],refit=new Set<string>();
+  const texts:PosterText[]=[],fresh:PosterText[]=[],refit=new Set<string>(),removed=new Set<string>(),seen=new Set<string>();
+  // 旧版会把多个片段扩成同文同框；再次补行时先收敛这些旧重复，OCR 无命中也能修复。
+  // 仅处理未改文案且框完全相同的重复；同文异位和用户校对过文案的行保留。
+  for(const old of previous){
+    const raw=old.rawText.trim(),key=JSON.stringify([raw,old.sourceBox]);
+    if(raw&&old.confirmedText===old.rawText){if(seen.has(key)){removed.add(old.id);continue;}seen.add(key);}
+    texts.push(old);
+  }
   for(const next of incoming){
-    const covered=texts.map((old,index)=>({old,index})).filter(({old})=>partTextOverlaps(old.sourceBox,next.sourceBox)||coveredRatio(old.sourceBox,next.sourceBox)>=MERGED_TEXT_CONTAINMENT_RATIO);
+    const covered=texts.map((old,index)=>({old,index})).filter(({old})=>!removed.has(old.id)&&(partTextOverlaps(old.sourceBox,next.sourceBox)||coveredRatio(old.sourceBox,next.sourceBox)>=MERGED_TEXT_CONTAINMENT_RATIO));
     if(!covered.length){fresh.push(next);continue;}
-    for(const {old,index} of covered){
-      const before=old.rawText.trim(),after=next.rawText.trim();
-      if(old.confirmedText!==old.rawText||!before||!after||!(before.includes(after)||after.includes(before))||next.sourceBox[2]*next.sourceBox[3]/Math.max(1,old.sourceBox[2]*old.sourceBox[3])<=MERGED_TEXT_EXPAND_AREA_RATIO)continue;
+    const after=next.rawText.trim(),matches=covered.filter(({old})=>{
+      const before=old.rawText.trim();
+      // 必须是新完整行内的原文；不能因位置覆盖就吞掉无关行或截短更长的旧文案。
+      return old.confirmedText===old.rawText&&!!before&&!!after&&after.includes(before)&&
+        (before===after||next.sourceBox[2]*next.sourceBox[3]/Math.max(1,old.sourceBox[2]*old.sourceBox[3])>MERGED_TEXT_EXPAND_AREA_RATIO);
+    });
+    if(!matches.length)continue;
+    // 按旧行顺序让第一条符合条件的行承接，保留其 ID 和人工样式；其余片段只吸收，不各扩一遍。
+    const [{old,index},...absorbed]=matches;
+    if(next.sourceBox[2]*next.sourceBox[3]/Math.max(1,old.sourceBox[2]*old.sourceBox[3])>MERGED_TEXT_EXPAND_AREA_RATIO){
       texts[index]={...old,rawText:next.rawText,confirmedText:next.confirmedText,sourceBox:next.sourceBox,sourcePolygon:next.sourcePolygon,confidence:next.confidence,
         orientation:next.orientation,rotationDeg:next.rotationDeg,fontSizePx:next.fontSizePx,lineHeightPx:next.lineHeightPx,baselinePx:next.baselinePx,transform:next.transform};refit.add(old.id);
     }
+    for(const {old} of absorbed){removed.add(old.id);refit.delete(old.id);}
   }
-  return {texts,fresh,refit};
+  return {texts:texts.filter(t=>!removed.has(t.id)),fresh,refit,removed};
 }
 /** 只消除被完整高置信度行取代的自动低置信度碎片；用户删除的图形必须继续保护。 */
 export function mergedPartIgnoredText(ignored:PosterOcrCandidate[],incoming:PosterText[]) {

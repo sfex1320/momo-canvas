@@ -5,8 +5,9 @@ import fs from 'node:fs/promises';
 import {resolve,join,relative} from 'node:path';
 import {createHash} from 'node:crypto';
 import {createServer} from 'vite';
+import {prepareVirtualVite,routeVirtualServer} from './qa/no-listen-server.mjs';
 
-const root=process.cwd(),cache=resolve('work/build-cache/p15-u7/engines'),evidence=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/p15/u7');
+const root=process.cwd(),cache=resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p15-u7/engines'),evidence=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/p15/u7');
 for(const key of ['TEMP','TMP','TMPDIR'])process.env[key]=cache;
 await fs.mkdir(cache,{recursive:true});await fs.mkdir(evidence,{recursive:true});
 const port=Number(process.env.MOMO_QA_PORT??1640),require=createRequire(import.meta.url);
@@ -84,10 +85,11 @@ async function setup(patch={},f){await page.keyboard.press('Escape');await page.
 async function run(patch={},f){await setup(patch,f);await page.evaluate(()=>window.enhanceQa.run());return page.evaluate(()=>window.enhanceQa.data());}
 async function shot(name){await page.mouse.move(0,0);await page.screenshot({path:join(evidence,name),animations:'disabled'});screenshots.push(name);}
 try{
- server=await createServer({configFile:false,root,cacheDir:join(cache,'vite'),plugins:[plugin],esbuild:{jsx:'automatic'},optimizeDeps:{entries:[],noDiscovery:true,include},logLevel:'error',server:{host:'127.0.0.1',port,strictPort:true,open:false,hmr:false,watch:{ignored:['**/work/**','**/docs/**','**/src-tauri/**']}}});await server.listen();
+ server=await createServer({configFile:false,root,cacheDir:join(cache,'vite'),plugins:[plugin],esbuild:{jsx:'automatic'},optimizeDeps:{entries:[],noDiscovery:true,include},logLevel:'error',server:{host:'127.0.0.1',port,strictPort:true,open:false,hmr:false,watch:{ignored:['**/work/**','**/docs/**','**/src-tauri/**']}}});if(process.argv.includes('--no-listen'))await prepareVirtualVite(server,port);await server.listen();
  browser=await chromium.launch({headless:true});page=await browser.newPage({viewport:{width:1440,height:960}});page.setDefaultTimeout(20000);
  page.on('pageerror',e=>errors.push(e.message));await page.route('**/*',r=>r.request().url().startsWith(`http://127.0.0.1:${port}/`)||/^(data:|blob:)/.test(r.request().url())?r.continue():(remote.push(r.request().url()),r.abort()));
  await page.addInitScript(()=>{const q=window.enhanceQa={calls:[],files:{},filesCount:0,launches:0};window.__TAURI_INTERNALS__={metadata:{currentWindow:{label:'qa'},currentWebview:{label:'qa'}},convertFileSrc:path=>q.files[path]??q.preview,transformCallback:()=>1,unregisterCallback:()=>{},invoke:async(cmd,args={})=>{q.calls.push(cmd);if(cmd==='enhance_upscale')return {outPath:q.preview,width:128,height:96,elapsedMs:3000,tiles:1,tileSizeUsed:384,estimatedVramMb:300,backend:'离线桩',pipeline:'原图推理；平坦区去纹理',steps:['原图推理','平坦区去纹理'],quality:null,fidelity:null,analysisPath:null,vectorGuidePath:null,faceReport:null};if(cmd==='layer_export_rgb_tiff'){q.lastTiff=args;q.files[args.outPath]=q.preview;return {path:args.outPath};}if(cmd==='plugin:path|join')return args.paths.join('/');if(cmd==='plugin:path|resolve_directory')return '/qa';if(cmd==='plugin:fs|exists')return true;if(cmd==='plugin:store|load')return 1;if(cmd==='plugin:store|get')return [null,false];if(cmd.startsWith('plugin:store|'))return cmd.endsWith('|entries')?[]:null;throw Error('未预期IPC '+cmd);}};});
+ if(process.argv.includes('--no-listen'))await routeVirtualServer(page,server.httpServer,port);
  await page.goto(`http://127.0.0.1:${port}/${relative(root,join(cache,'index.html')).replaceAll('\\','/')}`,{timeout:120000});await page.waitForFunction(()=>window.enhanceQa?.ready);
  const pics=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=128;c.height=96;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,128,96);return {blank:c.toDataURL(),normal:window.enhanceQa.preview};});normalBytes=Buffer.from(pics.normal.split(',')[1],'base64');blankBytes=Buffer.from(pics.blank.split(',')[1],'base64');
  await test('旧节点缺方式仍走本地，摘要详情保留',async()=>{const d=await run();assert.equal(d.status,'done',JSON.stringify(d));assert.match(d.report,/本地处理|去纹理/);assert.match(d.reportDetail,/方式：本地放大/);assert.match(await page.getByRole('button',{name:'方式',exact:true}).textContent(),/本地放大/);});
@@ -138,3 +140,5 @@ try{
  await browser?.close();for(const socket of sockets)socket.destroy();await server?.close();
  const exitCode=checks.some(c=>c.exitCode)?1:0;await fs.writeFile(join(evidence,'engines-summary.json'),JSON.stringify({exitCode,checks,screenshots,errors,remote,requests},null,2));process.exitCode=exitCode;
 }
+// 统一入口继续覆盖第四种方式；复用已分配的缓存、证据目录和端口，旧伪服务已在 finally 关闭。
+if(!process.exitCode)await import('./test-enhance-model.mjs');
