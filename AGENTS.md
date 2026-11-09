@@ -360,6 +360,7 @@ src-tauri/              Rust 壳：插件配置（dialog/fs/http/store/opener + 
 - **链路冒烟**：7 项跨模块链路测试每次必跑，不用缓存。
 - **开跑前先估算**：`node scripts/run-p13-integ.mjs --estimate [--quick|--normal]`，依据上次实际耗时（`work/seq-durations.json` 和缓存）。估算不合理就先查调度，不要直接跑全量。
 - P14 实测（普通档，同一台机器）：冷启动全量 52.8 分钟（串行 92.6）；什么都不改再跑 11.3 分钟（141 项命中缓存）；只改一个矢量测试共用辅助文件时，按依赖算出需重跑 79/184 项，拆件测试不受影响。冷启动的瓶颈是 CPU 算力：矢量测试本身多线程，6 路同时跑就会把 CPU 吃满。
+- P16 实测（全速档，修复缓存后）：冷跑 37.7 分钟（普通档 45–53 分钟），什么都不改再跑 **13.0 分钟**（234 项中 214 项命中缓存，其余 17 项为每次必跑的链路冒烟和计时检查，3 项为夹具生成器、其使用者和需沙箱外 Python 的真实 OCR）；`--bundle-check` 约 2 分钟。
 - **分工**：worker 在沙箱里只跑单元测试和与改动相关的测试，**不跑需要真实夹具或显卡的重测试、也不跑整套回归**；这些由 Claude 在主仓跑一次，避免同一项跑两遍。整套回归在提交前，或改到 `types.ts` 这类共用层时跑。
 - **Rust 任务用常驻 worktree**：`scripts/dev/rust-worktree.ps1 init|reset -Base <提交或树> [-SyncSourceChanges]|status`（Claude 在沙箱外运行），worker 在 `G:/Project/momo-wt/rust-1` 里改 Rust，增量编译；两个 Rust 任务并发时再建 `rust-2`。**往主仓合入 Rust 改动前先查 `tauri dev` 是否在运行**：在运行时合入会触发自动重建和重启 MOMO，要先问用户。
 
