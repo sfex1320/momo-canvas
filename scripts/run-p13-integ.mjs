@@ -437,16 +437,35 @@ export async function runPlan(plan,{env=process.env,onEvent=()=>{},verifyWorkspa
  if(!summary.productUnchanged||summary.oldEvidenceChanges.length)for(const row of [...summary.results,...summary.shardResults]){row.cacheable=false;records[row.script]={...row};}
  const index=n=>n==='tsc'?-2:n==='build'?-1:plan.tests.findIndex(t=>t.script===n||t.baseScript===n);summary.results.sort((a,b)=>index(a.script)-index(b.script));summary.shardResults.sort((a,b)=>index(a.script)-index(b.script));await persist();summary.exitCode=summary.failed||!summary.productUnchanged||summary.oldEvidenceChanges.length?1:0;await persist();return summary;
 }
+const outputFields=(value,keys)=>Object.fromEntries(keys.filter(key=>value[key]!==undefined).map(key=>[key,value[key]]));
+/** 仅投影标准输出；完整计划和缓存判定仍使用原对象，不丢校验输入。 */
+function planOutput(plan,verbose){
+ if(verbose)return plan;
+ const fields=['root','cache','evidence','dist','resultsFile','baseline','port','portEnd','speed','logicalCores','concurrency','args','noCache','excluded','expectedFailures','node','configFiles','driverInputs','buildEstimates','quick'];
+ const testFields=['script','baseScript','shard','group','timeoutMs','timingSensitive','exclusive','timingReason','dependencies','lane','audit','redirects','expectedCases','estimatedMs','durationSource','smoke','alwaysRun'];
+ const tests=plan.tests.map(test=>({...outputFields(test,testFields),inputs:outputFields(test.inputs,['mode','fixtureRoots','fixturesDeclared','fileSet','fixtureSet'])}));
+ const inputSets=Object.fromEntries([...new Set(tests.map(t=>t.inputs.fileSet))].map(key=>[key,plan.inputSets[key]]));
+ const fixtureSets=Object.fromEntries(Object.entries(plan.fixtureSets).map(([key,fixture])=>[key,{...outputFields(fixture,['roots','excluded','missing','mode']),fileCount:fixture.files.length}]));
+ return {...outputFields(plan,fields),tests,inputSets,fixtureSets,outputNote:'夹具仅列根路径和数量，省略指纹证据与逐项输入；完整内容请加 --verbose。'};
+}
+function cacheOutput(report,verbose){
+ if(verbose)return report;
+ return {...report,tests:report.tests.map(test=>({...test,changes:test.changes.map(change=>{
+  if(!change.files)return change;
+  return {...change,files:change.files.slice(0,10),fileCount:change.files.length,omittedFiles:Math.max(0,change.files.length-10)};
+ })})),outputNote:'文件差异每个分项最多列 10 条；fileCount 为总数，完整差异请加 --verbose。'};
+}
+const outputError=error=>String(error).replace(/\s+/g,' ').slice(0,800);
 async function main(){
- const args=process.argv.slice(2),plan=await createPlan({args});if(args.some(a=>['--list','--dry-run','--inputs'].includes(a))){console.log(JSON.stringify(plan,null,2));return;}
- if(args.includes('--explain-cache')){console.log(JSON.stringify(await explainCache(plan),null,2));return;}
+ const args=process.argv.slice(2),plan=await createPlan({args});if(args.some(a=>['--list','--dry-run','--inputs'].includes(a))){console.log(JSON.stringify(planOutput(plan,args.includes('--verbose')),null,2));return;}
+ if(args.includes('--explain-cache')){console.log(JSON.stringify(cacheOutput(await explainCache(plan),args.includes('--verbose')),null,2));return;}
  if(args.includes('--estimate')){console.log(JSON.stringify(estimatePlan(plan),null,2));return;}
  if(args.includes('--bundle-check')||args.includes('--quick')){
   const bundlePlan=args.includes('--quick')?await createPlan({args:args.filter(a=>a!=='--quick'&&!a.startsWith('--quick-seconds='))}):plan;
-  const precheck=await checkBundleProbes(bundlePlan,{onResult:row=>{console.log('BUNDLE '+row.status.toUpperCase()+' '+row.script+' '+row.elapsedMs+'ms'+(row.errors.length?'：'+row.errors[0].error:''));}});
+  const precheck=await checkBundleProbes(bundlePlan,{onResult:row=>{console.log('BUNDLE '+row.status.toUpperCase()+' '+row.script+' '+row.elapsedMs+'ms'+(row.errors.length?'：'+outputError(row.errors[0].error):''));}});
   console.log(JSON.stringify({mode:'bundle-check',speed:precheck.speed,passed:precheck.passed,failed:precheck.failed,unsupported:precheck.unsupported,partial:precheck.partial,elapsedMs:precheck.elapsedMs,report:join(bundlePlan.evidence,'bundle-check/summary.json'),exitCode:precheck.exitCode}));
   if(args.includes('--bundle-check')||precheck.exitCode){process.exitCode=precheck.exitCode;return;}
  }
- const summary=await runPlan(plan);console.log(JSON.stringify({speed:summary.speed,passed:summary.passed,expectedFailed:summary.expectedFailed,failed:summary.failed,notRun:summary.notRun,cached:summary.cached,elapsedMs:summary.elapsedMs,maxParallel:summary.maxParallel,oldEvidenceChanges:summary.oldEvidenceChanges,summary:join(plan.evidence,'summary.json'),exitCode:summary.exitCode}));process.exitCode=summary.exitCode;
+ const summary=await runPlan(plan);console.log(JSON.stringify({speed:summary.speed,passed:summary.passed,expectedFailed:summary.expectedFailed,failed:summary.failed,notRun:summary.notRun,cached:summary.cached,elapsedMs:summary.elapsedMs,maxParallel:summary.maxParallel,oldEvidenceChanges:args.includes('--verbose')?summary.oldEvidenceChanges:summary.oldEvidenceChanges.slice(0,10),oldEvidenceChangeCount:summary.oldEvidenceChanges.length,summary:join(plan.evidence,'summary.json'),exitCode:summary.exitCode}));process.exitCode=summary.exitCode;
 }
 if(process.argv[1]&&resolve(process.argv[1])===runnerFile)await main();

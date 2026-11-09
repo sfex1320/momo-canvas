@@ -6,7 +6,7 @@ import {resolve,join,relative} from 'node:path';
 import {createHash} from 'node:crypto';
 import {createServer} from 'vite';
 
-const root=process.cwd(),cache=resolve('work/build-cache/p15-u7/engines'),evidence=resolve('docs/qa/p15/u7');
+const root=process.cwd(),cache=resolve('work/build-cache/p15-u7/engines'),evidence=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/p15/u7');
 for(const key of ['TEMP','TMP','TMPDIR'])process.env[key]=cache;
 await fs.mkdir(cache,{recursive:true});await fs.mkdir(evidence,{recursive:true});
 const port=Number(process.env.MOMO_QA_PORT??1640),require=createRequire(import.meta.url);

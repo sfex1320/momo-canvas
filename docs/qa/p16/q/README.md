@@ -146,3 +146,53 @@ stage-cache 已每片一个完整矩阵用例。快照没有每个用例的完�
 ## 未执行的范围
 
 未跑整套产品回归、快档整组产品测试、真实夹具重矩阵、真实 GPU/ComfyUI、Cargo、收费模型或原生 MOMO。未启动、强杀或重启 MOMO，未访问 AppData、安装或修改依赖。提供的快照与夹具保留。所有新输出和临时文件均在本工作区 G 盘。
+
+## Q2：CLI 标准输出收敛
+
+本轮由 Codex 直接完成，没有使用子 Agent、外部编码服务或独立 Codex CLI。按“复现 → 输出投影 → 相关自测 → 清理”执行；仅改 QA 命令行，界面无变化。产品代码、既有四项自测的断言与阈值、16MiB 缓冲上限、依赖和 AGENTS.md 均未修改；未提交或推送。
+
+### 改动与入口
+
+- `scripts/run-p13-integ.mjs`：`--list`、`--dry-run`、`--inputs` 默认只输出计划摘要。保留路径、档位、并发、端口、分组、分片、依赖、调度审计及驱动自测使用的源码输入集合；夹具只给根路径和数量。逐项夹具清单、指纹证据、每项指纹分项及运行时夹具明细不进默认 stdout。
+- 同上：`--explain-cache` 每个差异分项最多列 10 条路径，另有 `fileCount` 和 `omittedFiles`。`--verbose` 返回原有完整计划或完整缓存解释，不修改内部对象或缓存判定。
+- 同上：`--estimate` 本来就只输出估算摘要，保持原样；`--bundle-check`/`--quick` 保持逐脚本状态与报告路径，首条错误限制为单行 800 字符。运行结束摘要中的旧证据变化最多列 10 条，并补总数 `oldEvidenceChangeCount`；完整报告仍保留全部变化和错误，失败分类与退出码不变。
+- `scripts/test-p16-integ-output.mjs`：新增独立真实 CLI 合成回归；通过子进程运行实际驱动，不执行产品矩阵。`MOMO_QA_OUTPUT_RUNNER` 仅供这个自测指定 G 盘内的基线 runner 快照，正常缺省测试当前驱动。
+
+`--list --verbose`、`--inputs --verbose`、`--dry-run --verbose` 和 `--explain-cache --verbose` 显式查看完整内容。默认输出的 `outputNote` 会提示省略内容和完整查看方法。`--bundle-check` 的完整数据始终在其打印的 `bundle-check/summary.json` 中。
+
+### 合成复现与体积（UTF-8 字节）
+
+临时项目先放 1,000 个文件，再扩到 80,000 个：`docs/qa/synthetic` 和 `work/build-cache/parts-fixtures/synthetic` 各 40,000 个。结果缓存单独放 `work/state`，保证两个夹具根全部进入指纹。预检显式选择 6 个合成脚本。旧 runner 取自本工作区的 `ed847d8`，在 G 盘临时快照运行；未倒改当前实现。
+
+| 合成文件数 | 修复前 `--list` | 修复后 `--list` |
+| ---: | ---: | ---: |
+| 1,000 | 528,874 | 14,960 |
+| 80,000 | 37,219,248 | 14,961 |
+
+旧版输出随清单增长，原样 `spawnSync(..., {maxBuffer:16*1024*1024})` 返回 `status=null / ENOBUFS`；修复后同一缓冲读取退出 0。文件数扩大 80 倍时，默认输出仅增加 1 字节。`--list --verbose` 仍有 37,217,464 字节，且自测核对完整 80,000 条夹具数据，未通过删除内部输入掩盖体积。
+
+| 其他入口 | 默认 stdout | 完整内容/结果 |
+| --- | ---: | --- |
+| `--estimate` | 两种文件数均 989 字节 | 不随证据数增加 |
+| `--explain-cache` | 41,416 字节 | verbose 137,781,412 字节；逐项核对新增文件总数与 10 条样例 |
+| 6 脚本 `--bundle-check` | 523 字节 | 6 通过，报告 1692 字节 |
+| 50,006 字符编译错误 | 1,118 字节 | 原文完整落报告，CLI 仍退出 1（预期负例） |
+
+本工作区真实完整计划仍为 **175 个逻辑项 / 234 个队列项**；`--list` 440,577 字节，`--estimate` 11,381 字节，`--estimate --quick` 8,613 字节，`--explain-cache` 103,687 字节，均退出 0。全速缺省及 12/6、normal/full 的既有断言通过；合成 CLI 为匹配任务的 1740–1749 端口池显式使用 full 档 10 槽。P14 的非联网排程断言保留至少 12 槽的模拟端口范围，实际 HTTP 只使用 1740 起的三槽；P16 原自测保留内部固定端口数字，无 HTTP 监听。
+
+### 验收与证据
+
+| 命令 | 退出码 |
+| --- | ---: |
+| `node scripts/test-p13-integ-driver.mjs` | 0 |
+| `node scripts/test-p14-integ-runner.mjs` | 0 |
+| `node scripts/test-p16-integ-runner.mjs` | 0 |
+| `node scripts/test-p16-bundle-check.mjs` | 0 |
+| `node scripts/test-p16-integ-output.mjs` | 0 |
+| 两个改动脚本 `node --check`、CRLF 检查 | 各 0 |
+
+四项既有自测原文件未改。其合成失败/超时行用于验证严格失败分类，不是产品回归失败。新增自测在基线以 ENOBUFS 退出 1，修复后含默认/verbose、两个 list 别名、缓存差异和长错误等全部断言退出 0。汇总：[q2-results.json](q2-results.json)；日志：[q2-selftests.log](q2-selftests.log)。完整 stdout 大对象仅在内存校验，没有作为大文件写进证据目录。
+
+未跑整套产品回归、真实夹具重矩阵、GPU/ComfyUI、Cargo、收费模型或原生 GUI，未启动或重启 MOMO。`--list` 仍按原机制准备内部指纹；本次只保证标准输出紧凑，不宣称去掉扫描或指纹耗时。任务缓存、快照及合成夹具均在当前 G 盘工作区，node_modules 和起始 Cargo 本地配置未改。
+
+清理限制：80,000 个合成输入及临时项目已由自测 finally 清理。归档证据后，尝试移除本轮 `work/build-cache/p16-q2`；此前已核验目标位于当前工作区、无链接点，包含 756 个文件、逻辑大小 8,073,364 字节。该清理命令被执行策略拦截，仅返回 `blocked by policy`，没有具体原因；已停止清理，没有换工具或命令绕过。因此该目录保留，需后续在允许的环境清理。node_modules 顶层原有 26 个条目，未操作其内容。
