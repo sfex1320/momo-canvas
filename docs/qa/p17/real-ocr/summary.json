@@ -1,0 +1,103 @@
+{
+ "source": "work/build-cache/p17-real（本机，已清理）",
+ "finishedAt": "2026-11-09T05:01:47.365Z",
+ "acceptancePassed": false,
+ "constants": {
+  "MIN_TEXT_INK_IOU": 0.7,
+  "MAX_TEXT_INK_CENTER_OFFSET_RATIO": 0.25,
+  "MAX_REMAINING_DARK_RATIO": 0.1
+ },
+ "scenarios": {
+  "single": {
+   "status": "failed",
+   "inkBelowGate": [
+    {
+     "text": "海报快速配方",
+     "iou": 0.524,
+     "centerOffset": 0.087
+    },
+    {
+     "text": "图层通道路径",
+     "iou": 0.559,
+     "centerOffset": 0.074
+    },
+    {
+     "text": "类型",
+     "iou": 0.687,
+     "centerOffset": 0.056
+    },
+    {
+     "text": "图层",
+     "iou": 0.679,
+     "centerOffset": 0.059
+    },
+    {
+     "text": "相对短边",
+     "iou": 0.431,
+     "centerOffset": 0.069
+    }
+   ],
+   "passedChecks": 23,
+   "failedChecks": [
+    "每条最终文字墨迹占满原位置"
+   ]
+  },
+  "merged": {
+   "status": "failed",
+   "inkBelowGate": [
+    {
+     "text": "海报快速配方",
+     "iou": 0.612,
+     "centerOffset": 0.125
+    },
+    {
+     "text": "图层通道路径",
+     "iou": 0.559,
+     "centerOffset": 0.037
+    },
+    {
+     "text": "银杏留言板+留...组+留言板标题",
+     "iou": 0
+    },
+    {
+     "text": "相对短动",
+     "iou": 0
+    }
+   ],
+   "passedChecks": 22,
+   "failedChecks": [
+    "每条最终文字墨迹占满原位置",
+    "每条最终文字墨迹中心偏移不超过原稿墨迹短边比例"
+   ]
+  },
+  "mixed": {
+   "status": "failed",
+   "inkBelowGate": [
+    {
+     "text": "海报快速配方",
+     "iou": 0.612,
+     "centerOffset": 0.125
+    },
+    {
+     "text": "图层通道路径",
+     "iou": 0.559,
+     "centerOffset": 0.037
+    },
+    {
+     "text": "相对短边",
+     "iou": 0.431,
+     "centerOffset": 0.069
+    }
+   ],
+   "passedChecks": 23,
+   "failedChecks": [
+    "每条最终文字墨迹占满原位置"
+   ]
+  },
+  "uncooperative": {
+   "status": "passed",
+   "passedChecks": 16,
+   "failedChecks": []
+  }
+ }
+}
