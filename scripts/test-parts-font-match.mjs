@@ -260,5 +260,5 @@ ok('未知中文名字只按真实覆盖入池，并逐字排除部分缺字字�
  const saved=q.ensurePartTextFont(old,[font('KaiTi'),font('SimSun')]);assert.equal(saved.fontFamily,'KaiTi');assert.equal(saved.partsFontNotice,old.partsFontNotice);assert.deepEqual(saved.transform,old.transform);
 });
 delete globalThis.document;
-const dir=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/parts-workflow-20261104/p12x-fontfinal/unit');await mkdir(dir,{recursive:true});
+const dir=resolve(process.env.MOMO_QA_EVIDENCE??"work/build-cache/qa/test-parts-font-match");await mkdir(dir,{recursive:true});
 await writeFile(resolve(dir,'results.json'),JSON.stringify({checks,count:checks.length},null,2));

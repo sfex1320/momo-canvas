@@ -6,7 +6,7 @@ import {join,resolve} from 'node:path';
 const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
 const dir=await mkdtemp(join(tmpdir(),'momo-plan-resources-'));
 try{
- const b=await build({stdin:{contents:"export * from './src/core/agentRuntime/plan';",resolveDir:resolve('.')},bundle:true,platform:'node',format:'cjs',write:false});
+ const b=await build({logLimit:0,loader:{'.md':'text'},stdin:{contents:"export * from './src/core/agentRuntime/plan';",resolveDir:resolve('.')},bundle:true,platform:'node',format:'cjs',write:false});
  const file=join(dir,'api.cjs');await writeFile(file,b.outputFiles[0].contents);const api=require(file);
  const resources={skills:['real-skill'],comfyTemplates:[{id:'real-template',params:[{key:'5.width'}],variants:[{id:'default',params:[{key:'5.width'}]}]}]};
  const draft={tasks:[{kind:'comfy',skills:['real-skill'],data:{templateId:'real-template',variantId:'default',params:{'5.width':512}}}]};

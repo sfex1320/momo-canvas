@@ -186,8 +186,12 @@ async function run(draft: VectorRebuildDraft, report: (message: string) => void,
         const detected=await cachedStructuredInput(original.hash,detectionKey,async()=>engine==='vision'?await vision!(pixels,config.partVisionModelId,ctrl.signal,progress):engine==='geometry'?{masks:[],semantic:false}:await detectParts(isTauri?await partDetectionPng(pixels):new Uint8Array(),pixels,ctrl.signal,undefined,message=>progress(message)),ctrl.signal,refreshParts);guard();
         detection=detected.value;if(detected.reused)progress('复用：部件识别 · 节省约 '+Math.round(detected.elapsedMs/1000)+' 秒');
       }
+      const {prepareStructuredTextForRun}=await import('./structuredText');
+      const textInput=await prepareStructuredTextForRun(pixels,running.source,config,ctrl.signal,progress);guard();
+      const textOptions=structuredColorOptions(config);if(!textInput.text)delete textOptions.textMode;
       const candidateId=structuredSessionId=`cand_${uid(10)}`;
-      const result = await startStructuredRedraw({...pixels, masks:detection.masks, structureCorrections:structuredClone(running.structureCorrections??[]), options:{...structuredColorOptions(config),tolerance:config.tolerance,computeDevice:config.computeDevice??'auto'}}, {candidateId,sourceHash:original.hash,signal:ctrl.signal, onProgress:p=>{updateTask(key,{percent:p.total?Math.round(100*p.completed/p.total):undefined},taskSignal);progress(`结构化重绘 · ${p.stage}（${p.completed}/${p.total}）${p.detail?` · ${p.detail}`:''}`);}}).promise; guard();
+      const result = await startStructuredRedraw({...pixels,...(textInput.text?{text:textInput.text}:{}), masks:detection.masks, structureCorrections:structuredClone(running.structureCorrections??[]), options:{...textOptions,tolerance:config.tolerance,computeDevice:config.computeDevice??'auto'}}, {candidateId,sourceHash:original.hash,signal:ctrl.signal, onProgress:p=>{updateTask(key,{percent:p.total?Math.round(100*p.completed/p.total):undefined},taskSignal);progress(`结构化重绘 · ${p.stage}（${p.completed}/${p.total}）${p.detail?` · ${p.detail}`:''}`);}}).promise; guard();
+      if(textInput.notice){result.plan.textNotice=textInput.notice;progress(textInput.notice);}
       progress('保存结果…');
       const breathe=async()=>{await new Promise<void>(resolve=>setTimeout(resolve,0));guard();};
       await breathe();

@@ -1,3 +1,4 @@
+import { isAgentDerivedKind } from "./derivedTask";
 import { imageCountCapability, requireImageCount } from "../imageCount";
 import { imageTierControl } from "../imageTierControls";
 import { isAgentLocalTextModel } from "./modelRouting";
@@ -109,6 +110,7 @@ export function freezeAgentModel(task: Pick<AgentRuntimeTask, "kind" | "data">, 
 }
 export function inspectAgentModel(task: AgentRuntimeTask) {
   if (task.kind === "prompt" || task.kind === "note") return { resource: "local-text", estimatedCost: 0, subscription: false };
+  if (isAgentDerivedKind(task.kind)) return { resource: task.kind === 'vectorize' || task.data.engine === 'vector' ? 'local-cpu' : 'local-gpu', estimatedCost: 0, subscription: false, model: task.kind === 'enhanceLocal' ? String(task.data.engine ?? 'local') : 'vectorize', ...(task.data.engine === 'seedvr' ? { admissionIdentity: comfyAdmissionIdentity() } : {}) };
   if (task.kind === "comfy") return { resource: "local-gpu", estimatedCost: 0, subscription: false, model: `comfy:${task.data.templateId}`, admissionIdentity: comfyAdmissionIdentity() };
   const role = task.kind === "llmText" ? "chat" : task.kind === "imageGen" ? "image" : "video";
   const card = exactAgentModel(role, task.data.modelId as string), price = unitPriceFor(card.model);

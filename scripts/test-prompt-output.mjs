@@ -43,7 +43,7 @@ try {
     '../utils': 'export const shrinkForVision=async s=>s;',
     '../modelMeta': 'export const builtinSearchTools=()=>undefined; export const anthropicWebSearchTools=()=>undefined;',
     './localLlm': 'export const isLocalGgufCard=c=>c.id==="local-gguf"; export const ensureRunningFromCard=async()=>"http://local";',
-    './ollama': 'export const streamOllamaChat=async()=>({text:"",reasoning:""});',
+    './ollama': 'export const streamOllamaChat=async()=>({text:"",reasoning:""});export const ollamaCompletionDiagnostic=()=>undefined;',
     '../codexBridge': 'export const codexText=async()=>({text:"<think>内部推理</think><final_prompt>一只白猫</final_prompt>"});',
   };
   const service = await build({ entryPoints: [resolve('src/core/services/llm.ts')], bundle: true, platform: 'node', format: 'cjs', write: false, plugins: [{ name: '隔离网络', setup(b) {

@@ -7,7 +7,7 @@ import {createHash} from 'node:crypto';
 import {join,resolve,dirname} from 'node:path';
 const require=createRequire(import.meta.url),{chromium}=require(join(process.env.MOMO_QA_NODE_MODULES,'playwright'));
 const ts=require('typescript'),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
-const dir=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/parts-workflow-20261104/p9b/after/02');await mkdir(dir,{recursive:true});
+const dir=resolve(process.env.MOMO_QA_EVIDENCE??"work/build-cache/qa/test-parts-clean");await mkdir(dir,{recursive:true});
 const baseline='docs/qa/parts-workflow-20261104/p9b/before/source/src/core/maskCanvas.ts';
 const legacySource=await readFile(existsSync(baseline)?baseline:'src/core/maskCanvas.ts','utf8');
 const legacy=ts.transpileModule(legacySource.slice(legacySource.indexOf('export async function chromaKey('),legacySource.indexOf('/** 透明图层')).replace('export async function','async function'),{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;

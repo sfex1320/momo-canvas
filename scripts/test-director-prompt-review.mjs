@@ -22,13 +22,13 @@ const mocks={
  './store':`export const useAgentRuns={getState:()=>({loaded:true,runs:globalThis.__promptReview.runs})};export const loadAgentRuns=async()=>{};export const getAgentRun=id=>{const r=globalThis.__promptReview.runs.find(r=>r.id===id);if(!r)throw Error('原任务缺失');return r};export const changeAgentRun=()=>{throw Error('草稿不得伪同步原run')};`,
  './models':`export const agentFingerprint=v=>globalThis.__promptReview.fingerprint(v);export const safeAgentText=String;`,
  './runtime':`export const assertAgentBoardInputReady=()=>{const q=globalThis.__promptReview;q.readyChecks++;if(q.readyError)throw Error(q.readyError)};export const verifyAgentTaskInputBinding=async()=>{const q=globalThis.__promptReview;q.inputChecks++;await q.onInput?.();if(q.inputError)throw Error(q.inputError)};`,
- '../runControl':"export const abortNode=()=>false;export const taskSignal=()=>undefined;export const updateTask=()=>{};export const endTask=()=>{};export const beginTask=()=>new AbortController().signal;export const markRunViewed=()=>{};export const isRunTaskError=()=>false;export const configureRunTaskNotifications=()=>{};export const trackRunCommand=async(kind,details,command)=>command();export const useRunTasks={getState:()=>({tasks:globalThis.__promptReview.flights})};useRunTasks.subscribe??=()=>()=>{};",
+ '../runControl':"export const runTaskLabel=()=>'';export const abortNode=()=>false;export const taskSignal=()=>undefined;export const updateTask=()=>{};export const endTask=()=>{};export const beginTask=()=>new AbortController().signal;export const markRunViewed=()=>{};export const isRunTaskError=()=>false;export const configureRunTaskNotifications=()=>{};export const trackRunCommand=async(kind,details,command)=>command();export const useRunTasks={getState:()=>({tasks:globalThis.__promptReview.flights})};useRunTasks.subscribe??=()=>()=>{};",
  '../canvasTask/runnerPolicy':`export const hasCanvasNodeFlight=(_board,id)=>!!globalThis.__promptReview.flights[id];`,
  '../studio/jobCenter':`export const useJobCenter={getState:()=>({jobs:globalThis.__promptReview.jobs})};`,
  '../directorEngine':`export const approveTake=()=>{throw Error('不应选片')};export const deriveTimeline=()=>[];`,
  '../directorQuality':`export const probeAsset=async()=>{throw Error('不应探测媒体')};`,
  '../runner':`export const collectUpstream=()=>({texts:[],images:[],videos:[],audios:[]});export const collectUpstreamParts=()=>[];`,
- '../services/assetFiles':`export const assetUrl=x=>x;export const assetToDataUrl=async()=>{throw Error('不应读取媒体')};`,
+ '../services/assetFiles':`export const fetchBytes=async()=>{throw Error('不应读取媒体')};export const localAssetPath=()=>undefined;export const assetUrl=x=>x;export const assetToDataUrl=async()=>{throw Error('不应读取媒体')};`,
  '../services/comfy':`const no=()=>{throw Error('不应调用Comfy')};export const analyzeCaps=no,extractAndPruneVariant=no,resolveComfyVariantId=no;`,
 };
 // 未参与本次提示词采用的规划/正文生成依赖若被调用则立即失败；音效检查用实际content函数。
@@ -39,7 +39,7 @@ for(const [path,names] of Object.entries({
  './designObjectProtocol':['agentDesignFailedCandidateSource','withAgentDesignObjectRequest'],
  './designContract':['agentDesignContractForTask'],
  '../canvasTask/textContract':['agentTextGenerationSchema','agentTextRepairSchema','agentTextRepairSourceFields','renderAgentTextCandidate'],
- './textRepairSources':['agentTextSourceFromLedger','assertAgentTextPatchAccepted','assertAgentTextRepairSource'],
+ './textRepairSources':['agentTextSourceFromLedger','assertAgentTextPatchAccepted','assertAgentTextRepairSource','assertAgentTextCurrentSourceProtection'],
 }))mocks[path]=names.map(name=>`export const ${name}=()=>{throw Error("不应调用规划/生成依赖 ${path}")};`).join('');
 mocks['./designSkillContracts']+='export const AGENT_DESIGN_SKILL_PRIORITY=[];';
 mocks['../canvasTask/textContract']+='export const AGENT_TEXT_LABELS={};';
@@ -47,6 +47,7 @@ mocks['../utils']+='export const isTauri=false;';
 mocks['../services/comfy']+='export const effectiveParams=()=>{throw Error("不应调用Comfy参数")};';
 mocks['../canvasTask/runnerPolicy']+='export class CanvasRunnerPolicy {constructor(){throw Error("不应创建生成执行器")}};';
 mocks['./rework']='export const agentComfyPromptState=()=>{throw Error("不应返工生成")};';
+mocks['./uiStore']=mocks['../stores/uiStore']+'export const toast=()=>{throw Error("不应提示未覆盖的全局设置")};';
 const directory=await mkdtemp(join(tmpdir(),'momo-prompt-review-'));let api,passed=0;const failures=[];
 const source='原片段完整提示词',after='第二片段的完整雨夜提示词';
 function reset(){

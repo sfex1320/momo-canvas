@@ -1,0 +1,15 @@
+.batch-enhance-anchor { position: fixed; width: 1px; height: 1px; pointer-events: none; }
+.gp-scope.batch-enhance-pop { width: 340px; max-width: calc(100vw - 24px); box-sizing: border-box; padding: var(--sp-4); }
+.batch-enhance-pop section { display: grid; gap: var(--sp-2); }
+.batch-enhance-head { display: flex; align-items: center; gap: var(--sp-2); }
+.batch-enhance-head b { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-14); color: var(--text-1); }
+.batch-enhance-head > .gp-hint { margin-left: auto; }
+.batch-enhance-pop .gp-foot { margin: 0; line-height: 1.6; }
+.batch-enhance-pop .gp-sec-title { margin: var(--sp-2) 0 0; }
+.batch-enhance-number, .batch-enhance-print label { display: flex; align-items: center; gap: var(--sp-2); color: var(--text-3); font-size: var(--fs-12); }
+.batch-enhance-number .input { min-width: 0; width: 140px; margin-left: auto; }
+.batch-enhance-print { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-2); }
+.batch-enhance-print label { flex-direction: column; align-items: stretch; }
+.batch-enhance-print .input { width: 100%; min-width: 0; }
+.batch-enhance-pop .batch-enhance-check { margin-top: var(--sp-2); }
+.batch-enhance-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-2); margin-top: var(--sp-3); }

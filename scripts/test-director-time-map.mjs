@@ -9,9 +9,9 @@ const q=globalThis.__timeMapQ={projects:[],items:[],writes:[],saved:[],board:nul
 const boardMock=`export const useBoard={getState:()=>globalThis.__timeMapQ.board};export const NODE_LABEL={};`;
 const assetMock=`export const useAssets={getState:()=>({items:globalThis.__timeMapQ.items})};export const flushAssets=async()=>{};`;
 const mocks={
- '../persist':`export const loadJSON=async()=>({projects:globalThis.__timeMapQ.saved,archived:[]});export const saveJSON=async(f,k,v)=>{const q=globalThis.__timeMapQ;const n=++q.saveCount;q.onFlush?.(n);await new Promise(r=>setTimeout(r,2));if(q.failSaveAt===n)throw Error('注入保存失败');q.writes.push(structuredClone(v));};`,
+ '../persist':`export const loadJSONChecked=async()=>({ok:true,value:null});export const loadJSON=async()=>({projects:globalThis.__timeMapQ.saved,archived:[]});export const saveJSON=async(f,k,v)=>{const q=globalThis.__timeMapQ;const n=++q.saveCount;q.onFlush?.(n);await new Promise(r=>setTimeout(r,2));if(q.failSaveAt===n)throw Error('注入保存失败');q.writes.push(structuredClone(v));};`,
  '../directorMigration':`export const DIRECTOR_SCHEMA_VERSION=6;export const migrateDirectorProjects=p=>p;export const migrateDirectorProject=p=>p;`,'../directorContext':`export const DEFAULT_UI_STATE={};`,
- '../utils':`let n=0;export const uid=()=> 'uid-'+(++n);export const isTauri=false;export const errMsg=String;`,
+ '../utils':`let n=0;export const uid=()=> 'uid-'+(++n);export const isTauri=false;export const errMsg=String;export const parseJsonLoose=JSON.parse;export const dataUrlToBytes=()=>{throw Error("禁止媒体读取")};export const toDataUrl=()=>{throw Error("禁止媒体读取")};`,
  './boardStore':boardMock,'../stores/boardStore':boardMock,'../stores/assetStore':assetMock,'./stores/assetStore':assetMock,
  '../stores/uiStore':`export const useUi={getState:()=>({directorProjectId:globalThis.__timeMapQ.projects[0]?.id})};`,
  '../stores/comfyStore':`export const useComfy={getState:()=>({templates:[]})};`,
@@ -21,7 +21,7 @@ const mocks={
  '../studio/agentGateway':`export const initAgentProposals=async()=>{};export const flushAgentProposals=async()=>{};export const capturePromptProposalBase=()=>'';export const readProjectContext=()=>'';export const useAgentProposals={getState:()=>({proposals:[],pendingOf:()=>[]})};`,
  '../directorQueue':`export const collectBatchTasks=()=>[];export const estimateBatchTasks=()=>({remote:0,cost:0});export const runBatch=async()=>{throw Error('禁止生成')};`,'../runner':`export const runFlow=()=>{throw Error('禁止运行')};`,
  '../canvasTask/capabilities':'','../agentRuntime/conversationMediaTools':'','../agentRuntime/conversationGroupTools':'','../agentRuntime/conversationRecoveryTools':'','../agentRuntime/conversationParameterTools':'export const agentConversationParameterTools=[];','../agentRuntime/conversationDesign':'export const agentConversationDesignContextTool={id:"unused",risk:"read",inputSchema:{type:"object",properties:{}},validate:()=>({}),confirm:()=>({type:"none"}),run:()=>({text:""})};',
- '../services/assetFiles':`export const assetToDataUrl=async()=>{throw Error('禁止媒体读取')};`,
+ '../services/assetFiles':`export const localAssetPath=()=>undefined;export const fetchBytes=async()=>{throw Error('禁止媒体读取')};export const assetToDataUrl=async()=>{throw Error('禁止媒体读取')};`,
 };
 for(const name of ['directorEngine','directorContinuity','directorMigration','utils','stores/comfyStore','services/assetFiles'])mocks['./'+name]=mocks['../'+name];
 mocks['./budget']='export const budgetGate=()=>({});';

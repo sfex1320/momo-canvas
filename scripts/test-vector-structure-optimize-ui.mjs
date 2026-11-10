@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {createServer} from './qa/p13-integ-vite.mjs';
 import react from '@vitejs/plugin-react';
-const root=process.cwd(),cache=path.resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p13-vopt','ui'),out=path.resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/p13/p13-vopt'),port=Number(process.env.MOMO_QA_PORT??1466);
+const root=process.cwd(),cache=path.resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p13-vopt','ui'),out=path.resolve(process.env.MOMO_QA_EVIDENCE??"work/build-cache/qa/test-vector-structure-optimize-ui"),port=Number(process.env.MOMO_QA_PORT??1466);
 const realFixture='/'+path.relative(root,path.resolve(process.env.MOMO_QA_REAL_CACHE??'work/build-cache/p13-vopt','autumn-compact.json')).replaceAll('\\','/');
 await fs.mkdir(cache,{recursive:true});await fs.mkdir(out,{recursive:true});for(const key of ['TEMP','TMP','TMPDIR'])process.env[key]=cache;
 const {chromium}=createRequire(path.resolve(process.env.MOMO_QA_NODE_MODULES??'C:/Users/96311/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules','placeholder.js'))('playwright');

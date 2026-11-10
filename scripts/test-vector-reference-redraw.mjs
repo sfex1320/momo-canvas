@@ -5,7 +5,7 @@ import path from 'node:path';
 import {createRequire} from 'node:module';
 import {createHash} from 'node:crypto';
 const req=createRequire(import.meta.url),ts=req('typescript');
-const out=path.resolve('work/agent-runs/20261027-vector-closeout/reference-redraw/evidence');
+const out=path.resolve(process.env.MOMO_QA_EVIDENCE??'work/build-cache/qa/vector-reference-redraw');
 await fs.mkdir(out,{recursive:true});
 const code=await fs.readFile('src/core/vectorRebuild/referenceRedraw.ts','utf8');
 const js=ts.transpileModule(code,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;

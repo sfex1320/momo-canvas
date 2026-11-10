@@ -209,6 +209,8 @@ const svgCall = (method, value) => page.evaluate(({ method, value }) => globalTh
 try {
 // 真实 runner/store/runControl + 浏览器PNG解码/SHA；仅隔离IPC、board和文件边界。
 const boundary = {
+  // P18：本用例保留原范围，新文字宿主独立隔离；启用即失败，禁止模型调用。
+  "vectorRebuild/structuredText":"export const structuredTextAvailability=async()=>({ready:false,lamaReady:false,fonts:[],message:\"本隔离用例不启用真字体\"});export async function prepareStructuredTextForRun(_pixels,_source,config){if(config?.textMode===\"font\")throw Error(\"本隔离用例禁止真字体任务\");return{};}export const recognizeStructuredText=async()=>{throw Error(\"本隔离用例禁止OCR\");};export const prepareStructuredTextInput=recognizeStructuredText;",
   'stores/boardStore': 'export const useBoard={getState:()=>globalThis.__execution.board.getState(),subscribe:fn=>globalThis.__execution.board.subscribe(fn)};',
   'stores/uiStore': 'export const toast=()=>{};export const pushError=()=>{};export const useUi={getState:()=>({})};',
   'utils': 'export const isTauri=true;export const errMsg=e=>e instanceof Error?e.message:String(e);export const uid=()=>crypto.randomUUID();export const parseJsonLoose=JSON.parse;export const toDataUrl=()=>{throw Error("未授权图片转换");};export const shrinkForVision=toDataUrl;',

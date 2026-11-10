@@ -4,7 +4,7 @@ import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {execFileSync} from 'node:child_process';
 import {build,backend,loadCore} from './vector-structured-test-utils.mjs';
-const out=path.resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p12x-final','vision'),evidence=path.resolve(process.env.MOMO_QA_OUT??'work/build-cache/vector-structured-p12/vision');
+const out=path.resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p12x-final','vision'),evidence=path.resolve(process.env.MOMO_QA_EVIDENCE??process.env.MOMO_QA_OUT??'work/build-cache/vector-structured-p12/vision');
 await fs.mkdir(out,{recursive:true});await fs.mkdir(evidence,{recursive:true});
 const api=await loadCore();
 // 只从本工作区 Git 的固定基线树读取，首次运行即可重建字节对照。

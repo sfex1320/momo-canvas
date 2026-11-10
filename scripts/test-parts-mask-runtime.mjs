@@ -5,7 +5,7 @@ import {mkdir,writeFile,copyFile} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 import {createServer} from './qa/p13-integ-vite.mjs';
 const require=createRequire(import.meta.url),{chromium}=require(join(process.env.MOMO_QA_NODE_MODULES,'playwright'));
-const root=process.cwd(),cache=resolve('work/build-cache/qa/p10b'),dir=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/parts-workflow-20261104/p10b');await mkdir(cache,{recursive:true});await mkdir(dir,{recursive:true});
+const root=process.cwd(),cache=resolve(process.env.MOMO_QA_CACHE??'work/build-cache/qa/p10b'),dir=resolve(process.env.MOMO_QA_EVIDENCE??"work/build-cache/qa/test-parts-mask-runtime");await mkdir(cache,{recursive:true});await mkdir(dir,{recursive:true});
 const source=`import '/scripts/qa/quick-elements';
 import * as mask from '/src/core/partsMask';import * as rules from '/src/core/quickElementRules';import * as assembly from '/src/core/partsAssembly';import * as texts from '/src/core/partsText';
 import {alphaBounds,visibleBox} from '/src/core/partsAssemble';import {layeredPsdBytes} from '/src/core/layering';import {readPsd} from 'ag-psd';

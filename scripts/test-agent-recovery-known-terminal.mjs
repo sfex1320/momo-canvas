@@ -1,3 +1,4 @@
+const { agentEvidenceDir, readAgentFixture } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 // 复现真实重开检查点：两静态任务已成功，正文两次done/审核FAIL，下一总控请求尚未提交。
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -6,9 +7,9 @@ import {pathToFileURL} from 'node:url';
 import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
 const root=process.cwd(),label=process.argv.find(a=>a.startsWith('--label='))?.slice(8)??'green';assert(/^[a-z0-9_-]+$/.test(label));
-const dir=path.join(root,'work/recovery-known-terminal',label);await fs.mkdir(dir,{recursive:true});
+const dir=path.join(agentEvidenceDir('recovery-known-terminal'),label);await fs.mkdir(dir,{recursive:true});
 // 生产恢复层有真实预检依赖，使用打包入口解析TS导入，保留同一实现而不替换算法。
-const recoveryBundle=await build({entryPoints:['src/core/agentRuntime/goalRecovery.ts'],bundle:true,platform:'node',format:'esm',write:false,logLevel:'silent'});
+const recoveryBundle=await build({logLimit:0,loader:{'.md':'text'},entryPoints:['src/core/agentRuntime/goalRecovery.ts'],bundle:true,platform:'node',format:'esm',write:false,logLevel:'error'});
 const {recoverGoalRun}=await import('data:text/javascript;base64,'+Buffer.from(recoveryBundle.outputFiles[0].text).toString('base64'));
 let networkRequests=0;const originalFetch=globalThis.fetch;globalThis.fetch=async()=>{networkRequests++;throw Error('本检查禁止实际网络请求');};
 const hostSource=await fs.readFile('scripts/test-agent-goal-lifecycle-host.mjs','utf8'),cut=hostSource.indexOf('const f=fixture(),host=api.createAgentGoalLifecycleHost');assert(cut>0,'使用已有真实Host隔离边界，不替换恢复算法');

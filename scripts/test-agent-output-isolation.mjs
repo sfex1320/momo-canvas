@@ -1,7 +1,7 @@
 // 纯技术metadata fixture：三节点取消链拓扑/ID沿原b0f3ff…保存态；路径为本测试假数据，不读取业务文件或生成媒体。
 import fs from 'node:fs/promises';import path from 'node:path';import assert from 'node:assert/strict';import {createRequire} from 'node:module';import {fileURLToPath} from 'node:url';import {createHash} from 'node:crypto';
-const root=process.argv[2]??'G:/Project/momo智能画布',req=createRequire(path.join(root,'package.json')),esbuild=createRequire(req.resolve('vite/package.json'))('esbuild'),here=path.dirname(fileURLToPath(import.meta.url));
-const built=await esbuild.build({entryPoints:[path.resolve(here,'../src/core/agentRuntime/outputIsolation.ts')],bundle:true,platform:'node',format:'esm',write:false});const{isolatedCanceledOutputRuns:isolated}=await import('data:text/javascript;base64,'+Buffer.from(built.outputFiles[0].contents).toString('base64'));
+const root=process.argv[2]??process.cwd(),req=createRequire(path.join(root,'package.json')),esbuild=createRequire(req.resolve('vite/package.json'))('esbuild'),here=path.dirname(fileURLToPath(import.meta.url));
+const built=await esbuild.build({logLimit:0,loader:{'.md':'text'},entryPoints:[path.resolve(here,'../src/core/agentRuntime/outputIsolation.ts')],bundle:true,platform:'node',format:'esm',write:false});const{isolatedCanceledOutputRuns:isolated}=await import('data:text/javascript;base64,'+Buffer.from(built.outputFiles[0].contents).toString('base64'));
 let passed=0;const test=async(name,fn)=>{await fn();passed++;console.log('PASS '+name)},clone=structuredClone,freeze=v=>{if(v&&typeof v==='object'&&!Object.isFrozen(v)){Object.freeze(v);for(const x of Object.values(v))freeze(x)}return v};
 const TARGET='agent_dMprHqFkzXhuuZ',SOURCE='native_6f3afb363e4749',CANCEL='native_cancel_900ba9f1',A='nIF9cX59jK',B='Cb_NO9L4tC';
 function fixture(){

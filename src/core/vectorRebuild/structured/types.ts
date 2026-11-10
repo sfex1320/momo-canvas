@@ -25,16 +25,16 @@ export type StructureCorrection = { source: string } & (
 );
 export type ComputeDevice = 'auto' | 'gpu' | 'cpu';
 export interface ComputeReport { device:'GPU'|'CPU'; reason?:string; renderer?:string }
-export interface StructuredOptions { structureOptimize?: 'auto'|'off'; partEngine?: 'local'|'vision'|'geometry'; partVisionModelId?: string; tolerance?: number; computeDevice?: ComputeDevice; colorCount?: number; gradient?: 'off'|'auto'; layering?: 'cutout'|'stacked' }
+export interface StructuredOptions { textMode?: 'trace'|'font'; structureOptimize?: 'auto'|'off'; partEngine?: 'local'|'vision'|'geometry'; partVisionModelId?: string; tolerance?: number; computeDevice?: ComputeDevice; colorCount?: number; gradient?: 'off'|'auto'; layering?: 'cutout'|'stacked' }
 export interface OptimizationMetrics { objects:number; anchors:number; mae:number }
 export interface StructureOptimization {
   before:OptimizationMetrics; after:OptimizationMetrics; revertedObjects:number; elapsedMs:number; tolerance:number; attempts:number;
   active:'before'|'after'; failure?:string; alternate?:{encoding:'gzip-base64';data:string;rawBytes:number;bytes:number};
 }
-export interface StructuredRedrawInput extends RasterPixels { masks?: PartMask[]; options?: StructuredOptions; structureCorrections?: StructureCorrection[] }
+export interface StructuredRedrawInput extends RasterPixels { masks?: PartMask[]; options?: StructuredOptions; structureCorrections?: StructureCorrection[]; text?: import('./text').StructuredTextInput }
 export const STRUCTURED_STAGES = ['主色', '部件', '几何', '笔触', '鞋带', '层序', '补全', '输出'] as const;
 export type StructuredStage = typeof STRUCTURED_STAGES[number];
-export interface StructuredProgress { stage: StructuredStage; completed: number; total: number; detail?:string }
+export interface StructuredProgress { stage: StructuredStage; completed: number; total: number; detail?:string; optimization?:import('./optimizationTiming').OptimizationTiming }
 export type ProgressListener = (progress: StructuredProgress) => void;
 export type GradientFill = ({type:'linear';x1:number;y1:number;x2:number;y2:number}|{type:'radial';cx:number;cy:number;r:number}) & {stops:{offset:number;color:string}[]; opaqueSource?:true};
 export interface PaletteColor { id: string; rgb: number[]; lab: number[]; hex: string; pixels: number; share: number; gradient?: GradientFill; continuousField?: string }
@@ -132,6 +132,8 @@ export interface DrawingPlan {
   options: StructuredOptions & { tolerance: number; scoreThreshold: number; nmsThreshold: number }; palette: PaletteColor[]; white: number; black: number;
   structureCorrections?: StructureCorrection[];
   sourceComparison?: SourceComparison;
+  textLayer?: import('./text').StructuredTextLayer;
+  textNotice?: string;
   parts: DrawingPart[]; occlusion: OcclusionRecord[]; variants: VariantSummary[];
   layers: { accepted: LayerRelation[]; rejected: LayerRelation[]; evidence: LayerEvidence[] };
   segmentation: { sources: { source: string }[]; missingDefaultGroups: number[]; suppressed: SuppressedDetection[]; detections: Omit<Detection, 'mask'>[]; diagnostics: PartState['diagnostics']; noise: { regions: number; pixels: number; minArea: number } };

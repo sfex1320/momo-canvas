@@ -13,7 +13,7 @@ async function proMore(page) {
 }
 /** 实际Panel/Controls/runner与SVG导出；仅宿主/IPC/文件边界隔离。 */
 import fs from 'node:fs/promises';import path from 'node:path';import assert from 'node:assert/strict';import http from 'node:http';import{pathToFileURL}from'node:url';import{createHash}from'node:crypto';
-const root=process.cwd(),out=path.resolve(process.env.VECTOR_PROJECTIVE_UI_OUT||'work/agent-runs/20261027-vector-reference-production/t4b/ui-integration');await fs.mkdir(out,{recursive:true});const tmp=path.resolve(process.env.TEMP??'work/build-cache/tmp');await fs.mkdir(tmp,{recursive:true});process.env.TEMP=process.env.TMP=process.env.TMPDIR=tmp;
+const root=process.cwd(),out=path.resolve(process.env.MOMO_QA_EVIDENCE||process.env.VECTOR_PROJECTIVE_UI_OUT||'work/agent-runs/20261027-vector-reference-production/t4b/ui-integration');await fs.mkdir(out,{recursive:true});const tmp=path.resolve(process.env.TEMP??'work/build-cache/tmp');await fs.mkdir(tmp,{recursive:true});process.env.TEMP=process.env.TMP=process.env.TMPDIR=tmp;
 const integration=path.resolve(process.env.VECTOR_PROJECTIVE_FILE_EVIDENCE||'work/agent-runs/20261027-vector-reference-production/t4b/integration-final-2');
 let protocol=await fs.readFile(path.join(integration,'protocol.mjs'),'utf8');
 // 纯模型卡片 re-export 需要工作区解析目录，仍使用真实纯函数。

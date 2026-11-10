@@ -6,7 +6,7 @@ import { resolve, join } from 'node:path';
 
 // 仅独立浏览器夹具；不连接 Momo/Vite，不读取用户素材，不允许网络请求。
 // node SCRIPT THUMB_SOURCE OUT_DIR [PROJECT_ROOT] [--typecheck]
-const [sourceArg, outArg, projectArg = process.cwd()] = process.argv.slice(2);
+const [sourceArg = 'src/ui/Thumb.tsx', outArg = process.env.MOMO_QA_EVIDENCE??'work/build-cache/qa/thumb-main-eager', projectArg = process.cwd()] = process.argv.slice(2);
 assert(sourceArg && outArg, '必须指定 Thumb 源及独占证据目录');
 const sourcePath = resolve(sourceArg), out = resolve(outArg), project = resolve(projectArg);
 await mkdir(out, { recursive: true });

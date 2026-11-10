@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 const root=process.argv[2]??path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
-const dir=path.join(root,'work/agent-runs/20261021-vector-rebuild');
+const dir=path.resolve(process.env.MOMO_QA_EVIDENCE??'work/build-cache/qa/vector-rebuild-media');
 await fs.mkdir(dir,{recursive:true});
 const req=createRequire(path.join(root,'package.json'));const {build}=createRequire(req.resolve('vite/package.json'))('esbuild');
 const assetSource=await fs.readFile(path.join(root,'src/core/services/assetFiles.ts'),'utf8');

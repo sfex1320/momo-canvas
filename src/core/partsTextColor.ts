@@ -127,3 +127,5 @@ export function sampleTextColor(data:Uint8ClampedArray,w:number,h:number,region:
   const confidence=total?Math.min(fallback?.45:.95,(fallback?.25:.65)+(ranked[0].count/total)*.2):0;
   return {color:candidates[0]?.color??'#181818',candidates,background,confidence};
 }
+
+export {fitTextBackground};

@@ -39,7 +39,7 @@ export function ModelPicker({
   disabled?: boolean;
 }) {
   // 订阅整份模型配置：服务商增删/改名/改槽位都要刷新列表
-  useSettings((s) => s.settings.models);
+  const modelSettings = useSettings((s) => s.settings.models);
   const grouped=useSettings(s=>s.settings.modelPickerMode==="provider");
   // 本地 GGUF 注册表增删也触发刷新（providersOfRole 内部注入虚拟服务商）
   useLocalGguf((s) => s.models);
@@ -61,6 +61,19 @@ export function ModelPicker({
   }
   const missing = current && !entries.some(e => e.key === current);
   const actual = missing ? describeModelSelection(role, value) : undefined;
+  const selected = entries.find(e => e.key === current);
+  // 触发器只显示模型名；服务商不占有限宽度（Codex 等保留已有易读模型名），完整来源放在悬停提示。
+  // 失效项同时说明实际回退，避免把旧选择误认为当前使用的模型。
+  const invalid = splitModelKey(value);
+  const invalidProvider = providers.find(p => p.id === invalid.pid)?.name ?? modelSettings.providers.find(p => p.id === invalid.pid)?.name ?? invalid.pid;
+  const invalidName = invalid.model ? [invalidProvider, invalid.model].filter(Boolean).join(" · ") : value;
+  const actualName = actual?.modelLabel ? [actual.providerName, actual.modelLabel].filter(Boolean).join(" · ") : undefined;
+  const triggerTitle = !current
+    ? def.error ? `跟随默认 · 本地 ASR（未就绪） · ${def.error}`
+      : def.modelLabel ? ["跟随默认", def.providerName, def.modelLabel].filter(Boolean).join(" · ") + (def.missing ? "（默认配置已失效）" : "")
+      : "跟随默认 · 未配置"
+    : selected ? ["已指定", selected.provider, selected.model].join(" · ")
+    : `已失效 · ${invalidName}；${actual?.error ?? (actualName ? `实际使用 ${actualName}` : "无可用模型")}`;
 
   const options: PopOption[] = [
     {
@@ -90,6 +103,7 @@ export function ModelPicker({
       className={`nodrag model-picker${compact ? " model-picker-compact" : ""}`}
       layerClassName="mp-layer"
       title="模型选择"
+      triggerTitle={triggerTitle}
       value={current}
       options={options}
       placeholder="选择模型…"

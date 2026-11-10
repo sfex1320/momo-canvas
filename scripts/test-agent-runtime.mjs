@@ -11,7 +11,7 @@ assert.ok(existsSync('src/core/agentRuntime/scheduler.ts'), '需要实现可执�
 const dir = await mkdtemp(join(tmpdir(), 'momo-agent-runtime-'));
 let checks = 0;
 try {
-  const result = await build({stdin:{contents:"export * from './src/core/agentRuntime/plan';export * from './src/core/agentRuntime/scheduler';",resolveDir:resolve('.')},bundle:true,platform:'node',format:'cjs',write:false});
+  const result = await build({logLimit:0,loader:{'.md':'text'},stdin:{contents:"export * from './src/core/agentRuntime/plan';export * from './src/core/agentRuntime/scheduler';",resolveDir:resolve('.')},bundle:true,platform:'node',format:'cjs',write:false});
   const file = join(dir,'runtime.cjs'); await writeFile(file,result.outputFiles[0].contents);
   const { validateAgentPlan, affectedAgentTasks, recoverAgentRuns, scheduleAgentRun } = require(file);
   const raw = {summary:'编剧和设计并行，然后生成',assumptions:['先小样'],questions:[],tasks:[

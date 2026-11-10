@@ -36,12 +36,12 @@ try{
   const response=await route.fetch(),body=await response.text();
   await route.fulfill({response,body:body+'\nimport {GalleryDock as QaGalleryDock} from "/src/modules/shell/GalleryDock.tsx";\nconst galleryHost=document.createElement("div");document.body.append(galleryHost);createRoot(galleryHost).render(jsxDEV(ReactFlowProvider,{children:jsxDEV(QaGalleryDock,{})}));\n'});
  });
- await page.goto(url+'/scripts/qa/ux-audit.html');await page.waitForFunction(()=>window.uxAudit);
+ await page.goto(url+'/scripts/qa/ux-audit.html',{timeout:180000});await page.waitForFunction(()=>window.uxAudit,null,{timeout:180000});
  await page.evaluate(()=>window.uxAudit.settingsStore.setState(s=>({settings:{...s.settings,models:{providers:[{id:'u2',name:'隔离模型',baseUrl:'https://example.invalid',apiKey:'qa',models:{image:{protocol:'openai',models:['模型甲','模型乙']},chat:{protocol:'openai',models:['对话模型']}}}],defaults:{image:'u2::模型甲',chat:'u2::对话模型'}}}})));
  if(!process.env.U2_DROPDOWNS_ONLY)for(const theme of (process.env.U2_MINIMAP_BASELINE?['dark']:['light','dark','black']))for(const width of (process.env.U2_MINIMAP_BASELINE?[1024,1280,1440]:[1024,1280,1440,1920])){
   await page.setViewportSize({width,height:900});await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
   for(const state of (process.env.U2_MINIMAP_BASELINE?[]:['canvas-empty','params-more','planar','planar-result'])){
-   await mode(state);
+   await mode(state);await page.evaluate(()=>Promise.all(document.getAnimations().filter(a=>a.effect?.getComputedTiming().iterations!==Infinity).map(a=>a.finished.catch(()=>{}))));
    const geometry=await page.evaluate(()=>{
     const rect=e=>{const r=e.getBoundingClientRect();return{x:r.x,y:r.y,right:r.right,bottom:r.bottom,w:r.width,h:r.height};};
     const vc=document.querySelector('.view-ctrl'),dock=document.querySelector('.dock'),panel=document.querySelector('.qe-dialog'),canvas=document.querySelector('.canvas-wrap'),gen=document.querySelector('.gen-panel');
@@ -190,7 +190,7 @@ try{
  await page.evaluate(()=>window.uxAudit.settingsStore.setState(s=>({settings:{...s.settings,modelPickerMode:'flat'}})));
  await page.setViewportSize({width:1280,height:900});
  for(const state of ['planar','elements','poster','vector']){
-  await mode(state);
+  await mode(state);await page.evaluate(()=>Promise.all(document.getAnimations().filter(a=>a.effect?.getComputedTiming().iterations!==Infinity).map(a=>a.finished.catch(()=>{}))));
   if(state==='poster')await page.locator('.poster-step-heading').nth(1).click();
   await page.locator('details').evaluateAll(els=>els.forEach(e=>e.open=true));await settle();
   await check(`${state} 下拉位于顶层、切换、Esc、外部关闭`,async()=>{

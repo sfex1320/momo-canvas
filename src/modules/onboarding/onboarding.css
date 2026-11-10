@@ -1,0 +1,26 @@
+.onboarding-dialog { max-width: calc(100vw - 24px); max-height: calc(100dvh - 32px); }
+.onboarding-steps { display: flex; gap: 18px; margin: 0 0 24px; padding: 0; list-style: none; color: var(--text-3); font-size: var(--fs-13); }
+.onboarding-steps li { display: flex; align-items: center; gap: 7px; }
+.onboarding-steps li > span { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--panel-border); }
+.onboarding-steps li.on { color: var(--text-1); }
+.onboarding-steps li.on > span { color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); border-color: color-mix(in srgb, var(--accent) 30%, transparent); }
+.onboarding-section h3 { margin: 0; font-size: var(--fs-16); }
+.onboarding-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.onboarding-checks, .onboarding-options { display: flex; flex-direction: column; gap: 10px; margin: 16px 0; }
+.onboarding-check, .onboarding-option { display: flex; align-items: center; gap: 12px; padding: 14px; border: 1px solid var(--panel-border); border-radius: var(--r-md); background: var(--panel); }
+.onboarding-icon { display: flex; flex: none; color: var(--text-2); }
+.onboarding-copy { min-width: 0; flex: 1; }
+.onboarding-copy b { display: block; font-size: var(--fs-14); overflow-wrap: anywhere; }
+.onboarding-copy .set-hint { margin: 5px 0 0; overflow-wrap: anywhere; }
+.onboarding-check > .set-badge, .onboarding-option > .btn { flex: none; }
+.onboarding-footer { display: flex; align-items: center; gap: 8px; width: 100%; }
+.onboarding-footer > span { flex: 1; }
+.onboarding-done { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 16px 8px; text-align: center; }
+.onboarding-done .set-hint { margin: 0; }
+.onboarding-done-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+@media (max-width: 540px) {
+  .onboarding-steps { gap: 12px; font-size: var(--fs-13); }
+  .onboarding-option { flex-wrap: wrap; }
+  .onboarding-option .onboarding-copy { flex-basis: 100%; }
+  .onboarding-check { gap: 8px; padding: 12px; }
+}

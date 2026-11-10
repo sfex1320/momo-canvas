@@ -1,11 +1,16 @@
+// 直接执行时先注册项目 TS/Vite 资源加载器，再加载真实模块；不替换产品逻辑。
+import {register} from 'node:module';
+import {pathToFileURL as qaFileURL} from 'node:url';
+// 原测试也会被 esbuild 打包到临时目录，加载器位置仍以工作区为准。
+register(qaFileURL(process.cwd()+'/scripts/ts-resolve-hook.mjs'));
 /**
  * 视频适配器请求体与规格报告快测（node --experimental-strip-types 直跑）
  * 覆盖（3.5 §6.5/§6.8）：Ark / DashScope / Google / 通用 OpenAI 兼容 / 智谱 / 硅基流动 / 自定义协议 ——
  * 请求体字段构造 + duration 钳制 + resolution 传递 + fps 不发送的报告 + 自定义协议 {{fps}} 占位符消费。
  * 注意：这是请求体构造层测试，未执行真实外部生成（联调需真实 Key）。
  */
-import { buildArkSeedanceBody, buildDashscopeWanBody, buildGoogleVideoBody } from "./videoAdapters.ts";
-import { buildZhipuVideoBody, buildSiliconflowVideoBody, buildOpenAiVideoBody, buildCustomVideoVars, customProtoSpecReport, videoEngineCapability } from "./videoGen.ts";
+const {buildArkSeedanceBody,buildDashscopeWanBody,buildGoogleVideoBody}=await import("./videoAdapters.ts");
+const {buildZhipuVideoBody,buildSiliconflowVideoBody,buildOpenAiVideoBody,buildCustomVideoVars,customProtoSpecReport,videoEngineCapability}=await import("./videoGen.ts");
 import type { CustomProtocol, ModelCard } from "../types.ts";
 
 let failed = 0;

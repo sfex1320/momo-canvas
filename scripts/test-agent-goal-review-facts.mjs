@@ -1,3 +1,4 @@
+const { agentEvidenceDir, readAgentFixture, readAgentFixtureSync } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 // 真实run7仅内存组装；执行原宿主与审核器，禁网且不读取真实媒体。
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -11,8 +12,8 @@ globalThis.fetch=deny;
 for(const name of ['node:http','node:https']){require(name).request=deny;require(name).get=deny;}
 require('node:net').Socket.prototype.connect=deny;require('node:tls').connect=deny;
 const check=async(name,fn)=>{try{await fn();passed++;console.log('PASS '+name);}catch(e){failed++;console.error('FAIL '+name+': '+e.stack);}};
-const fixturePath='G:/Project/momo智能画布/work/agent-runs/20261103-codex-runtime/fixtures/agent-runtime-run7-review.json';
-const fixtureBytes=readFileSync(fixturePath),hash=b=>createHash('sha256').update(b).digest('hex');
+const fixturePath=(process.cwd()+"/work/agent-runs/20261103-codex-runtime/fixtures/agent-runtime-run7-review.json");
+const fixtureBytes=readAgentFixtureSync(fixturePath),hash=b=>createHash('sha256').update(b).digest('hex');
 const saved=JSON.parse(fixtureBytes).v1.find(r=>r.id==='agent_K3uFDk_8yU44o4');assert.ok(saved);
 const hostDir=resolve('src/core/agentRuntime'),mocks={
  './store':'export const getAgentRun=()=>{throw Error("禁止真实Store")};export const changeAgentRun=async()=>{throw Error("禁止真实写入")};export const loadAgentRuns=async()=>{};export const useAgentRuns={getState:()=>({runs:[]})};',
@@ -33,7 +34,7 @@ const hostDir=resolve('src/core/agentRuntime'),mocks={
  './goalSupervisorHost':'export const continueAgentGoalSupervision=async()=>{throw Error("禁止真实总控")};',
 };
 const byPath=new Map(Object.entries(mocks).map(([p,contents])=>[resolve(hostDir,p),contents]));
-const built=await build({stdin:{contents:`export * from './src/core/agentRuntime/goalLifecycleHost.ts';export * from './src/core/agentRuntime/goalQuality.ts';`,resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',write:false,logLevel:'silent',plugins:[{name:'禁网宿主边界',setup(b){
+const built=await build({logLimit:0,loader:{'.md':'text'},stdin:{contents:`export * from './src/core/agentRuntime/goalLifecycleHost.ts';export * from './src/core/agentRuntime/goalQuality.ts';`,resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',write:false,logLevel:'error',plugins:[{name:'禁网宿主边界',setup(b){
  b.onResolve({filter:/^\./},a=>{const path=resolve(a.resolveDir,a.path).replace(/\.tsx?$/,'');return byPath.has(path)&&(!path.endsWith('modelMeta')||a.importer.replaceAll('\\','/').endsWith('/goalLifecycleHost.ts'))?{path,namespace:'stub'}:undefined;});
  b.onLoad({filter:/.*/,namespace:'stub'},a=>({contents:byPath.get(a.path),loader:'ts',resolveDir:hostDir}));
 }}]});
@@ -110,5 +111,5 @@ await check('视频仍走无完整观察端口分支，静态动作规则不放�
  const report=await api.reviewGoalTaskQuality({run:f.run,taskId:f.task.id,artifacts:[artifact],signal},{readCurrentSource:async()=>f.old.sourceSnapshot,inspectTechnical:async()=>[],visualReview:async()=>{visualCalls++;throw Error('视频不得走静态图片审核');}});
  assert.equal(visualCalls,0);assert.equal(report.verdict,'UNVERIFIED');assert.match(report.findings.at(-1).evidence,/离散图片不代表完整视频动态或音轨审核/);
 });
-await check('夹具逐字节不变且网络调用为零',()=>{assert.equal(hash(readFileSync(fixturePath)),hash(fixtureBytes));assert.equal(network,0);});
+await check('夹具逐字节不变且网络调用为零',()=>{assert.equal(hash(readAgentFixtureSync(fixturePath)),hash(fixtureBytes));assert.equal(network,0);});
 console.log(JSON.stringify({passed,failed,network}));if(failed)process.exitCode=1;

@@ -6,7 +6,7 @@ import {mkdir,writeFile} from 'node:fs/promises';
 import {resolve,join,relative} from 'node:path';
 import {createServer} from './qa/p13-integ-vite.mjs';
 const require=createRequire(import.meta.url),{chromium}=require(join(process.env.MOMO_QA_NODE_MODULES,'playwright'));
-const cache=resolve(process.env.MOMO_QA_CACHE??process.env.TEMP??'work/build-cache/p12x-final','selection'),dir=resolve(process.env.MOMO_QA_OUT??'docs/qa/parts-workflow-20261104/p12x-final/selection');
+const cache=resolve(process.env.MOMO_QA_CACHE??process.env.TEMP??'work/build-cache/p12x-final','selection'),dir=resolve(process.env.MOMO_QA_EVIDENCE??process.env.MOMO_QA_OUT??"work/build-cache/qa/test-parts-selection-runtime");
 for(const key of ['TEMP','TMP','TMPDIR'])assert.match(process.env[key]??'',/^G:[\\/]/i);
 await mkdir(cache,{recursive:true});await mkdir(dir,{recursive:true});
 await writeFile(join(cache,'index.html'),'<!doctype html><html lang="zh-CN"><meta charset="utf-8"><div id="root"></div><script type="module" src="./harness.tsx"></script></html>');

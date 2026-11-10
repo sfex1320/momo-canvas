@@ -6,7 +6,7 @@ import {createRequire} from 'node:module';
 import {createServer} from './qa/p13-integ-vite.mjs';
 import react from '@vitejs/plugin-react';
 import {ensureBaseline} from './vector-structured-gradient-utils.mjs';
-const root=process.cwd(),tmp=path.resolve(process.env.MOMO_QA_CACHE??process.env.TEMP??'work/build-cache/p12x-final','gradient-runtime'),out=path.resolve(process.env.MOMO_QA_OUT??'work/build-cache/vector-structured-p12/gradient-runtime'),port=Number(process.env.MOMO_QA_PORT??1434);
+const root=process.cwd(),tmp=path.resolve(process.env.MOMO_QA_CACHE??process.env.TEMP??'work/build-cache/p12x-final','gradient-runtime'),out=path.resolve(process.env.MOMO_QA_EVIDENCE??process.env.MOMO_QA_OUT??'work/build-cache/vector-structured-p12/gradient-runtime'),port=Number(process.env.MOMO_QA_PORT??1434);
 const baselineUrl='/'+path.relative(root,await ensureBaseline()).replaceAll('\\','/');
 await fs.mkdir(tmp,{recursive:true});await fs.mkdir(out,{recursive:true});for(const key of ['TEMP','TMP','TMPDIR'])process.env[key]=tmp;
 const {chromium}=createRequire(path.resolve(process.env.MOMO_QA_NODE_MODULES??'C:/Users/96311/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules','placeholder.js'))('playwright');

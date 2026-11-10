@@ -1,10 +1,11 @@
+const { agentEvidenceDir, readAgentFixture, readAgentFixtureSync } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {createRequire} from 'node:module';
 
-const root=process.cwd(),main='G:/Project/momo智能画布',require=createRequire(path.join(root,'package.json'));
+const root=process.cwd(),main=process.cwd().replaceAll('\\','/'),require=createRequire(path.join(root,'package.json'));
 const {build}=createRequire(require.resolve('vite/package.json'))('esbuild');
 globalThis.fetch=()=>{throw Error('禁止网络');};
 let checks=0;
@@ -19,14 +20,14 @@ function namedModules(source){
   return out;
 }
 async function bundle(contents,plugins=[]){
-  const built=await build({stdin:{contents,resolveDir:root},bundle:true,platform:'node',format:'cjs',write:false,packages:'external',plugins:[...plugins,{name:'无应用外部边界',setup(b){
+  const built=await build({logLimit:0,loader:{'.md':'text'},stdin:{contents,resolveDir:root},bundle:true,platform:'node',format:'cjs',write:false,packages:'external',plugins:[...plugins,{name:'无应用外部边界',setup(b){
     b.onResolve({filter:/.*/},a=>a.kind==='dynamic-import'?{path:a.path,external:true}:a.path.endsWith('/capability/index')?{path:'capability',namespace:'off'}:undefined);
     b.onLoad({filter:/.*/,namespace:'off'},()=>({contents:'export const registerCapability=()=>{};',loader:'ts'}));
   }}]});
   const m={exports:{}};new Function('module','exports','require',built.outputFiles[0].text)(m,m.exports,require);return m.exports;
 }
 const api=await bundle("export * from './src/core/agentRuntime/workbenchTools';export * from './src/core/agentRuntime/canvasLayout';export * from './src/core/agentRuntime/semanticCanvasSections';export * from './src/core/agentRuntime/semanticCanvasLayout';export {agentFingerprint} from './src/core/agentRuntime/fingerprint';export {createReusedAssetReceipt,bindReusedAssetReceipt} from './src/core/agentRuntime/reusedAssetEvidence';");
-const fixturePath=main+'/work/agent-runs/20261102-m1-resume/fixtures/m1-native-state.json',fixtureBytes=await fs.readFile(fixturePath),fixture=JSON.parse(fixtureBytes),fixtureOriginal=JSON.stringify(fixture);
+const fixturePath=main+'/work/agent-runs/20261102-m1-resume/fixtures/m1-native-state.json',fixtureBytes=await readAgentFixture(fixturePath),fixture=JSON.parse(fixtureBytes),fixtureOriginal=JSON.stringify(fixture);
 await test('只读真实夹具 SHA256',()=>assert.equal(createHash('sha256').update(fixtureBytes).digest('hex'),'9fca44be4d3ac838e4d19b8663d6bc7db67347a4df4c0cff89584fe4e652d4df'));
 await test('M1 四分区必须启用真实语义路径',()=>assert.equal(api.requiresSemanticCanvasSections(fixture.run),true));
 const scriptGoal='整个画布分区：历史候选、剧本、交付说明、复用图片';
@@ -134,9 +135,9 @@ await test('外来run及伪交付便签只能保留记录',()=>{
 });
 await test('重复任务归属仍拒绝猜测',()=>{const v=fresh();v.runs.push({...structuredClone(v.runs[0]),id:'foreign'});assert.throws(()=>api.deriveSemanticCanvasSections(v,r.id),/多个任务来源/);});
 await test('script真实夹具来源戳与改动前逐字相同',async()=>{
-  const x=JSON.parse(await fs.readFile(main+'/work/agent-runs/20261027-autonomy-native-acceptance/revision-27b/semantic-layout-native-source-before-tools.json','utf8'));
+  const x=JSON.parse(await readAgentFixture(main+'/work/agent-runs/20261027-autonomy-native-acceptance/revision-27b/semantic-layout-native-source-before-tools.json','utf8'));
   const c=api.deriveSemanticCanvasSections({conversationId:x.conversationId,board:{loaded:true,...x.board},runs:x.runs},x.runId);
   assert.equal(c.profile,'script');assert.equal(c.sourceStamp,'d9cf84e69c9b11aa:5602');
 });
-await test('夹具内存和磁盘均未改动',async()=>{assert.equal(JSON.stringify(fixture),fixtureOriginal);assert.deepEqual(await fs.readFile(fixturePath),fixtureBytes);});
+await test('夹具内存和磁盘均未改动',async()=>{assert.equal(JSON.stringify(fixture),fixtureOriginal);assert.deepEqual(await readAgentFixture(fixturePath),fixtureBytes);});
 console.log(`PASS ${checks}/${checks} semantic work-section checks; 0 App/model/network.`);

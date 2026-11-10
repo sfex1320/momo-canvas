@@ -3,7 +3,7 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {createCanvas,loadImage,backend} from './test-vector-alpha.mjs';
-const dir=path.resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/vector-slim-20261103/vector-alpha'),hash=b=>createHash('sha256').update(b).digest('hex');
+const dir=path.resolve(process.env.MOMO_QA_EVIDENCE??"work/build-cache/qa/test-vector-alpha-native"),hash=b=>createHash('sha256').update(b).digest('hex');
 const rows=[];
 for(const [name,file] of [['duck','work/build-cache/vector-samples/duck-2880.png'],['board-1','转矢量测试/画板 1.png'],['board-2','转矢量测试/画板 2.png'],['board-3','转矢量测试/画板 3.png']]){
  const bytes=await fs.readFile(file),image=await loadImage(bytes),canvas=createCanvas(192,192),ctx=canvas.getContext('2d');ctx.drawImage(image,0,0,192,192);await fs.writeFile(path.join(dir,name+'.png'),canvas.toBuffer('image/png'));

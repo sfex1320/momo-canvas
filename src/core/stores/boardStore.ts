@@ -47,6 +47,8 @@ export function defaultData(kind: NodeKind): Record<string, unknown> {
       return { status: "idle", text: "" };
     case "videoDub":
       return { status: "idle", mode: "replace" };
+    case "videoEnhance":
+      return { status: "idle", resolution: 1080, batchSize: 5, keepAudio: true, freeAfter: false };
     case "prompt":
       return { status: "idle", text: "" };
     case "chat":
@@ -143,6 +145,7 @@ export function outPortType(kind: NodeKind, data?: Record<string, unknown>): Por
     case "video":
     case "videoGen":
     case "videoDub":
+    case "videoEnhance":
       return "video";
     case "audio":
     case "audioGen":
@@ -163,6 +166,7 @@ export const NODE_INPUTS: Record<NodeKind, { text?: boolean; image?: boolean; vi
   audio: {},
   audioGen: { text: true },
   videoDub: { video: true, audio: true },
+  videoEnhance: { video: true },
   prompt: {},
   stylePreset: {},
   note: {},
@@ -206,6 +210,7 @@ const KIND_RANK: Record<NodeKind, number> = {
   videoGen: 11,
   audioGen: 11.5,
   videoDub: 11.6,
+  videoEnhance: 11.7,
   comfy: 12,
   note: 13,
   group: 14,
@@ -221,6 +226,7 @@ export const NODE_LABEL: Record<NodeKind, string> = {
   audio: "音频",
   audioGen: "生成音频",
   videoDub: "视频配音",
+  videoEnhance: "视频放大",
   prompt: "提示词",
   chat: "对话",
   imageGen: "生成图像",
@@ -1942,7 +1948,7 @@ configureRunTaskContext((id,kind,details)=>{
   if(task.kind==='场景识别'||task.kind==='单面校准')return {error:data.analysisStatus==='error'?String(data.analysisError||'场景识别失败'):undefined,cancelled:data.analysisStatus==='idle'};
   if(task.kind==='背景智能融合')return {error:data.fusionStatus==='error'?String(data.fusionError||'背景融合失败'):undefined,cancelled:data.fusionStatus==='idle'};
   // 副命令由自己的 try/catch 报告，不能拿节点上一次运行的 error 误判本轮。
-  if(!['chat','imageGen','videoGen','comfy','llmText','relight','multiAngle','charCard','ecomImage','storyboard','audioGen','videoDub','enhanceLocal','vectorize','sceneComposite','智能合成'].includes(task.kind))return {};
+  if(!['chat','imageGen','videoGen','comfy','llmText','relight','multiAngle','charCard','ecomImage','storyboard','audioGen','videoDub','videoEnhance','enhanceLocal','vectorize','sceneComposite','智能合成'].includes(task.kind))return {};
   const toastError=useUi.getState().toasts.find(t=>t.runId===task.runId&&t.type==='err')?.msg;
   return {error:data.status==='error'?String(data.error||'任务未完成'):data.status==='idle'?toastError:undefined};
 });

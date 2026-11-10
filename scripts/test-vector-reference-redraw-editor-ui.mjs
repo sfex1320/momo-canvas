@@ -22,7 +22,7 @@ import path from 'node:path';
 import http from 'node:http';
 import {createRequire} from 'node:module';
 import {pathToFileURL} from 'node:url';
-const root=process.cwd(),out=path.resolve(process.env.VECTOR_REFERENCE_EDITOR_EVIDENCE_DIR||'work/agent-runs/20261027-vector-reference-production/t4a');
+const root=process.cwd(),out=path.resolve(process.env.MOMO_QA_EVIDENCE||process.env.VECTOR_REFERENCE_EDITOR_EVIDENCE_DIR||'work/agent-runs/20261027-vector-reference-production/t4a');
 const tmp=path.resolve('work/build-cache/tmp');
 process.env.TEMP=process.env.TMP=process.env.TMPDIR=tmp;
 const req=createRequire(import.meta.url),{build}=createRequire(req.resolve('vite/package.json'))('esbuild');

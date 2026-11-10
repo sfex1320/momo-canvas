@@ -14,7 +14,7 @@ const state={autonomousPrefs:{},mode:'edit',draft:'只把衣服改成红色，�
 q.agent={getState:()=>state,setState:patch=>Object.assign(state,patch)};
 state.conversationId='assistant-qa';
 q.board={getState:()=>({activeId:'board',boards:{},nodes:q.selectedNodes??[],addNode(type,pos,data){q.nodes.push({type,data});return String(q.nodes.length)},onConnect(){},updateData(){}})};
-globalThis.__qa=q;globalThis.window={innerWidth:1200,innerHeight:900};
+globalThis.__qa=q;globalThis.window={...(()=>{const events=new EventTarget();return{addEventListener:events.addEventListener.bind(events),removeEventListener:events.removeEventListener.bind(events),dispatchEvent:events.dispatchEvent.bind(events)}})(),innerWidth:1200,innerHeight:900};globalThis.document??={querySelector:()=>null};
 const mocks={
  './agentRuntime/store':'export const getAgentRun=()=>({});',
  './agentRuntime/runtime':'export const verifyAgentTaskInputBinding=async()=>{throw Error("隔离宿主未开放任务输入绑定")};',
@@ -48,7 +48,7 @@ const mocks={
 };
 const dir=await mkdtemp(join(tmpdir(),'momo-agent-route-'));
 try{
- const result=await build({entryPoints:[resolve(sourceRoot,'src/core/agentEngine.ts')],bundle:true,platform:'node',format:'cjs',write:false,plugins:[{name:'隔离服务',setup(b){b.onResolve({filter:/.*/},a=>{if(!a.importer.endsWith('agentEngine.ts'))return;if(Object.hasOwn(mocks,a.path))return {path:a.path,namespace:'mock'};if(['./agentTurn','./agentProtocol'].includes(a.path))return {path:resolve(dependencyRoot,'src/core',a.path.slice(2)+'.ts')};});b.onLoad({filter:/.*/,namespace:'mock'},a=>({contents:mocks[a.path],loader:'js'}));}}]});
+ const result=await build({logLimit:0,loader:{'.md':'text'},entryPoints:[resolve(sourceRoot,'src/core/agentEngine.ts')],bundle:true,platform:'node',format:'cjs',write:false,plugins:[{name:'隔离服务',setup(b){b.onResolve({filter:/.*/},a=>{if(!a.importer.endsWith('agentEngine.ts'))return;if(Object.hasOwn(mocks,a.path))return {path:a.path,namespace:'mock'};if(['./agentTurn','./agentProtocol'].includes(a.path))return {path:resolve(dependencyRoot,'src/core',a.path.slice(2)+'.ts')};});b.onLoad({filter:/.*/,namespace:'mock'},a=>({contents:mocks[a.path],loader:'js'}));}}]});
  const file=join(dir,'engine.cjs');await writeFile(file,result.outputFiles[0].contents);const engine=require(file);
  await engine.sendAgentMessage();
  assert.equal(q.chats,0,'编辑不可调用对话模型扩写');assert.equal(q.requests.length,1,JSON.stringify(q.errors));

@@ -8,7 +8,7 @@ import {promisify} from 'node:util';
 import {createHash} from 'node:crypto';
 import {PDFDocument,PDFName,PDFArray,PDFDict,PDFRef} from 'pdf-lib';
 import {nativeCargo,cache} from './p13-pdf-native.mjs';
-const exec=promisify(execFile),dir=join(cache,'samples'),evidence=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/p13/p13-pdf');
+const exec=promisify(execFile),dir=join(cache,'samples'),evidence=resolve(process.env.MOMO_QA_EVIDENCE??"work/build-cache/qa/test-parts-pdf-layers");
 await mkdir(dir,{recursive:true});await mkdir(evidence,{recursive:true});
 const poppler=process.env.MOMO_QA_POPPLER??'C:/Users/96311/.cache/codex-runtimes/codex-primary-runtime/dependencies/native/poppler/Library/bin';
 const result={checks:[],comparisons:[],files:[]};let h;

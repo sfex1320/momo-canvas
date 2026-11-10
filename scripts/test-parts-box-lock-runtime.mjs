@@ -5,7 +5,7 @@ import {mkdir,writeFile} from 'node:fs/promises';
 import {resolve,join} from 'node:path';
 import {createServer} from './qa/p13-integ-vite.mjs';
 const require=createRequire(import.meta.url),{chromium}=require(join(process.env.MOMO_QA_NODE_MODULES,'playwright'));
-const cache=resolve('work/build-cache/p11-w2/box-lock'),dir=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/parts-workflow-20261104/p11-w2');
+const cache=resolve('work/build-cache/p11-w2/box-lock'),dir=resolve(process.env.MOMO_QA_EVIDENCE??"work/build-cache/qa/test-parts-box-lock-runtime");
 await mkdir(cache,{recursive:true});await mkdir(dir,{recursive:true});
 await writeFile(join(cache,'index.html'),'<!doctype html><html lang="zh-CN"><meta charset="utf-8"><div id="root"></div><script type="module" src="./harness.tsx"></script></html>');
 await writeFile(join(cache,'harness.tsx'),`import '/scripts/qa/quick-elements';import * as rules from '/src/core/quickElementRules';

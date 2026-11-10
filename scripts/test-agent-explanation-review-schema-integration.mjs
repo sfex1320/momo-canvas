@@ -1,3 +1,5 @@
+const { completeAgentUnusedModule } = await import('file:///' + process.cwd().replaceAll('\\','/') + '/scripts/qa/agent-test-support.mjs');
+const { agentEvidenceDir, readAgentFixture, readAgentFixtureSync } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 // 纯内存集成：只替换状态/画布边界与模型运输，Factory/Store/审核路径均为主库真实实现。
 // 本测试不包含调度器授权入口；不证明当前unknown获准续审，也不提交真实任务。
 import fs from 'node:fs/promises';
@@ -5,13 +7,13 @@ import syncFs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
-const root=process.cwd(),main=process.env.AGENT_MAIN_ROOT??'G:/Project/momo智能画布';
+const root=process.cwd(),main=process.env.AGENT_MAIN_ROOT??process.cwd();
 const require=createRequire(main+'/package.json'),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
 const fixturePath=process.env.AGENT_EXPLANATION_SCHEMA_FIXTURE??main+'/work/agent-runs/20261027-autonomy-native-acceptance/revision-27b/operation-snapshot-note-v13-structured-review-settled.json';
-const fixtureRaw=await fs.readFile(fixturePath,'utf8'),fixture=JSON.parse(fixtureRaw),original=fixture.run,taskId='delivery_note',originalTask=original.tasks.find(t=>t.id===taskId),originalAttempt=originalTask.attempts.at(-1),frozen=JSON.parse(originalAttempt.request.user).upstreamSourceTexts;
+const fixtureRaw=await readAgentFixture(fixturePath,'utf8'),fixture=JSON.parse(fixtureRaw),original=fixture.run,taskId='delivery_note',originalTask=original.tasks.find(t=>t.id===taskId),originalAttempt=originalTask.attempts.at(-1),frozen=JSON.parse(originalAttempt.request.user).upstreamSourceTexts;
 let prohibitedCalls=0;globalThis.fetch=()=>{prohibitedCalls++;throw Error('禁止真实网络/模型')};
 const denyPersistence=`export const loadJSONChecked=async()=>{throw Error('禁止AppData持久读取')};export const loadJSON=loadJSONChecked;export const saveJSON=async()=>{throw Error('禁止AppData持久写入')};`;
-const storeBuilt=await build({stdin:{resolveDir:main,contents:"export {validateAgentRunRecords} from './src/core/agentRuntime/store';"},bundle:true,platform:'node',format:'cjs',write:false,plugins:[{name:'完整真实Store只替换外部边界',setup(b){b.onResolve({filter:/^\./},a=>{const key=a.path.replaceAll('\\','/').split('/').at(-1).replace(/\.ts$/,'');if(['models','persist'].includes(key))return{path:key,namespace:'store'};});b.onLoad({filter:/.*/,namespace:'store'},a=>({contents:a.path==='models'?`export {agentFingerprint} from ${JSON.stringify(main+'/src/core/agentRuntime/fingerprint.ts')};`:denyPersistence,loader:'ts',resolveDir:main}));}}]});
+const storeBuilt=await build({logLimit:0,loader:{'.md':'text'},stdin:{resolveDir:main,contents:"export {validateAgentRunRecords} from './src/core/agentRuntime/store';"},bundle:true,platform:'node',format:'cjs',write:false,plugins:[{name:'完整真实Store只替换外部边界',setup(b){b.onResolve({filter:/^\./},a=>{const key=a.path.replaceAll('\\','/').split('/').at(-1).replace(/\.ts$/,'');if(['models','persist'].includes(key))return{path:key,namespace:'store'};});b.onLoad({filter:/.*/,namespace:'store'},a=>({contents:a.path==='models'?completeAgentUnusedModule(`export {agentFingerprint} from ${JSON.stringify(main.replaceAll('\\','/')+'/src/core/agentRuntime/fingerprint.ts')};`,'src/core/agentRuntime/models.ts'):denyPersistence,loader:'ts',resolveDir:main}));}}]});
 const sm={exports:{}};new Function('module','exports','require',storeBuilt.outputFiles[0].text)(sm,sm.exports,require);const realStore=sm.exports;
 realStore.validateAgentRunRecords([original]);
 const mocks={
@@ -21,9 +23,10 @@ const mocks={
   models:`export {agentFingerprint} from ${JSON.stringify(main+'/src/core/agentRuntime/fingerprint.ts')};export const exactAgentModel=(role,key)=>{const h=globalThis.__explanationIntegration;h.resolved={role,key};return{id:'w5gKFyrb',model:'qwen3.5:27b',protocol:'ollama'}};export const safeAgentText=(s,n=60000)=>String(s).slice(0,n);`,
   llm:`export const chatStream=async(card,messages,options)=>{const h=globalThis.__explanationIntegration;if(!h.validatedSubmitted||h.reserves!==1)throw Error('真实Store提交校验必须先于受控模型运输');h.transportCalls++;h.sent={card,messages,options};h.raw=globalThis.__explanationIntegrationReply(JSON.parse(messages[0].text),h.mode);return{text:h.raw,completion:{protocol:'ollama',complete:true,doneReason:'stop',evalCount:321}}};`
 };
+for(const [key,file] of [['models','src/core/agentRuntime/models.ts'],['llm','src/core/services/llm.ts'],['runner','src/core/runner.ts'],['ollama','src/core/services/ollama.ts']])if(mocks[key])mocks[key]=completeAgentUnusedModule(mocks[key],file);
 const helper=path.join(root,'src/core/agentRuntime/explanationReviewScope.ts');
 assert(syncFs.existsSync(helper),'必须加载候选封板helper');
-const built=await build({stdin:{resolveDir:main,contents:"export {reviewAgentText} from './src/core/agentRuntime/contentReview';export {agentTextReviewRequest,agentProfessionalReferences} from './src/core/agentRuntime/content';export {agentExplanationReviewSchema} from './src/core/agentRuntime/explanationReviewScope';"},bundle:true,platform:'node',format:'cjs',write:false,plugins:[{name:'单一helper覆盖及不可外调的边界',setup(b){b.onResolve({filter:/^\./},a=>{const key=a.path.replaceAll('\\','/').split('/').at(-1).replace(/\.ts$/,'');if(mocks[key])return{path:key,namespace:'qa'};if(key==='explanationReviewScope')return{path:helper};let file=path.resolve(a.resolveDir||main,a.path);if(file.startsWith(root))file=path.join(main,path.relative(root,file));for(const ext of ['','.ts','.tsx','/index.ts'])if(syncFs.existsSync(file+ext))return{path:file+ext};});b.onLoad({filter:/.*/,namespace:'qa'},a=>({contents:mocks[a.path],loader:'ts',resolveDir:main}));}}]});
+const built=await build({logLimit:0,loader:{'.md':'text'},stdin:{resolveDir:main,contents:"export {reviewAgentText} from './src/core/agentRuntime/contentReview';export {agentTextReviewRequest,agentProfessionalReferences} from './src/core/agentRuntime/content';export {agentExplanationReviewSchema} from './src/core/agentRuntime/explanationReviewScope';"},bundle:true,platform:'node',format:'cjs',write:false,plugins:[{name:'单一helper覆盖及不可外调的边界',setup(b){b.onResolve({filter:/^\./},a=>{const key=a.path.replaceAll('\\','/').split('/').at(-1).replace(/\.ts$/,'');if(mocks[key])return{path:key,namespace:'qa'};if(key==='explanationReviewScope')return{path:helper};let file=path.resolve(a.resolveDir||main,a.path);if(file.startsWith(root))file=path.join(main,path.relative(root,file));for(const ext of ['','.ts','.tsx','/index.ts'])if(syncFs.existsSync(file+ext))return{path:file+ext};});b.onLoad({filter:/.*/,namespace:'qa'},a=>({contents:mocks[a.path],loader:'ts',resolveDir:main}));}}]});
 const m={exports:{}};new Function('module','exports','require',built.outputFiles[0].text)(m,m.exports,require);const api=m.exports;
 let checks=0;const ok=(v,message)=>{assert(v,message);checks++;},equal=(a,b,message)=>{assert.deepEqual(a,b,message);checks++;};
 const getTask=r=>r.tasks.find(t=>t.id===taskId),getAttempt=r=>getTask(r).attempts.at(-1);
@@ -62,5 +65,5 @@ for(const mode of ['done-pass','done-false','invalid-duplicate','invalid-missing
   equal(settled.tasks.filter(t=>t.id!==taskId),original.tasks.filter(t=>t.id!==taskId),mode+' 其它13任务含script PASS保留');equal(settled.goalSupervisor,original.goalSupervisor,mode+' g全账本保留');equal(settled.limits,original.limits,mode+' limits保留');ok(settled.planningCalls===original.planningCalls,mode+' 纯封包测试未冒充真实预算调用');equal(h.run,before,mode+' 输入run无改写');
   results.push({mode,submittedStore:'PASS',settledStore:'PASS',status:newReview.status,contentRejected:output?.contentRejected??null,rawChars:response.length,controlledTransportCalls:h.transportCalls});
 }
-ok(fixtureRaw===await fs.readFile(fixturePath,'utf8'),'真实fixture未改');ok(prohibitedCalls===0,'0真实App/模型/网络调用');
+ok(fixtureRaw===await readAgentFixture(fixturePath,'utf8'),'真实fixture未改');ok(prohibitedCalls===0,'0真实App/模型/网络调用');
 console.log(JSON.stringify({status:'GREEN',checks,cases:results,fixture:fixturePath,overlayFiles:['src/core/agentRuntime/explanationReviewScope.ts'],boundary:'真实contentReview/Factory/完整Store；受控状态/画布/模型运输。手动在内存构造保存记录，未跑调度器授权或预算入口；旧unknown仍阻止真实执行。',actualAppCalls:0,actualModelCalls:0,networkCalls:prohibitedCalls}));

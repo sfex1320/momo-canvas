@@ -7,9 +7,11 @@ const require = createRequire(import.meta.url);
 const { build } = createRequire(require.resolve('vite/package.json'))('esbuild');
 const result = await build({
   entryPoints: ['src/modules/canvas/PrecisionCutout.tsx'], bundle: true, platform: 'node', format: 'cjs', write: false,
-  loader: {'.css': 'empty'},
+  loader: {'.css': 'empty', '.md': 'text'},
   external: ['react', 'react/jsx-runtime'], logLevel: 'silent',
   plugins: [{ name: '不初始化桌面环境', setup(builder) {
+    builder.onResolve({filter:/\/backgroundSession$/},()=>({path:'backgroundSession',namespace:'手绘静态宿主'}));
+    builder.onLoad({filter:/.*/,namespace:'手绘静态宿主'},()=>({contents:'import {useState,useRef} from "react";export const useBackgroundSession=()=>({useState,useRef,sessionId:0});'}));
     builder.onResolve({ filter: /\/productionTools$/ }, () => ({ path: 'productionTools', namespace: '离线渲染' }));
     builder.onLoad({ filter: /.*/, namespace: '离线渲染' }, () => ({ contents: `export const productionRun = () => { throw Error('静态回归不调用生产工具'); };` }));
   } }],

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {createServer} from './qa/p13-integ-vite.mjs';
 import react from '@vitejs/plugin-react';
-const root=process.cwd(),cacheRoot=path.resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p16-v'),cache=path.join(cacheRoot,'ui'),out=path.resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/p16/v'),port=Number(process.env.MOMO_QA_PORT??1660);
+const root=process.cwd(),cacheRoot=path.resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p16-v'),cache=path.join(cacheRoot,'ui'),out=path.resolve(process.env.MOMO_QA_EVIDENCE??"work/build-cache/qa/test-vector-stacked-source-ui"),port=Number(process.env.MOMO_QA_PORT??1660);
 await fs.mkdir(cache,{recursive:true});for(const key of ['TEMP','TMP','TMPDIR'])process.env[key]=cache;
 // 冷缓存和调度器的独立目录没有 V 阶段产物；按同一真实夹具和参数生成一次。
 const sofaResult=path.resolve(process.env.MOMO_QA_STACKED_SOURCE_RESULT??path.join(cacheRoot,'sofa-after-stacked.json'));

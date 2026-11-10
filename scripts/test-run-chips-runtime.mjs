@@ -6,7 +6,7 @@ import {resolve,join} from 'node:path';
 import {execFileSync} from 'node:child_process';
 
 const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
-const out=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/p13/p13-runchips'),cache=resolve('work/build-cache/p13-runchips');
+const out=resolve(process.env.MOMO_QA_EVIDENCE??"work/build-cache/qa/test-run-chips-runtime"),cache=resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p13-runchips');
 await mkdir(out,{recursive:true});await mkdir(cache,{recursive:true});
 for(const key of ['TEMP','TMP','TMPDIR'])process.env[key]=cache;
 const checks=[],metrics={};

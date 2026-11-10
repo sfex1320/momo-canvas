@@ -7,7 +7,7 @@ import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
-import {createServer} from 'vite';
+import {createServer} from './qa/p13-integ-vite.mjs';
 import {nativePdfRunner,pdfTextTool} from './p12-text-real-native.mjs';
 
 const ROOT=resolve(fileURLToPath(new URL('..',import.meta.url))),BUILD_CACHE=resolve(process.env.MOMO_QA_CACHE??join(ROOT,'work/build-cache/p12x-final')),CACHE=join(BUILD_CACHE,'real-e2e');
@@ -148,11 +148,15 @@ try{
     r.authorizedTextRows=await page.evaluate(()=>window.p12real.authorizedTextRows());
     r.selectedFonts=converted.map(fontSummary);r.warnings.push(...(r.ocr?.beforeMerge??[]).flatMap(i=>i.ocrError?[i.ocrError]:[]));
     addCheck(r,'合并后文字范围有效',!!r.ocr&&r.ocr.afterMerge.every(i=>i.textMode!=='editable'||i.stateActive));
-    const missing=original.filter(t=>!converted.some(c=>normal(c.confirmedText).includes(normal(t.confirmedText))));
     // P17：重复行 = 同文且同位（框 IoU≥0.5）；不同位置的同名文字（如两处「风格」）是合法的两行，不算重复。
     const boxIou=(a,b)=>{const x=Math.max(0,Math.min(a[0]+a[2],b[0]+b[2])-Math.max(a[0],b[0])),y=Math.max(0,Math.min(a[1]+a[3],b[1]+b[3])-Math.max(a[1],b[1])),i=x*y;return i/Math.max(1,a[2]*a[3]+b[2]*b[3]-i);};
+    // P18：两次 OCR 对同一行读法不同时，产品按校对/置信度/裁切仲裁并记录 partsOcrConflict（界面可见、可一键改用另一份）。
+    // 同位置（框 IoU≥0.5）且仲裁记录里含原读法的行算保留，不算丢失；仲裁结果单列在 arbitrated 里，不放宽「丢行」判定。
+    const arbitratedFor=t=>converted.find(c=>c.partsOcrConflict&&boxIou(c.sourceBox,t.sourceBox)>=.5&&[c.partsOcrConflict.previous?.confirmedText,c.partsOcrConflict.incoming?.confirmedText].some(x=>normal(x??'')===normal(t.confirmedText)));
+    const missing=original.filter(t=>!converted.some(c=>normal(c.confirmedText).includes(normal(t.confirmedText)))&&!arbitratedFor(t));
+    const arbitrated=original.filter(t=>!converted.some(c=>normal(c.confirmedText).includes(normal(t.confirmedText)))&&arbitratedFor(t)).map(t=>({before:t.confirmedText,after:arbitratedFor(t).confirmedText,reason:arbitratedFor(t).partsOcrConflict.reason}));
     const duplicateRows=converted.filter((t,n)=>converted.some((c,k)=>k<n&&normal(c.confirmedText)===normal(t.confirmedText)&&boxIou(c.sourceBox,t.sourceBox)>=.5));
-    r.mergeTextIntegrity={before:original.map(t=>t.confirmedText),after:converted.map(t=>t.confirmedText),missing:missing.map(t=>({id:t.id,text:t.confirmedText,box:t.sourceBox})),duplicates:duplicateRows.map(t=>({id:t.id,text:t.confirmedText,box:t.sourceBox}))};
+    r.mergeTextIntegrity={before:original.map(t=>t.confirmedText),after:converted.map(t=>t.confirmedText),missing:missing.map(t=>({id:t.id,text:t.confirmedText,box:t.sourceBox})),arbitrated,duplicates:duplicateRows.map(t=>({id:t.id,text:t.confirmedText,box:t.sourceBox}))};
     addCheck(r,'合并不丢已识别文字（允许截断行接回）',!!r.ocr&&missing.length===0,r.mergeTextIntegrity);
     addCheck(r,'合并后无完全重复文字行',!!r.ocr&&duplicateRows.length===0,r.mergeTextIntegrity.duplicates);
     const redraw=await step(r,name==='uncooperative'?'不听话模型：带字原图与一次局部去字':'听话模型：按图2标注去字并自动采用',()=>page.evaluate(()=>window.p12real.redraw()));
@@ -180,7 +184,8 @@ try{
       const visible=await step(r,'实际去字浮层显示失败原因或模糊提示',async()=>{
        await page.addStyleTag({content:(await Promise.all(['src/styles/theme.css','src/styles/base.css','src/modules/canvas/quickElements.css'].map(p=>readFile(join(ROOT,p),'utf8')))).join('\n')});
        await page.evaluate(async()=>{document.documentElement.dataset.theme='light';await window.p12real.showRepairStatus();});await page.getByRole('button',{name:'去字方式与质量',exact:true}).click();
-       const tip=page.getByRole('tooltip');await tip.waitFor({state:'visible'});const content=await tip.innerText();
+       // P18-W7：该说明含「残字补救」下拉，已从悬停提示改为点击浮层（PopLayer），按浮层定位。
+       const tip=page.locator('.pop-layer').last();await tip.waitFor({state:'visible'});const content=await tip.innerText();
        await page.locator('.pop-layer').last().evaluate(async element=>{await Promise.all(element.getAnimations().map(animation=>animation.finished));});
        await tip.screenshot({path:join(dir,'review-status.png')});r.artifacts.reviewStatus='review-status.png';
        return {content,visible:await tip.isVisible(),messageVisible:!!redraw.result.textRemoval?.message&&await tip.getByText(redraw.result.textRemoval.message,{exact:true}).isVisible()};

@@ -5,7 +5,7 @@ import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import {resolve,join} from 'node:path';
 Error.stackTraceLimit=0;
 const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
-const dir=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/parts-workflow-20261104/p12x-fontpdf/pdf');await mkdir(dir,{recursive:true});
+const dir=resolve(process.env.MOMO_QA_EVIDENCE??"work/build-cache/qa/test-parts-pdf-font-fallback");await mkdir(dir,{recursive:true});
 const font=family=>({family,postScriptName:family.replaceAll(' ',''),label:family,weight:400,style:'normal'});
 const installed=['ToneOZ-Pinyin-WenKai-Medium','SimSun','SimSun Bold','KaiTi','FangSong','SimHei','Microsoft YaHei'].map(font);
 const text={id:'t',color:'#283144',letterSpacingPx:0,align:'left',rotationDeg:0,confirmedText:'限定美好',fontFamily:installed[0].family,fontPostScriptName:installed[0].postScriptName,fontSizePx:40,lineHeightPx:48,baselinePx:35,transform:[1,0,0,1,20,60]};

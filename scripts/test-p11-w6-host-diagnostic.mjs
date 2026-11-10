@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {createRequire} from 'node:module';
 import {pathToFileURL} from 'node:url';
-const root=process.cwd(),out=path.resolve('docs/qa/parts-workflow-20261104/p11-w6'),cache=path.resolve('work/build-cache/p11-w6');
+const root=process.cwd(),out=path.resolve(process.env.MOMO_QA_EVIDENCE??'work/build-cache/qa/p11-host-diagnostic'),cache=path.resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p11-w6');
 const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
 const rows=[];
 for(const phase of ['pre-w4','current']){

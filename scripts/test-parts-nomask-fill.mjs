@@ -5,7 +5,7 @@ import {createRequire} from 'node:module';
 import {resolve,join} from 'node:path';
 import {createServer} from './qa/p13-integ-vite.mjs';
 const require=createRequire(import.meta.url),{chromium}=require(join(process.env.MOMO_QA_NODE_MODULES,'playwright'));
-const dir=resolve('work/build-cache/p11-w2'),origin=`http://[::1]:${process.env.MOMO_QA_PORT??1432}`;
+const dir=resolve(process.env.MOMO_QA_EVIDENCE??'work/build-cache/qa/parts-nomask-fill'),origin=`http://[::1]:${process.env.MOMO_QA_PORT??1432}`;
 await mkdir(dir,{recursive:true});
 const checks=[],errors=[];let browser;
 const server=await createServer({configFile:false,root:process.cwd(),cacheDir:join(dir,'vite-nomask'),optimizeDeps:{entries:[]},server:{watch:{ignored:['**/work/**','**/docs/**','**/src-tauri/**']},host:'::1',port:Number(process.env.MOMO_QA_PORT??1432),strictPort:true,hmr:false},logLevel:'error',plugins:[{name:'nomask-test',configureServer(s){s.middlewares.use((req,res,next)=>{if(req.url!=='/__nomask_test__')return next();res.setHeader('Content-Type','text/html');res.end('<!doctype html><script type="module">import * as client from "/src/core/partsPixelClient.ts";import * as clean from "/src/core/partsClean.ts";window.px={client,clean};</script>');});}}]});

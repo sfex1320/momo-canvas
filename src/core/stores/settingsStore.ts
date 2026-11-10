@@ -1,4 +1,5 @@
 import { normalizeImageRequest } from '../imageRequest';
+import { normalizeOnboarding, type OnboardingUsage } from '../onboarding';
 import { applyCursorStyle, normalizeCursorStyle } from "../cursorTheme";
 import { create } from "zustand";
 import {
@@ -246,10 +247,11 @@ type SettingsState = {
 };
 
 /** 任意来源的部分配置 → 规整为完整 Settings（缺项补默认，槽位/默认键规整为新结构） */
-function normalize(v: Partial<Settings>): Settings {
+function normalize(v: Partial<Settings>, usage: OnboardingUsage = {}): Settings {
   const providers = normalizeProviders(v.models?.providers ?? []);
   const protos = syncPresetProtocols(providers, v.customProtocols ?? []);
   return {
+    onboarding: normalizeOnboarding(v.onboarding, providers, usage),
     codexAllowCredits: v.codexAllowCredits === true,
     modelPickerMode: v.modelPickerMode === "provider" ? "provider" : "flat",
     models: fixDefaults({
@@ -386,6 +388,7 @@ function migrateV1(old: LegacySettingsV1): Partial<Settings> {
 }
 
 let initOnce: Promise<void> | null = null;
+let onboardingUsage: OnboardingUsage = {};
 
 // 把配置里的全部密钥注册给运行日志做脱敏（动态 import 避免模块环）
 void import("./logStore").then(({ registerSecretSource }) => {
@@ -412,33 +415,34 @@ export const useSettings = create<SettingsState>((set, get) => {
         void useLocalGguf.getState().init();
         void useLocalAsr.getState().init();
         let merged: Settings | null = null;
+        // 用量只读迁移；失败记录不算已成功使用，不触发任何模型请求。
+        onboardingUsage = await loadJSON<OnboardingUsage>("usage.json", "v1") ?? {};
         // v4 = v3 + eagle 资产桥配置；v4 不存在时走老链路加载（normalize 自动补 eagle 默认值）
         const v4 = await loadJSON<Partial<Settings>>("settings.json", "v4");
         if (v4) {
-          merged = normalize(v4);
+          merged = normalize(v4, onboardingUsage);
         } else {
           const v3 = await loadJSON<Partial<Settings>>("settings.json", "v3");
           if (v3) {
-            merged = normalize(v3);
+            merged = normalize(v3, onboardingUsage);
           } else {
             // v3 不存在时依次回退：v2 → v1 → 上次自动备份（升级/异常后的兜底恢复）
             const v2 = await loadJSON<{ models?: LegacyModelsV2 } & Partial<Omit<Settings, "models">>>("settings.json", "v2");
             if (v2) {
-              merged = normalize({ ...v2, models: undefined });
-              merged = { ...merged, models: migrateModelsV2(v2.models ?? { cards: [], defaults: {} }) };
+              merged = normalize({ ...v2, models: migrateModelsV2(v2.models ?? { cards: [], defaults: {} }) }, onboardingUsage);
             } else {
               const v1 = await loadJSON<LegacySettingsV1>("settings.json", "v1");
-              if (v1) merged = normalize(migrateV1(v1));
+              if (v1) merged = normalize(migrateV1(v1), onboardingUsage);
               else {
                 const bak = await loadJSON<Partial<Settings>>("settings.backup.json", "v4");
-                if (bak) merged = normalize(bak);
+                if (bak) merged = normalize(bak, onboardingUsage);
               }
             }
             if (merged) void encryptKeysForDisk(merged).then((d) => saveJSON("settings.json", "v4", d));
           }
         }
         // 加载后把 dpapi: 密文 Key 解回明文（换机器/用户解不开 → 保留密文 + toast 提示重填）
-        let final = (merged ? await decryptKeysFromDisk(merged) : null) ?? DEFAULT_SETTINGS;
+        let final = (merged ? await decryptKeysFromDisk(merged) : null) ?? normalize(DEFAULT_SETTINGS, onboardingUsage);
         // 首次没有任何 ASR 默认时，可直接使用已在本机安装的模型；不改已有网络/本地选择。
         await useLocalAsr.getState().init();
         const localAsrModels = useLocalAsr.getState().status?.models ?? [];
@@ -449,14 +453,14 @@ export const useSettings = create<SettingsState>((set, get) => {
         applyCursorStyle(final.cursorStyle);
         applyGpu(final.gpuBoost);
         set({ settings: final, loaded: true });
-        if (adoptLocalAsr) commit(final);
+        if (adoptLocalAsr || !v4?.onboarding) commit(final);
         // 每次启动写一份备份（同样加密落盘），任何升级/迁移出问题都能从备份找回
         if (merged) void encryptKeysForDisk(final).then((d) => saveJSON("settings.backup.json", "v4", d));
       })()),
 
     importSettings: (raw) => {
       if (!raw || typeof raw !== "object") throw new Error("配置文件格式不正确");
-      const next = normalize(raw as Partial<Settings>);
+      const next = normalize(raw as Partial<Settings>, onboardingUsage);
       applyTheme(next.theme);
       applyCursorStyle(next.cursorStyle);
       applyGpu(next.gpuBoost);

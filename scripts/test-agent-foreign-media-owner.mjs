@@ -1,3 +1,4 @@
+const { agentEvidenceDir, readAgentFixture, readAgentFixtureSync } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import assert from 'node:assert/strict';
@@ -6,7 +7,7 @@ import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 
 // 只抽取真实宿主守卫和指纹函数；事务及全部纯依赖直接 bundle 项目源码。
-const root = path.resolve(process.env.MOMO_AGENT_OUTPUT_ROOT || 'work/agent-runs/20261018-v2-open-source/foreign-media-owner-multi-checks');
+const root = path.resolve(process.env.MOMO_QA_EVIDENCE ?? process.env.MOMO_AGENT_OUTPUT_ROOT ?? 'work/build-cache/qa/foreign-media-owner');
 const candidateRoot=process.env.MOMO_AGENT_CANDIDATE_ROOT&&path.resolve(process.env.MOMO_AGENT_CANDIDATE_ROOT),replacementPath=candidateRoot?path.join(candidateRoot,'src/core/agentRuntime/assetReplacement.ts'):path.resolve('src/core/agentRuntime/assetReplacement.ts');
 const dir = path.join(root, 'checks');
 const req = createRequire(path.resolve('package.json'));
@@ -31,7 +32,7 @@ export {createAgentOutputReplacer,validateAgentAssetReplacementRecord,agentCommi
 ${fingerprintFunction}
 ${ownerFunction}
 `;
-const built = await esbuild.build({ stdin: { contents: entry, loader: 'ts', resolveDir: process.cwd() }, bundle: true, write: false, platform: 'node', format: 'esm', plugins:candidateRoot?[{name:'限定替换候选源',setup(build){build.onLoad({filter:/assetReplacement\.ts$/},async args=>path.resolve(args.path)===path.resolve('src/core/agentRuntime/assetReplacement.ts')?{contents:await fs.readFile(replacementPath,'utf8'),loader:'ts',resolveDir:path.dirname(args.path)}:undefined);}}]:[] });
+const built = await esbuild.build({logLimit:0,loader:{'.md':'text'}, stdin: { contents: entry, loader: 'ts', resolveDir: process.cwd() }, bundle: true, write: false, platform: 'node', format: 'esm', plugins:candidateRoot?[{name:'限定替换候选源',setup(build){build.onLoad({filter:/assetReplacement\.ts$/},async args=>path.resolve(args.path)===path.resolve('src/core/agentRuntime/assetReplacement.ts')?{contents:await fs.readFile(replacementPath,'utf8'),loader:'ts',resolveDir:path.dirname(args.path)}:undefined);}}]:[] });
 const moduleFile = path.join(dir, 'source.mjs');
 await fs.writeFile(moduleFile, built.outputFiles[0].text);
 const api = await import(pathToFileURL(moduleFile).href);
@@ -65,7 +66,7 @@ async function fixture(name) {
   let writes = 0, undo = 0, locked = false, interrupt = '', afterSave, selectedCaptured; 
   const read = async id => {
     assert(assets[id], '隔离资产不存在：' + id);
-    const bytes = await fs.readFile(assets[id].path);
+    const bytes = await readAgentFixture(assets[id].path);
     if (assets[id].kind === 'video') return structuredClone({ ...assets[id], sha256: hash(bytes), durationSec: 1 });
     assert(bytes.subarray(0, 8).equals(png.subarray(0, 8)), '隔离 PNG 文件头错误');
     return structuredClone({ ...assets[id], width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20), sha256: hash(bytes) });
@@ -85,8 +86,8 @@ async function fixture(name) {
   return {
     isolationAcquire,isolationIdle,assets, read, board, get replacer(){return replacer;}, get run() { return run; }, get task() { return run.tasks[0]; }, get writes() { return writes; }, get undo() { return undo; }, get locked() { return locked; },
     set interrupt(value) { interrupt = value; }, set afterSave(value){afterSave=value;}, set selectedCaptured(value){selectedCaptured=value;},
-    saveBoard:ports.flushBoards, async cold(){run=JSON.parse(await fs.readFile(path.join(folder,'run.json'),'utf8'));Object.assign(board,JSON.parse(await fs.readFile(path.join(folder,'board.json'),'utf8')));replacer=api.createAgentOutputReplacer(ports);},
-    async legacyJSON(){const value=JSON.parse(await fs.readFile(path.join(folder,'run.json'),'utf8'));delete value.assetReplacement.retainedOutputs;await fs.writeFile(path.join(folder,'run.json'),JSON.stringify(value));},
+    saveBoard:ports.flushBoards, async cold(){run=JSON.parse(await readAgentFixture(path.join(folder,'run.json'),'utf8'));Object.assign(board,JSON.parse(await readAgentFixture(path.join(folder,'board.json'),'utf8')));replacer=api.createAgentOutputReplacer(ports);},
+    async legacyJSON(){const value=JSON.parse(await readAgentFixture(path.join(folder,'run.json'),'utf8'));delete value.assetReplacement.retainedOutputs;await fs.writeFile(path.join(folder,'run.json'),JSON.stringify(value));},
     async adopt(oldAssetId = 'old', newAssetId = 'external') { return replacer.replace({ runId: 'run', taskId: 'producer', oldAssetId, newAssetId, reason: '明确采用隔离外部图库原资产', signal: signal() }); },
     check(media, r = run, t = r.tasks[0]) { return api.assertAgentForeignGroupMediaOwner(r, t, media); },
   };
@@ -237,7 +238,7 @@ await test('Comfy保留输出也核完整committed.after列表，缺失/重排/�
 });
 
 // 原controller真实prepared持久JSON后重建controller；不模拟phase/供应商回执。
-async function preparedMixed(name){const f=await comfyFixture(name);f.board.nodes[0].data.textOut='已有Comfy文字输出';await f.saveBoard();f.interrupt='prepared';await assert.rejects(f.adopt(),/受控阶段中断：prepared/);f.interrupt='';const disk=JSON.parse(await fs.readFile(path.join(dir,name,'run.json'),'utf8'));assert.equal(disk.assetReplacement.phase,'prepared');assert.equal(f.undo,0);await f.cold();assert.deepEqual(f.run,disk);return f;}
+async function preparedMixed(name){const f=await comfyFixture(name);f.board.nodes[0].data.textOut='已有Comfy文字输出';await f.saveBoard();f.interrupt='prepared';await assert.rejects(f.adopt(),/受控阶段中断：prepared/);f.interrupt='';const disk=JSON.parse(await readAgentFixture(path.join(dir,name,'run.json'),'utf8'));assert.equal(disk.assetReplacement.phase,'prepared');assert.equal(f.undo,0);await f.cold();assert.deepEqual(f.run,disk);return f;}
 await test('Comfy混合输出真实prepared JSON冷恢复原ID，保留图片视频文字和旧账本',async()=>{const f=await preparedMixed('mixed-cold-valid'),id=f.run.assetReplacement.id,before=structuredClone(f.board.nodes[0].data),old=structuredClone(f.task);await f.replacer.recover('run','finish',signal());assert.equal(f.run.assetReplacement.id,id);assert.equal(f.run.assetReplacement.phase,'committed');assert.deepEqual(f.board.nodes[0].data.videoResults,before.videoResults);assert.equal(f.board.nodes[0].data.textOut,before.textOut);assert.deepEqual(f.board.nodes[0].data.results,[...before.results,f.assets.external.path]);assert.deepEqual(f.task.attempts,old.attempts);assert.deepEqual(f.task.outputAssetIds,['external','sibling','sibling-video']);await f.replacer.verifyCommitted('run',signal());});
 for(const field of ['textOut','videoResults'])await test('Comfy prepared冷恢复未选'+field+'漂移必须冲突且零CAS/零终态写',async()=>{const f=await preparedMixed('mixed-cold-drift-'+field);if(field==='textOut')f.board.nodes[0].data.textOut='本轮之外的编辑';else f.board.nodes[0].data.videoResults=[...f.board.nodes[0].data.videoResults,...f.board.nodes[0].data.videoResults];const before=stable(f.run),board=stable(f.board),writes=f.writes,undo=f.undo,state=await f.replacer.inspect('run');let recoveryError;try{await f.replacer.recover('run','finish',signal());}catch(e){recoveryError=String(e);}await fs.writeFile(path.join(dir,'mixed-cold-drift-'+field,'actual.json'),JSON.stringify({inspect:state.position,recoveryError,afterPhase:f.run.assetReplacement.phase,undoBefore:undo,undoAfter:f.undo,writesBefore:writes,writesAfter:f.writes}));assert.equal(state.position,'conflict','不得将未选输出漂移当原prepared-before');assert(recoveryError&&/未选|输出|冲突/.test(recoveryError),'漂移不得finish成功');assert.equal(f.undo,undo);assert.equal(f.writes,writes);assert.equal(stable(f.run),before);assert.equal(stable(f.board),board);});
 await test('普通Comfy prepared发布后未选文字变化在输出CAS前拒绝',async()=>{const f=await comfyFixture('mixed-normal-drift');f.board.nodes[0].data.textOut='已有文字';f.afterSave=r=>{if(r.assetReplacement?.phase==='prepared')f.board.nodes[0].data.textOut='发布间隙的外部编辑';};await assert.rejects(f.adopt(),/未选|输出/);assert.equal(f.undo,0);assert.equal(f.run.assetReplacement.phase,'prepared');assert.equal(f.board.nodes[0].data.textOut,'发布间隙的外部编辑');});

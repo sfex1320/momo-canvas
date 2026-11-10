@@ -1,14 +1,15 @@
+const { agentEvidenceDir, readAgentFixture, readAgentFixtureSync } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {pathToFileURL} from 'node:url';
 import {createHash,randomUUID} from 'node:crypto';
-const root=process.cwd(),base='work/agent-runs/20261025-comfy-candidates-native';
+const root=process.cwd(),base=agentEvidenceDir('output-revalidation');
 const out=path.resolve(process.argv.find(v=>v.startsWith('--out='))?.slice(6)??base+'/revalidation-red');await fs.mkdir(out,{recursive:true});
-const captured=JSON.parse(await fs.readFile(base+'/initial-read.json','utf8')).fixture;
+const captured=JSON.parse(await readAgentFixture("work/agent-runs/20261025-comfy-candidates-native/initial-read.json",'utf8')).fixture;
 const require=createRequire(path.join(root,'package.json')),esbuild=createRequire(require.resolve('vite'))('esbuild');
-const built=await esbuild.build({stdin:{resolveDir:root,contents:"export {createAgentOutputReplacer,hasPendingAgentAssetReplacement} from './src/core/agentRuntime/assetReplacement';"},bundle:true,write:false,platform:'node',format:'esm'});
+const built=await esbuild.build({logLimit:0,loader:{'.md':'text'},stdin:{resolveDir:root,contents:"export {createAgentOutputReplacer,hasPendingAgentAssetReplacement} from './src/core/agentRuntime/assetReplacement';"},bundle:true,write:false,platform:'node',format:'esm'});
 const modulePath=path.join(out,'actual-source.mjs');await fs.writeFile(modulePath,built.outputFiles[0].text,{flag:'wx'});
 const canonical=v=>JSON.stringify(v,(_k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.entries(x).filter(([,v])=>v!==undefined).sort(([a],[b])=>a.localeCompare(b))):x),signal=()=>new AbortController().signal;
 async function fixture(){

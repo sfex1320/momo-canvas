@@ -13,7 +13,7 @@ const file=path.join(out,'stage-cache-api.mjs');await fs.writeFile(file,bundle.o
 const api=await import(pathToFileURL(file).href+'?'+Date.now()),rows=[],skips=[],failures=[],caseResults=[];
 const selection=stageCacheSelection(),caseOut=path.resolve(process.env.MOMO_QA_OUT??out),caseRunId=process.env.MOMO_QA_STAGE_CACHE_CHILD?process.env.MOMO_QA_STAGE_CACHE_RUN_ID??randomUUID():randomUUID();
 await fs.mkdir(caseOut,{recursive:true});let activeCase,executionError,unitExecuted=false;
-const evidence=path.resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/p14/v1');await fs.mkdir(evidence,{recursive:true});
+const evidence=path.resolve(process.env.MOMO_QA_EVIDENCE??"work/build-cache/qa/test-vector-structured-stage-cache");await fs.mkdir(evidence,{recursive:true});
 const resultFile=path.join(evidence,process.argv.includes('--unit')?'stage-cache-unit.json':process.env.MOMO_QA_FIXTURE?'stage-cache-'+process.env.MOMO_QA_FIXTURE+'.json':'stage-cache-results.json');
 let saveTail=Promise.resolve();const save=()=>{const json=JSON.stringify({unit:true,rows,skips,failures,unitExecuted,caseRunId,executionError,cases:caseResults,...(selection.sharded?{shard:{index:selection.index,count:selection.count}}:{})},null,2),cases=JSON.stringify(caseResults,null,2);saveTail=saveTail.then(async()=>{await fs.writeFile(resultFile,json);await fs.writeFile(path.join(caseOut,'case-results.json'),cases);});return saveTail;};
 const compare=(a,b,label)=>{for(const key of ['svg','plan','parts','metrics'])assert.equal(typeof a[key]==='string'?a[key]:JSON.stringify(a[key]),typeof b[key]==='string'?b[key]:JSON.stringify(b[key]),label+' / '+key+' 必须逐字节一致');};

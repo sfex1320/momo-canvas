@@ -1,12 +1,13 @@
+const { agentEvidenceDir, readAgentFixture } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {createRequire} from 'node:module';
-const dir='work/agent-runs/20261018-v2-open-source/native-consumer-batch-checks';
+const dir=agentEvidenceDir('native-consumer-batch');
 await fs.mkdir(dir,{recursive:true});
 const req=createRequire(path.resolve('package.json')),esbuild=createRequire(req.resolve('vite'))('esbuild');
-const built=await esbuild.build({stdin:{resolveDir:process.cwd(),contents:"export * from './src/core/agentRuntime/inputRebind';export * from './src/core/agentRuntime/inputRebindPolicy';export {PROTO_PRESETS,presetProtoId} from './src/core/protoPresets';export {semanticSignature} from './src/core/canvasTask/plan';export {recoverAgentRuns} from './src/core/agentRuntime/plan';export {planAgentConsumerReplacement} from './src/core/agentRuntime/incrementalPlan';"},bundle:true,write:false,platform:'node',format:'esm'});
+const built=await esbuild.build({logLimit:0,loader:{'.md':'text'},stdin:{resolveDir:process.cwd(),contents:"export * from './src/core/agentRuntime/inputRebind';export * from './src/core/agentRuntime/inputRebindPolicy';export {PROTO_PRESETS,presetProtoId} from './src/core/protoPresets';export {semanticSignature} from './src/core/canvasTask/plan';export {recoverAgentRuns} from './src/core/agentRuntime/plan';export {planAgentConsumerReplacement} from './src/core/agentRuntime/incrementalPlan';"},bundle:true,write:false,platform:'node',format:'esm'});
 const file=path.resolve(dir+'/source.mjs');await fs.writeFile(file,built.outputFiles[0].text);const api=await import('file:///'+file.replaceAll('\\','/'));
 const canonical=v=>JSON.stringify(v,(_,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.entries(x).filter(([,v])=>v!==undefined).sort(([a],[b])=>a.localeCompare(b))):x);
 const hash=v=>createHash('sha256').update(Buffer.isBuffer(v)?v:canonical(v)).digest('hex'),signal=()=>new AbortController().signal;

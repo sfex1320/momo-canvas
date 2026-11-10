@@ -1,3 +1,4 @@
+const { agentEvidenceDir, readAgentFixture } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 // 原MediaTools工厂/真实动态导入适配/原Runtime和组事务；本地PNG/JSON，零App/模型。
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -6,10 +7,10 @@ import {createRequire} from 'node:module';
 import {pathToFileURL} from 'node:url';
 import {createHash} from 'node:crypto';
 
-const root=process.cwd(),main='G:/Project/momo智能画布';
+const root=process.cwd(),main=process.cwd().replaceAll('\\','/');
 const label=process.argv.find(a=>a.startsWith('--label='))?.slice(8)??'green';
 assert(/^[a-z0-9_-]+$/.test(label));
-const dir=path.join(root,'work/agent-runs/20261022-conversation-group-reference-guard',label);
+const dir=path.join(agentEvidenceDir('group-reference-turn-guard'),label);
 await fs.mkdir(dir,{recursive:true});
 const require=createRequire(main+'/package.json'),ts=require('typescript'),esbuild=createRequire(require.resolve('vite'))('esbuild');
 const tests=[],signal=()=>new AbortController().signal,sha=value=>createHash('sha256').update(value).digest('hex');
@@ -20,7 +21,7 @@ async function originalFixture(kind){
   let source=await fs.readFile(path.join(main,'scripts/test-agent-group-reference-'+name+'.mjs'),'utf8');
   const marker=kind==='video'?'\nconst tests=[];':'\nlet actualToolReceipt;';
   assert(source.includes(marker));source=source.slice(0,source.indexOf(marker));
-  const oldDir="const dir=path.join(root,'work/agent-runs/20261019-assistant-convergence/static-group-reference-"+name+"-worker',label);";
+  const oldDir="const dir=path.join(agentEvidenceDir('group-reference-"+name+"'),label);";
   assert(source.includes(oldDir));
   source=source.replace("label=process.argv.find(v=>v.startsWith('--out='))?.slice(6)","label='turn-guard'")
     .replace(oldDir,'const dir='+JSON.stringify(path.join(dir,kind+'-fixture'))+';');
@@ -50,11 +51,11 @@ const declarations=['withInputController','applyAgentGroupInputs'].map(name=>{
 const runtimeBuild=await esbuild.transform(`const h=()=>globalThis.__groupReferenceTurnRuntime;
 const controllers=new Map(),inputControllers=new Map(),running=new Set(),locks=new Set();
 const getAgentRun=id=>h().getRun(id);
-const hasPendingAgentOutputConsumer=()=>false,hasPendingAgentVideoDurationUpdate=()=>false,hasPendingAgentImageSizeUpdate=()=>false,hasPendingAgentSeedUpdate=()=>false,hasPendingAgentGroupInput=()=>true;
+const hasPendingAgentOutputConsumer=()=>false,hasPendingAgentVideoDurationUpdate=()=>false,hasPendingAgentImageSizeUpdate=()=>false,hasPendingAgentSeedUpdate=()=>false,hasPendingAgentComfyParameterUpdate=()=>false,hasPendingAgentGroupInput=()=>true;
 const groupInputAdopter={apply:(...a)=>h().adopter.apply(...a),verifyCommitted:(...a)=>h().adopter.verifyCommitted(...a)};
 ${declarations}`,{loader:'ts',format:'esm'});
 const runtimeFile=path.join(dir,'original-runtime.mjs');await fs.writeFile(runtimeFile,runtimeBuild.code,{flag:'wx'});runtime=await import(pathToFileURL(runtimeFile).href);
-const build=await esbuild.build({stdin:{contents:"export * from './src/core/capability/index';export * from './src/core/agentRuntime/conversationMediaTools';",loader:'ts',resolveDir:root},bundle:true,write:false,format:'esm',platform:'node',plugins:[{name:'原能力零模型端口',setup(b){
+const build=await esbuild.build({logLimit:0,loader:{'.md':'text'},stdin:{contents:"export * from './src/core/capability/index';export * from './src/core/agentRuntime/conversationMediaTools';",loader:'ts',resolveDir:root},bundle:true,write:false,format:'esm',platform:'node',plugins:[{name:'原能力零模型端口',setup(b){
   b.onResolve({filter:/.*/},a=>a.kind==='dynamic-import'?{path:a.path,external:true}:undefined);
   b.onResolve({filter:/\/budget$/},()=>({path:'budget',namespace:'blocked'}));
   b.onLoad({filter:/.*/,namespace:'blocked'},()=>({contents:"export const budgetGate=()=>{throw Error('不得调用模型或收费')};"}));

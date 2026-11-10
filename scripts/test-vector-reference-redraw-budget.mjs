@@ -4,7 +4,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
-const out = process.env.MOMO_QA_EVIDENCE?path.join(process.env.MOMO_QA_EVIDENCE,'occlusion-budget-result.json'):'work/agent-runs/20261027-vector-closeout/reference-redraw/budget-fix/occlusion-budget-result.json';
+const out = process.env.MOMO_QA_EVIDENCE?path.join(process.env.MOMO_QA_EVIDENCE,'occlusion-budget-result.json'):"work/build-cache/qa/test-vector-reference-redraw-budget";
 if (isMainThread) {
   await fs.mkdir(path.dirname(out),{recursive:true});
   const req=createRequire(import.meta.url), ts=req('typescript');

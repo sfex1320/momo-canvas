@@ -4,7 +4,7 @@ import {createRequire} from 'node:module';
 import {mkdtemp,writeFile,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
-let require=createRequire(import.meta.url);try{require.resolve('vite/package.json')}catch{require=createRequire('G:/Project/momo智能画布/package.json')}const {build}=createRequire(require.resolve('vite/package.json'))('esbuild');
+let require=createRequire(import.meta.url);try{require.resolve('vite/package.json')}catch{require=createRequire((process.cwd()+"/package.json"))}const {build}=createRequire(require.resolve('vite/package.json'))('esbuild');
 const dependencyRoot=process.env.MOMO_TEST_DEPENDENCY_ROOT?resolve(process.env.MOMO_TEST_DEPENDENCY_ROOT):process.cwd();
 const q={calls:[],board:{activeId:'board',nodes:[],edges:[]},runs:[],agent:{conversationId:'chat',messages:[],autonomousPrefs:{mode:'autonomous',limits:{maxCalls:12,maxCost:10,allowUnknownCost:false},modelAdmissionIntervalMs:0}},updates:[]};
 q.agent.updateMsg=(id,value)=>q.updates.push([id,value]);globalThis.__conversationQA=q;
@@ -21,7 +21,7 @@ const mocks={
 };
 const dir=await mkdtemp(join(tmpdir(),'momo-conversation-'));
 try{
- const bundle=await build({entryPoints:[resolve('src/core/agentRuntime/conversation.ts')],bundle:true,platform:'node',format:'cjs',write:false,plugins:[{name:'只隔离外部边界',setup(b){b.onResolve({filter:/.*/},a=>{if(!a.importer.endsWith('conversation.ts'))return;if(Object.hasOwn(mocks,a.path))return {path:a.path,namespace:'qa'};if(['../agentTurn','../agentProtocol'].includes(a.path))return {path:resolve(dependencyRoot,'src/core',a.path.slice(3)+'.ts')};});b.onLoad({filter:/.*/,namespace:'qa'},a=>({contents:mocks[a.path],loader:'js'}));}}]});
+ const bundle=await build({logLimit:0,loader:{'.md':'text'},entryPoints:[resolve('src/core/agentRuntime/conversation.ts')],bundle:true,platform:'node',format:'cjs',write:false,plugins:[{name:'只隔离外部边界',setup(b){b.onResolve({filter:/.*/},a=>{if(!a.importer.endsWith('conversation.ts'))return;if(Object.hasOwn(mocks,a.path))return {path:a.path,namespace:'qa'};if(['../agentTurn','../agentProtocol'].includes(a.path))return {path:resolve(dependencyRoot,'src/core',a.path.slice(3)+'.ts')};});b.onLoad({filter:/.*/,namespace:'qa'},a=>({contents:mocks[a.path],loader:'js'}));}}]});
  const file=join(dir,'conversation.cjs');await writeFile(file,bundle.outputFiles[0].contents);const m=require(file);
 
  let passed=0;const failures=[],check=async(name,fn)=>{try{await fn();passed++;console.log('PASS '+name);}catch(e){failures.push({name,error:String(e)});console.log('FAIL '+name+': '+String(e));}};

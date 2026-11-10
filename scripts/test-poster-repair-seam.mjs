@@ -6,7 +6,7 @@ import {createServer} from 'node:http';
 const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
 const {createCanvas,loadImage}=require(join(process.env.MOMO_QA_NODE_MODULES,'@napi-rs/canvas'));
 const {chromium}=require(join(process.env.MOMO_QA_NODE_MODULES,'playwright'));
-const dir=resolve(process.env.MOMO_QA_EVIDENCE??'work/build-cache/qa/p9g/seam'),cache=resolve('work/build-cache/qa/p9g/seam-modules');
+const dir=resolve(process.env.MOMO_QA_EVIDENCE??'work/build-cache/qa/p9g/seam'),cache=resolve(process.env.MOMO_QA_CACHE??'work/build-cache/qa/p9g/seam-modules');
 await mkdir(dir,{recursive:true});await mkdir(cache,{recursive:true});
 const built=await build({entryPoints:['src/core/poster/modelRepair.ts'],bundle:true,platform:'node',format:'cjs',write:false});
 await writeFile(join(cache,'model.cjs'),built.outputFiles[0].contents);const q=require(join(cache,'model.cjs'));
@@ -75,7 +75,7 @@ await check('operation=replace不做边界色调校正，整层候选像素保�
 });
 await check('Chromium 4096²、50%面积蒙版校正耗时<1.5秒',async()=>{
  const b=await build({entryPoints:['src/core/poster/modelRepair.ts'],bundle:true,platform:'browser',format:'esm',write:false});
- const server=createServer((req,res)=>{res.setHeader('Content-Type',req.url==='/model.js'?'text/javascript':'text/html');res.end(req.url==='/model.js'?b.outputFiles[0].contents:'<html><meta charset="utf-8"><script type="module">import {harmonizeRepairPatch} from "/model.js";window.harmonize=harmonizeRepairPatch;</script></html>');});await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ const server=createServer((req,res)=>{res.setHeader('Content-Type',req.url==='/model.js'?'text/javascript':'text/html');res.end(req.url==='/model.js'?b.outputFiles[0].contents:'<html><meta charset="utf-8"><script type="module">import {harmonizeRepairPatch} from "/model.js";window.harmonize=harmonizeRepairPatch;</script></html>');});await new Promise(r=>server.listen(Number(process.env.MOMO_QA_PORT??1960),'127.0.0.1',r));
  const browser=await chromium.launch({headless:true}),page=await browser.newPage();try{
   await page.goto(`http://127.0.0.1:${server.address().port}`);await page.waitForFunction(()=>typeof window.harmonize==='function',{},{timeout:3000});
   metrics.performance=await page.evaluate(()=>{const w=4096,h=4096,n=w*h,o=new Uint8ClampedArray(n*4),g=new Uint8ClampedArray(n*4),m=new Uint8ClampedArray(n*4);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=(y*w+x)*4,v=80+Math.round(50*x/w),bias=20-15*x/w;o[i]=o[i+1]=o[i+2]=v;g[i]=g[i+1]=g[i+2]=v+bias;o[i+3]=g[i+3]=m[i+3]=255;if(x>=1024&&x<3072)m[i]=m[i+1]=m[i+2]=255;}

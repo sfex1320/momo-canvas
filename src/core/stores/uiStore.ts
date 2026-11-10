@@ -1,5 +1,7 @@
 import {useRunTasks,configureRunTaskNotifications,isRunTaskError,markRunViewed,runTaskLabel,type RunTask,type RunCompletion} from "../runControl";
 import { compactError } from "../errorText";
+import { isOnboardingError } from "../onboarding";
+import { configureBrowserStorageNotifications } from "../browserStorage";
 import { create } from "zustand";
 import { uid } from "../utils";
 import { humanizeError } from "../errorHelp";
@@ -91,6 +93,8 @@ type UiState = {
   galleryOpen: boolean;
   settingsOpen: boolean;
   settingsTab: string;
+  onboardingOpen: boolean;
+  settingsProviderCreate: boolean;
   /** 设置里的服务商编辑浮出面板是否打开（主窗口需要让位左移） */
   sideEditorOpen: boolean;
   templateMgrOpen: boolean;
@@ -171,6 +175,8 @@ type UiState = {
   setGalleryOpen: (v: boolean) => void;
   openSettings: (tab?: string) => void;
   closeSettings: () => void;
+  openOnboarding: () => void;
+  closeOnboarding: () => void;
   setSideEditorOpen: (v: boolean) => void;
   setTemplateMgr: (v: boolean, editId?: string | null) => void;
   setSkillMgrOpen: (v: boolean) => void;
@@ -219,6 +225,8 @@ export const useUi = create<UiState>((set) => ({
   galleryOpen: false,
   settingsOpen: false,
   settingsTab: "models",
+  onboardingOpen: false,
+  settingsProviderCreate: false,
   sideEditorOpen: false,
   templateMgrOpen: false,
   templateMgrEdit: null,
@@ -272,7 +280,9 @@ export const useUi = create<UiState>((set) => ({
     set((s) => (s.genPanelSuppressed === v ? s : { genPanelSuppressed: v })),
   setGalleryOpen: (v) => set({ galleryOpen: v }),
   openSettings: (tab) => set({ settingsOpen: true, ...(tab ? { settingsTab: tab } : {}) }),
-  closeSettings: () => set({ settingsOpen: false, sideEditorOpen: false }),
+  closeSettings: () => set({ settingsOpen: false, sideEditorOpen: false, settingsProviderCreate: false }),
+  openOnboarding: () => set({ onboardingOpen: true, settingsOpen: false, sideEditorOpen: false, errlogOpen: false }),
+  closeOnboarding: () => set({ onboardingOpen: false }),
   setSideEditorOpen: (v) => set({ sideEditorOpen: v }),
   setTemplateMgr: (v, editId) => set({ templateMgrOpen: v, templateMgrEdit: v ? (editId ?? null) : null }),
   setSkillMgrOpen: (v) => set({ skillMgrOpen: v }),
@@ -354,6 +364,7 @@ export const useUi = create<UiState>((set) => ({
   toast: (msg, type = "info", action) => {
     msg = compactError(msg);
     if(type==='err'&&!action&&isRunTaskError(msg))return;
+    if(type==='err'&&isOnboardingError(msg))action={label:'打开新手引导',run:()=>useUi.getState().openOnboarding()};
     const id = uid(6);
     const runs=[...new Set(Object.values(useRunTasks.getState().tasks).map(t=>t.runId))];
     set((s) => ({ toasts: [...s.toasts, { id, msg, type, action,runId:!action&&runs.length===1?runs[0]:undefined }] }));
@@ -372,7 +383,7 @@ export const useUi = create<UiState>((set) => ({
       errlog: [{ id: uid(6), time: Date.now(), source, message: full }, ...s.errlog].slice(0, 100),
       errlogUnread: s.errlogOpen ? s.errlogUnread : s.errlogUnread + 1,
     }));
-    if(!options?.silent&&!isRunTaskError(message))useUi.getState().toast(`${source}：${tip ?? message}`, "err");
+    if(!options?.silent&&!isRunTaskError(message))useUi.getState().toast(`${source}：${tip ?? message}`, "err", isOnboardingError(message)?{label:'打开新手引导',run:()=>useUi.getState().openOnboarding()}:undefined);
     notifyError(source);
   },
 
@@ -384,6 +395,8 @@ export const toast = (msg: string, type?: Toast["type"]) => useUi.getState().toa
 
 /** 运行类报错统一入口：写入报错中心（点错误弹窗可查看历史） */
 export const pushError = (source: string, message: string, options?: {silent: boolean}) => useUi.getState().pushError(source, message, options);
+
+configureBrowserStorageNotifications(() => pushError("浏览器预览保存", "浏览器预览存储已满，本次画布未保存。桌面版不受影响；可删掉大图或换用桌面版。"));
 
 useRunTasks.subscribe(s=>{for(const id of runningMediaEdits.keys())if(!Object.values(s.tasks).some(t=>t.nodeId===id))runningMediaEdits.delete(id);});
 
@@ -413,7 +426,7 @@ configureRunTaskNotifications({
     const viewing=rows.every(row=>row.viewed),elapsed=Math.max(...rows.map(row=>row.finishedAt-row.startedAt));
     const msg=rows.length===1?`${runTaskTitle(rows[0])}${failed.length?`失败：${compactError(rows[0].error??'任务未完成')}`:'已完成'}`:
       `${rows.length} 项任务结束 · ${rows.length-failed.length} 项完成${failed.length?` · ${failed.length} 项失败：${compactError(failed[0].error??'请查看报错中心')}`:''}`;
-    ui.toast(viewing?`${msg} · 用时 ${Math.round(elapsed/1000)} 秒`:msg,failed.length?'err':'ok',viewing?undefined:{label:'查看',run:()=>{if(rows.length===1)useUi.getState().navigateRun(rows[0]);else useUi.setState(s=>({runWindowRequest:s.runWindowRequest+1}));}});
+    ui.toast(viewing?`${msg} · 用时 ${Math.round(elapsed/1000)} 秒`:msg,failed.length?'err':'ok',failed.some(row=>isOnboardingError(row.error??''))?{label:'打开新手引导',run:()=>useUi.getState().openOnboarding()}:viewing?undefined:{label:'查看',run:()=>{if(rows.length===1)useUi.getState().navigateRun(rows[0]);else useUi.setState(s=>({runWindowRequest:s.runWindowRequest+1}));}});
   },
 });
 function runTaskTitle(task:RunTask){return runTaskLabel(task.title||task.kind);}

@@ -1,26 +1,29 @@
+const { withAgentSignatureMock } = await import('file:///' + process.cwd().replaceAll('\\','/') + '/scripts/qa/agent-test-support.mjs');
+const { completeAgentMockExports } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 // 实际生命周期Host、复用证据和布局验证器；仅模型/原生Store/文件边界隔离。
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
-const mocks={
+const mocks=withAgentSignatureMock({
  './store':'export const getAgentRun=()=>{throw Error("须指定fixture")};export const changeAgentRun=async()=>{};export const loadAgentRuns=async()=>{};export const useAgentRuns={getState:()=>({runs:[]})};',
  './bridge':'export const agentTaskSignature=()=>"input";export const agentTaskOutputFingerprint=()=>"output";',
  './models':'export const agentFingerprint=JSON.stringify;export const agentModelsSignature=()=>"models";export const exactAgentModel=()=>({});',
  '../stores/assetStore':'export const useAssets={getState:()=>({items:[]})};',
  '../stores/boardStore':'export const useBoard={getState:()=>({activeId:"board",nodes:[]})};',
  '../stores/agentStore':'export const useAgent={getState:()=>({conversationId:"conversation"})};',
- '../services/assetFiles':'export const fetchBytes=async()=>{throw Error("禁止真实文件读取")};export const assetToDataUrl=async()=>{throw Error("禁止真实图片读取")};',
+ '../services/assetFiles':completeAgentMockExports('export const fetchBytes=async()=>{throw Error("禁止真实文件读取")};export const assetToDataUrl=async()=>{throw Error("禁止真实图片读取")};',[{name:"localAssetPath",source:"export const localAssetPath=()=>{throw Error(\"隔离测试未覆盖端口：localAssetPath\")};"}]),
  '../services/llm':'export const chatStream=async()=>{throw Error("禁止真实模型")};',
- '../modelMeta':'export const chatCaps=()=>({vision:true});',
+ '../modelMeta':completeAgentMockExports('export const chatCaps=()=>({vision:true});',[{name:"grsaiGptRoute",source:"export {grsaiGptRoute} from "+JSON.stringify(process.cwd().replaceAll("\\","/")+"/src/core/modelMeta.ts?agent-test-real")+";"}]),
  '../pricing':'export const estimateCost=()=>0;export const unitPriceFor=()=>({});',
  '../imageInfo':'export const imageDims=async()=>({w:1,h:1});',
- '../services/comfy':'export const queryComfyJob=async()=>{throw Error("禁止网络")};',
+ '../services/comfy':completeAgentMockExports('export const queryComfyJob=async()=>{throw Error("禁止网络")};',[{name:"pingComfy",source:"export const pingComfy=()=>{throw Error(\"隔离测试未覆盖端口：pingComfy\")};"}]),
  './runtime':'export const reworkAgentGoalTask=async()=>{throw Error("禁止实际返工")};export const recoverAgentComfyTask=async()=>{throw Error("禁止实际恢复")};export const withAgentGoalRunOwnership=async()=>{throw Error("禁止启动")};',
  './goalSupervisorHost':'export const continueAgentGoalSupervision=async()=>{throw Error("禁止实际总控")};',
-};
+});
+
 const hostDir=resolve('src/core/agentRuntime'),portsByPath=new Map(Object.entries(mocks).map(([p,contents])=>[resolve(hostDir,p),contents]));
-const built=await build({stdin:{contents:"export * from './src/core/agentRuntime/goalLifecycleHost.ts';export * from './src/core/agentRuntime/reusedAssetEvidence.ts';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',write:false,logLevel:'silent',plugins:[{name:'仅隔离生命周期外部边界',setup(b){b.onResolve({filter:/^\./},a=>{const path=resolve(a.resolveDir,a.path).replace(/\.tsx?$/,'');return portsByPath.has(path)?{path,namespace:'layout-boundary'}:undefined});b.onLoad({filter:/.*/,namespace:'layout-boundary'},a=>({contents:portsByPath.get(a.path),loader:'js',resolveDir:hostDir}));}}]});
+const built=await build({logLimit:0,loader:{'.md':'text'},stdin:{contents:"export * from './src/core/agentRuntime/goalLifecycleHost.ts';export * from './src/core/agentRuntime/reusedAssetEvidence.ts';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',write:false,logLevel:'error',plugins:[{name:'仅隔离生命周期外部边界',setup(b){b.onResolve({filter:/\?agent-test-real$/},a=>({path:a.path.replace(/\?agent-test-real$/,''),namespace:'file'}));b.onResolve({filter:/^\./},a=>{const path=resolve(a.resolveDir,a.path).replace(/\.tsx?$/,'');return portsByPath.has(path)?{path,namespace:'layout-boundary'}:undefined});b.onLoad({filter:/.*/,namespace:'layout-boundary'},a=>({contents:portsByPath.get(a.path),loader:'js',resolveDir:hostDir}));}}]});
 const module={exports:{}};new Function('module','exports','require',built.outputFiles[0].text)(module,module.exports,require);const api=module.exports;
 const bytes=Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aP3UAAAAASUVORK5CYII=','base64')),url='data:image/png;base64,'+Buffer.from(bytes).toString('base64');
 async function fixture(scopes=['board','board']){

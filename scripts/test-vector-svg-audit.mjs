@@ -7,7 +7,7 @@ const require=createRequire(import.meta.url);
 const {build}=createRequire(require.resolve('vite/package.json'))('esbuild');
 const {chromium}=require('C:/Users/96311/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
 for(const key of ['TEMP','TMP','TMPDIR'])process.env[key]??=process.cwd()+'/work/build-cache/tmp';
-const out=process.env.MOMO_QA_OUT??'docs/qa/svg-structure-20261103/v2b';
+const out=process.env.MOMO_QA_EVIDENCE??process.env.MOMO_QA_OUT??"work/build-cache/qa/test-vector-svg-audit";
 await fs.mkdir(out,{recursive:true});
 const bundle=await build({entryPoints:['src/core/vectorRebuild/svgAudit.ts'],bundle:true,write:false,format:'iife',globalName:'auditApi',platform:'browser'});
 const structureBundle=await build({stdin:{contents:[

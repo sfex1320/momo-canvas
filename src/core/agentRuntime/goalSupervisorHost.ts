@@ -29,7 +29,7 @@ import { agentTaskNode, agentTaskOutputFingerprint, agentTaskSignature } from ".
 import {agentRunModelsSignature,assertAgentLocalExecutionScopeLive,assertAgentLocalExecutionTool,assertAgentLocalExecutionToolArgs,projectAgentLocalExecutionTaskSchema,agentLocalExecutionScopeSummary} from './localExecutionScope';
 import { agentPlanJsonSchema } from "./plan";
 import { agentGoalDecisionJsonSchema } from "./goalDecisionSchema";
-import { compactAgentGoalCatalog, compactAgentGoalContext } from "./goalContext";
+import { compactAgentGoalCatalog, compactAgentGoalContext, expandAgentGoalEvidenceView } from "./goalContext";
 import { agentGoalModelPreferences, scopeAgentGoalModelRegistry } from './goalModelContext';
 import { useSkills } from "../stores/skillStore";
 import { useComfy } from "../stores/comfyStore";
@@ -177,8 +177,11 @@ export function createAgentGoalSupervisorPorts(id: string, remaining: number, ho
       const skills = useSkills.getState().skills.filter(s => s.enabled && s.source === "builtin" && s.id.startsWith("builtin-agent-"));
       const modelScope = scopeAgentGoalModelRegistry(agentModelRegistry().filter(c=>!run.localExecutionScope||c.role==='chat'&&c.key===run.localExecutionScope.policy.chatModelKey), run, agentGoalModelPreferences(run, useAgent.getState()), agentGoalProhibitedKinds([run.localExecutionScope?.originalGoal??run.goal, ...run.questions.filter(q => q.answer).map(q => q.answer!)].join('\n')));
       const observation = agentGoalObservation(run);
+      // 与未来任务 schema 共用范围守卫；摘要也不能广告被禁止的派生种类。
+      const derivedKinds = (['enhanceLocal','vectorize'] as const).filter(kind=>futureGoalKindAllowed(run,kind));
+      const derivedTaskKinds = Object.fromEntries(Object.entries(observation.derivedTaskKinds).filter(([kind])=>derivedKinds.some(allowed=>allowed===kind)||kind==='dependency'&&derivedKinds.length>0));
       const continuation=run.goalContinuationWindow?{id:run.goalContinuationWindow.id,stage:agentGoalContinuationStage(run),bounds:agentGoalContinuationBounds(run),originalLimits:run.limits,originalRawPrefix:14,maxNewCalls:5,maxAutomaticCorrections:1,allowedActions:[agentGoalContinuationStage(run).action],protocol:"有本轮deliveryEvidence时按assessment子格式判断各项，否则填写旧coverage；均须通过共享交付门；本窗口禁止新任务、审核或生成。"}:undefined;
-      return compactAgentGoalContext({ ...observation,...(run.localExecutionScope?{localExecutionScope:agentLocalExecutionScopeSummary(run)}:{}),...(continuation?{continuationWindow:continuation}:{}), tools: observation.tools?.map(r => {
+      return compactAgentGoalContext({ ...observation,derivedTaskKinds,...(run.localExecutionScope?{localExecutionScope:agentLocalExecutionScopeSummary(run)}:{}),...(continuation?{continuationWindow:continuation}:{}), tools: observation.tools?.map(r => {
         const view=r.tool === 'assets.search' ? agentGoalAssetSearchView(r,previousSearchReceipts.has(r.id)||Date.now()-r.at>=600000) : agentGoalAssetRecoveryView(run,r);
         if(!isAgentGoalToolReceiptProvenNotDispatched(run,r))return view;
         const proof=run.goalSupervisor!.toolPreflightReconciliations!.find(p=>p.toolReceiptId===r.id)!;
@@ -197,7 +200,7 @@ export function createAgentGoalSupervisorPorts(id: string, remaining: number, ho
       const run = structuredClone(current()), revision = run.revision, card = structuredClone(exactAgentModel("chat", run.goalSupervisor!.modelKey));
       assertContinuationModel(run,card);
       const skills = useSkills.getState().skills.filter(s => s.enabled && s.source === "builtin" && s.id.startsWith("builtin-agent-"));
-      const advertised=JSON.parse(request.user).deliveryEvidence;
+      const advertised=expandAgentGoalEvidenceView(JSON.parse(request.user).deliveryEvidence);
       const evidence=advertised?await deliveryEvidence(run,signal):undefined;
       if(advertised&&(request.user.length>60000||!evidence||preflightFingerprint(advertised)!==preflightFingerprint(evidence)))throw Error('本轮归档完整证据包过长或与当前来源不符');
       const jsonSchema = (card.protocol === "ollama" || card.protocol === "codex") ? continuationDecisionSchema(run,agentGoalDecisionJsonSchema(run, agentGoalFutureTaskSchema(run,skills.map(s => s.id), Object.keys(run.contextSignatures ?? {})), catalog(run),evidence)) : undefined;

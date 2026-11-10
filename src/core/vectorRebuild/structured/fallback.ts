@@ -51,7 +51,10 @@ export function geometricLayers(state: PartState, labels: Int16Array, width: num
   // 仅可能包含另一部件的框才需要轮廓；沿用原始轮廓与逐点判定，不用框替代判定。
   const contoursFor = (p: Part): Point[][] => {
     const cached=contours.get(p.id);if(cached)return cached;
-    const mask=Uint8Array.from(owners,v=>v===p.index?1:0),cc=components(mask,width,height),coverage=Float32Array.from(mask);
+    // 归属仅有0/1；一次顺序写入两份缓冲，跳过不消费的背景连通块。
+    const mask=new Uint8Array(owners.length),coverage=new Float32Array(owners.length);
+    for(let i=0;i<owners.length;i++)if(owners[i]===p.index){mask[i]=1;coverage[i]=1;}
+    const cc=components(mask,width,height,0);
     const loops=cc.regions.filter(r=>r.color===1).flatMap(r=>extractContours(r,cc.ids,mask,[null,coverage],width,height));
     contours.set(p.id,loops);return loops;
   };

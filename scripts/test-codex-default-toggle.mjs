@@ -204,6 +204,23 @@ await test('默认项显示实际模型与服务商，Codex 两角色均使用�
   assert.equal(picker.props.options.find(o => o.value === 'codex-membership::codex-chat').label, 'Codex 对话');
   assert.equal(render('ModelPicker', { role: 'image' }).props.options.find(o => o.value === 'codex-membership::codex-image').label, 'Codex 生图');
 });
+await test('悬停名称区分跟随默认、指定、失效及未配置', () => {
+  let picker = render('ModelPicker', { role: 'chat' });
+  assert.equal(picker.props.triggerTitle, '跟随默认 · ONE · chat-b');
+  picker = render('ModelPicker', { role: 'chat', value: 'two::chat-a' });
+  assert.equal(picker.props.triggerTitle, '已指定 · TWO · chat-a');
+  state().update('modelPickerMode', 'provider');
+  picker = render('ModelPicker', { role: 'chat', value: 'two::chat-b' });
+  assert.equal(picker.props.triggerTitle, '已指定 · TWO · chat-b');
+  picker = render('ModelPicker', { role: 'chat', value: 'two::deleted' });
+  assert.equal(picker.props.triggerTitle, '已失效 · TWO · deleted；实际使用 TWO · chat-a');
+  assert.equal(render('ModelPicker', { role: 'video' }).props.triggerTitle, '跟随默认 · 未配置');
+  state().setDefault('chat', 'codex-membership::codex-chat');
+  assert.equal(render('ModelPicker', { role: 'chat' }).props.triggerTitle, '跟随默认 · Codex 会员 · 本机桥接 · Codex 对话');
+  reset({ providers: [provider('one'), provider('two', { image: ['image-a'] })] });
+  picker = render('ModelPicker', { role: 'chat', value: 'two::deleted' });
+  assert.equal(picker.props.triggerTitle, '已失效 · TWO · deleted；实际使用 ONE · chat-b');
+});
 await test('本地 ASR 未就绪和加载中默认项显示实际原因', () => {
   reset({ providers: [provider('remote', { asr: ['cloud'] })], defaults: { asr: 'local-asr::whisper' } });
   for (const loaded of [true, false]) {

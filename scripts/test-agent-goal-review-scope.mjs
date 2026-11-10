@@ -1,3 +1,5 @@
+const { withAgentSignatureMock } = await import('file:///' + process.cwd().replaceAll('\\','/') + '/scripts/qa/agent-test-support.mjs');
+const { agentEvidenceDir, readAgentFixture, readAgentFixtureSync } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 // 真实停止态只读夹具；仅隔离Store、文件与运输，不启动服务或调用真实模型。
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -5,7 +7,7 @@ import {createHash} from 'node:crypto';
 import {createRequire} from 'node:module';
 import {resolve} from 'node:path';
 const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
-const fixturePath='G:/Project/momo智能画布/work/agent-runs/20261102-m1-resume/fixtures/m1-stopped-20261103.json',bytes=await fs.readFile(fixturePath),hash=b=>createHash('sha256').update(b).digest('hex');
+const fixturePath=(process.cwd()+"/work/agent-runs/20261102-m1-resume/fixtures/m1-stopped-20261103.json"),bytes=await readAgentFixture(fixturePath),hash=b=>createHash('sha256').update(b).digest('hex');
 const expectedHash='4904c99e2d30c6979897a754b3fe04d6f3b8c4dc936c82abb468d1d5601467a9';
 assert.equal(hash(bytes),expectedHash);
 const fixture=JSON.parse(bytes),original=JSON.stringify(fixture),scope=fixture.run.localExecutionScope;
@@ -14,7 +16,7 @@ const oldFetch=globalThis.fetch;globalThis.fetch=()=>{network++;throw Error('禁
 const state=globalThis.__reviewScope={};
 const [providerId,model]=scope.chat.key.split('::');
 const card={id:providerId,name:'Ollama 本地',model,protocol:'ollama',baseUrl:scope.chat.origin};
-const mocks={
+const mocks=withAgentSignatureMock({
  store:`export const getAgentRun=()=>globalThis.__reviewScope.run;export const changeAgentRun=async()=>{throw Error('禁止持久化')};export const loadAgentRuns=async()=>{};export const useAgentRuns={getState:()=>({runs:[globalThis.__reviewScope.run]})};`,
  bridge:`export const agentTaskSignature=(r,t)=>t.inputSignature;export const agentTaskOutputFingerprint=(r,t)=>t.outputFingerprint;`,
  models:`export {agentFingerprint} from './src/core/agentRuntime/fingerprint.ts';export const agentModelsSignature=()=> 'unrelated-global';export const exactAgentModel=()=>globalThis.__reviewScope.card;`,
@@ -30,8 +32,8 @@ const mocks={
  comfy:`export const queryComfyJob=async()=>{throw Error('禁止网络')};export const pingComfy=async()=>{throw Error('禁止网络')};`,
  runtime:`export const reworkAgentTask=async()=>{throw Error('禁止执行')};export const recoverAgentComfyTask=async()=>{throw Error('禁止恢复')};`,
  goalSupervisorHost:`export const continueAgentGoalSupervision=async()=>{throw Error('禁止总控')};`,
-};
-const built=await build({stdin:{contents:`export * from './src/core/agentRuntime/goalLifecycleHost.ts';export * from './src/core/agentRuntime/goalLifecycleRecords.ts';export * from './src/core/agentRuntime/goalResume.ts';export * from './src/core/agentRuntime/reusedAssetEvidence.ts';export * from './src/core/agentRuntime/goalRecovery.ts';export * from './src/core/agentRuntime/goalQuality.ts';export * from './src/core/agentRuntime/goalLocalSourceReview.ts';`,resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',write:false,logLevel:'silent',plugins:[{name:'禁网边界',setup(b){
+});
+const built=await build({logLimit:0,loader:{'.md':'text'},stdin:{contents:`export * from './src/core/agentRuntime/goalLifecycleHost.ts';export * from './src/core/agentRuntime/goalLifecycleRecords.ts';export * from './src/core/agentRuntime/goalResume.ts';export * from './src/core/agentRuntime/reusedAssetEvidence.ts';export * from './src/core/agentRuntime/goalRecovery.ts';export * from './src/core/agentRuntime/goalQuality.ts';export * from './src/core/agentRuntime/goalLocalSourceReview.ts';`,resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',write:false,logLevel:'error',plugins:[{name:'禁网边界',setup(b){
  b.onResolve({filter:/\?raw$/},()=>({path:'raw',namespace:'boundary'}));
  b.onResolve({filter:/.*/},a=>{const name=a.path.replaceAll('\\','/').split('/').at(-1).replace(/\.tsx?$/,'');if(mocks[name])return{path:name,namespace:'boundary'};});
  b.onLoad({filter:/.*/,namespace:'boundary'},a=>({contents:a.path==='raw'?`export default '';`:mocks[a.path],loader:'ts',resolveDir:process.cwd()}));
@@ -125,7 +127,7 @@ try{
   const h=reset();state.card.name='本地服务新显示名称';assert.equal((await prepare(h)).blocked,false);const report=state.run.goalLifecycle.reviews.filter(r=>r.taskId==='desc_gen').at(-1).report;assert.equal(report.findings.find(f=>f.criterion==='req-extra-4').status,'PASS');assert.equal(h.calls.model,0);
  });
 }finally{
- assert.equal(JSON.stringify(fixture),original,'内存夹具原样');assert.equal(hash(await fs.readFile(fixturePath)),expectedHash,'磁盘夹具原样');assert.equal(network,0);globalThis.fetch=oldFetch;delete globalThis.__reviewScope;
+ assert.equal(JSON.stringify(fixture),original,'内存夹具原样');assert.equal(hash(await readAgentFixture(fixturePath)),expectedHash,'磁盘夹具原样');assert.equal(network,0);globalThis.fetch=oldFetch;delete globalThis.__reviewScope;
  console.log(JSON.stringify({passed,failed,network,fixtureHash:expectedHash}));
 }
 if(failed)process.exitCode=1;

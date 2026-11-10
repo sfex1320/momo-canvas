@@ -1,12 +1,13 @@
+const { agentEvidenceDir, readAgentFixture } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
 import {createRequire} from 'node:module';
-const dir=path.resolve('work/agent-runs/20261018-v2-open-source/grouped-output-consumer-checks'),req=createRequire(path.resolve('package.json')),esbuild=createRequire(req.resolve('vite'))('esbuild');await fs.mkdir(dir,{recursive:true});
+const dir=agentEvidenceDir('grouped-output-consumers'),req=createRequire(path.resolve('package.json')),esbuild=createRequire(req.resolve('vite'))('esbuild');await fs.mkdir(dir,{recursive:true});
 const canonical=v=>JSON.stringify(v,(_,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.entries(x).filter(([,v])=>v!==undefined).sort(([a],[b])=>a.localeCompare(b))):x),hash=v=>createHash('sha256').update(canonical(v)).digest('hex');
-const build=await esbuild.build({stdin:{contents:"export {agentGroupedOutputConsumerScope} from './src/core/agentRuntime/groupedOutputConsumers';\nexport {agentOutputConsumerScope} from './src/core/agentRuntime/outputConsumers';\nexport {agentForeignGroupSourceScope} from './src/core/agentRuntime/foreignGroupScope';\nexport {planAgentGroupInputChanges} from './src/core/agentRuntime/groupInputs';\nexport {semanticSignature} from './src/core/canvasTask/plan';\n",resolveDir:process.cwd()},bundle:true,write:false,platform:'node',format:'esm'});await fs.writeFile(path.join(dir,'grouped-test-bundle.mjs'),build.outputFiles[0].text);const api=await import(pathToFileURL(path.join(dir,'grouped-test-bundle.mjs')).href+'?'+Date.now());
+const build=await esbuild.build({logLimit:0,loader:{'.md':'text'},stdin:{contents:"export {agentGroupedOutputConsumerScope} from './src/core/agentRuntime/groupedOutputConsumers';\nexport {agentOutputConsumerScope} from './src/core/agentRuntime/outputConsumers';\nexport {agentForeignGroupSourceScope} from './src/core/agentRuntime/foreignGroupScope';\nexport {planAgentGroupInputChanges} from './src/core/agentRuntime/groupInputs';\nexport {semanticSignature} from './src/core/canvasTask/plan';\n",resolveDir:process.cwd()},bundle:true,write:false,platform:'node',format:'esm'});await fs.writeFile(path.join(dir,'grouped-test-bundle.mjs'),build.outputFiles[0].text);const api=await import(pathToFileURL(path.join(dir,'grouped-test-bundle.mjs')).href+'?'+Date.now());
 const task=(id,kind='comfy',dependsOn=[])=>({id,nodeId:id,kind,status:kind==='imageGen'?'succeeded':'pending',goal:id,data:{prompt:id},dependsOn,inputs:[],attempts:[],outputAssetIds:kind==='imageGen'?['asset-'+id]:[],quality:[]});
 const node=(id,type='comfy',parentId)=>({id,type,...(parentId?{parentId}:{}),position:{x:10,y:10},data:{status:type==='imageGen'?'done':'idle',...(type==='imageGen'?{results:['C:/'+id+'.png'],picked:0}:{})}});
 const edge=(source,target)=>({id:source+'-'+target,source,target});

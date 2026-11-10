@@ -1,5 +1,5 @@
 // @refresh reset
-import { memo, useEffect, useMemo } from "react";
+import { lazy, Suspense, memo, useEffect, useMemo } from "react";
 import { createPortal } from "react-dom";
 import type { NodeProps } from "@xyflow/react";
 import type { SceneCompositeData } from "../../../core/types";
@@ -14,7 +14,7 @@ import { runFlow } from "../../../core/runner";
 import { IcImage } from "../../../ui/icons";
 import { Thumb } from "../../../ui/Thumb";
 import { NodeShell, PortIn, PortOut } from "../NodeShell";
-import { SceneEditor } from "../sceneComposite/SceneEditor";
+const SceneEditor = lazy(() => import("../sceneComposite/SceneEditor").then(m => ({ default: m.SceneEditor })));
 import { useScenePreview, sceneUiError } from "../sceneComposite/useScenePreview";
 import { backgroundSourceKey, hasCurrentFusion, sceneBackgrounds } from "../../../core/sceneComposite/background";
 
@@ -54,6 +54,6 @@ export const SceneCompositeNode = memo(function SceneCompositeNode({ id, data, s
         <div className="sc-node-foot"><span>{backgrounds} 背景 · {d.layers.length} 产品{stale ? " · 输出待更新" : ""}</span><button className="btn sm nodrag" onClick={() => setOpen(!open)}>{open ? "收起" : "编辑"}</button>{(d.analysisStatus === "running" || d.fusionStatus === "running") && <button className="btn sm nodrag" onClick={() => stopScene(id)}>停止</button>}<button className="btn sm primary nodrag" disabled={!d.background || d.status === "running"} onClick={() => void runFlow(id)}>输出</button></div>
       </div><PortIn /><PortOut kind="image" />
     </NodeShell>
-    {open && createPortal(<SceneEditor id={id} data={stored} onClose={() => setOpen(false)} />, document.body)}
+    {open && createPortal(<Suspense fallback={<div role="status" className="gp-hint">加载中…</div>}><SceneEditor id={id} data={stored} onClose={() => setOpen(false)} /></Suspense>, document.body)}
   </div>;
 });

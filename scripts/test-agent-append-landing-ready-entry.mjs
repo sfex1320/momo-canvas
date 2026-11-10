@@ -1,3 +1,5 @@
+const { withAgentSignatureMock } = await import('file:///' + process.cwd().replaceAll('\\','/') + '/scripts/qa/agent-test-support.mjs');
+const { agentEvidenceDir, readAgentFixture, readAgentFixtureSync } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 // 真实ready命令、Runtime、撤回与Store；仅隔离模型/运输及总控后续决策。
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -5,11 +7,11 @@ import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {createRequire} from 'node:module';
 const root=process.cwd(),require=createRequire(import.meta.url),ts=require('typescript'),{build,transform}=createRequire(require.resolve('vite/package.json'))('esbuild');
-const fixturePath='G:/Project/momo智能画布/work/agent-runs/20261103-codex-runtime/fixtures/codex-run-unlanded-append.json',bytes=await fs.readFile(fixturePath),hash=b=>createHash('sha256').update(b).digest('hex');
+const fixturePath=(process.cwd()+"/work/agent-runs/20261103-codex-runtime/fixtures/codex-run-unlanded-append.json"),bytes=await readAgentFixture(fixturePath),hash=b=>createHash('sha256').update(b).digest('hex');
 assert.equal(hash(bytes),'b93c276bb8469d589cc8a44f8e17184af1768e321a688f5bd90b36c8040ace82');
 const fixture=JSON.parse(bytes),original=structuredClone(fixture),q=globalThis.__readyLanding={};let passed=0,failed=0,network=0;
 const oldFetch=globalThis.fetch;globalThis.fetch=()=>{network++;throw Error('禁止网络/模型');};
-const mocks={
+const mocks=withAgentSignatureMock({
  models:`export {agentFingerprint} from './src/core/agentRuntime/fingerprint';export const agentModelsSignature=()=>globalThis.__readyLanding.signature;export const exactAgentModel=()=>({id:'test',model:'test',protocol:'ollama'});export const agentModelRegistry=()=>[];export const safeAgentText=(s,n=12000)=>String(s).slice(0,n);`,
  modelsSignature:`export const agentModelsSignature=()=>globalThis.__readyLanding.signature;`,
  boardStore:`export const useBoard={getState:()=>globalThis.__readyLanding.board};`,
@@ -25,9 +27,9 @@ const mocks={
  pricing:`export const unitPriceFor=()=>({});export const estimateCost=()=>0;`,
  persist:`export const loadJSON=()=>{throw Error('禁止文件读取')};export const loadJSONChecked=async()=>({ok:true,value:[]});export const saveJSON=async(f,k,v)=>{globalThis.__readyLanding.disk[f]=structuredClone(v)};`,
  bridge:`export const agentTaskNode=(r,t)=>globalThis.__readyLanding.node(r,t);export const agentTaskSignature=(r,t)=>t.inputSignature;export const agentTaskOutputFingerprint=(r,t)=>t.outputFingerprint;`,
-};
-const entries=['appendLanding','store','canvasRunCommands','plan','content','taskDisposition','localExecutionScope','executionScope'];
-const built=await build({stdin:{resolveDir:root,contents:entries.map(n=>`export * from './src/core/agentRuntime/${n}';`).join('\n')+"\nexport {agentFingerprint} from './src/core/agentRuntime/fingerprint';"},bundle:true,platform:'node',format:'cjs',write:false,logLevel:'silent',plugins:[{name:'隔离外部边界',setup(b){b.onResolve({filter:/.*/},a=>{const name=a.path.replaceAll('\\','/').split('/').at(-1).replace(/\.tsx?$/,'');if(mocks[name])return{path:name,namespace:'boundary'};});b.onLoad({filter:/.*/,namespace:'boundary'},a=>({contents:mocks[a.path],loader:'ts',resolveDir:root}));}}]});
+});
+const entries=['derivedTask','appendLanding','store','canvasRunCommands','plan','content','taskDisposition','localExecutionScope','executionScope'];
+const built=await build({logLimit:0,loader:{'.md':'text'},stdin:{resolveDir:root,contents:entries.map(n=>`export * from './src/core/agentRuntime/${n}';`).join('\n')+"\nexport {agentFingerprint} from './src/core/agentRuntime/fingerprint';"},bundle:true,platform:'node',format:'cjs',write:false,logLevel:'error',plugins:[{name:'隔离外部边界',setup(b){b.onResolve({filter:/.*/},a=>{const name=a.path.replaceAll('\\','/').split('/').at(-1).replace(/\.tsx?$/,'');if(mocks[name])return{path:name,namespace:'boundary'};});b.onLoad({filter:/.*/,namespace:'boundary'},a=>({contents:mocks[a.path],loader:'ts',resolveDir:root}));}}]});
 const mod={exports:{}};new Function('module','exports','require',built.outputFiles[0].text)(mod,mod.exports,require);const api=mod.exports;
 await api.loadAgentRuns();
 async function functions(file,names,env){
@@ -119,6 +121,6 @@ await test('原命令拒绝额外账本编辑，不能借撤回接纳新目标',
 await test('非持久目标合法任务仍进入原执行器且不启动总控',async()=>{
  delete q.run.goalSupervisor;delete q.run.goalLifecycle;q.run.tasks=q.run.tasks.slice(0,2);await execute();assert.equal(q.batches,1);assert.equal(q.continues,0);assert.equal(q.writes,1);assert.equal(q.run.tasks.length,2);
 });
-await test('夹具内存、磁盘SHA及零网络',async()=>{assert.deepEqual(fixture,original);assert.equal(hash(await fs.readFile(fixturePath)),hash(bytes));assert.equal(network,0);});
+await test('夹具内存、磁盘SHA及零网络',async()=>{assert.deepEqual(fixture,original);assert.equal(hash(await readAgentFixture(fixturePath)),hash(bytes));assert.equal(network,0);});
 globalThis.fetch=oldFetch;delete globalThis.__readyLanding;
 console.log(JSON.stringify({passed,failed,network,fixtureHash:hash(bytes)}));process.exitCode=failed?1:0;

@@ -1,3 +1,4 @@
+const { agentEvidenceDir, readAgentFixture, readAgentFixtureSync } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 // 只读真实run8；仅桩化宿主边界，禁网，不代表新增模型或视觉验收。
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -11,7 +12,7 @@ globalThis.fetch=deny;
 for(const name of ['node:http','node:https']){require(name).request=deny;require(name).get=deny;}
 require('node:net').Socket.prototype.connect=deny;require('node:tls').connect=deny;
 const check=async(name,fn)=>{try{await fn();passed++;console.log('PASS '+name);}catch(e){failed++;console.error('FAIL '+name+': '+e.stack);}};
-const fixturePath='G:/Project/momo智能画布/work/agent-runs/20261103-codex-runtime/fixtures/agent-runtime-run8-text-rows.json',fixtureBytes=readFileSync(fixturePath),hash=b=>createHash('sha256').update(b).digest('hex');
+const fixturePath=(process.cwd()+"/work/agent-runs/20261103-codex-runtime/fixtures/agent-runtime-run8-text-rows.json"),fixtureBytes=readAgentFixtureSync(fixturePath),hash=b=>createHash('sha256').update(b).digest('hex');
 const saved=JSON.parse(fixtureBytes).v1.find(r=>r.id==='agent_MaLj-qT6mf3Kvs'),hostDir=resolve('src/core/agentRuntime');
 assert.ok(saved,'缺少真实run8夹具');
 const mocks={
@@ -24,7 +25,7 @@ const mocks={
  '../stores/settingsStore':'export const useSettings={getState:()=>({settings:{}})};export const resolveModelCard=()=>{throw Error("禁止真实选模")};',
 };
 const byPath=new Map(Object.entries(mocks).map(([p,contents])=>[resolve(hostDir,p),contents]));
-const built=await build({stdin:{contents:['goalDeliveryEvidence','goalDeliveryProtocol','goalPlan','content','fingerprint'].map(n=>`export * from './src/core/agentRuntime/${n}.ts';`).join('\n'),resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',write:false,logLevel:'silent',plugins:[{name:'禁网宿主边界',setup(b){
+const built=await build({logLimit:0,loader:{'.md':'text'},stdin:{contents:['goalDeliveryEvidence','goalDeliveryProtocol','goalPlan','content','fingerprint'].map(n=>`export * from './src/core/agentRuntime/${n}.ts';`).join('\n'),resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',write:false,logLevel:'error',plugins:[{name:'禁网宿主边界',setup(b){
  b.onResolve({filter:/^\./},a=>{const path=resolve(a.resolveDir,a.path).replace(/\.tsx?$/,'');return byPath.has(path)?{path,namespace:'stub'}:undefined;});
  b.onLoad({filter:/.*/,namespace:'stub'},a=>({contents:byPath.get(a.path),loader:'ts',resolveDir:hostDir}));
 }}]});
@@ -94,5 +95,5 @@ await check('文字数量仍按真实任务去重，两份正文不足三份',()
  raw.assessments['text-role'].candidateIds=[creative(p,'script').id,creative(p,'character').id];
  const result=api.resolveAgentGoalDeliveryEvidence(f.run,p,p,raw);assert.equal(result.ready,false);assert.ok(result.todo.some(s=>s.includes('数量不足3')));
 });
-await check('夹具逐字节不变且网络调用为零',()=>{assert.equal(hash(readFileSync(fixturePath)),hash(fixtureBytes));assert.equal(network,0);});
+await check('夹具逐字节不变且网络调用为零',()=>{assert.equal(hash(readAgentFixtureSync(fixturePath)),hash(fixtureBytes));assert.equal(network,0);});
 console.log(JSON.stringify({passed,failed,network}));if(failed)process.exitCode=1;

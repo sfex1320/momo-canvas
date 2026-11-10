@@ -1,3 +1,4 @@
+const { completeAgentMockExports } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 // 原组件SSR + 原授权函数；仅隔离Store/Runtime端口，不连接应用、模型或用户文件。
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -5,7 +6,7 @@ import {createRequire} from 'node:module';
 import {mkdtemp} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
-let require=createRequire(import.meta.url);try{require.resolve('vite/package.json');}catch{require=createRequire('G:/Project/momo智能画布/package.json');}
+let require=createRequire(import.meta.url);try{require.resolve('vite/package.json');}catch{require=createRequire((process.cwd()+"/package.json"));}
 const {build,transform}=createRequire(require.resolve('vite/package.json'))('esbuild');
 const React=require('react'),{renderToStaticMarkup}=require('react-dom/server');
 const fixture={runs:[],board:{activeId:'board',nodes:[]},loaded:true,error:undefined,calls:[]};
@@ -14,17 +15,18 @@ globalThis.__feedCostQA=fixture;
 const mocks={
  '../../core/stores/boardStore':`const q=globalThis.__feedCostQA;export const useBoard=s=>s(q.board);useBoard.getState=()=>q.board;`,
  '../../core/agentRuntime/store':`const q=globalThis.__feedCostQA;export const useAgentRuns=s=>s({runs:q.runs,loaded:q.loaded,error:q.error});useAgentRuns.getState=()=>({runs:q.runs,loaded:q.loaded,error:q.error});export const loadAgentRuns=async()=>{};export const getAgentRun=id=>{const r=q.runs.find(r=>r.id===id);if(!r)throw Error('原任务不存在');return r;};`,
- '../../core/agentRuntime/runtime':`const q=globalThis.__feedCostQA;export const answerAgentGoal=async()=>{};export const stopAgentRun=async()=>{};export async function allowAgentUnknownCost(id,allow,options){q.calls.push({id,allow,options});options.beforeMutation?.();const r=q.runs.find(r=>r.id===id);if(q.board.activeId!==options.expectedBoardId||r.revision!==options.expectedRevision)throw Error('原版本/画布变化');q.runs=q.runs.map(r=>r.id===id?{...r,limits:{...r.limits,allowUnknownCost:allow},revision:r.revision+1,authorization:undefined}:r);}`,
+ '../../core/agentRuntime/runtime':completeAgentMockExports(`const q=globalThis.__feedCostQA;export const answerAgentGoal=async()=>{};export const stopAgentRun=async()=>{};export async function allowAgentUnknownCost(id,allow,options){q.calls.push({id,allow,options});options.beforeMutation?.();const r=q.runs.find(r=>r.id===id);if(q.board.activeId!==options.expectedBoardId||r.revision!==options.expectedRevision)throw Error('原版本/画布变化');q.runs=q.runs.map(r=>r.id===id?{...r,limits:{...r.limits,allowUnknownCost:allow},revision:r.revision+1,authorization:undefined}:r);}`,[{name:"recoverAgentCodexTask",source:"export const recoverAgentCodexTask=()=>{throw Error(\"隔离测试未覆盖端口：recoverAgentCodexTask\")};"}]),
  '../../core/agentRuntime/canvasBridge':`const q=globalThis.__feedCostQA;export const materializeAgentCanvasRun=async()=>q.calls.push('materialize');export const executeAgentCanvasRun=async()=>q.calls.push('execute');`,
  '../../core/agentRuntime/models':`export const safeAgentText=(s,max)=>String(s).slice(0,max);`,
- '@xyflow/react':'export const useReactFlow=()=>({fitView(){}});',
+ '@xyflow/react':completeAgentMockExports('export const useReactFlow=()=>({fitView(){}});',[{name:"applyNodeChanges",source:"export const applyNodeChanges=()=>{throw Error(\"隔离测试未覆盖端口：applyNodeChanges\")};"},{name:"applyEdgeChanges",source:"export const applyEdgeChanges=()=>{throw Error(\"隔离测试未覆盖端口：applyEdgeChanges\")};"},{name:"addEdge",source:"export const addEdge=()=>{throw Error(\"隔离测试未覆盖端口：addEdge\")};"}]),
  '../../ui/icons':'export const IcLoading=()=>null;',
 };
+
 const groupSource=await fs.readFile('src/core/agentRuntime/groupInputs.ts','utf8'),groupStart=groupSource.indexOf('const quarantined=');assert(groupStart>0);mocks['../../core/agentRuntime/groupInputs']=groupSource.slice(groupStart);
 for(const [file,name]of [['assetReplacement','hasPendingAgentAssetReplacement'],['inputRebind','hasPendingAgentInputRebind'],['seedUpdate','hasPendingAgentSeedUpdate'],['imageSizeUpdate','hasPendingAgentImageSizeUpdate'],['videoDurationUpdate','hasPendingAgentVideoDurationUpdate']])mocks['../../core/agentRuntime/'+file]=`export const ${name}=r=>!!r.blockers?.${file};`;
 const dir=await mkdtemp(join(tmpdir(),'momo-feed-consent-'));
 try{
- const bundle=await build({entryPoints:[resolve('src/modules/agent/AgentRunFeed.tsx')],bundle:true,format:'cjs',platform:'node',jsx:'automatic',write:false,plugins:[{name:'真实组件外部端口',setup(b){b.onResolve({filter:/.*/},a=>{if(a.path==='react'||a.path==='react/jsx-runtime')return{path:require.resolve(a.path),external:true};if(Object.hasOwn(mocks,a.path))return{path:a.path,namespace:'qa'};if(a.path.endsWith('.css'))return{path:a.path,namespace:'empty'};});b.onLoad({filter:/.*/,namespace:'qa'},a=>({contents:mocks[a.path],loader:a.path.endsWith('/groupInputs')?'ts':'js'}));b.onLoad({filter:/.*/,namespace:'empty'},()=>({contents:'',loader:'js'}));}}]});
+ const bundle=await build({logLimit:0,loader:{'.md':'text'},entryPoints:[resolve('src/modules/agent/AgentRunFeed.tsx')],bundle:true,format:'cjs',platform:'node',jsx:'automatic',write:false,plugins:[{name:'真实组件外部端口',setup(b){b.onResolve({filter:/.*/},a=>{if(a.path==='react'||a.path==='react/jsx-runtime')return{path:require.resolve(a.path),external:true};if(Object.hasOwn(mocks,a.path))return{path:a.path,namespace:'qa'};if(a.path.endsWith('.css'))return{path:a.path,namespace:'empty'};});b.onLoad({filter:/.*/,namespace:'qa'},a=>({contents:mocks[a.path],loader:a.path.endsWith('/groupInputs')?'ts':'js'}));b.onLoad({filter:/.*/,namespace:'empty'},()=>({contents:'',loader:'js'}));}}]});
  const file=join(dir,'feed.cjs');await fs.writeFile(file,bundle.outputFiles[0].contents);const feed=require(file);
  fixture.runs=[makeRun()];
  const render=(props={runId:'run'})=>renderToStaticMarkup(React.createElement(feed.AgentRunFeed,props));

@@ -7,7 +7,16 @@ const require = createRequire(import.meta.url), ts = require('typescript');
 const { build } = createRequire(require.resolve('vite/package.json'))('esbuild');
 const bundled = await build({ stdin: { contents: 'export {DEFAULT_HOTKEYS,HOTKEY_LABEL} from "./src/core/types";export {matchHotkey} from "./src/core/utils";export {RETIRED_HOTKEY_ACTIONS} from "./src/core/hotkeys";', resolveDir: process.cwd() }, bundle: true, platform: 'node', format: 'esm', write: false });
 const { DEFAULT_HOTKEYS, HOTKEY_LABEL, matchHotkey, RETIRED_HOTKEY_ACTIONS } = await import('data:text/javascript;base64,' + Buffer.from(bundled.outputFiles[0].contents).toString('base64'));
-const compile = text => ts.transpileModule(`(${text})`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
+const compile = text => ts.transpileModule(`(${text})`, {
+  compilerOptions: { target: ts.ScriptTarget.ES2022 },
+  // 生产已按需加载语音模块；VM 中仅将 import 语法接到下方明确的隔离端口。
+  transformers: { before: [context => source => {
+    const visit = node => ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword
+      ? context.factory.updateCallExpression(node, context.factory.createIdentifier('qaImport'), node.typeArguments, node.arguments)
+      : ts.visitEachChild(node, visit, context);
+    return ts.visitNode(source, visit);
+  }] },
+}).outputText;
 async function extract(file, predicate) {
   const source = ts.createSourceFile(file, await readFile(file, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const found = [];
@@ -40,6 +49,10 @@ export async function runScopeQA(check, catalog) {
     useAssets: { getState: () => ({ open: false, setOpen: record('assets.setOpen') }) }, useComfyRuntime: { getState: () => ({ launching: false, selecting: false }) }, useComfy: { getState: () => ({ online: 'off' }) },
     NODE_CATALOG: catalog, canvasReferenceImages: () => ['qa-png'], isVoiceCallActive: () => false, setDrawRect() {}, toast() {}, errMsg: String };
   for (const name of ['toggleZen', 'undo', 'redo', 'duplicateNode', 'runAllFlows', 'runFlow', 'fitView', 'zoomIn', 'zoomOut', 'toggleTool', 'groupAction', 'toggleIgnoreSelected', 'launchComfy', 'sendImagesToAgent', 'startVoiceCall', 'stopVoiceCall', 'addAtCenter']) context[name] = record(name);
+  context.qaImport = async specifier => {
+    assert.equal(specifier, '../../core/voiceChat', '不得加载未声明的动态依赖或真实麦克风服务');
+    return { isVoiceCallActive: context.isVoiceCallActive, startVoiceCall: context.startVoiceCall, stopVoiceCall: context.stopVoiceCall };
+  };
   const onKey = runInNewContext(compile(handler), context);
   await check('退役 Alt+9 不新建节点', async () => {
     log.length = 0; onKey(event('alt+9')); assert.equal(log.length, 0);
@@ -50,8 +63,8 @@ export async function runScopeQA(check, catalog) {
   for (const [action, target] of Object.entries(expected)) await check(`全量接线 ${action}：生产处理器恰好调用一次`, async () => {
     log.length = 0;
     const combo = DEFAULT_HOTKEYS[action] || 'ctrl+alt+q'; settings.settings.hotkeys = { ...DEFAULT_HOTKEYS, [action]: combo };
-    onKey(event(combo)); assert.equal(log.filter(x => x.name === target).length, 1, JSON.stringify(log));
-    const count = log.length; onKey(event(combo, { repeat: true })); assert.equal(log.length, count);
+    onKey(event(combo)); await Promise.resolve(); assert.equal(log.filter(x => x.name === target).length, 1, JSON.stringify(log));
+    const count = log.length; onKey(event(combo, { repeat: true })); await Promise.resolve(); assert.equal(log.length, count);
     verified.set(action, ['comfyLaunch', 'voiceCall'].includes(action) ? '隔离接线；原生启动/麦克风未验证' : '浏览器行为＋生产处理器接线');
   });
   const down = await extract('src/modules/canvas/VectorRebuildPanel.tsx', (n, s) => ts.isArrowFunction(n) && n.getText(s).startsWith('(event: KeyboardEvent)') && n.getText(s).includes('hotkeys.vectorStageDirect'));

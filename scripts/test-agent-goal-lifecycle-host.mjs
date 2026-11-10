@@ -1,9 +1,10 @@
+const { withAgentSignatureMock } = await import('file:///' + process.cwd().replaceAll('\\','/') + '/scripts/qa/agent-test-support.mjs');
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {resolve} from 'node:path';
 import {existsSync} from 'node:fs';
 const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
-const mocks={
+const mocks=withAgentSignatureMock({
  './store':'export const getAgentRun=()=>{throw Error("未指定run")};export const changeAgentRun=async()=>{};export const loadAgentRuns=async()=>{};export const useAgentRuns={getState:()=>({runs:[]})};',
  './bridge':'export const agentTaskSignature=()=>"input";export const agentTaskOutputFingerprint=()=>"output";',
  './models':'export const agentFingerprint=JSON.stringify;export const agentModelsSignature=()=>"models";export const exactAgentModel=()=>({});',
@@ -19,11 +20,11 @@ const mocks={
  '../services/comfy':'export const pingComfy=async()=>{throw Error("禁止真实网络")};export const queryComfyJob=async()=>{throw Error("禁止真实网络")};',
  './runtime':'export const reworkAgentTask=async()=>{throw Error("禁止真实运行")};export const recoverAgentComfyTask=async()=>{throw Error("禁止真实恢复")};',
  './goalSupervisorHost':'export const continueAgentGoalSupervision=async()=>{throw Error("禁止真实总控")};',
-};
+});
 const hostDir=resolve('src/core/agentRuntime'),portsByPath=new Map(Object.entries(mocks).map(([p,contents])=>[resolve(hostDir,p),contents]));
 const goalPlanPath=existsSync(resolve('src/core/agentRuntime/goalPlan.ts'))?resolve('src/core/agentRuntime/goalPlan.ts'):resolve('../supervisor/src/core/agentRuntime/goalPlan.ts');
 const hostBoundary={name:'生命周期生产边界隔离',setup(b){b.onResolve({filter:/^\./},a=>{const path=resolve(a.resolveDir,a.path).replace(/\.tsx?$/,'');return portsByPath.has(path)&&(!path.endsWith('modelMeta')||a.importer.replaceAll('\\','/').endsWith('/goalLifecycleHost.ts'))?{path,namespace:'host-boundary'}:undefined});b.onLoad({filter:/.*/,namespace:'host-boundary'},a=>({contents:portsByPath.get(a.path),loader:'js',resolveDir:hostDir}))}};
-const built=await build({stdin:{contents:"export * from './src/core/agentRuntime/goalLifecycleHost.ts';export * from "+JSON.stringify(goalPlanPath),resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',write:false,logLevel:'silent',plugins:[hostBoundary]});
+const built=await build({logLimit:0,loader:{'.md':'text'},stdin:{contents:"export * from './src/core/agentRuntime/goalLifecycleHost.ts';export * from "+JSON.stringify(goalPlanPath),resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',write:false,logLevel:'error',plugins:[hostBoundary]});
 const module={exports:{}};new Function('module','exports','require',built.outputFiles[0].text)(module,module.exports,require);const api=module.exports;
 const fixture=()=>{
  const bytes=new Uint8Array([0,0,0]),asset={id:'asset',kind:'image',name:'真实最终图片',path:'G:/fixture.png',boardId:'board',agentRun:{runId:'run',taskId:'image',attemptId:'attempt'}};
@@ -72,7 +73,7 @@ layoutRun.run.goalSupervisor.toolReceipts=[{tool:'canvas.arrange',status:'done',
 const source=fixture();source.ports.callChat=async()=>{source.ports.source=()=> 'changed';return{text:'{}'}};await assert.rejects(api.createAgentGoalLifecycleHost(source.ports).verifyAgentGoalDelivery('run',source.coverage,signal),/来源/);assert.equal(source.run.goalLifecycle.reviews[0].status,'unknown');
 // 两个真实Host状态机组合；仅模型、原Runtime提交与文件边界隔离，不替换总控决定循环。
 const localSupervisor=resolve('src/core/agentRuntime/goalSupervisor.ts'),supervisorFile=existsSync(localSupervisor)?localSupervisor:resolve('../supervisor/src/core/agentRuntime/goalSupervisor.ts');
-const supervisorBuilt=await build({entryPoints:[supervisorFile],bundle:true,platform:'node',format:'cjs',write:false,logLevel:'silent',plugins:[hostBoundary]}),supervisorModule={exports:{}};new Function('module','exports','require',supervisorBuilt.outputFiles[0].text)(supervisorModule,supervisorModule.exports,require);
+const supervisorBuilt=await build({logLimit:0,loader:{'.md':'text'},entryPoints:[supervisorFile],bundle:true,platform:'node',format:'cjs',write:false,logLevel:'error',plugins:[hostBoundary]}),supervisorModule={exports:{}};new Function('module','exports','require',supervisorBuilt.outputFiles[0].text)(supervisorModule,supervisorModule.exports,require);
 const combo=fixture(),assets=[combo.asset];combo.run.goalSupervisor.round=0;combo.run.goalSupervisor.maxRounds=4;combo.run.goalSupervisor.createdAt=1;combo.run.goalSupervisor.updatedAt=1;
 combo.ports.assets=()=>assets;combo.ports.source=(_run,task)=>task.outputFingerprint;
 combo.ports.callChat=async(card,msgs)=>{combo.calls.chat++;assert.ok(combo.run.goalLifecycle.reviews.some(r=>r.status==='intent'));const request=JSON.parse(msgs[0].text),failed=combo.calls.chat===1;return{text:JSON.stringify({status:failed?'FAIL':'PASS',findings:request.criteria.map(c=>({criterion:c.id,status:failed?'FAIL':'PASS',evidence:failed?'主体实际是蓝色':'主体已改为红色',...(failed?{suggestion:'仅将本任务产品改为红色'}:{}),artifactIds:request.artifacts.map(a=>a.id)}))})}};

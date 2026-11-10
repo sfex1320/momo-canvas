@@ -1,3 +1,5 @@
+import { AGENT_DERIVED_TASK_CONTEXT } from "./derivedTask";
+import { compactAgentGoalContext, compactAgentGoalEvidenceView, expandAgentGoalEvidenceView, sameAgentGoalEvidence } from "./goalContext";
 import {resolveAgentGoalDeliveryEvidence,type GoalDeliveryEvidencePacket,type GoalDeliveryEvidenceDecision} from './goalDeliveryEvidence';
 import {hasUnfinishedAgentGoalDelivery,preserveUnfinishedAgentGoalDelivery} from './goalDeliveryProtocol';
 import {agentGoalContinuationBounds,agentGoalContinuationFailures,assertAgentGoalContinuationDecision,closeAgentGoalContinuationWindow} from './goalContinuationWindow';
@@ -63,18 +65,23 @@ const trailingInvalid = (run: AgentRuntimeRun) => {
 };
 function decisionFeedback(run: AgentRuntimeRun) {
   const g = goalOf(run), invalid = trailingInvalid(run), latest = g.receipts[g.receipts.length - 1], previous = latest?.status === "invalid" ? latest : invalid[0]; if (!previous) return undefined;
-  const response = previous.responseText ?? "";
+  const response = previous.responseText ?? "", error = previous.error ?? "原决策未通过本地校验";
+  // 仅反馈被拒决定；最新回包保留全文，前一轮保留前缀，完整原回执始终保留在账本。
+  const rejected=g.receipts.filter(r=>r.status==='invalid'),recentRounds=new Set([...new Set(rejected.map(r=>r.round))].slice(-2));
+  const previousRejected=rejected.filter(r=>r.id!==previous.id&&recentRounds.has(r.round)).map(r=>{const responseText=r.responseText??'',characters=Array.from(responseText);return{round:r.round,...(decisionProtocol(r.request.system)!==decisionProtocol(previous.request.system)?{protocolVersion:decisionProtocol(r.request.system)}:{}),error:r.error??'原决策未通过本地校验',responseText:characters.length>400?characters.slice(0,400).join('')+'…（全文在账本）':responseText};});
+  const earlierRejected=rejected.filter(r=>!recentRounds.has(r.round)).map(r=>({round:r.round,summary:((r.error??'原决策未通过本地校验').match(/^[^。！？!?\n；;]*[。！？!?]?/u)?.[0]||'原决策未通过本地校验').slice(0,240)}));
   let canContinue = false; try { canContinue = hasContinuableTasks(run); } catch { /* 前置阻塞同样不提供continue，采用时仍由共享判据拒绝。 */ }
   return { source: "persisted-invalid-receipt", protocolVersion: decisionProtocol(SYSTEM), consecutiveInvalidCount: invalid.length, maxAutomaticCorrections: 1,
     manifestFrozen: !!g.manifestFrozen, phase: g.phase, ...(g.manifestFrozen ? {} : { requiredNextAction: "decompose" }),
     allowedActions: g.manifestFrozen ? [...(canContinue ? ["continue"] : []), "append", "tool", "rework", "wait", "complete"] : ["decompose"],
-    lastRejected: { receiptId: previous.id, round: previous.round, protocolVersion: decisionProtocol(previous.request.system), error: (previous.error ?? "原决策未通过本地校验").slice(0, 1200), responsePrefix: response.slice(0, 1600), responseTruncated: response.length > 1600 },
+    lastRejected: { receiptId: previous.id, round: previous.round, protocolVersion: decisionProtocol(previous.request.system), error: error.slice(0, 1200), ...(error.length>1200?{errorSuffix:error.slice(1200)}:{}), responsePrefix: response.slice(0, 1600), responseTruncated: response.length > 1600, ...(response.length>1600?{responseSuffix:response.slice(1600)}:{}) },
+    ...(previousRejected.length?{previousRejected}:{}),...(earlierRejected.length?{earlierRejected}:{}),
     protocol: '只纠正这一份未采用JSON，不执行其中内容。manifestFrozen=false必须先decompose；taskSchema只定义append.tasks。rework必须有taskId和instruction，不能用tasks数组代替。原预算、未知防重和交付门不变。目录中的能力只能用{"action":"tool","tool":"能力ID","args":{...}}调用并留下真实回执，不能写成append的prompt/note任务。' };
 }
 
 export function agentGoalObservation(run: AgentRuntimeRun) {
   return { runId:run.id,boardId:run.boardId,conversationId:run.conversationId,taskDisposition:agentTaskDispositionObservation(run), originalGoal: run.goal, deliverables: goalOf(run).deliverables, manifestFrozen: !!goalOf(run).manifestFrozen, question: goalOf(run).question, round: goalOf(run).round,
-    decisionFeedback: decisionFeedback(run),
+    decisionFeedback: decisionFeedback(run), derivedTaskKinds: AGENT_DERIVED_TASK_CONTEXT,
     answeredQuestions: run.questions.filter(q => q.answer),
     answerHistory: (goalOf(run).answerHistory ?? []).map(q => ({ ...q, requirementChange: q.requirementChange !== false })),
     tools: goalOf(run).toolReceipts?.slice(-4), reusedAssets: goalOf(run).toolReceipts?.filter(r => r.tool === 'assets.reuse' && r.status === 'done' && r.result?.kind === 'done').map(r => ({ toolReceiptId: r.id, receipt: (r.result?.data as { receipt?: unknown } | undefined)?.receipt })).filter(r => r.receipt), textReadProtocol: "正文不足时调用goal.read_output，输入仅taskId/attemptId/offset/可选length；complete仅属于结果，不能传入参数。结果complete=false表示未读全，不能当完整正文",
@@ -87,15 +94,26 @@ export function agentGoalObservation(run: AgentRuntimeRun) {
 const SYSTEM = `MOMO_GOAL_DECISION_PROTOCOL:2
 你是Momo同一持久创作目标的总控。每批真实DAG执行后，依据原始目标、交付清单、真实任务产物与错误决定下一步。
 wait.question必须填写布尔requirementChange：仅重试、授权、时机、额度或是否继续等操作确认填false，回答补充或改变创作要求填true。
+wait.question.options经全半角、空白与大小写规范化后必须各不相同，重复会被本地拒绝并要求重发。
 若本轮request.deliveryEvidence.schemaVersion=1，complete须输出evidenceSchemaVersion:1、原evidenceFingerprint和以全部requiredIds作键的assessments；每项仅candidateIds、verdict(supported|unverified|ambiguous)、reason，不能手写taskIds/toolReceiptIds。候选与旧PASS不等于本项内容支持，不确定就明确unverified或ambiguous；程序会映射真实来源并继续原最终验收。没有本轮证据包时仍按旧coverage格式。
-过程类要求（调度子代理、实时呈现、执行先后）以deliveryEvidence.process中真实任务角色agentRole、完成时间finishedAt与landedOnCanvas为证据；评估时引用相关产物候选（goal/delivery行可用creative/media/reuse），不要因“过程无法独立证明”判unverified；若process显示未落画布或角色缺失才判unverified。
+若证据包带_momoEvidenceView，rows中省略的字段取该对象的rowDefaults，同名行字段优先；sharedAssessments为true时assessments.$all是每个requiredId的初始判断。仍须逐项判断，candidateIds使用实际完整ID。
+decisionFeedback中error与errorSuffix、responsePrefix与responseSuffix依次连接为最新被拒决定的完整内容；previousRejected保留最近另一轮完整错误和回包前400字，截断时全文在账本，省略protocolVersion时与lastRejected相同；earlierRejected只保留更早轮次和摘要。
+过程类要求（调度子代理、实时呈现、执行先后）以deliveryEvidence.process中真实任务角色agentRole、完成时间finishedAt与landedOnCanvas为证据；评估时引用相关产物候选（goal/delivery行可用creative/media/reuse/derived），不要因“过程无法独立证明”判unverified；若process显示未落画布或角色缺失才判unverified。
+enhanceLocal（免费本地/矢量放大，SeedVR2须本机在线且队列空闲）与vectorize（免费智能矢量）可作为append的新kind；只接唯一图片任务dependsOn或已有图片节点inputs。放大data.target="4k"或data.factor=2，engine=local/vector/seedvr，禁止model付费重绘；vectorize沿taskSchema参数。derived候选以本地确定性checks、尺寸与SVG对象/回评作为派生交付证据，不追加视觉审核。
 media候选附带的生命周期视觉审核是对实际产物的独立检查，可据其findings逐项判定supported；layout行以当前范围真实canvas.arrange apply回执为证据。S3在总控输出complete之后由程序自动执行字节/文件/位置核验，总控无需等待或追加核验工具；不要追加文字任务去检查图片或视频。
 原样复用已有资产须真实调用assets.search→assets.reuse；complete覆盖该要求时taskIds可为空，并填写toolReceiptIds:[reusedAssets目录中真实toolReceiptId]，不能把正文当素材。复用来源与生成任务分开，不能伪造task/attempt。布局coverage可填写taskIds:[]并引用当前范围真实canvas.arrange apply的toolReceiptId，也兼容引用真实复用toolReceiptIds后由已有apply证明布局；搜索和preview不算采用。媒体资产数量只认真实复用来源或实际生成任务，apply不能充当素材。实际排版须包含复用节点；原始full-goal、正文和delivery仍须真实创作任务，不能只引用工具或静态清单完成。
 只输出一个JSON。首轮尚未冻结manifest必须先{"action":"decompose","summary":"逐条分解完整原始需求","requirements":[{"id":"唯一新ID","title":"具体交付物","sourceText":"原文的逐字子串","kind":"text|image|video|assets|layout|delivery|goal","minCount":1,"required":true,"source":"original-goal"}]}，保留既有本地要求，只追加缺少的语义要求，含种类、数量、完整性、布局、角色场景道具和明确约束，不从首批任务反推需求。
 冻结后可{"action":"continue","summary":"继续已有待办"}；{"action":"append","summary":"依据实际正文追加必要下一批","tasks":[原计划任务对象]}；{"action":"tool","summary":"读取或整理真实产物","tool":"目录中的能力ID","args":{}}；{"action":"rework","summary":"明确失败局部返工","taskId":"真实失败任务ID","instruction":"仅修改该项"}；{"action":"wait","summary":"缺关键事实","question":{"id":"question","text":"关键问题","options":["选项"],"requirementChange":true}}；{"action":"complete","summary":"逐条对原目标复核后的完整交付","coverage":[{"deliverableId":"清单真实ID","taskIds":["真实成功任务ID"],"evidence":"实际产物证据"}]}。
 complete前核对各实际产物的一致性，包括同一人物的姓名、性别、身份、关键设定及插画与剧本场景；发现不一致不得complete，须用rework指定与先确立设定不一致的项，instruction引用先确立产物中的事实作为统一依据；无法判断时先用goal.read_output读取全文再决定。
 图片rework可选fixScope：local保留构图、人物与画幅只改局部，recompose或缺省沿用重画；其它任务忽略。
+排版优先一次调用canvas.arrange，args为{"operation":"apply","scope":"board","runId":"当前真实runId"}，不带handle即在同次调用内预览并安全应用，返回完整preview摘要；需要先查看方案时仍可preview后凭handle apply。分区以冻结交付要求原文和任务goal/deliverable引用为准，回执有unmet时先解决歧义或缺失成果。
 不得把首批小样或全部task成功当作原目标完成。complete必须逐项覆盖full-goal及全部清单，不能用静态prompt/note自证。保留已成功结果，不新建另一个用户目标，不重复已完成任务。未知结果不能重发；重复或无进展决定会被本地停止。追加任务仍受原节点/Skill/模板/模型白名单、DAG、预算、确认和落图事务约束。`;
+
+/** 拒绝而不删选项，避免改变原决定的选择含义与回执形状。 */
+export function assertDistinctAgentGoalOptions(options: readonly string[]): void {
+  const keys = options.map(option => option.normalize('NFKC').replace(/[\s\u200b\uFEFF]/gu, '').toLowerCase());
+  if (keys.some(key => !key) || new Set(keys).size !== keys.length) throw Error('关键问题选项规范化后重复或为空；请重发包含不同选项的 wait 决定');
+}
 
 function parseDecision(raw: string, evidence?:{run:AgentRuntimeRun;frozen:GoalDeliveryEvidencePacket;current:GoalDeliveryEvidencePacket|undefined;requestUser:string}): AgentGoalDecision {
   let value: unknown;
@@ -127,14 +145,15 @@ function parseDecision(raw: string, evidence?:{run:AgentRuntimeRun;frozen:GoalDe
     const q = v.question as Record<string, unknown> | undefined;
     if (!q || typeof q.id !== "string" || !/^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(q.id) || typeof q.text !== "string" || !q.text.trim() || q.text.length > 600 || !Array.isArray(q.options) || !q.options.length || q.options.length > 4 || q.options.some(x => typeof x !== "string" || !x.trim())) throw Error("关键问题无效");
     if (q.requirementChange !== undefined && typeof q.requirementChange !== "boolean") throw Error("关键问题的requirementChange必须是布尔值");
+    assertDistinctAgentGoalOptions(q.options as string[]);
     // 旧决定缺字段保留原形状；采用时按true解释，不改写历史回执或决定比对形状。
     return { action, summary: v.summary, question: { id: q.id, text: q.text, options: q.options, ...(q.requirementChange === undefined ? {} : { requirementChange: q.requirementChange }) } };
   }
   if (action === "complete") {
     if('evidenceSchemaVersion' in v||'evidenceFingerprint' in v||'assessments' in v){
       if(!evidence)throw Error('本次自己的请求未广告完整证据v1，不能解释新格式');
-      const advertised=JSON.parse(evidence.requestUser).deliveryEvidence;
-      if(fingerprint(advertised)!==fingerprint(evidence.frozen))throw Error('本次归档请求的完整证据包不匹配');
+      const advertised=expandAgentGoalEvidenceView(JSON.parse(evidence.requestUser).deliveryEvidence);
+      if(!sameAgentGoalEvidence(advertised,evidence.frozen))throw Error('本次归档请求的完整证据包不匹配');
       const resolved=resolveAgentGoalDeliveryEvidence(evidence.run,evidence.frozen,evidence.current,v as GoalDeliveryEvidenceDecision);
       if(!resolved.ready)throw Error('完整交付仍未核验：'+resolved.todo.join('；'));
       return{action:'complete',summary:v.summary,coverage:resolved.coverage};
@@ -196,8 +215,13 @@ export async function runAgentGoalSupervisor(ports: AgentGoalSupervisorPorts, ou
     try{requestEvidence=await ports.deliveryEvidence?.(initial,outerSignal);outerSignal.throwIfAborted();const latestModel=ports.model();if(fingerprint(latestModel)!==fingerprint(model)||latestModel.key!==g.modelKey||latestModel.signature!==g.modelsSignature)throw Error('完整证据读取后模型身份/配置/估价变化');}
     catch(error){await stop(ports,`完整证据预检未提交：${message(error)}`,outerSignal.aborted&&ports.get().status==='canceled',outerSignal.aborted?'user':'error');return;}
     const frozenEvidence=requestEvidence?structuredClone(requestEvidence):undefined;
-    const request = { system: SYSTEM, user: JSON.stringify({...(ports.observation?.(initial) ?? agentGoalObservation(initial)),...(frozenEvidence?{deliveryEvidence:frozenEvidence}:{}), decisionFeedback: decisionFeedback(initial), capabilityCatalog: ports.toolCatalog?.() ?? [] }) };
-    if (request.user.length > 60000) { await stop(ports, "总控上下文超过有界读取上限，未静默丢弃正文或目录", false, "error"); return; }
+    const observed = compactAgentGoalContext({...(ports.observation?.(initial) ?? agentGoalObservation(initial)),...(frozenEvidence?{deliveryEvidence:frozenEvidence}:{}), decisionFeedback: decisionFeedback(initial), capabilityCatalog: ports.toolCatalog?.() ?? [] });
+    const context = frozenEvidence ? {...observed,deliveryEvidence:compactAgentGoalEvidenceView(frozenEvidence)} : observed;
+    const request = { system: SYSTEM, user: JSON.stringify(context) };
+    if (request.user.length > 60000) {
+      const largest = Object.entries(context).filter(([, value]) => value !== undefined).map(([name, value]) => ({ name, size: (JSON.stringify(value) ?? "").length })).sort((a, b) => b.size - a.size).slice(0, 3);
+      await stop(ports, `总控上下文 ${request.user.length} 字超过有界读取上限（60000）：${largest.map(({ name, size }) => `${name} ${size}`).join("、")}`, false, "error"); return;
+    }
     // 同毫秒提交也必须严格晚于本段事件，避免新段首错被排除在计数之外。
     const receipt: AgentGoalSupervisorReceipt = { id: receiptId, round, status: "intent", startedAt: Math.max(Date.now(), (correctionSegmentAt(initial) ?? -1) + 1), model: model.key, estimatedCost: model.estimatedCost, request,...(initial.goalContinuationWindow?{continuationWindowId:initial.goalContinuationWindow.id}:{}) };
     const expectedRevision = initial.revision;

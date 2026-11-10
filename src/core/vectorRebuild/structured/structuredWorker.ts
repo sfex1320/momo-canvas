@@ -2,12 +2,13 @@ import type { WorkerRequest, WorkerResponse } from './types';
 import { createOffscreenRasterBackend } from './backend';
 import { StructuredRefitSessions } from './refit';
 import { createParallelPartFitter } from './parallelFit';
+import { createParallelPathOptimizer } from './parallelOptimize';
 
 // 会话保留原始中间态；主线程terminate会回收本Worker及轮廓子线程，取消同步计算与迟到结果。
 type Request=WorkerRequest|{type:'release';candidateId:string};
 type Response=WorkerResponse&{retainedBytes?:number};
 const scope = globalThis as unknown as { onmessage: ((e: MessageEvent<Request>) => void) | null; postMessage(message: Response): void };
-const sessions=new StructuredRefitSessions(createParallelPartFitter()),backend=createOffscreenRasterBackend();
+const sessions=new StructuredRefitSessions(createParallelPartFitter(),undefined,createParallelPathOptimizer),backend=createOffscreenRasterBackend();
 scope.onmessage = async ({data}) => {
   try {
     const progress=(progress:import('./types').StructuredProgress)=>scope.postMessage({type:'progress',progress});

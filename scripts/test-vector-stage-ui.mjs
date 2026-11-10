@@ -2,7 +2,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {spawn} from 'node:child_process';
-const root=process.cwd(),out=path.resolve(process.env.VECTOR_REBUILD_EVIDENCE_DIR||'work/build-cache/vr-u2-shots/ui');
+const root=process.cwd(),out=path.resolve(process.env.MOMO_QA_EVIDENCE||process.env.VECTOR_REBUILD_EVIDENCE_DIR||'work/build-cache/vr-u2-shots/ui');
 await fs.mkdir(out,{recursive:true});
 let prefix=(await fs.readFile('scripts/test-vector-rebuild-ui-actions.mjs','utf8')).split('\ntry{')[0];
 prefix=prefix.replace('const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");',`const root=${JSON.stringify(root)};`)

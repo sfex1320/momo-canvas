@@ -8,7 +8,7 @@ const require=createRequire(import.meta.url),{build}=createRequire(require.resol
 const runtime=process.env.MOMO_QA_NODE_MODULES;assert.ok(runtime,'请指定 MOMO_QA_NODE_MODULES');
 for(const key of ['TEMP','TMP','TMPDIR'])assert.match(process.env[key]??'',/^G:[\\/]/i,'临时文件必须在 G 盘');
 const {chromium}=require(join(runtime,'playwright')),{createCanvas}=require(join(runtime,'@napi-rs/canvas'));
-const dir=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/parts-workflow-20261104/p6a/cross-origin');await mkdir(dir,{recursive:true});
+const dir=resolve(process.env.MOMO_QA_EVIDENCE??"work/build-cache/qa/test-parts-cross-origin");await mkdir(dir,{recursive:true});
 const image=(w,h,opaque)=>{const c=createCanvas(w,h),x=c.getContext('2d');if(opaque){x.fillStyle='#ffffff';x.fillRect(0,0,w,h);}x.fillStyle='#247c45';x.fillRect(10,8,60,24);if(opaque){x.fillStyle='#7c2445';x.fillRect(100,58,40,30);}return c.toBuffer('image/png');};
 const files=new Map([['/sheet.png',image(160,100,true)],['/result.png',image(80,40,false)]]),requests=[];
 let saved=0;
@@ -18,7 +18,7 @@ const assets=http.createServer(async(req,res)=>{
  if(req.method==='POST'&&req.url==='/save'){const chunks=[];for await(const chunk of req)chunks.push(chunk);const path=`/saved-${++saved}.png`;files.set(path,Buffer.concat(chunks));res.setHeader('Content-Type','text/plain');res.end(path);return;}
  const bytes=files.get(req.url);if(bytes){res.setHeader('Content-Type','image/png');res.end(bytes);}else if(req.url==='/invalid.png'){res.end('broken image');}else{res.writeHead(404);res.end('missing');}
 });
-await new Promise(r=>assets.listen(0,'127.0.0.1',r));const remote=`http://127.0.0.1:${assets.address().port}`;
+await new Promise(r=>assets.listen(Number(process.env.MOMO_QA_PORT??1970)+1,'127.0.0.1',r));const remote=`http://127.0.0.1:${assets.address().port}`;
 const source=`
 import * as mask from './src/core/maskCanvas';import * as quick from './src/core/quickElements';import * as assembly from './src/core/partsAssembly';import * as text from './src/core/partsText';import * as layers from './src/core/layering';
 import {quickElementFingerprint} from './src/core/quickElementRules';import {fetchBytes} from './src/core/services/assetFiles';import {readPsd} from 'ag-psd';import {renderPosterComposite} from './src/core/poster/export';import {loadPosterImage,matchPosterFonts} from './src/core/poster/textLayout';
@@ -54,7 +54,7 @@ let browser,page,server;const checks=[],errors=[];
 try{
  const bundle=await build({stdin:{contents:source,resolveDir:process.cwd(),loader:'ts'},bundle:true,platform:'browser',format:'esm',write:false,define:{'import.meta.env.DEV':'false'},plugins:[{name:'隔离非像素边界',setup(b){b.onResolve({filter:/.*/},a=>{const p=a.path.replace(/\\/g,'/').replace(/\.ts$/,'');const key=Object.keys(keys).find(k=>p===k||p.endsWith('/'+k));if(key)return {path:keys[key],namespace:'stub'};});b.onLoad({filter:/.*/,namespace:'stub'},a=>({contents:stubs[a.path],loader:'js'}));}}]});
  server=http.createServer((req,res)=>{res.setHeader('Content-Type',req.url==='/bundle.js'?'text/javascript':'text/html');res.end(req.url==='/bundle.js'?bundle.outputFiles[0].contents:'<!doctype html><meta charset="utf-8">'+(req.url==='/desktop'?'<script>window.__TAURI_INTERNALS__={};</script>':'')+'<script type="module" src="/bundle.js"></script>');});
- await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin=`http://127.0.0.1:${server.address().port}`;assert.notEqual(origin,remote);
+ await new Promise(r=>server.listen(Number(process.env.MOMO_QA_PORT??1970),'127.0.0.1',r));const origin=`http://127.0.0.1:${server.address().port}`;assert.notEqual(origin,remote);
  browser=await chromium.launch({headless:true});page=await browser.newPage();page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/*',r=>{const u=r.request().url();return [origin+'/',remote+'/','blob:','data:'].some(p=>u.startsWith(p))?r.continue():r.abort();});
  await page.goto(origin);await page.waitForFunction(()=>window.crossReady);

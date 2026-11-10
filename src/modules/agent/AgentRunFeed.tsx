@@ -1,3 +1,4 @@
+import { Thumb } from "../../ui/Thumb";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useReactFlow } from "@xyflow/react";
 import type { AgentRuntimeRun } from "../../core/types";
@@ -19,7 +20,7 @@ import { IcLoading } from "../../ui/icons";
 import { answerAgentPersistentGoal, continueAgentGoalSupervision, resumeAgentPersistentGoal } from "../../core/agentRuntime/goalSupervisorHost";
 import { agentGoalHasPendingReceipt, agentKnownGoalResumeBlockReason } from "../../core/agentRuntime/goalResume";
 import { isAgentTaskDisposed } from "../../core/agentRuntime/taskDisposition";
-import { deriveAgentRunPresentation, selectAgentRunResultNodes } from "./agentRunPresentation";
+import { deriveAgentRunPresentation, selectAgentRunResultNodes, type AgentRunResultView } from "./agentRunPresentation";
 import { AgentCodexRecoveryControls } from "./AgentCodexRecoveryControls";
 import "./autonomous.css";
 
@@ -88,6 +89,7 @@ function RunMessage({ run, unavailable }: { run: AgentRuntimeRun; unavailable: b
   const questions = run.goalSupervisor?.phase === "waiting_user" && run.goalSupervisor.question && !run.goalSupervisor.question.answer ? [run.goalSupervisor.question] : !run.applied ? run.questions.filter(q => !q.answer).slice(0, 1) : [];
   const boardNodes = useBoardContentNodes(useBoard), activeBoardId = useBoard(s => s.activeId);
   const presentation = useMemo(() => deriveAgentRunPresentation(run, { boardId: activeBoardId, nodes: boardNodes }), [run, activeBoardId, boardNodes]);
+  const oldVersions = presentation.oldVersions ?? [];
   const current = () => {
     const latest = getAgentRun(run.id);
     if (!mounted.current || useBoard.getState().activeId !== run.boardId || latest.boardId !== run.boardId || latest.revision !== expectedRevision) throw Error("任务或画布已变化，请查看当前进度后继续。");
@@ -144,21 +146,27 @@ function RunMessage({ run, unavailable }: { run: AgentRuntimeRun; unavailable: b
     b.onNodesChange(b.nodes.map(n => ({ type: "select", id: n.id, selected: ids.includes(n.id) })));
     void fitView({ nodes: ids.map(id => ({ id })), padding: .3, maxZoom: 1, duration: 180 });
   };
+  const resultCard = (result: AgentRunResultView, old = false) => <div className={`ag-run-result${old ? ' ag-run-result-old' : ''}`} key={result.id}>
+    <div className="ag-run-result-heading"><b>{result.title}</b><button className="btn sm" disabled={!result.available} title={result.locationNote} aria-label={`定位成果：${result.title}`} onClick={() => locateResults(result.nodeId)}>定位</button></div>
+    {result.versionNote ? <small className="ag-run-version-note">{result.versionNote}</small> : null}
+    <small>{result.review}</small>
+    {result.kind === 'derived' && result.previewSrc ? <button className="ag-run-derived-preview" title={result.locationNote} aria-label={`定位派生成果：${result.title}`} onClick={() => locateResults(result.nodeId)}><Thumb src={result.previewSrc} alt={`${result.title}${result.dimensions ? ' · ' + result.dimensions : ''}`} /></button> : null}
+    {result.text !== undefined ? <details className="ag-run-reading" open={!old}><summary>阅读全文</summary><pre>{result.text}</pre></details> : null}
+    {!result.available ? <small>{result.locationNote}</small> : null}
+  </div>;
   return <article className="ag-run-message" aria-label={`任务进度：${run.goal}`} data-agent-run-id={run.id}>
     <div className="ag-run-heading"><b>{run.goal}</b><span>{working ? <IcLoading size={13} /> : null}{designPending ? assistantRunning || busy ? "正在保存设计交付" : "设计交付待完成" : STATUS[run.status]}</span></div>
     {run.summary ? <p className="ag-run-summary">{run.summary.length > 220 ? `${run.summary.slice(0, 220)}…` : run.summary}</p> : null}
     {run.tasks.length ? <div className="ag-run-progress"><progress value={presentation.stats.activeDone} max={Math.max(1, presentation.stats.active)} aria-label="活动执行项进度，不代表目标交付" /><small>活动执行 {presentation.stats.activeDone}/{presentation.stats.active} · 封存 {presentation.stats.disposed}</small></div> : null}
     {run.goalSupervisor ? <p className="ag-run-notice" role="status">目标交付：{presentation.delivered ? "目标已交付" : `尚未完成，已执行${run.goalSupervisor.round}/${run.goalSupervisor.maxRounds}轮总控`}{run.goalSupervisor.stopReason ? `；${run.goalSupervisor.stopReason}` : ""}</p> : null}
-    {presentation.results.length ? <section className="ag-run-results" aria-label="成果与全文">
+    {presentation.results.length || oldVersions.length ? <section className="ag-run-results" aria-label="成果与全文">
       <div className="ag-run-result-heading"><b>成果与全文</b><button className="btn sm" disabled={!presentation.results.some(r => r.available && r.overview !== false)} onClick={() => locateResults()}>查看成果</button></div>
-      <small>保存的真实产出与应用记录；阅读和定位不触发审核或执行。</small>
-      {presentation.results.map(result => <div className="ag-run-result" key={result.id}>
-        <div className="ag-run-result-heading"><b>{result.title}</b><button className="btn sm" disabled={!result.available} title={result.locationNote} aria-label={`定位成果：${result.title}`} onClick={() => locateResults(result.nodeId)}>定位</button></div>
-        <small>{result.review}</small>
-        {result.text !== undefined ? <details className="ag-run-reading" open><summary>阅读全文</summary><pre>{result.text}</pre></details> : null}
-        {!result.available ? <small>{result.locationNote}</small> : null}
-      </div>)}
+      <small>当前成果在上；旧版本按原账本折叠，展开后仍可阅读和定位。</small>
+      {presentation.layoutStatus ? <small role="status">{presentation.layoutStatus}</small> : null}
+      {presentation.results.map(result => resultCard(result))}
+      {oldVersions.length ? <details className="ag-run-old-versions"><summary>旧版本（{oldVersions.length}）</summary><small>仅按已完成的替换记录和已采用 note 的明确作废标记归档；定位原任务节点时可能显示新版。</small><div>{oldVersions.map(result => resultCard(result, true))}</div></details> : null}
     </section> : null}
+    {presentation.layoutStatus && !presentation.results.length && !oldVersions.length ? <p className="ag-run-notice" role="status">{presentation.layoutStatus}</p> : null}
     {presentation.manifestNote || presentation.dispositionIssue ? <p className="ag-run-notice">{presentation.manifestNote || presentation.dispositionIssue}</p> : null}
     {presentation.requirements.length ? <details className="ag-run-requirements"><summary>交付要求（{presentation.requirements.length}）</summary>
       <p>{presentation.snapshot.note}{presentation.snapshot.state === "valid" ? `；共享候选 ${presentation.snapshot.candidateCount} 个，候选不等于通过` : ""}</p>

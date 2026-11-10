@@ -1,14 +1,15 @@
+const { agentEvidenceDir, readAgentFixture, readAgentFixtureSync } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
-const b=await build({stdin:{contents:"export * from './src/core/agentRuntime/content';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',write:false});const m={exports:{}};new Function('module','exports','require',b.outputFiles[0].text)(m,m.exports,require);const api=m.exports;
+const b=await build({logLimit:0,loader:{'.md':'text'},stdin:{contents:"export * from './src/core/agentRuntime/content';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',write:false});const m={exports:{}};new Function('module','exports','require',b.outputFiles[0].text)(m,m.exports,require);const api=m.exports;
 assert.equal(typeof api.validateAgentContentPlan,'function','四类正文规划必须校验完整合同，不能通过模糊目标绕过内容闸门');
 assert.equal(api.agentTextContract('生成独立质检报告，核对人物数量、动作因果与托盘状态','对照原始目标与已生成剧本，输出一份约100字的检查报告：指出有证据的问题或保留意见，不重写剧本。').kind,'text','质检报告引用剧本作资料，不能因此改成剧本交付');
 assert.equal(api.agentTextContract('审查分镜','只输出检查结论，不重写分镜。').kind,'text','明确输出检查结论优先于资料分镜关键词');
 assert.equal(api.agentTextContract('完整剧本','参考质检报告，输出完整剧本，不要输出检查报告。').kind,'script','否定检查报告不能把真实剧本误分类');
 assert.equal(api.agentTextContract('场景定义','输出场景定义，参考上游检查报告。').kind,'scene','引用报告不是报告交付');
-const source=await readFile('work/agent-runs/20261017-ollama-recovery/goal-original-selected-image.txt','utf8');
+const source=await readAgentFixture('work/agent-runs/20261017-ollama-recovery/goal-original-selected-image.txt','utf8');
 const policy=api.agentContentPolicy(source);assert.deepEqual(policy.environmentSound.allowed,['脚步','远处列车低鸣']);assert.equal(policy.environmentSound.scope,'environment-sfx');assert.deepEqual(policy.referenceAssetIds,['qP4P2o6w-V']);assert.deepEqual([policy.textLength.min,policy.textLength.max],[150,250]);
 assert.deepEqual(api.agentContentPolicy('使用资产ID为good-id，不要输出旧资产ID为bad-id；例如资产ID为example-id不属于项目。').referenceAssetIds,['good-id'],'否定/示例中的ID不能转成必填引用');
 const visiblePolicy=api.agentContentPolicy('每份150到250字，按全部可见字符计数，包含英文与数字，不能只数汉字。');assert.equal(visiblePolicy.textLength.unit,'visible');assert.ok(api.agentTextRuleChecks(visiblePolicy,{kind:'text',instruction:'正文'},'A'.repeat(180)).every(q=>q.passed||q.severity==='warning'),'明确可见字符口径不能改成纯汉字');

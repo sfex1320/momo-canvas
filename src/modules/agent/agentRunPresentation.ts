@@ -1,16 +1,34 @@
+import { isAgentDerivedKind } from "../../core/agentRuntime/derivedTask";
+import { agentDerivedEvidenceCurrent, agentDerivedNodeOutputFingerprint } from "../../core/agentRuntime/derivedQuality";
 import type { AgentGoalDeliverable, AgentRuntimeRun, AppNode } from '../../core/types';
 import { isAgentTaskDisposed } from '../../core/agentRuntime/taskDisposition';
 import { readReusedAssetReceipt } from '../../core/agentRuntime/reusedAssetEvidence';
 
 type BoardView = { boardId: string; nodes: readonly AppNode[] };
-export type AgentRunResultView = { id: string; kind: 'text' | 'reuse' | 'section'; title: string; nodeId: string; taskId?: string; text?: string; review: string; available: boolean; overview?: boolean; locationNote: string };
+export type AgentRunResultView = { id: string; kind: 'text' | 'media' | 'reuse' | 'section' | 'derived'; previewSrc?: string; dimensions?: string; title: string; nodeId: string; taskId?: string; text?: string; review: string; available: boolean; overview?: boolean; locationNote: string; versionNote?: string };
 type RequirementView = { id: string; title: string; kind: string; scope?: string; minCount?: number; delivered: boolean; candidateCount?: number; adopted: boolean };
 type SnapshotView = { state: 'missing' | 'invalid' | 'valid'; note: string; candidateCount?: number; receiptId?: string; rows?: Record<string, number> };
-export type AgentRunPresentation = { boardId: string; delivered: boolean; stats: { active: number; disposed: number; activeDone: number }; dispositionIssue?: string; requirements: RequirementView[]; manifestNote?: string; snapshot: SnapshotView; results: AgentRunResultView[]; lastIssue?: string };
+export type AgentRunPresentation = { boardId: string; delivered: boolean; stats: { active: number; disposed: number; activeDone: number }; dispositionIssue?: string; requirements: RequirementView[]; manifestNote?: string; snapshot: SnapshotView; results: AgentRunResultView[]; oldVersions: AgentRunResultView[]; layoutStatus?: string; lastIssue?: string };
 const object = (v: unknown): v is Record<string, any> => !!v && typeof v === 'object' && !Array.isArray(v);
 const strings = (v: unknown): v is string[] => Array.isArray(v) && v.every(x => typeof x === 'string' && x.length > 0);
 const unique = (v: string[]) => new Set(v).size === v.length;
 const validFingerprint = (v: unknown) => typeof v === 'string' && /^[a-f0-9]+:\d+$/u.test(v);
+
+/** 只读已采用 note 的明确主语，不从修正任务的名字、依赖或正文相似度推断作废。 */
+function noteVoidedTasks(run: AgentRuntimeRun): Set<string> {
+  const ids = new Set<string>();
+  for (const note of run.tasks) {
+    const text = note.acceptedStaticText?.text;
+    if (note.kind !== 'note' || note.status !== 'succeeded' || !text || text !== note.data.text) continue;
+    for (const match of text.matchAll(/(?:节点|任务)\s*(?:「([^」]+)」|“([^”]+)”|"([^"]+)"|『([^』]+)』)/gu)) {
+      const subject = match[1] ?? match[2] ?? match[3] ?? match[4], tail = text.slice(match.index! + match[0].length).trimStart();
+      if (!/^[:：]?\s*(?:为旧版[，,\s]*)?(?:已(?:被)?(?:标记为|标为|标)?作废|标记为作废)(?=$|[，,；;。\s])/u.test(tail)) continue;
+      const targets = run.tasks.filter(t => t.id !== note.id && [t.id, t.nodeId, t.goal].includes(subject));
+      if (targets.length === 1) ids.add(targets[0].id);
+    }
+  }
+  return ids;
+}
 
 /** 上次模型请求中的只读事实快照，绝不当作当前来源重验或已采用判断。 */
 function previousSnapshot(run: AgentRuntimeRun, required: AgentGoalDeliverable[]): SnapshotView {
@@ -25,7 +43,7 @@ function previousSnapshot(run: AgentRuntimeRun, required: AgentGoalDeliverable[]
     const bad = (): SnapshotView => ({ state: 'invalid', note: '上次证据快照不完整或归属不符，未采用其中的候选记录' });
     if (!object(p) || !required.length || p.schemaVersion !== 1 || p.authority !== 'facts-only-not-pass' || p.runId !== run.id || p.boardId !== run.boardId || p.conversationId !== run.conversationId || p.revision !== run.revision || !validFingerprint(p.sourceFingerprint) || !validFingerprint(p.ledgerFingerprint) || !validFingerprint(p.contextFingerprint) || !strings(p.requiredIds) || !unique(p.requiredIds) || p.requiredIds.length !== ids.length || p.requiredIds.some((id: string, j: number) => id !== ids[j]) || !Array.isArray(p.rows) || p.rows.length !== ids.length || !Array.isArray(p.candidates) || p.candidates.length > 128) return bad();
     const candidates = p.candidates;
-    if (candidates.some((c: unknown) => !object(c) || typeof c.id !== 'string' || !c.id || c.runId !== run.id || !['creative', 'media', 'reuse', 'layout'].includes(c.kind) || typeof c.currentSourceVerified !== 'boolean' || !strings(c.taskIds) || !strings(c.toolReceiptIds) || !strings(c.assetIds)) || !unique(candidates.map((c: any) => c.id))) return bad();
+    if (candidates.some((c: unknown) => !object(c) || typeof c.id !== 'string' || !c.id || c.runId !== run.id || !['creative', 'media', 'reuse', 'layout', 'derived'].includes(c.kind) || typeof c.currentSourceVerified !== 'boolean' || !strings(c.taskIds) || !strings(c.toolReceiptIds) || !strings(c.assetIds)) || !unique(candidates.map((c: any) => c.id))) return bad();
     if (!object(p.assessments) || Object.keys(p.assessments).length !== ids.length || Object.keys(p.assessments).some(id => !ids.includes(id)) || ids.some(id => !object(p.assessments[id]) || p.assessments[id].verdict !== 'unverified' || !Array.isArray(p.assessments[id].candidateIds) || p.assessments[id].candidateIds.length !== 0 || typeof p.assessments[id].reason !== 'string')) return bad();
     const pool = new Set(candidates.map((c: any) => c.id)), rows: Record<string, number> = {};
     for (let j = 0; j < required.length; j++) {
@@ -48,14 +66,31 @@ export function deriveAgentRunPresentation(run: AgentRuntimeRun, board: BoardVie
   const validManifest = !!g?.manifestFrozen && Array.isArray(g.deliverables) && g.deliverables.length >= 1 && g.deliverables.length <= 24 && g.deliverables.every(d => d.required === true && typeof d.id === 'string' && d.id && typeof d.title === 'string') && unique(g.deliverables.map(d => d.id));
   const required = validManifest ? g!.deliverables : [], snapshot = previousSnapshot(run, required), nodes = new Map(board.nodes.map(n => [n.id, n])), sameBoard = board.boardId === run.boardId;
   const requirements = required.map(d => ({ id: d.id, title: d.title, kind: d.kind, scope: d.scope, minCount: d.minCount, delivered, candidateCount: snapshot.rows?.[d.id], adopted: !!g?.coverage.some(c => c.deliverableId === d.id) }));
-  const results: AgentRunResultView[] = [];
-  if (!dispositionIssue) for (const t of active) {
-    const attempt = t.attempts[t.attempts.length - 1];
-    if (t.kind !== 'llmText' || t.status !== 'succeeded' || attempt?.status !== 'done' || typeof attempt.textOutput !== 'string' || !attempt.textOutput.trim()) continue;
-    const text = attempt.textOutput, node = nodes.get(t.nodeId), review = attempt.contentReviews?.[attempt.contentReviews.length - 1];
-    const available = sameBoard && !!node && node.type === 'llmText' && node.data.result === text;
-    const reviewLabel = !review ? '尚无内容审核记录' : review.status !== 'done' ? '原内容审核待核对' : review.checks?.some(c => c.rule === 'semantic-content' && c.passed) && !review.checks.some(c => !c.passed && c.severity !== 'warning') ? '原内容审核记录通过' : '原内容审核未通过或不完整';
-    results.push({ id: 'text:' + t.id, kind: 'text', title: t.goal, nodeId: t.nodeId, taskId: t.id, text, review: reviewLabel, available, locationNote: available ? '定位现有正文节点' : '节点缺失、来源已变或已切换画布，待核对' });
+  const results: AgentRunResultView[] = [], oldVersions: AgentRunResultView[] = [], voided = noteVoidedTasks(run);
+  let layoutStatus: string | undefined;
+  // 放大/矢量等派生任务在下方单独展示（含尺寸与确定性校验），这里不重复列为媒体成果。
+  if (!dispositionIssue) for (const t of active.filter(t => !isAgentDerivedKind(t.kind))) {
+    const produced = t.attempts.map((attempt, index) => ({ attempt, index })).filter(({ attempt }) => attempt.status === 'done' && (t.kind === 'llmText' ? typeof attempt.textOutput === 'string' && !!attempt.textOutput.trim() : !!attempt.assetIds?.length));
+    const latest = produced[produced.length - 1];
+    for (const { attempt, index } of produced) {
+      const superseded = t.status === 'succeeded' && latest!.attempt === t.attempts[t.attempts.length - 1] && index < latest!.index, retired = superseded || voided.has(t.id);
+      if (!retired && (t.status !== 'succeeded' || attempt !== t.attempts[t.attempts.length - 1])) continue;
+      const text = t.kind === 'llmText' ? attempt.textOutput : undefined, node = nodes.get(t.nodeId), review = attempt.contentReviews?.[attempt.contentReviews.length - 1];
+      const available = sameBoard && !!node && node.type === t.kind && (retired || text === undefined || node.data.result === text);
+      const reviewLabel = text === undefined ? '原任务已保存媒体产出；内容审核沿用原记录' : !review ? '尚无内容审核记录' : review.status !== 'done' ? '原内容审核待核对' : review.checks?.some(c => c.rule === 'semantic-content' && c.passed) && !review.checks.some(c => !c.passed && c.severity !== 'warning') ? '原内容审核记录通过' : '原内容审核未通过或不完整';
+      const result: AgentRunResultView = { id: (text === undefined ? 'media:' : 'text:') + t.id + (retired ? ':' + attempt.id : ''), kind: text === undefined ? 'media' : 'text', title: retired ? `${t.goal} · 第 ${index + 1} 版` : t.goal, nodeId: t.nodeId, taskId: t.id, ...(text !== undefined ? { text } : {}), review: reviewLabel, available, locationNote: available ? retired ? '定位原任务节点，节点可能已显示新版；旧版内容保留在账本中' : text === undefined ? '定位现有媒体节点' : '定位现有正文节点' : '节点缺失、来源已变或已切换画布，待核对', ...(retired ? { overview: false, versionNote: superseded ? `已被第 ${latest!.index + 1} 版替换` : '已标作废' } : {}) };
+      (retired ? oldVersions : results).push(result);
+    }
+  }
+  if (!dispositionIssue) for (const t of active.filter(t => isAgentDerivedKind(t.kind))) {
+    const a = t.attempts[t.attempts.length - 1], node = nodes.get(t.nodeId), d = a?.derived;
+    if (!a || a.status !== 'done' || !d || !['succeeded', 'needs_review'].includes(t.status)) continue;
+    const available = sameBoard && !!node && node.type === t.kind && t.outputFingerprint === a.outputFingerprint && agentDerivedNodeOutputFingerprint(node.data) === a.outputFingerprint;
+    const proof = d.assets[0], passed = !!agentDerivedEvidenceCurrent(run, t), dimensions = proof?.width && proof.height ? `${proof.width}×${proof.height}` : undefined;
+    results.push({ id: 'derived:' + t.id, kind: 'derived', taskId: t.id, title: t.goal, nodeId: t.nodeId, available,
+      ...(available && typeof node.data.result === 'string' ? { previewSrc: t.kind === 'vectorize' && typeof node.data.svg === 'string' ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(node.data.svg) : node.data.result } : {}), dimensions,
+      review: `免费本地 · ${t.kind === 'vectorize' ? '智能矢量 SVG' : '放大 · ' + d.engine}${dimensions ? ' · ' + dimensions : ''} · ${passed ? '确定性校验记录通过' : '待核对：' + d.checks.filter(q => !q.passed).map(q => q.evidence).join('；')}`,
+      locationNote: available ? '定位现有派生节点；预览与定位不触发重跑' : '原节点缺失或已切换画布，待核对' });
   }
   for (const tool of g?.toolReceipts ?? []) {
     if (tool.tool === 'assets.reuse') {
@@ -64,9 +99,15 @@ export function deriveAgentRunPresentation(run: AgentRuntimeRun, board: BoardVie
         results.push({ id: 'reuse:' + tool.id, kind: 'reuse', title: receipt.kind === 'text' ? '复用文本' : '复用图片', nodeId: receipt.nodeId, review: '真实原样复用记录；当前来源未重新核验', available, locationNote: available ? '定位现有复用节点' : '节点缺失、类型变化或已切换画布，待核对' });
       } catch { /* 不采用未知、错误归属或无完整绑定的工具回执。 */ }
     }
-    if (tool.tool !== 'canvas.arrange' || tool.status !== 'done' || tool.result?.kind !== 'done' || tool.args.operation !== 'apply') continue;
+    if (tool.tool !== 'canvas.arrange' || tool.status !== 'done' || tool.result?.kind !== 'done') continue;
+    const outcome = tool.result.data as any;
+    if (outcome?.satisfied === false && Array.isArray(outcome.unmet)) layoutStatus = '排版未应用：' + outcome.unmet.filter((v: unknown) => typeof v === 'string').join('；');
+    else if (tool.args.operation === 'preview' && typeof outcome?.handle === 'string') layoutStatus = '排版预览已生成，等待应用';
+    if (tool.args.operation !== 'apply') continue;
     const data = tool.result.data as any, p = data?.receipt;
+    if (data?.applied === true && p?.schemaVersion === 1 && p.boardId === run.boardId && ['board', 'task', 'selection'].includes(p.scope) && (p.scope !== 'task' || p.runId === run.id) && Array.isArray(p.nodePositions) && p.nodePositions.every((n: any) => object(n) && typeof n.id === 'string' && Number.isFinite(n.x) && Number.isFinite(n.y))) layoutStatus = `排版记录：${data.preview ? '已一次预览并应用' : '已采用预览方案'}${Number.isInteger(data.moved) ? `；移动 ${data.moved} 个节点` : ''}`;
     if (data?.applied !== true || p?.schemaVersion !== 1 || p.boardId !== run.boardId || !['board', 'task'].includes(p.scope) || p.runId !== undefined && p.runId !== run.id || p.runId === undefined && p.sectionSource?.runId !== run.id || !Array.isArray(p.nodePositions) || !p.nodePositions.length || p.nodePositions.some((n: any) => !object(n) || typeof n.id !== 'string' || !Number.isFinite(n.x) || !Number.isFinite(n.y)) || !Array.isArray(p.sections) || p.sections.length > 100) continue;
+    if (typeof p.sectionSource?.text === 'string') layoutStatus = `分区来源：${p.sectionSource.text}${Array.isArray(p.sectionSource.unmappedNodeIds) && p.sectionSource.unmappedNodeIds.length ? `；${p.sectionSource.unmappedNodeIds.length} 个未映射成果已归入「其他」` : ''}${Array.isArray(p.sectionSource.processNodeIds) && p.sectionSource.processNodeIds.length ? `；${p.sectionSource.processNodeIds.length} 个过程记录保留在成果分区外` : ''}${data.preview ? '；已一次预览并应用' : ''}`;
     for (const section of p.sections) {
       if (!object(section) || typeof section.groupId !== 'string' || !section.groupId || typeof section.title !== 'string' || !section.title || results.some(r => r.kind === 'section' && r.nodeId === section.groupId)) continue;
       const n = nodes.get(section.groupId), position = p.nodePositions.find((v: any) => v.id === section.groupId);
@@ -76,13 +117,13 @@ export function deriveAgentRunPresentation(run: AgentRuntimeRun, board: BoardVie
     }
   }
   const lastInvalid = g?.receipts.slice().reverse().find(r => ['invalid', 'unknown'].includes(r.status) && r.error);
-  return { boardId: run.boardId, delivered, stats: { active: active.length, disposed: disposed.size, activeDone: active.filter(t => t.status === 'succeeded').length }, dispositionIssue, requirements, ...(!validManifest && g ? { manifestNote: '尚无完整冻结交付清单，保留原任务记录' } : {}), snapshot, results, lastIssue: g?.stopReason || lastInvalid?.error };
+  return { boardId: run.boardId, delivered, stats: { active: active.length, disposed: disposed.size, activeDone: active.filter(t => t.status === 'succeeded').length }, dispositionIssue, requirements, ...(!validManifest && g ? { manifestNote: '尚无完整冻结交付清单，保留原任务记录' } : {}), snapshot, results, oldVersions, layoutStatus, lastIssue: g?.stopReason || lastInvalid?.error };
 }
 
 /** 定位只取本次明确显示的真实结果，调用方仍须在点击时重取当前画布。 */
 export function selectAgentRunResultNodes(view: AgentRunPresentation, board: BoardView, nodeId?: string): string[] {
   if (board.boardId !== view.boardId) return [];
   const present = new Set(board.nodes.map(n => n.id));
-  return [...new Set(view.results.filter(r => r.available && present.has(r.nodeId) && (nodeId ? r.nodeId === nodeId : r.overview !== false)).map(r => r.nodeId))];
+  return [...new Set((nodeId ? [...view.results, ...(view.oldVersions ?? [])] : view.results).filter(r => r.available && present.has(r.nodeId) && (nodeId ? r.nodeId === nodeId : r.overview !== false)).map(r => r.nodeId))];
 }
 

@@ -1,3 +1,4 @@
+const { agentEvidenceDir, readAgentFixture } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 // 原生产组范围/映射与原runner函数的直接回归；不调用模型或App。
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -6,11 +7,11 @@ import {createHash} from 'node:crypto';
 import {createRequire} from 'node:module';
 import {pathToFileURL} from 'node:url';
 const root=process.cwd(),task=path.resolve(process.env.MOMO_LAYER_GROUP_TASK_DIR??'work/agent-runs/20261021-group-layer-members'),phase=process.argv[2]??'green';
-assert(['red','green'].includes(phase));const out=path.join(task,process.env.MOMO_LAYER_GROUP_RUN_LABEL??phase);await fs.mkdir(out,{recursive:true});await fs.writeFile(path.join(out,'started.json'),JSON.stringify({at:new Date().toISOString()}),{flag:'wx'});
+assert(['red','green'].includes(phase));const out=path.join(agentEvidenceDir('layer-group'),process.env.MOMO_LAYER_GROUP_RUN_LABEL??phase);await fs.mkdir(out,{recursive:true});await fs.writeFile(path.join(out,'started.json'),JSON.stringify({at:new Date().toISOString()}),{flag:'wx'});
 const depsRoot=process.env.MOMO_LAYER_GROUP_DEPS_ROOT??root,req=createRequire(path.join(depsRoot,'package.json')),esbuild=createRequire(req.resolve('vite'))('esbuild'),ts=req('typescript');
 const canonical=v=>JSON.stringify(v,(_k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.entries(x).filter(([,v])=>v!==undefined).sort(([a],[b])=>a.localeCompare(b))):x),hash=v=>createHash('sha256').update(canonical(v)).digest('hex');
 const modules=['agentRuntime/foreignGroupScope','agentRuntime/groupInputs','agentRuntime/groupedOutputConsumers','canvasTask/outputGroupScope','agentRuntime/groupOutputBindings'];
-const built=await esbuild.build({stdin:{contents:modules.map(f=>`export * from './src/core/${f}';`).join('\n'),resolveDir:root},bundle:true,write:false,platform:'node',format:'esm',nodePaths:[path.join(depsRoot,'node_modules')]}),bundle=path.join(out,'scope.mjs');await fs.writeFile(bundle,built.outputFiles[0].text);const api=await import(pathToFileURL(bundle));
+const built=await esbuild.build({logLimit:0,loader:{'.md':'text'},stdin:{contents:modules.map(f=>`export * from './src/core/${f}';`).join('\n'),resolveDir:root},bundle:true,write:false,platform:'node',format:'esm',nodePaths:[path.join(depsRoot,'node_modules')]}),bundle=path.join(out,'scope.mjs');await fs.writeFile(bundle,built.outputFiles[0].text);const api=await import(pathToFileURL(bundle));
 const runner=await fs.readFile('src/core/runner.ts','utf8'),ast=ts.createSourceFile('runner.ts',runner,ts.ScriptTarget.Latest,true),names=['nodeOutput','orderedInEdges','collectUpstream','nodeTitle','collectUpstreamParts'],decl=ast.statements.filter(n=>ts.isFunctionDeclaration(n)&&names.includes(n.name?.text));assert.equal(decl.length,names.length);
 const actualRunner=await esbuild.transform('const useBoard={getState:()=>globalThis.__layerRunnerBoard};const NODE_LABEL={};\n'+decl.map(n=>n.getText(ast)).join('\n'),{loader:'ts',format:'esm'}),runnerBundle=path.join(out,'runner.mjs');await fs.writeFile(runnerBundle,actualRunner.code);const run=await import(pathToFileURL(runnerBundle));
 const node=(id,type,parentId,y,data={})=>({id,type,...(parentId?{parentId}:{}),position:{x:0,y},data:{status:'done',...data}});

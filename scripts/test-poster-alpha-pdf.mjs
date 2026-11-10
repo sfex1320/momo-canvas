@@ -6,7 +6,7 @@ const require=createRequire(import.meta.url),{createCanvas,loadImage}=require(jo
 const {build}=createRequire(require.resolve('vite/package.json'))('esbuild'),{initializeCanvas,readPsd}=require('ag-psd'),{PDFDocument}=require('pdf-lib');
 initializeCanvas(createCanvas,undefined,(w,h)=>createCanvas(w,h).getContext('2d').createImageData(w,h));
 const b=await build({stdin:{contents:"export * from './src/core/poster/export';export * from './src/core/poster/pdf'",resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',packages:'external',write:false});
-await mkdir('node_modules/.cache/poster-qa',{recursive:true});const file=resolve('node_modules/.cache/poster-qa/alpha-pdf.cjs');await writeFile(file,b.outputFiles[0].contents);const api=require(file);
+await mkdir((process.env.MOMO_QA_CACHE??'work/build-cache/qa/test-poster-alpha-pdf')+"/",{recursive:true});const file=resolve((process.env.MOMO_QA_CACHE??'work/build-cache/qa/test-poster-alpha-pdf')+"/alpha-pdf.cjs");await writeFile(file,b.outputFiles[0].contents);const api=require(file);
 const source=createCanvas(64,64),s=source.getContext('2d');s.fillStyle='rgba(0,0,255,.5)';s.fillRect(30,30,30,30);
 const model=createCanvas(64,64),m=model.getContext('2d');m.fillStyle='green';m.fillRect(0,0,64,64);
 const text={id:'t',confirmed:true,confirmedText:'A',fontConfirmed:true,fontFamily:'Microsoft YaHei',fontPostScriptName:'MicrosoftYaHei',fontSizePx:18,lineHeightPx:20,letterSpacingPx:0,baselinePx:18,color:'#ff0000',align:'left',rotationDeg:0,transform:[1,0,0,1,2,1],sourceBox:[2,1,20,20],sourcePolygon:[],mode:'editable'};

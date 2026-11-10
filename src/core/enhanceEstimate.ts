@@ -80,8 +80,9 @@ export function estimateEnhanceResources(inputW: number, inputH: number, data: E
   // 与 Rust 安全门一致：整幅累加/主细节缓冲 + 最终浮点/Alpha/编码 + 源尺度分析 + 横条临时数组。
   const intermediatePixels = runSr ? inputW * inputH * 16 : 0;
   const stripPixels = runSr ? inputW * 4 * Math.min(inputH * 4, 256 + 16) : 0;
+  const hybridBytes = data.engine === "hybrid" ? pixels * 28 + inputW * inputH * 64 : 0;
   const ramMb = Math.ceil((intermediatePixels * (fusion ? 36 : 16)
-    + pixels * (data.bitDepth === 16 ? 32 : 24) + inputW * inputH * 80 + stripPixels * 192) / 1048576);
+    + hybridBytes + pixels * (data.bitDepth === 16 ? 32 : 24) + inputW * inputH * 80 + stripPixels * 192) / 1048576);
   const bytesPerPixelDisk = data.outputFormat === "tiff" ? (data.bitDepth === 16 ? 5.4 : 3.1) : data.outputFormat === "jpeg" ? 0.55 : data.bitDepth === 16 ? 4.0 : 2.1;
   const diskMb = Math.ceil((pixels * bytesPerPixelDisk) / 1048576);
   // 模型 Tile 远重于最终重采样/编码；原图完整输入的 Tile 数决定推理排期。
@@ -89,6 +90,7 @@ export function estimateEnhanceResources(inputW: number, inputH: number, data: E
   const finalMp = pixels / 1_000_000;
   let secondsLow = Math.ceil(Math.max(2, tiles * perTile[0] + finalMp * 0.12));
   let secondsHigh = Math.ceil(Math.max(secondsLow + 2, tiles * perTile[1] + finalMp * 0.7));
+  if (data.engine === 'hybrid') { secondsLow += 3; secondsHigh += Math.ceil(15 + inputW * inputH / 1_000_000 * 8 + finalMp); }
   // 同一节点完成过任务后，以真实耗时校准下次预估；保留模型/尺寸公式作为下界，避免偶然快跑造成再次低估。
   if (data.elapsedMs && data.elapsedMs > 0) {
     const observed = data.elapsedMs / 1000;
@@ -96,10 +98,11 @@ export function estimateEnhanceResources(inputW: number, inputH: number, data: E
     secondsHigh = Math.max(secondsHigh, Math.ceil(observed * 1.45));
   }
   const risk = ramMb > 12_000 || pixels > 180_000_000 ? "critical" : ramMb > 5_000 || pixels > 70_000_000 ? "warn" : "ok";
-  const note = targetRatio > 8
+  const localNote = targetRatio > 8
     ? "目标超过源图 8×：无法恢复真实细节，已自动关闭细节模型并用邻域钳制插值完成尺寸"
     : targetRatio > 4 ? "原图完整输入模型，4× 结果以防振铃钳制插值放大到目标"
       : runSr ? "原图完整输入模型，4× 去纹理后以面积平均缩到目标" : "目标不大于原图，仅面积平均缩放";
+  const note = data.engine === 'hybrid' ? `分区放大另计矢量回渲、合成与回评内存；${localNote}` : localNote;
   return { width, height, pixels, tiles, tileSize: tile, vramMb, ramMb, diskMb, secondsLow, secondsHigh, risk, note };
 }
 

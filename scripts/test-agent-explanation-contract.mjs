@@ -1,3 +1,4 @@
+const { agentEvidenceDir, readAgentFixture, readAgentFixtureSync } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 // 实际27b冻结失败快照；纯内容协议与原公开rework函数，原生Store/画布边界受控，禁止模型及网络。
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
@@ -22,6 +23,7 @@ assert(start > 0 && end > start, '仅提取原公开返工函数及原goal所有
 const q = {};
 globalThis.__explanationContractQA = q;
 const prefix = `
+import {isAgentTaskDispositionProtected} from ${JSON.stringify(resolve(coreDir, 'taskDisposition.ts'))};
 import * as content from ${JSON.stringify(contentPath)};
 export * from ${JSON.stringify(contentPath)};
 import {compileAgentSkillContract,assertAgentSkillSourcesForSubmit} from ${JSON.stringify(resolve(coreDir, 'skillContracts.ts'))};
@@ -45,9 +47,9 @@ const agentTextMatchesCurrentRepairSource=()=>false,createAgentTextCurrentSource
 const flushBoards=async()=>{q.flushes++;q.drift?.()},changeAgentRun=async(_id,update)=>{q.run=update(structuredClone(q.run));};
 const publishAgentQuality=()=>{},event=(type,message,taskId)=>({id:'qa-'+q.run.events.length,at:1,type,message,taskId});
 `;
-const built = await build({
+const built = await build({logLimit:0,loader:{'.md':'text'},
   stdin: { contents: prefix + runtime.slice(start, end), sourcefile: runtimePath, resolveDir: coreDir, loader: 'ts' },
-  bundle: true, platform: 'node', format: 'cjs', write: false, logLevel: 'silent',
+  bundle: true, platform: 'node', format: 'cjs', write: false, logLevel: 'error',
   plugins: [{ name: '仅隔离原生返工边界', setup(b) {
     b.onLoad({ filter: /content\.ts$/ }, a => a.path === contentPath ? { contents: readFileSync(contentPath, 'utf8'), loader: 'ts', resolveDir: coreDir } : undefined);
     b.onResolve({ filter: /^\.\/models$/ }, a => a.importer.endsWith('skillContracts.ts') ? { path: 'fingerprint', namespace: 'explanation-model-boundary' } : undefined);
@@ -60,7 +62,7 @@ const module = { exports: {} };
 new Function('module', 'exports', 'require', built.outputFiles[0].text)(module, module.exports, require);
 const api = module.exports;
 const fixturePath = resolve(workRoot, 'revision27b-fixture.json');
-const fixtureText = readFileSync(fixturePath, 'utf8');
+const fixtureText = readAgentFixtureSync(fixturePath, 'utf8');
 const snapshot = JSON.parse(fixtureText), native = snapshot.runs.find(r => r.id === 'agent_0b0XV_tlVNafIw');
 const nativeBefore = structuredClone(native);
 const note = native.tasks.find(t => t.id === 'delivery_note'), script = native.tasks.find(t => t.id === 'script_generation');
@@ -141,7 +143,7 @@ await test('显式环境音白名单与真实违例不因外壳说明被豁免',
 function reset() {
   q.run = structuredClone(native); q.nodes = q.run.tasks.map(t => ({ id: t.nodeId, type: t.kind, data: { ...structuredClone(t.data), status: 'done', result: t.attempts.at(-1)?.textOutput ?? '' } })); q.boardId = q.run.boardId;
   q.guards = 0; q.flushes = 0; q.nodeWrites = 0; q.nodeFlights = {}; q.inputBlocked = false; q.boardBusy = false; q.drift = undefined;
-  q.skills = note.textContract.skillScope.skills.map(s => ({ id: s.skillId, name: s.name, version: s.version, source: s.source, enabled: true, instructions: readFileSync(resolve(projectRoot, s.sourcePath), 'utf8') }));
+  q.skills = note.textContract.skillScope.skills.map(s => ({ id: s.skillId, name: s.name, version: s.version, source: s.source, enabled: true, instructions: readAgentFixtureSync(resolve(projectRoot, s.sourcePath), 'utf8') }));
   return q.run;
 }
 await test('公开正常rework建立新revision，仅原说明script合同纠正text，旧三次attempt/request/候选/counter完整保留', async () => {
@@ -202,6 +204,6 @@ await test('真正剧本正常rework不被宽泛重推text', async () => {
   assert(!q.run.events.at(-1).message.includes('说明交付合同由script纠正为text'));
 });
 assert.deepEqual(native, nativeBefore);
-assert.equal(readFileSync(fixturePath, 'utf8'), fixtureText);
+assert.equal(readAgentFixtureSync(fixturePath, 'utf8'), fixtureText);
 delete globalThis.__explanationContractQA;
 console.log(`PASS ${checks}项：实际27b说明合同、原文字数同工位、完整审核/媒体权限/显式声限、公开新revision受控合同纠正、原请求与候选保留。0应用/模型/网络；不代表真实模型复核或交付通过。`);

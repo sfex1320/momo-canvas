@@ -1,4 +1,4 @@
-import {dismissPartText,legacyMergedPartText} from '../../../core/partsTextSheet';
+import {dismissPartText,legacyMergedPartText,useAlternatePartOcrReading} from '../../../core/partsTextSheet';
 import {useEffect,useState} from 'react';
 import type {QuickElementJob,QuickElementItem,PosterFont,PosterText} from '../../../core/types';
 import {partTextState,partsTextAvailability,recognizePartText,removePartText,partFontMatches,restoreIgnoredPartText,refreshPartText,supplementMergedPartText} from '../../../core/partsText';
@@ -9,9 +9,10 @@ import {PopSelect} from '../../../ui/PopSelect';
 import {IcLayers} from '../../../ui/icons';
 import {PartTextColorControl} from './PartTextColorControl';
 import {PartSheetTextControls} from './PartSheetTextControls';
-import {partFontDisplayName} from '../../../core/partsFontMatch';
+import {partFontDisplayName,fitPartText} from '../../../core/partsFontMatch';
 import {useEmptyPartTextFonts} from './useEmptyPartTextFonts';
 import {PartTextRepairStatus} from './PartTextRepairStatus';
+import {PartOcrConflictNotice} from './PartOcrConflictNotice';
 
 type Props={
   job:QuickElementJob;item:QuickElementItem;busy:boolean;onPatch:(value:Partial<QuickElementJob>,record?:boolean)=>void;
@@ -33,7 +34,8 @@ function LegacyPartTextControls({job,item,busy,onPatch,onAction}:Props) {
   const update=(patch:Partial<NonNullable<QuickElementItem['textConversion']>>)=>onPatch({items:job.items.map(i=>i.id===item.id?{...i,textConversion:{baseSrc:item.result!.src,mode:'bitmap',texts:[],...c,...patch}}:i)});
   const text=(id:string,patch:Partial<PosterText>)=>{
     const colorOnly=Object.keys(patch).every(k=>k==='color'||k==='colorManual')&&patch.color!==undefined;
-    const conversion={...c!,texts:c!.texts.map(t=>t.id===id?{...t,...patch}:t),candidate:patch.sourceBox||patch.sourcePolygon?undefined:c!.candidate,rendered:undefined};
+    const old=c!.texts.find(t=>t.id===id),moved=patch.sourceBox&&JSON.stringify(patch.sourceBox)!==JSON.stringify(old?.sourceBox)||patch.sourcePolygon&&JSON.stringify(patch.sourcePolygon)!==JSON.stringify(old?.sourcePolygon);
+    const conversion={...c!,texts:c!.texts.map(t=>t.id===id?{...t,...patch}:t),candidate:moved?undefined:c!.candidate,rendered:undefined};
     update(conversion);
     if(colorOnly&&c?.candidate?.adopted&&job.assembly?.groupId)onAction(()=>assembleParts(latestQuickElements(job)),'assembly-edit');
   };
@@ -48,7 +50,8 @@ function LegacyPartTextControls({job,item,busy,onPatch,onAction}:Props) {
       <button className="btn sm" disabled={busy||!ready||!available.ready} title={!available.ready?available.message:undefined} onClick={()=>onAction(()=>recognizePartText(job,item.id))}>识别本件文字（本地）</button>
       {!available.ready&&<p className="qe-hint">{available.message}</p>}
       {c.texts.map(t=>{const local=(t.partsFontCandidates??[t.fontPostScriptName]).flatMap(name=>available.fonts.filter(f=>f.postScriptName===name)),fonts=[...local,...available.fonts.filter(f=>!local.includes(f))];return <div className="qe-text-row" key={t.id}>
-        <input className="input" aria-label="校对文字" value={t.confirmedText} disabled={busy} onChange={e=>text(t.id,{confirmedText:e.target.value,confirmed:true})}/>
+        <input className="input" aria-label="校对文字" value={t.confirmedText} disabled={busy} onChange={e=>text(t.id,{confirmedText:e.target.value,confirmed:true,textManual:true})} onBlur={()=>{if(!busy&&!t.textManual)text(t.id,{textManual:true});}}/>
+        <PartOcrConflictNotice text={t} busy={busy} onUseAlternate={()=>onAction(async()=>{text(t.id,await fitPartText(useAlternatePartOcrReading(t)));})}/>
         <div className="qe-toolbar"><button className="btn sm" disabled={busy} onClick={()=>update(dismissPartText(c,t))}>删除误识别</button></div>
         <PopSelect triggerIcon value={t.fontPostScriptName} disabled={busy} title="本机字体" options={fonts.map(f=>({value:f.postScriptName,label:partFontDisplayName(f),icon:<IcLayers size={14}/>}))} onChange={name=>{const f=available.fonts.find(f=>f.postScriptName===name)!;text(t.id,{fontPostScriptName:name,fontFamily:f.family,fontWeight:f.weight,fontStyle:f.style,fontConfirmed:true,fontManual:true});}}/>
         <div className="qe-toolbar"><button className="btn sm" disabled={busy||!available.fonts.length} onClick={()=>onAction(async()=>{const ranked=await partFontMatches(item,t,available.fonts);const f=ranked[0]?.font;if(f)text(t.id,{fontPostScriptName:f.postScriptName,fontFamily:f.family,fontWeight:f.weight,fontStyle:f.style,fontConfirmed:true,fontManual:true});})}>匹配字体候选</button>

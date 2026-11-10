@@ -10,12 +10,17 @@ const {build}=createRequire(require.resolve('vite/package.json'))('esbuild');
 const q = globalThis.__canvasRunnerQA = {};
 const noop = () => {};
 const card = { id:'provider', model:'test-image', name:'测试模型', protocol:'openai' };
-const state = { activeId:'board-a', boards:{}, nodes:[], edges:[], updateData(id, patch) {
-  this.nodes = this.nodes.map(n => n.id === id ? {...n, data:{...n.data,...patch}} : n);
+const boardListeners=new Set();
+const state = { activeId:'board-a', boards:{}, archived:{}, nodes:[], edges:[], updateData(id, patch, options={}) {
+  const boardId=options?.boardId??this.activeId,target=boardId===this.activeId?this:this.boards[boardId];
+  if(!target)throw Error("隔离画布缺失");
+  target.nodes=target.nodes.map(n=>n.id===id?{...n,data:{...n.data,...patch}}:n);
+  if(boardId===this.activeId&&this.boards[boardId])this.boards[boardId].nodes=this.nodes;
+  boardListeners.forEach(fn=>fn(state));
 } };
 Object.assign(q, {
   loadAgentRuns:async()=>{},useAgentRuns:{getState:()=>({runs:[]})},
-  useBoard:{getState:()=>state}, NODE_LABEL:{imageGen:'生图',videoGen:'生视频'},
+  useBoard:{getState:()=>state,subscribe:fn=>{boardListeners.add(fn);return()=>boardListeners.delete(fn)}}, NODE_LABEL:{imageGen:'生图',videoGen:'生视频'},
   resolveModelCard:()=>card, modelKey:(a,b)=>`${a}::${b}`,
   useSettings:{getState:()=>({settings:{comfy:{host:'http://local-comfy'},save:{autoSave:false},retry:{submitMax:2,fallbackImage:'backup',fallbackVideo:'backup',backoffBaseMs:1,backoffMaxMs:1}}})},
   useComfy:{getState:()=>({templates:[{id:'template',name:'隔离模板'}]})},effectiveParams:()=>[{key:'prompt',kind:'text'}],
@@ -42,6 +47,7 @@ function reset(kind='imageGen') {
   Object.assign(q,{requests:[],assets:[],assetGuards:[],imageResults:undefined,failure:undefined,comfyFailure:undefined,onRequest:undefined,onCollect:undefined,collected:false,confirms:0,gate:undefined,translated:0});
   state.activeId='board-a'; state.edges=[];
   state.nodes=[{id:'node',type:kind,position:{x:0,y:0},data:{status:'done',prompt:'画猫',count:1,parallel:1,size:'default',results:['old-image'],resultUrl:'old-video'}}];
+  state.boards={'board-a':{meta:{id:'board-a',name:'隔离画布',updatedAt:0},nodes:state.nodes,edges:state.edges}};
 }
 const dir=await mkdtemp(join(tmpdir(),'momo-canvas-runner-'));
 try {
@@ -63,7 +69,7 @@ try {
   const opts={boardId:'board-a',beforeSubmit:async()=>{q.before=(q.before??0)+1;}};
   reset(); q.before=0;
   let r=await runner.runCanvasTaskNode('node',opts);
-  assert.equal(r.status,'done');assert.deepEqual(r.outputs,['fresh-image']);assert.equal(q.requests.length,1);assert.equal(q.before,1);assert.equal(q.requests[0].singleSubmit,true,'原严格runner必须向适配器继承单次实际提交限制');
+  assert.equal(r.status,'done',JSON.stringify(r));assert.deepEqual(r.outputs,['fresh-image']);assert.equal(q.requests.length,1);assert.equal(q.before,1);assert.equal(q.requests[0].singleSubmit,true,'原严格runner必须向适配器继承单次实际提交限制');
   console.log('通过：旧成功结果不阻止本次单步提交，本次结果独立返回。');
   for(const [error,status] of [['请求超时','unknown'],['网络中断','unknown'],['已取消','unknown'],['HTTP 408 Request Timeout','unknown'],['HTTP 500','unknown'],['下载视频失败 404','unknown'],['HTTP 400 参数错误','unknown'],['请求失败 404','unknown'],['轮询请求失败 401','unknown'],['供应商任务失败: rejected','failed'],['视频生成失败（供应商返回 FAIL）','failed'],['视频生成失败: invalid prompt','failed']]){
     reset();q.failure=error;r=await runner.runCanvasTaskNode('node',opts);
@@ -93,7 +99,7 @@ try {
     assert.equal(q.assets[0].boardId,'board-a');assert.equal(q.assets[0].nodeId,'node');
     assert.deepEqual(r.assetIds,[kind==='imageGen'?'asset-fresh-image':'asset-fresh-video']);
   }
-  console.log('通过：切画布并删除原节点后，晚到结果仍返回且归属原画布。');
+  console.log('通过：切到空画布后，晚到结果仍返回且归属原画布。');
   reset();q.onCollect=()=>new Promise(r=>setTimeout(r,15));r=await runner.runCanvasTaskNode('node',opts);
   assert.equal(q.collected,true,'任务完成必须等待本次资产收录完成');
   console.log('通过：任务完成之前等待资产收录结束。');

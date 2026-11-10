@@ -5,6 +5,7 @@ import {resolve,dirname,join,relative,isAbsolute} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {createRequire} from 'node:module';
 import {linkVite} from './bundle-vite.mjs';
+import {testFile} from './p18-integ-discovery.mjs';
 
 const printer=ts.createPrinter(),slash=s=>s.replaceAll('\\','/');
 const inside=(root,file)=>{const rel=relative(root,file);return !isAbsolute(rel)&&rel!=='..'&&!rel.startsWith('..\\')&&!rel.startsWith('../');};
@@ -24,7 +25,7 @@ export async function collectBundleProbes(root,entry){
   const names=new Set();const importsIn=node=>{if(ts.isImportDeclaration(node)&&ts.isStringLiteralLike(node.moduleSpecifier))names.add(node.moduleSpecifier.text);if(ts.isCallExpression(node)&&node.expression.kind===ts.SyntaxKind.ImportKeyword&&ts.isStringLiteralLike(node.arguments[0]))names.add(node.arguments[0].text);ts.forEachChild(node,importsIn);};importsIn(ast);
   for(const name of names){const target=await localModule(root,file,name);if(target&&!target.includes('/node_modules/')){map.set(name,target);if(/\.m?js$/.test(target))await load(target);}}
  }
- await load(slash(resolve(root,'scripts',entry)));
+ await load(slash(resolve(root,testFile(entry))));
  const options={allowJs:true,noLib:true,noResolve:true,target:ts.ScriptTarget.ESNext,module:ts.ModuleKind.ESNext};
  const host=ts.createCompilerHost(options);host.getSourceFile=(file,language)=>texts.has(slash(file))?ts.createSourceFile(slash(file),texts.get(slash(file)),language,true,ts.ScriptKind.JS):undefined;
  const program=ts.createProgram([...texts.keys()],options,host),checker=program.getTypeChecker(),sources=new Map([...texts.keys()].map(file=>[file,program.getSourceFile(file)])),probes=[],vite=[],writes=[],limitations=[],symbolIds=new WeakMap();let nextSymbol=0;
@@ -81,6 +82,22 @@ export async function collectBundleProbes(root,entry){
    }]);
    const text=print(transformed.transformed[0]);transformed.dispose();return text;
   }
+  // 只读还原必须覆盖初始化后的补桩；无法还原时明确留空，不能拿旧桩虚报缺导出。
+  function hasLaterPropertyWrite(sym,variable){
+   const scopes=[];for(let node=expression.parent;node;node=node.parent)if(node.statements)scopes.push(node);
+   const statements=new Set(scopes.flatMap(scope=>[...scope.statements]).filter(node=>node.pos>=variable.end&&node.end<=expression.pos));
+   const owns=node=>{while(node&&(ts.isPropertyAccessExpression(node)||ts.isElementAccessExpression(node)||ts.isParenthesizedExpression(node)))node=node.expression;return !!node&&ts.isIdentifier(node)&&symbol(node)===sym;};
+   for(const statement of statements){
+    if(!ts.isExpressionStatement(statement)&&!ts.isForOfStatement(statement)&&!ts.isForStatement(statement)&&!ts.isIfStatement(statement))continue;
+    let written=false;const inspect=node=>{
+     if(isFunction(node))return;
+     if(ts.isBinaryExpression(node)&&node.operatorToken.kind>=ts.SyntaxKind.FirstAssignment&&node.operatorToken.kind<=ts.SyntaxKind.LastAssignment&&owns(node.left))written=true;
+     if(ts.isDeleteExpression(node)&&owns(node.expression))written=true;
+     if(ts.isCallExpression(node)&&ts.isPropertyAccessExpression(node.expression)&&node.expression.expression.getText()==='Object'&&node.expression.name.text==='assign'&&owns(node.arguments[0]))written=true;
+     ts.forEachChild(node,inspect);
+    };inspect(statement);if(written)return true;
+   }return false;
+  }
   function reference(sym,decl,ctx){
    if(['build','buildSync'].includes(sym.name)&&(ts.isImportSpecifier(decl)||ts.isBindingElement(decl)))return '__qaBundleBuild';
    const key=symbolId(sym)+':'+ctx.id;if(variables.has(key))return variables.get(key);
@@ -115,8 +132,9 @@ export async function collectBundleProbes(root,entry){
     if(!variable?.initializer)throw Error('构建参数没有初始化值 '+sym.name);
     // 构建设置不允许启动外部进程、网络或浏览器。函数体只在 esbuild 插件内被调用。
     let runtimeResource=false;
-    const inspectResource=node=>{if(isFunction(node))return;if(ts.isCallExpression(node)||ts.isNewExpression(node)){const name=ts.isIdentifier(node.expression)?node.expression.text:ts.isPropertyAccessExpression(node.expression)?node.expression.name.text:'';if(/^(?:spawn|spawnSync|execFile|execFileSync|execSync|fetch|createServer|launch|realJob|fixture|Worker|SharedWorker)$/.test(name))runtimeResource=true;}ts.forEachChild(node,inspectResource);};inspectResource(variable.initializer);
+    const inspectResource=node=>{if(isFunction(node))return;if(ts.isCallExpression(node)||ts.isNewExpression(node)){const name=ts.isIdentifier(node.expression)?node.expression.text:ts.isPropertyAccessExpression(node.expression)?node.expression.name.text:'';if(/^(?:spawn|spawnSync|execFile|execFileSync|execSync|fetch|createServer|launch|realJob|fixture|mkdtemp|mkdtempSync|Worker|SharedWorker)$/.test(name))runtimeResource=true;}ts.forEachChild(node,inspectResource);};inspectResource(variable.initializer);
     if(runtimeResource)throw Error('构建参数依赖运行时资源：'+sym.name);
+    if(hasLaterPropertyWrite(sym,variable))throw Error('构建参数在初始化后有无法静态还原的写入：'+sym.name);
     const name=nameFor(sym,ctx),init=value(variable.initializer,ctx);
     if(ts.isIdentifier(variable.name)){
      definitions.push('const '+name+' = '+init+';');
@@ -174,7 +192,8 @@ export async function collectBundleProbes(root,entry){
   ts.forEachChild(node,child=>scan(child,context,stack));
  }
  function scanModule(file){if(visitedModules.has(file)||/\/(?:run-p13-integ|qa\/(?:bundle-check|deps-hook|cache-fingerprint|p13-integ-policy))\.mjs$/.test(file))return;visitedModules.add(file);for(const target of imports.get(file)?.values()??[])if(sources.has(target))scanModule(target);scan(sources.get(file),{id:++contextId,bindings:new Map()});}
- scanModule(slash(resolve(root,'scripts',entry)));
+ scanModule(slash(resolve(root,testFile(entry))));
+ if(entry.startsWith('src/')&&entry.endsWith('.test.ts'))probes.push({file:entry,line:1,code:'return '+JSON.stringify({entryPoints:[entry],bundle:true,write:false,format:'esm',platform:'node',packages:'external',define:{'import.meta.env':'{}'},loader:{'.md':'text'}})+';'});
  const html=new Set();for(const [file,text]of texts)for(const match of text.matchAll(/(?:\/|\.\/)?(scripts\/qa\/[\w./-]+\.html)/g))html.add(match[1]);
  return {probes:[...new Map(probes.map(p=>[p.file+':'+p.line+':'+p.code,p])).values()],vite,writes,limitations,html:[...html],files:[...texts.keys()].map(file=>slash(relative(root,file)))};
 }
@@ -186,7 +205,7 @@ export async function checkBundleProbes(plan,{onResult=()=>{},inject,writeReport
   const at=Date.now();let details;
   try{details=await collectBundleProbes(plan.root,script);}catch(error){const row={script,status:'failed',checked:0,errors:[{error:'预检入口解析失败：'+error.message}],limitations:[],inputs:[],elapsedMs:Date.now()-at};rows.push(row);onResult(row);return;}
   const errors=[],unsupported=[...details.limitations],inputs=new Set();let checked=0;
-  const context={...process,argv:[process.execPath,resolve(plan.root,'scripts',script)],env:{...process.env},cwd:()=>plan.root};
+  const context={...process,argv:[process.execPath,resolve(plan.root,testFile(script))],env:{...process.env},cwd:()=>plan.root};
   const evaluate=code=>new AsyncFunction('process','__qaBundleBuild',code)(context,options=>build({...options,absWorkingDir:options.absWorkingDir??plan.root,write:false,logLevel:'silent'}));
   for(const probe of details.probes){
    let options;try{options=await evaluate(probe.code);}catch(error){unsupported.push({file:probe.file,line:probe.line,reason:'构建参数还原失败：'+error.message});continue;}

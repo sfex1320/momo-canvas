@@ -1,3 +1,4 @@
+const { agentEvidenceDir, readAgentFixture, readAgentFixtureSync } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
@@ -46,7 +47,7 @@ test('真实审核函数及chatStream的user JSON均包含upstream与省略原�
  f.task.dependsOn=[];await quality.reviewGoalTaskQuality({run:f.run,taskId:'image',artifacts:[artifact],signal},ports);assert.deepEqual(sent.upstream,[]);assert.deepEqual(sent.upstreamOmitted,[]);
 });
 test('真实run4只读组装：script节点结果与已存输出指纹一致，插画请求获得完整原正文',async()=>{
- const bytes=readFileSync('G:/Project/momo智能画布/work/agent-runs/20261103-codex-runtime/fixtures/agent-runtime-run4-unverified.json');
+ const bytes=readAgentFixtureSync((process.cwd()+"/work/agent-runs/20261103-codex-runtime/fixtures/agent-runtime-run4-unverified.json"));
  assert.equal(createHash('sha256').update(bytes).digest('hex').toUpperCase(),'D6500125C0FE21A5CE8844591E28F6B07CE2E11EBAD73F64AF3318019B68F489');
  const run=JSON.parse(bytes).v1.find(r=>r.id==='agent_MDzNQm5WWAAC3Y'),task=run.tasks.find(t=>t.id==='illustration'),script=run.tasks.find(t=>t.id==='script');
  // 快照不含画布；仅在内存按原回执还原节点，并与快照生产时的完整输出指纹核对。

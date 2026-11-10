@@ -9,7 +9,8 @@ const candidate = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const pkg = JSON.parse(readFileSync(join(candidate, 'package.json'), 'utf8'))
 assert.equal(pkg.scripts['app:dist'], 'node scripts/build-app-dist.mjs', '原入口无参collect与新合同冲突')
 const hash = b => createHash('sha256').update(b).digest('hex')
-const tests = join(candidate, 'tmp', 'fixtures-' + Date.now())
+const evidence = resolve(process.env.MOMO_QA_EVIDENCE??'work/build-cache/qa/build-app-dist');
+const tests = join(evidence, 'fixtures-' + Date.now())
 mkdirSync(tests, { recursive: true })
 const emit = (root, p, text) => { mkdirSync(dirname(join(root, p)), { recursive: true }); writeFileSync(join(root, p), text) }
 const childCommon = `const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');const root=process.cwd();const mode=process.env.FIXTURE_MODE;const put=(p,s)=>{fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,s)};const mark=s=>fs.appendFileSync('sequence.log',s+'\\n');`
@@ -69,7 +70,7 @@ for (const args of [['scripts/prepare-release-models.mjs'], ['node_modules/@taur
 }
 assert.deepEqual(legacySteps.map(s => s.exit), [0, 0, 1])
 assert.match(legacySteps[2].stderr, /显式collector参数合同/)
-writeFileSync(join(candidate, 'LEGACY-CONTROL-RED.json'), JSON.stringify({ controlledChildrenOnly: true, steps: legacySteps }, null, 2))
+writeFileSync(join(evidence, 'LEGACY-CONTROL-RED.json'), JSON.stringify({ controlledChildrenOnly: true, steps: legacySteps }, null, 2))
 for (const mode of ['fresh-main', 'reuse-main', 'stale-installer', 'stale-sig', 'prepare-fail', 'build-fail', 'bad-runtime', 'bad-target', 'forged-runtime-meta', 'forged-license-meta']) {
   const root = fixture(mode)
   const canonicalBefore = hash(readFileSync(join(root, 'tools/vector/runtime-extras.lock.json')))
@@ -95,5 +96,5 @@ for (const mode of ['fresh-main', 'reuse-main', 'stale-installer', 'stale-sig', 
   } else assert.equal(existsSync(join(root, 'COLLECTED.json')), false)
   rows.push({ mode, passed: true, exit: r.status, sequence, canonicalLockUnchanged: true, canonicalLockSHA256: canonicalBefore, collectorReached: sequence.includes('collect') })
 }
-writeFileSync(join(candidate, canonicalRed ? 'CANONICAL-RED.json' : 'TEST-RESULT.json'), JSON.stringify({ canonicalRed, controlledChildrenOnly: true, realBuild: false, realCollector: false, modelCalled: false, cases: rows }, null, 2))
+writeFileSync(join(evidence, canonicalRed ? 'CANONICAL-RED.json' : 'TEST-RESULT.json'), JSON.stringify({ canonicalRed, controlledChildrenOnly: true, realBuild: false, realCollector: false, modelCalled: false, cases: rows }, null, 2))
 console.log(JSON.stringify({ passed: rows.length, failed: 0, controlledChildrenOnly: true }))

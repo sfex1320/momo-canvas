@@ -1,3 +1,6 @@
+const { agentRuntimeFunction } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
+const agentFunction = await agentRuntimeFunction();
+const { agentEvidenceDir, readAgentFixture } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 // 原rework AST＋真实content/schema/renderer专项；所有正文均为技术协议样例，0模型/App。
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -5,7 +8,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {createRequire} from 'node:module';
 const req=createRequire(import.meta.url),ts=req('typescript'),{build}=createRequire(req.resolve('vite/package.json'))('esbuild');
-const arg=(key,fallback)=>{const i=process.argv.indexOf(key);return i<0?fallback:process.argv[i+1];},sourceRoot=path.resolve(arg('--source-root',process.cwd())),runtimePath=path.resolve(arg('--runtime','src/core/agentRuntime/runtime.ts')),phase=arg('--phase','green'),work=path.resolve(process.env.MOMO_TEST_EVIDENCE_DIR??'work/agent-runs/20261023-rework-scope-preservation');
+const arg=(key,fallback)=>{const i=process.argv.indexOf(key);return i<0?fallback:process.argv[i+1];},sourceRoot=path.resolve(arg('--source-root',process.cwd())),runtimePath=path.resolve(arg('--runtime','src/core/agentRuntime/runtime.ts')),phase=arg('--phase','green'),work=path.resolve(process.env.MOMO_TEST_EVIDENCE_DIR??agentEvidenceDir('rework-scope-preservation'));
 assert(['red','red-final','green'].includes(phase),'只允许显式red/green阶段');await fs.mkdir(work,{recursive:true});
 const sha=b=>createHash('sha256').update(b).digest('hex'),proof=[],parts=[];
 async function declarations(file,names){const bytes=await fs.readFile(file),text=bytes.toString('utf8'),ast=ts.createSourceFile(file,text,ts.ScriptTarget.Latest,true);proof.push({file,sha256:sha(bytes)});return names.map(name=>{const n=ast.statements.find(n=>ts.isFunctionDeclaration(n)?n.name?.text===name:ts.isVariableStatement(n)&&n.declarationList.declarations.some(d=>d.name.getText(ast)===name));assert(n,'缺少原声明 '+name);return n.getText(ast);}).join('\n');}
@@ -31,13 +34,13 @@ const agentTextRequest=(...args)=>{q.validations++;return originalAgentTextReque
 const flushBoards=async()=>{q.effects.flush++;q.savedBoard=JSON.parse(JSON.stringify(q.board));},changeAgentRun=async(id,update)=>{if(id!==q.run.id||!q.savedBoard)throw Error('原账本必须在画布保存后发布');const next=update(q.run);q.effects.ledger++;q.run=next;},publishAgentQuality=()=>{q.effects.publish++;};
 export const setHost=value=>q=value;export const lockCount=()=>locks.size;
 `;
-const contents=`import {agentTextRequest as originalAgentTextRequest,assertAgentContentTaskScope} from ${from('src/core/agentRuntime/content.ts')};
+const contents=`import {AGENT_DERIVED_OUTPUT_KEYS as derivedOutputKeys,isAgentDerivedKind,assertAgentDerivedFactorTarget,AGENT_DERIVED_FIELDS,validateAgentDerivedData,resolveAgentEnhanceTarget,assertAgentSeedvrAvailable} from ${from('src/core/agentRuntime/derivedTask.ts')};import {agentTextRequest as originalAgentTextRequest,assertAgentContentTaskScope} from ${from('src/core/agentRuntime/content.ts')};
 import {assertAgentTextRepairSource,createAgentTextCurrentSourceProtection,assertAgentTextCurrentSourceProtection} from ${from('src/core/agentRuntime/textRepairSources.ts')};
 import {agentTextRepairSchema,renderAgentTextCandidate,materializeAgentTextCandidate,agentTextMatchesCurrentRepairSource} from ${from('src/core/canvasTask/textContract.ts')};
 import {agentFingerprint} from ${JSON.stringify(fingerprintPath)};import {agentDesignContractForTask} from ${from('src/core/agentRuntime/designContract.ts')};
-export {originalAgentTextRequest,agentTextRepairSchema,renderAgentTextCandidate,materializeAgentTextCandidate,assertAgentTextCurrentSourceProtection};\n`+parts.join('\n').replace('await import("./directorBridge")','await directorModule()').replace('await import("./runtime")','await originalInputBindingPort()').replaceAll('await import("./designDelivery")','await blockedDesignPort()')+host;
-const built=await build({stdin:{contents,resolveDir:sourceRoot,loader:'ts'},bundle:true,platform:'node',format:'cjs',write:false,logLevel:'silent',plugins:[{name:'明确外部模型配置缝',setup(b){b.onResolve({filter:/.*/},a=>Object.hasOwn(mocks,a.path)?{path:a.path,namespace:'host'}:undefined);b.onLoad({filter:/.*/,namespace:'host'},a=>({contents:mocks[a.path],loader:'ts',resolveDir:sourceRoot}));}}]});
-const m={exports:{}};new Function('module','exports','require',built.outputFiles[0].text)(m,m.exports,req);const api=m.exports,observations=[];
+export {originalAgentTextRequest,agentTextRepairSchema,renderAgentTextCandidate,materializeAgentTextCandidate,assertAgentTextCurrentSourceProtection};\n`+parts.join('\n').replace('await import("./directorBridge")','await directorModule()').replaceAll('await import("./runtime")','await originalInputBindingPort()').replaceAll('await import("./designDelivery")','await blockedDesignPort()')+host;
+const built=await build({logLimit:0,loader:{'.md':'text'},stdin:{contents,resolveDir:path.join(sourceRoot,'src/core/agentRuntime'),loader:'ts'},bundle:true,platform:'node',format:'cjs',write:false,logLevel:'error',plugins:[{name:'明确外部模型配置缝',setup(b){b.onResolve({filter:/.*/},a=>a.kind==='dynamic-import'?{path:a.path,external:true}:undefined);b.onResolve({filter:/.*/},a=>Object.hasOwn(mocks,a.path)?{path:a.path,namespace:'host'}:undefined);b.onLoad({filter:/.*/,namespace:'host'},a=>({contents:mocks[a.path],loader:'ts',resolveDir:sourceRoot}));}}]});
+const m={exports:{}};agentFunction('module','exports','require',built.outputFiles[0].text)(m,m.exports,req);const api=m.exports,observations=[];
 function fixture({targetScope=false,downScope=false,unrelatedScope=false}={}){
  const policy={version:1,source:'【QA协议样例】仅文字阶段。保留同一杯子与原人物事实，只修正交接。环境音仅风声。',referenceAssetIds:['asset-original'],environmentSound:{allowed:['风声']}};
  const tasks=['script','down','keep'].map((id,i)=>({id,nodeId:'r_'+id,kind:'llmText',agent:'creative',goal:'协议样例剧本',data:{op:'custom',customMode:'create',custom:'只写实际剧本'},inputs:[],dependsOn:i===1?['script']:[],status:i===0?'needs_review':'succeeded',attempts:[],outputAssetIds:['old-'+id],quality:i===0?[{rule:'semantic-content',passed:false,evidence:'技术协议样例的交接字段待修'}]:[],textContract:{kind:'script',instruction:'只写实际剧本'}}));

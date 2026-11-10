@@ -7,7 +7,7 @@ const require=createRequire(import.meta.url),{build}=createRequire(require.resol
 let pass=0,fail=0,calls=0,network=0;
 const originalFetch=globalThis.fetch;
 globalThis.fetch=()=>{network++;throw Error('禁止网络');};
-globalThis.window={dispatchEvent(){}};
+globalThis.window={dispatchEvent(){},addEventListener(){},removeEventListener(){}};
 globalThis.CustomEvent=class{constructor(type,init){Object.assign(this,{type,...init});}};
 const host=globalThis.__creditsPrecheck={settings:{imageRequest:{},codexAllowCredits:false},requests:[],error:null,result:null};
 async function bundle(contents,mocks={}){

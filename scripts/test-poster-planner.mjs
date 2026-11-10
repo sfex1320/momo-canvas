@@ -6,8 +6,8 @@ const require=createRequire(import.meta.url),{build}=createRequire(require.resol
 const models=[{id:'a',role:'chat',name:'甲',model:'MiniMax-M3',protocol:'openai',baseUrl:'https://example.test/a',apiKey:'secret'},{id:'b',role:'chat',name:'乙',model:'k3',protocol:'openai',baseUrl:'https://example.test/b',apiKey:'secret'}];
 const layers=[{id:'product',name:'礼盒',role:'subject',attachments:['彩带'],description:'Gift box and ribbon.',box:[.2,.2,.5,.6]},{id:'bg',name:'背景',role:'background',description:'Background.',box:[0,0,1,1]}];
 globalThis.posterQa={models,calls:[],layers};
-await mkdir('node_modules/.cache/poster-planner',{recursive:true});
-const out=resolve('node_modules/.cache/poster-planner/test.cjs');
+await mkdir((process.env.MOMO_QA_CACHE??'work/build-cache/qa/test-poster-planner')+"/",{recursive:true});
+const out=resolve((process.env.MOMO_QA_CACHE??'work/build-cache/qa/test-poster-planner')+"/test.cjs");
 const stubs={
  settings:`export const splitModelKey=k=>{const [pid,model]=(k??'').split('::');return {pid,model};}; export const modelKey=(p,m)=>p+'::'+m; export const providersOfRole=()=>globalThis.posterQa.models.map(c=>({id:c.id,models:{chat:{models:[c.model]}}})); export const resolveModelCard=(r,k)=>globalThis.posterQa.models.find(c=>c.id===splitModelKey(k).pid)??globalThis.posterQa.models[0];`,
  skill:`export const useSkills={getState:()=>({getById:()=>undefined})};`,

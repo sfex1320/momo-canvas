@@ -5,7 +5,7 @@ import {join,relative} from 'node:path';
 import {createQaServer,chromium,temp,evidence} from './test-group-toolbar-runtime.mjs';
 
 await mkdir(evidence,{recursive:true});await mkdir(temp,{recursive:true});
-const env={...process.env,TEMP:temp,TMP:temp,TMPDIR:temp,MOMO_QA_PORT:'1433',MOMO_QA_NODE_MODULES:process.env.MOMO_QA_NODE_MODULES??'C:/Users/96311/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules'};
+const env={...process.env,TEMP:temp,TMP:temp,TMPDIR:temp,MOMO_QA_PORT:process.env.MOMO_QA_PORT??'1960',MOMO_QA_NODE_MODULES:process.env.MOMO_QA_NODE_MODULES??'C:/Users/96311/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules'};
 delete env.MOMO_QA_URL;
 const results=JSON.parse(await readFile(join(evidence,'regression-results.json'),'utf8').catch(()=>'[]'));
 async function run(name,args,extra={}){
@@ -22,7 +22,7 @@ const selection=process.argv[2]??'all';
 if(selection==='all'||selection==='browser'){
  const server=await createQaServer({cache:'regression-vite'}),browser=await chromium.launch({headless:true});
  try{
-  const warm=await browser.newPage();await warm.goto('http://[::1]:1433/scripts/qa/group-interactions.html',{waitUntil:'networkidle',timeout:120000});await warm.waitForFunction(()=>window.__groupQA);await warm.close();
+  const warm=await browser.newPage();await warm.goto(`http://[::1]:${process.env.MOMO_QA_PORT??1960}/scripts/qa/group-interactions.html`,{waitUntil:'networkidle',timeout:120000});await warm.waitForFunction(()=>window.__groupQA);await warm.close();
   await run('group-interactions',['scripts/qa/group-interactions.mjs','after','--verify'],{MOMO_QA_EVIDENCE:join(temp,'group-interactions')});
   await run('canvas-hotkeys',['scripts/qa/canvas-hotkeys.mjs'],{STRUCTURED_HOTKEYS_EVIDENCE:join(temp,'canvas-hotkeys')});
  }finally{await browser.close();await server.close();}
@@ -34,9 +34,7 @@ if(selection==='all'||selection==='feedback'){
 }
 if(selection==='all'||selection==='drag'){
  // 原脚本没有证据目录参数；只重定向输出，原脚本与所有断言保持不变。
- const original=await readFile('scripts/test-canvas-drag-perf-runtime.mjs','utf8'),scratch=join(temp,'canvas-drag-runtime.mjs');
- await writeFile(scratch,original.replace("resolve('docs/qa/perf-20261104/p10d3')",'resolve('+JSON.stringify(join(temp,'canvas-drag-evidence'))+')'));
- await run('canvas-drag',[scratch]);
+ await run('canvas-drag',['scripts/test-canvas-drag-perf-runtime.mjs'],{MOMO_QA_EVIDENCE:join(temp,'canvas-drag-evidence')});
  await copyFile(join(temp,'canvas-drag-evidence/drag-after.json'),join(evidence,'canvas-drag-results.json')).catch(()=>{});
 }
 if(selection==='all'||selection==='selectors')await run('board-selectors',['scripts/test-board-selectors.mjs']);

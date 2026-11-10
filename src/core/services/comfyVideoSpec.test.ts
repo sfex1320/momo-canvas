@@ -1,9 +1,14 @@
+// 直接执行时先注册项目 TS/Vite 资源加载器，再加载真实模块；不替换产品逻辑。
+import {register} from 'node:module';
+import {pathToFileURL as qaFileURL} from 'node:url';
+// 原测试也会被 esbuild 打包到临时目录，加载器位置仍以工作区为准。
+register(qaFileURL(process.cwd()+'/scripts/ts-resolve-hook.mjs'));
 /**
  * applyVideoSpecToWorkflow 快测（node --experimental-strip-types 直跑）
  * 覆盖（3.5 §6.8）五种模板情况：宽高+FPS+帧数全有 / 只有宽高 / 只有帧数 / 完全没有规格入口 / 下拉比例匹配失败。
  * 纯工作流注入层测试——未连接真实 ComfyUI（联调需在线实例）。
  */
-import { applyVideoSpecToWorkflow } from "./comfy.ts";
+const {applyVideoSpecToWorkflow}=await import("./comfy.ts");
 
 let failed = 0;
 const eq = (name: string, got: unknown, want: unknown) => {

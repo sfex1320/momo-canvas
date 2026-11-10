@@ -5,9 +5,9 @@ import {createServer} from 'node:http';
 import {resolve,dirname} from 'node:path';
 const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
 const {chromium}=createRequire('C:/Users/96311/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/package.json')('playwright');
-const out=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/node-feedback-20260928');await mkdir(out,{recursive:true});
+const out=resolve(process.env.MOMO_QA_EVIDENCE??'work/build-cache/qa/test-node-feedback-ui');await mkdir(out,{recursive:true});
 const pipeline=`export const newPoster=(nodeId,src,signal)=>new Promise((resolve,reject)=>{window.__feedback.state.calls.push({src,signal,resolve});signal?.addEventListener('abort',()=>reject(new DOMException('准备已取消','AbortError')),{once:true});});export const latestPoster=j=>j;export const posterBusy=()=>false;${['editPoster','runPosterStage','repairLayer','adoptPoster','exportPoster','exportPosterPdf','stopPoster','importPosterLayer','checkPosterResidual','splitPosterElement'].map(n=>`export const ${n}=()=>{throw Error('验收不执行外部动作')};`).join('')}`;
-const built=await build({stdin:{contents:`import './scripts/qa/node-feedback';import {useUi} from './src/core/stores/uiStore';window.__feedbackUi=useUi;`,resolveDir:process.cwd()},bundle:true,platform:'browser',format:'esm',write:false,outfile:resolve('node_modules/.cache/node-feedback/app.js'),define:{'import.meta.env.DEV':'true'},plugins:[{name:'隔离外部动作',setup(b){
+const built=await build({stdin:{contents:`import './scripts/qa/node-feedback';import {useUi} from './src/core/stores/uiStore';window.__feedbackUi=useUi;`,resolveDir:process.cwd()},bundle:true,platform:'browser',format:'esm',write:false,outfile:resolve((process.env.MOMO_QA_CACHE??'work/build-cache/qa/test-node-feedback-ui')+"/app.js"),define:{'import.meta.env.DEV':'true'},plugins:[{name:'隔离外部动作',setup(b){
  b.onResolve({filter:/\?raw$/},a=>({path:resolve(dirname(a.importer),a.path.replace(/\?raw$/,'')),namespace:'raw'}));
  b.onLoad({filter:/.*/,namespace:'raw'},async a=>({contents:await readFile(a.path,'utf8'),loader:'text'}));
  b.onResolve({filter:/core\/poster\/pipeline$/},()=>({path:'pipeline',namespace:'stub'}));

@@ -57,6 +57,7 @@ try{
  const content=await parse('src/core/agentRuntime/content.ts'),plan=await parse('src/core/agentRuntime/plan.ts'),generation=await parse('src/core/canvasTask/textContract.ts');
  // 从真实源码抽取纯schema声明，避免引入Store、运行器与原生服务。
  const api=await bundle(`import {AGENT_IMAGE_MAX_COUNT} from './src/core/imageCount.ts';
+ import {AGENT_DERIVED_FIELDS,agentDerivedFieldSchema,isAgentDerivedKind,validateAgentDerivedData,validateAgentDerivedSources,assertAgentSeedvrAvailable,resolveAgentEnhanceTarget} from './src/core/agentRuntime/derivedTask.ts';
  ${declarations(content,['AGENT_TEXT_REVIEW_SCHEMA','agentTextReviewQuotes','agentTextReviewRules','agentTextReviewSchema'])}
  ${declarations(plan,['AGENT_ROLES','AGENT_FIELDS','agentPlanJsonSchema'])}
  ${declarations(generation,['AGENT_TEXT_LABELS','artifactFields','agentTextGenerationSchema'])}

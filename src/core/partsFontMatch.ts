@@ -1,5 +1,5 @@
 import type {PosterFont,PosterJob,PosterText,QuickElementItem} from './types';
-import {matchPosterFonts} from './poster/textLayout';
+import * as posterTextLayout from './poster/textLayout';
 
 const cjk=/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\u3000\uff01-\uff60\uffe0-\uffe6]/u;
 const name=(f:PosterFont)=>`${f.family} ${f.postScriptName} ${f.label}`;
@@ -172,6 +172,78 @@ export function partFontCandidates(text:string,fonts:PosterFont[],supports?:(fon
   while(chosen.length<PART_FONT_LIMIT&&remaining.some(pool=>pool.length))for(const pool of remaining){if(pool.length&&chosen.length<PART_FONT_LIMIT)chosen.push(pool.shift()!);}
   return chosen.slice(0,PART_FONT_LIMIT);
 }
+/** 第一阶段仍按风格选常规/粗体；只为入围家族补实际登记的中等/中粗 face，不伪造加粗。 */
+export function partFontWeightCandidates(fonts:PosterFont[],selected:PosterFont[]) {
+  const result=[...selected];
+  for(const seed of selected){
+    const family=partFontBaseFamily(seed.family);
+    for(const weight of [500,600,700]){
+      const face=fonts.find(f=>partFontBaseFamily(f.family)===family&&(f.style??'normal')===(seed.style??'normal')&&f.weight===weight);
+      if(face&&!result.includes(face))result.push(face);
+    }
+  }
+  return result;
+}
+/** 面积/周长适合匀线宽的黑体、无衬线；书写字体的粗细变化不能当作字重证据。 */
+export function partFontWeightComparable(font:PosterFont,han:boolean) {
+  return ['hei','sans'].includes(partFontStyle(font,han));
+}
+export type PartFontInkFeatures={hasInk:boolean;strokeWidth:number;density:number;box:[number,number,number,number]};
+/** 用局部底色的反差分离深/浅墨迹；2×面积/四邻域周长近似笔画宽度，再除墨迹短轴以消除字号影响。 */
+export function partFontInkFeatures(pixels:Uint8ClampedArray,width:number,height:number):PartFontInkFeatures {
+  const empty:PartFontInkFeatures={hasInk:false,strokeWidth:0,density:0,box:[0,0,width,height]};
+  if(!width||!height||pixels.length<width*height*4)return empty;
+  const rgb=(n:number,k:number)=>pixels[n*4+k]*pixels[n*4+3]/255+255-pixels[n*4+3],edges:number[][]=[[],[],[]];
+  for(let y=0;y<height;y++)for(let x=0;x<width;x++)if(!x||!y||x===width-1||y===height-1)for(let k=0;k<3;k++)edges[k].push(rgb(y*width+x,k));
+  const bg=edges.map(a=>a.sort((a,b)=>a-b)[Math.floor(a.length/2)]),diff=new Uint8Array(width*height),hist=new Uint32Array(256);
+  let total=0;
+  for(let n=0;n<diff.length;n++){const r=rgb(n,0)-bg[0],g=rgb(n,1)-bg[1],b=rgb(n,2)-bg[2];diff[n]=Math.round(Math.sqrt((r*r+g*g+b*b)/3));hist[diff[n]]++;total+=diff[n];}
+  let count=0,sum=0,best=-1,threshold=16;
+  for(let n=0;n<255;n++){count+=hist[n];sum+=n*hist[n];if(!count||count===diff.length)continue;const v=count*(diff.length-count)*(sum/count-(total-sum)/(diff.length-count))**2;if(v>best){best=v;threshold=Math.max(16,n);}}
+  const mask=diff.map(v=>v>threshold?1:0);let area=0,perimeter=0,left=width,right=-1,top=height,bottom=-1;
+  for(let y=0;y<height;y++)for(let x=0;x<width;x++){const n=y*width+x;if(!mask[n])continue;
+    // 单独噪点不参与笔画宽度，也不扩大墨迹框。
+    if(!(x&&mask[n-1]||x+1<width&&mask[n+1]||y&&mask[n-width]||y+1<height&&mask[n+width]))continue;
+    area++;left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);
+    perimeter+=Number(!x||!mask[n-1])+Number(x+1===width||!mask[n+1])+Number(!y||!mask[n-width])+Number(y+1===height||!mask[n+width]);
+  }
+  if(area<4||!perimeter)return empty;
+  const w=right-left+1,h=bottom-top+1;
+  return {hasInk:true,strokeWidth:2*area/perimeter/Math.min(w,h),density:area/(w*h),box:[left,top,w,h]};
+}
+export function partFontStrokeDistance(a:PartFontInkFeatures,b:PartFontInkFeatures) {
+  if(!a.hasInk||!b.hasInk)return 0;
+  const relative=(x:number,y:number)=>Math.abs(x-y)/Math.max(x,y,1e-6);
+  return .8*relative(a.strokeWidth,b.strokeWidth)+.2*relative(a.density,b.density);
+}
+const PART_FONT_STROKE_WEIGHT=.45;
+async function partFontInkSource(t:PosterText,job:PosterJob) {
+  if(typeof document==='undefined'||typeof Image==='undefined')return;
+  if(!t.sourceBox.every(Number.isFinite)||t.sourceBox[2]<=0||t.sourceBox[3]<=0)return;
+  // 复用排字模块已有的安全字节加载；无图像读取能力时不制造笔画宽度证据。
+  const loadSource=Reflect.get(posterTextLayout,'loadPosterImage') as typeof posterTextLayout.loadPosterImage;
+  if(typeof loadSource!=='function')return;
+  const image=await loadSource(job.sourceSrc!),[x,y,w,h]=t.sourceBox,scale=Math.min(1,1024/Math.max(w,h));
+  const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*scale));c.height=Math.max(1,Math.round(h*scale));
+  c.getContext('2d')!.drawImage(image,x,y,w,h,0,0,c.width,c.height);
+  let canvas=c;
+  if(Math.abs(t.rotationDeg||0)===90){canvas=document.createElement('canvas');canvas.width=c.height;canvas.height=c.width;const ctx=canvas.getContext('2d')!;ctx.translate(canvas.width/2,canvas.height/2);ctx.rotate(-(t.rotationDeg||0)*Math.PI/180);ctx.drawImage(c,-c.width/2,-c.height/2);}
+  return partFontInkFeatures(canvas.getContext('2d')!.getImageData(0,0,canvas.width,canvas.height).data,canvas.width,canvas.height);
+}
+function partFontRenderedInk(t:PosterText,font:PosterFont,target:PartFontInkFeatures) {
+  const c=document.createElement('canvas'),ctx=c.getContext('2d',{willReadFrequently:true})!,vertical=t.orientation==='vertical',size=48;
+  const nominal=Number.isFinite(t.fontSizePx)&&t.fontSizePx>0?t.fontSizePx:48,lineHeight=Number.isFinite(t.lineHeightPx)&&t.lineHeightPx>0?t.lineHeightPx:nominal*1.2,spacing=Number.isFinite(t.letterSpacingPx)?t.letterSpacingPx:0;
+  const css=`${font.style??'normal'} ${font.weight??400} ${size}px "${font.family.replace(/["\\]/g,'')}"`;
+  ctx.font=css;ctx.letterSpacing=`${vertical?0:spacing*size/nominal}px`;
+  const lines=t.confirmedText.split('\n'),runs=vertical?lines.flatMap((line,j)=>[...line].map((text,i)=>({text,x:-j*lineHeight*size/nominal,y:i*size*(1+spacing/nominal)}))):lines.map((text,i)=>({text,x:0,y:i*lineHeight*size/nominal}));
+  const metrics=runs.map(r=>ctx.measureText(r.text)),left=Math.min(...runs.map((r,i)=>r.x-metrics[i].actualBoundingBoxLeft)),right=Math.max(...runs.map((r,i)=>r.x+metrics[i].actualBoundingBoxRight)),top=Math.min(...runs.map((r,i)=>r.y-metrics[i].actualBoundingBoxAscent)),bottom=Math.max(...runs.map((r,i)=>r.y+metrics[i].actualBoundingBoxDescent));
+  if(![left,right,top,bottom].every(Number.isFinite)||right<=left||bottom<=top)return partFontInkFeatures(new Uint8ClampedArray(),0,0);
+  // 以原稿墨迹短轴的实际像素栅格比较，避免 48px 字体与 12px 截图抗锯齿密度不同。
+  const scale=Math.min(2,Math.min(target.box[2],target.box[3])/Math.max(1,Math.min(right-left,bottom-top)));
+  c.width=Math.max(1,Math.ceil((right-left)*scale)+4);c.height=Math.max(1,Math.ceil((bottom-top)*scale)+4);
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.translate(2,2);ctx.scale(scale,scale);ctx.font=css;ctx.letterSpacing=`${vertical?0:spacing*size/nominal}px`;ctx.fillStyle='#000';runs.forEach(r=>ctx.fillText(r.text,r.x-left,r.y-top));
+  return partFontInkFeatures(ctx.getImageData(0,0,c.width,c.height).data,c.width,c.height);
+}
 export function partFontFallback(text:string,fonts:PosterFont[],supports=(f:PosterFont)=>partFontCoversText(f,text)) {
   const han=cjk.test(text);
   const available=fonts.filter(f=>!excluded.test(name(f))&&supports(f)&&partFontHasNormalMetrics(f,text));
@@ -197,7 +269,7 @@ export function ensurePartTextFont(t:PosterText,fonts:PosterFont[]):PosterText {
     partsFontNotice:withLimitNotice((notice??'')+(!usable?fallbackNotice(f,t.confirmedText):''),t.confirmedText)};
 }
 const pause=()=>new Promise<void>(resolve=>setTimeout(resolve,0));
-type Match={font:PosterFont;distance:number;rawDistance?:number;hasInk?:boolean};
+type Match={font:PosterFont;distance:number;rawDistance?:number;hasInk?:boolean;strokeDistance?:number};
 type Ranking={matches:Match[];fallback?:Match};
 const cache=new Map<string,{source:string;key:string;ranking:Ranking}>();
 /** 每次只比较一个字体，复用海报边缘算法；拆件独立加权，不改变海报匹配行为。 */
@@ -216,23 +288,43 @@ async function rankPartFonts(item:QuickElementItem,t:PosterText,job:PosterJob,fo
   let covered=await scanGlyphsInWorker(scanPool,t.confirmedText,allowMissing,signal);
   if(!covered){const firstPass=await scan(scanPool,f=>allowMissing||partFontCoversText(f,firstGlyph));covered=await scan(firstPass,f=>(allowMissing||partFontCoversText(f,t.confirmedText))&&safeFont(f,t.confirmedText));}
   for(const font of covered)supported.add(font);
-  const candidates=partFontCandidates(t.confirmedText,fonts,f=>supported.has(f));
+  const shortlist=partFontCandidates(t.confirmedText,fonts,f=>supported.has(f));
+  // 许可优先级仍参与评分；本机标准 UI 字体也必须能参与精排，不能因开源黑体存在而漏掉原稿字形。
+  const sans=partFontFallback(t.confirmedText,fonts.filter(f=>partFontStyle(f,han)===(han?'hei':'sans')),f=>supported.has(f));
+  const coarse=sans&&!shortlist.includes(sans)?[...shortlist,sans]:[...shortlist];
+  const sansBold=sans&&covered.find(f=>partFontBaseFamily(f.family)===partFontBaseFamily(sans.family)&&f.weight===700&&(f.style??'normal')==='normal');
+  if(sansBold&&!coarse.includes(sansBold))coarse.push(sansBold);
+  const weightSeeds=coarse.filter(f=>partFontWeightComparable(f,han));
+  const candidates=[...coarse,...partFontWeightCandidates(covered,weightSeeds).filter(f=>!coarse.includes(f))];
   // 扫描已分片完成；复用覆盖缓存挑兜底，避免为相对比对再次同步探测全登记表。
   const fallback=partFontFallback(t.confirmedText,fonts,f=>supported.has(f)&&(!allowMissing||partFontCoversText(f,t.confirmedText)));
-  const key=JSON.stringify([t.confirmedText,t.sourceBox,t.orientation,t.letterSpacingPx,t.lineHeightPx,t.fontSizePx,candidates.map(f=>[f.postScriptName,f.family,f.weight,f.style,preferred(f)]),fallback&&[fallback.postScriptName,fallback.family,fallback.weight,fallback.style],allowMissing]),id=item.id+':'+t.id;
+  const key=JSON.stringify([t.confirmedText,t.sourceBox,t.orientation,t.rotationDeg,t.letterSpacingPx,t.lineHeightPx,t.fontSizePx,candidates.map(f=>[f.postScriptName,f.family,f.weight,f.style,preferred(f)]),fallback&&[fallback.postScriptName,fallback.family,fallback.weight,fallback.style],allowMissing]),id=item.id+':'+t.id;
   const hit=cache.get(id);if(hit&&hit.source===job.sourceSrc&&hit.key===key){cache.delete(id);cache.set(id,hit);return hit.ranking;}
-  const ranking:Ranking={matches:[]},pool=fallback&&!candidates.includes(fallback)?[...candidates,fallback]:candidates;
-  for(const font of pool){
+  const ranking:Ranking={matches:[]},pool=fallback&&!coarse.includes(fallback)?[...coarse,fallback]:[...coarse],coarseCount=pool.length;
+  const sourceInk=await partFontInkSource(t,job);
+  for(let index=0;index<pool.length;index++){
+    const font=pool[index];
     await pause();signal?.throwIfAborted();
     // Worker 的字体缓存不在主线程；先单独预热候选，避免冷字形测量与边缘计算合成一个长任务。
     if(typeof document!=='undefined'){
       const ctx=document.createElement('canvas').getContext('2d')!;ctx.font=`${font.style??'normal'} ${font.weight??400} 48px "${font.family.replace(/["\\]/g,'')}"`;ctx.measureText(t.confirmedText);
       await pause();signal?.throwIfAborted();
     }
-    const [match]=await matchPosterFonts(t,job,[font],{orientation:t.orientation,tightInk:true});
+    const [shape]=await posterTextLayout.matchPosterFonts(t,job,[font],{orientation:t.orientation,tightInk:true});
+    const strokeDistance=sourceInk?.hasInk&&partFontWeightComparable(font,han)?partFontStrokeDistance(sourceInk,partFontRenderedInk(t,font,sourceInk)):undefined;
+    // 只加不匹配惩罚，不放宽原绝对/相对接受阈值；同字号簇随后用同一 face（含字重）合并证据。
+    const match=shape&&{...shape,strokeDistance,distance:shape.distance+(strokeDistance??0)*PART_FONT_STROKE_WEIGHT};
     if(match&&Number.isFinite(match.distance)){
       if(font===fallback)ranking.fallback=match; // 兜底始终保存未加权距离，候选许可优先级不影响它。
       if(candidates.includes(font))ranking.matches.push({...match,rawDistance:match.distance,distance:match.distance*(preferred(font)===0?PART_FONT_OPEN_WEIGHT:preferred(font)===1?PART_FONT_FREE_WEIGHT:1)});
+    }
+    if(index===coarseCount-1){
+      // 先用常规/粗体比较家族；只为最接近的两家黑体/无衬线及标准 UI 家族补中粗 face。
+      // 避免给全部风格逐一扩四档，拖慢 OCR 后首屏；比较的仍全部是登记表原 face。
+      const families=new Set<string>(),seeds:PosterFont[]=[];
+      for(const m of [...ranking.matches].sort((a,b)=>a.distance-b.distance)){if(!partFontWeightComparable(m.font,han))continue;const base=partFontBaseFamily(m.font.family);if(families.has(base))continue;families.add(base);seeds.push(m.font);if(families.size===2)break;}
+      if(sans&&!seeds.includes(sans))seeds.push(sans);
+      for(const face of partFontWeightCandidates(covered,seeds))if(!pool.includes(face))pool.push(face);
     }
   }
   ranking.matches.sort((a,b)=>a.distance-b.distance);
@@ -318,7 +410,7 @@ export async function autoMatchPartFonts(item:QuickElementItem,job:PosterJob,fon
   }
   const texts:PosterText[]=[];
   for(const {original:t,matches,font:f,notice} of rows){
-    const selected=ensurePartTextFont({...t,fontPostScriptName:f?.postScriptName??'',fontFamily:f?.family??'',fontWeight:f?.weight??400,fontStyle:f?.style??'normal',partsFontCandidates:matches.map(m=>m.font.postScriptName),partsFontNotice:notice},fonts);
+    const selected=ensurePartTextFont({...t,fontPostScriptName:f?.postScriptName??'',fontFamily:f?.family??'',fontWeight:f?.weight??400,fontStyle:f?.style??'normal',partsFontCandidates:matches.map(m=>m.font.postScriptName),partsFontNotice:notice+(f?` · 字重 ${f.weight??400}${matches.some(m=>m.strokeDistance!==undefined)?'（已比较笔画宽度）':''}`:'')},fonts);
     texts.push(f?await fitPartText(selected):selected);await pause();signal?.throwIfAborted();
   }
   return {...item,textConversion:{...item.textConversion!,texts}};

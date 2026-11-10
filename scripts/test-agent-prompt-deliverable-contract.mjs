@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
-const b=await build({stdin:{contents:"export {agentTextContract} from './src/core/agentRuntime/content';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',write:false});
+const b=await build({logLimit:0,loader:{'.md':'text'},stdin:{contents:"export {agentTextContract} from './src/core/agentRuntime/content';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',write:false});
 const m={exports:{}};new Function('module','exports','require',b.outputFiles[0].text)(m,m.exports,require);
 const tests=[
   ['真实复现','将剧本关键一幕转化为插画提示词','根据上游剧本，选择最关键的救援一幕，写一段可直接用于单张插画生成的视觉提示词，明确人物动作、灯塔、迷航小船、清晨海雾、空间关系与光线；符合剧本情节。画面不得出现任何文字、字母、数字、标识、水印或可辨认的信件字迹。只输出提示词。','text'],

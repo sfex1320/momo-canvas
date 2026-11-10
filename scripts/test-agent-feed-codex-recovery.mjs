@@ -6,6 +6,8 @@ const root = process.cwd(), require = createRequire(resolve(root, 'package.json'
 const { build } = createRequire(require.resolve('vite/package.json'))('esbuild');
 const q = globalThis.__recoveryFeed = { runs: [], calls: [] };
 const ports = {
+  "../../core/stores/boardSelectors": "export const useBoardContentNodes=()=>[];",
+  "../../ui/Thumb": "export const Thumb=()=>null;",
   react: 'export const useEffect=()=>{};export const useMemo=f=>f();export const useRef=v=>({current:v});export const useState=v=>[v,()=>{}];',
   'react/jsx-runtime': 'export const jsx=(type,props,key)=>({type,props,key});export const jsxs=jsx;export const Fragment="fragment";',
   '@xyflow/react': 'export const useReactFlow=()=>({fitView:()=>{}});',
@@ -25,7 +27,7 @@ const ports = {
   '../../ui/icons': 'export const IcLoading=()=>null;',
 };
 for (const [file, name] of [['assetReplacement','hasPendingAgentAssetReplacement'],['inputRebind','hasPendingAgentInputRebind'],['seedUpdate','hasPendingAgentSeedUpdate'],['imageSizeUpdate','hasPendingAgentImageSizeUpdate'],['videoDurationUpdate','hasPendingAgentVideoDurationUpdate'],['groupInputs','hasPendingAgentGroupInput']]) ports['../../core/agentRuntime/'+file]=`export const ${name}=()=>false;`;
-const built = await build({stdin:{contents:readFileSync(resolve(root,'src/modules/agent/AgentRunFeed.tsx'),'utf8'),sourcefile:resolve(root,'src/modules/agent/AgentRunFeed.tsx'),resolveDir:resolve(root,'src/modules/agent'),loader:'tsx'},bundle:true,platform:'node',format:'cjs',write:false,jsx:'automatic',logLevel:'silent',plugins:[{name:'受控端口',setup(b){b.onResolve({filter:/.*/},a=>Object.hasOwn(ports,a.path)?{path:a.path,namespace:'port'}:a.path.endsWith('.css')?{path:'empty',namespace:'empty'}:undefined);b.onLoad({filter:/.*/,namespace:'port'},a=>({contents:ports[a.path],loader:'js'}));b.onLoad({filter:/.*/,namespace:'empty'},()=>({contents:'',loader:'js'}));}}]});
+const built = await build({logLimit:0,loader:{'.md':'text'},stdin:{contents:readFileSync(resolve(root,'src/modules/agent/AgentRunFeed.tsx'),'utf8'),sourcefile:resolve(root,'src/modules/agent/AgentRunFeed.tsx'),resolveDir:resolve(root,'src/modules/agent'),loader:'tsx'},bundle:true,platform:'node',format:'cjs',write:false,jsx:'automatic',logLevel:'error',plugins:[{name:'受控端口',setup(b){b.onResolve({filter:/.*/},a=>Object.hasOwn(ports,a.path)?{path:a.path,namespace:'port'}:a.path.endsWith('.css')?{path:'empty',namespace:'empty'}:undefined);b.onLoad({filter:/.*/,namespace:'port'},a=>({contents:ports[a.path],loader:'js'}));b.onLoad({filter:/.*/,namespace:'empty'},()=>({contents:'',loader:'js'}));}}]});
 const module={exports:{}};new Function('module','exports','require',built.outputFiles[0].text)(module,module.exports,require);
 const run={id:'run',boardId:'board',conversationId:'conversation',revision:1,goal:'测试',status:'paused',mode:'manual',applied:true,summary:'',questions:[],events:[],limits:{allowUnknownCost:false},tasks:[{id:'task',nodeId:'node',goal:'图片',kind:'imageGen',status:'needs_review',attempts:[{id:'attempt',status:'unknown'}]}]};q.runs=[run];
 function expand(x){if(!x||typeof x!=='object')return x;if(Array.isArray(x))return x.map(expand);if(typeof x.type==='function')return expand(x.type(x.props));return {...x,props:{...x.props,children:expand(x.props?.children)}};}

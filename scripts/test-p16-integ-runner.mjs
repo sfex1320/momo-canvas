@@ -20,7 +20,7 @@ await put('scripts/test-bench.mjs',"import '../src/a.ts';");
 await put('scripts/test-native.mjs',"import '../src/a.ts';");
 await put('scripts/test-heavy.mjs',"import '../src/a.ts';");
 await put('work/seq-durations.json',JSON.stringify({'test-a.mjs':100,'test-b.mjs':100,'test-smoke.mjs':90000,'test-bench.mjs':1,'test-native.mjs':1,'test-heavy.mjs':61000}));
-const env={...process.env,TEMP:out,TMP:out,TMPDIR:out,MOMO_QA_PORT:process.env.MOMO_QA_PORT??'1720',MOMO_QA_PORT_END:'1739',MOMO_QA_CACHE:join(root,'work/cache'),MOMO_QA_RESULTS_CACHE:join(root,'work/results.json')};
+const env={...process.env,TEMP:out,TMP:out,TMPDIR:out,MOMO_QA_PORT:process.env.MOMO_QA_PORT??'1720',MOMO_QA_PORT_END:String(Math.max(Number(process.env.MOMO_QA_PORT_END??1739),Number(process.env.MOMO_QA_PORT??1720)+11)),MOMO_QA_EVIDENCE:join(root,'work/evidence'),MOMO_QA_DIST:join(root,'work/dist'),MOMO_QA_CACHE:join(root,'work/cache'),MOMO_QA_RESULTS_CACHE:join(root,'work/results.json')};
 for(const key of ['MOMO_QA_JOBS','MOMO_QA_BROWSER_JOBS','MOMO_QA_SPEED'])delete env[key];
 const tests=['test-a.mjs','test-b.mjs','test-smoke.mjs','test-bench.mjs','test-native.mjs','test-heavy.mjs'];
 const overrides={'test-smoke.mjs':{smoke:'每次必跑'},'test-native.mjs':{group:'rust'}};

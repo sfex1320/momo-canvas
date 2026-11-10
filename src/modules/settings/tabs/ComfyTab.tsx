@@ -68,6 +68,7 @@ export function ComfyTab() {
           <button className="btn sm" disabled={selecting} onClick={() => void chooseComfyDirectory().catch(e => toast(errMsg(e), "err"))}>选择目录…</button>
           <button className="btn sm" disabled={selecting} title="无法自动识别时，手动选择启动文件" onClick={() => void chooseComfyLauncher().catch(e => toast(errMsg(e), "err"))}>选择启动文件…</button>
         </SetRow>
+        <p className="set-hint">SeedVR2 视频放大使用 output/momo_tmp 保存结果，下载后仍保留，可手动清理该目录。</p>
         <SetRow label="释放显存与内存" desc="卸载全部模型；下次运行会重新加载">
           <button
             className="btn sm"

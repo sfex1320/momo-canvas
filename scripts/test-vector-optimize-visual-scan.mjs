@@ -6,7 +6,7 @@ import {createRequire} from 'node:module';
 import {createHash} from 'node:crypto';
 import {loadOptimizeApi,backend,fixtureRoot} from './vector-structure-optimize-utils.mjs';
 import {shardCases} from './qa/shard.mjs';
-const api=await loadOptimizeApi(),cache=path.resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p13-optguard'),out=path.resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/p13/p13-optguard');
+const api=await loadOptimizeApi(),cache=path.resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p13-optguard'),out=path.resolve(process.env.MOMO_QA_EVIDENCE??"work/build-cache/qa/test-vector-optimize-visual-scan");
 const resultOut=path.resolve(process.env.MOMO_QA_OUT??out);
 await fs.mkdir(cache,{recursive:true});await fs.mkdir(out,{recursive:true});await fs.mkdir(resultOut,{recursive:true});
 const require=createRequire(path.resolve('package.json')),entry=(await fs.readdir('node_modules/.pnpm')).find(n=>/^@napi-rs\+canvas@1\./.test(n)),{createCanvas}=require(path.resolve('node_modules/.pnpm',entry,'node_modules/@napi-rs/canvas'));

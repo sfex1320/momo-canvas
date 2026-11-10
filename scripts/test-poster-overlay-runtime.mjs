@@ -6,7 +6,7 @@ import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {resolve,join} from 'node:path';
 const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
 const {chromium}=require(join(process.env.MOMO_QA_NODE_MODULES,'playwright'));
-const dir=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/parts-workflow-20261104/p6c/poster-overlay');await mkdir(dir,{recursive:true});
+const dir=resolve(process.env.MOMO_QA_EVIDENCE??'work/build-cache/qa/test-poster-overlay-runtime');await mkdir(dir,{recursive:true});
 const source=`import React from 'react';import {createRoot} from 'react-dom/client';import {PosterPlanOverlay} from './src/modules/canvas/PosterPlanOverlay';
 const initial=[{id:'inner',name:'内件',role:'subject',description:'',box:[.25,.25,.2,.2]},{id:'outer',name:'外件',role:'subject',description:'',box:[.1,.1,.8,.8]},{id:'middle',name:'中件',role:'decoration',description:'',box:[.2,.2,.5,.5]},{id:'background',name:'背景',role:'background',description:'',box:[0,0,1,1]},{id:'text',name:'文字',role:'text',description:'',box:[0,0,1,1]}];
 function View(){const [plan,setPlan]=React.useState(initial),[selected,setSelected]=React.useState('outer'),[disabled,setDisabled]=React.useState(false),[aspect,setAspect]=React.useState(undefined);
@@ -15,7 +15,7 @@ return <main className="poster-dialog" style={{width:800,margin:32,padding:16}}>
 const bundle=await build({stdin:{contents:source,resolveDir:process.cwd(),loader:'tsx'},bundle:true,platform:'browser',format:'esm',write:false});
 let css='';for(const p of ['src/styles/theme.css','src/styles/base.css','src/modules/canvas/posterRebuild.css'])css+=await readFile(p,'utf8');
 const server=http.createServer((req,res)=>{res.setHeader('Content-Type',req.url==='/app.js'?'text/javascript':req.url==='/style.css'?'text/css':'text/html');res.end(req.url==='/app.js'?bundle.outputFiles[0].contents:req.url==='/style.css'?css:'<html data-theme="light"><meta charset="utf-8"><link rel="stylesheet" href="/style.css"><div id="root"></div><script type="module" src="/app.js"></script></html>');});
-await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin=`http://127.0.0.1:${server.address().port}`;
+await new Promise(r=>server.listen(Number(process.env.MOMO_QA_PORT??1960),'127.0.0.1',r));const origin=`http://127.0.0.1:${server.address().port}`;
 const browser=await chromium.launch({headless:true}),page=await browser.newPage({viewport:{width:1280,height:900}}),checks=[],errors=[];
 page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(6000);
 await page.route('**/*',r=>r.request().url().startsWith(origin)?r.continue():r.abort());

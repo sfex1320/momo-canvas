@@ -1,9 +1,10 @@
+const { agentEvidenceDir, readAgentFixture } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 // 原只读能力→原异构preview/controller/batch；真实临时PNG/JSON，隔离Store/IO，无App/模型/网络。
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import {pathToFileURL} from 'node:url';
-const root=path.resolve(process.argv[2]??process.cwd()),candidate=path.resolve(process.argv[3]??root),dir=path.resolve(process.argv[4]??'work/agent-runs/20261022-input-consumer-discovery/checks');await fs.mkdir(dir,{recursive:true});
+const root=path.resolve(process.argv[2]??process.cwd()),candidate=path.resolve(process.argv[3]??root),dir=path.resolve(process.argv[4]??agentEvidenceDir('input-consumer-discovery'));await fs.mkdir(dir,{recursive:true});
 const source=await fs.readFile(path.join(root,'scripts/test-agent-consumer-image-maps.mjs'),'utf8'),cut=source.indexOf('\nawait test('),boundary='return {f,ctx,request,calls,preview:';assert(cut>0);let host=source.slice(0,cut);assert.equal(host.split(boundary).length,2,'原宿主仅公开同一薄读取端口，不替换生产行为');host=host.replace(boundary,'return {f,ports,ctx,request,calls,preview:');const file=path.join(dir,'original-map-capability-host.mjs');await fs.writeFile(file,host+'\nexport {fixture,api,core,signal,png,canonical,hash};\n');
 const {fixture:mapFixture,api,core,signal,png,canonical,hash}=await import(pathToFileURL(file).href),tests=[];
 async function test(name,fn){try{await fn();tests.push({name,status:'PASS'});console.log('PASS '+name)}catch(e){tests.push({name,status:'FAIL',error:String(e),stack:e.stack});console.log('FAIL '+name+': '+e)}}

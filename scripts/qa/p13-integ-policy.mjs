@@ -1,14 +1,6 @@
 /** 最终回归的依赖与失败分类；预期失败保留非零码，绝不计为通过。 */
-export const suiteOnly={
- 'test-parts-p5b-suite.mjs':'旧总控含 Python/默认构建；逐叶子执行',
- 'test-parts-p6b-suite.mjs':'旧总控含 Python/默认构建；逐叶子执行',
- 'test-parts-p6c-suite.mjs':'旧总控含默认构建；逐叶子执行',
- 'test-parts-p11-regression.mjs':'旧总控读取外部工作区与 AppData；逐叶子执行',
- 'test-parts-w5-regression.mjs':'旧总控读取外部工作区与 AppData；逐叶子执行',
- 'test-parts-selection-regressions.mjs':'旧总控含 AppData Python；逐叶子执行',
- 'test-p13-perf-suite.mjs':'重复叶子并覆盖旧证据；逐叶子执行',
- 'test-vector-vspeed-suite.mjs':'重复叶子并含默认构建；逐叶子执行',
-};
+// 兼容旧调用方；默认全收录，真实环境排除逐项登记于 p18-integ-outside.json。
+export const suiteOnly={};
 export const dependencies={
  'test-parts-text-quality-runtime.mjs':['test-parts-text-color-real.mjs'],
  'test-vector-structure-optimize-ui.mjs':['test-vector-structure-optimize-real.mjs'],
@@ -16,17 +8,6 @@ export const dependencies={
  'test-vector-vguard-snapshot-real.mjs':['p13-vguard-snapshot-fixtures.mjs'],
 };
 export const historicalFailures={
- 'test-vector-structured-joints.mjs':{reason:'缺历史画板 1.png',signature:'ENOENT[\\s\\S]*转矢量测试[\\s\\S]*画板 1\\.png'},
- 'test-vector-structured-manual.mjs':{reason:'缺历史画板 1.png',signature:'ENOENT[\\s\\S]*转矢量测试[\\s\\S]*画板 1\\.png'},
- 'test-vector-structured-refit.mjs':{reason:'缺历史画板 1.png',signature:'ENOENT[\\s\\S]*转矢量测试[\\s\\S]*画板 1\\.png'},
- 'test-vector-svg-audit.mjs':{reason:'缺 11 份真实 V2 SVG 夹具（当前为 0）；其余四个审计用例通过',fixtureAssertion:true,signature:'真实 V2 duck-192[\\s\\S]*ℹ pass 4[\\s\\S]*ℹ fail 1[\\s\\S]*0 !== 11[\\s\\S]*actual: 0,[\\s\\S]*expected: 11'},
- 'test-parts-clean.mjs':{reason:'缺 P9b 冻结 partsClean.ts 历史源码夹具',signature:'ENOENT[\\s\\S]*p9b[\\s\\S]*partsClean\\.ts'},
- 'test-parts-mask.mjs':{reason:'缺历史去字夹具 notext-p02.png',signature:'ENOENT[\\s\\S]*notext-p02\\.png'},
- 'test-vector-alpha-native.mjs':{reason:'缺历史 duck-2880 / 画板原图',signature:'ENOENT[\\s\\S]*(duck-2880|画板)'},
- 'test-vector-structured-automatic.mjs':{reason:'缺画板原图及历史语义证据',signature:'缺少本机证据目录'},
- 'test-vector-structured-parity.mjs':{reason:'缺画板原图及历史语义证据',signature:'缺少本机证据目录'},
- 'test-vector-structured-simplify.mjs':{reason:'缺历史 duck-192.png',signature:'ENOENT[\\s\\S]*duck-192\\.png'},
- 'test-vector-svg-structure.mjs':{reason:'缺历史 duck-192.png',signature:'ENOENT[\\s\\S]*duck-192\\.png'},
  'test-run-task-coverage.mjs':{reason:'已知长任务登记清单与当前源码不一致',signature:'AssertionError'},
 };
 // 每组的门逐项匹配；表外门或缺结果文件均属于意外失败。
@@ -84,10 +65,10 @@ export function orderTests(names){
  const visit=name=>{if(seen.has(name))return;if(active.has(name))throw Error('循环依赖：'+name);active.add(name);for(const dep of dependencies[name]??[])visit(dep);active.delete(name);seen.add(name);result.push(name);};
  for(const name of names)visit(name);return result;
 }
-export function classifyExit(script,result,log){
+export function classifyExit(script,result,log,registry=historicalFailures){
  if(result.notRun)return 'not-run';
  if(result.code===0)return 'passed';
- const known=historicalFailures[script];
+ const known=registry[script];
  const unrelated=/TypeError|ReferenceError|SyntaxError|RangeError/.test(log)||script!=='test-run-task-coverage.mjs'&&/AssertionError/.test(log)&&!(known?.fixtureAssertion&&/ℹ tests 5[\s\S]*ℹ pass 4[\s\S]*ℹ fail 1/.test(log)&&!log.includes('ℹ fail 2'));
  return !result.timedOut&&!unrelated&&known&&new RegExp(known.signature).test(log)?'expected-failure':'failed';
 }
@@ -122,8 +103,8 @@ export async function runWithTimingRetry(script,run,onRetry=()=>{}){
 }
 
 /** P14：只影响执行策略；业务测试范围和断言不变。 */
-export const policyVersion=3;
-export const fixtureRoots=['work/build-cache/parts-fixtures','work/build-cache/vector-samples','work/vector-quality','转矢量测试','docs/qa'];
+export const policyVersion=4;
+export const fixtureRoots=['work/build-cache/parts-fixtures','work/build-cache/vector-samples','work/vector-quality','转矢量测试','docs/qa','work/build-cache/p14/upscale-fixtures','work/build-cache/p16-fixtures'];
 export const fixtureExcludes=['docs/qa/p14/r1','docs/qa/p14/r2','docs/qa/p14/r3a']; // 驱动证据不是业务基线，避免证据文件给自身指纹加输入。
 export const sharedServers=new Set(['test-parts-popover-runtime.mjs','test-parts-p9a-runtime.mjs','test-planar-step-runtime.mjs','test-vector-rebuild-ui.mjs']);
 export const smokeTests={
@@ -174,6 +155,23 @@ export const testOverrides={
  'test-run-flow-outcome.mjs':{fixtures:[]},
  'test-run-task-coverage.mjs':{fixtures:[]},
  'test-p13-integ-driver.mjs':{fixtures:[],alwaysRun:true},
+ // 聚合入口仍完整执行子测试；独占避免与同批叶子争用旧缓存/端口。
+ 'test-vector-structured-text-browser.mjs':{timeoutMs:1800000}, // P18 W10：真实浏览器逐张比对，整套负载下超过 5 分钟。
+ 'test-vector-structured-text-parity.mjs':{timeoutMs:1800000}, // P18 W10：与基线逐字节对照多张样例，整套负载下超过 5 分钟。
+ 'test-parts-p5b-suite.mjs':{lane:'serial',timeoutMs:1200000},
+ 'test-parts-p6b-suite.mjs':{lane:'serial',timeoutMs:1200000},
+ 'test-parts-p6c-suite.mjs':{lane:'serial',timeoutMs:1200000},
+ 'test-vector-vspeed-suite.mjs':{lane:'serial',timeoutMs:1200000},
+ 'test-parts-selection-regressions.mjs':{lane:'serial',timeoutMs:1200000},
+ 'test-canvas-subscription-regressions.mjs':{lane:'serial',timeoutMs:1200000},
+ 'test-p10d3-regressions.mjs':{lane:'serial',timeoutMs:1200000},
+ 'test-group-toolbar-regressions.mjs':{lane:'serial',timeoutMs:1200000},
+ 'test-enhance-vector-colors.mjs':{timeoutMs:1200000}, // W16b：原图 CPU 诊断实测 14.3 分钟，断言不变。
+ 'test-p13-perf-suite.mjs':{timeoutMs:1200000,lane:'serial'},
+ 'test-p18-integ-deps.mjs':{lane:'serial'}, // 内部自测分配父级范围的多个端口。
+ 'test-parts-cross-origin.mjs':{lane:'serial'},
+ 'test-b3-ui.mjs':{lane:'browser'},
+ 'test-vector-rebuild-dpi.mjs':{lane:'browser'},
  'test-vector-optimize-visual-scan.mjs':{shards:{normal:4,full:8}},
  'test-vector-continuous-gradient-real.mjs':{shards:{normal:10,full:20}}, // 20 个完整用例；全速每片一项，预期失败仍按完整矩阵逐门判定。
  'test-parts-pdf-font-fallback.mjs':{nativeResources:false}, // 只有 #native 项才实际调用 cargo。

@@ -1,3 +1,5 @@
+import { isAgentDerivedKind } from "./derivedTask";
+import { reviewAgentDerivedArtifacts } from "./derivedLifecycle";
 import type { AgentGoalCoverage, AgentRuntimeRun, AgentRuntimeTask, AppNode, AssetItem, ModelCard } from '../types';
 import type { AgentReworkFixScope } from './rework';
 import { isAgentTaskDisposed } from './taskDisposition';
@@ -147,7 +149,7 @@ export function createAgentGoalLifecycleHost(ports: GoalLifecycleHostPorts) {
     return { text: t.kind === 'llmText' ? (node.data as Record<string, unknown>).result : (node.data as Record<string, unknown>).text, outputFingerprint: agentTaskOutputFingerprint(r, t) };
   }));
   const reviewKey = (run: AgentGoalLifecycleRun, task: AgentRuntimeTask, owned: GoalQualityArtifact[], criteria: GoalQualityCriterion[], snapshot: string) => {
-    const upstream = owned.some(a => a.kind === 'image') ? upstreamFor(run, task) : undefined;
+    const upstream = !isAgentDerivedKind(task.kind) && owned.some(a => a.kind === 'image') ? upstreamFor(run, task) : undefined;
     return { upstream, key: agentFingerprint({ taskId: task.id, attemptId: owned[0].attemptId, snapshot, criteriaFingerprint: agentFingerprint([...criteria].sort((a,b) => a.id.localeCompare(b.id))),
       artifacts: owned.map(a => ({ id: a.id, sha256: a.sha256, sourceSignature: a.sourceSignature, text: a.text })), ...(upstream ? { reviewContext: 3, upstreamFingerprint: agentFingerprint(upstream) } : {}) }) };
   };
@@ -205,6 +207,15 @@ export function createAgentGoalLifecycleHost(ports: GoalLifecycleHostPorts) {
         continue;
       }
       if (run.goalContinuationWindow && owned.some(a => a.kind === 'image')) return { reworked: false, blocked: true, reason: '有限排版窗口禁止新的图片审核，原记录保留' };
+      if (isAgentDerivedKind(task.kind)) {
+        const report = await reviewAgentDerivedArtifacts({ run, task, artifacts: owned, criteria, snapshot, signal }, ports);
+        current(id, signal); if (await source(id, taskId) !== snapshot) throw Error('派生本地核验期间实际来源变化');
+        const receipt: AgentGoalLifecycleReview = { id: crypto.randomUUID(), key, taskId, attemptId: owned[0].attemptId, startedAt: Date.now(), finishedAt: Date.now(), estimatedCost: 0, model: 'local-evidence', sourceSnapshot: snapshot, status: 'done', report };
+        await ports.change(id, latest => { signal.throwIfAborted(); const target = latest.tasks.find(t => t.id === taskId); if (!target || ports.source(latest, target) !== snapshot || latest.goalLifecycle!.reviews.some(r => r.key === key)) throw Error('派生校验保存前来源变化或回执重复'); return { ...latest, goalLifecycle: { ...latest.goalLifecycle!, reviews: [...latest.goalLifecycle!.reviews, receipt] } }; });
+        appendedReviewIds.push(receipt.id);
+        if (report.verdict !== 'PASS') return { reworked: false, blocked: true, reason: '派生文件/确定性校验未通过，保留原产物待核对，不发视觉审核' };
+        continue;
+      }
       let intent: AgentGoalLifecycleReview | undefined;
       const model = structuredClone(ports.model(run));
       const hasContentCriteria = !run.localExecutionScope || criteria.some(c => !agentGoalLocalSourceConstraint(c.source));
@@ -321,7 +332,7 @@ export function createAgentGoalLifecycleHost(ports: GoalLifecycleHostPorts) {
       run = current(id, signal); const artifacts = await artifactsFor(run, [...new Set(manifest.requirements.flatMap(r => r.taskIds))], signal);
       const imageContexts = new Map<string, { key: string; upstream: ReturnType<typeof upstreamFor> }>();
       for (const task of run.tasks) {
-        const owned = artifacts.filter(a => a.taskId === task.id); if (!owned.some(a => a.kind === 'image')) continue;
+        const owned = artifacts.filter(a => a.taskId === task.id); if (isAgentDerivedKind(task.kind) || !owned.some(a => a.kind === 'image')) continue;
         const criteria = manifest.requirements.filter(r => r.requireQuality && r.taskIds.includes(task.id)).map(r => ({ id: r.id, instruction: r.description, source: r.source }));
         const context = reviewKey(run, task, owned, criteria, await source(id, task.id));
         imageContexts.set(task.id, { key: context.key, upstream: context.upstream! });

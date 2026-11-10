@@ -1,3 +1,4 @@
+import { AGENT_DERIVED_TASK_CONTEXT, isAgentDerivedKind } from "./derivedTask";
 import {trackRunCommand} from '../runControl';
 import {withdrawAgentUnlandedAppend} from './appendLanding';
 import {createAgentGoalContinuationWindow} from './goalContinuationWindow';
@@ -454,6 +455,7 @@ llmText 必须连接上游目标文本，通常 op=custom，custom 填“将上�
 三节点有效例：{"summary":"文字小样","assumptions":[],"questions":[],"tasks":[{"id":"brief","goal":"目标","kind":"prompt","data":{"text":"用户目标"},"dependsOn":[],"inputs":[],"agent":"planner","skills":[]},{"id":"script","goal":"剧本","kind":"llmText","data":{"op":"custom","custom":"将上游目标创作为完整剧本"},"dependsOn":["brief"],"inputs":[],"agent":"script","skills":[]},{"id":"shots","goal":"分镜","kind":"llmText","data":{"op":"custom","custom":"把上游剧本改写成分镜"},"dependsOn":["script"],"inputs":[],"agent":"storyboard","skills":[]}]}。llmText.data不含text；inputs不是任务依赖列表，没有已有素材时始终[]。
 图片任务始终单路；imageGen.count为图片总张数，缺省1，仅在用户目标需要多张时按所选模型imageCount本地边界填写。费用按全部张数预留，Gemini每张各占一笔调用，原调用上限不变。单张预算不代表整批免费；不猜供应商真实支持，返回数量/图库未齐不得通过。视频仍每节点单份。videoGen.duration 必须为真实支持的单段秒数字符串，不能直接120秒，缺少可用视频模型则先交付剧本/素材中间结果，不创建必然失败的生成步骤。ComfyUI仅使用列出的真实模板及参数 ID，不猜模型本地安装情况。
 优先建立原目标的可执行首批，而非只做小样：一句完整需求应覆盖剧本、角色/场景/道具资产定义、所需真实图片及依赖连线；画布整理与最终交付由后续总控继续核对。完整影片和多尺寸广告可分批，但summary必须明确未覆盖项，批次结束不等于原目标完成，不得虚报成片或构造输出链接。
+enhanceLocal与vectorize是免费本地派生任务，必须只接一个图片任务或已有图片节点。放大用target=4k/8k/16k/{longEdge}或factor倍率（两者选一），engine=local/vector/seedvr；禁止model付费重绘。vectorize沿节点参数，默认balanced回评。例：image→enhanceLocal(target:"4k")→vectorize。SeedVR2须本机在线、队列空闲且有可用显存；不可用时校验拒绝，不自动换方式。
 只使用本次字段白名单、角色、可用模型键和已启用技能 ID，不输出 status/result/command/path/apiKey等未授权字段。计划包含要求的交付物与独立依赖，summary标明当前覆盖与尚需后续完成的阶段。`;
 
 export async function proposeAgentGoal(goal: string, mode: AgentRunMode, limits: AgentRunLimits = DEFAULT_AGENT_LIMITS, reviseId?: string, options?: { textRouting?: AgentTextRoutingPolicy; localExecutionScope?: import('../types').AgentLocalExecutionPolicy; localExecutionOriginalGoal?:string; modelAdmissionIntervalMs?: number; conversationId?: string; sourceMessageId?: string; expectedBoardId?: string; signal?: AbortSignal; onCreated?: (runId: string) => void; contextNodeIds?: string[]; beforeInitialMutation?: () => void; designRequest?: import('../types').AgentDesignPrepareInput }): Promise<string> {
@@ -561,7 +563,7 @@ export async function proposeAgentGoal(goal: string, mode: AgentRunMode, limits:
     const confirmedInstructions = answeredQuestions.length ? `\n本轮用户已确认的补充要求（优先于原目标中的“尚未提供”描述）：\n${answeredQuestions.map(q => `${q.id}：${q.text}\n用户答案：${q.answer}`).join("\n")}\n必须把这些答案写进目标节点和后续创作要求；不得再次追问这些问题。` : "";
     const prefs = useAgent.getState();
     const planningModels = agentPlanningModelContext(run.localExecutionScope?agentModelRegistry().filter(c=>c.role==='chat'&&c.key===run.localExecutionScope!.policy.chatModelKey):textRouting ? agentModelRegistry().filter(c => textRouting.candidates.some(v => v.key === c.key)) : agentModelRegistry());
-    const messages: ChatMsg[] = [{ role: "user", text: JSON.stringify({ goal, hardConstraints: run.contentPolicy, answeredQuestions: previous?.questions.filter(q => q.answer), mode, limits, context, lockedModels: run.localExecutionScope?{chat:run.localExecutionScope.policy.chatModelKey,planning:run.localExecutionScope.policy.chatModelKey}:textRouting ? { chat: textRouting.policy.lockKey, planning: textRouting.policy.planningModelKey } : { chat: prefs.modelId, image: prefs.imageModelId, video: prefs.videoModelId }, ...planningModels, ...(run.designRequest ? { designRequest: run.designRequest, designExecution: "只规划一个原文prompt和一个依赖它的llmText，op=custom，customMode=create，通用text单项，goal为四比例品牌视觉布局。custom要求输出OriginalPosterSpec原生JSON，程序将在首次执行前附加真实设计合同；不要调用生图、视频、Comfy或其他正文任务，不要把布局JSON写入规划prompt。此合同中的文案/来源/字体/尺寸已确认，不再询问技术参数。" } : {}), ...(textRouting ? { textRouting: textRouting.policy, modelSelectionAuthority: "本轮纯文字任务的modelId由程序按冻结名单/锁/排除选择；只规划prompt/note/custom正文，不创建媒体、设计布局或字段修正" } : {}), ...(run.localExecutionScope?{localExecutionScope:agentLocalExecutionScopeSummary(run)}:{}),tools: run.localExecutionScope?Object.fromEntries(Object.entries(AGENT_FIELDS).filter(([kind])=>agentLocalExecutionKindAllowed(run,kind))):AGENT_FIELDS, agents: AGENT_ROLES, skills: skillCatalog.map(s => ({ id: s.id, name: s.name, version: s.version, description: s.description })), comfyTemplates: useComfy.getState().templates.filter(t=>!run.localExecutionScope||run.localExecutionScope.policy.comfyTemplateIds.includes(t.id)).map(t => ({ id: t.id, name: t.name, params: t.params?.map(p => ({ key: p.key, kind: p.kind })), variants: t.variants?.map(v => ({ id: v.id, name: v.name })) })) }) }];
+    const messages: ChatMsg[] = [{ role: "user", text: JSON.stringify({ goal, hardConstraints: run.contentPolicy, answeredQuestions: previous?.questions.filter(q => q.answer), mode, limits, context, lockedModels: run.localExecutionScope?{chat:run.localExecutionScope.policy.chatModelKey,planning:run.localExecutionScope.policy.chatModelKey}:textRouting ? { chat: textRouting.policy.lockKey, planning: textRouting.policy.planningModelKey } : { chat: prefs.modelId, image: prefs.imageModelId, video: prefs.videoModelId }, ...planningModels, ...(run.designRequest ? { designRequest: run.designRequest, designExecution: "只规划一个原文prompt和一个依赖它的llmText，op=custom，customMode=create，通用text单项，goal为四比例品牌视觉布局。custom要求输出OriginalPosterSpec原生JSON，程序将在首次执行前附加真实设计合同；不要调用生图、视频、Comfy或其他正文任务，不要把布局JSON写入规划prompt。此合同中的文案/来源/字体/尺寸已确认，不再询问技术参数。" } : {}), ...(textRouting ? { textRouting: textRouting.policy, modelSelectionAuthority: "本轮纯文字任务的modelId由程序按冻结名单/锁/排除选择；只规划prompt/note/custom正文，不创建媒体、设计布局或字段修正" } : {}), ...(run.localExecutionScope?{localExecutionScope:agentLocalExecutionScopeSummary(run)}:{}),derivedTasks: AGENT_DERIVED_TASK_CONTEXT,tools: run.localExecutionScope?Object.fromEntries(Object.entries(AGENT_FIELDS).filter(([kind])=>agentLocalExecutionKindAllowed(run,kind))):AGENT_FIELDS, agents: AGENT_ROLES, skills: skillCatalog.map(s => ({ id: s.id, name: s.name, version: s.version, description: s.description })), comfyTemplates: useComfy.getState().templates.filter(t=>!run.localExecutionScope||run.localExecutionScope.policy.comfyTemplateIds.includes(t.id)).map(t => ({ id: t.id, name: t.name, params: t.params?.map(p => ({ key: p.key, kind: p.kind })), variants: t.variants?.map(v => ({ id: v.id, name: v.name })) })) }) }];
     // 结果采用不再检查新调用额度，最后一笔合法调用达到maxCalls仍可采用。
     const assertPlanningCurrent = (r = getAgentRun(id)) => {
       assertPlanningSources();
@@ -621,7 +623,10 @@ export async function proposeAgentGoal(goal: string, mode: AgentRunMode, limits:
       if (modelAdmission) assertPlanningCurrent();
       try {
         assertAgentPlanningFinalOutput(card.protocol, response);
-        draft = validateAgentPlanResources(validateAgentPlan(parseJsonLoose(response.text), Object.keys(context.snapshot.signatures)), { skills: skillCatalog.map(s => s.id), comfyTemplates: useComfy.getState().templates });
+        const parsed = validateAgentPlan(parseJsonLoose(response.text), Object.keys(context.snapshot.signatures));
+        const seedvr = parsed.tasks.some(t => t.kind === 'enhanceLocal' && t.data.engine === 'seedvr') ? await (await import('./derivedAvailability')).readAgentSeedvrAvailability(useSettings.getState().settings.comfy.host, controller.signal) : undefined;
+        const imageSizes = parsed.tasks.some(t => t.kind === 'enhanceLocal' && t.inputs.length) ? await (await import('./derivedPlanContext')).agentDerivedPlanImageSizes(parsed.tasks, nid => readCanvasNodeOutput(nid).images, controller.signal) : undefined;
+        draft = validateAgentPlanResources(parsed, { skills: skillCatalog.map(s => s.id), comfyTemplates: useComfy.getState().templates, imageNodeIds: Object.keys(context.snapshot.signatures).filter(nid => readCanvasNodeOutput(nid).images.length > 0), seedvr, imageSizes });
         validateAgentFollowupQuestions(draft, answeredQuestions);
         validateAgentContentPlan(run.contentPolicy!, draft, run);
         assertAgentLocalExecutionScopeLive(getAgentRun(id));assertAgentLocalExecutionTasks(run,draft.tasks);assertAgentLocalComfyPlanInputs(run,draft.tasks,readCanvasNodeOutput);
@@ -788,8 +793,14 @@ export async function appendAgentGoalTasks(id: string, expectedRevision: number,
     const sourceCurrent=(r:AgentRuntimeRun)=>{signal?.throwIfAborted();if(passedStamp(r)!==stamp)throw Error('追加期间原已通过正文来源发生变化');for(const t of agentGoalCurrentPassedTexts(r)){const a=t.attempts[t.attempts.length-1];if(agentTaskSignature(r,t)!==a.signature||agentTaskOutputFingerprint(r,t)!==a.outputFingerprint||String(agentTaskNode(r,t).data.result??'')!==a.textOutput)throw Error('原已通过正文的实际输入或原稿变化，不能认领旧完成');}};sourceCurrent(run);
     signal?.throwIfAborted();
     const skills = activeSkills();
-    validateAgentPlanResources({ tasks: drafts }, { skills: skills.map(s => s.id), comfyTemplates: useComfy.getState().templates });
-    const merged = appendAgentGoalPlan(run, drafts), added = merged.slice(run.tasks.length).map(task => {
+    const seedvr = drafts.some(t => t.kind === 'enhanceLocal' && t.data.engine === 'seedvr') ? await (await import('./derivedAvailability')).readAgentSeedvrAvailability(useSettings.getState().settings.comfy.host, signal) : undefined;
+    signal?.throwIfAborted();
+    const derivedInputs = [...new Set(drafts.filter(t => isAgentDerivedKind(t.kind)).flatMap(t => t.inputs))], board = useBoard.getState();
+    const inputContext = { ...(run.contextSignatures ?? {}) };
+    for (const nid of derivedInputs) { const n = board.nodes.find(n => n.id === nid); if (!n || !readCanvasNodeOutput(nid).images.length) throw Error('派生任务引用的已有图片无可用输出'); if (!(nid in inputContext)) inputContext[nid] = semanticSignature(n, board.edges); }
+    const imageSizes = drafts.some(t => t.kind === 'enhanceLocal' && t.inputs.length) ? await (await import('./derivedPlanContext')).agentDerivedPlanImageSizes(drafts, nid => readCanvasNodeOutput(nid).images, signal) : undefined;
+    validateAgentPlanResources({ tasks: drafts }, { skills: skills.map(s => s.id), comfyTemplates: useComfy.getState().templates, imageNodeIds: derivedInputs.filter(nid => readCanvasNodeOutput(nid).images.length > 0), seedvr, imageSizes });
+    const merged = appendAgentGoalPlan(run, drafts, Object.keys(inputContext)), added = merged.slice(run.tasks.length).map(task => {
       const data = run.localExecutionScope?freezeAgentLocalExecutionTask(run,task):freezeAgentModel(task), textContract = task.kind === "llmText" && data.op === "custom" ? agentTextContract(task.goal, String(data.custom ?? "")) : undefined;
       if (textContract) {
         textContract.skillScope = compileAgentSkillContract(textContract, task.skills.map(skillId => skills.find(s => s.id === skillId)!));
@@ -802,7 +813,7 @@ export async function appendAgentGoalTasks(id: string, expectedRevision: number,
     const tasks = [...run.tasks, ...added], nextRevision = run.revision + 1;
     const projectionFor = (live: AgentRuntimeRun): AgentRuntimeRun => {
       const board = useBoard.getState(), existingById = new Map(run.tasks.map(t => [t.id, t]));
-      const contextSignatures = { ...(live.contextSignatures ?? {}) };
+      const contextSignatures = { ...inputContext, ...(live.contextSignatures ?? {}) };
       for (const task of existingById.values()) contextSignatures[task.nodeId] = semanticSignature(agentTaskNode(live, task), board.edges);
       return { ...live, contextSignatures, tasks: added.map(task => ({ ...task,
         dependsOn: task.dependsOn.map(dep => existingById.get(dep)?.nodeId ?? dep) })) };
@@ -813,7 +824,7 @@ export async function appendAgentGoalTasks(id: string, expectedRevision: number,
       if (current.revision !== expectedRevision || current.applying || current.status === "canceled") throw Error("增量写意图期间原任务已变化");
       sourceCurrent(current);
       signal?.throwIfAborted();
-      return { ...current, tasks, revision: nextRevision, applying: true, status: "ready", authorization: undefined,
+      return { ...current, contextSignatures: inputContext, tasks, revision: nextRevision, applying: true, status: "ready", authorization: undefined,
         events: [...current.events, event("canvas", `持久化 ${added.length} 项续批落图意图；保留 ${current.tasks.length} 项原任务与全部旧资产`)].slice(-500) };
     });
     try {
@@ -1196,7 +1207,7 @@ async function start(id: string, controller: AbortController, onlyTask?: string,
     }
   }
   const signatures = Object.fromEntries(run.tasks.filter(t=>selected(t.id)).map(t => [t.id, agentTaskConfiguration(run, t)]));
-  const latestTasks = run.tasks.map(t => { if(!selected(t.id))return t;const data = Object.fromEntries(Object.entries(agentTaskNode(run, t).data).filter(([key]) => AGENT_FIELDS[t.kind].includes(key))); return { ...t, data, ...(t.textContract ? { textContract: { ...t.textContract, instruction: String(data.custom ?? t.textContract.instruction) } } : {}) }; });
+  const latestTasks = run.tasks.map(t => { if(!selected(t.id))return t;const data = Object.fromEntries(Object.entries(agentTaskNode(run, t).data).filter(([key]) => AGENT_FIELDS[t.kind].includes(key))); if (isAgentDerivedKind(t.kind) && data.factor !== undefined) delete data.target; return { ...t, data, ...(t.textContract ? { textContract: { ...t.textContract, instruction: String(data.custom ?? t.textContract.instruction) } } : {}) }; });
   await changeAgentRun(id, r => { assertCommandCurrent?.();controller.signal.throwIfAborted(); if (r.status === "canceled") throw Error("任务已取消");if(automaticScope&&r.revision!==automaticScope.revision)throw Error('自动批次授权前版本变化'); return { ...r, tasks: latestTasks.map(t => !selected(t.id)?t:({ ...t, status: t.contentReviewPending || !automaticScope&&(t.status === "blocked" || t.status === "waiting_approval") ? "pending" : t.status })), authorization: { revision: r.revision, confirmedAt: Date.now(), signatures } }; });
   controller.signal.throwIfAborted();
   const owned = new Map<string, string>();
@@ -1374,17 +1385,28 @@ export async function resolveAgentUnknown(id: string, taskId: string, outcome: "
   if (outcome === "adopt") {
     const node = agentTaskNode(run, task), latest = [...task.attempts].reverse().find(a => a.status === "unknown")!;
     if (agentTaskSignature(run, task) !== latest.signature || node.data.status !== "done") throw Error("节点输入与未知提交不一致或没有完成结果，不能采用");
-    const d = node.data as Record<string, unknown>, paths = task.kind === "imageGen" ? d.results : task.kind === "videoGen" ? d.resultUrls ?? [d.resultUrl] : task.kind === "comfy" ? [...(Array.isArray(d.results) ? d.results : []), ...(Array.isArray(d.videoResults) ? d.videoResults : [])] : [];
+    const d = node.data as Record<string, unknown>, paths = task.kind === "imageGen" ? d.results : task.kind === "videoGen" ? d.resultUrls ?? [d.resultUrl] : task.kind === "comfy" ? [...(Array.isArray(d.results) ? d.results : []), ...(Array.isArray(d.videoResults) ? d.videoResults : [])] : isAgentDerivedKind(task.kind) ? [d.result] : [];
     const media = (Array.isArray(paths) ? paths : []).filter((p): p is string => typeof p === "string" && !!p);
-    const assets = useAssets.getState().items.filter(a => a.nodeId === node.id && a.boardId === run.boardId && !a.deletedAt && a.createdAt >= latest.startedAt && media.some(src => src === a.path || src === assetUrl(a.path) || src.startsWith("data:") && a.contentHash === hashDataUrl(src)));
+    const derived = isAgentDerivedKind(task.kind), originalOutput = agentTaskOutputFingerprint(run, task);
+    const assertDerivedCurrent = () => { if (getAgentRun(id) !== run || agentTaskSignature(run, task) !== latest.signature || agentTaskOutputFingerprint(run, task) !== originalOutput) throw Error('派生核对期间原任务或产物已变化'); };
+    const currentDataUrl = derived && media[0] ? await (await import("../services/assetFiles")).assetToDataUrl(media[0], task.kind === 'vectorize' ? 'image/svg+xml' : undefined) : undefined;
+    if (derived) assertDerivedCurrent();
+    const currentHash = currentDataUrl ? hashDataUrl(currentDataUrl) : undefined;
+    const assets = useAssets.getState().items.filter(a => a.nodeId === node.id && a.boardId === run.boardId && !a.deletedAt && a.createdAt >= latest.startedAt && media.some(src => src === a.path || src === assetUrl(a.path) || src.startsWith("data:") && a.contentHash === hashDataUrl(src) || derived && currentHash === a.contentHash && a.kind === (task.kind === "vectorize" ? "vector" : "image")));
+    if (derived && !assets.length && currentDataUrl) {
+      if (d.productionReady !== true) throw Error('原派生产物未通过生产门禁，不能核对采用');
+      const asset = await useAssets.getState().collect({ src: currentDataUrl, kind: task.kind === 'vectorize' ? 'vector' : 'image', boardId: run.boardId, nodeId: task.nodeId, name: task.goal, agentRun: { runId: run.id, taskId: task.id, attemptId: latest.id, inputAssetIds: collectAgentInputAssetIds(run, task), version: task.attempts.length } }, { assertCurrent: assertDerivedCurrent });
+      assertDerivedCurrent(); if (!asset) throw Error('派生已有文件登记失败，未运行原节点'); assets.push(asset);
+    }
     const text = task.kind === "llmText" ? String(d.result ?? "") : task.kind === "comfy" ? String(d.textOut ?? "") : "";
     if (assets.length !== media.length || !media.length && !text.trim()) throw Error("本轮输出与新登记资产不匹配，请先核对；历史版本不能冒领");
     if (latest.previousOutputFingerprint && agentTaskOutputFingerprint(run, task) === latest.previousOutputFingerprint) throw Error("节点仍为提交前的旧结果，无法作为本轮产物");
     const review = await reviewAgentOutputs(run, task, { status: "done", outputs: [...media, ...(text.trim() ? [text] : [])], assetIds: assets.map(a => a.id) });
     if (review.quality?.some(q => !q.passed && q.severity !== "warning")) throw Error(`核对结果未通过检查：${review.quality.filter(q => !q.passed).map(q => q.evidence).join("；")}`);
     if (getAgentRun(id) !== run || agentTaskSignature(run, task) !== latest.signature) throw Error("核对期间输入发生变化，请重试");
+    if (derived) for (const asset of assets) useAssets.getState().patchItem(asset.id, { agentRun: { runId: run.id, taskId: task.id, attemptId: latest.id, inputAssetIds: collectAgentInputAssetIds(run, task), version: task.attempts.length } });
     const needsContentReview = !!task.textContract && !!run.contentPolicy;
-    await changeAgentRun(id, r => ({ ...r, status: "paused", authorization: undefined, tasks: r.tasks.map(t => t.id === taskId ? { ...t, status: needsContentReview ? "needs_review" : "succeeded", contentReviewPending: needsContentReview, outputAssetIds: assets.map(a => a.id), outputFingerprint: review.outputFingerprint, attempts: t.attempts.map(a => a.id === latest.id ? { ...a, status: "done", assetIds: assets.map(a => a.id), outputFingerprint: review.outputFingerprint, ...(needsContentReview ? { textOutput: text } : {}) } : a), quality: [...(review.quality ?? []), { rule: "user-reconciled", passed: true, evidence: needsContentReview ? "原候选已核对；正文仍须内容审核，未放行下游" : "用户已核对原节点与供应商结果；尚需人工视觉复核" }] } : t) }));
+    await changeAgentRun(id, r => ({ ...r, status: "paused", authorization: undefined, tasks: r.tasks.map(t => t.id === taskId ? { ...t, status: needsContentReview ? "needs_review" : "succeeded", contentReviewPending: needsContentReview, outputAssetIds: assets.map(a => a.id), outputFingerprint: review.outputFingerprint, attempts: t.attempts.map(a => a.id === latest.id ? { ...a, status: "done", assetIds: assets.map(a => a.id), outputFingerprint: review.outputFingerprint, ...(review.derived ? { derived: review.derived } : {}), ...(needsContentReview ? { textOutput: text } : {}) } : a), quality: [...(review.quality ?? []), { rule: "user-reconciled", passed: true, evidence: needsContentReview ? "原候选已核对；正文仍须内容审核，未放行下游" : derived ? "用户已核对原派生文件；确定性校验通过，未重跑或调用视觉模型" : "用户已核对原节点与供应商结果；尚需人工视觉复核" }] } : t) }));
   } else await changeAgentRun(id, r => ({ ...r, status: "paused", authorization: undefined, tasks: r.tasks.map(t => t.id === taskId ? { ...t, status: "failed", error: "用户已核对远端并确认未产出；可选择局部返工", attempts: t.attempts.map(a => a.status === "unknown" ? { ...a, status: "failed", error: "用户确认远端未产出" } : a) } : t), events: [...r.events, event("reconcile", "用户确认远端未产出，未自动提交新请求", taskId)].slice(-500) }));
 }
 

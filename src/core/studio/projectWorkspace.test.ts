@@ -1,3 +1,8 @@
+// 直接执行时先注册项目 TS/Vite 资源加载器，再加载真实模块；不替换产品逻辑。
+import {register} from 'node:module';
+import {pathToFileURL as qaFileURL} from 'node:url';
+// 原测试也会被 esbuild 打包到临时目录，加载器位置仍以工作区为准。
+register(qaFileURL(process.cwd()+'/scripts/ts-resolve-hook.mjs'));
 /**
  * 项目文件夹绑定（绑定即导入）集成测试（node --experimental-strip-types 直跑 + scripts/ts-resolve 补全）
  * 真实临时目录 + node:fs 注入 WorkspaceFs，走 scanProjectFolder → planBindConflict → applyBindImport 全链路。
@@ -23,10 +28,11 @@ import { existsSync } from "node:fs";
   },
 };
 
-import { scanProjectFolder, applyBindImport, planBindConflict, manifestBlocksBind, removeManifestFor, hashText, type WorkspaceFs } from "./projectWorkspace.ts";
-import { useDirector } from "../stores/directorStore.ts";
-import { useAssets } from "../stores/assetStore.ts";
-import { useUi } from "../stores/uiStore.ts";
+import type {WorkspaceFs} from "./projectWorkspace.ts";
+const {scanProjectFolder,applyBindImport,planBindConflict,manifestBlocksBind,removeManifestFor,hashText}=await import("./projectWorkspace.ts");
+const {useDirector}=await import("../stores/directorStore.ts");
+const {useAssets}=await import("../stores/assetStore.ts");
+const {useUi}=await import("../stores/uiStore.ts");
 import type { DirectorProject } from "../types.ts";
 
 // toast polyfill（node 下 uiStore 未装配 UI，toast 为 undefined；桌面运行时由 App 提供）

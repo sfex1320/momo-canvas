@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 
 const project = resolve(process.argv.find(v => v.startsWith('--project='))?.slice(10) ?? fileURLToPath(new URL('..', import.meta.url)));
-const dependencyRoot = existsSync(join(project, 'node_modules/vite')) ? project : 'G:/Project/momo智能画布';
+const dependencyRoot = existsSync(join(project, 'node_modules/vite')) ? project : process.cwd();
 const deps = createRequire(join(dependencyRoot, 'package.json'));
 const esbuildDeps = createRequire(deps.resolve('vite'));
 const { build } = esbuildDeps('esbuild');
@@ -15,18 +15,23 @@ const output = process.argv.find(v => v.startsWith('--out='))?.slice(6);
 const rows = [];
 const localModels = [{ key: 'local::qwen', name: '本地 Qwen', role: 'chat', protocol: 'ollama', local: true }, { key: 'local::small', name: '本地小模型', role: 'chat', protocol: 'llamacpp', local: true }];
 let cells = [], cursor = 0;
-const reactHost = { useSyncExternalStore: (_subscribe, get) => get(), useDebugValue() {}, useCallback: fn => fn, useState: initial => { const index = cursor++; if (!(index in cells)) cells[index] = typeof initial === 'function' ? initial() : initial; return [cells[index], next => { cells[index] = typeof next === 'function' ? next(cells[index]) : next; }]; } };
+const reactHost = { ...deps('react'), useSyncExternalStore: (_subscribe, get) => get(), useDebugValue() {}, useCallback: fn => fn, useState: initial => { const index = cursor++; if (!(index in cells)) cells[index] = typeof initial === 'function' ? initial() : initial; return [cells[index], next => { cells[index] = typeof next === 'function' ? next(cells[index]) : next; }]; } };
 const jsx = (type, props) => ({ type, props: props ?? {} });
 const memory = new Map();
 globalThis.localStorage = { getItem: key => memory.get(key) ?? null, setItem: (key, value) => memory.set(key, String(value)) };
+// 与 Vite / run-core-tests 一致，保留真实 Skill 原文，避免新调用链遇到 ?raw 时无法打包。
+const rawImports = { name: 'vite-raw', setup(b) {
+  b.onResolve({ filter: /\?raw$/ }, a => ({ path: resolve(a.resolveDir, a.path.slice(0, -4)), namespace: 'vite-raw' }));
+  b.onLoad({ filter: /.*/, namespace: 'vite-raw' }, async a => ({ contents: await readFile(a.path, 'utf8'), loader: 'text' }));
+} };
 async function bundle(contents, ui = false) {
-  const built = await build({ stdin: { contents, resolveDir: project }, bundle: true, platform: 'node', format: 'cjs', write: false, nodePaths: [join(dependencyRoot, 'node_modules')], plugins: ui ? [{ name: '只隔离界面与模型目录边界', setup(b) {
+  const built = await build({ stdin: { contents, resolveDir: project }, bundle: true, platform: 'node', format: 'cjs', write: false, define: {'import.meta.env': '{}'}, nodePaths: [join(dependencyRoot, 'node_modules')], plugins: [rawImports, ...(ui ? [{ name: '只隔离界面与模型目录边界', setup(b) {
     b.onResolve({ filter: /^(react|react\/jsx-runtime)$/ }, a => ({ path: a.path, namespace: 'qa' }));
     b.onResolve({ filter: /core\/agentRuntime\/models$/ }, () => ({ path: 'catalog', namespace: 'qa' }));
     b.onLoad({ filter: /.*/, namespace: 'qa' }, a => ({ contents: a.path === 'react' ? 'module.exports=globalThis.__agentPrefsHost.react;' : a.path === 'react/jsx-runtime' ? 'exports.jsx=exports.jsxs=globalThis.__agentPrefsHost.jsx;exports.Fragment="fragment";' : 'export const agentLocalTextRoutingModels=()=>globalThis.__agentPrefsHost.models;', loader: 'js' }));
     b.onResolve({ filter: /ui\/(ModelPicker|NumberInput|kit|PopSelect)$|(^|\/)SetUI$/ }, a => ({ path: a.path.split('/').at(-1), namespace: 'widget' }));
     b.onLoad({ filter: /.*/, namespace: 'widget' }, a => ({ contents: a.path === 'ModelPicker' ? 'export const ModelPicker="ModelPicker";' : a.path === 'NumberInput' ? 'export const NumberInput="NumberInput";' : a.path === 'PopSelect' ? 'export const PopSelect="PopSelect";' : a.path === 'SetUI' ? 'export const SetPage="SetPage";export const SetCard="SetCard";export const SetRow="SetRow";export const SetCollapse="SetCollapse";' : 'export const Switch="Switch";export const Row="Row";export const Field="Field";', loader: 'js' }));
-  } }] : [] });
+  } }] : [])] });
   const module = { exports: {} }; new Function('module', 'exports', 'require', built.outputFiles[0].text)(module, module.exports, deps); return module.exports;
 }
 async function test(name, fn) { try { await fn(); rows.push({ name, pass: true }); console.log('通过：' + name); } catch (e) { rows.push({ name, pass: false, error: e.message }); console.log('失败：' + name + ' — ' + e.message); } }

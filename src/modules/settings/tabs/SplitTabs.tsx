@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { normalizeProxyEndpoint, useSettings } from "../../../core/stores/settingsStore";
 import type { ProxyEndpoint, ProxyCoreCfg } from "../../../core/types";
 import { errMsg, isTauri, uid } from "../../../core/utils";
+import { getBrowserStorageStatus, type BrowserStorageStatus } from "../../../core/browserStorage";
 import { xfetch, privateHost } from "../../../core/services/http";
 import { inspectProxyCore, invalidateProxyEnvironment, parseProxyCoreImport, stopProxyCore, useProxyCore } from "../../../core/proxyCore";
 import { useUi } from "../../../core/stores/uiStore";
@@ -137,8 +138,21 @@ export function NetworkBackupTab() {
           <button className="btn sm" onClick={() => void importCfg()}><IcUpload size={14} /> 导入</button>
         </SetRow>
       </section>
+      {!isTauri && <PreviewStorageStatus />}
     </SetPage>
   );
+}
+
+function PreviewStorageStatus() {
+  const [status, setStatus] = useState<BrowserStorageStatus>();
+  useEffect(() => {
+    let active = true;
+    void getBrowserStorageStatus().then(value => { if (active) setStatus(value); });
+    return () => { active = false; };
+  }, []);
+  if (!status) return null;
+  const usage = status.usage === undefined ? "" : ` · 此站点已用约 ${(status.usage / 1024 ** 2).toFixed(1)} MiB（浏览器估算）`;
+  return <p className="set-hint" data-testid="preview-storage-status">浏览器预览存储：{status.backend}{status.backend === "localStorage" ? "（IndexedDB 不可用，已退回）" : ""}{usage}</p>;
 }
 
 function ServerCoreCard() {

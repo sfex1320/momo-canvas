@@ -4,7 +4,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 const root = process.cwd();
-const out = path.resolve(process.env.MOMO_QA_EVIDENCE??'work/agent-runs/20261027-vector-closeout/reference-redraw/media-fix');
+const out = path.resolve(process.env.MOMO_QA_EVIDENCE??"work/build-cache/qa/test-vector-reference-redraw-media");
 await fs.mkdir(out,{recursive:true});
 const req = createRequire(path.join(root, 'package.json'));
 const { build } = createRequire(req.resolve('vite/package.json'))('esbuild');

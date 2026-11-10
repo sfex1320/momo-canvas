@@ -1,3 +1,4 @@
+const { agentEvidenceDir, readAgentFixture, readAgentFixtureSync } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 // 真实总控、继续入口与卡片共享判定；所有运输边界禁网，夹具只读。
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -11,11 +12,11 @@ const deny=()=>{network++;throw Error('禁止网络、模型请求');};
 globalThis.fetch=deny;globalThis.WebSocket=class{constructor(){deny();}};
 for(const [module,names] of [['node:http',['request','get']],['node:https',['request','get']],['node:net',['connect','createConnection']],['node:tls',['connect']],['node:dgram',['createSocket']]])for(const name of names)require(module)[name]=deny;
 syncBuiltinESMExports();
-const fixturePath='G:/Project/momo智能画布/work/agent-runs/20261103-codex-runtime/fixtures/agent-runtime-run8-decision-cancel.json',bytes=await fs.readFile(fixturePath);
+const fixturePath=(process.cwd()+"/work/agent-runs/20261103-codex-runtime/fixtures/agent-runtime-run8-decision-cancel.json"),bytes=await readAgentFixture(fixturePath);
 const sha=b=>createHash('sha256').update(b).digest('hex');
 assert.equal(sha(bytes),'fb636a0f0f664dbc8dcca3b3f38a0bfab48ba735af98be1646717d6a4dfab1a8');
 const saved=JSON.parse(bytes).v1.find(r=>r.id==='agent_MaLj-qT6mf3Kvs');assert(saved);
-const modules=['goalPlan','goalPreflight','goalResume','goalSupervisor','goalSupervisorHost','goalReadOutput','goalLifecycleRecords','assetHandleRecovery','imageRequestLedger','reusedAssetEvidence','fingerprint','taskDisposition','knownInvalidContentReview','goalContinuationWindow','goalDeliveryEvidence','goalDeliveryProtocol','goalNegativeImage'];
+const modules=['goalContext','goalPlan','goalPreflight','goalResume','goalSupervisor','goalSupervisorHost','goalReadOutput','goalLifecycleRecords','assetHandleRecovery','imageRequestLedger','reusedAssetEvidence','fingerprint','taskDisposition','knownInvalidContentReview','goalContinuationWindow','goalDeliveryEvidence','goalDeliveryProtocol','goalNegativeImage'];
 const real=new Set([...modules.map(n=>resolve('src/core/agentRuntime',n+'.ts')),resolve('src/core/capability/index.ts')]),boundaries=new Map();
 const target=(file,spec)=>resolve(dirname(file),spec+(extname(spec)?'':spec.endsWith('capability')?'/index.ts':'.ts'));
 for(const file of real){const source=ts.createSourceFile(file,await fs.readFile(file,'utf8'),ts.ScriptTarget.Latest,true);for(const node of source.statements){
@@ -39,7 +40,7 @@ const runtime=`export async function withAgentGoalRunOwnership(_id,signal,fn){si
 const feedPath=resolve('src/modules/agent/AgentRunFeed.tsx'),feed=ts.createSourceFile(feedPath,await fs.readFile(feedPath,'utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
 const feedFunction=feed.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text==='agentRunFeedBlockReason');assert(feedFunction);
 const feedSource=`import {agentGoalHasPendingReceipt} from './src/core/agentRuntime/goalResume';${['hasPendingAgentGroupInput','hasPendingAgentAssetReplacement','hasPendingAgentInputRebind','hasPendingAgentSeedUpdate','hasPendingAgentImageSizeUpdate','hasPendingAgentVideoDurationUpdate'].map(n=>`const ${n}=()=>false;`).join('')}\n${feedFunction.getText(feed)}`;
-const built=await build({stdin:{contents:modules.map(n=>`export * from './src/core/agentRuntime/${n}';`).join('')+feedSource,resolveDir:process.cwd(),loader:'ts'},bundle:true,platform:'node',format:'cjs',write:false,plugins:[{name:'离线依赖边界',setup(b){
+const built=await build({logLimit:0,loader:{'.md':'text'},stdin:{contents:modules.map(n=>`export * from './src/core/agentRuntime/${n}';`).join('')+feedSource,resolveDir:process.cwd(),loader:'ts'},bundle:true,platform:'node',format:'cjs',write:false,plugins:[{name:'离线依赖边界',setup(b){
  b.onResolve({filter:/.*/},a=>{if(!a.importer)return;const key=target(a.importer,a.path);if(real.has(key))return{path:key};if(real.has(a.importer)){
   if(a.path==='./runtime')return{path:'runtime',namespace:'stub'};
   assert(boundaries.has(key),'未声明边界：'+key);return{path:key,namespace:'stub'};
@@ -120,7 +121,7 @@ try{
   r.planningCalls=r.limits.maxCalls;assert.match(api.agentKnownGoalResumeBlockReason(r,scope(r)),/调用预算已耗尽/);
  });
 }finally{
- assert.deepEqual(await fs.readFile(fixturePath),bytes,'只读夹具字节不变');assert.equal(network,0);
- await fs.mkdir('work/evidence/decision-abandon',{recursive:true});await fs.writeFile('work/evidence/decision-abandon/test-results.json',JSON.stringify({passed,failed,network,fixtureSHA256:sha(bytes),rows},null,2));
+ assert.deepEqual(await readAgentFixture(fixturePath),bytes,'只读夹具字节不变');assert.equal(network,0);
+ await fs.mkdir(process.env.MOMO_QA_EVIDENCE??'work/build-cache/qa/goal-decision-abandon',{recursive:true});await fs.writeFile((process.env.MOMO_QA_EVIDENCE??'work/build-cache/qa/goal-decision-abandon')+'/test-results.json',JSON.stringify({passed,failed,network,fixtureSHA256:sha(bytes),rows},null,2));
  console.log(JSON.stringify({passed,failed,network}));if(failed)process.exitCode=1;
 }

@@ -6,7 +6,7 @@ import {resolve,join} from 'node:path';
 import http from 'node:http';
 const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
 const {chromium}=require(join(process.env.MOMO_QA_NODE_MODULES,'playwright'));
-const dir=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/parts-workflow-20261104/p11-w4/text-sheet');await mkdir(dir,{recursive:true});
+const dir=resolve(process.env.MOMO_QA_EVIDENCE??"work/build-cache/qa/test-parts-text-sheet-runtime");await mkdir(dir,{recursive:true});
 const source=`
 import React from 'react';import {createRoot} from 'react-dom/client';
 import {useBoard} from './src/core/stores/boardStore';import {useUi} from './src/core/stores/uiStore';import {useSettings} from './src/core/stores/settingsStore';import {useAssets} from './src/core/stores/assetStore';

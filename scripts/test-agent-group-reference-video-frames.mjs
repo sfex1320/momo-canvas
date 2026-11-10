@@ -1,9 +1,10 @@
+const { agentEvidenceDir, readAgentFixture } = await import('file:///' + process.cwd().replaceAll('\\','/') + '/scripts/qa/agent-test-support.mjs');
 // 沿原组参考事务验证两张组内视频帧；真实本地PNG/CAS/runner，零模型。
 import fs from 'node:fs/promises';import path from 'node:path';import assert from 'node:assert/strict';import {pathToFileURL} from 'node:url';
-const label=process.argv.find(x=>x.startsWith('--out='))?.slice(6);assert(/^[a-z0-9-]+$/.test(label??''));
-const parent=path.resolve('work/agent-runs/20261021-group-reference-video-frames/checks');await fs.mkdir(parent,{recursive:true});
+const label=process.argv.find(x=>x.startsWith('--out='))?.slice(6)??'checks';assert(/^[a-z0-9-]+$/.test(label??''));
+const parent=agentEvidenceDir('group-reference-video-frames');await fs.mkdir(parent,{recursive:true});
 const original=await fs.readFile('scripts/test-agent-group-reference-video.mjs','utf8');const cut=original.indexOf('\nconst tests=[];');assert(cut>0);
-let prefix=original.slice(0,cut).replace("const main='G:/Project/momo智能画布',root=process.cwd()","const main=process.cwd().split(path.sep).join('/'),root=process.cwd()").replace("path.join(root,'work/agent-runs/20261019-assistant-convergence/static-group-reference-video-worker',label)","path.join(root,'work/agent-runs/20261021-group-reference-video-frames/checks',label)");
+let prefix=original.slice(0,cut).replace("path.join(agentEvidenceDir('group-reference-video'),label)",'path.join('+JSON.stringify(parent)+',label)').replace("const main=process.cwd().replaceAll('\\\\','/'),root=process.cwd().replaceAll(\"\\\\\",\"/\")","const main=process.cwd().replaceAll('\\','/').split(path.sep).join('/'),root=process.cwd().replaceAll(\"\\\\\",\"/\")").replace("path.join(root,'work/agent-runs/20261019-assistant-convergence/static-group-reference-video-worker',label)","path.join(root,'work/agent-runs/20261021-group-reference-video-frames/checks',label)");
 const loader=path.join(parent,label+'-loader.mjs');await fs.writeFile(loader,prefix+'\nexport {video,api,hash,canonical,signal,actualRunner,agentFingerprint,proto,esbuild,ts,main,project};\n',{flag:'wx'});
 const {video,api,hash,canonical,signal,actualRunner,agentFingerprint,proto,esbuild,ts,main,project}=await import(pathToFileURL(loader));const dir=path.join(parent,label);
 async function frames(name){const s=await video(name),{f}=s,n=f.board.nodes.find(n=>n.id==='run_root'),x=f.board.nodes.find(n=>n.id==='x'),z=f.board.nodes.find(n=>n.id==='z');x.parentId='words-group';x.position={x:z.position.x,y:z.position.y-100};n.data={...n.data,useTail:true,refMode:'frame'};f.run.tasks[0].data={...f.run.tasks[0].data,useTail:true,refMode:'frame'};

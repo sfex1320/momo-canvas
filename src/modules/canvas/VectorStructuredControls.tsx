@@ -1,3 +1,4 @@
+import {structuredTextSvg} from '../../core/vectorRebuild/structured/text';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CompactPart, StructuredCandidate } from '../../core/vectorRebuild/structuredCandidate';
 import { anchorLabelsVisible, hiddenPath, laceInstructions, partBounds, partSummary, pathInstructions, pathSummary, sortedPaths } from '../../core/vectorRebuild/structuredCandidate';
@@ -182,5 +183,6 @@ export function VectorStructuredStage({value,colors=[],width,height,selected,hid
         </g>;})}</g>)):null}
       </g>;
     })}
+    {value.textLayer?<g pointerEvents="none" aria-label="真字体文字层" dangerouslySetInnerHTML={{__html:structuredTextSvg(value.textLayer)}}/>:null}
   </svg>;
 }

@@ -4,9 +4,12 @@ import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
 import {join,resolve} from 'node:path';
 const require=createRequire(import.meta.url),{chromium}=require(join(process.env.MOMO_QA_NODE_MODULES,'playwright')),ts=require('typescript');
-const dir=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/parts-workflow-20261104/p9b/node-edit');await mkdir(dir,{recursive:true});
+const dir=resolve(process.env.MOMO_QA_EVIDENCE??'work/build-cache/qa/test-node-edit-chroma-runtime');await mkdir(dir,{recursive:true});
 const frozen=await readFile('docs/qa/parts-workflow-20261104/p9b/before/source/src/core/maskCanvas.ts','utf8');
 const legacy=ts.transpileModule(frozen.slice(frozen.indexOf('export async function chromaKey('),frozen.indexOf('/** 透明图层')).replace('export async function','async function'),{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;
+import {createServer} from './qa/p13-integ-vite.mjs';
+const qaServer=await createServer({root:process.cwd(),configFile:false,cacheDir:(process.env.MOMO_QA_CACHE??process.env.TEMP)+'/vite',esbuild:{jsx:'automatic'},optimizeDeps:{entries:[],noDiscovery:true,include:['react','react-dom','react-dom/client','react/jsx-runtime','react/jsx-dev-runtime','zustand','zustand/shallow','zustand/react/shallow','nanoid','@xyflow/react','ag-psd','jszip','pdf-lib','pdfjs-dist','opencc-js','opencc-js/t2cn']},server:{host:'::1',port:Number(process.env.MOMO_QA_PORT??1430),strictPort:true,hmr:false,open:false,watch:{ignored:['**/work/**','**/docs/**','**/src-tauri/**']}},logLevel:'error'});
+await qaServer.listen();
 const origin=`http://[::1]:${process.env.MOMO_QA_PORT??1430}`,browser=await chromium.launch({headless:true}),page=await browser.newPage(),checks=[],errors=[];
 page.on('pageerror',e=>errors.push(e.message));page.setDefaultNavigationTimeout(120000);
 await page.route('**/*',r=>r.request().url().startsWith(origin+'/')||/^(data:|blob:)/.test(r.request().url())?r.continue():r.abort());
@@ -26,5 +29,5 @@ try{
   checks.push(`${action}/${role} 与旧色键输出一致、仅一次桩请求`);console.log(`通过：${checks.at(-1)}`);
  }
  assert.deepEqual(errors,[]);checks.push('浏览器无未捕获异常');console.log('通过：浏览器无未捕获异常');
-}finally{await browser.close();await writeFile(join(dir,'results.json'),JSON.stringify({checks,errors},null,2));}
+}finally{await browser.close();await qaServer.close();await writeFile(join(dir,'results.json'),JSON.stringify({checks,errors},null,2));}
 console.log(`旧元素色键调用 ${checks.length} 项通过`);

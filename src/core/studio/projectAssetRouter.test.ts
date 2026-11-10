@@ -1,8 +1,13 @@
+// 直接执行时先注册项目 TS/Vite 资源加载器，再加载真实模块；不替换产品逻辑。
+import {register} from 'node:module';
+import {pathToFileURL as qaFileURL} from 'node:url';
+// 原测试也会被 esbuild 打包到临时目录，加载器位置仍以工作区为准。
+register(qaFileURL(process.cwd()+'/scripts/ts-resolve-hook.mjs'));
 /**
  * 项目产物路由测试（node --experimental-strip-types 直跑）
  * 覆盖（3.5 P1 §3.5）：路由表目录名（真实片段编号+标题，不退化成项目名）/ 多项目镜像账本 / 非分段类别。
  */
-import { relDirFor, planMirror } from "./projectAssetRouter.ts";
+const {relDirFor,planMirror}=await import("./projectAssetRouter.ts");
 import type { AssetItem, DirectorProject } from "../types.ts";
 
 let failed = 0;

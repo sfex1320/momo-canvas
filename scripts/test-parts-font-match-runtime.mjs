@@ -8,7 +8,7 @@ import http from 'node:http';
 import {createHash} from 'node:crypto';
 const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
 const {chromium}=require(join(process.env.MOMO_QA_NODE_MODULES,'playwright'));
-const dir=resolve(process.env.MOMO_QA_OUT??process.env.MOMO_QA_EVIDENCE??'docs/qa/parts-workflow-20261104/p12/font-match-runtime');await mkdir(dir,{recursive:true});
+const dir=resolve(process.env.MOMO_QA_OUT??process.env.MOMO_QA_EVIDENCE??"work/build-cache/qa/test-parts-font-match-runtime");await mkdir(dir,{recursive:true});
 const sourceHashes={};for(const file of ['src/core/partsFontMatch.ts','scripts/test-parts-font-match-runtime.mjs'])sourceHashes[file]=createHash('sha256').update(await readFile(file)).digest('hex');
 const plugins=[{name:'本地像素入口',setup(b){b.onResolve({filter:/maskCanvas$/},a=>({path:a.path,namespace:'pixels'}));b.onLoad({filter:/.*/,namespace:'pixels'},()=>({contents:`export const loadImg=src=>new Promise((resolve,reject)=>{if(window.fontScanStarted!==undefined&&window.fontScanEnd===undefined)window.fontScanEnd=performance.now();const i=new Image();i.onload=()=>resolve(i);i.onerror=reject;i.src=src;});`,loader:'js'}));}}];
 const bundle=await build({stdin:{contents:`export * from './src/core/partsFontMatch';export {matchPosterFonts,fontRenderer,tightPosterInkBox} from './src/core/poster/textLayout';export {sheetTextsFromOcr} from './src/core/partsTextSheet';export {sampleTextColor} from './src/core/partsTextColor';export {renderText} from './src/core/poster/export';`,resolveDir:process.cwd()},bundle:true,platform:'browser',format:'iife',globalName:'fontQA',write:false,minify:true,define:{'import.meta.url':'self.location.href'},plugins});

@@ -1,3 +1,5 @@
+const { withAgentSignatureMock } = await import('file:///' + process.cwd().replaceAll('\\','/') + '/scripts/qa/agent-test-support.mjs');
+const { agentEvidenceDir, readAgentFixture, readAgentFixtureSync } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 // 真实只读M1夹具；仅隔离Store、持久化与运输，不连接任何本地或远程服务。
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -8,8 +10,8 @@ import {createRequire} from 'node:module';
 const root=process.cwd(),require=createRequire(path.join(root,'package.json'));
 const {build}=createRequire(require.resolve('vite/package.json'))('esbuild');
 const ts=require('typescript');
-const fixturePath='G:/Project/momo智能画布/work/agent-runs/20261102-m1-resume/fixtures/m1-native-state.json';
-const bytes=await fs.readFile(fixturePath),hash=v=>createHash('sha256').update(v).digest('hex');
+const fixturePath=(process.cwd()+"/work/agent-runs/20261102-m1-resume/fixtures/m1-native-state.json");
+const bytes=await readAgentFixture(fixturePath),hash=v=>createHash('sha256').update(v).digest('hex');
 assert.equal(hash(bytes),'9fca44be4d3ac838e4d19b8663d6bc7db67347a4df4c0cff89584fe4e652d4df');
 const fixture=JSON.parse(bytes),original=JSON.stringify(fixture),frozen='6e63289778e0a6ff:4138';
 let checks=0,network=0;
@@ -33,7 +35,7 @@ export const providersOfRole=role=>useSettings.getState().settings.models.provid
 export function resolveModelCard(role,key){const [id,model]=(key??'').split('::'),providers=providersOfRole(role),p=providers.find(p=>p.id===id)??providers[0];if(!p)throw Error('无可用模型');return flattenCard(p,role,model);}`;
 const mocks={settingsStore:settingsMock,comfyStore:`export const useComfy={getState:()=>({loaded:globalThis.__scopeSignature.loaded,templates:globalThis.__scopeSignature.templates})};`,assetStore:`export const useAssets={getState:()=>({items:globalThis.__scopeSignature.assets,trash:[]})};`,agentStore:`export const useAgent={getState:()=>({conversationId:globalThis.__scopeSignature.run?.conversationId})};`,boardStore:`export const useBoard={getState:()=>globalThis.__scopeSignature.board};`,persist:`export const loadJSON=async()=>null;export const saveJSON=async()=>{throw Error('禁止持久化');};`};
 async function bundle(contents,boundaries=mocks){
-  const built=await build({stdin:{contents,resolveDir:root,loader:'ts'},bundle:true,platform:'node',format:'cjs',write:false,logLevel:'silent',plugins:[{name:'隔离外部IO与raw文档',setup(b){
+  const built=await build({logLimit:0,loader:{'.md':'text'},stdin:{contents,resolveDir:root,loader:'ts'},bundle:true,platform:'node',format:'cjs',write:false,logLevel:'error',plugins:[{name:'隔离外部IO与raw文档',setup(b){
     b.onResolve({filter:/\?raw$/},()=>({path:'raw',namespace:'boundary'}));
     b.onResolve({filter:/.*/},a=>{const name=a.path.replaceAll('\\','/').split('/').at(-1).replace(/\.tsx?$/,'');if(boundaries[name])return{path:name,namespace:'boundary'};});
     b.onLoad({filter:/.*/,namespace:'boundary'},a=>({contents:a.path==='raw'?`export default '';`:boundaries[a.path],loader:'ts',resolveDir:root}));
@@ -42,7 +44,7 @@ async function bundle(contents,boundaries=mocks){
 }
 
 try{
-  const api=await bundle("export * from './src/core/agentRuntime/localExecutionScope.ts';export {agentModelsSignature,exactAgentModel,agentFingerprint} from './src/core/agentRuntime/models.ts';");
+  const api=await bundle("export * from './src/core/agentRuntime/localExecutionScope.ts';export {agentModelsSignature,exactAgentModel,agentFingerprint} from './src/core/agentRuntime/models.ts';export {isAgentDerivedKind} from './src/core/agentRuntime/derivedTask.ts';");
   await check('真实M1冻结来源不受无关服务商变化影响',()=>{
     assert.notEqual(api.agentModelsSignature(),frozen);
     assert.doesNotThrow(()=>api.assertAgentLocalExecutionScopeLive(fixture.run));
@@ -86,12 +88,12 @@ try{
   const signatureAst=ts.createSourceFile('bridge.ts',await fs.readFile(path.join(root,'src/core/agentRuntime/bridge.ts'),'utf8'),99,true);
   const bridgeNames=['agentTaskNode','agentTaskSignature','agentTaskConfiguration','agentTaskOutputFingerprint','agentOutputDataFingerprint'];
   const declarations=signatureAst.statements.filter(n=>ts.isFunctionDeclaration(n)&&bridgeNames.includes(n.name?.text)||ts.isVariableStatement(n)&&n.declarationList.declarations.some(d=>d.name.getText(signatureAst)==='outputKeys')).map(n=>n.getText(signatureAst)).join('\n');
-  const bridge=await bundle(`import {useBoard} from './src/core/stores/boardStore';import {useComfy} from './src/core/stores/comfyStore';import {collectUpstream} from 'runner';import {agentFingerprint,agentModelsSignature} from './src/core/agentRuntime/models';import {agentRunModelsSignature,assertAgentLocalExecutionTasks} from './src/core/agentRuntime/localExecutionScope';import {agentDesignContractForTask} from './src/core/agentRuntime/designContract';import {agentTaskGroupConfiguration} from './src/core/agentRuntime/groupInputs';import {assertAgentTextModelSelection} from './src/core/agentRuntime/modelRouting';import {semanticSignature} from './src/core/canvasTask/plan';${declarations}`,{...mocks,runner:runnerMock});
+  const bridge=await bundle(`import {AGENT_DERIVED_OUTPUT_KEYS as derivedOutputKeys,isAgentDerivedKind,assertAgentDerivedFactorTarget,AGENT_DERIVED_FIELDS,validateAgentDerivedData,resolveAgentEnhanceTarget,assertAgentSeedvrAvailable} from './src/core/agentRuntime/derivedTask';import {useBoard} from './src/core/stores/boardStore';import {useComfy} from './src/core/stores/comfyStore';import {collectUpstream} from 'runner';import {agentFingerprint,agentModelsSignature} from './src/core/agentRuntime/models';import {agentRunModelsSignature,assertAgentLocalExecutionTasks} from './src/core/agentRuntime/localExecutionScope';import {agentDesignContractForTask} from './src/core/agentRuntime/designContract';import {agentTaskGroupConfiguration} from './src/core/agentRuntime/groupInputs';import {assertAgentTextModelSelection} from './src/core/agentRuntime/modelRouting';import {semanticSignature} from './src/core/canvasTask/plan';${declarations}`,{...mocks,runner:runnerMock});
   const signatureFn=signatureAst.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text==='agentTaskSignature');
   const signatureJs=ts.transpileModule(signatureFn.getText(signatureAst),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText;
   const outputKeys=new Set(['result','results','resultUrl','resultUrls','videoResults','textOut','textOutEdited','shots','fallbackModel','resultDiagnostics','picked','status','error','progress','progressPct','history','rev','inputSig','name']);
-  const parts=new Function('useBoard','agentTaskNode','collectUpstream','agentFingerprint','agentModelsSignature','agentRunModelsSignature','agentDesignContractForTask','useComfy','outputKeys','exports',signatureJs+';return agentTaskSignature;')(
-    {getState:()=>board},bridge.agentTaskNode,(await bundle('export {collectUpstream} from "runner";',{...mocks,runner:runnerMock})).collectUpstream,v=>v,api.agentModelsSignature,api.agentRunModelsSignature,()=>undefined,{getState:()=>({templates:state.templates})},outputKeys,{});
+  const parts=new Function('isAgentDerivedKind','useBoard','agentTaskNode','collectUpstream','agentFingerprint','agentModelsSignature','agentRunModelsSignature','agentDesignContractForTask','useComfy','outputKeys','exports',signatureJs+';return agentTaskSignature;')(
+    api.isAgentDerivedKind,{getState:()=>board},bridge.agentTaskNode,(await bundle('export {collectUpstream} from "runner";',{...mocks,runner:runnerMock})).collectUpstream,v=>v,api.agentModelsSignature,api.agentRunModelsSignature,()=>undefined,{getState:()=>({templates:state.templates})},outputKeys,{});
   const tasks=fixture.run.tasks.filter(t=>['prompt_gen','img_gen','desc_gen'].includes(t.id)),taskResults=[];
   for(const task of tasks)await check(task.id+'真实输入/最后done签名与输出指纹严格相等',()=>{
     reset();const done=task.attempts.filter(a=>a.status==='done').at(-1);assert(done);
@@ -120,7 +122,7 @@ try{
     state.settings.models.providers[1].name+='变化';for(const [i,t]of tasks.entries()){assert.notEqual(bridge.agentTaskSignature(run,t),before[i][0]);assert.notEqual(bridge.agentTaskConfiguration(run,t),before[i][1]);}
   });
   reset();state.api=api;state.run={...structuredClone(fixture.run),tasks:[]};
-  const hostMocks={...mocks,runtime:`export const withAgentGoalRunOwnership=async()=>{throw Error('禁止运行任务');};`,models:`export const agentModelsSignature=()=>globalThis.__scopeSignature.api.agentModelsSignature();export const exactAgentModel=(...args)=>globalThis.__scopeSignature.api.exactAgentModel(...args);export {agentFingerprint} from './src/core/agentRuntime/fingerprint.ts';export const safeAgentText=s=>s;export const agentModelRegistry=()=>[];export const agentPlanningModelContext=()=>({});`,store:`export const getAgentRun=()=>globalThis.__scopeSignature.run;export const useAgentRuns={getState:()=>({runs:[globalThis.__scopeSignature.run]})};export const changeAgentRun=async()=>{throw Error('禁止持久化');};export const loadAgentRuns=async()=>{};`,boardStore:`export const useBoard={getState:()=>({loaded:true,activeId:globalThis.__scopeSignature.run.boardId,nodes:[],edges:[]})};`,bridge:`export const agentTaskSignature=()=>'';export const agentTaskOutputFingerprint=()=>'';export const agentTaskNode=()=>{throw Error('本项不执行节点');};`,skillStore:`export const useSkills={getState:()=>({skills:[]})};`,llm:`export const chatStream=async()=>{throw Error('禁止模型运输');};`,capability:`export const agentToolCatalog=()=>[];export const agentGoalToolCatalog=agentToolCatalog;export const executeCapability=async()=>{throw Error('禁止工具运输');};`};
+  const hostMocks=withAgentSignatureMock({...mocks,runtime:`export const withAgentGoalRunOwnership=async()=>{throw Error('禁止运行任务');};`,models:`export const agentModelsSignature=()=>globalThis.__scopeSignature.api.agentModelsSignature();export const exactAgentModel=(...args)=>globalThis.__scopeSignature.api.exactAgentModel(...args);export {agentFingerprint} from './src/core/agentRuntime/fingerprint.ts';export const safeAgentText=s=>s;export const agentModelRegistry=()=>[];export const agentPlanningModelContext=()=>({});`,store:`export const getAgentRun=()=>globalThis.__scopeSignature.run;export const useAgentRuns={getState:()=>({runs:[globalThis.__scopeSignature.run]})};export const changeAgentRun=async()=>{throw Error('禁止持久化');};export const loadAgentRuns=async()=>{};`,boardStore:`export const useBoard={getState:()=>({loaded:true,activeId:globalThis.__scopeSignature.run.boardId,nodes:[],edges:[]})};`,bridge:`export const agentTaskSignature=()=>'';export const agentTaskOutputFingerprint=()=>'';export const agentTaskNode=()=>{throw Error('本项不执行节点');};`,skillStore:`export const useSkills={getState:()=>({skills:[]})};`,llm:`export const chatStream=async()=>{throw Error('禁止模型运输');};`,capability:`export const agentToolCatalog=()=>[];export const agentGoalToolCatalog=agentToolCatalog;export const executeCapability=async()=>{throw Error('禁止工具运输');};`});
   const host=await bundle("export {createAgentGoalSupervisorPorts} from './src/core/agentRuntime/goalSupervisorHost.ts';",hostMocks);
   await check('生产goalSupervisorHost.model端口本地返回冻结值、非本地返回全局值',()=>{
     assert.equal(host.createAgentGoalSupervisorPorts(state.run.id,1000).model().signature,frozen);
@@ -158,8 +160,8 @@ try{
   assert.equal(network,0);
 }finally{
   assert.equal(JSON.stringify(fixture),original,'真实夹具内存不可改写');
-  assert.deepEqual(await fs.readFile(fixturePath),bytes,'真实夹具磁盘不可改写');
-  assert.equal(hash(await fs.readFile(fixturePath)),'9fca44be4d3ac838e4d19b8663d6bc7db67347a4df4c0cff89584fe4e652d4df');
+  assert.deepEqual(await readAgentFixture(fixturePath),bytes,'真实夹具磁盘不可改写');
+  assert.equal(hash(await readAgentFixture(fixturePath)),'9fca44be4d3ac838e4d19b8663d6bc7db67347a4df4c0cff89584fe4e652d4df');
   delete globalThis.__scopeSignature;
 }
 console.log(`PASS 共${checks}项；网络请求${network}，真实夹具内存和磁盘均未改动`);

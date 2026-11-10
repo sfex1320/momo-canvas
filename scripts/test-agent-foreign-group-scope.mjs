@@ -1,12 +1,13 @@
+const { agentEvidenceDir, readAgentFixture } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
 import {createRequire} from 'node:module';
-const dir=path.resolve('work/agent-runs/20261018-v2-open-source/foreign-group-scope-checks'),req=createRequire(path.resolve('package.json')),esbuild=createRequire(req.resolve('vite'))('esbuild');await fs.mkdir(dir,{recursive:true});
+const dir=agentEvidenceDir('foreign-group-scope'),req=createRequire(path.resolve('package.json')),esbuild=createRequire(req.resolve('vite'))('esbuild');await fs.mkdir(dir,{recursive:true});
 const canonical=v=>JSON.stringify(v,(_,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.entries(x).filter(([,v])=>v!==undefined).sort(([a],[b])=>a.localeCompare(b))):x),hash=v=>createHash('sha256').update(canonical(v)).digest('hex');
-const built=await esbuild.build({entryPoints:[path.resolve('src/core/agentRuntime/foreignGroupScope.ts')],bundle:true,write:false,platform:'node',format:'esm'});await fs.writeFile(path.join(dir,'production-test-bundle.mjs'),built.outputFiles[0].text);const api=await import(pathToFileURL(path.join(dir,'production-test-bundle.mjs')).href+'?'+Date.now());
+const built=await esbuild.build({logLimit:0,loader:{'.md':'text'},entryPoints:[path.resolve('src/core/agentRuntime/foreignGroupScope.ts')],bundle:true,write:false,platform:'node',format:'esm'});await fs.writeFile(path.join(dir,'production-test-bundle.mjs'),built.outputFiles[0].text);const api=await import(pathToFileURL(path.join(dir,'production-test-bundle.mjs')).href+'?'+Date.now());
 function fixture(){
  const task=(id,nodeId,kind,status='succeeded')=>({id,nodeId,kind,status,goal:id,data:{prompt:'原稿'},dependsOn:[],inputs:[],quality:[],attempts:[],outputAssetIds:kind==='imageGen'?['asset-p']:[]});
  const runs=[{id:'A',boardId:'board',revision:3,status:'paused',applied:true,tasks:[task('p','p','imageGen')]},{id:'B',boardId:'board',revision:7,status:'paused',applied:true,tasks:[task('c','c','comfy','pending')]}];

@@ -1,3 +1,4 @@
+import { appendStructuredText, validateStructuredTextLayer, masksWithoutNativeText } from './text';
 /** P2c 单容差产品管线：栅格后端注入，算法层只消费像素，不访问宿主。 */
 import type { Detection, DrawingPlan, PartMask, ProgressListener, RasterBackend, StructuredRedrawInput, StructuredRedrawResult, StructuredStage, VariantSummary } from './types';
 import {structuredColorOptions} from '../smartConfig';
@@ -11,7 +12,7 @@ import { completeOcclusion } from './occlusion';
 import { validateStructureCorrections, resolveStructureCorrections, applyOwnershipLines } from './corrections';
 import { layeredSvg, drawingPathD } from './render';
 import { checkCore,computeDetail } from './compute';
-import { pixelMetrics, svgStructure } from './metrics';
+import { pixelMetrics, pixelMetricReference, svgStructure } from './metrics';
 import { optimizeStructure } from './optimize';
 import { measureSourceFidelity, compareSourceFidelity, recordSourceComparison } from './sourceComparison';
 import { StructuredStageCache, structuredStageKeys, reuseProgress, cacheHash } from './stageCache';
@@ -59,7 +60,14 @@ export function prepareDetections(masks: PartMask[], height: number) {
   return merged;
 }
 export interface RefitIntermediate { sources: import('./types').DrawingSource[]; completions: import('./occlusion').CompletionSource[]; purified?: import('./types').Purified; sourceLabels:Int16Array; masks:Map<number,Uint8Array> }
-export async function structuredRedraw(input: StructuredRedrawInput, backend: RasterBackend, onProgress?: ProgressListener, retain?: (state:RefitIntermediate)=>void, fitSources?: (sources:import('./types').DrawingSource[],tolerance:number)=>Promise<import('./types').DrawingPart[]>, cache?: StructuredStageCache): Promise<StructuredRedrawResult> {
+export async function structuredRedraw(input: StructuredRedrawInput, backend: RasterBackend, onProgress?: ProgressListener, retain?: (state:RefitIntermediate)=>void, fitSources?: (sources:import('./types').DrawingSource[],tolerance:number)=>Promise<import('./types').DrawingPart[]>, cache?: StructuredStageCache, createPathOptimizer?:()=>import('./parallelOptimize').PathOptimizer): Promise<StructuredRedrawResult> {
+  if(input.options?.textMode!==undefined&&!['trace','font'].includes(input.options.textMode))throw Error('文字方式无效');
+  const sourceInput=input;
+  if(input.options?.textMode==='font')validate(input);
+  const effectiveMasks=masksWithoutNativeText(input);
+  const textLayer=input.options?.textMode==='font'?validateStructuredTextLayer(input.text?.layer,input.width,input.height):undefined;
+  if(textLayer&&(!(input.text?.cleaned instanceof Uint8ClampedArray)||input.text.cleaned.length!==input.rgba.length))throw Error('文字去字底板尺寸无效');
+  if(input.options?.textMode!==undefined){const {textMode:_,...options}=input.options;input={...input,options,...(textLayer?{rgba:input.text!.cleaned,masks:effectiveMasks}:{})};}
   const totalStart=performance.now(), tolerance=validate(input), {width:w,height:h,rgba}=input;
   const structureCorrections=structuredClone(input.structureCorrections??[]);
   const timings = Object.fromEntries([...STRUCTURED_STAGES,'total'].map(s=>[s,0])) as unknown as StructuredRedrawResult['timings'];
@@ -68,7 +76,7 @@ export async function structuredRedraw(input: StructuredRedrawInput, backend: Ra
     onProgress?.({stage:name,completed:completed++,total:8,detail:name==='几何'?'几何拟合：CPU 1 线程':`${name}：CPU`});
     const start=performance.now();try{return fn();}finally{timings[name]+=performance.now()-start;}
   };
-  const keys=cache?await structuredStageKeys(input):undefined;
+  const keys=cache?await structuredStageKeys(sourceInput,effectiveMasks):undefined;
   type PaletteState={purified:import('./types').Purified;sourceLabels:Int16Array;noise:ReturnType<typeof removeNoise>};
   type StrokeState={sources:import('./types').DrawingSource[];masks:Map<number,Uint8Array>};
   type OutputState={result:StructuredRedrawResult;intermediate:RefitIntermediate};
@@ -112,12 +120,12 @@ export async function structuredRedraw(input: StructuredRedrawInput, backend: Ra
   onProgress?.({stage:'输出',completed:7,total:8});const outputStart=performance.now();
   const allPaths=parts.flatMap(p=>p.paths),samples=allPaths.reduce((n,p)=>n+p.deviation.samples,0);
   const variant: VariantSummary={tolerance,anchors:4+allPaths.reduce((n,p)=>n+p.anchors.length,0),paths:allPaths.length,maxDeviation:Math.max(0,...allPaths.map(p=>p.deviation.max)),meanDeviation:allPaths.reduce((n,p)=>n+p.deviation.mean*p.deviation.samples,0)/(samples||1),overTolerance:allPaths.filter(p=>p.deviation.max>tolerance).length,g1MaxSin:Math.max(0,...allPaths.map(p=>p.g1.maxSin))};
-  const sourceSha256=keys?.sourceSha256??await cacheHash(rgba);
+  const sourceSha256=keys?.sourceSha256??await cacheHash(sourceInput.rgba);
   const plan: DrawingPlan={transparent:rgba.some((v,i)=>i%4===3&&v<255),schema:'momo-part-redraw-p2',schemaVersion:2,name:'结构化重绘',width:w,height:h,sourceSha256,options:{tolerance,...Object.fromEntries(['colorCount','gradient','layering','partEngine','partVisionModelId'].filter(k=>input.options?.[k as keyof typeof input.options]!==undefined).map(k=>[k,input.options![k as keyof typeof input.options]])),...(input.options?.computeDevice?{computeDevice:input.options.computeDevice}:{}),scoreThreshold:.3,nmsThreshold:.55},...(structureCorrections.length?{structureCorrections}:{}),palette:purified.palette,white:state.white,black:state.black,parts,occlusion,variants:[variant],layers:{accepted:layers.accepted,rejected:layers.rejected,evidence:layers.evidence??[]},segmentation:{sources:loaded.detections.map(d=>({source:d.source})),missingDefaultGroups:[],suppressed:loaded.suppressed,detections:loaded.detections.map(({mask: _mask,...d})=>d),diagnostics:state.diagnostics,noise}};
   const svg=layeredSvg(plan),rasterStart=performance.now(),rendered=await backend.renderToPixels(svg,w,h);timings.rasterMs=performance.now()-rasterStart;
   if(rendered.width!==w||rendered.height!==h||rendered.rgba.length!==w*h*4)throw Error('栅格后端返回的像素尺寸不一致');
   const coreStart=performance.now(),checked=await checkCore(sourceLabels,rendered.rgba,plan.palette,state.black,w,h,input.options?.computeDevice),core=checked.metrics;timings.coreMs=performance.now()-coreStart;
-  const pixelStart=performance.now(),pixels=pixelMetrics(visiblePixels(rgba),visiblePixels(rendered.rgba),w,h);timings.pixelMetricsMs=performance.now()-pixelStart;
+  const pixelStart=performance.now(),reference=pixelMetricReference(visiblePixels(rgba),w,h),pixels=pixelMetrics(reference.pixels,visiblePixels(rendered.rgba),w,h,reference);timings.pixelMetricsMs=performance.now()-pixelStart;
   timings.compute=checked.report;onProgress?.({stage:'输出',completed:input.options?.layering==='stacked'?7:8,total:8,detail:computeDetail(checked.report)});
   const byPart=parts.map(p=>({id:p.id,part:p.part,z:p.z!,anchors:p.paths.reduce((s,p)=>s+p.anchors.length,0),silhouetteAnchors:p.paths.filter(p=>p.role==='silhouette').reduce((s,p)=>s+p.anchors.length,0)}));
   let result: StructuredRedrawResult={svg,plan,parts:parts.map((p,i)=>({id:p.id,name:p.part,z:p.z!,parentId:p.parentShoe??p.parentId??null,semantic:p.semantic??false,anchors:byPart[i].anchors,paths:p.paths.map(path=>({id:path.id,d:drawingPathD(path),role:path.role==='lace'?'鞋带':path.role==='face'||path.role.endsWith('-face')?'面':path.role==='detail'||path.role==='shoelace'?'笔触':'剪影',sourceRole:path.role,color:path.color,anchors:path.anchors.length}))})),metrics:{...pixels,anchors:{total:svgStructure(svg).anchors,paper:plan.transparent?0:4,byPart},shoelaceStrokes:allPaths.filter(p=>p.role==='lace').length,core},timings};
@@ -127,12 +135,12 @@ export async function structuredRedraw(input: StructuredRedrawInput, backend: Ra
     result=recordSourceComparison(result,compareSourceFidelity(measureSourceFidelity(rgba,rendered.rgba,w,h,tolerance)));
   }
   timings['输出']=performance.now()-outputStart;timings.total=performance.now()-totalStart;
-  let optimized=result;
+  let optimized=result,finalRaster:{svg:string;pixels:import('./types').RasterPixels}|undefined;
   if(input.options?.structureOptimize!=='off'){
     const started=performance.now(),optimizationSources=sources.map(source=>({...source}));
     try{
       // 后处理只在成功且大小验收通过后提交缓存，异常不能污染未优化结果。
-      const next=await optimizeStructure({...result,timings:{...timings}},optimizationSources,input,backend,sourceLabels);
+      const next=await optimizeStructure({...result,timings:{...timings}},optimizationSources,input,backend,sourceLabels,{createPathOptimizer,rendered:{svg,pixels:rendered},reference,onProgress,onRendered:(svg,pixels)=>finalRaster={svg,pixels}});
       assertResultSize(next);optimized=next;sources.forEach((source,i)=>{source.geometries=optimizationSources[i].geometries;});
     }catch(error){
       if(error&&typeof error==='object'&&'name' in error&&error.name==='AbortError')throw error;
@@ -143,13 +151,15 @@ export async function structuredRedraw(input: StructuredRedrawInput, backend: Ra
   if(input.options?.layering==='stacked'){
     const started=performance.now();
     if(optimized.svg!==svg){
-      const final=await backend.renderToPixels(optimized.svg,w,h);
+      const final=finalRaster?.svg===optimized.svg?finalRaster.pixels:await backend.renderToPixels(optimized.svg,w,h);
       optimized=recordSourceComparison(optimized,compareSourceFidelity(measureSourceFidelity(rgba,final.rgba,w,h,tolerance)));
     }
     // 最终稿未变化时直接沿用报告，不重复比较；用时仍计入原有输出阶段。
     optimized.timings['输出']+=performance.now()-started;
     onProgress?.({stage:'输出',completed:8,total:8,detail:optimized.plan.parts[0]?.semanticNotes.find(n=>n.startsWith('回源检查：'))});
   }
+  // 逐对象/可见块及回源守门只检查去字图形；真字体在守门后叠加，不冒充墨迹验收。
+  if(textLayer)optimized={...optimized,svg:appendStructuredText(optimized.svg,textLayer),plan:{...optimized.plan,options:{...optimized.plan.options,textMode:'font'},textLayer}};
   assertResultSize(optimized);timings.total=performance.now()-totalStart;optimized.timings.total=timings.total;
   if(keys)cache!.set(keys.source,keys.output,{result:optimized,intermediate:{sources,completions,sourceLabels,masks}},{...saved,...Object.fromEntries(Object.entries(timings).filter(([key])=>!reused.includes(key as StructuredStage))),...Object.fromEntries(reused.map(key=>[key,saved[key]??0]))});
   optimized.timings.total=performance.now()-totalStart;

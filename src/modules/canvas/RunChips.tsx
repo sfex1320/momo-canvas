@@ -4,11 +4,11 @@ import {useShallow} from 'zustand/react/shallow';
 import {mergeRunTasks,runTaskLabel,useRunTasks,type RunTask} from '../../core/runControl';
 import {useBoard} from '../../core/stores/boardStore';
 import {useUi} from '../../core/stores/uiStore';
-import {IcActivity,IcFlow,IcImage,IcScissors,IcText,IcVector,IcVideo} from '../../ui/icons';
+import {IcActivity,IcFlow,IcImage,IcScissors,IcText,IcUpscale,IcVector,IcVideo} from '../../ui/icons';
 
 const keyOf=(task:RunTask)=>task.scope==='global'||!task.nodeId?task.runId??task.kind:task.boardId+':'+task.nodeId;
 const elapsed=(ms:number)=>{const s=Math.max(0,Math.floor(ms/1000));return `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;};
-const taskIcon=(task:RunTask)=>task.editor==='vector'||/vector/i.test(task.kind)?IcVector:task.editor==='quick'?IcScissors:task.kind==='imageGen'?IcImage:task.kind==='videoGen'?IcVideo:task.kind==='comfy'?IcFlow:/chat|llmText/.test(task.kind)?IcText:IcActivity;
+const taskIcon=(task:RunTask)=>task.batchProgress?IcUpscale:task.editor==='vector'||/vector/i.test(task.kind)?IcVector:task.editor==='quick'?IcScissors:task.kind==='imageGen'?IcImage:task.kind==='videoGen'?IcVideo:task.kind==='comfy'?IcFlow:/chat|llmText/.test(task.kind)?IcText:IcActivity;
 
 const RunChip=memo(function RunChip({taskKey}:{taskKey:string}){
   const task=useRunTasks(useShallow(s=>mergeRunTasks(s.tasks).find(t=>keyOf(t)===taskKey)));
@@ -30,7 +30,7 @@ const RunChip=memo(function RunChip({taskKey}:{taskKey:string}){
     return()=>clearInterval(timer);
   },[timed,task?.startedAt]);
   if(!task)return null;
-  const Icon=taskIcon(task),value=timed?elapsed(now-task.startedAt):`${Math.round(Math.max(0,Math.min(100,task.percent!)))}%`;
+  const Icon=taskIcon(task),value=task.batchProgress?`${task.batchProgress.completed}/${task.batchProgress.total}`:timed?elapsed(now-task.startedAt):`${Math.round(Math.max(0,Math.min(100,task.percent!)))}%`;
   return <button className="run-chip glass" title={`${name}\n${runTaskLabel(task.kind)}${stage?` · ${stage}`:''}`} aria-label={`${name} · ${value}`} onClick={()=>useUi.getState().navigateRun(task)}>
     <Icon size={14}/><span className="run-chip-name">{name}</span><span className="run-chip-value">{value}</span>
   </button>;

@@ -1,3 +1,4 @@
+const { agentEvidenceDir, readAgentFixture } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 // 原Store + 原persist；只替换Tauri文件IPC，用真实临时JSON证明冷加载行为，不调用模型或用户App。
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
@@ -6,14 +7,14 @@ import {existsSync} from 'node:fs';
 import {resolve,join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 const project=resolve(process.argv.find(x=>x.startsWith('--project='))?.slice(10)??fileURLToPath(new URL('..',import.meta.url)));
-const dependencyRoot=existsSync(join(project,'node_modules/vite'))?project:'G:/Project/momo智能画布';
+const dependencyRoot=existsSync(join(project,'node_modules/vite'))?project:process.cwd();
 const require=createRequire(join(dependencyRoot,'package.json'));
 const {build}=createRequire(require.resolve('vite/package.json'))('esbuild');
-const output=resolve(process.argv.find(x=>x.startsWith('--out='))?.slice(6)??join(project,'work/agent-runs/20261022-conversation-journal/test'));
+const output=resolve(process.argv.find(x=>x.startsWith('--out='))?.slice(6)??join(agentEvidenceDir('conversation-journal')));
 const baseline=process.argv.find(x=>x.startsWith('--baseline='))?.slice(11),onlyContent=process.argv.includes('--only-content'),match=process.argv.find(x=>x.startsWith('--match='))?.slice(8);
 await mkdir(output,{recursive:true});
 const rows=[];
-globalThis.window={__TAURI_INTERNALS__:{}};
+globalThis.window={...(()=>{const events=new EventTarget();return{addEventListener:events.addEventListener.bind(events),removeEventListener:events.removeEventListener.bind(events),dispatchEvent:events.dispatchEvent.bind(events)}})(),__TAURI_INTERNALS__:{}};
 const journalSymbol=Symbol.for('momo.agent-conversation-journal.v1');
 async function fixture(name){
  if(globalThis[journalSymbol])globalThis[journalSymbol].owner={};delete globalThis[journalSymbol];
@@ -29,7 +30,7 @@ async function fixture(name){
  const load=async(engine=false)=>{
   // 复用原路由验收已有外部端口；保留真实Store、真实persist与真实引擎函数。
   let mocks={};if(engine){const ts=require('typescript'),source=ts.createSourceFile('routing.mjs',await readFile(join(project,'scripts/test-agent-routing.mjs'),'utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.JS);let expression;function find(n){if(ts.isVariableDeclaration(n)&&n.name.getText(source)==='mocks')expression=n.initializer.getText(source);ts.forEachChild(n,find);}find(source);assert.ok(expression);mocks=new Function('return ('+expression+')')();delete mocks['./stores/agentStore'];delete mocks['./utils'];}
-  const built=await build({stdin:{contents:"export * from './src/core/stores/agentStore.ts';"+(engine?"export {sendAgentMessage,sendSideChat} from './src/core/agentEngine.ts';":''),resolveDir:project},bundle:true,write:false,format:'cjs',platform:'node',nodePaths:[join(dependencyRoot,'node_modules')],plugins:[{name:'仅隔离原路由外部端口与Tauri文件IPC',setup(b){if(baseline)b.onLoad({filter:/[\\/]stores[\\/]agentStore\.ts$/},async()=>({contents:await readFile(resolve(project,baseline,'agentStore.ts'),'utf8'),loader:'ts'}));b.onResolve({filter:/^\./},a=>a.importer.endsWith('agentEngine.ts')&&mocks[a.path]?{path:a.path,namespace:'engine-port'}:undefined);b.onLoad({filter:/.*/,namespace:'engine-port'},a=>({contents:mocks[a.path],loader:'js'}));b.onResolve({filter:/^@tauri-apps\/plugin-store$/},()=>({path:'file-ipc',namespace:'qa'}));b.onLoad({filter:/.*/,namespace:'qa'},()=>({contents:'export const LazyStore=globalThis.__journalFileHost.LazyStore;',loader:'js'}));}}]});
+  const built=await build({logLimit:0,loader:{'.md':'text'},stdin:{contents:"export * from './src/core/stores/agentStore.ts';"+(engine?"export {sendAgentMessage,sendSideChat} from './src/core/agentEngine.ts';":''),resolveDir:project},bundle:true,write:false,format:'cjs',platform:'node',nodePaths:[join(dependencyRoot,'node_modules')],plugins:[{name:'仅隔离原路由外部端口与Tauri文件IPC',setup(b){if(baseline)b.onLoad({filter:/[\\/]stores[\\/]agentStore\.ts$/},async()=>({contents:await readFile(resolve(project,baseline,'agentStore.ts'),'utf8'),loader:'ts'}));b.onResolve({filter:/^\./},a=>a.importer.endsWith('agentEngine.ts')&&mocks[a.path]?{path:a.path,namespace:'engine-port'}:undefined);b.onLoad({filter:/.*/,namespace:'engine-port'},a=>({contents:mocks[a.path],loader:'js'}));b.onResolve({filter:/^@tauri-apps\/plugin-store$/},()=>({path:'file-ipc',namespace:'qa'}));b.onLoad({filter:/.*/,namespace:'qa'},()=>({contents:'export const LazyStore=globalThis.__journalFileHost.LazyStore;',loader:'js'}));}}]});
   const m={exports:{}};new Function('module','exports','require',built.outputFiles[0].text)(m,m.exports,require);return m.exports;
  };
  const cold=async()=>{if(globalThis[journalSymbol])globalThis[journalSymbol].owner={};delete globalThis[journalSymbol];return load();};

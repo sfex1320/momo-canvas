@@ -8,13 +8,16 @@ import { createHash } from 'node:crypto';
 
 assert.equal(process.platform, 'win32', '本项验证Windows Job归属');
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const out = path.resolve(process.env.MOMO_MEDIA_PROCESS_EVIDENCE ?? path.join(root, 'work/agent-runs/media-process-' + Date.now()));
+const out = path.resolve(process.env.MOMO_QA_EVIDENCE ?? process.env.MOMO_MEDIA_PROCESS_EVIDENCE ?? path.join(root, 'work/build-cache/qa/media-process-' + Date.now()));
 await fs.mkdir(out, { recursive: true });
 const lock = await fs.open(path.join(out, 'started.json'), 'wx');
 await lock.writeFile(JSON.stringify({ at: new Date().toISOString(), root }));
 await lock.close();
 const project = path.join(out, 'host');
 await fs.mkdir(path.join(project, 'src'), { recursive: true });
+const buildTarget=path.resolve(process.env.MOMO_MEDIA_PROCESS_TARGET??path.join(project,'target'));
+const targetRelative=path.relative(root,buildTarget);assert.ok(/^G:[\\/]/i.test(buildTarget)&&targetRelative&&!targetRelative.startsWith('..')&&!path.isAbsolute(targetRelative),'原生夹具 target 必须在当前 G 盘工作区');
+const cargoTemp=['TEMP','TMP','TMPDIR'].flatMap(key=>['--config','env.'+key+'.value='+JSON.stringify(out.replaceAll('\\','/'))]);
 const source = path.join(root, 'src-tauri/src/media_process.rs').replaceAll('\\', '/');
 const cargo = `[package]\nname = "momo-media-process-qa"\nversion = "0.0.0"\nedition = "2021"\n[dependencies]\nserde_json = "1"\nwindows = { version = "=0.61.3", features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_System_Pipes"] }\n`;
 await fs.writeFile(path.join(project, 'Cargo.toml'), cargo);
@@ -65,10 +68,10 @@ async function check(name, run) {
 }
 let owner, control;
 try {
-  command('cargo', ['build', '--offline', '--manifest-path', path.join(project, 'Cargo.toml')], '离线编译真实模块');
+  command('cargo', ['build', '--offline', '--target-dir', buildTarget,...cargoTemp, '--manifest-path', path.join(project, 'Cargo.toml')], '离线编译真实模块');
   const binDir = path.join(out, '中文 空格'), bin = path.join(binDir, '媒体 进程.exe');
   await fs.mkdir(binDir);
-  await fs.copyFile(path.join(project, 'target/debug/momo-media-process-qa.exe'), bin);
+  await fs.copyFile(path.join(buildTarget, 'debug/momo-media-process-qa.exe'), bin);
   const args = ['', '中文 路径', 'a"b', '尾部\\', '双\\\\"引号', 'tab\t空格', '&$();`不经shell'];
   for (const pipes of ['both', 'stdout', 'stderr']) await check('真实参数与管道-' + pipes, async () => {
     const r = JSON.parse(command(bin, ['--run', pipes, ...args], pipes));
@@ -103,7 +106,7 @@ try {
 } catch (e) { checks.push({ name: '编译或夹具', passed: false, error: String(e) }); }
 finally { if (owner?.exitCode === null) owner.kill(); if (control?.exitCode === null) control.kill(); }
 const data = await fs.readFile(source);
-const result = { status: checks.every(c => c.passed) && checks.length === 5 ? 'PASS_LIMITED_REAL_PROCESS_JOB_OWNERSHIP' : 'FAIL', checks, source: { path: source, sha256: createHash('sha256').update(data).digest('hex') }, newModelCalls: 0, AppConnections: 0, userAssets: 0, windowsDeps: path.join(project, 'target/debug/deps') };
+const result = { status: checks.every(c => c.passed) && checks.length === 5 ? 'PASS_LIMITED_REAL_PROCESS_JOB_OWNERSHIP' : 'FAIL', checks, source: { path: source, sha256: createHash('sha256').update(data).digest('hex') }, newModelCalls: 0, AppConnections: 0, userAssets: 0, windowsDeps: path.join(buildTarget, 'debug/deps') };
 await fs.writeFile(path.join(out, 'commands.json'), JSON.stringify(commands, null, 2));
 await fs.writeFile(path.join(out, 'result.json'), JSON.stringify(result, null, 2));
 console.log(JSON.stringify(result));

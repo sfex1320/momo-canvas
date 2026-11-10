@@ -1,3 +1,5 @@
+const { withAgentSignatureMock } = await import('file:///' + process.cwd().replaceAll('\\','/') + '/scripts/qa/agent-test-support.mjs');
+const { agentEvidenceDir, readAgentFixture, readAgentFixtureSync } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 // 真实Runtime/Bridge/继续入口与Store校验；只隔离模型、文件运输和画布提交边界。
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -5,11 +7,11 @@ import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {createRequire} from 'node:module';
 const root=process.cwd(),require=createRequire(import.meta.url),ts=require('typescript'),{build,transform}=createRequire(require.resolve('vite/package.json'))('esbuild');
-const fixturePath=path.resolve('G:/Project/momo智能画布/work/agent-runs/20261103-codex-runtime/fixtures/codex-run-unlanded-append.json'),bytes=await fs.readFile(fixturePath),hash=b=>createHash('sha256').update(b).digest('hex');
+const fixturePath=path.resolve((process.cwd()+"/work/agent-runs/20261103-codex-runtime/fixtures/codex-run-unlanded-append.json")),bytes=await readAgentFixture(fixturePath),hash=b=>createHash('sha256').update(b).digest('hex');
 assert.equal(hash(bytes),'b93c276bb8469d589cc8a44f8e17184af1768e321a688f5bd90b36c8040ace82');
 const fixture=JSON.parse(bytes),original=JSON.stringify(fixture),q=globalThis.__landing={};let passed=0,failed=0,network=0;
 globalThis.fetch=()=>{network++;throw Error('禁止网络/模型');};
-const mocks={
+const mocks=withAgentSignatureMock({
  models:`export {agentFingerprint} from './src/core/agentRuntime/fingerprint';export const agentModelsSignature=()=>globalThis.__landing.signature;export const exactAgentModel=()=>({id:'test',model:'test',protocol:'ollama'});export const agentModelRegistry=()=>[];export const safeAgentText=(s,n=12000)=>String(s).slice(0,n);`,
  modelsSignature:`export const agentModelsSignature=()=>globalThis.__landing.signature;`,
  boardStore:`export const useBoard={getState:()=>globalThis.__landing.board};`,
@@ -25,11 +27,11 @@ const mocks={
  pricing:`export const unitPriceFor=()=>({});export const estimateCost=()=>0;`,
  persist:`export const loadJSON=()=>{throw Error('禁止文件读取')};export const loadJSONChecked=async()=>({ok:true,value:[]});export const saveJSON=async(f,k,v)=>{globalThis.__landing.disk[f]=structuredClone(v)};`,
  bridge:`export const agentTaskNode=(r,t)=>globalThis.__landing.node(r,t);export const agentTaskSignature=(r,t)=>t.inputSignature;export const agentTaskOutputFingerprint=(r,t)=>t.outputFingerprint;`,
-};
+});
 const helperPath=path.resolve('src/core/agentRuntime/appendLanding.ts');
 const helperExists=await fs.stat(helperPath).then(()=>true,()=>false);
-const entries=['content','plan','goalPlan','goalResume','localExecutionScope','store','taskDisposition','goalLifecycleRecords','modelRouting','skillContracts',...(helperExists?['appendLanding']:[])];
-const built=await build({stdin:{resolveDir:root,contents:entries.map(n=>`export * from './src/core/agentRuntime/${n}';`).join('\n')+"\nexport * from './src/core/canvasTask/plan';export {agentFingerprint} from './src/core/agentRuntime/fingerprint';"},bundle:true,platform:'node',format:'cjs',write:false,logLevel:'silent',plugins:[{name:'禁网与隔离持久化',setup(b){b.onResolve({filter:/.*/},a=>{const name=a.path.replaceAll('\\','/').split('/').at(-1).replace(/\.tsx?$/,'');if(mocks[name])return{path:name,namespace:'boundary'};});b.onLoad({filter:/.*/,namespace:'boundary'},a=>({contents:mocks[a.path],loader:'ts',resolveDir:root}));}}]});
+const entries=['derivedTask','content','plan','goalPlan','goalResume','localExecutionScope','store','taskDisposition','goalLifecycleRecords','modelRouting','skillContracts',...(helperExists?['appendLanding']:[])];
+const built=await build({logLimit:0,loader:{'.md':'text'},stdin:{resolveDir:root,contents:entries.map(n=>`export * from './src/core/agentRuntime/${n}';`).join('\n')+"\nexport * from './src/core/canvasTask/plan';export {agentFingerprint} from './src/core/agentRuntime/fingerprint';"},bundle:true,platform:'node',format:'cjs',write:false,logLevel:'error',plugins:[{name:'禁网与隔离持久化',setup(b){b.onResolve({filter:/.*/},a=>{const name=a.path.replaceAll('\\','/').split('/').at(-1).replace(/\.tsx?$/,'');if(mocks[name])return{path:name,namespace:'boundary'};});b.onLoad({filter:/.*/,namespace:'boundary'},a=>({contents:mocks[a.path],loader:'ts',resolveDir:root}));}}]});
 const mod={exports:{}};new Function('module','exports','require',built.outputFiles[0].text)(mod,mod.exports,require);const api=mod.exports;
 await api.loadAgentRuns();
 async function functions(file,names,env){const source=await fs.readFile(file,'utf8'),ast=ts.createSourceFile(file,source,ts.ScriptTarget.Latest,true),rows=ast.statements.filter(n=>ts.isFunctionDeclaration(n)&&names.includes(n.name?.text));const code=await transform(rows.map(n=>n.getText(ast)).join('\n')+'\nmodule.exports={'+rows.map(n=>n.name.text).join(',')+'};',{loader:'ts',format:'cjs'}),m={exports:{}};new Function('module',...Object.keys(env),code.code)(m,...Object.values(env));return m.exports;}
@@ -72,15 +74,15 @@ for(const [name,mutate]of[
  ['依赖残边',r=>q.board.edges.push({source:r.tasks[2].nodeId,target:r.tasks[3].nodeId})],
  ['仍在applying',r=>r.applying=true],
 ])await test('D '+name+'不足以证明从未落图，保持原错误',async()=>{reset(true);mutate(q.run);const old=structuredClone(q.run.tasks);await assert.rejects(hm.exports.resumeAgentPersistentGoal(q.run.id),/任务节点已删除|未知|在途|审核|回执/);assert.deepEqual(q.run.tasks,old);assert.equal(q.applies,0);});
-await test('夹具内存及磁盘未变，零网络',async()=>{assert.equal(JSON.stringify(fixture),original);assert.equal(hash(await fs.readFile(fixturePath)),hash(bytes));assert.equal(network,0);});
+await test('夹具内存及磁盘未变，零网络',async()=>{assert.equal(JSON.stringify(fixture),original);assert.equal(hash(await readAgentFixture(fixturePath)),hash(bytes));assert.equal(network,0);});
 await test('本地Comfy只允许完整零尝试撤回；有attempt仍被transition拒绝',async()=>{
- const localBytes=await fs.readFile('G:/Project/momo智能画布/work/agent-runs/20261102-m1-resume/fixtures/m1-arrange-unknown-20261103.json'),f=JSON.parse(localBytes),r=structuredClone(f.run),base=r.tasks.length;
+ const localBytes=await readAgentFixture((process.cwd()+"/work/agent-runs/20261102-m1-resume/fixtures/m1-arrange-unknown-20261103.json")),f=JSON.parse(localBytes),r=structuredClone(f.run),base=r.tasks.length;
  const source=r.tasks.find(t=>t.kind==='comfy');assert(source);
  r.tasks.push({...structuredClone(source),id:'never_landed',nodeId:r.id+'_never_landed',status:'pending',attempts:[],outputAssetIds:[],quality:[],inputSignature:undefined,outputFingerprint:undefined,dependsOn:[],inputs:[]});
  r.events.push({id:'intent',at:Date.now(),type:'canvas',message:`持久化 1 项续批落图意图；保留 ${base} 项原任务与全部旧资产`});r.applying=true;
  const live={boardId:r.boardId,nodes:f.board.nodes,edges:f.board.edges,assets:f.assets},after=api.withdrawAgentUnlandedAppend(r,live,['never_landed']);assert.equal(after.tasks.length,base);api.assertAgentLocalExecutionTransition(r,after);
  const bad=structuredClone(r);bad.tasks.at(-1).attempts=[{id:'spent',status:'submitted',signature:'s',estimatedCost:0}];assert.equal(api.withdrawAgentUnlandedAppend(bad,live,['never_landed']),bad);assert.throws(()=>api.assertAgentLocalExecutionTransition(bad,after),/尝试不得删除/);
- assert.equal(hash(await fs.readFile('G:/Project/momo智能画布/work/agent-runs/20261102-m1-resume/fixtures/m1-arrange-unknown-20261103.json')),hash(localBytes));
+ assert.equal(hash(await readAgentFixture((process.cwd()+"/work/agent-runs/20261102-m1-resume/fixtures/m1-arrange-unknown-20261103.json"))),hash(localBytes));
 });
 await test('Wire共享预检无写入；正式提交仍只有一次原事务',async()=>{
  reset();let inserts=0;q.board.insertFragment=(nodes,edges)=>{inserts++;q.board.nodes.push(...nodes);q.board.edges.push(...edges);};

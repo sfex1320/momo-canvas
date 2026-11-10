@@ -4,7 +4,7 @@ import {createRequire} from 'node:module';
 
 const root=process.cwd(),require=createRequire(path.join(root,'package.json'));
 const {build}=createRequire(require.resolve('vite/package.json'))('esbuild');
-const built=await build({stdin:{resolveDir:root,contents:"export * from './src/core/agentRuntime/goalModelContext.ts';"},bundle:true,platform:'node',format:'cjs',write:false});
+const built=await build({logLimit:0,loader:{'.md':'text'},stdin:{resolveDir:root,contents:"export * from './src/core/agentRuntime/goalModelContext.ts';"},bundle:true,platform:'node',format:'cjs',write:false});
 const module={exports:{}};
 new Function('module','exports','require',built.outputFiles[0].text)(module,module.exports,require);
 const {agentGoalModelPreferences,scopeAgentGoalModelRegistry:scope}=module.exports;

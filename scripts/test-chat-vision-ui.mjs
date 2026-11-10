@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
-import { createServer } from 'vite';
+import { createServer } from './qa/p13-integ-vite.mjs';
 import react from '@vitejs/plugin-react';
 
-const root = process.cwd(), cache = resolve(process.env.MOMO_QA_CACHE ?? 'work/build-cache/p16-m'), evidence = resolve(process.env.MOMO_QA_EVIDENCE ?? 'docs/qa/p16/m');
+const root = process.cwd(), cache = resolve(process.env.MOMO_QA_CACHE ?? 'work/build-cache/p16-m'), evidence = resolve(process.env.MOMO_QA_EVIDENCE??'work/build-cache/qa/test-chat-vision-ui');
 assert.match(root, /^G:[\\/]/i);
 for (const dir of [cache, evidence]) assert.match(dir, /^G:[\\/]/i, '缓存与证据必须在 G 盘');
 for (const key of ['TEMP', 'TMP', 'TMPDIR']) process.env[key] = cache;
@@ -51,7 +51,7 @@ try {
   await server.listen();
   browser = await chromium.launch({ headless: true, env: process.env, args: ['--disk-cache-dir=' + join(cache, 'chrome-cache')] });
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
-  page.setDefaultTimeout(10000);
+  page.setDefaultTimeout(10000);page.setDefaultNavigationTimeout(120000);
   page.on('pageerror', e => errors.push(e.message));
   await page.route('**/*', route => {
     if (new URL(route.request().url()).hostname === '127.0.0.1') return route.continue();

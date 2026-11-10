@@ -3,7 +3,7 @@
  */
 import { useEffect, useState } from "react";
 import { errMsg, isTauri } from "../../../core/utils";
-import { toast } from "../../../core/stores/uiStore";
+import { toast, useUi } from "../../../core/stores/uiStore";
 import { checkUpdate, currentVersion, isPortable, GH_REPO, type UpdateInfo } from "../../../core/services/updater";
 import { IcFolder, IcLoading, IcLogo, IcRefresh } from "../../../ui/icons";
 import { SetCard, SetPage, SetRow } from "../SetUI";
@@ -88,6 +88,12 @@ export function AboutTab() {
           </button>
         </section>
       ) : null}
+
+      <SetCard title="新手引导">
+        <SetRow label="生成服务" desc="检测连接并选择默认对话、绘画服务">
+          <button className="btn sm" onClick={() => useUi.getState().openOnboarding()}><IcRefresh size={13} /> 重新打开新手引导</button>
+        </SetRow>
+      </SetCard>
 
       <SetCard
         title="数据与隐私"

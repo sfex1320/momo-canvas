@@ -1,8 +1,8 @@
 import {useEffect,useState} from 'react';
 import type {PosterFont,PosterText,QuickElementItem,QuickElementJob} from '../../../core/types';
 import {partTextState,partsTextAvailability,setPartTextMode,recognizeSheetPartText,usePartResultText,removePartText,partFontMatches,partTextCanUseResult} from '../../../core/partsText';
-import {partFontDisplayName,ensurePartTextFont,roundPartTextNumber} from '../../../core/partsFontMatch';
-import {sheetTextsFromOcr,positionSheetText,dismissPartText} from '../../../core/partsTextSheet';
+import {partFontDisplayName,ensurePartTextFont,roundPartTextNumber,fitPartText} from '../../../core/partsFontMatch';
+import {sheetTextsFromOcr,positionSheetText,dismissPartText,useAlternatePartOcrReading} from '../../../core/partsTextSheet';
 import {quickElementReady,quickElementFingerprint} from '../../../core/quickElementRules';
 import {editQuickElements,latestQuickElements} from '../../../core/quickElements';
 import {assembleParts} from '../../../core/partsAssembly';
@@ -14,6 +14,7 @@ import {IcLayers} from '../../../ui/icons';
 import {PosterPlanOverlay} from '../PosterPlanOverlay';
 import {PartTextColorControl} from './PartTextColorControl';
 import {PartTextRepairStatus} from './PartTextRepairStatus';
+import {PartOcrConflictNotice} from './PartOcrConflictNotice';
 
 export function PartSheetTextControls({job,item,busy,onPatch,onAction,onRedraw}: {
   job:QuickElementJob;item:QuickElementItem;busy:boolean;onPatch:(value:Partial<QuickElementJob>)=>void;
@@ -29,7 +30,8 @@ export function PartSheetTextControls({job,item,busy,onPatch,onAction,onRedraw}:
   const update=(patch:Partial<NonNullable<QuickElementItem['textConversion']>>)=>onPatch({items:job.items.map(i=>i.id===item.id?{...i,textConversion:{...c!,...patch}}:i)});
   const change=(id:string,patch:Partial<PosterText>)=>{
     const colorOnly=Object.keys(patch).every(k=>k==='color'||k==='colorManual')&&patch.color!==undefined;
-    const next={...c!,texts:c!.texts.map(t=>t.id===id?{...t,...patch}:t),candidate:patch.sourceBox||patch.sourcePolygon?undefined:c!.candidate,rendered:undefined};
+    const old=c!.texts.find(t=>t.id===id),moved=patch.sourceBox&&JSON.stringify(patch.sourceBox)!==JSON.stringify(old?.sourceBox)||patch.sourcePolygon&&JSON.stringify(patch.sourcePolygon)!==JSON.stringify(old?.sourcePolygon);
+    const next={...c!,texts:c!.texts.map(t=>t.id===id?{...t,...patch}:t),candidate:moved?undefined:c!.candidate,rendered:undefined};
     update(next);
     if(colorOnly&&ready&&job.assembly?.groupId&&allConfirmed)onAction(()=>assembleParts(latestQuickElements(job)),'assembly-edit');
   };
@@ -60,7 +62,8 @@ export function PartSheetTextControls({job,item,busy,onPatch,onAction,onRedraw}:
         const local=ranked[t.id]??(t.partsFontCandidates??[t.fontPostScriptName]).flatMap(name=>available.fonts.filter(f=>f.postScriptName===name)),fonts=[...local,...available.fonts.filter(f=>!local.some(v=>v.postScriptName===f.postScriptName))];
         return <div className={`qe-text-row${t.confidence!==null&&t.confidence<.98?' qe-text-low-confidence':''}`} key={t.id}>
           {t.confidence!==null&&t.confidence<.98&&<span className="qe-badge qe-confidence">低置信度 {(t.confidence*100).toFixed(1)}% · 请校对</span>}
-          <input className="input sm" aria-label="校对文字" value={t.confirmedText} disabled={busy} onChange={e=>change(t.id,{confirmedText:e.target.value,confirmed:true})}/>
+          <input className="input sm" aria-label="校对文字" value={t.confirmedText} disabled={busy} onChange={e=>change(t.id,{confirmedText:e.target.value,confirmed:true,textManual:true})} onBlur={()=>{if(!busy&&!t.textManual)change(t.id,{textManual:true});}}/>
+          <PartOcrConflictNotice text={t} busy={busy} onUseAlternate={()=>onAction(async()=>{change(t.id,await fitPartText(useAlternatePartOcrReading(t)));})}/>
           <div className="qe-toolbar"><button className="btn sm" disabled={busy} onClick={()=>update(dismissPartText(c,t))}>删除误识别</button></div>
           <label>本机字体<PopSelect triggerIcon value={t.fontPostScriptName} title="本机字体" disabled={busy} options={fonts.map(f=>({value:f.postScriptName,label:partFontDisplayName(f),icon:<IcLayers size={14}/>}))} onChange={name=>{const f=available.fonts.find(f=>f.postScriptName===name);if(f)change(t.id,{fontPostScriptName:name,fontFamily:f.family,fontWeight:f.weight,fontStyle:f.style,fontConfirmed:true,fontManual:true});}}/></label>
           <div className="qe-toolbar"><button className="btn sm" disabled={busy||!available.fonts.length} onClick={()=>onAction(async()=>{const matches=await partFontMatches(item,t,available.fonts);setRanked(value=>({...value,[t.id]:matches.map(v=>v.font)}));})}>匹配字体候选</button></div>

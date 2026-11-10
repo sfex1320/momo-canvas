@@ -5,7 +5,7 @@ import {createRequire} from 'node:module';
 import {pathToFileURL} from 'node:url';
 import {execFileSync} from 'node:child_process';
 import {narrowBands} from './vector-gradient-band-utils.mjs';
-export const cache=path.resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p13-vgrad2'),out=path.resolve(process.env.MOMO_QA_OUT??'docs/qa/p13/p13-vgrad2');
+export const cache=path.resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p13-vgrad2'),out=path.resolve(process.env.MOMO_QA_EVIDENCE??process.env.MOMO_QA_OUT??"work/build-cache/qa/vector-continuous-gradient-utils");
 for(const key of ['TEMP','TMP','TMPDIR'])process.env[key]=cache;
 process.env.MOMO_QA_CACHE=cache;process.env.MOMO_QA_PORT??='1472';
 await fs.mkdir(cache,{recursive:true});await fs.mkdir(out,{recursive:true});

@@ -8,7 +8,7 @@ import {createServer} from './qa/p13-integ-vite.mjs';
 
 const cache=resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p11-w4');
 const dir=join(cache,'panel-runtime');
-const evidence=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/parts-workflow-20261104/p11-w4');
+const evidence=resolve(process.env.MOMO_QA_EVIDENCE??"work/build-cache/qa/test-parts-vector-panel-runtime");
 for(const key of ['TEMP','TMP','TMPDIR'])assert.equal(resolve(process.env[key]??''),cache,`${key} 必须显式指向本轮 G 盘缓存`);
 assert.match(cache,/^G:/i);
 await mkdir(dir,{recursive:true});await mkdir(evidence,{recursive:true});

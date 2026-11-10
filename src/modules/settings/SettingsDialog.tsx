@@ -62,7 +62,7 @@ const GROUPS: SettingsGroup[] = [
   { label: "系统", pages: [
     { key: "network", label: "网络与备份", icon: <IcFlow size={I} />, keywords: "代理 直连 网络 导出 导入 备份 配置", render: () => <NetworkBackupTab /> },
     { key: "usageStats", label: "用量统计", icon: <IcActivity size={I} />, keywords: "用量 花费 统计 调用 失败", render: () => <UsageStatsTab /> },
-    { key: "about", label: "关于与更新", icon: <IcLogo size={I} />, keywords: "版本 更新 关于 隐私 数据", render: () => <AboutTab /> },
+    { key: "about", label: "关于与更新", icon: <IcLogo size={I} />, keywords: "版本 更新 关于 隐私 数据 新手引导", render: () => <AboutTab /> },
   ] },
 ];
 

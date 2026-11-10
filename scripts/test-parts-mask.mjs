@@ -5,7 +5,7 @@ import {existsSync} from 'node:fs';
 import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import {resolve,join} from 'node:path';
 const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
-const evidence=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/parts-workflow-20261104/p10b');await mkdir(evidence,{recursive:true});
+const evidence=resolve(process.env.MOMO_QA_EVIDENCE??"work/build-cache/qa/test-parts-mask");await mkdir(evidence,{recursive:true});
 assert.ok(existsSync('src/core/partsMask.ts'),'应提供独立的纯函数形状蒙版模块');
 const bundle=await build({stdin:{contents:"export * from './src/core/partsMask';export * from './src/core/quickElementRules';export {alphaBounds} from './src/core/partsAssemble';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'esm',write:false});
 const api=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64'));

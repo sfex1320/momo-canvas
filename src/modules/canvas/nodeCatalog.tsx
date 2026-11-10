@@ -56,6 +56,7 @@ export const NODE_CATALOG: CatalogItem[] = [
   { kind: "relight", label: "打光", desc: "为上游图片重新打光：方向/亮度/颜色/轮廓光", icon: <IcBulb size={18} />, group: "编辑", hotkey: "addRelight" },
   { kind: "multiAngle", label: "多角度", desc: "换机位重拍上游图片：环绕/俯仰/景别", icon: <IcOrbit size={18} />, group: "编辑", hotkey: "addMultiAngle" },
   { kind: "audioGen", label: "生成音频", desc: "TTS 朗读 / 音乐生成：文本留空自动取上游（分镜台词可直通）", icon: <IcMic size={18} />, group: "生成", hotkey: "addAudioGen", dockHidden: true },
+  { kind: "videoEnhance", label: "视频放大", desc: "通过本机 ComfyUI SeedVR2 放大视频，保留原帧率，可选原音轨", icon: <IcUpscale size={18} />, group: "视频", hotkey: "addVideoEnhance", dockHidden: true },
   { kind: "videoDub", label: "视频配音", desc: "把上游音频混入/替换视频原声（本地重编码，零成本）", icon: <IcDub size={18} />, group: "视频", hotkey: "addVideoDub", dockHidden: true },
   { kind: "director", label: "导演台", desc: "项目级复合节点：剧本→分镜→生成调度→选片→串片预演→剪辑交付", icon: <IcFilmFrame size={18} />, group: "视频", hotkey: "addDirector" },
   { kind: "charCard", label: "角色卡", desc: "分析人物图片/描述，一键产出三视图/表情/立绘/设定卡", icon: <IcIdCard size={18} />, group: "角色", hotkey: "addCharCard" },

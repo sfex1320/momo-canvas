@@ -6,7 +6,7 @@ import {join,resolve,relative} from 'node:path';
 import {createHash} from 'node:crypto';
 import {createServer} from './qa/p13-integ-vite.mjs';
 
-const cache=resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p11-w4'),dir=join(cache,'runner-runtime'),evidence=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/parts-workflow-20261104/p11-w4');
+const cache=resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p11-w4'),dir=join(cache,'runner-runtime'),evidence=resolve(process.env.MOMO_QA_EVIDENCE??"work/build-cache/qa/test-parts-vector-runner-runtime");
 for(const key of ['TEMP','TMP','TMPDIR'])assert.equal(resolve(process.env[key]??''),cache,`${key} 必须显式指向本轮 G 盘缓存`);
 assert.match(cache,/^G:/i);assert.ok(process.env.MOMO_QA_NODE_MODULES,'必须使用既有 QA 依赖，不安装依赖');
 await mkdir(dir,{recursive:true});await mkdir(evidence,{recursive:true});

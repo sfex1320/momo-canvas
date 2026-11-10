@@ -1,0 +1,12 @@
+/** LaMa 临时失败不能缓存为成功；仅测试桩，不运行 Python/模型。 */
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import {startTextHarness} from './qa/p18-vector-text-harness.mjs';
+const cache=path.resolve('work/build-cache/p18-w10/fallback-cache'),evidence=path.resolve(process.env.MOMO_QA_EVIDENCE??"work/build-cache/qa/test-vector-structured-text-fallback-cache");for(const k of ['TEMP','TMP','TMPDIR'])process.env[k]=cache;await fs.mkdir(cache,{recursive:true});
+let h,attempts=0;const report={paidRequests:0,realLama:false,passed:false};
+try{h=await startTextHarness({cache,evidence,port:1724,handle:async({cmd,args})=>{if(cmd==='qa_exists')return true;if(cmd==='poster_local'&&args.operation==='fonts')return {fonts:[{family:'Arial',postScriptName:'ArialMT',label:'Arial',weight:400,style:'normal'}]};if(cmd==='poster_local'&&args.operation==='inpaint_lama'){attempts++;throw Error('测试桩：临时不可用');}throw Error('禁止其他调用 '+cmd);}});
+ await h.evaluate('(async()=>{const c=document.createElement("canvas");c.width=c.height=48;const ctx=c.getContext("2d");ctx.fillStyle="#ffffff";ctx.fillRect(0,0,48,48);ctx.fillStyle="#000000";ctx.font="12px Arial";ctx.fillText("A",16,28);await window.p18Api.setFixture({name:"cache-fallback",base64:c.toDataURL().split(",")[1]});})()');await h.waitFor('!!window.p18Source');
+ await h.evaluate('(()=>{const t={id:"t1",rawText:"A",confirmedText:"A",confirmed:true,sourceBox:[16,16,10,12],sourcePolygon:[[16,16],[26,16],[26,28],[16,28]],confidence:.99,fontPostScriptName:"ArialMT",fontFamily:"Arial",fontWeight:400,fontStyle:"normal",fontSizePx:12,lineHeightPx:14.4,letterSpacingPx:0,color:"#000000",align:"left",rotationDeg:0,baselinePx:10,transform:[1,0,0,1,16,16],mode:"editable",fontConfirmed:true};window.p18Api.setTextDraft({schemaVersion:1,sourceHash:window.p18Source.hash,width:48,height:48,rows:[t],ignored:[],selectedIds:["t1"]});})()');await h.waitFor('!!window.p18Config.textDraft');
+ const first=await h.evaluate('window.p18Api.run("font")');assert.equal(attempts,1,'单次不自动重试');const second=await h.evaluate('window.p18Api.run("font")');assert.equal(attempts,2,'下次手动重建不能复用失败缓存');assert.equal(first.structured.textLayer.removalMethod,'background-fill');assert.equal(second.svg,first.svg);report.passed=true;report.attempts=attempts;console.log('PASS LaMa 失败不缓存，单次不重试，下次手动可恢复');
+}catch(e){report.error=String(e.stack??e);console.error(e);process.exitCode=1;}finally{if(h)await h.close();await fs.writeFile(path.join(evidence,'fallback-cache.json'),JSON.stringify(report,null,2));}

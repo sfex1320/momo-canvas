@@ -1,3 +1,4 @@
+const { agentEvidenceDir, readAgentFixture, readAgentFixtureSync } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 // 只读最终run5，真实生产声明与内存边界桩；禁网，不代表新增视觉验收。
 import assert from 'node:assert/strict';
 import ts from 'typescript';
@@ -12,7 +13,7 @@ globalThis.fetch=deny;
 for(const name of ['node:http','node:https']){require(name).request=deny;require(name).get=deny;}
 require('node:net').Socket.prototype.connect=deny;require('node:tls').connect=deny;
 const check=async(name,fn)=>{try{await fn();passed++;console.log('PASS '+name);}catch(e){failed++;console.error('FAIL '+name+': '+e.stack);}};
-const fixturePath='G:/Project/momo智能画布/work/agent-runs/20261103-codex-runtime/fixtures/agent-runtime-run5-final.json',fixtureBytes=readFileSync(fixturePath),hash=b=>createHash('sha256').update(b).digest('hex');
+const fixturePath=(process.cwd()+"/work/agent-runs/20261103-codex-runtime/fixtures/agent-runtime-run5-final.json"),fixtureBytes=readAgentFixtureSync(fixturePath),hash=b=>createHash('sha256').update(b).digest('hex');
 const saved=JSON.parse(fixtureBytes).v1.find(r=>r.id==='agent_sbAQb1MaKJujK6'),hostDir=resolve('src/core/agentRuntime');
 const mocks={
  './store':'export const getAgentRun=()=>{throw Error("禁止真实Store")};export const changeAgentRun=async()=>{throw Error("禁止真实写入")};export const loadAgentRuns=async()=>{};export const useAgentRuns={getState:()=>({runs:[]})};',
@@ -36,12 +37,14 @@ const byPath=new Map(Object.entries(mocks).map(([p,contents])=>[resolve(hostDir,
 function declarations(file,names){const source=ts.createSourceFile(file,readFileSync(file,'utf8'),ts.ScriptTarget.Latest,true);return names.map(name=>{const n=source.statements.find(n=>ts.isFunctionDeclaration(n)?n.name?.text===name:ts.isVariableStatement(n)&&n.declarationList.declarations.some(d=>d.name.getText(source)===name));assert.ok(n,'缺真实声明 '+name);return n.getText(source);}).join('\n');}
 const supervisor=declarations('src/core/agentRuntime/goalSupervisor.ts',['SYSTEM','parseDecision']);
 const plan=declarations('src/core/agentRuntime/plan.ts',['AGENT_ROLES','AGENT_FIELDS','agentPlanJsonSchema','object','keys','str','list','validateAgentPlan']);
-const extra=`import {agentFingerprint as fingerprint} from './src/core/agentRuntime/fingerprint.ts';
+const extra=`import {AGENT_DERIVED_FIELDS,agentDerivedFieldSchema,isAgentDerivedKind,validateAgentDerivedData,validateAgentDerivedSources} from './src/core/agentRuntime/derivedTask.ts';
+import {agentFingerprint as fingerprint} from './src/core/agentRuntime/fingerprint.ts';
+import {expandAgentGoalEvidenceView,sameAgentGoalEvidence} from './src/core/agentRuntime/goalContext.ts';
 import {resolveAgentGoalDeliveryEvidence} from './src/core/agentRuntime/goalDeliveryEvidence.ts';
 import {AGENT_IMAGE_MAX_COUNT} from './src/core/imageCount.ts';
 ${supervisor}\n${plan}\nexport {SYSTEM,parseDecision};
 export * from './src/core/services/codexOutputSchema.ts';`;
-const built=await build({stdin:{contents:['goalDeliveryEvidence','goalDeliveryProtocol','goalPlan','fingerprint'].map(n=>`export * from './src/core/agentRuntime/${n}.ts';`).join('\n')+'\n'+extra,loader:'ts',resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',write:false,logLevel:'silent',plugins:[{name:'禁网宿主边界',setup(b){
+const built=await build({logLimit:0,loader:{'.md':'text'},stdin:{contents:['goalDeliveryEvidence','goalDeliveryProtocol','goalPlan','fingerprint'].map(n=>`export * from './src/core/agentRuntime/${n}.ts';`).join('\n')+'\n'+extra,loader:'ts',resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',write:false,logLevel:'error',plugins:[{name:'禁网宿主边界',setup(b){
  b.onResolve({filter:/^\./},a=>{const path=resolve(a.resolveDir,a.path).replace(/\.tsx?$/,'');return byPath.has(path)&&(!path.endsWith('modelMeta')||a.importer.replaceAll('\\','/').endsWith('/goalLifecycleHost.ts'))?{path,namespace:'stub'}:undefined;});
  b.onLoad({filter:/.*/,namespace:'stub'},a=>({contents:byPath.get(a.path),loader:'ts',resolveDir:hostDir}));
 }}]});
@@ -130,5 +133,5 @@ await check('Codex严格适配保留模式枚举与可选null还原，合法模�
  for(const mode of [undefined,'edit','create']){const wire=draft(mode);if(mode===undefined)wire.tasks[0].data.customMode=null;const restored=adapter.restore(wire);assert.deepEqual(restored,draft(mode));assert.doesNotThrow(()=>api.validateAgentPlan(restored,['source']));}
  assert.throws(()=>api.validateAgentPlan(adapter.restore(draft('review')),['source']));
 });
-await check('夹具逐字节不变且网络调用为零',()=>{assert.equal(hash(readFileSync(fixturePath)),hash(fixtureBytes));assert.equal(network,0);});
+await check('夹具逐字节不变且网络调用为零',()=>{assert.equal(hash(readAgentFixtureSync(fixturePath)),hash(fixtureBytes));assert.equal(network,0);});
 console.log(JSON.stringify({passed,failed,network}));if(failed)process.exitCode=1;

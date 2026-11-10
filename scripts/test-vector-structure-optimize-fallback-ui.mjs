@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {createServer} from './qa/p13-integ-vite.mjs';
 import react from '@vitejs/plugin-react';
-const root=process.cwd(),cache=path.resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p13-optfix','fallback-ui'),out=path.resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/p13/p13-optfix'),port=Number(process.env.MOMO_QA_PORT??1477);
+const root=process.cwd(),cache=path.resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p13-optfix','fallback-ui'),out=path.resolve(process.env.MOMO_QA_EVIDENCE??"work/build-cache/qa/test-vector-structure-optimize-fallback-ui"),port=Number(process.env.MOMO_QA_PORT??1477);
 await fs.mkdir(cache,{recursive:true});await fs.mkdir(out,{recursive:true});for(const k of ['TEMP','TMP','TMPDIR'])process.env[k]=cache;
 await fs.writeFile(path.join(cache,'index.html'),'<meta charset="utf-8"><div id="root"></div><script type="module" src="./harness.tsx"></script>');
 await fs.writeFile(path.join(cache,'harness.tsx'),`

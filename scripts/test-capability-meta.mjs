@@ -6,7 +6,7 @@ import {createRequire} from 'node:module';
 import {pathToFileURL} from 'node:url';
 import {createHash} from 'node:crypto';
 import {syncBuiltinESMExports} from 'node:module';
-const root=process.cwd(),out=path.join(root,'work/evidence/capability-meta'),require=createRequire(import.meta.url);
+const root=process.cwd(),out=path.resolve(process.env.MOMO_QA_EVIDENCE??process.env.TEMP??'work/build-cache/qa/capability-meta'),require=createRequire(import.meta.url);
 const ts=require('typescript'),esbuild=createRequire(require.resolve('vite/package.json'))('esbuild');
 await fs.mkdir(out,{recursive:true});
 // 同时阻断 fetch 和 Node 网络入口，连本机服务也不连接。
@@ -60,6 +60,7 @@ const fixture=path.join(root,'scripts/fixtures/capability-meta-baseline.json');
 if(process.argv.includes('--record-baseline')){assert(all.every(c=>!c.meta),'只能从改动前无元数据的生产注册记录基线');await fs.mkdir(path.dirname(fixture),{recursive:true});await fs.writeFile(fixture,JSON.stringify(snapshot,null,2)+'\n');console.log('已记录改动前真实注册目录：',snapshot);process.exit(0);}
 let passed=0;
 const baseline=JSON.parse(await fs.readFile(fixture,'utf8'));
+await fs.writeFile(path.join(out,'descriptor-snapshot.json'),JSON.stringify({snapshot,descriptors:descriptors(assistant)},null,2));
 assert.deepEqual(snapshot,baseline,'全注册/助手目录的非元数据字段必须保持改动前一致');passed++;console.log('PASS 助手目录与改动前完整快照一致：'+assistant.length);
 const categories=['read','generate','edit','layout','asset','director','recovery','external'],costs=['none','free-local','subscription','api'],outputs=['text','image','video','audio','canvas','asset','none'];
 for(const c of all){assert(c.meta,c.id+' 缺少meta');assert(categories.includes(c.meta.category),c.id+' category非法');assert(costs.includes(c.meta.costClass),c.id+' costClass非法');assert(c.meta.output===undefined||outputs.includes(c.meta.output),c.id+' output非法');assert(c.meta.landsOnCanvas===undefined||typeof c.meta.landsOnCanvas==='boolean');assert(c.meta.goalCallable===undefined||c.meta.goalCallable===true);if(c.source==='mcp'){assert.equal(c.meta.category,'external');assert.equal(c.meta.costClass,'none');}passed++;console.log(`${c.id} → ${c.meta.category}/${c.meta.costClass}；${c.meta.output??'未声明'}；落画布=${c.meta.landsOnCanvas??'未声明'}`);}

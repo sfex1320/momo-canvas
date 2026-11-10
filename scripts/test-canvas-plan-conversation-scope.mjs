@@ -5,7 +5,7 @@ import {createRequire} from 'node:module';
 import {pathToFileURL} from 'node:url';
 import {createHash} from 'node:crypto';
 
-const root=process.cwd(),out=path.join(root,'work/agent-runs/20261018-v2-open-source/canvas-plan-conversation-scope');
+const root=process.cwd(),out=(process.env.MOMO_QA_EVIDENCE??(path.join(root,"work/build-cache/qa/test-canvas-plan-conversation-scope")));
 await fs.mkdir(out,{recursive:true});
 const req=createRequire(path.join(root,'package.json')),esbuild=createRequire(req.resolve('vite'))('esbuild');
 const source=await fs.readFile(path.join(root,'src/modules/agent/CanvasPlanCards.tsx'),'utf8');

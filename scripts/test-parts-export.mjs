@@ -6,7 +6,7 @@ const require=createRequire(import.meta.url),{build}=createRequire(require.resol
 const runtime=process.env.MOMO_QA_NODE_MODULES;assert.ok(runtime,'请指定MOMO_QA_NODE_MODULES');
 const {createCanvas,loadImage,ImageData,Image,GlobalFonts}=require(join(runtime,'@napi-rs/canvas'));
 const {initializeCanvas,readPsd}=require('ag-psd');initializeCanvas(createCanvas,(w,h)=>new ImageData(w,h));
-const out=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/parts-workflow-20261104/p3/fix/export'),sample=out;await mkdir(out,{recursive:true});
+const out=resolve(process.env.MOMO_QA_EVIDENCE??"work/build-cache/qa/test-parts-export"),sample=out;await mkdir(out,{recursive:true});
 const writes=[],fontManifests=[],invokes=[],dialogs=[],removes=[];let cancel=false,sequence=0,failWrite=0,failInvoke=false,failRemove=false;
 let installedFonts=[{postScriptName:'MicrosoftYaHei',family:'Microsoft YaHei'}];
 const state={nodes:[],edges:[],activeId:'qa',snapshot(){},updateData(id,patch){this.nodes=this.nodes.map(n=>n.id===id?{...n,data:{...n.data,...patch}}:n);}};

@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import {mkdirSync,writeFileSync} from 'node:fs';
 import {resolve,dirname} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
-import {buildSync} from '../node_modules/.pnpm/esbuild@0.28.1/node_modules/esbuild/lib/main.js';
+import * as esbuild from '../node_modules/.pnpm/esbuild@0.28.1/node_modules/esbuild/lib/main.js';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
-const out=resolve(root,process.env.VECTOR_PROJECTIVE_EVIDENCE_DIR??'work/agent-runs/20261027-vector-reference-production/t3b/tests');
+const out=resolve(root,process.env.MOMO_QA_EVIDENCE ?? process.env.VECTOR_PROJECTIVE_EVIDENCE_DIR ??"work/build-cache/qa/test-vector-reference-projective-redraw");
 mkdirSync(out,{recursive:true});for(const k of ['TEMP','TMP','TMPDIR'])process.env[k]=out;
-function load(file,name){const dest=resolve(out,name+'.mjs');buildSync({entryPoints:[resolve(root,file)],outfile:dest,bundle:true,format:'esm',platform:'node',target:'node20',logLevel:'warning'});return import(pathToFileURL(dest).href+'?'+Date.now());}
+async function load(file,name){const dest=resolve(out,name+'.mjs');await esbuild.build({entryPoints:[resolve(root,file)],outfile:dest,bundle:true,format:'esm',platform:'node',target:'node20',logLevel:'warning'});return import(pathToFileURL(dest).href+'?'+Date.now());}
 const {buildProjectiveRedraw,snapshotProjectiveRedrawPlan}=await load('src/core/vectorRebuild/projectiveRedraw.ts','redraw');
 const {hashMasterGeometry}=await load('src/core/vectorRebuild/referenceRedrawEditor.ts','editor');
 const {fitProjectiveTransform}=await load('src/core/vectorRebuild/projectiveProjection.ts','projection');

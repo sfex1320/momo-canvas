@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
-let api={};try{await readFile('src/core/agentRuntime/rework.ts','utf8');const built=await build({entryPoints:['src/core/agentRuntime/rework.ts'],bundle:true,platform:'node',format:'cjs',write:false,logLevel:'silent'});const m={exports:{}};new Function('module','exports','require',built.outputFiles[0].text)(m,m.exports,require);api=m.exports;}catch(e){if(e.code!=='ENOENT')throw e;}
+let api={};try{await readFile('src/core/agentRuntime/rework.ts','utf8');const built=await build({logLimit:0,loader:{'.md':'text'},entryPoints:['src/core/agentRuntime/rework.ts'],bundle:true,platform:'node',format:'cjs',write:false,logLevel:'error'});const m={exports:{}};new Function('module','exports','require',built.outputFiles[0].text)(m,m.exports,require);api=m.exports;}catch(e){if(e.code!=='ENOENT')throw e;}
 assert.equal(typeof api.agentReworkPatch,'function','Comfy原参数需要安全的局部修改入口');
 const template={params:[{key:'8.prompt',kind:'text',nodeId:'8',input:'prompt',value:'默认执行稿'},{key:'11.seed',kind:'seed',nodeId:'11',input:'noise_seed'}],workflow:{8:{class_type:'H3Prompt',inputs:{prompt:'默认执行稿'}},19:{class_type:'SaveVideo',inputs:{video:['8',0]}}},variants:[{id:'default',nodeIds:['8','19'],outputNodeIds:['19'],params:[{key:'8.prompt',kind:'text',nodeId:'8',input:'prompt',value:'默认执行稿'}]}]};
 const original={templateId:'t',variantId:'default',params:{'8.prompt':'原稿','11.seed':22},paramsByVariant:{default:{'8.prompt':'分支原稿','11.seed':22},other:{'8.prompt':'别的分支'}}};

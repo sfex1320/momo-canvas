@@ -8,7 +8,7 @@ const require = createRequire(import.meta.url);
 const { build } = createRequire(require.resolve('vite/package.json'))('esbuild');
 const { chromium } = require('C:/Users/96311/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
 const root = path.resolve(import.meta.dirname, '..');
-const outDir = path.join(root, '.tmp', 'b3-ui');
+const outDir = path.resolve(process.env.MOMO_QA_EVIDENCE??'work/build-cache/qa/b3-ui');
 await mkdir(outDir, { recursive: true });
 process.env.TEMP = process.env.TMP = process.env.TMPDIR = outDir;
 const stubs = {
@@ -153,5 +153,5 @@ try {
     assert.match(source, /activeSkill\.description/);
     assert.match(source, /activeSkill\.variables\.map/);
   }
-  console.log('通过：实际组件区块拖放/键盘/连接符/文字编辑，分类/收藏/启停/编辑/删除，宽窄布局及文件夹成功/错误桩。截图：.tmp/b3-ui/');
+  console.log('通过：实际组件区块拖放/键盘/连接符/文字编辑，分类/收藏/启停/编辑/删除，宽窄布局及文件夹成功/错误桩。截图：'+outDir);
 } finally { await browser.close(); }

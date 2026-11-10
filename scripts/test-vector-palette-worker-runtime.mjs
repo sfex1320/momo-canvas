@@ -6,7 +6,7 @@ import {resolve,join,relative} from 'node:path';
 import {createServer} from './qa/p13-integ-vite.mjs';
 
 const root=process.cwd(),cache=resolve('work/build-cache/p13-perf'),dir=join(cache,'palette-worker');
-const out=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/p13/p13-perf'),port=Number(process.env.MOMO_QA_PORT??1465),origin='http://127.0.0.1:'+port;
+const out=resolve(process.env.MOMO_QA_EVIDENCE??"work/build-cache/qa/test-vector-palette-worker-runtime"),port=Number(process.env.MOMO_QA_PORT??1465),origin='http://127.0.0.1:'+port;
 for(const key of ['TEMP','TMP','TMPDIR'])process.env[key]=cache;
 await mkdir(dir,{recursive:true});await mkdir(out,{recursive:true});
 await writeFile(join(dir,'index.html'),'<meta charset="utf-8"><div id="root"></div><script type="module" src="./harness.tsx"></script>');

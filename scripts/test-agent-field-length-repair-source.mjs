@@ -1,13 +1,14 @@
+const { agentEvidenceDir, readAgentFixture, readAgentFixtureSync } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 // 真实57汉字硬拒绝账本的零调用回归；新增后继仅为协议样例，不冒充模型产物。
 import fs from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import path from 'node:path';
 const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
-const out=path.resolve(process.argv[2]??'work/agent-runs/20261026-ollama-recovery/field-source-green');await fs.mkdir(out,{recursive:true});
-const bundled=await build({stdin:{contents:"export * from './src/core/agentRuntime/textRepairSources';export * from './src/core/canvasTask/textContract';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',write:false});
+const out=path.resolve(process.argv[2]??agentEvidenceDir('field-length-repair-source'));await fs.mkdir(out,{recursive:true});
+const bundled=await build({logLimit:0,loader:{'.md':'text'},stdin:{contents:"export * from './src/core/agentRuntime/textRepairSources';export * from './src/core/canvasTask/textContract';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',write:false});
 const m={exports:{}};new Function('module','exports','require',bundled.outputFiles[0].text)(m,m.exports,require);const api=m.exports;
-const saved=JSON.parse(await fs.readFile('work/agent-runs/20261026-ollama-recovery/scene-length-final/actual-completed.json','utf8')).runs[0];
+const saved=JSON.parse(await readAgentFixture('work/agent-runs/20261026-ollama-recovery/scene-length-final/actual-completed.json','utf8')).runs[0];
 const fixture=()=>{const r=structuredClone(saved),t=r.tasks.find(t=>t.id==='scene_def'),a=t.attempts.at(-1);assert.equal(a.id,'18d9c490-8065-48a8-bdaf-da5bccea4d21');return {r,t,a};};
 const next=f=>({sourceAttemptId:f.a.id,editableFields:['content.材质与光线'],structureVersion:2,instruction:f.a.request.repairBase.instruction});
 const checks=[];async function test(name,fn){try{await fn();checks.push({name,passed:true});console.log('PASS '+name)}catch(e){checks.push({name,passed:false,error:String(e)});console.error('FAIL '+name+': '+e)}}

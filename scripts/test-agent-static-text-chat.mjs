@@ -1,3 +1,4 @@
+const { agentEvidenceDir, readAgentFixture } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 // 原能力信封、Canvas命令与静态采用事务；存储端口受控，禁止模型或应用调用。
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -5,15 +6,15 @@ import assert from 'node:assert/strict';
 import {createHash,randomUUID} from 'node:crypto';
 import {createRequire} from 'node:module';
 import {pathToFileURL} from 'node:url';
-const workspace=process.cwd(),main='G:/Project/momo智能画布',production=process.argv.includes('--main');
-const out=process.env.MOMO_STATIC_TEXT_EVIDENCE??path.join(workspace,'work/agent-runs/20261019-assistant-convergence/static-text-chat-worker');
+const workspace=process.cwd(),main=process.cwd().replaceAll('\\','/'),production=process.argv.includes('--main');
+const out=process.env.MOMO_STATIC_TEXT_EVIDENCE??path.join(agentEvidenceDir('static-text-chat'));
 await fs.mkdir(out,{recursive:true});
 const req=createRequire(path.join(main,'package.json')),esbuild=createRequire(req.resolve('vite'))('esbuild');
 const targets=['src/core/agentRuntime/conversationMediaTools.ts','src/core/agentEngine.ts'];
 const ts=req('typescript');async function originalFunction(file,name){const source=await fs.readFile(path.join(main,file),'utf8'),ast=ts.createSourceFile(file,source,ts.ScriptTarget.Latest,true),node=ast.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text===name);assert(node,'原函数边界:'+name);return node.getText(ast);}
 const soundCheck=await originalFunction('src/core/agentRuntime/content.ts','agentEnvironmentSoundChecks'),affected=await originalFunction('src/core/agentRuntime/plan.ts','affectedAgentTasks');
 const overlay={name:'仅两源候选',setup(b){if(!production)b.onLoad({filter:/\.(ts|tsx)$/},async a=>{const rel=path.relative(main,a.path).replaceAll('\\','/');if(targets.includes(rel))return{contents:await fs.readFile(path.join(workspace,rel),'utf8'),loader:'ts'};});}};
-const build=await esbuild.build({stdin:{contents:`export * from './src/core/capability/index';export * from './src/core/agentRuntime/conversationMediaTools';export * from './src/core/agentRuntime/canvasCommands';export * from './src/core/agentRuntime/staticTextAdoption';export {semanticSignature} from './src/core/canvasTask/plan';export {agentFingerprint} from './src/core/agentRuntime/fingerprint';${soundCheck}`,resolveDir:main,loader:'ts'},bundle:true,write:false,platform:'node',format:'esm',plugins:[overlay,{name:'禁止生成',setup(b){b.onResolve({filter:/^\.\/plan$/},a=>a.importer.endsWith('staticTextAdoption.ts')?{path:'original-affected',namespace:'original-pure'}:undefined);b.onLoad({filter:/.*/,namespace:'original-pure'},()=>({contents:affected,loader:'ts'}));b.onResolve({filter:/.*/},a=>a.kind==='dynamic-import'?{path:a.path,external:true}:undefined);b.onResolve({filter:/\/budget$/},()=>({path:'budget',namespace:'blocked'}));b.onLoad({filter:/.*/,namespace:'blocked'},()=>({contents:`export const budgetGate=()=>{throw Error('不得生成或收费')}` }));}}]});
+const build=await esbuild.build({logLimit:0,loader:{'.md':'text'},stdin:{contents:`export * from './src/core/capability/index';export * from './src/core/agentRuntime/conversationMediaTools';export * from './src/core/agentRuntime/canvasCommands';export * from './src/core/agentRuntime/staticTextAdoption';export {semanticSignature} from './src/core/canvasTask/plan';export {agentFingerprint} from './src/core/agentRuntime/fingerprint';${soundCheck}`,resolveDir:main,loader:'ts'},bundle:true,write:false,platform:'node',format:'esm',plugins:[overlay,{name:'禁止生成',setup(b){b.onResolve({filter:/^\.\/plan$/},a=>a.importer.endsWith('staticTextAdoption.ts')?{path:'original-affected',namespace:'original-pure'}:undefined);b.onLoad({filter:/.*/,namespace:'original-pure'},()=>({contents:affected,loader:'ts'}));b.onResolve({filter:/.*/},a=>a.kind==='dynamic-import'?{path:a.path,external:true}:undefined);b.onResolve({filter:/\/budget$/},()=>({path:'budget',namespace:'blocked'}));b.onLoad({filter:/.*/,namespace:'blocked'},()=>({contents:`export const budgetGate=()=>{throw Error('不得生成或收费')}` }));}}]});
 const compiled=path.join(out,`static-source-${production?'main':'candidate'}-${process.argv.find(v=>v.startsWith('--label='))?.slice(8)??'run'}.mjs`);await fs.writeFile(compiled,build.outputFiles[0].text);const api=await import(pathToFileURL(compiled).href+'?v='+Date.now());
 const tests=[],sha=s=>createHash('sha256').update(s).digest('hex');
 async function test(name,fn){try{await fn();tests.push({name,status:'PASS'});}catch(e){tests.push({name,status:'FAIL',error:String(e.stack||e)});}}

@@ -2031,6 +2031,14 @@
 .gd-toolbar .pop-trigger .pt-label {
   max-width: 190px;
 }
+/* 模型名优先于服务商描述，允许按内容伸展；小窗口仍受容器约束。 */
+.gd-toolbar .model-picker {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: min(100%, 320px);
+}
+.gd-toolbar .model-picker .pop-trigger { max-width: 100%; }
+.gd-toolbar .model-picker .pt-label { max-width: 260px; }
 .gd-chip {
   display: inline-flex;
   align-items: center;
@@ -5755,3 +5763,15 @@
 .mnode-toolbar:has(.ne-edit-session) { top: auto; bottom: calc(100% + var(--sp-2)); }
 .node-running-badge { position:absolute; z-index:3; inset-block-end:var(--sp-2); inset-inline-start:var(--sp-2); max-width:calc(100% - var(--sp-4)); display:flex; align-items:center; gap:var(--sp-1); padding:var(--sp-1) var(--sp-2); border:1px solid color-mix(in srgb,var(--accent) 45%,transparent); border-radius:var(--radius-sm); background:var(--surface); color:var(--text); font-size:var(--fs-xs); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .node-running-badge i { width:var(--sp-1); height:var(--sp-1); border-radius:50%; background:var(--accent); flex-shrink:0; }
+
+/* 视频放大复用编辑参数栏；窄窗口换行，不挪动画布视图条。 */
+.video-enhance-panel .ed-main { max-width: min(980px, calc(100vw - 32px)); }
+.video-enhance-panel .video-enhance-batch { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); color: var(--text-2); }
+.video-enhance-panel .video-enhance-batch .input { width: 72px; min-width: 60px; }
+.video-enhance-panel .pop-wrap { min-width: 0; max-width: 250px; }
+.video-enhance-panel .enh-est { max-width: 900px; white-space: normal; }
+.video-enhance-foot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--sp-2); padding-top: var(--sp-2); }
+
+.video-enhance-toggle { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); color: var(--text-2); }
+.video-enhance-toggle fieldset { border: 0; padding: 0; margin: 0; min-inline-size: 0; display: flex; }
+.video-enhance-toggle fieldset:disabled { opacity: .55; }

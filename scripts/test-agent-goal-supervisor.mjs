@@ -1,3 +1,4 @@
+const { agentEvidenceDir } = await import('file:///' + process.cwd().replaceAll('\\','/') + '/scripts/qa/agent-test-support.mjs');
 // 持久目标总控状态机；模型、执行与磁盘均为隔离端口，不调用真实生成服务。
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -5,7 +6,7 @@ import { mkdtemp, writeFile, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 const require = createRequire(import.meta.url);
 const { build } = createRequire(require.resolve('vite/package.json'))('esbuild');
-const dir = await mkdtemp(join(resolve('work'), '.goal-supervisor-'));
+const dir = agentEvidenceDir('goal-supervisor');
 let checks = 0;
 let createAgentGoalState, appendAgentGoalPlan, verifyAgentGoalCompletion, recoverAgentGoalRuns, runAgentGoalSupervisor, agentGoalObservation;
 const draft = (id = 'script') => ({ id, goal: id === 'script' ? '完整剧本' : '角色参考图', kind: id === 'script' ? 'llmText' : 'imageGen', data: id === 'script' ? { op: 'custom', custom: '创作完整剧本' } : { prompt: '角色参考图', count: 1 }, dependsOn: ['brief'], inputs: [], agent: id === 'script' ? 'script' : 'production', skills: [] });
@@ -30,7 +31,7 @@ function harness(decisions, run = makeRun()) {
   return { ports, calls, batches, reworks, appends, get: () => run, set: value => { run = value; } };
 }
 try {
-  const result = await build({ stdin: { contents: "export * from './src/core/agentRuntime/goalPlan';export * from './src/core/agentRuntime/goalSupervisor';", resolveDir: resolve('.') }, bundle: true, platform: 'node', format: 'cjs', write: false });
+  const result = await build({logLimit:0,loader:{'.md':'text'}, stdin: { contents: "export * from './src/core/agentRuntime/goalPlan';export * from './src/core/agentRuntime/goalSupervisor';", resolveDir: resolve('.') }, bundle: true, platform: 'node', format: 'cjs', write: false });
   const file = join(dir, 'goal.cjs'); await writeFile(file, result.outputFiles[0].contents);
   ({ createAgentGoalState, appendAgentGoalPlan, verifyAgentGoalCompletion, recoverAgentGoalRuns, runAgentGoalSupervisor, agentGoalObservation } = require(file));
   const textOnly = createAgentGoalState('只写剧本，不要生成图片或视频，也不要调整画布布局','provider::chat','models-v1');
@@ -50,12 +51,13 @@ try {
   await runAgentGoalSupervisor(h.ports, new AbortController().signal);
   assert.deepEqual(h.appends, [['script'], ['character']]); assert.equal(h.batches.length, 2); assert.equal(h.get().goalSupervisor.phase, 'completed'); assert.equal(h.get().status, 'succeeded'); checks += 4;
 
-  h = harness([{ action: 'complete', summary: '误报完成', coverage: [{ deliverableId: 'script', taskIds: ['brief'], evidence: '只有首批' }] }]);
+  // 协议2允许一次有界校正；第二份仍不覆盖交付，不能用耗尽桩队列冒充生产拒绝。
+  h = harness(Array.from({length:2},()=>({ action: 'complete', summary: '误报完成', coverage: [{ deliverableId: 'script', taskIds: ['brief'], evidence: '只有首批' }] })));
   await runAgentGoalSupervisor(h.ports, new AbortController().signal);
-  assert.notEqual(h.get().status, 'succeeded'); assert.equal(h.get().goalSupervisor.phase, 'stopped'); assert.match(h.get().goalSupervisor.stopReason, /交付|覆盖/); checks += 3;
+  assert.notEqual(h.get().status, 'succeeded'); assert.equal(h.get().goalSupervisor.phase, 'stopped'); assert.match(h.get().goalSupervisor.stopReason, /交付|覆盖/); assert.equal(h.calls.length,2,'只允许原协议的一次校正'); checks += 4;
 
   h = harness([{ action: 'append', summary: '剧本', tasks: [draft()] }]);
-  h.set({ ...h.get(), tasks: [...h.get().tasks, { ...draft(), nodeId: 'run_script', status: 'failed', error: '明确失败', attempts: [], outputAssetIds: [], quality: [] }] });
+  h.set({ ...h.get(), tasks: [...h.get().tasks, { ...draft(), nodeId: 'run_script', status: 'failed', error: '明确失败', attempts: [{id:'known-failed-script',status:'failed',error:'该项已明确失败'}], outputAssetIds: [], quality: [] }] });
   h.ports.callModel = async () => JSON.stringify({ action: 'rework', taskId: 'script', instruction: '只修正明确失败项', summary: '局部返工' });
   await runAgentGoalSupervisor(h.ports, new AbortController().signal);
   // 第二次模型仍要求同一返工，必须以防空转停止而非无限循环。

@@ -5,7 +5,7 @@ import {join,resolve} from 'node:path';
 import http from 'node:http';
 const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
 const {chromium}=require(join(process.env.MOMO_QA_NODE_MODULES,'playwright'));
-const out=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/parts-workflow-20261104/p3/fix/runtime');await mkdir(out,{recursive:true});
+const out=resolve(process.env.MOMO_QA_EVIDENCE??"work/build-cache/qa/test-photoshop-tiff-runtime");await mkdir(out,{recursive:true});
 const source=`import React from 'react';import {createRoot} from 'react-dom/client';import {ExportStep} from './src/modules/canvas/parts/ExportStep';
 import {exportPhotoshopTiff,layeredPsdBytes} from './src/core/layering';import {extractPsdLayerInfo} from './src/core/psdLayerInfo';
 window.calls=[];window.errors=[];window.writes=[];window.removes=[];window.invokes=[];window.sequence=0;
@@ -34,7 +34,7 @@ const bundle=await build({stdin:{contents:source,resolveDir:process.cwd(),loader
  b.onLoad({filter:/.*/,namespace:'stub'},a=>({contents:stubs[a.path],loader:'js'}));
 }}]});
 const server=http.createServer((req,res)=>{res.setHeader('Content-Type',req.url.startsWith('/bundle.js')?'text/javascript':'text/html');res.end(req.url.startsWith('/bundle.js')?bundle.outputFiles[0].contents:'<meta charset="utf-8"><div id="root"></div><script type="module" src="/bundle.js"></script>');});
-await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin=`http://127.0.0.1:${server.address().port}`;
+await new Promise(r=>server.listen(Number(process.env.MOMO_QA_PORT??1970),'127.0.0.1',r));const origin=`http://127.0.0.1:${server.address().port}`;
 const browser=await chromium.launch({headless:true});let count=0;const checks=[];
 try{
  for(const mode of ['browser','desktop','desktop-stale']){

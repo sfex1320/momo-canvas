@@ -15,6 +15,15 @@ import { fitPath } from './geometry';
 import { checkCore } from './compute';
 import { pathD } from './baseGeometry';
 import type { SvgPaint } from './svgObjects';
+import { optimizePathBatch, type PathOptimizationTimes, type PathOptimizer } from './parallelOptimize';
+import { optimizationTiming, type OptimizationPhase } from './optimizationTiming';
+import type { PixelMetricReference } from './metrics';
+import type { RasterPixels, ProgressListener } from './types';
+export interface OptimizationRuntime {
+  createPathOptimizer?:()=>PathOptimizer;
+  rendered?:{svg:string;pixels:RasterPixels}; reference?:PixelMetricReference;
+  onRendered?:(svg:string,pixels:RasterPixels)=>void; onProgress?:ProgressListener;
+}
 
 export const STRUCTURE_OPTIMIZE_LIMITS={
   mergeDeltaE:4.5,fragmentDeltaE:6,fragmentAreaRatio:.0005,adjacencyPx:1.5,
@@ -214,7 +223,7 @@ export async function mergeNearbyObjects(part:DrawingPart,width:number,height:nu
     let bad=before.rgba.length!==w*h*4||after.rgba.length!==w*h*4,ink=0,kept=0;
     const boundary=nearBoundaries(group.flatMap(o=>o.polygons),1+tolerance);
     for(let i=0;i<before.rgba.length&&!bad;i+=4){
-      const a=before.rgba,b=after.rgba,rgb=(p:Uint8ClampedArray)=>[0,1,2].map(c=>p[i+c]*p[i+3]/255+255-p[i+3]),aRgb=rgb(a),bRgb=rgb(b);
+      const a=before.rgba,b=after.rgba,aa=a[i+3],ba=b[i+3],aRgb=[a[i]*aa/255+255-aa,a[i+1]*aa/255+255-aa,a[i+2]*aa/255+255-aa],bRgb=[b[i]*ba/255+255-ba,b[i+1]*ba/255+255-ba,b[i+2]*ba/255+255-ba];
       if(Math.max(...aRgb)<STRUCTURE_OPTIMIZE_LIMITS.darkChannelMax){ink++;if(Math.max(...bRgb)<STRUCTURE_OPTIMIZE_LIMITS.darkChannelMax)kept++;}
       if(a[i]===b[i]&&a[i+1]===b[i+1]&&a[i+2]===b[i+2]&&a[i+3]===b[i+3])continue;
       if(boundary([(i/4)%w+crop[0]+.5,Math.floor(i/4/w)+crop[1]+.5]))continue;
@@ -386,31 +395,47 @@ export async function buildOptimizationSnapshot(before:StructuredRedrawResult,ma
  if(alternate.data.length>=2_000_000&&source===before){source=rounded();snapshot=compactStructuredResult(source,baseTolerance);alternate=await pack();}
  if(alternate.data.length>=2_000_000)throw Error('结构优化快照超过候选文字限制，请减少细节');return alternate;
 }
-export async function optimizeStructure(before:StructuredRedrawResult,sources:DrawingSource[],input:StructuredRedrawInput,backend:RasterBackend,sourceLabels?:Int16Array):Promise<StructuredRedrawResult> {
+/** 与旧 map 中的执行顺序一致；Worker 与串行回退共用此函数。 */
+export function optimizePathCandidate(path:DrawingPath,budget:number,times:PathOptimizationTimes):DrawingPath {
+  let started=performance.now();const refitted=refitOptimizedPath(path,budget);times.refit+=performance.now()-started;
+  started=performance.now();const simplified=simplifyAnchors(refitted,budget*.5);times.simplify+=performance.now()-started;
+  if(simplified===refitted)return refitted;
+  const candidate={...refitted,...simplified};started=performance.now();
+  try{return guardPath(path,candidate,budget)?candidate:refitted;}finally{times.pathGuard+=performance.now()-started;}
+}
+export async function optimizeStructure(before:StructuredRedrawResult,sources:DrawingSource[],input:StructuredRedrawInput,backend:RasterBackend,sourceLabels?:Int16Array,runtime:OptimizationRuntime={}):Promise<StructuredRedrawResult> {
   const started=performance.now(),w=input.width,h=input.height,layering=before.plan.options?.layering??'cutout',baseTolerance=input.options?.tolerance??1,tolerance=structureTolerance(baseTolerance,w,h);
+  const profile=optimizationTiming(),optimizer:PathOptimizer=runtime.createPathOptimizer?.()??{
+    fit:async(paths,tolerance)=>optimizePathBatch(paths,tolerance),dispose(){},diagnostics:{mode:'serial',threads:1},
+  };
+  const measure=<T>(key:OptimizationPhase,fn:()=>T):T=>{const start=performance.now();try{return fn();}finally{profile[key]+=performance.now()-start;}};
+  const measureAsync=async<T>(key:OptimizationPhase,fn:()=>Promise<T>):Promise<T>=>{const start=performance.now();try{return await fn();}finally{profile[key]+=performance.now()-start;}};
+  runtime.onProgress?.({stage:'输出',completed:7,total:8,detail:'结构优化：生成独立路径候选'});
   // 只剔除已证明不存在实体材料的均值承托；真实填色、文字和所有轮廓继续受原护栏约束。
   const guardedParts=before.plan.parts.map(p=>({...p,paths:p.paths.filter(path=>!continuousMeanUnderlay(path,before.plan.palette))}));
-  const alternate=await buildOptimizationSnapshot(before,input.masks,baseTolerance),original=await backend.renderToPixels(before.svg,w,h);let accepted=before,revertedObjects=0,attempts=0;
+  const alternate=await measureAsync('snapshot',()=>buildOptimizationSnapshot(before,input.masks,baseTolerance)),original=runtime.rendered?.svg===before.svg?runtime.rendered.pixels:await measureAsync('renderOriginal',()=>backend.renderToPixels(before.svg,w,h));let accepted=before,revertedObjects=0,attempts=0;
+  runtime.onRendered?.(before.svg,original);
+  try{
   for(let attempt=0;attempt<STRUCTURE_OPTIMIZE_LIMITS.maxAttempts;attempt++){
     attempts++;const strength=2**-attempt,budget=tolerance*strength;
     const rejected=new Set<string>(),groups:string[][]=[];
     const updates=new Map<string,DrawingGeometry>(),paintUpdates=new Map<string,Pick<DrawingGeometry,'color'|'gradient'>>(),parts:DrawingPart[]=[];
+    const candidates=await measureAsync('candidatePaths',()=>optimizer.fit(before.plan.parts.flatMap(part=>part.paths),budget));
+    profile.parallel=optimizer.diagnostics;for(const key of ['refit','simplify','pathGuard'] as const)profile[key]+=candidates.times[key];
+    runtime.onProgress?.({stage:'输出',completed:7,total:8,detail:`结构优化：路径候选（${profile.parallel.mode==='parallel'?'并行 ×'+profile.parallel.threads:'串行'}${profile.parallel.reason?'，回退：'+profile.parallel.reason:''}）；逐对象回评`});
+    let offset=0;
     for(const part of before.plan.parts){
-      const optimized={...part,paths:part.paths.map(path=>{
-        const refitted=refitOptimizedPath(path,budget),simplified=simplifyAnchors(refitted,budget*.5);
-        // refitOptimizedPath 已逐对象验过同一预算；未再改变几何时不重复双向距离扫描。
-        if(simplified===refitted)return refitted;
-        const candidate={...refitted,...simplified};return guardPath(path,candidate,budget)?candidate:refitted;
-      })};
-      const merged=await mergeAdjacentObjects(absorbFragments(optimized,w,h,strength,layering).part,w,h,backend,budget,strength,layering),nearby=await mergeNearbyObjects(merged.part,w,h,backend,strength,budget,layering);
-      const continuous=groupContinuousFields(nearby.part,before.plan.palette,input,sourceLabels);
+      const optimized={...part,paths:candidates.paths.slice(offset,offset+part.paths.length)};offset+=part.paths.length;
+      const absorbed=measure('absorb',()=>absorbFragments(optimized,w,h,strength,layering));
+      const merged=await measureAsync('adjacent',()=>mergeAdjacentObjects(absorbed.part,w,h,backend,budget,strength,layering)),nearby=await measureAsync('nearby',()=>mergeNearbyObjects(merged.part,w,h,backend,strength,budget,layering));
+      const continuous=measure('continuous',()=>groupContinuousFields(nearby.part,before.plan.palette,input,sourceLabels));
       for(const [id,paint] of continuous.paints)paintUpdates.set(id,paint);
       for(const [id,geometry] of merged.updates)updates.set(id,geometry);groups.push(...merged.merged,...nearby.merged,...continuous.merged);parts.push(continuous.part);
     }
     // Worker 没有 DOMParser；宿主 runner 在写入候选前仍必须执行完整 auditSvg。
-    const plan={...before.plan,parts:exposeNearbyParts(parts,layering)};let svg=layeredSvg(plan),pixels=await backend.renderToPixels(svg,w,h);
+    const plan={...before.plan,parts:exposeNearbyParts(parts,layering)};let svg=layeredSvg(plan),pixels=await measureAsync('renderCandidate',()=>backend.renderToPixels(svg,w,h));
     if(pixels.width!==w||pixels.height!==h||pixels.rgba.length!==w*h*4)throw Error('优化栅格尺寸不一致');
-    let failures=guardRenderedObjects(guardedParts,original.rgba,pixels.rgba,w,h,budget,!before.plan.transparent,parts);
+    let failures=measure('guard',()=>guardRenderedObjects(guardedParts,original.rgba,pixels.rgba,w,h,budget,!before.plan.transparent,parts));
     const restored=new Set<string>();
     // 退回会重新暴露被遮挡的对象；同轮最多修复六批，再逐对象复查，不因第二批失败废弃安全简化。
     for(let pass=0;failures.size&&pass<6;pass++){
@@ -420,26 +445,28 @@ export async function optimizeStructure(before:StructuredRedrawResult,sources:Dr
       for(const id of failures)restored.add(id);
       before.plan.parts.forEach((part,i)=>{const current=new Map(parts[i].paths.map(p=>[p.id,p]));parts[i]={...parts[i],proximityGroups:parts[i].proximityGroups?.filter(g=>!g.some(id=>restored.has(id))),paths:part.paths.flatMap(p=>restored.has(p.id)?[p]:current.has(p.id)?[current.get(p.id)!]:[])};});
       for(const id of restored){rejected.add(id);updates.delete(id);paintUpdates.delete(id);}
-      plan.parts=exposeNearbyParts(parts,layering);svg=layeredSvg(plan);pixels=await backend.renderToPixels(svg,w,h);
-      failures=guardRenderedObjects(guardedParts,original.rgba,pixels.rgba,w,h,budget,!before.plan.transparent,parts);
+      plan.parts=exposeNearbyParts(parts,layering);svg=layeredSvg(plan);pixels=await measureAsync('renderCandidate',()=>backend.renderToPixels(svg,w,h));
+      failures=measure('guard',()=>guardRenderedObjects(guardedParts,original.rgba,pixels.rgba,w,h,budget,!before.plan.transparent,parts));
     }
     if(failures.size){revertedObjects=svgStructure(before.svg).paths;continue;}
     // 边界半透明像素可能不匹配任何纯色对象；全图另守不透明稿的透明针孔。
     if(!before.plan.transparent&&pixels.rgba.some((alpha,i)=>i%4===3&&alpha===0&&original.rgba[i]>0)){revertedObjects=svgStructure(before.svg).paths;continue;}
     const audit=typeof DOMParser==='undefined'?{ok:true}:auditSvg(svg);if(!audit.ok){revertedObjects=svgStructure(before.svg).paths;continue;}
     const white=(rgba:Uint8ClampedArray)=>{const p=rgba.slice();for(let i=0;i<p.length;i+=4){const a=p[i+3]/255;for(let c=0;c<3;c++)p[i+c]=Math.round(p[i+c]*a+255*(1-a));p[i+3]=255;}return p;};
-    const measured=pixelMetrics(white(input.rgba),white(pixels.rgba),w,h);
+    const measured=measure('metrics',()=>pixelMetrics(runtime.reference?.pixels??white(input.rgba),white(pixels.rgba),w,h,runtime.reference));
     if(measured.color.maeRGB>before.metrics.color.maeRGB+STRUCTURE_OPTIMIZE_LIMITS.maeIncrease){revertedObjects=svgStructure(before.svg).paths;continue;}
     const anchors=svgStructure(svg).anchors;
     accepted={...before,svg,plan,parts:resultParts(parts),metrics:{...before.metrics,...measured,anchors:{...before.metrics.anchors,total:anchors,byPart:parts.map(p=>({id:p.id,part:p.part,z:p.z!,anchors:p.paths.reduce((n,p)=>n+p.anchors.length,0),silhouetteAnchors:p.paths.filter(p=>p.role==='silhouette').reduce((n,p)=>n+p.anchors.length,0)}))}}};
-    if(sourceLabels){const checked=await checkCore(sourceLabels,pixels.rgba,plan.palette,plan.black,w,h,input.options?.computeDevice);accepted.metrics.core=checked.metrics;accepted.timings.compute=checked.report;}
+    if(sourceLabels){const checked=await measureAsync('core',()=>checkCore(sourceLabels,pixels.rgba,plan.palette,plan.black,w,h,input.options?.computeDevice));accepted.metrics.core=checked.metrics;accepted.timings.compute=checked.report;}
     // 缓存只更新已采用的并集轮廓，局部再拟合仍能使用同一源几何，不重新量化主色。
     for(const source of sources)source.geometries=source.geometries.map((g,i)=>{const id=`${source.id}-${g.role}-${i+1}`,next=updates.get(id)??g,paint=paintUpdates.get(id);return paint?{...next,...paint}:next;});
     const exposed=plan.parts;
     accepted.plan={...accepted.plan,parts:exposed};accepted.svg=layeredSvg(accepted.plan);accepted.parts=resultParts(exposed);
     accepted.metrics.anchors.byPart=exposed.map(p=>({id:p.id,part:p.part,z:p.z!,anchors:p.paths.reduce((n,p)=>n+p.anchors.length,0),silhouetteAnchors:p.paths.filter(p=>p.role==='silhouette').reduce((n,p)=>n+p.anchors.length,0)}));
-    revertedObjects=rejected.size;break;
+    runtime.onRendered?.(accepted.svg,pixels);revertedObjects=rejected.size;break;
   }
-  const elapsedMs=performance.now()-started;
+  }finally{optimizer.dispose();}
+  const elapsedMs=performance.now()-started;profile.total=elapsedMs;
+  runtime.onProgress?.({stage:'输出',completed:7,total:8,detail:`结构优化 ${(elapsedMs/1000).toFixed(2)} 秒（${profile.parallel.mode==='parallel'?'并行 ×'+profile.parallel.threads:'串行'}${profile.parallel.reason?'，回退：'+profile.parallel.reason:''}）`,optimization:profile});
   return {...accepted,optimization:{before:metric(before),after:metric(accepted),revertedObjects,elapsedMs,tolerance,attempts,active:'after',alternate}};
 }

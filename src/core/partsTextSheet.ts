@@ -1,8 +1,14 @@
-import type {PosterOcrCandidate, PosterSize, PosterText, QuickElementItem, QuickElementJob} from './types';
+import type {PosterOcrCandidate, PosterSize, PosterText, QuickElementItem, QuickElementJob, PartOcrReading} from './types';
 import {mergeOcrCandidates, textsFromOcr} from './poster/ocr';
 import type {PixelBounds} from './partsAssemble';
 
 export const PART_TEXT_MIN_CONFIDENCE=.6;
+export const PART_TEXT_SMALL_REPAIR_COVERAGE=.04;
+/** 路线与质量审阅分开；保持纯函数，调用方桩不必加载绘画服务或 store。 */
+export function partTextRepairPlan(policy:'auto'|'local'|undefined,coverage:number,blurred:boolean,hasModel:boolean) {
+  const large=coverage>PART_TEXT_SMALL_REPAIR_COVERAGE,localOnly=policy==='local';
+  return {local:localOnly||!large||!hasModel,model:!localOnly&&hasModel&&(large||blurred),review:large||blurred};
+}
 const bounds=(row:PosterOcrCandidate)=>{
   const x=Math.min(...row.polygon.map(p=>p[0])),y=Math.min(...row.polygon.map(p=>p[1]));
   return {x,y,w:Math.max(...row.polygon.map(p=>p[0]))-x,h:Math.max(...row.polygon.map(p=>p[1]))-y};
@@ -84,7 +90,12 @@ export function mergePartTextState(items:QuickElementItem[],box:QuickElementItem
     const mappedIds=new Map<string,string>();
     for(const t of c.texts){let id=t.id,n=1;while(ids.has(id))id=t.id+'@'+item.id+'-'+n++;ids.add(id);mappedIds.set(t.id,id);
       const [x,y,w,h]=t.sourceBox,[left,top]=map([x,y]);
-      texts.push({...sheetTextToOutput(t,old,dest,size),id,source:'sheet',sourceBox:[left,top,w*sx,h*sy],sourcePolygon:t.sourcePolygon.map(map)});
+      const conflict=t.partsOcrConflict,mapReading=(r:PartOcrReading)=>{
+        const [x,y,w,h]=r.sourceBox,[left,top]=map([x,y]);
+        return ocrReading({...sheetTextToOutput({...t,...r},old,dest,size),sourceBox:[left,top,w*sx,h*sy],sourcePolygon:r.sourcePolygon.map(map)});
+      };
+      texts.push({...sheetTextToOutput(t,old,dest,size),id,source:'sheet',sourceBox:[left,top,w*sx,h*sy],sourcePolygon:t.sourcePolygon.map(map),
+        ...(conflict?{partsOcrConflict:{...conflict,previous:mapReading(conflict.previous),incoming:mapReading(conflict.incoming)}}:{})});
     }
     for(const [key,colors] of Object.entries(c.colorCandidates??{})){let id=mappedIds.get(key)??key,n=1;while(colorCandidates[id])id=key+'@'+item.id+'-'+n++;colorCandidates[id]=colors;}
     ignored.push(...(c.ignored??[]).map(r=>({...r,polygon:r.polygon.map(map)})));
@@ -101,6 +112,45 @@ export function partTextOverlaps(a:PosterText['sourceBox'],b:PosterText['sourceB
   return area/Math.max(1,a[2]*a[3]+b[2]*b[3]-area)>=MERGED_TEXT_OVERLAP_IOU;
 }
 
+const manualCopy=(t:PosterText)=>t.textManual===true||t.confirmedText!==t.rawText||t.id.startsWith('manual-');
+const normalizedOcrCopy=(s:string)=>s.normalize('NFKC').replace(/\s/g,'').toLowerCase();
+function nearOcrCopy(a:string,b:string) {
+  const x=[...normalizedOcrCopy(a)],y=[...normalizedOcrCopy(b)],limit=Math.max(1,Math.min(3,Math.floor(Math.max(x.length,y.length)*.2)));
+  if(Math.min(x.length,y.length)<2||Math.abs(x.length-y.length)>limit)return false;
+  let row=Array.from({length:y.length+1},(_,i)=>i);
+  for(let i=0;i<x.length;i++){const next=[i+1];for(let j=0;j<y.length;j++)next.push(Math.min(next[j]+1,row[j+1]+1,row[j]+Number(x[i]!==y[j])));row=next;}
+  return row[y.length]<=limit;
+}
+function sameOcrLine(a:PosterText,b:PosterText) {
+  const area=overlapArea(a.sourceBox,b.sourceBox),iou=area/Math.max(1,a.sourceBox[2]*a.sourceBox[3]+b.sourceBox[2]*b.sourceBox[3]-area);
+  if(iou<.5||(a.orientation??'horizontal')!==(b.orientation??'horizontal')||(a.rotationDeg||0)!==(b.rotationDeg||0))return false;
+  const cross=a.orientation==='vertical'||Math.abs(a.rotationDeg||0)===90?0:1,size=cross+2;
+  return Math.abs(a.sourceBox[cross]+a.sourceBox[size]-b.sourceBox[cross]-b.sourceBox[size])<=.2*Math.max(a.sourceBox[size],b.sourceBox[size]);
+}
+function ocrReading(t:PosterText):PartOcrReading {
+  const {rawText,confirmedText,confidence,sourceBox,sourcePolygon,orientation,rotationDeg,fontSizePx,lineHeightPx,baselinePx,transform,partsOcrOrigin,partsOcrClipped}=t;
+  return {rawText,confirmedText,confidence,sourceBox,sourcePolygon,orientation,rotationDeg,fontSizePx,lineHeightPx,baselinePx,transform,partsOcrOrigin,partsOcrClipped};
+}
+/** 仅同一行且少数字符不同才仲裁。人工校对永远优先；其次避免裁切边缘；
+ *  两份置信度都已知且相差至少 0.08 才按置信度选，否则优先整图上下文，同范围保留较早识别。
+ *  不按某张夹具纠字；包含关系仍走 P17 的完整行补回规则，不截短旧文案。 */
+export function resolvePartOcrConflict(old:PosterText,next:PosterText):PosterText|undefined {
+  const a=normalizedOcrCopy(old.rawText),b=normalizedOcrCopy(next.rawText);
+  if(a===b||a.includes(b)||b.includes(a)||!sameOcrLine(old,next)||!nearOcrCopy(a,b))return;
+  let selected:'previous'|'incoming'='previous',reason:NonNullable<PosterText['partsOcrConflict']>['reason']='context';
+  if(manualCopy(old))reason='manual';
+  else if(!!old.partsOcrClipped!==!!next.partsOcrClipped){selected=old.partsOcrClipped?'incoming':'previous';reason='crop-edge';}
+  else if(old.confidence!==null&&next.confidence!==null&&Math.abs(old.confidence-next.confidence)>=.08){selected=next.confidence>old.confidence?'incoming':'previous';reason='confidence';}
+  else if(next.partsOcrOrigin==='sheet'&&old.partsOcrOrigin!=='sheet')selected='incoming';
+  return {...old,...(selected==='incoming'?ocrReading(next):{}),partsOcrConflict:{previous:ocrReading(old),incoming:ocrReading(next),selected,reason}};
+}
+/** 明确点选另一份视作人工校对；ID、字体、颜色继续承接，不静默重新 OCR。 */
+export function useAlternatePartOcrReading(t:PosterText):PosterText {
+  const conflict=t.partsOcrConflict;if(!conflict)return t;
+  const selected=conflict.selected==='previous'?'incoming':'previous';
+  return {...t,...conflict[selected],textManual:true,partsOcrConflict:{...conflict,selected,reason:'manual-choice'}};
+}
+
 /** 完整行只补回未经改文案的截断几何；已有字体、颜色、字距及校对状态不变。 */
 export function supplementPartTextLines(previous:PosterText[],incoming:PosterText[]) {
   const texts:PosterText[]=[],fresh:PosterText[]=[],refit=new Set<string>(),removed=new Set<string>(),seen=new Set<string>();
@@ -108,16 +158,19 @@ export function supplementPartTextLines(previous:PosterText[],incoming:PosterTex
   // 仅处理未改文案且框完全相同的重复；同文异位和用户校对过文案的行保留。
   for(const old of previous){
     const raw=old.rawText.trim(),key=JSON.stringify([raw,old.sourceBox]);
-    if(raw&&old.confirmedText===old.rawText){if(seen.has(key)){removed.add(old.id);continue;}seen.add(key);}
+    if(raw&&!manualCopy(old)){if(seen.has(key)){removed.add(old.id);continue;}seen.add(key);}
     texts.push(old);
   }
   for(const next of incoming){
     const covered=texts.map((old,index)=>({old,index})).filter(({old})=>!removed.has(old.id)&&(partTextOverlaps(old.sourceBox,next.sourceBox)||coveredRatio(old.sourceBox,next.sourceBox)>=MERGED_TEXT_CONTAINMENT_RATIO));
     if(!covered.length){fresh.push(next);continue;}
+    const conflicts=covered.flatMap(({old,index})=>{const text=resolvePartOcrConflict(old,next);return text?[{old,index,text}]:[];})
+      .sort((a,b)=>coveredRatio(b.old.sourceBox,next.sourceBox)-coveredRatio(a.old.sourceBox,next.sourceBox));
+    if(conflicts.length){const {old,index,text}=conflicts[0];texts[index]=text;if(text.partsOcrConflict?.selected==='incoming')refit.add(old.id);continue;}
     const after=next.rawText.trim(),matches=covered.filter(({old})=>{
       const before=old.rawText.trim();
       // 必须是新完整行内的原文；不能因位置覆盖就吞掉无关行或截短更长的旧文案。
-      return old.confirmedText===old.rawText&&!!before&&!!after&&after.includes(before)&&
+      return !manualCopy(old)&&!!before&&!!after&&after.includes(before)&&
         (before===after||next.sourceBox[2]*next.sourceBox[3]/Math.max(1,old.sourceBox[2]*old.sourceBox[3])>MERGED_TEXT_EXPAND_AREA_RATIO);
     });
     if(!matches.length)continue;
@@ -125,7 +178,7 @@ export function supplementPartTextLines(previous:PosterText[],incoming:PosterTex
     const [{old,index},...absorbed]=matches;
     if(next.sourceBox[2]*next.sourceBox[3]/Math.max(1,old.sourceBox[2]*old.sourceBox[3])>MERGED_TEXT_EXPAND_AREA_RATIO){
       texts[index]={...old,rawText:next.rawText,confirmedText:next.confirmedText,sourceBox:next.sourceBox,sourcePolygon:next.sourcePolygon,confidence:next.confidence,
-        orientation:next.orientation,rotationDeg:next.rotationDeg,fontSizePx:next.fontSizePx,lineHeightPx:next.lineHeightPx,baselinePx:next.baselinePx,transform:next.transform};refit.add(old.id);
+        orientation:next.orientation,rotationDeg:next.rotationDeg,fontSizePx:next.fontSizePx,lineHeightPx:next.lineHeightPx,baselinePx:next.baselinePx,transform:next.transform,partsOcrOrigin:next.partsOcrOrigin,partsOcrClipped:next.partsOcrClipped};refit.add(old.id);
     }
     for(const {old} of absorbed){removed.add(old.id);refit.delete(old.id);}
   }

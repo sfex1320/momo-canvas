@@ -37,10 +37,10 @@ export function gradientCoreBarriers(flags:Uint8Array,w:number,h:number):Uint8Ar
 }
 function kmeans(hist: Map<number,{n:number;rgb:number[];lab:number[]}>,k: number){
   const rows=[...hist.values()],means=[rows.reduce((a,b)=>b.n>a.n?b:a).lab.slice()];
-  while(means.length<k){let best=rows[0],score=-1;for(const r of rows){const s=Math.min(...means.map(m=>sq(m,r.lab)))*Math.sqrt(r.n);if(s>score){score=s;best=r;}}means.push(best.lab.slice());}
+  while(means.length<k){let best=rows[0],score=-1;for(const r of rows){let nearest=Infinity;for(const m of means)nearest=Math.min(nearest,sq(m,r.lab));const s=nearest*Math.sqrt(r.n);if(s>score){score=s;best=r;}}means.push(best.lab.slice());}
   let assignments: number[]=[];
   for(let iter=0;iter<30;iter++){
-    const sums=means.map(()=>[0,0,0,0]);assignments=rows.map(r=>{const ds=means.map(m=>sq(m,r.lab)),id=ds.indexOf(Math.min(...ds));for(let j=0;j<3;j++)sums[id][j]+=r.lab[j]*r.n;sums[id][3]+=r.n;return id;});
+    const sums=means.map(()=>[0,0,0,0]);assignments=rows.map(r=>{let id=0,distance=Infinity;for(let i=0;i<means.length;i++){const d=sq(means[i],r.lab);if(d<distance){distance=d;id=i;}}for(let j=0;j<3;j++)sums[id][j]+=r.lab[j]*r.n;sums[id][3]+=r.n;return id;});
     let shift=0;for(let i=0;i<k;i++)if(sums[i][3]){const m=sums[i].slice(0,3).map(v=>v/sums[i][3]);shift+=sq(m,means[i]);means[i]=m;}if(shift<.001)break;
   }
   let error=0,n=0;for(let i=0;i<rows.length;i++){error+=sq(rows[i].lab,means[assignments[i]])*rows[i].n;n+=rows[i].n;}
@@ -51,17 +51,22 @@ function kmeans(hist: Map<number,{n:number;rgb:number[];lab:number[]}>,k: number
 export function purify(rgba: NumericArray,w: number,h: number,options: {flatDelta?:number;colorCount?:number}={}): Purified{
   const hist=new Map<number,{n:number;rgb:number[];lab:number[]}>(),labs=new Float32Array(w*h*3),rgb=new Uint8Array(w*h*3),stable=new Uint8Array(w*h);
   let transparent=false;
+  // 同一8位源RGB共享Lab；浮点输入保留逐像素原公式，缓存仅存在于本次主色计算。
+  const byteSource=rgba instanceof Uint8Array||rgba instanceof Uint8ClampedArray,sourceLabs=new Map<number,number[]>();
   for(let i=0;i<w*h;i++){
     if(rgba[i*4+3]<255)transparent=true;
-    const c=[0,1,2].map(j=>rgba[i*4+j]);rgb.set(c,i*3);labs.set(rgbToLab(c),i*3);
+    const r=rgba[i*4],g=rgba[i*4+1],b=rgba[i*4+2],key=r*65536+g*256+b;rgb[i*3]=r;rgb[i*3+1]=g;rgb[i*3+2]=b;
+    let lab=byteSource?sourceLabs.get(key):undefined;
+    if(!lab){lab=rgbToLab([r,g,b]);if(byteSource){if(sourceLabs.size>=32768)sourceLabs.clear();sourceLabs.set(key,lab);}}
+    labs.set(lab,i*3);
   }
   let stableCount=0;
   for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
-    const i=y*w+x;if(rgba[i*4+3]<128)continue;const c=labs.subarray(i*3,i*3+3);let max=0;for(const d of [-1,1,-w,w])max=Math.max(max,sq(c,labs.subarray((i+d)*3,(i+d)*3+3)));
+    const i=y*w+x;if(rgba[i*4+3]<128)continue;let max=0;for(const d of [-1,1,-w,w]){let sum=0;for(let c=0;c<3;c++)sum+=(labs[i*3+c]-labs[(i+d)*3+c])**2;max=Math.max(max,sum);}
     if(max>(options.flatDelta??3)**2)continue;stable[i]=1;stableCount++;
-    const color=Array.from(rgb.subarray(i*3,i*3+3)),key=(color[0]>>2)*65536+(color[1]>>2)*256+(color[2]>>2);if(!hist.has(key))hist.set(key,{n:0,rgb:color,lab:rgbToLab(color)});hist.get(key)!.n++;
+    const key=(rgb[i*3]>>2)*65536+(rgb[i*3+1]>>2)*256+(rgb[i*3+2]>>2);let row=hist.get(key);if(!row){const color=[rgb[i*3],rgb[i*3+1],rgb[i*3+2]];row={n:0,rgb:color,lab:rgbToLab(color)};hist.set(key,row);}row.n++;
   }
-  if(hist.size<3){for(let i=0;i<w*h;i++){if(rgba[i*4+3]<128)continue;const c=Array.from(rgb.subarray(i*3,i*3+3)),key=c[0]*65536+c[1]*256+c[2];if(!hist.has(key))hist.set(key,{n:0,rgb:c,lab:rgbToLab(c)});hist.get(key)!.n++;}}
+  if(hist.size<3){for(let i=0;i<w*h;i++){if(rgba[i*4+3]<128)continue;const key=rgb[i*3]*65536+rgb[i*3+1]*256+rgb[i*3+2];let row=hist.get(key);if(!row){const c=[rgb[i*3],rgb[i*3+1],rgb[i*3+2]];row={n:0,rgb:c,lab:rgbToLab(c)};hist.set(key,row);}row.n++;}}
   if(!hist.size)throw Error('原图没有 Alpha≥128 的可见前景，无法拟合矢量部件');
   if(options.colorCount!==undefined&&(!Number.isInteger(options.colorCount)||options.colorCount<2||options.colorCount>32))throw Error('颜色数必须为2–32的整数');
   const candidates=[];for(let k=options.colorCount??Math.min(3,hist.size);k<=(options.colorCount??Math.min(6,hist.size));k++)candidates.push({k,...kmeans(hist,k)});
@@ -72,7 +77,7 @@ export function purify(rgba: NumericArray,w: number,h: number,options: {flatDelt
   }
   const colors=chosen.colors.sort((a,b)=>rgbToLab(b)[0]-rgbToLab(a)[0]),paletteLabs=colors.map(rgbToLab),labels=new Int16Array(w*h),coverages=colors.map(()=>new Float32Array(w*h)),counts=colors.map(()=>0);let mixedPixels=0;
   // RGB 重复值共享最近主色，保留首个同距离候选；只缓存8位源像素，浮点输入沿用逐点计算。
-  const nearest=new Int16Array(w*h),minimum=new Float64Array(w*h),memo=new Map<number,{id:number;distance:number}>(),byteSource=rgba instanceof Uint8Array||rgba instanceof Uint8ClampedArray;
+  const nearest=new Int16Array(w*h),minimum=new Float64Array(w*h),memo=new Map<number,{id:number;distance:number}>();
   for(let i=0;i<w*h;i++){
     const key=rgb[i*3]*65536+rgb[i*3+1]*256+rgb[i*3+2];let next=byteSource?memo.get(key):undefined;
     if(!next){let id=0,distance=Infinity;const lab=labs.subarray(i*3,i*3+3);for(let c=0;c<paletteLabs.length;c++){const d=sq(paletteLabs[c],lab);if(d<distance){id=c;distance=d;}}
@@ -87,9 +92,9 @@ export function purify(rgba: NumericArray,w: number,h: number,options: {flatDelt
     if(minimum[i]>3**2){
       let neighbors=0;const x=i%w,y=Math.floor(i/w);for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)if(x+dx>=0&&x+dx<w&&y+dy>=0&&y+dy<h)neighbors|=1<<nearest[(y+dy)*w+x+dx];
       if(neighbors&(neighbors-1)){
-        const c=Array.from(rgb.subarray(i*3,i*3+3));
+        const c=[rgb[i*3],rgb[i*3+1],rgb[i*3+2]];
         for(const {a,b,d,length} of pairs){if(!(neighbors&(1<<a))||!(neighbors&(1<<b)))continue;
-          const t=clamp(c.reduce((n,v,j)=>n+(v-colors[a][j])*d[j],0)/length),fit=colors[a].map((v,j)=>v+d[j]*t),err=sq(fit,c);
+          let projection=0;for(let j=0;j<3;j++)projection+=(c[j]-colors[a][j])*d[j];const t=clamp(projection/length);let err=0;for(let j=0;j<3;j++)err+=(colors[a][j]+d[j]*t-c[j])**2;
           if(t>.015&&t<.985&&err<best){best=err;pair={a,b,t};}
         }
       }
@@ -163,13 +168,16 @@ export function distanceTransform(mask: NumericArray,w: number,h: number,padBack
   for(let x=1;x<=w;x++){for(let y=0;y<ph;y++)column[y]=tmp[y*pw+x];const r=edt1(column,result,sites,breaks);for(let y=1;y<=h;y++)d[(y-1)*w+x-1]=Math.sqrt(r[y]);}return d;
 }
 export function skeletonize(mask: NumericArray,w: number,h: number){
-  const m=Uint8Array.from(mask),at=(x: number,y: number)=>x>=0&&y>=0&&x<w&&y<h?m[y*w+x]:0;
+  const m=Uint8Array.from(mask),remove=new Int32Array(w*h);
+  // 两个子迭代仍完整扫描原网格，统一删除；仅复用删除缓冲并消除逐像素邻接数组。
   let changed=true;while(changed){changed=false;for(let phase=0;phase<2;phase++){
-    const remove=[];for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(at(x,y)){
-      const p=[at(x,y-1),at(x+1,y-1),at(x+1,y),at(x+1,y+1),at(x,y+1),at(x-1,y+1),at(x-1,y),at(x-1,y-1)],b=p.reduce((a,b)=>a+b,0),a=p.reduce((s,v,i)=>s+(!v&&p[(i+1)%8]?1:0),0);
+    let count=0;for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x;if(!m[i])continue;
+      const n=y>0?m[i-w]:0,ne=y>0&&x<w-1?m[i-w+1]:0,e=x<w-1?m[i+1]:0,se=y<h-1&&x<w-1?m[i+w+1]:0;
+      const s=y<h-1?m[i+w]:0,sw=y<h-1&&x>0?m[i+w-1]:0,west=x>0?m[i-1]:0,nw=y>0&&x>0?m[i-w-1]:0;
+      const b=n+ne+e+se+s+sw+west+nw,a=Number(!n&&!!ne)+Number(!ne&&!!e)+Number(!e&&!!se)+Number(!se&&!!s)+Number(!s&&!!sw)+Number(!sw&&!!west)+Number(!west&&!!nw)+Number(!nw&&!!n);
       if(b<2||b>6||a!==1)continue;
-      if(phase===0?p[0]*p[2]*p[4]===0&&p[2]*p[4]*p[6]===0:p[0]*p[2]*p[6]===0&&p[0]*p[4]*p[6]===0)remove.push(y*w+x);
-    }for(const i of remove)m[i]=0;if(remove.length)changed=true;
+      if(phase===0?n*e*s===0&&e*s*west===0:n*e*west===0&&n*s*west===0)remove[count++]=i;
+    }for(let j=0;j<count;j++)m[remove[j]]=0;if(count)changed=true;
   }}return m;
 }
 export function skeletonGraph(skeleton: Uint8Array,w: number,h: number): SkeletonGraph{

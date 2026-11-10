@@ -1,3 +1,4 @@
+const { agentEvidenceDir, readAgentFixture, readAgentFixtureSync } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 // 真实生命周期与交付门；夹具只读，文件/模型使用内存桩并禁网。
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -11,8 +12,8 @@ globalThis.fetch=deny;
 for(const name of ['node:http','node:https']){require(name).request=deny;require(name).get=deny;}
 require('node:net').Socket.prototype.connect=deny;require('node:tls').connect=deny;
 const check=async(name,fn)=>{try{await fn();passed++;console.log('PASS '+name);}catch(e){failed++;console.error('FAIL '+name+': '+e.stack);}};
-const fixturePath='G:/Project/momo智能画布/work/agent-runs/20261103-codex-runtime/fixtures/agent-runtime-run5-board-criterion.json';
-const hash=bytes=>createHash('sha256').update(bytes).digest('hex'),fixtureBytes=readFileSync(fixturePath);
+const fixturePath=(process.cwd()+"/work/agent-runs/20261103-codex-runtime/fixtures/agent-runtime-run5-board-criterion.json");
+const hash=bytes=>createHash('sha256').update(bytes).digest('hex'),fixtureBytes=readAgentFixtureSync(fixturePath);
 assert.equal(hash(fixtureBytes),'6f1fce08ab0166082fc1f5c1fd5e83d81682d5349929d4a7ff15b7bf5b9e368c');
 const savedRun=JSON.parse(fixtureBytes).v1.find(r=>r.id==='agent_sbAQb1MaKJujK6');assert.ok(savedRun);
 const hostDir=resolve('src/core/agentRuntime'),mocks={
@@ -33,7 +34,7 @@ const hostDir=resolve('src/core/agentRuntime'),mocks={
  './goalSupervisorHost':'export const continueAgentGoalSupervision=async()=>{throw Error("禁止真实总控")};',
 };
 const byPath=new Map(Object.entries(mocks).map(([p,contents])=>[resolve(hostDir,p),contents]));
-const built=await build({stdin:{contents:`export * from './src/core/agentRuntime/goalLifecycleHost.ts';export * from './src/core/agentRuntime/goalPlan.ts';export * from './src/core/agentRuntime/goalDeliveryEvidence.ts';`,resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',write:false,logLevel:'silent',plugins:[{name:'禁网宿主边界',setup(b){
+const built=await build({logLimit:0,loader:{'.md':'text'},stdin:{contents:`export * from './src/core/agentRuntime/goalLifecycleHost.ts';export * from './src/core/agentRuntime/goalPlan.ts';export * from './src/core/agentRuntime/goalDeliveryEvidence.ts';`,resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',write:false,logLevel:'error',plugins:[{name:'禁网宿主边界',setup(b){
  b.onResolve({filter:/^\./},a=>{const path=resolve(a.resolveDir,a.path).replace(/\.tsx?$/,'');return byPath.has(path)&&(!path.endsWith('modelMeta')||a.importer.replaceAll('\\','/').endsWith('/goalLifecycleHost.ts'))?{path,namespace:'stub'}:undefined;});
  b.onLoad({filter:/.*/,namespace:'stub'},a=>({contents:byPath.get(a.path),loader:'ts',resolveDir:hostDir}));
 }}]});
@@ -118,5 +119,5 @@ await check('完整证据包保留board行，缺证据/缺逐项判断/不足最
  const noAsset=api.buildAgentGoalDeliveryEvidence(f.run,{...ctx,assets:[]});assert.equal(noAsset.rows.find(r=>r.id==='req-extra-3').candidateIds.length,0);assert.equal(api.resolveAgentGoalDeliveryEvidence(f.run,noAsset,noAsset,decision(noAsset)).ready,false);
  f.run.goalSupervisor.deliverables.find(d=>d.id==='req-extra-3').minCount=2;const two=api.buildAgentGoalDeliveryEvidence(f.run,ctx),result=api.resolveAgentGoalDeliveryEvidence(f.run,two,two,decision(two));assert.equal(result.ready,false);assert.ok(result.todo.some(s=>s.includes('req-extra-3')&&s.includes('数量不足2')));
 });
-await check('夹具哈希不变且网络调用为零',()=>{assert.equal(hash(readFileSync(fixturePath)),hash(fixtureBytes));assert.equal(network,0);});
+await check('夹具哈希不变且网络调用为零',()=>{assert.equal(hash(readAgentFixtureSync(fixturePath)),hash(fixtureBytes));assert.equal(network,0);});
 console.log(JSON.stringify({passed,failed,network}));if(failed)process.exitCode=1;

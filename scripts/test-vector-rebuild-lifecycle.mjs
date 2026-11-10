@@ -8,7 +8,7 @@ import http from 'node:http';
 import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 const source=process.argv[2]??path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
-const dir=process.env.VECTOR_REBUILD_EVIDENCE_DIR??path.join(source,'work/agent-runs/20261021-vector-rebuild');
+const dir=process.env.MOMO_QA_EVIDENCE??process.env.VECTOR_REBUILD_EVIDENCE_DIR??path.join(source,'work/agent-runs/20261021-vector-rebuild');
 await fs.mkdir(dir,{recursive:true});
 const req=createRequire(path.join(source,'package.json'));
 const {build}=createRequire(req.resolve('vite/package.json'))('esbuild');
@@ -18,6 +18,8 @@ const bytesA=await sharp({create:{width:20,height:20,channels:4,background:{r:25
 const bytesB=await sharp({create:{width:20,height:20,channels:4,background:{r:160,g:60,b:25,alpha:1}}}).png().toBuffer();
 const sha=createHash('sha256').update(bytesA).digest('hex');
 const mock={
+  // P18：本用例保留原范围，新文字宿主独立隔离；启用即失败，禁止模型调用。
+  "vectorRebuild/structuredText":"export const structuredTextAvailability=async()=>({ready:false,lamaReady:false,fonts:[],message:\"本隔离用例不启用真字体\"});export async function prepareStructuredTextForRun(_pixels,_source,config){if(config?.textMode===\"font\")throw Error(\"本隔离用例禁止真字体任务\");return{};}export const recognizeStructuredText=async()=>{throw Error(\"本隔离用例禁止OCR\");};export const prepareStructuredTextInput=recognizeStructuredText;",
  'stores/boardStore':'export const useBoard={getState:()=>globalThis.__q.board.getState(),subscribe:fn=>globalThis.__q.board.subscribe(fn)};',
  'stores/uiStore':'export const toast=()=>{};export const pushError=(...v)=>globalThis.__q.errors.push(v);export const useUi={getState:()=>({})};',
  'services/posterLocal':'export async function recognizePoster(src,signal){const q=globalThis.__q;q.ocrSrc=src;await q.ocrGate?.promise;signal.throwIfAborted();return [{text:"AB",confidence:.99,polygon:[[2,2],[16,2],[16,10],[2,10]]}];}export const posterFonts=async()=>[];',

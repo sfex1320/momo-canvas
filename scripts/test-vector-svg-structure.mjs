@@ -5,7 +5,7 @@ import fs from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
 import {build,loadCore,backend} from './vector-structured-test-utils.mjs';
 const b=await build({stdin:{contents:"export * from './src/core/vectorRebuild/structured/svgObjects';export * from './src/core/vectorRebuild/structured/interiorPaint';export * from './src/core/vectorRebuild/structuredCandidate';export {StructuredRefitSessions} from './src/core/vectorRebuild/structured/refit';",resolveDir:process.cwd()},bundle:true,write:false,format:'esm',platform:'node'});
-const file='work/build-cache/svg-structure/objects-test.mjs';await fs.mkdir('work/build-cache/svg-structure',{recursive:true});await fs.writeFile(file,b.outputFiles[0].text);
+const cache=process.env.MOMO_QA_CACHE??'work/build-cache/svg-structure';const file=cache+'/objects-test.mjs';await fs.mkdir(cache,{recursive:true});await fs.writeFile(file,b.outputFiles[0].text);
 const {splitPaint,absolutePath,paintGroups,partGroupId,fitInteriorPaint,StructuredRefitSessions,compactStructuredResult,validateStructured,structuredSvg}=await import(pathToFileURL(file).href),api=await loadCore();
 const rect=(x,y,w,h)=>`M${x},${y}L${x+w},${y}L${x+w},${y+h}L${x},${y+h}Z`;
 const paint=d=>({d,fill:'#181818',stroke:'none',width:0});

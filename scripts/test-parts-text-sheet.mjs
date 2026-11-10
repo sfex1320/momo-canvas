@@ -4,7 +4,7 @@ import {existsSync} from 'node:fs';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
-const dir=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/parts-workflow-20261104/p9c/unit');await mkdir(dir,{recursive:true});
+const dir=resolve(process.env.MOMO_QA_EVIDENCE??"work/build-cache/qa/test-parts-text-sheet");await mkdir(dir,{recursive:true});
 const entry=`export * from './src/core/partsPrompt';export * from './src/core/quickElementRules';export {partSvgText} from './src/core/partsVector';export {textData} from './src/core/poster/export';${existsSync('src/core/partsTextSheet.ts')?"export * from './src/core/partsTextSheet';":''}`;
 const bundle=await build({stdin:{contents:entry,resolveDir:process.cwd()},bundle:true,platform:'node',format:'esm',write:false,plugins:[{name:'隔离业务',setup(b){b.onResolve({filter:/stores\/|services\/|runControl|nodeEdit|quickElements$|vectorRebuild\/store|maskCanvas/},a=>({path:a.path,namespace:'stub'}));b.onLoad({filter:/.*/,namespace:'stub'},()=>({contents:'export const useBoard={};export const useUi={};export const useLocalGguf={};export const loadImg=()=>{};export const readVectorDraft=()=>{};',loader:'js'}));}}]});
 const q=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64'));

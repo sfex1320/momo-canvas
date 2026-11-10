@@ -1,3 +1,4 @@
+const { agentEvidenceDir, readAgentFixture, readAgentFixtureSync } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 // 只读真实run5；宿主文件/模型使用内存桩，禁止网络，不代表真实视觉验收。
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -11,7 +12,7 @@ globalThis.fetch=deny;
 for(const name of ['node:http','node:https']){require(name).request=deny;require(name).get=deny;}
 require('node:net').Socket.prototype.connect=deny;require('node:tls').connect=deny;
 const check=async(name,fn)=>{try{await fn();passed++;console.log('PASS '+name);}catch(e){failed++;console.error('FAIL '+name+': '+e.stack);}};
-const fixturePath='G:/Project/momo智能画布/work/agent-runs/20261103-codex-runtime/fixtures/agent-runtime-run5-evidence.json',fixtureBytes=readFileSync(fixturePath),hash=b=>createHash('sha256').update(b).digest('hex');
+const fixturePath=(process.cwd()+"/work/agent-runs/20261103-codex-runtime/fixtures/agent-runtime-run5-evidence.json"),fixtureBytes=readAgentFixtureSync(fixturePath),hash=b=>createHash('sha256').update(b).digest('hex');
 const saved=JSON.parse(fixtureBytes).v1.find(r=>r.id==='agent_sbAQb1MaKJujK6'),hostDir=resolve('src/core/agentRuntime');
 const mocks={
  './store':'export const getAgentRun=()=>{throw Error("禁止真实Store")};export const changeAgentRun=async()=>{throw Error("禁止真实写入")};export const loadAgentRuns=async()=>{};export const useAgentRuns={getState:()=>({runs:[]})};',
@@ -31,7 +32,7 @@ const mocks={
  './goalSupervisorHost':'export const continueAgentGoalSupervision=async()=>{throw Error("禁止真实总控")};',
 };
 const byPath=new Map(Object.entries(mocks).map(([p,contents])=>[resolve(hostDir,p),contents]));
-const built=await build({stdin:{contents:['goalDeliveryEvidence','goalDeliveryProtocol','goalPlan','goalLifecycleHost','reusedAssetEvidence','fingerprint'].map(n=>`export * from './src/core/agentRuntime/${n}.ts';`).join('\n'),resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',write:false,logLevel:'silent',plugins:[{name:'禁网宿主边界',setup(b){
+const built=await build({logLimit:0,loader:{'.md':'text'},stdin:{contents:['goalDeliveryEvidence','goalDeliveryProtocol','goalPlan','goalLifecycleHost','reusedAssetEvidence','fingerprint'].map(n=>`export * from './src/core/agentRuntime/${n}.ts';`).join('\n'),resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',write:false,logLevel:'error',plugins:[{name:'禁网宿主边界',setup(b){
  b.onResolve({filter:/^\./},a=>{const path=resolve(a.resolveDir,a.path).replace(/\.tsx?$/,'');return byPath.has(path)&&(!path.endsWith('modelMeta')||a.importer.replaceAll('\\','/').endsWith('/goalLifecycleHost.ts'))?{path,namespace:'stub'}:undefined;});
  b.onLoad({filter:/.*/,namespace:'stub'},a=>({contents:byPath.get(a.path),loader:'ts',resolveDir:hostDir}));
 }}]});
@@ -119,5 +120,5 @@ await check('归档complete按自身请求映射，旧包不重建且指纹与�
  // 无候选的旧请求即便当前已可重建媒体，也不能套用新包指纹补全历史决定。
  const old=structuredClone(p);for(const row of old.rows.filter(r=>goalRows.includes(r.id)))row.candidateIds=[];old.sourceFingerprint=api.agentFingerprint(api.agentGoalDeliveryPacketCore(old));assert.equal(api.materializeAgentGoalDeliveryAssessment(old,raw).ready,false);
 });
-await check('夹具逐字节不变且网络调用为零',()=>{assert.equal(hash(readFileSync(fixturePath)),hash(fixtureBytes));assert.equal(network,0);});
+await check('夹具逐字节不变且网络调用为零',()=>{assert.equal(hash(readAgentFixtureSync(fixturePath)),hash(fixtureBytes));assert.equal(network,0);});
 console.log(JSON.stringify({passed,failed,network}));if(failed)process.exitCode=1;

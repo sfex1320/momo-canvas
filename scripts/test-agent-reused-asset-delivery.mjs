@@ -1,15 +1,16 @@
+const { agentEvidenceDir, readAgentFixture } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {inflateSync} from 'node:zlib';
 const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
-const built=await build({stdin:{contents:"export * from './src/core/agentRuntime/goalPlan.ts';export * from './src/core/agentRuntime/goalDelivery.ts';export * from './src/core/agentRuntime/assetTools.ts';export * from './src/core/agentRuntime/reusedAssetEvidence.ts'",resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',write:false});
+const built=await build({logLimit:0,loader:{'.md':'text'},stdin:{contents:"export * from './src/core/agentRuntime/goalPlan.ts';export * from './src/core/agentRuntime/goalDelivery.ts';export * from './src/core/agentRuntime/assetTools.ts';export * from './src/core/agentRuntime/reusedAssetEvidence.ts'",resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',write:false});
 const module={exports:{}};new Function('module','exports','require',built.outputFiles[0].text)(module,module.exports,require);const api=module.exports;
 const fixture=()=>{const goal='编写剧本，复用已有资产到画布，规范排版整个画布';const text={id:'script',nodeId:'script-node',kind:'llmText',status:'succeeded',outputFingerprint:'text',outputAssetIds:[],quality:[],attempts:[{id:'a',status:'done',textOutput:'实际正文'}]};const run={id:'run',boardId:'board',conversationId:'conversation',mode:'autonomous',goal,tasks:[text],goalSupervisor:{enabled:true,manifestFrozen:true,deliverables:[{id:'full-goal',kind:'goal',required:true},{id:'assets',kind:'assets',sourceText:'复用已有资产到画布',minCount:1,required:true}],toolReceipts:[]}};return{run,text};};
 const fake=fixture();assert.equal(api.verifyAgentGoalCompletion(fake.run,[{deliverableId:'full-goal',taskIds:['script'],evidence:'正文'},{deliverableId:'assets',taskIds:['script'],evidence:'用正文假覆盖资产'}]).ok,false,'只成功正文不得冒充真实复用资产');
 console.log('PASS 复用资产不能被正文假覆盖');
-const out=path.resolve('work/evidence/reused-assets');await fs.mkdir(out,{recursive:true});
+const out=agentEvidenceDir('reused-asset-delivery');await fs.mkdir(out,{recursive:true});
 const bytes=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aP3UAAAAASUVORK5CYII=','base64'),file=path.join(out,'source.png');await fs.writeFile(file,bytes);
 const url=()=>`data:image/png;base64,${bytes.toString('base64')}`,asset={id:'old-asset',kind:'image',name:'已有素材',path:file,mime:'image/png',size:bytes.length,source:'import',boardId:'board',agentRun:{runId:'old-run',taskId:'old-task',attemptId:'old-attempt'}},originalOwner=structuredClone(asset.agentRun);
 const state={conversationId:'conversation',board:{loaded:true,activeId:'board',nodes:[],edges:[]},assets:{loaded:true,items:[asset],trash:[],folders:[]}};

@@ -6,7 +6,7 @@ import http from 'node:http';
 import {measureModes} from './qa/parts-p5b-contrast.mjs';
 const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
 const {chromium}=require(join(process.env.MOMO_QA_NODE_MODULES,'playwright'));
-const dir=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/parts-workflow-20261104/p11-w4/text-vector');await mkdir(dir,{recursive:true});
+const dir=resolve(process.env.MOMO_QA_EVIDENCE??"work/build-cache/qa/test-parts-text-vector-runtime");await mkdir(dir,{recursive:true});
 const source=`
 import React from 'react';import {createRoot} from 'react-dom/client';
 import {useBoard} from './src/core/stores/boardStore';import {useUi} from './src/core/stores/uiStore';
@@ -138,7 +138,7 @@ try {
 
  const selected=await page.evaluate(()=>{const q=window.fixture,j=q.job(),item=j.items[0],svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100"><path d="M0 0H200V100H0Z" fill="#123456"/></svg>';const draft={schemaVersion:1,id:'qa-selected-vector',nodeId:q.partVectorTargetId('source','A'),boardId:j.boardId,execution:'done',source:{src:item.result.src,hash:'qa-fixture',width:200,height:100,revision:j.revision},selectedCandidateId:'selected',candidates:[{id:'other',engine:'smart-vector',width:200,height:100,quality:{status:'NEEDS_REVIEW'},svg:svg.replace('#123456','#ffffff')},{id:'selected',engine:'smart-vector',width:200,height:100,quality:{status:'NEEDS_REVIEW'},svg}]};q.editQuickElements(j,{items:j.items.map(i=>i.id==='A'?{...i,vectorRebuild:draft}:i)});return q.vector.readPartVector(q.job(),'A').candidate.id;});
  ok('公开读取口使用当前选定SVG候选',()=>assert.equal(selected,'selected'));
- await page.evaluate(()=>window.fixture.render('export'));assert.equal(await page.getByText('标牌 · 已矢量化',{exact:true}).count(),1);
+ await page.evaluate(()=>window.fixture.render('export'));await page.getByText('标牌 · 已矢量化',{exact:true}).waitFor();assert.equal(await page.getByText('标牌 · 已矢量化',{exact:true}).count(),1);
  const pdfButton=page.getByRole('button',{name:'导出原位矢量总稿 PDF',exact:true});assert.equal(await pdfButton.isDisabled(),true);assert.match(await pdfButton.getAttribute('title'),/仅.*桌面版/);assert.equal(await page.getByText('PDF 按当前 DPI 换算实际尺寸；含位图时为混合 PDF。',{exact:true}).count(),1);ok('P5浏览器PDF置灰并说明DPI与混合语义');
  assert.equal(await page.getByText('文字为可编辑文字，编辑需本机安装同名字体',{exact:true}).count(),1);ok('P5c导出卡片说明可编辑文字的本机字体要求');
  for(const theme of ['light','dark','black']){

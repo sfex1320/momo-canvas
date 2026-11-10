@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
-const b=await build({stdin:{contents:"export {agentTextContract} from './src/core/agentRuntime/content';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',write:false});
+const b=await build({logLimit:0,loader:{'.md':'text'},stdin:{contents:"export {agentTextContract} from './src/core/agentRuntime/content';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',write:false});
 const m={exports:{}};new Function('module','exports','require',b.outputFiles[0].text)(m,m.exports,require);
 const tests=[
   ['真实修订','修改剧本','不要标题、起因发展结果等标签、说明或其他附加文字，只输出剧本正文','text'],

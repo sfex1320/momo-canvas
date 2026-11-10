@@ -1,10 +1,12 @@
+const { completeAgentMockExports } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
+const { agentEvidenceDir, readAgentFixture } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import syncFs from 'node:fs';
 import path from 'node:path';
 import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
-const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),main=process.env.MOMO_SOURCE_ROOT??'G:/Project/momo智能画布',out=process.env.MOMO_VISION_TEST_OUT??path.join(root,'work/local-vision'),label=process.argv.find(v=>v.startsWith('--label='))?.slice(8)??'green';
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),main=process.env.MOMO_SOURCE_ROOT??process.cwd(),out=process.env.MOMO_VISION_TEST_OUT??path.join(agentEvidenceDir('local-vision-capabilities')),label=process.argv.find(v=>v.startsWith('--label='))?.slice(8)??'green';
 assert(/^G:[/\\]/i.test(path.resolve(out)));assert(/^[a-z0-9_-]+$/.test(label));
 const require=createRequire(path.join(main,'package.json')),{build}=createRequire(require.resolve('vite/package.json'))('esbuild'),q=globalThis.__localVision={};
 let realNetwork=0;const oldFetch=globalThis.fetch;globalThis.fetch=async()=>{realNetwork++;throw Error('禁止真实网络');};
@@ -17,14 +19,14 @@ const mocks={
  assetStore:h+`export const useAssets={getState:()=>({items:h().assets})};`,
  boardStore:h+`export const useBoard={getState:()=>h().board};`,
  agentStore:h+`export const useAgent={getState:()=>({conversationId:h().conversation})};`,
- assetFiles:h+`export const fetchBytes=async()=>({bytes:h().bytes}),assetToDataUrl=async()=>h().dataUrl;`,
+ assetFiles:completeAgentMockExports(h+`export const fetchBytes=async()=>({bytes:h().bytes}),assetToDataUrl=async()=>h().dataUrl;`,[{name:"localAssetPath",source:"export const localAssetPath=()=>{throw Error(\"隔离测试未覆盖端口：localAssetPath\")};"}]),
  llm:h+`export const chatStream=async(card,msgs,opts)=>h().chat(card,msgs,opts);`,
  modelMeta:'export const chatCaps=()=>({vision:false});',
  pricing:'export const unitPriceFor=()=>({}),estimateCost=()=>0;',
  imageInfo:'export const imageDims=async()=>({w:1,h:1});',
- comfy:'export const queryComfyJob=()=>{throw Error("不查Comfy")};',
+ comfy:completeAgentMockExports('export const queryComfyJob=()=>{throw Error("不查Comfy")};',[{name:"pingComfy",source:"export const pingComfy=()=>{throw Error(\"隔离测试未覆盖端口：pingComfy\")};"}]),
 };
-const result=await build({stdin:{resolveDir:root,contents:"export * from './src/core/services/ollama.ts';export * from './src/core/agentRuntime/goalLifecycleHost.ts';"},bundle:true,platform:'node',format:'cjs',write:false,logLevel:'silent',plugins:[{name:'实际metadata/helper/Host，隔离HTTP与原生执行边界',setup(b){b.onResolve({filter:/.*/},a=>{const name=a.path.replaceAll('\\','/').split('/').at(-1).replace(/\.tsx?$/,'');if(mocks[name]&&(name!=='modelMeta'||a.importer.endsWith('goalLifecycleHost.ts')))return{path:name,namespace:'boundary'};if(a.kind==='dynamic-import')return{path:a.path,external:true};if(a.path.startsWith('.')||path.isAbsolute(a.path)){const local=path.isAbsolute(a.path)?a.path:path.resolve(a.resolveDir,a.path),rel=path.relative(root,local);for(const p of [local,...(!rel.startsWith('..')?[path.join(main,rel)]:[])])for(const s of ['','.ts','.tsx'])if(syncFs.existsSync(p+s)&&syncFs.statSync(p+s).isFile())return{path:p+s};}});b.onLoad({filter:/.*/,namespace:'boundary'},a=>({contents:mocks[a.path],loader:'ts',resolveDir:main+'/src/core/agentRuntime'}));}}]});
+const result=await build({loader:{'.md':'text'},stdin:{resolveDir:root,contents:"export * from './src/core/services/ollama.ts';export * from './src/core/agentRuntime/goalLifecycleHost.ts';"},bundle:true,platform:'node',format:'cjs',write:false,logLevel:'error',plugins:[{name:'实际metadata/helper/Host，隔离HTTP与原生执行边界',setup(b){b.onResolve({filter:/.*/},a=>{const name=a.path.replaceAll('\\','/').split('/').at(-1).replace(/\.tsx?$/,'');if(mocks[name]&&(name!=='modelMeta'||a.importer.endsWith('goalLifecycleHost.ts')))return{path:name,namespace:'boundary'};if(a.kind==='dynamic-import'&&a.path!=='./logStore')return{path:a.path,external:true};if(a.path.startsWith('.')||path.isAbsolute(a.path)){const local=path.isAbsolute(a.path)?a.path:path.resolve(a.resolveDir,a.path),rel=path.relative(root,local);for(const p of [local,...(!rel.startsWith('..')?[path.join(main,rel)]:[])])for(const s of ['','.ts','.tsx'])if(syncFs.existsSync(p+s)&&syncFs.statSync(p+s).isFile())return{path:p+s};}});b.onLoad({filter:/.*/,namespace:'boundary'},a=>({contents:mocks[a.path],loader:'ts',resolveDir:main+'/src/core/agentRuntime'}));}}]});
 const m={exports:{}};new Function('module','exports','require',result.outputFiles[0].text)(m,m.exports,require);const api=m.exports;q.api=api;
 const card=()=>({id:'local',model:'name-without-vision-suffix:27b',protocol:'ollama',baseUrl:'http://127.0.0.1:11434',apiKey:'never-forward'});
 const response=caps=>new Response(JSON.stringify({capabilities:caps}),{status:200});

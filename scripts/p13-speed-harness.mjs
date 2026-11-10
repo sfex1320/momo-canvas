@@ -5,7 +5,7 @@ import {resolve,join} from 'node:path';
 import http from 'node:http';
 const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
 export const cache=resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p13-speed');
-export const evidence=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/p13/p13-speed');
+export const evidence=resolve(process.env.MOMO_QA_EVIDENCE??"work/build-cache/qa/p13-speed-harness");
 export const source=`
 import {useBoard} from './src/core/stores/boardStore';import {useSettings} from './src/core/stores/settingsStore';import {useAssets} from './src/core/stores/assetStore';import {useUsage} from './src/core/stores/usageStore';
 import {DEFAULT_SETTINGS} from './src/core/types';import * as engine from './src/core/quickElements';import * as rules from './src/core/quickElementRules';import * as control from './src/core/runControl';import * as text from './src/core/partsText';import * as pixels from './src/core/partsPixelClient';

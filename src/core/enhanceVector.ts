@@ -291,3 +291,13 @@ export async function vectorUpscale(image: VectorUpscaleImage, target: VectorUps
   progress('渲染', 1, '矢量放大完成，PNG 尺寸已核验；SVG 可另存为矢量资产');
   check(signal); return { ...common, suitable: true, png };
 }
+
+/** 分区放大复用现有回评和渲染；vectorUpscale 原入口及其门禁保持不变。 */
+export { fidelity as measureVectorUpscaleFidelity };
+export async function renderVectorUpscalePng(result: StructuredRedrawResult, target: VectorUpscaleTarget,
+  backend?: VectorUpscaleRasterBackend, signal?: AbortSignal): Promise<Uint8Array> {
+  check(signal); validateTarget(target, isTauri || !!backend);
+  const pending = backend ? backend.renderPng(result.svg, target.width, target.height, signal)
+    : isTauri ? nativePng(result.svg, target, signal) : browserPng(result, target, signal);
+  const png = await abortable(pending, signal); check(signal); validatePng(png, target); return png;
+}

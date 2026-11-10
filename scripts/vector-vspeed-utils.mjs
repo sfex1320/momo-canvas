@@ -4,7 +4,7 @@ import path from 'node:path';
 import {createRequire} from 'node:module';
 import {execFileSync} from 'node:child_process';
 import {createServer} from './qa/p13-integ-vite.mjs';
-export const root=process.cwd(),cache=path.resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p13-vspeed'),evidence=path.resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/p13/p13-vspeed');
+export const root=process.cwd(),cache=path.resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p13-vspeed'),evidence=path.resolve(process.env.MOMO_QA_EVIDENCE??"work/build-cache/qa/vector-vspeed-utils");
 await fs.mkdir(cache,{recursive:true});await fs.mkdir(evidence,{recursive:true});
 for(const key of ['TEMP','TMP','TMPDIR'])process.env[key]=cache;
 const require=createRequire(path.resolve('package.json'));

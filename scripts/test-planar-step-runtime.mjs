@@ -6,7 +6,7 @@ import {join,resolve} from 'node:path';
 const require=createRequire(import.meta.url),runtime=process.env.MOMO_QA_NODE_MODULES;
 assert.ok(runtime,'请设置 MOMO_QA_NODE_MODULES');
 const {chromium}=require(join(runtime,'playwright')),{createCanvas}=require(join(runtime,'@napi-rs/canvas'));
-const out=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/parts-workflow-20261104/p7/planar-runtime');await mkdir(out,{recursive:true});
+const out=resolve(process.env.MOMO_QA_EVIDENCE??"work/build-cache/qa/test-planar-step-runtime");await mkdir(out,{recursive:true});
 const origin=`http://[::1]:${process.env.MOMO_QA_PORT??1497}`,browser=await chromium.launch({headless:true}),page=await browser.newPage({viewport:{width:1280,height:900}});
 const checks=[],errors=[],shots=[];let calls=[],outputSize;
 const check=async(name,fn)=>{await fn();checks.push(name);console.log(`通过：${name}`);};

@@ -6,7 +6,7 @@ import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {join,resolve,relative} from 'node:path';
 import {createServer} from './qa/p13-integ-vite.mjs';
 const require=createRequire(import.meta.url),{chromium}=require(join(process.env.MOMO_QA_NODE_MODULES,'playwright'));
-const cache=resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p13-edit','undo-steps'),dir=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/p13/p13-edit','undo-steps');
+const cache=resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p13-edit','undo-steps'),dir=resolve(process.env.MOMO_QA_EVIDENCE??"work/build-cache/qa/test-parts-undo-steps-runtime",'undo-steps');
 for(const key of ['TEMP','TMP','TMPDIR'])assert.match(process.env[key]??'',/^G:[\\/]/i);
 await mkdir(cache,{recursive:true});await mkdir(dir,{recursive:true});
 const fixturePath=resolve('work/build-cache/parts-fixtures/real-20261106/job.fixture.json'),fixtureRaw=await readFile(fixturePath,'utf8'),fixture=JSON.parse(fixtureRaw),assetDir=resolve('work/build-cache/parts-fixtures/real-20261106/assets');

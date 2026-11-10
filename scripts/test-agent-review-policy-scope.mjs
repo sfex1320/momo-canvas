@@ -1,3 +1,5 @@
+const { completeAgentMockExports } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
+const { agentEvidenceDir, readAgentFixture } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 // 实际正文审核入口和纯协议函数；只隔离模型传输、当前Store与节点读取。
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -6,15 +8,16 @@ import {createRequire} from 'node:module';
 import {createHash} from 'node:crypto';
 const root=process.cwd(),req=createRequire(path.join(root,'package.json')),{build}=createRequire(req.resolve('vite/package.json'))('esbuild');
 const label=process.argv.find(a=>a.startsWith('--label='))?.slice(8)??'green';assert(/^[a-z0-9_-]+$/.test(label));
-const dir=path.join(root,'work/review-policy-scope',label);await fs.mkdir(dir,{recursive:true});
+const dir=path.join(agentEvidenceDir('review-policy-scope'),label);await fs.mkdir(dir,{recursive:true});
 const qa=globalThis.__reviewPolicyScopeQA={calls:0,requests:[],beforeRequests:[]};let networkRequests=0;const originalFetch=globalThis.fetch;globalThis.fetch=async()=>{networkRequests++;throw Error('本检查禁止实际网络请求');};
 const mocks={
- './models':'export const exactAgentModel=()=>({id:"local",model:"qwen",protocol:"ollama"});export const safeAgentText=s=>s;',
+ './models':completeAgentMockExports('export const exactAgentModel=()=>({id:"local",model:"qwen",protocol:"ollama"});export const safeAgentText=s=>s;',[{name:"agentFingerprint",source:"export {agentFingerprint} from "+JSON.stringify(process.cwd().replaceAll("\\","/")+"/src/core/agentRuntime/fingerprint.ts?agent-test-real")+";"}]),
  './store':'export const getAgentRun=()=>globalThis.__reviewPolicyScopeQA.run;',
  './bridge':'export const agentTaskSignature=()=>"input";export const agentTaskOutputFingerprint=()=>"output";export const agentTaskNode=()=>({data:{result:globalThis.__reviewPolicyScopeQA.text}});',
  '../services/llm':'export const chatStream=async(_card,messages,options)=>{const q=globalThis.__reviewPolicyScopeQA;q.calls++;q.requests.push({messages,options});return{text:JSON.stringify(q.response),reasoning:"",completion:{protocol:"ollama",complete:true,doneReason:"stop",evalCount:200,promptEvalCount:600}}};',
 };
-const built=await build({stdin:{resolveDir:root,contents:"export * from './src/core/agentRuntime/content';export {reviewAgentText} from './src/core/agentRuntime/contentReview';"},bundle:true,platform:'node',format:'cjs',write:false,plugins:[{name:'只隔离审核宿主',setup(b){b.onResolve({filter:/.*/},a=>a.importer.replaceAll('\\','/').endsWith('/contentReview.ts')&&Object.hasOwn(mocks,a.path)?{path:a.path,namespace:'qa'}:undefined);b.onLoad({filter:/.*/,namespace:'qa'},a=>({contents:mocks[a.path],loader:'js'}));}}]});
+
+const built=await build({logLimit:0,loader:{'.md':'text'},stdin:{resolveDir:root,contents:"export * from './src/core/agentRuntime/content';export {reviewAgentText} from './src/core/agentRuntime/contentReview';"},bundle:true,platform:'node',format:'cjs',write:false,plugins:[{name:'只隔离审核宿主',setup(b){b.onResolve({filter:/\?agent-test-real$/},a=>({path:a.path.replace(/\?agent-test-real$/,''),namespace:'file'}));b.onResolve({filter:/.*/},a=>a.importer.replaceAll('\\','/').endsWith('/contentReview.ts')&&Object.hasOwn(mocks,a.path)?{path:a.path,namespace:'qa'}:undefined);b.onLoad({filter:/.*/,namespace:'qa'},a=>({contents:mocks[a.path],loader:'js'}));}}]});
 const file=path.join(dir,'production.cjs');await fs.writeFile(file,built.outputFiles[0].contents);const api=req(file);
 const text='分镜一：雨声中，公交驶入；引擎轰鸣。',contract={kind:'text',instruction:'只审核当前二镜头正文，不替其他工位编写内容'};
 const noAllowlist=api.agentContentPolicy('写二镜头短剧本，必须包含分镜一和分镜二。允许描写雨声和引擎轰鸣。');

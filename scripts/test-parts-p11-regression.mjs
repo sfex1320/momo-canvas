@@ -9,7 +9,7 @@ import {join, resolve, dirname, relative} from 'node:path';
 
 const workspace=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 const cache=join(workspace,'work/build-cache/p11-w2/regression');
-const reportDir=join(workspace,'docs/qa/parts-workflow-20261104/p11-w2');
+const reportDir=resolve(process.env.MOMO_QA_EVIDENCE??'work/build-cache/qa/parts-p11-regression');
 const argv=process.argv.slice(2), value=flag=>argv.includes(flag)?argv[argv.indexOf(flag)+1]:undefined;
 const reference=value('--baseline')??'780fb66';
 const runtime='C:/Users/96311/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules';

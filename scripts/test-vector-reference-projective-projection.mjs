@@ -2,13 +2,13 @@ import assert from "node:assert/strict";
 import { mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
-import { buildSync } from "../node_modules/.pnpm/esbuild@0.28.1/node_modules/esbuild/lib/main.js";
+import * as esbuild from "../node_modules/.pnpm/esbuild@0.28.1/node_modules/esbuild/lib/main.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const outDir = resolve(root, process.env.VECTOR_PROJECTION_EVIDENCE_DIR ?? "work/agent-runs/20261027-vector-reference-production/t1/.build");
+const outDir = resolve(root, process.env.MOMO_QA_EVIDENCE ?? process.env.VECTOR_PROJECTION_EVIDENCE_DIR ?? "work/agent-runs/20261027-vector-reference-production/t1/.build");
 mkdirSync(outDir, { recursive: true });
 const outfile = resolve(outDir, "projectiveProjection.mjs");
-buildSync({
+await esbuild.build({
   stdin: { contents: "export * from './projectiveProjection'; export { PROJECTIVE_WORK_MAXIMUM } from './projectiveWork';", resolveDir: resolve(root, "src/core/vectorRebuild") },
   outfile,
   bundle: true,

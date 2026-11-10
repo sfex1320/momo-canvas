@@ -75,3 +75,28 @@ I2/I3 已接入产品。`startStructuredRedraw(input, {candidateId,...})` 成功
 第③步选中部件后提供200ms防抖预览；当前请求结束后仅处理最新参数。预览可取消，单部件/同类型/全部采用沿用原PNG存储、CAS保存和迟到守卫，且与移动、改名、调层共用一个撤销重做栈。未应用预览期间冻结导出、应用到画布和其他持久编辑，避免误认保存状态；取消仍可操作。
 
 验证：`scripts/test-vector-structured-refit.mjs`（45组真实数据、重建核验、单侧保护、坏数据/持久化/历史栈/LRU），`scripts/qa/vector-structured-m1.mjs`（真实React面板、浏览器Worker、三主题截图、取消/采用/回开/导出）。报告及原始测量在 `work/build-cache/vr-m1-report.md`、`vr-m1-data.json` 与 `vr-m1-shots/`。浏览器使用同一后端生成原候选，再做会话恢复核验；不把跨栅格后端生成的测试夹具冒充产品原候选。
+
+
+## P18-W5：结构优化的并行与运行内复用
+
+浏览器入口显式注入 `createParallelPathOptimizer`；纯像素入口与未注入的 `StructuredRefitSessions` 默认串行，不探测或创建宿主 Worker。独立路径按批计算，最多六路、预留两核、限制在途分段数；结果按原索引回填，部件合并、候选尝试和退回顺序不变。创建、发送、运行、解码或超时失败后同次运行禁用并行并整批串行回退，完成时释放该池；取消随所属 Worker 结束。
+
+进度的可选 `optimization` 报告包含快照、独立路径、吸收、邻接、近邻、连续场、回渲、守门、像素指标和核心检查耗时。`candidatePaths` 为墙钟；`refit/simplify/pathGuard` 为各路径 CPU 时间之和，不能与墙钟相加。总耗时仍在既有 `optimization.elapsedMs`，详细报告不进入 plan、持久候选、缓存键或优化快照。
+
+本次运行复用优化前已有栅格、最终已验收栅格及原图侧边缘/距离场；不复用候选侧守门结论。主色 RGB→Lab 缓存有界且只作用于8位源像素；浮点输入保留原公式。层序只略过不消费的背景连通块，骨架保留两子迭代和扫描/统一删除顺序。阶段缓存的深拷贝合同不变。
+
+## P18-W10：换成真字体
+
+StructuredOptions.textMode 为可选的 trace/font；缺省与显式 trace 保持旧输出。宿主 structuredText.ts 复用拆件 OCR 调用、sheetTextsFromOcr 的过滤/方向、自动字体匹配、sampleTextColor 和 partTextRemovalMask。文字草稿绑定原图 SHA，保存在节点 config.textDraft，由 structuredTextSettings 归一化，不修改全局设置或旧 VectorTextPlan。
+
+font 输入通过 StructuredRedrawInput.text 提供 cleaned RGBA 和 StructuredTextLayer。原图保留不变；主色、几何与结构优化实际读取 cleaned。管线入口完成接线，图形守门完成后才将文字附到 SVG 根的最后；不改几何/优化算法。plan.textLayer 与紧凑候选保存可编辑行、保护行、去字方式及 graphics-only 守门规则。structuredPng 和面板按相同的字体矩阵在图形后绘制。SVG/PDF 都保留文字，PDF 走现有 parts_vector_pdf 的 allowLiveText。
+
+**守门规则**：逐对象、可见块、核心黑色、回源比较只检查去字图形底板。文字不参加这些像素比较；当前没有把字体墨迹匹配宣称为通过。结果和使用说明均提示单独复核字形/位置。部件重新拟合的质量栅格同样排除文字，但保存/输出保留它。
+
+缓存以原图作为会话桶，主色键使用实际去字像素的摘要，后续部件、笔触、几何沿现有依赖。textMode 与文字样式不进入这些阶段；输出键包含实际文字层和方式。宿主去字缓存按真实蒙版像素与可用去字方式复用，未选行最后保护。更改字号如果改变了实际蒙版，则正确使底板失效。取消和失败不缓存新结果；字体或颜色变化且蒙版不变时仅输出失效。
+
+文字输入同时携带实际二值去字蒙版。入口只从原检测掩码中清除这些授权像素，避免检测结果把已去除的字重新描成部件；清空的检测被移除，原检测对象不变。主色键只读取去字像素，部件键只读取清除后的实际检测掩码，文字样式仍只进入输出键。
+
+浏览器或本地 OCR/字体环境不可用时，宿主退回描摹并保存可见原因。LaMa 不可用或失败时使用局部背景填充，只修改授权区域，并记录具体方式。原候选用 LaMa 时，部件恢复要求仍能使用同一方法，无法恢复则报错，不静默换底板。 LaMa 失败产生的补底不会占用 LaMa 成功缓存；下一次用户手动重建可重新尝试一次，本次运行不自动重试。复杂渐变上的背景填充可能留下可见色块，不保证保留原背景。
+
+验证入口：test-vector-structured-text.mjs（纯协议/转换/缓存/字节），test-vector-structured-text-browser.mjs（固定 OCR、真实浏览器/Worker、蒙版保护、三主题和窄屏），test-vector-structured-text-parity.mjs（只读 9410a9e 与真实图逐字节对照）。真实 OCR/LaMa 由沙箱外运行 scripts/p18-vector-text-real.mjs，读取 MOMO_POSTER_PYTHON、MOMO_POSTER_MODELS。

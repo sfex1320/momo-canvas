@@ -1,3 +1,6 @@
+const { completeAgentUnusedModule, actualAgentPlanningContextSource } = await import('file:///' + process.cwd().replaceAll('\\','/') + '/scripts/qa/agent-test-support.mjs');
+const { withAgentSignatureMock } = await import('file:///' + process.cwd().replaceAll('\\','/') + '/scripts/qa/agent-test-support.mjs');
+const { completeAgentMockExports } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
@@ -9,44 +12,41 @@ const require = createRequire(import.meta.url), { build } = createRequire(requir
 const q = globalThis.__agentComfyRecovery = { runs: [], nodes: [], items: [], saved: 0, restores: 0, requests: 0, state: 'succeeded' };
 q.board = { activeId: 'board', boards: { board: {} }, get nodes() { return q.nodes; }, edges: [{ source: 'dep-node', target: 'node' }, { source: 'input-node', target: 'node' }], updateData(id, patch) { const n = q.nodes.find(n => n.id === id); n.data = { ...n.data, ...patch }; } };
 q.assets = { get items() { return q.items; }, async collect(input) { q.saved++; const a = { id: `new-${q.saved}`, path: `new-${q.saved}.png`, nodeId: input.nodeId, boardId: input.boardId, kind: input.kind, createdAt: Date.now(), contentHash: 'hash:' + input.src }; q.items.push(a); return a; }, patchItem(id, patch) { Object.assign(q.items.find(a => a.id === id), patch); } };
-const mocks = {
+const mocks = withAgentSignatureMock({
   ...runtimeUnusedPorts,
-  './rework': 'export const agentReworkPatch=()=>{throw Error("P0恢复无修改要求时不得改提示词")};',
-  './directorBridge': 'const q=globalThis.__agentComfyRecovery;export const createAgentDirector=async()=>{throw Error("隔离恢复不得新建导演台")};export const syncAgentDirector=async()=>{if(q.onSync)return q.onSync();throw Error("P0无导演绑定不能进入P1适配器")};export const prepareAgentDirectorRework=async()=>{if(q.onPrepare)return q.onPrepare();throw Error("P0无导演绑定不能进入P1适配器")};',
+  './rework': ('export const agentReworkPatch=()=>{throw Error("P0恢复无修改要求时不得改提示词")};'),
+  './directorBridge': ('const q=globalThis.__agentComfyRecovery;export const createAgentDirector=async()=>{throw Error("隔离恢复不得新建导演台")};export const syncAgentDirector=async()=>{if(q.onSync)return q.onSync();throw Error("P0无导演绑定不能进入P1适配器")};export const prepareAgentDirectorRework=async()=>{if(q.onPrepare)return q.onPrepare();throw Error("P0无导演绑定不能进入P1适配器")};'),
   '../stores/boardStore': 'export const useBoard={getState:()=>globalThis.__agentComfyRecovery.board,subscribe:()=>()=>{}};export const defaultData=()=>({});export const NODE_INPUTS={};export const outPortType=()=>"image";',
   '../stores/assetStore': 'export const useAssets={getState:()=>globalThis.__agentComfyRecovery.assets};',
   '../stores/agentStore': 'export const useAgent={getState:()=>({})};',
   '../stores/skillStore': 'export const useSkills={getState:()=>({skills:[],init:async()=>{}})};',
   '../stores/comfyStore': 'export const useComfy={getState:()=>({templates:[{id:"template"}]})};',
-  '../services/llm': 'export const chatStream=async()=>{throw Error("恢复不得调用规划模型")};',
-  '../utils': 'export const isTauri=true;export const hashDataUrl=s=>"hash:"+s;export const uid=()=>"id";export const parseJsonLoose=JSON.parse;',
+  '../services/llm': ('export const chatStream=async()=>{throw Error("恢复不得调用规划模型")};'),
+  '../utils': ('export const isTauri=true;export const hashDataUrl=s=>"hash:"+s;export const uid=()=>"id";export const parseJsonLoose=JSON.parse;'),
   '../canvasTask/context': 'export const readCanvasContext=()=>({});',
-  '../canvasTask/plan': 'export const assertPlanContext=()=>{};export const semanticSignature=n=>JSON.stringify(n.data);',
-  '../aiWire': 'export const applyWirePlan=()=>{throw Error("恢复不得创建节点")};',
-  '../runner': 'export const collectUpstreamParts=()=>[];export const collectUpstream=()=>({texts:["依赖正文"],images:["asset:input.png"],videos:[],audios:[]});export const runCanvasTaskNode=()=>{globalThis.__agentComfyRecovery.requests++;throw Error("恢复不得重新生成")};',
-  '../imageInfo': 'export const imageDims=async()=>({w:512,h:512});',
-  '../videoEdit': 'export const videoDuration=async()=>5;',
-  '../services/assetFiles': 'export const assetUrl=p=>"asset:"+p;export const assetToDataUrl=async p=>p;',
-  '../services/videoGen': 'export const videoEngineCapability=()=>({});',
-  '../services/comfy': 'const q=globalThis.__agentComfyRecovery;export const queryComfyJob=async(job,signal)=>{await q.onQuery?.();signal?.throwIfAborted();return {id:job.id,host:job.host,state:q.state,queriedAt:Date.now(),outputCount:1}};export const recoverComfyJobResult=async()=>{q.restores++;return {images:["data:image/png;base64,new"],videos:[],texts:[]}};',
+  '../canvasTask/plan': ('export const assertPlanContext=()=>{};export const semanticSignature=n=>JSON.stringify(n.data);'),
+  '../aiWire': ('export const applyWirePlan=()=>{throw Error("恢复不得创建节点")};'),
+  '../runner': ('export const collectUpstreamParts=()=>[];export const collectUpstream=()=>({texts:["依赖正文"],images:["asset:input.png"],videos:[],audios:[]});export const runCanvasTaskNode=()=>{globalThis.__agentComfyRecovery.requests++;throw Error("恢复不得重新生成")};'),
+  '../imageInfo': ('export const imageDims=async()=>({w:512,h:512});'),
+  '../videoEdit': ('export const videoDuration=async()=>5;'),
+  '../services/assetFiles': ('export const assetUrl=p=>"asset:"+p;export const assetToDataUrl=async p=>p;'),
+  '../services/videoGen': ('export const videoEngineCapability=()=>({});'),
+  '../services/comfy': ('const q=globalThis.__agentComfyRecovery;export const queryComfyJob=async(job,signal)=>{await q.onQuery?.();signal?.throwIfAborted();return {id:job.id,host:job.host,state:q.state,queriedAt:Date.now(),outputCount:1}};export const recoverComfyJobResult=async()=>{q.restores++;return {images:["data:image/png;base64,new"],videos:[],texts:[]}};'),
   '../comfyRuntime': 'export const loadComfyRuntime=async()=>{};export const useComfyRuntime={getState:()=>({})};',
   '../comfyOutput': 'export const comfyOutputRoots=()=>[];',
-  '../runControl': "export const abortNode=()=>false;export const taskSignal=()=>undefined;export const updateTask=()=>{};export const endTask=()=>{};export const beginTask=()=>new AbortController().signal;export const markRunViewed=()=>{};export const isRunTaskError=()=>false;export const configureRunTaskNotifications=()=>{};export const trackRunCommand=async(kind,details,command)=>command();export const useRunTasks={getState:()=>({tasks:{}})};useRunTasks.subscribe??=()=>()=>{};",
+  '../runControl': ("export const abortNode=()=>false;export const taskSignal=()=>undefined;export const updateTask=()=>{};export const endTask=()=>{};export const beginTask=()=>new AbortController().signal;export const markRunViewed=()=>{};export const isRunTaskError=()=>false;export const configureRunTaskNotifications=()=>{};export const trackRunCommand=async(kind,details,command)=>command();export const useRunTasks={getState:()=>({tasks:{}})};useRunTasks.subscribe??=()=>()=>{};"),
   './models': 'export const agentFingerprint=JSON.stringify;export const agentModelsSignature=()=>"models";export const agentModelRegistry=()=>[];export const exactAgentModel=()=>({});export const freezeAgentModel=t=>t.data;export const safeAgentText=s=>s;export const inspectAgentModel=()=>({});',
   './store': 'const q=globalThis.__agentComfyRecovery;export const getAgentRun=id=>q.runs.find(r=>r.id===id);export const loadAgentRuns=async()=>{};export const useAgentRuns={getState:()=>({runs:q.runs})};export const changeAgentRuns=async u=>{q.runs=u(q.runs)};export const changeAgentRun=async(id,u)=>{q.runs=q.runs.map(r=>r.id===id?u(r):r)};',
-};
+});
 try {
-  mocks['../stores/boardStore']+='export const flushBoards=async()=>{};';
+  mocks['../stores/boardStore']=(mocks['../stores/boardStore']+'export const flushBoards=async()=>{};');
   mocks['../stores/assetStore']+='export const flushAssets=async()=>{};';
-  mocks['../videoEdit']=blocked('readVideoMetadata');
-  mocks['../services/assetFiles']+=blocked('fetchBytes localAssetPath');
-  mocks['../services/comfy']+=blocked('buildImageEntries resolveComfyVariantId');
-  mocks['../services/videoGen']+=blocked('buildOpenAiVideoBody buildSiliconflowVideoBody buildZhipuVideoBody buildCustomVideoVars');
-  mocks['../canvasTask/runnerPolicy']='export const hasCanvasNodeFlight=()=>false;';
-  mocks['./models']=mocks['./models'].replace('export const agentFingerprint=JSON.stringify;','')+await actualAgentFingerprintSource()+blocked('agentLocalTextRoutingModels agentModelAdmissionIdentity');
-  mocks['./directorBridge']+='export const agentDirectorOperationActive=()=>false;'+blocked('prepareAgentDirectorInputRebind prepareAgentDirectorConsumerRebind prepareAgentDirectorAssetReplacement prepareAgentDirectorStaticTextAdoption prepareAgentDirectorGroupInputAdoption assertAgentDirectorReady');
+  mocks['./models']=(mocks['./models'].replace('export const agentFingerprint=JSON.stringify;','')+await actualAgentFingerprintSource()+blocked('agentLocalTextRoutingModels agentModelAdmissionIdentity'));
+  mocks['./directorBridge']+='export const agentDirectorOperationActive=()=>false;';
+mocks['../services/assetFiles']+='export const fetchBytes=async path=>({bytes:new TextEncoder().encode(path),mime:"image/png"});';
+for(const [key,value]of Object.entries(mocks)){const stem=resolve('src/core/agentRuntime',key);let target;for(const suffix of ['.ts','.tsx'])if((await import('node:fs')).existsSync(stem+suffix)){target=stem+suffix;break;}if(target)mocks[key]=completeAgentUnusedModule(value,target);}
   const hostDir=resolve('src/core/agentRuntime'),ports=new Map(Object.entries(mocks).map(([name,source])=>[resolve(hostDir,name),source]));
-  const built = await build({ stdin: { contents: `export * from './src/core/agentRuntime/runtime';export * from './src/core/agentRuntime/bridge';`, resolveDir: process.cwd() }, bundle: true, platform: 'node', format: 'cjs', write: false, loader:{'.md':'text'}, logLevel: 'silent', plugins: [{ name: '恢复宿主隔离', setup(b) {
+  const built = await build({ stdin: { contents: `export * from './src/core/agentRuntime/runtime';export * from './src/core/agentRuntime/bridge';`, resolveDir: process.cwd() }, bundle: true, platform: 'node', format: 'cjs', write: false, loader:{'.md':'text'}, logLevel: 'error', plugins: [{ name: '恢复宿主隔离', setup(b) {
     b.onResolve({ filter: /^\./ }, a => {const path=resolve(a.resolveDir,a.path).replace(/\.tsx?$/u,'');return ports.has(path)?{path,namespace:'mock'}:undefined;});
     b.onLoad({ filter: /.*/, namespace: 'mock' }, a => ({ contents: ports.get(a.path), loader: 'js',resolveDir:hostDir }));
   } }] });

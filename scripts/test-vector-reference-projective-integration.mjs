@@ -1,6 +1,6 @@
 /** 实际runner/store/audit/Canvas；仅Tauri协议和磁盘边界隔离，合成校准不计真实候选。 */
 import fs from 'node:fs/promises';import path from 'node:path';import assert from 'node:assert/strict';import http from 'node:http';import{pathToFileURL}from'node:url';
-const root=process.cwd(),out=path.resolve(process.env.VECTOR_PROJECTIVE_INTEGRATION_OUT||'work/agent-runs/20261027-vector-reference-production/t4b/integration');
+const root=process.cwd(),out=path.resolve(process.env.MOMO_QA_EVIDENCE||process.env.VECTOR_PROJECTIVE_INTEGRATION_OUT||'work/agent-runs/20261027-vector-reference-production/t4b/integration');
 const tmp=process.env.TEMP??path.resolve('work/build-cache/p11-w6');process.env.TEMP=process.env.TMP=process.env.TMPDIR=tmp;await fs.mkdir(out,{recursive:true});await fs.mkdir(tmp,{recursive:true});
 const cache=path.join(tmp,'vector-projective-integration');await fs.mkdir(cache,{recursive:true});
 let prelude=(await fs.readFile('scripts/test-vector-reference.mjs','utf8')).split('const rows=[];')[0];

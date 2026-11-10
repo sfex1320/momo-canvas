@@ -1,3 +1,4 @@
+const { agentEvidenceDir } = await import('file:///' + process.cwd().replaceAll('\\','/') + '/scripts/qa/agent-test-support.mjs');
 // 最小生产接线合同：读取真实源码并执行同一总控状态机，不访问网络、应用或外部FS。
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -6,7 +7,7 @@ import { mkdtemp, writeFile, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 const require = createRequire(import.meta.url);
 const { build } = createRequire(require.resolve('vite/package.json'))('esbuild');
-const dir = await mkdtemp(join(resolve('work'), '.goal-integration-'));
+const dir = agentEvidenceDir('goal-integration');
 let checks = 0;
 try {
   const [runtime, conversation, engine, feed, scheduler] = await Promise.all(['src/core/agentRuntime/runtime.ts', 'src/core/agentRuntime/conversation.ts', 'src/core/agentEngine.ts', 'src/modules/agent/AgentRunFeed.tsx', 'src/core/agentRuntime/scheduler.ts'].map(path => readFile(path, 'utf8')));
@@ -15,7 +16,7 @@ try {
   assert.match(engine, /目标交付|总控|goalSupervisor/); assert.match(feed, /目标交付|交付清单/); checks += 2;
   assert.doesNotMatch(scheduler, /goalSupervisor/, '调度器仍只负责DAG批次，目标完成由原Runtime总控判定'); checks++;
 
-  const built = await build({ stdin: { contents: "export * from './src/core/agentRuntime/goalPlan';export * from './src/core/agentRuntime/goalSupervisor';", resolveDir: resolve('.') }, bundle: true, platform: 'node', format: 'cjs', write: false });
+  const built = await build({logLimit:0,loader:{'.md':'text'}, stdin: { contents: "export * from './src/core/agentRuntime/goalPlan';export * from './src/core/agentRuntime/goalSupervisor';", resolveDir: resolve('.') }, bundle: true, platform: 'node', format: 'cjs', write: false });
   const file = join(dir, 'integration.cjs'); await writeFile(file, built.outputFiles[0].contents);
   const { createAgentGoalState, runAgentGoalSupervisor } = require(file);
   const state = createAgentGoalState('剧本到角色图片完整交付', 'chat', 'models', 1);

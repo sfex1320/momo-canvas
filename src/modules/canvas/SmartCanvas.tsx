@@ -9,7 +9,7 @@ import { absoluteNodePosition, isOrdinaryGroup, ordinaryGroupDropTarget } from "
  *  滚轮缩放 · 右键空白/节点弹快捷菜单 · 双击空白添加节点 · 拖线到空白快速建节点 · 拖入图片/文本 · Ctrl+V 粘贴
  *  拖节点时鼠标悬到目标节点上自动连线（左半=作上游，右半=作下游，虚线框预告）· G 建组 · I 忽略 · Ctrl+Z/Y 撤销重做
  */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { useShallow } from "zustand/react/shallow";
 import {
   ReactFlow,
@@ -30,19 +30,20 @@ import {
 import "@xyflow/react/dist/style.css";
 import "./canvas.css";
 
-import { useBoard, outPortType, findProximityPair, wouldCycle, NODE_INPUTS } from "../../core/stores/boardStore";
+import { useBoard, outPortType, findProximityPair, wouldCycle, NODE_INPUTS, NODE_LABEL } from "../../core/stores/boardStore";
+import { canAutoConnect, estimateNodeSize, findNodePlacement, hasAnyInput, nodePlacementRects, NODE_PLACEMENT_GAP, visibleCanvasCenter } from "../../core/nodePlacement";
 import { useTemplates } from "../../core/stores/templateStore";
 import { getNativeDragAsset } from "../assets/dragState";
 import { toast, useUi } from "../../core/stores/uiStore";
 import { useSettings } from "../../core/stores/settingsStore";
 import { useAssets } from "../../core/stores/assetStore";
-import { prepareAgentCanvasAssetRegistration, registerAgentCanvasAsset } from "../../core/agentRuntime/canvasBridge";
+import { prepareAgentCanvasAssetRegistration, registerAgentCanvasAsset } from "../../core/agentRuntime/canvasAssetRegistration";
 import { assetToDataUrl, assetUrl } from "../../core/services/assetFiles";
 import { videoDuration } from "../../core/videoEdit";
-import { AudioConfigPanel, CharConfigPanel, EcomConfigPanel, GenConfigPanel, VideoConfigPanel } from "./GenConfigPanel";
-import { ComfyConfigPanel } from "./ComfyConfigPanel";
-import { EnhanceConfigPanel, VectorizeConfigPanel } from "./EditPanels";
-import { isVoiceCallActive, startVoiceCall, stopVoiceCall } from "../../core/voiceChat";
+import { CanvasPanels } from "./CanvasPanels";
+import type { BatchEnhanceRequest } from './BatchEnhancePopover';
+const BatchEnhancePopover = lazy(() => import('./BatchEnhancePopover').then(m => ({ default: m.BatchEnhancePopover })));
+import { batchCanvasSources } from '../../core/enhanceBatch';
 import type { AppNode, BoardTemplate, GroupData, NodeKind } from "../../core/types";
 import { errMsg, fileToDataUrl, matchHotkey, isTauri } from "../../core/utils";
 import { hasCanvasHotkeyOverlay, isTextEditingElement, shouldIgnoreCanvasHotkey } from "../../core/hotkeys";
@@ -86,6 +87,7 @@ import { VideoNode, importVideoFile } from "./nodes/VideoNode";
 import { AudioNode, importAudioFile } from "./nodes/AudioNode";
 import { AudioGenNode } from "./nodes/AudioGenNode";
 import { VideoDubNode } from "./nodes/VideoDubNode";
+import { VideoEnhanceNode } from "./nodes/VideoEnhanceNode";
 import { EnhanceLocalNode } from "./nodes/EnhanceLocalNode";
 import { VectorizeNode } from "./nodes/VectorizeNode";
 import { EcomImageNode } from "./nodes/EcomImageNode";
@@ -139,6 +141,7 @@ const nodeTypes: NodeTypes = {
   audio: AudioNode,
   audioGen: AudioGenNode,
   videoDub: VideoDubNode,
+  videoEnhance: VideoEnhanceNode,
   prompt: PromptNode,
   chat: ChatNode,
   imageGen: ImageGenNode,
@@ -404,7 +407,7 @@ export function SmartCanvas() {
   const hotkeys = useSettings((s) => s.settings.hotkeys);
   const dockShift = galleryOpen && !zen ? 304 : 0;
 
-  const { screenToFlowPosition, getIntersectingNodes, zoomIn, zoomOut, fitView, setViewport: applyViewport } = useReactFlow();
+  const { screenToFlowPosition, getIntersectingNodes, getViewport, zoomIn, zoomOut, fitView, setViewport: applyViewport } = useReactFlow();
   const runNavigation=useUi(s=>s.runNavigation);
   useEffect(()=>{
     if(!runNavigation)return;
@@ -434,6 +437,7 @@ export function SmartCanvas() {
   const activeId = useBoard((s) => s.activeId);
   const [zoomPct, setZoomPct] = useState(100);
   const [largeMinimap,setLargeMinimap]=useState(false);
+  const initialFitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   /* ---- 视图位置记忆：进入画布时恢复上次的位置/缩放，没有记录才自适应 ---- */
   useEffect(() => {
@@ -442,9 +446,11 @@ export function SmartCanvas() {
     if (vp) {
       void applyViewport(vp);
       setZoomPct(Math.round(vp.zoom * 100));
-    } else {
-      const timer=setTimeout(() => void fitView({ padding: 0.15, maxZoom: 1 }), 60);
-      return ()=>clearTimeout(timer);
+    } else if (useBoard.getState().nodes.length) {
+      // 空画布调用 fitView 会排队等待首个节点，随后覆盖手动选择的可见区落点。
+      const timer=setTimeout(() => { initialFitTimer.current = null; void fitView({ padding: 0.15, maxZoom: 1 }); }, 60);
+      initialFitTimer.current = timer;
+      return () => { clearTimeout(timer); if (initialFitTimer.current === timer) initialFitTimer.current = null; };
     }
   }, [activeId, applyViewport, fitView]);
   const [drawRect, setDrawRect] = useState<{ x1: number; y1: number; x2: number; y2: number } | null>(null);
@@ -617,6 +623,7 @@ export function SmartCanvas() {
 
   /* ---- 右键菜单：画布空白 / 节点 各一套 ---- */
   const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; items: CmItem[] } | null>(null);
+  const [batchEnhance, setBatchEnhance] = useState<BatchEnhanceRequest | null>(null);
 
   const GROUP_LABEL: Record<string, string> = {
     输入: "素材 / 文字",
@@ -793,6 +800,9 @@ export function SmartCanvas() {
       if (!multi && kind === "image") {
         items.push({ group: "编辑处理", label: "电商长图", icon: <IcEcom size={15} />, onClick: () => b.spawnEdit(node.id, "ecomImage") });
       }
+      const batchSources = multi ? batchCanvasSources(b.nodes, ids) : [];
+      if (batchSources.length >= 2) items.push({ group: '编辑处理', label: '批量放大…', icon: <IcUpscale size={15} />,
+        onClick: () => setBatchEnhance({ boardId: b.activeId, sources: batchSources, x: e.clientX, y: e.clientY }) });
       // 首尾帧连拍：多选的全部节点都带主图（宫格切片/生成结果/任意图片节点）即可用；画布位置即时间序
       if (multi && targets.every((n) => !!nodeMainImage(n))) {
         items.push({
@@ -1076,17 +1086,42 @@ export function SmartCanvas() {
     else useUi.getState().setGroupDraw(true);
   }, [groupSelected]);
 
-  /* ---- 坞点击添加（当前视图正中心）；也是「添加节点」快捷键的落点 ---- */
+  /* ---- 坞 / 快捷键添加：单选时接在右侧，否则在可见中心附近找空位 ---- */
   const addAtCenter = useCallback(
     (kind: NodeKind) => {
-      const rect = wrapRef.current?.getBoundingClientRect();
-      const cx = (rect?.left ?? 0) + (rect?.width ?? window.innerWidth) / 2;
-      const cy = (rect?.top ?? 0) + (rect?.height ?? window.innerHeight) / 2;
+      const board = useBoard.getState();
+      const selected = board.nodes.filter(n => n.selected);
+      const source = selected.length === 1 ? selected[0] : undefined;
+      const sourceRect = source ? nodePlacementRects(board.nodes).find(n => n.id === source.id) : undefined;
+      const size = estimateNodeSize({ type: kind });
+      const panelWidth = useUi.getState().agentOpen
+        ? document.querySelector(".agent-panel")?.getBoundingClientRect().width ?? Math.min(400, window.innerWidth * 0.92) : 0;
+      const center = screenToFlowPosition(visibleCanvasCenter({
+        width: window.innerWidth, height: window.innerHeight, panelWidth,
+        bounds: wrapRef.current?.getBoundingClientRect(),
+      }));
+      const anchor = sourceRect ? { x: sourceRect.x + sourceRect.width + NODE_PLACEMENT_GAP, y: sourceRect.y }
+        : { x: center.x - size.width / 2, y: center.y - size.height / 2 };
+      const pos = findNodePlacement({ nodes: board.nodes, anchor, size, direction: source ? "down" : undefined });
+      if (initialFitTimer.current !== null) { clearTimeout(initialFitTimer.current); initialFitTimer.current = null; }
+      // 记录用户正在使用的视图，也防止尚未执行的画布切换 effect 再安排自适应。
+      board.setViewport(getViewport());
       // 新节点会被自动选中：解除面板抑制，生成类节点的底部面板立即可用
       useUi.getState().setGenPanelSuppressed(false);
-      addNode(kind, screenToFlowPosition({ x: cx, y: cy }));
+      // 强快照使快速连点逐次可撤销；addNode 的软节流不会重复记录，connectNodes 不另记历史。
+      board.snapshot(true);
+      const id = addNode(kind, pos);
+      if (source && canAutoConnect(outPortType(source.type!, source.data), NODE_INPUTS[kind])) {
+        const current = useBoard.getState();
+        if (!current.edges.some(e => e.source === source.id && e.target === id) && !wouldCycle(current.edges, source.id, id, current.nodes)) {
+          current.connectNodes(source.id, id, "in", "out");
+          toast(`已接在『${source.data.name || NODE_LABEL[source.type!]}』后面`, "ok");
+        }
+      } else if (source && hasAnyInput(NODE_INPUTS[kind])) {
+        toast("已添加，类型不兼容未连线", "info");
+      }
     },
-    [addNode, screenToFlowPosition],
+    [addNode, screenToFlowPosition, getViewport],
   );
 
   /* ---- 画布模板实例化到视图中心（Spotlight 选中模板时） ---- */
@@ -1241,8 +1276,10 @@ export function SmartCanvas() {
       } else if (hit("voiceCall")) {
         e.preventDefault();
         useUi.getState().setAgentOpen(true);
-        if (isVoiceCallActive()) stopVoiceCall();
-        else void startVoiceCall();
+        void import("../../core/voiceChat").then(({ isVoiceCallActive, stopVoiceCall, startVoiceCall }) => {
+          if (isVoiceCallActive()) stopVoiceCall();
+          else void startVoiceCall();
+        });
       } else if (hit("director")) {
         e.preventDefault();
         const u = useUi.getState();
@@ -1674,6 +1711,7 @@ export function SmartCanvas() {
       {!zen && nodes.length>2000&&<button className="btn sm" style={{position:"absolute",right:16+dockShift,bottom:largeMinimap?175:16,zIndex:8}} onClick={()=>setLargeMinimap(v=>!v)}>{largeMinimap?"收起小地图":"展开小地图"} · {nodes.length} 节点</button>}
 
       {ctxMenu ? <ContextMenu x={ctxMenu.x} y={ctxMenu.y} items={ctxMenu.items} onClose={() => setCtxMenu(null)} /> : null}
+      {batchEnhance && <Suspense fallback={<div role="status" className="gp-hint">加载中…</div>}><BatchEnhancePopover request={batchEnhance} onClose={() => setBatchEnhance(null)} /></Suspense>}
 
       {nodes.length === 0 ? (
         <div className="empty-guide">
@@ -1759,7 +1797,7 @@ export function SmartCanvas() {
                 <button
                   type="button"
                   className="dock-item"
-                  title={`${i.desc}（快捷键 ${(hotkeys[i.hotkey] || "未绑定").toUpperCase()} · 点击添加到视图中心，或拖到画布任意位置）`}
+                  title={`${i.desc}（快捷键 ${(hotkeys[i.hotkey] || "未绑定").toUpperCase()}）\n点击添加：选中一个节点时放在它右侧并自动连接兼容类型，否则放在视图中心的空位；也可拖到画布任意位置`}
                   draggable
                   onDragStart={(e) => {
                     e.dataTransfer.setData("momo/node-kind", i.kind);
@@ -1840,14 +1878,7 @@ export function SmartCanvas() {
       {/* 底部参数栏整体兜在 ErrorBoundary 里：任何面板渲染异常只坏面板本身，不整窗白屏 */}
       {!zen ? (
         <ErrorBoundary name="底部参数栏">
-          <GenConfigPanel />
-          <VideoConfigPanel />
-          <AudioConfigPanel />
-          <CharConfigPanel />
-          <EcomConfigPanel />
-          <ComfyConfigPanel />
-          <EnhanceConfigPanel />
-          <VectorizeConfigPanel />
+          <CanvasPanels />
         </ErrorBoundary>
       ) : null}
 

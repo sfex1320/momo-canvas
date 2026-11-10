@@ -1,3 +1,4 @@
+const { agentEvidenceDir, readAgentFixture, readAgentFixtureSync } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -5,7 +6,7 @@ import {createHash} from 'node:crypto';
 import {createRequire,syncBuiltinESMExports} from 'node:module';
 import {pathToFileURL} from 'node:url';
 
-const root=process.cwd(),out=path.join(root,'work/evidence/arrange-precondition'),require=createRequire(import.meta.url);
+const root=process.cwd(),out=path.join(agentEvidenceDir('arrange-precondition')),require=createRequire(import.meta.url);
 const ts=require('typescript'),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
 let network=0,passed=0,failed=0;
 const deny=()=>{network++;throw Error('排版测试禁止网络和模型请求');};
@@ -14,7 +15,7 @@ for(const [module,names] of [['node:http',['request','get']],['node:https',['req
 syncBuiltinESMExports();
 await fs.mkdir(out,{recursive:true});
 // 夹具始终从主仓绝对路径只读加载；测试状态均为副本。
-const fixturePath='G:/Project/momo智能画布/work/agent-runs/20261103-codex-runtime/fixtures/agent-runtime-run6-arrange.json',bytes=await fs.readFile(fixturePath);
+const fixturePath=(process.cwd()+"/work/agent-runs/20261103-codex-runtime/fixtures/agent-runtime-run6-arrange.json"),bytes=await readAgentFixture(fixturePath);
 const hash=v=>createHash('sha256').update(v).digest('hex'),fixtureHash=hash(bytes);
 const saved=JSON.parse(bytes).v1.find(r=>r.id==='agent_fhmahAeS1zI84s');assert(saved);
 const hostFile=path.resolve('src/core/agentRuntime/goalSupervisorHost.ts'),imports=new Map();
@@ -27,7 +28,7 @@ for(const node of source.statements){
 }
 // 保留真实能力信封、排版与宿主映射，只隔离宿主的Store/模型/恢复边界。
 const special={getAgentRun:'()=>globalThis.__arrangeTest.run',useBoard:'{getState:()=>globalThis.__arrangeTest.state.board}',useAgent:'{getState:()=>({conversationId:globalThis.__arrangeTest.state.conversationId})}',createAgentAssetHandleHost:'()=>({})',assertAgentLocalExecutionScopeLive:'()=>{}',assertAgentLocalExecutionToolArgs:'()=>{}',agentGoalProhibitedKinds:'()=>new Set()',agentGoalReworkEligible:'()=>false',agentGoalReadOutputInputSchema:'{}'};
-const built=await build({stdin:{contents:"export * from './src/core/agentRuntime/workbenchTools';export * from './src/core/capability/index';export {createAgentGoalSupervisorPorts} from './src/core/agentRuntime/goalSupervisorHost';export {agentFingerprint} from './src/core/agentRuntime/fingerprint';export {createReusedAssetReceipt,bindReusedAssetReceipt} from './src/core/agentRuntime/reusedAssetEvidence';",resolveDir:root,loader:'ts'},bundle:true,platform:'node',format:'esm',write:false,plugins:[{name:'禁网与宿主边界',setup(b){
+const built=await build({logLimit:0,loader:{'.md':'text'},stdin:{contents:"export * from './src/core/agentRuntime/workbenchTools';export * from './src/core/capability/index';export {createAgentGoalSupervisorPorts} from './src/core/agentRuntime/goalSupervisorHost';export {agentFingerprint} from './src/core/agentRuntime/fingerprint';export {createReusedAssetReceipt,bindReusedAssetReceipt} from './src/core/agentRuntime/reusedAssetEvidence';",resolveDir:root,loader:'ts'},bundle:true,platform:'node',format:'esm',write:false,plugins:[{name:'禁网与宿主边界',setup(b){
   b.onResolve({filter:/.*/},a=>{
     if(a.kind==='dynamic-import')return{path:a.path,namespace:'deny'};
     if(a.importer===hostFile&&imports.has(a.path))return{path:a.path,namespace:'host'};
@@ -140,6 +141,6 @@ await check('只读夹具最后一次apply：新signal旧句柄为blocked，原u
   assert.equal((await x.hostExec(firstApply.args)).kind,'done');
   const r=await unchanged(x,()=>x.hostExec(last.args,new AbortController().signal));assert.equal(r.kind,'blocked');assert.match(r.reason,/工具前置条件未满足，未执行/);assert.deepEqual(saved,original);
 });
-assert.equal(hash(await fs.readFile(fixturePath)),fixtureHash,'夹具字节必须不变');assert.equal(network,0);
+assert.equal(hash(await readAgentFixture(fixturePath)),fixtureHash,'夹具字节必须不变');assert.equal(network,0);
 await fs.writeFile(path.join(out,'results.json'),JSON.stringify({passed,failed,network,fixturePath,fixtureHash,rows},null,2)+'\n');
 console.log(JSON.stringify({passed,failed,network}));if(failed)process.exitCode=1;

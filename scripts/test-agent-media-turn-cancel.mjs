@@ -1,11 +1,12 @@
+const { agentEvidenceDir, readAgentFixture } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 // 抽取真实四层函数，仅注入存储/事务等待端口；不执行应用、文件写入或模型。
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {createHash} from 'node:crypto';
-const cwd=process.cwd(),main='G:/Project/momo智能画布',req=createRequire(path.join(main,'package.json')),ts=req('typescript');
-const out=path.join(cwd,'work/agent-runs/20261019-assistant-convergence/media-turn-cancel-worker');await fs.mkdir(out,{recursive:true});
+const cwd=process.cwd(),main=process.cwd().replaceAll('\\','/'),req=createRequire(path.join(main,'package.json')),ts=req('typescript');
+const out=path.join(agentEvidenceDir('media-turn-cancel'));await fs.mkdir(out,{recursive:true});
 const label=process.argv.find(v=>v.startsWith('--label='))?.slice(8)??'green';assert(/^[a-z0-9_-]+$/.test(label));
 const root=process.argv.includes('--baseline')?path.join(out,'baseline'):process.argv.includes('--main')?main:cwd;
 const names=['runtime.ts','canvasBridge.ts','canvasMediaCommands.ts','conversationMediaTools.ts'],sources={};
@@ -28,7 +29,7 @@ function fixture(route){
  const q={controllers:new Map(),inputControllers:new Map(),running:new Set(),locks:new Set(),sharedOutputOperations:new Map(),consumerInputOwners:new Map(),writes:0,entered:deferred(),release:deferred(),imports:[],signals:[],stops:0};
  const getAgentRun=id=>{assert(runs.has(id));return runs.get(id);},falseGuard=()=>false;
  const work=async signal=>{q.signals.push(signal);q.entered.resolve();await q.release.promise;signal.throwIfAborted();if(q.coreFail)throw Error('原事务失败保留现场');q.writes++;return 'committed';};
- const env={getAgentRun,...Object.fromEntries(['controllers','inputControllers','running','locks','sharedOutputOperations','consumerInputOwners'].map(k=>[k,q[k]])),hasPendingAgentVideoDurationUpdate:falseGuard,hasPendingAgentGroupInput:falseGuard,hasPendingAgentOutputConsumer:falseGuard,hasPendingAgentImageSizeUpdate:falseGuard,hasPendingAgentSeedUpdate:falseGuard,groupInputAdopter:{verifyCommitted:async()=>{}},inputRebinder:{rebind:async x=>work(x.signal)},outputReplacer:{replace:async x=>work(x.signal)},consumerInputRebinder:{rebind:async(_p,s)=>work(s)}};
+ const env={getAgentRun,...Object.fromEntries(['controllers','inputControllers','running','locks','sharedOutputOperations','consumerInputOwners'].map(k=>[k,q[k]])),hasPendingAgentComfyParameterUpdate:run=>{if(run.comfyParameterUpdate!==undefined)throw Error("本信号fixture不得包含Comfy参数事务");return false;},hasPendingAgentVideoDurationUpdate:falseGuard,hasPendingAgentGroupInput:falseGuard,hasPendingAgentOutputConsumer:falseGuard,hasPendingAgentImageSizeUpdate:falseGuard,hasPendingAgentSeedUpdate:falseGuard,groupInputAdopter:{verifyCommitted:async()=>{}},inputRebinder:{rebind:async x=>work(x.signal)},outputReplacer:{replace:async x=>work(x.signal)},consumerInputRebinder:{rebind:async(_p,s)=>work(s)}};
  const runtime=new Function(...Object.keys(env),'load',runtimeCode+';return {'+runtimeNames.join(',')+'};')(...Object.values(env),async()=>({}));
  const plan={schemaVersion:1,status:'ready',frozen:{runId:'owner',boardId:'board',revision:1},intent:route==='input'?{kind:'asset-replacement',targetTaskId:'root',oldNodeId:'old',newNodeId:'new',reason:'明确换入原素材'}:{kind:'output-replacement',targetTaskId:'root',oldAssetId:'old',newAssetId:'new',reason:'明确采用原素材'},route:{kind:route==='input'?'runtime-input-rebind':'runtime-output-replacement',taskId:'root',oldNodeId:'old',newNodeId:'new'}};
  const bridge=new Function('getAgentRun','useBoard','load',bridgeCode+';originalIncremental={agentAssetReplacementImpactCurrent:()=>true,agentOutputReplacementImpactCurrent:()=>true};return {applyAgentCanvasInputConnection,applyAgentCanvasOutputReplacement};')(getAgentRun,{getState:()=>({loaded:true,activeId:'board',nodes:[{id:'node',type:'imageGen',data:{status:'done'}}]})},async p=>{q.imports.push(p);if(q.bridgeGate)await q.bridgeGate.promise;return runtime;});

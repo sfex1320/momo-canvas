@@ -1,3 +1,4 @@
+const { agentEvidenceDir, readAgentFixture, readAgentFixtureSync } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 // 只读真实run8；桩化宿主来源，禁网，不代表新增模型或GUI验收。
 import assert from 'node:assert/strict';
 import ts from 'typescript';
@@ -12,7 +13,7 @@ globalThis.fetch=deny;
 for(const name of ['node:http','node:https']){require(name).request=deny;require(name).get=deny;}
 require('node:net').Socket.prototype.connect=deny;require('node:tls').connect=deny;
 const check=async(name,fn)=>{try{await fn();passed++;console.log('PASS '+name);}catch(e){failed++;console.error('FAIL '+name+': '+e.stack);}};
-const fixturePath='G:/Project/momo智能画布/work/agent-runs/20261103-codex-runtime/fixtures/agent-runtime-run8-process.json',fixtureBytes=readFileSync(fixturePath),hash=b=>createHash('sha256').update(b).digest('hex');
+const fixturePath=(process.cwd()+"/work/agent-runs/20261103-codex-runtime/fixtures/agent-runtime-run8-process.json"),fixtureBytes=readAgentFixtureSync(fixturePath),hash=b=>createHash('sha256').update(b).digest('hex');
 const saved=JSON.parse(fixtureBytes).v1.find(r=>r.id==='agent_MaLj-qT6mf3Kvs'),hostDir=resolve('src/core/agentRuntime');
 assert.ok(saved,'缺少真实run8夹具');
 const mocks={
@@ -34,13 +35,14 @@ function declaration(file,name){
 const supervisorFile=resolve(hostDir,'goalSupervisor.ts'),extra=`
 import {agentFingerprint as fingerprint} from './src/core/agentRuntime/fingerprint.ts';
 import {resolveAgentGoalDeliveryEvidence} from './src/core/agentRuntime/goalDeliveryEvidence.ts';
+import {expandAgentGoalEvidenceView,sameAgentGoalEvidence} from './src/core/agentRuntime/goalContext.ts';
 ${declaration(supervisorFile,'SYSTEM')}\n${declaration(supervisorFile,'parseDecision')}\nexport {SYSTEM,parseDecision};
 export function createEvidenceReader(deps){
  const {current,preflightFingerprint,useAgentRuns,agentGoalDeliveryLedgerFingerprint,useBoard,useAgent,readReusedAssetReceipt,useAssets,isAgentTaskDisposed,agentTaskSignature,agentTaskOutputFingerprint,agentRunModelsSignature,reuseAssetVersion,localAssetPath,fetchBytes,reuseHashBytes,buildAgentGoalDeliveryEvidence,evidenceGuards}=deps;
  ${declaration(resolve(hostDir,'goalSupervisorHost.ts'),'deliveryEvidence')}
  return deliveryEvidence;
 }`;
-const built=await build({stdin:{contents:['goalDeliveryEvidence','goalDeliveryProtocol','goalPlan','fingerprint'].map(n=>`export * from './src/core/agentRuntime/${n}.ts';`).join('\n')+'\n'+extra,loader:'ts',resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',write:false,logLevel:'silent',plugins:[{name:'禁网宿主边界',setup(b){
+const built=await build({logLimit:0,loader:{'.md':'text'},stdin:{contents:['goalDeliveryEvidence','goalDeliveryProtocol','goalPlan','fingerprint'].map(n=>`export * from './src/core/agentRuntime/${n}.ts';`).join('\n')+'\n'+extra,loader:'ts',resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',write:false,logLevel:'error',plugins:[{name:'禁网宿主边界',setup(b){
  b.onResolve({filter:/^\./},a=>{const path=resolve(a.resolveDir,a.path).replace(/\.tsx?$/,'');return byPath.has(path)?{path,namespace:'stub'}:undefined;});
  b.onLoad({filter:/.*/,namespace:'stub'},a=>({contents:byPath.get(a.path),loader:'ts',resolveDir:hostDir}));
 }}]});
@@ -154,5 +156,5 @@ await check('SYSTEM明确过程证据、候选引用与未核验边界，协议�
  assert.ok(system?.startsWith('MOMO_GOAL_DECISION_PROTOCOL:2\n'));
  for(const text of ['deliveryEvidence.process','调度子代理','实时呈现','执行先后','agentRole','finishedAt','landedOnCanvas','creative/media/reuse','过程无法独立证明','角色缺失'])assert.ok(system.includes(text),'缺少过程规则：'+text);
 });
-await check('夹具逐字节不变且网络调用为零',()=>{assert.equal(hash(readFileSync(fixturePath)),hash(fixtureBytes));assert.equal(network,0);});
+await check('夹具逐字节不变且网络调用为零',()=>{assert.equal(hash(readAgentFixtureSync(fixturePath)),hash(fixtureBytes));assert.equal(network,0);});
 console.log(JSON.stringify({passed,failed,network}));if(failed)process.exitCode=1;

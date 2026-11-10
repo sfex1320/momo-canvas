@@ -8,7 +8,7 @@ const require=createRequire(import.meta.url),{build}=createRequire(require.resol
 assert.ok(process.env.MOMO_QA_NODE_MODULES,'请指定 MOMO_QA_NODE_MODULES');
 for(const k of ['TEMP','TMP','TMPDIR'])assert.match(process.env[k]??'',/^G:[\\/]/i);
 const {chromium}=require(join(process.env.MOMO_QA_NODE_MODULES,'playwright'));
-const dir=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/parts-workflow-20261104/p6b/recognition');await mkdir(dir,{recursive:true});
+const dir=resolve(process.env.MOMO_QA_EVIDENCE??"work/build-cache/qa/test-parts-recognition-runtime");await mkdir(dir,{recursive:true});
 const sheet=await readFile('work/build-cache/parts-fixtures/real-sheet-fWN2EE.png');
 const source=`
 import * as engine from './src/core/quickElements';import {detectSheetParts} from './src/core/partsDetect';import {loadImg} from './src/core/maskCanvas';
@@ -40,7 +40,7 @@ const stubs={
 const keys={'stores/boardStore':'board','stores/settingsStore':'settings','stores/assetStore':'assets','stores/usageStore':'usage',nodeEdit:'node','services/llm':'llm',imageGeneration:'model','capability/budget':'budget',pricing:'price','services/http':'http'};
 const bundle=await build({stdin:{contents:source,loader:'ts',resolveDir:process.cwd()},bundle:true,platform:'browser',format:'esm',write:false,plugins:[{name:'内存边界',setup(b){b.onResolve({filter:/.*/},a=>{const p=a.path.replace(/\\/g,'/').replace(/\.ts$/,'');const key=Object.keys(keys).find(k=>p===k||p.endsWith('/'+k));if(key)return {path:keys[key],namespace:'stub'};});b.onLoad({filter:/.*/,namespace:'stub'},a=>({contents:stubs[a.path],loader:'js'}));}}]});
 const server=http.createServer((req,res)=>{res.setHeader('Content-Type',req.url==='/bundle.js'?'text/javascript':'text/html');res.end(req.url==='/bundle.js'?bundle.outputFiles[0].contents:'<!doctype html><meta charset="utf-8"><script type="module" src="/bundle.js"></script>');});
-await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin=`http://127.0.0.1:${server.address().port}`;
+await new Promise(r=>server.listen(Number(process.env.MOMO_QA_PORT??1970),'127.0.0.1',r));const origin=`http://127.0.0.1:${server.address().port}`;
 const browser=await chromium.launch({headless:true}),page=await browser.newPage(),checks=[],errors=[];
 page.on('pageerror',e=>errors.push(e.message));await page.route('**/*',r=>r.request().url().startsWith(origin+'/')?r.continue():r.abort());
 const check=(name,fn)=>{fn();checks.push(name);console.log('通过：'+name);};

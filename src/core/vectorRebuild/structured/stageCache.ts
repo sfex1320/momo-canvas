@@ -1,3 +1,4 @@
+import {masksWithoutNativeText} from './text';
 /** 只缓存确定性阶段；入口/出口深拷贝，算法不能持有缓存内的可变引用。 */
 import type { StructuredRedrawInput, StructuredProgress, StructuredStage, StructuredTimings } from './types';
 
@@ -115,19 +116,21 @@ export async function cachedStructuredInput<T>(source: string, key: string, load
     if(!existing)void pending.finally(()=>{if(pendingInputs.get(pendingKey)===pending)pendingInputs.delete(pendingKey);}).catch(()=>{});
   }
 }
-export async function structuredStageKeys(input: StructuredRedrawInput) {
+export async function structuredStageKeys(input: StructuredRedrawInput, masks = masksWithoutNativeText(input)) {
   const sourceSha256 = await cacheHash(input.rgba), source = `${input.width}x${input.height}:${sourceSha256}`;
-  const o = input.options ?? {}, corrections = input.structureCorrections ?? [];
+  const {textMode,...baseOptions} = input.options ?? {}, o = textMode==='font'?{...baseOptions,textMode}:baseOptions, corrections = input.structureCorrections ?? [];
   const detections = [];
-  for (const { mask, ...metadata } of input.masks ?? []) detections.push({ ...metadata, hash: await cacheHash(mask) });
+  for (const { mask, ...metadata } of masks ?? []) detections.push({ ...metadata, hash: await cacheHash(mask) });
   const key = async (stage: string, value: unknown) => stage + ':' + await cacheHash(JSON.stringify(value));
   // 未知选项及校对宁可提前失效；显式缺省和省略也不混用，输出计划须原样保留。
-  const { tolerance: _t, structureOptimize: _s, computeDevice: _d, partEngine: _e, partVisionModelId: _v, ...color } = o;
-  const palette = await key('palette', [source, color, corrections.filter(c => c.kind !== 'ownershipLine' && c.kind !== 'laceRegion')]);
+  const { tolerance: _t, structureOptimize: _s, computeDevice: _d, partEngine: _e, partVisionModelId: _v, textMode: _textMode, ...color } = o as typeof input.options & {textMode?:string};
+  const text = textMode==='font'?input.text:undefined;
+  const pixelsSource=text?`${input.width}x${input.height}:${await cacheHash(text.cleaned)}`:source;
+  const palette = await key('palette', [pixelsSource, color, corrections.filter(c => c.kind !== 'ownershipLine' && c.kind !== 'laceRegion')]);
   const parts = await key('parts', [palette, detections, corrections.filter(c => c.kind === 'ownershipLine' || c.kind === 'laceRegion'), o.gradient, o.layering]);
   const strokes = await key('strokes', [parts, o.layering]);
   const geometry = await key('geometry', [strokes, o.tolerance ?? 1]);
-  const output = await key('output', [geometry, o, corrections]);
+  const output = await key('output', [geometry, o, corrections,...(text?[text.layer]:[])]);
   return { source, sourceSha256, palette, parts, strokes, geometry, output };
 }
 export function reuseProgress(stages: StructuredStage[], timings: Partial<StructuredTimings>, from: StructuredStage): StructuredProgress {

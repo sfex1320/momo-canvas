@@ -1,3 +1,4 @@
+const { agentEvidenceDir, readAgentFixture, readAgentFixtureSync } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 // 真实run只读组装；执行真实总控/来源守卫，隔离模型、文件与Store边界。
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -11,7 +12,7 @@ const deny=()=>{network++;throw Error('禁止网络/真实模型');};globalThis.
 for(const name of ['node:http','node:https']){require(name).request=deny;require(name).get=deny;}
 require('node:net').Socket.prototype.connect=deny;require('node:tls').connect=deny;
 const check=async(name,fn)=>{try{await fn();passed++;console.log('PASS '+name);}catch(e){failed++;console.error('FAIL '+name+': '+e.stack);}};
-const fixturePath='G:/Project/momo智能画布/work/agent-runs/20261103-codex-runtime/fixtures/agent-runtime-run8-complete-race.json',bytes=readFileSync(fixturePath),hash=b=>createHash('sha256').update(b).digest('hex');
+const fixturePath=(process.cwd()+"/work/agent-runs/20261103-codex-runtime/fixtures/agent-runtime-run8-complete-race.json"),bytes=readAgentFixtureSync(fixturePath),hash=b=>createHash('sha256').update(b).digest('hex');
 const saved=JSON.parse(bytes).v1.find(r=>r.id==='agent_MaLj-qT6mf3Kvs'),originalComplete=saved.goalSupervisor.receipts.at(-1),ownReview=saved.goalLifecycle.reviews.at(-1),hostDir=resolve('src/core/agentRuntime');
 function declaration(file,name){
  const source=ts.createSourceFile(file,readFileSync(file,'utf8'),ts.ScriptTarget.Latest,true);let found;
@@ -33,7 +34,7 @@ const mocks={
 };
 const byPath=new Map(Object.entries(mocks).map(([p,contents])=>[resolve(hostDir,p),contents]));
 const extra=`export function reader(deps){const {current,preflightFingerprint,useAgentRuns,agentGoalDeliveryLedgerFingerprint,useBoard,useAgent,readReusedAssetReceipt,useAssets,isAgentTaskDisposed,agentTaskSignature,agentTaskOutputFingerprint,agentRunModelsSignature,reuseAssetVersion,localAssetPath,fetchBytes,reuseHashBytes,buildAgentGoalDeliveryEvidence,evidenceGuards}=deps; ${declaration(resolve(hostDir,'goalSupervisorHost.ts'),'deliveryEvidence')} return deliveryEvidence;}`;
-const built=await build({stdin:{contents:['goalSupervisor','goalPlan','goalDeliveryEvidence','goalDeliveryProtocol','goalLifecycleHost','fingerprint'].map(n=>`export * from './src/core/agentRuntime/${n}.ts';`).join('\n')+'\n'+extra,loader:'ts',resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',write:false,logLevel:'silent',plugins:[{name:'禁网边界',setup(b){
+const built=await build({logLimit:0,loader:{'.md':'text'},stdin:{contents:['goalSupervisor','goalPlan','goalDeliveryEvidence','goalDeliveryProtocol','goalLifecycleHost','fingerprint'].map(n=>`export * from './src/core/agentRuntime/${n}.ts';`).join('\n')+'\n'+extra,loader:'ts',resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',write:false,logLevel:'error',plugins:[{name:'禁网边界',setup(b){
  b.onResolve({filter:/^\./},a=>{const p=resolve(a.resolveDir,a.path).replace(/\.tsx?$/,'');return byPath.has(p)?{path:p,namespace:'stub'}:undefined;});
  b.onLoad({filter:/.*/,namespace:'stub'},a=>({contents:byPath.get(a.path),loader:'ts',resolveDir:hostDir}));
 }}]});
@@ -118,5 +119,5 @@ await check('共享正在进行的生命周期核验仅由发起调用认领审�
  const [first,second]=await Promise.all([host.verifyAgentGoalDelivery(f.run.id,coverage,signal),host.verifyAgentGoalDelivery(f.run.id,coverage,signal)]);
  assert.equal(first.ok,true,first.reason);assert.equal(second.ok,true,second.reason);assert.equal(first.appendedReviewIds.length,1);assert.deepEqual(second.appendedReviewIds,[]);assert.equal(f.run.goalLifecycle.reviews.length,1);
 });
-await check('夹具逐字节不变且网络调用零',()=>{assert.equal(hash(readFileSync(fixturePath)),hash(bytes));assert.equal(network,0);});
+await check('夹具逐字节不变且网络调用零',()=>{assert.equal(hash(readAgentFixtureSync(fixturePath)),hash(bytes));assert.equal(network,0);});
 console.log(JSON.stringify({passed,failed,network}));if(failed)process.exitCode=1;

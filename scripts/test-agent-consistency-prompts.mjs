@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
 const system = path => {
-  const source = readFileSync(new URL(path, import.meta.url), 'utf8');
+  const source = readFileSync(new URL(path, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
   const match = source.match(/const SYSTEM = `([\s\S]*?)`;/);
   assert.ok(match, `${path} 缺少 SYSTEM`);
   return match[1];

@@ -16,7 +16,7 @@ import {quickElementsBusy,editQuickElements} from './quickElements';
 import {quickElementReady,quickElementTextOnly,quickElementPixelBox,quickElementFingerprint} from './quickElementRules';
 import {errMsg,uid} from './utils';
 import {sampleTextColor} from './partsTextColor';
-import {sheetTextsFromOcr,sheetTextToOutput,mergeSheetTextLines,partTextOverlaps,supplementPartTextLines,mergedPartIgnoredText} from './partsTextSheet';
+import {sheetTextsFromOcr,sheetTextToOutput,mergeSheetTextLines,partTextOverlaps,supplementPartTextLines,mergedPartIgnoredText,partTextRepairPlan} from './partsTextSheet';
 import type {PixelBounds} from './partsAssemble';
 import {posterModelFiles} from './posterEnv';
 import {annotateMaskOnImage} from './maskCanvas';
@@ -39,6 +39,7 @@ async function canvasFrom(src:string) {
   return imageCanvas(src,{sizeError:'文字处理图片超过安全尺寸'});
 }
 /** 黑白衬底各识别一次，合并重叠行；透明原件始终保留。 */
+export {recognize as recognizePartTextSource};
 async function recognize(src:string,signal:AbortSignal,options?:PosterOcrOptions) {
   const scan=await runPartsPixelTask({type:'textScan',image:{src,sizeError:'文字处理图片超过安全尺寸'}},{signal});
   if(!scan.transparent)return recognizePoster(src,signal,options);
@@ -73,7 +74,10 @@ export function recognizeSheetPartText(job:QuickElementJob,id:string,supplement=
     const rows=await recognizePoster(c.toDataURL('image/png'),signal);guard();
     const colorCandidates:Record<string,string[]>={},ignored:PosterOcrCandidate[]=[];
     const located=sheetTextsFromOcr(rows,{width:c.width,height:c.height},{ignored}).map(t=>{
-      return {...t,sourceBox:[t.sourceBox[0]+box.x,t.sourceBox[1]+box.y,t.sourceBox[2],t.sourceBox[3]] as PosterText['sourceBox'],
+      const [x,y,w,h]=t.sourceBox,pad=Math.max(2,Math.min(w,h)*.15);
+      // 整图边缘不是裁片截断；只标实际切进总稿的边，供两次 OCR 仲裁。
+      const clipped=box.x>0&&x<=pad||box.y>0&&y<=pad||box.x+box.w<job.sourceSize.width&&x+w>=box.w-pad||box.y+box.h<job.sourceSize.height&&y+h>=box.h-pad;
+      return {...t,partsOcrOrigin:(box.x===0&&box.y===0&&box.w===job.sourceSize.width&&box.h===job.sourceSize.height?'sheet':supplement?'merged':'part') as PosterText['partsOcrOrigin'],partsOcrClipped:clipped,sourceBox:[x+box.x,y+box.y,w,h] as PosterText['sourceBox'],
         sourcePolygon:t.sourcePolygon.map(([x,y])=>[x+box.x,y+box.y] as [number,number]),transform:[...t.transform.slice(0,4),t.transform[4]+box.x,t.transform[5]+box.y] as PosterMatrix};
     });
     // 满裁片的大字没有框外采样圈；取色使用总稿坐标与上下文，避免把底色回填成字色。
@@ -219,11 +223,12 @@ export async function refreshPartText(input:QuickElementJob,ids:string[],emptyOn
 export function removePartText(job:QuickElementJob,id:string) {
   const item=job.items.find(i=>i.id===id);if(item&&quickElementTextOnly(item,job)&&item.result?.method==='text-only')return Promise.resolve(job);
   if(!item||!partTextCanUseResult(job,item))return Promise.reject(Error('已有高清件已过期，请先重绘本件'));
-  return task(job,id,(item,signal,guard)=>repairPartTextItem(item,signal,guard,undefined,{mode:'lama'}),false);
+  return task(job,id,(item,signal,guard)=>repairPartTextItem(item,signal,guard,undefined,{mode:'lama',policy:job.textRepairPolicy}),false);
 }
-type PartTextRepairOptions={mode?:'auto'|'lama'|'model';card?:import('./types').ModelCard;onProgress?:(message:string)=>void};
+type PartTextRepairOptions={mode?:'auto'|'lama'|'model';policy?:QuickElementJob['textRepairPolicy'];card?:import('./types').ModelCard;onProgress?:(message:string)=>void};
 /** 手动入口冻结本件已选模型；失效时只报错，不追随新的默认模型。 */
 export function modelRemovePartText(job:QuickElementJob,id:string) {
+  if(job.textRepairPolicy==='local')return Promise.reject(Error('本作业按设置只用本地补救；切换为自动后可使用模型局部去字'));
   const item=job.items.find(i=>i.id===id);if(!item||!partTextCanUseResult(job,item))return Promise.reject(Error('已有高清件已过期，请先重绘本件'));
   const key=item.result?.textRemoval?.modelId??item.config?.modelId??job.config.modelId;
   if(!key)return Promise.reject(Error('请先为本件选择模型，再用模型局部去字'));
@@ -274,10 +279,10 @@ async function repairPartTextItem(item:QuickElementItem,signal:AbortSignal,guard
         report.blur=await inspectPartTextRepair(src,mask);report.lamaBlurred=report.blur.suspected;guard();candidate={src,residuals:await residualsFor(src),adopted:false};
       }catch(e){guard();lamaError=errMsg(e);}
     };
-    const large=coverage>PART_TEXT_SMALL_REPAIR_COVERAGE,mode=options.mode??'lama';
+    const large=coverage>PART_TEXT_SMALL_REPAIR_COVERAGE,mode=options.mode??'lama',policy=options.policy??'auto';report.policy=policy;
     // 旧件 OCR 没有计费模型上下文时仍提供免费候选，但大面积候选只供审阅。
-    if(mode==='lama'||mode==='auto'&&(!large||!options.card))await localRepair();
-    if(mode==='model'||mode==='auto'&&(large||report.blur?.suspected)){
+    if(mode==='lama'||mode==='auto'&&partTextRepairPlan(policy,coverage,false,!!options.card).local)await localRepair();
+    if(mode==='model'&&policy!=='local'||mode==='auto'&&policy!=='local'&&(large||report.blur?.suspected)){
       if(options.card){
         report.method='model-inpaint';
         try{
@@ -296,14 +301,17 @@ async function repairPartTextItem(item:QuickElementItem,signal:AbortSignal,guard
     const rejected=!!report.blur?.suspected;
     if(candidate){candidate={...candidate,adopted:candidate.adopted||mode==='auto'&&!large&&report.method==='lama'&&!candidate.residuals.length&&!rejected};if(rejected)candidate.adopted=false;}
     if(rejected)report.message=['去字区域可能模糊，未自动采用',report.message].filter(Boolean).join('；');
+    if(policy==='local')report.message=['按设置只用本地补救',large||rejected?'候选待残字审阅':'',report.message,lamaError?'LaMa 未完成：'+lamaError:''].filter(Boolean).join('；');
     return {...item,result:{...item.result!,textRemoval:report,textResiduals:candidate?.adopted?candidate.residuals:item.result!.textResiduals,textCheckError:!candidate?(report.message||lamaError):undefined},textConversion:{...conversion,texts:conversion.source==='sheet'?conversion.texts:texts,rendered:undefined,candidate}};
 }
 /** OCR 后保持免费路径；已确认重绘的同模型最多额外局部去字一次。取消仍向上传播。 */
 export async function autoCleanPartText(item:QuickElementItem,signal:AbortSignal,guard=()=>signal.throwIfAborted(),checked?:PartResultOcr,options:Omit<PartTextRepairOptions,'mode'>={}):Promise<QuickElementItem> {
   const conversion=partTextState(item);if(!item.result||quickElementTextOnly(item)&&item.result.method==='text-only'||conversion?.mode!=='editable'||conversion.candidate?.adopted)return item;
-  if(options.card&&item.result.textRemoval?.extraCalls)return item; // 同一高清结果不自动重复计费；手动按钮可明确重试。
   try {
-    return await repairPartTextItem(item,signal,guard,checked,{...options,mode:'auto'});
+    // 重绘调用方只传冻结模型；按当前画布、本件 ID 与识别底图寻找所属 job，策略在本次修补开始时冻结。
+    const state=useBoard.getState(),job=state.nodes.filter(n=>n.data.quickElementJob).map(n=>n.data.quickElementJob as QuickElementJob).find(j=>j.boardId===state.activeId&&j.items.some(i=>i.id===item.id&&i.textConversion?.baseSrc===conversion.baseSrc)),policy=options.policy??job?.textRepairPolicy;
+    if(policy!=='local'&&options.card&&item.result.textRemoval?.extraCalls)return item; // 同一结果不自动重复计费；切为本地后仍可免费补救。
+    return await repairPartTextItem(item,signal,guard,checked,{...options,policy,mode:'auto'});
   }catch(e){guard();return {...item,result:{...item.result,textCheckError:'本地自动去字未完成：'+errMsg(e)}};}
 }
 export const UNKNOWN_PART_TEXT_CONFIDENCE=.8;

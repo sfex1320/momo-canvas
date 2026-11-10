@@ -1,3 +1,4 @@
+const { agentEvidenceDir, readAgentFixture, readAgentFixtureSync } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 // 以本轮真实规划回执复现首节点内容丢失；无模型请求。
 import fs from 'node:fs/promises';
 import assert from 'node:assert/strict';
@@ -5,13 +6,13 @@ import {createRequire} from 'node:module';
 import {pathToFileURL} from 'node:url';
 import path from 'node:path';
 const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
-const out=path.resolve(process.argv[2]);await fs.mkdir(out,{recursive:true});
+const out=path.resolve(process.argv[2]??agentEvidenceDir('goal-prompt-preservation'));await fs.mkdir(out,{recursive:true});
 const source=await fs.readFile('src/core/agentRuntime/runtime.ts','utf8');
 const start=source.indexOf('if (t.id === goalPromptId)'),end=source.indexOf('\n      else if',start);assert(start>0&&end>start);
-const branch=source.slice(start,end),fixture=JSON.parse(await fs.readFile('work/agent-runs/20261025-authorized-real-acceptance/p0/actual-result.json','utf8'));
+const branch=source.slice(start,end),fixture=JSON.parse(await readAgentFixture('work/agent-runs/20261025-authorized-real-acceptance/p0/actual-result.json','utf8'));
 const r=fixture.runs[0],planned=JSON.parse(r.planningReceipts.find(x=>x.status==='accepted').responseText).tasks.find(t=>t.kind==='prompt');
 const code=`import * as plan from './src/core/agentRuntime/plan';const composeAgentGoalPrompt=plan.composeAgentGoalPrompt;export function apply(goalText,original){const t={id:'first'},goalPromptId='first',data={text:original},safeAgentText=(x,max=12000)=>x.slice(0,max);${branch};return data.text;}export {plan};`;
-const compiled=await build({stdin:{contents:code,resolveDir:process.cwd()},bundle:true,format:'esm',platform:'node',write:false});
+const compiled=await build({logLimit:0,loader:{'.md':'text'},stdin:{contents:code,resolveDir:process.cwd()},bundle:true,format:'esm',platform:'node',write:false});
 const file=path.join(out,'actual-consumer.mjs');await fs.writeFile(file,compiled.outputFiles[0].contents,{flag:'wx'});const api=await import(pathToFileURL(file));
 const actual=api.apply(r.goal,planned.data.text);
 assert(actual.startsWith(r.goal),'原始需求必须完整优先保留');

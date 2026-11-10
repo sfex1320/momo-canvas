@@ -39,17 +39,18 @@ try{
   const generation=await parse('src/core/canvasTask/textContract.ts');
   // 抽取真实声明避免加载Store、文件服务和运行器；夹具无localExecutionScope，不触发其它本地权限路径。
   const api=await bundle(`import {AGENT_IMAGE_MAX_COUNT} from './src/core/imageCount.ts';
+ import {AGENT_DERIVED_FIELDS,agentDerivedFieldSchema,isAgentDerivedKind,validateAgentDerivedData,validateAgentDerivedSources,assertAgentSeedvrAvailable,resolveAgentEnhanceTarget} from './src/core/agentRuntime/derivedTask.ts';
    ${declarations(plan,['AGENT_ROLES','AGENT_FIELDS','agentPlanJsonSchema','object','keys','str','list','validateAgentPlan'])}
    ${declarations(local,['localKinds','agentLocalExecutionKindAllowed','projectAgentLocalExecutionTaskSchema'])}
    ${declarations(goal,['clauses','negative','agentGoalProhibitedKinds','assertAgentGoalTaskScope','text','freezeAgentGoalManifest'])}
    ${declarations(host,['futureGoalKindAllowed','agentGoalFutureTaskSchema','continuationArgsSchema','continuationDecisionSchema'])}
    ${declarations(continuation,['need','same','windowLayoutTools','agentGoalContinuationStage'])}
    import {agentFingerprint as fp} from './src/core/agentRuntime/fingerprint.ts';
-   ${declarations(supervisor,['parseDecision'])}
+   ${declarations(supervisor,['assertDistinctAgentGoalOptions','parseDecision'])}
    ${declarations(generation,['AGENT_TEXT_LABELS','artifactFields','agentTextGenerationSchema','renderAgentTextCandidate'])}
    export {parseDecision,continuationDecisionSchema};
    export {agentGoalDecisionJsonSchema} from './src/core/agentRuntime/goalDecisionSchema.ts';`);
-  const fixturePath='G:/Project/momo智能画布/work/agent-runs/20261103-codex-runtime/fixtures/codex-run-unlanded-append.json';
+  const fixturePath=(process.cwd()+'/work/agent-runs/20261103-codex-runtime/fixtures/codex-run-unlanded-append.json');
   const fixtureBytes=await fs.readFile(fixturePath),fixture=JSON.parse(fixtureBytes),run=freeze(fixture.run);
   const skillIds=['test-skill'],contextIds=['context-image'],tools=[{id:'canvas.arrange'}];
   const planSchema=api.agentPlanJsonSchema(skillIds,contextIds),future=api.agentGoalFutureTaskSchema(run,skillIds,contextIds);
@@ -166,17 +167,18 @@ try{
   await check('原本地规划校验拒绝dependsOn/inputs/skills重复',()=>{
    for(const [key,id]of [['dependsOn','brief'],['inputs','context-image'],['skills','test-skill']]){const value=structuredClone(original);value.tasks[1][key]=[id,id];assert.throws(()=>api.validateAgentPlan(value,contextIds),/重复/);}
   });
-  await check('原本地需求冻结拒绝重复id；wait选项重复缺口保持原样',()=>{
+  await check('P18-G2 本地需求冻结拒绝重复id；wait规范化后重复仍拒绝',()=>{
    const d=api.parseDecision(JSON.stringify({...decompose,requirements:[decompose.requirements[0],decompose.requirements[0]]}));assert.throws(()=>api.freezeAgentGoalManifest(unfrozen,d.requirements),/ID重复/);
-   const wait={action:'wait',summary:'缺事实',question:{id:'q',text:'请选择',options:['甲','甲']}};assert.deepEqual(api.parseDecision(JSON.stringify(wait)),wait);
+   const wait={action:'wait',summary:'缺事实',question:{id:'q',text:'请选择',options:['甲','乙']}};assert.deepEqual(api.parseDecision(JSON.stringify(wait)),wait);
+   for(const options of [['甲','甲'],['Ａ','a'],['甲 乙','甲乙']])assert.throws(()=>api.parseDecision(JSON.stringify({...wait,question:{...wait.question,options}})),/规范化后重复/);
   });
   await check('原道具文字本地校验拒绝引用资产重复',()=>{
    const request={outputKind:'prop',requiredAssetIds:['asset-a']},value={artifact:'prop',references:['asset-a'],environmentSoundSources:[],content:[{道具:'钥匙',外观与材质:'黄铜',数量与持有关系:'一把，由主角持有',连续性约束:'保持外观',引用资产:['asset-a']}]};
    assert.doesNotThrow(()=>api.renderAgentTextCandidate(request,value));value.content[0].引用资产.push('asset-a');assert.throws(()=>api.renderAgentTextCandidate(request,value),/引用资产无效、重复/);
   });
   if(process.argv.includes('--write-live-schemas'))await check('保存五份真实最终发送schema供接口复核',async()=>{
-   assert.deepEqual(Object.keys(liveSchemas),['plan','decompose','decision','continuation','text']);await fs.mkdir('work/live-check/r2',{recursive:true});
-   for(const [name,schema]of Object.entries(liveSchemas))await fs.writeFile('work/live-check/r2/'+name+'.json',JSON.stringify(schema,null,2)+'\n');
+   assert.deepEqual(Object.keys(liveSchemas),['plan','decompose','decision','continuation','text']);await fs.mkdir(process.env.MOMO_QA_EVIDENCE??'work/build-cache/qa/strict-adapter',{recursive:true});
+   for(const [name,schema]of Object.entries(liveSchemas))await fs.writeFile((process.env.MOMO_QA_EVIDENCE??'work/build-cache/qa/strict-adapter')+'/'+name+'.json',JSON.stringify(schema,null,2)+'\n');
   });
   await check('Codex规划传严格schema，返回还原全文且仅一次最终回调',async()=>{
    state.text=JSON.stringify(wire);state.deltas=[state.text];const updates=[];

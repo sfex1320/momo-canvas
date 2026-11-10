@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {createHash} from 'node:crypto';
 import {loadCore,build} from './vector-structured-test-utils.mjs';
-const req=createRequire(import.meta.url),dir=path.resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/vector-slim-20261103/vector-alpha');
+const req=createRequire(import.meta.url),dir=path.resolve(process.env.MOMO_QA_EVIDENCE??"work/build-cache/qa/test-vector-alpha");
 await fs.mkdir(dir,{recursive:true});
 const pkg=(await fs.readdir('node_modules/.pnpm')).find(n=>/^@napi-rs\+canvas@1\./.test(n));
 export const {createCanvas,loadImage,Path2D}=req(path.resolve('node_modules/.pnpm',pkg,'node_modules/@napi-rs/canvas'));

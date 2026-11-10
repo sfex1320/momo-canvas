@@ -7,7 +7,7 @@ import {createServer} from './p13-integ-vite.mjs';
 export async function recognitionHarness(name) {
   for(const key of ['TEMP','TMP','TMPDIR'])assert.match(process.env[key]??'',/^G:[\\/]/i);
   const require=createRequire(import.meta.url),{chromium}=require(join(process.env.MOMO_QA_NODE_MODULES,'playwright'));
-  const cache=resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p13-recognize',name),dir=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/p13/p13-recognize');
+  const cache=resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p13-recognize',name),dir=resolve(process.env.MOMO_QA_EVIDENCE??"work/build-cache/qa/p13-recognition-harness");
   await mkdir(cache,{recursive:true});await mkdir(dir,{recursive:true});
   const raw=JSON.parse(await readFile('work/build-cache/parts-fixtures/real-20261106/job.fixture.json','utf8'));
   // 不复制图片编码和渲染产物；语义、名称、坐标逐字取自真实任务。

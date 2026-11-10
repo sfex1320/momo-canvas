@@ -4,7 +4,10 @@ import {createRequire} from 'node:module';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 const require=createRequire(import.meta.url),{chromium}=require(join(process.env.MOMO_QA_NODE_MODULES,'playwright'));
-const dir=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/p9d/asset-runtime');await mkdir(dir,{recursive:true});
+const dir=resolve(process.env.MOMO_QA_EVIDENCE??'work/build-cache/qa/test-asset-preview-runtime');await mkdir(dir,{recursive:true});
+import {createServer} from './qa/p13-integ-vite.mjs';
+const qaServer=await createServer({root:process.cwd(),configFile:false,cacheDir:(process.env.MOMO_QA_CACHE??process.env.TEMP)+'/vite',esbuild:{jsx:'automatic'},optimizeDeps:{entries:[],noDiscovery:true,include:['react','react-dom','react-dom/client','react/jsx-runtime','react/jsx-dev-runtime','zustand','zustand/shallow','zustand/react/shallow','nanoid','@xyflow/react','ag-psd','jszip','pdf-lib','pdfjs-dist','opencc-js','opencc-js/t2cn']},server:{host:'::1',port:Number(process.env.MOMO_QA_PORT??1430),strictPort:true,hmr:false,open:false,watch:{ignored:['**/work/**','**/docs/**','**/src-tauri/**']}},logLevel:'error'});
+await qaServer.listen();
 const origin=`http://[::1]:${process.env.MOMO_QA_PORT??1430}`,browser=await chromium.launch({headless:true}),page=await browser.newPage({viewport:{width:1280,height:900}});
 page.setDefaultTimeout(5000);page.setDefaultNavigationTimeout(120000);const checks=[],errors=[],screenshots=[];
 page.on('pageerror',e=>errors.push(e.message));await page.route('**/*',r=>r.request().url().startsWith(origin+'/')||/^(data:|blob:)/.test(r.request().url())?r.continue():r.abort());
@@ -44,5 +47,5 @@ try{
  });
  if(!process.env.P9D_SKIP_SHOTS)for(const theme of ['light','dark','black'])for(const width of [1280,1440]){await page.setViewportSize({width,height:900});await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);await open();await page.locator('.ap-stage img').dispatchEvent('dblclick',{clientX:400,clientY:400});await shot(`asset-zoom-${theme}-${width}`);await page.keyboard.press('Escape');await open(true);await shot(`asset-group-${theme}-${width}`);await page.locator('.a-group-member').first().click();await shot(`asset-group-preview-${theme}-${width}`);await page.keyboard.press('Escape');await page.keyboard.press('Escape');}
  await check('无未处理页面异常',()=>assert.deepEqual(errors,[]));
-}finally{await writeFile(join(dir,'results.json'),JSON.stringify({checks,errors,screenshots},null,2));await browser.close();}
+}finally{await writeFile(join(dir,'results.json'),JSON.stringify({checks,errors,screenshots},null,2));await browser.close();await qaServer.close();}
 console.log(JSON.stringify({passed:checks.filter(c=>c.pass).length,total:checks.length}));process.exitCode=checks.some(c=>!c.pass)?1:0;

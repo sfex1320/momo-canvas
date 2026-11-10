@@ -32,7 +32,7 @@ ${browser?"const server=httpServer((q,r)=>r.end('ok'));await new Promise((done,r
 ${producer?"const fs=await import('node:fs/promises');await fs.writeFile(process.env.MOMO_QA_CACHE+'/color-real.json','{\"color\":1}');":''}
 await new Promise(r=>setTimeout(r,55));
 ${browser?'await new Promise(done=>server.close(done));':''}
-console.log(helper,${JSON.stringify(expected?'ENOENT notext-p02.png':'伪测试')});process.exitCode=${fail||expected?1:0};\n`;
+console.log(helper,${JSON.stringify(expected?'AssertionError 伪已知失败':'伪测试')});process.exitCode=${fail||expected?1:0};\n`;
 }
 const definitions={
  'test-consumer.mjs':{dependencies:['test-producer.mjs']},
@@ -40,15 +40,16 @@ const definitions={
  'test-blocked.mjs':{dependencies:['test-fail.mjs']},
  'test-smoke.mjs':{smoke:'跨模块伪链路'},
  'test-browser-1.mjs':{lane:'browser'},'test-browser-2.mjs':{lane:'browser'},'test-browser-3.mjs':{lane:'browser'},
- 'test-exclusive.mjs':{lane:'serial'},'test-dynamic.mjs':{},'test-parts-mask.mjs':{},
+ 'test-exclusive.mjs':{lane:'serial'},'test-dynamic.mjs':{},'test-run-task-coverage.mjs':{},
  'test-parts-text-color-real.mjs':{},'test-artifact-consumer.mjs':{dependencies:['test-parts-text-color-real.mjs']},
  'test-require.mjs':{},
  'test-parts-popover-runtime.mjs':{},'test-parts-p9a-runtime.mjs':{},
 };
-for(const name of Object.keys(definitions))await put('scripts/'+name,script(name==='test-unaffected.mjs'?'src/unrelated.ts':'src/b.ts',{fail:name==='test-fail.mjs',expected:name==='test-parts-mask.mjs',dynamic:name==='test-dynamic.mjs',browser:name.startsWith('test-browser'),producer:name==='test-parts-text-color-real.mjs'}));
+for(const name of Object.keys(definitions))await put('scripts/'+name,script(name==='test-unaffected.mjs'?'src/unrelated.ts':'src/b.ts',{fail:name==='test-fail.mjs',expected:name==='test-run-task-coverage.mjs',dynamic:name==='test-dynamic.mjs',browser:name.startsWith('test-browser'),producer:name==='test-parts-text-color-real.mjs'}));
 await put('scripts/test-require.mjs',"import {createRequire} from 'node:module';const req=createRequire(import.meta.url);req('./required.cjs');"+script('src/b.ts'));
 for(const name of ['test-parts-popover-runtime.mjs','test-parts-p9a-runtime.mjs'])await put('scripts/'+name,"const r=await fetch('http://[::1]:'+process.env.MOMO_QA_PORT);if(await r.text()!==process.env.MOMO_QA_PORT)throw Error('共享服务环境串线');console.log('共享服务端口独立');");
-const env={...process.env,TEMP:root,TMP:root,TMPDIR:root,MOMO_QA_CACHE:join(root,'work/cache'),MOMO_QA_EVIDENCE:join(root,'work/evidence'),MOMO_QA_RESULTS_CACHE:join(root,'work/build-cache/integ-cache/results.json'),MOMO_QA_PORT:process.env.MOMO_QA_PORT??'1560',MOMO_QA_JOBS:'3',MOMO_QA_BROWSER_JOBS:'2'};
+const env={...process.env,TEMP:root,TMP:root,TMPDIR:root,MOMO_QA_CACHE:join(root,'work/cache'),MOMO_QA_DIST:join(root,'work/dist'),MOMO_QA_EVIDENCE:join(root,'work/evidence'),MOMO_QA_RESULTS_CACHE:join(root,'work/build-cache/integ-cache/results.json'),MOMO_QA_PORT:process.env.MOMO_QA_PORT??'1560',MOMO_QA_PORT_END:process.env.MOMO_QA_PORT_END??String(Number(process.env.MOMO_QA_PORT??1560)+9),MOMO_QA_JOBS:'3',MOMO_QA_BROWSER_JOBS:'2'};
+delete env.MOMO_QA_RUN_RUST;delete env.MOMO_QA_RUN_GPU;
 const overrides=Object.fromEntries(Object.entries(definitions).map(([name,value])=>[name,{fixtures:['fixtures'],...value}]));
 const planFor=(args=[])=>createPlan({root,env,args:['--skip-build',...args],tests:Object.keys(definitions),overrides,fixtureRoots:['fixtures']});
 async function run(args=[]){events.length=0;return runPlan(await planFor(args),{env,onEvent:e=>events.push({...e})});}
@@ -66,7 +67,7 @@ assert.equal(first.results.find(r=>r.script==='test-dynamic.mjs').runtimeDepende
 assert.equal(first.failed,1);assert.equal(first.notRun,1);assert.equal(first.expectedFailed,1);
 assert.equal(first.schemaVersion,2);for(const key of ['scripts','fixtures','environment','node'])assert.equal(typeof first.verificationInputs[key],'string');assert.ok(first.verificationInputs.config['package.json']);
 assert.match(first.results.find(r=>r.script==='test-blocked.mjs').notRun,/前置生产者失败/);
-assert.equal(first.results.find(r=>r.script==='test-parts-mask.mjs').exitCode,1);
+assert.equal(first.results.find(r=>r.script==='test-run-task-coverage.mjs').exitCode,1);
 const active=new Map();let peak=0,browserPeak=0;
 for(const e of events){
  if(e.type==='start'){
@@ -82,7 +83,7 @@ for(const row of first.results.filter(r=>r.script.startsWith('test-browser')))as
 const endProducer=events.findIndex(e=>e.type==='end'&&e.script==='test-producer.mjs'),startConsumer=events.findIndex(e=>e.type==='start'&&e.script==='test-consumer.mjs');
 assert.ok(startConsumer>endProducer,'前置必须实际通过后才启动后继');
 const second=await run();
-for(const name of ['test-consumer.mjs','test-producer.mjs','test-unaffected.mjs','test-parts-mask.mjs'])assert.equal(second.results.find(r=>r.script===name).cached,true,name);
+for(const name of ['test-consumer.mjs','test-producer.mjs','test-unaffected.mjs','test-run-task-coverage.mjs'])assert.equal(second.results.find(r=>r.script===name).cached,true,name);
 for(const name of ['test-fail.mjs','test-blocked.mjs','test-smoke.mjs'])assert.equal(second.results.find(r=>r.script===name).cached,false,name);
 assert.equal(second.results.find(r=>r.script==='test-parts-text-color-real.mjs').cached,true);
 await unlink(join(env.MOMO_QA_CACHE,'test-parts-text-color-real/color-real.json'));
@@ -158,7 +159,7 @@ async function runtimeDependencyCases(){
  };
  // 旧驱动不注入钩子时，Vite 桩仍可成功执行，以便断言缓存行为本身失败。
  for(const [name,text]of Object.entries(scripts))await put('scripts/'+name,name.startsWith('test-vite')?`if(process.env.MOMO_QA_DEPS_RUN){${text.replace(/^import \{observeViteServer\} from ([^;]+);/, 'const {observeViteServer}=await import($1);')}}`:name==='test-missing.mjs'||name==='test-corrupt.mjs'?`if(process.env.MOMO_QA_DEPS_RUN){${text.replace(/^import \{([^}]+)\} from ([^;]+);/,'const {$1}=await import($2);')}}`:text);
- const env={...process.env,TEMP:root,TMP:root,TMPDIR:root,MOMO_QA_CACHE:join(root,'work/cache'),MOMO_QA_EVIDENCE:join(root,'work/evidence'),MOMO_QA_RESULTS_CACHE:join(root,'work/results.json'),MOMO_QA_PORT:process.env.MOMO_QA_PORT??'1560',MOMO_QA_JOBS:'3'};
+ const env={...process.env,TEMP:root,TMP:root,TMPDIR:root,MOMO_QA_CACHE:join(root,'work/cache'),MOMO_QA_DIST:join(root,'work/dist'),MOMO_QA_EVIDENCE:join(root,'work/evidence'),MOMO_QA_RESULTS_CACHE:join(root,'work/results.json'),MOMO_QA_PORT:process.env.MOMO_QA_PORT??'1560',MOMO_QA_PORT_END:process.env.MOMO_QA_PORT_END??String(Number(process.env.MOMO_QA_PORT??1560)+9),MOMO_QA_JOBS:'3'};
  const overrides=Object.fromEntries(Object.keys(scripts).map(name=>[name,{fixtures:['fixtures']}]));
  const run=async()=>runPlan(await createPlan({root,env,args:['--skip-build'],tests:Object.keys(scripts),overrides,fixtureRoots:['fixtures']}),{env});
  const row=(result,name)=>result.results.find(r=>r.script===name),files=r=>r.runtimeDependencies.files.map(f=>f.path);
@@ -198,7 +199,7 @@ async function schedulingCases(){
  const put=(file,text)=>writeFile(join(root,file),text),wait=ms=>new Promise(r=>setTimeout(r,ms));
  await put('package.json','{"type":"module"}');await put('src/a.ts','export const value=1;');
  await put('scripts/qa/shard.mjs',await readFile(resolve('scripts/qa/shard.mjs'),'utf8'));
- const env={...process.env,TEMP:root,TMP:root,TMPDIR:root,MOMO_QA_CACHE:join(root,'work/cache'),MOMO_QA_EVIDENCE:join(root,'work/evidence'),MOMO_QA_RESULTS_CACHE:join(root,'work/results.json'),MOMO_QA_PORT:process.env.MOMO_QA_PORT??'1560',MOMO_QA_PORT_END:process.env.MOMO_QA_PORT_END??'1599'};
+ const env={...process.env,TEMP:root,TMP:root,TMPDIR:root,MOMO_QA_CACHE:join(root,'work/cache'),MOMO_QA_DIST:join(root,'work/dist'),MOMO_QA_EVIDENCE:join(root,'work/evidence'),MOMO_QA_RESULTS_CACHE:join(root,'work/results.json'),MOMO_QA_PORT:process.env.MOMO_QA_PORT??'1560',MOMO_QA_PORT_END:String(Math.max(Number(process.env.MOMO_QA_PORT_END??1599),Number(process.env.MOMO_QA_PORT??1560)+11))};
  for(const key of ['MOMO_QA_JOBS','MOMO_QA_BROWSER_JOBS','MOMO_QA_SPEED','MOMO_QA_SHARD_INDEX','MOMO_QA_SHARD_COUNT'])delete env[key];
  const definitions={'test-short.mjs':{},'test-serial-a.mjs':{lane:'serial'},'test-medium.mjs':{lane:'browser'},'test-serial-b.mjs':{lane:'serial'},'test-long.mjs':{},'test-after-serial.mjs':{dependencies:['test-serial-a.mjs']}};
  for(const name of Object.keys(definitions))await put('scripts/'+name,"import '../src/a.ts';await new Promise(r=>setTimeout(r,20));");

@@ -5,8 +5,8 @@ import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {resolve,join} from 'node:path';
 const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
 const {createCanvas,loadImage}=require(join(process.env.MOMO_QA_NODE_MODULES,'@napi-rs/canvas'));
-await mkdir('node_modules/.cache/poster-mask',{recursive:true});
-const file=resolve('node_modules/.cache/poster-mask/pipeline.cjs');
+await mkdir((process.env.MOMO_QA_CACHE??'work/build-cache/qa/test-poster-mask-pipeline')+"/",{recursive:true});
+const file=resolve((process.env.MOMO_QA_CACHE??'work/build-cache/qa/test-poster-mask-pipeline')+"/pipeline.cjs");
 await build({entryPoints:['src/core/poster/maskSplit.ts'],bundle:true,platform:'node',format:'cjs',outfile:file});
 const {splitPosterMasks}=require(file);
 // 该夹具专门验证非纯色背景的 Qwen 分支；纯色零调用由 P9e 运行时另验。
@@ -21,11 +21,11 @@ const local=async req=>{
 const result=await splitPosterMasks(job,{createCanvas,loadImage},new AbortController().signal,()=>{},local,async(seed,prompt)=>{assert.match(prompt,/不绘制任何产品/);assert.ok(seed.startsWith('data:'));return bg.toDataURL();},async(src,name)=>{saved.push(name);return src;});
 assert.equal(result.layers.length,2);assert.equal(result.layers.find(l=>l.role==='background').zIndex,0);assert.equal(result.layers.find(l=>l.id==='p').box[2],1);assert.ok(saved.includes('Qwen 2.1 干净背景候选'));
 const aborted=new AbortController();aborted.abort();await assert.rejects(splitPosterMasks(job,{createCanvas,loadImage},aborted.signal,()=>{},local,async()=>'',async s=>s));
-const qfile=resolve('node_modules/.cache/poster-mask/qwen.cjs');
+const qfile=resolve((process.env.MOMO_QA_CACHE??'work/build-cache/qa/test-poster-mask-pipeline')+"/qwen.cjs");
 await build({entryPoints:['src/core/poster/qwen21.ts'],bundle:true,platform:'node',format:'cjs',outfile:qfile,plugins:[{name:'隔离模型执行',setup(b){b.onResolve({filter:/\/services\/comfy$/},()=>({path:'comfy',namespace:'stub'}));b.onResolve({filter:/\/ming$/},()=>({path:'ming',namespace:'stub'}));b.onLoad({filter:/.*/,namespace:'stub'},a=>({contents:a.path==='comfy'?'export async function runComfyTemplate(){throw Error("不可调用模型")};':'export async function cancelPosterPrompt(){}',loader:'js'}));}}]});
 const {qwenPosterTemplate}=require(qfile);const a=qwenPosterTemplate(1536,2048,'补齐',2,true);assert.equal(a.outputNodeId,'8');assert.equal(a.workflow['13'].inputs.enabled,false);assert.equal(a.workflow['4'].inputs.transparent,true);assert.deepEqual(a.workflow['4'].inputs.image_2,['31',0]);assert.equal(qwenPosterTemplate(1536,2048,'新图',0,false).workflow['4'].inputs.image_2,undefined);assert.throws(()=>qwenPosterTemplate(10000,10000,'',0,false),/安全/);
-await writeFile('node_modules/.cache/poster-mask/template.json',JSON.stringify(a));
-const rfile=resolve('node_modules/.cache/poster-mask/region.cjs');await build({entryPoints:['src/core/poster/qwenRegion.ts'],bundle:true,platform:'node',format:'cjs',outfile:rfile});
+await writeFile((process.env.MOMO_QA_CACHE??'work/build-cache/qa/test-poster-mask-pipeline')+"/template.json",JSON.stringify(a));
+const rfile=resolve((process.env.MOMO_QA_CACHE??'work/build-cache/qa/test-poster-mask-pipeline')+"/region.cjs");await build({entryPoints:['src/core/poster/qwenRegion.ts'],bundle:true,platform:'node',format:'cjs',outfile:rfile});
 const {qwenForegroundRegion}=require(rfile),cut=createCanvas(400,600),cx=cut.getContext('2d');cx.fillStyle='#208030';cx.fillRect(260,410,65,80);
 const focused=await qwenForegroundRegion(cut.toDataURL(),{name:'绿叶'},'保持单片叶子',{createCanvas,loadImage},async r=>{assert.ok(r.width<200&&r.height<200,'小元素不应请求全幅画布');assert.doesNotMatch(r.prompt,/面霜/);return r.references[0];});
 await qwenForegroundRegion(cut.toDataURL(),{name:'旧瓶',attachments:['旧彩带']},'改为白色陶罐',{createCanvas,loadImage},async r=>{assert.match(r.prompt,/重新设计/);assert.match(r.prompt,/白色陶罐/);assert.doesNotMatch(r.prompt,/完整保留|旧彩带|严格保持参考外形/);assert.equal(r.transparent,true);return r.references[0];},true);

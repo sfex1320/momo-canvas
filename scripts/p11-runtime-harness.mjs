@@ -6,7 +6,7 @@ import {join,resolve,relative,isAbsolute} from 'node:path';
 import {createServer} from './qa/p13-integ-vite.mjs';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-export const evidence=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/parts-workflow-20261104/p11-w4');
+export const evidence=resolve(process.env.MOMO_QA_EVIDENCE??"work/build-cache/qa/p11-runtime-harness");
 export const cache=resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p11-w4');
 const buildCache=resolve('work/build-cache'),port=Number(process.env.MOMO_QA_PORT??1431),origin=`http://127.0.0.1:${port}`;
 export async function harness(name,{baseline=false,baselineRef=process.env.MOMO_QA_ASSEMBLY_BASELINE_REF??'780fb66'}={}) {

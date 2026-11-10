@@ -44,6 +44,7 @@ import {
   IcZap,
 } from "../../ui/icons";
 import { errMsg, isTauri } from "../../core/utils";
+import { ENHANCE_ENGINES } from "../../core/types";
 import type { EnhanceLocalData, VectorizeData } from "../../core/types";
 
 /** 单选某类型节点时返回其 id（否则 null），与 GenConfigPanel 同款选择器 */
@@ -65,12 +66,12 @@ function ParamsPop({ icon, label, title, children }: { icon?: ReactNode; label: 
 
 /* ================= 超清放大 ================= */
 
-const ENH_ENGINE_OPTS = [
-  { value: 'local', label: '本地放大', desc: '默认 · 保留文字、色块与原图结构', icon: <IcUpscale size={15} /> },
-  { value: 'seedvr', label: 'SeedVR2 增强', desc: '通过本机 ComfyUI 运行，细节最好，需要显卡', icon: <IcSparkles size={15} /> },
-  { value: 'vector', label: '矢量放大', desc: '线稿、平面色块；照片和复杂渐变会被拦下', icon: <IcVector size={15} /> },
-  { value: 'model', label: '模型重绘（付费）', desc: '用绘画模型重画细节，按次计费；会改动细节，适合想要更精致的效果', icon: <IcBrush size={15} /> },
-];
+const ENH_ENGINE_ICONS = { upscale: IcUpscale, sparkles: IcSparkles, vector: IcVector, layers: IcLayers, brush: IcBrush };
+export const ENH_ENGINE_OPTS = ENHANCE_ENGINES.map(engine => {
+  const Icon = ENH_ENGINE_ICONS[engine.icon];
+  return { ...engine, icon: <Icon size={15} />, disabled: engine.value === 'hybrid' && !isTauri,
+    desc: engine.value === 'hybrid' && !isTauri ? '需要桌面版：照片与渐变用本地像素放大' : engine.desc };
+});
 const ENH_FOCUS_OPTS = [
   { value: 'detail', label: '细节纹理', icon: <IcSparkles size={15} /> },
   { value: 'face', label: '人物面部', icon: <IcIdCard size={15} /> },
@@ -104,7 +105,7 @@ function EnhanceSeedvrParams({ host, model, onModel, onStatus }: {
   </>;
 }
 
-const ENH_TARGET_OPTS = [
+export const ENH_TARGET_OPTS = [
   { value: "4k", label: "4K", desc: "3840 长边", icon: <TxBadge t="4K" /> },
   { value: "8k", label: "8K", desc: "7680 长边", icon: <TxBadge t="8K" /> },
   { value: "16k", label: "16K 尺寸", desc: "15360 · 神经超分后插值扩展", icon: <TxBadge t="16K" /> },
@@ -174,7 +175,7 @@ export function EnhanceConfigPanel() {
   const targetKey = typeof d.target === "string" ? d.target : isPrint ? "print" : "custom";
   const pxW = print ? Math.round((print.wMm / 25.4) * print.dpi) : 0;
   const pxH = print ? Math.round((print.hMm / 25.4) * print.dpi) : 0;
-  const estimate = inputDims && engine === 'local' ? estimateEnhanceResources(inputDims.w, inputDims.h, d, overlap) : null;
+  const estimate = inputDims && (engine === 'local' || engine === 'hybrid') ? estimateEnhanceResources(inputDims.w, inputDims.h, d, overlap) : null;
   const detectedLabel = d.detectedContentType ? { photo: "照片", illustration: "插画", poster: "海报" }[d.detectedContentType] : undefined;
   const contentOptions = ENH_CM_OPTS.map((option) => option.value === "auto" && detectedLabel
     ? { ...option, label: `自动 · 判断为${detectedLabel}` } : option);
@@ -210,7 +211,7 @@ export function EnhanceConfigPanel() {
               else upd(selId, { target: v as "4k" | "8k" | "16k" });
             }}
           />
-          {engine === 'local' ? <div className="enh-preset-control">
+          {engine === 'local' || engine === 'hybrid' ? <div className="enh-preset-control">
             <PopSelect
               triggerIcon
               up
@@ -231,7 +232,7 @@ export function EnhanceConfigPanel() {
             options={ENH_FORMAT_OPTS}
             onChange={(v) => upd(selId, { outputFormat: v as EnhanceLocalData["outputFormat"] })}
           />
-          <ParamsPop icon={<IcGear size={14} />} label="高级" title={engine === 'model' ? '模型重绘参数 · 按次计费' : engine === 'seedvr' ? 'SeedVR2 模型参数' : engine === 'vector' ? '矢量颜色参数' : '内容类型、细节与修复参数'}>
+          <ParamsPop icon={<IcGear size={14} />} label="高级" title={engine === 'model' ? '模型重绘参数 · 按次计费' : engine === 'seedvr' ? 'SeedVR2 模型参数' : engine === 'vector' ? '矢量颜色参数' : engine === 'hybrid' ? '分区放大 · 本地像素与平面矢量' : '内容类型、细节与修复参数'}>
             {engine === 'model' ? <>
               <div className="gp-sec-title">绘画模型<span className="gp-hint">空值跟随全局默认</span></div>
               <ModelPicker role="image" value={d.imageModelId} disabled={running} onChange={value => upd(selId, { imageModelId: value })} />
@@ -247,6 +248,12 @@ export function EnhanceConfigPanel() {
                 onChange={value => upd(selId, { vectorColorCount: value === 'auto' ? undefined : Number(value) as EnhanceLocalData['vectorColorCount'] })} />
               <div className="gp-foot">本地几何处理，不外发、不调用视觉模型；通过回评后同时收入 PNG 和 SVG。</div>
             </> : <>
+            {engine === 'hybrid' ? <>
+              <div className="gp-sec-title">平面区颜色数<span className="gp-hint">分区自动；本地结果只运行一次</span></div>
+              <PopSelect title="平面区颜色数" aria-label="平面区颜色数" triggerIcon value={String(d.vectorColorCount ?? 'auto')} options={ENH_COLOR_OPTS}
+                onChange={value => upd(selId, { vectorColorCount: value === 'auto' ? undefined : Number(value) as EnhanceLocalData['vectorColorCount'] })} />
+              <div className="gp-foot">照片、渐变与纹理用本地像素放大；平面区矢量回渲、羽化后全图回评。平面不足 5% 或回评不通过时采用本地结果。合成输出为 8 位。</div>
+            </> : null}
             <div className="gp-sec-title">
               内容类型<span className="gp-hint">自动判断供参考；手动选择用于细节路线</span>
             </div>
@@ -297,7 +304,7 @@ export function EnhanceConfigPanel() {
                 />
               </>
             ) : null}
-            {d.preset === "professional" ? (
+            {d.preset === "professional" && engine !== "hybrid" ? (
               <div className="ed-switch-row">
                 <span>
                   16 位容器<em>减少后续编辑量化；模型采样仍为 8 位（仅 PNG/TIFF）</em>
@@ -312,7 +319,7 @@ export function EnhanceConfigPanel() {
             </>}
           </ParamsPop>
           <span className="gd-toolbar-sp" />
-          <button className="btn primary" disabled={running} onClick={() => void runFlow(selId)}>
+          <button className="btn primary" disabled={running || (engine === 'hybrid' && !isTauri)} onClick={() => void runFlow(selId)}>
             {running ? <IcLoading size={15} /> : <IcSparkles size={15} />}
             {running ? `增强中${d.progressPct === undefined ? '…' : ` ${d.progressPct}%`}` : "增强"}
           </button>
@@ -339,7 +346,10 @@ export function EnhanceConfigPanel() {
             <span className="enh-px">≈ {pxW}×{pxH}px · 文化墙/展陈按实际尺寸算像素</span>
           </div>
         ) : null}
-        {engine === 'model' ? <div className="gp-foot enh-engine-status" role="status">
+        {engine === 'hybrid' ? <div className="gp-foot enh-engine-status" role="status">
+          <span>{isTauri ? '自动分区 · 平面用矢量，连续区用本地像素；不外发、不计云端费用。' : '分区放大需要桌面版，本预览无法运行本地放大。'}</span>
+          <span>{d.resultEngine === 'hybrid' && d.report ? d.report : '结果显示两区占比；展开节点「分区详情」查看蒙版，悬停摘要查看耗时与回评。'}</span>
+        </div> : engine === 'model' ? <div className="gp-foot enh-engine-status" role="status">
           <span>按次计费 · 用绘画模型重画细节，适合想要更精致的效果；会改动细节。模型与侧重在「高级」中设置。</span>
           <span>{modelHint ?? '连接原图后显示请求尺寸与后续处理方式。'}{!isTauri && d.outputFormat === 'tiff' ? '浏览器预览暂输出 PNG。' : ''}</span>
         </div> : engine === 'seedvr' ? <div className="gp-foot enh-engine-status" role="status">

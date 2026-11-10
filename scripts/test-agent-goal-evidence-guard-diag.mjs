@@ -14,7 +14,7 @@ function visit(n){if(ts.isVariableStatement(n)&&n.declarationList.declarations.s
 visit(source);assert.ok(declaration);
 const code=`import {agentFingerprint as preflightFingerprint} from './src/core/agentRuntime/fingerprint.ts';
 export function reader(deps){const {current,useAgentRuns,agentGoalDeliveryLedgerFingerprint,useBoard,useAgent,readReusedAssetReceipt,useAssets,isAgentTaskDisposed,agentTaskSignature,agentTaskOutputFingerprint,agentRunModelsSignature,reuseAssetVersion,localAssetPath,fetchBytes,reuseHashBytes,buildAgentGoalDeliveryEvidence,evidenceGuards}=deps; ${declaration} return deliveryEvidence;}`;
-const built=await build({stdin:{contents:code,loader:'ts',resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',write:false,define:{'import.meta.env':'{"DEV":true}'},logLevel:'silent'});
+const built=await build({logLimit:0,loader:{'.md':'text'},stdin:{contents:code,loader:'ts',resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',write:false,define:{'import.meta.env':'{"DEV":true}'},logLevel:'error'});
 const mod={exports:{}};new Function('module','exports','require',built.outputFiles[0].text)(mod,mod.exports,require);
 async function fixture(){
  const run={id:'run',boardId:'board',goal:'目标',tasks:[{id:'task',status:'pending',outputAssetIds:['asset']}],goalSupervisor:{manifestFrozen:true,toolReceipts:[]},ledger:'旧'};

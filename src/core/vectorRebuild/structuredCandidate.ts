@@ -1,3 +1,4 @@
+import { structuredTextSvg, validateStructuredTextLayer, type StructuredTextLayer } from './structured/text';
 /** I3 持久化与受控绘制合同；不改变 I1 算法，不保存可重算的逐段文字。 */
 import {structuredColorOptions} from './smartConfig';
 import type { DrawingPath, FitPath, StructuredRedrawResult } from './structured/types';
@@ -16,6 +17,8 @@ export type CompactPath = { id: string; role: string; closed: boolean; anchors: 
 export type PartPaint = { d: string; fill: string; stroke: string; width: number; gradient?:GradientFill; compound?:boolean; fillRule?:'nonzero' };
 export type CompactPart = { id: string; name: string; z: number; parentId: string | null; semantic: boolean; anchors: number; paths: CompactPath[]; paints: PartPaint[]; notes: string[]; crossings: { upper: number; strokes: number[]; basis: string }[]; reference?: PartRef & { bbox: number[] }; sourcePartId?:string };
 export type StructuredCandidate = {
+  textLayer?:StructuredTextLayer;
+  textNotice?:string;
   optimization?:StructureOptimization;
   compute?: ComputeReport;
   timings?: StructuredTimings;
@@ -46,9 +49,9 @@ export function compactResultParts(result: StructuredRedrawResult): CompactPart[
 }
 export function compactStructuredResult(result: StructuredRedrawResult, tolerance: number): StructuredCandidate {
   const {compute:_,...timings}=result.timings;
-  return validateStructured({ ...(result.optimization?{optimization:result.optimization}:{}), schemaVersion: 1, timings, parts:disambiguateParts(compactResultParts(result)), paper: result.plan.transparent||result.plan.options.gradient==='auto'||result.plan.options.layering==='stacked' ? 'none' : result.plan.palette[result.plan.white].hex,
+  return validateStructured({ ...(result.plan.textNotice?{textNotice:result.plan.textNotice}:{}), ...(result.plan.textLayer?{textLayer:result.plan.textLayer}:{}), ...(result.optimization?{optimization:result.optimization}:{}), schemaVersion: 1, timings, parts:disambiguateParts(compactResultParts(result)), paper: result.plan.transparent||result.plan.options.gradient==='auto'||result.plan.options.layering==='stacked' ? 'none' : result.plan.palette[result.plan.white].hex,
     plan: result.plan.layers.accepted.map(l => ({ lower: l.lower, upper: l.upper, basis: l.basis })),
-    metrics: { anchors: result.metrics.anchors.total, shoelaces: result.metrics.shoelaceStrokes, coreMissing: result.metrics.core.coreMissingBlackPixels, coreExtra: result.metrics.core.coreExtraBlackPixels, coreBlackPixels:result.metrics.core.coreBlackPixels,coreColorPixels:result.metrics.core.coreColorPixels,totalMs: result.timings.total }, ...(result.timings.compute?{compute:result.timings.compute}:{}), options: { tolerance,structureOptimize:result.optimization?'auto':'off',...Object.fromEntries(['colorCount','gradient','layering','partEngine','partVisionModelId','structureOptimize'].filter(k=>result.plan.options[k as keyof StructuredOptions]!==undefined).map(k=>[k,result.plan.options[k as keyof StructuredOptions]])),...(result.plan.options.computeDevice?{computeDevice:result.plan.options.computeDevice}:{}) }, corrections: result.plan.structureCorrections??[], offsets: {} });
+    metrics: { anchors: result.metrics.anchors.total, shoelaces: result.metrics.shoelaceStrokes, coreMissing: result.metrics.core.coreMissingBlackPixels, coreExtra: result.metrics.core.coreExtraBlackPixels, coreBlackPixels:result.metrics.core.coreBlackPixels,coreColorPixels:result.metrics.core.coreColorPixels,totalMs: result.timings.total }, ...(result.timings.compute?{compute:result.timings.compute}:{}), options: { tolerance,structureOptimize:result.optimization?'auto':'off',...Object.fromEntries(['colorCount','gradient','layering','partEngine','partVisionModelId','structureOptimize','textMode'].filter(k=>result.plan.options[k as keyof StructuredOptions]!==undefined).map(k=>[k,result.plan.options[k as keyof StructuredOptions]])),...(result.plan.options.computeDevice?{computeDevice:result.plan.options.computeDevice}:{}) }, corrections: result.plan.structureCorrections??[], offsets: {} });
 }
 
 export function validatePartAdjustments(value:unknown,partIds:string[]):PartAdjustments {
@@ -117,8 +120,10 @@ export function validateStructured(value: unknown, width?:number, height?:number
       return row.slice() as CompactAnchor;
     }), segments: arr(p.segments).map(s => s === 'line' || s === 'curve' ? s : fail('未知分段类型')) };
   };
-  const s = record(value, ['schemaVersion','parts','paper','plan','metrics','options','corrections','offsets',...['timings','optimization','compute','semantic','modelVersion','adjustments','refitMetrics','replay','manualEdits','manualCanvas'].filter(k=>value && typeof value==='object' && k in value)]);
+  const s = record(value, ['schemaVersion','parts','paper','plan','metrics','options','corrections','offsets',...['timings','optimization','compute','semantic','modelVersion','adjustments','refitMetrics','replay','manualEdits','manualCanvas','textLayer','textNotice'].filter(k=>value && typeof value==='object' && k in value)]);
   const detection = {...(s.semantic!==undefined?{semantic:boolean(s.semantic)}:{}),...(s.modelVersion!==undefined?{modelVersion:str(s.modelVersion)}:{})};
+  if(s.textNotice!==undefined){if(typeof s.textNotice!=='string'||s.textNotice.length>400)fail('文字状态无效');Object.assign(detection,{textNotice:s.textNotice});}
+  if(s.textLayer!==undefined)Object.assign(detection,{textLayer:validateStructuredTextLayer(s.textLayer,width,height)});
   if(s.optimization!==undefined){
     const raw=record(s.optimization),o=record(raw,['before','after','revertedObjects','elapsedMs','tolerance','attempts','active',...['alternate','failure'].filter(k=>k in raw)]);
     const measure=(v:unknown)=>{const m=record(v,['objects','anchors','mae']);if(num(m.mae)<0)fail('优化色差无效');return {objects:count(m.objects),anchors:count(m.anchors),mae:num(m.mae)};};
@@ -146,8 +151,10 @@ export function validateStructured(value: unknown, width?:number, height?:number
   if (!parts.length || ids.size !== parts.length || parts.some(p => p.parentId !== null && (!ids.has(p.parentId)||(p.reference?.part==='鞋带'||p.paths.some(path=>path.role==='lace'))&&p.z<=(parts.find(q=>q.id===p.parentId)?.z??Infinity)) || p.paths.some(path=>path.connectedTo&&!ids.has(path.connectedTo)))) fail('部件为空、重复或父级缺失');
   const offsets: StructuredCandidate['offsets'] = {};
   for (const [key, v] of Object.entries(record(s.offsets))) { if (!ids.has(key)) fail('偏移部件不存在'); const pair = arr(v); if (pair.length !== 2) fail('偏移必须为二维'); offsets[key] = [num(pair[0]), num(pair[1])]; }
-  const m=record(s.metrics),metrics = record(s.metrics, ['anchors','shoelaces','coreMissing','coreExtra','totalMs',...['coreBlackPixels','coreColorPixels'].filter(k=>k in m)]), options = record(s.options, ['tolerance',...['computeDevice','colorCount','gradient','layering','partEngine','partVisionModelId','structureOptimize'].filter(k=>k in record(s.options))]);
+  const m=record(s.metrics),metrics = record(s.metrics, ['anchors','shoelaces','coreMissing','coreExtra','totalMs',...['coreBlackPixels','coreColorPixels'].filter(k=>k in m)]), options = record(s.options, ['tolerance',...['computeDevice','colorCount','gradient','layering','partEngine','partVisionModelId','structureOptimize','textMode'].filter(k=>k in record(s.options))]);
   structuredColorOptions(options);
+  if(options.textMode!==undefined&&options.textMode!=='font'&&options.textMode!=='trace')fail('文字方式无效');
+  if((options.textMode==='font')!==(s.textLayer!==undefined))fail('文字方式与文字层不一致');
   if(options.colorCount!==undefined&&(!Number.isInteger(options.colorCount)||num(options.colorCount)<2||num(options.colorCount)>32))fail('颜色数必须为2–32的整数');
   if(options.gradient!==undefined&&!['off','auto'].includes(str(options.gradient)))fail('渐变选项无效');
   if(options.layering!==undefined&&!['cutout','stacked'].includes(str(options.layering)))fail('孔洞叠放选项无效');
@@ -185,10 +192,10 @@ export function validateStructured(value: unknown, width?:number, height?:number
     Object.assign(detection,{manualEdits,manualCanvas:size});
   }else if(s.manualCanvas!==undefined)fail('手动编辑画布缺少路径字典');
   Object.assign(detection,...(s.adjustments!==undefined?[{adjustments}]:[]),...(s.refitMetrics!==undefined?[{refitMetrics}]:[]),...(replay?[{replay}]:[]));
-  return { schemaVersion: 1, ...detection, parts, paper: color(s.paper), plan, metrics: { anchors: count(metrics.anchors), shoelaces: count(metrics.shoelaces), coreMissing: count(metrics.coreMissing), coreExtra: count(metrics.coreExtra), totalMs: num(metrics.totalMs),...Object.fromEntries(['coreBlackPixels','coreColorPixels'].filter(k=>k in metrics).map(k=>[k,count(metrics[k])])) }, options: { tolerance: num(options.tolerance),...Object.fromEntries(['colorCount','gradient','layering','partEngine','partVisionModelId','structureOptimize'].filter(k=>options[k]!==undefined).map(k=>[k,options[k]])),...(options.computeDevice?{computeDevice:options.computeDevice as ComputeDevice}:{}) }, corrections, offsets };
+  return { schemaVersion: 1, ...detection, parts, paper: color(s.paper), plan, metrics: { anchors: count(metrics.anchors), shoelaces: count(metrics.shoelaces), coreMissing: count(metrics.coreMissing), coreExtra: count(metrics.coreExtra), totalMs: num(metrics.totalMs),...Object.fromEntries(['coreBlackPixels','coreColorPixels'].filter(k=>k in metrics).map(k=>[k,count(metrics[k])])) }, options: { tolerance: num(options.tolerance),...Object.fromEntries(['colorCount','gradient','layering','partEngine','partVisionModelId','structureOptimize','textMode'].filter(k=>options[k]!==undefined).map(k=>[k,options[k]])),...(options.computeDevice?{computeDevice:options.computeDevice as ComputeDevice}:{}) }, corrections, offsets };
 }
 export function structuredSvg(s: StructuredCandidate, width: number, height: number): string {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${s.paper==='none'?'':`<path id="背景纸张" data-element="背景纸张" fill="${s.paper}" d="M0,0L${width},0L${width},${height}L0,${height}Z"/>`}${s.parts.slice().sort((a,b)=>a.z-b.z).map(p => `<g id="${escape(partGroupId(p.name,p.id))}" data-part-id="${p.id}" data-part="${escape(p.name)}" data-z="${p.z}">${paintGroups(p.paints,p.id,s.offsets[p.id])}</g>`).join('')}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${s.paper==='none'?'':`<path id="背景纸张" data-element="背景纸张" fill="${s.paper}" d="M0,0L${width},0L${width},${height}L0,${height}Z"/>`}${s.parts.slice().sort((a,b)=>a.z-b.z).map(p => `<g id="${escape(partGroupId(p.name,p.id))}" data-part-id="${p.id}" data-part="${escape(p.name)}" data-z="${p.z}">${paintGroups(p.paints,p.id,s.offsets[p.id])}</g>`).join('')}${s.textLayer?structuredTextSvg(s.textLayer):''}</svg>`;
 }
 /** 只保存另一个版本的 gzip 正文，禁止把两套未压缩路径写进草稿。 */
 export async function packStructureSnapshot(candidate:StructuredCandidate):Promise<NonNullable<StructureOptimization['alternate']>> {
@@ -209,7 +216,7 @@ export async function switchStructureOptimization(raw:StructuredCandidate,active
   const decoded=new Uint8Array(size);let offset=0;for(const chunk of chunks){decoded.set(chunk,offset);offset+=chunk.length;}
   const body=JSON.parse(new TextDecoder().decode(decoded));if(body.optimization!==undefined)throw Error('优化快照不能嵌套');
   const next=validateStructured(body),alternate=await packStructureSnapshot(current);
-  return validateStructured({...next,optimization:{...optimization,active,alternate}});
+  return validateStructured({...next,...(current.textLayer?{textLayer:current.textLayer,options:{...next.options,textMode:'font'}}:{}),optimization:{...optimization,active,alternate}});
 }
 /** 校对采用 I1b 原协议；白名单快照避免未知字段、访问器或过量输入进入草稿。 */
 export function copyStructureCorrections(value: unknown, width=1e9, height=1e9): StructureCorrection[] {

@@ -1,3 +1,5 @@
+const { completeAgentMockExports } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
+const { agentEvidenceDir, readAgentFixture } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import syncFs from 'node:fs';
@@ -7,8 +9,8 @@ import { fileURLToPath } from 'node:url';
 
 // 真实主对话/Feed入口；外部执行均只记路由，绝不启动模型、App、Runtime或持久化。
 const sourceRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const projectRoot = process.env.MOMO_SOURCE_ROOT ?? 'G:/Project/momo智能画布';
-const out = process.env.MOMO_CONTINUATION_TEST_OUT ?? path.join(sourceRoot, 'work/persistent-conversation-continue');
+const projectRoot = process.env.MOMO_SOURCE_ROOT ?? process.cwd();
+const out = process.env.MOMO_CONTINUATION_TEST_OUT ?? path.join(agentEvidenceDir('persistent-conversation-continue'));
 assert(/^G:[/\\]/i.test(path.resolve(out)), '专项证据必须留在G盘');
 const label = process.argv.find(v => v.startsWith('--label='))?.slice(8) ?? 'green';
 assert(/^[a-z0-9_-]+$/.test(label));
@@ -21,7 +23,7 @@ const q = globalThis.__persistentConversationRoute = {};
 const here = 'const h=()=>globalThis.__persistentConversationRoute;';
 const forbid = name => `export const ${name}=()=>{throw Error('未授权执行 ${name}');};`;
 const mocks = {
-  react: `${here}export const useEffect=()=>{},useRef=v=>({current:v}),useState=v=>[v,()=>{}];`,
+  react: 'export default {};'+completeAgentMockExports(`${here}export const useEffect=()=>{},useRef=v=>({current:v}),useState=v=>[v,()=>{}];`,[{name:"useMemo",source:"export const useMemo=compute=>compute();"}]),
   jsx: 'export const jsx=(type,props,key)=>({type,props:props??{},key}),jsxs=jsx,Fragment="fragment";',
   flow: 'export const useReactFlow=()=>({fitView:()=>{throw Error("本路由测试禁止画布定位")}});',
   icons: 'export const IcLoading=()=>null;',
@@ -33,7 +35,7 @@ const mocks = {
   goalSupervisorHost: `${here}import {agentKnownGoalResumeBlockReason} from ${JSON.stringify(path.join(projectRoot, 'src/core/agentRuntime/goalResume.ts'))};export const resumeAgentPersistentGoal=async(id,signal)=>{signal?.throwIfAborted();const r=h().store.runs.find(r=>r.id===id);const reason=agentKnownGoalResumeBlockReason(r,{boardId:h().board.activeId,conversationId:h().agent.conversationId});h().resumeChecks.push({id,reason});if(reason)throw Error(reason);h().calls.push({kind:'resume',id,sameTurnSignal:signal===h().turn?.signal});};export const continueAgentGoalSupervision=async(id,signal)=>{signal?.throwIfAborted();h().calls.push({kind:'supervise',id,sameTurnSignal:signal===h().turn?.signal});};export const answerAgentPersistentGoal=()=>{throw Error('本专项不补答')};`,
   conversationDiagnostics: 'export const agentTaskConversationDiagnostics=()=>({}),agentConversationContentPolicy=v=>v;',
   conversationAttachments: forbid('ensureAgentConversationAttachments'),
-  preferences: 'export const normalizeAgentAssistantPreferences=v=>v;',
+  preferences: 'export const normalizeAgentAssistantPreferences=v=>v??{};',
   filmWorkflow: 'export const getAgentFilmPostPlan=()=>undefined,loadAgentFilmPostPlans=async()=>{};',
   scheduler: 'export const emptyReviewResumeCount=()=>undefined;',
   // 此处仅控制已验证谓词的返回，用以隔离路由；不冒称在本专项重验封存proof。
@@ -49,16 +51,16 @@ const mocks = {
   videoDurationUpdate: 'export const hasPendingAgentVideoDurationUpdate=()=>false;',
   groupInputs: 'export const hasPendingAgentGroupInput=()=>false;',
 };
-const built = await build({
+const built = await build({loader:{'.md':'text'},
   stdin: { resolveDir: sourceRoot, contents: `export * from './src/core/agentRuntime/conversation.ts';export {AgentRunFeed} from ${JSON.stringify(path.join(projectRoot, 'src/modules/agent/AgentRunFeed.tsx'))};` },
-  bundle: true, platform: 'node', format: 'cjs', write: false, logLevel: 'silent', jsx: 'automatic',
+  bundle: true, platform: 'node', format: 'cjs', write: false, logLevel: 'error', jsx: 'automatic',
   plugins: [{ name: '实际入口及纯恢复守卫，隔离外部执行端口', setup(b) {
     b.onResolve({ filter: /.*/ }, a => {
       if (a.path.endsWith('.css')) return {path:a.path,namespace:'empty'};
       const name = a.path.replaceAll('\\','/').split('/').at(-1).replace(/\.tsx?$/,'');
       const key = a.path === 'react' ? 'react' : a.path === 'react/jsx-runtime' ? 'jsx' : a.path === '@xyflow/react' ? 'flow' : name;
-      if (mocks[key]) return { path:key, namespace:'boundary' };
-      if (a.kind === 'dynamic-import') return {path:a.path,external:true};
+      if (mocks[key] && (key!=='react'||a.path==='react')) return { path:key, namespace:'boundary' };
+      if (a.kind === 'dynamic-import' && a.path!=='./logStore') return {path:a.path,external:true};
       if (path.isAbsolute(a.path) && syncFs.existsSync(a.path)) return {path:a.path};
       if (a.path.startsWith('.')) {
         const local=path.resolve(a.resolveDir,a.path),rel=path.relative(sourceRoot,local);

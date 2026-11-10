@@ -9,7 +9,7 @@ import {createServer as createPortProbe} from 'node:net';
 
 const require=createRequire(import.meta.url),{chromium}=require(join(process.env.MOMO_QA_NODE_MODULES,'playwright'));
 const phase=process.env.MOMO_QA_PHASE??'after',root=process.cwd(),cache=resolve(process.env.MOMO_QA_CACHE??process.env.TEMP??'work/build-cache/p10c2/panel-perf','panel-perf');
-const evidence=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/parts-workflow-20261104/p10c2'),port=Number(process.env.MOMO_QA_PORT??1434),origin=`http://[::1]:${port}`;
+const evidence=resolve(process.env.MOMO_QA_EVIDENCE??"work/build-cache/qa/test-parts-panel-perf-runtime"),port=Number(process.env.MOMO_QA_PORT??1434),origin=`http://[::1]:${port}`;
 assert.ok(['before','after'].includes(phase),'MOMO_QA_PHASE 必须为 before 或 after');
 for(const key of ['TEMP','TMP','TMPDIR'])assert.match(process.env[key]??'',/^G:[\\/]/i,key+' 必须在 G 盘');
 await mkdir(cache,{recursive:true});await mkdir(evidence,{recursive:true});

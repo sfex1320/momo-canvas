@@ -1,3 +1,4 @@
+const { completeAgentMockExports } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 // 实际boot8记录、真实Feed组件和真实待决/typed proof谓词；React宿主及原生执行端口受控。
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
@@ -16,7 +17,9 @@ const feedDir = resolve(projectRoot, 'src/modules/agent');
 const q = { runs: [], board: {}, agent: {}, calls: [], loaded: true, error: undefined };
 globalThis.__feedKnownPreflight = q;
 const ports = {
-  react: 'export const useEffect=()=>{};export const useMemo=f=>f();export const useRef=v=>({current:v});export const useState=v=>[v,()=>{}];',
+  "../../core/stores/boardSelectors": "export const useBoardContentNodes=()=>globalThis.__feedKnownPreflight.board.nodes;",
+  "../../ui/Thumb": "export const Thumb=()=>null;",
+  react: completeAgentMockExports('export const useEffect=()=>{};export const useMemo=f=>f();export const useRef=v=>({current:v});export const useState=v=>[v,()=>{}];',[{name:"default",source:"export default {useSyncExternalStore:(_subscribe,getSnapshot)=>getSnapshot(),useDebugValue:()=>{}};"}]),
   'react/jsx-runtime': 'export const jsx=(type,props,key)=>({type,props,key});export const jsxs=jsx;export const Fragment="fragment";',
   '@xyflow/react': 'export const useReactFlow=()=>({fitView:()=>{}});',
   '../../core/stores/boardStore': 'const q=globalThis.__feedKnownPreflight;export const useBoard=Object.assign(fn=>fn(q.board),{getState:()=>q.board});',
@@ -38,9 +41,9 @@ const transactions = [
 ];
 // 原变更守卫作为受控端口，仅核Feed继续保留每个调用；不重测事务实现。
 for (const [file, name] of transactions) ports['../../core/agentRuntime/' + file] = `export const ${name}=r=>!!r.feedTransactionPending?.${file};`;
-const built = await build({
+const built = await build({loader:{'.md':'text'},
   stdin: { contents: readFileSync(feedPath, 'utf8') + '\nexport { RunMessage };export { agentGoalHasPendingReceipt, agentKnownGoalResumeBlockReason } from "../../core/agentRuntime/goalResume";', sourcefile: feedPath, resolveDir: feedDir, loader: 'tsx' },
-  bundle: true, platform: 'node', format: 'cjs', write: false, jsx: 'automatic', logLevel: 'silent',
+  bundle: true, platform: 'node', format: 'cjs', write: false, jsx: 'automatic', logLevel: 'error',
   plugins: [{ name: '真实Feed和纯谓词仅隔离外部端口', setup(b) {
     b.onResolve({ filter: /.*/ }, a => Object.hasOwn(ports, a.path) ? { path: a.path, namespace: 'feed-preflight-ports' } : a.path.endsWith('.css') ? { path: 'empty', namespace: 'feed-preflight-empty' } : undefined);
     b.onLoad({ filter: /.*/, namespace: 'feed-preflight-ports' }, a => ({ contents: ports[a.path], loader: 'js' }));

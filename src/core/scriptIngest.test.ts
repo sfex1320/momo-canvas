@@ -1,3 +1,8 @@
+// 直接执行时先注册项目 TS/Vite 资源加载器，再加载真实模块；不替换产品逻辑。
+import {register} from 'node:module';
+import {pathToFileURL as qaFileURL} from 'node:url';
+// 原测试也会被 esbuild 打包到临时目录，加载器位置仍以工作区为准。
+register(qaFileURL(process.cwd()+'/scripts/ts-resolve-hook.mjs'));
 /**
  * 剧本库送入链路增强测试（node --experimental-strip-types 直跑）
  * 覆盖：中英双语稿标题匹配（matchZhCounterpartDoc）/ 剧本替换重拆后资产册参考槽重绑（rebindCatalogSlots 幂等）。
@@ -8,10 +13,10 @@
   removeItem: () => undefined,
 };
 
-import { normalizeScriptTitle, matchZhCounterpartDoc } from "./scriptInspect.ts";
-import { rebindCatalogSlots } from "./directorAssetCatalog.ts";
-import { useDirector } from "./stores/directorStore.ts";
-import { useAssets } from "./stores/assetStore.ts";
+const {normalizeScriptTitle,matchZhCounterpartDoc}=await import("./scriptInspect.ts");
+const {rebindCatalogSlots}=await import("./directorAssetCatalog.ts");
+const {useDirector}=await import("./stores/directorStore.ts");
+const {useAssets}=await import("./stores/assetStore.ts");
 import type { DirectorProject } from "./types.ts";
 
 let failed = 0;

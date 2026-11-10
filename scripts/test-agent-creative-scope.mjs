@@ -1,3 +1,6 @@
+const { completeAgentUnusedModule, actualAgentPlanningContextSource } = await import('file:///' + process.cwd().replaceAll('\\','/') + '/scripts/qa/agent-test-support.mjs');
+const { withAgentSignatureMock } = await import('file:///' + process.cwd().replaceAll('\\','/') + '/scripts/qa/agent-test-support.mjs');
+const { completeAgentMockExports } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 // 真实规划/落图准备入口；仅隔离模型响应和宿主持久化，不声明模型语义已通过。
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
@@ -9,30 +12,34 @@ const task=(id,kind,data,dependsOn=[])=>({id,kind,data,goal:id,dependsOn,inputs:
 q.draft={summary:'角色和场景独立正文',questions:[],assumptions:[],tasks:[task('brief','prompt',{text:'资产引用ID：image-node；人物交接方向略'}),task('character','llmText',{op:'custom',custom:'仅输出两人的角色设定，150字以内，不写剧情或分镜'},['brief']),task('scene','llmText',{op:'custom',custom:'仅输出空间场景定义，不写角色表或分镜'},['brief'])]};
 q.skills=[{id:'builtin-agent-script-writing',name:'剧本与素材定义',version:'1.1.0',source:'builtin',enabled:true,instructions:await readFile('skills/script-writing/SKILL.md','utf8')}];
 q.board={activeId:'board',boards:{board:{}},nodes:[],edges:[]};
-const mocks={
- './rework':'export const agentReworkPatch=()=>{throw Error("规划阶段不能返工")};',
- '../stores/boardStore':'export const useBoard={getState:()=>globalThis.__creativeScope.board};',
+const mocks=withAgentSignatureMock({
+ './rework':('export const agentReworkPatch=()=>{throw Error("规划阶段不能返工")};'),
+ '../stores/boardStore':('export const useBoard={getState:()=>globalThis.__creativeScope.board};'),
  '../stores/agentStore':'export const useAgent={getState:()=>({modelId:"local::qwen"})};',
- '../stores/assetStore':'export const useAssets={getState:()=>({items:[]})};',
+ '../stores/assetStore':('export const useAssets={getState:()=>({items:[]})};'),
  '../stores/skillStore':'export const useSkills={getState:()=>({skills:globalThis.__creativeScope.skills,init:async()=>{}})};',
  '../stores/comfyStore':'export const useComfy={getState:()=>({templates:[]})};',
- '../services/llm':'export const chatStream=async(_card,messages,opts)=>{const q=globalThis.__creativeScope;q.opts=opts;q.goal=JSON.parse(messages[0].text).goal;return {text:JSON.stringify(q.draft)}};',
- '../utils':'export const uid=()=>"id"+(++globalThis.__creativeScope.serial);export const parseJsonLoose=JSON.parse;export const hashDataUrl=()=>"hash";',
- '../services/assetFiles':'export const assetUrl=p=>p;',
+ '../services/llm':('export const chatStream=async(_card,messages,opts)=>{const q=globalThis.__creativeScope;q.opts=opts;q.goal=JSON.parse(messages[0].text).goal;return {text:JSON.stringify(q.draft),completion:{protocol:"ollama",complete:true,doneReason:"stop"}}};'),
+ '../utils':('export const uid=()=>"id"+(++globalThis.__creativeScope.serial);export const parseJsonLoose=JSON.parse;export const hashDataUrl=()=>"hash";'),
+ '../services/assetFiles':('export const assetUrl=p=>p;'),
  '../canvasTask/context':'export const readCanvasContext=()=>({snapshot:{signatures:{}},nodes:[]});',
- '../canvasTask/plan':'export const assertPlanContext=()=>{};',
- './models':'export const agentModelsSignature=()=>"models";export const exactAgentModel=()=>({protocol:"ollama"});export const agentModelRegistry=()=>[];export const freezeAgentModel=t=>({...t.data,...(t.kind==="llmText"?{modelId:"local::qwen"}:{})});export const safeAgentText=s=>s;',
+ '../canvasTask/plan':('export const assertPlanContext=()=>{};'),
+ './models':('export const agentModelsSignature=()=>"models";export const exactAgentModel=()=>({protocol:"ollama"});export const agentModelRegistry=()=>[];export const freezeAgentModel=t=>({...t.data,...(t.kind==="llmText"?{modelId:"local::qwen"}:{})});export const safeAgentText=s=>s;'),
  './store':'const q=globalThis.__creativeScope;export const loadAgentRuns=async()=>{};export const useAgentRuns={getState:()=>({runs:q.runs})};export const getAgentRun=id=>q.runs.find(r=>r.id===id);export const changeAgentRuns=async u=>{q.runs=u(q.runs)};export const changeAgentRun=async(id,u)=>{q.runs=q.runs.map(r=>r.id===id?u(r):r)};',
- './bridge':'export const applyAgentNodes=r=>globalThis.__creativeScope.applied.push(structuredClone(r));export const agentTaskConfiguration=()=>{};export const agentTaskNode=()=>{};export const agentTaskOutputFingerprint=()=>{};export const agentTaskSignature=()=>{};export const collectAgentInputAssetIds=()=>[];export const executeAgentTask=()=>{};export const inspectAgentTask=()=>{};export const publishAgentQuality=()=>{};export const reviewAgentOutputs=()=>{};export const restoreAgentComfyOutputs=()=>{};',
- '../services/comfy':'export const queryComfyJob=()=>{};',
- '../canvasTask/runnerPolicy':'export const hasCanvasNodeFlight=()=>false;',
- '../runControl':"export const abortNode=()=>false;export const taskSignal=()=>undefined;export const updateTask=()=>{};export const endTask=()=>{};export const beginTask=()=>new AbortController().signal;export const markRunViewed=()=>{};export const isRunTaskError=()=>false;export const configureRunTaskNotifications=()=>{};export const trackRunCommand=async(kind,details,command)=>command();export const useRunTasks={getState:()=>({tasks:{}})};useRunTasks.subscribe??=()=>()=>{};",
- '../runner':'export const collectUpstream=()=>({texts:[]});export const collectUpstreamParts=()=>[];',
- './directorBridge':'export const createAgentDirector=()=>{};export const syncAgentDirector=()=>{};export const prepareAgentDirectorRework=()=>{};',
-};
+ './bridge':('export const applyAgentNodes=r=>globalThis.__creativeScope.applied.push(structuredClone(r));export const agentTaskConfiguration=()=>{};export const agentTaskNode=()=>{};export const agentTaskOutputFingerprint=()=>{};export const agentTaskSignature=()=>{};export const collectAgentInputAssetIds=()=>[];export const executeAgentTask=()=>{};export const inspectAgentTask=()=>{};export const publishAgentQuality=()=>{};export const reviewAgentOutputs=()=>{};export const restoreAgentComfyOutputs=()=>{};'),
+ '../services/comfy':('export const queryComfyJob=()=>{};'),
+ '../canvasTask/runnerPolicy':('export const hasCanvasNodeFlight=()=>false;'),
+ '../runControl':("export const abortNode=()=>false;export const taskSignal=()=>undefined;export const updateTask=()=>{};export const endTask=()=>{};export const beginTask=()=>new AbortController().signal;export const markRunViewed=()=>{};export const isRunTaskError=()=>false;export const configureRunTaskNotifications=()=>{};export const trackRunCommand=async(kind,details,command)=>command();export const useRunTasks={getState:()=>({tasks:{}})};useRunTasks.subscribe??=()=>()=>{};"),
+ '../runner':('export const collectUpstream=()=>({texts:[]});export const collectUpstreamParts=()=>[];'),
+ './directorBridge':('export const createAgentDirector=()=>{};export const syncAgentDirector=()=>{};export const prepareAgentDirectorRework=()=>{};'),
+});
+
 try{
- mocks['./models']+='\n'+await actualAgentFingerprintSource();
- const built=await build({stdin:{contents:"export * from './src/core/agentRuntime/runtime';export * from './src/core/agentRuntime/content';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',write:false,plugins:[{name:'规划I/O隔离',setup(b){b.onResolve({filter:/.*/},a=>Object.hasOwn(mocks,a.path)?{path:a.path,namespace:'mock'}:undefined);b.onLoad({filter:/.*/,namespace:'mock'},a=>({contents:mocks[a.path],loader:'js'}));}}]});
+ mocks['./directorBridge']+='export const agentDirectorOperationActive=()=>false;';
+/* 本组落图沿用原受控Bridge，只检查Runtime范围及持久化。 */mocks['./bridge']+='export const validateAgentNodes=run=>{if(run.boardId!==globalThis.__creativeScope.board.activeId)throw Error("原画布变化")};';
+mocks['./models']+='\n'+await (await import('./qa/actual-agent-fingerprint.mjs')).actualAgentFingerprintSource()+'\n'+actualAgentPlanningContextSource();
+for(const [key,value]of Object.entries(mocks)){const stem=(await import('node:path')).resolve('src/core/agentRuntime',key);for(const suffix of ['.ts','.tsx'])if((await import('node:fs')).existsSync(stem+suffix)){mocks[key]=completeAgentUnusedModule(value,stem+suffix);break;}}
+const built=await build({logLimit:0,loader:{'.md':'text'},stdin:{contents:"export * from './src/core/agentRuntime/runtime';export * from './src/core/agentRuntime/content';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',write:false,plugins:[{name:'规划I/O隔离',setup(b){b.onResolve({filter:/\?agent-test-real$/},a=>({path:a.path.replace(/\?agent-test-real$/,''),namespace:'file'}));b.onResolve({filter:/.*/},a=>Object.hasOwn(mocks,a.path)?{path:a.path,namespace:'mock'}:undefined);b.onLoad({filter:/.*/,namespace:'mock'},a=>({contents:mocks[a.path],loader:'js'}));}}]});
  const mod={exports:{}};new Function('module','exports','require',built.outputFiles[0].text)(mod,mod.exports,require);const api=mod.exports;
  const goal='仅作四份正文。每份约150到250字。真实资产ID为ref-asset-42；image-node只是画布节点。女性持票递出，男性接稳后女性松手。不要反转，保留全部明确约束。环境音仅脚步和远处列车低鸣。背景音乐可保留，音效限制不约束其他音轨。';
  const id=await api.proposeAgentGoal(goal,'manual');const run=q.runs.find(r=>r.id===id),brief=run.tasks.find(t=>t.id==='brief');

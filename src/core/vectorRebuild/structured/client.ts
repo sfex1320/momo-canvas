@@ -2,6 +2,13 @@ import type { ProgressListener, StructuredRedrawInput, StructuredRedrawResult, W
 import type { StructuredCandidate } from '../structuredCandidate';
 import type { RefitResult } from './refit';
 import { cacheHash, retainedBytes, structuredInputCache, STRUCTURED_CACHE_IMAGES, STRUCTURED_RETAINED_BYTES } from './stageCache';
+import type { OptimizationTiming } from './optimizationTiming';
+// 最多八个只读报告，随本页生命周期保留；不进入持久候选或像素缓存。
+const optimizationReports=new Map<string,OptimizationTiming>();
+export function optimizationParallelLabel(id:string):string {
+  const p=optimizationReports.get(id)?.parallel;
+  return p?`（${p.mode==='parallel'?'并行 ×'+p.threads:'串行'}${p.reason?'，回退：'+p.reason:''}）`:'';
+}
 type Entry={worker:Worker;busy:boolean;bytes:number};
 const workers=new Map<string,Entry>(),sources=new Map<string,string>(),imageOrder=new Map<string,true>();
 function touchImage(source:string){imageOrder.delete(source);imageOrder.set(source,true);}
@@ -33,22 +40,22 @@ function request<T>(id:string,message:WorkerRequest,options:{signal?:AbortSignal
     if(options.signal?.aborted){reject(new DOMException('结构化重绘已取消','AbortError'));return;}
     let entry:Entry;try{entry=entryFor(id);}catch{reject(Error('无法创建结构化重绘工作线程，请检查浏览器支持'));return;}
     if(entry.busy){reject(Error('此候选正在调节，请等待当前部件完成'));return;}entry.busy=true;trim();
-    const worker=entry.worker;let settled=false;
+    const worker=entry.worker;let settled=false,optimization:OptimizationTiming|undefined;if(message.type==='run')optimizationReports.delete(id);
     const finish=(error?:Error,result?:T)=>{
       if(settled)return;settled=true;entry.busy=false;worker.onmessage=null;worker.onerror=null;worker.onmessageerror=null;options.signal?.removeEventListener('abort',cancel);
       if(error){discard(sourceFor(id));reject(error);}else {trim();resolve(result!);}
     };
-    cancel=()=>{canceled=true;finish(new DOMException('结构化重绘已取消','AbortError'));};
+    cancel=()=>{canceled=true;optimizationReports.delete(id);finish(new DOMException('结构化重绘已取消','AbortError'));};
     worker.onmessage=async({data}:MessageEvent<WorkerResponse>)=>{
       if(settled)return;
       try{
-        if(data.type==='progress')options.onProgress?.(data.progress);
+        if(data.type==='progress'){if(data.progress.optimization)optimization=data.progress.optimization;options.onProgress?.(data.progress);}
         else if(data.type==='cacheMiss'){
           if(message.type!=='refitParts'||!options.recover)throw Error('结构化会话缓存缺失，无法读取原图');
           options.onProgress?.({stage:'主色',completed:0,total:1,detail:'会话已释放，正在按原图恢复；耗时可能接近首次重建'});
           const input=await options.recover();if(!settled)worker.postMessage({...message,input});
         }else if(data.type==='error')finish(Error(data.error));
-        else if(data.type==='result'||data.type==='refitResult'){entry.bytes=(data as WorkerResponse&{retainedBytes?:number}).retainedBytes??entry.bytes;if(data.checkpoint)remember(id,data.checkpoint);finish(undefined,data.result as T);}
+        else if(data.type==='result'||data.type==='refitResult'){if(data.type==='result'&&optimization){optimizationReports.set(id,optimization);while(optimizationReports.size>8)optimizationReports.delete(optimizationReports.keys().next().value!);}entry.bytes=(data as WorkerResponse&{retainedBytes?:number}).retainedBytes??entry.bytes;if(data.checkpoint)remember(id,data.checkpoint);finish(undefined,data.result as T);}
         else finish(Error('结构化重绘返回无效消息'));
       }catch(error){finish(error instanceof Error?error:Error('结构化重绘进度处理失败'));}
     };

@@ -102,7 +102,7 @@ const result=await runtimeQA(async page=>{
  try{await page.waitForFunction(()=>window.qa.job().items[0].result.textRemoval.extraCalls===2);}catch(e){console.log('手动去字诊断',await page.evaluate(()=>{const q=window.qa;return {error:q.error,requests:q.requests.length,report:q.job().items[0].result.textRemoval};}));throw e;}
  const manualResult=await page.evaluate(()=>{const q=window.qa,i=q.job().items[0];return {method:i.result.textRemoval.method,extra:i.result.textRemoval.extraCalls,blur:i.result.textRemoval.blur.suspected,changed:i.textConversion.candidate.src!==q.smallBlurJob.items[0].textConversion.candidate.src,error:q.error};});
  assert.deepEqual(manualResult,{method:'model-inpaint',extra:2,blur:false,changed:true,error:''});out.manualSuccess=manualResult;
- await page.getByRole('button',{name:'去字方式与质量',exact:true}).click();await page.getByText(/方式：模型局部去字 · 多计费 2 次/).waitFor();
+ await page.getByText(/方式：模型局部去字 · 多计费 2 次/).waitFor();
  await page.locator('.pop-layer').last().evaluate(async element=>{await Promise.all(element.getAnimations().map(animation=>animation.finished));});
  await page.screenshot({path:join(evidence,'text-repair-model-billing.png')});
  await page.evaluate(()=>{const q=window.qa,j=q.job(),i=j.items[0];q.save({...j,items:[{...i,result:{...i.result,textResiduals:[],textRemoval:{method:'model-regions',extraCalls:0}},textConversion:{...i.textConversion,candidate:undefined}}]});});

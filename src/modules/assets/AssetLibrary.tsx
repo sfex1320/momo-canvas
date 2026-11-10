@@ -6,7 +6,7 @@ import {assetAutoGroup,assetVisibleOnBoard} from "../../core/assetOrganization";
  *  卡片拖拽（Tauri 下走 OS 原生拖拽）：可落到画布（变图片节点）、右侧快捷栏、资源管理器、第三方软件；
  *  右键卡片有快捷菜单（放入画布 / 发送到快捷方式 / 打开位置 / 另存为 / 删除）
  */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useReactFlow } from "@xyflow/react";
 import { useAssets, assetVisibleInProject } from "../../core/stores/assetStore";
 import { useBoard } from "../../core/stores/boardStore";
@@ -16,6 +16,8 @@ import { useSettings } from "../../core/stores/settingsStore";
 import { toast, useUi } from "../../core/stores/uiStore";
 import { useEagle } from "../../core/stores/eagleStore";
 import { PopSelect } from "../../ui/PopSelect";
+import type { BatchEnhanceRequest } from '../canvas/BatchEnhancePopover';
+const BatchEnhancePopover = lazy(() => import('../canvas/BatchEnhancePopover').then(m => ({ default: m.BatchEnhancePopover })));
 import { useZoomPan } from "../../ui/useZoomPan";
 import { ZoomPanImage } from "../../ui/ZoomPanImage";
 import { ScrubVideoThumb } from "../../ui/VideoThumb";
@@ -155,6 +157,7 @@ import {
   IcTag,
   IcTrash,
   IcUpload,
+  IcUpscale,
   IcVector,
   IcVideo,
 } from "../../ui/icons";
@@ -306,6 +309,7 @@ function fmtDur(ms: number) {
 }
 
 export function AssetLibrary() {
+  const { screenToFlowPosition, fitView } = useReactFlow();
   const open = useAssets((s) => s.open);
   const setOpen = useAssets((s) => s.setOpen);
   const items = useAssets((s) => s.items);
@@ -335,6 +339,7 @@ export function AssetLibrary() {
   const [sort, setSort] = useState("newest");
   const [grouped, setGrouped] = useState(true);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [batchEnhance, setBatchEnhance] = useState<BatchEnhanceRequest | null>(null);
   /** 多选模式：左键点选勾选、拖动可批量拖出；右键按住滑动涂抹勾选 */
   const [pickMode, setPickMode] = useState(false);
   /**
@@ -438,6 +443,7 @@ export function AssetLibrary() {
   // 切换剧本后回到默认（跟随新 projectId，不闪旧项目资产）。projectOnly = null 表示未手动设置（跟默认）。
   const storedDirectorProjectId = useUi((s) => s.directorProjectId);
   const boardId = useBoard(s=>s.activeId);
+  useEffect(() => setBatchEnhance(null), [open, boardId]);
   const boardNodeIds = useBoard(s=>open?JSON.stringify(s.nodes.map(n=>n.id)):'[]');
   const directorOpen = useUi((s) => s.directorOpen);
   const directorProjectId=directorOpen?storedDirectorProjectId:undefined;
@@ -602,6 +608,7 @@ export function AssetLibrary() {
   };
 
   const clearSel = () => setSelected(new Set());
+  const batchImages = items.filter(item => selected.has(item.id) && item.kind === 'image' && item.path);
 
   /** 按锁定方向应用一批 id（add = 全部勾选 / remove = 全部取消） */
   const applyStrokeIds = (ids: string[]) => {
@@ -1277,6 +1284,13 @@ export function AssetLibrary() {
           {selected.size ? (
             <div className="al-batchbar">
               <b>已选 {selected.size} 项</b>
+              {kind !== 'trash' && batchImages.length >= 2 && <button className="btn sm" onClick={event => {
+                const rect = event.currentTarget.getBoundingClientRect();
+                setBatchEnhance({ boardId, x: rect.left, y: rect.top,
+                  origin: screenToFlowPosition({ x: window.innerWidth / 2, y: window.innerHeight / 2 }),
+                  sources: batchImages.map(item => ({ assetId: item.id, src: assetUrl(item.path), name: item.name,
+                    dims: item.width && item.height ? { w: item.width, h: item.height } : undefined })) });
+              }}><IcUpscale size={15} />批量放大…</button>}
               <PopSelect
                 style={{ width: 190 }}
                 title="移动到文件夹"
@@ -1362,6 +1376,10 @@ export function AssetLibrary() {
           ) : null}
         </div>
         <ShortcutBar />
+        {batchEnhance && <Suspense fallback={<div role="status" className="gp-hint">加载中…</div>}><BatchEnhancePopover request={batchEnhance} onClose={() => setBatchEnhance(null)} onCreated={plan => {
+          clearSel(); setOpen(false);
+          void fitView({ nodes: plan.nodes.map(node => ({ id: node.id })), padding: 0.2, maxZoom: 0.8, duration: 200 });
+        }} /></Suspense>}
         {focusedGroup ? (
           <div className="a-group-focus" onMouseDown={(e) => e.target === e.currentTarget && setFocusedGroupId(null)}>
             <section className="a-group-panel" role="dialog" aria-modal="true" aria-label="生成结果组">

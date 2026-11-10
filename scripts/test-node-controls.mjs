@@ -12,7 +12,7 @@ for (const type of ['imageGen', 'comfy', 'relight', 'multiAngle']) {
  assert.equal(preview(type, {results: ['第一张'], picked: 99}).src, '第一张', '旧记录选图越界仍可预览');
  assert.equal(preview(type, {results: []}), null);
 }
-for (const type of ['videoGen', 'videoDub']) {
+for (const type of ['videoGen', 'videoDub', 'videoEnhance']) {
  assert.deepEqual(preview(type, {resultUrl: 'asset://视频.mp4'}), {src: 'asset://视频.mp4', kind: 'video'});
 }
 assert.equal(preview('comfy', {results: [], videoResults: ['视频结果']}).kind, 'video');

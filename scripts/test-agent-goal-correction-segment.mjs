@@ -1,3 +1,5 @@
+const { withAgentSignatureMock } = await import('file:///' + process.cwd().replaceAll('\\','/') + '/scripts/qa/agent-test-support.mjs');
+const { agentEvidenceDir, readAgentFixture, readAgentFixtureSync } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 // 真实停止态只读夹具；生产resume与总控循环，隔离Store、Runtime所有权及模型/工具运输。
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -5,14 +7,14 @@ import {createHash} from 'node:crypto';
 import {createRequire} from 'node:module';
 import {resolve} from 'node:path';
 const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
-const fixturePath='G:/Project/momo智能画布/work/agent-runs/20261102-m1-resume/fixtures/m1-correction-limit-20261103.json',bytes=await fs.readFile(fixturePath),hash=b=>createHash('sha256').update(b).digest('hex');
+const fixturePath=(process.cwd()+"/work/agent-runs/20261102-m1-resume/fixtures/m1-correction-limit-20261103.json"),bytes=await readAgentFixture(fixturePath),hash=b=>createHash('sha256').update(b).digest('hex');
 const expectedHash='1551f9e2e3a3388a085cd3efbd86e4fa33f76196586171dad3aed02ccd09b7a4';
 assert.equal(hash(bytes),expectedHash);
 const fixture=JSON.parse(bytes),original=structuredClone(fixture),scope=fixture.run.localExecutionScope;
 let network=0,passed=0,failed=0;
 const oldFetch=globalThis.fetch;globalThis.fetch=()=>{network++;throw Error('禁止网络请求');};
 const state=globalThis.__correctionSegment={};
-const mocks={
+const mocks=withAgentSignatureMock({
  store:`export const getAgentRun=()=>globalThis.__correctionSegment.run;export const changeAgentRun=async(id,fn)=>globalThis.__correctionSegment.change(fn);export const loadAgentRuns=async()=>{};export const useAgentRuns={getState:()=>({runs:[globalThis.__correctionSegment.run]})};`,
  models:`export {agentFingerprint} from './src/core/agentRuntime/fingerprint.ts';export const agentModelsSignature=()=> '隔离全局签名';export const exactAgentModel=()=>globalThis.__correctionSegment.card;export const agentModelRegistry=()=>[];export const agentPlanningModelContext=()=>({});export const safeAgentText=(v,n)=>String(v).slice(0,n);`,
  settingsStore:`export const useSettings={getState:()=>({settings:globalThis.__correctionSegment.settings})};export const resolveModelCard=()=>globalThis.__correctionSegment.card;`,
@@ -29,8 +31,8 @@ const mocks={
  runControl:`export const trackRunCommand=async(_label,_scope,fn)=>fn();`,
  // 在resume原子落盘后截住Host到Runtime的第二次接管，随后用显式ports运行真实总控。
  runtime:`export async function withAgentGoalRunOwnership(id,signal,fn){signal.throwIfAborted();const h=globalThis.__correctionSegment;if(h.owned){h.handoffs++;return;}h.owned=true;try{return await fn(signal)}finally{h.owned=false}};export const appendAgentGoalTasks=async()=>{throw Error('禁止真实追加')};export const reworkAgentGoalTask=appendAgentGoalTasks;export const startAgentGoalBatch=appendAgentGoalTasks;`,
-};
-const built=await build({stdin:{resolveDir:process.cwd(),contents:['goalSupervisor','goalSupervisorHost','goalPlan','goalLifecycleRecords','localExecutionScope','imageRequestLedger','goalContinuationWindow','taskDisposition','assetHandleRecovery'].map(n=>`export * from './src/core/agentRuntime/${n}.ts';`).join('\n')},bundle:true,platform:'node',format:'cjs',write:false,logLevel:'silent',plugins:[{name:'禁网生产边界',setup(b){
+});
+const built=await build({logLimit:0,loader:{'.md':'text'},stdin:{resolveDir:process.cwd(),contents:['goalSupervisor','goalSupervisorHost','goalPlan','goalLifecycleRecords','localExecutionScope','imageRequestLedger','goalContinuationWindow','taskDisposition','assetHandleRecovery'].map(n=>`export * from './src/core/agentRuntime/${n}.ts';`).join('\n')},bundle:true,platform:'node',format:'cjs',write:false,logLevel:'error',plugins:[{name:'禁网生产边界',setup(b){
  b.onResolve({filter:/.*/},a=>{const name=a.path.replaceAll('\\','/').split('/').at(-1).replace(/\.tsx?$/,'');if(mocks[name])return{path:name,namespace:'boundary'};});
  b.onLoad({filter:/.*/,namespace:'boundary'},a=>({contents:mocks[a.path],loader:'ts',resolveDir:process.cwd()}));
 }}]});
@@ -120,7 +122,7 @@ try{
  });
 }finally{
  globalThis.fetch=oldFetch;delete globalThis.__correctionSegment;
- assert.deepEqual(fixture,original,'只读内存夹具不改');assert.equal(hash(await fs.readFile(fixturePath)),expectedHash,'磁盘夹具不改');assert.equal(network,0,'零网络调用');
- await fs.mkdir('work/correction-segment',{recursive:true});await fs.writeFile('work/correction-segment/test-results.json',JSON.stringify({passed,failed,network,fixtureHash:expectedHash,rows},null,2));
+ assert.deepEqual(fixture,original,'只读内存夹具不改');assert.equal(hash(await readAgentFixture(fixturePath)),expectedHash,'磁盘夹具不改');assert.equal(network,0,'零网络调用');
+ await fs.mkdir(process.env.MOMO_QA_EVIDENCE??'work/build-cache/qa/goal-correction-segment',{recursive:true});await fs.writeFile((process.env.MOMO_QA_EVIDENCE??'work/build-cache/qa/goal-correction-segment')+'/test-results.json',JSON.stringify({passed,failed,network,fixtureHash:expectedHash,rows},null,2));
 }
 console.log(`RESULT ${passed}通过 / ${failed}失败；夹具内存与磁盘不变；零网络。`);if(failed)process.exitCode=1;

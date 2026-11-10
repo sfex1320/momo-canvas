@@ -1,3 +1,8 @@
+// 直接执行时先注册项目 TS/Vite 资源加载器，再加载真实模块；不替换产品逻辑。
+import {register} from 'node:module';
+import {pathToFileURL as qaFileURL} from 'node:url';
+// 原测试也会被 esbuild 打包到临时目录，加载器位置仍以工作区为准。
+register(qaFileURL(process.cwd()+'/scripts/ts-resolve-hook.mjs'));
 /**
  * 导演台项目隔离与锁行为测试（node --experimental-strip-types 直跑）
  * 覆盖（3.5 P0/P1）：
@@ -11,10 +16,11 @@
   removeItem: () => undefined,
 };
 
-import { assetVisibleInProject } from "./stores/assetStore.ts";
-import { isExecutionLocked, importPromptSegments } from "./directorEngine.ts";
-import { relDirFor, type ProjectAssetCategory } from "./studio/projectAssetRouter.ts";
-import { useDirector } from "./stores/directorStore.ts";
+const {assetVisibleInProject}=await import("./stores/assetStore.ts");
+const {isExecutionLocked,importPromptSegments}=await import("./directorEngine.ts");
+import type {ProjectAssetCategory} from "./studio/projectAssetRouter.ts";
+const {relDirFor}=await import("./studio/projectAssetRouter.ts");
+const {useDirector}=await import("./stores/directorStore.ts");
 import type { AssetItem, DirectorProject, DirectorSegment } from "./types.ts";
 
 let failed = 0;
@@ -157,7 +163,7 @@ eq("段名:首行元信息也跳过", metaSegs2[0].summary, "开场");
 
 
 /* ---------------- 千万像素换算 ---------------- */
-import { mpToSize } from "./directorEngine.ts";
+const {mpToSize}=await import("./directorEngine.ts");
 const s10 = mpToSize("16:9", 10);
 eq("MP:10MP 千万像素", s10.width * s10.height >= 9_500_000, true);
 eq("MP:10MP 宽高比", Math.abs(s10.width / s10.height - 16 / 9) < 0.02, true);
@@ -167,7 +173,7 @@ eq("MP:20MP 竖屏", s20.width * s20.height >= 19_000_000, true);
 eq("MP:1MP 基线", mpToSize("16:9", 1), { width: 1328, height: 752 });
 
 /* ---------------- 参考视频稿别序（首尾帧 → 403 → 103） ---------------- */
-import { draftRankOf } from "./studio/dropImport.ts";
+const {draftRankOf}=await import("./studio/dropImport.ts");
 eq("稿别:首尾帧最前", draftRankOf("分段资产库/01_标题/01_首尾帧稿.mp4"), 0);
 eq("稿别:403 次之", draftRankOf("01_403稿.mp4"), 1);
 eq("稿别:103 第三", draftRankOf("01_103稿.mp4"), 2);
@@ -190,7 +196,7 @@ for (const it of items) {
 eq("稿别:槽内顺序", slot, ["vfl", "v403", "v103"]);
 
 /* ---------------- 未精炼片段检测 ---------------- */
-import { unrefinedSegments } from "./directorEngine.ts";
+const {unrefinedSegments}=await import("./directorEngine.ts");
 const mkSeg = (id: string, over: Record<string, unknown> = {}) => ({ id, sceneId: "sc", durationSec: 10, summary: id, dialogue: [], shots: [], approvedTakeId: null, takes: [], ...over });
 const projU = { ...mkProj("pu", "未精炼"), scenes: [{ id: "sc", location: "", segments: [
   mkSeg("u_bare"),                                                                  // 什么稿都没有 → 未精炼
@@ -203,7 +209,7 @@ eq("未精炼:空项目", unrefinedSegments({ ...mkProj("pe", "空"), scenes: []
 
 
 /* ---------------- 首尾帧语义自动入卡槽（3.5 §4.1） ---------------- */
-import { semanticForMediaRel } from "./studio/dropImport.ts";
+const {semanticForMediaRel}=await import("./studio/dropImport.ts");
 eq("语义:首帧图", semanticForMediaRel("分段资产库/01_标题/01_首帧.png", "image"), "firstFrame");
 eq("语义:首帧英文", semanticForMediaRel("01_first_frame.png", "image"), "firstFrame");
 eq("语义:尾帧图", semanticForMediaRel("01_尾帧.png", "image"), "lastFrame");
@@ -217,7 +223,7 @@ eq("语义:视频恒为参考", semanticForMediaRel("01_首帧示意.mp4", "vide
 eq("语义:音频", semanticForMediaRel("01_旁白.mp3", "audio"), "referenceAudio");
 
 // 资产册语义（slotSemanticFor 经条目名识别——通过 applyAssetCatalogToProject 的行为验证点，这里直接测判定函数同款正则语义）
-import { parseDirectorAssetCatalog } from "./directorAssetCatalog.ts";
+const {parseDirectorAssetCatalog}=await import("./directorAssetCatalog.ts");
 const cat = parseDirectorAssetCatalog([
   "# 资产提示词 MOMO_ASSET_CATALOG_V1",
   "## FF-01 | 01_首帧",

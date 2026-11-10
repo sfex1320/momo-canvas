@@ -5,7 +5,7 @@ import {resolve} from 'node:path';
 const require=createRequire(import.meta.url);
 const {build}=createRequire(require.resolve('vite/package.json'))('esbuild');
 const entry=process.env.MOMO_BUDGET_ENTRY??resolve('src/core/agentRuntime/imageRequestLedger.ts');
-const built=await build({entryPoints:[entry],bundle:true,platform:'node',format:'cjs',write:false});
+const built=await build({logLimit:0,loader:{'.md':'text'},entryPoints:[entry],bundle:true,platform:'node',format:'cjs',write:false});
 const module={exports:{}};
 new Function('module','exports','require',built.outputFiles[0].text)(module,module.exports,require);
 const {agentCallsWithImageRequests:calls,agentCostWithImageRequests:cost}=module.exports;

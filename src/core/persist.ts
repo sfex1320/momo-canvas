@@ -1,9 +1,10 @@
 /**
  * 轻量持久化适配层：
  * - Tauri 环境 → tauri-plugin-store（JSON 文件存 AppData）
- * - 纯浏览器预览 → localStorage 兜底
+ * - 纯浏览器预览 → IndexedDB，不可用时 localStorage 兜底
  */
 import { isTauri } from "./utils";
+import { loadBrowserJSON, saveBrowserJSON } from "./browserStorage";
 
 type LazyStoreT = import("@tauri-apps/plugin-store").LazyStore;
 
@@ -30,8 +31,7 @@ export async function loadJSONChecked<T>(file: string, key: string): Promise<Loa
       const v = await s.get<T>(key);
       return { ok: true, value: (v as T) ?? null };
     }
-    const raw = localStorage.getItem(`momo:${file}:${key}`);
-    return { ok: true, value: raw ? (JSON.parse(raw) as T) : null };
+    return { ok: true, value: await loadBrowserJSON<T>(file, key) };
   } catch (e) {
     console.warn("[persist] load failed", file, key, e);
     return { ok: false, reason: e instanceof Error ? e.message : String(e) };
@@ -51,7 +51,7 @@ export async function saveJSON(file: string, key: string, value: unknown, option
       await s.save();
       return;
     }
-    localStorage.setItem(`momo:${file}:${key}`, JSON.stringify(value));
+    await saveBrowserJSON(file, key, value);
   } catch (e) {
     console.warn("[persist] save failed", file, key, e);
     if (options?.throwOnError) throw e;

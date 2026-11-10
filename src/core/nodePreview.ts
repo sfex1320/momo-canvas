@@ -30,7 +30,8 @@ export function nodePreviewMedia(node: { type?: string; data: unknown }): NodePr
     case "image": return single(d.src);
     case "video": return single(d.src, "video");
     case "videoGen":
-    case "videoDub": return single(d.resultUrl, "video");
+    case "videoDub":
+    case "videoEnhance": return single(d.resultUrl, "video");
     case "imageGen": return results();
     case "comfy": return results() ?? results(d.videoResults, "video");
     case "relight":

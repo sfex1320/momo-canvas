@@ -7,7 +7,7 @@ const require=createRequire(import.meta.url),{build}=createRequire(require.resol
 let body;globalThis.__agentSchemaHttp=async(_url,init)=>{body=JSON.parse(init.body);return new Response(JSON.stringify({message:{content:'{}'},done:true})+'\n',{status:200})};
 const dir=await mkdtemp(join(tmpdir(),'momo-schema-'));
 try{
-  const built=await build({stdin:{contents:"export {streamOllamaChat} from './src/core/services/ollama';",resolveDir:resolve('.')},bundle:true,platform:'node',format:'cjs',write:false,plugins:[{name:'http-only',setup(b){b.onResolve({filter:/^\.\/http$/},()=>({path:'http',namespace:'mock'}));b.onLoad({filter:/.*/,namespace:'mock'},()=>({contents:'export const xfetch=(...a)=>globalThis.__agentSchemaHttp(...a);export const trimBase=s=>s.replace(/\\/$/, "");',loader:'js'}));}}]});
+  const built=await build({logLimit:0,loader:{'.md':'text'},stdin:{contents:"export {streamOllamaChat} from './src/core/services/ollama';",resolveDir:resolve('.')},bundle:true,platform:'node',format:'cjs',write:false,plugins:[{name:'http-only',setup(b){b.onResolve({filter:/^\.\/http$/},()=>({path:'http',namespace:'mock'}));b.onLoad({filter:/.*/,namespace:'mock'},()=>({contents:'export const xfetch=(...a)=>globalThis.__agentSchemaHttp(...a);export const trimBase=s=>s.replace(/\\/$/, "");',loader:'js'}));}}]});
   const file=join(dir,'api.cjs');await writeFile(file,built.outputFiles[0].contents);const api=require(file);
   const schema={type:'object',additionalProperties:false,properties:{tasks:{type:'array'}}};
   await api.streamOllamaChat({baseUrl:'http://local',model:'qwen'},[{role:'user',text:'规划'}],{think:false,jsonSchema:schema});

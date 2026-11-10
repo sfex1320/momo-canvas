@@ -1,3 +1,6 @@
+const { agentRuntimeFunction } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
+const agentFunction = await agentRuntimeFunction();
+const { agentEvidenceDir, readAgentFixture, readAgentFixtureSync } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 // 原groupedManual宿主/控制器、真实临时PNG/JSON；不执行旧测试或App/模型。
 import fs from 'node:fs/promises';
 import fsSync from 'node:fs';
@@ -6,7 +9,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {createRequire} from 'node:module';
 
-const base='work/agent-runs/20261024-grouped-manual-repeat';
+const base=agentEvidenceDir('manual-group-repeat');
 const dir=path.resolve(process.env.MOMO_MANUAL_GROUP_REPEAT_EVIDENCE??base+'/green').replaceAll('\\','/');
 await fs.mkdir(dir,{recursive:true});
 const sha=v=>createHash('sha256').update(v).digest('hex');
@@ -14,11 +17,11 @@ const nested=await fs.readFile('scripts/test-agent-nested-group-output.mjs','utf
 const shared=await fs.readFile('scripts/test-agent-shared-output.mjs','utf8');
 const prefix=nested.slice(0,nested.indexOf('\nconst tests=[];'));
 const grouped=shared.slice(shared.indexOf('async function groupedManual('),shared.indexOf("await test('普通组成员imageGen/Comfy"));
-assert(prefix.includes('async function fixture(')&&grouped.endsWith('}\r\n'));
-let host=prefix.replace("root='work/agent-runs/20261018-v2-open-source/nested-output-checks'",`root='${dir}'`)
+assert(prefix.includes('async function fixture(')&&/}\r?\n$/.test(grouped));
+let host=prefix.replace("root=agentEvidenceDir('nested-group-output')",`root='${dir}'`)
  .replace("export * from './src/core/agentRuntime/assetReplacement';","export * from './src/core/agentRuntime/assetReplacement';export * from './src/core/agentRuntime/outputConsumerReceipts';export * from './src/core/agentRuntime/outputConsumers';export {agentManualMediaGroupContext} from './src/core/agentRuntime/groupedOutputConsumers';export {agentFingerprint} from './src/core/agentRuntime/fingerprint';export {semanticSignature} from './src/core/canvasTask/plan';export {affectedAgentTasks} from './src/core/agentRuntime/plan';")
  .replace('bundle:true,write:false,','bundle:true,write:false,metafile:true,')
- .replace("await fs.writeFile(file,built.outputFiles[0].text);","await fs.writeFile(file,built.outputFiles[0].text);await fs.writeFile(root+'/inputs.json',JSON.stringify(built.metafile,null,2));");
+ .replace(/await fs\.writeFile\(file,built\.outputFiles\[0\]\.text(?:,\{flag:'wx'\})?\);/,match=>match+"await fs.writeFile(root+'/inputs.json',JSON.stringify(built.metafile,null,2));");
 host="import fsSync from 'node:fs';\n"+host+'\n'+grouped+'\nexport {groupedManual,api,canonical,signal};';
 const hostFile=dir+'/fixture-host.mjs';await fs.writeFile(hostFile,host);
 const {groupedManual,api,canonical,signal}=await import('file:///'+hostFile);
@@ -29,7 +32,7 @@ const begin=runtime.indexOf('export async function reworkAgentTask('),end=runtim
 const reworkSource=runtime.slice(begin,end);assert(reworkSource.includes('onOwnMutation?.("reworked")'));
 const req=createRequire(path.resolve('package.json')),esbuild=createRequire(req.resolve('vite'))('esbuild');
 const js=(await esbuild.transform(reworkSource.replace(/^export /,''),{loader:'ts',target:'es2022'})).code;
-const makeRework=new Function('ports',`const {assertInputMutationReady,getAgentRun,affectedAgentTasks,agentTaskNode,useRunTasks,hasCanvasNodeFlight,agentFingerprint,agentTaskSignature,agentTaskOutputFingerprint,useBoard,flushBoards,changeAgentRun,event,publishAgentQuality}=ports;const running=new Set(),locks=new Set();${js};return reworkAgentTask;`);
+const makeRework=agentFunction('ports',`const {assertInputMutationReady,getAgentRun,affectedAgentTasks,agentTaskNode,useRunTasks,hasCanvasNodeFlight,agentFingerprint,agentTaskSignature,agentTaskOutputFingerprint,useBoard,flushBoards,changeAgentRun,event,publishAgentQuality}=ports;const running=new Set(),locks=new Set();${js};return reworkAgentTask;`);
 await fs.writeFile(dir+'/rework-original.ts',reworkSource);
 async function rework(f){const before=structuredClone(f.runs),outputs=structuredClone(f.f.board.nodes.find(n=>n.id==='run_p').data);const fn=makeRework({
  assertInputMutationReady:id=>assert(!api.hasPendingAgentAssetReplacement(f.runs.find(r=>r.id===id))),
@@ -75,6 +78,6 @@ await test('第二次采用布局/边漂移拒绝；prepared冷proof伪造picked
  assert.throws(()=>api.validateAgentManualSharedOutputRecord(record),/当前选片与唯一原资产/);
 });
 }
-const inputs=JSON.parse(await fs.readFile(dir+'/inputs.json','utf8'));assert(Object.keys(inputs.inputs).includes('src/core/agentRuntime/outputConsumers.ts'));
+const inputs=JSON.parse(await readAgentFixture(dir+'/inputs.json','utf8'));assert(Object.keys(inputs.inputs).includes('src/core/agentRuntime/outputConsumers.ts'));
 const result={status:tests.some(t=>t.status==='FAIL')?'FAIL':'PASS_CONTROLLED_GROUPED_MANUAL_REPEAT',tests,pass:tests.filter(t=>t.status==='PASS').length,fail:tests.filter(t=>t.status==='FAIL').length,targetRoot:process.cwd(),productionSHA256:sha(await fs.readFile('src/core/agentRuntime/outputConsumers.ts')),reworkSourceSHA256:sha(reworkSource),originalGroupedManualSHA256:sha(grouped),appCalls:0,modelCalls:0,networkCalls:0,qualification:'原replacer/receipts/validators/rework函数与受控本地PNG/JSON；非App/native/真实模型验收'};
 await fs.writeFile(dir+'/result.json',JSON.stringify(result,null,2));console.log(JSON.stringify(result));if(result.fail)process.exitCode=1;

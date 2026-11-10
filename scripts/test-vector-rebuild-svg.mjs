@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 const source=process.argv[2]??path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
-const dir=path.join(source,'work/agent-runs/20261021-vector-rebuild');
+const dir=path.resolve(process.env.MOMO_QA_EVIDENCE??'work/build-cache/qa/vector-rebuild-svg');
 await fs.mkdir(dir,{recursive:true});
 const req=createRequire(path.join(source,'package.json'));
 const {build}=createRequire(req.resolve('vite/package.json'))('esbuild');

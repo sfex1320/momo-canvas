@@ -12,7 +12,7 @@ const root = process.cwd(), cache = resolve(process.env.MOMO_QA_CACHE??'work/bui
 assert.match(root.replaceAll('\\', '/'), /^G:\//i, '验收必须在 G 盘工作区运行');
 await mkdir(cache, {recursive:true});
 for (const key of ['TEMP','TMP','TMPDIR']) process.env[key] = cache;
-const evidence = resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/p15/u5');
+const evidence = resolve(process.env.MOMO_QA_EVIDENCE??"work/build-cache/qa/test-enhance-seedvr");
 await mkdir(evidence, {recursive:true});
 // 这条断言先于实现执行，证明测试确实依赖新增核心，而非伪服务自行通过。
 assert.ok(existsSync(join(root, 'src/core/enhanceSeedvr.ts')), '缺少 SeedVR2 核心模块，不能执行增强验收');

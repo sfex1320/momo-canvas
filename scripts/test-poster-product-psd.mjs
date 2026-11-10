@@ -6,7 +6,7 @@ const require=createRequire(import.meta.url),{createCanvas,loadImage}=require(jo
 const {build}=createRequire(require.resolve('vite/package.json'))('esbuild'),{initializeCanvas,readPsd}=require('ag-psd');
 initializeCanvas(createCanvas,undefined,(w,h)=>createCanvas(w,h).getContext('2d').createImageData(w,h));
 const b=await build({entryPoints:['src/core/poster/export.ts'],bundle:true,platform:'node',format:'cjs',packages:'external',write:false});
-await mkdir('node_modules/.cache/poster-qa',{recursive:true});const file=resolve('node_modules/.cache/poster-qa/product-psd.cjs');await writeFile(file,b.outputFiles[0].contents);const api=require(file);
+await mkdir((process.env.MOMO_QA_CACHE??'work/build-cache/qa/test-poster-product-psd')+"/",{recursive:true});const file=resolve((process.env.MOMO_QA_CACHE??'work/build-cache/qa/test-poster-product-psd')+"/product-psd.cjs");await writeFile(file,b.outputFiles[0].contents);const api=require(file);
 const image=(color,x)=>{const c=createCanvas(64,64),ctx=c.getContext('2d');ctx.fillStyle=color;ctx.fillRect(x,8,24,44);return c.toDataURL();};
 // 两产品图层交错，柔和半透明投影/光晕不能因归组而重排或重复叠加。
 const layers=[
@@ -30,7 +30,7 @@ for(const preserveSourceAlpha of [false,true]){
  assert.equal(read[1].linkGroup,read[3].linkGroup);assert.equal(read[3].linkGroup,read[5].linkGroup);
  assert.equal(read[2].linkGroup,read[4].linkGroup);assert.notEqual(read[2].linkGroup,read[3].linkGroup);
  assert.equal(read[0].linkGroup,0);assert.equal(read[3].linkGroupEnabled,true);
- const dir=process.env.MOMO_QA_EVIDENCE??'docs/qa/poster-rebuild/product-links';
+ const dir=process.env.MOMO_QA_EVIDENCE??'work/build-cache/qa/test-poster-product-psd';
  await mkdir(dir,{recursive:true});
  await writeFile(`${dir}/${preserveSourceAlpha?'transparent':'opaque'}.psd`,bytes);
 }

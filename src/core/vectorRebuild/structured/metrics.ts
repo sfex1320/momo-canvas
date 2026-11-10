@@ -3,11 +3,19 @@ import type { NumericArray } from './types';
 import {distanceTransform} from './raster';
 export function edgeMap(rgba: NumericArray,w: number,h: number,threshold=30){
   const edge=new Uint8Array(w*h);for(let y=0;y<h-1;y++)for(let x=0;x<w-1;x++){const i=y*w+x;
-    for(const j of [i+1,i+w]){let d=0;for(let k=0;k<3;k++)d+=(rgba[i*4+k]-rgba[j*4+k])**2;if(Math.sqrt(d/3)>=threshold){edge[i]=1;edge[j]=1;}}}return edge;
+    let d=0;for(let k=0;k<3;k++)d+=(rgba[i*4+k]-rgba[(i+1)*4+k])**2;if(Math.sqrt(d/3)>=threshold){edge[i]=1;edge[i+1]=1;}
+    d=0;for(let k=0;k<3;k++)d+=(rgba[i*4+k]-rgba[(i+w)*4+k])**2;if(Math.sqrt(d/3)>=threshold){edge[i]=1;edge[i+w]=1;}}return edge;
 }
-export function pixelMetrics(original: NumericArray,rendered: NumericArray,w: number,h: number){
+/** 原图侧的边缘与距离场只在本次运行内复用，不复用候选侧统计。 */
+export interface PixelMetricReference { pixels:NumericArray; width:number; height:number; edge:Uint8Array; distance:Float32Array }
+export function pixelMetricReference(pixels:NumericArray,width:number,height:number):PixelMetricReference {
+  const edge=edgeMap(pixels,width,height),distance=distanceTransform(Uint8Array.from(edge,v=>1-v),width,height,false);
+  return {pixels,width,height,edge,distance};
+}
+export function pixelMetrics(original: NumericArray,rendered: NumericArray,w: number,h: number,reference?:PixelMetricReference){
+  if(reference&&(reference.pixels!==original||reference.width!==w||reference.height!==h))throw Error('像素指标引用与原图不一致');
   let sum=0,sum2=0,max=0;for(let i=0;i<w*h;i++)for(let j=0;j<3;j++){const d=Math.abs(original[i*4+j]-rendered[i*4+j]);sum+=d;sum2+=d*d;max=Math.max(max,d);}
-  const a=edgeMap(original,w,h),b=edgeMap(rendered,w,h),da=distanceTransform(Uint8Array.from(a,v=>1-v),w,h,false),db=distanceTransform(Uint8Array.from(b,v=>1-v),w,h,false);
+  const a=reference?.edge??edgeMap(original,w,h),b=edgeMap(rendered,w,h),da=reference?.distance??distanceTransform(Uint8Array.from(a,v=>1-v),w,h,false),db=distanceTransform(Uint8Array.from(b,v=>1-v),w,h,false);
   let edgeSum=0,edgeMax=0,count=0;const directional=[];
   for(const [m,d] of [[a,db],[b,da]]){let s=0,n=0,mx=0;for(let i=0;i<m.length;i++)if(m[i]){s+=d[i];mx=Math.max(mx,d[i]);n++;}directional.push({mean:s/(n||1),max:mx,pixels:n});edgeSum+=s;count+=n;edgeMax=Math.max(edgeMax,mx);}
   return {color:{maeRGB:sum/(w*h*3),rmseRGB:Math.sqrt(sum2/(w*h*3)),maxChannelError:max,range:'0–255 sRGB，白底，RGB三通道等权'},edge:{mean:edgeSum/(count||1),max:edgeMax,directional,threshold:30,method:'原尺寸邻像素RGB-RMS>=30；双向边缘点到另一边缘像素的精确欧氏距离'}};

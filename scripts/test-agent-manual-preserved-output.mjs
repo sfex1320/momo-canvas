@@ -1,14 +1,15 @@
+const { agentEvidenceDir, readAgentFixture, readAgentFixtureSync } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {pathToFileURL} from 'node:url';
 import {createHash} from 'node:crypto';
-const root=process.cwd(),out=path.resolve(process.argv.find(x=>x.startsWith('--out='))?.slice(6)??'work/agent-runs/20261025-gallery-pair-native/preserved-red');
-const evidence='work/agent-runs/20261025-gallery-pair-native/tail-recovery/initial-read.json',captured=JSON.parse(await fs.readFile(evidence,'utf8'));
+const root=process.cwd(),out=path.resolve(process.argv.find(x=>x.startsWith('--out='))?.slice(6)??agentEvidenceDir('manual-preserved-output'));
+const evidence='work/agent-runs/20261025-gallery-pair-native/tail-recovery/initial-read.json',captured=JSON.parse(await readAgentFixture(evidence,'utf8'));
 assert(captured.technicalSnapshot&&captured.taskDescriptions&&captured.sourceURLs,'须用真实App读取的技术快照及bridge事实，不抄旧attempt签名');
 const req=createRequire(path.join(root,'package.json')),esbuild=createRequire(req.resolve('vite'))('esbuild');await fs.mkdir(out,{recursive:true});
-const build=await esbuild.build({stdin:{resolveDir:root,contents:"export {planAgentIncrementalChange} from './src/core/agentRuntime/incrementalPlan';export {agentFingerprint} from './src/core/agentRuntime/fingerprint';export {agentCallsWithImageRequests} from './src/core/agentRuntime/imageRequestLedger';"},bundle:true,write:false,platform:'node',format:'esm'});
+const build=await esbuild.build({logLimit:0,loader:{'.md':'text'},stdin:{resolveDir:root,contents:"export {planAgentIncrementalChange} from './src/core/agentRuntime/incrementalPlan';export {agentFingerprint} from './src/core/agentRuntime/fingerprint';export {agentCallsWithImageRequests} from './src/core/agentRuntime/imageRequestLedger';"},bundle:true,write:false,platform:'node',format:'esm'});
 await fs.writeFile(path.join(out,'actual-source.mjs'),build.outputFiles[0].text,{flag:'wx'});const api=await import(pathToFileURL(path.join(out,'actual-source.mjs')).href);
 const clone=structuredClone,tests=[];async function test(name,fn){try{await fn();tests.push({name,status:'PASS'})}catch(e){tests.push({name,status:'FAIL',error:String(e)})}}
 function preview(mutate=()=>{}){const snapshot=clone(captured.technicalSnapshot),facts=clone(captured.taskDescriptions);mutate(snapshot,facts);const target=snapshot.run.tasks.find(t=>t.id==='KEEP'),next=captured.technicalSnapshot.assets.find(a=>a.id.startsWith('userref_')&&a.id.endsWith('b9e2bd827302150686b419d33534472b3d955ab987d2241f65c50a7d166c0d25'));assert(next);return api.planAgentIncrementalChange(snapshot,{kind:'output-replacement',targetTaskId:'KEEP',oldAssetId:target.outputAssetIds[0],newAssetId:next.id,reason:'真实零生成技术画布：续已采用首帧，替换尾帧'}, {fingerprint:api.agentFingerprint,callCount:api.agentCallsWithImageRequests,describeTask:(_r,t)=>{assert(facts[t.id]);return facts[t.id]},sourceUrl:a=>{assert(captured.sourceURLs[a.id]);return captured.sourceURLs[a.id]},previewRework:()=>{throw Error('本专项禁止生成返工')}});}

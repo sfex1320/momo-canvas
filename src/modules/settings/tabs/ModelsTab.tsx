@@ -93,6 +93,7 @@ function PresetCard({ p, onPick }: { p: ProviderPreset; onPick: (p: ProviderPres
 }
 
 export function ModelsTab() {
+  const createRequested = useUi(s => s.settingsProviderCreate);
   const grouped=useSettings(s=>s.settings.modelPickerMode==="provider");
   const models = useSettings((s) => s.settings.models);
   const upsertProvider = useSettings((s) => s.upsertProvider);
@@ -112,6 +113,13 @@ export function ModelsTab() {
   const ollamaCard = models.providers.find((p) => p.models.chat?.protocol === "ollama");
   // 编辑器内部「待确认输入」的收口入口：保存按钮在标题栏（ProviderEditor 外），经它触发 finalize
   const editorApi = useRef<{ save: () => void } | null>(null);
+
+  // 向导可直达新建表单；消费后清标记，返回本页不会再次新建。
+  useEffect(() => {
+    if (!createRequested) return;
+    setEditing(toDraft());
+    useUi.setState({ settingsProviderCreate: false });
+  }, [createRequested]);
 
   // 浮出面板打开时，让主设置窗口左移让位（两者整体居中）
   useEffect(() => {

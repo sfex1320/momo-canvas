@@ -4,10 +4,10 @@ import {createRequire} from 'node:module';
 import fs from 'node:fs/promises';
 import {resolve,join,relative} from 'node:path';
 import {createHash} from 'node:crypto';
-import {createServer} from 'vite';
+import {createServer} from './qa/p13-integ-vite.mjs';
 import {prepareVirtualVite,routeVirtualServer} from './qa/no-listen-server.mjs';
 
-const root=process.cwd(),cache=resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p15-u7/engines'),evidence=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/p15/u7');
+const root=process.cwd(),cache=resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p15-u7/engines'),evidence=resolve(process.env.MOMO_QA_EVIDENCE??"work/build-cache/qa/test-enhance-engines");
 for(const key of ['TEMP','TMP','TMPDIR'])process.env[key]=cache;
 await fs.mkdir(cache,{recursive:true});await fs.mkdir(evidence,{recursive:true});
 const port=Number(process.env.MOMO_QA_PORT??1640),require=createRequire(import.meta.url);

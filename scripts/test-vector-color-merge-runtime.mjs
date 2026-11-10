@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {createServer} from './qa/p13-integ-vite.mjs';
 import react from '@vitejs/plugin-react';
-const root=process.cwd(),tmp=path.resolve(process.env.MOMO_QA_CACHE??process.env.TEMP??'work/build-cache/p12x-final','color-runtime'),out=path.resolve(process.env.MOMO_QA_OUT??'work/build-cache/vector-structured-p12/color-runtime'),port=Number(process.env.MOMO_QA_PORT??1434),origin='http://127.0.0.1:'+port;
+const root=process.cwd(),tmp=path.resolve(process.env.MOMO_QA_CACHE??process.env.TEMP??'work/build-cache/p12x-final','color-runtime'),out=path.resolve(process.env.MOMO_QA_EVIDENCE??process.env.MOMO_QA_OUT??'work/build-cache/vector-structured-p12/color-runtime'),port=Number(process.env.MOMO_QA_PORT??1434),origin='http://127.0.0.1:'+port;
 for(const k of ['TEMP','TMP','TMPDIR'])process.env[k]??=path.dirname(tmp);
 await fs.mkdir(tmp,{recursive:true});await fs.mkdir(out,{recursive:true});
 await fs.writeFile(path.join(tmp,'index.html'),'<meta charset="utf-8"><div id="root"></div><script type="module" src="./harness.tsx"></script>');

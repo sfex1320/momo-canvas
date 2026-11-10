@@ -9,9 +9,12 @@ const require = createRequire(import.meta.url);
 const runtime = process.env.MOMO_QA_NODE_MODULES ?? 'C:/Users/96311/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules';
 const { chromium } = require(join(runtime, 'playwright'));
 const port = process.env.MOMO_QA_PORT ?? '1430';
-const output = 'docs/qa/comfy-text-routing-20261015';
+const output = process.env.MOMO_QA_EVIDENCE??'work/build-cache/qa/comfy-text-mapping-ui';
 await mkdir(output, { recursive: true });
 
+import {createServer} from './qa/p13-integ-vite.mjs';
+const qaServer=await createServer({root:process.cwd(),configFile:false,cacheDir:(process.env.MOMO_QA_CACHE??process.env.TEMP)+'/vite',esbuild:{jsx:'automatic'},optimizeDeps:{entries:[],noDiscovery:true,include:['react','react-dom','react-dom/client','react/jsx-runtime','react/jsx-dev-runtime','zustand','zustand/shallow','zustand/react/shallow','nanoid','@xyflow/react','ag-psd','jszip','pdf-lib','pdfjs-dist','opencc-js','opencc-js/t2cn']},server:{host:'::1',port:Number(process.env.MOMO_QA_PORT??1430),strictPort:true,hmr:false,open:false,watch:{ignored:['**/work/**','**/docs/**','**/src-tauri/**']}},logLevel:'error'});
+await qaServer.listen();
 const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage({ viewport: { width: 1760, height: 1000 } });
 const checks = [], failures = [], remote = [];
@@ -135,4 +138,4 @@ try {
     for (const item of failures) console.log(`${item.name}；实际 ${JSON.stringify(item.actual)}，预期 ${JSON.stringify(item.expected)}`);
     process.exitCode = 1;
   } else console.log(`${checks.length} 项字段映射交互检查通过；产物在 ${output}/。`);
-} finally { await browser.close(); }
+} finally { await browser.close();await qaServer.close(); }

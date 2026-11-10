@@ -1215,6 +1215,8 @@ export async function runComfyTemplate(
     /** 受理回执先持久化，之后才开始轮询；取消后仍保留同一任务ID。 */
     onProviderJob?: (job: AgentProviderJob) => Promise<void>;
     cancelOnAbort?: boolean;
+    /** 本次来源或参数变化时停止上传后的提交与结果采用。 */
+    assertCurrent?: () => void;
     /** 所有准备/上传完成后、紧贴真正提交前持久化意图并复核授权。 */
     beforeSubmit?: () => Promise<void>;
     onImageOutput?: (output:ComfyImageOutput)=>Promise<void>;

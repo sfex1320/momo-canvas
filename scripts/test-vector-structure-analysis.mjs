@@ -12,6 +12,8 @@ const normalize=p=>path.resolve(p).replaceAll('\\','/');
 const allowed=['src/core/vectorRebuild/store.ts','src/core/types.ts','src/core/vectorRebuild/runner.ts','src/core/vectorRebuild/structureReview.ts','src/core/vectorRebuild/structureAnalysis.ts','src/core/vectorRebuild.ts','src/modules/canvas/VectorRebuildPanel.tsx','src/core/services/http.ts','src/core/services/ollama.ts'];
 const overrides=new Map();for(const p of allowed){const f=path.join(root,p);try{await fs.access(f);overrides.set(normalize(path.join(main,p)),f);}catch{}}
 const boundaries={
+  // P18：本用例保留原范围，新文字宿主独立隔离；启用即失败，禁止模型调用。
+  "vectorRebuild/structuredText":"export const structuredTextAvailability=async()=>({ready:false,lamaReady:false,fonts:[],message:\"本隔离用例不启用真字体\"});export async function prepareStructuredTextForRun(_pixels,_source,config){if(config?.textMode===\"font\")throw Error(\"本隔离用例禁止真字体任务\");return{};}export const recognizeStructuredText=async()=>{throw Error(\"本隔离用例禁止OCR\");};export const prepareStructuredTextInput=recognizeStructuredText;",
  'stores/boardStore':'export const useBoard={getState:()=>globalThis.__q.board.getState(),subscribe:fn=>globalThis.__q.board.subscribe(fn)};',
  'stores/settingsStore':'export const providersOfRole=()=>globalThis.__q.providers;export const modelKey=(p,m)=>p+"::"+m;export const useSettings={getState:()=>({settings:{network:{directAll:false},models:{providers:globalThis.__q.providers,defaults:{}}}})};',
  'stores/uiStore':'export const pushError=(...a)=>globalThis.__q.errors.push(a);',

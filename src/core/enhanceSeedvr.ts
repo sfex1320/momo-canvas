@@ -46,7 +46,7 @@ async function configuredHost(host?:string) {
   return normalizeHost(host??(await import('./stores/settingsStore')).useSettings.getState().settings.comfy.host);
 }
 
-async function probeSeedvrAvailability(options:{host?:string;signal?:AbortSignal}={}):Promise<SeedvrAvailability> {
+async function probeSeedvrAvailability(options:{host?:string;signal?:AbortSignal;requiredNodes?:readonly string[]}={}):Promise<SeedvrAvailability> {
   const status:SeedvrAvailability={ok:false,reason:'unconfigured',message:'请先在设置中填写 ComfyUI 服务地址',host:'',missingNodes:[],
     models:{dit:[],vae:[]},defaults:{}};
   try {
@@ -59,7 +59,7 @@ async function probeSeedvrAvailability(options:{host?:string;signal?:AbortSignal
     if(!info||typeof info!=='object'||Array.isArray(info))
       return {...status,reason:'object_info',message:'ComfyUI 已连接，但无法读取节点说明 object_info，请检查服务日志'};
     status.objectInfo=info;
-    status.missingNodes=[...SEEDVR_REQUIRED_NODES,'LoadImage','PreviewImage'].filter(type=>!info[type]);
+    status.missingNodes=(options.requiredNodes??[...SEEDVR_REQUIRED_NODES,'LoadImage','PreviewImage']).filter(type=>!info[type]);
     if(status.missingNodes.length)return {...status,reason:'missing_nodes',message:'ComfyUI 未安装或未加载所需 SeedVR2 节点：'+status.missingNodes.join('、')};
     status.models=seedvrModelChoices(info);status.defaults=seedvrDefaultModels(info);
     const missing=[!status.models.dit.length?'DiT':'',!status.models.vae.length?'VAE':''].filter(Boolean);
@@ -73,12 +73,13 @@ async function probeSeedvrAvailability(options:{host?:string;signal?:AbortSignal
 
 /** 仅按用户进入方式/参数面板或运行触发；60 秒复用检查，不后台轮询。 */
 const availabilityCache=new Map<string,{expires:number;pending:Promise<SeedvrAvailability>}>();
-export async function checkSeedvrAvailability(options:{host?:string;signal?:AbortSignal;refresh?:boolean}={}):Promise<SeedvrAvailability> {
+export async function checkSeedvrAvailability(options:{host?:string;signal?:AbortSignal;refresh?:boolean;requiredNodes?:readonly string[]}={}):Promise<SeedvrAvailability> {
   const host=await awaitComfyTask(configuredHost(options.host),options.signal);
-  let cached=availabilityCache.get(host);
+  const key=JSON.stringify([host,options.requiredNodes??null]);
+  let cached=availabilityCache.get(key);
   if(options.refresh||!cached||cached.expires<=Date.now()) {
-    cached={expires:Date.now()+60_000,pending:probeSeedvrAvailability({host})};
-    availabilityCache.delete(host);availabilityCache.set(host,cached);
+    cached={expires:Date.now()+60_000,pending:probeSeedvrAvailability({host,requiredNodes:options.requiredNodes})};
+    availabilityCache.delete(key);availabilityCache.set(key,cached);
     if(availabilityCache.size>32)availabilityCache.delete(availabilityCache.keys().next().value!);
   }
   return await awaitComfyTask(cached.pending,options.signal);

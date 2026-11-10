@@ -7,7 +7,7 @@ import { resolve, join } from 'node:path';
 
 const project = fileURLToPath(new URL('..', import.meta.url));
 const cache = resolve(project, process.env.MOMO_QA_CACHE ?? 'work/build-cache/p16-m');
-const evidence = resolve(project, process.env.MOMO_QA_EVIDENCE ?? 'docs/qa/p16/m');
+const evidence = resolve(project, process.env.MOMO_QA_EVIDENCE??'work/build-cache/qa/test-chat-vision');
 for (const dir of [cache, evidence]) assert.match(dir, /^G:[\\/]/i, '缓存与证据必须在 G 盘');
 for (const key of ['TEMP', 'TMP', 'TMPDIR']) process.env[key] = cache;
 await Promise.all([mkdir(cache, { recursive: true }), mkdir(evidence, { recursive: true })]);

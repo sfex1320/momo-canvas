@@ -1,3 +1,4 @@
+const { agentEvidenceDir, readAgentFixture } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 // 真实广告执行卡组件，受控原Store/执行端口；不连接应用、模型或业务文件。
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -5,9 +6,9 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
-const root=process.cwd(),out=path.join(root,'work/agent-runs/20261019-assistant-convergence/assistant-convergence-ui-final');
+const root=process.cwd(),out=path.join(agentEvidenceDir('canvas-execution-chat-ui'));
 await fs.mkdir(out,{recursive:true});
-let req=createRequire(path.join(root,'package.json'));try{req.resolve('vite')}catch{req=createRequire('G:/Project/momo智能画布/package.json')}
+let req=createRequire(path.join(root,'package.json'));try{req.resolve('vite')}catch{req=createRequire((process.cwd()+"/package.json"))}
 const settingsSource=(await fs.readFile(path.join(root,'src/core/stores/settingsStore.ts'),'utf8')).replaceAll('\r\n','\n'),setter=settingsSource.match(/setDefault: (\(role, id\) => \{[\s\S]*?\n    \}),/);assert(setter,'缺原setDefault函数');
 const esbuild=createRequire(req.resolve('vite'))('esbuild'),host=`const h=()=>globalThis.__canvasExecutionChatUI;`;
 const modules={
@@ -20,7 +21,7 @@ const modules={
  files:`export const assetUrl=x=>x,compactError=String,errMsg=String;`,thumb:`export const Thumb='thumb';`,picker:`export const ModelPicker='model-picker';`,
 };
 const aliases=[[/^react$/,'react'],[/^react\/jsx-runtime$/,'jsx'],[/stores\/assetStore$/,'assets'],[/stores\/boardStore$/,'board'],[/stores\/agentStore$/,'agent'],[/stores\/settingsStore$/,'settings'],[/stores\/uiStore$/,'ui'],[/canvasTask\/execution$/,'execution'],[/(assetFiles|errorText|utils)$/,'files'],[/ui\/Thumb$/,'thumb'],[/ui\/ModelPicker$/,'picker']];
-const built=await esbuild.build({entryPoints:[path.join(root,'src/modules/agent/CanvasExecutionCard.tsx')],bundle:true,write:false,platform:'node',format:'esm',jsx:'automatic',plugins:[{name:'原组件受控端口',setup(b){b.onResolve({filter:/.*/},a=>{const match=aliases.find(([re])=>re.test(a.path));if(match)return{path:match[1],namespace:'qa'}});b.onLoad({filter:/.*/,namespace:'qa'},a=>({contents:modules[a.path],loader:'js'}));}}]});
+const built=await esbuild.build({logLimit:0,loader:{'.md':'text'},entryPoints:[path.join(root,'src/modules/agent/CanvasExecutionCard.tsx')],bundle:true,write:false,platform:'node',format:'esm',jsx:'automatic',plugins:[{name:'原组件受控端口',setup(b){b.onResolve({filter:/.*/},a=>{const match=aliases.find(([re])=>re.test(a.path));if(match)return{path:match[1],namespace:'qa'}});b.onLoad({filter:/.*/,namespace:'qa'},a=>({contents:modules[a.path],loader:'js'}));}}]});
 const bundle=path.join(out,'canvas-execution-component.mjs');await fs.writeFile(bundle,built.outputFiles[0].text);const {CanvasExecutionCard}=await import(pathToFileURL(bundle).href+'?v='+Date.now());
 const candidate={id:'candidate',kind:'image',assetId:'image-asset',nodeId:'image-node'};
 function make(){const q={calls:[],reads:[],selectors:[],state:[],assets:{items:[{id:'image-asset',path:'original.png'}]},board:{activeId:'board'},agent:{videoModelId:'provider::video',setVideoModelId(){throw Error('卡片不得写模型偏好')}},settings:{settings:{models:{providers:[],defaults:{video:'provider::default'}}}},reviews:{previews:{},videos:{}},plan:{taskId:'task',boardId:'board',plan:{branches:[{title:'原广告',outputRef:'image'}]},nodeIds:{image:'image-node'},execution:{status:'done',candidates:[candidate],selectedId:'candidate',attempts:[]}},nextPreview:{steps:[{nodeId:'video',label:'视频',model:'原视频模型',cost:undefined}],skipped:0}};q.ui={openSettings:t=>q.calls.push(['settings',t])};q.useState=initial=>{const i=q.index++;if(!q.state[i])q.state[i]={value:initial};return[q.state[i].value,v=>{q.state[i].value=typeof v==='function'?v(q.state[i].value):v}]};const expand=n=>{if(Array.isArray(n))return n.map(expand);if(!n||typeof n!=='object')return n;if(typeof n.type==='function')return expand(n.type(n.props));return{...n,props:{...n.props,children:expand(n.props.children)}}};q.render=()=>{globalThis.__canvasExecutionChatUI=q;q.index=0;q.tree=expand(CanvasExecutionCard({plan:q.plan}));};q.tick=async()=>{for(let i=0;i<15;i++)await Promise.resolve();q.render();};return q;}

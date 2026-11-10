@@ -1,9 +1,10 @@
+const { agentEvidenceDir, readAgentFixture } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
-const req=createRequire(path.resolve('package.json')),{build}=createRequire(req.resolve('vite'))('esbuild'),out=process.argv[2]??'work/agent-runs/20261026-video-duration-contract/red';
-await fs.mkdir(out,{recursive:true});await build({entryPoints:['src/core/agentRuntime/plan.ts'],outfile:path.resolve(out,'subject.mjs'),bundle:true,platform:'node',format:'esm'});const api=await import('file:///'+path.resolve(out,'subject.mjs').replaceAll('\\','/'));
+const req=createRequire(path.resolve('package.json')),{build}=createRequire(req.resolve('vite'))('esbuild'),out=process.argv[2]??agentEvidenceDir('video-duration-contract');
+await fs.mkdir(out,{recursive:true});await build({logLimit:0,loader:{'.md':'text'},entryPoints:['src/core/agentRuntime/plan.ts'],outfile:path.resolve(out,'subject.mjs'),bundle:true,platform:'node',format:'esm'});const api=await import('file:///'+path.resolve(out,'subject.mjs').replaceAll('\\','/'));
 const base=duration=>({summary:'视频时长合同工程回归，不生成',assumptions:[],questions:[],tasks:[{id:'video',kind:'videoGen',agent:'production',goal:'技术载体',priority:1,skills:[],inputs:[],dependsOn:[],data:{prompt:'技术输入',duration,aspect:'16:9'}}]}),tests=[];
 async function test(name,fn){try{await fn();tests.push({name,status:'PASS'})}catch(e){tests.push({name,status:'FAIL',error:String(e)})}}
 await test('既有VideoGenData与参数事务使用字符串档位，合法旧值保持原样',()=>{for(const n of ['5','10','15','5.17'])assert.equal(api.validateAgentPlan(base(n),[]).tasks[0].data.duration,n)});

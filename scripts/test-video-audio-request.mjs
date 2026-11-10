@@ -5,7 +5,7 @@ import path from 'node:path';
 import {createRequire} from 'node:module';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
-const [rootArg=process.cwd(),outArg='work/agent-runs/video-audio-request-check',depsArg=process.cwd()]=process.argv.slice(2);
+const [rootArg=process.cwd(),outArg=(process.env.MOMO_QA_EVIDENCE??'work/build-cache/qa/test-video-audio-request'),depsArg=process.cwd()]=process.argv.slice(2);
 const root=path.resolve(rootArg),out=path.resolve(outArg),deps=path.resolve(depsArg),require=createRequire(path.join(deps,'package.json'));
 const {build}=createRequire(require.resolve('vite/package.json'))('esbuild'),sha=b=>createHash('sha256').update(b).digest('hex');
 const sourcePath=path.join(root,'src/core/services/videoAdapters.ts'),source=await fs.readFile(sourcePath),tests=[];

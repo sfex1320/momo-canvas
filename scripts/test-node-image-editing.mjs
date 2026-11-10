@@ -4,8 +4,8 @@ import {mkdir,writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
 const bundle=await build({stdin:{contents:'export * from "./src/core/nodeImages";export * from "./src/core/nodePreview";',resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',write:false});
-await mkdir('node_modules/.cache/node-image-editing',{recursive:true});
-const file=resolve('node_modules/.cache/node-image-editing/check.cjs');await writeFile(file,bundle.outputFiles[0].contents);
+await mkdir((process.env.MOMO_QA_CACHE??'work/build-cache/qa/test-node-image-editing')+"/",{recursive:true});
+const file=resolve((process.env.MOMO_QA_CACHE??'work/build-cache/qa/test-node-image-editing')+"/check.cjs");await writeFile(file,bundle.outputFiles[0].contents);
 const {nodeMainImage,nodePreviewMedia,canvasReferenceImages}=require(file);
 const cases=[
  ['comfy',{results:['山河同月.png'],picked:0}],

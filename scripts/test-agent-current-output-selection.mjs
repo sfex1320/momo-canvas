@@ -1,3 +1,4 @@
+const { agentEvidenceDir, readAgentFixture } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 // 保留现役 assetUrl/isTauri 原函数检查；旧产物替换控件及其 hooks/JSX 用例已退役。
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -7,7 +8,7 @@ import {createRequire} from 'node:module';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
-const out=path.resolve(process.env.MOMO_QA_EVIDENCE??path.join(root,'work/agent-runs/20261024-current-output-selection'));
+const out=path.resolve(process.env.MOMO_QA_EVIDENCE??path.join(agentEvidenceDir('current-output-selection')));
 await fs.mkdir(out,{recursive:true});
 const require=createRequire(path.join(root,'package.json'));
 const {build}=createRequire(require.resolve('vite/package.json'))('esbuild');
@@ -19,14 +20,14 @@ const extractedModules={
  'hostUtils':utilsSource.match(/^export const isTauri.*$/m)?.[0]??assert.fail('现源码缺少 isTauri 定义'),
 };
 const mocks={tauri:`export const convertFileSrc=p=>'http://asset.localhost/'+encodeURIComponent(p);`};
-const built=await build({stdin:{contents:`export {assetUrl} from 'actual-asset-files';`,resolveDir:root,loader:'tsx'},bundle:true,write:false,platform:'node',format:'esm',jsx:'automatic',plugins:[{name:'当前输出隔离宿主端口',setup(b){
+const built=await build({logLimit:0,loader:{'.md':'text'},stdin:{contents:`export {assetUrl} from 'actual-asset-files';`,resolveDir:root,loader:'tsx'},bundle:true,write:false,platform:'node',format:'esm',jsx:'automatic',plugins:[{name:'当前输出隔离宿主端口',setup(b){
  b.onResolve({filter:/^actual-asset-files$/},()=>({path:'extracted-asset-url',namespace:'current-output-qa'}));
  b.onResolve({filter:/.*/},a=>{const name=a.path==='__host:utils'?'hostUtils':a.path==='__host:tauri'?'tauri':undefined;return name?{path:name,namespace:'current-output-qa'}:undefined;});
  b.onLoad({filter:/.*/,namespace:'current-output-qa'},a=>{const extracted=extractedModules[a.path];if(extracted!==undefined)return {contents:extracted,loader:'ts',resolveDir:root};assert.ok(mocks[a.path],`隔离宿主缺少模块 ${a.path}`);return {contents:mocks[a.path],loader:'js',resolveDir:root};});
 }}]});
 const bundle=path.join(out,'actual-components.mjs');
 await fs.writeFile(bundle,built.outputFiles[0].text);
-globalThis.window={__TAURI_INTERNALS__:{}};
+globalThis.window={...(()=>{const events=new EventTarget();return{addEventListener:events.addEventListener.bind(events),removeEventListener:events.removeEventListener.bind(events),dispatchEvent:events.dispatchEvent.bind(events)}})(),__TAURI_INTERNALS__:{}};
 const api=await import(pathToFileURL(bundle).href+'?v='+Date.now());
 
 const asset=(id,kind='image',mediaPath=`C:/qa/${id}.${kind==='video'?'mp4':'png'}`)=>({id,kind,name:id,path:mediaPath,mime:kind==='video'?'video/mp4':'image/png',size:1,source:'canvas',createdAt:1});

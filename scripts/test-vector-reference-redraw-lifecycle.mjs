@@ -4,7 +4,7 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import {pathToFileURL} from 'node:url';
-const project=path.resolve('.'),out=path.resolve(process.env.MOMO_QA_EVIDENCE??'work/agent-runs/20261027-vector-closeout/reference-redraw/lifecycle');
+const project=path.resolve('.'),out=path.resolve(process.env.MOMO_QA_EVIDENCE??"work/build-cache/qa/test-vector-reference-redraw-lifecycle");
 const cache=path.join(process.env.TEMP??path.resolve('work/build-cache/p11-w6'),'vector-reference-lifecycle');
 await fs.mkdir(out,{recursive:true});await fs.mkdir(cache,{recursive:true});
 let prelude=(await fs.readFile('scripts/test-vector-reference.mjs','utf8')).split('const rows=[];')[0];

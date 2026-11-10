@@ -46,6 +46,8 @@ try {
   const configs=m.localMcpConfigs(q.info);
   assert.equal(JSON.parse(configs.zcode).mcpServers.momo.headers.Authorization,'Bearer test-token');
   assert.ok(configs.codex.includes('\nurl = '));assert.ok(!configs.codex.includes('\\n'));
+  const instruction=m.localMcpSetupPrompt(q.info);
+  for(const text of ['enhanceLocal','vectorize','seedvr','付费方式需在 MOMO 内手动运行','momo_workspace'])assert.ok(instruction.includes(text),`连接指令缺少 ${text}`);
   q.enabled=false;await m.refreshLocalMcp();assert.equal(m.useLocalMcpRuntime.getState().state,'off');
   console.log('通过：真实MCP工作者的过期调用拒绝、complete=false停止批次/取消任务、正常往返、配置换行和关闭清理。');
 } finally {await rm(dir,{recursive:true,force:true});delete globalThis.__mcpRuntimeQa;}

@@ -1,3 +1,4 @@
+const { agentEvidenceDir, readAgentFixture } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 // 原能力信封→原preview→原Runtime controller→原batch；仅隔离Store/IO，真实PNG/JSON，无App/模型/网络。
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -5,13 +6,13 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {pathToFileURL} from 'node:url';
 
-const root=path.resolve(process.argv[2]??process.cwd()),candidate=path.resolve(process.argv[3]??root),dir=path.resolve(process.argv[4]??'work/agent-runs/20261022-consumer-map-conversation/checks'),baselineSource=process.argv[5]&&path.resolve(process.argv[5]);
+const root=path.resolve(process.argv[2]??process.cwd()),candidate=path.resolve(process.argv[3]??root),dir=path.resolve(process.argv[4]??agentEvidenceDir('consumer-image-maps')),baselineSource=process.argv[5]&&path.resolve(process.argv[5]);
 await fs.mkdir(dir,{recursive:true});
 const source=await fs.readFile(path.join(root,'scripts/test-agent-video-frame-batch-input.mjs'),'utf8'),cut=source.indexOf('\nconst tests=[];');assert(cut>0,'原实际preview/controller宿主边界');
 const host=path.join(dir,'original-controller-host.mjs');await fs.writeFile(host,source.slice(0,cut)+'\nexport {fixture,api,signal,png,canonical,hash};\n');
 const {fixture:originalFixture,api:core,signal,png,canonical,hash}=await import(pathToFileURL(host).href);
 const req=createRequire(path.join(root,'package.json')),esbuild=createRequire(req.resolve('vite'))('esbuild');
-const built=await esbuild.build({stdin:{contents:`export * from './src/core/capability/index';export * from './src/core/agentRuntime/conversationMediaTools';`,resolveDir:candidate,loader:'ts'},bundle:true,write:false,platform:'node',format:'esm',plugins:[{name:'原能力默认动态宿主禁止访问',setup(b){b.onResolve({filter:/.*/},a=>a.kind==='dynamic-import'?{path:a.path,external:true}:undefined);b.onResolve({filter:/\/budget$/},()=>({path:'no-spend',namespace:'controlled'}));b.onLoad({filter:/.*/,namespace:'controlled'},()=>({contents:`export const budgetGate=()=>{throw Error('零模型验收不得走扣费闸')};`}));if(baselineSource)b.onLoad({filter:/conversationMediaTools\.ts$/},async a=>({contents:await fs.readFile(baselineSource,'utf8'),loader:'ts',resolveDir:path.dirname(a.path)}));}}]});
+const built=await esbuild.build({logLimit:0,loader:{'.md':'text'},stdin:{contents:`export * from './src/core/capability/index';export * from './src/core/agentRuntime/conversationMediaTools';`,resolveDir:candidate,loader:'ts'},bundle:true,write:false,platform:'node',format:'esm',plugins:[{name:'原能力默认动态宿主禁止访问',setup(b){b.onResolve({filter:/.*/},a=>a.kind==='dynamic-import'?{path:a.path,external:true}:undefined);b.onResolve({filter:/\/budget$/},()=>({path:'no-spend',namespace:'controlled'}));b.onLoad({filter:/.*/,namespace:'controlled'},()=>({contents:`export const budgetGate=()=>{throw Error('零模型验收不得走扣费闸')};`}));if(baselineSource)b.onLoad({filter:/conversationMediaTools\.ts$/},async a=>({contents:await fs.readFile(baselineSource,'utf8'),loader:'ts',resolveDir:path.dirname(a.path)}));}}]});
 const bundle=path.join(dir,'original-conversation-capabilities.mjs');await fs.writeFile(bundle,built.outputFiles[0].text);const api=await import(pathToFileURL(bundle).href);
 const tests=[];async function test(name,fn){try{await fn();tests.push({name,status:'PASS'});console.log('PASS '+name)}catch(e){tests.push({name,status:'FAIL',error:String(e),stack:e.stack});console.log('FAIL '+name+': '+e)}}
 let serial=0;

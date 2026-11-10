@@ -3,7 +3,7 @@ import {createRequire} from 'node:module';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {resolve,join} from 'node:path';
 const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
-const out=resolve(process.argv[2]??'work/agent-runs/20261025-design-conversation/request-scope-checks');await mkdir(out,{recursive:true});
+const out=resolve(process.argv[2]??(process.env.MOMO_QA_EVIDENCE??'work/build-cache/qa/test-model-request-scope'));await mkdir(out,{recursive:true});
 const q={hits:0};globalThis.__requestScopeQA=q;
 const ports={
  './http':'export const xfetch=()=>{throw Error("禁止联网")};export const trimBase=v=>v;export const readErrorBody=async()=>"error";',

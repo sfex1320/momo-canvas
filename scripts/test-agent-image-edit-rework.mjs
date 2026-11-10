@@ -13,7 +13,7 @@ require('node:net').Socket.prototype.connect=deny;require('node:tls').connect=de
 const check=async(name,fn)=>{try{await fn();passed++;console.log('PASS '+name);}catch(e){failed++;console.error('FAIL '+name+': '+e.stack);}};
 async function decl(file,names){const ast=ts.createSourceFile(file,await fs.readFile(file,'utf8'),ts.ScriptTarget.Latest,true);return names.map(name=>{const n=ast.statements.find(n=>ts.isFunctionDeclaration(n)?n.name?.text===name:ts.isVariableStatement(n)&&n.declarationList.declarations.some(d=>d.name.getText(ast)===name));assert(n,'缺少真实声明 '+name);return n.getText(ast);}).join('\n');}
 async function bundle(contents,mocks={},resolveDir=process.cwd()){
- const r=await build({stdin:{contents,resolveDir,loader:'ts'},bundle:true,platform:'node',format:'cjs',write:false,logLevel:'silent',plugins:[{name:'禁网边界',setup(b){b.onResolve({filter:/.*/},a=>{const key=Object.hasOwn(mocks,a.path)?a.path:path.resolve(a.resolveDir,a.path).replace(/\.tsx?$/,'');return Object.hasOwn(mocks,key)&&(!key.endsWith('modelMeta')||a.importer.replaceAll('\\','/').endsWith('/goalLifecycleHost.ts'))?{path:key,namespace:'stub'}:undefined;});b.onLoad({filter:/.*/,namespace:'stub'},a=>({contents:mocks[a.path],loader:'ts',resolveDir}));}}]});
+ const r=await build({logLimit:0,loader:{'.md':'text'},stdin:{contents,resolveDir,loader:'ts'},bundle:true,platform:'node',format:'cjs',write:false,logLevel:'error',plugins:[{name:'禁网边界',setup(b){b.onResolve({filter:/.*/},a=>{const key=Object.hasOwn(mocks,a.path)?a.path:path.resolve(a.resolveDir,a.path).replace(/\.tsx?$/,'');return Object.hasOwn(mocks,key)&&(!key.endsWith('modelMeta')||a.importer.replaceAll('\\','/').endsWith('/goalLifecycleHost.ts'))?{path:key,namespace:'stub'}:undefined;});b.onLoad({filter:/.*/,namespace:'stub'},a=>({contents:mocks[a.path],loader:'ts',resolveDir:path.resolve('src/core/agentRuntime')}));}}]});
  const m={exports:{}};new Function('module','exports','require',r.outputFiles[0].text)(m,m.exports,require);return m.exports;
 }
 const api=await bundle(`export * from './src/core/agentRuntime/rework.ts';export * from './src/core/agentRuntime/goalQuality.ts';export * from './src/core/agentRuntime/goalDecisionSchema.ts';export * from './src/core/services/codexOutputSchema.ts';export * from './src/core/agentRuntime/fingerprint.ts';`);
@@ -85,7 +85,7 @@ for(const protocol of ['openai','codex'])await check('真实runImageGen到'+prot
 });
 const runtimeCode=await decl('src/core/agentRuntime/runtime.ts',['reworkAgentTask','reworkAgentGoalTask']);
 const bridgeCode=await decl('src/core/agentRuntime/bridge.ts',['outputKeys','agentTaskNode','agentTaskSignature','agentTaskOutputFingerprint','agentOutputDataFingerprint']);
-const runtime=await bundle(`import {agentReworkPatch} from './src/core/agentRuntime/rework.ts';import {agentFingerprint} from './src/core/agentRuntime/fingerprint.ts';import {isAgentTaskDispositionProtected} from './src/core/agentRuntime/taskDisposition.ts';
+const runtime=await bundle(`import {AGENT_DERIVED_OUTPUT_KEYS as derivedOutputKeys,isAgentDerivedKind,assertAgentDerivedFactorTarget,AGENT_DERIVED_FIELDS,validateAgentDerivedData,resolveAgentEnhanceTarget,assertAgentSeedvrAvailable} from './src/core/agentRuntime/derivedTask';import {agentReworkPatch} from './src/core/agentRuntime/rework.ts';import {agentFingerprint} from './src/core/agentRuntime/fingerprint.ts';import {isAgentTaskDispositionProtected} from './src/core/agentRuntime/taskDisposition.ts';
 ${await decl('src/core/agentRuntime/plan.ts',['affectedAgentTasks'])}
 ${runtimeCode}
 ${bridgeCode}
@@ -143,7 +143,7 @@ await check('真实Codex桥请求operation=edit、refs为上一版且强制新�
  await codex.codexGenerate({operation:'edit',prompt:'去字',refImages:[image],newConversation:false,n:1});assert.equal(codex.requests().length,1);assert.equal(codex.requests()[0].operation,'edit');assert.deepEqual(codex.requests()[0].refs,[image]);assert.equal(codex.requests()[0].newConversation,true);
 });
 // 复用原Host回归的外部端口桩与合法夹具，仍运行本工作区实际生命周期实现。
-const harness=await bundle((await decl('scripts/test-agent-goal-lifecycle-host.mjs',['mocks']))+'\nexport {mocks};');
+const harness=await bundle("import {withAgentSignatureMock} from './scripts/qa/agent-test-support.mjs';\n"+(await decl('scripts/test-agent-goal-lifecycle-host.mjs',['mocks']))+'\nexport {mocks};');
 const lifecycleMocks=Object.fromEntries(Object.entries(harness.mocks).map(([k,v])=>[path.resolve('src/core/agentRuntime',k),v]));
 const lifecycle=await bundle(`import * as host from './src/core/agentRuntime/goalLifecycleHost.ts';import * as plan from './src/core/agentRuntime/goalPlan.ts';const api={...host,...plan};${await decl('scripts/test-agent-goal-lifecycle-host.mjs',['fixture'])}\nexport {fixture,api};`,lifecycleMocks);
 await check('真实生命周期Host将全部local的审核范围传给原返工端口',async()=>{

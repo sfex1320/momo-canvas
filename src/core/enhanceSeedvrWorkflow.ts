@@ -63,7 +63,7 @@ export function seedvrDefaultModels(info:SeedvrObjectInfo) {
 function validate(input:Input, value:unknown):unknown {
   const options=input.meta.options;
   // LoadImage 的选项是上传前快照，上传后的文件名不在旧列表中。
-  if(options && !input.config.image_upload && !options.some(option=>Object.is(option,value)))
+  if(options && !input.config.image_upload && !input.config.video_upload && !options.some(option=>Object.is(option,value)))
     throw Error('SeedVR2 参数「'+input.name+'」不在 ComfyUI 的可用选项中');
   if(input.type==='INT'||input.type==='FLOAT') {
     if(!finite(value)||input.type==='INT'&&!Number.isSafeInteger(value))throw Error('SeedVR2 数字参数无效：'+input.name);
@@ -177,3 +177,6 @@ export function buildSeedvrWorkflow(info:SeedvrObjectInfo,source:SeedvrSize,targ
     bindings:{image:imageInput.name,seed:seedInput.name,resolution:short.name,maxResolution:long.name}};
 }
 
+
+/** 图片/视频共用同一套 schema 解析、必填参数与模型缓存设置。 */
+export { inputs as seedvrInputs, field as seedvrField, typed as seedvrTyped, complete as seedvrComplete, outputIndex as seedvrOutputIndex, cachedLoader as seedvrCachedLoader };

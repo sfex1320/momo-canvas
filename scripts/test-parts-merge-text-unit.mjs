@@ -4,7 +4,7 @@ import {createRequire} from 'node:module';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {resolve,join} from 'node:path';
 const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
-const dir=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/p17/a1/unit');await mkdir(dir,{recursive:true});
+const dir=resolve(process.env.MOMO_QA_EVIDENCE??"work/build-cache/qa/test-parts-merge-text-unit");await mkdir(dir,{recursive:true});
 const bundle=await build({stdin:{contents:"export * from './src/core/partsTextSheet';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'esm',write:false});
 const q=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64'));
 const text=(id,rawText,x=10,w=100,extra={})=>({...q.sheetTextsFromOcr([{text:rawText,confidence:.99,polygon:[[x,20],[x+w,20],[x+w,40],[x,40]]}],{width:400,height:240},{restoreIgnored:true})[0],id,...extra});

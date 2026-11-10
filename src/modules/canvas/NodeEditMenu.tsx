@@ -51,12 +51,12 @@ export function NodeEditMenu({ id }: { id: string }) {
   if (me?.mode === "gridsplit") return <GridSplitBar id={id} />;
   if (me?.mode === "inpaint") return <InpaintBar id={id} />;
   if (me?.mode === "mark") return <MarkBar id={id} />;
-  if (out === "video") return <VideoDubButton id={id} />;
+  if (out === "video") return <><VideoDubButton id={id} /><VideoUpscaleMenu id={id} /></>;
   if (out === "image" && imageSrc) return <EditMenuButton id={id} imageValid={decodedSource === imageSrc} />;
   return null;
 }
 
-/* ================= 视频：视频配音（派生下游节点，唯一保留的派生动作） ================= */
+/* ================= 视频：既有视频配音（派生下游节点） ================= */
 
 function VideoDubButton({ id }: { id: string }) {
   const spawn = () => {
@@ -74,6 +74,17 @@ function VideoDubButton({ id }: { id: string }) {
       <IcDub size={14} /> 视频配音
     </button>
   );
+}
+
+/** 保留已有配音按钮；视频编辑菜单只创建下游节点，不自动执行。 */
+function VideoUpscaleMenu({id}:{id:string}) {
+  const [open,setOpen]=useState(false),anchor=useRef<HTMLDivElement>(null);
+  return <div className="pop-wrap" ref={anchor}>
+    <button className={`nt-btn ${open?'on':''}`} aria-label="编辑视频" title="编辑视频" onClick={()=>setOpen(v=>!v)}><IcWand size={14}/> 编辑 <IcChevronD size={12}/></button>
+    {open?<PopLayer anchorRef={anchor} onClose={()=>setOpen(false)} className="ne-menu-pop">
+      <EditTool label="视频放大（SeedVR2）" desc="右侧新建处理节点，设置后手动运行" icon={<IcUpscale/>} onClick={()=>{setOpen(false);useBoard.getState().spawnEdit(id,'videoEnhance');}}/>
+    </PopLayer>:null}
+  </div>;
 }
 
 /* ================= 图片：编辑菜单 + 参数卡 ================= */

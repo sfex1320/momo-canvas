@@ -39,7 +39,7 @@ for(const file of files){const source=sourceRead(file),ast=ts.createSourceFile(f
 }
 const counts={};for(const row of rows){const key=`${row.file}#${row.owner}#${row.marker}`;counts[key]=(counts[key]??0)+1;}
 const asyncCounts={};for(const row of asyncRows){const key=`${row.file}#${row.owner}`;asyncCounts[key]=(asyncCounts[key]??0)+1;}
-const manifestPath='scripts/run-task-coverage.json',out=process.env.MOMO_QA_EVIDENCE??'docs/qa/run-window-20261103';fs.mkdirSync(out,{recursive:true});
+const manifestPath='scripts/run-task-coverage.json',out=process.env.MOMO_QA_EVIDENCE??"work/build-cache/qa/test-run-task-coverage";fs.mkdirSync(out,{recursive:true});
 if(process.argv.includes('--write-inventory')){
  fs.writeFileSync(out+'/long-task-inventory.json',JSON.stringify(rows,null,2));fs.writeFileSync(out+'/begin-task-calls.json',JSON.stringify(beginCalls,null,2));fs.writeFileSync(out+'/async-inventory.json',JSON.stringify(asyncRows,null,2));
  console.log(JSON.stringify({calls:counts,asyncEntries:asyncCounts},null,2));process.exit(0);

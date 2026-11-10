@@ -4,7 +4,7 @@ import {createRequire} from 'node:module';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {resolve,join} from 'node:path';
 const require=createRequire(import.meta.url),{chromium}=require(join(process.env.MOMO_QA_NODE_MODULES,'playwright'));
-const dir=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/parts-workflow-20261104/p6c/popover');await mkdir(dir,{recursive:true});
+const dir=resolve(process.env.MOMO_QA_EVIDENCE??"work/build-cache/qa/test-parts-popover-runtime");await mkdir(dir,{recursive:true});
 const origin=`http://[::1]:${process.env.MOMO_QA_PORT??1488}`,browser=await chromium.launch({headless:true}),page=await browser.newPage({viewport:{width:1280,height:900}});
 page.setDefaultTimeout(7000);page.setDefaultNavigationTimeout(120000);
 const checks=[],errors=[],shots=[],geometry=[];page.on('pageerror',e=>errors.push(e.message));

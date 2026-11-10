@@ -1,5 +1,5 @@
 import fs from 'node:fs/promises';import path from 'node:path';import assert from 'node:assert/strict';import {fileURLToPath} from 'node:url';import {createRequire} from 'node:module';
-const dir=path.resolve('work/agent-runs/20261018-v2-open-source/director-stale-output-checks'),root=path.resolve('.'),req=createRequire(path.join(root,'package.json')),ts=req('typescript'),{build}=createRequire(req.resolve('vite'))('esbuild');
+const dir=path.resolve((process.env.MOMO_QA_EVIDENCE??'work/build-cache/qa/test-director-stale-output')),root=path.resolve('.'),req=createRequire(path.join(root,'package.json')),ts=req('typescript'),{build}=createRequire(req.resolve('vite'))('esbuild');
 await fs.mkdir(dir,{recursive:true});const candidate=path.join(root,'src/core/stores/directorStore.ts'),sourceDir=path.join(root,'src/core/stores');
 const q=globalThis.__staleDirector={writes:[],saves:[],items:[],trash:[]};
 const migration=await fs.readFile('src/core/directorMigration.ts','utf8'),version=migration.match(/export const DIRECTOR_SCHEMA_VERSION = (\d+);/)?.[1];assert.ok(version);

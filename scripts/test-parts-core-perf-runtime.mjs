@@ -7,7 +7,7 @@ import {execFileSync} from 'node:child_process';
 import {createServer} from './qa/p13-integ-vite.mjs';
 import {existsSync} from 'node:fs';
 const require=createRequire(import.meta.url),{chromium}=require(join(process.env.MOMO_QA_NODE_MODULES,'playwright'));
-const root=process.cwd(),cache=resolve(process.env.TEMP??'work/build-cache/p10c1'),dir=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/parts-workflow-20261104/p10c1');
+const root=process.cwd(),cache=resolve(process.env.TEMP??'work/build-cache/p10c1'),dir=resolve(process.env.MOMO_QA_EVIDENCE??"work/build-cache/qa/test-parts-core-perf-runtime");
 const phase=process.env.MOMO_QA_PHASE??'after',port=Number(process.env.MOMO_QA_PORT??1433),origin=`http://[::1]:${port}`;
 await mkdir(cache,{recursive:true});await mkdir(dir,{recursive:true});
 const source=`

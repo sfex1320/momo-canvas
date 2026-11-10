@@ -8,6 +8,7 @@ export type NodeKind =
   | "audio"
   | "audioGen"
   | "videoDub"
+  | "videoEnhance"
   | "prompt"
   | "chat"
   | "imageGen"
@@ -33,8 +34,15 @@ export type RunStatus = "idle" | "running" | "done" | "error";
 /** 自主任务使用独立版本，旧画布与三广告方案格式保持兼容。 */
 export type AgentRunMode = "autonomous" | "confirm" | "manual";
 export type AgentTaskStatus = "pending" | "waiting_approval" | "ready" | "running" | "succeeded" | "failed" | "canceled" | "blocked" | "needs_review";
-export type AgentTaskKind = "prompt" | "note" | "llmText" | "imageGen" | "videoGen" | "comfy";
+export type AgentTaskKind = "prompt" | "note" | "llmText" | "imageGen" | "videoGen" | "comfy" | "enhanceLocal" | "vectorize";
 export type AgentRole = "supervisor" | "planner" | "creative" | "script" | "storyboard" | "production" | "quality" | "repair";
+export type AgentDerivedEvidence = {
+  schemaVersion: 1; kind: 'enhanceLocal' | 'vectorize'; costClass: 'free-local';
+  runId: string; boardId: string; taskId: string; nodeId: string; attemptId: string;
+  inputSignature: string; outputFingerprint: string; sourceTaskIds: string[]; inputNodeIds: string[];
+  assets: Array<{ assetId: string; kind: string; path: string; sha256: string; width?: number; height?: number }>;
+  checks: AgentQualityCheck[]; engine: string; objects?: number; qualityScore?: number;
+};
 export type AgentQualityCheck = { rule: string; passed: boolean; evidence: string; severity?: "error" | "warning" };
 /** 浏览器实际解码元数据；不从资产缓存或请求参数推断视频尺寸。 */
 export type VideoFileMetadata={durationSec:number;width:number;height:number};
@@ -179,6 +187,7 @@ export type AgentTaskAttempt = {
   assetIds?: string[]; outputFingerprint?: string;
   previousOutputFingerprint?: string;
   /** 每次真实生成原文单独保留；审核/返工不得覆盖旧候选。 */
+  derived?: AgentDerivedEvidence;
   textOutput?: string; modelResponseText?: string; request?: AgentTextRequest; contentReviews?: AgentContentReviewAttempt[]; contentChecks?: AgentQualityCheck[];
   /** 服务已受理的任务标识；只用于查询/取消同一任务，恢复绝不重新提交。 */
   providerJob?: AgentProviderJob;
@@ -563,7 +572,7 @@ export type QuickElementResult = {
   maskHint?: 'full-bleed';
   textResiduals?: string[]; textCheckError?: string;
   /** 本次去字路线和守门结果，不参与重绘指纹。 */
-  textRemoval?: {method:'model-regions'|'lama'|'model-inpaint'; extraCalls:number; modelId?:string; coverage?:number; message?:string; lamaBlurred?:boolean;
+  textRemoval?: {method:'model-regions'|'lama'|'model-inpaint'; extraCalls:number; modelId?:string; coverage?:number; message?:string; lamaBlurred?:boolean; policy?:'auto'|'local';
     blur?:{suspected:boolean;novelFraction:number;novelPatchFraction?:number;innerTexture:number;ringTexture:number;textureRatio:number;samples:number;ringSamples:number;reasons:string[]}};
   src: string; rawSrc: string; width: number; height: number;
   alpha: ElementAlphaCheck; inputFingerprint: string; meetsTarget: boolean;
@@ -599,6 +608,8 @@ export type QuickElementItem = {
     rendered?: Array<{src: string; box: PosterBox; text: PosterText; bitmapFallback?: boolean}>};
 };
 export type QuickElementJob = {
+  /** 残字补救只属于本次作业；缺省自动，不参与重绘指纹。 */
+  textRepairPolicy?: 'auto' | 'local';
   /** 拆件流程最近停留的步骤；①可随时查看，不覆盖后续工作进度。 */
   step?: 2 | 3 | 4 | 5;
   version: 1; id: string; boardId: string; sourceNodeId: string; sourceSrc: string;
@@ -639,6 +650,10 @@ export type PosterText = {
   fontFamily?: string; fontWeight?:number; fontStyle?:"normal"|"italic";
   /** 拆件自动匹配的本机候选与缺字体现用提示，不参与重绘指纹。 */
   partsFontCandidates?: string[]; partsFontNotice?: string;
+  /** confirmed 也由自动排字设置；人工校对单独记录，不能被合并 OCR 改写。 */
+  textManual?: boolean;
+  partsOcrOrigin?: 'sheet' | 'part' | 'merged'; partsOcrClipped?: boolean;
+  partsOcrConflict?: {previous:PartOcrReading;incoming:PartOcrReading;selected:'previous'|'incoming';reason:'manual'|'crop-edge'|'confidence'|'context'|'manual-choice'};
   /** 缺省视为旧稿人工值；仅显式 false 的自动值允许批量重新匹配。 */
   fontManual?: boolean; colorManual?: boolean;
   fontSizePx: number; lineHeightPx: number; letterSpacingPx: number; color: string;
@@ -647,6 +662,8 @@ export type PosterText = {
   baselinePx: number; transform: PosterMatrix;
   mode: 'editable' | 'raster-preserved'; fontConfirmed: boolean;
 };
+/** 两份 OCR 只保存文案与定位，不复制字体、颜色或候选位图。 */
+export type PartOcrReading = Pick<PosterText,'rawText'|'confirmedText'|'confidence'|'sourceBox'|'sourcePolygon'|'orientation'|'rotationDeg'|'fontSizePx'|'lineHeightPx'|'baselinePx'|'transform'|'partsOcrOrigin'|'partsOcrClipped'>;
 export type PosterLayer = {
   /** 光效与实体分开处理；主体附属品默认随主体保留，人工另列层时排除重复。 */
   effect?:PosterEffect;
@@ -781,6 +798,25 @@ export type VideoDubData = {
   progress?: string;
 };
 
+/** 视频放大：用户本机 ComfyUI SeedVR2，原视频与原帧率保留。 */
+export type VideoEnhanceData = {
+  status: RunStatus;
+  error?: string;
+  resolution: number;
+  ditModel?: string;
+  batchSize: number;
+  keepAudio: boolean;
+  /** 默认保留模型缓存；主动开启后调用 ComfyUI /free。 */
+  freeAfter?: boolean;
+  resultUrl?: string;
+  resultW?: number;
+  resultH?: number;
+  elapsedMs?: number;
+  progress?: string;
+  progressPct?: number;
+  reportDetail?: string;
+};
+
 export type PromptData = {
   status: RunStatus;
   error?: string;
@@ -881,10 +917,20 @@ export type ImageGenData = {
   history?: GenHistoryEntry[];
 };
 
+/** 放大方式唯一清单，节点面板与批量入口共用；纯元数据，不依赖 store/UI。 */
+export const ENHANCE_ENGINES = [
+  { value: 'local', label: '本地放大', desc: '默认 · 保留文字、色块与原图结构', icon: 'upscale', desktopOnly: true },
+  { value: 'seedvr', label: 'SeedVR2 增强', desc: '通过本机 ComfyUI 运行，细节最好，需要显卡', icon: 'sparkles', desktopOnly: true },
+  { value: 'vector', label: '矢量放大', desc: '线稿、平面色块；照片和复杂渐变会被拦下', icon: 'vector', desktopOnly: true },
+  { value: 'hybrid', label: '分区放大（实验）', desc: '照片与渐变用像素，文字与平面色块用矢量；质量守门不过会退回本地放大，目前多数海报会退回', icon: 'layers', desktopOnly: true },
+  { value: 'model', label: '模型重绘（付费）', desc: '用绘画模型重画细节，按次计费；会改动细节，适合想要更精致的效果', icon: 'brush', desktopOnly: false },
+] as const;
+export type EnhanceEngine = typeof ENHANCE_ENGINES[number]['value'];
+
 /** 超清放大（本地 DirectML 超分）节点数据 — 非破坏：输出是新资产，原图不动 */
 export type EnhanceLocalData = {
   /** 缺省沿用本地放大；参数仅存节点，不改全局设置。 */
-  engine?: "local" | "seedvr" | "vector" | "model";
+  engine?: EnhanceEngine;
   /** 模型重绘的绘画模型；空值跟随全局 image 默认，不与本地 modelId 混用。 */
   imageModelId?: string;
   /** 模型重绘侧重，缺省沿用细节纹理。 */
@@ -950,6 +996,13 @@ export type EnhanceLocalData = {
   report?: string;
   /** 完整运行报告（管线/门禁/Tile/显存等），节点摘要不展示，悬停 title 查看 */
   reportDetail?: string;
+  /** 本次结果的实际方式，切换待运行参数后仍按实际结果展示。 */
+  resultEngine?: EnhanceEngine;
+  /** 模型是否接续了本地段；本地评分不能代表模型相对原图的保真度。 */
+  modelLocalUsed?: boolean;
+  /** 小尺寸黑白软蒙版；白色平面，黑色连续。 */
+  hybridMaskPreview?: string;
+  hybridUsedLocal?: boolean;
   /** analysisMap JSON 资产路径（内容分析契约，供矢量化节点复用） */
   analysisMapPath?: string;
   /** vectorGuide PNG 资产路径（保结构引导图契约） */
@@ -1709,6 +1762,7 @@ export type HotkeyAction =
   | "addAudio"
   | "addAudioGen"
   | "addVideoDub"
+  | "addVideoEnhance"
   | "addPrompt"
   | "addStylePreset"
   | "addNote"
@@ -1784,6 +1838,7 @@ export const HOTKEY_LABEL: Record<HotkeyAction, string> = {
   addAudio: "添加节点：音频",
   addAudioGen: "添加节点：生成音频",
   addVideoDub: "添加节点：视频配音",
+  addVideoEnhance: "添加节点：视频放大",
   addPrompt: "添加节点：提示词",
   addStylePreset: "添加节点：风格预设",
   addNote: "添加节点：备注",
@@ -1862,6 +1917,7 @@ export const DEFAULT_HOTKEYS: Record<HotkeyAction, string> = {
   addAudio: "alt+1",
   addAudioGen: "alt+0",
   addVideoDub: "alt+v",
+  addVideoEnhance: "",
   addPrompt: "2",
   addStylePreset: "3",
   addNote: "4",
@@ -1989,6 +2045,8 @@ export type Budget = {
 };
 
 export type Settings = {
+  /** 首次启动向导；老配置由 normalize 迁移，跳过后不自动打扰。 */
+  onboarding?: { doneAt?: number; version: 1; skipped?: boolean };
   /** 仅生图：套餐用尽后允许消耗现有积分，缺省关闭。 */
   codexAllowCredits: boolean;
   /** 模型选择器：平铺或按服务商显示二级列表。 */
@@ -2028,6 +2086,7 @@ export type Settings = {
 };
 
 export const DEFAULT_SETTINGS: Settings = {
+  onboarding: { version: 1 },
   codexAllowCredits: false,
   modelPickerMode: "flat",
   models: { providers: [], defaults: {} },

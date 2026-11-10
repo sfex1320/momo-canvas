@@ -6,7 +6,7 @@ import {execFileSync} from 'node:child_process';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {backend,build} from './vector-structured-test-utils.mjs';
-const cache=path.resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p13-vcolor'),out=path.resolve(process.env.MOMO_QA_OUT??'docs/qa/p13/p13-vcolor');
+const cache=path.resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p13-vcolor'),out=path.resolve(process.env.MOMO_QA_EVIDENCE??process.env.MOMO_QA_OUT??"work/build-cache/qa/test-vector-auto-hue");
 await fs.mkdir(cache,{recursive:true});await fs.mkdir(out,{recursive:true});
 for(const key of ['TEMP','TMP','TMPDIR'])process.env[key]=cache;
 const entry="export {structuredRedraw} from './src/core/vectorRebuild/structured/pipeline';export {fitGradientRegion} from './src/core/vectorRebuild/structured/gradientRegions';export {gradientRgb} from './src/core/vectorRebuild/structured/gradientPaint';export * from './src/core/vectorRebuild/structured/colorMerge';";

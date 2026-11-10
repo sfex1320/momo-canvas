@@ -1,5 +1,5 @@
 /**
- * 超清放大节点 — 本地 / SeedVR2 / 矢量 / 模型重绘四种方式（非破坏：输出是新资产，原图不动）
+ * 超清放大节点 — 本地 / SeedVR2 / 矢量 / 分区 / 模型重绘五种方式（非破坏：输出是新资产，原图不动）
  *
  * 输入：image（上游图片）；输出：image（放大后的新资产）。
  * 参数（目标/质量/格式/高级）全部收在底部「超清放大」面板（EditPanels.tsx，选中本节点时出现），
@@ -16,14 +16,20 @@ import { useSettings } from "../../../core/stores/settingsStore";
 import { errMsg } from "../../../core/utils";
 import { useImageDims } from "../../../core/imageInfo";
 import { Thumb } from "../../../ui/Thumb";
+import { NodeParamsPop } from "../../../ui/NodeParamsPop";
 import type { EnhanceLocalData } from "../../../core/types";
+import { ENHANCE_ENGINES } from "../../../core/types";
 
 export const EnhanceLocalNode = memo(function EnhanceLocalNode({ id, data, selected }: NodeProps) {
   const d = data as EnhanceLocalData;
   const running = d.status === "running";
   const main = d.result;
   const dims = useImageDims(main);
-  const engineLabel = d.engine === 'model' ? '模型重绘（付费）' : d.engine === 'seedvr' ? 'SeedVR2 增强' : d.engine === 'vector' ? '矢量放大' : '本地放大';
+  const engineLabel = ENHANCE_ENGINES.find(engine => engine.value === (d.engine ?? 'local'))?.label ?? '本地放大';
+  const resultEngine = d.resultEngine ?? d.engine;
+  const modelResult = resultEngine === 'model';
+  const modelBadge = d.modelLocalUsed || /模型重绘\s*(?:→|\+)\s*本地/.test(d.report ?? '') ? '模型重绘 + 本地' : '模型重绘';
+  const modelFidelityHint = '保真分只评估本地放大段（相对模型输出），不代表与原图的一致性';
 
   const save = async () => {
     if (!main) return;
@@ -70,7 +76,7 @@ export const EnhanceLocalNode = memo(function EnhanceLocalNode({ id, data, selec
         ) : main ? (
           <div className="media-main">
             <Thumb className="img-main" src={main} alt="" res />
-            {typeof d.fidelityScore === "number" ? (
+            {modelResult ? <div className="enh-fidelity" title={modelFidelityHint}>{modelBadge}</div> : typeof d.fidelityScore === "number" ? (
               <div
                 className={`enh-fidelity ${d.qualityGate ?? "passed"}`}
                 title="缩回源尺寸的一致性评分；用于发现色偏、结构漂移和错误细节，不等同于主观锐度"
@@ -92,8 +98,17 @@ export const EnhanceLocalNode = memo(function EnhanceLocalNode({ id, data, selec
           </div>
         )}
         {!running && (main || d.blockedReason || d.report) && (d.report || d.reportDetail) ? (
-          <div className="enh-report enh-local-report" title={d.reportDetail ?? d.report} aria-label={`${engineLabel}处理报告`}>
+          <div className="enh-report enh-local-report" style={resultEngine === 'hybrid' ? { whiteSpace: 'normal', overflowWrap: 'anywhere' } : undefined} title={modelResult && !(d.reportDetail ?? d.report)?.includes(modelFidelityHint) ? `${d.reportDetail ?? d.report}\n${modelFidelityHint}` : d.reportDetail ?? d.report} aria-label={`${engineLabel}处理报告`}>
             {d.report ?? "处理报告 · 悬停查看"}
+          </div>
+        ) : null}
+        {!running && main && d.hybridMaskPreview && resultEngine === 'hybrid' ? (
+          <div className="enh-report nodrag nowheel">
+            <NodeParamsPop title="分区放大 · 蒙版与回评" up trigger={({ toggle }) => <button className="nt-btn" onClick={toggle}>分区详情 · 查看蒙版</button>}>
+              <div className="gp-sec-title">分区蒙版<span className="gp-hint">白：平面 · 矢量；黑：连续 · 像素</span></div>
+              <img src={d.hybridMaskPreview} width={112} alt="分区蒙版：白色平面，黑色连续" style={{ maxWidth: '100%', maxHeight: '112px', objectFit: 'contain', height: 'auto', display: 'block', marginBottom: 'var(--sp-2)' }} />
+              <div className="gp-foot" style={{ maxHeight: 'min(160px, 25vh)', overflowY: 'auto', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', textAlign: 'left' }}>{d.reportDetail}</div>
+            </NodeParamsPop>
           </div>
         ) : null}
       </div>

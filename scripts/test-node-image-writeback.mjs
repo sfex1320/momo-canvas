@@ -15,7 +15,11 @@ const source=await readFile(resolve('src/core/nodeEdit.ts'),'utf8');
 const tree=ts.createSourceFile('nodeEdit.ts',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TS);
 const writer=tree.statements.find(statement=>ts.isFunctionDeclaration(statement)&&statement.name?.text==='writeMainImage');
 assert.ok(writer,'生产主图写回函数存在');
-const compiled=await transform(writer.getText(tree),{loader:'ts',format:'cjs',target:'es2022'});
+const helpers=['mediaBoard','assertMediaCurrent'].map(name=>{
+  const declaration=tree.statements.find(statement=>ts.isFunctionDeclaration(statement)&&statement.name?.text===name);
+  assert.ok(declaration,`生产主图写回依赖 ${name} 存在`);return declaration.getText(tree);
+});
+const compiled=await transform('const mediaScopes=new Map();\n'+helpers.join('\n')+'\n'+writer.getText(tree),{loader:'ts',format:'cjs',target:'es2022'});
 
 const make=(type,data)=>({id:'编辑目标',type,position:{x:0,y:0},data});
 function host(node){
@@ -30,7 +34,7 @@ function written(type,data,expected){
   const node=make(type,structuredClone(data)),before=structuredClone(node.data),{write,updates}=host(node);
   assert.ok(nodeMainImage(node),'编辑前有真实图片');write();
   assert.equal(nodeMainImage(node),'编辑后.png','写回后编辑入口与预览读取新图');
-  assert.equal(updates.length,1);assert.deepEqual(updates[0].options,{commit:true},'保留撤销提交');
+  assert.equal(updates.length,1);assert.deepEqual(updates[0].options,{commit:true,boardId:undefined},'无活动编辑范围时使用当前画布并保留撤销提交');
   assert.equal(node.data.status,'done');assert.equal(node.data.error,undefined);
   expected(node.data,before);
 }

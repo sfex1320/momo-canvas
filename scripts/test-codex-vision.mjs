@@ -10,7 +10,7 @@ const mocks={
  '../codexBridge':'export async function codexText(request){globalThis.__codexVisionQa.requests.push(request);return {text:"图片已读取"};}',
  './http':'export const xfetch=()=>{},trimBase=()=>{},readErrorBody=()=>{};',
  '../modelMeta':'export const builtinSearchTools=()=>{},anthropicWebSearchTools=()=>{};',
- './ollama':'export const streamOllamaChat=()=>{};',
+ './ollama':'export const streamOllamaChat=()=>{};export const ollamaCompletionDiagnostic=()=>undefined;',
  './localLlm':'export const ensureRunningFromCard=()=>{},isLocalGgufCard=()=>false;',
 };
 try {

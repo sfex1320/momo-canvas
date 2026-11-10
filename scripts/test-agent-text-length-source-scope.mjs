@@ -1,3 +1,4 @@
+const { agentEvidenceDir, readAgentFixture, readAgentFixtureSync } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 // 原生第三次真实请求缺长度的回归；纯请求构造/原文提取，不调用模型或应用。
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
@@ -5,8 +6,8 @@ import {createRequire} from 'node:module';
 import {resolve} from 'node:path';
 const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
 globalThis.fetch=()=>{throw Error('本专项禁止网络/模型/应用请求')};
-const built=await build({stdin:{contents:"export * from './src/core/agentRuntime/content';",resolveDir:resolve('.')},bundle:true,platform:'node',format:'cjs',write:false});const m={exports:{}};new Function('module','exports','require',built.outputFiles[0].text)(m,m.exports,require);const api=m.exports;
-const evidence=JSON.parse(await readFile(resolve(process.env.AGENT_TEXT_LENGTH_FIXTURE??'work/agent-runs/20261027-autonomy-native-acceptance/run-boot8-rework-result.json'),'utf8')),run=evidence.run,task=run.tasks.find(t=>t.id==='script_rainroad'),saved=task.attempts.at(-1).request;
+const built=await build({logLimit:0,loader:{'.md':'text'},stdin:{contents:"export * from './src/core/agentRuntime/content';",resolveDir:resolve('.')},bundle:true,platform:'node',format:'cjs',write:false});const m={exports:{}};new Function('module','exports','require',built.outputFiles[0].text)(m,m.exports,require);const api=m.exports;
+const evidence=JSON.parse(await readAgentFixture(resolve(process.env.AGENT_TEXT_LENGTH_FIXTURE??'work/agent-runs/20261027-autonomy-native-acceptance/run-boot8-rework-result.json'),'utf8')),run=evidence.run,task=run.tasks.find(t=>t.id==='script_rainroad'),saved=task.attempts.at(-1).request;
 const freeze=x=>{if(x&&typeof x==='object'){for(const v of Object.values(x))freeze(v);Object.freeze(x);}return x;};
 assert.equal(task.attempts.length,3);assert.equal(saved.outputKind,'script');assert(!saved.system.includes('原始长度要求：'),'旧第三请求确实漏长度指令');const original=JSON.stringify(run);freeze(run);
 // RED：实际用户常规原文“编写二镜头短剧本，正文80–150字”必须进入原有长度链路。

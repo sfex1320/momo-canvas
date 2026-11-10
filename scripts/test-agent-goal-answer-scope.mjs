@@ -1,3 +1,5 @@
+const { withAgentSignatureMock } = await import('file:///' + process.cwd().replaceAll('\\','/') + '/scripts/qa/agent-test-support.mjs');
+const { agentEvidenceDir, readAgentFixture, readAgentFixtureSync } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 // 真实Host/总控/问答校验；模型、持久化、画布和执行边界隔离，夹具只读。
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -6,7 +8,7 @@ import {createRequire} from 'node:module';
 import {resolve} from 'node:path';
 import ts from 'typescript';
 const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
-const fixturePath='G:/Project/momo智能画布/work/agent-runs/20261103-codex-runtime/fixtures/agent-runtime-run3-after-answers.json',bytes=await fs.readFile(fixturePath);
+const fixturePath=(process.cwd()+"/work/agent-runs/20261103-codex-runtime/fixtures/agent-runtime-run3-after-answers.json"),bytes=await readAgentFixture(fixturePath);
 const sha=b=>createHash('sha256').update(b).digest('hex');
 assert.equal(sha(bytes),'8726d8dc45c2e32627600c0b135afe9adab1fda7941dfd740aabd627285faf89');
 const saved=JSON.parse(bytes).v1.find(r=>r.id==='agent_7h9QLdRVtTwcxb');assert(saved);
@@ -15,7 +17,7 @@ globalThis.fetch=()=>{network++;throw Error('禁止网络/模型请求');};
 const h=globalThis.__answerScope={};
 const rows=[],check=async(name,fn)=>{try{await fn();passed++;rows.push({name,status:'PASS'});console.log('PASS '+name);}catch(e){failed++;rows.push({name,status:'FAIL',error:e.stack});console.error('FAIL '+name+': '+e.stack);}};
 const p=n=>JSON.stringify(resolve('src/core/agentRuntime/'+n+'.ts'));
-const mocks={
+const mocks=withAgentSignatureMock({
  models:`export {agentFingerprint} from ${p('fingerprint')};export const agentModelsSignature=()=>globalThis.__answerScope.run.modelsSignature;export const exactAgentModel=()=>({id:'codex-membership',model:'codex-chat',protocol:'codex'});export const agentModelRegistry=()=>[{key:'codex-membership::codex-chat',role:'chat'},...globalThis.__answerScope.run.tasks.filter(t=>t.data.modelId).map(t=>({key:t.data.modelId,role:t.kind==='imageGen'?'image':'chat'}))];export const agentPlanningModelContext=models=>({models});export const safeAgentText=(s,n)=>s.slice(0,n);`,
  modelsSignature:`export const agentModelsSignature=()=>globalThis.__answerScope.run.modelsSignature;`,
  store:`import {validateAgentGoalRun,assertAgentGoalTransition} from ${p('goalPlan')};export const loadAgentRuns=async()=>{};export const getAgentRun=id=>{const r=globalThis.__answerScope.run;if(r.id!==id)throw Error('不存在');return r;};export const useAgentRuns={getState:()=>({loaded:true,runs:[globalThis.__answerScope.run]})};export const changeAgentRun=async(id,fn)=>{const h=globalThis.__answerScope,old=h.run,next=fn(structuredClone(old));assertAgentGoalTransition(old.goalSupervisor,next.goalSupervisor);validateAgentGoalRun(next);h.run=next;};`,
@@ -33,9 +35,9 @@ const mocks={
  assetFiles:`export const localAssetPath=p=>p;export const fetchBytes=()=>{throw Error('禁止素材运输');};export const assetToDataUrl=()=>{throw Error('禁止素材运输');};`,
  goalDeliveryEvidence:`export const buildAgentGoalDeliveryEvidence=()=>undefined;export const agentGoalDeliveryLedgerFingerprint=()=>'';export const resolveAgentGoalDeliveryEvidence=()=>{throw Error('本专项不完成交付');};`,
  runtime:`export const withAgentGoalRunOwnership=async(id,signal,fn)=>{signal.throwIfAborted();return fn(signal);};export const startAgentGoalBatch=()=>{throw Error('禁止执行生成批次');};export const appendAgentGoalTasks=()=>{throw Error('禁止追加任务');};export const reworkAgentGoalTask=()=>{throw Error('禁止返工');};`,
-};
+});
 async function bundle(contents,boundaries={}){
- const result=await build({stdin:{contents,resolveDir:resolve('.'),loader:'ts'},bundle:true,platform:'node',format:'cjs',write:false,logLevel:'silent',plugins:[{name:'隔离外部边界',setup(b){
+ const result=await build({logLimit:0,loader:{'.md':'text'},stdin:{contents,resolveDir:resolve('.'),loader:'ts'},bundle:true,platform:'node',format:'cjs',write:false,logLevel:'error',plugins:[{name:'隔离外部边界',setup(b){
   b.onResolve({filter:/.*/},a=>{const name=a.path.replaceAll('\\','/').split('/').at(-1).replace(/\.tsx?$/,'');if(boundaries[name])return{path:name,namespace:'boundary'};});
   b.onLoad({filter:/.*/,namespace:'boundary'},a=>({contents:boundaries[a.path],loader:'ts',resolveDir:resolve('.')}));
  }}]});const mod={exports:{}};new Function('module','exports','require',result.outputFiles[0].text)(mod,mod.exports,require);return mod.exports;
@@ -44,10 +46,11 @@ async function bundle(contents,boundaries={}){
 async function declarations(file,names){const source=ts.createSourceFile(file,await fs.readFile(file,'utf8'),ts.ScriptTarget.Latest,true);return names.map(name=>{const n=source.statements.find(n=>ts.isFunctionDeclaration(n)?n.name?.text===name:ts.isVariableStatement(n)&&n.declarationList.declarations.some(d=>d.name.getText(source)===name));assert(n,'缺实际声明 '+name);return n.getText(source);}).join('\n');}
 try{
  const api=await bundle(`export * from './src/core/agentRuntime/goalSupervisorHost';export * from './src/core/agentRuntime/goalSupervisor';export * from './src/core/agentRuntime/goalPlan';export * from './src/core/agentRuntime/content';export * from './src/core/agentRuntime/goalDecisionSchema';export * from './src/core/services/codexOutputSchema';`,mocks);
- const pure=await bundle(`import {agentFingerprint} from './src/core/agentRuntime/fingerprint';import {agentContentPolicy,agentEffectiveGoal} from './src/core/agentRuntime/content';
+ const pure=await bundle(`import {AGENT_DERIVED_OUTPUT_KEYS,isAgentDerivedKind,assertAgentDerivedFactorTarget} from './src/core/agentRuntime/derivedTask';
+import {agentFingerprint} from './src/core/agentRuntime/fingerprint';import {agentContentPolicy,agentEffectiveGoal} from './src/core/agentRuntime/content';
  const useBoard={getState:()=>globalThis.__answerScope.board},useComfy={getState:()=>({templates:[]})};
  const assertAgentLocalExecutionTasks=()=>{},assertAgentTextModelSelection=()=>{},agentModelsSignature=()=>globalThis.__answerScope.run.modelsSignature,agentRunModelsSignature=agentModelsSignature,collectUpstream=()=>({text:[],images:[]}),agentDesignContractForTask=()=>undefined,agentTaskGroupConfiguration=()=>{throw Error('本专项无分组输入')};
- ${await declarations('src/core/agentRuntime/bridge.ts',['outputKeys','agentTaskNode','agentTaskSignature'])}
+ ${await declarations('src/core/agentRuntime/bridge.ts',['derivedOutputKeys','outputKeys','agentTaskNode','agentTaskSignature'])}
  ${await declarations('src/core/agentRuntime/store.ts',['goalRequestPolicyRun'])}
  export {goalRequestPolicyRun};`);
  const wait=(q,flag)=>({action:'wait',summary:'核对原任务操作',question:{id:q.id,text:q.text,options:q.options,...(flag===undefined?{}:{requirementChange:flag})}});
@@ -111,7 +114,7 @@ try{
   reset(true);const receipts=structuredClone(h.run.goalSupervisor.receipts);await ask(q,false);assert.match(h.run.goalSupervisor.receipts.at(-1).request.system,/^MOMO_GOAL_DECISION_PROTOCOL:2\n/);assert.deepEqual(h.run.goalSupervisor.receipts.slice(0,receipts.length),receipts);
  });
 }finally{
- globalThis.fetch=oldFetch;delete globalThis.__answerScope;assert.deepEqual(await fs.readFile(fixturePath),bytes,'只读夹具字节不变');assert.equal(network,0);
- await fs.mkdir('work/answer-scope',{recursive:true});await fs.writeFile('work/answer-scope/test-results.json',JSON.stringify({passed,failed,network,fixtureSHA256:sha(bytes),rows},null,2));
+ globalThis.fetch=oldFetch;delete globalThis.__answerScope;assert.deepEqual(await readAgentFixture(fixturePath),bytes,'只读夹具字节不变');assert.equal(network,0);
+ const evidence=agentEvidenceDir('answer-scope');await fs.writeFile(evidence+'/test-results.json',JSON.stringify({passed,failed,network,fixtureSHA256:sha(bytes),rows},null,2));
  console.log(JSON.stringify({passed,failed,network}));if(failed)process.exitCode=1;
 }

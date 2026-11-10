@@ -8,7 +8,7 @@ const out=resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p16-q2/output-sel
 assert.ok(/^G:[\\/]/i.test(out));
 await mkdir(out,{recursive:true});
 const root=await mkdtemp(join(out,'case-')),runner=resolve(process.env.MOMO_QA_OUTPUT_RUNNER??'scripts/run-p13-integ.mjs');
-const env={...process.env,TEMP:root,TMP:root,TMPDIR:root,MOMO_QA_SPEED:'full',MOMO_QA_JOBS:'10',MOMO_QA_BROWSER_JOBS:'6',MOMO_QA_PORT:'1740',MOMO_QA_PORT_END:'1749',MOMO_QA_CACHE:join(root,'work/cache'),MOMO_QA_EVIDENCE:join(root,'work/evidence'),MOMO_QA_RESULTS_CACHE:join(root,'work/state/results.json')};
+const env={...process.env,TEMP:root,TMP:root,TMPDIR:root,MOMO_QA_SPEED:'full',MOMO_QA_JOBS:'10',MOMO_QA_BROWSER_JOBS:'6',MOMO_QA_PORT:process.env.MOMO_QA_PORT??'1960',MOMO_QA_PORT_END:process.env.MOMO_QA_PORT_END??String(Number(process.env.MOMO_QA_PORT??'1960')+39),MOMO_QA_DIST:join(root,'work/dist'),MOMO_QA_CACHE:join(root,'work/cache'),MOMO_QA_EVIDENCE:join(root,'work/evidence'),MOMO_QA_RESULTS_CACHE:join(root,'work/state/results.json')};
 const report={counts:[1000,80000],measurements:[],checks:[]};
 const save=()=>writeFile(join(out,'output-results.json'),JSON.stringify(report,null,2));
 const put=(file,text)=>writeFile(join(root,file),text);
@@ -58,7 +58,7 @@ try{
    assert.deepEqual(compact.value.tests.map(t=>t.script),smallPlan.tests.map(t=>t.script));
    assert.equal(compact.value.speed,'full');
    assert.deepEqual(compact.value.concurrency,{jobs:10,browserJobs:6});
-   assert.equal(compact.value.port,1740);assert.equal(compact.value.portEnd,1749);
+   assert.equal(compact.value.port,Number(env.MOMO_QA_PORT));assert.equal(compact.value.portEnd,Number(env.MOMO_QA_PORT_END));
    assert.equal(compact.value.fingerprintEvidence,undefined);
    assert.equal(compact.value.tests[0].fingerprintParts,undefined);
    for(const fixture of Object.values(compact.value.fixtureSets))assert.equal(fixture.files,undefined);

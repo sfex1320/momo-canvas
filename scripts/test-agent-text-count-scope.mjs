@@ -1,14 +1,15 @@
+const { agentEvidenceDir, readAgentFixture, readAgentFixtureSync } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {createHash} from 'node:crypto';
-const project=process.cwd(),root=path.resolve(process.argv.find(a=>a.startsWith('--root='))?.slice(7)??'G:/Project/momo智能画布'),label=process.argv.find(a=>a.startsWith('--label='))?.slice(8)??'checks';
-assert(/^[a-z0-9-]+$/i.test(label));const out=path.resolve('work/agent-runs/20261023-text-count-scope',label);await fs.mkdir(out,{recursive:true});
+const project=process.cwd(),root=path.resolve(process.argv.find(a=>a.startsWith('--root='))?.slice(7)??process.cwd()),label=process.argv.find(a=>a.startsWith('--label='))?.slice(8)??'checks';
+assert(/^[a-z0-9-]+$/i.test(label));const out=path.resolve(agentEvidenceDir('text-count-scope'),label);await fs.mkdir(out,{recursive:true});
 const require=createRequire(path.join(project,'package.json')),esbuild=createRequire(require.resolve('vite/package.json'))('esbuild'),sha=b=>createHash('sha256').update(b).digest('hex');
 globalThis.fetch=()=>{throw Error('本专项禁止模型/provider/上传/App请求')};
-const built=await esbuild.build({stdin:{contents:"export * from './src/core/agentRuntime/content';",resolveDir:project},bundle:true,platform:'node',format:'cjs',write:false}),m={exports:{}};new Function('module','exports','require',built.outputFiles[0].text)(m,m.exports,require);const api=m.exports;
-const originalT16=await fs.readFile(path.join(root,'work/agent-runs/20261017-ollama-recovery/goal-original-selected-image.txt'),'utf8');
+const built=await esbuild.build({logLimit:0,loader:{'.md':'text'},stdin:{contents:"export * from './src/core/agentRuntime/content';",resolveDir:project},bundle:true,platform:'node',format:'cjs',write:false}),m={exports:{}};new Function('module','exports','require',built.outputFiles[0].text)(m,m.exports,require);const api=m.exports;
+const originalT16=await readAgentFixture(path.join(root,'work/agent-runs/20261017-ollama-recovery/goal-original-selected-image.txt'),'utf8');
 const clone=structuredClone,tests=[],observations=[];const freeze=value=>{if(value&&typeof value==='object'){for(const x of Object.values(value))freeze(x);Object.freeze(value);}return value;};
 function fixture(source,kind='storyboard',extra={}){const contract={kind,instruction:'只交付本项真实正文；技术夹具，不是模型生成'},task={id:'own',nodeId:'run_own',kind:'llmText',agent:'script',goal:'模型规划元数据：两镜两人',data:{op:'custom',customMode:'create',custom:'模型元数据写两镜，不能提升为用户硬约束'},textContract:contract,quality:[],attempts:[]},run={id:'run',boardId:'board',revision:1,goal:source,questions:[],contentPolicy:api.agentContentPolicy(source),tasks:[task],events:[],...extra};return{source,kind,task,run,contract,request:()=>api.agentTextRequest(run,task,{texts:[]})};}
 function candidate(kind,count,request){const fields={storyboard:['时段','机位','空间','动作','连续性'],character:['角色','设定'],script:['起因','发展','结果'],scene:['空间布局','材质与光线','遮挡与纵深'],style:['视觉基调','色彩与光线','材质与质感','连续性约束']},record=i=>Object.fromEntries(fields[kind].map(key=>[key,key==='角色'?'技术角色'+i:'技术字段'+i]));return{artifact:kind,content:kind==='text'?'技术正文':kind==='prop'?Array.from({length:count},(_,i)=>({道具:'技术道具'+i,外观与材质:'技术材质',数量与持有关系:'一件由甲持有',连续性约束:'保持',引用资产:[]})):kind==='storyboard'||kind==='character'?Array.from({length:count},(_,i)=>record(i)):record(0),references:request.requiredAssetIds??[],environmentSoundSources:[]};}

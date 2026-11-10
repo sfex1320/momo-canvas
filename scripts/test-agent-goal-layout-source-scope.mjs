@@ -1,3 +1,6 @@
+const { withAgentSignatureMock } = await import('file:///' + process.cwd().replaceAll('\\','/') + '/scripts/qa/agent-test-support.mjs');
+const { completeAgentMockExports } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
+const { agentEvidenceDir, readAgentFixture, readAgentFixtureSync } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 // 实际冻结三条排版原文与真实Host映射/位置守卫；仅隔离模型、Store及文件外部边界。
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -13,27 +16,28 @@ const require = createRequire(resolve(projectRoot, 'package.json'));
 const { build } = createRequire(require.resolve('vite/package.json'))('esbuild');
 const hostDir = resolve(projectRoot, 'src/core/agentRuntime');
 const hostPath = resolve(isolatedRoot, 'src/core/agentRuntime/goalLifecycleHost.ts');
-const mocks = {
+const mocks = withAgentSignatureMock({
   './store': 'export const getAgentRun=()=>{throw Error("禁止实际Store")};export const changeAgentRun=async()=>{};export const loadAgentRuns=async()=>{};export const useAgentRuns={getState:()=>({runs:[]})};',
   './bridge': 'export const agentTaskSignature=()=>"input";export const agentTaskOutputFingerprint=()=>"output";',
   './models': 'export const agentFingerprint=JSON.stringify;export const agentModelsSignature=()=>"models";export const exactAgentModel=()=>({});',
   '../stores/assetStore': 'export const useAssets={getState:()=>({items:[]})};',
   '../stores/boardStore': 'export const useBoard={getState:()=>({activeId:"board",nodes:[]})};',
   '../stores/agentStore': 'export const useAgent={getState:()=>({conversationId:"conversation"})};',
-  '../services/assetFiles': 'export const fetchBytes=async()=>{throw Error("禁止实际文件读取")};export const assetToDataUrl=async()=>{throw Error("禁止实际图片读取")};',
+  '../services/assetFiles': completeAgentMockExports('export const fetchBytes=async()=>{throw Error("禁止实际文件读取")};export const assetToDataUrl=async()=>{throw Error("禁止实际图片读取")};',[{name:"localAssetPath",source:"export const localAssetPath=()=>{throw Error(\"隔离测试未覆盖端口：localAssetPath\")};"}]),
   '../services/llm': 'export const chatStream=async()=>{throw Error("禁止实际模型")};',
-  '../modelMeta': 'export const chatCaps=()=>({vision:true});',
+  '../modelMeta': completeAgentMockExports('export const chatCaps=()=>({vision:true});',[{name:"grsaiGptRoute",source:"export {grsaiGptRoute} from "+JSON.stringify(process.cwd().replaceAll("\\","/")+"/src/core/modelMeta.ts?agent-test-real")+";"}]),
   '../pricing': 'export const estimateCost=()=>0;export const unitPriceFor=()=>({});',
   '../imageInfo': 'export const imageDims=async()=>({w:1,h:1});',
-  '../services/comfy': 'export const queryComfyJob=async()=>{throw Error("禁止网络")};',
+  '../services/comfy': completeAgentMockExports('export const queryComfyJob=async()=>{throw Error("禁止网络")};',[{name:"pingComfy",source:"export const pingComfy=()=>{throw Error(\"隔离测试未覆盖端口：pingComfy\")};"}]),
   './runtime': 'export const reworkAgentGoalTask=async()=>{throw Error("禁止实际返工")};export const recoverAgentComfyTask=async()=>{throw Error("禁止实际恢复")};',
   './goalSupervisorHost': 'export const continueAgentGoalSupervision=async()=>{throw Error("禁止实际总控")};',
-};
+});
+
 const portsByPath = new Map(Object.entries(mocks).map(([path, contents]) => [resolve(hostDir, path), contents]));
-const built = await build({
+const built = await build({logLimit:0,loader:{'.md':'text'},
   stdin: { contents: readFileSync(hostPath, 'utf8') + '\nexport { manifestFrom as inspectManifestFrom };', resolveDir: hostDir, sourcefile: hostPath, loader: 'ts' },
-  bundle: true, platform: 'node', format: 'cjs', write: false, logLevel: 'silent',
-  plugins: [{ name: '仅隔离实际外部边界', setup(b) {
+  bundle: true, platform: 'node', format: 'cjs', write: false, logLevel: 'error',
+  plugins: [{ name: '仅隔离实际外部边界', setup(b) {b.onResolve({filter:/\?agent-test-real$/},a=>({path:a.path.replace(/\?agent-test-real$/,''),namespace:'file'}));
     b.onResolve({ filter: /^\./ }, a => {
       const path = resolve(a.resolveDir, a.path).replace(/\.tsx?$/, '');
       return portsByPath.has(path) ? { path, namespace: 'layout-source-boundary' } : undefined;
@@ -45,7 +49,7 @@ const module = { exports: {} };
 new Function('module', 'exports', 'require', built.outputFiles[0].text)(module, module.exports, require);
 const api = module.exports;
 const actualPath = resolve(taskRoot, 'run-boot8-rework-result.json');
-const actualText = readFileSync(actualPath, 'utf8');
+const actualText = readAgentFixtureSync(actualPath, 'utf8');
 const actualRun = JSON.parse(actualText).run;
 const actualBefore = structuredClone(actualRun);
 const mixedReason = '多个独立排版要求尚未全部绑定真实回执';
@@ -157,5 +161,5 @@ for (const [name, mutate] of [
 ]) test(name + '仍阻断', () => { const f = receiptFixture(); mutate(f); assert.equal(verify(f), false); });
 
 assert.deepEqual(actualRun, actualBefore, '原实际run对象保持逐字段一致');
-assert.equal(readFileSync(actualPath, 'utf8'), actualText, '原实际证据文件字节不变');
+assert.equal(readAgentFixtureSync(actualPath, 'utf8'), actualText, '原实际证据文件字节不变');
 console.log(`PASS ${checks}项：实际三布局冻结行的effective scope、来源/肯否/显式scope边界、逐行coverage、全板当前节点/复用节点守卫及原字段保留。未调用应用、模型或网络，不代表真实布局交付验收。`);

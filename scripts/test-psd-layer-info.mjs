@@ -5,7 +5,7 @@ import { resolve, join } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
 process.chdir(root);
-const out = resolve(process.env.MOMO_QA_EVIDENCE ?? join(root, 'docs/qa/parts-workflow-20261104/p3/psd-info'));
+const out = resolve(process.env.MOMO_QA_EVIDENCE ?? join(root, "work/build-cache/qa/test-psd-layer-info"));
 await mkdir(out, { recursive: true });
 const require = createRequire(import.meta.url);
 const { build } = createRequire(require.resolve('vite/package.json'))('esbuild');

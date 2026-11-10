@@ -1,6 +1,6 @@
 /** 原图参考纯合同：不使用模型、不做真实案例拟合；旧生成参考控制保持。 */
 import assert from 'node:assert/strict';import fs from 'node:fs/promises';import path from 'node:path';import{createRequire}from'node:module';
-const root=process.cwd(),base=process.env.VECTOR_SOURCE_REFERENCE_BASELINE==='1',out=path.resolve(process.env.VECTOR_SOURCE_REFERENCE_OUT||'work/agent-runs/20261027-vector-reference-production/t4c/source-contract');await fs.mkdir(out,{recursive:true});
+const root=process.cwd(),base=process.env.VECTOR_SOURCE_REFERENCE_BASELINE==='1',out=path.resolve(process.env.MOMO_QA_EVIDENCE||process.env.VECTOR_SOURCE_REFERENCE_OUT||'work/agent-runs/20261027-vector-reference-production/t4c/source-contract');await fs.mkdir(out,{recursive:true});
 const req=createRequire(path.join(root,'package.json')),{build}=createRequire(req.resolve('vite/package.json'))('esbuild');
 const bundled=await build({stdin:{contents:"export * from './src/core/vectorRebuild/reference';export {createVectorRebuildDraft,asVectorRebuildDraft} from './src/core/vectorRebuild/draft';",resolveDir:root},bundle:true,platform:'node',format:'esm',write:false,plugins:base?[{name:'c-before-control',setup(b){b.onLoad({filter:/[\\/]vectorRebuild[\\/]reference\.ts$/},async a=>({contents:await fs.readFile('work/agent-runs/20261027-vector-reference-production/t4c/before/src__core__vectorRebuild__reference.ts','utf8'),loader:'ts',resolveDir:path.dirname(a.path)}));}}]:[]});
 const api=await import('data:text/javascript;base64,'+Buffer.from(bundled.outputFiles[0].text).toString('base64'));

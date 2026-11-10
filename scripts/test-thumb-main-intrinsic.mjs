@@ -4,7 +4,7 @@ import {createRequire} from 'node:module';
 import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {resolve,join} from 'node:path';
-const [sourceArg,outArg,projectArg=process.cwd()]=process.argv.slice(2);
+const [sourceArg='src/ui/Thumb.tsx',outArg=process.env.MOMO_QA_EVIDENCE??'work/build-cache/qa/thumb-main-intrinsic',projectArg=process.cwd()]=process.argv.slice(2);
 assert(sourceArg&&outArg,'必须指定Thumb候选和独占证据目录');
 const sourcePath=resolve(sourceArg),out=resolve(outArg),project=resolve(projectArg),source=await readFile(sourcePath,'utf8');
 await mkdir(out,{recursive:true});

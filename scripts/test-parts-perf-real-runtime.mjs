@@ -7,7 +7,7 @@ import {pathToFileURL} from 'node:url';
 import {createHash} from 'node:crypto';
 import {createServer} from './qa/p13-integ-vite.mjs';
 
-export const cache=resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p13-perf'),evidence=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/p13/p13-perf');
+export const cache=resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p13-perf'),evidence=resolve(process.env.MOMO_QA_EVIDENCE??"work/build-cache/qa/test-parts-perf-real-runtime");
 const fixture=resolve('work/build-cache/parts-fixtures/real-20261106'),port=Number(process.env.MOMO_QA_PORT??1465),origin=`http://127.0.0.1:${port}`;
 export async function realHarness(name='perf',{plugin:extraPlugin}={}){
  for(const key of ['TEMP','TMP','TMPDIR']){const sub=relative(cache,resolve(process.env[key]??''));assert.ok(!sub.startsWith('..')&&!isAbsolute(sub),key+' 必须在 p13-perf 缓存目录');}

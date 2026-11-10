@@ -1,14 +1,15 @@
+const { agentEvidenceDir, readAgentFixture, readAgentFixtureSync } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 import assert from 'node:assert/strict';
 import {resolve} from 'node:path';
 import {createRequire} from 'node:module';
 import {readFile} from 'node:fs/promises';
 const fixtureRoot=process.env.MOMO_TEST_FIXTURE_ROOT??process.cwd();
 const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
-const b=await build({stdin:{contents:"export * from './src/core/canvasTask/textContract';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',write:false});
+const b=await build({logLimit:0,loader:{'.md':'text'},stdin:{contents:"export * from './src/core/canvasTask/textContract';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',write:false});
 const m={exports:{}};new Function('module','exports','require',b.outputFiles[0].text)(m,m.exports,require);const api=m.exports;
 assert.equal(typeof api.agentTextRepairSchema,'function','局部正文返工需要字段级协议，不能靠整稿再写保证其余不变');
 // 故障回归使用已保存的真实第二候选；不请求模型、不回写原生状态。
-const saved=JSON.parse(await readFile(resolve(fixtureRoot,'work/agent-runs/20261017-t16-unattended/round-2/second-storyboard-rejection-before.json'),'utf8'));
+const saved=JSON.parse(await readAgentFixture(resolve(fixtureRoot,'work/agent-runs/20261017-t16-unattended/round-2/second-storyboard-rejection-before.json'),'utf8'));
 const t=saved.state.runs[0].tasks.find(t=>t.textContract?.kind==='storyboard'),attempt=t.attempts.at(-1);
 const repairBase={sourceAttemptId:attempt.id,modelResponseText:attempt.modelResponseText,editableFields:['content.1.空间'],structureVersion:2};
 const request={...attempt.request,repairBase};
@@ -29,7 +30,7 @@ assert.doesNotThrow(()=>api.agentTextRepairSchema(legacyRequest),'旧可重建�
 assert.throws(()=>api.agentTextRepairSchema({...legacyRequest,repairBase:{...legacyRequest.repairBase,editableFields:['content.发展']}}),/路径|字段|返工/);
 assert.ok(api.renderAgentTextCandidate(legacyRequest,{artifact:'script',replacements:{'content.交接':'新交接。'}}).includes('新交接。'));
 assert.throws(()=>api.renderAgentTextCandidate(request,{artifact:'storyboard',replacements:{'content.1.空间':'# 分镜\n1. 时段：0-5.17秒\n机位：慢推\n空间：整稿不能塞进空间'}}),/字段|结构|返工/,'字段白名单不能允许把整稿藏进唯一字段');
-const oldNested=JSON.parse(await readFile(resolve(fixtureRoot,'work/agent-runs/20261017-t16-unattended/round-2/native-first-field-repair-failed.json'),'utf8')).runs[0].tasks.find(t=>t.id==='shots').attempts.at(-1);
+const oldNested=JSON.parse(await readAgentFixture(resolve(fixtureRoot,'work/agent-runs/20261017-t16-unattended/round-2/native-first-field-repair-failed.json'),'utf8')).runs[0].tasks.find(t=>t.id==='shots').attempts.at(-1);
 assert.equal(oldNested.request.repairBase.structureVersion,undefined);assert.equal(api.renderAgentTextCandidate(oldNested.request,JSON.parse(oldNested.modelResponseText)),oldNested.textOutput,'新结构守卫不能毁掉已保存失败候选的原版本可重建性');
 const actualLeaves=api.agentTextEditableContentPaths(attempt.request,JSON.parse(attempt.modelResponseText));assert(actualLeaves.includes('content.1.空间'));assert(actualLeaves.every(p=>p.startsWith('content.')&&!/引用资产|references|environmentSoundSources|__proto__/.test(p)));assert.deepEqual(api.agentTextEditableContentPaths(legacyRequest,JSON.parse(legacyRequest.repairBase.modelResponseText)),['content.起因','content.交接','content.结果']);
 console.log('通过：真实旧候选字段级返工重建、非目标字段逐字保留、跨种类/元数据/原型/越界路径拒绝。隔离协议测试，非新真实生成。');

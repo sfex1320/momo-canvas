@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {createRequire} from 'node:module';
 import {resolve, join, relative} from 'node:path';
-import {createServer} from 'vite';
+import {createServer} from './qa/p13-integ-vite.mjs';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 
 const root = process.cwd(), cache = resolve(process.env.MOMO_QA_CACHE ?? 'work/build-cache/p17-a3/model');
-const evidence = resolve(process.env.MOMO_QA_EVIDENCE ?? 'docs/qa/p17/a3/model');
+const evidence = resolve(process.env.MOMO_QA_EVIDENCE??'work/build-cache/qa/test-enhance-model');
 for (const key of ['TEMP', 'TMP', 'TMPDIR']) process.env[key] = cache;
 await fs.mkdir(cache, {recursive:true}); await fs.mkdir(evidence, {recursive:true});
 const port = Number(process.env.MOMO_QA_PORT ?? 1820), require = createRequire(import.meta.url);

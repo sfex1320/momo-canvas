@@ -19,10 +19,10 @@ const last='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAA
 const card={id:'fixture-video',role:'video',name:'原选模型',baseUrl:'https://api.apimart.ai',apiKey:'fixture-not-real-key',model:'doubao-seedance-2.0-fast-face',protocol:'custom:preset-apimart-video'};
 const initial={prompt:'两帧 "动作"',image:first,lastFrame:last,duration:'5',aspect:'16:9',resolution:'720p',audio:false};
 const cases=[],test=(name,run)=>cases.push({name,run});
-const actual=new Set(['src/core/runner.ts','src/core/canvasTask/runnerPolicy.ts','src/core/retry.ts','src/core/videoMeta.ts','src/core/videoInputPreflight.ts','src/core/videoReferenceInputs.ts','src/core/protoPresets.ts','src/core/services/videoGen.ts','src/core/services/customProto.ts','src/core/services/videoProtocolParameters.ts','src/core/services/remoteSubmitGuard.ts','src/core/services/apimartVideoInputs.ts']);
+const actual=new Set(['src/core/modelKeys.ts','src/core/runner.ts','src/core/canvasTask/runnerPolicy.ts','src/core/retry.ts','src/core/videoMeta.ts','src/core/videoInputPreflight.ts','src/core/videoReferenceInputs.ts','src/core/protoPresets.ts','src/core/services/videoGen.ts','src/core/services/customProto.ts','src/core/services/videoProtocolParameters.ts','src/core/services/remoteSubmitGuard.ts','src/core/services/apimartVideoInputs.ts']);
 
 function context(options={}){
- const cache=new Map(),events=[],calls=[],controllers=new Map();
+ const cache=new Map(),events=[],calls=[],controllers=new Map(),boardListeners=new Set();
  const state={uploads:0,generations:0,polls:0,revision:1,localBytes:{a:first,b:last},card:structuredClone(card),jobs:[]};
  let settings;
  const board={activeId:'board',nodes:[{id:'a',type:'image',position:{x:0,y:0},data:{src:options.local?'asset:a':first,rev:0}},{id:'b',type:'image',position:{x:0,y:1},data:{src:options.local?'asset:b':last,rev:0}},{id:'consumer',type:'videoGen',position:{x:10,y:0},data:{status:'idle',prompt:initial.prompt,duration:'5',resolution:'720p',aspect:'16:9',useTail:true,refMode:'frame',parallel:1,modelId:'fixture-video::doubao-seedance-2.0-fast-face',...options.data}}],edges:[{id:'ea',source:'a',target:'consumer'},{id:'eb',source:'b',target:'consumer'}],boards:{},archived:{}};
@@ -32,7 +32,7 @@ function context(options={}){
  const boardAST=ts.createSourceFile(boardFile,fs.readFileSync(boardFile,'utf8'),ts.ScriptTarget.Latest,true);const methods=[];
  const findMethod=n=>{if(ts.isPropertyAssignment(n)&&n.name.getText(boardAST)==='updateData'&&ts.isArrowFunction(n.initializer))methods.push(n.initializer);ts.forEachChild(n,findMethod);};findMethod(boardAST);assert.equal(methods.length,1);
  const updateCode=ts.transpileModule('('+methods[0].getText(boardAST)+')',{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText;
- board.updateData=vm.runInNewContext(updateCode,{get:()=>board,set:patch=>Object.assign(board,patch),persist(){state.persistCount=(state.persistCount??0)+1;},compactError:s=>String(s),snapshot(){},snapshotSoft(){},useGenPref:{getState:()=>({remember(){}})},defaultData:()=>({}),Date});
+ board.updateData=vm.runInNewContext(updateCode,{get:()=>board,set:patch=>{Object.assign(board,patch);boardListeners.forEach(fn=>fn(board));},persist(){state.persistCount=(state.persistCount??0)+1;},compactError:s=>String(s),snapshot(){},snapshotSoft(){},useGenPref:{getState:()=>({remember(){}})},defaultData:()=>({}),Date});
  const transport=async(url,init={},opts={})=>{
   init.signal?.throwIfAborted();await opts.dispatchGuard?.beforeDispatch();opts.dispatchGuard?.assertDispatch();init.signal?.throwIfAborted();opts.dispatchGuard?.onDispatch();
   if(url.endsWith('/v1/uploads/images')){
@@ -62,7 +62,7 @@ function context(options={}){
  const load=rel=>{
   rel=rel.replaceAll('\\','/');if(cache.has(rel))return cache.get(rel).exports;
   if(rel==='src/core/services/http.ts')return{xfetch:transport,trimBase:s=>s.replace(/\/+$/,''),readErrorBody:async r=>r.text(),bodyTooLargeHint:()=> 'too large'};
-  if(rel==='src/core/stores/boardStore.ts')return{useBoard:{getState:()=>board},NODE_LABEL:{videoGen:'视频'},outPortType:kind=>kind==='image'?'image':kind==='prompt'?'text':'video'};
+  if(rel==='src/core/stores/boardStore.ts')return{useBoard:{getState:()=>board,subscribe:fn=>{boardListeners.add(fn);return()=>boardListeners.delete(fn)}},NODE_LABEL:{videoGen:'视频'},outPortType:kind=>kind==='image'?'image':kind==='prompt'?'text':'video'};
   if(rel==='src/core/stores/settingsStore.ts')return{useSettings:{getState:()=>({settings})},resolveModelCard:()=>structuredClone(state.card),modelKey:(a,b)=>a+'::'+b};
   if(rel==='src/core/runControl.ts')return{beginTask:(id)=>{events.push('flight');const c=new AbortController();controllers.set(id,c);return c.signal;},taskSignal:id=>controllers.get(id)?.signal,endTask:id=>controllers.delete(id),abortNode:id=>controllers.get(id)?.abort(),acquireSlot:async()=>()=>{},isAbortError:e=>/abort|取消/i.test(e?.name+' '+e?.message)};
   if(rel==='src/core/capability/budget.ts')return{budgetGate:()=>{events.push('budget');return options.block?{block:'预算120已满'}:options.confirm?{confirm:'fixture确认'}:{};}};
@@ -85,7 +85,8 @@ function context(options={}){
   assert.equal((compiled.diagnostics??[]).filter(d=>d.category===ts.DiagnosticCategory.Error).length,0,'源码转译 '+rel);
   const requireLocal=id=>{if(!id.startsWith('.'))return unavailable(id);let n=path.posix.normalize(path.posix.join(path.posix.dirname(rel),id));if(!n.endsWith('.ts'))n+='.ts';return load(n);};
   const sandbox={exports:module.exports,module,require:requireLocal,console:{warn(){},info(){},log(){}},window:{confirm:()=>!options.cancelConfirm},crypto:webcrypto,TextEncoder,TextDecoder,AbortController,AbortSignal,FormData,Headers,Blob,File,Response,URL,Uint8Array,atob,btoa,structuredClone,Date,setTimeout:(fn,ms)=>{if(ms>=10000)return setTimeout(fn,ms);queueMicrotask(fn);return 1;},clearTimeout:id=>{if(id!==1)clearTimeout(id);}};
-  vm.runInNewContext(compiled.outputText,sandbox,{filename:file});return module.exports;
+  // CommonJS VM 不支持 import.meta；保留源模块 URL，未执行的 Worker 工厂仍不能被调用。
+  vm.runInNewContext(compiled.outputText.replaceAll('import.meta.url',JSON.stringify(new URL('file:///'+file.replaceAll('\\','/')).href)),sandbox,{filename:file});return module.exports;
  };
  const presets=load('src/core/protoPresets.ts'),preset={id:'preset-apimart-video',...presets.PROTO_PRESETS.find(p=>p.key==='apimart-video').proto};
  settings={customProtocols:[preset],retry:{submitMax:2,idempotentMax:0,backoffBaseMs:1,backoffMaxMs:1,fallbackVideo:'fallback'}};

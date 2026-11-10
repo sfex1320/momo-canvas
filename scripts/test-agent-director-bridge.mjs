@@ -1,3 +1,4 @@
+const { completeAgentMockExports } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {access,readFile} from 'node:fs/promises';
@@ -15,12 +16,13 @@ const mocks={
  '../directorEngine':`export const approveTake=(pid,sid,tid)=>{const q=globalThis.__agentDirector;const s=q.director.getById(pid).scenes.flatMap(s=>s.segments).find(s=>s.id===sid);s.approvedTakeId=tid;s.takes=s.takes.map(t=>({...t,approved:t.id===tid}));};`,
  '../runner':`export const collectUpstream=()=>({texts:['执行稿'],images:['asset:reference.png'],videos:[],audios:[]});export const collectUpstreamParts=()=>[];`,
  './rework':`export const agentComfyPromptState=()=>{throw Error('此隔离用例使用videoGen；Comfy解析另有真实模块回归')};`,
- '../services/assetFiles':`export const assetUrl=p=>'asset:'+p;export const fetchBytes=async()=>{throw Error('本导演协议用例禁止真实媒体IO');};export const assetToDataUrl=async()=>{throw Error('旧视频用例不得读取Bible图片');};`,
+ '../services/assetFiles':completeAgentMockExports(`export const assetUrl=p=>'asset:'+p;export const fetchBytes=async()=>{throw Error('本导演协议用例禁止真实媒体IO');};export const assetToDataUrl=async()=>{throw Error('旧视频用例不得读取Bible图片');};`,[{name:"localAssetPath",source:"export const localAssetPath=()=>{throw Error(\"隔离测试未覆盖端口：localAssetPath\")};"}]),
  '../services/comfy':`const unavailable=()=>{throw Error('旧视频用例不得进入Comfy服务');};export const analyzeCaps=unavailable,extractAndPruneVariant=unavailable,resolveComfyVariantId=unavailable;`,
  './store':`const q=globalThis.__agentDirector;export const useAgentRuns={getState:()=>({runs:q.runs,loaded:true})};export const loadAgentRuns=async()=>{};export const getAgentRun=id=>{const r=q.runs.find(r=>r.id===id);if(!r)throw Error('运行不存在');return r};export const changeAgentRun=async(id,fn)=>{q.runs=q.runs.map(r=>r.id===id?fn(r):r);await q.onRunSave?.();};`,
  './models':`export const agentFingerprint=v=>JSON.stringify(v);export const safeAgentText=s=>s;`,
  './bridge':`export const agentTaskOutputFingerprint=(_r,t)=>JSON.stringify({data:globalThis.__agentDirector.nodes.find(n=>n.id===t.nodeId)?.data,outputAssetIds:t.outputAssetIds});export const agentTaskSignature=(r,t)=>globalThis.__agentDirector.currentSignatures?.[t.id]??t.attempts[t.attempts.length-1]?.signature;export const collectAgentInputAssetIds=()=>{throw Error('此旧视频兼容用例无正文合同，不得伪造Bible输入');};`,
 };
+
 // 原宿主漏掉生产已使用的deriveTimeline；只补实际源码函数，不替换为空结果或削弱断言。
 const ts=require('typescript'),timelineSource=await readFile('src/core/directorEngine.ts','utf8');
 const timelineAst=ts.createSourceFile('directorEngine.ts',timelineSource,ts.ScriptTarget.Latest,true,ts.ScriptKind.TS);
@@ -28,7 +30,7 @@ const timelineDeclaration=timelineAst.statements.find(node=>ts.isFunctionDeclara
 assert.ok(timelineDeclaration,'生产时间线派生函数缺失');
 mocks['../directorEngine']+='\n'+timelineDeclaration.getText(timelineAst);
 try{
- let api={};try{await access('src/core/agentRuntime/directorBridge.ts');const built=await build({entryPoints:['src/core/agentRuntime/directorBridge.ts'],bundle:true,write:false,platform:'node',format:'cjs',logLevel:'silent',plugins:[{name:'隔离导演宿主',setup(b){b.onResolve({filter:/.*/},a=>Object.hasOwn(mocks,a.path)?{path:a.path,namespace:'host'}:undefined);b.onLoad({filter:/.*/,namespace:'host'},a=>({contents:mocks[a.path],loader:'ts'}));}}]});const m={exports:{}};new Function('module','exports','require',built.outputFiles[0].text)(m,m.exports,require);api=m.exports;}catch(e){if(e.code!=='ENOENT')throw e;}
+ let api={};try{await access('src/core/agentRuntime/directorBridge.ts');const built=await build({logLimit:0,loader:{'.md':'text'},entryPoints:['src/core/agentRuntime/directorBridge.ts'],bundle:true,write:false,platform:'node',format:'cjs',logLevel:'error',plugins:[{name:'隔离导演宿主',setup(b){b.onResolve({filter:/.*/},a=>Object.hasOwn(mocks,a.path)?{path:a.path,namespace:'host'}:undefined);b.onLoad({filter:/.*/,namespace:'host'},a=>({contents:mocks[a.path],loader:'ts'}));}}]});const m={exports:{}};new Function('module','exports','require',built.outputFiles[0].text)(m,m.exports,require);api=m.exports;}catch(e){if(e.code!=='ENOENT')throw e;}
  assert.equal(typeof api.createAgentDirector,'function','缺少原Agent到导演台的受控绑定');
  const reset=()=>{q.nodes=[{id:'node-a',type:'videoGen',position:{x:0,y:0},data:{prompt:'镜头一',duration:'2'}},{id:'node-b',type:'videoGen',position:{x:400,y:0},data:{prompt:'镜头二',duration:'2'}}];q.projects=[];q.flushes=0;q.saveFailure=false;q.onProbe=undefined;q.items=['a','b'].map(id=>({id:'asset-'+id,kind:'video',path:id+'.mp4',boardId:'board',nodeId:'node-'+id,agentRun:{runId:'run',taskId:id,attemptId:'attempt-'+id,version:1,inputAssetIds:[]}}));q.runs=[{id:'run',boardId:'board',revision:1,goal:'两镜小样',summary:'两镜',applied:true,status:'succeeded',mode:'confirm',tasks:['a','b'].map(id=>({id,nodeId:'node-'+id,kind:'videoGen',reviewBeforeAdoption:false,goal:'镜头'+id,agent:'production',data:{duration:'2'},dependsOn:[],inputs:[],status:'succeeded',quality:[{rule:'file',passed:true,evidence:'ok'}],outputAssetIds:['asset-'+id],attempts:[{id:'attempt-'+id,status:'done',signature:'input-'+id,startedAt:1,finishedAt:2}]})),events:[]}];};
  reset();const id=await api.createAgentDirector('run');assert.equal(id,'project');assert.equal(q.runs[0].directorBinding.shots.length,2);assert.ok(q.flushes>0);assert.equal(q.nodes.filter(n=>n.type==='director').length,1);

@@ -7,7 +7,7 @@ import {createHash} from 'node:crypto';
 import {createServer} from './qa/p13-integ-vite.mjs';
 
 const root=process.cwd(),cache=resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p13-link','planar-runtime');
-const out=resolve(process.env.MOMO_QA_OUT??'docs/qa/p13/p13-link'),phase=process.env.MOMO_QA_PHASE??'after';
+const out=resolve(process.env.MOMO_QA_EVIDENCE??process.env.MOMO_QA_OUT??"work/build-cache/qa/test-parts-planar-link-runtime"),phase=process.env.MOMO_QA_PHASE??'after';
 for(const key of ['TEMP','TMP','TMPDIR'])assert.match(process.env[key]??'',/^G:[\\/]/i);
 const require=createRequire(import.meta.url),{chromium}=require(join(process.env.MOMO_QA_NODE_MODULES,'playwright'));
 const fixture=JSON.parse(await readFile('work/build-cache/parts-fixtures/real-20261106/board.fixture.json','utf8'));

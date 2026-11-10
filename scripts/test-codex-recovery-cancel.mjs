@@ -5,7 +5,7 @@ import path from 'node:path';
 import {createRequire} from 'node:module';
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-const [srcArg=process.cwd(),outArg='work/agent-runs/codex-cancel-check',depsArg=process.cwd()]=process.argv.slice(2),src=path.resolve(srcArg),out=path.resolve(outArg),deps=path.resolve(depsArg);
+const [srcArg=process.cwd(),outArg=(process.env.MOMO_QA_EVIDENCE??'work/build-cache/qa/test-codex-recovery-cancel'),depsArg=process.cwd()]=process.argv.slice(2),src=path.resolve(srcArg),out=path.resolve(outArg),deps=path.resolve(depsArg);
 await fs.mkdir(out,{recursive:true});
 const require=createRequire(path.join(deps,'package.json')),{build}=createRequire(require.resolve('vite/package.json'))('esbuild'),ts=require('typescript'),checks=[],commands=[];
 const names=['src/core/codexBridge.ts','src/core/codexRecovery.ts','src-tauri/src/codex_bridge.rs'],sources=Object.fromEntries(await Promise.all(names.map(async p=>[p,await fs.readFile(path.join(src,p),'utf8')]))),sha=s=>createHash('sha256').update(s).digest('hex');

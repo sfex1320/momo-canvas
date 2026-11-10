@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
-import {join,resolve} from 'node:path';
+import {join,resolve,relative} from 'node:path';
 import {createServer} from './qa/p13-integ-vite.mjs';
 const require=createRequire(import.meta.url),runtime=process.env.MOMO_QA_NODE_MODULES;
 assert.ok(runtime,'请指定 MOMO_QA_NODE_MODULES');
 const {chromium}=require(join(runtime,'playwright'));
-const phase=process.env.MOMO_QA_PHASE??'after',root=process.cwd(),cache=resolve('work/build-cache/p11-w4/perf'),evidence=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/parts-workflow-20261104/p11-w4/perf');
+const phase=process.env.MOMO_QA_PHASE??'after',root=process.cwd(),cache=resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p11-w4/perf'),evidence=resolve(process.env.MOMO_QA_EVIDENCE??"work/build-cache/qa/test-parts-perf-runtime");
 await mkdir(cache,{recursive:true});await mkdir(evidence,{recursive:true});
 const harness=`import {createRoot} from 'react-dom/client';
 import {Profiler} from 'react';
@@ -41,13 +41,13 @@ persist:async()=>{const shape=await externalizeToMap(job(),new Map());return new
 `;
 await writeFile(join(cache,'harness.tsx'),harness);await writeFile(join(cache,'index.html'),'<!doctype html><html><head><meta charset="utf-8"/></head><body><div id="root"></div><script type="module" src="./harness.tsx"></script></body></html>');
 const port=Number(process.env.MOMO_QA_PORT??1431),origin=`http://127.0.0.1:${port}`;
-const server=await createServer({configLoader:'runner',root,cacheDir:join(cache,'vite-cache'),server:{host:'127.0.0.1',port,strictPort:true,open:false,hmr:false},logLevel:'error'});
+const server=await createServer({configLoader:'runner',root,cacheDir:join(cache,'vite-cache'),server:{host:'127.0.0.1',port,strictPort:true,open:false,hmr:false,watch:{ignored:['**/work/**','**/docs/**','**/src-tauri/**']}},logLevel:'error'});
 let browser;const errors=[],result={phase,head:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),frames:120,errors,targets:{medianMs:5,heapDeltaBytes:30*1024**2,persistedJobBytes:64*1024}};
 try{
  await server.listen();browser=await chromium.launch({headless:true});const page=await browser.newPage({viewport:{width:1280,height:900}});
  page.on('pageerror',e=>errors.push(e.message));page.on('crash',()=>errors.push('Chromium renderer crash'));page.on('console',m=>{if(m.text().startsWith('拖动帧'))console.log(m.text());});
  await page.route('**/*',r=>r.request().url().startsWith(origin+'/')||/^(data:|blob:)/.test(r.request().url())?r.continue():r.abort());
- await page.goto(origin+'/work/build-cache/p11-w4/perf/index.html',{timeout:120000});await page.waitForFunction(()=>window.perfQA&&document.querySelector('.qe-assemble .btn.primary:not(:disabled)'),{},{timeout:180000});
+ await page.goto(origin+'/'+relative(root,join(cache,'index.html')).replaceAll('\\','/'),{timeout:120000});await page.waitForFunction(()=>window.perfQA&&document.querySelector('.qe-assemble .btn.primary:not(:disabled)'),{},{timeout:180000});
  result.sourceBytes=await page.evaluate(()=>window.perfQA.sourceBytes);assert.ok(result.sourceBytes>=6*1024**2,'3840×2160 噪声 PNG 必须至少 6MB');
  assert.deepEqual(await page.evaluate(()=>window.perfQA.ready()),Array(10).fill(true));assert.equal(await page.evaluate(()=>window.perfQA.current()),true);
  const cdp=await page.context().newCDPSession(page);await cdp.send('HeapProfiler.enable');await cdp.send('HeapProfiler.collectGarbage');result.heapBefore=(await cdp.send('Runtime.getHeapUsage')).usedSize;
@@ -118,14 +118,14 @@ try{
    const board={meta:{id:'legacy-board',name:'旧稿',createdAt:1,updatedAt:1},nodes,edges:[]};
    q.useBoard.setState(s=>({boards:{...s.boards,'legacy-board':board}}));q.useBoard.getState().switchBoard('legacy-board');
    const switchOK=q.useBoard.getState().nodes.every(n=>quickElementReady(n.data.quickElementJob,n.data.quickElementJob.items[0])&&n.data.status==='running');
-   localStorage.setItem('momo:boards.json:v1',JSON.stringify({activeId:'legacy-board',order:['legacy-board'],boards:{'legacy-board':board},archived:{}}));
+   await (await import('/src/core/persist.ts')).saveJSON('boards.json','v1',{activeId:'legacy-board',order:['legacy-board'],boards:{'legacy-board':board},archived:{}},{throwOnError:true});
    await q.useBoard.getState().init();const loadOK=q.useBoard.getState().nodes.every(n=>quickElementReady(n.data.quickElementJob,n.data.quickElementJob.items[0])&&n.data.status==='error');
    q.useBoard.setState({loaded:false});return {importOK,switchOK,loadOK};
   });
   assert.deepEqual(entry,{importOK:true,switchOK:true,loadOK:true});result.integration.push('普通图片与生图结果：片段/.momoflow插入、切换画布、跨进程载入均压缩旧指纹，保留各自running/中断规则');
   assert.deepEqual(errors,[]);
  }
-}catch(e){result.failure=e.message;process.exitCode=1;}finally{
+}catch(e){result.failure=e.stack??e.message;process.exitCode=1;}finally{
  if(browser)await browser.close();await server.close();await writeFile(join(evidence,`perf-${phase}.json`),JSON.stringify(result,null,2));
  console.log(JSON.stringify({...result,frameMs:result.frameMs?{median:result.frameMs.median,max:result.frameMs.max}:undefined},null,2));
 }

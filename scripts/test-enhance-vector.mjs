@@ -6,7 +6,7 @@ import {createRequire} from 'node:module';
 import {pathToFileURL} from 'node:url';
 import {createHash} from 'node:crypto';
 
-const root=process.cwd(),cache=path.resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p15-u6'),evidence=path.resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/p15/u6');
+const root=process.cwd(),cache=path.resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p15-u6'),evidence=path.resolve(process.env.MOMO_QA_EVIDENCE??"work/build-cache/qa/test-enhance-vector");
 for(const key of ['TEMP','TMP','TMPDIR'])process.env[key]=cache;
 process.env.MOMO_QA_CACHE=cache;process.env.MOMO_QA_PORT??='1630';
 await fs.mkdir(cache,{recursive:true});await fs.mkdir(evidence,{recursive:true});

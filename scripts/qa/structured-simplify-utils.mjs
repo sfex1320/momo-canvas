@@ -7,7 +7,7 @@ import {pathToFileURL} from 'node:url';
 import {createRequire} from 'node:module';
 import {build,backend} from '../vector-structured-test-utils.mjs';
 export {backend};
-export const dir='docs/qa/structured-simplify-20261103',cache='work/build-cache/structured-simplify';
+export const dir=process.env.MOMO_QA_EVIDENCE??'work/build-cache/qa/structured-simplify',cache=process.env.MOMO_QA_CACHE??'work/build-cache/structured-simplify';
 await fs.mkdir(dir,{recursive:true});await fs.mkdir(cache,{recursive:true});
 export const names=['duck-192','duck-2880','board-1','board-2','board-3'];
 const entry="export {distanceTransform} from './src/core/vectorRebuild/structured/raster';export {layeredSvg} from './src/core/vectorRebuild/structured/render';export {coreBlackMetrics} from './src/core/vectorRebuild/structured/core';export {svgStructure} from './src/core/vectorRebuild/structured/metrics';export * from './src/core/vectorRebuild/structured/refit';export * from './src/core/vectorRebuild/structured/drawing';export * from './src/core/vectorRebuild/structuredCandidate';";

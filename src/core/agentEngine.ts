@@ -17,6 +17,7 @@ import { useSettings, resolveModelCard } from "./stores/settingsStore";
 import { useAssets } from "./stores/assetStore";
 import { useUi, pushError, toast } from "./stores/uiStore";
 import { useBoard } from "./stores/boardStore";
+import { estimateNodeSize, findNodePlacement, visibleCanvasCenter } from "./nodePlacement";
 import { chatStream } from "./services/llm";
 import { searchContext, webSearchForModel } from "./services/webSearch";
 import { brandPrompt } from "./stores/designStore";
@@ -1154,15 +1155,21 @@ export async function sendSideChat() {
 /** 画布可视区中心（新节点落点）：扣掉标题栏与右侧助手面板，避免节点落在面板底下看不见 */
 export function canvasCenterPos(offsetX = 0, offsetY = 0) {
   const b = useBoard.getState();
-  const vp = b.boards[b.activeId]?.meta.viewport ?? { x: 0, y: 0, zoom: 1 };
-  const tbH = 46; // 标题栏高度（theme.css 的 --tb-h）
-  const panelW = useUi.getState().agentOpen ? Math.min(400, window.innerWidth * 0.92) : 0;
-  const cx = (window.innerWidth - panelW) / 2;
-  const cy = tbH + (window.innerHeight - tbH) / 2;
-  return {
-    x: (cx - vp.x) / vp.zoom + offsetX + Math.random() * 60,
-    y: (cy - vp.y) / vp.zoom + offsetY + Math.random() * 60,
+  const savedViewport = b.boards[b.activeId]?.meta.viewport ?? { x: 0, y: 0, zoom: 1 };
+  // 新空画布可能尚无视图记忆；以当前显示的变换为准，避免沿用错误的零点。
+  const viewportElement = document.querySelector(".react-flow__viewport");
+  const transform = viewportElement ? getComputedStyle(viewportElement).transform : "none";
+  const matrix = transform !== "none" ? new DOMMatrixReadOnly(transform) : null;
+  const vp = matrix && matrix.a > 0 ? { x: matrix.e, y: matrix.f, zoom: matrix.a } : savedViewport;
+  const bounds = document.querySelector(".react-flow")?.getBoundingClientRect();
+  const panelWidth = useUi.getState().agentOpen
+    ? document.querySelector(".agent-panel")?.getBoundingClientRect().width ?? Math.min(400, window.innerWidth * 0.92) : 0;
+  const center = visibleCanvasCenter({ width: window.innerWidth, height: window.innerHeight, panelWidth, bounds });
+  const anchor = {
+    x: (center.x - (bounds?.left ?? 0) - vp.x) / vp.zoom + offsetX,
+    y: (center.y - (bounds?.top ?? 46) - vp.y) / vp.zoom + offsetY,
   };
+  return findNodePlacement({ nodes: b.nodes, anchor, size: estimateNodeSize({ type: "imageGen" }) });
 }
 
 /** 从聊天文本里识别用户点名的画幅（"9:16" / "竖屏" / "1920×1080"），用于一键生图时对齐比例 */

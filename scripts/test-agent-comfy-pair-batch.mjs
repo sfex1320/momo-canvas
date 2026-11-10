@@ -1,8 +1,9 @@
+const { agentEvidenceDir, readAgentFixture } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 // 原preview/controller/批量事务与真实PNG/JSON；仅宿主IO/CAS隔离，0真实模型/网络/App。
 import fs from 'node:fs/promises';import fsSync from 'node:fs';import path from 'node:path';import assert from 'node:assert/strict';import {pathToFileURL} from 'node:url';
-const root=path.resolve(process.argv[2]??process.cwd()),candidate=path.resolve(process.argv[3]??root),dir=path.resolve(process.argv[4]??'work/agent-runs/20261022-comfy-pair-batch/checks');await fs.mkdir(dir,{recursive:true});
-const source=await fs.readFile(path.join(root,'scripts/test-agent-comfy-ordered-input.mjs'),'utf8'),cut=source.indexOf('\nconst tests=[];');assert(cut>0);const host=path.join(dir,'original-comfy-pair-host.mjs');await fs.writeFile(host,source.slice(0,cut)+'\nexport {fixture,api,runtimeHost,signal,png,hash,canonical,globals};\n');
-const {fixture:singleFixture,api,runtimeHost,signal,png,hash,canonical,globals}=await import(pathToFileURL(host).href);
+const root=path.resolve(process.argv[2]??process.cwd()),candidate=path.resolve(process.argv[3]??root),dir=path.resolve(process.argv[4]??agentEvidenceDir('comfy-pair-batch'));await fs.mkdir(dir,{recursive:true});
+const source=await fs.readFile(path.join(root,'scripts/test-agent-comfy-ordered-input.mjs'),'utf8'),cut=source.indexOf('\nconst tests=[];');assert(cut>0);const host=path.join(dir,'original-comfy-pair-host.mjs');await fs.writeFile(host,source.slice(0,cut)+'\nexport {fixture,api,runtimeHost,signal,png,hash,canonical,globals,orderedInEdges};\n');
+const {fixture:singleFixture,api,runtimeHost,signal,png,hash,canonical,globals,orderedInEdges}=await import(pathToFileURL(host).href);
 async function fixture(name){
  const q=await singleFixture(name),folder=path.dirname(q.board.nodes.find(n=>n.id==='x').data.src),task=q.run.tasks[1],node=q.board.nodes.find(n=>n.id===task.nodeId);await fs.writeFile(path.join(folder,'w.png'),png);
  task.kind='comfy';task.dependsOn=[];task.inputs=['w','x'];task.data=structuredClone(q.run.tasks[0].data);node.type='comfy';node.data={...structuredClone(q.board.nodes[0].data),results:['second-retained.png']};

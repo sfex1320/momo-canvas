@@ -1,3 +1,4 @@
+import { assertAgentDerivedFactorTarget, AGENT_DERIVED_OUTPUT_KEYS, isAgentDerivedKind, AGENT_DERIVED_FIELDS, validateAgentDerivedData, resolveAgentEnhanceTarget, assertAgentSeedvrAvailable } from "./derivedTask";
 import { assertAgentTextModelSelection } from "./modelRouting";
 import {agentRunModelsSignature,assertAgentLocalExecutionScopeLive,assertAgentLocalExecutionTasks,assertAgentLocalComfyBudget,assertAgentLocalComfyUpstream,assertAgentLocalComfyPlanInputs} from './localExecutionScope';
 import {assertAgentComfyReachable} from './comfyAvailability';
@@ -33,7 +34,8 @@ import { useSkills } from "../stores/skillStore";
 import { assertAgentSkillSourcesForSubmit } from "./skillContracts";
 import {agentTaskPhysicalSources,agentTaskGroupConfiguration} from './groupInputs';
 
-const outputKeys = new Set(["result", "results", "resultUrl", "resultUrls", "videoResults", "textOut", "textOutEdited", "shots", "fallbackModel", "resultDiagnostics", "picked", "status", "error", "progress", "progressPct", "history", "rev", "inputSig", "name"]);
+const derivedOutputKeys = AGENT_DERIVED_OUTPUT_KEYS;
+const outputKeys = new Set(["agentFactorTarget", ...derivedOutputKeys, "result", "results", "resultUrl", "resultUrls", "videoResults", "textOut", "textOutEdited", "shots", "fallbackModel", "resultDiagnostics", "picked", "status", "error", "progress", "progressPct", "history", "rev", "inputSig", "name"]);
 export function agentTaskNode(run: AgentRuntimeRun, task: AgentRuntimeTask) {
   assertAgentLocalExecutionTasks(run,[task],true);
   const b = useBoard.getState();
@@ -41,6 +43,7 @@ export function agentTaskNode(run: AgentRuntimeRun, task: AgentRuntimeTask) {
   const n = b.nodes.find(n => n.id === task.nodeId);
   if (!n || n.type !== task.kind) throw Error("任务节点已删除、撤销或类型变化，请恢复原节点或重新规划");
   assertAgentLocalExecutionTasks(run,[{...task,data:n.data as Record<string,unknown>}],true);
+  if (task.kind === "enhanceLocal") assertAgentDerivedFactorTarget(n.data);
   if (run.textRouting || task.modelSelection) {
     assertAgentTextModelSelection(run, { ...task, data: n.data as Record<string, unknown> }, agentFingerprint);
     if (run.textRouting?.modelsSignature !== agentModelsSignature()) throw Error("本轮模型配置已变化，禁止恢复时重新选模或调用备用服务");
@@ -50,23 +53,23 @@ export function agentTaskNode(run: AgentRuntimeRun, task: AgentRuntimeTask) {
 export function agentTaskSignature(run: AgentRuntimeRun, task: AgentRuntimeTask, staticTextOverride?: string) {
   const b = useBoard.getState(), n = agentTaskNode(run, task);
   if(staticTextOverride!==undefined&&!['prompt','note'].includes(task.kind))throw Error('只有原静态文本任务允许计算文字版本签名');
-  const data = Object.fromEntries(Object.entries(staticTextOverride===undefined?n.data:{...n.data,text:staticTextOverride}).filter(([k]) => !outputKeys.has(k)));
+  const data = Object.fromEntries(Object.entries(staticTextOverride===undefined?n.data:{...n.data,text:staticTextOverride}).filter(([k]) => !outputKeys.has(k) && !(isAgentDerivedKind(task.kind) && n.data.factor !== undefined && k === "target")));
   return agentFingerprint({ kind: n.type, data, input: collectUpstream(n.id), edges: b.edges.filter(e => e.target === n.id).map(e => [e.source, e.sourceHandle, e.targetHandle]), models: agentRunModelsSignature(run), contentPolicy: run.contentPolicy, ...(task.groupInputs?{groupInputs:agentTaskGroupConfiguration(run,task,b)}:{}), textContractKind: task.textContract?.kind, ...(task.modelSelection ? { modelSelection: task.modelSelection } : {}), ...(agentDesignContractForTask(run, task) ? { designContract: agentDesignContractForTask(run, task), designVariantRework: run.designBinding?.variantRework } : {}), ...(task.textContract?.skillScope ? { skillScope: task.textContract.skillScope } : {}), textRepair: task.textContract?.repair ? { ...task.textContract.repair, sourceResponse: task.attempts.find(a => a.id === task.textContract!.repair!.sourceAttemptId)?.modelResponseText } : undefined,
     template: n.type === "comfy" ? useComfy.getState().templates.find(t => t.id === n.data.templateId) : undefined });
 }
 export function agentTaskConfiguration(run: AgentRuntimeRun, task: AgentRuntimeTask) {
   const b = useBoard.getState(), n = agentTaskNode(run, task);
-  return agentFingerprint({ kind: n.type, data: Object.fromEntries(Object.entries(n.data).filter(([k]) => !outputKeys.has(k))), edges: b.edges.filter(e => e.target === n.id).map(e => [e.source, e.sourceHandle, e.targetHandle]), models: agentRunModelsSignature(run), contentPolicy: run.contentPolicy, ...(task.groupInputs?{groupInputs:agentTaskGroupConfiguration(run,task,b)}:{}), textContractKind: task.textContract?.kind, ...(task.modelSelection ? { modelSelection: task.modelSelection } : {}), ...(agentDesignContractForTask(run, task) ? { designContract: agentDesignContractForTask(run, task), designVariantRework: run.designBinding?.variantRework } : {}), ...(task.textContract?.skillScope ? { skillScope: task.textContract.skillScope } : {}), textRepair: task.textContract?.repair ? { ...task.textContract.repair, sourceResponse: task.attempts.find(a => a.id === task.textContract!.repair!.sourceAttemptId)?.modelResponseText } : undefined, template: n.type === "comfy" ? useComfy.getState().templates.find(t => t.id === n.data.templateId) : undefined,
+  return agentFingerprint({ kind: n.type, data: Object.fromEntries(Object.entries(n.data).filter(([k]) => !outputKeys.has(k) && !(isAgentDerivedKind(task.kind) && n.data.factor !== undefined && k === "target"))), edges: b.edges.filter(e => e.target === n.id).map(e => [e.source, e.sourceHandle, e.targetHandle]), models: agentRunModelsSignature(run), contentPolicy: run.contentPolicy, ...(task.groupInputs?{groupInputs:agentTaskGroupConfiguration(run,task,b)}:{}), textContractKind: task.textContract?.kind, ...(task.modelSelection ? { modelSelection: task.modelSelection } : {}), ...(agentDesignContractForTask(run, task) ? { designContract: agentDesignContractForTask(run, task), designVariantRework: run.designBinding?.variantRework } : {}), ...(task.textContract?.skillScope ? { skillScope: task.textContract.skillScope } : {}), textRepair: task.textContract?.repair ? { ...task.textContract.repair, sourceResponse: task.attempts.find(a => a.id === task.textContract!.repair!.sourceAttemptId)?.modelResponseText } : undefined, template: n.type === "comfy" ? useComfy.getState().templates.find(t => t.id === n.data.templateId) : undefined,
     context: task.inputs.map(id => { const n = b.nodes.find(n => n.id === id); return n ? semanticSignature(n, b.edges) : "missing"; }) });
 }
 export function agentTaskOutputFingerprint(run: AgentRuntimeRun, task: AgentRuntimeTask, staticTextOverride?: string) {
   if(staticTextOverride!==undefined&&!['prompt','note'].includes(task.kind))throw Error('只有原静态文本任务允许计算文字版本指纹');
   const node = agentTaskNode(run, task), d = (staticTextOverride===undefined?node.data:{...node.data,text:staticTextOverride}) as Record<string, unknown>;
-  return agentOutputDataFingerprint(d);
+  return agentOutputDataFingerprint(d, isAgentDerivedKind(task.kind));
 }
 /** 新输出只读预测沿用原完整字段指纹，不能临时改真实board来算。 */
-function agentOutputDataFingerprint(data:Record<string,unknown>){return agentFingerprint(Object.fromEntries(Object.entries(data).filter(([k]) => ["text", "result", "results", "resultUrl", "resultUrls", "videoResults", "textOut", "picked"].includes(k))))}
-export function agentTaskProjectedOutputFingerprint(run:AgentRuntimeRun,task:AgentRuntimeTask,outputs:Record<string,unknown>){return agentOutputDataFingerprint({...agentTaskNode(run,task).data,...outputs})}
+function agentOutputDataFingerprint(data:Record<string,unknown>,derived=false){return agentFingerprint(Object.fromEntries(Object.entries(data).filter(([k]) => ["text", "result", "results", "resultUrl", "resultUrls", "videoResults", "textOut", "picked", ...(derived ? derivedOutputKeys : [])].includes(k))))}
+export function agentTaskProjectedOutputFingerprint(run:AgentRuntimeRun,task:AgentRuntimeTask,outputs:Record<string,unknown>){return agentOutputDataFingerprint({...agentTaskNode(run,task).data,...outputs},isAgentDerivedKind(task.kind))}
 /** 引用图库文件的新图片/角色节点也保留真实资产ID；不把同节点的旧版本全当本轮输入。 */
 export function collectAgentInputAssetIds(run: AgentRuntimeRun, task: AgentRuntimeTask) {
   const input = collectUpstream(task.nodeId), sources = [...input.images, ...input.videos, ...input.audios];
@@ -85,6 +88,12 @@ export async function inspectAgentTask(run: AgentRuntimeRun, task: AgentRuntimeT
   if (actual.length !== expected.length || expected.some(id => !actual.includes(id))) throw Error("节点依赖连线已改变，请重新规划或恢复原连线");
   if (["imageGen", "videoGen"].includes(task.kind) && (Number(d.parallel ?? 1) !== 1 || task.kind === "videoGen" && Number(d.count ?? 1) !== 1)) throw Error("自主任务保持单路执行，视频仍每节点单份，请恢复数量和并行参数");
   assertAgentStepSourceReadiness(run,task,useAgentRuns.getState().runs,useBoard.getState());
+  if (isAgentDerivedKind(task.kind)) {
+    validateAgentDerivedData(task.kind, Object.fromEntries(Object.entries(d).filter(([key]) => AGENT_DERIVED_FIELDS[task.kind as 'enhanceLocal' | 'vectorize'].includes(key) && !(d.factor !== undefined && key === 'target'))));
+    const images = collectUpstream(node.id).images;
+    if (images.length !== 1) throw Error('派生任务须连接唯一实际图片，ComfyUI文本/视频输出不能作为图片');
+    if (task.kind === 'enhanceLocal') { const size = await imageDims(images[0]); if (!size) throw Error('无法读取派生源图'); resolveAgentEnhanceTarget(d, size); }
+  }
   const currentTask = { ...task, data: d };
   const model = inspectAgentModel(currentTask);
   if (task.kind === "comfy" && !useComfy.getState().templates.some(t => t.id === d.templateId)) throw Error("ComfyUI 模板已不存在");
@@ -106,7 +115,7 @@ function prepareAgentNodes(run: AgentRuntimeRun) {
   const b = useBoard.getState();
   assertPlanContext({ boardId: run.boardId, signatures: run.contextSignatures ?? {} }, b.activeId, b.nodes, b.edges);
   if (run.modelsSignature !== agentRunModelsSignature(run)) throw Error("规划后模型配置发生变化，请重新规划");
-  const nodes: WirePlan["nodes"] = run.tasks.map(t => ({ ref: t.id, kind: t.kind, note: t.goal, data: { ...t.data, ...(t.kind === "imageGen" ? { count: t.data.count ?? 1, parallel: 1 } : {}), status: "idle" } }));
+  const nodes: WirePlan["nodes"] = run.tasks.map(t => ({ ref: t.id, kind: t.kind, note: t.goal, data: { ...t.data, ...(t.kind === "enhanceLocal" && t.data.factor !== undefined ? { agentFactorTarget: defaultData("enhanceLocal").target } : {}), ...(t.kind === "imageGen" ? { count: t.data.count ?? 1, parallel: 1 } : {}), status: "idle" } }));
   const existingRefs = Object.fromEntries(Object.keys(run.contextSignatures ?? {}).map(id => [id, id]));
   const edges: WirePlan["edges"] = run.tasks.flatMap(t => [...t.dependsOn, ...t.inputs].map(from => {
     const source = run.tasks.find(n => n.id === from), old = b.nodes.find(n => n.id === from);
@@ -165,6 +174,10 @@ export async function executeAgentTask(run: AgentRuntimeRun, task: AgentRuntimeT
       await assertAgentComfyReachable(host,pingComfy,assertCurrent);
       assertAgentLocalComfyBudget(getAgentRun(run.id),'before-intent',task.id);
     }
+    if (task.kind === 'enhanceLocal' && node.data.engine === 'seedvr') {
+      const { readAgentSeedvrAvailability } = await import('./derivedAvailability');
+      assertAgentSeedvrAvailable(await readAgentSeedvrAvailability(useSettings.getState().settings.comfy.host, signal)); assertCurrent();
+    }
     const imageRequests = await beforeSubmit(textRequest);
     if(task.kind==='comfy')assertAgentLocalComfyBudget(getAgentRun(run.id),'after-intent',task.id);
     await verifyAgentTaskInputBinding(run.id, signal, task.id); assertCurrent();
@@ -213,6 +226,10 @@ export async function reviewAgentOutputs(run: AgentRuntimeRun, task: AgentRuntim
   };
   verify();
   const quality: AgentStepResult["quality"] = [{ rule: "fresh-output", passed: result.outputs.length > 0, evidence: "由本轮严格单步执行器返回，未采用节点旧 done" }];
+  if (isAgentDerivedKind(task.kind)) {
+    const { reviewAgentDerivedOutput } = await import('./derivedOutputHost');
+    return reviewAgentDerivedOutput({ run: getAgentRun(run.id), task: getAgentRun(run.id).tasks.find(t => t.id === task.id)!, node: agentTaskNode(run, task), result: { ...result, quality }, assets, source: collectUpstream(task.nodeId).images[0], signature, outputFingerprint, verify, signal });
+  }
   const media = task.kind === "imageGen" || task.kind === "videoGen";
   quality.push({ rule: "asset-registration", passed: !media || assets.length > 0 && assets.every(Boolean), evidence: media ? `本轮原图库登记 ${assets.filter(Boolean).length} 项` : "文本保存在原节点；ComfyUI 媒体逐项核验" });
   if (task.kind === "imageGen") {

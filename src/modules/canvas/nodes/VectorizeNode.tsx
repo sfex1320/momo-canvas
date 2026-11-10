@@ -1,4 +1,3 @@
-import { migrateLegacyVectorize } from '../../../core/vectorRebuild/legacy';
 import { pushError } from '../../../core/stores/uiStore';
 import { errMsg } from '../../../core/utils';
 /**
@@ -61,7 +60,7 @@ export const VectorizeNode = memo(function VectorizeNode({ id, data, selected }:
           </div>
         )}
       </div>
-      <button className="btn sm nodrag" disabled={running} title="建立独立图片草稿，原节点保留；可一步撤销新增草稿" onClick={() => void migrateLegacyVectorize(id).catch(e => pushError("打开矢量重建", errMsg(e)))}>在矢量重建中打开</button>
+      <button className="btn sm nodrag" disabled={running} title="建立独立图片草稿，原节点保留；可一步撤销新增草稿" onClick={() => void import("../../../core/vectorRebuild/legacy").then(m => m.migrateLegacyVectorize(id)).catch(e => pushError("打开矢量重建", errMsg(e)))}>在矢量重建中打开</button>
       <PortIn />
     </NodeShell>
   );

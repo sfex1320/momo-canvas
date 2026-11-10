@@ -3,22 +3,22 @@ import { createRequire } from "node:module";
 import { mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { buildSync } from "../node_modules/.pnpm/esbuild@0.28.1/node_modules/esbuild/lib/main.js";
+import * as esbuild from "../node_modules/.pnpm/esbuild@0.28.1/node_modules/esbuild/lib/main.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const outDir = resolve(root, process.env.VECTOR_VISIBILITY_EVIDENCE_DIR ?? "work/agent-runs/20261027-vector-reference-production/t3a/.build");
+const outDir = resolve(root, process.env.MOMO_QA_EVIDENCE ?? process.env.VECTOR_VISIBILITY_EVIDENCE_DIR ?? "work/agent-runs/20261027-vector-reference-production/t3a/.build");
 mkdirSync(outDir, { recursive: true });
 const outfile = resolve(outDir, "projectiveVisibility.mjs");
-buildSync({ entryPoints: [resolve(root, "src/core/vectorRebuild/projectiveVisibility.ts")], outfile,
+await esbuild.build({ entryPoints: [resolve(root, "src/core/vectorRebuild/projectiveVisibility.ts")], outfile,
   bundle: true, format: "esm", platform: "node", target: "node20", logLevel: "warning" });
 const visibility = await import(`${pathToFileURL(outfile).href}?t=${Date.now()}`);
 const { buildProjectiveVisibility } = visibility;
 const faceModule = resolve(outDir, "projectiveFaces.mjs");
-buildSync({ entryPoints: [resolve(root, "src/core/vectorRebuild/projectiveFaces.ts")], outfile: faceModule,
+await esbuild.build({ entryPoints: [resolve(root, "src/core/vectorRebuild/projectiveFaces.ts")], outfile: faceModule,
   bundle: true, format: "esm", platform: "node", target: "node20", logLevel: "warning" });
 const { buildProjectiveFaceScene } = await import(`${pathToFileURL(faceModule).href}?t=${Date.now()}`);
 const auditModule = resolve(outDir, "svgAudit.mjs");
-buildSync({ entryPoints: [resolve(root, "src/core/vectorRebuild/svgAudit.ts")], outfile: auditModule,
+await esbuild.build({ entryPoints: [resolve(root, "src/core/vectorRebuild/svgAudit.ts")], outfile: auditModule,
   bundle: true, format: "esm", platform: "node", target: "node20", logLevel: "warning" });
 const { auditSvg } = await import(`${pathToFileURL(auditModule).href}?t=${Date.now()}`);
 
@@ -429,7 +429,7 @@ await test("隔离Chrome实际PNG/Alpha与向量oracle逐样本一致", async ()
   artifacts.renderer = [];
   try {
     const page = context.pages()[0] ?? await context.newPage();
-    const auditBrowserBuild = buildSync({ entryPoints: [resolve(root, "src/core/vectorRebuild/svgAudit.ts")],
+    const auditBrowserBuild = await esbuild.build({ entryPoints: [resolve(root, "src/core/vectorRebuild/svgAudit.ts")],
       bundle: true, write: false, platform: "browser", format: "iife", globalName: "vectorAudit", logLevel: "warning" });
     await page.addScriptTag({ content: auditBrowserBuild.outputFiles[0].text });
     artifacts.legacyAudit = await page.evaluate((svg) => globalThis.vectorAudit.auditSvg(svg), artifacts.browserAuditSvg);

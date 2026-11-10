@@ -5,7 +5,7 @@ import {mkdir,writeFile} from 'node:fs/promises';
 const require=createRequire(import.meta.url),{createCanvas,loadImage}=require(join(process.env.MOMO_QA_NODE_MODULES,'@napi-rs/canvas'));
 const {build}=createRequire(require.resolve('vite/package.json'))('esbuild');
 const built=await build({entryPoints:['src/core/poster/originalSplit.ts'],bundle:true,platform:'node',format:'cjs',write:false});
-await mkdir('node_modules/.cache/poster-qa',{recursive:true});const path=resolve('node_modules/.cache/poster-qa/original.cjs');await writeFile(path,built.outputFiles[0].contents);
+await mkdir((process.env.MOMO_QA_CACHE??'work/build-cache/qa/test-poster-original-split')+"/",{recursive:true});const path=resolve((process.env.MOMO_QA_CACHE??'work/build-cache/qa/test-poster-original-split')+"/original.cjs");await writeFile(path,built.outputFiles[0].contents);
 const {splitOriginalText,posterTextMask,textRepairPadding}=require(path),r={createCanvas,loadImage};
 const source=createCanvas(100,100),sc=source.getContext('2d');sc.fillStyle='white';sc.fillRect(0,0,100,100);sc.fillStyle='red';sc.fillRect(20,20,30,10);
 const job={sourceSrc:source.toDataURL('image/png'),sourceSize:{width:100,height:100},sourceHash:'original',texts:[{id:'t',confirmed:true,confirmedText:'测试',sourceBox:[18,18,34,14],sourcePolygon:[[18,18],[52,18],[52,32],[18,32]]}]};

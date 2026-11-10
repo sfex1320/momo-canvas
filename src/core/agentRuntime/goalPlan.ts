@@ -1,3 +1,5 @@
+import { isAgentDerivedKind } from "./derivedTask";
+import { agentDerivedEvidenceCurrent } from "./derivedQuality";
 import {assertAgentLocalExecutionTasks,agentLocalExecutionKindAllowed,agentLocalExecutionHasImageProof} from './localExecutionScope';
 import {agentGoalContinuationBounds,closeAgentGoalContinuationWindow} from './goalContinuationWindow';
 import {validateAgentGoalDeliveryFinalization,preserveUnfinishedAgentGoalDelivery} from './goalDeliveryProtocol';
@@ -35,7 +37,7 @@ export function assertAgentGoalTaskScope(run: Pick<AgentRuntimeRun, "goal" | "qu
   const prohibited = agentGoalProhibitedKinds([run.localExecutionScope?.originalGoal??run.goal, ...run.questions.filter(q => q.answer).map(q => q.answer!)].join("\n"));
   if(tasks.some(t=>!agentLocalExecutionKindAllowed(run,t.kind)))throw Error('本目标不允许该生成种类');
   if(run.localExecutionScope)for(const t of tasks.filter(t=>t.data))assertAgentLocalExecutionTasks(run,[t as Pick<AgentTaskDraft,'kind'|'data'>]);
-  if (tasks.some(t => t.kind === "imageGen" && prohibited.has("image") || t.kind === "videoGen" && prohibited.has("video") || t.kind === "comfy" && (prohibited.has("image") || prohibited.has("video")&&!agentLocalExecutionHasImageProof(run)))) throw Error("原目标或真实补答明确禁止该媒体生成，未规划、落图或提交");
+  if (tasks.some(t => t.kind === "imageGen" && prohibited.has("image") || t.kind === "videoGen" && prohibited.has("video") || t.kind === "comfy" && (prohibited.has("image") || prohibited.has("video")&&!agentLocalExecutionHasImageProof(run)) || isAgentDerivedKind(t.kind) && prohibited.has("image") && prohibited.has("video"))) throw Error("原目标或真实补答明确禁止该媒体生成，未规划、落图或提交");
 }
 
 /** 本地提取原文中可核对的下限；语义拆解另由首轮总控冻结，二者取并集。 */
@@ -52,6 +54,7 @@ export function inferAgentGoalDeliverables(goal: string): AgentGoalDeliverable[]
   const count = (fragment: string, unit: RegExp) => { const m = fragment.match(unit); if (!m) return 1; return Number(m[1]) || cn[m[1]] || 1; };
   for (const [index, clause] of positive.entries()) {
     if (/图片|图像|海报|关键帧|参考图|生图|张.*图/.test(clause) && /生成|制作|绘制|画|设计|产出|提供|交付|生图/.test(clause)) add(rows.some(r => r.kind === "image") ? `images-${index}` : "images", clause, "image", clause, count(clause, /([0-9]+|[一二两三四五六七八九十])\s*(?:张|幅|个|套)/));
+    if (/放大|矢量化|转(?:为|成)?矢量/.test(clause)) add(`derived-${index}`, clause, "image", clause);
     if (/视频|影片|短片|成片/.test(clause) && /生成|制作|合成|导出|提供|交付|剪辑/.test(clause)) add(rows.some(r => r.kind === "video") ? `videos-${index}` : "videos", clause, "video", clause, count(clause, /([0-9]+|[一二两三四五六七八九十])\s*(?:段|个|条|部)/));
     if (/排版|整理.*画布|布局|画布.*整理/.test(clause)) add(`layout-${index}`, clause, "layout", clause, 1, /整个画布|全画布|全部画布/.test(clause) ? "board" : "task");
   }
@@ -125,6 +128,7 @@ export function appendAgentGoalPlan(run: AgentRuntimeRun, drafts: AgentTaskDraft
 
 function taskEvidence(task: AgentRuntimeTask): boolean {
   if (task.status !== "succeeded" || !task.outputFingerprint) return false;
+  if (isAgentDerivedKind(task.kind)) return task.outputAssetIds.length > 0 && !!task.attempts[task.attempts.length - 1]?.derived;
   if (["imageGen", "videoGen", "comfy"].includes(task.kind)) return task.outputAssetIds.length > 0;
   if (task.kind === "llmText") return !!task.attempts.some(a => a.status === "done" && !!a.textOutput?.trim()) || !!task.acceptedStaticText?.text.trim();
   return true;
@@ -158,6 +162,7 @@ export function verifyAgentGoalCompletion(run: AgentRuntimeRun, coverage: AgentG
     if (!row.taskIds.length && !(overall && reused.length || ['assets', 'image'].includes(requirement.kind ?? '') && exactReuse && reused.length || requirement.kind === 'layout' && (reused.length||referencedLayout))) return { ok: false, reason: '交付条目缺少真实任务、明确原样复用或真实排版采用回执' };
     if(row.taskIds.some(id=>isAgentTaskDisposed(run,id)))return{ok:false,reason:"永久封存任务不能采用为交付证据"};
     const tasks = row.taskIds.map(id => run.tasks.find(t => t.id === id));
+    if (tasks.some(t => t && isAgentDerivedKind(t.kind) && !agentDerivedEvidenceCurrent(run, t))) return { ok: false, reason: "派生交付缺少当前同源确定性校验回执" };
     if (tasks.some(t => !t || !taskEvidence(t!))) return { ok: false, reason: `交付项 ${row.deliverableId} 缺少真实成功节点产物` };
     if ((row.deliverableId === "full-goal" || requirement.kind === 'delivery') && !reused.length && tasks.every(t => t!.kind === "prompt" || t!.kind === "note")) return { ok: false, reason: "原始目标不能由静态任务清单自证完成" };
     const reuseKind = requirement.kind === 'image' ? 'image' : expectedReusedAssetKind(requirement.sourceText ?? '');
@@ -167,7 +172,7 @@ export function verifyAgentGoalCompletion(run: AgentRuntimeRun, coverage: AgentG
       if (assets.size < (requirement.minCount ?? 1)) return { ok: false, reason: '资产产物要求缺少真实登记产物，不能由任意正文假覆盖' };
     }
     if (requirement.kind === "image" || requirement.kind === "video") {
-      const assets = new Set(tasks.filter(t => requirement.kind === "image" ? t!.kind === "imageGen" || t!.kind === "comfy" : t!.kind === "videoGen" || t!.kind === "comfy").flatMap(t => t!.outputAssetIds.filter(id => t!.attempts.some(a => a.status === "done" && a.assetIds?.includes(id)))));
+      const assets = new Set(tasks.filter(t => requirement.kind === "image" ? t!.kind === "imageGen" || t!.kind === "comfy" || isAgentDerivedKind(t!.kind) : t!.kind === "videoGen" || t!.kind === "comfy").flatMap(t => t!.outputAssetIds.filter(id => t!.attempts.some(a => a.status === "done" && a.assetIds?.includes(id)))));
       if (requirement.kind === 'image' && exactReuse) reused.filter(r => r.kind === 'image').forEach(r => assets.add(r.assetId));
       if (assets.size < (requirement.minCount ?? 1)) return { ok: false, reason: `交付项 ${requirement.id} 缺少至少${requirement.minCount ?? 1}份真实${requirement.kind}产物` };
     }

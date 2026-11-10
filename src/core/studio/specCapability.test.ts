@@ -1,9 +1,14 @@
+// 直接执行时先注册项目 TS/Vite 资源加载器，再加载真实模块；不替换产品逻辑。
+import {register} from 'node:module';
+import {pathToFileURL as qaFileURL} from 'node:url';
+// 原测试也会被 esbuild 打包到临时目录，加载器位置仍以工作区为准。
+register(qaFileURL(process.cwd()+'/scripts/ts-resolve-hook.mjs'));
 /**
  * specCapability 快测（node --experimental-strip-types 直跑）
  * 覆盖：specCapabilityFor（配方快照 + 协议能力合成）/ mergeAdapterReport（适配器真实上报合并——
  * Take 的 applied 只保留真实发送项，内部钳制与未应用项进 adjustments）/ mergeComfySpecReport（无入口转 adjustment）。
  */
-import { specCapabilityFor, mergeAdapterReport, mergeComfySpecReport } from "./specCapability.ts";
+const {specCapabilityFor,mergeAdapterReport,mergeComfySpecReport}=await import("./specCapability.ts");
 import type { ResolvedVideoSpec } from "../types.ts";
 
 let failed = 0;

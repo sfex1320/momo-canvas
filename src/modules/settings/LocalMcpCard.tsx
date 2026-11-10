@@ -8,6 +8,16 @@ import { compactError } from "../../core/errorText";
 import { SecHelp } from "./shared";
 const STATUS = { awaiting_review: "待审阅", running: "运行中", done: "完成", error: "失败", cancelled: "已取消" };
 
+function processingResultSummary(result: unknown) {
+  if (!result || typeof result !== "object") return "";
+  const value = result as Record<string, unknown>;
+  if (value.type !== "enhanceLocal" && value.type !== "vectorize") return "";
+  const dimensions = value.dimensions as { width?: number; height?: number } | undefined;
+  return [value.type === "vectorize" ? "已生成 SVG 资产" : "已生成放大图片",
+    dimensions?.width && dimensions.height ? `实际尺寸 ${dimensions.width}×${dimensions.height}` : "",
+    typeof value.report === "string" ? value.report : ""].filter(Boolean).join(" · ");
+}
+
 export function LocalMcpCard() {
   const mcp = useSettings(s => s.settings.mcp), update = useSettings(s => s.update);
   const runtime = useLocalMcpRuntime(), tasks = useLocalMcpTasks(s => s.tasks);
@@ -33,7 +43,7 @@ export function LocalMcpCard() {
   const statusBadge = <span className={`set-badge ${runtime.state === "running" ? "ok" : runtime.state === "error" ? "warn" : "dim"}`}>{runtime.state === "running" ? `${runtime.info?.toolCount ?? 0} 个工具 · 已就绪` : runtime.state === "starting" ? "启动中" : runtime.state === "error" ? "启动失败" : runtime.state === "unavailable" ? "需桌面版" : "已关闭"}</span>;
   return <SetCard title="本机 MCP 服务" badge={statusBadge} className="local-mcp-card"
     desc="让同一台电脑上的外部 Agent 连接 MOMO：开启服务 → 复制连接指令 → 粘贴给 Agent。"
-    help="开启后复制连接指令，交给同一台电脑上的 Agent 帮你添加 MCP；也可以在客户端的 MCP 设置里粘贴专用配置。若客户端需要刷新或重开会话，按其提示完成。独立连接密钥由软件填写，无需模型 API 密钥。写入和生成须在这里审阅，既有预算仍然生效；关闭会取消本轮外部任务，重启后不自动续跑。">
+    help="开启后复制连接指令，交给同一台电脑上的 Agent 帮你添加 MCP；也可以在客户端的 MCP 设置里粘贴专用配置。若客户端需要刷新或重开会话，按其提示完成。独立连接密钥由软件填写，无需模型 API 密钥。支持本地放大与智能矢量，需连接图片；SeedVR2 需要本机 ComfyUI，付费方式需在 MOMO 内手动运行。写入和生成须在这里审阅，既有预算仍然生效；关闭会取消本轮外部任务，重启后不自动续跑。">
     <SetRow label="允许外部 Agent 连接">
       <Switch label="允许外部 Agent 连接" on={mcp.localServer.enabled} onChange={enabled => update("mcp", { ...mcp, localServer: { ...mcp.localServer, enabled } })} />
     </SetRow>
@@ -60,6 +70,7 @@ export function LocalMcpCard() {
     {visibleTasks.map(task => <div className="local-mcp-task" key={task.taskId}>
       <div className="local-mcp-row"><strong>{task.title}</strong><span className={`set-badge ${task.status === "done" ? "ok" : task.status === "error" ? "warn" : "dim"}`}>{STATUS[task.status]}</span></div>
       <div className="set-hint">{task.review}</div><div className="set-hint">画布 {task.boardId}{task.projectId ? ` · 项目 ${task.projectId}` : ""}</div>
+      {task.status === "done" && processingResultSummary(task.result) ? <div className="set-hint">{processingResultSummary(task.result)}</div> : null}
       <details><summary>查看任务参数</summary><pre>{JSON.stringify(task.args, null, 2)}</pre></details>
       {task.error && <div className="set-hint warn">{task.error}</div>}
       <div className="local-mcp-row">

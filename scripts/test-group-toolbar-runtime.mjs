@@ -4,10 +4,10 @@ import {createRequire} from 'node:module';
 import {mkdir,writeFile,readFile} from 'node:fs/promises';
 import {resolve,join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {createServer,transformWithEsbuild} from 'vite';
+import {createServer,transformWithEsbuild} from './qa/p13-integ-vite.mjs';
 
 const require=createRequire(import.meta.url),root=process.cwd();
-export const temp=resolve('work/build-cache/p11-w3'),evidence=resolve('docs/qa/group-toolbar-20261105');
+export const temp=resolve(process.env.MOMO_QA_CACHE??'work/build-cache/qa/group-toolbar'),evidence=resolve(process.env.MOMO_QA_EVIDENCE??temp);
 export const {chromium}=require(join(process.env.MOMO_QA_NODE_MODULES??'C:/Users/96311/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules','playwright'));
 const harness=`import '@xyflow/react/dist/style.css';import {createRoot} from 'react-dom/client';
 import {ReactFlow,ReactFlowProvider} from '@xyflow/react';
@@ -34,7 +34,7 @@ window.groupToolbarQA={board:useBoard,select(id){useBoard.setState(s=>({nodes:s.
 export async function createQaServer({baseline,cache='toolbar-vite'}={}){
  await mkdir(temp,{recursive:true});
  const allowed=['src/modules/canvas/nodes/GroupNode.tsx','src/modules/canvas/nodes/ImageNode.tsx','src/modules/canvas/NodeShell.tsx','src/modules/canvas/canvas.css','src/ui/PopSelect.tsx'];
- const server=await createServer({root,configFile:false,cacheDir:join(temp,cache),optimizeDeps:{entries:['scripts/qa/group-interactions.html','scripts/qa/canvas-hotkeys.html']},logLevel:'error',server:{host:'::1',port:1433,strictPort:true,hmr:false,open:false,watch:{ignored:['**/work/**','**/docs/**','**/src-tauri/**']}},plugins:[{
+ const server=await createServer({root,configFile:false,cacheDir:join(temp,cache),optimizeDeps:{entries:['scripts/qa/group-interactions.html','scripts/qa/canvas-hotkeys.html']},logLevel:'error',server:{host:'::1',port:Number(process.env.MOMO_QA_PORT??1960),strictPort:true,hmr:false,open:false,watch:{ignored:['**/work/**','**/docs/**','**/src-tauri/**']}},plugins:[{
   name:'group-toolbar-fixture',enforce:'pre',configureServer(s){s.middlewares.use((req,res,next)=>{if(req.url?.split('?')[0]!=='/group-toolbar.html')return next();res.setHeader('Content-Type','text/html');res.end('<!doctype html><html data-theme="dark" lang="zh-CN"><meta charset="utf-8"><style>html,body,#root{width:100%;height:100%;margin:0}body{background:var(--bg-canvas)}</style><body><div id="root"></div><script type="module" src="/group-toolbar.tsx"></script></body></html>');});},
   resolveId(id){if(id==='/group-toolbar.tsx')return '\0group-toolbar.tsx';},
   async load(id){if(id==='\0group-toolbar.tsx')return harness;if(baseline){const rel=id.replaceAll('\\','/').slice(root.replaceAll('\\','/').length+1);if(allowed.includes(rel))return readFile(join(baseline,rel),'utf8');}},
@@ -46,7 +46,7 @@ export async function createQaServer({baseline,cache='toolbar-vite'}={}){
 async function main(){
  await mkdir(evidence,{recursive:true});
  const server=await createQaServer(),browser=await chromium.launch({headless:true}),page=await browser.newPage({viewport:{width:1420,height:950}});
- const errors=[],checks=[],result={checks,errors,themes:[],port:1433};
+ const errors=[],checks=[],result={checks,errors,themes:[],port:Number(process.env.MOMO_QA_PORT??1960)};
  page.on('pageerror',e=>errors.push(e.message));
  const check=(name,actual,expected)=>{checks.push({name,actual,expected,passed:JSON.stringify(actual)===JSON.stringify(expected)});assert.deepEqual(actual,expected,name);};
  const style=locator=>locator.evaluate(el=>{const s=getComputedStyle(el),r=el.getBoundingClientRect();return {height:s.height,width:s.width,minHeight:s.minHeight,border:s.borderWidth,radius:s.borderRadius,background:s.backgroundColor,padding:s.padding,gap:s.gap,fontSize:s.fontSize,fontWeight:s.fontWeight,backdrop:s.backdropFilter,shadow:s.boxShadow,opacity:s.opacity,pointerEvents:s.pointerEvents,x:r.x,y:r.y,w:r.width,h:r.height};});
@@ -54,7 +54,7 @@ async function main(){
  const opacity=id=>head(id).evaluate(el=>getComputedStyle(el).opacity);
  const pause=()=>page.waitForTimeout(240);
  try{
-  await page.goto('http://[::1]:1433/group-toolbar.html',{waitUntil:'networkidle',timeout:120000});
+  await page.goto(`http://[::1]:${process.env.MOMO_QA_PORT??1960}/group-toolbar.html`,{waitUntil:'networkidle',timeout:120000});
   await page.waitForFunction(()=>window.groupToolbarQA&&document.querySelectorAll('.mnode').length===4);await pause();await page.mouse.move(1400,820);
   const group=page.locator('[data-id="layers"] .group-node'),bar=group.locator('.gn-actions'),reference=page.locator('[data-id="reference"] .mnode-toolbar');
   check('组工具条复用标准容器',await bar.evaluate(el=>el.classList.contains('mnode-toolbar')),true);

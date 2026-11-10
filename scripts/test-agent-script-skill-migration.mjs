@@ -19,7 +19,7 @@ description: 目标需要生成剧本、角色设定、场景或镜头文本时�
 
 修改第三镜时仅重写该镜及确有连续性影响的后续镜头，列明影响理由；保留其余镜头内容。输出作品正文和必要结构数据，不输出私有思维过程。
 `;
-const built=await build({stdin:{contents:`export * from ${JSON.stringify(source('src/core/skillCatalog.ts'))};export * from ${JSON.stringify(source('src/core/agentRuntime/skillSeeds.ts'))};`,resolveDir:root},bundle:true,write:false,platform:'node',format:'cjs',logLevel:'silent',plugins:[{name:'真实Skill原文与镜像依赖',setup(b){
+const built=await build({logLimit:0,loader:{'.md':'text'},stdin:{contents:`export * from ${JSON.stringify(source('src/core/skillCatalog.ts'))};export * from ${JSON.stringify(source('src/core/agentRuntime/skillSeeds.ts'))};`,resolveDir:root},bundle:true,write:false,platform:'node',format:'cjs',logLevel:'error',plugins:[{name:'真实Skill原文与镜像依赖',setup(b){
  b.onResolve({filter:/\?raw$/},a=>{const file=resolve(a.resolveDir,a.path.slice(0,-4));return {path:existsSync(file)?file:join(root,relative(checkout,file)),namespace:'raw'};});
  b.onLoad({filter:/.*/,namespace:'raw'},async a=>({contents:await readFile(a.path,'utf8'),loader:'text'}));
  b.onResolve({filter:/.*/},a=>{

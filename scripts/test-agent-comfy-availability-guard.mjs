@@ -1,3 +1,4 @@
+const { withAgentSignatureMock } = await import('file:///' + process.cwd().replaceAll('\\','/') + '/scripts/qa/agent-test-support.mjs');
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {readFileSync} from 'node:fs';
@@ -7,7 +8,7 @@ const root=process.cwd(),require=createRequire(resolve(root,'package.json')),{bu
 globalThis.fetch=()=>{throw Error('禁止真实网络');};
 let checks=0;
 async function test(name,fn){await fn();checks++;console.log(`PASS ${name}`);}
-const mocks={
+const mocks=withAgentSignatureMock({
  './store':'export const getAgentRun=()=>{throw Error("未指定run")};export const changeAgentRun=async()=>{};export const loadAgentRuns=async()=>{};export const useAgentRuns={getState:()=>({runs:[]})};',
  './bridge':'export const agentTaskSignature=()=>"input";export const agentTaskOutputFingerprint=()=>"output";',
  './models':'export const agentFingerprint=JSON.stringify;export const agentModelsSignature=()=>"models";export const exactAgentModel=()=>({});',
@@ -23,10 +24,10 @@ const mocks={
  '../services/comfy':'export const queryComfyJob=async()=>{throw Error("禁止真实网络")};export const pingComfy=async()=>{throw Error("未注入探活")};',
  './runtime':'export const reworkAgentTask=async()=>{throw Error("禁止真实运行")};export const recoverAgentComfyTask=async()=>{throw Error("禁止真实恢复")};',
  './goalSupervisorHost':'export const continueAgentGoalSupervision=async()=>{throw Error("禁止真实总控")};',
-};
+});
 const hostDir=resolve(root,'src/core/agentRuntime'),boundaries=new Map(Object.entries(mocks).map(([p,contents])=>[resolve(hostDir,p),contents]));
 async function bundle(contents,isolated=false){
- const built=await build({stdin:{contents,resolveDir:root},bundle:true,platform:'node',format:'cjs',write:false,logLevel:'silent',plugins:isolated?[{name:'隔离生命周期外部边界',setup(b){
+ const built=await build({logLimit:0,loader:{'.md':'text'},stdin:{contents,resolveDir:root},bundle:true,platform:'node',format:'cjs',write:false,logLevel:'error',plugins:isolated?[{name:'隔离生命周期外部边界',setup(b){
   b.onResolve({filter:/^\./},a=>{const path=resolve(a.resolveDir,a.path).replace(/\.tsx?$/,'');return boundaries.has(path)&&(!path.endsWith('modelMeta')||a.importer.replaceAll('\\','/').endsWith('/goalLifecycleHost.ts'))?{path,namespace:'boundary'}:undefined;});
   b.onLoad({filter:/.*/,namespace:'boundary'},a=>({contents:boundaries.get(a.path),loader:'js',resolveDir:hostDir}));
  }}]:[]});

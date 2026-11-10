@@ -13,9 +13,7 @@ const mocks={
   uiStore:'export const useUi={getState:()=>({})};',
   genPrefStore:'export const genPrefFor=()=>({});export const useGenPref={getState:()=>({remember(){}})};',
   directorStore:'export const useDirector={getState:()=>({archived:[],projects:[]})};',
-  utils:'let seq=0;export const uid=()=>String(++seq);export const parseJsonLoose=JSON.parse;',
-  settingsStore:'export const resolveModelCard=()=>({});',
-  modelMeta:'export const chatCaps=()=>({vision:true});',
+  settingsStore:'export const resolveModelCard=()=>({});export const useSettings={getState:()=>({settings:{}})};',
   llm:'export const chatStream=()=>{throw Error("不应调用模型")};export const chatOnce=chatStream;',
 };
 try {

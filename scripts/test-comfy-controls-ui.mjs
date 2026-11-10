@@ -4,12 +4,15 @@ import { createRequire } from "node:module";
 import path from "node:path";
 
 // 独立页面只改本页 React 状态；不连接 ComfyUI、不改 MOMO 持久化数据。
-const require = createRequire("C:/Users/96311/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/package.json");
-const { chromium } = require("playwright");
+const require=createRequire(import.meta.url);
+const {chromium}=require(path.join(process.env.MOMO_QA_NODE_MODULES??"C:/Users/96311/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules","playwright"));
 // 产物写本轮布局修复的专属目录，不覆盖 docs/qa/comfy-controls-20260928 的留存证据；端口可由环境变量覆盖（Windows 保留段可能占用 1430）。
-const out = path.resolve("work/agent-runs/20261015-comfy-panel-layout/controls-ui");
+const out=path.resolve(process.env.MOMO_QA_EVIDENCE??"work/build-cache/qa/comfy-controls-ui");
 const port = process.env.MOMO_QA_PORT ?? "1430";
 await mkdir(out, { recursive: true });
+import {createServer} from './qa/p13-integ-vite.mjs';
+const qaServer=await createServer({root:process.cwd(),configFile:false,cacheDir:(process.env.MOMO_QA_CACHE??process.env.TEMP)+'/vite',esbuild:{jsx:'automatic'},optimizeDeps:{entries:[],noDiscovery:true,include:['react','react-dom','react-dom/client','react/jsx-runtime','react/jsx-dev-runtime','zustand','zustand/shallow','zustand/react/shallow','nanoid','@xyflow/react','ag-psd','jszip','pdf-lib','pdfjs-dist','opencc-js','opencc-js/t2cn']},server:{host:'::1',port:Number(process.env.MOMO_QA_PORT??1430),strictPort:true,hmr:false,open:false,watch:{ignored:['**/work/**','**/docs/**','**/src-tauri/**']}},logLevel:'error'});
+await qaServer.listen();
 const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
 const errors = [];
@@ -70,6 +73,8 @@ try {
   await page.getByRole("button", { name: "画布参数", exact: true }).click();
   await page.reload({ waitUntil: "networkidle" });
   await page.setViewportSize({ width: 440, height: 1100 });
+  // ResizeObserver 下一帧提交排版，仍使用原来的单列几何断言。
+  await page.locator(".cf-masonry").evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
   check("窄视口瀑布流降为单列", await colCount(), 1);
   await page.locator(".qa-panel").screenshot({ path: path.join(out, "02-waterfall-narrow.png") });
   await select("9.aspect_ratio", "16:9");
@@ -77,4 +82,4 @@ try {
   check("浏览器页面无运行错误", errors, []);
   await writeFile(path.join(out, "ui-result.json"), JSON.stringify({ checks, errors, screenshots: ["01-waterfall-wide.png", "02-waterfall-narrow.png"], boundary: "独立浏览器控件夹具验证，不调用绘画模型，不修改用户工作流或配置" }, null, 2));
   console.log(`${checks.length} 项 ComfyUI 参数交互与瀑布流检查通过；截图已保存。`);
-} finally { await browser.close(); }
+} catch(error) { await writeFile(path.join(out,"failure.json"),JSON.stringify({checks,errors,error:error.stack},null,2));throw error; } finally { await browser.close();await qaServer.close(); }

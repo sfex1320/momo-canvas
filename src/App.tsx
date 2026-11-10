@@ -1,4 +1,5 @@
 import { compactError } from "./core/errorText";
+import { autoOpenOnboarding } from "./core/onboarding";
 import { useShallow } from "zustand/react/shallow";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { ReactFlowProvider } from "@xyflow/react";
@@ -6,9 +7,10 @@ const LayerEditor = lazy(()=>import("./modules/canvas/LayerEditor").then(m=>({de
 import { Titlebar } from "./modules/shell/Titlebar";
 import { ComfyLauncherPicker } from "./ui/ComfyLaunchButton";
 import { SmartCanvas } from "./modules/canvas/SmartCanvas";
-import { AgentPanel } from "./modules/agent/AgentPanel";
+const AgentPanel = lazy(()=>import("./modules/agent/AgentPanel").then(m=>({default:m.AgentPanel})));
 import { GalleryDock } from "./modules/shell/GalleryDock";
 import { ContextMenu } from "./modules/canvas/ContextMenu";
+const OnboardingDialog = lazy(()=>import("./modules/onboarding/OnboardingDialog").then(m=>({default:m.OnboardingDialog})));
 const SettingsDialog = lazy(()=>import("./modules/settings/SettingsDialog").then(m=>({default:m.SettingsDialog})));
 const TemplateManager = lazy(()=>import("./modules/comfy/TemplateManager").then(m=>({default:m.TemplateManager})));
 const SyncCenter = lazy(()=>import("./modules/comfySync/SyncCenter").then(m=>({default:m.SyncCenter})));
@@ -27,7 +29,6 @@ import { useDirector } from "./core/stores/directorStore";
 import { useSkills } from "./core/stores/skillStore";
 import { useLocalGguf } from "./core/stores/localGgufStore";
 import { useLocalAsr } from "./core/stores/localAsrStore";
-import { recoverInterruptedTasks } from "./core/directorQueue";
 import { useTemplates } from "./core/stores/templateStore";
 import { useAgent } from "./core/stores/agentStore";
 import { initAgentProposals } from "./core/studio/agentGateway";
@@ -291,7 +292,7 @@ function SeqPlayer() {
 export default function App() {
   const [ready, setReady] = useState(false);
   const agentOpen = useUi((s) => s.agentOpen);
-  const panels = useUi(useShallow(s=>({settingsOpen:s.settingsOpen,templateMgrOpen:s.templateMgrOpen,comfySyncOpen:s.comfySyncOpen,skillMgrOpen:s.skillMgrOpen,directorOpen:s.directorOpen,localLlmSetupOpen:s.localLlmSetupOpen,layerEditorNodeId:s.layerEditorNodeId,vectorRebuildNodeId:s.vectorRebuildNodeId})));
+  const panels = useUi(useShallow(s=>({settingsOpen:s.settingsOpen,onboardingOpen:s.onboardingOpen,templateMgrOpen:s.templateMgrOpen,comfySyncOpen:s.comfySyncOpen,skillMgrOpen:s.skillMgrOpen,directorOpen:s.directorOpen,localLlmSetupOpen:s.localLlmSetupOpen,layerEditorNodeId:s.layerEditorNodeId,vectorRebuildNodeId:s.vectorRebuildNodeId})));
 
   useEffect(() => {
     void Promise.all([
@@ -330,11 +331,13 @@ export default function App() {
       // 仅消费用户提供的本机导入单，正常启动不触发模型目录查询。
       void import("./core/modelCatalog").then(m => m.applyPendingModelUpgrade()).catch(() => toast("模型批量导入未完成，请到设置检查", "err"));
       // 导演台：恢复上次中断的任务（运行中的标中断，不静默重置）
+      const { recoverInterruptedTasks } = await import("./core/directorQueue");
       const n = recoverInterruptedTasks();
       if (n) toast(`导演台：上次有 ${n} 个任务被中断，请到导演台查看`, "info");
       // 任务中心读取原画布计划账本；侧栏关闭也应展示既有待复核/中断任务。
       void import('./core/canvasTask/execution').then(m=>m.restoreCanvasPlanJobs()).catch(()=>toast('画布任务恢复未完成，请到创作助手查看原记录', 'err'));
       setReady(true);
+      if (autoOpenOnboarding(isTauri, useSettings.getState().settings.onboarding)) useUi.getState().openOnboarding();
       // Photoshop 专用环回桥；插件发送像素后复用现有资产库，不触发模型任务。
       void import('./core/photoshopBridge/adapter').then(m=>m.startPhotoshopBridge()).catch(()=>toast('Photoshop 连接服务未能启动，请检查应用目录权限','err'));
       // Comfy 工作流同步：设置就绪后恢复来源与监听（开关关闭/浏览器预览时内部直接返回）
@@ -416,7 +419,7 @@ export default function App() {
     <ReactFlowProvider>
       <Titlebar />
       <SmartCanvas />
-      {agentOpen ? <AgentPanel /> : null}
+      {agentOpen ? <Suspense fallback={<div role="status" className="gp-hint">加载中…</div>}><AgentPanel /></Suspense> : null}
       <GalleryDock />
       {panels.settingsOpen && <Suspense fallback={<div role="status">加载中…</div>}><SettingsDialog /></Suspense>}
       {panels.templateMgrOpen && <Suspense fallback={<div role="status">加载中…</div>}><TemplateManager /></Suspense>}
@@ -431,6 +434,7 @@ export default function App() {
       <SeqPlayer />
       {panels.layerEditorNodeId && <Suspense fallback={<div role="status">加载中…</div>}><LayerEditor /></Suspense>}
       {panels.vectorRebuildNodeId && <Suspense fallback={<div role="status">加载中…</div>}><VectorRebuildPanel /></Suspense>}
+      {panels.onboardingOpen && <Suspense fallback={null}><OnboardingDialog /></Suspense>}
       <Toasts />
     </ReactFlowProvider>
   );

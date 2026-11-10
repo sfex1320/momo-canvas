@@ -1,11 +1,12 @@
+const { agentEvidenceDir, readAgentFixture } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {createRequire} from 'node:module';
 import {pathToFileURL} from 'node:url';
-const root=process.cwd(),out=path.join(root,'work/evidence/layout');await fs.mkdir(out,{recursive:true});
+const root=process.cwd(),out=path.join(agentEvidenceDir('canvas-layout'));await fs.mkdir(out,{recursive:true});
 const req=createRequire(path.join(root,'package.json')),esbuild=createRequire(req.resolve('vite'))('esbuild');
-const built=await esbuild.build({entryPoints:['src/core/agentRuntime/canvasLayout.ts'],bundle:true,platform:'node',format:'esm',write:false});
+const built=await esbuild.build({logLimit:0,loader:{'.md':'text'},entryPoints:['src/core/agentRuntime/canvasLayout.ts'],bundle:true,platform:'node',format:'esm',write:false});
 const file=path.join(out,'layout.mjs');await fs.writeFile(file,built.outputFiles[0].text);const api=await import(pathToFileURL(file).href+'?v='+Date.now());
 const node=(id,x=0,y=0,w=320,h=220,extra={})=>({id,type:'prompt',position:{x,y},measured:{width:w,height:h},data:{status:'idle'},...extra});
 const overlap=(a,b)=>a.position.x<b.position.x+b.width&&a.position.x+a.width>b.position.x&&a.position.y<b.position.y+b.height&&a.position.y+a.height>b.position.y;
@@ -27,8 +28,8 @@ nodes=[node('anchor',1000,0,800,400,{draggable:false}),node('next',0,0,320,220)]
 // 装载真实Zustand boardStore，只隔离其外部协议/持久化依赖，实际undo保持原实现。
 const ts=req('typescript'),source=ts.createSourceFile('boardStore.ts',await fs.readFile('src/core/stores/boardStore.ts','utf8'),ts.ScriptTarget.Latest,true),imports=new Map();
 for(const n of source.statements)if(ts.isImportDeclaration(n)&&n.importClause?.namedBindings&&ts.isNamedImports(n.importClause.namedBindings))imports.set(n.moduleSpecifier.text,n.importClause.namedBindings.elements.filter(e=>!e.isTypeOnly).map(e=>(e.propertyName??e.name).text));
-const stubs={uid:'()=>"test-id"',saveJSON:'async()=>{}',loadJSON:'async()=>null',loadJSONChecked:'async()=>({ok:true,value:null})',externalizeBoards:'async v=>v',hydrateBoards:'async v=>v',gcBlobs:'async()=>{}',STYLE_CATEGORIES:'[]',genPrefFor:'()=>({})',useDirector:'{getState:()=>({projects:[],archived:[]})}'};
-const storeBuilt=await esbuild.build({stdin:{contents:"export {useBoard} from './src/core/stores/boardStore';",resolveDir:root,loader:'ts'},bundle:true,platform:'node',format:'cjs',write:false,packages:'external',plugins:[{name:'原Store外部边界',setup(b){b.onResolve({filter:/.*/},a=>a.importer.replaceAll('\\','/').endsWith('/stores/boardStore.ts')&&a.path.startsWith('.')&&!a.path.endsWith('/canvasLayout')?{path:a.path,namespace:'store-stub'}:undefined);b.onResolve({filter:/.*/},a=>a.kind==='dynamic-import'?{path:a.path,external:true}:undefined);b.onLoad({filter:/.*/,namespace:'store-stub'},a=>({contents:(imports.get(a.path)??[]).map(name=>`export const ${name}=${stubs[name]??'()=>{throw Error("未授权外部路径")}'}`).join(';')}));}}]});
+const stubs={taskSignal:'()=>undefined',useRunTasks:'{getState:()=>({tasks:{}})}',trackRunCommand:'(_kind,_details,command)=>command()',hasCanvasNodeFlight:'()=>false',configureRunTaskContext:'()=>{}',configureRunTaskNotifications:'()=>{}',uid:'()=>"test-id"',saveJSON:'async()=>{}',loadJSON:'async()=>null',loadJSONChecked:'async()=>({ok:true,value:null})',externalizeBoards:'async v=>v',hydrateBoards:'async v=>v',gcBlobs:'async()=>{}',STYLE_CATEGORIES:'[]',genPrefFor:'()=>({})',useDirector:'{getState:()=>({projects:[],archived:[]})}'};
+const storeBuilt=await esbuild.build({logLimit:0,loader:{'.md':'text'},stdin:{contents:"export {useBoard} from './src/core/stores/boardStore';",resolveDir:root,loader:'ts'},bundle:true,platform:'node',format:'cjs',write:false,packages:'external',plugins:[{name:'原Store外部边界',setup(b){b.onResolve({filter:/.*/},a=>a.importer.replaceAll('\\','/').endsWith('/stores/boardStore.ts')&&a.path.startsWith('.')&&!a.path.endsWith('/canvasLayout')?{path:a.path,namespace:'store-stub'}:undefined);b.onResolve({filter:/.*/},a=>a.kind==='dynamic-import'?{path:a.path,external:true}:undefined);b.onLoad({filter:/.*/,namespace:'store-stub'},a=>({contents:(imports.get(a.path)??[]).map(name=>`export const ${name}=${stubs[name]??`(()=>{throw Error(${JSON.stringify("未授权外部路径："+name)})})`}`).join(';')}));}}]});
 const storeFile=path.join(out,'board-store.cjs');await fs.writeFile(storeFile,storeBuilt.outputFiles[0].text);const {useBoard}=req(storeFile);
 nodes=[node('a'),node('b')];useBoard.setState({loaded:true,activeId:'board',boards:{board:{meta:{id:'board',name:'测试',updatedAt:1},nodes,edges:[]}},nodes,edges:[]});
 const original=structuredClone(nodes),fingerprint=api.workbenchBoardFingerprint(nodes,[]);plan=api.planCanvasLayout(nodes,[],{scope:'board',groupTitle:'分区',names:{a:'主体'}});

@@ -69,6 +69,7 @@ const HOTKEY_GROUPS: { title: string; actions: HotkeyAction[] }[] = [
       "addDirector",
       "addEnhanceLocal",
       "addVideoDub",
+      "addVideoEnhance",
     ],
   },
   { title: "矢量重建预览（矢量重建面板内生效）", actions: ["vectorStageSelect", "vectorStageDirect", "vectorAnchorToggle", "vectorStageHand", "vectorStageMove"] },

@@ -2,13 +2,13 @@ import assert from "node:assert/strict";
 import { mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
-import { buildSync } from "../node_modules/.pnpm/esbuild@0.28.1/node_modules/esbuild/lib/main.js";
+import * as esbuild from "../node_modules/.pnpm/esbuild@0.28.1/node_modules/esbuild/lib/main.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const outDir = resolve(root, "work/agent-runs/20261027-vector-reference-production/t2/.build");
+const outDir = resolve(root, process.env.MOMO_QA_EVIDENCE ?? "work/agent-runs/20261027-vector-reference-production/t2/.build");
 mkdirSync(outDir, { recursive: true });
 const outfile = resolve(outDir, "projectiveFaces.mjs");
-buildSync({ entryPoints: [resolve(root, "src/core/vectorRebuild/projectiveFaces.ts")], outfile,
+await esbuild.build({ entryPoints: [resolve(root, "src/core/vectorRebuild/projectiveFaces.ts")], outfile,
   bundle: true, format: "esm", platform: "node", target: "node20", logLevel: "warning" });
 const {
   buildProjectiveFaceScene,

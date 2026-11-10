@@ -1,13 +1,17 @@
+const { agentEvidenceDir, readAgentFixture } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {pathToFileURL} from 'node:url';
 const root=process.cwd(),req=createRequire(path.join(root,'package.json')),ts=req('typescript'),esbuild=createRequire(req.resolve('vite'))('esbuild');
-const out=path.resolve(process.env.MOMO_AGENT_OUTPUT_ROOT||'work/agent-runs/20261021-output-isolation-host');await fs.mkdir(out,{recursive:true});
+const out=path.resolve(process.env.MOMO_AGENT_OUTPUT_ROOT||agentEvidenceDir('output-isolation-host'));await fs.mkdir(out,{recursive:true});
 const sourcePath=process.env.MOMO_AGENT_RUNTIME_SOURCE||path.join(root,'src/core/agentRuntime/runtime.ts'),source=await fs.readFile(sourcePath,'utf8'),ast=ts.createSourceFile(sourcePath,source,ts.ScriptTarget.Latest,true),fn=ast.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text==='assertInputBoardIdle');assert(fn,'缺少实际Runtime守卫');
 const helper=path.join(root,'src/core/agentRuntime/outputIsolation.ts'),helperExists=await fs.stat(helper).then(()=>true,()=>false);
 const contents=`${helperExists?"import {isolatedCanceledOutputRuns} from './src/core/agentRuntime/outputIsolation';":''}
+import {isAgentTaskDisposed} from './src/core/agentRuntime/taskDisposition';
+import {agentContentReviewHasPendingResult,isSelectedKnownInvalidReview} from './src/core/agentRuntime/knownInvalidContentReview';
+import {hasPendingAgentComfyParameterUpdate} from './src/core/agentRuntime/comfyParameter';
 import {hasPendingAgentInputRebind} from './src/core/agentRuntime/inputRebind';
 import {hasPendingAgentAssetReplacement} from './src/core/agentRuntime/assetReplacement';
 import {hasPendingAgentSeedUpdate} from './src/core/agentRuntime/seedUpdate';
@@ -19,7 +23,7 @@ const consumerInputOwners=new Map(),sharedOutputOperations=new Map(),controllers
 const agentDirectorOperationActive=id=>q.directorActive.has(id),hasCanvasNodeFlight=(boardId,nodeId)=>q.flightNodes.has(nodeId);
 ${fn.getText(ast)}
 export {assertInputBoardIdle};`;
-const built=await esbuild.build({stdin:{contents,resolveDir:root,loader:'ts'},bundle:true,write:false,format:'esm',platform:'node'}),bundle=path.join(out,'actual-host-source.mjs');await fs.writeFile(bundle,built.outputFiles[0].text);const api=await import(pathToFileURL(bundle).href+'?v='+Date.now());
+const built=await esbuild.build({logLimit:0,loader:{'.md':'text'},stdin:{contents,resolveDir:root,loader:'ts'},bundle:true,write:false,format:'esm',platform:'node'}),bundle=path.join(out,'actual-host-source.mjs');await fs.writeFile(bundle,built.outputFiles[0].text);const api=await import(pathToFileURL(bundle).href+'?v='+Date.now());
 function fixture(){
  const own={id:'r',boardId:'b',revision:4,status:'paused',applied:true,tasks:[{id:'t',nodeId:'r_t',kind:'imageGen',data:{},status:'succeeded',inputs:[],dependsOn:[],outputAssetIds:['old'],attempts:[{id:'done',status:'done',assetIds:['old']}]}]};
  const historical={id:'history',boardId:'b',revision:1,status:'canceled',applied:true,tasks:[{id:'old-task',nodeId:'old-node',kind:'llmText',data:{},status:'needs_review',inputs:[],dependsOn:[],outputAssetIds:[],attempts:[{id:'unknown-generation',status:'unknown',assetIds:[],contentReviews:[]}]}]};

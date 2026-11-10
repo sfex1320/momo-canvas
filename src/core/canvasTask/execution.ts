@@ -259,9 +259,9 @@ export async function prepareCanvasVideo(taskId: string, prompt: string, duratio
 function syncCanvasPlanJobs(records:CanvasPlanRecord[]) {
   const tasks = records.filter(r => r.execution).map(r => ({ id: r.taskId, kind: "image" as const, label: `画布方案：${r.plan.summary}`, createdAt: r.createdAt,
     nodeId:r.sourceNodeId,boardId:r.boardId,
-    status: r.execution!.status === "running" ? "running" as const : r.execution!.status === "review" ? "reviewing" as const : r.execution!.status==='paused'?'cancelled' as const:r.execution!.status==='failed'||r.execution!.status==='unknown'?'failed' as const:'blocked' as const,
+    status: r.execution!.status === "running" ? "running" as const : r.execution!.status === "review" ? "reviewing" as const : r.execution!.status==='paused'?(r.execution!.attempts.some(a=>a.status==='unknown'||a.status==='submitted')?'blocked' as const:'cancelled' as const):r.execution!.status==='failed'||r.execution!.status==='unknown'?'failed' as const:'blocked' as const,
     error:r.execution!.attempts.filter(a=>a.error).map(a=>a.error).join('；')||undefined,
-    stage: r.execution!.status === "running" ? "正在依次生成；暂停将在当前结果收回后生效" : "请在创作助手查看结果与继续操作",
+    stage: r.execution!.status === "running" ? "正在依次生成；暂停将在当前结果收回后生效" : r.execution!.status==='paused'&&r.execution!.attempts.some(a=>a.status==='unknown'||a.status==='submitted') ? "任务已暂停，提交结果待核对；请在创作助手核对后继续" : "请在创作助手查看结果与继续操作",
     cancellable: r.execution!.status === "running", cancelRun: () => pauseCanvasRun(r.taskId),
   }));
   const ids = new Set(tasks.map(t => t.id));

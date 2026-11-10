@@ -1,3 +1,4 @@
+const { agentEvidenceDir, readAgentFixture, readAgentFixtureSync } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import syncFs from 'node:fs';
@@ -5,12 +6,12 @@ import path from 'node:path';
 import {createRequire} from 'node:module';
 const root=process.cwd(),main=root,require=createRequire(main+'/package.json'),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
 globalThis.fetch=()=>{throw Error('本专项禁止真实网络或模型')};
-const fixture=JSON.parse(await fs.readFile(main+'/work/agent-runs/20261027-autonomy-native-acceptance/revision-27b/semantic-layout-native-source-stopped-v15.json','utf8'));
+const fixture=JSON.parse(await readAgentFixture(main+'/work/agent-runs/20261027-autonomy-native-acceptance/revision-27b/semantic-layout-native-source-stopped-v15.json','utf8'));
 const original=JSON.stringify(fixture),run=fixture.runs.find(r=>r.id===fixture.runId),grant=JSON.parse(await fs.readFile(root+'/work/authorization.json','utf8'));
 const candidate=root+'/src/core/agentRuntime/taskDisposition.ts';
 let api={};
 if(syncFs.existsSync(candidate)){
- const built=await build({entryPoints:[candidate],bundle:true,platform:'node',format:'cjs',write:false,logLevel:'silent',plugins:[{name:'仅G稀疏源码回退',setup(b){b.onResolve({filter:/^\./},a=>{let file=path.resolve(a.resolveDir,a.path);for(const suffix of ['','.ts','.tsx'])if(syncFs.existsSync(file+suffix))return{path:file+suffix};const rel=path.relative(root,file);if(!rel.startsWith('..'))for(const suffix of ['','.ts','.tsx'])if(syncFs.existsSync(main+'/'+rel+suffix))return{path:main+'/'+rel+suffix};});}}]});
+ const built=await build({logLimit:0,loader:{'.md':'text'},entryPoints:[candidate],bundle:true,platform:'node',format:'cjs',write:false,logLevel:'error',plugins:[{name:'仅G稀疏源码回退',setup(b){b.onResolve({filter:/^\./},a=>{let file=path.resolve(a.resolveDir,a.path);for(const suffix of ['','.ts','.tsx'])if(syncFs.existsSync(file+suffix))return{path:file+suffix};const rel=path.relative(root,file);if(!rel.startsWith('..'))for(const suffix of ['','.ts','.tsx'])if(syncFs.existsSync(main+'/'+rel+suffix))return{path:main+'/'+rel+suffix};});}}]});
  const m={exports:{}};new Function('module','exports','require',built.outputFiles[0].text)(m,m.exports,require);api=m.exports;
 }
 assert.equal(typeof api.createAgentTaskDispositionProof,'function','RED：必须有原任务源绑定的显式永久封存入口，不能清掉generation unknown');

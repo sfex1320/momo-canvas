@@ -15,7 +15,7 @@ const mocks={
  '../utils':'export const dataUrlToBlob=s=>new Blob([Buffer.from(s.split(",")[1],"base64")],{type:"image/png"});export const toDataUrl=async s=>s;',
  './utils':'export const isTauri=true;export const uid=()=>"img-"+(++globalThis.__imageQa.seq);export const toDataUrl=async s=>s;',
  './persist':'export const loadJSON=async()=>null;export const saveJSON=async()=>{};',
- '../modelMeta':'export const familyMaxCount=()=>4;export const grsaiGptRoute=c=>c;export const imageFamily=c=>c.protocol==="gemini"?"banana":"gpt";export const nearestAspect=()=>"3:2";export const gptSize=()=>({w:1024,h:1024});',
+ '../modelMeta':'export {normalizeGptImageSize,isGptImageModel,transparentBackgroundSupport} from "./src/core/modelMeta.ts";export const familyMaxCount=()=>4;export const grsaiGptRoute=c=>c;export const imageFamily=c=>c.protocol==="gemini"?"banana":"gpt";export const nearestAspect=()=>"3:2";export const gptSize=()=>({w:1024,h:1024});',
  '@tauri-apps/api/core':'export class Channel{};export async function invoke(cmd,p){if(cmd!=="codex_bridge_generate")throw Error(cmd);globalThis.__imageQa.requests.push(p.request);return {images:["data:image/png;base64,YWJj"]}}',
  './customProto':'export const resolveCustomProto=async()=>({name:"测试预设",submit:{url:"http://localhost/images",body:"{{prompt}} {{images}}"},resultPath:"data"});export const extractResultStrings=()=>["data:image/png;base64,YWJj"];export const render=s=>s;export async function runCustomFlow(p,vars,progress,signal,options){globalThis.__imageQa.requests.push({...vars,options});return {}};',
 };
@@ -23,7 +23,7 @@ const dir=await mkdtemp(join(tmpdir(),'momo-image-qa-'));const file=join(dir,'im
 mocks['./utils']+='export const dataUrlToBlob=s=>new Blob([Buffer.from(s.split(",")[1],"base64")],{type:s.match(/^data:([^;]+)/)?.[1]??"image/png"});';
 mocks['./modelMeta']=mocks['../modelMeta'];
 try{
- const built=await build({entryPoints:[resolve('src/core/services/imageGen.ts')],bundle:true,platform:'node',format:'cjs',write:false,plugins:[{name:'隔离网络IPC',setup(b){b.onResolve({filter:/.*/},a=>mocks[a.path]?{path:a.path,namespace:'mock'}:undefined);b.onLoad({filter:/.*/,namespace:'mock'},a=>({contents:mocks[a.path],loader:'js'}));}}]});
+ const built=await build({entryPoints:[resolve('src/core/services/imageGen.ts')],bundle:true,platform:'node',format:'cjs',write:false,plugins:[{name:'隔离网络IPC',setup(b){b.onResolve({filter:/.*/},a=>mocks[a.path]?{path:a.path,namespace:'mock'}:undefined);b.onLoad({filter:/.*/,namespace:'mock'},a=>({contents:mocks[a.path],loader:'js',resolveDir:process.cwd()}));}}]});
  await writeFile(file,built.outputFiles[0].contents);const {generateImage}=require(file);
  for(const protocol of ['openai','gemini','custom:test','codex']){
   const card={protocol,baseUrl:'http://localhost/v1',model:'test-image',apiKey:''};
@@ -49,7 +49,8 @@ try{
  const card={protocol:'openai',baseUrl:'http://localhost/v1',model:'test-image',apiKey:''},added=[];
  const check=async(name,run)=>{try{await run();added.push({name,status:'PASS'})}catch(error){added.push({name,status:'FAIL',error:String(error)})}};
  await check('严格生图失败不得另发兼容POST',async()=>{q.requests=[];q.responses=[{status:400},{status:200,body:{data:[{b64_json:'YWJj'}]}}];await assert.rejects(generateImage(card,{prompt:'原Agent单份请求',n:1,singleSubmit:true}),/400/);assert.equal(q.requests.length,1);assert.equal(q.responses.length,1);});
- await check('原手动兼容路径保持',async()=>{q.requests=[];q.responses=[{status:400},{status:200,body:{data:[{b64_json:'YWJj'}]}}];assert.deepEqual(await generateImage(card,{prompt:'原手动兼容行为',n:1}),[resultImage]);assert.equal(q.requests.length,2);});
+ // AGENTS.md 2026-11-02：GPT Image 不再发送 response_format，也不再用第二个 POST 兼容重试。
+ await check('手动GPT请求同样不发送response_format且400不重发',async()=>{q.requests=[];q.responses=[{status:400},{status:200,body:{data:[{b64_json:'YWJj'}]}}];await assert.rejects(generateImage(card,{prompt:'原手动兼容行为',n:1}),/400/);assert.equal(q.requests.length,1);assert.equal(q.responses.length,1);assert.equal(Object.hasOwn(JSON.parse(q.requests[0].body),'response_format'),false);});
  await check('严格Gemini多POST在首笔之前整体拒绝',async()=>{q.requests=[];delete q.responses;await assert.rejects(generateImage({...card,protocol:'gemini'},{prompt:'不能以一个意图发多POST',n:2,singleSubmit:true}),/单次|单笔|多次|多个|一次/);assert.equal(q.requests.length,0);});
  await check('严格Gemini合法单份仍只发一笔',async()=>{q.requests=[];delete q.responses;assert.deepEqual(await generateImage({...card,protocol:'gemini'},{prompt:'单份仍可提交',n:1,singleSubmit:true}),[resultImage]);assert.equal(q.requests.length,1);});
  console.log(JSON.stringify({added,pass:added.filter(t=>t.status==='PASS').length,fail:added.filter(t=>t.status==='FAIL').length,newModelCalls:0,networkCalls:0}));assert.equal(added.filter(t=>t.status==='FAIL').length,0);

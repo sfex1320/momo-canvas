@@ -181,7 +181,7 @@ export function PopSelect({
         className={`pop-trigger ${open ? "open" : ""}`}
         style={size === "sm" ? { minHeight: 30, padding: "4px 10px", fontSize: "var(--fs-12)" } : undefined}
         aria-label={ariaLabel}
-        title={triggerTitle}
+        title={triggerTitle ?? cur?.label ?? placeholder}
         aria-expanded={open}
         disabled={disabled}
         onClick={() => {setOpen((v) => !v);setGroup(null);}}

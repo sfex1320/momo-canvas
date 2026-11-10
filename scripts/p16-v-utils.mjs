@@ -7,7 +7,7 @@ import {createRequire} from 'node:module';
 import {build,backend} from './vector-structured-test-utils.mjs';
 export {backend};
 export const cache=path.resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p16-v');
-export const evidence=path.resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/p16/v');
+export const evidence=path.resolve(process.env.MOMO_QA_EVIDENCE??"work/build-cache/qa/p16-v-utils");
 await fs.mkdir(cache,{recursive:true});await fs.mkdir(evidence,{recursive:true});
 for(const key of ['TEMP','TMP','TMPDIR'])process.env[key]=cache;
 const require=createRequire(path.resolve('package.json'));

@@ -1,11 +1,12 @@
+const { agentEvidenceDir, readAgentFixture } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 // 当前main全部实际纯依赖，仅候选两核心源可overlay；零App/零模型，沿原batch/adopter/真实PNG和JSON。
 import fs from 'node:fs/promises';import fsSync from 'node:fs';import path from 'node:path';import assert from 'node:assert/strict';import {fileURLToPath,pathToFileURL} from 'node:url';import {createHash} from 'node:crypto';import {createRequire} from 'node:module';
-const MAIN=path.resolve('G:/Project/momo智能画布'),scriptRoot=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),project=path.resolve(process.argv.includes('--main')?MAIN:process.argv.find(x=>x.startsWith('--project='))?.slice(10)??scriptRoot),label=process.argv.find(x=>x.startsWith('--out='))?.slice(6);assert(/^[a-z0-9-]+$/.test(label??''));const out=path.join(scriptRoot,'work/agent-runs/20261019-assistant-convergence/video-context-group-batch-worker',label);await fs.mkdir(out,{recursive:false});
+const MAIN=path.resolve(process.cwd()),scriptRoot=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),project=path.resolve(process.argv.includes('--main')?MAIN:process.argv.find(x=>x.startsWith('--project='))?.slice(10)??scriptRoot),label=process.argv.find(x=>x.startsWith('--out='))?.slice(6)??'checks';assert(/^[a-z0-9-]+$/.test(label??''));const out=path.join(agentEvidenceDir('video-context-group-batch'),label);await fs.mkdir(out,{recursive:false});
 async function createFixtures(out,project){
- const dep=createRequire('G:/Project/momo智能画布/package.json'),ts=dep('typescript'),esbuild=createRequire(dep.resolve('vite/package.json'))('esbuild');
+ const dep=createRequire((process.cwd()+"/package.json")),ts=dep('typescript'),esbuild=createRequire(dep.resolve('vite/package.json'))('esbuild');
  const script=await fs.readFile(path.join(MAIN,'scripts/test-agent-native-consumer-batch.mjs'),'utf8');let source=script.slice(0,script.indexOf('\nconst tests=[];'));assert(source.length>0);
  const once=(a,b)=>{assert.equal(source.split(a).length,2,a);source=source.replace(a,b)};
- once("dir='work/agent-runs/20261018-v2-open-source/native-consumer-batch-checks'",'dir='+JSON.stringify(path.join(out,'fixtures')));
+ once("dir=agentEvidenceDir('native-consumer-batch')",'dir='+JSON.stringify(path.join(out,'fixtures')));
  once("createRequire(path.resolve('package.json'))","createRequire('G:/Project/momo智能画布/package.json')");
  once('const built=await esbuild.build','const overlaySources=[];const built=await esbuild.build');
  once('bundle:true',"bundle:true,metafile:true,nodePaths:['G:/Project/momo智能画布/node_modules'],plugins:"+(project===MAIN?'[]':"[{name:'two-approved-core-candidates',setup(build){const root="+JSON.stringify(project)+";build.onLoad({filter:/input(Rebind|ReferenceScope)\\.ts$/},async args=>{const used=path.join(root,'src/core/agentRuntime',path.basename(args.path)),contents=await fs.readFile(used,'utf8');overlaySources.push({path:args.path,used,sha256:createHash('sha256').update(contents).digest('hex')});return{contents,loader:'ts',resolveDir:"+JSON.stringify(path.join(MAIN,'src/core/agentRuntime'))+"};});}}]"));

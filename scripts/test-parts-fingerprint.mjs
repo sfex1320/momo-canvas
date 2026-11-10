@@ -7,7 +7,7 @@ import {execFileSync} from 'node:child_process';
 import {resolve,join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
-const evidence=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/parts-workflow-20261104/p10a'),cache=resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p11-w6/fingerprint');await mkdir(evidence,{recursive:true});await mkdir(cache,{recursive:true});
+const evidence=resolve(process.env.MOMO_QA_EVIDENCE??"work/build-cache/qa/test-parts-fingerprint"),cache=resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p11-w6/fingerprint');await mkdir(evidence,{recursive:true});await mkdir(cache,{recursive:true});
 // 仅隔离与这些纯函数无关的桌面、像素和持久化依赖；三个判断函数保持生产实现。
 const deps=new Map();
 // 排版状态仍执行真实纯函数；像素、字体和渲染依赖继续以抛错桩守门。

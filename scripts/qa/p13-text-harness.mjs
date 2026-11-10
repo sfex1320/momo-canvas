@@ -6,7 +6,7 @@ import http from 'node:http';
 const require=createRequire(import.meta.url);
 const {build}=createRequire(require.resolve('vite/package.json'))('esbuild');
 export const cache=resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p13-text');
-export const evidence=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/p13/p13-text');
+export const evidence=resolve(process.env.MOMO_QA_EVIDENCE??"work/build-cache/qa/p13-text-harness");
 export async function report(name,value){await mkdir(evidence,{recursive:true});await writeFile(join(evidence,name+'.json'),JSON.stringify(value,null,2));}
 export async function browserQA(source,work,{plugins=[],worker=false}={}){
  await mkdir(cache,{recursive:true});for(const k of ['TEMP','TMP','TMPDIR'])process.env[k]=cache;

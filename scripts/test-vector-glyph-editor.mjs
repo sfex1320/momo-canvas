@@ -8,7 +8,7 @@ import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
-const evidence=process.env.MOMO_QA_EVIDENCE||process.env.VECTOR_GLYPH_EVIDENCE_DIR||path.join(root,'work/agent-runs/20261021-vector-rebuild/vec10-native-impl/glyph-editor');
+const evidence=process.env.MOMO_QA_EVIDENCE||process.env.VECTOR_GLYPH_EVIDENCE_DIR||path.join(root,"work/build-cache/qa/test-vector-glyph-editor");
 const runtime='C:/Users/96311/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules';
 const req=createRequire(path.join(root,'package.json')),{build}=createRequire(req.resolve('vite/package.json'))('esbuild');
 const {chromium}=createRequire(path.join(runtime,'package.json'))('playwright');

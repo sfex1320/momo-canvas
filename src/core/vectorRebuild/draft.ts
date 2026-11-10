@@ -1,3 +1,4 @@
+import { structuredTextSettings } from './structured/text';
 import { normalizeSmartVectorConfig, BASELINE_SMART_CONFIG, structuredColorOptions } from './smartConfig';
 import { validateStructured, structuredSvg, STRUCTURED_CANDIDATE_LIMIT, copyStructureCorrections, disambiguateParts } from "./structuredCandidate";
 import { PROJECTIVE_WORK_MAXIMUM } from "./projectiveWork";
@@ -419,7 +420,7 @@ function validateVectorDraft(value: unknown): VectorRebuildDraft | undefined {
     ...(projectiveFailure ? { projectiveFailure } : {}),
     source: { src: str(s.src), hash: s.hash, width: num(s.width), height: num(s.height), revision: num(s.revision) },
     host: { src: str(host.src), hash: str(host.hash), width: num(host.width), height: num(host.height), revision: num(host.revision) },
-    config: { ...structuredColorOptions(cfg), computeDevice: cfg.computeDevice==='gpu'||cfg.computeDevice==='cpu'?cfg.computeDevice:'auto', ...(cfg.engine === "vtracer-baseline" || cfg.smartBaseline === true ? { smartBaseline: true as const } : {}), ...(smart ? { smart } : {}), outputBackground: /^#[0-9a-f]{6}$/i.test(str(cfg.outputBackground)) ? str(cfg.outputBackground) : "preserve", engine, protectDetails: bool(cfg.protectDetails), tolerance, lockedPalette: strArray(cfg.lockedPalette), ...(hasFlatColors ? { flatColors: cfg.flatColors as number } : {}) },
+    config: { ...structuredColorOptions(cfg), ...structuredTextSettings(cfg), computeDevice: cfg.computeDevice==='gpu'||cfg.computeDevice==='cpu'?cfg.computeDevice:'auto', ...(cfg.engine === "vtracer-baseline" || cfg.smartBaseline === true ? { smartBaseline: true as const } : {}), ...(smart ? { smart } : {}), outputBackground: /^#[0-9a-f]{6}$/i.test(str(cfg.outputBackground)) ? str(cfg.outputBackground) : "preserve", engine, protectDetails: bool(cfg.protectDetails), tolerance, lockedPalette: strArray(cfg.lockedPalette), ...(hasFlatColors ? { flatColors: cfg.flatColors as number } : {}) },
     execution, attachment,
     ...compactVectorCandidates(candidates,selectedCandidateId),
     protectedRegions: regions,
@@ -466,7 +467,7 @@ export function createVectorRebuildDraft(args: {
     host: { src: args.probe.src, hash: args.probe.hash, width: args.probe.width, height: args.probe.height, revision: args.probe.revision },
     config: {
       computeDevice: prev?.config.computeDevice??'auto',
-      ...(prev?structuredColorOptions(prev.config):{gradient:'auto' as const,layering:'stacked' as const}),
+      ...(prev?{...structuredColorOptions(prev.config),...(prev.source.hash===args.probe.hash?structuredTextSettings(prev.config):{})}:{gradient:'auto' as const,layering:'stacked' as const}),
       engine: isRetiredVectorEngine(prev?.config?.engine) ? "structured-redraw" : prev?.config?.engine === "vtracer-baseline" ? "smart-vector" : prev?.config?.engine ?? ("structured-redraw" as VectorRebuildEngine),
       ...(prev?.config.smartBaseline || prev?.config.engine === "vtracer-baseline" ? { smartBaseline: true as const } : {}),
       ...(prev?.config.engine === "vtracer-baseline" ? { smart: { ...BASELINE_SMART_CONFIG } } : prev?.config.smart ? { smart: structuredClone(prev.config.smart) } : {}),

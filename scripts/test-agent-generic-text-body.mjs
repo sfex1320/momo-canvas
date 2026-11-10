@@ -1,14 +1,16 @@
+const { completeAgentUnusedModule } = await import('file:///' + process.cwd().replaceAll('\\','/') + '/scripts/qa/agent-test-support.mjs');
+const { agentEvidenceDir, readAgentFixture, readAgentFixtureSync } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {existsSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createRequire} from 'node:module';
-const workspace=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),main=process.env.MOMO_MAIN_ROOT??'G:/Project/momo智能画布';
+const workspace=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),main=(process.env.MOMO_MAIN_ROOT??process.cwd()).replaceAll('\\','/');
 const require=createRequire(path.join(main,'package.json')),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
 globalThis.fetch=()=>{throw Error('本专项禁止网络、模型或App请求');};
 const makeOverlay=(mocks={})=>({name:'readonly-main-dependencies',setup(b){b.onResolve({filter:/^\./},args=>{const absolute=path.resolve(args.resolveDir,args.path),rel=absolute.startsWith(workspace+path.sep)?path.relative(workspace,absolute):path.relative(main,absolute);if(!rel.startsWith('src'+path.sep))return;for(const root of[workspace,main])for(const suffix of['','.ts','.tsx','/index.ts']){const file=path.join(root,rel+suffix),key=(rel+suffix).replaceAll('\\','/');if(mocks[key])return{path:key,namespace:'controlled'};if(existsSync(file))return{path:file};}});b.onLoad({filter:/.*/,namespace:'controlled'},args=>({contents:mocks[args.path],loader:'ts',resolveDir:main}));}}),overlay=makeOverlay();
-const bundle=await build({stdin:{contents:"export * from './src/core/agentRuntime/content.ts';",resolveDir:workspace},plugins:[overlay],nodePaths:[path.join(main,'node_modules')],bundle:true,platform:'node',format:'cjs',write:false});
+const bundle=await build({logLimit:0,loader:{'.md':'text'},stdin:{contents:"export * from './src/core/agentRuntime/content.ts';",resolveDir:workspace},plugins:[overlay],nodePaths:[path.join(main,'node_modules')],bundle:true,platform:'node',format:'cjs',write:false});
 const m={exports:{}};new Function('module','exports','require',bundle.outputFiles[0].text)(m,m.exports,require);const api=m.exports;
 if(process.argv.includes('--delta-v3')){
  const cases=[],check=(name,fn)=>{try{fn();cases.push({name,passed:true});}catch(error){cases.push({name,passed:false,error:error.message});}},get=(source,instruction,text)=>api.agentGenericTextMechanicalEvidence(api.agentContentPolicy(source),{kind:'text',instruction},text);
@@ -24,7 +26,7 @@ if(process.argv.includes('--delta-v2')){
  for(const[unit,text,expected,count]of[['全部字符','汉'.repeat(50)+' '.repeat(20),'codepoints',70],['汉字','汉'.repeat(38)+'，。！','han',38],['可见字符','汉'.repeat(38)+' '.repeat(20),'visible',38]])check('明确'+unit+'独立程序核验而非三计数门',()=>{const source=unit==='全部字符'?'写一段60–90全部字符简介。':'写一段24–40个'+unit+'简介。',e=evidence(source,source,text);assert(e);assert.equal(e.length.unit,expected);assert(e.checks.every(c=>c.passed));assert.equal(e.confirmedLength,true);assert.equal(e.counts[expected],count);assert(!api.agentGenericTextReviewSchema(text,api.agentContentPolicy(source),e).properties.violations.items.properties.rule.enum.includes('length'));});
  console.log(JSON.stringify({deltaV2:cases,passed:cases.filter(c=>c.passed).length,total:cases.length,old28Rerun:false,App:0,CDP:0,models:0,network:0}));process.exit(cases.some(c=>!c.passed)?1:0);
 }
-const native=JSON.parse(await fs.readFile(path.join(main,'work/agent-runs/20261028-backlog-completion/native/a1-progress-3.json'),'utf8')),run=native.run,task=run.tasks.find(t=>t.id==='write_intro'),first=task.attempts[0],raw=JSON.parse(first.modelResponseText),body=raw.content;
+const native=JSON.parse(await readAgentFixture(path.join(main,'work/agent-runs/20261028-backlog-completion/native/a1-progress-3.json'),'utf8')),run=native.run,task=run.tasks.find(t=>t.id==='write_intro'),first=task.attempts[0],raw=JSON.parse(first.modelResponseText),body=raw.content;
 const original=JSON.stringify(run);let checks=0;const pass=()=>checks++;
 assert.equal([...first.textOutput].length,93);assert.equal([...body].length,85);assert.equal((body.match(/\p{Script=Han}/gu)??[]).length,67);pass();
 assert.equal(api.renderAgentTextCandidate(first.request,raw),first.textOutput,'旧undefined请求仍逐字重建93字旧候选');pass();
@@ -51,7 +53,8 @@ const mocks={
  'src/core/runner.ts':`export const collectUpstream=()=>({texts:[]});`,
  'src/core/agentRuntime/scriptNarrativeReviewResume.ts':`export const assertAgentScriptNarrativeReviewIntent=()=>{throw Error('不进入剧本专用复审')};`
 };
-const reviewBuild=await build({stdin:{contents:"export {reviewAgentText} from './src/core/agentRuntime/contentReview.ts';",resolveDir:workspace},plugins:[makeOverlay(mocks)],nodePaths:[path.join(main,'node_modules')],bundle:true,platform:'node',format:'cjs',write:false}),rm={exports:{}};new Function('module','exports','require',reviewBuild.outputFiles[0].text)(rm,rm.exports,require);
+for(const [file,source] of Object.entries(mocks))mocks[file]=completeAgentUnusedModule(source,file);
+const reviewBuild=await build({logLimit:0,loader:{'.md':'text'},stdin:{contents:"export {reviewAgentText} from './src/core/agentRuntime/contentReview.ts';",resolveDir:workspace},plugins:[makeOverlay(mocks)],nodePaths:[path.join(main,'node_modules')],bundle:true,platform:'node',format:'cjs',write:false}),rm={exports:{}};new Function('module','exports','require',reviewBuild.outputFiles[0].text)(rm,rm.exports,require);
 function fixture(text=body){const r=structuredClone(fresh),t=r.tasks[0];t.inputSignature='sig';t.outputFingerprint='out';t.status='running';const request={...next,contractSnapshot:structuredClone(t.textContract)},value={...raw,content:text};t.attempts=[{id:'new',status:'done',signature:'sig',outputFingerprint:'out',startedAt:1,finishedAt:2,request,modelResponseText:JSON.stringify(value),textOutput:text,contentReviews:[]}];t.quality=[];globalThis.__generic={run:r,text,calls:0,intents:0,response:'{"violations":[],"passed":true}'};return globalThis.__generic;}
 async function review(h,before){const t=h.run.tasks[0];return rm.exports.reviewAgentText(h.run,t,{status:'done',outputs:[h.text],quality:[]},async request=>{h.intents++;h.request=request;await before?.();},new AbortController().signal);}
 let h=fixture(),reviewed=await review(h);assert.equal(h.calls,1);assert.equal(h.intents,1);assert.equal(reviewed.contentRejected,false);assert(reviewed.quality.some(c=>c.rule==='generic-text-mechanical-length'&&c.passed));assert(reviewed.quality.some(c=>c.rule==='semantic-content'&&c.passed));assert.equal(JSON.parse(h.request.user).candidateText,body);assert(JSON.parse(h.request.user).genericTextMechanicalEvidence.confirmedLength);assert(!h.options.jsonSchema.properties.violations.items.properties.rule.enum.includes('length'));pass();

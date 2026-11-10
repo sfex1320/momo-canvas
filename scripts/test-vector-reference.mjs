@@ -21,6 +21,8 @@ const assetSource=await fs.readFile(path.join(main,'src/core/services/assetFiles
 const localAsset=assetSource.slice(assetSource.indexOf('export function localAssetPath('),assetSource.indexOf('export type StoredFile'));
 const settingsBoundary=`const settings={theme:'light',modelPickerMode:'flat',models:{providers:[],defaults:{}},network:{directAll:false}};export const useSettings=Object.assign(fn=>fn({settings}),{getState:()=>({settings})});export const providersOfRole=()=>[];export const modelKey=(p,m)=>p+'::'+m;export const splitModelKey=k=>{const value=k??'',index=value.indexOf('::');return index<0?{pid:value||undefined}:{pid:value.slice(0,index),model:value.slice(index+2)};};export const resolveModelCard=()=>{throw Error('禁止模型')};`;
 const boundary={
+  // P18：本用例保留原范围，新文字宿主独立隔离；启用即失败，禁止模型调用。
+  "vectorRebuild/structuredText":"export const structuredTextAvailability=async()=>({ready:false,lamaReady:false,fonts:[],message:\"本隔离用例不启用真字体\"});export async function prepareStructuredTextForRun(_pixels,_source,config){if(config?.textMode===\"font\")throw Error(\"本隔离用例禁止真字体任务\");return{};}export const recognizeStructuredText=async()=>{throw Error(\"本隔离用例禁止OCR\");};export const prepareStructuredTextInput=recognizeStructuredText;",
  'stores/boardStore':'export const useBoard={getState:()=>globalThis.__q.board.getState(),subscribe:fn=>globalThis.__q.board.subscribe(fn)};',
  'stores/uiStore':'export const pushError=(...args)=>globalThis.__q.errors.push(args);',
  'stores/settingsStore':settingsBoundary,

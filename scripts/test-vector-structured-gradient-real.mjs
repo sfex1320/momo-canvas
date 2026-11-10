@@ -7,7 +7,7 @@ import {pathToFileURL} from 'node:url';
 import {execFileSync} from 'node:child_process';
 import {backend,build} from './vector-structured-test-utils.mjs';
 import {ensureBaseline} from './vector-structured-gradient-utils.mjs';
-const cache=path.resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p12x-final'),out=process.env.MOMO_QA_OUT??'work/build-cache/vector-structured-p12/gradient-real';
+const cache=path.resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p12x-final'),out=process.env.MOMO_QA_EVIDENCE??process.env.MOMO_QA_OUT??'work/build-cache/vector-structured-p12/gradient-real';
 await fs.mkdir(cache,{recursive:true});await fs.mkdir(out,{recursive:true});
 for(const key of ['TEMP','TMP','TMPDIR'])process.env[key]=cache;
 const DARK_CHANNEL_MAX=100,DARK_INK_RETENTION_MIN=.9,LOCAL_MAE_BASELINE_MAX=1.2;

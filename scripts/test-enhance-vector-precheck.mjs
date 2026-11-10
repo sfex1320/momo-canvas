@@ -18,6 +18,6 @@ for(const [name,file] of cases){
  if(['画板1','画板2','画板3','秋日海报'].includes(name))assert.equal(row.rejected,false, name+'不得被预检误拦');
  if(['火星','地铁','跳伞'].includes(name)){assert.equal(row.rejected,true,name+'应被预检拦下');assert.ok(row.elapsedMs<30_000,name+'预检必须小于30秒');}
  // 回归调度给每项单独的证据目录；不再写进 docs/qa（会让依赖整个 docs/qa 的保守测试缓存失效）。
- const evidence=path.resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/p15/u7');await fs.mkdir(evidence,{recursive:true});
+ const evidence=path.resolve(process.env.MOMO_QA_EVIDENCE??"work/build-cache/qa/test-enhance-vector-precheck");await fs.mkdir(evidence,{recursive:true});
  await fs.writeFile(path.join(evidence,'precheck-calibration.json'),JSON.stringify(rows,null,2));
 }

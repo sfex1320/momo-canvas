@@ -23,6 +23,8 @@ const rows=[];
 const defer=()=>{let resolve;const promise=new Promise(done=>{resolve=done;});return{promise,resolve};};
 const normalize=value=>value.replaceAll("\\","/");
 const mocks={
+  // P18：本用例保留原范围，新文字宿主独立隔离；启用即失败，禁止模型调用。
+  "core/vectorRebuild/structuredText":"export const structuredTextAvailability=async()=>({ready:false,lamaReady:false,fonts:[],message:\"本隔离用例不启用真字体\"});export async function prepareStructuredTextForRun(_pixels,_source,config){if(config?.textMode===\"font\")throw Error(\"本隔离用例禁止真字体任务\");return{};}export const recognizeStructuredText=async()=>{throw Error(\"本隔离用例禁止OCR\");};export const prepareStructuredTextInput=recognizeStructuredText;",
   "core/stores/assetStore":"export const useAssets={getState:()=>({collect:async()=>{throw Error('动作回归不验证资产磁盘边界')}})};",
   // 导出守卫宿主也隔离，避免单文件bundle把其board依赖提升为同步导入。
   "core/vectorRebuild/store":"export const requireActiveDraft=()=>({});export const probeVectorAsset=async()=>{throw Error('此动作回归不验证PNG磁盘协议');};",
@@ -299,6 +301,24 @@ try{
   });
   await test("A2 旧引擎局部重算禁用并解释原因",{},async page=>{
     await vrSection(page,'对象与局部重算');const button=page.getByRole('button',{name:'局部重算',exact:true});assert.equal(await button.isDisabled(),true);assert.match(await button.getAttribute('title'),/已下线/);assert.equal((await stats(page)).localRuns,0);
+  });
+  await test("A2b 对象说明反映实际图形和选中数量",{},async page=>{
+    await vrSection(page,"对象与局部重算");
+    const summary=page.locator(".vr-advanced > summary").filter({hasText:"对象与局部重算"});
+    const tip=summary.locator("[role=button]");
+    assert.equal(await tip.getAttribute("aria-label"),"对象与局部重算（1 个图形对象 · 已选 1）说明");
+    const checkbox=page.locator(".vr-object-row input[type=checkbox]").first();
+    await checkbox.uncheck();
+    await page.waitForFunction(el=>el.getAttribute("aria-label")==="对象与局部重算（1 个图形对象 · 已选 0）说明",await tip.elementHandle());
+    if(process.env.MOMO_QA_EVIDENCE){
+      for(const [theme,width] of [["light",1400],["dark",1400],["black",1400],["light",720]]){
+        await page.evaluate(value=>document.documentElement.dataset.theme=value,theme);
+        await page.setViewportSize({width,height:900});await tip.scrollIntoViewIfNeeded();await tip.hover();
+        await page.locator("[role=tooltip]").waitFor();
+        await page.screenshot({path:path.join(process.env.MOMO_QA_EVIDENCE,"vector-"+theme+"-"+width+".png"),animations:"disabled"});
+        await page.mouse.move(1,1);await page.waitForTimeout(160);
+      }
+    }
   });
   await test("A3 取消按钮立即中止运行且不受action防重锁阻挡",{},async page=>{
     await (await rerun(page)).click();await waitStats(page,"s.globalRuns === 1");

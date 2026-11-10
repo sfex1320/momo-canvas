@@ -11,18 +11,18 @@ import { create } from "zustand";
 import {compactError} from './errorText';
 
 export type RunEditor = "vector" | "quick" | "poster" | "planar" | "scene" | "director" | "media" | "edit";
-export type RunTask = { kind: string; startedAt: number; nodeId?: string; boardId?: string; projectId?:string; segmentId?:string; title?: string; cancellable?: boolean; editView?: string; reopen?:()=>void; sessionId?:number; boardName?: string; progress?: string; percent?: number; editor?: RunEditor; mediaMode?: "crop" | "inpaint" | "mark" | "gridsplit" | "outpaint"; scope?: "global"; error?: string; runId?: string; batchId?: string; batchNodes?: string[] };
+export type RunTask = { kind: string; startedAt: number; nodeId?: string; boardId?: string; projectId?:string; segmentId?:string; title?: string; cancellable?: boolean; editView?: string; reopen?:()=>void; sessionId?:number; boardName?: string; progress?: string; percent?: number; editor?: RunEditor; mediaMode?: "crop" | "inpaint" | "mark" | "gridsplit" | "outpaint"; scope?: "global"; error?: string; runId?: string; batchId?: string; batchNodes?: string[]; batchProgress?: { completed: number; total: number } };
 export type RunTaskDetails = Partial<Omit<RunTask, "startedAt" | "kind">>;
 export type RunOutcome = { error?: string; cancelled?: boolean };
 export type RunCompletion = RunTask & { id: string; finishedAt: number; status: "succeeded" | "failed"; viewed: boolean };
-const KIND_LABELS:Record<string,string>={chat:'节点对话',imageGen:'生图',videoGen:'生视频',comfy:'ComfyUI',llmText:'文本生成',enhanceLocal:'本地超分',vectorize:'智能矢量',vectorRebuild:'矢量重建',矢量操作:'矢量重建',sceneComposite:'智能合成',multiAngle:'多角度',relight:'打光',audioGen:'音频生成',charCard:'角色卡',ecomImage:'电商长图',storyboard:'分镜',videoDub:'视频配音'};
+const KIND_LABELS:Record<string,string>={chat:'节点对话',imageGen:'生图',videoGen:'生视频',comfy:'ComfyUI',llmText:'文本生成',enhanceLocal:'本地超分',vectorize:'智能矢量',vectorRebuild:'矢量重建',矢量操作:'矢量重建',sceneComposite:'智能合成',multiAngle:'多角度',relight:'打光',audioGen:'音频生成',charCard:'角色卡',ecomImage:'电商长图',storyboard:'分镜',videoDub:'视频配音',videoEnhance:'视频放大'};
 export const runTaskLabel=(kind:string)=>KIND_LABELS[kind]??kind;
 export const RUN_NOTICE_MIN_MS=5000;
 /** 标题栏与画布共用：同一画布的同节点命令只展示一次，保留引擎的有效进度。 */
 export function mergeRunTasks(tasks:Record<string,RunTask>):RunTask[]{
   const grouped=new Map<string,RunTask>();
   for(const [id,task] of Object.entries(tasks)){
-    if(task.batchNodes)continue;
+    if(task.batchNodes&&!task.batchProgress)continue;
     const key=task.scope==='global'||!task.nodeId?id:task.boardId+':'+task.nodeId,previous=grouped.get(key);
     grouped.set(key,previous?{...previous,...task,cancellable:previous.cancellable!==false||task.cancellable!==false,editor:task.editor??previous.editor,progress:task.progress??previous.progress,percent:task.percent??previous.percent,startedAt:Math.min(previous.startedAt,task.startedAt)}:task);
   }
@@ -136,7 +136,11 @@ export function endTask(id: string, expectedSignal?: AbortSignal, outcome?: RunO
     delete t[id];
     return { tasks: t };
   });
-  if (task.batchNodes) { scheduleNotices(); return; }
+  if (task.batchNodes) {
+    // 有进度的显式批次自行给出汇总通知；成员历史保留，不再重复弹通用完成提示。
+    if (task.batchProgress) for (const [key, row] of pendingNotices) if (row.batchId === task.runId) pendingNotices.delete(key);
+    scheduleNotices(); return;
+  }
   const runId = task.runId ?? id, previous = settling.get(runId);
   if (cancelled) cancelledRuns.add(runId);
   const rawError = result.error || task.error || previous?.error,error=rawError?compactError(rawError):undefined;

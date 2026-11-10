@@ -4,7 +4,7 @@ import {createRequire} from 'node:module';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {resolve,join} from 'node:path';
 const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
-const dir=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/p17/a1/caller');await mkdir(dir,{recursive:true});
+const dir=resolve(process.env.MOMO_QA_EVIDENCE??"work/build-cache/qa/test-parts-merge-text-caller");await mkdir(dir,{recursive:true});
 const source=await readFile('src/core/partsText.ts','utf8'),names=new Map();
 for(const match of source.matchAll(/(?:import|export)\s*\{([^}]+)\}\s*from\s*'([^']+)'/g)){
  const list=names.get(match[2])??new Set();for(const name of match[1].split(',').map(s=>s.trim()).filter(s=>s&&!s.startsWith('type ')))list.add(name);names.set(match[2],list);

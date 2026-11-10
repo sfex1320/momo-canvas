@@ -4,11 +4,11 @@ import { createRequire } from 'node:module';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { resolve, join, relative, isAbsolute } from 'node:path';
-import { createServer } from 'vite';
+import { createServer } from './qa/p13-integ-vite.mjs';
 import {prepareVirtualVite,routeVirtualServer} from './qa/no-listen-server.mjs';
 
 const root = process.cwd(), cache = resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p15-u4');
-const evidence = resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/p15/u4'), port = Number(process.env.MOMO_QA_PORT ?? 1610);
+const evidence = resolve(process.env.MOMO_QA_EVIDENCE??"work/build-cache/qa/test-enhance-visibility"), port = Number(process.env.MOMO_QA_PORT ?? 1610);
 // 临时文件固定落在本测试的 G 盘缓存目录；端口默认 1610，回归调度可用 MOMO_QA_PORT 改。
 for (const key of ['TEMP', 'TMP', 'TMPDIR']) process.env[key] = cache;
 await mkdir(cache, { recursive: true });

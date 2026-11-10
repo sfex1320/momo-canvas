@@ -12,7 +12,7 @@ const {createCanvas,loadImage,GlobalFonts}=canvasLib;
 const {build}=createRequire(require.resolve('vite/package.json'))('esbuild');
 const {readPsd,initializeCanvas}=require('ag-psd');
 initializeCanvas(createCanvas,undefined,(w,h)=>createCanvas(w,h).getContext('2d').createImageData(w,h));
-const dir=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/poster-rebuild/artifacts');await mkdir(dir,{recursive:true});
+const dir=resolve(process.env.MOMO_QA_EVIDENCE??'work/build-cache/qa/test-poster-psd');await mkdir(dir,{recursive:true});
 const bundle=await build({entryPoints:[resolve('src/core/poster/export.ts')],bundle:true,platform:'node',format:'esm',packages:'external',write:false});
 const modulePath=resolve('work/build-cache/p12x-font/poster-export.mjs');await mkdir(resolve('work/build-cache/p12x-font'),{recursive:true});await writeFile(modulePath,bundle.outputFiles[0].contents);
 const {buildPosterPsd,renderPosterComposite}=await import(pathToFileURL(modulePath).href+'?t='+Date.now());

@@ -1,6 +1,7 @@
+const { agentEvidenceDir, readAgentFixture } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 // 逐字复用原路由宿主，执行当前生产Engine；仅模型与能力IO受控，不调用真实服务。
 import fs from 'node:fs/promises';import path from 'node:path';import assert from 'node:assert/strict';import {pathToFileURL} from 'node:url';import {createHash} from 'node:crypto';
-const root=process.cwd(),out=path.join(root,'work/agent-runs/20261019-assistant-convergence/conversation-mutations-promotion');
+const root=process.cwd(),out=path.join(agentEvidenceDir('conversation-mutation-receipts'));
 await fs.mkdir(out,{recursive:true});const route=await fs.readFile('scripts/test-agent-routing.mjs','utf8'),boundary=/\r?\n[ \t]*await engine\.sendAgentMessage\(\);/,at=route.search(boundary);assert(at>0);
 let prefix=route.slice(0,at).replace('createRequire(import.meta.url)',`createRequire(${JSON.stringify(pathToFileURL(path.join(root,'scripts/test-agent-routing.mjs')).href)})`);
 prefix=prefix.replace("entryPoints:[resolve('src/core/agentEngine.ts')]",`entryPoints:[${JSON.stringify(path.join(root,'src/core/agentEngine.ts'))}]`);

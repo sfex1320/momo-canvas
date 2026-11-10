@@ -78,7 +78,7 @@ test('渐变关闭的叠放保留旧校对与全部像素，背景独立且 MAE 
    rows.push({kind,corrected:!!structureCorrections.length,beforeMae:before.metrics.color.maeRGB,afterMae:after.metrics.color.maeRGB,beforeParts:before.parts.length,afterParts:after.parts.length});
   }
  }
- const out=process.env.MOMO_QA_OUT??'work/build-cache/vector-structured-p12/vjoint';await fs.mkdir(out,{recursive:true});await fs.writeFile(out+'/compatibility.json',JSON.stringify({STACKED_MAE_TOLERANCE,rows},null,2));
+ const out=process.env.MOMO_QA_EVIDENCE??process.env.MOMO_QA_OUT??'work/build-cache/vector-structured-p12/vjoint';await fs.mkdir(out,{recursive:true});await fs.writeFile(out+'/compatibility.json',JSON.stringify({STACKED_MAE_TOLERANCE,rows},null,2));
 });
 
 test('透明孔洞及不匹配的内色不能被底色吞并',async()=>{
@@ -97,7 +97,7 @@ test('16MP 边缘分区有界完成，不随主色带增加拟合次数',()=>{
  const start=performance.now();api.detectGradientRegions(p,rgba,w,h);const ms=performance.now()-start;
  assert.equal(p.palette.length,1);assert.equal(p.palette[0].gradient.type,'linear');assert.ok(ms<60000,`16MP 扫描 ${ms}ms`);
  const result={pixels:N,width:w,height:h,gradientMs:ms,regions:p.palette.length,thresholds:api.GRADIENT_THRESHOLDS};
- const out=process.env.MOMO_QA_OUT??'work/build-cache/vector-structured-p12/vjoint';return fs.mkdir(out,{recursive:true}).then(()=>fs.writeFile(out+'/large.json',JSON.stringify(result,null,2)));
+ const out=process.env.MOMO_QA_EVIDENCE??process.env.MOMO_QA_OUT??'work/build-cache/vector-structured-p12/vjoint';return fs.mkdir(out,{recursive:true}).then(()=>fs.writeFile(out+'/large.json',JSON.stringify(result,null,2)));
 });
 
 test('导出保留渐变 SVG/PDF 协议，EPS 在保存前明确拒绝降色',async()=>{

@@ -1,3 +1,4 @@
+import { drawStructuredText } from './structured/text';
 import { compactStructuredResult, structuredSvg, type StructuredCandidate } from './structuredCandidate';
 import { createReplay } from './structured/refit';
 import type { StructuredRedrawResult, PartMask } from './structured/types';
@@ -33,6 +34,7 @@ export async function structuredPng(s: StructuredCandidate, width: number, heigh
     }
     ctx.restore();
   }
+  if(s.textLayer)drawStructuredText(ctx,s.textLayer);
   const png = await canvas.convertToBlob({type:'image/png'}); signal?.throwIfAborted();
   return new Uint8Array(await png.arrayBuffer());
 }

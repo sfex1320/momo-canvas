@@ -1,10 +1,12 @@
+const { completeAgentUnusedModule } = await import('file:///' + process.cwd().replaceAll('\\','/') + '/scripts/qa/agent-test-support.mjs');
+const { agentEvidenceDir, readAgentFixture } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 // 真实conversation/协议/Engine分支；只隔离原Store、Runtime与持久回执读取端口，零模型/原生/网络。
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {resolve,join,dirname} from 'node:path';
 import {createHash} from 'node:crypto';
-const [sourceArg=process.cwd(),outArg='work/agent-runs/conversation-film-post-check',depsArg=process.cwd()]=process.argv.slice(2);
+const [sourceArg=process.cwd(),outArg=agentEvidenceDir('conversation-film-post'),depsArg=process.cwd()]=process.argv.slice(2);
 const sourceRoot=resolve(sourceArg),out=resolve(outArg),deps=resolve(depsArg);
 const require=createRequire(join(deps,'package.json')),{build}=createRequire(require.resolve('vite/package.json'))('esbuild'),ts=require('typescript');
 await mkdir(out,{recursive:true});
@@ -12,13 +14,13 @@ const q={};globalThis.__filmPostQA=q;
 const checks=[],hash=s=>createHash('sha256').update(s).digest('hex');
 const sourceNames=['src/core/agentProtocol.ts','src/core/agentRuntime/conversation.ts','src/core/agentEngine.ts'];
 const sources=Object.fromEntries(await Promise.all(sourceNames.map(async p=>[p,await readFile(join(sourceRoot,p),'utf8')])));
-const bundle=async(name,options)=>{const built=await build({bundle:true,platform:'node',format:'cjs',write:false,...options});const p=join(out,name+'.cjs');await writeFile(p,built.outputFiles[0].contents);return require(p);};
+const bundle=async(name,options)=>{const built=await build({logLimit:0,loader:{'.md':'text'},bundle:true,platform:'node',format:'cjs',write:false,...options});const p=join(out,name+'.cjs');await writeFile(p,built.outputFiles[0].contents);return require(p);};
 const boundary={
  '../stores/agentStore':`export const useAgent={getState:()=>globalThis.__filmPostQA.agent,subscribe:fn=>globalThis.__filmPostQA.subscribe('agent',fn)};`,
  '../stores/boardStore':`export const useBoard={getState:()=>globalThis.__filmPostQA.board,subscribe:fn=>globalThis.__filmPostQA.subscribe('board',fn)};`,
  './store':`export const useAgentRuns={getState:()=>({runs:globalThis.__filmPostQA.runs}),subscribe:fn=>globalThis.__filmPostQA.subscribe('runs',fn)};export const loadAgentRuns=async()=>{await globalThis.__filmPostQA.onLoad?.();};`,
  './conversationAttachments':`export const ensureAgentConversationAttachments=async()=>{throw Error('本检查禁止建立新参考节点')};`,
- './preferences':`export const normalizeAgentAssistantPreferences=v=>v;`,
+ './preferences':`export const normalizeAgentAssistantPreferences=v=>v??{};`,
  './runtime':`const q=globalThis.__filmPostQA;export const startAgentFilmPost=(...a)=>q.startPost(...a),stopAgentFilmPost=id=>q.stopPost(id);export async function stopAgentRun(id){q.calls.push(['stop-run',id]);}export async function proposeAgentGoal(){q.modelCalls++;throw Error('禁止规划/模型调用');}export async function answerAgentGoal(){q.modelCalls++;throw Error('禁止规划/模型调用');}export async function recoverAgentCodexTask(){throw Error('禁止恢复模型任务');}export async function recoverAgentComfyTask(){throw Error('禁止恢复模型任务');}`,
  './canvasBridge':`const q=globalThis.__filmPostQA;export const executeAgentCanvasRun=(...a)=>{q.calls.push(['execute',...a]);},materializeAgentCanvasRun=()=>{throw Error('禁止新落图')},reworkAgentCanvasTask=()=>{throw Error('禁止返工生成')};`,
  './filmWorkflow':`export const loadAgentFilmPostPlans=async()=>{await globalThis.__filmPostQA.onFilmLoad?.();};export const getAgentFilmPostPlan=id=>{const p=globalThis.__filmPostQA.plan;return p?.runId===id?structuredClone(p):undefined;};`,
@@ -31,8 +33,8 @@ function reset(text=authorityText){
  for(const k of Object.keys(q))delete q[k];
  q.calls=[];q.modelCalls=0;q.listeners={agent:new Set(),board:new Set(),runs:new Set()};
  q.subscribe=(kind,fn)=>{q.listeners[kind].add(fn);return()=>q.listeners[kind].delete(fn);};q.emit=kind=>{for(const fn of q.listeners[kind])fn();};
- q.board={loaded:true,activeId:'board',nodes:[{id:'video-node',selected:false}],edges:[]};
- q.runs=[{id:'run',boardId:'board',conversationId:'chat',goal:'原目标禁止新增音效',status:'succeeded',applied:true,applying:false,revision:6,mode:'autonomous',limits:{maxCalls:1,maxCost:0,allowUnknownCost:false,timeoutMs:600000},elapsedMs:12,directorBinding:{projectId:'project',nodeId:'director'},tasks:[{id:'video',nodeId:'video-node',status:'succeeded',attempts:[]}],questions:[]}];
+ q.board={loaded:true,activeId:'board',nodes:[{id:'video-node',type:'videoGen',data:{},position:{x:0,y:0},selected:false}],edges:[]};
+ q.runs=[{id:'run',boardId:'board',conversationId:'chat',goal:'原目标禁止新增音效',status:'succeeded',applied:true,applying:false,revision:6,mode:'autonomous',limits:{maxCalls:1,maxCost:0,allowUnknownCost:false,timeoutMs:600000},elapsedMs:12,directorBinding:{projectId:'project',nodeId:'director'},tasks:[{id:'video',nodeId:'video-node',kind:'videoGen',goal:'原视频',data:{},dependsOn:[],inputs:[],quality:[],outputAssetIds:[],status:'succeeded',attempts:[]}],questions:[]}];
  q.agent={running:true,conversationId:'chat',messages:[{id:'user',role:'user',text},{id:'assistant',role:'assistant',text:''}],autonomousPrefs:{mode:'autonomous'},updateMsg:(id,patch)=>{const m=q.agent.messages.find(v=>v.id===id);if(m)Object.assign(m,patch);q.emit('agent');},addStep:()=>{q.steps??=[];q.steps.push({id:'step',status:'running'});return 'step';},setStep:(id,sid,patch)=>Object.assign(q.steps.find(s=>s.id===sid),patch)};
  q.startPost=(id,options)=>{q.calls.push(['post',id,options]);if(q.rejectStart)return Promise.reject(Error('原任务或画布正在执行'));return(async()=>{await q.hold;if(q.postError)throw Error(q.postError);const r=q.returnPlan??receipt();q.plan=structuredClone(q.persistedPlan??r);return structuredClone(r);})();};
  q.stopPost=id=>q.calls.push(['stop-post',id]);
@@ -43,7 +45,9 @@ const check=async(name,fn)=>{try{await fn();checks.push({name,passed:true});cons
 const rejectNoPost=async(change,text=authorityText,action=post)=>{reset(text);change?.();await assert.rejects(conversation.executeAgentConversationWorkflow(action,turn()));assert.equal(q.calls.filter(v=>v[0]==='post').length,0);assert.equal(q.modelCalls,0);};
 try{
  protocol=await bundle('actual-protocol',{stdin:{contents:sources['src/core/agentProtocol.ts'],sourcefile:'agentProtocol.ts',loader:'ts',resolveDir:join(deps,'src/core')}});
- conversation=await bundle('actual-conversation',{stdin:{contents:sources['src/core/agentRuntime/conversation.ts'],sourcefile:'conversation.ts',loader:'ts',resolveDir:join(deps,'src/core/agentRuntime')},plugins:[{name:'原外部端口隔离',setup(b){b.onResolve({filter:/.*/},a=>Object.hasOwn(boundary,a.path)?{path:a.path,namespace:'fixture'}:a.path==='../agentProtocol'?{path:a.path,namespace:'protocol'}:undefined);b.onLoad({filter:/.*/,namespace:'fixture'},a=>({contents:boundary[a.path],loader:'js'}));b.onLoad({filter:/.*/,namespace:'protocol'},()=>({contents:sources['src/core/agentProtocol.ts'],loader:'ts'}));}}]});
+ boundary['./goalSupervisorHost']='export const answerAgentPersistentGoal=()=>{throw Error("后期专项不补答总控")},continueAgentGoalSupervision=()=>{throw Error("后期专项不执行总控")},resumeAgentPersistentGoal=()=>{throw Error("后期专项不恢复总控")};';boundary['./scheduler']='export const emptyReviewResumeCount=()=>undefined;';
+for(const [key,value]of Object.entries(boundary)){const target=resolve(sourceRoot,'src/core/agentRuntime',key)+'.ts';if((await import('node:fs')).existsSync(target))boundary[key]=completeAgentUnusedModule(value,target);}
+conversation=await bundle('actual-conversation',{stdin:{contents:sources['src/core/agentRuntime/conversation.ts'],sourcefile:'conversation.ts',loader:'ts',resolveDir:join(deps,'src/core/agentRuntime')},plugins:[{name:'原外部端口隔离',setup(b){b.onResolve({filter:/.*/},a=>Object.hasOwn(boundary,a.path)?{path:a.path,namespace:'fixture'}:a.path==='../agentProtocol'?{path:a.path,namespace:'protocol'}:undefined);b.onLoad({filter:/.*/,namespace:'fixture'},a=>({contents:boundary[a.path],loader:'js'}));b.onLoad({filter:/.*/,namespace:'protocol'},()=>({contents:sources['src/core/agentProtocol.ts'],loader:'ts',resolveDir:join(sourceRoot,'src/core')}));}}]});
  await check('post协议只接原runId，拒模型选项/路径/新生成/伪授权字段',async()=>{
    assert.deepEqual(protocol.normalizeAgentAction(post),post);
    for(const extra of [{goal:'模型声称已获授权'},{options:{presetId:'1080h'}},{audioSources:[]},{path:'C:/x.mp4'},{confirmed:true},{taskId:'video'},{questionId:'q'}])assert.equal(protocol.normalizeAgentAction({...post,...extra}),null);
@@ -107,8 +111,8 @@ try{
  const engineSource=sources['src/core/agentEngine.ts'],ast=ts.createSourceFile('agentEngine.ts',engineSource,ts.ScriptTarget.Latest,true);let workflow;
  const visit=n=>{if(ts.isIfStatement(n)&&n.expression.getText(ast)==='act.action === "workflow"')workflow=n.getText(ast);ts.forEachChild(n,visit);};visit(ast);assert(workflow);
  const send=ast.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text==='sendAgentMessage');assert(send);
- const engineEntry=`const q=globalThis.__filmPostQA,st=()=>q.agent,useBoard={getState:()=>q.board},useAgent={getState:()=>q.agent,setState:p=>Object.assign(q.agent,p)},mediaRecoveryTurns=new Set();let activeTurn=null;const checkAgentTurn=s=>s.throwIfAborted(),executeAgentConversationWorkflow=(a,t)=>q.engineFake?Promise.resolve('run'):q.conversation.executeAgentConversationWorkflow(a,t),verifyAgentConversationFilmPostReceipt=(...a)=>q.conversation.verifyAgentConversationFilmPostReceipt(...a);const toast=()=>{},isAbortError=e=>e?.name==='AbortError',errMsg=e=>e?.message??String(e),pushError=()=>{},resolveModelCard=()=>({}),maybeCompressHistory=async()=>{q.modelCalls++;};async function agentLoop(asstId,signal){const act=q.action,userInput=q.agent.messages[q.agent.messages.length-2].text;${workflow}}\n${send.getText(ast)}`;
- engine=await bundle('actual-engine-workflow-send',{stdin:{contents:engineEntry,loader:'ts',resolveDir:deps}});
+ const engineEntry=`const q=globalThis.__filmPostQA,st=()=>q.agent,useBoard={getState:()=>q.board},useAgent={getState:()=>q.agent,setState:p=>Object.assign(q.agent,p)},mediaRecoveryTurns=new Set();let activeTurn=null;const checkAgentTurn=s=>s.throwIfAborted(),executeAgentConversationWorkflow=(a,t,scope)=>q.engineFake?Promise.resolve('run'):q.conversation.executeAgentConversationWorkflow(a,t,scope),verifyAgentConversationFilmPostReceipt=(...a)=>q.conversation.verifyAgentConversationFilmPostReceipt(...a);const toast=()=>{},isAbortError=e=>e?.name==='AbortError',errMsg=e=>e?.message??String(e),pushError=()=>{},resolveModelCard=()=>({}),maybeCompressHistory=async()=>{q.modelCalls++;};async function agentLoop(asstId,signal){const act=q.action,userInput=q.agent.messages[q.agent.messages.length-2].text;const workflowDecisionScope=q.conversation.captureAgentConversationDecisionScope(q.conversation.agentConversationContext(),{messageId:asstId,goal:userInput,signal});${workflow}}\n${send.getText(ast)}`;
+ engine=await bundle('actual-engine-workflow-send',{stdin:{contents:engineEntry,loader:'ts',resolveDir:resolve(process.cwd(),'src/core')}});
  const prepareSend=()=>{q.conversation=conversation;q.action=post;q.agent.running=false;q.agent.mode='reply';q.agent.draft=authorityText;q.agent.attachments=[];q.agent.messages=[];q.agent.pushUser=(text,images)=>q.agent.messages.push({id:'user',role:'user',text,images});q.agent.beginAssistant=()=>{q.agent.messages.push({id:'assistant',role:'assistant',text:''});return 'assistant';};};
  await check('真实Engine成功/未知/失败/伪回执直接显示原结果，finally零额外总结模型',async()=>{
    for(const mode of ['delivered','unknown','failed','forged']){reset();prepareSend();if(mode==='unknown')q.returnPlan={...receipt(),status:'unknown',stage:'rendering',deliveryId:undefined,outputFile:undefined,renderedFile:undefined};if(mode==='failed')q.postError='原预算拒绝';if(mode==='forged')q.engineFake=true;

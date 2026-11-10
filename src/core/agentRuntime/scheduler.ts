@@ -1,3 +1,4 @@
+import { isAgentDerivedKind } from "./derivedTask";
 import { appendAgentImageRequest, recordAgentImageResponse, registerAgentImageRequestAssets, failAgentImageRequest, pendingAgentImageRequests, recordAgentImageProviderTasks, recordAgentImageProgress } from "./imageRequestLedger";
 import { isAgentTaskDisposed } from './taskDisposition';
 import type { createAgentModelAdmissionCoordinator } from "./modelAdmission";
@@ -8,7 +9,7 @@ import { agentScriptDefaultReviewPlan, assertAgentScriptDefaultReviewIntent, ass
 import { agentScriptNarrativeReviewPlan, assertAgentScriptNarrativeReviewIntent, assertAgentScriptNarrativeReviewSubmit, type AgentScriptNarrativeSelection } from './scriptNarrativeReviewResume';
 
 export type AgentStepInspection = { signature: string; resource: string; estimatedCost: number | null; subscription: boolean; model?: string; previousOutputFingerprint?: string; admissionIdentity?: AgentAdmissionIdentity };
-export type AgentStepResult = { status: "done" | "failed" | "unknown" | "blocked"; outputs: string[]; assetIds?: string[]; error?: string; quality?: AgentQualityCheck[]; outputFingerprint?: string; contentRejected?: boolean; contentReviewResponse?: string; modelResponseText?: string };
+export type AgentStepResult = { status: "done" | "failed" | "unknown" | "blocked"; outputs: string[]; assetIds?: string[]; error?: string; quality?: AgentQualityCheck[]; outputFingerprint?: string; contentRejected?: boolean; contentReviewResponse?: string; modelResponseText?: string; derived?: import("../types").AgentDerivedEvidence };
 export type AgentSchedulerPorts = {
   admission?: Pick<ReturnType<typeof createAgentModelAdmissionCoordinator>, "tryAcquire" | "intent" | "finish" | "wait">;
   scope?: string[];
@@ -273,7 +274,7 @@ export async function scheduleAgentRun(ports: AgentSchedulerPorts, outerSignal: 
           assertOwnership(ports.get());
           return { ...t, status, quality, contentReviewPending: false, error: result.error, outputAssetIds: status === "succeeded" ? result.assetIds ?? [] : t.outputAssetIds, outputFingerprint: result.outputFingerprint,
             ...(['prompt','note'].includes(t.kind)&&status==='succeeded'&&result.outputFingerprint&&t.inputSignature?{acceptedStaticText:{text:result.outputs[0],inputSignature:t.inputSignature,outputFingerprint:result.outputFingerprint,acceptedAt:Date.now(),source:'canvas-static' as const}}:{}),
-            attempts: t.attempts.map(a => a.id === attemptId ? { ...a, status: unresolvedImages ? "unknown" as const : result.status, finishedAt: Date.now(), assetIds: a.imageRequests ? a.imageRequests.flatMap(q => q.assetIds ?? []) : result.assetIds, outputFingerprint: result.outputFingerprint, error: result.error, ...(result.modelResponseText !== undefined ? { modelResponseText: result.modelResponseText } : {}), ...(task.textContract ? { contentChecks: quality } : {}), ...(a.contentReviews ? { contentReviews: a.contentReviews.map(v => v.id === reviewId ? { ...v, status: "done", finishedAt: Date.now(), checks: quality, responseText: result.contentReviewResponse } : v) } : {}) } : a) };
+            attempts: t.attempts.map(a => a.id === attemptId ? { ...a, status: unresolvedImages ? "unknown" as const : result.status, finishedAt: Date.now(), assetIds: a.imageRequests ? a.imageRequests.flatMap(q => q.assetIds ?? []) : result.assetIds, outputFingerprint: result.outputFingerprint, error: result.error, ...(result.modelResponseText !== undefined ? { modelResponseText: result.modelResponseText } : {}), ...(result.derived ? { derived: result.derived } : {}), ...(task.textContract ? { contentChecks: quality } : {}), ...(a.contentReviews ? { contentReviews: a.contentReviews.map(v => v.id === reviewId ? { ...v, status: "done", finishedAt: Date.now(), checks: quality, responseText: result.contentReviewResponse } : v) } : {}) } : a) };
         }, status === "succeeded" ? "本轮输出检查通过" : result.error ?? "输出需要审阅");
         // 最终账本保存是异步边界；保存期间发生的用户换图/改稿也必须使本次成功失效。
         const committed = await assertCurrent();
@@ -326,7 +327,7 @@ export async function scheduleAgentRun(ports: AgentSchedulerPorts, outerSignal: 
         if ([...active.values()].filter(a => a.resource === inspection.resource).length >= run.limits.perModelParallel) continue;
         if (inspection.estimatedCost === null && !inspection.subscription && !run.limits.allowUnknownCost) { await patch(task.id, t => ({ ...t, status: "waiting_approval", error: "费用未知，需明确允许并限制调用数" })); continue; }
         let acquired: AgentAdmissionLease | undefined;
-        if (admission && task.kind !== "prompt" && task.kind !== "note") {
+        if (admission && task.kind !== "prompt" && task.kind !== "note" && (!isAgentDerivedKind(task.kind) || inspection.admissionIdentity)) {
           try {
             const source = JSON.stringify([inspection.signature, inspection.resource, inspection.estimatedCost, inspection.admissionIdentity]);
             if (waitingSources.has(task.id) && waitingSources.get(task.id) !== source) throw Error("等待期间输入或模型已变化，请重新审阅");

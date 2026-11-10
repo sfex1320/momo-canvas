@@ -10,7 +10,7 @@ import {acquireSlot} from './runControl';
 import {parsePartsComfyKey, runPartsComfy} from './partsComfyEngine';
 
 export type PartTextRepairReport=NonNullable<QuickElementResult['textRemoval']>;
-export const PART_TEXT_SMALL_REPAIR_COVERAGE=.04;
+export {PART_TEXT_SMALL_REPAIR_COVERAGE,partTextRepairPlan} from './partsTextSheet';
 export const PART_TEXT_BLUR_NOVEL_FRACTION=.35, PART_TEXT_BLUR_COLOR_DELTA=24;
 export const PART_TEXT_BLUR_TEXTURE_RATIO=.22, PART_TEXT_BLUR_RING_TEXTURE=4;
 

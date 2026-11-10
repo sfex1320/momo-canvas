@@ -1,3 +1,4 @@
+const { agentEvidenceDir, readAgentFixture, readAgentFixtureSync } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 // 锁定27b第4真实候选与默认职责误归因；仅纯请求/renderer/审核协议，无应用、模型或网络。
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
@@ -13,12 +14,12 @@ const require = createRequire(resolve(projectRoot, 'package.json'));
 const { build } = createRequire(require.resolve('vite/package.json'))('esbuild');
 globalThis.fetch = () => { throw Error('本专项禁止应用、模型或网络请求'); };
 async function load(path) {
-  const built = await build({ stdin: { contents: readFileSync(path, 'utf8'), sourcefile: path, resolveDir: resolve(projectRoot, 'src/core/agentRuntime'), loader: 'ts' }, bundle: true, platform: 'node', format: 'cjs', write: false, logLevel: 'silent' });
+  const built = await build({logLimit:0,loader:{'.md':'text'}, stdin: { contents: readFileSync(path, 'utf8'), sourcefile: path, resolveDir: resolve(projectRoot, 'src/core/agentRuntime'), loader: 'ts' }, bundle: true, platform: 'node', format: 'cjs', write: false, logLevel: 'error' });
   const module = { exports: {} }; new Function('module', 'exports', 'require', built.outputFiles[0].text)(module, module.exports, require); return module.exports;
 }
 const baseline = await load(resolve(workRoot, 'content.before.ts'));
 const api = await load(resolve(sourceRoot, 'src/core/agentRuntime/content.ts'));
-const fixturePath = resolve(workRoot, 'native-false-review.json'), fixtureText = readFileSync(fixturePath, 'utf8');
+const fixturePath = resolve(workRoot, 'native-false-review.json'), fixtureText = readAgentFixtureSync(fixturePath, 'utf8');
 const snapshot = JSON.parse(fixtureText), run = snapshot.runs.find(r => r.id === 'agent_0b0XV_tlVNafIw');
 const original = structuredClone(run), task = run.tasks.find(t => t.id === 'script_generation'), saved = task.attempts[3];
 const failed = saved.contentReviews.at(-1), oldVerdict = JSON.parse(failed.responseText);
@@ -95,5 +96,5 @@ test('字段修正审核继续保留整稿/当前字段范围及全部来源', (
   assert.deepEqual(JSON.parse(after.user), JSON.parse(before.user)); assert.deepEqual(after.contractSnapshot, before.contractSnapshot);
   assert(after.system.includes('仍逐项检查合并后整稿是否满足全部原始事实'));
 });
-assert.deepEqual(run, original); assert.equal(readFileSync(fixturePath, 'utf8'), fixtureText);
+assert.deepEqual(run, original); assert.equal(readAgentFixtureSync(fixturePath, 'utf8'), fixtureText);
 console.log(`PASS ${checks}项：实际第4候选审核来源优先级、完整正文与真实失败保留、生成system/user/Schema逐项不变、旧四次请求及renderer可重建（0模型/应用/网络）。提示效果仍待实际新模型审核，不代表交付通过。`);

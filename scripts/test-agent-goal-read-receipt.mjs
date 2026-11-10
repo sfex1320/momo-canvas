@@ -1,3 +1,4 @@
+const { agentEvidenceDir, readAgentFixture, readAgentFixtureSync } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 // 真实待决/继续/总控/证据逻辑；能力注册与外部执行边界离线隔离，夹具只读。
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -11,7 +12,7 @@ const deny=()=>{network++;throw Error('禁止网络、模型请求');};
 globalThis.fetch=deny;globalThis.WebSocket=class{constructor(){deny();}};
 for(const [module,names] of [['node:http',['request','get']],['node:https',['request','get']],['node:net',['connect','createConnection']],['node:tls',['connect']],['node:dgram',['createSocket']]])for(const name of names)require(module)[name]=deny;
 syncBuiltinESMExports();
-const fixturePath='G:/Project/momo智能画布/work/agent-runs/20261103-codex-runtime/fixtures/agent-runtime-run5-paused.json',bytes=await fs.readFile(fixturePath);
+const fixturePath=(process.cwd()+"/work/agent-runs/20261103-codex-runtime/fixtures/agent-runtime-run5-paused.json"),bytes=await readAgentFixture(fixturePath);
 const sha=b=>createHash('sha256').update(b).digest('hex');
 assert.equal(sha(bytes),'1f9b83a430aea234071ec0da103683d88a8a24e41a65487d1442dff50a8b4e24');
 const saved=JSON.parse(bytes).v1.find(r=>r.id==='agent_sbAQb1MaKJujK6');assert(saved);
@@ -26,7 +27,7 @@ for(const file of real){const source=ts.createSourceFile(file,await fs.readFile(
 }}
 // 本测试的证据场景只含工具；任务正文审核及语义排版不参与本次判定。
 const special={agentGoalCurrentPassedTexts:'()=>[]',requiresSemanticCanvasSections:'()=>false'};
-const built=await build({stdin:{contents:`export * from './src/core/capability/index';${['goalPreflight','goalResume','goalSupervisor','goalDeliveryEvidence','assetHandleRecovery'].map(n=>`export * from './src/core/agentRuntime/${n}';`).join('')}`,resolveDir:process.cwd(),loader:'ts'},bundle:true,platform:'node',format:'cjs',write:false,plugins:[{name:'离线依赖边界',setup(b){
+const built=await build({logLimit:0,loader:{'.md':'text'},stdin:{contents:`export * from './src/core/capability/index';${['goalPreflight','goalResume','goalSupervisor','goalDeliveryEvidence','assetHandleRecovery'].map(n=>`export * from './src/core/agentRuntime/${n}';`).join('')}`,resolveDir:process.cwd(),loader:'ts'},bundle:true,platform:'node',format:'cjs',write:false,plugins:[{name:'离线依赖边界',setup(b){
  b.onResolve({filter:/.*/},a=>{if(!a.importer)return;const key=target(a.importer,a.path);if(real.has(key))return{path:key};if(real.has(a.importer)){assert(boundaries.has(key),'未声明边界：'+key);return{path:key,namespace:'stub'};}});
  b.onLoad({filter:/.*/,namespace:'stub'},a=>({contents:[...boundaries.get(a.path)].map(n=>`export const ${n}=${special[n]??'()=>{throw Error("禁止调用执行边界：'+n+'")}'};`).join('\n')}));
 }}]});
@@ -85,7 +86,7 @@ try{
   const read=r.goalSupervisor.toolReceipts[0];read.result={kind:'done',text:'仍不可用'};packet=api.buildAgentGoalDeliveryEvidence(r);assert.deepEqual(packet.candidates.map(c=>c.toolReceiptIds),[['done-layout']]);assert.equal(packet.candidates.some(c=>c.toolReceiptIds.includes(read.id)),false);
  });
 }finally{
- assert.deepEqual(await fs.readFile(fixturePath),bytes,'只读夹具字节不变');assert.equal(network,0);
- await fs.mkdir('work/evidence/read-receipt',{recursive:true});await fs.writeFile('work/evidence/read-receipt/test-results.json',JSON.stringify({passed,failed,network,fixtureSHA256:sha(bytes),rows},null,2));
+ assert.deepEqual(await readAgentFixture(fixturePath),bytes,'只读夹具字节不变');assert.equal(network,0);
+ await fs.mkdir(process.env.MOMO_QA_EVIDENCE??'work/build-cache/qa/goal-read-receipt',{recursive:true});await fs.writeFile((process.env.MOMO_QA_EVIDENCE??'work/build-cache/qa/goal-read-receipt')+'/test-results.json',JSON.stringify({passed,failed,network,fixtureSHA256:sha(bytes),rows},null,2));
  console.log(JSON.stringify({passed,failed,network}));if(failed)process.exitCode=1;
 }

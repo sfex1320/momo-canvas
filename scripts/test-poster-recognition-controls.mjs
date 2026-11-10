@@ -17,8 +17,8 @@ const built=await build({entryPoints:['src/modules/canvas/PosterRecognitionContr
  b.onResolve({filter:/stores\/localGgufStore$/},()=>({path:'gguf',namespace:'stub'}));
  b.onLoad({filter:/.*/,namespace:'stub'},a=>({contents:stubs[a.path],loader:'js',resolveDir:process.cwd()}));
 }}]});
-await mkdir('node_modules/.cache/poster-recognition-controls',{recursive:true});
-const file=resolve('node_modules/.cache/poster-recognition-controls/test.cjs');await writeFile(file,built.outputFiles[0].contents);
+await mkdir((process.env.MOMO_QA_CACHE??'work/build-cache/qa/test-poster-recognition-controls')+"/",{recursive:true});
+const file=resolve((process.env.MOMO_QA_CACHE??'work/build-cache/qa/test-poster-recognition-controls')+"/test.cjs");await writeFile(file,built.outputFiles[0].contents);
 const {PosterRecognitionControls}=require(file);
 const layers=[{id:'product',name:'礼盒',role:'subject',description:'独立产品',box:[.2,.2,.5,.6]},{id:'bg',name:'背景',role:'background',description:'背景',box:[0,0,1,1]}];
 const report={fingerprint:'failed',candidates:[{key:'a::MiniMax-M3',label:'甲 · MiniMax-M3',error:'连接失败，请检查服务地址'},{key:'b::k3',label:'乙 · k3',layers}],notes:['甲识别失败，未作为共同确认依据']};

@@ -96,12 +96,23 @@ export function codexStrictSchemaAdapter(schema: unknown): { schema: Schema; res
     if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((v, i) => equal(v, b[i]));
     return object(a) && object(b) && Object.keys(a).length === Object.keys(b).length && Object.keys(a).every(k => own(b, k) && equal(a[k], b[k]));
   };
+  // 只判断 null 是否符合子 Schema，不用作业务值或完整 Schema 校验。
+  function allowsNull(s: Schema): boolean {
+    if (own(s, "const") && s.const !== null) return false;
+    if (own(s, "enum") && (!Array.isArray(s.enum) || !s.enum.includes(null))) return false;
+    if (own(s, "type") && s.type !== "null" && !(Array.isArray(s.type) && s.type.includes("null"))) return false;
+    if (own(s, "anyOf") && (!Array.isArray(s.anyOf) || !s.anyOf.some(child => object(child) && allowsNull(child)))) return false;
+    return true;
+  }
   function matches(s: Schema, value: unknown, peers: Schema[] = []): boolean {
     if (own(s, "const") && !equal(s.const, value)) return false;
     // 同一判别位置的enum可排除与const互斥的分支（llmText custom/普通操作）。
     if (peers.some(p => own(p, "const")) && Array.isArray(s.enum) && !s.enum.some(v => equal(v, value))) return false;
-    if (hasProperties(s)) return Object.entries(s.properties as Schema).every(([k, child]) => !object(child) || matches(child, object(value) ? value[k] : undefined,
-      peers.map(p => object(p.properties) ? p.properties[k] : undefined).filter(object)));
+    if (object(value) && Array.isArray(s.required) && s.required.some(key => typeof key === "string" &&
+      (!own(value, key) || value[key] === null && object(s.properties) && object(s.properties[key]) && !allowsNull(s.properties[key])))) return false;
+    if (hasProperties(s)) return Object.entries(s.properties as Schema).every(([k, child]) => !object(child) ||
+      object(value) && value[k] === null && Array.isArray(s.required) && s.required.includes(k) && allowsNull(child) ||
+      matches(child, object(value) ? value[k] : undefined, peers.map(p => object(p.properties) ? p.properties[k] : undefined).filter(object)));
     return true;
   }
   function restore(s: Schema, value: unknown): unknown {

@@ -43,13 +43,13 @@ export function replayMasks(candidate:StructuredCandidate,width:number,height:nu
 export class StructuredRefitSessions {
   private sessions=new Map<string,Session>();
   private replaySources=new Map<string,string>();
-  constructor(private parallelFit?: ((source:import('./types').DrawingSource,tolerance:number,smoothing?:number,onContour?:()=>void)=>Promise<DrawingPart>) & Partial<Pick<PartFitter,'diagnostics'|'fitSources'>>, readonly stageCache=new StructuredStageCache()){}
+  constructor(private parallelFit?: ((source:import('./types').DrawingSource,tolerance:number,smoothing?:number,onContour?:()=>void)=>Promise<DrawingPart>) & Partial<Pick<PartFitter,'diagnostics'|'fitSources'>>, readonly stageCache=new StructuredStageCache(),private createPathOptimizer?:()=>import('./parallelOptimize').PathOptimizer){}
   private fitDiagnostics():ParallelFitDiagnostics{return this.parallelFit?.diagnostics??{mode:'serial'};}
   private geometryDetail(){const d=this.fitDiagnostics();return `几何拟合：CPU ${d.mode==='parallel'?d.threads??1:1} 线程${d.reason?`（并行回退：${d.reason}）`:''}`;}
   get retainedBytes(){return retainedBytes([...this.sessions.values()])+this.stageCache.bytes;}
   release(id:string){this.sessions.delete(id);}
   get size(){return this.sessions.size;}
-  canRecover(candidate:StructuredCandidate){const source=this.replaySources.get(candidate.replay?.fingerprint??'');return !!source&&this.stageCache.has(source,'pixels');}
+  canRecover(candidate:StructuredCandidate){const source=this.replaySources.get(candidate.replay?.fingerprint??'');return !!source&&this.stageCache.has(source,candidate.textLayer?'pixels:'+candidate.replay?.fingerprint:'pixels');}
   has(id:string){return this.sessions.has(id);}
   checkpoint(id:string):RefitCheckpoint|undefined{const session=this.sessions.get(id);if(!session)return;const {distances:_,...checkpoint}=session;return checkpoint;}
   restore(id:string,checkpoint:RefitCheckpoint){this.remember(id,{...checkpoint,distances:new WeakMap()});}
@@ -60,12 +60,13 @@ export class StructuredRefitSessions {
       onProgress?.({stage:'几何',completed,total,detail:this.geometryDetail()});
       if(this.parallelFit!.fitSources)return this.parallelFit!.fitSources(sources,tolerance,undefined,tick);
       const parts:DrawingPart[]=[];for(const source of sources)parts.push(source.geometries.length>=1?await this.parallelFit!(source,tolerance,undefined,tick):fitDrawing([source],tolerance,undefined,undefined,tick)[0]);return parts;
-    }:undefined,this.stageCache);
+    }:undefined,this.stageCache,this.createPathOptimizer);
     Object.assign(result.timings,{parallelFit:this.fitDiagnostics()});
     // 草稿仍只支持现有三档；管线的连续容差可回传原始结果，不伪造可恢复草稿。
     if(![.5,1,1.5].includes(result.plan.options.tolerance)){this.stageCache.trimTo(STRUCTURED_STAGE_CACHE_BYTES-retainedBytes([...this.sessions.values()]));return result;}
     const compact=compactStructuredResult(result,result.plan.options.tolerance),fingerprint=await originalFingerprint(result),source=`${input.width}x${input.height}:${result.plan.sourceSha256}`;
-    if(!this.stageCache.has(source,'pixels'))this.stageCache.set(source,'pixels',{width:input.width,height:input.height,rgba:input.rgba});
+    const pixelKey=input.text?'pixels:'+fingerprint:'pixels';
+    if(!this.stageCache.has(source,pixelKey))this.stageCache.set(source,pixelKey,{width:input.width,height:input.height,rgba:input.rgba,...(input.text?{text:input.text}:{})});
     this.replaySources.delete(fingerprint);this.replaySources.set(fingerprint,source);while(this.replaySources.size>32)this.replaySources.delete(this.replaySources.keys().next().value!);
     this.remember(id,{state,result,fingerprint,fitted:new Map(),distances:new WeakMap(),verified:new Set([JSON.stringify(compact.parts.map(p=>[p.id,p.paths,p.paints]))])});
     this.stageCache.trimTo(STRUCTURED_STAGE_CACHE_BYTES-retainedBytes([...this.sessions.values()]));return result;
@@ -76,9 +77,9 @@ export class StructuredRefitSessions {
     let session=this.sessions.get(id);
     if(!session){
       const source=this.replaySources.get(candidate.replay?.fingerprint??'');
-      input??=source?this.stageCache.get<import('./types').RasterPixels>(source,'pixels')?.value:undefined;
+      input??=source?this.stageCache.get<StructuredRedrawInput>(source,candidate.textLayer?'pixels:'+candidate.replay?.fingerprint:'pixels')?.value:undefined;
       if(!input)throw Error('结构化会话缓存缺失');
-      await this.run(id,{...input,options:candidate.options,structureCorrections:candidate.corrections,masks:replayMasks(candidate,input.width,input.height)},backend,onProgress);
+      await this.run(id,{...input,...(candidate.textLayer&&input.text?{text:{...input.text,layer:candidate.textLayer}}:{}),options:candidate.options,structureCorrections:candidate.corrections,masks:replayMasks(candidate,input.width,input.height)},backend,onProgress);
       session=this.sessions.get(id)!;
     }
     if(candidate.replay&&candidate.replay.fingerprint!==session.fingerprint){this.sessions.delete(id);throw Error('原候选逐字节核验失败：原图、选项、校对或拟合版本已变化，未替换候选');}
@@ -122,7 +123,7 @@ export class StructuredRefitSessions {
     const {view,compact:rawCompact}=render(adjustments);
     const overwritten=new Set(candidate.parts.filter(p=>changed.includes(p.id)).flatMap(p=>p.paths.map(p=>p.id))),manualEdits=Object.fromEntries(Object.entries(candidate.manualEdits??{}).filter(([id])=>!overwritten.has(id)));
     const compact=applyManualEdits({...candidate,parts:rawCompact.parts,metrics:{...candidate.metrics,anchors:rawCompact.metrics.anchors}},manualEdits);
-    const pixels=await backend.renderToPixels(structuredSvg({...compact,offsets:{}},result.plan.width,result.plan.height),result.plan.width,result.plan.height),refitMetrics={...candidate.refitMetrics};
+    const pixels=await backend.renderToPixels(structuredSvg({...compact,textLayer:undefined,offsets:{}},result.plan.width,result.plan.height),result.plan.width,result.plan.height),refitMetrics={...candidate.refitMetrics};
     for(const partId of qualityParts??changed){const part=view.plan.parts.find(p=>p.id===partId)!,mask=state.masks.get(part.index)!,w=result.plan.width,h=result.plan.height,region=new Uint8Array(w*h);
       // 部件掩码外扩3px，核心分类仍读取完整源标签的八邻域，不把裁切边当核心。
       const [x0,y0,x1,y1]=part.sourcePartId?part.bbox:[0,0,w,h];
