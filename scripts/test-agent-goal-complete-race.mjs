@@ -19,6 +19,10 @@ function declaration(file,name){
  const visit=n=>{if(ts.isVariableStatement(n)&&n.declarationList.declarations.some(d=>d.name.getText(source)===name))found=n;else ts.forEachChild(n,visit);};visit(source);assert.ok(found,name);return found.getText(source);
 }
 const mocks={
+ './derivedVideo':'export const inspectAgentDerivedVideo=async()=>{throw Error("本测试未开放视频本地检查")};',
+ // 本图片交付竞态专项不执行音频或人工步骤；保留原来源与交付断言。
+ './derivedNodeHost':'export const readAgentNewDerivedFacts=async()=>{throw Error("本测试未开放音频或人工编辑文件检查")};',
+ './multiStepParts':'export const inspectAgentPartsFile=async()=>{throw Error("本测试未开放拆件导出检查")};',
  './runtime':'export const reworkAgentTask=async()=>{throw Error("禁止真实执行")};export const recoverAgentComfyTask=async()=>{throw Error("禁止真实恢复")};',
  './goalSupervisorHost':'export const continueAgentGoalSupervision=async()=>{throw Error("禁止真实宿主")};',
  './store':'export const getAgentRun=()=>{throw Error("禁止真实Store")};export const changeAgentRun=async()=>{throw Error("禁止真实写入")};export const loadAgentRuns=async()=>{};export const useAgentRuns={getState:()=>({runs:[]})};',

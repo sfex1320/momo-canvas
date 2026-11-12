@@ -29,7 +29,7 @@ try {
   const instruction=await page.evaluate(()=>window.mcpCopied);
   assert.ok(instruction.includes('http://127.0.0.1:39882/mcp'));assert.ok(instruction.includes('Bearer isolated-test-key'));
   assert.ok(instruction.includes('momo_workspace'));assert.ok(instruction.includes('不要把 JSON 和 TOML'));assert.ok(instruction.includes('尚未验证连接成功'));
-  assert.ok(instruction.includes('enhanceLocal') && instruction.includes('vectorize') && instruction.includes('付费方式需在 MOMO 内手动运行'));
+  assert.ok(instruction.includes('enhanceLocal') && instruction.includes('vectorize') && instruction.includes('imageEdit') && instruction.includes('videoEnhance') && instruction.includes('识图对话模型计费') && instruction.includes('付费方式需在 MOMO 内手动运行'));
   assert.ok(!(await card.textContent()).includes('isolated-test-key'),'连接密钥只通过显式复制提供');
   await card.getByRole('button',{name:'复制 ZCode 配置'}).click();
   assert.equal(JSON.parse(await page.evaluate(()=>window.mcpCopied)).mcpServers.momo.headers.Authorization,'Bearer isolated-test-key');
@@ -41,8 +41,10 @@ try {
   await page.evaluate(() => {
     const store=window.localMcpQA.useLocalMcpTasks;
     const base=store.getState().tasks[0];
-    store.setState({tasks:[{...base,taskId:'processing-blocked',status:'error',title:'运行画布节点',review:'运行本地放大（矢量放大）',error:'图片不适合矢量放大，建议改用本地放大'},{...base,taskId:'processing-done',status:'done',title:'运行画布节点',review:'运行本地放大（本地放大）',result:{type:'enhanceLocal',dimensions:{width:3840,height:2160},report:'本地处理 · 2 秒'}},{...base,taskId:'vector-done',status:'done',title:'运行画布节点',review:'运行智能矢量',result:{type:'vectorize',dimensions:{width:800,height:600},report:'12 条路径'}},...store.getState().tasks]});
+    store.setState({tasks:[{...base,taskId:'edit-done',status:'done',title:'运行画布节点',review:'运行图片裁剪',result:{type:'imageEdit',dimensions:{width:640,height:640},report:'Agent 裁剪'}},{...base,taskId:'video-done',status:'done',title:'运行画布节点',review:'运行视频放大',result:{type:'videoEnhance',dimensions:{width:1280,height:720},report:'Agent 视频放大'}},{...base,taskId:'processing-blocked',status:'error',title:'运行画布节点',review:'运行本地放大（矢量放大）',error:'图片不适合矢量放大，建议改用本地放大'},{...base,taskId:'processing-done',status:'done',title:'运行画布节点',review:'运行本地放大（本地放大）',result:{type:'enhanceLocal',dimensions:{width:3840,height:2160},report:'本地处理 · 2 秒'}},{...base,taskId:'vector-done',status:'done',title:'运行画布节点',review:'运行智能矢量',result:{type:'vectorize',dimensions:{width:800,height:600},report:'12 条路径'}},...store.getState().tasks]});
   });
+  await card.getByText('已完成图片编辑 · 实际尺寸 640×640 · Agent 裁剪').waitFor();
+  await card.getByText('已完成视频放大 · 实际尺寸 1280×720 · Agent 视频放大').waitFor();
   await card.getByText('图片不适合矢量放大，建议改用本地放大').waitFor();
   await card.getByText('已生成放大图片 · 实际尺寸 3840×2160 · 本地处理 · 2 秒').waitFor();
   await card.getByText('已生成 SVG 资产 · 实际尺寸 800×600 · 12 条路径').waitFor();
@@ -54,7 +56,13 @@ try {
       if(width===850 || width===520) {
         await page.locator('.settings-content').evaluate(e=>{e.scrollTop=0;});
         await page.screenshot({path:`${dir}/settings-${theme}-${width}.png`});
-        await card.getByText('已生成 SVG 资产 · 实际尺寸 800×600 · 12 条路径').scrollIntoViewIfNeeded();
+        if (width===850) {
+          await card.locator('.set-card-h').getByRole('button',{name:'查看说明'}).click();
+          await page.getByRole('tooltip').getByText('支持本地放大、智能矢量、图片裁剪、改尺寸、切图、抠图和视频放大',{exact:false}).waitFor();
+          await page.screenshot({path:`${dir}/help-${theme}-${width}.png`,animations:"disabled"});
+          await page.keyboard.press('Escape');
+        }
+        await card.getByText('已完成视频放大 · 实际尺寸 1280×720 · Agent 视频放大').scrollIntoViewIfNeeded();
         await page.screenshot({path:`${dir}/results-${theme}-${width}.png`});
       }
     }

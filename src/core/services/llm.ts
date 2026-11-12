@@ -15,7 +15,7 @@ import { ensureRunningFromCard, isLocalGgufCard } from "./localLlm";
 import { readStreamLines, streamPayload } from "./streamLines";
 import { cleanPromptOutput, hasThinkingOutput, PROMPT_OUTPUT_RULE } from "../promptOutput";
 import { withModelRequestScope } from "./modelRequestScope";
-import { codexOutputSchemaIncompatibility, codexStrictSchemaAdapter, sanitizeCodexOutputSchema } from "./codexOutputSchema";
+import { codexKeyOrderSchemaAdapter, codexOutputSchemaIncompatibility, codexOutputSchemaTypeIncompatibility, codexStrictSchemaAdapter, sanitizeCodexOutputSchema } from "./codexOutputSchema";
 
 export type StreamCallbacks = {
   onText?: (full: string, delta: string) => void;
@@ -42,7 +42,7 @@ type StreamOpts = StreamCallbacks & {
   ollamaNumPredict?: number;
   /** 仅本轮Ollama响应头等待；总时限仍由调用方signal控制，旧调用保留90秒。 */
   ollamaHeaderTimeoutMs?: number;
-  /** Ollama原生结构化输出；Codex仅透传严格兼容的Schema，其他适配器保持原协议。 */
+  /** Ollama原生结构化输出；Codex使用严格形状与判别键传输，其他适配器保持原协议。 */
   jsonSchema?: Record<string, unknown>;
 };
 type StreamResult = { text: string; reasoning: string; completion?: Awaited<ReturnType<typeof streamOllamaChat>>["completion"] };
@@ -275,17 +275,65 @@ async function chatStreamRequest(card: ModelCard, msgs: ChatMsg[], opts: StreamO
     const reason = opts.jsonSchema === undefined ? undefined : codexOutputSchemaIncompatibility(opts.jsonSchema);
     const adapter = reason ? codexStrictSchemaAdapter(opts.jsonSchema) : undefined;
     const transportSchema = adapter ? adapter.schema : reason ? undefined : opts.jsonSchema;
-    const outputSchema = transportSchema === undefined ? undefined : sanitizeCodexOutputSchema(transportSchema);
+    const keyOrder = transportSchema === undefined ? undefined : codexKeyOrderSchemaAdapter(transportSchema);
+    const sanitized = keyOrder === undefined ? undefined : sanitizeCodexOutputSchema(keyOrder.schema);
+    const transportReason = sanitized === undefined ? undefined : codexOutputSchemaIncompatibility(sanitized) ?? codexOutputSchemaTypeIncompatibility(sanitized);
+    const outputSchema = transportReason ? undefined : sanitized;
     if (reason && !adapter && import.meta.env.DEV) console.debug(`[Codex结构化输出] 未传outputSchema：${reason}`);
-    let full = "";
-    const result = await codexText({ mode: "chat", conversationId: opts.conversationId, system: opts.system, messages, ...(outputSchema !== undefined ? { outputSchema } : {}) }, opts.signal ?? new AbortController().signal, event => {
-      if (event.delta) { full += event.delta; opts.onText?.(full, event.delta); }
-    });
-    if (adapter) {
+    if (transportReason && import.meta.env.DEV) console.debug(`[Codex结构化输出] 未传outputSchema：${transportReason}`);
+    const structured = opts.jsonSchema !== undefined;
+    const system = structured ? [opts.system, "只输出单行紧凑 JSON，不要缩进或换行"].filter(Boolean).join("\n\n") : opts.system;
+    const controller = new AbortController(), signal = structured && opts.signal ? AbortSignal.any([opts.signal, controller.signal]) : opts.signal ?? controller.signal;
+    let full = "", consecutiveWhitespace = 0, lastContentAt: number | undefined, finished = false;
+    let timer: ReturnType<typeof setTimeout> | undefined, loopError: (Error & { code: string; modelResponseText: string }) | undefined;
+    let rejectLoop: ((error: Error) => void) | undefined;
+    const loopFailure = structured ? new Promise<never>((_, reject) => { rejectLoop = reject; }) : undefined;
+    const clearTimer = () => { if (timer !== undefined) clearTimeout(timer); timer = undefined; };
+    const stopLoop = () => {
+      if (finished || signal.aborted || loopError) return;
+      loopError = Object.assign(Error("模型输出陷入空白循环，已停止等待"), { code: "CODEX_STRUCTURED_OUTPUT_WHITESPACE_LOOP", modelResponseText: full });
+      // 已收到的无效输出与主动停止/网络中断分开；桥接取消尚未返回时也立即交回调用方。
+      rejectLoop?.(loopError);
+      controller.abort(loopError);
+    };
+    const inspectWhitespace = (delta: string) => {
+      const now = Date.now();
+      for (const part of delta.match(/\s+|\S+/g) ?? []) {
+        if (/^\s/.test(part)) {
+          consecutiveWhitespace += part.length;
+          lastContentAt ??= now;
+          if (consecutiveWhitespace >= 400) { stopLoop(); return; }
+        } else { consecutiveWhitespace = 0; lastContentAt = now; }
+      }
+      clearTimer();
+      // 没有输出、或仅在等待下一段正文时不启用此计时器，保留原超时语义。
+      if (consecutiveWhitespace > 0) {
+        if (now - lastContentAt! >= 20_000) stopLoop();
+        else timer = setTimeout(stopLoop, 20_000 - (now - lastContentAt!));
+      }
+    };
+    let result: Awaited<ReturnType<typeof codexText>>;
+    signal.addEventListener("abort", clearTimer, { once: true });
+    try {
+      const pending = codexText({ mode: "chat", conversationId: opts.conversationId, system, messages, ...(outputSchema !== undefined ? { outputSchema } : {}) }, signal, event => {
+        if (finished || loopError || signal.aborted || !event.delta) return;
+        full += event.delta;
+        if (structured) inspectWhitespace(event.delta);
+        if (!loopError) opts.onText?.(full, event.delta);
+      });
+      result = await (loopFailure ? Promise.race([pending, loopFailure]) : pending);
+      if (loopError) throw loopError;
+    } catch (error) {
+      throw loopError ?? error;
+    } finally {
+      finished = true; clearTimer(); signal.removeEventListener("abort", clearTimer);
+    }
+    if (keyOrder && outputSchema !== undefined) {
       let value: unknown, parsed = false;
       try { value = JSON.parse(result.text); parsed = true; } catch { /* 非JSON保留原文，由调用方报错。 */ }
       if (parsed) {
-        const text = JSON.stringify(adapter.restore(value)) ?? result.text;
+        const restored = keyOrder.restore(value);
+        const text = JSON.stringify(adapter ? adapter.restore(restored) : restored) ?? result.text;
         opts.onText?.(text, "");
         return { text, reasoning: "" };
       }

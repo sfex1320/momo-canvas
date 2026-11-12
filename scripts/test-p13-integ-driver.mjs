@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {resolve,join} from 'node:path';
+const {restoreInputSet}=await import(new URL('./run-p13-integ.mjs',import.meta.url));
 import {dependencies,orderTests,classifyExit,nativeGroups,classifyContinuous,historicalFailures,continuousKnownFailures,testExecutionPolicy,runWithTimingRetry,testOverrides} from './qa/p13-integ-policy.mjs';
 assert.equal(Object.keys(historicalFailures).filter(n=>n!=='test-run-task-coverage.mjs').length,0);assert.equal(continuousKnownFailures.length,6);
 const root=process.cwd(),cache=resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p13-integ-driver');
@@ -23,8 +24,8 @@ for(const [name,deps]of Object.entries(dependencies))for(const dep of deps){
  assert.ok(Math.max(...producers)<Math.min(...consumers),dep+' 的全部分片必须先于 '+name);
  const subset=orderTests([name]);assert.ok(subset.indexOf(dep)<subset.indexOf(name));
 }
-for(const pixel of listed(plan,'test-parts-pixel-worker.mjs')){assert.equal(pixel.lane,'browser','依赖采集钩子不得使普通 Vite 测试误入原生独占队');assert.ok(!plan.inputSets[pixel.inputs.fileSet].some(f=>f.startsWith('src-tauri/')),'纯浏览器测试不得因采集钩子附加 Rust 输入');}
-for(const driver of listed(plan,'test-p13-integ-driver.mjs')){assert.equal(driver.lane,'cpu','策略说明中的工具名不得让驱动自测误入原生独占队');assert.ok(!plan.inputSets[driver.inputs.fileSet].some(f=>f.startsWith('src-tauri/')));}
+for(const pixel of listed(plan,'test-parts-pixel-worker.mjs')){assert.equal(pixel.lane,'browser','依赖采集钩子不得使普通 Vite 测试误入原生独占队');assert.ok(!restoreInputSet(plan.inputSets,pixel.inputs.fileSet).some(f=>f.startsWith('src-tauri/')),'纯浏览器测试不得因采集钩子附加 Rust 输入');}
+for(const driver of listed(plan,'test-p13-integ-driver.mjs')){assert.equal(driver.lane,'cpu','策略说明中的工具名不得让驱动自测误入原生独占队');assert.ok(!restoreInputSet(plan.inputSets,driver.inputs.fileSet).some(f=>f.startsWith('src-tauri/')));}
 for(const name of ['test-vector-continuous-gradient','test-vector-continuous-gradient-real','test-vector-gradient-narrow-band','test-vector-gradient-cache','test-vector-optimize-visual-scan','test-vector-optimize-visible-blocks','test-vector-vguard-rollback','test-vector-structure-optimize-fallback','test-vector-structure-optimize-fallback-ui','test-vector-structure-optimize-alpha-real','test-vector-structure-optimize-ui','test-parts-text-quality','test-parts-text-quality-runtime','test-parts-text-color-real'])listed(plan,name+'.mjs');
 for(const [script,group]of Object.entries(nativeGroups)){
  if(plan.excluded[script]){assert.ok(plan.exclusionDetails[script].reason);assert.ok(!plan.tests.some(t=>t.baseScript===script),'逐项排除的真实环境测试不得进入离线队列');}

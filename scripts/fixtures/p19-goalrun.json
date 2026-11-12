@@ -1,0 +1,10 @@
+{
+  "provenance": "用户提供的真实运行 agent_VP1kdlym37duaX 的最小摘录与离线重建；不是完整原始账本。",
+  "runId": "agent_VP1kdlym37duaX",
+  "goal": "请建立一个持续自主创作任务：1）把当前画布上已有的那张线稿图用免费本地放大到4K（只用本地放大，不要付费）；2）把同一张原图转成智能矢量；3）全部完成后用真实排版工具把整个画布整理成三个分区：原图、放大、矢量。",
+  "source": { "id": "source", "width": 849, "height": 849 },
+  "badEnhance": { "preset": "balanced", "contentMode": "illustration", "engine": "local", "factor": 1 },
+  "correctedEnhance": { "preset": "balanced", "contentMode": "illustration", "engine": "local", "target": "4k" },
+  "badOutput": { "width": 849, "height": 849, "report": "仅缩放 · 0.3 秒" },
+  "readOutput": { "tool": "goal.read_output", "taskId": "upscale_4k", "offset": 0, "length": 8000 }
+}

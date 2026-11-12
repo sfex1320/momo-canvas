@@ -5,16 +5,20 @@
  *   Agent：描述需求，AI 内部搜索/抉择/出图出片，结果一键发到画布。
  * 面板停靠在画布右侧，聊天与画布操作互不遮挡；支持把图片（作参考图）、视频（落画布）、文字直接拖入。
  */
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { notifyCanvasPanelLayout } from "../../ui/panelLayout";
 import { CodexConsole } from "./CodexConsole";
 import { CanvasPlanCards } from "./CanvasPlanCards";
 import { AgentRunFeed } from "./AgentRunFeed";
+import { AgentReasoning, AgentSteps } from "./AgentMessageProcess";
+import { agentMessageText } from "../../core/agentRuntime/agentUserStatus";
 import { VoiceDraftReview } from "./VoiceDraftReview";
 import { useAgent } from "../../core/stores/agentStore";
 import { generationRefs } from "../../core/agentTurn";
 import { canvasReferenceImages } from "../../core/nodeImages";
 import { useUi } from "../../core/stores/uiStore";
 import { useBoard } from "../../core/stores/boardStore";
+import { useBoardContentNodes } from "../../core/stores/boardSelectors";
 import { useAssets } from "../../core/stores/assetStore";
 import { stopAssistant, answerAgentQuestion, canvasCenterPos, genImageOnCanvas, sendAgentMessage, sendResultToCanvas } from "../../core/agentEngine";
 import { assetToDataUrl, assetUrl } from "../../core/services/assetFiles";
@@ -126,7 +130,7 @@ function ResultCard({ r }: { r: AgentResult }) {
 }
 
 /** 可框选的消息气泡：文字可选中，右键可把选中文字建成提示词/备注节点；acts 为额外的整条操作 */
-function MsgBubble({ text, acts }: { text: string; acts?: CmItem[] }) {
+function MsgBubble({ text, acts, details }: { text: string; acts?: CmItem[]; details?: string }) {
   const [menu, setMenu] = useState<{ x: number; y: number; sel: string } | null>(null);
 
   const onCtx = (e: React.MouseEvent) => {
@@ -146,6 +150,7 @@ function MsgBubble({ text, acts }: { text: string; acts?: CmItem[] }) {
       <div className="ag-bubble" onContextMenu={onCtx}>
         {text}
       </div>
+      {details ? <details className="ag-run-details"><summary>详细记录</summary><div className="ag-think-body">{details}</div></details> : null}
       {menu ? (
         <ContextMenu
           x={menu.x}
@@ -179,22 +184,17 @@ function MsgBubble({ text, acts }: { text: string; acts?: CmItem[] }) {
 }
 
 /** 聊天模式的助手气泡：流式文本 + 思考折叠 + 在画布生图 / 复制 */
-function ChatAssistantMsg({ m }: { m: AgentMsg }) {
-  const [showThink, setShowThink] = useState(false);
+function ChatAssistantMsg({ m, active }: { m: AgentMsg; active: boolean }) {
   return (
     <div className="ag-msg assistant">
       {m.reasoning ? (
-        <div className="ag-think">
-          <button className="ag-think-toggle" onClick={() => setShowThink((v) => !v)}>
-            {showThink ? "▾" : "▸"} 思考过程
-          </button>
-          {showThink ? <div className="ag-think-body">{m.reasoning}</div> : null}
-        </div>
+        <AgentReasoning m={m} active={active} />
       ) : null}
       {m.text ? (
         <>
           <MsgBubble
             text={m.text}
+            details={m.details}
             acts={[
               { label: "整条回复在画布生图", icon: <IcImage size={14} />, onClick: () => genImageOnCanvas(m.text) },
               {
@@ -226,19 +226,12 @@ function ChatAssistantMsg({ m }: { m: AgentMsg }) {
   );
 }
 
-function AgentAssistantMsg({ m }: { m: AgentMsg }) {
+function AgentAssistantMsg({ m, active }: { m: AgentMsg; active: boolean }) {
   const pendingQ = m.question && !m.question.answer ? m.question : null;
   return (
     <div className="ag-msg assistant">
       {m.steps?.length ? (
-        <div className="ag-steps">
-          {m.steps.map((s) => (
-            <div key={s.id} className={`ag-step ${s.status}`}>
-              <StepIcon s={s} />
-              <span>{s.text}</span>
-            </div>
-          ))}
-        </div>
+        <AgentSteps steps={m.steps} active={active} icon={s => <StepIcon s={s} />} />
       ) : null}
       {m.question ? (
         <div className={`ag-question ${pendingQ ? "" : "answered"}`}>
@@ -269,7 +262,7 @@ function AgentAssistantMsg({ m }: { m: AgentMsg }) {
           ))}
         </div>
       ) : null}
-      {m.text ? <MsgBubble text={m.text} /> : null}
+      {m.text ? <MsgBubble text={m.agentRunId ? agentMessageText(m.text) : m.text} details={m.details} /> : null}
       {!m.text && !m.steps?.length && !m.question ? <div className="ag-bubble dim">思考中…</div> : null}
     </div>
   );
@@ -289,16 +282,60 @@ export function AgentPanel() {
   const referenceMode = useAgent(s => s.referenceMode);
   const inheritedRefs = generationRefs([...messages, { role: "user", images: [] }]);
   const running = useAgent((s) => s.running);
+  const activeMessageId = running ? messages[messages.length - 1]?.id : undefined;
+  const boardNodes = useBoardContentNodes(useBoard);
+  const boardEdges = useBoard(s => s.edges);
+  // selector 只取稳定引用；筛选和组展开放在订阅外，避免 Zustand v5 重复快照。
+  const selectedImageNodes = boardNodes.filter(n => n.selected && canvasReferenceImages(boardNodes, [n], boardEdges).length > 0);
   const setDraft = useAgent((s) => s.setDraft);
   const addAttachments = useAgent((s) => s.addAttachments);
   const removeAttachment = useAgent((s) => s.removeAttachment);
   const clear = useAgent((s) => s.clear);
   const awaiting = useAgent((s) => !!s.resolver);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const [inputRows, setInputRows] = useState(4);
   const listRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [dragOver, setDragOver] = useState(false);
   const [voice, setVoice] = useState<VoiceState>(voiceState);
   const inCall = voice.phase !== "idle";
+
+  useEffect(() => {
+    notifyCanvasPanelLayout();
+    return notifyCanvasPanelLayout;
+  }, []);
+
+  useLayoutEffect(() => {
+    const panel = panelRef.current;
+    if (!panel) return;
+    const measure = () => setInputRows(panel.clientHeight <= 700 ? 2 : 4);
+    const resize = new ResizeObserver(measure);
+    resize.observe(panel);
+    measure();
+    return () => resize.disconnect();
+  }, []);
+
+  useLayoutEffect(() => {
+    const input = inputRef.current;
+    if (!input) return;
+    const fit = () => {
+      input.style.height = "auto";
+      const css = getComputedStyle(input);
+      const border = parseFloat(css.borderTopWidth) + parseFloat(css.borderBottomWidth);
+      const maxHeight = parseFloat(css.lineHeight) * 6 + parseFloat(css.paddingTop) + parseFloat(css.paddingBottom) + border;
+      input.style.maxHeight = `${maxHeight}px`;
+      input.style.height = `${Math.min(input.scrollHeight + border, maxHeight)}px`;
+    };
+    fit();
+    let width = input.getBoundingClientRect().width;
+    const resize = new ResizeObserver(() => {
+      const next = input.getBoundingClientRect().width;
+      if (next !== width) { width = next; fit(); }
+    });
+    resize.observe(input);
+    return () => resize.disconnect();
+  }, [draft, inputRows]);
 
   useEffect(() => subscribeVoice(setVoice), []);
   // 面板关闭/组件卸载时确保挂断，别把麦克风一直占着
@@ -381,6 +418,7 @@ export function AgentPanel() {
 
   return (
     <div
+      ref={panelRef}
       className={`agent-panel ${dragOver ? "ag-drag" : ""}`}
       onDragOver={(e) => {
         e.preventDefault();
@@ -446,9 +484,9 @@ export function AgentPanel() {
               </div>
             ) : // 按消息产生时的模式渲染，保留原轨迹、问题、结果与编辑入口。
             (m.kind ?? "agent") === "chat" && !m.steps?.length && !m.question && !m.results?.length ? (
-              <ChatAssistantMsg key={m.id} m={m} />
+              <ChatAssistantMsg key={m.id} m={m} active={m.id === activeMessageId} />
             ) : (
-              <AgentAssistantMsg key={m.id} m={m} />
+              <AgentAssistantMsg key={m.id} m={m} active={m.id === activeMessageId} />
             )}
             {messageRuns.has(m.id) ? <AgentRunFeed runId={messageRuns.get(m.id)} /> : null}
             </Fragment>,
@@ -462,6 +500,13 @@ export function AgentPanel() {
       <VoiceDraftReview />
 
       <div className="ag-input-wrap">
+        {selectedImageNodes.length ? <div className="ag-selected-reference">
+          <span>已选 {selectedImageNodes.length} 个节点</span>
+          <button className="btn sm" disabled={running} onClick={() => {
+            const board = useBoard.getState();
+            addAttachments(canvasReferenceImages(board.nodes, board.nodes.filter(n => n.selected), board.edges));
+          }}>作为参考</button>
+        </div> : null}
         {!running && !attachments.length && inheritedRefs.length > 0 ? <div className="ag-reference-plan">
           <div><b>{referenceMode === "none" ? "本轮不参考图片" : "可沿用的参考图"}</b><button className="btn sm" onClick={() => useAgent.setState({ referenceMode: referenceMode === "none" ? "auto" : "none" })}>{referenceMode === "none" ? "恢复参考" : "不用旧图"}</button></div>
           {referenceMode !== "none" ? <><div className="ag-reference-images">{inheritedRefs.map((src, i) => <button key={i} title={`只使用参考图 ${i + 1}`} onClick={() => useAgent.setState({ attachments: [src], referenceMode: "auto" })}><Thumb src={src} alt={`参考图 ${i + 1}`} /></button>)}</div><small>需要改图时使用；点击缩略图可只选这一张。新任务可点“不用旧图”。</small></> : <small>仍保留文字对话，本轮生成不传入历史图片。</small>}
@@ -504,8 +549,9 @@ export function AgentPanel() {
             }}
           />
           <textarea
+            ref={inputRef}
             className="textarea"
-            rows={4}
+            rows={inputRows}
             placeholder={
               awaiting
                 ? "正在等你的选择：点上方选项，或在这里输入自己的想法后回车…"

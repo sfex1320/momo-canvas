@@ -1,0 +1,14 @@
+[
+  {
+    "kind": "enhanceLocal",
+    "data": { "engine": "local", "target": { "longEdge": 4096 } },
+    "goal": "执行前核验画布 QetqsZRY 的原图 n_xE2F-vBs，确认来源签名为 6081357e5dbddd1e:905956 并固定该版本；本地放大到长边 4096，保留原图。",
+    "output": { "width": 4096, "height": 4096 }
+  },
+  {
+    "kind": "vectorize",
+    "data": { "preset": "auto", "quality": "balanced" },
+    "goal": "直接使用与放大任务相同、经核验冻结的原图 n_xE2F-vBs，在画布 QetqsZRY 上完成智能矢量；来源签名为 6081357e5dbddd1e:905956。",
+    "output": { "width": 849, "height": 849, "pathCount": 35 }
+  }
+]

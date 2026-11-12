@@ -1,4 +1,5 @@
 import { agentGoalLifecycleReviewPending } from './goalLifecycleRecords';
+import { agentPlanningReceiptHasPendingResult } from './planningPolicy';
 import {agentGoalContinuationBounds,agentGoalContinuationFailures} from './goalContinuationWindow';
 import { agentContentReviewHasPendingResult } from './knownInvalidContentReview';
 import { isAgentTaskDisposed } from './taskDisposition';
@@ -14,7 +15,7 @@ export function agentGoalHasPendingReceipt(run: AgentRuntimeRun): boolean {
   const g = run.goalSupervisor;
   return !!(g?.receipts.some(r => agentGoalReceiptHasPendingResult(run, r)) || g?.toolReceipts?.some(r => agentGoalToolReceiptHasPendingResult(run, r))
     || run.goalLifecycle?.reviews.some(agentGoalLifecycleReviewPending) || run.goalLifecycle?.recoveryReceipts.some(r => agentGoalRecoveryReceiptBlocksKnownResume(run, r))
-    || run.planningReceipts?.some(r => ['intent', 'received', 'unknown'].includes(r.status))
+    || run.planningReceipts?.some(r => agentPlanningReceiptHasPendingResult(run, r))
     || run.tasks.some(t => !isAgentTaskDisposed(run,t.id) && t.attempts.some(a => ['intent', 'submitted', 'unknown'].includes(a.status) || a.contentReviews?.some(r => agentContentReviewHasPendingResult(run, t.id, a.id, r)) || a.imageRequests?.some(r => !['done', 'failed'].includes(r.status)))));
 }
 

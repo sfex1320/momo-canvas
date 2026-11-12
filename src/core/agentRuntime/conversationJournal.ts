@@ -28,7 +28,8 @@ function validate(value: unknown): RecordV1 {
   need(Array.isArray(value.messages)); need(Number.isSafeInteger(value.summaryUpto) && Number(value.summaryUpto) >= 0 && Number(value.summaryUpto) <= value.messages.length && (!!value.summary || value.summaryUpto === 0));
   const seen = new Set<string>();
   for (const row of value.messages) {
-    need(object(row)); keys(row, ['id','role','text','images','referenceMode','steps','results','kind','time','agentRunId','questionHistory','interrupted']); id(row.id); need(!seen.has(row.id)); seen.add(row.id); need(row.role === 'user' || row.role === 'assistant'); text(row.text); safe(row.text); need(Number.isSafeInteger(row.time) && Number(row.time) >= 0);
+    need(object(row)); keys(row, ['id','role','text','details','images','referenceMode','steps','results','kind','time','agentRunId','questionHistory','interrupted']); id(row.id); need(!seen.has(row.id)); seen.add(row.id); need(row.role === 'user' || row.role === 'assistant'); text(row.text); safe(row.text); need(Number.isSafeInteger(row.time) && Number(row.time) >= 0);
+    if (row.details !== undefined) { text(row.details); safe(row.details); need(row.role === 'assistant'); }
     if (row.agentRunId !== undefined) id(row.agentRunId);
     if (row.referenceMode !== undefined) need(['auto','none'].includes(String(row.referenceMode)));
     if (row.kind !== undefined) need(['chat','agent','edit'].includes(String(row.kind)));
@@ -44,6 +45,7 @@ function freeze(source: Source): RecordV1 {
   const latest = source.running ? [...source.messages].reverse().find(m => m.role === 'assistant')?.id : undefined;
   const messages: Message[] = source.messages.map(m => {
     const row: Message = { id: m.id, role: m.role, text: m.text, time: m.time };
+    if (m.details !== undefined) row.details = m.details;
     if (m.agentRunId !== undefined) row.agentRunId = m.agentRunId;
     if (m.images !== undefined) row.images = [...m.images];
     if (m.referenceMode !== undefined) row.referenceMode = m.referenceMode;

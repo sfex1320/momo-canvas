@@ -31,7 +31,9 @@ useAssets.setState({loaded:false,collect:async x=>{q.collected.push(x);return {.
 const image=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');const g=x.createLinearGradient(0,0,w,h);g.addColorStop(0,'#f2e8ce');g.addColorStop(1,'#d1bfa0');x.fillStyle=g;x.fillRect(0,0,w,h);x.fillStyle='#345354';x.fillRect(w*.12,h*.17,w*.22,h*.64);x.fillStyle='#243c3d';x.font='600 '+(w*.058)+'px sans-serif';x.fillText('MOMO',w*.4,h*.46);x.font=(w*.019)+'px sans-serif';x.fillText('本地放大 · 处理记录',w*.4,h*.58);return c.toDataURL('image/png');};
 q.input=image(3000,1800);q.preview=image(3840,2304);
 q.base={status:'idle',preset:'balanced',target:'4k',tileSize:0,detailStrength:0,contentMode:'auto',outputFormat:'png'};
-q.setup=(patch={})=>{const nodes=[{id:'source',type:'image',position:{x:-500,y:0},data:{src:q.input,status:'done'}},{id:'enhance',type:'enhanceLocal',position:{x:0,y:0},selected:true,data:{...q.base,...patch}}];const edges=[{id:'input',source:'source',target:'enhance'}];useBoard.setState({activeId:'u4-qa',loaded:false,nodes,edges,boards:{'u4-qa':{meta:{id:'u4-qa',name:'隔离验收',createdAt:1,updatedAt:1},nodes,edges}}});};
+// 先完成画布初始化，避免首轮任务账本加载覆盖注入节点。
+await useBoard.getState().init();
+q.setup=(patch={})=>{const nodes=[{id:'source',type:'image',position:{x:-500,y:0},data:{src:q.input,status:'done'}},{id:'enhance',type:'enhanceLocal',position:{x:0,y:0},selected:true,data:{...q.base,...patch}}];const edges=[{id:'input',source:'source',target:'enhance'}];useBoard.setState({activeId:'u4-qa',loaded:true,nodes,edges,boards:{'u4-qa':{meta:{id:'u4-qa',name:'隔离验收',createdAt:1,updatedAt:1},nodes,edges}}});};
 q.data=()=>useBoard.getState().nodes.find(n=>n.id==='enhance').data;
 q.patch=p=>useBoard.getState().updateData('enhance',p);
 const nodeTypes={enhanceLocal:EnhanceLocalNode};
@@ -60,14 +62,18 @@ try {
   await page.route('**/*', r => r.request().url().startsWith(`http://127.0.0.1:${port}/`) || /^(data:|blob:)/.test(r.request().url()) ? r.continue() : (blocked.push(r.request().url()), r.abort()));
   await page.addInitScript(() => {
     const q = window.enhanceQa = { calls: [], stores: 0 };
+    // 任务账本关闭后会重开存储并校验写后读回；仅用页面内存按路径保留值。
+    const stores = new Map(), storeValues = new Map();
     window.__TAURI_INTERNALS__ = { metadata: { currentWindow: { label: 'qa' }, currentWebview: { label: 'qa' } }, convertFileSrc: () => q.preview, transformCallback: () => 1, unregisterCallback: () => {}, invoke: async (cmd, args = {}) => {
       q.calls.push(cmd);
       if (cmd === 'enhance_upscale') { q.lastConfig = args.config; if (q.reject) throw Error('离线失败桩'); return { ...q.reply, outPath: q.preview }; }
       if (cmd === 'plugin:path|join') return args.paths.join('/');
       if (cmd === 'plugin:path|resolve_directory') return '/qa';
       if (cmd === 'plugin:fs|exists') return true;
-      if (cmd === 'plugin:store|load') return ++q.stores;
-      if (cmd === 'plugin:store|get') return [null, false];
+      if (cmd === 'plugin:store|load') { const id = ++q.stores; stores.set(id, args.path); return id; }
+      if (cmd === 'plugin:store|get') { const key = JSON.stringify([stores.get(args.rid), args.key]); return storeValues.has(key) ? [structuredClone(storeValues.get(key)), true] : [null, false]; }
+      if (cmd === 'plugin:store|set') { storeValues.set(JSON.stringify([stores.get(args.rid), args.key]), structuredClone(args.value)); return null; }
+      if (cmd === 'plugin:resources|close') { stores.delete(args.rid); return null; }
       if (cmd.startsWith('plugin:store|')) return cmd.endsWith('|entries') ? [] : null;
       throw Error('未预期 IPC：' + cmd);
     } };

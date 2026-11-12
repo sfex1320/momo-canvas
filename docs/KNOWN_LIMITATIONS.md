@@ -1,3 +1,17 @@
+### 2026-11-10｜状态更正（第 19 轮核对）
+
+下方 10-17 表格是历史快照。按 `docs/agent/CURRENT_STATUS.md`、`CALL_BUDGET_AND_ACCEPTANCE.md` 与对应证据核对后的当前状态：
+
+| 项目 | 当前状态 | 依据 |
+|---|---|---|
+| T22 | PASS_LIMITED（2026-10-25；2026-11-12 第 19 轮在当前代码上复跑通过） | 原样稿合同真实四比例 v1＋wide16 局部 v2、正常/异常重启，Codex 会员；证据 `work/agent-runs/20261025-design-conversation/root-acceptance.json`。第 19 轮复跑（新画布、图库拖入素材）：四张 PNG 与可编辑组、文案齐全、5 次调用 0 重试，证据 `docs/qa/p19/real-t22/`；最终代码再跑一次（`real-t22b/`）同样通过，原话「最多10次请求、0重试」已冻结为任务上限，图层名为「Logo」「主图」；2:5 竖版留白偏大，视觉待审。限定原样稿，不外推商业设计 |
+| StyleProp | PASS_LIMITED（2026-10-25） | Style/Prop 各两版、四次审核、导演台版本追加/冻结/采用与重启，Codex 会员；证据 `work/agent-runs/20261025-authorized-real-acceptance/bible-root-acceptance.json` |
+| Scene（同组） | PASS_LIMITED（2026-10-26） | 场景字段返工 45 汉字/整份 178 汉字、语义审核通过；`work/agent-runs/20261026-scene-authorized-continuation/` |
+| T20 | FAIL（保持） | H3 动作/机位时序仍不合格，属本机视频模型能力边界；第二后期候选时点改善但精细接触未验 |
+| TTS | BLOCKED（保持） | 本机未配置音频模型；第 19 轮 Agent 遇此情况会提示「设置 → 模型配置里添加音频模型」 |
+
+第 19 轮在当前代码上的复验结果见 `docs/qa/p19/README.md`。
+
 ### 2026-10-17 23:56｜原模型120上限保持，真实成果与剩余状态汇总
 
 真实双版本、两类原生恢复及原H3/Comfy取回已通过限定验收；多消费者原UI和prepared冷恢复已通过。继续发现并复现跨run terminal恢复仅核owner的真红，现仅inputRebind.ts +9/-2修完整成员当前SHA/有界历史归属及末版本；实际生产源3/3和完整build exit0，受控真实临时文件反例，不冒充原生跨run验收。小修后最终只读确认原36run逐值保持、共37run/28project/589asset、历史Agent171，实际原板p5-VnThi、Comfy实际运行/排队0。

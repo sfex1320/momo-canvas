@@ -1,4 +1,3 @@
-import { Thumb } from "../../ui/Thumb";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useReactFlow } from "@xyflow/react";
 import type { AgentRuntimeRun } from "../../core/types";
@@ -6,7 +5,9 @@ import { useBoard } from "../../core/stores/boardStore";
 import {useBoardContentNodes} from '../../core/stores/boardSelectors';
 import { useAgent } from "../../core/stores/agentStore";
 import { loadAgentRuns, getAgentRun, useAgentRuns } from "../../core/agentRuntime/store";
-import { allowAgentUnknownCost, answerAgentGoal, stopAgentRun } from "../../core/agentRuntime/runtime";
+import { useAgentRunArchives } from "../../core/agentRuntime/boardLedger";
+import { allowAgentUnknownCost, answerAgentGoal, stopAgentRun, retryAgentGoalPlanning } from "../../core/agentRuntime/runtime";
+import { agentPlanningRetrySource, agentPlanningRetryBudgetReason } from "../../core/agentRuntime/planningPolicy";
 import { materializeAgentCanvasRun, executeAgentCanvasRun } from "../../core/agentRuntime/canvasBridge";
 import { hasPendingAgentAssetReplacement } from "../../core/agentRuntime/assetReplacement";
 import { hasPendingAgentInputRebind } from "../../core/agentRuntime/inputRebind";
@@ -22,9 +23,12 @@ import { agentGoalHasPendingReceipt, agentKnownGoalResumeBlockReason } from "../
 import { isAgentTaskDisposed } from "../../core/agentRuntime/taskDisposition";
 import { deriveAgentRunPresentation, selectAgentRunResultNodes, type AgentRunResultView } from "./agentRunPresentation";
 import { AgentCodexRecoveryControls } from "./AgentCodexRecoveryControls";
+import { AgentRunPlan } from "./AgentRunPlan";
+import { AgentRunMedia } from "./AgentRunMedia";
+import { agentPlainText, agentRunUserStatus, agentStopMessage } from "../../core/agentRuntime/agentUserStatus";
 import "./autonomous.css";
 
-const REQUIREMENT_KIND: Record<string, string> = { goal: "完整目标", text: "正文", image: "图片", video: "视频", assets: "资产", layout: "排版", delivery: "交付" };
+const REQUIREMENT_KIND: Record<string, string> = { goal: "完整目标", text: "正文", image: "图片", video: "视频", audio: "音频", assets: "资产", layout: "排版", delivery: "交付" };
 const STATUS: Record<string, string> = { planning: "正在规划", waiting_approval: "等待确认", ready: "准备就绪", running: "执行中", paused: "已暂停", succeeded: "执行已完成", failed: "执行失败", canceled: "已取消", needs_review: "需要核对", pending: "等待依赖", blocked: "受阻" };
 
 /** 仅作展示与显式继续前核对；最终授权、预算及所有事务仍由原 Runtime 检查。 */
@@ -32,7 +36,7 @@ export function agentRunFeedBlockReason(run: AgentRuntimeRun): string {
   if (run.applying && !run.applied) return "上次画布写入尚待核对，暂不重复创建或执行。";
   if (hasPendingAgentGroupInput(run)) return "组输入变更尚待核对，请在当前对话中核对原记录；不会自动恢复或重新提交。";
   if (hasPendingAgentAssetReplacement(run) || hasPendingAgentInputRebind(run) || hasPendingAgentSeedUpdate(run) || hasPendingAgentImageSizeUpdate(run) || hasPendingAgentVideoDurationUpdate(run)) return "有尚未完成或已隔离的变更，请先核对原记录；不会自动恢复或重新提交。";
-  if (agentGoalHasPendingReceipt(run) || run.tasks.some(t => t.contentReviewPending)) return "有调用结果尚未确认，已保留原任务；不会重新提交。";
+  if (!agentPlanningRetrySource(run) && agentGoalHasPendingReceipt(run) || run.tasks.some(t => t.contentReviewPending)) return "有调用结果尚未确认，已保留原任务；不会重新提交。";
   return "";
 }
 
@@ -86,6 +90,7 @@ function RunMessage({ run, unavailable }: { run: AgentRuntimeRun; unavailable: b
   const designPending = agentDesignDeliveryPending(run);
   const assistantRunning = useAgent(s => s.running);
   const blocked = boardBlock(run) || knownStopReason;
+  const planningRetry = agentPlanningRetrySource(run), planningRetryBudget = planningRetry ? agentPlanningRetryBudgetReason(run) : '';
   const questions = run.goalSupervisor?.phase === "waiting_user" && run.goalSupervisor.question && !run.goalSupervisor.question.answer ? [run.goalSupervisor.question] : !run.applied ? run.questions.filter(q => !q.answer).slice(0, 1) : [];
   const boardNodes = useBoardContentNodes(useBoard), activeBoardId = useBoard(s => s.activeId);
   const presentation = useMemo(() => deriveAgentRunPresentation(run, { boardId: activeBoardId, nodes: boardNodes }), [run, activeBoardId, boardNodes]);
@@ -146,35 +151,25 @@ function RunMessage({ run, unavailable }: { run: AgentRuntimeRun; unavailable: b
     b.onNodesChange(b.nodes.map(n => ({ type: "select", id: n.id, selected: ids.includes(n.id) })));
     void fitView({ nodes: ids.map(id => ({ id })), padding: .3, maxZoom: 1, duration: 180 });
   };
-  const resultCard = (result: AgentRunResultView, old = false) => <div className={`ag-run-result${old ? ' ag-run-result-old' : ''}`} key={result.id}>
-    <div className="ag-run-result-heading"><b>{result.title}</b><button className="btn sm" disabled={!result.available} title={result.locationNote} aria-label={`定位成果：${result.title}`} onClick={() => locateResults(result.nodeId)}>定位</button></div>
+  const userStatus = agentRunUserStatus(run, presentation, { working, blocked, question: questions.length > 0, costConsent, designPending });
+  const resultCard = (result: AgentRunResultView, old = false) => <div className={`ag-run-result${result.previewSrc ? ' ag-run-result-media' : ' ag-run-result-text'}${old ? ' ag-run-result-old' : ''}`} key={result.id}>
+    <div className="ag-run-result-heading"><b title={result.goal ?? result.title}>{agentPlainText(result.title)}</b><button className="btn sm" disabled={!result.available} title={agentPlainText(result.locationNote)} aria-label={`定位成果：${result.title}`} onClick={() => locateResults(result.nodeId)}>定位</button></div>
     {result.versionNote ? <small className="ag-run-version-note">{result.versionNote}</small> : null}
-    <small>{result.review}</small>
-    {result.kind === 'derived' && result.previewSrc ? <button className="ag-run-derived-preview" title={result.locationNote} aria-label={`定位派生成果：${result.title}`} onClick={() => locateResults(result.nodeId)}><Thumb src={result.previewSrc} alt={`${result.title}${result.dimensions ? ' · ' + result.dimensions : ''}`} /></button> : null}
+    {old ? <small>{result.review}</small> : null}
+    {result.previewSrc ? <AgentRunMedia result={result} locate={() => locateResults(result.nodeId)} /> : null}
     {result.text !== undefined ? <details className="ag-run-reading" open={!old}><summary>阅读全文</summary><pre>{result.text}</pre></details> : null}
-    {!result.available ? <small>{result.locationNote}</small> : null}
+    {!result.available ? <small>{agentPlainText(result.locationNote)}</small> : null}
   </div>;
   return <article className="ag-run-message" aria-label={`任务进度：${run.goal}`} data-agent-run-id={run.id}>
-    <div className="ag-run-heading"><b>{run.goal}</b><span>{working ? <IcLoading size={13} /> : null}{designPending ? assistantRunning || busy ? "正在保存设计交付" : "设计交付待完成" : STATUS[run.status]}</span></div>
-    {run.summary ? <p className="ag-run-summary">{run.summary.length > 220 ? `${run.summary.slice(0, 220)}…` : run.summary}</p> : null}
-    {run.tasks.length ? <div className="ag-run-progress"><progress value={presentation.stats.activeDone} max={Math.max(1, presentation.stats.active)} aria-label="活动执行项进度，不代表目标交付" /><small>活动执行 {presentation.stats.activeDone}/{presentation.stats.active} · 封存 {presentation.stats.disposed}</small></div> : null}
-    {run.goalSupervisor ? <p className="ag-run-notice" role="status">目标交付：{presentation.delivered ? "目标已交付" : `尚未完成，已执行${run.goalSupervisor.round}/${run.goalSupervisor.maxRounds}轮总控`}{run.goalSupervisor.stopReason ? `；${run.goalSupervisor.stopReason}` : ""}</p> : null}
-    {presentation.results.length || oldVersions.length ? <section className="ag-run-results" aria-label="成果与全文">
-      <div className="ag-run-result-heading"><b>成果与全文</b><button className="btn sm" disabled={!presentation.results.some(r => r.available && r.overview !== false)} onClick={() => locateResults()}>查看成果</button></div>
-      <small>当前成果在上；旧版本按原账本折叠，展开后仍可阅读和定位。</small>
-      {presentation.layoutStatus ? <small role="status">{presentation.layoutStatus}</small> : null}
+    <div className="ag-run-heading"><b title={run.goal}>{run.goal}</b><span className={`ag-run-status ${userStatus.tone}`} role="status"><span aria-hidden="true">{working ? <IcLoading size={13} /> : userStatus.tone === 'done' ? '✓' : userStatus.tone === 'paused' ? 'Ⅱ' : '!'}</span>{userStatus.label}</span></div>
+    <AgentRunPlan rows={presentation.plan} completed={userStatus.label === '已完成'} locate={locate} />
+    {presentation.results.length ? <section className="ag-run-results" aria-label="成果与全文">
+      <div className="ag-run-result-heading"><b>成果</b><button className="btn sm" disabled={!presentation.results.some(r => r.available && r.overview !== false)} onClick={() => locateResults()}>查看成果</button></div>
       {presentation.results.map(result => resultCard(result))}
-      {oldVersions.length ? <details className="ag-run-old-versions"><summary>旧版本（{oldVersions.length}）</summary><small>仅按已完成的替换记录和已采用 note 的明确作废标记归档；定位原任务节点时可能显示新版。</small><div>{oldVersions.map(result => resultCard(result, true))}</div></details> : null}
     </section> : null}
-    {presentation.layoutStatus && !presentation.results.length && !oldVersions.length ? <p className="ag-run-notice" role="status">{presentation.layoutStatus}</p> : null}
-    {presentation.manifestNote || presentation.dispositionIssue ? <p className="ag-run-notice">{presentation.manifestNote || presentation.dispositionIssue}</p> : null}
-    {presentation.requirements.length ? <details className="ag-run-requirements"><summary>交付要求（{presentation.requirements.length}）</summary>
-      <p>{presentation.snapshot.note}{presentation.snapshot.state === "valid" ? `；共享候选 ${presentation.snapshot.candidateCount} 个，候选不等于通过` : ""}</p>
-      <ol>{presentation.requirements.map(row => <li key={row.id}><div><b>{row.title}</b><code>{row.id}</code></div><small>{Object.prototype.hasOwnProperty.call(REQUIREMENT_KIND, row.kind) ? REQUIREMENT_KIND[row.kind] : "要求"} · {row.scope === "board" ? "整画布" : row.scope === "task" ? "任务范围" : "原要求未指定范围"}{row.minCount !== undefined ? ` · 至少 ${row.minCount} 项` : ""}</small><p>{row.delivered ? "最终交付已核对" : "尚未通过最终交付"}{row.candidateCount !== undefined ? `；上次候选 ${row.candidateCount} 个（内容判断未重验）` : ""}{row.adopted && !row.delivered ? "；已有覆盖记录，仍待最终验收" : ""}</p></li>)}</ol>
-      {presentation.lastIssue ? <p className="ag-run-notice">最近未通过原因：{presentation.lastIssue}</p> : null}
-    </details> : null}
-    {error || run.error ? <p className="ag-run-notice" role="alert">{error || run.error}</p> : null}
-    {!working && blocked ? <p className="ag-run-notice" role="status">{blocked}</p> : null}
+    <p className={`ag-run-user-status ${userStatus.tone}`} role="status">{userStatus.message}</p>
+    {error ? <p className="ag-run-notice" role="alert">{agentStopMessage(error)}</p> : null}
+    {!working && blocked ? <p className="ag-run-notice" role="status">{agentStopMessage(blocked)}</p> : null}
     {questions.length ? <div className="ag-run-questions" aria-label="需要你决定">
       {questions.map(q => <div key={q.id}><p>{q.text}</p><div className="ag-run-actions">{q.options.map(option => <button key={option} className="btn sm" disabled={busy || working || unavailable || !!blocked} onClick={() => void act(async () => { current(); if (run.goalSupervisor?.phase === "waiting_user") await answerAgentPersistentGoal(run.id, q.id, option); else await answerAgentGoal(run.id, { [q.id]: option }, { partial: true, expectedBoardId: run.boardId }); })}>{option}</button>)}</div></div>)}
       <small>可在主对话中回答</small>
@@ -184,15 +179,40 @@ function RunMessage({ run, unavailable }: { run: AgentRuntimeRun; unavailable: b
       <button className="btn sm primary" disabled={busy || working || unavailable} onClick={() => void act(() => authorizeAgentRunFeedUnknownCost(run, () => { current(); }))}>允许本任务使用未知费用模型</button>
     </div> : null}
     <div className="ag-run-actions">
+      {planningRetry ? <button className="btn sm primary" disabled={busy || assistantRunning || unavailable || !!blocked || !!planningRetryBudget} title={planningRetryBudget || undefined} onClick={() => void act(async () => { current(); await retryAgentGoalPlanning(run.id, { expectedRevision }); })}>{busy ? "正在规划…" : "重新规划"}</button> : null}
       {!questions.length && !costConsent && run.tasks.length > 0 && (resumable || designPending) ? <button className="btn sm primary" disabled={busy || assistantRunning || unavailable || !!blocked} onClick={() => void proceed()}>{busy ? "正在处理…" : designPending ? "继续交付" : "继续任务"}</button> : null}
       {busy && designPending ? <button className="btn sm" onClick={() => deliveryController.current?.abort()}>停止交付</button> : null}
       {working ? <button className="btn sm" disabled={stopping} onClick={() => void stop()}>停止任务</button> : null}
     </div>
-    {run.tasks.filter(task => task.status !== 'succeeded').map(task => <AgentCodexRecoveryControls key={task.id} run={run} task={task} busy={busy} act={act} />)}
-    <details className="ag-run-log"><summary>任务记录{run.tasks.length ? `（${run.tasks.length}）` : ""}</summary>
-      {run.summary.length > 220 ? <p>{run.summary}</p> : null}
-      <ol>{run.tasks.map(t => <li key={t.id}><button className="ag-run-locate" onClick={() => locate(t.nodeId)} title="定位到画布">{t.goal}</button><span>{STATUS[t.status] ?? t.status}</span>{t.error ? <p>{t.error}</p> : null}</li>)}</ol>
-      {run.events.slice(-20).map(e => <p key={e.id}><time>{new Date(e.at).toLocaleTimeString()}</time> {e.message}</p>)}
+    <details className="ag-run-details"><summary>详细记录</summary>
+      <div className="ag-run-detail-body">
+        {run.events.filter(event => event.type === 'user-limits').map(event => <p key={event.id}>{event.message}</p>)}
+        {run.events.some(event => event.type === 'user-limits') ? <p className="gp-hint">请求次数从任务规划开始计算，包含执行与正文审核；建任务前理解需求、读取设计来源的对话不计入。</p> : null}
+        {run.tasks.filter(task => task.status !== 'succeeded').map(task => <AgentCodexRecoveryControls key={task.id} run={run} task={task} busy={busy} act={act} />)}
+        {run.summary ? <p>{run.summary}</p> : null}
+        <p>执行状态：{STATUS[run.status]}</p>
+        {planningRetryBudget ? <p>{planningRetryBudget}</p> : null}
+        {run.planningReceipts?.filter(r => r.interruption).map(r => <p key={r.id}>{r.error}</p>)}
+        {run.tasks.length ? <div className="ag-run-progress"><progress value={presentation.stats.activeDone} max={Math.max(1, presentation.stats.active)} aria-label="活动执行项进度，不代表目标交付" /><small>活动执行 {presentation.stats.activeDone}/{presentation.stats.active} · 封存 {presentation.stats.disposed}</small></div> : null}
+        {run.goalSupervisor ? <p>目标交付：{presentation.delivered ? "目标已交付" : "尚未完成"}，已执行{run.goalSupervisor.round}/{run.goalSupervisor.maxRounds}轮总控</p> : null}
+        {presentation.layoutStatus ? <p>{presentation.layoutStatus}</p> : null}
+        {presentation.results.some(result => result.kind === "section") ? <p className="gp-hint ag-run-layout-hint">排版完成后会自动对准分区；期间调整视图或切换画布时保留当前位置。</p> : null}
+        {presentation.manifestNote || presentation.dispositionIssue ? <p>{presentation.manifestNote || presentation.dispositionIssue}</p> : null}
+        {presentation.requirements.length ? <details className="ag-run-requirements"><summary>交付要求（{presentation.requirements.length}）</summary>
+          <p>{presentation.snapshot.note}{presentation.snapshot.state === "valid" ? `；共享候选 ${presentation.snapshot.candidateCount} 个，候选不等于通过` : ""}</p>
+          <ol>{presentation.requirements.map(row => <li key={row.id}><div><b>{row.title}</b><code>{row.id}</code></div><small>{Object.prototype.hasOwnProperty.call(REQUIREMENT_KIND, row.kind) ? REQUIREMENT_KIND[row.kind] : "要求"} · {row.scope === "board" ? "整画布" : row.scope === "task" ? "任务范围" : "原要求未指定范围"}{row.minCount !== undefined ? ` · 至少 ${row.minCount} 项` : ""}</small><p>{row.delivered ? "最终交付已核对" : "尚未通过最终交付"}{row.candidateCount !== undefined ? `；上次候选 ${row.candidateCount} 个（内容判断未重验）` : ""}{row.adopted && !row.delivered ? "；已有覆盖记录，仍待最终验收" : ""}</p></li>)}</ol>
+        </details> : null}
+        {presentation.results.map(result => <p key={result.id}>{result.title}：{result.review}{result.dimensions ? ` · ${result.dimensions}` : ''}；{result.locationNote}</p>)}
+        {oldVersions.length ? <details className="ag-run-old-versions"><summary>旧版本（{oldVersions.length}）</summary><small>仅按已完成的替换记录和已采用 note 的明确作废标记归档；定位原任务节点时可能显示新版。</small><div>{oldVersions.map(result => resultCard(result, true))}</div></details> : null}
+        {run.goalSupervisor?.stopReason ? <p>原始停止原因：{run.goalSupervisor.stopReason}</p> : null}
+        {presentation.lastIssue ? <p>最近未通过原因：{presentation.lastIssue}</p> : null}
+        {error || run.error ? <p role="alert">{error || run.error}</p> : null}
+        {blocked ? <p>{blocked}</p> : null}
+        <details className="ag-run-log"><summary>任务记录{run.tasks.length ? `（${run.tasks.length}）` : ""}</summary>
+          <ol>{run.tasks.map(t => <li key={t.id}><button className="ag-run-locate" onClick={() => locate(t.nodeId)} title="定位到画布">{t.goal}</button><span>{STATUS[t.status] ?? t.status}</span>{t.error ? <p>{t.error}</p> : null}</li>)}</ol>
+          {run.events.map(e => <p key={e.id}><time>{new Date(e.at).toLocaleTimeString()}</time> {e.message}</p>)}
+        </details>
+      </div>
     </details>
   </article>;
 }
@@ -201,9 +221,11 @@ function RunMessage({ run, unavailable }: { run: AgentRuntimeRun; unavailable: b
 export function AgentRunFeed({ runId, excludeRunIds = [] }: { runId?: string; excludeRunIds?: readonly string[] }) {
   const runs = useAgentRuns(s => s.runs), loaded = useAgentRuns(s => s.loaded), storeError = useAgentRuns(s => s.error);
   const boardId = useBoard(s => s.activeId);
+  const archivedRunBoards = useAgentRunArchives(s => s.runBoards);
   const [loadError, setLoadError] = useState("");
   useEffect(() => { let live = true; void loadAgentRuns().catch(e => { if (live) setLoadError(safeAgentText(String(e), 1000)); }); return () => { live = false; }; }, []);
   const visible = runs.filter(r => r.boardId === boardId && (runId ? r.id === runId : !excludeRunIds.includes(r.id)));
+  if (runId && archivedRunBoards[runId] && !runs.some(r => r.id === runId)) return <section className="ag-run-feed" aria-label="创作任务进度"><p className="ag-run-log" role="status">该任务所在画布已关闭，恢复画布后可查看</p></section>;
   if (!visible.length && (runId || !(storeError || loadError))) return null;
   const active = runId ? visible : visible.filter(r => ["planning", "running"].includes(r.status) || agentDesignDeliveryPending(r) || costDecisionPending(r) || !r.applied && r.questions.some(q => !q.answer));
   const history = runId ? [] : visible.filter(r => !active.includes(r));

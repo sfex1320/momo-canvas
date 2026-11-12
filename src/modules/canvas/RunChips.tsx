@@ -1,3 +1,4 @@
+import {CANVAS_PANEL_LAYOUT_EVENT} from "../../ui/panelLayout";
 /** 运行小窗独立订阅账本；进度与计时不进入画布或监控按钮的状态。 */
 import {memo,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {useShallow} from 'zustand/react/shallow';
@@ -44,7 +45,7 @@ export function RunChips({monitorOpen,shift}:{monitorOpen:boolean;shift:number})
   useLayoutEffect(()=>{
     const el=ref.current,wrap=el?.parentElement,canvas=el?.closest('.canvas-wrap'),toggle=wrap?.querySelector('.sysmon-toggle');
     if(!keys.length||!el||!wrap||!canvas||!toggle)return;
-    let frame=0,attempts=0,obstacles:Element[]=[];
+    let obstacles:Element[]=[];
     const measure=()=>{
       const bounds=canvas.getBoundingClientRect(),anchor=wrap.getBoundingClientRect(),button=toggle.getBoundingClientRect();
       const gap=parseFloat(getComputedStyle(el).getPropertyValue('--sp-2'));
@@ -79,10 +80,9 @@ export function RunChips({monitorOpen,shift}:{monitorOpen:boolean;shift:number})
       }
       measure();
     };
-    const find=()=>{sync();if(++attempts<30&&((agentOpen&&!obstacles.some(e=>e.matches('.agent-panel')))||(galleryOpen&&!obstacles.some(e=>e.matches('.gallery-dock')))))frame=requestAnimationFrame(find);};
     const onMotion=(event:Event)=>{if(event.target instanceof Element&&event.target.matches('.sysmon-wrap,.agent-panel,.gallery-dock,.gen-panel,.dock'))sync();};
-    find();window.addEventListener('resize',sync);document.addEventListener('transitionend',onMotion,true);document.addEventListener('animationend',onMotion,true);
-    return()=>{resize.disconnect();cancelAnimationFrame(frame);window.removeEventListener('resize',sync);document.removeEventListener('transitionend',onMotion,true);document.removeEventListener('animationend',onMotion,true);};
+    sync();window.addEventListener(CANVAS_PANEL_LAYOUT_EVENT,sync);window.addEventListener('resize',sync);document.addEventListener('transitionend',onMotion,true);document.addEventListener('animationend',onMotion,true);
+    return()=>{resize.disconnect();window.removeEventListener(CANVAS_PANEL_LAYOUT_EVENT,sync);window.removeEventListener('resize',sync);document.removeEventListener('transitionend',onMotion,true);document.removeEventListener('animationend',onMotion,true);};
   },[keys.length,monitorOpen,shift,agentOpen,galleryOpen]);
   if(!keys.length)return null;
   return <div ref={ref} className="run-chips" aria-label="运行中的节点">

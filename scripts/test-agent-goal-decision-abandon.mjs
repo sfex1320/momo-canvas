@@ -1,3 +1,10 @@
+// 本专项不执行多阶段收费任务；阻止新动态边界拖入未授权模型或原生模块。
+function blockUncoveredMultiStage(b) {
+  b.onResolve({filter:/(?:^|[\/])multiStep(?:Human|Runner)(?:\.ts)?$/}, a=>({path:a.path.includes('multiStepHuman')?'human':'runner',namespace:'p19-uncovered-multi'}));
+  b.onLoad({filter:/.*/,namespace:'p19-uncovered-multi'}, a=>({loader:'js',contents:a.path==='human'?
+    `const ordinary=new Set(['prompt','note','llmText','imageGen','videoGen','comfy','enhanceLocal','vectorize','imageEdit','videoEnhance']);export const prepareAgentMultiTask=async(_id,task)=>{if(!ordinary.has(task.kind))throw Error('本专项未覆盖多阶段准备');return true;};export const answerAgentMultiQuestion=async(run,id)=>{if(String(id).startsWith('multi_')||(run.tasks??[]).some(t=>!ordinary.has(t.kind)))throw Error('本专项未覆盖多阶段人工确认');};`:
+    `export const runAgentMultiNode=async()=>{throw Error('本专项未覆盖多阶段生成');};export const inspectAgentMultiOutput=async()=>{throw Error('本专项未覆盖多阶段交付检查');};export const createAgentMultiImageGenerator=()=>{throw Error('本专项未覆盖多阶段图片请求');};` }));
+}
 const { agentEvidenceDir, readAgentFixture, readAgentFixtureSync } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 // 真实总控、继续入口与卡片共享判定；所有运输边界禁网，夹具只读。
 import assert from 'node:assert/strict';
@@ -16,7 +23,7 @@ const fixturePath=(process.cwd()+"/work/agent-runs/20261103-codex-runtime/fixtur
 const sha=b=>createHash('sha256').update(b).digest('hex');
 assert.equal(sha(bytes),'fb636a0f0f664dbc8dcca3b3f38a0bfab48ba735af98be1646717d6a4dfab1a8');
 const saved=JSON.parse(bytes).v1.find(r=>r.id==='agent_MaLj-qT6mf3Kvs');assert(saved);
-const modules=['goalContext','goalPlan','goalPreflight','goalResume','goalSupervisor','goalSupervisorHost','goalReadOutput','goalLifecycleRecords','assetHandleRecovery','imageRequestLedger','reusedAssetEvidence','fingerprint','taskDisposition','knownInvalidContentReview','goalContinuationWindow','goalDeliveryEvidence','goalDeliveryProtocol','goalNegativeImage'];
+const modules=['goalContext','capabilityDemand','goalReadCapability','goalPlan','goalPreflight','goalResume','planningPolicy','goalSupervisor','goalSupervisorHost','goalReadOutput','goalLifecycleRecords','assetHandleRecovery','imageRequestLedger','reusedAssetEvidence','fingerprint','taskDisposition','knownInvalidContentReview','goalContinuationWindow','goalDeliveryEvidence','goalDeliveryProtocol','goalNegativeImage','enhanceRequirementEvidence','enhanceRequirement'];
 const real=new Set([...modules.map(n=>resolve('src/core/agentRuntime',n+'.ts')),resolve('src/core/capability/index.ts')]),boundaries=new Map();
 const target=(file,spec)=>resolve(dirname(file),spec+(extname(spec)?'':spec.endsWith('capability')?'/index.ts':'.ts'));
 for(const file of real){const source=ts.createSourceFile(file,await fs.readFile(file,'utf8'),ts.ScriptTarget.Latest,true);for(const node of source.statements){
@@ -25,8 +32,15 @@ for(const file of real){const source=ts.createSourceFile(file,await fs.readFile(
  const names=boundaries.get(key)??new Set();boundaries.set(key,names);
  for(const item of node.importClause?.namedBindings?.elements??[])if(!item.isTypeOnly)names.add((item.propertyName??item.name).text);
 }}
+// 动态人工媒体入口不在原静态import清单；默认拒绝桩保留意外调用失败。
+boundaries.set(resolve('src/core/agentRuntime/manualMedia.ts'),new Set(['prepareAgentManualMediaQuestion','acceptAgentManualMediaAnswer']));
+boundaries.set(resolve('src/core/agentRuntime/derivedPlanContext.ts'),new Set(['agentPlanSourceImageSizes','agentDerivedPlanImageSizes']));
+// 放大要求核对只读账本：能力登记表与派生证明校验按真实实现整棵加载（不是执行边界），其余边界仍默认拒绝。
+const pureReal=new Set([resolve('src/core/agentRuntime/derivedCapabilities/index.ts'),resolve('src/core/agentRuntime/derivedQuality.ts')]);
 const state=globalThis.__decisionAbandon={};
+// 这里只登记停止回调；不调用回调、不结算或写入任何任务记录。
 const special={
+ registerAgentLedgerSettler:'callback=>{if(typeof callback!=="function")throw Error("停止回调必须是函数");}',
  agentGoalCurrentPassedTexts:'()=>[]',requiresSemanticCanvasSections:'()=>false',
  getAgentRun:'()=>globalThis.__decisionAbandon.run',loadAgentRuns:'async()=>{}',changeAgentRun:'async(_id,fn)=>{const s=globalThis.__decisionAbandon,before=s.run,next=fn(structuredClone(before));s.validate(before,next);s.run=next}',
  useAgentRuns:'{getState:()=>({runs:[globalThis.__decisionAbandon.run]})}',
@@ -39,9 +53,9 @@ const runtime=`export async function withAgentGoalRunOwnership(_id,signal,fn){si
 // 只提取现有卡片导出的纯判定，保留真实共享待决函数，避免挂载React或桌面。
 const feedPath=resolve('src/modules/agent/AgentRunFeed.tsx'),feed=ts.createSourceFile(feedPath,await fs.readFile(feedPath,'utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
 const feedFunction=feed.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text==='agentRunFeedBlockReason');assert(feedFunction);
-const feedSource=`import {agentGoalHasPendingReceipt} from './src/core/agentRuntime/goalResume';${['hasPendingAgentGroupInput','hasPendingAgentAssetReplacement','hasPendingAgentInputRebind','hasPendingAgentSeedUpdate','hasPendingAgentImageSizeUpdate','hasPendingAgentVideoDurationUpdate'].map(n=>`const ${n}=()=>false;`).join('')}\n${feedFunction.getText(feed)}`;
-const built=await build({logLimit:0,loader:{'.md':'text'},stdin:{contents:modules.map(n=>`export * from './src/core/agentRuntime/${n}';`).join('')+feedSource,resolveDir:process.cwd(),loader:'ts'},bundle:true,platform:'node',format:'cjs',write:false,plugins:[{name:'离线依赖边界',setup(b){
- b.onResolve({filter:/.*/},a=>{if(!a.importer)return;const key=target(a.importer,a.path);if(real.has(key))return{path:key};if(real.has(a.importer)){
+const feedSource=`import {agentGoalHasPendingReceipt} from './src/core/agentRuntime/goalResume';import {agentPlanningRetrySource} from './src/core/agentRuntime/planningPolicy';${['hasPendingAgentGroupInput','hasPendingAgentAssetReplacement','hasPendingAgentInputRebind','hasPendingAgentSeedUpdate','hasPendingAgentImageSizeUpdate','hasPendingAgentVideoDurationUpdate'].map(n=>`const ${n}=()=>false;`).join('')}\n${feedFunction.getText(feed)}`;
+const built=await build({logLimit:0,loader:{'.md':'text'},stdin:{contents:modules.map(n=>`export * from './src/core/agentRuntime/${n}';`).join('')+feedSource,resolveDir:process.cwd(),loader:'ts'},bundle:true,platform:'node',format:'cjs',write:false,plugins:[{name:'离线依赖边界',setup(b){blockUncoveredMultiStage(b);
+ b.onResolve({filter:/.*/},a=>{if(!a.importer)return;const key=target(a.importer,a.path);if(real.has(key)||pureReal.has(key))return{path:key};if(real.has(a.importer)){
   if(a.path==='./runtime')return{path:'runtime',namespace:'stub'};
   assert(boundaries.has(key),'未声明边界：'+key);return{path:key,namespace:'stub'};
  }});

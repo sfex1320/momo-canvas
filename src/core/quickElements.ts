@@ -1,4 +1,5 @@
-import type {ModelCard, ModelRole, QuickElementItem, QuickElementJob, QuickElementResult} from './types';
+import type {AppNode, ModelCard, ModelRole, QuickElementItem, QuickElementJob, QuickElementResult} from './types';
+import type {ImageGenReq} from './services/imageGen';
 import {useBoard} from './stores/boardStore';
 import {useAssets} from './stores/assetStore';
 import { providersOfRole, resolveModelCard } from './stores/settingsStore';
@@ -30,6 +31,12 @@ import {loadJSON,saveJSON} from './persist';
 const recognitionPreferenceFile='parts-recognition-preference.json';
 let recognitionPreferenceWrite=Promise.resolve();
 const tasks = new Set<string>();
+/** Agent 拆件宿主保留平面总稿来源，预览切换为产物不会使原草稿失效。 */
+export function quickElementSourceImage(node:AppNode|undefined) {
+  const data=node?.data as Record<string,unknown>|undefined;
+  return node?.type==='imageEdit'&&data?.agentCapability==='parts'&&typeof data.multiStepSource==='string'?data.multiStepSource:nodeMainImage(node);
+}
+export type QuickElementsStrictOptions={signal?:AbortSignal;assertCurrent:()=>void;generate:(card:ModelCard,request:ImageGenReq,itemId:string)=>Promise<string[]>};
 const taskId = (job: QuickElementJob) => `quick-elements:${job.id}`;
 export const quickElementsBusy = (id: string) => tasks.has(id) || !!useRunTasks.getState().tasks[`quick-elements:${id}`];
 export const stopQuickElements = (job: QuickElementJob) => abortNode(taskId(job));
@@ -45,7 +52,7 @@ export function latestQuickElements(job: QuickElementJob): QuickElementJob {
 function current(job: QuickElementJob, active = false) {
   const latest = (locate(job)?.data as {quickElementJob?: QuickElementJob})?.quickElementJob;
   return (!active || useBoard.getState().activeId === job.boardId) && !!locate(job) &&
-    nodeMainImage(locate(job)) === job.sourceSrc && latest?.id === job.id && latest.revision === job.revision;
+    quickElementSourceImage(locate(job)) === job.sourceSrc && latest?.id === job.id && latest.revision === job.revision;
 }
 function save(job: QuickElementJob) {
   useBoard.getState().updateData(job.sourceNodeId, {quickElementJob: job}, {result: true,boardId:job.boardId});
@@ -55,7 +62,7 @@ export async function newQuickElements(sourceNodeId: string, src: string, signal
   const guard = () => {
     signal.throwIfAborted();
     const s = useBoard.getState();
-    if (s.activeId !== boardId || nodeMainImage(s.nodes.find(n => n.id === sourceNodeId)) !== src)
+    if (s.activeId !== boardId || quickElementSourceImage(s.nodes.find(n => n.id === sourceNodeId)) !== src)
       throw Error('原图或画布已变化，请使用当前原图重新开始');
   };
   guard();
@@ -351,7 +358,8 @@ async function inspectResult(job: QuickElementJob, item: QuickElementItem, src: 
 }
 
 export async function runQuickElements(input: QuickElementJob, ids: string[], action: 'crop' | 'redraw' | 'clean',
-  onProgress: (message: string) => void, quote?: ReturnType<typeof quoteQuickElements>) {
+  onProgress: (message: string) => void, quote?: ReturnType<typeof quoteQuickElements>, strict?:QuickElementsStrictOptions) {
+  strict?.signal?.throwIfAborted();strict?.assertCurrent();
   if (!current(input) || quickElementsBusy(input.id)) throw Error('请等待当前任务结束');
   const selected = quickElementTargets(input, ids);
   if (!selected.length) throw Error('请选择至少一个元素');
@@ -367,9 +375,12 @@ export async function runQuickElements(input: QuickElementJob, ids: string[], ac
     const gate = budgetGate(quote!.cost, '元素批量重绘', {skipPerRunCap: true, billing: cloudCards.every(c => c.protocol === 'codex') ? 'subscription' : undefined});
     if (gate.block) throw Error(gate.block);
   }
-  let job = input;
+  if(strict&&action==='redraw'&&[...quote!.cards.values()].some(c=>parsePartsComfyKey(c.id)))throw Error('助手拆件重绘只通过已确认的绘画模型提交，未运行其他模板');
+  let job = input, strictFailure:unknown;
   const signal = beginTask(taskId(input), '元素快速拆件',{nodeId:input.sourceNodeId,boardId:input.boardId,editor:'quick',percent:0}); tasks.add(input.id);
   const unsubscribe = useBoard.subscribe(() => {if (!current(job)) stopQuickElements(job);});
+  const stopFromParent=()=>stopQuickElements(input);strict?.signal?.addEventListener('abort',stopFromParent,{once:true});
+  if(strict?.signal?.aborted)stopFromParent();
   const attempt = uid(10);
   const releasePixels=retainPartsPixelSheet(input.sourceSrc);
   let failure:string|undefined;
@@ -382,6 +393,7 @@ export async function runQuickElements(input: QuickElementJob, ids: string[], ac
     updateTask(taskId(input),{progress,percent:Math.round(completed.size/targets.length*100)},signal);onProgress(progress);
   };
   const commit = (id: string, status: QuickElementItem['status'], result?: QuickElementResult, error?: unknown) => {
+    if(strict&&status==='failed')strictFailure??=error??Error('拆件处理未完成');
     if (!current(job, false)) return;
     job = {...job, revision: job.revision + 1, items: job.items.map(item => item.id !== id ? item : {...item, status,
       ...(textUpdates.has(id)?{textConversion:textUpdates.get(id)}:{}),
@@ -410,6 +422,7 @@ export async function runQuickElements(input: QuickElementJob, ids: string[], ac
     const background = detected?.uniform ? detected.background : null;
     signal.throwIfAborted();
     await runQuickQueue(targets.map(i => i.id), signal, async id => {
+      if(strict)signal.throwIfAborted();if(strictFailure)throw strictFailure;strict?.signal?.throwIfAborted();strict?.assertCurrent();
       const item = targets.find(i => i.id === id)!, config = {...input.config, ...item.config};
       const startedItem=Date.now(),timings={preprocessMs:0,modelMs:0,checkMs:0,removeTextMs:0};
       const phase=(stage:string)=>{if(signal.aborted)return;phases.set(id,stage);showProgress();};
@@ -466,12 +479,13 @@ export async function runQuickElements(input: QuickElementJob, ids: string[], ac
       try {
         const prompt = `${req.prompt}\n整体拆件要求：${partPromptWithoutCopy(item,input.requirements)}`;
         const references = item.textMode==='editable'?[cropSrc,referenceText.src,...(withOrigin?[originReference]:[])]:withOrigin?[reference,cropSrc,originReference]:[reference,cropSrc];
-        results = comfy ? await runPartsComfy(card.id, prompt, references, req.size, signal, onProgress) :
-          await generateImage(card, {...req, prompt, refImages: references, signal, onRequestSpec: value => {sent = value;}});
+        const request={...req,prompt,refImages:references,signal,...(strict?{singleSubmit:true}:{}),onRequestSpec:(value:{requestedSize?:string;requestedResolution?:string})=>{sent=value;}};
+        results = strict ? await strict.generate(card,request,id) : comfy ? await runPartsComfy(card.id, prompt, references, req.size, signal, onProgress) :
+          await generateImage(card,request);
         if (!results[0]) throw Error('模型未返回元素素材');
-        received = true; if (!comfy) useUsage.getState().record(card, {ok: true, images: results.length, durMs: Date.now() - started});
+        received = true; if (!comfy&&!strict) useUsage.getState().record(card, {ok: true, images: results.length, durMs: Date.now() - started});
       } catch (error) {
-        if (!received && !comfy) useUsage.getState().record(card, {ok: false, durMs: Date.now() - started});
+        if (!received && !comfy&&!strict) useUsage.getState().record(card, {ok: false, durMs: Date.now() - started});
         throw error;
       } finally {timings.modelMs=Date.now()-started;release();}
       // 模型槽到此释放；下载、像素处理与 OCR/LaMa 只占本地限流。
@@ -501,18 +515,19 @@ export async function runQuickElements(input: QuickElementJob, ids: string[], ac
         let cleaned:QuickElementItem={...textItem,result:checked};
         if(checked.textResiduals?.length){
           phase('去字');const start=Date.now();
-          try{cleaned=await autoCleanPartText(cleaned,signal,()=>signal.throwIfAborted(),scan,{card,onProgress:phase});}
+          try{cleaned=await autoCleanPartText(cleaned,signal,()=>signal.throwIfAborted(),scan,{card,onProgress:phase,...(strict?{policy:'local' as const}:{})});}
           finally{const elapsed=Date.now()-start;timings.removeTextMs+=elapsed;timings.checkMs-=elapsed;}
         }
         if(cleaned.textConversion)textUpdates.set(id,cleaned.textConversion);
         // local 的 finally 尚未累加当前复检区间，故在返回对象上保留同一计时引用。
         return {...cleaned.result!,timings:Object.assign(timings,{totalMs:Date.now()-startedItem})};
       });
-    }, commit);
+    }, commit,strict?1:undefined);
+    if(strict)signal.throwIfAborted();if(strictFailure)throw strictFailure;strict?.signal?.throwIfAborted();strict?.assertCurrent();
     if (action === 'clean') onProgress(summary());
     return job;
   } catch(error){failure=errMsg(error);throw error;}
-  finally {releasePixels();unsubscribe(); tasks.delete(input.id); endTask(taskId(input),signal,{error:failure||job.items.filter(i=>targets.some(t=>t.id===i.id)&&i.status==='failed').map(i=>`${i.name}：${i.error||'处理失败'}`).join('；')||undefined});}
+  finally {strict?.signal?.removeEventListener('abort',stopFromParent);releasePixels();unsubscribe(); tasks.delete(input.id); endTask(taskId(input),signal,{error:failure||job.items.filter(i=>targets.some(t=>t.id===i.id)&&i.status==='failed').map(i=>`${i.name}：${i.error||'处理失败'}`).join('；')||undefined});}
 }
 
 export async function applyQuickElementMask(input: QuickElementJob, id: string, png: string) {

@@ -143,12 +143,12 @@ function keyFor(data: SceneCompositeData, model: string, source?: SceneInput) {
   }));
 }
 
-export async function sceneVision(card: ModelCard, images: string[], text: string, system: string, signal: AbortSignal, progress?:(message:string)=>void) {
+export async function sceneVision(card: ModelCard, images: string[], text: string, system: string, signal: AbortSignal, progress?:(message:string)=>void, options?: { preauthorized?: boolean }) {
   const inTok = Math.ceil((text.length + system.length) / 2) + images.length * 1600;
   const budget = budgetGate(estimateCost(card.model, { inTok, outTok: 2200 }), '场景识别',
     { billing: card.protocol === 'codex' ? 'subscription' : undefined });
   if (budget.block) throw new Error(budget.block);
-  if (budget.confirm && !window.confirm(budget.confirm)) throw new Error('已取消场景识别');
+  if (!options?.preauthorized && budget.confirm && !window.confirm(budget.confirm)) throw new Error('已取消场景识别');
   signal.throwIfAborted();
   const preparedImages = await Promise.all(images.map(src => sceneModelImage(src, signal)));
   signal.throwIfAborted();
@@ -476,6 +476,8 @@ async function compose(id: string) {
     let prompt = buildScenePrompt(data),outputDescriptionWarning:string|undefined;
     let descriptionSlot:(()=>void)|undefined;
     try {
+      // Agent人工摆放只输出本地合成图，不隐式调用付费识图描述。
+      if (((data as unknown as Record<string, unknown>).agentManualMedia as { kind?: string } | undefined)?.kind === 'sceneComposite') { prompt = buildScenePrompt(data); } else {
       const card=resolveModelCard('chat',data.modelId);
       if(!chatCaps(card).vision)throw Error('当前模型不支持识图');
       update(id,{progress:'正在识别最终摆放并生成融合提示词…'});
@@ -485,6 +487,7 @@ async function compose(id: string) {
       const text=described&&typeof described==='object'?(described as {prompt?:unknown}).prompt:undefined;
       if(typeof text!=='string'||!validSceneDescription(text))throw Error('模型没有返回有效的场景摆放描述');
       prompt=finalScenePrompt(text,data);
+      }
     }catch(error){if(isAbortError(error)||job.signal.aborted)throw error;outputDescriptionWarning=`最终场景识别未完成：${compactError(errMsg(error))}。本次仍附带实际位置与贴合规则说明。`;}
     finally{descriptionSlot?.();}
     if(!current())return;

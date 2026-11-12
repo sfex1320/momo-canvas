@@ -29,7 +29,7 @@ import { assetUrl } from "./services/assetFiles";
 import { clamp, errMsg, isTauri, parseJsonLoose, uid } from "./utils";
 import { beginTask, endTask, isAbortError } from "./runControl";
 import { chatCaps, familyPresets, gptSize, imageFamily, nearestAspect, parseRatio, scalePresetToTier } from "./modelMeta";
-import { normalizeAgentAction, previewAgentReply, type AgentAction } from "./agentProtocol";
+import { normalizeAgentAction, validateAgentAction, previewAgentReply, type AgentAction } from "./agentProtocol";
 import { executeCapability, agentToolHint, getCapability } from "./capability";
 // 内置能力的注册副作用：应用加载本模块时完成（必须由消费方触发——index.ts 若直接
 // import builtin 会被静态提升，在 index 自己求值前执行注册，撞上 const registry 的 TDZ）
@@ -58,7 +58,7 @@ const AGENT_SYSTEM = `你是 MOMO 智能画布的「创作 Agent」，一位全�
 
 {"action":"search","query":"搜索词"} —— 联网搜索资料/参考/灵感，结果下一轮给你。
 {"action":"workflow","operation":"create","goal":"必要的执行要点"} —— 多步骤目标（剧本、人物/场景设定、分镜、多镜头、模型/ComfyUI节点依赖等）委托现有持久任务执行器。原始用户需求由程序完整保留，goal仅补充执行要点。由执行器自行规划、选技能、使用设置中的模型与预算，不让用户先选模板、工位、节点或参数。委托后本轮结束，不能再发image/video重复执行。
-四比例品牌排版（3:1、16:9、2:3、2:5）先调用canvas.read_design_context，读当前画布真实Logo/主图和已安装字体，再用同一workflow create附加design:{contextHandle:"本轮返回句柄",input:{requiredCopy:[{id:"brand",text:"用户或选中原稿的逐字文案",minFontSizePx:24}],sourceAssetIds:[{id:"真实Logo资产ID",role:"logo"},{id:"真实主图资产ID",role:"image"}],variants:[{id:"wide3",width:1800,height:600,safePx:30,bleedPx:0},{id:"wide16",width:1600,height:900,safePx:45,bleedPx:0},{id:"portrait3",width:1000,height:1500,safePx:50,bleedPx:0},{id:"portrait5",width:800,height:2000,safePx:40,bleedPx:0}],fontPostScriptNames:["本轮真实字体名称"],fixture:false}}。所有必备原文逐条保留，字号和尺寸可按用户要求在安全范围自主决定；样稿fixture=true时必须把真实fixtureLabel列入文案。只传以上字段，不传磁盘路径、模型、预算或自称已获授权。无需用户选择布局/工位/字体参数；确实缺Logo、主图或必备原文才问。实际执行会冻结来源、生成布局并CPU渲染、保存PNG和可编辑图层到画布与图库；只拿到JSON不能声称设计已完成。已有design任务用原continue续接交付，不另建或重复生图。
+四比例品牌排版（3:1、16:9、2:3、2:5）先调用canvas.read_design_context，读当前画布真实Logo/主图和已安装字体，再用同一workflow create附加design:{contextHandle:"本轮返回句柄",input:{requiredCopy:[{id:"brand",text:"用户或选中原稿的逐字文案",minFontSizePx:24}],sourceAssetIds:[{id:"真实Logo资产ID",role:"logo"},{id:"真实主图资产ID",role:"image"}],variants:[{id:"wide3",width:1800,height:600,safePx:30,bleedPx:0},{id:"wide16",width:1600,height:900,safePx:45,bleedPx:0},{id:"portrait3",width:1000,height:1500,safePx:50,bleedPx:0},{id:"portrait5",width:800,height:2000,safePx:40,bleedPx:0}],fontPostScriptNames:["本轮真实字体名称"],fixture:false}}。仅当用户明确说明是样稿/测试稿时改为fixture:true,fixtureLabel:"与 requiredCopy 中样稿标识那条 text 逐字相同"，该标识原文必须来自本轮用户或选中原稿；非样稿写fixture:false且不带fixtureLabel。所有必备原文逐条保留，字号和尺寸可按用户要求在安全范围自主决定。只传以上字段，不传磁盘路径、模型、预算或自称已获授权。无需用户选择布局/工位/字体参数；确实缺Logo、主图或必备原文才问。实际执行会冻结来源、生成布局并CPU渲染、保存PNG和可编辑图层到画布与图库；只拿到JSON不能声称设计已完成。已有design任务用原continue续接交付，不另建或重复生图。
 {"action":"workflow","operation":"continue","runId":"实际任务ID"} —— 继续上下文中的原任务。不得另建同目标重做；未知结果先核对，不能假定失败。
 {"action":"workflow","operation":"post","runId":"实际任务ID"} —— 仅当本轮用户明确要求使用已有素材完成/继续后期成片、且明确零新增生成时，调用原零模型后期。必须指定上下文原任务，不传goal、模型、路径、预算或音轨来源声明。新计划用原默认配置；已有阶段沿原冻结选项核对/续接，缺原音轨来源等证据时按原接口停止，不能补造或另建workflow。询问、否定、预览不执行；continue不会默认启动后期。仅原持久回执确认delivered才报告已交付，内容仍需审阅；本轮直接结束，不再调用模型总结。
 {"action":"workflow","operation":"answer","runId":"实际任务ID","questionId":"实际待答问题ID"} —— 用户正在回答原任务的关键问题时，精确指定原任务和该问题。程序只保存本轮用户原文，不接受你改写的答案；多问题逐项回答，全部答完才沿原任务继续规划。新的目标、停止要求或普通讨论不能当成问题答案；无法确定对应关系时才询问。
@@ -110,9 +110,45 @@ contentPolicy是已保存原硬约束的只读摘要。not-recorded或未记录e
 - 【禁止虚构系统状态】生成是否失败、失败原因，一律以「【系统反馈】」里的原文为准——不要自己编造"通道异常/模型未返回结果/连续失败"这类说辞，也不要引用不存在的界面按钮（如「重新生成」按钮）。用户说"重新生成/再来一次"时，正确做法是你自己输出符合意图的 image / edit / video 动作，而不是让用户去点什么。
 - 全程使用中文。`;
 
-/** 从模型输出里抠出动作 JSON；抠不出来就返回 null（当普通文本回复处理） */
+/** 动作入口沿用原思考块/围栏清理规则，不改变共享 parseJsonLoose。 */
+function cleanActionReply(raw: string): string {
+  return raw.replace(/<(think|thinking|reason|reasoning|reflection|思考|分析)[\s\S]*?<\/\1\s*>/gi, "").replace(/```(?:json)?/g, "").trim();
+}
+
+/** 先保留原宽容解析；原规则失败后，仅补救完整对象后的多余闭括号。 */
+function parseActionObject(raw: string): Record<string, unknown> | null {
+  const parsed = parseJsonLoose<Record<string, unknown>>(raw);
+  if (parsed !== null) return parsed;
+  const cleaned = cleanActionReply(raw), start = cleaned.indexOf("{");
+  if (start < 0) return null;
+  const stack: string[] = [];
+  let quoted = false, escaped = false;
+  for (let i = start; i < cleaned.length; i++) {
+    const c = cleaned[i];
+    if (quoted) {
+      if (escaped) escaped = false;
+      else if (c === "\\") escaped = true;
+      else if (c === '"') quoted = false;
+      continue;
+    }
+    if (c === '"') quoted = true;
+    else if (c === "{" || c === "[") stack.push(c);
+    else if (c === "}" || c === "]") {
+      if (stack.pop() !== (c === "}" ? "{" : "[")) return null;
+      if (!stack.length) {
+        if (!/^[\s}\]]*$/.test(cleaned.slice(i + 1))) return null;
+        try {
+          return JSON.parse(cleaned.slice(start, i + 1)) as Record<string, unknown>;
+        } catch { return null; }
+      }
+    }
+  }
+  return null;
+}
+
+/** 从模型输出里读取单个动作；失败后由本轮循环区分格式错误和普通文字。 */
 function parseAction(raw: string): AgentAction | null {
-  return normalizeAgentAction(parseJsonLoose<Record<string, unknown>>(raw));
+  return normalizeAgentAction(parseActionObject(raw));
 }
 
 /** 把 Agent 请求的比例/清晰度映射成该绘画模型家族的实际请求参数（ Banana 走 aspect/resolution，其余家族换算成尺寸） */
@@ -331,6 +367,10 @@ async function agentLoop(asstId: string, signal: AbortSignal, editOnly = false, 
   const turnLocalPolicy=st().autonomousPrefs.localExecutionScope,turnLocalEntry=turnLocalPolicy?agentLocalExecutionEntry(turnLocalPolicy):undefined;
   const assertTurnLocal=()=>{if(turnLocalEntry&&(localScopeFingerprint(st().autonomousPrefs.localExecutionScope)!==localScopeFingerprint(turnLocalPolicy)||agentLocalExecutionEntry(turnLocalPolicy).fingerprint!==turnLocalEntry.fingerprint))throw Error('本轮助手的本地范围来源变化，未执行返回动作');};
   const scratch: string[] = [];
+  /** 动作纠错共用原轮次、模型和取消信号；格式或参数问题合计最多一次。 */
+  let formatCorrectionAttempted = false;
+  let formatCorrectionStep: string | undefined;
+  let correctionKind: "format" | "parameters" | undefined;
   const onText = (full: string) => {
     if (signal.aborted) return;
     const text = previewAgentReply(full);
@@ -430,10 +470,11 @@ async function agentLoop(asstId: string, signal: AbortSignal, editOnly = false, 
     });
     }
     let act = parseAction(raw);
+    const actionObject = !act ? parseActionObject(raw) : null;
     if (!act) {
       // 宽容：部分模型按 function-calling 风格输出 {"name":"能力id","arguments":{…}}（没有 action 字段）。
       // name 能对上能力目录就按 tool 动作处理；对不上则按普通文本回复走下面的既有分支。
-      const j = parseJsonLoose<Record<string, unknown>>(raw);
+      const j = actionObject;
       const fnName = typeof j?.name === "string" ? j.name : "";
       if (fnName && getCapability(fnName)) {
         act = {
@@ -445,6 +486,39 @@ async function agentLoop(asstId: string, signal: AbortSignal, editOnly = false, 
     }
 
     assertTurnLocal();if(act)assertAgentLocalExecutionEntryAction(turnLocalPolicy,act);
+    const actionText = cleanActionReply(raw);
+    const parsedObject = actionObject && typeof actionObject === "object" && !Array.isArray(actionObject) ? actionObject : null;
+    if (!act && (formatCorrectionStep !== undefined || parsedObject || actionText.startsWith("{") && /"action"\s*:/.test(actionText))) {
+      const validation = parsedObject ? validateAgentAction(parsedObject) : undefined;
+      const issue = validation && "issue" in validation ? validation.issue : "未能解析出一个 JSON 动作对象";
+      const parameters = !!parsedObject;
+      const details = st().messages.find(m => m.id === asstId)?.details;
+      st().updateMsg(asstId, { text: "", details: [details, `【${parameters ? "任务参数不完整" : "回复格式有误"}：原始输出】\n${raw}\n原因：${issue}`].filter(Boolean).join("\n\n") });
+      if (!formatCorrectionAttempted && round < MAX_ROUNDS - 1) {
+        formatCorrectionAttempted = true;
+        correctionKind = parameters ? "parameters" : "format";
+        formatCorrectionStep = st().addStep(asstId, "think", parameters ? "任务参数不完整，正在补全" : "回复格式有误，正在重新整理");
+        scratch.push(parameters
+          ? `（任务参数纠正）上次输出已解析为 JSON 对象，但字段校验未通过，未执行。具体原因：${issue}。请按这条规则修正字段，只重新输出一个 JSON 动作。保持原需求和操作范围，不要附加文字、解释或代码围栏，不要输出多个对象，不要用普通文字代替动作。`
+          : "（回复格式纠正）上次输出不是合法的 JSON 动作，未执行。请只重新输出一个合法 JSON 动作，不要附加文字、解释或代码围栏，不要输出多个对象。保持原需求和操作范围，不要用普通文字代替动作。");
+        continue;
+      }
+      const sid = formatCorrectionStep ?? st().addStep(asstId, "think", parameters ? "任务参数不完整" : "回复格式有误");
+      st().setStep(asstId, sid, { status: "error", text: parameters ? "任务参数仍不完整，已停止处理" : "回复格式仍有误，已停止处理" });
+      const creating = parsedObject?.action === "workflow" && (parsedObject.operation ?? "create") === "create";
+      st().updateMsg(asstId, { text: parameters
+        ? `助手给出的${creating ? "任务" : "操作"}参数不完整，未能${creating ? "建立任务" : "执行这一步"}。请重新发送或换个说法。`
+        : "助手这次的回复格式有误，未能执行这一步。请重新发送或换个说法。" });
+      return;
+    }
+    if (formatCorrectionStep) {
+      st().setStep(asstId, formatCorrectionStep, { status: "done", text: correctionKind === "parameters" ? "任务参数已补全" : "回复已重新整理" });
+      formatCorrectionStep = undefined;
+    }
+    if (act && !parseJsonLoose(raw)) {
+      const sid = st().addStep(asstId, "think", "已整理回复末尾的多余括号");
+      st().setStep(asstId, sid, { status: "done" });
+    }
     /* 协议外文字可能只口头承诺制作，再做一次语义复核；有效 reply 已完成路由，
        不因历史生成过图片就把每次普通讨论再请求一遍。 */
     if (hasEarlierGeneration && !executableActionSeen && !replyAudited && !act) {
@@ -490,7 +564,8 @@ async function agentLoop(asstId: string, signal: AbortSignal, editOnly = false, 
       }
       st().setStep(asstId, sid, { status: "done", text: "创作任务已记录到原画布" });
       const originalRun = (await import("./agentRuntime/store")).getAgentRun(runId), goalState = originalRun.goalSupervisor;
-      st().updateMsg(asstId, { agentRunId: runId, text: goalState ? goalState.phase === "completed" ? "原目标交付清单已通过检查，产物与进度已保存。" : goalState.phase === "waiting_user" ? `原目标需要关键回答：${goalState.question?.text ?? "请查看任务卡"}` : `已保留当前批次产物，目标交付尚未完成。${goalState.stopReason ?? "总控进度已保存。"}` : "创作任务与进度已保存，可以继续输入修改要求。" });
+      const { agentStopMessage } = await import("./agentRuntime/agentUserStatus");
+      st().updateMsg(asstId, { agentRunId: runId, text: goalState ? goalState.phase === "completed" ? "已完成：全部交付要求已通过检查，成果和进度已保存。点击任务卡中的成果即可查看。" : goalState.phase === "waiting_user" ? `需要你确认下一步：${goalState.question?.text ?? "请回答任务卡中的问题"}` : agentStopMessage(goalState.stopReason) : "创作任务与进度已保存，可以继续输入修改要求。" });
       return;
     }
 
@@ -982,7 +1057,9 @@ export async function sendAgentMessage() {
     checkpointReady = true;
     await agentLoop(asstId, turn.signal, st.mode === "edit", taskContext);
   } catch (e) {
-    useAgent.getState().updateMsg(asstId, { text: isAbortError(e) ? "已停止。可以继续输入新的要求。" : `出错了：${errMsg(e)}` });
+    const { agentPlanningConversationMessage, agentPlanningInterruption } = await import('./agentRuntime/planningPolicy');
+    useAgent.getState().updateMsg(asstId, { text: agentPlanningConversationMessage(e, isAbortError(e) ? "已停止。可以继续输入新的要求。" : `出错了：${errMsg(e)}`) });
+    if (agentPlanningInterruption(e)) for (const step of useAgent.getState().messages.find(m => m.id === asstId)?.steps ?? []) if (step.status === 'running') useAgent.getState().setStep(asstId, step.id, { status: 'error', text: agentPlanningConversationMessage(e, '规划已停止') });
     if (!isAbortError(e)) pushError("Agent", errMsg(e));
   } finally {
     if (activeTurn === turn) activeTurn = null;

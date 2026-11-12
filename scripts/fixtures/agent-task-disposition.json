@@ -1,0 +1,467 @@
+{
+  "_fixture": {
+    "kind": "deterministic-minimal-fixture",
+    "purpose": "两份raw+审核通过原作、两条冗余分支与跨run引用闭包",
+    "historyCommit": "3292f9e8",
+    "historicalRunRestored": false,
+    "containsCredentials": false
+  },
+  "runId": "fixture-disposition",
+  "conversationId": "fixture-conversation",
+  "runs": [
+    {
+      "schemaVersion": 1,
+      "id": "fixture-disposition",
+      "boardId": "fixture-board",
+      "conversationId": "fixture-conversation",
+      "revision": 2,
+      "goal": "保留两份固定文字作品，封存已停止的冗余分支。",
+      "mode": "autonomous",
+      "status": "paused",
+      "createdAt": 1,
+      "updatedAt": 20,
+      "summary": "确定性离线计划",
+      "assumptions": [],
+      "questions": [],
+      "tasks": [
+        {
+          "id": "brief",
+          "nodeId": "fixture-disposition_brief",
+          "kind": "note",
+          "goal": "原任务定义",
+          "status": "succeeded",
+          "dependsOn": [],
+          "inputs": [],
+          "data": {
+            "text": "固定任务定义"
+          },
+          "outputAssetIds": [],
+          "quality": [],
+          "attempts": []
+        },
+        {
+          "id": "script_generation",
+          "nodeId": "fixture-disposition_script_generation",
+          "kind": "llmText",
+          "goal": "固定文字候选",
+          "status": "succeeded",
+          "dependsOn": [],
+          "inputs": [],
+          "data": {
+            "op": "custom",
+            "customMode": "create",
+            "modelId": "fixture-local::text-main"
+          },
+          "outputAssetIds": [],
+          "quality": [],
+          "attempts": [
+            {
+              "id": "attempt-script_generation",
+              "status": "done",
+              "model": "fixture-local::text-main",
+              "startedAt": 2,
+              "finishedAt": 3,
+              "signature": "input-script_generation",
+              "outputFingerprint": "output-script_generation",
+              "assetIds": [],
+              "estimatedCost": 0,
+              "request": {
+                "outputKind": "text",
+                "genericTextProtocol": 1,
+                "requiredAssetIds": [],
+                "contractSnapshot": {
+                  "kind": "text",
+                  "instruction": "交付本项固定文字正文。"
+                },
+                "system": "固定文字生成协议",
+                "user": "{\"scope\":{\"runId\":\"fixture-disposition\",\"boardId\":\"fixture-board\",\"taskId\":\"script_generation\",\"nodeId\":\"fixture-disposition_script_generation\",\"revision\":1},\"originalRequirements\":\"保留两份固定文字作品，封存已停止的冗余分支。\",\"currentContract\":\"交付本项固定文字正文。\",\"outputType\":\"text\",\"upstreamSourceTexts\":[]}"
+              },
+              "modelResponseText": "{\"artifact\":\"text\",\"content\":\"固定作品正文。\",\"references\":[],\"environmentSoundSources\":[]}",
+              "textOutput": "固定作品正文。",
+              "contentReviews": [
+                {
+                  "id": "review-script_generation",
+                  "status": "done",
+                  "model": "fixture-local::text-main",
+                  "startedAt": 4,
+                  "finishedAt": 5,
+                  "estimatedCost": 0,
+                  "request": {
+                    "outputKind": "text",
+                    "contractSnapshot": {
+                      "kind": "text",
+                      "instruction": "交付本项固定文字正文。"
+                    },
+                    "system": "固定文字审核协议",
+                    "user": "{\"scope\":{\"runId\":\"fixture-disposition\",\"boardId\":\"fixture-board\",\"taskId\":\"script_generation\",\"nodeId\":\"fixture-disposition_script_generation\",\"revision\":1},\"originalRequirements\":\"保留两份固定文字作品，封存已停止的冗余分支。\",\"currentContract\":{\"kind\":\"text\",\"instruction\":\"交付本项固定文字正文。\"},\"candidateText\":\"固定作品正文。\"}"
+                  },
+                  "responseText": "{\"passed\":true,\"violations\":[]}",
+                  "checks": [
+                    {
+                      "rule": "semantic-content",
+                      "passed": true,
+                      "evidence": "固定原始审核"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "textContract": {
+            "kind": "text",
+            "instruction": "交付本项固定文字正文。"
+          },
+          "inputSignature": "input-script_generation",
+          "outputFingerprint": "output-script_generation"
+        },
+        {
+          "id": "delivery_note",
+          "nodeId": "fixture-disposition_delivery_note",
+          "kind": "llmText",
+          "goal": "固定文字候选",
+          "status": "succeeded",
+          "dependsOn": [],
+          "inputs": [],
+          "data": {
+            "op": "custom",
+            "customMode": "create",
+            "modelId": "fixture-local::text-main"
+          },
+          "outputAssetIds": [],
+          "quality": [],
+          "attempts": [
+            {
+              "id": "attempt-delivery_note",
+              "status": "done",
+              "model": "fixture-local::text-main",
+              "startedAt": 2,
+              "finishedAt": 3,
+              "signature": "input-delivery_note",
+              "outputFingerprint": "output-delivery_note",
+              "assetIds": [],
+              "estimatedCost": 0,
+              "request": {
+                "outputKind": "text",
+                "genericTextProtocol": 1,
+                "requiredAssetIds": [],
+                "contractSnapshot": {
+                  "kind": "text",
+                  "instruction": "交付本项固定文字正文。"
+                },
+                "system": "固定文字生成协议",
+                "user": "{\"scope\":{\"runId\":\"fixture-disposition\",\"boardId\":\"fixture-board\",\"taskId\":\"delivery_note\",\"nodeId\":\"fixture-disposition_delivery_note\",\"revision\":1},\"originalRequirements\":\"保留两份固定文字作品，封存已停止的冗余分支。\",\"currentContract\":\"交付本项固定文字正文。\",\"outputType\":\"text\",\"upstreamSourceTexts\":[]}"
+              },
+              "modelResponseText": "{\"artifact\":\"text\",\"content\":\"固定交付说明。\",\"references\":[],\"environmentSoundSources\":[]}",
+              "textOutput": "固定交付说明。",
+              "contentReviews": [
+                {
+                  "id": "review-delivery_note",
+                  "status": "done",
+                  "model": "fixture-local::text-main",
+                  "startedAt": 4,
+                  "finishedAt": 5,
+                  "estimatedCost": 0,
+                  "request": {
+                    "outputKind": "text",
+                    "contractSnapshot": {
+                      "kind": "text",
+                      "instruction": "交付本项固定文字正文。"
+                    },
+                    "system": "固定文字审核协议",
+                    "user": "{\"scope\":{\"runId\":\"fixture-disposition\",\"boardId\":\"fixture-board\",\"taskId\":\"delivery_note\",\"nodeId\":\"fixture-disposition_delivery_note\",\"revision\":1},\"originalRequirements\":\"保留两份固定文字作品，封存已停止的冗余分支。\",\"currentContract\":{\"kind\":\"text\",\"instruction\":\"交付本项固定文字正文。\"},\"candidateText\":\"固定交付说明。\"}"
+                  },
+                  "responseText": "{\"passed\":true,\"violations\":[]}",
+                  "checks": [
+                    {
+                      "rule": "semantic-content",
+                      "passed": true,
+                      "evidence": "固定原始审核"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "textContract": {
+            "kind": "text",
+            "instruction": "交付本项固定文字正文。"
+          },
+          "inputSignature": "input-delivery_note",
+          "outputFingerprint": "output-delivery_note"
+        },
+        {
+          "id": "script_rework_1",
+          "nodeId": "fixture-disposition_script_rework_1",
+          "kind": "llmText",
+          "goal": "固定文字候选",
+          "status": "failed",
+          "dependsOn": [],
+          "inputs": [],
+          "data": {
+            "op": "custom",
+            "customMode": "create",
+            "modelId": "fixture-local::text-main"
+          },
+          "outputAssetIds": [],
+          "quality": [],
+          "attempts": [
+            {
+              "id": "attempt-script_rework_1",
+              "status": "failed",
+              "model": "fixture-local::text-main",
+              "startedAt": 6,
+              "estimatedCost": 0,
+              "assetIds": []
+            }
+          ]
+        },
+        {
+          "id": "script_rework_1_exec",
+          "nodeId": "fixture-disposition_script_rework_1_exec",
+          "kind": "llmText",
+          "goal": "固定文字候选",
+          "status": "failed",
+          "dependsOn": [],
+          "inputs": [],
+          "data": {
+            "op": "custom",
+            "customMode": "create",
+            "modelId": "fixture-local::text-main"
+          },
+          "outputAssetIds": [],
+          "quality": [],
+          "attempts": [
+            {
+              "id": "attempt-script_rework_1_exec",
+              "status": "unknown",
+              "model": "fixture-local::text-main",
+              "startedAt": 6,
+              "estimatedCost": 0,
+              "assetIds": []
+            }
+          ]
+        }
+      ],
+      "limits": {
+        "maxCalls": 10,
+        "maxCost": 0,
+        "maxRetries": 1,
+        "maxParallel": 1,
+        "perModelParallel": 1,
+        "timeoutMs": 1800000,
+        "allowUnknownCost": false
+      },
+      "planningCalls": 2,
+      "planningReceipts": [],
+      "events": [],
+      "applied": true,
+      "elapsedMs": 50,
+      "goalSupervisor": {
+        "schemaVersion": 1,
+        "enabled": true,
+        "originalGoal": "保留两份固定文字作品，封存已停止的冗余分支。",
+        "phase": "stopped",
+        "round": 1,
+        "maxRounds": 16,
+        "modelKey": "fixture-local::text-main",
+        "modelsSignature": "fixture-models-v1",
+        "autoResume": true,
+        "deliverables": [
+          {
+            "id": "full-goal",
+            "title": "完整交付",
+            "kind": "goal",
+            "required": true,
+            "source": "original-goal",
+            "sourceText": "保留两份固定文字作品，封存已停止的冗余分支。",
+            "minCount": 1
+          }
+        ],
+        "receipts": [],
+        "toolReceipts": [],
+        "coverage": [],
+        "reworkCount": 0,
+        "reworkedTaskIds": [],
+        "createdAt": 1,
+        "updatedAt": 1,
+        "pauseReason": "error"
+      },
+      "contentPolicy": {
+        "source": "保留两份固定文字作品，封存已停止的冗余分支。"
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "fixture-peer",
+      "boardId": "fixture-board",
+      "conversationId": "fixture-conversation",
+      "revision": 2,
+      "goal": "无关的对照目标",
+      "mode": "autonomous",
+      "status": "paused",
+      "createdAt": 1,
+      "updatedAt": 20,
+      "summary": "确定性离线计划",
+      "assumptions": [],
+      "questions": [],
+      "tasks": [
+        {
+          "id": "peer-task",
+          "nodeId": "fixture-peer_peer-task",
+          "kind": "llmText",
+          "goal": "固定文字候选",
+          "status": "pending",
+          "dependsOn": [],
+          "inputs": [],
+          "data": {
+            "op": "custom",
+            "customMode": "create",
+            "modelId": "fixture-local::text-main"
+          },
+          "outputAssetIds": [],
+          "quality": [],
+          "attempts": []
+        }
+      ],
+      "limits": {
+        "maxCalls": 10,
+        "maxCost": 0,
+        "maxRetries": 1,
+        "maxParallel": 1,
+        "perModelParallel": 1,
+        "timeoutMs": 1800000,
+        "allowUnknownCost": false
+      },
+      "planningCalls": 0,
+      "planningReceipts": [],
+      "events": [],
+      "applied": true,
+      "elapsedMs": 50,
+      "goalSupervisor": {
+        "schemaVersion": 1,
+        "enabled": true,
+        "originalGoal": "无关的对照目标",
+        "phase": "ready",
+        "round": 0,
+        "maxRounds": 16,
+        "modelKey": "fixture-local::text-main",
+        "modelsSignature": "fixture-models-v1",
+        "autoResume": true,
+        "deliverables": [
+          {
+            "id": "full-goal",
+            "title": "完整交付",
+            "kind": "goal",
+            "required": true,
+            "source": "original-goal",
+            "sourceText": "无关的对照目标",
+            "minCount": 1
+          }
+        ],
+        "receipts": [],
+        "toolReceipts": [],
+        "coverage": [],
+        "reworkCount": 0,
+        "reworkedTaskIds": [],
+        "createdAt": 1,
+        "updatedAt": 1
+      }
+    }
+  ],
+  "board": {
+    "activeId": "fixture-board",
+    "nodes": [
+      {
+        "id": "fixture-disposition_brief",
+        "type": "note",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "data": {
+          "name": "原任务定义",
+          "text": "固定任务定义"
+        }
+      },
+      {
+        "id": "fixture-disposition_script_generation",
+        "type": "llmText",
+        "position": {
+          "x": 250,
+          "y": 0
+        },
+        "data": {
+          "name": "固定文字候选",
+          "result": "固定作品正文。",
+          "inputSignature": "input-script_generation"
+        }
+      },
+      {
+        "id": "fixture-disposition_delivery_note",
+        "type": "llmText",
+        "position": {
+          "x": 500,
+          "y": 0
+        },
+        "data": {
+          "name": "固定文字候选",
+          "result": "固定交付说明。",
+          "inputSignature": "input-delivery_note"
+        }
+      },
+      {
+        "id": "fixture-disposition_script_rework_1",
+        "type": "llmText",
+        "position": {
+          "x": 750,
+          "y": 0
+        },
+        "data": {
+          "name": "固定文字候选",
+          "result": ""
+        }
+      },
+      {
+        "id": "fixture-disposition_script_rework_1_exec",
+        "type": "llmText",
+        "position": {
+          "x": 1000,
+          "y": 0
+        },
+        "data": {
+          "name": "固定文字候选",
+          "result": ""
+        }
+      }
+    ],
+    "edges": []
+  },
+  "grant": {
+    "schemaVersion": 1,
+    "id": "fixture-disposition-grant",
+    "source": "fixture-explicit-user-grant",
+    "approvedAt": "2026-10-27T00:00:00.000Z",
+    "runId": "fixture-disposition",
+    "boardId": "fixture-board",
+    "conversationId": "fixture-conversation",
+    "baseRevision": 2,
+    "taskIds": [
+      "script_rework_1",
+      "script_rework_1_exec"
+    ],
+    "canonicalTaskIds": [
+      "script_generation",
+      "delivery_note"
+    ],
+    "action": "permanently-stop-future-dispatch-and-late-adoption-retain-original-ledgers",
+    "preserveUnknown": true,
+    "originalCallsUsed": 8,
+    "expectedOriginalMaxCalls": 10,
+    "approvedMaxCalls": 12,
+    "approvedMaxCost": 0,
+    "maxRounds": 16,
+    "modelKey": "fixture-local::text-main",
+    "repeatedGenerationOrReviewAuthorized": false,
+    "newPaidServicesAuthorized": false
+  }
+}

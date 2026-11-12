@@ -110,7 +110,7 @@ export const GroupNode = memo(function GroupNode({ id, selected }: NodeProps) {
       <div className="gn-head" title={ordinary ? "拖动组头或空白移动整组；按住 Ctrl 拖动成员可单独移出" : undefined}>
         <IcGroup size={15} />
         <span className="gn-title">{!artboard && !frameless && !layerGroup && typeof gdata?.title === "string" && gdata.title.trim() ? <><b title={gdata.title}>{gdata.title}</b><small>· {count} 个节点</small></> : artboard ? `画板 · ${artboard.widthMm}×${artboard.heightMm}mm` : frameless ? `分镜组 · ${count} 格` : layerGroup ? `图层组 · ${count} 层` : `组 · ${count} 个节点`}</span>
-        {ordinary && <span className="gn-hint">Ctrl 拖出成员</span>}
+        {ordinary && <span className="gn-hint" aria-hidden="true">Ctrl 拖出成员</span>}
         <div className="gn-actions mnode-toolbar nodrag nowheel" data-node-interactive>
         {ordinary && <PopSelect
           triggerTitle="组内排布：只整理节点位置，不合并或缩放图片"

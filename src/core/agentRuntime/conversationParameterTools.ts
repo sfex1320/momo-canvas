@@ -1,3 +1,4 @@
+import {agentPlanningReceiptHasPendingResult} from './planningPolicy';
 import type { CapabilityDef, CallerCtx, CapabilityResult } from "../capability/types";
 import type { AgentRuntimeRun, AppNode, AgentInputRebindEdge, AgentSeedUpdateRecord, AgentImageSizeUpdateRecord, AgentVideoDurationUpdateRecord, AgentVideoAspectUpdateRecord, AgentVideoAudioUpdateRecord, AgentComfyParameterUpdateRecord, ComfyTemplate } from "../types";
 import { validateAgentCanvasComfyParameterUpdate } from "./canvasComfyParameterCommands";
@@ -64,7 +65,7 @@ function currentValue(kind: Kind, data: Record<string, unknown>, template?: Comf
 }
 const parameterRecord = (run: AgentRuntimeRun | undefined, kind: Kind): Intent | undefined => kind === "imageSeed" ? run?.seedUpdate : kind === "comfyParameter" ? run?.comfyParameterUpdate : (kind === "imageSize" || kind === "imageCount") ? run?.imageSizeUpdate : run?.videoDurationUpdate;
 const belongs = (r: AgentRuntimeRun, s: State) => r.conversationId === s.conversationId || s.linkedRunIds.includes(r.id) || r.tasks.some(t => s.board.nodes.some(n => n.id === t.nodeId && n.selected));
-const pending = (r: AgentRuntimeRun) => !!r.applying || !!r.activeSince || ["planning", "running"].includes(r.status) || r.planningReceipts?.some(p => ["intent", "unknown", "received"].includes(p.status)) || r.tasks.some(t => t.status === "running" || t.contentReviewPending || t.attempts.some(a => ["submitted", "unknown"].includes(a.status) || a.contentReviews?.some(v => ["submitted", "unknown"].includes(v.status))));
+const pending = (r: AgentRuntimeRun) => !!r.applying || !!r.activeSince || ["planning", "running"].includes(r.status) || r.planningReceipts?.some(p => agentPlanningReceiptHasPendingResult(r, p)) || r.tasks.some(t => t.status === "running" || t.contentReviewPending || t.attempts.some(a => ["submitted", "unknown"].includes(a.status) || a.contentReviews?.some(v => ["submitted", "unknown"].includes(v.status))));
 
 /** 只新增两个原能力入口；定义由上层统一注册，不自动注册或生成。 */
 export function createAgentConversationParameterTools(p: AgentConversationParameterPorts): CapabilityDef[] {

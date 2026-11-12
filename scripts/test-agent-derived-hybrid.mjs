@@ -1,0 +1,22 @@
+// 捕获：无真实原文授权仍选择实验方式、伪造尺寸/门禁，以及隐瞒本地回退。
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
+const q=globalThis.__p19Hybrid={source:{w:100,h:50},output:{w:200,h:100},calls:0};
+const b=await build({stdin:{contents:"export * from './src/core/agentRuntime/derivedHybrid';export {hybridOperation,assertAgentHybridUserQuote} from './src/core/agentRuntime/derivedCapabilities/hybrid';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',write:false,logLevel:'silent',plugins:[{name:'隔离原图解码',setup(b){b.onResolve({filter:/imageInfo$/},a=>({path:a.path,namespace:'ports'}));b.onLoad({filter:/.*/,namespace:'ports'},()=>({contents:`export const imageDims=async s=>s==='source'?globalThis.__p19Hybrid.source:globalThis.__p19Hybrid.output;`,loader:'js'}));}}]});
+const m={exports:{}};new Function('module','exports','require',b.outputFiles[0].text)(m,m.exports,require);const a=m.exports,c=a.hybridOperation;
+const data={operation:'hybrid',factor:2,userQuote:'请用分区放大'};
+assert.doesNotThrow(()=>c.validate(data));assert.doesNotThrow(()=>c.validate({operation:'hybrid',target:'4k',userQuote:'分区放大',vectorColorCount:16}));
+for(const d of [{...data,userQuote:''},{...data,userQuote:'用普通放大'},{...data,target:'4k'},{...data,factor:17},{...data,engine:'local'},{...data,vectorColorCount:9}])assert.throws(()=>c.validate(d));
+assert.throws(()=>c.assertAvailable(data,{}),/原话|原文/);assert.throws(()=>c.assertAvailable(data,{userText:'请放大'}),/原话|原文/);assert.throws(()=>c.assertAvailable({...data,userQuote:'分区放大'},{userText:'不要使用分区放大'}),/原话|原文|禁止/);
+assert.doesNotThrow(()=>c.assertAvailable(data,{userText:'请用分区放大这张海报'}));
+assert.throws(()=>c.assertAvailable({...data,userQuote:'分区放大'},{userText:'分区放大不是我想要的'}),/原话|原文|禁止/);
+const native=async()=>{q.calls++;return {src:'output',w:200,h:100,productionReady:true,qualityGate:'passed',hybridUsedLocal:false,report:'分区完成',reportDetail:'真实分区回评通过'}};
+await assert.rejects(a.runAgentHybrid('source',data,undefined,undefined,undefined,{native,userText:'请普通放大'}),/原话|原文/);assert.equal(q.calls,0);
+await assert.rejects(a.runAgentHybrid('source',data,undefined,undefined,undefined,{userText:'请用分区放大'}),/本机|执行/);assert.equal(q.calls,0);
+const out=await a.runAgentHybrid('source',data,undefined,undefined,undefined,{native,userText:'请用分区放大'});assert.equal(out.outputs[0].w,200);assert.equal(q.calls,1);
+const facts=await a.inspectAgentHybrid('source','output',data,out.facts);assert(c.outputChecks(data,{width:200,height:100,sourceWidth:100,sourceHeight:50,hybridFacts:facts}).every(q=>q.passed));
+const fallback=await a.runAgentHybrid('source',data,undefined,undefined,undefined,{userText:'请用分区放大',native:async()=>({...await native(),hybridUsedLocal:true,report:'分区不达标，已改用本地放大'})});assert.match(fallback.report,/已改用本地/);assert(c.outputChecks(data,{width:200,height:100,sourceWidth:100,sourceHeight:50,hybridFacts:fallback.facts}).some(q=>q.rule==='derived-fallback'&&!q.passed));
+for(const f of [{...facts,productionReady:false},{...facts,hybridUsedLocal:undefined},{...facts,width:199}])assert(c.outputChecks(data,{width:200,height:100,sourceWidth:100,sourceHeight:50,hybridFacts:f}).some(q=>!q.passed));
+q.output={w:199,h:100};const bad=await a.inspectAgentHybrid('source','output',data,out.facts);assert(c.outputChecks(data,{width:199,height:100,sourceWidth:100,sourceHeight:50,hybridFacts:bad}).some(q=>!q.passed));
+console.log('PASS hybrid schema, original quote authorization, native executor and truthful fallback gates; real GPU calls=0');

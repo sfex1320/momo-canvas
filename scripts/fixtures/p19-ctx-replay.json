@@ -1,0 +1,4958 @@
+{
+  "schemaVersion": 2,
+  "provenance": {
+    "runId": "agent_80Nbxygzxk1A1z",
+    "sourceRecord": "work/build-cache/p19-ctx/real-run3/run3-record.json",
+    "sourceBoard": "work/build-cache/p19-ctx/real-run3/run3-board.json",
+    "sourceBytes": {
+      "record": 335335,
+      "board": 79970
+    },
+    "sourceSha256": {
+      "record": "9e727133f57f5dde65c3edac628877e1f02890cb0faa683243e3cb331666cd5d",
+      "board": "363f31724ee52575a98be0f0e804635c9cf08b696f084125ec2a0bd7d05b03da"
+    },
+    "croppingRules": [
+      "保留真实用户原话、全部24项冻结要求、两项任务/attempt/derived证明、费用与调用计数、首次decompose回执元信息。",
+      "保留实际规划请求的模型/技能/模板与上下文目录，以及总控请求的已压缩模型/模板目录；完整schema与能力目录从当前生产登记表重建，不重复入库。",
+      "去掉模型请求system全文、重复request.user/messages/jsonSchema、生命周期审核正文、节点SVG/像素/诊断数据；保留原图没有宽高字段的节点、所有节点ID/类型/位置/名称与连线。",
+      "本机绝对路径改成<local-assets>/<文件名>；不读取任何路径或素材。裁剪不修改原始记录。"
+    ],
+    "recordedCharacters": {
+      "planningUser": 40408,
+      "planningJsonSchema": 49797,
+      "firstDecomposeUser": 59395,
+      "stoppedFirstDecision": 62934
+    },
+    "recordedLargest": [
+      {
+        "name": "taskSchema",
+        "size": 19505
+      },
+      {
+        "name": "capabilityCatalog",
+        "size": 12299
+      },
+      {
+        "name": "derivedTaskKinds",
+        "size": 7253
+      }
+    ]
+  },
+  "source": {
+    "id": "n_SzwFfDSl",
+    "pixels": {
+      "w": 849,
+      "h": 849
+    },
+    "nodeHasDimensions": false
+  },
+  "planning": {
+    "context": {
+      "snapshot": {
+        "boardId": "tPpbzq4r",
+        "signatures": {
+          "n_SzwFfDSl": "6081357e5dbddd1e:905956"
+        }
+      },
+      "boardName": "P19验收-2",
+      "selectedIds": [
+        "n_SzwFfDSl"
+      ],
+      "nodes": [
+        {
+          "id": "n_SzwFfDSl",
+          "kind": "image",
+          "selected": true,
+          "status": "done",
+          "name": "P19验收线稿",
+          "outputType": "image",
+          "editableFields": [],
+          "output": {
+            "resultId": "n_SzwFfDSl:6081357e5dbddd1e:905956",
+            "selectedIndex": 0,
+            "media": "image",
+            "availability": "待读取核验"
+          }
+        }
+      ],
+      "edges": [],
+      "models": [
+        {
+          "role": "chat",
+          "key": "codex-membership::codex-chat",
+          "name": "Codex 会员 · 本机桥接 · codex-chat",
+          "protocol": "codex",
+          "vision": true,
+          "verification": "已配置，未在本任务实跑验证"
+        },
+        {
+          "role": "image",
+          "key": "codex-membership::codex-image",
+          "name": "Codex 会员 · 本机桥接 · codex-image",
+          "protocol": "codex",
+          "family": "generic",
+          "verification": "已配置，未在本任务实跑验证"
+        },
+        {
+          "role": "video",
+          "key": "Fy2RcCbn::doubao-seedance-2.0",
+          "name": "apimart · doubao-seedance-2.0",
+          "protocol": "custom:preset-apimart-video",
+          "verification": "已配置，未在本任务实跑验证"
+        }
+      ]
+    },
+    "lockedModels": {
+      "chat": "codex-membership::codex-chat",
+      "image": "codex-membership::codex-image"
+    },
+    "models": [
+      {
+        "key": "w5gKFyrb::qwen2.5vl:3b",
+        "role": "chat",
+        "name": "Ollama 本地 · qwen2.5vl:3b",
+        "protocol": "ollama",
+        "vision": true,
+        "verification": "已配置，需实际执行验证",
+        "price": "执行前按已有价格表估算；未知保持未知",
+        "costEstimate": {
+          "billing": "local-protocol",
+          "unitPrices": {
+            "perIn1K": null,
+            "perOut1K": null
+          },
+          "completeness": "not-api-priced",
+          "context": 0
+        }
+      },
+      {
+        "key": "w5gKFyrb::qwen3-vl:8b",
+        "role": "chat",
+        "name": "Ollama 本地 · qwen3-vl:8b",
+        "protocol": "ollama",
+        "vision": true,
+        "verification": "已配置，需实际执行验证",
+        "price": "执行前按已有价格表估算；未知保持未知",
+        "costEstimate": {
+          "billing": "local-protocol",
+          "unitPrices": {
+            "perIn1K": null,
+            "perOut1K": null
+          },
+          "completeness": "not-api-priced",
+          "context": 0
+        }
+      },
+      {
+        "key": "w5gKFyrb::qwen3.5:27b",
+        "role": "chat",
+        "name": "Ollama 本地 · qwen3.5:27b",
+        "protocol": "ollama",
+        "vision": false,
+        "verification": "已配置，需实际执行验证",
+        "price": "执行前按已有价格表估算；未知保持未知",
+        "costEstimate": {
+          "billing": "local-protocol",
+          "unitPrices": {
+            "perIn1K": null,
+            "perOut1K": null
+          },
+          "completeness": "not-api-priced",
+          "context": 0
+        }
+      },
+      {
+        "key": "w5gKFyrb::qwen3.5:9b",
+        "role": "chat",
+        "name": "Ollama 本地 · qwen3.5:9b",
+        "protocol": "ollama",
+        "vision": false,
+        "verification": "已配置，需实际执行验证",
+        "price": "执行前按已有价格表估算；未知保持未知",
+        "costEstimate": {
+          "billing": "local-protocol",
+          "unitPrices": {
+            "perIn1K": null,
+            "perOut1K": null
+          },
+          "completeness": "not-api-priced",
+          "context": 0
+        }
+      },
+      {
+        "key": "GU5X9tmf::MiniMax-M3",
+        "role": "chat",
+        "name": "MINIMAX · MiniMax-M3",
+        "protocol": "anthropic",
+        "vision": true,
+        "verification": "已配置，需实际执行验证",
+        "price": "执行前按已有价格表估算；未知保持未知",
+        "costEstimate": {
+          "billing": "api",
+          "unitPrices": {
+            "perIn1K": 0.001,
+            "perOut1K": 0.001
+          },
+          "completeness": "complete",
+          "context": 1
+        }
+      },
+      {
+        "key": "gHImNFqh::gpt-5.6-sol",
+        "role": "chat",
+        "name": "造梦者AI · gpt-5.6-sol",
+        "protocol": "openai",
+        "vision": true,
+        "verification": "已配置，需实际执行验证",
+        "price": "执行前按已有价格表估算；未知保持未知",
+        "costEstimate": {
+          "billing": "api",
+          "unitPrices": {
+            "perIn1K": 0.04,
+            "perOut1K": 0.15
+          },
+          "completeness": "complete",
+          "context": 1
+        }
+      },
+      {
+        "key": "CpWctVSt::MiniMax-M3",
+        "role": "chat",
+        "name": "momo · MiniMax-M3",
+        "protocol": "openai",
+        "vision": true,
+        "verification": "已配置，需实际执行验证",
+        "price": "执行前按已有价格表估算；未知保持未知",
+        "costEstimate": {
+          "billing": "api",
+          "unitPrices": {
+            "perIn1K": 0.001,
+            "perOut1K": 0.001
+          },
+          "completeness": "complete",
+          "context": 1
+        }
+      },
+      {
+        "key": "EF1pBdXH::gpt-6.1-terra",
+        "role": "chat",
+        "name": "OPENAI · gpt-6.1-terra",
+        "protocol": "openai",
+        "vision": true,
+        "verification": "已配置，需实际执行验证",
+        "price": "执行前按已有价格表估算；未知保持未知",
+        "costEstimate": {
+          "billing": "api",
+          "unitPrices": {
+            "perIn1K": null,
+            "perOut1K": null
+          },
+          "completeness": "unknown",
+          "context": 1
+        }
+      },
+      {
+        "key": "EF1pBdXH::gpt-6-luna",
+        "role": "chat",
+        "name": "OPENAI · gpt-6-luna",
+        "protocol": "openai",
+        "vision": true,
+        "verification": "已配置，需实际执行验证",
+        "price": "执行前按已有价格表估算；未知保持未知",
+        "costEstimate": {
+          "billing": "api",
+          "unitPrices": {
+            "perIn1K": null,
+            "perOut1K": null
+          },
+          "completeness": "unknown",
+          "context": 1
+        }
+      },
+      {
+        "key": "codex-membership::codex-chat",
+        "role": "chat",
+        "name": "Codex 会员 · 本机桥接 · codex-chat",
+        "protocol": "codex",
+        "vision": true,
+        "verification": "已配置，需实际执行验证",
+        "price": "执行前按已有价格表估算；未知保持未知",
+        "costEstimate": {
+          "billing": "subscription",
+          "unitPrices": {
+            "perIn1K": null,
+            "perOut1K": null
+          },
+          "completeness": "not-api-priced",
+          "context": 2
+        }
+      },
+      {
+        "key": "local-gguf::qwen3.5-9b-nsfw-captioning-v5",
+        "role": "chat",
+        "name": "本地 GGUF 模型 · qwen3.5-9b-nsfw-captioning-v5",
+        "protocol": "llamacpp",
+        "vision": true,
+        "verification": "已配置，需实际执行验证",
+        "price": "执行前按已有价格表估算；未知保持未知",
+        "costEstimate": {
+          "billing": "local-protocol",
+          "unitPrices": {
+            "perIn1K": null,
+            "perOut1K": null
+          },
+          "completeness": "not-api-priced",
+          "context": 0
+        }
+      },
+      {
+        "key": "local-gguf::Qwen3.5-27B-heretic-v2",
+        "role": "chat",
+        "name": "本地 GGUF 模型 · Qwen3.5-27B-heretic-v2",
+        "protocol": "llamacpp",
+        "vision": true,
+        "verification": "已配置，需实际执行验证",
+        "price": "执行前按已有价格表估算；未知保持未知",
+        "costEstimate": {
+          "billing": "local-protocol",
+          "unitPrices": {
+            "perIn1K": null,
+            "perOut1K": null
+          },
+          "completeness": "not-api-priced",
+          "context": 0
+        }
+      },
+      {
+        "key": "local-gguf::Qwen3-VL-8B-NSFW-Caption-V4.5",
+        "role": "chat",
+        "name": "本地 GGUF 模型 · Qwen3-VL-8B-NSFW-Caption-V4.5",
+        "protocol": "llamacpp",
+        "vision": true,
+        "verification": "已配置，需实际执行验证",
+        "price": "执行前按已有价格表估算；未知保持未知",
+        "costEstimate": {
+          "billing": "local-protocol",
+          "unitPrices": {
+            "perIn1K": null,
+            "perOut1K": null
+          },
+          "completeness": "not-api-priced",
+          "context": 0
+        }
+      },
+      {
+        "key": "Fy2RcCbn::gpt-image-2",
+        "role": "image",
+        "name": "apimart · gpt-image-2",
+        "protocol": "custom:preset-apimart-image",
+        "imageCount": {
+          "min": 1,
+          "max": 10,
+          "requests": "batch",
+          "evidence": "request-builder",
+          "reason": "原预设同一POST消费n，完整任务集合先保存再逐项收录，实际返回仍需核对"
+        },
+        "verification": "已配置，需实际执行验证",
+        "price": "执行前按已有价格表估算；未知保持未知",
+        "costEstimate": {
+          "billing": "api",
+          "unitPrices": {
+            "perImage": 0.12
+          },
+          "completeness": "complete",
+          "context": 1
+        },
+        "imageRequestTiers": {
+          "notice": "此通道不接收质量参数，按所选型号生成",
+          "context": 0,
+          "tiers": []
+        }
+      },
+      {
+        "key": "Fy2RcCbn::gpt-image-2.5",
+        "role": "image",
+        "name": "apimart · gpt-image-2.5",
+        "protocol": "custom:preset-apimart-image",
+        "imageCount": {
+          "min": 1,
+          "max": 10,
+          "requests": "batch",
+          "evidence": "request-builder",
+          "reason": "原预设同一POST消费n，完整任务集合先保存再逐项收录，实际返回仍需核对"
+        },
+        "verification": "已配置，需实际执行验证",
+        "price": "执行前按已有价格表估算；未知保持未知",
+        "costEstimate": {
+          "billing": "api",
+          "unitPrices": {
+            "perImage": 0.12
+          },
+          "completeness": "complete",
+          "context": 1
+        },
+        "imageRequestTiers": {
+          "notice": "此通道不接收质量参数，按所选型号生成",
+          "context": 0,
+          "tiers": []
+        }
+      },
+      {
+        "key": "Fy2RcCbn::gpt-image-2.5-ext",
+        "role": "image",
+        "name": "apimart · gpt-image-2.5-ext",
+        "protocol": "custom:preset-apimart-image",
+        "imageCount": {
+          "min": 1,
+          "max": 10,
+          "requests": "batch",
+          "evidence": "request-builder",
+          "reason": "原预设同一POST消费n，完整任务集合先保存再逐项收录，实际返回仍需核对"
+        },
+        "verification": "已配置，需实际执行验证",
+        "price": "执行前按已有价格表估算；未知保持未知",
+        "costEstimate": {
+          "billing": "api",
+          "unitPrices": {
+            "perImage": 0.12
+          },
+          "completeness": "complete",
+          "context": 1
+        },
+        "imageRequestTiers": {
+          "notice": "此通道不接收质量参数，按所选型号生成",
+          "context": 0,
+          "tiers": []
+        }
+      },
+      {
+        "key": "Fy2RcCbn::gpt-image-2.5-flare",
+        "role": "image",
+        "name": "apimart · gpt-image-2.5-flare",
+        "protocol": "custom:preset-apimart-image",
+        "imageCount": {
+          "min": 1,
+          "max": 10,
+          "requests": "batch",
+          "evidence": "request-builder",
+          "reason": "原预设同一POST消费n，完整任务集合先保存再逐项收录，实际返回仍需核对"
+        },
+        "verification": "已配置，需实际执行验证",
+        "price": "执行前按已有价格表估算；未知保持未知",
+        "costEstimate": {
+          "billing": "api",
+          "unitPrices": {
+            "perImage": 0.12
+          },
+          "completeness": "complete",
+          "context": 1
+        },
+        "imageRequestTiers": {
+          "notice": "此通道不接收质量参数，按所选型号生成",
+          "context": 0,
+          "tiers": []
+        }
+      },
+      {
+        "key": "Fy2RcCbn::gpt-image-2.5-sunburst",
+        "role": "image",
+        "name": "apimart · gpt-image-2.5-sunburst",
+        "protocol": "custom:preset-apimart-image",
+        "imageCount": {
+          "min": 1,
+          "max": 10,
+          "requests": "batch",
+          "evidence": "request-builder",
+          "reason": "原预设同一POST消费n，完整任务集合先保存再逐项收录，实际返回仍需核对"
+        },
+        "verification": "已配置，需实际执行验证",
+        "price": "执行前按已有价格表估算；未知保持未知",
+        "costEstimate": {
+          "billing": "api",
+          "unitPrices": {
+            "perImage": 0.12
+          },
+          "completeness": "complete",
+          "context": 1
+        },
+        "imageRequestTiers": {
+          "notice": "此通道不接收质量参数，按所选型号生成",
+          "context": 0,
+          "tiers": []
+        }
+      },
+      {
+        "key": "AHVg2uk4::nano-banana-2",
+        "role": "image",
+        "name": "grsai · nano-banana-2",
+        "protocol": "custom:-ftNML",
+        "imageCount": {
+          "min": 1,
+          "max": 1,
+          "requests": "batch",
+          "evidence": "request-builder",
+          "reason": "原预设缺可核定的图片n提交字段，不接受多张"
+        },
+        "verification": "已配置，需实际执行验证",
+        "price": "执行前按已有价格表估算；未知保持未知",
+        "costEstimate": {
+          "billing": "api",
+          "unitPrices": {
+            "perImage": null
+          },
+          "completeness": "unknown",
+          "context": 1
+        },
+        "imageRequestTiers": {
+          "notice": "此通道未接入像素档位，请使用模型默认规格",
+          "context": 0,
+          "tiers": []
+        }
+      },
+      {
+        "key": "AHVg2uk4::gpt-image-2.5",
+        "role": "image",
+        "name": "grsai · gpt-image-2.5",
+        "protocol": "openai",
+        "imageCount": {
+          "min": 1,
+          "max": 10,
+          "requests": "batch",
+          "evidence": "request-builder",
+          "reason": "原OpenAI图片请求在单POST的n字段消费数量；实际返回仍需核对"
+        },
+        "verification": "已配置，需实际执行验证",
+        "price": "执行前按已有价格表估算；未知保持未知",
+        "costEstimate": {
+          "billing": "api",
+          "unitPrices": {
+            "perImage": 0.12
+          },
+          "completeness": "complete",
+          "context": 1
+        },
+        "imageRequestTiers": {
+          "notice": "",
+          "context": 0,
+          "tiers": [
+            {
+              "intent": "draft",
+              "patch": {
+                "quality": "low"
+              },
+              "presentation": 0
+            },
+            {
+              "intent": "standard",
+              "patch": {
+                "quality": "medium"
+              },
+              "presentation": 1
+            },
+            {
+              "intent": "refine",
+              "patch": {
+                "quality": "high"
+              },
+              "presentation": 2
+            }
+          ]
+        }
+      },
+      {
+        "key": "AHVg2uk4::gpt-image-2.5-flare",
+        "role": "image",
+        "name": "grsai · gpt-image-2.5-flare",
+        "protocol": "openai",
+        "imageCount": {
+          "min": 1,
+          "max": 10,
+          "requests": "batch",
+          "evidence": "request-builder",
+          "reason": "原OpenAI图片请求在单POST的n字段消费数量；实际返回仍需核对"
+        },
+        "verification": "已配置，需实际执行验证",
+        "price": "执行前按已有价格表估算；未知保持未知",
+        "costEstimate": {
+          "billing": "api",
+          "unitPrices": {
+            "perImage": 0.12
+          },
+          "completeness": "complete",
+          "context": 1
+        },
+        "imageRequestTiers": {
+          "notice": "",
+          "context": 0,
+          "tiers": [
+            {
+              "intent": "draft",
+              "patch": {
+                "quality": "low"
+              },
+              "presentation": 0
+            },
+            {
+              "intent": "standard",
+              "patch": {
+                "quality": "medium"
+              },
+              "presentation": 1
+            },
+            {
+              "intent": "refine",
+              "patch": {
+                "quality": "high"
+              },
+              "presentation": 2
+            }
+          ]
+        }
+      },
+      {
+        "key": "AHVg2uk4::gpt-image-2.5-sunburst",
+        "role": "image",
+        "name": "grsai · gpt-image-2.5-sunburst",
+        "protocol": "openai",
+        "imageCount": {
+          "min": 1,
+          "max": 10,
+          "requests": "batch",
+          "evidence": "request-builder",
+          "reason": "原OpenAI图片请求在单POST的n字段消费数量；实际返回仍需核对"
+        },
+        "verification": "已配置，需实际执行验证",
+        "price": "执行前按已有价格表估算；未知保持未知",
+        "costEstimate": {
+          "billing": "api",
+          "unitPrices": {
+            "perImage": 0.12
+          },
+          "completeness": "complete",
+          "context": 1
+        },
+        "imageRequestTiers": {
+          "notice": "",
+          "context": 0,
+          "tiers": [
+            {
+              "intent": "draft",
+              "patch": {
+                "quality": "low"
+              },
+              "presentation": 0
+            },
+            {
+              "intent": "standard",
+              "patch": {
+                "quality": "medium"
+              },
+              "presentation": 1
+            },
+            {
+              "intent": "refine",
+              "patch": {
+                "quality": "high"
+              },
+              "presentation": 2
+            }
+          ]
+        }
+      },
+      {
+        "key": "gHImNFqh::gpt-image-2",
+        "role": "image",
+        "name": "造梦者AI · gpt-image-2",
+        "protocol": "openai",
+        "imageCount": {
+          "min": 1,
+          "max": 10,
+          "requests": "batch",
+          "evidence": "request-builder",
+          "reason": "原OpenAI图片请求在单POST的n字段消费数量；实际返回仍需核对"
+        },
+        "verification": "已配置，需实际执行验证",
+        "price": "执行前按已有价格表估算；未知保持未知",
+        "costEstimate": {
+          "billing": "api",
+          "unitPrices": {
+            "perImage": 0.12
+          },
+          "completeness": "complete",
+          "context": 1
+        },
+        "imageRequestTiers": {
+          "notice": "",
+          "context": 0,
+          "tiers": [
+            {
+              "intent": "draft",
+              "patch": {
+                "quality": "low"
+              },
+              "presentation": 0
+            },
+            {
+              "intent": "standard",
+              "patch": {
+                "quality": "medium"
+              },
+              "presentation": 1
+            },
+            {
+              "intent": "refine",
+              "patch": {
+                "quality": "high"
+              },
+              "presentation": 2
+            }
+          ]
+        }
+      },
+      {
+        "key": "gHImNFqh::gpt-image-2.5",
+        "role": "image",
+        "name": "造梦者AI · gpt-image-2.5",
+        "protocol": "openai",
+        "imageCount": {
+          "min": 1,
+          "max": 10,
+          "requests": "batch",
+          "evidence": "request-builder",
+          "reason": "原OpenAI图片请求在单POST的n字段消费数量；实际返回仍需核对"
+        },
+        "verification": "已配置，需实际执行验证",
+        "price": "执行前按已有价格表估算；未知保持未知",
+        "costEstimate": {
+          "billing": "api",
+          "unitPrices": {
+            "perImage": 0.12
+          },
+          "completeness": "complete",
+          "context": 1
+        },
+        "imageRequestTiers": {
+          "notice": "",
+          "context": 0,
+          "tiers": [
+            {
+              "intent": "draft",
+              "patch": {
+                "quality": "low"
+              },
+              "presentation": 0
+            },
+            {
+              "intent": "standard",
+              "patch": {
+                "quality": "medium"
+              },
+              "presentation": 1
+            },
+            {
+              "intent": "refine",
+              "patch": {
+                "quality": "high"
+              },
+              "presentation": 2
+            }
+          ]
+        }
+      },
+      {
+        "key": "CpWctVSt::gpt-image-2",
+        "role": "image",
+        "name": "momo · gpt-image-2",
+        "protocol": "openai",
+        "imageCount": {
+          "min": 1,
+          "max": 10,
+          "requests": "batch",
+          "evidence": "request-builder",
+          "reason": "原OpenAI图片请求在单POST的n字段消费数量；实际返回仍需核对"
+        },
+        "verification": "已配置，需实际执行验证",
+        "price": "执行前按已有价格表估算；未知保持未知",
+        "costEstimate": {
+          "billing": "api",
+          "unitPrices": {
+            "perImage": 0.12
+          },
+          "completeness": "complete",
+          "context": 1
+        },
+        "imageRequestTiers": {
+          "notice": "",
+          "context": 0,
+          "tiers": [
+            {
+              "intent": "draft",
+              "patch": {
+                "quality": "low"
+              },
+              "presentation": 0
+            },
+            {
+              "intent": "standard",
+              "patch": {
+                "quality": "medium"
+              },
+              "presentation": 1
+            },
+            {
+              "intent": "refine",
+              "patch": {
+                "quality": "high"
+              },
+              "presentation": 2
+            }
+          ]
+        }
+      },
+      {
+        "key": "CpWctVSt::gpt-image-2.5",
+        "role": "image",
+        "name": "momo · gpt-image-2.5",
+        "protocol": "openai",
+        "imageCount": {
+          "min": 1,
+          "max": 10,
+          "requests": "batch",
+          "evidence": "request-builder",
+          "reason": "原OpenAI图片请求在单POST的n字段消费数量；实际返回仍需核对"
+        },
+        "verification": "已配置，需实际执行验证",
+        "price": "执行前按已有价格表估算；未知保持未知",
+        "costEstimate": {
+          "billing": "api",
+          "unitPrices": {
+            "perImage": 0.12
+          },
+          "completeness": "complete",
+          "context": 1
+        },
+        "imageRequestTiers": {
+          "notice": "",
+          "context": 0,
+          "tiers": [
+            {
+              "intent": "draft",
+              "patch": {
+                "quality": "low"
+              },
+              "presentation": 0
+            },
+            {
+              "intent": "standard",
+              "patch": {
+                "quality": "medium"
+              },
+              "presentation": 1
+            },
+            {
+              "intent": "refine",
+              "patch": {
+                "quality": "high"
+              },
+              "presentation": 2
+            }
+          ]
+        }
+      },
+      {
+        "key": "CpWctVSt::gpt-image-2.5-sunburst",
+        "role": "image",
+        "name": "momo · gpt-image-2.5-sunburst",
+        "protocol": "openai",
+        "imageCount": {
+          "min": 1,
+          "max": 10,
+          "requests": "batch",
+          "evidence": "request-builder",
+          "reason": "原OpenAI图片请求在单POST的n字段消费数量；实际返回仍需核对"
+        },
+        "verification": "已配置，需实际执行验证",
+        "price": "执行前按已有价格表估算；未知保持未知",
+        "costEstimate": {
+          "billing": "api",
+          "unitPrices": {
+            "perImage": 0.12
+          },
+          "completeness": "complete",
+          "context": 1
+        },
+        "imageRequestTiers": {
+          "notice": "",
+          "context": 0,
+          "tiers": [
+            {
+              "intent": "draft",
+              "patch": {
+                "quality": "low"
+              },
+              "presentation": 0
+            },
+            {
+              "intent": "standard",
+              "patch": {
+                "quality": "medium"
+              },
+              "presentation": 1
+            },
+            {
+              "intent": "refine",
+              "patch": {
+                "quality": "high"
+              },
+              "presentation": 2
+            }
+          ]
+        }
+      },
+      {
+        "key": "CpWctVSt::gpt-image-2.5-flare",
+        "role": "image",
+        "name": "momo · gpt-image-2.5-flare",
+        "protocol": "openai",
+        "imageCount": {
+          "min": 1,
+          "max": 10,
+          "requests": "batch",
+          "evidence": "request-builder",
+          "reason": "原OpenAI图片请求在单POST的n字段消费数量；实际返回仍需核对"
+        },
+        "verification": "已配置，需实际执行验证",
+        "price": "执行前按已有价格表估算；未知保持未知",
+        "costEstimate": {
+          "billing": "api",
+          "unitPrices": {
+            "perImage": 0.12
+          },
+          "completeness": "complete",
+          "context": 1
+        },
+        "imageRequestTiers": {
+          "notice": "",
+          "context": 0,
+          "tiers": [
+            {
+              "intent": "draft",
+              "patch": {
+                "quality": "low"
+              },
+              "presentation": 0
+            },
+            {
+              "intent": "standard",
+              "patch": {
+                "quality": "medium"
+              },
+              "presentation": 1
+            },
+            {
+              "intent": "refine",
+              "patch": {
+                "quality": "high"
+              },
+              "presentation": 2
+            }
+          ]
+        }
+      },
+      {
+        "key": "EF1pBdXH::gpt-image-2.5-sunburst",
+        "role": "image",
+        "name": "OPENAI · gpt-image-2.5-sunburst",
+        "protocol": "openai",
+        "imageCount": {
+          "min": 1,
+          "max": 10,
+          "requests": "batch",
+          "evidence": "request-builder",
+          "reason": "原OpenAI图片请求在单POST的n字段消费数量；实际返回仍需核对"
+        },
+        "verification": "已配置，需实际执行验证",
+        "price": "执行前按已有价格表估算；未知保持未知",
+        "costEstimate": {
+          "billing": "api",
+          "unitPrices": {
+            "perImage": 0.12
+          },
+          "completeness": "complete",
+          "context": 1
+        },
+        "imageRequestTiers": {
+          "notice": "",
+          "context": 0,
+          "tiers": [
+            {
+              "intent": "draft",
+              "patch": {
+                "quality": "low"
+              },
+              "presentation": 0
+            },
+            {
+              "intent": "standard",
+              "patch": {
+                "quality": "medium"
+              },
+              "presentation": 1
+            },
+            {
+              "intent": "refine",
+              "patch": {
+                "quality": "high"
+              },
+              "presentation": 2
+            }
+          ]
+        }
+      },
+      {
+        "key": "EF1pBdXH::gpt-image-2.5-flare",
+        "role": "image",
+        "name": "OPENAI · gpt-image-2.5-flare",
+        "protocol": "openai",
+        "imageCount": {
+          "min": 1,
+          "max": 10,
+          "requests": "batch",
+          "evidence": "request-builder",
+          "reason": "原OpenAI图片请求在单POST的n字段消费数量；实际返回仍需核对"
+        },
+        "verification": "已配置，需实际执行验证",
+        "price": "执行前按已有价格表估算；未知保持未知",
+        "costEstimate": {
+          "billing": "api",
+          "unitPrices": {
+            "perImage": 0.12
+          },
+          "completeness": "complete",
+          "context": 1
+        },
+        "imageRequestTiers": {
+          "notice": "",
+          "context": 0,
+          "tiers": [
+            {
+              "intent": "draft",
+              "patch": {
+                "quality": "low"
+              },
+              "presentation": 0
+            },
+            {
+              "intent": "standard",
+              "patch": {
+                "quality": "medium"
+              },
+              "presentation": 1
+            },
+            {
+              "intent": "refine",
+              "patch": {
+                "quality": "high"
+              },
+              "presentation": 2
+            }
+          ]
+        }
+      },
+      {
+        "key": "codex-membership::codex-image",
+        "role": "image",
+        "name": "Codex 会员 · 本机桥接 · codex-image",
+        "protocol": "codex",
+        "imageCount": {
+          "min": 1,
+          "max": 1,
+          "requests": "batch",
+          "evidence": "request-builder",
+          "reason": "原Codex图片通道仅单张，不能拆成多次会员请求"
+        },
+        "verification": "已配置，需实际执行验证",
+        "price": "执行前按已有价格表估算；未知保持未知",
+        "costEstimate": {
+          "billing": "subscription",
+          "unitPrices": {
+            "perImage": null
+          },
+          "completeness": "not-api-priced",
+          "context": 2
+        },
+        "imageRequestTiers": {
+          "notice": "Codex 会员通道不接收质量档位",
+          "context": 0,
+          "tiers": []
+        }
+      },
+      {
+        "key": "Fy2RcCbn::doubao-seedance-2.0",
+        "role": "video",
+        "name": "apimart · doubao-seedance-2.0",
+        "protocol": "custom:preset-apimart-video",
+        "videoInput": {
+          "backendVerification": "not-verified",
+          "runnerFrameImages": 2,
+          "runnerReferenceImages": 9,
+          "evidence": "unknown-custom",
+          "adapter": {
+            "firstFrame": "unknown",
+            "lastFrame": "unknown",
+            "referenceImages": "unknown",
+            "video": "unknown",
+            "refAudio": "unknown"
+          },
+          "note": "仅知现节点输入选择上限；自定义模板消费能力未知，未调用后端验证，不自动换模型。"
+        },
+        "verification": "已配置，需实际执行验证",
+        "price": "执行前按已有价格表估算；未知保持未知",
+        "costEstimate": {
+          "billing": "api",
+          "unitPrices": {
+            "perVideoSec": null
+          },
+          "completeness": "unknown",
+          "context": 1
+        }
+      },
+      {
+        "key": "Fy2RcCbn::doubao-seedance-2.0-fast-face",
+        "role": "video",
+        "name": "apimart · doubao-seedance-2.0-fast-face",
+        "protocol": "custom:preset-apimart-video",
+        "videoInput": {
+          "backendVerification": "not-verified",
+          "runnerFrameImages": 2,
+          "runnerReferenceImages": 9,
+          "evidence": "unknown-custom",
+          "adapter": {
+            "firstFrame": "unknown",
+            "lastFrame": "unknown",
+            "referenceImages": "unknown",
+            "video": "unknown",
+            "refAudio": "unknown"
+          },
+          "note": "仅知现节点输入选择上限；自定义模板消费能力未知，未调用后端验证，不自动换模型。"
+        },
+        "verification": "已配置，需实际执行验证",
+        "price": "执行前按已有价格表估算；未知保持未知",
+        "costEstimate": {
+          "billing": "api",
+          "unitPrices": {
+            "perVideoSec": null
+          },
+          "completeness": "unknown",
+          "context": 1
+        }
+      }
+    ],
+    "modelContextLegend": {
+      "costContexts": [
+        {
+          "currency": "CNY",
+          "basis": "local-protocol-resources",
+          "actualBillVerified": false,
+          "note": "本地协议仅标识调用方式，资源费用未折算为API人民币单价。"
+        },
+        {
+          "currency": "CNY",
+          "basis": "existing-pricing-estimate",
+          "actualBillVerified": false,
+          "note": "已有配置的粗略估算，未验证实际账单；缺失单价保持未知。"
+        },
+        {
+          "currency": "CNY",
+          "basis": "subscription-quota",
+          "actualBillVerified": false,
+          "note": "共享套餐额度，套餐成本未知，不代表API免费。"
+        }
+      ],
+      "imageRequestContexts": [
+        {
+          "aspectSpecified": false,
+          "actualOutputVerified": false,
+          "note": "未指定比例；尺寸仅为原函数默认输入下的请求参数，实际输出未验证。"
+        }
+      ],
+      "tierPresentations": [
+        {
+          "label": "草稿 · 质量低",
+          "description": "质量低；只调整生成质量，不改变像素尺寸；不改变张数或并发，实际输出以服务商结果为准"
+        },
+        {
+          "label": "标准 · 质量中",
+          "description": "质量中；只调整生成质量，不改变像素尺寸；不改变张数或并发，实际输出以服务商结果为准"
+        },
+        {
+          "label": "精修 · 质量高",
+          "description": "质量高；只调整生成质量，不改变像素尺寸；不改变张数或并发，实际输出以服务商结果为准"
+        }
+      ],
+      "units": {
+        "currency": "CNY",
+        "perImage": "CNY/张",
+        "perVideoSec": "CNY/秒视频",
+        "perIn1K": "CNY/千输入Token",
+        "perOut1K": "CNY/千输出Token"
+      },
+      "references": "costEstimate.context索引costContexts；imageRequestTiers.context索引imageRequestContexts；tiers[].presentation索引tierPresentations。共享记录只适用于引用它的模型。",
+      "constraints": "这些记录仅为已有配置和请求构造依据，不是调用授权；null保持未知，不将部分单价当完整报价。费用、规格与输出未验证，执行仍受原模型锁、预算及实际协议检查。"
+    },
+    "tools": {
+      "enhanceLocal": [
+        "target",
+        "factor",
+        "engine",
+        "contentMode",
+        "preset",
+        "vectorColorCount",
+        "modelId",
+        "imageModelId",
+        "modelFocus"
+      ],
+      "vectorize": [
+        "preset",
+        "flatColors",
+        "colorMode",
+        "hierarchical",
+        "colorPrecision",
+        "filterSpeckle",
+        "pathPrecision",
+        "geometry",
+        "quality"
+      ],
+      "imageEdit": [
+        "operation",
+        "rect",
+        "aspect",
+        "anchor",
+        "width",
+        "height",
+        "longEdge",
+        "rows",
+        "cols",
+        "xs",
+        "ys",
+        "keyword",
+        "modelId",
+        "target",
+        "factor",
+        "userQuote",
+        "vectorColorCount",
+        "prompt",
+        "direction",
+        "pixels",
+        "regionModelId",
+        "oldText",
+        "newText"
+      ],
+      "videoEnhance": [
+        "resolution",
+        "batchSize",
+        "keepAudio",
+        "ditModel",
+        "vaeModel"
+      ],
+      "audioGen": [
+        "text",
+        "voice",
+        "modelId"
+      ],
+      "videoDub": [
+        "mode"
+      ],
+      "sceneComposite": [
+        "backgroundInput"
+      ],
+      "relight": [
+        "azimuth",
+        "elevation",
+        "brightness",
+        "color",
+        "rim",
+        "smart",
+        "mainLight",
+        "auxiliaryLights",
+        "outMode",
+        "modelId"
+      ],
+      "multiAngle": [
+        "preset",
+        "yaw",
+        "pitch",
+        "shot",
+        "foregroundOcclusion",
+        "foregroundObject",
+        "outMode",
+        "modelId"
+      ],
+      "parts": [
+        "requirements",
+        "modelId",
+        "resolution",
+        "quality",
+        "redraw",
+        "assemble",
+        "exportFormats",
+        "outputScale"
+      ],
+      "storyboard": [
+        "count",
+        "shotSec",
+        "style",
+        "tone",
+        "modelId",
+        "aspect",
+        "resolution",
+        "quality"
+      ],
+      "ecomImage": [
+        "mode",
+        "productDesc",
+        "sliceCount",
+        "styleTone",
+        "h5StyleTone",
+        "seed",
+        "modelId",
+        "aspect",
+        "resolution",
+        "quality"
+      ],
+      "charCard": [
+        "deliverables",
+        "style",
+        "lang",
+        "modelId",
+        "aspect",
+        "resolution",
+        "quality"
+      ],
+      "creativePreset": [
+        "presetId",
+        "scene",
+        "modelId",
+        "aspect"
+      ],
+      "prompt": [
+        "text"
+      ],
+      "note": [
+        "text"
+      ],
+      "llmText": [
+        "op",
+        "custom",
+        "modelId",
+        "customMode"
+      ],
+      "imageGen": [
+        "prompt",
+        "modelId",
+        "count",
+        "size",
+        "aspect",
+        "resolution",
+        "quality",
+        "width",
+        "height",
+        "negative",
+        "seed"
+      ],
+      "videoGen": [
+        "prompt",
+        "modelId",
+        "aspect",
+        "resolution",
+        "duration",
+        "negative",
+        "seed",
+        "audio",
+        "useTail",
+        "refMode"
+      ],
+      "comfy": [
+        "templateId",
+        "variantId",
+        "params"
+      ]
+    },
+    "agents": {
+      "supervisor": "总协调",
+      "planner": "规划",
+      "creative": "创意",
+      "script": "编剧",
+      "storyboard": "分镜",
+      "production": "素材生产",
+      "quality": "质检",
+      "repair": "修复"
+    },
+    "skills": [
+      {
+        "id": "builtin-agent-autonomous-task-planning",
+        "name": "自主任务规划",
+        "version": "1.0.0",
+        "description": "自然语言目标的依赖规划与关键追问"
+      },
+      {
+        "id": "builtin-agent-script-writing",
+        "name": "剧本与素材定义",
+        "version": "1.1.0",
+        "description": "剧本、角色、场景和分镜文本"
+      },
+      {
+        "id": "builtin-agent-spatial-depth-direction",
+        "name": "空间纵深与物理互动",
+        "version": "1.0.0",
+        "description": "摄影机、遮挡、接触因果和连续性"
+      },
+      {
+        "id": "builtin-agent-commercial-poster-design",
+        "name": "商业海报与延展",
+        "version": "1.0.0",
+        "description": "强制文案与不同画幅重新布局"
+      },
+      {
+        "id": "builtin-agent-quality-review",
+        "name": "可审计质量检查",
+        "version": "1.0.0",
+        "description": "工程证据与视觉判断分开验收"
+      },
+      {
+        "id": "builtin-agent-automatic-repair",
+        "name": "定点返工",
+        "version": "1.0.0",
+        "description": "依赖闭包、旧版本与有限重试"
+      }
+    ],
+    "comfyTemplates": [
+      {
+        "id": "k88snE26",
+        "name": "Pika_H3_Flex_原版_多参考768P_非双采",
+        "params": [
+          {
+            "key": "129.noise_seed",
+            "kind": "seed"
+          },
+          {
+            "key": "138.value",
+            "kind": "text"
+          },
+          {
+            "key": "145.lora_name",
+            "kind": "text"
+          },
+          {
+            "key": "145.strength_model",
+            "kind": "number"
+          },
+          {
+            "key": "149.image",
+            "kind": "image"
+          },
+          {
+            "key": "150.image",
+            "kind": "image"
+          },
+          {
+            "key": "151.image",
+            "kind": "image"
+          },
+          {
+            "key": "152.image",
+            "kind": "image"
+          },
+          {
+            "key": "153.image",
+            "kind": "image"
+          }
+        ],
+        "variants": [
+          {
+            "id": "default",
+            "name": "默认"
+          }
+        ]
+      },
+      {
+        "id": "eAKoTRKo",
+        "name": "YZ金鱼_作者原始工作流_v1_未修改",
+        "params": [
+          {
+            "key": "49.image",
+            "kind": "image"
+          },
+          {
+            "key": "50.image",
+            "kind": "image"
+          },
+          {
+            "key": "51.image",
+            "kind": "image"
+          },
+          {
+            "key": "53.lora_name",
+            "kind": "text"
+          },
+          {
+            "key": "53.strength_model",
+            "kind": "number"
+          },
+          {
+            "key": "397.seed",
+            "kind": "seed"
+          },
+          {
+            "key": "400.lora_name",
+            "kind": "text"
+          },
+          {
+            "key": "400.strength_model",
+            "kind": "number"
+          }
+        ],
+        "variants": [
+          {
+            "id": "default",
+            "name": "默认"
+          }
+        ]
+      },
+      {
+        "id": "m1_011c98e37b77411cb77d3db6",
+        "name": "M1 阅读角静物插画独立验收",
+        "params": [
+          {
+            "key": "4.prompt",
+            "kind": "text"
+          },
+          {
+            "key": "6.seed",
+            "kind": "seed"
+          }
+        ],
+        "variants": [
+          {
+            "id": "default",
+            "name": "默认"
+          }
+        ]
+      },
+      {
+        "id": "t20_h3_first_last8_20261026",
+        "name": "T20原第二镜｜独立首尾帧8步候选",
+        "params": [
+          {
+            "key": "5.image",
+            "kind": "image"
+          },
+          {
+            "key": "6.image",
+            "kind": "image"
+          },
+          {
+            "key": "8.prompt",
+            "kind": "text"
+          },
+          {
+            "key": "11.noise_seed",
+            "kind": "seed"
+          },
+          {
+            "key": "18.lora_name",
+            "kind": "text"
+          },
+          {
+            "key": "18.strength_model",
+            "kind": "number"
+          }
+        ],
+        "variants": [
+          {
+            "id": "default",
+            "name": "默认"
+          }
+        ]
+      },
+      {
+        "id": "t20_h3_first20_20261026",
+        "name": "T20_首帧_768p标准20步_无LoRA_准备稿",
+        "params": [
+          {
+            "key": "5.image",
+            "kind": "image"
+          },
+          {
+            "key": "8.prompt",
+            "kind": "text"
+          },
+          {
+            "key": "11.noise_seed",
+            "kind": "seed"
+          },
+          {
+            "key": "18.lora_name",
+            "kind": "text"
+          },
+          {
+            "key": "18.strength_model",
+            "kind": "number"
+          }
+        ],
+        "variants": [
+          {
+            "id": "default",
+            "name": "默认"
+          }
+        ]
+      },
+      {
+        "id": "qa_cpu_mixed_20261026",
+        "name": "独立CPU技术验收｜混合媒体输出",
+        "params": [
+          {
+            "key": "4.frame_rate",
+            "kind": "number"
+          }
+        ],
+        "variants": [
+          {
+            "id": "default",
+            "name": "真实PNG＋原片＋正文"
+          }
+        ]
+      },
+      {
+        "id": "S0k7mq8j",
+        "name": "04_MOSS布局排版_Layout",
+        "params": [
+          {
+            "key": "10.lora_name",
+            "kind": "text"
+          },
+          {
+            "key": "10.strength_model",
+            "kind": "number"
+          },
+          {
+            "key": "13.text",
+            "kind": "text"
+          },
+          {
+            "key": "14.text",
+            "kind": "text"
+          },
+          {
+            "key": "16.seed",
+            "kind": "seed"
+          }
+        ],
+        "variants": [
+          {
+            "id": "default",
+            "name": "默认"
+          }
+        ]
+      },
+      {
+        "id": "z7gDke5i",
+        "name": "03_MOSS动漫风格",
+        "params": [
+          {
+            "key": "10.lora_name",
+            "kind": "text"
+          },
+          {
+            "key": "10.strength_model",
+            "kind": "number"
+          },
+          {
+            "key": "13.text",
+            "kind": "text"
+          },
+          {
+            "key": "14.text",
+            "kind": "text"
+          },
+          {
+            "key": "16.seed",
+            "kind": "seed"
+          }
+        ],
+        "variants": [
+          {
+            "id": "default",
+            "name": "默认"
+          }
+        ]
+      },
+      {
+        "id": "mfu6Syvk",
+        "name": "02_MOSS快速_DMD8步",
+        "params": [
+          {
+            "key": "10.lora_name",
+            "kind": "text"
+          },
+          {
+            "key": "10.strength_model",
+            "kind": "number"
+          },
+          {
+            "key": "12.text",
+            "kind": "text"
+          },
+          {
+            "key": "13.text",
+            "kind": "text"
+          },
+          {
+            "key": "15.seed",
+            "kind": "seed"
+          }
+        ],
+        "variants": [
+          {
+            "id": "default",
+            "name": "默认"
+          }
+        ]
+      },
+      {
+        "id": "xgE5yPpJ",
+        "name": "01b_MOSS质量增强_SFT_DeBand",
+        "params": [
+          {
+            "key": "10.lora_name",
+            "kind": "text"
+          },
+          {
+            "key": "10.strength_model",
+            "kind": "number"
+          },
+          {
+            "key": "13.text",
+            "kind": "text"
+          },
+          {
+            "key": "14.text",
+            "kind": "text"
+          },
+          {
+            "key": "16.seed",
+            "kind": "seed"
+          }
+        ],
+        "variants": [
+          {
+            "id": "default",
+            "name": "默认"
+          }
+        ]
+      },
+      {
+        "id": "ZIpG7ENX",
+        "name": "01_MOSS质量优先_SFT_Destripe",
+        "params": [
+          {
+            "key": "10.lora_name",
+            "kind": "text"
+          },
+          {
+            "key": "10.strength_model",
+            "kind": "number"
+          },
+          {
+            "key": "13.text",
+            "kind": "text"
+          },
+          {
+            "key": "14.text",
+            "kind": "text"
+          },
+          {
+            "key": "16.seed",
+            "kind": "seed"
+          }
+        ],
+        "variants": [
+          {
+            "id": "default",
+            "name": "默认"
+          }
+        ]
+      },
+      {
+        "id": "Z4D14iyB",
+        "name": "MOMO_image2.1",
+        "params": [
+          {
+            "key": "6.seed",
+            "kind": "seed"
+          },
+          {
+            "key": "10.image",
+            "kind": "image"
+          },
+          {
+            "key": "13.prompt",
+            "kind": "text"
+          },
+          {
+            "key": "13.rewrite_seed",
+            "kind": "seed"
+          },
+          {
+            "key": "14.lora_name",
+            "kind": "text"
+          },
+          {
+            "key": "14.strength_model",
+            "kind": "number"
+          }
+        ],
+        "variants": [
+          {
+            "id": "default",
+            "name": "默认"
+          }
+        ]
+      },
+      {
+        "id": "GYV8e53k",
+        "name": "Krea2",
+        "params": [
+          {
+            "key": "54.seed",
+            "kind": "seed"
+          },
+          {
+            "key": "55.text",
+            "kind": "text"
+          },
+          {
+            "key": "109.seed",
+            "kind": "seed"
+          }
+        ],
+        "variants": [
+          {
+            "id": "default",
+            "name": "默认"
+          }
+        ]
+      },
+      {
+        "id": "uTOh22lL",
+        "name": "klein 移除工作流",
+        "params": [
+          {
+            "key": "85.image",
+            "kind": "image"
+          },
+          {
+            "key": "86.text",
+            "kind": "text"
+          },
+          {
+            "key": "126.noise_seed",
+            "kind": "seed"
+          }
+        ],
+        "variants": [
+          {
+            "id": "default",
+            "name": "默认"
+          }
+        ]
+      },
+      {
+        "id": "9wMB0fgQ",
+        "name": "Klein 单图编辑+NSFW",
+        "params": [
+          {
+            "key": "76.image",
+            "kind": "image"
+          },
+          {
+            "key": "sg0_67.text",
+            "kind": "text"
+          },
+          {
+            "key": "sg0_73.noise_seed",
+            "kind": "seed"
+          },
+          {
+            "key": "sg0_131.strength_model",
+            "kind": "number"
+          }
+        ],
+        "variants": [
+          {
+            "id": "default",
+            "name": "默认"
+          }
+        ]
+      },
+      {
+        "id": "I-ZumeZG",
+        "name": "FLUX-Klein",
+        "params": [
+          {
+            "key": "5.image",
+            "kind": "image"
+          },
+          {
+            "key": "14.text",
+            "kind": "text"
+          },
+          {
+            "key": "36.noise_seed",
+            "kind": "seed"
+          },
+          {
+            "key": "51.lora_name",
+            "kind": "text"
+          },
+          {
+            "key": "51.strength_model",
+            "kind": "number"
+          }
+        ],
+        "variants": [
+          {
+            "id": "default",
+            "name": "默认"
+          }
+        ]
+      },
+      {
+        "id": "n5rsXf5a",
+        "name": "FLUX Klein nsfw",
+        "params": [
+          {
+            "key": "4.noise_seed",
+            "kind": "seed"
+          },
+          {
+            "key": "25.image",
+            "kind": "image"
+          },
+          {
+            "key": "29.lora_name",
+            "kind": "text"
+          },
+          {
+            "key": "29.strength_model",
+            "kind": "number"
+          },
+          {
+            "key": "31.text",
+            "kind": "text"
+          }
+        ],
+        "variants": [
+          {
+            "id": "default",
+            "name": "默认"
+          }
+        ]
+      },
+      {
+        "id": "oOH7xyHO",
+        "name": "局部重绘、移除、外扩",
+        "params": [
+          {
+            "key": "85.seed",
+            "kind": "seed"
+          },
+          {
+            "key": "87.lora_name",
+            "kind": "text"
+          },
+          {
+            "key": "87.strength_model",
+            "kind": "number"
+          },
+          {
+            "key": "90.image",
+            "kind": "image"
+          }
+        ],
+        "variants": [
+          {
+            "id": "default",
+            "name": "默认"
+          }
+        ]
+      },
+      {
+        "id": "qa_comfy_recovery_cpu_1",
+        "name": "验收专用｜CPU文字排版（零模型推理）",
+        "params": [
+          {
+            "key": "qa-text",
+            "kind": "text"
+          }
+        ],
+        "variants": [
+          {
+            "id": "qa-cpu",
+            "name": "CPU文字排版"
+          }
+        ]
+      },
+      {
+        "id": "td3w1tMO",
+        "name": "30_Turbo_BF16_图像编辑",
+        "params": [
+          {
+            "key": "470.image",
+            "kind": "image"
+          },
+          {
+            "key": "sg0_479.value",
+            "kind": "text"
+          },
+          {
+            "key": "sg0_500.prompt",
+            "kind": "text"
+          },
+          {
+            "key": "sg0_500.sampling_mode.seed",
+            "kind": "seed"
+          },
+          {
+            "key": "sg0_504.noise_seed",
+            "kind": "seed"
+          }
+        ],
+        "variants": [
+          {
+            "id": "default",
+            "name": "默认"
+          }
+        ]
+      },
+      {
+        "id": "VIwYulqq",
+        "name": "20_原生Base_BF16_文生图",
+        "params": [
+          {
+            "key": "sg0_452.prompt",
+            "kind": "text"
+          },
+          {
+            "key": "sg0_458.seed",
+            "kind": "seed"
+          }
+        ],
+        "variants": [
+          {
+            "id": "default",
+            "name": "默认"
+          }
+        ]
+      },
+      {
+        "id": "Xcg7U2GZ",
+        "name": "10_Turbo_BF16_文生图",
+        "params": [
+          {
+            "key": "sg0_471.prompt",
+            "kind": "text"
+          },
+          {
+            "key": "sg0_471.sampling_mode.seed",
+            "kind": "seed"
+          },
+          {
+            "key": "sg0_475.value",
+            "kind": "text"
+          },
+          {
+            "key": "sg0_488.noise_seed",
+            "kind": "seed"
+          }
+        ],
+        "variants": [
+          {
+            "id": "default",
+            "name": "默认"
+          }
+        ]
+      },
+      {
+        "id": "3L6Fp56V",
+        "name": "image2.1",
+        "params": [
+          {
+            "key": "4.transparent",
+            "kind": "toggle"
+          },
+          {
+            "key": "9.aspect_ratio",
+            "kind": "text"
+          },
+          {
+            "key": "9.resolution",
+            "kind": "text"
+          },
+          {
+            "key": "13.enabled",
+            "kind": "toggle"
+          },
+          {
+            "key": "13.task",
+            "kind": "text"
+          },
+          {
+            "key": "14.lora_name",
+            "kind": "text"
+          }
+        ],
+        "variants": [
+          {
+            "id": "default",
+            "name": "默认"
+          }
+        ]
+      },
+      {
+        "id": "SGkN-6oE",
+        "name": "z-image aio · 定制",
+        "params": [
+          {
+            "key": "3.seed",
+            "kind": "seed"
+          },
+          {
+            "key": "5.height",
+            "kind": "number"
+          },
+          {
+            "key": "5.width",
+            "kind": "number"
+          },
+          {
+            "key": "6.text",
+            "kind": "text"
+          }
+        ],
+        "variants": [
+          {
+            "id": "default",
+            "name": "默认"
+          }
+        ]
+      },
+      {
+        "id": "gu__2lsW",
+        "name": "qwen3.5+反推、提示词助手 · 定制",
+        "params": [
+          {
+            "key": "2.system_prompt",
+            "kind": "text"
+          },
+          {
+            "key": "33.value",
+            "kind": "text"
+          }
+        ],
+        "variants": [
+          {
+            "id": "default",
+            "name": "默认"
+          }
+        ]
+      },
+      {
+        "id": "qbb-x-Q1",
+        "name": "QWEN3 VL · 定制",
+        "params": [
+          {
+            "key": "1.seed",
+            "kind": "seed"
+          }
+        ],
+        "variants": [
+          {
+            "id": "default",
+            "name": "默认"
+          }
+        ]
+      },
+      {
+        "id": "edz8bgo5",
+        "name": "00_统一工作台_比例与原生2K",
+        "params": [
+          {
+            "key": "6.seed",
+            "kind": "seed"
+          },
+          {
+            "key": "10.image",
+            "kind": "image"
+          },
+          {
+            "key": "13.prompt",
+            "kind": "text"
+          },
+          {
+            "key": "13.rewrite_seed",
+            "kind": "seed"
+          }
+        ],
+        "variants": [
+          {
+            "id": "default",
+            "name": "默认"
+          }
+        ]
+      },
+      {
+        "id": "GpLI3pCY",
+        "name": "05_良辰共此时_生成并输出4K",
+        "params": [
+          {
+            "key": "4.text",
+            "kind": "text"
+          },
+          {
+            "key": "8.seed",
+            "kind": "seed"
+          }
+        ],
+        "variants": [
+          {
+            "id": "default",
+            "name": "默认"
+          }
+        ]
+      },
+      {
+        "id": "Hv8kY7G7",
+        "name": "04_灯火照归途_生成并输出4K",
+        "params": [
+          {
+            "key": "4.text",
+            "kind": "text"
+          },
+          {
+            "key": "8.seed",
+            "kind": "seed"
+          }
+        ],
+        "variants": [
+          {
+            "id": "default",
+            "name": "默认"
+          }
+        ]
+      },
+      {
+        "id": "qmrj88tP",
+        "name": "03_同一轮月亮_生成并输出4K",
+        "params": [
+          {
+            "key": "4.text",
+            "kind": "text"
+          },
+          {
+            "key": "8.seed",
+            "kind": "seed"
+          }
+        ],
+        "variants": [
+          {
+            "id": "default",
+            "name": "默认"
+          }
+        ]
+      },
+      {
+        "id": "WyYA0EY-",
+        "name": "02_把月光带回家_生成并输出4K",
+        "params": [
+          {
+            "key": "4.text",
+            "kind": "text"
+          },
+          {
+            "key": "8.seed",
+            "kind": "seed"
+          }
+        ],
+        "variants": [
+          {
+            "id": "default",
+            "name": "默认"
+          }
+        ]
+      },
+      {
+        "id": "9DJm9Uaz",
+        "name": "01_山河同月_生成并输出4K",
+        "params": [
+          {
+            "key": "4.text",
+            "kind": "text"
+          },
+          {
+            "key": "8.seed",
+            "kind": "seed"
+          }
+        ],
+        "variants": [
+          {
+            "id": "default",
+            "name": "默认"
+          }
+        ]
+      },
+      {
+        "id": "Qk3t7dHq",
+        "name": "02_设计生成_2048 · 定制",
+        "params": [
+          {
+            "key": "4.text",
+            "kind": "text"
+          },
+          {
+            "key": "7.width",
+            "kind": "number"
+          },
+          {
+            "key": "7.height",
+            "kind": "number"
+          },
+          {
+            "key": "7.batch_size",
+            "kind": "number"
+          },
+          {
+            "key": "8.seed",
+            "kind": "seed"
+          }
+        ],
+        "variants": [
+          {
+            "id": "default",
+            "name": "默认"
+          }
+        ]
+      },
+      {
+        "id": "_zWpk2sj",
+        "name": "06_素材提取透明层_1024",
+        "params": [
+          {
+            "key": "4.image",
+            "kind": "image"
+          },
+          {
+            "key": "10.value",
+            "kind": "text"
+          },
+          {
+            "key": "16.seed",
+            "kind": "seed"
+          }
+        ],
+        "variants": [
+          {
+            "id": "default",
+            "name": "默认"
+          }
+        ]
+      },
+      {
+        "id": "zEH3mJwE",
+        "name": "05_图片拆层_1024",
+        "params": [
+          {
+            "key": "4.image",
+            "kind": "image"
+          },
+          {
+            "key": "10.value",
+            "kind": "text"
+          },
+          {
+            "key": "16.seed",
+            "kind": "seed"
+          }
+        ],
+        "variants": [
+          {
+            "id": "default",
+            "name": "默认"
+          }
+        ]
+      },
+      {
+        "id": "c2tFKy0U",
+        "name": "04_图片拆层_512",
+        "params": [
+          {
+            "key": "4.image",
+            "kind": "image"
+          },
+          {
+            "key": "10.value",
+            "kind": "text"
+          },
+          {
+            "key": "16.seed",
+            "kind": "seed"
+          }
+        ],
+        "variants": [
+          {
+            "id": "default",
+            "name": "默认"
+          }
+        ]
+      },
+      {
+        "id": "IsRzxCRF",
+        "name": "03_透明素材_1024",
+        "params": [
+          {
+            "key": "4.text",
+            "kind": "text"
+          },
+          {
+            "key": "8.seed",
+            "kind": "seed"
+          }
+        ],
+        "variants": [
+          {
+            "id": "default",
+            "name": "默认"
+          }
+        ]
+      },
+      {
+        "id": "-dnlp1Lf",
+        "name": "02_设计生成_2048",
+        "params": [
+          {
+            "key": "4.text",
+            "kind": "text"
+          },
+          {
+            "key": "8.seed",
+            "kind": "seed"
+          }
+        ],
+        "variants": [
+          {
+            "id": "default",
+            "name": "默认"
+          }
+        ]
+      },
+      {
+        "id": "kKGbmJbI",
+        "name": "01_设计生成_1024",
+        "params": [
+          {
+            "key": "4.text",
+            "kind": "text"
+          },
+          {
+            "key": "8.seed",
+            "kind": "seed"
+          }
+        ],
+        "variants": [
+          {
+            "id": "default",
+            "name": "默认"
+          }
+        ]
+      },
+      {
+        "id": "DURx202S",
+        "name": "z-image aio",
+        "params": [
+          {
+            "key": "3.seed",
+            "kind": "seed"
+          },
+          {
+            "key": "6.text",
+            "kind": "text"
+          },
+          {
+            "key": "7.text",
+            "kind": "text"
+          }
+        ],
+        "variants": [
+          {
+            "id": "default",
+            "name": "默认"
+          }
+        ]
+      },
+      {
+        "id": "4lZz4o6o",
+        "name": "z- image ",
+        "params": [
+          {
+            "key": "11.noise_seed",
+            "kind": "seed"
+          },
+          {
+            "key": "12.noise_seed",
+            "kind": "seed"
+          },
+          {
+            "key": "16.text",
+            "kind": "text"
+          },
+          {
+            "key": "18.text",
+            "kind": "text"
+          }
+        ],
+        "variants": [
+          {
+            "id": "default",
+            "name": "默认"
+          }
+        ]
+      },
+      {
+        "id": "cmDnSHUX",
+        "name": "Z-IMAGE NSFW",
+        "params": [
+          {
+            "key": "7.text",
+            "kind": "text"
+          },
+          {
+            "key": "9.seed",
+            "kind": "seed"
+          },
+          {
+            "key": "23.image",
+            "kind": "image"
+          }
+        ],
+        "variants": [
+          {
+            "id": "default",
+            "name": "默认"
+          }
+        ]
+      },
+      {
+        "id": "Z0l_3gal",
+        "name": "视频 SeedVR2 高质量 7B",
+        "params": [],
+        "variants": [
+          {
+            "id": "default",
+            "name": "默认"
+          }
+        ]
+      },
+      {
+        "id": "NdVP6y9M",
+        "name": "视频 SeedVR2 快速 3B",
+        "params": [],
+        "variants": [
+          {
+            "id": "default",
+            "name": "默认"
+          }
+        ]
+      },
+      {
+        "id": "gNXvvckD",
+        "name": "图片 SeedVR2 基础放大",
+        "params": [
+          {
+            "key": "10.seed",
+            "kind": "seed"
+          },
+          {
+            "key": "13.image",
+            "kind": "image"
+          }
+        ],
+        "variants": [
+          {
+            "id": "default",
+            "name": "默认"
+          }
+        ]
+      },
+      {
+        "id": "-aiFXiYu",
+        "name": "图片 SeedVR2 TTP 超大图 无损 PNG",
+        "params": [
+          {
+            "key": "123.image",
+            "kind": "image"
+          },
+          {
+            "key": "128.seed",
+            "kind": "seed"
+          }
+        ],
+        "variants": [
+          {
+            "id": "default",
+            "name": "默认"
+          }
+        ]
+      },
+      {
+        "id": "1R8Cl5F1",
+        "name": "图片 SeedVR2 TTP 批量 无损 PNG",
+        "params": [
+          {
+            "key": "128.seed",
+            "kind": "seed"
+          }
+        ],
+        "variants": [
+          {
+            "id": "default",
+            "name": "默认"
+          }
+        ]
+      },
+      {
+        "id": "sWu1ADHn",
+        "name": "qwen3.5+反推、提示词助手",
+        "params": [
+          {
+            "key": "2.seed",
+            "kind": "seed"
+          },
+          {
+            "key": "33.value",
+            "kind": "text"
+          }
+        ],
+        "variants": [
+          {
+            "id": "default",
+            "name": "默认"
+          }
+        ]
+      },
+      {
+        "id": "xm8khBeV",
+        "name": "QWEN3 VL",
+        "params": [
+          {
+            "key": "1.seed",
+            "kind": "seed"
+          }
+        ],
+        "variants": [
+          {
+            "id": "default",
+            "name": "默认"
+          }
+        ]
+      },
+      {
+        "id": "Cb33RQgn",
+        "name": "audio_minimax_music_3",
+        "params": [
+          {
+            "key": "sg0_38.seed",
+            "kind": "seed"
+          }
+        ],
+        "variants": [
+          {
+            "id": "default",
+            "name": "默认"
+          }
+        ]
+      },
+      {
+        "id": "pWulPJnY",
+        "name": "Krea2超写实4K文生图",
+        "params": [
+          {
+            "key": "59.seed",
+            "kind": "seed"
+          },
+          {
+            "key": "80.seed",
+            "kind": "seed"
+          }
+        ],
+        "variants": [
+          {
+            "id": "default",
+            "name": "默认"
+          }
+        ]
+      },
+      {
+        "id": "4wsQjmEv",
+        "name": "Klein 双图编辑",
+        "params": [
+          {
+            "key": "76.image",
+            "kind": "image"
+          },
+          {
+            "key": "81.image",
+            "kind": "image"
+          },
+          {
+            "key": "sg0_105.noise_seed",
+            "kind": "seed"
+          },
+          {
+            "key": "sg0_87.text",
+            "kind": "text"
+          }
+        ],
+        "variants": [
+          {
+            "id": "default",
+            "name": "默认"
+          }
+        ]
+      },
+      {
+        "id": "922uvlNn",
+        "name": "Klein 单图编辑",
+        "params": [
+          {
+            "key": "76.image",
+            "kind": "image"
+          },
+          {
+            "key": "sg0_67.text",
+            "kind": "text"
+          },
+          {
+            "key": "sg0_73.noise_seed",
+            "kind": "seed"
+          }
+        ],
+        "variants": [
+          {
+            "id": "default",
+            "name": "默认"
+          }
+        ]
+      },
+      {
+        "id": "iIOMlftz",
+        "name": "多倍放大seedvr2",
+        "params": [
+          {
+            "key": "10.resolution",
+            "kind": "number"
+          }
+        ],
+        "variants": [
+          {
+            "id": "default",
+            "name": "默认"
+          }
+        ]
+      },
+      {
+        "id": "LAlsB92Q",
+        "name": "SeedVR2 TTS多倍",
+        "params": [
+          {
+            "key": "123.image",
+            "kind": "image"
+          },
+          {
+            "key": "142.scale_by",
+            "kind": "number"
+          }
+        ],
+        "variants": [
+          {
+            "id": "default",
+            "name": "默认"
+          }
+        ]
+      }
+    ]
+  },
+  "planned": {
+    "assumptions": [
+      "当前唯一选中的图片节点 n_SzwFfDSl 是待处理线稿；实际可读取性和快照签名仍须在执行前核验。",
+      "4K 按保持原始比例、最长边为 3840 像素处理；若原图最长边已达到或超过该值，放大步骤停止，不作缩小。"
+    ],
+    "questions": [],
+    "summary": "已规划以同一原图为来源的免费本地放大和智能矢量化两个并行任务，保留原图及画布既有内容。两项成果尚待实际执行和验收。当前可输出的节点类型不包含画布排版：两项均完成后，须由后续总控使用当前 board 和本次真实 runId 实际调用 canvas.arrange，整理为「原图、放大、矢量」三个有序分区；若该能力不可用，应如实报告排版未完成。",
+    "tasks": [
+      {
+        "agent": "production",
+        "data": {
+          "contentMode": "illustration",
+          "engine": "local",
+          "factor": 1.02,
+          "preset": "balanced"
+        },
+        "dependsOn": [],
+        "goal": "以原图为唯一来源，执行免费本地放大。启动前核实画布 tPpbzq4r 的已选节点 n_SzwFfDSl 可读取，所选结果与快照签名 6081357e5dbddd1e:905956 一致，并锁定该来源；核验失败则停止。保持原始比例，输出最长边 3840 像素；若原图最长边已达到或超过 3840，停止此步骤，不缩小、不改用付费服务。验收实际尺寸、比例和线条完整性，保留原图。",
+        "id": "upscale_4k",
+        "inputs": [
+          "n_SzwFfDSl"
+        ],
+        "kind": "enhanceLocal",
+        "priority": 50,
+        "skills": [
+          "builtin-agent-quality-review"
+        ]
+      },
+      {
+        "agent": "production",
+        "data": {
+          "colorMode": "auto",
+          "preset": "line-art",
+          "quality": "balanced"
+        },
+        "dependsOn": [],
+        "goal": "以同一原图为唯一来源，执行免费本地智能矢量化。启动前核实画布 tPpbzq4r 的已选节点 n_SzwFfDSl 可读取，所选结果与快照签名 6081357e5dbddd1e:905956 一致，并锁定该来源；核验失败则停止。生成真实可编辑的 SVG 矢量路径，核对路径非空、不是嵌入位图冒充矢量，并检查线条与原图的一致性；保留原图。",
+        "id": "vectorize_original",
+        "inputs": [
+          "n_SzwFfDSl"
+        ],
+        "kind": "vectorize",
+        "priority": 50,
+        "skills": [
+          "builtin-agent-quality-review"
+        ]
+      }
+    ]
+  },
+  "supervisorDirectory": {
+    "toolDispatchProtocol": "not-dispatched表示程序已证明该调用在参数校验阶段被拒、从未执行；不要询问用户其状态，按error修正参数后重新调用。例如canvas.arrange先preview，再用返回的handle执行apply。",
+    "assetHandleProtocol": "原目标与历史搜索回执中的handle仅供历史核对，不是本轮授权。expired_previous_host表示本Host启动前已有的搜索，本Host在采用明确旧复用意图时会先真实刷新同查询、同ID、同源并保存新参数；不要把旧handle重新列作可用目录。current_host_search仅表示本Host内新增搜索，不等于搜索已成功或句柄始终有效；仅使用真实成功结果，仍受同一signal、10分钟缓存期限及资产/对话/画布/项目来源变化检查，失效须重新搜索。原搜索与已完成复用回执均保留，不把重新搜索当作已复用。",
+    "models": [
+      {
+        "key": "codex-membership::codex-chat",
+        "role": "chat",
+        "name": "Codex 会员 · 本机桥接 · codex-chat",
+        "protocol": "codex",
+        "vision": true,
+        "verification": "已配置，需实际执行验证",
+        "price": "执行前按已有价格表估算；未知保持未知",
+        "costEstimate": {
+          "billing": "subscription",
+          "unitPrices": {
+            "perIn1K": null,
+            "perOut1K": null
+          },
+          "completeness": "not-api-priced",
+          "context": 0
+        }
+      },
+      {
+        "key": "codex-membership::codex-image",
+        "role": "image",
+        "name": "Codex 会员 · 本机桥接 · codex-image",
+        "protocol": "codex",
+        "imageCount": {
+          "min": 1,
+          "max": 1,
+          "requests": "batch",
+          "evidence": "request-builder",
+          "reason": "原Codex图片通道仅单张，不能拆成多次会员请求"
+        },
+        "verification": "已配置，需实际执行验证",
+        "price": "执行前按已有价格表估算；未知保持未知",
+        "costEstimate": {
+          "billing": "subscription",
+          "unitPrices": {
+            "perImage": null
+          },
+          "completeness": "not-api-priced",
+          "context": 0
+        },
+        "imageRequestTiers": {
+          "notice": "Codex 会员通道不接收质量档位",
+          "context": 0,
+          "tiers": []
+        }
+      },
+      {
+        "key": "Fy2RcCbn::doubao-seedance-2.0",
+        "role": "video",
+        "name": "apimart · doubao-seedance-2.0",
+        "protocol": "custom:preset-apimart-video",
+        "videoInput": {
+          "backendVerification": "not-verified",
+          "runnerFrameImages": 2,
+          "runnerReferenceImages": 9,
+          "evidence": "unknown-custom",
+          "adapter": {
+            "firstFrame": "unknown",
+            "lastFrame": "unknown",
+            "referenceImages": "unknown",
+            "video": "unknown",
+            "refAudio": "unknown"
+          },
+          "note": "仅知现节点输入选择上限；自定义模板消费能力未知，未调用后端验证，不自动换模型。"
+        },
+        "verification": "已配置，需实际执行验证",
+        "price": "执行前按已有价格表估算；未知保持未知",
+        "costEstimate": {
+          "billing": "api",
+          "unitPrices": {
+            "perVideoSec": null
+          },
+          "completeness": "unknown",
+          "context": 1
+        }
+      },
+      {
+        "key": "Fy2RcCbn::doubao-seedance-2.0-fast-face",
+        "role": "video",
+        "name": "apimart · doubao-seedance-2.0-fast-face",
+        "protocol": "custom:preset-apimart-video",
+        "videoInput": {
+          "backendVerification": "not-verified",
+          "runnerFrameImages": 2,
+          "runnerReferenceImages": 9,
+          "evidence": "unknown-custom",
+          "adapter": {
+            "firstFrame": "unknown",
+            "lastFrame": "unknown",
+            "referenceImages": "unknown",
+            "video": "unknown",
+            "refAudio": "unknown"
+          },
+          "note": "仅知现节点输入选择上限；自定义模板消费能力未知，未调用后端验证，不自动换模型。"
+        },
+        "verification": "已配置，需实际执行验证",
+        "price": "执行前按已有价格表估算；未知保持未知",
+        "costEstimate": {
+          "billing": "api",
+          "unitPrices": {
+            "perVideoSec": null
+          },
+          "completeness": "unknown",
+          "context": 1
+        }
+      }
+    ],
+    "modelContextLegend": {
+      "costContexts": [
+        {
+          "currency": "CNY",
+          "basis": "subscription-quota",
+          "actualBillVerified": false,
+          "note": "共享套餐额度，套餐成本未知，不代表API免费。"
+        },
+        {
+          "currency": "CNY",
+          "basis": "existing-pricing-estimate",
+          "actualBillVerified": false,
+          "note": "已有配置的粗略估算，未验证实际账单；缺失单价保持未知。"
+        }
+      ],
+      "imageRequestContexts": [
+        {
+          "aspectSpecified": false,
+          "actualOutputVerified": false,
+          "note": "未指定比例；尺寸仅为原函数默认输入下的请求参数，实际输出未验证。"
+        }
+      ],
+      "tierPresentations": [],
+      "units": {
+        "currency": "CNY",
+        "perImage": "CNY/张",
+        "perVideoSec": "CNY/秒视频",
+        "perIn1K": "CNY/千输入Token",
+        "perOut1K": "CNY/千输出Token"
+      },
+      "references": "costEstimate.context索引costContexts；imageRequestTiers.context索引imageRequestContexts；tiers[].presentation索引tierPresentations。共享记录只适用于引用它的模型。",
+      "constraints": "这些记录仅为已有配置和请求构造依据，不是调用授权；null保持未知，不将部分单价当完整报价。费用、规格与输出未验证，执行仍受原模型锁、预算及实际协议检查。"
+    },
+    "modelSelectionScope": {
+      "futureCandidates": {
+        "chat": [
+          "codex-membership::codex-chat"
+        ],
+        "image": [
+          "codex-membership::codex-image"
+        ],
+        "video": [
+          "Fy2RcCbn::doubao-seedance-2.0",
+          "Fy2RcCbn::doubao-seedance-2.0-fast-face"
+        ]
+      },
+      "frozenModels": [
+        {
+          "role": "chat",
+          "key": "codex-membership::codex-chat"
+        }
+      ],
+      "references": "futureCandidates是本轮未来任务的选模交集；frozenModels只供原总控与已有任务核对，禁止角色不开放新生成。注册表、选路、权限和预算均不变。"
+    },
+    "skills": [
+      {
+        "id": "builtin-agent-autonomous-task-planning",
+        "name": "自主任务规划"
+      },
+      {
+        "id": "builtin-agent-script-writing",
+        "name": "剧本与素材定义"
+      },
+      {
+        "id": "builtin-agent-spatial-depth-direction",
+        "name": "空间纵深与物理互动"
+      },
+      {
+        "id": "builtin-agent-commercial-poster-design",
+        "name": "商业海报与延展"
+      },
+      {
+        "id": "builtin-agent-quality-review",
+        "name": "可审计质量检查"
+      },
+      {
+        "id": "builtin-agent-automatic-repair",
+        "name": "定点返工"
+      }
+    ],
+    "comfyTemplates": [
+      {
+        "id": "k88snE26",
+        "paramsRef": 0,
+        "variants": [
+          {
+            "id": "default",
+            "paramsRef": 0
+          }
+        ]
+      },
+      {
+        "id": "eAKoTRKo",
+        "paramsRef": 1,
+        "variants": [
+          {
+            "id": "default",
+            "paramsRef": 1
+          }
+        ]
+      },
+      {
+        "id": "m1_011c98e37b77411cb77d3db6",
+        "paramsRef": 2,
+        "variants": [
+          {
+            "id": "default",
+            "paramsRef": 2
+          }
+        ]
+      },
+      {
+        "id": "t20_h3_first_last8_20261026",
+        "paramsRef": 3,
+        "variants": [
+          {
+            "id": "default",
+            "paramsRef": 3
+          }
+        ]
+      },
+      {
+        "id": "t20_h3_first20_20261026",
+        "paramsRef": 4,
+        "variants": [
+          {
+            "id": "default",
+            "paramsRef": 4
+          }
+        ]
+      },
+      {
+        "id": "qa_cpu_mixed_20261026",
+        "paramsRef": 5,
+        "variants": [
+          {
+            "id": "default",
+            "paramsRef": 5
+          }
+        ]
+      },
+      {
+        "id": "S0k7mq8j",
+        "paramsRef": 6,
+        "variants": [
+          {
+            "id": "default",
+            "paramsRef": 6
+          }
+        ]
+      },
+      {
+        "id": "z7gDke5i",
+        "paramsRef": 6,
+        "variants": [
+          {
+            "id": "default",
+            "paramsRef": 6
+          }
+        ]
+      },
+      {
+        "id": "mfu6Syvk",
+        "paramsRef": 7,
+        "variants": [
+          {
+            "id": "default",
+            "paramsRef": 7
+          }
+        ]
+      },
+      {
+        "id": "xgE5yPpJ",
+        "paramsRef": 6,
+        "variants": [
+          {
+            "id": "default",
+            "paramsRef": 6
+          }
+        ]
+      },
+      {
+        "id": "ZIpG7ENX",
+        "paramsRef": 6,
+        "variants": [
+          {
+            "id": "default",
+            "paramsRef": 6
+          }
+        ]
+      },
+      {
+        "id": "Z4D14iyB",
+        "paramsRef": 8,
+        "variants": [
+          {
+            "id": "default",
+            "paramsRef": 8
+          }
+        ]
+      },
+      {
+        "id": "GYV8e53k",
+        "paramsRef": 9,
+        "variants": [
+          {
+            "id": "default",
+            "paramsRef": 9
+          }
+        ]
+      },
+      {
+        "id": "uTOh22lL",
+        "paramsRef": 10,
+        "variants": [
+          {
+            "id": "default",
+            "paramsRef": 10
+          }
+        ]
+      },
+      {
+        "id": "9wMB0fgQ",
+        "paramsRef": 11,
+        "variants": [
+          {
+            "id": "default",
+            "paramsRef": 11
+          }
+        ]
+      },
+      {
+        "id": "I-ZumeZG",
+        "paramsRef": 12,
+        "variants": [
+          {
+            "id": "default",
+            "paramsRef": 12
+          }
+        ]
+      },
+      {
+        "id": "n5rsXf5a",
+        "paramsRef": 13,
+        "variants": [
+          {
+            "id": "default",
+            "paramsRef": 13
+          }
+        ]
+      },
+      {
+        "id": "oOH7xyHO",
+        "paramsRef": 14,
+        "variants": [
+          {
+            "id": "default",
+            "paramsRef": 14
+          }
+        ]
+      },
+      {
+        "id": "qa_comfy_recovery_cpu_1",
+        "paramsRef": 15,
+        "variants": [
+          {
+            "id": "qa-cpu",
+            "paramsRef": 15
+          }
+        ]
+      },
+      {
+        "id": "td3w1tMO",
+        "paramsRef": 16,
+        "variants": [
+          {
+            "id": "default",
+            "paramsRef": 16
+          }
+        ]
+      },
+      {
+        "id": "VIwYulqq",
+        "paramsRef": 17,
+        "variants": [
+          {
+            "id": "default",
+            "paramsRef": 17
+          }
+        ]
+      },
+      {
+        "id": "Xcg7U2GZ",
+        "paramsRef": 18,
+        "variants": [
+          {
+            "id": "default",
+            "paramsRef": 18
+          }
+        ]
+      },
+      {
+        "id": "3L6Fp56V",
+        "paramsRef": 19,
+        "variants": [
+          {
+            "id": "default",
+            "paramsRef": 19
+          }
+        ]
+      },
+      {
+        "id": "SGkN-6oE",
+        "paramsRef": 20,
+        "variants": [
+          {
+            "id": "default",
+            "paramsRef": 20
+          }
+        ]
+      },
+      {
+        "id": "gu__2lsW",
+        "paramsRef": 21,
+        "variants": [
+          {
+            "id": "default",
+            "paramsRef": 21
+          }
+        ]
+      },
+      {
+        "id": "qbb-x-Q1",
+        "paramsRef": 22,
+        "variants": [
+          {
+            "id": "default",
+            "paramsRef": 22
+          }
+        ]
+      },
+      {
+        "id": "edz8bgo5",
+        "paramsRef": 23,
+        "variants": [
+          {
+            "id": "default",
+            "paramsRef": 23
+          }
+        ]
+      },
+      {
+        "id": "GpLI3pCY",
+        "paramsRef": 24,
+        "variants": [
+          {
+            "id": "default",
+            "paramsRef": 24
+          }
+        ]
+      },
+      {
+        "id": "Hv8kY7G7",
+        "paramsRef": 24,
+        "variants": [
+          {
+            "id": "default",
+            "paramsRef": 24
+          }
+        ]
+      },
+      {
+        "id": "qmrj88tP",
+        "paramsRef": 24,
+        "variants": [
+          {
+            "id": "default",
+            "paramsRef": 24
+          }
+        ]
+      },
+      {
+        "id": "WyYA0EY-",
+        "paramsRef": 24,
+        "variants": [
+          {
+            "id": "default",
+            "paramsRef": 24
+          }
+        ]
+      },
+      {
+        "id": "9DJm9Uaz",
+        "paramsRef": 24,
+        "variants": [
+          {
+            "id": "default",
+            "paramsRef": 24
+          }
+        ]
+      },
+      {
+        "id": "Qk3t7dHq",
+        "paramsRef": 25,
+        "variants": [
+          {
+            "id": "default",
+            "paramsRef": 25
+          }
+        ]
+      },
+      {
+        "id": "_zWpk2sj",
+        "paramsRef": 26,
+        "variants": [
+          {
+            "id": "default",
+            "paramsRef": 26
+          }
+        ]
+      },
+      {
+        "id": "zEH3mJwE",
+        "paramsRef": 26,
+        "variants": [
+          {
+            "id": "default",
+            "paramsRef": 26
+          }
+        ]
+      },
+      {
+        "id": "c2tFKy0U",
+        "paramsRef": 26,
+        "variants": [
+          {
+            "id": "default",
+            "paramsRef": 26
+          }
+        ]
+      },
+      {
+        "id": "IsRzxCRF",
+        "paramsRef": 24,
+        "variants": [
+          {
+            "id": "default",
+            "paramsRef": 24
+          }
+        ]
+      },
+      {
+        "id": "-dnlp1Lf",
+        "paramsRef": 24,
+        "variants": [
+          {
+            "id": "default",
+            "paramsRef": 24
+          }
+        ]
+      },
+      {
+        "id": "kKGbmJbI",
+        "paramsRef": 24,
+        "variants": [
+          {
+            "id": "default",
+            "paramsRef": 24
+          }
+        ]
+      },
+      {
+        "id": "DURx202S",
+        "paramsRef": 27,
+        "variants": [
+          {
+            "id": "default",
+            "paramsRef": 27
+          }
+        ]
+      },
+      {
+        "id": "4lZz4o6o",
+        "paramsRef": 28,
+        "variants": [
+          {
+            "id": "default",
+            "paramsRef": 28
+          }
+        ]
+      },
+      {
+        "id": "cmDnSHUX",
+        "paramsRef": 29,
+        "variants": [
+          {
+            "id": "default",
+            "paramsRef": 29
+          }
+        ]
+      },
+      {
+        "id": "Z0l_3gal",
+        "paramsRef": 30,
+        "variants": [
+          {
+            "id": "default",
+            "paramsRef": 30
+          }
+        ]
+      },
+      {
+        "id": "NdVP6y9M",
+        "paramsRef": 30,
+        "variants": [
+          {
+            "id": "default",
+            "paramsRef": 30
+          }
+        ]
+      },
+      {
+        "id": "gNXvvckD",
+        "paramsRef": 31,
+        "variants": [
+          {
+            "id": "default",
+            "paramsRef": 31
+          }
+        ]
+      },
+      {
+        "id": "-aiFXiYu",
+        "paramsRef": 32,
+        "variants": [
+          {
+            "id": "default",
+            "paramsRef": 32
+          }
+        ]
+      },
+      {
+        "id": "1R8Cl5F1",
+        "paramsRef": 33,
+        "variants": [
+          {
+            "id": "default",
+            "paramsRef": 33
+          }
+        ]
+      },
+      {
+        "id": "sWu1ADHn",
+        "paramsRef": 34,
+        "variants": [
+          {
+            "id": "default",
+            "paramsRef": 34
+          }
+        ]
+      },
+      {
+        "id": "xm8khBeV",
+        "paramsRef": 22,
+        "variants": [
+          {
+            "id": "default",
+            "paramsRef": 22
+          }
+        ]
+      },
+      {
+        "id": "Cb33RQgn",
+        "paramsRef": 35,
+        "variants": [
+          {
+            "id": "default",
+            "paramsRef": 35
+          }
+        ]
+      },
+      {
+        "id": "pWulPJnY",
+        "paramsRef": 36,
+        "variants": [
+          {
+            "id": "default",
+            "paramsRef": 36
+          }
+        ]
+      },
+      {
+        "id": "4wsQjmEv",
+        "paramsRef": 37,
+        "variants": [
+          {
+            "id": "default",
+            "paramsRef": 37
+          }
+        ]
+      },
+      {
+        "id": "922uvlNn",
+        "paramsRef": 38,
+        "variants": [
+          {
+            "id": "default",
+            "paramsRef": 38
+          }
+        ]
+      },
+      {
+        "id": "iIOMlftz",
+        "paramsRef": 39,
+        "variants": [
+          {
+            "id": "default",
+            "paramsRef": 39
+          }
+        ]
+      },
+      {
+        "id": "LAlsB92Q",
+        "paramsRef": 40,
+        "variants": [
+          {
+            "id": "default",
+            "paramsRef": 40
+          }
+        ]
+      }
+    ],
+    "comfyTemplateContext": {
+      "parameterSets": [
+        [
+          {
+            "key": "129.noise_seed"
+          },
+          {
+            "key": "138.value"
+          },
+          {
+            "key": "145.lora_name"
+          },
+          {
+            "key": "145.strength_model"
+          },
+          {
+            "key": "149.image"
+          },
+          {
+            "key": "150.image"
+          },
+          {
+            "key": "151.image"
+          },
+          {
+            "key": "152.image"
+          },
+          {
+            "key": "153.image"
+          }
+        ],
+        [
+          {
+            "key": "49.image"
+          },
+          {
+            "key": "50.image"
+          },
+          {
+            "key": "51.image"
+          },
+          {
+            "key": "53.lora_name"
+          },
+          {
+            "key": "53.strength_model"
+          },
+          {
+            "key": "397.seed"
+          },
+          {
+            "key": "400.lora_name"
+          },
+          {
+            "key": "400.strength_model"
+          }
+        ],
+        [
+          {
+            "key": "4.prompt"
+          },
+          {
+            "key": "6.seed"
+          }
+        ],
+        [
+          {
+            "key": "5.image"
+          },
+          {
+            "key": "6.image"
+          },
+          {
+            "key": "8.prompt"
+          },
+          {
+            "key": "11.noise_seed"
+          },
+          {
+            "key": "18.lora_name"
+          },
+          {
+            "key": "18.strength_model"
+          }
+        ],
+        [
+          {
+            "key": "5.image"
+          },
+          {
+            "key": "8.prompt"
+          },
+          {
+            "key": "11.noise_seed"
+          },
+          {
+            "key": "18.lora_name"
+          },
+          {
+            "key": "18.strength_model"
+          }
+        ],
+        [
+          {
+            "key": "4.frame_rate"
+          }
+        ],
+        [
+          {
+            "key": "10.lora_name"
+          },
+          {
+            "key": "10.strength_model"
+          },
+          {
+            "key": "13.text"
+          },
+          {
+            "key": "14.text"
+          },
+          {
+            "key": "16.seed"
+          }
+        ],
+        [
+          {
+            "key": "10.lora_name"
+          },
+          {
+            "key": "10.strength_model"
+          },
+          {
+            "key": "12.text"
+          },
+          {
+            "key": "13.text"
+          },
+          {
+            "key": "15.seed"
+          }
+        ],
+        [
+          {
+            "key": "6.seed"
+          },
+          {
+            "key": "10.image"
+          },
+          {
+            "key": "13.prompt"
+          },
+          {
+            "key": "13.rewrite_seed"
+          },
+          {
+            "key": "14.lora_name"
+          },
+          {
+            "key": "14.strength_model"
+          }
+        ],
+        [
+          {
+            "key": "54.seed"
+          },
+          {
+            "key": "55.text"
+          },
+          {
+            "key": "109.seed"
+          }
+        ],
+        [
+          {
+            "key": "85.image"
+          },
+          {
+            "key": "86.text"
+          },
+          {
+            "key": "126.noise_seed"
+          }
+        ],
+        [
+          {
+            "key": "76.image"
+          },
+          {
+            "key": "sg0_67.text"
+          },
+          {
+            "key": "sg0_73.noise_seed"
+          },
+          {
+            "key": "sg0_131.strength_model"
+          }
+        ],
+        [
+          {
+            "key": "5.image"
+          },
+          {
+            "key": "14.text"
+          },
+          {
+            "key": "36.noise_seed"
+          },
+          {
+            "key": "51.lora_name"
+          },
+          {
+            "key": "51.strength_model"
+          }
+        ],
+        [
+          {
+            "key": "4.noise_seed"
+          },
+          {
+            "key": "25.image"
+          },
+          {
+            "key": "29.lora_name"
+          },
+          {
+            "key": "29.strength_model"
+          },
+          {
+            "key": "31.text"
+          }
+        ],
+        [
+          {
+            "key": "85.seed"
+          },
+          {
+            "key": "87.lora_name"
+          },
+          {
+            "key": "87.strength_model"
+          },
+          {
+            "key": "90.image"
+          }
+        ],
+        [
+          {
+            "key": "qa-text"
+          }
+        ],
+        [
+          {
+            "key": "470.image"
+          },
+          {
+            "key": "sg0_479.value"
+          },
+          {
+            "key": "sg0_500.prompt"
+          },
+          {
+            "key": "sg0_500.sampling_mode.seed"
+          },
+          {
+            "key": "sg0_504.noise_seed"
+          }
+        ],
+        [
+          {
+            "key": "sg0_452.prompt"
+          },
+          {
+            "key": "sg0_458.seed"
+          }
+        ],
+        [
+          {
+            "key": "sg0_471.prompt"
+          },
+          {
+            "key": "sg0_471.sampling_mode.seed"
+          },
+          {
+            "key": "sg0_475.value"
+          },
+          {
+            "key": "sg0_488.noise_seed"
+          }
+        ],
+        [
+          {
+            "key": "4.transparent"
+          },
+          {
+            "key": "9.aspect_ratio"
+          },
+          {
+            "key": "9.resolution"
+          },
+          {
+            "key": "13.enabled"
+          },
+          {
+            "key": "13.task"
+          },
+          {
+            "key": "14.lora_name"
+          }
+        ],
+        [
+          {
+            "key": "3.seed"
+          },
+          {
+            "key": "5.height"
+          },
+          {
+            "key": "5.width"
+          },
+          {
+            "key": "6.text"
+          }
+        ],
+        [
+          {
+            "key": "2.system_prompt"
+          },
+          {
+            "key": "33.value"
+          }
+        ],
+        [
+          {
+            "key": "1.seed"
+          }
+        ],
+        [
+          {
+            "key": "6.seed"
+          },
+          {
+            "key": "10.image"
+          },
+          {
+            "key": "13.prompt"
+          },
+          {
+            "key": "13.rewrite_seed"
+          }
+        ],
+        [
+          {
+            "key": "4.text"
+          },
+          {
+            "key": "8.seed"
+          }
+        ],
+        [
+          {
+            "key": "4.text"
+          },
+          {
+            "key": "7.width"
+          },
+          {
+            "key": "7.height"
+          },
+          {
+            "key": "7.batch_size"
+          },
+          {
+            "key": "8.seed"
+          }
+        ],
+        [
+          {
+            "key": "4.image"
+          },
+          {
+            "key": "10.value"
+          },
+          {
+            "key": "16.seed"
+          }
+        ],
+        [
+          {
+            "key": "3.seed"
+          },
+          {
+            "key": "6.text"
+          },
+          {
+            "key": "7.text"
+          }
+        ],
+        [
+          {
+            "key": "11.noise_seed"
+          },
+          {
+            "key": "12.noise_seed"
+          },
+          {
+            "key": "16.text"
+          },
+          {
+            "key": "18.text"
+          }
+        ],
+        [
+          {
+            "key": "7.text"
+          },
+          {
+            "key": "9.seed"
+          },
+          {
+            "key": "23.image"
+          }
+        ],
+        [],
+        [
+          {
+            "key": "10.seed"
+          },
+          {
+            "key": "13.image"
+          }
+        ],
+        [
+          {
+            "key": "123.image"
+          },
+          {
+            "key": "128.seed"
+          }
+        ],
+        [
+          {
+            "key": "128.seed"
+          }
+        ],
+        [
+          {
+            "key": "2.seed"
+          },
+          {
+            "key": "33.value"
+          }
+        ],
+        [
+          {
+            "key": "sg0_38.seed"
+          }
+        ],
+        [
+          {
+            "key": "59.seed"
+          },
+          {
+            "key": "80.seed"
+          }
+        ],
+        [
+          {
+            "key": "76.image"
+          },
+          {
+            "key": "81.image"
+          },
+          {
+            "key": "sg0_105.noise_seed"
+          },
+          {
+            "key": "sg0_87.text"
+          }
+        ],
+        [
+          {
+            "key": "76.image"
+          },
+          {
+            "key": "sg0_67.text"
+          },
+          {
+            "key": "sg0_73.noise_seed"
+          }
+        ],
+        [
+          {
+            "key": "10.resolution"
+          }
+        ],
+        [
+          {
+            "key": "123.image"
+          },
+          {
+            "key": "142.scale_by"
+          }
+        ]
+      ],
+      "references": "模板及分支的paramsRef索引parameterSets；数组顺序及每个key完整保留，缺省未提供目录不猜测参数。"
+    },
+    "assets": [
+      {
+        "id": "X1pdSrw3Ur",
+        "kind": "image",
+        "name": "超清放大_866×866",
+        "nodeId": "agent_80Nbxygzxk1A1z_upscale_4k",
+        "attemptId": "35c2fce1-ff47-4407-8785-8170b1c5d912"
+      },
+      {
+        "id": "b6siYNRHiD",
+        "kind": "vector",
+        "name": "Agent 智能矢量",
+        "nodeId": "agent_80Nbxygzxk1A1z_vectorize_original",
+        "attemptId": "2187cbb3-6041-4e62-a73c-64a7815e03c0"
+      }
+    ],
+    "nodes": [
+      {
+        "id": "agent_80Nbxygzxk1A1z_upscale_4k",
+        "type": "enhanceLocal",
+        "name": "以原图为唯一来源，执行免费本地放大。启动前核实画布 tPpbzq4r 的已选节点 n_SzwFfDSl 可读取，所选结果与快照签名 6081357e5dbddd1e:905956 一致，并锁定该来源；核验失败则停止。保持原始比例，输出最长边 3840 像素；若原图最长边已达到或超过 3840，停止此步骤，不缩小、不改用付费服务。验收实际尺寸、比例和线条完整性，保留原图。"
+      },
+      {
+        "id": "agent_80Nbxygzxk1A1z_vectorize_original",
+        "type": "vectorize",
+        "name": "以同一原图为唯一来源，执行免费本地智能矢量化。启动前核实画布 tPpbzq4r 的已选节点 n_SzwFfDSl 可读取，所选结果与快照签名 6081357e5dbddd1e:905956 一致，并锁定该来源；核验失败则停止。生成真实可编辑的 SVG 矢量路径，核对路径非空、不是嵌入位图冒充矢量，并检查线条与原图的一致性；保留原图。"
+      }
+    ]
+  },
+  "textReader": {
+    "id": "goal.read_output",
+    "risk": "read",
+    "category": "read",
+    "costClass": "none",
+    "description": "只分段读取当前原任务最新已完成attempt的文字正文；图片、矢量、视频和音频没有正文，请查看证据中的尺寸、文件和检查结果。offset从0开始；complete仅为结果字段，不能作为输入；结果complete=false时不能宣称完整读取。",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "taskId",
+        "attemptId"
+      ],
+      "properties": {
+        "taskId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "attemptId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "length": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8000
+        }
+      }
+    }
+  },
+  "run": {
+    "applied": true,
+    "applying": false,
+    "assumptions": [
+      "当前唯一选中的图片节点 n_SzwFfDSl 是待处理线稿；实际可读取性和快照签名仍须在执行前核验。",
+      "4K 按保持原始比例、最长边为 3840 像素处理；若原图最长边已达到或超过该值，放大步骤停止，不作缩小。"
+    ],
+    "boardId": "tPpbzq4r",
+    "contentPolicy": {
+      "referenceAssetIds": [],
+      "source": "请建立一个持续自主创作任务，由你调度合适的子代理实际完成，并在当前画布上实时呈现以下成果：1）把当前画布上已有的那张线稿图用免费本地放大到4K（只用本地放大，不要付费）；2）把同一张原图转成智能矢量；3）全部完成后用真实排版工具把整个画布整理成三个分区：原图、放大、矢量。\n\nAgent补充执行要点（不得覆盖上面的原始需求及禁止约束）：\n在同一持久任务内自主调度合适的可用子代理和技能，实际执行并将进度及成果呈现在当前画布：先核实并锁定画布上的线稿原图，保留原图；以该原图为唯一来源，分别进行免费本地放大和智能矢量化。放大仅使用本地免费能力，保持原始比例，最长边达到约3840像素，不使用付费服务；矢量化生成可编辑的真实矢量路径，不以位图冒充矢量。两项成果均实际完成后，调用真实画布排版能力 canvas.arrange，使用 board 和本任务真实 runId，依据交付要求整理为「原图、放大、矢量」三个有序分区，保留既有内容。如原图无法唯一确定或所需能力不可用，停止受影响步骤并如实说明，不虚报完成或擅自改用付费放大。",
+      "version": 1
+    },
+    "contextSignatures": {
+      "n_SzwFfDSl": "6081357e5dbddd1e:905956"
+    },
+    "conversationId": "yBwiO_oT4-mcWWlmp-",
+    "createdAt": 1794332460400,
+    "elapsedMs": 83454,
+    "events": [
+      {
+        "at": 1794332460400,
+        "id": "qxYrDztcRvGeYgoo",
+        "message": "开始目标解析；这一步调用已配置对话模型，费用未知",
+        "type": "planner"
+      },
+      {
+        "at": 1794332531755,
+        "id": "3mwaRON21aJxNSYX",
+        "message": "已规划以同一原图为来源的免费本地放大和智能矢量化两个并行任务，保留原图及画布既有内容。两项成果尚待实际执行和验收。当前可输出的节点类型不包含画布排版：两项均完成后，须由后续总控使用当前 board 和本次真实 runId 实际调用 canvas.arrange，整理为「原图、放大、矢量」三个有序分区；若该能力不可用，应如实报告排版未完成。",
+        "type": "planner"
+      },
+      {
+        "at": 1794332531913,
+        "id": "ntMtwFmiJ2XsRWCc",
+        "message": "已通过一次撤销事务建立 2 个原生节点",
+        "type": "canvas"
+      },
+      {
+        "at": 1794332532068,
+        "id": "3d3ee9ea-002a-44da-8770-0db710703224",
+        "message": "按依赖开始执行；进度以实际任务状态为准",
+        "type": "scheduler"
+      },
+      {
+        "at": 1794332532336,
+        "id": "915efcef-f4ae-4354-8ae9-e1bc144b43bb",
+        "message": "已持久化提交意图",
+        "taskId": "upscale_4k",
+        "type": "scheduler"
+      },
+      {
+        "at": 1794332532413,
+        "id": "7f0d857b-6cd7-40b7-aa8e-59acbc96ab44",
+        "message": "已持久化提交意图",
+        "taskId": "vectorize_original",
+        "type": "scheduler"
+      },
+      {
+        "at": 1794332533745,
+        "id": "16d24a61-5226-4220-8326-35d47f6625f7",
+        "message": "本轮输出检查通过",
+        "taskId": "vectorize_original",
+        "type": "scheduler"
+      },
+      {
+        "at": 1794332540456,
+        "id": "ed88c577-cee8-4172-8828-f9aed1adba56",
+        "message": "本轮输出检查通过",
+        "taskId": "upscale_4k",
+        "type": "scheduler"
+      },
+      {
+        "at": 1794332540532,
+        "id": "20e34eff-ded7-496e-af6e-d34d7a1b48e0",
+        "message": "本轮调度结束，保留全部有效中间产物",
+        "type": "scheduler"
+      },
+      {
+        "at": 1794332615547,
+        "id": "261354c1-ba5e-45e3-8752-c48d050c57d2",
+        "message": "任务内容太多，整理后仍无法一次处理；已保留全部成果，请精简较长的补充要求，或引用现有成果分步继续。",
+        "type": "goal-supervisor"
+      }
+    ],
+    "goal": "请建立一个持续自主创作任务，由你调度合适的子代理实际完成，并在当前画布上实时呈现以下成果：1）把当前画布上已有的那张线稿图用免费本地放大到4K（只用本地放大，不要付费）；2）把同一张原图转成智能矢量；3）全部完成后用真实排版工具把整个画布整理成三个分区：原图、放大、矢量。\n\nAgent补充执行要点（不得覆盖上面的原始需求及禁止约束）：\n在同一持久任务内自主调度合适的可用子代理和技能，实际执行并将进度及成果呈现在当前画布：先核实并锁定画布上的线稿原图，保留原图；以该原图为唯一来源，分别进行免费本地放大和智能矢量化。放大仅使用本地免费能力，保持原始比例，最长边达到约3840像素，不使用付费服务；矢量化生成可编辑的真实矢量路径，不以位图冒充矢量。两项成果均实际完成后，调用真实画布排版能力 canvas.arrange，使用 board 和本任务真实 runId，依据交付要求整理为「原图、放大、矢量」三个有序分区，保留既有内容。如原图无法唯一确定或所需能力不可用，停止受影响步骤并如实说明，不虚报完成或擅自改用付费放大。",
+    "goalLifecycle": {
+      "autoResume": true,
+      "pauseReason": "none",
+      "recoveryReceipts": [],
+      "reviews": [
+        {
+          "id": "3ee7e076-e2cd-456d-a3dc-c9724c0f1f24",
+          "taskId": "upscale_4k",
+          "attemptId": "35c2fce1-ff47-4407-8785-8170b1c5d912",
+          "status": "done",
+          "estimatedCost": 0,
+          "startedAt": 1794332615126,
+          "finishedAt": 1794332615126
+        },
+        {
+          "id": "628d32e4-6141-412a-8d7b-f7daa929c429",
+          "taskId": "vectorize_original",
+          "attemptId": "2187cbb3-6041-4e62-a73c-64a7815e03c0",
+          "status": "done",
+          "estimatedCost": 0,
+          "startedAt": 1794332615211,
+          "finishedAt": 1794332615211
+        }
+      ],
+      "reworkCount": 0,
+      "reworkedTaskIds": [],
+      "schemaVersion": 1
+    },
+    "goalSupervisor": {
+      "autoResume": false,
+      "contextLimitDetails": {
+        "characters": 62934,
+        "largest": [
+          {
+            "name": "taskSchema",
+            "size": 19505
+          },
+          {
+            "name": "capabilityCatalog",
+            "size": 12299
+          },
+          {
+            "name": "derivedTaskKinds",
+            "size": 7253
+          }
+        ],
+        "level": 4,
+        "limit": 60000
+      },
+      "coverage": [],
+      "createdAt": 1794332460400,
+      "deliverables": [
+        {
+          "id": "full-goal",
+          "kind": "goal",
+          "minCount": 1,
+          "required": true,
+          "source": "original-goal",
+          "sourceText": "请建立一个持续自主创作任务，由你调度合适的子代理实际完成，并在当前画布上实时呈现以下成果：1）把当前画布上已有的那张线稿图用免费本地放大到4K（只用本地放大，不要付费）；2）把同一张原图转成智能矢量；3）全部完成后用真实排版工具把整个画布整理成三个分区：原图、放大、矢量。\n\nAgent补充执行要点（不得覆盖上面的原始需求及禁止约束）：\n在同一持久任务内自主调度合适的可用子代理和技能，实际执行并将进度及成果呈现在当前画布：先核实并锁定画布上的线稿原图，保留原图；以该原图为唯一来源，分别进行免费本地放大和智能矢量化。放大仅使用本地免费能力，保持原始比例，最长边达到约3840像素，不使用付费服务；矢量化生成可编辑的真实矢量路径，不以位图冒充矢量。两项成果均实际完成后，调用真实画布排版能力 canvas.arrange，使用 board 和本任务真实 runId，依据交付要求整理为「原图、放大、矢量」三个有序分区，保留既有内容。如原图无法唯一确定或所需能力不可用，停止受影响步骤并如实说明，不虚报完成或擅自改用付费放大。",
+          "title": "逐项复核完整原始目标"
+        },
+        {
+          "id": "images",
+          "kind": "image",
+          "minCount": 1,
+          "required": true,
+          "source": "original-goal",
+          "sourceText": "并在当前画布上实时呈现以下成果：1）把当前画布上已有的那张线稿图用免费本地放大到4K（只用本地放大",
+          "title": "并在当前画布上实时呈现以下成果：1）把当前画布上已有的那张线稿图用免费本地放大到4K（只用本地放大"
+        },
+        {
+          "id": "derived-2",
+          "kind": "image",
+          "minCount": 1,
+          "required": true,
+          "source": "original-goal",
+          "sourceText": "并在当前画布上实时呈现以下成果：1）把当前画布上已有的那张线稿图用免费本地放大到4K（只用本地放大",
+          "title": "并在当前画布上实时呈现以下成果：1）把当前画布上已有的那张线稿图用免费本地放大到4K（只用本地放大"
+        },
+        {
+          "id": "derived-4",
+          "kind": "image",
+          "minCount": 1,
+          "required": true,
+          "source": "original-goal",
+          "sourceText": "3）全部完成后用真实排版工具把整个画布整理成三个分区：原图、放大、矢量",
+          "title": "3）全部完成后用真实排版工具把整个画布整理成三个分区：原图、放大、矢量"
+        },
+        {
+          "id": "layout-4",
+          "kind": "layout",
+          "minCount": 1,
+          "required": true,
+          "scope": "board",
+          "source": "original-goal",
+          "sourceText": "3）全部完成后用真实排版工具把整个画布整理成三个分区：原图、放大、矢量",
+          "title": "3）全部完成后用真实排版工具把整个画布整理成三个分区：原图、放大、矢量"
+        },
+        {
+          "id": "derived-9",
+          "kind": "image",
+          "minCount": 1,
+          "required": true,
+          "source": "original-goal",
+          "sourceText": "分别进行免费本地放大和智能矢量化",
+          "title": "分别进行免费本地放大和智能矢量化"
+        },
+        {
+          "id": "derived-10",
+          "kind": "image",
+          "minCount": 1,
+          "required": true,
+          "source": "original-goal",
+          "sourceText": "放大仅使用本地免费能力",
+          "title": "放大仅使用本地免费能力"
+        },
+        {
+          "id": "derived-14",
+          "kind": "image",
+          "minCount": 1,
+          "required": true,
+          "source": "original-goal",
+          "sourceText": "矢量化生成可编辑的真实矢量路径",
+          "title": "矢量化生成可编辑的真实矢量路径"
+        },
+        {
+          "id": "layout-17",
+          "kind": "layout",
+          "minCount": 1,
+          "required": true,
+          "scope": "task",
+          "source": "original-goal",
+          "sourceText": "调用真实画布排版能力 canvas.arrange",
+          "title": "调用真实画布排版能力 canvas.arrange"
+        },
+        {
+          "id": "derived-19",
+          "kind": "image",
+          "minCount": 1,
+          "required": true,
+          "source": "original-goal",
+          "sourceText": "依据交付要求整理为「原图、放大、矢量」三个有序分区",
+          "title": "依据交付要求整理为「原图、放大、矢量」三个有序分区"
+        },
+        {
+          "id": "derived-23",
+          "kind": "image",
+          "minCount": 1,
+          "required": true,
+          "source": "original-goal",
+          "sourceText": "不虚报完成或擅自改用付费放大",
+          "title": "不虚报完成或擅自改用付费放大"
+        },
+        {
+          "id": "delivery",
+          "kind": "delivery",
+          "minCount": 1,
+          "required": true,
+          "source": "original-goal",
+          "sourceText": "请建立一个持续自主创作任务，由你调度合适的子代理实际完成，并在当前画布上实时呈现以下成果：1）把当前画布上已有的那张线稿图用免费本地放大到4K（只用本地放大，不要付费）；2）把同一张原图转成智能矢量；3）全部完成后用真实排版工具把整个画布整理成三个分区：原图、放大、矢量。\n\nAgent补充执行要点（不得覆盖上面的原始需求及禁止约束）：\n在同一持久任务内自主调度合适的可用子代理和技能，实际执行并将进度及成果呈现在当前画布：先核实并锁定画布上的线稿原图，保留原图；以该原图为唯一来源，分别进行免费本地放大和智能矢量化。放大仅使用本地免费能力，保持原始比例，最长边达到约3840像素，不使用付费服务；矢量化生成可编辑的真实矢量路径，不以位图冒充矢量。两项成果均实际完成后，调用真实画布排版能力 canvas.arrange，使用 board 和本任务真实 runId，依据交付要求整理为「原图、放大、矢量」三个有序分区，保留既有内容。如原图无法唯一确定或所需能力不可用，停止受影响步骤并如实说明，不虚报完成或擅自改用付费放大。",
+          "title": "真实产物和原图库交付记录"
+        },
+        {
+          "id": "req-extra-1",
+          "kind": "goal",
+          "minCount": 1,
+          "required": true,
+          "scope": "task",
+          "source": "original-goal",
+          "sourceText": "请建立一个持续自主创作任务",
+          "title": "在同一持久任务内自主推进完整创作目标"
+        },
+        {
+          "id": "req-extra-2",
+          "kind": "goal",
+          "minCount": 1,
+          "required": true,
+          "scope": "task",
+          "source": "original-goal",
+          "sourceText": "在同一持久任务内自主调度合适的可用子代理和技能",
+          "title": "自主调度合适的可用子代理和技能实际执行"
+        },
+        {
+          "id": "req-extra-3",
+          "kind": "delivery",
+          "minCount": 1,
+          "required": true,
+          "scope": "board",
+          "source": "original-goal",
+          "sourceText": "实际执行并将进度及成果呈现在当前画布：先核实并锁定画布上的线稿原图",
+          "title": "实际执行，并在当前画布实时呈现进度和成果"
+        },
+        {
+          "id": "req-extra-4",
+          "kind": "goal",
+          "minCount": 1,
+          "required": true,
+          "scope": "board",
+          "source": "original-goal",
+          "sourceText": "实际执行并将进度及成果呈现在当前画布：先核实并锁定画布上的线稿原图",
+          "title": "先核实并锁定画布上的线稿原图，保留原图"
+        },
+        {
+          "id": "req-extra-5",
+          "kind": "image",
+          "minCount": 1,
+          "required": true,
+          "scope": "task",
+          "source": "original-goal",
+          "sourceText": "以该原图为唯一来源",
+          "title": "放大和矢量化均以同一张已锁定原图为唯一来源"
+        },
+        {
+          "id": "req-extra-6",
+          "kind": "image",
+          "minCount": 1,
+          "required": true,
+          "scope": "task",
+          "source": "original-goal",
+          "sourceText": "保持原始比例",
+          "title": "放大结果保持原图比例"
+        },
+        {
+          "id": "req-extra-7",
+          "kind": "image",
+          "minCount": 1,
+          "required": true,
+          "scope": "task",
+          "source": "original-goal",
+          "sourceText": "最长边达到约3840像素",
+          "title": "实际放大结果的最长边达到约 3840 像素"
+        },
+        {
+          "id": "req-extra-8",
+          "kind": "image",
+          "minCount": 1,
+          "required": true,
+          "scope": "task",
+          "source": "original-goal",
+          "sourceText": "不以位图冒充矢量",
+          "title": "矢量成果包含真实可编辑路径，不以位图冒充矢量"
+        },
+        {
+          "id": "req-extra-9",
+          "kind": "layout",
+          "minCount": 1,
+          "required": true,
+          "scope": "board",
+          "source": "original-goal",
+          "sourceText": "两项成果均实际完成后",
+          "title": "两项成果均实际完成后再执行画布排版"
+        },
+        {
+          "id": "req-extra-10",
+          "kind": "layout",
+          "minCount": 1,
+          "required": true,
+          "scope": "board",
+          "source": "original-goal",
+          "sourceText": "使用 board 和本任务真实 runId",
+          "title": "排版使用 board 范围和本任务真实 runId"
+        },
+        {
+          "id": "req-extra-11",
+          "kind": "layout",
+          "minCount": 1,
+          "required": true,
+          "scope": "board",
+          "source": "original-goal",
+          "sourceText": "保留既有内容",
+          "title": "整理画布时保留既有内容"
+        },
+        {
+          "id": "req-extra-12",
+          "kind": "goal",
+          "minCount": 1,
+          "required": true,
+          "scope": "task",
+          "source": "original-goal",
+          "sourceText": "如原图无法唯一确定或所需能力不可用",
+          "title": "原图无法唯一确定或能力不可用时停止受影响步骤并如实说明"
+        }
+      ],
+      "enabled": true,
+      "lastDecisionFingerprint": "{\"action\":\"decompose\",\"requirements\":[{\"id\":\"req-extra-1\",\"kind\":\"goal\",\"minCount\":1,\"required\":true,\"scope\":\"task\",\"source\":\"original-goal\",\"sourceText\":\"请建立一个持续自主创作任务\",\"title\":\"在同一持久任务内自主推进完整创作目标\"},{\"id\":\"req-extra-2\",\"kind\":\"goal\",\"minCount\":1,\"required\":true,\"scope\":\"task\",\"source\":\"original-goal\",\"sourceText\":\"在同一持久任务内自主调度合适的可用子代理和技能\",\"title\":\"自主调度合适的可用子代理和技能实际执行\"},{\"id\":\"req-extra-3\",\"kind\":\"delivery\",\"minCount\":1,\"required\":true,\"scope\":\"board\",\"source\":\"original-goal\",\"sourceText\":\"实际执行并将进度及成果呈现在当前画布：先核实并锁定画布上的线稿原图\",\"title\":\"实际执行，并在当前画布实时呈现进度和成果\"},{\"id\":\"req-extra-4\",\"kind\":\"goal\",\"minCount\":1,\"required\":true,\"scope\":\"board\",\"source\":\"original-goal\",\"sourceText\":\"实际执行并将进度及成果呈现在当前画布：先核实并锁定画布上的线稿原图\",\"title\":\"先核实并锁定画布上的线稿原图，保留原图\"},{\"id\":\"req-extra-5\",\"kind\":\"image\",\"minCount\":1,\"required\":true,\"scope\":\"task\",\"source\":\"original-goal\",\"sourceText\":\"以该原图为唯一来源\",\"title\":\"放大和矢量化均以同一张已锁定原图为唯一来源\"},{\"id\":\"req-extra-6\",\"kind\":\"image\",\"minCount\":1,\"required\":true,\"scope\":\"task\",\"source\":\"original-goal\",\"sourceText\":\"保持原始比例\",\"title\":\"放大结果保持原图比例\"},{\"id\":\"req-extra-7\",\"kind\":\"image\",\"minCount\":1,\"required\":true,\"scope\":\"task\",\"source\":\"original-goal\",\"sourceText\":\"最长边达到约3840像素\",\"title\":\"实际放大结果的最长边达到约 3840 像素\"},{\"id\":\"req-extra-8\",\"kind\":\"image\",\"minCount\":1,\"required\":true,\"scope\":\"task\",\"source\":\"original-goal\",\"sourceText\":\"不以位图冒充矢量\",\"title\":\"矢量成果包含真实可编辑路径，不以位图冒充矢量\"},{\"id\":\"req-extra-9\",\"kind\":\"layout\",\"minCount\":1,\"required\":true,\"scope\":\"board\",\"source\":\"original-goal\",\"sourceText\":\"两项成果均实际完成后\",\"title\":\"两项成果均实际完成后再执行画布排版\"},{\"id\":\"req-extra-10\",\"kind\":\"layout\",\"minCount\":1,\"required\":true,\"scope\":\"board\",\"source\":\"original-goal\",\"sourceText\":\"使用 board 和本任务真实 runId\",\"title\":\"排版使用 board 范围和本任务真实 runId\"},{\"id\":\"req-extra-11\",\"kind\":\"layout\",\"minCount\":1,\"required\":true,\"scope\":\"board\",\"source\":\"original-goal\",\"sourceText\":\"保留既有内容\",\"title\":\"整理画布时保留既有内容\"},{\"id\":\"req-extra-12\",\"kind\":\"goal\",\"minCount\":1,\"required\":true,\"scope\":\"task\",\"source\":\"original-goal\",\"sourceText\":\"如原图无法唯一确定或所需能力不可用\",\"title\":\"原图无法唯一确定或能力不可用时停止受影响步骤并如实说明\"}]}",
+      "lastProgressFingerprint": "[[\"upscale_4k\",\"succeeded\",\"29c3df41a0b8d675:1496\",[\"X1pdSrw3Ur\"],[[\"35c2fce1-ff47-4407-8785-8170b1c5d912\",\"done\"]],null],[\"vectorize_original\",\"succeeded\",\"8b6903a6f6ee7e22:70462\",[\"b6siYNRHiD\"],[[\"2187cbb3-6041-4e62-a73c-64a7815e03c0\",\"done\"]],null]]",
+      "manifestFrozen": true,
+      "maxRounds": 16,
+      "modelKey": "codex-membership::codex-chat",
+      "modelsSignature": "c9a442b7b6f37e6d:4259",
+      "originalGoal": "请建立一个持续自主创作任务，由你调度合适的子代理实际完成，并在当前画布上实时呈现以下成果：1）把当前画布上已有的那张线稿图用免费本地放大到4K（只用本地放大，不要付费）；2）把同一张原图转成智能矢量；3）全部完成后用真实排版工具把整个画布整理成三个分区：原图、放大、矢量。\n\nAgent补充执行要点（不得覆盖上面的原始需求及禁止约束）：\n在同一持久任务内自主调度合适的可用子代理和技能，实际执行并将进度及成果呈现在当前画布：先核实并锁定画布上的线稿原图，保留原图；以该原图为唯一来源，分别进行免费本地放大和智能矢量化。放大仅使用本地免费能力，保持原始比例，最长边达到约3840像素，不使用付费服务；矢量化生成可编辑的真实矢量路径，不以位图冒充矢量。两项成果均实际完成后，调用真实画布排版能力 canvas.arrange，使用 board 和本任务真实 runId，依据交付要求整理为「原图、放大、矢量」三个有序分区，保留既有内容。如原图无法唯一确定或所需能力不可用，停止受影响步骤并如实说明，不虚报完成或擅自改用付费放大。",
+      "pauseReason": "error",
+      "phase": "stopped",
+      "receipts": [
+        {
+          "estimatedCost": 0,
+          "finishedAt": 1794332614836,
+          "id": "d0625732-033c-4559-9a4f-d94be016550c",
+          "model": "codex-membership::codex-chat",
+          "request": {
+            "system": "MOMO_GOAL_DECISION_PROTOCOL:2\n",
+            "user": ""
+          },
+          "responseText": "{\"action\":\"decompose\",\"requirements\":[{\"id\":\"req-extra-1\",\"kind\":\"goal\",\"minCount\":1,\"required\":true,\"scope\":\"task\",\"source\":\"original-goal\",\"sourceText\":\"请建立一个持续自主创作任务\",\"title\":\"在同一持久任务内自主推进完整创作目标\"},{\"id\":\"req-extra-2\",\"kind\":\"goal\",\"minCount\":1,\"required\":true,\"scope\":\"task\",\"source\":\"original-goal\",\"sourceText\":\"在同一持久任务内自主调度合适的可用子代理和技能\",\"title\":\"自主调度合适的可用子代理和技能实际执行\"},{\"id\":\"req-extra-3\",\"kind\":\"delivery\",\"minCount\":1,\"required\":true,\"scope\":\"board\",\"source\":\"original-goal\",\"sourceText\":\"实际执行并将进度及成果呈现在当前画布：先核实并锁定画布上的线稿原图\",\"title\":\"实际执行，并在当前画布实时呈现进度和成果\"},{\"id\":\"req-extra-4\",\"kind\":\"goal\",\"minCount\":1,\"required\":true,\"scope\":\"board\",\"source\":\"original-goal\",\"sourceText\":\"实际执行并将进度及成果呈现在当前画布：先核实并锁定画布上的线稿原图\",\"title\":\"先核实并锁定画布上的线稿原图，保留原图\"},{\"id\":\"req-extra-5\",\"kind\":\"image\",\"minCount\":1,\"required\":true,\"scope\":\"task\",\"source\":\"original-goal\",\"sourceText\":\"以该原图为唯一来源\",\"title\":\"放大和矢量化均以同一张已锁定原图为唯一来源\"},{\"id\":\"req-extra-6\",\"kind\":\"image\",\"minCount\":1,\"required\":true,\"scope\":\"task\",\"source\":\"original-goal\",\"sourceText\":\"保持原始比例\",\"title\":\"放大结果保持原图比例\"},{\"id\":\"req-extra-7\",\"kind\":\"image\",\"minCount\":1,\"required\":true,\"scope\":\"task\",\"source\":\"original-goal\",\"sourceText\":\"最长边达到约3840像素\",\"title\":\"实际放大结果的最长边达到约 3840 像素\"},{\"id\":\"req-extra-8\",\"kind\":\"image\",\"minCount\":1,\"required\":true,\"scope\":\"task\",\"source\":\"original-goal\",\"sourceText\":\"不以位图冒充矢量\",\"title\":\"矢量成果包含真实可编辑路径，不以位图冒充矢量\"},{\"id\":\"req-extra-9\",\"kind\":\"layout\",\"minCount\":1,\"required\":true,\"scope\":\"board\",\"source\":\"original-goal\",\"sourceText\":\"两项成果均实际完成后\",\"title\":\"两项成果均实际完成后再执行画布排版\"},{\"id\":\"req-extra-10\",\"kind\":\"layout\",\"minCount\":1,\"required\":true,\"scope\":\"board\",\"source\":\"original-goal\",\"sourceText\":\"使用 board 和本任务真实 runId\",\"title\":\"排版使用 board 范围和本任务真实 runId\"},{\"id\":\"req-extra-11\",\"kind\":\"layout\",\"minCount\":1,\"required\":true,\"scope\":\"board\",\"source\":\"original-goal\",\"sourceText\":\"保留既有内容\",\"title\":\"整理画布时保留既有内容\"},{\"id\":\"req-extra-12\",\"kind\":\"goal\",\"minCount\":1,\"required\":true,\"scope\":\"task\",\"source\":\"original-goal\",\"sourceText\":\"如原图无法唯一确定或所需能力不可用\",\"title\":\"原图无法唯一确定或能力不可用时停止受影响步骤并如实说明\"}],\"summary\":\"逐条分解完整原始需求；保留既有交付清单，仅补充缺失的过程、来源、规格、排版顺序及阻断要求。\"}",
+          "round": 1,
+          "startedAt": 1794332540695,
+          "status": "accepted"
+        }
+      ],
+      "reworkCount": 0,
+      "reworkedTaskIds": [],
+      "round": 1,
+      "schemaVersion": 1,
+      "stopReason": "任务内容太多，整理后仍无法一次处理；已保留全部成果，请精简较长的补充要求，或引用现有成果分步继续。",
+      "toolReceipts": [],
+      "updatedAt": 1794332615547
+    },
+    "id": "agent_80Nbxygzxk1A1z",
+    "limits": {
+      "allowUnknownCost": false,
+      "maxCalls": 24,
+      "maxCost": 0,
+      "maxParallel": 2,
+      "maxRetries": 1,
+      "perModelParallel": 2,
+      "timeoutMs": 3600000
+    },
+    "mode": "autonomous",
+    "modelsSignature": "c9a442b7b6f37e6d:4259",
+    "planningCalls": 2,
+    "questions": [],
+    "revision": 1,
+    "schemaVersion": 1,
+    "sourceMessageId": "0LCKC4Sc8-",
+    "status": "needs_review",
+    "summary": "逐条分解完整原始需求；保留既有交付清单，仅补充缺失的过程、来源、规格、排版顺序及阻断要求。",
+    "tasks": [
+      {
+        "agent": "production",
+        "attempts": [
+          {
+            "assetIds": [
+              "X1pdSrw3Ur"
+            ],
+            "derived": {
+              "assets": [
+                {
+                  "assetId": "X1pdSrw3Ur",
+                  "height": 866,
+                  "kind": "image",
+                  "path": "<local-assets>/1794332540231_08JFkH.png",
+                  "sha256": "30888c588add1fb3e549a386da0a61d6175e0cab8a9d3b4dc8dde74655a59e4c",
+                  "width": 866
+                }
+              ],
+              "attemptId": "35c2fce1-ff47-4407-8785-8170b1c5d912",
+              "boardId": "tPpbzq4r",
+              "checks": [
+                {
+                  "evidence": "本轮登记 1 项主派生产物；数量须与本轮输出一致且类型匹配",
+                  "passed": true,
+                  "rule": "derived-registration"
+                },
+                {
+                  "evidence": "原节点生产门禁通过",
+                  "passed": true,
+                  "rule": "derived-production"
+                },
+                {
+                  "evidence": "读取本轮原节点输出与实际文件",
+                  "passed": true,
+                  "rule": "derived-output"
+                },
+                {
+                  "evidence": "目标 866×866 / 实际 866×866",
+                  "passed": true,
+                  "rule": "derived-dimensions"
+                },
+                {
+                  "evidence": "已放大：原图849×849 → 输出866×866",
+                  "passed": true,
+                  "rule": "derived-upscale"
+                },
+                {
+                  "evidence": "原节点生产门禁：passed",
+                  "passed": true,
+                  "rule": "derived-quality-gate"
+                },
+                {
+                  "evidence": "实际方式：local，未发现方式退回",
+                  "passed": true,
+                  "rule": "derived-fallback"
+                }
+              ],
+              "costClass": "free-local",
+              "engine": "local",
+              "inputNodeIds": [
+                "n_SzwFfDSl"
+              ],
+              "inputSignature": "71258f119ba493a1:906767",
+              "kind": "enhanceLocal",
+              "nodeId": "agent_80Nbxygzxk1A1z_upscale_4k",
+              "outputFingerprint": "29c3df41a0b8d675:1496",
+              "runId": "agent_80Nbxygzxk1A1z",
+              "schemaVersion": 1,
+              "sourceTaskIds": [],
+              "taskId": "upscale_4k"
+            },
+            "estimatedCost": 0,
+            "finishedAt": 1794332540456,
+            "id": "35c2fce1-ff47-4407-8785-8170b1c5d912",
+            "model": "local",
+            "outputFingerprint": "29c3df41a0b8d675:1496",
+            "previousOutputFingerprint": "5465b8255971e3:2",
+            "signature": "71258f119ba493a1:906767",
+            "startedAt": 1794332532336,
+            "status": "done"
+          }
+        ],
+        "contentReviewPending": false,
+        "data": {
+          "contentMode": "illustration",
+          "engine": "local",
+          "factor": 1.02,
+          "preset": "balanced"
+        },
+        "dependsOn": [],
+        "goal": "以原图为唯一来源，执行免费本地放大。启动前核实画布 tPpbzq4r 的已选节点 n_SzwFfDSl 可读取，所选结果与快照签名 6081357e5dbddd1e:905956 一致，并锁定该来源；核验失败则停止。保持原始比例，输出最长边 3840 像素；若原图最长边已达到或超过 3840，停止此步骤，不缩小、不改用付费服务。验收实际尺寸、比例和线条完整性，保留原图。",
+        "id": "upscale_4k",
+        "inputSignature": "71258f119ba493a1:906767",
+        "inputs": [
+          "n_SzwFfDSl"
+        ],
+        "kind": "enhanceLocal",
+        "nodeId": "agent_80Nbxygzxk1A1z_upscale_4k",
+        "outputAssetIds": [
+          "X1pdSrw3Ur"
+        ],
+        "outputFingerprint": "29c3df41a0b8d675:1496",
+        "priority": 50,
+        "quality": [
+          {
+            "evidence": "由本轮严格单步执行器返回，未采用节点旧 done",
+            "passed": true,
+            "rule": "fresh-output"
+          },
+          {
+            "evidence": "本轮登记 1 项主派生产物；数量须与本轮输出一致且类型匹配",
+            "passed": true,
+            "rule": "derived-registration"
+          },
+          {
+            "evidence": "原节点生产门禁通过",
+            "passed": true,
+            "rule": "derived-production"
+          },
+          {
+            "evidence": "读取本轮原节点输出与实际文件",
+            "passed": true,
+            "rule": "derived-output"
+          },
+          {
+            "evidence": "目标 866×866 / 实际 866×866",
+            "passed": true,
+            "rule": "derived-dimensions"
+          },
+          {
+            "evidence": "已放大：原图849×849 → 输出866×866",
+            "passed": true,
+            "rule": "derived-upscale"
+          },
+          {
+            "evidence": "原节点生产门禁：passed",
+            "passed": true,
+            "rule": "derived-quality-gate"
+          },
+          {
+            "evidence": "实际方式：local，未发现方式退回",
+            "passed": true,
+            "rule": "derived-fallback"
+          }
+        ],
+        "skills": [
+          "builtin-agent-quality-review"
+        ],
+        "status": "succeeded"
+      },
+      {
+        "agent": "production",
+        "attempts": [
+          {
+            "assetIds": [
+              "b6siYNRHiD"
+            ],
+            "derived": {
+              "assets": [
+                {
+                  "assetId": "b6siYNRHiD",
+                  "height": 849,
+                  "kind": "vector",
+                  "path": "<local-assets>/1794332533419_0W1l_m.svg",
+                  "sha256": "51f4a2e93723ee7895c60eb9b835f7060d142b1fa740dc043a3a7e961cb007f0",
+                  "width": 849
+                }
+              ],
+              "attemptId": "2187cbb3-6041-4e62-a73c-64a7815e03c0",
+              "boardId": "tPpbzq4r",
+              "checks": [
+                {
+                  "evidence": "本轮登记 1 项主派生产物；数量须与本轮输出一致且类型匹配",
+                  "passed": true,
+                  "rule": "derived-registration"
+                },
+                {
+                  "evidence": "原节点生产门禁通过",
+                  "passed": true,
+                  "rule": "derived-production"
+                },
+                {
+                  "evidence": "读取本轮原节点输出与实际文件",
+                  "passed": true,
+                  "rule": "derived-output"
+                },
+                {
+                  "evidence": "实际SVG文件与节点SVG正文一致",
+                  "passed": true,
+                  "rule": "derived-svg"
+                },
+                {
+                  "evidence": "原节点 35 路径 / SVG 35 个几何对象",
+                  "passed": true,
+                  "rule": "derived-objects"
+                },
+                {
+                  "evidence": "原回评 通过；评分 0.9082025515594356",
+                  "passed": true,
+                  "rule": "derived-vector-review"
+                },
+                {
+                  "evidence": "SVG实际尺寸 849×849",
+                  "passed": true,
+                  "rule": "derived-dimensions"
+                }
+              ],
+              "costClass": "free-local",
+              "engine": "vectorize",
+              "inputNodeIds": [
+                "n_SzwFfDSl"
+              ],
+              "inputSignature": "2cffd71f2cd8647b:906734",
+              "kind": "vectorize",
+              "nodeId": "agent_80Nbxygzxk1A1z_vectorize_original",
+              "objects": 35,
+              "outputFingerprint": "8b6903a6f6ee7e22:70462",
+              "qualityScore": 0.9082025515594356,
+              "runId": "agent_80Nbxygzxk1A1z",
+              "schemaVersion": 1,
+              "sourceTaskIds": [],
+              "taskId": "vectorize_original"
+            },
+            "estimatedCost": 0,
+            "finishedAt": 1794332533745,
+            "id": "2187cbb3-6041-4e62-a73c-64a7815e03c0",
+            "model": "vectorize",
+            "outputFingerprint": "8b6903a6f6ee7e22:70462",
+            "previousOutputFingerprint": "5465b8255971e3:2",
+            "signature": "2cffd71f2cd8647b:906734",
+            "startedAt": 1794332532413,
+            "status": "done"
+          }
+        ],
+        "contentReviewPending": false,
+        "data": {
+          "colorMode": "auto",
+          "colorPrecision": 0,
+          "filterSpeckle": 0,
+          "geometry": false,
+          "hierarchical": "stacked",
+          "pathPrecision": 2,
+          "preset": "line-art",
+          "quality": "balanced"
+        },
+        "dependsOn": [],
+        "goal": "以同一原图为唯一来源，执行免费本地智能矢量化。启动前核实画布 tPpbzq4r 的已选节点 n_SzwFfDSl 可读取，所选结果与快照签名 6081357e5dbddd1e:905956 一致，并锁定该来源；核验失败则停止。生成真实可编辑的 SVG 矢量路径，核对路径非空、不是嵌入位图冒充矢量，并检查线条与原图的一致性；保留原图。",
+        "id": "vectorize_original",
+        "inputSignature": "2cffd71f2cd8647b:906734",
+        "inputs": [
+          "n_SzwFfDSl"
+        ],
+        "kind": "vectorize",
+        "nodeId": "agent_80Nbxygzxk1A1z_vectorize_original",
+        "outputAssetIds": [
+          "b6siYNRHiD"
+        ],
+        "outputFingerprint": "8b6903a6f6ee7e22:70462",
+        "priority": 50,
+        "quality": [
+          {
+            "evidence": "由本轮严格单步执行器返回，未采用节点旧 done",
+            "passed": true,
+            "rule": "fresh-output"
+          },
+          {
+            "evidence": "本轮登记 1 项主派生产物；数量须与本轮输出一致且类型匹配",
+            "passed": true,
+            "rule": "derived-registration"
+          },
+          {
+            "evidence": "原节点生产门禁通过",
+            "passed": true,
+            "rule": "derived-production"
+          },
+          {
+            "evidence": "读取本轮原节点输出与实际文件",
+            "passed": true,
+            "rule": "derived-output"
+          },
+          {
+            "evidence": "实际SVG文件与节点SVG正文一致",
+            "passed": true,
+            "rule": "derived-svg"
+          },
+          {
+            "evidence": "原节点 35 路径 / SVG 35 个几何对象",
+            "passed": true,
+            "rule": "derived-objects"
+          },
+          {
+            "evidence": "原回评 通过；评分 0.9082025515594356",
+            "passed": true,
+            "rule": "derived-vector-review"
+          },
+          {
+            "evidence": "SVG实际尺寸 849×849",
+            "passed": true,
+            "rule": "derived-dimensions"
+          }
+        ],
+        "skills": [
+          "builtin-agent-quality-review"
+        ],
+        "status": "succeeded"
+      }
+    ],
+    "updatedAt": 1794332615625
+  },
+  "board": {
+    "nodes": [
+      {
+        "id": "n_SzwFfDSl",
+        "type": "image",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "data": {
+          "name": "P19验收线稿",
+          "src": "momoblob:7ea6876d12a7e2cf48b9d7d5e1d0702d3ed34b87",
+          "status": "done",
+          "title": "P19验收线稿"
+        }
+      },
+      {
+        "id": "agent_80Nbxygzxk1A1z_upscale_4k",
+        "type": "enhanceLocal",
+        "position": {
+          "x": 820,
+          "y": 100
+        },
+        "data": {
+          "name": "以原图为唯一来源，执行免费本地放大。启动前核实画布 tPpbzq4r 的已选节点 n_SzwFfDSl 可读取，所选结果与快照签名 6081357e5dbddd1e:905956 一致，并锁定该来源；核验失败则停止。保持原始比例，输出最长边 3840 像素；若原图最长边已达到或超过 3840，停止此步骤，不缩小、不改用付费服务。验收实际尺寸、比例和线条完整性，保留原图。",
+          "status": "done"
+        }
+      },
+      {
+        "id": "agent_80Nbxygzxk1A1z_vectorize_original",
+        "type": "vectorize",
+        "position": {
+          "x": 820,
+          "y": 400
+        },
+        "data": {
+          "name": "以同一原图为唯一来源，执行免费本地智能矢量化。启动前核实画布 tPpbzq4r 的已选节点 n_SzwFfDSl 可读取，所选结果与快照签名 6081357e5dbddd1e:905956 一致，并锁定该来源；核验失败则停止。生成真实可编辑的 SVG 矢量路径，核对路径非空、不是嵌入位图冒充矢量，并检查线条与原图的一致性；保留原图。",
+          "status": "done"
+        }
+      },
+      {
+        "id": "agent_80Nbxygzxk1A1z_quality",
+        "type": "note",
+        "position": {
+          "x": 1220,
+          "y": 100
+        },
+        "data": {
+          "name": "Agent 质量与交付报告",
+          "status": "idle"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e_6v-d1HTK",
+        "source": "n_SzwFfDSl",
+        "target": "agent_80Nbxygzxk1A1z_upscale_4k",
+        "sourceHandle": "out",
+        "targetHandle": "in"
+      },
+      {
+        "id": "e_rCtsXZ2X",
+        "source": "n_SzwFfDSl",
+        "target": "agent_80Nbxygzxk1A1z_vectorize_original",
+        "sourceHandle": "out",
+        "targetHandle": "in"
+      }
+    ]
+  }
+}

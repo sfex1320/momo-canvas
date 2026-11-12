@@ -32,7 +32,8 @@ export function nodePreviewMedia(node: { type?: string; data: unknown }): NodePr
     case "videoGen":
     case "videoDub":
     case "videoEnhance": return single(d.resultUrl, "video");
-    case "imageGen": return results();
+    case "imageGen":
+    case "imageEdit": return results() ?? single(d.result);
     case "comfy": return results() ?? results(d.videoResults, "video");
     case "relight":
     case "multiAngle": {
@@ -48,6 +49,10 @@ export function nodePreviewMedia(node: { type?: string; data: unknown }): NodePr
       if (source(d.result)) return single(d.result);
       const images = Array.isArray(d.slides)
         ? imageList(d.slides.map(slide => slide && typeof slide === "object" ? slide.img : undefined)) : [];
+      return images.length ? { src: images[0], kind: "image", images } : null;
+    }
+    case "storyboard": {
+      const images = Array.isArray(d.shots) ? imageList(d.shots.map(shot => shot?.img)) : [];
       return images.length ? { src: images[0], kind: "image", images } : null;
     }
     case "charCard": {

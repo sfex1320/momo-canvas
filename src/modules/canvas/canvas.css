@@ -2579,7 +2579,10 @@
   font-weight: inherit;
 }
 .group-node .gn-title small { flex-shrink: 0; font-size: inherit; }
-.group-node .gn-hint { color: var(--text-3); font-size: 10.5px; font-weight: 400; white-space: nowrap; }
+.group-node .gn-hint { color: var(--text-3); font-size: 10.5px; font-weight: 400; white-space: nowrap; opacity: 0; visibility: hidden; transition: opacity var(--t-fast); }
+.group-node:hover .gn-hint,
+.group-node.sel .gn-hint,
+.group-node:focus-within .gn-hint { opacity: 1; visibility: visible; }
 /* 组工具条共用节点的玻璃胶囊、尺寸与位移动效，仅补组的显隐条件。 */
 .group-node:hover .gn-actions,
 .group-node.sel .gn-actions,

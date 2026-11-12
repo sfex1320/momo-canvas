@@ -1,7 +1,7 @@
 import type { AppNode } from '../types';
 type Link = { id?: string; source: string; target: string };
-export type WorkbenchNodePatch = { id: string; position?: { x: number; y: number }; name?: string; parentId?: string };
-export type WorkbenchTransaction = { patches: WorkbenchNodePatch[]; groups?: AppNode[] };
+export type WorkbenchNodePatch = { id: string; position?: { x: number; y: number }; name?: string; parentId?: string | null; size?: { width: number; height: number } };
+export type WorkbenchTransaction = { patches: WorkbenchNodePatch[]; groups?: AppNode[]; removeGroupIds?: string[] };
 export type CanvasLayoutRequest = { scope: 'board' | 'selection' | 'task'; nodeIds?: string[]; direction?: 'LR' | 'TB'; gap?: number; names?: Record<string, string>; groupTitle?: string };
 const stable = (v: unknown) => JSON.stringify(v, (_k, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).filter(([,v]) => v !== undefined).sort(([a], [b]) => a.localeCompare(b))) : x);
 /** 完整快照用于同步CAS；不向模型返回节点正文。 */
@@ -19,21 +19,30 @@ export function canvasNodeSize(n: AppNode, nodes: readonly AppNode[] = [], path 
 export function workbenchNodeFixed(n: AppNode): boolean {
   return n.draggable === false || n.data.locked === true || n.data.fixed === true || n.data.layoutLocked === true || ['running','queued','pending','submitting'].includes(String(n.data.status)) || !!n.data.layerGroup || !!n.data.posterJob || !!n.data.posterLayerId || !!n.data.elemMeta || !!n.data.posterText || !!n.data.storyOrder;
 }
+/** 仅排版创建的普通外壳可复用/解散；特殊组即使沿用此前 ID 也不认领。 */
+export const isWorkbenchLayoutGroup = (n: AppNode): boolean => n.type === 'group' && n.id.startsWith('layout_') && !n.data.layerGroup && !n.data.frameless && !n.data.artboard && !n.data.posterJob && !n.data.storyOrder;
 const finitePosition = (p: {x:number;y:number}) => Number.isFinite(p.x) && Number.isFinite(p.y) && Math.abs(p.x) <= 1e8 && Math.abs(p.y) <= 1e8;
 /** 校验和构造先完成，Store随后只提交一次，不出现半写。 */
-export function materializeWorkbenchTransaction(nodes: readonly AppNode[], _edges: readonly Link[], t: WorkbenchTransaction): AppNode[] {
+export function materializeWorkbenchTransaction(nodes: readonly AppNode[], edges: readonly Link[], t: WorkbenchTransaction): AppNode[] {
   const byId = new Map(nodes.map(n => [n.id,n]));
   if (byId.size !== nodes.length || !Array.isArray(t.patches) || new Set(t.patches.map(p=>p.id)).size !== t.patches.length) throw Error('节点或补丁ID重复');
   const groups = t.groups ?? [];
   if (new Set(groups.map(g=>g.id)).size !== groups.length || groups.some(g => byId.has(g.id) || g.type !== 'group' || g.parentId || !finitePosition(g.position) || !positive(g.width) || !positive(g.height))) throw Error('分区组无效');
   const patch = new Map(t.patches.map(p=>[p.id,p]));
-  for (const p of t.patches) {
-    const node = byId.get(p.id); if (!node || workbenchNodeFixed(node) || p.position && !finitePosition(p.position) || p.name !== undefined && (!p.name.trim() || p.name.length > 200) || p.parentId && !groups.some(g=>g.id===p.parentId)) throw Error('节点已固定、在途或布局补丁无效');
+  const removed = new Set(t.removeGroupIds ?? []);
+  if (removed.size !== (t.removeGroupIds?.length ?? 0) || [...removed].some(id => !byId.has(id) || !isWorkbenchLayoutGroup(byId.get(id)!) || patch.has(id)) || edges.some(e => removed.has(e.source) || removed.has(e.target))) throw Error('仅可解散没有端口连线的自动分区');
+  for (const n of nodes) if (n.parentId && removed.has(n.parentId) && !removed.has(n.id) && (!patch.has(n.id) || !Object.prototype.hasOwnProperty.call(patch.get(n.id), 'parentId') || patch.get(n.id)!.parentId && removed.has(patch.get(n.id)!.parentId!))) throw Error('解散分区必须同时保留并安置全部成员');
+  for (const p of [...t.patches, ...[...removed].map(id => ({id}) as WorkbenchNodePatch)]) {
+    const node = byId.get(p.id), parent = p.parentId ? byId.get(p.parentId) : undefined;
+    if (!node || workbenchNodeFixed(node) || p.position && !finitePosition(p.position) || p.name !== undefined && (!p.name.trim() || p.name.length > 200) || p.parentId !== undefined && p.parentId !== null && (!p.parentId || removed.has(p.parentId) || !groups.some(g=>g.id===p.parentId) && (!parent || !isWorkbenchLayoutGroup(parent) || workbenchNodeFixed(parent))) || p.size && (!isWorkbenchLayoutGroup(node) || !positive(p.size.width) || !positive(p.size.height))) throw Error('节点已固定、在途或布局补丁无效');
+    const destinationAncestors=new Set([node.id]);for(let id=parent?.id;id;id=byId.get(id)?.parentId){const destination=byId.get(id);if(!destination||destinationAncestors.has(id))throw Error('目标父组缺失或成环');destinationAncestors.add(id);if(workbenchNodeFixed(destination))throw Error('目标父组具有固定位置语义');}
     const ancestors=new Set([node.id]);for(let parent=node.parentId;parent;){const ancestor=byId.get(parent);if(!ancestor||ancestors.has(parent))throw Error('父组缺失或成环');ancestors.add(parent);if(workbenchNodeFixed(ancestor))throw Error('父组具有固定位置语义');parent=ancestor.parentId;}
     for(const child of nodes)if(workbenchNodeFixed(child)){const seen=new Set<string>();for(let parent=child.parentId;parent;parent=byId.get(parent)?.parentId){if(seen.has(parent))throw Error('父组层级成环');seen.add(parent);if(parent===node.id)throw Error('组内包含固定或在途节点');}}
   }
-  const updated=nodes.map(n=>{const p=patch.get(n.id);return !p?n:{...n,...(p.position?{position:{...p.position}}:{}),...(p.parentId?{parentId:p.parentId}:{}),...(p.name!==undefined?{data:{...n.data,[n.type==='group'?'title':'name']:p.name}}:{})};});
-  return [...groups,...updated];
+  const updated=nodes.filter(n=>!removed.has(n.id)).map(n=>{const p=patch.get(n.id);if(!p)return n;const next={...n,...(p.position?{position:{...p.position}}:{}),...(p.parentId?{parentId:p.parentId}:{}),...(p.name!==undefined?{data:{...n.data,[n.type==='group'?'title':'name']:p.name}}:{}),...(p.size?{width:p.size.width,height:p.size.height,style:{...n.style,...p.size},...(n.measured?{measured:{...n.measured,...p.size}}:{})}:{})};if(p.parentId===null)delete next.parentId;return next;});
+  const result=[...groups,...updated], finalById=new Map(result.map(n=>[n.id,n]));
+  for(const n of result){const seen=new Set([n.id]);for(let parent=n.parentId;parent;parent=finalById.get(parent)?.parentId){if(seen.has(parent)||finalById.get(parent)?.type!=='group')throw Error('分区父组缺失或成环');seen.add(parent);}}
+  return result;
 }
 export function planCanvasLayout(nodes: readonly AppNode[], edges: readonly Link[], q: CanvasLayoutRequest) {
   if(nodes.length>2000)throw Error('画布过大，请选定本次区域');

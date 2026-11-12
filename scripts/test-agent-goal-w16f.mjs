@@ -24,11 +24,13 @@ let checks=0;
 const kinds=api.agentPlanJsonSchema().properties.tasks.items.anyOf.map(v=>v.properties.kind.const);
 for(const [goal,questions,excluded]of [
  ['写剧本',[],[]],
- ['不要生成图片。写剧本',[],['imageGen','comfy']],
+ ['不要生成图片。写剧本',[],['imageGen','comfy','relight','multiAngle','parts','storyboard','ecomImage','charCard','creativePreset']],
  ['不要生成视频。写剧本',[],['videoGen','comfy']],
- ['不要生成图片。不要生成视频。写剧本',[],['imageGen','videoGen','comfy','enhanceLocal','vectorize']],
- ['写剧本',[{text:'限制？',answer:'不要生成图片或视频'}],['imageGen','videoGen','comfy','enhanceLocal','vectorize']],
- ['不要生成图片',[{text:'限制？',answer:'不要生成视频'}],['imageGen','videoGen','comfy','enhanceLocal','vectorize']],
+ ['不要生成图片。不要生成视频。写剧本',[],['imageGen','videoGen','comfy','enhanceLocal','vectorize','imageEdit','videoEnhance','videoDub','sceneComposite','relight','multiAngle','parts','storyboard','ecomImage','charCard','creativePreset']],
+ ['写剧本',[{text:'限制？',answer:'不要生成图片或视频'}],['imageGen','videoGen','comfy','enhanceLocal','vectorize','imageEdit','videoEnhance','videoDub','sceneComposite','relight','multiAngle','parts','storyboard','ecomImage','charCard','creativePreset']],
+ ['不要生成图片',[{text:'限制？',answer:'不要生成视频'}],['imageGen','videoGen','comfy','enhanceLocal','vectorize','imageEdit','videoEnhance','videoDub','sceneComposite','relight','multiAngle','parts','storyboard','ecomImage','charCard','creativePreset']],
+ ['不要生成音频。写剧本',[],['audioGen']],
+ ['不要生成图片。不要生成视频。不要生成音频。写剧本',[],['imageGen','videoGen','comfy','enhanceLocal','vectorize','imageEdit','videoEnhance','videoDub','sceneComposite','relight','multiAngle','parts','storyboard','ecomImage','charCard','creativePreset','audioGen']],
  ['写剧本',[{text:'不要生成图片或视频？'}],[]],
  ['不要把图片降到1K，请生成图片和视频',[],[]],
 ]){
@@ -37,7 +39,8 @@ for(const [goal,questions,excluded]of [
  for(const kind of ['enhanceLocal','vectorize']){const draft={id:'new-'+kind,goal:'处理原图',kind,data:kind==='enhanceLocal'?{target:'4k'}:{},inputs:['source'],dependsOn:[],agent:'production',skills:[]};if(excluded.includes(kind))assert.throws(()=>api.appendAgentGoalPlan(r,[draft],['source']),/明确禁止该媒体生成/);else assert.equal(api.appendAgentGoalPlan(r,[draft],['source']).at(-1).kind,kind);checks++;}
  globalThis.__w16fRun=r;const observed=api.createAgentGoalSupervisorPorts(r.id,10000).observation(r).derivedTaskKinds;
  for(const kind of ['enhanceLocal','vectorize']){assert.equal(Object.hasOwn(observed,kind),!excluded.includes(kind),'观测目录 '+goal+' '+kind);checks++;}
- assert.equal(Object.hasOwn(observed,'dependency'),!excluded.includes('enhanceLocal'));checks++;
+ const allowedDerived=kinds.some(kind=>!['prompt','note','llmText','imageGen','videoGen','comfy'].includes(kind)&&!excluded.includes(kind));
+ assert.equal(Object.hasOwn(observed,'dependency'),allowedDerived);checks++;
  assert.deepEqual(r,before);checks++;
 }
 const goal='写剧本并生成3张角色参考图',r={schemaVersion:1,id:'role',boardId:'board',conversationId:'conversation',goal,revision:1,tasks:[],questions:[],goalSupervisor:api.createAgentGoalState(goal,'chat::local','model-signature')};

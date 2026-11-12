@@ -1,9 +1,11 @@
+import { agentTaskNodeKind, isAgentMultiStage } from './multiStepPolicy';
 import type { AgentRuntimeRun, AgentRuntimeTask, AppNode } from '../types';
 import { agentFingerprint as fp } from './fingerprint';
 import { agentTextSourceFromLedger } from './textRepairSources';
 import { readReusedAssetReceipt, reuseHashBytes } from './reusedAssetEvidence';
-import { canvasNodeSize } from './canvasLayout';
+import { canvasNodeSize, isWorkbenchLayoutGroup } from './canvasLayout';
 import { isAgentTaskDisposed } from './taskDisposition';
+import { agentDerivedOutputKind } from './derivedCapabilities/index';
 import { isAgentDerivedKind } from './derivedTask';
 import { agentDerivedEvidenceCurrent, agentDerivedNodeOutputFingerprint } from './derivedQuality';
 import { parseFrozenSemanticSections, mapTaskToSemanticSection, isSemanticSourceSection, type FrozenSemanticSection } from './semanticSectionRequirements';
@@ -23,8 +25,8 @@ export type SemanticBoard={activeId:string;nodes:readonly AppNode[];edges:readon
 export type SemanticState={conversationId:string;board:SemanticBoard;runs:readonly AgentRuntimeRun[]};
 export type SemanticMember={nodeId:string;category:SemanticCategory;source:Record<string,unknown>};
 export type SemanticSection={category:SemanticCategory;title:string;nodeIds:string[];unitIds:string[];groupId:string;bounds:{x:number;y:number;width:number;height:number}};
-export type SemanticSectionSource={schemaVersion:1;runId:string;sourceStamp:string;originalNodeIds:string[];edgesFingerprint:string;dataFingerprint:string;text?:string;deliverableIds?:string[];unmappedNodeIds?:string[];processNodeIds?:string[]};
-export type SemanticClassification={profile:SemanticCanvasProfile;runId:string;sourceStamp:string;originalNodeIds:string[];members:SemanticMember[];reuseSources:Array<{nodeId:string;nodeSourceHash:string;source:string}>;unmet:string[];sectionDefinitions?:FrozenSemanticSection[];sectionText?:string;sectionDeliverableIds?:string[];direction?:'LR'|'TB';unmappedNodeIds?:string[]};
+export type SemanticSectionSource={schemaVersion:1;runId:string;sourceStamp:string;originalNodeIds:string[];edgesFingerprint:string;dataFingerprint:string;text?:string;deliverableIds?:string[];notes?:string[];unmappedNodeIds?:string[];processNodeIds?:string[]};
+export type SemanticClassification={profile:SemanticCanvasProfile;runId:string;sourceStamp:string;originalNodeIds:string[];members:SemanticMember[];reuseSources:Array<{nodeId:string;nodeSourceHash:string;source:string}>;unmet:string[];notes?:string[];sectionDefinitions?:FrozenSemanticSection[];sectionText?:string;sectionDeliverableIds?:string[];direction?:'LR'|'TB';unmappedNodeIds?:string[]};
 /** 自定义分区只有过程记录时，保留节点但不额外创建成果分区。 */
 export function ungroupedProcessNodeIds(c:SemanticClassification):string[]|undefined{
   if(c.profile!=='custom'||explicitOther(c.sectionDefinitions??[])||c.unmappedNodeIds?.length)return;
@@ -62,7 +64,7 @@ function approved(run:AgentRuntimeRun,task:AgentRuntimeTask,node:AppNode,a:NonNu
 export function deriveSemanticCanvasSections(state:SemanticState,runId:string,ignoreGroups:readonly string[]=[]):SemanticClassification{
   const selected=state.runs.filter(r=>r.id===runId&&r.boardId===state.board.activeId&&r.conversationId===state.conversationId);
   if(selected.length!==1)throw Error('分区目标不属于当前唯一画布/对话');
-  const run=selected[0],ignored=new Set(ignoreGroups),nodes=state.board.nodes.filter(n=>!ignored.has(n.id)),members:SemanticMember[]=[],reuseSources:SemanticClassification['reuseSources']=[],unmet:string[]=[];
+  const run=selected[0],ignored=new Set([...ignoreGroups,...state.board.nodes.filter(isWorkbenchLayoutGroup).map(n=>n.id)]),nodes=state.board.nodes.filter(n=>!ignored.has(n.id)),members:SemanticMember[]=[],reuseSources:SemanticClassification['reuseSources']=[],unmet:string[]=[];
   const profile=semanticCanvasProfile(run);if(!profile)throw Error('本原目标没有明确分区要求');
   const frozen=parseFrozenSemanticSections(run),definitions=profile==='custom'?frozen.sections:undefined;
   if(profile==='custom')unmet.push(...frozen.unmet);
@@ -82,7 +84,7 @@ export function deriveSemanticCanvasSections(state:SemanticState,runId:string,ig
         else unmet.push(`输入节点 ${node.id} 对应多个来源分区，未猜归属`);
       }
       if(owner?.r.id===runId&&!isAgentTaskDisposed(run,owner.t.id)){
-        const task=owner.t,last=task.attempts[task.attempts.length-1],derived=isAgentDerivedKind(task.kind),output=derived?agentDerivedNodeOutputFingerprint(node.data):outputFingerprint(node),text=a&&approved(run,task,node,a),media=node.type===task.kind&&task.status==='succeeded'&&!task.contentReviewPending&&last?.status==='done'&&last.outputFingerprint===output&&last.outputFingerprint===task.outputFingerprint&&(!derived||!!agentDerivedEvidenceCurrent(run,task))&&task.outputAssetIds.length>0&&same([...new Set(task.outputAssetIds)].sort(),[...new Set(last.assetIds??[])].sort())&&![...task.quality,...(last.contentChecks??[])].some(q=>!q.passed&&q.severity!=='warning'),staticText=['prompt','note'].includes(task.kind)&&node.type===task.kind&&task.status==='succeeded'&&!!task.acceptedStaticText&&task.acceptedStaticText.text===node.data.text&&task.acceptedStaticText.outputFingerprint===task.outputFingerprint&&task.outputFingerprint===outputFingerprint(node);
+        const task=owner.t,last=task.attempts[task.attempts.length-1],derived=isAgentDerivedKind(task.kind),output=derived?agentDerivedNodeOutputFingerprint(node.data):outputFingerprint(node),text=a&&approved(run,task,node,a),media=node.type===agentTaskNodeKind(task.kind)&&task.status==='succeeded'&&!task.contentReviewPending&&last?.status==='done'&&last.outputFingerprint===output&&last.outputFingerprint===task.outputFingerprint&&(!derived||!!agentDerivedEvidenceCurrent(run,task))&&task.outputAssetIds.length>0&&(isAgentMultiStage(task.kind) ? task.outputAssetIds.every(id => last.assetIds?.includes(id)) : same([...new Set(task.outputAssetIds)].sort(),[...new Set(last.assetIds??[])].sort()))&&![...task.quality,...(last.contentChecks??[])].some(q=>!q.passed&&q.severity!=='warning'),staticText=['prompt','note'].includes(task.kind)&&node.type===agentTaskNodeKind(task.kind)&&task.status==='succeeded'&&!!task.acceptedStaticText&&task.acceptedStaticText.text===node.data.text&&task.acceptedStaticText.outputFingerprint===task.outputFingerprint&&task.outputFingerprint===outputFingerprint(node);
         if(text||media||staticText){const mapping=mapTaskToSemanticSection(task,run.goalSupervisor!.deliverables,frozen),unmapped=mapping.category==='records';category=unmapped?otherCategory:mapping.category;unmet.push(...mapping.unmet);source={kind:text?'saved-model-candidate':staticText?'run-static-output':'run-media-output',runId,taskId:task.id,attemptId:last?.id,output:task.outputFingerprint,assetIds:task.outputAssetIds,deliverableIds:mapping.deliverableIds,unmapped,taskReference:fp({goal:task.goal,data:task.data}),ledger:fp(task)};}
       }
     }else if(profile==='work'){
@@ -91,7 +93,7 @@ export function deriveSemanticCanvasSections(state:SemanticState,runId:string,ig
         if(task.kind==='prompt'&&task.status==='succeeded'){category='goal';source={kind:'run-goal-definition',runId,taskId:task.id,text:fp(node.data.text)};}
         else if(a&&approved(run,task,node,a)){
           category=sink?'work':'records';const review=a.contentReviews?.[a.contentReviews.length-1];source={kind:'saved-model-candidate',runId,taskId:task.id,attemptId:a.id,request:fp(a.request),raw:fp(a.modelResponseText),body:fp(a.textOutput),signature:a.signature,output:a.outputFingerprint,status:task.status,review:review?fp(review):undefined,contract:fp(task.textContract),liveInput:fp(Object.fromEntries(['op','customMode','modelId','custom'].map(k=>[k,node.data[k]])))};
-        }else if(['comfy','imageGen','videoGen'].includes(task.kind)&&node.type===task.kind&&task.status==='succeeded'&&!task.contentReviewPending&&last?.status==='done'&&last.outputFingerprint===outputFingerprint(node)&&last.outputFingerprint===task.outputFingerprint&&task.outputAssetIds.length>0&&same([...new Set(task.outputAssetIds)].sort(),[...new Set(last.assetIds??[])].sort())&&![...task.quality,...(last.contentChecks??[])].some(q=>!q.passed&&q.severity!=='warning')&&sink){
+        }else if((['comfy','imageGen','videoGen'].includes(task.kind)||!!agentDerivedOutputKind(task.kind)&&!!agentDerivedEvidenceCurrent(run,task))&&node.type===agentTaskNodeKind(task.kind)&&task.status==='succeeded'&&!task.contentReviewPending&&last?.status==='done'&&last.outputFingerprint===(isAgentDerivedKind(task.kind)?agentDerivedNodeOutputFingerprint(node.data):outputFingerprint(node))&&last.outputFingerprint===task.outputFingerprint&&task.outputAssetIds.length>0&&(isAgentMultiStage(task.kind) ? task.outputAssetIds.every(id => last.assetIds?.includes(id)) : same([...new Set(task.outputAssetIds)].sort(),[...new Set(last.assetIds??[])].sort()))&&![...task.quality,...(last.contentChecks??[])].some(q=>!q.passed&&q.severity!=='warning')&&sink){
           category='work';source={kind:'run-media-output',runId,taskId:task.id,attemptId:last.id,output:last.outputFingerprint,assetIds:task.outputAssetIds};
         }
       }
@@ -110,8 +112,10 @@ export function deriveSemanticCanvasSections(state:SemanticState,runId:string,ig
   }
   for(const category of requiredSectionsFor(profile,definitions))if(!members.some(m=>m.category===category))unmet.push(`缺少可证明的${titles[category]}，未创建假组补数`);
   for(const category of profile==='custom'?[]:profile==='work'?['delivery']:['script','explanation'])if(members.filter(m=>m.category===category).length>1)unmet.push(`${titles[category]}不唯一，未猜采用哪一项`);
-  const originalNodeIds=nodes.map(n=>n.id).sort(),structure=nodes.map(n=>({id:n.id,type:n.type,parentId:n.parentId&&!ignored.has(n.parentId)?n.parentId:undefined})).sort((a,b)=>a.id.localeCompare(b.id));
-  return{profile,runId,sourceStamp:fp({runId,...(profile==='custom'?{frozen,deliverables:run.goalSupervisor!.deliverables}:{goal:run.goal}),boardId:state.board.activeId,conversationId:state.conversationId,structure,members:[...members].sort((a,b)=>a.nodeId.localeCompare(b.nodeId))}),originalNodeIds,members,reuseSources,unmet,...(profile==='custom'?{sectionDefinitions:definitions,sectionText:frozen.sourceText,sectionDeliverableIds:frozen.deliverableIds,direction:frozen.direction,unmappedNodeIds:members.filter(m=>m.source.unmapped===true).map(m=>m.nodeId).sort()}:frozen.sourceText?{sectionText:frozen.sourceText,sectionDeliverableIds:frozen.deliverableIds}:{})};
+  const byId=new Map(state.board.nodes.map(n=>[n.id,n]));
+  const contentParent=(node:AppNode)=>{const seen=new Set([node.id]);let p=node.parentId;while(p&&ignored.has(p)){if(seen.has(p))throw Error('分区父组层级成环');seen.add(p);p=byId.get(p)?.parentId;}return p;};
+  const originalNodeIds=nodes.map(n=>n.id).sort(),structure=nodes.map(n=>({id:n.id,type:n.type,parentId:contentParent(n)})).sort((a,b)=>a.id.localeCompare(b.id));
+  return{profile,runId,sourceStamp:fp({runId,...(profile==='custom'?{frozen,deliverables:run.goalSupervisor!.deliverables}:{goal:run.goal}),boardId:state.board.activeId,conversationId:state.conversationId,structure,members:[...members].sort((a,b)=>a.nodeId.localeCompare(b.nodeId))}),originalNodeIds,members,reuseSources,unmet,...(frozen.notes?.length?{notes:frozen.notes}:{}),...(profile==='custom'?{sectionDefinitions:definitions,sectionText:frozen.sourceText,sectionDeliverableIds:frozen.deliverableIds,direction:frozen.direction,unmappedNodeIds:members.filter(m=>m.source.unmapped===true).map(m=>m.nodeId).sort()}:frozen.sourceText?{sectionText:frozen.sourceText,sectionDeliverableIds:frozen.deliverableIds}:{})};
 }
 /** 真实哈希仍异步核对，最后await后须同步重读scope/source/CAS。 */
 export async function assertSemanticReuseSources(c:SemanticClassification,signal:AbortSignal,assertCurrent:()=>void){for(const r of c.reuseSources){signal.throwIfAborted();if(await reuseHashBytes(new TextEncoder().encode(r.source))!==r.nodeSourceHash)throw Error('复用图片源哈希已变，不能用旧回执分区');assertCurrent();}signal.throwIfAborted();assertCurrent();}
@@ -130,7 +134,7 @@ export function verifySemanticCanvasSections(state:SemanticState,runId:string,ro
     if(boxes.some((a,i)=>boxes.some((b,j)=>i<j&&semanticBoxesOverlap(a,b))))return false;
     if(boxes.length&&!boxes.every(b=>b.x>=Math.max(...sections.map(s=>s.bounds.x+s.bounds.width)))&&!boxes.every(b=>b.y>=Math.max(...sections.map(s=>s.bounds.y+s.bounds.height))))return false;
   }else if(c.profile==='custom'&&!sections.some(s=>s.category==='records')&&(ungroupedProcessNodeIds(c)?.length??0)>0)return false;
-  if(stamp.edgesFingerprint!==fp(state.board.edges)||stamp.dataFingerprint!==fp(nodes.filter(n=>!groupIds.includes(n.id)).map(n=>({id:n.id,data:n.data})).sort((a,b)=>a.id.localeCompare(b.id))))return false;for(const category of required)if(!sections.some(r=>r.category===category))return false;
+  if(stamp.edgesFingerprint!==fp(state.board.edges)||stamp.dataFingerprint!==fp(nodes.filter(n=>!groupIds.includes(n.id)&&!isWorkbenchLayoutGroup(n)).map(n=>({id:n.id,data:n.data})).sort((a,b)=>a.id.localeCompare(b.id))))return false;for(const category of required)if(!sections.some(r=>r.category===category))return false;
   for(const row of sections){if(!Object.prototype.hasOwnProperty.call(titles,row.category)||row.title!==titles[row.category])return false;
     const group=nodes.find(n=>n.id===row.groupId);if(!group||group.type!=='group'||group.parentId||group.data.title!==row.title||!same(semanticWorldBounds(group,nodes),row.bounds))return false;
     const expected=c.members.filter(m=>m.category===row.category).map(m=>m.nodeId).sort();if(row.category!=='records'&&!same([...row.nodeIds].sort(),expected))return false;

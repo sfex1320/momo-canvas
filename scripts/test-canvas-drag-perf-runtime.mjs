@@ -48,7 +48,9 @@ for(let i=0;i<57;i++){const kind=kinds[i%kinds.length],id=kind+'-'+Math.floor(i/
 // 三类组各有四个成员；拖动 group-0 中的 image-1，另一个组不应更新。
 for(let i=0;i<12;i++){const n=nodes.find(n=>n.id==='image-'+i)||nodes.filter(n=>n.type==='imageGen')[i-9];if(!n)continue;n.parentId='group-'+Math.floor(i/4);n.position={x:30+(i%2)*500,y:90+Math.floor(i%4/2)*400};}
 const edges=[];for(let i=0;i<8;i++)for(const kind of ['imageGen','multiAngle','relight','director'])edges.push({id:'edge-'+kind+i,source:'image-'+i,target:kind+'-'+i,sourceHandle:'out',targetHandle:'in'});
-useBoard.setState({activeId:'drag-board',loaded:false,nodes,edges,boards:{'drag-board':{meta:{id:'drag-board',name:'60 节点隔离画布',createdAt:1,updatedAt:1},nodes,edges}},archived:{}});
+// 任务账本会先初始化画布；先完成真实 initOnce，避免空存储把注入的 60 节点覆盖掉。
+await useBoard.getState().init();
+useBoard.setState({activeId:'drag-board',loaded:true,order:['drag-board'],nodes,edges,boards:{'drag-board':{meta:{id:'drag-board',name:'60 节点隔离画布',createdAt:1,updatedAt:1},nodes,edges}},archived:{}});
 await loadAgentRuns();await loadCanvasPlans();useUi.setState({assetLibOpen:false,agentOpen:false,genPanelSuppressed:true});
 const task={id:'task-image',nodeId:'imageGen-0',kind:'imageGen',status:'succeeded',goal:'隔离任务',dependsOn:[],inputs:[],attempts:[],outputAssetIds:[],quality:[]};
 const run={schemaVersion:1,id:'drag-run',boardId:'drag-board',revision:1,applied:true,status:'succeeded',mode:'manual',goal:'隔离拖动回归',tasks:[task],summary:'隔离订阅样例',questions:[],events:[],limits:{allowUnknownCost:false,maxCalls:0,maxCost:0},requirements:[],qualityNotes:[]};

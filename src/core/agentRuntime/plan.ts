@@ -1,8 +1,12 @@
-import { AGENT_DERIVED_FIELDS, agentDerivedFieldSchema, isAgentDerivedKind, validateAgentDerivedData, validateAgentDerivedSources, assertAgentSeedvrAvailable, resolveAgentEnhanceTarget, type AgentSeedvrAvailability } from "./derivedTask";
+import { AGENT_DERIVED_FIELDS, agentDerivedFieldSchema, isAgentDerivedKind, validateAgentDerivedData, validateAgentDerivedSources, type AgentSeedvrAvailability } from "./derivedTask";
+import { getAgentDerivedCapability } from './derivedCapabilities/index';
 import { AGENT_IMAGE_MAX_COUNT } from "../imageCount";
 import { pendingAgentImageRequests, recoverAgentImageRequests } from "./imageRequestLedger";
 import type { AgentPlanDraft, AgentRole, AgentRuntimeRun, AgentTaskDraft, AgentTaskKind } from "../types";
+import type { AgentValidationMode } from './validationMode';
 import { recoverAgentGoalRuns } from "./goalPlan";
+import { agentEnhanceRequirements, assertAgentEnhanceRequirement } from './enhanceRequirement';
+import { assertAgentEnhancePlanCoverage } from './enhanceRequirementEvidence';
 
 export const AGENT_ROLES: Record<AgentRole, string> = { supervisor: "总协调", planner: "规划", creative: "创意", script: "编剧", storyboard: "分镜", production: "素材生产", quality: "质检", repair: "修复" };
 export const AGENT_FIELDS: Record<AgentTaskKind, string[]> = {
@@ -30,17 +34,15 @@ export function agentPlanJsonSchema(skillIds?: string[], contextIds?: string[]):
   const variants = Object.entries(AGENT_FIELDS).map(([kind, fields]) => ({ type: "object", additionalProperties: false,
     required: ["id", "goal", "kind", "data", "dependsOn", "inputs", "agent", "skills"],
     properties: { id: { type: "string", pattern: "^[A-Za-z][A-Za-z0-9_-]*$" }, goal: text, kind: { const: kind }, dependsOn: kind === "prompt" || kind === "note" ? { ...ids, maxItems: 0 } : ids, inputs: kind === "prompt" || kind === "note" ? { ...ids, maxItems: 0 } : inputs, agent: { enum: Object.keys(AGENT_ROLES) }, skills: { ...ids, maxItems: 6 }, priority: { type: "integer", minimum: 0, maximum: 100 },
-      data: { type: "object", additionalProperties: false, required: kind === "prompt" || kind === "note" ? ["text"] : kind === "llmText" ? ["op"] : kind === "videoGen" ? ["duration"] : kind === "comfy" ? ["templateId"] : [],
+      data: { type: "object", additionalProperties: false, required: getAgentDerivedCapability(kind)?.requiredFields ?? (kind === "prompt" || kind === "note" ? ["text"] : kind === "llmText" ? ["op"] : kind === "videoGen" ? ["duration"] : kind === "comfy" ? ["templateId"] : []),
         properties: Object.fromEntries(fields.map(field => [field, agentDerivedFieldSchema(kind, field) ?? (field === "params" ? { type: "object", additionalProperties: { type: ["string", "number", "boolean"] } } : field === "audio" ? { type: "boolean", description: "本任务显式选择模型是否生成音频；不推断对白、配乐或环境音合同。" } : field === "useTail" ? { type: "boolean", description: "本任务显式选择第二路上游图是否作为尾帧；适配能力仍由原执行器核验。" } : field === "refMode" ? { enum: ["frame"], description: "仅原首尾帧模式，来源顺序与模型适配保护保持。" } : field === "count" ? { type: "integer", minimum: 1, maximum: AGENT_IMAGE_MAX_COUNT, description: "图片总张数，缺省1；必须符合所选通道本地数量边界，费用按总张数，逐实际请求占用原调用上限。" } : ["width", "height", "seed"].includes(field) ? { type: "integer", minimum: field === "seed" ? 0 : 64, maximum: field === "seed" ? Number.MAX_SAFE_INTEGER : 16384 } : field === "customMode" ? { enum: ["edit", "create"] } : field === "op" ? { enum: ["optimize", "en2zh", "zh2en", "expand", "shorten", "custom", "capPrompt", "capDetail", "capTags"] } : text)])),
       },
     },
   }));
   if (skillIds) for (const variant of variants) variant.properties.skills = skillIds.length ? { ...ids, items: { type: "string", enum: skillIds } as { type: string }, maxItems: 6 } : { ...ids, maxItems: 0 };
   const taskVariants = variants.flatMap<Record<string, unknown>>(variant => {
-    if (variant.properties.kind.const === "enhanceLocal") {
-      const data = variant.properties.data;
-      return ["target", "factor"].map(field => ({ ...variant, properties: { ...variant.properties, data: { ...data, required: [field], properties: Object.fromEntries(Object.entries(data.properties).filter(([key]) => key !== (field === "target" ? "factor" : "target"))) } } }));
-    }
+    const custom = getAgentDerivedCapability(variant.properties.kind.const)?.schemaVariants?.();
+    if (custom) return custom.map(data => ({ ...variant, properties: { ...variant.properties, data: { ...variant.properties.data, ...data } } }));
     if (variant.properties.kind.const !== "llmText") return [variant];
     const data = variant.properties.data;
     return [
@@ -52,16 +54,19 @@ export function agentPlanJsonSchema(skillIds?: string[], contextIds?: string[]):
 }
 
 /** 结构合法仍须引用本轮真实资源；错误进入有上限的规划校正，不在落图时才暴露。 */
-export function validateAgentPlanResources<T extends Pick<AgentPlanDraft, "tasks">>(draft: T, resources: { skills: string[]; comfyTemplates: Array<{ id: string; params?: Array<{ key: string }>; variants?: Array<{ id: string; params?: Array<{ key: string }> }> }>; imageNodeIds?: string[]; imageSizes?: Record<string, { w: number; h: number }>; seedvr?: AgentSeedvrAvailability }): T {
-  validateAgentDerivedSources(draft.tasks, resources.imageNodeIds);
+export function validateAgentPlanResources<T extends Pick<AgentPlanDraft, "tasks">>(draft: T, resources: { skills: string[]; comfyTemplates: Array<{ id: string; params?: Array<{ key: string }>; variants?: Array<{ id: string; params?: Array<{ key: string }> }> }>; videoNodeIds?: string[]; audioNodeIds?: string[]; textNodeIds?: string[]; sam?: AgentSeedvrAvailability; userText?: string; requirementTexts?: readonly string[]; requirementImageNodeIds?: readonly string[]; mode?: AgentValidationMode; historicalTaskIds?: readonly string[]; existingRun?: AgentRuntimeRun; imageNodeIds?: string[]; imageSizes?: Record<string, { w: number; h: number }>; seedvr?: AgentSeedvrAvailability }): T {
+  validateAgentDerivedSources(draft.tasks, resources.imageNodeIds, resources.videoNodeIds, resources.audioNodeIds, resources.textNodeIds, resources.historicalTaskIds);
+  const enhanceRequirements = agentEnhanceRequirements(resources.userText, resources.requirementTexts, resources.requirementImageNodeIds ?? resources.imageNodeIds);
   for (const task of draft.tasks) {
-    if (task.kind === 'enhanceLocal') {
+    if (resources.historicalTaskIds?.includes(task.id)) continue;
+    if (getAgentDerivedCapability(task.kind)?.validateSource && (task.kind !== 'enhanceLocal' || resources.mode !== 'historical' && !resources.historicalTaskIds?.includes(task.id))) {
       const dep = draft.tasks.find(t => t.id === task.dependsOn[0]), d = dep?.data;
-      const source = resources.imageSizes?.[task.inputs[0]] ?? (d && typeof d.width === 'number' && typeof d.height === 'number' ? { w: d.width, h: d.height } : undefined);
-      if (source) resolveAgentEnhanceTarget(task.data, source);
+      const source = resources.imageSizes?.[task.inputs[0] ?? task.dependsOn[0]] ?? (d && typeof d.width === 'number' && typeof d.height === 'number' ? { w: d.width, h: d.height } : undefined);
+      if (source) getAgentDerivedCapability(task.kind)!.validateSource!(task.data, source);
+      if (task.kind === 'enhanceLocal') assertAgentEnhanceRequirement(task.data, resources.imageSizes?.[task.inputs[0] ?? task.dependsOn[0]], enhanceRequirements, task.inputs[0] ?? task.dependsOn[0]);
     }
     if (task.skills.some(id => !resources.skills.includes(id))) throw Error("计划引用了不存在或已停用的技能，请仅使用本轮列出的技能ID");
-    if (task.kind === "enhanceLocal" && task.data.engine === "seedvr") assertAgentSeedvrAvailable(resources.seedvr);
+    getAgentDerivedCapability(task.kind)?.assertAvailable(task.data, resources);
     if (task.kind !== "comfy") continue;
     const template = resources.comfyTemplates.find(t => t.id === task.data.templateId);
     if (!template) throw Error("计划引用了不存在的ComfyUI模板");
@@ -70,6 +75,7 @@ export function validateAgentPlanResources<T extends Pick<AgentPlanDraft, "tasks
     const params = new Set((variant?.params ?? template.params ?? []).map(p => p.key));
     if (Object.keys(task.data.params ?? {}).some(key => !params.has(key))) throw Error("计划引用了模板未暴露的ComfyUI参数");
   }
+  if (resources.mode !== 'historical') assertAgentEnhancePlanCoverage(draft.tasks, enhanceRequirements, resources);
   return draft;
 }
 
@@ -85,7 +91,8 @@ function str(v: unknown, label: string, max = 12000) { if (typeof v !== "string"
 function list(v: unknown, label: string, max = 32): string[] { if (!Array.isArray(v) || v.length > max) throw Error(`${label}数量无效`); const a = v.map(x => str(x, label, 100)); if (new Set(a).size !== a.length) throw Error(`${label}重复`); return a; }
 
 /** 不修剪坏边、不接受模型命令或结果地址；坏计划整体拒绝。 */
-export function validateAgentPlan(value: unknown, contextIds: string[]): AgentPlanDraft {
+export type AgentPlanValidationOptions = { mode?: AgentValidationMode; historicalTaskIds?: readonly string[] };
+export function validateAgentPlan(value: unknown, contextIds: string[], options: AgentPlanValidationOptions = {}): AgentPlanDraft {
   const raw = object(value); keys(raw, ["summary", "assumptions", "questions", "tasks"]);
   if (!Array.isArray(raw.tasks) || !raw.tasks.length || raw.tasks.length > 32) throw Error("任务计划需要 1–32 个真实节点");
   const ids = new Set<string>();
@@ -96,7 +103,7 @@ export function validateAgentPlan(value: unknown, contextIds: string[]): AgentPl
     if (typeof t.kind !== "string" || !Object.prototype.hasOwnProperty.call(AGENT_FIELDS, t.kind)) throw Error("任务类型或工具尚未开放");
     if (typeof t.agent !== "string" || !Object.prototype.hasOwnProperty.call(AGENT_ROLES, t.agent)) throw Error("任务角色未注册");
     const kind = t.kind as AgentTaskKind, data = object(t.data); keys(data, AGENT_FIELDS[kind]);
-    validateAgentDerivedData(kind, data);
+    validateAgentDerivedData(kind, data, options.mode === 'historical' || options.historicalTaskIds?.includes(id) ? 'historical' : 'current');
     for (const [field, v] of Object.entries(isAgentDerivedKind(kind) ? {} : data)) {
       if (field === "audio" || field === "useTail") {
         if (typeof v !== "boolean") throw Error(`${field} 须为本任务显式布尔选择`);
@@ -114,10 +121,10 @@ export function validateAgentPlan(value: unknown, contextIds: string[]): AgentPl
     if (data.customMode !== undefined && !["edit", "create"].includes(String(data.customMode))) throw Error("文本自定义模式无效");
     if (kind === "comfy") str(data.templateId, "ComfyUI 模板 ID", 128);
     if (kind === "videoGen" && (!Number.isFinite(Number(data.duration)) || Number(data.duration) <= 0 || Number(data.duration) > 60)) throw Error("视频须指定当前模型支持的单段时长，不能直接生成整部影片");
-    if (data.aspect && !(kind === 'imageGen' && data.aspect === 'auto') && !/^\d{1,2}:\d{1,2}$/.test(String(data.aspect))) throw Error("画幅比例字段无效");
+    if (!isAgentDerivedKind(kind) && data.aspect && !(kind === 'imageGen' && data.aspect === 'auto') && !/^\d{1,2}:\d{1,2}$/.test(String(data.aspect))) throw Error("画幅比例字段无效");
     const priority = t.priority === undefined ? 50 : Number(t.priority);
     if (!Number.isInteger(priority) || priority < 0 || priority > 100) throw Error("任务优先级无效");
-    return { id, goal: str(t.goal, "任务目标", 500), kind, data: { ...(kind === "enhanceLocal" ? { engine: "local", contentMode: "auto" } : kind === "vectorize" ? { quality: "balanced" } : {}), ...data, ...(kind === "imageGen" ? { count: data.count ?? 1 } : {}) }, dependsOn: list(t.dependsOn, "任务依赖"), inputs: list(t.inputs, "画布输入"), agent: t.agent as AgentRole, skills: list(t.skills, "所需技能", 6), priority };
+    return { id, goal: str(t.goal, "任务目标", 500), kind, data: { ...(getAgentDerivedCapability(kind)?.defaults ?? {}), ...data, ...(kind === "imageGen" ? { count: data.count ?? 1 } : {}) }, dependsOn: list(t.dependsOn, "任务依赖"), inputs: list(t.inputs, "画布输入"), agent: t.agent as AgentRole, skills: list(t.skills, "所需技能", 6), priority };
   });
   for (const t of tasks) {
     const invalidDependencies = t.dependsOn.filter(d => !ids.has(d) || d === t.id);
@@ -127,6 +134,22 @@ export function validateAgentPlan(value: unknown, contextIds: string[]): AgentPl
     if ([...t.dependsOn.map(id => tasks.find(n => n.id === id)!)].some(n => n.kind === "note")) throw Error("便签没有输出端口，不能作为生成依赖");
     if (t.kind === "llmText" && !t.dependsOn.length && !t.inputs.length) throw Error("文本任务需连接目标/素材文本或参考图片");
     if ((t.kind === "prompt" || t.kind === "note") && (t.dependsOn.length || t.inputs.length)) throw Error(`静态任务 ${t.id}（${t.kind}）没有输入端口，dependsOn和inputs必须都是[]；后续文本生产应使用llmText`);
+  }
+  // 原节点需要可解析的分析JSON；沿既有通用文字合同保留原文，不让角色定义排版吞掉字段。
+  const analysisFormats = new Map<string, string>();
+  for (const downstream of tasks) {
+    const format = getAgentDerivedCapability(downstream.kind)?.textInputInstruction;
+    if (!format) continue;
+    const bodies = downstream.dependsOn.map(id => tasks.find(t => t.id === id)!).filter(t => t.kind === 'llmText');
+    if (bodies.length > 1) throw Error('多阶段分析须连接唯一一份文字正文，不能猜测采用哪份');
+    if (!bodies.length) continue; // 已有正文在免费准备阶段按实际内容校验，不改用户旧稿。
+    const body = bodies[0];
+    if (analysisFormats.has(body.id) && analysisFormats.get(body.id) !== format) throw Error('不同分析JSON请分别建立文字任务，不能混用同一份正文');
+    analysisFormats.set(body.id, format);
+    if (body.data.op !== 'custom' || body.data.customMode !== 'create') throw Error('多阶段分析正文须使用自定义创作文字任务，再按JSON逐项出图');
+    const prefix = '只输出正文，不要标题或标签。' + format + '\n\n原任务要求：\n', original = String(body.data.custom);
+    if (!original.startsWith(prefix)) body.data.custom = prefix + original;
+    if (String(body.data.custom).length > 12000) throw Error('多阶段分析格式与完整原要求超过12000字，未截断原文');
   }
   validateAgentDerivedSources(tasks);
   const done = new Set<string>(), visiting = new Set<string>();
@@ -154,7 +177,7 @@ export function recoverAgentRuns(runs: AgentRuntimeRun[]): AgentRuntimeRun[] {
     status: ["running", "ready", "planning"].includes(run.status) ? "paused" : run.status,
     tasks: run.tasks.map(t => ({ ...t,
       status: t.contentReviewPending || t.attempts.some(a => a.status === "submitted" || pendingAgentImageRequests(a)) ? "needs_review" : ["running", "ready"].includes(t.status) ? "pending" : t.status,
-      attempts: t.attempts.map(a => ({ ...(a.status === "submitted" ? { ...a, status: "unknown" as const, error: "应用中断，远端结果待核对；禁止自动重新提交" } : a), ...(a.imageRequests ? { imageRequests: recoverAgentImageRequests(a) } : {}), ...(a.contentReviews ? { contentReviews: a.contentReviews.map(v => v.status === "submitted" ? { ...v, status: "unknown" as const, error: "应用中断，正文已保留；仅审核待恢复，不重投生成" } : v) } : {}) })),
+      attempts: t.attempts.map(a => ({ ...(a.status === "submitted" ? { ...a, status: "unknown" as const, error: "应用中断，远端结果待核对；禁止自动重新提交" } : a), ...(a.regionRequest?.status === "submitted" ? { regionRequest: { ...a.regionRequest, status: "unknown" as const, finishedAt: Date.now() } } : {}), ...(a.imageRequests ? { imageRequests: recoverAgentImageRequests(a) } : {}), ...(a.contentReviews ? { contentReviews: a.contentReviews.map(v => v.status === "submitted" ? { ...v, status: "unknown" as const, error: "应用中断，正文已保留；仅审核待恢复，不重投生成" } : v) } : {}) })),
     })),
   })));
 }

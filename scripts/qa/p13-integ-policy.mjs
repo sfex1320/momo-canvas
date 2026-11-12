@@ -7,9 +7,7 @@ export const dependencies={
  'test-vector-reference-projective-integration-ui.mjs':['test-vector-reference-projective-integration.mjs'],
  'test-vector-vguard-snapshot-real.mjs':['p13-vguard-snapshot-fixtures.mjs'],
 };
-export const historicalFailures={
- 'test-run-task-coverage.mjs':{reason:'已知长任务登记清单与当前源码不一致',signature:'AssertionError'},
-};
+export const historicalFailures={};
 // 每组的门逐项匹配；表外门或缺结果文件均属于意外失败。
 export const continuousKnownFailures=[
  {
@@ -158,6 +156,7 @@ export const testOverrides={
  // 聚合入口仍完整执行子测试；独占避免与同批叶子争用旧缓存/端口。
  'test-vector-structured-text-browser.mjs':{timeoutMs:1800000}, // P18 W10：真实浏览器逐张比对，整套负载下超过 5 分钟。
  'test-vector-structured-text-parity.mjs':{timeoutMs:1800000}, // P18 W10：与基线逐字节对照多张样例，整套负载下超过 5 分钟。
+ 'test-agent-initial-manual-video.mjs':{timeoutMs:900000}, // P19：本地 FFmpeg 合成视频的 43 项技术检查，单独运行 160–383 秒，整套负载下两次超过 5 分钟。
  'test-parts-p5b-suite.mjs':{lane:'serial',timeoutMs:1200000},
  'test-parts-p6b-suite.mjs':{lane:'serial',timeoutMs:1200000},
  'test-parts-p6c-suite.mjs':{lane:'serial',timeoutMs:1200000},

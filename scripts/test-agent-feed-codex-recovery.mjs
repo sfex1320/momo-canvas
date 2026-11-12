@@ -8,13 +8,15 @@ const q = globalThis.__recoveryFeed = { runs: [], calls: [] };
 const ports = {
   "../../core/stores/boardSelectors": "export const useBoardContentNodes=()=>[];",
   "../../ui/Thumb": "export const Thumb=()=>null;",
+  "../../ui/VideoThumb": "export const VideoThumb=()=>null;export const useVideoDims=()=>undefined;",
   react: 'export const useEffect=()=>{};export const useMemo=f=>f();export const useRef=v=>({current:v});export const useState=v=>[v,()=>{}];',
   'react/jsx-runtime': 'export const jsx=(type,props,key)=>({type,props,key});export const jsxs=jsx;export const Fragment="fragment";',
   '@xyflow/react': 'export const useReactFlow=()=>({fitView:()=>{}});',
   '../../core/stores/boardStore': 'export const useBoard=Object.assign(f=>f({activeId:"board",nodes:[]}),{getState:()=>({activeId:"board",nodes:[]})});',
   '../../core/stores/agentStore': 'export const useAgent=Object.assign(f=>f({running:false,conversationId:"conversation"}),{getState:()=>({conversationId:"conversation"})});',
   '../../core/agentRuntime/store': 'const q=globalThis.__recoveryFeed;export const useAgentRuns=Object.assign(f=>f({runs:q.runs,loaded:true}),{getState:()=>({runs:q.runs,loaded:true})});export const getAgentRun=id=>q.runs.find(r=>r.id===id);export const loadAgentRuns=async()=>{};',
-  '../../core/agentRuntime/runtime': 'export const allowAgentUnknownCost=async()=>{};export const answerAgentGoal=async()=>{};export const stopAgentRun=async()=>{};export const recoverAgentCodexTask=async()=>{throw Error("禁止真实恢复")};',
+  '../../core/agentRuntime/boardLedger': 'const q=globalThis.__recoveryFeed,emptyArchives={counts:{},runBoards:{}};export const useAgentRunArchives=Object.assign(f=>f(q.archives??emptyArchives),{getState:()=>q.archives??emptyArchives});',
+  '../../core/agentRuntime/runtime': 'export const allowAgentUnknownCost=async()=>{};export const answerAgentGoal=async()=>{};export const stopAgentRun=async()=>{};export const retryAgentGoalPlanning=async()=>{throw Error("本用例禁止重新规划")};export const recoverAgentCodexTask=async()=>{throw Error("禁止真实恢复")};',
   '../../core/codexBridge': 'export const codexOriginalTasks=async()=>{throw Error("禁止真实读取")};',
   '../../core/agentRuntime/canvasBridge': 'export const materializeAgentCanvasRun=async()=>{};export const executeAgentCanvasRun=async()=>{};',
   '../../core/agentRuntime/goalSupervisorHost': 'export const resumeAgentPersistentGoal=async()=>{};export const continueAgentGoalSupervision=async()=>{};export const answerAgentPersistentGoal=async()=>{};',
@@ -23,7 +25,7 @@ const ports = {
   '../../core/agentRuntime/designDelivery': 'export const renderAgentDesignDeliveries=async()=>{};',
   '../../core/agentRuntime/designVariantRework': 'export const agentDesignDeliveryPending=()=>false;',
   '../../core/agentRuntime/taskDisposition': 'export const isAgentTaskDisposed=()=>false;',
-  './agentRunPresentation': 'export const deriveAgentRunPresentation=()=>({stats:{activeDone:0,active:1,disposed:0},results:[],requirements:[]});export const selectAgentRunResultNodes=()=>[];',
+  './agentRunPresentation': 'export const deriveAgentRunPresentation=()=>({stats:{activeDone:0,active:1,disposed:0},plan:[],results:[],requirements:[]});export const selectAgentRunResultNodes=()=>[];',
   '../../ui/icons': 'export const IcLoading=()=>null;',
 };
 for (const [file, name] of [['assetReplacement','hasPendingAgentAssetReplacement'],['inputRebind','hasPendingAgentInputRebind'],['seedUpdate','hasPendingAgentSeedUpdate'],['imageSizeUpdate','hasPendingAgentImageSizeUpdate'],['videoDurationUpdate','hasPendingAgentVideoDurationUpdate'],['groupInputs','hasPendingAgentGroupInput']]) ports['../../core/agentRuntime/'+file]=`export const ${name}=()=>false;`;
@@ -35,6 +37,10 @@ function buttons(x){if(!x||typeof x!=='object')return [];if(Array.isArray(x))ret
 const get=()=>buttons(expand(module.exports.AgentRunFeed({runId:run.id})));
 const recovery=()=>get().find(b=>b.props.children==='读取原Codex任务回执（不生成）');
 assert(recovery(),'未知图片调用应显示恢复入口');
+function find(x,predicate){if(!x||typeof x!=='object')return;if(Array.isArray(x)){for(const item of x){const found=find(item,predicate);if(found)return found;}return;}return predicate(x)?x:find(x.props?.children,predicate);}
+const detail=find(expand(module.exports.AgentRunFeed({runId:run.id})),x=>x.type==='details'&&x.props.className==='ag-run-details');
+assert(detail&&!detail.props.open,'详细记录默认收起');
+assert(buttons(detail).some(b=>b.props.children==='读取原Codex任务回执（不生成）'),'原始恢复诊断与操作应保留在详细记录内');
 assert(get().find(b=>b.props.children==='继续任务').props.disabled,'未知调用须阻断继续');
 run.tasks[0].attempts[0].status='done';assert(recovery(),'done 回执应显示入口');
 assert.equal(get().find(b=>b.props.children==='继续任务').props.disabled,false,'状态更新后继续入口自然重新计算');

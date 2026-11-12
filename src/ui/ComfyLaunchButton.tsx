@@ -6,12 +6,14 @@ import { toast } from "../core/stores/uiStore";
 import { errMsg } from "../core/utils";
 import { resolveComfyLauncher } from "../core/comfyRuntime";
 import { Modal } from "./kit";
+import { IcLoading, IcPlay } from "./icons";
 import { createPortal } from "react-dom";
 export function ComfyLaunchButton(){
   const hotkey=useSettings(s=>s.settings.hotkeys.comfyLaunch);
   const launching=useComfyRuntime(s=>s.launching), selecting=useComfyRuntime(s=>s.selecting), online=useComfy(s=>s.online);
   useEffect(()=>{void loadComfyRuntime();return watchComfyConnection();},[]);
-  return <button className="btn sm" style={{borderRadius:10,whiteSpace:"nowrap"}} disabled={launching||selecting||online==="ok"} title={`首次选择 ComfyUI 文件夹自动识别启动器，之后一键启动${hotkey?`（${hotkey.toUpperCase()}）`:""}`} onClick={()=>void launchComfy().catch(e=>toast(errMsg(e),"err"))}>{selecting?"选择 ComfyUI 启动器…":launching?"ComfyUI 启动中…":online==="ok"?"ComfyUI 已连接":"一键启动 ComfyUI"}</button>;
+  const label=selecting?"选择 ComfyUI 启动器…":launching?"ComfyUI 启动中…":online==="ok"?"ComfyUI 已连接":"一键启动 ComfyUI";
+  return <button className="btn sm comfy-launch" style={{borderRadius:10,whiteSpace:"nowrap"}} disabled={launching||selecting||online==="ok"} aria-label={label} title={`${label}：首次选择 ComfyUI 文件夹自动识别启动器，之后一键启动${hotkey?`（${hotkey.toUpperCase()}）`:""}`} onClick={()=>void launchComfy().catch(e=>toast(errMsg(e),"err"))}><span className="comfy-launch-icon">{launching||selecting?<IcLoading size={17}/>:<IcPlay size={17}/>}</span><span className="comfy-launch-label">{label}</span></button>;
 }
 
 /** 全局只挂一份，设置、顶部与同步中心共用同一次选择。 */

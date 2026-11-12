@@ -31,6 +31,7 @@ const seedComfy = (count = 13) => {
   useComfy.setState({loaded:true,templates:[{id:'qa',name:'隔离瀑布流工作流',createdAt:1,params,workflow:{'1':{class_type:'QA',inputs:{}}}}]});
   useBoard.setState({nodes:[{id:'comfy',type:'comfy',selected:true,position:{x:0,y:0},data:{templateId:'qa',status:'idle',params:{},results:[],paramColumns:4}}],edges:[]});
 };
+await useBoard.getState().init();
 seedHistory(25);
 useSettings.setState(s=>({settings:{...s.settings,models:{...s.settings.models,defaults:{...s.settings.models.defaults,image:'codex-membership::codex-image'}},comfy:{...s.settings.comfy,host:'http://[::1]:1430/__qa_comfy'}}}));
 const purged: string[] = [];
@@ -49,7 +50,7 @@ function Fixture() {
     </>:null}
     {mode==='edit'?<div className="mnode sel" style={{position:'relative',margin:'80px auto',width:320}}><div className="mnode-toolbar"><NodeEditMenu id="image"/></div></div>:null}
     {mode==='comfy'?<ComfyConfigPanel/>:null}
-    {mode==='history'?<BoardHistoryPop list={Object.values(archived)} onPick={id=>useBoard.getState().restoreBoard(id)} onPurge={id=>{const before=useBoard.getState().archived[id];useBoard.getState().purgeBoard(id);if(before&&!useBoard.getState().archived[id])purged.push(id);}}/>:null}
+    {mode==='history'?<BoardHistoryPop list={Object.values(archived)} onPick={async id=>{await useBoard.getState().restoreBoard(id);}} onPurge={async id=>{const before=useBoard.getState().archived[id];await useBoard.getState().purgeBoard(id);if(before&&!useBoard.getState().archived[id])purged.push(id);}}/>:null}
   </main></ReactFlowProvider>;
 }
 const style = document.createElement('style');

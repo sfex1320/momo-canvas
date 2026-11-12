@@ -47,7 +47,7 @@ export function describeVideoInputCapability(card: InputCard,proto?:CustomProtoc
       video: !video ? "dropped" : has(body({ image: dataMarker(1), video: marker(3) }), 3) ? "forwarded" : "image-conflict",
       refAudio: has(body({ refAudio: marker(4) }), 4) ? "forwarded" : "dropped",
     },
-    note: "仅依据当前 runner 与实际请求体构造器；forwarded 不证明后端接受字段或参考模式，均待真实验证。不自动换模型或模式。",
+    note: card.protocol === "custom:preset-apimart-video" ? "APIMart 内置请求会按首帧、尾帧顺序发送显式双帧；参考图只取首图，第二张及后续不会发送，自主执行预检会拒绝参考图模式。仅说明本地请求构造，后端接受情况未验证；不自动换模型或模式。" : "仅依据当前 runner 与实际请求体构造器；forwarded 不证明后端接受字段或参考模式，均待真实验证。不自动换模型或模式。",
   };
 }
 

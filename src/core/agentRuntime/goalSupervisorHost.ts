@@ -1,3 +1,6 @@
+import {agentPlanningReceiptHasPendingResult} from './planningPolicy';
+import { assertAgentEnhancePlanCoverage, agentPendingEnhanceTasks } from './enhanceRequirementEvidence';
+import { AGENT_DERIVED_CAPABILITIES, getAgentDerivedCapability } from './derivedCapabilities/index';
 import { agentGoalLifecycleReviewPending } from './goalLifecycleRecords';
 import {withdrawAgentUnlandedAppend} from './appendLanding';
 import {trackRunCommand} from '../runControl';
@@ -19,6 +22,7 @@ import { chatStream } from "../services/llm";
 import { estimateCost, unitPriceFor } from "../pricing";
 import { agentModelRegistry, agentPlanningModelContext, agentModelsSignature, exactAgentModel, safeAgentText } from "./models";
 import { changeAgentRun, getAgentRun, loadAgentRuns, useAgentRuns } from "./store";
+import { registerAgentLedgerSettler, waitAgentLedgerIdle } from "./boardLedger";
 import { AGENT_GOAL_CORRECTION_SEGMENT_MESSAGE, agentGoalObservation, runAgentGoalSupervisor, type AgentGoalSupervisorPorts } from "./goalSupervisor";
 import { agentGoalToolCatalog, executeCapability } from "../capability";
 import type { CapabilityMeta } from "../capability/types";
@@ -29,7 +33,7 @@ import { agentTaskNode, agentTaskOutputFingerprint, agentTaskSignature } from ".
 import {agentRunModelsSignature,assertAgentLocalExecutionScopeLive,assertAgentLocalExecutionTool,assertAgentLocalExecutionToolArgs,projectAgentLocalExecutionTaskSchema,agentLocalExecutionScopeSummary} from './localExecutionScope';
 import { agentPlanJsonSchema } from "./plan";
 import { agentGoalDecisionJsonSchema } from "./goalDecisionSchema";
-import { compactAgentGoalCatalog, compactAgentGoalContext, expandAgentGoalEvidenceView } from "./goalContext";
+import { compactAgentGoalCatalog, expandAgentGoalEvidenceView, agentGoalContextTextSources } from "./goalContext";
 import { agentGoalModelPreferences, scopeAgentGoalModelRegistry } from './goalModelContext';
 import { useSkills } from "../stores/skillStore";
 import { useComfy } from "../stores/comfyStore";
@@ -38,7 +42,10 @@ import { agentGoalProhibitedKinds, assertAgentGoalTaskScope } from "./goalPlan";
 import { agentKnownGoalResumeBlockReason } from "./goalResume";
 import { agentFingerprint as preflightFingerprint } from './fingerprint';
 import { assertAgentGoalOllamaPreflightSource, clampAgentGoalOllamaHeaderTimeout, createAgentGoalOllamaPreflightProof, isAgentGoalReceiptProvenUnsubmitted, assertAgentGoalReadOutputPreflightSource, createAgentGoalReadOutputPreflightProof, isAgentGoalToolReceiptProvenNotDispatched, assertAgentGoalToolValidationPreflightSource, createAgentGoalToolValidationPreflightProof } from './goalPreflight';
-import { agentGoalReadOutputInputSchema, assertAgentGoalReadOutputArgs } from './goalReadOutput';
+import { agentGoalReadOutputInputSchema, readAgentGoalTaskOutput } from './goalReadOutput';
+import { agentGoalReadCapabilityInputSchema, readAgentCapability } from './goalReadCapability';
+import { selectAgentCapabilityKinds } from './capabilityDemand';
+import { agentEnhanceRequirements, assertAgentEnhanceRequirement } from './enhanceRequirement';
 import { agentGoalReworkEligible } from './goalReworkEligibility';
 
 export type AgentGoalLifecycleHooks = {
@@ -50,9 +57,15 @@ let lifecycleHooks: AgentGoalLifecycleHooks = {};
 /** 应用组装时绑定S3真实文件/质量门；缺门时生产complete保持阻断。 */
 export function configureAgentGoalLifecycleHooks(hooks: AgentGoalLifecycleHooks): void { lifecycleHooks = { ...hooks }; }
 const flights = new Map<string, { controller: AbortController; promise: Promise<void> }>();
+registerAgentLedgerSettler(async boardId => {
+  const ids = useAgentRuns.getState().runs.filter(r => r.boardId === boardId).map(r => r.id);
+  for (const id of ids) flights.get(id)?.controller.abort(Error("画布已关闭，保留任务记录后收起"));
+  await waitAgentLedgerIdle(() => ids.every(id => !flights.has(id)));
+});
 export function stopAgentGoalSupervision(id: string): void { flights.get(id)?.controller.abort(Error("用户暂停或取消原目标")); }
 
-const textReader = { id: "goal.read_output", risk: "read", category: "read" as const, costClass: "none" as const, description: "分段读取当前原任务最新已完成attempt正文；offset从0开始。complete仅为结果字段，不可作为输入；结果complete=false时不能宣称完整读取。", inputSchema: agentGoalReadOutputInputSchema };
+const textReader = { id: "goal.read_output", risk: "read", category: "read" as const, costClass: "none" as const, description: "只分段读取当前原任务最新已完成attempt的文字正文；图片、矢量、视频和音频没有正文，请查看证据中的尺寸、文件和检查结果。offset从0开始；complete仅为结果字段，不能作为输入；结果complete=false时不能宣称完整读取。", inputSchema: agentGoalReadOutputInputSchema };
+const capabilityReader = { id: 'goal.read_capability', risk: 'read', category: 'read' as const, costClass: 'none' as const, description: '读取当前允许能力的完整参数说明；kind填任务种类或工具ID。仅读取说明，不运行任务、不改变费用授权。', inputSchema: agentGoalReadCapabilityInputSchema };
 // 发现范围由能力元数据声明；后续本地范围、确认与执行闸仍照常核验。
 function allowedTools() { return agentGoalToolCatalog(); }
 
@@ -110,6 +123,7 @@ function assertContinuationModel(run:AgentRuntimeRun,card:ModelCard){if(!run.goa
 /** 实际生产适配器；集成测试仅隔离模型/Store/画布边界，复用本函数和真实总控。 */
 export function createAgentGoalSupervisorPorts(id: string, remaining: number, hooks = lifecycleHooks): AgentGoalSupervisorPorts {
   const initial = getAgentRun(id), conversationId = useAgent.getState().conversationId;
+  let sourceImageSizes: Record<string, { w: number; h: number }> = {}, assertSourceImagesCurrent = () => {};
   const previousSearchReceipts = new Set((initial.goalSupervisor?.toolReceipts ?? []).filter(r => r.tool === 'assets.search').map(r => r.id));
   const current = () => {
     const run = getAgentRun(id), board = useBoard.getState();assertAgentLocalExecutionScopeLive(run);
@@ -168,9 +182,40 @@ export function createAgentGoalSupervisorPorts(id: string, remaining: number, ho
   };
   const assetHost=assetHandleHost(id,current),layoutPreviews=new Map<string,AbortSignal>();
   // 历史请求按自身回执核验，不与当前目录整体比较；只为新请求追加展示字段。
-  const catalog = (run=current()):Array<{id:string;risk:string;description:string;inputSchema:Record<string,unknown>;category?:CapabilityMeta['category'];costClass?:CapabilityMeta['costClass']}> => run.goalContinuationWindow?(agentGoalContinuationStage(run).action==='complete'?[]:allowedTools().filter(c=>c.id==='canvas.arrange').map(c=>({id:c.id,risk:c.risk,description:c.description,inputSchema:continuationArgsSchema(run),category:c.meta?.category,costClass:c.meta?.costClass}))):[...((()=>{try{assertAgentLocalExecutionTool(run,textReader.id);return[textReader];}catch{return[];}})()), ...allowedTools().filter(c=>{try{assertAgentLocalExecutionTool(run,c.id);return c.id!=='comfy.template_list'||futureGoalKindAllowed(run,'comfy');}catch{return false;}}).map(c => ({ id: c.id, risk: c.risk, description: c.description, inputSchema: c.inputSchema, category: c.meta?.category, costClass: c.meta?.costClass }))];
+  const catalog = (run=current()):Array<{id:string;risk:string;description:string;inputSchema:Record<string,unknown>;category?:CapabilityMeta['category'];costClass?:CapabilityMeta['costClass']}> => run.goalContinuationWindow?(agentGoalContinuationStage(run).action==='complete'?[]:allowedTools().filter(c=>c.id==='canvas.arrange').map(c=>({id:c.id,risk:c.risk,description:c.description,inputSchema:continuationArgsSchema(run),category:c.meta?.category,costClass:c.meta?.costClass}))):[...((()=>{return [textReader,capabilityReader].filter(reader=>{try{assertAgentLocalExecutionTool(run,reader.id);return true;}catch{return false;}});})()), ...allowedTools().filter(c=>{try{assertAgentLocalExecutionTool(run,c.id);return c.id!=='comfy.template_list'||futureGoalKindAllowed(run,'comfy');}catch{return false;}}).map(c => ({ id: c.id, risk: c.risk, description: c.description, inputSchema: c.inputSchema, category: c.meta?.category, costClass: c.meta?.costClass }))];
   return {
     get: () => getAgentRun(id), change: fn => changeAgentRun(id, fn), ...hooks, deliveryEvidence,assertDeliveryEvidenceCurrent:(packet,excludeReviewIds)=>{const guard=evidenceGuards.get(packet);if(!guard)throw Error('完整证据包不是本Host实际核对的当前来源');guard(excludeReviewIds);},
+    beforeDecision: async (run, signal) => {
+      current();
+      // 人工操作沿用总控提问；在质量恢复前停下，不能把口头回答当真实输出。
+      if (run.tasks.some(t => !t.manualMedia && (['videoDub', 'sceneComposite'].includes(t.kind) || t.kind === 'imageEdit' && t.data.operation === 'mark'))) {
+        const { prepareAgentManualMediaQuestion } = await import('./manualMedia');
+        const prepared = await prepareAgentManualMediaQuestion(run, signal); signal.throwIfAborted();
+        if (prepared) {
+          prepared.assertCurrent();
+          await changeAgentRun(id, live => {
+            prepared.assertCurrent();
+            if (live.revision !== run.revision || live.goalSupervisor?.question?.id !== run.goalSupervisor?.question?.id || live.tasks.find(t => t.id === prepared.task.id)?.manualMedia) throw Error('准备人工操作期间原任务已变化');
+            return { ...live, status: 'waiting_approval', authorization: undefined, tasks: live.tasks.map(t => t.id === prepared.task.id ? prepared.task : t), goalSupervisor: { ...live.goalSupervisor!, phase: 'waiting_user', question: prepared.question, stopReason: prepared.question.text, updatedAt: Date.now() } };
+          });
+          return;
+        }
+      }
+      const prepared = await hooks.beforeDecision?.(current(), signal);
+      if (prepared?.reworked || prepared?.blocked) return prepared;
+      const live = current(), demand = selectAgentCapabilityKinds(agentGoalObservation(live));
+      sourceImageSizes = {}; assertSourceImagesCurrent = () => {};
+      if (demand.some(kind => ['enhanceLocal', 'vectorize', 'imageEdit'].includes(kind))) {
+        const { readCanvasNodeOutput } = await import('./bridge'); signal.throwIfAborted();
+        const ids = [...new Set([...Object.keys(live.contextSignatures ?? {}), ...live.tasks.flatMap(t => t.inputs)])].filter(nid => readCanvasNodeOutput(nid).images.length === 1);
+        const stamp = () => preflightFingerprint(ids.map(nid => ({ node: useBoard.getState().nodes.find(n => n.id === nid), images: readCanvasNodeOutput(nid).images })));
+        const before = stamp();
+        assertSourceImagesCurrent = () => { signal.throwIfAborted(); current(); if (stamp() !== before) throw Error('读取图片尺寸期间来源已变化，未提交旧尺寸'); };
+        sourceImageSizes = await (await import('./derivedPlanContext')).agentPlanSourceImageSizes(ids, nid => readCanvasNodeOutput(nid).images, signal);
+        assertSourceImagesCurrent();
+      }
+      return prepared;
+    },
     model: () => { const run = current(), card = exactAgentModel("chat", run.goalSupervisor!.modelKey); assertContinuationModel(run,card);return { key: `${card.id}::${card.model}`, signature: agentRunModelsSignature(run), estimatedCost: supervisorEstimate(card) }; },
     observation: run => {
       current(); const ids = new Set(run.tasks.flatMap(t => t.outputAssetIds));
@@ -178,10 +223,10 @@ export function createAgentGoalSupervisorPorts(id: string, remaining: number, ho
       const modelScope = scopeAgentGoalModelRegistry(agentModelRegistry().filter(c=>!run.localExecutionScope||c.role==='chat'&&c.key===run.localExecutionScope.policy.chatModelKey), run, agentGoalModelPreferences(run, useAgent.getState()), agentGoalProhibitedKinds([run.localExecutionScope?.originalGoal??run.goal, ...run.questions.filter(q => q.answer).map(q => q.answer!)].join('\n')));
       const observation = agentGoalObservation(run);
       // 与未来任务 schema 共用范围守卫；摘要也不能广告被禁止的派生种类。
-      const derivedKinds = (['enhanceLocal','vectorize'] as const).filter(kind=>futureGoalKindAllowed(run,kind));
+      const derivedKinds = (Object.keys(AGENT_DERIVED_CAPABILITIES) as Array<keyof typeof AGENT_DERIVED_CAPABILITIES>).filter(kind=>futureGoalKindAllowed(run,kind));
       const derivedTaskKinds = Object.fromEntries(Object.entries(observation.derivedTaskKinds).filter(([kind])=>derivedKinds.some(allowed=>allowed===kind)||kind==='dependency'&&derivedKinds.length>0));
       const continuation=run.goalContinuationWindow?{id:run.goalContinuationWindow.id,stage:agentGoalContinuationStage(run),bounds:agentGoalContinuationBounds(run),originalLimits:run.limits,originalRawPrefix:14,maxNewCalls:5,maxAutomaticCorrections:1,allowedActions:[agentGoalContinuationStage(run).action],protocol:"有本轮deliveryEvidence时按assessment子格式判断各项，否则填写旧coverage；均须通过共享交付门；本窗口禁止新任务、审核或生成。"}:undefined;
-      return compactAgentGoalContext({ ...observation,derivedTaskKinds,...(run.localExecutionScope?{localExecutionScope:agentLocalExecutionScopeSummary(run)}:{}),...(continuation?{continuationWindow:continuation}:{}), tools: observation.tools?.map(r => {
+      return { ...observation,derivedTaskKinds,sourceImageSizes,...(run.localExecutionScope?{localExecutionScope:agentLocalExecutionScopeSummary(run)}:{}),...(continuation?{continuationWindow:continuation}:{}), tools: observation.tools?.map(r => {
         const view=r.tool === 'assets.search' ? agentGoalAssetSearchView(r,previousSearchReceipts.has(r.id)||Date.now()-r.at>=600000) : agentGoalAssetRecoveryView(run,r);
         if(!isAgentGoalToolReceiptProvenNotDispatched(run,r))return view;
         const proof=run.goalSupervisor!.toolPreflightReconciliations!.find(p=>p.toolReceiptId===r.id)!;
@@ -193,20 +238,21 @@ export function createAgentGoalSupervisorPorts(id: string, remaining: number, ho
         taskSchema: run.goalContinuationWindow?{type:"object",properties:{tasks:{type:"array",maxItems:0}}}:agentGoalFutureTaskSchema(run,skills.map(s => s.id), Object.keys(run.contextSignatures ?? {})),
         skills: skills.map(s => ({ id: s.id, name: s.name })), ...agentGoalComfyContext(!run.goalContinuationWindow&&futureGoalKindAllowed(run,'comfy')?useComfy.getState().templates.filter(t=>!run.localExecutionScope||run.localExecutionScope.policy.comfyTemplateIds.includes(t.id)):[]),
         assets: useAssets.getState().items.filter(a => ids.has(a.id) && !a.deletedAt).map(a => ({ id: a.id, kind: a.kind, name: a.name, nodeId: a.nodeId, attemptId: a.agentRun?.attemptId })),
-        nodes: run.tasks.map(t => { const n = agentTaskNode(run, t); return { id: n.id, type: n.type, name: n.data.name }; }) });
+        nodes: run.tasks.map(t => { const n = agentTaskNode(run, t); return { id: n.id, type: n.type, name: n.data.name }; }) };
     },
     toolCatalog: () => compactAgentGoalCatalog(catalog()),
     callModel: async (request, signal) => {
       const run = structuredClone(current()), revision = run.revision, card = structuredClone(exactAgentModel("chat", run.goalSupervisor!.modelKey));
       assertContinuationModel(run,card);
       const skills = useSkills.getState().skills.filter(s => s.enabled && s.source === "builtin" && s.id.startsWith("builtin-agent-"));
-      const advertised=expandAgentGoalEvidenceView(JSON.parse(request.user).deliveryEvidence);
+      const advertised=expandAgentGoalEvidenceView(JSON.parse(request.user).deliveryEvidence, agentGoalContextTextSources(run));
       const evidence=advertised?await deliveryEvidence(run,signal):undefined;
       if(advertised&&(request.user.length>60000||!evidence||preflightFingerprint(advertised)!==preflightFingerprint(evidence)))throw Error('本轮归档完整证据包过长或与当前来源不符');
       const jsonSchema = (card.protocol === "ollama" || card.protocol === "codex") ? continuationDecisionSchema(run,agentGoalDecisionJsonSchema(run, agentGoalFutureTaskSchema(run,skills.map(s => s.id), Object.keys(run.contextSignatures ?? {})), catalog(run),evidence)) : undefined;
       const latest=current(),freshCard=exactAgentModel('chat',latest.goalSupervisor!.modelKey);signal.throwIfAborted();
       if(latest.goalSupervisor!.modelKey!==run.goalSupervisor!.modelKey||latest.goalSupervisor!.modelsSignature!==run.goalSupervisor!.modelsSignature||agentRunModelsSignature(latest)!==run.goalSupervisor!.modelsSignature||preflightFingerprint(freshCard)!==preflightFingerprint(card)||supervisorEstimate(freshCard)!==supervisorEstimate(card))throw Error('证据读取后原模型配置/身份/估价已变化，未提交');
       assertContinuationModel(latest,freshCard);
+      assertSourceImagesCurrent();
       const response = await chatStream(card, [{ role: "user", text: safeAgentText(request.user, 60000) }], { system: request.system, signal, disableThinking: true, ollamaNumPredict: 4096, ollamaHeaderTimeoutMs: clampAgentGoalOllamaHeaderTimeout(remaining), ...(jsonSchema ? { jsonSchema } : {}) });
       signal.throwIfAborted(); if (current().revision !== revision) throw Error("总控响应期间原目标版本变化");
       return safeAgentText(response.text, 30000);
@@ -223,11 +269,11 @@ export function createAgentGoalSupervisorPorts(id: string, remaining: number, ho
       if (tool === "canvas.arrange" && agentGoalProhibitedKinds([run.localExecutionScope?.originalGoal??run.goal, ...run.questions.filter(q => q.answer).map(q => q.answer!)].join("\n")).has("layout")) return { kind: "blocked", reason: "原目标或真实补答明确禁止调整画布布局" };
       if (Object.keys(args).some(k => /confirmed|authorization|apiKey|token/i.test(k))) return { kind: "blocked", reason: "模型参数不能授予确认、费用或任意工具权限" };
       if (tool === "goal.read_output") {
-        assertAgentGoalReadOutputArgs(args);
-        const task = run.tasks.find(t => t.id === args.taskId), a = task?.attempts[task.attempts.length - 1], offset = Number(args.offset ?? 0), length = Number(args.length ?? 8000);
-        if (!task || !a || a.id !== args.attemptId || a.status !== "done" || !a.textOutput || !Number.isSafeInteger(offset) || offset < 0 || offset >= a.textOutput.length || !Number.isSafeInteger(length) || length < 1 || length > 8000 || String(agentTaskNode(run, task).data.result ?? "") !== a.textOutput) throw Error("正文必须绑定当前真实attempt和画布原稿，偏移或长度越界");
-        const end = Math.min(a.textOutput.length, offset + length), data = { taskId: task.id, attemptId: a.id, outputFingerprint: task.outputFingerprint, offset, length: a.textOutput.length, content: safeAgentText(a.textOutput.slice(offset, end), length), complete: end === a.textOutput.length, nextOffset: end };
-        return { kind: "done", text: JSON.stringify(data), data };
+        return readAgentGoalTaskOutput(run, args, task => String(agentTaskNode(run, task).data.result ?? ""), safeAgentText);
+      }
+      if (tool === 'goal.read_capability') {
+        const skills = useSkills.getState().skills.filter(s => s.enabled && s.source === 'builtin' && s.id.startsWith('builtin-agent-'));
+        return readAgentCapability(args, agentGoalFutureTaskSchema(run, skills.map(s => s.id), Object.keys(run.contextSignatures ?? {})), catalog(run), agentGoalObservation(run).derivedTaskKinds);
       }
       const def = allowedTools().find(c => c.id === tool);
       if (!def || def.risk === "spend") return { kind: "blocked", reason: "该工具不在总控当前权限目录；生成须经原DAG预算及确认" };
@@ -243,6 +289,22 @@ export function createAgentGoalSupervisorPorts(id: string, remaining: number, ho
         if(result.phase==='precondition')return{kind:'blocked',reason:`工具前置条件未满足，未执行：${result.error}`};
         throw Error(`工具写入结果需核对：${result.error}`);
       } return result;
+    },
+    validateAppendTasks: async (run, tasks, signal) => {
+      current(); const enhancements = [...tasks.filter(t => t.kind === 'enhanceLocal'), ...agentPendingEnhanceTasks(run)];
+      const { readCanvasNodeOutput } = await import('./bridge');
+      const sourceNodeIds = Object.fromEntries(run.tasks.filter(t => t.nodeId).map(t => [t.id, t.nodeId!]));
+      const ids = [...new Set(enhancements.flatMap(t => [...t.inputs, ...t.dependsOn.filter(id => Object.prototype.hasOwnProperty.call(sourceNodeIds, id))]))], stamp = () => preflightFingerprint(ids.map(nid => ({ node: useBoard.getState().nodes.find(n => n.id === nid), output: readCanvasNodeOutput(sourceNodeIds[nid] ?? nid).images }))), before = stamp();
+      const imageSizes = await (await import('./derivedPlanContext')).agentDerivedPlanImageSizes(enhancements, nid => readCanvasNodeOutput(nid).images, signal, sourceNodeIds);
+      signal.throwIfAborted(); if (stamp() !== before) throw Error('追加校验期间图片来源变化');
+      const requirements = agentEnhanceRequirements(agentEffectiveGoal(run), run.goalSupervisor?.deliverables.map(d => d.sourceText), Object.keys(run.contextSignatures ?? {}).filter(nid => readCanvasNodeOutput(nid).images.length === 1));
+      for (const task of enhancements) {
+        const source = imageSizes[task.inputs[0] ?? task.dependsOn[0]];
+        if (source) getAgentDerivedCapability('enhanceLocal')!.validateSource!(task.data, source);
+        assertAgentEnhanceRequirement(task.data, source, requirements, task.inputs[0] ?? task.dependsOn[0]);
+      }
+      assertAgentEnhancePlanCoverage([...run.tasks, ...tasks], requirements, { imageSizes, historicalTaskIds: run.tasks.map(t => t.id), existingRun: run });
+      signal.throwIfAborted(); if (current().revision !== run.revision) throw Error('追加校验期间原版本变化');
     },
     appendTasks: async (run, tasks, signal) => { current(); const runtime = await import("./runtime");signal.throwIfAborted();if(current().revision!==run.revision)throw Error('追加准备期间原版本变化'); await runtime.appendAgentGoalTasks(run.id, run.revision, tasks, signal); },
     reworkTask: async (run, taskId, instruction, signal, fixScope) => { current(); const runtime = await import("./runtime"); signal.throwIfAborted(); current(); await runtime.reworkAgentGoalTask(run.id, taskId, instruction, signal, fixScope); },
@@ -304,9 +366,15 @@ export async function answerAgentPersistentGoal(id: string, questionId: string, 
   const run = getAgentRun(id), goal = run.goalSupervisor;
   if (useBoard.getState().activeId !== run.boardId || run.conversationId && useAgent.getState().conversationId !== run.conversationId) throw Error("关键回答不属于当前原画布或对话");
   if (!goal || goal.phase !== "waiting_user" || goal.question?.id !== questionId || goal.question.answer) throw Error("原持久目标没有该待答问题");
+  const manual = run.tasks.some(t => t.manualMedia?.questionId === questionId)
+    ? await (await import('./manualMedia')).acceptAgentManualMediaAnswer(run, questionId, answer.trim(), signal) : undefined;
+  signal?.throwIfAborted();
+  await (await import('./multiStepHuman')).answerAgentMultiQuestion(run, questionId, answer);
+  signal?.throwIfAborted();
   await changeAgentRun(id, current => {
     const g = current.goalSupervisor;
     if (current.revision !== run.revision || g?.question?.id !== questionId || g.phase !== "waiting_user") throw Error("回答问题期间原目标已变化");
+    if (useBoard.getState().activeId !== run.boardId || run.conversationId && useAgent.getState().conversationId !== run.conversationId || manual && preflightFingerprint(current.tasks) !== preflightFingerprint(run.tasks)) throw Error('核对人工结果期间原任务、画布或对话已变化');
     const answered = { ...g.question!, answer: answer.trim() }, history = [...(g.answerHistory ?? []), answered];
     if (history.some((q, i) => history.findIndex(other => other.id === q.id) !== i)) throw Error("同一关键问题不能重复回答或覆盖");
     // 操作回答仅入历史；后续需求回答也只汇入真正的需求历史，旧记录缺省沿用原规则。
@@ -318,8 +386,10 @@ export async function answerAgentPersistentGoal(id: string, questionId: string, 
       if (source.length > 12000) throw Error("累计原目标与真实回答超过12000字，未截断早期约束");
       requirements = { questions, contentPolicy: agentContentPolicy(source) };
     }
-    return { ...current, ...requirements, status: "paused", ...(current.goalLifecycle ? { goalLifecycle: { ...current.goalLifecycle, pauseReason: "none" as const } } : {}), goalSupervisor: { ...g, answerHistory: history, phase: "ready", question: answered, stopReason: undefined, updatedAt: Date.now() },
-      events: [...current.events, { id: crypto.randomUUID(), at: Date.now(), type: "goal-supervisor", message: "已保存关键回答，继续同一原目标；未新建任务或重发未知请求" }].slice(-500) };
+    if (manual && current.tasks.some(t => t.manualMedia?.questionId === questionId && t.manualMedia.status !== 'waiting')) throw Error('人工完成状态已变化，未重复采用');
+    const canceledManual = manual?.tasks.some(t => t.manualMedia?.questionId === questionId && t.manualMedia.status === 'canceled');
+    return { ...current, ...requirements, ...(manual ? { tasks: current.tasks.map(t => manual.tasks.find(n => n.id === t.id)?.manualMedia?.questionId === questionId ? manual.tasks.find(n => n.id === t.id)! : t) } : {}), status: "paused", ...(current.goalLifecycle ? { goalLifecycle: { ...current.goalLifecycle, pauseReason: "none" as const } } : {}), goalSupervisor: { ...g, answerHistory: history, phase: canceledManual ? 'stopped' : "ready", ...(canceledManual ? { autoResume: false, pauseReason: 'user', stopReason: '本次操作已取消，已保留已有成果' } : { stopReason: undefined }), question: answered, updatedAt: Date.now() },
+      events: [...current.events, { id: crypto.randomUUID(), at: Date.now(), type: "goal-supervisor", message: canceledManual ? '本次操作已取消，已保留已有成果' : "已保存关键回答，继续同一原目标；未新建任务或重发未知请求" }].slice(-500) };
   });
   await continueAgentGoalSupervision(id, signal);
 }
@@ -460,7 +530,7 @@ export async function recoverAgentAssetReuseIntent(id:string,coordinatorAttestat
  const proof=createAgentAssetNativeAttestation(initial,coordinatorAttestation);await verifyAgentAssetNativeSourceHashes(initial,proof);outer.throwIfAborted();const g=initial.goalSupervisor!,card=exactAgentModel('chat',g.modelKey);
  let url:URL;try{url=new URL(card.baseUrl??'');}catch{throw Error('恢复仅限原本机Ollama');}
  if(card.protocol!=='ollama'||!['localhost','127.0.0.1','[::1]'].includes(url.hostname)||url.username||url.password||!['http:','https:'].includes(url.protocol)||g.modelKey!=='w5gKFyrb::qwen3.5:27b'||g.modelsSignature!==agentModelsSignature()||initial.limits.maxCalls!==42||initial.limits.maxCost!==0||g.maxRounds!==16||initial.limits.allowUnknownCost||agentCallsWithImageRequests(initial)!==38||agentCostWithImageRequests(initial)!==0||(initial.elapsedMs??0)>=initial.limits.timeoutMs)throw Error('原本机模型或42/0/16/时限边界变化');
- if(g.receipts.some(r=>agentGoalReceiptHasPendingResult(initial,r))||g.toolReceipts?.some(r=>r.id!==proof.toolReceiptId&&agentGoalToolReceiptHasPendingResult(initial,r))||initial.planningReceipts?.some(r=>['intent','received','unknown'].includes(r.status))||initial.goalLifecycle?.reviews.some(agentGoalLifecycleReviewPending)||initial.goalLifecycle?.recoveryReceipts.some(r=>agentGoalRecoveryReceiptBlocksKnownResume(initial,r))||initial.tasks.some(t=>!isAgentTaskDisposed(initial,t.id)&&(t.status==='running'||t.contentReviewPending||t.attempts.some(a=>['intent','submitted','unknown'].includes(a.status)||a.contentReviews?.some(v=>agentContentReviewHasPendingResult(initial,t.id,a.id,v))||a.imageRequests?.some(v=>!['done','failed'].includes(v.status))))))throw Error('仍有其它未知或在途，不能借旧资产前检恢复');
+ if(g.receipts.some(r=>agentGoalReceiptHasPendingResult(initial,r))||g.toolReceipts?.some(r=>r.id!==proof.toolReceiptId&&agentGoalToolReceiptHasPendingResult(initial,r))||initial.planningReceipts?.some(r => agentPlanningReceiptHasPendingResult(initial, r))||initial.goalLifecycle?.reviews.some(agentGoalLifecycleReviewPending)||initial.goalLifecycle?.recoveryReceipts.some(r=>agentGoalRecoveryReceiptBlocksKnownResume(initial,r))||initial.tasks.some(t=>!isAgentTaskDisposed(initial,t.id)&&(t.status==='running'||t.contentReviewPending||t.attempts.some(a=>['intent','submitted','unknown'].includes(a.status)||a.contentReviews?.some(v=>agentContentReviewHasPendingResult(initial,t.id,a.id,v))||a.imageRequests?.some(v=>!['done','failed'].includes(v.status))))))throw Error('仍有其它未知或在途，不能借旧资产前检恢复');
  const original=preflightFingerprint(initial),runtime=await import('./runtime');let saved:import('../types').AgentAssetHandleTransaction|undefined;
  const started=Date.now(),controller=new AbortController(),abort=()=>controller.abort(outer.reason);let entered=false;
  if(outer.aborted)abort();else outer.addEventListener('abort',abort,{once:true});

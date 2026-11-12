@@ -99,7 +99,9 @@ export async function renderOriginalPosterVariant(input:OriginalPosterRenderInpu
       const c=renderer.createCanvas(w,h);context(c).drawImage(loaded.get(a.id)!, (w-a.width*m[0])/2,(h-a.height*m[3])/2,a.width*m[0],a.height*m[3]);
       const x=e.x+Math.floor((e.width-w)/2),y=e.y+Math.floor((e.height-h)/2);
       if(x<e.x||y<e.y||x+w>e.x+e.width||y+h>e.y+e.height||!inside({x,y,width:w,height:h},v.width,v.height,v.safePx))fail('素材实际contain层越出声明槽或安全区');
-      job.layers.push({id:e.id,name:`${ref.role}:${a.id}`,role:ref.role==='logo'?'logo':'decoration',src:c.toDataURL('image/png'),box:[x/v.width,y/v.height,w/v.width,h/v.height],zIndex:index,visible:true,origin:'original',sourceHash:a.sha256,inferred:false,adopted:false});release(c);
+      // 按冻结来源顺序编号，同一素材在不同比例中保持同名；来源校验仍使用ID和SHA。
+      const roleNumber=spec.sourceAssets.filter(s=>s.role===ref.role).findIndex(s=>s.id===a.id)+1,name=(ref.role==='logo'?'Logo':'主图')+(roleNumber>1?` ${roleNumber}`:'');
+      job.layers.push({id:e.id,name,role:ref.role==='logo'?'logo':'decoration',src:c.toDataURL('image/png'),box:[x/v.width,y/v.height,w/v.width,h/v.height],zIndex:index,visible:true,origin:'original',sourceHash:a.sha256,inferred:false,adopted:false});release(c);
       check('contain',`${a.id}:uniformScale=${m[0]};pixelRect=${x},${y},${w},${h};无裁切等比留边`,e.id);continue;
     }
     const copy=spec.requiredCopy.find(c=>c.id===e.copyId)!,font=fonts.find(f=>f.postScriptName===e.fontPostScriptName);if(!font||!renderer.hasFont(font.postScriptName))fail(`缺少已登记字体:${e.fontPostScriptName}`);

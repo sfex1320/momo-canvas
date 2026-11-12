@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdir,mkdtemp,writeFile,readFile,rm} from 'node:fs/promises';
 import {spawn,spawnSync} from 'node:child_process';
 import {resolve,join,relative,isAbsolute} from 'node:path';
+const {restoreInputSet}=await import(new URL('./run-p13-integ.mjs',import.meta.url));
 
 const out=resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p16-q2/output-selftest');
 assert.ok(/^G:[\\/]/i.test(out));
@@ -64,7 +65,7 @@ try{
    for(const fixture of Object.values(compact.value.fixtureSets))assert.equal(fixture.files,undefined);
    assert.equal(Object.values(verbose.value.fixtureSets).reduce((n,f)=>n+f.files.length,0),count);
    assert.ok(Object.keys(verbose.value.fingerprintEvidence).length>0);
-   for(const row of compact.value.tests)assert.ok(compact.value.inputSets[row.inputs.fileSet].includes('src/entry.ts'),'保留驱动自测使用的源码依赖');
+   for(const row of compact.value.tests)assert.ok(restoreInputSet(compact.value.inputSets,row.inputs.fileSet).includes('src/entry.ts'),'保留驱动自测使用的源码依赖');
    for(const flag of ['--dry-run','--inputs']){
     const listed=await cli([flag]);
     assert.deepEqual(listed.value.tests,compact.value.tests);

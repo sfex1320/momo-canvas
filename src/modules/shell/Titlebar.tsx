@@ -2,10 +2,11 @@ import { ComfyLaunchButton } from "../../ui/ComfyLaunchButton";
 /**
  * 自绘标题栏 — 品牌 / 画板切换 / 主题 / 设置 / 窗口控制
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {abortNode,abortNodeTasks,useRunTasks,runTaskLabel,trackRunCommand,mergeRunTasks} from "../../core/runControl";
 import {PopLayer} from "../../ui/PopSelect";
 import { useBoard } from "../../core/stores/boardStore";
+import { useAgentRunArchives } from "../../core/agentRuntime/boardLedger";
 import {useBoardContentNodes} from '../../core/stores/boardSelectors';
 import { resolveModelCard, useSettings } from "../../core/stores/settingsStore";
 import { toast, useUi, type ErrLogItem } from "../../core/stores/uiStore";
@@ -21,6 +22,8 @@ import {
   IcActivity,
   IcBell,
   IcClose,
+  IcCheck,
+  IcChevronD,
   IcBlack,
   IcBroom,
   IcFlow,
@@ -68,11 +71,19 @@ export function BoardHistoryPop({
   onPurge,
 }: {
   list: { meta: { id: string; name: string; updatedAt: number }; nodes: unknown[] }[];
-  onPick: (id: string) => void;
-  onPurge: (id: string) => void;
+  onPick: (id: string) => void | Promise<void>;
+  onPurge: (id: string) => void | Promise<void>;
 }) {
-  const COLS_MAX = 6;
+  const [availableCols, setAvailableCols] = useState(() => Math.max(1, Math.min(6, Math.floor((window.innerWidth - 44) / 158))));
+  useEffect(() => {
+    const resize = () => setAvailableCols(Math.max(1, Math.min(6, Math.floor((window.innerWidth - 44) / 158))));
+    window.addEventListener("resize", resize);
+    return () => window.removeEventListener("resize", resize);
+  }, []);
+  const COLS_MAX = availableCols;
   const ROWS = 2;
+  const counts = useAgentRunArchives(s => s.counts);
+  const [busy, setBusy] = useState(false);
   const cols = Math.min(COLS_MAX, Math.max(1, Math.ceil(list.length / ROWS)));
   const perPage = cols * ROWS;
   const pages = Math.max(1, Math.ceil(list.length / perPage));
@@ -85,6 +96,17 @@ export function BoardHistoryPop({
   useEffect(() => setPage(p => Math.min(p, pages - 1)), [pages]);
   // 确认期间列表可能改变：只删除仍在历史中的快照 id，恢复到打开标签的画布不会被误删。
   const pendingIds = pending?.ids.filter(id => list.some(b => b.meta.id === id)) ?? [];
+  const act = async (work: () => void | Promise<void>, label: string) => {
+    if (busy) return;
+    setBusy(true);
+    try { await work(); }
+    catch (e) { useUi.getState().toast(`${label}未能完整完成：${errMsg(e)}`, "err", { label: "重试", run: () => { void act(work, label); } }); }
+    finally { setBusy(false); }
+  };
+  const purge = (ids: string[]) => act(async () => {
+    for (const id of ids) await onPurge(id);
+    setPending(null);
+  }, "删除画布");
 
   return (
     <div
@@ -113,12 +135,12 @@ export function BoardHistoryPop({
       onPointerLeave={() => (drag.current = null)}
     >
       <div className="bp-title"><span>画布历史 · {list.length} 张</span><div className="bp-actions">
-        <button className="btn sm danger" disabled={!list.length} onClick={() => setPending({ ids: list.map(b => b.meta.id), label: "一键清空" })}><IcTrash size={13} />一键清空</button>
-        <button className="btn sm danger" disabled={!items.length} onClick={() => setPending({ ids: items.map(b => b.meta.id), label: "删除本页" })}><IcTrash size={13} />删除本页</button>
+        <button className="btn sm danger" disabled={busy || !list.length} onClick={() => setPending({ ids: list.map(b => b.meta.id), label: "一键清空" })}><IcTrash size={13} />一键清空</button>
+        <button className="btn sm danger" disabled={busy || !items.length} onClick={() => setPending({ ids: items.map(b => b.meta.id), label: "删除本页" })}><IcTrash size={13} />删除本页</button>
       </div></div>
       {pending ? <div className="bp-confirm" role="alertdialog" aria-label="确认彻底删除画布历史" onWheel={e => e.stopPropagation()}>
-        <span>{pending.label}：将彻底删除 {pendingIds.length} 张历史画布，不可恢复。当前打开的画布不受影响。</span>
-        <div className="bp-actions"><button className="btn sm" onClick={() => setPending(null)}>取消</button><button className="btn sm danger" disabled={!pendingIds.length} onClick={() => { pendingIds.forEach(onPurge); setPending(null); }}>确认删除 {pendingIds.length} 张</button></div>
+        <span>{pending.label}：将彻底删除 {pendingIds.length} 张历史画布，不可恢复。当前打开的画布不受影响。任务花费和调用记录仍会保留。</span>
+        <div className="bp-actions"><button className="btn sm" disabled={busy} onClick={() => setPending(null)}>取消</button><button className="btn sm danger" disabled={busy || !pendingIds.length} onClick={() => { void purge(pendingIds); }}>{busy ? "正在删除…" : `确认删除 ${pendingIds.length} 张`}</button></div>
       </div> : null}
       {list.length === 0 ? (
         <div className="brow" style={{ color: "var(--text-3)", cursor: "default" }}>
@@ -128,7 +150,7 @@ export function BoardHistoryPop({
         <>
           <div className="bp-grid" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
             {items.map((b) => (
-              <div key={b.meta.id} className="bcard" title="点击恢复该画布" onClick={() => onPick(b.meta.id)}>
+              <div key={b.meta.id} className="bcard" title="点击恢复该画布和任务记录" aria-disabled={busy} onClick={() => { void act(() => onPick(b.meta.id), "恢复画布和任务记录"); }}>
                 <span className="bc-ic">
                   <IcHistory size={16} />
                 </span>
@@ -136,12 +158,14 @@ export function BoardHistoryPop({
                 <span className="bc-meta">
                   {new Date(b.meta.updatedAt).toLocaleDateString()} · {b.nodes.length} 节点
                 </span>
+                {(counts[b.meta.id] ?? 0) > 0 ? <span className="gp-hint bc-agent-records">含 {counts[b.meta.id]} 个 Agent 任务记录（已移出内存）</span> : null}
                 <button
                   className="icon-btn danger bc-del"
-                  title="彻底删除（不可恢复）"
+                  title="彻底删除画布（不可恢复，任务花费和调用记录保留）"
+                  disabled={busy}
                   onClick={(e) => {
                     e.stopPropagation();
-                    onPurge(b.meta.id);
+                    void purge([b.meta.id]);
                   }}
                 >
                   <IcTrash size={13} />
@@ -186,7 +210,55 @@ function BoardTabs() {
   const purgeBoard = useBoard((s) => s.purgeBoard);
   const [editing, setEditing] = useState<string | null>(null);
   const [histOpen, setHistOpen] = useState(false);
+  const [overflow, setOverflow] = useState(false);
+  const [allOpen, setAllOpen] = useState(false);
+  const allRef = useRef<HTMLButtonElement>(null);
+  const [pendingClose, setPendingClose] = useState<string | null>(null);
+  const [busyBoard, setBusyBoard] = useState<string | null>(null);
+  const closeBoard = async (id: string, confirmed = false) => {
+    if (busyBoard) return;
+    setBusyBoard(id);
+    try {
+      const closed = await archiveBoard(id, { confirmed });
+      if (!closed) { setHistOpen(false); setPendingClose(id); return; }
+      setPendingClose(null);
+      const count = useAgentRunArchives.getState().counts[id] ?? 0;
+      if (count) toast(`画布和 ${count} 个任务记录已一起收起，恢复画布即可找回`, "ok");
+    } catch (e) {
+      useUi.getState().toast(`画布或任务记录未能完整收起：${errMsg(e)}`, "err", { label: "重试", run: () => { void closeBoard(id, confirmed); } });
+    } finally { setBusyBoard(null); }
+  };
   const ref = useRef<HTMLDivElement>(null);
+
+  const scrollRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const tabs = ref.current, scroll = scrollRef.current;
+    if (!tabs || !scroll) return;
+    let lastWidth = 0;
+    const reveal = () => scroll.querySelector(".btab.on")?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+    const measure = () => {
+      const active = scroll.querySelector<HTMLElement>(".btab.on");
+      const menuWidth = allRef.current?.getBoundingClientRect().width ?? 0;
+      const gap = parseFloat(getComputedStyle(tabs).gap);
+      // 用不含菜单的可用宽度判断，避免菜单本身挤窄滚动区后无法收起。
+      const nextOverflow = scroll.scrollWidth > scroll.clientWidth + (menuWidth ? menuWidth + gap : 0) + 1;
+      setOverflow(nextOverflow);
+      if (!nextOverflow) setAllOpen(false);
+      tabs.style.setProperty("--bt-current-width", `${active?.getBoundingClientRect().width ?? 0}px`);
+      tabs.style.setProperty("--bt-menu-width", `${menuWidth ? menuWidth + gap : 0}px`);
+      if (lastWidth !== scroll.clientWidth) { lastWidth = scroll.clientWidth; reveal(); }
+    };
+    const resize = new ResizeObserver(measure);
+    [tabs, scroll, ...scroll.children].forEach(element => resize.observe(element));
+    measure();
+    reveal();
+    return () => resize.disconnect();
+  }, [activeId, order]);
+
+  // 仅在切换、恢复/新建或溢出入口改变时定位，不在横向滚动时追着当前标签跑。
+  useLayoutEffect(() => {
+    scrollRef.current?.querySelector(".btab.on")?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+  }, [activeId, order, overflow]);
 
   useEffect(() => {
     const onDown = (e: MouseEvent) => {
@@ -200,7 +272,7 @@ function BoardTabs() {
 
   return (
     <div className="board-tabs" ref={ref}>
-      <div className="bt-scroll">
+      <div className="bt-scroll" ref={scrollRef}>
         {order.map((id) => {
           const b = boards[id];
           if (!b) return null;
@@ -235,10 +307,11 @@ function BoardTabs() {
               )}
               <button
                 className="bt-close"
-                title="关闭画布（进入画布历史，可恢复）"
+                title="关闭画布（任务记录会一起收起，恢复画布即可找回）"
+                disabled={busyBoard !== null}
                 onClick={(e) => {
                   e.stopPropagation();
-                  archiveBoard(id);
+                  void closeBoard(id);
                 }}
               >
                 <IcClose size={12} />
@@ -253,15 +326,39 @@ function BoardTabs() {
       <button
         className={`bt-add ${histOpen ? "on" : ""}`}
         title={`画布历史（${histList.length}）：恢复或彻底删除关闭过的画布`}
-        onClick={() => setHistOpen(!histOpen)}
+        onClick={() => { setAllOpen(false); setHistOpen(!histOpen); }}
       >
         <IcHistory size={15} />
       </button>
+      {overflow ? <button ref={allRef} className="bt-all-trigger" title="全部画布：点击名称切换，当前画布已打勾" aria-label="全部画布" aria-expanded={allOpen} aria-haspopup="menu"
+        onClick={() => { setHistOpen(false); setAllOpen(!allOpen); }}>
+        <span>{order.length} 个画布</span><IcChevronD size={13} />
+      </button> : null}
+      {overflow && allOpen ? <PopLayer anchorRef={allRef} onClose={() => setAllOpen(false)} className="bt-all-menu">
+        <div className="pop-title">全部画布 · {order.length}</div>
+        <div className="pop-list" role="menu" aria-label="全部画布">
+          {order.map(id => boards[id] ? <button key={id} className={`pop-item ${id === activeId ? "on" : ""}`} role="menuitemradio" aria-checked={id === activeId}
+            onClick={() => { switchBoard(id); setAllOpen(false); }}>
+            <span className="pi-icon"><IcFlow size={15} /></span>
+            <span className="pi-text"><span className="pi-label">{boards[id].meta.name}</span></span>
+            {id === activeId ? <IcCheck size={15} /> : null}
+          </button> : null)}
+        </div>
+        <div className="gp-hint bt-all-hint">当前画布已打勾，点击名称切换</div>
+      </PopLayer> : null}
+      {pendingClose ? <div className="board-pop bhist glass board-close-pop" role="alertdialog" aria-label="确认关闭画布">
+        <div className="bp-confirm board-close-confirm">
+          <b>该画布还有未结束的任务</b>
+          <span>确认关闭「{boards[pendingClose]?.meta.name ?? archived[pendingClose]?.meta.name ?? "画布"}」？</span>
+          <span className="gp-hint bc-agent-records">任务记录会一起收起，恢复画布即可找回。</span>
+          <div className="bp-actions"><button className="btn sm" disabled={busyBoard !== null} onClick={() => setPendingClose(null)}>取消</button><button className="btn sm" disabled={busyBoard !== null} onClick={() => { void closeBoard(pendingClose, true); }}>{busyBoard ? "正在关闭…" : "确认关闭"}</button></div>
+        </div>
+      </div> : null}
       {histOpen ? (
         <BoardHistoryPop
           list={histList}
-          onPick={(id) => {
-            restoreBoard(id);
+          onPick={async (id) => {
+            await restoreBoard(id);
             setHistOpen(false);
           }}
           onPurge={purgeBoard}
@@ -542,12 +639,40 @@ export function Titlebar() {
   const syncRunning = useComfySync((s) => s.running);
   const syncHealth = syncHealthOf(syncSources, syncWorkflows, syncRunning);
   const { maximized, call } = useWindowControls();
+  const titlebarRef = useRef<HTMLDivElement>(null);
+  const [compact, setCompact] = useState(false);
+  useLayoutEffect(() => {
+    const bar = titlebarRef.current;
+    if (!bar) return;
+    const measure = () => {
+      const tabs = bar.querySelector(".board-tabs"), scroll = bar.querySelector(".bt-scroll");
+      const brand = bar.querySelector<HTMLElement>(".brand"), label = bar.querySelector<HTMLElement>(".brand-label");
+      const comfy = bar.querySelector<HTMLElement>(".comfy-launch"), comfyLabel = bar.querySelector<HTMLElement>(".comfy-launch-label");
+      if (!tabs || !scroll || !brand || !label || !comfy || !comfyLabel) return;
+      const css = getComputedStyle(bar), comfyCss = getComputedStyle(comfy);
+      const children = [...bar.children];
+      // 隐藏文字仍保留自然 scrollWidth，宽窄两种状态使用同一份完整尺寸，避免来回跳动。
+      const brandWidth = 24 + 9 + label.scrollWidth;
+      const comfyWidth = comfyLabel.scrollWidth + parseFloat(comfyCss.getPropertyValue("--comfy-label-padding")) +
+        parseFloat(comfyCss.borderLeftWidth) + parseFloat(comfyCss.borderRightWidth);
+      const fixedWidth = children.reduce((width, child) => width + (child === tabs || child.classList.contains("spacer") ? 0 :
+        child === brand ? brandWidth : child === comfy ? comfyWidth : child.getBoundingClientRect().width), 0);
+      // 预留一个最长标签、两个原有按钮和溢出菜单；以实测标题栏空间决定是否收起文字。
+      const tabWidth = Math.min(168, scroll.scrollWidth) + 62 + (scroll.children.length > 1 ? 104 : 0);
+      const needed = fixedWidth + tabWidth + parseFloat(css.gap) * (children.length - 1) + parseFloat(css.paddingLeft) + parseFloat(css.paddingRight);
+      setCompact(needed > bar.clientWidth);
+    };
+    const resize = new ResizeObserver(measure);
+    [bar, ...bar.children].forEach(element => resize.observe(element));
+    measure();
+    return () => resize.disconnect();
+  }, []);
 
   return (
-    <div className="titlebar" data-tauri-drag-region>
-      <div className="brand" data-tauri-drag-region>
+    <div className={`titlebar${compact ? " compact" : ""}`} ref={titlebarRef} data-tauri-drag-region>
+      <div className="brand" title="MOMO 智能画布" data-tauri-drag-region>
         <IcLogo size={24} />
-        <span data-tauri-drag-region>
+        <span className="brand-label" data-tauri-drag-region>
           MOMO <span className="grad-text">智能画布</span>
         </span>
       </div>

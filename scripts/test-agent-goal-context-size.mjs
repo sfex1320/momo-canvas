@@ -1,3 +1,10 @@
+// 本专项不执行多阶段收费任务；阻止新动态边界拖入未授权模型或原生模块。
+function blockUncoveredMultiStage(b) {
+  b.onResolve({filter:/(?:^|[\/])multiStep(?:Human|Runner)(?:\.ts)?$/}, a=>({path:a.path.includes('multiStepHuman')?'human':'runner',namespace:'p19-uncovered-multi'}));
+  b.onLoad({filter:/.*/,namespace:'p19-uncovered-multi'}, a=>({loader:'js',contents:a.path==='human'?
+    `const ordinary=new Set(['prompt','note','llmText','imageGen','videoGen','comfy','enhanceLocal','vectorize','imageEdit','videoEnhance']);export const prepareAgentMultiTask=async(_id,task)=>{if(!ordinary.has(task.kind))throw Error('本专项未覆盖多阶段准备');return true;};export const answerAgentMultiQuestion=async(run,id)=>{if(String(id).startsWith('multi_')||(run.tasks??[]).some(t=>!ordinary.has(t.kind)))throw Error('本专项未覆盖多阶段人工确认');};`:
+    `export const runAgentMultiNode=async()=>{throw Error('本专项未覆盖多阶段生成');};export const inspectAgentMultiOutput=async()=>{throw Error('本专项未覆盖多阶段交付检查');};export const createAgentMultiImageGenerator=()=>{throw Error('本专项未覆盖多阶段图片请求');};` }));
+}
 // 用真实运行账本检查发给总控的视图；不读取账本内引用的本地资产，也不请求模型。
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -8,18 +15,24 @@ const require = createRequire(import.meta.url);
 const { build } = createRequire(require.resolve('vite/package.json'))('esbuild');
 const root = process.cwd();
 const source = JSON.parse(await readFile(resolve(root, 'scripts/fixtures/agent-real-derived-run-layout.json'), 'utf8'));
+const currentSource = JSON.parse(await readFile(resolve(root, 'scripts/fixtures/agent-real-derived-run-layout-current.json'), 'utf8'));
 const bundled = await build({
   stdin: { resolveDir: root, contents: [
     "export * from './src/core/agentRuntime/goalContext';",
     "export * from './src/core/agentRuntime/goalSupervisor';",
     "export * from './src/core/agentRuntime/goalDeliveryEvidence';",
     "export * from './src/core/agentRuntime/goalDeliveryProtocol';",
+    "export * from './src/core/agentRuntime/derivedQuality';",
+    "export { getAgentDerivedCapability } from './src/core/agentRuntime/derivedCapabilities/index';",
+    "export { agentEnhanceTaskSatisfies } from './src/core/agentRuntime/enhanceRequirementEvidence';",
+    "export { verifyAgentGoalCompletion } from './src/core/agentRuntime/goalPlan';",
     "export * from './src/core/agentRuntime/fingerprint';",
     "export * from './src/core/agentRuntime/plan';",
     "import './src/core/capability/builtin';",
     "export * from './src/core/capability/index';",
   ].join('\n') }, bundle: true, platform: 'node', format: 'cjs', write: false,
   loader: { '.md': 'text' }, logLevel: 'silent',
+  plugins: [{name:'未覆盖多阶段边界',setup(b){blockUncoveredMultiStage(b);}}],
 });
 const mod = { exports: {} };
 new Function('module', 'exports', 'require', bundled.outputFiles[0].text)(mod, mod.exports, require);
@@ -34,7 +47,7 @@ async function check(name, fn) {
 }
 
 // 账本未携带资产库：只以账本中已有的 ID、路径与哈希构造隔离宿主输入，不读取任何真实文件。
-function evidenceFixture(run = structuredClone(originalRun)) {
+function evidenceFixture(run = structuredClone(currentSource.run), board = currentSource.board) {
   const assets = run.tasks.flatMap(t => {
     const attempt = t.attempts.at(-1);
     return (attempt?.derived?.assets ?? []).map(p => ({
@@ -44,7 +57,7 @@ function evidenceFixture(run = structuredClone(originalRun)) {
   });
   const ctx = {
     boardId: run.boardId, conversationId: run.conversationId,
-    nodes: source.board.nodes.map(n => ({ ...n, data: n.data ?? {} })), edges: source.board.edges,
+    nodes: board.nodes.map(n => ({ ...n, data: n.data ?? {} })), edges: board.edges,
     assets, assetVersions: {}, nodeSourceHashes: {}, reuseSourceHashes: {},
     assetByteHashes: Object.fromEntries(run.tasks.flatMap(t => (t.attempts.at(-1)?.derived?.assets ?? []).map(p => [p.assetId, p.sha256]))),
     taskSources: Object.fromEntries(run.tasks.map(t => [t.id, { input: t.inputSignature, output: t.outputFingerprint }])),
@@ -143,7 +156,7 @@ await check('放大任务在总控视图中合并目标与倍数分支，原始�
 });
 
 await check('real-run5 中可重建的请求部分逐项量取，完整证据表不变', () => {
-  const f=evidenceFixture(),packet=api.buildAgentGoalDeliveryEvidence(f.run,f.ctx),schema=api.agentPlanJsonSchema([],Object.keys(f.run.contextSignatures));
+  const f=evidenceFixture(structuredClone(originalRun),source.board),packet=api.buildAgentGoalDeliveryEvidence(f.run,f.ctx),schema=api.agentPlanJsonSchema([],Object.keys(f.run.contextSignatures));
   const catalog=api.compactAgentGoalCatalog(api.agentGoalToolCatalog().map(c=>({id:c.id,risk:c.risk,description:c.description,inputSchema:c.inputSchema,category:c.meta?.category,costClass:c.meta?.costClass})));
   const input={...api.agentGoalObservation(f.run),taskSchema:schema,deliveryEvidence:packet,capabilityCatalog:catalog};
   const view=api.compactAgentGoalContext(input),oldFeedback=structuredClone(view.decisionFeedback);
@@ -230,8 +243,27 @@ await check('排版未满足事实、未映射节点保留；失败和预览不�
   assert.deepEqual(twoStepData.sections.map(s => s.title), ['原图', '放大', '矢量', '其他']);
 });
 
-await check('真实派生候选只精简通过项；警告保留完整证据及原来源指纹', () => {
+await check('current 使用产品完成入口生成的放大夹具；P18 缺 derived-upscale 拒绝，警告与来源指纹完整保留', () => {
+  const old = evidenceFixture(structuredClone(originalRun), source.board), oldUpscale = old.run.tasks.find(t => t.kind === 'enhanceLocal');
+  const capability = api.getAgentDerivedCapability(oldUpscale.kind);
+  const missing = capability.requiredChecksFor(oldUpscale.data, 'current').filter(rule => !oldUpscale.attempts.at(-1).derived.checks.some(q => q.rule === rule && q.passed));
+  assert.deepEqual(missing, ['derived-upscale'], `P18 current 拒绝原因须明确：缺少必需检查 ${missing.join('、')}`);
+  assert.equal(api.agentDerivedEvidenceCurrent(old.run, oldUpscale, 'current'), undefined, 'P18 缺 derived-upscale，不能冒称当前交付通过');
+  assert(api.agentDerivedEvidenceCurrent(old.run, oldUpscale, 'historical'), 'P18 原检查仍是历史同源证明');
+  assert.equal(api.agentEnhanceTaskSatisfies(old.run, oldUpscale, { sourceText: '原图本地放大到4K', label: '4K', longEdge: 3840, engine: 'local' }), false, '放大要求必须沿 current 证明拒绝缺 derived-upscale 的旧产物');
+  assert(!api.buildAgentGoalDeliveryEvidence(old.run, old.ctx).candidates.some(c => c.kind === 'derived' && c.taskIds.includes(oldUpscale.id)), '旧产物不得作为当前事实候选');
+  metrics.p18CurrentRejection = { missingRequiredChecks: missing, reason: '缺少必需检查 derived-upscale' };
   const f = evidenceFixture();
+  const upscale = f.run.tasks.find(t => t.kind === 'enhanceLocal'), attempt = upscale.attempts.at(-1), output = attempt.derived.assets[0];
+  assert.equal(currentSource._fixture.productFunction, 'reviewAgentDerivedOutput', 'checks 必须来自产品的实际完成核验入口');
+  assert.deepEqual(attempt.derived.checks, currentSource._fixture.result.checks, '不得在测试里手补 passed:true');
+  const actual = { sourceWidth: attempt.derived.facts.sourceWidth, sourceHeight: attempt.derived.facts.sourceHeight, width: output.width, height: output.height };
+  assert.equal(output.width, 3840); assert.equal(output.height, 3840);
+  assert.equal(output.sha256, currentSource._fixture.input.output.sha256);
+  assert(attempt.derived.checks.some(q => q.rule === 'derived-upscale' && q.passed));
+  assert(api.agentDerivedEvidenceCurrent(f.run, upscale), '完成入口生成的回执仍须通过全部 current 同源与交付门');
+  assert.equal(api.agentEnhanceTaskSatisfies(f.run, upscale, { sourceText: '原图本地放大到4K', label: '4K', longEdge: 3840, engine: 'local' }), true);
+  metrics.currentUpscaleFixture = { source: currentSource._fixture.kind, productFunction: currentSource._fixture.productFunction, ...actual, requiredRule: 'derived-upscale' };
   const realCandidates = api.buildAgentGoalDeliveryEvidence(f.run, f.ctx).candidates.filter(c => c.kind === 'derived');
   metrics.checksBefore = JSON.stringify(f.run.tasks.map(t => t.attempts.at(-1).derived.checks)).length;
   metrics.checksAfter = JSON.stringify(realCandidates.map(c => c.facts.checks)).length;
@@ -312,8 +344,30 @@ await check('精简和旧格式归档均可验证，原账本中被省略的通�
   assert.equal(api.archivedAgentGoalDeliveryCompletions(withArchive(structuredClone(f.run), old, oldCandidate)).length, 1);
 });
 
+await check('旧 P18 完成归档按 historical 可重验；同一归档按 current 因缺 derived-upscale 拒绝', () => {
+  // 原 P18 没有真实完成 complete；这里只构造历史协议归档用例，原检查和来源均取未改的 P18 账本。
+  const f = evidenceFixture(structuredClone(originalRun), source.board), template = archivedFixture();
+  f.run.goalSupervisor.deliverables = [f.run.goalSupervisor.deliverables.find(d => d.kind === 'image')];
+  const packet = api.buildAgentGoalDeliveryEvidence(f.run, f.ctx), task = f.run.tasks.find(t => t.kind === 'enhanceLocal'), attempt = task.attempts.at(-1), derived = attempt.derived;
+  const asset = f.assets.find(a => a.id === derived.assets[0].assetId);
+  const candidate = { ...structuredClone(template.candidate), id: `derived:${asset.id}:${attempt.id}`, assetIds: [asset.id], sourceFingerprint: api.agentFingerprint({ t: task, a: attempt, derived, asset }), facts: { ...template.candidate.facts, outputFingerprint: derived.outputFingerprint, checks: api.agentGoalDerivedChecksView(derived.checks), checksFingerprint: api.agentFingerprint(derived.checks) } };
+  packet.candidates.push(candidate);packet.rows[0].candidateIds = [candidate.id];
+  packet.ledgerFingerprint = api.agentGoalDeliveryLedgerFingerprint(f.run);
+  packet.sourceFingerprint = api.agentFingerprint(api.agentGoalDeliveryPacketCore(packet));
+  const archived = withArchive(f.run, packet, candidate);
+  archived.goalSupervisor.phase = 'completed';archived.status = 'succeeded';archived.goalSupervisor.round = 1;
+  const completion = api.archivedAgentGoalDeliveryCompletions(archived, 'historical');
+  assert.equal(completion.length, 1, 'historical 已完成归档须保留 P18 原检查规则');
+  archived.goalSupervisor.coverage = completion[0].coverage;
+  assert.doesNotThrow(() => api.validateAgentGoalDeliveryFinalization(archived, 'historical'));
+  assert.equal(api.verifyAgentGoalCompletion(archived, completion[0].coverage, 'historical').ok, true, '历史整体完成核验仍须接受原放大检查');
+  assert.equal(api.verifyAgentGoalCompletion(archived, completion[0].coverage, 'current').ok, false, '历史可读不得放行当前新交付');
+  assert.throws(() => api.archivedAgentGoalDeliveryCompletions(archived, 'current'), /派生候选/);
+  assert.equal(JSON.stringify(originalRun), originalBytes);
+});
+
 await check('真实总控完整采用压缩事实表，交付核验及归档可重新展开',async()=>{
-  let run=structuredClone(originalRun);const image=run.goalSupervisor.deliverables.find(d=>d.kind==='image');
+  let run=structuredClone(currentSource.run);const image=run.goalSupervisor.deliverables.find(d=>d.kind==='image');
   run.goalSupervisor.deliverables=Array.from({length:8},(_,i)=>({...image,id:'image-'+i}));
   run.goalSupervisor.receipts=[];run.goalSupervisor.toolReceipts=[];run.goalSupervisor.phase='ready';run.status='paused';run.planningCalls=0;
   const f=evidenceFixture(run),ports={get:()=>run,change:async fn=>{run=fn(structuredClone(run));},
@@ -370,13 +424,28 @@ await check('真实账本加合成目录的超限请求，经实际总控压缩�
   oldPacket.sourceFingerprint = api.agentFingerprint(api.agentGoalDeliveryPacketCore(oldPacket));
   const observation = structuredClone(api.agentGoalObservation(f.run));
   observation.tools[0].result.text = JSON.stringify(observation.tools[0].result.data);
-  observation.taskSchema = { type: 'object', description: 's'.repeat(11300) };
+  observation.taskSchema = { type: 'object', description: '' };
   observation.modelContextPadding = '';
-  const catalog = [{ id: 'synthetic-catalog', description: 'c'.repeat(16000) }];
+  const catalog = [{ id: 'synthetic-catalog', description: '' }];
   const baseline = () => JSON.stringify({ ...observation, deliveryEvidence: oldPacket, capabilityCatalog: catalog });
+  // 真实能力目录扩展后，仅在原70000总长内重新分配额外合成文本；不删真实要求或证据。
+  metrics.syntheticNaturalBefore = baseline().length;
+  const extra = 70000 - metrics.syntheticNaturalBefore;
+  assert(extra >= 3, '真实观察与证据已占满70000，不能靠缩减原要求构造夹具');
+  const descriptions = Math.min(11300 + 16000, extra - 1);
+  const schemaCharacters = Math.max(1, Math.floor(descriptions * 11300 / (11300 + 16000)));
+  const catalogCharacters = descriptions - schemaCharacters;
+  assert(schemaCharacters > 0 && catalogCharacters > 0, '额外合成schema与目录均须保留正长度');
+  observation.taskSchema.description = 's'.repeat(schemaCharacters);
+  catalog[0].description = 'c'.repeat(catalogCharacters);
+  metrics.syntheticHeadCharacters = metrics.syntheticNaturalBefore;
+  metrics.syntheticCatalogCharacters = catalogCharacters;
   const padding = 70000 - baseline().length;
   assert(padding > 0, '合成目录应留有正的填充空间');
   observation.modelContextPadding = 'm'.repeat(padding);
+  metrics.syntheticSchemaCharacters = schemaCharacters;
+  metrics.syntheticCatalogCharacters = catalogCharacters;
+  metrics.syntheticPaddingCharacters = padding;
   metrics.syntheticRequestBefore = baseline().length;
   assert.equal(metrics.syntheticRequestBefore, 70000);
   const h = supervisorHarness(observation, catalog);
@@ -387,19 +456,24 @@ await check('真实账本加合成目录的超限请求，经实际总控压缩�
   assert(request, '去重后总控应提交而非超限停机');
   metrics.syntheticRequestAfter = request.user.length;
   assert(metrics.syntheticRequestAfter < 60000, `合成请求仍超限：${metrics.syntheticRequestAfter}`);
+  const sent = JSON.parse(request.user);
+  assert.equal(sent.originalGoal, observation.originalGoal, '合成压缩链仍保留完整原始目标');
+  assert.deepEqual(api.expandAgentGoalEvidenceView(sent.deliveryEvidence), JSON.parse(JSON.stringify(packet)), '实际提交的全部证据仍可无损展开');
 });
-await check('超限停机文案包含准确字符数和最大的三项名称及大小', async () => {
+await check('病态超限保留中文继续说明，详细记录包含准确字符数和最大的三项', async () => {
   const observation = { taskSchema: 't'.repeat(19000), tools: 'u'.repeat(17000), other: 'o'.repeat(8000) };
   const catalog = ['c'.repeat(22000)];
   const request = { ...observation, decisionFeedback: undefined, capabilityCatalog: catalog };
   const h = supervisorHarness(observation, catalog);
   await api.runAgentGoalSupervisor(h.ports, new AbortController().signal);
-  const reason = h.get().goalSupervisor.stopReason;
+  const state = h.get().goalSupervisor, reason = state.stopReason, details = state.contextLimitDetails;
   assert.equal(h.calls(), 0);
-  assert(reason.includes(String(JSON.stringify(request).length)), reason);
-  for (const key of ['capabilityCatalog', 'taskSchema', 'tools']) assert(reason.includes(`${key} ${JSON.stringify(request[key]).length}`), reason);
-  assert(reason.indexOf('capabilityCatalog') < reason.indexOf('taskSchema'));
-  assert(reason.indexOf('taskSchema') < reason.indexOf('tools'));
+  assert.match(reason,/任务内容太多.*已保留全部成果.*继续/u);
+  assert(!reason.includes('capabilityCatalog'),'普通用户停止说明不展示内部字段');
+  assert.equal(details.characters,JSON.stringify(request).length);
+  assert.equal(details.limit,60000);
+  assert.equal(details.level,4);
+  assert.deepEqual(details.largest,['capabilityCatalog','taskSchema','tools'].map(name=>({name,size:JSON.stringify(request[name]).length})));
 });
 await check('60000 字符准许提交，60001 字符保持停机', async () => {
   const base = JSON.stringify({ alpha: '', capabilityCatalog: [] }).length;

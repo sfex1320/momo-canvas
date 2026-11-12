@@ -13,7 +13,7 @@ const result = await build({
     builder.onResolve({filter:/\/backgroundSession$/},()=>({path:'backgroundSession',namespace:'手绘静态宿主'}));
     builder.onLoad({filter:/.*/,namespace:'手绘静态宿主'},()=>({contents:'import {useState,useRef} from "react";export const useBackgroundSession=()=>({useState,useRef,sessionId:0});'}));
     builder.onResolve({ filter: /\/productionTools$/ }, () => ({ path: 'productionTools', namespace: '离线渲染' }));
-    builder.onLoad({ filter: /.*/, namespace: '离线渲染' }, () => ({ contents: `export const productionRun = () => { throw Error('静态回归不调用生产工具'); };` }));
+    builder.onLoad({ filter: /.*/, namespace: '离线渲染' }, () => ({ contents: `export const productionRun = () => { throw Error('静态回归不调用生产工具'); };export const productionPrefs=()=>{throw Error('静态回归不读取未使用的生产配置');};` }));
   } }],
 });
 const module = { exports: {} };

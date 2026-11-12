@@ -35,7 +35,7 @@ function declaration(file,name){
 const supervisorFile=resolve(hostDir,'goalSupervisor.ts'),extra=`
 import {agentFingerprint as fingerprint} from './src/core/agentRuntime/fingerprint.ts';
 import {resolveAgentGoalDeliveryEvidence} from './src/core/agentRuntime/goalDeliveryEvidence.ts';
-import {expandAgentGoalEvidenceView,sameAgentGoalEvidence} from './src/core/agentRuntime/goalContext.ts';
+import {expandAgentGoalEvidenceView,sameAgentGoalEvidence,agentGoalContextTextSources} from './src/core/agentRuntime/goalContext.ts';
 ${declaration(supervisorFile,'SYSTEM')}\n${declaration(supervisorFile,'parseDecision')}\nexport {SYSTEM,parseDecision};
 export function createEvidenceReader(deps){
  const {current,preflightFingerprint,useAgentRuns,agentGoalDeliveryLedgerFingerprint,useBoard,useAgent,readReusedAssetReceipt,useAssets,isAgentTaskDisposed,agentTaskSignature,agentTaskOutputFingerprint,agentRunModelsSignature,reuseAssetVersion,localAssetPath,fetchBytes,reuseHashBytes,buildAgentGoalDeliveryEvidence,evidenceGuards}=deps;

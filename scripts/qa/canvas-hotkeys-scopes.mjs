@@ -48,7 +48,7 @@ export async function runScopeQA(check, catalog) {
     shouldIgnoreCanvasHotkey: e => e.defaultPrevented || e.repeat || e.isComposing, matchHotkey,
     useAssets: { getState: () => ({ open: false, setOpen: record('assets.setOpen') }) }, useComfyRuntime: { getState: () => ({ launching: false, selecting: false }) }, useComfy: { getState: () => ({ online: 'off' }) },
     NODE_CATALOG: catalog, canvasReferenceImages: () => ['qa-png'], isVoiceCallActive: () => false, setDrawRect() {}, toast() {}, errMsg: String };
-  for (const name of ['toggleZen', 'undo', 'redo', 'duplicateNode', 'runAllFlows', 'runFlow', 'fitView', 'zoomIn', 'zoomOut', 'toggleTool', 'groupAction', 'toggleIgnoreSelected', 'launchComfy', 'sendImagesToAgent', 'startVoiceCall', 'stopVoiceCall', 'addAtCenter']) context[name] = record(name);
+  for (const name of ['toggleZen', 'undo', 'redo', 'duplicateNode', 'runAllFlows', 'runFlow', 'markViewChange', 'fitView', 'zoomIn', 'zoomOut', 'toggleTool', 'groupAction', 'toggleIgnoreSelected', 'launchComfy', 'sendImagesToAgent', 'startVoiceCall', 'stopVoiceCall', 'addAtCenter']) context[name] = record(name);
   context.qaImport = async specifier => {
     assert.equal(specifier, '../../core/voiceChat', '不得加载未声明的动态依赖或真实麦克风服务');
     return { isVoiceCallActive: context.isVoiceCallActive, startVoiceCall: context.startVoiceCall, stopVoiceCall: context.stopVoiceCall };

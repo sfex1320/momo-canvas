@@ -97,6 +97,7 @@ export const EnhanceLocalNode = memo(function EnhanceLocalNode({ id, data, selec
             </span>
           </div>
         )}
+        {!running && typeof data.agentSummary === "string" ? <p className="gp-hint">{data.agentSummary}</p> : null}
         {!running && (main || d.blockedReason || d.report) && (d.report || d.reportDetail) ? (
           <div className="enh-report enh-local-report" style={resultEngine === 'hybrid' ? { whiteSpace: 'normal', overflowWrap: 'anywhere' } : undefined} title={modelResult && !(d.reportDetail ?? d.report)?.includes(modelFidelityHint) ? `${d.reportDetail ?? d.report}\n${modelFidelityHint}` : d.reportDetail ?? d.report} aria-label={`${engineLabel}处理报告`}>
             {d.report ?? "处理报告 · 悬停查看"}

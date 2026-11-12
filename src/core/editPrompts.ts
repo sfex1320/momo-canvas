@@ -89,11 +89,11 @@ export function elementRedrawSelfPrompt(desc: string): string {
 }
 
 /** 改字（图层文字元素）：换字但保字体风格，背景纯白（回来色键抠图） */
-export function elementTextPrompt(orig: string, next: string): string {
+export function elementTextPrompt(orig: string, next: string, background: 'white' | 'preserve' = 'white'): string {
   return [
     `图中的文字「${orig}」请替换为「${next}」。`,
     "保持原图文字的字体、字形风格、颜色、描边、阴影与排版位置不变，只改变文字内容本身。",
-    "背景保持纯白（#FFFFFF），文字以外的区域不要出现任何其他内容。",
+    background === 'white' ? "背景保持纯白（#FFFFFF），文字以外的区域不要出现任何其他内容。" : "保留原图背景及其他图形，只修改标出的文字区域；不要把背景改成纯色。",
     "若新文字更长或更短，允许适当调整字号与间距以保持视觉平衡。",
   ].join("\n");
 }

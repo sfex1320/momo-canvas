@@ -25,6 +25,34 @@
   font-size: 15.5px;
   letter-spacing: 0.2px;
 }
+.titlebar .brand-label {
+  display: block;
+  overflow: hidden;
+}
+.titlebar .comfy-launch {
+  --comfy-label-padding: 22px;
+}
+.titlebar .comfy-launch-label {
+  display: block;
+  overflow: hidden;
+}
+.comfy-launch-icon {
+  display: none;
+}
+.titlebar.compact .brand {
+  gap: 0;
+}
+.titlebar.compact .brand-label,
+.titlebar.compact .comfy-launch-label {
+  width: 0;
+}
+.titlebar.compact .comfy-launch {
+  width: 32px;
+  padding: 0;
+}
+.titlebar.compact .comfy-launch-icon {
+  display: inline-flex;
+}
 .titlebar .brand .grad-text {
   background: var(--grad-brand);
   -webkit-background-clip: text;
@@ -65,10 +93,11 @@
   align-items: center;
   gap: 3px;
   margin-left: 10px;
-  min-width: 0;
+  min-width: min(46vw, calc(var(--bt-current-width, 0px) + 62px + var(--bt-menu-width, 0px)));
   max-width: 46vw;
 }
 .board-tabs .bt-scroll {
+  flex: 1 1 auto;
   display: flex;
   align-items: center;
   gap: 3px;
@@ -155,6 +184,29 @@
 .bt-add.on {
   background: var(--hover);
   color: var(--text-1);
+}
+.bt-all-trigger {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-1);
+  height: 28px;
+  padding: 0 var(--sp-2);
+  border-radius: var(--r-sm);
+  font-size: var(--fs-12);
+  white-space: nowrap;
+  color: var(--text-2);
+}
+.bt-all-trigger:hover,
+.bt-all-trigger[aria-expanded="true"] {
+  background: var(--hover);
+  color: var(--text-1);
+}
+.bt-all-menu {
+  max-width: min(320px, calc(100vw - var(--sp-6)));
+}
+.bt-all-hint {
+  padding: var(--sp-2);
 }
 .board-pop {
   position: absolute;
@@ -480,6 +532,16 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.board-pop .bc-agent-records {
+  font-size: var(--fs-11);
+  color: var(--text-3);
+  line-height: 1.45;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.board-pop.board-close-pop { width: min(420px, calc(100vw - 24px)); }
+.board-pop .board-close-confirm { margin-bottom: 0; border-color: var(--panel-border); }
+.board-pop .bcard[aria-disabled="true"] { cursor: progress; }
 .board-pop .bcard .bc-del {
   position: absolute;
   top: 6px;

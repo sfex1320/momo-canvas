@@ -1,4 +1,5 @@
 import { semanticSignature } from "../canvasTask/plan";
+import { AGENT_GOAL_SUPPLEMENT_MARKER } from './goalSource';
 import { agentFingerprint } from "./fingerprint";
 import type { AgentAction } from "../agentProtocol";
 import { waitAgentTurn } from "../agentTurn";
@@ -423,11 +424,11 @@ export async function executeAgentConversationWorkflow(action: WorkflowAction, t
       const attachmentIds = images.length ? await ensureAgentConversationAttachments({ boardId, conversationId, images: [...images], signal: turn.signal, expectedNodes: attachmentBoard.nodes, expectedEdges: attachmentBoard.edges }) : [];
       current(); decisionGuard?.(action);
       const extra = action.goal?.trim();
-      const goal = extra && extra !== turn.goal.trim() ? `${turn.goal.trim()}\n\nAgent补充执行要点（不得覆盖上面的原始需求及禁止约束）：\n${extra}` : turn.goal.trim();
+      const goal = extra && extra !== turn.goal.trim() ? `${turn.goal.trim()}${AGENT_GOAL_SUPPLEMENT_MARKER}${extra}` : turn.goal.trim();
       current();
       const id = await proposeAgentGoal(goal, prefs.mode, structuredClone(prefs.limits), undefined, {
         textRouting: prefs.textRouting,localExecutionScope:prefs.localExecutionScope,...(prefs.localExecutionScope?{localExecutionOriginalGoal:turn.goal.trim()}:{}), modelAdmissionIntervalMs: prefs.modelAdmissionIntervalMs,
-        conversationId, sourceMessageId: turn.messageId, expectedBoardId: boardId, signal: turn.signal, onCreated: link,
+        originalUserGoal: turn.goal.trim(), conversationId, sourceMessageId: turn.messageId, expectedBoardId: boardId, signal: turn.signal, onCreated: link,
         ...((decisionGuard || design) ? { beforeInitialMutation: () => { decisionGuard?.(action); design?.check(); } } : {}),
         ...(design ? { designRequest: design.input } : {}),
         ...(attachmentIds.length ? { contextNodeIds: [...new Set([...selectedIds, ...attachmentIds])] } : {}),

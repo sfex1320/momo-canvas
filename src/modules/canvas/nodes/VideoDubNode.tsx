@@ -2,6 +2,7 @@
  * 视频配音节点 — 上游视频（绿口）+ 音频（橙口）→ 本地重编码：
  * 替换原声（默认）或与原声混合；配完自动落进资产库。零模型成本。
  */
+import { AgentMediaNotice } from './AgentMediaNotice';
 import { memo } from "react";
 import type { NodeProps } from "@xyflow/react";
 import { NodeShell, PortIn, PortOut } from "../NodeShell";
@@ -19,6 +20,8 @@ export const VideoDubNode = memo(function VideoDubNode({ id, data, selected }: N
   const d = data as VideoDubData;
   const upd = useBoard((s) => s.updateData);
   const running = d.status === "running";
+  const manual = (data as Record<string, unknown>).agentManualMedia as { status?: string } | undefined;
+  const choosing = manual?.status === "waiting";
 
   const save = async () => {
     if (!d.resultUrl) return;
@@ -51,10 +54,10 @@ export const VideoDubNode = memo(function VideoDubNode({ id, data, selected }: N
     >
       <div className="mnode-body">
         <div className="lang-seg nodrag" title="替换 = 只保留新音频；混合 = 原声与新音频叠加">
-          <button className={(d.mode ?? "replace") === "replace" ? "on" : ""} onClick={() => upd(id, { mode: "replace" })}>
+          <button disabled={choosing} className={!choosing && (d.mode ?? "replace") === "replace" ? "on" : ""} onClick={() => upd(id, { mode: "replace" })}>
             替换原声
           </button>
-          <button className={d.mode === "mix" ? "on" : ""} onClick={() => upd(id, { mode: "mix" })}>
+          <button disabled={choosing} className={!choosing && d.mode === "mix" ? "on" : ""} onClick={() => upd(id, { mode: "mix" })}>
             与原声混合
           </button>
         </div>
@@ -62,7 +65,7 @@ export const VideoDubNode = memo(function VideoDubNode({ id, data, selected }: N
           绿口接视频、橙口接音频（音频/生成音频节点）。本地实时重编码（耗时约等于视频时长），输出 webm。
           音频短于视频则后段静音，长于视频则截断。
         </p>
-        <button className="btn primary nodrag" disabled={running} onClick={() => void runFlow(id)}>
+        <button className="btn primary nodrag" disabled={running || choosing || manual?.status === "canceled"} onClick={() => void runFlow(id)}>
           {running ? <IcLoading size={17} /> : <IcDub size={16} />}
           {running ? "重编码中…" : "开始配音"}
         </button>
@@ -72,6 +75,7 @@ export const VideoDubNode = memo(function VideoDubNode({ id, data, selected }: N
             {d.progress}
           </div>
         ) : null}
+        <AgentMediaNotice data={data as Record<string, unknown>}/>
         {d.resultUrl && !running ? <VideoThumb className="img-main" previewOnClick={false} src={d.resultUrl} /> : null}
       </div>
       <PortIn />

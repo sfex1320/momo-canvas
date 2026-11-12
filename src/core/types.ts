@@ -3,6 +3,7 @@ import type { SkillBinding, SkillRunSnapshot } from "./skillTypes";
 
 /* ---------------- 节点 ---------------- */
 export type NodeKind =
+  | "imageEdit"
   | "image"
   | "video"
   | "audio"
@@ -34,14 +35,14 @@ export type RunStatus = "idle" | "running" | "done" | "error";
 /** 自主任务使用独立版本，旧画布与三广告方案格式保持兼容。 */
 export type AgentRunMode = "autonomous" | "confirm" | "manual";
 export type AgentTaskStatus = "pending" | "waiting_approval" | "ready" | "running" | "succeeded" | "failed" | "canceled" | "blocked" | "needs_review";
-export type AgentTaskKind = "prompt" | "note" | "llmText" | "imageGen" | "videoGen" | "comfy" | "enhanceLocal" | "vectorize";
+export type AgentTaskKind = "prompt" | "note" | "llmText" | "imageGen" | "videoGen" | "comfy" | import("./agentRuntime/derivedCapabilities/index").AgentDerivedKind;
 export type AgentRole = "supervisor" | "planner" | "creative" | "script" | "storyboard" | "production" | "quality" | "repair";
 export type AgentDerivedEvidence = {
-  schemaVersion: 1; kind: 'enhanceLocal' | 'vectorize'; costClass: 'free-local';
+  schemaVersion: 1; kind: import('./agentRuntime/derivedCapabilities/index').AgentDerivedKind; costClass: import('./agentRuntime/derivedCapabilities/index').DerivedCostClass;
   runId: string; boardId: string; taskId: string; nodeId: string; attemptId: string;
   inputSignature: string; outputFingerprint: string; sourceTaskIds: string[]; inputNodeIds: string[];
   assets: Array<{ assetId: string; kind: string; path: string; sha256: string; width?: number; height?: number }>;
-  checks: AgentQualityCheck[]; engine: string; objects?: number; qualityScore?: number;
+  checks: AgentQualityCheck[]; facts?: Record<string, unknown>; engine: string; objects?: number; qualityScore?: number;
 };
 export type AgentQualityCheck = { rule: string; passed: boolean; evidence: string; severity?: "error" | "warning" };
 /** 浏览器实际解码元数据；不从资产缓存或请求参数推断视频尺寸。 */
@@ -158,6 +159,11 @@ export type AgentImageRequestReceipt = {
 export type AgentImageRequestHooks = {
   owner: Pick<AgentImageRequestReceipt, "runId" | "boardId" | "taskId" | "nodeId" | "attemptId" | "revision">;
   inputAssetIds?: string[];
+  region?: {
+    beforeRequest: (requestSha256: string) => Promise<void>;
+    received: () => Promise<void>;
+    failed: () => Promise<void>;
+  };
   beforeRequest: (request: Pick<AgentImageRequestReceipt, "protocol" | "requestSha256" | "requestedImages">) => Promise<string>;
   assertCurrent: () => void;
   assertReceiptOwner: (requestId: string) => void;
@@ -193,6 +199,10 @@ export type AgentTaskAttempt = {
   providerJob?: AgentProviderJob;
   /** 仅新请求记录，旧attempt不回填；父意图与子请求不能双计。 */
   imageRequests?: AgentImageRequestReceipt[];
+  /** 关键词定位单独占用真实调用预算，未知时不重投。 */
+  regionRequest?: import("./agentRuntime/paidRegionLedger").AgentPaidRegionRequest;
+  /** 多阶段在提交前冻结的逐笔图片请求上限，不随运行中的选择变化。 */
+  imageRequestCount?: number;
   /** 只关联已验证的原Codex恢复回执；不是新增提交或自动补猜的provider身份。 */
   codexOriginalReceipt?: AgentCodexOriginalReceipt;
   /** 原job修复收录的有界追加审计；保留旧输出，不增加生成次数。 */
@@ -209,6 +219,7 @@ export type AgentProviderJob = {
   cancellation?: { at: number; state: "cancelled" | "finished" | "unsupported" | "unknown"; message: string };
 };
 export type AgentRuntimeTask = AgentTaskDraft & {
+  manualMedia?: import('./agentRuntime/manualMedia').AgentManualMediaStep;
   nodeId: string; status: AgentTaskStatus; attempts: AgentTaskAttempt[]; outputAssetIds: string[];
   quality: AgentQualityCheck[]; error?: string; inputSignature?: string; outputFingerprint?: string;
   textContract?: AgentTextContract; contentReviewPending?: boolean;
@@ -237,7 +248,7 @@ export type AgentDirectorBinding = {
   shots: Array<{ taskId: string; segmentId: string; inputSignature: string; approvedTakeId?: string | null; lastTakeId?: string }>;
 };
 /** 原目标交付项独立于DAG任务；只有显式证据覆盖全部必需项才允许目标完成。 */
-export type AgentGoalDeliverable = { id: string; title: string; source: "original-goal" | "supervisor"; required: true; sourceText: string; kind: "goal" | "text" | "image" | "video" | "assets" | "layout" | "delivery"; minCount?: number; scope?: "board" | "task" };
+export type AgentGoalDeliverable = { id: string; title: string; source: "original-goal" | "supervisor"; required: true; sourceText: string; kind: "goal" | "text" | "image" | "video" | "audio" | "assets" | "layout" | "delivery"; minCount?: number; scope?: "board" | "task" };
 export type AgentGoalCoverage = { deliverableId: string; taskIds: string[]; toolReceiptIds?: string[]; evidence: string };
 export type AgentGoalSupervisorReceipt = {
   id: string; round: number; status: "intent" | "received" | "accepted" | "invalid" | "unknown" | "unsubmitted";
@@ -269,6 +280,8 @@ export type AgentGoalToolPreflightReconciliation = {
   | {source:'capability-validate-preflight';error:`参数不合法：${string}`;stopReason:`批次执行或增量落图停止：工具写入结果需核对：参数不合法：${string}`});
 export type AgentGoalSupervisorState = {
   schemaVersion: 1; enabled: true; originalGoal: string; phase: "ready" | "supervising" | "executing" | "waiting_user" | "completed" | "stopped";
+  /** 新对话的用户原话前缀；与补充要点分开核验，历史缺省不追补。 */
+  originalUserGoal?: string;
   round: number; maxRounds: number; modelKey: string; modelsSignature: string; deliverables: AgentGoalDeliverable[];
   receipts: AgentGoalSupervisorReceipt[]; coverage: AgentGoalCoverage[]; reworkCount: number; reworkedTaskIds: string[];
   /** 显式继续时确认旧取消决定，绑定原回执且不改写历史。 */
@@ -281,6 +294,8 @@ export type AgentGoalSupervisorState = {
   autoResume?: boolean; pauseReason?: "user" | "canceled" | "unknown" | "budget" | "error";
   /** 真实用户回答只追加；requirementChange缺省为true，false仅留操作历史，不加入创作约束。 */
   answerHistory?: AgentGoalQuestion[];
+  /** 上下文极端超限的详细记录；用户停止原因只保留可读说明。 */
+  contextLimitDetails?: { characters: number; limit: number; level: number; largest: Array<{ name: string; size: number }> };
   lastDecisionFingerprint?: string; lastProgressFingerprint?: string; question?: AgentGoalQuestion; stopReason?: string; createdAt: number; updatedAt: number;
 };
 export type AgentGoalLifecycleState = import("./agentRuntime/goalLifecycleRecords").AgentGoalLifecycleState;
@@ -336,6 +351,8 @@ export type AgentPlanningReceipt={
  status:'intent'|'received'|'invalid'|'accepted'|'unknown'|'unsubmitted';
  request:{system:string;messages:Array<{role:string;text:string}>;disableThinking:boolean;ollamaNumPredict:number;ollamaHeaderTimeoutMs:number;jsonSchema?:Record<string,unknown>};
  requestFingerprint:string;responseText?:string;responseFingerprint?:string;error?:string;
+ /** 仅规划传输中断；显式重试以新意图关联旧记录，不退款或改写旧终态。 */
+ interruption?:'timeout'|'network';retryOf?:string;
 };
 
 export type AgentSeedValue={present:false}|{present:true;value:number};
@@ -536,6 +553,8 @@ export type AgentMsg = {
   referenceMode?: "auto" | "none";
   /** 助手消息的思考过程（聊天模式，可折叠展示） */
   reasoning?: string;
+  /** 回复格式等技术记录，只在消息的折叠详细记录中展示，不作为正文或语音朗读。 */
+  details?: string;
   /** 过程轨迹：搜索 / 思考 / 提问 / 生成 */
   steps?: AgentStep[];
   question?: AgentQuestion;
@@ -1107,7 +1126,7 @@ export type VideoGenData = {
 };
 
 /** 分镜：故事/剧本 → 完善 → 按风格与定调拆分镜（带时间轴），每镜独立输出口接生成节点 */
-export type StoryShot = {
+export type StoryShot = { img?: string;
   /** 时间段标注，如 "0-5秒" */
   time: string;
   /** 该镜的生图/生视频提示词（已织入风格与定调） */

@@ -7,7 +7,7 @@ import {PopSelect} from '../../ui/PopSelect';
 import {InfoTip} from '../../ui/InfoTip';
 import {IcVector,IcText} from '../../ui/icons';
 
-export function VectorStructuredText({source,config,disabled,onChange,onBusy}:{source:VectorRebuildDraft['source'];config:VectorRebuildDraft['config'];disabled:boolean;onChange:(settings:StructuredTextSettings)=>void;onBusy:(busy:boolean)=>void}) {
+export function VectorStructuredText({source,config,disabled,onChange,onBusy,onAction}:{source:VectorRebuildDraft['source'];config:VectorRebuildDraft['config'];disabled:boolean;onChange:(settings:StructuredTextSettings)=>void;onBusy:(busy:boolean)=>void;onAction:(work:(signal:AbortSignal)=>Promise<void>)=>Promise<void>}) {
   const settings=structuredTextSettings(config),plan=settings.textDraft,mode=settings.textMode??'trace';
   const [environment,setEnvironment]=useState({ready:false,message:isTauri?'正在检查本地 OCR 与字体…':'浏览器预览不支持本地 OCR / LaMa，请在桌面版使用；当前按描摹处理'});
   const [busy,setBusy]=useState(false),[error,setError]=useState('');
@@ -16,12 +16,14 @@ export function VectorStructuredText({source,config,disabled,onChange,onBusy}:{s
     if(isTauri)void import('../../core/vectorRebuild/structuredText').then(m=>m.structuredTextAvailability()).then(value=>{if(current)setEnvironment(value);}).catch(e=>{if(current)setEnvironment({ready:false,message:errMsg(e)});});
     return ()=>{current=false;alive.current=false;controller.current?.abort();busyCallback.current(false);};
   },[source.hash]);
-  const recognize=async()=>{
+  const recognize=async()=>onAction(async signal=>{
+    signal.throwIfAborted();
     const ctrl=new AbortController(),hash=source.hash;controller.current?.abort();controller.current=ctrl;setBusy(true);onBusy(true);setError('');
+    const cancel=()=>ctrl.abort(signal.reason);signal.addEventListener('abort',cancel,{once:true});
     try{const {recognizeStructuredText}=await import('../../core/vectorRebuild/structuredText'),textDraft=await recognizeStructuredText(source,ctrl.signal);ctrl.signal.throwIfAborted();if(alive.current&&sourceKey.current===hash)onChange({textMode:'font',textDraft});}
-    catch(e){if(alive.current&&!ctrl.signal.aborted)setError(errMsg(e));}
-    finally{if(controller.current===ctrl){controller.current=null;if(alive.current){setBusy(false);busyCallback.current(false);}}}
-  };
+    catch(e){if(alive.current&&!ctrl.signal.aborted)setError(errMsg(e));throw e;}
+    finally{signal.removeEventListener('abort',cancel);if(controller.current===ctrl){controller.current=null;if(alive.current){setBusy(false);busyCallback.current(false);}}}
+  });
   const update=(value:StructuredTextDraft)=>onChange({textMode:'font',textDraft:value});
   return <section data-vr-native-text className="vr-subsection">
     <label>文字<InfoTip>描摹保留现有色块；换成真字体使用本地 OCR、去字和本机字体。未选行保留原图像素，复杂背景的补底和字体需目视复核。</InfoTip>

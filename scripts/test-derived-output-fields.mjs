@@ -84,7 +84,8 @@ for (const name of names) {
   console.log(`通过：${name} 的 ${count} 次写入共 ${written.size} 个字段均已登记`);
 }
 // 只在内存构造未来新增字段，确认守卫会发现未登记写入，不改实际 runner。
-const simulated = ts.createSourceFile(runner.fileName, runner.text.replace('export async function runEnhanceLocal(id: string) {', 'export async function runEnhanceLocal(id: string) { upd(id, { futureOutput: 1 });'), ts.ScriptTarget.Latest, true);
+const insertion = getFunction(runner, 'runEnhanceLocal').body.getStart(runner) + 1;
+const simulated = ts.createSourceFile(runner.fileName, runner.text.slice(0, insertion) + ' upd(id, { futureOutput: 1 });' + runner.text.slice(insertion), ts.ScriptTarget.Latest, true);
 const future = await writtenFields(simulated, 'runEnhanceLocal');
 assert.deepEqual([...future.written].filter(key => !fields.has(key) && !inputFields.runEnhanceLocal.has(key)), ['futureOutput']);
 console.log('通过：模拟新增未登记输出会被守卫检出');

@@ -1,0 +1,163 @@
+{
+  "_fixture": {
+    "kind": "deterministic-minimal-fixture",
+    "purpose": "reader错误complete输入、accepted预算及停止事件的未派发证明",
+    "historyCommit": "3292f9e8",
+    "historicalRunRestored": false,
+    "containsCredentials": false
+  },
+  "run": {
+    "schemaVersion": 1,
+    "id": "fixture-read-output",
+    "boardId": "fixture-board",
+    "conversationId": "fixture-conversation",
+    "revision": 2,
+    "goal": "读取原正文",
+    "mode": "autonomous",
+    "status": "paused",
+    "createdAt": 1,
+    "updatedAt": 20,
+    "summary": "确定性离线计划",
+    "assumptions": [],
+    "questions": [],
+    "tasks": [
+      {
+        "id": "text",
+        "nodeId": "fixture-read-output_text",
+        "kind": "llmText",
+        "goal": "固定文字候选",
+        "status": "succeeded",
+        "dependsOn": [],
+        "inputs": [],
+        "data": {
+          "op": "custom",
+          "customMode": "create",
+          "modelId": "w5gKFyrb::qwen3.5:9b"
+        },
+        "outputAssetIds": [],
+        "quality": [],
+        "attempts": [
+          {
+            "id": "text-attempt",
+            "status": "done",
+            "model": "w5gKFyrb::qwen3.5:9b",
+            "startedAt": 2,
+            "finishedAt": 3,
+            "signature": "fixture-read-input",
+            "outputFingerprint": "fixture-read-output",
+            "textOutput": "这是完整固定正文，保留真实读取参数的校验路径。",
+            "assetIds": [],
+            "estimatedCost": 0
+          }
+        ],
+        "inputSignature": "fixture-read-input",
+        "outputFingerprint": "fixture-read-output"
+      }
+    ],
+    "limits": {
+      "maxCalls": 10,
+      "maxCost": 0,
+      "maxRetries": 1,
+      "maxParallel": 1,
+      "perModelParallel": 1,
+      "timeoutMs": 1800000,
+      "allowUnknownCost": false
+    },
+    "planningCalls": 2,
+    "planningReceipts": [
+      {
+        "id": "accepted-plan",
+        "runId": "fixture-read-output",
+        "boardId": "fixture-board",
+        "revision": 1,
+        "protocol": "ollama",
+        "model": "w5gKFyrb::qwen3.5:9b",
+        "startedAt": 1,
+        "finishedAt": 2,
+        "status": "accepted",
+        "request": {
+          "messages": [
+            {
+              "role": "user",
+              "text": "{\"goal\":\"读取原正文\",\"mode\":\"autonomous\",\"limits\":{\"maxCalls\":10,\"maxCost\":0,\"maxRetries\":1,\"maxParallel\":1,\"perModelParallel\":1,\"timeoutMs\":1800000,\"allowUnknownCost\":false}}"
+            }
+          ]
+        },
+        "requestFingerprint": "dc7db3a85784fd8e:234",
+        "estimatedCost": 0
+      }
+    ],
+    "events": [
+      {
+        "id": "reader-rejected-stop",
+        "type": "goal-supervisor",
+        "at": 7,
+        "message": "批次执行或增量落图停止：正文读取参数无效"
+      }
+    ],
+    "applied": true,
+    "elapsedMs": 50,
+    "goalSupervisor": {
+      "schemaVersion": 1,
+      "enabled": true,
+      "originalGoal": "读取原正文",
+      "phase": "stopped",
+      "round": 1,
+      "maxRounds": 16,
+      "modelKey": "w5gKFyrb::qwen3.5:9b",
+      "modelsSignature": "fixture-models-v1",
+      "autoResume": true,
+      "deliverables": [
+        {
+          "id": "full-goal",
+          "title": "完整交付",
+          "kind": "goal",
+          "required": true,
+          "source": "original-goal",
+          "sourceText": "读取原正文",
+          "minCount": 1
+        }
+      ],
+      "receipts": [
+        {
+          "id": "accepted-read-decision",
+          "round": 1,
+          "model": "w5gKFyrb::qwen3.5:9b",
+          "status": "accepted",
+          "startedAt": 4,
+          "finishedAt": 5,
+          "estimatedCost": 0,
+          "request": {
+            "system": "固定旧决定协议",
+            "user": "{\"originalGoal\":\"读取原正文\"}"
+          },
+          "responseText": "{\"action\":\"tool\",\"summary\":\"读取固定任务的当前正文\",\"tool\":\"goal.read_output\",\"args\":{\"taskId\":\"text\",\"attemptId\":\"text-attempt\",\"offset\":0,\"complete\":false}}"
+        }
+      ],
+      "toolReceipts": [
+        {
+          "id": "read-not-dispatched",
+          "round": 1,
+          "tool": "goal.read_output",
+          "args": {
+            "taskId": "text",
+            "attemptId": "text-attempt",
+            "offset": 0,
+            "complete": false
+          },
+          "status": "unknown",
+          "at": 6
+        }
+      ],
+      "coverage": [],
+      "reworkCount": 0,
+      "reworkedTaskIds": [],
+      "createdAt": 1,
+      "updatedAt": 1,
+      "pauseReason": "error",
+      "stopReason": "批次执行或增量落图停止：正文读取参数无效",
+      "manifestFrozen": true,
+      "lastDecisionFingerprint": "{\"action\":\"tool\",\"tool\":\"goal.read_output\",\"args\":{\"taskId\":\"text\",\"attemptId\":\"text-attempt\",\"offset\":0,\"complete\":false}}"
+    }
+  }
+}

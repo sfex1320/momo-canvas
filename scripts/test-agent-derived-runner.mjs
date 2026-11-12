@@ -8,7 +8,7 @@ const mocks = {
   '../stores/boardStore': `const q=globalThis.__derivedRunner;export const useBoard={getState:()=>({nodes:q.nodes,updateData:(id,p)=>{Object.assign(q.nodes.find(n=>n.id===id).data,p)}})};`,
   '../stores/assetStore': `const q=globalThis.__derivedRunner;export const useAssets={getState:()=>({items:q.assets,collect:async input=>{q.calls.push('collect');const a={id:'owned',...input,path:'G:/owned',boardId:'board'};q.assets.push(a);return a;}})};`,
   '../imageInfo': `export const imageDims=async()=>globalThis.__derivedRunner.dims;`,
-  '../services/assetFiles': `export const assetToDataUrl=async p=>p;`,
+  '../services/assetFiles': `export const assetUrl=p=>p;export const assetToDataUrl=async p=>p;`,
   '../utils': `export const isTauri=true;`,
   '../enhanceEstimate': `export const estimateEnhanceResources=()=>({ramMb:100});`,
 };
@@ -24,7 +24,10 @@ assert.equal(p.result().status, 'done'); assert.deepEqual(p.assetIds, ['native-i
 reset('vectorize', { quality: 'balanced' }); p = policy();
 await api.runCanvasDerivedTask('fixed', p, async () => Object.assign(q.nodes[0].data, { status: 'done', result: 'G:/v.svg', productionReady: true }), ['image']);
 assert.equal(p.result().status, 'done'); assert.equal(q.calls.filter(c => c === 'collect').length, 1); assert.equal(q.assets[0].kind, 'vector'); checks += 3;
-reset('enhanceLocal', { engine: 'model', target: '4k' }); p = policy(); await assert.rejects(api.runCanvasDerivedTask('fixed', p, async () => { throw Error('不能运行'); }, ['image'])); assert.equal(q.calls.length, 0); checks += 2;
+reset('enhanceLocal', { engine: 'model', target: '4k', modelId: 'fixed::image', imageModelId: 'fixed::image', modelFocus: 'flat' }); p = policy();
+await api.runCanvasDerivedTask('fixed', p, async id => { assert.deepEqual(q.calls, ['submit']); assert.equal(id, 'fixed'); assert.equal(q.nodes[0].data.engine, 'model'); assert.equal(q.nodes[0].data.imageModelId, 'fixed::image'); assert.equal(q.nodes[0].data.modelFocus, 'flat'); q.calls.push('paid-native'); Object.assign(q.nodes[0].data, { status: 'done', result: 'G:/model.png', resultW: 3840, resultH: 2160, resultEngine: 'model', modelLocalUsed: false, productionReady: true }); q.assets.push({ id: 'paid-model', nodeId: id, boardId: 'board', kind: 'image', path: 'G:/model.png' }); }, ['image']);
+assert.equal(p.result().status, 'done'); assert.deepEqual(p.assetIds, ['paid-model']); assert.deepEqual(q.calls, ['submit', 'paid-native']); checks += 8;
+reset('enhanceLocal', { engine: 'model', target: '4k', modelId: 'fixed::image', imageModelId: 'other::image' }); p = policy(); await assert.rejects(api.runCanvasDerivedTask('fixed', p, async () => { throw Error('不能运行'); }, ['image']), /不一致/); assert.equal(q.calls.length, 0); checks += 2;
 reset('enhanceLocal', { engine: 'local', factor: 16, target: '4k' }); q.dims = { w: 4096, h: 4096 }; p = policy(); await assert.rejects(api.runCanvasDerivedTask('fixed', p, async () => { throw Error('不能运行'); }, ['image']), /安全上限/); assert.equal(q.calls.length, 0); checks += 2; q.dims = { w: 1280, h: 720 };
 reset('enhanceLocal', { target: '4k', engine: 'local' }); p = policy(); await api.runCanvasDerivedTask('fixed', p, async () => Object.assign(q.nodes[0].data, { status: 'done', result: 'G:/warning.png', productionReady: false }), ['image']); assert.equal(p.result().status, 'done'); assert.deepEqual(p.assetIds, []); checks += 2;
 reset('enhanceLocal', { target: '4k', engine: 'local' }); p = policy(); await assert.rejects(api.runCanvasDerivedTask('fixed', p, async () => { throw Error('不应执行'); }, [])); assert.equal(p.submitted, false); checks += 2;

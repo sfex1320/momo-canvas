@@ -1,0 +1,507 @@
+{
+  "schemaVersion": 1,
+  "runs": [
+    {
+      "label": "run7",
+      "provenance": {
+        "originalRecordSha256": "4ef7c5901d77ac3301817b33b3f3e9894c5befca321259714299536eb614ab36",
+        "projection": "保留全部冻结清单与原文关系；画布与节点匿名。省略任务、模型、会话、账户、媒体、路径和时间；不改写历史证明。"
+      },
+      "goalSupervisor": {
+        "manifestFrozen": true,
+        "originalGoal": "请建立一个持续自主创作任务，由你调度合适的子代理实际完成，并在当前画布上实时呈现以下成果：1）把当前画布上已有的那张线稿图用免费本地放大到4K（只用本地放大，不要付费）；2）把同一张原图转成智能矢量；3）全部完成后用真实排版工具把整个画布整理成三个分区：原图、放大、矢量。\n\nAgent补充执行要点（不得覆盖上面的原始需求及禁止约束）：\n以画布 board-fixture 中已选中的线稿节点 source-fixture（P19验收线稿）为唯一共同原图，先读取核验真实媒体并保留原稿。由持久执行器选择适用技能、调度合适子代理实际执行两个独立分支：①仅用免费本地放大工具，保持原比例、不裁切，长边达到4096像素，检查线条完整性；禁止付费放大、云端生成或生成式重绘，本地能力不足时如实停止该分支，不擅自付费替代。②直接从同一原图进行智能矢量化，交付可编辑路径的真实矢量资产及画布预览，不以嵌入位图冒充矢量。每项真实产物完成后及时呈现到当前画布并更新进度。全部完成后调用真实 canvas.arrange 工具，按冻结交付要求和成果归属，将整个画布整理为“原图”“放大”“矢量”三个分区，不只输出排版建议。核验实际尺寸、矢量可编辑性、原图保留及分区回执后再汇报完成。",
+        "deliverables": [
+          {
+            "id": "full-goal",
+            "title": "逐项复核完整原始目标",
+            "kind": "goal",
+            "sourceText": "请建立一个持续自主创作任务，由你调度合适的子代理实际完成，并在当前画布上实时呈现以下成果：1）把当前画布上已有的那张线稿图用免费本地放大到4K（只用本地放大，不要付费）；2）把同一张原图转成智能矢量；3）全部完成后用真实排版工具把整个画布整理成三个分区：原图、放大、矢量。\n\nAgent补充执行要点（不得覆盖上面的原始需求及禁止约束）：\n以画布 board-fixture 中已选中的线稿节点 source-fixture（P19验收线稿）为唯一共同原图，先读取核验真实媒体并保留原稿。由持久执行器选择适用技能、调度合适子代理实际执行两个独立分支：①仅用免费本地放大工具，保持原比例、不裁切，长边达到4096像素，检查线条完整性；禁止付费放大、云端生成或生成式重绘，本地能力不足时如实停止该分支，不擅自付费替代。②直接从同一原图进行智能矢量化，交付可编辑路径的真实矢量资产及画布预览，不以嵌入位图冒充矢量。每项真实产物完成后及时呈现到当前画布并更新进度。全部完成后调用真实 canvas.arrange 工具，按冻结交付要求和成果归属，将整个画布整理为“原图”“放大”“矢量”三个分区，不只输出排版建议。核验实际尺寸、矢量可编辑性、原图保留及分区回执后再汇报完成。",
+            "minCount": 1,
+            "source": "original-goal",
+            "required": true
+          },
+          {
+            "id": "assets",
+            "title": "角色、场景、道具等资产定义或产物",
+            "kind": "assets",
+            "sourceText": "交付可编辑路径的真实矢量资产及画布预览",
+            "minCount": 1,
+            "source": "original-goal",
+            "required": true
+          },
+          {
+            "id": "images",
+            "title": "并在当前画布上实时呈现以下成果：1）把当前画布上已有的那张线稿图用免费本地放大到4K（只用本地放大",
+            "kind": "image",
+            "sourceText": "并在当前画布上实时呈现以下成果：1）把当前画布上已有的那张线稿图用免费本地放大到4K（只用本地放大",
+            "minCount": 1,
+            "source": "original-goal",
+            "required": true
+          },
+          {
+            "id": "derived-2",
+            "title": "并在当前画布上实时呈现以下成果：1）把当前画布上已有的那张线稿图用免费本地放大到4K（只用本地放大",
+            "kind": "image",
+            "sourceText": "并在当前画布上实时呈现以下成果：1）把当前画布上已有的那张线稿图用免费本地放大到4K（只用本地放大",
+            "minCount": 1,
+            "source": "original-goal",
+            "required": true
+          },
+          {
+            "id": "derived-4",
+            "title": "3）全部完成后用真实排版工具把整个画布整理成三个分区：原图、放大、矢量",
+            "kind": "image",
+            "sourceText": "3）全部完成后用真实排版工具把整个画布整理成三个分区：原图、放大、矢量",
+            "minCount": 1,
+            "source": "original-goal",
+            "required": true
+          },
+          {
+            "id": "layout-4",
+            "title": "3）全部完成后用真实排版工具把整个画布整理成三个分区：原图、放大、矢量",
+            "kind": "layout",
+            "sourceText": "3）全部完成后用真实排版工具把整个画布整理成三个分区：原图、放大、矢量",
+            "minCount": 1,
+            "scope": "board",
+            "source": "original-goal",
+            "required": true
+          },
+          {
+            "id": "derived-7",
+            "title": "由持久执行器选择适用技能、调度合适子代理实际执行两个独立分支：①仅用免费本地放大工具",
+            "kind": "image",
+            "sourceText": "由持久执行器选择适用技能、调度合适子代理实际执行两个独立分支：①仅用免费本地放大工具",
+            "minCount": 1,
+            "source": "original-goal",
+            "required": true
+          },
+          {
+            "id": "derived-13",
+            "title": "②直接从同一原图进行智能矢量化",
+            "kind": "image",
+            "sourceText": "②直接从同一原图进行智能矢量化",
+            "minCount": 1,
+            "source": "original-goal",
+            "required": true
+          },
+          {
+            "id": "derived-19",
+            "title": "将整个画布整理为“原图”“放大”“矢量”三个分区",
+            "kind": "image",
+            "sourceText": "将整个画布整理为“原图”“放大”“矢量”三个分区",
+            "minCount": 1,
+            "source": "original-goal",
+            "required": true
+          },
+          {
+            "id": "layout-19",
+            "title": "将整个画布整理为“原图”“放大”“矢量”三个分区",
+            "kind": "layout",
+            "sourceText": "将整个画布整理为“原图”“放大”“矢量”三个分区",
+            "minCount": 1,
+            "scope": "board",
+            "source": "original-goal",
+            "required": true
+          },
+          {
+            "id": "layout-20",
+            "title": "不只输出排版建议",
+            "kind": "layout",
+            "sourceText": "不只输出排版建议",
+            "minCount": 1,
+            "scope": "task",
+            "source": "original-goal",
+            "required": true
+          },
+          {
+            "id": "delivery",
+            "title": "真实产物和原图库交付记录",
+            "kind": "delivery",
+            "sourceText": "请建立一个持续自主创作任务，由你调度合适的子代理实际完成，并在当前画布上实时呈现以下成果：1）把当前画布上已有的那张线稿图用免费本地放大到4K（只用本地放大，不要付费）；2）把同一张原图转成智能矢量；3）全部完成后用真实排版工具把整个画布整理成三个分区：原图、放大、矢量。\n\nAgent补充执行要点（不得覆盖上面的原始需求及禁止约束）：\n以画布 board-fixture 中已选中的线稿节点 source-fixture（P19验收线稿）为唯一共同原图，先读取核验真实媒体并保留原稿。由持久执行器选择适用技能、调度合适子代理实际执行两个独立分支：①仅用免费本地放大工具，保持原比例、不裁切，长边达到4096像素，检查线条完整性；禁止付费放大、云端生成或生成式重绘，本地能力不足时如实停止该分支，不擅自付费替代。②直接从同一原图进行智能矢量化，交付可编辑路径的真实矢量资产及画布预览，不以嵌入位图冒充矢量。每项真实产物完成后及时呈现到当前画布并更新进度。全部完成后调用真实 canvas.arrange 工具，按冻结交付要求和成果归属，将整个画布整理为“原图”“放大”“矢量”三个分区，不只输出排版建议。核验实际尺寸、矢量可编辑性、原图保留及分区回执后再汇报完成。",
+            "minCount": 1,
+            "source": "original-goal",
+            "required": true
+          },
+          {
+            "id": "req-extra-1",
+            "title": "持续自主推进同一创作任务，覆盖生产、呈现、排版与验收",
+            "sourceText": "请建立一个持续自主创作任务",
+            "kind": "goal",
+            "minCount": 1,
+            "scope": "task",
+            "required": true,
+            "source": "original-goal"
+          },
+          {
+            "id": "req-extra-2",
+            "title": "两分支唯一共同原图为画布 board-fixture 的 source-fixture（P19验收线稿）",
+            "sourceText": "以画布 board-fixture 中已选中的线稿节点 source-fixture（P19验收线稿）为唯一共同原图",
+            "kind": "assets",
+            "minCount": 1,
+            "scope": "board",
+            "required": true,
+            "source": "original-goal"
+          },
+          {
+            "id": "req-extra-3",
+            "title": "处理前读取核验真实原图媒体，全程保留原稿",
+            "sourceText": "先读取核验真实媒体并保留原稿",
+            "kind": "assets",
+            "minCount": 1,
+            "scope": "board",
+            "required": true,
+            "source": "original-goal"
+          },
+          {
+            "id": "req-extra-4",
+            "title": "放大保持原图比例与完整画面，不裁切",
+            "sourceText": "保持原比例、不裁切",
+            "kind": "image",
+            "minCount": 1,
+            "scope": "task",
+            "required": true,
+            "source": "original-goal"
+          },
+          {
+            "id": "req-extra-5",
+            "title": "放大产物真实像素长边达到4096，不以3840或节点显示尺寸代替",
+            "sourceText": "长边达到4096像素",
+            "kind": "image",
+            "minCount": 1,
+            "scope": "task",
+            "required": true,
+            "source": "original-goal"
+          },
+          {
+            "id": "req-extra-6",
+            "title": "检查真实放大产物的线条完整性",
+            "sourceText": "检查线条完整性",
+            "kind": "image",
+            "minCount": 1,
+            "scope": "task",
+            "required": true,
+            "source": "original-goal"
+          },
+          {
+            "id": "req-extra-7",
+            "title": "放大仅用免费本地工具，禁止付费放大、云端生成及生成式重绘",
+            "sourceText": "禁止付费放大、云端生成或生成式重绘",
+            "kind": "goal",
+            "minCount": 1,
+            "scope": "task",
+            "required": true,
+            "source": "original-goal"
+          },
+          {
+            "id": "req-extra-8",
+            "title": "本地能力不足时如实停止放大分支，不擅自付费替代",
+            "sourceText": "本地能力不足时如实停止该分支",
+            "kind": "goal",
+            "minCount": 1,
+            "scope": "task",
+            "required": true,
+            "source": "original-goal"
+          },
+          {
+            "id": "req-extra-9",
+            "title": "矢量资产不得以嵌入位图冒充真实可编辑路径",
+            "sourceText": "不以嵌入位图冒充矢量",
+            "kind": "assets",
+            "minCount": 1,
+            "scope": "task",
+            "required": true,
+            "source": "original-goal"
+          },
+          {
+            "id": "req-extra-10",
+            "title": "放大与矢量产物各自完成后及时呈现到当前画布并更新进度",
+            "sourceText": "每项真实产物完成后及时呈现到当前画布并更新进度",
+            "kind": "delivery",
+            "minCount": 2,
+            "scope": "board",
+            "required": true,
+            "source": "original-goal"
+          },
+          {
+            "id": "req-extra-11",
+            "title": "最终整板三区排版须实际使用 canvas.arrange，按冻结要求与成果归属映射节点",
+            "sourceText": "按冻结交付要求和成果归属",
+            "kind": "layout",
+            "minCount": 1,
+            "scope": "board",
+            "required": true,
+            "source": "original-goal"
+          },
+          {
+            "id": "req-extra-12",
+            "title": "核验实际尺寸、矢量可编辑性、原图保留及真实分区回执后才能汇报完成",
+            "sourceText": "核验实际尺寸、矢量可编辑性、原图保留及分区回执后再汇报完成",
+            "kind": "delivery",
+            "minCount": 1,
+            "scope": "board",
+            "required": true,
+            "source": "original-goal"
+          }
+        ]
+      },
+      "previousArrange": {
+        "satisfied": false,
+        "unmet": [
+          "分区要求有歧义：将整个画布整理为“原图”“放大”“矢量”三个分区（须明确列出 2–24 个唯一分区名，附加指令请另起一句）"
+        ]
+      }
+    },
+    {
+      "label": "run8",
+      "provenance": {
+        "originalRecordSha256": "622f7518fd00d37aadb1f58880efc7e184533be08a409adf5d69ce1ef404d63a",
+        "projection": "保留全部冻结清单与原文关系；画布与节点匿名。省略任务、模型、会话、账户、媒体、路径和时间；不改写历史证明。"
+      },
+      "goalSupervisor": {
+        "manifestFrozen": true,
+        "originalGoal": "请建立一个持续自主创作任务，由你调度合适的子代理实际完成，并在当前画布上实时呈现以下成果：1）把当前画布上已有的那张线稿图用免费本地放大到4K（只用本地放大，不要付费）；2）把同一张原图转成智能矢量；3）全部完成后用真实排版工具把整个画布整理成三个分区：原图、放大、矢量。\n\nAgent补充执行要点（不得覆盖上面的原始需求及禁止约束）：\n以当前画布 board-fixture 中已选节点 source-fixture（P19验收线稿）为唯一原图来源，先核验真实媒体、尺寸和可读性。调度合适的执行子代理，沿同一持久任务自主完成并逐项将真实成果呈现在当前画布：1）仅使用免费本地放大工具，保持原比例，长边放大至4096像素，不付费、不调用云端生图、不生成式重绘；2）从同一原图制作真正可编辑的智能矢量，保留线条、轮廓和孔洞结构，交付路径型SVG及画布预览，不以内嵌位图冒充矢量；3）核验两项实际产物后，使用真实 canvas.arrange 排版能力，绑定本任务真实runId，按原图、放大、矢量的顺序整理为三个分区，分区归属来自冻结交付要求，不传names/groupTitle伪造分区。保留原图及无关既有内容，实时更新实际执行进度。全过程不产生新增费用；缺少免费本地能力时如实报告阻断，不擅自改用收费服务。只凭真实产物、保存回执和排版回执报告完成，未知执行结果先核对，不重复提交。",
+        "deliverables": [
+          {
+            "id": "full-goal",
+            "title": "逐项复核完整原始目标",
+            "kind": "goal",
+            "sourceText": "请建立一个持续自主创作任务，由你调度合适的子代理实际完成，并在当前画布上实时呈现以下成果：1）把当前画布上已有的那张线稿图用免费本地放大到4K（只用本地放大，不要付费）；2）把同一张原图转成智能矢量；3）全部完成后用真实排版工具把整个画布整理成三个分区：原图、放大、矢量。\n\nAgent补充执行要点（不得覆盖上面的原始需求及禁止约束）：\n以当前画布 board-fixture 中已选节点 source-fixture（P19验收线稿）为唯一原图来源，先核验真实媒体、尺寸和可读性。调度合适的执行子代理，沿同一持久任务自主完成并逐项将真实成果呈现在当前画布：1）仅使用免费本地放大工具，保持原比例，长边放大至4096像素，不付费、不调用云端生图、不生成式重绘；2）从同一原图制作真正可编辑的智能矢量，保留线条、轮廓和孔洞结构，交付路径型SVG及画布预览，不以内嵌位图冒充矢量；3）核验两项实际产物后，使用真实 canvas.arrange 排版能力，绑定本任务真实runId，按原图、放大、矢量的顺序整理为三个分区，分区归属来自冻结交付要求，不传names/groupTitle伪造分区。保留原图及无关既有内容，实时更新实际执行进度。全过程不产生新增费用；缺少免费本地能力时如实报告阻断，不擅自改用收费服务。只凭真实产物、保存回执和排版回执报告完成，未知执行结果先核对，不重复提交。",
+            "minCount": 1,
+            "source": "original-goal",
+            "required": true
+          },
+          {
+            "id": "images",
+            "title": "并在当前画布上实时呈现以下成果：1）把当前画布上已有的那张线稿图用免费本地放大到4K（只用本地放大",
+            "kind": "image",
+            "sourceText": "并在当前画布上实时呈现以下成果：1）把当前画布上已有的那张线稿图用免费本地放大到4K（只用本地放大",
+            "minCount": 1,
+            "source": "original-goal",
+            "required": true
+          },
+          {
+            "id": "derived-2",
+            "title": "并在当前画布上实时呈现以下成果：1）把当前画布上已有的那张线稿图用免费本地放大到4K（只用本地放大",
+            "kind": "image",
+            "sourceText": "并在当前画布上实时呈现以下成果：1）把当前画布上已有的那张线稿图用免费本地放大到4K（只用本地放大",
+            "minCount": 1,
+            "source": "original-goal",
+            "required": true
+          },
+          {
+            "id": "derived-4",
+            "title": "3）全部完成后用真实排版工具把整个画布整理成三个分区：原图、放大、矢量",
+            "kind": "image",
+            "sourceText": "3）全部完成后用真实排版工具把整个画布整理成三个分区：原图、放大、矢量",
+            "minCount": 1,
+            "source": "original-goal",
+            "required": true
+          },
+          {
+            "id": "layout-4",
+            "title": "3）全部完成后用真实排版工具把整个画布整理成三个分区：原图、放大、矢量",
+            "kind": "layout",
+            "sourceText": "3）全部完成后用真实排版工具把整个画布整理成三个分区：原图、放大、矢量",
+            "minCount": 1,
+            "scope": "board",
+            "source": "original-goal",
+            "required": true
+          },
+          {
+            "id": "derived-8",
+            "title": "沿同一持久任务自主完成并逐项将真实成果呈现在当前画布：1）仅使用免费本地放大工具",
+            "kind": "image",
+            "sourceText": "沿同一持久任务自主完成并逐项将真实成果呈现在当前画布：1）仅使用免费本地放大工具",
+            "minCount": 1,
+            "source": "original-goal",
+            "required": true
+          },
+          {
+            "id": "derived-10",
+            "title": "长边放大至4096像素",
+            "kind": "image",
+            "sourceText": "长边放大至4096像素",
+            "minCount": 1,
+            "source": "original-goal",
+            "required": true
+          },
+          {
+            "id": "layout-16",
+            "title": "使用真实 canvas.arrange 排版能力",
+            "kind": "layout",
+            "sourceText": "使用真实 canvas.arrange 排版能力",
+            "minCount": 1,
+            "scope": "task",
+            "source": "original-goal",
+            "required": true
+          },
+          {
+            "id": "derived-18",
+            "title": "按原图、放大、矢量的顺序整理为三个分区",
+            "kind": "image",
+            "sourceText": "按原图、放大、矢量的顺序整理为三个分区",
+            "minCount": 1,
+            "source": "original-goal",
+            "required": true
+          },
+          {
+            "id": "layout-26",
+            "title": "只凭真实产物、保存回执和排版回执报告完成",
+            "kind": "layout",
+            "sourceText": "只凭真实产物、保存回执和排版回执报告完成",
+            "minCount": 1,
+            "scope": "task",
+            "source": "original-goal",
+            "required": true
+          },
+          {
+            "id": "delivery",
+            "title": "真实产物和原图库交付记录",
+            "kind": "delivery",
+            "sourceText": "请建立一个持续自主创作任务，由你调度合适的子代理实际完成，并在当前画布上实时呈现以下成果：1）把当前画布上已有的那张线稿图用免费本地放大到4K（只用本地放大，不要付费）；2）把同一张原图转成智能矢量；3）全部完成后用真实排版工具把整个画布整理成三个分区：原图、放大、矢量。\n\nAgent补充执行要点（不得覆盖上面的原始需求及禁止约束）：\n以当前画布 board-fixture 中已选节点 source-fixture（P19验收线稿）为唯一原图来源，先核验真实媒体、尺寸和可读性。调度合适的执行子代理，沿同一持久任务自主完成并逐项将真实成果呈现在当前画布：1）仅使用免费本地放大工具，保持原比例，长边放大至4096像素，不付费、不调用云端生图、不生成式重绘；2）从同一原图制作真正可编辑的智能矢量，保留线条、轮廓和孔洞结构，交付路径型SVG及画布预览，不以内嵌位图冒充矢量；3）核验两项实际产物后，使用真实 canvas.arrange 排版能力，绑定本任务真实runId，按原图、放大、矢量的顺序整理为三个分区，分区归属来自冻结交付要求，不传names/groupTitle伪造分区。保留原图及无关既有内容，实时更新实际执行进度。全过程不产生新增费用；缺少免费本地能力时如实报告阻断，不擅自改用收费服务。只凭真实产物、保存回执和排版回执报告完成，未知执行结果先核对，不重复提交。",
+            "minCount": 1,
+            "source": "original-goal",
+            "required": true
+          },
+          {
+            "id": "req-extra-1",
+            "kind": "goal",
+            "minCount": 1,
+            "required": true,
+            "scope": "task",
+            "source": "original-goal",
+            "sourceText": "由你调度合适的子代理实际完成",
+            "title": "沿同一持久自主任务调度合适执行子代理实际完成，实时更新实际进度并逐项在当前画布呈现成果"
+          },
+          {
+            "id": "req-extra-2",
+            "kind": "delivery",
+            "minCount": 1,
+            "required": true,
+            "scope": "board",
+            "source": "original-goal",
+            "sourceText": "以当前画布 board-fixture 中已选节点 source-fixture（P19验收线稿）为唯一原图来源",
+            "title": "两项派生成果均以画布board-fixture的source-fixture（P19验收线稿）为唯一原图来源"
+          },
+          {
+            "id": "req-extra-3",
+            "kind": "delivery",
+            "minCount": 1,
+            "required": true,
+            "scope": "task",
+            "source": "original-goal",
+            "sourceText": "先核验真实媒体、尺寸和可读性",
+            "title": "执行派生处理前先核验原图真实媒体、实际像素尺寸和可读性"
+          },
+          {
+            "id": "req-extra-4",
+            "kind": "image",
+            "minCount": 1,
+            "required": true,
+            "scope": "task",
+            "source": "original-goal",
+            "sourceText": "保持原比例",
+            "title": "4096像素长边放大结果须保持原图比例"
+          },
+          {
+            "id": "req-extra-5",
+            "kind": "image",
+            "minCount": 1,
+            "required": true,
+            "scope": "task",
+            "source": "original-goal",
+            "sourceText": "不付费、不调用云端生图、不生成式重绘",
+            "title": "放大仅用免费本地处理，禁止付费、云端生图和生成式重绘"
+          },
+          {
+            "id": "req-extra-6",
+            "kind": "image",
+            "minCount": 1,
+            "required": true,
+            "scope": "board",
+            "source": "original-goal",
+            "sourceText": "2）从同一原图制作真正可编辑的智能矢量",
+            "title": "从同一原图制作真正可编辑的智能矢量，保留线条、轮廓和孔洞结构"
+          },
+          {
+            "id": "req-extra-7",
+            "kind": "delivery",
+            "minCount": 1,
+            "required": true,
+            "scope": "board",
+            "source": "original-goal",
+            "sourceText": "交付路径型SVG及画布预览",
+            "title": "交付路径型SVG及当前画布预览，不以内嵌位图冒充矢量"
+          },
+          {
+            "id": "req-extra-8",
+            "kind": "delivery",
+            "minCount": 1,
+            "required": true,
+            "scope": "task",
+            "source": "original-goal",
+            "sourceText": "3）核验两项实际产物后",
+            "title": "先核验放大与矢量两项实际产物，再执行全画布排版"
+          },
+          {
+            "id": "req-extra-9",
+            "kind": "layout",
+            "minCount": 1,
+            "required": true,
+            "scope": "board",
+            "source": "original-goal",
+            "sourceText": "绑定本任务真实runId",
+            "title": "真实canvas.arrange排版须绑定当前同一任务的真实runId"
+          },
+          {
+            "id": "req-extra-10",
+            "kind": "layout",
+            "minCount": 1,
+            "required": true,
+            "scope": "board",
+            "source": "original-goal",
+            "sourceText": "分区归属来自冻结交付要求",
+            "title": "原图、放大、矢量三区归属须来自冻结交付要求，不传names/groupTitle伪造分区"
+          },
+          {
+            "id": "req-extra-11",
+            "kind": "layout",
+            "minCount": 1,
+            "required": true,
+            "scope": "board",
+            "source": "original-goal",
+            "sourceText": "保留原图及无关既有内容",
+            "title": "处理和排版全过程保留原图及无关既有内容"
+          },
+          {
+            "id": "req-extra-12",
+            "kind": "goal",
+            "minCount": 1,
+            "required": true,
+            "scope": "task",
+            "source": "original-goal",
+            "sourceText": "全过程不产生新增费用",
+            "title": "全过程零新增费用；缺少免费本地能力时如实报告阻断，不擅自改用收费服务"
+          },
+          {
+            "id": "req-extra-13",
+            "kind": "goal",
+            "minCount": 1,
+            "required": true,
+            "scope": "task",
+            "source": "original-goal",
+            "sourceText": "未知执行结果先核对",
+            "title": "未知执行结果先核对，不重复提交"
+          }
+        ]
+      },
+      "previousArrange": {
+        "satisfied": false,
+        "unmet": [
+          "分区措辞无法唯一解析：3）核验两项实际产物后，使用真实 canvas.arrange 排版能力，绑定本任务真实runId，按原图、放大、矢量的顺序整理为三个分区，分区归属来自冻结交付要求，不传names/groupTitle伪造分区。",
+          "分区措辞无法唯一解析：按原图、放大、矢量的顺序整理为三个分区"
+        ]
+      }
+    }
+  ]
+}

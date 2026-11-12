@@ -168,6 +168,14 @@ export function createAgentModelAdmissionCoordinator(ports: AgentAdmissionPorts)
                 coldSince.delete(lease.identity.key);coldMono.delete(lease.identity.key);
             }
             if (outcome !== 'unknown') issued.delete(lease.id); }); },
+        /** 仅真人重新规划放弃纯规划文本；不当作未提交退款，不释放生成/审核占位。 */
+        async abandonPlanning(lease: AgentAdmissionLease) { await serial(async () => {
+            const e = find(lease), at = now(), mono = lastMono;
+            if (tainted.has(lease.identity.key) || lease.owner.stage !== 'planning' || e.lease!.phase !== 'unknown') fail('只能显式放弃已中断的原规划占位');
+            const row = { ...e, lease: undefined, lastTerminalAt: at, intervalMs: lease.intervalMs, notBefore: Math.max(e.notBefore, at + lease.intervalMs) };
+            await commit({ ...ledger!, observedAt: at, entries: ledger!.entries.map(x => x === e ? row : x) }, lease.identity.key);
+            terminalMono.set(lease.identity.key, mono); coldSince.delete(lease.identity.key); coldMono.delete(lease.identity.key); issued.delete(lease.id);
+        }); },
         async wait(signal: AbortSignal, deadlineAt: number, notBefore?: number) { signal.throwIfAborted(); const at = now(); if (at >= deadlineAt)
             fail('达到原总时限，未建立新提交'); const ms = Math.max(1, Math.min(1000, deadlineAt - at, notBefore === undefined ? 1000 : Math.max(1, notBefore - at))); let wake!: () => void; const changed = new Promise<void>(resolve => { wake = resolve; listeners.add(wake); }); try {
             await Promise.race([ports.clock.wait(ms, signal), changed]);

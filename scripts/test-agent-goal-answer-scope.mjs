@@ -1,3 +1,10 @@
+// 本专项不执行多阶段收费任务；阻止新动态边界拖入未授权模型或原生模块。
+function blockUncoveredMultiStage(b) {
+  b.onResolve({filter:/(?:^|[\/])multiStep(?:Human|Runner)(?:\.ts)?$/}, a=>({path:a.path.includes('multiStepHuman')?'human':'runner',namespace:'p19-uncovered-multi'}));
+  b.onLoad({filter:/.*/,namespace:'p19-uncovered-multi'}, a=>({loader:'js',contents:a.path==='human'?
+    `const ordinary=new Set(['prompt','note','llmText','imageGen','videoGen','comfy','enhanceLocal','vectorize','imageEdit','videoEnhance']);export const prepareAgentMultiTask=async(_id,task)=>{if(!ordinary.has(task.kind))throw Error('本专项未覆盖多阶段准备');return true;};export const answerAgentMultiQuestion=async(run,id)=>{if(String(id).startsWith('multi_')||(run.tasks??[]).some(t=>!ordinary.has(t.kind)))throw Error('本专项未覆盖多阶段人工确认');};`:
+    `export const runAgentMultiNode=async()=>{throw Error('本专项未覆盖多阶段生成');};export const inspectAgentMultiOutput=async()=>{throw Error('本专项未覆盖多阶段交付检查');};export const createAgentMultiImageGenerator=()=>{throw Error('本专项未覆盖多阶段图片请求');};` }));
+}
 const { withAgentSignatureMock } = await import('file:///' + process.cwd().replaceAll('\\','/') + '/scripts/qa/agent-test-support.mjs');
 const { agentEvidenceDir, readAgentFixture, readAgentFixtureSync } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 // 真实Host/总控/问答校验；模型、持久化、画布和执行边界隔离，夹具只读。
@@ -30,14 +37,14 @@ const mocks=withAgentSignatureMock({
  comfyStore:`export const useComfy={getState:()=>({templates:[]})};`,
  llm:`export const chatStream=async(card,messages,opts)=>{const h=globalThis.__answerScope;h.requests.push({observation:JSON.parse(messages[0].text),schema:opts.jsonSchema});return {text:JSON.stringify(h.decisions.shift()??{action:'wait',summary:'等待下一次操作确认',question:{id:'next',text:'稍后是否继续？',options:['继续'],requirementChange:false}})};};`,
  pricing:`export const unitPriceFor=()=>({});export const estimateCost=()=>0;`,
- capability:`export const agentGoalToolCatalog=()=>[];export const executeCapability=()=>{throw Error('禁止能力执行');};`,
+ capability:`export const agentGoalToolCatalog=()=>[];export const getCapability=id=>agentGoalToolCatalog().find(c=>c.id===id);export const executeCapability=()=>{throw Error('禁止能力执行');};`,
  budget:`export const budgetGate=()=>({});`,
  assetFiles:`export const localAssetPath=p=>p;export const fetchBytes=()=>{throw Error('禁止素材运输');};export const assetToDataUrl=()=>{throw Error('禁止素材运输');};`,
  goalDeliveryEvidence:`export const buildAgentGoalDeliveryEvidence=()=>undefined;export const agentGoalDeliveryLedgerFingerprint=()=>'';export const resolveAgentGoalDeliveryEvidence=()=>{throw Error('本专项不完成交付');};`,
  runtime:`export const withAgentGoalRunOwnership=async(id,signal,fn)=>{signal.throwIfAborted();return fn(signal);};export const startAgentGoalBatch=()=>{throw Error('禁止执行生成批次');};export const appendAgentGoalTasks=()=>{throw Error('禁止追加任务');};export const reworkAgentGoalTask=()=>{throw Error('禁止返工');};`,
 });
 async function bundle(contents,boundaries={}){
- const result=await build({logLimit:0,loader:{'.md':'text'},stdin:{contents,resolveDir:resolve('.'),loader:'ts'},bundle:true,platform:'node',format:'cjs',write:false,logLevel:'error',plugins:[{name:'隔离外部边界',setup(b){
+ const result=await build({logLimit:0,loader:{'.md':'text'},stdin:{contents,resolveDir:resolve('.'),loader:'ts'},bundle:true,platform:'node',format:'cjs',write:false,logLevel:'error',plugins:[{name:'隔离外部边界',setup(b){blockUncoveredMultiStage(b);
   b.onResolve({filter:/.*/},a=>{const name=a.path.replaceAll('\\','/').split('/').at(-1).replace(/\.tsx?$/,'');if(boundaries[name])return{path:name,namespace:'boundary'};});
   b.onLoad({filter:/.*/,namespace:'boundary'},a=>({contents:boundaries[a.path],loader:'ts',resolveDir:resolve('.')}));
  }}]});const mod={exports:{}};new Function('module','exports','require',result.outputFiles[0].text)(mod,mod.exports,require);return mod.exports;
@@ -46,7 +53,7 @@ async function bundle(contents,boundaries={}){
 async function declarations(file,names){const source=ts.createSourceFile(file,await fs.readFile(file,'utf8'),ts.ScriptTarget.Latest,true);return names.map(name=>{const n=source.statements.find(n=>ts.isFunctionDeclaration(n)?n.name?.text===name:ts.isVariableStatement(n)&&n.declarationList.declarations.some(d=>d.name.getText(source)===name));assert(n,'缺实际声明 '+name);return n.getText(source);}).join('\n');}
 try{
  const api=await bundle(`export * from './src/core/agentRuntime/goalSupervisorHost';export * from './src/core/agentRuntime/goalSupervisor';export * from './src/core/agentRuntime/goalPlan';export * from './src/core/agentRuntime/content';export * from './src/core/agentRuntime/goalDecisionSchema';export * from './src/core/services/codexOutputSchema';`,mocks);
- const pure=await bundle(`import {AGENT_DERIVED_OUTPUT_KEYS,isAgentDerivedKind,assertAgentDerivedFactorTarget} from './src/core/agentRuntime/derivedTask';
+ const pure=await bundle(`import {agentTaskNodeKind,isAgentMultiStage} from './src/core/agentRuntime/multiStepPolicy';import {AGENT_DERIVED_OUTPUT_KEYS,isAgentDerivedKind,assertAgentDerivedFactorTarget} from './src/core/agentRuntime/derivedTask';
 import {agentFingerprint} from './src/core/agentRuntime/fingerprint';import {agentContentPolicy,agentEffectiveGoal} from './src/core/agentRuntime/content';
  const useBoard={getState:()=>globalThis.__answerScope.board},useComfy={getState:()=>({templates:[]})};
  const assertAgentLocalExecutionTasks=()=>{},assertAgentTextModelSelection=()=>{},agentModelsSignature=()=>globalThis.__answerScope.run.modelsSignature,agentRunModelsSignature=agentModelsSignature,collectUpstream=()=>({text:[],images:[]}),agentDesignContractForTask=()=>undefined,agentTaskGroupConfiguration=()=>{throw Error('本专项无分组输入')};

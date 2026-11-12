@@ -1,4 +1,5 @@
 // @refresh reset
+import { AgentMediaNotice } from './AgentMediaNotice';
 import { lazy, Suspense, memo, useEffect, useMemo } from "react";
 import { createPortal } from "react-dom";
 import type { NodeProps } from "@xyflow/react";
@@ -52,6 +53,7 @@ export const SceneCompositeNode = memo(function SceneCompositeNode({ id, data, s
         <div className="sc-node-image">{preview.src ? <Thumb src={preview.src} alt={preview.stale ? "上次预览，正在更新" : "实时合成预览"} className="sc-node-preview" res /> : d.background ? <Thumb src={d.background.src} alt="背景原图，等待合成预览" className="sc-node-preview" res /> : <div className="sc-node-empty gen-empty">拖入背景与产品图片<br />自动识别并实时合成</div>}{d.background && <span className="sc-preview-badge" role="status">{status}{preview.stale ? " · 旧预览" : ""}</span>}</div>
         {(preview.error || d.fusionError || d.analysisError) && <div className="sc-node-notice"><span title={sceneUiError(preview.error || d.fusionError || d.analysisError)}>{preview.error ? "预览失败" : d.fusionError ? "融合失败" : "区域识别未完成 · 可自由编辑"}</span><button className="btn sm nodrag" disabled={d.analysisStatus === "running" || d.fusionStatus === "running"} onClick={() => void retryIntelligence()}>{preview.error ? "重试预览" : "重试智能更新"}</button></div>}
         <div className="sc-node-foot"><span>{backgrounds} 背景 · {d.layers.length} 产品{stale ? " · 输出待更新" : ""}</span><button className="btn sm nodrag" onClick={() => setOpen(!open)}>{open ? "收起" : "编辑"}</button>{(d.analysisStatus === "running" || d.fusionStatus === "running") && <button className="btn sm nodrag" onClick={() => stopScene(id)}>停止</button>}<button className="btn sm primary nodrag" disabled={!d.background || d.status === "running"} onClick={() => void runFlow(id)}>输出</button></div>
+        <AgentMediaNotice data={data as Record<string, unknown>}/>
       </div><PortIn /><PortOut kind="image" />
     </NodeShell>
     {open && createPortal(<Suspense fallback={<div role="status" className="gp-hint">加载中…</div>}><SceneEditor id={id} data={stored} onClose={() => setOpen(false)} /></Suspense>, document.body)}

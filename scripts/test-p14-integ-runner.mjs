@@ -46,6 +46,8 @@ const definitions={
  'test-parts-popover-runtime.mjs':{},'test-parts-p9a-runtime.mjs':{},
 };
 for(const name of Object.keys(definitions))await put('scripts/'+name,script(name==='test-unaffected.mjs'?'src/unrelated.ts':'src/b.ts',{fail:name==='test-fail.mjs',expected:name==='test-run-task-coverage.mjs',dynamic:name==='test-dynamic.mjs',browser:name.startsWith('test-browser'),producer:name==='test-parts-text-color-real.mjs'}));
+// 真实策略已无历史预期失败；样例改在隔离快照的登记表里声明，仍走同一条预期失败分类路径。
+await put('scripts/qa/p18-integ-outside.json',JSON.stringify({expectedFailures:{'test-run-task-coverage.mjs':{reason:'驱动自测样例',signature:'AssertionError 伪已知失败'}}}));
 await put('scripts/test-require.mjs',"import {createRequire} from 'node:module';const req=createRequire(import.meta.url);req('./required.cjs');"+script('src/b.ts'));
 for(const name of ['test-parts-popover-runtime.mjs','test-parts-p9a-runtime.mjs'])await put('scripts/'+name,"const r=await fetch('http://[::1]:'+process.env.MOMO_QA_PORT);if(await r.text()!==process.env.MOMO_QA_PORT)throw Error('共享服务环境串线');console.log('共享服务端口独立');");
 const env={...process.env,TEMP:root,TMP:root,TMPDIR:root,MOMO_QA_CACHE:join(root,'work/cache'),MOMO_QA_DIST:join(root,'work/dist'),MOMO_QA_EVIDENCE:join(root,'work/evidence'),MOMO_QA_RESULTS_CACHE:join(root,'work/build-cache/integ-cache/results.json'),MOMO_QA_PORT:process.env.MOMO_QA_PORT??'1560',MOMO_QA_PORT_END:process.env.MOMO_QA_PORT_END??String(Number(process.env.MOMO_QA_PORT??1560)+9),MOMO_QA_JOBS:'3',MOMO_QA_BROWSER_JOBS:'2'};
@@ -83,8 +85,10 @@ for(const row of first.results.filter(r=>r.script.startsWith('test-browser')))as
 const endProducer=events.findIndex(e=>e.type==='end'&&e.script==='test-producer.mjs'),startConsumer=events.findIndex(e=>e.type==='start'&&e.script==='test-consumer.mjs');
 assert.ok(startConsumer>endProducer,'前置必须实际通过后才启动后继');
 const second=await run();
-for(const name of ['test-consumer.mjs','test-producer.mjs','test-unaffected.mjs','test-run-task-coverage.mjs'])assert.equal(second.results.find(r=>r.script===name).cached,true,name);
-for(const name of ['test-fail.mjs','test-blocked.mjs','test-smoke.mjs'])assert.equal(second.results.find(r=>r.script===name).cached,false,name);
+for(const name of ['test-consumer.mjs','test-producer.mjs','test-unaffected.mjs'])assert.equal(second.results.find(r=>r.script===name).cached,true,name);
+// 登记表里的预期失败按设计每轮复核（转为通过时才能提示清除登记），不得走缓存。
+for(const name of ['test-fail.mjs','test-blocked.mjs','test-smoke.mjs','test-run-task-coverage.mjs'])assert.equal(second.results.find(r=>r.script===name).cached,false,name);
+assert.equal(second.results.find(r=>r.script==='test-run-task-coverage.mjs').status,'expected-failure');
 assert.equal(second.results.find(r=>r.script==='test-parts-text-color-real.mjs').cached,true);
 await unlink(join(env.MOMO_QA_CACHE,'test-parts-text-color-real/color-real.json'));
 const artifactMissing=await run();assert.equal(artifactMissing.results.find(r=>r.script==='test-parts-text-color-real.mjs').cached,false,'生产者产物缺失不能复用成功记录');

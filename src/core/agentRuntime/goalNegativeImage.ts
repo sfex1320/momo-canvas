@@ -38,7 +38,7 @@ export function assertNegativeImageSources(run: AgentRuntimeRun, requirementId: 
 }
 /** 此特殊解释不能伴随本轮图片生成、重新导入或来源不明的写工具。普通目标规则不受影响。 */
 export function assertNegativeImageNoNewMedia(run: AgentRuntimeRun): void {
-  if (run.tasks.some(t => ['imageGen', 'comfy'].includes(t.kind)) || (run.goalSupervisor?.toolReceipts ?? []).some(t => !['assets.search', 'assets.reuse', 'assets.organize', 'canvas.arrange', 'goal.read_output'].includes(t.tool))) throw Error('原文禁止本轮新图片生成或重新导入，存在媒体任务或无法核实的工具账本');
+  if (run.tasks.some(t => ['imageGen', 'comfy'].includes(t.kind)) || (run.goalSupervisor?.toolReceipts ?? []).some(t => !['assets.search', 'assets.reuse', 'assets.organize', 'canvas.arrange', 'goal.read_output', 'goal.read_capability'].includes(t.tool))) throw Error('原文禁止本轮新图片生成或重新导入，存在媒体任务或无法核实的工具账本');
 }
 function assertProof(run: AgentRuntimeRun, p: NegativeImageReconciliation): void {
   const { row, positive } = assertNegativeImageSources(run, p.requirementId, p.positiveRequirementId);

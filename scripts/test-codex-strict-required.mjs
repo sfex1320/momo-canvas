@@ -77,7 +77,7 @@ for (const [field, value] of [['target', '4k'], ['factor', 2]]) {
       dependsOn: [], inputs: ['source'], agent: 'production', skills: [],
     }] };
     const input = structuredClone(original);
-    Object.assign(input.tasks[0].data, { engine: null, contentMode: null, preset: null, vectorColorCount: null });
+    Object.assign(input.tasks[0].data, { engine: null, contentMode: null, preset: null, vectorColorCount: null, modelId: null, imageModelId: null, modelFocus: null });
     input.tasks[0].priority = null;
     const a = adapt(agentPlanJsonSchema([], ['source']));
     assert(a);
@@ -135,7 +135,7 @@ await check('真实 Codex 对话链还原放大计划且不调用外部服务', 
     const module = { exports: {} }; new Function('module', 'exports', 'require', output.outputFiles[0].text)(module, module.exports, require);
     for (const [field, value] of [['target', '4k'], ['factor', 2]]) {
       const raw = { summary: '放大', assumptions: [], questions: [], tasks: [{ id: 'up', goal: '处理', kind: 'enhanceLocal',
-        data: { [field]: value, engine: null, contentMode: null, preset: null, vectorColorCount: null },
+        data: { [field]: value, engine: null, contentMode: null, preset: null, vectorColorCount: null, modelId: null, imageModelId: null, modelFocus: null },
         dependsOn: [], inputs: ['source'], agent: 'production', skills: [], priority: null }] };
       state.response = JSON.stringify(raw);
       const updates = [], result = await module.exports.chatStream({ id: 'codex-membership', model: 'codex-chat', protocol: 'codex' }, [], {

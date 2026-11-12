@@ -1,5 +1,6 @@
 import { compactError } from "./core/errorText";
 import { autoOpenOnboarding } from "./core/onboarding";
+import { configureAgentLedgerLoader } from "./core/agentRuntime/boardLedger";
 import { useShallow } from "zustand/react/shallow";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { ReactFlowProvider } from "@xyflow/react";
@@ -44,6 +45,9 @@ import { useZoomPan } from "./ui/useZoomPan";
 import { ZoomPanImage } from "./ui/ZoomPanImage";
 
 import {Toasts} from './ui/Toasts';
+
+// 执行引擎由应用入口按需装配，画布 Store 与轻量历史索引不反向加载它。
+configureAgentLedgerLoader(async () => { await import("./core/agentRuntime/store"); });
 
 /** 前后对比：拖动分割线擦看原图 ↔ 结果 */
 function CompareWipe({ before, after }: { before: string; after: string }) {

@@ -16,7 +16,7 @@ const fixturePath=(process.cwd()+"/work/agent-runs/20261103-codex-runtime/fixtur
 const sha=b=>createHash('sha256').update(b).digest('hex');
 assert.equal(sha(bytes),'1f9b83a430aea234071ec0da103683d88a8a24e41a65487d1442dff50a8b4e24');
 const saved=JSON.parse(bytes).v1.find(r=>r.id==='agent_sbAQb1MaKJujK6');assert(saved);
-const modules=['goalPreflight','goalResume','goalSupervisor','goalReadOutput','goalLifecycleRecords','assetHandleRecovery','imageRequestLedger','reusedAssetEvidence','fingerprint','taskDisposition','knownInvalidContentReview','goalContinuationWindow','goalDeliveryEvidence','goalDeliveryProtocol','goalNegativeImage'];
+const modules=['goalPreflight','goalResume','planningPolicy','goalSupervisor','goalReadOutput','goalLifecycleRecords','assetHandleRecovery','imageRequestLedger','reusedAssetEvidence','fingerprint','taskDisposition','knownInvalidContentReview','goalContinuationWindow','goalDeliveryEvidence','goalDeliveryProtocol','goalNegativeImage'];
 const real=new Set([...modules.map(n=>resolve('src/core/agentRuntime',n+'.ts')),resolve('src/core/capability/index.ts')]),boundaries=new Map();
 const target=(file,spec)=>resolve(dirname(file),spec+(extname(spec)?'':spec.endsWith('capability')?'/index.ts':'.ts'));
 for(const file of real){const source=ts.createSourceFile(file,await fs.readFile(file,'utf8'),ts.ScriptTarget.Latest,true);for(const node of source.statements){

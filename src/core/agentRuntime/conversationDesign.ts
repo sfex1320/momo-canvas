@@ -5,14 +5,14 @@ import { useAgent } from "../stores/agentStore";
 import { useAssets } from "../stores/assetStore";
 import { posterFonts } from "../services/posterLocal";
 import { assetUrl } from "../services/assetFiles";
-import { isTauri, uid } from "../utils";
+import { hashDataUrl, isTauri, uid } from "../utils";
 import { semanticSignature } from "../canvasTask/plan";
 import { agentFingerprint } from "./fingerprint";
 import { getAgentRun } from "./store";
 import { normalizeAgentConversationDesignRequest } from "./designRequest";
 
 type Turn = { messageId: string; goal: string; signal: AbortSignal };
-type Context = { turn: Turn; boardId: string; conversationId: string; selected: Map<string, string>; assets: Map<string, string>; fonts: string[]; copySources: string[]; expiresAt: number; claimed: boolean };
+type Context = { turn: Turn; boardId: string; conversationId: string; selected: Map<string, string>; assets: Map<string, string>; inlineSources: Map<string, Map<string, string>>; fonts: string[]; copySources: string[]; expiresAt: number; claimed: boolean };
 const contexts = new Map<string, Context>();
 const receipts = new WeakMap<AbortSignal, { runId: string; messageId: string; goal: string; signature: string; text: string }>();
 const sourceStamp = (a: AssetItem) => agentFingerprint({ id: a.id, kind: a.kind, path: a.path, boardId: a.boardId, nodeId: a.nodeId, deletedAt: a.deletedAt });
@@ -39,13 +39,35 @@ async function readDesignContext(ctx: CallerCtx) {
   const selected = new Map(board.nodes.filter(n => n.selected).map(n => [n.id, semanticSignature(n, board.edges)]));
   const copySources = board.nodes.filter(n => n.selected).flatMap(n => [n.data.text, n.data.result].filter((s): s is string => typeof s === "string" && !!s.trim()));
   check(copySources.every(s => s.length <= 12000) && copySources.reduce((n, s) => n + s.length, 0) <= 24000, "选中设计原文过长，请选定本次文案，未静默截断");
-  const c: Context = { turn, boardId: board.activeId, conversationId: agent.conversationId, selected, assets: new Map(), fonts: [], copySources: [turn.goal, ...copySources], expiresAt: Date.now() + 600000, claimed: false };
+  const c: Context = { turn, boardId: board.activeId, conversationId: agent.conversationId, selected, assets: new Map(), inlineSources: new Map(), fonts: [], copySources: [turn.goal, ...copySources], expiresAt: Date.now() + 600000, claimed: false };
   assertContext(c); await useAssets.getState().init(); assertContext(c);
   const inventory = await posterFonts(true); assertContext(c);
   const fonts = [...inventory].sort((a, b) => Number(/YaHei|NotoSansCJK|PingFang|SimHei/i.test(b.postScriptName)) - Number(/YaHei|NotoSansCJK|PingFang|SimHei/i.test(a.postScriptName))).slice(0, 80);
   c.fonts = fonts.map(f => f.postScriptName);
-  const items = useAssets.getState().items.filter(a => !a.deletedAt && a.kind === "image" && /\.png$/i.test(a.path) && (a.boardId === board.activeId || board.nodes.some(n => n.id === a.nodeId || n.data.src === a.path || n.data.src === assetUrl(a.path)))).slice(0, 40);
-  for (const a of items) c.assets.set(a.id, sourceStamp(a));
+  // 图库拖入的节点保存内联图片；每个节点只算一次内容哈希，不逐资产扫描大段dataURL。
+  const sourceBoard = useBoard.getState(), inlineNodes = new Map<string, Map<string, string>>();
+  for (const n of sourceBoard.nodes) {
+    const src = n.data.src;
+    if (n.type !== "image" || typeof src !== "string" || !src.startsWith("data:")) continue;
+    const hash = hashDataUrl(src), nodes = inlineNodes.get(hash) ?? new Map<string, string>();
+    nodes.set(n.id, semanticSignature(n, sourceBoard.edges)); inlineNodes.set(hash, nodes);
+  }
+  const unique = new Map<string, { item: AssetItem; preferred: boolean }>();
+  for (const a of useAssets.getState().items) {
+    if (a.deletedAt || a.kind !== "image" || !/\.png$/i.test(a.path)) continue;
+    const direct = sourceBoard.nodes.some(n => n.id === a.nodeId || n.data.src === a.path || n.data.src === assetUrl(a.path));
+    const preferred = a.boardId === sourceBoard.activeId || direct;
+    if (!preferred && (!a.contentHash || !inlineNodes.has(a.contentHash))) continue;
+    // 当前画布或直接引用优先，同级取最新；无内容哈希的旧记录仅按同路径去重。
+    const key = a.contentHash ? `hash:${a.contentHash}` : `path:${a.path}`, old = unique.get(key);
+    if (!old || Number(preferred) > Number(old.preferred) || preferred === old.preferred && (a.createdAt ?? 0) > (old.item.createdAt ?? 0)) unique.set(key, { item: a, preferred });
+  }
+  const items = [...unique.values()].slice(0, 40).map(({ item }) => item);
+  for (const a of items) {
+    c.assets.set(a.id, sourceStamp(a));
+    const nodes = a.contentHash ? inlineNodes.get(a.contentHash) : undefined;
+    if (nodes) c.inlineSources.set(a.id, nodes);
+  }
   for (const [id, old] of contexts) if (old.expiresAt <= Date.now() || contexts.size >= 64) contexts.delete(id);
   const handle = `design_${uid(18)}`; contexts.set(handle, c);
   const data = { contextHandle: handle, assets: items.map(a => ({ id: a.id, name: a.name, kind: a.kind })), fonts: fonts.map(f => ({ postScriptName: f.postScriptName, family: f.family, label: f.label })), selectedCopy: copySources, ratios: ["3:1", "16:9", "2:3", "2:5"], limits: "四比例既有排版切片；文案逐字来自本轮用户或所选原稿。只选以上真实资产ID及字体，不传路径、账户或预算。Logo和主图角色据实际素材确定，无法判断时询问关键素材。" };
@@ -67,7 +89,14 @@ export function claimAgentConversationDesign(value: AgentConversationDesignReque
   check(c && !c.claimed && c.turn.signal === turn.signal && c.turn.messageId === turn.messageId && c.turn.goal === turn.goal, "设计需要本轮只读来源句柄，不能借用旧对话或重复建任务");
   const guard = () => {
     assertContext(c);
-    for (const source of request.input.sourceAssetIds) { const item = useAssets.getState().items.find(a => a.id === source.id); check(item && sourceStamp(item) === c.assets.get(source.id), "设计素材不在本轮清单中或已变化"); }
+    const board = useBoard.getState();
+    for (const source of request.input.sourceAssetIds) {
+      const item = useAssets.getState().items.find(a => a.id === source.id); check(item && sourceStamp(item) === c.assets.get(source.id), "设计素材不在本轮清单中或已变化");
+      // 内联来源即使未选中，换图或删除后也不能继续采用旧清单；只核验本次所选素材。
+      for (const [id, stamp] of c.inlineSources.get(source.id) ?? []) {
+        const node = board.nodes.find(n => n.id === id); check(node && semanticSignature(node, board.edges) === stamp, "画布素材已变化，请重新读取设计来源");
+      }
+    }
     check(request.input.fontPostScriptNames.every(name => c.fonts.includes(name)), "字体未在本轮本机清单中展示");
     check(request.input.requiredCopy.every(copy => c.copySources.some(raw => raw.includes(copy.text))), "必备原文必须逐字来自本轮用户或选中原稿，不能以模型摘要代替");
   };

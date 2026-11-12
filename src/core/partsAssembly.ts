@@ -168,7 +168,8 @@ function guard(job: QuickElementJob) {
   const s = useBoard.getState(), node = s.nodes.find(n => n.id === job.sourceNodeId);
   const latest = (node?.data as ImageData | undefined)?.quickElementJob;
   if (s.activeId !== job.boardId) throw Error('请回到总稿所在画布再组装或导出，不能跨画布操作');
-  if (!node || nodeMainImage(node) !== job.sourceSrc || latest?.id !== job.id || latest.revision !== job.revision)
+  const host=node?.data as Record<string,unknown>|undefined,source=node?.type==='imageEdit'&&host?.agentCapability==='parts'&&typeof host.multiStepSource==='string'?host.multiStepSource:nodeMainImage(node);
+  if (!node || source !== job.sourceSrc || latest?.id !== job.id || latest.revision !== job.revision)
     throw Error('总稿或草稿已变化，请使用当前草稿重试');
   if (quickElementsBusy(job.id)) throw Error('请等待当前拆件任务结束');
 }
@@ -533,8 +534,52 @@ async function writePartsFontManifest(job:QuickElementJob,path:string,includeOpe
   }
   else await saveBytes(new TextEncoder().encode(partsFontManifest(job,fonts)),'字体清单.txt','txt','text/plain;charset=utf-8');
 }
+/** PSD 和 PNG 素材包共用字节构造；Agent 保存与回读不弹出文件选择框。 */
+export async function exportPartsBytes(input:QuickElementJob,format:'psd'|'zip',dpi=300,vectorOptions:{includeOpenFonts?:boolean}={}) {
+  const data=await partsExportData(input),job=data.job,filename=partsFilename(job);
+  const vectorItems=chosen(job),vectors=new Map(vectorItems.map(item=>[item.id,readAssemblyVector(job,item.id)]));
+  const guardVectors=()=>{guard(job);for(const item of vectorItems)if(readAssemblyVector(job,item.id)?.svg!==vectors.get(item.id)?.svg)throw Error('矢量选择已变化，请重新导出');};
+  if(format==='psd'){
+    const bytes=await layeredPsdBytes(data,dpi);guard(job);
+    return {format,bytes,name:`${filename}.psd`,mime:'image/vnd.adobe.photoshop',job,width:data.width,height:data.height,itemCount:chosen(job).length};
+  }
+  if (format === 'zip') {
+    const {default: JSZip} = await import('jszip'), zip = new JSZip(), manifest = [];
+    for (const [index, item] of chosen(job).entries()) {
+      const r = item.result!, name = `${String(index + 1).padStart(2, '0')}-${sanitizeFilename(item.name)}.png`;
+      zip.file(name, dataUrlToBytes(await imagePng(bitmapFor(job,item))));
+      const vector=vectors.get(item.id),svgName=vector?name.replace(/\.png$/i,'.svg'):undefined;
+      if(vector&&svgName)zip.file(svgName,vector.svg);
+      const conversion=partTextState(item),textLayers=[];
+      let originalFilename: string|undefined;
+      if(textUsable(job,item)){
+        originalFilename=name.replace(/\.png$/i,'_原高清.png');
+        zip.file(originalFilename,dataUrlToBytes(await imagePng(r.src)));
+        for(const [textIndex,layer]of partsAssemblyTexts(job,item).filter(r=>textVisible(job,item.id,r.text.id)).entries()){
+          const filename=name.replace(/\.png$/i,`_文字${textIndex+1}.png`);zip.file(filename,dataUrlToBytes(layer.src));textLayers.push({filename,box:layer.box,text:layer.text});
+        }
+      }
+      manifest.push({vector:svgName?{filename:svgName,status:'已矢量化'}:{status:'未矢量化'},textConversion:conversion?{mode:conversion.mode,texts:conversion.texts,originalFilename,textLayers}:undefined,name: item.name, filename: name, width: r.width, height: r.height, alpha: r.alpha, mask:r.mask ?? {mode:'auto',inset:0,radius:12,feather:1}, method: r.method, model: r.model, requestedSize: r.requestedSize,
+        meetsTarget: r.meetsTarget, acceptedLowerResolution: !!r.allowLowerResolution, placement: {...layerRect(item.placement!.box, data.width, data.height), fit: item.placement!.fit, deviation: item.placement!.deviation, manual: !!item.placement!.manual}});
+    }
+    zip.file('原总稿.png', dataUrlToBytes(await imagePng(job.sourceSrc))); zip.file('组装合成图.png', dataUrlToBytes(data.composite));
+    zip.file('素材信息.json', JSON.stringify({sourceSize: job.sourceSize, outputSize: {width: data.width, height: data.height}, background: job.assembly!.background, backgroundColor: job.assembly!.backgroundColor, items: manifest}, null, 2));
+    const fonts=await posterFonts(true).catch(()=>[] as PosterFont[]);
+    const fontFiles=vectorOptions.includeOpenFonts&&isTauri?await partsFontFiles(job,fonts,async(font,filename)=>{const {readFile}=await import('@tauri-apps/plugin-fs');zip.file('fonts/'+filename,await readFile(font.filePath!));}):{};
+    const fontList=partsFontManifest(job,fonts,fontFiles);if(fontList)zip.file('字体清单.txt',fontList);
+    const bytes = await zip.generateAsync({type: 'uint8array'}); guardVectors();
+    return {format,bytes,name:`${filename}_素材包.zip`,mime:'application/zip',job,width:data.width,height:data.height,itemCount:chosen(job).length};
+  }
+  throw Error('拆件字节导出只支持 PSD 或 PNG 素材包');
+}
 export async function exportParts(job: QuickElementJob, format: 'psd' | 'tiff' | 'rgb' | 'cmyk' | 'zip' | 'svg' | 'pdf', dpi = 300, vectorOptions: {includeBitmaps?:boolean;includeBackground?:boolean;includeOpenFonts?:boolean} = {}) {
   if (format === 'pdf' && !isTauri) throw Error('原位矢量总稿 PDF 仅桌面版支持');
+  if(format==='psd'||format==='zip'){
+    const file=await exportPartsBytes(job,format,dpi,vectorOptions);
+    const path=await saveBytes(file.bytes,file.name,format,file.mime);
+    if(format==='psd')await writePartsFontManifest(file.job,path,vectorOptions.includeOpenFonts);
+    return path;
+  }
   const data = await partsExportData(job);job=data.job;const filename = partsFilename(job);
   const vectorItems=format==='pdf'?partsAssemblyItems(job,true):chosen(job);
   const vectors = new Map(vectorItems.map(item=>[item.id,readAssemblyVector(job,item.id)]));
@@ -593,37 +638,6 @@ export async function exportParts(job: QuickElementJob, format: 'psd' | 'tiff' |
     } finally { await remove(svgPath).catch(()=>{}); }
   }
   if (format === 'tiff') { guard(job);const path=await exportPhotoshopTiff(data, dpi);await writePartsFontManifest(job,path,vectorOptions.includeOpenFonts);return path; }
-  if (format === 'psd') {
-    const bytes = await layeredPsdBytes(data, dpi); guard(job);
-    const path=await saveBytes(bytes, `${filename}.psd`, 'psd', 'image/vnd.adobe.photoshop');await writePartsFontManifest(job,path,vectorOptions.includeOpenFonts);return path;
-  }
-  if (format === 'zip') {
-    const {default: JSZip} = await import('jszip'), zip = new JSZip(), manifest = [];
-    for (const [index, item] of chosen(job).entries()) {
-      const r = item.result!, name = `${String(index + 1).padStart(2, '0')}-${sanitizeFilename(item.name)}.png`;
-      zip.file(name, dataUrlToBytes(await imagePng(bitmapFor(job,item))));
-      const vector=vectors.get(item.id),svgName=vector?name.replace(/\.png$/i,'.svg'):undefined;
-      if(vector&&svgName)zip.file(svgName,vector.svg);
-      const conversion=partTextState(item),textLayers=[];
-      let originalFilename: string|undefined;
-      if(textUsable(job,item)){
-        originalFilename=name.replace(/\.png$/i,'_原高清.png');
-        zip.file(originalFilename,dataUrlToBytes(await imagePng(r.src)));
-        for(const [textIndex,layer]of partsAssemblyTexts(job,item).filter(r=>textVisible(job,item.id,r.text.id)).entries()){
-          const filename=name.replace(/\.png$/i,`_文字${textIndex+1}.png`);zip.file(filename,dataUrlToBytes(layer.src));textLayers.push({filename,box:layer.box,text:layer.text});
-        }
-      }
-      manifest.push({vector:svgName?{filename:svgName,status:'已矢量化'}:{status:'未矢量化'},textConversion:conversion?{mode:conversion.mode,texts:conversion.texts,originalFilename,textLayers}:undefined,name: item.name, filename: name, width: r.width, height: r.height, alpha: r.alpha, mask:r.mask ?? {mode:'auto',inset:0,radius:12,feather:1}, method: r.method, model: r.model, requestedSize: r.requestedSize,
-        meetsTarget: r.meetsTarget, acceptedLowerResolution: !!r.allowLowerResolution, placement: {...layerRect(item.placement!.box, data.width, data.height), fit: item.placement!.fit, deviation: item.placement!.deviation, manual: !!item.placement!.manual}});
-    }
-    zip.file('原总稿.png', dataUrlToBytes(await imagePng(job.sourceSrc))); zip.file('组装合成图.png', dataUrlToBytes(data.composite));
-    zip.file('素材信息.json', JSON.stringify({sourceSize: job.sourceSize, outputSize: {width: data.width, height: data.height}, background: job.assembly!.background, backgroundColor: job.assembly!.backgroundColor, items: manifest}, null, 2));
-    const fonts=await posterFonts(true).catch(()=>[] as PosterFont[]);
-    const fontFiles=vectorOptions.includeOpenFonts&&isTauri?await partsFontFiles(job,fonts,async(font,filename)=>{const {readFile}=await import('@tauri-apps/plugin-fs');zip.file('fonts/'+filename,await readFile(font.filePath!));}):{};
-    const fontList=partsFontManifest(job,fonts,fontFiles);if(fontList)zip.file('字体清单.txt',fontList);
-    const bytes = await zip.generateAsync({type: 'uint8array'}); guardVectors();
-    return saveBytes(bytes, `${filename}_素材包.zip`, 'zip', 'application/zip');
-  }
   if (!isTauri) throw Error('印刷 TIF 仅桌面版可用');
   const {save} = await import('@tauri-apps/plugin-dialog');
   const output = await save({defaultPath: `${filename}_${format.toUpperCase()}.tif`, filters: [{name: '印刷 TIF', extensions: ['tif']}]});

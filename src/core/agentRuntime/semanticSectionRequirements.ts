@@ -1,21 +1,26 @@
 import type { AgentGoalDeliverable, AgentRuntimeRun, AgentRuntimeTask } from '../types';
 import { isAgentDerivedKind } from './derivedTask';
+import { getAgentDerivedCapability } from './derivedCapabilities/index';
+import { agentGoalUserText } from './goalSource';
 
 export type FrozenSemanticSection = { id: string; title: string };
-export type FrozenSemanticSections = { requested: boolean; sections: FrozenSemanticSection[]; sourceText?: string; deliverableIds: string[]; direction?: 'LR' | 'TB'; unmet: string[] };
+export type FrozenSemanticSections = { requested: boolean; sections: FrozenSemanticSection[]; sourceText?: string; deliverableIds: string[]; direction?: 'LR' | 'TB'; unmet: string[]; notes?: string[] };
 const normalized = (s: string) => s.normalize('NFKC').replace(/\s/gu, '').toLowerCase();
 const quotePairs: Record<string, string> = { '「': '」', '『': '』', '《': '》', '“': '”', '"': '"', "'": "'" };
 const unquote = (s: string) => quotePairs[s[0]] === s[s.length - 1] ? s.slice(1, -1).trim() : s.trim();
 const empty = (): FrozenSemanticSections => ({ requested: false, sections: [], deliverableIds: [], unmet: [] });
 
-/** 引号内的顿号、和、斜杠属于名字；其余分隔符一律按字面处理。 */
+/** 引号内的顿号、和、斜杠属于名字；相邻的成对引号也可分隔名称。 */
 function namesIn(text: string): string[] {
-  const names: string[] = []; let part = '', close = '';
+  const names: string[] = []; let part = '', close = '', quotedName = false;
   for (const ch of text) {
     if (close) { part += ch; if (ch === close) close = ''; }
-    else if (quotePairs[ch]) { close = quotePairs[ch]; part += ch; }
-    else if (/[、,，/／和]/u.test(ch)) { names.push(part.trim()); part = ''; }
-    else part += ch;
+    else if (quotePairs[ch]) {
+      if (quotedName) { names.push(part.trim()); part = ''; }
+      quotedName = !part.trim(); close = quotePairs[ch]; part += ch;
+    }
+    else if (/[、,，/／和]/u.test(ch)) { names.push(part.trim()); part = ''; quotedName = false; }
+    else { part += ch; if (/\S/u.test(ch)) quotedName = false; }
   }
   if (close) throw Error('分区名的引号未闭合');
   names.push(part.trim()); return names;
@@ -74,22 +79,37 @@ function sentenceSections(sourceText: string): FrozenSemanticSections {
   return result;
 }
 
-/** 唯一权威是冻结清单中的原文；可变 goal、节点名字和模型描述不参与解析。 */
+/** 只认冻结清单原文；用户分区优先，补充要点不能覆盖原话或制造额外阻断。 */
 export function parseFrozenSemanticSections(run: Pick<AgentRuntimeRun, 'goalSupervisor'>): FrozenSemanticSections {
   const g = run.goalSupervisor, result = empty();
   if (!g?.manifestFrozen) return result;
-  const candidates: FrozenSemanticSections[] = [];
+  let userText = g.originalGoal;
+  try { userText = agentGoalUserText(g.originalGoal, g.originalUserGoal); }
+  catch (e) { result.unmet.push(`分区原文来源无效：${e instanceof Error ? e.message : String(e)}`); }
+  const user: FrozenSemanticSections[] = [], supplement: FrozenSemanticSections[] = [];
   for (const d of g.deliverables) {
-    if (typeof d.sourceText !== 'string') continue;
-    for (const sentence of d.sourceText.match(/[^。！？!?；;\r\n]+[。！？!?；;]?/gu) ?? []) {
-      const candidate = sentenceSections(sentence.trim());
+    if (typeof d.sourceText !== 'string' || !d.sourceText) continue;
+    let offset = g.originalGoal.indexOf(d.sourceText);
+    // 同文片段可能只是用户列表的前半截（如少了第三项），优先采用在原文中确实结束的完整片段。
+    for (let at = offset; at >= 0; at = g.originalGoal.indexOf(d.sourceText, at + 1)) {
+      const tail = g.originalGoal.slice(at + d.sourceText.length);
+      if (!tail || /^[\s，,。！？!?；;]/u.test(tail)) { offset = at; break; }
+    }
+    for (const sentence of d.sourceText.matchAll(/[^。！？!?；;\r\n]+[。！？!?；;]?/gu)) {
+      const candidate = sentenceSections(sentence[0].trim());
       if (!candidate.requested) continue;
       result.requested = true; result.deliverableIds.push(d.id);
-      if (d.source !== 'original-goal' || !g.originalGoal.includes(d.sourceText)) { result.unmet.push(`分区来源 ${d.id} 不是冻结的原目标原文`); continue; }
-      result.unmet.push(...candidate.unmet); candidates.push(candidate);
+      if (d.source !== 'original-goal' || offset < 0) { result.unmet.push(`分区来源 ${d.id} 不是冻结的原目标原文`); continue; }
+      // full-goal / delivery 可跨越追加边界，须按每个句子的绝对范围判断；同文多次出现优先可证明的用户来源。
+      const end = offset + sentence.index + sentence[0].trimEnd().length;
+      (end <= userText.length ? user : supplement).push(candidate);
     }
   }
   result.deliverableIds = [...new Set(result.deliverableIds)];
+  // 用户本身有歧义时仍阻断，不能用明确的补充句代替；原话无分区才采用补充的严格规则。
+  const candidates = user.length ? user : supplement;
+  result.unmet.push(...candidates.flatMap(c => c.unmet));
+  if (user.length && supplement.length) result.notes = [...new Set(supplement.map(c => `补充执行要点仅作说明，分区以用户原话为准：${c.sourceText}`))];
   const valid = candidates.filter(c => c.sections.length), first = valid[0];
   if (first) {
     const signature = (c: FrozenSemanticSections) => JSON.stringify(c.sections.map(s => normalized(s.title)));
@@ -120,7 +140,7 @@ export function mapTaskToSemanticSection(task: Pick<AgentRuntimeTask, 'id' | 'go
   const matches = [...new Set(mapped.flatMap(m => m.matches.map(s => s.id)))];
   if (!relevant.length) matches.push(...outputSections.filter(s => references.some(ref => containsName(ref, s.title))).map(s => s.id));
   const ids = [...new Set(matches)];
-  const fallback = ids.length !== 1 && task.kind && isAgentDerivedKind(task.kind) ? outputSections.filter(s => (task.kind === 'enhanceLocal' ? /放大|高清|超清|超分/u : /矢量|svg/u).test(normalized(s.title))) : [];
+  const fallback = ids.length !== 1 && task.kind && isAgentDerivedKind(task.kind) ? outputSections.filter(s => (getAgentDerivedCapability(task.kind!)!.sectionPatternFor?.(task.data) ?? getAgentDerivedCapability(task.kind!)!.sectionPattern).test(normalized(s.title))) : [];
   const category = ids.length === 1 ? ids[0] : fallback.length === 1 ? fallback[0].id : 'records';
   return { category, deliverableIds: mapped.filter(m => m.matches.length === 1 && m.matches[0].id === category).map(m => m.d.id), unmet: category === 'records' && ids.length > 1 ? [`任务 ${task.id} 的 goal/deliverable 引用了多个分区，未猜归属`] : [] };
 }

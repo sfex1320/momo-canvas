@@ -1,6 +1,7 @@
 /** 本机 MCP 只接受节点的用户参数，不接受运行态与未知字段。 */
 import type { AppNode } from "../types";
 import { nodePreviewMedia } from "../nodePreview";
+import { getAgentDerivedCapability } from "../agentRuntime/derivedCapabilities";
 
 const enhanceFields = ["engine", "target", "preset", "modelId", "tileSize", "detailStrength", "contentMode", "dejpeg", "faceRestore", "bitDepth", "outputFormat", "seedvrDitModel", "vectorColorCount"];
 const vectorFields = ["preset", "flatColors", "exportWidthMm", "exportScale", "colorMode", "hierarchical", "colorPrecision", "filterSpeckle", "pathPrecision", "geometry", "quality"];
@@ -23,7 +24,12 @@ export function assertFreeEnhance(engine: unknown) {
   if (engine !== undefined) choice(engine, "engine", ["local", "vector", "hybrid", "seedvr"]);
 }
 
-export function validateProcessingData(kind: "enhanceLocal" | "vectorize", data: Record<string, unknown>) {
+export function validateProcessingData(kind: "enhanceLocal" | "vectorize" | "imageEdit" | "videoEnhance", data: Record<string, unknown>) {
+  if (kind === "imageEdit" || kind === "videoEnhance") {
+    if (kind === "imageEdit" && data.operation === "hybrid") throw Error("分区放大请显式选择放大节点的 hybrid 方式");
+    getAgentDerivedCapability(kind)!.validate(data);
+    return;
+  }
   only(data, kind === "enhanceLocal" ? enhanceFields : vectorFields);
   for (const [field, value] of Object.entries(data)) {
     if (kind === "enhanceLocal") {
@@ -84,5 +90,13 @@ export function hasImageOutput(node: AppNode) {
   }
   const media = nodePreviewMedia(node);
   if (media) return media.kind === "image";
-  return ["imageGen", "comfy", "enhanceLocal"].includes(node.type ?? "");
+  return ["imageGen", "comfy", "enhanceLocal", "imageEdit"].includes(node.type ?? "");
+}
+
+/** 只接受实际提供视频输出的节点；已完成的纯文字 ComfyUI 不能当视频。 */
+export function hasVideoOutput(node: AppNode) {
+  if (node.data.ignored) return false;
+  if (node.type === "comfy") return Array.isArray(node.data.videoResults) && node.data.videoResults.some(v => typeof v === "string" && !!v.trim());
+  const media = nodePreviewMedia(node);
+  return media ? media.kind === "video" : ["videoGen", "videoEnhance"].includes(node.type ?? "");
 }

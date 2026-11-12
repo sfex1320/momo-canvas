@@ -1,3 +1,12 @@
+// 本专项不执行多阶段收费任务；阻止新动态边界拖入未授权模型或原生模块。
+function blockUncoveredMultiStage(b) {
+  b.onResolve({filter:/multiStepParts(?:\.ts)?$/},()=>({path:'parts-file-check',namespace:'p19-uncovered-parts'}));
+  b.onLoad({filter:/.*/,namespace:'p19-uncovered-parts'},()=>({loader:'js',contents:`export const inspectAgentPartsFile=async()=>{throw Error('本排版专项未覆盖拆件导出检查');};`}));
+  b.onResolve({filter:/(?:^|[\/])multiStep(?:Human|Runner)(?:\.ts)?$/}, a=>({path:a.path.includes('multiStepHuman')?'human':'runner',namespace:'p19-uncovered-multi'}));
+  b.onLoad({filter:/.*/,namespace:'p19-uncovered-multi'}, a=>({loader:'js',contents:a.path==='human'?
+    `const ordinary=new Set(['prompt','note','llmText','imageGen','videoGen','comfy','enhanceLocal','vectorize','imageEdit','videoEnhance']);export const prepareAgentMultiTask=async(_id,task)=>{if(!ordinary.has(task.kind))throw Error('本专项未覆盖多阶段准备');return true;};export const answerAgentMultiQuestion=async(run,id)=>{if(String(id).startsWith('multi_')||(run.tasks??[]).some(t=>!ordinary.has(t.kind)))throw Error('本专项未覆盖多阶段人工确认');};`:
+    `export const runAgentMultiNode=async()=>{throw Error('本专项未覆盖多阶段生成');};export const inspectAgentMultiOutput=async()=>{throw Error('本专项未覆盖多阶段交付检查');};export const createAgentMultiImageGenerator=()=>{throw Error('本专项未覆盖多阶段图片请求');};` }));
+}
 const { withAgentSignatureMock } = await import('file:///' + process.cwd().replaceAll('\\','/') + '/scripts/qa/agent-test-support.mjs');
 const { completeAgentMockExports } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 // 实际生命周期Host、复用证据和布局验证器；仅模型/原生Store/文件边界隔离。
@@ -18,12 +27,15 @@ const mocks=withAgentSignatureMock({
  '../pricing':'export const estimateCost=()=>0;export const unitPriceFor=()=>({});',
  '../imageInfo':'export const imageDims=async()=>({w:1,h:1});',
  '../services/comfy':completeAgentMockExports('export const queryComfyJob=async()=>{throw Error("禁止网络")};',[{name:"pingComfy",source:"export const pingComfy=()=>{throw Error(\"隔离测试未覆盖端口：pingComfy\")};"}]),
+ './derivedVideo':'export const inspectAgentDerivedVideo=async()=>{throw Error("本测试未开放视频本地检查")};',
+ // 音频/人工编辑文件检查不属于本图片Host用例；若意外调用必须失败。
+ './derivedNodeHost':'export const readAgentNewDerivedFacts=async()=>{throw Error("本测试未开放音频或人工编辑文件检查")};',
  './runtime':'export const reworkAgentGoalTask=async()=>{throw Error("禁止实际返工")};export const recoverAgentComfyTask=async()=>{throw Error("禁止实际恢复")};export const withAgentGoalRunOwnership=async()=>{throw Error("禁止启动")};',
  './goalSupervisorHost':'export const continueAgentGoalSupervision=async()=>{throw Error("禁止实际总控")};',
 });
 
 const hostDir=resolve('src/core/agentRuntime'),portsByPath=new Map(Object.entries(mocks).map(([p,contents])=>[resolve(hostDir,p),contents]));
-const built=await build({logLimit:0,loader:{'.md':'text'},stdin:{contents:"export * from './src/core/agentRuntime/goalLifecycleHost.ts';export * from './src/core/agentRuntime/reusedAssetEvidence.ts';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',write:false,logLevel:'error',plugins:[{name:'仅隔离生命周期外部边界',setup(b){b.onResolve({filter:/\?agent-test-real$/},a=>({path:a.path.replace(/\?agent-test-real$/,''),namespace:'file'}));b.onResolve({filter:/^\./},a=>{const path=resolve(a.resolveDir,a.path).replace(/\.tsx?$/,'');return portsByPath.has(path)?{path,namespace:'layout-boundary'}:undefined});b.onLoad({filter:/.*/,namespace:'layout-boundary'},a=>({contents:portsByPath.get(a.path),loader:'js',resolveDir:hostDir}));}}]});
+const built=await build({logLimit:0,loader:{'.md':'text'},stdin:{contents:"export * from './src/core/agentRuntime/goalLifecycleHost.ts';export * from './src/core/agentRuntime/reusedAssetEvidence.ts';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',write:false,logLevel:'error',plugins:[{name:'仅隔离生命周期外部边界',setup(b){blockUncoveredMultiStage(b);b.onResolve({filter:/\?agent-test-real$/},a=>({path:a.path.replace(/\?agent-test-real$/,''),namespace:'file'}));b.onResolve({filter:/^\./},a=>{const path=resolve(a.resolveDir,a.path).replace(/\.tsx?$/,'');return portsByPath.has(path)?{path,namespace:'layout-boundary'}:undefined});b.onLoad({filter:/.*/,namespace:'layout-boundary'},a=>({contents:portsByPath.get(a.path),loader:'js',resolveDir:hostDir}));}}]});
 const module={exports:{}};new Function('module','exports','require',built.outputFiles[0].text)(module,module.exports,require);const api=module.exports;
 const bytes=Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aP3UAAAAASUVORK5CYII=','base64')),url='data:image/png;base64,'+Buffer.from(bytes).toString('base64');
 async function fixture(scopes=['board','board']){

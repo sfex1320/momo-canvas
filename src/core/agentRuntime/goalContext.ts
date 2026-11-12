@@ -1,3 +1,5 @@
+import { projectAgentCapabilityContext } from './capabilityDemand';
+
 type ObjectValue = Record<string, unknown>;
 const object = (value: unknown): value is ObjectValue => !!value && typeof value === "object" && !Array.isArray(value);
 const schemaKeys = ["additionalProperties", "unevaluatedProperties", "additionalItems", "unevaluatedItems", "contains", "propertyNames", "if", "then", "else", "not", "items", "contentSchema"];
@@ -118,8 +120,9 @@ export function compactAgentGoalEvidenceView(packet: unknown): unknown {
 }
 
 /** 恢复完整事实表后仍使用原指纹、当前来源和逐成员交付校验。 */
-export function expandAgentGoalEvidenceView(value: unknown): unknown {
-  if (!object(value) || !Object.prototype.hasOwnProperty.call(value,'_momoEvidenceView')) return value;
+export function expandAgentGoalEvidenceView(value: unknown, sources?: readonly GoalContextTextSource[]): unknown {
+  value = expandCandidateDefaults(value);
+  if (!object(value) || !Object.prototype.hasOwnProperty.call(value,'_momoEvidenceView')) return expandEvidenceTexts(value, sources);
   const meta=value._momoEvidenceView;
   if (!object(meta) || meta.version!==1 || !object(meta.rowDefaults) || 'id' in meta.rowDefaults || Object.keys(meta).some(k=>!['version','rowDefaults','sharedAssessments'].includes(k)) || meta.sharedAssessments!==undefined&&meta.sharedAssessments!==true || !Array.isArray(value.rows) || !value.rows.every(object)) throw Error('完整证据视图格式无效');
   let assessments=value.assessments;
@@ -129,7 +132,7 @@ export function expandAgentGoalEvidenceView(value: unknown): unknown {
   }
   const { _momoEvidenceView:_view, ...rest }=value;
   const defaults=meta.rowDefaults;
-  return {...rest,rows:value.rows.map(row=>({...structuredClone(defaults),...row})),assessments};
+  return expandEvidenceTexts({...rest,rows:value.rows.map(row=>({...structuredClone(defaults),...row})),assessments}, sources);
 }
 
 /** 对完整展开结果逐字段比较；对象字段顺序不影响 JSON 事实，数组顺序仍严格核对。 */
@@ -175,4 +178,213 @@ export function compactAgentGoalContext(input: Record<string, unknown>): Record<
       const text = { $momoContextRef: "data", encoding: "JSON.stringify" }, nextResult = { ...result, text };
       return JSON.stringify(nextResult).length < JSON.stringify(result).length ? { ...tool, result: nextResult } : tool;
     }) } : {}) };
+}
+
+
+export const AGENT_GOAL_CONTEXT_LIMIT = 60000;
+export type GoalContextTextSource = { taskId: string; attemptId: string; outputFingerprint?: string; content: string };
+/** 只读已完成正文；旧归档仍绑定当时attempt，不能拿最新另一稿补齐。 */
+export function agentGoalContextTextSources(run: { tasks: ReadonlyArray<{ id: string; attempts: ReadonlyArray<{ id: string; status: string; outputFingerprint?: string; textOutput?: string }> }> }): GoalContextTextSource[] {
+  return run.tasks.flatMap(task => task.attempts.flatMap(a => a.status === 'done' && typeof a.textOutput === 'string' ? [{ taskId: task.id, attemptId: a.id, outputFingerprint: a.outputFingerprint, content: a.textOutput }] : []));
+}
+const characters = (value: unknown) => (JSON.stringify(value) ?? '').length;
+const prefix = (text: string, length: number) => { const end = text.charCodeAt(length - 1); return text.slice(0, end >= 0xd800 && end <= 0xdbff ? length - 1 : length); };
+const suffix = (text: string, length: number) => { const start = text.length - length, code = text.charCodeAt(start); return text.slice(code >= 0xdc00 && code <= 0xdfff ? start + 1 : start); };
+
+/** 正文只折叠观测副本；完整交付校验仍从同一attempt严格还原，不接受模型提供的新正文。 */
+function expandEvidenceTexts(value: unknown, sources?: readonly GoalContextTextSource[]): unknown {
+  if (!object(value) || !Array.isArray(value.candidates)) return value;
+  return { ...value, candidates: value.candidates.map(candidate => {
+    if (!object(candidate) || !object(candidate.facts) || !object(candidate.facts.text)) return candidate;
+    const text = candidate.facts.text, ref = text.content;
+    if (!object(ref) || !('$momoTextRef' in ref)) return candidate;
+    const args = ref.args, sourceRef = text.sourceRef;
+    if (ref.$momoTextRef !== 'goal.read_output' || Object.keys(ref).some(k => !['$momoTextRef','args','outputFingerprint','length','prefix','suffix'].includes(k)) || !object(args) || Object.keys(args).some(k => !['taskId','attemptId','offset','length'].includes(k)) || args.offset !== 0 || args.length !== 8000 || !object(sourceRef) || sourceRef.taskId !== args.taskId || sourceRef.attemptId !== args.attemptId || sourceRef.outputFingerprint !== ref.outputFingerprint || text.complete !== false || text.length !== ref.length || typeof ref.prefix !== 'string' || typeof ref.suffix !== 'string') throw Error('完整证据正文视图定位无效');
+    const matches = sources?.filter(s => s.taskId === args.taskId && s.attemptId === args.attemptId && s.outputFingerprint === ref.outputFingerprint);
+    if (matches?.length !== 1 || matches[0].content.length !== ref.length || !matches[0].content.startsWith(ref.prefix) || !matches[0].content.endsWith(ref.suffix)) throw Error('完整证据正文必须从原任务同一已完成attempt读取，不能使用过期或改写正文');
+    return { ...candidate, facts: { ...candidate.facts, text: { ...text, content: matches[0].content, complete: true } } };
+  }) };
+}
+
+function foldEvidenceTexts(packet: unknown, edge: number): unknown {
+  if (!object(packet) || !Array.isArray(packet.candidates)) return packet;
+  return { ...packet, candidates: packet.candidates.map(c => {
+    if (!object(c) || !object(c.facts) || !object(c.facts.text)) return c;
+    const text = c.facts.text, ref = text.sourceRef;
+    // 已折叠的正文可进一步缩短首尾，定位与原始长度保持。
+    if (object(text.content) && text.content.$momoTextRef === 'goal.read_output') {
+      const r = text.content;
+      return { ...c, facts: { ...c.facts, text: { ...text, content: { ...r, prefix: prefix(String(r.prefix), edge), suffix: suffix(String(r.suffix), edge) } } } };
+    }
+    if (typeof text.content !== 'string' || text.content.length <= edge * 2 + 320 || text.complete !== true || text.length !== text.content.length || !object(ref) || typeof ref.taskId !== 'string' || typeof ref.attemptId !== 'string' || typeof ref.outputFingerprint !== 'string') return c;
+    return { ...c, facts: { ...c.facts, text: { ...text, complete: false, content: { $momoTextRef: 'goal.read_output', args: { taskId: ref.taskId, attemptId: ref.attemptId, offset: 0, length: 8000 }, outputFingerprint: ref.outputFingerprint, length: text.content.length, prefix: prefix(text.content, edge), suffix: suffix(text.content, edge) } } } };
+  }) };
+}
+
+
+/** 同一事实包中重复的候选外壳与facts字段只写一次；原ID、正文定位和事实逐项保留。 */
+function compactCandidateDefaults(packet: unknown): unknown {
+  if (!object(packet) || '_momoCandidateView' in packet || !Array.isArray(packet.candidates) || packet.candidates.length < 2 || !packet.candidates.every(c => object(c) && object(c.facts))) return packet;
+  const candidates = packet.candidates as ObjectValue[];
+  const common = (rows: ObjectValue[], excluded: string[]) => Object.fromEntries(Object.entries(rows[0]).filter(([key,value]) => !excluded.includes(key) && JSON.stringify(value) !== undefined && rows.every(row => Object.prototype.hasOwnProperty.call(row,key) && JSON.stringify(row[key]) === JSON.stringify(value))));
+  const candidateDefaults = common(candidates, ['id','facts']), factDefaults = common(candidates.map(c => c.facts as ObjectValue), ['text']);
+  if (!Object.keys(candidateDefaults).length && !Object.keys(factDefaults).length) return packet;
+  const omit = (row: ObjectValue, defaults: ObjectValue) => Object.fromEntries(Object.entries(row).filter(([key]) => !Object.prototype.hasOwnProperty.call(defaults,key)));
+  const view = { ...packet, candidates: candidates.map(c => ({ ...omit(c,candidateDefaults), facts: omit(c.facts as ObjectValue,factDefaults) })), _momoCandidateView: { version: 1, candidateDefaults, factDefaults } };
+  return characters(packet)-characters(view)>=256 ? view : packet;
+}
+/** 自包含的默认值先展开，再核对原包指纹；篡改默认值也不能改变已冻结证据。 */
+function expandCandidateDefaults(packet: unknown): unknown {
+  if (!object(packet) || !('_momoCandidateView' in packet)) return packet;
+  const meta = packet._momoCandidateView;
+  if (!object(meta) || meta.version !== 1 || Object.keys(meta).some(k => !['version','candidateDefaults','factDefaults'].includes(k)) || !object(meta.candidateDefaults) || !object(meta.factDefaults) || 'id' in meta.candidateDefaults || 'facts' in meta.candidateDefaults || 'text' in meta.factDefaults || !Array.isArray(packet.candidates) || !packet.candidates.every(c => object(c) && object(c.facts))) throw Error('完整证据候选默认值视图无效');
+  const { _momoCandidateView:_view, ...rest } = packet;
+  const candidateDefaults = meta.candidateDefaults, factDefaults = meta.factDefaults;
+  return { ...rest, candidates: packet.candidates.map(c => ({ ...structuredClone(candidateDefaults), ...c, facts: { ...structuredClone(factDefaults), ...c.facts } })) };
+}
+
+type Omission = { category: string; items: number; characters: number };
+export type AgentGoalContextFit = { context: Record<string, unknown>; characters: number; level: number; largest: Array<{ name: string; size: number }> };
+/** 固定四级、仅在超限时进入下一级。同样输入/字段顺序得到同样视图，不读时钟或外部状态。 */
+export function fitAgentGoalContext(input: Record<string, unknown>): AgentGoalContextFit {
+  const initial = compactAgentGoalContext(projectAgentCapabilityContext(input));
+  let view: Record<string, unknown> = { ...initial, ...(input.deliveryEvidence ? { deliveryEvidence: compactAgentGoalEvidenceView(input.deliveryEvidence) } : {}), ...(Array.isArray(initial.capabilityCatalog) ? { capabilityCatalog: compactAgentGoalCatalog(initial.capabilityCatalog) } : {}) };
+  const originalCharacters = characters(view), omissions: Omission[] = [];
+  let level = 0;
+  const record = (category: string, before: unknown, after: unknown, items: number) => {
+    const saved = characters(before) - characters(after);
+    if (saved > 0 && items > 0) { const old = omissions.find(o => o.category === category); if (old) { old.items = Math.max(old.items, items); old.characters += saved; } else omissions.push({ category, items, characters: saved }); }
+    return after;
+  };
+  const annotate = () => {
+    if (omissions.length) view = { ...view, _momoContextView: { version: 1, level, originalCharacters, omissions, read: '正文对象complete=false表示未展开；content.$momoTextRef给出goal.read_output的真实taskId/attemptId/offset/length，结果complete=false须从nextOffset接着读。最新读取回执保留本次实际整段，只有旧读取回执折成预览。旧轮次只留摘要，原记录未改。所有交付要求和完整证据仍由程序按原记录核验，摘要不能当作通过。' } };
+  };
+  const history = (edge: number, keep: number) => {
+    const feedback = view.decisionFeedback;
+    if (object(feedback)) {
+      const next = { ...feedback };
+      for (const key of ['previousRejected','earlierRejected']) if (Array.isArray(feedback[key])) next[key] = feedback[key].map(row => object(row) ? { round: row.round, ...(row.receiptId ? { receiptId: row.receiptId } : {}), summary: prefix(String(row.error ?? row.summary ?? ''), edge) } : row);
+      // 最新错误完整保留；最新被拒JSON只缩为首尾，错误原因不参与摘要。
+      if (object(feedback.lastRejected)) {
+        const last = feedback.lastRejected, response = String(last.responsePrefix ?? '') + String(last.responseSuffix ?? '');
+        if (response.length > edge * 2 + 200) next.lastRejected = { ...last, responsePrefix: prefix(response, edge), responseSuffix: suffix(response, edge), responseTruncated: true, responseCharacters: last.responseCharacters ?? response.length };
+      }
+      view = { ...view, decisionFeedback: record('旧决定与反馈', feedback, next, (Array.isArray(feedback.previousRejected) ? feedback.previousRejected.length : 0) + (Array.isArray(feedback.earlierRejected) ? feedback.earlierRejected.length : 0) + 1) };
+    }
+    const note = view.progressSummary;
+    if (typeof note === 'string' && note.length > edge * 2 + 200) {
+      const next = { source: 'last-accepted-decision-summary', prefix: prefix(note,edge), suffix: suffix(note,edge), length: note.length, complete: false };
+      view = { ...view, progressSummary: record('上一轮操作说明', note, next, 1) };
+    } else if (object(note) && note.source === 'last-accepted-decision-summary' && typeof note.prefix === 'string' && typeof note.suffix === 'string' && (note.prefix.length > edge || note.suffix.length > edge)) {
+      view = { ...view, progressSummary: record('上一轮操作说明', note, { ...note, prefix: prefix(note.prefix,edge), suffix: suffix(note.suffix,edge) }, 1) };
+    }
+    if (Array.isArray(view.events) && view.events.length > keep) {
+      const events = view.events, old = events.slice(0, -keep), next = [...old.map(e => object(e) ? { id: e.id, at: e.at, type: e.type, summary: prefix(String(e.message ?? e.summary ?? ''), edge) } : e), ...events.slice(-keep)];
+      view = { ...view, events: record('旧过程记录', events, next, old.length) };
+    }
+  };
+  const texts = (edge: number) => {
+    const evidence = foldEvidenceTexts(view.deliveryEvidence, edge);
+    if (object(evidence) && Array.isArray(evidence.candidates)) view = { ...view, deliveryEvidence: record('证据正文', view.deliveryEvidence, evidence, evidence.candidates.filter(c => object(c) && object(c.facts) && object(c.facts.text) && object(c.facts.text.content)).length) };
+    if (Array.isArray(view.tasks)) {
+      let count = 0;
+      const tasks = view.tasks.map(t => {
+        if (!object(t) || !Array.isArray(t.attempts)) return t;
+        return { ...t, attempts: t.attempts.map(a => {
+          if (!object(a) || !object(a.text) || typeof a.text.content !== 'string') return a;
+          const text = a.text, folded = object(text.read) && text.read.tool === 'goal.read_output';
+          if (folded ? (text.content as string).length <= edge && (typeof text.suffix !== 'string' || text.suffix.length <= edge) : (text.content as string).length <= edge * 2 + 240) return a;
+          count++;
+          return { ...a, text: { ...text, content: prefix(text.content as string, edge), suffix: suffix(typeof text.suffix === 'string' ? text.suffix : text.content as string, edge), complete: false, nextOffset: prefix(text.content as string, edge).length, read: { tool: 'goal.read_output', args: { taskId: t.id, attemptId: a.id, offset: 0, length: 8000 } } } };
+        }) };
+      });
+      view = { ...view, tasks: record('任务正文预览', view.tasks, tasks, count) };
+    }
+    if (Array.isArray(view.tools)) {
+      let count = 0, latestRead = -1;
+      for (let i=0;i<view.tools.length;i++) { const t=view.tools[i]; if(object(t)&&t.tool==='goal.read_output'&&t.status==='done'&&object(t.result)&&t.result.kind==='done'&&object(t.result.data)&&typeof t.result.data.content==='string')latestRead=i; }
+      const tools = view.tools.map((t,index) => {
+        if (index === latestRead) return t; // 刚按需取回的整段必须先给模型读到，不能再次折成摘要。
+        if (!object(t) || t.tool !== 'goal.read_output' || t.status !== 'done' || !object(t.result) || t.result.kind !== 'done' || !object(t.result.data)) return t;
+        const data = t.result.data;
+        if (typeof data.content !== 'string' || typeof data.taskId !== 'string' || typeof data.attemptId !== 'string' || !Number.isSafeInteger(data.offset) || !Number.isSafeInteger(data.length)) return t;
+        const folded = object(data.read) && data.read.tool === 'goal.read_output';
+        if (folded ? data.content.length <= edge && (typeof data.suffix !== 'string' || data.suffix.length <= edge) : data.content.length <= edge * 2 + 240) return t;
+        count++; const head = prefix(data.content, edge), tail = suffix(typeof data.suffix === 'string' ? data.suffix : data.content, edge), offset = data.offset as number;
+        return { ...t, result: { ...t.result, data: { ...data, content: head, suffix: tail, suffixOffset: typeof data.suffixOffset === 'number' ? data.suffixOffset + (typeof data.suffix === 'string' ? data.suffix.length : 0) - tail.length : offset + data.content.length - tail.length, complete: false, nextOffset: offset + head.length, excerpted: true, read: { tool: 'goal.read_output', args: { taskId: data.taskId, attemptId: data.attemptId, offset, length: 8000 } } } } };
+      });
+      view = { ...view, tools: record('正文读取回执', view.tools, tools, count) };
+    }
+  };
+  if (characters(view) > AGENT_GOAL_CONTEXT_LIMIT) { level = 1; history(160, 12); annotate(); }
+  if (characters(view) > AGENT_GOAL_CONTEXT_LIMIT) { level = 2; texts(160); annotate(); }
+  if (characters(view) > AGENT_GOAL_CONTEXT_LIMIT && Array.isArray(view.capabilityCatalog)) {
+    level = 3;
+    const goal = String(view.originalGoal ?? '') + JSON.stringify(view.deliverables ?? []), catalog = view.capabilityCatalog;
+    const keep = (entry: unknown) => {
+      if (!object(entry) || typeof entry.id !== 'string') return true;
+      if (entry.risk === 'read' || entry.id === 'goal.read_output') return true;
+      if (entry.id.startsWith('canvas.')) return /排版|布局|整理|分区|画布|位置|摆放|放置|放到|摆到|"kind":"layout"/.test(goal);
+      if (entry.id.startsWith('assets.')) return /素材|资产|复用|图库|引用|已有|现有|原样|图片|图像|照片|视频|音频|作品|成果|"kind":"(?:assets|image|video)"/.test(goal);
+      if (entry.id.startsWith('comfy.')) return /comfy/i.test(goal) || Array.isArray(view.tasks) && view.tasks.some(t => object(t) && t.kind === 'comfy');
+      return true;
+    };
+    const selected = catalog.filter(keep);
+    view = { ...view, capabilityCatalog: record('无关能力目录', catalog, selected, catalog.length - selected.length) }; annotate();
+  }
+  if (characters(view) > AGENT_GOAL_CONTEXT_LIMIT) {
+    const activeRead = Array.isArray(view.tools) && view.tools.some(t => object(t) && t.tool === 'goal.read_output' && t.status === 'done' && object(t.result) && t.result.kind === 'done');
+    level = 4; history(48, 2); texts(activeRead ? 16 : 48);
+    const shared = compactCandidateDefaults(view.deliveryEvidence);
+    if (object(shared) && Array.isArray(shared.candidates)) view = { ...view, deliveryEvidence: record('重复的候选证据字段', view.deliveryEvidence, shared, shared.candidates.length) };
+    const tasks = Array.isArray(view.tasks) ? view.tasks.filter(object) : [], nodes = Array.isArray(view.nodes) ? view.nodes.filter(object) : [];
+    const goal = String(view.originalGoal ?? '') + JSON.stringify(view.deliverables ?? []);
+    const hasKind = (...kinds: string[]) => tasks.some(t => kinds.includes(String(t.kind)));
+    const media = hasKind('imageGen','videoGen','comfy','enhanceLocal','vectorize') || /图片|图像|照片|视频|音频|插画|海报|矢量|放大|渲染|镜头|分镜|"kind":"(?:image|video|assets)"/.test(goal);
+    const comfy = hasKind('comfy') || /comfy/i.test(goal);
+    const assets = media || /素材|资产|复用|图库|引用|已有|现有|原样/.test(goal) || Array.isArray(view.reusedAssets) && view.reusedAssets.length > 0;
+    const groups = nodes.some(n => n.type === 'group') || /图层|分组|组内|组合|成组|成员组/.test(goal);
+    const editing = /修改|替换|调整|编辑|采用|接回|参数|模型|模板|种子|时长|分辨率|比例/.test(goal);
+    const layout = /排版|布局|整理|分区|画布|位置|摆放|放置|放到|摆到|"kind":"layout"/.test(goal);
+    const director = hasKind('videoGen') || /导演|剧集|视频|镜头|分镜|影片|短片/.test(goal);
+    if (Array.isArray(view.capabilityCatalog)) {
+      const catalog = view.capabilityCatalog;
+      const selected = catalog.filter(c => {
+        if (!object(c) || typeof c.id !== 'string') return true;
+        if (['goal.read_output','canvas.node_list','canvas.selection_context'].includes(c.id)) return true;
+        if (c.id.startsWith('assets.')) return assets;
+        if (c.id.startsWith('comfy.')) return comfy || tasks.length < 32;
+        if (c.id.startsWith('director.')) return director;
+        if (c.id === 'canvas.arrange') return layout;
+        if (/^canvas\.(?:media_|preview_media_|preview_comfy_)/.test(c.id)) return media;
+        if (/^canvas\.(?:group_context|preview_group_)/.test(c.id)) return groups;
+        if (/^canvas\.preview_(?:output_replacement|input_replacement|static_text_adoption|task_parameters)$/.test(c.id)) return editing;
+        if (c.id === 'canvas.read_design_context') return layout || media;
+        return true; // 未认识的新能力保守保留，不能靠命名猜其权限或用途。
+      });
+      view = { ...view, capabilityCatalog: record('目标无关的专用读取目录', catalog, selected, catalog.length-selected.length) };
+    }
+    // 原追加守卫一直是最多32项；满额后不再广告实际不可能采用的未来append目录。
+    if (tasks.length >= 32 && object(view.taskSchema)) {
+      const schema = { type: 'object', properties: { tasks: { type: 'array', maxItems: 0 } }, description: '当前任务已达原32项上限，不能追加；仍可读取原稿、调用现有工具、返工或核对交付。' };
+      view = { ...view, taskSchema: record('满额后的追加任务目录', view.taskSchema, schema, 1) };
+      // 满额后仅保留已有派生步骤的解释，未使用的未来操作仍在登记表中。
+      if (object(view.derivedTaskKinds)) {
+        const kinds = view.derivedTaskKinds, active = Object.fromEntries(Object.entries(kinds).filter(([kind]) => tasks.some(t => t.kind === kind)));
+        if (Object.keys(active).length && 'dependency' in kinds) active.dependency = kinds.dependency;
+        view = { ...view, derivedTaskKinds: record('满额后未使用的派生任务说明', kinds, active, Object.keys(kinds).length - Object.keys(active).length) };
+      }
+      if (!comfy && Array.isArray(view.comfyTemplates) && view.comfyTemplates.length) {
+        const before = { templates: view.comfyTemplates, context: view.comfyTemplateContext }, after = { templates: [], context: { parameterSets: [], references: '已达原32项任务上限且没有Comfy任务，不展开未使用的未来模板目录；需要核对时可读取已导入模板。' } };
+        record('未使用的未来模板目录', before, after, view.comfyTemplates.length);
+        view = { ...view, comfyTemplates: after.templates, comfyTemplateContext: after.context };
+      }
+    }
+    if (Array.isArray(view.events) && view.events.length > 2) {
+      const events = view.events, old = events.slice(0,-2), summary = { events: old.length, first: object(old[0]) ? old[0].id : undefined, last: object(old[old.length - 1]) ? (old[old.length - 1] as ObjectValue).id : undefined, summary: '更早过程记录保留在原任务，只展示最近两条。' };
+      view = { ...view, events: record('更早过程记录明细', events, [summary,...events.slice(-2)], old.length) };
+    }
+    annotate();
+  }
+  return { context: view, characters: characters(view), level, largest: Object.entries(view).filter(([,value]) => value !== undefined).map(([name,value]) => ({ name, size: characters(value) })).sort((a,b) => b.size-a.size || a.name.localeCompare(b.name)).slice(0,3) };
 }

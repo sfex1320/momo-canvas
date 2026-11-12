@@ -16,7 +16,7 @@ const ports = {
  '../../core/stores/boardStore':'const q=globalThis.__designLifecycleQA;export const useBoard=Object.assign(fn=>fn(q.board),{getState:()=>q.board,subscribe:fn=>{q.boardListeners.add(fn);return()=>q.boardListeners.delete(fn);}});',
  '../../core/stores/agentStore':'const q=globalThis.__designLifecycleQA;export const useAgent=Object.assign(fn=>fn(q.agent),{getState:()=>q.agent,subscribe:fn=>{q.agentListeners.add(fn);return()=>q.agentListeners.delete(fn);}});',
  '../../core/agentRuntime/store':'const q=globalThis.__designLifecycleQA;export const useAgentRuns=Object.assign(fn=>fn({runs:[q.run],loaded:true}),{getState:()=>({runs:[q.run],loaded:true})});export const getAgentRun=()=>q.run;export const loadAgentRuns=async()=>{};',
- '../../core/agentRuntime/runtime':'export const allowAgentUnknownCost=async()=>{},answerAgentGoal=async()=>{},stopAgentRun=async()=>{};export const recoverAgentCodexTask=async()=>{throw Error("禁止真实恢复")};',
+ '../../core/agentRuntime/runtime':'export const allowAgentUnknownCost=async()=>{},answerAgentGoal=async()=>{},stopAgentRun=async()=>{},retryAgentGoalPlanning=async()=>{};export const recoverAgentCodexTask=async()=>{throw Error("禁止真实恢复")};',
  '../../core/agentRuntime/canvasBridge':'export const materializeAgentCanvasRun=async()=>{throw Error("不应重新落图")};export const executeAgentCanvasRun=async()=>{throw Error("CPU继续不应进入模型执行")};',
  '../../core/agentRuntime/models':'export const safeAgentText=s=>String(s);',
  '../../ui/icons':'export const IcLoading=()=>null;',

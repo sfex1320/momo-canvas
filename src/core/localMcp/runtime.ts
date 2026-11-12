@@ -97,7 +97,7 @@ export function localMcpSetupPrompt(info: LocalMcpInfo) {
     "添加后按客户端实际支持的方式重新加载 MCP；若需要我刷新或重开会话，请直接告诉我。若你无法管理自身 MCP 配置，请告诉我应在哪个 MCP 设置入口粘贴哪一段配置。",
     "配置好后，请调用 momo_workspace 验证连接，并告诉我当前画布名称和已加载的 MOMO 工具。若当前会话尚未加载该工具，请明确说明尚未验证连接成功。",
     "本次只连接和读取状态，不创建节点、不运行生成。后续生产任务通过 momo_submit_task 提交，由我在 MOMO 内审阅执行。",
-    "可建立提示词、便签、生图、生视频、ComfyUI、本地放大（enhanceLocal）和智能矢量（vectorize）节点；可运行后五类，放大与矢量须连接图片。放大支持 local、vector、hybrid（分区放大）、seedvr；SeedVR2 需已就绪的本机 ComfyUI，付费方式需在 MOMO 内手动运行。结果可查询实际尺寸或 SVG 资产。",
+    "可建立和运行本地放大（enhanceLocal）、智能矢量（vectorize）、图片编辑（imageEdit：裁剪、改尺寸、切图、抠图）及视频放大（videoEnhance），也支持原有生图、生视频和 ComfyUI。抠图需本机 SAM 并按识图对话模型计费；视频放大需本机 ComfyUI/SeedVR2。放大支持 local、vector、hybrid（分区放大，须显式指定）、seedvr；付费方式需在 MOMO 内手动运行。结果可查询实际尺寸和检查状态。",
   ].join("\n\n");
 }
 if (import.meta.hot) import.meta.hot.dispose(() => {

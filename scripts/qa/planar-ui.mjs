@@ -2,8 +2,13 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {createRequire} from 'node:module';
+import {resolve,relative,isAbsolute,sep} from 'node:path';
 const require=createRequire(import.meta.url),{chromium}=require('C:/Users/96311/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
-for(const k of ['TEMP','TMP','TMPDIR'])process.env[k]='G:/Project/momo智能画布/work/build-cache/tmp';
+// 沿本次任务的临时目录启动浏览器，不写主仓或其他工作区。
+const taskTemp=resolve(process.env.TEMP??process.env.MOMO_QA_CACHE??'work/build-cache/qa/planar-ui'),tempRelative=relative(resolve('.'),taskTemp);
+assert(/^G:[\\/]/i.test(taskTemp)&&tempRelative!=='..'&&!tempRelative.startsWith('..'+sep)&&!isAbsolute(tempRelative),'浏览器临时目录必须在当前G盘工作区');
+await fs.mkdir(taskTemp,{recursive:true});
+for(const k of ['TEMP','TMP','TMPDIR'])process.env[k]=taskTemp;
 const phase=process.env.U2_PHASE??'after',out=process.env.MOMO_QA_EVIDENCE??`docs/qa/dock-center-20261104/r2/${phase}`,url=`http://[::1]:${process.env.MOMO_QA_PORT??1430}`;
 await fs.mkdir(out,{recursive:true});
 const browser=await chromium.launch({headless:true}),page=await browser.newPage({viewport:{width:1024,height:900}}),checks=[],layouts=[],errors=[];

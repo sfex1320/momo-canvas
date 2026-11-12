@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import {createRequire} from 'node:module';
+import {createServer} from './qa/p13-integ-vite.mjs';
+const require=createRequire(import.meta.url),{chromium}=require(path.join(process.env.MOMO_QA_NODE_MODULES??'C:/Users/96311/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules','playwright'));
+const cache=path.resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p19-derived/ui'),out=path.resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/p19/derived/ui');await fs.mkdir(cache,{recursive:true});await fs.mkdir(out,{recursive:true});Object.assign(process.env,{TEMP:cache,TMP:cache,TMPDIR:cache});
+const port=Number(process.env.MOMO_QA_PORT??2040),origin='http://127.0.0.1:'+port,errors=[],external=[],shots=[],colors={};
+assert(Number.isInteger(port)&&port>=1024&&port<=65535&&(port<1761||port>1860),'QA端口无效或属于系统保留段');
+const server=await createServer({root:process.cwd(),configFile:false,cacheDir:path.join(cache,'vite'),optimizeDeps:{entries:['scripts/qa/p19-derived-ui.html']},server:{host:'127.0.0.1',port,strictPort:true,watch:{ignored:['**/work/**','**/docs/**','**/src-tauri/**']}},esbuild:{jsx:'automatic'}});
+let browser;try{await server.listen();browser=await chromium.launch({headless:true,args:['--explicitly-allowed-ports='+port],executablePath:process.env.MOMO_QA_CHROME??'C:/Program Files/Google/Chrome/Application/chrome.exe'});const page=await browser.newPage({viewport:{width:1440,height:940}});
+await page.route('**/*',route=>{const u=new URL(route.request().url());if(u.origin!==origin){external.push(u.origin);return route.abort();}return route.continue();});page.on('pageerror',e=>errors.push(String(e)));
+await page.goto(origin+'/scripts/qa/p19-derived-ui.html',{waitUntil:'commit'});await page.waitForFunction(()=>window.p19DerivedUI?.ready,{},{timeout:90000});await page.locator('[data-id="video"] .img-main').waitFor();await page.waitForFunction(()=>[...document.images].every(i=>i.complete));
+await page.evaluate(()=>window.p19DerivedUI.fit());await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));assert.equal(await page.evaluate(()=>window.p19DerivedUI.videoPoster),true,'离线视频须实际生成可解码封面');
+assert.equal(await page.locator('.react-flow__node-imageEdit').count(),3);assert.equal(await page.locator('.react-flow__node-videoEnhance').count(),1);assert.equal(await page.locator('[data-id="source"]').count(),1);assert(await page.getByText('Agent 裁剪',{exact:false}).count());assert(await page.getByText('需要检查',{exact:false}).count());
+for(const theme of ['light','dark','black']){await page.evaluate(theme=>window.p19DerivedUI.setTheme(theme),theme);await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));colors[theme]=await page.evaluate(()=>({bg:getComputedStyle(document.body).backgroundColor,text:getComputedStyle(document.body).color}));const file=theme+'.png';await page.screenshot({path:path.join(out,file),animations:'disabled'});shots.push(file);}
+assert.equal(new Set(Object.values(colors).map(JSON.stringify)).size,3);
+await page.setViewportSize({width:360,height:840});await page.evaluate(()=>window.p19DerivedUI.focusNarrow());await page.screenshot({path:path.join(out,'narrow.png'),animations:'disabled'});shots.push('narrow.png');assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+assert.deepEqual(errors,[]);assert.deepEqual(external,[]);await fs.writeFile(path.join(out,'ui-summary.json'),JSON.stringify({shots,colors,errors,external,exitCode:0,scope:'真实结果节点组件、离线图片/视频夹具；未运行真实SAM/ComfyUI'},null,2));console.log('PASS derived nodes three themes and 360px viewport; real components, no external requests');
+}catch(error){await fs.writeFile(path.join(out,'ui-failure.json'),JSON.stringify({error:String(error),errors,external},null,2));throw error;}finally{await browser?.close();await server.close();}

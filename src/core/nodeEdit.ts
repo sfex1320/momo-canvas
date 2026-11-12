@@ -15,12 +15,16 @@ import { autoSaveImage } from "./services/imageSaver";
 import { imageDims } from "./imageInfo";
 import { imageFamily, nearestAspect, normalizeImageSize } from "./modelMeta";
 import { presetById, buildGridPrompt, gridSizePatch } from "./gridPresets";
-import { pixelGrid, tileLayout } from "./gridGeometry";
+import { tileLayout } from "./gridGeometry";
+import { splitGridCells, type GridCell } from "./gridSplitPixels";
+export { splitGridCells } from "./gridSplitPixels";
+export type { GridCell } from "./gridSplitPixels";
 import { stitchGrid } from "./stitchCanvas";
 import type { AiPreset } from "./aiPresets";
-import { annotateMaskOnImage, composeInpaint, composeOutpaint, editComposePlan, outpaintGeometry, gptOutpaintSize, buildOutpaintCanvas, chromaKey, cropByRect, loadImg, flattenToSolid, maskCoverage, maskToOpenAiMask } from "./maskCanvas";
+import { composeInpaint, composeOutpaint, editComposePlan, chromaKey, cropByRect, flattenToSolid, maskCoverage } from "./maskCanvas";
+import { buildInpaintEditRequest, buildOutpaintEditRequest } from "./paidImageEditCore";
 import { resampleImage, targetSize } from "./resizeMath";
-import { elementRedrawSelfPrompt, elementTextPrompt, enhanceInstruct, inpaintInstruct, inpaintMaskPrompt, outpaintInstruct, outpaintMaskPrompt } from "./editPrompts";
+import { elementRedrawSelfPrompt, elementTextPrompt, enhanceInstruct } from "./editPrompts";
 import { errMsg,uid } from "./utils";
 import { notifyDone } from "./sound";
 import { composeMarkedImage } from "./markCanvas";
@@ -39,13 +43,14 @@ function writeMainImage(id: string, url: string, lastEditReport?: LastEditReport
   if (!node) return;
   const d = node.data as Record<string, unknown>;
   // 合成、矢量和导演台封面由各自数据决定，不能用通用位图编辑覆盖。
-  if (!["image", "imageGen", "comfy", "relight", "multiAngle", "enhanceLocal", "ecomImage", "charCard"].includes(String(node.type)) ||
+  if (!["image", "imageGen", "imageEdit", "comfy", "relight", "multiAngle", "enhanceLocal", "ecomImage", "charCard"].includes(String(node.type)) ||
       d.outMode === "prompt" || (node.type === "charCard" && d.outMode === undefined && d.genImages === false)) {
     throw new Error("当前节点不支持原位图片编辑");
   }
   const current = nodeMainImage(node, s.nodes, s.edges);
   if (!current) throw new Error("当前节点没有可编辑的图片");
   const patch: Record<string, unknown> = { status: "done", error: undefined, ...(lastEditReport ? { lastEditReport } : {}) };
+  if (node.type === "imageEdit") Object.assign(patch, { productionReady: false, agentSummary: "结果已编辑 · 需要重新检查", imageEditFacts: undefined, derivedAssetIds: undefined });
   if (node.type === "image") patch.src = url;
   else if (node.type === "enhanceLocal") patch.result = url;
   else if (node.type === "ecomImage") {
@@ -138,6 +143,10 @@ async function applyMarkInner(id: string) {
   try {
     const result = await composeMarkedImage(src, me.mark);
     writeMainImage(id, result);
+    if (node.type === 'imageEdit' && node.data.operation === 'mark' && node.data.agentManualMedia) {
+      const { recordAgentManualMark } = await import('./agentRuntime/manualMedia');
+      recordAgentManualMark(id, src, result, me.mark);
+    }
     finishNodeEdit(id, "图片标记", [result], "原图与标记已本地合成", "MOMO 本地工具", "local/markup");
     useUi.getState().closeMediaEdit();
     toast("标记已与原图合成；下游生成模型将直接接收这张标记图", "ok");
@@ -189,22 +198,6 @@ export async function applyGridSplit(srcId: string, rows: number, cols: number) 
 }
 
 /* ---------- 宫格切分会话（图上拖线调格）：按归一化切割线切格 → 全部拆出 / 创建分镜组 ---------- */
-
-/** 一块切好的格子：dataUrl + 像素宽高 + 原行列号 */
-export type GridCell = { dataUrl: string; w: number; h: number; r: number; c: number };
-
-/** 共用整数边界裁切：原图只解码一次，不裁掉内容、不重叠像素。 */
-export async function splitGridCells(src: string, xs: number[], ys: number[]): Promise<GridCell[]> {
-  const img = await loadImg(src);
-  return pixelGrid(img.naturalWidth, img.naturalHeight, xs, ys).map(cell => {
-    const canvas = document.createElement("canvas");
-    canvas.width = cell.w; canvas.height = cell.h;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("无法创建切片画布");
-    ctx.drawImage(img, cell.x, cell.y, cell.w, cell.h, 0, 0, cell.w, cell.h);
-    return { ...cell, dataUrl: canvas.toDataURL("image/png") };
-  });
-}
 
 /** 会话内「全部拆出」：按当前切割线把整图拆成独立图片节点，阅读序紧凑摆在原图下方 */
 async function applyGridSplitFractionalInner(srcId: string, xs: number[], ys: number[]) {
@@ -553,32 +546,11 @@ async function applyInpaintInner(id: string) {
   try {
     if ((await maskCoverage(me.mask)) < 0.001) throw new Error("蒙版是空的：请先涂抹或框选要重绘的区域");
     const card = resolveModelCard("image", me?.modelId);
-    const family = imageFamily(card);
     const source = await imageDims(src);
     if (!source) throw new Error("无法读取原图尺寸");
-    const channel: EditChannel = me.channel ?? "auto";
-    // 真蒙版通道仅 OpenAI 协议的 images/edits 有 mask 参数；不少中转站转发丢 mask —— 出问题就切指令式
-    const useMask = channel === "mask" || (channel === "auto" && family === "gpt");
-    if (channel === "mask" && card.protocol === "gemini")
-      throw new Error("Gemini 协议没有蒙版参数：请把通道切成「指令式」，或换 OpenAI 协议的绘画模型");
     const userPrompt = (me.prompt ?? "").trim();
-    let results: string[];
-    if (useMask && card.protocol !== "gemini") {
-      const dims = await imageDims(src);
-      if (!dims) throw new Error("无法读取原图尺寸");
-      const mask = await maskToOpenAiMask(me.mask, dims.w, dims.h);
-      results = await generateImage(card, { ...mediaRequest(id), prompt: inpaintMaskPrompt(userPrompt), refImages: [src], mask, n: 1, size: "auto" });
-    } else {
-      const annotated = await annotateMaskOnImage(src, me.mask);
-      const dims = await imageDims(src);
-      results = await generateImage(card, { ...mediaRequest(id),
-        prompt: inpaintInstruct(userPrompt),
-        refImages: [src, annotated],
-        n: 1,
-        size: "auto",
-        aspect: family === "banana" && dims ? nearestAspect(dims.w / dims.h) : undefined,
-      });
-    }
+    const request = await buildInpaintEditRequest(src, me.mask, userPrompt, card, source, me.channel ?? "auto");
+    const results = await generateImage(card, { ...request, ...mediaRequest(id) });
     await finishResolutionEdit(id, "inpaint", src, results, userPrompt || "自然修复", card, source, me.preserveInpaint !== false, me.mask);
     const current = useUi.getState().mediaEdit;
     if (current?.nodeId === id && current.mode === "inpaint" && current.mask === me.mask) useUi.getState().closeMediaEdit();
@@ -607,39 +579,11 @@ async function applyOutpaintInner(id: string, pads: OutpaintPads, prompt: string
   setStatus(id, { status: "running", error: undefined });
   try {
     const card = resolveModelCard("image", me?.modelId);
-    const family = imageFamily(card);
     const source = await imageDims(src);
     if (!source) throw new Error("无法读取原图尺寸");
-    const useMask = (channel === "mask" || (channel === "auto" && family === "gpt")) && card.protocol !== "gemini";
-    if (channel === "mask" && card.protocol === "gemini")
-      throw new Error("Gemini 协议没有蒙版参数：请把通道切成「指令式」，或换 OpenAI 协议的绘画模型");
-    const expected = outpaintGeometry(source, pads);
-    const gpt25 = family === "gpt" && /gpt[-_]?image[-_]?2\.5(?:$|[-_])/i.test(card.model);
-    const requestSize = gpt25 ? gptOutpaintSize(expected) : null;
-    if (requestSize && !requestSize.valid) throw new Error(requestSize.reason);
     const userPrompt = prompt.trim();
-    let results: string[];
-    if (useMask) {
-      // 真 mask 外扩：原图摆入扩大的透明画布，透明区域由模型补全
-      const built = await buildOutpaintCanvas(src, pads);
-      results = await generateImage(card, { ...mediaRequest(id), prompt: outpaintMaskPrompt(userPrompt), refImages: [built.image], mask: built.mask, n: 1, size: "auto" });
-    } else {
-      const dims = await imageDims(src);
-      if (!dims) throw new Error("无法读取原图尺寸");
-      const fullW = dims.w * (1 + pads.left + pads.right);
-      const fullH = dims.h * (1 + pads.up + pads.down);
-      const targetRatio = fullW / fullH;
-      // 指令式：Banana 用比例档；GPT 用换算出的目标宽高（16 倍数、长边 ≤3840）；通用交给站点默认
-      const capScale = Math.min(1, 3840 / Math.max(fullW, fullH));
-      const to16 = (v: number) => Math.max(256, Math.round((v * capScale) / 16) * 16);
-      results = await generateImage(card, { ...mediaRequest(id),
-        prompt: outpaintInstruct(pads, userPrompt),
-        refImages: [src],
-        n: 1,
-        size: requestSize ? `${requestSize.w}x${requestSize.h}` : family === "gpt" ? `${to16(fullW)}x${to16(fullH)}` : "auto",
-        aspect: family === "banana" ? nearestAspect(targetRatio) : undefined,
-      });
-    }
+    const request = await buildOutpaintEditRequest(src, pads, userPrompt, card, source, channel);
+    const results = await generateImage(card, { ...request, ...mediaRequest(id) });
     await finishResolutionEdit(id, "outpaint", src, results, userPrompt || "自然延伸画面", card, source, me?.preserveOutpaint !== false, undefined, pads);
   } catch (e) {
     setStatus(id, { status: "error", error: errMsg(e) });

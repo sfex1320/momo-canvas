@@ -1,3 +1,5 @@
+import { agentTaskNodeKind } from './multiStepPolicy';
+import { agentDerivedOutputKind, getAgentDerivedCapability } from './derivedCapabilities/index';
 import { isAgentDerivedKind } from "./derivedTask";
 import { reviewAgentDerivedArtifacts } from "./derivedLifecycle";
 import type { AgentGoalCoverage, AgentRuntimeRun, AgentRuntimeTask, AppNode, AssetItem, ModelCard } from '../types';
@@ -34,7 +36,7 @@ import {requiresSemanticCanvasSections,verifySemanticCanvasSections} from './sem
 import {agentGoalLocalSourceConstraint,reviewAgentGoalLocalSources} from './goalLocalSourceReview';
 export type { AgentGoalLifecycleState, AgentGoalLifecycleReview, AgentGoalLifecycleManifest } from './goalLifecycleRecords';
 export { createAgentGoalLifecycleState, validateAgentGoalLifecycle, assertAgentGoalLifecycleTransition, recoverAgentGoalLifecycleRecords, agentGoalLifecycleCalls, agentGoalLifecycleCost } from './goalLifecycleRecords';
-type Deliverable = { id: string; title: string; sourceText?: string; kind?: 'goal' | 'text' | 'image' | 'video' | 'assets' | 'layout' | 'delivery'; minCount?: number; required: true; scope?: 'board' | 'task' };
+type Deliverable = { id: string; title: string; sourceText?: string; kind?: 'goal' | 'text' | 'image' | 'video' | 'audio' | 'assets' | 'layout' | 'delivery'; minCount?: number; required: true; scope?: 'board' | 'task' };
 type Coverage = AgentGoalCoverage;
 type GoalSupervisor = { enabled: true; originalGoal: string; modelKey: string; modelsSignature: string; manifestFrozen?: true; phase: string; autoResume?: boolean; pauseReason?: string; deliverables: Deliverable[]; coverage: Coverage[]; receipts: Array<{ status: string; estimatedCost: number | null }>; toolReceipts?: Array<{ tool: string; status: string; result?: { data?: unknown } }> };
 export type AgentGoalLifecycleRun = AgentRuntimeRun & { goalLifecycle?: AgentGoalLifecycleState; goalSupervisor?: GoalSupervisor };
@@ -49,6 +51,8 @@ export type GoalLifecycleHostPorts = {
   readBytes: (path: string, signal: AbortSignal) => Promise<Uint8Array>;
   dataUrl: (path: string, signal: AbortSignal) => Promise<string>;
   dimensions: (dataUrl: string) => Promise<{ w: number; h: number } | null>;
+  inspectDerivedMedia?: (run: AgentRuntimeRun, task: AgentRuntimeTask, path: string, signal: AbortSignal) => Promise<Record<string, unknown>>;
+  inspectDerivedVideo?: (run: AgentRuntimeRun, task: AgentRuntimeTask, path: string, signal: AbortSignal) => Promise<import('./derivedCapabilities/videoEnhance').AgentDerivedVideoFacts>;
   reuseContext?: () => { boardId: string; conversationId: string; nodes: readonly AppNode[] };
   model: (run: AgentGoalLifecycleRun) => { card: ModelCard; vision: boolean; estimate: number | null };
   /** 本轮实际本机metadata；缺端口的原注入宿主不增加网络调用。 */
@@ -63,7 +67,7 @@ export type GoalLifecycleHostPorts = {
 };
 const digest = async (bytes: Uint8Array) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new Uint8Array(bytes).buffer)), b => b.toString(16).padStart(2, '0')).join('');
 const imageBytes = (url: string) => { const body = url.split(',')[1]; if (!/^data:image\/[^;]+;base64,/i.test(url) || !body) throw Error('实际图片未返回有效dataURL'); return Uint8Array.from(atob(body), c => c.charCodeAt(0)); };
-function outputKind(task: AgentRuntimeTask): GoalQualityArtifact['kind'] { return ['prompt', 'note', 'llmText'].includes(task.kind) ? 'text' : task.kind === 'videoGen' ? 'video' : 'image'; }
+function outputKind(task: AgentRuntimeTask): GoalQualityArtifact['kind'] { return ['prompt', 'note', 'llmText'].includes(task.kind) ? 'text' : agentDerivedOutputKind(task.kind) === 'audio' ? 'audio' : task.kind === 'videoGen' || agentDerivedOutputKind(task.kind) === 'video' ? 'video' : 'image'; }
 function layoutApplyNodeIds(run:AgentRuntimeRun,id:string,scope?:'board'|'task'):string[]|undefined{
  const rows=run.goalSupervisor?.toolReceipts?.filter(t=>t.id===id)??[],t=rows[0],d=t?.result?.data as any,r=d?.receipt;
  if(rows.length!==1||t.tool!=='canvas.arrange'||t.status!=='done'||t.result?.kind!=='done'||t.args.operation!=='apply'||d.applied!==true||r?.schemaVersion!==1||r.boardId!==run.boardId||r.runId!==undefined&&r.runId!==run.id||!['board','task'].includes(r.scope)||r.scope==='task'&&r.runId!==run.id||scope==='board'&&r.scope!=='board'||!Array.isArray(r.nodePositions)||!r.nodePositions.length)return;
@@ -126,7 +130,7 @@ function auditManifestFrom(run: AgentGoalLifecycleRun): AgentGoalLifecycleManife
     if (d.scope === 'board' || !d.sourceText || !run.goal.includes(d.sourceText) || !d.kind || ['goal', 'layout', 'delivery'].includes(d.kind)) continue;
     if (['assets', 'image'].includes(d.kind) && (isExactReuseRequirement(d.sourceText) || isReconciledNegativeImageReuse(run, d.id, d.sourceText, g.coverage.find(c => c.deliverableId === d.id)?.toolReceiptIds ?? [], g.coverage))) continue;
     const known = g.coverage.find(c => c.deliverableId === d.id)?.taskIds;
-    const tasks = finished.filter(t => known?.includes(t.id) || !known?.length && (d.kind === 'assets' ? ['text', 'image'].includes(outputKind(t)) : outputKind(t) === d.kind));
+    const tasks = finished.filter(t => known?.includes(t.id) || !known?.length && (d.kind === 'assets' ? ['text', 'image', 'video'].includes(outputKind(t)) : outputKind(t) === d.kind));
     if (tasks.length) requirements.push({ id: d.id, description: d.title, source: d.sourceText, taskIds: tasks.map(t => t.id), kind: d.kind === 'assets' ? outputKind(tasks[0]) : d.kind as GoalDeliveryRequirement['kind'], minCount: d.minCount ?? 1, requireFile: d.kind !== 'text', requireQuality: true });
   }
   return { originalGoal: run.goal, complete: false, requirements, uncoveredRequirements: ['此映射仅用于逐任务质量检查，完整交付必须核对正式覆盖清单'] };
@@ -145,7 +149,7 @@ export function createAgentGoalLifecycleHost(ports: GoalLifecycleHostPorts) {
   const mutate = (id: string, update: (l: AgentGoalLifecycleState) => AgentGoalLifecycleState) => ports.change(id, run => ({ ...run, goalLifecycle: update(run.goalLifecycle!) }));
   const upstreamFor = (run: AgentGoalLifecycleRun, task: AgentRuntimeTask) => collectGoalQualityUpstream(run, task, ports.readUpstreamText ?? ((r, t) => {
     const board = useBoard.getState(), node = board.nodes.find(n => n.id === t.nodeId);
-    if (board.activeId !== r.boardId || !node || node.type !== t.kind || node.data.ignored) throw Error('上游节点来源已变化');
+    if (board.activeId !== r.boardId || !node || node.type !== agentTaskNodeKind(t.kind) || node.data.ignored) throw Error('上游节点来源已变化');
     return { text: t.kind === 'llmText' ? (node.data as Record<string, unknown>).result : (node.data as Record<string, unknown>).text, outputFingerprint: agentTaskOutputFingerprint(r, t) };
   }));
   const reviewKey = (run: AgentGoalLifecycleRun, task: AgentRuntimeTask, owned: GoalQualityArtifact[], criteria: GoalQualityCriterion[], snapshot: string) => {
@@ -201,6 +205,18 @@ export function createAgentGoalLifecycleHost(ports: GoalLifecycleHostPorts) {
       };
       assertUpstreamCurrent();
       if (upstream && lifecycle.reviews.some(r => r.taskId === taskId && r.attemptId === owned[0].attemptId && agentGoalLifecycleReviewPending(r))) return { reworked: false, blocked: true, reason: '原质量调用结果未知，保留原回执，不重复收费审核' };
+      if (task.kind === 'parts') {
+        const node = useBoard.getState().nodes.find(n => n.id === task.nodeId);
+        if (!node || node.data.agentCapability !== 'parts') return { reworked: false, blocked: true, reason: '拆件结果节点已变化' };
+        const parts = await import('./multiStepParts');
+        try {
+          for (const file of (node.data.multiStepFiles ?? []) as import('./multiStepParts').AgentPartsExportFact[]) {
+            const bytes = await ports.readBytes(file.path, signal); signal.throwIfAborted();
+            await parts.inspectAgentPartsFile(file.format, bytes, file, signal);
+          }
+        } catch (error) { return { reworked: false, blocked: true, reason: '拆件导出文件无法回读或已变化：' + String(error instanceof Error ? error.message : error) }; }
+        current(id, signal); if (await source(id, taskId) !== snapshot) throw Error('导出文件检查期间拆件来源变化');
+      }
       const saved = lifecycle.reviews.find(r => r.key === key);
       if (saved) {
         if (saved.status !== 'done' || saved.report?.verdict !== 'PASS') return { reworked: false, blocked: true, reason: '原质量调用或内容未通过，保留原回执，不重复收费审核' };
@@ -414,6 +430,26 @@ const defaultPorts: GoalLifecycleHostPorts = {
   readBytes: async (path, signal) => { signal.throwIfAborted(); const data = await fetchBytes(path, { maxBytes: 256 * 1024 * 1024, assertCurrent: () => signal.throwIfAborted() }); signal.throwIfAborted(); if (!data.bytes.byteLength || data.bytes.byteLength > 256 * 1024 * 1024) throw Error('交付文件为空或超过有界核对上限'); return data.bytes; },
   dataUrl: async (path, signal) => { signal.throwIfAborted(); const value = await assetToDataUrl(path); signal.throwIfAborted(); return value; },
   dimensions: imageDims,
+  inspectDerivedMedia: async (_run, task, path, signal) => {
+    const board = useBoard.getState(), node = board.nodes.find(n => n.id === task.nodeId);
+    if (!node) throw Error('原媒体节点已不存在');
+    const { readAgentDerivedSources } = await import('./derivedSources');
+    const media = getAgentDerivedCapability(task.kind)!.source.media;
+    const sources = media === 'text' ? [] : readAgentDerivedSources(board.nodes, board.edges, task.nodeId, media === 'mixed' ? 'video' : media);
+    if (task.kind === 'videoDub') {
+      const audios = readAgentDerivedSources(board.nodes, board.edges, task.nodeId, 'audio'), recorded = node.data.mediaExecution as {sourceAudio?: string} | undefined;
+      if (sources.length !== 1 || audios.length !== 1 || audios[0] !== recorded?.sourceAudio) throw Error('配音的原视频或音频来源已变化');
+    }
+    return (await import('./derivedNodeHost')).readAgentNewDerivedFacts(task.kind, sources[0] ?? '', [{src:path,w:0,h:0}], node.data, signal);
+  },
+  inspectDerivedVideo: async (_run, task, path, signal) => {
+    const board = useBoard.getState(), sources = (await import('./derivedSources')).readAgentDerivedSources(board.nodes, board.edges, task.nodeId, 'video');
+    if (sources.length !== 1) throw Error('视频来源已变化，无法核对原视频');
+    const source = sources[0];
+    const node = useBoard.getState().nodes.find(n => n.id === task.nodeId), c = getAgentDerivedCapability(task.kind)!;
+    const data = Object.fromEntries(Object.entries(node?.data ?? task.data).filter(([key]) => c.fields.includes(key)));
+    return (await import('./derivedVideo')).inspectAgentDerivedVideo(source, path, data, signal);
+  },
   reuseContext: () => { const board = useBoard.getState(); return { boardId: board.activeId, nodes: board.nodes, conversationId: useAgent.getState().conversationId }; },
   model: run => { const card = exactAgentModel('chat', run.goalSupervisor!.modelKey), price = unitPriceFor(card.model); return { card, vision: chatCaps(card).vision, estimate: ['ollama', 'llamacpp', 'codex'].includes(card.protocol) ? 0 : price.perIn1K === undefined || price.perOut1K === undefined ? null : estimateCost(card.model, { inTok: 16384, outTok: 4096 }) }; },
   resolveVisualCapability: async (card, signal) => (await readLocalOllamaCapabilities(card, signal)).vision,

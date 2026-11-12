@@ -1,0 +1,15 @@
+{
+  "full4": {"code": "snap16 之后、t22fix 合入前", "elapsedMin": 148.6, "passed": 735, "expectedFailed": 2, "failed": 16, "notRun": 0,
+    "followUp": "16 项：2 项并发负载超时（单独复跑通过）；14 项交 intfix4（测试替身缺新依赖、标题旧断言、旧放大证明夹具、添加坞 30 帧重查与 questions 兜底两处产品修正），主仓复跑全部通过；驱动自测超出 16MB 输出缓冲交 listsize"},
+  "full5": {"code": "最终代码（snap18 + listsize + decision-abandon 测试桩修正 + 预期失败登记清除）", "mode": "全速冷跑（驱动文件改动，全部不命中缓存）", "elapsedMin": 150.4,
+    "passed": 750, "expectedFailed": 2, "failed": 2, "notRun": 1, "productUnchanged": true, "maxParallel": 12,
+    "expectedFailures": ["test-vector-continuous-gradient-real.mjs（策略登记的已知分片）", "test-vector-structured-stage-cache.mjs（策略登记的已知分片）"],
+    "failures": [
+      {"script": "test-codex-structured-output.mjs", "cause": "测试按语法树抽出规划请求初始化代码执行，作用域缺 t22fix 新引用的 limits（产品里是 proposeAgentGoal 的参数）", "fix": "测试作用域补默认上限对象，断言不变"},
+      {"script": "test-vector-structure-optimize-real.mjs", "cause": "计时门：12 路并发下秋日优化耗时占比 30.08%，门槛 30%", "fix": "无改动，单独复跑 22.2% / 27.6% 通过"}
+    ],
+    "notRunScripts": [{"script": "test-vector-structure-optimize-ui.mjs", "cause": "依赖上一项，上一项失败所以未执行"}],
+    "rerun": {"scripts": ["test-codex-structured-output.mjs", "test-vector-structure-optimize-real.mjs", "test-vector-structure-optimize-ui.mjs"], "result": "连同驱动必跑的 7 项链路冒烟共 10 项全部通过，exit 0", "log": "full5-rerun.log"}
+  },
+  "tsc": 0
+}

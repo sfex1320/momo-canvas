@@ -38,10 +38,13 @@ export async function exists(path){return await globalThis.__deliveryHarness.exi
 export async function mkdir(){}
 export async function stat(){throw Error('本交付测试未配置文件元数据读取')}
 export async function readFile(){throw Error('本交付测试未配置文件读取')}
+export async function writeFile(){throw Error('本交付测试未开放拆件文件写入')}
+export async function remove(){throw Error('本交付测试未开放拆件文件删除')}
 export async function appDataDir(){return 'C:/AppData/Momo'}
 export async function tempDir(){return 'C:/Temp'}
 export async function join(...parts){return parts.join('/')}
 export async function open(){return 'C:/Pack'}
+export async function save(){throw Error('本交付测试禁止打开拆件保存框')}
 export async function assetToDataUrl(){return 'data:video/mp4;base64,AA=='}
 `;
 try {

@@ -1,3 +1,10 @@
+// 本专项不执行多阶段收费任务；阻止新动态边界拖入未授权模型或原生模块。
+function blockUncoveredMultiStage(b) {
+  b.onResolve({filter:/(?:^|[\/])multiStep(?:Human|Runner)(?:\.ts)?$/}, a=>({path:a.path.includes('multiStepHuman')?'human':'runner',namespace:'p19-uncovered-multi'}));
+  b.onLoad({filter:/.*/,namespace:'p19-uncovered-multi'}, a=>({loader:'js',contents:a.path==='human'?
+    `const ordinary=new Set(['prompt','note','llmText','imageGen','videoGen','comfy','enhanceLocal','vectorize','imageEdit','videoEnhance']);export const prepareAgentMultiTask=async(_id,task)=>{if(!ordinary.has(task.kind))throw Error('本专项未覆盖多阶段准备');return true;};export const answerAgentMultiQuestion=async(run,id)=>{if(String(id).startsWith('multi_')||(run.tasks??[]).some(t=>!ordinary.has(t.kind)))throw Error('本专项未覆盖多阶段人工确认');};`:
+    `export const runAgentMultiNode=async()=>{throw Error('本专项未覆盖多阶段生成');};export const inspectAgentMultiOutput=async()=>{throw Error('本专项未覆盖多阶段交付检查');};export const createAgentMultiImageGenerator=()=>{throw Error('本专项未覆盖多阶段图片请求');};` }));
+}
 const { withAgentSignatureMock } = await import('file:///' + process.cwd().replaceAll('\\','/') + '/scripts/qa/agent-test-support.mjs');
 const { agentEvidenceDir, readAgentFixture, readAgentFixtureSync } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 // 真实停止态只读夹具；生产resume与总控循环，隔离Store、Runtime所有权及模型/工具运输。
@@ -27,12 +34,14 @@ const mocks=withAgentSignatureMock({
  assetFiles:`export const localAssetPath=p=>p;export const fetchBytes=async()=>{throw Error('禁止文件运输')};export const assetToDataUrl=async()=>{throw Error('禁止文件运输')};`,
  llm:`export const chatStream=async()=>{throw Error('禁止真实模型')};`,
  pricing:`export const estimateCost=()=>0;export const unitPriceFor=()=>({});`,
- capability:`export const agentToolCatalog=()=>[];export const agentGoalToolCatalog=agentToolCatalog;export const executeCapability=async()=>{throw Error('禁止真实工具')};`,
+ capability:`export const agentToolCatalog=()=>[];export const agentGoalToolCatalog=agentToolCatalog;export const getCapability=id=>agentToolCatalog().find(c=>c.id===id);export const executeCapability=async()=>{throw Error('禁止真实工具')};`,
  runControl:`export const trackRunCommand=async(_label,_scope,fn)=>fn();`,
+ // 本用例只验证原停止决定，人工媒体操作若误入必须拒绝。
+ manualMedia:`export const prepareAgentManualMediaQuestion=async()=>{throw Error('本停止态测试未开放人工媒体操作')};export const acceptAgentManualMediaAnswer=async()=>{throw Error('本停止态测试未开放人工媒体回答')};`,
  // 在resume原子落盘后截住Host到Runtime的第二次接管，随后用显式ports运行真实总控。
  runtime:`export async function withAgentGoalRunOwnership(id,signal,fn){signal.throwIfAborted();const h=globalThis.__correctionSegment;if(h.owned){h.handoffs++;return;}h.owned=true;try{return await fn(signal)}finally{h.owned=false}};export const appendAgentGoalTasks=async()=>{throw Error('禁止真实追加')};export const reworkAgentGoalTask=appendAgentGoalTasks;export const startAgentGoalBatch=appendAgentGoalTasks;`,
 });
-const built=await build({logLimit:0,loader:{'.md':'text'},stdin:{resolveDir:process.cwd(),contents:['goalSupervisor','goalSupervisorHost','goalPlan','goalLifecycleRecords','localExecutionScope','imageRequestLedger','goalContinuationWindow','taskDisposition','assetHandleRecovery'].map(n=>`export * from './src/core/agentRuntime/${n}.ts';`).join('\n')},bundle:true,platform:'node',format:'cjs',write:false,logLevel:'error',plugins:[{name:'禁网生产边界',setup(b){
+const built=await build({logLimit:0,loader:{'.md':'text'},stdin:{resolveDir:process.cwd(),contents:['goalSupervisor','goalSupervisorHost','goalPlan','goalLifecycleRecords','localExecutionScope','imageRequestLedger','goalContinuationWindow','taskDisposition','assetHandleRecovery'].map(n=>`export * from './src/core/agentRuntime/${n}.ts';`).join('\n')},bundle:true,platform:'node',format:'cjs',write:false,logLevel:'error',plugins:[{name:'禁网生产边界',setup(b){blockUncoveredMultiStage(b);
  b.onResolve({filter:/.*/},a=>{const name=a.path.replaceAll('\\','/').split('/').at(-1).replace(/\.tsx?$/,'');if(mocks[name])return{path:name,namespace:'boundary'};});
  b.onLoad({filter:/.*/,namespace:'boundary'},a=>({contents:mocks[a.path],loader:'ts',resolveDir:process.cwd()}));
 }}]});

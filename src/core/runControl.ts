@@ -15,7 +15,7 @@ export type RunTask = { kind: string; startedAt: number; nodeId?: string; boardI
 export type RunTaskDetails = Partial<Omit<RunTask, "startedAt" | "kind">>;
 export type RunOutcome = { error?: string; cancelled?: boolean };
 export type RunCompletion = RunTask & { id: string; finishedAt: number; status: "succeeded" | "failed"; viewed: boolean };
-const KIND_LABELS:Record<string,string>={chat:'节点对话',imageGen:'生图',videoGen:'生视频',comfy:'ComfyUI',llmText:'文本生成',enhanceLocal:'本地超分',vectorize:'智能矢量',vectorRebuild:'矢量重建',矢量操作:'矢量重建',sceneComposite:'智能合成',multiAngle:'多角度',relight:'打光',audioGen:'音频生成',charCard:'角色卡',ecomImage:'电商长图',storyboard:'分镜',videoDub:'视频配音',videoEnhance:'视频放大'};
+const KIND_LABELS:Record<string,string>={imageEdit:'图片编辑',chat:'节点对话',imageGen:'生图',videoGen:'生视频',comfy:'ComfyUI',llmText:'文本生成',enhanceLocal:'本地超分',vectorize:'智能矢量',vectorRebuild:'矢量重建',矢量操作:'矢量重建',sceneComposite:'智能合成',multiAngle:'多角度',relight:'打光',audioGen:'音频生成',charCard:'角色卡',ecomImage:'电商长图',storyboard:'分镜',videoDub:'视频配音',videoEnhance:'视频放大'};
 export const runTaskLabel=(kind:string)=>KIND_LABELS[kind]??kind;
 export const RUN_NOTICE_MIN_MS=5000;
 /** 标题栏与画布共用：同一画布的同节点命令只展示一次，保留引擎的有效进度。 */

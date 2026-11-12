@@ -1,3 +1,4 @@
+import { agentTaskNodeKind } from './multiStepPolicy';
 import { AGENT_CANVAS_ASSET_REGISTRATION_SCHEMA } from './canvasAssetRegistration';
 import {useBoard,NODE_INPUTS} from '../stores/boardStore';
 import {readCanvasContext} from '../canvasTask/context';
@@ -18,7 +19,6 @@ import {subscribeAgentRunEvents} from './events';
 import {createAgentCanvasEventSubscription} from './canvasEvents';
 import {agentRunToAguiSnapshot} from './aguiAdapter';
 import {agentLongTaskRecords} from './longTaskRecords';
-import type {AgentTaskKind} from '../types';
 
 export { AGENT_CANVAS_ASSET_REGISTRATION_SCHEMA, createAgentCanvasAssetCommands, prepareAgentCanvasAssetRegistration, registerAgentCanvasAsset } from './canvasAssetRegistration';
 
@@ -82,7 +82,7 @@ export function inspectAgentCanvas(selectedNodeIds:string[]){
  if(!Array.isArray(selectedNodeIds)||selectedNodeIds.length>60||selectedNodeIds.some(id=>typeof id!=='string'||!id||id.length>256)||new Set(selectedNodeIds).size!==selectedNodeIds.length)throw Error('原画布选区ID或数量无效');
  const b=useBoard.getState();if(!b.loaded)throw Error('原画布未加载');return readCanvasContext(b.activeId,[...selectedNodeIds]);
 }
-export function listAgentNodeCapabilities(){return Object.entries(AGENT_FIELDS).map(([kind,fields])=>({kind,fields:[...fields],inputs:{...NODE_INPUTS[kind as AgentTaskKind]}}));}
+export function listAgentNodeCapabilities(){return Object.entries(AGENT_FIELDS).map(([kind,fields])=>({kind,fields:[...fields],inputs:{...NODE_INPUTS[agentTaskNodeKind(kind)]}}));}
 export async function readAgentBridgeState(runId?:string,offset=0){
  if(!Number.isSafeInteger(offset)||offset<0||offset>512||!runId&&offset!==0||runId!==undefined&&(typeof runId!=='string'||!runId.trim()||runId.length>128))throw Error('原任务ID或分页无效');
  const board=useBoard.getState();if(!board.loaded||!board.activeId||!board.boards[board.activeId])throw Error('原画布未加载');const boardId=board.activeId;

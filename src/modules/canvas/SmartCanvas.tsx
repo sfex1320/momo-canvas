@@ -1,3 +1,4 @@
+import { CANVAS_PANEL_LAYOUT_EVENT } from "../../ui/panelLayout";
 import { prepareNodeDrag } from "../../core/nodeDrag";
 import {trackRunCommand} from '../../core/runControl';
 import {pushError} from '../../core/stores/uiStore';
@@ -50,6 +51,7 @@ import { hasCanvasHotkeyOverlay, isTextEditingElement, shouldIgnoreCanvasHotkey 
 import { launchComfy, useComfyRuntime } from "../../core/comfyRuntime";
 import { useComfy } from "../../core/stores/comfyStore";
 import { NODE_CATALOG } from "./nodeCatalog";
+import { useAgentArrangeAutoFit } from "./useAgentArrangeAutoFit";
 import { FlowEdge } from "./FlowEdge";
 import { AddNodeMenu } from "./AddNodeMenu";
 import { CanvasSearch, Spotlight } from "./CanvasPalette";
@@ -66,6 +68,7 @@ import { ContextMenu, type CmItem } from "./ContextMenu";
 import { IcBulb, IcClapper, IcCopy, IcCursor, IcEcom, IcEyeOff, IcFit, IcGrid, IcGroup, IcLayers, IcLock, IcLogo, IcOrbit, IcPlay, IcPlus, IcMin, IcTrash, IcUndo, IcRedo, IcUpscale, IcWand } from "../../ui/icons";
 import { ErrorBoundary } from "../../ui/ErrorBoundary";
 
+import { ImageEditNode } from './nodes/ImageEditNode';
 import { ImageNode } from "./nodes/ImageNode";
 import { applySceneNodeDrop, sceneDropTargetAt } from "../../core/sceneComposite/dropRuntime";
 import { PromptNode } from "./nodes/PromptNode";
@@ -145,6 +148,7 @@ const nodeTypes: NodeTypes = {
   prompt: PromptNode,
   chat: ChatNode,
   imageGen: ImageGenNode,
+  imageEdit: ImageEditNode,
   videoGen: VideoGenNode,
   comfy: ComfyNode,
   llmText: LlmTextNode,
@@ -408,6 +412,7 @@ export function SmartCanvas() {
   const dockShift = galleryOpen && !zen ? 304 : 0;
 
   const { screenToFlowPosition, getIntersectingNodes, getViewport, zoomIn, zoomOut, fitView, setViewport: applyViewport } = useReactFlow();
+  const markViewChange = useAgentArrangeAutoFit();
   const runNavigation=useUi(s=>s.runNavigation);
   useEffect(()=>{
     if(!runNavigation)return;
@@ -496,10 +501,10 @@ export function SmartCanvas() {
         panels.forEach(panel => resize.unobserve(panel));
         panels = next;
         panels.forEach(panel => resize.observe(panel, {box:'border-box'}));
-        measure();
       }
+      measure();
     };
-    // 面板可能延迟挂载；最多重查 30 帧，不监听画布节点的 style/class 变化。
+    // 已挂载的面板也可能短暂移出 DOM；最多重查 30 帧，较慢的懒加载仍由挂载通知接续。
     const findPanels = () => {
       syncPanels();
       if (++attempts < 30 && ((agentOpen && !panels.some(panel => panel.matches('.agent-panel'))) ||
@@ -507,24 +512,25 @@ export function SmartCanvas() {
         retryFrame = requestAnimationFrame(findPanels);
       }
     };
+    // 由面板的真实挂载/卸载通知重新收集，不受首次懒加载耗时影响。
     const onPanelMotionEnd = (event: Event) => {
       if (event.target instanceof Element && event.target.matches('.agent-panel,.gallery-dock')) {
         syncPanels();
-        measure();
       }
     };
     document.addEventListener('animationend', onPanelMotionEnd, true);
     document.addEventListener('transitionend', onPanelMotionEnd, true);
-    window.addEventListener('resize', measure);
+    window.addEventListener('resize', syncPanels);
+    window.addEventListener(CANVAS_PANEL_LAYOUT_EVENT, syncPanels);
     findPanels();
-    measure();
     return () => {
       resize.disconnect();
       cancelAnimationFrame(retryFrame);
       wrap.style.removeProperty('--dock-top');
       document.removeEventListener('animationend', onPanelMotionEnd, true);
       document.removeEventListener('transitionend', onPanelMotionEnd, true);
-      window.removeEventListener('resize', measure);
+      window.removeEventListener('resize', syncPanels);
+      window.removeEventListener(CANVAS_PANEL_LAYOUT_EVENT, syncPanels);
     };
   }, [zen, agentOpen, galleryOpen]);
   // 点击节点内的交互控件（按钮/输入/选择/富文本编辑器）时置 true：阻止这次点击选中节点 / 弹出底部面板
@@ -652,7 +658,7 @@ export function SmartCanvas() {
       const items: CmItem[] = [
         ...addItems,
         { sep: true },
-        { group: "画布", label: "适应全部", onClick: () => void fitView({ duration: 250, padding: 0.15, maxZoom: 1 }) },
+        { group: "画布", label: "适应全部", onClick: () => { markViewChange(); void fitView({ duration: 250, padding: 0.15, maxZoom: 1 }); } },
         {
           group: "画布",
           label: "导出当前画布…",
@@ -821,7 +827,7 @@ export function SmartCanvas() {
         items.push({ group: "节点", label: allGrouped ? "取消分组" : "打成一组", onClick: () => b.groupSelected() });
       }
       items.push({ sep: true });
-      items.push({ group: "节点", label: "适应到此节点", onClick: () => void fitView({ duration: 250, padding: 0.3, maxZoom: 1.2, nodes: ids.map((id) => ({ id })) }) });
+      items.push({ group: "节点", label: "适应到此节点", onClick: () => { markViewChange(); void fitView({ duration: 250, padding: 0.3, maxZoom: 1.2, nodes: ids.map((id) => ({ id })) }); } });
       setCtxMenu({ x: e.clientX, y: e.clientY, items });
     },
     [fitView],
@@ -1201,12 +1207,15 @@ export function SmartCanvas() {
         }
       } else if (hit("fitView")) {
         e.preventDefault();
+        markViewChange();
         void fitView({ duration: 300, padding: 0.15, maxZoom: 1 });
       } else if (hit("zoomIn")) {
         e.preventDefault();
+        markViewChange();
         void zoomIn({ duration: 150 });
       } else if (hit("zoomOut")) {
         e.preventDefault();
+        markViewChange();
         void zoomOut({ duration: 150 });
       } else if (hit("assets")) {
         const a = useAssets.getState();
@@ -1621,7 +1630,7 @@ export function SmartCanvas() {
     useUi.getState().setGenPanelSuppressed(false);
   }, []);
 
-  const onMove = useCallback<OnMove>((_, vp) => setZoomPct(Math.round(vp.zoom * 100)), []);
+  const onMove = useCallback<OnMove>((event, vp) => { if (event) markViewChange(); setZoomPct(Math.round(vp.zoom * 100)); }, [markViewChange]);
   const onMoveEnd = useCallback<OnMove>((_, vp) => {
     setZoomPct(Math.round(vp.zoom * 100));
     useBoard.getState().setViewport({ x: vp.x, y: vp.y, zoom: vp.zoom });
@@ -1831,17 +1840,17 @@ export function SmartCanvas() {
             <IcRedo size={17} />
           </button>
           <div className="vc-sep" />
-          <button className="icon-btn" title="放大" onClick={() => void zoomIn({ duration: 150 })}>
+          <button className="icon-btn" title="放大" onClick={() => { markViewChange(); void zoomIn({ duration: 150 }); }}>
             <IcPlus size={17} />
           </button>
           <div className="zoom-pct">{zoomPct}%</div>
-          <button className="icon-btn" title="缩小" onClick={() => void zoomOut({ duration: 150 })}>
+          <button className="icon-btn" title="缩小" onClick={() => { markViewChange(); void zoomOut({ duration: 150 }); }}>
             <IcMin size={17} />
           </button>
           <button
             className="icon-btn"
             title={`适应全部 (${hotkeys.fitView.toUpperCase()})`}
-            onClick={() => void fitView({ duration: 300, padding: 0.15, maxZoom: 1 })}
+            onClick={() => { markViewChange(); void fitView({ duration: 300, padding: 0.15, maxZoom: 1 }); }}
           >
             <IcFit size={17} />
           </button>

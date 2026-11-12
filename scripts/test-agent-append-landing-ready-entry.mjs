@@ -28,7 +28,7 @@ const mocks=withAgentSignatureMock({
  persist:`export const loadJSON=()=>{throw Error('禁止文件读取')};export const loadJSONChecked=async()=>({ok:true,value:[]});export const saveJSON=async(f,k,v)=>{globalThis.__readyLanding.disk[f]=structuredClone(v)};`,
  bridge:`export const agentTaskNode=(r,t)=>globalThis.__readyLanding.node(r,t);export const agentTaskSignature=(r,t)=>t.inputSignature;export const agentTaskOutputFingerprint=(r,t)=>t.outputFingerprint;`,
 });
-const entries=['derivedTask','appendLanding','store','canvasRunCommands','plan','content','taskDisposition','localExecutionScope','executionScope'];
+const entries=['multiStepPolicy','derivedTask','appendLanding','store','canvasRunCommands','plan','content','taskDisposition','localExecutionScope','executionScope'];
 const built=await build({logLimit:0,loader:{'.md':'text'},stdin:{resolveDir:root,contents:entries.map(n=>`export * from './src/core/agentRuntime/${n}';`).join('\n')+"\nexport {agentFingerprint} from './src/core/agentRuntime/fingerprint';"},bundle:true,platform:'node',format:'cjs',write:false,logLevel:'error',plugins:[{name:'隔离外部边界',setup(b){b.onResolve({filter:/.*/},a=>{const name=a.path.replaceAll('\\','/').split('/').at(-1).replace(/\.tsx?$/,'');if(mocks[name])return{path:name,namespace:'boundary'};});b.onLoad({filter:/.*/,namespace:'boundary'},a=>({contents:mocks[a.path],loader:'ts',resolveDir:root}));}}]});
 const mod={exports:{}};new Function('module','exports','require',built.outputFiles[0].text)(mod,mod.exports,require);const api=mod.exports;
 await api.loadAgentRuns();

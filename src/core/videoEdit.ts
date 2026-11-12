@@ -199,9 +199,14 @@ export async function dubVideo(
   audioSrc: string,
   mode: "replace" | "mix",
   onProgress?: (msg: string) => void,
+  options?: { strict?: boolean; signal?: AbortSignal; assertCurrent?: () => void },
 ): Promise<string> {
+  const guard = () => { options?.signal?.throwIfAborted(); options?.assertCurrent?.(); };
+  guard();
+  if (options?.strict && !['replace', 'mix'].includes(mode)) throw Error('请先选择配音替换或混音方式');
   const v = makeVideo(videoSrc);
   const dur = await mediaDuration(v);
+  guard();
   if (dur <= 0.1) throw new Error("上游视频时长为 0，无法配音");
 
   const c = document.createElement("canvas");
@@ -217,11 +222,17 @@ export async function dubVideo(
   a.crossOrigin = "anonymous";
   a.preload = "auto";
   a.src = audioSrc;
-  await new Promise<void>((res, rej) => {
-    if (a.readyState >= 1) return res();
-    a.onloadedmetadata = () => res();
-    a.onerror = () => rej(new Error("音频加载失败：源可能已过期或格式不支持"));
-  });
+  try {
+    await new Promise<void>((res, rej) => {
+      const finish = (error?: Error) => { clearTimeout(timer); a.onloadedmetadata = null; a.onerror = null; options?.signal?.removeEventListener('abort', stop); error ? rej(error) : res(); };
+      const stop = () => finish(new DOMException('已停止配音', 'AbortError'));
+      const timer = setTimeout(() => finish(Error('音频加载超时，请检查源文件')), 30000);
+      a.onloadedmetadata = () => finish(); a.onerror = () => finish(new Error("音频加载失败：源可能已过期或格式不支持"));
+      options?.signal?.addEventListener('abort', stop, { once: true });
+      if (options?.signal?.aborted) stop(); else if (a.readyState >= 1) finish();
+    });
+    guard();
+  } catch (error) { void ac.close(); v.pause(); v.removeAttribute('src'); v.load(); a.removeAttribute('src'); a.load(); throw error; }
   try {
     ac.createMediaElementSource(a).connect(dest);
   } catch {
@@ -233,6 +244,7 @@ export async function dubVideo(
     try {
       ac.createMediaElementSource(v).connect(dest);
     } catch {
+      if (options?.strict) { void ac.close(); throw Error('无法读取原音轨，未改为只保留配音；请检查视频后重试'); }
       /* 原声跨域取不到就只用新音频 */
     }
   }
@@ -255,11 +267,12 @@ export async function dubVideo(
       v.volume = 1;
     }
     a.volume = 1;
-    await v.play();
-    void a.play().catch(() => undefined);
+    if (options?.strict) { await ac.resume(); guard(); await Promise.all([v.play(), a.play()]); guard(); }
+    else { await v.play(); void a.play().catch(() => undefined); }
     await new Promise<void>((res, rej) => {
       let raf = 0;
       const tick = () => {
+        try { guard(); } catch (error) { cancelAnimationFrame(raf); rej(error); return; }
         try {
           ctx.drawImage(v, 0, 0, c.width, c.height);
         } catch {
@@ -279,12 +292,15 @@ export async function dubVideo(
       raf = requestAnimationFrame(tick);
     });
   } finally {
+    v.pause(); a.pause();
     rec.stop();
     await done;
     void ac.close();
     v.src = "";
     a.src = "";
+    for (const track of stream.getTracks()) track.stop();
   }
+  guard();
   if (tainted) throw new Error(CROSS_HINT);
   const blob = new Blob(chunks, { type: "video/webm" });
   if (blob.size < 20_000) throw new Error("录制结果为空，可能是视频无法解码或被跨域保护");

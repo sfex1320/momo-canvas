@@ -11,13 +11,15 @@ q.stopping = new Promise(resolve => { finishStop = resolve; });
 const ports = {
   "../../core/stores/boardSelectors": "export const useBoardContentNodes=()=>[];",
   "../../ui/Thumb": "export const Thumb=()=>null;",
+  "../../ui/VideoThumb": "export const VideoThumb=()=>null;export const useVideoDims=()=>undefined;",
   react: 'const q=globalThis.__recoveryFeed;export const useEffect=()=>{};export const useMemo=f=>f();export const useRef=v=>{const i=q.index++;return q.hooks[i]??(q.hooks[i]={current:v})};export const useState=v=>{const i=q.index++;if(!(i in q.hooks))q.hooks[i]=v;return [q.hooks[i],value=>{q.hooks[i]=value}];};',
   'react/jsx-runtime': 'export const jsx=(type,props,key)=>({type,props,key});export const jsxs=jsx;export const Fragment="fragment";',
   '@xyflow/react': 'export const useReactFlow=()=>({fitView:()=>{}});',
   '../../core/stores/boardStore': 'export const useBoard=Object.assign(f=>f({activeId:"board",nodes:[]}),{getState:()=>({activeId:"board",nodes:[]})});',
   '../../core/stores/agentStore': 'export const useAgent=Object.assign(f=>f({running:false,conversationId:"conversation"}),{getState:()=>({conversationId:"conversation"})});',
   '../../core/agentRuntime/store': 'const q=globalThis.__recoveryFeed;export const useAgentRuns=Object.assign(f=>f({runs:q.runs,loaded:true}),{getState:()=>({runs:q.runs,loaded:true})});export const getAgentRun=id=>q.runs.find(r=>r.id===id);export const loadAgentRuns=async()=>{};',
-  '../../core/agentRuntime/runtime': 'export const allowAgentUnknownCost=async()=>{};export const answerAgentGoal=async()=>{};export const stopAgentRun=async id=>{globalThis.__recoveryFeed.calls.push(id);await globalThis.__recoveryFeed.stopping;};export const recoverAgentCodexTask=async()=>{throw Error("禁止真实恢复")};',
+  '../../core/agentRuntime/boardLedger': 'const q=globalThis.__recoveryFeed,emptyArchives={counts:{},runBoards:{}};export const useAgentRunArchives=Object.assign(f=>f(q.archives??emptyArchives),{getState:()=>q.archives??emptyArchives});',
+  '../../core/agentRuntime/runtime': 'export const allowAgentUnknownCost=async()=>{};export const answerAgentGoal=async()=>{};export const retryAgentGoalPlanning=()=>{throw Error("本用例不允许重新规划")};export const stopAgentRun=async id=>{globalThis.__recoveryFeed.calls.push(id);await globalThis.__recoveryFeed.stopping;};export const recoverAgentCodexTask=async()=>{throw Error("禁止真实恢复")};',
   '../../core/codexBridge': 'export const codexOriginalTasks=async()=>{throw Error("禁止真实读取")};',
   '../../core/agentRuntime/canvasBridge': 'export const materializeAgentCanvasRun=async()=>{};export const executeAgentCanvasRun=async()=>{};',
   '../../core/agentRuntime/goalSupervisorHost': 'export const resumeAgentPersistentGoal=async()=>{await globalThis.__recoveryFeed.continuing};export const continueAgentGoalSupervision=async()=>{};export const answerAgentPersistentGoal=async()=>{};',
@@ -26,7 +28,7 @@ const ports = {
   '../../core/agentRuntime/designDelivery': 'export const renderAgentDesignDeliveries=async()=>{};',
   '../../core/agentRuntime/designVariantRework': 'export const agentDesignDeliveryPending=()=>false;',
   '../../core/agentRuntime/taskDisposition': 'export const isAgentTaskDisposed=()=>false;',
-  './agentRunPresentation': 'export const deriveAgentRunPresentation=()=>({stats:{activeDone:0,active:1,disposed:0},results:[],requirements:[]});export const selectAgentRunResultNodes=()=>[];',
+  './agentRunPresentation': 'export const deriveAgentRunPresentation=()=>({stats:{activeDone:0,active:1,disposed:0},plan:[],results:[],requirements:[]});export const selectAgentRunResultNodes=()=>[];',
   '../../ui/icons': 'export const IcLoading=()=>null;',
 };
 for (const [file, name] of [['assetReplacement','hasPendingAgentAssetReplacement'],['inputRebind','hasPendingAgentInputRebind'],['seedUpdate','hasPendingAgentSeedUpdate'],['imageSizeUpdate','hasPendingAgentImageSizeUpdate'],['videoDurationUpdate','hasPendingAgentVideoDurationUpdate'],['groupInputs','hasPendingAgentGroupInput']]) ports['../../core/agentRuntime/'+file]=`export const ${name}=()=>false;`;

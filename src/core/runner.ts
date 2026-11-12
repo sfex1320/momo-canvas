@@ -1,3 +1,6 @@
+import { assertAgentDerivedFactorTarget } from './agentRuntime/derivedTask';
+import { getAgentDerivedCapability } from './agentRuntime/derivedCapabilities/index';
+import { paidImageRequestOptions } from "./canvasTask/paidImageRequest";
 import { runCanvasDerivedTask } from "./canvasTask/derivedRunner";
 import {trackRunCommand} from './runControl';
 import { invokeSmartVector, prepareSmartVectorInput, smartVectorReport, type SmartVectorResult } from './vectorRebuild/smartNative';
@@ -24,6 +27,7 @@ import { agentImageRequestAssetId } from "./services/imageRequestDispatch";
 import { generateVideo } from "./services/videoGen";
 import {remoteCanonical,REMOTE_PREPARATION} from './services/remoteSubmitGuard';
 import { generateAudio } from "./services/audioGen";
+import { readAgentMediaFacts, hashAgentMediaBytes } from './agentRuntime/derivedMedia';
 import { webSearch, searchContext } from "./services/webSearch";
 import { runComfyTemplate, effectiveParams, resolveComfyVariantId, freeComfyMemory } from "./services/comfy";
 import { loadComfyRuntime, useComfyRuntime } from "./comfyRuntime";
@@ -204,6 +208,11 @@ function nodeOutput(
       if (s) images.push(s);
       break;
     }
+    case "imageEdit": {
+      const all = d.results as string[] | undefined, selected = all?.[Number(d.picked ?? 0)] ?? d.result;
+      if (typeof selected === "string" && selected) images.push(selected);
+      break;
+    }
     case "enhanceLocal": {
       const r = (d as EnhanceLocalData).result;
       if (r) images.push(r);
@@ -244,7 +253,7 @@ function nodeOutput(
     }
     case "charCard": {
       const g = d as CharCardData;
-      const order: CharDeliverable[] = ["turnaround", "closeup", "expressions", "poses", "outfits", "portrait", "sheet"];
+      const order: CharDeliverable[] = ["turnaround", "closeup", "expressions", "poses", "outfits", "breakdown", "portrait", "sheet"];
       if (charOutMode(g) === "prompt") {
         // 提示词模式：把勾选素材的提示词逐条输出（下游可接生成图像等节点）
         for (const k of order) {
@@ -268,6 +277,7 @@ function nodeOutput(
     case "storyboard": {
       const g = d as StoryboardData;
       if (g.shots?.length) texts.push(g.shots.map((sh) => `【${sh.time}】${sh.prompt}`).join("\n"));
+      if (d.agentCapability === "storyboard") images.push(...(g.shots ?? []).flatMap(sh => sh.img ? [sh.img] : []));
       break;
     }
     case "ecomImage": {
@@ -471,6 +481,7 @@ function upstreamSig(id: string): string {
 function selfSig(id: string): string {
   const node = useBoard.getState().nodes.find((n) => n.id === id);
   if (!node) return "";
+  if (node.type === 'imageEdit') { const c = getAgentDerivedCapability(String(node.data.agentCapability ?? node.type))!; return '^self:edit:' + JSON.stringify(c.fields.filter(k => !(node.data.factor !== undefined && k === 'target')).map(k => [k,node.data[k]])); }
   if (node.type === 'sceneComposite') return '^self:' + sceneSignature(normalizeScene(node.data));
   if (node.type === 'videoEnhance') {
     const d=node.data as VideoEnhanceData;
@@ -1110,7 +1121,7 @@ function checkEnhanceSafety(estimate: ReturnType<typeof estimateEnhanceResources
   }
 }
 
-export async function runEnhanceLocal(id: string) {
+export async function runEnhanceLocal(id: string, policy?: CanvasRunnerPolicy) {
   const node = useBoard.getState().nodes.find((n) => n.id === id);
   if (!node) return;
   let data = node.data as EnhanceLocalData;
@@ -1165,7 +1176,7 @@ export async function runEnhanceLocal(id: string) {
       if (isTauri || !continued) checkEnhanceSafety(estimateEnhanceResources(plan.width, plan.height, localData, enhance.tileOverlap));
       const gate = budgetGate(estimateCost(card.model, { images: 1 }), '模型重绘 1 张图片', { billing: card.protocol === 'codex' ? 'subscription' : undefined });
       if (gate.block) throw Error(gate.block);
-      if (gate.confirm && !window.confirm(gate.confirm)) { upd(id, { status: 'idle', progress: undefined, progressPct: undefined }); return; }
+      if (!policy?.strict && gate.confirm && !window.confirm(gate.confirm)) { upd(id, { status: 'idle', progress: undefined, progressPct: undefined }); return; }
       signal?.throwIfAborted();
       upd(id, { progress: '模型重绘 · 正在提交（按次计费）', progressPct: undefined });
       const modelStarted = performance.now();
@@ -1173,12 +1184,14 @@ export async function runEnhanceLocal(id: string) {
       let requestText = plan.request.resolution ? `${plan.request.resolution} · ${plan.request.aspect}` : plan.request.size ?? '模型默认';
       try {
         // singleSubmit 禁止适配器兼容重投；此处不使用重试/备用模型包装。
-        const results = await generateImage(card, { ...plan.request, signal,
+        const paidOptions = await paidImageRequestOptions(id, policy, card, '模型重绘');
+        const results = await generateImage(card, { ...plan.request, ...paidOptions, signal,
           onProgress: stage => { if (!signal?.aborted) upd(id, { progress: `模型重绘 · ${stage}`, progressPct: undefined }); },
           onRequestSpec: spec => { requestText = [spec.requestedSize && spec.requestedSize !== 'auto' ? spec.requestedSize.replace('x', '×') : '', spec.requestedResolution, spec.requestedResolution ? plan.request.aspect : ''].filter(Boolean).join(' · ') || requestText; },
         });
         signal?.throwIfAborted();
-        if (!results[0]) throw Error('绘画模型未返回图片');
+        policy?.assertCurrent?.();
+        if (!results[0] || policy?.strict && results.length !== 1) throw Object.assign(Error('绘画模型返回数量不符合本次单张请求'), { knownContentFailure: true });
         modelSrc = results[0];
         const dims = await imageDims(modelSrc);
         signal?.throwIfAborted();
@@ -1187,6 +1200,7 @@ export async function runEnhanceLocal(id: string) {
       } catch (error) {
         useUsage.getState().record(card, { ok: false, durMs: performance.now() - modelStarted });
         if (isAbortError(error)) throw error;
+        if (policy?.strict) throw error;
         throw Error(`模型重绘失败：${errMsg(error)}`);
       }
       const modelMs = performance.now() - modelStarted;
@@ -1516,6 +1530,7 @@ export async function runEnhanceLocal(id: string) {
       signal?.removeEventListener("abort", onCancel);
     }
   } catch (e) {
+    if (policy) policy.error = e;
     if (redraw) upd(id, { report: `模型已重绘 · ${isAbortError(e) ? '已停止' : '后续失败'}`,
       reportDetail: enhanceModelDetail(redraw, 0, 0, undefined, [`${isAbortError(e) ? '后续处理已停止' : '后续处理未完成'}：${errMsg(e)}；模型已成功调用一次，不会自动重试。`]) });
     if (automaticTimeout) {
@@ -2128,7 +2143,7 @@ export async function runComfy(id: string, policy?: CanvasRunnerPolicy) {
     await releaseLocalGpuIfOccupied("ComfyUI 工作流");
     if(isTauri)await loadComfyRuntime();
     signal?.throwIfAborted();
-    const { images: results, texts: outTexts, videos: outVideos } = await runComfyTemplate(settings.comfy.host, tpl, values, {
+    const { images: results, texts: outTexts, videos: outVideos, localRecovered } = await runComfyTemplate(settings.comfy.host, tpl, values, {
       signal,
       beforeSubmit: policy ? () => policy.submit() : undefined,
       onProviderJob: policy?.strict ? job => policy.recordProviderJob(job) : undefined,
@@ -2153,7 +2168,7 @@ export async function runComfy(id: string, policy?: CanvasRunnerPolicy) {
       textOut: outTexts.length ? outTexts.join("\n\n") : undefined,
       textOutEdited: false,
       videoResults: outVideos.length ? outVideos : undefined,
-      progress: undefined,
+      progress: localRecovered ? "从本机文件恢复" : undefined,
       progressPct: undefined,
     });
     const promptText = String(values[effParams.find((p) => p.kind === "text")?.key ?? ""] ?? texts.join("\n") ?? "");
@@ -2388,7 +2403,7 @@ function reportPromptOutput(report: import("./types").PromptOutputDiagnostic) {
 }
 
 /* ---------- 打光 ---------- */
-export async function runRelight(id: string) {
+export async function runRelight(id: string, policy?: CanvasRunnerPolicy) {
   const node = useBoard.getState().nodes.find((n) => n.id === id);
   if (!node) return;
   const data = node.data as RelightData;
@@ -2407,21 +2422,29 @@ export async function runRelight(id: string) {
   try {
     const card = resolveModelCard("image", data.modelId);
     const prompt = buildRelightPrompt(data, texts);
-    const results = await generateImage(card, { prompt, n: 1, refImages: [images[0]] });
+    const paidOptions = await paidImageRequestOptions(id, policy, card, prompt);
+    const results = await generateImage(card, { prompt, n: 1, refImages: [images[0]], ...(policy?.strict ? { operation: 'edit' as const, singleSubmit: true, signal: taskSignal(id), ...(card.protocol === 'gemini' ? { resolution: '1K' } : {}) } : {}), ...paidOptions });
+    policy?.assertCurrent?.();
+    if (policy?.strict) {
+      const facts = await (await import('./agentRuntime/derivedPaidImageNodes')).inspectAgentPaidImageNode('relight', images[0], results.map(src => ({ src, w: 0, h: 0 })), data as unknown as Record<string, unknown>, card, taskSignal(id));
+      policy.assertCurrent?.();
+      upd(id, { resultW: facts.outputs[0]?.width, resultH: facts.outputs[0]?.height, productionReady: facts.productionReady, qualityGate: facts.productionReady ? 'passed' : 'warning', agentSummary: 'Agent 打光 · ' + (facts.productionReady ? '已生成1张新图' : '结果需要检查'), report: 'Agent 打光', reportDetail: '使用已选绘画模型打光，原图和来源连线保留；实际图片数量与尺寸已重新读取。' + (facts.productionReady ? '' : ' 本次数量或尺寸未通过，请检查结果。') });
+    }
     upd(id, { status: "done", results, picked: 0 });
     for (const src of results) {
       useUi.getState().addGallery({ kind: "image", src, prompt, model: card.model, nodeId: id });
     }
-    collectToLibrary("image", results, { prompt, model: card.name });
+    if (!policy?.strict) collectToLibrary("image", results, { prompt, model: card.name });
     void maybeAutoSave(results, { prompt, model: card.model });
   } catch (e) {
+    if (policy) policy.error = e;
     upd(id, { status: "error", error: errMsg(e) });
     pushError("打光", errMsg(e));
   }
 }
 
 /* ---------- 多角度 ---------- */
-export async function runMultiAngle(id: string) {
+export async function runMultiAngle(id: string, policy?: CanvasRunnerPolicy) {
   const node = useBoard.getState().nodes.find((n) => n.id === id);
   if (!node) return;
   const data = node.data as MultiAngleData;
@@ -2439,14 +2462,22 @@ export async function runMultiAngle(id: string) {
   try {
     const card = resolveModelCard("image", data.modelId);
     const prompt = buildAnglePrompt(data, texts);
-    const results = await generateImage(card, { prompt, n: 1, refImages: [images[0]] });
+    const paidOptions = await paidImageRequestOptions(id, policy, card, prompt);
+    const results = await generateImage(card, { prompt, n: 1, refImages: [images[0]], ...(policy?.strict ? { operation: 'edit' as const, singleSubmit: true, signal: taskSignal(id), ...(card.protocol === 'gemini' ? { resolution: '1K' } : {}) } : {}), ...paidOptions });
+    policy?.assertCurrent?.();
+    if (policy?.strict) {
+      const facts = await (await import('./agentRuntime/derivedPaidImageNodes')).inspectAgentPaidImageNode('multiAngle', images[0], results.map(src => ({ src, w: 0, h: 0 })), data as unknown as Record<string, unknown>, card, taskSignal(id));
+      policy.assertCurrent?.();
+      upd(id, { resultW: facts.outputs[0]?.width, resultH: facts.outputs[0]?.height, productionReady: facts.productionReady, qualityGate: facts.productionReady ? 'passed' : 'warning', agentSummary: 'Agent 多角度 · ' + (facts.productionReady ? '已生成1张新图' : '结果需要检查'), report: 'Agent 多角度', reportDetail: '使用已选绘画模型多角度，原图和来源连线保留；实际图片数量与尺寸已重新读取。' + (facts.productionReady ? '' : ' 本次数量或尺寸未通过，请检查结果。') });
+    }
     upd(id, { status: "done", results, picked: 0 });
     for (const src of results) {
       useUi.getState().addGallery({ kind: "image", src, prompt, model: card.model, nodeId: id });
     }
-    collectToLibrary("image", results, { prompt, model: card.name });
+    if (!policy?.strict) collectToLibrary("image", results, { prompt, model: card.name });
     void maybeAutoSave(results, { prompt, model: card.model });
   } catch (e) {
+    if (policy) policy.error = e;
     upd(id, { status: "error", error: errMsg(e) });
     pushError("多角度", errMsg(e));
   }
@@ -2590,6 +2621,7 @@ export async function runCharCard(id: string) {
 
 /** 单独重生成某一种素材（节点内每行的刷新按钮）；append = 「补一张」：表情/动作/服装自动换下一组内容后追加 */
 export async function regenCharDeliverable(id: string, k: CharDeliverable, opts?: { append?: boolean }) {
+  if (useBoard.getState().nodes.find(n => n.id === id)?.data.agentCapability) { toast("请在原创作助手任务卡继续，图片数量与费用会在提交前检查", "info"); return; }
   return registeredNodeCommand('charCard',id,async()=>{
   const data = charData(id);
   if (!data || data.status === "running") return;
@@ -2723,6 +2755,7 @@ async function refsToThumbs(refs: string[], maxCount = 4, longSide = 256): Promi
 /** Phase 1：分析 / 切片规划 —— 用对话模型产出「切片脚本」（标题 + 提示词 + 文案），不调绘画模型。
  *  产物写回 data.analysis + data.slides（可在工作台里编辑提示词），等你确认后再 generateEcom。 */
 export async function analyzeEcom(id: string) {
+  if (useBoard.getState().nodes.find(n => n.id === id)?.data.agentCapability) { toast("请在原创作助手任务卡继续，图片数量与费用会在提交前检查", "info"); return; }
   return registeredNodeCommand('ecomImage',id,async()=>{
   const data = ecomData(id);
   if (!data || data.status === "running") return;
@@ -2792,6 +2825,7 @@ export async function analyzeEcom(id: string) {
 
 /** Phase 2：生成长图 —— 按 data.slides（可能已被编辑过的提示词）逐片统一风格生成 → 纵向拼接。 */
 export async function generateEcom(id: string) {
+  if (useBoard.getState().nodes.find(n => n.id === id)?.data.agentCapability) { toast("请在原创作助手任务卡继续，图片数量与费用会在提交前检查", "info"); return; }
   return registeredNodeCommand('ecomImage',id,async()=>{
   const data = ecomData(id);
   if (!data || data.status === "running") return;
@@ -2950,6 +2984,7 @@ export async function stitchEcomResult(id: string) {
 
 /** 单独重新生成某一片（工作台面板用）；默认不再自动拼接，需到工作台点「拼接」 */
 export async function regenEcomSlide(id: string, index: number) {
+  if (useBoard.getState().nodes.find(n => n.id === id)?.data.agentCapability) { toast("请在原创作助手任务卡继续，图片数量与费用会在提交前检查", "info"); return; }
   return registeredNodeCommand('ecomImage',id,async()=>{
   const data = ecomData(id);
   if (!data || data.status === "running") return;
@@ -3022,6 +3057,7 @@ const STORY_REFINE_SYSTEM =
 
 /** 完善故事：原文（或上游文本）→ 编剧模型 → refined */
 export async function refineStory(id: string) {
+  if (useBoard.getState().nodes.find(n => n.id === id)?.data.agentCapability) { toast("请在原创作助手任务卡继续，图片数量与费用会在提交前检查", "info"); return; }
   return registeredNodeCommand('storyboard',id,async()=>{
   const node = useBoard.getState().nodes.find((n) => n.id === id);
   if (!node) return;
@@ -3052,6 +3088,7 @@ export async function refineStory(id: string) {
 
 /** 拆分镜：故事 + 风格/定调 + 数量/每镜秒数 → 带时间轴的分镜提示词表 */
 export async function runStoryboard(id: string) {
+  if (useBoard.getState().nodes.find(n => n.id === id)?.data.agentCapability) { toast("请在原创作助手任务卡继续，生成前会检查正文和费用", "info"); return; }
   const node = useBoard.getState().nodes.find((n) => n.id === id);
   if (!node) return;
   const data = node.data as StoryboardData;
@@ -3129,13 +3166,14 @@ export function spawnShotNodes(id: string, kind: "imageGen" | "videoGen") {
 }
 
 /* ---------- 生成音频（TTS / 音乐） ---------- */
-export async function runAudioGen(id: string) {
+export async function runAudioGen(id: string, policy?: CanvasRunnerPolicy) {
   const node = useBoard.getState().nodes.find((n) => n.id === id);
   if (!node) return;
   const data = node.data as AudioGenData;
   if (data.status === "running") return;
   const text = (data.text ?? "").trim() || collectUpstream(id).texts.join("\n");
   if (!text) {
+    if (policy?.strict) policy.error = Error('请输入朗读文本或音乐描述，或连接上游文本');
     toast("请输入朗读文本/音乐描述，或连接上游文本节点（分镜台词也可以）", "err");
     return;
   }
@@ -3143,24 +3181,35 @@ export async function runAudioGen(id: string) {
   let primaryCard: ModelCard | null = null;
   const t0 = Date.now();
   try {
-    const card = resolveModelCard("audio", data.modelId);
+    let card: ModelCard;
+    try { card = resolveModelCard("audio", data.modelId); }
+    catch (e) { if (policy?.strict) throw Object.assign(Error('请在设置 → 模型配置里添加音频模型'), { agentDerivedBlocked: true }); throw e; }
+    if (policy?.strict && data.modelId && modelKey(card.id, card.model) !== data.modelId) throw Error('指定音频模型已失效，请重新选择；不会自动切换模型');
     primaryCard = card;
+    policy?.assertCurrent?.();
     // 预算护栏（音频按文本长度粗估秒数）
     const gate = budgetGate(estimateCost(card.model, { audioSec: Math.max(1, Math.round(text.length / 5)) }));
     if (gate.block) throw new Error(gate.block);
-    if (gate.confirm && !window.confirm(gate.confirm)) {
+    if (gate.confirm && !policy?.strict && !window.confirm(gate.confirm)) {
       upd(id, { status: "idle", error: undefined, progress: undefined });
       return;
     }
     // 主模型瞬时重试 → 备用模型（音频 TTS 直链常因签名过期/限流失败）
-    const { result: url, card: usedCard, usedFallback } = await runGenWithFallback("audio", card, taskSignal(id), (c) =>
-      generateAudio(c, {
+    const generate = async (c: ModelCard) => {
+      policy?.assertCurrent?.();
+      await policy?.submit();
+      policy?.assertCurrent?.();
+      return generateAudio(c, {
         text,
         voice: data.voice,
         signal: taskSignal(id),
         onProgress: (m) => upd(id, { progress: m }),
-      }),
-    );
+      });
+    };
+    const { result: url, card: usedCard, usedFallback } = policy?.strict
+      ? { result: await generate(card), card, usedFallback: false }
+      : await runGenWithFallback("audio", card, taskSignal(id), generate);
+    policy?.assertCurrent?.();
     if (usedFallback) {
       upd(id, { fallbackModel: usedCard.name });
       toast(`主模型失败，已由备用模型「${usedCard.name}」生成`, "info");
@@ -3170,12 +3219,25 @@ export async function runAudioGen(id: string) {
     upd(id, { status: "done", resultUrl: url, progress: undefined });
     // 收进资产库并换持久地址（dataURL 大、远程直链会过期）
     const saved = await useAssets.getState().collect({
-      src: url, kind: "audio", prompt: text.slice(0, 80), model: usedCard.name, nodeId: id,
-    });
+      src: url, kind: "audio", prompt: text.slice(0, 80), model: usedCard.name, nodeId: id, boardId: policy?.boardId,
+    }, policy?.strict ? { assertCurrent: () => policy.assertCurrent?.() } : undefined);
+    policy?.assertCurrent?.();
     if (saved && isTauri) upd(id, { resultUrl: assetUrl(saved.path) });
+    if (policy?.strict) {
+      if (!saved) throw Error('音频已生成，但保存失败，请先检查结果；不会自动重新生成');
+      const resultUrl = isTauri ? assetUrl(saved.path) : url;
+      policy.outputs = [resultUrl]; policy.assetIds = [saved.id];
+      const facts = await readAgentMediaFacts('audioGen', '', [{ src: saved.path, w: 0, h: 0 }], { ...data, status: 'done', resultUrl }, taskSignal(id), () => policy.assertCurrent?.());
+      policy.assertCurrent?.();
+      const audio = facts.audioFacts as { decoded?: boolean; durationSec?: number; format?: string } | undefined;
+      const ready = audio?.decoded === true;
+      upd(id, { productionReady: ready, mediaFacts: facts, agentSummary: `Agent 已生成音频${ready ? '' : ' · 需要检查'}`, reportDetail: ready ? `Agent 使用所选音频模型生成；实际 ${audio.durationSec?.toFixed(2)} 秒，格式 ${audio.format}。` : 'Agent 已保存音频，文件解码检查尚未通过，请检查后再交付。' });
+      policy.completed = true;
+    }
     useUsage.getState().record(usedCard, { ok: true, audioSec: Math.max(1, Math.round(text.length / 5)), durMs: Date.now() - t0 });
     notifyDone("音频生成");
   } catch (e) {
+    if (policy) policy.error = e;
     if (isAbortError(e)) {
       upd(id, { status: "idle", error: undefined, progress: undefined });
       toast("已停止", "info");
@@ -3188,12 +3250,23 @@ export async function runAudioGen(id: string) {
 }
 
 /* ---------- 视频配音（本地混音重编码） ---------- */
-export async function runVideoDub(id: string) {
+export async function runVideoDub(id: string, policy?: CanvasRunnerPolicy) {
   const node = useBoard.getState().nodes.find((n) => n.id === id);
   if (!node) return;
   const data = node.data as VideoDubData;
+  const mode = data.mode;
   if (data.status === "running") return;
   const { videos, audios } = collectUpstream(id);
+  if (policy?.strict && (videos.length !== 1 || audios.length !== 1 || !['replace', 'mix'].includes(data.mode))) {
+    policy.error = Error(videos.length !== 1 || audios.length !== 1 ? '视频配音须连接唯一的视频和唯一的音频' : '请先选择替换原音轨或与原音轨混音');
+    return;
+  }
+  if (policy?.strict) {
+    const choice = (node.data as Record<string, unknown>).agentManualMedia as { schemaVersion?: number; kind?: string; status?: string; boardId?: string; nodeId?: string; mode?: string; answer?: string } | undefined;
+    if (!choice || choice.schemaVersion !== 1 || choice.kind !== 'videoDub' || choice.status !== 'completed' || choice.boardId !== policy.boardId || choice.nodeId !== id || choice.mode !== mode || choice.answer !== (mode === 'mix' ? '与原音轨混音' : '替换原音轨')) {
+      policy.error = Error('请先回答音轨方式问题并完成选择，再运行视频配音'); return;
+    }
+  }
   if (!videos.length) {
     toast("请先连接上游视频", "err");
     return;
@@ -3203,15 +3276,42 @@ export async function runVideoDub(id: string) {
     return;
   }
   upd(id, { status: "running", error: undefined, progress: "准备重编码…", resultUrl: undefined });
+  const playableInputs: string[] = [];
   try {
-    const url = await dubVideo(videos[0], audios[0], data.mode ?? "replace", (m) => upd(id, { progress: m }));
+    policy?.assertCurrent?.();
+    const mediaExecution = policy?.strict ? { kind: 'videoDub', mode, sourceVideo: videos[0], sourceAudio: audios[0], sourceVideoSha256: await hashAgentMediaBytes(videos[0], () => policy.assertCurrent?.(), taskSignal(id)), sourceAudioSha256: await hashAgentMediaBytes(audios[0], () => policy.assertCurrent?.(), taskSignal(id)) } : undefined;
+    if (policy?.strict) {
+      // WebView2 的本地资产协议不支持媒体流读取；按实际字节创建本次独有播放副本。
+      for (const src of [videos[0], audios[0]]) {
+        const { bytes, mime } = await fetchBytes(src, { maxBytes: 128 * 1024 * 1024, assertCurrent: () => policy.assertCurrent?.() });
+        policy.assertCurrent?.(); playableInputs.push(URL.createObjectURL(new Blob([new Uint8Array(bytes).buffer], { type: mime })));
+      }
+    }
+    policy?.assertCurrent?.(); await policy?.submit(); policy?.assertCurrent?.();
+    const url = await dubVideo(playableInputs[0] ?? videos[0], playableInputs[1] ?? audios[0], mode ?? "replace", (m) => upd(id, { progress: m }), policy?.strict ? { strict: true, signal: taskSignal(id), assertCurrent: () => policy.assertCurrent?.() } : undefined);
+    policy?.assertCurrent?.();
     upd(id, { status: "done", resultUrl: url, progress: undefined });
-    const saved = await useAssets.getState().collect({ src: url, kind: "video", name: "视频配音", model: "本地处理" });
+    const saved = await useAssets.getState().collect({ src: url, kind: "video", name: "视频配音", model: "本地处理", nodeId: id, boardId: policy?.boardId }, policy?.strict ? { assertCurrent: () => policy.assertCurrent?.() } : undefined);
+    policy?.assertCurrent?.();
     if (saved && isTauri) upd(id, { resultUrl: assetUrl(saved.path) });
+    if (policy?.strict) {
+      if (!saved) throw Error('配音已完成，但保存失败，请检查结果');
+      const resultUrl = isTauri ? assetUrl(saved.path) : url;
+      policy.outputs = [resultUrl]; policy.assetIds = [saved.id];
+      const execution = { ...mediaExecution, outputSha256: await hashAgentMediaBytes(saved.path, () => policy.assertCurrent?.(), taskSignal(id)) };
+      const facts = await readAgentMediaFacts('videoDub', videos[0], [{ src: saved.path, w: 0, h: 0 }], { ...data, mode, status: 'done', resultUrl, mediaExecution: execution }, taskSignal(id), () => policy.assertCurrent?.());
+      policy.assertCurrent?.();
+      const ready = (facts.dubFacts as { productionReady?: boolean } | undefined)?.productionReady === true, video = facts.videoFacts as { width?: number; height?: number } | undefined;
+      upd(id, { mediaExecution: execution, mediaFacts: facts, resultW: video?.width, resultH: video?.height, productionReady: ready, agentSummary: `Agent 已${mode === 'mix' ? '混入配音' : '替换音轨'}${ready ? '' : ' · 需要检查'}`, reportDetail: `Agent 按用户选择${mode === 'mix' ? '与原音轨混音' : '替换原音轨'}；原视频保留。${ready ? '尺寸、时长、音轨解码检查通过。' : '结果检查未通过，请检查后再交付。'}` });
+      policy.completed = true;
+    }
     notifyDone("视频配音");
   } catch (e) {
+    if (policy) policy.error = e;
     upd(id, { status: "error", error: errMsg(e), progress: undefined });
     pushError("视频配音", errMsg(e));
+  } finally {
+    for (const src of playableInputs) URL.revokeObjectURL(src);
   }
 }
 
@@ -3321,7 +3421,8 @@ function gatedFlight(kind: NodeKind, fn: (id: string, policy?: CanvasRunnerPolic
     const stopOwned = () => { abortNode(id); };
     if (outerSignal?.aborted) stopOwned(); else outerSignal?.addEventListener("abort", stopOwned, { once: true });
     try {
-      const release = await acquireSlot(signal);
+      // 拆件队列已逐件占用原生成名额；外层再占一份会在并发为1时互相等待。
+      const release = policy.strict && cur?.data.agentCapability === "parts" ? () => {} : await acquireSlot(signal);
       try {
         if (useBoard.getState().activeId !== policy.boardId) throw Error("排队期间已切换画布，请回到原画布继续");
         const node = useBoard.getState().nodes.find(n => n.id === id);
@@ -3349,19 +3450,57 @@ function gatedFlight(kind: NodeKind, fn: (id: string, policy?: CanvasRunnerPolic
 }
 
 const gated = (kind: NodeKind, fn: (id: string, policy?: CanvasRunnerPolicy) => Promise<void>) => async (id: string) => {
+  if (useBoard.getState().nodes.find(n => n.id === id)?.data.agentCapability) { toast("请在原创作助手任务卡继续，生成前会检查当前选择和费用", "info"); return; }
   await gatedFlight(kind, fn, id, new CanvasRunnerPolicy(useBoard.getState().activeId)).promise;
 };
 
+/** Agent本地编辑仍走现有单步队列，只有本次新建节点可写回。 */
+async function runAgentLocalEdit(id: string, policy?: CanvasRunnerPolicy) {
+  const board = useBoard.getState(), node = board.nodes.find(n => n.id === id); if (!node) throw Error('处理节点已不存在');
+  const data = node.data, frozen = sigOf(id), signal = taskSignal(id);
+  const assertCurrent = () => { signal?.throwIfAborted(); assertRunnerWrite(id); policy?.assertCurrent?.(); if (useBoard.getState().activeId !== board.activeId || sigOf(id) !== frozen) throw Error('原素材或处理参数已变化，已停止本次处理'); };
+  const upstream = collectUpstream(id), sources = getAgentDerivedCapability(node.type!)?.source.media === 'video' ? upstream.videos : upstream.images;
+  if (node.type === 'imageEdit' && data.operation === 'mark') {
+    const { adoptAgentManualImage } = await import('./agentRuntime/manualMedia'); assertCurrent();
+    await adoptAgentManualImage(id, sources, assertCurrent); return;
+  }
+  const { runAgentNewDerivedNode } = await import('./agentRuntime/derivedNodeHost');
+  const paid = ['outpaint', 'inpaint', 'textEdit'].includes(String(data.operation));
+  const paidOptions = paid ? await paidImageRequestOptions(id, policy, resolveModelCard('image', data.modelId as string), String(data.prompt ?? data.operation)) : undefined;
+  const locateRegion = paid && data.keyword ? (await import('./agentRuntime/paidRegionLocator')).paidRegionLocator(policy?.imageRequests, data, assertCurrent) : undefined;
+  await runAgentNewDerivedNode(id, sources, { signal, assertCurrent, userText: policy?.derivedUserText, ...(paid ? { paidEdit: { ...paidOptions, locateRegion } } : {}), enhanceNative: async () => {
+    const assertHybridCurrent = () => {
+      assertCurrent();
+      const current = useBoard.getState().nodes.find(n => n.id === id)?.data;
+      if (current) assertAgentDerivedFactorTarget(current);
+      if (current?.engine !== 'hybrid') throw Object.assign(Error('处理方式已变化，已停止分区放大；未调用其他处理方式'), { agentDerivedBlocked: true });
+    };
+    assertHybridCurrent();
+    if (data.factor !== undefined) {
+      const size = await imageDims(sources[0]); assertHybridCurrent(); if (!size) throw Error('无法读取原图尺寸');
+      const { resolveAgentEnhanceTarget } = await import('./agentRuntime/derivedTask'); assertHybridCurrent();
+      const target = resolveAgentEnhanceTarget(data, size);
+      useBoard.getState().updateData(id, { target: target.target, agentFactorTarget: target.target }, { result: true });
+    }
+    assertHybridCurrent();
+    useBoard.getState().updateData(id, { status: 'idle' }, { result: true });
+    await runEnhanceLocal(id); assertCurrent(); const output = useBoard.getState().nodes.find(n => n.id === id)!.data;
+    if (output.status !== 'done' || typeof output.result !== 'string') throw Error(String(output.error ?? '分区放大未完成'));
+    return { src: output.result, w: Number(output.resultW), h: Number(output.resultH), productionReady: output.productionReady as boolean | undefined, qualityGate: output.qualityGate as string | undefined, hybridUsedLocal: output.hybridUsedLocal as boolean | undefined, report: output.report as string | undefined, reportDetail: output.reportDetail as string | undefined };
+  } });
+}
+
 /** 持久画布任务的单步入口：不递归运行上游，不复用节点旧结果，不自动重试或换模型。 */
-export async function runCanvasTaskNode(id: string, opts: { boardId: string; beforeSubmit: () => Promise<void | import("./types").AgentImageRequestHooks>; beforeRun?: () => void; signal?: AbortSignal; assertCurrent?: () => void; onProviderJob?: (job: AgentProviderJob) => Promise<void>; textRequest?: import("./types").AgentTextRequest }): Promise<CanvasTaskNodeResult> {
+export async function runCanvasTaskNode(id: string, opts: { boardId: string; agentCapability?: string; beforeSubmit: () => Promise<void | import("./types").AgentImageRequestHooks>; beforeRun?: () => void; derivedUserText?: string; signal?: AbortSignal; assertCurrent?: () => void; onProviderJob?: (job: AgentProviderJob) => Promise<void>; textRequest?: import("./types").AgentTextRequest }): Promise<CanvasTaskNodeResult> {
   const state = useBoard.getState();
   const node = (state.activeId === opts.boardId ? state.nodes : state.boards[opts.boardId]?.nodes)?.find(n => n.id === id);
-  const strictRunners: Partial<Record<NodeKind, (id: string, policy?: CanvasRunnerPolicy) => Promise<void>>> = { imageGen: runImageGen, videoGen: runVideoGen, llmText: runLlmText, comfy: runComfy, enhanceLocal: (nid, p) => runCanvasDerivedTask(nid, p, runEnhanceLocal, collectUpstream(nid).images, () => settleNodeLibraryCollections(nid)), vectorize: (nid, p) => runCanvasDerivedTask(nid, p, runVectorize, collectUpstream(nid).images, () => settleNodeLibraryCollections(nid)) };
-  const run = node && strictRunners[node.type as NodeKind];
+  const strictRunners: Partial<Record<NodeKind, (id: string, policy?: CanvasRunnerPolicy) => Promise<void>>> = { sceneComposite: (nid, p) => runCanvasDerivedTask(nid, p, async id => { p?.assertCurrent?.(); const { adoptAgentManualImage } = await import('./agentRuntime/manualMedia'); p?.assertCurrent?.(); await adoptAgentManualImage(id, collectUpstream(id).images, () => p?.assertCurrent?.()); }, collectUpstream(nid).images), audioGen: runAudioGen, videoDub: runVideoDub, imageGen: runImageGen, videoGen: runVideoGen, llmText: runLlmText, comfy: runComfy, enhanceLocal: (nid, p) => runCanvasDerivedTask(nid, p, id => runEnhanceLocal(id, p), collectUpstream(nid).images, () => settleNodeLibraryCollections(nid)), relight: (nid, p) => runCanvasDerivedTask(nid, p, id => runRelight(id, p), collectUpstream(nid).images, () => settleNodeLibraryCollections(nid)), multiAngle: (nid, p) => runCanvasDerivedTask(nid, p, id => runMultiAngle(id, p), collectUpstream(nid).images, () => settleNodeLibraryCollections(nid)), vectorize: (nid, p) => runCanvasDerivedTask(nid, p, runVectorize, collectUpstream(nid).images, () => settleNodeLibraryCollections(nid)), imageEdit: (nid, p) => runCanvasDerivedTask(nid, p, id => runAgentLocalEdit(id, p), collectUpstream(nid).images), videoEnhance: (nid, p) => runCanvasDerivedTask(nid, p, id => runAgentLocalEdit(id, p), collectUpstream(nid).videos) };
+  const run = node && opts.agentCapability ? (nid: string, p?: CanvasRunnerPolicy) => import('./agentRuntime/multiStepRunner').then(m => m.runAgentMultiNode(nid, opts.agentCapability!, p!, collectUpstream(nid), opts.signal)) : node && strictRunners[node.type as NodeKind];
   if (!node || !run) {
     return { status: "blocked", outputs: [], error: "自主任务仅支持已登记的文本、媒体生成、本地放大和智能矢量节点" };
   }
   const policy = new CanvasRunnerPolicy(opts.boardId, opts.beforeSubmit, () => { opts.signal?.throwIfAborted(); opts.assertCurrent?.(); }, opts.onProviderJob, opts.textRequest);
+  policy.derivedUserText = opts.derivedUserText;
   // 新可选来源门在排队结束、实际节点入口之前同步执行；旧undefined仍沿原函数。
   const guardedRun=opts.beforeRun?(nodeId:string,p?:CanvasRunnerPolicy)=>{opts.beforeRun!();return run(nodeId,p);}:run;
   const flight = gatedFlight(node.type as NodeKind, guardedRun, id, policy, opts.signal);
@@ -3391,6 +3530,7 @@ const RUNNERS: Partial<Record<NodeKind, (id: string) => Promise<void>>> = {
   audioGen: gated("audioGen", runAudioGen),
   videoDub: gated("videoDub", runVideoDub),
   videoEnhance: gated("videoEnhance", runVideoEnhance),
+  imageEdit: gated("imageEdit", runAgentLocalEdit),
   enhanceLocal: gated("enhanceLocal", runEnhanceLocal),
   vectorize: gated("vectorize", runVectorize),
 };
@@ -3449,6 +3589,7 @@ function hasFreshOutput(n: LiteNode): boolean {
         (d.videoResults as string[] | undefined)?.length ||
         (d.textOut as string | undefined)?.trim()
       );
+    case "imageEdit":
     case "enhanceLocal":
     case "vectorize":
       return !!(d.result as string | undefined);
@@ -3474,7 +3615,7 @@ function hasFreshOutput(n: LiteNode): boolean {
 }
 
 /** 依次运行一串节点；某个节点出错则停止后续。force = 已有结果的也重算 */
-async function runSequence(ids: string[], opts: { clickedId?: string; force?: boolean; signal?: AbortSignal; beforeNode?: (id: string) => void; afterNode?: (id: string) => void } = {}): Promise<boolean> {
+async function runSequence(ids: string[], opts: { clickedId?: string; force?: boolean; signal?: AbortSignal; beforeNode?: (id: string) => void; afterNode?: (id: string) => void; runNode?: (id: string, runDefault: () => Promise<void>) => Promise<void> } = {}): Promise<boolean> {
   // 持久化的中间产物采用尚未完成时，手动按钮也不能绕过原事务去生成覆盖。
   const {loadAgentRuns,useAgentRuns}=await import('./agentRuntime/store');await loadAgentRuns();
   const {assertAgentAssetReplacementReady}=await import('./agentRuntime/assetReplacement');
@@ -3493,7 +3634,7 @@ async function runSequence(ids: string[], opts: { clickedId?: string; force?: bo
     useBoard.getState().updateData(nid, { status: "idle", error: undefined }, { commit: false });
     const stop=()=>{abortNode(nid);};
     opts.signal?.addEventListener("abort",stop,{once:true});
-    try { await run(nid); } finally { opts.signal?.removeEventListener("abort",stop); opts.afterNode?.(nid); }
+    try { if (opts.runNode) await opts.runNode(nid, () => run(nid)); else await run(nid); } finally { opts.signal?.removeEventListener("abort",stop); opts.afterNode?.(nid); }
     opts.signal?.throwIfAborted();
     const after = useBoard.getState().nodes.find((x) => x.id === nid);
     const st = (after?.data as Record<string, unknown> | undefined)?.status;
@@ -3512,7 +3653,8 @@ async function runSequence(ids: string[], opts: { clickedId?: string; force?: bo
 }
 
 /** 点击节点运行：上游按依赖顺序补齐（已有结果的直接复用），再跑自己 */
-export async function runFlow(id: string, signal?: AbortSignal, guard: { beforeNode?: (id: string) => void; afterNode?: (id: string) => void } = {}) {
+export async function runFlow(id: string, signal?: AbortSignal, guard: { beforeNode?: (id: string) => void; afterNode?: (id: string) => void; runNode?: (id: string, runDefault: () => Promise<void>) => Promise<void> } = {}) {
+  if (useBoard.getState().nodes.find(n => n.id === id)?.data.agentCapability) { toast("请在原创作助手任务卡继续，生成前会检查当前选择和费用", "info"); return false; }
   signal?.throwIfAborted();
   const { nodes, edges } = useBoard.getState();
   const order: string[] = [];

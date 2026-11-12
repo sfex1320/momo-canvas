@@ -1,0 +1,15 @@
+{
+  "run": "agent_DVhwPlsEN_WAL3",
+  "board": "k1fQ7vrL（P19验收-T22b，新建，Logo 与办公图按图库拖入方式放入）",
+  "code": "snap17 + intfix4（含 t22fix）",
+  "status": "succeeded",
+  "elapsed": "07:34 发出，07:44 完成",
+  "limits": {"maxCalls": 10, "maxRetries": 0, "maxCost": 0, "source": "用户原话「最多本分项10次请求、0重试」；设置为 24 次、可重试 1 次，按原话收紧"},
+  "detailNote": "按你的要求：最多 10 次请求、不重试。（详细记录内，另附计数口径：建任务前理解需求、读取设计来源的对话不计入）",
+  "modelCalls": {"conversation": 2, "planning": 1, "layoutText": 1, "contentReview": 1, "retries": 0},
+  "outputs": {"wide3": "1800×600", "wide16": "1600×900", "portrait3": "1000×1500", "portrait5": "800×2000"},
+  "editableGroups": 4,
+  "layerTitles": ["声明式背景", "Logo", "主图", "Momo 智能画布", "让灵感，在画布上发生", "连接素材与创作流程", "开始创作", "Momo 品牌 E2E 测试样稿"],
+  "assetIdInLayerTitles": false,
+  "visual": "16:9、3:1 版面正常；2:5 竖版正文与行动文案、样稿标识之间留白仍偏大，视觉质量待审（与十月 PASS_LIMITED 口径一致）"
+}

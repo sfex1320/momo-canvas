@@ -22,7 +22,11 @@ try{
  const setTheme=theme=>page.evaluate(theme=>{window.g2QA.setTheme(theme);return new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));},theme);
  for(const theme of ['light','dark','black']){await setTheme(theme);const file=theme+'-collapsed.png';await page.screenshot({path:path.join(out,file),fullPage:true,animations:'disabled'});screenshots.push(file);assert.equal(await page.evaluate(()=>document.documentElement.dataset.theme),theme);themeColors[theme]=await page.evaluate(()=>({background:getComputedStyle(document.body).backgroundColor,text:getComputedStyle(document.body).color}));}
  assert.equal(new Set(Object.values(themeColors).map(c=>JSON.stringify([c.background,c.text]))).size,3,'三主题须实际应用不同令牌');
- await old.locator('summary').first().click();await page.getByRole('button',{name:'定位成果：人物小传原稿 · 第 1 版',exact:true}).click();assert.deepEqual(await page.evaluate(()=>window.g2QA.useBoard.getState().nodes.filter(n=>n.selected).map(n=>n.id)),['character-old']);
+ await page.locator('.ag-run-details > summary').click();assert.equal(await page.locator('.ag-run-details').getAttribute('open'),'','详细记录展开后才能访问旧版本');await old.locator('summary').first().click();
+ const oldVersionTitle='文本创作 · 人物小传原稿 · 第 1 版';
+ const oldVersion=old.getByRole('button',{name:'定位成果：'+oldVersionTitle,exact:true});
+ assert.equal(await oldVersion.count(),1,'旧版本定位入口必须保留完整短标题与第 1 版');
+ await oldVersion.click();assert.deepEqual(await page.evaluate(()=>window.g2QA.useBoard.getState().nodes.filter(n=>n.selected).map(n=>n.id)),['character-old']);
  const expanded='black-expanded.png';await page.screenshot({path:path.join(out,expanded),fullPage:true,animations:'disabled'});screenshots.push(expanded);
  await page.setViewportSize({width:360,height:900});for(const theme of ['light','dark','black']){await setTheme(theme);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);const file=theme+'-narrow.png';await page.screenshot({path:path.join(out,file),fullPage:true,animations:'disabled'});screenshots.push(file);}
  assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);await fs.writeFile(path.join(out,'summary.json'),JSON.stringify({proof,screenshots,themeColors,errors,externalRequests:requests,exitCode:0},null,2));console.log('PASS 三主题实际令牌、展开旧版、旧版定位、360px 窄窗口及真实 Store 一次撤销');

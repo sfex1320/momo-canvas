@@ -2,6 +2,7 @@
  * 生成音频 — LibLib 式精简节点：画布上只留结果播放器；
  * 文本/模型/音色在选中后的底部生成面板里编辑（openai 走 /audio/speech，自定义协议 {{prompt}}/{{voice}}）。
  */
+import { AgentMediaNotice } from './AgentMediaNotice';
 import { memo } from "react";
 import type { NodeProps } from "@xyflow/react";
 import { NodeShell, PortOut, PortTextIn } from "../NodeShell";
@@ -16,6 +17,7 @@ import type { AudioGenData } from "../../../core/types";
 export const AudioGenNode = memo(function AudioGenNode({ id, data, selected }: NodeProps) {
   const d = data as AudioGenData;
   const running = d.status === "running";
+  const configured = useSettings(s => s.settings.models.providers.some(p => !!p.models.audio?.models.length));
 
   const save = async () => {
     if (!d.resultUrl) return;
@@ -65,6 +67,8 @@ export const AudioGenNode = memo(function AudioGenNode({ id, data, selected }: N
             <span>选中节点，在底部面板输入文本</span>
           </div>
         )}
+        {!configured && !d.resultUrl ? <p className="gp-hint">设置 → 模型配置里添加音频模型</p> : null}
+        <AgentMediaNotice data={data as Record<string, unknown>}/>
       </div>
       <PortTextIn />
       <PortOut kind="audio" />

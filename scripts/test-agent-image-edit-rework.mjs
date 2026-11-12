@@ -85,7 +85,8 @@ for(const protocol of ['openai','codex'])await check('真实runImageGen到'+prot
 });
 const runtimeCode=await decl('src/core/agentRuntime/runtime.ts',['reworkAgentTask','reworkAgentGoalTask']);
 const bridgeCode=await decl('src/core/agentRuntime/bridge.ts',['outputKeys','agentTaskNode','agentTaskSignature','agentTaskOutputFingerprint','agentOutputDataFingerprint']);
-const runtime=await bundle(`import {AGENT_DERIVED_OUTPUT_KEYS as derivedOutputKeys,isAgentDerivedKind,assertAgentDerivedFactorTarget,AGENT_DERIVED_FIELDS,validateAgentDerivedData,resolveAgentEnhanceTarget,assertAgentSeedvrAvailable} from './src/core/agentRuntime/derivedTask';import {agentReworkPatch} from './src/core/agentRuntime/rework.ts';import {agentFingerprint} from './src/core/agentRuntime/fingerprint.ts';import {isAgentTaskDispositionProtected} from './src/core/agentRuntime/taskDisposition.ts';
+// 抽取函数的相对动态依赖仍按原 Runtime 所在目录解析，保留真实来源检查。
+const runtime=await bundle(`import {isAgentMultiStage,agentTaskNodeKind} from './multiStepPolicy.ts';import {AGENT_DERIVED_OUTPUT_KEYS as derivedOutputKeys,isAgentDerivedKind,assertAgentDerivedFactorTarget,AGENT_DERIVED_FIELDS,validateAgentDerivedData,resolveAgentEnhanceTarget,assertAgentSeedvrAvailable} from './derivedTask';import {agentReworkPatch} from './rework.ts';import {agentFingerprint} from './fingerprint.ts';import {isAgentTaskDispositionProtected} from './taskDisposition.ts';
 ${await decl('src/core/agentRuntime/plan.ts',['affectedAgentTasks'])}
 ${runtimeCode}
 ${bridgeCode}
@@ -93,7 +94,7 @@ let q,runner;export const setHost=(value,source)=>{q=value;runner=source;runner.
 const running=new Set(),locks=new Set(),goalReworkOwners=new Set(),boardLocks=new Map(),useBoard={getState:()=>q.board},useRunTasks={getState:()=>({tasks:{}})},useComfy={getState:()=>({templates:[]})},getAgentRun=()=>q.run;
 const assertInputMutationReady=()=>{},assertAgentBoardInputReady=()=>{},assertInputBoardIdle=()=>{},assertAgentLocalExecutionTasks=()=>{},agentRunModelsSignature=()=> 'models',hasCanvasNodeFlight=()=>false,agentDesignContractForTask=()=>undefined,safeAgentText=(s,n)=>s.slice(0,n);
 const collectUpstream=(...args)=>runner.collectUpstream(...args),collectUpstreamParts=(...args)=>runner.collectUpstreamParts(...args),event=(type,message,taskId)=>({type,message,taskId}),flushBoards=async()=>{q.saved=true;},changeAgentRun=async(_id,fn)=>{assertSaved();q.run=fn(q.run);},publishAgentQuality=()=>{},assertSaved=()=>{if(!q.saved)throw Error('必须先保存画布');};
-`);
+`,{},path.resolve('src/core/agentRuntime'));
 function runtimeFixture(){const f=fixture();f.run.events=[];f.run.tasks[0].data={};f.run.goalSupervisor={enabled:true};const node={id:'node',type:'imageGen',data:{...structuredClone(data),status:'done'}};const q={run:f.run,board:{activeId:'board',boards:{board:{}},nodes:[node],edges:[],updateData:(id,p)=>Object.assign(q.board.nodes.find(n=>n.id===id).data,p)}};runtime.setHost(q,runner);f.task.outputFingerprint=runtime.agentTaskOutputFingerprint(f.run,f.task);f.task.attempts[0].outputFingerprint=f.task.outputFingerprint;return q;}
 const rework=async(q,scope)=>{runtime.setHost(q,runner);await runtime.reworkAgentGoalTask(q.run.id,'image','去除书页文字',signal,scope);};
 await check('原Runtime所有权入口写入edit，保留原attempt/资产/预算，不新增节点或连线',async()=>{
@@ -145,6 +146,8 @@ await check('真实Codex桥请求operation=edit、refs为上一版且强制新�
 // 复用原Host回归的外部端口桩与合法夹具，仍运行本工作区实际生命周期实现。
 const harness=await bundle("import {withAgentSignatureMock} from './scripts/qa/agent-test-support.mjs';\n"+(await decl('scripts/test-agent-goal-lifecycle-host.mjs',['mocks']))+'\nexport {mocks};');
 const lifecycleMocks=Object.fromEntries(Object.entries(harness.mocks).map(([k,v])=>[path.resolve('src/core/agentRuntime',k),v]));
+// 本返工专项只核验原图片生命周期；新音频与人工文件检查不是本用例执行边界。
+lifecycleMocks[path.resolve('src/core/agentRuntime/derivedNodeHost')]='export const readAgentNewDerivedFacts=async()=>{throw Error("本测试未开放音频或人工编辑文件检查")};';
 const lifecycle=await bundle(`import * as host from './src/core/agentRuntime/goalLifecycleHost.ts';import * as plan from './src/core/agentRuntime/goalPlan.ts';const api={...host,...plan};${await decl('scripts/test-agent-goal-lifecycle-host.mjs',['fixture'])}\nexport {fixture,api};`,lifecycleMocks);
 await check('真实生命周期Host将全部local的审核范围传给原返工端口',async()=>{
  for(const scope of ['local','recompose',undefined]){const f=lifecycle.fixture(),calls=[];f.ports.callChat=async(_c,msgs)=>{const r=JSON.parse(msgs[0].text);return{text:JSON.stringify({status:'FAIL',findings:r.criteria.map(c=>({...finding(c.id,scope),artifactIds:['asset']}))})};};f.ports.rework=async(...args)=>calls.push(args);

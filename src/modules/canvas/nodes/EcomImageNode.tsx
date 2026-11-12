@@ -1,3 +1,4 @@
+import { AgentMultiNotice } from './AgentMultiNotice';
 /**
  * 电商长图节点（紧凑版）— 节点本体留状态 + 两个按钮。
  * 切片工作台只管切片操作（编辑提示词 / 拖拽调序 / 参考图缩略 / 逐片重生成）+ 拼接长图（默认不自动拼）。
@@ -79,7 +80,7 @@ export function EcomWorkshop({ id, d, onClose }: { id: string; d: EcomImageData;
         {/* 左栏：生成 + 拼接 + 最终长图 */}
         <aside className="ecom-ws-side">
           <div className="gp-sec-title">生成</div>
-          <button className="btn primary" disabled={running || !slides.length} onClick={() => void generateEcom(id)}>
+          <button className="btn primary" disabled={running || !!(d as unknown as Record<string, unknown>).agentCapability || !slides.length} onClick={() => void generateEcom(id)}>
             <IcSparkles size={15} /> 生成切片
           </button>
           <button
@@ -196,7 +197,7 @@ export function EcomWorkshop({ id, d, onClose }: { id: string; d: EcomImageData;
                     {s.title}
                   </div>
                   <p className="ecom-card-summary">{s.prompt || "尚未填写提示词"}</p>
-                  <details className="nodrag" onDragStart={e=>e.stopPropagation()}><summary>上下接缝计划</summary><label>顶部过渡<textarea className="textarea" rows={2} disabled={running} value={s.entryEdge??""} placeholder="底色、纹理、延伸元素的位置" onChange={e=>setEdge(i,"entryEdge",e.target.value)}/></label><label>底部过渡<textarea className="textarea" rows={2} disabled={running} value={s.exitEdge??""} placeholder="自动同步到下一片顶部" onChange={e=>setEdge(i,"exitEdge",e.target.value)}/></label></details>
+                  <details className="nodrag" onDragStart={e=>e.stopPropagation()}><summary>上下接缝计划</summary><label>顶部过渡<textarea className="textarea" rows={2} disabled={running || !!(d as unknown as Record<string, unknown>).agentCapability} value={s.entryEdge??""} placeholder="底色、纹理、延伸元素的位置" onChange={e=>setEdge(i,"entryEdge",e.target.value)}/></label><label>底部过渡<textarea className="textarea" rows={2} disabled={running || !!(d as unknown as Record<string, unknown>).agentCapability} value={s.exitEdge??""} placeholder="自动同步到下一片顶部" onChange={e=>setEdge(i,"exitEdge",e.target.value)}/></label></details>
                   <PromptAiTools value={s.prompt ?? ""} image={s.img ?? upstreamRefs[0]?.src} onApply={text => setPrompt(i, text)}/>
                   {s.copy ? (
                     <div className="ecom-card-copy" title={s.copy}>
@@ -211,7 +212,7 @@ export function EcomWorkshop({ id, d, onClose }: { id: string; d: EcomImageData;
                     </span>
                     <button
                       className="icon-btn"
-                      disabled={running || !s.prompt}
+                      disabled={running || !!(d as unknown as Record<string, unknown>).agentCapability || !s.prompt}
                       title="重新生成本切片（按当前参考图与风格）"
                       aria-label="重新生成本切片（按当前参考图与风格）"
                       onClick={() => void regenEcomSlide(id, i)}
@@ -290,6 +291,7 @@ export const EcomImageNode = memo(function EcomImageNode({ id, data, selected }:
       }
     >
       <div className="mnode-body">
+        <AgentMultiNotice id={id} data={data as Record<string, unknown>}/>
         <div className="ecom-mode-tag">
           <IcEcom size={13} /> {modeLabel}模式
         </div>
@@ -310,7 +312,7 @@ export const EcomImageNode = memo(function EcomImageNode({ id, data, selected }:
           <IcLayers size={15} /> 切片工作台{slides.length ? `（${slides.length}）` : ""}
         </button>
 
-        <button className="btn primary nodrag" disabled={running} onClick={() => void (a ? generateEcom(id) : analyzeEcom(id))}>
+        <button className="btn primary nodrag" disabled={running || !!(d as unknown as Record<string, unknown>).agentCapability} onClick={() => void (a ? generateEcom(id) : analyzeEcom(id))}>
           {running ? <IcLoading size={17} /> : <IcSparkles size={17} />}
           {running ? "运行中…" : a ? "生成长图" : workMode === "h5" ? "切片并规划" : "分析并规划"}
         </button>

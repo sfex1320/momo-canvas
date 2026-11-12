@@ -55,6 +55,7 @@ import { useImageDims } from '../../core/imageInfo';
 import "./generationControls.css";
 import type { AudioGenData, CharCardData, EcomImageData, GenHistoryEntry, ImageGenData, VideoGenData } from "../../core/types";
 import { videoFamily, videoMeta, type VideoFamily } from "../../core/videoMeta";
+import { describeVideoInputCapability } from "../../core/videoInputPreflight";
 import type {AgentRuntimeRun,AgentVideoAspectValue,AgentVideoAspectUpdateRecord} from '../../core/types';
 import {useAgentRuns,loadAgentRuns} from '../../core/agentRuntime/store';
 import {agentVideoAspectValues,readAgentVideoAspect,agentVideoAspectInputProof,agentVideoAspectDefault} from '../../core/agentRuntime/videoDurationPolicy';
@@ -1013,7 +1014,13 @@ export function VideoConfigPanel() {
   const refCount = useBoard(() => (selId ? collectUpstream(selId).images.length : 0));
   const d = node?.data as VideoGenData | undefined;
   const models = useSettings((s) => s.settings.models);
+  const protocols = useSettings((s) => s.settings.customProtocols);
   const suppressed = useUi((s) => s.genPanelSuppressed);
+  const inputNotice=useMemo(()=>{
+    if(!d)return '';
+    try{const card=resolveModelCard('video',d.modelId);if(card.protocol!=='custom:preset-apimart-video')return '';const proto=protocols?.find(p=>p.id===card.protocol.slice(7));return proto?describeVideoInputCapability(card,proto).note:'APIMart 的输入配置尚未核对，请检查服务设置后再生成。';}
+    catch{return '视频输入配置尚未核对，请检查服务设置后再生成。';}
+  },[d?.modelId,models,protocols]);
 
   const family: VideoFamily = useMemo(() => {
     if (!d) return "generic";
@@ -1149,10 +1156,10 @@ export function VideoConfigPanel() {
                 ) : null}
               </div>
               <div className="gp-foot">
-                {d.refMode === "reference" && (meta.maxRef ?? 0) > 0
+                {inputNotice || (d.refMode === "reference" && (meta.maxRef ?? 0) > 0
                   ? `参考图：${refCount} 路全部作为角色/主体参考（最多 ${meta.maxRef} 张）`
-                  : `参考图：${refCount} 路（第 1 路 = 首帧${meta.tail ? " · 第 2 路 = 尾帧" : ""}）· 参考视频 / 音频接入左侧输入口`}
-                {meta.note ? ` · ${meta.note}` : ""}
+                  : `参考图：${refCount} 路（第 1 路 = 首帧${meta.tail ? " · 第 2 路 = 尾帧" : ""}）· 参考视频 / 音频接入左侧输入口`)}
+                {!inputNotice&&meta.note ? ` · ${meta.note}` : ""}
               </div>
             </ParamsPop>
             <TierRow kind="videoGen" videoFam={family} aspect={d.aspect} selId={selId} />

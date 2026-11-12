@@ -1,6 +1,7 @@
 import {AGENT_VIDEO_DURATION_FIELDS,validateAgentVideoDuration,readAgentVideoDuration,applyAgentVideoDuration,validateAgentVideoAspect,readAgentVideoAspect,applyAgentVideoAspect,validateAgentVideoAudio,readAgentVideoAudio,applyAgentVideoAudio} from '../agentRuntime/videoDurationPolicy';
 import {AGENT_IMAGE_SIZE_FIELDS,validateAgentImageSize,readAgentImageSize,applyAgentImageSize,validateAgentImageCount,readAgentImageCount,applyAgentImageCount} from '../agentRuntime/imageSizePolicy';
 import { compactError } from "../errorText";
+import { configureAgentLedgerBoards, inspectBoardAgentRuns, archiveBoardAgentRuns, restoreBoardAgentRuns } from "../agentRuntime/boardLedger";
 import { workbenchBoardFingerprint, materializeWorkbenchTransaction, type WorkbenchTransaction } from '../agentRuntime/canvasLayout';
 import {agentComfyMapData,validateAgentComfyMappedSwap} from '../agentRuntime/inputReferenceScope';
 import {validateAgentComfyReferenceSwap,agentComfyConfigurationData} from '../agentRuntime/inputConfiguration';
@@ -39,6 +40,7 @@ const GROUP_ESCAPE = 96;
 /* ---------- 节点默认数据 ---------- */
 export function defaultData(kind: NodeKind): Record<string, unknown> {
   switch (kind) {
+    case "imageEdit": return { status: "idle", results: [], picked: 0 };
     case "image":
     case "video":
     case "audio":
@@ -115,6 +117,7 @@ export function outPortType(kind: NodeKind, data?: Record<string, unknown>): Por
   switch (kind) {
     case "image":
     case "imageGen":
+    case "imageEdit":
     case "enhanceLocal":
     case "sceneComposite":
       return "image";
@@ -162,6 +165,7 @@ export function outPortType(kind: NodeKind, data?: Record<string, unknown>): Por
 /** 各节点的输入端口能力（自动连线 / 快速添加过滤共用） */
 export const NODE_INPUTS: Record<NodeKind, { text?: boolean; image?: boolean; video?: boolean; audio?: boolean }> = {
   image: {},
+  imageEdit: { image: true },
   video: {},
   audio: {},
   audioGen: { text: true },
@@ -191,6 +195,7 @@ export const NODE_INPUTS: Record<NodeKind, { text?: boolean; image?: boolean; vi
 /** 成组自动排布时的类别顺序：输入 → 智能处理 → 生成 → 备注 */
 const KIND_RANK: Record<NodeKind, number> = {
   image: 0,
+  imageEdit: 8.4,
   video: 0.5,
   audio: 0.6,
   prompt: 1,
@@ -222,6 +227,7 @@ function kindRank(kind: NodeKind): number {
 
 export const NODE_LABEL: Record<NodeKind, string> = {
   image: "图片",
+  imageEdit: "图片编辑",
   video: "视频",
   audio: "音频",
   audioGen: "生成音频",
@@ -344,10 +350,10 @@ type BoardState = {
   switchBoard: (id: string) => void;
   renameBoard: (id: string, name: string) => void;
   /** 关闭画布 → 移入画布历史（可恢复） */
-  archiveBoard: (id: string) => void;
-  restoreBoard: (id: string) => void;
-  /** 从历史中彻底删除 */
-  purgeBoard: (id: string) => void;
+  archiveBoard: (id: string, options?: { confirmed?: boolean }) => Promise<boolean>;
+  restoreBoard: (id: string) => Promise<void>;
+  /** 从历史中彻底删除；任务花费和调用记录保留。 */
+  purgeBoard: (id: string) => Promise<void>;
 };
 
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -364,6 +370,12 @@ let boardSaveChain: Promise<void> = Promise.resolve();
 /** 拖动最后一帧的吸附偏移：松手那次 position 变更要复用它，否则节点弹回未吸附坐标 */
 let lastSnap: { ids: Set<string>; dx: number; dy: number } | null = null;
 let initOnce: Promise<void> | null = null;
+let boardLifecycleChain: Promise<unknown> = Promise.resolve();
+function changeBoardLifecycle<T>(work: () => Promise<T>): Promise<T> {
+  const pending = boardLifecycleChain.catch(() => {}).then(work);
+  boardLifecycleChain = pending;
+  return pending;
+}
 let past: Snapshot[] = [];
 let future: Snapshot[] = [];
 let lastSnapAt = 0;
@@ -772,7 +784,7 @@ export const useBoard = create<BoardState>((set, get) => {
     applyWorkbenchTransaction:(boardId,expectedFingerprint,transaction)=>{
       const s=get();if(!s.loaded||s.activeId!==boardId||workbenchBoardFingerprint(s.nodes,s.edges)!==expectedFingerprint)throw Error('排版前画布来源已变化');
       const nodes=materializeWorkbenchTransaction(s.nodes,s.edges,transaction);
-      if(!transaction.patches.length&&!transaction.groups?.length)return;
+      if(!transaction.patches.length&&!transaction.groups?.length&&!transaction.removeGroupIds?.length)return;
       snapshot(true);set({nodes});persist();
     },
     loaded: false,
@@ -1870,10 +1882,21 @@ export const useBoard = create<BoardState>((set, get) => {
       persist();
     },
 
-    archiveBoard: (id) => {
+    archiveBoard: (id, options) => changeBoardLifecycle(async () => {
+      if (!get().loaded) await get().init();
+      if (protectMode) throw Error("画布处于保护模式，暂时不能关闭");
+      // 未确认不改画布，也不移动记录；所有调用入口共用这道门。
+      const summary = await inspectBoardAgentRuns(id);
+      if (summary.unfinished && !options?.confirmed) return false;
       const { boards, order, activeId, nodes, edges, archived } = get();
-      if (!boards[id]) return;
-      // 当前画布内容先落回记录，避免归档到旧快照
+      if (!boards[id]) {
+        // 上次可能已保存画布列表，但还没完成任务记录整理，允许原操作重试。
+        if (!archived[id]) return false;
+        await flushBoards();
+        await archiveBoardAgentRuns(id);
+        return true;
+      }
+      // 当前画布内容先落回记录，避免归档到旧快照。
       const stash = { ...boards, [activeId]: { ...boards[activeId], nodes, edges } };
       const rec = { ...stash[id], meta: { ...stash[id].meta, updatedAt: Date.now() } };
       const nextBoards = { ...stash };
@@ -1900,29 +1923,43 @@ export const useBoard = create<BoardState>((set, get) => {
       } else {
         set({ boards: nextBoards, order: nextOrder, archived: nextArchived });
       }
-      persist();
-    },
+      // 先保存打开/关闭归属，任务整理中断时可据此恢复，不依赖内存状态猜测。
+      await flushBoards();
+      await archiveBoardAgentRuns(id);
+      return true;
+    }),
 
-    restoreBoard: (id) => {
+    restoreBoard: (id) => changeBoardLifecycle(async () => {
+      if (!get().loaded) await get().init();
+      if (protectMode) throw Error("画布处于保护模式，暂时不能恢复");
       const { archived, boards, order } = get();
       const rec = archived[id];
-      if (!rec) return;
-      const nextArchived = { ...archived };
-      delete nextArchived[id];
-      set({ boards: { ...boards, [id]: rec }, order: [...order, id], archived: nextArchived });
-      get().switchBoard(id);
-      persist();
-    },
+      if (!rec && !boards[id]) return;
+      if (rec) {
+        const nextArchived = { ...archived };
+        delete nextArchived[id];
+        set({ boards: { ...boards, [id]: rec }, order: [...order, id], archived: nextArchived });
+        get().switchBoard(id);
+      }
+      await flushBoards();
+      // 已打开的画布也可重试，覆盖上次恢复只完成画布保存的中断点。
+      await restoreBoardAgentRuns(id);
+    }),
 
-    purgeBoard: (id) => {
+    purgeBoard: (id) => changeBoardLifecycle(async () => {
+      if (!get().loaded) await get().init();
+      if (protectMode) throw Error("画布处于保护模式，暂时不能删除");
       // 只允许清理历史画布；批量确认后已恢复或正在打开的画布必须保留。
-      if (id === get().activeId || get().boards[id] || !get().archived[id]) return;
-      boardHistories.delete(id);
-      const nextArchived = { ...get().archived };
-      delete nextArchived[id];
-      set({ archived: nextArchived });
-      persist();
-    },
+      if (id === get().activeId || get().boards[id]) return;
+      if (get().archived[id]) {
+        boardHistories.delete(id);
+        const nextArchived = { ...get().archived };
+        delete nextArchived[id];
+        set({ archived: nextArchived });
+      }
+      await flushBoards();
+      await archiveBoardAgentRuns(id, true);
+    }),
   };
 });
 
@@ -1958,4 +1995,11 @@ useBoard.subscribe(s=>{
     const nodes=task.boardId===s.activeId?s.nodes:s.boards[task.boardId]?.nodes;
     if(!nodes?.some(n=>n.id===task.nodeId))abortNode(id);
   }
+});
+
+// 任务加载只依赖已读完的画布清单；读取失败时保持保护模式，不做自动整理。
+configureAgentLedgerBoards(async () => {
+  await useBoard.getState().init();
+  const state = useBoard.getState();
+  return { openBoardIds: Object.keys(state.boards), archivedBoardIds: Object.keys(state.archived), protected: protectMode };
 });

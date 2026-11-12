@@ -65,7 +65,8 @@ for (const mutate of [g => g.tasks[0].attempts[0].derived.checks[0].passed = fal
   const g = fixture(); mutate(g); assert.equal(api.buildAgentGoalDeliveryEvidence(g.run, g.ctx).candidates.filter(c => c.kind === 'derived' && c.taskIds.includes('up')).length, 0); assert.equal(api.verifyAgentGoalCompletion(g.run, resolution.coverage).ok, false); checks += 2;
 }
 const stale = structuredClone(f.ctx); stale.assetByteHashes[f.assets[0].id] = '3'.repeat(64); const stalePacket = api.buildAgentGoalDeliveryEvidence(f.run, stale);
-assert.equal(stalePacket.rows.find(r => r.id === 'upscale').candidateIds.length, 1, '另一矢量候选仍可由语义模型核对；失效放大不再可选');
+assert.equal(stalePacket.rows.find(r => r.id === 'upscale').candidateIds.length, 0, '失效放大不再可选；矢量不能代替放大证据');
+assert.equal(stalePacket.rows.find(r => r.id === 'vector').candidateIds.length, 1, '真实矢量仍可用于矢量要求，未因放大失效被误删');
 assert.equal(api.resolveAgentGoalDeliveryEvidence(f.run, packet, stalePacket, decision).ready, false); checks += 2;
 const artifact = (t, asset) => ({ id: asset.id, assetId: asset.id, path: asset.path, sha256: t.attempts[0].derived.assets[0].sha256, runId: 'run', boardId: 'board', taskId: t.id, attemptId: t.attempts[0].id, attemptSignature: t.inputSignature, sourceSignature: t.outputFingerprint, kind: 'image', revision: 1 });
 for (const [i, t] of f.tasks.entries()) {

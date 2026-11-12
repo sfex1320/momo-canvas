@@ -8,10 +8,10 @@ import { randomComfySeed, comfySubmitError } from "./comfyValidation";
  */
 import type { ComfyExposedParam, ComfyParamKind, ComfyTemplate, ComfyVariant, ComfyWfNode, ComfyImageOutput, ComfyTextSource, AgentProviderJob } from "../types";
 import { xfetch, trimBase, readErrorBody } from "./http";
-import { toDataUrl, uid, isTauri } from "../utils";
+import { toDataUrl, uid } from "../utils";
 import { zhNode } from "../../modules/comfy/wfGraph";
 import { comfyWidgetMeta } from "../comfyWidgetMeta";
-import { downloadComfyImage, downloadComfyVideo, readLocalComfyVideo, comfyOutputSegments, localComfyHost, comfyFileFromView, type ComfyOutputFile } from "../comfyOutput";
+import { downloadComfyImage, downloadComfyVideo, readLocalComfyImage, readLocalComfyVideo, comfyOutputSegments, localComfyHost, comfyFileFromView, type ComfyOutputFile } from "../comfyOutput";
 import { analyzeTextInputs, COMFY_SLOT_NONE, type UpstreamTextPart } from "../comfyInputMap";
 import { fetchBytes } from "./assetFiles";
 
@@ -22,11 +22,11 @@ export function normalizeHost(host: string): string {
   return trimBase(h);
 }
 
-/** 重读当前服务的已生成图片，不提交；旧同名本机文件无job/字节证明，不能作为离线替代。 */
-export async function recoverComfyImageUrl(host:string,src:string,_roots:string[]=[],signal?:AbortSignal,_preferLocal=false):Promise<string> {
+/** 重读原结果引用；本机服务不可用时由原生端口安全读取已有文件，不提交。 */
+export async function recoverComfyImageUrl(host:string,src:string,roots:string[]=[],signal?:AbortSignal,preferLocal=false,onLocalRecovery?:()=>void):Promise<string> {
   const base=normalizeHost(host),file=comfyFileFromView(src,base);
   if(!file)throw Error("此图片不是当前 ComfyUI 的已生成结果");
-  return downloadComfyImage(downloadSignal=>toDataUrl(src,(input,init)=>xfetch(input as string,{...init,signal:downloadSignal,cache:'no-store'},{timeoutMs:300000,byteSafeResponseHeaders:true}),"image"),undefined,signal,300000);
+  return downloadComfyImage(downloadSignal=>toDataUrl(src,(input,init)=>xfetch(input as string,{...init,signal:downloadSignal,cache:'no-store'},{timeoutMs:300000,byteSafeResponseHeaders:true}),"image"),localComfyHost(base)?localSignal=>readLocalComfyImage(base,file,roots,localSignal):undefined,signal,300000,onLocalRecovery,preferLocal);
 }
 
 export async function pingComfy(host: string): Promise<{ ok: boolean; info?: string; err?: string }> {
@@ -690,7 +690,7 @@ export async function uploadAudioToComfy(host: string, src: string): Promise<str
 }
 
 /** images 已回传为 dataURL（显示/下游/资产收录全链路统一）；texts 为 ShowText 等文本输出；videos 为 VHS 合成等视频输出（blob URL） */
-export type ComfyRunResult = { images: string[]; imageOutputs?: ComfyImageOutput[]; texts: string[]; videos: string[]; videoSpecApplyReport?: VideoSpecApplyReport };
+export type ComfyRunResult = { images: string[]; imageOutputs?: ComfyImageOutput[]; texts: string[]; videos: string[]; localRecovered?: boolean; videoSpecApplyReport?: VideoSpecApplyReport };
 
 /**
  * 视频规格写入报告（3.5 §6.8）：runComfyTemplate 把 分辨率/帧率/时长 写进工作流后，
@@ -1168,16 +1168,18 @@ async function readComfyHistoryOutputs(base: string, promptId: string, entry: an
   opts.signal?.throwIfAborted();
   if(urls.length)opts.onGeneratedImages?.(urls,texts);
 
-  // 图片回传 dataURL；视频读取当前服务HTTP的实际字节并回传blob URL，
+  // 图片回传 dataURL；视频从原生句柄或 HTTP 的已验证字节回传 Blob URL，
   // 进入统一管线（节点显示、下游使用、资产收录、自动保存）
   const images: string[] = [];
+  let localRecovered=false;
+  const recoveredLocal=()=>{localRecovered=true;opts.onProgress?.("从本机文件恢复");};
   const imageOutputs: ComfyImageOutput[]=[];
   for (const [i, u] of urls.entries()) {
     opts.signal?.throwIfAborted();
     opts.onProgress?.(urls.length > 1 ? `回传生成结果 ${i + 1}/${urls.length}…` : "回传生成结果…");
     images.push(await downloadComfyImage(
       downloadSignal => toDataUrl(u, (input, init) => xfetch(input as string, {...init,signal:downloadSignal,cache:"no-store"}, {timeoutMs:300000,byteSafeResponseHeaders:true}), "image"),
-      undefined, opts.signal,300000,
+      localComfyHost(base)?signal=>readLocalComfyImage(base,origins[i].file,opts.localOutputRoots??[],signal):undefined, opts.signal,300000,recoveredLocal,
     ));
     opts.assertCurrent?.();
     const output={nodeId:origins[i].nodeId,batchIndex:origins[i].batchIndex,promptId,src:images[images.length-1]};
@@ -1190,10 +1192,10 @@ async function readComfyHistoryOutputs(base: string, promptId: string, entry: an
     for (const [i,u] of vurls.entries()) {
       opts.signal?.throwIfAborted();
       opts.onProgress?.("回传视频结果…");
-      const local = isTauri && localComfyHost(base) && opts.localOutputRoots?.length
-        ? (signal:AbortSignal) => readLocalComfyVideo(base,vfiles[i],opts.localOutputRoots!,signal) : undefined;
+      const local = localComfyHost(base)
+        ? (signal:AbortSignal) => readLocalComfyVideo(base,vfiles[i],opts.localOutputRoots??[],signal) : undefined;
       videos.push(await downloadComfyVideo(
-        signal => xfetch(u,{signal,cache:"no-store"},{timeoutMs:300000,byteSafeResponseHeaders:true}),local,opts.signal,
+        signal => xfetch(u,{signal,cache:"no-store"},{timeoutMs:300000,byteSafeResponseHeaders:true}),local,opts.signal,300000,recoveredLocal,
       ));
       opts.assertCurrent?.();
     }
@@ -1202,7 +1204,7 @@ async function readComfyHistoryOutputs(base: string, promptId: string, entry: an
     for (const src of videos) if(src.startsWith('blob:'))URL.revokeObjectURL(src);
     throw error;
   }
-  return { images, imageOutputs, texts, videos, videoSpecApplyReport: specReport };
+  return { images, imageOutputs, texts, videos, ...(localRecovered?{localRecovered:true}:{}), videoSpecApplyReport: specReport };
 }
 
 export async function runComfyTemplate(

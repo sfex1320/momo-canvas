@@ -24,9 +24,18 @@ async function getStore(file: string): Promise<LazyStoreT> {
  *  后者绝不能当成首次启动处理，否则随后的一次保存会把可能还能抢救的数据整份覆盖 */
 export type LoadResult<T> = { ok: true; value: T | null } | { ok: false; reason: string };
 
-export async function loadJSONChecked<T>(file: string, key: string): Promise<LoadResult<T>> {
+/** 冷任务文件读取后立即关闭，释放原生插件中的整份缓存。 */
+export async function releaseJSONStore(file: string): Promise<void> {
+  const store = stores.get(file);
+  if (!store) return;
+  await store.close();
+  if (stores.get(file) === store) stores.delete(file);
+}
+
+export async function loadJSONChecked<T>(file: string, key: string, options?: { fresh?: boolean; release?: boolean }): Promise<LoadResult<T>> {
   try {
     if (isTauri) {
+      if (options?.fresh) await releaseJSONStore(file);
       const s = await getStore(file);
       const v = await s.get<T>(key);
       return { ok: true, value: (v as T) ?? null };
@@ -35,6 +44,8 @@ export async function loadJSONChecked<T>(file: string, key: string): Promise<Loa
   } catch (e) {
     console.warn("[persist] load failed", file, key, e);
     return { ok: false, reason: e instanceof Error ? e.message : String(e) };
+  } finally {
+    if (options?.release) await releaseJSONStore(file);
   }
 }
 
@@ -43,7 +54,7 @@ export async function loadJSON<T>(file: string, key: string): Promise<T | null> 
   return r.ok ? r.value : null;
 }
 
-export async function saveJSON(file: string, key: string, value: unknown, options?: { throwOnError: boolean }): Promise<void> {
+export async function saveJSON(file: string, key: string, value: unknown, options?: { throwOnError: boolean; release?: boolean }): Promise<void> {
   try {
     if (isTauri) {
       const s = await getStore(file);
@@ -55,5 +66,7 @@ export async function saveJSON(file: string, key: string, value: unknown, option
   } catch (e) {
     console.warn("[persist] save failed", file, key, e);
     if (options?.throwOnError) throw e;
+  } finally {
+    if (options?.release) await releaseJSONStore(file);
   }
 }

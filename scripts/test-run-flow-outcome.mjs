@@ -32,5 +32,18 @@ assert.equal(state.nodes[0].data.result,'手动调整的文字');
 state.nodes[0].data.result='';state.nodes[1].data.status='idle';
 assert.equal(await sandbox.runCurrentForTest('target'),false,'直接上游没有输出时须阻止运行');
 assert.equal(state.nodes[1].data.status,'idle');
+const originalFlowState=state;
+state={...state,nodes:[{id:'target',type:'imageGen',data:{status:'idle',prompt:'猫'}}],order:['target'],edges:[]};
+const events=[];
+assert.equal(await sandbox.runFlowForTest('target',undefined,{
+  beforeNode:id=>events.push('before:'+id),
+  runNode:async(id,runDefault)=>{events.push('override:'+id);await runDefault();},
+  afterNode:id=>events.push('after:'+id),
+}),true,'可替换执行入口仍沿用原流程结果判定');
+assert.deepEqual(events,['before:target','override:target','after:target']);
+state.nodes[0].data.status='idle';
+await assert.rejects(sandbox.runFlowForTest('target',undefined,{runNode:async()=>{throw Error('检查失败');},afterNode:()=>events.push('failed-after')}),/检查失败/);
+assert.equal(events.at(-1),'failed-after','执行失败时仍完成收尾');
+state=originalFlowState;
 state.activeId='board';agentRuns.push({boardId:'board',blocked:true});state.nodes[1].data.status='idle';await assert.rejects(sandbox.runFlowForTest('target'),/采用尚未完成/);assert.equal(state.nodes[1].data.status,'idle');
 console.log('通过：真实流程调度的空输入早退、上游失败和本轮完成语义。');

@@ -30,6 +30,10 @@ const mocks=withAgentSignatureMock({
  pricing:`export const estimateCost=()=>0;export const unitPriceFor=()=>({});`,
  imageInfo:`export const imageDims=async()=>({w:1024,h:1024});`,
  comfy:`export const queryComfyJob=async()=>{throw Error('禁止网络')};export const pingComfy=async()=>{throw Error('禁止网络')};`,
+ multiStepParts:"export const inspectAgentPartsFile=()=>{throw Error('本旧测试未开放多阶段拆件文件检查');};export const inspectAgentParts=inspectAgentPartsFile;export const agentPartsSelectionSignature=inspectAgentPartsFile;export const prepareAgentParts=inspectAgentPartsFile;export const runAgentParts=inspectAgentPartsFile;export const agentPartsFileSha256=inspectAgentPartsFile;",
+ derivedVideo:'export const inspectAgentDerivedVideo=async()=>{throw Error("本测试未开放视频本地检查")};',
+ // 本旧任务审核范围专项不执行音频或人工步骤；保留实际图片/文字路径。
+ derivedNodeHost:'export const readAgentNewDerivedFacts=async()=>{throw Error("本测试未开放音频或人工编辑文件检查")};',
  runtime:`export const reworkAgentTask=async()=>{throw Error('禁止执行')};export const recoverAgentComfyTask=async()=>{throw Error('禁止恢复')};`,
  goalSupervisorHost:`export const continueAgentGoalSupervision=async()=>{throw Error('禁止总控')};`,
 });

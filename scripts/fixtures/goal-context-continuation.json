@@ -1,0 +1,358 @@
+{
+  "_fixture": {
+    "kind": "deterministic-minimal-fixture",
+    "purpose": "可逆JSON Schema引用、工具text/data重复和Host原始grammar隔离",
+    "historyCommit": "3292f9e8",
+    "historicalRunRestored": false,
+    "containsCredentials": false
+  },
+  "input": {
+    "originalGoal": "交付固定文字作品并保留原始正文。",
+    "tasks": [
+      {
+        "id": "text",
+        "kind": "llmText",
+        "status": "succeeded",
+        "attempts": [
+          {
+            "id": "text-attempt",
+            "status": "done",
+            "textOutput": "完整的固定正文。这里是第二句，用于检查读取回执中的 text 与 data 可以完全还原，原始正文和持久化任务必须始终保留。"
+          }
+        ]
+      }
+    ],
+    "deliverables": [
+      {
+        "id": "full-goal",
+        "title": "完整交付",
+        "sourceText": "交付固定文字作品并保留原始正文。",
+        "required": true
+      }
+    ],
+    "taskSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "first",
+        "second"
+      ],
+      "properties": {
+        "first": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "sourceId",
+            "content"
+          ],
+          "properties": {
+            "sourceId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "content": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 12000
+            },
+            "references": {
+              "type": "array",
+              "maxItems": 24,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "second": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "sourceId",
+            "content"
+          ],
+          "properties": {
+            "sourceId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "content": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 12000
+            },
+            "references": {
+              "type": "array",
+              "maxItems": 24,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "tuple": {
+          "type": "array",
+          "items": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "sourceId",
+                "content"
+              ],
+              "properties": {
+                "sourceId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "content": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 12000
+                },
+                "references": {
+                  "type": "array",
+                  "maxItems": 24,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "sourceId",
+                "content"
+              ],
+              "properties": {
+                "sourceId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "content": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 12000
+                },
+                "references": {
+                  "type": "array",
+                  "maxItems": 24,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "derivedTaskKinds": {},
+    "capabilityCatalog": [
+      {
+        "id": "goal.read_output",
+        "risk": "read",
+        "category": "read",
+        "costClass": "none",
+        "description": "分段读取当前原任务最新已完成attempt正文；offset从0开始。complete仅为结果字段，不可作为输入；结果complete=false时不能宣称完整读取。",
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "taskId",
+            "attemptId"
+          ],
+          "properties": {
+            "taskId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "attemptId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "offset": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "length": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 8000
+            }
+          }
+        }
+      },
+      {
+        "id": "canvas.node_list",
+        "risk": "read",
+        "description": "读取画布文字",
+        "meta": {
+          "category": "read",
+          "costClass": "none"
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "first",
+            "second"
+          ],
+          "properties": {
+            "first": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "sourceId",
+                "content"
+              ],
+              "properties": {
+                "sourceId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "content": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 12000
+                },
+                "references": {
+                  "type": "array",
+                  "maxItems": 24,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            },
+            "second": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "sourceId",
+                "content"
+              ],
+              "properties": {
+                "sourceId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "content": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 12000
+                },
+                "references": {
+                  "type": "array",
+                  "maxItems": 24,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            },
+            "tuple": {
+              "type": "array",
+              "items": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "sourceId",
+                    "content"
+                  ],
+                  "properties": {
+                    "sourceId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    "content": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 12000
+                    },
+                    "references": {
+                      "type": "array",
+                      "maxItems": 24,
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "sourceId",
+                    "content"
+                  ],
+                  "properties": {
+                    "sourceId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    "content": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 12000
+                    },
+                    "references": {
+                      "type": "array",
+                      "maxItems": 24,
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    ],
+    "tools": [
+      {
+        "id": "read-result",
+        "tool": "goal.read_output",
+        "status": "done",
+        "result": {
+          "kind": "done",
+          "text": "{\"taskId\":\"text\",\"attemptId\":\"text-attempt\",\"content\":\"完整的固定正文。这里是第二句，用于检查读取回执中的 text 与 data 可以完全还原，原始正文和持久化任务必须始终保留。\",\"complete\":true,\"offset\":0,\"nextOffset\":62,\"outputFingerprint\":\"fixture-context-output\",\"length\":62}",
+          "data": {
+            "taskId": "text",
+            "attemptId": "text-attempt",
+            "content": "完整的固定正文。这里是第二句，用于检查读取回执中的 text 与 data 可以完全还原，原始正文和持久化任务必须始终保留。",
+            "complete": true,
+            "offset": 0,
+            "nextOffset": 62,
+            "outputFingerprint": "fixture-context-output",
+            "length": 62
+          }
+        }
+      }
+    ],
+    "skills": [],
+    "models": [],
+    "modelContextLegend": {}
+  }
+}

@@ -1,8 +1,9 @@
 import { agentDerivedEvidenceCurrent } from "./derivedQuality";
+import type {AgentValidationMode} from './validationMode';
 import type {AgentRuntimeRun,AgentRuntimeTask,AgentGoalCoverage,AgentGoalDeliverable,AgentGoalSupervisorReceipt,AgentQualityCheck} from '../types';
 import {agentFingerprint as fp} from './fingerprint';
 import {parseJsonLoose} from '../utils';
-import {expandAgentGoalEvidenceView} from './goalContext';
+import {expandAgentGoalEvidenceView,agentGoalContextTextSources} from './goalContext';
 
 export type GoalDeliveryCandidate={id:string;kind:'creative'|'media'|'reuse'|'layout'|'derived';runId:string;taskIds:string[];toolReceiptIds:string[];assetIds:string[];mediaKind?:string;scope?:'board'|'task';sourceFingerprint:string;currentSourceVerified:boolean;facts:Record<string,unknown>};
 export type GoalDeliveryEvidenceRow={id:string;title:string;kind:AgentGoalDeliverable['kind'];sourceText:string;scope?:'board'|'task';minCount?:number;effectiveMinCount:number;negativeReconciliation?:{proofRef:string;positiveRequirementId:string;receiptIds:string[]};candidateIds:string[];status:'unverified';reasons:string[]};
@@ -15,7 +16,14 @@ type Resolution={ready:true;coverage:AgentGoalCoverage[]}|{ready:false;todo:stri
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const same=(a:unknown,b:unknown)=>fp(a)===fp(b);
 /** 模型只需通过状态；未通过项保留说明，完整检查仍由账本指纹绑定。 */
-export const agentGoalDerivedChecksView=(checks:readonly AgentQualityCheck[])=>checks.map(({rule,passed,evidence})=>({rule,passed,...(!passed?{evidence}:{})}));
+export const agentGoalDerivedChecksView=(checks:readonly AgentQualityCheck[])=>{
+ const passedRules=new Set<string>();
+ return checks.flatMap(({rule,passed,evidence})=>{
+  if(passed&&passedRules.has(rule))return[];
+  if(passed)passedRules.add(rule);
+  return[{rule,passed,...(!passed?{evidence}:{})}];
+ });
+};
 const need=(ok:unknown,why:string):void=>{if(!ok)throw Error('新版交付归档：'+why);};
 const unique=(xs:string[])=>[...new Set(xs)];
 const ids=(xs:unknown,max=128):xs is string[]=>Array.isArray(xs)&&xs.length<=max&&xs.every(x=>typeof x==='string'&&!!x.trim())&&new Set(xs).size===xs.length;
@@ -59,10 +67,10 @@ export function materializeAgentGoalDeliveryAssessment(p:GoalDeliveryEvidencePac
  return todo.length?{ready:false,todo}:{ready:true,coverage};
 }
 
-function assertCandidateSource(run:AgentRuntimeRun,p:GoalDeliveryEvidencePacket,c:GoalDeliveryCandidate){
+function assertCandidateSource(run:AgentRuntimeRun,p:GoalDeliveryEvidencePacket,c:GoalDeliveryCandidate,mode:AgentValidationMode){
  need(c.runId===run.id&&!!c.sourceFingerprint,'候选不属于原目标');
  if(c.kind==='derived'){
-  const task=run.tasks.find(t=>t.id===c.taskIds[0]),a=task?.attempts.find(a=>a.id===c.facts.attemptId),d=task&&agentDerivedEvidenceCurrent(run,task);
+  const task=run.tasks.find(t=>t.id===c.taskIds[0]),a=task?.attempts.find(a=>a.id===c.facts.attemptId),d=task&&agentDerivedEvidenceCurrent(run,task,mode);
   // 兼容旧版完整检查表；精简表同时核对原始全部检查的指纹和逐项投影。
   const checksMatch=!!d&&(same(c.facts.checks,d.checks)||c.facts.checksFingerprint===fp(d.checks)&&same(c.facts.checks,agentGoalDerivedChecksView(d.checks)));
   need(c.taskIds.length===1&&!c.toolReceiptIds.length&&c.assetIds.length===1&&task&&a&&d&&d.attemptId===a.id&&c.id===`derived:${c.assetIds[0]}:${a.id}`&&d.assets.some(s=>s.assetId===c.assetIds[0])&&c.facts.nodeId===task.nodeId&&c.facts.outputFingerprint===d.outputFingerprint&&checksMatch,'派生候选缺同源执行与确定性校验回执');
@@ -91,7 +99,7 @@ function assertCandidateSource(run:AgentRuntimeRun,p:GoalDeliveryEvidencePacket,
 type Archived={receipt:AgentGoalSupervisorReceipt;packet:GoalDeliveryEvidencePacket;coverage:AgentGoalCoverage[]};
 const isV1DeliveryEvidence=(v:unknown):v is Record<string,unknown>=>object(v)&&v.schemaVersion===1;
 /** 只审新v1的归档映射，不解析/迁移旧coverage JSON，更不检查当前文件或重建WeakMap。 */
-export function archivedAgentGoalDeliveryCompletions(run:AgentRuntimeRun):Archived[]{
+export function archivedAgentGoalDeliveryCompletions(run:AgentRuntimeRun,mode:AgentValidationMode='historical'):Archived[]{
  const records:Archived[]=[],latestAccepted=run.goalSupervisor?.receipts.filter(r=>r.status==='accepted').slice(-1)[0]?.id;
  for(const receipt of run.goalSupervisor?.receipts??[]){if(receipt.status!=='accepted')continue;const raw=parseCompletionRaw(receipt.responseText),user=parse(receipt.request.user),advertised=user?.deliveryEvidence;
   if(run.goalSupervisor?.phase==='completed'&&receipt.id===latestAccepted&&isV1DeliveryEvidence(advertised))need(raw?.action==='complete','新版终提交缺自己的有效complete原始回包');
@@ -99,17 +107,19 @@ export function archivedAgentGoalDeliveryCompletions(run:AgentRuntimeRun):Archiv
   if(raw?.action!=='complete')continue;
   const hasNewRaw=['evidenceSchemaVersion','evidenceFingerprint','assessments'].some(k=>Object.prototype.hasOwnProperty.call(raw,k));
   if(!hasNewRaw&&!isV1DeliveryEvidence(advertised))continue;
-  need(isV1DeliveryEvidence(advertised),'新版raw缺其自己的归档请求事实表');let expanded:unknown;try{expanded=expandAgentGoalEvidenceView(advertised);}catch{throw Error('新版交付归档：完整证据视图无效');}const p=expanded as GoalDeliveryEvidencePacket;
+  need(isV1DeliveryEvidence(advertised),'新版raw缺其自己的归档请求事实表');let expanded:unknown;try{expanded=expandAgentGoalEvidenceView(advertised,agentGoalContextTextSources(run));}catch{throw Error('新版交付归档：完整证据视图无效');}const p=expanded as GoalDeliveryEvidencePacket;
   need(p.runId===run.id&&p.boardId===run.boardId&&p.conversationId===run.conversationId&&Number.isSafeInteger(p.revision)&&p.revision>=1&&p.revision<=run.revision,'归档事实表范围或版本不符');
   const resolved=materializeAgentGoalDeliveryAssessment(p,raw as unknown as GoalDeliveryEvidenceDecision);need(resolved.ready,'原始逐项语义判断未支持完整交付');if(!resolved.ready)continue;
-  for(const row of p.rows)for(const id of (raw as unknown as GoalDeliveryEvidenceDecision).assessments[row.id].candidateIds){const candidate=p.candidates.find(c=>c.id===id)!;assertCandidateSource(run,p,candidate);}
+  for(const row of p.rows)for(const id of (raw as unknown as GoalDeliveryEvidenceDecision).assessments[row.id].candidateIds){const candidate=p.candidates.find(c=>c.id===id)!;assertCandidateSource(run,p,candidate,mode);}
   records.push({receipt,packet:p,coverage:resolved.coverage});
  }
  return records;
 }
-export function validateAgentGoalDeliveryFinalization(run:AgentRuntimeRun):void{
+export function validateAgentGoalDeliveryFinalization(run:AgentRuntimeRun,mode:AgentValidationMode='current'):void{
  const records=archivedAgentGoalDeliveryCompletions(run),g=run.goalSupervisor;if(!g||g.phase!=='completed')return;
  const latest=g.receipts.filter(r=>r.status==='accepted'&&parseCompletionRaw(r.responseText)?.action==='complete').slice(-1)[0],record=records.find(r=>r.receipt.id===latest?.id);if(!record)return;
+ // 已接受的旧归档始终保留；仅本次新终提交还须符合当前派生证明。
+ if(mode==='current'){const raw=parseCompletionRaw(record.receipt.responseText) as unknown as GoalDeliveryEvidenceDecision;for(const row of record.packet.rows)for(const id of raw.assessments[row.id].candidateIds)assertCandidateSource(run,record.packet,record.packet.candidates.find(c=>c.id===id)!,mode);}
  need(run.status==='succeeded'&&record.packet.revision===run.revision&&g.round===record.receipt.round,'新版完成状态不是同修订的终提交');
  const expected=g.deliverables.filter(d=>d.required);
  need(same(record.packet.requiredIds,expected.map(d=>d.id))&&record.packet.rows.every((row,i)=>{const d=expected[i];return d&&row.title===d.title&&row.kind===d.kind&&row.sourceText===d.sourceText&&row.scope===d.scope&&row.minCount===d.minCount&&row.effectiveMinCount===(d.minCount??1);}),'终提交清单与原始完整要求不一致');

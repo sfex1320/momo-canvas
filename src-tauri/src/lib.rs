@@ -1,6 +1,7 @@
 mod store_serialization;
 mod app_shortcuts;
 mod comfy_launcher;
+mod comfy_local_read;
 mod enhance2;
 mod codex_bridge;
 mod runtime_log;
@@ -269,6 +270,8 @@ pub fn run() {
             comfy_sync::comfy_sync_scan,
             comfy_sync::comfy_sync_hash_file,
             comfy_sync::comfy_sync_read_file,
+            comfy_local_read::comfy_local_read,
+            comfy_local_read::comfy_local_read_cancel,
             comfy_sync::comfy_sync_detect_dirs,
             comfy_sync::comfy_sync_path_kind,
             comfy_sync::comfy_sync_watch,

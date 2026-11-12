@@ -29,7 +29,7 @@ export function agentGoalDecisionJsonSchema(run: AgentRuntimeRun, taskSchema: Sc
     for (let index = 1; ids.length < capacity; index++) { const id = `req-extra-${index}`; if (!existing.has(id)) ids.push(id); }
     const decompose = action('decompose', { requirements: { type: 'array', minItems: 1, maxItems: capacity, uniqueItems: true, items: { type: 'object', additionalProperties: false,
       required: ['id', 'title', 'sourceText', 'kind', 'required', 'source'], properties: { id: { type: 'string', enum: ids }, title: text(600), sourceText: sourceTextSchema(goal.originalGoal),
-        kind: { enum: ['text', 'image', 'video', 'assets', 'layout', 'delivery', 'goal'] }, minCount: { type: 'integer', minimum: 1, maximum: 120 }, scope: { enum: ['board', 'task'] }, required: { const: true }, source: { const: 'original-goal' } },
+        kind: { enum: ['text', 'image', 'video', 'audio', 'assets', 'layout', 'delivery', 'goal'] }, minCount: { type: 'integer', minimum: 1, maximum: 120 }, scope: { enum: ['board', 'task'] }, required: { const: true }, source: { const: 'original-goal' } },
     } } }, ['requirements']);
     return { type: 'object', anyOf: capacity ? [decompose, wait] : [wait] };
   }

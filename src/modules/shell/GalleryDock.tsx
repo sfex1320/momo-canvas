@@ -1,7 +1,8 @@
 /**
  * 生成记录坞 — 本次会话所有生成结果的时间线
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { notifyCanvasPanelLayout } from "../../ui/panelLayout";
 import { useReactFlow } from "@xyflow/react";
 import { useUi, toast } from "../../core/stores/uiStore";
 import { useSettings } from "../../core/stores/settingsStore";
@@ -42,6 +43,11 @@ export function GalleryDock() {
   const zen = useUi((s) => s.zen);
   const { fitView } = useReactFlow();
   const [menu, setMenu] = useState<{ x: number; y: number; id: string } | null>(null);
+
+  useEffect(() => {
+    notifyCanvasPanelLayout();
+    return notifyCanvasPanelLayout;
+  }, [open, zen]);
 
   if (!open || zen) return null;
 

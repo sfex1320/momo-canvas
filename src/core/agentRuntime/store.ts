@@ -7,6 +7,7 @@ import { validateAgentTaskDispositions, assertAgentTaskDispositionTransition } f
 import {validateAgentAudioReviewReceipts,captureAgentAudioReviewHistory,assertAgentAudioReviewHistory} from './audioReviewEvidence';
 import {validateAgentOutputRecoveryReceipts,captureAgentOutputRecoveryHistory,assertAgentOutputRecoveryHistory} from './outputRecoveryReceipts';
 import {validateAgentInputConfigurations,assertAgentInputConfigurationTransition,agentComfyConfiguration} from './inputConfiguration';
+import { validateAgentPaidRegionRequests, captureAgentPaidRegionHistory, assertAgentPaidRegionHistory } from "./paidRegionLedger";
 import { validateAgentImageRequests, captureAgentImageRequestHistory, assertAgentImageRequestHistory } from "./imageRequestLedger";
 import {validateAgentCodexReceipts,assertAgentCodexReceiptTransition} from './codexReceipt';
 import {validateAgentOutputConsumerRecords,assertAgentOutputConsumerTransition} from './outputConsumerReceipts';
@@ -24,9 +25,10 @@ import {validateAgentComfyParameterRun,assertAgentComfyParameterTransition} from
 import {validateAgentGroupInputRun,assertAgentGroupInputTransition} from './groupInputAdoption';
 import {validateAgentProjectCheckpointReceipt} from './projectCheckpoint';
 import { create } from "zustand";
-import type { AgentRuntimeRun, AgentRuntimeTask } from "../types";
+import { publishAgentRunUpdates } from "./agentRunUpdates";
+import type { AgentRuntimeRun, AgentRuntimeTask, AgentTaskDraft } from "../types";
 import { loadJSONChecked, saveJSON } from "../persist";
-import { recoverAgentRuns, validateAgentPlan, affectedAgentTasks } from "./plan";
+import { recoverAgentRuns, validateAgentPlan, affectedAgentTasks, type AgentPlanValidationOptions } from "./plan";
 import { assertAgentBibleTextAccepted, assertAgentBibleReviewSource, agentContentPolicy, agentEffectiveGoal, agentProfessionalReferences, agentRequiredTextReferences, agentTextLengthRequirement } from "./content";
 import { agentTextGenerationSchema, agentTextRepairSchema, renderAgentTextCandidate } from "../canvasTask/textContract";
 import { parseJsonLoose } from "../utils";
@@ -37,12 +39,24 @@ import { agentFingerprint } from "./models";
 import { agentTextSourceFromLedger, agentTextPatchRepairDisposition, assertAgentTextRepairRequestSource } from "./textRepairSources";
 import { validateAgentGoalRun, assertAgentGoalTransition } from "./goalPlan";
 import { validateAgentGoalLifecycle, assertAgentGoalLifecycleTransition, recoverAgentGoalLifecycleRecords } from "./goalLifecycleRecords";
+import { createAgentColdStorage } from "./coldStorage";
+import { configureAgentLedgerHost, readAgentLedgerBoards, settleAgentLedgerBoard, useAgentRunArchives } from "./boardLedger";
 
 const isolateKnownReviewRun = (run: AgentRuntimeRun) => run.localExecutionScope!==undefined || run.goalSupervisor?.enabled || run.taskDispositions !== undefined || run.knownInvalidContentReviews !== undefined || run.tasks.some(t => t.attempts.some(a => a.contentReviews?.some(v => v.status === 'unknown')));
 const FILE = "agent-runtime.json";
 export const useAgentRuns = create<{ runs: AgentRuntimeRun[]; loaded: boolean; error?: string }>(() => ({ runs: [], loaded: false }));
+useAgentRuns.subscribe(state => publishAgentRunUpdates(state.runs));
 let init: Promise<void> | undefined;
 let chain: Promise<unknown> = Promise.resolve();
+const coldStorage = createAgentColdStorage({
+  load: file => loadJSONChecked(file, "v1", { fresh: true, release: true }),
+  save: (file, value) => saveJSON(file, "v1", value, { throwOnError: true, release: true }),
+  log: message => console.info(message),
+  validate: runs => validateAgentRunRecords(runs),
+});
+const publishArchiveCounts = () => useAgentRunArchives.setState({ counts: coldStorage.counts(), runBoards: coldStorage.runBoards() });
+/** 开发诊断可查看已删除画布的记录总数，不额外加载任务正文。 */
+export const getAgentArchiveDiagnostics = () => coldStorage.diagnostics();
 const statuses = new Set(["planning", "waiting_approval", "ready", "running", "paused", "succeeded", "failed", "canceled", "needs_review"]);
 const taskStatuses = new Set(["pending", "waiting_approval", "ready", "running", "succeeded", "failed", "canceled", "blocked", "needs_review"]);
 // 原生serde_json落盘会重排对象键；比较结构值，不能把键顺序当成约束版本。
@@ -80,6 +94,15 @@ function agentRuntimePlanData(run: AgentRuntimeRun, task: AgentRuntimeTask): Age
   const { imageSlotMap: _runtimeMap, ...data } = task.data;
   return data;
 }
+function agentRuntimePlanTask(run: AgentRuntimeRun, task: AgentRuntimeTask): AgentTaskDraft {
+  const { id, goal, kind, dependsOn, inputs, agent, skills, priority } = task;
+  return { id, goal, kind, data: agentRuntimePlanData(run, task), dependsOn, inputs, agent, skills, priority };
+}
+function validateAgentRuntimePlan(run: AgentRuntimeRun, options: AgentPlanValidationOptions): void {
+  if (!run.tasks.length) return;
+  validateAgentPlan({ summary: run.summary, assumptions: run.assumptions, questions: (run.goalSupervisor ? run.questions.filter(q => !q.answer) : run.questions).map(({ id, text, options }) => ({ id, text, options })), tasks: run.tasks.map(t => agentRuntimePlanTask(run, t)) }, Object.keys(run.contextSignatures ?? {}), options);
+}
+const agentRuntimeCompletionSignature = (run: AgentRuntimeRun) => run.goalSupervisor?.phase === 'completed' ? agentFingerprint({ status: run.status, revision: run.revision, tasks: run.tasks, coverage: run.goalSupervisor.coverage, receipts: run.goalSupervisor.receipts.filter(r => r.status === 'accepted') }) : undefined;
 export function validateAgentRunRecords(value: unknown): asserts value is AgentRuntimeRun[] {
   if (!Array.isArray(value) || value.length > 200) throw Error("自主任务记录格式或数量异常，已停止写入");
   // 先界定全部参与者父链；后续单目标衔接及peer查找都不能先遍历未验证历史。
@@ -97,7 +120,7 @@ export function validateAgentRunRecords(value: unknown): asserts value is AgentR
     validateAgentTaskDispositions(r);
     validateAgentGoalContinuationWindow(r);
     validateAgentAssetHandleTransactions(r);
-    validateAgentGoalRun(r);validateAgentLocalExecutionScope(r);
+    validateAgentGoalRun(r, 'historical');validateAgentLocalExecutionScope(r);
     validateAgentGoalLifecycle(r);
     for (const value of [r.conversationId, r.sourceMessageId]) if (value !== undefined && (typeof value !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(value))) throw Error("自主任务的原对话关联无效，保留记录并停止写入");
     validateAgentStaticTextRun(r);
@@ -109,7 +132,7 @@ export function validateAgentRunRecords(value: unknown): asserts value is AgentR
     if (r.contentPolicy && JSON.stringify(ordered(r.contentPolicy)) !== JSON.stringify(ordered((()=>{const expected=agentContentPolicy(agentEffectiveGoal(r));if(r.contentPolicy!.audioTrack===undefined){const{audioTrack:_new,...legacy}=expected;return legacy;}return expected;})()))) throw Error("内容硬约束与原始目标/已答要求不一致，拒绝解除约束或采用旧快照");
     const l = r.limits;
     if (!l || !Number.isInteger(l.maxCalls) || l.maxCalls < 1 || l.maxCalls > 100 || !Number.isFinite(l.maxCost) || l.maxCost < 0 || l.maxCost > 10000 || !Number.isInteger(l.maxRetries) || l.maxRetries < 0 || l.maxRetries > 3 || !Number.isInteger(l.maxParallel) || l.maxParallel < 1 || l.maxParallel > 4 || !Number.isInteger(l.perModelParallel) || l.perModelParallel < 1 || l.perModelParallel > 2 || !Number.isFinite(l.timeoutMs) || l.timeoutMs < 1 || l.timeoutMs > 7_200_000 || typeof l.allowUnknownCost !== "boolean") throw Error("任务预算或运行限制无效");
-    if (r.tasks.length) validateAgentPlan({ summary: r.summary, assumptions: r.assumptions, questions: (r.goalSupervisor ? r.questions.filter(q => !q.answer) : r.questions).map(({ id, text, options }) => ({ id, text, options })), tasks: r.tasks.map(t => { const { id, goal, kind, dependsOn, inputs, agent, skills, priority } = t; return { id, goal, kind, data: agentRuntimePlanData(r, t), dependsOn, inputs, agent, skills, priority }; }) }, Object.keys(r.contextSignatures ?? {}));
+    validateAgentRuntimePlan(r, { mode: 'historical' });
     if (r.inputRebind) {
       const i = r.inputRebind; validateAgentInputRebindRecord(i);assertAgentInputBindingHistory(r);
       if(i.comfyReferenceTransition){const task=r.tasks.find(t=>t.id===i.taskId),expected=['committed','conflict'].includes(i.phase)?i.comfyReferenceTransition.afterConfig:i.comfyReferenceTransition.beforeTaskConfig;if(!task||agentFingerprint(agentComfyConfiguration(task.data))!==agentFingerprint(expected))throw Error('首尾图转换当前task配置与原阶段凭证不符');}
@@ -287,19 +310,27 @@ export function validateAgentRunRecords(value: unknown): asserts value is AgentR
     }
   }
   validateAgentImageRequests(value);
-  validateAgentDerivedRecords(value);
+  validateAgentPaidRegionRequests(value);
+  validateAgentDerivedRecords(value, 'historical');
 }
 export function loadAgentRuns(): Promise<void> {
   return init ??= (async () => {
-    const loaded = await loadJSONChecked<unknown>(FILE, "v1");
-    if (!loaded.ok) throw Error(`自主任务读取失败：${loaded.reason}，不会覆盖原文件`);
-    const saved = loaded.value ?? []; validateAgentRunRecords(saved);
-    useAgentRuns.setState({ runs: recoverAgentGoalLifecycleRecords(recoverAgentRuns(saved)), loaded: true, error: undefined });
-  })().catch(e => { useAgentRuns.setState({ error: String(e instanceof Error ? e.message : e) }); throw e; });
+    // 画布列表先就绪；保护模式不得把临时空列表当成用户关闭了全部画布。
+    const boards = await readAgentLedgerBoards();
+    const loaded = await loadJSONChecked<unknown>(FILE, "v1", { fresh: true, release: true });
+    let saved: unknown = loaded.ok ? loaded.value : null;
+    if (saved === null && boards && !boards.protected) saved = await coldStorage.recoverHotBackup() ?? null;
+    if (saved === null && !loaded.ok) throw Error(`自主任务读取失败：${loaded.reason}，不会覆盖原文件`);
+    saved ??= []; validateAgentRunRecords(saved);
+    const hot = await coldStorage.initialize(saved, boards);
+    publishArchiveCounts();
+    useAgentRuns.setState({ runs: recoverAgentGoalLifecycleRecords(recoverAgentRuns(hot)), loaded: true, error: undefined });
+  })().catch(e => { init = undefined; useAgentRuns.setState({ error: String(e instanceof Error ? e.message : e) }); throw e; });
 }
 export async function changeAgentRuns(update: (runs: AgentRuntimeRun[]) => AgentRuntimeRun[]): Promise<void> {
   await loadAgentRuns();
   const pending = chain.catch(() => {}).then(async () => {
+    if (useAgentRuns.getState().error) throw Error(useAgentRuns.getState().error);
     const frozenLocalScopes=useAgentRuns.getState().runs.map(r=>({id:r.id,scope:r.localExecutionScope?structuredClone(r.localExecutionScope):undefined}));
     const frozenKnownInvalidReviews=useAgentRuns.getState().runs.map(r=>({id:r.id,proofs:r.knownInvalidContentReviews?structuredClone(r.knownInvalidContentReviews):undefined,before:isolateKnownReviewRun(r)?structuredClone(r):undefined}));
     const frozenDispositions=useAgentRuns.getState().runs.map((r,i)=>frozenKnownInvalidReviews[i].before??({...r}));
@@ -308,12 +339,15 @@ export async function changeAgentRuns(update: (runs: AgentRuntimeRun[]) => Agent
     const frozenRecoveryOutputs=captureAgentOutputRecoveryHistory(useAgentRuns.getState().runs);
     const frozenImages = captureAgentImageRequestHistory(useAgentRuns.getState().runs);
     const frozenDerived = captureAgentDerivedHistory(useAgentRuns.getState().runs);
+    // 写入前冻结原规划；只有原样保留的任务可沿用历史规则，新增或改参数仍须过当前门禁。
+    const frozenPlans = useAgentRuns.getState().runs.map(r => ({ id: r.id, completion: agentRuntimeCompletionSignature(r), tasks: r.tasks.map(t => ({ id: t.id, fingerprint: agentFingerprint(agentRuntimePlanTask(r, t)) })) }));
     const frozenCodex=useAgentRuns.getState().runs.flatMap(r=>r.tasks.flatMap(t=>t.attempts.filter(a=>a.codexOriginalReceipt).map(a=>({runId:r.id,taskId:t.id,attemptId:a.id,receipt:structuredClone(a.codexOriginalReceipt!)}))));
     const frozenCheckpoints=useAgentRuns.getState().runs.map(r=>({id:r.id,receipt:r.projectCheckpoint?structuredClone(r.projectCheckpoint):undefined}));
     // 队列updater先隔离输入凭证；拒绝原地改写时不能把脏父链留在live账本。
     const frozenInputConfigurations=useAgentRuns.getState().runs.map(r=>({id:r.id,rows:r.inputConfigurationApprovals?structuredClone(r.inputConfigurationApprovals):undefined}));
     const frozenComfy=useAgentRuns.getState().runs.map(r=>({id:r.id,record:r.comfyParameterUpdate?structuredClone(r.comfyParameterUpdate):undefined}));
-    const previous = useAgentRuns.getState().runs, frozenDurations=previous.map(r=>({id:r.id,record:r.videoDurationUpdate?structuredClone(r.videoDurationUpdate):undefined})), frozenSizes=previous.map(r=>({id:r.id,record:r.imageSizeUpdate?structuredClone(r.imageSizeUpdate):undefined})), frozenSeeds=previous.map(r=>({id:r.id,record:r.seedUpdate?structuredClone(r.seedUpdate):undefined})), frozenGroups=previous.map(r=>({id:r.id,record:r.groupInputAdoption?structuredClone(r.groupInputAdoption):undefined})), frozenStatic=previous.map(r=>({id:r.id,record:r.staticTextAdoption?structuredClone(r.staticTextAdoption):undefined})), frozenPolicies=previous.map(r=>({id:r.id,policy:r.modelAdmission?structuredClone(r.modelAdmission):undefined})), frozenInputs=previous.map(r=>({id:r.id,inputRebind:r.inputRebind?structuredClone(r.inputRebind):undefined})), frozenBatches=previous.map(r=>({id:r.id,batch:r.inputRebindBatch?structuredClone(r.inputRebindBatch):undefined})), frozenReplacements=previous.map(r=>({id:r.id,replacement:r.assetReplacement?structuredClone(r.assetReplacement):undefined})), frozenPlanning=previous.map(r=>({id:r.id,receipts:r.planningReceipts?structuredClone(r.planningReceipts):undefined})), next = update(previous.map(r=>(isolateKnownReviewRun(r)||r.inputRebindBatch||r.comfyParameterUpdate)?structuredClone(r):({...r,...(r.contentPolicy?{contentPolicy:structuredClone(r.contentPolicy)}:{}),...(r.inputConfigurationApprovals?{inputConfigurationApprovals:structuredClone(r.inputConfigurationApprovals)}:{}),...(r.outputConsumerReceipts?{outputConsumerReceipts:structuredClone(r.outputConsumerReceipts)}:{}),...(r.inputRebind?{inputRebind:structuredClone(r.inputRebind)}:{}),...(r.modelAdmission?{modelAdmission:structuredClone(r.modelAdmission)}:{}),...(r.localExecutionScope?{localExecutionScope:structuredClone(r.localExecutionScope)}:{}),...(r.assetReplacement?{assetReplacement:structuredClone(r.assetReplacement)}:{}),...(r.planningReceipts?{planningReceipts:structuredClone(r.planningReceipts)}:{}),...(r.goalSupervisor?{goalSupervisor:structuredClone(r.goalSupervisor)}:{}),...(r.goalLifecycle?{goalLifecycle:structuredClone(r.goalLifecycle)}:{}),...(r.staticTextAdoption?{staticTextAdoption:structuredClone(r.staticTextAdoption)}:{}),...(r.seedUpdate?{seedUpdate:structuredClone(r.seedUpdate)}:{}),...(r.imageSizeUpdate?{imageSizeUpdate:structuredClone(r.imageSizeUpdate)}:{}),...(r.videoDurationUpdate?{videoDurationUpdate:structuredClone(r.videoDurationUpdate)}:{}),...(r.projectCheckpoint?{projectCheckpoint:structuredClone(r.projectCheckpoint)}:{}),...(r.groupInputAdoption?{groupInputAdoption:structuredClone(r.groupInputAdoption)}:{}),tasks:r.tasks.map(t=>({...t,attempts:t.attempts.map(a=>({...a,...(a.derived?{derived:structuredClone(a.derived)}:{}),...(a.imageRequests?{imageRequests:structuredClone(a.imageRequests)}:{}),...(a.codexOriginalReceipt?{codexOriginalReceipt:structuredClone(a.codexOriginalReceipt)}:{}),...(a.outputRecoveryReceipts?{outputRecoveryReceipts:structuredClone(a.outputRecoveryReceipts)}:{}),...(a.audioReviews?{audioReviews:structuredClone(a.audioReviews)}:{})})),...(t.groupInputs?{groupInputs:structuredClone(t.groupInputs)}:{}),...(t.acceptedStaticText?{acceptedStaticText:structuredClone(t.acceptedStaticText)}:{})}))})));
+    const frozenRegions = captureAgentPaidRegionHistory(useAgentRuns.getState().runs);
+    const previous = useAgentRuns.getState().runs, frozenDurations=previous.map(r=>({id:r.id,record:r.videoDurationUpdate?structuredClone(r.videoDurationUpdate):undefined})), frozenSizes=previous.map(r=>({id:r.id,record:r.imageSizeUpdate?structuredClone(r.imageSizeUpdate):undefined})), frozenSeeds=previous.map(r=>({id:r.id,record:r.seedUpdate?structuredClone(r.seedUpdate):undefined})), frozenGroups=previous.map(r=>({id:r.id,record:r.groupInputAdoption?structuredClone(r.groupInputAdoption):undefined})), frozenStatic=previous.map(r=>({id:r.id,record:r.staticTextAdoption?structuredClone(r.staticTextAdoption):undefined})), frozenPolicies=previous.map(r=>({id:r.id,policy:r.modelAdmission?structuredClone(r.modelAdmission):undefined})), frozenInputs=previous.map(r=>({id:r.id,inputRebind:r.inputRebind?structuredClone(r.inputRebind):undefined})), frozenBatches=previous.map(r=>({id:r.id,batch:r.inputRebindBatch?structuredClone(r.inputRebindBatch):undefined})), frozenReplacements=previous.map(r=>({id:r.id,replacement:r.assetReplacement?structuredClone(r.assetReplacement):undefined})), frozenPlanning=previous.map(r=>({id:r.id,receipts:r.planningReceipts?structuredClone(r.planningReceipts):undefined})), next = update(previous.map(r=>(isolateKnownReviewRun(r)||r.inputRebindBatch||r.comfyParameterUpdate)?structuredClone(r):({...r,...(r.contentPolicy?{contentPolicy:structuredClone(r.contentPolicy)}:{}),...(r.inputConfigurationApprovals?{inputConfigurationApprovals:structuredClone(r.inputConfigurationApprovals)}:{}),...(r.outputConsumerReceipts?{outputConsumerReceipts:structuredClone(r.outputConsumerReceipts)}:{}),...(r.inputRebind?{inputRebind:structuredClone(r.inputRebind)}:{}),...(r.modelAdmission?{modelAdmission:structuredClone(r.modelAdmission)}:{}),...(r.localExecutionScope?{localExecutionScope:structuredClone(r.localExecutionScope)}:{}),...(r.assetReplacement?{assetReplacement:structuredClone(r.assetReplacement)}:{}),...(r.planningReceipts?{planningReceipts:structuredClone(r.planningReceipts)}:{}),...(r.goalSupervisor?{goalSupervisor:structuredClone(r.goalSupervisor)}:{}),...(r.goalLifecycle?{goalLifecycle:structuredClone(r.goalLifecycle)}:{}),...(r.staticTextAdoption?{staticTextAdoption:structuredClone(r.staticTextAdoption)}:{}),...(r.seedUpdate?{seedUpdate:structuredClone(r.seedUpdate)}:{}),...(r.imageSizeUpdate?{imageSizeUpdate:structuredClone(r.imageSizeUpdate)}:{}),...(r.videoDurationUpdate?{videoDurationUpdate:structuredClone(r.videoDurationUpdate)}:{}),...(r.projectCheckpoint?{projectCheckpoint:structuredClone(r.projectCheckpoint)}:{}),...(r.groupInputAdoption?{groupInputAdoption:structuredClone(r.groupInputAdoption)}:{}),tasks:r.tasks.map(t=>({...t,attempts:t.attempts.map(a=>({...a,...(a.derived?{derived:structuredClone(a.derived)}:{}),...(a.regionRequest?{regionRequest:structuredClone(a.regionRequest)}:{}),...(a.imageRequests?{imageRequests:structuredClone(a.imageRequests)}:{}),...(a.codexOriginalReceipt?{codexOriginalReceipt:structuredClone(a.codexOriginalReceipt)}:{}),...(a.outputRecoveryReceipts?{outputRecoveryReceipts:structuredClone(a.outputRecoveryReceipts)}:{}),...(a.audioReviews?{audioReviews:structuredClone(a.audioReviews)}:{})})),...(t.groupInputs?{groupInputs:structuredClone(t.groupInputs)}:{}),...(t.acceptedStaticText?{acceptedStaticText:structuredClone(t.acceptedStaticText)}:{})}))})));
     for(const old of frozenLocalScopes)if(old.scope&&!next.some(r=>r.id===old.id))throw Error('已冻结本地范围的目标和调用账本不得删除');
     for(const r of next){const old=previous.find(o=>o.id===r.id);assertAgentLocalExecutionTransition(old,r,frozenLocalScopes.find(o=>o.id===r.id)?.scope);}
     for(const old of frozenDispositions){const current=next.find(r=>r.id===old.id);if(!current&&(old.taskDispositions?.length||old.assetHandleTransactions?.length))throw Error('已封存的原目标及全部旧账本不得删除');if(current){assertAgentTaskDispositionTransition(old,current);assertAgentGoalContinuationTransition(old,current);assertAgentAssetHandleTransition(old,current);}}
@@ -323,9 +357,19 @@ export async function changeAgentRuns(update: (runs: AgentRuntimeRun[]) => Agent
     assertAgentAudioReviewHistory(frozenAudioReviews,next);
     for(const old of previous){const current=next.find(r=>r.id===old.id);if(current){assertAgentGoalTransition(old.goalSupervisor,current.goalSupervisor);assertAgentGoalLifecycleTransition(old,current);}}
     validateAgentRunRecords(next);
+    for (const run of next) {
+      const old = frozenPlans.find(r => r.id === run.id);
+      const historicalTaskIds = run.tasks.filter(t => old?.tasks.some(saved => saved.id === t.id && saved.fingerprint === agentFingerprint(agentRuntimePlanTask(run, t)))).map(t => t.id);
+      validateAgentRuntimePlan(run, { historicalTaskIds });
+      if (run.goalSupervisor?.phase === 'completed' && (historicalTaskIds.length !== run.tasks.length || old?.completion !== agentRuntimeCompletionSignature(run))) validateAgentGoalRun(run);
+    }
+    // 原回执继续由不可改写守卫保护；本次新回执不能借历史读取模式绕过收紧后的枚举。
+    validateAgentDerivedRecords(next.map(run => ({ ...run, tasks: run.tasks.map(task => ({ ...task, attempts: task.attempts.filter(a => a.derived && !frozenDerived.some(old => old.runId === run.id && old.taskId === task.id && old.attemptId === a.id)) })) })));
+    assertAgentArchivedRunClaims(next);
     for(const old of frozenAudioPolicies){const r=next.find(r=>r.id===old.id);if(r&&old.audio&&(!r.contentPolicy||r.contentPolicy.source===old.source&&JSON.stringify(ordered(r.contentPolicy.audioTrack))!==JSON.stringify(ordered(old.audio))))throw Error('同一原需求的既有音轨合同不得删除或改写');}
     for(const old of frozenInputConfigurations){const r=next.find(r=>r.id===old.id);if(r)assertAgentInputConfigurationTransition(old.rows,r.inputConfigurationApprovals);}
     assertAgentImageRequestHistory(frozenImages, next);
+    assertAgentPaidRegionHistory(frozenRegions, next);
     assertAgentDerivedHistory(frozenDerived, next);
     for(const old of frozenCodex){const r=next.find(r=>r.id===old.runId);if(r)assertAgentCodexReceiptTransition(old.receipt,r.tasks.find(t=>t.id===old.taskId)?.attempts.find(a=>a.id===old.attemptId)?.codexOriginalReceipt);}
     for(const old of frozenCheckpoints){const value=next.find(r=>r.id===old.id)?.projectCheckpoint;if(old.receipt&&value){if(old.receipt.id===value.id&&JSON.stringify(ordered(old.receipt))!==JSON.stringify(ordered(value)))throw Error('既有项目检查点凭证不可原位改写');if(old.receipt.id!==value.id&&(value.createdAt<old.receipt.createdAt||value.revision<old.receipt.revision||value.callsUsed<old.receipt.callsUsed||value.elapsedMs<old.receipt.elapsedMs))throw Error('新检查点不得回退原版本、调用或累计时限');}}
@@ -370,6 +414,41 @@ export async function changeAgentRuns(update: (runs: AgentRuntimeRun[]) => Agent
 }
 export function getAgentRun(id: string): AgentRuntimeRun {
   const run = useAgentRuns.getState().runs.find(r => r.id === id);
-  if (!run) throw Error("自主任务不存在"); return run;
+  if (!run) throw Error(coldStorage.findClosedRun(id) ? "该任务所在画布已关闭，恢复画布后可查看" : "自主任务不存在"); return run;
 }
-export const changeAgentRun = (id: string, change: (run: AgentRuntimeRun) => AgentRuntimeRun) => changeAgentRuns(rs => rs.map(r => r.id === id ? { ...change(r), updatedAt: Date.now() } : r));
+export const changeAgentRun = (id: string, change: (run: AgentRuntimeRun) => AgentRuntimeRun) => changeAgentRuns(rs => {
+  // 冷任务的迟到回调不能以一次空 map 冒充已保存。
+  getAgentRun(id);
+  return rs.map(r => r.id === id ? { ...change(r), updatedAt: Date.now() } : r);
+});
+
+export function inspectAgentBoardRuns(boardId: string): { count: number; unfinished: boolean } {
+  const runs = useAgentRuns.getState().runs.filter(r => r.boardId === boardId);
+  const unfinished = runs.some(r => !["succeeded", "failed", "canceled"].includes(r.status) || r.tasks.some(t => ["running", "waiting_approval", "needs_review"].includes(t.status) || t.attempts.some(a => a.status === "submitted" || a.status === "unknown")));
+  return { count: runs.length || coldStorage.counts()[boardId] || 0, unfinished };
+}
+/** 独立于普通 updater 的串行迁移通道，原删除/冻结守卫一行不改。 */
+async function migrateAgentBoard(boardId: string, restore: boolean, deleted: boolean): Promise<void> {
+  await loadAgentRuns();
+  // 先结算被关闭画布的在途工作，才能冻结最后一份调用和花费记录。
+  if (!restore) await settleAgentLedgerBoard(boardId);
+  const pending = chain.catch(() => {}).then(async () => {
+    try {
+      if (useAgentRuns.getState().error) throw Error(useAgentRuns.getState().error);
+      const previous = useAgentRuns.getState().runs;
+      const next = restore ? await coldStorage.restore(previous, boardId) : await coldStorage.archive(previous, boardId, deleted);
+      useAgentRuns.setState({ runs: next });
+      publishArchiveCounts();
+    } catch (error) {
+      // 可能已经完成某个持久化阶段；阻止旧内存状态再覆盖磁盘，重试先读回对账。
+      init = undefined;
+      useAgentRuns.setState({ error: error instanceof Error ? error.message : String(error) });
+      throw error;
+    }
+  });
+  chain = pending; await pending;
+}
+export const archiveAgentBoardRuns = (boardId: string, deleted = false) => migrateAgentBoard(boardId, false, deleted);
+export const restoreAgentBoardRuns = (boardId: string) => migrateAgentBoard(boardId, true, false);
+export function assertAgentArchivedRunClaims(runs: AgentRuntimeRun[]): void { coldStorage.assertHotClaims(runs); }
+configureAgentLedgerHost({ load: loadAgentRuns, inspect: inspectAgentBoardRuns, archive: archiveAgentBoardRuns, restore: restoreAgentBoardRuns });

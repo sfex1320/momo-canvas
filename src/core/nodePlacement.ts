@@ -31,7 +31,7 @@ export function estimateNodeSize(node: Pick<PlacementNode, "type" | "data" | "me
   const data = node.data ?? {};
   const dims = data.dims as { w: number; h: number } | undefined;
   const tile = data.storyTile ? data.tileSize as { w: number; h: number } | undefined : undefined;
-  const media = ["image", "imageGen", "video", "videoGen", "comfy", "enhanceLocal"].includes(kind);
+  const media = ["image", "imageGen", "video", "videoGen", "comfy", "enhanceLocal", "imageEdit", "videoEnhance"].includes(kind);
   const width = positive(node.measured?.width) ? node.measured.width
     : positive(node.width) ? node.width : positive(Number(node.style?.width)) ? Number(node.style?.width)
     : tile?.w || (media ? mediaNodeWidth(dims, widths[kind] ?? 330) : widths[kind] ?? 330);

@@ -1,3 +1,5 @@
+import { isAgentMultiStage, agentMultiRequestCount } from './multiStepPolicy';
+import { getAgentDerivedCapability, agentDerivedCostClass, agentDerivedRequirements, isAgentPaidImageTask } from './derivedCapabilities/index';
 import { isAgentDerivedKind } from "./derivedTask";
 import { imageCountCapability, requireImageCount } from "../imageCount";
 import { imageTierControl } from "../imageTierControls";
@@ -22,12 +24,12 @@ export function safeAgentText(value: string, max = 12000): string {
   return text.replace(/(Bearer\s+)[A-Za-z0-9._~+/=-]{8,}/gi, "$1***").replace(/\bsk-[A-Za-z0-9_-]{10,}/g, "sk-***");
 }
 /** 只给规划器已有配置的估算依据；不改变执行预算或把套餐/本地协议当作API免费。 */
-function modelCostEstimate(role: "chat" | "image" | "video", card: { protocol: string; model: string }) {
+function modelCostEstimate(role: "chat" | "image" | "video" | "audio", card: { protocol: string; model: string }) {
   const billing = card.protocol === "codex" ? "subscription" : ["ollama", "llamacpp"].includes(card.protocol) ? "local-protocol" : "api";
   const price = billing === "api" ? unitPriceFor(card.model) : undefined;
   const rate = (value: unknown) => typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
   const unitPrices = role === "image" ? { perImage: rate(price?.perImage) } : role === "video" ? { perVideoSec: rate(price?.perVideoSec) }
-    : { perIn1K: rate(price?.perIn1K), perOut1K: rate(price?.perOut1K) };
+    : role === "audio" ? { perAudioSec: rate(price?.perAudioSec) } : { perIn1K: rate(price?.perIn1K), perOut1K: rate(price?.perOut1K) };
   const values = Object.values(unitPrices), known = values.filter(v => v !== null).length;
   return { billing, currency: "CNY" as const, unitPrices,
     completeness: billing !== "api" ? "not-api-priced" : known === values.length ? "complete" : known ? "partial" : "unknown",
@@ -37,7 +39,7 @@ function modelCostEstimate(role: "chat" | "image" | "video", card: { protocol: s
       ? "共享套餐额度，套餐成本未知，不代表API免费。" : "本地协议仅标识调用方式，资源费用未折算为API人民币单价。" };
 }
 export function agentModelRegistry() {
-  return (["chat", "image", "video"] as const).flatMap(role => providersOfRole(role).flatMap(p => p.models[role]!.models.map(name => {
+  return (["chat", "image", "video", "audio"] as const).flatMap(role => providersOfRole(role).flatMap(p => p.models[role]!.models.map(name => {
     const c = flattenCard(p, role, name)!;
     return { key: modelKey(c.id, c.model), role, name: `${c.name} · ${c.model}`, protocol: c.protocol,
       imageCount: role === "image" ? imageCountCapability(c, useSettings.getState().settings.customProtocols?.find(p => `custom:${p.id}` === c.protocol)) : undefined,
@@ -65,7 +67,7 @@ export function agentPlanningModelContext(registry: Readonly<ReturnType<typeof a
       tiers: tiers.map(({ intent, patch, ...presentation }) => ({ intent, patch: { ...patch }, presentation: share(tierPresentations, presentation) })) } };
   });
   return { models, modelContextLegend: { costContexts, imageRequestContexts, tierPresentations,
-    units: { currency: "CNY", perImage: "CNY/张", perVideoSec: "CNY/秒视频", perIn1K: "CNY/千输入Token", perOut1K: "CNY/千输出Token" },
+    units: { currency: "CNY", perImage: "CNY/张", perVideoSec: "CNY/秒视频", ...(registry.some(r => r.role === "audio") ? { perAudioSec: "CNY/秒音频" } : {}), perIn1K: "CNY/千输入Token", perOut1K: "CNY/千输出Token" },
     references: "costEstimate.context索引costContexts；imageRequestTiers.context索引imageRequestContexts；tiers[].presentation索引tierPresentations。共享记录只适用于引用它的模型。",
     constraints: "这些记录仅为已有配置和请求构造依据，不是调用授权；null保持未知，不将部分单价当完整报价。费用、规格与输出未验证，执行仍受原模型锁、预算及实际协议检查。" } };
 }
@@ -98,27 +100,46 @@ export function freezeAgentModel(task: Pick<AgentRuntimeTask, "kind" | "data">, 
     if (task.kind !== "llmText" || task.data.op !== "custom" || !isAgentLocalTextModel(card)) throw Error("本轮自动选择仅支持回环本地纯文字custom正文，未切换到备用服务");
     return { ...task.data, modelId: routedKey };
   }
-  const role = task.kind === "llmText" ? "chat" : task.kind === "imageGen" ? "image" : task.kind === "videoGen" ? "video" : undefined;
+  const role = task.kind === "llmText" ? "chat" : task.kind === "imageGen" ? "image" : task.kind === "videoGen" ? "video" : isAgentPaidImageTask(task.kind, task.data) || isAgentMultiStage(task.kind) && agentDerivedCostClass(task.kind, task.data) !== "free-local" ? "image" : getAgentDerivedCapability(task.kind)?.modelRole ?? (agentDerivedCostClass(task.kind, task.data) === "chat" ? "chat" : undefined);
   if (!role) return task.data;
-  const prefs = useAgent.getState(), preferred = role === "chat" ? prefs.modelId : role === "image" ? prefs.imageModelId : prefs.videoModelId;
-  if (preferred && task.data.modelId) {
+  if (role === "audio" && !task.data.modelId && !providersOfRole("audio").length) return { ...task.data, modelId: undefined };
+  const selectedData = task.kind === "enhanceLocal" && task.data.engine === "model" ? { ...task.data, modelId: task.data.modelId || task.data.imageModelId || undefined } : task.data;
+  if (task.data.modelId && task.data.imageModelId && task.data.modelId !== task.data.imageModelId) throw Error("绘画模型选择不一致，请重新规划");
+  const prefs = useAgent.getState(), preferred = role === "chat" ? prefs.modelId : role === "image" ? prefs.imageModelId : role === "video" ? prefs.videoModelId : undefined;
+  if (preferred && selectedData.modelId) {
     const selected = exactAgentModel(role, preferred);
-    if (task.data.modelId !== modelKey(selected.id, selected.model)) throw Error("助手已指定该角色模型，规划不能覆盖；请先在模型选择器调整");
+    if (selectedData.modelId !== modelKey(selected.id, selected.model)) throw Error("助手已指定该角色模型，规划不能覆盖；请先在模型选择器调整");
   }
-  const card = exactAgentModel(role, task.data.modelId as string | undefined ?? preferred);
-  return { ...task.data, modelId: modelKey(card.id, card.model), ...(task.kind === "imageGen" ? { count: requireImageCount(card, task.data.count, useSettings.getState().settings.customProtocols?.find(p => `custom:${p.id}` === card.protocol)) } : {}) };
+  const card = exactAgentModel(role, selectedData.modelId as string | undefined ?? preferred);
+  const keyword = task.kind === "imageEdit" && ["inpaint", "textEdit"].includes(String(task.data.operation)) && typeof task.data.keyword === "string";
+  const regionCard = keyword ? exactAgentModel("chat", task.data.regionModelId as string | undefined ?? prefs.modelId) : undefined;
+  if (regionCard && prefs.modelId && modelKey(regionCard.id, regionCard.model) !== prefs.modelId) throw Error("目标定位须沿用助手已选的识图模型，不能另换服务商");
+  if (regionCard && !chatCaps(regionCard).vision) throw Error("当前对话模型不支持识图，请先选择支持识图的模型");
+  return { ...selectedData, modelId: modelKey(card.id, card.model), ...(regionCard ? { regionModelId: modelKey(regionCard.id, regionCard.model) } : {}), ...(task.kind === "enhanceLocal" ? { imageModelId: modelKey(card.id, card.model) } : {}), ...(task.kind === "imageGen" ? { count: requireImageCount(card, task.data.count, useSettings.getState().settings.customProtocols?.find(p => `custom:${p.id}` === card.protocol)) } : {}) };
 }
 export function inspectAgentModel(task: AgentRuntimeTask) {
   if (task.kind === "prompt" || task.kind === "note") return { resource: "local-text", estimatedCost: 0, subscription: false };
-  if (isAgentDerivedKind(task.kind)) return { resource: task.kind === 'vectorize' || task.data.engine === 'vector' ? 'local-cpu' : 'local-gpu', estimatedCost: 0, subscription: false, model: task.kind === 'enhanceLocal' ? String(task.data.engine ?? 'local') : 'vectorize', ...(task.data.engine === 'seedvr' ? { admissionIdentity: comfyAdmissionIdentity() } : {}) };
+  if (isAgentDerivedKind(task.kind) && agentDerivedCostClass(task.kind, task.data) === 'free-local') return { resource: task.kind === 'parts' || task.kind === 'vectorize' || task.kind === 'imageEdit' && ['crop','resize','gridSplit'].includes(String(task.data.operation)) || task.data.engine === 'vector' ? 'local-cpu' : 'local-gpu', estimatedCost: 0, subscription: false, model: task.kind === 'enhanceLocal' ? String(task.data.engine ?? 'local') : task.kind === 'imageEdit' ? String(task.data.operation) : task.kind, ...(agentDerivedRequirements(task.kind, task.data).includes('seedvr') ? { admissionIdentity: comfyAdmissionIdentity() } : {}) };
   if (task.kind === "comfy") return { resource: "local-gpu", estimatedCost: 0, subscription: false, model: `comfy:${task.data.templateId}`, admissionIdentity: comfyAdmissionIdentity() };
-  const role = task.kind === "llmText" ? "chat" : task.kind === "imageGen" ? "image" : "video";
+  const role = task.kind === "llmText" ? "chat" : task.kind === "imageGen" ? "image" : task.kind === "videoGen" ? "video" : isAgentPaidImageTask(task.kind, task.data) || isAgentMultiStage(task.kind) ? "image" : getAgentDerivedCapability(task.kind)?.modelRole ?? (agentDerivedCostClass(task.kind, task.data) === "chat" ? "chat" : "video");
+  if (role === "audio" && !providersOfRole("audio").length) throw Error("设置 → 模型配置里添加音频模型");
   const card = exactAgentModel(role, task.data.modelId as string), price = unitPriceFor(card.model);
-  const imageCount = role === "image" ? requireImageCount(card, task.data.count, useSettings.getState().settings.customProtocols?.find(p => `custom:${p.id}` === card.protocol)) : 1;
+  const multi = isAgentMultiStage(task.kind), multiCount = multi ? agentMultiRequestCount(task.kind, task.data) : undefined;
+  if (multiCount === 0) return { resource: "local-cpu", estimatedCost: 0, subscription: false, model: "原像素拆件", imageRequestCount: 0 };
+  const imageCount = multi ? multiCount! : role === "image" ? requireImageCount(card, task.kind === "imageGen" ? task.data.count : 1, useSettings.getState().settings.customProtocols?.find(p => `custom:${p.id}` === card.protocol)) : 1;
+  if (multi) requireImageCount(card, 1, useSettings.getState().settings.customProtocols?.find(p => `custom:${p.id}` === card.protocol));
   const local = card.protocol === "ollama" || card.protocol === "llamacpp";
-  const subscription = card.protocol === "codex", known = role === "image" ? price.perImage !== undefined : role === "video" ? price.perVideoSec !== undefined : false;
-  const estimatedCost = local ? 0 : known ? estimateCost(card.model, role === "image" ? { images: imageCount } : { videoSec: Number(task.data.duration) }) : null;
+  const subscription = card.protocol === "codex", known = role === "image" ? price.perImage !== undefined : role === "video" ? price.perVideoSec !== undefined : role === "audio" ? price.perAudioSec !== undefined : false;
+  const estimatedCost = local ? 0 : known ? estimateCost(card.model, role === "image" ? { images: imageCount } : role === "audio" ? { audioSec: Math.max(1, Math.round(String(task.data.text ?? "").length / 5)) } : { videoSec: Number(task.data.duration) }) : null;
+  const keyword = task.kind === "imageEdit" && ["inpaint", "textEdit"].includes(String(task.data.operation)) && typeof task.data.keyword === "string";
+  const regionCard = keyword ? exactAgentModel("chat", task.data.regionModelId as string) : undefined;
+  if (keyword && (!task.data.regionModelId || !regionCard || !chatCaps(regionCard).vision)) throw Error("关键词定位缺少本次已冻结的识图模型");
+  const region = regionCard ? { modelId: modelKey(regionCard.id, regionCard.model), estimatedCost: ["ollama", "llamacpp"].includes(regionCard.protocol) ? 0 : null, subscription: regionCard.protocol === "codex", admissionIdentity: agentModelAdmissionIdentity("chat", task.data.regionModelId as string) } : undefined;
   const gate = budgetGate(estimatedCost ?? 0, "自主任务", subscription ? { billing: "subscription" } : undefined);
   if (gate.block) throw Error(gate.block);
-  return { resource: local ? "local-gpu" : modelKey(card.id, card.model), estimatedCost, subscription, model: `${card.name} · ${card.model}`, admissionIdentity: agentModelAdmissionIdentity(role, task.data.modelId as string) };
+  if (region) {
+    const regionGate = budgetGate(region.estimatedCost ?? 0, "编辑区域定位", region.subscription ? { billing: "subscription" } : undefined);
+    if (regionGate.block) throw Error(regionGate.block);
+  }
+  return { resource: local ? "local-gpu" : modelKey(card.id, card.model), estimatedCost, subscription, ...(region ? { region } : {}), ...(multi ? { imageRequestCount: multiCount } : {}), model: `${card.name} · ${card.model}`, admissionIdentity: agentModelAdmissionIdentity(role, task.data.modelId as string) };
 }

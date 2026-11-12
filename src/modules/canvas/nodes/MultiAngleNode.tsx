@@ -28,6 +28,8 @@ const foregroundOptions = [{value:"树叶",label:"树叶",icon:<IcLeaf size={14}
 
 export const MultiAngleNode = memo(function MultiAngleNode({ id, data, selected }: NodeProps) {
   const d = data as MultiAngleData;
+  const summary = typeof data.agentSummary === "string" ? data.agentSummary : undefined;
+  const detail = typeof data.reportDetail === "string" ? data.reportDetail : undefined;
   const upd = useBoard((s) => s.updateData);
   const inputVersion = useBoardInputVersion(useBoard,id);
   const edges = useBoard((s) => s.edges);
@@ -173,6 +175,9 @@ export const MultiAngleNode = memo(function MultiAngleNode({ id, data, selected 
                 <span>正在移动机位重拍…</span>
               </div>
             ) : null}
+            {summary ? <div className="enh-report" aria-label="图片处理说明">{summary}</div> : null}
+            {summary ? <p className="gp-hint">使用已选绘画模型，原图保留；生成新结果会按次计费。</p> : null}
+            {detail ? <details className="nodrag nowheel"><summary className="gp-hint">详细记录</summary><p className="gp-hint">{detail}</p></details> : null}
             {running && main ? (
               <div className="progress-line">
                 <IcLoading size={14} />

@@ -11,9 +11,9 @@ const STATUS = { awaiting_review: "待审阅", running: "运行中", done: "完�
 function processingResultSummary(result: unknown) {
   if (!result || typeof result !== "object") return "";
   const value = result as Record<string, unknown>;
-  if (value.type !== "enhanceLocal" && value.type !== "vectorize") return "";
+  if (!["enhanceLocal", "vectorize", "imageEdit", "videoEnhance"].includes(String(value.type))) return "";
   const dimensions = value.dimensions as { width?: number; height?: number } | undefined;
-  return [value.type === "vectorize" ? "已生成 SVG 资产" : "已生成放大图片",
+  return [value.type === "vectorize" ? "已生成 SVG 资产" : value.type === "imageEdit" ? "已完成图片编辑" : value.type === "videoEnhance" ? "已完成视频放大" : "已生成放大图片",
     dimensions?.width && dimensions.height ? `实际尺寸 ${dimensions.width}×${dimensions.height}` : "",
     typeof value.report === "string" ? value.report : ""].filter(Boolean).join(" · ");
 }
@@ -43,7 +43,7 @@ export function LocalMcpCard() {
   const statusBadge = <span className={`set-badge ${runtime.state === "running" ? "ok" : runtime.state === "error" ? "warn" : "dim"}`}>{runtime.state === "running" ? `${runtime.info?.toolCount ?? 0} 个工具 · 已就绪` : runtime.state === "starting" ? "启动中" : runtime.state === "error" ? "启动失败" : runtime.state === "unavailable" ? "需桌面版" : "已关闭"}</span>;
   return <SetCard title="本机 MCP 服务" badge={statusBadge} className="local-mcp-card"
     desc="让同一台电脑上的外部 Agent 连接 MOMO：开启服务 → 复制连接指令 → 粘贴给 Agent。"
-    help="开启后复制连接指令，交给同一台电脑上的 Agent 帮你添加 MCP；也可以在客户端的 MCP 设置里粘贴专用配置。若客户端需要刷新或重开会话，按其提示完成。独立连接密钥由软件填写，无需模型 API 密钥。支持本地放大与智能矢量，需连接图片；SeedVR2 需要本机 ComfyUI，付费方式需在 MOMO 内手动运行。写入和生成须在这里审阅，既有预算仍然生效；关闭会取消本轮外部任务，重启后不自动续跑。">
+    help="开启后复制连接指令，交给同一台电脑上的 Agent 帮你添加 MCP；也可以在客户端的 MCP 设置里粘贴专用配置。若客户端需要刷新或重开会话，按其提示完成。独立连接密钥由软件填写，无需模型 API 密钥。支持本地放大、智能矢量、图片裁剪、改尺寸、切图、抠图和视频放大；抠图需本机 SAM，并使用识图对话模型计费；视频放大需本机 ComfyUI 和 SeedVR2。付费模型重绘需在 MOMO 内手动运行。写入和生成须在这里审阅，既有预算仍然生效；关闭会取消本轮外部任务，重启后不自动续跑。">
     <SetRow label="允许外部 Agent 连接">
       <Switch label="允许外部 Agent 连接" on={mcp.localServer.enabled} onChange={enabled => update("mcp", { ...mcp, localServer: { ...mcp.localServer, enabled } })} />
     </SetRow>

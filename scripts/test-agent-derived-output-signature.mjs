@@ -15,6 +15,7 @@ const declaration = name => {
 };
 const contents = `
 import { agentFingerprint } from './src/core/agentRuntime/fingerprint';
+import { agentTaskNodeKind, isAgentMultiStage } from './src/core/agentRuntime/multiStepPolicy';
 import { AGENT_DERIVED_OUTPUT_KEYS, isAgentDerivedKind, assertAgentDerivedFactorTarget } from './src/core/agentRuntime/derivedTask';
 import { agentDerivedNodeOutputFingerprint } from './src/core/agentRuntime/derivedQuality';
 const useBoard = { getState: () => globalThis.__derivedSignature.board };

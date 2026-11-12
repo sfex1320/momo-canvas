@@ -1,3 +1,5 @@
+import { agentEnhanceDeliverableRequirements, agentEnhanceTaskSatisfies, agentEnhanceRequirementCorrection } from './enhanceRequirementEvidence';
+import { agentDerivedOutputKind, getAgentDerivedCapability, isAgentPaidImageTask } from './derivedCapabilities/index';
 import { isAgentDerivedKind } from "./derivedTask";
 import { agentDerivedEvidenceCurrent } from "./derivedQuality";
 import {assertAgentLocalExecutionTasks,agentLocalExecutionKindAllowed,agentLocalExecutionHasImageProof} from './localExecutionScope';
@@ -6,6 +8,7 @@ import {validateAgentGoalDeliveryFinalization,preserveUnfinishedAgentGoalDeliver
 import {isAgentTaskDisposed,assertAgentTaskDispositionClosed} from './taskDisposition';
 import type { AgentGoalCoverage, AgentGoalDeliverable, AgentGoalSupervisorState, AgentRuntimeRun, AgentRuntimeTask, AgentTaskDraft } from "../types";
 import { validateAgentPlan } from "./plan";
+import type { AgentValidationMode } from './validationMode';
 import { expectedReusedAssetKind, isExactReuseRequirement, readReusedAssetReceipt } from './reusedAssetEvidence';
 import { assertAgentGoalPreflightTransition, validateAgentGoalPreflightReconciliations, assertAgentGoalToolPreflightTransition, validateAgentGoalToolPreflightReconciliations } from './goalPreflight';
 import { AGENT_GOAL_INTERRUPTED_UNKNOWN_STOP_REASON, agentGoalHasPendingReceipt } from './goalResume';
@@ -15,6 +18,7 @@ import {agentTextContract,agentTextExplanationContract} from './content';
 import {agentTextSourceFromLedger,assertAgentTextPatchAccepted} from './textRepairSources';
 import {agentFingerprint as fp} from './fingerprint';
 import {agentContentReviewHasPendingResult} from './knownInvalidContentReview';
+import { assertAgentGoalUserSource } from './goalSource';
 
 const text = (value: unknown, max = 1200) => typeof value === "string" && !!value.trim() && value.length <= max && !/data:[^;]+;base64,/i.test(value);
 const clone = <T,>(value: T): T => structuredClone(value);
@@ -29,6 +33,7 @@ export function agentGoalProhibitedKinds(goal: string): Set<string> {
     const mediaAction = `${prohibition}(?:生成|制作|绘制|产出|交付|输出|生图)`;
     if (new RegExp(`${mediaAction}[^，,。；;\\n]{0,30}(?:图片|图像|海报|参考图)|${prohibition}生图`).test(clause)) result.add("image");
     if (new RegExp(`${mediaAction}[^，,。；;\\n]{0,30}(?:视频|影片|短片|成片)`).test(clause)) result.add("video");
+    if (new RegExp(`${mediaAction}[^，,。；;\\n]{0,30}(?:音频|配音|旁白|音乐|音效)`).test(clause)) result.add("audio");
     if (new RegExp(`${prohibition}(?:调整|改变|重排|整理|移动)[^，,。；;\\n]{0,20}(?:布局|排版|画布|节点)|${prohibition}(?:排版|布局)`).test(clause)) result.add("layout");
   }
   return result;
@@ -37,7 +42,7 @@ export function assertAgentGoalTaskScope(run: Pick<AgentRuntimeRun, "goal" | "qu
   const prohibited = agentGoalProhibitedKinds([run.localExecutionScope?.originalGoal??run.goal, ...run.questions.filter(q => q.answer).map(q => q.answer!)].join("\n"));
   if(tasks.some(t=>!agentLocalExecutionKindAllowed(run,t.kind)))throw Error('本目标不允许该生成种类');
   if(run.localExecutionScope)for(const t of tasks.filter(t=>t.data))assertAgentLocalExecutionTasks(run,[t as Pick<AgentTaskDraft,'kind'|'data'>]);
-  if (tasks.some(t => t.kind === "imageGen" && prohibited.has("image") || t.kind === "videoGen" && prohibited.has("video") || t.kind === "comfy" && (prohibited.has("image") || prohibited.has("video")&&!agentLocalExecutionHasImageProof(run)) || isAgentDerivedKind(t.kind) && prohibited.has("image") && prohibited.has("video"))) throw Error("原目标或真实补答明确禁止该媒体生成，未规划、落图或提交");
+  if (tasks.some(t => (isAgentPaidImageTask(t.kind, t.data ?? {}) || getAgentDerivedCapability(t.kind)?.multiStage && getAgentDerivedCapability(t.kind)?.costClass === "paid") && prohibited.has("image") || t.kind === "imageGen" && prohibited.has("image") || t.kind === "videoGen" && prohibited.has("video") || t.kind === "comfy" && (prohibited.has("image") || prohibited.has("video")&&!agentLocalExecutionHasImageProof(run)) || isAgentDerivedKind(t.kind) && (agentDerivedOutputKind(t.kind) === "audio" ? prohibited.has("audio") : prohibited.has("image") && prohibited.has("video")))) throw Error("原目标或真实补答明确禁止该媒体生成，未规划、落图或提交");
 }
 
 /** 本地提取原文中可核对的下限；语义拆解另由首轮总控冻结，二者取并集。 */
@@ -54,17 +59,19 @@ export function inferAgentGoalDeliverables(goal: string): AgentGoalDeliverable[]
   const count = (fragment: string, unit: RegExp) => { const m = fragment.match(unit); if (!m) return 1; return Number(m[1]) || cn[m[1]] || 1; };
   for (const [index, clause] of positive.entries()) {
     if (/图片|图像|海报|关键帧|参考图|生图|张.*图/.test(clause) && /生成|制作|绘制|画|设计|产出|提供|交付|生图/.test(clause)) add(rows.some(r => r.kind === "image") ? `images-${index}` : "images", clause, "image", clause, count(clause, /([0-9]+|[一二两三四五六七八九十])\s*(?:张|幅|个|套)/));
-    if (/放大|矢量化|转(?:为|成)?矢量/.test(clause)) add(`derived-${index}`, clause, "image", clause);
+    if (/放大|矢量化|转(?:为|成)?矢量|裁剪|切图|抠图|改尺寸|调整尺寸/.test(clause)) add(`derived-${index}`, clause, /视频|影片|短片|成片/.test(clause) || /视频|影片|短片/.test(goal) && !/图片|图像|海报/.test(goal) ? "video" : "image", clause);
     if (/视频|影片|短片|成片/.test(clause) && /生成|制作|合成|导出|提供|交付|剪辑/.test(clause)) add(rows.some(r => r.kind === "video") ? `videos-${index}` : "videos", clause, "video", clause, count(clause, /([0-9]+|[一二两三四五六七八九十])\s*(?:段|个|条|部)/));
+    if (/音频|朗读|配音|旁白|音乐|音效/.test(clause) && /生成|制作|合成|朗读|交付|输出/.test(clause) && !/视频|影片|短片|成片/.test(clause)) add(`audio-${index}`, clause, "audio", clause);
     if (/排版|整理.*画布|布局|画布.*整理/.test(clause)) add(`layout-${index}`, clause, "layout", clause, 1, /整个画布|全画布|全部画布/.test(clause) ? "board" : "task");
   }
   add("delivery", "真实产物和原图库交付记录", "delivery", goal);
   return rows;
 }
 
-export function createAgentGoalState(goal: string, modelKey: string, modelsSignature: string, now = Date.now()): AgentGoalSupervisorState {
+export function createAgentGoalState(goal: string, modelKey: string, modelsSignature: string, now = Date.now(), originalUserGoal?: string): AgentGoalSupervisorState {
   if (!text(goal, 12000) || !text(modelKey, 256) || !text(modelsSignature, 256)) throw Error("持久目标的原文、模型或版本无效");
-  return { schemaVersion: 1, enabled: true, originalGoal: goal, phase: "ready", round: 0, maxRounds: 16,
+  if (originalUserGoal !== undefined) assertAgentGoalUserSource(goal, originalUserGoal);
+  return { schemaVersion: 1, enabled: true, originalGoal: goal, ...(originalUserGoal !== undefined ? { originalUserGoal } : {}), phase: "ready", round: 0, maxRounds: 16,
     modelKey, modelsSignature, autoResume: true, deliverables: inferAgentGoalDeliverables(goal), receipts: [], toolReceipts: [], coverage: [], reworkCount: 0, reworkedTaskIds: [], createdAt: now, updatedAt: now };
 }
 
@@ -72,7 +79,7 @@ export function freezeAgentGoalManifest(run: AgentRuntimeRun, requirements: Agen
   const goal = run.goalSupervisor!;
   if (goal.manifestFrozen || !Array.isArray(requirements) || !requirements.length || requirements.length > 16) throw Error("需求清单须在首轮一次冻结");
   const rows = requirements.map(row => {
-    if (!row || !/^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(row.id) || !text(row.title, 600) || !text(row.sourceText, 12000) || !goal.originalGoal.includes(row.sourceText) || !["text", "image", "video", "assets", "layout", "delivery", "goal"].includes(row.kind) || row.minCount !== undefined && (!Number.isInteger(row.minCount) || row.minCount < 1 || row.minCount > 120) || row.scope !== undefined && !["board", "task"].includes(row.scope)) throw Error("需求条目必须绑定原文来源、真实种类和有界数量");
+    if (!row || !/^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(row.id) || !text(row.title, 600) || !text(row.sourceText, 12000) || !goal.originalGoal.includes(row.sourceText) || !["text", "image", "video", "audio", "assets", "layout", "delivery", "goal"].includes(row.kind) || row.minCount !== undefined && (!Number.isInteger(row.minCount) || row.minCount < 1 || row.minCount > 120) || row.scope !== undefined && !["board", "task"].includes(row.scope)) throw Error("需求条目必须绑定原文来源、真实种类和有界数量");
     return { ...row, source: "original-goal" as const, required: true as const };
   });
   if (rows.some(row => agentGoalProhibitedKinds(run.localExecutionScope?.originalGoal??goal.originalGoal).has(row.kind) && !(row.kind === 'image' && isExactReuseRequirement(row.sourceText ?? '')))) throw Error("不能把原目标明确禁止的生成或布局冻结为必交付项");
@@ -118,7 +125,7 @@ export function appendAgentGoalPlan(run: AgentRuntimeRun, drafts: AgentTaskDraft
   assertAgentGoalTaskScope(run, drafts);
   if (!Array.isArray(drafts) || !drafts.length || drafts.length > 8 || run.tasks.length + drafts.length > 32) throw Error("每次续批追加1–8项，原目标总计最多32项");
   const existing = run.tasks.map(t => { const { id, goal, kind, data, dependsOn, inputs, agent, skills, priority } = t; return { id, goal, kind, data, dependsOn, inputs, agent, skills, priority }; });
-  validateAgentPlan({ summary: "持久目标安全增量", assumptions: [], questions: [], tasks: [...existing, ...drafts] }, contextIds);
+  validateAgentPlan({ summary: "持久目标安全增量", assumptions: [], questions: [], tasks: [...existing, ...drafts] }, contextIds, { historicalTaskIds: existing.map(t => t.id) });
   assertGoalAppendPolicy(run,drafts);
   const oldIds = new Set(run.tasks.map(t => t.id));
   const tasks=[...run.tasks, ...drafts.filter(t => !oldIds.has(t.id)).map(t => ({ ...clone(t), nodeId: `${run.id}_${t.id}`, status: "pending" as const, attempts: [], outputAssetIds: [], quality: [] }))];
@@ -144,10 +151,11 @@ function layoutApplyEvidence(run:AgentRuntimeRun,r:NonNullable<AgentGoalSupervis
 }
 
 /** 本地只核对结构覆盖和真实执行证据；语义/视觉质量仍由后续质量模块审查。 */
-export function verifyAgentGoalCompletion(run: AgentRuntimeRun, coverage: AgentGoalCoverage[]): { ok: boolean; reason?: string } {
+export function verifyAgentGoalCompletion(run: AgentRuntimeRun, coverage: AgentGoalCoverage[], mode: AgentValidationMode = 'current'): { ok: boolean; reason?: string } {
   const goal = run.goalSupervisor;
   if (!goal?.enabled) return { ok: false, reason: "旧run没有持久目标总控，不改写原完成语义" };
   if (!goal.manifestFrozen) return { ok: false, reason: "原始目标需求清单尚未完成语义拆解与冻结" };
+  if (run.tasks.some(t => !isAgentTaskDisposed(run,t.id) && (t.kind === 'videoDub' || t.kind === 'sceneComposite' || t.kind === 'imageEdit' && t.data.operation === 'mark') && (t.manualMedia?.status !== 'completed' || t.status !== 'succeeded'))) return { ok: false, reason: '仍有人工操作未完成或未核对实际结果，不能完成目标' };
   if (!Array.isArray(coverage) || !coverage.length) return { ok: false, reason: "交付清单没有覆盖证据，不能完成" };
   const required = goal.deliverables.filter(d => d.required);
   const ids = new Set(coverage.map(c => c.deliverableId));
@@ -162,17 +170,20 @@ export function verifyAgentGoalCompletion(run: AgentRuntimeRun, coverage: AgentG
     if (!row.taskIds.length && !(overall && reused.length || ['assets', 'image'].includes(requirement.kind ?? '') && exactReuse && reused.length || requirement.kind === 'layout' && (reused.length||referencedLayout))) return { ok: false, reason: '交付条目缺少真实任务、明确原样复用或真实排版采用回执' };
     if(row.taskIds.some(id=>isAgentTaskDisposed(run,id)))return{ok:false,reason:"永久封存任务不能采用为交付证据"};
     const tasks = row.taskIds.map(id => run.tasks.find(t => t.id === id));
-    if (tasks.some(t => t && isAgentDerivedKind(t.kind) && !agentDerivedEvidenceCurrent(run, t))) return { ok: false, reason: "派生交付缺少当前同源确定性校验回执" };
+    if (tasks.some(t => t && isAgentDerivedKind(t.kind) && !agentDerivedEvidenceCurrent(run, t, mode))) return { ok: false, reason: "派生交付缺少当前同源确定性校验回执" };
     if (tasks.some(t => !t || !taskEvidence(t!))) return { ok: false, reason: `交付项 ${row.deliverableId} 缺少真实成功节点产物` };
     if ((row.deliverableId === "full-goal" || requirement.kind === 'delivery') && !reused.length && tasks.every(t => t!.kind === "prompt" || t!.kind === "note")) return { ok: false, reason: "原始目标不能由静态任务清单自证完成" };
+    if (mode !== 'historical') for (const enhancement of agentEnhanceDeliverableRequirements(run, requirement)) {
+      if (!tasks.some(t => t && agentEnhanceTaskSatisfies(run, t, enhancement))) return { ok: false, reason: `交付项 ${requirement.id} 缺少同源且尺寸达标的真实放大产物；${agentEnhanceRequirementCorrection(enhancement)}` };
+    }
     const reuseKind = requirement.kind === 'image' ? 'image' : expectedReusedAssetKind(requirement.sourceText ?? '');
     if (['assets', 'image'].includes(requirement.kind ?? '') && exactReuse && new Set(reused.filter(r => r.kind === reuseKind).map(r => r.assetId)).size < (requirement.minCount ?? 1)) return { ok: false, reason: '原样复用资产要求缺少原文指定类型的足量真实回执，不能由提示词或正文替代媒体' };
     if (requirement.kind === 'assets' && !exactReuse && !/定义|设定|清单|方案/.test(requirement.sourceText ?? '')) {
       const assets = new Set(tasks.flatMap(t => t!.outputAssetIds.filter(id => t!.attempts.some(a => a.status === 'done' && a.assetIds?.includes(id)))));
       if (assets.size < (requirement.minCount ?? 1)) return { ok: false, reason: '资产产物要求缺少真实登记产物，不能由任意正文假覆盖' };
     }
-    if (requirement.kind === "image" || requirement.kind === "video") {
-      const assets = new Set(tasks.filter(t => requirement.kind === "image" ? t!.kind === "imageGen" || t!.kind === "comfy" || isAgentDerivedKind(t!.kind) : t!.kind === "videoGen" || t!.kind === "comfy").flatMap(t => t!.outputAssetIds.filter(id => t!.attempts.some(a => a.status === "done" && a.assetIds?.includes(id)))));
+    if (requirement.kind === "image" || requirement.kind === "video" || requirement.kind === "audio") {
+      const assets = new Set(tasks.filter(t => requirement.kind === "image" ? t!.kind === "imageGen" || t!.kind === "comfy" || ["image", "vector"].includes(agentDerivedOutputKind(t!.kind) ?? "") : requirement.kind === "audio" ? agentDerivedOutputKind(t!.kind) === "audio" : t!.kind === "videoGen" || t!.kind === "comfy" || agentDerivedOutputKind(t!.kind) === "video").flatMap(t => t!.outputAssetIds.filter(id => t!.attempts.some(a => a.status === "done" && a.assetIds?.includes(id)))));
       if (requirement.kind === 'image' && exactReuse) reused.filter(r => r.kind === 'image').forEach(r => assets.add(r.assetId));
       if (assets.size < (requirement.minCount ?? 1)) return { ok: false, reason: `交付项 ${requirement.id} 缺少至少${requirement.minCount ?? 1}份真实${requirement.kind}产物` };
     }
@@ -185,9 +196,10 @@ export function verifyAgentGoalCompletion(run: AgentRuntimeRun, coverage: AgentG
 
 export const agentGoalSupervisorCost = (run: Pick<AgentRuntimeRun, "goalSupervisor">) => (run.goalSupervisor?.receipts ?? []).reduce((sum, r) => sum + (r.estimatedCost ?? 0), 0);
 
-export function validateAgentGoalRun(run: AgentRuntimeRun): void {
+export function validateAgentGoalRun(run: AgentRuntimeRun, mode: AgentValidationMode = 'current'): void {
   const g = run.goalSupervisor;
   if (g === undefined) return;
+  if (g.originalUserGoal !== undefined) assertAgentGoalUserSource(g.originalGoal, g.originalUserGoal);
   validateNegativeImageReconciliations(run);
   validateAgentGoalPreflightReconciliations(run);
   validateAgentGoalToolPreflightReconciliations(run);
@@ -203,8 +215,8 @@ export function validateAgentGoalRun(run: AgentRuntimeRun): void {
     || abandoned.some(p => !g.receipts.some(r => r.id === p.receiptId && r.status === 'unknown' && !r.responseText && fp(r) === p.receiptFingerprint)))) throw Error('旧取消决定确认与原回执不符');
   if (receiptIds.size !== g.receipts.length || g.receipts.some(r => !text(r.id, 128) || !Number.isInteger(r.round) || r.round < 1 || r.round > g.maxRounds || !text(r.model, 256) || !text(r.request?.system, 30000) || !text(r.request?.user, 60000)
     || !["intent", "received", "accepted", "invalid", "unknown", "unsubmitted"].includes(r.status) || r.estimatedCost !== null && (!Number.isFinite(r.estimatedCost) || r.estimatedCost < 0))) throw Error("总控模型调用回执无效");
-  validateAgentGoalDeliveryFinalization(run);
-  if (g.phase === "completed" && !verifyAgentGoalCompletion(run, g.coverage).ok) throw Error("目标完成状态缺少完整交付覆盖");
+  validateAgentGoalDeliveryFinalization(run, mode);
+  if (g.phase === "completed" && !verifyAgentGoalCompletion(run, g.coverage, mode).ok) throw Error("目标完成状态缺少完整交付覆盖");
   if (g.phase === "waiting_user" && (!g.question || !text(g.question.id, 64) || !text(g.question.text, 600))) throw Error("等待用户状态缺少关键问题");
   if (g.question?.requirementChange !== undefined && typeof g.question.requirementChange !== "boolean") throw Error("关键问题的requirementChange必须是布尔值");
   if (g.answerHistory && (!Array.isArray(g.answerHistory) || g.answerHistory.length > 16 || new Set(g.answerHistory.map(q => q.id)).size !== g.answerHistory.length || g.answerHistory.some(q => !text(q.id, 64) || !text(q.text, 600) || !text(q.answer, 2400) || q.requirementChange !== undefined && typeof q.requirementChange !== "boolean" || q.requirementChange !== false && !run.questions.some(saved => JSON.stringify(saved) === JSON.stringify(q))))) throw Error("累计真实问答中的需求回答必须完整同步原任务约束，不能覆盖、遗漏或重问已答项");
@@ -216,7 +228,7 @@ export function assertAgentGoalTransition(before: AgentGoalSupervisorState | und
   assertAgentGoalPreflightTransition(before, after);
   assertAgentGoalToolPreflightTransition(before, after);
   if (!before) { if (after && after.receipts.some(r => r.status !== "intent")) throw Error("新总控须先保存提交意图"); return; }
-  if (!after || before.originalGoal !== after.originalGoal || before.modelKey !== after.modelKey || before.modelsSignature !== after.modelsSignature || before.createdAt !== after.createdAt
+  if (!after || before.originalGoal !== after.originalGoal || before.originalUserGoal !== after.originalUserGoal || before.modelKey !== after.modelKey || before.modelsSignature !== after.modelsSignature || before.createdAt !== after.createdAt
     || before.manifestFrozen && !after.manifestFrozen || before.deliverables.some(old => !after.deliverables.some(n => JSON.stringify(n) === JSON.stringify(old)))) throw Error("原目标、模型或既有交付项不可删除改写");
   const oldTools = before.toolReceipts ?? [], newTools = after.toolReceipts ?? [];
   const oldAnswers = before.answerHistory ?? [], newAnswers = after.answerHistory ?? [];

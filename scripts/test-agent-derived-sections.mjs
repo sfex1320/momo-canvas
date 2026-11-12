@@ -1,4 +1,4 @@
-// P18-G2fix：真实账本快照重放；不读取快照所列的 AppData 文件，不调用模型或原生放大。
+// P18-G2fix：旧账本快照的离线合同投影；不读取快照所列的 AppData 文件，不调用模型或原生放大。
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -21,6 +21,8 @@ for(const n of tree.statements){
 }
 // 保留真实工具信封和总控 blocked 映射，只隔离 Store、模型与文件运输边界。
 const special={
+  // 本测试只验证派生分区；登记关闭回调不执行它，误入实际等待仍明确失败。
+  registerAgentLedgerSettler:'()=>{}',waitAgentLedgerIdle:'()=>{throw Error("本测试不执行画布任务收起")}',
   getAgentRun:'()=>globalThis.__derivedSections.run',
   useBoard:'{getState:()=>globalThis.__derivedSections.state.board}',
   useAgent:'{getState:()=>({conversationId:globalThis.__derivedSections.state.conversationId})}',
@@ -45,7 +47,20 @@ async function test(name,fn){try{await fn();rows.push({name,status:'PASS'});cons
 
 function stateFor(){
   const {run,board}=structuredClone(fixture);
-  // 快照已截断大字段，无法再现原文件指纹。仅在副本中为被截断的节点正文重建三处输出指纹；不改来源、检查或磁盘夹具。
+  // 旧真实记录缺新放大证明，生产仍拒绝它；仅本地布局测试副本按快照尺寸生成当前合同投影。
+  // 原图正文虽截断，PNG 的 IHDR 完整保留；只读头部，不接触其引用的用户文件。
+  for(const t of run.tasks.filter(t=>t.kind==='enhanceLocal')){
+    const a=t.attempts.at(-1),d=a.derived,node=board.nodes.find(n=>n.id===t.nodeId),source=board.nodes.find(n=>n.id===t.inputs[0]);
+    assert.equal(api.agentDerivedEvidenceCurrent(run,t),undefined,'未适配旧记录缺新检查，必须继续被拒绝');
+    assert.match(source.data.src,/^data:image\/png;base64,/u);
+    const header=Buffer.from(source.data.src.split(',')[1].slice(0,44),'base64');assert.equal(header.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
+    const facts={sourceWidth:header.readUInt32BE(16),sourceHeight:header.readUInt32BE(20),width:d.assets[0].width,height:d.assets[0].height};
+    assert.equal(node.data.resultW,facts.width);assert.equal(node.data.resultH,facts.height);
+    const check=api.agentDerivedOutputChecks(t.kind,node.data,facts).find(c=>c.rule==='derived-upscale');assert.equal(check.passed,true);
+    if(!snapshotAdaptations.some(row=>row.taskId===t.id&&row.kind==='required-upscale-test-projection'))snapshotAdaptations.push({kind:'required-upscale-test-projection',taskId:t.id,original:{checks:structuredClone(d.checks),missingRule:'derived-upscale'},snapshot:{facts,addedCheck:check},reason:'旧真实记录按新合同仍拒绝；仅离线布局测试副本通过生产检查生成尺寸证明，非原文件字节验收'});
+    d.checks.push(structuredClone(check));t.quality.push(structuredClone(check));
+  }
+  // 快照已截断大字段，无法再现原文件指纹。仅在副本中为被截断的节点正文重建三处输出指纹；此步不改来源、检查或磁盘夹具。
   for(const t of run.tasks){
     const node=board.nodes.find(n=>n.id===t.nodeId),output=api.agentDerivedNodeOutputFingerprint(node.data);
     if(output===t.outputFingerprint)continue;
@@ -71,7 +86,13 @@ function harness(state=stateFor()){
 }
 function titles(c){return Object.fromEntries(c.sectionDefinitions.map(s=>[s.title,c.members.filter(m=>m.category===s.id).map(m=>m.nodeId).sort()]));}
 
-await test('真实 run3：原图/放大/矢量来源唯一，重复冻结行合并且无 unmet',()=>{
+await test('未经适配的真实旧放大证据缺新检查，继续拒绝作为放大成果',()=>{
+  const {run,board}=structuredClone(fixture),t=run.tasks.find(t=>t.kind==='enhanceLocal'),state={conversationId:run.conversationId,board:{loaded:true,...board},runs:[run]};
+  assert(!t.attempts.at(-1).derived.checks.some(c=>c.rule==='derived-upscale'));assert.equal(api.agentDerivedEvidenceCurrent(run,t),undefined);
+  const sections=api.deriveSemanticCanvasSections(state,run.id);assert.equal(sections.members.find(m=>m.nodeId===t.nodeId).category,'records');assert(sections.unmet.some(s=>/缺少可证明的放大/u.test(s)));
+});
+
+await test('适配后 run3 快照：原图/放大/矢量来源唯一，重复冻结行合并且无 unmet',()=>{
   const state=stateFor(),run=state.runs[0],c=api.deriveSemanticCanvasSections(state,run.id);
   realRunEvidence.classification={unmet:c.unmet,sections:titles(c),members:c.members.map(m=>({nodeId:m.nodeId,category:m.category,source:m.source})),deliverableIds:c.sectionDeliverableIds};
   assert.deepEqual(c.unmet,[]);
@@ -79,6 +100,51 @@ await test('真实 run3：原图/放大/矢量来源唯一，重复冻结行合�
   assert.equal(c.members.find(m=>m.nodeId===run.tasks[0].inputs[0]).source.kind,'run-input-node');
   assert.equal(c.sectionDeliverableIds.length,6);
   assert.equal(c.members.find(m=>m.nodeId===run.id+'_quality').category,'records');
+});
+
+await test('run7 冻结清单在模拟画布直接 apply：同源原图/放大/矢量三区，重复排版不套组',async()=>{
+  const replay=JSON.parse(await fs.readFile(path.join(root,'scripts/fixtures/p19-sections-replay.json'),'utf8'));
+  const state=stateFor(),run=state.runs[0];
+  // 只回放 run7 的全部冻结要求；沿用上面的离线派生画布合同，不冒充 run7 原文件验收。
+  run.goalSupervisor={...run.goalSupervisor,...replay.goalSupervisor};
+  const x=harness(state),before=structuredClone(state.board),args={operation:'apply',scope:'board',runId:run.id};
+  const r=await x.exec(args);assert.equal(r.kind,'done');assert.equal(r.data.applied,true,JSON.stringify(r.data.unmet));
+  assert.equal(r.data.preview.satisfied,true);assert.equal(x.writes,1);
+  const receipt=r.data.receipt,expected={'原图':[run.tasks[0].inputs[0]],'放大':[run.tasks.find(t=>t.kind==='enhanceLocal').nodeId],'矢量':[run.tasks.find(t=>t.kind==='vectorize').nodeId]};
+  assert.deepEqual(receipt.sections.map(s=>s.title),['原图','放大','矢量']);
+  assert.deepEqual(Object.fromEntries(receipt.sections.map(s=>[s.title,s.nodeIds])),expected);
+  assert.deepEqual(receipt.sectionSource.deliverableIds,['full-goal','derived-4','layout-4','derived-19','layout-19','delivery']);
+  assert.equal(api.verifySemanticCanvasSections(state,run.id,receipt.sections,receipt.sectionSource),true);
+  assert.deepEqual(state.board.edges,before.edges);
+  for(const old of before.nodes)assert.deepEqual(state.board.nodes.find(n=>n.id===old.id).data,old.data);
+  for(const s of receipt.sections)for(const id of s.nodeIds)assert.equal(state.board.nodes.find(n=>n.id===id).parentId,s.groupId);
+  const groups=state.board.nodes.filter(n=>n.type==='group');assert.equal(groups.length,3);assert(groups.every(n=>!n.parentId));
+  const once=structuredClone(state.board.nodes),again=await x.exec(args);assert.equal(again.kind,'done');assert.equal(again.data.applied,true);
+  assert.deepEqual(again.data.receipt.sections,receipt.sections);assert.deepEqual(state.board.nodes,once);
+  realRunEvidence.run7FrozenReplay={projection:'run7 全部冻结清单＋既有离线派生画布合同；未访问原产物',sections:expected,deliverableIds:receipt.sectionSource.deliverableIds,groupCount:groups.length,nestedGroupCount:groups.filter(n=>n.parentId).length,writes:x.writes};
+});
+
+await test('run8 冻结清单直接 apply：补充歧义进详细记录，用户三区成功且不套组',async()=>{
+  const replay=JSON.parse(await fs.readFile(path.join(root,'scripts/fixtures/p19-sections-source-priority.json'),'utf8')).runs.find(r=>r.label==='run8');
+  const state=stateFor(),run=state.runs[0];
+  // 只替换冻结清单；派生成果沿用原离线合同投影，不冒充 run8 原文件的质量验收。
+  run.goalSupervisor={...run.goalSupervisor,...replay.goalSupervisor};
+  const x=harness(state),before=structuredClone(state.board),args={operation:'apply',scope:'board',runId:run.id};
+  const result=await x.exec(args);assert.equal(result.kind,'done');assert.equal(result.data.applied,true,JSON.stringify(result.data.unmet));
+  assert.equal(result.data.preview.satisfied,true);assert.equal(x.writes,1);
+  const receipt=result.data.receipt,expected={'原图':[run.tasks[0].inputs[0]],'放大':[run.tasks.find(t=>t.kind==='enhanceLocal').nodeId],'矢量':[run.tasks.find(t=>t.kind==='vectorize').nodeId]};
+  assert.deepEqual(receipt.sections.map(s=>s.title),['原图','放大','矢量']);
+  assert.deepEqual(Object.fromEntries(receipt.sections.map(s=>[s.title,s.nodeIds])),expected);
+  assert.deepEqual(receipt.sectionSource.deliverableIds,['full-goal','derived-4','layout-4','derived-18','delivery']);
+  assert(receipt.sectionSource.notes.some(note=>note.includes('按原图、放大、矢量的顺序整理为三个分区')));
+  assert.equal(api.verifySemanticCanvasSections(state,run.id,receipt.sections,receipt.sectionSource),true);
+  assert.deepEqual(state.board.edges,before.edges);
+  for(const old of before.nodes)assert.deepEqual(state.board.nodes.find(n=>n.id===old.id).data,old.data);
+  for(const s of receipt.sections)for(const id of s.nodeIds)assert.equal(state.board.nodes.find(n=>n.id===id).parentId,s.groupId);
+  const groups=state.board.nodes.filter(n=>n.type==='group');assert.equal(groups.length,3);assert(groups.every(n=>!n.parentId));
+  const once=structuredClone(state.board.nodes),again=await x.exec(args);assert.equal(again.kind,'done');assert.equal(again.data.applied,true);
+  assert.deepEqual(again.data.receipt.sections,receipt.sections);assert.deepEqual(state.board.nodes,once);
+  realRunEvidence.run8FrozenReplay={projection:'run8 全部冻结清单＋既有离线派生画布合同；未访问原产物',sections:expected,notes:receipt.sectionSource.notes,deliverableIds:receipt.sectionSource.deliverableIds,groupCount:groups.length,nestedGroupCount:groups.filter(n=>n.parentId).length,writes:x.writes};
 });
 
 for(const verb of ['整理成','整理为','分成','分为'])for(const [open,close] of [['“','”'],['「','」'],['『','』'],['"','"'],["'","'"],['《','》']])for(const unit of ['个分区','栏','列','组'])await test(`列举解析 ${verb}${open}…${close}三${unit}`,()=>{
@@ -158,7 +224,7 @@ await test('派生兜底无唯一候选保持 records 并在回执列出',async(
   assert(r.data.receipt.sectionSource.unmappedNodeIds.includes(n.id));assert(r.data.receipt.sections.find(s=>s.category==='records').nodeIds.includes(n.id));
 });
 
-await test('真实快照一步排版，逐成员验证来源；变更输入或证据后验证拒绝',async()=>{
+await test('适配后快照一步排版，逐成员验证来源；变更输入或证据后验证拒绝',async()=>{
   const x=harness(),before=structuredClone(x.state.board),r=await x.exec({operation:'apply',scope:'board',runId:x.run.id});
   assert.equal(r.kind,'done');assert.equal(r.data.applied,true);assert.equal(x.writes,1);const receipt=r.data.receipt;
   realRunEvidence.layout={writes:x.writes,receipt};

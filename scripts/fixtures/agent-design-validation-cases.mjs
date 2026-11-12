@@ -1,0 +1,112 @@
+/** 设计合同的独立反例与边界值；不复制生产校验实现。 */
+export const fixtureLabelIssue = 'design.input.fixture 为 true 时必须同时提供 fixtureLabel 字段，值与 requiredCopy 中样稿标识那条的 text 逐字相同';
+
+export function validDesignInput() {
+  return {
+    requiredCopy: [{ id: 'brand', text: 'Momo 品牌 E2E 测试样稿', minFontSizePx: 24 }],
+    sourceAssetIds: [{ id: 'logo', role: 'logo' }, { id: 'office', role: 'image' }],
+    variants: [
+      { id: 'wide3', width: 1800, height: 600, safePx: 30, bleedPx: 0 },
+      { id: 'wide16', width: 1600, height: 900, safePx: 45, bleedPx: 0 },
+      { id: 'portrait3', width: 1000, height: 1500, safePx: 50, bleedPx: 0 },
+      { id: 'portrait5', width: 800, height: 2000, safePx: 40, bleedPx: 0 },
+    ],
+    fontPostScriptNames: ['NotoSansCJK-Regular', 'NotoSansCJK-Bold'],
+    fixture: false,
+  };
+}
+
+const change = (name, issue, edit) => ({ name, issue, make: () => { const value = validDesignInput(); return edit(value) ?? value; } });
+const copyPath = 'design.input.requiredCopy[0]';
+const sourcePath = 'design.input.sourceAssetIds[0]';
+const variantPath = 'design.input.variants[0]';
+export const designValidationCases = [
+  ...[null, [], new Date(0)].map(value => ({ name: 'input 必须是普通对象 ' + String(value), issue: 'design.input 必须是普通对象', make: () => value })),
+  change('input 禁止未知字段', 'design.input 只允许 requiredCopy、sourceAssetIds、variants、fontPostScriptNames、fixture、fixtureLabel 字段', v => { v.path = 'G:/不可采用.png'; }),
+  change('input 禁止 Symbol 字段', 'design.input 只允许 requiredCopy、sourceAssetIds、variants、fontPostScriptNames、fixture、fixtureLabel 字段', v => { v[Symbol('path')] = true; }),
+  change('文案缺失', 'design.input.requiredCopy 必须是数组', v => { delete v.requiredCopy; }),
+  change('文案字段类型', 'design.input.requiredCopy 必须是数组', v => { v.requiredCopy = {}; }),
+  change('文案至少一条', 'design.input.requiredCopy 必须包含 1 至 12 条文案', v => { v.requiredCopy = []; }),
+  change('文案最多十二条', 'design.input.requiredCopy 必须包含 1 至 12 条文案', v => { v.requiredCopy = Array.from({ length: 13 }, (_, i) => ({ id: 'c' + i, text: '文案', minFontSizePx: 24 })); }),
+  change('文案项类型', copyPath + ' 必须是普通对象', v => { v.requiredCopy[0] = null; }),
+  change('文案项禁止未知字段', copyPath + ' 只允许 id、text、minFontSizePx 字段', v => { v.requiredCopy[0].path = 'ignored'; }),
+  ...[undefined, 1, '', 'bad.id', 'a'.repeat(101), '__proto__', 'prototype', 'constructor'].map(value => change('文案 ID 无效 ' + String(value), copyPath + '.id 必须是 1 至 100 个英文字母、数字、下划线或连字符，且不能是 __proto__、prototype、constructor', v => { v.requiredCopy[0].id = value; })),
+  change('文案 text 类型', copyPath + '.text 必须是字符串', v => { v.requiredCopy[0].text = 42; }),
+  change('文案 text 不能为空', copyPath + '.text 不能为空或全为空白', v => { v.requiredCopy[0].text = '   '; }),
+  change('文案 text 长度', copyPath + '.text 不能超过 2000 个字符', v => { v.requiredCopy[0].text = '字'.repeat(2001); }),
+  ...['\u0000', '\u001f', '\u007f', '\u200b', '\u200f', '\u202a', '\u202e', '\u2060', '\u206f', '\ufeff'].map(value => change('文案禁止控制及隐藏字符 ' + value.codePointAt(0).toString(16), copyPath + '.text 不能含控制字符、零宽字符或双向文本控制字符', v => { v.requiredCopy[0].text = '标' + value + '识'; })),
+  ...['24', undefined].map(value => change('最小字号类型 ' + value, copyPath + '.minFontSizePx 必须是有限数字', v => { v.requiredCopy[0].minFontSizePx = value; })),
+  ...[NaN, Infinity].map(value => change('最小字号有限 ' + value, copyPath + '.minFontSizePx 必须是有限数字', v => { v.requiredCopy[0].minFontSizePx = value; })),
+  ...[3.99, 512.01].map(value => change('最小字号范围 ' + value, copyPath + '.minFontSizePx 必须在 4 至 512 之间', v => { v.requiredCopy[0].minFontSizePx = value; })),
+  change('文案 ID 不重复', 'design.input.requiredCopy 中的 id 不能重复', v => { v.requiredCopy.push({ ...v.requiredCopy[0], text: '另一条原文' }); }),
+  change('来源列表类型', 'design.input.sourceAssetIds 必须是数组', v => { v.sourceAssetIds = null; }),
+  change('来源最少两个', 'design.input.sourceAssetIds 必须包含 2 至 8 项素材', v => { v.sourceAssetIds = [{ id: 'both', role: 'logo' }]; }),
+  change('来源最多八个', 'design.input.sourceAssetIds 必须包含 2 至 8 项素材', v => { v.sourceAssetIds.push(...Array.from({ length: 7 }, (_, i) => ({ id: 's' + i, role: 'image' }))); }),
+  change('来源项类型', sourcePath + ' 必须是普通对象', v => { v.sourceAssetIds.unshift([]); }),
+  change('来源项禁止未知字段', sourcePath + ' 只允许 id、role 字段', v => { v.sourceAssetIds[0].path = 'G:/不可读取.png'; }),
+  change('来源 ID', sourcePath + '.id 必须是 1 至 100 个英文字母、数字、下划线或连字符，且不能是 __proto__、prototype、constructor', v => { v.sourceAssetIds[0].id = '__proto__'; }),
+  change('来源 role', sourcePath + '.role 必须是 logo 或 image', v => { v.sourceAssetIds.unshift({ id: 'badRole', role: 'video' }); }),
+  change('来源 ID 不重复', 'design.input.sourceAssetIds 中的 id 不能重复', v => { v.sourceAssetIds[1].id = v.sourceAssetIds[0].id; }),
+  change('来源必须含 Logo', 'design.input.sourceAssetIds 必须至少包含一项 role 为 logo 的素材', v => { v.sourceAssetIds[0].role = 'image'; }),
+  change('来源必须含主图', 'design.input.sourceAssetIds 必须至少包含一项 role 为 image 的素材', v => { v.sourceAssetIds[1].role = 'logo'; }),
+  change('比例列表类型', 'design.input.variants 必须是数组', v => { v.variants = undefined; }),
+  change('比例必须四个', 'design.input.variants 必须依次包含 3:1、16:9、2:3、2:5 四项', v => { v.variants.pop(); }),
+  change('比例项类型', variantPath + ' 必须是普通对象', v => { v.variants[0] = null; }),
+  change('比例项禁止未知字段', variantPath + ' 只允许 id、width、height、safePx、bleedPx 字段', v => { v.variants[0].path = 'G:/bad.png'; }),
+  change('比例 ID', variantPath + '.id 必须是 1 至 100 个英文字母、数字、下划线或连字符，且不能是 __proto__、prototype、constructor', v => { v.variants[0].id = ''; }),
+  ...['width', 'height'].map(field => change('比例尺寸类型 ' + field, variantPath + '.' + field + ' 必须是整数', v => { v.variants[0][field] = String(v.variants[0][field]); })),
+  change('比例尺寸整数 width', 'design.input.variants[1].width 必须是整数', v => { Object.assign(v.variants[1], { width: 901 * 16 / 9, height: 901 }); }),
+  change('比例尺寸整数 height', variantPath + '.height 必须是整数', v => { Object.assign(v.variants[0], { width: 1801, height: 1801 / 3 }); }),
+  change('宽最小值', 'design.input.variants[3].width 必须在 16 至 8192 之间', v => { Object.assign(v.variants[3], { width: 14, height: 35, safePx: 0 }); }),
+  change('宽最大值', variantPath + '.width 必须在 16 至 8192 之间', v => { Object.assign(v.variants[0], { width: 8193, height: 2731 }); }),
+  change('高最小值', variantPath + '.height 必须在 16 至 8192 之间', v => { Object.assign(v.variants[0], { width: 45, height: 15, safePx: 0 }); }),
+  change('高最大值', 'design.input.variants[3].height 必须在 16 至 8192 之间', v => { Object.assign(v.variants[3], { width: 3278, height: 8195 }); }),
+  change('单图面积', 'design.input.variants[1] 的 width × height 不能超过 24000000', v => { Object.assign(v.variants[1], { width: 6560, height: 3690 }); }),
+  change('单图面积上限', 'design.input.variants[3] 的 width × height 不能超过 24000000', v => { Object.assign(v.variants[3], { width: 3200, height: 8000 }); }),
+  change('比例顺序', variantPath + ' 的 width:height 必须是 3:1', v => { v.variants[0].height = 900; }),
+  ...['16:9', '2:3', '2:5'].map((ratio, offset) => change('其他比例顺序 ' + ratio, 'design.input.variants[' + (offset + 1) + '] 的 width:height 必须是 ' + ratio, v => { v.variants[offset + 1].height++; })),
+  change('安全距离类型', variantPath + '.safePx 必须是非负整数', v => { v.variants[0].safePx = '30'; }),
+  change('安全距离整数', variantPath + '.safePx 必须是非负整数', v => { v.variants[0].safePx = 0.5; }),
+  change('安全距离非负', variantPath + '.safePx 必须是非负整数', v => { v.variants[0].safePx = -1; }),
+  change('安全距离边界', variantPath + '.safePx 必须小于宽高较小值的一半', v => { v.variants[0].safePx = 300; }),
+  change('出血严格为零', variantPath + '.bleedPx 必须为数字 0', v => { v.variants[0].bleedPx = '0'; }),
+  change('比例 ID 不重复', 'design.input.variants 中的 id 不能重复', v => { v.variants[1].id = v.variants[0].id; }),
+  change('字体列表类型', 'design.input.fontPostScriptNames 必须是数组', v => { v.fontPostScriptNames = 'Noto'; }),
+  change('字体最少一个', 'design.input.fontPostScriptNames 必须包含 1 至 12 个字体名称', v => { v.fontPostScriptNames = []; }),
+  change('字体最多十二个', 'design.input.fontPostScriptNames 必须包含 1 至 12 个字体名称', v => { v.fontPostScriptNames = Array.from({ length: 13 }, (_, i) => 'Font' + i); }),
+  change('字体名称类型', 'design.input.fontPostScriptNames[0] 必须是字符串', v => { v.fontPostScriptNames[0] = 1; }),
+  ...['', 'f'.repeat(161)].map(value => change('字体名称长度 ' + value.length, 'design.input.fontPostScriptNames[0] 必须包含 1 至 160 个字符', v => { v.fontPostScriptNames[0] = value; })),
+  change('字体禁止控制字符', 'design.input.fontPostScriptNames[0] 不能含控制字符', v => { v.fontPostScriptNames[0] = 'Font\u0001'; }),
+  change('字体名称不重复', 'design.input.fontPostScriptNames 中的字体名称不能重复', v => { v.fontPostScriptNames[1] = v.fontPostScriptNames[0]; }),
+  ...[undefined, 'false', 0].map(value => change('fixture 类型 ' + value, 'design.input.fixture 必须是布尔值 true 或 false', v => { v.fixture = value; })),
+  ...[undefined, 42, '另一段标识'].map(value => change('样稿标签缺失类型或不匹配 ' + value, fixtureLabelIssue, v => { v.fixture = true; if (value !== undefined) v.fixtureLabel = value; })),
+  change('样稿标签空值', 'design.input.fixtureLabel 必须包含 1 至 160 个字符', v => { v.fixture = true; v.fixtureLabel = ''; }),
+  change('样稿标签长度', 'design.input.fixtureLabel 必须包含 1 至 160 个字符', v => { v.fixture = true; v.fixtureLabel = '字'.repeat(161); v.requiredCopy[0].text = v.fixtureLabel; }),
+  change('非样稿禁止标签', 'design.input.fixture 为 false 时不能提供 fixtureLabel', v => { v.fixtureLabel = v.requiredCopy[0].text; }),
+];
+
+export const designRequestValidationCases = [
+  { name: 'design 类型', issue: 'design 必须是普通对象', make: () => [] },
+  { name: 'design 未知字段', issue: 'design 只允许 contextHandle、input 字段', make: () => ({ contextHandle: 'design_context', input: validDesignInput(), path: 'ignored' }) },
+  { name: 'design Symbol 字段', issue: 'design 只允许 contextHandle、input 字段', make: () => ({ contextHandle: 'design_context', input: validDesignInput(), [Symbol('path')]: true }) },
+  ...[undefined, 1, '', '__proto__', 'a'.repeat(101), 'design.bad'].map(value => ({ name: 'design 句柄 ' + value, issue: 'design.contextHandle 必须是 1 至 100 个英文字母、数字、下划线或连字符，且不能是 __proto__、prototype、constructor', make: () => ({ contextHandle: value, input: validDesignInput() }) })),
+  { name: 'design 缺少 input', issue: 'design.input 必须是普通对象', make: () => ({ contextHandle: 'design_context' }) },
+];
+
+export const validDesignBoundaryCases = [
+  { name: '普通非样稿', make: validDesignInput },
+  { name: '完整样稿标签', make: () => { const v = validDesignInput(); v.fixture = true; v.fixtureLabel = v.requiredCopy[0].text; return v; } },
+  { name: '非样稿显式 undefined 标签', make: () => ({ ...validDesignInput(), fixtureLabel: undefined }) },
+  { name: '空原型对象', make: () => Object.assign(Object.create(null), validDesignInput()) },
+  { name: '字号及文本长度边界', make: () => { const v = validDesignInput(); v.requiredCopy = [{ id: 'c'.repeat(100), text: '字'.repeat(2000), minFontSizePx: 4 }, { id: 'max', text: '最大字号', minFontSizePx: 512 }]; return v; } },
+  { name: '小数最小字号仍被允许', make: () => { const v = validDesignInput(); v.requiredCopy[0].minFontSizePx = 24.5; return v; } },
+  { name: '字体名称边界与控制范围', make: () => { const v = validDesignInput(); v.fontPostScriptNames = ['F'.repeat(160), '字体\u007f\u200b']; return v; } },
+  { name: '尺寸及安全距离边界', make: () => { const v = validDesignInput(); Object.assign(v.variants[0], { width: 48, height: 16, safePx: 7 }); Object.assign(v.variants[1], { width: 6400, height: 3600, safePx: 0 }); return v; } },
+  { name: '列表数量上界', make: () => { const v = validDesignInput(); v.requiredCopy = Array.from({ length: 12 }, (_, i) => ({ id: 'c' + i, text: '原文' + i, minFontSizePx: 24 })); v.sourceAssetIds.push(...Array.from({ length: 6 }, (_, i) => ({ id: 's' + i, role: 'image' }))); v.fontPostScriptNames = Array.from({ length: 12 }, (_, i) => 'Font' + i); return v; } },
+  { name: '样稿标签长度上界', make: () => { const v = validDesignInput(); v.fixture = true; v.fixtureLabel = '字'.repeat(160); v.requiredCopy[0].text = v.fixtureLabel; return v; } },
+  { name: '旧版来源角色保留 String 转换', make: () => { const v = validDesignInput(); v.sourceAssetIds.push({ id: 'extra', role: new String('image') }); return v; } },
+  { name: '旧版允许稀疏文案', make: () => { const v = validDesignInput(); v.requiredCopy = Array(1); return v; } },
+  { name: '旧版允许稀疏来源', make: () => { const v = validDesignInput(); v.sourceAssetIds.length = 3; return v; } },
+  { name: '旧版允许稀疏比例', make: () => { const v = validDesignInput(); delete v.variants[2]; return v; } },
+  { name: '旧版允许稀疏字体', make: () => { const v = validDesignInput(); v.fontPostScriptNames = Array(1); return v; } },
+];

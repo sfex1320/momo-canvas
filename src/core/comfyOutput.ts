@@ -6,7 +6,7 @@ function comfyHostUrl(host:string):URL {
 }
 
 export function localComfyHost(host:string):boolean {
- try {return ['localhost','127.0.0.1','[::1]','::1'].includes(comfyHostUrl(host).hostname.toLowerCase());} catch {return false;}
+ try {const url=comfyHostUrl(host);return ['http:','https:'].includes(url.protocol)&&!url.username&&!url.password&&['localhost','127.0.0.1','[::1]'].includes(url.hostname.toLowerCase());} catch {return false;}
 }
 
 /** 限制在已配置的输出目录内，拒绝绝对路径、父目录与嵌入的文件名路径。 */
@@ -62,40 +62,66 @@ export function validateComfyImageDataUrl(src:string):string {
  return comfyImageDataUrl(bytes);
 }
 
-/** 已有输出本机恢复；根目录只来自用户的 ComfyUI 启动配置。 */
-export async function readLocalComfyImage(host:string,file:ComfyOutputFile,roots:string[],signal?:AbortSignal):Promise<string> {
+/** 超时与取消立即停止等待；迟到返回仍须检查此信号，不能发布结果。 */
+async function boundedComfyRead<T>(read:(signal:AbortSignal)=>Promise<T>,signal:AbortSignal|undefined,timeoutMs:number,message:string):Promise<T> {
  signal?.throwIfAborted();
- if(!localComfyHost(host)||!roots.length)throw Error('未配置此本机 ComfyUI 的输出目录');
- const parts=comfyOutputSegments(file);
- const [{join},{readFile,stat}]=await Promise.all([import('@tauri-apps/api/path'),import('@tauri-apps/plugin-fs')]);
- let last:unknown;
- for(const root of roots){for(const base of [root,await join(root,'ComfyUI')]){
-  signal?.throwIfAborted();
+ if(!Number.isFinite(timeoutMs)||timeoutMs<=0)throw Error(message);
+ const controller=new AbortController();let timer:ReturnType<typeof setTimeout>|undefined;
+ let rejectStop:(reason:unknown)=>void=()=>{};
+ const stopped=new Promise<never>((_,reject)=>{rejectStop=reject;});
+ const cancel=()=>{const reason=signal?.reason??new DOMException('已取消读取','AbortError');rejectStop(reason);controller.abort(reason);};
+ signal?.addEventListener('abort',cancel,{once:true});
+ timer=setTimeout(()=>{const error=Error(message);rejectStop(error);controller.abort(error);},timeoutMs);
+ try {const result=await Promise.race([read(controller.signal),stopped]);controller.signal.throwIfAborted();signal?.throwIfAborted();return result;}
+ finally {clearTimeout(timer);signal?.removeEventListener('abort',cancel);}
+}
+
+/** 原生端口只返回经同一文件句柄校验的字节；前端永远不再打开原始输出路径。 */
+async function readNativeComfyBytes(host:string,file:ComfyOutputFile,roots:string[],maxBytes:number,signal?:AbortSignal,timeoutMs=30000):Promise<Uint8Array<ArrayBuffer>> {
+ signal?.throwIfAborted();
+ if(!localComfyHost(host))throw Error('只有本机 ComfyUI 地址可以从本机文件恢复');
+ if(typeof window==='undefined'||!('__TAURI_INTERNALS__' in window))throw Error('浏览器预览不支持从本机文件恢复，请使用桌面版或恢复 ComfyUI 服务后重新读取');
+ if(!roots.length)throw Error('未配置此本机 ComfyUI 的输出目录');
+ if(roots.some(root=>!root||!(/^[a-z]:[\\/]/i.test(root)||/^\/(?!\/)/.test(root))||/[\0]/.test(root)||/^[\\/]{2}/.test(root)))throw Error('ComfyUI 输出根目录必须是已配置的本机绝对路径，不支持网络目录');
+ const [fileType]=comfyOutputSegments(file);
+ if(!['output','temp'].includes(fileType))throw Error('本机恢复只支持 output 和 temp 目录');
+ return boundedComfyRead(async readSignal=>{
+  const {invoke}=await import('@tauri-apps/api/core');readSignal.throwIfAborted();
+  const requestId=crypto.randomUUID();
+  const cancel=()=>{void invoke('comfy_local_read_cancel',{requestId}).catch(()=>{});};
+  readSignal.addEventListener('abort',cancel,{once:true});
   try {
-   const path=await join(base,...parts),info=await stat(path);
-   if(!info.isFile||info.size>100*1024*1024)throw Error('ComfyUI 图片文件无效或超过 100MB');
-   const bytes=await readFile(path);signal?.throwIfAborted();return comfyImageDataUrl(bytes);
-  }catch(error){signal?.throwIfAborted();last=error;}
- }}
- throw Error(`已生成的图片无法从本机输出目录读取：${last instanceof Error?last.message:String(last)}`);
+   const result=await invoke<ArrayBuffer>('comfy_local_read',{roots,fileType,subfolder:file.subfolder??'',filename:file.filename,maxBytes,requestId,timeoutMs});
+   readSignal.throwIfAborted();
+   if(!(result instanceof ArrayBuffer))throw Error('本机文件读取返回内容无效，请重新构建桌面版');
+   const bytes=new Uint8Array(result);
+   if(!bytes.byteLength||bytes.byteLength>maxBytes)throw Error('ComfyUI 本机文件为空或超过读取大小上限');
+   return bytes;
+  } catch(error){readSignal.throwIfAborted();throw error instanceof Error?error:Error(String(error));}
+  finally {readSignal.removeEventListener('abort',cancel);}
+ },signal,timeoutMs,'本机文件读取超时');
 }
 
-/** 当前服务HTTP是输出来源；旧本机回调缺原job/字节证明，保留参数兼容但不自动使用同名文件。 */
-export async function downloadComfyImage(readHttp:(signal:AbortSignal)=>Promise<string>,_readLocal?:()=>Promise<string>,signal?:AbortSignal,timeoutMs=300000):Promise<string> {
- signal?.throwIfAborted();
- const controller=new AbortController();
- let rejectCancellation:(reason?:unknown)=>void=()=>{};
- const cancellation=new Promise<never>((_,reject)=>{rejectCancellation=reject;});
- const forward=()=>{controller.abort(signal?.reason);rejectCancellation(signal?.reason??new DOMException('已取消图片读取','AbortError'));};
- signal?.addEventListener('abort',forward,{once:true});
- let timer:ReturnType<typeof setTimeout>|undefined;
- const timeout=new Promise<never>((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(Error('图片回传超时'));},timeoutMs);});
- try {const src=await Promise.race([readHttp(controller.signal),timeout,cancellation]);signal?.throwIfAborted();return validateComfyImageDataUrl(src);}
- catch(error){signal?.throwIfAborted();throw Error(`图片已生成，但回传失败；可稍后重新读取，无需重新生成。${error instanceof Error?error.message:String(error)}`);}
- finally{if(timer)clearTimeout(timer);signal?.removeEventListener('abort',forward);}
+/** 已有输出本机恢复；根目录只来自用户的 ComfyUI 启动配置。 */
+export async function readLocalComfyImage(host:string,file:ComfyOutputFile,roots:string[],signal?:AbortSignal,timeoutMs=30000):Promise<string> {
+ return comfyImageDataUrl(await readNativeComfyBytes(host,file,roots,100*1024*1024,signal,timeoutMs));
 }
 
-/** 单个生成视频的读取上限；本机 stat 与远程实际流量均受约束。 */
+/** 图片先走 HTTP；服务离线、内容无效或回传超时后，只读取原文件。 */
+export async function downloadComfyImage(readHttp:(signal:AbortSignal)=>Promise<string>,readLocal?: (signal:AbortSignal)=>Promise<string>,signal?:AbortSignal,timeoutMs=300000,onLocalRecovery?:()=>void,preferLocal=false):Promise<string> {
+ signal?.throwIfAborted();let localFailure:unknown;
+ const local=async()=>{
+  const src=await boundedComfyRead(async localSignal=>validateComfyImageDataUrl(await readLocal!(localSignal)),signal,30000,'本机文件读取超时');
+  signal?.throwIfAborted();onLocalRecovery?.();return src;
+ };
+ try {
+  if(preferLocal&&readLocal){try{return await local();}catch(error){signal?.throwIfAborted();localFailure=error;}}
+  try {return await boundedComfyRead(async httpSignal=>validateComfyImageDataUrl(await readHttp(httpSignal)),signal,timeoutMs,'图片回传超时');}
+  catch(error){signal?.throwIfAborted();if(readLocal&&!preferLocal)return await local();throw error;}
+ } catch(error){signal?.throwIfAborted();throw Error(`图片已生成，但回传失败；可稍后重新读取，无需重新生成。${error instanceof Error?error.message:String(error)}${localFailure?'；'+(localFailure instanceof Error?localFailure.message:String(localFailure)):''}`);}
+}
+
+/** 单个生成视频的读取上限；本机句柄读取与远程实际流量均受约束。 */
 const COMFY_VIDEO_MAX_BYTES=256*1024*1024;
 
 /** 校验容器文件头而非 HTTP MIME；逐帧解码与视觉质量由后续媒体验收负责。 */
@@ -115,24 +141,11 @@ export function validateComfyVideoBytes(bytes:Uint8Array):string {
  throw Error('ComfyUI 输出文件不是可读取的视频容器');
 }
 
-/** 显式读取配置目录文件；仅文件名不能证明原job归属，不用于自动生成结果回退。 */
-export async function readLocalComfyVideo(host:string,file:ComfyOutputFile,roots:string[],signal?:AbortSignal):Promise<string> {
- signal?.throwIfAborted();
- if(!localComfyHost(host)||!roots.length)throw Error('未配置此本机 ComfyUI 的输出目录');
- const parts=comfyOutputSegments(file);
- if(roots.some(root=>!(/^[a-z]:[\\/]/i.test(root)||/^\\\\/.test(root)||root.startsWith('/'))))throw Error('ComfyUI 输出根目录必须是已配置的绝对路径');
- const [{join},{readFile,stat}]=await Promise.all([import('@tauri-apps/api/path'),import('@tauri-apps/plugin-fs')]);
- let last:unknown;
- for(const root of roots){for(const base of [root,await join(root,'ComfyUI')]){
-  signal?.throwIfAborted();
-  try{
-   const path=await join(base,...parts),info=await stat(path);
-   if(!info.isFile||!Number.isFinite(info.size)||info.size<=0||info.size>COMFY_VIDEO_MAX_BYTES)throw Error('ComfyUI 视频文件无效、为空或超过 256MiB');
-   signal?.throwIfAborted();
-   const bytes=await readFile(path);signal?.throwIfAborted();validateComfyVideoBytes(bytes);return path;
-  }catch(error){signal?.throwIfAborted();last=error;}
- }}
- throw Error(`已生成的视频无法从本机输出目录读取：${last instanceof Error?last.message:String(last)}`);
+/** 视频只发布已校验字节的 Blob，不向预览或资产收录交付原始路径。 */
+export async function readLocalComfyVideo(host:string,file:ComfyOutputFile,roots:string[],signal?:AbortSignal,timeoutMs=30000):Promise<string> {
+ const bytes=await readNativeComfyBytes(host,file,roots,COMFY_VIDEO_MAX_BYTES,signal,timeoutMs);
+ const mime=validateComfyVideoBytes(bytes);signal?.throwIfAborted();
+ return URL.createObjectURL(new Blob([bytes],{type:mime}));
 }
 
 async function readComfyVideoResponse(response:Response,signal:AbortSignal):Promise<Blob> {
@@ -161,20 +174,22 @@ async function readComfyVideoResponse(response:Response,signal:AbortSignal):Prom
  }
 }
 
-/** 只读取已有视频；总时限覆盖本机读取、HTTP响应和响应体，失败保留原任务恢复机会。 */
-export async function downloadComfyVideo(readHttp:(signal:AbortSignal)=>Promise<Response>,_readLocal?: (signal:AbortSignal)=>Promise<string>,signal?:AbortSignal,timeoutMs=300000):Promise<string> {
- signal?.throwIfAborted();
- const controller=new AbortController();let timer:ReturnType<typeof setTimeout>|undefined,createdUrl:string|undefined,returned=false;
- let rejectCancellation:(reason?:unknown)=>void=()=>{};
- const cancellation=new Promise<never>((_,reject)=>{rejectCancellation=reject;});
- const forward=()=>{controller.abort(signal?.reason);rejectCancellation(signal?.reason??new DOMException('已取消视频读取','AbortError'));};
- signal?.addEventListener('abort',forward,{once:true});
- const timeout=new Promise<never>((_,reject)=>{timer=setTimeout(()=>{reject(Error('视频回传超时'));controller.abort();},timeoutMs);});
- const read=async()=>{
-  const response=await readHttp(controller.signal),blob=await readComfyVideoResponse(response,controller.signal);
-  controller.signal.throwIfAborted();createdUrl=URL.createObjectURL(blob);return createdUrl;
- };
- try{const src=await Promise.race([read(),timeout,cancellation]);signal?.throwIfAborted();returned=true;return src;}
- catch(error){signal?.throwIfAborted();throw Error(`视频已生成，但回传失败；可稍后重新读取，无需重新生成。${error instanceof Error?error.message:String(error)}`);}
- finally{if(timer)clearTimeout(timer);signal?.removeEventListener('abort',forward);if(createdUrl&&!returned)URL.revokeObjectURL(createdUrl);}
+/** 只读取已有视频；总时限覆盖本机读取、HTTP响应和响应体。 */
+export async function downloadComfyVideo(readHttp:(signal:AbortSignal)=>Promise<Response>,readLocal?: (signal:AbortSignal)=>Promise<string>,signal?:AbortSignal,timeoutMs=300000,onLocalRecovery?:()=>void):Promise<string> {
+ signal?.throwIfAborted();let createdUrl:string|undefined,returned=false,localFailure:unknown;
+ try {
+  const src=await boundedComfyRead(async readSignal=>{
+   if(readLocal){
+    try {
+     const local=await readLocal(readSignal);
+     if(readSignal.aborted){if(local.startsWith('blob:'))URL.revokeObjectURL(local);readSignal.throwIfAborted();}
+     createdUrl=local.startsWith('blob:')?local:undefined;onLocalRecovery?.();return local;
+    }catch(error){readSignal.throwIfAborted();if(createdUrl){URL.revokeObjectURL(createdUrl);createdUrl=undefined;}if(signal?.aborted)throw error;localFailure=error;}
+   }
+   const response=await readHttp(readSignal),blob=await readComfyVideoResponse(response,readSignal);
+   readSignal.throwIfAborted();createdUrl=URL.createObjectURL(blob);return createdUrl;
+  },signal,timeoutMs,'视频回传超时');
+  signal?.throwIfAborted();returned=true;return src;
+ }catch(error){signal?.throwIfAborted();throw Error(`视频已生成，但回传失败；可稍后重新读取，无需重新生成。${error instanceof Error?error.message:String(error)}${localFailure?'；'+(localFailure instanceof Error?localFailure.message:String(localFailure)):''}`);}
+ finally {if(createdUrl&&!returned)URL.revokeObjectURL(createdUrl);}
 }

@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { readFileSync } from 'node:fs';
 const require = createRequire(import.meta.url), { build } = createRequire(require.resolve('vite/package.json'))('esbuild');
-const built = await build({ stdin: { contents: "export * from './src/core/agentRuntime/plan';export * from './src/core/canvasTask/plan';", resolveDir: resolve('.') }, bundle: true, platform: 'node', format: 'cjs', write: false, loader: { '.md': 'text' }, logLevel: 'silent' });
+const built = await build({ stdin: { contents: "export * from './src/core/agentRuntime/plan';export * from './src/core/agentRuntime/multiStepPolicy';export * from './src/core/canvasTask/plan';", resolveDir: resolve('.') }, bundle: true, platform: 'node', format: 'cjs', write: false, loader: { '.md': 'text' }, logLevel: 'silent' });
 const mod = { exports: {} }; new Function('module', 'exports', 'require', built.outputFiles[0].text)(mod, mod.exports, require);
 const { validateAgentPlan, agentPlanJsonSchema, validateAgentPlanResources } = mod.exports;
 let checks = 0;
@@ -12,12 +12,14 @@ const task = (kind, data = {}, extra = {}) => ({ id: 'derived', kind, data, goal
 const draft = (...tasks) => ({ summary: '派生能力测试', assumptions: [], questions: [], tasks });
 const validate = (...tasks) => validateAgentPlan(draft(...tasks), ['source']);
 assert.equal(validate(task('enhanceLocal', { target: '4k', engine: 'local' })).tasks[0].kind, 'enhanceLocal'); checks++;
-for (const engine of ['local', 'vector', 'seedvr']) { assert.equal(validate(task('enhanceLocal', { target: { longEdge: 3840 }, engine })).tasks[0].data.engine, engine); checks++; }
+for (const engine of ['local', 'vector', 'seedvr', 'model']) { assert.equal(validate(task('enhanceLocal', { target: { longEdge: 3840 }, engine })).tasks[0].data.engine, engine); checks++; }
+const modelData = { target: '4k', engine: 'model', modelId: 'fixed::image', imageModelId: 'fixed::image', modelFocus: 'flat' };
+assert.deepEqual(validate(task('enhanceLocal', modelData)).tasks[0].data, { contentMode: 'auto', ...modelData }); checks++;
 assert.equal(validate(task('enhanceLocal', { factor: 2 })).tasks[0].data.factor, 2); checks++;
 assert.equal(validate(task('vectorize', { preset: 'flat', flatColors: 12, geometry: true, pathPrecision: 2, filterSpeckle: 4 })).tasks[0].kind, 'vectorize'); checks++;
 for (const [kind, data, extra] of [
   ['enhanceLocal', { target: '4k' }, { inputs: [] }], ['vectorize', {}, { inputs: [] }],
-  ['enhanceLocal', { target: '4k', engine: 'model' }], ['enhanceLocal', { target: '4k', engine: 'hybrid' }],
+  ['enhanceLocal', { target: '4k', engine: 'model', modelId: 'fixed::image', imageModelId: 'other::image' }], ['enhanceLocal', { target: '4k', engine: 'hybrid' }],
   ['enhanceLocal', { target: { longEdge: 32769 } }], ['enhanceLocal', { target: { longEdge: 10 } }],
   ['enhanceLocal', { target: { longEdge: 3840, command: 'forbidden' } }], ['enhanceLocal', { target: '4k', factor: 2 }],
   ['enhanceLocal', { factor: 0 }], ['enhanceLocal', { target: '4k', modelId: 'paid' }],
@@ -45,7 +47,7 @@ function functions(file, names) { const source = readFileSync(file, 'utf8'), ast
 const landingSource = functions('src/core/agentRuntime/bridge.ts', ['prepareAgentNodes', 'validateAgentNodes', 'applyAgentNodes']) + '\n' + functions('src/core/aiWire.ts', ['prepareWirePlan', 'validateWirePlan', 'applyWirePlan']);
 const source = { id: 'source', type: 'image', position: { x: 10, y: 20 }, data: { src: 'fixture', status: 'idle' } }, board = { activeId: 'board', boards: { board: {} }, nodes: [source], edges: [], insertFragment(nodes, edges) { this.nodes.push(...nodes); this.edges.push(...edges); } };
 let nextId = 0;
-const env = { useBoard: { getState: () => board }, defaultData: kind => ({ status: 'idle', ...(kind === 'enhanceLocal' ? { target: '4k' } : {}) }), NODE_INPUTS: { enhanceLocal: { image: true }, vectorize: { image: true } }, outPortType: kind => ['image', 'enhanceLocal'].includes(kind) ? 'image' : null, assertAgentLocalExecutionScopeLive() {}, assertAgentLocalComfyPlanInputs() {}, assertAgentContentTaskScope() {}, assertPlanContext: mod.exports.assertPlanContext, agentRunModelsSignature: () => 'models', readCanvasNodeOutput() {}, uid: () => 'u' + nextId++, edgeClassFor: () => 'image', wouldCycle: () => false };
+const env = { agentTaskNodeKind: mod.exports.agentTaskNodeKind, isAgentMultiStage: mod.exports.isAgentMultiStage, useBoard: { getState: () => board }, defaultData: kind => ({ status: 'idle', ...(kind === 'enhanceLocal' ? { target: '4k' } : {}) }), NODE_INPUTS: { enhanceLocal: { image: true }, vectorize: { image: true } }, outPortType: kind => ['image', 'enhanceLocal'].includes(kind) ? 'image' : null, assertAgentLocalExecutionScopeLive() {}, assertAgentLocalComfyPlanInputs() {}, assertAgentContentTaskScope() {}, assertPlanContext: mod.exports.assertPlanContext, agentRunModelsSignature: () => 'models', readCanvasNodeOutput() {}, uid: () => 'u' + nextId++, edgeClassFor: () => 'image', wouldCycle: () => false };
 const landingModule = { exports: {} }, js = ts.transpileModule(landingSource, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
 new Function('module', 'exports', ...Object.keys(env), js)(landingModule, landingModule.exports, ...Object.values(env));
 const landed = { id: 'run', boardId: 'board', modelsSignature: 'models', contextSignatures: { source: mod.exports.semanticSignature(source, []) }, summary: '落图', tasks: validate(task('enhanceLocal', { factor: 2 }, { id: 'up' }), task('vectorize', { preset: 'line-art' }, { id: 'vec', inputs: [], dependsOn: ['up'] })).tasks.map(t => ({ ...t, nodeId: 'run_' + t.id })) };

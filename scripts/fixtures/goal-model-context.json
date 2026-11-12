@@ -1,0 +1,337 @@
+{
+  "_fixture": {
+    "kind": "deterministic-minimal-fixture",
+    "purpose": "四行模型目录与旧未收紧scope的确定性对照，不保存Host源码快照",
+    "historyCommit": "3292f9e8",
+    "historicalRunRestored": false,
+    "containsCredentials": false
+  },
+  "input": {
+    "originalGoal": "写一段文字。禁止生成图片和视频。",
+    "tasks": [],
+    "deliverables": [
+      {
+        "id": "full-goal",
+        "title": "完整交付",
+        "kind": "goal",
+        "required": true,
+        "source": "original-goal",
+        "sourceText": "写一段文字。禁止生成图片和视频。",
+        "minCount": 1
+      }
+    ],
+    "derivedTaskKinds": {},
+    "tools": [],
+    "skills": [],
+    "capabilityCatalog": [
+      {
+        "id": "goal.read_output",
+        "risk": "read",
+        "category": "read",
+        "costClass": "none",
+        "description": "分段读取当前原任务最新已完成attempt正文；offset从0开始。complete仅为结果字段，不可作为输入；结果complete=false时不能宣称完整读取。",
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "taskId",
+            "attemptId"
+          ],
+          "properties": {
+            "taskId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "attemptId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "offset": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "length": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 8000
+            }
+          }
+        }
+      }
+    ],
+    "models": [
+      {
+        "key": "fixture-local::text-main",
+        "role": "chat",
+        "name": "本地文字",
+        "protocol": "ollama",
+        "verification": "已配置，需实际执行验证",
+        "price": "原本地零费用",
+        "vision": false,
+        "costEstimate": {
+          "billing": "local",
+          "unitPrices": {},
+          "completeness": "complete",
+          "context": 0
+        }
+      },
+      {
+        "key": "fixture-chat::text-old",
+        "role": "chat",
+        "name": "历史文字",
+        "protocol": "ollama",
+        "verification": "已配置，需实际执行验证",
+        "price": "未知保持未知",
+        "vision": true,
+        "costEstimate": {
+          "billing": "metered",
+          "unitPrices": {
+            "perIn1K": 0.01
+          },
+          "completeness": "partial",
+          "context": 1
+        }
+      },
+      {
+        "key": "fixture-image::image-one",
+        "role": "image",
+        "name": "图片模型",
+        "protocol": "openai",
+        "verification": "已配置，需实际执行验证",
+        "price": "原图价格",
+        "imageCount": {
+          "max": 1
+        },
+        "costEstimate": {
+          "billing": "metered",
+          "unitPrices": {
+            "perImage": 0.2
+          },
+          "completeness": "complete",
+          "context": 2
+        },
+        "imageRequestTiers": {
+          "notice": "请求参数不是已验证输出",
+          "context": 0,
+          "tiers": [
+            {
+              "intent": "default",
+              "patch": {
+                "quality": "standard"
+              },
+              "presentation": 0
+            }
+          ]
+        }
+      },
+      {
+        "key": "fixture-video::video-one",
+        "role": "video",
+        "name": "视频模型",
+        "protocol": "openai",
+        "verification": "已配置，需实际执行验证",
+        "price": "未知保持未知",
+        "videoInput": {
+          "image": true
+        },
+        "costEstimate": {
+          "billing": "metered",
+          "unitPrices": {},
+          "completeness": "unknown",
+          "context": 1
+        }
+      }
+    ],
+    "modelContextLegend": {
+      "costContexts": [
+        {
+          "source": "fixture-local",
+          "known": true
+        },
+        {
+          "source": "fixture-price",
+          "known": false
+        },
+        {
+          "source": "fixture-price",
+          "known": true
+        }
+      ],
+      "imageRequestContexts": [
+        {
+          "source": "fixture"
+        }
+      ],
+      "tierPresentations": [
+        {
+          "label": "标准",
+          "verified": false
+        }
+      ],
+      "units": {
+        "currency": "CNY",
+        "perImage": "CNY/张",
+        "perVideoSec": "CNY/秒视频",
+        "perIn1K": "CNY/千输入Token",
+        "perOut1K": "CNY/千输出Token"
+      },
+      "references": "costEstimate.context索引costContexts；imageRequestTiers.context索引imageRequestContexts；tiers[].presentation索引tierPresentations。共享记录只适用于引用它的模型。",
+      "constraints": "这些记录仅为已有配置和请求构造依据，不是调用授权；null保持未知，不将部分单价当完整报价。费用、规格与输出未验证，执行仍受原模型锁、预算及实际协议检查。"
+    }
+  },
+  "run": {
+    "schemaVersion": 1,
+    "id": "fixture-model-scope",
+    "boardId": "fixture-board",
+    "conversationId": "fixture-conversation",
+    "revision": 2,
+    "goal": "写一段文字。禁止生成图片和视频。",
+    "mode": "autonomous",
+    "status": "paused",
+    "createdAt": 1,
+    "updatedAt": 20,
+    "summary": "确定性离线计划",
+    "assumptions": [],
+    "questions": [],
+    "tasks": [],
+    "limits": {
+      "maxCalls": 10,
+      "maxCost": 0,
+      "maxRetries": 1,
+      "maxParallel": 1,
+      "perModelParallel": 1,
+      "timeoutMs": 1800000,
+      "allowUnknownCost": false
+    },
+    "planningCalls": 0,
+    "planningReceipts": [],
+    "events": [],
+    "applied": true,
+    "elapsedMs": 50,
+    "goalSupervisor": {
+      "schemaVersion": 1,
+      "enabled": true,
+      "originalGoal": "写一段文字。禁止生成图片和视频。",
+      "phase": "ready",
+      "round": 0,
+      "maxRounds": 16,
+      "modelKey": "fixture-local::text-main",
+      "modelsSignature": "fixture-models-v1",
+      "autoResume": true,
+      "deliverables": [
+        {
+          "id": "full-goal",
+          "title": "完整交付",
+          "kind": "goal",
+          "required": true,
+          "source": "original-goal",
+          "sourceText": "写一段文字。禁止生成图片和视频。",
+          "minCount": 1
+        }
+      ],
+      "receipts": [],
+      "toolReceipts": [],
+      "coverage": [],
+      "reworkCount": 0,
+      "reworkedTaskIds": [],
+      "createdAt": 1,
+      "updatedAt": 1,
+      "manifestFrozen": true
+    }
+  },
+  "registry": [
+    {
+      "key": "fixture-local::text-main",
+      "role": "chat",
+      "name": "本地文字",
+      "protocol": "ollama",
+      "verification": "已配置，需实际执行验证",
+      "price": "原本地零费用",
+      "vision": false,
+      "costEstimate": {
+        "billing": "local",
+        "unitPrices": {},
+        "completeness": "complete",
+        "source": "fixture-local",
+        "known": true
+      }
+    },
+    {
+      "key": "fixture-chat::text-old",
+      "role": "chat",
+      "name": "历史文字",
+      "protocol": "ollama",
+      "verification": "已配置，需实际执行验证",
+      "price": "未知保持未知",
+      "vision": true,
+      "costEstimate": {
+        "billing": "metered",
+        "unitPrices": {
+          "perIn1K": 0.01
+        },
+        "completeness": "partial",
+        "source": "fixture-price",
+        "known": false
+      }
+    },
+    {
+      "key": "fixture-image::image-one",
+      "role": "image",
+      "name": "图片模型",
+      "protocol": "openai",
+      "verification": "已配置，需实际执行验证",
+      "price": "原图价格",
+      "imageCount": {
+        "max": 1
+      },
+      "costEstimate": {
+        "billing": "metered",
+        "unitPrices": {
+          "perImage": 0.2
+        },
+        "completeness": "complete",
+        "source": "fixture-price",
+        "known": true
+      },
+      "imageRequestTiers": {
+        "notice": "请求参数不是已验证输出",
+        "source": "fixture",
+        "tiers": [
+          {
+            "intent": "default",
+            "patch": {
+              "quality": "standard"
+            },
+            "label": "标准",
+            "verified": false
+          }
+        ]
+      }
+    },
+    {
+      "key": "fixture-video::video-one",
+      "role": "video",
+      "name": "视频模型",
+      "protocol": "openai",
+      "verification": "已配置，需实际执行验证",
+      "price": "未知保持未知",
+      "videoInput": {
+        "image": true
+      },
+      "costEstimate": {
+        "billing": "metered",
+        "unitPrices": {},
+        "completeness": "unknown",
+        "source": "fixture-price",
+        "known": false
+      }
+    }
+  ],
+  "preferences": {
+    "modelId": "fixture-local::text-main"
+  },
+  "prohibited": [
+    "image",
+    "video"
+  ]
+}

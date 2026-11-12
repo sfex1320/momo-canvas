@@ -1,3 +1,4 @@
+import {agentPlanningReceiptHasPendingResult} from './planningPolicy';
 import {createAgentConversationComfyReferenceTools} from './conversationComfyReferenceTools';
 import type {AgentComfyReferenceTransitionPreview} from './inputRebind';
 import {isolatedCanceledOutputRuns} from './outputIsolation';
@@ -128,7 +129,7 @@ function belongs(run: AgentRuntimeRun, s: State): boolean {
 }
 function pending(run: AgentRuntimeRun): boolean {
   return !!run.applying || !!run.activeSince || ["planning", "running"].includes(run.status)
-    || !!run.planningReceipts?.some(r => ["intent", "unknown", "received"].includes(r.status))
+    || !!run.planningReceipts?.some(r => agentPlanningReceiptHasPendingResult(run, r))
     || run.tasks.some(t => t.status === "running" || t.attempts.some(a => ["submitted", "unknown"].includes(a.status) || a.contentReviews?.some(r => ["submitted", "unknown"].includes(r.status))));
 }
 function inputReferenceFormat(asset: Pick<AssetItem, 'path' | 'mime'>): InputReferenceProof['format'] {

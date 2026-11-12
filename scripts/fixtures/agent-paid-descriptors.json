@@ -1,0 +1,4875 @@
+{
+  "fields": {
+    "enhanceLocal": [
+      "target",
+      "factor",
+      "engine",
+      "contentMode",
+      "preset",
+      "vectorColorCount",
+      "modelId",
+      "imageModelId",
+      "modelFocus"
+    ],
+    "vectorize": [
+      "preset",
+      "flatColors",
+      "colorMode",
+      "hierarchical",
+      "colorPrecision",
+      "filterSpeckle",
+      "pathPrecision",
+      "geometry",
+      "quality"
+    ],
+    "imageEdit": [
+      "operation",
+      "rect",
+      "aspect",
+      "anchor",
+      "width",
+      "height",
+      "longEdge",
+      "rows",
+      "cols",
+      "xs",
+      "ys",
+      "keyword",
+      "modelId",
+      "target",
+      "factor",
+      "userQuote",
+      "vectorColorCount",
+      "prompt",
+      "direction",
+      "pixels",
+      "regionModelId",
+      "oldText",
+      "newText"
+    ],
+    "videoEnhance": [
+      "resolution",
+      "batchSize",
+      "keepAudio",
+      "ditModel",
+      "vaeModel"
+    ],
+    "audioGen": [
+      "text",
+      "voice",
+      "modelId"
+    ],
+    "videoDub": [
+      "mode"
+    ],
+    "sceneComposite": [
+      "backgroundInput"
+    ],
+    "relight": [
+      "azimuth",
+      "elevation",
+      "brightness",
+      "color",
+      "rim",
+      "smart",
+      "mainLight",
+      "auxiliaryLights",
+      "outMode",
+      "modelId"
+    ],
+    "multiAngle": [
+      "preset",
+      "yaw",
+      "pitch",
+      "shot",
+      "foregroundOcclusion",
+      "foregroundObject",
+      "outMode",
+      "modelId"
+    ],
+    "parts": [
+      "requirements",
+      "modelId",
+      "resolution",
+      "quality",
+      "redraw",
+      "assemble",
+      "exportFormats",
+      "outputScale"
+    ],
+    "storyboard": [
+      "count",
+      "shotSec",
+      "style",
+      "tone",
+      "modelId",
+      "aspect",
+      "resolution",
+      "quality"
+    ],
+    "ecomImage": [
+      "mode",
+      "productDesc",
+      "sliceCount",
+      "styleTone",
+      "h5StyleTone",
+      "seed",
+      "modelId",
+      "aspect",
+      "resolution",
+      "quality"
+    ],
+    "charCard": [
+      "deliverables",
+      "style",
+      "lang",
+      "modelId",
+      "aspect",
+      "resolution",
+      "quality"
+    ],
+    "creativePreset": [
+      "presetId",
+      "scene",
+      "modelId",
+      "aspect"
+    ]
+  },
+  "context": {
+    "enhanceLocal": {
+      "costClass": "free-local",
+      "fields": [
+        "target",
+        "factor",
+        "engine",
+        "contentMode",
+        "preset",
+        "vectorColorCount",
+        "modelId",
+        "imageModelId",
+        "modelFocus"
+      ],
+      "purpose": "图片放大；target=4k/8k/16k/{longEdge}，或factor倍率（必须大于1）；换算目标长边须大于源图；engine=local/vector/seedvr/model，contentMode沿原节点；线稿可用vector方式。seedvr须先核实本机空闲；model使用所选绘画模型，modelFocus=detail/face/flat/none，按次计费且会改变细节，超模型上限在桌面版接续本地放大，不自动换模型或重投。",
+      "example": {
+        "kind": "enhanceLocal",
+        "inputs": [
+          "原图节点ID"
+        ],
+        "data": {
+          "engine": "local",
+          "target": "4k"
+        }
+      },
+      "sizing": "target/factor二选一：4k/8k/16k长边3840/7680/15360；精确长边用target:{longEdge:4096}。factor>1按真实源像素计算；仅本地用engine:local，不能裁剪代替。",
+      "engines": {
+        "local": {
+          "costClass": "free-local"
+        },
+        "vector": {
+          "costClass": "free-local"
+        },
+        "seedvr": {
+          "costClass": "free-local"
+        },
+        "model": {
+          "costClass": "paid",
+          "purpose": "使用所选绘画模型重绘细节；超出模型上限时在桌面版接续本地放大，绘画模型只请求一次"
+        }
+      }
+    },
+    "vectorize": {
+      "costClass": "free-local",
+      "fields": [
+        "preset",
+        "flatColors",
+        "colorMode",
+        "hierarchical",
+        "colorPrecision",
+        "filterSpeckle",
+        "pathPrecision",
+        "geometry",
+        "quality"
+      ],
+      "purpose": "本地智能矢量，产出SVG；preset/flatColors/精度/碎片过滤/分层/geometry/quality沿节点；fast未回评不能自动交付。"
+    },
+    "imageEdit": {
+      "costClass": "free-local",
+      "fields": [
+        "operation",
+        "rect",
+        "aspect",
+        "anchor",
+        "width",
+        "height",
+        "longEdge",
+        "rows",
+        "cols",
+        "xs",
+        "ys",
+        "keyword",
+        "modelId",
+        "target",
+        "factor",
+        "userQuote",
+        "vectorColorCount",
+        "prompt",
+        "direction",
+        "pixels",
+        "regionModelId",
+        "oldText",
+        "newText"
+      ],
+      "purpose": "新建图片编辑结果：crop裁剪(rect或aspect+anchor)、resize改尺寸(width+height或longEdge)、gridSplit切图(rows×cols≤6×6或xs/ys)。前三项免费本地；cutout关键词抠图按chat调用识图模型并需本机SAM/Python；hybrid分区放大仅用户原话明确要求且userQuote可核对时开放；mark标记含人工步骤，准备编辑入口，由用户绘制并合并后核对，不推断画迹。outpaint扩图(direction+pixels或aspect+anchor)、inpaint局部重绘(rect或keyword)、textEdit改字(oldText→newText及rect或keyword)均为付费图片编辑，沿用已选模型、预算授权与一次提交；关键词定位另需一次识图授权。",
+      "operations": {
+        "crop": {
+          "purpose": "裁剪",
+          "costClass": "free-local",
+          "fields": [
+            "rect",
+            "aspect",
+            "anchor"
+          ]
+        },
+        "resize": {
+          "purpose": "改尺寸",
+          "costClass": "free-local",
+          "fields": [
+            "width",
+            "height",
+            "longEdge"
+          ]
+        },
+        "gridSplit": {
+          "purpose": "切图",
+          "costClass": "free-local",
+          "fields": [
+            "rows",
+            "cols",
+            "xs",
+            "ys"
+          ]
+        },
+        "cutout": {
+          "purpose": "抠图",
+          "costClass": "chat",
+          "fields": [
+            "operation",
+            "keyword",
+            "modelId"
+          ]
+        },
+        "hybrid": {
+          "purpose": "分区放大（实验）",
+          "costClass": "free-local",
+          "fields": [
+            "operation",
+            "target",
+            "factor",
+            "userQuote",
+            "vectorColorCount"
+          ]
+        },
+        "mark": {
+          "purpose": "标记（含人工步骤）",
+          "costClass": "free-local",
+          "fields": [
+            "operation"
+          ]
+        },
+        "outpaint": {
+          "purpose": "扩图",
+          "costClass": "paid",
+          "fields": [
+            "operation",
+            "modelId",
+            "prompt",
+            "direction",
+            "pixels",
+            "aspect",
+            "anchor"
+          ]
+        },
+        "inpaint": {
+          "purpose": "局部重绘",
+          "costClass": "paid",
+          "fields": [
+            "operation",
+            "modelId",
+            "prompt",
+            "rect",
+            "keyword",
+            "regionModelId"
+          ]
+        },
+        "textEdit": {
+          "purpose": "改字",
+          "costClass": "paid",
+          "fields": [
+            "operation",
+            "modelId",
+            "prompt",
+            "rect",
+            "keyword",
+            "regionModelId",
+            "oldText",
+            "newText"
+          ]
+        }
+      }
+    },
+    "videoEnhance": {
+      "costClass": "free-local",
+      "fields": [
+        "resolution",
+        "batchSize",
+        "keepAudio",
+        "ditModel",
+        "vaeModel"
+      ],
+      "purpose": "免费本机SeedVR2视频放大；连接唯一视频，resolution指定720/1080/1440/2160短边，保留原音轨；须本机ComfyUI队列空闲并有足够显存，完整帧数或音轨无法核实时保留结果待检查。"
+    },
+    "audioGen": {
+      "costClass": "paid",
+      "fields": [
+        "text",
+        "voice",
+        "modelId"
+      ],
+      "purpose": "使用已配置的音频模型朗读文本或生成音乐；text可直接填写或连接上游文字，voice可指定音色。按原费用授权执行，无音频模型时blocked并提示在设置 → 模型配置里添加音频模型；不换模型或自动重投。交付核对实际时长、格式与文件解码。"
+    },
+    "videoDub": {
+      "costClass": "free-local",
+      "fields": [
+        "mode"
+      ],
+      "purpose": "本地将唯一音频配入唯一视频，保留原视频，输出新视频。含人工步骤：先提问让用户选择替换原音轨、与原音轨混音或取消；不得自行默认。交付检查尺寸、时长、原文件保留与输出音轨可解码。",
+      "manualStep": "含人工步骤：须总控提问「替换原音轨 / 与原音轨混音 / 取消」，只接受用户真实选择。"
+    },
+    "sceneComposite": {
+      "costClass": "free-local",
+      "fields": [
+        "backgroundInput"
+      ],
+      "purpose": "智能合成（含人工步骤）：准备明确背景和素材连接，关闭自动模型分析；由用户在智能合成编辑器选面、放置并点击输出，回答已放好后核对真实文件、当前布局及背景尺寸，再沿原任务继续。",
+      "manualStep": "含人工步骤：背景和素材接好后，请用户在智能合成编辑器选面、摆放并输出，再点已放好。backgroundInput必须为本任务dependsOn或inputs中实际图片的ID。"
+    },
+    "relight": {
+      "costClass": "paid",
+      "fields": [
+        "azimuth",
+        "elevation",
+        "brightness",
+        "color",
+        "rim",
+        "smart",
+        "mainLight",
+        "auxiliaryLights",
+        "outMode",
+        "modelId"
+      ],
+      "purpose": "付费重新打光：唯一原图，沿打光节点的方向、亮度、颜色、轮廓光、智能模式和最多4个辅助光参数生成1张新图；保留主体和来源，不自动换模型。",
+      "outputCount": 1,
+      "dimensionPolicy": "沿原节点自动跟随第一张图片的请求规格；实际输出重新解码核对，无法证明的规格保留待检查。",
+      "billing": "付费图片；使用已选绘画模型、统一预算和现有费用授权，不自动改模型或重复提交。"
+    },
+    "multiAngle": {
+      "costClass": "paid",
+      "fields": [
+        "preset",
+        "yaw",
+        "pitch",
+        "shot",
+        "foregroundOcclusion",
+        "foregroundObject",
+        "outMode",
+        "modelId"
+      ],
+      "purpose": "付费多角度：唯一原图，沿多角度节点的preset或yaw/pitch/shot、前景遮挡参数生成1张新图；多个角度须逐项建任务，保留主体和来源，不自动换模型。",
+      "outputCount": 1,
+      "dimensionPolicy": "沿原节点自动跟随第一张图片的请求规格；实际输出重新解码核对，无法证明的规格保留待检查。",
+      "billing": "付费图片；使用已选绘画模型、统一预算和现有费用授权，不自动改模型或重复提交。"
+    },
+    "parts": {
+      "costClass": "paid",
+      "fields": [
+        "requirements",
+        "modelId",
+        "resolution",
+        "quality",
+        "redraw",
+        "assemble",
+        "exportFormats",
+        "outputScale"
+      ],
+      "purpose": "从一张平面部件总稿免费建立拆件任务并本地识别框选；请用户到拆件面板确认，选择「已确认」才逐件付费重绘，或「跳过重绘只要框选」免费提取原像素。一次最多重绘16件；可按目标组装和导出分层PSD/PNG素材包。立体效果图需先用imageGen配合平面总稿要求转平面，不绕过图片费用授权。",
+      "planarSheetPrompt": "把提供的美陈、文化墙、展陈立体效果图重新绘制为一张完全平面的部件总稿。\n先理解真实设计内容，去除透视、厚度、立体挤出、阴影、高光、环境、地面和展示空间；每件都以正投影正视平面图绘制，绝不输出新的效果图、等距图或折纸展开盒。\n保留每个设计部件的完整外轮廓、配色、内部图形、Logo 和文字原文。把各件分开排布在同一张纯白画布上，留出明确间隔，彼此不重叠、不裁断、不共用边。不要额外增加编号、标签、尺寸线或装饰。\n图形使用均匀纯色和清晰闭合边界，适合后续矢量描摹；不要用纹理、摄影光影或伪矢量网格。不清晰部位按可见设计结构清晰重绘，不虚构无法辨认的文字，保留空位供人工补字。\n只输出一张平面总稿图片。图片模型产物仍是栅格图，真正 SVG 由后续矢量工具生成。",
+      "sourcePreparation": "若输入是立体效果图，先建imageGen，使用现有平面总稿规则转为单张平面部件总稿，再连接parts；已有平面稿不重复生成。",
+      "manualStep": "本地识别后总控提问：请到拆件面板确认框选，选「已确认」或「跳过重绘只要框选」；不能由模型自答。"
+    },
+    "storyboard": {
+      "costClass": "paid",
+      "fields": [
+        "count",
+        "shotSec",
+        "style",
+        "tone",
+        "modelId",
+        "aspect",
+        "resolution",
+        "quality"
+      ],
+      "purpose": "将已完成llmText分镜正文逐镜出图。先规划llmText输出{\"shots\":[{\"time\":\"0-5秒\",\"prompt\":\"完整画面描述\",\"line\":\"可选对白\"}]}或已有分镜正文，再连接storyboard；count必须与正文一致，每镜一图，沿节点原绘画模型，不再调用聊天改写。"
+    },
+    "ecomImage": {
+      "costClass": "paid",
+      "fields": [
+        "mode",
+        "productDesc",
+        "sliceCount",
+        "styleTone",
+        "h5StyleTone",
+        "seed",
+        "modelId",
+        "aspect",
+        "resolution",
+        "quality"
+      ],
+      "purpose": "电商详情页或H5连续长图：先由llmText输出原电商分析JSON {product:{name,...},slides:[{title,prompt,copy,entryEdge,exitEdge}]}，相邻entryEdge必须逐字等于前片exitEdge；再连接ecomImage与产品参考图，按sliceCount逐片生成并沿原拼接规则产出长图。"
+    },
+    "charCard": {
+      "costClass": "paid",
+      "fields": [
+        "deliverables",
+        "style",
+        "lang",
+        "modelId",
+        "aspect",
+        "resolution",
+        "quality"
+      ],
+      "purpose": "角色卡套件：先由llmText输出原角色分析JSON {profile:{name,appearance,outfit,...},prompts:{turnaround,closeup,expressions,poses,outfits,breakdown,portrait,sheet}}，连接charCard；先在角色卡节点勾选素材，用现有提问确认后才按deliverables生成，首张作后续外貌参考。"
+    },
+    "creativePreset": {
+      "costClass": "paid",
+      "fields": [
+        "presetId",
+        "scene",
+        "modelId",
+        "aspect"
+      ],
+      "purpose": "选择现有创意模板presetId，用scene补充场景；在源图下游建立imageGen并填原模板提示词。单图交付一张，宫格按gridPresetId免费切出4/9/25张；绘画沿原模型、预算与逐笔请求记录，不重投未知结果。",
+      "presets": [
+        {
+          "id": "ai-time9",
+          "label": "时间演进九宫格",
+          "kind": "grid",
+          "gridPresetId": "time9",
+          "count": 9
+        },
+        {
+          "id": "ai-story4",
+          "label": "剧情推演四宫格",
+          "kind": "grid",
+          "gridPresetId": "story4",
+          "count": 4
+        },
+        {
+          "id": "ai-board25",
+          "label": "25宫格连贯分镜",
+          "kind": "grid",
+          "gridPresetId": "board25",
+          "count": 25
+        },
+        {
+          "id": "ai-after3",
+          "label": "画面推演 · 3秒后",
+          "kind": "single",
+          "count": 1
+        },
+        {
+          "id": "ai-before5",
+          "label": "画面推演 · 5秒前",
+          "kind": "single",
+          "count": 1
+        },
+        {
+          "id": "ai-portrait",
+          "label": "人像质感调节",
+          "kind": "single",
+          "count": 1
+        },
+        {
+          "id": "ai-cinema",
+          "label": "电影级光影校正",
+          "kind": "single",
+          "count": 1
+        },
+        {
+          "id": "ai-shot9",
+          "label": "多机位九宫格",
+          "kind": "grid",
+          "gridPresetId": "shot9",
+          "count": 9
+        },
+        {
+          "id": "ai-pano",
+          "label": "720° 全景",
+          "kind": "single",
+          "count": 1
+        },
+        {
+          "id": "ai-face3",
+          "label": "角色脸部三视图",
+          "kind": "single",
+          "count": 1
+        },
+        {
+          "id": "ai-char3",
+          "label": "角色三视图",
+          "kind": "single",
+          "count": 1
+        },
+        {
+          "id": "ai-char-sheet",
+          "label": "角色设定图",
+          "kind": "single",
+          "count": 1
+        },
+        {
+          "id": "ai-scene-sheet",
+          "label": "场景设定图",
+          "kind": "single",
+          "count": 1
+        },
+        {
+          "id": "ai-product-sheet",
+          "label": "产品设定图",
+          "kind": "single",
+          "count": 1
+        }
+      ]
+    }
+  },
+  "schemas": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "goal",
+        "kind",
+        "data",
+        "dependsOn",
+        "inputs",
+        "agent",
+        "skills"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+        },
+        "goal": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "kind": {
+          "const": "enhanceLocal"
+        },
+        "dependsOn": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "agent": {
+          "enum": [
+            "supervisor",
+            "planner",
+            "creative",
+            "script",
+            "storyboard",
+            "production",
+            "quality",
+            "repair"
+          ]
+        },
+        "skills": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 6
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "target"
+          ],
+          "properties": {
+            "target": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "4k",
+                    "8k",
+                    "16k"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "longEdge"
+                  ],
+                  "properties": {
+                    "longEdge": {
+                      "type": "integer",
+                      "minimum": 64,
+                      "maximum": 32768
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "mode",
+                    "wMm",
+                    "hMm",
+                    "dpi"
+                  ],
+                  "properties": {
+                    "mode": {
+                      "const": "print"
+                    },
+                    "wMm": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "hMm": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "dpi": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9600
+                    }
+                  }
+                }
+              ]
+            },
+            "engine": {
+              "enum": [
+                "local",
+                "vector",
+                "seedvr",
+                "model"
+              ]
+            },
+            "contentMode": {
+              "enum": [
+                "auto",
+                "photo",
+                "illustration",
+                "poster",
+                "portrait"
+              ]
+            },
+            "preset": {
+              "enum": [
+                "fast",
+                "balanced",
+                "professional",
+                "portrait"
+              ]
+            },
+            "vectorColorCount": {
+              "enum": [
+                8,
+                16,
+                24,
+                32
+              ]
+            },
+            "modelId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "imageModelId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "modelFocus": {
+              "enum": [
+                "detail",
+                "face",
+                "flat",
+                "none"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "goal",
+        "kind",
+        "data",
+        "dependsOn",
+        "inputs",
+        "agent",
+        "skills"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+        },
+        "goal": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "kind": {
+          "const": "enhanceLocal"
+        },
+        "dependsOn": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "agent": {
+          "enum": [
+            "supervisor",
+            "planner",
+            "creative",
+            "script",
+            "storyboard",
+            "production",
+            "quality",
+            "repair"
+          ]
+        },
+        "skills": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 6
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "factor"
+          ],
+          "properties": {
+            "factor": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 16,
+              "exclusiveMinimum": 1
+            },
+            "engine": {
+              "enum": [
+                "local",
+                "vector",
+                "seedvr",
+                "model"
+              ]
+            },
+            "contentMode": {
+              "enum": [
+                "auto",
+                "photo",
+                "illustration",
+                "poster",
+                "portrait"
+              ]
+            },
+            "preset": {
+              "enum": [
+                "fast",
+                "balanced",
+                "professional",
+                "portrait"
+              ]
+            },
+            "vectorColorCount": {
+              "enum": [
+                8,
+                16,
+                24,
+                32
+              ]
+            },
+            "modelId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "imageModelId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "modelFocus": {
+              "enum": [
+                "detail",
+                "face",
+                "flat",
+                "none"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "goal",
+        "kind",
+        "data",
+        "dependsOn",
+        "inputs",
+        "agent",
+        "skills"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+        },
+        "goal": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "kind": {
+          "const": "vectorize"
+        },
+        "dependsOn": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "agent": {
+          "enum": [
+            "supervisor",
+            "planner",
+            "creative",
+            "script",
+            "storyboard",
+            "production",
+            "quality",
+            "repair"
+          ]
+        },
+        "skills": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 6
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [],
+          "properties": {
+            "preset": {
+              "enum": [
+                "auto",
+                "poster",
+                "comic",
+                "bw",
+                "photo",
+                "line-art",
+                "flat"
+              ]
+            },
+            "flatColors": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 64
+            },
+            "colorMode": {
+              "enum": [
+                "auto",
+                "color",
+                "binary"
+              ]
+            },
+            "hierarchical": {
+              "enum": [
+                "stacked",
+                "cutout"
+              ]
+            },
+            "colorPrecision": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10
+            },
+            "filterSpeckle": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 40
+            },
+            "pathPrecision": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4
+            },
+            "geometry": {
+              "type": "boolean"
+            },
+            "quality": {
+              "enum": [
+                "fast",
+                "balanced",
+                "high-fidelity",
+                "few-nodes"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "goal",
+        "kind",
+        "data",
+        "dependsOn",
+        "inputs",
+        "agent",
+        "skills"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+        },
+        "goal": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "kind": {
+          "const": "imageEdit"
+        },
+        "dependsOn": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "agent": {
+          "enum": [
+            "supervisor",
+            "planner",
+            "creative",
+            "script",
+            "storyboard",
+            "production",
+            "quality",
+            "repair"
+          ]
+        },
+        "skills": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 6
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "operation",
+            "rect"
+          ],
+          "properties": {
+            "operation": {
+              "const": "crop"
+            },
+            "rect": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "x",
+                "y",
+                "w",
+                "h"
+              ],
+              "properties": {
+                "x": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "y": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "w": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 1
+                },
+                "h": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "goal",
+        "kind",
+        "data",
+        "dependsOn",
+        "inputs",
+        "agent",
+        "skills"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+        },
+        "goal": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "kind": {
+          "const": "imageEdit"
+        },
+        "dependsOn": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "agent": {
+          "enum": [
+            "supervisor",
+            "planner",
+            "creative",
+            "script",
+            "storyboard",
+            "production",
+            "quality",
+            "repair"
+          ]
+        },
+        "skills": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 6
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "operation",
+            "aspect"
+          ],
+          "properties": {
+            "operation": {
+              "const": "crop"
+            },
+            "aspect": {
+              "type": "string",
+              "pattern": "^\\d{1,5}:\\d{1,5}$"
+            },
+            "anchor": {
+              "enum": [
+                "center",
+                "top",
+                "bottom",
+                "left",
+                "right",
+                "top-left",
+                "top-right",
+                "bottom-left",
+                "bottom-right"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "goal",
+        "kind",
+        "data",
+        "dependsOn",
+        "inputs",
+        "agent",
+        "skills"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+        },
+        "goal": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "kind": {
+          "const": "imageEdit"
+        },
+        "dependsOn": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "agent": {
+          "enum": [
+            "supervisor",
+            "planner",
+            "creative",
+            "script",
+            "storyboard",
+            "production",
+            "quality",
+            "repair"
+          ]
+        },
+        "skills": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 6
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "operation",
+            "width",
+            "height"
+          ],
+          "properties": {
+            "operation": {
+              "const": "resize"
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 16,
+              "maximum": 8192
+            },
+            "height": {
+              "type": "integer",
+              "minimum": 16,
+              "maximum": 8192
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "goal",
+        "kind",
+        "data",
+        "dependsOn",
+        "inputs",
+        "agent",
+        "skills"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+        },
+        "goal": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "kind": {
+          "const": "imageEdit"
+        },
+        "dependsOn": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "agent": {
+          "enum": [
+            "supervisor",
+            "planner",
+            "creative",
+            "script",
+            "storyboard",
+            "production",
+            "quality",
+            "repair"
+          ]
+        },
+        "skills": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 6
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "operation",
+            "longEdge"
+          ],
+          "properties": {
+            "operation": {
+              "const": "resize"
+            },
+            "longEdge": {
+              "type": "integer",
+              "minimum": 16,
+              "maximum": 8192
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "goal",
+        "kind",
+        "data",
+        "dependsOn",
+        "inputs",
+        "agent",
+        "skills"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+        },
+        "goal": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "kind": {
+          "const": "imageEdit"
+        },
+        "dependsOn": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "agent": {
+          "enum": [
+            "supervisor",
+            "planner",
+            "creative",
+            "script",
+            "storyboard",
+            "production",
+            "quality",
+            "repair"
+          ]
+        },
+        "skills": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 6
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "operation",
+            "rows",
+            "cols"
+          ],
+          "properties": {
+            "operation": {
+              "const": "gridSplit"
+            },
+            "rows": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 6
+            },
+            "cols": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 6
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "goal",
+        "kind",
+        "data",
+        "dependsOn",
+        "inputs",
+        "agent",
+        "skills"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+        },
+        "goal": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "kind": {
+          "const": "imageEdit"
+        },
+        "dependsOn": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "agent": {
+          "enum": [
+            "supervisor",
+            "planner",
+            "creative",
+            "script",
+            "storyboard",
+            "production",
+            "quality",
+            "repair"
+          ]
+        },
+        "skills": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 6
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "operation",
+            "xs",
+            "ys"
+          ],
+          "properties": {
+            "operation": {
+              "const": "gridSplit"
+            },
+            "xs": {
+              "type": "array",
+              "minItems": 0,
+              "maxItems": 5,
+              "items": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "exclusiveMaximum": 1
+              }
+            },
+            "ys": {
+              "type": "array",
+              "minItems": 0,
+              "maxItems": 5,
+              "items": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "exclusiveMaximum": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "goal",
+        "kind",
+        "data",
+        "dependsOn",
+        "inputs",
+        "agent",
+        "skills"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+        },
+        "goal": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "kind": {
+          "const": "imageEdit"
+        },
+        "dependsOn": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "agent": {
+          "enum": [
+            "supervisor",
+            "planner",
+            "creative",
+            "script",
+            "storyboard",
+            "production",
+            "quality",
+            "repair"
+          ]
+        },
+        "skills": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 6
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "operation",
+            "keyword"
+          ],
+          "properties": {
+            "operation": {
+              "const": "cutout"
+            },
+            "keyword": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "modelId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "goal",
+        "kind",
+        "data",
+        "dependsOn",
+        "inputs",
+        "agent",
+        "skills"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+        },
+        "goal": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "kind": {
+          "const": "imageEdit"
+        },
+        "dependsOn": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "agent": {
+          "enum": [
+            "supervisor",
+            "planner",
+            "creative",
+            "script",
+            "storyboard",
+            "production",
+            "quality",
+            "repair"
+          ]
+        },
+        "skills": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 6
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "operation",
+            "target",
+            "userQuote"
+          ],
+          "properties": {
+            "operation": {
+              "const": "hybrid"
+            },
+            "target": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "4k",
+                    "8k",
+                    "16k"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "longEdge"
+                  ],
+                  "properties": {
+                    "longEdge": {
+                      "type": "integer",
+                      "minimum": 64,
+                      "maximum": 32768
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "mode",
+                    "wMm",
+                    "hMm",
+                    "dpi"
+                  ],
+                  "properties": {
+                    "mode": {
+                      "const": "print"
+                    },
+                    "wMm": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "hMm": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "dpi": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9600
+                    }
+                  }
+                }
+              ]
+            },
+            "userQuote": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1200,
+              "description": "逐字引用本次用户明确要求分区放大的原话；执行时核对真实用户原文"
+            },
+            "vectorColorCount": {
+              "enum": [
+                8,
+                16,
+                24,
+                32
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "goal",
+        "kind",
+        "data",
+        "dependsOn",
+        "inputs",
+        "agent",
+        "skills"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+        },
+        "goal": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "kind": {
+          "const": "imageEdit"
+        },
+        "dependsOn": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "agent": {
+          "enum": [
+            "supervisor",
+            "planner",
+            "creative",
+            "script",
+            "storyboard",
+            "production",
+            "quality",
+            "repair"
+          ]
+        },
+        "skills": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 6
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "operation",
+            "factor",
+            "userQuote"
+          ],
+          "properties": {
+            "operation": {
+              "const": "hybrid"
+            },
+            "factor": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 16
+            },
+            "userQuote": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1200,
+              "description": "逐字引用本次用户明确要求分区放大的原话；执行时核对真实用户原文"
+            },
+            "vectorColorCount": {
+              "enum": [
+                8,
+                16,
+                24,
+                32
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "goal",
+        "kind",
+        "data",
+        "dependsOn",
+        "inputs",
+        "agent",
+        "skills"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+        },
+        "goal": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "kind": {
+          "const": "imageEdit"
+        },
+        "dependsOn": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "agent": {
+          "enum": [
+            "supervisor",
+            "planner",
+            "creative",
+            "script",
+            "storyboard",
+            "production",
+            "quality",
+            "repair"
+          ]
+        },
+        "skills": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 6
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "operation"
+          ],
+          "properties": {
+            "operation": {
+              "const": "mark"
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "goal",
+        "kind",
+        "data",
+        "dependsOn",
+        "inputs",
+        "agent",
+        "skills"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+        },
+        "goal": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "kind": {
+          "const": "imageEdit"
+        },
+        "dependsOn": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "agent": {
+          "enum": [
+            "supervisor",
+            "planner",
+            "creative",
+            "script",
+            "storyboard",
+            "production",
+            "quality",
+            "repair"
+          ]
+        },
+        "skills": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 6
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "operation",
+            "direction",
+            "pixels"
+          ],
+          "properties": {
+            "operation": {
+              "const": "outpaint"
+            },
+            "modelId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "prompt": {
+              "type": "string",
+              "maxLength": 4000
+            },
+            "direction": {
+              "enum": [
+                "left",
+                "right",
+                "up",
+                "down",
+                "horizontal",
+                "vertical",
+                "all"
+              ]
+            },
+            "pixels": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 8192
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "goal",
+        "kind",
+        "data",
+        "dependsOn",
+        "inputs",
+        "agent",
+        "skills"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+        },
+        "goal": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "kind": {
+          "const": "imageEdit"
+        },
+        "dependsOn": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "agent": {
+          "enum": [
+            "supervisor",
+            "planner",
+            "creative",
+            "script",
+            "storyboard",
+            "production",
+            "quality",
+            "repair"
+          ]
+        },
+        "skills": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 6
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "operation",
+            "aspect"
+          ],
+          "properties": {
+            "operation": {
+              "const": "outpaint"
+            },
+            "modelId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "prompt": {
+              "type": "string",
+              "maxLength": 4000
+            },
+            "aspect": {
+              "type": "string",
+              "pattern": "^\\d{1,5}:\\d{1,5}$"
+            },
+            "anchor": {
+              "enum": [
+                "center",
+                "top",
+                "bottom",
+                "left",
+                "right",
+                "top-left",
+                "top-right",
+                "bottom-left",
+                "bottom-right"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "goal",
+        "kind",
+        "data",
+        "dependsOn",
+        "inputs",
+        "agent",
+        "skills"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+        },
+        "goal": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "kind": {
+          "const": "imageEdit"
+        },
+        "dependsOn": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "agent": {
+          "enum": [
+            "supervisor",
+            "planner",
+            "creative",
+            "script",
+            "storyboard",
+            "production",
+            "quality",
+            "repair"
+          ]
+        },
+        "skills": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 6
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "operation",
+            "rect"
+          ],
+          "properties": {
+            "operation": {
+              "const": "inpaint"
+            },
+            "modelId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "prompt": {
+              "type": "string",
+              "maxLength": 4000
+            },
+            "rect": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "x",
+                "y",
+                "w",
+                "h"
+              ],
+              "properties": {
+                "x": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "y": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "w": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 1
+                },
+                "h": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "goal",
+        "kind",
+        "data",
+        "dependsOn",
+        "inputs",
+        "agent",
+        "skills"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+        },
+        "goal": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "kind": {
+          "const": "imageEdit"
+        },
+        "dependsOn": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "agent": {
+          "enum": [
+            "supervisor",
+            "planner",
+            "creative",
+            "script",
+            "storyboard",
+            "production",
+            "quality",
+            "repair"
+          ]
+        },
+        "skills": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 6
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "operation",
+            "keyword"
+          ],
+          "properties": {
+            "operation": {
+              "const": "inpaint"
+            },
+            "modelId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "prompt": {
+              "type": "string",
+              "maxLength": 4000
+            },
+            "keyword": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "regionModelId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "goal",
+        "kind",
+        "data",
+        "dependsOn",
+        "inputs",
+        "agent",
+        "skills"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+        },
+        "goal": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "kind": {
+          "const": "imageEdit"
+        },
+        "dependsOn": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "agent": {
+          "enum": [
+            "supervisor",
+            "planner",
+            "creative",
+            "script",
+            "storyboard",
+            "production",
+            "quality",
+            "repair"
+          ]
+        },
+        "skills": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 6
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "operation",
+            "rect",
+            "oldText",
+            "newText"
+          ],
+          "properties": {
+            "operation": {
+              "const": "textEdit"
+            },
+            "modelId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "prompt": {
+              "type": "string",
+              "maxLength": 4000
+            },
+            "rect": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "x",
+                "y",
+                "w",
+                "h"
+              ],
+              "properties": {
+                "x": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "y": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "w": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 1
+                },
+                "h": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 1
+                }
+              }
+            },
+            "oldText": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            },
+            "newText": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "goal",
+        "kind",
+        "data",
+        "dependsOn",
+        "inputs",
+        "agent",
+        "skills"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+        },
+        "goal": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "kind": {
+          "const": "imageEdit"
+        },
+        "dependsOn": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "agent": {
+          "enum": [
+            "supervisor",
+            "planner",
+            "creative",
+            "script",
+            "storyboard",
+            "production",
+            "quality",
+            "repair"
+          ]
+        },
+        "skills": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 6
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "operation",
+            "keyword",
+            "oldText",
+            "newText"
+          ],
+          "properties": {
+            "operation": {
+              "const": "textEdit"
+            },
+            "modelId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "prompt": {
+              "type": "string",
+              "maxLength": 4000
+            },
+            "keyword": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "regionModelId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "oldText": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            },
+            "newText": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "goal",
+        "kind",
+        "data",
+        "dependsOn",
+        "inputs",
+        "agent",
+        "skills"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+        },
+        "goal": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "kind": {
+          "const": "videoEnhance"
+        },
+        "dependsOn": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "agent": {
+          "enum": [
+            "supervisor",
+            "planner",
+            "creative",
+            "script",
+            "storyboard",
+            "production",
+            "quality",
+            "repair"
+          ]
+        },
+        "skills": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 6
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [],
+          "properties": {
+            "resolution": {
+              "enum": [
+                720,
+                1080,
+                1440,
+                2160
+              ]
+            },
+            "batchSize": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 33
+            },
+            "keepAudio": {
+              "const": true
+            },
+            "ditModel": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "vaeModel": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "goal",
+        "kind",
+        "data",
+        "dependsOn",
+        "inputs",
+        "agent",
+        "skills"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+        },
+        "goal": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "kind": {
+          "const": "audioGen"
+        },
+        "dependsOn": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "agent": {
+          "enum": [
+            "supervisor",
+            "planner",
+            "creative",
+            "script",
+            "storyboard",
+            "production",
+            "quality",
+            "repair"
+          ]
+        },
+        "skills": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 6
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [],
+          "properties": {
+            "text": {
+              "type": "string",
+              "maxLength": 12000
+            },
+            "voice": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "modelId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "goal",
+        "kind",
+        "data",
+        "dependsOn",
+        "inputs",
+        "agent",
+        "skills"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+        },
+        "goal": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "kind": {
+          "const": "videoDub"
+        },
+        "dependsOn": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "agent": {
+          "enum": [
+            "supervisor",
+            "planner",
+            "creative",
+            "script",
+            "storyboard",
+            "production",
+            "quality",
+            "repair"
+          ]
+        },
+        "skills": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 6
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [],
+          "properties": {
+            "mode": {
+              "enum": [
+                "replace",
+                "mix"
+              ],
+              "description": "仅用户回答替换原音轨或与原音轨混音后写入，规划不能代替用户选择。"
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "goal",
+        "kind",
+        "data",
+        "dependsOn",
+        "inputs",
+        "agent",
+        "skills"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+        },
+        "goal": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "kind": {
+          "const": "sceneComposite"
+        },
+        "dependsOn": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "agent": {
+          "enum": [
+            "supervisor",
+            "planner",
+            "creative",
+            "script",
+            "storyboard",
+            "production",
+            "quality",
+            "repair"
+          ]
+        },
+        "skills": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 6
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "backgroundInput"
+          ],
+          "properties": {
+            "backgroundInput": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256,
+              "description": "明确作为背景的dependsOn任务ID或inputs图片节点ID；其余图片作为素材"
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "goal",
+        "kind",
+        "data",
+        "dependsOn",
+        "inputs",
+        "agent",
+        "skills"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+        },
+        "goal": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "kind": {
+          "const": "relight"
+        },
+        "dependsOn": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "agent": {
+          "enum": [
+            "supervisor",
+            "planner",
+            "creative",
+            "script",
+            "storyboard",
+            "production",
+            "quality",
+            "repair"
+          ]
+        },
+        "skills": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 6
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [],
+          "properties": {
+            "azimuth": {
+              "type": "number",
+              "minimum": -180,
+              "maximum": 180
+            },
+            "elevation": {
+              "type": "number",
+              "minimum": -85,
+              "maximum": 85
+            },
+            "brightness": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100
+            },
+            "color": {
+              "type": "string",
+              "pattern": "^(?:#[a-fA-F0-9]{6})?$"
+            },
+            "rim": {
+              "type": "boolean"
+            },
+            "smart": {
+              "type": "boolean"
+            },
+            "mainLight": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 0,
+                  "maxLength": 60
+                },
+                "preset": {
+                  "enum": [
+                    "daylight",
+                    "window",
+                    "candle",
+                    "lamp",
+                    "neon",
+                    "reflector",
+                    "rim",
+                    "fill",
+                    "custom"
+                  ]
+                },
+                "description": {
+                  "type": "string",
+                  "minLength": 0,
+                  "maxLength": 160
+                },
+                "occlusion": {
+                  "enum": [
+                    "none",
+                    "partial",
+                    "strong"
+                  ]
+                },
+                "occluder": {
+                  "type": "string",
+                  "minLength": 0,
+                  "maxLength": 120
+                }
+              }
+            },
+            "auxiliaryLights": {
+              "type": "array",
+              "maxItems": 4,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "azimuth",
+                  "elevation",
+                  "brightness",
+                  "color"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 0,
+                    "maxLength": 60
+                  },
+                  "preset": {
+                    "enum": [
+                      "daylight",
+                      "window",
+                      "candle",
+                      "lamp",
+                      "neon",
+                      "reflector",
+                      "rim",
+                      "fill",
+                      "custom"
+                    ]
+                  },
+                  "description": {
+                    "type": "string",
+                    "minLength": 0,
+                    "maxLength": 160
+                  },
+                  "occlusion": {
+                    "enum": [
+                      "none",
+                      "partial",
+                      "strong"
+                    ]
+                  },
+                  "occluder": {
+                    "type": "string",
+                    "minLength": 0,
+                    "maxLength": 120
+                  },
+                  "azimuth": {
+                    "type": "number",
+                    "minimum": -180,
+                    "maximum": 180
+                  },
+                  "elevation": {
+                    "type": "number",
+                    "minimum": -85,
+                    "maximum": 85
+                  },
+                  "brightness": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "color": {
+                    "type": "string",
+                    "pattern": "^(?:#[a-fA-F0-9]{6})?$"
+                  }
+                }
+              }
+            },
+            "outMode": {
+              "enum": [
+                "image"
+              ]
+            },
+            "modelId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "goal",
+        "kind",
+        "data",
+        "dependsOn",
+        "inputs",
+        "agent",
+        "skills"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+        },
+        "goal": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "kind": {
+          "const": "multiAngle"
+        },
+        "dependsOn": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "agent": {
+          "enum": [
+            "supervisor",
+            "planner",
+            "creative",
+            "script",
+            "storyboard",
+            "production",
+            "quality",
+            "repair"
+          ]
+        },
+        "skills": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 6
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [],
+          "properties": {
+            "preset": {
+              "enum": [
+                "custom",
+                "fisheye",
+                "dutch",
+                "topdown",
+                "lowangle",
+                "aerial",
+                "back"
+              ]
+            },
+            "yaw": {
+              "type": "number",
+              "minimum": -180,
+              "maximum": 180
+            },
+            "pitch": {
+              "type": "number",
+              "minimum": -60,
+              "maximum": 60
+            },
+            "shot": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4
+            },
+            "foregroundOcclusion": {
+              "enum": [
+                "none",
+                "slight",
+                "strong"
+              ]
+            },
+            "foregroundObject": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 120
+            },
+            "outMode": {
+              "enum": [
+                "image"
+              ]
+            },
+            "modelId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "goal",
+        "kind",
+        "data",
+        "dependsOn",
+        "inputs",
+        "agent",
+        "skills"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+        },
+        "goal": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "kind": {
+          "const": "parts"
+        },
+        "dependsOn": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "agent": {
+          "enum": [
+            "supervisor",
+            "planner",
+            "creative",
+            "script",
+            "storyboard",
+            "production",
+            "quality",
+            "repair"
+          ]
+        },
+        "skills": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 6
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [],
+          "properties": {
+            "requirements": {
+              "type": "string",
+              "maxLength": 12000
+            },
+            "modelId": {
+              "type": "string",
+              "maxLength": 500
+            },
+            "resolution": {
+              "enum": [
+                "2K",
+                "4K"
+              ]
+            },
+            "quality": {
+              "enum": [
+                "auto",
+                "high",
+                "medium",
+                "low"
+              ]
+            },
+            "redraw": {
+              "type": "boolean"
+            },
+            "assemble": {
+              "type": "boolean"
+            },
+            "exportFormats": {
+              "type": "array",
+              "maxItems": 2,
+              "uniqueItems": true,
+              "items": {
+                "enum": [
+                  "psd",
+                  "zip"
+                ]
+              }
+            },
+            "outputScale": {
+              "enum": [
+                1,
+                2,
+                4
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "goal",
+        "kind",
+        "data",
+        "dependsOn",
+        "inputs",
+        "agent",
+        "skills"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+        },
+        "goal": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "kind": {
+          "const": "storyboard"
+        },
+        "dependsOn": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "agent": {
+          "enum": [
+            "supervisor",
+            "planner",
+            "creative",
+            "script",
+            "storyboard",
+            "production",
+            "quality",
+            "repair"
+          ]
+        },
+        "skills": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 6
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "count"
+          ],
+          "properties": {
+            "count": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 16
+            },
+            "shotSec": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 60
+            },
+            "style": {
+              "type": "string",
+              "maxLength": 12000
+            },
+            "tone": {
+              "type": "string",
+              "maxLength": 12000
+            },
+            "modelId": {
+              "type": "string",
+              "maxLength": 12000,
+              "minLength": 1
+            },
+            "aspect": {
+              "type": "string",
+              "pattern": "^(?:auto|[1-9]\\d?:[1-9]\\d?)$"
+            },
+            "resolution": {
+              "enum": [
+                "1K",
+                "2K",
+                "4K"
+              ]
+            },
+            "quality": {
+              "enum": [
+                "auto",
+                "low",
+                "medium",
+                "high",
+                "xhigh",
+                "max"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "goal",
+        "kind",
+        "data",
+        "dependsOn",
+        "inputs",
+        "agent",
+        "skills"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+        },
+        "goal": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "kind": {
+          "const": "ecomImage"
+        },
+        "dependsOn": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "agent": {
+          "enum": [
+            "supervisor",
+            "planner",
+            "creative",
+            "script",
+            "storyboard",
+            "production",
+            "quality",
+            "repair"
+          ]
+        },
+        "skills": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 6
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "sliceCount"
+          ],
+          "properties": {
+            "mode": {
+              "enum": [
+                "product",
+                "h5"
+              ]
+            },
+            "productDesc": {
+              "type": "string",
+              "maxLength": 12000
+            },
+            "sliceCount": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 8
+            },
+            "styleTone": {
+              "type": "string",
+              "maxLength": 12000
+            },
+            "h5StyleTone": {
+              "type": "string",
+              "maxLength": 12000
+            },
+            "seed": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "modelId": {
+              "type": "string",
+              "maxLength": 12000,
+              "minLength": 1
+            },
+            "aspect": {
+              "type": "string",
+              "pattern": "^(?:auto|[1-9]\\d?:[1-9]\\d?)$"
+            },
+            "resolution": {
+              "enum": [
+                "1K",
+                "2K",
+                "4K"
+              ]
+            },
+            "quality": {
+              "enum": [
+                "auto",
+                "low",
+                "medium",
+                "high",
+                "xhigh",
+                "max"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "goal",
+        "kind",
+        "data",
+        "dependsOn",
+        "inputs",
+        "agent",
+        "skills"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+        },
+        "goal": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "kind": {
+          "const": "charCard"
+        },
+        "dependsOn": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "agent": {
+          "enum": [
+            "supervisor",
+            "planner",
+            "creative",
+            "script",
+            "storyboard",
+            "production",
+            "quality",
+            "repair"
+          ]
+        },
+        "skills": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 6
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "deliverables"
+          ],
+          "properties": {
+            "deliverables": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 8,
+              "uniqueItems": true,
+              "items": {
+                "enum": [
+                  "turnaround",
+                  "closeup",
+                  "expressions",
+                  "poses",
+                  "outfits",
+                  "breakdown",
+                  "portrait",
+                  "sheet"
+                ]
+              }
+            },
+            "style": {
+              "enum": [
+                "auto",
+                "clean",
+                "magazine",
+                "letter",
+                "dossier",
+                "guofeng",
+                "illustration",
+                "other"
+              ]
+            },
+            "lang": {
+              "enum": [
+                "zh",
+                "en"
+              ]
+            },
+            "modelId": {
+              "type": "string",
+              "maxLength": 12000,
+              "minLength": 1
+            },
+            "aspect": {
+              "type": "string",
+              "pattern": "^(?:auto|[1-9]\\d?:[1-9]\\d?)$"
+            },
+            "resolution": {
+              "enum": [
+                "1K",
+                "2K",
+                "4K"
+              ]
+            },
+            "quality": {
+              "enum": [
+                "auto",
+                "low",
+                "medium",
+                "high",
+                "xhigh",
+                "max"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "goal",
+        "kind",
+        "data",
+        "dependsOn",
+        "inputs",
+        "agent",
+        "skills"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+        },
+        "goal": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "kind": {
+          "const": "creativePreset"
+        },
+        "dependsOn": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "agent": {
+          "enum": [
+            "supervisor",
+            "planner",
+            "creative",
+            "script",
+            "storyboard",
+            "production",
+            "quality",
+            "repair"
+          ]
+        },
+        "skills": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 6
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "presetId"
+          ],
+          "properties": {
+            "presetId": {
+              "type": "string",
+              "enum": [
+                "ai-time9",
+                "ai-story4",
+                "ai-board25",
+                "ai-after3",
+                "ai-before5",
+                "ai-portrait",
+                "ai-cinema",
+                "ai-shot9",
+                "ai-pano",
+                "ai-face3",
+                "ai-char3",
+                "ai-char-sheet",
+                "ai-scene-sheet",
+                "ai-product-sheet"
+              ]
+            },
+            "scene": {
+              "type": "string",
+              "maxLength": 12000
+            },
+            "modelId": {
+              "type": "string",
+              "maxLength": 300
+            },
+            "aspect": {
+              "enum": [
+                "16:9",
+                "9:16",
+                "1:1"
+              ]
+            }
+          }
+        }
+      }
+    }
+  ],
+  "descriptors": {
+    "enhanceLocal": {
+      "editActions": {
+        "高清": true,
+        "本地放大": true,
+        "模型重绘": true
+      },
+      "kind": "enhanceLocal",
+      "fields": [
+        "target",
+        "factor",
+        "engine",
+        "contentMode",
+        "preset",
+        "vectorColorCount",
+        "modelId",
+        "imageModelId",
+        "modelFocus"
+      ],
+      "defaults": {
+        "engine": "local",
+        "contentMode": "auto"
+      },
+      "source": {
+        "media": "image",
+        "min": 1,
+        "max": 1,
+        "dependencyKinds": [
+          "imageGen",
+          "comfy",
+          "enhanceLocal",
+          "imageEdit",
+          "relight",
+          "multiAngle"
+        ],
+        "needsDimensions": true
+      },
+      "costClass": "free-local",
+      "plannerContext": {
+        "example": {
+          "kind": "enhanceLocal",
+          "inputs": [
+            "原图节点ID"
+          ],
+          "data": {
+            "engine": "local",
+            "target": "4k"
+          }
+        },
+        "sizing": "target/factor二选一：4k/8k/16k长边3840/7680/15360；精确长边用target:{longEdge:4096}。factor>1按真实源像素计算；仅本地用engine:local，不能裁剪代替。",
+        "engines": {
+          "local": {
+            "costClass": "free-local"
+          },
+          "vector": {
+            "costClass": "free-local"
+          },
+          "seedvr": {
+            "costClass": "free-local"
+          },
+          "model": {
+            "costClass": "paid",
+            "purpose": "使用所选绘画模型重绘细节；超出模型上限时在桌面版接续本地放大，绘画模型只请求一次"
+          }
+        }
+      },
+      "requiredChecks": [
+        "derived-output",
+        "derived-dimensions",
+        "derived-quality-gate",
+        "derived-fallback",
+        "derived-upscale"
+      ],
+      "engines": [
+        "local",
+        "vector",
+        "seedvr",
+        "model"
+      ],
+      "maxOutputs": 1,
+      "maxEvidenceAssets": 2,
+      "outputKind": "image",
+      "assetName": "Agent 放大结果",
+      "sectionPattern": "/放大|高清|超清|超分/u",
+      "purpose": "图片放大；target=4k/8k/16k/{longEdge}，或factor倍率（必须大于1）；换算目标长边须大于源图；engine=local/vector/seedvr/model，contentMode沿原节点；线稿可用vector方式。seedvr须先核实本机空闲；model使用所选绘画模型，modelFocus=detail/face/flat/none，按次计费且会改变细节，超模型上限在桌面版接续本地放大，不自动换模型或重投。"
+    },
+    "vectorize": {
+      "kind": "vectorize",
+      "fields": [
+        "preset",
+        "flatColors",
+        "colorMode",
+        "hierarchical",
+        "colorPrecision",
+        "filterSpeckle",
+        "pathPrecision",
+        "geometry",
+        "quality"
+      ],
+      "defaults": {
+        "quality": "balanced"
+      },
+      "source": {
+        "media": "image",
+        "min": 1,
+        "max": 1,
+        "dependencyKinds": [
+          "imageGen",
+          "comfy",
+          "enhanceLocal",
+          "imageEdit"
+        ]
+      },
+      "costClass": "free-local",
+      "requiredChecks": [
+        "derived-output",
+        "derived-dimensions",
+        "derived-svg",
+        "derived-objects",
+        "derived-vector-review"
+      ],
+      "engines": [
+        "vectorize"
+      ],
+      "maxOutputs": 1,
+      "maxEvidenceAssets": 2,
+      "outputKind": "vector",
+      "assetName": "Agent 智能矢量",
+      "sectionPattern": "/矢量|svg/u",
+      "purpose": "本地智能矢量，产出SVG；preset/flatColors/精度/碎片过滤/分层/geometry/quality沿节点；fast未回评不能自动交付。"
+    },
+    "imageEdit": {
+      "plannerContext": {
+        "operations": {
+          "crop": {
+            "purpose": "裁剪",
+            "costClass": "free-local",
+            "fields": [
+              "rect",
+              "aspect",
+              "anchor"
+            ]
+          },
+          "resize": {
+            "purpose": "改尺寸",
+            "costClass": "free-local",
+            "fields": [
+              "width",
+              "height",
+              "longEdge"
+            ]
+          },
+          "gridSplit": {
+            "purpose": "切图",
+            "costClass": "free-local",
+            "fields": [
+              "rows",
+              "cols",
+              "xs",
+              "ys"
+            ]
+          },
+          "cutout": {
+            "purpose": "抠图",
+            "costClass": "chat",
+            "fields": [
+              "operation",
+              "keyword",
+              "modelId"
+            ]
+          },
+          "hybrid": {
+            "purpose": "分区放大（实验）",
+            "costClass": "free-local",
+            "fields": [
+              "operation",
+              "target",
+              "factor",
+              "userQuote",
+              "vectorColorCount"
+            ]
+          },
+          "mark": {
+            "purpose": "标记（含人工步骤）",
+            "costClass": "free-local",
+            "fields": [
+              "operation"
+            ]
+          },
+          "outpaint": {
+            "purpose": "扩图",
+            "costClass": "paid",
+            "fields": [
+              "operation",
+              "modelId",
+              "prompt",
+              "direction",
+              "pixels",
+              "aspect",
+              "anchor"
+            ]
+          },
+          "inpaint": {
+            "purpose": "局部重绘",
+            "costClass": "paid",
+            "fields": [
+              "operation",
+              "modelId",
+              "prompt",
+              "rect",
+              "keyword",
+              "regionModelId"
+            ]
+          },
+          "textEdit": {
+            "purpose": "改字",
+            "costClass": "paid",
+            "fields": [
+              "operation",
+              "modelId",
+              "prompt",
+              "rect",
+              "keyword",
+              "regionModelId",
+              "oldText",
+              "newText"
+            ]
+          }
+        }
+      },
+      "kind": "imageEdit",
+      "fields": [
+        "operation",
+        "rect",
+        "aspect",
+        "anchor",
+        "width",
+        "height",
+        "longEdge",
+        "rows",
+        "cols",
+        "xs",
+        "ys",
+        "keyword",
+        "modelId",
+        "target",
+        "factor",
+        "userQuote",
+        "vectorColorCount",
+        "prompt",
+        "direction",
+        "pixels",
+        "regionModelId",
+        "oldText",
+        "newText"
+      ],
+      "editActions": {
+        "裁剪": "crop",
+        "尺寸": "resize",
+        "切图": "gridSplit",
+        "抠图": "cutout",
+        "标记": "mark",
+        "扩图": "outpaint",
+        "局部重绘": "inpaint",
+        "改字": "textEdit"
+      },
+      "source": {
+        "media": "image",
+        "min": 1,
+        "max": 1,
+        "dependencyKinds": [
+          "imageGen",
+          "comfy",
+          "enhanceLocal",
+          "imageEdit",
+          "relight",
+          "multiAngle"
+        ],
+        "needsDimensions": true
+      },
+      "costClass": "free-local",
+      "retainRejectedOutputs": true,
+      "maxChecks": 256,
+      "requiredChecks": [
+        "derived-output",
+        "derived-dimensions"
+      ],
+      "engines": [
+        "crop",
+        "resize",
+        "gridSplit",
+        "cutout",
+        "hybrid",
+        "mark",
+        "outpaint",
+        "inpaint",
+        "textEdit"
+      ],
+      "maxOutputs": 36,
+      "maxEvidenceAssets": 36,
+      "outputKind": "image",
+      "assetName": "Agent 图片编辑结果",
+      "sectionPattern": "/裁剪|裁图|尺寸|缩放|切图|切片|抠图|透明|分区放大/u",
+      "purpose": "新建图片编辑结果：crop裁剪(rect或aspect+anchor)、resize改尺寸(width+height或longEdge)、gridSplit切图(rows×cols≤6×6或xs/ys)。前三项免费本地；cutout关键词抠图按chat调用识图模型并需本机SAM/Python；hybrid分区放大仅用户原话明确要求且userQuote可核对时开放；mark标记含人工步骤，准备编辑入口，由用户绘制并合并后核对，不推断画迹。outpaint扩图(direction+pixels或aspect+anchor)、inpaint局部重绘(rect或keyword)、textEdit改字(oldText→newText及rect或keyword)均为付费图片编辑，沿用已选模型、预算授权与一次提交；关键词定位另需一次识图授权。"
+    },
+    "videoEnhance": {
+      "editActions": {
+        "视频放大（SeedVR2）": true
+      },
+      "kind": "videoEnhance",
+      "fields": [
+        "resolution",
+        "batchSize",
+        "keepAudio",
+        "ditModel",
+        "vaeModel"
+      ],
+      "defaults": {
+        "resolution": 1080,
+        "batchSize": 5,
+        "keepAudio": true
+      },
+      "source": {
+        "media": "video",
+        "min": 1,
+        "max": 1,
+        "dependencyKinds": [
+          "videoGen",
+          "comfy",
+          "videoEnhance"
+        ]
+      },
+      "costClass": "free-local",
+      "retainRejectedOutputs": true,
+      "requiredChecks": [
+        "derived-output",
+        "derived-dimensions",
+        "derived-video-frames",
+        "derived-video-audio",
+        "derived-production",
+        "derived-inspection-bytes",
+        "derived-inspection-source"
+      ],
+      "engines": [
+        "seedvr"
+      ],
+      "maxOutputs": 1,
+      "outputKind": "video",
+      "assetName": "Agent 视频放大",
+      "sectionPattern": "/视频|影片|放大|高清|超清/u",
+      "purpose": "免费本机SeedVR2视频放大；连接唯一视频，resolution指定720/1080/1440/2160短边，保留原音轨；须本机ComfyUI队列空闲并有足够显存，完整帧数或音轨无法核实时保留结果待检查。"
+    },
+    "audioGen": {
+      "kind": "audioGen",
+      "fields": [
+        "text",
+        "voice",
+        "modelId"
+      ],
+      "modelRole": "audio",
+      "costClass": "paid",
+      "source": {
+        "media": "text",
+        "min": 0,
+        "max": 32,
+        "dependencyKinds": [
+          "prompt",
+          "llmText",
+          "comfy"
+        ]
+      },
+      "retainRejectedOutputs": true,
+      "requiredChecks": [
+        "derived-output",
+        "derived-audio-decode",
+        "derived-audio-duration",
+        "derived-audio-format",
+        "derived-production",
+        "derived-inspection-bytes"
+      ],
+      "engines": [
+        "audioGen"
+      ],
+      "maxOutputs": 1,
+      "outputKind": "audio",
+      "assetName": "Agent 生成音频",
+      "sectionPattern": "/音频|配音|朗读|旁白|声音|音乐/u",
+      "purpose": "使用已配置的音频模型朗读文本或生成音乐；text可直接填写或连接上游文字，voice可指定音色。按原费用授权执行，无音频模型时blocked并提示在设置 → 模型配置里添加音频模型；不换模型或自动重投。交付核对实际时长、格式与文件解码。"
+    },
+    "videoDub": {
+      "kind": "videoDub",
+      "fields": [
+        "mode"
+      ],
+      "costClass": "free-local",
+      "source": {
+        "media": "mixed",
+        "min": 2,
+        "max": 2,
+        "dependencyKinds": [
+          "videoGen",
+          "videoEnhance",
+          "videoDub",
+          "audioGen",
+          "comfy"
+        ]
+      },
+      "editActions": {
+        "视频配音": true
+      },
+      "retainRejectedOutputs": true,
+      "requiredChecks": [
+        "derived-output",
+        "derived-dub-mode",
+        "derived-dub-source",
+        "derived-dimensions",
+        "derived-dub-duration",
+        "derived-dub-audio",
+        "derived-production",
+        "derived-inspection-bytes",
+        "derived-inspection-source"
+      ],
+      "engines": [
+        "videoDub"
+      ],
+      "maxOutputs": 1,
+      "outputKind": "video",
+      "assetName": "Agent 视频配音",
+      "sectionPattern": "/音频|配音|视频|影片|声音/u",
+      "plannerContext": {
+        "manualStep": "含人工步骤：须总控提问「替换原音轨 / 与原音轨混音 / 取消」，只接受用户真实选择。"
+      },
+      "purpose": "本地将唯一音频配入唯一视频，保留原视频，输出新视频。含人工步骤：先提问让用户选择替换原音轨、与原音轨混音或取消；不得自行默认。交付检查尺寸、时长、原文件保留与输出音轨可解码。"
+    },
+    "sceneComposite": {
+      "kind": "sceneComposite",
+      "fields": [
+        "backgroundInput"
+      ],
+      "requiredFields": [
+        "backgroundInput"
+      ],
+      "plannerContext": {
+        "manualStep": "含人工步骤：背景和素材接好后，请用户在智能合成编辑器选面、摆放并输出，再点已放好。backgroundInput必须为本任务dependsOn或inputs中实际图片的ID。"
+      },
+      "source": {
+        "media": "image",
+        "min": 2,
+        "max": 16,
+        "dependencyKinds": [
+          "imageGen",
+          "comfy",
+          "enhanceLocal",
+          "imageEdit",
+          "sceneComposite"
+        ],
+        "needsDimensions": true
+      },
+      "costClass": "free-local",
+      "requiredChecks": [
+        "derived-output",
+        "derived-manual-completed",
+        "derived-dimensions",
+        "derived-inspection-bytes",
+        "derived-inspection-source"
+      ],
+      "retainRejectedOutputs": true,
+      "engines": [
+        "sceneComposite"
+      ],
+      "maxOutputs": 1,
+      "outputKind": "image",
+      "assetName": "Agent 智能合成",
+      "sectionPattern": "/智能合成|合成|摆放|贴图/u",
+      "purpose": "智能合成（含人工步骤）：准备明确背景和素材连接，关闭自动模型分析；由用户在智能合成编辑器选面、放置并点击输出，回答已放好后核对真实文件、当前布局及背景尺寸，再沿原任务继续。"
+    },
+    "relight": {
+      "kind": "relight",
+      "fields": [
+        "azimuth",
+        "elevation",
+        "brightness",
+        "color",
+        "rim",
+        "smart",
+        "mainLight",
+        "auxiliaryLights",
+        "outMode",
+        "modelId"
+      ],
+      "defaults": {
+        "outMode": "image",
+        "azimuth": 0,
+        "elevation": 0,
+        "brightness": 50,
+        "color": "",
+        "rim": false,
+        "smart": false
+      },
+      "source": {
+        "media": "image",
+        "min": 1,
+        "max": 1,
+        "dependencyKinds": [
+          "imageGen",
+          "comfy",
+          "enhanceLocal",
+          "imageEdit",
+          "relight",
+          "multiAngle"
+        ],
+        "needsDimensions": true
+      },
+      "costClass": "paid",
+      "plannerContext": {
+        "outputCount": 1,
+        "dimensionPolicy": "沿原节点自动跟随第一张图片的请求规格；实际输出重新解码核对，无法证明的规格保留待检查。",
+        "billing": "付费图片；使用已选绘画模型、统一预算和现有费用授权，不自动改模型或重复提交。"
+      },
+      "retainRejectedOutputs": true,
+      "maxOutputs": 1,
+      "maxEvidenceAssets": 1,
+      "outputKind": "image",
+      "engines": [
+        "model"
+      ],
+      "requiredChecks": [
+        "derived-output",
+        "derived-count",
+        "derived-dimensions",
+        "derived-inspection-bytes",
+        "derived-inspection-source"
+      ],
+      "assetName": "Agent 打光结果",
+      "sectionPattern": "/打光|布光|光照|灯光/u",
+      "purpose": "付费重新打光：唯一原图，沿打光节点的方向、亮度、颜色、轮廓光、智能模式和最多4个辅助光参数生成1张新图；保留主体和来源，不自动换模型。"
+    },
+    "multiAngle": {
+      "kind": "multiAngle",
+      "fields": [
+        "preset",
+        "yaw",
+        "pitch",
+        "shot",
+        "foregroundOcclusion",
+        "foregroundObject",
+        "outMode",
+        "modelId"
+      ],
+      "defaults": {
+        "outMode": "image",
+        "preset": "custom",
+        "yaw": 0,
+        "pitch": 0,
+        "shot": 2
+      },
+      "source": {
+        "media": "image",
+        "min": 1,
+        "max": 1,
+        "dependencyKinds": [
+          "imageGen",
+          "comfy",
+          "enhanceLocal",
+          "imageEdit",
+          "relight",
+          "multiAngle"
+        ],
+        "needsDimensions": true
+      },
+      "costClass": "paid",
+      "plannerContext": {
+        "outputCount": 1,
+        "dimensionPolicy": "沿原节点自动跟随第一张图片的请求规格；实际输出重新解码核对，无法证明的规格保留待检查。",
+        "billing": "付费图片；使用已选绘画模型、统一预算和现有费用授权，不自动改模型或重复提交。"
+      },
+      "retainRejectedOutputs": true,
+      "maxOutputs": 1,
+      "maxEvidenceAssets": 1,
+      "outputKind": "image",
+      "engines": [
+        "model"
+      ],
+      "requiredChecks": [
+        "derived-output",
+        "derived-count",
+        "derived-dimensions",
+        "derived-inspection-bytes",
+        "derived-inspection-source"
+      ],
+      "assetName": "Agent 多角度结果",
+      "sectionPattern": "/多角度|视角|机位|俯拍|仰拍|背面/u",
+      "purpose": "付费多角度：唯一原图，沿多角度节点的preset或yaw/pitch/shot、前景遮挡参数生成1张新图；多个角度须逐项建任务，保留主体和来源，不自动换模型。"
+    },
+    "parts": {
+      "kind": "parts",
+      "nodeKind": "imageEdit",
+      "multiStage": true,
+      "fields": [
+        "requirements",
+        "modelId",
+        "resolution",
+        "quality",
+        "redraw",
+        "assemble",
+        "exportFormats",
+        "outputScale"
+      ],
+      "source": {
+        "media": "image",
+        "min": 1,
+        "max": 1,
+        "dependencyKinds": [
+          "imageGen",
+          "comfy",
+          "imageEdit",
+          "enhanceLocal",
+          "parts"
+        ],
+        "needsDimensions": true
+      },
+      "costClass": "paid",
+      "requiredChecks": [
+        "derived-output",
+        "parts-confirmation",
+        "parts-count",
+        "parts-pixels",
+        "parts-exports"
+      ],
+      "engines": [
+        "parts"
+      ],
+      "maxOutputs": 128,
+      "maxEvidenceAssets": 128,
+      "maxChecks": 1024,
+      "outputKind": "image",
+      "retainRejectedOutputs": true,
+      "editActions": {
+        "拆件重绘": true,
+        "重绘元素": true
+      },
+      "purpose": "从一张平面部件总稿免费建立拆件任务并本地识别框选；请用户到拆件面板确认，选择「已确认」才逐件付费重绘，或「跳过重绘只要框选」免费提取原像素。一次最多重绘16件；可按目标组装和导出分层PSD/PNG素材包。立体效果图需先用imageGen配合平面总稿要求转平面，不绕过图片费用授权。",
+      "plannerContext": {
+        "planarSheetPrompt": "把提供的美陈、文化墙、展陈立体效果图重新绘制为一张完全平面的部件总稿。\n先理解真实设计内容，去除透视、厚度、立体挤出、阴影、高光、环境、地面和展示空间；每件都以正投影正视平面图绘制，绝不输出新的效果图、等距图或折纸展开盒。\n保留每个设计部件的完整外轮廓、配色、内部图形、Logo 和文字原文。把各件分开排布在同一张纯白画布上，留出明确间隔，彼此不重叠、不裁断、不共用边。不要额外增加编号、标签、尺寸线或装饰。\n图形使用均匀纯色和清晰闭合边界，适合后续矢量描摹；不要用纹理、摄影光影或伪矢量网格。不清晰部位按可见设计结构清晰重绘，不虚构无法辨认的文字，保留空位供人工补字。\n只输出一张平面总稿图片。图片模型产物仍是栅格图，真正 SVG 由后续矢量工具生成。",
+        "sourcePreparation": "若输入是立体效果图，先建imageGen，使用现有平面总稿规则转为单张平面部件总稿，再连接parts；已有平面稿不重复生成。",
+        "manualStep": "本地识别后总控提问：请到拆件面板确认框选，选「已确认」或「跳过重绘只要框选」；不能由模型自答。"
+      },
+      "assetName": "Agent 拆件结果",
+      "sectionPattern": "/拆件|重绘元素|部件|素材包/u"
+    },
+    "storyboard": {
+      "kind": "storyboard",
+      "multiStage": true,
+      "fields": [
+        "count",
+        "shotSec",
+        "style",
+        "tone",
+        "modelId",
+        "aspect",
+        "resolution",
+        "quality"
+      ],
+      "requiredFields": [
+        "count"
+      ],
+      "source": {
+        "media": "mixed",
+        "min": 1,
+        "max": 32,
+        "dependencyKinds": [
+          "llmText",
+          "imageGen",
+          "imageEdit",
+          "comfy",
+          "enhanceLocal",
+          "charCard"
+        ]
+      },
+      "costClass": "paid",
+      "retainRejectedOutputs": true,
+      "maxChecks": 256,
+      "requiredChecks": [
+        "derived-output",
+        "derived-dimensions",
+        "multi-count",
+        "multi-source"
+      ],
+      "engines": [
+        "storyboard"
+      ],
+      "maxOutputs": 16,
+      "maxEvidenceAssets": 16,
+      "outputKind": "image",
+      "purpose": "将已完成llmText分镜正文逐镜出图。先规划llmText输出{\"shots\":[{\"time\":\"0-5秒\",\"prompt\":\"完整画面描述\",\"line\":\"可选对白\"}]}或已有分镜正文，再连接storyboard；count必须与正文一致，每镜一图，沿节点原绘画模型，不再调用聊天改写。",
+      "assetName": "Agent 分镜图",
+      "sectionPattern": "/分镜|镜头|故事板/u"
+    },
+    "ecomImage": {
+      "textInputInstruction": "输出原始JSON，包含product（name等产品属性）和slides（title、prompt、copy、entryEdge、exitEdge）；相邻entryEdge逐字等于上一片exitEdge。",
+      "kind": "ecomImage",
+      "multiStage": true,
+      "fields": [
+        "mode",
+        "productDesc",
+        "sliceCount",
+        "styleTone",
+        "h5StyleTone",
+        "seed",
+        "modelId",
+        "aspect",
+        "resolution",
+        "quality"
+      ],
+      "requiredFields": [
+        "sliceCount"
+      ],
+      "source": {
+        "media": "mixed",
+        "min": 1,
+        "max": 32,
+        "dependencyKinds": [
+          "llmText",
+          "imageGen",
+          "imageEdit",
+          "comfy",
+          "enhanceLocal",
+          "charCard"
+        ]
+      },
+      "costClass": "paid",
+      "retainRejectedOutputs": true,
+      "maxChecks": 256,
+      "requiredChecks": [
+        "derived-output",
+        "derived-dimensions",
+        "multi-count",
+        "multi-source",
+        "multi-ecom-continuity",
+        "multi-ecom-size"
+      ],
+      "engines": [
+        "ecomImage"
+      ],
+      "maxOutputs": 9,
+      "maxEvidenceAssets": 9,
+      "outputKind": "image",
+      "purpose": "电商详情页或H5连续长图：先由llmText输出原电商分析JSON {product:{name,...},slides:[{title,prompt,copy,entryEdge,exitEdge}]}，相邻entryEdge必须逐字等于前片exitEdge；再连接ecomImage与产品参考图，按sliceCount逐片生成并沿原拼接规则产出长图。",
+      "assetName": "Agent 电商长图",
+      "sectionPattern": "/电商|长图|详情页|H5/u"
+    },
+    "charCard": {
+      "textInputInstruction": "输出原始JSON，包含profile（name、appearance文字列表、outfit文字列表）和prompts（所选素材种类到完整绘画提示词的映射）；不得改排为角色定义表。",
+      "kind": "charCard",
+      "multiStage": true,
+      "fields": [
+        "deliverables",
+        "style",
+        "lang",
+        "modelId",
+        "aspect",
+        "resolution",
+        "quality"
+      ],
+      "requiredFields": [
+        "deliverables"
+      ],
+      "source": {
+        "media": "mixed",
+        "min": 1,
+        "max": 32,
+        "dependencyKinds": [
+          "llmText",
+          "imageGen",
+          "imageEdit",
+          "comfy",
+          "enhanceLocal",
+          "charCard"
+        ]
+      },
+      "costClass": "paid",
+      "retainRejectedOutputs": true,
+      "maxChecks": 256,
+      "requiredChecks": [
+        "derived-output",
+        "derived-dimensions",
+        "multi-count",
+        "multi-source",
+        "multi-char-selection"
+      ],
+      "engines": [
+        "charCard"
+      ],
+      "maxOutputs": 8,
+      "maxEvidenceAssets": 8,
+      "outputKind": "image",
+      "purpose": "角色卡套件：先由llmText输出原角色分析JSON {profile:{name,appearance,outfit,...},prompts:{turnaround,closeup,expressions,poses,outfits,breakdown,portrait,sheet}}，连接charCard；先在角色卡节点勾选素材，用现有提问确认后才按deliverables生成，首张作后续外貌参考。",
+      "assetName": "Agent 角色素材",
+      "sectionPattern": "/角色卡|角色素材|立绘|三视图|表情/u"
+    },
+    "creativePreset": {
+      "kind": "creativePreset",
+      "nodeKind": "imageEdit",
+      "multiStage": true,
+      "fields": [
+        "presetId",
+        "scene",
+        "modelId",
+        "aspect"
+      ],
+      "requiredFields": [
+        "presetId"
+      ],
+      "source": {
+        "media": "image",
+        "min": 1,
+        "max": 1,
+        "dependencyKinds": [
+          "imageGen",
+          "comfy",
+          "enhanceLocal",
+          "imageEdit",
+          "creativePreset",
+          "storyboard",
+          "ecomImage",
+          "charCard",
+          "parts"
+        ]
+      },
+      "costClass": "paid",
+      "requiredChecks": [
+        "derived-output",
+        "multi-template",
+        "multi-count",
+        "derived-dimensions",
+        "multi-grid-pixels"
+      ],
+      "engines": [
+        "creativePreset"
+      ],
+      "maxOutputs": 25,
+      "maxEvidenceAssets": 25,
+      "maxChecks": 160,
+      "outputKind": "image",
+      "assetName": "Agent 创意模板结果",
+      "sectionPattern": "/模板|宫格|设定图|机位|时间演进/u",
+      "editActions": {
+        "创意模板": true
+      },
+      "retainRejectedOutputs": true,
+      "plannerContext": {
+        "presets": [
+          {
+            "id": "ai-time9",
+            "label": "时间演进九宫格",
+            "kind": "grid",
+            "gridPresetId": "time9",
+            "count": 9
+          },
+          {
+            "id": "ai-story4",
+            "label": "剧情推演四宫格",
+            "kind": "grid",
+            "gridPresetId": "story4",
+            "count": 4
+          },
+          {
+            "id": "ai-board25",
+            "label": "25宫格连贯分镜",
+            "kind": "grid",
+            "gridPresetId": "board25",
+            "count": 25
+          },
+          {
+            "id": "ai-after3",
+            "label": "画面推演 · 3秒后",
+            "kind": "single",
+            "count": 1
+          },
+          {
+            "id": "ai-before5",
+            "label": "画面推演 · 5秒前",
+            "kind": "single",
+            "count": 1
+          },
+          {
+            "id": "ai-portrait",
+            "label": "人像质感调节",
+            "kind": "single",
+            "count": 1
+          },
+          {
+            "id": "ai-cinema",
+            "label": "电影级光影校正",
+            "kind": "single",
+            "count": 1
+          },
+          {
+            "id": "ai-shot9",
+            "label": "多机位九宫格",
+            "kind": "grid",
+            "gridPresetId": "shot9",
+            "count": 9
+          },
+          {
+            "id": "ai-pano",
+            "label": "720° 全景",
+            "kind": "single",
+            "count": 1
+          },
+          {
+            "id": "ai-face3",
+            "label": "角色脸部三视图",
+            "kind": "single",
+            "count": 1
+          },
+          {
+            "id": "ai-char3",
+            "label": "角色三视图",
+            "kind": "single",
+            "count": 1
+          },
+          {
+            "id": "ai-char-sheet",
+            "label": "角色设定图",
+            "kind": "single",
+            "count": 1
+          },
+          {
+            "id": "ai-scene-sheet",
+            "label": "场景设定图",
+            "kind": "single",
+            "count": 1
+          },
+          {
+            "id": "ai-product-sheet",
+            "label": "产品设定图",
+            "kind": "single",
+            "count": 1
+          }
+        ]
+      },
+      "purpose": "选择现有创意模板presetId，用scene补充场景；在源图下游建立imageGen并填原模板提示词。单图交付一张，宫格按gridPresetId免费切出4/9/25张；绘画沿原模型、预算与逐笔请求记录，不重投未知结果。"
+    }
+  }
+}

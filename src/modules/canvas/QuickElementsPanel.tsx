@@ -79,7 +79,7 @@ export function QuickElementsPanel(props: {nodeId: string; onClose: () => void; 
 function QuickElementsView({nodeId, onClose, onPoster}: {nodeId: string; onClose: () => void; onPoster: () => void}) {
   const activeBoardId=useBoard(state=>state.activeId);
   const {useState,useRef}=useBackgroundSession(`quick:${nodeId}:${activeBoardId}`);
-  const node = useBoard(state => state.nodes.find(n => n.id === nodeId)), src = nodeMainImage(node);
+  const node = useBoard(state => state.nodes.find(n => n.id === nodeId)), src = node?.data.agentCapability === 'parts' && typeof node.data.multiStepSource === 'string' ? node.data.multiStepSource : nodeMainImage(node);
   const history=useViewRef<PartsHistory>(historyFor(nodeId)),inputEpoch=useViewRef(0);
   const [,refreshHistory]=useViewState(0);
   const savedJob = (node?.data as ImageData | undefined)?.quickElementJob;

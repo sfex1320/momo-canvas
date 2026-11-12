@@ -56,6 +56,8 @@ console.log('PASS 合成几何、比例容差、安全上限、羽化、GPT 2.5 
 const q = globalThis.__editCompose = { math: api, calls: [], resolved: [], assets: [], gallery: [], toasts: [], errors: [], commits: [], compositions: [], model: 'gpt-image-2.5', protocol: 'openai', output: {w:1672,h:941} };
 const core = path.resolve('src/core');
 const ports = new Map([
+  // 本专项只执行局部重绘/扩图，人工标记边界不能误跑或拉入其原生依赖。
+  ['agentRuntime/manualMedia', `export const recordAgentManualMark=()=>{throw Error('本合成测试不执行人工标记');};`],
   ['poster/pipeline', `export const editPoster=()=>{},latestPoster=()=>{};`],
   ['stores/localGgufStore', `export const useLocalGguf={getState:()=>({getByName:()=>undefined})};`],
   ['stores/boardStore', `export const useBoard={getState:()=>globalThis.__editCompose.board,subscribe:()=>()=>{}};`],
@@ -72,6 +74,7 @@ const ports = new Map([
   ['markCanvas', `export const composeMarkedImage=()=>{};`],
   ['resizeMath', `export const resampleImage=()=>{},targetSize=()=>{};`],
   ['stitchCanvas', `export const stitchGrid=()=>{};`],
+  ['gridSplitPixels', `export const splitGridCells=()=>{throw Error('本合成测试不执行切图');};`],
   ['gridGeometry', `export const pixelGrid=()=>{},tileLayout=()=>{};`],
   ['gridPresets', `export const presetById=()=>{},buildGridPrompt=()=>{},gridSizePatch=()=>{};`],
 ]);

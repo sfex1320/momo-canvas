@@ -1,0 +1,451 @@
+{
+  "fields": {
+    "enhanceLocal": [
+      "target",
+      "factor",
+      "engine",
+      "contentMode",
+      "preset",
+      "vectorColorCount"
+    ],
+    "vectorize": [
+      "preset",
+      "flatColors",
+      "colorMode",
+      "hierarchical",
+      "colorPrecision",
+      "filterSpeckle",
+      "pathPrecision",
+      "geometry",
+      "quality"
+    ]
+  },
+  "context": {
+    "enhanceLocal": {
+      "costClass": "free-local",
+      "fields": [
+        "target",
+        "factor",
+        "engine",
+        "contentMode",
+        "preset",
+        "vectorColorCount"
+      ],
+      "purpose": "图片放大；target=4k/8k/16k/{longEdge}，或factor倍率；engine=local/vector/seedvr，contentMode沿原节点；线稿可用vector方式。seedvr须先核实本机空闲，model付费方式禁止。"
+    },
+    "vectorize": {
+      "costClass": "free-local",
+      "fields": [
+        "preset",
+        "flatColors",
+        "colorMode",
+        "hierarchical",
+        "colorPrecision",
+        "filterSpeckle",
+        "pathPrecision",
+        "geometry",
+        "quality"
+      ],
+      "purpose": "本地智能矢量，产出SVG；preset/flatColors/精度/碎片过滤/分层/geometry/quality沿节点；fast未回评不能自动交付。"
+    }
+  },
+  "schemas": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "goal",
+        "kind",
+        "data",
+        "dependsOn",
+        "inputs",
+        "agent",
+        "skills"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+        },
+        "goal": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "kind": {
+          "const": "enhanceLocal"
+        },
+        "dependsOn": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "agent": {
+          "enum": [
+            "supervisor",
+            "planner",
+            "creative",
+            "script",
+            "storyboard",
+            "production",
+            "quality",
+            "repair"
+          ]
+        },
+        "skills": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 6
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "target"
+          ],
+          "properties": {
+            "target": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "4k",
+                    "8k",
+                    "16k"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "longEdge"
+                  ],
+                  "properties": {
+                    "longEdge": {
+                      "type": "integer",
+                      "minimum": 64,
+                      "maximum": 32768
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "mode",
+                    "wMm",
+                    "hMm",
+                    "dpi"
+                  ],
+                  "properties": {
+                    "mode": {
+                      "const": "print"
+                    },
+                    "wMm": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "hMm": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "dpi": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9600
+                    }
+                  }
+                }
+              ]
+            },
+            "engine": {
+              "enum": [
+                "local",
+                "vector",
+                "seedvr"
+              ]
+            },
+            "contentMode": {
+              "enum": [
+                "auto",
+                "photo",
+                "illustration",
+                "poster",
+                "portrait"
+              ]
+            },
+            "preset": {
+              "enum": [
+                "fast",
+                "balanced",
+                "professional",
+                "portrait"
+              ]
+            },
+            "vectorColorCount": {
+              "enum": [
+                8,
+                16,
+                24,
+                32
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "goal",
+        "kind",
+        "data",
+        "dependsOn",
+        "inputs",
+        "agent",
+        "skills"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+        },
+        "goal": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "kind": {
+          "const": "enhanceLocal"
+        },
+        "dependsOn": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "agent": {
+          "enum": [
+            "supervisor",
+            "planner",
+            "creative",
+            "script",
+            "storyboard",
+            "production",
+            "quality",
+            "repair"
+          ]
+        },
+        "skills": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 6
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "factor"
+          ],
+          "properties": {
+            "factor": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 16
+            },
+            "engine": {
+              "enum": [
+                "local",
+                "vector",
+                "seedvr"
+              ]
+            },
+            "contentMode": {
+              "enum": [
+                "auto",
+                "photo",
+                "illustration",
+                "poster",
+                "portrait"
+              ]
+            },
+            "preset": {
+              "enum": [
+                "fast",
+                "balanced",
+                "professional",
+                "portrait"
+              ]
+            },
+            "vectorColorCount": {
+              "enum": [
+                8,
+                16,
+                24,
+                32
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "goal",
+        "kind",
+        "data",
+        "dependsOn",
+        "inputs",
+        "agent",
+        "skills"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+        },
+        "goal": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "kind": {
+          "const": "vectorize"
+        },
+        "dependsOn": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "agent": {
+          "enum": [
+            "supervisor",
+            "planner",
+            "creative",
+            "script",
+            "storyboard",
+            "production",
+            "quality",
+            "repair"
+          ]
+        },
+        "skills": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 6
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [],
+          "properties": {
+            "preset": {
+              "enum": [
+                "auto",
+                "poster",
+                "comic",
+                "bw",
+                "photo",
+                "line-art",
+                "flat"
+              ]
+            },
+            "flatColors": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 64
+            },
+            "colorMode": {
+              "enum": [
+                "auto",
+                "color",
+                "binary"
+              ]
+            },
+            "hierarchical": {
+              "enum": [
+                "stacked",
+                "cutout"
+              ]
+            },
+            "colorPrecision": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10
+            },
+            "filterSpeckle": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 40
+            },
+            "pathPrecision": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4
+            },
+            "geometry": {
+              "type": "boolean"
+            },
+            "quality": {
+              "enum": [
+                "fast",
+                "balanced",
+                "high-fidelity",
+                "few-nodes"
+              ]
+            }
+          }
+        }
+      }
+    }
+  ]
+}

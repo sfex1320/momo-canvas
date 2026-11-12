@@ -82,8 +82,68 @@ for(const [key,value]of Object.entries(mocks)){const stem=resolve('src/core/agen
  const patchRequest=api.agentTextRequest(api.getAgentRun(id),repaired,{texts:[]}),patchRaw=JSON.stringify({artifact:'scene',replacements:{'content.材质与光线':'已修正光线。'}});
  const patchText=api.renderAgentTextCandidate(patchRequest,JSON.parse(patchRaw));
  await api.changeAgentRun(id,r=>({...r,tasks:r.tasks.map(t=>t.id!=='scene'?t:{...t,attempts:[...t.attempts,{id:'patch-history',signature:'patch-signature',startedAt:2,status:'done',estimatedCost:0,request:patchRequest,modelResponseText:patchRaw,textOutput:patchText}]})}));
- await api.reworkAgentTask(id,'scene','普通整稿续改');assert.equal(api.getAgentRun(id).tasks.find(t=>t.id==='scene').textContract.repair,undefined,'普通返工清当前限定，不删历史request基底');
- const badPatch=structuredClone(api.getAgentRun(id));badPatch.tasks.find(t=>t.id==='scene').attempts.at(-1).request.repairBase.editableFields=['content.空间布局'];assert.throws(()=>api.validateAgentRunRecords([badPatch]),/字段|候选|返工/,'已完成历史patch必须按自己快照可重建，清当前限定不能解除保护');
+ const scopedRunBefore=structuredClone(api.getAgentRun(id)),scopedNodesBefore=structuredClone(q.board.nodes);let scopedCallbacks=0;
+ await assert.rejects(api.reworkAgentTask(id,'scene','普通整稿续改',undefined,()=>scopedCallbacks++,()=>scopedCallbacks++),/字段保护合同/,'普通返工不能清掉已有明确字段范围');
+ assert.equal(scopedCallbacks,0,'显式范围保护须在首写和回调前拒绝');
+ assert.deepEqual(api.getAgentRun(id),scopedRunBefore,'已有字段范围拒绝须保留完整账本和历史基底');assert.deepEqual(q.board.nodes,scopedNodesBefore,'已有字段范围拒绝不得先改节点');
+ const badPatch=structuredClone(api.getAgentRun(id));badPatch.tasks.find(t=>t.id==='scene').attempts.at(-1).request.repairBase.editableFields=['content.空间布局'];assert.throws(()=>api.validateAgentRunRecords([badPatch]),/字段|候选|返工/,'已完成历史patch必须按自己快照可重建，不能篡改历史字段范围');
  assert.equal(api.getAgentRun(id).tasks.find(t=>t.id==='scene').attempts[0].modelResponseText,raw);
- console.log('通过：真实runtime/store原子补答/策略、并发持久化、字段返工归属/预检/指令消费及旧历史保留。');
+ // 未设置字段范围的普通任务可以连续改自己的正文；当前画布手改不能被认领为自产物。
+ q.draft.tasks.push({id:'child',goal:'下游场景定义',kind:'llmText',data:{op:'custom',custom:'只写下游场景'},dependsOn:['scene'],inputs:[],agent:'script',skills:[]});
+ const ownId=await api.proposeAgentGoal('生成普通场景正文。','manual'),ownTask=api.getAgentRun(ownId).tasks.find(t=>t.id==='scene'),childTask=api.getAgentRun(ownId).tasks.find(t=>t.id==='child');
+ q.board.nodes.push({id:ownTask.nodeId,type:'llmText',data:{...ownTask.data}});
+ q.board.nodes.push({id:childTask.nodeId,type:'llmText',data:{...childTask.data}});
+ const ownNode=()=>q.board.nodes.find(n=>n.id===ownTask.nodeId),ownHistory=[];
+ for(let round=1;round<=2;round++){
+  const currentRun=api.getAgentRun(ownId),currentTask=currentRun.tasks.find(t=>t.id==='scene'),ownRequest=api.agentTextRequest(currentRun,currentTask,{texts:[]});
+  const ownRaw=JSON.stringify({artifact:'scene',content:{空间布局:'本任务空间。',材质与光线:`自产第${round}稿光线。`,遮挡与纵深:'本任务遮挡。'},references:[],environmentSoundSources:[]});
+  const ownText=api.renderAgentTextCandidate(ownRequest,JSON.parse(ownRaw));ownNode().data.result=ownText;
+  const attempt={id:`own-round-${round}`,signature:`own-signature-${round}`,startedAt:round*10,finishedAt:round*10+1,status:'done',estimatedCost:0,request:ownRequest,modelResponseText:ownRaw,textOutput:ownText};ownHistory.push(structuredClone(attempt));
+  await api.changeAgentRun(ownId,r=>({...r,tasks:r.tasks.map(t=>t.id!=='scene'?t:{...t,status:'needs_review',attempts:[...t.attempts,attempt]})}));
+  const instruction=`普通整稿续改${round}`;await api.reworkAgentTask(ownId,'scene',instruction);
+  const next=api.getAgentRun(ownId).tasks.find(t=>t.id==='scene');assert.equal(next.status,'pending');assert.equal(next.textContract.repair,undefined);assert.ok(next.textContract.instruction.includes(instruction));
+  assert.equal(JSON.parse(api.agentTextRequest(api.getAgentRun(ownId),next,{texts:[]}).user).currentContract,next.textContract.instruction,'普通续改必须进入实际请求合同');
+  assert.equal(ownNode().data.result,ownText,'准备返工保留上一版真实正文');assert.deepEqual(next.attempts,ownHistory,'连续普通返工保留全部原产物');
+ }
+ const assertEditedRefused=async()=>{
+  const editedRun=structuredClone(api.getAgentRun(ownId)),editedNodes=structuredClone(q.board.nodes),editedDisk=structuredClone(q.disk);let callbacks=0;
+  await assert.rejects(api.reworkAgentTask(ownId,'scene','不得覆盖手工新稿',undefined,()=>callbacks++,()=>callbacks++),/当前|正文|手工|用户/,'普通返工须拒绝把用户手改字段当作本任务产物');
+  assert.equal(callbacks,0,'手改拒绝须在首次回调和节点写入前完成');assert.deepEqual(api.getAgentRun(ownId),editedRun);assert.deepEqual(q.board.nodes,editedNodes);assert.deepEqual(q.disk,editedDisk,'拒绝手改不能落盘新返工');
+ };
+ const ownOutput=ownNode().data.result;ownNode().data.result=ownOutput.replace('自产第2稿光线。','用户手改光线，必须保留。');await assertEditedRefused();
+ ownNode().data.result='';await assertEditedRefused();ownNode().data.result=ownOutput;
+ const child=api.getAgentRun(ownId).tasks.find(t=>t.id==='child'),childRequest=api.agentTextRequest(api.getAgentRun(ownId),child,{texts:[]});
+ const childRaw=JSON.stringify({artifact:'scene',content:{空间布局:'下游自产空间。',材质与光线:'下游自产光线。',遮挡与纵深:'下游自产遮挡。'},references:[],environmentSoundSources:[]}),childText=api.renderAgentTextCandidate(childRequest,JSON.parse(childRaw));
+ q.board.nodes.find(n=>n.id===child.nodeId).data.result=childText;
+ await api.changeAgentRun(ownId,r=>({...r,tasks:r.tasks.map(t=>t.id!=='child'?t:{...t,status:'needs_review',attempts:[{id:'own-child',signature:'child-signature',startedAt:30,finishedAt:31,status:'done',estimatedCost:0,request:childRequest,modelResponseText:childRaw,textOutput:childText}]})}));
+ q.board.nodes.find(n=>n.id===child.nodeId).data.result=childText.replace('下游自产光线。','下游用户手改光线。');await assertEditedRefused();
+ // 合法历史版本不一定是最后一次完成稿；字段修正与合同纠正仍沿原请求/raw逐字核对。
+ q.board.nodes.find(n=>n.id===child.nodeId).data.result=childText;
+ const assertOwnReworkAccepted=async(label)=>{
+  const before=structuredClone(api.getAgentRun(ownId)),bodies=q.board.nodes.map(n=>[n.id,n.data.result]);
+  await api.reworkAgentTask(ownId,'scene',label);
+  const after=api.getAgentRun(ownId);assert.equal(after.revision,before.revision+1,label);
+  assert.deepEqual(after.tasks.map(t=>t.attempts),before.tasks.map(t=>t.attempts),'合法来源返工保留全部原请求、回包和历史稿');
+  assert.deepEqual(q.board.nodes.map(n=>[n.id,n.data.result]),bodies,'准备返工不能改写任何当前正文');
+  assert.deepEqual(q.disk['agent-runtime.json'].find(r=>r.id===ownId),after,'合法来源返工须真实保存新版本');
+ };
+ ownNode().data.result=ownHistory[0].textOutput;await assertOwnReworkAccepted('采用历史整稿后的普通返工');
+ const patchRun=api.getAgentRun(ownId),patchTask=patchRun.tasks.find(t=>t.id==='scene');
+ const historicalRepair={sourceAttemptId:ownHistory[0].id,editableFields:['content.材质与光线'],structureVersion:2,instruction:'只调整光线'};
+ const historicalRequest=api.agentTextRequest(patchRun,{...patchTask,textContract:{...patchTask.textContract,repair:historicalRepair}},{texts:[]});
+ const historicalRaw=JSON.stringify({artifact:'scene',replacements:{'content.材质与光线':'历史字段修正光线。'}}),historicalText=api.renderAgentTextCandidate(historicalRequest,JSON.parse(historicalRaw));
+ const historicalAttempt={id:'historical-field-output',signature:'historical-field-signature',startedAt:40,finishedAt:41,status:'done',estimatedCost:0,request:historicalRequest,modelResponseText:historicalRaw,textOutput:historicalText};
+ await api.changeAgentRun(ownId,r=>({...r,tasks:r.tasks.map(t=>t.id!=='scene'?t:{...t,attempts:[...t.attempts,historicalAttempt]})}));
+ // 节点仍明确采用整稿父版本，不把最近的字段修正候选强行当成当前稿。
+ await assertOwnReworkAccepted('字段修正后采用原整稿的普通返工');
+ ownNode().data.result=historicalText;await assertOwnReworkAccepted('采用可重建字段修正稿后的普通返工');
+ const checkedSource=api.getAgentRun(ownId).tasks.find(t=>t.id==='scene').attempts.at(-1),savedRaw=checkedSource.modelResponseText,savedRequest=checkedSource.request;
+ checkedSource.modelResponseText=historicalRaw.replace('历史字段修正光线。','伪造字段修正光线。');await assertEditedRefused();checkedSource.modelResponseText=savedRaw;
+ const wrongScope=JSON.parse(savedRequest.user);wrongScope.scope.taskId='foreign-task';checkedSource.request={...savedRequest,user:JSON.stringify(wrongScope)};await assertEditedRefused();checkedSource.request=savedRequest;
+ const parentSource=api.getAgentRun(ownId).tasks.find(t=>t.id==='scene').attempts[0],parentRaw=parentSource.modelResponseText;
+ parentSource.modelResponseText=parentRaw.replace('自产第1稿光线。','伪造父稿光线。');await assertEditedRefused();parentSource.modelResponseText=parentRaw;
+ ownNode().data.result=historicalText.replace('历史字段修正光线。','采用后用户另改光线。');await assertEditedRefused();
+ ownNode().data.result='';await assertEditedRefused();ownNode().data.result=historicalText;
+ console.log('通过：合法历史整稿/字段修正普通返工；伪造回包、错任务、父链变化和采用后手改/清空均首写前拒绝。');
+ console.log('通过：真实runtime/store原子补答/策略、并发持久化、字段返工归属/预检/指令消费、普通自产物连续返工与手改零写拒绝。');
 }finally{delete globalThis.__contentPersistence}

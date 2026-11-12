@@ -1,3 +1,4 @@
+import {agentPlanningReceiptHasPendingResult} from './planningPolicy';
 import { agentGoalLifecycleReviewPending } from './goalLifecycleRecords';
 import type { AgentRuntimeRun, AgentRuntimeTask, AgentTaskAttempt } from '../types';
 import { agentGoalReceiptHasPendingResult, agentGoalToolReceiptHasPendingResult } from './goalPreflight';
@@ -49,7 +50,7 @@ export function assessGoalRecovery(state: GoalRecoveryState): GoalRecoveryAssess
   if (!a.autoResume || a.pauseReason === 'user' || a.canceled || run.status === 'canceled') return no('用户暂停、取消或关闭自动恢复');
   if (a.expiresAt !== undefined && (!Number.isFinite(a.expiresAt) || a.expiresAt <= Date.now())) return no('本轮恢复授权已失效');
   if (run.mode !== 'autonomous' || !run.applied || ['planning', 'waiting_approval'].includes(run.status)) return no('原任务尚未批准或尚未落图');
-  if (run.planningReceipts?.some(r => ['intent', 'received', 'unknown'].includes(r.status))
+  if (run.planningReceipts?.some(r => agentPlanningReceiptHasPendingResult(run, r))
     || run.goalSupervisor?.receipts.some(r => agentGoalReceiptHasPendingResult(run, r))
     || run.goalSupervisor?.toolReceipts?.some(r => agentGoalToolReceiptHasPendingResult(run, r))
     || run.goalLifecycle?.reviews.some(agentGoalLifecycleReviewPending)) return no('原规划、总控、工具或质检回执尚未核对完成，禁止自动交接或重投');

@@ -159,3 +159,7 @@ docs/qa/**/AGENTS.md
 docs/qa/**/*.cpuprofile
 docs/qa/**/*.jsonl
 docs/qa/**/*.thread
+
+# P19：验收证据的压缩归档留在本机，不入库
+docs/qa/**/*.gz
+docs/qa/**/*.br

@@ -1,4 +1,7 @@
-import { assertAgentDerivedFactorTarget, AGENT_DERIVED_OUTPUT_KEYS, isAgentDerivedKind, AGENT_DERIVED_FIELDS, validateAgentDerivedData, resolveAgentEnhanceTarget, assertAgentSeedvrAvailable } from "./derivedTask";
+import { agentQualityReportText } from './qualityReportText';
+import { isAgentMultiStage, agentTaskNodeKind } from './multiStepPolicy';
+import { assertAgentDerivedFactorTarget, AGENT_DERIVED_OUTPUT_KEYS, agentDerivedSourcePaths, assertAgentDerivedUpstream, isAgentDerivedKind, validateAgentDerivedData, resolveAgentEnhanceTarget, assertAgentSeedvrAvailable } from "./derivedTask";
+import { getAgentDerivedCapability, agentDerivedRequirements, isAgentPaidImageTask } from './derivedCapabilities/index';
 import { assertAgentTextModelSelection } from "./modelRouting";
 import {agentRunModelsSignature,assertAgentLocalExecutionScopeLive,assertAgentLocalExecutionTasks,assertAgentLocalComfyBudget,assertAgentLocalComfyUpstream,assertAgentLocalComfyPlanInputs} from './localExecutionScope';
 import {assertAgentComfyReachable} from './comfyAvailability';
@@ -15,6 +18,8 @@ import { hasCanvasNodeFlight } from "../canvasTask/runnerPolicy";
 import { assertPlanContext, semanticSignature } from "../canvasTask/plan";
 import { applyWirePlan, validateWirePlan, type WirePlan } from "../aiWire";
 import { collectUpstream, runCanvasTaskNode,readCanvasNodeOutput } from "../runner";
+// 规划与总控复用同一来源读取，避免另建媒体解析规则。
+export { readCanvasNodeOutput };
 import { imageDims } from "../imageInfo";
 import {readAgentFullVideoDecode} from './videoDecodeHost';
 import {agentVideoTechnicalChecks} from './mediaQuality';
@@ -41,9 +46,9 @@ export function agentTaskNode(run: AgentRuntimeRun, task: AgentRuntimeTask) {
   const b = useBoard.getState();
   if (b.activeId !== run.boardId || !b.boards[run.boardId]) throw Error("已切换画布，请回到原画布恢复任务");
   const n = b.nodes.find(n => n.id === task.nodeId);
-  if (!n || n.type !== task.kind) throw Error("任务节点已删除、撤销或类型变化，请恢复原节点或重新规划");
+  if (!n || n.type !== agentTaskNodeKind(task.kind) || isAgentMultiStage(task.kind) && n.data.agentCapability !== task.kind) throw Error("任务节点已删除、撤销或类型变化，请恢复原节点或重新规划");
   assertAgentLocalExecutionTasks(run,[{...task,data:n.data as Record<string,unknown>}],true);
-  if (task.kind === "enhanceLocal") assertAgentDerivedFactorTarget(n.data);
+  if (isAgentDerivedKind(task.kind)) assertAgentDerivedFactorTarget(n.data);
   if (run.textRouting || task.modelSelection) {
     assertAgentTextModelSelection(run, { ...task, data: n.data as Record<string, unknown> }, agentFingerprint);
     if (run.textRouting?.modelsSignature !== agentModelsSignature()) throw Error("本轮模型配置已变化，禁止恢复时重新选模或调用备用服务");
@@ -89,12 +94,15 @@ export async function inspectAgentTask(run: AgentRuntimeRun, task: AgentRuntimeT
   if (["imageGen", "videoGen"].includes(task.kind) && (Number(d.parallel ?? 1) !== 1 || task.kind === "videoGen" && Number(d.count ?? 1) !== 1)) throw Error("自主任务保持单路执行，视频仍每节点单份，请恢复数量和并行参数");
   assertAgentStepSourceReadiness(run,task,useAgentRuns.getState().runs,useBoard.getState());
   if (isAgentDerivedKind(task.kind)) {
-    validateAgentDerivedData(task.kind, Object.fromEntries(Object.entries(d).filter(([key]) => AGENT_DERIVED_FIELDS[task.kind as 'enhanceLocal' | 'vectorize'].includes(key) && !(d.factor !== undefined && key === 'target'))));
-    const images = collectUpstream(node.id).images;
-    if (images.length !== 1) throw Error('派生任务须连接唯一实际图片，ComfyUI文本/视频输出不能作为图片');
+    validateAgentDerivedData(task.kind, Object.fromEntries(Object.entries(d).filter(([key]) => getAgentDerivedCapability(task.kind)!.fields.includes(key) && !(d.factor !== undefined && key === 'target'))));
+    const upstream = collectUpstream(node.id), images = agentDerivedSourcePaths(task.kind, upstream);
+    assertAgentDerivedUpstream(task.kind, d, upstream);
+    if (task.kind === 'videoDub' || task.kind === 'sceneComposite' || task.kind === 'imageEdit' && d.operation === 'mark') (await import('./manualMedia')).assertAgentManualMediaReady(run, task, node);
+    if (task.kind === 'imageEdit' || task.kind === 'videoEnhance') { const { assertAgentNewDerivedAvailable } = await import('./derivedNodeHost'); await assertAgentNewDerivedAvailable(task.kind, d, [run.contentPolicy?.source ?? run.goal, ...(run.questions ?? []).filter(q => q.answer).map(q => q.answer)].join('\n'), undefined); }
     if (task.kind === 'enhanceLocal') { const size = await imageDims(images[0]); if (!size) throw Error('无法读取派生源图'); resolveAgentEnhanceTarget(d, size); }
   }
-  const currentTask = { ...task, data: d };
+  if (isAgentMultiStage(task.kind) && d.imageModelId !== undefined && d.imageModelId !== d.modelId) throw Error("节点绘画模型已变化，请在原创作助手任务中重新审阅模型；没有自动换模");
+  const currentTask = { ...task, data: task.kind === "audioGen" ? { ...d, text: String(d.text ?? "").trim() || collectUpstream(node.id).texts.join("\n") } : d };
   const model = inspectAgentModel(currentTask);
   if (task.kind === "comfy" && !useComfy.getState().templates.some(t => t.id === d.templateId)) throw Error("ComfyUI 模板已不存在");
   if (task.kind === "videoGen") {
@@ -115,13 +123,13 @@ function prepareAgentNodes(run: AgentRuntimeRun) {
   const b = useBoard.getState();
   assertPlanContext({ boardId: run.boardId, signatures: run.contextSignatures ?? {} }, b.activeId, b.nodes, b.edges);
   if (run.modelsSignature !== agentRunModelsSignature(run)) throw Error("规划后模型配置发生变化，请重新规划");
-  const nodes: WirePlan["nodes"] = run.tasks.map(t => ({ ref: t.id, kind: t.kind, note: t.goal, data: { ...t.data, ...(t.kind === "enhanceLocal" && t.data.factor !== undefined ? { agentFactorTarget: defaultData("enhanceLocal").target } : {}), ...(t.kind === "imageGen" ? { count: t.data.count ?? 1, parallel: 1 } : {}), status: "idle" } }));
+  const nodes: WirePlan["nodes"] = run.tasks.map(t => ({ ref: t.id, kind: agentTaskNodeKind(t.kind), note: t.goal, data: { ...(isAgentMultiStage(t.kind) ? { agentCapability: t.kind, ...(t.kind === "parts" || t.kind === "creativePreset" ? { operation: t.kind } : {}), ...(t.data.modelId ? { imageModelId: t.data.modelId } : {}) } : {}), ...(t.kind === "imageEdit" && t.data.operation === "hybrid" ? { ...defaultData("enhanceLocal"), engine: "hybrid", ...(t.data.factor !== undefined ? { agentFactorTarget: defaultData("enhanceLocal").target } : {}) } : {}), ...t.data, ...(t.kind === "enhanceLocal" && t.data.factor !== undefined ? { agentFactorTarget: defaultData("enhanceLocal").target } : {}), ...(t.kind === "imageGen" ? { count: t.data.count ?? 1, parallel: 1 } : {}), ...(t.kind === "sceneComposite" ? { autoAnalyze: false, autoPlace: false } : {}), status: "idle" } }));
   const existingRefs = Object.fromEntries(Object.keys(run.contextSignatures ?? {}).map(id => [id, id]));
   const edges: WirePlan["edges"] = run.tasks.flatMap(t => [...t.dependsOn, ...t.inputs].map(from => {
     const source = run.tasks.find(n => n.id === from), old = b.nodes.find(n => n.id === from);
-    const kind = source?.kind ?? old?.type, data = source ? { ...defaultData(source.kind), ...source.data } : old?.data;
+    const kind = source ? agentTaskNodeKind(source.kind) : old?.type, data = source ? { ...defaultData(agentTaskNodeKind(source.kind)), ...source.data } : old?.data;
     const port = kind && data ? outPortType(kind as NodeKind, data as AppNode["data"]) : null;
-    const allowed = NODE_INPUTS[t.kind];
+    const allowed = NODE_INPUTS[agentTaskNodeKind(t.kind)];
     if (!port || !allowed[port]) throw Error(`任务「${t.goal}」不支持该上游输出，请重新规划`);
     return { from, to: t.id, port };
   }));
@@ -162,7 +170,7 @@ export async function executeAgentTask(run: AgentRuntimeRun, task: AgentRuntimeT
     assertAgentAssetReplacementReady(live);
     if (agentTaskSignature(live, current) !== signature) throw Error("输入已变化，旧结果不得覆盖当前节点");
   };
-  const result = await runCanvasTaskNode(task.nodeId, { boardId: run.boardId,...(run.localExecutionScope?{beforeRun:assertCurrent}:{}), beforeSubmit: async () => {
+  const result = await runCanvasTaskNode(task.nodeId, { boardId: run.boardId, agentCapability: isAgentMultiStage(task.kind) ? task.kind : undefined, derivedUserText: [run.contentPolicy?.source ?? run.goal, ...(run.questions ?? []).filter(q => q.answer).map(q => q.answer)].join('\n'),...(run.localExecutionScope?{beforeRun:assertCurrent}:{}), beforeSubmit: async () => {
     assertCurrent();
     if (run.designRequest && task.kind === "llmText" && run.designBinding?.phase !== "ready") throw Error("原设计合同尚未冻结，请在当前对话继续原任务；未提交生成");
     if (task.textContract?.skillScope) assertAgentSkillSourcesForSubmit(task.textContract.skillScope, useSkills.getState().skills);
@@ -174,10 +182,11 @@ export async function executeAgentTask(run: AgentRuntimeRun, task: AgentRuntimeT
       await assertAgentComfyReachable(host,pingComfy,assertCurrent);
       assertAgentLocalComfyBudget(getAgentRun(run.id),'before-intent',task.id);
     }
-    if (task.kind === 'enhanceLocal' && node.data.engine === 'seedvr') {
+    if (agentDerivedRequirements(task.kind, node.data).includes('seedvr')) {
       const { readAgentSeedvrAvailability } = await import('./derivedAvailability');
       assertAgentSeedvrAvailable(await readAgentSeedvrAvailability(useSettings.getState().settings.comfy.host, signal)); assertCurrent();
     }
+    if (task.kind === 'imageEdit' || task.kind === 'videoEnhance') { const { assertAgentNewDerivedAvailable } = await import('./derivedNodeHost'); await assertAgentNewDerivedAvailable(task.kind, node.data, [run.contentPolicy?.source ?? run.goal, ...(run.questions ?? []).filter(q => q.answer).map(q => q.answer)].join('\n'), signal, getAgentDerivedCapability(task.kind)?.source.media === 'video' ? collectUpstream(task.nodeId).videos[0] : collectUpstream(task.nodeId).images[0]); assertCurrent(); }
     const imageRequests = await beforeSubmit(textRequest);
     if(task.kind==='comfy')assertAgentLocalComfyBudget(getAgentRun(run.id),'after-intent',task.id);
     await verifyAgentTaskInputBinding(run.id, signal, task.id); assertCurrent();
@@ -227,8 +236,9 @@ export async function reviewAgentOutputs(run: AgentRuntimeRun, task: AgentRuntim
   verify();
   const quality: AgentStepResult["quality"] = [{ rule: "fresh-output", passed: result.outputs.length > 0, evidence: "由本轮严格单步执行器返回，未采用节点旧 done" }];
   if (isAgentDerivedKind(task.kind)) {
+    if (task.kind === 'videoDub' && (agentTaskNode(run, task).data.mediaExecution as {sourceAudio?:string} | undefined)?.sourceAudio !== collectUpstream(task.nodeId).audios[0]) throw Error('配音音频来源已变化，不能采用原检查');
     const { reviewAgentDerivedOutput } = await import('./derivedOutputHost');
-    return reviewAgentDerivedOutput({ run: getAgentRun(run.id), task: getAgentRun(run.id).tasks.find(t => t.id === task.id)!, node: agentTaskNode(run, task), result: { ...result, quality }, assets, source: collectUpstream(task.nodeId).images[0], signature, outputFingerprint, verify, signal });
+    return reviewAgentDerivedOutput({ run: getAgentRun(run.id), task: getAgentRun(run.id).tasks.find(t => t.id === task.id)!, node: agentTaskNode(run, task), result: { ...result, quality }, assets, source: agentDerivedSourcePaths(task.kind, collectUpstream(task.nodeId))[0] ?? '', sources: agentDerivedSourcePaths(task.kind, collectUpstream(task.nodeId)), ...(isAgentMultiStage(task.kind) ? { readFacts: (kind, _source, outputs, data, signal) => import('./multiStepRunner').then(m => m.inspectAgentMultiOutput(kind, task.nodeId, outputs, data, signal)) } : task.kind === 'imageEdit' || task.kind === 'videoEnhance' || task.kind === 'audioGen' || task.kind === 'videoDub' || task.kind === 'sceneComposite' || isAgentPaidImageTask(task.kind, task.data) || task.kind === 'relight' || task.kind === 'multiAngle' ? { readFacts: (await import('./derivedNodeHost')).readAgentNewDerivedFacts } : {}), signature, outputFingerprint, verify, signal, ...(isAgentPaidImageTask(task.kind, task.data) ? { paidProtocol: exactAgentModel('image', task.data.modelId as string).protocol, paidOriginalAssets: (Array.isArray(agentTaskNode(run, task).data.paidOriginalAssetIds) ? agentTaskNode(run, task).data.paidOriginalAssetIds as string[] : []).flatMap(id => { const item = useAssets.getState().items.find(a => a.id === id && !a.deletedAt); return item ? [item] : []; }) } : {}) });
   }
   const media = task.kind === "imageGen" || task.kind === "videoGen";
   quality.push({ rule: "asset-registration", passed: !media || assets.length > 0 && assets.every(Boolean), evidence: media ? `本轮原图库登记 ${assets.filter(Boolean).length} 项` : "文本保存在原节点；ComfyUI 媒体逐项核验" });
@@ -285,7 +295,7 @@ export async function restoreAgentComfyOutputs(run: AgentRuntimeRun, task: Agent
   }
   assertCurrent();
   hooks?.beforeOutputs?.();
-  useBoard.getState().updateData(task.nodeId, { status: "done", error: undefined, results: images, picked: 0, videoResults: videos.length ? videos : undefined, textOut: result.texts.join("\n\n") || undefined, textOutEdited: false, progress: undefined, progressPct: undefined }, { result: true });
+  useBoard.getState().updateData(task.nodeId, { status: "done", error: undefined, results: images, picked: 0, videoResults: videos.length ? videos : undefined, textOut: result.texts.join("\n\n") || undefined, textOutEdited: false, progress: result.localRecovered ? "从本机文件恢复" : undefined, progressPct: undefined }, { result: true });
   hooks?.afterOutputs?.();
   const review = await reviewAgentOutputs(run, task, { status: "done", outputs: [...images, ...videos, ...result.texts], assetIds }, assertCurrent, signal);
   assertCurrent();
@@ -294,7 +304,7 @@ export async function restoreAgentComfyOutputs(run: AgentRuntimeRun, task: Agent
 
 export function publishAgentQuality(run: AgentRuntimeRun) {
   const board = useBoard.getState(); if (board.activeId !== run.boardId || !run.applied) return;
-  const id = `${run.id}_quality`, text = [`报告快照：任务 ${run.id}；修订 ${run.revision}。后续状态以创作助手当前任务为准。`, `目标：${run.goal}`, `状态：${run.status}`, ...(run.status !== "succeeded" ? ["本修订尚未完成；旧候选与审核保留在历史尝试中，不代表当前修订通过。"] : []), "工程检查不代表文字、人物一致性或美学质量已通过。", ...run.tasks.flatMap(t => [`${t.goal}：${t.status}${t.error ? `；${t.error}` : ""}`, ...t.quality.map(q => `  ${q.passed ? "通过" : "待处理"} ${q.rule}：${q.evidence}`)])].join("\n");
+  const id = `${run.id}_quality`, text = agentQualityReportText(run, Object.fromEntries(board.nodes.filter(n => run.tasks.some(t => t.nodeId === n.id)).map(n => [n.id, { width: n.data.resultW, height: n.data.resultH, pathCount: n.data.pathCount }])));
   if (board.nodes.some(n => n.id === id)) board.updateData(id, { text }, { result: true });
   else board.insertFragment([{ id, type: "note", position: { x: Math.max(100, ...board.nodes.filter(n => run.tasks.some(t => t.nodeId === n.id)).map(n => n.position.x)) + 400, y: 100 }, data: { ...defaultData("note"), text, name: "Agent 质量与交付报告" } } as AppNode], []);
 }

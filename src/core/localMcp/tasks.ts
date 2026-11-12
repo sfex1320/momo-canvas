@@ -7,7 +7,7 @@ import { DERIVED_OUTPUT_FIELDS } from "../derivedOutputFields";
 import { useDirector } from "../stores/directorStore";
 import { useComfy } from "../stores/comfyStore";
 import { toast, useUi } from "../stores/uiStore";
-import { runFlow, flowRunNodeIds, orderedInEdges, RUNNABLE_KINDS } from "../runner";
+import { runFlow, flowRunNodeIds, orderedInEdges, RUNNABLE_KINDS, collectUpstream, runCanvasTaskNode } from "../runner";
 import { hasCanvasNodeFlight } from "../canvasTask/runnerPolicy";
 import { useRunTasks } from "../runControl";
 import { nodePreviewMedia } from "../nodePreview";
@@ -15,7 +15,8 @@ import { localAssetPath } from "../services/assetFiles";
 import { compactError } from "../errorText";
 import { uid } from "../utils";
 import type { AppNode, NodeKind } from "../types";
-import { assertFreeEnhance, hasImageOutput, validateProcessingData } from "./processing";
+import { assertFreeEnhance, hasImageOutput, hasVideoOutput, validateProcessingData } from "./processing";
+import { getAgentDerivedCapability } from "../agentRuntime/derivedCapabilities";
 
 export type LocalTaskStatus = "awaiting_review" | "running" | "done" | "error" | "cancelled";
 export type LocalMcpTask = {
@@ -24,9 +25,9 @@ export type LocalMcpTask = {
   createdAt: number; updatedAt: number; result?: unknown; error?: string; requestId?: string;
 };
 export const useLocalMcpTasks = create<{ tasks: LocalMcpTask[] }>(() => ({ tasks: [] }));
-const privateTasks = new Map<string, { signatures: Record<string, string>; models: string; templates: string; processing?: string; project?: string; request: string; controller?: AbortController }>();
-const runKinds = new Set(["imageGen", "videoGen", "comfy", "enhanceLocal", "vectorize"]);
-const workflowKinds = ["prompt", "note", "imageGen", "videoGen", "comfy", "enhanceLocal", "vectorize"] as const;
+const privateTasks = new Map<string, { signatures: Record<string, string>; models: string; templates: string; processing?: string; project?: string; runIds?: string[]; request: string; controller?: AbortController }>();
+const runKinds = new Set(["imageGen", "videoGen", "comfy", "enhanceLocal", "vectorize", "imageEdit", "videoEnhance"]);
+const workflowKinds = ["prompt", "note", "imageGen", "videoGen", "comfy", "enhanceLocal", "vectorize", "imageEdit", "videoEnhance"] as const;
 type DraftNode = { key: string; kind: typeof workflowKinds[number]; data: Record<string, unknown>; x: number; y: number };
 type DraftEdge = { from: string; to: string };
 
@@ -76,7 +77,7 @@ function executionInputSignature(id: string, writing = false) {
   if (!node) return hash({ id, deleted: true });
   return hash({ id, type: node.type, parentId: node.parentId, position: node.parentId ? node.position : undefined,
     members: node.type === "group" ? board.nodes.filter(n => n.parentId === id).sort((a,b) => a.position.y-b.position.y || a.position.x-b.position.x).map(n => n.id) : undefined,
-    data: Object.fromEntries(Object.entries(node.data).filter(([key]) => !(writing ? outputFields : transientFields).has(key) && !(writing && (node.type === "enhanceLocal" || node.type === "vectorize") && processingOutputFields.has(key)))),
+    data: Object.fromEntries(Object.entries(node.data).filter(([key]) => !(writing ? outputFields : transientFields).has(key) && !(writing && getAgentDerivedCapability(node.type ?? "") && processingOutputFields.has(key)))),
     edges: orderedInEdges(id, board.nodes, board.edges).map(e => ({ source: e.source, target: e.target, sourceHandle: e.sourceHandle, targetHandle: e.targetHandle })) });
 }
 function assertNotInFlight(nodeId: string) {
@@ -86,11 +87,18 @@ function assertRunKinds(nodeId: string) {
   const ids = flowRunNodeIds(nodeId);
   ids.forEach(assertNotInFlight);
   if (ids.some(id => !runKinds.has(useBoard.getState().nodes.find(n => n.id === id)?.type ?? "")))
-    throw Error("本机 MCP 自动执行链只支持生图、生视频、ComfyUI、本地放大和智能矢量；其他上游请先在本机运行完成后再引用");
+    throw Error("本机 MCP 自动执行链只支持生图、生视频、ComfyUI、本地放大、智能矢量、图片编辑和视频放大；其他上游请先在本机运行完成后再引用");
   for (const id of ids) {
     const node = useBoard.getState().nodes.find(n => n.id === id);
     if (node?.type === "enhanceLocal") assertFreeEnhance(node.data.engine);
+    if (node?.type === "imageEdit" || node?.type === "videoEnhance") {
+      const cap = getAgentDerivedCapability(node.type)!;
+      const input = Object.fromEntries(Object.entries(node.data).filter(([key]) => cap.fields.includes(key)));
+      validateProcessingData(node.type, input);
+      if (node.type === "imageEdit" && input.operation === "cutout") freezeModel("chat", input.modelId);
+    }
   }
+  if (ids.filter(id => { const n = useBoard.getState().nodes.find(v => v.id === id); return n?.type === "imageEdit" && n.data.operation === "cutout"; }).length > 1) throw Error("一次审阅最多允许一次抠图识别，请逐次提交");
 }
 function taskById(id: string) {
   const task = useLocalMcpTasks.getState().tasks.find(t => t.taskId === id);
@@ -105,7 +113,7 @@ export function publicTask(id: string) {
   return safeValue({ taskId: t.taskId, capability: t.capability, boardId: t.boardId, projectId: t.projectId,
     status: t.status, title: t.title, review: t.review, createdAt: t.createdAt, updatedAt: t.updatedAt, result: t.result, error: t.error });
 }
-function freezeModel(role: "image" | "video", key: unknown) {
+function freezeModel(role: "image" | "video" | "chat", key: unknown) {
   if (key !== undefined && typeof key !== "string") throw Error("模型键必须是字符串");
   const card = resolveModelCard(role, key as string | undefined), resolved = modelKey(card.id, card.model);
   if (key && key !== resolved) throw Error("指定模型已失效，请从工作区返回的模型清单选择");
@@ -120,9 +128,9 @@ function validateWorkflow(args: Record<string, unknown>) {
     const key = textArg(n.key, "节点临时键", 64);
     if (!/^[A-Za-z][A-Za-z0-9_-]*$/.test(key) || newKeys.has(key) || board.nodes.some(b => b.id === key)) throw Error("节点临时键非法、重复或与已有节点冲突");
     newKeys.add(key);
-    if (!workflowKinds.includes(n.kind as DraftNode["kind"])) throw Error("只开放提示词、便签、生图、生视频、ComfyUI、本地放大和智能矢量节点");
+    if (!workflowKinds.includes(n.kind as DraftNode["kind"])) throw Error("只开放提示词、便签、生图、生视频、ComfyUI、本地放大、智能矢量、图片编辑和视频放大节点");
     const kind = n.kind as DraftNode["kind"], data = { ...object(n.data ?? {}) };
-    if (kind === "enhanceLocal" || kind === "vectorize") validateProcessingData(kind, data);
+    if (kind === "enhanceLocal" || kind === "vectorize" || kind === "imageEdit" || kind === "videoEnhance") validateProcessingData(kind, data);
     else {
     const allow = kind === "prompt" || kind === "note" ? ["text"] : kind === "comfy" ? ["templateId", "variantId", "params"]
       : ["prompt", "modelId", "count", "size", "aspect", "resolution", "quality", "width", "height", "duration", "seed", "negative"];
@@ -140,6 +148,7 @@ function validateWorkflow(args: Record<string, unknown>) {
     }
     }
     if (kind === "imageGen" || kind === "videoGen") data.modelId = freezeModel(kind === "imageGen" ? "image" : "video", data.modelId);
+    if (kind === "imageEdit" && data.operation === "cutout") data.modelId = freezeModel("chat", data.modelId);
     if (kind === "comfy") {
       const templateId = textArg(data.templateId, "ComfyUI 模板 ID");
       const template = useComfy.getState().templates.find(t => t.id === templateId);
@@ -163,14 +172,16 @@ function validateWorkflow(args: Record<string, unknown>) {
     pairs.add(pair); provisional.push({ id: pair, source: from, target: to });
     return { from, to };
   });
-  for (const node of nodes.filter(n => n.kind === "enhanceLocal" || n.kind === "vectorize")) {
-    const hasImage = edges.filter(e => e.to === node.key).some(e => {
+  for (const node of nodes.filter(n => ["enhanceLocal", "vectorize", "imageEdit", "videoEnhance"].includes(n.kind))) {
+    const video = node.kind === "videoEnhance";
+    const sources = edges.filter(e => e.to === node.key).filter(e => {
       const draft = nodes.find(n => n.key === e.from);
-      if (draft) return ["imageGen", "comfy", "enhanceLocal"].includes(draft.kind);
+      if (draft) return (video ? ["videoGen", "comfy", "videoEnhance"] : ["imageGen", "comfy", "enhanceLocal", "imageEdit"]).includes(draft.kind);
       const existing = board.nodes.find(n => n.id === e.from);
-      return existing ? hasImageOutput(existing) : false;
+      return existing ? video ? hasVideoOutput(existing) : hasImageOutput(existing) : false;
     });
-    if (!hasImage) throw Error("本地放大和智能矢量必须连接上游图片或本次工作流的图片生成节点");
+    if (!sources.length) throw Error(video ? "视频放大必须连接视频来源" : "图片处理必须连接图片来源");
+    if ((node.kind === "imageEdit" || video) && sources.length !== 1) throw Error(video ? "视频放大一次只能连接一段视频" : "图片编辑一次只能连接一张图片");
   }
   return { nodes, edges };
 }
@@ -202,16 +213,20 @@ export function submitLocalTask(value: unknown) {
     review = `在本画布新增 ${(frozen.nodes as DraftNode[]).length} 个可编辑节点，仅建立连线。生成需另外提交运行任务。`;
   } else if (capability === "canvas.run_node") {
     onlyKeys(args, ["nodeId"]); const nodeId = textArg(args.nodeId, "节点 ID"), node = board.nodes.find(n => n.id === nodeId);
-    if (!node || !RUNNABLE_KINDS.includes(node.type as NodeKind) || !runKinds.has(node.type ?? "")) throw Error("本机 MCP 运行只支持生图、生视频、ComfyUI、本地放大和智能矢量节点");
+    if (!node || !RUNNABLE_KINDS.includes(node.type as NodeKind) || !runKinds.has(node.type ?? "")) throw Error("本机 MCP 运行只支持生图、生视频、ComfyUI、本地放大、智能矢量、图片编辑和视频放大节点");
     if (node.data.status === "running") throw Error("节点正在运行，请查询原任务");
     assertRunKinds(nodeId);
     frozen = { nodeId }; title = "运行画布节点";
-    const label = node.type === "enhanceLocal" ? `本地放大（${node.data.engine === "seedvr" ? "SeedVR2" : node.data.engine === "vector" ? "矢量放大" : "本地放大"}）` : node.type === "vectorize" ? "智能矢量" : node.data.name ?? node.type;
-    review = `运行 ${label}（${nodeId}）及需要运行的上游。放大仅开放免费方式，SeedVR2 需本机 ComfyUI；远程生成按软件设置计费，预算限制仍生效。`;
+    const label = node.type === "enhanceLocal" ? `本地放大（${node.data.engine === "seedvr" ? "SeedVR2" : node.data.engine === "vector" ? "矢量放大" : node.data.engine === "hybrid" ? "分区放大（实验）" : "本地放大"}）` : node.type === "vectorize" ? "智能矢量" : node.type === "imageEdit" ? ({ crop: "裁剪", resize: "改尺寸", gridSplit: "切图", cutout: "抠图" } as Record<string, string>)[String(node.data.operation)] : node.type === "videoEnhance" ? "视频放大" : node.data.name ?? node.type;
+    const cutout = flowRunNodeIds(nodeId).map(id => board.nodes.find(v => v.id === id)).find(n => n?.type === "imageEdit" && n.data.operation === "cutout");
+    const chatModel = cutout ? resolveModelCard("chat", cutout.data.modelId as string | undefined) : undefined;
+    const cutoutNotice = chatModel ? `本次抠图使用识图对话模型 ${chatModel.name} · ${chatModel.model} 定位对象，最多调用一次，费用可能未知；点击审阅并执行即允许本次调用。` : "";
+    review = `运行 ${label}（${nodeId}）及需要运行的上游。放大仅开放免费方式，SeedVR2 需本机 ComfyUI；远程生成按软件设置计费，预算限制仍生效。${cutoutNotice}`;
   } else throw Error("此能力未开放给外部任务；请通过建立工作流和运行节点操作");
   const taskId = `mcp_${uid(16)}`, now = Date.now();
-  const processing = capability === "canvas.run_node" && flowRunNodeIds(String(frozen.nodeId)).some(id => ["enhanceLocal", "vectorize"].includes(board.nodes.find(n => n.id === id)?.type ?? "")) ? processingSignature() : undefined;
-  privateTasks.set(taskId, { request, signatures: Object.fromEntries(board.nodes.map(n => [n.id, executionInputSignature(n.id)])), models: modelsSignature(), templates: templatesSignature(), processing, project: projectId ? hash(useDirector.getState().getById(projectId)) : undefined });
+  const processing = capability === "canvas.run_node" && flowRunNodeIds(String(frozen.nodeId)).some(id => ["enhanceLocal", "vectorize", "imageEdit", "videoEnhance"].includes(board.nodes.find(n => n.id === id)?.type ?? "")) ? processingSignature() : undefined;
+  const runIds = capability === "canvas.run_node" ? flowRunNodeIds(String(frozen.nodeId)) : undefined;
+  privateTasks.set(taskId, { request, runIds, signatures: Object.fromEntries(board.nodes.map(n => [n.id, executionInputSignature(n.id)])), models: modelsSignature(), templates: templatesSignature(), processing, project: projectId ? hash(useDirector.getState().getById(projectId)) : undefined });
   const task: LocalMcpTask = { taskId, capability, args: structuredClone(frozen), boardId, projectId, selectedNodeIds: [...selectedNodeIds], title, review, status: "awaiting_review", createdAt: now, updatedAt: now, requestId };
   // 会话内记录保留，requestId 在本次会话中始终防重复；重启不自动重跑。
   useLocalMcpTasks.setState(s => ({ tasks: [task, ...s.tasks] }));
@@ -222,6 +237,7 @@ export function submitLocalTask(value: unknown) {
 function assertScope(task: LocalMcpTask) {
   const board = useBoard.getState(), privateTask = privateTasks.get(task.taskId)!;
   if (board.activeId !== task.boardId) throw Error("已切换画布，请回原画布后重新提交任务");
+  if (privateTask.runIds && JSON.stringify(flowRunNodeIds(String(task.args.nodeId))) !== JSON.stringify(privateTask.runIds)) throw Error("需要运行的节点已变化，请重新提交并审阅任务");
   if (Object.entries(privateTask.signatures).some(([id, signature]) => executionInputSignature(id) !== signature)) throw Error("画布输入、参数、参考顺序或连线已变化，请重新提交并审阅任务");
   if (modelsSignature() !== privateTask.models) throw Error("模型配置已变化，请重新提交任务");
   if (templatesSignature() !== privateTask.templates) throw Error("ComfyUI 模板已变化，请重新提交任务");
@@ -258,6 +274,13 @@ export async function approveLocalTask(id: string): Promise<void> {
       const nodeId = String(task.args.nodeId); assertRunKinds(nodeId);
       for (const currentId of flowRunNodeIds(nodeId)) {
         const current = useBoard.getState().nodes.find(n => n.id === currentId);
+        if (current?.type === "videoEnhance" || current?.type === "imageEdit" && current.data.operation === "cutout") {
+          const { assertAgentNewDerivedAvailable } = await import("../agentRuntime/derivedNodeHost");
+          const upstream = collectUpstream(currentId);
+          const source = current.type === "videoEnhance" ? upstream.videos[0] : upstream.images[0];
+          await assertAgentNewDerivedAvailable(current.type, current.data, "", controller.signal, source);
+          controller.signal.throwIfAborted();
+        }
         if (current?.type !== "enhanceLocal" || current.data.engine !== "seedvr") continue;
         const { checkSeedvrAvailability } = await import("../enhanceSeedvr");
         const availability = await checkSeedvrAvailability({ host: useSettings.getState().settings.comfy.host, signal: controller.signal, refresh: true });
@@ -271,18 +294,34 @@ export async function approveLocalTask(id: string): Promise<void> {
         beforeNode: currentId => {
           controller.signal.throwIfAborted();
           assertNotInFlight(currentId);
+          if (!privateTasks.get(id)!.runIds?.includes(currentId)) throw Error("需要运行的节点已变化，请重新提交并审阅任务");
           const current = useBoard.getState().nodes.find(n => n.id === currentId);
           if (!runKinds.has(current?.type ?? "")) throw Error("上游需要运行未开放节点，请先在本机完成后重新提交");
           if (current?.type === "enhanceLocal") assertFreeEnhance(current.data.engine);
           lastExecutedNode = currentId;
           writingNode = currentId; expected.set(currentId, executionInputSignature(currentId, true));
         },
-        afterNode: currentId => { expected.set(currentId, executionInputSignature(currentId)); writingNode = undefined; },
+        afterNode: currentId => {
+          expected.set(currentId, executionInputSignature(currentId)); writingNode = undefined;
+          const current = useBoard.getState().nodes.find(n => n.id === currentId);
+          if ((current?.type === "imageEdit" || current?.type === "videoEnhance") && current.data.status === "done" && current.data.productionReady !== true) throw Error("处理结果未通过检查，请在画布查看详细记录；已保留结果待检查");
+        },
+        runNode: async (currentId, runDefault) => {
+          assertNotInFlight(currentId);
+          const current = useBoard.getState().nodes.find(n => n.id === currentId);
+          if (current?.type !== "videoEnhance") return runDefault();
+          const startedAt = Date.now();
+          const outcome = await runCanvasTaskNode(currentId, { boardId: task.boardId, signal: controller.signal, beforeSubmit: async () => {}, assertCurrent: () => controller.signal.throwIfAborted() });
+          controller.signal.throwIfAborted();
+          if (outcome.observed) throw Error("节点已有运行或排队任务，请等待完成后再提交");
+          if (outcome.status === "done") useBoard.getState().updateData(currentId, { elapsedMs: Math.max(0, Date.now() - startedAt) }, { result: true });
+          if (outcome.status !== "done") throw Error(outcome.error ?? "视频放大未完成，已保留本次结果待检查");
+        },
       });
       controller.signal.throwIfAborted();
       if (!completed) {
         const last = useBoard.getState().nodes.find(n => n.id === lastExecutedNode);
-        const reason = last?.type === "enhanceLocal" && typeof last.data.blockedReason === "string" ? last.data.blockedReason : undefined;
+        const reason = typeof last?.data.blockedReason === "string" ? last.data.blockedReason : typeof last?.data.error === "string" ? last.data.error : undefined;
         throw Error(reason ? `${reason}；本轮工作流未完成，旧结果不能作为本次交付` : "本轮工作流未完成，可能上游失败或仍在运行；旧结果不能作为本次交付");
       }
       const node = useBoard.getState().nodes.find(n => n.id === nodeId);
@@ -312,12 +351,13 @@ export function nodeResult(nodeId: string) {
   const videos = d.videoResults ?? d.resultUrls ?? (media?.kind === "video" ? [media.src] : []);
   const audios = node.type === "audioGen" ? [d.resultUrl].filter(Boolean) : node.type === "audio" ? [d.src].filter(Boolean) : [];
   const files = [...images, ...(Array.isArray(videos) ? videos : []), ...audios].filter((v): v is string => typeof v === "string").map(localAssetPath).filter(Boolean);
-  const dimensions = ["enhanceLocal", "vectorize"].includes(node.type ?? "") && typeof d.resultW === "number" && d.resultW > 0 && typeof d.resultH === "number" && d.resultH > 0
+  const dimensions = ["enhanceLocal", "vectorize", "imageEdit", "videoEnhance"].includes(node.type ?? "") && typeof d.resultW === "number" && d.resultW > 0 && typeof d.resultH === "number" && d.resultH > 0
     ? { width: d.resultW, height: d.resultH } : undefined;
   const svgAsset = node.type === "vectorize" && typeof d.result === "string" && d.result
     ? { url: d.result, path: localAssetPath(d.result) ?? undefined, mimeType: "image/svg+xml", pathCount: d.pathCount } : undefined;
   return safeValue({ nodeId, type: node.type, status: d.status, error: d.error, progress: d.progress, progressPct: d.progressPct,
     images, videos, audios, files, dimensions, svgAsset, blockedReason: node.type === "enhanceLocal" ? d.blockedReason : undefined,
-    report: ["enhanceLocal", "vectorize"].includes(node.type ?? "") ? d.report : undefined,
+    report: ["enhanceLocal", "vectorize", "imageEdit", "videoEnhance"].includes(node.type ?? "") ? d.report ?? d.agentSummary : undefined,
+    productionReady: ["imageEdit", "videoEnhance"].includes(node.type ?? "") ? d.productionReady : undefined,
     text: d.textOut ?? (["llmText", "combine", "note", "prompt"].includes(node.type ?? "") ? d.result ?? d.text : undefined), picked: d.picked });
 }

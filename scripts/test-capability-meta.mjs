@@ -26,6 +26,8 @@ for(const file of real){const source=ts.createSourceFile(file,await fs.readFile(
   for(const item of node.importClause?.namedBindings?.elements??[])if(!item.isTypeOnly)names.add((item.propertyName??item.name).text);
 }}
 const special={
+  // Host导入时只登记收起回调，不执行它；实际等待仍使用下方拒绝调用的默认桩。
+  registerAgentLedgerSettler:'()=>{}',
   useSettings:'{getState:()=>({settings:{mcp:{servers:[{id:"offline",name:"离线桩",enabled:true,url:"http://invalid.test"}]}}})}',
   create:'init=>{let state;const set=fn=>{state={...state,...fn(state)}};state=init(set);return{getState:()=>state}}',
   connectMcpServer:'async()=>({tools:[{name:"probe",description:"离线注册样本",inputSchema:{type:"object",properties:{}}}]})',
@@ -70,8 +72,8 @@ for(const id of ids(assistant))console.log(`${id}：旧=${legacy.some(c=>c.id===
 // 检查生产Host的普通目录、有限续接目录和内置reader均真实追加展示字段。
 const run=globalThis.__capMetaRun={id:'meta-run',boardId:'meta-board',conversationId:'meta-conversation',goal:'原目标',tasks:[],questions:[],goalSupervisor:{toolReceipts:[]}};
 const host=api.createAgentGoalSupervisorPorts(run.id,1000),catalog=host.toolCatalog();
-assert.deepEqual(ids(catalog),[...baseline.goalIds,'goal.read_output'].sort());
-for(const c of catalog){const expected=c.id==='goal.read_output'?{category:'read',costClass:'none'}:api.getCapability(c.id).meta;assert.equal(c.category,expected.category,c.id);assert.equal(c.costClass,expected.costClass,c.id);}passed++;
+assert.deepEqual(ids(catalog),[...baseline.goalIds,'goal.read_output','goal.read_capability'].sort());
+for(const c of catalog){const expected=['goal.read_output','goal.read_capability'].includes(c.id)?{category:'read',costClass:'none'}:api.getCapability(c.id).meta;assert.equal(c.category,expected.category,c.id);assert.equal(c.costClass,expected.costClass,c.id);}passed++;
 run.goalContinuationWindow={action:'preview'};const continuation=host.toolCatalog();assert.deepEqual(ids(continuation),['canvas.arrange']);assert.equal(continuation[0].category,'layout');assert.equal(continuation[0].costClass,'free-local');passed++;
 run.goalContinuationWindow.action='complete';assert.deepEqual(host.toolCatalog(),[]);delete run.goalContinuationWindow;passed++;
 const probes=[['api','spend','api',true,false],['local','spend','free-local',true,true],['subscription','spend','subscription',true,false],['none','spend','none',true,false],['write','write','none',false,false],['hidden','read','none',true,false],['spend-hidden','spend','free-local',true,false]];

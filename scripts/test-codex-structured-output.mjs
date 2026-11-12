@@ -7,7 +7,7 @@ const require=createRequire(import.meta.url),{build}=createRequire(require.resol
 let passed=0,failed=0,network=0;
 const oldFetch=globalThis.fetch,deny=()=>{network++;throw Error('禁止网络');};
 globalThis.fetch=deny;
-const state=globalThis.__codexSchemaTest={requests:[],ollama:[],calls:[]};
+const state=globalThis.__codexSchemaTest={requests:[],ollama:[],calls:[],text:'好的',deltas:['好']};
 const check=async(name,fn)=>{try{await fn();passed++;console.log('PASS '+name);}catch(e){failed++;console.error('FAIL '+name+': '+e.stack);}};
 async function bundle(contents,mocks={},dev=true){
  const result=await build({stdin:{contents,resolveDir:process.cwd(),loader:'ts'},bundle:true,platform:'node',format:'cjs',write:false,logLevel:'silent',define:{'import.meta.env.DEV':String(dev)},plugins:[{name:'禁网桩',setup(b){
@@ -25,7 +25,7 @@ const initializer=(file,name)=>find(file,n=>ts.isVariableDeclaration(n)&&n.name.
 function chatCall(file){return find(file,n=>ts.isCallExpression(n)&&n.expression.getText(file)==='chatStream');}
 async function evalTs(expression,scope){const api=await bundle(`export async function run(s:any){const {${Object.keys(scope).join(',')}}=s;return (${expression});}`);return api.run(scope);}
 const mocks={
- codexBridge:`export const codexText=async(r,s,p)=>{globalThis.__codexSchemaTest.requests.push(r);p({delta:'好'});return{text:'好的'};};`,
+ codexBridge:`export const codexText=async(r,s,p)=>{const t=globalThis.__codexSchemaTest;t.requests.push(r);for(const delta of t.deltas)p({delta});return{text:t.text};};`,
  http:`export const xfetch=()=>{throw Error('禁止HTTP')};export const trimBase=s=>s;export const readErrorBody=()=>'';`,
  utils:`export const shrinkForVision=async s=>s;`,
  localLlm:`export const ensureRunningFromCard=()=>{throw Error('禁止启动')};export const isLocalGgufCard=()=>false;`,
@@ -36,11 +36,18 @@ const card={id:'codex-membership',model:'codex-chat',protocol:'codex'},signal=ne
 const strict={type:'object',additionalProperties:false,required:['passed'],properties:{passed:{type:'boolean'}}};
 const loose={type:'object',properties:{passed:{type:'boolean'}}};
 try{
- const llm=await bundle(`export {chatStream} from './src/core/services/llm.ts';`,mocks);
- await check('Codex兼容schema透传outputSchema及流式回调',async()=>{
-  const updates=[];const r=await llm.chatStream(card,[{role:'user',text:'审核'}],{jsonSchema:strict,system:'系统',conversationId:'会话',signal,onText:(...x)=>updates.push(x)});
-  assert.deepEqual(state.requests.at(-1),{mode:'chat',conversationId:'会话',system:'系统',messages:[{role:'user',text:'审核'}],outputSchema:strict});
-  assert.deepEqual(r,{text:'好的',reasoning:''});assert.deepEqual(updates,[['好','好'],['好的','']]);
+ const llm=await bundle(`export {chatStream} from './src/core/services/llm.ts';`,mocks),order=await bundle(`export {codexKeyOrderSchemaAdapter} from './src/core/services/codexOutputSchema.ts';`);
+ await check('Codex非判别属性保持原名，传输快照及流式增量完整保留',async()=>{
+  const before=structuredClone(strict),expected=order.codexKeyOrderSchemaAdapter(strict).schema,value={passed:true},updates=[];
+  state.text='{"passed":true}';state.deltas=['{"pas','sed":true}'];
+  const r=await llm.chatStream(card,[{role:'user',text:'审核'}],{jsonSchema:strict,system:'系统',conversationId:'会话',signal,onText:(...x)=>updates.push(x)});
+  const sent=state.requests.at(-1).outputSchema;assert.deepEqual(state.requests.at(-1),{mode:'chat',conversationId:'会话',system:'系统\n\n只输出单行紧凑 JSON，不要缩进或换行',messages:[{role:'user',text:'审核'}],outputSchema:expected});
+  assert.equal(JSON.stringify(expected),JSON.stringify(strict));assert.equal(JSON.stringify(sent),JSON.stringify(expected));assert.notEqual(sent,strict);assert.notEqual(sent.properties,strict.properties);assert.notEqual(sent.properties.passed,strict.properties.passed);assert.deepEqual(strict,before);
+  assert.deepEqual(r,{text:JSON.stringify(value),reasoning:''});assert.deepEqual(JSON.parse(r.text),value);assert.deepEqual(updates,[[state.deltas[0],state.deltas[0]],[state.text,state.deltas[1]],[JSON.stringify(value),'']]);
+ });
+ await check('Codex非JSON仍保留原流式回调与最终返回',async()=>{
+  state.text='好的';state.deltas=['好'];const updates=[],r=await llm.chatStream(card,[],{jsonSchema:strict,onText:(...x)=>updates.push(x)});
+  assert.equal(JSON.stringify(state.requests.at(-1).outputSchema),JSON.stringify(order.codexKeyOrderSchemaAdapter(strict).schema));assert.deepEqual(r,{text:'好的',reasoning:''});assert.deepEqual(updates,[['好','好'],['好的','']]);
  });
  await check('不兼容schema回退且开发日志无正文或密钥',async()=>{
   const logs=[],old=console.debug;console.debug=(...args)=>logs.push(args.join(' '));
@@ -58,6 +65,7 @@ try{
  // 从真实源码抽取纯schema声明，避免引入Store、运行器与原生服务。
  const api=await bundle(`import {AGENT_IMAGE_MAX_COUNT} from './src/core/imageCount.ts';
  import {AGENT_DERIVED_FIELDS,agentDerivedFieldSchema,isAgentDerivedKind,validateAgentDerivedData,validateAgentDerivedSources,assertAgentSeedvrAvailable,resolveAgentEnhanceTarget} from './src/core/agentRuntime/derivedTask.ts';
+ import {getAgentDerivedCapability} from './src/core/agentRuntime/derivedCapabilities/index.ts';
  ${declarations(content,['AGENT_TEXT_REVIEW_SCHEMA','agentTextReviewQuotes','agentTextReviewRules','agentTextReviewSchema'])}
  ${declarations(plan,['AGENT_ROLES','AGENT_FIELDS','agentPlanJsonSchema'])}
  ${declarations(generation,['AGENT_TEXT_LABELS','artifactFields','agentTextGenerationSchema'])}
@@ -102,7 +110,7 @@ try{
  const runtime=await parse('src/core/agentRuntime/runtime.ts');
  await check('runtime Codex规划请求带原schema',async()=>{
   const requestNode=find(runtime,n=>ts.isVariableDeclaration(n)&&n.name.getText(runtime)==='request'&&n.initializer?.getText(runtime).includes('jsonSchema:'));
-  const request=await evalTs(requestNode.initializer.getText(runtime),{card,SYSTEM:'系统',planningSkill:undefined,confirmedInstructions:'',messages:[],planningTimeoutMs:1000,run,projectAgentLocalExecutionTaskSchema:(_r,s)=>s,agentPlanJsonSchema:api.agentPlanJsonSchema,skillCatalog:[],context:{snapshot:{signatures:{}}}});
+  const request=await evalTs(requestNode.initializer.getText(runtime),{card,SYSTEM:'系统',planningSkill:undefined,confirmedInstructions:'',messages:[],planningTimeoutMs:1000,run,limits:{maxCalls:24,maxCost:0,maxRetries:1,maxParallel:2,perModelParallel:2,timeoutMs:3600000,allowUnknownCost:false},projectAgentLocalExecutionTaskSchema:(_r,s)=>s,agentPlanJsonSchema:api.agentPlanJsonSchema,skillCatalog:[],context:{snapshot:{signatures:{}}}});
   await evalTs(chatCall(runtime).getText(runtime),{card,chatStream:recorder,messages:[],request,controller:{signal}});assert.deepEqual(state.calls.at(-1).opts.jsonSchema,planSchema);
  });
  const runner=await parse('src/core/runner.ts');const productionCall=find(runner,n=>ts.isCallExpression(n)&&n.expression.getText(runner)==='chatStream'&&n.arguments[2]?.getText(runner).includes('scopedRequest.jsonSchema'));

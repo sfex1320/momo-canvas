@@ -1,3 +1,4 @@
+import { AgentMultiNotice } from './AgentMultiNotice';
 /**
  * 角色卡节点 — 人物图片 → 视觉模型提炼档案 + 各素材提示词 → 一键生成三视图/表情/服装/立绘/设定卡
  *  素材逐张生成、每张内容不堆砌（格子少区域大）；「补一张」自动换下一组内容追加，逐张补全设定。
@@ -66,6 +67,7 @@ export const CharCardNode = memo(function CharCardNode({ id, data, selected }: N
       }
     >
       <div className="mnode-body">
+        <AgentMultiNotice id={id} data={data as Record<string, unknown>}/>
         {p ? (
           <div className="cc-profile">
             <div className="cc-name">
@@ -121,7 +123,7 @@ export const CharCardNode = memo(function CharCardNode({ id, data, selected }: N
                           className="icon-btn"
                           title="重新生成该素材（替换现有图）"
                           aria-label="重新生成该素材（替换现有图）"
-                          disabled={running}
+                          disabled={running || !!(data as Record<string, unknown>).agentCapability}
                           onClick={() => void regenCharDeliverable(id, dv.value)}
                         >
                           <IcRefresh size={14} />
@@ -134,7 +136,7 @@ export const CharCardNode = memo(function CharCardNode({ id, data, selected }: N
                               : "补一张：按同一提示词再生成一张并追加"
                           }
                           aria-label="补一张（追加生成）"
-                          disabled={running}
+                          disabled={running || !!(data as Record<string, unknown>).agentCapability}
                           onClick={() => void regenCharDeliverable(id, dv.value, { append: true })}
                         >
                           <IcPlus size={14} />
@@ -155,7 +157,7 @@ export const CharCardNode = memo(function CharCardNode({ id, data, selected }: N
 
         <button
           className="btn primary nodrag"
-          disabled={running || (!!p && mode === "prompt" && hasPrompts)}
+          disabled={!!(data as Record<string, unknown>).agentCapability || running || (!!p && mode === "prompt" && hasPrompts)}
           title={
             p && mode === "prompt" && hasPrompts
               ? "提示词已就绪：在底部参数栏的「提示词」里查看，或从输出端口接给下游节点；切到「出图」可直接生成图片"

@@ -48,12 +48,13 @@ export const ComfyNode = memo(function ComfyNode({ id, data, selected }: NodePro
     setRecovering(true);setImageError('');
     void (async()=>{
       if(isTauri)await loadComfyRuntime();
-      const result=await recoverComfyImageUrl(host,main,isTauri?comfyOutputRoots(useComfyRuntime.getState()):[],controller.signal,true);
+      let localRecovered=false;
+      const result=await recoverComfyImageUrl(host,main,isTauri?comfyOutputRoots(useComfyRuntime.getState()):[],controller.signal,true,()=>{localRecovered=true;});
       if(!active)return;
       const current=useBoard.getState().nodes.find(node=>node.id===id)?.data as ComfyData|undefined;
       if(current?.status==='running'||!current?.results.includes(main)||current.templateId!==d.templateId||current.variantId!==d.variantId)return;
       const results=current.results.map(src=>src===main?result:src),complete=results.every(src=>!comfyFileFromView(src,host));
-      upd(id,{results,...(complete&&current.error?.includes('回传')?{status:'done',error:undefined}:{})},{result:true});
+      upd(id,{results,progress:localRecovered?"从本机文件恢复":undefined,...(complete&&current.error?.includes('回传')?{status:'done',error:undefined}:{})},{result:true});
     })().catch(error=>{if(active&&!controller.signal.aborted)setImageError(errMsg(error));}).finally(()=>{if(active)setRecovering(false);});
     return()=>{active=false;controller.abort();};
   },[id,main,host,running,retry,upd,d.templateId,d.variantId]);
@@ -156,6 +157,7 @@ export const ComfyNode = memo(function ComfyNode({ id, data, selected }: NodePro
               onPick={picked => upd(id, { picked })} />
           </div>
         ) : null}
+        {!running && hasMedia && d.progress === "从本机文件恢复" ? <div className="gp-hint" role="status">从本机文件恢复 · 读取已有结果，无需重新生成</div> : null}
         {!hasMedia && d.textOut && !running ? (
           <details className="comfy-textout nodrag" open><summary>文字输出{d.textOutEdited ? " · 已手动修改" : ""}</summary>
             {editingText ? <textarea className="textarea nodrag nowheel comfy-textout-editor" aria-label="编辑文字输出" value={draftText} onChange={(event) => setDraftText(event.target.value)} /> : <pre>{d.textOut}</pre>}

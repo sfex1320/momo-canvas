@@ -49,7 +49,7 @@ notify = "8"
 # DPAPI（API Key 落盘加密）：版本与 Cargo.lock 既有传递依赖一致，无需新下载
 # Win32_UI_Shell / Win32_UI_WindowsAndMessaging / Win32_System_Com：便携版桌面快捷方式（IShellLink COM）
 # Win32_System_Registry：读系统代理设置（死代理检测，见 sysproxy.rs）
-windows = { version = "0.61", features = ["Win32_Security_Cryptography", "Win32_Foundation", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_System_Com", "Win32_Storage_FileSystem", "Win32_System_WindowsProgramming", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_System_Pipes", "Win32_System_Registry", "Win32_System_Performance", "Win32_Graphics_Dxgi"] }
+windows = { version = "0.61", features = ["Win32_Security_Cryptography", "Win32_Foundation", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_System_Com", "Win32_Storage_FileSystem", "Win32_Globalization", "Win32_System_WindowsProgramming", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_System_Pipes", "Win32_System_Registry", "Win32_System_Performance", "Win32_Graphics_Dxgi"] }
 
 # —— 本地超分（阶段一）——
 # ort 2.x，DirectML 执行提供者（download-binaries/copy-dylibs 默认开，

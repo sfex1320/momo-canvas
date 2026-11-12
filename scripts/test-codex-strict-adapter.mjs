@@ -10,7 +10,7 @@ globalThis.fetch=deny;
 const state=globalThis.__strictAdapterTest={requests:[],text:'',deltas:[]};
 const check=async(name,fn)=>{try{await fn();passed++;console.log('PASS '+name);}catch(e){failed++;console.error('FAIL '+name+': '+e.stack);}};
 async function bundle(contents,mocks={},dev=true){
- const result=await build({stdin:{contents,resolveDir:process.cwd(),loader:'ts'},bundle:true,platform:'node',format:'cjs',write:false,logLevel:'silent',define:{'import.meta.env.DEV':String(dev)},plugins:[{name:'禁网桩',setup(b){
+ const result=await build({stdin:{contents,resolveDir:process.cwd(),loader:'ts'},bundle:true,platform:'node',format:'cjs',write:false,loader:{'.md':'text'},logLevel:'silent',define:{'import.meta.env.DEV':String(dev)},plugins:[{name:'禁网桩',setup(b){
   b.onResolve({filter:/.*/},a=>{const name=a.path.replaceAll('\\','/').split('/').at(-1).replace(/\.tsx?$/,'');if(mocks[name])return{path:name,namespace:'stub'};});
   b.onLoad({filter:/.*/,namespace:'stub'},a=>({contents:mocks[a.path],loader:'ts'}));
  }}]});
@@ -21,25 +21,50 @@ function declarations(file,names){return names.map(name=>{const n=file.statement
 const freeze=v=>{if(v&&typeof v==='object'){Object.freeze(v);Object.values(v).forEach(freeze);}return v;};
 const closed=properties=>({type:'object',additionalProperties:false,required:Object.keys(properties),properties});
 const nullable=s=>({anyOf:[s,{type:'null'}]});
+// 按声明位置独立配对原名和线上键，不调用待测restore构造模型响应。
+function orderedResponse(original,transport,value){
+ if(Array.isArray(original.anyOf)){
+  const indices=original.anyOf.flatMap((branch,index)=>fits(branch,value)?[index]:[]);assert.equal(indices.length,1,'正例必须唯一匹配严格Schema分支');
+  return orderedResponse(original.anyOf[indices[0]],transport.anyOf[indices[0]],value);
+ }
+ if(value&&typeof value==='object'&&!Array.isArray(value)&&original.properties){
+  const names=Object.keys(original.properties),keys=Object.keys(transport.properties);assert.equal(keys.length,names.length);
+  return Object.fromEntries(Object.entries(value).map(([name,item])=>{const index=names.indexOf(name);assert.ok(index>=0,'正例不能含未知字段');const key=keys[index];return[key,orderedResponse(original.properties[name],transport.properties[key],item)];}));
+ }
+ if(Array.isArray(value)&&original.items)return value.map(item=>orderedResponse(original.items,transport.items,item));
+ return structuredClone(value);
+}
+function fits(schema,value){
+ const same=(a,b)=>{try{assert.deepEqual(a,b);return true;}catch{return false;}},object=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
+ if(Object.hasOwn(schema,'const')&&!same(value,schema.const))return false;
+ if(schema.enum&&!schema.enum.some(item=>same(value,item)))return false;
+ if(schema.anyOf&&!schema.anyOf.some(branch=>fits(branch,value)))return false;
+ if(schema.type&&!(Array.isArray(schema.type)?schema.type:[schema.type]).some(type=>type==='null'?value===null:type==='object'?object(value):type==='array'?Array.isArray(value):type==='integer'?Number.isInteger(value):typeof value===type))return false;
+ if(schema.properties){
+  if(!object(value)||(schema.required??[]).some(key=>!Object.hasOwn(value,key)))return false;
+  if(schema.additionalProperties===false&&Object.keys(value).some(key=>!Object.hasOwn(schema.properties,key)))return false;
+  if(!Object.entries(schema.properties).every(([key,child])=>!Object.hasOwn(value,key)||fits(child,value[key])))return false;
+ }
+ if(Array.isArray(value)&&((schema.minItems!==undefined&&value.length<schema.minItems)||(schema.maxItems!==undefined&&value.length>schema.maxItems)))return false;
+ return !Array.isArray(value)||!schema.items||value.every(item=>fits(schema.items,item));
+}
 const card={id:'codex-membership',model:'codex-chat',protocol:'codex'},signal=new AbortController().signal;
+// 仅替换原生Codex运输；HTTP/工具/Store等依赖保留真实模块，global fetch禁止网络。
 const mocks={
  codexBridge:`export const codexText=async(r,s,p)=>{const t=globalThis.__strictAdapterTest;t.requests.push(r);for(const delta of t.deltas)p({delta});return{text:t.text};};`,
- http:`export const xfetch=()=>{throw Error('禁止HTTP')};export const trimBase=s=>s;export const readErrorBody=()=>'';`,
- utils:`export const shrinkForVision=async s=>s;`,
- localLlm:`export const ensureRunningFromCard=()=>{throw Error('禁止启动')};export const isLocalGgufCard=()=>false;`,
- ollama:`export const ollamaCompletionDiagnostic=()=>'';export const streamOllamaChat=()=>{throw Error('禁止Ollama')};`,
- modelMeta:`export const builtinSearchTools=()=>[];export const anthropicWebSearchTools=()=>[];`,
 };
 try{
  const adapter=await bundle(`export * from './src/core/services/codexOutputSchema.ts';`);
  await check('适配器已导出',()=>assert.equal(typeof adapter.codexStrictSchemaAdapter,'function'));
  if(typeof adapter.codexStrictSchemaAdapter==='function'){
   const adapt=adapter.codexStrictSchemaAdapter,reason=adapter.codexOutputSchemaIncompatibility;
+  const onlineSchema=schema=>adapter.sanitizeCodexOutputSchema(adapter.codexKeyOrderSchemaAdapter(reason(schema)?adapt(schema).schema:schema).schema);
   const [plan,host,local,goal,supervisor,continuation]=await Promise.all(['plan','goalSupervisorHost','localExecutionScope','goalPlan','goalSupervisor','goalContinuationWindow'].map(n=>parse('src/core/agentRuntime/'+n+'.ts')));
-  const generation=await parse('src/core/canvasTask/textContract.ts');
+  const review=await parse('src/core/agentRuntime/content.ts');
   // 抽取真实声明避免加载Store、文件服务和运行器；夹具无localExecutionScope，不触发其它本地权限路径。
   const api=await bundle(`import {AGENT_IMAGE_MAX_COUNT} from './src/core/imageCount.ts';
  import {AGENT_DERIVED_FIELDS,agentDerivedFieldSchema,isAgentDerivedKind,validateAgentDerivedData,validateAgentDerivedSources,assertAgentSeedvrAvailable,resolveAgentEnhanceTarget} from './src/core/agentRuntime/derivedTask.ts';
+ import {getAgentDerivedCapability,agentDerivedOutputKind,isAgentPaidImageTask} from './src/core/agentRuntime/derivedCapabilities/index.ts';
    ${declarations(plan,['AGENT_ROLES','AGENT_FIELDS','agentPlanJsonSchema','object','keys','str','list','validateAgentPlan'])}
    ${declarations(local,['localKinds','agentLocalExecutionKindAllowed','projectAgentLocalExecutionTaskSchema'])}
    ${declarations(goal,['clauses','negative','agentGoalProhibitedKinds','assertAgentGoalTaskScope','text','freezeAgentGoalManifest'])}
@@ -47,7 +72,10 @@ try{
    ${declarations(continuation,['need','same','windowLayoutTools','agentGoalContinuationStage'])}
    import {agentFingerprint as fp} from './src/core/agentRuntime/fingerprint.ts';
    ${declarations(supervisor,['assertDistinctAgentGoalOptions','parseDecision'])}
-   ${declarations(generation,['AGENT_TEXT_LABELS','artifactFields','agentTextGenerationSchema','renderAgentTextCandidate'])}
+   export {AGENT_TEXT_LABELS,agentTextGenerationSchema,renderAgentTextCandidate,agentTextRepairSchema,materializeAgentTextCandidate} from './src/core/canvasTask/textContract.ts';
+   export {agentDesignObjectGenerationSchema} from './src/core/agentRuntime/designObjectProtocol.ts';
+   export {validateOriginalPosterSpec} from './src/core/poster/originalPosterSchema.ts';
+   ${declarations(review,['AGENT_TEXT_REVIEW_SCHEMA','agentTextReviewQuotes','agentTextReviewRules','agentTextReviewSchema'])}
    export {parseDecision,continuationDecisionSchema};
    export {agentGoalDecisionJsonSchema} from './src/core/agentRuntime/goalDecisionSchema.ts';`);
   const fixturePath=(process.cwd()+'/work/agent-runs/20261103-codex-runtime/fixtures/codex-run-unlanded-append.json');
@@ -139,31 +167,96 @@ try{
   });
   const llm=await bundle(`export {chatStream} from './src/core/services/llm.ts';`,mocks);
   const strict=closed({passed:{type:'boolean'}});
-  await check('Codex兼容schema请求及原回调行为不变',async()=>{
-   state.text='{"passed":true}';state.deltas=[state.text];const updates=[];
+  await check('Codex普通兼容schema原名及传输字节不变，增量透传且最终字段还原',async()=>{
+   const before=structuredClone(strict),expected=onlineSchema(strict),value={passed:true};
+   assert.equal(JSON.stringify(expected),JSON.stringify(strict));state.text='{"passed":true}';state.deltas=[state.text];const updates=[];
    const r=await llm.chatStream(card,[{role:'user',text:'审核'}],{jsonSchema:strict,system:'系统',conversationId:'会话',signal,onText:(...a)=>updates.push(a)});
-   assert.deepEqual(state.requests.at(-1),{mode:'chat',conversationId:'会话',system:'系统',messages:[{role:'user',text:'审核'}],outputSchema:strict});assert.notEqual(state.requests.at(-1).outputSchema,strict);assert.equal(r.text,state.text);assert.deepEqual(updates,[[state.text,state.text]]);
+   assert.deepEqual(state.requests.at(-1),{mode:'chat',conversationId:'会话',system:'系统\n\n只输出单行紧凑 JSON，不要缩进或换行',messages:[{role:'user',text:'审核'}],outputSchema:expected});assert.equal(JSON.stringify(state.requests.at(-1).outputSchema),JSON.stringify(expected));assert.notEqual(state.requests.at(-1).outputSchema,strict);assert.deepEqual(strict,before);
+   assert.equal(r.text,JSON.stringify(value));assert.deepEqual(JSON.parse(r.text),value);assert.deepEqual(updates,[[state.text,state.text],[JSON.stringify(value),'']]);
   });
   const liveSchemas={};
   for(const [name,schema]of [['plan',planSchema],['decompose',decomposeSchema],['decision',decisionSchema],['continuation',continuationSchema]])await check('Codex真实 '+name+' 最终发送清除uniqueItems且原schema不变',async()=>{
    const before=structuredClone(schema);if(name==='decompose'||name==='decision')assert.equal(JSON.stringify(schema).includes('"uniqueItems":true'),true);state.text='{}';state.deltas=[];
    await llm.chatStream(card,[],{jsonSchema:schema});const sent=state.requests.at(-1).outputSchema;
-   assert.ok(sent);assert.equal(JSON.stringify(sent).includes('"uniqueItems":'),false);assert.equal(reason(sent),undefined);assert.deepEqual(schema,before);liveSchemas[name]=sent;
+   assert.ok(sent);assert.equal(JSON.stringify(sent),JSON.stringify(onlineSchema(schema)));assert.equal(JSON.stringify(sent).includes('"uniqueItems":'),false);assert.equal(reason(sent),undefined);assert.deepEqual(schema,before);assert.notEqual(sent,schema);liveSchemas[name]=sent;
   });
-  await check('Codex原兼容道具合同仅清除引用资产uniqueItems，深拷贝且不改原schema',async()=>{
+  await check('Codex原兼容道具合同保序并仅清除引用资产uniqueItems，深拷贝且不改原schema',async()=>{
    const schema=api.agentTextGenerationSchema('prop',['asset-a','asset-b'],[],1),before=structuredClone(schema),expected=structuredClone(schema);
    assert.equal(schema.properties.content.items.properties.引用资产.uniqueItems,true);assert.equal(reason(schema),undefined);freeze(schema);
    delete expected.properties.content.items.properties.引用资产.uniqueItems;
-   await llm.chatStream(card,[],{jsonSchema:schema});const sent=state.requests.at(-1).outputSchema;
-   assert.deepEqual(sent,expected);assert.doesNotMatch(JSON.stringify(sent),/"uniqueItems":/);assert.deepEqual(schema,before);assert.notEqual(sent,schema);assert.notEqual(sent.properties.content,schema.properties.content);liveSchemas.text=sent;
+   // 独立指定缺少的形状；不能用待测sanitize构造期望，否则遗漏items会自证正确。
+   expected.properties.artifact.type='string';expected.properties.references.type='array';expected.properties.references.items={type:'string'};
+   const expectedOnline=expected,value={artifact:'prop',content:[{道具:'钥匙',外观与材质:'黄铜',数量与持有关系:'一把，由主角持有',连续性约束:'保持外观',引用资产:['asset-a']}],references:['asset-a','asset-b'],environmentSoundSources:[]},updates=[];
+   state.text=JSON.stringify(orderedResponse(expected,expectedOnline,value));state.deltas=[];const r=await llm.chatStream(card,[],{jsonSchema:schema,onText:(...a)=>updates.push(a)});const sent=state.requests.at(-1).outputSchema,contentKey=Object.keys(expectedOnline.properties)[Object.keys(expected.properties).indexOf('content')];
+   assert.deepEqual(sent,expectedOnline);assert.equal(JSON.stringify(sent),JSON.stringify(expectedOnline));assert.doesNotMatch(JSON.stringify(sent),/"uniqueItems":/);assert.deepEqual(schema,before);assert.notEqual(sent,schema);assert.notEqual(sent.properties,schema.properties);assert.notEqual(sent.properties[contentKey],schema.properties.content);assert.notEqual(sent.properties[contentKey].items,schema.properties.content.items);liveSchemas.text=sent;
+   assert.deepEqual(JSON.parse(r.text),value);assert.deepEqual(updates,[[JSON.stringify(value),'']]);assert.doesNotThrow(()=>api.renderAgentTextCandidate({outputKind:'prop',requiredAssetIds:['asset-a','asset-b']},JSON.parse(r.text)));
   });
   await check('清洗仅遍历Schema位置，保留uniqueItems属性名与const/enum/default业务数据',async()=>{
    const data={uniqueItems:true,nested:{properties:{x:{uniqueItems:false}}}},arr={type:'array',uniqueItems:true,items:{type:'string'}};
+   // 输入必须保持原来的无形状const/enum；完整字面量形状是线上职责，不能手补到输入。
    const schema={...closed({uniqueItems:arr,literal:{const:data},choice:{enum:[data]},fallback:{type:'string',default:data},union:{anyOf:[arr,{type:'null'}]}}),$defs:{list:arr},definitions:{list:arr}},before=structuredClone(schema);
-   const clean={type:'array',items:{type:'string'}},expected={...closed({uniqueItems:clean,literal:{const:data},choice:{enum:[data]},fallback:{type:'string',default:data},union:{anyOf:[clean,{type:'null'}]}}),$defs:{list:clean},definitions:{list:clean}};
-   assert.equal(reason(schema),undefined);freeze(schema);await llm.chatStream(card,[],{jsonSchema:schema});const sent=state.requests.at(-1).outputSchema;
-   assert.deepEqual(sent,expected);assert.deepEqual(schema,before);sent.properties.literal.const.nested.properties.x.uniqueItems=true;assert.equal(schema.properties.literal.const.nested.properties.x.uniqueItems,false);
+   // 按业务字面量逐层列出独立期望；const/enum/default里的同名字段不清洗。
+   const literalShape={type:'object',properties:{uniqueItems:{type:'boolean'},nested:{type:'object',properties:{properties:{type:'object',properties:{x:{type:'object',properties:{uniqueItems:{type:'boolean'}},required:['uniqueItems'],additionalProperties:false}},required:['x'],additionalProperties:false}},required:['properties'],additionalProperties:false}},required:['uniqueItems','nested'],additionalProperties:false};
+   const clean={type:'array',items:{type:'string'}},expected={...closed({uniqueItems:clean,literal:{const:data,...literalShape},choice:{enum:[data],...literalShape},fallback:{type:'string',default:data},union:{anyOf:[clean,{type:'null'}]}}),$defs:{list:clean},definitions:{list:clean}};
+   assert.equal(reason(schema),undefined);freeze(schema);state.text='{}';state.deltas=[];await llm.chatStream(card,[],{jsonSchema:schema});const sent=state.requests.at(-1).outputSchema;
+   assert.ok(sent,'完整字面量形状必须保住结构化输出，不能静默降级');assert.equal(reason(sent),undefined);assert.equal(adapter.codexOutputSchemaTypeIncompatibility(sent),undefined);
+   assert.deepEqual(sent,expected);assert.equal(JSON.stringify(sent),JSON.stringify(expected));assert.deepEqual(schema,before);sent.properties.literal.const.nested.properties.x.uniqueItems=true;assert.equal(schema.properties.literal.const.nested.properties.x.uniqueItems,false);
   });
+  // 线上字节由合同的已知字段独立指定，不调用待测adapt/keyOrder/sanitize计算期望。
+  async function chatContract(name,schema,expected,value,validate=()=>{}){
+   await check('Codex真实合同完整传输与逐字段往返 '+name,async()=>{
+    const before=structuredClone(schema),bytes=JSON.stringify(schema);freeze(schema);freeze(expected);
+    assert.ok(fits(schema,value),name+' 样本必须符合原合同');assert.equal(reason(expected),undefined);assert.equal(adapter.codexOutputSchemaTypeIncompatibility(expected),undefined);
+    const response=orderedResponse(schema,expected,value);assert.ok(fits(expected,response),name+' 独立响应必须符合完整线上合同');
+    state.text=JSON.stringify(response);state.deltas=[];const updates=[],count=state.requests.length;
+    const result=await llm.chatStream(card,[],{jsonSchema:schema,signal,onText:(...a)=>updates.push(a)}),sent=state.requests.at(-1).outputSchema;
+    assert.equal(state.requests.length,count+1,'合同只发送一次，不能用重试掩盖形状遗漏');assert.ok(sent,name+' 必须发送outputSchema');
+    assert.deepEqual(sent,expected);assert.equal(JSON.stringify(sent),JSON.stringify(expected),name+' 完整线上字节必须等于独立期望');assert.equal(reason(sent),undefined);assert.equal(adapter.codexOutputSchemaTypeIncompatibility(sent),undefined);
+    assert.notEqual(sent,schema);assert.deepEqual(schema,before);assert.equal(JSON.stringify(schema),bytes,'原合同逐字节不变');
+    const restored=JSON.parse(result.text);assert.deepEqual(restored,value,name+' 所有嵌套字段及字面量都必须往返相等');assert.equal(result.text,JSON.stringify(value));assert.deepEqual(updates,[[JSON.stringify(value),'']]);validate(restored);
+   });
+  }
+  const contentSamples={
+   script:{起因:'雨落在窗外，阿青看见桌上的钥匙。',发展:'阿青拾起钥匙，走到木门前。',结果:'木门打开，屋内灯光照亮她的脸。'},
+   character:[{角色:'阿青',设定:'穿深蓝外套，习惯用右手拿钥匙。'},{角色:'小林',设定:'穿灰色衬衣，始终站在木门旁。'}],
+   scene:{空间布局:'窗与木门分列桌子两侧。',材质与光线:'旧木桌映着暖色灯光。',遮挡与纵深:'桌角在前，门框在后。'},
+   storyboard:[{时段:'0—3秒',机位:'平视中景',空间:'窗边木桌前',动作:'阿青右手拾起钥匙。',连续性:'右手始终持有同一把黄铜钥匙。'},{时段:'3—6秒',机位:'侧面近景',空间:'同一扇木门前',动作:'阿青伸出右手，把钥匙插进锁孔。',连续性:'钥匙齿形不变，小林仍站在门旁。'}],
+   style:{视觉基调:'安静的写实画面',色彩与光线:'深蓝与暖黄，单侧柔光。',材质与质感:'木纹与黄铜均保留细节。',连续性约束:'各镜保持暖黄主光方向。'},
+   prop:[{道具:'钥匙',外观与材质:'磨旧黄铜',数量与持有关系:'一把，由阿青右手持有。',连续性约束:'齿形与大小保持一致。',引用资产:[]}],
+   text:'雨落在窗外，阿青把钥匙放回木盒。',
+  };
+  assert.deepEqual(Object.keys(contentSamples),Object.keys(api.AGENT_TEXT_LABELS),'正文种类清单须覆盖生产全部种类，新增种类不能漏测');
+  for(const kind of Object.keys(api.AGENT_TEXT_LABELS))for(const refs of [[],['asset-a','asset-b']]){
+   const expectedItems=kind==='character'||kind==='storyboard'?2:1,sounds=refs.length?['雨声']:[],schema=api.agentTextGenerationSchema(kind,refs,sounds,expectedItems,360),expected=structuredClone(schema),content=structuredClone(contentSamples[kind]);
+   expected.properties.artifact.type='string';Object.assign(expected.properties.references,{type:'array',items:{type:'string'},...(!refs.length?{maxItems:0}:{})});
+   if(kind==='prop'){content[0].引用资产=refs.slice(0,1);delete expected.properties.content.items.properties.引用资产.uniqueItems;}
+   const value={artifact:kind,content,references:[...refs],environmentSoundSources:[...sounds]};
+   if(expectedItems===2){assert.equal(schema.properties.content.minItems,2);assert.equal(schema.properties.content.maxItems,2);assert.equal(fits(schema,{...value,content:content.slice(0,1)}),false);assert.equal(fits(schema,{...value,content:[...content,content[0]]}),false);}
+   await chatContract('agentTextGenerationSchema '+kind+(refs.length?' 有引用':' 空引用'),schema,expected,value,result=>assert.doesNotThrow(()=>api.renderAgentTextCandidate({outputKind:kind,requiredAssetIds:refs,environmentSoundAllowed:sounds,expectedItems},result)));
+  }
+  const designContract=freeze({schemaVersion:1,fixture:true,fixtureLabel:'协议样稿',requiredCopy:[{id:'title',text:'协议样稿',minFontSizePx:12},{id:'subtitle',text:'保持原始文案',minFontSizePx:10}],sourceAssets:[{id:'asset-a',role:'logo',sha256:'a'.repeat(64)},{id:'asset-b',role:'image',sha256:'b'.repeat(64)}],variants:[{id:'small',width:160,height:192,safePx:8,bleedPx:0},{id:'medium',width:192,height:224,safePx:8,bleedPx:0},{id:'large',width:224,height:256,safePx:8,bleedPx:0},{id:'wide',width:256,height:288,safePx:8,bleedPx:0}]}),designBytes=JSON.stringify(designContract),fonts=[{postScriptName:'TestSans'},{postScriptName:'TestSerif'}];
+  const designSchema=api.agentDesignObjectGenerationSchema(designContract,fonts,['asset-a','asset-b'],['雨声']),expectedDesign=structuredClone(designSchema),spec=expectedDesign.properties.content.properties;
+  expectedDesign.properties.artifact.type='string';Object.assign(expectedDesign.properties.references,{type:'array',items:{type:'string'}});
+  spec.schemaVersion.type='integer';spec.fixture.type='boolean';spec.fixtureLabel.type='string';
+  Object.assign(spec.requiredCopy,{type:'array',items:{type:'object',properties:{id:{type:'string'},text:{type:'string'},minFontSizePx:{type:'integer'}},required:['id','text','minFontSizePx'],additionalProperties:false}});
+  Object.assign(spec.sourceAssets,{type:'array',items:{type:'object',properties:{id:{type:'string'},role:{type:'string'},sha256:{type:'string'}},required:['id','role','sha256'],additionalProperties:false}});
+  // 四尺寸的id/width/height都是不同的必填const；只有这些判别键和元素type允许在线改名。
+  for(const variant of spec.variants.items.anyOf){
+   const p=variant.properties;variant.properties={Id:p.id,Width:p.width,Height:p.height,safePx:p.safePx,bleedPx:p.bleedPx,elements:p.elements};variant.required=['Id','Width','Height','safePx','bleedPx','elements'];
+   variant.properties.Id.type='string';variant.properties.Width.type='integer';variant.properties.Height.type='integer';variant.properties.safePx.type='integer';variant.properties.bleedPx.type='integer';
+   for(const element of p.elements.items.anyOf){
+    element.properties=Object.fromEntries(Object.entries(element.properties).map(([key,child])=>[key==='type'?'Type':key,child]));element.required=element.required.map(key=>key==='type'?'Type':key);element.properties.Type.type='string';
+    if(element.properties.assetId){element.properties.assetId.type='string';element.properties.fit.type='string';}
+    if(element.properties.copyId){element.properties.copyId.type='string';element.properties.fontPostScriptName.type='string';}
+   }
+  }
+  const designValue={artifact:'text',content:{...structuredClone(designContract),variants:designContract.variants.map(v=>({...v,elements:[{id:'background',type:'background',color:'#142033'},{id:'logo',type:'image',assetId:'asset-a',fit:'contain',x:8,y:8,width:40,height:40},{id:'photo',type:'image',assetId:'asset-b',fit:'contain',x:56,y:8,width:40,height:40},{id:'title',type:'text',copyId:'title',fontPostScriptName:'TestSans',fontSizePx:16,minFontSizePx:12,lineHeightPx:20,color:'#FFFFFF',x:8,y:72,width:120,height:20},{id:'subtitle',type:'text',copyId:'subtitle',fontPostScriptName:'TestSerif',fontSizePx:12,minFontSizePx:10,lineHeightPx:16,color:'#EEEEEE',x:8,y:104,width:120,height:16}]}))},references:['asset-a','asset-b'],environmentSoundSources:['雨声']};
+  await chatContract('agentDesignObjectGenerationSchema 四尺寸与复合常量',designSchema,expectedDesign,designValue,value=>{assert.deepEqual(api.validateOriginalPosterSpec(value.content,designContract),designValue.content);assert.equal(JSON.stringify(designContract),designBytes);});
+  const repairBase={artifact:'script',content:structuredClone(contentSamples.script),references:['asset-a'],environmentSoundSources:['雨声']},repairRequest=freeze({outputKind:'script',requiredAssetIds:['asset-a'],environmentSoundAllowed:['雨声'],repairBase:{sourceAttemptId:'attempt-base',modelResponseText:JSON.stringify(repairBase),editableFields:['content.发展'],structureVersion:2}}),repairBytes=JSON.stringify(repairRequest),repairSchema=api.agentTextRepairSchema(repairRequest),expectedRepair=structuredClone(repairSchema);
+  expectedRepair.properties.artifact.type='string';
+  await chatContract('agentTextRepairSchema 单叶白名单',repairSchema,expectedRepair,{artifact:'script',replacements:{'content.发展':'阿青把钥匙放进木盒，再走到木门前。'}},value=>{assert.deepEqual(api.materializeAgentTextCandidate(repairRequest,value),{...repairBase,content:{...repairBase.content,发展:value.replacements['content.发展']}});assert.equal(JSON.stringify(repairRequest),repairBytes);});
+  const reviewSchema=api.agentTextReviewSchema('雨落在窗外。阿青关上木门。',{environmentSound:{allowed:['雨声']}}),expectedReview=structuredClone(reviewSchema);expectedReview.properties.violations.items.properties.rule.type='string';
+  await chatContract('agentTextReviewSchema 原文证据枚举',reviewSchema,expectedReview,{violations:[{rule:'explicit-facts',quote:'雨落在窗外。',reason:'原文证据在此仅用于验证合同字段。'}],passed:false});
   await check('原本地规划校验拒绝dependsOn/inputs/skills重复',()=>{
    for(const [key,id]of [['dependsOn','brief'],['inputs','context-image'],['skills','test-skill']]){const value=structuredClone(original);value.tasks[1][key]=[id,id];assert.throws(()=>api.validateAgentPlan(value,contextIds),/重复/);}
   });
@@ -181,23 +274,32 @@ try{
    for(const [name,schema]of Object.entries(liveSchemas))await fs.writeFile((process.env.MOMO_QA_EVIDENCE??'work/build-cache/qa/strict-adapter')+'/'+name+'.json',JSON.stringify(schema,null,2)+'\n');
   });
   await check('Codex规划传严格schema，返回还原全文且仅一次最终回调',async()=>{
-   state.text=JSON.stringify(wire);state.deltas=[state.text];const updates=[];
+   state.text=JSON.stringify(orderedResponse(planAdapter.schema,onlineSchema(planSchema),wire));state.deltas=[state.text];const updates=[];
    const r=await llm.chatStream(card,[],{jsonSchema:planSchema,onText:(...a)=>updates.push(a)});
-   assert.equal(reason(state.requests.at(-1).outputSchema),undefined);assert.notDeepEqual(state.requests.at(-1).outputSchema,planSchema);assert.equal(r.text,JSON.stringify(original));assert.deepEqual(updates,[[state.text,state.text],[JSON.stringify(original),'']]);
+   assert.equal(JSON.stringify(state.requests.at(-1).outputSchema),JSON.stringify(onlineSchema(planSchema)));assert.equal(reason(state.requests.at(-1).outputSchema),undefined);assert.notDeepEqual(state.requests.at(-1).outputSchema,planSchema);assert.equal(r.text,JSON.stringify(original));assert.deepEqual(JSON.parse(r.text),original);assert.doesNotThrow(()=>api.validateAgentPlan(JSON.parse(r.text),contextIds));assert.deepEqual(updates,[[state.text,state.text],[JSON.stringify(original),'']]);
   });
   await check('Codex决定根包装/JSON args还原，并替代原最终回调',async()=>{
-   state.text=JSON.stringify({value:{...tool,args:JSON.stringify(tool.args)}});state.deltas=['{'];const updates=[];
-   const r=await llm.chatStream(card,[],{jsonSchema:decisionSchema,onText:(...a)=>updates.push(a)});assert.deepEqual(JSON.parse(r.text),tool);assert.deepEqual(updates,[['{','{'],[JSON.stringify(tool),'']]);
+   state.text=JSON.stringify(orderedResponse(adapt(decisionSchema).schema,onlineSchema(decisionSchema),{value:{...tool,args:JSON.stringify(tool.args)}}));state.deltas=['{'];const updates=[];
+   const r=await llm.chatStream(card,[],{jsonSchema:decisionSchema,onText:(...a)=>updates.push(a)});assert.equal(JSON.stringify(state.requests.at(-1).outputSchema),JSON.stringify(onlineSchema(decisionSchema)));assert.deepEqual(JSON.parse(r.text),tool);assert.deepEqual(api.parseDecision(r.text),tool);assert.deepEqual(updates,[['{','{'],[JSON.stringify(tool),'']]);
   });
   await check('Codex非JSON原样返回，保留原最终回调',async()=>{
    state.text='无法生成JSON';state.deltas=['无'];const updates=[];const r=await llm.chatStream(card,[],{jsonSchema:planSchema,onText:(...a)=>updates.push(a)});assert.equal(r.text,state.text);assert.deepEqual(updates,[['无','无'],[state.text,'']]);
   });
   await check('Codex坏JSON对象字段保留到原本地校验',async()=>{
-   state.text=JSON.stringify({value:{...tool,args:'invalid-json'}});state.deltas=[];const r=await llm.chatStream(card,[],{jsonSchema:decisionSchema});assert.equal(JSON.parse(r.text).args,'invalid-json');assert.throws(()=>api.parseDecision(r.text));
+   state.text=JSON.stringify(orderedResponse(adapt(decisionSchema).schema,onlineSchema(decisionSchema),{value:{...tool,args:'invalid-json'}}));state.deltas=[];const r=await llm.chatStream(card,[],{jsonSchema:decisionSchema});assert.equal(JSON.parse(r.text).args,'invalid-json');assert.throws(()=>api.parseDecision(r.text));
    state.text='{}';const missing=await llm.chatStream(card,[],{jsonSchema:decisionSchema});assert.equal(missing.text,'{}');assert.throws(()=>api.parseDecision(missing.text));
   });
+  await check('Codex未知键及判别键原名冲突均保留，交原规划校验拒绝',async()=>{
+   const transport=onlineSchema(planSchema);
+   for(const key of ['unknown','__momo_unknown','kind']){
+    const response=orderedResponse(planAdapter.schema,transport,wire);if(key==='kind')response.tasks[0].kind='llmText';else response[key]='非法附加值';state.text=JSON.stringify(response);state.deltas=[];const updates=[];
+    const r=await llm.chatStream(card,[],{jsonSchema:planSchema,onText:(...a)=>updates.push(a)}),value=JSON.parse(r.text);
+    if(key==='kind'){assert.equal(value.tasks[0].kind,'llmText');assert.equal(value.tasks[0].Kind,wire.tasks[0].kind);}else{assert.equal(value[key],'非法附加值');assert.deepEqual(value,{...original,[key]:'非法附加值'});}
+    assert.throws(()=>api.validateAgentPlan(value,contextIds));assert.deepEqual(updates,[[r.text,'']]);
+   }
+  });
   await check('最终onText抛错直接传播，不被当成JSON解析错误吞掉',async()=>{
-   state.text=JSON.stringify(wire);state.deltas=[];const error=Error('回调失败');await assert.rejects(()=>llm.chatStream(card,[],{jsonSchema:planSchema,onText:()=>{throw error;}}),e=>e===error);
+   state.text=JSON.stringify(orderedResponse(planAdapter.schema,onlineSchema(planSchema),wire));state.deltas=[];const error=Error('回调失败');await assert.rejects(()=>llm.chatStream(card,[],{jsonSchema:planSchema,onText:()=>{throw error;}}),e=>e===error);
   });
   await check('适配失败不传schema，开发日志只有固定原因',async()=>{
    const old=console.debug,logs=[];console.debug=(...a)=>logs.push(a.join(' '));try{await llm.chatStream(card,[{role:'user',text:'PRIVATE_BODY'}],{jsonSchema:{...closed({}),$ref:'PRIVATE_KEY'}});}finally{console.debug=old;}

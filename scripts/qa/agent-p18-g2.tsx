@@ -1,7 +1,7 @@
 // 独立浏览器来源，只用内存中的验收账本，不初始化用户工程或模型连接。
 import { createRoot } from 'react-dom/client';
 import { ReactFlowProvider } from '@xyflow/react';
-import type { AgentRuntimeRun, AgentRuntimeTask, AppNode } from '../../src/core/types';
+import type { AgentRuntimeRun, AgentRuntimeTask, AppNode, BoardMeta } from '../../src/core/types';
 import { AgentRunFeed } from '../../src/modules/agent/AgentRunFeed';
 import { useBoard } from '../../src/core/stores/boardStore';
 import { useAgent } from '../../src/core/stores/agentStore';
@@ -18,8 +18,14 @@ run.tasks.push({ id: 'notice', nodeId: 'notice', goal: '人物小传版本说明
 run.tasks.push({ id: 'illustration', nodeId: 'illustration', goal: '雨夜书店插画', kind: 'imageGen', data: {}, dependsOn: [], inputs: [], agent: 'production', skills: [], status: 'succeeded', outputAssetIds: ['image-2'], quality: [], attempts: [1, 2].map(i => ({ id: `image-${i}`, signature: 'qa', model: 'qa', estimatedCost: 0, startedAt: i * 10, finishedAt: i * 10 + 5, status: 'done', assetIds: [`image-${i}`] })) });
 const nodes: AppNode[] = run.tasks.map((t, i) => ({ id: t.nodeId, type: t.kind, position: { x: 600, y: 400 + i * 20 }, data: { status: 'idle', ...(t.kind === 'llmText' ? { result: t.attempts.at(-1)!.textOutput } : t.data) } }));
 useAgent.setState({ conversationId: run.conversationId!, running: false });
-useBoard.setState({ loaded: true, activeId: run.boardId, nodes, edges: [] });
+// 先完成本隔离来源的真实初始化，再注入完整画布；只置 loaded 会被后续 init 覆盖。
+await useBoard.getState().init();
+const boardMeta: BoardMeta = { id: run.boardId, name: '运行卡片验收画布', updatedAt: run.updatedAt };
+useBoard.setState({ loaded: true, activeId: run.boardId, boards: { [run.boardId]: { meta: boardMeta, nodes, edges: [] } }, order: [run.boardId], archived: {}, nodes, edges: [] });
+const injectedBoard = useBoard.getState();
+if (injectedBoard.activeId !== run.boardId || injectedBoard.boards[run.boardId]?.meta.id !== run.boardId) throw Error('验收画布与任务归属不一致');
 await loadAgentRuns();
+if (useBoard.getState().activeId !== run.boardId || !useBoard.getState().boards[run.boardId]) throw Error('载入任务后验收画布归属发生变化');
 useAgentRuns.setState({ loaded: true, runs: [run], error: undefined });
 
 // 用真实 Store 的事务和 undo 验证一步排版；随后恢复验收账本，卡片不启动任何执行。

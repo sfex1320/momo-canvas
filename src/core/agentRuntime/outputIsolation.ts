@@ -1,3 +1,4 @@
+import {agentPlanningReceiptHasPendingResult} from './planningPolicy';
 import type { AgentRuntimeRun, AppNode, AssetItem } from '../types';
 
 export type AgentOutputIsolationTarget = { runId: string; taskId: string; oldAssetId: string; newAssetId: string; operation?: 'adopt-current' | 'complete-manual'; consumers?: unknown };
@@ -31,7 +32,7 @@ function ended(value: unknown): boolean {
 function quiet(run: AgentRuntimeRun, allowUnknown: boolean, ownReplacement?: unknown): boolean {
   if (!run.applied || run.applying || run.activeSince != null || ['running', 'planning'].includes(run.status) || run.directorBinding || run.designBinding) return false;
   if (recordFields.some(k => !(k === 'assetReplacement' && run[k] === ownReplacement && ownReplacement !== undefined) && !ended(run[k])) || run.outputConsumerReceipts?.some(p => !ended(p))) return false;
-  if (run.planningReceipts?.some(p => !['accepted', 'invalid', 'unsubmitted'].includes(p.status) || !Number.isFinite(p.finishedAt))) return false;
+  if (run.planningReceipts?.some(p => agentPlanningReceiptHasPendingResult(run,p) || !Number.isFinite(p.finishedAt))) return false;
   return run.tasks.every(t => !t.textContract && !t.groupInputs && !t.contentReviewPending && !['running', 'queued'].includes(String(t.status)) && t.attempts.every(a =>
     a.status !== 'submitted' && (allowUnknown || a.status !== 'unknown') && !(a.status === 'unknown' && (a.providerJob || a.codexOriginalReceipt)) &&
     (a.contentReviews ?? []).every(v => v.status !== 'submitted' && (allowUnknown || v.status !== 'unknown'))));

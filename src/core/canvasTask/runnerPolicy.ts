@@ -20,6 +20,7 @@ export class CanvasRunnerPolicy {
   error?: unknown;
   completed = false;
   modelResponseText?: string;
+  derivedUserText?: string;
   constructor(
     readonly boardId: string,
     readonly beforeSubmit?: () => Promise<void | AgentImageRequestHooks>,
@@ -47,7 +48,8 @@ export class CanvasRunnerPolicy {
     const notDispatched = (this.error as { codexNotDispatched?: unknown } | undefined)?.codexNotDispatched === true;
     const certain = notDispatched || providerTaskFailed || !uncertain && /供应商任务失败|任务(?:已)?失败|视频生成失败[:：（]|task\s+failed|generation\s+failed|content[_ ]policy|safety.*(?:reject|block)/i.test(error);
     const contentRejected = (this.error as { knownContentFailure?: boolean } | undefined)?.knownContentFailure === true;
-    return { status: !this.submitted ? 'blocked' : certain || contentRejected ? 'failed' : 'unknown', outputs: [...this.outputs], assetIds: [...this.assetIds], error, ...(this.modelResponseText !== undefined ? { modelResponseText: this.modelResponseText } : {}), ...(contentRejected ? { contentRejected: true } : {}) };
+    const environmentBlocked = (this.error as { agentDerivedBlocked?: boolean } | undefined)?.agentDerivedBlocked === true;
+    return { status: environmentBlocked || !this.submitted ? 'blocked' : certain || contentRejected ? 'failed' : 'unknown', outputs: [...this.outputs], assetIds: [...this.assetIds], error, ...(this.modelResponseText !== undefined ? { modelResponseText: this.modelResponseText } : {}), ...(contentRejected ? { contentRejected: true } : {}) };
   }
 }
 

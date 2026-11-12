@@ -28,16 +28,103 @@ function local(root,value,name){const path=resolve(root,value);if(!/^G:[\\/]/i.t
 const testDir=(plan,name)=>join(plan.cache,name.replaceAll('#','-').replaceAll('/','__').replace(/\.(?:mjs|ts)\b/,''));
 const sort=values=>[...new Set(values)].sort();
 const jsonFile=path=>readFile(path,'utf8').then(JSON.parse).catch(()=>undefined);
-async function walk(root,dir,{skip=[]}={}){
- const rows=[];
- async function visit(path){
-  if(skip.some(s=>path===s||within(s,path)))return;
-  const info=await lstat(path).catch(()=>undefined);if(!info)return;
-  // 不跟随链接点读取其他工作区；链接变化本身仍进入清单。
-  if(info.isDirectory()&&!info.isSymbolicLink())for(const entry of(await readdir(path)).sort())await visit(join(path,entry));
-  else rows.push({path:slash(relative(root,path)),size:info.size,mtimeMs:info.mtimeMs,link:info.isSymbolicLink()});
+const cacheChangeLimit=20,resultsCacheMaxCharacters=200_000_000;
+/** 只缩小说明；命中判断与实时 explain 使用的分项证据仍完整保留。 */
+function summarizeCacheDecision(decision){
+ if(!decision)return decision;
+ return {...decision,changes:decision.changes?.map(change=>{
+  if(!Array.isArray(change.files))return change;
+  const counts=change.truncated&&change.counts?change.counts:change.files.reduce((all,file)=>{all[file.change]=(all[file.change]??0)+1;return all;},{});
+  const fileCount=change.truncated&&Number.isSafeInteger(change.fileCount)?change.fileCount:change.files.length;
+  return {...change,counts,fileCount,files:change.files.slice(0,cacheChangeLimit),truncated:fileCount>cacheChangeLimit};
+ })};
+}
+function expandResultsCache(saved){
+ if(saved?.schemaVersion!==2)return saved;
+ const verified=new Map(),tests={};
+ for(const [name,row]of Object.entries(saved.tests??{})){
+  let deps=row.runtimeDependencies;
+  if(deps?.filesRef){
+   const {filesRef,...rest}=deps;
+   if(!verified.has(filesRef)){
+    const files=saved.dependencyFiles?.[filesRef];
+    verified.set(filesRef,Array.isArray(files)&&hash(JSON.stringify(files))===filesRef?files:undefined);
+   }
+   // 缺失或损坏的引用不提供 files，沿用既有的保守回退规则。
+   deps={...rest,files:verified.get(filesRef)};
+  }
+  tests[name]={...row,...(deps?{runtimeDependencies:deps}:{}),...(row.cacheDecision?{cacheDecision:summarizeCacheDecision(row.cacheDecision)}:{})};
  }
- await visit(resolve(root,dir));return rows;
+ return {...saved,tests};
+}
+/** 旧清单和新共享格式在内存中都恢复为同一份完整依赖。 */
+export async function readResultsCache(path){return expandResultsCache(await jsonFile(path));}
+/** 仅改变磁盘表示；不删减依赖、分项哈希或逐路径解释所需的证据。 */
+export function compactResultsCache(value){
+ const saved=expandResultsCache(value),dependencyFiles={},tests={},memo=new WeakMap(),references=new Set();
+ for(const [name,row]of Object.entries(saved.tests??{})){
+  let deps=row.runtimeDependencies;
+  if(Array.isArray(deps?.files)){
+   const {files,...rest}=deps;
+   if(!memo.has(files))memo.set(files,hash(JSON.stringify(files)));
+   const filesRef=memo.get(files);dependencyFiles[filesRef]??=files;deps={...rest,filesRef};
+  }
+  tests[name]={...row,...(deps?{runtimeDependencies:deps}:{})};
+  for(const part of Object.values(row.fingerprintParts??{}))if(part.entriesRef)references.add(part.entriesRef);
+ }
+ return {...saved,tests,dependencyFiles,fingerprintEvidence:Object.fromEntries([...references].filter(key=>saved.fingerprintEvidence?.[key]).map(key=>[key,saved.fingerprintEvidence[key]]))};
+}
+/** 先数紧凑 JSON 的字符，遇到上限立即停止，不先构造整份超大字符串。 */
+function checkCacheCharacters(value,limit){
+ let length=0;
+ function add(size){length+=size;if(length>limit)throw Object.assign(Error('估算至少 '+length+' 字符，超过安全上限 '+limit+' 字符'),{code:'MOMO_QA_CACHE_SIZE'});}
+ function string(text){
+  add(text.length+2);
+  for(const match of text.matchAll(/["\\\u0000-\u001f\ud800-\udfff]/g)){
+   const code=match[0].charCodeAt(0),index=match.index;
+   if(code>=0xd800&&code<=0xdbff&&text.charCodeAt(index+1)>=0xdc00&&text.charCodeAt(index+1)<=0xdfff||code>=0xdc00&&code<=0xdfff&&text.charCodeAt(index-1)>=0xd800&&text.charCodeAt(index-1)<=0xdbff)continue;
+   add(code===34||code===92||[8,9,10,12,13].includes(code)?1:5);
+  }
+ }
+ function visit(item){
+  if(typeof item==='string'){string(item);return;}
+  if(item===null||typeof item!=='object'){add((JSON.stringify(item)??'null').length);return;}
+  if(Array.isArray(item)){add(2+Math.max(0,item.length-1));for(const child of item)visit(child);return;}
+  add(2);let count=0;
+  for(const key of Object.keys(item))if(!['undefined','function','symbol'].includes(typeof item[key])){if(count++)add(1);string(key);add(1);visit(item[key]);}
+ }
+ visit(value);return length;
+}
+/** 缓存体积异常只停止这次缓存写入，旧文件及实际回归结果不受影响。 */
+export async function writeResultsCache(path,value,{maxCharacters=resultsCacheMaxCharacters,onError=console.error}={}){
+ try{
+  const packed=compactResultsCache(value),characters=checkCacheCharacters(packed,maxCharacters);
+  await writeJson(path,packed,{compact:true});return {written:true,characters};
+ }catch(error){
+  if(error.code!=='MOMO_QA_CACHE_SIZE'&&!(error instanceof RangeError))throw error;
+  const message='回归结果缓存未写入：'+(error.code==='MOMO_QA_CACHE_SIZE'?error.message:'序列化超过安全上限（'+error.message+'）')+'；已保留旧缓存文件，回归结果仍正常输出 summary。';
+  onError(message);return {written:false,error:message};
+ }
+}
+async function walk(root,dir,{skip=[]}={}){
+ // 元数据读取限流并行，结果仍按原来的排序、深度优先顺序拼接。
+ let active=0;const waiting=[];
+ async function io(read){
+  if(active>=16)await new Promise(done=>waiting.push(done));else active++;
+  try{return await read();}finally{const next=waiting.shift();if(next)next();else active--;}
+ }
+ async function visit(path){
+  if(skip.some(s=>path===s||within(s,path)))return [];
+  const info=await io(()=>lstat(path)).catch(()=>undefined);if(!info)return [];
+  // 不跟随链接点读取其他工作区；链接变化本身仍进入清单。
+  if(info.isDirectory()&&!info.isSymbolicLink()){
+   const entries=(await io(()=>readdir(path))).sort(),rows=new Array(entries.length);let next=0;
+   await Promise.all(Array.from({length:Math.min(16,entries.length)},async()=>{while(next<entries.length){const index=next++;rows[index]=await visit(join(path,entries[index]));}}));
+   return rows.flat();
+  }
+  return [{path:slash(relative(root,path)),size:info.size,mtimeMs:info.mtimeMs,link:info.isSymbolicLink()}];
+ }
+ return visit(resolve(root,dir));
 }
 const sourceFiles=async(root,dir)=>(await walk(root,dir)).map(r=>r.path);
 function property(object,name){return object&&ts.isObjectLiteralExpression(object)?object.properties.find(p=>ts.isPropertyAssignment(p)&&p.name.getText().replaceAll(/["']/g,'')===name)?.initializer:undefined;}
@@ -144,9 +231,12 @@ function reusableDependencies(row){
  return row?.cacheable!==false&&['passed','expected-failure'].includes(row.status)&&!row.timedOut&&!row.notRun&&deps?.schemaVersion===dependencySchemaVersion&&['runtime','conservative'].includes(deps.mode)&&Array.isArray(deps.files)&&deps.files.length&&deps.files.every(f=>typeof f.path==='string'&&!isAbsolute(f.path)&&!f.path.includes('\\')&&!f.path.split('/').includes('..')&&(f.sha256===null||/^[a-f0-9]{64}$/.test(f.sha256)))&&Array.isArray(deps.directories)&&deps.directories.every(d=>typeof d==='string'&&(d==='src'||d==='scripts'||d.startsWith('src/')||d.startsWith('scripts/'))&&!d.split('/').includes('..'))?deps:undefined;
 }
 async function fingerprint(plan,test,{dependencyResults=[]}={}){
- if(!inputSnapshots.has(plan))inputSnapshots.set(plan,{files:new Map(),fixtures:new Map()});const memo=inputSnapshots.get(plan);
+ if(!inputSnapshots.has(plan))inputSnapshots.set(plan,{files:new Map(),fileSets:new Map(),fixtures:new Map(),fixtureHashes:new WeakMap()});const memo=inputSnapshots.get(plan);
  const digest=path=>{if(!memo.files.has(path))memo.files.set(path,readFile(path).then(hash,()=>null));return memo.files.get(path);};
- const files=[];for(const path of test.inputs.files)files.push([path,await digest(resolve(plan.root,path))]);
+ // 文件内容已有快照；相同输入清单复用行数组，避免逐测试重复解析路径和等待同一批 Promise。
+ const fileKey=JSON.stringify(test.inputs.files);
+ if(!memo.fileSets.has(fileKey))memo.fileSets.set(fileKey,(async()=>{const rows=[];for(const path of test.inputs.files)rows.push([path,await digest(resolve(plan.root,path))]);return rows;})());
+ const files=await memo.fileSets.get(fileKey);
  const directories=[];for(const path of test.inputs.directories??[])directories.push([path,await readdir(resolve(plan.root,path),{withFileTypes:true}).then(entries=>hash(JSON.stringify(entries.map(e=>[e.name,e.isDirectory(),e.isSymbolicLink()]).sort((a,b)=>a[0].localeCompare(b[0])))),()=>null)]);
  const key=JSON.stringify([test.inputs.fixtureRoots,test.inputs.fixtureInputs]);
  if(!memo.fixtures.has(key))memo.fixtures.set(key,(async()=>{
@@ -157,8 +247,9 @@ async function fingerprint(plan,test,{dependencyResults=[]}={}){
   for(const path of stats){const info=await stat(resolve(plan.root,path)).then(s=>[s.isFile(),s.isDirectory(),s.size,s.mtimeMs,s.mode],()=>null);files.push({path,sha256:hash(JSON.stringify(info)),metadata:true});}
   return {roots:test.inputs.fixtureRoots,excluded:[],missing:[],files:files.sort((a,b)=>a.path.localeCompare(b.path)),mode:'runtime'};
  })());const fixtures=await memo.fixtures.get(key);
+ if(!memo.fixtureHashes.has(fixtures))memo.fixtureHashes.set(fixtures,hash(JSON.stringify(fixtures)));
  const data={version:policyVersion,dependencySchemaVersion,files,directories,fixtures,node:process.version,platform:process.platform,arch:process.arch,environment:plan.environment,locations:[plan.cache,plan.evidence,plan.dist],runner:await digest(runnerFile),policy:await digest(policyFile),hook:await digest(hookFile),discovery:await digest(discoveryFile),typeLoader:test.script.endsWith('.test.ts')?[await digest(typeLoaderFile),await digest(typeHookFile)]:undefined,shardHelper:await digest(shardFile),fingerprintHelper:await digest(fingerprintFile),production:test.requiresDist?await productionManifest(plan):undefined,continuousProtocol:test.baseScript==='test-vector-continuous-gradient-real.mjs'?await digest(continuousProtocolFile):undefined,execution:{script:test.script,shard:test.shard,expectedCases:test.expectedCases,expectedFailure:test.expectedFailure,outsideRegistry:plan.driverInputs?.outsideRegistry},dependencyResults};
- return {fingerprint:hash(JSON.stringify(data)),fingerprintParts:packFingerprintParts(fingerprintParts(data),plan.fingerprintEvidence??={}),fixtures,files:files.map(([path,sha256])=>({path,sha256}))};
+ return {fingerprint:hash(JSON.stringify(data)),fingerprintParts:packFingerprintParts(fingerprintParts(data),plan.fingerprintEvidence??={}),fixtures,fixtureSet:memo.fixtureHashes.get(fixtures),files:files.map(([path,sha256])=>({path,sha256}))};
 }
 /** 清单与合成验收共用；不执行测试，也不执行测试模块的顶层代码。 */
 export async function createPlan({root=process.cwd(),env=process.env,args=[],tests,overrides={},fixtureRoots=knownFixtureRoots,logicalCores=cpus().length,isolateEvidence=tests===undefined}={}){
@@ -189,7 +280,7 @@ export async function createPlan({root=process.cwd(),env=process.env,args=[],tes
  const config=(await readdir(root)).filter(n=>/^(?:package\.json|(?:package-lock|npm-shrinkwrap)\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?|tsconfig.*\.json|vite\.config\.ts|Cargo\.(?:toml|lock))$/.test(n));
  const plan={root,cache,evidence,dist,resultsFile:local(root,env.MOMO_QA_RESULTS_CACHE??'work/build-cache/integ-cache/results.json','MOMO_QA_RESULTS_CACHE'),baseline:env.MOMO_QA_BASELINE_REF??'38cbc0a6de3cd379e12c9cc4d1cf4e0502fcbe4c',port,portEnd,speed,logicalCores,concurrency:{jobs,browserJobs},environment:behaviorEnvironment(env),args,noCache:args.includes('--no-cache')||env.MOMO_QA_NO_CACHE==='1',tests:[],excluded,exclusionDetails:registry.exclusions,discovery:{total:names.length,included:available.length,outside:available.filter(n=>!legacyTest(n)).length,legacy:available.filter(legacyTest).length,excluded:names.filter(n=>excluded[n]).length,families:Object.fromEntries(families.map(f=>[f,available.filter(n=>testFamily(n)===f).length]))},selection:{family,outsideOnly},expectedFailures:{historical:historicalFailures,continuous:continuousKnownFailures,cases:expectedCaseFailures,outside:registry.expectedFailures},fixtureSets:{},inputSets:{}};
  plan.node=process.version;plan.configFiles=config;plan.driverInputs={policyVersion,dependencySchemaVersion,runnerSha256:await readFile(runnerFile).then(hash),policySha256:await readFile(policyFile).then(hash),outsideRegistry:registry,hookSha256:await readFile(hookFile).then(hash)};
- const saved=await jsonFile(plan.resultsFile),records=saved?.schemaVersion===2?saved.tests??{}:{},durations=await jsonFile(env.MOMO_QA_DURATIONS_FILE?local(root,env.MOMO_QA_DURATIONS_FILE,'MOMO_QA_DURATIONS_FILE'):join(root,'work/seq-durations.json'))??{};let rust;
+ const saved=await readResultsCache(plan.resultsFile),records=saved?.schemaVersion===2?saved.tests??{}:{},durations=await jsonFile(env.MOMO_QA_DURATIONS_FILE?local(root,env.MOMO_QA_DURATIONS_FILE,'MOMO_QA_DURATIONS_FILE'):join(root,'work/seq-durations.json'))??{};let rust;
  plan.fingerprintEvidence={...saved?.fingerprintEvidence};
  plan.buildEstimates=Object.fromEntries(['tsc','build'].map(name=>[name,records[name]?.elapsedMs>0?records[name].elapsedMs:durations[name]>0?durations[name]:30000]));
  const expanded=[];
@@ -215,10 +306,12 @@ export async function createPlan({root=process.cwd(),env=process.env,args=[],tes
   const redirects=Object.fromEntries([...closure.modules.keys()].filter(f=>parallelModules[f]).map(f=>[f,parallelModules[f]]));
   const expectedCases=(option.expectedCases??expectedCaseFailures[baseScript]??[]).map(row=>typeof row==='string'?{case:row}:row);
   if(expectedCases.some(row=>!row||typeof row.case!=='string'||!row.case.trim())||new Set(expectedCases.map(row=>row.case)).size!==expectedCases.length)throw Error(baseScript+' 的预期失败 case id 无效或重复');
-  const test={script,baseScript,family:testFamily(baseScript),outside:!legacyTest(baseScript),isolateEvidence:isolateEvidence&&!legacyTest(baseScript),expectedFailure:registry.expectedFailures[baseScript],requiresDist:productionTests.has(baseScript),...(shard?{shard}:{}),group,...execution,timeoutMs:option.timeoutMs??execution.timeoutMs,dependencies:deps(baseScript),lane:option.lane??(execution.exclusive?'serial':audit.lane),audit:[...audit.audit,...(option.lane==='serial'&&audit.lane!=='serial'?['策略指定独占（聚合子测试共享资源）']:[]),...(execution.exclusive?['计时敏感取消检查独占']:[])],redirects,expectedCases,estimatedMs,durationSource:measured!==undefined?'cache':Number.isFinite(seqMs)&&seqMs>0?'seq-durations':'fallback-30s',smoke:smoke??false,alwaysRun:!!(option.alwaysRun||smoke||execution.timingSensitive||audit.timing||registry.expectedFailures[baseScript]),inputs:{fixedFiles:sort(fixedFiles),staticScripts:closure.files,srcEntries:closure.roots,files:[],fixtureRoots:option.fixtures??fixtureRoots}};
+  // 8 万个真实文件的输出压力自测包含创建和回收，只给这一项独立的 15 分钟预算。
+  const timeoutMs=option.timeoutMs??(baseScript==='test-p16-integ-output.mjs'?900000:execution.timeoutMs);
+  const test={script,baseScript,family:testFamily(baseScript),outside:!legacyTest(baseScript),isolateEvidence:isolateEvidence&&!legacyTest(baseScript),expectedFailure:registry.expectedFailures[baseScript],requiresDist:productionTests.has(baseScript),...(shard?{shard}:{}),group,...execution,timeoutMs,dependencies:deps(baseScript),lane:option.lane??(execution.exclusive?'serial':audit.lane),audit:[...audit.audit,...(option.lane==='serial'&&audit.lane!=='serial'?['策略指定独占（聚合子测试共享资源）']:[]),...(execution.exclusive?['计时敏感取消检查独占']:[])],redirects,expectedCases,estimatedMs,durationSource:measured!==undefined?'cache':Number.isFinite(seqMs)&&seqMs>0?'seq-durations':'fallback-30s',smoke:smoke??false,alwaysRun:!!(option.alwaysRun||smoke||execution.timingSensitive||audit.timing||registry.expectedFailures[baseScript]),inputs:{fixedFiles:sort(fixedFiles),staticScripts:closure.files,srcEntries:closure.roots,files:[],fixtureRoots:option.fixtures??fixtureRoots}};
   test.inputs.fixturesDeclared=option.fixtures!==undefined;
   updateInputs(plan,test,mode==='runtime'?previous.files.map(f=>f.path):await conservativeFiles(plan),mode,reason,mode==='runtime'?previous.directories:[],previous?.fixtureInputs);
-  const value=await fingerprint(plan,test);test.fingerprint=value.fingerprint;test.fingerprintParts=value.fingerprintParts;const fixtureSet=hash(JSON.stringify(value.fixtures));plan.fixtureSets[fixtureSet]=value.fixtures;test.inputs.fixtureSet=fixtureSet;
+  const value=await fingerprint(plan,test);test.fingerprint=value.fingerprint;test.fingerprintParts=value.fingerprintParts;const fixtureSet=value.fixtureSet;plan.fixtureSets[fixtureSet]=value.fixtures;test.inputs.fixtureSet=fixtureSet;
   const fileSet=hash(JSON.stringify(test.inputs.files));plan.inputSets[fileSet]=test.inputs.files;test.inputs.fileSet=fileSet;Object.defineProperty(test.inputs,'files',{enumerable:false});plan.tests.push(test);
  }
  // W17 全量静态预检 657 入口实测 534 秒；缺历史时按 850ms/入口估算，快档不能沿用旧固定 180 秒。
@@ -296,7 +389,7 @@ async function cacheDecision(plan,test,previous,inputs,{notRun}={}){
 }
 /** 只读：与执行器共用日志、产物、指纹和强制执行判定，不创建目录或启动测试。 */
 export async function explainCache(plan,{env=process.env}={}){
- const saved=await jsonFile(plan.resultsFile),records=saved?.schemaVersion===2?saved.tests??{}:{},completed=new Map(),shards=new Map(),rows=[];
+ const saved=await readResultsCache(plan.resultsFile),records=saved?.schemaVersion===2?saved.tests??{}:{},completed=new Map(),shards=new Map(),rows=[];
  for(const test of plan.tests){
   const dependencyResults=[];
   for(const script of test.dependencies){const row=completed.get(script),producer=plan.tests.find(t=>t.script===script);dependencyResults.push({script,status:row?.status,fingerprint:row?.fingerprint,artifacts:producer?(await artifacts(plan,producer))?.digest:undefined});}
@@ -315,8 +408,8 @@ export async function explainCache(plan,{env=process.env}={}){
 export function createJsonWriter({renameFile=rename,sleep=ms=>new Promise(r=>setTimeout(r,ms))}={}){
  let tail=Promise.resolve();
  async function retry(action){for(let attempt=0;;attempt++)try{return await action();}catch(error){if(!['EPERM','EBUSY','EACCES'].includes(error.code)||attempt===9)throw error;await sleep(Math.min(250,20*2**attempt));}}
- return (path,value)=>{
-  const json=JSON.stringify(value,null,2);
+ return (path,value,{compact=false}={})=>{
+  const json=JSON.stringify(value,null,compact?undefined:2);
   const result=tail.catch(()=>{}).then(async()=>{
    await mkdir(dirname(path),{recursive:true});const tmp=path+'.'+process.pid+'.'+randomUUID()+'.tmp';
    try{await retry(()=>writeFile(tmp,json));await retry(()=>renameFile(tmp,path));}finally{await unlink(tmp).catch(error=>{if(error.code!=='ENOENT')throw error;});}
@@ -373,13 +466,13 @@ function mergeShards(test,rows){
  if(test.baseScript==='test-vector-continuous-gradient-real.mjs'){Object.assign(merged,mergeContinuousShards(rows));if(duplicates.length)merged.status='failed';if(merged.status==='failed'&&merged.exitCode===0)merged.code=merged.exitCode=1;}return merged;
 }
 /** 临时伪项目也使用同一调度器；生产 CLI 使用当前工作区和完整发现清单。 */
-export async function runPlan(plan,{env=process.env,onEvent=()=>{},verifyWorkspace=true}={}){
+export async function runPlan(plan,{env=process.env,onEvent=()=>{},verifyWorkspace=true,resultsCacheMaxCharacters:cacheLimit=resultsCacheMaxCharacters}={}){
  inputSnapshots.delete(plan);productionSnapshots.delete(plan);
  const start=Date.now(),phase=env.MOMO_QA_RUN_LABEL??'run-'+new Date().toISOString().replaceAll(/[:.]/g,'-');
  await mkdir(plan.cache,{recursive:true});await mkdir(plan.evidence,{recursive:true});
  const git=verifyWorkspace&&await stat(join(plan.root,'.git')).catch(()=>undefined);
  if(git)execFileSync('git',['cat-file','-e',plan.baseline+'^{tree}'],{cwd:plan.root,stdio:['ignore','ignore','pipe']});
- const initialEvidence=git?await oldEvidence(plan.root):{},productSha256=await sourceDigest(plan.root),saved=await jsonFile(plan.resultsFile),records=saved?.schemaVersion===2?saved.tests??{}:{};
+ const initialEvidence=git?await oldEvidence(plan.root):{},productSha256=await sourceDigest(plan.root),saved=await readResultsCache(plan.resultsFile),records=saved?.schemaVersion===2?saved.tests??{}:{};
  const config={};for(const file of plan.configFiles)config[file]=await readFile(join(plan.root,file)).then(hash,()=>null);
  const summary={schemaVersion:2,...plan,node:process.version,phase,startedAt:new Date().toISOString(),productSha256,oldEvidenceFiles:Object.keys(initialEvidence).length,verificationInputs:{scripts:await sourceDigest(plan.root,'scripts'),fixtures:hash(JSON.stringify(plan.fixtureSets)),config,node:process.version,environment:hash(JSON.stringify(plan.environment)),tests:plan.tests.map(t=>({script:t.script,fingerprint:t.fingerprint}))},results:[],shardResults:[],expectedFailureTable:[],maxParallel:0,exclusivePosition:'last'};
  let persistQueue=Promise.resolve();const byName=new Map(),finishedShards=new Map();
@@ -399,7 +492,12 @@ export async function runPlan(plan,{env=process.env,onEvent=()=>{},verifyWorkspa
   summary.unexpectedPasses=Object.entries({...historicalFailures,...plan.expectedFailures.outside}).filter(([script])=>summary.results.some(r=>r.script===script&&r.status==='passed')).map(([script,known])=>({script,reason:known.reason,message:'预期失败已通过，请清除登记'}));
   summary.expectedFailureTable=[...Object.entries(plan.expectedFailures.outside).map(([script,known])=>({script,...known,actual:summary.results.find(r=>r.script===script)?.status??'未选择'})),...Object.entries(historicalFailures).map(([script,known])=>({script,...known,actual:summary.results.find(r=>r.script===script)?.status??'未选择'})),...continuousKnownFailures.map(row=>({script:'test-vector-continuous-gradient-real.mjs',...row,actual:summary.results.find(r=>r.script==='test-vector-continuous-gradient-real.mjs')?.matrix?.find(r=>r.group===row.group)?.status??'未执行'})),...Object.entries(expectedCaseFailures).flatMap(([script,rows])=>rows.map(row=>({script,...row,actual:summary.results.find(r=>r.script===script)?.caseResults?.find(r=>r.case===row.case)?.status??'未上报'})))];
  }
- function persist(){persistQueue=persistQueue.then(async()=>{totals();summary.updatedAt=new Date().toISOString();await writeJson(join(plan.evidence,'summary.json'),summary);await writeJson(join(plan.evidence,phase+'.json'),summary);const references=new Set(Object.values(records).flatMap(r=>Object.values(r.fingerprintParts??{}).map(p=>p.entriesRef).filter(Boolean)));await writeJson(plan.resultsFile,{schemaVersion:2,node:process.version,updatedAt:summary.updatedAt,fingerprintEvidence:Object.fromEntries([...references].filter(key=>plan.fingerprintEvidence[key]).map(key=>[key,plan.fingerprintEvidence[key]])),tests:records});});return persistQueue;}
+ function persist(){persistQueue=persistQueue.then(async()=>{
+  totals();summary.updatedAt=new Date().toISOString();
+  const saved=await writeResultsCache(plan.resultsFile,{schemaVersion:2,node:process.version,updatedAt:summary.updatedAt,fingerprintEvidence:plan.fingerprintEvidence,tests:records},{maxCharacters:cacheLimit,onError:message=>{if(summary.cacheWriteError!==message)console.error(message);summary.cacheWriteError=message;}});
+  if(saved.written)delete summary.cacheWriteError;
+  await writeJson(join(plan.evidence,'summary.json'),summary);await writeJson(join(plan.evidence,phase+'.json'),summary);
+ });return persistQueue;}
  async function dependencyInputs(test){const rows=[];for(const script of test.dependencies){const row=byName.get(script),producer=plan.tests.find(t=>t.script===script);rows.push({script,status:row?.status,fingerprint:row?.fingerprint,artifacts:producer?(await artifacts(plan,producer))?.digest:undefined});}return rows;}
  async function runTest(test,port,{command,argv,startReady=Promise.resolve(),releaseStart=()=>{}}={}){
   const dir=testDir(plan,test.script);await mkdir(dir,{recursive:true});const effective=testEnvironment(plan,test,env,port),dependencyResults=await dependencyInputs(test),inputs=await fingerprint(plan,test,{dependencyResults});let notRun;
@@ -428,7 +526,7 @@ export async function runPlan(plan,{env=process.env,onEvent=()=>{},verifyWorkspa
    }
   }catch(error){result={code:1,error:error.stack};stream.write(error.stack+'\n');}
   finally{await server?.close();await new Promise(r=>stream.end(r));if(didStart)onEvent({type:'end',script:test.script,lane:test.lane,port});}
-  const log=await readFile(logPath,'utf8'),row={script:test.script,baseScript:test.baseScript,...(test.shard?{shard:test.shard}:{}),command:[command,...argv],group:test.group,...result,exitCode:result.code,elapsedMs:Date.now()-started,startedAt:new Date(started).toISOString(),outputDir:slash(relative(plan.root,effective.MOMO_QA_EVIDENCE)),log:slash(relative(plan.root,logPath)),status:test.expectedFailure?classifyOutsideFailure(test.expectedFailure,result,log):classifyExit(test.baseScript??test.script,result,log),cached:false,lane:test.lane,port,fingerprint:inputs.fingerprint,fingerprintParts:inputs.fingerprintParts,cacheDecision:decision,time:new Date().toISOString()};
+  const log=await readFile(logPath,'utf8'),row={script:test.script,baseScript:test.baseScript,...(test.shard?{shard:test.shard}:{}),command:[command,...argv],group:test.group,...result,exitCode:result.code,elapsedMs:Date.now()-started,startedAt:new Date(started).toISOString(),outputDir:slash(relative(plan.root,effective.MOMO_QA_EVIDENCE)),log:slash(relative(plan.root,logPath)),status:test.expectedFailure?classifyOutsideFailure(test.expectedFailure,result,log):classifyExit(test.baseScript??test.script,result,log),cached:false,lane:test.lane,port,fingerprint:inputs.fingerprint,fingerprintParts:inputs.fingerprintParts,cacheDecision:summarizeCacheDecision(decision),time:new Date().toISOString()};
   if(!result.notRun)Object.assign(row,await caseResults(effective.MOMO_QA_EVIDENCE,test,result,log));
   if(row.status==='passed'&&(test.expectedFailure||historicalFailures[test.baseScript]))console.log('预期失败已通过，请清除登记：'+test.baseScript);
   if(continuousFile&&!result.notRun){try{const bytes=await readFile(continuousFile);row.continuousResult=JSON.parse(bytes);row.continuousResultSha256=hash(bytes);Object.assign(row,classifyContinuousShard(row.continuousResult,row,log));if(row.caseResultsError)row.status='failed';}catch(error){row.status='failed';row.matrixError=error.message;}}
@@ -468,15 +566,45 @@ export async function runPlan(plan,{env=process.env,onEvent=()=>{},verifyWorkspa
  const index=n=>n==='tsc'?-2:n==='build'?-1:plan.tests.findIndex(t=>t.script===n||t.baseScript===n);summary.results.sort((a,b)=>index(a.script)-index(b.script));summary.shardResults.sort((a,b)=>index(a.script)-index(b.script));await persist();summary.exitCode=summary.failed||!summary.productUnchanged||summary.oldEvidenceChanges.length?1:0;await persist();return summary;
 }
 const outputFields=(value,keys)=>Object.fromEntries(keys.filter(key=>value[key]!==undefined).map(key=>[key,value[key]]));
+/** 读取共享路径表和范围编号；兼容旧清单及 verbose 的完整数组，返回独立副本。 */
+export function restoreInputSet(inputSets,fileSet){
+ if(!inputSets?.format&&Array.isArray(inputSets?.[fileSet]))return [...inputSets[fileSet]];
+ const files=inputSets?.files,encoded=inputSets?.sets?.[fileSet];
+ const invalid=()=>Error('输入清单缺失或范围编号无效：'+fileSet);
+ if(inputSets?.format!=='path-ranges-v1'||!Array.isArray(files)||typeof encoded!=='string')throw invalid();
+ const restored=[];let last=-1;
+ if(encoded)for(const range of encoded.split(',')){
+  if(!/^[0-9a-z]+(?:-[0-9a-z]+)?$/.test(range))throw invalid();
+  const [from,to=from]=range.split('-').map(value=>parseInt(value,36));
+  if(!Number.isSafeInteger(from)||!Number.isSafeInteger(to)||from<=last||to<from||to>=files.length)throw invalid();
+  for(let index=from;index<=to;index++){if(typeof files[index]!=='string')throw invalid();restored.push(files[index]);}
+  last=to;
+ }
+ return restored;
+}
+/** 每条路径只存一次；已排序输入的连续编号合并为范围，避免重复列出整个保守清单。 */
+function compactInputSets(inputSets){
+ const unique=new Set();for(const files of Object.values(inputSets))for(const file of files)unique.add(file);
+ const files=[...unique].sort(),indices=new Map(files.map((file,index)=>[file,index]));
+ const sets=Object.fromEntries(Object.entries(inputSets).map(([key,paths])=>{
+  const ranges=[];let from,end;
+  const flush=()=>{if(from!==undefined)ranges.push(from===end?from.toString(36):from.toString(36)+'-'+end.toString(36));};
+  for(const path of paths){
+   const index=indices.get(path);if(from===undefined)from=index;else if(index!==end+1){flush();from=index;}end=index;
+  }
+  flush();return [key,ranges.join(',')];
+ }));
+ return {format:'path-ranges-v1',files,sets};
+}
 /** 仅投影标准输出；完整计划和缓存判定仍使用原对象，不丢校验输入。 */
-function planOutput(plan,verbose){
+export function planOutput(plan,verbose){
  if(verbose)return plan;
  const fields=['root','cache','evidence','dist','resultsFile','baseline','port','portEnd','speed','logicalCores','concurrency','args','noCache','excluded','exclusionDetails','discovery','selection','requiresDist','expectedFailures','node','configFiles','driverInputs','buildEstimates','bundleEstimate','quick'];
  const testFields=['script','baseScript','family','outside','isolateEvidence','expectedFailure','requiresDist','shard','group','timeoutMs','timingSensitive','exclusive','timingReason','dependencies','lane','audit','redirects','expectedCases','estimatedMs','durationSource','smoke','alwaysRun'];
  const tests=plan.tests.map(test=>({...outputFields(test,testFields),inputs:outputFields(test.inputs,['mode','fixtureRoots','fixturesDeclared','fileSet','fixtureSet'])}));
- const inputSets=Object.fromEntries([...new Set(tests.map(t=>t.inputs.fileSet))].map(key=>[key,plan.inputSets[key]]));
+ const inputSets=compactInputSets(Object.fromEntries([...new Set(tests.map(t=>t.inputs.fileSet))].map(key=>[key,plan.inputSets[key]])));
  const fixtureSets=Object.fromEntries(Object.entries(plan.fixtureSets).map(([key,fixture])=>[key,{...outputFields(fixture,['roots','excluded','missing','mode']),fileCount:fixture.files.length}]));
- return {...outputFields(plan,fields),tests,inputSets,fixtureSets,outputNote:'夹具仅列根路径和数量，省略指纹证据与逐项输入；完整内容请加 --verbose。'};
+ return {...outputFields(plan,fields),tests,inputSets,fixtureSets,outputNote:'输入清单共享路径表与范围编号，可用 restoreInputSet 还原；夹具仅列根路径和数量，省略指纹证据与逐项输入；完整内容请加 --verbose。'};
 }
 function cacheOutput(report,verbose){
  if(verbose)return report;

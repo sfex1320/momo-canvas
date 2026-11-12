@@ -1,3 +1,5 @@
+import { Thumb } from '../../../ui/Thumb';
+import { AgentMultiNotice } from './AgentMultiNotice';
 import { NumberInput } from "../../../ui/NumberInput";
 /**
  * 分镜节点 — 故事/剧本 → 完善 → 按风格与定调拆分镜（带时间轴）
@@ -35,6 +37,7 @@ export const StoryboardNode = memo(function StoryboardNode({ id, data, selected 
   return (
     <NodeShell id={id} title="分镜" icon={<IcClapper size={17} />} status={d.status} error={d.error} selected={selected} width={360}>
       <div className="mnode-body">
+        <AgentMultiNotice id={id} data={data as Record<string, unknown>}/>
         {hasUpText && !(d.story ?? "").trim() ? null : (
           <textarea
             className="textarea nodrag nowheel"
@@ -45,11 +48,11 @@ export const StoryboardNode = memo(function StoryboardNode({ id, data, selected 
           />
         )}
         <div style={{ display: "flex", gap: 6 }}>
-          <button className="btn nodrag" style={{ flex: 1 }} disabled={running} title="编剧模型补全起承转合与视觉细节；拆分镜时优先用完善后的版本" onClick={() => void refineStory(id)}>
+          <button className="btn nodrag" style={{ flex: 1 }} disabled={running || !!(data as Record<string, unknown>).agentCapability} title="编剧模型补全起承转合与视觉细节；拆分镜时优先用完善后的版本" onClick={() => void refineStory(id)}>
             {running && d.progress?.includes("完善") ? <IcLoading size={15} /> : <IcSparkles size={15} />} 完善故事
           </button>
           <div style={{ flex: 1.4 }}>
-            <ModelPicker role="chat" value={d.chatModelId} onChange={(v) => upd(id, { chatModelId: v })} />
+            <ModelPicker role={(data as Record<string, unknown>).agentCapability ? "image" : "chat"} value={(data as Record<string, unknown>).agentCapability ? String(data.modelId ?? "") : d.chatModelId} onChange={(v) => upd(id, (data as Record<string, unknown>).agentCapability ? { imageModelId: v } : { chatModelId: v })} />
           </div>
         </div>
         {d.refined ? (
@@ -123,7 +126,7 @@ export const StoryboardNode = memo(function StoryboardNode({ id, data, selected 
             onChange={(e) => upd(id, { shotSec: Math.max(1, Number(e.target.value) || 5) })}
           />
         </div>
-        <button className="btn primary nodrag" disabled={running} onClick={() => void runFlow(id)}>
+        <button className="btn primary nodrag" disabled={running || !!(data as Record<string, unknown>).agentCapability} onClick={() => void runFlow(id)}>
           {running && !d.progress?.includes("完善") ? <IcLoading size={17} /> : <IcClapper size={16} />}
           {running ? "处理中…" : `生成 ${d.count} 个分镜`}
         </button>
@@ -148,6 +151,7 @@ export const StoryboardNode = memo(function StoryboardNode({ id, data, selected 
                     className="port port-text port-deliv"
                   />
                   <span className="sb-time">{sh.time}</span>
+                  {sh.img ? <Thumb className="img-main" src={sh.img} alt={`第${i + 1}镜图片`}/> : null}
                   <textarea
                     className="textarea nodrag nowheel"
                     rows={2}

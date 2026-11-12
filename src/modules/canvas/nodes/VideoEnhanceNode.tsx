@@ -28,7 +28,7 @@ export const VideoEnhanceNode=memo(function VideoEnhanceNode({id,data,selected}:
         <VideoThumb className="img-main" previewOnClick={false} src={d.resultUrl}/>
         <span className="res-badge">{d.resultW}×{d.resultH} · {((d.elapsedMs??0)/1000).toFixed(1)} 秒</span>
       </div>:<div className="gen-empty"><IcVideo size={24}/><span>连接一段视频到左侧<br/>选中后在底栏点「放大视频」</span></div>}
-      {!running&&d.reportDetail?<div className="enh-report" title={d.reportDetail} aria-label="视频放大处理详情">{d.resultUrl?'SeedVR2 · 视频':'已停止'}</div>:null}
+      {!running&&d.reportDetail?<div className="enh-report" title={d.reportDetail} aria-label="视频放大处理详情">{typeof data.agentSummary === 'string' ? data.agentSummary : d.resultUrl?'SeedVR2 · 视频':'已停止'}</div>:null}
     </div>
     <PortIn/><PortOut kind="video"/>
   </NodeShell>;

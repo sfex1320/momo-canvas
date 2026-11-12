@@ -66,7 +66,7 @@ await test('真实字节复用回执补足四必需分区',async()=>{
 });
 // 生产 BoardStore 事务、快照及撤销不替换，只隔离持久化等外部 IO。
 const boardFile=root+'/src/core/stores/boardStore.ts',boardImports=namedModules(await fs.readFile(boardFile,'utf8'));
-const stubs={uid:'()=>"controlled-id"',saveJSON:'async()=>{}',loadJSON:'async()=>null',loadJSONChecked:'async()=>({ok:true,value:null})',externalizeBoards:'async v=>v',hydrateBoards:'async v=>v',gcBlobs:'async()=>{}',STYLE_CATEGORIES:'[]',genPrefFor:'()=>({})',useDirector:'{getState:()=>({projects:[],archived:[]})}',configureRunTaskContext:'()=>{}',useRunTasks:'{getState:()=>({tasks:{},recent:[]})}',taskSignal:'()=>undefined'};
+const stubs={configureAgentLedgerBoards:'()=>{}',uid:'()=>"controlled-id"',saveJSON:'async()=>{}',loadJSON:'async()=>null',loadJSONChecked:'async()=>({ok:true,value:null})',externalizeBoards:'async v=>v',hydrateBoards:'async v=>v',gcBlobs:'async()=>{}',STYLE_CATEGORIES:'[]',genPrefFor:'()=>({})',useDirector:'{getState:()=>({projects:[],archived:[]})}',configureRunTaskContext:'()=>{}',useRunTasks:'{getState:()=>({tasks:{},recent:[]})}',taskSignal:'()=>undefined'};
 const {useBoard}=await bundle(`export {useBoard} from ${JSON.stringify(boardFile)};`,[{name:'生产BoardStore隔离IO',setup(b){
   b.onResolve({filter:/.*/},a=>a.importer.replaceAll('\\','/').endsWith('/stores/boardStore.ts')&&a.path.startsWith('.')&&!a.path.endsWith('/canvasLayout')?{path:a.path,namespace:'board-off'}:undefined);
   b.onLoad({filter:/.*/,namespace:'board-off'},a=>({contents:(boardImports.get(a.path)??[]).map(name=>`export const ${name}=${stubs[name]??'()=>{throw Error("禁止外部IO")}'}`).join(';'),loader:'ts'}));

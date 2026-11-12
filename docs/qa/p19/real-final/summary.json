@@ -1,0 +1,15 @@
+{
+  "purpose": "P19 最终代码（snap18：含 titles、actvalid、t22fix、intfix4）上用用户原话从头再跑一次",
+  "run": "agent__OZlfpcYe8Ay66",
+  "board": "XQrdNljZ（P19验收-8，新建，一张 849×849 线稿）",
+  "elapsed": "08:02 发出，08:12 完成，任务执行 388 秒",
+  "status": "succeeded / phase completed / 总控 3 轮全部被接受（请求 37180、43679、44774 字）",
+  "plan": ["enhanceLocal target {longEdge:4096} engine local", "vectorize line-art（直接用原图）"],
+  "enhance": {"output": "4096×4096", "engine": "local", "report": "去纹理 · 防振铃 · 3.2 秒", "fidelityBadge": "保真 88"},
+  "vector": {"paths": 35, "size": "849×849", "report": "35 路径 · 849×849 · 0.5s"},
+  "arrange": {"applied": true, "groupsCreated": 3, "moved": 4, "groups": ["原图", "放大", "矢量"], "nested": false, "qualityNoteOutsideSections": true},
+  "card": "标题为「本地放大 · 4096×4096」「智能矢量 · 35 条路径」「原图」，计划 2/2 已完成，状态「已完成」",
+  "limits": "用户原话未写调用上限，沿用设置（24 次、可重试 1 次），与修改前一致",
+  "paidCalls": 0,
+  "note": "截图里左侧「+」添加菜单处于展开状态，是调试实例之前的界面状态，不影响结果；画布截图中矢量分区被该菜单挡住一部分，分区本身已核对（见 arrange 与节点归属）"
+}

@@ -1,3 +1,4 @@
+import {agentPlanningReceiptHasPendingResult} from './planningPolicy';
 /** 单对话续接原媒体事务；只适配原inspect/recover，不重建意图、不提交模型。 */
 import { registerCapability } from '../capability/index';
 import { boundedStableJsonBytes } from './boundedStableJson';
@@ -51,7 +52,7 @@ function canAbandon(family: Family, record: OriginalRecord, position: Position, 
   return position === 'before' && (!parameterFamily(family) || record.phase === 'prepared');
 }
 const belongs = (r: AgentRuntimeRun, s: State) => r.boardId === s.board.activeId && (r.conversationId === s.conversationId || s.linkedRunIds.includes(r.id) || r.tasks.some(t => s.board.nodes.some(n => n.id === t.nodeId && n.selected)));
-function idle(r: AgentRuntimeRun) { if (!r.applied || r.applying || r.activeSince || ['running', 'planning', 'canceled'].includes(r.status) || r.planningReceipts?.some(v => ['intent', 'unknown', 'received'].includes(v.status)) || r.tasks.some(t => t.status === 'running' || t.attempts.some(a => ['submitted', 'unknown'].includes(a.status) || a.contentReviews?.some(v => ['submitted', 'unknown'].includes(v.status))))) fail('原参与者未落图、仍在途、结果未知或已取消，未恢复。'); }
+function idle(r: AgentRuntimeRun) { if (!r.applied || r.applying || r.activeSince || ['running', 'planning', 'canceled'].includes(r.status) || r.planningReceipts?.some(v => agentPlanningReceiptHasPendingResult(r, v)) || r.tasks.some(t => t.status === 'running' || t.attempts.some(a => ['submitted', 'unknown'].includes(a.status) || a.contentReviews?.some(v => ['submitted', 'unknown'].includes(v.status))))) fail('原参与者未落图、仍在途、结果未知或已取消，未恢复。'); }
 function preserved(r: AgentRuntimeRun) { return stable({ limits: r.limits, planningCalls: r.planningCalls, planningReceipts: r.planningReceipts, modelAdmission: r.modelAdmission, elapsedMs: r.elapsedMs, tasks: r.tasks.map(t => ({ id: t.id, nodeId: t.nodeId, attempts: t.attempts })) }); }
 
 export function createAgentConversationRecoveryTools(p: AgentConversationRecoveryPorts) {
