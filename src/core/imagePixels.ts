@@ -1,5 +1,7 @@
 /** 图片读取共用入口；资产/远程地址必须先取字节，再解码到像素安全画布。 */
 import {compactError} from './errorText';
+import {sniffImageBytes,sniffImageMime,imageResultDimensions} from './services/imageResult';
+import {sanitizeSvg} from './sanitizeSvg';
 export type ImagePixels = {width:number;height:number;data:Uint8ClampedArray};
 export type ImagePixelOptions = {signal?:AbortSignal;sizeError?:string;contextError?:string};
 export type PixelResource = {src?:string;key?:string;bytes?:ArrayBuffer;mime?:string;sizeError?:string;contextError?:string};
@@ -11,17 +13,56 @@ const decodeError=(src:string,e:unknown)=>Error(`读取图片失败（${sourceHi
 export function checkImageSize(width:number,height:number,error?:string) {
   if(error&&(Math.max(width,height)>8192||width*height>24_000_000))throw Error(error);
 }
-export async function imagePixelBytes(src:string,signal?:AbortSignal) {
+/** GIF 固定取第一帧，SVG 先清理再按固有尺寸栅格化；上传与本地像素处理共用。 */
+export async function rasterizeImageBytes(bytes:Uint8Array,mime:string,options:{signal?:AbortSignal;maxEdge?:number;maxMP?:number;rejectOversize?:boolean}={}) {
+  options.signal?.throwIfAborted();
+  const kind=sniffImageBytes(bytes)??mime.split(';')[0].toLowerCase();
+  if(kind!=='image/gif'&&kind!=='image/svg+xml')return {bytes,mime,converted:undefined};
+  let source=new Uint8Array(bytes),dims:{w:number;h:number}|null=null;
+  if(kind==='image/svg+xml'){
+    const svg=sanitizeSvg(new TextDecoder().decode(bytes));dims=imageResultDimensions(svg);
+    if(!dims)throw Error('SVG 矢量图没有固定尺寸，请先设置宽高或 viewBox，再用作参考图或本地处理');
+    if(dims.w>Number.MAX_SAFE_INTEGER||dims.h>Number.MAX_SAFE_INTEGER)throw Error('SVG 矢量图尺寸过大，请先设置合理的宽高再处理');
+    // viewBox-only 的 SVG 在浏览器中会得到 300×150，显式写入固有尺寸。
+    source=new TextEncoder().encode(svg.replace(/<svg\b([^>]*)>/i,(_,attrs:string)=>`<svg${attrs.replace(/\s+(?:width|height)\s*=\s*(?:"[^"]*"|'[^']*')/gi,'')} width="${dims!.w}" height="${dims!.h}">`));
+  }
+  let bitmap:ImageBitmap|undefined,image:HTMLImageElement|undefined,url:string|undefined;
+  const blob=new Blob([new Uint8Array(source)],{type:kind});
+  try{
+    if(kind==='image/gif'){
+      if(typeof createImageBitmap!=='function')throw Error('当前环境无法读取 GIF 第一帧，请先将图片另存为 PNG');
+      bitmap=await createImageBitmap(blob);dims={w:bitmap.width,h:bitmap.height};
+    }else{
+      if(typeof Image==='undefined')throw Error('当前环境无法栅格化 SVG，请先将图片另存为 PNG');
+      url=URL.createObjectURL(blob);image=await new Promise<HTMLImageElement>((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(Error('无法读取 SVG 图形，请检查矢量文件'));img.src=url!;});
+    }
+    options.signal?.throwIfAborted();
+    const {w,h}=dims!,maxEdge=options.maxEdge&&options.maxEdge>0?options.maxEdge:8192,maxMP=options.maxMP&&options.maxMP>0?options.maxMP:24;
+    if(options.rejectOversize&&(Math.max(w,h)>maxEdge||w*h>maxMP*1_000_000))throw Error(`原图尺寸 ${w}×${h} 超出本次处理上限，请先缩小图片`);
+    const scale=Math.min(1,maxEdge/Math.max(w,h),Math.sqrt(maxMP*1_000_000/(w*h)));
+    const width=Math.max(1,Math.floor(w*scale)),height=Math.max(1,Math.floor(h*scale));
+    const canvas=typeof document==='undefined'?new OffscreenCanvas(width,height):document.createElement('canvas');canvas.width=width;canvas.height=height;
+    const ctx=canvas.getContext('2d') as CanvasRenderingContext2D|OffscreenCanvasRenderingContext2D|null;if(!ctx)throw Error('无法创建 PNG 转换画布');
+    try{
+      ctx.drawImage(bitmap??image!,0,0,width,height);
+      const png='convertToBlob' in canvas?await canvas.convertToBlob({type:'image/png'}):await new Promise<Blob>((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('PNG 转换失败')),'image/png'));
+      options.signal?.throwIfAborted();return {bytes:new Uint8Array(await png.arrayBuffer()),mime:'image/png',converted:(kind==='image/gif'?'GIF 已转成 PNG 第一帧':'SVG 已栅格化为 PNG')+(width!==w||height!==h?`（${width}×${height}，已按处理上限缩小）`:'')};
+    }finally{canvas.width=canvas.height=1;}
+  }catch(e){if(e instanceof DOMException&&e.name==='AbortError')throw e;throw Error(`${kind==='image/gif'?'GIF 第一帧':'SVG 栅格化'}处理失败：${compactError(e instanceof Error?e.message:String(e))}`);}
+  finally{bitmap?.close();if(url)URL.revokeObjectURL(url);}
+}
+export async function imagePixelBytes(src:string,signal?:AbortSignal,onProgress?:(stage:string)=>void) {
   signal?.throwIfAborted();
   // data/blob 交浏览器异步解码 base64；本地资产和远程地址仍走 P6a 的 fetchBytes。
   const result=/^(data|blob):/i.test(src)?await (async()=>{const r=await fetch(src);if(!r.ok)throw Error(`下载资源失败 ${r.status}`);return {bytes:new Uint8Array(await r.arrayBuffer()),mime:r.headers.get('content-type')??'application/octet-stream'};})():await (await import('./services/assetFiles')).fetchBytes(src);
-  signal?.throwIfAborted();return result;
+  signal?.throwIfAborted();const output=await rasterizeImageBytes(result.bytes,result.mime,{signal});if(output.converted)onProgress?.(output.converted);return output;
 }
 export async function loadImage(src:string):Promise<HTMLImageElement> {
   let objectUrl:string|undefined;
   try {
     let input=src;
-    if(!/^(data|blob):/i.test(src)){const {bytes,mime}=await (await import('./services/assetFiles')).fetchBytes(src);input=objectUrl=URL.createObjectURL(new Blob([new Uint8Array(bytes)],{type:mime}));}
+    // 调用方的 blob 地址保持原加载方式（不回收、不改地址）；只有 data: 形式的 GIF/SVG 需要先转成静态 PNG。
+    if(!/^(data|blob):/i.test(src)||/^data:/i.test(src)&&(['image/gif','image/svg+xml'].includes(sniffImageMime(src)??'')||/^data:image\/(?:gif|svg\+xml)[;,]/i.test(src))){const {bytes,mime}=await imagePixelBytes(src);input=objectUrl=URL.createObjectURL(new Blob([new Uint8Array(bytes)],{type:mime}));}
     return await new Promise<HTMLImageElement>((resolve,reject)=>{const image=new Image();image.onload=()=>resolve(image);image.onerror=()=>reject(Error('图片解码失败'));image.src=input;});
   }catch(e){throw decodeError(src,e);}finally{if(objectUrl)URL.revokeObjectURL(objectUrl);}
 }
@@ -38,7 +79,10 @@ export async function readImagePixels(src:string,options:ImagePixelOptions={}):P
 /** Worker 内关闭 ImageBitmap，画布及时缩回；原始大字节不跨任务保留。 */
 export async function decodeImagePixels(resource:PixelResource):Promise<ImagePixels> {
   let bitmap:ImageBitmap;
-  try {bitmap=await createImageBitmap(new Blob([resource.bytes!],{type:resource.mime}));}catch{throw decodeError(resource.src??'',Error('图片解码失败'));}
+  // GIF/SVG 转换失败保留中文原因；普通解码失败仍统一为「图片解码失败」，不把浏览器英文原文带给用户。
+  let input:{bytes:Uint8Array;mime:string};
+  try {input=await rasterizeImageBytes(new Uint8Array(resource.bytes!),resource.mime??'application/octet-stream');}catch(e){throw decodeError(resource.src??'',e);}
+  try {bitmap=await createImageBitmap(new Blob([new Uint8Array(input.bytes)],{type:input.mime}));}catch{throw decodeError(resource.src??'',Error('图片解码失败'));}
   try {
     checkImageSize(bitmap.width,bitmap.height,resource.sizeError);
     const c=new OffscreenCanvas(bitmap.width,bitmap.height),ctx=c.getContext('2d',{willReadFrequently:true});if(!ctx)throw Object.assign(Error(resource.contextError??'无法读取图片像素'),{workerUnavailable:true});

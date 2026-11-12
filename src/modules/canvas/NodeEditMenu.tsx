@@ -16,15 +16,16 @@ import { imageDims } from "../../core/imageInfo";
 import { ModelPicker } from "../../ui/ModelPicker";
 import { NumberInput } from "../../ui/NumberInput";
 import { resolveModelCard, useSettings } from "../../core/stores/settingsStore";
-import { imageFamily, nearestAspect } from "../../core/modelMeta";
+import { gptMarkupSupport, imageFamily, nearestAspect } from "../../core/modelMeta";
 import { brushLimit, outpaintGeometry, gptOutpaintSize, editComposePlan } from "../../core/maskCanvas";
 import { PopLayer, PopSelect } from "../../ui/PopSelect";
 import { NumInput } from "../../ui/kit";
 import {SemanticCutoutCard} from './SemanticCutoutCard';
 import {
-  IcScissors, IcPoster, IcToolbox, IcRefresh, IcArrowL, IcBox, IcBrush, IcCheck, IcChevronD, IcClose, IcCrop, IcDub, IcEnhance, IcExpand, IcGrid, IcIdCard, IcImage, IcLayers, IcLoading, IcOrbit, IcPerson, IcPose, IcResize, IcScan, IcTag, IcText, IcTimer, IcTrash, IcUndo, IcUpscale, IcVector, IcWand,
+  IcScissors, IcPoster, IcToolbox, IcRefresh, IcArrowL, IcBox, IcBrush, IcCheck, IcChevronD, IcClose, IcCrop, IcDub, IcEnhance, IcExpand, IcGrid, IcIdCard, IcImage, IcLayers, IcLoading, IcMarkup, IcOrbit, IcPerson, IcPose, IcResize, IcScan, IcTag, IcText, IcTimer, IcTrash, IcUndo, IcUpscale, IcVector, IcWand,
 } from "../../ui/icons";
 import type { EditChannel, ImageData, NodeKind, OutpaintPads, ResizeParams } from "../../core/types";
+import "./nodeEditMarkup.css";
 
 /* ================= 主入口：按会话/输出类型决定渲染什么 ================= */
 
@@ -695,7 +696,19 @@ function InpaintBar({ id }: { id: string }) {
   const close = useUi((s) => s.closeMediaEdit);
   const running = useBoard((s) => s.nodes.find((n) => n.id === id)?.data.status === "running");
   const card = useEditModel(me?.modelId);
+  const markupSupport = card ? gptMarkupSupport(card) : { supported: false, reason: "请先选择支持标注引导的绘画模型" };
+  const markupUnavailable = me?.channel === "markup" && !markupSupport.supported;
+  const [channelNotice, setChannelNotice] = useState("");
+  useEffect(() => {
+    if (me?.channel === "markup" && markupSupport.supported) { setChannelNotice(""); return; }
+    if (!markupUnavailable) return;
+    const message = `标注引导不可用：${markupSupport.reason ?? "当前型号不支持"}，已改为自动`;
+    setChannelNotice(message);
+    patch({ channel: "auto" });
+    toast(message);
+  }, [me?.channel, markupUnavailable, markupSupport.supported, markupSupport.reason, patch]);
   if (!me) return null;
+  const markup = me.channel === "markup" && markupSupport.supported;
   return (
     <div className="ne-edit-session gp-scope">
       <span className="nt-label">
@@ -711,27 +724,30 @@ function InpaintBar({ id }: { id: string }) {
       {me.tool !== "rect" && me.tool !== "ellipse" ? <BrushControl id={id} /> : null}
       <input
         className="input nt-prompt nodrag"
-        placeholder="选区改成什么（留空 = 自然修复）"
+        placeholder={markup ? "描述希望模型如何修改标注的位置" : "选区改成什么（留空 = 自然修复）"}
         value={me.prompt}
         onChange={(e) => patch({ prompt: e.target.value })}
       />
       <ModelPicker role="image" compact up value={me.modelId} onChange={modelId => patch({ modelId })} />
-      <label className="ne-edit-check" title="蒙版外逐像素保留，重绘区域使用缩放后的模型结果"><input type="checkbox" checked={me.preserveInpaint} onChange={e => patch({ preserveInpaint: e.target.checked })} />保持原图尺寸</label>
+      {markup ? <span className="ne-edit-hint" title="标注引导不使用蒙版，结果直接采用模型输出，尺寸以模型返回为准">采用模型原始输出</span> : <label className="ne-edit-check" title="蒙版外逐像素保留，重绘区域使用缩放后的模型结果"><input type="checkbox" checked={me.preserveInpaint} onChange={e => patch({ preserveInpaint: e.target.checked })} />保持原图尺寸</label>}
       {card?.protocol === "codex" ? <span className="ne-edit-hint" title="输出尺寸由 Codex 决定，通常低于原图">Codex 输出通常低于原图 ⓘ</span> : null}
       <PopSelect
         title="模型通道"
+        aria-label="模型通道"
+        triggerIcon
         value={me.channel}
         options={[
           { value: "auto", icon: <IcWand size={14} />, label: "自动", desc: "GPT 系走真蒙版，其余走指令式" },
           { value: "mask", icon: <IcBrush size={14} />, label: "真蒙版", desc: "images/edits mask 参数" },
           { value: "instruct", icon: <IcText size={14} />, label: "指令式", desc: "兼容性最好" },
+          ...(markupSupport.supported ? [{ value: "markup", icon: <IcMarkup size={14} />, label: "标注引导（GPT 2.5/2.6）", desc: "按图上标注修改，不使用蒙版" }] : []),
         ]}
-        onChange={(v) => patch({ channel: v as EditChannel })}
+        onChange={(v) => { setChannelNotice(""); patch({ channel: v as EditChannel }); }}
       />
       <button className="nt-btn" title="撤销一步涂抹" onClick={() => patch({ undoTick: me.undoTick + 1 })}>
         <IcUndo size={13} />
       </button>
-      <button className="nt-btn" title="清空蒙版" onClick={() => patch({ clearTick: me.clearTick + 1 })}>
+      <button className="nt-btn" title={markup ? "清空标注" : "清空蒙版"} onClick={() => patch({ clearTick: me.clearTick + 1 })}>
         <IcTrash size={13} />
       </button>
       <button className="nt-btn" title="退出重绘（Esc）" onClick={close}>
@@ -739,14 +755,16 @@ function InpaintBar({ id }: { id: string }) {
       </button>
       <button
         className="nt-btn primary"
-        title="只重绘涂抹区域，结果写回本节点"
-        disabled={!!running || !me.mask || !card}
+        title={markup ? "按标注修改画面，结果写回本节点" : "只重绘涂抹区域，结果写回本节点"}
+        disabled={!!running || !me.mask || !card || markupUnavailable}
         style={{ opacity: running || !me.mask ? 0.5 : 1 }}
         onClick={() => void applyInpaint(id)}
       >
         {running ? <IcLoading size={13} /> : <IcCheck size={14} />}
         {running ? "重绘中" : "重绘"}
       </button>
+      {markup ? <span className="ne-edit-hint ne-channel-hint" role="status">在图上圈画或标注要改的地方，模型按标注修改（不使用蒙版）</span> : null}
+      {channelNotice ? <span className="ne-edit-hint ne-channel-hint" role="status">{channelNotice}</span> : null}
     </div>
   );
 }

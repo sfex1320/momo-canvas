@@ -7,6 +7,8 @@ const out=resolve(process.argv[2]??(process.env.MOMO_QA_EVIDENCE??'work/build-ca
 const q={hits:0};globalThis.__requestScopeQA=q;
 const ports={
  './http':'export const xfetch=()=>{throw Error("禁止联网")};export const trimBase=v=>v;export const readErrorBody=async()=>"error";',
+ // GIF/SVG 转换由真实浏览器用例覆盖；本桩只保留既有静态参考，不接执行入口。
+ '../imageUpload': "export const prepareImageReference=async s=>{const lower=s.toLowerCase(),path=lower.split('?')[0].split('#')[0];if(lower.startsWith('data:image/gif')||lower.startsWith('data:image/svg+xml')||path.endsWith('.gif')||path.endsWith('.svg'))throw Error('本用例禁止执行 GIF/SVG 转换');return s;};",
  '../utils':'export const shrinkForVision=async x=>x;',
  '../modelMeta':'export const builtinSearchTools=()=>undefined;export const anthropicWebSearchTools=()=>undefined;',
  './ollama':'export const ollamaCompletionDiagnostic=()=>"";export const streamOllamaChat=()=>{throw Error("禁止本地模型")};',

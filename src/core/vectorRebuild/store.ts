@@ -3,6 +3,7 @@ import type { AppNode, ImageData, QuickElementItem, QuickElementJob, VectorRebui
 import { useBoard } from "../stores/boardStore";
 import { nodeMainImage } from "../nodeImages";
 import { fetchBytes } from "../services/assetFiles";
+import { rasterizeImageBytes } from "../imagePixels";
 import { asVectorRebuildDraft, sourceMatches, vectorSourceTransparency, type VectorSourceProbe } from "./draft";
 import { auditSvg } from "./svgAudit";
 import { useRunTasks } from "../runControl";
@@ -111,14 +112,17 @@ function partImage(target:PartVectorTarget):AppNode {
 
 import { sha256Hex } from "./hash";
 export { sha256Hex } from "./hash";
-export async function probeVectorAsset(src: string, revision: number, signal?: AbortSignal): Promise<VectorSourceProbe & { bytes: Uint8Array }> {
+export async function probeVectorAsset(src: string, revision: number, signal?: AbortSignal): Promise<VectorSourceProbe & { bytes: Uint8Array; inputNote?: string }> {
   signal?.throwIfAborted();
-  const { bytes, mime } = await fetchBytes(src);
-  if (!bytes.byteLength || bytes.byteLength > 96 * 1024 * 1024) throw new Error("图片为空或超过96MB预算");
+  const original = await fetchBytes(src);
+  if (!original.bytes.byteLength || original.bytes.byteLength > 96 * 1024 * 1024) throw new Error("图片为空或超过96MB预算");
   signal?.throwIfAborted();
-  const url = URL.createObjectURL(new Blob([bytes.slice()]));
+  // 原图身份与工程包校验仍使用原字节；只有送入像素/原生处理的副本转为 PNG。
+  const input = await rasterizeImageBytes(original.bytes, original.mime, { signal, maxEdge: 16384, maxMP: 64, rejectOversize: true });
+  const { bytes, mime } = input;
+  const url = URL.createObjectURL(new Blob([bytes.slice()], { type: mime }));
   try {
-    const [hash, image] = await Promise.all([sha256Hex(bytes), new Promise<HTMLImageElement>((resolve, reject) => {
+    const [hash, image] = await Promise.all([sha256Hex(original.bytes), new Promise<HTMLImageElement>((resolve, reject) => {
       const img = new Image();
       const done = (error?: Error) => { clearTimeout(timer); img.onload = img.onerror = null; signal?.removeEventListener("abort", abort); if (error) { img.src = ""; reject(error); } else resolve(img); };
       const abort = () => done(Error("已取消"));
@@ -155,7 +159,7 @@ export async function probeVectorAsset(src: string, revision: number, signal?: A
       }
       vectorSourceTransparency(hash, hasTransparency);
     }
-    return { src, hash, width: dims.w, height: dims.h, revision, bytes, hasTransparency };
+    return { src, hash, width: dims.w, height: dims.h, revision, bytes, hasTransparency, ...(input.converted ? { inputNote: input.converted } : {}) };
   } finally { URL.revokeObjectURL(url); }
 }
 export function currentMainImage(nodeId: string, boardId?: string): { node: AppNode; src: string } | undefined {
@@ -172,7 +176,7 @@ export function nodeRevision(node: AppNode): number {
   const v = (node.data as Record<string, unknown>).rev;
   return typeof v === "number" && Number.isFinite(v) ? v : 0;
 }
-export async function probeVectorSource(node: AppNode, signal?: AbortSignal): Promise<VectorSourceProbe & { bytes: Uint8Array }> {
+export async function probeVectorSource(node: AppNode, signal?: AbortSignal): Promise<VectorSourceProbe & { bytes: Uint8Array; inputNote?: string }> {
   const part=partSnapshots.get(node) ?? resolvePartVectorTarget(node.id);
   if (part) return probeVectorAsset(part.src,nodeRevision(partSnapshots.has(node)?node:partImage(part)),signal);
   const s = useBoard.getState();

@@ -10,12 +10,14 @@ const q={requests:[],seq:0};globalThis.__imageQa=q;globalThis.window={dispatchEv
 const resultImage='data:image/png;base64,YWJj';
 const mocks={
  '../imageInfo':'export const imageDims=async()=>({w:1536,h:1024});',
+ // 字节读取仍是执行边界；本用例只传静态内嵌 PNG，不允许新入口访问文件或网络。
+ './services/assetFiles':'export const fetchBytes=async()=>{throw Error("本链路测试禁止读取本机或远程资产")};',
  // 网络提示由 HTTP 层负责；图片链路测试保留相同的导出接口。
  './http':'export const trimBase=s=>s.replace(/\\/+$/, "");export const readErrorBody=r=>r.text();export const bodyTooLargeHint=()=>"413 请求体过大";export async function xfetch(url,init,options){globalThis.__imageQa.requests.push({url,...init,options});const next=globalThis.__imageQa.responses?.shift();if(next)return new Response(JSON.stringify(next.body??{error:"unsupported response_format"}),{status:next.status});return new Response(JSON.stringify({data:[{b64_json:"YWJj"}],candidates:[{content:{parts:[{inline_data:{mime_type:"image/png",data:"YWJj"}}]}}]}));}',
  '../utils':'export const dataUrlToBlob=s=>new Blob([Buffer.from(s.split(",")[1],"base64")],{type:"image/png"});export const toDataUrl=async s=>s;',
  './utils':'export const isTauri=true;export const uid=()=>"img-"+(++globalThis.__imageQa.seq);export const toDataUrl=async s=>s;',
  './persist':'export const loadJSON=async()=>null;export const saveJSON=async()=>{};',
- '../modelMeta':'export {normalizeGptImageSize,isGptImageModel,transparentBackgroundSupport} from "./src/core/modelMeta.ts";export const familyMaxCount=()=>4;export const grsaiGptRoute=c=>c;export const imageFamily=c=>c.protocol==="gemini"?"banana":"gpt";export const nearestAspect=()=>"3:2";export const gptSize=()=>({w:1024,h:1024});',
+ '../modelMeta':'export {normalizeGptImageSize,isGptImageModel,transparentBackgroundSupport,gptImage26Features,gptMarkupSupport} from "./src/core/modelMeta.ts";export const familyMaxCount=()=>4;export const grsaiGptRoute=c=>c;export const imageFamily=c=>c.protocol==="gemini"?"banana":"gpt";export const nearestAspect=()=>"3:2";export const gptSize=()=>({w:1024,h:1024});',
  '@tauri-apps/api/core':'export class Channel{};export async function invoke(cmd,p){if(cmd!=="codex_bridge_generate")throw Error(cmd);globalThis.__imageQa.requests.push(p.request);return {images:["data:image/png;base64,YWJj"]}}',
  './customProto':'export const resolveCustomProto=async()=>({name:"测试预设",submit:{url:"http://localhost/images",body:"{{prompt}} {{images}}"},resultPath:"data"});export const extractResultStrings=()=>["data:image/png;base64,YWJj"];export const render=s=>s;export async function runCustomFlow(p,vars,progress,signal,options){globalThis.__imageQa.requests.push({...vars,options});return {}};',
 };

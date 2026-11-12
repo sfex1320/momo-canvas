@@ -2,6 +2,7 @@ import { requireImageCount } from "../imageCount";
 import { agentImageDispatch, type AgentImageDispatch } from './imageRequestDispatch';
 import { prepareImageUpload } from '../imageUpload';
 import { normalizeImageResult } from "./imageResult";
+import { filterGptImageOptions, gptImageOutputOptions } from "../gptImageOptions";
 /**
  * 绘画模型服务 — 多协议适配，返回统一为 dataURL 列表
  *  - openai  文生图 /images/generations；带参考图 /images/edits（multipart）
@@ -54,6 +55,14 @@ export type ImageGenReq = {
   resolution?: string;
   /** OpenAI images/edits 蒙版 PNG dataURL（透明处 = 允许重绘）；仅与 refImages 搭配生效 */
   mask?: string;
+  /** OpenAI GPT Image 2.5 / 2.6 标注引导编辑，透明 PNG，与首张原图同尺寸。 */
+  markup?: string;
+  outputFormat?: "png" | "gif" | "svg";
+  gifFrameCount?: number;
+  gifFrameMs?: number;
+  complexity?: "low" | "medium" | "high";
+  /** 响应格式冲突与参考图转换说明，随本次结果保存。 */
+  onResultNotice?: (notice: string) => void;
   /** GPT Image：背景（transparent = 输出透明 PNG） */
   background?: string;
   /** 随机种子：锁定后可复现（仅支持的家族/中转站生效，不支持的会被忽略） */
@@ -101,27 +110,35 @@ function extractImageItems(j: any): any[] {
 }
 
 async function normalizeResults(j: any, onImage?: (image: string) => Promise<void>, signal?: AbortSignal, req?: ImageGenReq, card?: ModelCard): Promise<string[]> {
-  // 已付费结果逐图收录；后图等待/失败不能使前图只留在临时数组。
+  // 文件头优先于服务商声明；模型 SVG 在展示和收录前统一净化。
+  const notice = (message: string) => { console.warn('[imageGen]', message);req?.onResultNotice?.(message); };
+  const normalize = (value: string) => normalizeImageResult(value, '', j?.output_format, notice);
   const fetchUrl = (u: string) => timedDownload(req, () => toDataUrl(u, (x, i) => xfetch(x as string, { ...i, signal }, { timeoutMs: 300_000, ...(card ? { providerId: card.id } : {}) }), onImage ? 'image' : undefined));
   const out: string[] = [], items = extractImageItems(j);
   const emit = async (image: string) => { signal?.throwIfAborted();out.push(image);if (onImage && items.length > 1) await onImage(image); };
+  const encoded = (value: string) => { const normalized = normalize(value);return normalized.startsWith('data:') ? normalized : 'data:image/png;base64,' + value; };
   for (const item of items) {
     signal?.throwIfAborted();
     if (typeof item === "string") {
-      if (item.startsWith("http")) await emit(await fetchUrl(item));
-      else if (item.startsWith("data:image")) await emit(item);
-      else if (item.length > 200) await emit(`data:image/png;base64,${item}`);
+      if (item.startsWith("http")) await emit(normalize(await fetchUrl(item)));
+      else {
+        const normalized = normalize(item);
+        if (normalized.startsWith("data:image")) await emit(normalized);
+        else if (item.length > 200) await emit("data:image/png;base64," + item);
+      }
       continue;
     }
     const b64 = item?.b64_json ?? item?.b64 ?? item?.image_base64;
-    const url =
-      item?.url ??
-      (typeof item?.image_url === "string" ? item.image_url : item?.image_url?.url) ??
+    const url = item?.url ?? (typeof item?.image_url === "string" ? item.image_url : item?.image_url?.url) ??
       (typeof item?.image === "string" && item.image.startsWith("http") ? item.image : undefined);
-    // 部分中转站的 b64_json 里塞的是完整 data URL，直接透传，别再包一层前缀。
-    if (b64) await emit(b64.startsWith("data:") ? b64 : `data:image/png;base64,${b64}`);
-    else if (url) await emit(await fetchUrl(url));
-    else if (typeof item?.image === "string" && item.image.length > 200) await emit(`data:image/png;base64,${item.image}`);
+    // 未知文件头沿用 PNG 缺省；完整 data URL 同样核验文件内容。
+    if (b64) await emit(encoded(b64));
+    else if (url) await emit(normalize(await fetchUrl(url)));
+    else if (typeof item?.image === "string") {
+      const normalized = normalize(item.image);
+      if (normalized.startsWith("data:image")) await emit(normalized);
+      else if (item.image.length > 200) await emit("data:image/png;base64," + item.image);
+    }
   }
   return out;
 }
@@ -218,7 +235,7 @@ async function parseImageResponse(resp: Response, ctx: { base: string; headers: 
 }
 
 /** 保留服务端关键字段，避免把整个 JSON 错误体塞进界面。 */
-function openAIImageError(label: string, status: number, body: string): Error {
+function openAIImageError(label: string, status: number, body: string, outputFormat?: ImageGenReq["outputFormat"]): Error {
   let message = body, param = '', code = '';
   try {
     const parsed = JSON.parse(body), error = parsed?.error ?? parsed;
@@ -230,12 +247,15 @@ function openAIImageError(label: string, status: number, body: string): Error {
     }
   } catch { /* 非 JSON 响应沿用文本，仍需限长。 */ }
   const reason = param === 'size' || code === 'invalid_size' ? ' 尺寸无效' : '';
+  const permission = (status === 403 || /(?:preview|access|permission|enable|allowlist|权限|预览)/i.test(message)) && /^(gif|svg)$/.test(outputFormat ?? '')
+    ? '当前账号未开通 ' + outputFormat!.toUpperCase() + (outputFormat === 'gif' ? ' 预览' : '') + '权限。' : '';
   const details = [param && `param=${param}`, code && `code=${code}`].filter(Boolean).join(' · ');
-  return Error(compactError(`${label}（${status}${reason}）：${details ? `[${details}] ` : ''}${message}`));
+  return Error(compactError(`${label}（${status}${reason}）：${details ? `[${details}] ` : ''}${permission}${message}`));
 }
 
 async function genOpenAI(card: ModelCard, req: ImageGenReq): Promise<string[]> {
   assertBackground(card, req);
+  const outputOptions = gptImageOutputOptions(card, req);
   const base = trimBase(card.baseUrl);
   const headers: Record<string, string> = card.apiKey ? { Authorization: `Bearer ${card.apiKey}` } : {};
   // 中转站常以 OpenAI 兼容协议提供 Nano Banana/Gemini 生图：此时上游只给了 aspect/resolution
@@ -264,9 +284,11 @@ async function genOpenAI(card: ModelCard, req: ImageGenReq): Promise<string[]> {
     if (req.quality && req.quality !== "auto") fd.append("quality", req.quality);
     if (req.background) fd.append("background", req.background);
     if (req.background === "transparent") fd.append("output_format", "png");
+    for (const [key, value] of Object.entries(outputOptions)) fd.set(key, String(value));
     if (req.seed !== undefined && Number.isFinite(req.seed)) fd.append("seed", String(Math.round(req.seed)));
     if (req.negative) fd.append("negative_prompt", req.negative);
     if (req.mask) fd.append("mask", dataUrlToBlob(req.mask), "mask.png");
+    if (req.markup) fd.append("markup", dataUrlToBlob(req.markup), "markup.png");
     refs.forEach((img, i) => {
       const blob = dataUrlToBlob(img);
       fd.append(refs.length > 1 ? "image[]" : "image", blob, `ref_${i}.${blob.type === "image/jpeg" ? "jpg" : blob.type === "image/webp" ? "webp" : "png"}`);
@@ -282,7 +304,7 @@ async function genOpenAI(card: ModelCard, req: ImageGenReq): Promise<string[]> {
         const bytes = refs.reduce((n, d) => n + Math.floor((d.length - d.indexOf(",") - 1) * 0.75), 0);
         throw new Error(bodyTooLargeHint(`参考图共 ${refs.length} 张、约 ${(bytes / 1024 / 1024).toFixed(1)} MB`));
       }
-      throw openAIImageError('图生图请求失败', resp.status, await timedBody(req, resp, () => resp.text().catch(() => '')));
+      throw openAIImageError('图生图请求失败', resp.status, await timedBody(req, resp, () => resp.text().catch(() => '')), req.outputFormat);
     }
     return parseImageResponse(resp, { base, headers, signal: req.signal,card,req });
   }
@@ -292,6 +314,7 @@ async function genOpenAI(card: ModelCard, req: ImageGenReq): Promise<string[]> {
   if (req.quality && req.quality !== "auto") body.quality = req.quality;
   if (req.background) body.background = req.background;
   if (req.background === "transparent") body.output_format = "png";
+  Object.assign(body, outputOptions);
   // 随机种子 / 负向提示词：seedream/flux/qwen/万相 等家族与多数中转站支持；
   // 不支持的会忽略未知字段，发了也无害
   if (req.seed !== undefined && Number.isFinite(req.seed)) body.seed = Math.round(req.seed);
@@ -322,7 +345,7 @@ async function genOpenAI(card: ModelCard, req: ImageGenReq): Promise<string[]> {
   }
   if (!resp.ok) {
     if (resp.status === 413) throw new Error(bodyTooLargeHint());
-    throw openAIImageError('生图请求失败', resp.status, errorBody ?? await timedBody(req, resp, () => resp.text().catch(() => '')));
+    throw openAIImageError('生图请求失败', resp.status, errorBody ?? await timedBody(req, resp, () => resp.text().catch(() => '')), req.outputFormat);
   }
   return parseImageResponse(resp, { base, headers, signal: req.signal,card,req });
 }
@@ -360,7 +383,7 @@ async function genGemini(card: ModelCard, req: ImageGenReq): Promise<string[]> {
     const images: string[] = [];
     for (const part of j.candidates?.[0]?.content?.parts ?? []) {
       const inline = part.inline_data ?? part.inlineData;
-      if (inline?.data) images.push(`data:${inline.mime_type ?? inline.mimeType ?? "image/png"};base64,${inline.data}`);
+      if (inline?.data) images.push(normalizeImageResult(`data:${inline.mime_type ?? inline.mimeType ?? "image/png"};base64,${inline.data}`, "", undefined, req.onResultNotice));
     }
     await req[AGENT_IMAGE_DISPATCH]?.complete(images);
     out.push(...images);
@@ -397,7 +420,7 @@ async function genCustom(card: ModelCard, req: ImageGenReq): Promise<string[]> {
     for (const r of raw) {
       req.signal?.throwIfAborted();
       let image: string | undefined;
-      if (r.startsWith("http")) image = await timedDownload(req, () => toDataUrl(r, (u, i) => xfetch(u as string, { ...i, signal: req.signal }, { timeoutMs: 300_000, providerId: card.id }), "image"));
+      if (r.startsWith("http")) image = normalizeImageResult(await timedDownload(req, () => toDataUrl(r, (u, i) => xfetch(u as string, { ...i, signal: req.signal }, { timeoutMs: 300_000, providerId: card.id }), "image")), "", undefined, req.onResultNotice);
       else if (r.startsWith("data:image")) image = r;
       else if (r.length > 200) image = `data:image/png;base64,${r}`;
       else skipped.push(r.slice(0, 60));
@@ -466,7 +489,11 @@ async function genCustom(card: ModelCard, req: ImageGenReq): Promise<string[]> {
 }
 
 async function prepareImageRequest(card:ModelCard,req:ImageGenReq,assertCurrent:()=>void){
+  const effective = filterGptImageOptions(card, req);
+  req = effective.request;
+  gptImageOutputOptions(card, req);
   assertBackground(card, req);
+  if (effective.notice) req.onResultNotice?.(effective.notice);
   const prepareStart = performance.now();
   req = { ...req, [IMAGE_TIMING]: { prepareMs: 0, requestMs: 0, bodyMs: 0, ...(card.protocol === "codex" || card.protocol.startsWith("custom:") ? {} : { attempts: 0 }) } };
   if (req.imageRequests && (!req.singleSubmit || !req.onRequestImages || req.submitGuard)) throw Error("原Agent图片账本缺逐笔收录或与导演提交守卫冲突，未发送");
@@ -483,8 +510,13 @@ async function prepareImageRequest(card:ModelCard,req:ImageGenReq,assertCurrent:
     req.signal?.throwIfAborted();
     req = { ...req, ...resolveImageSize(card, { ...req, size: 'auto' }, first, true) };
   }
-  if (req.upload && req.refImages?.length) {
-    req = { ...req, ...await prepareImageUpload(req.refImages, req.mask, req.upload, req.signal, req.onProgress) };
+  if (req.refImages?.length) {
+    const prepared = await prepareImageUpload(req.refImages, req.mask ?? req.markup, req.upload ?? { enabled: false, maxMB: 0, maxEdge: 0, maxMP: 0 }, req.signal, stage => {
+      req.onProgress?.(stage);
+      if (/已转成 PNG|已栅格化为 PNG/.test(stage)) req.onResultNotice?.(stage);
+    });
+    const { mask: overlay, ...images } = prepared;
+    req = { ...req, ...images, ...(req.markup ? { markup: overlay } : { mask: overlay }) };
     assertCurrent();
   }
   req[IMAGE_TIMING]!.prepareMs = performance.now() - prepareStart;

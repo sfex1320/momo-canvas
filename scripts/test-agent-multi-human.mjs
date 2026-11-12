@@ -16,7 +16,7 @@ const mocks={
  export const editQuickElements=(j,patch)=>{f().edits++;return save({...j,...patch,revision:j.revision+1});};export const latestQuickElements=j=>node(j.sourceNodeId).data.quickElementJob;
  export const runQuickElements=()=>{f().paid++;throw Error('人工步骤不得生成')};export const quoteQuickElements=runQuickElements;`,
  '../partsAssembly':`export const preparePartsAssembly=()=>{throw Error('人工步骤不得组装')};export const assembleParts=preparePartsAssembly;export const exportPartsBytes=preparePartsAssembly;`,
- '../imagePixels':`export const readImagePixels=()=>{throw Error('人工步骤不检查生成像素')};`,
+ '../imagePixels':`export const readImagePixels=()=>{throw Error('人工步骤不检查生成像素')};export const rasterizeImageBytes=()=>{throw Error('人工步骤不得上传或转换图片')};`,
  '../stitchCanvas':`export const stitchVertical=()=>{throw Error('人工步骤不拼接图片')};`,
 };
 const root=resolve('src/core/agentRuntime'),byPath=new Map(Object.entries(mocks).map(([key,value])=>[resolve(root,key).replace(/\.tsx?$/,''),value]));

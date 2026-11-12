@@ -1,11 +1,16 @@
 import type { EditChannel, ModelCard, OutpaintPads } from './types';
 import type { ImageGenReq } from './services/imageGen';
-import { imageFamily, nearestAspect } from './modelMeta';
-import { annotateMaskOnImage, buildOutpaintCanvas, gptOutpaintSize, maskToOpenAiMask, outpaintGeometry } from './maskCanvas';
+import { gptMarkupSupport, imageFamily, nearestAspect } from './modelMeta';
+import { annotateMaskOnImage, buildOutpaintCanvas, gptOutpaintSize, maskToMarkup, maskToOpenAiMask, outpaintGeometry } from './maskCanvas';
 import { inpaintInstruct, inpaintMaskPrompt, outpaintInstruct, outpaintMaskPrompt } from './editPrompts';
 
 /** 人工编辑和助手复用同一请求构造；调用授权与收录仍由各自原执行边界负责。 */
 export async function buildInpaintEditRequest(src: string, maskPng: string, prompt: string, card: ModelCard, source: { w: number; h: number }, channel: EditChannel = 'auto'): Promise<ImageGenReq> {
+  if (channel === 'markup') {
+    const support = gptMarkupSupport(card);
+    if (!support.supported) throw Error('无法使用标注引导：' + support.reason);
+    return { prompt: '按图上标注修改。红色笔迹只用于指示修改，完成后去掉标注。' + (prompt.trim() ? '\n' + prompt.trim() : ''), refImages: [src], markup: await maskToMarkup(maskPng, source.w, source.h), n: 1, size: 'auto' };
+  }
   const family = imageFamily(card), useMask = channel === 'mask' || channel === 'auto' && family === 'gpt';
   if (channel === 'mask' && card.protocol === 'gemini') throw Error('Gemini 协议没有蒙版参数：请把通道切成「指令式」，或换 OpenAI 协议的绘画模型');
   if (useMask && card.protocol !== 'gemini') return { prompt: inpaintMaskPrompt(prompt), refImages: [src], mask: await maskToOpenAiMask(maskPng, source.w, source.h), n: 1, size: 'auto' };
@@ -13,9 +18,10 @@ export async function buildInpaintEditRequest(src: string, maskPng: string, prom
 }
 
 export async function buildOutpaintEditRequest(src: string, pads: OutpaintPads, prompt: string, card: ModelCard, source: { w: number; h: number }, channel: EditChannel = 'auto'): Promise<ImageGenReq> {
+  if (channel === 'markup') throw Error('标注引导用于局部重绘，请选择其他扩图通道');
   const family = imageFamily(card), useMask = (channel === 'mask' || channel === 'auto' && family === 'gpt') && card.protocol !== 'gemini';
   if (channel === 'mask' && card.protocol === 'gemini') throw Error('Gemini 协议没有蒙版参数：请把通道切成「指令式」，或换 OpenAI 协议的绘画模型');
-  const expected = outpaintGeometry(source, pads), requestSize = family === 'gpt' && /gpt[-_]?image[-_]?2\.5(?:$|[-_])/i.test(card.model) ? gptOutpaintSize(expected) : null;
+  const expected = outpaintGeometry(source, pads), requestSize = family === 'gpt' && /gpt[-_]?image[-_]?2\.[56](?:$|[-_])/i.test(card.model) ? gptOutpaintSize(expected) : null;
   if (requestSize && !requestSize.valid) throw Error(requestSize.reason);
   if (useMask) {
     const built = await buildOutpaintCanvas(src, pads);

@@ -27,6 +27,7 @@ import {
   GPT_TIERS,
   gptQualities,
   gptImageVariant,
+  gptImage26Features,
   imageQualityNotice,
   familyMaxCount,
   familyMaxRef,
@@ -48,6 +49,7 @@ import { errMsg } from "../../core/utils";
 import { GenPromptBar } from "./GenPromptBar";
 import { useGenPref, type GenTierPreset } from "../../core/stores/genPrefStore";
 import { Thumb } from "../../ui/Thumb";
+import { GptImage26Controls } from "../../ui/GptImage26Controls";
 import { imageTierToParams, TIER_DESC, TIER_LABEL, videoTierToParams } from "../../core/tierMap";
 import { imageMultiplicityPatch, imageTierControl } from "../../core/imageTierControls";
 import { imagePixelTierPatch, isAutoImageSize, resolveImageSize } from '../../core/imageAutoSize';
@@ -637,13 +639,18 @@ export function GenConfigPanel() {
   }, [d?.modelId, models]);
   const imageControl = imageTierControl(imageCard, protocols ?? [], d?.aspect);
   const isCodex = imageCard?.protocol === "codex";
+  // 与执行层一致：Grsai 的 GPT 线路先转换成 OpenAI 协议再判断 2.6 能力。
+  const image26Card = imageCard ? grsaiGptRoute(imageCard) : undefined;
+  const image26 = image26Card ? gptImage26Features(image26Card) : undefined;
+  const isSvg = d?.outputFormat === "svg" && image26?.svg === true;
+  const outputBlocksTransparency = (d?.outputFormat === "gif" && image26?.gif) || isSvg;
   const transparentSupport = imageCard ? transparentBackgroundSupport(grsaiGptRoute(imageCard)) : { supported: false, reason: "请先选择模型" };
 
   useEffect(() => {
     if (!selId || !d || d.status === "running") return;
-    const normalized = imageMultiplicityPatch(imageCard, d);
+    const normalized = isSvg && (d.count !== 1 || d.parallel !== 1) ? { count: 1, parallel: 1 } : imageMultiplicityPatch(imageCard, d);
     if (Object.keys(normalized).length) upd(selId, normalized);
-  }, [selId, d?.count, d?.parallel, d?.status, imageCard, upd]);
+  }, [selId, d?.count, d?.parallel, d?.status, imageCard, isSvg, upd]);
 
   const family: ImageFamily = useMemo(() => {
     if (!d) return "generic";
@@ -661,12 +668,12 @@ export function GenConfigPanel() {
   const patch = (p: Partial<ImageGenData>) => upd(selId, p);
   const transparentControl = (
     <div className="gp-sec-title">
-      <label className="gd-chip" title={transparentSupport.reason ?? "请求透明 PNG；结果会检查透明像素"}>
+      <label className="gd-chip" title={outputBlocksTransparency ? `${d.outputFormat === "gif" ? "GIF" : "SVG"} 不支持透明背景` : transparentSupport.reason ?? "请求透明 PNG；结果会检查透明像素"}>
         <IcLayers size={14} />
-        <input type="checkbox" disabled={!transparentSupport.supported} checked={d.background === "transparent"} onChange={e => patch({ background: e.target.checked ? "transparent" : undefined })} />
+        <input type="checkbox" disabled={!!outputBlocksTransparency || !transparentSupport.supported} checked={!outputBlocksTransparency && d.background === "transparent"} onChange={e => patch({ background: e.target.checked ? "transparent" : undefined })} />
         透明背景
       </label>
-      {d.background && !transparentSupport.supported ? <span className="gp-hint" role="status">当前模型不支持，运行会报错</span> : null}
+      {outputBlocksTransparency ? <span className="gp-hint" role="status">{d.outputFormat === "gif" ? "GIF" : "SVG"} 不支持透明背景</span> : d.background && !transparentSupport.supported ? <span className="gp-hint" role="status">当前模型不支持，运行会报错</span> : null}
     </div>
   );
   const setWH = (w: number, h: number, ratio?: string) => patch({ width: w, height: h, aspect: ratio, size: "default" });
@@ -788,6 +795,7 @@ export function GenConfigPanel() {
                       </button>
                     ))}
                   </div> : null}
+                  <GptImage26Controls data={d} card={image26Card} patch={patch} />
                   {transparentControl}
                   <details className="gp-custom-size">
                   <summary>自定义尺寸<span>{!d.aspect&&d.width&&d.height?"使用中":"手动调整宽高或比例"}</span><IcChevronD size={13}/></summary>
@@ -881,6 +889,7 @@ export function GenConfigPanel() {
                   </div>
                 </>
               )}
+              {family !== "gpt" ? <GptImage26Controls data={d} card={image26Card} patch={patch} /> : null}
               {family !== "gpt" && (transparentSupport.supported || d.background) ? transparentControl : null}
               {refCount > 0 ? (
                 <>
@@ -961,9 +970,9 @@ export function GenConfigPanel() {
         }
         trailing={
           <>
-            {isCodex ? <span className="gd-chip gd-single-image" title="Codex 会员通道每次只提交一条请求，生成 1 张图片；旧数量设置会自动归一化"><IcImage size={14} />单路 · 1 张</span> : <ParallelChip parallel={d.parallel ?? 1} onChange={(n) => patch({ parallel: n })} />}
+            {isCodex || isSvg ? <span className="gd-chip gd-single-image" title={isSvg ? "SVG 每次只能生成 1 张，已限制为单路 · 1 张" : "Codex 会员通道每次只提交一条请求，生成 1 张图片；旧数量设置会自动归一化"}><IcImage size={14} />单路 · 1 张</span> : <ParallelChip parallel={d.parallel ?? 1} onChange={(n) => patch({ parallel: n })} />}
             {/* 换模型后旧张数可能超出新家族上限：显示与发送都收敛到合法域，避免 chip 变「请选择…」而请求仍按旧值发 */}
-            {!isCodex ? <CountChip count={Math.min(d.count ?? 1, maxN)} max={maxN} onChange={(n) => patch({ count: n })} /> : null}
+            {!isCodex && !isSvg ? <CountChip count={Math.min(d.count ?? 1, maxN)} max={maxN} onChange={(n) => patch({ count: n })} /> : null}
           </>
         }
       />

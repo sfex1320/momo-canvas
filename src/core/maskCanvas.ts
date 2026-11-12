@@ -30,6 +30,27 @@ export async function maskToOpenAiMask(maskPng: string, w: number, h: number): P
   return c.toDataURL("image/png");
 }
 
+/** 蒙版 → 透明红色笔迹层，沿用编辑器显示的笔迹颜色；标注不充当重绘范围。 */
+export async function maskToMarkup(maskPng: string, w: number, h: number): Promise<string> {
+  const mask = await loadImg(maskPng);
+  const [c, ctx] = canvasOf(w, h);
+  ctx.drawImage(mask, 0, 0, c.width, c.height);
+  const pixels = ctx.getImageData(0, 0, c.width, c.height);
+  let hasStroke = false, hasTransparent = false;
+  for (let i = 0; i < pixels.data.length; i += 4) {
+    const alpha = pixels.data[i + 3];
+    if (alpha < 255) hasTransparent = true;
+    if (alpha > 0) {
+      hasStroke = true;
+      pixels.data[i] = 255;pixels.data[i + 1] = 51;pixels.data[i + 2] = 85;
+    } else pixels.data[i] = pixels.data[i + 1] = pixels.data[i + 2] = 0;
+  }
+  if (!hasStroke) throw Error('标注是空的：请先在图片上画出修改笔迹');
+  if (!hasTransparent) throw Error('标注层必须含透明区域：请擦除笔迹外的部分后再试');
+  ctx.putImageData(pixels, 0, 0);
+  return c.toDataURL('image/png');
+}
+
 /** 原图 + 蒙版 → 红色高亮标注图（指令式局部重绘给模型看「改哪里」） */
 export async function annotateMaskOnImage(src: string, maskPng: string): Promise<string> {
   const [img, mask] = await Promise.all([loadImg(src), loadImg(maskPng)]);
@@ -247,11 +268,11 @@ export function editComposePlan(op: 'inpaint' | 'outpaint', enabled: boolean, so
   return { composited, result: composited ? target : output, reason, feather: editFeatherWidth(source) };
 }
 
-/** GPT Image 2.5：16 像素粒度、1:3–3:1、长边及总像素上限；不裁切改变目标比例。 */
+/** GPT Image 2.5 / 2.6：16 像素粒度、1:3–3:1、长边及总像素上限；不裁切改变目标比例。 */
 export function gptOutpaintSize(size: EditSize) {
   const ratio = size.w / size.h;
   if (!(size.w > 0 && size.h > 0) || !Number.isFinite(ratio) || ratio < 1 / 3 || ratio > 3)
-    return { valid: false, w: 0, h: 0, experimental: false, reason: 'GPT Image 2.5 仅支持 1:3–3:1，请调整扩展幅度' };
+    return { valid: false, w: 0, h: 0, experimental: false, reason: 'GPT Image 2.5 / 2.6 仅支持 1:3–3:1，请调整扩展幅度' };
   const scale = Math.min(1, 3840 / Math.max(size.w, size.h), Math.sqrt(3840 * 2160 / (size.w * size.h)));
   const minimum = 256 / Math.min(size.w, size.h);
   const factor = Math.max(scale, minimum);

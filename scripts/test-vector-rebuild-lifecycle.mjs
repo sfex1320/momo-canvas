@@ -37,7 +37,9 @@ const built=await build({stdin:{contents:"export * from './src/core/vectorRebuil
  return key?{path:key,namespace:'boundary'}:undefined;
  });b.onLoad({filter:/.*/,namespace:'boundary'},a=>({contents:mock[a.path],loader:'js'}));}}]});
 const server=http.createServer((_request,response)=>response.end('<!doctype html><title>矢量生命周期隔离回归</title>'));
-await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+const qaPort=Number(process.env.MOMO_QA_PORT??0);
+if(process.env.MOMO_QA_PORT!==undefined&&(!Number.isInteger(qaPort)||qaPort<1||qaPort>65535))throw Error('MOMO_QA_PORT 必须是合法端口');
+await new Promise(resolve=>server.listen(qaPort,'127.0.0.1',resolve));
 const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});
 const rows=[];
 async function fixture(){const page=await browser.newPage();await page.goto('http://127.0.0.1:'+server.address().port);await page.evaluate(()=>{window.__TAURI_INTERNALS__={};});await page.addScriptTag({content:built.outputFiles[0].text});

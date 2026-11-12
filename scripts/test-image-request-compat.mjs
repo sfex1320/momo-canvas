@@ -23,7 +23,7 @@ const bundle = await build({ stdin: { resolveDir: root, contents: "export {gener
 } }] });
 const m = { exports: {} };new Function('module', 'exports', 'require', bundle.outputFiles[0].text)(m, m.exports, req);
 const api = m.exports, image = 'data:image/png;base64,YWJj';let failed = 0;
-async function test(name, fn) { q.calls = [];q.queue = [];q.customCalls = [];delete q.customResult;try { await fn();console.log('PASS ' + name); } catch (e) { failed++;console.error('FAIL ' + name, e); } }
+async function test(name, fn) { q.calls = [];q.queue = [];q.customCalls = [];q.uploads = 0;q.codex = 0;delete q.customResult;try { await fn();console.log('PASS ' + name); } catch (e) { failed++;console.error('FAIL ' + name, e); } }
 const card = (model = 'gpt-image-2.5-sunburst', protocol = 'openai') => ({ id: 'fixture', model, protocol, baseUrl: 'https://fixture.invalid/v1', apiKey: '' });
 const request = extra => ({ prompt: '隔离测试', size: '1024x1024', ...extra });
 await test('P7 GPT 显式宽高在 multipart 与 JSON 中统一对齐，回调报告实际发送值', async () => {

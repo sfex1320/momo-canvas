@@ -840,6 +840,15 @@ export async function runImageGen(id: string, policy?: CanvasRunnerPolicy) {
     if (policy?.strict && data.lang === "en" && data.imageOperation !== "edit") throw Error("自主任务不执行隐式翻译，请使用显式文本翻译节点并把生成节点语言设为中文/原文");
     const card = resolveModelCard("image", data.modelId);
     primaryCard = card;
+    const { gptImage26Features, grsaiGptRoute } = await import('./modelMeta');
+    const { filterGptImageOptions, gptImageOutputOptions } = await import('./gptImageOptions');
+    const routedCard = grsaiGptRoute(card);
+    const { request: imageOptions, notice: imageOptionsNotice } = filterGptImageOptions(routedCard, {
+      outputFormat: data.outputFormat, gifFrameCount: data.gifFrameCount, gifFrameMs: data.gifFrameMs, complexity: data.complexity,
+    });
+    gptImageOutputOptions(routedCard, { ...imageOptions, background: data.background, n: data.count, refImages: images });
+    if (imageOptions.outputFormat === 'svg' && (data.parallel ?? 1) !== 1) throw Error('SVG 每次只支持 1 张，请把数量和并行都设为 1');
+    const singleImageSubmit = policy?.strict || gptImage26Features(routedCard).gif && (imageOptions.outputFormat === 'gif' || imageOptions.outputFormat === 'svg');
     if(data.imageOperation==="edit" && !images.length)throw Error("编辑需要原图，请连接要修改的图片");
     let finalPrompt = data.imageOperation==="edit"?prompt:await localizePrompt(resolveAtRefs(prompt, id), data.lang);
     // 创意度（仅图生图）：翻译成模型能懂的力度描述，附在提示词末尾
@@ -876,14 +885,16 @@ export async function runImageGen(id: string, policy?: CanvasRunnerPolicy) {
       }
       const parallel = Math.max(1, Math.min(3, Math.round(data.parallel ?? 1)));
       if(c.protocol==="codex"&&(parallel>1||data.count>1))throw Error("Codex 会员通道请设置单路、每次 1 张，避免重复扣用额度");
+      const { request: requestImageOptions, notice: requestImageNotice } = filterGptImageOptions(grsaiGptRoute(c), imageOptions);
       const req: import("./services/imageGen").ImageGenReq = {
         background: data.background,
+        ...requestImageOptions,
         codexRecoveryScope:codexRecovery&&codexScope?async()=>{const current=await codexRecovery.captureCodexRecoveryScope(id);if(current.inputSignature!==codexScope.inputSignature||current.boardId!==codexScope.boardId)throw Error('Codex提交前原输入/实际文件变化');policy?.assertCurrent?.();return codexRecovery.bindCodexAgentScope(codexScope);}:undefined,
         onCodexOriginalResult:c.protocol==='codex'?(value:NonNullable<typeof codexOriginals>)=>{policy?.assertCurrent?.();codexOriginals=structuredClone(value);}:undefined,
         operation: data.imageOperation,
         newConversation: data.newConversation,
         onProgress: (stage:string) => upd(id,{progress:stage}),
-        singleSubmit: policy?.strict,
+        singleSubmit: singleImageSubmit,
         prompt: finalPrompt,
         size,
         n: policy?.strict ? requireImageCount(c, data.count, useSettings.getState().settings.customProtocols?.find(p => `custom:${p.id}` === c.protocol)) : Math.max(1, Math.min(data.count ?? 1, familyMaxCount(family))),
@@ -895,6 +906,7 @@ export async function runImageGen(id: string, policy?: CanvasRunnerPolicy) {
         negative: data.negative?.trim() || undefined,
         signal: taskSignal(id),
       };
+      gptImageOutputOptions(grsaiGptRoute(c), req);
       await policy?.submit();
       const ledger = policy?.imageRequests;
       if (ledger && c.protocol !== 'codex') {
@@ -910,7 +922,7 @@ export async function runImageGen(id: string, policy?: CanvasRunnerPolicy) {
               prompt, model: c.name, nodeId: id, boardId: ledger.owner.boardId, durationMs: Date.now() - t0,
               agentRun: { runId: ledger.owner.runId, taskId: ledger.owner.taskId, attemptId: ledger.owner.attemptId, inputAssetIds: [...(ledger.inputAssetIds ?? [])], version: ledger.owner.revision },
               group: { groupId: 'agentgen-' + ledger.owner.attemptId, groupLabel: prompt, groupKind: 'generation', groupSlot: requestId + ':' + (offset + index) },
-              gen: { nodeKind: 'imageGen', prompt: (data.prompt ?? '').trim() || prompt, modelId: modelKey(c.id, c.model), size: data.size, aspect: data.aspect, resolution: data.resolution, quality: data.quality, width: data.width, height: data.height, lang: data.lang, creativity: data.creativity, seed: data.seed, negative: data.negative?.trim() || undefined },
+              gen: { nodeKind: 'imageGen', prompt: (data.prompt ?? '').trim() || prompt, modelId: modelKey(c.id, c.model), size: data.size, aspect: data.aspect, resolution: data.resolution, quality: data.quality, outputFormat: data.outputFormat, gifFrameCount: data.gifFrameCount, gifFrameMs: data.gifFrameMs, complexity: data.complexity, width: data.width, height: data.height, lang: data.lang, creativity: data.creativity, seed: data.seed, negative: data.negative?.trim() || undefined },
             }, () => ({ assetId, assertCurrent: () => ledger.assertReceiptOwner(requestId) })));
             if (!asset) throw Error('本笔图片图库保存未完成，保留原响应待核对');
             requestAssets.push(asset);ids.push(asset.id);requestAssetIds.set(requestId, [...ids]);
@@ -926,19 +938,24 @@ export async function runImageGen(id: string, policy?: CanvasRunnerPolicy) {
         const requestStart = performance.now();
         let requestSpec: Pick<import('./types').ImageResultDiagnostic, 'requestedSize' | 'requestedResolution'> = {};
         let timing: import('./types').ImageRequestTiming | undefined;
+        const resultNotices = new Set<string>();
+        for (const notice of [imageOptionsNotice, requestImageNotice]) if (notice) resultNotices.add(notice);
         const results = await generateImage(c, {
           ...req,
           onRequestSpec: spec => { requestSpec = spec; },
           onTiming: value => { timing = value; },
+          onResultNotice: notice => { resultNotices.add(notice); },
         });
         const postStart = performance.now();
+        const { imageResultDimensions, isSvgImageResult } = await import('./services/imageResult');
         const diagnostics: import('./types').ImageResultDiagnostic[] = await Promise.all(results.map(async src => {
+          const intrinsic = imageResultDimensions(src), svg = isSvgImageResult(src);
           const [actual, alpha] = await Promise.all([
-            imageDims(src),
+            svg ? intrinsic : intrinsic ?? imageDims(src),
             data.background === "transparent" ? import('./imageAlpha').then(m => m.imageAlpha(src)) : null,
           ]);
           return {
-            ...requestSpec, actual, notice: imageSizeNotice(requestSpec.requestedSize, actual, requestSpec.requestedResolution),
+            ...requestSpec, actual, notice: [...resultNotices, svg && !actual ? '矢量，无固定像素尺寸' : imageSizeNotice(requestSpec.requestedSize, actual, requestSpec.requestedResolution)].filter(Boolean).join('；') || undefined,
             ...(data.background === "transparent" ? { alpha: { requested: true, transparentFraction: alpha?.transparentFraction ?? null } } : {}),
           };
         }));
@@ -958,10 +975,11 @@ export async function runImageGen(id: string, policy?: CanvasRunnerPolicy) {
       if (requestLedgerUsed && requestAssets.length !== results.length) throw Error('图片实际响应尚未逐笔归属图库，不能标完成');
       const diagnostics = settled.flatMap(r => r.status === "fulfilled" ? r.value.diagnostics : []);
       return { settled, results, diagnostics, codexOriginals, codexBoardId:codexScope?.boardId };
-    }, { singleSubmit: policy?.strict });
+    }, { singleSubmit: singleImageSubmit });
     const { settled, results, diagnostics, codexOriginals, codexBoardId } = batch;
     policy?.assertCurrent?.();
-    for (const notice of new Set(diagnostics.map(d => d.notice).filter((s): s is string => Boolean(s)))) {
+    // 转换和矢量尺寸说明留在结果上；只有实际尺寸偏差进入错误中心。
+    for (const notice of new Set(diagnostics.map(d => imageSizeNotice(d.requestedSize, d.actual, d.requestedResolution)).filter((s): s is string => Boolean(s)))) {
       pushError("生成尺寸核验", `${usedCard.name} · ${usedCard.model}：${notice}`);
     }
     // 部分失败：保留已成功结果，但失败原因要能查（进报错中心，不是一句裸 toast 就没了）
@@ -984,6 +1002,7 @@ export async function runImageGen(id: string, policy?: CanvasRunnerPolicy) {
         width: data.width, height: data.height, count: data.count, parallel: data.parallel,
         creativity: data.creativity, seed: data.seed, negative: data.negative, lang: data.lang,
         background: data.background,
+        outputFormat: data.outputFormat, gifFrameCount: data.gifFrameCount, gifFrameMs: data.gifFrameMs, complexity: data.complexity,
         resultDiagnostics: diagnostics,
       },
       results,
@@ -1008,6 +1027,7 @@ export async function runImageGen(id: string, policy?: CanvasRunnerPolicy) {
         aspect: data.aspect,
         resolution: data.resolution,
         quality: data.quality,
+        outputFormat: data.outputFormat, gifFrameCount: data.gifFrameCount, gifFrameMs: data.gifFrameMs, complexity: data.complexity,
         width: data.width,
         height: data.height,
         lang: data.lang,
@@ -1295,7 +1315,7 @@ export async function runEnhanceLocal(id: string, policy?: CanvasRunnerPolicy) {
     const estimate = estimateEnhanceResources(inputSize.w, inputSize.h, data, enhance.tileOverlap);
     // 16K 横竖图仍可运行；只拦截会让最终像素缓冲和融合工作集失控的异常自定义/印刷尺寸。
     checkEnhanceSafety(estimate);
-    const { bytes } = await fetchBytes(localInput);
+    const { bytes, converted: inputConversion } = await (await import('./imagePixels')).imagePixelBytes(localInput, signal, stage => upd(id, { progress: stage }));
     const { resolveLocalModel, modelStatus, modelFilePath } = await import("./localModelRegistry");
     // 四档路由：默认优先保真。海报/人像先走单主模型，只有用户手动增加细节或印刷精修才启用第二模型。
     const ROUTE: Record<string, { main: string; detail?: string }> = {
@@ -1460,6 +1480,7 @@ export async function runEnhanceLocal(id: string, policy?: CanvasRunnerPolicy) {
           : result.steps ? "未执行（本次步骤未包含去 JPEG）" : "旧引擎未报告执行状态";
       const faceState = result.faceReport || (resizeOnly ? "未执行（仅缩放）" : data.preset !== "portrait" ? "未启用（仅人像档开启）" : "未报告人脸处理结果，请核对人脸区域");
       let reportDetail = [
+        ...(inputConversion ? [inputConversion] : []),
         ...(redraw ? [enhanceModelDetail(redraw, result.width, result.height, result.elapsedMs)] : []),
         ...(seedvrFallback ? ['SeedVR2 输出空白，已改用本地放大', enhanceSeedvrDetail(seedvrFallback, data.seedvrDitModel)] : []),
         '方式：本地放大',

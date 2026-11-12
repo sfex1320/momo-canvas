@@ -14,6 +14,7 @@ import { comfyWidgetMeta } from "../comfyWidgetMeta";
 import { downloadComfyImage, downloadComfyVideo, readLocalComfyImage, readLocalComfyVideo, comfyOutputSegments, localComfyHost, comfyFileFromView, type ComfyOutputFile } from "../comfyOutput";
 import { analyzeTextInputs, COMFY_SLOT_NONE, type UpstreamTextPart } from "../comfyInputMap";
 import { fetchBytes } from "./assetFiles";
+import {rasterizeImageBytes} from '../imagePixels';
 
 export function normalizeHost(host: string): string {
   let h = host.trim();
@@ -651,9 +652,11 @@ async function comfyUploadBlob(src: string): Promise<Blob> {
   return new Blob([new Uint8Array(bytes)], { type: mime });
 }
 
-export async function uploadImageToComfy(host: string, dataUrl: string): Promise<string> {
+export async function uploadImageToComfy(host: string, dataUrl: string, onProgress?:(stage:string)=>void): Promise<string> {
   const fd = new FormData();
-  fd.append("image", await comfyUploadBlob(dataUrl), `momo_${uid(6)}.png`);
+  const original=await comfyUploadBlob(dataUrl),input=await rasterizeImageBytes(new Uint8Array(await original.arrayBuffer()),original.type);
+  if(input.converted)onProgress?.(input.converted);
+  fd.append("image",input.converted?new Blob([new Uint8Array(input.bytes)],{type:input.mime}):original, `momo_${uid(6)}.png`);
   fd.append("overwrite", "true");
   const resp = await uploadComfyFile(host, fd);
   if (!resp.ok) throw new Error(`上传图片到 ComfyUI 失败 ${resp.status}: ${await readErrorBody(resp)}`);
@@ -1364,7 +1367,7 @@ export async function runComfyTemplate(
     let name = uploadCache.get(dataUrl);
     if (!name) {
       opts.onProgress?.(`上传图片到 ComfyUI…`);
-      name = await awaitComfyTask(uploadImageToComfy(host, dataUrl),opts.signal);
+      name = await awaitComfyTask(uploadImageToComfy(host, dataUrl,opts.onProgress),opts.signal);
       uploadCache.set(dataUrl, name);
     }
     imagesUsed++;

@@ -8,7 +8,7 @@ import { isTauri } from "./utils";
 
 export type CatalogModel = { id: string; price: string };
 export type ModelRefreshResult = { id: string; name: string; models: string[]; note: string };
-export const isGpt25 = (name: string) => /^gpt[-_]?image[-_]?2\.5(?:$|[-_])/i.test(name);
+export const isGpt25 = (name: string) => /^gpt[-_]?image[-_]?2\.[56](?:$|[-_])/i.test(name);
 
 /** 只有带单位、币种的显式报价才展示；无单位的倍率/数字不能换算成用户费用。 */
 export function catalogPrice(raw: unknown): string {
@@ -73,7 +73,7 @@ export async function refreshGptProviders(): Promise<ModelRefreshResult[]> {
       try {
         const catalog = await fetchProviderCatalog(p);
         const matches = catalog.filter(m => isGpt25(m.id));
-        results.push({ id: p.id, name: p.name, models: matches.map(m => m.id), note: matches.length ? matches.map(m => `${m.id}：${m.price}`).join("\n") : "目录未列出 2.5，保留现有配置" });
+        results.push({ id: p.id, name: p.name, models: matches.map(m => m.id), note: matches.length ? matches.map(m => `${m.id}：${m.price}`).join("\n") : "目录未列出 2.5 / 2.6，保留现有配置" });
       } catch (e) { results.push({ id: p.id, name: p.name, models: [], note: e instanceof Error ? e.message : "查询失败" }); }
     }
   }));

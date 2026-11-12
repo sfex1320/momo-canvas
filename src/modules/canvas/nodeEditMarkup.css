@@ -1,0 +1,7 @@
+/* 标注说明独占一行，避免窄窗口中撑出工具条。 */
+.ne-edit-session .ne-channel-hint {
+  flex-basis: 100%;
+  min-width: 0;
+  white-space: normal;
+  color: var(--text-3);
+}

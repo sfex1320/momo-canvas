@@ -1,5 +1,23 @@
 import type { ImageUploadCfg } from './types';
 import { dataUrlToBlob } from './utils';
+import {sniffImageMime,sniffImageBytes,imageResultDimensions} from './services/imageResult';
+import {rasterizeImageBytes,blobDataUrl} from './imagePixels';
+
+/** 所有协议共用参考副本入口；静态格式原样保留，GIF/SVG 无论是否压缩都转 PNG。 */
+export async function prepareImageReference(src:string,cfg?:ImageUploadCfg,signal?:AbortSignal,onProgress?:(stage:string)=>void):Promise<string> {
+  return (await prepareReference(src,cfg,signal,onProgress)).src;
+}
+async function prepareReference(src:string,cfg?:ImageUploadCfg,signal?:AbortSignal,onProgress?:(stage:string)=>void):Promise<{src:string;originalSize?:{w:number;h:number}}> {
+  signal?.throwIfAborted();
+  const data=/^data:/i.test(src);
+  const original=data?undefined:await (await import('./services/assetFiles')).fetchBytes(src);
+  const kind=data?(sniffImageMime(src)??src.match(/^data:([^;,]+)/i)?.[1]):(sniffImageBytes(original!.bytes)??original!.mime);
+  if(kind!=='image/gif'&&kind!=='image/svg+xml')return {src};
+  const bytes=original?.bytes??new Uint8Array(await (/;base64,/i.test(src)?dataUrlToBlob(src):await (await fetch(src)).blob()).arrayBuffer()),result=await rasterizeImageBytes(bytes,kind,{signal,maxEdge:cfg?.maxEdge,maxMP:cfg?.maxMP});
+  if(result.converted)onProgress?.(result.converted);
+  const originalSize=kind==='image/gif'?{w:bytes[6]|bytes[7]<<8,h:bytes[8]|bytes[9]<<8}:imageResultDimensions(new TextDecoder().decode(bytes))??undefined;
+  return {src:await blobDataUrl(new Blob([new Uint8Array(result.bytes)],{type:result.mime})),originalSize};
+}
 
 function decode(src: string, signal?: AbortSignal): Promise<HTMLImageElement> {
   signal?.throwIfAborted();
@@ -27,6 +45,22 @@ export async function prepareImageUpload(
   refs: string[], mask: string | undefined, cfg: ImageUploadCfg,
   signal?: AbortSignal, onProgress?: (stage: string) => void,
 ): Promise<{ refImages: string[]; mask?: string }> {
+  const originals=refs;
+  const prepared:Array<{src:string;originalSize?:{w:number;h:number}}>=[];
+  // 逐张释放栅格画布，避免多张大 SVG 同时解码占满内存。
+  for(const src of refs)prepared.push(await prepareReference(src,cfg,signal,onProgress));refs=prepared.map(item=>item.src);
+  if(mask){
+    const originalMask=mask;mask=await prepareImageReference(mask,cfg,signal);
+    // 首图转换时可能触及上传尺寸上限；标注/蒙版必须跟它一起缩放。
+    if(refs[0]!==originals[0]){
+      const [source,overlay,target]=await Promise.all([prepared[0].originalSize?Promise.resolve(prepared[0].originalSize):decode(originals[0],signal).then(img=>({w:img.naturalWidth,h:img.naturalHeight})),decode(originalMask,signal),decode(refs[0],signal)]);
+      if(source.w!==overlay.naturalWidth||source.h!==overlay.naturalHeight)throw Error('上传压缩失败：原图与蒙版尺寸不一致，请重新生成蒙版');
+      if(overlay.naturalWidth!==target.naturalWidth||overlay.naturalHeight!==target.naturalHeight){
+        const canvas=document.createElement('canvas');canvas.width=target.naturalWidth;canvas.height=target.naturalHeight;
+        try{const ctx=canvas.getContext('2d');if(!ctx)throw Error('上传压缩失败：无法创建蒙版画布');ctx.imageSmoothingEnabled=false;ctx.drawImage(overlay,0,0,canvas.width,canvas.height);mask=canvas.toDataURL('image/png');}finally{canvas.width=canvas.height=1;}
+      }
+    }
+  }
   if (!cfg.enabled || !(cfg.maxMB > 0 || cfg.maxEdge > 0 || cfg.maxMP > 0)) return { refImages: refs, mask };
   if (mask && !refs.length) throw new Error('上传压缩失败：蒙版缺少对应原图');
   const maxBytes = cfg.maxMB > 0 ? cfg.maxMB * 1024 * 1024 : Infinity;
@@ -62,7 +96,7 @@ export async function prepareImageUpload(
         let alpha = false;
         for (let p = 3; p < pixels.length; p += 4) if (pixels[p] < 255) { alpha = true; break; }
         // 蒙版编辑的首图始终用 PNG，避免像素与蒙版之间引入 JPEG 边缘噪声。
-        const png = alpha || !!pairedMask;
+        const png = alpha || !!pairedMask || originals[index]!==src;
         output = canvas.toDataURL(png ? 'image/png' : 'image/jpeg', 0.92);
         if (!png && byteSize(output) > maxBytes) {
           for (const quality of [0.82, 0.7, 0.58]) {

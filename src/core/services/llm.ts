@@ -9,6 +9,7 @@
 import type { ChatMsg, ModelCard, PromptOutputDiagnostic } from "../types";
 import { xfetch, trimBase, readErrorBody } from "./http";
 import { shrinkForVision } from "../utils";
+import {prepareImageReference} from '../imageUpload';
 import { builtinSearchTools, anthropicWebSearchTools } from "../modelMeta";
 import { ollamaCompletionDiagnostic, streamOllamaChat } from "./ollama";
 import { ensureRunningFromCard, isLocalGgufCard } from "./localLlm";
@@ -261,7 +262,10 @@ async function streamGemini(card: ModelCard, msgs: ChatMsg[], opts: StreamOpts):
 /** 全部视觉协议共用图片预处理；显式传参，避免 map 序号覆盖压缩长边。 */
 export async function prepareVisionMessages(msgs: ChatMsg[]): Promise<ChatMsg[]> {
   return Promise.all(msgs.map(async m => m.images?.length
-    ? { ...m, images: await Promise.all(m.images.map(src => shrinkForVision(src))) }
+    ? { ...m, images: await Promise.all(m.images.map(async src => {
+      const prepared=await prepareImageReference(src,{enabled:false,maxEdge:1600,maxMP:0,maxMB:0});
+      return prepared!==src?prepared:shrinkForVision(src);
+    })) }
     : m));
 }
 export async function chatStream(card: ModelCard, msgs: ChatMsg[], opts: StreamOpts = {}): Promise<StreamResult> {

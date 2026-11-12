@@ -27,6 +27,8 @@ async function evalTs(expression,scope){const api=await bundle(`export async fun
 const mocks={
  codexBridge:`export const codexText=async(r,s,p)=>{const t=globalThis.__codexSchemaTest;t.requests.push(r);for(const delta of t.deltas)p({delta});return{text:t.text};};`,
  http:`export const xfetch=()=>{throw Error('禁止HTTP')};export const trimBase=s=>s;export const readErrorBody=()=>'';`,
+ // GIF/SVG 转换由真实浏览器用例覆盖；本桩只保留既有静态参考，不接执行入口。
+ imageUpload: "export const prepareImageReference=async s=>{const lower=s.toLowerCase(),path=lower.split('?')[0].split('#')[0];if(lower.startsWith('data:image/gif')||lower.startsWith('data:image/svg+xml')||path.endsWith('.gif')||path.endsWith('.svg'))throw Error('本用例禁止执行 GIF/SVG 转换');return s;};",
  utils:`export const shrinkForVision=async s=>s;`,
  localLlm:`export const ensureRunningFromCard=()=>{throw Error('禁止启动')};export const isLocalGgufCard=()=>false;`,
  ollama:`export const ollamaCompletionDiagnostic=()=>'';export const streamOllamaChat=async(c,m,o)=>{globalThis.__codexSchemaTest.ollama.push(o);return{text:'桩',reasoning:''};};`,

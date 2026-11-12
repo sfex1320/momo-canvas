@@ -4,6 +4,7 @@
  * 说明：img 的 load 事件只需解析文件头即可拿到 naturalWidth，不会触发整图光栅化，开销很小。
  */
 import { useEffect, useState } from "react";
+import {imageResultDimensions,sniffImageMime} from './services/imageResult';
 
 export type ImgDims = { w: number; h: number };
 
@@ -36,12 +37,15 @@ function remember(src: string, d: ImgDims) {
 }
 
 export function imageDimsSync(src: string): ImgDims | null {
-  return cache.get(src) ?? null;
+  const hit=cache.get(src);if(hit)return hit;
+  const mime=sniffImageMime(src);if(mime==='image/svg+xml'||mime==='image/gif')return imageResultDimensions(src);
+  return null;
 }
 
 export function imageDims(src: string): Promise<ImgDims | null> {
   const hit = cache.get(src);
   if (hit) return Promise.resolve(hit);
+  const mime=sniffImageMime(src);if(mime==='image/svg+xml'||mime==='image/gif')return Promise.resolve(imageResultDimensions(src));
   const inflight = pending.get(src);
   if (inflight) return inflight;
   const p = new Promise<ImgDims | null>((res) => {

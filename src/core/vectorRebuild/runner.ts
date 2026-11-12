@@ -166,6 +166,7 @@ async function run(draft: VectorRebuildDraft, report: (message: string) => void,
       ? host : await probeVectorAsset(running.source.src, running.source.revision, ctrl.signal);
     guard();
     if (!sourceMatches(running.source, { ...original, revision: running.source.revision })) throw new Error("保存的原图内容已变化，请重新导入原图");
+    if (original.inputNote) progress(original.inputNote);
     if (structuredMode) {
       const decoded=await cachedStructuredInput(original.hash,'decode',()=>createOffscreenRasterBackend().decode(original.bytes),ctrl.signal);guard();
       const pixels=decoded.value;if(decoded.reused)progress('复用：解码');

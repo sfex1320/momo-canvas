@@ -493,7 +493,7 @@ async function retouchElementTextInner(id: string, newText: string) {
 
 /** 原始模型结果独立入库；报告和主图同一次 commit，撤销时一起恢复。 */
 async function finishResolutionEdit(id: string, op: "inpaint" | "outpaint", src: string, outputs: string[], prompt: string,
-  card: import("./types").ModelCard, source: { w: number; h: number }, preserve: boolean, mask?: string, pads?: OutpaintPads) {
+  card: import("./types").ModelCard, source: { w: number; h: number }, preserve: boolean, mask?: string, pads?: OutpaintPads, markup = false) {
   if (!outputs[0]) throw new Error("模型未返回图片");
   // 先收录原始结果，解码或合成失败也不会丢失已经生成的内容。
   for (const raw of outputs) {
@@ -503,6 +503,7 @@ async function finishResolutionEdit(id: string, op: "inpaint" | "outpaint", src:
   const output = await imageDims(outputs[0]);
   if (!output) throw new Error("无法读取模型输出尺寸，原始输出已收录资产库");
   const plan = editComposePlan(op, preserve, source, output, pads);
+  if (markup) plan.reason = '按标注修改，采用模型原始输出';
   if (op === "inpaint" && preserve && !plan.composited)
     throw new Error(`模型输出 ${output.w}×${output.h} 与原图比例不一致，未合成；原始输出已收录资产库，可手动采用`);
   let result = outputs[0];
@@ -551,7 +552,7 @@ async function applyInpaintInner(id: string) {
     const userPrompt = (me.prompt ?? "").trim();
     const request = await buildInpaintEditRequest(src, me.mask, userPrompt, card, source, me.channel ?? "auto");
     const results = await generateImage(card, { ...request, ...mediaRequest(id) });
-    await finishResolutionEdit(id, "inpaint", src, results, userPrompt || "自然修复", card, source, me.preserveInpaint !== false, me.mask);
+    await finishResolutionEdit(id, "inpaint", src, results, userPrompt || "自然修复", card, source, me.channel !== "markup" && me.preserveInpaint !== false, me.mask, undefined, me.channel === "markup");
     const current = useUi.getState().mediaEdit;
     if (current?.nodeId === id && current.mode === "inpaint" && current.mask === me.mask) useUi.getState().closeMediaEdit();
   } catch (e) {

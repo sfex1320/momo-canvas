@@ -16,6 +16,8 @@ globalThis.fetch = () => { state.networkCalls++; throw Error('禁止真实网络
 const mocks = {
   codexBridge: `export const codexText=async(request,_signal,onEvent)=>{const s=globalThis.__codexKeyOrderTest;s.requests.push(request);const text=s.respond(request);onEvent({delta:text});return {text};};`,
   http: `export const xfetch=()=>{throw Error('禁止HTTP')};export const trimBase=s=>s;export const readErrorBody=()=>'';`,
+  // GIF/SVG 转换由真实浏览器用例覆盖；本桩只保留既有静态参考，不接执行入口。
+  imageUpload: "export const prepareImageReference=async s=>{const lower=s.toLowerCase(),path=lower.split('?')[0].split('#')[0];if(lower.startsWith('data:image/gif')||lower.startsWith('data:image/svg+xml')||path.endsWith('.gif')||path.endsWith('.svg'))throw Error('本用例禁止执行 GIF/SVG 转换');return s;};",
   utils: `export const shrinkForVision=async s=>s;`,
   localLlm: `export const ensureRunningFromCard=()=>{throw Error('禁止启动服务')};export const isLocalGgufCard=()=>false;`,
   ollama: `export const ollamaCompletionDiagnostic=()=>'';export const streamOllamaChat=async(_card,_msgs,opts)=>{globalThis.__codexKeyOrderTest.ollama.push(opts);return {text:'原响应',reasoning:''};};`,

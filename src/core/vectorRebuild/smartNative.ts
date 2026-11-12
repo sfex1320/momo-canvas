@@ -2,6 +2,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import type { AppNode, SmartVectorConfig } from '../types';
 import { fetchBytes } from '../services/assetFiles';
+import { rasterizeImageBytes } from '../imagePixels';
 
 export type SmartVectorResult = {
  svgPath: string; svg: string; width: number; height: number; pathCount: number; shapeCount: number; elapsedMs: number;
@@ -31,8 +32,10 @@ export async function prepareSmartVectorInput(input: string, data: SmartVectorCo
     }
     // 超清节点的最终图带学习型锐化，不适合作为唯一描边依据；优先消费其保结构 guide，
     // 读不到时无声回退当前连线图片，保证矢量节点仍可独立运行。
-    const sourceBytes = (await fetchBytes(input)).bytes;
-    let bytes = sourceBytes;
+    const original = await fetchBytes(input), sourceBytes = original.bytes;
+    const pixels = await rasterizeImageBytes(sourceBytes, original.mime, { maxEdge: 16384, maxMP: 64, rejectOversize: true });
+    const pixelSourceBytes = pixels.bytes;
+    let bytes = pixelSourceBytes;
     let usedGuide = false;
     if (guidePath) {
       try {
@@ -44,16 +47,16 @@ export async function prepareSmartVectorInput(input: string, data: SmartVectorCo
       }
     }
     let preset = data.preset;
-    let autoNote = "";
+    let autoNote = pixels.converted ? ` · ${pixels.converted}` : "";
     if (preset === "auto") {
       preset = upType === "photo" ? "photo" : upType === "illustration" ? "comic" : "poster"; // photo→照片；illustration→漫画锐角；其余→海报
-      autoNote = `（自动:${upType ?? "未知"}→${preset === "photo" ? "照片" : preset === "comic" ? "漫画" : "海报"}）`;
+      autoNote = `（自动:${upType ?? "未知"}→${preset === "photo" ? "照片" : preset === "comic" ? "漫画" : "海报"}）${autoNote}`;
     }
 
-return { bytes, sourceBytes, usedGuide, preset, autoNote, amFlat, amEdge, amJpeg };
+return { bytes, sourceBytes, pixelSourceBytes, usedGuide, preset, autoNote, amFlat, amEdge, amJpeg };
 }
 export function invokeSmartVector(taskId: string, outPath: string, data: SmartVectorConfig, input: Awaited<ReturnType<typeof prepareSmartVectorInput>>, onEvent: unknown): Promise<SmartVectorResult> {
- return invoke('vectorize_image', {taskId, outPath, inputBytes: input.bytes, referenceBytes: input.usedGuide ? input.sourceBytes : null, onEvent, config: {
+ return invoke('vectorize_image', {taskId, outPath, inputBytes: input.bytes, referenceBytes: input.usedGuide ? input.pixelSourceBytes ?? input.sourceBytes : null, onEvent, config: {
  preset: input.preset, colorMode: data.colorMode, hierarchical: data.hierarchical, colorPrecision: data.colorPrecision, filterSpeckle: data.filterSpeckle, pathPrecision: data.pathPrecision, geometry: data.geometry, quality: data.quality ?? 'balanced', flatColors: data.flatColors ?? 12, flatRatio: input.amFlat, edgeDensity: input.amEdge, jpegScore: input.amJpeg,
  }});
 }

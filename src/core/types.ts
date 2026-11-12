@@ -915,6 +915,14 @@ export type ImageGenData = {
   resolution?: string;
   /** GPT Image：质量（auto/high/medium/low） */
   quality?: string;
+  /** GPT Image 2.6：输出格式；缺省 = 静态图片（与旧节点一致）。gif/svg 只在 gptImage26Features 支持时发送 */
+  outputFormat?: "png" | "gif" | "svg";
+  /** GPT Image 2.6 动图：帧数 2–16，缺省按官方默认 9 */
+  gifFrameCount?: number;
+  /** GPT Image 2.6 动图：每帧时长（毫秒，≥20），缺省按官方默认 200 */
+  gifFrameMs?: number;
+  /** GPT Image 2.6：画面复杂度；缺省 = 不发送，由模型按默认（官方说明为 high）处理 */
+  complexity?: "low" | "medium" | "high";
   /** GPT Image / 通用：自定义宽高（同时填写才生效） */
   width?: number;
   height?: number;
@@ -1488,8 +1496,9 @@ export type EcomImageData = {
 
 /** 重绘/扩图的模型通道：
  *  auto = GPT 家族走真蒙版、其余走指令式；mask = 强制真蒙版（images/edits 的 mask 参数，需中转站如实转发）；
- *  instruct = 强制指令式（发原图 + 红色标注图，走普通图生图通道，兼容性最好） */
-export type EditChannel = "auto" | "mask" | "instruct";
+ *  instruct = 强制指令式（发原图 + 红色标注图，走普通图生图通道，兼容性最好）；
+ *  markup = GPT Image 2.5/2.6 标注引导（OpenAI images/edits 的 markup 参数：与原图同尺寸的透明标注 PNG，不带蒙版） */
+export type EditChannel = "auto" | "mask" | "instruct" | "markup";
 
 /** 扩图方向幅度：每边扩展比例（0 = 不扩） */
 export type OutpaintPads = { left: number; right: number; up: number; down: number };
@@ -2522,6 +2531,9 @@ export type AssetGenMeta = {
   aspect?: string;
   resolution?: string;
   quality?: string;
+  /** 生图输出快照；旧资产缺省仍为静态图片。 */
+  outputFormat?: "png" | "gif" | "svg";
+  gifFrameCount?: number; gifFrameMs?: number; complexity?: "low" | "medium" | "high";
   width?: number;
   height?: number;
   lang?: "zh" | "en";

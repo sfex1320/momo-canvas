@@ -20,6 +20,8 @@ import type { BatchEnhanceRequest } from '../canvas/BatchEnhancePopover';
 const BatchEnhancePopover = lazy(() => import('../canvas/BatchEnhancePopover').then(m => ({ default: m.BatchEnhancePopover })));
 import { useZoomPan } from "../../ui/useZoomPan";
 import { ZoomPanImage } from "../../ui/ZoomPanImage";
+import { Thumb } from "../../ui/Thumb";
+import { imageMediaKind, mediaDownloadName } from "../../ui/imageMedia";
 import { ScrubVideoThumb } from "../../ui/VideoThumb";
 import { assetToDataUrl, assetToBlob, assetToBlobUrl, assetUrl, localAssetPath } from "../../core/services/assetFiles";
 import { copyImageToClipboard } from "../../core/services/imageClipboard";
@@ -86,13 +88,13 @@ async function saveAsAsset(item: AssetItem) {
     if (!isTauri) {
       const a = document.createElement("a");
       a.href = assetUrl(item.path);
-      a.download = item.name;
+      a.download = mediaDownloadName(item.name, item.path, item.mime);
       a.click();
       return;
     }
-    const ext = item.path.split(".").pop() ?? "bin";
+    const ext = imageMediaKind(item.path, item.mime) ?? item.path.split(".").pop() ?? "bin";
     const { save } = await import("@tauri-apps/plugin-dialog");
-    const dest = await save({ defaultPath: `${item.name}.${ext}` });
+    const dest = await save({ defaultPath: imageMediaKind(item.path, item.mime) ? mediaDownloadName(item.name, item.path, item.mime) : `${item.name}.${ext}` });
     if (!dest) return;
     const { copyFile } = await import("@tauri-apps/plugin-fs");
     await copyFile(item.path, dest);
@@ -251,6 +253,7 @@ function KindCover({ kind }: { kind: "vector" | "audio" }) {
 }
 
 function AssetThumb({ item }: { item: AssetItem }) {
+  if (imageMediaKind(item.path, item.mime)) return <Thumb src={assetUrl(item.path)} mime={item.mime} thumbnail={item.thumb ? assetUrl(item.thumb) : undefined} alt="" className={imageMediaKind(item.path, item.mime) === "svg" ? "svg-bg" : undefined} />;
   if (item.thumb) return <img src={assetUrl(item.thumb)} alt="" loading="lazy" />;
   if (item.kind === "image") return <img src={assetUrl(item.path)} alt="" loading="lazy" />;
   if (item.kind === "vector") return <KindCover kind="vector" />;
@@ -1808,6 +1811,7 @@ function AssetPreview({
         {item.kind === "image" || item.kind === "vector" ? (
           <ZoomPanImage
             src={url}
+            mime={item.mime}
             alt={item.name}
             zoom={zoom}
             className="ap-zoom-stage"

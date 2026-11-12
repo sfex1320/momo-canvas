@@ -18,7 +18,7 @@ export function imageQualityNotice(card: ModelCard, protocols: CustomProtocol[])
 
 /** Grsai 现有 Banana 卡可共存 GPT；后者使用站点已公开的 OpenAI 图片接口。 */
 export function grsaiGptRoute(card: ModelCard): ModelCard {
-  if (!/^gpt-image-2(?:\.5)?(?:$|-)/i.test(card.model)) return card;
+  if (!/^gpt-image-2(?:\.[56])?(?:$|-)/i.test(card.model)) return card;
   try {
     const url = new URL(card.baseUrl);
     if (!["grsai.dakka.com.cn", "grsaiapi.com", "api.grsai.com", "api.grsai.ai"].includes(url.hostname)) return card;
@@ -37,7 +37,26 @@ export function isGptImageModel(model: string): boolean {
 export function transparentBackgroundSupport(card: Pick<ModelCard, "protocol" | "model">): { supported: boolean; reason?: string } {
   if (card.protocol === "codex") return { supported: false, reason: "Codex 通道无法确认实际模型和透明参数" };
   if (card.protocol !== "openai") return { supported: false, reason: "该协议没有透明背景参数" };
-  if (!/^gpt-image-2\.5(?:$|-)/i.test(card.model)) return { supported: false, reason: "仅 GPT Image 2.5 系列支持透明背景" };
+  if (!/^gpt-image-2\.[56](?:$|-)/i.test(card.model)) return { supported: false, reason: "仅 GPT Image 2.5 / 2.6 系列支持透明背景" };
+  return { supported: true };
+}
+
+/** GPT Image 2.6 系列（官方型号 gpt-image-2.6-flare / gpt-image-2.6-sunburst，兼容中转站同前缀别名）。 */
+export function isGptImage26(model = ""): boolean {
+  return /^gpt[-_]?image[-_]?2\.6(?:$|[-_])/i.test(model);
+}
+
+/** GPT Image 2.6 新增参数（输出 GIF/SVG、复杂度）只在 OpenAI 协议按官方字段发送；Codex 与自定义协议不发送。 */
+export function gptImage26Features(card: Pick<ModelCard, "protocol" | "model">): { gif: boolean; svg: boolean; complexity: boolean; reason?: string } {
+  if (!isGptImage26(card.model)) return { gif: false, svg: false, complexity: false, reason: "仅 GPT Image 2.6 系列支持" };
+  if (card.protocol !== "openai") return { gif: false, svg: false, complexity: false, reason: card.protocol === "codex" ? "Codex 通道无法传递这些参数" : "该协议没有这些参数" };
+  return { gif: true, svg: true, complexity: true };
+}
+
+/** 标注引导编辑（images/edits 的 markup）：官方说明 2.5 与 2.6 系列支持，且只走 OpenAI 协议。 */
+export function gptMarkupSupport(card: Pick<ModelCard, "protocol" | "model">): { supported: boolean; reason?: string } {
+  if (card.protocol !== "openai") return { supported: false, reason: card.protocol === "codex" ? "Codex 通道无法传递标注层" : "该协议没有标注参数" };
+  if (!/^gpt[-_]?image[-_]?2\.[56](?:$|[-_])/i.test(card.model)) return { supported: false, reason: "仅 GPT Image 2.5 / 2.6 系列支持标注引导" };
   return { supported: true };
 }
 
@@ -74,16 +93,16 @@ export const GPT_QUALITIES: { value: string; label: string }[] = [
   { value: "low", label: "低" },
 ];
 
-/** 2.5 的两种型号均支持六档质量；型号与质量是独立参数。 */
+/** 2.5 / 2.6 的 Flare、Sunburst 均支持六档质量；型号与质量是独立参数。 */
 export function gptQualities(model = "") {
-  return /gpt[-_]?image[-_]?2\.5/i.test(model)
+  return /gpt[-_]?image[-_]?2\.[56]/i.test(model)
     ? [GPT_QUALITIES[0], { value: "max", label: "最高" }, { value: "xhigh", label: "精细" }, ...GPT_QUALITIES.slice(1)]
     : GPT_QUALITIES;
 }
 
 export function gptImageVariant(model = "") {
-  if (/gpt[-_]?image[-_]?2\.5.*sunburst/i.test(model)) return "Sunburst · 复杂创作";
-  if (/gpt[-_]?image[-_]?2\.5.*flare/i.test(model)) return "Flare · 快速创作";
+  if (/gpt[-_]?image[-_]?2\.[56].*sunburst/i.test(model)) return "Sunburst · 复杂创作";
+  if (/gpt[-_]?image[-_]?2\.[56].*flare/i.test(model)) return "Flare · 快速创作";
   return "";
 }
 

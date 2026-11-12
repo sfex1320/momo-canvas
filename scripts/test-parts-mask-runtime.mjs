@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {mkdir,writeFile,copyFile} from 'node:fs/promises';
-import {join,resolve} from 'node:path';
+import {join,resolve,relative} from 'node:path';
 import {createServer} from './qa/p13-integ-vite.mjs';
 const require=createRequire(import.meta.url),{chromium}=require(join(process.env.MOMO_QA_NODE_MODULES,'playwright'));
 const root=process.cwd(),cache=resolve(process.env.MOMO_QA_CACHE??'work/build-cache/qa/p10b'),dir=resolve(process.env.MOMO_QA_EVIDENCE??"work/build-cache/qa/test-parts-mask-runtime");await mkdir(cache,{recursive:true});await mkdir(dir,{recursive:true});
@@ -22,7 +22,7 @@ try{
  await server.listen();browser=await chromium.launch({headless:true});const page=await browser.newPage({viewport:{width:1280,height:900}});page.setDefaultTimeout(10000);page.setDefaultNavigationTimeout(180000);page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/*',r=>r.request().url().startsWith(origin+'/')||/^(data:|blob:)/.test(r.request().url())?r.continue():r.abort());
  await page.route('**/src/core/imageGeneration.ts*',r=>r.fulfill({contentType:'text/javascript',body:`export const generateImage=()=>{throw Error('P10b 禁止模型请求');};`}));
- await page.goto(origin+'/work/build-cache/qa/p10b/index.html');await page.waitForFunction(()=>window.qeQA?.seedMasks&&window.qeQA.job());
+ await page.goto(origin+'/'+relative(root,join(cache,'index.html')).replaceAll('\\','/'));await page.waitForFunction(()=>window.qeQA?.seedMasks&&window.qeQA.job());
  const job=()=>page.evaluate(()=>window.qeQA.job()),popup=()=>page.getByRole('dialog',{name:/构件设置/});
  const reset=async()=>{await page.evaluate(()=>window.qeQA.seedMasks());await page.locator('.qe-dialog[data-parts-step="3"] [data-part-id="A"]').waitFor();};
  const open=async(name='面板')=>{await page.getByRole('button',{name:'设置构件：'+name,exact:true}).click();await popup().waitFor();};

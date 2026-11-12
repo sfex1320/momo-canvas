@@ -1,0 +1,53 @@
+import type { ModelCard, ImageGenData } from './types';
+import { gptImage26Features, gptMarkupSupport } from './modelMeta';
+
+export type GptImageOptions = Pick<Partial<ImageGenData>, 'outputFormat' | 'gifFrameCount' | 'gifFrameMs' | 'complexity'> & {
+  n?: number; background?: string; mask?: string; markup?: string; refImages?: string[];
+};
+
+/** 型号切换后保留节点设置，只过滤本次请求；标注和蒙版继续独立校验。 */
+export function filterGptImageOptions<T extends GptImageOptions>(card: Pick<ModelCard, 'protocol' | 'model'>, request: T): { request: T; notice?: string } {
+  if (gptImage26Features(card).gif) return { request };
+  const { outputFormat, gifFrameCount, gifFrameMs, complexity, ...rest } = request;
+  const notice = outputFormat === 'gif' || outputFormat === 'svg'
+    ? '当前型号不支持 ' + outputFormat.toUpperCase() + '，已按静态图片生成'
+    : gifFrameCount !== undefined || gifFrameMs !== undefined || complexity !== undefined
+      ? '当前型号不支持动图或画面复杂度设置，已不发送' : undefined;
+  return { request: rest as T, notice };
+}
+
+/** 能力判断与提交前校验同源；缺省字段不新增请求参数。 */
+export function gptImageOutputOptions(card: Pick<ModelCard, 'protocol' | 'model'>, req: GptImageOptions): Record<string, string | number> {
+  const features = gptImage26Features(card), format = req.outputFormat;
+  if (format !== undefined && !['png', 'gif', 'svg'].includes(format)) throw Error('输出格式无效，请选择 PNG、GIF 或 SVG');
+  if ((format === 'gif' && !features.gif) || (format === 'svg' && !features.svg))
+    throw Error(`无法生成 ${format.toUpperCase()}：${features.reason}`);
+  if ((format === 'gif' || format === 'svg') && req.background === 'transparent')
+    throw Error(`${format.toUpperCase()} 不能同时请求透明背景，请选择 PNG 或关闭透明背景`);
+  if (format === 'gif' && req.mask) throw Error('GIF 不支持蒙版编辑，请移除蒙版或选择 PNG');
+  if (format === 'svg' && (req.n ?? 1) !== 1) throw Error('SVG 每次只支持 1 张，请把数量和并行都设为 1');
+  if (req.markup) {
+    if (req.mask) throw Error('标注引导和蒙版不能同时使用，请只选择一种编辑方式');
+    const support = gptMarkupSupport(card);
+    if (!support.supported) throw Error(`无法使用标注引导编辑：${support.reason}`);
+    if (!req.refImages?.length) throw Error('标注引导编辑必须提供原图');
+    if (!/^data:image\/png;base64,/i.test(req.markup)) throw Error('标注引导需要透明 PNG 图片，请重新绘制标注');
+  }
+  const out: Record<string, string | number> = {};
+  if (features.gif && format) out.output_format = format;
+  if (format === 'gif') {
+    if (req.gifFrameCount !== undefined) {
+      if (!Number.isInteger(req.gifFrameCount) || req.gifFrameCount < 2 || req.gifFrameCount > 16) throw Error('GIF 帧数必须为 2–16 的整数');
+      out.frame_count = req.gifFrameCount;
+    }
+    if (req.gifFrameMs !== undefined) {
+      if (!Number.isFinite(req.gifFrameMs) || req.gifFrameMs < 20) throw Error('GIF 每帧时长至少为 20 毫秒');
+      out.frame_duration_ms = Math.round(req.gifFrameMs / 10) * 10;
+    }
+  }
+  if (features.complexity && req.complexity !== undefined) {
+    if (!['low', 'medium', 'high'].includes(req.complexity)) throw Error('画面复杂度无效，请选择低、中或高');
+    out.complexity = req.complexity;
+  }
+  return out;
+}

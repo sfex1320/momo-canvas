@@ -9,6 +9,8 @@ const {build}=createRequire(require.resolve('vite/package.json'))('esbuild');
 const q={requests:[],response:null};globalThis.__chatQa=q;
 const mocks={
  './http':'export const trimBase=s=>s.replace(/\\/+$/, "");export const readErrorBody=r=>r.text();export async function xfetch(url,init){const q=globalThis.__chatQa;q.requests.push({url,...init});return q.response;}',
+ // GIF/SVG 转换由真实浏览器用例覆盖；本桩只保留既有静态参考，不接执行入口。
+ '../imageUpload': "export const prepareImageReference=async s=>{const lower=s.toLowerCase(),path=lower.split('?')[0].split('#')[0];if(lower.startsWith('data:image/gif')||lower.startsWith('data:image/svg+xml')||path.endsWith('.gif')||path.endsWith('.svg'))throw Error('本用例禁止执行 GIF/SVG 转换');return s;};",
  '../utils':'export const shrinkForVision=async s=>s;',
  '../modelMeta':'export const builtinSearchTools=()=>undefined;export const anthropicWebSearchTools=()=>undefined;',
  './localLlm':'export const isLocalGgufCard=c=>c.protocol==="llamacpp";export const ensureRunningFromCard=async()=>"http://127.0.0.1:18080";',

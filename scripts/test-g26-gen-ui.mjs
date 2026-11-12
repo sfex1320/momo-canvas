@@ -1,0 +1,244 @@
+/** GPT Image 2.6 参数：真实 App 界面，隔离服务请求；不提交模型请求。 */
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { mkdir, writeFile, stat } from 'node:fs/promises';
+import { resolve, join, relative, isAbsolute } from 'node:path';
+import { createServer } from './qa/p13-integ-vite.mjs';
+
+const root = process.cwd();
+const cache = resolve(process.env.MOMO_QA_CACHE ?? 'work/build-cache/g26-ui/params');
+const evidence = resolve(process.env.MOMO_QA_EVIDENCE ?? 'docs/qa/g26/ui/params');
+const phase = process.env.MOMO_QA_PHASE ?? 'after';
+const inside = file => { const rel = relative(root, file); return !isAbsolute(rel) && rel !== '..' && !rel.startsWith('../') && !rel.startsWith('..\\'); };
+for (const path of [cache, evidence]) assert.ok(/^G:[\\/]/i.test(path) && inside(path), '缓存与证据必须在当前 G 盘工作区');
+for (const key of ['TEMP', 'TMP', 'TMPDIR']) process.env[key] = cache;
+await mkdir(cache, { recursive: true }); await mkdir(evidence, { recursive: true });
+const port = Number(process.env.MOMO_QA_PORT);
+assert.ok(Number.isInteger(port) && port >= 1 && port <= 65535, '请提供合法的 MOMO_QA_PORT');
+const origin = 'http://127.0.0.1:' + port;
+const require = createRequire(import.meta.url);
+const { chromium } = require(join(process.env.MOMO_QA_NODE_MODULES ?? 'C:/Users/96311/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules', 'playwright'));
+const checks = [], screenshots = [], errors = [], blockedRequests = [], layouts = [];
+let browser, context, page, requestBoundaryTransforms = 0;
+const server = await createServer({ root, configFile: false, cacheDir: join(cache, 'vite'), logLevel: 'error',
+  esbuild: { jsx: 'automatic' }, optimizeDeps: { entries: ['index.html'] },
+  server: { host: '127.0.0.1', port, strictPort: true, hmr: false, open: false, watch: { ignored: ['**/work/**', '**/docs/**', '**/src-tauri/**'] } },
+  plugins: [{ name: 'g26-gen-offline-request-boundary', enforce: 'pre', transform(source, id) {
+    if (!id.replaceAll('\\', '/').split('?')[0].endsWith('/src/core/services/http.ts')) return;
+    const needle = '): Promise<Response> {\n  const started = performance.now();';
+    const normalized = source.replaceAll('\r\n', '\n');
+    assert.ok(normalized.includes(needle), '离线请求边界必须准确定位，禁止漏掉真实请求');
+    requestBoundaryTransforms++;
+    return normalized.replace(needle, '): Promise<Response> {\n  (window as unknown as { __g26RequestCalls: number }).__g26RequestCalls++;\n  throw new Error("QA：参数测试禁止发起模型请求");\n  const started = performance.now();');
+  } }],
+});
+
+async function frames(count = 4) { await page.evaluate(async count => { for (let i = 0; i < count; i++) await new Promise(resolve => requestAnimationFrame(resolve)); }, count); }
+async function check(name, run) {
+  const started = Date.now();
+  try { const detail = await run(); checks.push({ name, passed: true, elapsedMs: Date.now() - started, ...(detail === undefined ? {} : { detail }) }); console.log('PASS ' + name); }
+  catch (error) { checks.push({ name, passed: false, elapsedMs: Date.now() - started, error: error.stack ?? String(error) }); console.error('FAIL ' + name + ': ' + error.message); }
+}
+const panel = () => page.locator('.image-params-pop');
+const output = () => panel().getByRole('button', { name: '输出', exact: true });
+const complexity = () => panel().getByRole('button', { name: '复杂度', exact: true });
+const data = () => page.evaluate(() => window.__momo.useBoard.getState().nodes.find(n => n.id === 'g26-params').data);
+async function setData(patch) { await page.evaluate(patch => window.__momo.useBoard.getState().updateData('g26-params', patch), patch); await frames(); }
+async function openParams() {
+  if (!await panel().count()) await page.locator('.gen-panel button[title="生成参数"]').click();
+  await panel().waitFor();
+}
+async function select(trigger, label) {
+  await trigger.click();
+  await page.locator('.pop-layer .pop-item').filter({ has: page.locator('.pi-label', { hasText: new RegExp('^' + label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$') }) }).click();
+  await frames();
+}
+async function chooseOutput(label) { await openParams(); await select(output(), label); }
+async function model(key) {
+  await page.keyboard.press('Escape');
+  const picker = page.locator('.gen-panel .model-picker .pop-trigger');
+  await picker.click(); await page.locator('.mp-layer .pop-item').filter({ has: page.locator('.pi-label', { hasText: new RegExp('^' + key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$') }) }).click();
+  await frames(); await openParams();
+}
+async function screenshot(name) {
+  const path = join(evidence, name); await page.screenshot({ path, animations: 'disabled' });
+  screenshots.push({ file: name, bytes: (await stat(path)).size });
+}
+async function geometry(label) {
+  const value = await panel().evaluate(element => {
+    const r = element.getBoundingClientRect();
+    return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height, scrollWidth: element.scrollWidth, clientWidth: element.clientWidth, viewport: { width: innerWidth, height: innerHeight } };
+  });
+  layouts.push({ label, ...value });
+  assert.ok(value.left >= 7 && value.right <= value.viewport.width - 7, '浮层横向必须留在视口内');
+  assert.ok(value.top >= 7 && value.bottom <= value.viewport.height - 7, '浮层纵向必须留在视口内');
+  assert.ok(value.scrollWidth <= value.clientWidth + 1, '浮层不可横向溢出');
+  return value;
+}
+
+try {
+  await server.listen();
+  browser = await chromium.launch({ headless: true, executablePath: process.env.MOMO_QA_CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe',
+    downloadsPath: join(cache, 'downloads'), args: ['--disk-cache-dir=' + join(cache, 'chrome-cache')], env: process.env });
+  context = await browser.newContext({ viewport: { width: 1366, height: 1000 }, serviceWorkers: 'block' });
+  await context.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.origin === origin || ['data:', 'blob:'].includes(url.protocol)) return route.continue();
+    blockedRequests.push({ method: route.request().method(), url: route.request().url() }); return route.abort();
+  });
+  await context.addInitScript(() => {
+    window.__g26RequestCalls = 0;
+    localStorage.clear();
+    localStorage.setItem('momo:settings.json:v4', JSON.stringify({ theme: 'light', codexChatEnabled: false, codexImageEnabled: false, onboarding: { skipped: true }, save: { autoSave: false }, models: { providers: [], defaults: {} } }));
+    localStorage.setItem('momo:boards.json:v1', JSON.stringify({ order: ['g26-ui'], activeId: 'g26-ui', boards: { 'g26-ui': { meta: { id: 'g26-ui', name: 'GPT Image 2.6 · 参数验收', createdAt: 1, updatedAt: 1, viewport: { x: 100, y: 80, zoom: 1 } }, nodes: [], edges: [] } }, archived: {} }));
+    localStorage.setItem('momo:assets.json:v1', JSON.stringify({ items: [], folders: [], trash: [] }));
+  });
+  page = await context.newPage(); page.setDefaultTimeout(5000);
+  page.on('pageerror', error => errors.push(error.stack ?? error.message));
+  await page.goto(origin, { waitUntil: 'domcontentloaded', timeout: 120000 });
+  await page.locator('.react-flow').waitFor({ timeout: 120000 });
+  await page.waitForFunction(() => window.__momo?.useBoard.getState().loaded);
+  await page.evaluate(async () => {
+    const { useSettings } = await import('/src/core/stores/settingsStore.ts');
+    const providers = [
+      { id: 'g26-openai', name: '离线 OpenAI', baseUrl: 'https://example.invalid/v1', apiKey: 'qa-offline', models: { image: { protocol: 'openai', models: ['gpt-image-2.6-flare', 'gpt-image-2.6-sunburst', 'gpt-image-2.5', 'flux-image'] } } },
+      { id: 'g26-custom', name: '离线其他协议', baseUrl: 'https://example.invalid', apiKey: 'qa-offline', models: { image: { protocol: 'custom:qa', models: ['gpt-image-2.6-flare-custom'] } } },
+    ];
+    useSettings.setState(s => ({ settings: { ...s.settings, modelPickerMode: 'flat', models: { providers, defaults: { image: 'g26-openai::gpt-image-2.6-flare' } } } }));
+    window.__momo.useBoard.setState({ nodes: [{ id: 'g26-params', type: 'imageGen', position: { x: 120, y: 100 }, selected: true,
+      data: { prompt: '画一朵缓缓绽放的花', quality: 'auto', count: 3, parallel: 2, status: 'idle', modelId: 'g26-openai::gpt-image-2.6-flare' } }], edges: [] });
+    window.__momo.useUi.setState({ genPanelSuppressed: false, agentOpen: false });
+  });
+  await page.locator('.gen-panel').waitFor(); await openParams();
+
+  await check('2.6 Flare：输出与复杂度入口显示，旧节点默认静态图片/自动且不落盘', async () => {
+    assert.equal(await output().count(), 1, '2.6 必须显示输出控件'); assert.equal(await complexity().count(), 1, '2.6 必须显示复杂度控件');
+    assert.match(await output().innerText(), /静态图片/); assert.match(await complexity().innerText(), /自动/);
+    const d = await data(); assert.equal(d.outputFormat, undefined); assert.equal(d.complexity, undefined);
+    assert.equal(d.gifFrameCount, undefined); assert.equal(d.gifFrameMs, undefined);
+  });
+
+  if (phase !== 'red') {
+    await check('输出与复杂度下拉：所有选项有图标；复杂度自动清除字段', async () => {
+      await output().click(); const options = page.locator('.pop-layer .pop-item').filter({ hasText: /静态图片|动图 GIF|矢量 SVG/ });
+      assert.equal(await options.count(), 3);
+      for (const option of await options.all()) assert.ok(await option.locator('svg').count() >= 1, '输出选项必须有图标');
+      await page.keyboard.press('Escape');
+      await complexity().click();
+      const complexityOptions = page.locator('.pop-layer .pop-item').filter({ has: page.locator('.pi-label', { hasText: /^(自动|低|中|高)$/ }) });
+      assert.equal(await complexityOptions.count(), 4);
+      for (const option of await complexityOptions.all()) assert.ok(await option.locator('svg').count() >= 1, '复杂度选项必须有图标');
+      await page.keyboard.press('Escape');
+      await select(complexity(), '低'); assert.equal((await data()).complexity, 'low');
+      await select(complexity(), '中'); assert.equal((await data()).complexity, 'medium');
+      await select(complexity(), '高'); assert.equal((await data()).complexity, 'high');
+      await select(complexity(), '自动'); assert.equal((await data()).complexity, undefined);
+      const info = panel().getByRole('button', { name: '复杂度说明', exact: true });
+      await info.focus();
+      assert.match(await page.getByRole('tooltip').innerText(), /越高越细致、越慢，不额外收费/);
+      await page.keyboard.press('Escape');
+      await complexity().focus(); await info.hover();
+      assert.match(await page.getByRole('tooltip').innerText(), /越高越细致、越慢，不额外收费/);
+      await page.keyboard.press('Escape');
+    });
+    await check('GIF：默认9帧/200毫秒与1.8秒总时长，权限/蒙版说明可见', async () => {
+      await chooseOutput('动图 GIF');
+      const frame = panel().getByRole('spinbutton', { name: '帧数', exact: true });
+      const ms = panel().getByRole('spinbutton', { name: /每帧时长/ });
+      assert.equal(await frame.inputValue(), '9'); assert.equal(await ms.inputValue(), '200');
+      assert.match(await panel().innerText(), /总时长\s*1\.8\s*秒/);
+      assert.match(await panel().innerText(), /需要账号开通 GIF 预览权限；不支持蒙版/);
+      assert.equal((await data()).outputFormat, 'gif');
+    });
+    await check('GIF：帧数2–16、每帧至少20毫秒，空值不保存成0；总时长随值更新', async () => {
+      const frame = panel().getByRole('spinbutton', { name: '帧数', exact: true });
+      const ms = panel().getByRole('spinbutton', { name: /每帧时长/ });
+      assert.equal(await frame.getAttribute('min'), '2'); assert.equal(await frame.getAttribute('max'), '16');
+      assert.equal(await ms.getAttribute('min'), '20');
+      await frame.fill('1'); await frame.blur(); assert.equal((await data()).gifFrameCount, 2); assert.equal(await frame.inputValue(), '2');
+      await frame.fill('17'); await frame.blur(); assert.equal((await data()).gifFrameCount, 16); assert.equal(await frame.inputValue(), '16');
+      await ms.fill('1'); await ms.blur(); assert.equal((await data()).gifFrameMs, 20); assert.equal(await ms.inputValue(), '20');
+      assert.match(await panel().innerText(), /总时长\s*0\.32\s*秒/);
+      await frame.fill(''); await frame.blur(); assert.equal((await data()).gifFrameCount, 16);
+      await ms.fill(''); await ms.blur(); assert.equal((await data()).gifFrameMs, 20);
+      await frame.fill('9'); await frame.blur(); await ms.fill('200'); await ms.blur();
+      assert.match(await panel().innerText(), /总时长\s*1\.8\s*秒/);
+    });
+    await check('GIF 与 SVG：透明背景禁用并说明，静态图片恢复型号原有能力判断', async () => {
+      await chooseOutput('静态图片');
+      const transparent = panel().getByRole('checkbox', { name: '透明背景', exact: true });
+      const staticDisabled = await transparent.isDisabled();
+      // 此工作区的核心支持表暂只登记2.5；如2.6静态不支持，保持真实能力表，不伪造core结果。
+      await setData({ background: 'transparent' });
+      await chooseOutput('动图 GIF'); assert.equal(await transparent.isDisabled(), true);
+      assert.match(await panel().innerText(), /GIF.*不支持透明背景|不支持透明背景.*GIF/);
+      assert.equal((await data()).background, undefined, '选择GIF需清楚关闭不兼容的透明背景');
+      await chooseOutput('矢量 SVG'); assert.equal(await transparent.isDisabled(), true);
+      assert.match(await panel().innerText(), /SVG.*不支持透明背景|不支持透明背景.*SVG/);
+      await chooseOutput('静态图片'); assert.equal(await transparent.isDisabled(), staticDisabled);
+      return { staticTransparencyDisabledByCurrentCore: staticDisabled };
+    });
+    await check('SVG：数量和并行锁为1，选择和重开旧保存值都统一限制', async () => {
+      await setData({ count: 3, parallel: 2 }); await chooseOutput('矢量 SVG');
+      assert.equal((await data()).count, 1); assert.equal((await data()).parallel, 1);
+      assert.match(await page.locator('.gen-panel').innerText(), /单路\s*·\s*1 张/);
+      assert.match(await panel().innerText(), /SVG.*只能.*1 张|SVG.*每次.*1 张/);
+      assert.equal(await page.locator('.gen-panel button').filter({ hasText: /^\s*[23] 路\s*$/ }).count(), 0);
+      await setData({ count: 4, parallel: 3 });
+      assert.equal((await data()).count, 1); assert.equal((await data()).parallel, 1);
+      await chooseOutput('静态图片');
+      assert.equal(await page.locator('.gen-panel .gd-count .pop-trigger').count(), 2);
+    });
+    await check('2.5/其他家族/非OpenAI协议：隐藏新控件，保留已存参数并说明已不发送', async () => {
+      await chooseOutput('动图 GIF'); await select(complexity(), '高');
+      const snapshot = await data();
+      for (const value of ['gpt-image-2.5', 'flux-image', 'gpt-image-2.6-flare-custom']) {
+        await model(value); assert.equal(await output().count(), 0); assert.equal(await complexity().count(), 0);
+        assert.match(await panel().innerText(), /当前型号不支持，已不发送/);
+        const d = await data(); for (const key of ['outputFormat', 'gifFrameCount', 'gifFrameMs', 'complexity']) assert.equal(d[key], snapshot[key], '换型号不可清除 ' + key);
+      }
+      await model('gpt-image-2.6-sunburst'); assert.equal(await output().count(), 1); assert.match(await output().innerText(), /动图 GIF/); assert.match(await complexity().innerText(), /高/);
+    });
+    await check('老2.5和其他家族节点无新字段时不显示2.6提示', async () => {
+      await setData({ outputFormat: undefined, complexity: undefined, gifFrameCount: undefined, gifFrameMs: undefined });
+      for (const value of ['gpt-image-2.5', 'flux-image']) { await model(value); assert.equal(await output().count(), 0); assert.doesNotMatch(await panel().innerText(), /当前型号不支持，已不发送/); }
+      await model('gpt-image-2.6-flare');
+    });
+    await check('三主题与窄窗口：静态/GIF/SVG参数可操作、浮层无横向溢出并截图', async () => {
+      for (const theme of ['light', 'dark', 'black']) {
+        await page.evaluate(async theme => { const { useSettings } = await import('/src/core/stores/settingsStore.ts'); useSettings.getState().update('theme', theme); }, theme);
+        await frames();
+        for (const [label, suffix] of [['静态图片', 'static'], ['动图 GIF', 'gif'], ['矢量 SVG', 'svg']]) {
+          await chooseOutput(label); await panel().locator('.gpt26-controls').scrollIntoViewIfNeeded(); await frames();
+          await geometry(theme + '-' + suffix); await screenshot('params-' + theme + '-' + suffix + '.png');
+        }
+      }
+      await page.setViewportSize({ width: 1014, height: 551 }); await frames();
+      for (const [label, suffix] of [['静态图片', 'static'], ['动图 GIF', 'gif'], ['矢量 SVG', 'svg']]) {
+        await chooseOutput(label);
+        await panel().evaluate(element => { const controls = element.querySelector('.gpt26-controls'); element.scrollTop += controls.getBoundingClientRect().top - element.getBoundingClientRect().top - 24; });
+        await frames();
+        const visibleControls = await panel().evaluate(element => {
+          const bounds = element.getBoundingClientRect();
+          return [...element.querySelectorAll('.gpt26-controls .pop-trigger,.gpt26-controls input')].map(control => {
+            const r = control.getBoundingClientRect(); return { name: control.getAttribute('aria-label'), visible: r.top >= bounds.top && r.bottom <= bounds.bottom };
+          });
+        });
+        assert.ok(visibleControls.length >= 2 && visibleControls.every(control => control.visible), '窄窗截图必须完整显示新参数控件：' + JSON.stringify(visibleControls));
+        await geometry('narrow-' + suffix); await screenshot('params-narrow-' + suffix + '.png');
+      }
+    });
+    await check('运行时和网络隔离：无页面异常、无模型调用', async () => {
+      assert.deepEqual(errors, []); assert.ok(requestBoundaryTransforms > 0); assert.equal(await page.evaluate(() => window.__g26RequestCalls), 0); assert.deepEqual(blockedRequests, []);
+    });
+  }
+} catch (error) {
+  checks.push({ name: '浏览器夹具初始化或执行', passed: false, error: error.stack ?? String(error) }); console.error(error.stack ?? error);
+} finally {
+  const result = { phase, exitCode: checks.some(c => !c.passed) ? 1 : 0, pass: checks.filter(c => c.passed).length, fail: checks.filter(c => !c.passed).length,
+    checks, screenshots, layouts, errors, blockedRequests, requestBoundaryTransforms, modelCalls: page ? await page.evaluate(() => window.__g26RequestCalls).catch(() => null) : null };
+  await writeFile(join(evidence, phase === 'red' ? 'red-results.json' : 'results.json'), JSON.stringify(result, null, 2));
+  await context?.close(); await browser?.close(); await server.close();
+  console.log(JSON.stringify({ phase, pass: result.pass, fail: result.fail, exitCode: result.exitCode, screenshots: screenshots.length }));
+  process.exitCode = result.exitCode;
+}

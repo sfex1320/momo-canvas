@@ -12,7 +12,7 @@ await page.route('**/qa-image-api/**', async r => {
   await r.fulfill({ json: { data: [{ b64_json: 'YWJj' }], candidates: [{ content: { parts: [{ inline_data: { mime_type: 'image/png', data: 'YWJj' } }] } }] } });
 });
 try {
-  await page.goto('http://[::1]:1430/scripts/qa/image-upload.html');
+  await page.goto(`http://[::1]:${Number(process.env.MOMO_QA_PORT??1430)}/scripts/qa/image-upload.html`);
   await page.getByTestId('image-request-settings').waitFor();
   const results = await page.evaluate(async () => {
     const q = window.uploadQA, checks = [];
@@ -98,7 +98,7 @@ try {
   assert.equal(await page.getByLabel('生图等待时限（秒）').inputValue(), '360');
   assert.equal(await page.getByLabel('单张大小（MB）').inputValue(), '2');
   assert.deepEqual(errors, []);
-  const dir = 'docs/qa/image-upload-20260930';
+  const dir = process.env.MOMO_QA_EVIDENCE??'work/build-cache/qa/image-upload';
   await mkdir(dir, { recursive: true });
   await page.screenshot({ path: `${dir}/settings.png`, fullPage: true });
   await writeFile(`${dir}/results.json`, JSON.stringify({ ...results, settingsPersisted: true, adapters: ['openai', 'gemini'], errors }, null, 2));

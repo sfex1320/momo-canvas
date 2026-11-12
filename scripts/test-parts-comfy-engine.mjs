@@ -13,7 +13,7 @@ const stubs={
  './nodeEdit':`export const nodeMainImage=n=>n?.data.src;`,
  './services/assetFiles':`export const assetUrl=s=>s;export const assetToDataUrl=async s=>s;export const fetchBytes=()=>{throw Error('禁止下载');};`,
  './maskCanvas':`export const loadImg=async()=>({naturalWidth:100,naturalHeight:100});`,
- './imagePixels':`export const imageCanvas=async()=>({width:100,height:100});export const imagePng=async s=>s;`,
+ './imagePixels':`export const imageCanvas=async()=>({width:100,height:100});export const imagePng=async s=>s;export const rasterizeImageBytes=async(bytes,mime)=>{if(mime!=='image/png'||![137,80,78,71,13,10,26,10].every((v,i)=>bytes[i]===v))throw Error('本隔离测试只接收静态PNG，不执行GIF或SVG转换');return{bytes,mime};};`,
  './services/llm':`export const chatStream=()=>{throw Error('禁止对话');};`,
  './imageGeneration':`export const generateImage=async(card,req)=>{globalThis.__w5.cloudRequests.push({card,req});return ['cloud-raw'];};`,
  './pricing':`export const estimateCost=()=>{globalThis.__w5.costCalls++;return 2;};`,

@@ -29,6 +29,9 @@ Object.assign(q, {
   useUi:{getState:()=>({addGallery:noop})}, usePromptHist:{getState:()=>({record:noop})},
   useUsage:{getState:()=>({record:noop})}, budgetGate:()=>q.gate ?? {}, estimateCost:()=>1,
   brandPrompt:(_id,p)=>p, imageFamily:()=> 'gpt', familyMaxCount:()=>4,
+  // GPT Image 2.6 能力判断：测试模型不是 2.6，新参数一律不发送（与真实 filterGptImageOptions 对非 2.6 的结果一致）。
+  grsaiGptRoute:c=>c, gptImage26Features:()=>({gif:false,svg:false,complexity:false,reason:'测试模型不是 GPT Image 2.6'}),
+  filterGptImageOptions:()=>({request:{}}), gptImageOutputOptions:()=>({}), imageResultDimensions:()=>null, isSvgImageResult:()=>false,
   prepareVideoReferenceImages:async images=>[...images],
   videoFamily:()=> 'generic', videoMeta:()=>({aspects:['16:9'],defaultDuration:'5',defaultResolution:'720p'}),
   errMsg:e=>e instanceof Error?e.message:String(e), isTauri:false, uid:()=> 'generated-id',
@@ -59,6 +62,9 @@ try {
       const src=await readFile(a.importer,'utf8');
       const matched=[...src.matchAll(/import\s+(?:type\s+)?\{([^}]+)\}\s+from\s+["']([^"']+)["']/g)].find(m=>m[2]===a.path);
       const names=matched?.[1].split(',').map(s=>s.trim()).filter(s=>s&&!s.startsWith('type ')).map(s=>s.split(/\s+as\s+/)[0]) ?? [];
+      // 运行时 `const {a,b}=await import('./x')` 也要给出同名替身，否则动态导入只拿到静态 import 的名字。
+      const dynamic=[...src.matchAll(/\{\s*((?:[\w$]+(?:\s*:\s*[\w$]+)?\s*,\s*)*[\w$]+(?:\s*:\s*[\w$]+)?)\s*,?\s*\}\s*=\s*await\s+import\(\s*["']([^"']+)["']\s*\)/g)].filter(m=>m[2]===a.path).flatMap(m=>m[1].split(',').map(s=>s.trim().split(/\s*:\s*/)[0]).filter(Boolean));
+      for(const name of dynamic)if(!names.includes(name))names.push(name);
       return {path:a.path,namespace:'mock',pluginData:names};
     });
     b.onLoad({filter:/.*/,namespace:'mock'},a=>({contents:a.pluginData.map(n=>`export const ${n}=globalThis.__canvasRunnerQA.${n} ?? (()=>{});`).join('\n'),loader:'js'}));

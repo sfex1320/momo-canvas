@@ -213,6 +213,8 @@ const boundary = {
   "vectorRebuild/structuredText":"export const structuredTextAvailability=async()=>({ready:false,lamaReady:false,fonts:[],message:\"本隔离用例不启用真字体\"});export async function prepareStructuredTextForRun(_pixels,_source,config){if(config?.textMode===\"font\")throw Error(\"本隔离用例禁止真字体任务\");return{};}export const recognizeStructuredText=async()=>{throw Error(\"本隔离用例禁止OCR\");};export const prepareStructuredTextInput=recognizeStructuredText;",
   'stores/boardStore': 'export const useBoard={getState:()=>globalThis.__execution.board.getState(),subscribe:fn=>globalThis.__execution.board.subscribe(fn)};',
   'stores/uiStore': 'export const toast=()=>{};export const pushError=()=>{};export const useUi={getState:()=>({})};',
+  // 本用例不接视觉模型；新参考预处理入口与旧 shrinkForVision 一样调用即拒绝。
+  'imageUpload': 'export const prepareImageReference=()=>{throw Error("本隔离用例禁止视觉参考转换")};',
   'utils': 'export const isTauri=true;export const errMsg=e=>e instanceof Error?e.message:String(e);export const uid=()=>crypto.randomUUID();export const parseJsonLoose=JSON.parse;export const toDataUrl=()=>{throw Error("未授权图片转换");};export const shrinkForVision=toDataUrl;',
   'nodeImages': 'export const nodeMainImage=node=>node?.data.src;',
   'services/posterLocal': 'export const posterFonts=async()=>{globalThis.__execution.fontCalls++;return[];};export const recognizePoster=async()=>{throw Error("本用例不得调用OCR");};',

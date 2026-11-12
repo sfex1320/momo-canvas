@@ -21,6 +21,9 @@ export const IcAspect = ({ratio,...p}: IconProps & {ratio: string}) => {
   return <I {...p}><rect x={(24-width)/2} y={(24-height)/2} width={width} height={height} rx="2"/>{!w || !h ? <path d="m9 12 2 2 4-4"/> : null}</I>;
 };
 export const IcInfo = (p: IconProps) => <I {...p}><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v1"/></I>;
+/** 动图与标注引导：原创逐帧画面、圈画笔迹轮廓。 */
+export const IcGif = (p: IconProps) => <I {...p}><path d="M7 3h12a2 2 0 0 1 2 2v12M4 6h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z"/><path d="m8 10 6 3.5L8 17v-7Z"/></I>;
+export const IcMarkup = (p: IconProps) => <I {...p}><path d="M14 5C9 1 2 5 3 11s8 9 13 5M6 11c2-3 5-3 7-2m1 5 5-8 3 2-5 8-4 2 1-4Z"/></I>;
 export const IcChip = (p: IconProps) => <I {...p}><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4m6-4v4M9 18v4m6-4v4M2 9h4m-4 6h4m12-6h4m-4 6h4M10 10h4v4h-4Z"/></I>;
 export const IcPoster = (p: IconProps) => <I {...p}><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 10h5M8 17l3-4 2 2 3-3v5Z"/></I>;
 export const IcInk = (p: IconProps) => <I {...p}><path d="m12 3 7 9-7 9-7-9 7-9ZM12 3v8"/><circle cx="12" cy="13" r="2"/></I>;
