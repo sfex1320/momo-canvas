@@ -844,7 +844,7 @@ export async function runImageGen(id: string, policy?: CanvasRunnerPolicy) {
     const { filterGptImageOptions, gptImageOutputOptions } = await import('./gptImageOptions');
     const routedCard = grsaiGptRoute(card);
     const { request: imageOptions, notice: imageOptionsNotice } = filterGptImageOptions(routedCard, {
-      outputFormat: data.outputFormat, gifFrameCount: data.gifFrameCount, gifFrameMs: data.gifFrameMs, complexity: data.complexity,
+      outputFormat: data.outputFormat, gifFrameCount: data.gifFrameCount, gifFrameMs: data.gifFrameMs, gifSize: data.gifSize, svgModel: data.svgModel, svgReasoning: data.svgReasoning, complexity: data.complexity,
     });
     gptImageOutputOptions(routedCard, { ...imageOptions, background: data.background, n: data.count, refImages: images });
     if (imageOptions.outputFormat === 'svg' && (data.parallel ?? 1) !== 1) throw Error('SVG 每次只支持 1 张，请把数量和并行都设为 1');
@@ -875,17 +875,18 @@ export async function runImageGen(id: string, policy?: CanvasRunnerPolicy) {
       const codexScope=codexRecovery?await codexRecovery.captureCodexRecoveryScope(id):undefined;
       let codexOriginals:Parameters<NonNullable<import('./services/imageGen').ImageGenReq['onCodexOriginalResult']>>[0]|undefined;
       const family = imageFamily(c);
+      const { request: requestImageOptions, notice: requestImageNotice } = filterGptImageOptions(grsaiGptRoute(c), imageOptions);
+      const autoGif = requestImageOptions.outputFormat === 'gif' && requestImageOptions.gifSize !== 'inherit';
       const dir = sizeDirectives[sizeDirectives.length - 1];
-      const first = !dir && images.length && isAutoImageSize(data) ? await imageDims(images[0]) : null;
-      let { size, aspect } = resolveImageSize(c, data, first, !dir && !!images.length);
-      if (dir) {
+      const first = !autoGif && !dir && images.length && isAutoImageSize(data) ? await imageDims(images[0]) : null;
+      let { size, aspect } = autoGif ? { size: 'auto', aspect: undefined } : resolveImageSize(c, data, first, !dir && !!images.length);
+      if (dir && !autoGif) {
         const o = applySizeDirective(dir, family, data.resolution);
         if (o.aspect) aspect = o.aspect;
         if (o.size) size = o.size;
       }
       const parallel = Math.max(1, Math.min(3, Math.round(data.parallel ?? 1)));
       if(c.protocol==="codex"&&(parallel>1||data.count>1))throw Error("Codex 会员通道请设置单路、每次 1 张，避免重复扣用额度");
-      const { request: requestImageOptions, notice: requestImageNotice } = filterGptImageOptions(grsaiGptRoute(c), imageOptions);
       const req: import("./services/imageGen").ImageGenReq = {
         background: data.background,
         ...requestImageOptions,
@@ -922,7 +923,7 @@ export async function runImageGen(id: string, policy?: CanvasRunnerPolicy) {
               prompt, model: c.name, nodeId: id, boardId: ledger.owner.boardId, durationMs: Date.now() - t0,
               agentRun: { runId: ledger.owner.runId, taskId: ledger.owner.taskId, attemptId: ledger.owner.attemptId, inputAssetIds: [...(ledger.inputAssetIds ?? [])], version: ledger.owner.revision },
               group: { groupId: 'agentgen-' + ledger.owner.attemptId, groupLabel: prompt, groupKind: 'generation', groupSlot: requestId + ':' + (offset + index) },
-              gen: { nodeKind: 'imageGen', prompt: (data.prompt ?? '').trim() || prompt, modelId: modelKey(c.id, c.model), size: data.size, aspect: data.aspect, resolution: data.resolution, quality: data.quality, outputFormat: data.outputFormat, gifFrameCount: data.gifFrameCount, gifFrameMs: data.gifFrameMs, complexity: data.complexity, width: data.width, height: data.height, lang: data.lang, creativity: data.creativity, seed: data.seed, negative: data.negative?.trim() || undefined },
+              gen: { nodeKind: 'imageGen', prompt: (data.prompt ?? '').trim() || prompt, modelId: modelKey(c.id, c.model), size: data.size, aspect: data.aspect, resolution: data.resolution, quality: data.quality, outputFormat: data.outputFormat, gifFrameCount: data.gifFrameCount, gifFrameMs: data.gifFrameMs, gifSize: data.gifSize, svgModel: data.svgModel, svgReasoning: data.svgReasoning, complexity: data.complexity, width: data.width, height: data.height, lang: data.lang, creativity: data.creativity, seed: data.seed, negative: data.negative?.trim() || undefined },
             }, () => ({ assetId, assertCurrent: () => ledger.assertReceiptOwner(requestId) })));
             if (!asset) throw Error('本笔图片图库保存未完成，保留原响应待核对');
             requestAssets.push(asset);ids.push(asset.id);requestAssetIds.set(requestId, [...ids]);
@@ -952,7 +953,7 @@ export async function runImageGen(id: string, policy?: CanvasRunnerPolicy) {
           const intrinsic = imageResultDimensions(src), svg = isSvgImageResult(src);
           const [actual, alpha] = await Promise.all([
             svg ? intrinsic : intrinsic ?? imageDims(src),
-            data.background === "transparent" ? import('./imageAlpha').then(m => m.imageAlpha(src)) : null,
+            data.background === "transparent" ? import('./imageAlpha').then(m => m.imageAlpha(src, 250)) : null,
           ]);
           return {
             ...requestSpec, actual, notice: [...resultNotices, svg && !actual ? '矢量，无固定像素尺寸' : imageSizeNotice(requestSpec.requestedSize, actual, requestSpec.requestedResolution)].filter(Boolean).join('；') || undefined,
@@ -1002,7 +1003,7 @@ export async function runImageGen(id: string, policy?: CanvasRunnerPolicy) {
         width: data.width, height: data.height, count: data.count, parallel: data.parallel,
         creativity: data.creativity, seed: data.seed, negative: data.negative, lang: data.lang,
         background: data.background,
-        outputFormat: data.outputFormat, gifFrameCount: data.gifFrameCount, gifFrameMs: data.gifFrameMs, complexity: data.complexity,
+        outputFormat: data.outputFormat, gifFrameCount: data.gifFrameCount, gifFrameMs: data.gifFrameMs, gifSize: data.gifSize, svgModel: data.svgModel, svgReasoning: data.svgReasoning, complexity: data.complexity,
         resultDiagnostics: diagnostics,
       },
       results,
@@ -1027,7 +1028,7 @@ export async function runImageGen(id: string, policy?: CanvasRunnerPolicy) {
         aspect: data.aspect,
         resolution: data.resolution,
         quality: data.quality,
-        outputFormat: data.outputFormat, gifFrameCount: data.gifFrameCount, gifFrameMs: data.gifFrameMs, complexity: data.complexity,
+        outputFormat: data.outputFormat, gifFrameCount: data.gifFrameCount, gifFrameMs: data.gifFrameMs, gifSize: data.gifSize, svgModel: data.svgModel, svgReasoning: data.svgReasoning, complexity: data.complexity,
         width: data.width,
         height: data.height,
         lang: data.lang,

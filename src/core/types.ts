@@ -919,8 +919,13 @@ export type ImageGenData = {
   outputFormat?: "png" | "gif" | "svg";
   /** GPT Image 2.6 动图：帧数 2–16，缺省按官方默认 9 */
   gifFrameCount?: number;
-  /** GPT Image 2.6 动图：每帧时长（毫秒，≥20），缺省按官方默认 200 */
+  /** GPT Image 2.6 动图：每帧时长（毫秒，20–2000），缺省按官方默认 200 */
   gifFrameMs?: number;
+  /** GIF 单帧尺寸：缺省自动；inherit 沿用节点尺寸。 */
+  gifSize?: "auto" | "inherit";
+  /** SVG 作者文本模型；缺省不指定，由账号默认处理。 */
+  svgModel?: string;
+  svgReasoning?: "none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
   /** GPT Image 2.6：画面复杂度；缺省 = 不发送，由模型按默认（官方说明为 high）处理 */
   complexity?: "low" | "medium" | "high";
   /** GPT Image / 通用：自定义宽高（同时填写才生效） */
@@ -2534,6 +2539,9 @@ export type AssetGenMeta = {
   /** 生图输出快照；旧资产缺省仍为静态图片。 */
   outputFormat?: "png" | "gif" | "svg";
   gifFrameCount?: number; gifFrameMs?: number; complexity?: "low" | "medium" | "high";
+  gifSize?: ImageGenData["gifSize"];
+  svgModel?: string;
+  svgReasoning?: ImageGenData["svgReasoning"];
   width?: number;
   height?: number;
   lang?: "zh" | "en";

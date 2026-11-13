@@ -45,23 +45,33 @@ const applyBody = ts.transpileModule(inpaint.getText(ast), { compilerOptions: { 
 const browserCode = String.raw`
 import { buildInpaintEditRequest, buildOutpaintEditRequest } from './src/core/paidImageEditCore';
 import { readImagePixels, pixelsPng } from './src/core/imagePixels';
-import { maskCoverage } from './src/core/maskCanvas';
+import { maskCoverage, maskToMarkup } from './src/core/maskCanvas';
 import { imageDims } from './src/core/imageInfo';
+import { imageAlpha } from './src/core/imageAlpha';
 globalThis.markupQA={done:false,checks:0};const qa=globalThis.markupQA;
 const ok=(v,name)=>{if(!v)throw Error(name);qa.checks++;};
 const card=(model,protocol='openai')=>({id:'offline',name:'离线模型',model,protocol,role:'image',baseUrl:'https://offline.invalid',apiKey:'offline'});
 (async()=>{try{
  const w=96,h=64,raw=new Uint8ClampedArray(w*h*4);for(let i=0;i<raw.length;i+=4){raw[i]=20;raw[i+1]=70;raw[i+2]=180;raw[i+3]=255;}
  const src=await pixelsPng({width:w,height:h,data:raw}),maskData=new Uint8ClampedArray(w*h*4);
- for(let y=16;y<48;y++)for(let x=24;x<72;x++){const i=(y*w+x)*4;maskData[i]=maskData[i+1]=maskData[i+2]=maskData[i+3]=255;}
+ for(let y=16;y<48;y++)for(let x=54;x<86;x++){const i=(y*w+x)*4;maskData[i]=maskData[i+1]=maskData[i+2]=maskData[i+3]=255;}
  const mask=await pixelsPng({width:w,height:h,data:maskData});
  for(const model of ['gpt-image-2.5-flare','gpt-image-2.6-flare','gpt-image-2.6-sunburst']){
   const req=await buildInpaintEditRequest(src,mask,'把红色圈内的杯子改为蓝色',card(model),{w,h},'markup');
   ok(req.markup?.startsWith('data:image/png;base64,'),'真实PNG标注层');ok(req.refImages?.length===1&&req.refImages[0]===src&&!req.mask,'只传原图与markup，不带mask');
   ok(req.prompt.includes('按图上标注修改'),'提示词指明标注引导');const pixels=await readImagePixels(req.markup);ok(pixels.width===w&&pixels.height===h,'标注与原图同尺寸');
   let transparent=0,painted=0;
-  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=(y*w+x)*4,inside=x>=24&&x<72&&y>=16&&y<48;if(!inside){ok(pixels.data[i+3]===0,'笔迹外完全透明');transparent++;}else{ok(pixels.data[i+3]===255,'笔迹区域保留Alpha');ok(pixels.data[i]>200&&pixels.data[i+1]<100&&pixels.data[i+2]<150,'白色蒙版转换为显示层红色笔迹');painted++;}}
-  ok(transparent>0&&painted>0,'既有笔迹也有透明像素');
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+   const i=(y*w+x)*4,alpha=pixels.data[i+3];
+   if(alpha===0){transparent++;continue;}
+   ok(alpha===255&&pixels.data[i]===255&&pixels.data[i+1]===0&&pixels.data[i+2]===0,'轮廓为不透明红色');painted++;
+   const distance=Math.min(Math.abs(x-54),Math.abs(x-85),Math.abs(y-16),Math.abs(y-47));
+   ok(x>=51&&x<=88&&y>=13&&y<=50&&distance<=3,'描边紧贴右侧涂抹边界，不镜像、不移位');
+  }
+  ok(pixels.data[(32*w+70)*4+3]===0,'选区内部透明，保留目标可见');
+  ok(pixels.data[(32*w+54)*4+3]===255&&pixels.data[(16*w+70)*4+3]===255,'水平和垂直外轮廓均保留');
+  ok(pixels.data[(32*w+26)*4+3]===0,'左侧镜像位置没有标注');
+  ok(painted>300&&painted<650&&transparent>0,'4px外轮廓有完整厚度且不填满选区');
  }
  for(const c of [card('gpt-image-2'),card('gpt-image-2.6-flare','codex'),card('gpt-image-2.6-flare','gemini'),card('gpt-image-2.6-flare','custom:relay')]){
   let error='';try{await buildInpaintEditRequest(src,mask,'修改',c,{w,h},'markup');}catch(e){error=String(e);}ok(/标注/.test(error),'不支持的型号或协议中文报错');
@@ -69,6 +79,27 @@ const card=(model,protocol='openai')=>({id:'offline',name:'离线模型',model,p
  for(const invalid of [new Uint8ClampedArray(w*h*4),new Uint8ClampedArray(w*h*4).fill(255)]){
   let error='';try{await buildInpaintEditRequest(src,await pixelsPng({width:w,height:h,data:invalid}),'修改',card('gpt-image-2.6-flare'),{w,h},'markup');}catch(e){error=String(e);}ok(/透明|标注|笔迹/.test(error),'空白或无透明像素的标注层拒绝');
  }
+ // 已画成圆圈的输入只保留外轮廓，内圈不能再盖住目标。
+ const ring=maskData.slice();for(let y=22;y<42;y++)for(let x=60;x<80;x++)ring[(y*w+x)*4+3]=0;
+ const ringReq=await buildInpaintEditRequest(src,await pixelsPng({width:w,height:h,data:ring}),'修改',card('gpt-image-2.6-flare'),{w,h},'markup');
+ const ringPixels=await readImagePixels(ringReq.markup);ok(ringPixels.data[(32*w+60)*4+3]===0,'圈画的内缘也保持透明');
+ const bigWidth=1000,bigHeight=600,bigMask=new Uint8ClampedArray(bigWidth*bigHeight*4);
+ for(let y=150;y<450;y++)for(let x=600;x<900;x++)bigMask[(y*bigWidth+x)*4+3]=255;
+ const bigOutline=await readImagePixels(await maskToMarkup(await pixelsPng({width:bigWidth,height:bigHeight,data:bigMask}),bigWidth,bigHeight));
+ let leftWidth=0,rightWidth=0;for(let x=590;x<610;x++)if(bigOutline.data[(300*bigWidth+x)*4+3]===255)leftWidth++;for(let x=890;x<910;x++)if(bigOutline.data[(300*bigWidth+x)*4+3]===255)rightWidth++;
+ ok(leftWidth===6&&rightWidth===6,'长边1000像素时描边为0.6%即6像素，位置不变');
+ ok(bigOutline.data[(300*bigWidth+750)*4+3]===0,'大图目标内部透明');
+ const real='__REAL_ALPHA_PNG__';
+ const legacy=await imageAlpha(real),diagnostic=await imageAlpha(real,250);
+ qa.alpha={legacy,diagnostic};ok(legacy?.transparentFraction===1,'默认Alpha规则保持原有行为');
+ const realPixels=await readImagePixels(real);let zero=0,under250=0;
+ for(let i=3;i<realPixels.data.length;i+=4){if(realPixels.data[i]===0)zero++;if(realPixels.data[i]<250)under250++;}
+ const total=realPixels.width*realPixels.height;qa.alpha.fullResolution={fullyTransparent:zero/total,under250:under250/total};
+ ok(zero/total>.44&&zero/total<.445,'真实PNG完全透明像素约44%');
+ ok(diagnostic?.hasAlpha&&Math.abs(diagnostic.transparentFraction-under250/total)<.001,'诊断与全尺寸Alpha<250独立统计误差小于0.1个百分点，不能报100%');
+ const thresholdPixels=new Uint8ClampedArray([0,0,0,249,0,0,0,250,0,0,0,254,0,0,0,255]);
+ const thresholdPng=await pixelsPng({width:4,height:1,data:thresholdPixels});
+ ok((await imageAlpha(thresholdPng,250)).transparentFraction===.25,'诊断严格按Alpha<250统计');
  const regular=await buildInpaintEditRequest(src,mask,'只改选区',card('gpt-image-2.5'),{w,h},'auto');ok(regular.mask&&!regular.markup&&regular.refImages.length===1,'旧蒙版通道不变');
  const oldOut=await buildOutpaintEditRequest(src,{left:0,right:.5,up:0,down:0},'扩展',card('gpt-image-2.5'),{w:1024,h:1024},'instruct');
  const newOut=await buildOutpaintEditRequest(src,{left:0,right:.5,up:0,down:0},'扩展',card('gpt-image-2.6-flare'),{w:1024,h:1024},'instruct');ok(newOut.size===oldOut.size,'2.6扩图沿用2.5尺寸规则');
@@ -80,10 +111,10 @@ const card=(model,protocol='openai')=>({id:'offline',name:'离线模型',model,p
  me={...me,channel:'mask'};await applyInpaintInner('n');ok(finish?.[7]===true,'蒙版通道仍遵守保持原图设置');
  qa.done=true;
 }catch(e){qa.error=e.stack??String(e);qa.done=true;}})();
-`.replace('__APPLY_INPAINT__', applyBody);
+`.replace('__APPLY_INPAINT__', applyBody).replace('__REAL_ALPHA_PNG__', 'data:image/png;base64,' + (await fs.readFile(path.join(root, 'work/build-cache/g26-fixtures/g26-transparent.png'))).toString('base64'));
 const browserBundle = await build({ stdin: { contents: browserCode, resolveDir: root, sourcefile: 'gpt26-markup-browser.ts', loader: 'ts' }, bundle: true, platform: 'browser', format: 'iife', write: false, logLevel: 'silent' });
 const { chromium } = require(path.join(process.env.MOMO_QA_NODE_MODULES ?? 'C:/Users/96311/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules', 'playwright'));
-const browser = await chromium.launch({ headless: true, executablePath: process.env.MOMO_QA_CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe' });
+const browser = await chromium.launch({ headless: true, executablePath: process.env.MOMO_QA_CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe', downloadsPath: path.join(cache, 'downloads'), args: ['--disk-cache-dir=' + path.join(cache, 'chrome-cache')] });
 try{
  const page=await browser.newPage(),errors=[],external=[];page.on('pageerror',e=>errors.push(String(e)));await page.route('**/*',route=>{external.push(route.request().url());return route.abort();});
  await page.setContent('<!doctype html><meta charset="utf-8">');await page.addScriptTag({content:browserBundle.outputFiles[0].text});await page.waitForFunction(()=>globalThis.markupQA?.done,{timeout:45000});

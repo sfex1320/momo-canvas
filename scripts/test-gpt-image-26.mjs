@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 
 const root = process.cwd(), core = path.join(root, 'src/core');
-const taskTemp = path.join(root, 'work/build-cache/g26-core');
+const taskTemp = path.resolve(process.env.MOMO_QA_CACHE ?? path.join(root, 'work/build-cache/g26-core'));
 for (const key of ['TEMP', 'TMP', 'TMPDIR']) process.env[key] = taskTemp;
 await fs.mkdir(taskTemp, { recursive: true });
 if (process.env.MOMO_QA_PORT !== undefined) {
@@ -83,8 +83,48 @@ await test('型号前缀识别、能力只在 OpenAI 开启，其他系列保持
 await test('2.6 GIF generations 正确发送字段并将时长按 10ms 取整', async () => {
   await api.generateImage(card(), request({ outputFormat: 'gif', gifFrameCount: 6, gifFrameMs: 137, complexity: 'medium' }));
   assert.equal(q.calls.length, 1);assert.match(q.calls[0].url, /\/images\/generations$/);
-  assert.equal(q.calls[0].init.body, '{"model":"gpt-image-2.6-flare","prompt":"隔离录制测试","n":1,"size":"1024x1024","output_format":"gif","frame_count":6,"frame_duration_ms":140,"complexity":"medium"}');
+  assert.equal(q.calls[0].init.body, '{"model":"gpt-image-2.6-flare","prompt":"隔离录制测试","n":1,"size":"auto","output_format":"gif","frame_count":6,"frame_duration_ms":140,"complexity":"medium"}');
   assert.equal(jsonBody().response_format, undefined);
+});
+await test('GIF 单帧默认和显式自动发送 auto，沿用时才发送节点尺寸（两种端点）', async () => {
+  for (const refImages of [undefined, [image]]) for (const gifSize of [undefined, 'auto', 'inherit']) {
+    reset();const specs = [];
+    await api.generateImage(card(), request({ outputFormat: 'gif', gifSize, refImages, size: '512x512', onRequestSpec: s => specs.push(s) }));
+    assert.equal(q.calls.length, 1);
+    const sent = q.calls[0].init.body, expected = gifSize === 'inherit' ? '512x512' : 'auto';
+    assert.equal(sent instanceof FormData ? sent.get('size') : JSON.parse(sent).size, expected);
+    assert.equal(specs.at(-1).requestedSize, expected, '尺寸诊断必须使用实际发送的单帧尺寸');
+  }
+});
+await test('GIF 自动单帧不受静态图的旧尺寸约束', async () => {
+  await api.generateImage(card(), request({ outputFormat: 'gif', size: '16x9000' }));assert.equal(jsonBody().size, 'auto');
+});
+await test('SVG 作者模型与全部推理强度只在 SVG generations 发送，缺省不注入', async () => {
+  for (const svgReasoning of [undefined, 'none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']) {
+    reset();await api.generateImage(card(), request({ outputFormat: 'svg', svgModel: ' custom-author ', svgReasoning }));
+    assert.deepEqual(jsonBody().svg, { model: 'custom-author', ...(svgReasoning ? { reasoning: { effort: svgReasoning } } : {}) });
+  }
+  for (const svgModel of [undefined, '', '   ']) {
+    reset();await api.generateImage(card(), request({ outputFormat: 'svg', svgModel, svgReasoning: 'high' }));assert.equal(jsonBody().svg, undefined);
+  }
+  for (const outputFormat of ['png', 'gif']) {
+    reset();await api.generateImage(card(), request({ outputFormat, svgModel: 'gpt-6.1-terra', svgReasoning: 'high' }));assert.equal(jsonBody().svg, undefined);
+  }
+});
+await test('SVG 参考图在上传和 HTTP 之前拒绝', async () => {
+  await rejectWithoutSend(card(), { outputFormat: 'svg', refImages: [image], svgModel: 'gpt-6.1-terra', upload: {} }, /SVG 只能文字生成，不能带参考图：请断开上游图片，或改用静态图片\/GIF/);
+});
+await test('GIF/SVG 两条真实 400 翻译为可操作中文，保留原 code 且只有一笔提交', async () => {
+  q.queue = [{ status: 400, body: { error: { message: "No supported sheet fits 4 GIF frames at size '1024x1024'. Invalid size '4096x2048'. The longest edge must be less than or equal to 3840. Invalid size '2048x4096'.", param: 'size', code: 'invalid_value' } } }];
+  await assert.rejects(api.generateImage(card(), request({ outputFormat: 'gif', gifSize: 'inherit', gifFrameCount: 4 })), e => {
+    assert.match(e.message, /动图的 4 帧要拼成一张总图，当前单帧 1024×1024 放不下（长边不能超过 3840）。请改用『自动』单帧尺寸、把单帧调到 512×512 左右，或减少帧数/);
+    assert.match(e.message, /code=invalid_value/);assert.match(e.message, /No supported sheet fits/);return true;
+  });assert.equal(q.calls.length, 1);
+  reset();q.queue = [{ status: 400, body: { error: { message: "SVG generation requires 'svg.model'.", param: 'svg.model', code: 'missing_required_parameter' } } }];
+  await assert.rejects(api.generateImage(card(), request({ outputFormat: 'svg' })), e => {
+    assert.match(e.message, /当前账号要求指定 SVG 生成模型：请在参数里填写『SVG 生成模型』（例如 gpt-6.1-terra）/);
+    assert.match(e.message, /code=missing_required_parameter/);assert.match(e.message, /SVG generation requires/);return true;
+  });assert.equal(q.calls.length, 1);
 });
 await test('2.6 SVG generations 保留 n=1，未指定新字段时不注入默认值', async () => {
   await api.generateImage(card('gpt-image-2.6-sunburst'), request({ outputFormat: 'svg', n: 1 }));
@@ -139,14 +179,14 @@ await test('旧节点、2.5 与其他型号的 JSON/multipart 与快照录制逐
   }
 });
 await test('2.5 及其他型号忽略仅 2.6 可用的复杂度和帧设置，Codex/自定义协议不携带新字段', async () => {
-  const ignored = { outputFormat: 'png', gifFrameCount: 7, gifFrameMs: 120, complexity: 'low' };
+  const ignored = { outputFormat: 'png', gifFrameCount: 7, gifFrameMs: 120, gifSize: 'inherit', svgModel: 'gpt-6.1-terra', svgReasoning: 'high', complexity: 'low' };
   for (const c of [card('gpt-image-2.5-flare'), card('legacy-extra-fields')]) {
     reset();await baseline.generateImage(c, request());const before = await recordedBody(q.calls[0]);
     reset();await api.generateImage(c, request(ignored));assert.deepEqual(await recordedBody(q.calls[0]), before);
   }
   for (const protocol of ['codex', 'custom:fixture']) {
     reset();await api.generateImage(card(undefined, protocol), request(ignored));const sent = protocol === 'codex' ? q.codexCalls[0] : q.customCalls[0].vars;
-    assert(sent);for (const key of ['outputFormat', 'gifFrameCount', 'gifFrameMs', 'complexity', 'markup', 'output_format', 'frame_count', 'frame_duration_ms']) assert.equal(sent[key], undefined, `${protocol} ${key}`);
+    assert(sent);for (const key of ['outputFormat', 'gifFrameCount', 'gifFrameMs', 'gifSize', 'svgModel', 'svgReasoning', 'svg', 'complexity', 'markup', 'output_format', 'frame_count', 'frame_duration_ms']) assert.equal(sent[key], undefined, `${protocol} ${key}`);
     assert.equal(q.calls.length, 0);
   }
 });
@@ -156,10 +196,15 @@ await test('GIF/SVG 与透明背景互斥、GIF 不接受蒙版、SVG 数量超�
   await rejectWithoutSend(card(), { outputFormat: 'gif', refImages: [image], mask: image, upload: {} }, /蒙版|GIF/);
   await rejectWithoutSend(card(), { outputFormat: 'svg', n: 2 }, /1|一张|数量/);
 });
-await test('GIF 帧数 2–16 且为整数、每帧至少 20ms，边界合法', async () => {
+await test('GIF 帧数 2–16 且为整数、每帧 20–2000ms，边界合法', async () => {
   for (const gifFrameCount of [1, 17, 2.5, NaN, Infinity]) await rejectWithoutSend(card(), { outputFormat: 'gif', gifFrameCount }, /帧|2|16/);
-  for (const gifFrameMs of [0, 19, NaN, Infinity]) await rejectWithoutSend(card(), { outputFormat: 'gif', gifFrameMs }, /20|时长|每帧/);
+  for (const gifFrameMs of [0, 19, 2001, NaN, Infinity]) await rejectWithoutSend(card(), { outputFormat: 'gif', gifFrameMs }, /20|时长|每帧/);
   for (const gifFrameCount of [2, 16]) { reset();await api.generateImage(card(), request({ outputFormat: 'gif', gifFrameCount, gifFrameMs: 20 }));assert.equal(q.calls.length, 1);assert.equal(jsonBody().frame_count, gifFrameCount); }
+});
+await test('GIF 时长上界 2000ms 合法，非法尺寸与推理值零提交', async () => {
+  await api.generateImage(card(), request({ outputFormat: 'gif', gifFrameMs: 2000 }));assert.equal(jsonBody().frame_duration_ms, 2000);
+  await rejectWithoutSend(card(), { outputFormat: 'gif', gifSize: 'invalid' }, /单帧尺寸/);
+  await rejectWithoutSend(card(), { outputFormat: 'svg', svgModel: 'gpt-6.1-terra', svgReasoning: 'invalid' }, /推理强度/);
 });
 await test('切换不支持的型号或协议后忽略残留 GIF/SVG 设置，保留原始输入并说明静态生成', async () => {
   for (const c of [card('gpt-image-2.5-flare'), card('gpt-image-2'), card('seedream-4'), card(undefined, 'codex'), card(undefined, 'custom:fixture'), card(undefined, 'gemini')]) {

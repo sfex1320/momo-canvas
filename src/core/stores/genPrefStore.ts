@@ -26,6 +26,7 @@ export type GenPrefKind = "imageGen" | "videoGen" | "audioGen";
 const OPTIONAL_PREF_KEYS = new Set([
   "modelId", "chatModelId", "imageModelId",
   "aspect", "resolution", "quality", "lang",
+  "svgModel", "svgReasoning", "gifSize",
   "creativity", "parallel", "width", "height", "negative",
   "duration", "audio", "useTail", "refMode", "voice",
   "templateId", "variantId",

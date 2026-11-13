@@ -49,6 +49,7 @@ import { errMsg } from "../../core/utils";
 import { GenPromptBar } from "./GenPromptBar";
 import { useGenPref, type GenTierPreset } from "../../core/stores/genPrefStore";
 import { Thumb } from "../../ui/Thumb";
+import { SVG_REFERENCE_ERROR } from "../../core/gptImageOptions";
 import { GptImage26Controls } from "../../ui/GptImage26Controls";
 import { imageTierToParams, TIER_DESC, TIER_LABEL, videoTierToParams } from "../../core/tierMap";
 import { imageMultiplicityPatch, imageTierControl } from "../../core/imageTierControls";
@@ -716,6 +717,7 @@ export function GenConfigPanel() {
       <GenPromptBar
         nodeId={selId}
         kind="imageGen"
+        disabledReason={isSvg && refCount > 0 ? SVG_REFERENCE_ERROR : undefined}
         toolbar={
           <>
             <ModelPicker role="image" value={d.modelId} onChange={(v) => patch({ modelId: v,...((v??models.defaults.image)?.startsWith("codex-membership")?{count:1,parallel:1}:{}) })} up />
@@ -795,7 +797,7 @@ export function GenConfigPanel() {
                       </button>
                     ))}
                   </div> : null}
-                  <GptImage26Controls data={d} card={image26Card} patch={patch} />
+                  <GptImage26Controls key={selId} data={d} card={image26Card} patch={patch} hasReferenceImages={refCount > 0} />
                   {transparentControl}
                   <details className="gp-custom-size">
                   <summary>自定义尺寸<span>{!d.aspect&&d.width&&d.height?"使用中":"手动调整宽高或比例"}</span><IcChevronD size={13}/></summary>
@@ -889,7 +891,7 @@ export function GenConfigPanel() {
                   </div>
                 </>
               )}
-              {family !== "gpt" ? <GptImage26Controls data={d} card={image26Card} patch={patch} /> : null}
+              {family !== "gpt" ? <GptImage26Controls key={selId} data={d} card={image26Card} patch={patch} hasReferenceImages={refCount > 0} /> : null}
               {family !== "gpt" && (transparentSupport.supported || d.background) ? transparentControl : null}
               {refCount > 0 ? (
                 <>

@@ -763,7 +763,7 @@ function InpaintBar({ id }: { id: string }) {
         {running ? <IcLoading size={13} /> : <IcCheck size={14} />}
         {running ? "重绘中" : "重绘"}
       </button>
-      {markup ? <span className="ne-edit-hint ne-channel-hint" role="status">在图上圈画或标注要改的地方，模型按标注修改（不使用蒙版）</span> : null}
+      {markup ? <span className="ne-edit-hint ne-channel-hint" role="status">在要改的东西周围圈一圈，模型按圈出的位置修改</span> : null}
       {channelNotice ? <span className="ne-edit-hint ne-channel-hint" role="status">{channelNotice}</span> : null}
     </div>
   );

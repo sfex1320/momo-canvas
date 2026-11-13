@@ -60,6 +60,9 @@ export type ImageGenReq = {
   outputFormat?: "png" | "gif" | "svg";
   gifFrameCount?: number;
   gifFrameMs?: number;
+  gifSize?: import('../types').ImageGenData['gifSize'];
+  svgModel?: string;
+  svgReasoning?: import('../types').ImageGenData['svgReasoning'];
   complexity?: "low" | "medium" | "high";
   /** 响应格式冲突与参考图转换说明，随本次结果保存。 */
   onResultNotice?: (notice: string) => void;
@@ -235,7 +238,7 @@ async function parseImageResponse(resp: Response, ctx: { base: string; headers: 
 }
 
 /** 保留服务端关键字段，避免把整个 JSON 错误体塞进界面。 */
-function openAIImageError(label: string, status: number, body: string, outputFormat?: ImageGenReq["outputFormat"]): Error {
+function openAIImageError(label: string, status: number, body: string, req: ImageGenReq, size: string): Error {
   let message = body, param = '', code = '';
   try {
     const parsed = JSON.parse(body), error = parsed?.error ?? parsed;
@@ -246,11 +249,17 @@ function openAIImageError(label: string, status: number, body: string, outputFor
       code = typeof error.code === 'string' ? error.code : '';
     }
   } catch { /* 非 JSON 响应沿用文本，仍需限长。 */ }
+  const outputFormat = req.outputFormat;
   const reason = param === 'size' || code === 'invalid_size' ? ' 尺寸无效' : '';
   const permission = (status === 403 || /(?:preview|access|permission|enable|allowlist|权限|预览)/i.test(message)) && /^(gif|svg)$/.test(outputFormat ?? '')
     ? '当前账号未开通 ' + outputFormat!.toUpperCase() + (outputFormat === 'gif' ? ' 预览' : '') + '权限。' : '';
+  const help = status === 400 && code === 'missing_required_parameter' && param === 'svg.model'
+    ? '当前账号要求指定 SVG 生成模型：请在参数里填写『SVG 生成模型』（例如 gpt-6.1-terra）。'
+    : status === 400 && /No supported sheet fits/i.test(message)
+      ? `动图的 ${req.gifFrameCount ?? 9} 帧要拼成一张总图，当前单帧 ${size.replace(/x/i, '×')} 放不下（长边不能超过 3840）。请改用『自动』单帧尺寸、把单帧调到 512×512 左右，或减少帧数。`
+      : '';
   const details = [param && `param=${param}`, code && `code=${code}`].filter(Boolean).join(' · ');
-  return Error(compactError(`${label}（${status}${reason}）：${details ? `[${details}] ` : ''}${permission}${message}`));
+  return Error(compactError(`${label}（${status}${reason}）：${details ? `[${details}] ` : ''}${help}${permission}${message}`));
 }
 
 async function genOpenAI(card: ModelCard, req: ImageGenReq): Promise<string[]> {
@@ -260,7 +269,7 @@ async function genOpenAI(card: ModelCard, req: ImageGenReq): Promise<string[]> {
   const headers: Record<string, string> = card.apiKey ? { Authorization: `Bearer ${card.apiKey}` } : {};
   // 中转站常以 OpenAI 兼容协议提供 Nano Banana/Gemini 生图：此时上游只给了 aspect/resolution
   // （这两个字段只有原生 gemini 协议会读），必须在这里折算成 WxH，否则一律回落 1024x1024 出方图
-  let size = req.size || card.size;
+  let size = req.outputFormat === 'gif' && req.gifSize !== 'inherit' ? 'auto' : req.size || card.size;
   if (!size && req.aspect && req.aspect !== "auto") {
     const s = gptSize(req.aspect, req.resolution ?? "1K");
     if (s) size = `${s.w}x${s.h}`;
@@ -280,7 +289,7 @@ async function genOpenAI(card: ModelCard, req: ImageGenReq): Promise<string[]> {
     fd.append("model", card.model);
     fd.append("prompt", req.prompt);
     fd.append("n", String(n));
-    if (size !== "auto") fd.append("size", size);
+    if (size !== "auto" || req.outputFormat === "gif") fd.append("size", size);
     if (req.quality && req.quality !== "auto") fd.append("quality", req.quality);
     if (req.background) fd.append("background", req.background);
     if (req.background === "transparent") fd.append("output_format", "png");
@@ -304,13 +313,13 @@ async function genOpenAI(card: ModelCard, req: ImageGenReq): Promise<string[]> {
         const bytes = refs.reduce((n, d) => n + Math.floor((d.length - d.indexOf(",") - 1) * 0.75), 0);
         throw new Error(bodyTooLargeHint(`参考图共 ${refs.length} 张、约 ${(bytes / 1024 / 1024).toFixed(1)} MB`));
       }
-      throw openAIImageError('图生图请求失败', resp.status, await timedBody(req, resp, () => resp.text().catch(() => '')), req.outputFormat);
+      throw openAIImageError('图生图请求失败', resp.status, await timedBody(req, resp, () => resp.text().catch(() => '')), req, size);
     }
     return parseImageResponse(resp, { base, headers, signal: req.signal,card,req });
   }
 
   const body: Record<string, unknown> = { model: card.model, prompt: req.prompt, n };
-  if (size !== "auto") body.size = size;
+  if (size !== "auto" || req.outputFormat === "gif") body.size = size;
   if (req.quality && req.quality !== "auto") body.quality = req.quality;
   if (req.background) body.background = req.background;
   if (req.background === "transparent") body.output_format = "png";
@@ -345,7 +354,7 @@ async function genOpenAI(card: ModelCard, req: ImageGenReq): Promise<string[]> {
   }
   if (!resp.ok) {
     if (resp.status === 413) throw new Error(bodyTooLargeHint());
-    throw openAIImageError('生图请求失败', resp.status, errorBody ?? await timedBody(req, resp, () => resp.text().catch(() => '')), req.outputFormat);
+    throw openAIImageError('生图请求失败', resp.status, errorBody ?? await timedBody(req, resp, () => resp.text().catch(() => '')), req, size);
   }
   return parseImageResponse(resp, { base, headers, signal: req.signal,card,req });
 }
@@ -503,7 +512,7 @@ async function prepareImageRequest(card:ModelCard,req:ImageGenReq,assertCurrent:
   if(req.operation==="edit" && !req.refImages?.length)throw Error("编辑图片必须提供原图");
   assertCurrent();
   // 编辑工具与画布共用自动尺寸语义；不把 auto 留给服务商猜测。
-  if (req.refImages?.length && (!req.size || req.size === 'auto') && (!req.aspect || req.aspect === 'auto')) {
+  if (!(req.outputFormat === 'gif' && req.gifSize !== 'inherit') && req.refImages?.length && (!req.size || req.size === 'auto') && (!req.aspect || req.aspect === 'auto')) {
     req.signal?.throwIfAborted();
     const first = await imageDims(req.refImages[0]);
     assertCurrent();

@@ -69,7 +69,12 @@ async function geometry(label) {
     const r = element.getBoundingClientRect();
     return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height, scrollWidth: element.scrollWidth, clientWidth: element.clientWidth, viewport: { width: innerWidth, height: innerHeight } };
   });
-  layouts.push({ label, ...value });
+  const fields = await panel().evaluate(element => [...element.querySelectorAll('.gpt26-frames label')].map(label => {
+    const bounds = label.getBoundingClientRect(), control = label.querySelector('.pop-wrap,input').getBoundingClientRect();
+    return { name: label.textContent, left: control.left, right: control.right, fieldLeft: bounds.left, fieldRight: bounds.right };
+  }));
+  for (const field of fields) assert.ok(field.left >= field.fieldLeft - 1 && field.right <= field.fieldRight + 1, 'GIF 控件不能越过本列遮挡邻项：' + JSON.stringify(field));
+  layouts.push({ label, ...value, fields });
   assert.ok(value.left >= 7 && value.right <= value.viewport.width - 7, '浮层横向必须留在视口内');
   assert.ok(value.top >= 7 && value.bottom <= value.viewport.height - 7, '浮层纵向必须留在视口内');
   assert.ok(value.scrollWidth <= value.clientWidth + 1, '浮层不可横向溢出');
@@ -150,11 +155,12 @@ try {
       assert.match(await panel().innerText(), /需要账号开通 GIF 预览权限；不支持蒙版/);
       assert.equal((await data()).outputFormat, 'gif');
     });
-    await check('GIF：帧数2–16、每帧至少20毫秒，空值不保存成0；总时长随值更新', async () => {
+    await check('GIF：帧数2–16、每帧20–2000毫秒，空值不保存成0；总时长随值更新', async () => {
       const frame = panel().getByRole('spinbutton', { name: '帧数', exact: true });
       const ms = panel().getByRole('spinbutton', { name: /每帧时长/ });
       assert.equal(await frame.getAttribute('min'), '2'); assert.equal(await frame.getAttribute('max'), '16');
-      assert.equal(await ms.getAttribute('min'), '20');
+      assert.equal(await ms.getAttribute('min'), '20'); assert.equal(await ms.getAttribute('max'), '2000');
+      await ms.fill('2001'); await ms.blur(); assert.equal((await data()).gifFrameMs, 2000); assert.equal(await ms.inputValue(), '2000');
       await frame.fill('1'); await frame.blur(); assert.equal((await data()).gifFrameCount, 2); assert.equal(await frame.inputValue(), '2');
       await frame.fill('17'); await frame.blur(); assert.equal((await data()).gifFrameCount, 16); assert.equal(await frame.inputValue(), '16');
       await ms.fill('1'); await ms.blur(); assert.equal((await data()).gifFrameMs, 20); assert.equal(await ms.inputValue(), '20');
@@ -163,6 +169,15 @@ try {
       await ms.fill(''); await ms.blur(); assert.equal((await data()).gifFrameMs, 20);
       await frame.fill('9'); await frame.blur(); await ms.fill('200'); await ms.blur();
       assert.match(await panel().innerText(), /总时长\s*1\.8\s*秒/);
+    });
+    await check('GIF 单帧尺寸默认自动、可沿用上方尺寸，选项带图标且解释总图上限', async () => {
+      const size = panel().getByRole('button', { name: '单帧尺寸', exact: true });
+      assert.match(await size.innerText(), /自动（推荐）/);assert.equal((await data()).gifSize, undefined);
+      await size.click();const options = page.locator('.pop-layer .pop-item');assert.equal(await options.count(), 2);
+      for (const option of await options.all()) assert.ok(await option.locator('svg').count());await page.keyboard.press('Escape');
+      await select(size, '沿用上方尺寸');assert.equal((await data()).gifSize, 'inherit');
+      await select(size, '自动（推荐）');assert.equal((await data()).gifSize, 'auto');
+      assert.match(await panel().innerText(), /帧会拼成一张总图，总图长边不超过 3840；帧数越多，可用单帧越小/);
     });
     await check('GIF 与 SVG：透明背景禁用并说明，静态图片恢复型号原有能力判断', async () => {
       await chooseOutput('静态图片');
@@ -189,6 +204,44 @@ try {
       await chooseOutput('静态图片');
       assert.equal(await page.locator('.gen-panel .gd-count .pop-trigger').count(), 2);
     });
+    await check('SVG 生成模型和推理强度：选项带图标，自定义型号与自动清除可保存', async () => {
+      await chooseOutput('矢量 SVG');
+      const model = panel().getByRole('button', { name: 'SVG 生成模型', exact: true });
+      const reasoning = panel().getByRole('button', { name: '推理强度', exact: true });
+      assert.match(await model.innerText(), /不指定/);assert.match(await reasoning.innerText(), /自动/);
+      await model.click();const options = page.locator('.pop-layer .pop-item');assert.equal(await options.count(), 5);
+      for (const option of await options.all()) assert.ok(await option.locator('svg').count());
+      assert.doesNotMatch((await options.allTextContents()).join(' '), /astra/);await page.keyboard.press('Escape');
+      for (const value of ['gpt-6.1-terra', 'gpt-6.1-sol', 'gpt-6-luna']) { await select(model, value);assert.equal((await data()).svgModel, value); }
+      for (const [label, value] of [['低','low'],['中','medium'],['高','high'],['自动',undefined]]) { await select(reasoning, label);assert.equal((await data()).svgReasoning, value); }
+      await select(model, '自定义…');const custom = panel().getByRole('textbox', { name: '自定义 SVG 生成模型', exact: true });
+      await custom.fill('o3');await custom.blur();assert.equal((await data()).svgModel, 'o3');await screenshot('params-svg-custom.png');
+      await select(model, '不指定');assert.equal((await data()).svgModel, undefined);assert.equal(await custom.count(), 0);
+      assert.match(await panel().innerText(), /部分账号必须指定；由该文本模型编写 SVG，按其用量另计费/);
+    });
+    await check('SVG 上游图片禁用发送并解释，断开后恢复；固定参考图同样拦截', async () => {
+      const message = 'SVG 只能文字生成，不能带参考图：请断开上游图片，或改用静态图片/GIF';
+      await page.evaluate(async () => {
+        const { pixelsPng } = await import('/src/core/imagePixels.ts');
+        const src = await pixelsPng({ width: 1, height: 1, data: new Uint8ClampedArray([20,70,180,255]) });
+        window.__g26Ref = src;
+        window.__momo.useBoard.setState(s => ({ nodes: [...s.nodes, { id: 'g26-ref', type: 'image', position: { x: 10, y: 10 }, data: { src, status: 'done' } }], edges: [{ id: 'g26-ref-edge', source: 'g26-ref', target: 'g26-params' }] }));
+      });await frames();
+      assert.equal(await page.locator('.gen-panel .gd-send').isDisabled(), true);assert.ok((await panel().innerText()).includes(message));
+      assert.equal(await page.locator('.gen-panel .gd-send').getAttribute('title'), message);await panel().locator('.gpt26-controls').scrollIntoViewIfNeeded();await screenshot('params-svg-reference-blocked.png');
+      await page.evaluate(() => window.__momo.useBoard.setState({ edges: [] }));await frames();
+      assert.equal(await page.locator('.gen-panel .gd-send').isDisabled(), false);assert.ok(!(await panel().innerText()).includes(message));
+      await setData({ referenceImages: [await page.evaluate(() => window.__g26Ref)] });
+      assert.equal(await page.locator('.gen-panel .gd-send').isDisabled(), true);assert.ok((await panel().innerText()).includes(message));
+      await chooseOutput('静态图片');assert.equal(await page.locator('.gen-panel .gd-send').isDisabled(), false);
+      await setData({ referenceImages: undefined });
+    });
+    await check('SVG 模型与推理强度沿用上次设置，新节点默认值可恢复', async () => {
+      await chooseOutput('矢量 SVG');await select(panel().getByRole('button', { name: 'SVG 生成模型', exact: true }), 'gpt-6.1-terra');
+      await select(panel().getByRole('button', { name: '推理强度', exact: true }), '高');
+      const prefs = await page.evaluate(async () => { const { genPrefFor } = await import('/src/core/stores/genPrefStore.ts');return genPrefFor('imageGen'); });
+      assert.equal(prefs.svgModel, 'gpt-6.1-terra');assert.equal(prefs.svgReasoning, 'high');
+    });
     await check('2.5/其他家族/非OpenAI协议：隐藏新控件，保留已存参数并说明已不发送', async () => {
       await chooseOutput('动图 GIF'); await select(complexity(), '高');
       const snapshot = await data();
@@ -200,7 +253,7 @@ try {
       await model('gpt-image-2.6-sunburst'); assert.equal(await output().count(), 1); assert.match(await output().innerText(), /动图 GIF/); assert.match(await complexity().innerText(), /高/);
     });
     await check('老2.5和其他家族节点无新字段时不显示2.6提示', async () => {
-      await setData({ outputFormat: undefined, complexity: undefined, gifFrameCount: undefined, gifFrameMs: undefined });
+      await setData({ outputFormat: undefined, complexity: undefined, gifFrameCount: undefined, gifFrameMs: undefined, gifSize: undefined, svgModel: undefined, svgReasoning: undefined });
       for (const value of ['gpt-image-2.5', 'flux-image']) { await model(value); assert.equal(await output().count(), 0); assert.doesNotMatch(await panel().innerText(), /当前型号不支持，已不发送/); }
       await model('gpt-image-2.6-flare');
     });

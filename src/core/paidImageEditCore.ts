@@ -9,7 +9,7 @@ export async function buildInpaintEditRequest(src: string, maskPng: string, prom
   if (channel === 'markup') {
     const support = gptMarkupSupport(card);
     if (!support.supported) throw Error('无法使用标注引导：' + support.reason);
-    return { prompt: '按图上标注修改。红色笔迹只用于指示修改，完成后去掉标注。' + (prompt.trim() ? '\n' + prompt.trim() : ''), refImages: [src], markup: await maskToMarkup(maskPng, source.w, source.h), n: 1, size: 'auto' };
+    return { prompt: '按图上标注修改。红色轮廓圈出要改的东西，圈内透明以便看清目标，完成后去掉标注。' + (prompt.trim() ? '\n' + prompt.trim() : ''), refImages: [src], markup: await maskToMarkup(maskPng, source.w, source.h), n: 1, size: 'auto' };
   }
   const family = imageFamily(card), useMask = channel === 'mask' || channel === 'auto' && family === 'gpt';
   if (channel === 'mask' && card.protocol === 'gemini') throw Error('Gemini 协议没有蒙版参数：请把通道切成「指令式」，或换 OpenAI 协议的绘画模型');

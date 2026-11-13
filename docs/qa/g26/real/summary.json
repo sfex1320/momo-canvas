@@ -1,0 +1,74 @@
+{
+  "date": "2026-11-12",
+  "how": "调试实例（tauri dev，配置 work/build-cache/g26-real/tauri.dev-15024.json）按操作流程：设置更新模型列表 → 新建画布「G26验收」→ 添加坞「生成图像」→ 模型选择器选 OPENAI · gpt-image-2.6-flare → 参数浮层 → 底栏提示词与发送；标注引导走 编辑 → 局部重绘",
+  "provider": "OPENAI（api.openai.com，OpenAI 协议）",
+  "runs": [
+    {
+      "step": "设置 · GPT Image 型号维护 · 更新模型列表",
+      "result": "通过",
+      "detail": "OPENAI 同步 gpt-image-2.6-flare、gpt-image-2.6-sunburst（apimart、grsai 也列出 2.6；造梦者AI、momo 目录不可用）"
+    },
+    {
+      "step": "静态图 · 2.6 Flare · 复杂度低 · 质量低 · 1024²",
+      "result": "通过",
+      "seconds": 7.1,
+      "output": "PNG 1024×1024"
+    },
+    {
+      "step": "GIF · 4 帧×250ms · 带参考图（edits）· 单帧 1024²",
+      "result": "400，不收费",
+      "error": "No supported sheet fits 4 GIF frames at size '1024x1024'（总图长边不能超过 3840）"
+    },
+    {
+      "step": "GIF · 同上 · 单帧 512²",
+      "result": "通过",
+      "seconds": 20,
+      "output": "GIF89a 512×512，4 帧，每帧 250ms，逐帧解码确认在动（闭眼→眯眼抖耳→睁眼）",
+      "note": "edits 支持 GIF 得到证实"
+    },
+    {
+      "step": "SVG · 带参考图（edits）",
+      "result": "400，不收费",
+      "error": "SVG generation requires 'svg.model'；官方指南另写明 edits 不支持 SVG"
+    },
+    {
+      "step": "透明背景 · 2.6 Flare · 1024²",
+      "result": "通过",
+      "seconds": 6.4,
+      "output": "PNG，背景真透明；完全透明 44.1%，主体 Alpha=254（非 255），MOMO 诊断误报透明占比 100%"
+    },
+    {
+      "step": "标注引导 · 局部重绘 · 2.6 Flare",
+      "result": "请求成功、效果不对",
+      "seconds": 22,
+      "output": "1024²，采用模型原始输出；圈右侧耳机罩，模型改了左侧那只。MOMO 标注层方向核对正确；原因是标注把目标整块盖住"
+    }
+  ],
+  "paidRequests": 7,
+  "freeRejected": 2,
+  "afterFix": [
+    {
+      "step": "SVG · 纯文生图 · SVG 生成模型 gpt-6.1-terra",
+      "result": "通过",
+      "seconds": 64,
+      "output": "image/svg+xml，viewBox 1024，35 条 path，无脚本，中文 title/desc 正常（g26-cat.svg）"
+    },
+    {
+      "step": "GIF · 4 帧 · 单帧尺寸自动 · 以 SVG 结果为参考（edits）",
+      "result": "通过",
+      "seconds": 11,
+      "output": "请求 size=auto，接口选 512×512；结果说明「SVG 已栅格化为 PNG」；4 帧连贯（g26-gif-auto-sheet.png）"
+    },
+    {
+      "step": "标注引导 · 轮廓标注 · 圈右侧耳机罩",
+      "result": "通过",
+      "seconds": 14,
+      "output": "标注层只有一圈红色轮廓（g26-markup-layer.png）；模型把圈出的耳机罩改成粉色（g26-markup2-result.png）"
+    },
+    {
+      "step": "透明占比诊断（不再请求，重算）",
+      "result": "修正",
+      "output": "苹果图 100% → 45.8%"
+    }
+  ]
+}

@@ -30,24 +30,53 @@ export async function maskToOpenAiMask(maskPng: string, w: number, h: number): P
   return c.toDataURL("image/png");
 }
 
-/** 蒙版 → 透明红色笔迹层，沿用编辑器显示的笔迹颜色；标注不充当重绘范围。 */
+/** 蒙版 → 不透明红色外轮廓，内部透明，让被圈出的目标保持可见。 */
 export async function maskToMarkup(maskPng: string, w: number, h: number): Promise<string> {
   const mask = await loadImg(maskPng);
   const [c, ctx] = canvasOf(w, h);
   ctx.drawImage(mask, 0, 0, c.width, c.height);
-  const pixels = ctx.getImageData(0, 0, c.width, c.height);
-  let hasStroke = false, hasTransparent = false;
-  for (let i = 0; i < pixels.data.length; i += 4) {
-    const alpha = pixels.data[i + 3];
-    if (alpha < 255) hasTransparent = true;
-    if (alpha > 0) {
-      hasStroke = true;
-      pixels.data[i] = 255;pixels.data[i + 1] = 51;pixels.data[i + 2] = 85;
-    } else pixels.data[i] = pixels.data[i + 1] = pixels.data[i + 2] = 0;
+  const { width, height } = c, count = width * height;
+  const pixels = ctx.getImageData(0, 0, width, height);
+  const painted = new Uint8Array(count), outside = new Uint8Array(count), queue = new Int32Array(count);
+  let paintedCount = 0, head = 0, tail = 0;
+  for (let p = 0; p < count; p++) if (pixels.data[p * 4 + 3] > 24) { painted[p] = 1; paintedCount++; }
+  if (!paintedCount) throw Error('标注是空的：请先在图片上圈出要改的东西');
+  if (paintedCount === count) throw Error('标注层必须含透明区域：请擦除笔迹外的部分后再试');
+  const visit = (p: number) => {
+    if (painted[p] || outside[p]) return;
+    outside[p] = 1;queue[tail++] = p;
+  };
+  for (let x = 0; x < width; x++) { visit(x);visit((height - 1) * width + x); }
+  for (let y = 0; y < height; y++) { visit(y * width);visit(y * width + width - 1); }
+  // 只描与画面外部连通的边界；圈画或选区内的孔洞不额外描边。
+  while (head < tail) {
+    const p = queue[head++], x = p % width;
+    if (x > 0) visit(p - 1);
+    if (x + 1 < width) visit(p + 1);
+    if (p >= width) visit(p - width);
+    if (p + width < count) visit(p + width);
   }
-  if (!hasStroke) throw Error('标注是空的：请先在图片上画出修改笔迹');
-  if (!hasTransparent) throw Error('标注层必须含透明区域：请擦除笔迹外的部分后再试');
-  ctx.putImageData(pixels, 0, 0);
+  ctx.clearRect(0, 0, width, height);
+  ctx.beginPath();
+  const edge = (x: number, y: number, dx: number, dy: number) => { ctx.moveTo(x, y);ctx.lineTo(x + dx, y + dy); };
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    const p = y * width + x;
+    if (outside[p]) continue;
+    if (x === 0 || outside[p - 1]) edge(x, y, 0, 1);
+    if (x + 1 === width || outside[p + 1]) edge(x + 1, y, 0, 1);
+    if (y === 0 || outside[p - width]) edge(x, y, 1, 0);
+    if (y + 1 === height || outside[p + width]) edge(x, y + 1, 1, 0);
+  }
+  ctx.strokeStyle = '#ff0000';
+  ctx.lineWidth = Math.max(4, Math.max(width, height) * .006);
+  ctx.lineCap = ctx.lineJoin = 'round';
+  ctx.stroke();
+  const outline = ctx.getImageData(0, 0, width, height);
+  for (let i = 0; i < outline.data.length; i += 4) {
+    const visible = outline.data[i + 3] >= 128;
+    outline.data[i] = visible ? 255 : 0;outline.data[i + 1] = outline.data[i + 2] = 0;outline.data[i + 3] = visible ? 255 : 0;
+  }
+  ctx.putImageData(outline, 0, 0);
   return c.toDataURL('image/png');
 }
 

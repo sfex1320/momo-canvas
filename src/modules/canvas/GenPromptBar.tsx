@@ -18,6 +18,7 @@ export function GenPromptBar({
   kind,
   toolbar,
   trailing,
+  disabledReason,
 }: {
   nodeId: string;
   kind: "imageGen" | "videoGen" | "audioGen";
@@ -25,6 +26,8 @@ export function GenPromptBar({
   toolbar?: ReactNode;
   /** 底部工具栏右侧、发送按钮之前的 chips（如数量） */
   trailing?: ReactNode;
+  /** 当前输入无法提交时，禁用发送并显示具体原因。 */
+  disabledReason?: string;
 }) {
   const node = useBoard((s) => s.nodes.find((n) => n.id === nodeId));
   const upd = useBoard((s) => s.updateData);
@@ -126,8 +129,8 @@ export function GenPromptBar({
             <div className="gd-run-actions">{trailing}
             <button
               className="gd-send"
-              disabled={!!running}
-              title="生成（上游未运行的节点会按依赖顺序先自动运行）"
+              disabled={!!running || !!disabledReason}
+              title={disabledReason ?? "生成（上游未运行的节点会按依赖顺序先自动运行）"}
               aria-label="生成"
               onClick={() => void runFlow(nodeId)}
             >
