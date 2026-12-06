@@ -337,6 +337,7 @@ export function AssetLibrary() {
   const eagleEnabled = useSettings((s) => s.settings.eagle.enabled);
   const [folderId, setFolderId] = useState<string | "all">("all");
   const [tagFilter, setTagFilter] = useState<string | null>(null);
+  const [hideTestResults, setHideTestResults] = useState(false);
   const [keyword, setKeyword] = useState("");
   const [mediaType, setMediaType] = useState<AssetKind | "all">("all");
   const [sort, setSort] = useState("newest");
@@ -459,11 +460,12 @@ export function AssetLibrary() {
   }
   const projectOnly = projectOnlyManual ?? true;
   const scopedItems = useMemo(() => {const ids=new Set<string>(JSON.parse(boardNodeIds));return items.filter(i => !projectOnly || (directorProjectId ? assetVisibleInProject(i,directorProjectId,true) : assetVisibleOnBoard(i,boardId,ids)));}, [items, directorProjectId, projectOnly, boardId, boardNodeIds]);
-  useEffect(() => { setSelected(new Set()); setFocusedGroupId(null); setPreviewIdx(null); }, [kind, folderId, tagFilter, keyword, mediaType, projectOnly, directorProjectId, tab, sort, grouped]);
+  useEffect(() => { setSelected(new Set()); setFocusedGroupId(null); setPreviewIdx(null); }, [kind, folderId, tagFilter, hideTestResults, keyword, mediaType, projectOnly, directorProjectId, tab, sort, grouped]);
   const filtered = useMemo(() => {
     const kw = keyword.trim().toLowerCase();
     return scopedItems.filter((i) => {
       if (mediaType !== "all" && i.kind !== mediaType) return false;
+      if (hideTestResults && (i.testModel || i.tags?.includes("测试模型"))) return false;
       // 来源与媒体类型正交；「全部」包含参考素材，专项分类仅额外缩小范围。
       const isDirRef = i.director?.role === "reference";
       if (kind === "directorRef") {
@@ -478,7 +480,7 @@ export function AssetLibrary() {
         return false;
       return true;
     }).sort((a,b) => sort === "name" ? a.name.localeCompare(b.name, "zh-CN") : sort === "oldest" ? a.createdAt-b.createdAt : b.createdAt-a.createdAt);
-  }, [scopedItems, kind, folderId, tagFilter, keyword, mediaType, sort]);
+  }, [scopedItems, kind, folderId, tagFilter, hideTestResults, keyword, mediaType, sort]);
 
   /** 同一次生成的多份资产在网格中只占一张组卡；展开后仍操作真实资产项。 */
   const entries = useMemo(() => {
@@ -800,7 +802,7 @@ export function AssetLibrary() {
     for (const it of list) {
       try {
         const src = await assetToDataUrl(it.path, it.mime);
-        useBoard.getState().addNode("image", { x: 120 + ok * 40, y: 120 + ok * 40 }, { src, name: it.name, status: "done" });
+        useBoard.getState().addNode("image", { x: 120 + ok * 40, y: 120 + ok * 40 }, { src, name: it.name, status: "done", resultTestModel: it.testModel === true });
         ok++;
       } catch (e) {
         toast(`读取资产失败（${it.name}）：${errMsg(e)}`, "err");
@@ -1029,8 +1031,9 @@ export function AssetLibrary() {
             <PopSelect value={mediaType} onChange={v => setMediaType(v as AssetKind | "all")} options={[{value:"all",label:"所有类型"}, ...KIND_TABS.filter(t => !["all","fav","directorRef","trash"].includes(t.key)).map(t => ({value:t.key,label:t.label,icon:t.icon}))]}/>
             <PopSelect value={sort} onChange={setSort} options={[{value:"newest",label:"最新在前"},{value:"oldest",label:"最早在前"},{value:"name",label:"名称排序"}]}/>
             <button className="btn sm" aria-pressed={grouped} onClick={() => setGrouped(v=>!v)}><IcLayers size={14}/>{grouped ? "自动整理" : "逐项显示"}</button>
+            {scopedItems.some(item => item.testModel || item.tags?.includes("测试模型")) ? <PopSelect aria-label="测试结果筛选" value={hideTestResults ? "hide" : "all"} onChange={value => setHideTestResults(value === "hide")} options={[{ value: "all", label: "包含测试结果", icon: <IcImage size={14} /> }, { value: "hide", label: "隐藏测试结果", icon: <IcLayers size={14} /> }]} /> : null}
             {tagFilter ? <span className="al-filter-note">标签：{tagFilter}</span> : null}
-            {(keyword || tagFilter || folderId !== "all" || mediaType !== "all") ? <button className="btn sm" onClick={() => {setKeyword("");setTagFilter(null);setFolderId("all");setMediaType("all");}}>清除筛选</button> : null}
+            {(keyword || tagFilter || hideTestResults || folderId !== "all" || mediaType !== "all") ? <button className="btn sm" onClick={() => {setKeyword("");setTagFilter(null);setHideTestResults(false);setFolderId("all");setMediaType("all");}}>清除筛选</button> : null}
           </div> : null}
           {tab === "eagle" ? (
             <EagleBrowser />
@@ -1159,7 +1162,7 @@ export function AssetLibrary() {
                           setGroupMenu({ x: e.clientX, y: e.clientY, key: entry.key });
                         }}
                       >
-                        <div className="a-thumb"><AssetThumb item={it} /></div>
+                        <div className="a-thumb"><AssetThumb item={it} />{members.some(member => member.testModel) ? <span className="a-badge" title="测试服务商生成，未调用任何模型">测试</span> : null}</div>
                         <span className="a-group-count"><IcLayers size={12} /> {members.length}</span>
                         <button
                           className="a-check"
@@ -1220,6 +1223,7 @@ export function AssetLibrary() {
                 >
                   <div className="a-thumb">
                     <AssetThumb item={it} />
+                    {it.testModel ? <span className="a-badge" title="测试服务商生成，未调用任何模型">测试</span> : null}
                     {it.width && it.height ? (
                       <div
                         className="a-meta"
@@ -1531,7 +1535,7 @@ function CardMenu({ item, x, y, onClose }: { item: AssetItem; x: number; y: numb
     onClose();
     try {
       const src = await assetToDataUrl(item.path, item.mime);
-      addNode("image", centerPos(), { src, name: item.name, status: "done" });
+      addNode("image", centerPos(), { src, name: item.name, status: "done", resultTestModel: item.testModel === true });
       setOpen(false);
       toast("已放入画布：图片节点", "ok");
     } catch (e) {
@@ -1796,6 +1800,7 @@ function AssetPreview({
         name: `${item.name}·${point === "first" ? "首帧" : "尾帧"}`,
         model: item.model,
         prompt: item.prompt,
+        testModel: item.testModel,
       });
       toast(a ? `已抽取${point === "first" ? "首帧" : "尾帧"}到资产库 → ${a.name}` : "抽帧失败", a ? "ok" : "err");
     } catch (e) {

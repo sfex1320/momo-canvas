@@ -6,6 +6,7 @@ export const AGENT_IMAGE_MAX_COUNT = 10;
 export function imageCountCapability(source: ModelCard, proto?: CustomProtocol) {
   const card = grsaiGptRoute(source), family = Math.min(AGENT_IMAGE_MAX_COUNT, familyMaxCount(imageFamily(card)));
   const result = (max: number, reason: string, requests: 'batch' | 'per-image' = 'batch') => ({ min: 1, max, requests, evidence: 'request-builder' as const, reason });
+  if (import.meta.env?.DEV && card.protocol === 'mock') return result(AGENT_IMAGE_MAX_COUNT, '本地样图一次按请求数量生成，无模型请求');
   if (card.protocol === 'codex') return result(1, '原Codex图片通道仅单张，不能拆成多次会员请求');
   if (card.protocol === 'gemini') return result(4, '原Gemini适配器最多四笔串行POST，每笔先保存图库回执', 'per-image');
   if (card.protocol === 'openai') return result(family, '原OpenAI图片请求在单POST的n字段消费数量；实际返回仍需核对');

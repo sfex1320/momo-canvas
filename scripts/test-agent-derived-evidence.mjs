@@ -99,4 +99,17 @@ const host = api.createAgentGoalLifecycleHost(lifePorts), localCheck = await hos
 assert.equal(localCheck.blocked, false); assert.equal(modelCalls, 0); assert.equal(localRun.goalLifecycle.reviews.length, 2); assert(localRun.goalLifecycle.reviews.every(v => v.model === 'local-evidence')); checks += 4;
 await host.prepareAgentGoalLifecycle('run', new AbortController().signal); assert.equal(localRun.goalLifecycle.reviews.length, 2); assert.equal(api.agentGoalLifecycleCalls(localRun), 0); checks += 2;
 const delivered = await host.verifyAgentGoalDelivery('run', resolution.coverage, new AbortController().signal); assert.equal(delivered.ok, true); assert.equal(modelCalls, 0); checks += 2;
+// 文件型派生证据不能被计成额外图片；此处仅测试冻结证据表，不冒充真实PSD文件检查。
+const psdFixture = fixture(), psdTask = psdFixture.tasks[1], psdProof = psdTask.attempts[0].derived;
+const psdFiles = [{ name: '秋日海报.psd', layerCount: 5, editableTextCount: 2, fallbackText: [], storage: 'file' }];
+psdTask.kind = 'psdExport'; psdTask.data = { title: '秋日海报' };
+psdProof.kind = psdProof.engine = 'psdExport'; psdProof.assets[0].kind = 'other'; psdProof.assets[0].path = 'G:/fixture/秋日海报.psd';
+psdProof.checks = ['derived-output', 'psd-readback', 'psd-layer-order', 'psd-layer-geometry', 'psd-editable-text', 'psd-composite', 'psd-layer-composite', 'psd-saved'].map(rule => ({ rule, passed: true, evidence: '冻结证据表的合成夹具' }));
+psdProof.facts = { fileRecords: true, files: psdFiles }; psdTask.quality = psdProof.checks;
+psdFixture.assets[1].kind = 'other'; psdFixture.assets[1].path = psdProof.assets[0].path;
+const psdPacket = api.buildAgentGoalDeliveryEvidence(psdFixture.run, psdFixture.ctx), psdCandidate = psdPacket.candidates.find(c => c.facts.kind === 'psdExport');
+assert(psdCandidate, '真实登记的文件证据仍须可供交付采用');
+assert.equal(psdCandidate.mediaKind, undefined, 'PSD文件不得冒充额外图片满足数量要求');
+assert.deepEqual(psdCandidate.facts.psdFiles, psdFiles, '总控须看到真实图层数、可编辑文字数及回退说明');
+assert.equal(psdPacket.candidates.filter(c => c.mediaKind === 'image').length, 1); checks += 4;
 console.log(`PASS ${checks} derived checks: outputs, bytes, evidence, complete, feed and recovery; model/network/GPU calls=0`);

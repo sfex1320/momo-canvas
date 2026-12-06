@@ -3,10 +3,10 @@
  *   聊天：多模态对话（可附图、可联网），流式回复；任何回答可一键「在画布生图」；
  *        多轮讨论上下文锁定，超出窗口的较早对话自动压缩成前情摘要延续；
  *   Agent：描述需求，AI 内部搜索/抉择/出图出片，结果一键发到画布。
- * 面板停靠在画布右侧，聊天与画布操作互不遮挡；支持把图片（作参考图）、视频（落画布）、文字直接拖入。
+ * 支持本轮图片、视频参考与文字拖入；内部布局随助手宽度调整。
  */
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { notifyCanvasPanelLayout } from "../../ui/panelLayout";
+import { useReactFlow } from "@xyflow/react";
 import { CodexConsole } from "./CodexConsole";
 import { CanvasPlanCards } from "./CanvasPlanCards";
 import { AgentRunFeed } from "./AgentRunFeed";
@@ -14,20 +14,21 @@ import { AgentReasoning, AgentSteps } from "./AgentMessageProcess";
 import { agentMessageText } from "../../core/agentRuntime/agentUserStatus";
 import { VoiceDraftReview } from "./VoiceDraftReview";
 import { useAgent } from "../../core/stores/agentStore";
-import { generationRefs } from "../../core/agentTurn";
 import { canvasReferenceImages } from "../../core/nodeImages";
+import { nodePreviewMedia } from "../../core/nodePreview";
+import { useAgentPanelWidth } from "./useAgentPanelWidth";
 import { useUi } from "../../core/stores/uiStore";
 import { useBoard } from "../../core/stores/boardStore";
 import { useBoardContentNodes } from "../../core/stores/boardSelectors";
 import { useAssets } from "../../core/stores/assetStore";
 import { stopAssistant, answerAgentQuestion, canvasCenterPos, genImageOnCanvas, sendAgentMessage, sendResultToCanvas } from "../../core/agentEngine";
 import { assetToDataUrl, assetUrl } from "../../core/services/assetFiles";
-import { videoDuration } from "../../core/videoEdit";
 import { errMsg, fileToDataUrl } from "../../core/utils";
 import { startVoiceCall, stopVoiceCall, subscribeVoice, voiceInputOnce, voiceState, type VoiceState } from "../../core/voiceChat";
 import { getNativeDragAsset } from "../assets/dragState";
 import { importVideoFile } from "../canvas/nodes/VideoNode";
 import { Thumb } from "../../ui/Thumb";
+import { VideoThumb, fmtDur } from "../../ui/VideoThumb";
 import { ContextMenu, type CmItem } from "../canvas/ContextMenu";
 import {
   IcBrain,
@@ -48,9 +49,10 @@ import {
   IcTrash,
   IcVideo,
   IcActivity,
+  IcExpand,
 } from "../../ui/icons";
 import { toast } from "../../core/stores/uiStore";
-import type { AgentMsg, AgentResult, AgentStep } from "../../core/types";
+import type { AgentMediaAttachment, AgentMsg, AgentResult, AgentStep, AppNode } from "../../core/types";
 import "./agent.css";
 
 const AGENT_SUGGESTIONS = [
@@ -97,27 +99,35 @@ function StepIcon({ s }: { s: AgentStep }) {
   return <IcVideo size={14} />;
 }
 
-function ResultCard({ r }: { r: AgentResult }) {
+function ResultCard({ r, compact = false, index = 0 }: { r: AgentResult; compact?: boolean; index?: number }) {
   const running = useAgent(s => s.running);
-  const onCanvas = useBoard(s => s.nodes.some(n => {
+  const canvasNodeId = useBoard(s => s.nodes.find(n => {
     const d = n.data as Record<string, unknown>;
     return d.src === r.src || d.resultUrl === r.src || (Array.isArray(d.results) && d.results.includes(r.src));
-  }));
+  })?.id);
+  const onCanvas = !!canvasNodeId;
   const setLightbox = useUi((s) => s.setLightbox);
+  const { fitView } = useReactFlow();
+  const locate = () => {
+    const board = useBoard.getState();
+    if (!canvasNodeId || !board.nodes.some(n => n.id === canvasNodeId)) return;
+    board.onNodesChange(board.nodes.map(n => ({ type: "select", id: n.id, selected: n.id === canvasNodeId })));
+    void fitView({ nodes: [{ id: canvasNodeId }], padding: .4, maxZoom: 1, duration: 180 });
+  };
   return (
-    <div className="ag-result">
+    <div className={`ag-result${r.kind === "image" ? " ag-result-image" : ""}`}>
       {r.kind === "video" ? (
         <video src={r.src} controls preload="metadata" />
       ) : (
-        <span onClick={() => setLightbox(r.src, null, "image")}>
+        <button className="ag-res-preview" aria-label={`预览第${index + 1}张图片`} title={r.prompt || "放大预览"} onClick={() => setLightbox(r.src, null, "image")}>
           <Thumb src={r.src} alt="" />
-        </span>
+        </button>
       )}
-      {r.prompt ? <div className="ag-res-prompt" title={r.prompt}>{r.prompt}</div> : null}
+      {r.prompt && !compact ? <div className="ag-res-prompt" title={r.prompt}>{r.prompt}</div> : null}
       <div className="ag-res-acts">
-        {r.kind === "image" ? <button className="btn sm" disabled={running} onClick={() => { const state = useAgent.getState(); useAgent.setState({ attachments: [r.src], referenceMode: "auto" }); if (!state.draft.trim()) state.setDraft(""); }}><IcImage size={13} /> 编辑这张图</button> : null}
-        <button className="btn sm" disabled={onCanvas} onClick={() => sendResultToCanvas(r)}>
-          {onCanvas ? <IcCheck size={13} /> : <IcPlus size={13} />} {onCanvas ? "已在画布" : "发到画布"}
+        {r.kind === "image" ? <button className="btn sm" disabled={running} aria-label={compact ? `编辑第${index + 1}张图片` : undefined} title={compact ? "编辑这张图" : undefined} onClick={() => useAgent.getState().addAttachments([r.src])}><IcImage size={13} />{!compact && " 编辑这张图"}</button> : null}
+        <button className="btn sm" disabled={!compact && onCanvas} aria-label={compact ? `${onCanvas ? "定位" : "发到画布："}第${index + 1}张图片` : undefined} title={compact ? onCanvas ? "定位到画布" : "发到画布" : undefined} onClick={() => compact && onCanvas ? locate() : sendResultToCanvas(r)}>
+          {compact && onCanvas ? <IcExpand size={13} /> : onCanvas ? <IcCheck size={13} /> : <IcPlus size={13} />}{!compact && (onCanvas ? " 已在画布" : " 发到画布")}
         </button>
         {r.kind === "video" ? (
           <button className="btn sm" onClick={() => setLightbox(r.src, null, "video")}>
@@ -228,6 +238,7 @@ function ChatAssistantMsg({ m, active }: { m: AgentMsg; active: boolean }) {
 
 function AgentAssistantMsg({ m, active }: { m: AgentMsg; active: boolean }) {
   const pendingQ = m.question && !m.question.answer ? m.question : null;
+  const compactResults = (m.results?.filter(r => r.kind === "image").length ?? 0) >= 3;
   return (
     <div className="ag-msg assistant">
       {m.steps?.length ? (
@@ -256,9 +267,9 @@ function AgentAssistantMsg({ m, active }: { m: AgentMsg; active: boolean }) {
         </div>
       ) : null}
       {m.results?.length ? (
-        <div className="ag-results">
+        <div className={`ag-results${compactResults ? " ag-results-grid" : ""}`}>
           {m.results.map((r, i) => (
-            <ResultCard key={i} r={r} />
+            <ResultCard key={i} r={r} compact={compactResults && r.kind === "image"} index={i} />
           ))}
         </div>
       ) : null}
@@ -266,6 +277,27 @@ function AgentAssistantMsg({ m, active }: { m: AgentMsg; active: boolean }) {
       {!m.text && !m.steps?.length && !m.question ? <div className="ag-bubble dim">思考中…</div> : null}
     </div>
   );
+}
+
+/** 与图片引用一样展开组；只收当前可见的视频输出，不把文字当媒体。 */
+function canvasVideoReferences(nodes: AppNode[], targets: AppNode[]): AgentMediaAttachment[] {
+  const seen = new Set<string>();
+  const videos: AgentMediaAttachment[] = [];
+  const visit = (node: AppNode) => {
+    if (seen.has(node.id)) return;
+    seen.add(node.id);
+    if (node.type === "group") {
+      nodes.filter(n => n.parentId === node.id)
+        .sort((a, b) => a.position.y - b.position.y || a.position.x - b.position.x).forEach(visit);
+      return;
+    }
+    const media = nodePreviewMedia(node);
+    if (media?.kind !== "video" || videos.some(v => v.src === media.src)) return;
+    const dur = (node.data as { dur?: number }).dur;
+    videos.push({ kind: "video", src: media.src, name: typeof node.data.name === "string" && node.data.name ? node.data.name : "参考视频", ...(dur && Number.isFinite(dur) ? { dur } : {}) });
+  };
+  targets.forEach(visit);
+  return videos;
 }
 
 export function AgentPanel() {
@@ -279,32 +311,36 @@ export function AgentPanel() {
   const messageRuns = new Map([...linkedRuns].map(([runId, messageId]) => [messageId, runId]));
   const draft = useAgent((s) => s.draft);
   const attachments = useAgent((s) => s.attachments);
-  const referenceMode = useAgent(s => s.referenceMode);
-  const inheritedRefs = generationRefs([...messages, { role: "user", images: [] }]);
+  const mediaAttachments = useAgent(s => s.mediaAttachments);
+  const panelWidth = useAgent(s => s.panelWidth);
+  const setPanelWidth = useAgent(s => s.setPanelWidth);
   const running = useAgent((s) => s.running);
   const activeMessageId = running ? messages[messages.length - 1]?.id : undefined;
   const boardNodes = useBoardContentNodes(useBoard);
   const boardEdges = useBoard(s => s.edges);
   // selector 只取稳定引用；筛选和组展开放在订阅外，避免 Zustand v5 重复快照。
-  const selectedImageNodes = boardNodes.filter(n => n.selected && canvasReferenceImages(boardNodes, [n], boardEdges).length > 0);
+  const selectedNodes = boardNodes.filter(n => n.selected);
+  const selectedImages = canvasReferenceImages(boardNodes, selectedNodes, boardEdges);
+  const selectedVideos = canvasVideoReferences(boardNodes, selectedNodes);
+  const selectedCount = selectedImages.length + selectedVideos.length;
   const setDraft = useAgent((s) => s.setDraft);
   const addAttachments = useAgent((s) => s.addAttachments);
   const removeAttachment = useAgent((s) => s.removeAttachment);
+  const addMediaAttachments = useAgent(s => s.addMediaAttachments);
+  const removeMediaAttachment = useAgent(s => s.removeMediaAttachment);
   const clear = useAgent((s) => s.clear);
   const awaiting = useAgent((s) => !!s.resolver);
   const panelRef = useRef<HTMLDivElement>(null);
+  const panelSize = useAgentPanelWidth(panelRef, panelWidth, setPanelWidth);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const [inputRows, setInputRows] = useState(4);
   const listRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [dragOver, setDragOver] = useState(false);
+  const [pendingAttachments, setPendingAttachments] = useState(0);
+  const importVersion = useRef(0);
   const [voice, setVoice] = useState<VoiceState>(voiceState);
   const inCall = voice.phase !== "idle";
-
-  useEffect(() => {
-    notifyCanvasPanelLayout();
-    return notifyCanvasPanelLayout;
-  }, []);
 
   useLayoutEffect(() => {
     const panel = panelRef.current;
@@ -340,6 +376,7 @@ export function AgentPanel() {
   useEffect(() => subscribeVoice(setVoice), []);
   // 面板关闭/组件卸载时确保挂断，别把麦克风一直占着
   useEffect(() => () => stopVoiceCall(), []);
+  useEffect(() => () => { importVersion.current++; }, []);
 
   useEffect(() => {
     const el = listRef.current;
@@ -348,25 +385,59 @@ export function AgentPanel() {
 
   const pickFiles = async (files: FileList | File[] | null) => {
     if (!files?.length) return;
-    const imgs = await Promise.all(
-      Array.from(files).filter((f) => f.type.startsWith("image/")).map((f) => fileToDataUrl(f)),
-    );
-    if (imgs.length) addAttachments(imgs);
-  };
-
-  /** 拖入/粘贴的视频：落进资产库拿到持久地址后在画布中心建视频节点（聊天模型看不了视频，给画布用） */
-  const videoToCanvas = async (f: File) => {
-    const nid = useBoard.getState().addNode("video", canvasCenterPos(-160, -120), { status: "running", name: f.name });
+    const before = useAgent.getState(), version = importVersion.current;
+    const lastUser = before.messages.filter(m => m.role === "user").slice(-1)[0]?.id;
+    const current = () => {
+      const now = useAgent.getState();
+      return importVersion.current === version && now.conversationId === before.conversationId && now.epoch === before.epoch && now.messages.filter(m => m.role === "user").slice(-1)[0]?.id === lastUser;
+    };
+    setPendingAttachments(n => n + 1);
     try {
-      const { src, dur } = await importVideoFile(f);
-      useBoard.getState().updateData(nid, { src, dur, status: "done" });
-      toast("视频已放到画布：可接视频参考 / 配音等节点", "ok");
-    } catch (err) {
-      useBoard.getState().updateData(nid, { status: "error", error: errMsg(err) });
+      let warnedAudio = false;
+      for (const file of Array.from(files)) {
+        if (!current()) return;
+        if (file.type.startsWith("audio/") || /\.(mp3|wav|ogg|flac|m4a|aac)$/i.test(file.name)) {
+          if (!warnedAudio) toast("暂不支持音频附件", "err");
+          warnedAudio = true;
+          continue;
+        }
+        try {
+          if (file.type.startsWith("image/")) {
+            const src = await fileToDataUrl(file);
+            if (!current()) return;
+            addAttachments([src]);
+          } else if (file.type.startsWith("video/") || /\.(mp4|webm|mov|mkv|m4v)$/i.test(file.name)) {
+            if (useAgent.getState().mediaAttachments.length >= 3) { toast("每轮最多添加 3 段视频", "err"); continue; }
+            const { src, dur } = await importVideoFile(file);
+            if (!current()) return;
+            if (/^(blob:|data:)/i.test(src)) { toast("浏览器预览暂不能保存视频附件，请在桌面版添加", "err"); continue; }
+            addMediaAttachments([{ kind: "video", src, name: file.name, ...(dur > 0 ? { dur } : {}) }]);
+          }
+        } catch (err) {
+          if (current()) toast(`添加附件失败：${errMsg(err)}`, "err");
+        }
+      }
+    } finally {
+      if (version === importVersion.current) setPendingAttachments(n => n - 1);
     }
   };
 
-  /** 面板拖放：图片→参考图附件；视频→画布视频节点；文字/文本文件→填入输入框；资产库卡片同理会意 */
+  const addVideos = (videos: AgentMediaAttachment[]) => {
+    const valid = videos.filter(v => !/^(blob:|data:)/i.test(v.src));
+    if (valid.length !== videos.length) toast("浏览器预览暂不能保存视频附件，请在桌面版添加", "err");
+    if (!valid.length) return;
+    const current = useAgent.getState().mediaAttachments;
+    if (new Set([...current, ...valid].map(v => v.src)).size > 3) toast("每轮最多添加 3 段视频", "err");
+    addMediaAttachments(valid);
+  };
+
+  const referenceSelection = () => {
+    const board = useBoard.getState(), targets = board.nodes.filter(n => n.selected);
+    addAttachments(canvasReferenceImages(board.nodes, targets, board.edges));
+    addVideos(canvasVideoReferences(board.nodes, targets));
+  };
+
+  /** 三种媒体入口都添加到本轮；只在真正委托时建立参考节点。 */
   const onDrop = async (e: React.DragEvent) => {
     e.preventDefault();
     setDragOver(false);
@@ -375,6 +446,7 @@ export function AgentPanel() {
     if (nodeIds.length) {
       const nodes = useBoard.getState().nodes;
       addAttachments(canvasReferenceImages(nodes, nodes.filter(n => nodeIds.includes(n.id)), useBoard.getState().edges));
+      addVideos(canvasVideoReferences(nodes, nodes.filter(n => nodeIds.includes(n.id))));
       return;
     }
     // 多选拖拽负载取第一张（创作助手按单图理解）
@@ -387,8 +459,9 @@ export function AgentPanel() {
           addAttachments([await assetToDataUrl(it.path, it.mime)]);
         } else if (it.kind === "video") {
           const src = assetUrl(it.path);
-          useBoard.getState().addNode("video", canvasCenterPos(-160, -120), { src, name: it.name, status: "done", dur: await videoDuration(src) });
-          toast("视频已放到画布", "ok");
+          addVideos([{ kind: "video", src, name: it.name }]);
+        } else if (it.kind === "audio") {
+          toast("暂不支持音频附件", "err");
         } else {
           toast("助手面板支持拖入图片 / 视频资产", "err");
         }
@@ -399,9 +472,8 @@ export function AgentPanel() {
     }
     const files = Array.from(e.dataTransfer.files ?? []);
     const vids = files.filter((f) => f.type.startsWith("video/") || /\.(mp4|webm|mov|mkv|m4v)$/i.test(f.name));
-    for (const v of vids) await videoToCanvas(v);
     const imgs = files.filter((f) => f.type.startsWith("image/"));
-    if (imgs.length) await pickFiles(imgs);
+    await pickFiles(files);
     // 文本文件 / 拖来的纯文字 → 追加进输入框
     const txts = files.filter((f) => !vids.includes(f) && !imgs.includes(f) && (f.type.startsWith("text/") || /\.(txt|md|log)$/i.test(f.name)));
     let droppedText = "";
@@ -413,13 +485,14 @@ export function AgentPanel() {
     }
   };
 
-  const send = () => { if (voice.mode === "dictation" && voice.phase !== "idle") stopVoiceCall(); void sendAgentMessage(); };
+  const send = () => { if (pendingAttachments) return; if (voice.mode === "dictation" && voice.phase !== "idle") stopVoiceCall(); void sendAgentMessage(); };
   const suggestions = AGENT_SUGGESTIONS;
 
   return (
     <div
       ref={panelRef}
       className={`agent-panel ${dragOver ? "ag-drag" : ""}`}
+      style={panelSize.style}
       onDragOver={(e) => {
         e.preventDefault();
         setDragOver(true);
@@ -429,6 +502,7 @@ export function AgentPanel() {
       }}
       onDrop={(e) => void onDrop(e)}
     >
+      <div className="ag-width-handle" {...panelSize.separator} />
       <div className="ag-head">
         {codexOpen && <CodexConsole onClose={() => setCodexOpen(false)} />}
         <IcSparkles size={18} />
@@ -446,7 +520,7 @@ export function AgentPanel() {
         >
           <IcMic size={17} />
         </button>
-        {running ? <button className="btn sm" title="停止本轮思考或生成" onClick={stopAssistant}><IcClose size={14} /> 停止</button> : null}
+        {running ? <button className="btn sm ag-head-stop" title="停止本轮思考或生成" aria-label="停止本轮思考或生成" onClick={stopAssistant}><IcClose size={14} /><span>停止</span></button> : null}
         <details className="ag-more">
           <summary className="icon-btn" title="更多助手工具" aria-label="更多助手工具">···</summary>
           <div className="ag-more-pop"><button className="btn sm" onClick={(e) => { e.currentTarget.closest("details")?.removeAttribute("open"); setCodexOpen(true); }}>文件夹任务…</button></div>
@@ -480,6 +554,7 @@ export function AgentPanel() {
                     ))}
                   </div>
                 ) : null}
+                {m.media?.length ? <div className="ag-umedia">{m.media.map((media, i) => <div className="ag-message-video" key={`${media.src}-${i}`}><VideoThumb src={media.src} title={media.name} /><small>{media.name}{media.dur ? ` · ${fmtDur(media.dur)}` : ""}</small></div>)}</div> : null}
                 {m.text ? <div className="ag-bubble">{m.text}</div> : null}
               </div>
             ) : // 按消息产生时的模式渲染，保留原轨迹、问题、结果与编辑入口。
@@ -500,47 +575,29 @@ export function AgentPanel() {
       <VoiceDraftReview />
 
       <div className="ag-input-wrap">
-        {selectedImageNodes.length ? <div className="ag-selected-reference">
-          <span>已选 {selectedImageNodes.length} 个节点</span>
-          <button className="btn sm" disabled={running} onClick={() => {
-            const board = useBoard.getState();
-            addAttachments(canvasReferenceImages(board.nodes, board.nodes.filter(n => n.selected), board.edges));
-          }}>作为参考</button>
-        </div> : null}
-        {!running && !attachments.length && inheritedRefs.length > 0 ? <div className="ag-reference-plan">
-          <div><b>{referenceMode === "none" ? "本轮不参考图片" : "可沿用的参考图"}</b><button className="btn sm" onClick={() => useAgent.setState({ referenceMode: referenceMode === "none" ? "auto" : "none" })}>{referenceMode === "none" ? "恢复参考" : "不用旧图"}</button></div>
-          {referenceMode !== "none" ? <><div className="ag-reference-images">{inheritedRefs.map((src, i) => <button key={i} title={`只使用参考图 ${i + 1}`} onClick={() => useAgent.setState({ attachments: [src], referenceMode: "auto" })}><Thumb src={src} alt={`参考图 ${i + 1}`} /></button>)}</div><small>需要改图时使用；点击缩略图可只选这一张。新任务可点“不用旧图”。</small></> : <small>仍保留文字对话，本轮生成不传入历史图片。</small>}
-        </div> : null}
-        {attachments.length ? (
+        {attachments.length || mediaAttachments.length ? (
           <div className="ag-attach">
             {attachments.map((s, i) => (
               <span key={i} className="ag-att-item">
                 <Thumb src={s} alt="" />
-                <button className="ag-att-del" onClick={() => removeAttachment(i)}>
+                <button className="ag-att-del" aria-label={`移除参考图 ${i + 1}`} onClick={() => removeAttachment(i)}>
                   <IcClose size={11} />
                 </button>
               </span>
             ))}
+            {mediaAttachments.map((media, i) => <span key={media.src} className={`ag-att-item ag-att-video${media.dur ? " has-duration" : ""}`}>
+              <VideoThumb src={media.src} title={media.name} />
+              {media.dur ? <small className="ag-att-duration">{fmtDur(media.dur)}</small> : null}
+              <button className="ag-att-del" title={`移除视频 ${media.name}`} aria-label={`移除视频 ${media.name}`} onClick={() => removeMediaAttachment(i)}><IcClose size={11} /></button>
+            </span>)}
           </div>
         ) : null}
-        <div className="ag-input-row">
-          <span className="ag-in-tools">
-            <button className="icon-btn" title="添加参考图（也可直接粘贴图片）" onClick={() => fileRef.current?.click()}>
-              <IcImage size={18} />
-            </button>
-            <button
-              className="icon-btn"
-              disabled={inCall || running}
-              title="长段听写：点击结束后自动转简体并纠错整理，原文可恢复"
-              onClick={() => void voiceInputOnce()}
-            >
-              <IcMic size={17} />
-            </button>
-          </span>
+        {pendingAttachments ? <small role="status" className="ag-attachment-status">正在添加附件…</small> : null}
+        <div className={`ag-input-row${inputRows === 2 ? " compact" : ""}`}>
           <input
             ref={fileRef}
             type="file"
-            accept="image/*"
+            accept="image/*,video/*"
             multiple
             hidden
             onChange={(e) => {
@@ -548,6 +605,7 @@ export function AgentPanel() {
               e.target.value = "";
             }}
           />
+          <div className="ag-compose">
           <textarea
             ref={inputRef}
             className="textarea"
@@ -555,16 +613,14 @@ export function AgentPanel() {
             placeholder={
               awaiting
                 ? "正在等你的选择：点上方选项，或在这里输入自己的想法后回车…"
-                : "聊聊想法，或描述要生成、修改的内容…（可拖入画布图片）"
+                : "聊聊想法，或描述要生成、修改的内容…（可拖入图片、视频）"
             }
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onPaste={(e) => {
               if (e.clipboardData.files.length) {
                 e.preventDefault();
-                const files = Array.from(e.clipboardData.files);
-                void pickFiles(files.filter((f) => f.type.startsWith("image/")));
-                for (const f of files.filter((f) => f.type.startsWith("video/"))) void videoToCanvas(f);
+                void pickFiles(Array.from(e.clipboardData.files));
               }
             }}
             onKeyDown={(e) => {
@@ -574,9 +630,17 @@ export function AgentPanel() {
               }
             }}
           />
-          <button className="send-btn" disabled={(running && !awaiting) || (awaiting ? !draft.trim() : !draft.trim() && !attachments.length)} onClick={send}>
+          {selectedCount ? <div className="ag-compose-tools"><button className="ag-reference-action" aria-label={`引用所选 ${selectedCount} 张`} disabled={running} onClick={referenceSelection}><IcPlus size={12} />引用所选 {selectedCount} 张</button></div> : null}
+          </div>
+          <div className="ag-input-actions">
+            <span className="ag-in-tools">
+              <button className="icon-btn" title="添加参考图（也可直接粘贴图片）" aria-label="添加参考图（也可直接粘贴图片）" onClick={() => fileRef.current?.click()}><IcImage size={18} /></button>
+              <button className="icon-btn" disabled={inCall || running} title="长段听写：点击结束后自动转简体并纠错整理，原文可恢复" aria-label="长段听写：点击结束后自动转简体并纠错整理，原文可恢复" onClick={() => void voiceInputOnce()}><IcMic size={17} /></button>
+            </span>
+          <button className="send-btn" aria-label="发送" disabled={!!pendingAttachments || (running && !awaiting) || (awaiting ? !draft.trim() : !draft.trim() && !attachments.length && !mediaAttachments.length)} onClick={send}>
             {running && !awaiting ? <IcLoading size={18} /> : <IcSend size={18} />}
           </button>
+          </div>
         </div>
       </div>
     </div>

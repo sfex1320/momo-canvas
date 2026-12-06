@@ -63,14 +63,15 @@ const runtime=process.env.MOMO_QA_NODE_MODULES;
 assert.ok(runtime,'请设置 MOMO_QA_NODE_MODULES');
 const {chromium}=require(join(runtime,'playwright')),{createServer}=await import('./qa/p13-integ-vite.mjs');
 const port=Number(process.env.MOMO_QA_PORT??1467);
+assert.ok(Number.isInteger(port)&&port>=1&&port<=65535,'QA 端口必须是 1–65535 的整数');
 const baseline=process.argv.includes('--baseline'),baselineSources=new Map();
 const server=await createServer({configFile:false,root:process.cwd(),cacheDir:join(cache,'vite'),plugins:[{name:'run-chips-observation',enforce:'pre',transform(source,id){
  // 本轮在原隔离画布里挂载真实拆件面板，验证第三步的查看判定；不修改夹具文件。
  if(id.replaceAll('\\','/').endsWith('/scripts/qa/run-chips.tsx'))source='import {LayerEditor} from "../../src/modules/canvas/LayerEditor";\n'+source.replace('<SmartCanvas/><Surfaces/>','<SmartCanvas/><Surfaces/><LayerEditor/>');
  if(baseline){const file=id.replaceAll('\\','/').split('/src/')[1]?.split('?')[0];if(file&&['core/runControl.ts','core/stores/uiStore.ts','core/quickElements.ts','modules/shell/Titlebar.tsx','modules/canvas/SysMonitor.tsx','modules/canvas/canvas.css'].includes(file)){if(!baselineSources.has(file))baselineSources.set(file,execFileSync('git',['show',`2f6083e:src/${file}`],{encoding:'utf8'}));source=baselineSources.get(file);}}
  if(id.replaceAll('\\','/').endsWith('/src/modules/canvas/SysMonitor.tsx'))source=source.replace('if (!isTauri) return null;','');
- for(const [file,signature,key] of [['SmartCanvas.tsx','export function SmartCanvas() {','canvasRenders'],['SysMonitor.tsx','export function SysMonitor({ shift }: { shift: number }) {','monitorRenders'],['RunChips.tsx','export function RunChips({monitorOpen,shift}:{monitorOpen:boolean;shift:number}){','chipsRenders'],['RunChips.tsx','const RunChip=memo(function RunChip({taskKey}:{taskKey:string}){','chipRenders']]){
-  if(id.replaceAll('\\','/').endsWith('/src/modules/canvas/'+file))source=source.replace(signature,signature+`(window as any).${key}=((window as any).${key}??0)+1;`);
+ for(const [file,signature,key] of [['SmartCanvas.tsx',/export function SmartCanvas\([^)]*\)\s*\{/,'canvasRenders'],['SysMonitor.tsx',/export function SysMonitor\([^)]*\)\s*\{/,'monitorRenders'],['RunChips.tsx',/export function RunChips\([^)]*\)\s*\{/,'chipsRenders'],['RunChips.tsx','const RunChip=memo(function RunChip({taskKey}:{taskKey:string}){','chipRenders']]){
+  if(id.replaceAll('\\','/').endsWith('/src/modules/canvas/'+file))source=source.replace(signature,match=>match+`(window as any).${key}=((window as any).${key}??0)+1;`);
  }
  return source;
 }}],optimizeDeps:{entries:['scripts/qa/run-chips.html','scripts/qa/run-window.html','scripts/qa/quick-elements.html'],noDiscovery:true,include:['react','react/jsx-runtime','react/jsx-dev-runtime','react-dom/client','react-dom','zustand','zustand/react/shallow','@xyflow/react','nanoid','ag-psd','jszip','pdfjs-dist','opencc-js','opencc-js/t2cn','@tauri-apps/api/core','@tauri-apps/api/path','@tauri-apps/api/event','@tauri-apps/api/app','@tauri-apps/api/window','@tauri-apps/plugin-dialog','@tauri-apps/plugin-fs','@tauri-apps/plugin-store','@tauri-apps/plugin-http','@tauri-apps/plugin-updater','@tauri-apps/plugin-process','@crabnebula/tauri-plugin-drag']},server:{host:'::1',port,strictPort:true,hmr:false,watch:{ignored:['**/work/**','**/docs/**','**/src-tauri/**']}}});
@@ -151,12 +152,21 @@ try{
 
  metrics.layouts=[];
  for(const [width,height,opened,gallery,agent] of [[1280,900,false,false,false],[1280,900,true,false,false],[1024,768,true,false,false],[1024,768,true,true,false],[1024,768,true,false,true],[1024,768,true,true,true],[800,700,true,true,false],[800,700,true,false,true],[640,700,true,false,false],[640,700,true,true,false],[640,700,true,false,true],[640,700,true,true,true]]){
-  await page.setViewportSize({width,height});await page.evaluate(({gallery,agent})=>{const q=window.chipsQA;q.seed(5);q.useUi.setState({galleryOpen:gallery,agentOpen:agent,genPanelSuppressed:false});q.useBoard.getState().onNodesChange(q.useBoard.getState().nodes.map(n=>({id:n.id,type:'select',selected:n.id==='gen'})));},{gallery,agent});await settle();
+  await page.setViewportSize({width,height});await page.evaluate(({gallery,agent})=>{const q=window.chipsQA;q.seed(5);q.useUi.getState().setGalleryOpen(gallery);q.useUi.getState().setAgentOpen(agent);q.useUi.setState({genPanelSuppressed:false});q.useBoard.getState().onNodesChange(q.useBoard.getState().nodes.map(n=>({id:n.id,type:'select',selected:n.id==='gen'})));},{gallery,agent});await settle();
   const isOpen=await page.locator('.sysmon').count();if(!!isOpen!==opened)await page.locator('.sysmon-toggle').click();await page.waitForTimeout(300);await settle();
-  const layout=await page.evaluate(()=>{const rect=e=>{const r=e.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height};};return {button:rect(document.querySelector('.sysmon-toggle')),chips:[...document.querySelectorAll('.run-chip,.run-chips-more')].map(rect),gauge:document.querySelector('.sysmon')?rect(document.querySelector('.sysmon')):null,obstacles:[...document.querySelectorAll('.gen-panel,.dock,.view-ctrl,.agent-panel,.gallery-dock')].map(rect)};});
+  const layout=await page.evaluate(()=>{const rect=e=>{const r=e.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height};};const canvas=document.querySelector('.canvas-wrap');return {canvas:rect(canvas),canvasBorderRight:parseFloat(getComputedStyle(canvas).borderRightWidth),layout:document.querySelector('.workspace').dataset.layout,button:rect(document.querySelector('.sysmon-toggle')),chips:[...document.querySelectorAll('.run-chip,.run-chips-more')].map(rect),gauge:document.querySelector('.sysmon')?rect(document.querySelector('.sysmon')):null,obstacles:[...document.querySelectorAll('.gen-panel,.dock,.view-ctrl')].map(rect),panels:[...document.querySelectorAll('.agent-panel,.gallery-dock')].map(rect)};});
   const intersects=(a,b)=>a.left<b.right-.5&&a.right>b.left+.5&&a.top<b.bottom-.5&&a.bottom>b.top+.5;
-  for(const [i,chip] of layout.chips.entries()){assert.ok(chip.left>=-.5&&chip.right<=width+.5);assert.ok(chip.top>=46&&chip.bottom<=height+.5);assert.ok(chip.right<=layout.button.left+.5,'小窗始终在按钮左侧');assert.equal(intersects(chip,layout.button),false);if(layout.gauge)assert.equal(intersects(chip,layout.gauge),false);for(const obstacle of layout.obstacles)assert.equal(intersects(chip,obstacle),false,JSON.stringify({width,opened,gallery,agent,chip,obstacle}));for(const peer of layout.chips.slice(i+1))assert.equal(intersects(chip,peer),false);}
-  assert.equal(Math.round(layout.button.left),width-16-(gallery?304:0)-30);metrics.layouts.push({width,height,opened,gallery,agent,...layout});
+  assert.equal(layout.panels.length,gallery||agent?1:0,'生成记录和创作助手必须互斥');
+  for(const [i,chip] of layout.chips.entries()){
+   assert.ok(chip.left>=layout.canvas.left-.5&&chip.right<=layout.canvas.right+.5,'运行条必须在画布卡片左右边界内');
+   assert.ok(chip.top>=layout.canvas.top&&chip.bottom<=layout.canvas.bottom+.5,'运行条必须在画布卡片上下边界内');
+   assert.ok(chip.right<=layout.button.left+.5,'小窗始终在按钮左侧');assert.equal(intersects(chip,layout.button),false);
+   if(layout.gauge)assert.equal(intersects(chip,layout.gauge),false);
+   for(const obstacle of layout.obstacles)assert.equal(intersects(chip,obstacle),false,JSON.stringify({width,opened,gallery,agent,chip,obstacle}));
+   if(layout.layout==='split')for(const panel of layout.panels)assert.equal(intersects(chip,panel),false,'并排侧栏不得盖住运行条');
+   for(const peer of layout.chips.slice(i+1))assert.equal(intersects(chip,peer),false);
+  }
+  assert.equal(Math.round(layout.button.right),Math.round(layout.canvas.right-layout.canvasBorderRight-16),'监控按钮始终距画布卡片右缘16px');metrics.layouts.push({width,height,opened,gallery,agent,...layout});
   if(width===640&&gallery&&agent)await page.screenshot({path:join(out,'chips-narrow.png')});
  }
  ok('展开表盘、窄窗口、右侧面板、生成栏和添加坞实测无重叠，按钮原位',()=>{});

@@ -1,4 +1,5 @@
 import {trackRunCommand} from './runControl';
+import {agentCanvasTaskTitle} from './agentRuntime/taskDisplayTitle';
 /**
  * AI 布线助手 — 用一句话生成节点工作流：
  *  意图 → 对话模型产出 JSON 方案 → 本地校验（类型/端口/成环）→ 预览确认 → 实例化落画布
@@ -190,6 +191,7 @@ function prepareWirePlan(plan: WirePlan, at: { x: number; y: number }, options?:
   }
   const perLayerIdx = new Map<number, number>();
   const refToId = new Map<string, string>(Object.entries(options?.existingRefs ?? {}));
+  const titleTasks = plan.nodes.map(pn => ({ id: pn.ref, kind: pn.kind, goal: pn.note, data: pn.data, dependsOn: plan.edges.filter(edge => edge.to === pn.ref).map(edge => edge.from) }));
   const nodes: AppNode[] = plan.nodes.map((pn) => {
     const L = layer.get(pn.ref) ?? 0;
     const idx = perLayerIdx.get(L) ?? 0;
@@ -200,7 +202,7 @@ function prepareWirePlan(plan: WirePlan, at: { x: number; y: number }, options?:
       id,
       type: pn.kind,
       position: { x: at.x + L * 380, y: at.y + idx * 300 },
-      data: { ...defaultData(pn.kind), ...pn.data, ...(options ? { name: pn.note } : {}) },
+      data: { ...defaultData(pn.kind), ...pn.data, ...(options ? { name: agentCanvasTaskTitle(titleTasks.find(task => task.id === pn.ref)!, undefined, { tasks: titleTasks }) } : {}) },
       selected: true,
     };
   });

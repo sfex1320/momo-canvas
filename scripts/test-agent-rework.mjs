@@ -12,9 +12,16 @@ assert.throws(()=>api.agentReworkPatch('comfy',{},'修改',{params:[],workflow:{
 assert.throws(()=>api.agentReworkPatch('comfy',{},'修改',{workflow:{a:{class_type:'A',inputs:{prompt:'a'}},b:{class_type:'B',inputs:{prompt:'b'}}},params:[{key:'a.prompt',nodeId:'a',kind:'text',input:'prompt'},{key:'b.prompt',nodeId:'b',kind:'text',input:'prompt'}]}),/提示词|原节点/);
 assert.throws(()=>api.agentReworkPatch('comfy',{variantId:'missing'},'修改',template),/分支/);
 assert.match(api.agentReworkPatch('llmText',{custom:'角色稿'},'只改帽子').custom,/角色稿[\s\S]*只改帽子/);
-assert.match(api.agentReworkPatch('videoGen',{prompt:'运镜'},'向前').prompt,/运镜[\s\S]*向前/);
+assert.deepEqual(api.agentReworkPatch('videoGen',{prompt:'运镜'},'向前'),{prompt:'运镜',promptModification:'向前'});
 assert.deepEqual(api.agentReworkPatch('comfy',original,'  ',template),{});
 const clipTemplate={workflow:{1:{class_type:'CLIPTextEncode',inputs:{text:'模板词'}}},params:[{key:'1.text',nodeId:'1',input:'text',kind:'text',value:'模板词'}]};
 const mapped={params:{'1.text':'手填旧词'},textInputMap:{'1.text':{from:'merge'}}};const upstream={texts:['真正上游正文'],parts:[{nodeId:'text-node',text:'真正上游正文'}]};
 assert.equal(api.agentComfyPromptState(mapped,clipTemplate,upstream).prompt,'真正上游正文');const changed=api.agentReworkPatch('comfy',mapped,'只改机位',clipTemplate,upstream);assert.match(changed.params['1.text'],/真正上游正文[\s\S]*只改机位/);assert.equal(changed.textInputMap['1.text'].from,'none','仅修改该入口并停止旧映射覆盖');
+const empty=api.agentReworkPatch('imageGen',{prompt:''},'天空改成蓝色');assert.equal(empty.prompt,'','空提示词返工不抢占上游正文');assert.equal(empty.promptModification,'天空改成蓝色');
+const latest=api.agentReworkPatch('imageGen',{...empty},'天空改成紫色');assert.equal(latest.prompt,'');assert.equal(latest.promptModification,'天空改成紫色','只保留最新修改');
+const editSource={prompt:'原始完整场景',results:['上一版'],picked:0},editProof={outputFingerprint:'same',currentOutputFingerprint:'same'},localEdit=api.agentReworkPatch('imageGen',editSource,'只改帽子',undefined,undefined,editProof),regenerate=api.agentReworkPatch('imageGen',{...editSource,...localEdit},'换成全景');assert.equal(localEdit.prompt,'只改帽子');assert.equal(localEdit.generationPrompt,'原始完整场景');assert.equal(regenerate.prompt,'原始完整场景');assert.equal(regenerate.promptModification,'换成全景');assert.equal(regenerate.generationPrompt,undefined);
+const six=['subject_definitions: dog','summary: wave','retention_analysis: keep dog','detailed_description: dog waves','overall_soundscape: N/A','non_diegetic_music: N/A'].join('\n'),h3={workflow:{8:{class_type:'MiniMaxH3',inputs:{prompt:six}}},params:[{key:'8.prompt',nodeId:'8',input:'prompt',kind:'text',value:six}]};
+const h3first=api.agentReworkPatch('comfy',{params:{'8.prompt':six}},'抬起左爪',h3),h3second=api.agentReworkPatch('comfy',h3first,'转身',h3);
+assert.equal(api.isCompleteAgentH3Prompt(h3first.params['8.prompt']),true);assert.equal(api.isCompleteAgentH3Prompt(h3second.params['8.prompt']),true);assert.ok(h3second.params['8.prompt'].endsWith('non_diegetic_music: N/A'));assert.ok(!h3second.params['8.prompt'].includes('抬起左爪'));assert.ok(h3second.params['8.prompt'].indexOf('修改：转身')<h3second.params['8.prompt'].indexOf('overall_soundscape:'));
+const textFirst=api.agentReworkPatch('llmText',{custom:'角色稿'},'只改帽子'),textSecond=api.agentReworkPatch('llmText',textFirst,'只改鞋子');assert.equal(textSecond.custom,'角色稿\n修改：只改鞋子');
 console.log('通过：原Comfy唯一提示词、分支记忆、参数保留、无白名单扩展及原节点不变的局部修改。');

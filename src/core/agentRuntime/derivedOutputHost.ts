@@ -41,7 +41,7 @@ export async function reviewAgentDerivedOutput(input: { run: AgentRuntimeRun; ta
     const actual = capability.outputKind === 'audio' ? null : capability.outputKind === 'video' ? videoFacts?.width && videoFacts.height ? { w: videoFacts.width, h: videoFacts.height } : null : await imageDims(await assetToDataUrl(asset.path, asset.mime)); verify();
     const source = task.kind === 'enhanceLocal' ? await imageDims(input.source) : null; verify();
     if (source) Object.assign(facts, { sourceWidth: source.w, sourceHeight: source.h });
-    const svg = task.kind === 'vectorize' ? new TextDecoder().decode(bytes) : undefined;
+    const svg = capability.outputKind === 'vector' ? new TextDecoder().decode(bytes) : undefined;
     checks.push(...agentDerivedOutputChecks(task.kind, node.data, { width: actual?.w, height: actual?.h, sourceWidth: source?.w, sourceHeight: source?.h, svg, outputIndex, ...facts }));
     versions.push({ assetId: asset.id, kind: asset.kind, path: asset.path, sha256, width: actual?.w, height: actual?.h });
   }

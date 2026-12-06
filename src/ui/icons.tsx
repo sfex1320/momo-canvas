@@ -202,6 +202,9 @@ export const IcEcom = (p: IconProps) => (
   </I>
 );
 
+/** 本地配字：画框内原生文字和下方基线。 */
+export const IcCaption = (p: IconProps) => <I {...p}><path d="M4 4h16v16H4zM8 8h8M12 8v7m-3 0h6M7 18h10" /></I>;
+
 export const IcText = (p: IconProps) => (
   <I {...p}>
     <path d="M5 6.5V5h14v1.5" />

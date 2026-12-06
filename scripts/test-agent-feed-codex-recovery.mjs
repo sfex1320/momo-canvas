@@ -1,3 +1,4 @@
+const { withAgentReactMock } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -9,7 +10,7 @@ const ports = {
   "../../core/stores/boardSelectors": "export const useBoardContentNodes=()=>[];",
   "../../ui/Thumb": "export const Thumb=()=>null;",
   "../../ui/VideoThumb": "export const VideoThumb=()=>null;export const useVideoDims=()=>undefined;",
-  react: 'export const useEffect=()=>{};export const useMemo=f=>f();export const useRef=v=>({current:v});export const useState=v=>[v,()=>{}];',
+  react: 'export const useEffect=()=>{};export const useMemo=f=>f();export const useRef=v=>({current:v});export const useState=v=>[typeof v==="function"?v():v,()=>{}];',
   'react/jsx-runtime': 'export const jsx=(type,props,key)=>({type,props,key});export const jsxs=jsx;export const Fragment="fragment";',
   '@xyflow/react': 'export const useReactFlow=()=>({fitView:()=>{}});',
   '../../core/stores/boardStore': 'export const useBoard=Object.assign(f=>f({activeId:"board",nodes:[]}),{getState:()=>({activeId:"board",nodes:[]})});',
@@ -19,19 +20,21 @@ const ports = {
   '../../core/agentRuntime/runtime': 'export const allowAgentUnknownCost=async()=>{};export const answerAgentGoal=async()=>{};export const stopAgentRun=async()=>{};export const retryAgentGoalPlanning=async()=>{throw Error("本用例禁止重新规划")};export const recoverAgentCodexTask=async()=>{throw Error("禁止真实恢复")};',
   '../../core/codexBridge': 'export const codexOriginalTasks=async()=>{throw Error("禁止真实读取")};',
   '../../core/agentRuntime/canvasBridge': 'export const materializeAgentCanvasRun=async()=>{};export const executeAgentCanvasRun=async()=>{};',
-  '../../core/agentRuntime/goalSupervisorHost': 'export const resumeAgentPersistentGoal=async()=>{};export const continueAgentGoalSupervision=async()=>{};export const answerAgentPersistentGoal=async()=>{};',
+  '../../core/agentRuntime/goalSupervisorHost': 'export const isAgentGoalSupervisionRunning=()=>false;export const resumeAgentPersistentGoal=async()=>{};export const continueAgentGoalSupervision=async()=>{};export const answerAgentPersistentGoal=async()=>{};',
   '../../core/agentRuntime/goalResume': 'export const agentGoalHasPendingReceipt=r=>r.tasks.some(t=>t.attempts.some(a=>a.status==="unknown"));export const agentKnownGoalResumeBlockReason=()=>"";',
   '../../core/agentRuntime/models': 'export const safeAgentText=s=>String(s);',
   '../../core/agentRuntime/designDelivery': 'export const renderAgentDesignDeliveries=async()=>{};',
   '../../core/agentRuntime/designVariantRework': 'export const agentDesignDeliveryPending=()=>false;',
   '../../core/agentRuntime/taskDisposition': 'export const isAgentTaskDisposed=()=>false;',
-  './agentRunPresentation': 'export const deriveAgentRunPresentation=()=>({stats:{activeDone:0,active:1,disposed:0},plan:[],results:[],requirements:[]});export const selectAgentRunResultNodes=()=>[];',
+  './agentRunPresentation': 'export const deriveAgentRunPresentation=()=>({boardId:"board",delivered:false,stats:{activeDone:0,active:1,disposed:0},plan:[],results:[],oldVersions:[],requirements:[],snapshot:{state:"missing",note:"尚未读取原报告"}});export const selectAgentRunResultNodes=()=>[];',
   '../../ui/icons': 'export const IcLoading=()=>null;',
 };
+ports.react = withAgentReactMock(ports.react);
+ports['../../core/agentRuntime/runtime'] += 'export const decideAgentRunCallLimit=async()=>{throw Error("本恢复专项禁止变更请求次数")};';
 for (const [file, name] of [['assetReplacement','hasPendingAgentAssetReplacement'],['inputRebind','hasPendingAgentInputRebind'],['seedUpdate','hasPendingAgentSeedUpdate'],['imageSizeUpdate','hasPendingAgentImageSizeUpdate'],['videoDurationUpdate','hasPendingAgentVideoDurationUpdate'],['groupInputs','hasPendingAgentGroupInput']]) ports['../../core/agentRuntime/'+file]=`export const ${name}=()=>false;`;
 const built = await build({logLimit:0,loader:{'.md':'text'},stdin:{contents:readFileSync(resolve(root,'src/modules/agent/AgentRunFeed.tsx'),'utf8'),sourcefile:resolve(root,'src/modules/agent/AgentRunFeed.tsx'),resolveDir:resolve(root,'src/modules/agent'),loader:'tsx'},bundle:true,platform:'node',format:'cjs',write:false,jsx:'automatic',logLevel:'error',plugins:[{name:'受控端口',setup(b){b.onResolve({filter:/.*/},a=>Object.hasOwn(ports,a.path)?{path:a.path,namespace:'port'}:a.path.endsWith('.css')?{path:'empty',namespace:'empty'}:undefined);b.onLoad({filter:/.*/,namespace:'port'},a=>({contents:ports[a.path],loader:'js'}));b.onLoad({filter:/.*/,namespace:'empty'},()=>({contents:'',loader:'js'}));}}]});
 const module={exports:{}};new Function('module','exports','require',built.outputFiles[0].text)(module,module.exports,require);
-const run={id:'run',boardId:'board',conversationId:'conversation',revision:1,goal:'测试',status:'paused',mode:'manual',applied:true,summary:'',questions:[],events:[],limits:{allowUnknownCost:false},tasks:[{id:'task',nodeId:'node',goal:'图片',kind:'imageGen',status:'needs_review',attempts:[{id:'attempt',status:'unknown'}]}]};q.runs=[run];
+const run={schemaVersion:1,id:'run',boardId:'board',conversationId:'conversation',revision:1,createdAt:1,updatedAt:2,goal:'测试',status:'paused',mode:'manual',applied:true,summary:'',assumptions:[],questions:[],events:[],limits:{maxCalls:12,maxCost:10,maxRetries:0,maxParallel:1,perModelParallel:1,timeoutMs:60000,allowUnknownCost:false},tasks:[{id:'task',nodeId:'node',goal:'图片',kind:'imageGen',agent:'image',skills:[],data:{},dependsOn:[],inputs:[],quality:[],outputAssetIds:[],status:'needs_review',attempts:[{id:'attempt',status:'unknown',signature:'input',startedAt:1,estimatedCost:0}]}]};q.runs=[run];
 function expand(x){if(!x||typeof x!=='object')return x;if(Array.isArray(x))return x.map(expand);if(typeof x.type==='function')return expand(x.type(x.props));return {...x,props:{...x.props,children:expand(x.props?.children)}};}
 function buttons(x){if(!x||typeof x!=='object')return [];if(Array.isArray(x))return x.flatMap(buttons);return [...(x.type==='button'?[x]:[]),...buttons(x.props?.children)];}
 const get=()=>buttons(expand(module.exports.AgentRunFeed({runId:run.id})));

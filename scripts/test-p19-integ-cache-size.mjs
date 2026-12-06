@@ -19,9 +19,8 @@ assert.ok(Number.isInteger(port)&&port>0&&port<=65535,'接受驱动分配的合�
 const env={...process.env,TEMP:out,TMP:out,TMPDIR:out,MOMO_QA_CACHE:join(root,'work/cache'),MOMO_QA_EVIDENCE:join(root,'work/evidence'),MOMO_QA_DIST:join(root,'work/dist'),MOMO_QA_RESULTS_CACHE:join(root,'work/results.json'),MOMO_QA_PORT:String(port),MOMO_QA_PORT_END:process.env.MOMO_QA_PORT_END??String(Math.min(65535,port+19))};
 const plan=()=>runner.createPlan({root,env,args:['--skip-build'],tests:names,fixtureRoots:[]});
 assert.equal((await runner.runPlan(await plan(),{env,verifyWorkspace:false})).failed,0);
-const legacy=JSON.parse(await readFile(env.MOMO_QA_RESULTS_CACHE,'utf8'));
-// 如果来自新格式，先还原成旧格式的完整依赖数组，再造旧版本的完整说明。
-for(const row of Object.values(legacy.tests))if(row.runtimeDependencies?.filesRef){row.runtimeDependencies.files=legacy.dependencyFiles[row.runtimeDependencies.filesRef];delete row.runtimeDependencies.filesRef;}
+// 通过正式读取器还原完整依赖，再造旧版本的完整说明，不依赖磁盘共享表布局。
+const legacy=await runner.readResultsCache(env.MOMO_QA_RESULTS_CACHE);
 delete legacy.dependencyFiles;
 const files=Array.from({length:123},(_,i)=>({path:'scripts/变化-'+String(i).padStart(3,'0')+'.mjs',change:i<41?'added':i<81?'removed':i<121?'changed':'modified'}));
 const decision={hit:false,reasons:['输入指纹变化'],changes:[{component:'files',reason:'指纹分项变化',files},{component:'environment:CI',reason:'指纹分项变化'},{component:'directories',reason:'指纹分项变化',files:files.slice(0,20)},{component:'empty',reason:'指纹分项变化',files:[]}]};
@@ -29,6 +28,8 @@ for(const row of Object.values(legacy.tests))row.cacheDecision=structuredClone(d
 legacy.tests['test-duplicate.mjs']={...legacy.tests[names[0]],script:'test-duplicate.mjs'};
 const legacyText=JSON.stringify(legacy,null,2);
 await writeFile(env.MOMO_QA_RESULTS_CACHE,legacyText);
+// 编译耗时是观测指标，不属于缓存命中语义；其余所有字段仍完整严格比较。
+const cacheMeaning=({compilation,...value})=>value;
 const before=await runner.explainCache(await plan(),{env});
 assert.deepEqual(before.tests.map(t=>t.hit),[true,true],'旧完整说明不影响原有命中');
 const warm=await runner.runPlan(await plan(),{env,verifyWorkspace:false});
@@ -48,7 +49,7 @@ assert.equal(text,JSON.stringify(packed),'结果缓存必须为紧凑JSON');
 assert.ok(text.length<legacyText.length/2,'读旧缓存后写回须明显缩小');
 assert.equal(packed.tests[names[0]].runtimeDependencies.files,undefined);
 assert.equal(packed.tests[names[0]].runtimeDependencies.filesRef,packed.tests['test-duplicate.mjs'].runtimeDependencies.filesRef,'相同依赖列表只保存一份');
-assert.deepEqual(await runner.explainCache(await plan(),{env}),before,'压缩前后的命中解释逐项一致');
+assert.deepEqual(cacheMeaning(await runner.explainCache(await plan(),{env})),cacheMeaning(before),'压缩前后的命中解释逐项一致');
 const expanded=await runner.readResultsCache(env.MOMO_QA_RESULTS_CACHE);
 for(const name of Object.keys(legacy.tests)){
  assert.deepEqual(expanded.tests[name].runtimeDependencies,legacy.tests[name].runtimeDependencies,'依赖数组必须无损还原');
@@ -61,15 +62,15 @@ assert.deepEqual(runner.compactResultsCache(packed),packed,'重复压缩不得�
 await writeFile(join(root,'src/a.ts'),'export const value=2;');
 const changed=await runner.explainCache(await plan(),{env});
 assert.deepEqual(changed.tests.map(t=>t.hit),[false,false]);
-for(const row of changed.tests)assert.deepEqual(row.changes.find(c=>c.component==='files').files,[{path:'src/a.ts',change:'changed'}]);
+for(const row of changed.tests)assert.deepEqual(row.changes.find(c=>c.component==='files').files,[{path:'src/a.ts',change:'changed',hashKind:'compiled',reason:'编译后变了 → 重跑'}]);
 await writeFile(env.MOMO_QA_RESULTS_CACHE,legacyText);
-assert.deepEqual(await runner.explainCache(await plan(),{env}),changed,'旧、新格式对同一变化的完整路径解释必须一致');
+assert.deepEqual(cacheMeaning(await runner.explainCache(await plan(),{env})),cacheMeaning(changed),'旧、新格式对同一变化的完整路径解释必须一致');
 await runner.writeResultsCache(env.MOMO_QA_RESULTS_CACHE,legacy);
 packed=JSON.parse(await readFile(env.MOMO_QA_RESULTS_CACHE,'utf8'));
 const badRef=packed.tests[names[0]].runtimeDependencies.filesRef;
 delete packed.dependencyFiles[badRef];await writeFile(env.MOMO_QA_RESULTS_CACHE,JSON.stringify(packed));
 assert.equal((await plan()).tests[0].inputs.mode,'conservative','缺失共享引用不能误判命中');
-packed=runner.compactResultsCache(legacy);packed.dependencyFiles[badRef][0]={...packed.dependencyFiles[badRef][0],sha256:'0'.repeat(64)};
+packed=runner.compactResultsCache(legacy);packed.fileRecords[packed.dependencyFiles[badRef][0]][2]='0'.repeat(64);
 await writeFile(env.MOMO_QA_RESULTS_CACHE,JSON.stringify(packed));
 assert.equal((await plan()).tests[0].inputs.mode,'conservative','被改坏的共享列表必须失去精确复用资格');
 
@@ -89,9 +90,11 @@ const previous=await readFile(env.MOMO_QA_RESULTS_CACHE,'utf8');
 const limited=await runner.runPlan(await plan(),{env,verifyWorkspace:false,resultsCacheMaxCharacters:100});
 assert.equal(limited.exitCode,0,'缓存超限不能让实际通过的回归崩溃');
 assert.equal(limited.passed,2);assert.match(limited.cacheWriteError,/安全上限/);
+assert.equal(limited.cacheWrite.rerunCount,2);assert.match(limited.cacheWriteError,/本次结果未进缓存，下次将重跑 2 项/);
 assert.equal(await readFile(env.MOMO_QA_RESULTS_CACHE,'utf8'),previous);
 const summaryText=await readFile(join(env.MOMO_QA_EVIDENCE,'summary.json'),'utf8'),summary=JSON.parse(summaryText);
 assert.equal(summary.exitCode,0);assert.equal(summary.results.length,2);assert.match(summary.cacheWriteError,/保留旧缓存/);
+assert.equal(summary.cacheWrite.rerunCount,2);assert.deepEqual([...summary.cacheWrite.uncachedTests].sort(),names,'未缓存名单严格包含两项，完成顺序由并发调度决定');
 assert.ok(summaryText.includes('\n  '),'人读summary仍保留缩进');
 assert.equal((await stat(env.MOMO_QA_RESULTS_CACHE)).size,Buffer.byteLength(previous));
 // 旧大记录逐项被新记录替换后可能恢复写入，最终状态不能沿用早先的错误。

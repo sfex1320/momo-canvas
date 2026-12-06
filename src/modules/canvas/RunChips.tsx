@@ -1,4 +1,3 @@
-import {CANVAS_PANEL_LAYOUT_EVENT} from "../../ui/panelLayout";
 /** 运行小窗独立订阅账本；进度与计时不进入画布或监控按钮的状态。 */
 import {memo,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {useShallow} from 'zustand/react/shallow';
@@ -37,10 +36,9 @@ const RunChip=memo(function RunChip({taskKey}:{taskKey:string}){
   </button>;
 });
 
-export function RunChips({monitorOpen,shift}:{monitorOpen:boolean;shift:number}){
+export function RunChips({monitorOpen}:{monitorOpen:boolean}){
   // 列表只订阅成员及顺序，单个进度更新只刷新对应小窗。
   const keys=useRunTasks(useShallow(s=>mergeRunTasks(s.tasks).map(keyOf)));
-  const agentOpen=useUi(s=>s.agentOpen),galleryOpen=useUi(s=>s.galleryOpen);
   const ref=useRef<HTMLDivElement>(null);
   useLayoutEffect(()=>{
     const el=ref.current,wrap=el?.parentElement,canvas=el?.closest('.canvas-wrap'),toggle=wrap?.querySelector('.sysmon-toggle');
@@ -56,8 +54,7 @@ export function RunChips({monitorOpen,shift}:{monitorOpen:boolean;shift:number})
       for(const item of obstacles){
         const box=item.getBoundingClientRect(),css=getComputedStyle(item);
         if(!box.width||!box.height||css.display==='none'||css.visibility==='hidden'||box.bottom<=top||box.top>=top+30)continue;
-        if(item.matches('.agent-panel,.gallery-dock'))right=Math.min(right,box.left-gap);
-        else if(box.right<=right)left=Math.max(left,box.right+gap);
+        if(box.right<=right)left=Math.max(left,box.right+gap);
       }
       const desired=Math.min(keys.length,3)*148+Math.max(0,Math.min(keys.length,3)-1)*4+(keys.length>3?44:0);
       el.style.width=`${Math.max(0,Math.min(desired,right-left))}px`;
@@ -74,16 +71,16 @@ export function RunChips({monitorOpen,shift}:{monitorOpen:boolean;shift:number})
     const resize=new ResizeObserver(measure);
     [canvas,wrap].forEach(item=>resize.observe(item));
     const sync=()=>{
-      const next=[...document.querySelectorAll('.agent-panel,.gallery-dock'),...canvas.querySelectorAll('.gen-panel,.dock,.view-ctrl')];
+      const next=[...canvas.querySelectorAll('.gen-panel,.dock,.view-ctrl')];
       if(next.length!==obstacles.length||next.some((item,i)=>item!==obstacles[i])){
         obstacles.forEach(item=>resize.unobserve(item));obstacles=next;obstacles.forEach(item=>resize.observe(item));
       }
       measure();
     };
-    const onMotion=(event:Event)=>{if(event.target instanceof Element&&event.target.matches('.sysmon-wrap,.agent-panel,.gallery-dock,.gen-panel,.dock'))sync();};
-    sync();window.addEventListener(CANVAS_PANEL_LAYOUT_EVENT,sync);window.addEventListener('resize',sync);document.addEventListener('transitionend',onMotion,true);document.addEventListener('animationend',onMotion,true);
-    return()=>{resize.disconnect();window.removeEventListener(CANVAS_PANEL_LAYOUT_EVENT,sync);window.removeEventListener('resize',sync);document.removeEventListener('transitionend',onMotion,true);document.removeEventListener('animationend',onMotion,true);};
-  },[keys.length,monitorOpen,shift,agentOpen,galleryOpen]);
+    const onMotion=(event:Event)=>{if(event.target instanceof Element&&event.target.matches('.sysmon-wrap,.gen-panel,.dock'))sync();};
+    sync();window.addEventListener('resize',sync);document.addEventListener('transitionend',onMotion,true);document.addEventListener('animationend',onMotion,true);
+    return()=>{resize.disconnect();window.removeEventListener('resize',sync);document.removeEventListener('transitionend',onMotion,true);document.removeEventListener('animationend',onMotion,true);};
+  },[keys.length,monitorOpen]);
   if(!keys.length)return null;
   return <div ref={ref} className="run-chips" aria-label="运行中的节点">
     {keys.slice(0,3).map(key=><RunChip key={key} taskKey={key}/>)}

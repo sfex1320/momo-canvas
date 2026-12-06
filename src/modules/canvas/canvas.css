@@ -1,8 +1,45 @@
 /* ============ 智能画布样式 ============ */
 
+.workspace {
+  position: absolute;
+  inset: var(--tb-h) 0 0 0;
+  display: flex;
+  gap: var(--sp-2);
+  padding: 0 var(--sp-2) var(--sp-2);
+}
+/* 单独挂载（无 Workspace 的隔离宿主）时沿用原来的铺满定位；正式界面在 Workspace 内为卡片。 */
 .canvas-wrap {
   position: absolute;
   inset: var(--tb-h) 0 0 0;
+}
+.workspace > .canvas-wrap {
+  position: relative;
+  inset: auto;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid var(--panel-border);
+  border-radius: var(--r-lg);
+  overflow: hidden;
+}
+.workspace-panel-loading {
+  position: relative;
+  flex: none;
+  width: var(--agent-w, 400px);
+  max-width: 92vw;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-canvas);
+  border: 1px solid var(--panel-border);
+  border-radius: var(--r-lg);
+}
+.workspace[data-layout="overlay"] > :is(.agent-panel, .gallery-dock) {
+  position: absolute;
+  top: 0;
+  right: var(--sp-2);
+  bottom: var(--sp-2);
+  max-width: calc(100% - 2 * var(--sp-2));
 }
 
 .react-flow {
@@ -1754,12 +1791,11 @@
 .dock {
   position: absolute;
   --dock-rest-bottom: 18px;
-  bottom: var(--dock-bottom, var(--dock-rest-bottom));
-  left: calc((var(--dock-visible-width, 100%) - var(--dock-width, 0px)) / 2);
-  transition: bottom var(--dur-2) var(--ease);
+  bottom: var(--dock-rest-bottom);
+  left: var(--dock-left, var(--sp-4));
   right: auto;
   width: max-content;
-  max-width: max(0px, calc(var(--dock-visible-width, 100%) - 2 * var(--sp-4)));
+  max-width: var(--dock-max-width, calc(100% - 2 * var(--sp-4)));
   margin-inline: 0;
   display: flex;
   gap: 4px;
@@ -1803,7 +1839,7 @@
   background: var(--panel-border);
 }
 
-/* 左下视图条位置固定；添加坞按可见画布居中，冲突时上抬一行。 */
+/* 左下视图条与添加坞保持同一行，空间不足时收起缩放控件。 */
 .view-ctrl {
   position: absolute;
   left: 14px;
@@ -1939,7 +1975,7 @@
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
-  /* 保留原底距下限，坞上抬时同步让出实测高度。 */
+  /* 生成栏保持在添加坞上方，并以画布卡片居中。 */
   bottom: max(118px, calc(var(--dock-top, 0px) + var(--sp-2)));
   transition: bottom var(--dur-2) var(--ease);
   max-width: calc(100% - 32px);
@@ -1958,7 +1994,8 @@
 }
 /* 主体卡（原 .gen-panel 的卡片样式） */
 .gd-main {
-  width: min(1280px, calc(100vw - 48px));
+  width: 1280px;
+  max-width: 100%;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -4707,29 +4744,26 @@
   min-width: 0;
 }
 
-/* 工具坞加宽后的兜底：窄窗口可横向滚动，不换行不溢出（恢复误删块） */
-.dock {
-  overflow-x: auto;
-  scrollbar-width: thin;
-}
-.dock .dock-item {
-  flex: 0 1 60px;
-  min-width: 44px;
-  width: 60px;
-  white-space: nowrap;
-}
+/* 密度由画布卡片的实测宽度决定，保留单行横向滚动。 */
+.dock { overflow-x: auto; scrollbar-width: thin; flex-wrap: nowrap; }
+.dock .dock-item { flex: 0 0 60px; min-width: 60px; white-space: nowrap; }
 .dock .dock-sep { flex: 0 0 1px; margin-inline: var(--sp-1); }
-@media (max-width: 1280px) {
-  .dock { gap: 0; padding: var(--sp-1); }
-  .dock .dock-item { font-size: var(--fs-11); padding-inline: var(--sp-1); }
-  .dock .dock-sep { margin-inline: 2px; }
+.dock:not([data-density="full"]) .di-label { display: none; }
+.dock:not([data-density="full"]) .dock-item {
+  flex-basis: var(--sp-8);
+  min-width: var(--sp-8);
+  width: var(--sp-8);
+  padding: var(--sp-1) 0;
 }
-@media (max-width: 1100px) {
-  .dock { display: grid; grid-template-columns: repeat(8, minmax(44px, 1fr)); width: auto; }
-  .dock .dock-item { width: 100%; }
-  .dock .dock-sep { display: none; }
-  .gen-panel { bottom: max(190px, calc(var(--dock-top, 0px) + var(--sp-2))); }
-}
+.vc-zoom-controls { display: contents; }
+.vc-zoom-compact { display: none; }
+.view-ctrl[data-density="compact"] .vc-zoom-controls,
+.view-ctrl[data-density="compact"] .vc-run-label { display: none; }
+.view-ctrl[data-density="compact"] .run-all-btn { width: var(--sp-8); padding: 0; }
+.view-ctrl[data-density="compact"] .vc-zoom-compact { display: flex; }
+.vc-zoom-pop { display: flex; align-items: center; gap: var(--sp-2); }
+.vc-zoom-pop .zoom-pct { font-size: var(--fs-sm); color: var(--text-2); }
+.minimap-toggle { position: absolute; right: var(--sp-4); z-index: 8; }
 
 /* ============ 节点内文字统一减重减对比 ============
    角色卡/多角度/打光等参数密集的节点，正文与标签原本 600~700 字重 + --text-1，
@@ -5462,11 +5496,11 @@
 .sysmon-wrap {
   position: absolute;
   top: 14px;
+  right: var(--sp-4);
   z-index: 60;
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  transition: right 0.24s var(--ease);
 }
 .sysmon-toggle {
   width: 30px;
@@ -5669,7 +5703,7 @@
 
 /* 窄工具条按自身内容居中，避免外壳过宽而内容贴左。 */
 .gen-panel:has(> .ed-main) { width:max-content; max-width:calc(100% - 32px); }
-.gen-panel > .ed-main { min-width:min(520px, calc(100vw - 48px)); max-width:100%; }
+.gen-panel > .ed-main { min-width:min(520px, 100%); max-width:100%; }
 .gen-panel.comfy-config-panel { width:min(var(--cf-panel-width), calc(100% - 32px)); }
 .comfy-config-panel > .gd-main { width:100%; min-width:0; container-type:inline-size; }
 .comfy-config-panel .gd-toolbar { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; gap:6px; }
@@ -5746,7 +5780,7 @@
 .ne-edit-check input { accent-color: var(--accent); }
 .ne-edit-hint { color: var(--text-2); font-size: var(--fs-11); line-height: 1.5; }
 .mnode-toolbar:has(.ne-edit-session) { border-radius: var(--r-lg); align-items: flex-start; }
-.ne-edit-session { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-1); width: min(730px, calc(100vw - 220px)); white-space: normal; }
+.ne-edit-session { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-1); width: min(730px, 100%); white-space: normal; }
 .ne-edit-session .nt-prompt { flex: 1; min-width: 160px; }
 .ne-edit-session .nt-btn { flex: none; }
 .ne-edit-session .nt-seg button:not(.on) { color: var(--text-2); }
@@ -5768,7 +5802,7 @@
 .node-running-badge i { width:var(--sp-1); height:var(--sp-1); border-radius:50%; background:var(--accent); flex-shrink:0; }
 
 /* 视频放大复用编辑参数栏；窄窗口换行，不挪动画布视图条。 */
-.video-enhance-panel .ed-main { max-width: min(980px, calc(100vw - 32px)); }
+.video-enhance-panel .ed-main { max-width: min(980px, 100%); }
 .video-enhance-panel .video-enhance-batch { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); color: var(--text-2); }
 .video-enhance-panel .video-enhance-batch .input { width: 72px; min-width: 60px; }
 .video-enhance-panel .pop-wrap { min-width: 0; max-width: 250px; }

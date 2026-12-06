@@ -4,6 +4,7 @@
  * 列表经 providersOfRole 取数：本地 GGUF 模型（虚拟服务商 local-gguf）也一并列出。
  */
 import type { ReactNode } from "react";
+import { isMockModelKey } from "../core/mockProviderPolicy";
 import { describeModelSelection, flattenCard, modelKey, splitModelKey, providersOfRole } from "../core/stores/settingsStore";
 import { useSettings } from "../core/stores/settingsStore";
 import { useLocalGguf } from "../core/stores/localGgufStore";
@@ -69,7 +70,7 @@ export function ModelPicker({
   const invalidName = invalid.model ? [invalidProvider, invalid.model].filter(Boolean).join(" · ") : value;
   const actualName = actual?.modelLabel ? [actual.providerName, actual.modelLabel].filter(Boolean).join(" · ") : undefined;
   const triggerTitle = !current
-    ? def.error ? `跟随默认 · 本地 ASR（未就绪） · ${def.error}`
+    ? def.error ? `跟随默认 · ${role === "asr" ? "本地 ASR（未就绪） · " : ""}${def.error}`
       : def.modelLabel ? ["跟随默认", def.providerName, def.modelLabel].filter(Boolean).join(" · ") + (def.missing ? "（默认配置已失效）" : "")
       : "跟随默认 · 未配置"
     : selected ? ["已指定", selected.provider, selected.model].join(" · ")
@@ -78,7 +79,8 @@ export function ModelPicker({
   const options: PopOption[] = [
     {
       value: "",
-      label: `默认 · ${def.error ? "本地 ASR（未就绪）" : def.modelLabel ?? "未配置"}`,
+      label: `默认 · ${def.error ? role === "asr" ? "本地 ASR（未就绪）" : "请选择模型" : def.modelLabel ?? "未配置"}`,
+      badge: import.meta.env?.DEV && isMockModelKey(def.key) ? "测试" : undefined,
       desc: def.error ?? ((def.source === "fallback" && def.missing ? "默认已失效，实际使用第一个可用"
         : def.codex ? "Codex 会员 · 模型由 Codex 决定" : def.providerName ?? "尚未配置模型") + (defVision && !def.codex ? " · 视觉" : "") + (role === "image" && gptImageVariant(def.modelLabel ?? "") ? ` · ${gptImageVariant(def.modelLabel)}` : "")),
       icon: <IcSparkles size={16} />,
@@ -86,13 +88,14 @@ export function ModelPicker({
     ...(missing ? [{
       value: current,
       label: `已失效 · ${splitModelKey(value).model || value}`,
-      desc: `运行时将改用 ${actual?.modelLabel ?? "未配置（无可用模型）"}`,
+      desc: actual?.error ?? `运行时将改用 ${actual?.modelLabel ?? "未配置（无可用模型）"}`,
       icon: ROLE_ICON[role],
       disabled: true,
     }] : []),
-    ...(grouped?providers.map(p=>({value:`provider:${p.id}`,label:p.name,desc:`${p.models[role]?.models.length??0} 个模型`,icon:ROLE_ICON[role],children:entries.filter(e=>splitModelKey(e.key).pid===p.id).map(e=>({value:e.key,label:e.model,desc:[e.variant,e.vision?"视觉":""].filter(Boolean).join(" · ")||undefined,icon:ROLE_ICON[role]}))})):entries.map((e) => ({
+    ...(grouped?providers.map(p=>({value:`provider:${p.id}`,label:p.name,badge:import.meta.env?.DEV&&isMockModelKey(p.id)?"测试":undefined,desc:`${p.models[role]?.models.length??0} 个模型`,icon:ROLE_ICON[role],children:entries.filter(e=>splitModelKey(e.key).pid===p.id).map(e=>({value:e.key,label:e.model,badge:import.meta.env?.DEV&&isMockModelKey(e.key)?"测试":undefined,desc:[e.variant,e.vision?"视觉":""].filter(Boolean).join(" · ")||undefined,icon:ROLE_ICON[role]}))})):entries.map((e) => ({
       value: e.key,
       label: e.model,
+      badge: import.meta.env?.DEV && isMockModelKey(e.key) ? "测试" : undefined,
       desc: [e.provider, e.variant, e.vision ? "视觉" : ""].filter(Boolean).join(" · "),
       icon: ROLE_ICON[role],
     }))),

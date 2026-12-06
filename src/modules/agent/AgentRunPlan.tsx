@@ -13,7 +13,7 @@ export function AgentRunPlan({ rows, completed, locate }: { rows: AgentRunPlanVi
   return <details className="ag-run-plan" aria-label="任务计划" open={expanded}>
     <summary onClick={e => { e.preventDefault(); setManual(!expanded); }}>计划 {done}/{rows.length}{completed ? ' 已完成' : ''} <span>{expanded ? '▾' : '▸'}</span></summary>
     <ol>{rows.map(row => <li key={row.id} className={`ag-run-plan-item ${row.status}`}>
-      <button className="ag-run-plan-task" disabled={!row.available} title={`${row.goal}${row.metric ? ' · ' + row.metric : ''}`} aria-label={`定位任务：${row.title}`} onClick={() => locate(row.nodeId)}>
+      <button className="ag-run-plan-task" disabled={!row.available} title={`${row.title}${row.metric ? ' · ' + row.metric : ''}`} aria-label={`定位任务：${row.title}`} onClick={() => locate(row.nodeId)}>
         <span className="ag-run-plan-icon" role="img" aria-label={TASK_STATUS[row.status] ?? '等待'}>{row.status === 'running' ? <IcLoading size={13} /> : row.status === 'succeeded' ? '✓' : ['failed', 'blocked', 'needs_review'].includes(row.status) ? '!' : row.status === 'canceled' ? '−' : '○'}</span>
         <span className="ag-run-plan-title">{row.title}</span>
         {row.metric ? <small>{row.metric}</small> : null}

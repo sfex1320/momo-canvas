@@ -25,7 +25,7 @@ assert.equal(h.get().tasks[0].attempts[1].textOutput,'当前任务正文');
 assert.equal(agentCallCount(h.get()),5,'两次生成+两次审核+一次下游全部入预算');
 assert.ok(h.get().tasks[0].attempts.every(a=>a.contentReviews[0].status==='done'));
 h=harness({alwaysBad:true});await scheduleAgentRun(h.ports,new AbortController().signal);assert.equal(h.stats().gen,2);assert.equal(h.stats().downstream,0);assert.equal(h.get().tasks[0].status,'needs_review');
-h=harness();h.set({...h.get(),limits:{...h.get().limits,maxCalls:1}});await scheduleAgentRun(h.ports,new AbortController().signal);assert.deepEqual(h.stats(),{gen:1,reviews:0,downstream:0},'调用上限不得漏计审核或导致偷偷调用');assert.equal(h.get().tasks[0].status,'needs_review');
+h=harness();h.set({...h.get(),limits:{...h.get().limits,maxCalls:1}});await scheduleAgentRun(h.ports,new AbortController().signal);assert.deepEqual(h.stats(),{gen:0,reviews:0,downstream:0},'整步需要生成和审核两次；不足时不发半步，不能偷偷调用');assert.equal(h.get().tasks[0].status,'pending');assert.equal(h.get().callLimitState.reason,'budget-exhausted');assert.equal(h.get().tasks[0].attempts.length,0);
 const controller=new AbortController();h=harness({abortReview:true,firstPass:true,controller});await scheduleAgentRun(h.ports,controller.signal);
 let restored=recoverAgentRuns([h.get()])[0];assert.equal(restored.tasks[0].attempts[0].status,'done','已知生成保留done，不冒充远端未知');assert.equal(restored.tasks[0].attempts[0].contentReviews[0].status,'unknown');assert.equal(restored.tasks[0].contentReviewPending,true);
 restored={...restored,status:'ready',authorization:{revision:restored.revision},tasks:restored.tasks.map(t=>t.contentReviewPending?{...t,status:'pending'}:t.status==='blocked'?{...t,status:'pending'}:t)};h.set(restored);await scheduleAgentRun(h.ports,new AbortController().signal);

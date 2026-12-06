@@ -21,3 +21,30 @@ export function agentQualityReportText(run: AgentRuntimeRun, outputs: Readonly<R
     ...run.tasks.flatMap(t => [`${t.goal}：${t.status}${t.error ? `；${t.error}` : ''}`, ...t.quality.map(q => `  ${q.passed ? '通过' : '待处理'} ${q.rule}：${q.evidence}`)]),
   ].join('\n');
 }
+
+/** 排障全文单一来源：界面和复制取同一文本，不包含模型请求中的系统指令或认证信息。 */
+export function agentTechnicalRecordText(run: AgentRuntimeRun, extra: readonly string[] = []): string {
+  return [
+    agentQualityReportText(run), '', '执行状态：' + run.status, run.summary,
+    ...(run.goalSupervisor ? [`总控轮数：${run.goalSupervisor.round}/${run.goalSupervisor.maxRounds}`, ...(run.goalSupervisor.stopReason ? [`原始停止原因：${run.goalSupervisor.stopReason}`] : [])] : []),
+    ...(run.error ? ['错误：' + run.error] : []),
+    ...(run.taskDispositions?.length ? ['封存与处置说明', ...run.taskDispositions.map(proof => JSON.stringify(proof))] : []),
+    ...extra.filter(Boolean),
+    '', '任务目标与执行要求',
+    ...run.tasks.flatMap(task => [
+      `${task.id} · ${task.goal} · ${task.status}`,
+      ...(typeof task.data.custom === 'string' ? [task.data.custom] : []),
+      ...(typeof task.data.prompt === 'string' ? [task.data.prompt] : []),
+      ...(task.error ? [task.error] : []),
+      ...task.attempts.flatMap(attempt => [
+        ...(attempt.error ? [attempt.error] : []),
+        ...(attempt.textOutput !== undefined ? ['原始文本：' + attempt.textOutput] : []),
+        ...(attempt.imageRequests ?? []).filter(request => request.sentParameters).map(request => `实际提交参数：${JSON.stringify(request.sentParameters)}`),
+      ]),
+    ]),
+    ...(run.planningReceipts ?? []).filter(receipt => receipt.error).map(receipt => receipt.error!),
+    ...(run.goalLifecycle?.reviews ?? []).filter(review => review.report).map(review => JSON.stringify(review.report)),
+    '', '事件日志原文',
+    ...run.events.map(event => `${new Date(event.at).toLocaleString()} · ${event.type}${event.taskId ? ' · ' + event.taskId : ''} · ${event.technicalMessage ?? event.message}${event.technicalMessage ? '\n界面说明：' + event.message : ''}`),
+  ].join('\n');
+}

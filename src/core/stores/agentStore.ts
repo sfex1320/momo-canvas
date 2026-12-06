@@ -1,7 +1,8 @@
 import { create } from "zustand";
+import { cleanMockSelections } from "../mockProviderPolicy";
 import { uid } from "../utils";
 import { loadJSON, saveJSON } from "../persist";
-import type { AgentMsg, AgentStep, AgentStepKind } from "../types";
+import type { AgentMediaAttachment, AgentMsg, AgentStep, AgentStepKind } from "../types";
 import { AGENT_ASSISTANT_ROUTING_ERROR, AGENT_ASSISTANT_LOCAL_SCOPE_ERROR, agentAssistantPreferencesError, normalizeAgentAssistantPreferences, type AgentAssistantPreferences } from "../agentRuntime/preferences";
 import { createAgentConversationJournal } from "../agentRuntime/conversationJournal";
 
@@ -18,28 +19,63 @@ type AgentPrefs = {
   thinkingOn?: boolean;
   autonomousPrefs?: AgentAssistantPreferences;
   autonomousPrefsError?: string;
+  panelWidth?: number;
 };
 const PREF_FILE = "agent-prefs.json";
+const panelWidth = (value: unknown) => typeof value === "number" && Number.isFinite(value) ? Math.max(320, Math.min(720, Math.round(value))) : 400;
 let initPrefsPromise: Promise<void> | undefined;
 
 /**
  * 选择器可能在很短时间内连续改三个角色。saveJSON 在 Tauri 下包含异步外置化与落盘，
  * 若并发写同一个文件，较早的旧快照反而可能最后完成并覆盖新选择；串行队列保证提交顺序就是落盘顺序。
  */
-let prefsSaveChain: Promise<void> = Promise.resolve();
+const prefsOwner = {};
+const prefsSlotKey = Symbol.for('momo.agent-preferences.v1');
+type PrefsSlot = { owner: object; chain: Promise<void> };
+const prefSlots = globalThis as typeof globalThis & { [prefsSlotKey]?: PrefsSlot };
+const prefsSlot = prefSlots[prefsSlotKey] ?? { owner: prefsOwner, chain: Promise.resolve() };
+const previousPrefsWrites = prefsSlot.chain;
+prefSlots[prefsSlotKey] = prefsSlot; prefsSlot.owner = prefsOwner;
+const editedPrefs = new Set<keyof AgentPrefs>();
+let prefsLoadPromise: Promise<AgentPrefs | null> | undefined;
+
+/** 偏好可在热更新后单独恢复，不能为保存模型选择而重载正在进行的对话。 */
+function hydratePrefs(): Promise<AgentPrefs | null> {
+  return prefsLoadPromise ??= (async () => {
+    await previousPrefsWrites;
+    const saved = await loadJSON<AgentPrefs>(PREF_FILE, "v1");
+    const p = import.meta.env?.DEV ? saved : cleanMockSelections(saved);
+    if (prefsSlot.owner !== prefsOwner) return null;
+    if (p) {
+      const restored: Partial<AgentState> = {
+        modelId: p.modelId, imageModelId: p.imageModelId, videoModelId: p.videoModelId, panelWidth: panelWidth(p.panelWidth),
+        // 用户显式关过的开关也完整恢复。
+        webSearch: p.webSearch ?? true, thinkingOn: p.thinkingOn ?? true,
+        autonomousPrefs: normalizeAgentAssistantPreferences(p.autonomousPrefs),
+        autonomousPrefsError: agentAssistantPreferencesError(p.autonomousPrefs) ?? (p.autonomousPrefsError === AGENT_ASSISTANT_LOCAL_SCOPE_ERROR ? AGENT_ASSISTANT_LOCAL_SCOPE_ERROR : p.autonomousPrefsError ? AGENT_ASSISTANT_ROUTING_ERROR : undefined),
+      };
+      for (const key of editedPrefs) delete restored[key as keyof typeof restored];
+      useAgent.setState(restored);
+    }
+    return p;
+  })();
+}
 
 /** 写回选择（模型/模式/联网开关/思考开关），对话内容不落盘 */
 function savePrefs(get: () => AgentState, required = false): Promise<void> {
-  const { conversationId, modelId, imageModelId, videoModelId, mode, webSearch, thinkingOn, autonomousPrefs, autonomousPrefsError } = get();
-  const snapshot = { conversationId, modelId, imageModelId, videoModelId, mode, webSearch, thinkingOn, autonomousPrefs: normalizeAgentAssistantPreferences(autonomousPrefs), autonomousPrefsError } satisfies AgentPrefs;
-  const pending = prefsSaveChain.then(
-    () => saveJSON(PREF_FILE, "v1", snapshot, { throwOnError: required }),
-    () => saveJSON(PREF_FILE, "v1", snapshot, { throwOnError: required }),
-  );
-  prefsSaveChain = pending.catch(() => {
+  const save = async () => {
+    // 启动时先读取未触碰的旧选择；不能用尚未载入的 undefined 覆盖图片和视频模型。
+    await hydratePrefs();
+    if (prefsSlot.owner !== prefsOwner) { if (required) throw Error('模型偏好页面已更新，请在当前页面重试'); return; }
+    const { conversationId, modelId, imageModelId, videoModelId, mode, webSearch, thinkingOn, autonomousPrefs, autonomousPrefsError, panelWidth } = get();
+    const snapshot = { conversationId, modelId, imageModelId, videoModelId, mode, webSearch, thinkingOn, autonomousPrefs: normalizeAgentAssistantPreferences(autonomousPrefs), autonomousPrefsError, panelWidth } satisfies AgentPrefs;
+    await saveJSON(PREF_FILE, "v1", snapshot, { throwOnError: required });
+  };
+  const pending = prefsSlot.chain.then(save, save);
+  prefsSlot.chain = pending.catch(() => {
     /* 偏好保存失败不打断当前对话；下次选择会继续从新快照写入 */
   });
-  return required ? pending : prefsSaveChain;
+  return required ? pending : prefsSlot.chain;
 }
 
 /** 待确认原提案前保存会话身份；沿原偏好队列，写失败不能冒称可冷恢复。 */
@@ -60,6 +96,10 @@ type AgentState = {
   draft: string;
   /** 待发送的参考图（dataURL） */
   attachments: string[];
+  /** 本轮待发送的视频参考（持久素材地址）。 */
+  mediaAttachments: AgentMediaAttachment[];
+  /** 用户选择的助手宽度；窗口约束仅在显示时处理。 */
+  panelWidth: number;
   referenceMode: "auto" | "none";
   running: boolean;
   /** 对话模型复合键「providerId::model」，空 = 角色默认 */
@@ -90,6 +130,9 @@ type AgentState = {
   setDraft: (v: string) => void;
   addAttachments: (imgs: string[]) => void;
   removeAttachment: (i: number) => void;
+  addMediaAttachments: (media: AgentMediaAttachment[]) => void;
+  removeMediaAttachment: (i: number) => void;
+  setPanelWidth: (width: number) => void;
   setModelId: (v?: string) => void;
   setImageModelId: (v?: string) => void;
   setVideoModelId: (v?: string) => void;
@@ -103,7 +146,7 @@ type AgentState = {
   clear: () => void;
 
   /* ---- 引擎内部使用 ---- */
-  pushUser: (text: string, images: string[]) => void;
+  pushUser: (text: string, images: string[], media?: AgentMediaAttachment[]) => void;
   beginAssistant: (kind?: "chat" | "agent" | "edit") => string;
   updateMsg: (id: string, patch: Partial<AgentMsg>) => void;
   addStep: (msgId: string, kind: AgentStepKind, text: string) => string;
@@ -119,6 +162,8 @@ export const useAgent = create<AgentState>((set, get) => ({
   messages: [],
   draft: "",
   attachments: [],
+  mediaAttachments: [],
+  panelWidth: 400,
   referenceMode: "auto",
   running: false,
   modelId: undefined,
@@ -139,22 +184,36 @@ export const useAgent = create<AgentState>((set, get) => ({
   setDraft: (v) => set({ draft: v }),
   addAttachments: (imgs) => set((s) => ({ attachments: [...new Set([...s.attachments, ...imgs])].slice(0, 6), referenceMode: "auto" })),
   removeAttachment: (i) => set((s) => ({ attachments: s.attachments.filter((_, x) => x !== i) })),
+  addMediaAttachments: (media) => {
+    if (!Array.isArray(media) || media.some(item => !item || item.kind !== 'video' || typeof item.src !== 'string' || !item.src.trim() || /^(?:blob:|data:)/i.test(item.src) || typeof item.name !== 'string' || (item.dur !== undefined && (!Number.isFinite(item.dur) || item.dur < 0)))) throw Error('请添加已保存的视频素材');
+    set((s) => ({ mediaAttachments: [...new Map([...s.mediaAttachments, ...media].map(item => [item.src, { ...item }])).values()].slice(0, 3) }));
+  },
+  removeMediaAttachment: (i) => set((s) => ({ mediaAttachments: s.mediaAttachments.filter((_, x) => x !== i) })),
+  setPanelWidth: (width) => {
+    editedPrefs.add('panelWidth');
+    set({ panelWidth: panelWidth(width) });
+    savePrefs(get);
+  },
   setModelId: (v) => {
+    editedPrefs.add('modelId');
     set({ modelId: v });
     savePrefs(get);
   },
   setImageModelId: (v) => {
+    editedPrefs.add('imageModelId');
     set({ imageModelId: v });
     savePrefs(get);
   },
   setVideoModelId: (v) => {
+    editedPrefs.add('videoModelId');
     set({ videoModelId: v });
     savePrefs(get);
   },
 
   initPrefs: () => initPrefsPromise ??= (async () => {
     const before = get(), revision = journal.revision();
-    const p = await loadJSON<AgentPrefs>(PREF_FILE, "v1");
+    const p = await hydratePrefs();
+    if (prefsSlot.owner !== prefsOwner) return;
     const history = await journal.load();
     if (!journal.current()) return;
     if (journal.revision() !== revision || get().epoch !== before.epoch || get().conversationId !== before.conversationId || get().messages !== before.messages) {
@@ -165,16 +224,8 @@ export const useAgent = create<AgentState>((set, get) => ({
     try { set({
       ...(p ? {
       conversationId: typeof p.conversationId === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(p.conversationId) ? p.conversationId : get().conversationId,
-      modelId: p.modelId,
-      imageModelId: p.imageModelId,
-      videoModelId: p.videoModelId,
       // 旧版模式不再决定界面入口；所有新会话统一按本轮自然语言选择动作。
       mode: "agent",
-      // 只有从未保存过偏好（undefined）才用默认 true；用户显式关过就是 false
-      webSearch: p.webSearch ?? true,
-      thinkingOn: p.thinkingOn ?? true,
-      autonomousPrefs: normalizeAgentAssistantPreferences(p.autonomousPrefs),
-      autonomousPrefsError: agentAssistantPreferencesError(p.autonomousPrefs) ?? (p.autonomousPrefsError === AGENT_ASSISTANT_LOCAL_SCOPE_ERROR ? AGENT_ASSISTANT_LOCAL_SCOPE_ERROR : p.autonomousPrefsError ? AGENT_ASSISTANT_ROUTING_ERROR : undefined),
       } : {}),
       ...(history ?? {}),
       running: false,
@@ -186,14 +237,17 @@ export const useAgent = create<AgentState>((set, get) => ({
     savePrefs(get);
   },
   toggleWebSearch: () => {
+    editedPrefs.add('webSearch');
     set((s) => ({ webSearch: !s.webSearch }));
     savePrefs(get);
   },
   toggleThinking: () => {
+    editedPrefs.add('thinkingOn');
     set((s) => ({ thinkingOn: !s.thinkingOn }));
     savePrefs(get);
   },
   setAutonomousPrefs: (value) => {
+    editedPrefs.add('autonomousPrefs'); editedPrefs.add('autonomousPrefsError');
     const error = agentAssistantPreferencesError(value);
     set(error ? { autonomousPrefsError: error } : { autonomousPrefs: normalizeAgentAssistantPreferences(value), autonomousPrefsError: undefined });
     savePrefs(get);
@@ -205,6 +259,7 @@ export const useAgent = create<AgentState>((set, get) => ({
       messages: [],
       draft: "",
       attachments: [],
+      mediaAttachments: [],
       referenceMode: "auto",
       resolver: null,
       running: false,
@@ -215,12 +270,12 @@ export const useAgent = create<AgentState>((set, get) => ({
     savePrefs(get);
   },
 
-  pushUser: (text, images) =>
+  pushUser: (text, images, media) =>
     set((s) => ({
       referenceMode: "auto",
       messages: [
         ...s.messages,
-        { id: uid(), role: "user", text, images: images.length ? images : undefined, referenceMode: s.referenceMode, time: Date.now() },
+        { id: uid(), role: "user", text, images: images.length ? images : undefined, media: media?.length ? media.map(item => ({ ...item })) : undefined, referenceMode: s.referenceMode, time: Date.now() },
       ],
     })),
 
@@ -299,6 +354,7 @@ export async function flushAgentConversation(): Promise<void> { await journal.fl
 
 /** 设置卡片与助手顶栏共用的一键选择，模型/模式原子更新并只保存一次。 */
 export function selectCodexCreation() {
+  editedPrefs.add('modelId'); editedPrefs.add('imageModelId');
   useAgent.setState({modelId:"codex-membership::codex-chat",imageModelId:"codex-membership::codex-image"});
   savePrefs(useAgent.getState);
 }

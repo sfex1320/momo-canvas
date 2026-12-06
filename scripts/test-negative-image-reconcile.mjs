@@ -11,6 +11,8 @@ const require=createRequire(path.join(projectRoot,'package.json')),{build}=creat
 const entry=path.join(isolatedRoot,'src/core/agentRuntime/goalPlan.ts'),fingerprint=path.join(projectRoot,'src/core/agentRuntime/fingerprint.ts');
 const baselineRed=process.argv.includes('--baseline-red');
 const mocks={
+ // 否定图片规则不执行PSD；阻止新增惰性分支引入保存、字体和规划执行器。
+ psdExportHost:'export const inspectAgentPsdExport=()=>{throw Error("本否定图片专项未开放PSD文件操作")};export const executeAgentPsdExport=inspectAgentPsdExport;export const reviewAgentPsdExport=inspectAgentPsdExport;export const exportCanvasPsd=inspectAgentPsdExport;',
  derivedNodeHost:'export const readAgentNewDerivedFacts=async()=>{throw Error("本否定图片专项不执行音频、配音或人工派生检查")};',
  multiStepParts:'export const inspectAgentPartsFile=async()=>{throw Error("本测试不检查拆件导出文件")};',
  derivedVideo:'export const inspectAgentDerivedVideo=async()=>{throw Error("本测试未开放视频本地检查")};',

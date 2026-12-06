@@ -35,7 +35,7 @@ function scopedFailure(run: AgentRuntimeRun, task: AgentRuntimeTask, source: Age
     || !Array.isArray(scope.constraints) || scope.constraints.length < 3 || scope.constraints.length > 10) return;
   const constraints = scope.constraints as Array<Record<string, any>>, ids = constraints.map(c => c.id);
   if (ids.some(id => typeof id !== 'string') || new Set(ids).size !== ids.length) return;
-  const marker = '\n本轮局部修改（优先于原要求中的冲突部分）：', instruction = task.textContract!.instruction, start = instruction.lastIndexOf(marker) + marker.length;
+  const instruction = task.textContract!.instruction, marker = ['\n修改：', '\n本轮局部修改（优先于原要求中的冲突部分）：'].reduce((current, next) => instruction.lastIndexOf(next) > instruction.lastIndexOf(current) ? next : current), start = instruction.lastIndexOf(marker) + marker.length;
   const current = scope.currentInstruction, provenance = input.upstreamSourceProvenance, local = input.currentLocalInstruction;
   if (!object(current) || current.source !== 'currentContract.instruction' || instruction.lastIndexOf(marker) < 0 || current.start !== start
     || current.end !== instruction.length || current.text !== instruction.slice(start) || local?.source !== current.source || local.start !== current.start

@@ -10,7 +10,7 @@ import { hasCanvasNodeFlight } from '../canvasTask/runnerPolicy';
 import { assetUrl, fetchBytes, localAssetPath } from '../services/assetFiles';
 import { collectUpstream, collectUpstreamParts } from '../runner';
 import { getAgentRun, useAgentRuns } from './store';
-import { agentFingerprint, safeAgentText } from './models';
+import { agentFingerprint, safeAgentText, validateAgentImageTask } from './models';
 import { agentTaskNode, agentTaskSignature, agentTaskOutputFingerprint, collectAgentInputAssetIds } from './bridge';
 import { agentRequiredTextReferences, agentCallCount } from './content';
 import { agentReworkPatch } from './rework';
@@ -66,6 +66,7 @@ export function inspectAgentOutputConsumerScope(id:string,taskId:string,consumer
 const MAX_FILES = 128, MAX_FILE = 128 * 1024 * 1024, MAX_TOTAL = 256 * 1024 * 1024;
 const ports: AgentIncrementalPorts = {
   fingerprint: agentFingerprint, callCount: agentCallCount, sourceUrl: a => assetUrl(a.path),
+  validateImageOutput: (task, hasImageInput) => validateAgentImageTask(task, hasImageInput || collectUpstream(task.nodeId).images.length > 0),
   describeTask: (run, task) => ({ signature: agentTaskSignature(run, task), outputFingerprint: agentTaskOutputFingerprint(run, task), inputAssetIds: collectAgentInputAssetIds(run, task), requiredAssetIds: run.contentPolicy && task.textContract ? agentRequiredTextReferences(run.contentPolicy, task.textContract) : [] }),
   previewRework: (run, task, instruction) => {
     const node = agentTaskNode(run, task), template = task.kind === 'comfy' ? useComfy.getState().templates.find(t => t.id === node.data.templateId) : undefined;

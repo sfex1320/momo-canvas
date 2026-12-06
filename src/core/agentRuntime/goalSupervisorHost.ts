@@ -1,4 +1,5 @@
 import {agentPlanningReceiptHasPendingResult} from './planningPolicy';
+import { estimateAgentCallLimit, estimateAgentCostLimit } from './callLimitEstimate';
 import { assertAgentEnhancePlanCoverage, agentPendingEnhanceTasks } from './enhanceRequirementEvidence';
 import { AGENT_DERIVED_CAPABILITIES, getAgentDerivedCapability } from './derivedCapabilities/index';
 import { agentGoalLifecycleReviewPending } from './goalLifecycleRecords';
@@ -62,6 +63,8 @@ registerAgentLedgerSettler(async boardId => {
   for (const id of ids) flights.get(id)?.controller.abort(Error("画布已关闭，保留任务记录后收起"));
   await waitAgentLedgerIdle(() => ids.every(id => !flights.has(id)));
 });
+/** 任务卡只读当前执行锁，轮间 ready 不代表已停止。结束时的原记录更新触发界面刷新。 */
+export function isAgentGoalSupervisionRunning(id: string): boolean { return flights.has(id); }
 export function stopAgentGoalSupervision(id: string): void { flights.get(id)?.controller.abort(Error("用户暂停或取消原目标")); }
 
 const textReader = { id: "goal.read_output", risk: "read", category: "read" as const, costClass: "none" as const, description: "只分段读取当前原任务最新已完成attempt的文字正文；图片、矢量、视频和音频没有正文，请查看证据中的尺寸、文件和检查结果。offset从0开始；complete仅为结果字段，不能作为输入；结果complete=false时不能宣称完整读取。", inputSchema: agentGoalReadOutputInputSchema };
@@ -142,20 +145,32 @@ export function createAgentGoalSupervisorPorts(id: string, remaining: number, ho
   const evidenceGuards=new WeakMap<GoalDeliveryEvidencePacket,(excludeReviewIds?:readonly string[])=>void>();
   const deliveryEvidence=async(run:AgentRuntimeRun,signal=new AbortController().signal)=>{
     signal.throwIfAborted();current();if(!run.goalSupervisor?.manifestFrozen)return;
+    // 只复制容器，图片字符串共享原值；JSON 指纹的字面语义保持不变。
+    const copy=<T>(v:T):T=>Array.isArray(v)?v.map(x=>copy(x)) as T:v&&typeof v==='object'?Object.fromEntries(Object.entries(v).map(([k,x])=>[k,copy(x)])) as T:v;
+    const same=(a:unknown,b:unknown):boolean=>{
+      if(a===b)return true;
+      if(typeof a==='string'&&typeof b==='string')return false;
+      if(Array.isArray(a)||Array.isArray(b)){if(!Array.isArray(a)||!Array.isArray(b)||a.length!==b.length)return false;for(let i=0;i<a.length;i++)if(!same(a[i],b[i]))return false;return true;}
+      if(a&&b&&typeof a==='object'&&typeof b==='object'){
+        const entries=(v:object)=>Object.entries(v).filter(([,x])=>x!==undefined&&typeof x!=='function'&&typeof x!=='symbol').sort(([x],[y])=>x.localeCompare(y));
+        const x=entries(a),y=entries(b);return x.length===y.length&&x.every(([k,v],i)=>k===y[i][0]&&same(v,y[i][1]));
+      }
+      return preflightFingerprint(a)===preflightFingerprint(b);
+    };
     const peerStamp=()=>preflightFingerprint(useAgentRuns.getState().runs.filter(peer=>peer.id!==run.id&&peer.boardId===run.boardId)),peersBefore=peerStamp();
     const evidenceStartedAt=Date.now(),reviewIdsBefore=new Set(run.goalLifecycle?.reviews.map(r=>r.id)??[]);
-    const ledgerBefore=agentGoalDeliveryLedgerFingerprint(run),board=useBoard.getState(),nodes=structuredClone(board.nodes),edges=structuredClone(board.edges),conversation=useAgent.getState().conversationId;
+    const ledgerBefore=agentGoalDeliveryLedgerFingerprint(run),board=useBoard.getState(),nodes=copy(board.nodes),edges=copy(board.edges),conversation=useAgent.getState().conversationId;
     const ids=new Set(run.tasks.flatMap(t=>t.outputAssetIds)),reuse=[] as ReturnType<typeof readReusedAssetReceipt>[];
     for(const t of run.goalSupervisor.toolReceipts??[])if(t.tool==='assets.reuse'&&t.status==='done')try{const p=readReusedAssetReceipt(run,t.id);ids.add(p.assetId);reuse.push({...p,toolReceiptId:t.id});}catch{/* 不采用无效来源。 */}
-    const assets=structuredClone(useAssets.getState().items.filter(a=>ids.has(a.id)&&!a.deletedAt&&!useAssets.getState().trash.some(t=>t.id===a.id))),assetVersions:Record<string,string>={},assetByteHashes:Record<string,string>={},nodeSourceHashes:Record<string,string>={},reuseSourceHashes:Record<string,string>={},taskSources:Record<string,{input:string;output:string;lifecycleSource?:string}>={};
-    const nodeStamp=(ns:typeof nodes)=>preflightFingerprint(ns.map(n=>({id:n.id,type:n.type,data:n.data,position:n.position,parentId:n.parentId,width:n.width,height:n.height})));
-    const assertCurrent=(excludeReviewIds:readonly string[]=[])=>{signal.throwIfAborted();const live=current(),b=useBoard.getState(),ledger=agentGoalDeliveryLedgerFingerprint(live,{excludeReviewIds:excludeReviewIds.filter(id=>!reviewIdsBefore.has(id)),reviewsAfter:evidenceStartedAt});if(ledger!==ledgerBefore||peerStamp()!==peersBefore||b.activeId!==run.boardId||useAgent.getState().conversationId!==conversation||nodeStamp(b.nodes)!==nodeStamp(nodes)||preflightFingerprint(b.edges)!==preflightFingerprint(edges)||preflightFingerprint(useAssets.getState().items.filter(a=>ids.has(a.id)&&!a.deletedAt&&!useAssets.getState().trash.some(t=>t.id===a.id)))!==preflightFingerprint(assets)){
-      const changes:string[]=[],different=(a:unknown,b:unknown)=>preflightFingerprint(a)!==preflightFingerprint(b);
+    const assets=copy(useAssets.getState().items.filter(a=>ids.has(a.id)&&!a.deletedAt&&!useAssets.getState().trash.some(t=>t.id===a.id))),assetVersions:Record<string,string>={},assetByteHashes:Record<string,string>={},nodeSourceHashes:Record<string,string>={},reuseSourceHashes:Record<string,string>={},taskSources:Record<string,{input:string;output:string;lifecycleSource?:string}>={};
+    const nodeView=(ns:typeof nodes)=>ns.map(n=>({id:n.id,type:n.type,data:n.data,position:n.position,parentId:n.parentId,width:n.width,height:n.height})),nodeSnapshot=nodeView(nodes);
+    const assertCurrent=(excludeReviewIds:readonly string[]=[])=>{signal.throwIfAborted();const live=current(),b=useBoard.getState(),ledger=agentGoalDeliveryLedgerFingerprint(live,{excludeReviewIds:excludeReviewIds.filter(id=>!reviewIdsBefore.has(id)),reviewsAfter:evidenceStartedAt}),nodesChanged=!same(nodeView(b.nodes),nodeSnapshot);if(ledger!==ledgerBefore||peerStamp()!==peersBefore||b.activeId!==run.boardId||useAgent.getState().conversationId!==conversation||nodesChanged||!same(b.edges,edges)||!same(useAssets.getState().items.filter(a=>ids.has(a.id)&&!a.deletedAt&&!useAssets.getState().trash.some(t=>t.id===a.id)),assets)){
+      const changes:string[]=[],different=(a:unknown,b:unknown)=>!same(a,b);
       if(ledger!==ledgerBefore)changes.push('[ledger]');
       if(peerStamp()!==peersBefore)changes.push('[peers]');
       if(b.activeId!==run.boardId)changes.push('[board]');
       if(useAgent.getState().conversationId!==conversation)changes.push('[conversation]');
-      if(nodeStamp(b.nodes)!==nodeStamp(nodes)){
+      if(nodesChanged){
         const fields=new Set<string>(),changedIds:string[]=[];
         for(const id of new Set([...nodes.map(n=>n.id),...b.nodes.map(n=>n.id)])){
           const before=nodes.find(n=>n.id===id),after=b.nodes.find(n=>n.id===id),local:string[]=[];
@@ -175,7 +190,7 @@ export function createAgentGoalSupervisorPorts(id: string, remaining: number, ho
       throw Error('完整证据读取期间原账本/节点/资产来源变化 '+detail);
     }};
     // 静态任务也核对画布落点；能否作为交付候选仍由证据构造器判定。
-    for(const t of run.tasks)if(t.status==='succeeded'&&!isAgentTaskDisposed(run,t.id))try{taskSources[t.id]={input:agentTaskSignature(run,t),output:agentTaskOutputFingerprint(run,t),lifecycleSource:preflightFingerprint({input:agentTaskSignature(run,t),output:agentTaskOutputFingerprint(run,t),goal:run.goal,models:agentRunModelsSignature(run),assets:useAssets.getState().items.filter(a=>t.outputAssetIds.includes(a.id)).map(a=>({id:a.id,path:a.path,boardId:a.boardId,owner:a.agentRun,deletedAt:a.deletedAt}))})};}catch{/* 缺失节点保持未核验。 */}
+    for(const t of run.tasks)if(t.status==='succeeded'&&!isAgentTaskDisposed(run,t.id))try{const input=agentTaskSignature(run,t),output=agentTaskOutputFingerprint(run,t);taskSources[t.id]={input,output,lifecycleSource:preflightFingerprint({input,output,goal:run.goal,models:agentRunModelsSignature(run),assets:useAssets.getState().items.filter(a=>t.outputAssetIds.includes(a.id)).map(a=>({id:a.id,path:a.path,boardId:a.boardId,owner:a.agentRun,deletedAt:a.deletedAt}))})};}catch{/* 缺失节点保持未核验。 */}
     for(const a of assets){assetVersions[a.id]=await reuseAssetVersion(a);assertCurrent();try{if(localAssetPath(a.path)){const bytes=await fetchBytes(a.path,{maxBytes:256*1024*1024,assertCurrent});assetByteHashes[a.id]=await reuseHashBytes(bytes.bytes);}assertCurrent();}catch(error){assertCurrent();delete assetByteHashes[a.id];}}
     for(const p of reuse){const a=assets.find(a=>a.id===p.assetId);if(a)reuseSourceHashes[p.toolReceiptId!]=p.kind==='text'?await reuseHashBytes(new TextEncoder().encode(a.prompt??'')):assetByteHashes[p.assetId];const n=nodes.find(n=>n.id===p.nodeId);if(n)nodeSourceHashes[p.nodeId]=await reuseHashBytes(new TextEncoder().encode(String(p.kind==='text'?n.data.text??'':n.data.src??'')));assertCurrent();}
     assertCurrent();const packet=buildAgentGoalDeliveryEvidence(run,{boardId:run.boardId,conversationId:conversation,nodes,edges,assets,assetVersions,assetByteHashes,nodeSourceHashes,reuseSourceHashes,taskSources,runs:useAgentRuns.getState().runs});if(packet)evidenceGuards.set(packet,assertCurrent);return packet;
@@ -184,7 +199,7 @@ export function createAgentGoalSupervisorPorts(id: string, remaining: number, ho
   // 历史请求按自身回执核验，不与当前目录整体比较；只为新请求追加展示字段。
   const catalog = (run=current()):Array<{id:string;risk:string;description:string;inputSchema:Record<string,unknown>;category?:CapabilityMeta['category'];costClass?:CapabilityMeta['costClass']}> => run.goalContinuationWindow?(agentGoalContinuationStage(run).action==='complete'?[]:allowedTools().filter(c=>c.id==='canvas.arrange').map(c=>({id:c.id,risk:c.risk,description:c.description,inputSchema:continuationArgsSchema(run),category:c.meta?.category,costClass:c.meta?.costClass}))):[...((()=>{return [textReader,capabilityReader].filter(reader=>{try{assertAgentLocalExecutionTool(run,reader.id);return true;}catch{return false;}});})()), ...allowedTools().filter(c=>{try{assertAgentLocalExecutionTool(run,c.id);return c.id!=='comfy.template_list'||futureGoalKindAllowed(run,'comfy');}catch{return false;}}).map(c => ({ id: c.id, risk: c.risk, description: c.description, inputSchema: c.inputSchema, category: c.meta?.category, costClass: c.meta?.costClass }))];
   return {
-    get: () => getAgentRun(id), change: fn => changeAgentRun(id, fn), ...hooks, deliveryEvidence,assertDeliveryEvidenceCurrent:(packet,excludeReviewIds)=>{const guard=evidenceGuards.get(packet);if(!guard)throw Error('完整证据包不是本Host实际核对的当前来源');guard(excludeReviewIds);},
+    get: () => getAgentRun(id), change: fn => changeAgentRun(id, fn), ...hooks, estimateCost: estimateAgentCostLimit, estimateCalls: estimateAgentCallLimit, deliveryEvidence,assertDeliveryEvidenceCurrent:(packet,excludeReviewIds)=>{const guard=evidenceGuards.get(packet);if(!guard)throw Error('完整证据包不是本Host实际核对的当前来源');guard(excludeReviewIds);},
     beforeDecision: async (run, signal) => {
       current();
       // 人工操作沿用总控提问；在质量恢复前停下，不能把口头回答当真实输出。

@@ -25,8 +25,11 @@ export type SemanticBoard={activeId:string;nodes:readonly AppNode[];edges:readon
 export type SemanticState={conversationId:string;board:SemanticBoard;runs:readonly AgentRuntimeRun[]};
 export type SemanticMember={nodeId:string;category:SemanticCategory;source:Record<string,unknown>};
 export type SemanticSection={category:SemanticCategory;title:string;nodeIds:string[];unitIds:string[];groupId:string;bounds:{x:number;y:number;width:number;height:number}};
-export type SemanticSectionSource={schemaVersion:1;runId:string;sourceStamp:string;originalNodeIds:string[];edgesFingerprint:string;dataFingerprint:string;text?:string;deliverableIds?:string[];notes?:string[];unmappedNodeIds?:string[];processNodeIds?:string[]};
-export type SemanticClassification={profile:SemanticCanvasProfile;runId:string;sourceStamp:string;originalNodeIds:string[];members:SemanticMember[];reuseSources:Array<{nodeId:string;nodeSourceHash:string;source:string}>;unmet:string[];notes?:string[];sectionDefinitions?:FrozenSemanticSection[];sectionText?:string;sectionDeliverableIds?:string[];direction?:'LR'|'TB';unmappedNodeIds?:string[]};
+export type SemanticRecordSection={category:'delivery';runId:string;revision:number;fingerprint:string};
+export type SemanticSectionSource={schemaVersion:1;runId:string;sourceStamp:string;originalNodeIds:string[];edgesFingerprint:string;dataFingerprint:string;text?:string;deliverableIds?:string[];notes?:string[];unmappedNodeIds?:string[];processNodeIds?:string[];recordSections?:SemanticRecordSection[]};
+export type SemanticClassification={profile:SemanticCanvasProfile;runId:string;sourceStamp:string;originalNodeIds:string[];members:SemanticMember[];reuseSources:Array<{nodeId:string;nodeSourceHash:string;source:string}>;unmet:string[];notes?:string[];sectionDefinitions?:FrozenSemanticSection[];sectionText?:string;sectionDeliverableIds?:string[];direction?:'LR'|'TB';unmappedNodeIds?:string[];recordSections?:SemanticRecordSection[]};
+/** 质量交付留在任务记录；画布只为真实节点建立分区，记录证明仍在验收时重算。 */
+export const requiredCanvasSectionsFor=(c:Pick<SemanticClassification,'profile'|'sectionDefinitions'|'recordSections'>)=>requiredSectionsFor(c.profile,c.sectionDefinitions).filter(category=>!c.recordSections?.some(r=>r.category===category));
 /** 自定义分区只有过程记录时，保留节点但不额外创建成果分区。 */
 export function ungroupedProcessNodeIds(c:SemanticClassification):string[]|undefined{
   if(c.profile!=='custom'||explicitOther(c.sectionDefinitions??[])||c.unmappedNodeIds?.length)return;
@@ -36,6 +39,11 @@ export function ungroupedProcessNodeIds(c:SemanticClassification):string[]|undef
 }
 const same=(a:unknown,b:unknown)=>fp(a)===fp(b);
 const parse=(s:string|undefined)=>{try{return JSON.parse(s??'')}catch{return undefined}};
+/** 只证明本轮检查记录的来源与版本；检查是否通过仍由作品及原交付门决定。 */
+function deliveryRecord(run:AgentRuntimeRun,tasks:readonly AgentRuntimeTask[]):SemanticRecordSection|undefined{
+  if(!run.applied||!Number.isSafeInteger(run.revision)||run.revision<1||!tasks.length||tasks.some(t=>!t.id||!t.nodeId||!Array.isArray(t.quality)||!Array.isArray(t.attempts)))return;
+  return{category:'delivery',runId:run.id,revision:run.revision,fingerprint:fp({runId:run.id,boardId:run.boardId,conversationId:run.conversationId,revision:run.revision,applied:run.applied,tasks})};
+}
 function legacyCanvasProfile(run:Pick<AgentRuntimeRun,'goal'>):SemanticCanvasProfile|undefined{
   if(/分区/.test(run.goal)&&/历史(?:候选|保留内容)/.test(run.goal)&&/剧本/.test(run.goal)&&/交付说明/.test(run.goal)&&/复用[^。\n]{0,20}图片|复用图片/.test(run.goal))return 'script';
   if(/分区/.test(run.goal)&&['目标','实际作品','复用素材','交付'].every(word=>run.goal.includes(word)))return 'work';
@@ -69,6 +77,7 @@ export function deriveSemanticCanvasSections(state:SemanticState,runId:string,ig
   const frozen=parseFrozenSemanticSections(run),definitions=profile==='custom'?frozen.sections:undefined;
   if(profile==='custom')unmet.push(...frozen.unmet);
   const titles=semanticTitlesFor(profile,definitions),activeTasks=profile==='work'?run.tasks.filter(t=>!isAgentTaskDisposed(run,t.id)):[];
+  const qualityRecord=profile==='work'?deliveryRecord(run,activeTasks):undefined;
   const otherCategory=explicitOther(definitions??[])?.id??'records';
   const sourceSections=(definitions??[]).filter(isSemanticSourceSection),inputTasks=profile==='custom'?run.tasks.filter(t=>!isAgentTaskDisposed(run,t.id)):[],runOutputIds=new Set(run.tasks.map(t=>t.nodeId));
   if(sourceSections.length)for(const tool of run.goalSupervisor?.toolReceipts??[])if(tool.tool==='assets.reuse'&&tool.status==='done'&&tool.result?.kind==='done')runOutputIds.add(readReusedAssetReceipt(run,tool.id).nodeId);
@@ -97,7 +106,8 @@ export function deriveSemanticCanvasSections(state:SemanticState,runId:string,ig
           category='work';source={kind:'run-media-output',runId,taskId:task.id,attemptId:last.id,output:last.outputFingerprint,assetIds:task.outputAssetIds};
         }
       }
-      if(node.id===`${runId}_quality`&&node.type==='note'&&node.data.name==='Agent 质量与交付报告'&&String(node.data.text).startsWith(`报告快照：任务 ${runId}；`)){category='delivery';source={kind:'run-delivery-report',text:fp(node.data.text)};}
+      // 只保留历史便签的既有排版；便签文案不再担任交付证据，来源绑定本轮任务记录。
+      if(qualityRecord&&node.id===`${runId}_quality`&&node.type==='note'&&node.data.name==='Agent 质量与交付报告'&&String(node.data.text).startsWith(`报告快照：任务 ${runId}；`)){category='delivery';source={kind:'run-delivery-record',runId,revision:run.revision,recordFingerprint:qualityRecord.fingerprint,text:fp(node.data.text)};}
     }else if(owner&&a){category='history';const review=a.contentReviews?.[a.contentReviews.length-1];source={kind:'saved-model-candidate',runId:owner.r.id,taskId:owner.t.id,attemptId:a.id,request:fp(a.request),raw:fp(a.modelResponseText),body:fp(a.textOutput),signature:a.signature,output:a.outputFingerprint,status:owner.t.status,review:review?fp(review):undefined,contract:fp(owner.t.textContract),liveInput:fp(Object.fromEntries(['op','customMode','modelId','custom'].map(k=>[k,node.data[k]])))};
       if(owner.r.id===runId&&approved(owner.r,owner.t,node,a)){if(owner.t.textContract?.kind==='script')category='script';else if(owner.t.textContract?.kind==='text'&&/交付说明|创作说明/.test(owner.t.textContract.instruction))category='explanation';}
     }
@@ -110,12 +120,13 @@ export function deriveSemanticCanvasSections(state:SemanticState,runId:string,ig
     const mapping=profile==='custom'?mapTaskToSemanticSection({id:'reuse:'+tool.id,goal:(run.goalSupervisor?.coverage.filter(c=>c.toolReceiptIds?.includes(tool.id)).map(c=>c.deliverableId)??[]).join(' '),data:{}},run.goalSupervisor!.deliverables,frozen):undefined;
     const unmapped=mapping?.category==='records'&&!mapping.unmet.length;m.category=mapping?(unmapped?otherCategory:mapping.category):(profile==='work'?'material':'reuse');if(mapping)unmet.push(...mapping.unmet);m.source={kind:'actual-assets.reuse-receipt',receipt:fp(receipt),toolReceiptId:tool.id,nodeSource:fp(node.data.src),...(mapping?{deliverableIds:mapping.deliverableIds,unmapped}:{})};reuseSources.push({nodeId:node.id,nodeSourceHash:receipt.nodeSourceHash,source:node.data.src});
   }
-  for(const category of requiredSectionsFor(profile,definitions))if(!members.some(m=>m.category===category))unmet.push(`缺少可证明的${titles[category]}，未创建假组补数`);
+  const recordSections=qualityRecord&&!members.some(m=>m.category==='delivery')?[qualityRecord]:undefined;
+  for(const category of requiredSectionsFor(profile,definitions))if(!members.some(m=>m.category===category)&&!recordSections?.some(r=>r.category===category))unmet.push(`缺少可证明的${titles[category]}，未创建假组补数`);
   for(const category of profile==='custom'?[]:profile==='work'?['delivery']:['script','explanation'])if(members.filter(m=>m.category===category).length>1)unmet.push(`${titles[category]}不唯一，未猜采用哪一项`);
   const byId=new Map(state.board.nodes.map(n=>[n.id,n]));
   const contentParent=(node:AppNode)=>{const seen=new Set([node.id]);let p=node.parentId;while(p&&ignored.has(p)){if(seen.has(p))throw Error('分区父组层级成环');seen.add(p);p=byId.get(p)?.parentId;}return p;};
   const originalNodeIds=nodes.map(n=>n.id).sort(),structure=nodes.map(n=>({id:n.id,type:n.type,parentId:contentParent(n)})).sort((a,b)=>a.id.localeCompare(b.id));
-  return{profile,runId,sourceStamp:fp({runId,...(profile==='custom'?{frozen,deliverables:run.goalSupervisor!.deliverables}:{goal:run.goal}),boardId:state.board.activeId,conversationId:state.conversationId,structure,members:[...members].sort((a,b)=>a.nodeId.localeCompare(b.nodeId))}),originalNodeIds,members,reuseSources,unmet,...(frozen.notes?.length?{notes:frozen.notes}:{}),...(profile==='custom'?{sectionDefinitions:definitions,sectionText:frozen.sourceText,sectionDeliverableIds:frozen.deliverableIds,direction:frozen.direction,unmappedNodeIds:members.filter(m=>m.source.unmapped===true).map(m=>m.nodeId).sort()}:frozen.sourceText?{sectionText:frozen.sourceText,sectionDeliverableIds:frozen.deliverableIds}:{})};
+  return{profile,runId,sourceStamp:fp({runId,...(profile==='custom'?{frozen,deliverables:run.goalSupervisor!.deliverables}:{goal:run.goal}),...(qualityRecord?{qualityRecord}:{}),boardId:state.board.activeId,conversationId:state.conversationId,structure,members:[...members].sort((a,b)=>a.nodeId.localeCompare(b.nodeId))}),originalNodeIds,members,reuseSources,unmet,...(recordSections?{recordSections}:{}),...(frozen.notes?.length?{notes:frozen.notes}:{}),...(profile==='custom'?{sectionDefinitions:definitions,sectionText:frozen.sourceText,sectionDeliverableIds:frozen.deliverableIds,direction:frozen.direction,unmappedNodeIds:members.filter(m=>m.source.unmapped===true).map(m=>m.nodeId).sort()}:frozen.sourceText?{sectionText:frozen.sourceText,sectionDeliverableIds:frozen.deliverableIds}:{})};
 }
 /** 真实哈希仍异步核对，最后await后须同步重读scope/source/CAS。 */
 export async function assertSemanticReuseSources(c:SemanticClassification,signal:AbortSignal,assertCurrent:()=>void){for(const r of c.reuseSources){signal.throwIfAborted();if(await reuseHashBytes(new TextEncoder().encode(r.source))!==r.nodeSourceHash)throw Error('复用图片源哈希已变，不能用旧回执分区');assertCurrent();}signal.throwIfAborted();assertCurrent();}
@@ -126,7 +137,8 @@ export function verifySemanticCanvasSections(state:SemanticState,runId:string,ro
   if(!Array.isArray(rows)||!source||typeof source!=='object')return false;const stamp=source as SemanticSectionSource,sections=rows as SemanticSection[];
   if(stamp.schemaVersion!==1||stamp.runId!==runId||!sections.length||sections.length>25||new Set(sections.map(r=>r.category)).size!==sections.length||new Set(sections.map(r=>r.groupId)).size!==sections.length)return false;
   const groupIds=sections.map(r=>r.groupId),c=deriveSemanticCanvasSections(state,runId,groupIds);if(c.unmet.length||c.sourceStamp!==stamp.sourceStamp||!same(c.originalNodeIds,stamp.originalNodeIds))return false;
-  const required=requiredSectionsFor(c.profile,c.sectionDefinitions),titles=semanticTitlesFor(c.profile,c.sectionDefinitions),nodes=state.board.nodes;if(sections.length<required.length||sections.length>required.length+1)return false;
+  if(!same(stamp.recordSections,c.recordSections))return false;
+  const required=requiredCanvasSectionsFor(c),titles=semanticTitlesFor(c.profile,c.sectionDefinitions),nodes=state.board.nodes;if(sections.length<required.length||sections.length>required.length+1)return false;
   if(c.profile==='custom'&&(stamp.text!==c.sectionText||!same(stamp.deliverableIds,c.sectionDeliverableIds)||!same(stamp.unmappedNodeIds,c.unmappedNodeIds)||c.unmappedNodeIds?.some(id=>!sections.some(s=>s.category===(explicitOther(c.sectionDefinitions??[])?.id??'records')&&s.nodeIds.includes(id)))))return false;
   if(stamp.processNodeIds!==undefined){
     const process=ungroupedProcessNodeIds(c);if(!process||!same(stamp.processNodeIds,process)||sections.some(s=>s.category==='records'))return false;

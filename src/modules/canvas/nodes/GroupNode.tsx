@@ -6,7 +6,9 @@
  * 分镜组（frameless）：平时只见贴片，悬停显示组框与工具条——重排(每行N格)/拼接/序号/转普通组/解组。
  */
 import "../designTools.css";
-import { memo, useEffect, useRef, useState } from "react";
+import { groupImageMembers, reflowStickerGroup } from "../../../core/stickerWorkflow";
+import "../sticker.css";
+import { lazy, memo, Suspense, useEffect, useRef, useState } from "react";
 import {useShallow} from 'zustand/react/shallow';
 import { Handle, Position, type NodeProps } from "@xyflow/react";
 import { useBoard } from "../../../core/stores/boardStore";
@@ -18,8 +20,10 @@ import { toast, useUi } from "../../../core/stores/uiStore";
 import { composeLayerGroup } from "../../../core/elementSplit";
 import { reflowStoryboardGroup, stitchStoryboardGroup, storyboardToNormalGroup } from "../../../core/nodeEdit";
 import { PopSelect } from "../../../ui/PopSelect";
-import { IcCheck, IcFit, IcGrid, IcGroup, IcImage, IcLayers, IcTag, IcTrash, IcWand } from "../../../ui/icons";
+import { IcCheck, IcFit, IcGrid, IcGroup, IcImage, IcLayers, IcLoading, IcTag, IcTrash, IcWand } from "../../../ui/icons";
 import type { GroupData, GroupLayoutMode } from "../../../core/types";
+
+const GroupImageExportButton = lazy(() => import('../GroupImageExportButton').then(module => ({ default: module.GroupImageExportButton })));
 
 export const GroupNode = memo(function GroupNode({ id, selected }: NodeProps) {
   // 只订阅本组成员的原引用；保留成员拖动、测量与原自动排版触发条件。
@@ -31,6 +35,8 @@ export const GroupNode = memo(function GroupNode({ id, selected }: NodeProps) {
   const removeNode = useBoard((s) => s.removeNode);
   const spotlightKey = useSettings(s => s.settings.hotkeys.spotlight);
   const updateData = useBoard((s) => s.updateData);
+  const canExportImages = useBoard(state => groupImageMembers(state.nodes, state.edges, id).length > 0);
+  const [toolsReady, setToolsReady] = useState(false);
   const gdata = useBoard((s) => s.nodes.find((n) => n.id === id)?.data as GroupData | undefined);
   const artboard = gdata?.artboard;
   const layerGroup = gdata?.layerGroup ?? false;
@@ -105,11 +111,11 @@ export const GroupNode = memo(function GroupNode({ id, selected }: NodeProps) {
   };
 
   return (
-    <div className={`group-node ${selected ? "sel" : ""} ${frameless ? "frameless" : ""}`}>
+    <div className={`group-node ${selected ? "sel" : ""} ${frameless ? "frameless" : ""}`} onPointerEnter={() => setToolsReady(true)} onFocusCapture={() => setToolsReady(true)}>
       {artboard && <div className="artboard-paper" style={{height:720*artboard.heightMm/artboard.widthMm,background:artboard.background}}><div className="artboard-safe" style={{inset:720*artboard.safeMm/artboard.widthMm}} /></div>}
       <div className="gn-head" title={ordinary ? "拖动组头或空白移动整组；按住 Ctrl 拖动成员可单独移出" : undefined}>
         <IcGroup size={15} />
-        <span className="gn-title">{!artboard && !frameless && !layerGroup && typeof gdata?.title === "string" && gdata.title.trim() ? <><b title={gdata.title}>{gdata.title}</b><small>· {count} 个节点</small></> : artboard ? `画板 · ${artboard.widthMm}×${artboard.heightMm}mm` : frameless ? `分镜组 · ${count} 格` : layerGroup ? `图层组 · ${count} 层` : `组 · ${count} 个节点`}</span>
+        <span className="gn-title">{!artboard && !frameless && !layerGroup && typeof gdata?.title === "string" && gdata.title.trim() ? <><b title={gdata.title}>{gdata.title}</b><small>· {count} 个节点</small></> : artboard ? `画板 · ${artboard.widthMm}×${artboard.heightMm}mm` : frameless ? `${gdata?.stickerPack ? "表情包" : "分镜组"} · ${count} 格` : layerGroup ? `图层组 · ${count} 层` : `组 · ${count} 个节点`}</span>
         {ordinary && <span className="gn-hint" aria-hidden="true">Ctrl 拖出成员</span>}
         <div className="gn-actions mnode-toolbar nodrag nowheel" data-node-interactive>
         {ordinary && <PopSelect
@@ -135,7 +141,7 @@ export const GroupNode = memo(function GroupNode({ id, selected }: NodeProps) {
               triggerIcon
               value={String(gdata?.storyCols ?? 3)}
               options={[1, 2, 3, 4, 5].map((n) => ({ value: String(n), label: `每行 ${n} 格`, icon: <IcGrid size={14} /> }))}
-              onChange={(v) => reflowStoryboardGroup(id, Number(v))}
+              onChange={(v) => gdata?.stickerPack ? reflowStickerGroup(id, Number(v)) : reflowStoryboardGroup(id, Number(v))}
               className="gn-pop nodrag"
             />
             <button
@@ -179,6 +185,7 @@ export const GroupNode = memo(function GroupNode({ id, selected }: NodeProps) {
         {ordinary && <button className="gn-action nt-btn nodrag" title="让组框贴合当前内容，保留成员位置；可撤销" aria-label="适应内容" onClick={() => fit(id, {shrink:true,recordUndo:true})}>
           <IcFit size={14}/><span>适应内容</span>
         </button>}
+        {canExportImages && (selected || toolsReady) && <Suspense fallback={<button className="gn-action nt-btn nodrag" disabled title="正在加载图片导出"><IcLoading size={14}/><span>导出图片包</span></button>}><GroupImageExportButton id={id} /></Suspense>}
         <span className="nt-sep" />
         {naming ? (
           <span className="gn-name nodrag">

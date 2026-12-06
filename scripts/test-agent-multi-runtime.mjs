@@ -46,7 +46,7 @@ await test('次数/费用预算与模型协议不能在中途扩大', () => {
   let s = api.appendAgentImageRequest(run('ecomImage'), 't', 'a', request(), 'q');
   s = api.recordAgentImageResponse(s, 't', 'a', 'q', 1); s = api.registerAgentImageRequestAssets(s, 't', 'a', 'q', ['x']);
   assert.throws(() => api.appendAgentImageRequest(s, 't', 'a', request('gemini'), 'q2'), /协议|计划/);
-  s.limits.maxCalls = 1; assert.throws(() => api.appendAgentImageRequest(s, 't', 'a', request(), 'q2'), /预算/);
+  s.limits.maxCalls = 1; assert.throws(() => api.appendAgentImageRequest(s, 't', 'a', request(), 'q2'), /请求次数上限/);
 });
 await test('等待框选或素材确认时保留下游待办，回答后仍可继续原链路', async () => {
   let current = { ...run('charCard'), applied:true, questions:[], events:[], status:'ready', limits:{maxCalls:6,maxCost:3,allowUnknownCost:false,maxParallel:1,perModelParallel:1,maxRetries:0,timeoutMs:5000}, goalSupervisor:{phase:'executing'}, tasks:[{...task('charCard'),status:'pending',attempts:[],dependsOn:[]},{id:'after',nodeId:'after-node',kind:'imageGen',data:{count:1},dependsOn:['t'],inputs:[],status:'pending',attempts:[]}] };

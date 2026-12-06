@@ -7,6 +7,9 @@
  * 跑稳之后再接入（第三阶段）。
  */
 import { registerCapability } from "./index";
+import { canvasPsdExportTool } from '../canvasPsdTool';
+import { assistantPresetCapability } from "../assistantPreset";
+import { assistantSvgDrawCapability } from "../assistantSvgDraw";
 import "../canvasTask/capabilities";
 import "../agentRuntime/conversationMediaTools";
 import "../agentRuntime/conversationGroupTools";
@@ -16,6 +19,7 @@ import { agentConversationParameterTools } from "../agentRuntime/conversationPar
 import { agentConversationDesignContextTool } from "../agentRuntime/conversationDesign";
 import type { DirectorProject } from "../types";
 import { useDirector } from "../stores/directorStore";
+import { visibleCanvasCenter } from "../nodePlacement";
 import { useUi } from "../stores/uiStore";
 import { useBoard, NODE_LABEL } from "../stores/boardStore";
 import { useComfy } from "../stores/comfyStore";
@@ -27,6 +31,9 @@ import { setDirectorClipTimeMap, validateDirectorTimeMapArgs } from "../studio/d
 
 for (const definition of agentConversationParameterTools) registerCapability(definition);
 registerCapability(agentConversationDesignContextTool);
+registerCapability(assistantPresetCapability);
+registerCapability(assistantSvgDrawCapability);
+registerCapability(canvasPsdExportTool);
 
 /* ---------- 公共小件 ---------- */
 
@@ -230,6 +237,7 @@ registerCapability({
 registerCapability({
   id: "comfy.template_list", meta: { category: "read", costClass: "none", output: "text", landsOnCanvas: false },
   title: "ComfyUI 模板清单",
+  brief: "查询工作流模板",
   description: "查看已导入的 ComfyUI 工作流模板：名称、分支数、是否由工作流同步维护",
   risk: "read",
   inputSchema: { type: "object", properties: {} },
@@ -424,6 +432,7 @@ registerCapability({
 registerCapability({
   id: "comfy.run_template", meta: { category: "generate", costClass: "free-local", output: "canvas", landsOnCanvas: true },
   title: "运行 ComfyUI 模板",
+  brief: "运行工作流模板",
   description:
     "在画布上创建 ComfyUI 模板节点并立即运行（本地 GPU，不扣 API 费；大工作流可能需要数分钟）。按模板名称或 id 指定，可选传少量参数覆盖",
   risk: "spend", // 占用本地 GPU；estimate 恒 null（无 API 费，不过预算闸，只走确认）
@@ -491,20 +500,18 @@ function resolveTemplate(key: string) {
   );
 }
 
-/**
- * 新节点落点（画布可视区中心，扣掉标题栏与右侧助手面板）。
- * 与 agentEngine.canvasCenterPos 同款逻辑——这里内联而不 import，
- * 是为了断开 builtin → agentEngine → capability 的模块环（启动期 TDZ 白屏的根源）。
- */
+/** 新节点落点使用画布卡片；只依赖纯模块，避免引入助手引擎的模块环。 */
 function agentCanvasPos(offsetX = 0, offsetY = 0) {
   const b = useBoard.getState();
-  const vp = b.boards[b.activeId]?.meta.viewport ?? { x: 0, y: 0, zoom: 1 };
-  const tbH = 46; // 标题栏高度（theme.css 的 --tb-h）
-  const panelW = useUi.getState().agentOpen ? Math.min(400, window.innerWidth * 0.92) : 0;
-  const cx = (window.innerWidth - panelW) / 2;
-  const cy = tbH + (window.innerHeight - tbH) / 2;
+  const saved = b.boards[b.activeId]?.meta.viewport ?? { x: 0, y: 0, zoom: 1 };
+  const viewport = document.querySelector(".react-flow__viewport");
+  const transform = viewport ? getComputedStyle(viewport).transform : "none";
+  const matrix = transform !== "none" ? new DOMMatrixReadOnly(transform) : null;
+  const vp = matrix && matrix.a > 0 ? { x: matrix.e, y: matrix.f, zoom: matrix.a } : saved;
+  const bounds = document.querySelector(".react-flow")?.getBoundingClientRect() ?? document.querySelector(".canvas-wrap")?.getBoundingClientRect();
+  const center = visibleCanvasCenter({ width: window.innerWidth, height: window.innerHeight, bounds });
   return {
-    x: (cx - vp.x) / vp.zoom + offsetX + Math.random() * 60,
-    y: (cy - vp.y) / vp.zoom + offsetY + Math.random() * 60,
+    x: (center.x - (bounds?.left ?? 0) - vp.x) / vp.zoom + offsetX,
+    y: (center.y - (bounds?.top ?? 46) - vp.y) / vp.zoom + offsetY,
   };
 }

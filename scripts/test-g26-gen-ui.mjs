@@ -281,6 +281,34 @@ try {
         await geometry('narrow-' + suffix); await screenshot('params-narrow-' + suffix + '.png');
       }
     });
+    await check('反向提示词与种子按模型灰显，已有值保留；三主题和窄窗口说明清楚', async () => {
+      await page.setViewportSize({ width: 1366, height: 1000 });
+      await model('gpt-image-2.6-flare');
+      await setData({ outputFormat: undefined, seed: 42, negative: '文字、水印' });
+      const seed = panel().locator('.gp-seed input'), negative = panel().getByPlaceholder('如：多余手指、文字水印、低质量、变形、模糊');
+      assert.equal(await seed.isDisabled(), true);assert.equal(await negative.isDisabled(), true);
+      assert.equal(await seed.inputValue(), '42');assert.equal(await negative.inputValue(), '文字、水印');
+      for (const button of await panel().locator('.gp-seed button').all()) assert.equal(await button.isDisabled(), true);
+      assert.match(await panel().innerText(), /不支持反向提示词，已有内容会并入提示词/);
+      assert.match(await panel().innerText(), /不支持种子，已有值保留但不会发送/);
+      await model('flux-image');
+      assert.equal(await seed.isDisabled(), false);assert.equal(await negative.isDisabled(), false);
+      assert.equal((await data()).seed, 42);assert.equal((await data()).negative, '文字、水印');
+      await model('gpt-image-2.6-flare');
+      for (const theme of ['light', 'dark', 'black']) {
+        await page.evaluate(async theme => { const { useSettings } = await import('/src/core/stores/settingsStore.ts');useSettings.getState().update('theme', theme); }, theme);
+        await frames();await negative.scrollIntoViewIfNeeded();await geometry('param-support-' + theme);
+        const style = await negative.evaluate(e => ({ opacity: getComputedStyle(e).opacity, color: getComputedStyle(e).color }));
+        assert(Number(style.opacity) <= .7, '不支持的输入框必须灰显');
+        const hint = await panel().locator('.gp-foot').filter({ hasText: '不支持反向提示词' }).evaluate(e => ({ size: parseFloat(getComputedStyle(e).fontSize), color: getComputedStyle(e).color }));
+        assert(hint.size <= 12, '模型说明沿用灰色小字');
+        await screenshot('param-support-' + theme + '.png');
+      }
+      await page.setViewportSize({ width: 640, height: 640 });await frames();await negative.scrollIntoViewIfNeeded();
+      await geometry('param-support-narrow');await screenshot('param-support-narrow.png');
+      assert.equal(await seed.isDisabled(), true);assert.equal(await negative.isDisabled(), true);
+      assert.equal((await data()).seed, 42);assert.equal((await data()).negative, '文字、水印');
+    });
     await check('运行时和网络隔离：无页面异常、无模型调用', async () => {
       assert.deepEqual(errors, []); assert.ok(requestBoundaryTransforms > 0); assert.equal(await page.evaluate(() => window.__g26RequestCalls), 0); assert.deepEqual(blockedRequests, []);
     });

@@ -90,6 +90,6 @@ function descriptor(kind: AgentNativeStageKind, purpose: string, maxOutputs: num
     purpose, assetName: kind === 'storyboard' ? 'Agent 分镜图' : kind === 'ecomImage' ? 'Agent 电商长图' : 'Agent 角色素材', sectionPattern,
   };
 }
-export const storyboardCapability = descriptor('storyboard', '将已完成llmText分镜正文逐镜出图。先规划llmText输出{"shots":[{"time":"0-5秒","prompt":"完整画面描述","line":"可选对白"}]}或已有分镜正文，再连接storyboard；count必须与正文一致，每镜一图，沿节点原绘画模型，不再调用聊天改写。', 16, /分镜|镜头|故事板/u);
+export const storyboardCapability = descriptor('storyboard', '仅用于用户明确要求的视频分镜，每镜必须带时段；不用于N张插图、海报或普通图片，这些直接用imageGen（同风格可count>1或多个任务，角色一致时后图以前图参考）。先规划llmText输出原生分镜合同或JSON {"shots":[{"time":"0-5秒","prompt":"完整画面描述","line":"可选对白"}]}，再连接storyboard；每镜time必填，count与正文一致，每镜一图，沿节点原绘画模型，不再调用聊天改写。', 16, /分镜|镜头|故事板/u);
 export const ecomImageCapability = descriptor('ecomImage', '电商详情页或H5连续长图：先由llmText输出原电商分析JSON {product:{name,...},slides:[{title,prompt,copy,entryEdge,exitEdge}]}，相邻entryEdge必须逐字等于前片exitEdge；再连接ecomImage与产品参考图，按sliceCount逐片生成并沿原拼接规则产出长图。', 9, /电商|长图|详情页|H5/u);
 export const charCardCapability = descriptor('charCard', '角色卡套件：先由llmText输出原角色分析JSON {profile:{name,appearance,outfit,...},prompts:{turnaround,closeup,expressions,poses,outfits,breakdown,portrait,sheet}}，连接charCard；先在角色卡节点勾选素材，用现有提问确认后才按deliverables生成，首张作后续外貌参考。', 8, /角色卡|角色素材|立绘|三视图|表情/u);

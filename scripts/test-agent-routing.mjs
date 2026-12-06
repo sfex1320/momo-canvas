@@ -10,7 +10,7 @@ const require=createRequire(resolve(dependencyRoot,'package.json'));
 const {build}=createRequire(require.resolve('vite/package.json'))('esbuild');
 const q={requests:[],chats:0,answer:'确认生成',nodes:[],errors:[],card:{id:'test',model:'test-image',name:'测试模型',protocol:'openai'}};
 const state={autonomousPrefs:{},mode:'edit',draft:'只把衣服改成红色，其余不变。',attachments:['selected-image'],messages:[{role:'assistant',text:'旧方案',results:[{kind:'image',src:'old-image',prompt:'旧整图长词'.repeat(1000)}]}],running:false,referenceMode:'auto',summary:'',summaryUpto:0,epoch:0,webSearch:false,
- setDraft(v){this.draft=v},pushUser(text,images){this.messages.push({role:'user',text,images,referenceMode:this.referenceMode})},beginAssistant(){const id='reply-'+this.messages.length;this.messages.push({id,role:'assistant',steps:[]});return id},updateMsg(id,patch){Object.assign(this.messages.find(m=>m.id===id),patch)},addStep(){return 'step'},setStep(){},appendResults(id,results){this.updateMsg(id,{results})},async askQuestion(id,text){q.question=text;q.onAsk?.();return q.answer},setSummary(){}};
+ setDraft(v){this.draft=v},pushUser(text,images){this.messages.push({id:"user-"+this.messages.length,role:'user',text,images,referenceMode:this.referenceMode})},beginAssistant(){const id='reply-'+this.messages.length;this.messages.push({id,role:'assistant',steps:[]});return id},updateMsg(id,patch){Object.assign(this.messages.find(m=>m.id===id),patch)},addStep(id,type,text){const message=this.messages.find(row=>row.id===id),sid='step-'+message.steps.length;message.steps.push({id:sid,type,text,status:'running'});return sid},setStep(id,sid,patch){const step=this.messages.find(row=>row.id===id)?.steps?.find(row=>row.id===sid);if(step)Object.assign(step,patch)},appendResults(id,results){this.updateMsg(id,{results})},async askQuestion(id,text){q.question=text;q.onAsk?.();return q.answer},setSummary(){}};
 q.agent={getState:()=>state,setState:patch=>Object.assign(state,patch)};
 state.conversationId='assistant-qa';
 q.board={getState:()=>({activeId:'board',boards:{},nodes:q.selectedNodes??[],addNode(type,pos,data){q.nodes.push({type,data});return String(q.nodes.length)},onConnect(){},updateData(){}})};
@@ -39,7 +39,7 @@ const mocks={
  './utils':'export const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));export const errMsg=e=>String(e.message??e);export const isTauri=false;export const parseJsonLoose=t=>{try{return JSON.parse(t)}catch{return null}};export const uid=()=>"test-id";',
  './runControl':"export const abortNode=()=>false;export const taskSignal=()=>undefined;export const updateTask=()=>{};export const markRunViewed=()=>{};export const isRunTaskError=()=>false;export const configureRunTaskNotifications=()=>{};export const trackRunCommand=async(kind,details,command)=>command();export const beginTask=()=>new AbortController().signal;export const endTask=()=>{};export const isAbortError=e=>String(e).includes(\"取消\");",
  './modelMeta':'export const chatCaps=()=>({vision:true,builtinSearch:globalThis.__qa.builtinSearch===true});export const familyPresets=()=>[];export const gptSize=()=>({w:768,h:1024});export const imageFamily=()=>"gpt";export const nearestAspect=x=>String(x);export const parseRatio=s=>{const a=s?.split(":").map(Number);return a?.length===2?a[0]/a[1]:null};export const scalePresetToTier=x=>x;',
- './capability':'export const executeCapability=(...args)=>{const q=globalThis.__qa;(q.toolCalls??=[]).push(args);return q.toolResults?.shift()??q.toolResult};export const agentToolHint=()=>"\\n【真实工具提示QA】canvas.media_context";export const getCapability=()=>null;',
+ './capability':'export const executeCapability=(...args)=>{const q=globalThis.__qa;(q.toolCalls??=[]).push(args);return q.toolResults?.shift()??q.toolResult};export const agentToolHint=(ids,detailIds)=>{(globalThis.__qa.toolHintCalls??=[]).push(ids);(globalThis.__qa.toolDetailCalls??=[]).push(detailIds??[]);return "\\n【真实工具提示QA】"+(ids??["canvas.media_context"]).join(",")+"\\n【已调用参数】"+(detailIds??[]).join(",")};export const getCapability=()=>null;',
  './studio/assistantPromptReview':'export const assistantPromptDecisionContext=async()=>globalThis.__qa.promptContext??[];export const reviewAssistantPromptProposal=async(data,ctx)=>{const q=globalThis.__qa;(q.promptReviews??=[]).push({data,boardId:ctx.boardId,conversationId:ctx.conversationId,expectedPrompt:ctx.expectedPrompt});await ctx.ask("原稿与新稿差异",["采用修改","保留原稿"]);return {status:"applied",text:"本片段提示词已采用并保存，后续生成沿原任务执行。"}};',
  './capability/builtin':'export const captureDirectorCapabilityScope=()=>globalThis.__qa.directorScope;',
  './capability/budget':'export const budgetGate=()=>({});',
@@ -61,28 +61,32 @@ try{
  console.log('通过：参考图 + 修改原文直达编辑，跳过 LLM 扩写、品牌词与旧长提示词；节点保留编辑类型。');
  state.draft='只修改背景';state.attachments=['second-source'];q.answer='再想想';await engine.sendAgentMessage();assert.equal(q.requests.length,1);assert.equal(state.running,false);
  console.log('通过：取消编辑确认不调用模型，任务正常结束。');
- state.draft='改成蓝色';state.attachments=[];state.messages=[];q.answer='确认编辑';await engine.sendAgentMessage();assert.equal(q.requests.length,1);assert.ok(q.errors.some(e=>e.join('').includes('编辑需要图片')));
+ state.draft='改成蓝色';state.attachments=[];state.messages=[];q.answer='确认编辑';await engine.sendAgentMessage();assert.equal(q.requests.length,1);assert.match(state.messages.at(-1).text,/编辑这张图.*附上要修改的图片/);
  console.log('通过：缺少原图时阻止编辑，不降级成文生图。');
  state.mode='chat';state.draft='解释一下配色';state.messages=[];state.attachments=[];await engine.sendSideChat();assert.equal(q.requests.length,1);assert.equal(q.chats,1);
  console.log('通过：对话只走文字通道，不执行生图。');
  state.mode='agent';state.draft='画一只猫，方图1K';state.messages=[];state.attachments=[];q.answer='确认生成';q.chatReplies=[JSON.stringify({action:'image',prompt:'新图完整方案',aspect:'1:1',resolution:'1K',count:1,useRefs:false}),JSON.stringify({action:'reply',text:'已交付'})];
  await engine.sendAgentMessage();assert.equal(q.requests.length,2,JSON.stringify(q.errors));assert.equal(q.requests[1].operation,'generate');assert.equal(q.requests[1].prompt,'品牌额外词：新图完整方案');assert.equal(q.requests[1].refImages,undefined);
  console.log('通过：生图仍走规划方案，且不会自动携带历史图片。');
- // 不切换任何界面模式：生成后紧接自然语言编辑，随后讨论配色。
+ // 不带附件的上一轮编辑只给引导，用户明确附图后才执行编辑。
  state.draft='把刚才的猫改成白色，背景保持不变';state.attachments=[];q.answer='确认编辑';
  q.chatReplies=[JSON.stringify({action:'edit',prompt:'错误的整图重写词',useRefs:true})];
  const beforeEditNodes=q.nodes.length;
+ await engine.sendAgentMessage();assert.equal(q.requests.length,2,JSON.stringify(q.errors));
+ assert.equal(q.nodes.length,beforeEditNodes);assert.match(state.messages.at(-1).text,/编辑这张图.*附上要修改的图片/);
+ state.draft='把这只猫改成白色，背景保持不变';state.attachments=['current-cat'];
+ q.chatReplies=[JSON.stringify({action:'edit',prompt:'错误的整图重写词',useRefs:true})];
  await engine.sendAgentMessage();assert.equal(q.requests.length,3,JSON.stringify(q.errors));
- assert.equal(q.requests[2].operation,'edit');assert.equal(q.requests[2].prompt,'把刚才的猫改成白色，背景保持不变');
- assert.deepEqual(q.requests[2].refImages,['edited-result']);assert.equal(q.nodes.length,beforeEditNodes+1);
- assert.equal(q.nodes.at(-1).type,'imageGen');assert.deepEqual(q.nodes.at(-1).data.referenceImages,['edited-result']);
+ assert.equal(q.requests[2].operation,'edit');assert.equal(q.requests[2].prompt,'把这只猫改成白色，背景保持不变');
+ assert.deepEqual(q.requests[2].refImages,['current-cat']);assert.equal(q.nodes.length,beforeEditNodes+1);
+ assert.equal(q.nodes.at(-1).type,'imageGen');assert.deepEqual(q.nodes.at(-1).data.referenceImages,['current-cat']);
  state.draft='这个配色为什么显得柔和？只解释';state.attachments=[];
  const beforeDiscussion=q.chats;
  q.chatReplies=[JSON.stringify({action:'reply',text:'因为明度接近'}),JSON.stringify({action:'reply',text:'因为明度接近'})];
  await engine.sendAgentMessage();assert.equal(q.requests.length,3);assert.equal(state.messages.at(-1).text,'因为明度接近');
  assert.equal(state.mode,'agent');
  assert.equal(q.chats-beforeDiscussion,1,'明确的 reply 不应因历史出过图就再请求一次模型');
- console.log('通过：同一对话连续生成→原文编辑→普通讨论，编辑仅新增一个结果节点。');
+ console.log('通过：同一对话连续生成→无附图编辑引导→本轮附图原文编辑→普通讨论，编辑仅新增一个结果节点。');
  // 摘要尚未覆盖的消息不能因固定窗口而消失，换模型也要带上早期决定。
  state.messages=Array.from({length:20},(_,i)=>({id:'history-'+i,role:i%2?'assistant':'user',text:i===0?'项目主角叫阿青，禁止改名':'讨论-'+i}));
  state.summary='';state.summaryUpto=0;state.draft='主角叫什么？';q.chatReplies=[JSON.stringify({action:'reply',text:'阿青'})];
@@ -215,6 +219,130 @@ try{
    q.card={...oldCard,protocol};q.answer=operation==='edit'?'确认编辑':'确认生成';q.chatReplies=[JSON.stringify({action:'image',prompt:'一只蓝色的猫',aspect:'1:1',resolution:'1K',count:1,useRefs:false}),JSON.stringify({action:'reply',text:'已交付'})];let asks=0;q.onAsk=()=>asks++;const before=q.requests.length;
    await engine.sendAgentMessage();assert.equal(q.requests.length,before+1,JSON.stringify(q.errors));assert.equal(asks,protocol==='codex'?0:1,protocol+' '+operation+' 生成前确认次数');
   }}finally{q.card=oldCard;delete q.onAsk;}
+ });
+ await check('直达模板成功/失败/取消均终止本轮，不追加总结或改路重投',async()=>{
+  const oldCard=q.card;
+  try { for(const outcome of ['done','blocked','error','cancel']) {
+   Object.assign(state,{mode:'agent',messages:[],draft:'用这张照片做9个卡通表情包，配字收到',attachments:['current-sticker-photo'],running:false,resolver:null,summary:'',summaryUpto:0});q.workflowContext=[];q.promptContext=[];
+   const success={kind:'done',text:'已完成9个表情，配字在本机完成。',data:{kind:'preset-result',boardId:'board',nodeId:'sticker-group',results:[{kind:'image',src:'sticker-1'}],checks:{passed:true}}};
+   q.toolResults=outcome==='cancel'?[{kind:'confirm',prompt:'本次制作费用'}]:[outcome==='done'?success:outcome==='blocked'?{kind:'blocked',reason:'本次制作超出当前额度'}:{kind:'error',error:'图片生成失败，请查看模型返回信息'}];
+   q.answer=outcome==='cancel'?'再想想':'确认执行';q.chatReplies=[JSON.stringify({action:'tool',tool:'canvas.run_preset',args:{preset:'ai-sticker9',captionStyle:'cartoon',captions:['收到']}}),JSON.stringify({action:'image',prompt:'不应改路逐张生成'})];
+   const before={chats:q.chats,tools:q.toolCalls.length,images:q.requests.length,workflows:q.workflowCalls.length};await engine.sendAgentMessage();
+   assert.equal(q.chats,before.chats+1,outcome+'不能追加模型总结');assert.equal(q.toolCalls.length,before.tools+1);assert.equal(q.requests.length,before.images);assert.equal(q.workflowCalls.length,before.workflows);
+   const call=q.toolCalls.at(-1),turn=call[2].assistantTurn;assert.equal(turn.conversationId,'assistant-qa');assert.equal(turn.messageId,state.messages.at(-1).id);assert.equal(turn.userMessageId,state.messages.findLast(m=>m.role==='user').id);assert.deepEqual(turn.images,['current-sticker-photo']);
+   assert.deepEqual(q.toolHintCalls.at(-1),['canvas.run_preset','canvas.node_list'],'简单表情包只注入直达与基础查询工具');
+   if(outcome==='done'){assert.deepEqual(state.messages.at(-1).results,success.data.results);assert.equal(state.messages.at(-1).text,success.text);} else assert.match(state.messages.at(-1).text,outcome==='cancel'?/取消/:outcome==='blocked'?/额度/:/失败/);
+  }} finally {q.card=oldCard;q.toolResults=[];}
+ });
+ await check('直达参数未执行时沿原模型纠正一次，成功后只交付一套成果',async()=>{
+  Object.assign(state,{mode:'agent',messages:[],draft:'做九宫格表情包，按对应拟声词配字',attachments:['pet'],running:false,resolver:null,summary:'',summaryUpto:0});q.workflowContext=[];q.promptContext=[];
+  const args={preset:'ai-sticker9',expressions:['开心'],captions:['汪汪！']},success={kind:'done',text:'已完成九宫格表情包。',data:{kind:'preset-result',boardId:'board',results:[{kind:'image',src:'sticker'}],checks:{passed:true}}};
+  q.toolResults=[{kind:'error',phase:'validate',error:'参数不合法：表情列表每项须为1–40字，最多9项'},success];
+  q.chatReplies=[JSON.stringify({action:'tool',tool:'canvas.run_preset',args:{...args,expressions:['字'.repeat(41)]}}),JSON.stringify({action:'tool',tool:'canvas.run_preset',args}),JSON.stringify({action:'image',prompt:'不应再画'})];
+  const before={chats:q.contexts.length,tools:q.toolCalls.length,images:q.requests.length,workflows:q.workflowCalls.length};await engine.sendAgentMessage();
+  const calls=q.contexts.slice(before.chats);assert.equal(calls.length,2);assert.equal(calls[0].card,calls[1].card);assert.equal(calls[0].opts.signal,calls[1].opts.signal);assert.equal(calls[0].opts.conversationId,calls[1].opts.conversationId);
+  assert.ok(calls[1].msgs.some(row=>row.text?.includes('表情列表每项须为1–40字')),'原校验错误须回注');assert.match(calls[1].opts.system,/【已调用参数】canvas\.run_preset/);
+  assert.equal(q.toolCalls.length-before.tools,2);assert.equal(q.requests.length,before.images);assert.equal(q.workflowCalls.length,before.workflows);assert.equal(state.messages.at(-1).text,success.text);q.toolResults=[];
+ });
+ await check('直达校验仍失败只纠正一次，最终说明问题和改法，不显示内部错误标题',async()=>{
+  Object.assign(state,{mode:'agent',messages:[],draft:'做表情包',attachments:['pet'],running:false,resolver:null,summary:'',summaryUpto:0});q.workflowContext=[];q.promptContext=[];
+  q.toolResults=Array.from({length:3},()=>({kind:'error',phase:'validate',error:'参数不合法：配字列表须为文字，最多9项'}));
+  q.chatReplies=Array.from({length:3},()=>JSON.stringify({action:'tool',tool:'canvas.run_preset',args:{preset:'ai-sticker9',captions:[null]}}));
+  const before={chats:q.chats,tools:q.toolCalls.length,images:q.requests.length};await engine.sendAgentMessage();
+  assert.equal(q.chats-before.chats,2);assert.equal(q.toolCalls.length-before.tools,2);assert.equal(q.requests.length,before.images);assert.match(state.messages.at(-1).text,/配字/);assert.ok(state.messages.at(-1).steps.every(row=>row.status!=='running'),'纠正失败后不能留下仍在运行的步骤');assert.match(state.messages.at(-1).text,/请/);assert.doesNotMatch(state.messages.at(-1).text,/参数不合法|canvas\.run_preset/);q.toolResults=[];
+ });
+ await check('直达纠正不能切到其他生成路径，格式错误和工具参数共用一次机会',async()=>{
+  for(const next of [JSON.stringify({action:'image',prompt:'不应改路'}),JSON.stringify({action:'workflow',operation:'create'}),JSON.stringify({action:'tool',tool:'canvas.run_preset',args:{preset:'ai-sticker16'}}),'{"action":"tool"']){
+   Object.assign(state,{mode:'agent',messages:[],draft:'做表情包',attachments:['pet'],running:false,resolver:null,summary:'',summaryUpto:0});q.workflowContext=[];q.promptContext=[];
+   q.toolResults=[{kind:'error',phase:'validate',error:'参数不合法：表情列表每项须为1–40字，最多9项'}];q.chatReplies=[JSON.stringify({action:'tool',tool:'canvas.run_preset',args:{preset:'ai-sticker9'}}),next,JSON.stringify({action:'tool',tool:'canvas.run_preset',args:{preset:'ai-sticker9'}})];
+   const before={chats:q.chats,tools:q.toolCalls.length,images:q.requests.length,workflows:q.workflowCalls.length};await engine.sendAgentMessage();
+   assert.equal(q.chats-before.chats,2);assert.equal(q.toolCalls.length-before.tools,1);assert.equal(q.requests.length,before.images);assert.equal(q.workflowCalls.length,before.workflows);assert.match(state.messages.at(-1).text,/请/);assert.doesNotMatch(state.messages.at(-1).text,/参数不合法/);q.toolResults=[];
+  }
+ });
+ await check('原功能漏填或写错时可补选，先发生格式纠正后不再追加参数纠正',async()=>{
+  for(const original of [{},{preset:'made-up'}]){
+   Object.assign(state,{mode:'agent',messages:[],draft:'做九宫格表情包',attachments:['pet'],running:false,resolver:null,summary:'',summaryUpto:0});q.workflowContext=[];q.promptContext=[];
+   q.toolResults=[{kind:'error',phase:'validate',error:'参数不合法：请选择现有创意模板、本地放大或矢量'},{kind:'done',text:'九宫格完成',data:{kind:'preset-result',boardId:'board',results:[{kind:'image',src:'sticker'}],checks:{passed:true}}}];
+   q.chatReplies=[JSON.stringify({action:'tool',tool:'canvas.run_preset',args:original}),JSON.stringify({action:'tool',tool:'canvas.run_preset',args:{preset:'ai-sticker9'}})];const before=q.chats;
+   await engine.sendAgentMessage();assert.equal(q.chats-before,2);assert.equal(state.messages.at(-1).text,'九宫格完成');
+  }
+  Object.assign(state,{mode:'agent',messages:[],draft:'做表情包',attachments:['pet'],running:false,resolver:null,summary:'',summaryUpto:0});
+  q.toolResults=[{kind:'error',phase:'validate',error:'参数不合法：配字列表须为文字，最多9项'}];q.chatReplies=['{"action":"tool"',JSON.stringify({action:'tool',tool:'canvas.run_preset',args:{preset:'ai-sticker9'}}),JSON.stringify({action:'tool',tool:'canvas.run_preset',args:{preset:'ai-sticker9'}})];
+  const before={chats:q.chats,tools:q.toolCalls.length};await engine.sendAgentMessage();assert.equal(q.chats-before.chats,2);assert.equal(q.toolCalls.length-before.tools,1);assert.match(state.messages.at(-1).text,/配字/);assert.doesNotMatch(state.messages.at(-1).text,/参数不合法/);q.toolResults=[];
+ });
+ await check('SVG参数同轮只纠正一次，沿同一模型和工具成功后直接交付',async()=>{
+  Object.assign(state,{mode:'agent',messages:[],draft:'画一个咖啡杯矢量图标',attachments:[],running:false,resolver:null,summary:'',summaryUpto:0});q.workflowContext=[];q.promptContext=[];
+  const args={brief:'蓝色圆形咖啡杯',palette:'蓝色、白色'},success={kind:'done',text:'矢量已绘制并检查。',data:{kind:'svg-draw-result',boardId:'board',results:[{kind:'image',src:'coffee.svg'}],checks:{passed:true}}};
+  q.toolResults=[{kind:'error',phase:'validate',error:'参数不合法：palette须为不超过160字的简短文字'},success];
+  q.chatReplies=[JSON.stringify({action:'tool',tool:'canvas.draw_svg',args:{...args,palette:['蓝色']}}),JSON.stringify({action:'tool',tool:'canvas.draw_svg',args}),JSON.stringify({action:'image',prompt:'不能改路'})];
+  const before={chats:q.contexts.length,tools:q.toolCalls.length,images:q.requests.length,workflows:q.workflowCalls.length};await engine.sendAgentMessage();
+  const calls=q.contexts.slice(before.chats);assert.equal(calls.length,2);assert.equal(calls[0].card,calls[1].card);assert.equal(calls[0].opts.signal,calls[1].opts.signal);assert.equal(calls[0].opts.conversationId,calls[1].opts.conversationId);
+  assert.deepEqual(q.toolCalls.slice(before.tools).map(row=>row[0]),['canvas.draw_svg','canvas.draw_svg']);assert.match(calls[1].opts.system,/【已调用参数】canvas\.draw_svg/);
+  assert.ok(calls[1].msgs.some(row=>row.text?.includes('palette须为不超过160字')),'必须给模型具体校验原因');assert.equal(q.requests.length,before.images);assert.equal(q.workflowCalls.length,before.workflows);
+  const message=state.messages.at(-1);assert.equal(message.text,success.text);assert.deepEqual(message.results,success.data.results);assert.ok(message.steps.every(row=>row.status!=='running'));assert.doesNotMatch(message.details??'',/参数不合法/);q.toolResults=[];
+ });
+ await check('SVG纠正不能切换工具、改路生图或工作流，失败用一句普通话结束',async()=>{
+  const original={action:'tool',tool:'canvas.draw_svg',args:{brief:''}},issue={kind:'error',phase:'validate',error:'参数不合法：brief须填写绘制要求'};
+  for(const next of [original,{action:'tool',tool:'canvas.run_preset',args:{preset:'vectorize'}},{action:'image',prompt:'不能改路'},{action:'workflow',operation:'create'},{action:'reply',text:'不能口头代替'},'{"action":"tool"']){
+   Object.assign(state,{mode:'agent',messages:[],draft:'画一个咖啡杯矢量图标',attachments:[],running:false,resolver:null,summary:'',summaryUpto:0});q.workflowContext=[];q.promptContext=[];
+   q.toolResults=[issue,issue,issue];q.chatReplies=[JSON.stringify(original),typeof next==='string'?next:JSON.stringify(next),JSON.stringify(original)];
+   const before={chats:q.chats,tools:q.toolCalls.length,images:q.requests.length,workflows:q.workflowCalls.length};await engine.sendAgentMessage();
+   assert.equal(q.chats-before.chats,2);assert.equal(q.toolCalls.length-before.tools,next===original?2:1);assert.ok(q.toolCalls.slice(before.tools).every(row=>row[0]==='canvas.draw_svg'));
+   assert.equal(q.requests.length,before.images);assert.equal(q.workflowCalls.length,before.workflows);const message=state.messages.at(-1);assert.match(message.text,/绘制要求|描述/);assert.match(message.text,/请/);assert.doesNotMatch(message.text,/参数不合法|brief|canvas\.draw_svg|palette/);assert.equal((message.text.match(/[。！？]/gu)??[]).length,1);assert.ok(message.steps.every(row=>row.status!=='running'));q.toolResults=[];
+  }
+ });
+ await check('先发生格式纠正后SVG参数失败不再追加机会，执行失败也不自动重试',async()=>{
+  for(const formatFirst of [true,false]){
+   Object.assign(state,{mode:'agent',messages:[],draft:'画一个咖啡杯矢量图标',attachments:[],running:false,resolver:null,summary:'',summaryUpto:0});q.workflowContext=[];q.promptContext=[];
+   const action=JSON.stringify({action:'tool',tool:'canvas.draw_svg',args:{brief:'咖啡杯'}});
+   q.toolResults=[formatFirst?{kind:'error',phase:'validate',error:'参数不合法：brief须填写绘制要求'}:{kind:'error',error:'对话服务暂不可用，请稍后重新发送。'}];q.chatReplies=formatFirst?['{"action":"tool"',action,action]:[action,action];
+   const before={chats:q.chats,tools:q.toolCalls.length};await engine.sendAgentMessage();assert.equal(q.chats-before.chats,formatFirst?2:1);assert.equal(q.toolCalls.length-before.tools,1);assert.doesNotMatch(state.messages.at(-1).text,/参数不合法/);q.toolResults=[];
+  }
+ });
+ await check('MCP 参数失败后下轮展开已调用工具并回注错误，保留同轮纠正路径',async()=>{
+  Object.assign(state,{mode:'agent',messages:[],draft:'帮我查一下',attachments:[],running:false,resolver:null,summary:'',summaryUpto:0});q.workflowContext=[];q.promptContext=[];
+  q.toolResults=[{kind:'error',error:'远程参数无效'},{kind:'done',text:'已查到结果'}];
+  q.chatReplies=[JSON.stringify({action:'tool',tool:'mcp__offline__probe',args:{}}),JSON.stringify({action:'tool',tool:'mcp__offline__probe',args:{query:'信息'}}),JSON.stringify({action:'reply',text:'已查到结果'})];
+  const before={chats:q.contexts.length,tools:q.toolCalls.length};
+  await engine.sendAgentMessage();const calls=q.contexts.slice(before.chats).filter(c=>c.opts?.system?.includes('创作 Agent'));
+  assert.equal(calls.length,3);assert.doesNotMatch(calls[0].opts.system,/【已调用参数】mcp__offline__probe/);
+  assert.match(calls[1].opts.system,/【已调用参数】mcp__offline__probe/,'下一轮须展开刚调用的工具');
+  assert.ok(calls[1].msgs.some(m=>m.text?.includes('远程参数无效')),'原错误须回注模型');
+  assert.deepEqual(q.toolCalls.slice(before.tools).map(call=>call[1]),[{}, {query:'信息'}]);
+  assert.equal(state.messages.at(-1).text,'已查到结果');q.toolResults=[];
+ });
+ await check('工作流工具校验失败后可按实际参数纠正，执行仍须原确认',async()=>{
+  Object.assign(state,{mode:'agent',messages:[],draft:'用我那个 H3 工作流跑一下',attachments:[],running:false,resolver:null,summary:'',summaryUpto:0});q.workflowContext=[];q.promptContext=[];q.answer='确认执行';
+  q.toolResults=[{kind:'error',phase:'validate',error:'参数不合法：template（模板名称或 id）不能为空'},{kind:'confirm',prompt:'运行本地模板'},{kind:'done',text:'本地模板已执行'}];
+  q.chatReplies=[JSON.stringify({action:'tool',tool:'comfy.run_template',args:{}}),JSON.stringify({action:'tool',tool:'comfy.run_template',args:{template:'H3'}}),JSON.stringify({action:'reply',text:'本地模板已执行'})];
+  const before={chats:q.contexts.length,tools:q.toolCalls.length};
+  await engine.sendAgentMessage();const calls=q.contexts.slice(before.chats).filter(c=>c.opts?.system?.includes('创作 Agent'));
+  assert.equal(calls.length,3);assert.match(calls[1].opts.system,/【已调用参数】comfy\.run_template/);
+  assert.ok(calls[1].msgs.some(m=>m.text?.includes('template（模板名称或 id）不能为空')),'真实错误格式必须反馈模型');
+  const tools=q.toolCalls.slice(before.tools);assert.equal(tools.length,3);assert.deepEqual(tools[0][1],{});assert.deepEqual(tools[1][1],{template:'H3'});assert.equal(tools[2][3].confirmed,true);
+  assert.equal(state.messages.at(-1).text,'本地模板已执行');q.toolResults=[];
+ });
+ await check('未展开的导演提案参数未通过时可补正，再走原确认',async()=>{
+  Object.assign(state,{mode:'agent',messages:[],draft:'把这一段改成雨夜',attachments:[],running:false,resolver:null,summary:'',summaryUpto:0});q.workflowContext=[];q.promptContext=[];q.answer='采用修改';q.promptReviews=[];
+  q.toolResults=[{kind:'error',phase:'validate',error:'参数不合法：prompt 必须非空'},{kind:'done',text:'待审提示词提案',data:{kind:'director-prompt-proposal',proposalId:'new-proposal',projectId:'project',segmentId:'segment'}}];
+  q.chatReplies=[JSON.stringify({action:'tool',tool:'director.propose_prompt',args:{}}),JSON.stringify({action:'tool',tool:'director.propose_prompt',args:{segment_index:2,prompt:'雨夜'}})];
+  const before={chats:q.contexts.length,tools:q.toolCalls.length};await engine.sendAgentMessage();
+  const calls=q.contexts.slice(before.chats).filter(c=>c.opts?.system?.includes('创作 Agent'));
+  assert.equal(calls.length,2);assert.match(calls[1].opts.system,/【已调用参数】director\.propose_prompt/);
+  assert.ok(calls[1].msgs.some(m=>m.text?.includes('prompt 必须非空')));assert.equal(q.toolCalls.length-before.tools,2);
+  assert.equal(q.promptReviews.length,1,'仅参数补全后进入原提案确认');assert.match(state.messages.at(-1).text,/已采用并保存/);q.toolResults=[];
+ });
+ await check('已展开的导演提案校验失败保持原有立即停止',async()=>{
+  Object.assign(state,{mode:'agent',messages:[],draft:'在导演台处理这段',attachments:[],running:false,resolver:null,summary:'',summaryUpto:0});q.workflowContext=[];q.promptContext=[];
+  q.toolResults=[{kind:'error',phase:'validate',error:'参数不合法：prompt 必须非空'}];q.chatReplies=[JSON.stringify({action:'tool',tool:'director.propose_prompt',args:{}}),JSON.stringify({action:'reply',text:'不得追加模型'})];
+  const before={chats:q.chats,tools:q.toolCalls.length};await engine.sendAgentMessage();
+  assert.equal(q.chats-before.chats,1);assert.equal(q.toolCalls.length-before.tools,1);assert.match(state.messages.at(-1).text,/prompt 必须非空/);q.toolResults=[];
+ });
+ await check('提示词按原任务与本轮能力展开，简单任务保持短字段直达',async()=>{
+  Object.assign(state,{mode:'agent',messages:[],draft:'做一套9个卡通表情包',attachments:[],running:false,resolver:null,summary:'',summaryUpto:0});q.workflowContext=[];q.chatReplies=[JSON.stringify({action:'reply',text:'说明'})];await engine.sendAgentMessage();const simple=q.contexts.at(-1).opts.system;
+  assert.match(simple,/canvas\.run_preset/);assert.match(simple,/只填短字段/);assert.match(simple,/主体＋关键约束/);assert(!simple.includes('宁详勿略'));assert(!simple.includes('【采用已有素材】'));assert(!simple.includes('四比例品牌排版'));assert(!simple.includes('reviewContinuation'));assert.match(simple,/普通单图 count 最多4张/);assert.match(simple,/9个或16个不受单图 count 上限限制/);
+  state.messages=[];state.draft='继续原任务';q.workflowContext=[{runId:'original-protected-run',tasks:[]}];q.chatReplies=[JSON.stringify({action:'reply',text:'说明'})];await engine.sendAgentMessage();const original=q.contexts.at(-1).opts.system;
+  assert.match(original,/original-protected-run/);assert.match(original,/reviewContinuation/);assert.match(original,/【采用已有素材】/);assert.match(original,/preview_media_recovery/);assert(original.length>simple.length+3000);q.workflowContext=[];
  });
  if(addedFailures.length)throw new AggregateError(addedFailures,'对话路由增量失败 '+addedFailures.length);
  assert.ok(q.contexts.filter(c=>c.opts?.system?.includes('创作 Agent')).every(c=>c.opts.conversationId==='assistant-qa'),'助手内部步骤和后续用户轮次必须共用会话身份');

@@ -1,21 +1,24 @@
 import type { AgentRuntimeRun, AgentRuntimeTask, ChatMsg, ModelCard } from '../types';
 import type { AgentReworkFixScope } from './rework';
+import { reviewGoalMediaParameters, isGoalAestheticPreference, type GoalMediaParameters } from './goalMediaParameters.ts';
 
 export type GoalQualityStatus = 'PASS' | 'FAIL' | 'UNVERIFIED';
 export type GoalQualityRepair = 'none' | 'content-rework' | 'local-recovery' | 'wait';
 /** sourceSignature 是原产物指纹；图片 SHA 来自读取到的实际文件，不由模型填写。 */
 export type GoalQualityArtifact = {
-  id: string; kind: 'text' | 'image' | 'video' | 'audio' | 'file'; description?: string;
+  id: string; kind: 'text' | 'image' | 'video' | 'audio' | 'file'; description?: string; width?: number; height?: number;
   /** revision 是本次观察时的run版本；追加无关任务不改变原attempt的生产来源。 */
   runId: string; boardId: string; taskId: string; attemptId: string; revision: number;
   /** 仅原图片请求回执已有生产版本时填写，不从当前run推断。 */
   sourceRevision?: number;
   attemptSignature: string; sourceSignature: string; assetId?: string; path?: string; sha256?: string; text?: string;
 };
-export type GoalQualityCriterion = { id: string; instruction: string; source: string };
+export type GoalQualityCriterion = { id: string; instruction: string; source: string; taskIds?: readonly string[] };
 export type GoalQualityFinding = {
   criterion: string; status: GoalQualityStatus; evidence: string; suggestion?: string;
   artifactIds: string[]; repair?: GoalQualityRepair; fixScope?: AgentReworkFixScope;
+  /** 只用于无法客观判定的纯审美喜好，仍如实保留 UNVERIFIED。 */
+  advisory?: true;
 };
 export type GoalQualityBinding = {
   runId: string; boardId: string; revision: number; taskId: string; nodeId: string;
@@ -30,7 +33,7 @@ export type GoalQualityReport = {
 /** 宿主按账本及当前资产核实的只读事实，不代表未提供的历史产出。 */
 export type GoalQualityProgramFacts = {
   readonly currentAttempt: { readonly taskId: string; readonly attemptId: string; readonly imageCount: number; readonly videoCount: number };
-  readonly runAdoptedOutputs: readonly { readonly taskId: string; readonly kind: 'image' | 'video'; readonly count: number }[];
+  readonly runAdoptedOutputs: readonly { readonly taskId: string; readonly kind: 'image' | 'video'; readonly count: number; readonly parameters?: GoalMediaParameters }[];
 };
 export type GoalQualityReviewRequest = {
   originalGoal: string; taskGoal: string; criteria: GoalQualityCriterion[]; binding: GoalQualityBinding;
@@ -108,6 +111,9 @@ function parseReview(value: unknown, request: GoalQualityReviewRequest): GoalQua
       || !Array.isArray(f.artifactIds) || !f.artifactIds.length || f.artifactIds.some(id => typeof id !== 'string' || !ids.has(id))
       || f.suggestion !== undefined && (typeof f.suggestion !== 'string' || f.suggestion.length > 2400)
       || f.status === 'FAIL' && (typeof f.suggestion !== 'string' || !f.suggestion.trim())) throw Error('质量判定必须逐项引用本轮产物、证据和明确修复建议');
+    const criterion = request.criteria.find(c => c.id === f.criterion)!;
+    const requiredImages = request.artifacts.filter(a => a.kind === 'image' && (!criterion.taskIds || criterion.taskIds.includes(a.taskId)));
+    if (requiredImages.some(a => !(f.artifactIds as string[]).includes(a.id))) throw Error('质量判定遗漏本项实际图片引用，不能以另一张图替代');
     seen.add(f.criterion);
     return { criterion: f.criterion, status: f.status, evidence: f.evidence, artifactIds: f.artifactIds as string[],
       ...(typeof f.suggestion === 'string' ? { suggestion: f.suggestion } : {}), ...(f.status === 'FAIL' ? { fixScope: f.fixScope === 'local' ? 'local' : 'recompose' } : {}), repair: f.status === 'FAIL' ? 'content-rework' : f.status === 'UNVERIFIED' ? 'wait' : 'none' };
@@ -124,16 +130,23 @@ function unverified(evidence: string, ids: string[], criterion = 'observable-con
 /** 先做技术核对，再执行真实内容审核；没有可观察证据从不降格为通过。 */
 export async function reviewGoalTaskQuality(input: {
   run: AgentRuntimeRun; taskId: string; artifacts: GoalQualityArtifact[]; criteria?: GoalQualityCriterion[]; signal: AbortSignal;
-  programFacts?: GoalQualityProgramFacts;
+  programFacts?: GoalQualityProgramFacts; relatedArtifacts?: GoalQualityArtifact[];
   upstream?: GoalQualityUpstream[]; upstreamOmitted?: GoalQualityReviewRequest['upstreamOmitted'];
 }, ports: GoalQualityPorts): Promise<GoalQualityReport> {
   const { run, signal } = input, task = run.tasks.find(t => t.id === input.taskId);
   signal.throwIfAborted();
   if (!task || !input.artifacts.length || input.artifacts.some(a => !sameArtifact(a, task, run)) || new Set(input.artifacts.map(a => a.id)).size !== input.artifacts.length) throw Error('质量审核产物归属或版本不一致');
-  const artifacts = structuredClone(input.artifacts), attempt = task.attempts[task.attempts.length - 1];
+  const artifacts = structuredClone(input.artifacts), related = structuredClone(input.relatedArtifacts ?? []), attempt = task.attempts[task.attempts.length - 1];
+  if (related.some(a => a.kind !== 'image' || !goalQualityArtifactCurrent(run, a)) || new Set([...artifacts, ...related].map(a => a.id)).size !== artifacts.length + related.length) throw Error('相关质量审核产物归属或版本不一致');
   const source = await ports.readCurrentSource(run.id, task.id);
   if (!source) throw Error('质量审核缺少真实来源指纹');
-  const assertCurrent = async () => { signal.throwIfAborted(); if (await ports.readCurrentSource(run.id, task.id) !== source) throw Error('质量审核来源已变化，拒绝采用旧报告'); signal.throwIfAborted(); };
+  const relatedSources = new Map<string, string>();
+  for (const artifact of related) if (!relatedSources.has(artifact.taskId)) relatedSources.set(artifact.taskId, await ports.readCurrentSource(run.id, artifact.taskId));
+  const assertCurrent = async () => {
+    signal.throwIfAborted(); if (await ports.readCurrentSource(run.id, task.id) !== source) throw Error('质量审核来源已变化，拒绝采用旧报告');
+    for (const [taskId, snapshot] of relatedSources) if (await ports.readCurrentSource(run.id, taskId) !== snapshot) throw Error('相关图片来源已变化，拒绝采用旧报告');
+    signal.throwIfAborted();
+  };
   const binding: GoalQualityBinding = { runId: run.id, boardId: run.boardId, revision: run.revision, taskId: task.id, nodeId: task.nodeId,
     attemptId: attempt.id, attemptSignature: attempt.signature, sourceSnapshot: source,
     artifacts: artifacts.map(({ id, assetId, path, sha256, sourceSignature }) => ({ id, assetId, path, sha256, sourceSignature })) };
@@ -152,13 +165,16 @@ export async function reviewGoalTaskQuality(input: {
   }
   const programFacts = structuredClone(input.programFacts ?? { currentAttempt: { taskId: task.id, attemptId: attempt.id,
     imageCount: artifacts.filter(a => a.kind === 'image').length, videoCount: artifacts.filter(a => a.kind === 'video').length }, runAdoptedOutputs: [] });
+  const parameterReview = reviewGoalMediaParameters(criteria, [...artifacts, ...related], programFacts);
+  findings.push(...parameterReview.findings); criteria = parameterReview.criteria;
+  if (parameterReview.findings.some(f => f.status !== 'PASS')) return report(parameterReview.findings.some(f => f.status === 'FAIL') ? 'FAIL' : 'UNVERIFIED', 'wait');
   const request: GoalQualityReviewRequest = { originalGoal: run.goal, taskGoal: task.goal, criteria, binding, artifacts, images: [], programFacts, upstream: input.upstream ?? [], upstreamOmitted: input.upstreamOmitted ?? [] };
   const content = async (reviewer: NonNullable<GoalQualityPorts['visualReview']>, scoped: GoalQualityReviewRequest) => {
     let response: unknown;
     try { response = await reviewer(scoped, signal); }
     catch (e) { await assertCurrent(); findings.push(unverified(`内容审核未取得可靠回执：${String(e).slice(0, 600)}`, scoped.artifacts.map(a => a.id))); return; }
     await assertCurrent();
-    try { findings.push(...parseReview(response, scoped).findings); }
+    try { findings.push(...parseReview(response, scoped).findings.map(f => f.status === 'UNVERIFIED' && scoped.criteria.some(c => c.id === f.criterion && isGoalAestheticPreference(c)) ? { ...f, advisory: true as const, repair: 'none' as const } : f)); }
     catch (e) { findings.push(unverified(`内容审核回执无效：${String(e).slice(0, 600)}`, scoped.artifacts.map(a => a.id))); }
   };
   const texts = artifacts.filter(a => a.kind === 'text');
@@ -167,7 +183,7 @@ export async function reviewGoalTaskQuality(input: {
     else if (ports.textReview) await content(ports.textReview, { ...request, artifacts: texts });
     else findings.push(unverified('未接入原正文审核，文本内容未核验', texts.map(a => a.id)));
   }
-  const images = artifacts.filter(a => a.kind === 'image');
+  const images = [...artifacts, ...related].filter(a => a.kind === 'image').sort((a, b) => run.tasks.findIndex(t => t.id === a.taskId) - run.tasks.findIndex(t => t.id === b.taskId));
   if (criteria.length && images.length) {
     if (!ports.visualReview || !ports.loadImage) findings.push(unverified('无已配置视觉模型或真实图片读取端口，图像内容未核验', images.map(a => a.id)));
     else {
@@ -188,7 +204,7 @@ export async function reviewGoalTaskQuality(input: {
   if (criteria.length && unsupported.length) findings.push(unverified('该产物尚无完整内容观察端口；离散图片不代表完整视频动态或音轨审核', unsupported.map(a => a.id)));
   await assertCurrent();
   const failures = findings.filter(f => f.status === 'FAIL');
-  return failures.length ? report('FAIL', failures.every(f => f.repair === 'content-rework') ? 'content-rework' : 'wait') : findings.some(f => f.status === 'UNVERIFIED') ? report('UNVERIFIED', 'wait') : report('PASS', 'none');
+  return failures.length ? report('FAIL', failures.every(f => f.repair === 'content-rework') ? 'content-rework' : 'wait') : findings.some(f => f.status === 'UNVERIFIED' && !f.advisory) ? report('UNVERIFIED', 'wait') : report('PASS', 'none');
 }
 
 /** 生产端将现有 chatStream 与预算/提交前账本注入；图片作为真实 ChatMsg.images 输入。 */
@@ -206,7 +222,7 @@ export function createGoalQualityChatReviewer(config: {
     await config.beforeRequest(request, signal); signal.throwIfAborted();
     const response = await config.chatStream(config.card, [{ role: 'user', text: user, images: request.images }], {
       signal, disableThinking: true,
-      system: '审核实际图片而非提示词。原始目标是约束真源。upstream 是本任务依赖的上游实际正文，仅用于核对与其相关的要求；图片内容仍以实际图片为准。数量、是否仅生成N张等以宿主核实的 programFacts 为准：currentAttempt 是本次被审attempt的实际图片/视频数量，runAdoptedOutputs 是本run各任务当前已采用的产出数量；不推测未提供的生成历史。仅返回JSON：{"status":"PASS|FAIL|UNVERIFIED","findings":[{"criterion":"所给检查项id","status":"PASS|FAIL|UNVERIFIED","evidence":"实际可见的具体证据","suggestion":"失败时的定点修复建议","artifactIds":["实际产物id"],"fixScope":"local|recompose"}]}。逐项覆盖全部检查项，引用实际产物；FAIL必须给修复建议。FAIL的fixScope填local表示保留现有构图、人物与画幅只改局部（如去字、小物件或颜色），需要改变构图或主体则填recompose。静态图片中的动作或动态描述（驶来、奔跑、飘落等），按画面是否呈现该动作的可见姿态、朝向、动势判断，可PASS或FAIL。只有声音、时间先后、真实运动过程等静态画面本质无法呈现的要求，以及无法观察或证据不足时才UNVERIFIED。不要输出思考过程或complete字段。',
+      system: '审核实际图片而非提示词。原始目标是约束真源。upstream 是本任务依赖的上游实际正文，仅用于核对与其相关的要求；图片内容仍以实际图片为准。只检查所给criteria中的画面内容；画质档位、发送尺寸、模型等参数已由程序根据实际请求记录核对，不得从外观推断，也不得因此判为未核实。artifacts与图片按交付顺序逐项对应；每项只判断其taskIds指定的成果，其余图片作为对照，跨图要求必须核对并引用该项全部相关图片。数量、是否仅生成N张等以宿主核实的 programFacts 为准：currentAttempt 是本次被审attempt的实际图片/视频数量，runAdoptedOutputs 是本run各任务当前已采用的产出数量；不推测未提供的生成历史。仅返回JSON：{"status":"PASS|FAIL|UNVERIFIED","findings":[{"criterion":"所给检查项id","status":"PASS|FAIL|UNVERIFIED","evidence":"实际可见的具体证据","suggestion":"失败时的定点修复建议","artifactIds":["实际产物id"],"fixScope":"local|recompose"}]}。逐项覆盖全部检查项，引用实际产物；FAIL必须给修复建议。FAIL的fixScope填local表示保留现有构图、人物与画幅只改局部（如去字、小物件或颜色），需要改变构图或主体则填recompose。静态图片中的动作或动态描述（驶来、奔跑、飘落等），按画面是否呈现该动作的可见姿态、朝向、动势判断，可PASS或FAIL。只有声音、时间先后、真实运动过程等静态画面本质无法呈现的要求，以及无法观察或证据不足时才UNVERIFIED。不要输出思考过程或complete字段。',
     });
     signal.throwIfAborted();
     if (response.completion && (!response.completion.complete || response.completion.doneReason === 'length' || response.completion.invalidFields?.length)) throw Error('质量审核结束凭证不完整');

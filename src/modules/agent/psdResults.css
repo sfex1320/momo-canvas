@@ -1,0 +1,9 @@
+.ag-psd-results { display: flex; flex-direction: column; align-items: stretch; gap: 10px; min-width: 0; }
+.ag-psd-results > .btn { align-self: flex-start; }
+.ag-psd-file { display: flex; align-items: flex-start; gap: 10px; min-width: 0; padding: 10px; border: 1px solid var(--panel-border); border-radius: 10px; background: var(--panel); }
+.ag-psd-preview { width: 64px; height: 80px; flex: 0 0 64px; object-fit: contain; border-radius: 6px; background: var(--bg-canvas); }
+.ag-psd-info { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; gap: 6px; overflow-wrap: anywhere; }
+.ag-psd-info b { color: var(--text-1); font-size: var(--fs-sm); }
+.ag-psd-path { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ag-psd-info ul { padding-left: 18px; margin: 6px 0; }
+.ag-psd-info details { min-width: 0; width: 100%; }

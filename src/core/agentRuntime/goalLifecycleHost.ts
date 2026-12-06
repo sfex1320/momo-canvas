@@ -34,6 +34,9 @@ import { expectedReusedAssetKind, isExactReuseRequirement, readReusedAssetReceip
 import { isReconciledNegativeImageReuse } from './goalNegativeImage';
 import {requiresSemanticCanvasSections,verifySemanticCanvasSections} from './semanticCanvasSections';
 import {agentGoalLocalSourceConstraint,reviewAgentGoalLocalSources} from './goalLocalSourceReview';
+import { goalMediaParameters } from './goalMediaParameters';
+import { agentTextDeliverableRequirements, agentTextDeliverableTaskIds } from './textDeliverables';
+import { agentQualityStopMessage } from './agentUserStatus';
 export type { AgentGoalLifecycleState, AgentGoalLifecycleReview, AgentGoalLifecycleManifest } from './goalLifecycleRecords';
 export { createAgentGoalLifecycleState, validateAgentGoalLifecycle, assertAgentGoalLifecycleTransition, recoverAgentGoalLifecycleRecords, agentGoalLifecycleCalls, agentGoalLifecycleCost } from './goalLifecycleRecords';
 type Deliverable = { id: string; title: string; sourceText?: string; kind?: 'goal' | 'text' | 'image' | 'video' | 'audio' | 'assets' | 'layout' | 'delivery'; minCount?: number; required: true; scope?: 'board' | 'task' };
@@ -130,7 +133,17 @@ function auditManifestFrom(run: AgentGoalLifecycleRun): AgentGoalLifecycleManife
     if (d.scope === 'board' || !d.sourceText || !run.goal.includes(d.sourceText) || !d.kind || ['goal', 'layout', 'delivery'].includes(d.kind)) continue;
     if (['assets', 'image'].includes(d.kind) && (isExactReuseRequirement(d.sourceText) || isReconciledNegativeImageReuse(run, d.id, d.sourceText, g.coverage.find(c => c.deliverableId === d.id)?.toolReceiptIds ?? [], g.coverage))) continue;
     const known = g.coverage.find(c => c.deliverableId === d.id)?.taskIds;
-    const tasks = finished.filter(t => known?.includes(t.id) || !known?.length && (d.kind === 'assets' ? ['text', 'image', 'video'].includes(outputKind(t)) : outputKind(t) === d.kind));
+    const textRequirement = d.kind === 'text' ? agentTextDeliverableRequirements(d.sourceText)[0] : undefined;
+    const textIds = textRequirement ? agentTextDeliverableTaskIds(textRequirement, run.tasks, run.goal) : undefined;
+    let tasks = finished.filter(t => (!textIds || textIds.includes(t.id)) && (known?.includes(t.id) || !known?.length && (d.kind === 'assets' ? ['text', 'image', 'video'].includes(outputKind(t)) : outputKind(t) === d.kind)));
+    const numbered = d.kind === 'image' && !known?.length ? /(?:第\s*([1-9]\d*|[一二两三四五六七八九十])\s*|首)(?:张|幅)/u.exec(d.sourceText) : null;
+    if (numbered) {
+      const number = numbered[1], ordinal = number ? Number(number) || ({ 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 } as Record<string, number>)[number] : 1;
+      let offset = ordinal - 1, selected: AgentRuntimeTask | undefined;
+      for (const candidate of tasks) { const count = new Set(candidate.outputAssetIds).size; if (offset < count) { if (count === 1) selected = candidate; break; } offset -= count; }
+      // 同节点多图无法仅靠任务ID区分，留给正式逐项覆盖，不在准备阶段猜测参数作用域。
+      tasks = selected ? [selected] : [];
+    }
     if (tasks.length) requirements.push({ id: d.id, description: d.title, source: d.sourceText, taskIds: tasks.map(t => t.id), kind: d.kind === 'assets' ? outputKind(tasks[0]) : d.kind as GoalDeliveryRequirement['kind'], minCount: d.minCount ?? 1, requireFile: d.kind !== 'text', requireQuality: true });
   }
   return { originalGoal: run.goal, complete: false, requirements, uncoveredRequirements: ['此映射仅用于逐任务质量检查，完整交付必须核对正式覆盖清单'] };
@@ -152,13 +165,19 @@ export function createAgentGoalLifecycleHost(ports: GoalLifecycleHostPorts) {
     if (board.activeId !== r.boardId || !node || node.type !== agentTaskNodeKind(t.kind) || node.data.ignored) throw Error('上游节点来源已变化');
     return { text: t.kind === 'llmText' ? (node.data as Record<string, unknown>).result : (node.data as Record<string, unknown>).text, outputFingerprint: agentTaskOutputFingerprint(r, t) };
   }));
-  const reviewKey = (run: AgentGoalLifecycleRun, task: AgentRuntimeTask, owned: GoalQualityArtifact[], criteria: GoalQualityCriterion[], snapshot: string) => {
+  const relatedFor = (manifest: AgentGoalLifecycleManifest, artifacts: GoalQualityArtifact[], taskId: string) => {
+    const relatedIds = new Set(manifest.requirements.filter(r => r.requireQuality && r.kind === 'image' && r.taskIds.includes(taskId)).flatMap(r => r.taskIds));
+    return artifacts.filter(a => a.kind === 'image' && a.taskId !== taskId && relatedIds.has(a.taskId));
+  };
+  const reviewKey = (run: AgentGoalLifecycleRun, task: AgentRuntimeTask, owned: GoalQualityArtifact[], criteria: GoalQualityCriterion[], snapshot: string, related: GoalQualityArtifact[] = []) => {
     const upstream = !isAgentDerivedKind(task.kind) && owned.some(a => a.kind === 'image') ? upstreamFor(run, task) : undefined;
     return { upstream, key: agentFingerprint({ taskId: task.id, attemptId: owned[0].attemptId, snapshot, criteriaFingerprint: agentFingerprint([...criteria].sort((a,b) => a.id.localeCompare(b.id))),
-      artifacts: owned.map(a => ({ id: a.id, sha256: a.sha256, sourceSignature: a.sourceSignature, text: a.text })), ...(upstream ? { reviewContext: 3, upstreamFingerprint: agentFingerprint(upstream) } : {}) }) };
+      artifacts: owned.map(a => ({ id: a.id, sha256: a.sha256, sourceSignature: a.sourceSignature, text: a.text })), ...(upstream ? { reviewContext: 4, upstreamFingerprint: agentFingerprint(upstream),
+        programFacts: programFactsFor(run, task, owned, [...owned, ...related]), relatedArtifacts: related.map(a => ({ id: a.id, taskId: a.taskId, attemptId: a.attemptId, sha256: a.sha256, sourceSignature: a.sourceSignature })),
+        relatedSources: [...new Set(related.map(a => a.taskId))].map(taskId => { const t = run.tasks.find(t => t.id === taskId); return t ? { taskId, source: ports.source(run, t), upstream: upstreamFor(run, t) } : { taskId, missing: true }; }) } : {}) }) };
   };
   /** 与产物读取采用同一账本/资产归属，只统计当前采用项，不读请求数量或模型自述。 */
-  const programFactsFor = (run: AgentGoalLifecycleRun, task: AgentRuntimeTask, owned: GoalQualityArtifact[]): GoalQualityProgramFacts => {
+  const programFactsFor = (run: AgentGoalLifecycleRun, task: AgentRuntimeTask, owned: GoalQualityArtifact[], available: GoalQualityArtifact[] = owned): GoalQualityProgramFacts => {
     const assets = ports.assets();
     return { currentAttempt: { taskId: task.id, attemptId: owned[0].attemptId,
       imageCount: owned.filter(a => a.kind === 'image').length, videoCount: owned.filter(a => a.kind === 'video').length },
@@ -170,9 +189,18 @@ export function createAgentGoalLifecycleHost(ports: GoalLifecycleHostPorts) {
           && item.agentRun?.runId === run.id && item.agentRun.taskId === t.id && item.agentRun.attemptId === a.id) : [];
         return (['image', 'video'] as const).flatMap(kind => {
           const count = new Set(adopted.filter(item => item.kind === kind).map(item => item.id)).size;
-          return count || outputKind(t) === kind ? [{ taskId: t.id, kind, count }] : [];
+          const parameters = kind === 'image' ? goalMediaParameters(run, t, adopted.filter(item => item.kind === kind).map(item => item.id), available) : undefined;
+          return count || outputKind(t) === kind ? [{ taskId: t.id, kind, count, ...(parameters ? { parameters } : {}) }] : [];
         });
       }) };
+  };
+  const visualSnapshot = (r: AgentGoalLifecycleRun, taskId: string, selected: ReturnType<GoalLifecycleHostPorts['model']>) => agentFingerprint({ id: r.id, boardId: r.boardId, conversationId: r.conversationId, revision: r.revision, goal: r.goal, questions: r.questions, policy: r.contentPolicy,
+    modelKey: r.goalSupervisor?.modelKey, modelsSignature: r.goalSupervisor?.modelsSignature, requirements: r.goalSupervisor?.deliverables, task: r.tasks.find(t => t.id === taskId), model: selected });
+  const assertVisualInputCurrent = (id: string, taskId: string, input: { frozen: string; snapshot: string }, s: AbortSignal, latest = current(id, s)) => {
+    current(id, s); const context = ports.reuseContext?.(), target = latest.tasks.find(t => t.id === taskId);
+    if (visualSnapshot(latest, taskId, ports.model(latest)) !== input.frozen
+      || context && (context.boardId !== latest.boardId || !!latest.conversationId && context.conversationId !== latest.conversationId)) throw Error('图片能力核对期间原任务、模型或画布/对话来源变化');
+    if (!target || ports.source(latest, target) !== input.snapshot) throw Error('图片能力核对期间实际来源变化');
   };
   const artifactsFor = async (run: AgentGoalLifecycleRun, taskIds: string[], signal: AbortSignal): Promise<GoalQualityArtifact[]> => {
     const artifacts: GoalQualityArtifact[] = [];
@@ -184,7 +212,9 @@ export function createAgentGoalLifecycleHost(ports: GoalLifecycleHostPorts) {
         if (asset.agentRun?.runId !== run.id || asset.agentRun.taskId !== task.id || asset.agentRun.attemptId !== a.id || asset.boardId !== run.boardId) continue;
         signal.throwIfAborted(); const before = await source(run.id, task.id), bytes = await ports.readBytes(asset.path, signal); signal.throwIfAborted();
         if (await source(run.id, task.id) !== before) throw Error('读取产物期间来源变化');
-        artifacts.push({ ...base, id: asset.id, assetId: asset.id, path: asset.path, sha256: await digest(bytes), kind: asset.kind === 'video' ? 'video' : asset.kind === 'audio' ? 'audio' : 'image', description: asset.name });
+        const dimensions = asset.kind === 'image' ? await ports.dimensions(await ports.dataUrl(asset.path, signal)) : undefined;
+        signal.throwIfAborted(); if (await source(run.id, task.id) !== before) throw Error('读取实际尺寸期间来源变化');
+        artifacts.push({ ...base, ...(dimensions?.w && dimensions.h ? { width: dimensions.w, height: dimensions.h } : {}), id: asset.id, assetId: asset.id, path: asset.path, sha256: await digest(bytes), kind: asset.kind === 'video' ? 'video' : asset.kind === 'audio' ? 'audio' : 'image', description: asset.name });
       }
     }
     return artifacts;
@@ -193,15 +223,28 @@ export function createAgentGoalLifecycleHost(ports: GoalLifecycleHostPorts) {
     let run = current(id, signal), lifecycle = run.goalLifecycle!, manifest = lifecycle.manifest ?? auditManifestFrom(run);
     if (!manifest) return { reworked: false, blocked: false, reason: '等待总控冻结具体交付清单，未虚构质量通过' };
     const ids = [...new Set(manifest.requirements.filter(r => r.requireQuality).flatMap(r => r.taskIds))].filter(id=>!isAgentTaskDisposed(run,id));
+    // 读字节和尺寸前先冻结配置；本机能力查询仍在同源历史回执检查之后，避免重复审核。
+    const visualInputs = new Map<string, { model: ReturnType<GoalLifecycleHostPorts['model']>; frozen: string; snapshot: string }>(), visualErrors = new Map<string, unknown>();
+    for (const task of run.tasks.filter(t => ids.includes(t.id) && !isAgentDerivedKind(t.kind) && outputKind(t) === 'image' && t.attempts[t.attempts.length - 1]?.status === 'done' && t.outputFingerprint)) {
+      try { const model = structuredClone(ports.model(run)); visualInputs.set(task.id, { model, frozen: visualSnapshot(run, task.id, model), snapshot: ports.source(run, task) }); }
+      catch (error) { visualErrors.set(task.id, error); } // 已有回执不依赖当前模型可用；只有新审核才传播选模错误。
+    }
     const artifacts = await artifactsFor(run, ids, signal);
+    for (const [taskId, input] of visualInputs) assertVisualInputCurrent(id, taskId, input, signal);
     for (const taskId of ids) {
       run = current(id, signal); lifecycle = run.goalLifecycle!;
       const task = run.tasks.find(t => t.id === taskId), owned = artifacts.filter(a => a.taskId === taskId); if (!task || !owned.length) continue;
-      const required = manifest.requirements.filter(r => r.requireQuality && r.taskIds.includes(taskId)), criteria = required.map(r => ({ id: r.id, instruction: r.description, source: r.source }));
-      const snapshot = await source(id, taskId), { key, upstream } = reviewKey(run, task, owned, criteria, snapshot);
+      const required = manifest.requirements.filter(r => r.requireQuality && r.taskIds.includes(taskId)), criteria = required.map(r => ({ id: r.id, instruction: r.description, source: r.source, taskIds: r.taskIds }));
+      const related = relatedFor(manifest, artifacts, taskId);
+      // 明确图片交付未齐时继续生产；未声明图片产出的ComfyUI不能仅凭缺省类型阻止上游审核与离线返工守卫。
+      const pendingImage = run.tasks.some(t => !isAgentTaskDisposed(run, t.id) && outputKind(t) === 'image' && ['pending', 'ready', 'running'].includes(t.status) && (t.kind !== 'comfy' || !!run.localExecutionScope
+        || manifest.requirements.some(r => r.kind === 'image' && (r.taskIds.includes(t.id) || (r.minCount ?? 1) > artifacts.filter(a => a.kind === 'image' && r.taskIds.includes(a.taskId)).length))
+        || run.goalSupervisor!.coverage.some(c => c.taskIds.includes(t.id) && run.goalSupervisor!.deliverables.some(d => d.id === c.deliverableId && d.kind === 'image'))));
+      if (owned.some(a => a.kind === 'image') && pendingImage) continue;
+      const snapshot = visualInputs.get(taskId)?.snapshot ?? await source(id, taskId), { key, upstream } = reviewKey(run, task, owned, criteria, snapshot, related);
       const assertUpstreamCurrent = (latest = current(id, signal)) => {
         const target = latest.tasks.find(t => t.id === taskId);
-        if (upstream && (!target || agentFingerprint(upstreamFor(latest, target)) !== agentFingerprint(upstream))) throw Error('质量审核上游来源已变化，拒绝采用旧报告');
+        if (upstream && (!target || reviewKey(latest, target, owned, criteria, ports.source(latest, target), related).key !== key)) throw Error('质量审核上游或相关图片来源已变化，拒绝采用旧报告');
       };
       assertUpstreamCurrent();
       if (upstream && lifecycle.reviews.some(r => r.taskId === taskId && r.attemptId === owned[0].attemptId && agentGoalLifecycleReviewPending(r))) return { reworked: false, blocked: true, reason: '原质量调用结果未知，保留原回执，不重复收费审核' };
@@ -232,20 +275,14 @@ export function createAgentGoalLifecycleHost(ports: GoalLifecycleHostPorts) {
         if (report.verdict !== 'PASS') return { reworked: false, blocked: true, reason: '派生文件/确定性校验未通过，保留原产物待核对，不发视觉审核' };
         continue;
       }
-      let intent: AgentGoalLifecycleReview | undefined;
-      const model = structuredClone(ports.model(run));
+      let intent: AgentGoalLifecycleReview | undefined, callLimitReached = false, costLimitReached = false;
+      if (visualErrors.has(taskId)) throw visualErrors.get(taskId);
+      const model = visualInputs.get(taskId)?.model ?? structuredClone(ports.model(run));
       const hasContentCriteria = !run.localExecutionScope || criteria.some(c => !agentGoalLocalSourceConstraint(c.source));
       const metadataReview = hasContentCriteria && run.mode === 'autonomous' && model.card.protocol === 'ollama' && owned.some(a => a.kind === 'image') && !!ports.resolveVisualCapability;
-      const visualSnapshot = (r: AgentGoalLifecycleRun, selected: ReturnType<GoalLifecycleHostPorts['model']>) => agentFingerprint({ id: r.id, boardId: r.boardId, conversationId: r.conversationId, revision: r.revision, goal: r.goal, questions: r.questions, policy: r.contentPolicy,
-        modelKey: r.goalSupervisor?.modelKey, modelsSignature: r.goalSupervisor?.modelsSignature, requirements: r.goalSupervisor?.deliverables, task: r.tasks.find(t => t.id === taskId), model: selected });
-      const frozen = visualSnapshot(run, model);
+      const frozen = visualInputs.get(taskId)?.frozen ?? visualSnapshot(run, taskId, model);
       // source契约为同步字符串；也在串行updater内核对，不能用入队前快照代替实际保存来源。
-      const assertVisualCurrent = (s: AbortSignal, latest = current(id, s)) => {
-        current(id, s); const context = ports.reuseContext?.(), target = latest.tasks.find(t => t.id === taskId);
-        if (visualSnapshot(latest, ports.model(latest)) !== frozen
-          || context && (context.boardId !== latest.boardId || !!latest.conversationId && context.conversationId !== latest.conversationId)) throw Error('图片能力核对期间原任务、模型或画布/对话来源变化');
-        if (!target || ports.source(latest, target) !== snapshot) throw Error('图片能力核对期间实际来源变化');
-      };
+      const assertVisualCurrent = (s: AbortSignal, latest = current(id, s)) => assertVisualInputCurrent(id, taskId, { frozen, snapshot }, s, latest);
       let vision = model.vision;
       if (metadataReview) {
         await assertVisualCurrent(signal);
@@ -263,7 +300,10 @@ export function createAgentGoalLifecycleHost(ports: GoalLifecycleHostPorts) {
           if (latest.goalContinuationWindow) throw Error('有限排版窗口禁止新审核模型请求');
           if (latest.goalLifecycle!.reviews.some(r => r.key === key)) throw Error('质量审核来源变化或已提交');
           const calls = agentCallsWithImageRequests(latest), cost = agentCostWithImageRequests(latest);
-          if (calls >= latest.limits.maxCalls || model.estimate !== null && cost + model.estimate > latest.limits.maxCost || model.estimate === null && !latest.limits.allowUnknownCost || (latest.elapsedMs ?? 0) >= latest.limits.timeoutMs) throw Error('质量审核达到原调用/费用/时间预算，未提交');
+          if (calls >= latest.limits.maxCalls) { callLimitReached = true; throw Error(AGENT_CALL_LIMIT_ERROR); }
+          if ((latest.elapsedMs ?? 0) >= latest.limits.timeoutMs) throw Error('质量审核达到原时间上限，未提交');
+          if (model.estimate === null && !latest.limits.allowUnknownCost) throw Error('质量审核费用未知，需原任务单独授权');
+          if (model.estimate !== null && cost + model.estimate > latest.limits.maxCost + 1e-8) { costLimitReached = true; throw Error(AGENT_COST_LIMIT_ERROR); }
         };
         checkBudget(current(id, requestSignal));
         const pending: AgentGoalLifecycleReview = { id: crypto.randomUUID(), key, taskId, attemptId: owned[0].attemptId, status: 'intent', startedAt: Date.now(), estimatedCost: model.estimate, model: `${model.card.id}::${model.card.model}`, sourceSnapshot: snapshot };
@@ -278,7 +318,7 @@ export function createAgentGoalLifecycleHost(ports: GoalLifecycleHostPorts) {
       };
       let report: GoalQualityReport;
       try {
-        report = await reviewGoalTaskQuality({ run, taskId, artifacts: owned, criteria, programFacts: programFactsFor(run, task, owned), ...(upstream ? { upstream: upstream.upstream, upstreamOmitted: upstream.upstreamOmitted } : {}), signal }, {
+        report = await reviewGoalTaskQuality({ run, taskId, artifacts: owned, relatedArtifacts: related, criteria, programFacts: programFactsFor(run, task, owned, [...owned, ...related]), ...(upstream ? { upstream: upstream.upstream, upstreamOmitted: upstream.upstreamOmitted } : {}), signal }, {
           readCurrentSource: async (rid, tid) => { assertUpstreamCurrent(); return source(rid, tid); },
           inspectCriteria: async (r,t,items,checks) => reviewAgentGoalLocalSources(r,t,items,checks,{signature:()=>agentTaskSignature(r,t),model:()=>exactAgentModel('chat',String(t.data.modelId ?? ''))}),
           inspectTechnical: async (_r, _t, items, s) => {
@@ -300,6 +340,15 @@ export function createAgentGoalLifecycleHost(ports: GoalLifecycleHostPorts) {
         });
         current(id, signal); assertUpstreamCurrent(); if (await source(id, taskId) !== snapshot) throw Error('审核完成后产物来源变化，禁止采用');
         if (metadataReview) await assertVisualCurrent(signal);
+        // 质量层会把请求前拒绝转成 UNVERIFIED；次数不足未提交时保留可续做状态，不能写失败终态。
+        if (callLimitReached && !intent) return { reworked: false, blocked: true, reason: AGENT_CALL_LIMIT_ERROR };
+        if (costLimitReached && !intent) {
+          await ports.change(id, latest => {
+            signal.throwIfAborted(); assertUpstreamCurrent(latest);
+            return pauseAgentCostLimit(latest, 'budget-exhausted', { kind: 'cost', estimatedCost: agentCostWithImageRequests(latest) + model.estimate!, remainingCost: model.estimate!, remainingSteps: 0 });
+          });
+          return { reworked: false, blocked: true, reason: AGENT_COST_LIMIT_ERROR };
+        }
         // 最终回执也在同一catch范围内；排队后来源变化保留原intent为unknown，不采用旧PASS。
         const receipt: AgentGoalLifecycleReview = { ...(intent ?? { id: crypto.randomUUID(), key, taskId, attemptId: owned[0].attemptId, startedAt: Date.now(), estimatedCost: 0, model: 'local-evidence', sourceSnapshot: snapshot }), status: intent && report.verdict === 'UNVERIFIED' ? 'unknown' : 'done', finishedAt: Date.now(), report };
         await ports.change(id, latest => {
@@ -329,7 +378,7 @@ export function createAgentGoalLifecycleHost(ports: GoalLifecycleHostPorts) {
         const repaired = await repairGoalTaskQuality({ run: ports.get(id), report, repairCount: count, signal }, { readCurrentSource: source, reworkAgentTask: (runId, tid, instruction, fixScope) => ports.rework(runId, tid, instruction, signal, fixScope) });
         return { reworked: repaired.action === 'reworked', blocked: repaired.action !== 'reworked', reason: repaired.reason };
       }
-      if (report.verdict !== 'PASS') return { reworked: false, blocked: true, reason: `${report.verdict}：${report.findings.map(f => f.evidence).join('；').slice(0, 1200)}` };
+      if (report.verdict !== 'PASS') return { reworked: false, blocked: true, reason: agentQualityStopMessage(report, { imageLabel: /插图|插画/u.test(run.goal) ? '插图' : '图片', imageCount: programFactsFor(run, task, owned).runAdoptedOutputs.filter(r => r.kind === 'image').reduce((n, r) => n + r.count, 0) }) };
     }
     return { reworked: false, blocked: false };
   };
@@ -346,12 +395,12 @@ export function createAgentGoalLifecycleHost(ports: GoalLifecycleHostPorts) {
       const prepared = await this.prepareAgentGoalLifecycle(id, signal);
       if (prepared.reworked) return { ok: false, reworked: true, reason: '质量问题已建立原任务局部返工，完成前须执行和重审',appendedReviewIds:prepared.appendedReviewIds };
       run = current(id, signal); const artifacts = await artifactsFor(run, [...new Set(manifest.requirements.flatMap(r => r.taskIds))], signal);
-      const imageContexts = new Map<string, { key: string; upstream: ReturnType<typeof upstreamFor> }>();
+      const imageContexts = new Map<string, { key: string; owned: GoalQualityArtifact[]; related: GoalQualityArtifact[]; criteria: GoalQualityCriterion[] }>();
       for (const task of run.tasks) {
         const owned = artifacts.filter(a => a.taskId === task.id); if (isAgentDerivedKind(task.kind) || !owned.some(a => a.kind === 'image')) continue;
-        const criteria = manifest.requirements.filter(r => r.requireQuality && r.taskIds.includes(task.id)).map(r => ({ id: r.id, instruction: r.description, source: r.source }));
-        const context = reviewKey(run, task, owned, criteria, await source(id, task.id));
-        imageContexts.set(task.id, { key: context.key, upstream: context.upstream! });
+        const criteria = manifest.requirements.filter(r => r.requireQuality && r.taskIds.includes(task.id)).map(r => ({ id: r.id, instruction: r.description, source: r.source, taskIds: r.taskIds }));
+        const related = relatedFor(manifest, artifacts, task.id), context = reviewKey(run, task, owned, criteria, await source(id, task.id), related);
+        imageContexts.set(task.id, { key: context.key, owned, related, criteria });
       }
       const uncovered = [...manifest.uncoveredRequirements];
       if (manifest.layout && !ports.layoutVerified(run, manifest.layout)) uncovered.push('原目标要求的画布排版缺少同源真实布局工具回执');
@@ -360,7 +409,7 @@ export function createAgentGoalLifecycleHost(ports: GoalLifecycleHostPorts) {
         const latest = current(id, signal); for (const guard of reuseGuards) guard();
         for (const [taskId, context] of imageContexts) {
           const task = latest.tasks.find(t => t.id === taskId);
-          if (!task || agentFingerprint(upstreamFor(latest, task)) !== agentFingerprint(context.upstream)) throw Error('交付核验期间图片审核上游来源已变化');
+          if (!task || reviewKey(latest, task, context.owned, context.criteria, ports.source(latest, task), context.related).key !== context.key) throw Error('交付核验期间图片审核上游或相关成果来源已变化');
         }
       };
       // 图片内容只采用当前上下文回执；旧记录保持原样，实质FAIL仍按原规则阻断交付。
@@ -484,3 +533,5 @@ const production = createAgentGoalLifecycleHost(defaultPorts);
 export const prepareAgentGoalLifecycle = (id: string, signal: AbortSignal) => production.prepareAgentGoalLifecycle(id, signal);
 export const verifyAgentGoalDelivery = (id: string, coverage: Coverage[], signal: AbortSignal) => production.verifyAgentGoalDelivery(id, coverage, signal);
 export const resumeAgentGoalLifecycles = (signal?: AbortSignal) => production.resumeAgentGoalLifecycles(signal);
+import { AGENT_CALL_LIMIT_ERROR, AGENT_COST_LIMIT_ERROR } from './callLimitPolicy';
+import { pauseAgentCostLimit } from './callLimits';

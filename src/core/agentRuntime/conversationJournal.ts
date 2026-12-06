@@ -28,7 +28,7 @@ function validate(value: unknown): RecordV1 {
   need(Array.isArray(value.messages)); need(Number.isSafeInteger(value.summaryUpto) && Number(value.summaryUpto) >= 0 && Number(value.summaryUpto) <= value.messages.length && (!!value.summary || value.summaryUpto === 0));
   const seen = new Set<string>();
   for (const row of value.messages) {
-    need(object(row)); keys(row, ['id','role','text','details','images','referenceMode','steps','results','kind','time','agentRunId','questionHistory','interrupted']); id(row.id); need(!seen.has(row.id)); seen.add(row.id); need(row.role === 'user' || row.role === 'assistant'); text(row.text); safe(row.text); need(Number.isSafeInteger(row.time) && Number(row.time) >= 0);
+    need(object(row)); keys(row, ['id','role','text','details','images','media','referenceMode','steps','results','kind','time','agentRunId','questionHistory','interrupted']); id(row.id); need(!seen.has(row.id)); seen.add(row.id); need(row.role === 'user' || row.role === 'assistant'); text(row.text); safe(row.text); need(Number.isSafeInteger(row.time) && Number(row.time) >= 0);
     if (row.details !== undefined) { text(row.details); safe(row.details); need(row.role === 'assistant'); }
     if (row.agentRunId !== undefined) id(row.agentRunId);
     if (row.referenceMode !== undefined) need(['auto','none'].includes(String(row.referenceMode)));
@@ -36,6 +36,13 @@ function validate(value: unknown): RecordV1 {
     if (row.interrupted !== undefined) need(row.interrupted === true && row.role === 'assistant');
     if (row.questionHistory !== undefined) { text(row.questionHistory); safe(row.questionHistory); need(row.role === 'assistant'); }
     if (row.images !== undefined) { need(Array.isArray(row.images)); row.images.forEach(media); }
+    if (row.media !== undefined) {
+      need(Array.isArray(row.media) && row.media.length <= 3); const sources = new Set<string>();
+      for (const item of row.media) {
+        need(object(item)); keys(item, ['kind', 'src', 'name', 'dur']); need(item.kind === 'video'); media(item.src); need(!/^(?:blob:|data:)/i.test(String(item.src))); text(item.name); safe(item.name); need(!sources.has(String(item.src))); sources.add(String(item.src));
+        if (item.dur !== undefined) need(typeof item.dur === 'number' && Number.isFinite(item.dur) && item.dur >= 0);
+      }
+    }
     if (row.results !== undefined) { need(Array.isArray(row.results)); for (const result of row.results) { need(object(result)); keys(result,['kind','src','prompt']); need(result.kind === 'image' || result.kind === 'video'); media(result.src); if (result.prompt !== undefined) { text(result.prompt); safe(result.prompt); } } }
     if (row.steps !== undefined) { need(Array.isArray(row.steps)); const steps = new Set<string>(); for (const step of row.steps) { need(object(step)); keys(step,['id','kind','text','status']); id(step.id); need(!steps.has(step.id)); steps.add(step.id); need(['search','ask','image','video','tool'].includes(String(step.kind))); text(step.text); safe(step.text); need(['running','done','error'].includes(String(step.status))); } }
   }
@@ -48,6 +55,7 @@ function freeze(source: Source): RecordV1 {
     if (m.details !== undefined) row.details = m.details;
     if (m.agentRunId !== undefined) row.agentRunId = m.agentRunId;
     if (m.images !== undefined) row.images = [...m.images];
+    if (m.media !== undefined) row.media = m.media.map(({kind, src, name, dur}) => ({kind, src, name, ...(dur === undefined ? {} : {dur})}));
     if (m.referenceMode !== undefined) row.referenceMode = m.referenceMode;
     if (m.kind !== undefined) row.kind = m.kind;
     if (m.results !== undefined) row.results = m.results.map(({kind,src,prompt}) => ({kind,src,...(prompt === undefined ? {} : {prompt})}));

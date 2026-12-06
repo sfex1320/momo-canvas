@@ -2,14 +2,14 @@ import type { AgentRuntimeRun, AgentRuntimeTask, AgentTextRequest } from '../typ
 import { agentTextSourceFromLedger } from './textRepairSources';
 import { agentFingerprint } from './fingerprint';
 import { parseJsonLoose } from '../utils';
-const marker='\n本轮局部修改（优先于原要求中的冲突部分）：';
+const markers=['\n修改：','\n本轮局部修改（优先于原要求中的冲突部分）：'];
 function requireContext(ok:unknown,why:string):asserts ok{if(!ok)throw Error('文字审核冻结语境：'+why);}
 export type AgentTextReviewContext={sourceFingerprint:string;upstreamSourceTexts?:string[];currentLocalInstruction?:{source:'currentContract.instruction';marker:string;start:number;end:number;instruction:string};upstreamSourceProvenance:{source:'saved-generation-request';attemptId:string;signature:string;generationRequestFingerprint:string;generationScope:Record<string,unknown>}};
 /** 只读取本候选原生成请求；live文字仅核对签名所保护的输入，不用于替换冻结来源。 */
 export function agentTextReviewContext(run:AgentRuntimeRun,task:AgentRuntimeTask,attemptId:string,candidateText:string,signature:string,outputFingerprint:string,readLiveTexts:()=>readonly string[]):AgentTextReviewContext|undefined{
   if(task.kind!=='llmText'||task.textContract?.kind!=='text'||task.textContract.repair)return;
   const a=task.attempts[task.attempts.length-1],request=a?.request;if(request?.repairBase)return;
-  const instruction=task.textContract.instruction,index=instruction.lastIndexOf(marker),local=index<0?undefined:{source:'currentContract.instruction' as const,marker,start:index+marker.length,end:instruction.length,instruction:instruction.slice(index+marker.length)};
+  const instruction=task.textContract.instruction,marker=markers.reduce((current,next)=>instruction.lastIndexOf(next)>instruction.lastIndexOf(current)?next:current),index=instruction.lastIndexOf(marker),local=index<0?undefined:{source:'currentContract.instruction' as const,marker,start:index+marker.length,end:instruction.length,instruction:instruction.slice(index+marker.length)};
   const input=request&&parseJsonLoose<Record<string,unknown>>(request.user),upstream=input?.upstreamSourceTexts;
   if(upstream!==undefined)requireContext(Array.isArray(upstream)&&upstream.every(t=>typeof t==='string'),'原生成上游不是完整文字列表');
   const texts=upstream as string[]|undefined,hasUpstream=!!texts?.some(t=>t.trim());

@@ -16,7 +16,7 @@ export type AgentDesignRecordPorts = {
   generationSchema: (references: string[], sounds?: string[]) => Record<string, unknown>;
 };
 const RESERVED = new Set(["__proto__", "prototype", "constructor"]), SHA = /^[a-f0-9]{64}$/;
-const APPEND = "\n本轮局部修改（优先于原要求中的冲突部分）：";
+const APPEND = ["\n修改：", "\n本轮局部修改（优先于原要求中的冲突部分）："];
 function check(ok: unknown, message: string): asserts ok { if (!ok) throw Error(`设计记录无效：${message}`); }
 function plain(value: unknown): value is Record<string, unknown> { return !!value && typeof value === "object" && !Array.isArray(value) && [Object.prototype, null].includes(Object.getPrototypeOf(value)); }
 function fields(value: unknown, allowed: readonly string[], label: string) { check(plain(value) && Object.keys(value).every(k => allowed.includes(k)), `${label}含未知字段或原型`); }
@@ -26,19 +26,20 @@ function integer(value: unknown, min: number, max: number, label: string): asser
 function localPath(value: unknown) { text(value, 4096, "本地路径"); check(/^(?:[A-Za-z]:[\\/]|\/|\\\\)/.test(value) && !/[\r\n\t]/.test(value), "只允许真实本地文件路径"); }
 function ordered(value: unknown): unknown { return Array.isArray(value) ? value.map(ordered) : value && typeof value === "object" ? Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined).sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => [k, ordered(v)])) : value; }
 const same = (a: unknown, b: unknown) => JSON.stringify(ordered(a)) === JSON.stringify(ordered(b));
-const instruction = (value: unknown, binding: AgentDesignBinding) => { text(value, 12000, "原始调用指令"); check(value === binding.instruction || value.startsWith(binding.instruction + APPEND), "指令已脱离冻结设计合同"); };
+const instruction = (value: unknown, binding: AgentDesignBinding) => { text(value, 12000, "原始调用指令"); check(value === binding.instruction || APPEND.some(marker => value.startsWith(binding.instruction + marker)), "指令已脱离冻结设计合同"); };
 
 /** 只验证设计扩展；旧无binding立即返回，不能改写或补齐任何历史字段。 */
 export function validateAgentDesignBindingRecords(run: AgentRuntimeRun, ports: AgentDesignRecordPorts): void {
   const b = run.designBinding;
   if (b === undefined) return;
-  fields(b, ["schemaVersion", "layoutProtocol", "id", "runId", "boardId", "taskId", "nodeId", "createdAt", "phase", "originalInstruction", "instruction", "modelId", "contract", "sources", "fonts", "configFingerprint", "deliveries", "current", "acceptedSpec", "designSkillScope", "variantRework"], "绑定");
+  fields(b, ["schemaVersion", "layoutProtocol", "layoutInstruction", "id", "runId", "boardId", "taskId", "nodeId", "createdAt", "phase", "originalInstruction", "instruction", "modelId", "contract", "sources", "fonts", "configFingerprint", "deliveries", "current", "acceptedSpec", "designSkillScope", "variantRework"], "绑定");
   check((b.layoutProtocol === undefined || b.layoutProtocol === 2) && b.schemaVersion === 1 && ["preparing", "ready"].includes(b.phase), "绑定版本或阶段");
   id(b.id, "绑定"); integer(b.createdAt, 1, Number.MAX_SAFE_INTEGER, "绑定时间");
   check(b.runId === run.id && b.boardId === run.boardId && Array.isArray(run.tasks), "绑定不属于原任务/画布");
   const task = run.tasks.find(t => t.id === b.taskId);
   check(task && task.kind === "llmText" && task.data.op === "custom" && task.textContract?.kind === "text" && task.nodeId === b.nodeId && task.nodeId === `${run.id}_${task.id}` && task.data.modelId === b.modelId, "绑定节点、种类或模型归属错误");
   text(b.modelId, 400, "冻结模型"); text(b.originalInstruction, 12000, "原指令"); text(b.instruction, 12000, "排版指令");
+  if (b.layoutInstruction !== undefined) text(b.layoutInstruction, 12000, "独立排版要求");
   instruction(task.data.custom, b); check(task.textContract.instruction === task.data.custom && !task.textContract.repair, "当前合同指令不同步或误用字段返工协议");
   check(typeof ports.fingerprint === "function" && typeof ports.validateContract === "function" && typeof ports.validateSpec === "function" && typeof ports.renderCandidate === "function" && typeof ports.parseJsonLoose === "function" && typeof ports.expectedReferences === "function" && typeof ports.generationSchema === "function", "缺少纯校验端口");
   check(ports.fingerprint(agentDesignBindingCore(b)) === b.configFingerprint, "冻结core指纹不一致");

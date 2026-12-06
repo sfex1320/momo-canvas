@@ -37,7 +37,7 @@ async function pixels(src: string) { const img=await loadImg(src); const c=docum
 document.querySelector<HTMLButtonElement>("#run")!.onclick = async event => {
   const button=event.currentTarget as HTMLButtonElement;button.disabled=true;report.textContent="";
   // 测试必须使用独立来源，避免把测试画布写入普通预览来源。
-  if (location.hostname !== "[::1]") { write("请在 http://[::1]:1430/scripts/qa/audit.html 运行本页");button.disabled=false;return; }
+  if (location.hostname !== "[::1]") { write(`请在 http://[::1]:${location.port}/scripts/qa/audit.html 运行本页`);button.disabled=false;return; }
   const nativeFetch=window.fetch.bind(window), nativeConfirm=window.confirm;
   let actions: AgentAction[] = [], requests: Array<{ url: string; body: any }> = [], imageCount=0;
   const image1=fixture(64,64,"#f02040"), image2=fixture(64,64,"#2050fa"), image3=fixture(64,64,"#30cc80");
@@ -93,21 +93,28 @@ document.querySelector<HTMLButtonElement>("#run")!.onclick = async event => {
       await confirmTurn("生成红色正方形海报 1K",[imageAction("红色海报"),{action:"reply",text:"已完成"}]);
       assert(useAgent.getState().messages.at(-1)?.results?.[0]?.src===image1,"首轮没有真实图片");assert(!useAgent.getState().running,"运行锁未释放");
     });
-    await test("连续第二次生图：口头承诺被复核，上一轮图片作为真实参考",async()=>{
-      await confirmTurn("把刚才图片改成蓝色，重新生成",[{action:"reply",text:"下一轮会自动生成"},imageAction("蓝色海报",true),{action:"reply",text:"第二张已完成"}]);
-      const m=useAgent.getState().messages.at(-1)!;assert(m.results?.[0]?.src===image2,"错误复用首轮结果");
-      const edit=requests.find(r=>r.url.endsWith("/images/edits"));assert(edit?.body instanceof FormData,"未发图生图请求");
+    await test("不带附件改刚才的图：不生成，给出附图引导；本轮附图后只传新附件",async()=>{
+      const before=requests.filter(r=>r.url.includes("/images/")).length;
+      actions=[{action:"edit",prompt:"改成蓝色",useRefs:true}];useAgent.setState({draft:"把刚才图片改成蓝色",attachments:[]});await sendAgentMessage();
+      assert(requests.filter(r=>r.url.includes("/images/")).length===before,"未附图却发送了历史参考");
+      assert(/编辑这张图.*附上要修改的图片/.test(useAgent.getState().messages.at(-1)?.text??""),"缺少重新附图的引导");
+      useAgent.setState({attachments:[image1]});
+      await confirmTurn("把这张图改成蓝色，重新生成",[{action:"edit",prompt:"改成蓝色",useRefs:true}]);
+      const m=useAgent.getState().messages.at(-1)!;assert(m.results?.[0]?.src===image2,"没有交付本轮编辑结果");
+      const edit=requests.filter(r=>r.url.endsWith("/images/edits")).at(-1);assert(edit?.body instanceof FormData,"未发图生图请求");
       const files=[...edit.body.values()].filter(v=>v instanceof Blob) as Blob[];assert(files.length===1,"参考混入旧图");
-      assert(await files[0].text()===await(await nativeFetch(image1)).text(),"没有传上一轮成图");
+      assert(await files[0].text()===await(await nativeFetch(image1)).text(),"没有只传本轮附件");
     });
     await test("确认中停止，解除等待锁，再开始第三轮生成",async()=>{
       actions=[imageAction("取消稿")];useAgent.setState({draft:"再画一张"});const task=sendAgentMessage();await timeout(()=>!!useAgent.getState().resolver);const before=imageCount;stopAssistant();await task;
       assert(!useAgent.getState().running&&!useAgent.getState().resolver&&before===imageCount,"取消仍然扣费或卡锁");
       await confirmTurn("重新生成绿色",[imageAction("绿色海报"),{action:"reply",text:"完成"}]);assert(useAgent.getState().messages.at(-1)?.results?.[0]?.src===image3,"取消后不能再生图");
     });
-    await test("新附件优先；跨轮视频可引用最近成图",()=>{
-      assert(generationRefs([{role:"user",images:[image1]},{role:"assistant",results:[{kind:"image",src:image2}]},{role:"user"}])[0]===image2,"跨轮丢参考");
-      assert(generationRefs([{role:"assistant",results:[{kind:"image",src:image2}]},{role:"user",images:[image3]}])[0]===image3,"旧图覆盖新附件");
+    await test("生成只认本轮附件；同一轮新成图接视频仍可传递",()=>{
+      assert(generationRefs([{role:"user",images:[image1]},{role:"assistant",results:[{kind:"image",src:image2}]},{role:"user"}]).length===0,"跨轮偷偷引用历史图片");
+      assert(generationRefs([{role:"assistant",results:[{kind:"image",src:image2}]},{role:"user",images:[image3]}])[0]===image3,"旧图覆盖本轮附件");
+      assert(generationRefs([{role:"user",images:[image1],referenceMode:"none"}])[0]===image1,"旧历史字段不应禁用本轮真实附件");
+      assert(generationRefs([{role:"user",images:[image1]}],[image2])[0]===image2,"同一轮新成图无法接视频");
     });
     await test("动作字段异常值归一化",()=>{
       const a=normalizeAgentAction({action:"image",prompt:"图",useRefs:"false",count:Infinity});assert(a?.action==="image"&&!a.useRefs&&!a.count,"异常值漏过");
@@ -128,13 +135,11 @@ document.querySelector<HTMLButtonElement>("#run")!.onclick = async event => {
       const output=useBoard.getState().nodes.find(n=>(n.data as any).flatMeta?.sourceNodeId===id);assert(output,"没有拆件节点");const px=await pixels((output!.data as any).src);assert(px.width===315&&px.height===236,"最终尺寸失效");
       const req=requests.filter(r=>r.url.endsWith("/images/edits")).at(-1);assert(String(req?.body.get("prompt")).includes("#123456"),"背面颜色未传模型");
     });
-    await test("本轮不用旧图：即使模型要求参考也不发送历史图片",async()=>{
-      useAgent.setState({referenceMode:"none",attachments:[]});const before=requests.length;
+    await test("本轮未附图：即使模型要求参考也不发送历史图片",async()=>{
+      useAgent.setState({attachments:[]});const before=requests.length;
       await confirmTurn("全新生成，不参考之前的图片",[imageAction("全新设计",true),{action:"reply",text:"完成"}]);
       const calls=requests.slice(before).filter(r=>r.url.includes("/images/"));
       assert(calls.length===1&&calls[0].url.endsWith("/images/generations"),"仍然发送历史图片");
-      assert(useAgent.getState().messages.filter(m=>m.role==="user").at(-1)?.referenceMode==="none","本轮策略未保存");
-      assert(useAgent.getState().referenceMode==="auto","一次性选择错误影响下一轮");
     });
     await test("毫米/像素来回切换保持输出尺寸",()=>{
       const px={...flat,unit:"px" as const,width:1024,height:768,dpi:150};
@@ -171,5 +176,11 @@ document.querySelector<HTMLButtonElement>("#run")!.onclick = async event => {
       const THREE=await import("three");loaded!({scene:new THREE.Group()});assert(internal.entities.size===0,"删除的模型复活");engine.dispose();host.remove();
     });
     await runExtraAudit(test,image1);
-  } finally { window.fetch=nativeFetch;window.confirm=nativeConfirm;button.disabled=false;write(`\n结束：${passed} 通过，${failed} 失败。全部模型响应为模拟，未进行付费生成。`); }
+  } finally {
+    (window as any).__momoAuditResult = { passed, failed, systems: requests.filter(request => request.url.endsWith('/chat/completions')).map(request => {
+      const system = String(request.body.messages?.find((message: any) => message.role === 'system')?.content ?? '');
+      return { model: request.body.model, characters: system.length, system };
+    }) };
+    window.fetch=nativeFetch;window.confirm=nativeConfirm;button.disabled=false;write(`\n结束：${passed} 通过，${failed} 失败。全部模型响应为模拟，未进行付费生成。`);
+  }
 };

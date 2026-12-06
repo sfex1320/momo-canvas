@@ -1,5 +1,6 @@
-const { agentRuntimeFunction } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
+const { agentRuntimeFunction, loadAgentImageModelGuards } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 const agentFunction = await agentRuntimeFunction();
+const imageGuards=await loadAgentImageModelGuards({exactAgentModel:()=>({id:'original',name:'原静态图片模型',model:'fixture-static-image',protocol:'openai'})});
 const { agentEvidenceDir, readAgentFixture, readAgentFixtureSync } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 // 原groupedManual宿主/控制器、真实临时PNG/JSON；不执行旧测试或App/模型。
 import fs from 'node:fs/promises';
@@ -32,7 +33,7 @@ const begin=runtime.indexOf('export async function reworkAgentTask('),end=runtim
 const reworkSource=runtime.slice(begin,end);assert(reworkSource.includes('onOwnMutation?.("reworked")'));
 const req=createRequire(path.resolve('package.json')),esbuild=createRequire(req.resolve('vite'))('esbuild');
 const js=(await esbuild.transform(reworkSource.replace(/^export /,''),{loader:'ts',target:'es2022'})).code;
-const makeRework=agentFunction('ports',`const {assertInputMutationReady,getAgentRun,affectedAgentTasks,agentTaskNode,useRunTasks,hasCanvasNodeFlight,agentFingerprint,agentTaskSignature,agentTaskOutputFingerprint,useBoard,flushBoards,changeAgentRun,event,publishAgentQuality}=ports;const running=new Set(),locks=new Set();${js};return reworkAgentTask;`);
+const makeRework=agentFunction('ports',`const {assertInputMutationReady,getAgentRun,affectedAgentTasks,agentTaskNode,useRunTasks,hasCanvasNodeFlight,agentFingerprint,agentTaskSignature,agentTaskOutputFingerprint,useBoard,flushBoards,changeAgentRun,event,publishAgentQuality,freezeAgentModel,collectUpstream}=ports;const running=new Set(),locks=new Set();${js};return reworkAgentTask;`);
 await fs.writeFile(dir+'/rework-original.ts',reworkSource);
 async function rework(f){const before=structuredClone(f.runs),outputs=structuredClone(f.f.board.nodes.find(n=>n.id==='run_p').data);const fn=makeRework({
  assertInputMutationReady:id=>assert(!api.hasPendingAgentAssetReplacement(f.runs.find(r=>r.id===id))),
@@ -40,6 +41,7 @@ async function rework(f){const before=structuredClone(f.runs),outputs=structured
  agentTaskNode:(_r,t)=>f.f.board.nodes.find(n=>n.id===t.nodeId),useRunTasks:{getState:()=>({tasks:{}})},hasCanvasNodeFlight:()=>false,
  agentFingerprint:api.agentFingerprint,agentTaskSignature:f.ports.producerSignature,agentTaskOutputFingerprint:f.ports.outputFingerprint,
  useBoard:{getState:()=>f.f.board},flushBoards:f.ports.flushBoards,changeAgentRun:f.ports.changeRun,
+ freezeAgentModel:imageGuards.freezeAgentModel,collectUpstream:id=>{assert(!f.f.board.edges.some(edge=>edge.target===id),'本手动输出生产者没有上游输入');return{images:[]};},
  event:(type,message,taskId)=>({id:crypto.randomUUID(),at:Date.now(),type,message,taskId}),publishAgentQuality:()=>{}
  });await fn('run','p');assert.equal(f.runs[0].revision,before[0].revision+1);assert.equal(f.runs[0].tasks[0].status,'pending');
  assert.deepEqual(f.runs[0].tasks[0].outputAssetIds,before[0].tasks[0].outputAssetIds);

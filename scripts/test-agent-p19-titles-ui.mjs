@@ -49,7 +49,7 @@ try {
       assert.equal(await card.locator('.ag-run-user-status').innerText(), completedMessage);
       assert.deepEqual(await card.locator('.ag-run-result:not(.ag-run-result-old)>.ag-run-result-heading>b').allInnerTexts(), [...titles, '原图', '放大', '矢量']);
       const headings = card.locator('.ag-run-result:not(.ag-run-result-old)>.ag-run-result-heading>b');
-      for (let index = 0; index < 2; index++) assert.equal(await headings.nth(index).getAttribute('title'), goals[index], '成果悬停保留完整执行要求');
+      for (let index = 0; index < 2; index++) assert.equal(await headings.nth(index).getAttribute('title'), titles[index], '成果悬停使用作品短名，完整要求只进技术记录');
       await plan.locator('summary').click();
       assert.deepEqual(await plan.locator('.ag-run-plan-title').allInnerTexts(), titles);
       await checkVisible(scene);
@@ -62,16 +62,16 @@ try {
     }
     const rows = plan.locator('.ag-run-plan-task');
     for (let index = 0; index < 2; index++) {
-      assert((await rows.nth(index).getAttribute('title')).startsWith(goals[index]), '计划悬停保留完整执行要求');
+      const hover = await rows.nth(index).getAttribute('title'); assert(!internal.test(hover), '计划悬停同样不能泄漏来源编号或签名'); assert(hover.includes(scene === 'completed' ? titles[index] : index ? '智能矢量' : '本地放大'));
       const accessibleName = await rows.nth(index).getAttribute('aria-label');
       assert(!internal.test(accessibleName)); assert(accessibleName.includes(scene === 'completed' ? titles[index] : index ? '智能矢量' : '本地放大'));
     }
     await checkVisible(scene);
     await card.locator('.ag-run-details>summary').click();
     // 同一组件切换场景时，浏览器会保留内层 details 的展开状态。
-    if (await card.locator('.ag-run-log').getAttribute('open') === null) await card.locator('.ag-run-log>summary').click();
+    if (await card.locator('.ag-run-technical').getAttribute('open') === null) await card.locator('.ag-run-technical>summary').click();
     await settled();
-    const records = await card.locator('.ag-run-log').innerText();
+    const records = await card.locator('.ag-run-technical pre.ag-run-technical-text').innerText();
     for (const goal of goals) assert(records.includes(goal), '详细记录必须保留原始 goal 全文');
     await card.locator('.ag-run-details>summary').click();
     for (const theme of ['light', 'dark', 'black']) {
@@ -89,7 +89,7 @@ try {
   assert.equal(new Set(Object.values(themeColors).map(value => JSON.stringify(value))).size, 3, '三主题实际令牌必须不同');
   assert.deepEqual(errors, []); assert.deepEqual(externalRequests, []); assert.equal(screenshots.length, 8);
   await fs.writeFile(path.join(out, 'summary.json'), JSON.stringify({ checks, themeColors, screenshots, errors, externalRequests, exitCode: 0 }, null, 2));
-  console.log('PASS P19 任务短标题、原文悬停/详细记录、完成和进行中状态、三主题与窄窗口 8 张截图');
+  console.log('PASS P19 任务短标题、短名悬停/技术原文、完成和进行中状态、三主题与窄窗口 8 张截图');
 } catch (error) {
   await fs.writeFile(path.join(out, 'failure.json'), JSON.stringify({ error: String(error.stack ?? error), checks, errors, externalRequests }, null, 2)); throw error;
 } finally { await browser?.close(); await server.close(); }

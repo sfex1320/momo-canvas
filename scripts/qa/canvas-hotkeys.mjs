@@ -4,7 +4,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { runScopeQA } from './canvas-hotkeys-scopes.mjs';
 const require = createRequire(import.meta.url);
 const { chromium } = require('C:/Users/96311/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
-const dir = process.env.STRUCTURED_HOTKEYS_EVIDENCE??'docs/qa/vector-slim-20261103/canvas-hotkeys';
+const dir = process.env.MOMO_QA_EVIDENCE??process.env.STRUCTURED_HOTKEYS_EVIDENCE??'work/build-cache/qa/canvas-hotkeys';
 await mkdir(dir, { recursive: true });
 const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage({ viewport: { width: 1500, height: 950 } });
@@ -346,7 +346,7 @@ try {
     await pressAction('group'); assert.equal((await shape()).nodes.filter(n => n.type === 'group').length, 1);
     await pressAction('align');
     const theme = await page.evaluate(() => window.canvasHotkeysQA.useSettings.getState().settings.theme); await pressAction('theme'); assert.notEqual(await page.evaluate(() => window.canvasHotkeysQA.useSettings.getState().settings.theme), theme);
-    await page.evaluate(() => window.canvasHotkeysQA.useAgent.setState({ attachments: [] }));
+    await page.evaluate(() => window.canvasHotkeysQA.useAgent.setState({ attachments: [], mediaAttachments: [] }));
     await pressAction('sendToAgent'); assert.ok(await page.evaluate(() => window.canvasHotkeysQA.useAgent.getState().attachments.length > 0));
     await resetPanels(); const id = await page.evaluate(() => window.__momo.useBoard.getState().activeId); await pressAction('newBoard'); assert.notEqual(await page.evaluate(() => window.__momo.useBoard.getState().activeId), id);
   });

@@ -34,7 +34,24 @@ export function isGptImageModel(model: string): boolean {
   return /(?:chat)?gpt[-_]?image/i.test(model);
 }
 
+/** OpenAI GPT Image 与 Codex 没有独立反向提示词参数；中转站其他模型保持原协议。 */
+export function imageNegativeSupport(card: Pick<ModelCard, "protocol" | "model">): { supported: boolean; reason?: string } {
+  if (card.protocol === "codex" || card.protocol === "openai" && isGptImageModel(card.model)) {
+    return { supported: false, reason: "该模型不支持反向提示词，已有内容会并入提示词" };
+  }
+  return { supported: true };
+}
+
+/** 与反向提示词共用能力边界，不能把随机种子发送给严格图片接口。 */
+export function imageSeedSupport(card: Pick<ModelCard, "protocol" | "model">): { supported: boolean; reason?: string } {
+  if (card.protocol === "codex" || card.protocol === "openai" && isGptImageModel(card.model)) {
+    return { supported: false, reason: "该模型不支持种子，已有值保留但不会发送" };
+  }
+  return { supported: true };
+}
+
 export function transparentBackgroundSupport(card: Pick<ModelCard, "protocol" | "model">): { supported: boolean; reason?: string } {
+  if (import.meta.env?.DEV && card.protocol === "mock") return { supported: true };
   if (card.protocol === "codex") return { supported: false, reason: "Codex 通道无法确认实际模型和透明参数" };
   if (card.protocol !== "openai") return { supported: false, reason: "该协议没有透明背景参数" };
   if (!/^gpt-image-2\.[56](?:$|-)/i.test(card.model)) return { supported: false, reason: "仅 GPT Image 2.5 / 2.6 系列支持透明背景" };
@@ -48,6 +65,7 @@ export function isGptImage26(model = ""): boolean {
 
 /** GPT Image 2.6 新增参数（输出 GIF/SVG、复杂度）只在 OpenAI 协议按官方字段发送；Codex 与自定义协议不发送。 */
 export function gptImage26Features(card: Pick<ModelCard, "protocol" | "model">): { gif: boolean; svg: boolean; complexity: boolean; reason?: string } {
+  if (import.meta.env?.DEV && card.protocol === "mock") return { gif: true, svg: true, complexity: true };
   if (!isGptImage26(card.model)) return { gif: false, svg: false, complexity: false, reason: "仅 GPT Image 2.6 系列支持" };
   if (card.protocol !== "openai") return { gif: false, svg: false, complexity: false, reason: card.protocol === "codex" ? "Codex 通道无法传递这些参数" : "该协议没有这些参数" };
   return { gif: true, svg: true, complexity: true };
@@ -55,12 +73,14 @@ export function gptImage26Features(card: Pick<ModelCard, "protocol" | "model">):
 
 /** 标注引导编辑（images/edits 的 markup）：官方说明 2.5 与 2.6 系列支持，且只走 OpenAI 协议。 */
 export function gptMarkupSupport(card: Pick<ModelCard, "protocol" | "model">): { supported: boolean; reason?: string } {
+  if (import.meta.env?.DEV && card.protocol === "mock") return { supported: true };
   if (card.protocol !== "openai") return { supported: false, reason: card.protocol === "codex" ? "Codex 通道无法传递标注层" : "该协议没有标注参数" };
   if (!/^gpt[-_]?image[-_]?2\.[56](?:$|[-_])/i.test(card.model)) return { supported: false, reason: "仅 GPT Image 2.5 / 2.6 系列支持标注引导" };
   return { supported: true };
 }
 
 export function imageFamily(card: Pick<ModelCard, "protocol" | "model">): ImageFamily {
+  if (import.meta.env?.DEV && card.protocol === "mock") return "gpt";
   const m = card.model.toLowerCase();
   if (card.protocol === "gemini" || m.includes("banana") || (m.includes("gemini") && m.includes("image"))) return "banana";
   if (isGptImageModel(m)) return "gpt";

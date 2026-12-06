@@ -23,7 +23,8 @@ const fixturePath=(process.cwd()+"/work/agent-runs/20261103-codex-runtime/fixtur
 const sha=b=>createHash('sha256').update(b).digest('hex');
 assert.equal(sha(bytes),'fb636a0f0f664dbc8dcca3b3f38a0bfab48ba735af98be1646717d6a4dfab1a8');
 const saved=JSON.parse(bytes).v1.find(r=>r.id==='agent_MaLj-qT6mf3Kvs');assert(saved);
-const modules=['goalContext','capabilityDemand','goalReadCapability','goalPlan','goalPreflight','goalResume','planningPolicy','goalSupervisor','goalSupervisorHost','goalReadOutput','goalLifecycleRecords','assetHandleRecovery','imageRequestLedger','reusedAssetEvidence','fingerprint','taskDisposition','knownInvalidContentReview','goalContinuationWindow','goalDeliveryEvidence','goalDeliveryProtocol','goalNegativeImage','enhanceRequirementEvidence','enhanceRequirement'];
+const modules=['goalContext','capabilityDemand','goalReadCapability','goalPlan','goalPreflight','goalResume','planningPolicy','goalSupervisor','goalSupervisorHost','goalReadOutput','goalLifecycleRecords','assetHandleRecovery','imageRequestLedger','reusedAssetEvidence','fingerprint','taskDisposition','knownInvalidContentReview','goalContinuationWindow','goalDeliveryEvidence','goalDeliveryProtocol','goalNegativeImage','enhanceRequirementEvidence','enhanceRequirement','callLimits'];
+modules.push('callLimitPolicy','textDeliverables','capabilityDemand');
 const real=new Set([...modules.map(n=>resolve('src/core/agentRuntime',n+'.ts')),resolve('src/core/capability/index.ts')]),boundaries=new Map();
 const target=(file,spec)=>resolve(dirname(file),spec+(extname(spec)?'':spec.endsWith('capability')?'/index.ts':'.ts'));
 for(const file of real){const source=ts.createSourceFile(file,await fs.readFile(file,'utf8'),ts.ScriptTarget.Latest,true);for(const node of source.statements){

@@ -6,7 +6,7 @@ import { validateOriginalPosterContract } from "../poster/originalPosterSchema";
 const ID = "builtin-agent-commercial-poster-design", VERSION = "1.0.0";
 const PATH = "skills/commercial-poster-design/SKILL.md", FINGERPRINT = "491d46242145bf18:398";
 const normalize = (s: string) => s.replace(/\r\n/g, "\n");
-const REWORK = "\n本轮局部修改（优先于原要求中的冲突部分）：";
+const REWORK = ["\n修改：", "\n本轮局部修改（优先于原要求中的冲突部分）："];
 function check(value: unknown, why: string): asserts value { if (!value) throw Error(`设计专业技能需审阅：${why}`); }
 function plain(value: unknown): value is Record<string, unknown> { return !!value && typeof value === "object" && !Array.isArray(value) && [Object.prototype, null].includes(Object.getPrototypeOf(value)); }
 function text(value: unknown, max: number, name: string): asserts value is string { check(typeof value === "string" && value.length > 0 && value.length <= max, `${name}为空或超限`); }
@@ -39,7 +39,7 @@ function contextValue(c: AgentDesignSkillContext) {
 function checkContract(contract: AgentTextContract, instruction: string, initial = false) {
   check(plain(contract) && contract.kind === "text" && !contract.repair, "只适用原通用text完整布局合同，不放宽字段patch或其他作品种类");
   text(contract.instruction, 12000, "当前正文合同");
-  check(contract.instruction === instruction || !initial && contract.instruction.startsWith(instruction + REWORK), "当前合同不属于冻结设计指令或明确普通返工");
+  check(contract.instruction === instruction || !initial && REWORK.some(marker => contract.instruction.startsWith(instruction + marker)), "当前合同不属于冻结设计指令或明确普通返工");
 }
 function validateShape(s: AgentDesignSkillScopeSnapshot) {
   check(plain(s), "scope不是对象"); keys(s, ["schemaVersion", "selectorVersion", "scope", "artifact", "contextFingerprint", "selectionInstruction", "skills"], "scope");

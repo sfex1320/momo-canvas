@@ -5,8 +5,10 @@ import { errMsg, hashDataUrl, isTauri, sanitizeFilename, uid, dataUrlToBytes } f
 import { assetToBlobUrl, assetsDir, controlledImageAssetId, deleteAssetFile, extFromMime, fetchBytes, kindFromExt, makeImageThumb, makeVideoThumb, mimeFromExt, sniffExt, storeAssetFile } from "../services/assetFiles";
 import { toast } from "./uiStore";
 import { useBoard } from "./boardStore";
+import { isMockModelKey } from "../mockProviderPolicy";
 
 export type CollectInput = {
+  testModel?: true;
   /** 在途任务保留原画布归属，即使节点已删除。 */
   boardId?: string;
   src: string; // dataURL / blob / http(s)
@@ -160,7 +162,7 @@ export const useAssets = create<AssetState>((set, get) => {
         const expired = trash.filter((t) => now - (t.deletedAt ?? now) > TRASH_DAYS * 86400_000);
         const kept = trash.filter((t) => !expired.includes(t));
         if (expired.length) {
-          for (const it of expired) void deleteAssetFile(it.path, it.thumb);
+          for (const it of expired) if (!it.externalFile) void deleteAssetFile(it.path, it.thumb);
           void saveAssetSnapshot({ items: saved?.items ?? [], folders: saved?.folders ?? [], trash: kept } satisfies PersistShape).catch(e => console.warn("[assets] save failed", e));
         }
         set({ items: saved?.items ?? [], folders: saved?.folders ?? [], trash: kept, loaded: true });
@@ -173,6 +175,10 @@ export const useAssets = create<AssetState>((set, get) => {
       if (guard) { guard = { assetId: guard.assetId, assertCurrent: guard.assertCurrent }; guard.assertCurrent(); if (guard.assetId !== undefined && !/^canvasreg_[a-f0-9]{32}_[a-f0-9]{32}$/u.test(guard.assetId)) throw Error('图库登记稳定键无效'); input = structuredClone(input); }
       const originBoard = useBoard.getState();
       const boardId = input.boardId ?? (input.nodeId ? (originBoard.nodes.some(n=>n.id===input.nodeId)?originBoard.activeId:Object.values(originBoard.boards).find(b=>b.nodes.some(n=>n.id===input.nodeId))?.meta.id) : originBoard.activeId);
+      const originNode = input.nodeId ? (originBoard.activeId === boardId ? originBoard.nodes : originBoard.boards[boardId ?? ""]?.nodes)?.find(node => node.id === input.nodeId) : undefined;
+      const origin = originNode?.data as Record<string, unknown> | undefined;
+      const sameOutput = origin && [origin.src, origin.result, origin.resultUrl, ...(Array.isArray(origin.results) ? origin.results : []), ...(Array.isArray(origin.resultUrls) ? origin.resultUrls : [])].includes(input.src);
+      const testModel = input.testModel || isMockModelKey(input.gen?.modelId) || origin?.resultTestModel === true && sameOutput || get().items.some(asset => asset.testModel && asset.path === input.src);
       try {
         // 导演台参考素材按内容指纹去重：同一张图/一段声音无论复用多少次（拖进多个片段、重复导入文件夹），
         // 只落一份磁盘文件、返回同一个资产条目，杜绝「导演台参考」里堆重复副本。生成结果不去重（内容相同也是新版本）。
@@ -237,6 +243,7 @@ export const useAssets = create<AssetState>((set, get) => {
           spatialLockZh: input.spatialLockZh,
           spatialLockEn: input.spatialLockEn,
           model: input.model,
+          ...(testModel ? { testModel: true as const, tags: ["测试模型"] } : {}),
           folderId,
           source: "canvas",
           gen: input.gen,
@@ -263,7 +270,7 @@ export const useAssets = create<AssetState>((set, get) => {
           await saveAssetSnapshot({ items: items.filter(i => !i.path.startsWith("blob:")), folders, trash }, () => guard.assertCurrent());
           guard.assertCurrent();
         } else persist();
-        if (replaced) void deleteAssetFile(replaced.path, replaced.thumb);
+        if (replaced && !replaced.externalFile) void deleteAssetFile(replaced.path, replaced.thumb);
         // Eagle 自动推送：只异步入队，绝不等待 Eagle（生成流程零感知；引擎自行离线重试）
         void import("../eagleSyncEngine").then((m) => m.queueEaglePush([item.id], { auto: true }));
         return item;
@@ -354,7 +361,7 @@ export const useAssets = create<AssetState>((set, get) => {
       const doomed = get().trash.filter((i) => setIds.has(i.id));
       set((s) => ({ trash: s.trash.filter((i) => !setIds.has(i.id)) }));
       persist();
-      for (const it of doomed) void deleteAssetFile(it.path, it.thumb);
+      for (const it of doomed) if (!it.externalFile) void deleteAssetFile(it.path, it.thumb);
     },
 
     toggleFav: (id) => {

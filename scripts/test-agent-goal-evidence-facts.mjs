@@ -38,6 +38,7 @@ function declarations(file,names){const source=ts.createSourceFile(file,readFile
 const supervisor=declarations('src/core/agentRuntime/goalSupervisor.ts',['SYSTEM','parseDecision']);
 const plan=declarations('src/core/agentRuntime/plan.ts',['AGENT_ROLES','AGENT_FIELDS','agentPlanJsonSchema','object','keys','str','list','validateAgentPlan']);
 const extra=`import {AGENT_DERIVED_FIELDS,agentDerivedFieldSchema,isAgentDerivedKind,validateAgentDerivedData,validateAgentDerivedSources} from './src/core/agentRuntime/derivedTask.ts';
+import {AGENT_IMAGE_OUTPUT_FIELDS,agentImageOutputFieldSchema,validateAgentImageOutputData} from './src/core/agentRuntime/imageOutputOptions.ts';
 import {getAgentDerivedCapability} from './src/core/agentRuntime/derivedCapabilities/index.ts';
 import {agentFingerprint as fingerprint} from './src/core/agentRuntime/fingerprint.ts';
 import {expandAgentGoalEvidenceView,sameAgentGoalEvidence,agentGoalContextTextSources} from './src/core/agentRuntime/goalContext.ts';

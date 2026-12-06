@@ -12,6 +12,8 @@ const mocks=withAgentSignatureMock({
  './store':'export const getAgentRun=()=>{throw Error("未指定run")};export const changeAgentRun=async()=>{};export const loadAgentRuns=async()=>{};export const useAgentRuns={getState:()=>({runs:[]})};',
  './bridge':'export const agentTaskSignature=()=>"input";export const agentTaskOutputFingerprint=()=>"output";',
  './models':'export const agentFingerprint=JSON.stringify;export const agentModelsSignature=()=>"models";export const exactAgentModel=()=>({});',
+ // PSD写盘与文件复查不属于本专项；误入新分支必须失败。
+ './psdExportHost': `export const inspectAgentPsdExport=()=>{throw Error("本专项未开放PSD导出、保存或文件复查")};export const executeAgentPsdExport=inspectAgentPsdExport;export const reviewAgentPsdExport=inspectAgentPsdExport;export const exportCanvasPsd=inspectAgentPsdExport;`,
  '../stores/assetStore':'export const useAssets={getState:()=>({items:[]})};',
  '../stores/boardStore':'export const useBoard={getState:()=>({activeId:"board",nodes:[]})};',
  '../stores/agentStore':'export const useAgent={getState:()=>({conversationId:"conversation"})};',
@@ -65,6 +67,21 @@ await test('返工下游只有文字时不探活',async()=>{
 await test('旧注入宿主缺少可选探活端口时兼容原行为',async()=>{
  const f=fixture();delete f.ports.comfyReachable;const result=await hostApi.createAgentGoalLifecycleHost(f.ports).prepareAgentGoalLifecycle('run',signal);
  assert.equal(result.reworked,true);assert.equal(f.calls.rework,1);
+});
+await test('明确图片下游尚未完成时保留多图核查，零审核与返工',async()=>{
+ const f=fixture();f.run.tasks[1].kind='imageGen';let chats=0;f.ports.callChat=async()=>{chats++;throw Error('图片未齐不得审核');};
+ const result=await hostApi.createAgentGoalLifecycleHost(f.ports).prepareAgentGoalLifecycle('run',signal);
+ assert.equal(result.blocked,false);assert.equal(result.reworked,false);assert.equal(chats,0);assert.equal(f.calls.ping,0);assert.equal(f.calls.rework,0);assert.deepEqual(f.run.goalLifecycle.reviews,[]);
+});
+await test('ComfyUI明确绑定图片交付时等待该图片，不能提前采用单图结论',async()=>{
+ const f=fixture();f.run.goalSupervisor.coverage=[{deliverableId:'image',taskIds:['image','downstream'],evidence:'两项图片交付'}];let chats=0;f.ports.callChat=async()=>{chats++;throw Error('图片未齐不得审核');};
+ const result=await hostApi.createAgentGoalLifecycleHost(f.ports).prepareAgentGoalLifecycle('run',signal);
+ assert.equal(result.blocked,false);assert.equal(result.reworked,false);assert.equal(chats,0);assert.equal(f.calls.ping,0);assert.deepEqual(f.run.goalLifecycle.reviews,[]);
+});
+await test('未绑定ComfyUI但所需多图数量尚未达到时仍等待，不做单图代审',async()=>{
+ const f=fixture();f.run.goalSupervisor.deliverables[0].minCount=2;let chats=0;f.ports.callChat=async()=>{chats++;throw Error('数量未齐不得审核');};
+ const result=await hostApi.createAgentGoalLifecycleHost(f.ports).prepareAgentGoalLifecycle('run',signal);
+ assert.equal(result.blocked,false);assert.equal(result.reworked,false);assert.equal(chats,0);assert.equal(f.calls.ping,0);assert.deepEqual(f.run.goalLifecycle.reviews,[]);
 });
 
 const api=await bundle("export * from './src/core/agentRuntime/comfyAvailability.ts';");

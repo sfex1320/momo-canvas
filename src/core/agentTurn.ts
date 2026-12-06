@@ -13,12 +13,8 @@ export function waitAgentTurn<T>(task: Promise<T>, signal: AbortSignal): Promise
   });
 }
 
-/** 明确上传的新素材优先，其次最近成图，最后才回溯旧附件。 */
+/** 生成只认本轮附件；current 仅供同一轮新成图接视频，不回溯历史图片。 */
 export function generationRefs(messages: Array<{ role: string; images?: string[]; referenceMode?: "auto" | "none"; results?: Array<{ kind: string; src: string }> }>, current: string[] = []) {
   const latestUser = [...messages].reverse().find(m => m.role === "user");
-  if (latestUser?.referenceMode === "none") return [];
-  const latestResult = [...messages].reverse().find(m => m.results?.some(r => r.kind === "image"));
-  const previousUpload = [...messages].reverse().find(m => m.role === "user" && m.images?.length);
-  return [...new Set(current.length ? current : latestUser?.images?.length ? latestUser.images
-    : latestResult?.results?.filter(r => r.kind === "image").map(r => r.src) ?? previousUpload?.images ?? [])].slice(0, 6);
+  return [...new Set(current.length ? current : latestUser?.images ?? [])].slice(0, 6);
 }

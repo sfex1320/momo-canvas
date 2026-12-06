@@ -1,0 +1,15 @@
+{
+  "goal": "写一段三句话的小狗冒险故事，然后根据故事画 2 张不同场景的插图，画质用低档。",
+  "story": "清晨，小狗豆豆走进森林，遇到了一只迷路的小松鼠。它们沿着发光的脚印找到小溪，豆豆推来一根木头搭起小桥。傍晚，豆豆把小松鼠送回家，带着一颗松果踏上归途。",
+  "shots": [
+    { "prompt": "清晨森林相遇：小狗豆豆在林间小路遇到迷路的小松鼠，温暖的阳光穿过树叶。" },
+    { "prompt": "溪边渡河：豆豆推来木头搭桥，小松鼠走过清澈的小溪，角色外形与前图一致。" }
+  ],
+  "tasks": [
+    { "id": "original", "kind": "prompt", "goal": "保留用户原话作为后续故事和插图的共同输入。", "data": {}, "dependsOn": [] },
+    { "id": "story", "kind": "llmText", "goal": "产出恰好三句话的故事，并提供与正文一致的两条绘图场景描述。", "data": { "op": "custom", "customMode": "create", "custom": "输出 JSON，包含 story 故事正文和 shots 数组，每项 prompt 为插图场景描述。" }, "dependsOn": ["original"] },
+    { "id": "forest", "kind": "imageGen", "goal": "根据已完成故事绘制第1张独立插图：清晨森林相遇；使用低档画质，确立豆豆与小松鼠的角色形象。", "data": { "quality": "low", "prompt": "清晨森林相遇", "count": 1 }, "dependsOn": ["story"] },
+    { "id": "creek", "kind": "imageGen", "goal": "根据已完成故事绘制第2张独立插图：溪边渡河；使用低档画质，保持角色形象一致，核对实际收录两张且场景不同。", "data": { "quality": "low", "prompt": "溪边渡河", "count": 1 }, "dependsOn": ["story", "forest"] }
+  ],
+  "discardedStoryboardGoal": "按shots生成森林相遇与溪边渡河两张独立插图，均使用低画质；保持角色形象一致，核对实际收录两张且场景不同。"
+}

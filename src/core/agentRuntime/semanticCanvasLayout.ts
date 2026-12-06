@@ -1,7 +1,7 @@
 import type { AppNode } from '../types';
 import {agentFingerprint as fp} from './fingerprint';
 import {planCanvasLayout,materializeWorkbenchTransaction,workbenchNodeFixed,isWorkbenchLayoutGroup,canvasNodeSize,type WorkbenchTransaction,type WorkbenchNodePatch} from './canvasLayout';
-import {requiredSectionsFor,semanticTitlesFor,semanticWorldBounds,semanticBoxesOverlap,ungroupedProcessNodeIds,type SemanticCategory,type SemanticClassification,type SemanticSection,type SemanticSectionSource} from './semanticCanvasSections';
+import {requiredCanvasSectionsFor,semanticTitlesFor,semanticWorldBounds,semanticBoxesOverlap,ungroupedProcessNodeIds,type SemanticCategory,type SemanticClassification,type SemanticSection,type SemanticSectionSource} from './semanticCanvasSections';
 import {placeSemanticSections,type SemanticSectionLink} from './semanticSectionPlacement';
 
 type Link={id?:string;source:string;target:string};
@@ -28,7 +28,7 @@ export function normalizeSemanticLayoutGroups(nodes:readonly AppNode[],edges:rea
 
 /** 复用自动分区、保留用户组内部，并按成员真实连线决定分区列。 */
 export function planSemanticCanvasLayout(nodes:readonly AppNode[],edges:readonly Link[],c:SemanticClassification,options:{direction?:'LR'|'TB';gap?:number},nonce:()=>string){
-  const required=requiredSectionsFor(c.profile,c.sectionDefinitions),titles=semanticTitlesFor(c.profile,c.sectionDefinitions),gap=Math.min(400,Math.max(32,options.gap??80)),direction=options.direction??c.direction??'LR',original=new Map(nodes.map(n=>[n.id,n]));
+  const required=requiredCanvasSectionsFor(c),titles=semanticTitlesFor(c.profile,c.sectionDefinitions),gap=Math.min(400,Math.max(32,options.gap??80)),direction=options.direction??c.direction??'LR',original=new Map(nodes.map(n=>[n.id,n]));
   const normalized=normalizeSemanticLayoutGroups(nodes,edges,c),mutable=normalized.nodes,byId=new Map(mutable.map(n=>[n.id,n])),unmet=[...c.unmet],preserved:string[]=[],processNodeIds=ungroupedProcessNodeIds(c),units=new Map<SemanticCategory,AppNode[]>();
   const descendants=(id:string)=>mutable.filter(n=>{for(let p:string|undefined=n.id;p;p=byId.get(p)?.parentId)if(p===id)return true;return false;});
   if(processNodeIds?.some(id=>byId.get(id)?.parentId))unmet.push('过程记录已在既有组内；为保留原组，请先手动移出过程记录再排版');
@@ -79,7 +79,7 @@ export function planSemanticCanvasLayout(nodes:readonly AppNode[],edges:readonly
   if(processNodeIds?.length){const boxes=processNodeIds.map(id=>semanticWorldBounds(byId.get(id)!,all));if(boxes.some(b=>direction==='LR'?b.x<cursor:b.y<cursor)||boxes.some((a,i)=>boxes.some((b,j)=>i<j&&semanticBoxesOverlap(a,b))))return{satisfied:false as const,unmet:['固定或保留的过程记录无法在成果分区同侧安全排开'],preserved};}
   const patches:WorkbenchNodePatch[]=mutable.flatMap(n=>{const old=original.get(n.id)!,p:WorkbenchNodePatch={id:n.id};if(n.position.x!==old.position.x||n.position.y!==old.position.y)p.position=n.position;if(n.parentId!==old.parentId)p.parentId=n.parentId??null;if(reused.has(n.id)){if(old.width!==n.width||old.height!==n.height||old.style?.width!==n.width||old.style?.height!==n.height||old.measured&& (old.measured.width!==n.width||old.measured.height!==n.height))p.size={width:n.width!,height:n.height!};if(n.data.title!==old.data.title)p.name=String(n.data.title);}return Object.keys(p).length>1?[p]:[];});
   const transaction:WorkbenchTransaction={groups,patches,...(normalized.removeGroupIds.length?{removeGroupIds:normalized.removeGroupIds}:{})};materializeWorkbenchTransaction(nodes,edges,transaction);
-  const source:SemanticSectionSource={schemaVersion:1,runId:c.runId,sourceStamp:c.sourceStamp,originalNodeIds:c.originalNodeIds,edgesFingerprint:fp(edges),dataFingerprint:fp(nodes.filter(n=>!isWorkbenchLayoutGroup(n)).map(n=>({id:n.id,data:n.data})).sort((a,b)=>a.id.localeCompare(b.id))),...(c.sectionText?{text:c.sectionText,deliverableIds:c.sectionDeliverableIds,...(c.notes?.length?{notes:c.notes}:{})}:{}),...(c.unmappedNodeIds?{unmappedNodeIds:c.unmappedNodeIds}:{}),...(processNodeIds?{processNodeIds}:{})};
+  const source:SemanticSectionSource={schemaVersion:1,runId:c.runId,sourceStamp:c.sourceStamp,originalNodeIds:c.originalNodeIds,edgesFingerprint:fp(edges),dataFingerprint:fp(nodes.filter(n=>!isWorkbenchLayoutGroup(n)).map(n=>({id:n.id,data:n.data})).sort((a,b)=>a.id.localeCompare(b.id))),...(c.sectionText?{text:c.sectionText,deliverableIds:c.sectionDeliverableIds,...(c.notes?.length?{notes:c.notes}:{})}:{}),...(c.unmappedNodeIds?{unmappedNodeIds:c.unmappedNodeIds}:{}),...(processNodeIds?{processNodeIds}:{}),...(c.recordSections?{recordSections:c.recordSections}:{})};
   const edgePolicy='原连线保留；分区按依赖分列，同列按原文顺序排列'+(placement.hasCycles?'；相互引用的分区按原文顺序排列':'')+(placement.unavoidableBackLinks?`；有 ${placement.unavoidableBackLinks} 条回连线无法避开`:'');
   return{satisfied:true as const,transaction,sections,source,summary:{scope:'board' as const,direction,moved:patches.length,skipped:preserved,groupsCreated:groups.length,preservedGroupInternals:true,edgePolicy} };
 }

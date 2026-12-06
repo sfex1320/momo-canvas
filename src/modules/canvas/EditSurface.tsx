@@ -4,11 +4,13 @@
  *  工具按钮都在悬浮工具条（NodeEditMenu 的会话条），本层只管指针交互与可视化。
  *  蒙版约定（与 maskCanvas.ts 一致）：与原图同尺寸的 PNG，标注处不透明白色，其余全透明。
  */
-import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode } from "react";
 import { useUi } from "../../core/stores/uiStore";
 import { brushLimit } from "../../core/maskCanvas";
 import { imageDims } from "../../core/imageInfo";
 import { isTextEditingElement } from "../../core/hotkeys";
+
+const CaptionPreview = lazy(() => import('./CaptionPreview').then(module => ({ default: module.CaptionPreview })));
 
 type Rect01 = { x: number; y: number; w: number; h: number };
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
@@ -28,6 +30,8 @@ export function EditSurface({ id, src, children }: { id: string; src: string; ch
     if (!mode) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        // 配字下拉先消费 Esc；再次按 Esc 才退出当前编辑。
+        if (mode === "caption" && document.querySelector(".pop-layer")) return;
         e.stopPropagation();
         useUi.getState().closeMediaEdit();
       } else if ((mode === "inpaint" || mode === "mark") && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === "[" || e.key === "]") && !(e.target instanceof HTMLElement && e.target.closest('input, textarea, select, [contenteditable="true"], [role="textbox"]'))) {
@@ -36,7 +40,7 @@ export function EditSurface({ id, src, children }: { id: string; src: string; ch
         e.preventDefault();e.stopPropagation();
         const step = Math.max(4, Math.round(me.brush * .1 / 4) * 4);
         useUi.getState().patchMediaEdit({ brush: Math.max(4, Math.min(maximumBrush.current, me.brush + (e.key === "]" ? step : -step))) });
-      } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z" && mode !== "crop" &&
+      } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z" && mode !== "crop" && mode !== "caption" &&
         !isTextEditingElement(e.target as Element | null) && !isTextEditingElement(document.activeElement)) {
         e.preventDefault();
         e.stopPropagation();
@@ -49,6 +53,7 @@ export function EditSurface({ id, src, children }: { id: string; src: string; ch
   }, [mode]);
 
   if (!mode) return <>{children}</>;
+  if (mode === "caption") return <Suspense fallback={children}><CaptionPreview id={id} src={src}>{children}</CaptionPreview></Suspense>;
   return (
     <div className="es-wrap">
       {children}

@@ -9,13 +9,13 @@ const withdrawalMessage=(ids:readonly string[])=>`未创建任何节点，已撤
 /** 仅认最后一笔未完成续批及其精确尾部；缺失历史或任何执行证据均不能证明从未落图。 */
 function unlandedAppendTaskIds(run:AgentRuntimeRun):string[]{
   if(!run.applied||!run.goalSupervisor?.enabled)return[];
-  const canvas=run.events.filter(e=>e.type==='canvas'),intent=canvas[canvas.length-1],match=intent?.message.match(/^持久化 (\d+) 项续批落图意图；保留 (\d+) 项原任务与全部旧资产$/);
+  const canvas=run.events.filter(e=>e.type==='canvas'),intent=canvas[canvas.length-1],match=(intent?.technicalMessage??intent?.message)?.match(/^持久化 (\d+) 项续批落图意图；保留 (\d+) 项原任务与全部旧资产$/);
   if(!match)return[];
   const count=Number(match[1]),start=Number(match[2]);
   if(count<1||count>8||start+count!==run.tasks.length)return[];
   const added=run.tasks.slice(start),ids=new Set(added.map(t=>t.id)),nodes=new Set(added.map(t=>t.nodeId)),refs=new Set([...ids,...nodes,...[...ids].map(id=>'task:'+id),...[...nodes].map(id=>'node:'+id)]);
   if(ids.size!==count||nodes.size!==count||added.some(t=>t.nodeId!==`${run.id}_${t.id}`||t.status!=='pending'||t.attempts.length||t.outputAssetIds.length||t.quality.length||t.error||t.inputSignature||t.outputFingerprint||t.contentReviewPending||t.acceptedStaticText||t.groupInputs))return[];
-  if(run.events.some(e=>e.taskId&&ids.has(e.taskId)||[...nodes].some(id=>e.message.includes(id)))||references(run.contextSignatures,refs)||references(run.tasks.slice(0,start),refs))return[];
+  if(run.events.some(e=>e.taskId&&ids.has(e.taskId)||[...nodes].some(id=>(e.technicalMessage??e.message).includes(id)))||references(run.contextSignatures,refs)||references(run.tasks.slice(0,start),refs))return[];
   // 原总控raw只保留规划意图，不是落图完成证明；实际覆盖、工具、事务及审核引用必须拒绝。
   const {tasks:_tasks,events:_events,goalSupervisor:g,...rest}=run;
   if(references(rest,refs)||references({coverage:g?.coverage,tools:g?.toolReceipts,reworkedTaskIds:g?.reworkedTaskIds},refs))return[];

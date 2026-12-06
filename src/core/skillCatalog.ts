@@ -14,6 +14,22 @@ description: 目标需要生成剧本、角色设定、场景或镜头文本时�
 修改第三镜时仅重写该镜及确有连续性影响的后续镜头，列明影响理由；保留其余镜头内容。输出作品正文和必要结构数据，不输出私有思维过程。
 `;
 
+/** 4752c0ab 中1.0.0的完整内置规划正文；只迁移原文，保留用户改写。 */
+const LEGACY_AUTONOMOUS_TASK_PLANNING_INSTRUCTIONS=`---
+name: autonomous-task-planning
+description: 自然语言目标需要在现有 Momo 节点中拆解为有依赖、可执行和可恢复的任务时使用。
+---
+# 自主任务规划
+
+先明确交付物、强制文案、素材、比例、时长和预算。只追问缺失且会改变核心方向的内容，最多三问；一般细节列为可修改的假设。给出两到三个真正有差异的创意方向时，用关键问题承载方向选择，不为无关细节阻塞。
+
+把每个可检查的产物映射到现有节点。文本目标先建 prompt，再由 llmText 产生剧本/场景/角色/分镜；需要真实图片时接 imageGen，需要本地工作流时仅引用已列出的 ComfyUI 模板 ID。依赖不能遗漏，彼此独立的角色和场景可以并行。输入素材只引用传入的真实节点 ID，不能凭空造图片、文件或服务地址。
+
+先小样、后正式生产。两分钟影片按真实单段能力拆镜，不能提交一条 120 秒视频。不要把剧本当成已出片，不把假设、估价或 LLM 自评分当客观验收。
+
+输出必须符合当前提供的 JSON Schema；不输出脚本命令、发布、删除、安装依赖或绕过预算的方法。每个任务要能说明预期输出、前置依赖和检查方式。任务失败只返工相关下游，未知提交等待核对。
+`;
+
 /** 删除标记同时过滤内置种子与历史保存项，更新、重启不能复活被删技能。 */
 export function mergeSkillCatalog(builtins:MomoSkill[],installed:MomoSkill[],deletedBuiltinIds:string[]):MomoSkill[]{
   const removed=new Set(deletedBuiltinIds),merged=builtins.filter(s=>!removed.has(s.id));
@@ -27,6 +43,11 @@ export function mergeSkillCatalog(builtins:MomoSkill[],installed:MomoSkill[],del
     if(s.id==="builtin-agent-script-writing"&&s.source==="builtin"&&s.version==="1.0.0"
       &&seed.source==="builtin"&&seed.version==="1.1.0"
       &&s.instructions.replace(/\r\n/g,"\n")===LEGACY_SCRIPT_WRITING_INSTRUCTIONS){
+      merged[index]={...s,version:seed.version,instructions:seed.instructions};
+    }
+    if(s.id==="builtin-agent-autonomous-task-planning"&&s.source==="builtin"&&s.version==="1.0.0"
+      &&seed.source==="builtin"&&seed.version==="1.1.0"
+      &&s.instructions.replace(/\r\n/g,"\n")===LEGACY_AUTONOMOUS_TASK_PLANNING_INSTRUCTIONS){
       merged[index]={...s,version:seed.version,instructions:seed.instructions};
     }
     // 仅同步内置项的旧界面名称，保留用户改名、指令与启停设置。

@@ -1,7 +1,7 @@
 /** 外部 MCP 任务：冻结输入、在本机审阅、复用既有执行与停止路径。 */
 import { create } from "zustand";
 import { defaultData, useBoard, wouldCycle } from "../stores/boardStore";
-import { useSettings, resolveModelCard } from "../stores/settingsStore";
+import { useSettings, resolveModelCard, flattenCard, providersOfRole } from "../stores/settingsStore";
 import { modelKey } from "../modelKeys";
 import { DERIVED_OUTPUT_FIELDS } from "../derivedOutputFields";
 import { useDirector } from "../stores/directorStore";
@@ -17,6 +17,7 @@ import { uid } from "../utils";
 import type { AppNode, NodeKind } from "../types";
 import { assertFreeEnhance, hasImageOutput, hasVideoOutput, validateProcessingData } from "./processing";
 import { getAgentDerivedCapability } from "../agentRuntime/derivedCapabilities";
+import { AGENT_IMAGE_OUTPUT_FIELDS, validateAgentImageOutputData, validateAgentImageOutputModel } from '../agentRuntime/imageOutputOptions';
 
 export type LocalTaskStatus = "awaiting_review" | "running" | "done" | "error" | "cancelled";
 export type LocalMcpTask = {
@@ -134,8 +135,10 @@ function validateWorkflow(args: Record<string, unknown>) {
     else {
     const allow = kind === "prompt" || kind === "note" ? ["text"] : kind === "comfy" ? ["templateId", "variantId", "params"]
       : ["prompt", "modelId", "count", "size", "aspect", "resolution", "quality", "width", "height", "duration", "seed", "negative"];
-    onlyKeys(data, allow);
+    onlyKeys(data, kind === 'imageGen' ? [...allow, ...AGENT_IMAGE_OUTPUT_FIELDS] : allow);
+    if (kind === 'imageGen') validateAgentImageOutputData(data);
     for (const [field, v] of Object.entries(data)) {
+      if (kind === 'imageGen' && AGENT_IMAGE_OUTPUT_FIELDS.includes(field as typeof AGENT_IMAGE_OUTPUT_FIELDS[number])) continue;
       if (["count", "width", "height", "duration", "seed"].includes(field)) {
         const number = field === "duration" && typeof v === "string" ? Number(v) : v;
         if (typeof number !== "number" || !Number.isFinite(number) || number < 0 || number > (field === "seed" ? Number.MAX_SAFE_INTEGER : 16384)) throw Error(`${field} 数值无效`);
@@ -172,6 +175,19 @@ function validateWorkflow(args: Record<string, unknown>) {
     pairs.add(pair); provisional.push({ id: pair, source: from, target: to });
     return { from, to };
   });
+  for (const node of nodes.filter(n => n.kind === 'imageGen')) {
+    const hasImageSource = (key: string, seen = new Set<string>()): boolean => {
+      if (seen.has(key)) return false;
+      seen.add(key);
+      const draft = nodes.find(n => n.key === key);
+      if (draft) return ['imageGen', 'comfy', 'enhanceLocal', 'imageEdit'].includes(draft.kind);
+      const existing = board.nodes.find(n => n.id === key);
+      return !!existing && (existing.type === 'group' ? board.nodes.some(n => n.parentId === key && hasImageSource(n.id, seen)) : hasImageOutput(existing));
+    };
+    validateAgentImageOutputModel({ id: node.key, data: node.data }, resolveModelCard('image', node.data.modelId as string),
+      providersOfRole('image').flatMap(provider => provider.models.image!.models.map(name => { const card = flattenCard(provider, 'image', name)!; return { key: modelKey(card.id, card.model), card }; })),
+      edges.some(edge => edge.to === node.key && hasImageSource(edge.from)));
+  }
   for (const node of nodes.filter(n => ["enhanceLocal", "vectorize", "imageEdit", "videoEnhance"].includes(n.kind))) {
     const video = node.kind === "videoEnhance";
     const sources = edges.filter(e => e.to === node.key).filter(e => {

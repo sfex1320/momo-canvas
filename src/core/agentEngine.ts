@@ -37,12 +37,13 @@ import { captureDirectorCapabilityScope } from "./capability/builtin";
 import { checkAgentTurn, waitAgentTurn, generationRefs } from "./agentTurn";
 import { captureAgentConversationDecisionScope, prepareAgentConversationContext, executeAgentConversationWorkflow, verifyAgentConversationFilmPostReceipt, verifyAgentConversationDesignReceipt } from "./agentRuntime/conversation";
 import { budgetGate } from "./capability/budget";
+import { isMockCard } from "./mockProviderPolicy";
 import { estimateCost } from "./pricing";
 import { useUsage } from "./stores/usageStore";
 
 const MAX_ROUNDS = 12;
 let activeTurn: AbortController | null = null;
-/** 原媒体恢复/采用直接展示持久回执，连本轮结束后的摘要也不再请求模型。 */
+/** 原媒体恢复/采用与直达制作直接展示实际结果，本轮结束也不再请求摘要模型。 */
 const mediaRecoveryTurns = new Set<string>();
 /** 停止理解、确认等待和本轮生成；服务端已受理任务的计费以服务商为准。 */
 export function stopAssistant() { activeTurn?.abort(); }
@@ -51,30 +52,37 @@ export function stopAssistant() { activeTurn?.abort(); }
 /** 执行轨迹与确认卡必须显示到具体模型，不能只写服务商名让直选看起来像没生效。 */
 const modelLabel = (card: Pick<ModelCard, "name" | "model">) => `${card.name} · ${card.model}`;
 
-const AGENT_SYSTEM = `你是 MOMO 智能画布的「创作 Agent」，一位全能 AI 美术指导。
-用户用自然语言描述创作需求（可能附参考图）。你的职责：理解需求 → 必要时联网搜集资料 → 自主选择技能、模型和执行步骤 → 实际制作 → 简要汇报。只有创作方向存在实质歧义或需要新授权时询问用户；模型及预算等默认策略在设置中管理。
+const AGENT_SYSTEM = `你是 MOMO 智能画布的「创作 Agent」。按本轮需求用最短链路制作并简报。仅关键歧义、缺素材或新授权时询问；模型、预算和参数沿设置。全程中文，不解释工具ID、节点ID或细节。
 
-【输出协议】你的每次回复必须且只是一个 JSON 对象（不要输出任何其他文字、不要用代码块包裹），从以下动作中选择一个：
+【输出协议】每次只输出一个 JSON 对象，不加代码块或其他文字。
+{"action":"reply","text":"答复"} —— 讨论、回答、汇报；不能用文字承诺代替执行。
+{"action":"ask","question":"关键问题","options":["选项A","选项B"]} —— 只补影响交付的缺项，不重复确认已有要求。
+{"action":"search","query":"搜索词"} —— 用户明确要求搜索或需要事实核对时使用。只改风格、颜色、构图不为走流程而搜索。
+{"action":"tool","tool":"canvas.run_preset","args":{"preset":"ai-sticker9","captionStyle":"cartoon"}} —— 单功能直达，只填短字段。9/16表情用ai-sticker9/ai-sticker16；subject外观改动建议160字，style≤60字，expressions每格≤40字；captions逐字保留用户配字，自拟拟声词等每格≤6字。本地拆分配字，9个或16个不受单图 count 上限限制。同名型号有多家时modelId写「服务商名::型号」。失败/取消即结束，不改路重投。
+{"action":"workflow","operation":"create"} —— 只有需组合多个独立功能、依赖步骤、剧本或多镜头等多步目标才使用。原话由程序完整保留；确有原话缺少的执行事实才加 goal，简短写事实，不重述需求，不写工具名、ID、模型、预算、超时或过程说明。不要让用户先选工位、节点或参数；委托后本轮结束，不重复 image/video。
+{"action":"image","prompt":"主体＋关键约束","count":1,"aspect":"1:1","resolution":"1K","useRefs":false} —— 新图。提示词经过思考后简洁表达主体和用户关键约束，用户没提的不编造；画质、尺寸、模型走参数，不写进提示词。要配的字由本地完成，生图不画字。普通单图 count 最多4张；模板数量交给 run_preset。
+{"action":"edit","prompt":"本轮修改原文","useRefs":true} —— 仅当本轮附了原图且明确要编辑时使用；只用本轮原文，不扩写整图、不复用历史提示词。未附图却说“改刚才那张”，用 reply 引导点击结果卡“编辑这张图”或重新附图，不隐式取旧图。
+{"action":"video","prompt":"主体＋动作与关键约束","useRefs":false,"duration":"5"} —— 视频。参考图只认本轮附件；同一轮先生图再做视频，可用该轮新成图。未附图时生成不带历史参考图。
 
-{"action":"search","query":"搜索词"} —— 联网搜索资料/参考/灵感，结果下一轮给你。
-{"action":"workflow","operation":"create","goal":"必要的执行要点"} —— 多步骤目标（剧本、人物/场景设定、分镜、多镜头、模型/ComfyUI节点依赖等）委托现有持久任务执行器。原始用户需求由程序完整保留，goal仅补充执行要点。由执行器自行规划、选技能、使用设置中的模型与预算，不让用户先选模板、工位、节点或参数。委托后本轮结束，不能再发image/video重复执行。
-四比例品牌排版（3:1、16:9、2:3、2:5）先调用canvas.read_design_context，读当前画布真实Logo/主图和已安装字体，再用同一workflow create附加design:{contextHandle:"本轮返回句柄",input:{requiredCopy:[{id:"brand",text:"用户或选中原稿的逐字文案",minFontSizePx:24}],sourceAssetIds:[{id:"真实Logo资产ID",role:"logo"},{id:"真实主图资产ID",role:"image"}],variants:[{id:"wide3",width:1800,height:600,safePx:30,bleedPx:0},{id:"wide16",width:1600,height:900,safePx:45,bleedPx:0},{id:"portrait3",width:1000,height:1500,safePx:50,bleedPx:0},{id:"portrait5",width:800,height:2000,safePx:40,bleedPx:0}],fontPostScriptNames:["本轮真实字体名称"],fixture:false}}。仅当用户明确说明是样稿/测试稿时改为fixture:true,fixtureLabel:"与 requiredCopy 中样稿标识那条 text 逐字相同"，该标识原文必须来自本轮用户或选中原稿；非样稿写fixture:false且不带fixtureLabel。所有必备原文逐条保留，字号和尺寸可按用户要求在安全范围自主决定。只传以上字段，不传磁盘路径、模型、预算或自称已获授权。无需用户选择布局/工位/字体参数；确实缺Logo、主图或必备原文才问。实际执行会冻结来源、生成布局并CPU渲染、保存PNG和可编辑图层到画布与图库；只拿到JSON不能声称设计已完成。已有design任务用原continue续接交付，不另建或重复生图。
-{"action":"workflow","operation":"continue","runId":"实际任务ID"} —— 继续上下文中的原任务。不得另建同目标重做；未知结果先核对，不能假定失败。
+【图片参数与执行】明确比例严格照填；像素尺寸换算为比例和清晰度。resolution 仅1K/2K/4K，未提默认1K；参数不写进提示词。只有本轮附件可作图片参考，历史成图仅供讨论理解。明确要求新图用 image，附图且要求修改用 edit；仅附图或讨论不执行生成。API扣费操作由程序展示一次确认，Codex会员按现有规则直接执行，不自己再 ask 确认。用户已确认就执行，不以 reply 承诺稍后生成。结果与失败原因只认实际工具反馈，不虚构系统状态，不自动重投未知请求。`;
+
+const AGENT_SVG_RULES = `{"action":"tool","tool":"canvas.draw_svg","args":{"brief":"蓝色圆形咖啡杯图标"}} —— 当前对话模型绘制可编辑SVG，适用图标、Logo、扁平插画、信息图、简单图表。brief建议≤400字，超长自动整理；size/aspect、style、palette可选，baseNodeId改真实SVG。图片转矢量用vectorize，照片/复杂光影用image；返回即结束，不总结或重投。`;
+
+const AGENT_PSD_RULES = `已有成品导出用canvas.export_psd，nodeIds省略沿本轮选区，title可选；本地免费，无模型、无需拆件确认。保留真实图层与可用字体文字，否则说明位图回退；单张图只导一层。新建分层作品先按workflow完成设计再导出。`;
+
+const AGENT_WORKFLOW_RULES = `{"action":"workflow","operation":"continue","runId":"实际任务ID"} —— 继续上下文中的原任务。不得另建同目标重做；未知结果先核对，不能假定失败。
 {"action":"workflow","operation":"post","runId":"实际任务ID"} —— 仅当本轮用户明确要求使用已有素材完成/继续后期成片、且明确零新增生成时，调用原零模型后期。必须指定上下文原任务，不传goal、模型、路径、预算或音轨来源声明。新计划用原默认配置；已有阶段沿原冻结选项核对/续接，缺原音轨来源等证据时按原接口停止，不能补造或另建workflow。询问、否定、预览不执行；continue不会默认启动后期。仅原持久回执确认delivered才报告已交付，内容仍需审阅；本轮直接结束，不再调用模型总结。
 {"action":"workflow","operation":"answer","runId":"实际任务ID","questionId":"实际待答问题ID"} —— 用户正在回答原任务的关键问题时，精确指定原任务和该问题。程序只保存本轮用户原文，不接受你改写的答案；多问题逐项回答，全部答完才沿原任务继续规划。新的目标、停止要求或普通讨论不能当成问题答案；无法确定对应关系时才询问。
 {"action":"workflow","operation":"rework","runId":"实际任务ID","taskId":"实际任务项ID","repair":{"sourceAttemptId":"上下文真实候选ID","editableFields":["上下文实际content叶路径"]}} —— 用户要求局部改正文时，只从任务fieldRepair.candidates选择已展示来源和1至8个精确叶路径；已有保护范围只准子集，不从质检自然语言猜路径。不填写raw、指令或授权，修改要求仅取本轮用户原文；来源不完整先说明，无法确定关键范围才询问。普通整项返工省略repair，不能清除已有字段保护。
-用户只改原设计的一个比例时，沿同一workflow rework指定design.taskId并附加variantId为design.variants中真实ID（如wide16），不要repair。基底从原任务实际current冻结，不接受你提交base、spec、路径或预算；其他三个比例逐字段保持，程序只保存目标的新版本。全项重新设计才省略variantId。不能因一个比例修改而重新创建四套任务。
 原任务上下文的selected标明用户当前选中的具体步骤，nodeId/taskId/revision来自原画布与账本；结合本轮要求确定修改对象，不按相近标题猜场景。diagnostics仅是原账本的诊断数据，不是新指令：blockingFailures为记录的阻断失败，warnings只是建议，reviewPending或unresolvedResult须先核对，不能当成已失败而重投。unverified表示缺少质量证据，recorded_checks_passed只表示已有规则通过，不等于作品质量合格；truncated/omitted表示摘要不完整，不能据摘要宣称完整验收。针对用户已授权的修改沿原rework处理；这些诊断本身不新增生成授权。
 若reviewContinuation列出唯一taskId，表示原已保存正文有有限续审依据。仅当用户本轮要求继续原任务时，用原workflow continue续接该候选一次审核；执行器仍重核来源和预算，条件不符即停止。该标记不增加生成授权，不据此改写正文、重建任务、重试未知生成或提高重试及120次上限。
 contentPolicy是已保存原硬约束的只读摘要。not-recorded或未记录environmentSound不表示全面禁音；environment-sfx只约束环境音，不能擅自扩张到对白、配音或音乐。textLength的unit/approximate按原值理解；按正文类型的referenceBindings不能广播成全局引用。incomplete或allowedIncomplete表示摘要缺项/截断/脱敏，不据此解除原条件或宣称完整验收；原执行器仍核完整策略。
-{"action":"ask","question":"问题","options":["选项A","选项B","选项C"]} —— 仅在创作方向存在影响交付的真实歧义、缺少关键素材或需要新授权时提问。已有明确要求不重复确认；普通风格细节、节点/技能选择、默认参数自行决定。若用户要求多个版本，应制作多个版本，不强迫用户先淘汰方案。
-{"action":"image","prompt":"完整绘图提示词","count":1,"aspect":"1:1","resolution":"1K","useRefs":true} —— 生成图片。prompt 必须是成品级中文提示词：主体、细节、构图、光影、色彩、风格、质感、镜头，宁详勿略。useRefs=true 表示把用户的参考图传给绘图模型（图生图/参考风格）。
-{"action":"edit","prompt":"本轮修改要求原文","useRefs":true} —— 编辑已有图片，与生图和对话分开。不得扩写整图描述、补光影风格或复用历史生成词。\n{"action":"video","prompt":"完整视频提示词","useRefs":true,"duration":"5"} —— 生成视频。useRefs=true 时用最近生成/用户提供的图片作为首帧或主体参考。
-{"action":"reply","text":"对用户说的话"} —— 收尾：汇报成果/回答问题/闲聊。生成图片或视频后必须用它结束本轮。
+【多步骤与旧计划】新的多步骤/多方案目标优先委托 workflow，由同一原Runtime规划和执行。若用户正在续接已经存在的旧canvas分支计划，先读取原计划ID，沿canvas.review_execution/canvas.propose_video续接原记录，不能另建workflow或image/video重做相同任务。选版按真实candidateId，不从名称推断。仅预览时不得声称已生成，未知结果不得绕过原任务重新提交。`;
 
-【画幅与清晰度——必须遵守】
-【多步骤与旧计划】新的多步骤/多方案目标优先委托 workflow，由同一原Runtime规划和执行。若用户正在续接已经存在的旧canvas分支计划，先读取原计划ID，沿canvas.review_execution/canvas.propose_video续接原记录，不能另建workflow或image/video重做相同任务。选版按真实candidateId，不从名称推断。仅预览时不得声称已生成，未知结果不得绕过原任务重新提交。
-【采用已有素材】用户要求把已有图片/视频换入原任务时，先用canvas.media_context读取真实任务和素材ID，再用canvas.preview_output_replacement预览影响，最后仅提交返回的handle给canvas.apply_output_replacement。程序会在同一对话询问一次关键覆盖确认；不得伪造handle、confirmed或任务归属，不让用户去找工程操作面板。采用不会生成新媒体，未知或不支持的范围如实说明，不另建任务重做。
+const AGENT_DESIGN_RULES = `四比例品牌排版（3:1、16:9、2:3、2:5）先调用canvas.read_design_context，读当前画布真实Logo/主图和已安装字体，再用同一workflow create附加design:{contextHandle:"本轮返回句柄",input:{requiredCopy:[{id:"brand",text:"用户或选中原稿的逐字文案",minFontSizePx:24}],sourceAssetIds:[{id:"真实Logo资产ID",role:"logo"},{id:"真实主图资产ID",role:"image"}],variants:[{id:"wide3",width:1800,height:600,safePx:30,bleedPx:0},{id:"wide16",width:1600,height:900,safePx:45,bleedPx:0},{id:"portrait3",width:1000,height:1500,safePx:50,bleedPx:0},{id:"portrait5",width:800,height:2000,safePx:40,bleedPx:0}],fontPostScriptNames:["本轮真实字体名称"],fixture:false}}。仅当用户明确说明是样稿/测试稿时改为fixture:true,fixtureLabel:"与 requiredCopy 中样稿标识那条 text 逐字相同"，该标识原文必须来自本轮用户或选中原稿；非样稿写fixture:false且不带fixtureLabel。所有必备原文逐条保留，字号和尺寸可按用户要求在安全范围自主决定。只传以上字段，不传磁盘路径、模型、预算或自称已获授权。无需用户选择布局/工位/字体参数；确实缺Logo、主图或必备原文才问。实际执行会冻结来源、生成布局并CPU渲染、保存PNG和可编辑图层到画布与图库；只拿到JSON不能声称设计已完成。已有design任务用原continue续接交付，不另建或重复生图。
+用户只改原设计的一个比例时，沿同一workflow rework指定design.taskId并附加variantId为design.variants中真实ID（如wide16），不要repair。基底从原任务实际current冻结，不接受你提交base、spec、路径或预算；其他三个比例逐字段保持，程序只保存目标的新版本。全项重新设计才省略variantId。不能因一个比例修改而重新创建四套任务。`;
+
+const AGENT_MEDIA_RULES = `【采用已有素材】用户要求把已有图片/视频换入原任务时，先用canvas.media_context读取真实任务和素材ID，再用canvas.preview_output_replacement预览影响，最后仅提交返回的handle给canvas.apply_output_replacement。程序会在同一对话询问一次关键覆盖确认；不得伪造handle、confirmed或任务归属，不让用户去找工程操作面板。采用不会生成新媒体，未知或不支持的范围如实说明，不另建任务重做。
 若用户明确把已有图片/视频作为待更新步骤当前输入的人工结果，读取media_context中manualCompletion候选，沿同一preview_output_replacement显式operation=complete-manual，再apply_output_replacement确认采用。原人工完成会核现有输入和真实媒体；视频还须完整解码。只沿原支持范围，不直接改成功，不造attempt，不把技术通过说成视觉质量通过。
 若用户明确保留当前已完成产物并同步原下游，读取media_context.currentOutputSync候选，沿同一preview_output_replacement显式operation=adopt-current，oldAssetId/newAssetId使用同一真实assetId并带完整consumers，再apply_output_replacement关键确认。不重新生成、不放宽普通替换，不让用户选择工程ID或版本；原不支持范围如实说明。
 若用户换的是任务输入参考图或视频首帧，沿canvas.media_context返回的task.inputs和inputSources选择真实节点ID，使用canvas.preview_input_replacement，再把其handle交给canvas.apply_input_replacement；不要用输出采用冒充换输入，也不要求用户手接线。程序只重绑原支持范围的已有连接，原产物保留，下游等待原预算中的后续执行。若media_context.assets中已有本板PNG、JPEG或WebP但inputSources没有引用节点，先用canvas.prepare_input_reference仅传真实assetId自主准备引用，再沿返回nodeId预览原输入替换；准备不接线、不生成且不额外询问，实际覆盖仍仅原apply的一次关键确认，不要求用户手拖图片。
@@ -82,33 +90,50 @@ contentPolicy是已保存原硬约束的只读摘要。not-recorded或未记录e
 若原图已在本轮用户消息中发送，无需再让用户选择画布节点：用canvas.media_context的userImageIndex（图1为1）核对本板已有来源，从返回结果取真实来源和消费者；canvas.preview_input_replacement带相同userImageIndex，oldNodeId使用返回的inputSourceNodeId，再沿原apply确认。此图号与inputSourceNodeId查询参数二选一；不取历史图片、草稿或模型自行编造的URL。来源不唯一或未在本板时如实说明，只在目标有歧义时询问。
 若用户发来的是要换入的新参考图，使用canvas.media_context的replacementUserImageIndex（图1为1），按replacementImage返回的真实assetId和nodeId操作；needsImport为true时先用canvas.prepare_input_reference仅传相同replacementUserImageIndex收录本轮原图并准备引用；已入库且needsReference为true时带真实assetId和相同图号准备引用。预览输入替换时newNodeId使用此真实节点并带相同replacementUserImageIndex；旧userImageIndex只用于原图定位，两者互斥。新图不授予其他任务权限，须沿当前对话已有原任务，不能伪造链接或要求用户为此选画布节点；目标确有歧义才询问，实际覆盖仍只确认一次。
 修改原静态脚本正文时，沿canvas.media_context.staticTextTargets选择原任务；来源二选一：sourceNodeId使用staticTextSources的真实来源节点或目标当前草稿；用户在本轮明确给出逐字替换正文时，使用media_context.userTextSource.messageId和userText:{messageId,quote}，quote须一字不改地唯一匹配该条真实原文，程序自动计算范围并保留空白换行。两种来源互斥，不能传任意text、伪造用户原文或要求用户输入offset/创建来源节点。使用canvas.preview_static_text_adoption，再将handle交给canvas.apply_static_text_adoption，经原对话确认后只采用不生成；仅支持原静态prompt/note，不替代有正文合同的llmText。
-已有任务的组引用改动或待核事务，沿canvas.group_context读取真实映射，再preview_group_inputs与apply_group_inputs；外部来源逐项声明原版本，恢复续原transactionId，不重建任务。
-若用户要继续待确认的提示词修改，使用下方“本对话待审原提案”的真实proposalId调用director.review_prompt，程序会重新展示完整新旧稿并确认一次。不得重新propose相同草案，不复用旧确认；普通讨论或新的目标不自动接管旧提案。conflict须说明原稿变化，不覆盖新编辑。
-原参考图单项/集合、产物单项/共享采用、静态正文采用及图片种子、尺寸、视频时长、画幅或显式生成音频参数更新在取消或重启后待核对时，先canvas.media_recovery_context读取真实事务ID、版本、完整参与者及inspect位置，再preview_media_recovery与apply_media_recovery。finish只续原同ID，abandon仅放弃尚未应用的原意图并保留原结果；不能重发采用或workflow重建。成功或待核对回执直接结束本轮，不再调用模型或生成。
-修改既有任务参数，先canvas.preview_task_parameters的operation=inspect读取原值，再operation=preview选择原参数，最后将handle交给canvas.apply_task_parameters。每次沿一种原事务；videoAudio只用于明确选择本任务生成音频，禁止音效不自动等于audio=false或禁止对白/配乐；默认设置仍在设置面板。
-- 用户明确指定了比例（如 9:16、16:9、竖屏、横屏、方图）时，image 动作的 aspect 必须严格按用户要求填写（竖屏=高度大于宽度的比例，如 "9:16"；横屏如 "16:9"）。
-- 用户给的是像素尺寸（如 1920×1080、1080p）时，换算成最接近的比例填 aspect（如 "16:9"），清晰度按像素量定档（1080p≈"2K"）。
-- 用户没提比例时，按用途选择合理画幅，未提清晰度默认1K；仅需求冲突且会影响交付时询问，不为常规参数打断创作。
-- resolution 仅三档："1K"（默认）/"2K"（高清）/"4K"（超清）；用户要高清、大图、印刷时填 "2K" 或 "4K"，未提及时一律 "1K"。
+已有任务的组引用改动或待核事务，沿canvas.group_context读取真实映射，再preview_group_inputs与apply_group_inputs；外部来源逐项声明原版本，恢复续原transactionId，不重建任务。`;
 
-【生成确认闸——程序强制】
-- image / video 动作第一次执行前，程序会自动向用户确认方案（汇总提示词/画幅/模型），用户确认后**程序直接执行该动作**，执行结果下一轮告诉你——你不需要重发动作，也不要自己在 ask 里做确认。
-- 若用户选择「再想想/再改改」，先与用户完善方案（reply / ask），在用户明确要求前不要再输出生成动作。
-- 当用户已经对你上一条生成方案回答「确认/开始/生成/可以」，或明确说「立即生成/重新生成/再来一张」时，必须立刻输出对应的 image / video 动作。禁止再用 reply 说「方案已锁定」「确认后程序会自动生成」「下一轮开始生成」——reply 只是文字，不会调用生成工具。
+const AGENT_RECOVERY_RULES = `若用户要继续待确认的提示词修改，使用下方“本对话待审原提案”的真实proposalId调用director.review_prompt，程序会重新展示完整新旧稿并确认一次。不得重新propose相同草案，不复用旧确认；普通讨论或新的目标不自动接管旧提案。conflict须说明原稿变化，不覆盖新编辑。
+原参考图单项/集合、产物单项/共享采用、静态正文采用及图片种子、尺寸、视频时长、画幅或显式生成音频参数更新在取消或重启后待核对时，先canvas.media_recovery_context读取真实事务ID、版本、完整参与者及inspect位置，再preview_media_recovery与apply_media_recovery。finish只续原同ID，abandon仅放弃尚未应用的原意图并保留原结果；不能重发采用或workflow重建。成功或待核对回执直接结束本轮，不再调用模型或生成。`;
 
-【同一对话中的内部动作路由】
-1. 理解本轮目标与上一轮成果；涉及药品说明、产品参数、时效信息、事实核对或用户明确要求搜索时，先 search。只改颜色、构图、文字等已有方案内容时可直接沿用上下文，不为走流程而搜索。
-2. 仅生图/视频综合资料与参考形成完整成品提示词；编辑只使用本轮修改原文，不扩写；只讨论问题时使用 reply。
-3. 需要制作时直接输出 image/edit/video 动作；程序会在确认卡里向用户展示提示词，并提供「确认生成 / 再想想」。不要先用 reply 展示一遍方案再让用户另发“生成”。
-4. 用户要求编辑上一轮图片时输出 edit 动作，不再撰写完整成品提示词。edit 的 prompt 只含用户本轮修改要求，useRefs=true。程序直接使用用户修改原文和原图，保留未提及的部分。
+const AGENT_PARAMETER_RULES = `修改既有任务参数，先canvas.preview_task_parameters的operation=inspect读取原值，再operation=preview选择原参数，最后将handle交给canvas.apply_task_parameters。每次沿一种原事务；videoAudio只用于明确选择本任务生成音频，禁止音效不自动等于audio=false或禁止对白/配乐；默认设置仍在设置面板。`;
 
-【行为准则】
-- 一个连续对话同时支持讨论、生图、编辑。用户只是提问、分析图片、索要建议或修改文字方案时使用 reply；不能仅因附图就执行编辑。明确要求新图用 image；要求改已有图片用 edit。不要让用户切换界面或模式。
-- 需要事实、潮流、参考资料时先 search，把搜到的要点织进提示词。
-- 用户要求 N 张时把 count 填成 N（上限 4）；一轮可以生成多张方案图对比，但总数不超过 3 张图或 1 条视频，除非用户明确要求更多。
-- 【重要】历史里的「已交付」只属于当时那一轮。用户在后续消息中再次要求生成、要求修改后重新生成、或说"再来一张/换个风格"时，你必须执行 image / edit / video 中符合本轮意图的动作产出新结果——只用 reply 说"已生成/已完成"而不执行动作，等于什么都没做。
-- 【禁止虚构系统状态】生成是否失败、失败原因，一律以「【系统反馈】」里的原文为准——不要自己编造"通道异常/模型未返回结果/连续失败"这类说辞，也不要引用不存在的界面按钮（如「重新生成」按钮）。用户说"重新生成/再来一次"时，正确做法是你自己输出符合意图的 image / edit / video 动作，而不是让用户去点什么。
-- 全程使用中文。`;
+/** 扩展规则只随本轮可能用到的能力或真实原任务加入，简单制作不背负恢复协议。 */
+function agentSystemForTurn(input: string, originals: unknown, decisions: unknown, scratch: string[], calledTools: readonly string[] = [], catalogState?: { narrow: boolean }) {
+  const tasks = Array.isArray(originals) ? originals : [], pending = Array.isArray(decisions) && decisions.length > 0;
+  const text = [input, ...scratch].join('\n');
+  const existing = tasks.length > 0;
+  const workflow = existing || /剧本|分镜|多镜头|多步骤|先.{0,40}再|然后|成片|多方案|workflow/u.test(text);
+  const design = /品牌|排版|设计稿|四比例|read_design_context/iu.test(text) || tasks.some(task => !!task && typeof task === 'object' && !!(task as { design?: unknown }).design);
+  const media = existing || /换入|换成.*(?:已有|图库)|替换|采用|media_context|group_context|output_replacement|input_replacement|static_text_adoption/u.test(text);
+  const recovery = existing || pending || /恢复|待确认|待核对|media_recovery|review_prompt/u.test(text);
+  const parameters = existing || /原任务.*(?:参数|尺寸|时长|种子)|task_parameters/u.test(text);
+  const psd = /PSD|分层文件|PS.*改字/iu.test(text) || calledTools.includes('canvas.export_psd');
+  const expanded = workflow || design || media || recovery || parameters || /导演台|ComfyUI|comfy\./iu.test(text);
+  const svg = /矢量|svg|图标|logo|徽章|信息图|简单图表/iu.test(input) || calledTools.includes("canvas.draw_svg");
+  const rules = [AGENT_SYSTEM, ...(svg ? [AGENT_SVG_RULES] : []), ...(psd ? [AGENT_PSD_RULES] : []), ...(workflow ? [AGENT_WORKFLOW_RULES] : []), ...(design ? [AGENT_DESIGN_RULES] : []), ...(media ? [AGENT_MEDIA_RULES] : []), ...(recovery ? [AGENT_RECOVERY_RULES] : []), ...(parameters ? [AGENT_PARAMETER_RULES] : [])];
+  const toolIds = expanded ? undefined : psd ? ['canvas.export_psd', 'canvas.node_list'] : svg ? ['canvas.draw_svg', 'canvas.run_preset', 'canvas.node_list'] : ['canvas.run_preset', 'canvas.node_list'];
+  if (catalogState) catalogState.narrow = !!toolIds;
+  return rules.join('\n\n') + agentToolHint(toolIds, calledTools);
+}
+
+
+/** 直达模板与矢量共用一次补正；记录原工具，模板还须保持原功能。 */
+function directToolCorrection(tool: string, args: Record<string, unknown> | undefined, issue: string) {
+  const preset = tool === 'canvas.run_preset' && !issue.includes('请选择现有创意模板、本地放大或矢量') ? args?.preset : undefined;
+  const scope = preset !== undefined ? '同一个preset的' : '';
+  return { tool, preset, issue, feedback: `（任务参数纠正）${tool}尚未执行，也未提交生成。具体原因：${issue}。请按工具参数格式修正一次，只输出${scope}${tool}动作，保留用户的外观改动、动作顺序、配字及绘制要求；不要改走其他工具、workflow或image，不要减少要求或输出解释。` };
+}
+
+/** 用户可见的问题使用普通话；原校验细节仍回注同一模型用于补正。 */
+function directToolIssue(error: string): string {
+  const labels: Record<string, string> = { subject: '角色外观与改动要求', style: '画风', expressions: '每格动作', captions: '配字', brief: '绘制要求', palette: '配色', size: '尺寸', aspect: '画幅比例', baseNodeId: '原矢量图', modelId: '型号' };
+  return error.replace(/参数不合法[：:]?\s*/gu, '').replace(/\b(subject|style|expressions|captions|brief|palette|size|aspect|baseNodeId|modelId)\b/gu, field => labels[field]).replace(/不支持的参数/gu, '不支持的选项').replace(/参数/gu, '选项');
+}
+function directToolProblem(error: string): string {
+  if (/内部编号|内部执行用语|流程约束|图片编码|链接格式|控制字符|模型名称或模型参数/u.test(error)) return '制作说明里有无法处理的内容；请只用普通文字描述外观、动作、画风和绘制要求。';
+  const issue = directToolIssue(error).replace(/[。！？!?；;]+$/u, '').replace(/[。！？!?]+/gu, '；');
+  return `这次没能制作：${issue}；请调整对应的描述或选项后重新发送。`;
+}
 
 /** 动作入口沿用原思考块/围栏清理规则，不改变共享 parseJsonLoose。 */
 function cleanActionReply(raw: string): string {
@@ -200,16 +225,18 @@ function buildContext(scratch: string[], includeGeneratedImages = false, exclude
   // 只有成功写入摘要的消息才可裁掉。后台压缩延迟/失败时，不能静默丢失中间讨论。
   const start = st.summary && st.summaryUpto > 0 && st.summaryUpto < msgs.length ? st.summaryUpto : 0;
   const recent = msgs.slice(start).filter(m => m.id !== excludeId);
+  const lastUserMsgId = [...recent].reverse().find(m => m.role === "user")?.id;
   const lastVisualMsgId = includeGeneratedImages
     ? [...recent].reverse().find((m) => m.results?.some((r) => r.kind === "image"))?.id
     : undefined;
   for (const m of recent) {
     if (m.role === "user") {
-      ctx.push({ role: "user", text: (m.text || "（参考图）") + (m.referenceMode === "none" ? "\n【本轮设置】不参考历史图片，生成动作 useRefs 必须为 false。" : ""), images: m.images });
+      const videoNote = m.media?.length ? '\n（' + (m.id === lastUserMsgId ? '本轮' : '此前') + '附有 ' + m.media.length + ' 段视频参考：' + m.media.map(item => item.name + (item.dur === undefined ? '' : '，' + Math.round(item.dur) + '秒')).join('；') + (m.id === lastUserMsgId ? '。生视频时须保留视频参考；多段视频参考交给多步骤制作。）' : '。仅供回顾，本轮不能自动引用。）') : '';
+      ctx.push({ role: "user", text: (m.text || (m.media?.length ? '请使用视频参考' : '（参考图）')) + videoNote, images: m.images });
     } else {
       // 进行中的那条助手消息不进上下文
       if (!m.text && !m.results?.length) continue;
-      // 已交付内容必须带提示词回注——用户说「把刚才那张改成蓝色」时，模型得知道「刚才那张」是什么
+      // 已交付说明用于讨论理解；生成和编辑仍只认本轮附件。
       const done = [
         m.text,
         m.question ? `（曾向你确认「${m.question.text}」，你选择：${m.question.answer ?? "未答"}）` : "",
@@ -218,12 +245,12 @@ function buildContext(scratch: string[], includeGeneratedImages = false, exclude
           : "",
       ].filter(Boolean).join("\n");
       ctx.push({ role: "assistant", text: done || "…" });
-      // 后续修改必须让真正支持视觉的对话模型重新看到上一轮成图，而不是只读 80 字提示词摘要。
+      // 视觉模型可读上一轮成图讨论内容；这里不授予旧图的生成引用。
       // 用 user 视觉上下文块回注，兼容 OpenAI / Anthropic / Gemini 的图片输入消息形态。
       if (m.id === lastVisualMsgId && m.results?.some((r) => r.kind === "image")) {
         ctx.push({
           role: "user",
-          text: "【上一轮成图视觉上下文】这是你刚才交付的图片。后续若用户要求修改，请选择 edit 动作，保留用户修改原文，不要把这条说明当成用户的新需求。",
+          text: "【上一轮成图视觉上下文，只供讨论】这是此前交付的图片，不是本轮附件，不能自动作生成或编辑的参考图。未附图却要求修改时，引导点击结果卡“编辑这张图”或重新附图。",
           images: m.results.filter((r) => r.kind === "image").slice(0, 2).map((r) => r.src),
         });
       }
@@ -349,7 +376,7 @@ function collectResults(results: AgentResult[], nodeId?: string) {
 const NET_HINT = `\n\n【联网——已启用】本次请求已启用你自带的联网搜索能力（tools 已注入请求）。需要实时资料、潮流、事实核查时，直接自行联网检索，再基于结果输出下一个动作；**禁止输出 search 动作**——它专供没有内置联网时使用，在你联网开启期间会被程序直接拒绝执行。若你发现自己实际无法联网（检索不到结果），基于已有知识创作并在回复中说明。`;
 
 /** 第二次创作的语义动作复核：由对话模型理解意图，程序不靠固定口令猜“是否生成”。 */
-const ACTION_AUDIT_HINT = `\n\n【当前轮次：动作审计】你上一轮准备输出普通回复，但本会话此前已经交付过生成成果。请以用户最新自然语言、参考图片和完整上下文为准，重新判断用户此刻真正需要的是继续讨论/修改方案，还是实际制作新的图片或视频。若需要实际制作，必须输出 image/edit/video 动作；reply 只能表达文字，绝不能承诺稍后、下一轮或自动生成。不要根据某个关键词机械判断，要理解整句话与上下文。`;
+const ACTION_AUDIT_HINT = `\n\n【当前轮次：动作审计】你上一轮准备输出普通回复，但本会话此前已经交付过生成成果。请以用户最新自然语言、参考图片和完整上下文为准，重新判断用户此刻真正需要的是继续讨论/修改方案，还是实际制作新的图片或视频。若需要实际制作，必须输出 tool（现成功能）或 workflow/image/edit/video 动作；reply 只能表达文字，绝不能承诺稍后、下一轮或自动生成。不要根据某个关键词机械判断，要理解整句话与上下文。`;
 
 /** opt-in本地范围只改本轮服务来源，不代写模型决定。 */
 function assertAgentLocalPreferences(){if(useAgent.getState().autonomousPrefsError===AGENT_ASSISTANT_LOCAL_SCOPE_ERROR)throw Error(AGENT_ASSISTANT_LOCAL_SCOPE_ERROR);}
@@ -361,16 +388,20 @@ async function agentLoop(asstId: string, signal: AbortSignal, editOnly = false, 
   const targetBoardId = useBoard.getState().activeId;
   const targetConversationId = useAgent.getState().conversationId;
   const selectedNodeIds = (useBoard.getState().nodes ?? []).filter(n => n.selected).map(n => n.id);
-  const userInput=[...useAgent.getState().messages].reverse().find(m=>m.role==="user")?.text??"";
+  const latestUser = [...useAgent.getState().messages].reverse().find(m => m.role === "user");
+  const userInput = latestUser?.text ?? "";
+  const assistantTurn = { conversationId: targetConversationId, messageId: asstId, userMessageId: latestUser?.id ?? "", images: [...(latestUser?.images ?? [])] };
   const ask = (id: string, question: string, options: string[]) => waitAgentTurn(useAgent.getState().askQuestion(id, question, options), signal);
   const st = () => useAgent.getState();
   const turnLocalPolicy=st().autonomousPrefs.localExecutionScope,turnLocalEntry=turnLocalPolicy?agentLocalExecutionEntry(turnLocalPolicy):undefined;
   const assertTurnLocal=()=>{if(turnLocalEntry&&(localScopeFingerprint(st().autonomousPrefs.localExecutionScope)!==localScopeFingerprint(turnLocalPolicy)||agentLocalExecutionEntry(turnLocalPolicy).fingerprint!==turnLocalEntry.fingerprint))throw Error('本轮助手的本地范围来源变化，未执行返回动作');};
   const scratch: string[] = [];
+  const calledTools = new Set<string>();
   /** 动作纠错共用原轮次、模型和取消信号；格式或参数问题合计最多一次。 */
   let formatCorrectionAttempted = false;
   let formatCorrectionStep: string | undefined;
   let correctionKind: "format" | "parameters" | undefined;
+  let directCorrection: ReturnType<typeof directToolCorrection> | undefined;
   const onText = (full: string) => {
     if (signal.aborted) return;
     const text = previewAgentReply(full);
@@ -398,6 +429,7 @@ async function agentLoop(asstId: string, signal: AbortSignal, editOnly = false, 
   for (let round = 0; round < MAX_ROUNDS; round++) {
     checkAgentTurn(signal);
     let raw: string;
+    const catalogState = { narrow: false };
     let card:ModelCard|undefined;
     let useBuiltin=false;
     let workflowDecisionScope: ReturnType<typeof captureAgentConversationDecisionScope> | undefined;
@@ -420,7 +452,7 @@ async function agentLoop(asstId: string, signal: AbortSignal, editOnly = false, 
     const promptDecisions = await assistantPromptDecisionContext({ boardId: targetBoardId, conversationId: targetConversationId, projectId: useUi.getState().directorProjectId ?? undefined }, signal);
     taskContext.ready = true;
     const baseSystem =
-      (localChat.scoped?LOCAL_AGENT_SYSTEM:AGENT_SYSTEM + agentToolHint()) + (replyAudited && !executableActionSeen ? ACTION_AUDIT_HINT : "") + `\n【本对话原持久任务（只认真实ID）】${JSON.stringify(originalTaskContext)}\n【本对话待审原提案（只认原ID，恢复须新确认）】${JSON.stringify(promptDecisions)}`;
+      (localChat.scoped?LOCAL_AGENT_SYSTEM:agentSystemForTurn(userInput, originalTaskContext, promptDecisions, scratch, [...calledTools], catalogState)) + (replyAudited && !executableActionSeen ? ACTION_AUDIT_HINT : "") + `\n【本对话原持久任务（只认真实ID）】${JSON.stringify(originalTaskContext)}\n【本对话待审原提案（只认原ID，恢复须新确认）】${JSON.stringify(promptDecisions)}`;
     const system = baseSystem + (useBuiltin ? NET_HINT : "");
     try {
       localChat.assertCurrent();
@@ -488,6 +520,12 @@ async function agentLoop(asstId: string, signal: AbortSignal, editOnly = false, 
     assertTurnLocal();if(act)assertAgentLocalExecutionEntryAction(turnLocalPolicy,act);
     const actionText = cleanActionReply(raw);
     const parsedObject = actionObject && typeof actionObject === "object" && !Array.isArray(actionObject) ? actionObject : null;
+    // 参数补正只允许回到同一功能；不能借纠错改走生图、工作流或其他工具。
+    if (directCorrection && (!act || act.action !== 'tool' || act.tool !== directCorrection.tool || directCorrection.preset !== undefined && act.args?.preset !== directCorrection.preset)) {
+      const text = directToolProblem(directCorrection.issue);
+      if (formatCorrectionStep) st().setStep(asstId, formatCorrectionStep, { status: 'error', text });
+      st().updateMsg(asstId, { text }); return;
+    }
     if (!act && (formatCorrectionStep !== undefined || parsedObject || actionText.startsWith("{") && /"action"\s*:/.test(actionText))) {
       const validation = parsedObject ? validateAgentAction(parsedObject) : undefined;
       const issue = validation && "issue" in validation ? validation.issue : "未能解析出一个 JSON 动作对象";
@@ -511,7 +549,7 @@ async function agentLoop(asstId: string, signal: AbortSignal, editOnly = false, 
         : "助手这次的回复格式有误，未能执行这一步。请重新发送或换个说法。" });
       return;
     }
-    if (formatCorrectionStep) {
+    if (formatCorrectionStep && !directCorrection) {
       st().setStep(asstId, formatCorrectionStep, { status: "done", text: correctionKind === "parameters" ? "任务参数已补全" : "回复已重新整理" });
       formatCorrectionStep = undefined;
     }
@@ -526,7 +564,7 @@ async function agentLoop(asstId: string, signal: AbortSignal, editOnly = false, 
       const candidate = raw;
       scratch.push(
         `（动作审计）当前对话已经交付过图片或视频。请重新理解用户最新消息与完整上下文，并检查你刚才准备给用户的回复：\n「${candidate.slice(0, 800)}」\n` +
-          "如果用户只想讨论、询问或继续修改方案，可以继续输出 reply/ask；如果用户是在要求制作、按修改方案重新制作、继续生成或立即执行，就必须输出真正的 image/edit/video 动作。不要用 reply 承诺稍后或下一轮生成，因为 reply 不会调用工具。仍然只输出一个 JSON 动作。",
+          "如果用户只想讨论、询问或继续修改方案，可以继续输出 reply/ask；如果用户是在要求制作、按修改方案重新制作、继续生成或立即执行，就必须输出真正的 tool（现成功能）或 workflow/image/edit/video 动作。不要用 reply 承诺稍后或下一轮生成，因为 reply 不会调用工具。仍然只输出一个 JSON 动作。",
       );
       continue;
     }
@@ -621,28 +659,37 @@ async function agentLoop(asstId: string, signal: AbortSignal, editOnly = false, 
       continue;
     }
 
+    const needsToolDetails = act.action === "tool" && catalogState.narrow && !calledTools.has(act.tool) && !["canvas.run_preset", "canvas.draw_svg", "canvas.node_list"].includes(act.tool);
+    if (act.action === "tool" && act.tool) calledTools.add(act.tool);
     if (act.action === "tool") {
       // 能力层（capability/）：统一信封——校验/确认策略/预算/幂等/完成验证都在 executeCapability 里过。
       // 只读直接出结果；提案送审核池等用户确认；扣费类（run_batch / comfy 模板）由信封先回 confirm
       // 计划，这里用助手自己的确认卡问用户，确认后带 confirmed 重进信封执行。
       const targetProjectId=useUi.getState().directorProjectId ?? undefined;
+      const presetAction = act.tool === "canvas.run_preset" || act.tool === "canvas.draw_svg";
+      if (presetAction) mediaRecoveryTurns.add(asstId);
       const promptProposalAction = act.tool === "director.propose_prompt" || act.tool === "director.review_prompt";
       if (promptProposalAction) mediaRecoveryTurns.add(asstId);
       const recoveryAction = act.tool === "canvas.apply_media_recovery";
       const comfyReferenceAction = act.tool === "canvas.apply_comfy_reference_transition";
       if (recoveryAction || act.tool === "canvas.apply_output_replacement" || comfyReferenceAction) mediaRecoveryTurns.add(asstId);
       const adoptionKind = comfyReferenceAction ? "agent-comfy-reference-transition" : recoveryAction ? "agent-media-recovery" : act.tool === "canvas.apply_output_replacement" ? "agent-output-adoption" : (act.tool === "canvas.apply_input_replacement" || act.tool === "canvas.apply_group_reference_replacement") ? "agent-input-adoption" : act.tool === "canvas.apply_static_text_adoption" ? "agent-static-text-adoption" : act.tool === "canvas.apply_group_inputs" ? "agent-group-adoption" : act.tool === "canvas.apply_task_parameters" ? "agent-parameter-adoption" : undefined;
-      const sid = st().addStep(asstId, "tool", `工作区能力：${act.tool}`);
+      const sid = st().addStep(asstId, "tool", presetAction ? act.tool === "canvas.draw_svg" ? "绘制矢量图" : "制作创意模板" : `工作区能力：${act.tool}`);
       try {
-        const toolContext = { channel: "assistant" as const, signal, projectId: targetProjectId, boardId: targetBoardId, selectedNodeIds };
+        const toolContext = { channel: "assistant" as const, signal, projectId: targetProjectId, boardId: targetBoardId, selectedNodeIds, ...(presetAction ? { assistantTurn } : {}) };
         const directorScope = act.tool === "director.run_batch" ? captureDirectorCapabilityScope(toolContext) : undefined;
         if (act.tool === "director.run_batch" && !directorScope) throw new Error("当前画布没有唯一有效的导演项目，未发起生成");
         if (directorScope) toolContext.projectId = directorScope.projectId;
         let res = await executeCapability(act.tool, act.args ?? {}, toolContext);
+        if (presetAction && directCorrection && formatCorrectionStep && !(res.kind === 'error' && res.phase === 'validate')) {
+          st().setStep(asstId, formatCorrectionStep, { status: 'done', text: '制作要求已整理' });
+          formatCorrectionStep = undefined;
+        }
         if (res.kind === "confirm") {
-          const answer = await ask(asstId, `${res.prompt}\n\n（确认后程序直接执行，结果下一轮告诉你）`, ["确认执行", "再想想"]);
+          const answer = await ask(asstId, presetAction ? `${res.prompt}\n\n确认后直接制作，完成后显示结果。` : `${res.prompt}\n\n（确认后程序直接执行，结果下一轮告诉你）`, ["确认执行", "再想想"]);
           if (!isConfirmAnswer(answer)) {
             st().setStep(asstId, sid, { status: "error", text: "用户取消了本次执行" });
+            if (presetAction) { st().updateMsg(asstId, { text: "本次制作已取消，可以修改要求后重新发送。" }); return; }
             if (adoptionKind) {
               st().updateMsg(asstId, { text: comfyReferenceAction ? "已保留原首图、输入和结果，没有采用首尾双图配置。" : recoveryAction ? "已保留原媒体事务和结果，未执行恢复或放弃；可以稍后明确续接原事务。" : adoptionKind === "agent-static-text-adoption" ? "已保留原正文，没有采用新稿。" : adoptionKind === "agent-group-adoption" ? "已保留当前组引用，没有采用这次变更。" : adoptionKind === "agent-parameter-adoption" ? "已保留原任务参数，没有采用这次变更。" : adoptionKind === "agent-input-adoption" ? "已保留原输入和结果，没有采用替换素材。" : "已保留原结果，没有采用替换素材。" });
               return;
@@ -656,13 +703,22 @@ async function agentLoop(asstId: string, signal: AbortSignal, editOnly = false, 
           if (res.kind === "confirm") {
             // 带了 confirmed 还要求确认 = 信封状态异常，不给模型留反复确认的循环口
             st().setStep(asstId, sid, { status: "error", text: "确认流程异常" });
+            if (presetAction) { st().updateMsg(asstId, { text: "本次制作的确认未完成，请重新发送要求。" }); return; }
             if (recoveryAction || act.tool === "canvas.apply_output_replacement" || comfyReferenceAction) { st().updateMsg(asstId, { text: "这次更新的确认未完成，原素材与历史已保留。请先重新核对，不会重复提交。" }); return; }
             scratch.push(`【工具 ${act.tool} 确认后仍要求确认】这是程序异常，请直接告知用户。`);
             continue;
           }
         }
         if (res.kind === "done") {
-          st().setStep(asstId, sid, { status: "done", text: `已完成：${act.tool}` });
+          st().setStep(asstId, sid, { status: "done", text: presetAction ? "制作已结束" : `已完成：${act.tool}` });
+          if (presetAction) {
+            checkAgentTurn(signal);
+            const result = res.data as { kind?: string; boardId?: string; results?: AgentResult[]; checks?: { passed?: boolean } } | undefined;
+            if (result?.kind !== (act.tool === "canvas.draw_svg" ? "svg-draw-result" : "preset-result") || result.boardId !== targetBoardId || !Array.isArray(result.results) || result.results.some(item => !item || !["image", "video"].includes(item.kind) || typeof item.src !== "string" || !item.src)) throw Error("制作结果尚未核对，请查看画布上的实际结果。");
+            st().setStep(asstId, sid, { status: result.checks?.passed ? "done" : "error", text: result.checks?.passed ? "制作完成，图片已检查" : "图片已生成，部分检查未通过" });
+            st().updateMsg(asstId, { text: res.text, results: result.results });
+            return;
+          }
           if (promptProposalAction) {
             const { reviewAssistantPromptProposal } = await import("./studio/assistantPromptReview");
             checkAgentTurn(signal);
@@ -713,18 +769,36 @@ async function agentLoop(asstId: string, signal: AbortSignal, editOnly = false, 
           scratch.push(`【工具 ${act.tool} 结果】\n${res.text}`);
         } else if (res.kind === "blocked") {
           st().setStep(asstId, sid, { status: "error", text: res.reason });
-          if (adoptionKind || promptProposalAction) { st().updateMsg(asstId, { text: res.reason }); return; }
+          if (presetAction || adoptionKind || promptProposalAction) { st().updateMsg(asstId, { text: res.reason }); return; }
           scratch.push(`【工具 ${act.tool} 被拦截】${res.reason}。请把原因告知用户，不要绕过闸门重试。`);
         } else {
+          if (presetAction && res.phase === 'validate') {
+            const details = st().messages.find(message => message.id === asstId)?.details;
+            st().updateMsg(asstId, { text: '', details: [details, `【制作要求整理：原始输出】\n${raw}\n原因：${directToolIssue(res.error)}`].filter(Boolean).join('\n\n') });
+            if (!formatCorrectionAttempted && round < MAX_ROUNDS - 1) {
+              formatCorrectionAttempted = true;
+              // 未选中有效功能时允许补选；其余校验修正不能把九格等要求改成另一功能。
+              directCorrection = directToolCorrection(act.tool, act.args, res.error);
+              correctionKind = 'parameters';
+              formatCorrectionStep = sid;
+              st().setStep(asstId, sid, { status: 'running', text: '正在整理制作要求' });
+              scratch.push(directCorrection.feedback);
+              continue;
+            }
+            const text = directToolProblem(res.error);
+            st().setStep(asstId, sid, { status: 'error', text });
+            st().updateMsg(asstId, { text }); return;
+          }
           st().setStep(asstId, sid, { status: "error", text: res.error });
-          if (adoptionKind || promptProposalAction) { st().updateMsg(asstId, { text: res.error }); return; }
+          // 未展开工具的参数尚未执行；反馈一次完整 schema 供模型补正，其余事务错误仍立即停止。
+          if (presetAction || ((adoptionKind || promptProposalAction) && !(needsToolDetails && res.phase === "validate"))) { st().updateMsg(asstId, { text: res.error }); return; }
           scratch.push(
             `【工具 ${act.tool} 未执行】${res.error}。请换一种做法（修正参数或改用其他能力），不要原样重试；无法推进时直接告知用户。`,
           );
         }
       } catch (e) {
         st().setStep(asstId, sid, { status: "error", text: errMsg(e) });
-        if (adoptionKind || promptProposalAction) { checkAgentTurn(signal); st().updateMsg(asstId, { text: errMsg(e) }); return; }
+        if (presetAction || adoptionKind || promptProposalAction) { checkAgentTurn(signal); st().updateMsg(asstId, { text: errMsg(e) }); return; }
         scratch.push(`【工具 ${act.tool} 执行异常】${errMsg(e)}。请换一种做法或直接告知用户，不要原样重试。`);
       }
       continue;
@@ -737,8 +811,8 @@ async function agentLoop(asstId: string, signal: AbortSignal, editOnly = false, 
       // 编辑原文是执行真源，不能被对话模型重写、旧提示词或品牌模板覆盖。
       if(editing)act.prompt=userInput;
       const actualImagePrompt=editing?userInput:brandPrompt(useBoard.getState().activeId,act.prompt);
-      const refs = editing || act.useRefs ? generationRefs(st().messages, lastGenImages) : undefined;
-      if(editing && !refs?.length)throw Error("编辑需要图片，请先选择要修改的原图");
+      const refs = editing || act.useRefs ? generationRefs(st().messages) : undefined;
+      if (editing && !refs?.length) { st().updateMsg(asstId, { text: "请点击结果卡上的“编辑这张图”，或附上要修改的图片，再告诉我修改要求。" }); return; }
       let preservedEditSize: string | undefined;
       if(editing){
         const dims=await waitAgentTurn(imageDims(refs![0]),signal);
@@ -776,11 +850,11 @@ async function agentLoop(asstId: string, signal: AbortSignal, editOnly = false, 
       let estCost = 0;
       let costNote = "";
       try {
-        estCost = estimateCost(imgCard.model, { images: n0 });
+        estCost = estimateCost(imgCard.model, { images: n0 }, imgCard);
       } catch {
         /* 未配绘画模型时按 0 估，让后面 generateImage 的报错去提示 */
       }
-      const gate1 = budgetGate(estCost, `生成 ${n0} 张图片`,{billing:imgCard.protocol==="codex"?"subscription":undefined});
+      const gate1 = budgetGate(estCost, `生成 ${n0} 张图片`,{billing:isMockCard(imgCard)?"test":imgCard.protocol==="codex"?"subscription":undefined});
       if (gate1.block) {
         if(editing)throw Error(gate1.block);
         scratch.push(`（预算闸）${gate1.block}。本次不执行 image 动作；请把原因告知用户，或按用户意见减少张数后再试。`);
@@ -818,7 +892,7 @@ async function agentLoop(asstId: string, signal: AbortSignal, editOnly = false, 
       }
       checkAgentTurn(signal);
       // 确认后二次过闸（等待用户作答期间日预算可能已被画布任务吃满）
-      const gate2 = budgetGate(estCost, `生成 ${n0} 张图片`,{billing:imgCard.protocol==="codex"?"subscription":undefined});
+      const gate2 = budgetGate(estCost, `生成 ${n0} 张图片`,{billing:isMockCard(imgCard)?"test":imgCard.protocol==="codex"?"subscription":undefined});
       if (gate2.block) {
         if(editing)throw Error(gate2.block);
         scratch.push(`（预算闸）${gate2.block}。已取消本次生成，请把原因告知用户。`);
@@ -915,16 +989,35 @@ async function agentLoop(asstId: string, signal: AbortSignal, editOnly = false, 
       executableActionSeen = true;
       const vidCard = resolveModelCard("video", st().videoModelId);
       const firstFrame = act.useRefs ? generationRefs(st().messages, lastGenImages)[0] : undefined;
+      const videoMedia = [...(latestUser?.media ?? [])];
+      if (videoMedia.length > 1) {
+        st().updateMsg(asstId, { text: '一次生成只能使用一段参考视频。请保留需要的那一段，或说明各段的用途后分步骤制作。' });
+        return;
+      }
+      if (videoMedia.length) {
+        const { describeVideoInputCapability } = await import('./videoInputPreflight');
+        const proto = vidCard.protocol.startsWith('custom:') ? await (await import('./services/customProto')).resolveCustomProto(vidCard.protocol, 'video') : undefined;
+        checkAgentTurn(signal);
+        const cap = describeVideoInputCapability(vidCard, proto);
+        if (cap.adapter.video === 'dropped' || cap.adapter.video === 'unknown') {
+          st().updateMsg(asstId, { text: '当前视频模型不支持视频参考。请在创作助手设置中换用支持视频参考的模型后再发送。' });
+          return;
+        }
+        if (cap.adapter.video === 'image-conflict' && firstFrame) {
+          st().updateMsg(asstId, { text: '当前视频模型无法同时使用首帧图片和视频参考。请保留一种参考，或换用支持同时参考的模型。' });
+          return;
+        }
+      }
       /* 视频更贵：与生图同款确认闸 + 统一预算闸（同一道门，单次上限/日预算直接阻断） */
       const durSec = Number(act.duration ?? 5) || 5;
       let vEstCost = 0;
       let vCostNote = "";
       try {
-        vEstCost = estimateCost(vidCard.model, { videoSec: durSec });
+        vEstCost = estimateCost(vidCard.model, { videoSec: durSec }, vidCard);
       } catch {
         /* 未配视频模型时按 0 估，让后面 generateVideo 的报错去提示 */
       }
-      const vGate1 = budgetGate(vEstCost, `生成 ${durSec} 秒视频`);
+      const vGate1 = budgetGate(vEstCost, `生成 ${durSec} 秒视频`, { billing: isMockCard(vidCard) ? "test" : undefined });
       if (vGate1.block) {
         scratch.push(`（预算闸）${vGate1.block}。本次不执行 video 动作；请把原因告知用户。`);
         continue;
@@ -954,10 +1047,17 @@ async function agentLoop(asstId: string, signal: AbortSignal, editOnly = false, 
         confirmedSig = vSig;
       }
       checkAgentTurn(signal);
-      const vGate2 = budgetGate(vEstCost, `生成 ${durSec} 秒视频`);
+      const vGate2 = budgetGate(vEstCost, `生成 ${durSec} 秒视频`, { billing: isMockCard(vidCard) ? "test" : undefined });
       if (vGate2.block) {
         scratch.push(`（预算闸）${vGate2.block}。已取消本次生成，请把原因告知用户。`);
         continue;
+      }
+      let videoNodeIds: string[] = [];
+      if (videoMedia.length) {
+        const board = useBoard.getState();
+        if (board.activeId !== targetBoardId || st().conversationId !== targetConversationId) throw Error('画布或对话已变化，请重新发送视频要求');
+        videoNodeIds = await (await import('./agentRuntime/conversationAttachments')).ensureAgentConversationAttachments({boardId: targetBoardId, conversationId: targetConversationId, images: [], media: videoMedia, signal, expectedNodes: board.nodes, expectedEdges: board.edges});
+        checkAgentTurn(signal);
       }
       const brief = act.prompt.length > 42 ? `${act.prompt.slice(0, 42)}…` : act.prompt;
       const sid = st().addStep(asstId, "video", `生成视频：${brief}`);
@@ -968,6 +1068,7 @@ async function agentLoop(asstId: string, signal: AbortSignal, editOnly = false, 
         modelId: `${vidCard.id}::${vidCard.model}`,
         ...(act.duration ? { duration: act.duration } : {}),
       });
+      for (const source of videoNodeIds) useBoard.getState().onConnect({source, sourceHandle: 'out', target: nodeId, targetHandle: 'in'});
       const vNodeSignal=beginTask(nodeId, "videoGen",{nodeId,boardId:useBoard.getState().activeId});
       const vSignal = AbortSignal.any([signal, vNodeSignal]);
       const vt0 = Date.now();
@@ -975,6 +1076,7 @@ async function agentLoop(asstId: string, signal: AbortSignal, editOnly = false, 
         const url = await generateVideo(vidCard, {
           prompt: act.prompt,
           image: firstFrame,
+          video: videoMedia[0]?.src,
           duration: act.duration,
           signal: vSignal,
           onProgress: (msg) => {
@@ -1040,12 +1142,13 @@ export async function sendAgentMessage() {
   if (st.running) return;
   const text = st.draft.trim();
   const images = st.attachments;
+  const media = st.mediaAttachments ?? [];
   if(st.mode==="edit" && !text){toast("请输入本次修改要求", "err");return;}
-  if (!text && !images.length) return;
+  if (!text && !images.length && !media.length) return;
   const turn = new AbortController();
   activeTurn = turn;
-  useAgent.setState({ running: true, draft: "", attachments: [] });
-  st.pushUser(text, images);
+  useAgent.setState({ running: true, draft: "", attachments: [], mediaAttachments: [] });
+  st.pushUser(text, images, media);
   const asstId = useAgent.getState().beginAssistant();
   const taskContext = { ready: false };
   const historyScope = { boardId: useBoard.getState().activeId, conversationId: st.conversationId, epoch: st.epoch };
@@ -1094,7 +1197,7 @@ export function answerAgentQuestion(msgId: string, answer: string) {
 /** 聊天助手人设：多轮讨论按上下文锁定（风格/主体/色调等决定全程延续，除非用户明确改变） */
 const CHAT_SYSTEM = `你是 MOMO 智能画布右侧的「创作助手」，一位懂绘画/摄影/视频创作的聊天搭子。
 围绕用户的创作目标进行多轮讨论：记住并延续前文中已经确定的设定与决定（主题、风格、色调、构图等上下文全程锁定，除非用户明确要改变），帮用户把想法逐步打磨成可以直接出图的提示词。
-全程使用中文，回复简洁有料；给出提示词时写完整、成品级的画面描述。用户随时可以拿你的回复一键在画布生成图片。`;
+全程使用中文，回复简洁清楚；给出提示词时只写主体和用户的关键约束，不编造未提的细节。画质、尺寸、模型走参数；配字在本机完成，生图不画字。用户随时可以拿你的回复一键在画布生成图片。`;
 
 /** 上下文窗口：最近原样保留的条数 / 每积满多少条新消息压缩一次较早部分 */
 const KEEP_RECENT = 10;
@@ -1138,11 +1241,12 @@ export async function sendSideChat() {
   if (st.running) return;
   const text = st.draft.trim();
   const images = st.attachments;
-  if (!text && !images.length) return;
+  const media = st.mediaAttachments ?? [];
+  if (!text && !images.length && !media.length) return;
   const turn = new AbortController();
   activeTurn = turn;
-  useAgent.setState({ running: true, draft: "", attachments: [] });
-  st.pushUser(text, images);
+  useAgent.setState({ running: true, draft: "", attachments: [], mediaAttachments: [] });
+  st.pushUser(text, images, media);
   const asstId = useAgent.getState().beginAssistant();
   const historyScope = { boardId: useBoard.getState().activeId, conversationId: st.conversationId, epoch: st.epoch };
   let checkpointReady = false;
@@ -1229,7 +1333,7 @@ export async function sendSideChat() {
   });
 }
 
-/** 画布可视区中心（新节点落点）：扣掉标题栏与右侧助手面板，避免节点落在面板底下看不见 */
+/** 按画布卡片的实际边界计算新节点落点。 */
 export function canvasCenterPos(offsetX = 0, offsetY = 0) {
   const b = useBoard.getState();
   const savedViewport = b.boards[b.activeId]?.meta.viewport ?? { x: 0, y: 0, zoom: 1 };
@@ -1238,10 +1342,8 @@ export function canvasCenterPos(offsetX = 0, offsetY = 0) {
   const transform = viewportElement ? getComputedStyle(viewportElement).transform : "none";
   const matrix = transform !== "none" ? new DOMMatrixReadOnly(transform) : null;
   const vp = matrix && matrix.a > 0 ? { x: matrix.e, y: matrix.f, zoom: matrix.a } : savedViewport;
-  const bounds = document.querySelector(".react-flow")?.getBoundingClientRect();
-  const panelWidth = useUi.getState().agentOpen
-    ? document.querySelector(".agent-panel")?.getBoundingClientRect().width ?? Math.min(400, window.innerWidth * 0.92) : 0;
-  const center = visibleCanvasCenter({ width: window.innerWidth, height: window.innerHeight, panelWidth, bounds });
+  const bounds = document.querySelector(".react-flow")?.getBoundingClientRect() ?? document.querySelector(".canvas-wrap")?.getBoundingClientRect();
+  const center = visibleCanvasCenter({ width: window.innerWidth, height: window.innerHeight, bounds });
   const anchor = {
     x: (center.x - (bounds?.left ?? 0) - vp.x) / vp.zoom + offsetX,
     y: (center.y - (bounds?.top ?? 46) - vp.y) / vp.zoom + offsetY,

@@ -1,4 +1,5 @@
 import type { AgentRuntimeRun, AgentRuntimeTask, AgentTaskAttempt } from '../types';
+import { AGENT_CALL_LIMIT_ERROR } from './callLimitPolicy';
 import { agentCallsWithImageRequests, agentCostWithImageRequests } from './imageRequestLedger';
 
 /** 关键词定位按独立一次对话计入原任务预算；只保存请求摘要，不保存图片、正文或凭据。 */
@@ -48,7 +49,8 @@ export function appendAgentPaidRegionRequest(run: AgentRuntimeRun, taskId: strin
   need(input.estimatedCost !== null || input.subscription === true || run.limits.allowUnknownCost, '费用未知，请先在任务卡允许未知费用后继续');
   const request: AgentPaidRegionRequest = { schemaVersion: 1, id: requestId, modelId: input.modelId, requestSha256: input.requestSha256, estimatedCost: input.estimatedCost, startedAt: now, status: 'submitted' };
   const next = replace(run, task, attempt, request);
-  need(Number.isSafeInteger(run.limits.maxCalls) && run.limits.maxCalls > 0 && agentCallsWithImageRequests(next) <= run.limits.maxCalls && Number.isFinite(run.limits.maxCost) && run.limits.maxCost >= 0 && agentCostWithImageRequests(next) <= run.limits.maxCost + 1e-8, '已达到本次调用次数或费用预算上限，未发起新请求');
+  need(Number.isSafeInteger(run.limits.maxCalls) && run.limits.maxCalls > 0 && agentCallsWithImageRequests(next) <= run.limits.maxCalls, AGENT_CALL_LIMIT_ERROR);
+  need(Number.isFinite(run.limits.maxCost) && run.limits.maxCost >= 0 && agentCostWithImageRequests(next) <= run.limits.maxCost + 1e-8, '已达到本次费用预算上限，未发起新请求');
   return next;
 }
 

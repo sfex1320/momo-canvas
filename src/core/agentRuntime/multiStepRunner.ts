@@ -7,9 +7,11 @@ import { assetToDataUrl, assetUrl, fetchBytes, storeAssetFile } from '../service
 import { generateImage } from '../imageGeneration';
 import type { ImageGenReq } from '../services/imageGen';
 import { resolveImageSize } from '../imageAutoSize';
-import { imageFamily, familyMaxRef } from '../modelMeta';
+import { imageFamily, familyMaxRef, grsaiGptRoute, transparentBackgroundSupport } from '../modelMeta';
+import { isStickerPreset } from '../stickerPresets';
 import { imageDims } from '../imageInfo';
 import { budgetGate } from '../capability/budget';
+import { isMockCard } from '../mockProviderPolicy';
 import { unitPriceFor, estimateCost } from '../pricing';
 import { agentImageRequestAssetId } from '../services/imageRequestDispatch';
 import { getAgentDerivedCapability } from './derivedCapabilities/index';
@@ -20,7 +22,7 @@ import { agentMultiRequestCount, isAgentMultiStage } from './multiStepPolicy';
 import { errMsg, isTauri } from '../utils';
 
 const parameters = (kind: string, data: Record<string, unknown>) => Object.fromEntries(getAgentDerivedCapability(kind)!.fields.filter(k => data[k] !== undefined).map(k => [k, data[k]]));
-type Output = { src: string; w: number; h: number; assetId?: string };
+type Output = { src: string; w: number; h: number; assetId?: string; testModel?: true };
 type Request = Partial<ImageGenReq> & { prompt: string; refs?: string[]; slot?: string };
 const stable = (asset: { path: string }, source: string) => isTauri ? assetUrl(asset.path) : source;
 
@@ -36,8 +38,8 @@ export function createAgentMultiImageGenerator(id: string, data: Record<string, 
     check();
     if (!card || sequence >= maximum) throw Error('已达到本次确认的图片数量，没有提交额外生成');
     if (!request.prompt?.trim()) throw Error('本次图片提示词为空');
-    const price = unitPriceFor(card.model), subscription = card.protocol === 'codex', cost = price.perImage === undefined ? null : estimateCost(card.model, { images: 1 });
-    const gate = budgetGate(cost ?? 0, '多阶段图片生成', subscription ? { billing: 'subscription' } : undefined);
+    const price = unitPriceFor(card.model), subscription = card.protocol === 'codex', test = isMockCard(card), cost = test ? 0 : price.perImage === undefined ? null : estimateCost(card.model, { images: 1 }, card);
+    const gate = budgetGate(cost ?? 0, '多阶段图片生成', test ? { billing: 'test' } : subscription ? { billing: 'subscription' } : undefined);
     if (gate.block) throw Error(gate.block);
     const refs: string[] = [];
     for (const src of request.refs ?? request.refImages ?? []) { const pixels = await assetToDataUrl(src); check(); const prior = referenceVersions.get(src); if (prior !== undefined && prior !== pixels) throw Error('原参考图片文件已变化，已停止后续生成'); referenceVersions.set(src, pixels); refs.push(pixels); }
@@ -55,14 +57,14 @@ export function createAgentMultiImageGenerator(id: string, data: Record<string, 
       if (offset !== 0 || images.length !== 1 || result) throw Object.assign(Error('本阶段须返回一张完整图片，实际数量不符'), { knownContentFailure: true });
       ledger.assertReceiptOwner(requestId);
       const src = images[0], assetId = await agentImageRequestAssetId(requestId, 0);
-      const asset = await useAssets.getState().collect({ src, kind: 'image', name: getAgentDerivedCapability(String(data.agentCapability))!.assetName, nodeId: id, boardId: ledger.owner.boardId, model: card.name, prompt: request.prompt,
+      const asset = await useAssets.getState().collect({ src, kind: 'image', name: getAgentDerivedCapability(String(data.agentCapability))!.assetName, nodeId: id, boardId: ledger.owner.boardId, model: card.name, prompt: request.prompt, ...(isMockCard(card) ? { testModel: true as const } : {}),
         agentRun: { runId: ledger.owner.runId, taskId: ledger.owner.taskId, attemptId: ledger.owner.attemptId, inputAssetIds: [...(ledger.inputAssetIds ?? [])], version: ledger.owner.revision },
       }, { assetId, assertCurrent: () => ledger.assertReceiptOwner(requestId) });
       if (!asset) throw Error('图片已收到但保存失败，请检查存储空间；不会自动重投');
       await ledger.assets(requestId, [asset.id]);
       const path = stable(asset, src), dims = await imageDims(await assetToDataUrl(path));
       if (!dims?.w || !dims.h) throw Object.assign(Error('本次图片无法读取实际像素'), { knownContentFailure: true });
-      result = { src: path, ...dims, assetId: asset.id };
+      result = { src: path, ...dims, assetId: asset.id, ...(isMockCard(card) ? { testModel: true as const } : {}) };
     };
     const started = Date.now();
     try {
@@ -115,7 +117,7 @@ async function executeAgentMultiNode(id: string, kind: string, policy: CanvasRun
   const update = (patch: Record<string, unknown>) => { assertWorking(); useBoard.getState().updateData(id, patch, { result: true }); };
   const gatedGenerate = createAgentMultiImageGenerator(id, data, policy, signal);
   const generate = async (request: Request, requestGuard?: () => void) => { assertWorking(); const output = await gatedGenerate(request, requestGuard); assertWorking(); return output; };
-  let outputs: Output[], facts: Record<string, unknown>, summary: string;
+  let outputs: Output[], facts: Record<string, unknown>, summary: string, reportDetail: string | undefined;
   update({ status: 'running', productionReady: false, error: undefined, agentSummary: '正在按已确认步骤处理…', multiStepFacts: undefined, derivedAssetIds: undefined });
   if (kind === 'parts') {
     const state = data.multiStepState as { confirmation?: { selection: string; skipRedraw?: boolean } } | undefined;
@@ -128,7 +130,8 @@ async function executeAgentMultiNode(id: string, kind: string, policy: CanvasRun
     });
     outputs = parts.outputs; facts = parts.facts; summary = parts.report; update({ multiStepFiles: parts.files });
   } else if (kind === 'creativePreset') {
-    const preset = await (await import('./multiStepPreset')).runAgentCreativePreset(input, { signal, assertCurrent: check, family: imageFamily(exactAgentModel('image', data.modelId as string)),
+    const card = exactAgentModel('image', data.modelId as string), generatedTestModel = isMockCard(card);
+    const preset = await (await import('./multiStepPreset')).runAgentCreativePreset(input, { signal, assertCurrent: check, family: imageFamily(card), transparentSupported: transparentBackgroundSupport(grsaiGptRoute(card)).supported, source: upstream.images[0],
       prepareImageGen: async imageData => {
         check(); const board = useBoard.getState(), source = board.nodes.find(n => n.id === upstreamNode(id, board.nodes)) ?? node;
         const child = board.addNode('imageGen', { x: node.position.x + 430, y: node.position.y + 180 }, { ...imageData, name: '创意模板 · 生图', multiStepState: { parentNodeId: id } }, policy.boardId);
@@ -141,11 +144,12 @@ async function executeAgentMultiNode(id: string, kind: string, policy: CanvasRun
         if (!child || child.type !== 'imageGen') throw Error('模板下游生图节点已删除');
         const frozen = agentFingerprint(child.data); const childCheck = () => { check(); const live = useBoard.getState().nodes.find(n => n.id === childNodeId); if (!live || agentFingerprint(live.data) !== frozen) throw Error('模板提示词或模型已变化，没有提交旧生成'); };
         childCheck(); const output = await generate({ ...imageData, prompt: String(imageData.prompt), refs: upstream.images, slot: 'template' }, childCheck); childCheck();
-        useBoard.getState().updateData(childNodeId!, { results: [output.src], picked: 0, status: 'done', agentSummary: 'Agent已使用所选模板提示词生成整图' }, { result: true });
+        useBoard.getState().updateData(childNodeId!, { results: [output.src], picked: 0, status: 'done', resultTestModel: generatedTestModel, agentSummary: 'Agent已使用所选模板提示词生成整图' }, { result: true });
         return { status: 'done', outputs: [output.src], nodeId: childNodeId };
       },
     });
-    outputs = preset.outputs; facts = preset.facts!; summary = preset.report;
+    outputs = preset.outputs.map(output => ({ ...output, testModel: generatedTestModel ? true as const : undefined })); facts = preset.facts!; summary = preset.report;
+    if (facts.sticker) reportDetail = preset.reportDetail;
   } else {
     const state = data.multiStepState as { confirmation?: { selection: string } } | undefined;
     const native = await (await import('./multiStepNative')).runAgentNativeStages(kind as import('./derivedCapabilities/multiNative').AgentNativeStageKind, data, { ...upstream, generate, signal, update, assertCurrent: check, maxReferences: familyMaxRef(imageFamily(exactAgentModel('image', data.modelId as string))), confirmedSelection: state?.confirmation?.selection === agentFingerprint(data.deliverables) ? data.deliverables as string[] : undefined });
@@ -157,7 +161,7 @@ async function executeAgentMultiNode(id: string, kind: string, policy: CanvasRun
   const ids: string[] = [], paths: string[] = [];
   for (const output of outputs) {
     check(); let asset = output.assetId ? useAssets.getState().items.find(a => a.id === output.assetId && !a.deletedAt) : undefined;
-    if (!asset) asset = await useAssets.getState().collect({ src: await assetToDataUrl(output.src), kind: 'image', nodeId: id, boardId: policy.boardId, name: capability.assetName, model: 'Agent · ' + kind }, { assertCurrent: check }) ?? undefined;
+    if (!asset) asset = await useAssets.getState().collect({ src: await assetToDataUrl(output.src), kind: 'image', nodeId: id, boardId: policy.boardId, name: capability.assetName, model: 'Agent · ' + kind, testModel: output.testModel }, { assertCurrent: check }) ?? undefined;
     check(); if (!asset) throw Error('处理已完成但产物保存失败，请检查存储空间');
     ids.push(asset.id); paths.push(stable(asset, output.src));
   }
@@ -165,8 +169,8 @@ async function executeAgentMultiNode(id: string, kind: string, policy: CanvasRun
   const current = useBoard.getState().nodes.find(n => n.id === id)!.data;
   if (kind === 'ecomImage') update({ slides: (current.slides as Array<Record<string, unknown>>).map((s, i) => ({ ...s, img: paths[i] })), result: paths[paths.length - 1] });
   if (kind === 'storyboard') update({ shots: (current.shots as Array<Record<string, unknown>>).map((s, i) => ({ ...s, img: paths[i] })) });
-  if (kind !== 'charCard') update({ results: paths, ...(kind === 'ecomImage' ? {} : { result: paths[0] }) });
-  update({ status: 'done', progress: undefined, productionReady: true, multiStepFacts: facts, derivedAssetIds: ids, agentSummary: summary, report: summary, reportDetail: summary });
+  if (kind !== 'charCard') update({ results: paths, ...(kind === 'ecomImage' ? {} : { result: paths[0] }), ...(kind === 'creativePreset' ? { resultTestModel: outputs.some(output => output.testModel === true) } : {}) });
+  update({ status: 'done', progress: undefined, productionReady: true, multiStepFacts: facts, derivedAssetIds: ids, agentSummary: summary, report: summary, reportDetail: reportDetail ?? summary });
   policy.outputs = paths; policy.assetIds = ids; policy.completed = true;
 }
 function upstreamNode(id: string, nodes: AppNode[]): string | undefined { return useBoard.getState().edges.find(e => e.target === id && nodes.some(n => n.id === e.source))?.source; }
@@ -175,7 +179,13 @@ function upstreamNode(id: string, nodes: AppNode[]): string | undefined { return
 export async function inspectAgentMultiOutput(kind: string, id: string, outputs: Output[], data: Record<string, unknown>, signal?: AbortSignal): Promise<Record<string, unknown>> {
   const { collectUpstream } = await import('../runner');
   const upstream = collectUpstream(id);
-  if (kind === 'creativePreset') return { multiStepFacts: await (await import('./multiStepPreset')).inspectAgentCreativePreset(outputs, parameters(kind, data), data.multiStepFacts as Record<string, unknown>, signal) };
+  if (kind === 'creativePreset') {
+    if (!isStickerPreset(String(data.presetId))) return { multiStepFacts: await (await import('./multiStepPreset')).inspectAgentCreativePreset(outputs, parameters(kind, data), data.multiStepFacts as Record<string, unknown>, signal) };
+    const card = exactAgentModel('image', data.modelId as string), transparentSupported = transparentBackgroundSupport(grsaiGptRoute(card)).supported;
+    const keyColor = data.background === 'key' || !transparentSupported ? await (await import('../stickerPixelClient')).chooseStickerKeyColorFromImage(upstream.images[0], signal) : undefined;
+    signal?.throwIfAborted();
+    return { multiStepFacts: await (await import('./multiStepPreset')).inspectAgentCreativePreset(outputs, parameters(kind, data), data.multiStepFacts as Record<string, unknown>, signal, { transparentSupported, keyColor }) };
+  }
   if (kind === 'parts') {
     const parts = await import('./multiStepParts'), files = (data.multiStepFiles ?? []) as import('./multiStepParts').AgentPartsExportFact[];
     for (const file of files) { const { bytes } = await fetchBytes(file.path); signal?.throwIfAborted(); await parts.inspectAgentPartsFile(file.format, bytes, file, signal); }

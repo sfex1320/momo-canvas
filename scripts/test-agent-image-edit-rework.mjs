@@ -1,3 +1,4 @@
+const { actualAgentImageModelGuardsSource, withAgentSignatureMock } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 // 真实返工/审核/schema/runner声明，模型与持久端口用桩，禁止网络。
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -14,17 +15,17 @@ const check=async(name,fn)=>{try{await fn();passed++;console.log('PASS '+name);}
 async function decl(file,names){const ast=ts.createSourceFile(file,await fs.readFile(file,'utf8'),ts.ScriptTarget.Latest,true);return names.map(name=>{const n=ast.statements.find(n=>ts.isFunctionDeclaration(n)?n.name?.text===name:ts.isVariableStatement(n)&&n.declarationList.declarations.some(d=>d.name.getText(ast)===name));assert(n,'缺少真实声明 '+name);return n.getText(ast);}).join('\n');}
 async function bundle(contents,mocks={},resolveDir=process.cwd()){
  const r=await build({logLimit:0,loader:{'.md':'text'},stdin:{contents,resolveDir,loader:'ts'},bundle:true,platform:'node',format:'cjs',write:false,logLevel:'error',plugins:[{name:'禁网边界',setup(b){b.onResolve({filter:/.*/},a=>{const key=Object.hasOwn(mocks,a.path)?a.path:path.resolve(a.resolveDir,a.path).replace(/\.tsx?$/,'');return Object.hasOwn(mocks,key)&&(!key.endsWith('modelMeta')||a.importer.replaceAll('\\','/').endsWith('/goalLifecycleHost.ts'))?{path:key,namespace:'stub'}:undefined;});b.onLoad({filter:/.*/,namespace:'stub'},a=>({contents:mocks[a.path],loader:'ts',resolveDir:path.resolve('src/core/agentRuntime')}));}}]});
- const m={exports:{}};new Function('module','exports','require',r.outputFiles[0].text)(m,m.exports,require);return m.exports;
+ const m={exports:{}};new Function('module','exports','require','withAgentSignatureMock',r.outputFiles[0].text)(m,m.exports,require,withAgentSignatureMock);return m.exports;
 }
 const api=await bundle(`export * from './src/core/agentRuntime/rework.ts';export * from './src/core/agentRuntime/goalQuality.ts';export * from './src/core/agentRuntime/goalDecisionSchema.ts';export * from './src/core/services/codexOutputSchema.ts';export * from './src/core/agentRuntime/fingerprint.ts';`);
 const image='data:image/png;base64,AAAA',data={prompt:'老年店主，窗台摊开的书',results:['旧候选',image],picked:1};
 const edit={outputFingerprint:'output',currentOutputFingerprint:'output'};
-await check('编辑patch取当前picked图片并追加明确保形指令',()=>{
+await check('编辑patch取当前picked图片并仅发送修改原文',()=>{
  const before=structuredClone(data),p=api.agentReworkPatch('imageGen',data,'去除书页文字',undefined,undefined,edit);
- assert.equal(p.imageOperation,'edit');assert.deepEqual(p.referenceImages,[image]);assert(p.prompt.startsWith(data.prompt+'\n本轮局部修改（优先于原要求中的冲突部分）：'));assert.match(p.prompt,/以参考图为底，只改/);assert.match(p.prompt,/去除书页文字/);assert.match(p.prompt,/构图|人物/);assert.match(p.prompt,/画幅/);assert.deepEqual(data,before);
+ assert.equal(p.imageOperation,'edit');assert.deepEqual(p.referenceImages,[image]);assert.equal(p.prompt,'去除书页文字');assert.equal(p.promptModification,undefined);assert.equal(p.generationPrompt,data.prompt);assert(!p.prompt.includes(data.prompt));assert.deepEqual(data,before);
 });
-await check('非编辑patch逐字保持原行为，其它kind忽略图片编辑选项',()=>{
- for(const [kind,key]of [['imageGen','prompt'],['videoGen','prompt'],['llmText','custom'],['prompt','text'],['note','text']]){const d={[key]:'原稿'};assert.deepEqual(api.agentReworkPatch(kind,d,' 修改 '),{[key]:'原稿\n本轮局部修改（优先于原要求中的冲突部分）：修改'});if(kind!=='imageGen')assert.deepEqual(api.agentReworkPatch(kind,d,' 修改 ',undefined,undefined,edit),api.agentReworkPatch(kind,d,' 修改 '));}
+await check('非编辑保留原稿与最新修改，其它kind忽略图片编辑选项',()=>{
+ for(const [kind,key]of [['imageGen','prompt'],['videoGen','prompt'],['llmText','custom'],['prompt','text'],['note','text']]){const d={[key]:'原稿'};assert.deepEqual(api.agentReworkPatch(kind,d,' 修改 '),kind==='imageGen'||kind==='videoGen'?{prompt:'原稿',promptModification:'修改'}:{[key]:'原稿\n修改：修改'});if(kind!=='imageGen')assert.deepEqual(api.agentReworkPatch(kind,d,' 修改 ',undefined,undefined,edit),api.agentReworkPatch(kind,d,' 修改 '));}
  assert.deepEqual(api.agentReworkPatch('imageGen',data,'  ',undefined,undefined,edit),{});
 });
 await check('输出指纹不符/缺失或picked无效时回退原patch并报告原因',()=>{
@@ -64,7 +65,8 @@ await check('rework schema的fixScope可选，经strict适配与传输清洗通�
 });
 // 从原runner抽取完整执行函数；只替换模型、落库和UI边界。
 const runnerDecl=await decl('src/core/runner.ts',['nodeOutput','collectUpstream','collectUpstreamParts','collectImageRefsFor','rawImagePrompt','runImageGen']);
-const runnerHost=`let state;export const setState=s=>state=s;
+const runnerHost=`import {isMockCard} from './mockProviderPolicy';
+let state;export const setState=s=>state=s;
 const useBoard={getState:()=>state.board},orderedInEdges=(id,nodes,edges)=>edges.filter(e=>e.target===id),nodeTitle=n=>n.id,scenePromptInputs=()=>({});
 const outPortType=()=> 'image',imageSrcOf=n=>n.data.src,imageLabelOf=n=>n.id,isSizeDirective=()=>false,brandPrompt=()=>{throw Error('编辑不得扩写品牌词')},localizePrompt=()=>{throw Error('编辑不得翻译')},resolveAtRefs=s=>s,creativityPhrase=()=>{throw Error('编辑不得加创意度')};
 const upd=(id,p)=>Object.assign(state.board.nodes.find(n=>n.id===id).data,p),toast=()=>{},resolveModelCard=()=>state.card,budgetGate=()=>({}),estimateCost=()=>0,taskSignal=()=>new AbortController().signal;
@@ -87,6 +89,8 @@ const runtimeCode=await decl('src/core/agentRuntime/runtime.ts',['reworkAgentTas
 const bridgeCode=await decl('src/core/agentRuntime/bridge.ts',['outputKeys','agentTaskNode','agentTaskSignature','agentTaskOutputFingerprint','agentOutputDataFingerprint']);
 // 抽取函数的相对动态依赖仍按原 Runtime 所在目录解析，保留真实来源检查。
 const runtime=await bundle(`import {isAgentMultiStage,agentTaskNodeKind} from './multiStepPolicy.ts';import {AGENT_DERIVED_OUTPUT_KEYS as derivedOutputKeys,isAgentDerivedKind,assertAgentDerivedFactorTarget,AGENT_DERIVED_FIELDS,validateAgentDerivedData,resolveAgentEnhanceTarget,assertAgentSeedvrAvailable} from './derivedTask';import {agentReworkPatch} from './rework.ts';import {agentFingerprint} from './fingerprint.ts';import {isAgentTaskDispositionProtected} from './taskDisposition.ts';
+${actualAgentImageModelGuardsSource()}
+const {freezeAgentModel}=createAgentImageModelGuards({exactAgentModel:()=>({id:'original',name:'原静态图片模型',model:'fixture-static-image',protocol:'openai'})});
 ${await decl('src/core/agentRuntime/plan.ts',['affectedAgentTasks'])}
 ${runtimeCode}
 ${bridgeCode}
@@ -109,7 +113,7 @@ await check('有上游图片则local回退原重画，并记录显式上游优�
   q.board.nodes.push(upstream);q.board.edges.push({source:grouped?'group':'up',target:'node'});
   const beforeNodes=structuredClone(q.board.nodes),beforeEdges=structuredClone(q.board.edges),old=structuredClone(q.run);
   await rework(q,'local');
-  assert.notEqual(node.data.imageOperation,'edit');assert.equal(node.data.prompt,data.prompt+'\n本轮局部修改（优先于原要求中的冲突部分）：去除书页文字');
+  assert.notEqual(node.data.imageOperation,'edit');assert.equal(node.data.prompt,data.prompt);assert.equal(node.data.promptModification,'去除书页文字');
   assert.match(q.run.events.at(-1).message,/存在上游图片输入.*显式上游图优先.*回退原重画/);
   if(previousEdit){assert.equal(node.data.imageOperation,'generate');assert.deepEqual(node.data.referenceImages,[]);}
   assert.deepEqual(runner.collectUpstream('node').images,[image]);assert.deepEqual(q.board.nodes.slice(1),beforeNodes.slice(1));assert.deepEqual(q.board.edges,beforeEdges);assert.deepEqual(q.run.tasks[0].attempts,old.tasks[0].attempts);assert.deepEqual(q.run.limits,old.limits);
@@ -132,9 +136,9 @@ await check('原Runtime指纹变化时回退并在原repair事件记录原因',a
 await check('编辑后的下一轮recompose或来源失配明确清除旧编辑模式和参考图',async()=>{
  for(const scope of ['local','recompose',undefined]){const q=runtimeFixture();await rework(q,'local');q.run.tasks[0].status='needs_review';await rework(q,scope);assert.equal(q.board.nodes[0].data.imageOperation,'generate');assert.deepEqual(q.board.nodes[0].data.referenceImages,[]);}
 });
-await check('旧无范围返工保持原prompt逐字，local不作用于文字任务',async()=>{
- const q=runtimeFixture();await rework(q,undefined);assert.deepEqual(q.board.nodes[0].data,{...data,status:'done',prompt:data.prompt+'\n本轮局部修改（优先于原要求中的冲突部分）：去除书页文字'});
- const t=runtimeFixture();t.run.tasks[0].kind=t.board.nodes[0].type='prompt';t.board.nodes[0].data={text:'原文字'};await rework(t,'local');assert.equal(t.board.nodes[0].data.text,'原文字\n本轮局部修改（优先于原要求中的冲突部分）：去除书页文字');assert.equal(t.board.nodes[0].data.referenceImages,undefined);
+await check('无范围返工保留原prompt与独立修改，local不作用于文字任务',async()=>{
+ const q=runtimeFixture();await rework(q,undefined);assert.deepEqual(q.board.nodes[0].data,{...data,status:'done',promptModification:'去除书页文字'});
+ const t=runtimeFixture();t.run.tasks[0].kind=t.board.nodes[0].type='prompt';t.board.nodes[0].data={text:'原文字'};await rework(t,'local');assert.equal(t.board.nodes[0].data.text,'原文字\n修改：去除书页文字');assert.equal(t.board.nodes[0].data.referenceImages,undefined);
 });
 const codex=await bundle(await decl('src/core/codexBridge.ts',['codexGenerate'])+`
 let calls=[];export const requests=()=>calls;const isTauri=true,uid=()=> 'qa-task',codexExecutable=async()=> '',toDataUrl=async src=>{if(!src.startsWith('data:image/'))throw Error('禁止文件/网络读取');return src;};class Channel{};
@@ -144,7 +148,7 @@ await check('真实Codex桥请求operation=edit、refs为上一版且强制新�
  await codex.codexGenerate({operation:'edit',prompt:'去字',refImages:[image],newConversation:false,n:1});assert.equal(codex.requests().length,1);assert.equal(codex.requests()[0].operation,'edit');assert.deepEqual(codex.requests()[0].refs,[image]);assert.equal(codex.requests()[0].newConversation,true);
 });
 // 复用原Host回归的外部端口桩与合法夹具，仍运行本工作区实际生命周期实现。
-const harness=await bundle("import {withAgentSignatureMock} from './scripts/qa/agent-test-support.mjs';\n"+(await decl('scripts/test-agent-goal-lifecycle-host.mjs',['mocks']))+'\nexport {mocks};');
+const harness=await bundle((await decl('scripts/test-agent-goal-lifecycle-host.mjs',['mocks']))+'\nexport {mocks};');
 const lifecycleMocks=Object.fromEntries(Object.entries(harness.mocks).map(([k,v])=>[path.resolve('src/core/agentRuntime',k),v]));
 // 本返工专项只核验原图片生命周期；新音频与人工文件检查不是本用例执行边界。
 lifecycleMocks[path.resolve('src/core/agentRuntime/derivedNodeHost')]='export const readAgentNewDerivedFacts=async()=>{throw Error("本测试未开放音频或人工编辑文件检查")};';

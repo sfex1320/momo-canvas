@@ -48,6 +48,7 @@ try {
   });
   await page.locator('.ag-run-details > summary').click();
   await page.getByText('未放大：输出与原图同尺寸', { exact: false }).first().waitFor();
+  await page.locator('.ag-run-technical > summary').click();
   await page.getByText('该任务产物是图片，没有正文', { exact: false }).first().waitFor();
   assert.equal(proof.failedUpscale.passed, false); assert.equal(proof.reader.kind, 'blocked'); assert.equal(proof.phase, 'waiting_user');
   assert.equal(await page.getByRole('button', { name: '继续免费放大到4K', exact: true }).count(), 1);

@@ -1,8 +1,11 @@
+import { isAgentImageSentParameters } from "../services/imageRequestOptions";
 import { isAgentImageRequestTask } from "./derivedCapabilities/index";
 import { isAgentMultiStage } from './multiStepPolicy';
+import { AGENT_CALL_LIMIT_ERROR } from './callLimitPolicy';
+import { isDefiniteImageRequestRejection } from '../imageRequestOutcome';
 import type { AgentImageRequestReceipt, AgentRuntimeRun, AgentRuntimeTask, AgentTaskAttempt } from "../types";
 
-const fields = new Set(["schemaVersion", "id", "runId", "boardId", "taskId", "nodeId", "attemptId", "revision", "sequence", "protocol", "requestSha256", "requestedImages", "startedAt", "estimatedCost", "status", "respondedAt", "finishedAt", "outputCount", "assetIds", "errorCode", "providerTaskIds", "providerAcceptedAt", "responseComplete"]);
+const fields = new Set(["schemaVersion", "id", "runId", "boardId", "taskId", "nodeId", "attemptId", "revision", "sequence", "protocol", "requestSha256", "requestedImages", "startedAt", "estimatedCost", "status", "respondedAt", "finishedAt", "outputCount", "assetIds", "errorCode", "providerTaskIds", "providerAcceptedAt", "responseComplete", "sentParameters"]);
 const errorCodes = new Set(["request-error", "canceled", "persistence-error", "interrupted", "provider-rejected"]);
 const need = (value: unknown, message: string): void => { if (!value) throw Error("图片请求账本：" + message); };
 const id = (value: unknown) => typeof value === "string" && !!value.trim() && value.length <= 256 && !/[\u0000-\u001f]/u.test(value);
@@ -14,13 +17,14 @@ const canonical = (value: unknown): string => JSON.stringify(value, (_key, v) =>
 type AgentBudgetRun = Pick<AgentRuntimeRun, "tasks"> & { planningCalls?: number; goalSupervisor?: { receipts: Array<{ estimatedCost: number | null }> }; goalLifecycle?: { reviews: Array<{ model: string; estimatedCost: number | null }> } };
 const lifecycleModelReviews = (run: AgentBudgetRun) => (run.goalLifecycle?.reviews ?? []).filter(r => r.model !== "local-evidence");
 /** 第一笔子请求替代父占位；未知意图继续占用预算，不因重开退还。 */
-export const agentCallsWithImageRequests = (run: AgentBudgetRun) => (run.planningCalls ?? 0) + lifecycleModelReviews(run).length + run.tasks.reduce((sum, task) => sum + task.attempts.reduce((n, attempt) => n + Math.max(1, attempt.imageRequests?.length ?? 0) + (attempt.regionRequest ? 1 : 0) + (attempt.contentReviews?.length ?? 0), 0), 0);
+export const agentCallsWithImageRequests = (run: AgentBudgetRun) => (run.planningCalls ?? 0) + lifecycleModelReviews(run).length + run.tasks.reduce((sum, task) => sum + task.attempts.reduce((n, attempt) => n + Math.max(1, attempt.imageRequests?.length ?? 0, attempt.svgDrawCalls ?? 0) + (attempt.regionRequest ? 1 : 0) + (attempt.contentReviews?.length ?? 0), 0), 0);
 /** 统一执行、总控与媒体质检成本；每种实际请求只计一次，不把父预留与子项叠加。 */
 export const agentCostWithImageRequests = (run: AgentBudgetRun) => (run.goalSupervisor?.receipts ?? []).reduce((n, r) => n + (r.estimatedCost ?? 0), 0) + lifecycleModelReviews(run).reduce((n, r) => n + (r.estimatedCost ?? 0), 0) + run.tasks.reduce((sum, task) => sum + task.attempts.reduce((n, attempt) => n + Math.max(attempt.estimatedCost ?? 0, (attempt.imageRequests ?? []).reduce((c, request) => c + (request.estimatedCost ?? 0), 0)) + (attempt.regionRequest?.estimatedCost ?? 0) + (attempt.contentReviews ?? []).reduce((c, review) => c + (review.estimatedCost ?? 0), 0), 0), 0);
 
 export function validateAgentImageRequests(runs: AgentRuntimeRun[]): void {
   const used = new Set<string>();
   for (const run of runs) for (const task of run.tasks) for (const attempt of task.attempts) {
+    if (attempt.svgDrawCalls !== undefined) need(task.kind === "svgDraw" && integer(attempt.svgDrawCalls, 1, 2), "矢量绘制请求次数无效");
     if (attempt.imageRequests === undefined) continue;
     if (attempt.imageRequestCount !== undefined) need(isAgentMultiStage(task.kind) && integer(attempt.imageRequestCount, 0, 16), "多阶段图片请求上限无效");
     const requests = attempt.imageRequests, assets = new Set<string>(), providerIds = new Set<string>();
@@ -30,7 +34,8 @@ export function validateAgentImageRequests(runs: AgentRuntimeRun[]): void {
       need(request.schemaVersion === 1 && id(request.id) && !used.has(request.id), "版本或请求ID无效/重复"); used.add(request.id);
       need(request.runId === run.id && request.boardId === run.boardId && request.taskId === task.id && request.nodeId === task.nodeId && request.attemptId === attempt.id, "请求不属于原run/task/node/attempt");
       need(integer(request.revision, 1, run.revision) && request.sequence === index + 1, "原修订或连续请求序号不符");
-      need(typeof request.protocol === "string" && /^(?:openai|gemini|codex|custom:[A-Za-z0-9_-]{1,80})$/u.test(request.protocol) && typeof request.requestSha256 === "string" && /^[a-f0-9]{64}$/u.test(request.requestSha256) && integer(request.requestedImages, 1, 16), "实际协议/请求SHA或图片数量无效");
+      need(typeof request.protocol === "string" && /^(?:openai|gemini|codex|mock|custom:[A-Za-z0-9_-]{1,80})$/u.test(request.protocol) && typeof request.requestSha256 === "string" && /^[a-f0-9]{64}$/u.test(request.requestSha256) && integer(request.requestedImages, 1, 16), "实际协议/请求SHA或图片数量无效");
+      need(request.sentParameters === undefined || isAgentImageSentParameters(request.sentParameters), "实际提交参数含未授权字段或值无效");
       need(request.estimatedCost === null || typeof request.estimatedCost === "number" && Number.isFinite(request.estimatedCost) && request.estimatedCost >= 0, "请求成本预留无效");
       need(time(request.startedAt) && ["submitted", "receiving", "received", "done", "unknown", "failed"].includes(request.status), "请求时间/状态无效");
       need(request.respondedAt === undefined || time(request.respondedAt), "响应时间无效");
@@ -50,6 +55,7 @@ export function validateAgentImageRequests(runs: AgentRuntimeRun[]): void {
       if (request.status === 'received' || request.status === 'done') need(request.responseComplete !== false, '尚未收齐全部任务响应不能标最终响应');
       if (["done", "unknown", "failed"].includes(request.status)) need(request.finishedAt !== undefined, "终态缺结束时间");
       if (["unknown", "failed"].includes(request.status)) need(request.errorCode !== undefined, "未知/失败缺分类");
+      if (request.status === 'failed' && request.errorCode === 'provider-rejected') need(request.providerTaskIds === undefined && request.providerAcceptedAt === undefined && request.respondedAt === undefined && request.outputCount === undefined && request.responseComplete === undefined && request.assetIds === undefined, '同步未受理的拒绝不能包含已接收任务或结果');
       if (request.assetIds !== undefined) {
         need(Array.isArray(request.assetIds) && request.assetIds.length <= 256 && request.assetIds.every(id) && new Set(request.assetIds).size === request.assetIds.length && request.outputCount !== undefined && request.assetIds.length <= request.outputCount, "产物资产归属/数量无效");
         for (const assetId of request.assetIds) { need(!assets.has(assetId), "不同实际请求不能认领同一资产项"); assets.add(assetId); }
@@ -101,15 +107,16 @@ function replace(run: AgentRuntimeRun, task: AgentRuntimeTask, attempt: AgentTas
   const next = { ...run, tasks: run.tasks.map(t => t.id !== task.id ? t : { ...t, attempts: t.attempts.map(a => a.id !== attempt.id ? a : { ...a, imageRequests: requests }) }) };
   validateAgentImageRequests([next]); return next;
 }
-export function appendAgentImageRequest(run: AgentRuntimeRun, taskId: string, attemptId: string, request: Pick<AgentImageRequestReceipt, "protocol" | "requestSha256" | "requestedImages" | "estimatedCost">, requestId: string, now = Date.now()): AgentRuntimeRun {
+export function appendAgentImageRequest(run: AgentRuntimeRun, taskId: string, attemptId: string, request: Pick<AgentImageRequestReceipt, "protocol" | "requestSha256" | "requestedImages" | "estimatedCost" | "sentParameters">, requestId: string, now = Date.now()): AgentRuntimeRun {
   const { task, attempt } = owner(run, taskId, attemptId), old = attempt.imageRequests ?? [], multi = isAgentMultiStage(task.kind), count = Number(multi ? attempt.imageRequestCount : task.kind === "imageGen" ? task.data.count ?? 1 : 1);
   need(run.status === "running" && run.authorization?.revision === run.revision && task.status === "running" && task.attempts[task.attempts.length - 1]?.id === attemptId && attempt.status === "submitted", "原提交授权/当前attempt已变化，未发新请求");
   need(!old.length || old[old.length - 1].status === "done", "前一请求未知或图库尚未完成，保留待核对，禁止下一提交");
   need(integer(count, 1, 16) && request.requestedImages === (multi || request.protocol === "gemini" ? 1 : count) && old.length < (multi || request.protocol === "gemini" ? count : 1) && old.every(r => r.protocol === request.protocol), "实际提交数量/协议超出冻结计划");
   need(request.estimatedCost !== null || request.protocol === "codex" && multi || run.limits.allowUnknownCost, "费用未知，未创建请求意图");
-  const receipt: AgentImageRequestReceipt = { schemaVersion: 1, id: requestId, runId: run.id, boardId: run.boardId, taskId, nodeId: task.nodeId, attemptId, revision: run.revision, sequence: old.length + 1, protocol: request.protocol, requestSha256: request.requestSha256, requestedImages: request.requestedImages, estimatedCost: request.estimatedCost, startedAt: now, status: "submitted" };
+  const receipt: AgentImageRequestReceipt = { schemaVersion: 1, id: requestId, runId: run.id, boardId: run.boardId, taskId, nodeId: task.nodeId, attemptId, revision: run.revision, sequence: old.length + 1, protocol: request.protocol, requestSha256: request.requestSha256, requestedImages: request.requestedImages, ...(request.sentParameters !== undefined ? { sentParameters: structuredClone(request.sentParameters) } : {}), estimatedCost: request.estimatedCost, startedAt: now, status: "submitted" };
   const next = replace(run, task, attempt, [...old, receipt]);
-  need(Number.isSafeInteger(run.limits.maxCalls) && run.limits.maxCalls > 0 && agentCallsWithImageRequests(next) <= run.limits.maxCalls && Number.isFinite(run.limits.maxCost) && run.limits.maxCost >= 0 && agentCostWithImageRequests(next) <= run.limits.maxCost + 1e-8, "达到原调用或费用预算上限，未创建新请求");
+  need(Number.isSafeInteger(run.limits.maxCalls) && run.limits.maxCalls > 0 && agentCallsWithImageRequests(next) <= run.limits.maxCalls, AGENT_CALL_LIMIT_ERROR);
+  need(Number.isFinite(run.limits.maxCost) && run.limits.maxCost >= 0 && agentCostWithImageRequests(next) <= run.limits.maxCost + 1e-8, "达到原费用预算上限，未创建新请求");
   return next;
 }
 function update(run: AgentRuntimeRun, taskId: string, attemptId: string, requestId: string, fn: (request: AgentImageRequestReceipt) => AgentImageRequestReceipt): AgentRuntimeRun {
@@ -122,8 +129,12 @@ export function recordAgentImageResponse(run: AgentRuntimeRun, taskId: string, a
 export function registerAgentImageRequestAssets(run: AgentRuntimeRun, taskId: string, attemptId: string, requestId: string, assetIds: string[], now = Date.now()): AgentRuntimeRun {
   return update(run, taskId, attemptId, requestId, r => { need(r.status === "receiving" || r.status === "received" || r.status === "done", "原请求尚无已知响应，不能认领图库结果"); const prior = r.assetIds ?? []; need(prior.every((value, i) => assetIds[i] === value), "已知资产不可删除或换序"); if (r.status === "done") { need(canonical(prior) === canonical(assetIds), "原完成资产不可替换"); return r; } return { ...r, assetIds: [...assetIds], status: r.status === "received" && assetIds.length === r.outputCount ? "done" : r.status, ...(r.status === "received" && assetIds.length === r.outputCount ? { finishedAt: now } : {}) }; });
 }
-export function failAgentImageRequest(run: AgentRuntimeRun, taskId: string, attemptId: string, requestId: string, errorCode: NonNullable<AgentImageRequestReceipt["errorCode"]>, now = Date.now()): AgentRuntimeRun {
-  return update(run, taskId, attemptId, requestId, r => ["done", "failed", "unknown"].includes(r.status) ? r : { ...r, status: errorCode === "provider-rejected" ? "failed" : "unknown", errorCode, finishedAt: now });
+export function failAgentImageRequest(run: AgentRuntimeRun, taskId: string, attemptId: string, requestId: string, errorCode: NonNullable<AgentImageRequestReceipt["errorCode"]>, now = Date.now(), error?: unknown): AgentRuntimeRun {
+  return update(run, taskId, attemptId, requestId, r => {
+    if (["done", "failed", "unknown"].includes(r.status)) return r;
+    const rejected = errorCode === 'provider-rejected' && isDefiniteImageRequestRejection(error) && r.status === 'submitted' && r.providerTaskIds === undefined && r.respondedAt === undefined && r.outputCount === undefined && r.responseComplete === undefined && r.assetIds === undefined;
+    return { ...r, status: rejected ? 'failed' : 'unknown', errorCode: errorCode === 'provider-rejected' && !rejected ? 'request-error' : errorCode, finishedAt: now };
+  });
 }
 
 /** 接收完整远端任务集合仅关联原POST，不创建或补发任何任务。 */

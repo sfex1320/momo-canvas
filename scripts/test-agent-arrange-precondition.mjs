@@ -100,9 +100,9 @@ await check('新signal旧句柄经真实宿主映射blocked而非unknown',async(
   const r=await unchanged(x,()=>x.hostExec({operation:'apply',handle},signal));assert.equal(r.kind,'blocked');assert.match(r.reason,/工具前置条件未满足，未执行/);
 });
 async function semantic(options={}){
-  const x=fresh(options),{run,state}=x,src='data:image/png;base64,AAAA';run.goal='分区：目标、实际作品、复用素材、交付';
+  const x=fresh(options),{run,state}=x,src='data:image/png;base64,AAAA';run.goal='分区：目标、实际作品、复用素材、交付';run.applied=true;run.revision=1;
   state.board.nodes[1].type='imageGen';state.board.nodes[1].data={status:'idle',results:[src]};const output=api.agentFingerprint({results:[src]});
-  run.tasks=[{id:'goal',nodeId:'a',kind:'prompt',status:'succeeded',dependsOn:[],attempts:[]},{id:'work',nodeId:'b',kind:'imageGen',status:'succeeded',dependsOn:['goal'],outputFingerprint:output,outputAssetIds:['asset'],quality:[],attempts:[{id:'done',status:'done',outputFingerprint:output,assetIds:['asset']}]}];
+  run.tasks=[{id:'goal',nodeId:'a',kind:'prompt',status:'succeeded',dependsOn:[],attempts:[],quality:[],outputAssetIds:[]},{id:'work',nodeId:'b',kind:'imageGen',status:'succeeded',dependsOn:['goal'],outputFingerprint:output,outputAssetIds:['asset'],quality:[],attempts:[{id:'done',status:'done',outputFingerprint:output,assetIds:['asset']}]}];
   state.board.nodes.push({id:run.id+'_quality',type:'note',position:{x:0,y:0},data:{name:'Agent 质量与交付报告',text:`报告快照：任务 ${run.id}；测试`}});
   const asset={id:'reuse',kind:'image',path:'G:/fixture.png',source:'import',name:'已有素材',createdAt:1,boardId:run.boardId},node={id:'reuse',type:'image',position:{x:0,y:0},data:{status:'idle',src,workbenchAssetId:'reuse'}};
   state.board.nodes.push(node);const receipt=await api.createReusedAssetReceipt(asset,node,run.boardId,run.conversationId,false),result={kind:'done',data:{receipt}};

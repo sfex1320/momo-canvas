@@ -29,7 +29,7 @@ export type DerivedCapability = {
   execute: (context: DerivedExecutionContext) => Promise<void>;
   outputChecks: (data: Record<string, unknown>, actual: AgentDerivedOutputFacts) => AgentQualityCheck[];
   requiredChecks: string[]; requiredChecksFor?: (data: Record<string, unknown>, mode?: AgentValidationMode) => string[];
-  engines: string[]; maxOutputs: number; maxEvidenceAssets?: number; outputKind: 'image' | 'vector' | 'video' | 'audio';
+  engines: string[]; maxOutputs: number; maxEvidenceAssets?: number; outputKind: 'image' | 'vector' | 'video' | 'audio' | 'other';
   purpose: string; assetName: string; sectionPattern: RegExp; sectionPatternFor?: (data: Record<string, unknown>) => RegExp;
 };
 

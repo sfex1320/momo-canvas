@@ -6,6 +6,7 @@
 import { create } from "zustand";
 import { loadJSON, saveJSON } from "../persist";
 import { estimateCost } from "../pricing";
+import { isMockCard, MOCK_PROVIDER_ID } from "../mockProviderPolicy";
 import type { ModelCard } from "../types";
 
 export type UsageRow = {
@@ -92,7 +93,8 @@ export const useUsage = create<UsageState>((set, get) => ({
     cur.inTok += opts.inTok ?? 0;
     cur.outTok += opts.outTok ?? 0;
     // 失败的调用也记账但不计花费（多数失败不计费；个别计费的差额可接受，看板会单列 fails）
-    if (opts.ok) cur.estCost += estimateCost(card.model, opts);
+    if (isMockCard(card)) cur.estCost = 0;
+    else if (opts.ok) cur.estCost += estimateCost(card.model, opts, card);
     if (opts.durMs) {
       cur.durs.push(opts.durMs);
       if (cur.durs.length > 30) cur.durs.shift();
@@ -105,7 +107,7 @@ export const useUsage = create<UsageState>((set, get) => ({
   todayCost: () => {
     const today = dayKey();
     let sum = 0;
-    for (const [k, v] of Object.entries(get().rows)) if (k.startsWith(today)) sum += v.estCost;
+    for (const [k, v] of Object.entries(get().rows)) if (k.startsWith(today) && k.split("|")[1] !== MOCK_PROVIDER_ID) sum += v.estCost;
     return Math.round(sum * 10000) / 10000;
   },
 
@@ -117,10 +119,11 @@ export const useUsage = create<UsageState>((set, get) => ({
       const day = k.slice(0, 10);
       if (day < cutoff) continue;
       const d = (byDay[day] ??= { cost: 0, calls: 0, fails: 0 });
-      d.cost += v.estCost;
+      const cost = k.split("|")[1] === MOCK_PROVIDER_ID ? 0 : v.estCost;
+      d.cost += cost;
       d.calls += v.calls;
       d.fails += v.fails;
-      total += v.estCost;
+      total += cost;
     }
     const rows = Object.entries(byDay)
       .map(([day, v]) => ({ day, cost: Math.round(v.cost * 10000) / 10000, calls: v.calls, fails: v.fails }))

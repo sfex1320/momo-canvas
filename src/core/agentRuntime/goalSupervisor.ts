@@ -1,4 +1,5 @@
 import { AGENT_DERIVED_TASK_CONTEXT } from "./derivedTask";
+import { agentCallLimitMessage, agentCostLimitMessage, agentCallLimitPending, pauseAgentCallLimit, pauseAgentCostLimit } from './callLimits';
 import { fitAgentGoalContext, agentGoalContextTextSources, expandAgentGoalEvidenceView, sameAgentGoalEvidence } from "./goalContext";
 import {resolveAgentGoalDeliveryEvidence,type GoalDeliveryEvidencePacket,type GoalDeliveryEvidenceDecision} from './goalDeliveryEvidence';
 import {hasUnfinishedAgentGoalDelivery,preserveUnfinishedAgentGoalDelivery} from './goalDeliveryProtocol';
@@ -18,6 +19,7 @@ import { agentGoalReworkEligible } from './goalReworkEligibility';
 import {agentAutomaticBatchScope} from './executionScope';
 import { getCapability, type ExecOutcome } from "../capability";
 import type { AgentReworkFixScope } from './rework';
+import { agentTextDeliverableRequirements, agentTextDeliverableTaskIds } from './textDeliverables';
 
 export type AgentGoalDecision =
   | { action: "continue"; summary: string }
@@ -29,6 +31,8 @@ export type AgentGoalDecision =
   | { action: "complete"; summary: string; coverage: AgentGoalCoverage[] };
 
 export type AgentGoalSupervisorPorts = {
+  estimateCost?: (run: AgentRuntimeRun) => import('../types').AgentCostLimitEstimate;
+  estimateCalls?: (run: AgentRuntimeRun) => import('../types').AgentCallLimitEstimate;
   get: () => AgentRuntimeRun;
   change: (update: (run: AgentRuntimeRun) => AgentRuntimeRun) => Promise<void>;
   model: () => { key: string; signature: string; estimatedCost: number | null };
@@ -105,6 +109,10 @@ export function agentGoalObservation(run: AgentRuntimeRun) {
   const rejected = [...g.receipts].reverse().find(r => { if (r.status !== 'invalid' || !r.error) return false; try { let value: unknown; try { value = JSON.parse(r.responseText ?? ''); } catch { const match = (r.responseText ?? '').match(/\{[\s\S]*\}/); if (!match) return false; value = JSON.parse(match[0]); } return !!value && typeof value === 'object' && !Array.isArray(value) && (value as Record<string, unknown>).action === 'complete'; } catch { return false; } });
   return { progressSummary: run.summary, budget: { originalLimits: run.limits, maxRounds: g.maxRounds, callsUsed: calls(run), costUsed: taskCost(run), elapsedMs: run.elapsedMs ?? 0 },
     ...(failures.length ? { lastFailure: failures[0] } : {}), ...(rejected ? { lastDeliveryRejection: { receiptId: rejected.id, round: rejected.round, error: rejected.error } } : {}),
+    textDeliverableCoverage: agentTextDeliverableRequirements(g.originalUserGoal ?? g.originalGoal, run.questions.filter(q => q.answer).map(q => q.answer!)).map(requirement => {
+      const taskIds = agentTextDeliverableTaskIds(requirement, run.tasks.filter(t => !isAgentTaskDisposed(run, t.id)), run.goal);
+      return { ...requirement, taskIds, producedTaskIds: taskIds.filter(id => { const task = run.tasks.find(t => t.id === id)!; return task.status === 'succeeded' && !!task.attempts[task.attempts.length - 1]?.textOutput?.trim(); }), missing: !taskIds.length };
+    }),
     pendingQuestions: run.questions.filter(q => !q.answer), runId:run.id,boardId:run.boardId,conversationId:run.conversationId,taskDisposition:agentTaskDispositionObservation(run), originalGoal: run.goal, deliverables: goalOf(run).deliverables, manifestFrozen: !!goalOf(run).manifestFrozen, question: goalOf(run).question, round: goalOf(run).round,
     decisionFeedback: decisionFeedback(run), derivedTaskKinds: AGENT_DERIVED_TASK_CONTEXT,
     answeredQuestions: run.questions.filter(q => q.answer),
@@ -118,6 +126,7 @@ export function agentGoalObservation(run: AgentRuntimeRun) {
 
 const SYSTEM = `MOMO_GOAL_DECISION_PROTOCOL:2
 你是Momo同一持久创作目标的总控。每批真实DAG执行后，依据原始目标、交付清单、真实任务产物与错误决定下一步。
+生图和视频prompt只写主体、动作、场景、构图、光线与风格，单张或视频最多600字、模板scene最多1200字；预算、次数、重试、超时、内部编号与模型参数放任务字段。字由本地配。imageGen/videoGen二选一：prompt留空读取干净的文字上游；或填写完整prompt且不连文字上游，填了就不读上游。单一创意模板可完成时直接追加creativePreset，表情包选ai-sticker9等真实模板，expressions与captions分别填表情和本地文案，不先建brief或逐张生成；只为独立文字产物创建文字任务。
 wait.question必须填写布尔requirementChange：仅重试、授权、时机、额度或是否继续等操作确认填false，回答补充或改变创作要求填true。
 wait.question.options经全半角、空白与大小写规范化后必须各不相同，重复会被本地拒绝并要求重发。
 若本轮request.deliveryEvidence.schemaVersion=1，complete须输出evidenceSchemaVersion:1、原evidenceFingerprint和以全部requiredIds作键的assessments；每项仅candidateIds、verdict(supported|unverified|ambiguous)、reason，不能手写taskIds/toolReceiptIds。候选与旧PASS不等于本项内容支持，不确定就明确unverified或ambiguous；程序会映射真实来源并继续原最终验收。没有本轮证据包时仍按旧coverage格式。
@@ -129,6 +138,7 @@ decisionFeedback.source=persisted-tool-failure表示决定已经采用，但fail
 _momoCapabilityView说明能力按目标展开；detail=index仅含种类、用途、字段名和费用类别。需要完整参数说明时用普通只读工具goal.read_capability，args仅{"kind":"任务种类或工具ID"}；成功结果在工具回执和下一轮视图中展示。索引不能替代完整schema，未知字段仍拒绝。sourceImageSizes是程序从实际图片像素读取的w/h，不能用节点显示宽高或猜测倍率；用户要求4K时使用target:"4k"（长边3840），factor须按实际源尺寸达到要求。
 过程类要求（调度子代理、实时呈现、执行先后）以deliveryEvidence.process中真实任务角色agentRole、完成时间finishedAt与landedOnCanvas为证据；评估时引用相关产物候选（goal/delivery行可用creative/media/reuse/derived），不要因“过程无法独立证明”判unverified；若process显示未落画布或角色缺失才判unverified。
 enhanceLocal（免费本地/矢量放大，SeedVR2须本机在线且队列空闲）与vectorize（免费智能矢量）可作为append的新kind；只接唯一图片任务dependsOn或已有图片节点inputs。放大data.target="4k"或data.factor=2，engine=local/vector/seedvr，禁止model付费重绘；vectorize沿taskSchema参数。derived候选以本地确定性checks、尺寸与SVG对象/回评作为派生交付证据，不追加视觉审核。
+textDeliverableCoverage列出原话明确要求的文字成品；missing=true或producedTaskIds为空时先追加或继续实际文字创作，不能用插图描述替代故事。media候选的advisory标记仅是无法客观确认的审美喜好，保留说明即可，不因该项暂停或追加用户确认。
 media候选附带的生命周期视觉审核是对实际产物的独立检查，可据其findings逐项判定supported；layout行以当前范围真实canvas.arrange apply回执为证据。S3在总控输出complete之后由程序自动执行字节/文件/位置核验，总控无需等待或追加核验工具；不要追加文字任务去检查图片或视频。
 原样复用已有资产须真实调用assets.search→assets.reuse；complete覆盖该要求时taskIds可为空，并填写toolReceiptIds:[reusedAssets目录中真实toolReceiptId]，不能把正文当素材。复用来源与生成任务分开，不能伪造task/attempt。布局coverage可填写taskIds:[]并引用当前范围真实canvas.arrange apply的toolReceiptId，也兼容引用真实复用toolReceiptIds后由已有apply证明布局；搜索和preview不算采用。媒体资产数量只认真实复用来源或实际生成任务，apply不能充当素材。实际排版须包含复用节点；原始full-goal、正文和delivery仍须真实创作任务，不能只引用工具或静态清单完成。
 只输出一个JSON。首轮尚未冻结manifest必须先{"action":"decompose","summary":"逐条分解完整原始需求","requirements":[{"id":"唯一新ID","title":"具体交付物","sourceText":"原文的逐字子串","kind":"text|image|video|audio|assets|layout|delivery|goal","minCount":1,"required":true,"source":"original-goal"}]}，保留既有本地要求，只追加缺少的语义要求，含种类、数量、完整性、布局、角色场景道具和明确约束，不从首批任务反推需求。
@@ -196,11 +206,20 @@ function parseDecision(raw: string, evidence?:{run:AgentRuntimeRun;frozen:GoalDe
 
 const blockedReason = (reason: string): "unknown" | "budget" | "error" => /未知/.test(reason) ? "unknown" : /预算|maxCalls|maxCost|时限|上限/.test(reason) ? "budget" : "error";
 async function stop(ports: AgentGoalSupervisorPorts, reason: string, canceled: boolean, kind: "user" | "unknown" | "budget" | "error") {
+  const eventMessage = reason === AGENT_GOAL_PENDING_RECEIPT_STOP_REASON ? '有一次操作的结果尚未确认，任务已暂停，请先查看已有结果。'
+    : /^(?:交付前准备未通过：)?(?:UNVERIFIED|programFacts)/iu.test(reason) ? '部分要求无法自动确认，请查看检查结果。' : reason;
   await ports.change(run => {
     const g = goalOf(run);
-    return closeAgentGoalContinuationWindow({ ...run, status: canceled ? "canceled" : run.status === "canceled" ? "canceled" : "needs_review", authorization: undefined,
+    const stopped: AgentRuntimeRun = { ...run, status: canceled ? "canceled" : run.status === "canceled" ? "canceled" : "needs_review", authorization: undefined,
       goalSupervisor: { ...g, phase: "stopped", autoResume: false, pauseReason: canceled ? "canceled" : kind, stopReason: reason, updatedAt: Date.now() },
-      events: [...run.events, { id: crypto.randomUUID(), at: Date.now(), type: "goal-supervisor", message: reason }].slice(-500) },reason);
+      events: [...run.events, { id: crypto.randomUUID(), at: Date.now(), type: "goal-supervisor", message: eventMessage, ...(eventMessage !== reason ? { technicalMessage: reason } : {}) }].slice(-500) };
+    if (!canceled && agentCostLimitMessage(reason) && !agentCallLimitPending(stopped)) {
+      const estimate = ports.estimateCost?.(stopped) ?? { kind: 'cost' as const, estimatedCost: taskCost(stopped), remainingCost: 0, remainingSteps: 0 };
+      const modelCost = ports.model().estimatedCost ?? 0;
+      const remainingCost = Math.max(estimate.remainingCost ?? 0, modelCost);
+      return closeAgentGoalContinuationWindow(pauseAgentCostLimit(stopped, 'budget-exhausted', { ...estimate, remainingCost, estimatedCost: taskCost(stopped) + remainingCost }), reason);
+    }
+    return closeAgentGoalContinuationWindow(!canceled && agentCallLimitMessage(reason) ? pauseAgentCallLimit(stopped, 'budget-exhausted', ports.estimateCalls?.(stopped)) : stopped, reason);
   });
 }
 
@@ -208,8 +227,17 @@ async function stop(ports: AgentGoalSupervisorPorts, reason: string, canceled: b
 export async function runAgentGoalSupervisor(ports: AgentGoalSupervisorPorts, outerSignal: AbortSignal): Promise<void> {
   if (!ports.get().goalSupervisor?.enabled) return;
   for (;;) {
+    if (agentCallLimitPending(ports.get())) return;
     if(hasUnfinishedAgentGoalDelivery(ports.get())){outerSignal.throwIfAborted();await ports.change(preserveUnfinishedAgentGoalDelivery);return;}
     if (["completed", "stopped", "waiting_user"].includes(goalOf(ports.get()).phase)) return;
+    // 先停在次数边界，不能让交付前质检把「尚未提交」写成一次失败的终态检查。
+    const boundary = ports.get();
+    if (!outerSignal.aborted && calls(boundary) >= agentGoalContinuationBounds(boundary).maxCalls
+      && !boundary.tasks.some(t => t.attempts.some(a => ['submitted', 'unknown'].includes(a.status)))
+      && !goalOf(boundary).receipts.some(r => agentGoalReceiptHasPendingResult(boundary, r))
+      && !goalOf(boundary).toolReceipts?.some(r => agentGoalToolReceiptHasPendingResult(boundary, r))) {
+      await stop(ports, '达到原maxCalls上限，未调用总控模型', false, 'budget'); return;
+    }
     if (ports.get().goalContinuationWindow?.closed||trailingInvalid(ports.get()).length >= 2) { await stop(ports, "连续两个总控决定未采用，已达到本段一次自动纠错上限，保留原回执", false, "error"); return; }
     if (ports.beforeDecision && !["completed", "stopped", "waiting_user"].includes(goalOf(ports.get()).phase)) {
       try {

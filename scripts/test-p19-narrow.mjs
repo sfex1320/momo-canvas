@@ -64,17 +64,18 @@ async function dockGeometry(label, panelSelector) {
   const value = await page.evaluate(selector => {
     const rect = element => { if (!element) return null; const r = element.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height }; };
     const dock = document.querySelector('.dock'), canvas = document.querySelector('.canvas-wrap'), panel = selector ? document.querySelector(selector) : null;
-    const bounds = rect(canvas), side = rect(panel), box = rect(dock), css = dock && getComputedStyle(dock);
-    const right = side ? Math.min(bounds.right, side.left) : bounds.right;
-    return { viewport: { width: innerWidth, height: innerHeight }, canvas: bounds, dock: box, panel: side,
+    const bounds = rect(canvas), box = rect(dock), css = dock && getComputedStyle(dock), controls = document.querySelector('.view-ctrl');
+    return { viewport: { width: innerWidth, height: innerHeight }, canvas: bounds, dock: box, panel: rect(panel), controls: rect(controls),
+      density: dock?.dataset.density, controlDensity: controls?.dataset.density, layout: document.querySelector('.workspace')?.dataset.layout,
       chips: [...document.querySelectorAll('.run-chip,.run-chips-more')].map(rect), chipsWrap: rect(document.querySelector('.run-chips')),
-      visibleWidth: css?.getPropertyValue('--dock-visible-width').trim(), gap: parseFloat(css?.getPropertyValue('--sp-2') ?? '0'),
-      centerError: box ? (box.left + box.right) / 2 - (bounds.left + right) / 2 : null };
+      gap: parseFloat(css?.getPropertyValue('--sp-2') ?? '0'), restBottom: parseFloat(css?.getPropertyValue('--dock-rest-bottom') ?? '0'),
+      borderBottom: parseFloat(getComputedStyle(canvas).borderBottomWidth),
+      itemRows: [...document.querySelectorAll('.dock-item')].map(element => Math.round(element.getBoundingClientRect().top)),
+      centerError: box ? (box.left + box.right) / 2 - (bounds.left + bounds.right) / 2 : null };
   }, panelSelector ?? null);
   layouts.push({ label, kind: 'dock', ...value }); return value;
 }
 async function settleLayout() {
-  // rAF 次数不代表真实时长；等待既有侧栏动画和坞过渡结束后再量终态。
   await page.evaluate(async () => {
     const elements = [...document.querySelectorAll('.gallery-dock,.dock,.sysmon-wrap')];
     await Promise.all(elements.flatMap(element => element.getAnimations()).map(animation => animation.finished.catch(() => {})));
@@ -84,17 +85,31 @@ async function settleLayout() {
 async function assertDock(label, selector) {
   await settleLayout(); const value = await dockGeometry(label, selector);
   assert.ok(value.dock?.width > 0 && value.canvas?.width > 0, '添加坞和画布必须可见');
-  if (selector) { assert.ok(value.panel?.width > 0, '目标面板必须可见'); assert.ok(value.dock.right <= value.panel.left - value.gap + 1, '添加坞右侧必须与面板保留间距'); }
-  assert.ok(Math.abs(value.centerError) <= 2, `添加坞应在可见画布内居中，误差 ${value.centerError}px`);
-  assert.ok(value.dock.left >= value.canvas.left - 1 && value.dock.right <= value.canvas.right + 1, '添加坞必须在画布内');
+  assert.ok(['full', 'icons', 'compact', 'scroll'].includes(value.density), '必须由画布宽度选择紧凑档位');
+  if (selector) {
+    assert.ok(value.panel?.width > 0, '目标面板必须可见');
+    if (value.layout === 'split') assert.ok(value.canvas.right <= value.panel.left - value.gap + 1, '两张卡片之间必须保留间距');
+  }
+  if (['full', 'icons'].includes(value.density)) assert.ok(Math.abs(value.centerError) <= 2, '添加坞应在画布卡片内居中，误差 ' + value.centerError + 'px');
+  else {
+    assert.equal(value.controlDensity, 'compact', '添加坞贴边前视图条必须紧凑');
+    assert.ok(value.dock.left >= value.controls.right + value.gap - 1, '紧凑添加坞贴在视图条右侧');
+  }
+  assert.equal(new Set(value.itemRows).size, 1, '全部添加入口始终只有一行');
+  assert.ok(Math.abs(value.canvas.bottom - value.borderBottom - value.dock.bottom - value.restBottom) <= 1, '添加坞底距始终保持原来一行');
+  const intersects = value.controls.left < value.dock.right && value.controls.right > value.dock.left && value.controls.top < value.dock.bottom && value.controls.bottom > value.dock.top;
+  assert.equal(intersects, false, '视图条不能与添加坞相交');
+  assert.ok(value.dock.left >= value.canvas.left - 1 && value.dock.right <= value.canvas.right + 1, '添加坞必须在画布卡片内');
   return value;
 }
 async function assertChips(label, selector) {
   await settleLayout(); const value = await dockGeometry(label, selector);
   assert.equal(value.chips.length, 1, '必须真实显示一个运行状态小窗');
-  assert.ok(value.chips[0].width > 0, '运行状态小窗不能被压缩隐藏');
-  assert.ok(value.chips[0].left >= value.canvas.left - 1, '运行状态小窗不能越过画布左缘');
-  assert.ok(value.chips[0].right <= (value.panel?.left ?? value.canvas.right) - (selector ? value.gap : 0) + 1, '运行状态小窗不能进入右侧面板');
+  const chip = value.chips[0];
+  assert.ok(chip.width > 0, '运行状态小窗不能被压缩隐藏');
+  assert.ok(chip.left >= value.canvas.left - 1 && chip.right <= value.canvas.right + 1, '运行状态小窗必须在画布卡片左右边界内');
+  assert.ok(chip.top >= value.canvas.top - 1 && chip.bottom <= value.canvas.bottom + 1, '运行状态小窗必须在画布卡片上下边界内');
+  if (selector && value.layout === 'split') assert.ok(chip.right <= value.panel.left - value.gap + 1, '并排时运行状态小窗不能进入侧栏');
   return value;
 }
 async function inputGeometry(label) {
@@ -102,8 +117,9 @@ async function inputGeometry(label) {
     const css = getComputedStyle(element), r = element.getBoundingClientRect(), parent = element.closest('.agent-panel');
     return { rows: element.rows, height: r.height, clientHeight: element.clientHeight, scrollHeight: element.scrollHeight, overflowY: css.overflowY,
       lineHeight: parseFloat(css.lineHeight), padding: parseFloat(css.paddingTop) + parseFloat(css.paddingBottom), border: parseFloat(css.borderTopWidth) + parseFloat(css.borderBottomWidth),
-      panelHeight: parent.getBoundingClientRect().height, toolLeft: element.parentElement.querySelector('.ag-in-tools').getBoundingClientRect().left,
-      inputLeft: r.left, inputRight: r.right, sendLeft: element.parentElement.querySelector('.send-btn').getBoundingClientRect().left };
+      panelHeight: parent.getBoundingClientRect().height, toolLeft: element.closest('.ag-input-row').querySelector('.ag-in-tools').getBoundingClientRect().left,
+      toolBottom: element.closest('.ag-input-row').querySelector('.ag-in-tools').getBoundingClientRect().bottom, sendTop: element.closest('.ag-input-row').querySelector('.send-btn').getBoundingClientRect().top,
+      inputLeft: r.left, inputRight: r.right, sendLeft: element.closest('.ag-input-row').querySelector('.send-btn').getBoundingClientRect().left };
   });
   inputMetrics.push({ label, ...value }); return value;
 }
@@ -187,25 +203,31 @@ try {
     assert.equal(await page.locator('.btab.on .bt-name').innerText(), '画布 14·重命名');
     await page.evaluate(() => window.__momo.useBoard.getState().renameBoard('narrow-4', '画布 14')); await visibleTab('narrow-renamed-board');
   });
-  await check('1014×551：助手关闭时坞整窗居中、真实运行状态条可见', async () => {
+  await check('1014×551：助手关闭时坞按画布卡片分级紧凑、真实运行状态条可见', async () => {
     await page.evaluate(async () => { const run = await import('/src/core/runControl.ts'); const board = window.__momo.useBoard.getState();
       run.beginTask('narrow-layout-task', 'llmText', { nodeId: board.nodes[0].id, boardId: board.activeId, title: '本地布局检查', progress: '检查布局', percent: 25 }); });
     await page.locator('.run-chip').waitFor(); await assertChips('closed-running-chip'); return assertDock('closed-before-agent');
   });
   await check('首次懒加载：打开前无AgentPanel请求，挂起模块40帧后才挂载', async () => {
-    assert.equal(moduleRequests.length, 0); assert.equal(await page.locator('.agent-panel').count(), 0);
+    assert.equal(moduleRequests.length, 0); assert.equal(await page.locator('.agent-panel:not(.workspace-panel-loading)').count(), 0);
     await page.locator('.titlebar button[title^="创作助手"]').click();
     let timeout; try { await Promise.race([panelRequest, new Promise((_, reject) => { timeout = setTimeout(() => reject(Error('首次助手模块请求没有到达')), 15000); })]); } finally { clearTimeout(timeout); }
-    await frames(40); assert.equal(await page.locator('.agent-panel').count(), 0); releasePanel();
-    await page.locator('.agent-panel').waitFor({ timeout: 120000 }); await frames(20); assert.ok(moduleRequests.length >= 1); return { delayedFrames: 40, moduleRequests: [...moduleRequests] };
+    await frames(40); assert.equal(await page.locator('.agent-panel:not(.workspace-panel-loading)').count(), 0);
+    assert.equal(await page.locator('.workspace-panel-loading').count(), 1, '懒加载期间必须有同宽卡片占位');
+    const pending = await page.locator('.canvas-wrap').boundingBox(), placeholder = await page.locator('.workspace-panel-loading').boundingBox();
+    assert.ok(placeholder.width > 0); releasePanel();
+    await page.locator('.agent-panel:not(.workspace-panel-loading)').waitFor({ timeout: 120000 }); await frames(20); assert.ok(moduleRequests.length >= 1);
+    const mounted = await page.locator('.canvas-wrap').boundingBox(), panel = await page.locator('.agent-panel').boundingBox();
+    assert.deepEqual(mounted, pending, '真实助手挂载不得使画布再次缩小'); assert.equal(panel.width, placeholder.width, '占位与真实助手必须同宽');
+    return { delayedFrames: 40, moduleRequests: [...moduleRequests], pending, mounted, placeholder };
   });
   releasePanel();
-  await check('延迟助手挂载后添加坞在可见画布内居中±2px且保留间距', () => assertDock('agent-late-mounted', '.agent-panel'));
+  await check('延迟助手挂载后添加坞保持固定行并依画布宽度紧凑', () => assertDock('agent-late-mounted', '.agent-panel'));
   await check('延迟助手挂载后RunChips右缘不进入面板', () => assertChips('agent-late-mounted-chip', '.agent-panel'));
-  await check('1014×551：助手输入初始2行，左右工具位置保留', async () => {
+  await check('1014×551：助手输入初始2行，工具和发送在右侧且上下排列', async () => {
     const value = await inputGeometry('narrow-empty'); assert.equal(value.rows, 2);
     assert.ok(value.height <= value.lineHeight * 2 + value.padding + value.border + 2, '短窗口初始应为2行高度');
-    assert.ok(value.toolLeft < value.inputLeft && value.sendLeft >= value.inputRight, '工具仍在左侧，发送仍在右侧'); return value;
+    assert.ok(value.toolLeft >= value.inputRight && value.sendLeft >= value.inputRight, '工具与发送均在输入框右侧'); assert.ok(value.toolBottom <= value.sendTop + 1, '工具必须位于发送按钮上方'); return value;
   });
   await check('1014×551：输入10行自动长高，最多6行后内部滚动；清空回缩', async () => {
     const before = await inputGeometry('before-ten-lines');
@@ -216,18 +238,18 @@ try {
     await page.locator('.ag-input-row textarea').fill(''); await frames(8); const cleared = await inputGeometry('cleared');
     assert.ok(Math.abs(cleared.height - before.height) <= 2, '删文后恢复起始高度'); return { before, grown, cleared };
   });
-  await check('1014×551：关闭助手后添加坞恢复整窗居中', async () => {
+  await check('1014×551：关闭助手后添加坞按画布卡片恢复布局', async () => {
     await page.locator('.titlebar button[title^="收起创作助手"]').click(); await page.locator('.agent-panel').waitFor({ state: 'hidden' });
     await assertChips('agent-closed-chip'); return assertDock('agent-closed');
   });
-  await check('生成记录：显示后坞与RunChips避让，隐藏后恢复整窗', async () => {
+  await check('生成记录：画布卡片随面板缩放，坞与RunChips始终在卡片内', async () => {
     await page.locator('.titlebar button[title^="生成记录"]').click(); await page.locator('.gallery-dock').waitFor();
     const open = await assertDock('gallery-open', '.gallery-dock'); await assertChips('gallery-open-chip', '.gallery-dock');
     await page.locator('.gallery-dock button[title="关闭"]').click(); await page.locator('.gallery-dock').waitFor({ state: 'hidden' });
     const closed = await assertDock('gallery-closed'); await assertChips('gallery-closed-chip'); return { open, closed };
   });
   await check('三主题1014×551截图：4画布、创作助手和运行状态条', async () => {
-    await page.keyboard.press('Escape'); await page.evaluate(() => { window.__momo.useUi.setState({ agentOpen: true, galleryOpen: false }); window.__momo.useBoard.getState().switchBoard('narrow-4'); });
+    await page.keyboard.press('Escape'); await page.evaluate(() => { window.__momo.useUi.getState().setAgentOpen(true); window.__momo.useBoard.getState().switchBoard('narrow-4'); });
     await page.locator('.agent-panel').waitFor(); await page.locator('.ag-input-row textarea').fill('');
     for (const value of ['light', 'dark', 'black']) { await theme(value); await screenshot('narrow-' + value + '-1014x551.png'); }
     assert.equal(await page.locator('.btab').count(), 4);

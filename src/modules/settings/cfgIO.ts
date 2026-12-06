@@ -1,6 +1,7 @@
 /**
  * 配置导出 / 导入（设置面板「生成与连接」页用）
  */
+import { cleanMockSelections } from "../../core/mockProviderPolicy";
 import { useSettings } from "../../core/stores/settingsStore";
 import { toast } from "../../core/stores/uiStore";
 import { errMsg, isTauri } from "../../core/utils";
@@ -33,7 +34,7 @@ export async function saveTextAs(text: string, filename: string) {
  */
 export async function exportCfg(stripKeys: boolean) {
   try {
-    const s = useSettings.getState().settings;
+    const s = cleanMockSelections(useSettings.getState().settings);
     if (stripKeys) {
       const cleaned = {
         ...s,

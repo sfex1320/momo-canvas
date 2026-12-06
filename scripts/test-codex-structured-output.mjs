@@ -63,14 +63,16 @@ try{
  await check('Ollama沿原路透传未经收紧的schema',async()=>{
   await llm.chatStream({...card,protocol:'ollama',baseUrl:'http://invalid.test'},[],{jsonSchema:loose});assert.deepEqual(state.ollama.at(-1).jsonSchema,loose);
  });
- const content=await parse('src/core/agentRuntime/content.ts'),plan=await parse('src/core/agentRuntime/plan.ts'),generation=await parse('src/core/canvasTask/textContract.ts');
+ const content=await parse('src/core/agentRuntime/content.ts'),plan=await parse('src/core/agentRuntime/plan.ts'),generation=await parse('src/core/canvasTask/textContract.ts'),display=await parse('src/core/canvasTask/textDisplay.ts');
  // 从真实源码抽取纯schema声明，避免引入Store、运行器与原生服务。
  const api=await bundle(`import {AGENT_IMAGE_MAX_COUNT} from './src/core/imageCount.ts';
+ import {AGENT_IMAGE_OUTPUT_FIELDS,agentImageOutputFieldSchema,validateAgentImageOutputData} from './src/core/agentRuntime/imageOutputOptions.ts';
  import {AGENT_DERIVED_FIELDS,agentDerivedFieldSchema,isAgentDerivedKind,validateAgentDerivedData,validateAgentDerivedSources,assertAgentSeedvrAvailable,resolveAgentEnhanceTarget} from './src/core/agentRuntime/derivedTask.ts';
  import {getAgentDerivedCapability} from './src/core/agentRuntime/derivedCapabilities/index.ts';
  ${declarations(content,['AGENT_TEXT_REVIEW_SCHEMA','agentTextReviewQuotes','agentTextReviewRules','agentTextReviewSchema'])}
  ${declarations(plan,['AGENT_ROLES','AGENT_FIELDS','agentPlanJsonSchema'])}
- ${declarations(generation,['AGENT_TEXT_LABELS','artifactFields','agentTextGenerationSchema'])}
+ ${declarations(display,['AGENT_TEXT_LABELS'])}
+ ${declarations(generation,['artifactFields','agentTextGenerationSchema'])}
  export {agentGoalDecisionJsonSchema} from './src/core/agentRuntime/goalDecisionSchema.ts';
  export {agentDesignObjectGenerationSchema} from './src/core/agentRuntime/designObjectProtocol.ts';`);
  const text='雨落窗前，店主打开日记。',policy={source:'写一个雨夜故事'},run={id:'r',boardId:'b',revision:1,tasks:[],contentPolicy:policy,goalSupervisor:{enabled:true,manifestFrozen:false,originalGoal:policy.source,deliverables:[]}};

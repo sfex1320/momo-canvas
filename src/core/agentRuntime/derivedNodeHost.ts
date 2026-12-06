@@ -24,6 +24,13 @@ export async function assertAgentNewDerivedAvailable(kind: string, data: Record<
 /** 每次审核重新读取真实文件，不能直接信执行时保存的像素通过值。 */
 export async function readAgentNewDerivedFacts(kind: string, source: string, outputs: Array<{ src: string; w: number; h: number }>, data: Record<string, unknown>, signal?: AbortSignal): Promise<Record<string, unknown>> {
   const input = parameters(kind, data);
+  if (kind === 'svgDraw') {
+    if (outputs.length !== 1) throw Error('矢量绘制必须交付一个SVG文件');
+    const { fetchBytes } = await import('../services/assetFiles');
+    const { bytes } = await fetchBytes(outputs[0].src); signal?.throwIfAborted();
+    const result = await (await import('../svgDraw')).validateSvgDrawResult(new TextDecoder().decode(bytes), { signal });
+    return { svgDrawFacts: { validated: true, elementCount: result.elementCount, byteLength: result.byteLength, groups: result.groups, width: result.width, height: result.height } };
+  }
   if (kind === 'audioGen' || kind === 'videoDub') return (await import('./derivedMedia')).readAgentMediaFacts(kind, source, outputs, data, signal);
   if (kind === 'sceneComposite' || kind === 'imageEdit' && input.operation === 'mark') return (await import('./manualMedia')).readAgentManualMediaFacts(kind, source, outputs, data, signal);
   if (kind === 'videoEnhance') return { videoFacts: await (await import('./derivedVideo')).inspectAgentDerivedVideo(source, outputs[0]?.src ?? '', input, signal) };
@@ -42,6 +49,7 @@ export async function readAgentNewDerivedFacts(kind: string, source: string, out
     const f = await (await import('./derivedHybrid')).inspectAgentHybrid(source, outputs[0]?.src ?? '', input, data.imageEditFacts as Record<string, unknown> | undefined, signal);
     return { sourceWidth: f.sourceWidth, sourceHeight: f.sourceHeight, hybridFacts: f };
   }
+  if (input.operation === 'caption') return { captionFacts: await (await import('./derivedImageCaption')).inspectAgentImageCaption(source, outputs, input, signal) };
   return { geometryFacts: await (await import('./derivedImageGeometry')).inspectAgentImageGeometry(source, outputs, input, signal) };
 }
 /** 只写本次新建的派生节点；原图、原视频和源节点数据始终不改。 */
@@ -57,6 +65,7 @@ export async function runAgentNewDerivedNode(id: string, sources: string[], opti
     let result: ImageEditExecutionResult;
     if (kind === 'videoEnhance') result = await (await import('./derivedVideo')).runAgentVideoEnhance(sources[0], input, signal, progress, assertCurrent);
     else if (['outpaint', 'inpaint', 'textEdit'].includes(String(input.operation))) result = await (await import('./derivedPaidImageEdit')).runAgentPaidImageEdit(sources[0], input, signal, progress, assertCurrent, options.paidEdit);
+    else if (input.operation === 'caption') result = await (await import('./derivedImageCaption')).runAgentImageCaption(sources[0], input, signal, progress, assertCurrent);
     else if (input.operation === 'cutout') result = await (await import('./derivedCutout')).runAgentCutout(sources[0], input, signal, progress, assertCurrent);
     else if (input.operation === 'hybrid') {
       if (data.engine !== 'hybrid') throw Object.assign(Error('处理方式已变化，请重新规划分区放大；未调用其他处理方式'), { agentDerivedBlocked: true });

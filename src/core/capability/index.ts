@@ -93,7 +93,7 @@ export async function executeCapability(
   if (def.risk === "spend" && def.estimate) {
     const est = def.estimate(args, ctx);
     if (est) {
-      const gate = budgetGate(est.cost, est.label);
+      const gate = budgetGate(est.cost, est.label, { billing: est.billing });
       if (gate.block) return { kind: "blocked", reason: gate.block };
       if (gate.confirm) gateNote = `\n${gate.confirm}`;
     }
@@ -136,17 +136,27 @@ export async function executeCapability(
 }
 
 /** 给 Agent 系统提示的工具目录段（无能力时返回空串，不占提示词） */
-export function agentToolHint(): string {
+export function agentToolHint(allowIds?: readonly string[], calledIds: readonly string[] = []): string {
   const caps = agentToolCatalog();
   if (!caps.length) return "";
   const lines = caps
     .map((c) => {
+      const called = calledIds.includes(c.id);
+      if (allowIds && !allowIds.includes(c.id) && !called) {
+        // MCP 的前缀是服务器名而非用途；只取描述首句，保证每项一行。
+        const first = c.description.replace(/^\[MCP:[^\]]*\]\s*/u, "").split(/[。；;！？!?\r\n]|\.(?=\s|$)/u)[0].trim();
+        const short = c.brief?.split(/[\r\n\u2028\u2029]/u)[0].trim();
+        const brief = Array.from(short || first || c.title.replace(/\s+/gu, " ").trim() || "工具").slice(0, short ? 16 : 8).join("");
+        return `${c.id}：${brief}`;
+      }
       const params = Object.keys(c.inputSchema.properties);
-      const spendNote = c.risk === "spend" ? "【扣费/占卡，需用户确认后执行】" : "";
-      return `- ${c.id}：${spendNote}${c.description}${params.length ? `（参数：${params.join("、")}）` : "（无参数）"}`;
+      const spendNote = c.risk === "spend" ? "【扣费/占卡，沿通道确认】" : "";
+      const schema = called ? `（参数格式：${JSON.stringify(c.inputSchema)}）` : "";
+      return `- ${c.id}：${spendNote}${c.description}${called ? schema : params.length ? `（参数：${params.join("、")}）` : "（无参数）"}`;
     })
     .join("\n");
-  return `\n\n【工作区能力——tool 动作】用户的问题涉及 MOMO 工作区现状（导演台项目与片段进度、画布节点、ComfyUI 模板、待审提案）时，必须先用 tool 动作查询再回答，不要虚构工作区状态；用户要求实际执行（补缺生成、跑本地工作流）时也用 tool 动作发起：\n{"action":"tool","tool":"能力id","args":{}}\n可用能力：\n${lines}\n规则：tool 只读、提交待审提案、或经用户确认后执行扣费操作；只读结果下一轮返回，提案按工具结果指定位置审核：canvas.propose_branches 在创作助手计划卡应用，导演提示词提案在当前对话预览并确认采用，其他导演提案在原工位审核；不要声称已改或已生成；带【扣费】标记的能力执行前程序会向用户确认，确认后直接执行，你不要重发。`;
+  if (allowIds) return `\n\n【工作区能力——tool 动作】现状先查再答，不虚构；操作用tool。其他工具按id调用，下轮展示参数。\n可用能力：\n${lines}\n规则：只读结果下轮返回；canvas.propose_branches在计划卡应用，导演提示词在对话预览确认，其他导演提案在原工位审核；未执行不声称已改或生成。API扣费由程序按通道确认一次，Codex会员沿原规则直接执行；确认后直接执行，不重投。`;
+  return `\n\n【工作区能力——tool 动作】工作区现状（导演台、画布、ComfyUI、待审提案）先查再答，不虚构；操作用tool发起：\n{"action":"tool","tool":"能力id","args":{}}\n可用能力：\n${lines}\n规则：只读结果下轮返回；canvas.propose_branches在创作助手计划卡应用，导演提示词在当前对话预览确认采用，其他导演提案在原工位审核；未执行不声称已改或生成。扣费由程序按通道确认一次，Codex会员沿原规则直接执行；确认后直接执行，不重投。`;
 }
 
 /* 注册时机说明：本模块必须保持无环（只依赖 types/budget/precondition）。内置能力的注册由

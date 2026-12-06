@@ -82,16 +82,18 @@ try{
 `;
 const stubs = {
   settings: "export const resolveModelCard=()=>globalThis.__paid.card;",
+  // 字段、配字与像素实现仍为真；仅拒绝本专项未授权的原生字体读取。
+  nativeFonts: "export const posterFonts=()=>{throw Error('本图片编辑测试禁止读取本机字体')};",
   usage: "export const useUsage={getState:()=>({loaded:true,init:async()=>{},record:(_card,opts)=>globalThis.__paid.usage.push(opts)})};",
-  generation: String.raw`export async function generateImage(card,req){const q=globalThis.__paid;q.calls.push(req);let id;
+  generation: String.raw`import {createImageRequestError} from 'agent-real-image-request-outcome';export async function generateImage(card,req){const q=globalThis.__paid;q.calls.push(req);let id;
 if(req.imageRequests){id=await req.imageRequests.beforeRequest({protocol:card.protocol,requestSha256:'a'.repeat(64),requestedImages:1});req.imageRequests.assertCurrent();}q.posts++;
 if(q.mode==='unknown'){await req.imageRequests?.failed(id,'request-error');throw Error('network timeout after submitted');}
-if(q.mode==='refused'){await req.imageRequests?.failed(id,'provider-rejected');throw Error('content_policy rejected');}
+if(q.mode==='refused'){const error=createImageRequestError(400,JSON.stringify({error:{type:'invalid_request_error',code:'content_policy_violation',message:'content policy rejected'}}),'content_policy rejected');await req.imageRequests?.failed(id,'provider-rejected',error);throw error;}
 const c=document.createElement('canvas');c.width=q.w;c.height=q.h;const ctx=c.getContext('2d');ctx.fillStyle='#32bbdf';ctx.fillRect(0,0,c.width,c.height);let image=c.toDataURL('image/png');if(q.mode==='unchanged')image=req.refImages[0];
 if(req.imageRequests){await req.imageRequests.received(id,1);await req.onRequestImages(id,[image]);}return [image];}`,
   assets: "export const fetchBytes=()=>{throw Error('离线测试不读资产或外网')};",
 };
-const bundle = await build({ stdin: { contents: browserCode, resolveDir: root, sourcefile: 'paid-edits-browser.ts', loader: 'ts' }, bundle: true, platform: 'browser', format: 'esm', write: false, logLevel: 'silent', plugins: [{ name: '收费服务离线边界', setup(b) { b.onResolve({ filter: /(?:stores\/settingsStore|stores\/usageStore|imageGeneration|services\/assetFiles)$/ }, a => ({ path: a.path.endsWith('settingsStore') ? 'settings' : a.path.endsWith('usageStore') ? 'usage' : a.path.endsWith('imageGeneration') ? 'generation' : 'assets', namespace: 'offline' })); b.onLoad({ filter: /.*/, namespace: 'offline' }, a => ({ contents: stubs[a.path], loader: 'js' })); } }] });
+const bundle = await build({ stdin: { contents: browserCode, resolveDir: root, sourcefile: 'paid-edits-browser.ts', loader: 'ts' }, bundle: true, platform: 'browser', format: 'esm', write: false, logLevel: 'silent', plugins: [{ name: '收费服务离线边界', setup(b) { b.onResolve({filter:/^agent-real-image-request-outcome$/},()=>({path:path.join(root,'src/core/imageRequestOutcome.ts')})); b.onResolve({ filter: /(?:stores\/settingsStore|stores\/usageStore|imageGeneration|services\/assetFiles|services\/posterLocal)$/ }, a => ({ path: a.path.endsWith('posterLocal') ? 'nativeFonts' : a.path.endsWith('settingsStore') ? 'settings' : a.path.endsWith('usageStore') ? 'usage' : a.path.endsWith('imageGeneration') ? 'generation' : 'assets', namespace: 'offline' })); b.onLoad({ filter: /.*/, namespace: 'offline' }, a => ({ contents: stubs[a.path], loader: 'js' })); } }] });
 await fs.writeFile(path.join(cache, 'browser.js'), bundle.outputFiles[0].text);
 const port = Number(process.env.MOMO_QA_PORT ?? 2181); assert(Number.isInteger(port) && port >= 1024 && port <= 65535 && (port < 1761 || port > 1860), 'paid edits须使用合法整数QA端口，并避开系统保留段');
 const origin = 'http://127.0.0.1:' + port, server = http.createServer((req, res) => { res.setHeader('Content-Type', req.url === '/browser.js' ? 'application/javascript' : 'text/html'); res.end(req.url === '/browser.js' ? bundle.outputFiles[0].text : '<!doctype html><meta charset="utf-8"><script type="module" src="/browser.js"></script>'); });

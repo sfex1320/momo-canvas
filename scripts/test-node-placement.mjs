@@ -117,10 +117,33 @@ check('搜索上限回退有界、确定，连续添加不重合且仍避开已�
     assertClear(p, nodes); nodes.push(node(`fallback-${i}`, p.x, p.y));
   }
 });
-check('可见区中心扣除标题栏与助手面板，并支持画布实际边界', () => {
-  assert.deepEqual(visibleCanvasCenter({ width: 1400, height: 900, panelWidth: 400 }), { x: 500, y: 473 });
-  assert.deepEqual(visibleCanvasCenter({ width: 700, height: 700, panelWidth: 400, bounds: { left: 0, top: 46, right: 700, bottom: 700 } }), { x: 150, y: 373 });
+check('可见区中心以画布卡片边界为准，不再次扣除侧栏宽度', () => {
+  assert.deepEqual(visibleCanvasCenter({ width: 1400, height: 900 }), { x: 700, y: 473 });
+  assert.deepEqual(visibleCanvasCenter({ width: 1400, height: 900, bounds: { left: 8, top: 46, right: 984, bottom: 892 } }), { x: 496, y: 469 });
+  assert.deepEqual(visibleCanvasCenter({ width: 700, height: 700, bounds: { left: 8, top: 46, right: 692, bottom: 692 } }), { x: 350, y: 369 });
+  assert.deepEqual(visibleCanvasCenter({ width: 1400, height: 900, bounds: { left: 28, top: 80, right: 944, bottom: 840 } }), { x: 486, y: 460 });
 });
+// 直接提取两个真实调用入口，验证卡片原点与当前视图换算，执行边界不进入测试。
+for (const [file, name] of [['src/core/agentEngine.ts', 'canvasCenterPos'], ['src/core/capability/builtin.ts', 'agentCanvasPos']]) {
+  const source = await readFile(file, 'utf8'), ast = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
+  const declaration = ast.statements.find(n => ts.isFunctionDeclaration(n) && n.name?.text === name);
+  assert.ok(declaration, `${name} 真实入口必须存在`);
+  const body = ts.transpileModule(declaration.getText(ast).replace(/^export\s+/, ''), { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
+  for (const [mode, bounds] of [['split', { left: 9, top: 47, right: 1023, bottom: 891 }], ['overlay', { left: 9, top: 47, right: 791, bottom: 891 }]]) {
+    check(`${name}：${mode} 使用卡片矩形、当前缩放和偏移，不重复扣侧栏`, () => {
+      const current = { x: 80, y: -40, zoom: .75 }, saved = { x: 500, y: -200, zoom: .5 };
+      const state = { activeId: 'card', boards: { card: { meta: { viewport: saved } } }, nodes: [] };
+      const element = { getBoundingClientRect: () => bounds };
+      const document = { querySelector: selector => selector === '.react-flow__viewport' ? {} : selector === '.react-flow' || selector === '.canvas-wrap' ? element : null };
+      const run = new Function('useBoard', 'visibleCanvasCenter', 'findNodePlacement', 'estimateNodeSize', 'window', 'document', 'getComputedStyle', 'DOMMatrixReadOnly', body + `return ${name};`)(
+        { getState: () => state }, visibleCanvasCenter, findNodePlacement, estimateNodeSize, { innerWidth: 1440, innerHeight: 900 }, document,
+        () => ({ transform: 'matrix(.75, 0, 0, .75, 80, -40)' }), class { a = current.zoom; e = current.x; f = current.y; });
+      const expected = { x: ((bounds.right - bounds.left) / 2 - current.x) / current.zoom - 165, y: ((bounds.bottom - bounds.top) / 2 - current.y) / current.zoom - 120 };
+      assert.deepEqual(run(-165, -120), expected);
+      assert.deepEqual(run(-165, -120), expected, '相同输入不能抖动或重复扣除侧栏');
+    });
+  }
+}
 const summary = { pass: tests.filter(t => t.ok).length, fail: tests.filter(t => !t.ok).length, tests };
 await writeFile(resolve(out, 'unit.json'), JSON.stringify(summary, null, 2));
 console.log(JSON.stringify(summary, null, 2));

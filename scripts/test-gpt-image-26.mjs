@@ -40,7 +40,7 @@ const ports = new Map([
   ['codexBridge', `export const codexGenerate=async r=>{globalThis.__gpt26.codexCalls.push(r);return [${JSON.stringify(image)}]};`],
 ]);
 async function compile(contents, resolveDir) {
-  const bundled = await build({ stdin: { contents, resolveDir, loader: 'ts' }, bundle: true, write: false, platform: 'node', format: 'cjs', logLevel: 'silent', plugins: [{ name: '仅录制请求', setup(b) {
+  const bundled = await build({ stdin: { contents, resolveDir, loader: 'ts' }, bundle: true, write: false, platform: 'node', format: 'cjs', define: { 'import.meta.env.DEV': 'false' }, logLevel: 'silent', plugins: [{ name: '仅录制请求', setup(b) {
     b.onResolve({ filter: /^\./ }, a => {
       const key = path.relative(core, path.resolve(a.resolveDir, a.path)).replaceAll('\\', '/').replace(/\.tsx?$/, '');
       return ports.has(key) ? { path: key, namespace: 'port' } : undefined;
@@ -164,7 +164,7 @@ await test('GIF 与 SVG 参考图转换说明都进入结果记录', async () =>
     assert.deepEqual(progress, [stage]);assert.deepEqual(notices, [stage], '转换说明应能跟随结果保存');
   }
 });
-await test('旧节点、2.5 与其他型号的 JSON/multipart 与快照录制逐字节一致', async () => {
+await test('旧节点 JSON/multipart 保留快照，仅修正 GPT 不支持的反向字段与种子', async () => {
   const cases = [
     [card(), {}], [card('gpt-image-2.5-sunburst'), {}], [card('gpt-image-2'), { quality: 'medium', seed: 5, negative: '模糊' }],
     [card('legacy-image'), { n: 2 }], [card('gemini-image', 'gemini'), { aspect: '16:9', resolution: '2K' }],
@@ -174,8 +174,17 @@ await test('旧节点、2.5 与其他型号的 JSON/multipart 与快照录制逐
     const r = request({ ...extra, refImages });
     const response = c.protocol === 'gemini' ? { candidates: [{ content: { parts: [{ inline_data: { data: png, mime_type: 'image/png' } }] } }] } : { data: [{ b64_json: png }] };
     reset();q.queue = [response];await baseline.generateImage(c, r);const before = await recordedBody(q.calls[0]);
-    reset();q.queue = [response];await api.generateImage(c, r);const after = await recordedBody(q.calls[0]);assert.deepEqual(after, before, `${c.model} ${refImages ? 'edits' : 'generate'}`);
-    recordings.push({ model: c.model, protocol: c.protocol, mode: refImages ? 'edit' : 'generate', before, after, identical: true });
+    // 明确变更的协议合同：GPT 不再发送两个非法字段，中文负向意图移到提示词末行。
+    // 其余全部字段/文件仍逐字节比较；预期由旧录制独立推导，不调用生产归一化函数。
+    let expected = before;
+    const changedContract = c.protocol === 'openai' && /(?:chat)?gpt[-_]?image/i.test(c.model) && (extra.seed !== undefined || !!extra.negative);
+    if (changedContract) {
+      const prompt = r.prompt + (extra.negative ? '\n画面中不要出现：' + extra.negative : '');
+      if (Array.isArray(before)) expected = before.filter(([key]) => !['seed', 'negative_prompt'].includes(key)).map(([key, value]) => [key, key === 'prompt' ? prompt : value]);
+      else { const body = JSON.parse(before);delete body.seed;delete body.negative_prompt;body.prompt = prompt;expected = JSON.stringify(body); }
+    }
+    reset();q.queue = [response];await api.generateImage(c, r);const after = await recordedBody(q.calls[0]);assert.deepEqual(after, expected, `${c.model} ${refImages ? 'edits' : 'generate'}`);
+    recordings.push({ model: c.model, protocol: c.protocol, mode: refImages ? 'edit' : 'generate', before, expected, after, changedContract, matchesExpected: true });
   }
 });
 await test('2.5 及其他型号忽略仅 2.6 可用的复杂度和帧设置，Codex/自定义协议不携带新字段', async () => {

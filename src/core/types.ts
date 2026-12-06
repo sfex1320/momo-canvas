@@ -145,10 +145,17 @@ export type AgentTaskDraft = {
 };
 export type AgentGoalQuestion = { id: string; text: string; options: string[]; answer?: string; requirementChange?: boolean };
 export type AgentPlanDraft = { summary: string; assumptions: string[]; questions: AgentGoalQuestion[]; tasks: AgentTaskDraft[] };
+/** 适配器最终HTTP载荷的有限安全参数；缺省未发送的参数不记录。 */
+export type AgentImageSentParameters = {
+  model?: string; n?: number | string; size?: string; quality?: string; background?: string; output_format?: string;
+  frame_count?: number | string; frame_duration_ms?: number | string; complexity?: string;
+  svg?: { model: string; reasoning?: { effort: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' } };
+};
 /** 一笔实际图片生成提交的原attempt子回执；done只表示产物归属图库，不代表质量通过。 */
 export type AgentImageRequestReceipt = {
   schemaVersion: 1; id: string; runId: string; boardId: string; taskId: string; nodeId: string; attemptId: string;
   revision: number; sequence: number; protocol: string; requestSha256: string; requestedImages: number;
+  sentParameters?: AgentImageSentParameters;
   startedAt: number; estimatedCost: number | null; status: "submitted" | "receiving" | "received" | "done" | "unknown" | "failed";
   respondedAt?: number; finishedAt?: number; outputCount?: number; assetIds?: string[];
   /** 多任务响应先保存完整ID集合；部分输出数量只可递增，最终数量核定后锁定。 */
@@ -159,19 +166,22 @@ export type AgentImageRequestReceipt = {
 export type AgentImageRequestHooks = {
   owner: Pick<AgentImageRequestReceipt, "runId" | "boardId" | "taskId" | "nodeId" | "attemptId" | "revision">;
   inputAssetIds?: string[];
+  /** 直接绘制矢量的同模型修正先消费原任务预算，不使用图片发票。 */
+  svgDrawBeforeRequest?: (attempt: number) => Promise<void>;
   region?: {
     beforeRequest: (requestSha256: string) => Promise<void>;
     received: () => Promise<void>;
     failed: () => Promise<void>;
   };
-  beforeRequest: (request: Pick<AgentImageRequestReceipt, "protocol" | "requestSha256" | "requestedImages">) => Promise<string>;
+  beforeRequest: (request: Pick<AgentImageRequestReceipt, "protocol" | "requestSha256" | "requestedImages" | "sentParameters">) => Promise<string>;
   assertCurrent: () => void;
   assertReceiptOwner: (requestId: string) => void;
   received: (requestId: string, outputCount: number) => Promise<void>;
   accepted: (requestId: string, providerTaskIds: string[]) => Promise<void>;
   progress: (requestId: string, outputCount: number, complete: boolean) => Promise<void>;
   assets: (requestId: string, assetIds: string[]) => Promise<void>;
-  failed: (requestId: string, code: NonNullable<AgentImageRequestReceipt["errorCode"]>) => Promise<void>;
+  /** 仅请求边界的原Error可证明同步拒绝；字符串和持久化副本不能解除未知占位。 */
+  failed: (requestId: string, code: NonNullable<AgentImageRequestReceipt["errorCode"]>, error?: unknown) => Promise<void>;
 };
 /** 本地外部音轨证据仅导入诊断；不冒充已配置Provider审核，也从不自动通过。 */
 export type AgentAudioEvidenceRole='review'|'receipt'|'response'|'positive'|'positiveResponse'|'negative'|'negativeResponse'|'positiveModel'|'negativeModel'|'asr';
@@ -199,6 +209,8 @@ export type AgentTaskAttempt = {
   providerJob?: AgentProviderJob;
   /** 仅新请求记录，旧attempt不回填；父意图与子请求不能双计。 */
   imageRequests?: AgentImageRequestReceipt[];
+  /** 已持久化的矢量聊天请求数，包含首次与最多一次修正。 */
+  svgDrawCalls?: number;
   /** 关键词定位单独占用真实调用预算，未知时不重投。 */
   regionRequest?: import("./agentRuntime/paidRegionLedger").AgentPaidRegionRequest;
   /** 多阶段在提交前冻结的逐笔图片请求上限，不随运行中的选择变化。 */
@@ -219,6 +231,12 @@ export type AgentProviderJob = {
   cancellation?: { at: number; state: "cancelled" | "finished" | "unsupported" | "unknown"; message: string };
 };
 export type AgentRuntimeTask = AgentTaskDraft & {
+  /** 模型规划正文保留在任务详情，不并入用户画布原话。 */
+  planningText?: string;
+  /** 最新修改单独保存在任务详情，不混入规划参数。 */
+  promptModification?: string;
+  /** 本次媒体读取时剥离的展示说明，保留在任务详情供核对。 */
+  mediaTextMetadata?: import("./agentRuntime/mediaText").AgentMediaTextMetadata[];
   manualMedia?: import('./agentRuntime/manualMedia').AgentManualMediaStep;
   nodeId: string; status: AgentTaskStatus; attempts: AgentTaskAttempt[]; outputAssetIds: string[];
   quality: AgentQualityCheck[]; error?: string; inputSignature?: string; outputFingerprint?: string;
@@ -241,7 +259,11 @@ export type AgentRunLimits = {
   maxCalls: number; maxCost: number; maxRetries: number; maxParallel: number; perModelParallel: number;
   timeoutMs: number; allowUnknownCost: boolean;
 };
-export type AgentRuntimeEvent = { id: string; at: number; taskId?: string; type: string; message: string };
+export type AgentCallLimitGrant = { kind?: 'calls' | 'cost'; approvedAt: number; from: number; to: number; reason: 'user-words' | 'plan-estimate' | 'budget-exhausted' };
+export type AgentCallLimitEstimate = { estimatedCalls: number; remainingCalls: number; remainingSteps: number };
+export type AgentCostLimitEstimate = { kind: 'cost'; estimatedCost: number | null; remainingCost: number | null; remainingSteps: number };
+export type AgentLimitState = (AgentCallLimitEstimate & { kind?: 'calls'; maxCalls: number } | AgentCostLimitEstimate & { maxCost: number }) & { reason: 'plan-estimate' | 'budget-exhausted'; decision: 'pending' | 'keep' | 'raised' };
+export type AgentRuntimeEvent = { id: string; at: number; taskId?: string; type: string; message: string; technicalMessage?: string };
 /** 原导演台镜头绑定；稳定ID防止按标题或排列位置误认领。 */
 export type AgentDirectorBinding = {
   projectId: string; nodeId: string;
@@ -300,6 +322,10 @@ export type AgentGoalSupervisorState = {
 };
 export type AgentGoalLifecycleState = import("./agentRuntime/goalLifecycleRecords").AgentGoalLifecycleState;
 export type AgentRuntimeRun = {
+  /** 仅记录真人授权；历史记录缺省为空，不回填授权。 */
+  limitGrants?: AgentCallLimitGrant[];
+  callLimitSource?: 'user-words';
+  callLimitState?: AgentLimitState;
   goalContinuationWindow?:AgentGoalContinuationWindow;
   assetHandleTransactions?:AgentAssetHandleTransaction[];
   taskDispositions?: AgentTaskDispositionProof[];
@@ -348,7 +374,7 @@ export type AgentRuntimeRun = {
 /** 真实规划调用的原始记录；accepted仅指计划通过本地校验，不表示执行或成品通过。 */
 export type AgentPlanningReceipt={
  schemaVersion:1;id:string;runId:string;boardId:string;revision:number;model:string;protocol:string;startedAt:number;finishedAt?:number;
- status:'intent'|'received'|'invalid'|'accepted'|'unknown'|'unsubmitted';
+ status:'intent'|'received'|'invalid'|'accepted'|'unknown'|'unsubmitted'|'rejected';
  request:{system:string;messages:Array<{role:string;text:string}>;disableThinking:boolean;ollamaNumPredict:number;ollamaHeaderTimeoutMs:number;jsonSchema?:Record<string,unknown>};
  requestFingerprint:string;responseText?:string;responseFingerprint?:string;error?:string;
  /** 仅规划传输中断；显式重试以新意图关联旧记录，不退款或改写旧终态。 */
@@ -541,6 +567,9 @@ export type AgentResult = { kind: "image" | "video"; src: string; prompt?: strin
 /** Agent 向用户发起的抉择（点选项或自由输入回答） */
 export type AgentQuestion = { text: string; options: string[]; answer?: string };
 
+/** 本轮视频参考保存原素材地址，不保存视频编码。 */
+export type AgentMediaAttachment = { kind: "video"; src: string; name: string; dur?: number };
+
 export type AgentMsg = {
   /** 同一对话委托的原持久任务；进度从原账本读取，不复制一套状态。 */
   agentRunId?: string;
@@ -549,6 +578,8 @@ export type AgentMsg = {
   text: string;
   /** 用户附带的参考图（dataURL） */
   images?: string[];
+  /** 本轮视频参考；旧对话缺省为空。 */
+  media?: AgentMediaAttachment[];
   /** 本轮生成是否允许使用图片参考；缺省沿用自动策略。 */
   referenceMode?: "auto" | "none";
   /** 助手消息的思考过程（聊天模式，可折叠展示） */
@@ -745,7 +776,22 @@ export type LastEditReport = {
   reason?: string;
 };
 
+/** 表情包本地拆分说明；保留裁切位置，供检查和结果提示。 */
+export type StickerSplitInfo = {
+  method: "object" | "grid"; reason?: string; background: "transparent" | "key"; keyColor?: "#00FF00" | "#FF00FF";
+  index?: number; rect?: { x: number; y: number; w: number; h: number }; offset?: { x: number; y: number };
+  transparentRatio?: number; edgeChangedPixels?: number; edgeMaxDifference?: number;
+};
+
 export type ImageData = {
+  /** 当前结果来自本机测试服务商；独立保存，不随之后选模变化。 */
+  resultTestModel?: boolean;
+  /** 纯本地配字的实际字体/尺寸，用于结果悬停说明与溯源。 */
+  caption?: { sourceNodeId: string; text: string; fontUsed: string; fontSize: number; box: { x: number; y: number; w: number; h: number };
+    lines?: Array<{ text: string; x: number; y: number; width: number }>; captionStyle?: 'default' | 'cartoon'; fontFallback?: boolean;
+    color?: string; strokeColor?: string; strokeWidth?: number; bold?: boolean };
+  reportDetail?: string;
+  stickerSplit?: StickerSplitInfo;
   lastEditReport?: LastEditReport;
   /** 首次多步骤委托的上传来源；原图片字节/批次身份随节点保存，不代表模型生成。 */
   conversationAttachment?: { schemaVersion: 1; boardId: string; conversationId: string; batchId: string; createdNodeIds: string[]; index: number; sha256: string; byteLength: number; mime: string; width: number; height: number };
@@ -774,6 +820,10 @@ export type ImageData = {
 
 /** 视频源节点：承载本地/生成的视频（对标图片节点）。src 在 Tauri 下为资产文件的 asset: URL（跨重启有效），浏览器预览为 blob URL（会话内有效） */
 export type VideoData = {
+  /** 当前结果来自本机测试服务商；独立保存，不随之后选模变化。 */
+  resultTestModel?: boolean;
+  /** 首次委托上传的视频来源，保留原素材地址与字节校验。 */
+  conversationAttachment?: { schemaVersion: 1; boardId: string; conversationId: string; batchId: string; createdNodeIds: string[]; index: number; sha256: string; byteLength: number; mime: string; src: string; name: string; dur?: number };
   status: RunStatus;
   error?: string;
   src?: string;
@@ -884,6 +934,12 @@ export type PromptOutputDiagnostic = {
 };
 
 export type ImageGenData = {
+  /** 当前结果来自本机测试服务商；独立保存，不随之后选模变化。 */
+  resultTestModel?: boolean;
+  /** 最新一条修改，与完整提示词分开保存；提示词留空时继续使用上游正文。 */
+  promptModification?: string;
+  /** 编辑只发修改原文；再次重画时恢复这份完整原始提示词。 */
+  generationPrompt?: string;
   lastEditReport?: LastEditReport;
   background?: "transparent";
   /** 智能合成上游的说明默认与本节点手写要求一起发送。 */
@@ -945,6 +1001,15 @@ export type ImageGenData = {
   gridPresetId?: string;
   /** 九宫格抽卡：整图画幅（N×N 等分网格每格比例 = 整图比例，故画幅应跟随下游视频画幅）；默认 16:9 */
   gridAspect?: GridAspect;
+  /** 表情模板的表情顺序与实际背景方式；不写入全局设置。 */
+  stickerExpressions?: string[];
+  /** 本地批量配字；空项跳过，模型只绘制表情。 */
+  stickerCaptions?: string[];
+  stickerCaptionPosition?: "bottom" | "top";
+  stickerCaptionStyle?: "default" | "cartoon";
+  stickerSubject?: string;
+  stickerBackground?: "transparent" | "key";
+  stickerKeyColor?: "#00FF00" | "#FF00FF";
   /** 历次出图记录（最近 10 次） */
   history?: GenHistoryEntry[];
 };
@@ -961,6 +1026,8 @@ export type EnhanceEngine = typeof ENHANCE_ENGINES[number]['value'];
 
 /** 超清放大（本地 DirectML 超分）节点数据 — 非破坏：输出是新资产，原图不动 */
 export type EnhanceLocalData = {
+  /** 实际模型重绘结果来自本机测试服务商，与之后的模型选择独立保存。 */
+  resultTestModel?: boolean;
   /** 缺省沿用本地放大；参数仅存节点，不改全局设置。 */
   engine?: EnhanceEngine;
   /** 模型重绘的绘画模型；空值跟随全局 image 默认，不与本地 modelId 混用。 */
@@ -1104,6 +1171,10 @@ export type GenHistoryEntry = {
 export type ApimartFrameUploadAudit={role:'first_frame'|'last_frame';sourceSHA256:string;bytes:number;mime:string;responseSHA256:string;createdAt?:number;uploadedAt:number;urlSHA256?:string;outcome:'validated'|'rejected';httpStatus:number;requestFilename:string;responseFilename?:string};
 export type ApimartFrameUploadReport={schemaVersion:1;slot:number;startedAt:number;state:'uploading'|'prepared'|'dispatched'|'provider-known'|'complete'|'stopped';entries:ApimartFrameUploadAudit[];preparedProof?:DirectorRemotePreparedProof;providerJob?:DirectorRemoteProviderJob};
 export type VideoGenData = {
+  /** 当前结果来自本机测试服务商；独立保存，不随之后选模变化。 */
+  resultTestModel?: boolean;
+  /** 最新一条修改，不覆盖留空提示词的上游正文。 */
+  promptModification?: string;
   status: RunStatus;
   error?: string;
   prompt: string;
@@ -1260,6 +1331,8 @@ export type GroupLayoutMode = 'auto' | 'row' | 'column' | 'grid';
 
 /** 组（主节点）：把区域内节点打包，按位置顺序聚合成员的文本/图片输出 */
 export type GroupData = {
+  stickerPack?: boolean;
+  stickerSplit?: StickerSplitInfo;
   posterJob?: PosterJob;
   /** 底到顶的稳定图层 id，不由节点屏幕位置推导。 */
   posterLayerOrder?: string[];
@@ -2553,6 +2626,8 @@ export type AssetGenMeta = {
 };
 
 export type AssetItem = {
+  /** 测试结果来源，派生及重新拖入画布时继续保留。 */
+  testModel?: true;
   /** 只读取回原Codex图片时的实际原输出身份，不代表新模型调用。 */
   codexOriginal?: {taskId:string;requestSha256:string;itemId:string;sha256:string};
   id: string;
@@ -2561,6 +2636,8 @@ export type AssetItem = {
   name: string;
   /** 磁盘绝对路径（浏览器预览模式下为 blob/data URL） */
   path: string;
+  /** 用户保存目录的文件引用；删除图库索引不得删除此原文件。 */
+  externalFile?: true;
   /** 缩略图路径（图片/视频有；浏览器模式为 dataURL） */
   thumb?: string;
   mime: string;
@@ -3596,6 +3673,8 @@ export type JobRecord = {
 
 /** AI 制图工位（方案 §6.4）：一次生成的参数与结果（历史/预设/复用） */
 export type ImageStudioRecord = {
+  /** 仅记录本次采用的技能快照，不将技能全文拼入生图词。 */
+  skillSnapshots?: SkillRunSnapshot[];
   id: string;
   mode: "t2i" | "i2i" | "edit";
   prompt: string;
@@ -3795,6 +3874,8 @@ export type AgentDesignDelivery = {
 };
 export type AgentDesignBinding = {
   layoutProtocol?: 2;
+  /** 排版格式要求单独进入设计请求，不伪装成用户修改。 */
+  layoutInstruction?: string;
   schemaVersion: 1; id: string; runId: string; boardId: string; taskId: string; nodeId: string;
   createdAt: number; phase: "preparing" | "ready";
   originalInstruction: string; instruction: string; modelId: string;

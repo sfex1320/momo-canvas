@@ -32,7 +32,7 @@ const previewMocks={
  '../services/assetFiles':`export const assetUrl=p=>p,localAssetPath=p=>typeof p==='string'&&!/^(data:|blob:|https?:)/i.test(p),fetchBytes=p=>globalThis.${globals}.fetchBytes(p);`,
  '../runner':`export const collectUpstream=id=>globalThis.${globals}.runner.collectUpstream(id),collectUpstreamParts=id=>globalThis.${globals}.runner.collectUpstreamParts(id);`,
  './store':`export const getAgentRun=id=>globalThis.${globals}.getRun(id),useAgentRuns={getState:()=>({loaded:true,runs:[globalThis.${globals}.run]})};`,
- './models':`export {agentFingerprint} from './src/core/agentRuntime/fingerprint';export const safeAgentText=v=>v;`,
+ './models':`export {agentFingerprint} from './src/core/agentRuntime/fingerprint';export {validateAgentImageTask} from './src/core/agentRuntime/models';export const safeAgentText=v=>v;`,
  './bridge':`export const agentTaskNode=(...a)=>globalThis.${globals}.bridge.agentTaskNode(...a),agentTaskSignature=(...a)=>globalThis.${globals}.bridge.agentTaskSignature(...a),agentTaskOutputFingerprint=(...a)=>globalThis.${globals}.bridge.agentTaskOutputFingerprint(...a),collectAgentInputAssetIds=(...a)=>globalThis.${globals}.bridge.collectAgentInputAssetIds(...a);`,
  './content':`export const agentRequiredTextReferences=()=>[];export {agentCallsWithImageRequests as agentCallCount} from './src/core/agentRuntime/imageRequestLedger';`,
  './rework':`export const agentReworkPatch=()=>{throw Error('禁止返工生成')};`,

@@ -7,7 +7,7 @@ import { resolve, join } from 'node:path';
 import { createServer } from 'vite';
 
 const root = process.cwd();
-const cache = resolve(root, 'work/build-cache/p18-w1');
+const cache = resolve(process.env.MOMO_QA_CACHE ?? join(root, 'work/build-cache/p18-w1'));
 const out = resolve(process.env.MOMO_QA_EVIDENCE ?? join(cache, 'browser'));
 await mkdir(cache, { recursive: true }); await mkdir(out, { recursive: true });
 for (const key of ['TEMP', 'TMP', 'TMPDIR']) process.env[key] = cache;
@@ -16,6 +16,7 @@ const { chromium } = require(join(process.env.MOMO_QA_NODE_MODULES ?? 'C:/Users/
 const baseline = process.argv.includes('--baseline');
 const original = baseline ? execFileSync('git', ['show', '9410a9e:src/modules/canvas/SmartCanvas.tsx'], { encoding: 'utf8' }) : null;
 const port = Number(process.env.MOMO_QA_PORT ?? 1610);
+assert.ok(Number.isInteger(port) && port >= 1 && port <= 65535, 'QA 端口必须是 1–65535 的整数');
 const server = await createServer({
   root, configFile: false, cacheDir: join(cache, `${baseline ? 'vite-before' : 'vite-after'}-${port}`),
   esbuild: { jsx: 'automatic' },
@@ -72,7 +73,7 @@ try {
     document.activeElement?.blur();
   }, id);
   const fresh = async () => { await page.evaluate(() => { window.__momo.useBoard.getState().newBoard(); document.activeElement?.blur(); }); await page.waitForTimeout(80); };
-  const fit = async () => { await page.locator('.view-ctrl button[title^="适应全部"]').click(); await page.waitForTimeout(450); };
+  const fit = async () => { const button = page.locator('.view-ctrl .vc-zoom-controls button[title^="适应全部"]'); if (await button.isVisible()) await button.click(); else { await page.locator('.view-ctrl .vc-zoom-trigger').click(); await page.locator('.vc-zoom-pop button[title="适应全部"]').click(); } await page.waitForTimeout(450); };
   const screenshot = name => page.screenshot({ path: join(out, `${name}.png`) });
   const clearPairs = nodes => {
     for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++) {
@@ -83,7 +84,7 @@ try {
     }
   };
   await check(baseline ? '基线实测：连点 5 次存在节点重叠' : '添加栏连点 5 次：实测卡片不重叠', async () => {
-    for (let i = 0; i < 5; i++) await page.locator('.dock-item').getByText('图片', { exact: true }).click();
+    for (let i = 0; i < 5; i++) await page.locator('.dock-item[aria-label="图片"]').click();
     await measured(); const s = await state(); assert.equal(s.nodes.length, 5);
     measures.fiveClicks = s;
     const unique = new Set(s.nodes.map(n => JSON.stringify(n.position))).size;
@@ -96,23 +97,23 @@ try {
   if (!baseline) {
     await check('无选中与多选：可见中心附近寻找空位', async () => {
       await fresh();
-      for (let i = 0; i < 5; i++) { await select(null); await page.locator('.dock-item').getByText('图片', { exact: true }).click(); await measured(); }
+      for (let i = 0; i < 5; i++) { await select(null); await page.locator('.dock-item[aria-label="图片"]').click(); await measured(); }
       const before = await state(); clearPairs(before.nodes);
       await page.evaluate(() => {
         const b = window.__momo.useBoard.getState();
         b.onNodesChange(b.nodes.map(n => ({ type: 'select', id: n.id, selected: true })));
       });
-      await page.locator('.dock-item').getByText('生成图像', { exact: true }).click(); await measured();
+      await page.locator('.dock-item[aria-label="生成图像"]').click(); await measured();
       const after = await state(); assert.equal(after.nodes.length, 6); assert.equal(after.edges.length, 0); clearPairs(after.nodes);
       measures.center = after; await fit(); await screenshot('center-and-multiselect');
     });
     await check('图片 → 生成图像：自动接线、唯一选中、一次撤销与重做', async () => {
       await fresh();
-      await page.locator('.dock-item').getByText('图片', { exact: true }).click(); await measured();
+      await page.locator('.dock-item[aria-label="图片"]').click(); await measured();
       const [source] = (await state()).nodes;
       // 真实点击图片卡片选择，再点添加栏。
       await page.locator(`.react-flow__node[data-id="${source.id}"]`).click({ position: { x: 30, y: 30 } });
-      await page.locator('.dock-item').getByText('生成图像', { exact: true }).click(); await measured();
+      await page.locator('.dock-item[aria-label="生成图像"]').click(); await measured();
       const linked = await state(); assert.equal(linked.nodes.length, 2); assert.equal(linked.edges.length, 1);
       const added = linked.nodes.find(n => n.id !== source.id);
       assert.equal(linked.edges[0].source, source.id); assert.equal(linked.edges[0].target, added.id);
@@ -137,11 +138,11 @@ try {
       await page.setViewportSize({ width: 1500, height: 950 });
     });
     await check('右侧被占：保持右侧列并向下寻找空位', async () => {
-      await fresh(); await page.locator('.dock-item').getByText('图片', { exact: true }).click(); await measured();
+      await fresh(); await page.locator('.dock-item[aria-label="图片"]').click(); await measured();
       const [source] = (await state()).nodes;
-      await page.locator('.dock-item').getByText('生成图像', { exact: true }).click(); await measured();
+      await page.locator('.dock-item[aria-label="生成图像"]').click(); await measured();
       const first = (await state()).nodes.find(n => n.id !== source.id);
-      await select(source.id); await page.locator('.dock-item').getByText('生成图像', { exact: true }).click(); await measured();
+      await select(source.id); await page.locator('.dock-item[aria-label="生成图像"]').click(); await measured();
       const after = await state(), next = after.nodes.at(-1);
       assert.equal(next.position.x, first.position.x); assert.ok(next.position.y >= first.position.y + first.measured.height + 48);
       clearPairs(after.nodes); measures.down = after;
@@ -159,29 +160,52 @@ try {
     await check('测量尚未回传时连续点击 10 次，仍使用预估尺寸避让', async () => {
       await fresh();
       await page.evaluate(() => {
-        const button = [...document.querySelectorAll('.dock-item')].find(el => el.textContent.trim() === '图片');
+        const button = [...document.querySelectorAll('.dock-item')].find(el => el.getAttribute('aria-label') === '图片');
         for (let i = 0; i < 10; i++) button.click();
       });
       await measured(); const s = await state(); assert.equal(s.nodes.length, 10); clearPairs(s.nodes);
       measures.beforeMeasurement = s;
     });
-    await check('助手面板打开时，无选中节点落在剩余可见区域中心', async () => {
+    await check('助手面板打开时，无选中节点落在画布卡片中心', async () => {
       await fresh();
       await page.evaluate(() => window.__momo.useUi.getState().setAgentOpen(true));
       await page.locator('.agent-panel').waitFor();
       const beforeTransform = await page.locator('.react-flow__viewport').getAttribute('style');
-      await page.locator('.dock-item').getByText('图片', { exact: true }).click(); await measured();
+      const handle = page.getByRole('separator', { name: '调整助手宽度', exact: true });
+      await handle.focus(); await handle.press('End'); await measured();
+      await page.locator('.dock-item[aria-label="图片"]').click(); await measured();
       const geometry = await page.locator('.react-flow__node').evaluate(el => {
         const node = el.getBoundingClientRect(), panel = document.querySelector('.agent-panel').getBoundingClientRect();
         const canvas = document.querySelector('.react-flow').getBoundingClientRect();
-        return { centerX: node.x + node.width / 2, expectedX: (canvas.left + panel.left) / 2, right: node.right, panelLeft: panel.left,
+        return { centerX: node.x + node.width / 2, expectedX: (canvas.left + canvas.right) / 2, right: node.right, panelLeft: panel.left,
           position: window.__momo.useBoard.getState().nodes[0].position,
           transform: document.querySelector('.react-flow__viewport').getAttribute('style') };
       });
       measures.visibleArea = { beforeTransform, ...geometry };
       console.log(JSON.stringify(measures.visibleArea));
       assert.ok(Math.abs(geometry.centerX - geometry.expectedX) < 1, JSON.stringify(geometry));
-      assert.ok(geometry.right < geometry.panelLeft);
+      assert.ok(geometry.right < geometry.panelLeft, '并排侧栏不得盖住新节点');
+      assert.equal(Math.round((await page.locator('.agent-panel').boundingBox()).width), 720, '在调宽后的实际面板边缘核对落点');
+      await handle.dblclick();
+      await page.evaluate(() => window.__momo.useUi.getState().setAgentOpen(false));
+    });
+    await check('粘贴文字以当前画布卡片中心落点，侧栏宽度不再重复扣除', async () => {
+      await fresh();
+      await page.evaluate(() => window.__momo.useUi.getState().setAgentOpen(true));
+      await page.locator('.agent-panel').waitFor();
+      const expected = await page.evaluate(() => {
+        document.activeElement?.blur();
+        const canvas = document.querySelector('.react-flow').getBoundingClientRect();
+        const matrix = new DOMMatrixReadOnly(getComputedStyle(document.querySelector('.react-flow__viewport')).transform);
+        const expected = { x: (canvas.width / 2 - matrix.e) / matrix.a, y: (canvas.height / 2 - matrix.f) / matrix.a };
+        const data = new DataTransfer(); data.setData('text/plain', '卡片中心粘贴验收');
+        window.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data }));
+        return expected;
+      });
+      await measured(); const result = await state(); assert.equal(result.nodes.length, 1);
+      assert.equal(result.nodes[0].type, 'prompt');
+      assert.ok(Math.abs(result.nodes[0].position.x - expected.x) < 1 && Math.abs(result.nodes[0].position.y - expected.y) < 1, JSON.stringify({ expected, actual: result.nodes[0].position }));
+      measures.paste = { expected, actual: result.nodes[0].position };
       await page.evaluate(() => window.__momo.useUi.getState().setAgentOpen(false));
     });
     await check('创作助手共用空位查找，签名不变且同输入确定', async () => {

@@ -1,7 +1,9 @@
 import { agentQualityReportText } from './qualityReportText';
+import { agentGenerationRequestCount } from './callLimitEstimate';
 import { isAgentMultiStage, agentTaskNodeKind } from './multiStepPolicy';
 import { assertAgentDerivedFactorTarget, AGENT_DERIVED_OUTPUT_KEYS, agentDerivedSourcePaths, assertAgentDerivedUpstream, isAgentDerivedKind, validateAgentDerivedData, resolveAgentEnhanceTarget, assertAgentSeedvrAvailable } from "./derivedTask";
-import { getAgentDerivedCapability, agentDerivedRequirements, isAgentPaidImageTask } from './derivedCapabilities/index';
+import { getAgentDerivedCapability, agentDerivedRequirements, isAgentPaidImageTask, isAgentImageRequestTask } from './derivedCapabilities/index';
+import { getImageRequestRejection } from '../imageRequestOutcome';
 import { assertAgentTextModelSelection } from "./modelRouting";
 import {agentRunModelsSignature,assertAgentLocalExecutionScopeLive,assertAgentLocalExecutionTasks,assertAgentLocalComfyBudget,assertAgentLocalComfyUpstream,assertAgentLocalComfyPlanInputs} from './localExecutionScope';
 import {assertAgentComfyReachable} from './comfyAvailability';
@@ -23,13 +25,15 @@ export { readCanvasNodeOutput };
 import { imageDims } from "../imageInfo";
 import {readAgentFullVideoDecode} from './videoDecodeHost';
 import {agentVideoTechnicalChecks} from './mediaQuality';
-import { assetToDataUrl, assetUrl } from "../services/assetFiles";
+import { assetToDataUrl, assetUrl, fetchBytes } from "../services/assetFiles";
+import { imageAlpha } from "../imageAlpha";
+import { agentImageOutputChecks, requiredAgentImageOutputChecks } from "./imageOutputChecks";
 import { videoEngineCapability } from "../services/videoGen";
 import { recoverComfyJobResult, pingComfy } from "../services/comfy";
 import { loadComfyRuntime, useComfyRuntime } from "../comfyRuntime";
 import { comfyOutputRoots } from "../comfyOutput";
 import { hashDataUrl, isTauri } from "../utils";
-import { exactAgentModel, agentFingerprint, agentModelsSignature, inspectAgentModel, safeAgentText } from "./models";
+import { exactAgentModel, agentFingerprint, agentModelsSignature, inspectAgentModel, safeAgentText, validateAgentImageTask } from "./models";
 import type { AgentStepInspection, AgentStepResult } from "./scheduler";
 import { assertAgentTextCurrentSourceProtection } from "./textRepairSources";
 import { agentTextRequest, assertAgentContentTaskScope } from "./content";
@@ -46,7 +50,7 @@ export function agentTaskNode(run: AgentRuntimeRun, task: AgentRuntimeTask) {
   const b = useBoard.getState();
   if (b.activeId !== run.boardId || !b.boards[run.boardId]) throw Error("已切换画布，请回到原画布恢复任务");
   const n = b.nodes.find(n => n.id === task.nodeId);
-  if (!n || n.type !== agentTaskNodeKind(task.kind) || isAgentMultiStage(task.kind) && n.data.agentCapability !== task.kind) throw Error("任务节点已删除、撤销或类型变化，请恢复原节点或重新规划");
+  if (!n || n.type !== agentTaskNodeKind(task.kind) || (isAgentMultiStage(task.kind) || task.kind === 'svgDraw') && n.data.agentCapability !== task.kind) throw Error("任务节点已删除、撤销或类型变化，请恢复原节点或重新规划");
   assertAgentLocalExecutionTasks(run,[{...task,data:n.data as Record<string,unknown>}],true);
   if (isAgentDerivedKind(task.kind)) assertAgentDerivedFactorTarget(n.data);
   if (run.textRouting || task.modelSelection) {
@@ -97,12 +101,14 @@ export async function inspectAgentTask(run: AgentRuntimeRun, task: AgentRuntimeT
     validateAgentDerivedData(task.kind, Object.fromEntries(Object.entries(d).filter(([key]) => getAgentDerivedCapability(task.kind)!.fields.includes(key) && !(d.factor !== undefined && key === 'target'))));
     const upstream = collectUpstream(node.id), images = agentDerivedSourcePaths(task.kind, upstream);
     assertAgentDerivedUpstream(task.kind, d, upstream);
+    if (task.kind === "psdExport") await (await import("./psdExportHost")).inspectAgentPsdExport(run, task);
     if (task.kind === 'videoDub' || task.kind === 'sceneComposite' || task.kind === 'imageEdit' && d.operation === 'mark') (await import('./manualMedia')).assertAgentManualMediaReady(run, task, node);
     if (task.kind === 'imageEdit' || task.kind === 'videoEnhance') { const { assertAgentNewDerivedAvailable } = await import('./derivedNodeHost'); await assertAgentNewDerivedAvailable(task.kind, d, [run.contentPolicy?.source ?? run.goal, ...(run.questions ?? []).filter(q => q.answer).map(q => q.answer)].join('\n'), undefined); }
     if (task.kind === 'enhanceLocal') { const size = await imageDims(images[0]); if (!size) throw Error('无法读取派生源图'); resolveAgentEnhanceTarget(d, size); }
   }
   if (isAgentMultiStage(task.kind) && d.imageModelId !== undefined && d.imageModelId !== d.modelId) throw Error("节点绘画模型已变化，请在原创作助手任务中重新审阅模型；没有自动换模");
   const currentTask = { ...task, data: task.kind === "audioGen" ? { ...d, text: String(d.text ?? "").trim() || collectUpstream(node.id).texts.join("\n") } : d };
+  if (task.kind === "imageGen") validateAgentImageTask(currentTask, collectUpstream(node.id).images.length > 0);
   const model = inspectAgentModel(currentTask);
   if (task.kind === "comfy" && !useComfy.getState().templates.some(t => t.id === d.templateId)) throw Error("ComfyUI 模板已不存在");
   if (task.kind === "videoGen") {
@@ -113,7 +119,7 @@ export async function inspectAgentTask(run: AgentRuntimeRun, task: AgentRuntimeT
   if (run.textRouting) { assertAgentTextModelSelection(run, currentTask, agentFingerprint, upstream); if (run.textRouting.modelsSignature !== agentModelsSignature()) throw Error("本轮自动选模配置变化，禁止重新排名/备用调用"); }
   if (task.kind === "llmText" && !upstream.texts.join("").trim() && !upstream.images.length) throw Error("文本任务缺少真实上游内容");
   if (task.kind === "imageGen" && !String(d.prompt || upstream.texts.join("")).trim() && !upstream.images.length) throw Error("图片任务缺少提示词和参考图");
-  return { ...model, signature: agentTaskSignature(run, task), previousOutputFingerprint: agentTaskOutputFingerprint(run, task) };
+  return { ...model, requestCount: agentGenerationRequestCount(currentTask, model), signature: agentTaskSignature(run, task), previousOutputFingerprint: agentTaskOutputFingerprint(run, task) };
 }
 
 /** 落图使用固定节点 ID 和现有撤销事务；已有用户节点从不搬动。 */
@@ -123,14 +129,14 @@ function prepareAgentNodes(run: AgentRuntimeRun) {
   const b = useBoard.getState();
   assertPlanContext({ boardId: run.boardId, signatures: run.contextSignatures ?? {} }, b.activeId, b.nodes, b.edges);
   if (run.modelsSignature !== agentRunModelsSignature(run)) throw Error("规划后模型配置发生变化，请重新规划");
-  const nodes: WirePlan["nodes"] = run.tasks.map(t => ({ ref: t.id, kind: agentTaskNodeKind(t.kind), note: t.goal, data: { ...(isAgentMultiStage(t.kind) ? { agentCapability: t.kind, ...(t.kind === "parts" || t.kind === "creativePreset" ? { operation: t.kind } : {}), ...(t.data.modelId ? { imageModelId: t.data.modelId } : {}) } : {}), ...(t.kind === "imageEdit" && t.data.operation === "hybrid" ? { ...defaultData("enhanceLocal"), engine: "hybrid", ...(t.data.factor !== undefined ? { agentFactorTarget: defaultData("enhanceLocal").target } : {}) } : {}), ...t.data, ...(t.kind === "enhanceLocal" && t.data.factor !== undefined ? { agentFactorTarget: defaultData("enhanceLocal").target } : {}), ...(t.kind === "imageGen" ? { count: t.data.count ?? 1, parallel: 1 } : {}), ...(t.kind === "sceneComposite" ? { autoAnalyze: false, autoPlace: false } : {}), status: "idle" } }));
+  const nodes: WirePlan["nodes"] = run.tasks.map(t => ({ ref: t.id, kind: agentTaskNodeKind(t.kind), note: t.goal, data: { ...(isAgentMultiStage(t.kind) ? { agentCapability: t.kind, ...(t.kind === "parts" || t.kind === "creativePreset" ? { operation: t.kind } : {}), ...(t.data.modelId ? { imageModelId: t.data.modelId } : {}) } : t.kind === 'svgDraw' ? { agentCapability: t.kind } : {}), ...(t.kind === "imageEdit" && t.data.operation === "hybrid" ? { ...defaultData("enhanceLocal"), engine: "hybrid", ...(t.data.factor !== undefined ? { agentFactorTarget: defaultData("enhanceLocal").target } : {}) } : {}), ...t.data, ...(t.kind === "enhanceLocal" && t.data.factor !== undefined ? { agentFactorTarget: defaultData("enhanceLocal").target } : {}), ...(t.kind === "imageGen" ? { count: t.data.count ?? 1, parallel: 1 } : {}), ...(t.kind === "sceneComposite" ? { autoAnalyze: false, autoPlace: false } : {}), status: "idle" } }));
   const existingRefs = Object.fromEntries(Object.keys(run.contextSignatures ?? {}).map(id => [id, id]));
   const edges: WirePlan["edges"] = run.tasks.flatMap(t => [...t.dependsOn, ...t.inputs].map(from => {
     const source = run.tasks.find(n => n.id === from), old = b.nodes.find(n => n.id === from);
     const kind = source ? agentTaskNodeKind(source.kind) : old?.type, data = source ? { ...defaultData(agentTaskNodeKind(source.kind)), ...source.data } : old?.data;
     const port = kind && data ? outPortType(kind as NodeKind, data as AppNode["data"]) : null;
     const allowed = NODE_INPUTS[agentTaskNodeKind(t.kind)];
-    if (!port || !allowed[port]) throw Error(`任务「${t.goal}」不支持该上游输出，请重新规划`);
+    if (!port || !allowed[port] && !(t.kind === 'svgDraw' && port === 'image')) throw Error(`任务「${t.goal}」不支持该上游输出，请重新规划`);
     return { from, to: t.id, port };
   }));
   // 新图放到原节点右侧；不重排用户固定的位置，也不覆盖已有节点。
@@ -170,6 +176,7 @@ export async function executeAgentTask(run: AgentRuntimeRun, task: AgentRuntimeT
     assertAgentAssetReplacementReady(live);
     if (agentTaskSignature(live, current) !== signature) throw Error("输入已变化，旧结果不得覆盖当前节点");
   };
+  if (task.kind === "psdExport") return (await import("./psdExportHost")).executeAgentPsdExport(run, task, beforeSubmit, signal, assertCurrent);
   const result = await runCanvasTaskNode(task.nodeId, { boardId: run.boardId, agentCapability: isAgentMultiStage(task.kind) ? task.kind : undefined, derivedUserText: [run.contentPolicy?.source ?? run.goal, ...(run.questions ?? []).filter(q => q.answer).map(q => q.answer)].join('\n'),...(run.localExecutionScope?{beforeRun:assertCurrent}:{}), beforeSubmit: async () => {
     assertCurrent();
     if (run.designRequest && task.kind === "llmText" && run.designBinding?.phase !== "ready") throw Error("原设计合同尚未冻结，请在当前对话继续原任务；未提交生成");
@@ -198,7 +205,15 @@ export async function executeAgentTask(run: AgentRuntimeRun, task: AgentRuntimeT
   }, textRequest, signal, onProviderJob, assertCurrent });
   if (textRequest && result.status === "done" && result.modelResponseText !== undefined && result.outputs.length === 1) received = { request: textRequest, raw: result.modelResponseText, body: result.outputs[0] };
   if (result.observed) return { ...result, status: "unknown", error: "节点已有手动任务，不能把它作为本轮成果" };
-  if (result.status !== "done") return { ...result, error: result.error ? safeAgentText(result.error, 1000) : undefined };
+  if (result.status !== "done") {
+    if (result.status !== 'blocked' && (isAgentImageRequestTask(task.kind, task.data) || isAgentMultiStage(task.kind))) {
+      const rejection = getImageRequestRejection(result.imageRequestError);
+      // 付费派生的已知输出门禁继续保留原分类；调度器还须核实全部原图回执已完成。
+      const rejectedOutput = result.contentRejected === true && isAgentPaidImageTask(task.kind, task.data);
+      return { ...result, status: rejection || rejectedOutput ? 'failed' : 'unknown', error: rejection ? safeAgentText(rejection.reason, 1000) : result.error ? safeAgentText(result.error, 1000) : undefined };
+    }
+    return { ...result, error: result.error ? safeAgentText(result.error, 1000) : undefined };
+  }
   try {
     assertCurrent();
     return await reviewAgentOutputs(run, task, result, assertCurrent, signal);
@@ -210,6 +225,7 @@ export async function executeAgentTask(run: AgentRuntimeRun, task: AgentRuntimeT
 }
 
 export async function reviewAgentOutputs(run: AgentRuntimeRun, task: AgentRuntimeTask, result: AgentStepResult, assertCurrent?: () => void, signal:AbortSignal=new AbortController().signal): Promise<AgentStepResult> {
+  if (task.kind === "psdExport") return (await import("./psdExportHost")).reviewAgentPsdExport(run, task, result, assertCurrent, signal);
   const revision = run.revision;
   const currentTask = getAgentRun(run.id).tasks.find(t => t.id === task.id);
   const attemptId = currentTask?.attempts[currentTask.attempts.length - 1]?.id;
@@ -238,7 +254,7 @@ export async function reviewAgentOutputs(run: AgentRuntimeRun, task: AgentRuntim
   if (isAgentDerivedKind(task.kind)) {
     if (task.kind === 'videoDub' && (agentTaskNode(run, task).data.mediaExecution as {sourceAudio?:string} | undefined)?.sourceAudio !== collectUpstream(task.nodeId).audios[0]) throw Error('配音音频来源已变化，不能采用原检查');
     const { reviewAgentDerivedOutput } = await import('./derivedOutputHost');
-    return reviewAgentDerivedOutput({ run: getAgentRun(run.id), task: getAgentRun(run.id).tasks.find(t => t.id === task.id)!, node: agentTaskNode(run, task), result: { ...result, quality }, assets, source: agentDerivedSourcePaths(task.kind, collectUpstream(task.nodeId))[0] ?? '', sources: agentDerivedSourcePaths(task.kind, collectUpstream(task.nodeId)), ...(isAgentMultiStage(task.kind) ? { readFacts: (kind, _source, outputs, data, signal) => import('./multiStepRunner').then(m => m.inspectAgentMultiOutput(kind, task.nodeId, outputs, data, signal)) } : task.kind === 'imageEdit' || task.kind === 'videoEnhance' || task.kind === 'audioGen' || task.kind === 'videoDub' || task.kind === 'sceneComposite' || isAgentPaidImageTask(task.kind, task.data) || task.kind === 'relight' || task.kind === 'multiAngle' ? { readFacts: (await import('./derivedNodeHost')).readAgentNewDerivedFacts } : {}), signature, outputFingerprint, verify, signal, ...(isAgentPaidImageTask(task.kind, task.data) ? { paidProtocol: exactAgentModel('image', task.data.modelId as string).protocol, paidOriginalAssets: (Array.isArray(agentTaskNode(run, task).data.paidOriginalAssetIds) ? agentTaskNode(run, task).data.paidOriginalAssetIds as string[] : []).flatMap(id => { const item = useAssets.getState().items.find(a => a.id === id && !a.deletedAt); return item ? [item] : []; }) } : {}) });
+    return reviewAgentDerivedOutput({ run: getAgentRun(run.id), task: getAgentRun(run.id).tasks.find(t => t.id === task.id)!, node: agentTaskNode(run, task), result: { ...result, quality }, assets, source: agentDerivedSourcePaths(task.kind, collectUpstream(task.nodeId))[0] ?? '', sources: agentDerivedSourcePaths(task.kind, collectUpstream(task.nodeId)), ...(isAgentMultiStage(task.kind) ? { readFacts: (kind, _source, outputs, data, signal) => import('./multiStepRunner').then(m => m.inspectAgentMultiOutput(kind, task.nodeId, outputs, data, signal)) } : task.kind === 'imageEdit' || task.kind === 'videoEnhance' || task.kind === 'audioGen' || task.kind === 'videoDub' || task.kind === 'sceneComposite' || task.kind === 'svgDraw' || isAgentPaidImageTask(task.kind, task.data) || task.kind === 'relight' || task.kind === 'multiAngle' ? { readFacts: (await import('./derivedNodeHost')).readAgentNewDerivedFacts } : {}), signature, outputFingerprint, verify, signal, ...(isAgentPaidImageTask(task.kind, task.data) ? { paidProtocol: exactAgentModel('image', task.data.modelId as string).protocol, paidOriginalAssets: (Array.isArray(agentTaskNode(run, task).data.paidOriginalAssetIds) ? agentTaskNode(run, task).data.paidOriginalAssetIds as string[] : []).flatMap(id => { const item = useAssets.getState().items.find(a => a.id === id && !a.deletedAt); return item ? [item] : []; }) } : {}) });
   }
   const media = task.kind === "imageGen" || task.kind === "videoGen";
   quality.push({ rule: "asset-registration", passed: !media || assets.length > 0 && assets.every(Boolean), evidence: media ? `本轮原图库登记 ${assets.filter(Boolean).length} 项` : "文本保存在原节点；ComfyUI 媒体逐项核验" });
@@ -250,9 +266,15 @@ export async function reviewAgentOutputs(run: AgentRuntimeRun, task: AgentRuntim
     for (const a of assets) {
       if (!a) throw Error("输出资产记录已丢失");
       if (a.kind === "image") {
-        const dims = await imageDims(await assetToDataUrl(a.path, a.mime));
-        quality.push({ rule: "image-decode", passed: !!dims?.w && !!dims.h, evidence: dims ? `${dims.w} × ${dims.h} 像素，可解码` : "图片不可解码" });
+        const src = await assetToDataUrl(a.path, a.mime); verify();
         const current = agentTaskNode(run, task).data as Record<string, unknown>, ratio = String(current.aspect ?? "").split(":").map(Number);
+        if (task.kind === "imageGen" && requiredAgentImageOutputChecks(task.data).length) {
+          const bytes = task.data.outputFormat === "gif" || task.data.outputFormat === "svg" ? (await fetchBytes(a.path)).bytes : undefined; verify();
+          const alpha = task.data.background === "transparent" ? await imageAlpha(src, 250) : undefined; verify();
+          quality.push(...agentImageOutputChecks(task.data, { bytes, alpha }));
+        }
+        const dims = await imageDims(src); verify();
+        quality.push({ rule: "image-decode", passed: !!dims?.w && !!dims.h, evidence: dims ? `${dims.w} × ${dims.h} 像素，可解码` : "图片不可解码" });
         if (dims && ratio.length === 2 && ratio.every(n => n > 0)) quality.push({ rule: "aspect", passed: Math.abs(dims.w / dims.h / (ratio[0] / ratio[1]) - 1) < 0.025, evidence: `请求 ${current.aspect}，实际 ${dims.w}:${dims.h}` });
         const diagnostics = current.resultDiagnostics as { requestedSize?: string }[] | undefined;
         const requested = diagnostics?.[0]?.requestedSize?.match(/^(\d+)x(\d+)$/);
@@ -303,8 +325,6 @@ export async function restoreAgentComfyOutputs(run: AgentRuntimeRun, task: Agent
 }
 
 export function publishAgentQuality(run: AgentRuntimeRun) {
-  const board = useBoard.getState(); if (board.activeId !== run.boardId || !run.applied) return;
-  const id = `${run.id}_quality`, text = agentQualityReportText(run, Object.fromEntries(board.nodes.filter(n => run.tasks.some(t => t.nodeId === n.id)).map(n => [n.id, { width: n.data.resultW, height: n.data.resultH, pathCount: n.data.pathCount }])));
-  if (board.nodes.some(n => n.id === id)) board.updateData(id, { text }, { result: true });
-  else board.insertFragment([{ id, type: "note", position: { x: Math.max(100, ...board.nodes.filter(n => run.tasks.some(t => t.nodeId === n.id)).map(n => n.position.x)) + 400, y: 100 }, data: { ...defaultData("note"), text, name: "Agent 质量与交付报告" } } as AppNode], []);
+  // 检查信息来自任务账本，由详细记录呈现；已有画布便签保持原样。
+  return agentQualityReportText(run);
 }

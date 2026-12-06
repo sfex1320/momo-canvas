@@ -30,28 +30,29 @@ const cases=[
 const fixtureBoundaries=[];
 const json=async(path,value)=>{await fs.mkdir(dirname(path),{recursive:true});await fs.writeFile(path,JSON.stringify(value,null,2));};
 function execute(file,argv,{cwd=root,env=process.env}={}){return new Promise((done,reject)=>{
- const child=spawn(process.execPath,[file,...argv],{cwd,env,windowsHide:true,stdio:['ignore','pipe','pipe']});let stdout='',stderr='';
+ const started=Date.now(),child=spawn(process.execPath,[file,...argv],{cwd,env,windowsHide:true,stdio:['ignore','pipe','pipe']});let stdout='',stderr='';
  child.stdout.on('data',b=>{stdout+=b;});child.stderr.on('data',b=>{stderr+=b;});child.once('error',reject);
- child.once('close',(code,signal)=>done({code,signal,pid:child.pid,stdout,stderr}));
+ child.once('close',(code,signal)=>done({code,signal,pid:child.pid,stdout,stderr,elapsedMs:Date.now()-started}));
 });}
 async function collect(script,{cwd=root,dir,port=Number(process.env.MOMO_QA_PORT??1970),argv=[],integration='1',roots=fixtureRoots}={}){
  await fs.mkdir(dir,{recursive:true});const runId=randomUUID(),reportFile=join(dir,'deps.jsonl');await fs.rm(reportFile,{force:true});
  const env={...process.env,TEMP:dir,TMP:dir,TMPDIR:dir,MOMO_P13_INTEG:integration,MOMO_QA_CACHE:dir,MOMO_QA_EVIDENCE:dir,MOMO_QA_OUT:dir,MOMO_QA_VITE_CACHE:join(dir,'vite'),MOMO_QA_PORT:String(port),QA_PORT:String(port),MOMO_QA_DEPS_ROOT:cwd,MOMO_QA_DEPS_RUN:runId,MOMO_QA_DEPS_OUT:reportFile,MOMO_QA_DEPS_FIXTURES:JSON.stringify(roots),NODE_OPTIONS:[process.env.NODE_OPTIONS,'--import='+hook].filter(Boolean).join(' ')};
  for(const key of ['VECTOR_PROJECTION_EVIDENCE_DIR','VECTOR_VISIBILITY_EVIDENCE_DIR','VECTOR_PROJECTIVE_EVIDENCE_DIR'])env[key]=dir;
  const result=await execute(join(cwd,'scripts',script),argv,{cwd,env});await fs.writeFile(join(dir,'test.log'),result.stdout+result.stderr);
- const report=await readDependencyReport(reportFile,{root:cwd,runId,pids:[result.pid],entry:'scripts/'+script,fixtureRoots:roots});
- return {script,exitCode:result.code,signal:result.signal,log:slash(relative(root,join(dir,'test.log'))),...report};
+ const reportStarted=Date.now(),report=await readDependencyReport(reportFile,{root:cwd,runId,pids:[result.pid],entry:'scripts/'+script,fixtureRoots:roots});
+ return {script,exitCode:result.code,signal:result.signal,elapsedMs:result.elapsedMs,reportMs:Date.now()-reportStarted,log:slash(relative(root,join(dir,'test.log'))),...report};
 }
 
 /** 采集清单来自真实测试；文件内容用临时假输入替代，CLI 仍走生产 createPlan/explainCache。 */
 async function cacheBoundary(row,source,{inputRoot=root,checkFixtures=[]}={}){
+ const started=Date.now(),timing={explainMs:[]};
  assert.equal(row.mode,'runtime',row.script+' 未完整采集：'+row.reasons.join('；'));
  assert.ok(row.files.includes(source),row.script+' 未采集实际依赖 '+source);
  const snapshot=await fs.mkdtemp(join(cache,'fingerprint-')),alias='test-vector-deps.mjs';
  const unrelatedCandidates=['src/App.tsx','src/main.tsx','docs/agent/OPEN_SOURCE_MASTER_V2.md','src/a.mjs'];
  let unrelated;for(const path of unrelatedCandidates)if(!row.files.includes(path)&&(await fs.stat(join(inputRoot,path)).catch(()=>undefined))?.isFile()){unrelated=path;break;}
  assert.ok(unrelated,'no existing unrelated file');
- for(const path of [...row.files,...row.directories,...Object.values(row.fixtureInputs??{}).flat()])assert.ok(typeof path==='string'&&!isAbsolute(path)&&!/^\w:/.test(path)&&!path.includes('\\')&&!path.split('/').includes('..'),'unsafe dependency path');
+ for(const path of [...row.files,...row.directories,...(row.directoryNames??[]),...Object.values(row.fixtureInputs??{}).flat()])assert.ok(typeof path==='string'&&!isAbsolute(path)&&!/^\w:/.test(path)&&!path.includes('\\')&&!path.split('/').includes('..'),'unsafe dependency path');
  assert.ok(!row.files.includes(unrelated));
  const put=async(path,value)=>{await fs.mkdir(dirname(join(snapshot,path)),{recursive:true});await fs.writeFile(join(snapshot,path),value);};
  // 不复制 node_modules、业务夹具或整仓；这里检验的是采集清单与缓存失效的合同。
@@ -61,22 +62,23 @@ async function cacheBoundary(row,source,{inputRoot=root,checkFixtures=[]}={}){
   else if(info||file===unrelated)await put(file,file.endsWith('.json')?'{}\n':'// fingerprint input: '+file+'\n');
  }
  await put('package.json','{"type":"module"}');await put('scripts/'+alias,'// 只读解释，不执行测试\n');await put('work/seed.log','passed\n');
- for(const path of row.directories)if(!await fs.stat(join(snapshot,path)).catch(()=>undefined))await fs.mkdir(join(snapshot,path),{recursive:true});
+ for(const path of [...row.directories,...(row.directoryNames??[])])if(!await fs.stat(join(snapshot,path)).catch(()=>undefined))await fs.mkdir(join(snapshot,path),{recursive:true});
  const inputs=row.fixtureInputs??{files:[],directories:[],stats:[],outputs:[]};
  for(const path of [...inputs.files,...inputs.stats])if(!await fs.stat(join(snapshot,path)).catch(()=>undefined)){const info=await fs.stat(join(inputRoot,path)).catch(()=>undefined);if(info?.isDirectory())await fs.mkdir(join(snapshot,path),{recursive:true});else if(info)await put(path,'fixture input\n');}
  for(const path of inputs.directories)if(!await fs.stat(join(snapshot,path)).catch(()=>undefined))await fs.mkdir(join(snapshot,path),{recursive:true});
  const env={...process.env,TEMP:snapshot,TMP:snapshot,TMPDIR:snapshot,NODE_OPTIONS:'',MOMO_QA_CACHE:join(snapshot,'work/cache'),MOMO_QA_EVIDENCE:join(snapshot,'work/evidence'),MOMO_QA_RESULTS_CACHE:join(snapshot,'work/results.json'),MOMO_QA_DIST:join(snapshot,'work/dist'),MOMO_QA_PORT:process.env.MOMO_QA_PORT??'1970',MOMO_QA_PORT_END:process.env.MOMO_QA_PORT_END??String(Number(process.env.MOMO_QA_PORT??'1970')+29),MOMO_QA_JOBS:'8'};
- const record={script:alias,status:'passed',exitCode:0,log:'work/seed.log',runtimeDependencies:{schemaVersion:dependencySchemaVersion,mode:'runtime',reasons:[],files:[...row.files,'scripts/'+alias].map(path=>({path,sha256:hash(path)})),directories:row.directories,fixtureInputs:inputs}};
+ const record={script:alias,status:'passed',exitCode:0,log:'work/seed.log',runtimeDependencies:{schemaVersion:dependencySchemaVersion,mode:'runtime',reasons:[],files:[...row.files,'scripts/'+alias].map(path=>({path,sha256:hash(path),rawSha256:hash(path),hashKind:'raw',hashReason:'依赖采集夹具：按原始字节核验边界',sources:['fs'],access:'data'})),directories:row.directories,directoryNames:row.directoryNames,fixtureInputs:inputs,fixtureCollection:row.fixtureCollection}};
  await json(env.MOMO_QA_RESULTS_CACHE,{schemaVersion:2,tests:{[alias]:record}});
- const plan=await createPlan({root:snapshot,env,tests:[alias]});record.fingerprint=plan.tests[0].fingerprint;record.fingerprintParts=plan.tests[0].fingerprintParts;
+ const planStarted=Date.now();timing.prepareMs=planStarted-started;
+ const plan=await createPlan({root:snapshot,env,args:['--normal'],tests:[alias]});timing.planMs=Date.now()-planStarted;record.fingerprint=plan.tests[0].fingerprint;record.fingerprintParts=plan.tests[0].fingerprintParts;
  await json(env.MOMO_QA_RESULTS_CACHE,{schemaVersion:2,fingerprintEvidence:plan.fingerprintEvidence,tests:{[alias]:record}});
- const explain=async()=>{const r=await execute(runner,['--explain-cache','--verbose',alias],{cwd:snapshot,env});assert.equal(r.code,0,r.stderr);const result=JSON.parse(r.stdout);assert.equal(result.executed,false);const decision=result.tests.find(t=>t.script===alias);assert.ok(decision,'missing target alias');return decision;};
+ const explain=async()=>{const r=await execute(runner,['--normal','--explain-cache','--verbose',alias],{cwd:snapshot,env});timing.explainMs.push(r.elapsedMs);assert.equal(r.code,0,r.stderr);const result=JSON.parse(r.stdout);assert.equal(result.executed,false);const decision=result.tests.find(t=>t.script===alias);assert.ok(decision,'missing target alias');return decision;};
  const warm=await explain();assert.equal(warm.hit,true,JSON.stringify(warm));
- const original=await fs.readFile(join(snapshot,source));await put(source,'// changed dependency\n');const changed=await explain();assert.equal(changed.hit,false);
+ const original=await fs.readFile(join(snapshot,source));await put(source,'export const changedDependency=2;\n');const changed=await explain();assert.equal(changed.hit,false);
  assert.ok(changed.changes.some(c=>c.component==='files'&&c.files.some(f=>f.path===source&&f.change==='changed')),JSON.stringify(changed));
  await fs.writeFile(join(snapshot,source),original);await put(unrelated,'// unrelated content changed\n');const unrelatedChange=await explain();assert.equal(unrelatedChange.hit,true,JSON.stringify(unrelatedChange));
  const fixtureChanges=[];for(const path of checkFixtures){const original=await fs.readFile(join(snapshot,path));await put(path,"fixture changed\n");const decision=await explain();assert.equal(decision.hit,false);assert.ok(decision.changes.some(c=>c.component.startsWith("fixtures:")&&c.files?.some(f=>f.path===path&&f.change==="changed")));await fs.writeFile(join(snapshot,path),original);fixtureChanges.push({path,hit:decision.hit,changes:decision.changes});}
- return {fixtureChanges,script:row.script,source,unrelatedSource:unrelated,warmHit:warm.hit,dependencyHit:changed.hit,unrelatedHit:unrelatedChange.hit,changes:changed.changes,snapshot:slash(relative(root,snapshot)),policyNote:'只验证依赖指纹；临时别名不继承计时/冒烟每次必跑策略'};
+ timing.totalMs=Date.now()-started;return {timing,fixtureChanges,script:row.script,source,unrelatedSource:unrelated,warmHit:warm.hit,dependencyHit:changed.hit,unrelatedHit:unrelatedChange.hit,changes:changed.changes,snapshot:slash(relative(root,snapshot)),policyNote:'只验证依赖指纹；临时别名不继承计时/冒烟每次必跑策略'};
 }
 
 async function probes(){
@@ -120,14 +122,15 @@ async function probes(){
  return rows;
 }
 
-const summary={mode:captureOnly?'capture':probeOnly?'probes':'verify',startedAt:new Date().toISOString(),probes:[],tests:[],boundaries:[],fixtureBoundaries};
+const summary={mode:captureOnly?'capture':probeOnly?'probes':'verify',startedAt:new Date().toISOString(),probes:[],tests:[],boundaries:[],fixtureBoundaries,stages:{}};
 try{
- if(!captureOnly)summary.probes=await probes();
+ if(!captureOnly){const started=Date.now();summary.probes=await probes();summary.stages.probesMs=Date.now()-started;}
  if(!probeOnly){
-  let next=0;await Promise.all(Array.from({length:4},async(_,slot)=>{for(;;){const index=next++;if(index>=cases.length)return;const test=cases[index];console.log('采集 '+test.script);const row=await collect(test.script,{dir:join(cache,'tests',test.script.replace('.mjs','')),port:Number(process.env.MOMO_QA_PORT??1970)+slot,argv:test.argv});summary.tests[index]={...test,...row};console.log(row.exitCode+' '+row.mode+' '+test.script+(row.reasons.length?'：'+row.reasons.join('；'):''));}}));
+  const collectStarted=Date.now();let next=0;await Promise.all(Array.from({length:4},async(_,slot)=>{for(;;){const index=next++;if(index>=cases.length)return;const test=cases[index];console.log('采集 '+test.script);const row=await collect(test.script,{dir:join(cache,'tests',test.script.replace('.mjs','')),port:Number(process.env.MOMO_QA_PORT??1970)+slot,argv:test.argv});summary.tests[index]={...test,...row};console.log(row.exitCode+' '+row.mode+' '+test.script+(row.reasons.length?'：'+row.reasons.join('；'):''));}}));
+  summary.stages.collectMs=Date.now()-collectStarted;
   if(captureOnly)assert.ok(summary.tests.every(r=>r.exitCode===0),'采集时出现业务测试失败');
   if(!captureOnly)for(const [index,test]of cases.entries()){const row=summary.tests[index];assert.equal(row.exitCode,0,row.script+' 业务测试失败，见 '+row.log);assert.ok(!(row.fixtureInputs?.outputs??[]).some(p=>p.startsWith('docs/qa/')),row.script+' 不得写回历史证据目录');summary.boundaries.push(await cacheBoundary(row,test.source));}
  }
  summary.exitCode=0;
 }catch(error){summary.exitCode=1;summary.error=error.stack;console.error(error.stack);}
-finally{summary.finishedAt=new Date().toISOString();await json(join(evidence,'deps-summary.json'),summary);console.log(JSON.stringify({exitCode:summary.exitCode,probes:summary.probes.length,tests:summary.tests.length,boundaries:summary.boundaries.length,summary:join(evidence,'deps-summary.json')}));process.exitCode=summary.exitCode;}
+finally{summary.finishedAt=new Date().toISOString();summary.stages.boundariesMs=summary.boundaries.reduce((sum,row)=>sum+row.timing.totalMs,0);await json(join(evidence,'deps-summary.json'),summary);console.log(JSON.stringify({exitCode:summary.exitCode,probes:summary.probes.length,tests:summary.tests.length,boundaries:summary.boundaries.length,summary:join(evidence,'deps-summary.json')}));process.exitCode=summary.exitCode;}

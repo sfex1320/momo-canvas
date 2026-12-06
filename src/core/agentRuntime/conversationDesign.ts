@@ -107,15 +107,14 @@ export function claimAgentConversationDesign(value: AgentConversationDesignReque
 export async function finishAgentConversationDesign(runId: string, turn: Turn): Promise<void> {
   const run = getAgentRun(runId); if (!run.designBinding || run.status !== "succeeded") return;
   currentTurn(turn); check(run.boardId === useBoard.getState().activeId, "设计交付不属于当前画布");
-  const { renderAgentDesignDeliveries } = await import("./designDelivery");
-  const deliveries = await renderAgentDesignDeliveries(runId, { signal: turn.signal, onProgress(message) {
-    const msg = useAgent.getState().messages.find(m => m.id === turn.messageId), step = msg?.steps?.filter(s => s.kind === "tool" && s.status === "running").slice(-1)[0];
-    if (step) useAgent.getState().setStep(turn.messageId, step.id, { text: message });
-  } });
+  const { ensureAgentPsdDesignDeliveries } = await import("./designDelivery");
+  const deliveries = await ensureAgentPsdDesignDeliveries(runId, turn.signal);
   currentTurn(turn);
   const live = getAgentRun(runId);
   check(live.designBinding && deliveries.length === (live.designBinding.variantRework ? 1 : live.designBinding.contract.variants.length) && deliveries.every(d => d.status === "current" && live.designBinding!.current[d.variantId] === d.id && d.parts.some(p => p.key === "output")) && live.designBinding.contract.variants.every(v => !!live.designBinding!.current[v.id]), "实际设计交付尚未全部保存，不报告完成");
-  const text = `已保存${deliveries.length}个比例的设计PNG、可编辑图层与图库资产：${deliveries.map(d => `${d.variantId} 第${d.version}版`).join("、")}。${live.designBinding.variantRework ? "其余三个比例保留原版本。" : ""}文件与排版规则已核验，视觉质量仍待审阅。`;
+  const psdFiles = live.tasks.filter(t => t.kind === "psdExport" && t.status === "succeeded").flatMap(t => { const node = useBoard.getState().nodes.find(n => n.id === t.nodeId); return Array.isArray(node?.data.psdExports) ? node.data.psdExports as Array<{ layerCount?: number; editableTextCount?: number; checks?: Array<{ passed: boolean }> }> : []; }).filter(file => file.checks?.length && file.checks.every(check => check.passed));
+  const psdSummary = psdFiles.length ? `分层 PSD ${psdFiles.length} 份：${psdFiles.map(file => `${file.layerCount ?? 0} 层（文字 ${file.editableTextCount ?? 0} 层可编辑）`).join("、")}。` : "";
+  const text = `已保存${deliveries.length}个比例的设计PNG、可编辑图层与图库资产：${deliveries.map(d => `${d.variantId} 第${d.version}版`).join("、")}。${live.designBinding.variantRework ? "其余三个比例保留原版本。" : ""}${psdSummary}文件与排版规则已核验，视觉质量仍待审阅。`;
   receipts.set(turn.signal, { runId, messageId: turn.messageId, goal: turn.goal, signature: agentFingerprint(live.designBinding), text });
 }
 

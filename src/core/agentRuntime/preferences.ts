@@ -1,6 +1,6 @@
 import type { AgentRunLimits, AgentRunMode, AgentTextRoutingPolicy, AgentLocalExecutionPolicy } from '../types';
 import { parseAgentLocalExecutionPolicy } from './localExecutionScope';
-import { DEFAULT_AGENT_LIMITS } from './plan';
+import { DEFAULT_AGENT_LIMITS } from './defaults';
 
 /** 助手新目标的静态默认值；不是已有任务的授权或运行账本。 */
 export type AgentAssistantPreferences = {

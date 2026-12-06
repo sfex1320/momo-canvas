@@ -20,6 +20,8 @@ const hostDir=resolve('src/core/agentRuntime'),mocks={
  './bridge':'export const agentTaskSignature=(_r,t)=>t.inputSignature;export const agentTaskOutputFingerprint=(_r,t)=>t.outputFingerprint;',
  // 仅将宿主指纹变为可读JSON，以断言真实reviewKey的上下文版本及幂等行为。
  './models':'export const agentFingerprint=JSON.stringify;export const exactAgentModel=()=>{throw Error("禁止真实选模")};',
+ // PSD写盘与文件复查不属于本专项；误入新分支必须失败。
+ './psdExportHost': `export const inspectAgentPsdExport=()=>{throw Error("本专项未开放PSD导出、保存或文件复查")};export const executeAgentPsdExport=inspectAgentPsdExport;export const reviewAgentPsdExport=inspectAgentPsdExport;export const exportCanvasPsd=inspectAgentPsdExport;`,
  '../stores/assetStore':'export const useAssets={getState:()=>({items:[]})};',
  '../stores/boardStore':'export const useBoard={getState:()=>({activeId:"",nodes:[]})};',
  '../stores/agentStore':'export const useAgent={getState:()=>({conversationId:""})};',
@@ -64,7 +66,7 @@ await check('真实run7插画审核含程序事实：本attempt一张、run仅�
  const result=await f.host.prepareAgentGoalLifecycle(f.run.id,signal);
  assert.equal(result.blocked,false);assert.equal(f.requests.length,1);
  const q=f.requests[0].user;
- assert.deepEqual(q.programFacts,{currentAttempt:{taskId:'illustration',attemptId:f.attempt.id,imageCount:1,videoCount:0},runAdoptedOutputs:[{taskId:'illustration',kind:'image',count:1}]});
+ assert.deepEqual(q.programFacts,{currentAttempt:{taskId:'illustration',attemptId:f.attempt.id,imageCount:1,videoCount:0},runAdoptedOutputs:[{taskId:'illustration',kind:'image',count:1,parameters:{configured:{size:'default',modelId:'codex-membership::codex-image',count:1},requests:[],outputs:[{assetId:f.asset.id,width:1,height:1}]}}]});
  assert.equal(q.programFacts.currentAttempt.imageCount,q.artifacts.filter(a=>a.kind==='image').length);
  assert.equal(q.originalGoal,goal);assert.equal(q.taskGoal,taskGoal);assert.deepEqual(q.criteria.map(c=>c.id),['req-extra-3','req-extra-4','req-extra-5','req-extra-6','req-extra-7']);
  assert.deepEqual(q.upstream,[]);assert.deepEqual(q.upstreamOmitted,[]);assert.deepEqual(f.run.goalLifecycle.reviews.slice(0,history.length),history);
@@ -76,10 +78,10 @@ await check('实际chatStream收到数量真源及静态动作可PASS/FAIL的规
  assert.match(s,/声音、时间先后、真实运动过程.*静态画面.*UNVERIFIED/);assert.match(s,/证据不足.*UNVERIFIED/);
  assert.doesNotMatch(s,/动态\/声音要求一律UNVERIFIED/);
 });
-await check('图片key上下文3使旧回执后仅新审一次，重建Host仍幂等且历史不改写',async()=>{
+await check('图片key上下文4使旧回执后仅新审一次，重建Host仍幂等且历史不改写',async()=>{
  const f=fixture(),history=structuredClone(f.run.goalLifecycle.reviews);
  await f.host.prepareAgentGoalLifecycle(f.run.id,signal);const receipt=f.run.goalLifecycle.reviews.at(-1);
- assert.equal(JSON.parse(receipt.key).reviewContext,3);assert.notEqual(receipt.key,history[0].key);
+ assert.equal(JSON.parse(receipt.key).reviewContext,4);assert.notEqual(receipt.key,history[0].key);
  await f.host.prepareAgentGoalLifecycle(f.run.id,signal);
  await api.createAgentGoalLifecycleHost(f.ports).prepareAgentGoalLifecycle(f.run.id,signal);
  assert.equal(f.requests.length,1);assert.equal(f.run.goalLifecycle.reviews.length,history.length+1);assert.deepEqual(f.run.goalLifecycle.reviews.slice(0,history.length),history);
@@ -94,7 +96,7 @@ await check('数量只取当前采用资产与账本，不取请求数量、模�
  f.assets.push(media('v1'),media('v2'),media('deleted',{deletedAt:1}),media('other-run',{agentRun:{runId:'elsewhere',taskId:'video',attemptId:'video-attempt'}}),media('other-task',{agentRun:{runId:f.run.id,taskId:'elsewhere',attemptId:'video-attempt'}}),media('old-attempt',{agentRun:{runId:f.run.id,taskId:'video',attemptId:'old'}}),media('other-board',{boardId:'elsewhere'}),media('not-in-attempt'),media('not-in-task'));
  const oldAsset={...f.asset,id:'old-image'};f.task.attempts.unshift({...structuredClone(f.attempt),id:'old-image-attempt',assetIds:['old-image']});f.assets.push(oldAsset);
  await f.host.prepareAgentGoalLifecycle(f.run.id,signal);
- assert.deepEqual(f.requests[0].user.programFacts,{currentAttempt:{taskId:'illustration',attemptId:f.attempt.id,imageCount:1,videoCount:0},runAdoptedOutputs:[{taskId:'illustration',kind:'image',count:1},{taskId:'video',kind:'video',count:2},{taskId:'empty',kind:'image',count:0},{taskId:'failed',kind:'image',count:0}]});
+ assert.deepEqual(f.requests[0].user.programFacts,{currentAttempt:{taskId:'illustration',attemptId:f.attempt.id,imageCount:1,videoCount:0},runAdoptedOutputs:[{taskId:'illustration',kind:'image',count:1,parameters:{configured:{size:'default',modelId:'codex-membership::codex-image',count:120},requests:[],outputs:[{assetId:f.asset.id,width:1,height:1}]}},{taskId:'video',kind:'video',count:2},{taskId:'empty',kind:'image',count:0,parameters:{configured:{size:'default',modelId:'codex-membership::codex-image',count:120},requests:[]}},{taskId:'failed',kind:'image',count:0,parameters:{configured:{size:'default',modelId:'codex-membership::codex-image',count:120},requests:[]}}]});
 });
 await check('未结算旧调用仍阻止新审核，不借上下文升级重发',async()=>{
  const f=fixture();delete f.old.report;

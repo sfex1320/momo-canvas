@@ -12,6 +12,7 @@ for (const key of ['TEMP', 'TMP', 'TMPDIR']) process.env[key] = cache;
 const runtime = createRequire(join(process.env.MOMO_QA_NODE_MODULES ?? 'C:/Users/96311/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules', 'placeholder.js'));
 const { chromium } = runtime('playwright');
 const port = Number(process.env.MOMO_QA_PORT ?? 1601);
+assert(Number.isSafeInteger(port) && port >= 1 && port <= 65535, 'QA 端口必须为合法整数');
 const origin = `http://127.0.0.1:${port}`;
 await mkdir(cache, { recursive: true });
 const required = [bundleReport, join(dist, 'index.html')];
@@ -96,6 +97,8 @@ try {
     }
     await page.locator('button[title^="创作助手"]').click();
     const input = page.locator('.agent-panel textarea'); await input.waitFor();
+    await page.getByRole('separator', { name: '调整助手宽度', exact: true }).waitFor();
+    assert.equal(await page.locator('.agent-panel input[type="file"]').getAttribute('accept'), 'image/*,video/*');
     assert.ok(chunksFor('src/modules/agent/AgentPanel.tsx').some(chunk => requested.includes(chunk)));
     await input.fill('请问当前有哪些可用工具？'); await input.press('Enter');
     await page.waitForFunction(() => !document.querySelector('.agent-panel .send-btn svg.ic-loading'));

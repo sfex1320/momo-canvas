@@ -10,6 +10,8 @@ import { IcCheck, IcChevronD } from "./icons";
 export interface PopOption {
   value: string;
   label: string;
+  /** 标签旁的短徽章，未提供时沿用原来的选项布局。 */
+  badge?: string;
   /** 第二行灰色小字描述（如服务商名） */
   desc?: string;
   icon?: ReactNode;
@@ -187,7 +189,7 @@ export function PopSelect({
         onClick={() => {setOpen((v) => !v);setGroup(null);}}
       >
         {triggerIcon && cur?.icon ? <span className="pt-ic">{cur.icon}</span> : null}
-        <span className={`pt-label ${cur ? "" : "ph"}`}>{cur ? cur.label : placeholder}</span>
+        <span className={`pt-label ${cur ? "" : "ph"}`}>{cur ? cur.label : placeholder}{cur?.badge ? <> <span className="tx-badge">{cur.badge}</span></> : null}</span>
         <IcChevronD size={13} className="pt-chevron" />
       </button>
       {open ? (
@@ -213,7 +215,7 @@ export function PopSelect({
               >
                 {o.icon ? <span className="pi-icon">{o.icon}</span> : null}
                 <span className="pi-text">
-                  <span className="pi-label">{o.label}</span>
+                  <span className="pi-label">{o.label}{o.badge ? <> <span className="tx-badge">{o.badge}</span></> : null}</span>
                   {o.desc ? <span className="pi-desc">{o.desc}</span> : null}
                 </span>
                 {o.value === value ? <IcCheck size={15} /> : null}
@@ -223,7 +225,7 @@ export function PopSelect({
           </div>
           {activeGroup?.children?<PopLayer key={activeGroup.value} anchorRef={childRef} side onClose={()=>setGroup(null)} className={layerClassName}>
             <div className="pop-title">{activeGroup.label}</div><div className="pop-list">{activeGroup.children.map(o=><button type="button" key={o.value} className={`pop-item ${o.value===value?"on":""}`} disabled={o.disabled} onClick={()=>{onChange(o.value);close();}}>
-              {o.icon?<span className="pi-icon">{o.icon}</span>:null}<span className="pi-text"><span className="pi-label">{o.label}</span>{o.desc?<span className="pi-desc">{o.desc}</span>:null}</span>{o.value===value?<IcCheck size={15}/>:null}
+              {o.icon?<span className="pi-icon">{o.icon}</span>:null}<span className="pi-text"><span className="pi-label">{o.label}{o.badge ? <> <span className="tx-badge">{o.badge}</span></> : null}</span>{o.desc?<span className="pi-desc">{o.desc}</span>:null}</span>{o.value===value?<IcCheck size={15}/>:null}
             </button>)}</div>
           </PopLayer>:null}
         </PopLayer>

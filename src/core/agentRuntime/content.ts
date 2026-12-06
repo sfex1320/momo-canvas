@@ -10,6 +10,8 @@ import { parseJsonLoose } from "../utils";
 import { AGENT_TEXT_LABELS, agentTextGenerationSchema, agentTextRepairSchema, agentTextRepairSourceFields, renderAgentTextCandidate } from "../canvasTask/textContract";
 import { agentTextSourceFromLedger, assertAgentTextPatchAccepted, assertAgentTextRepairSource } from "./textRepairSources";
 import { agentTextFeedbackScope } from './textFeedbackScope';
+import { MEDIA_PROMPT_RULES } from '../mediaPromptRules';
+import { agentTextTaskPurpose } from './textDeliverables';
 export { AGENT_TEXT_LABELS, agentTextGenerationSchema, renderAgentTextCandidate } from "../canvasTask/textContract";
 
 export type AgentBibleReviewSource = {
@@ -365,6 +367,7 @@ export function agentTextRequest(run: AgentRuntimeRun, task: AgentRuntimeTask, u
     request.user = JSON.stringify(input);
   }
   if(genericTextProtocol===1){request.contractSnapshot=structuredClone(contract);request.system+='\n新通用正文协议1：content只写当前要求的实际正文，程序不再添加#文字作品标题，无需为该程序标题预留字数；明确只正文时也不要自行加同类标题、解释或自评。真实引用和环境音声明仍按完整原约束返回，不能借协议删除事实。';}
+  if (agentTextTaskPurpose(task, run.tasks, policy.source).kind === 'media-prompt') request.system += '\n当前文字供下游媒体生成使用。' + MEDIA_PROMPT_RULES;
   if(repairBase?.instruction){const fieldLengths=agentFieldLengthRequirements(repairBase.instruction,repairBase.editableFields);if(fieldLengths.length){request.user=JSON.stringify({...JSON.parse(request.user),fieldLengthRequirements:fieldLengths});request.system+='\nfieldLengthRequirements是当前字段值的独立硬性汉字数量区间，不是整稿长度。必须压缩旧字段至该区间，不复制超长旧值；标题和字段名不输出，标点不计汉字。其余原字段由程序逐字保留。';}}
   if (contract.skillScope) {
     request.user = JSON.stringify({ ...JSON.parse(request.user), professionalSkillReferences: agentProfessionalReferences(contract) });
@@ -373,6 +376,7 @@ export function agentTextRequest(run: AgentRuntimeRun, task: AgentRuntimeTask, u
   }
   if (contract.kind === "text" && task.agent === "quality") { request.enableThinking = false; request.ollamaNumPredict = 4096; }
   if (designContract) {
+    if (designContract.layoutInstruction) request.system += "\n本项排版格式由designContract.layoutInstruction单独说明，它不是用户的局部修改。";
     request.enableThinking = false; request.ollamaNumPredict = 8192; request.ollamaHeaderTimeoutMs = 180000;
     request.contractSnapshot = structuredClone(contract);
     request.system += designContract.layoutProtocol === 2 ? "\n本项为设计布局候选，content是原生OriginalPosterSpec JSON对象；不得再次编码为字符串。四张PNG由后续本地排版保存，不伪造文件完成。严格使用designContract的原文、源资产、字体和四尺寸独立布局。" : "\n本项为设计布局候选，content是一份严格OriginalPosterSpec JSON字符串，只生成声明式坐标和引用。四张PNG由后续本地排版保存；此时不要求生成文件或伪造已保存。严格使用designContract的原文、源资产和字体，四尺寸独立布局，不增加字段。";

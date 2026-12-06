@@ -12,7 +12,8 @@ const q=globalThis.__p19WriteGuards={images:{},reads:[]};
 const mock={
  files:`export const fetchBytes=async src=>{const q=globalThis.__p19WriteGuards;q.reads.push(src);return{bytes:new Uint8Array(q.images[src].data)}};export const assetToDataUrl=async src=>src;`,
  dims:`export const imageDims=async src=>{const f=globalThis.__p19WriteGuards.images[src];return f?{w:f.width,h:f.height}:null;};`,
- pixels:`export const readImagePixels=async src=>{const f=globalThis.__p19WriteGuards.images[src];return{...f,data:new Uint8ClampedArray(f.data)}};export const loadImage=async()=>{throw Error('不调用几何执行')};export const imagePng=async()=>{throw Error('不调用几何执行')};`,
+ // 尺寸校验接真实纯函数，PNG 编码仍是禁止调用的像素执行边界。
+ pixels:`${ts.transpileModule(functions('src/core/imagePixels.ts',['checkImageSize']),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText}export const canvasPng=()=>{throw Error('不调用配字像素编码')};export const readImagePixels=async src=>{const f=globalThis.__p19WriteGuards.images[src];return{...f,data:new Uint8ClampedArray(f.data)}};export const loadImage=async()=>{throw Error('不调用几何执行')};export const imagePng=async()=>{throw Error('不调用几何执行')};`,
 };
 const plugin={name:'只替换文件解码边界',setup(b){b.onResolve({filter:/(?:imageInfo|services\/assetFiles|imagePixels)$/},a=>({path:a.path.endsWith('imageInfo')?'dims':a.path.endsWith('imagePixels')?'pixels':'files',namespace:'file-port'}));b.onLoad({filter:/.*/,namespace:'file-port'},a=>({contents:mock[a.path],loader:'js'}));}};
 async function bundle(contents,resolveDir=root){const result=await build({stdin:{contents,resolveDir,loader:'ts'},bundle:true,platform:'node',format:'cjs',write:false,logLevel:'silent',plugins:[plugin]});const m={exports:{}};new Function('module','exports','require',result.outputFiles[0].text)(m,m.exports,require);return{api:m.exports,code:result.outputFiles[0].text};}

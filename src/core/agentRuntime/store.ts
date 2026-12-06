@@ -12,6 +12,7 @@ import { validateAgentImageRequests, captureAgentImageRequestHistory, assertAgen
 import {validateAgentCodexReceipts,assertAgentCodexReceiptTransition} from './codexReceipt';
 import {validateAgentOutputConsumerRecords,assertAgentOutputConsumerTransition} from './outputConsumerReceipts';
 import { validateAgentModelAdmissionPolicy } from "./modelAdmission";
+import { AGENT_MAX_COST, validateAgentCallLimitRecords, assertAgentCallLimitTransition } from './callLimits';
 import { validateAgentTextRoutingRecords } from "./modelRouting";
 import {assertAgentInputBindingHistory,assertAgentInputBindingEdges,assertAgentInputBindingMetadata,agentInputBatchOriginalTask,assertAgentInputBatchSingleEdges} from "./inputBindingTopology";
 import { validateAgentInputRebindRecord, agentCommittedInputBindings, validateAgentInputBatchRecord, agentInputBatchCore, agentCommittedBatchMembers, validateAgentInputReferenceHistory } from "./inputRebind";
@@ -48,6 +49,8 @@ export const useAgentRuns = create<{ runs: AgentRuntimeRun[]; loaded: boolean; e
 useAgentRuns.subscribe(state => publishAgentRunUpdates(state.runs));
 let init: Promise<void> | undefined;
 let chain: Promise<unknown> = Promise.resolve();
+// 单目标入口只向回调交付该目标的隔离副本，其他目标继续沿用原对象。
+const singleRunUpdates = new WeakMap<(runs: AgentRuntimeRun[]) => AgentRuntimeRun[], string>();
 const coldStorage = createAgentColdStorage({
   load: file => loadJSONChecked(file, "v1", { fresh: true, release: true }),
   save: (file, value) => saveJSON(file, "v1", value, { throwOnError: true, release: true }),
@@ -104,6 +107,10 @@ function validateAgentRuntimePlan(run: AgentRuntimeRun, options: AgentPlanValida
 }
 const agentRuntimeCompletionSignature = (run: AgentRuntimeRun) => run.goalSupervisor?.phase === 'completed' ? agentFingerprint({ status: run.status, revision: run.revision, tasks: run.tasks, coverage: run.goalSupervisor.coverage, receipts: run.goalSupervisor.receipts.filter(r => r.status === 'accepted') }) : undefined;
 export function validateAgentRunRecords(value: unknown): asserts value is AgentRuntimeRun[] {
+  validateAgentRunRecordsInternal(value);
+}
+/** 仅内部单目标写入可复用未变对象的逐目标校验；集合来源、请求与节点归属仍完整检查。 */
+function validateAgentRunRecordsInternal(value: unknown, unchanged?: ReadonlySet<AgentRuntimeRun>): asserts value is AgentRuntimeRun[] {
   if (!Array.isArray(value) || value.length > 200) throw Error("自主任务记录格式或数量异常，已停止写入");
   // 先界定全部参与者父链；后续单目标衔接及peer查找都不能先遍历未验证历史。
   for (const r of value as AgentRuntimeRun[]) {validateAgentInputConfigurations(r);if (r?.inputRebindBatch) validateAgentInputBatchRecord(r.inputRebindBatch);if(r?.inputRebind)validateAgentInputRebindRecord(r.inputRebind);if(r?.assetReplacement)validateAgentAssetReplacementRecord(r.assetReplacement);}
@@ -116,6 +123,16 @@ export function validateAgentRunRecords(value: unknown): asserts value is AgentR
   for (const r of value as AgentRuntimeRun[]) {
     if (!r || r.schemaVersion !== 1 || !r.id || ids.has(r.id) || !r.boardId || !statuses.has(r.status) || !["autonomous", "confirm", "manual"].includes(r.mode) || !Number.isInteger(r.revision) || r.revision < 1 || !Array.isArray(r.events) || r.events.length > 500 || !Array.isArray(r.tasks)) throw Error("自主任务版本或状态异常，保留原文件并停止写入");
     ids.add(r.id);
+    // 批量输入和正文选模含跨目标来源；这些目标不能只按自身引用复用结论。
+    if (unchanged?.has(r) && !r.inputRebindBatch && !r.tasks.some(t => t.modelSelection)) {
+      for (const task of r.tasks) {
+        const owner = `${r.boardId}:${task.nodeId}`;
+        if (nodeOwners.has(owner)) throw Error("多个自主任务不能认领同一画布节点");
+        nodeOwners.add(owner);
+      }
+      continue;
+    }
+    validateAgentCallLimitRecords(r);
     validateKnownInvalidContentReviewProofs(r);
     validateAgentTaskDispositions(r);
     validateAgentGoalContinuationWindow(r);
@@ -131,7 +148,7 @@ export function validateAgentRunRecords(value: unknown): asserts value is AgentR
     if (r.modelAdmission !== undefined) validateAgentModelAdmissionPolicy(r.modelAdmission);
     if (r.contentPolicy && JSON.stringify(ordered(r.contentPolicy)) !== JSON.stringify(ordered((()=>{const expected=agentContentPolicy(agentEffectiveGoal(r));if(r.contentPolicy!.audioTrack===undefined){const{audioTrack:_new,...legacy}=expected;return legacy;}return expected;})()))) throw Error("内容硬约束与原始目标/已答要求不一致，拒绝解除约束或采用旧快照");
     const l = r.limits;
-    if (!l || !Number.isInteger(l.maxCalls) || l.maxCalls < 1 || l.maxCalls > 100 || !Number.isFinite(l.maxCost) || l.maxCost < 0 || l.maxCost > 10000 || !Number.isInteger(l.maxRetries) || l.maxRetries < 0 || l.maxRetries > 3 || !Number.isInteger(l.maxParallel) || l.maxParallel < 1 || l.maxParallel > 4 || !Number.isInteger(l.perModelParallel) || l.perModelParallel < 1 || l.perModelParallel > 2 || !Number.isFinite(l.timeoutMs) || l.timeoutMs < 1 || l.timeoutMs > 7_200_000 || typeof l.allowUnknownCost !== "boolean") throw Error("任务预算或运行限制无效");
+    if (!l || !Number.isInteger(l.maxCalls) || l.maxCalls < 1 || l.maxCalls > 100 || !Number.isFinite(l.maxCost) || l.maxCost < 0 || l.maxCost > AGENT_MAX_COST || !Number.isInteger(l.maxRetries) || l.maxRetries < 0 || l.maxRetries > 3 || !Number.isInteger(l.maxParallel) || l.maxParallel < 1 || l.maxParallel > 4 || !Number.isInteger(l.perModelParallel) || l.perModelParallel < 1 || l.perModelParallel > 2 || !Number.isFinite(l.timeoutMs) || l.timeoutMs < 1 || l.timeoutMs > 7_200_000 || typeof l.allowUnknownCost !== "boolean") throw Error("任务预算或运行限制无效");
     validateAgentRuntimePlan(r, { mode: 'historical' });
     if (r.inputRebind) {
       const i = r.inputRebind; validateAgentInputRebindRecord(i);assertAgentInputBindingHistory(r);
@@ -324,6 +341,7 @@ export function loadAgentRuns(): Promise<void> {
     saved ??= []; validateAgentRunRecords(saved);
     const hot = await coldStorage.initialize(saved, boards);
     publishArchiveCounts();
+    // 历史缺省授权按空数组读取，不补写键，避免改变正在恢复的旧输入快照。
     useAgentRuns.setState({ runs: recoverAgentGoalLifecycleRecords(recoverAgentRuns(hot)), loaded: true, error: undefined });
   })().catch(e => { init = undefined; useAgentRuns.setState({ error: String(e instanceof Error ? e.message : e) }); throw e; });
 }
@@ -331,8 +349,10 @@ export async function changeAgentRuns(update: (runs: AgentRuntimeRun[]) => Agent
   await loadAgentRuns();
   const pending = chain.catch(() => {}).then(async () => {
     if (useAgentRuns.getState().error) throw Error(useAgentRuns.getState().error);
+    const singleRunId = singleRunUpdates.get(update);
+    const frozenCallLimits = useAgentRuns.getState().runs.map(r => ({ id: r.id, limits: structuredClone(r.limits), limitGrants: structuredClone(r.limitGrants ?? []) }));
     const frozenLocalScopes=useAgentRuns.getState().runs.map(r=>({id:r.id,scope:r.localExecutionScope?structuredClone(r.localExecutionScope):undefined}));
-    const frozenKnownInvalidReviews=useAgentRuns.getState().runs.map(r=>({id:r.id,proofs:r.knownInvalidContentReviews?structuredClone(r.knownInvalidContentReviews):undefined,before:isolateKnownReviewRun(r)?structuredClone(r):undefined}));
+    const frozenKnownInvalidReviews=useAgentRuns.getState().runs.map(r=>({id:r.id,proofs:r.knownInvalidContentReviews?structuredClone(r.knownInvalidContentReviews):undefined,before:isolateKnownReviewRun(r)?r:undefined}));
     const frozenDispositions=useAgentRuns.getState().runs.map((r,i)=>frozenKnownInvalidReviews[i].before??({...r}));
     const frozenAudioPolicies=useAgentRuns.getState().runs.map(r=>({id:r.id,source:r.contentPolicy?.source,audio:r.contentPolicy?.audioTrack?structuredClone(r.contentPolicy.audioTrack):undefined}));
     const frozenAudioReviews=captureAgentAudioReviewHistory(useAgentRuns.getState().runs);
@@ -347,7 +367,8 @@ export async function changeAgentRuns(update: (runs: AgentRuntimeRun[]) => Agent
     const frozenInputConfigurations=useAgentRuns.getState().runs.map(r=>({id:r.id,rows:r.inputConfigurationApprovals?structuredClone(r.inputConfigurationApprovals):undefined}));
     const frozenComfy=useAgentRuns.getState().runs.map(r=>({id:r.id,record:r.comfyParameterUpdate?structuredClone(r.comfyParameterUpdate):undefined}));
     const frozenRegions = captureAgentPaidRegionHistory(useAgentRuns.getState().runs);
-    const previous = useAgentRuns.getState().runs, frozenDurations=previous.map(r=>({id:r.id,record:r.videoDurationUpdate?structuredClone(r.videoDurationUpdate):undefined})), frozenSizes=previous.map(r=>({id:r.id,record:r.imageSizeUpdate?structuredClone(r.imageSizeUpdate):undefined})), frozenSeeds=previous.map(r=>({id:r.id,record:r.seedUpdate?structuredClone(r.seedUpdate):undefined})), frozenGroups=previous.map(r=>({id:r.id,record:r.groupInputAdoption?structuredClone(r.groupInputAdoption):undefined})), frozenStatic=previous.map(r=>({id:r.id,record:r.staticTextAdoption?structuredClone(r.staticTextAdoption):undefined})), frozenPolicies=previous.map(r=>({id:r.id,policy:r.modelAdmission?structuredClone(r.modelAdmission):undefined})), frozenInputs=previous.map(r=>({id:r.id,inputRebind:r.inputRebind?structuredClone(r.inputRebind):undefined})), frozenBatches=previous.map(r=>({id:r.id,batch:r.inputRebindBatch?structuredClone(r.inputRebindBatch):undefined})), frozenReplacements=previous.map(r=>({id:r.id,replacement:r.assetReplacement?structuredClone(r.assetReplacement):undefined})), frozenPlanning=previous.map(r=>({id:r.id,receipts:r.planningReceipts?structuredClone(r.planningReceipts):undefined})), next = update(previous.map(r=>(isolateKnownReviewRun(r)||r.inputRebindBatch||r.comfyParameterUpdate)?structuredClone(r):({...r,...(r.contentPolicy?{contentPolicy:structuredClone(r.contentPolicy)}:{}),...(r.inputConfigurationApprovals?{inputConfigurationApprovals:structuredClone(r.inputConfigurationApprovals)}:{}),...(r.outputConsumerReceipts?{outputConsumerReceipts:structuredClone(r.outputConsumerReceipts)}:{}),...(r.inputRebind?{inputRebind:structuredClone(r.inputRebind)}:{}),...(r.modelAdmission?{modelAdmission:structuredClone(r.modelAdmission)}:{}),...(r.localExecutionScope?{localExecutionScope:structuredClone(r.localExecutionScope)}:{}),...(r.assetReplacement?{assetReplacement:structuredClone(r.assetReplacement)}:{}),...(r.planningReceipts?{planningReceipts:structuredClone(r.planningReceipts)}:{}),...(r.goalSupervisor?{goalSupervisor:structuredClone(r.goalSupervisor)}:{}),...(r.goalLifecycle?{goalLifecycle:structuredClone(r.goalLifecycle)}:{}),...(r.staticTextAdoption?{staticTextAdoption:structuredClone(r.staticTextAdoption)}:{}),...(r.seedUpdate?{seedUpdate:structuredClone(r.seedUpdate)}:{}),...(r.imageSizeUpdate?{imageSizeUpdate:structuredClone(r.imageSizeUpdate)}:{}),...(r.videoDurationUpdate?{videoDurationUpdate:structuredClone(r.videoDurationUpdate)}:{}),...(r.projectCheckpoint?{projectCheckpoint:structuredClone(r.projectCheckpoint)}:{}),...(r.groupInputAdoption?{groupInputAdoption:structuredClone(r.groupInputAdoption)}:{}),tasks:r.tasks.map(t=>({...t,attempts:t.attempts.map(a=>({...a,...(a.derived?{derived:structuredClone(a.derived)}:{}),...(a.regionRequest?{regionRequest:structuredClone(a.regionRequest)}:{}),...(a.imageRequests?{imageRequests:structuredClone(a.imageRequests)}:{}),...(a.codexOriginalReceipt?{codexOriginalReceipt:structuredClone(a.codexOriginalReceipt)}:{}),...(a.outputRecoveryReceipts?{outputRecoveryReceipts:structuredClone(a.outputRecoveryReceipts)}:{}),...(a.audioReviews?{audioReviews:structuredClone(a.audioReviews)}:{})})),...(t.groupInputs?{groupInputs:structuredClone(t.groupInputs)}:{}),...(t.acceptedStaticText?{acceptedStaticText:structuredClone(t.acceptedStaticText)}:{})}))})));
+    const previous = useAgentRuns.getState().runs, frozenDurations=previous.map(r=>({id:r.id,record:r.videoDurationUpdate?structuredClone(r.videoDurationUpdate):undefined})), frozenSizes=previous.map(r=>({id:r.id,record:r.imageSizeUpdate?structuredClone(r.imageSizeUpdate):undefined})), frozenSeeds=previous.map(r=>({id:r.id,record:r.seedUpdate?structuredClone(r.seedUpdate):undefined})), frozenGroups=previous.map(r=>({id:r.id,record:r.groupInputAdoption?structuredClone(r.groupInputAdoption):undefined})), frozenStatic=previous.map(r=>({id:r.id,record:r.staticTextAdoption?structuredClone(r.staticTextAdoption):undefined})), frozenPolicies=previous.map(r=>({id:r.id,policy:r.modelAdmission?structuredClone(r.modelAdmission):undefined})), frozenInputs=previous.map(r=>({id:r.id,inputRebind:r.inputRebind?structuredClone(r.inputRebind):undefined})), frozenBatches=previous.map(r=>({id:r.id,batch:r.inputRebindBatch?structuredClone(r.inputRebindBatch):undefined})), frozenReplacements=previous.map(r=>({id:r.id,replacement:r.assetReplacement?structuredClone(r.assetReplacement):undefined})), frozenPlanning=previous.map(r=>({id:r.id,receipts:r.planningReceipts?structuredClone(r.planningReceipts):undefined})), next = update(previous.map(r=>singleRunId && r.id!==singleRunId?r:(isolateKnownReviewRun(r)||r.inputRebindBatch||r.comfyParameterUpdate)?structuredClone(r):({...r,limits:{...r.limits},...(r.limitGrants?{limitGrants:structuredClone(r.limitGrants)}:{}),...(r.callLimitState?{callLimitState:structuredClone(r.callLimitState)}:{}),...(r.contentPolicy?{contentPolicy:structuredClone(r.contentPolicy)}:{}),...(r.inputConfigurationApprovals?{inputConfigurationApprovals:structuredClone(r.inputConfigurationApprovals)}:{}),...(r.outputConsumerReceipts?{outputConsumerReceipts:structuredClone(r.outputConsumerReceipts)}:{}),...(r.inputRebind?{inputRebind:structuredClone(r.inputRebind)}:{}),...(r.modelAdmission?{modelAdmission:structuredClone(r.modelAdmission)}:{}),...(r.localExecutionScope?{localExecutionScope:structuredClone(r.localExecutionScope)}:{}),...(r.assetReplacement?{assetReplacement:structuredClone(r.assetReplacement)}:{}),...(r.planningReceipts?{planningReceipts:structuredClone(r.planningReceipts)}:{}),...(r.goalSupervisor?{goalSupervisor:structuredClone(r.goalSupervisor)}:{}),...(r.goalLifecycle?{goalLifecycle:structuredClone(r.goalLifecycle)}:{}),...(r.staticTextAdoption?{staticTextAdoption:structuredClone(r.staticTextAdoption)}:{}),...(r.seedUpdate?{seedUpdate:structuredClone(r.seedUpdate)}:{}),...(r.imageSizeUpdate?{imageSizeUpdate:structuredClone(r.imageSizeUpdate)}:{}),...(r.videoDurationUpdate?{videoDurationUpdate:structuredClone(r.videoDurationUpdate)}:{}),...(r.projectCheckpoint?{projectCheckpoint:structuredClone(r.projectCheckpoint)}:{}),...(r.groupInputAdoption?{groupInputAdoption:structuredClone(r.groupInputAdoption)}:{}),tasks:r.tasks.map(t=>({...t,attempts:t.attempts.map(a=>({...a,...(a.derived?{derived:structuredClone(a.derived)}:{}),...(a.regionRequest?{regionRequest:structuredClone(a.regionRequest)}:{}),...(a.imageRequests?{imageRequests:structuredClone(a.imageRequests)}:{}),...(a.codexOriginalReceipt?{codexOriginalReceipt:structuredClone(a.codexOriginalReceipt)}:{}),...(a.outputRecoveryReceipts?{outputRecoveryReceipts:structuredClone(a.outputRecoveryReceipts)}:{}),...(a.audioReviews?{audioReviews:structuredClone(a.audioReviews)}:{})})),...(t.groupInputs?{groupInputs:structuredClone(t.groupInputs)}:{}),...(t.acceptedStaticText?{acceptedStaticText:structuredClone(t.acceptedStaticText)}:{})}))})));
+    const unchanged = new Set(singleRunId ? next.filter(r => r.id !== singleRunId && previous.includes(r)) : []);
     for(const old of frozenLocalScopes)if(old.scope&&!next.some(r=>r.id===old.id))throw Error('已冻结本地范围的目标和调用账本不得删除');
     for(const r of next){const old=previous.find(o=>o.id===r.id);assertAgentLocalExecutionTransition(old,r,frozenLocalScopes.find(o=>o.id===r.id)?.scope);}
     for(const old of frozenDispositions){const current=next.find(r=>r.id===old.id);if(!current&&(old.taskDispositions?.length||old.assetHandleTransactions?.length))throw Error('已封存的原目标及全部旧账本不得删除');if(current){assertAgentTaskDispositionTransition(old,current);assertAgentGoalContinuationTransition(old,current);assertAgentAssetHandleTransition(old,current);}}
@@ -355,9 +376,10 @@ export async function changeAgentRuns(update: (runs: AgentRuntimeRun[]) => Agent
     assertAgentOutputConsumerTransition(previous,next);
     assertAgentOutputRecoveryHistory(frozenRecoveryOutputs,next);
     assertAgentAudioReviewHistory(frozenAudioReviews,next);
-    for(const old of previous){const current=next.find(r=>r.id===old.id);if(current){assertAgentGoalTransition(old.goalSupervisor,current.goalSupervisor);assertAgentGoalLifecycleTransition(old,current);}}
-    validateAgentRunRecords(next);
+    for(const old of previous){const current=next.find(r=>r.id===old.id);if(current&&(!singleRunId||current!==old)){assertAgentGoalTransition(old.goalSupervisor,current.goalSupervisor);assertAgentGoalLifecycleTransition(old,current);}}
+    validateAgentRunRecordsInternal(next, unchanged);
     for (const run of next) {
+      if (unchanged.has(run)) continue;
       const old = frozenPlans.find(r => r.id === run.id);
       const historicalTaskIds = run.tasks.filter(t => old?.tasks.some(saved => saved.id === t.id && saved.fingerprint === agentFingerprint(agentRuntimePlanTask(run, t)))).map(t => t.id);
       validateAgentRuntimePlan(run, { historicalTaskIds });
@@ -405,6 +427,7 @@ export async function changeAgentRuns(update: (runs: AgentRuntimeRun[]) => Agent
         if(['committed','abandoned'].includes(before.phase)&&((after.phase!==before.phase&&!(before.phase==='committed'&&after.phase==='conflict'))||JSON.stringify(ordered({...before,phase:undefined}))!==JSON.stringify(ordered({...after,phase:undefined}))))throw Error('既有terminal资产采用凭证不可改写；只允许原committed降为conflict');
       }else if(!after||!['committed','abandoned'].includes(before.phase)||JSON.stringify(ordered(after.previous))!==JSON.stringify(ordered(before)))throw Error('新资产替换事务必须逐字保留前一terminal记录');
     }
+    for (const old of frozenCallLimits) { const current = next.find(r => r.id === old.id); if (current) assertAgentCallLimitTransition(old, current); }
     // 备份前一份有效记录；先落盘再公开状态，失败不触发后续提交。
     await saveJSON("agent-runtime.backup.json", "v1", previous, { throwOnError: true });
     await saveJSON(FILE, "v1", next, { throwOnError: true });
@@ -416,11 +439,15 @@ export function getAgentRun(id: string): AgentRuntimeRun {
   const run = useAgentRuns.getState().runs.find(r => r.id === id);
   if (!run) throw Error(coldStorage.findClosedRun(id) ? "该任务所在画布已关闭，恢复画布后可查看" : "自主任务不存在"); return run;
 }
-export const changeAgentRun = (id: string, change: (run: AgentRuntimeRun) => AgentRuntimeRun) => changeAgentRuns(rs => {
-  // 冷任务的迟到回调不能以一次空 map 冒充已保存。
-  getAgentRun(id);
-  return rs.map(r => r.id === id ? { ...change(r), updatedAt: Date.now() } : r);
-});
+export const changeAgentRun = (id: string, change: (run: AgentRuntimeRun) => AgentRuntimeRun) => {
+  const update = (rs: AgentRuntimeRun[]) => {
+    // 冷任务的迟到回调不能以一次空 map 冒充已保存。
+    getAgentRun(id);
+    return rs.map(r => r.id === id ? { ...change(r), updatedAt: Date.now() } : r);
+  };
+  singleRunUpdates.set(update, id);
+  return changeAgentRuns(update);
+};
 
 export function inspectAgentBoardRuns(boardId: string): { count: number; unfinished: boolean } {
   const runs = useAgentRuns.getState().runs.filter(r => r.boardId === boardId);

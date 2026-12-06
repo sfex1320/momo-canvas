@@ -15,7 +15,7 @@ import { layerRect } from "./layerGeometry";
 import { extractPsdLayerInfo } from "./psdLayerInfo";
 
 /** 待导出图层：box 为原图归一化位置，输出尺寸与源图层像素尺寸独立。 */
-export type ExportLayer = { name: string; src: string; box?: [number, number, number, number]; hidden?: boolean; posterText?: import('./types').PosterText; group?: {id:string;name:string;hidden?:boolean} };
+export type ExportLayer = { name: string; src: string; box?: [number, number, number, number]; hidden?: boolean; posterText?: import('./types').PosterText; textFauxBold?: boolean; textStroke?: { color: string; width: number }; group?: {id:string;name:string;hidden?:boolean} };
 
 function makeCanvas(w: number, h: number) {
   const canvas = document.createElement("canvas");
@@ -156,6 +156,12 @@ export async function layeredPsdBytes(opts: { width: number; height: number; com
     if (layer.posterText?.mode === 'editable') {
       const {textData} = await import('./poster/export');
       child = {...placed, text: textData(layer.posterText)};
+      if (layer.textFauxBold !== undefined) child.text!.style = { ...child.text!.style, fauxBold: layer.textFauxBold };
+      if (layer.textStroke) {
+        const rgb = parseInt(layer.textStroke.color.slice(1), 16);
+        child.effects = { stroke: [{ enabled: true, present: true, showInDialog: true, position: 'center', fillType: 'color', blendMode: 'normal', opacity: 1,
+          size: { units: 'Pixels', value: layer.textStroke.width }, color: { r: rgb >> 16, g: (rgb >> 8) & 255, b: rgb & 255 } }] };
+      }
     }
     if(layer.group){
       let group=groups.get(layer.group.id);

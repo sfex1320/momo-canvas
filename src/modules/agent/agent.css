@@ -1,25 +1,37 @@
 /* 创作助手面板 —— 停靠画布右侧的聊天/Agent 栏 */
 .agent-panel {
+  /* 单独挂载时覆盖在右侧（原行为）；Workspace 内为并排卡片。 */
   position: absolute;
   top: var(--tb-h);
   right: 0;
   bottom: 0;
-  width: 400px;
+  flex: none;
+  min-height: 0;
+  width: var(--agent-w, 400px);
+  min-width: 0;
+  container-type: inline-size;
+  container-name: agent;
   max-width: 92vw;
   display: flex;
   flex-direction: column;
   background: var(--bg-canvas);
-  border-left: 1px solid var(--panel-border);
-  box-shadow: -16px 0 40px rgba(8, 12, 24, 0.22);
-  /* 压过画布工具条/生成记录（60-80），低于标题栏（100）与灯箱（620） */
+  border: 1px solid var(--panel-border);
+  border-radius: var(--r-lg);
+  /* 卡片内浮层高于画布工具条，低于标题栏与灯箱。 */
   z-index: 95;
+}
+.workspace > .agent-panel {
+  position: relative;
+  top: auto;
+  right: auto;
+  bottom: auto;
 }
 /* 拖文件悬在面板上：整栏高亮提示可松手 */
 .agent-panel.ag-drag, .agent-panel.ag-canvas-drag {
-  box-shadow: inset 0 0 0 2px var(--accent), -16px 0 40px rgba(8, 12, 24, 0.22);
+  box-shadow: inset 0 0 0 2px var(--accent);
 }
 .agent-panel.ag-drag::after, .agent-panel.ag-canvas-drag::after {
-  content: "松手放入：图片作参考图 · 视频落到画布 · 文字填入输入框";
+  content: "松手添加图片、视频参考或文字";
   position: absolute;
   inset: 0;
   display: flex;
@@ -105,7 +117,7 @@
 
 .ag-head {
   display: flex;
-  flex-wrap: nowrap;
+  min-width: 0;
   align-items: center;
   gap: 4px;
   padding: 10px 12px;
@@ -179,8 +191,9 @@
 
 /* 消息列：侧栏全宽 */
 .ag-msg {
-  margin: 0 0 14px;
-  padding: 0 14px;
+  min-width: 0;
+  margin: 0 0 var(--sp-3);
+  padding: 0 var(--sp-3);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -196,7 +209,7 @@
   max-width: 100%;
   padding: 10px 14px;
   border-radius: var(--r-md);
-  font-size: var(--fs-base);
+  font-size: var(--fs-13);
   line-height: 1.7;
   white-space: pre-wrap;
   word-break: break-word;
@@ -247,8 +260,6 @@
 .ag-steps-toggle:hover { color: var(--text-1); }
 .ag-step span { min-width: 0; overflow-wrap: anywhere; }
 .ag-step svg { flex: none; }
-.ag-selected-reference { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; margin-bottom: 7px; color: var(--text-3); font-size: var(--fs-sm); }
-.ag-selected-reference .btn { flex: none; }
 .ag-step {
   display: flex;
   align-items: center;
@@ -334,12 +345,16 @@
 
 /* 生成结果 */
 .ag-results {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  width: 100%;
+  min-width: 0;
+  gap: var(--sp-3);
 }
 .ag-result {
-  width: 300px;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
   border-radius: var(--r-md);
   overflow: hidden;
   background: var(--panel-solid);
@@ -356,7 +371,7 @@
 .ag-result video {
   cursor: default;
   max-height: 260px;
-  background: #000;
+  background: var(--bg-canvas);
 }
 .ag-res-prompt {
   padding: 8px 10px 0;
@@ -369,9 +384,48 @@
 }
 .ag-res-acts {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   padding: 8px 10px 10px;
 }
+.ag-res-preview {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+}
+.ag-res-preview:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* 同条回复三张起收为缩略图，操作浮在图片内，不额外占一行。 */
+.ag-results-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-2); }
+.ag-results-grid .ag-result-image { position: relative; box-shadow: none; }
+.ag-results-grid .ag-result:not(.ag-result-image) { grid-column: 1 / -1; }
+.ag-results-grid .ag-res-preview { position: relative; aspect-ratio: 1; height: auto; }
+.ag-results-grid .ag-res-preview :is(img, canvas, .thumb-wrap, .thumb-ph) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.ag-results-grid .ag-result-image .ag-res-acts {
+  position: absolute;
+  right: var(--sp-1);
+  bottom: var(--sp-1);
+  gap: var(--sp-1);
+  padding: 0;
+  flex-wrap: nowrap;
+  opacity: 0;
+  pointer-events: none;
+}
+.ag-results-grid .ag-result-image:is(:hover, :focus-within) .ag-res-acts { opacity: 1; pointer-events: auto; }
+.ag-results-grid .ag-result-image .ag-res-acts .btn {
+  width: 28px;
+  height: 28px;
+  min-width: 0;
+  padding: 0;
+  color: var(--text-1);
+  background: var(--panel-solid);
+  box-shadow: var(--shadow-float);
+}
+@container agent (min-width: 560px) { .ag-results-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@container agent (min-width: 660px) { .ag-results-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+@media (hover: none) { .ag-results-grid .ag-result-image .ag-res-acts { opacity: 1; pointer-events: auto; } }
 
 /* 欢迎页 */
 .ag-welcome {
@@ -436,7 +490,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #fff;
+  color: var(--text-1);
   background: var(--grad-brand);
   box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 16%, transparent);
   /* 音量驱动的缩放：跟手更真实，别用过渡把节奏拖慢 */
@@ -485,7 +539,7 @@
   max-width: 828px;
   width: 100%;
   margin: 0 auto;
-  padding: 10px 24px 16px;
+  padding: var(--sp-2) clamp(var(--sp-2), 3cqw, var(--sp-4)) var(--sp-3);
 }
 .ag-attach {
   display: flex;
@@ -497,10 +551,11 @@
   position: relative;
   width: 56px;
   height: 56px;
+  flex: none;
 }
 .ag-att-item img,
 .ag-att-item canvas,
-.ag-att-item > * {
+.ag-att-item > .vthumb {
   width: 56px;
   height: 56px;
   object-fit: cover;
@@ -514,9 +569,9 @@
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  border: none;
-  background: var(--danger);
-  color: #fff;
+  border: 1px solid var(--panel-border);
+  background: var(--panel-solid);
+  color: var(--danger);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -526,31 +581,54 @@
   display: flex;
   align-items: flex-end;
   gap: 8px;
-  padding: 10px;
+  min-width: 0;
+  padding: var(--sp-2);
   border-radius: var(--r-lg);
   background: var(--panel-solid);
   border: 1px solid var(--panel-border);
   box-shadow: var(--panel-shadow);
 }
-/* 附件/语音两个图标竖排一列，给输入框让出横向空间 */
+/* 输入框独占左列；附件与听写收在发送键上方。短输入时工具并排。 */
+.ag-compose { display: flex; flex-direction: column; flex: 1; min-width: 0; align-self: stretch; }
+.ag-input-actions { display: flex; flex: none; flex-direction: column; align-items: center; gap: var(--sp-1); }
 .ag-in-tools {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--sp-1);
   flex: none;
 }
 .ag-in-tools .icon-btn {
   width: 30px;
   height: 30px;
 }
+.ag-input-row.compact .ag-in-tools { flex-direction: row; gap: 0; }
+.ag-input-row.compact .ag-in-tools .icon-btn { width: 26px; height: 26px; }
+.ag-input-row.compact .send-btn { height: 30px; width: 30px; }
+.ag-compose-tools { display: flex; flex-wrap: wrap; gap: var(--sp-1); padding: 0 var(--sp-1); }
+.ag-reference-action { display: inline-flex; align-items: center; gap: var(--sp-1); max-width: 100%; padding: var(--sp-1) 0; border: 0; background: transparent; color: var(--text-3); font: inherit; font-size: var(--fs-11); cursor: pointer; }
+.ag-reference-action:hover:not(:disabled) { color: var(--accent); }
+.ag-reference-action:disabled { opacity: .5; cursor: default; }
+.ag-reference-action svg { flex: none; }
+.ag-attachment-status { display: block; padding-bottom: var(--sp-1); color: var(--text-3); font-size: var(--fs-11); }
+.ag-att-video { width: 80px; }
+.ag-att-video > .vthumb { width: 100%; height: 100%; overflow: hidden; background: var(--input-bg); }
+.ag-att-video .vthumb img { width: 100%; height: 100%; }
+.ag-att-video .vthumb-ph { font-size: var(--fs-11); }
+.ag-att-video.has-duration .vt-dur { display: none; }
+.ag-att-duration, .ag-att-video .vt-dur { position: absolute; right: var(--sp-1); bottom: var(--sp-1); padding: 0 var(--sp-1); border-radius: var(--r-sm); background: var(--bg-app); color: var(--text-1); font-size: var(--fs-11); pointer-events: none; }
+.ag-umedia { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-2); max-width: 100%; }
+.ag-message-video { width: 160px; max-width: 100%; min-width: 0; }
+.ag-message-video .vthumb { width: 100%; height: 90px; overflow: hidden; border-radius: var(--r-md); background: var(--input-bg); cursor: pointer; }
+.ag-message-video small { display: block; margin-top: var(--sp-1); color: var(--text-3); font-size: var(--fs-11); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ag-input-row .textarea {
-  flex: 1;
+  flex: none;
   min-width: 0;
   /* 起始行数跟随面板高度，输入后最多长到 6 行，再在框内滚动。 */
   min-height: 0;
   overflow-y: auto;
   border: none;
   background: transparent;
+  width: 100%;
   resize: none;
   padding: 6px 4px;
   line-height: 1.6;
@@ -560,13 +638,30 @@
 }
 .ag-input-row .send-btn {
   flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--r-md);
+  background: var(--grad-brand-soft);
+  color: var(--accent);
 }
-.ag-reference-plan { border: 1px solid var(--border); border-radius: var(--r-md); padding: 9px; margin-bottom: 8px; background: var(--panel-2); }
-.ag-reference-plan > div:first-child { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
-.ag-reference-plan small { display: block; color: var(--text-3); font-size: 11px; line-height: 1.5; margin-top: 6px; }
-.ag-reference-images { display: flex; gap: 6px; margin-top: 7px; }
-.ag-reference-images button { width: 48px; height: 48px; padding: 0; border: 1px solid var(--border); border-radius: var(--r-sm); overflow: hidden; background: var(--input-bg); cursor: pointer; }
-.ag-reference-images img { width: 100%; height: 100%; object-fit: cover; }
+
+.ag-width-handle { position: absolute; top: 0; bottom: 0; left: -4px; width: 8px; z-index: 6; touch-action: none; cursor: col-resize; outline: none; }
+.ag-width-handle::before { content: ""; position: absolute; inset: 0 3px; background: transparent; transition: background var(--t-fast); }
+.ag-width-handle:hover::before, .ag-width-handle:focus-visible::before, .ag-width-handle[data-resizing="true"]::before { background: var(--accent); box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 20%, transparent); }
+@container agent (max-width: 380px) {
+  .ag-head > b, .ag-head-stop > span { display: none; }
+  .ag-head { gap: var(--sp-1); padding: var(--sp-2); }
+  .ag-head-stop { padding: 0 var(--sp-2); }
+  .ag-msg { padding: 0 var(--sp-2); }
+  .ag-welcome { padding: 0 var(--sp-3); margin-top: var(--sp-6); }
+  .ag-welcome h2 { font-size: var(--fs-20); }
+  .ag-q-options { gap: var(--sp-1); }
+  .ag-q-opt { padding: var(--sp-2); }
+  .ag-question { padding: var(--sp-3); }
+}
 
 /* 次要任务收进同一助手菜单，标题和常用控制始终同排。 */
 .ag-more { position: relative; flex: none; }

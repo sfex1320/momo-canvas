@@ -15,9 +15,9 @@ import { useUsage } from "../stores/usageStore";
 export function budgetGate(
   cost: number,
   label = "本次生成",
-  opts?: { skipPerRunCap?: boolean; billing?: "subscription" },
+  opts?: { skipPerRunCap?: boolean; billing?: "subscription" | "test" },
 ): { block?: string; confirm?: string } {
-  if(opts?.billing==="subscription")return {}; // Codex 共享额度由官方查询，不受 API 人民币日预算影响
+  if(opts?.billing==="subscription" || opts?.billing==="test")return {}; // 会员共享额度和本机测试结果不占用 API 人民币预算；调用次数仍由原执行器记录。
   const budget = useSettings.getState().settings.budget;
   if (!budget.dailyCap && !budget.perRunCap && !budget.confirmOverCost) return {};
   const today = useUsage.getState().todayCost();

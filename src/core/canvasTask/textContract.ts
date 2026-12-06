@@ -2,9 +2,12 @@ import { agentDesignObjectDisplayContent } from "../agentRuntime/designObjectPro
 import {agentFieldLengthRequirements,agentFieldLengthPattern} from '../fieldLength';
 import type { AgentTextContract, AgentTextRequest, AgentTaskAttempt } from "../types";
 import { parseJsonLoose } from "../utils";
+import { AGENT_TEXT_LABELS } from "./textDisplay";
+export { AGENT_TEXT_LABELS, agentTextDisplayText } from "./textDisplay";
 
 /** 单步文本执行协议；纯数据转换，不依赖自主运行器或store。 */
-export const AGENT_TEXT_LABELS: Record<AgentTextContract["kind"], string> = { script: "剧本", character: "角色定义", scene: "场景定义", storyboard: "分镜", style: "风格Bible", prop: "道具Bible", text: "文字作品" };
+
+
 const artifactFields = { script: ["起因", "发展", "结果"], scene: ["空间布局", "材质与光线", "遮挡与纵深"], character: ["角色", "设定"], storyboard: ["时段", "机位", "空间", "动作", "连续性"], style: ["视觉基调", "色彩与光线", "材质与质感", "连续性约束"], prop: ["道具", "外观与材质", "数量与持有关系", "连续性约束"] };
 export function agentTextGenerationSchema(kind: AgentTextContract["kind"], references: string[], sounds?: string[], expectedItems?: number, targetLength?: number) {
   // 生成预算不改变验收口径；用原长度区间内的目标分配字段，避免每个字段各扩成整篇。

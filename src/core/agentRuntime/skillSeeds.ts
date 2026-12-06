@@ -16,5 +16,5 @@ const seeds = [
 ];
 export function agentRuntimeSkillSeeds(): MomoSkill[] {
   const now = Date.now();
-  return seeds.map(([slug, name, description, instructions]) => ({ id: `builtin-agent-${slug}`, name, description, instructions, version: slug === "script-writing" ? "1.1.0" : "1.0.0", source: "builtin", kind: "workflow", contexts: ["agent.image", "agent.video", "studio.director"], phase: "analyze", purpose: slug === "quality-review" || slug === "automatic-repair" ? "validate" : "script-plan", output: "text", variables: [], enabled: true, createdAt: now, updatedAt: now }));
+  return seeds.map(([slug, name, description, instructions]) => ({ id: `builtin-agent-${slug}`, name, description, instructions, version: slug === "script-writing" || slug === "autonomous-task-planning" ? "1.1.0" : "1.0.0", source: "builtin", kind: "workflow", contexts: ["agent.image", "agent.video", "studio.director"], phase: "analyze", purpose: slug === "quality-review" || slug === "automatic-repair" ? "validate" : "script-plan", output: "text", variables: [], enabled: true, createdAt: now, updatedAt: now }));
 }

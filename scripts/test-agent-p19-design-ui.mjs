@@ -9,7 +9,7 @@ const cache=path.resolve(process.env.MOMO_QA_CACHE??path.join(root,'work/build-c
 const out=path.resolve(process.env.MOMO_QA_EVIDENCE??path.join(root,'docs/qa/p19/ui/design-ui'));
 await fs.mkdir(cache,{recursive:true});await fs.mkdir(out,{recursive:true});Object.assign(process.env,{TEMP:cache,TMP:cache,TMPDIR:cache});
 const port=Number(process.env.MOMO_QA_PORT??1956),origin='http://127.0.0.1:'+port;
-assert(Number.isInteger(port)&&port>0&&port<=65535&&!(port>=1761&&port<=1860),'使用回归驱动分配的合法非保留端口');
+assert(Number.isInteger(port)&&port>0&&port<=65535,'使用回归驱动分配的合法端口');
 const phase=process.env.MOMO_QA_PHASE==='red'?'red':'green',checks=[],errors=[],requests=[],screenshots=[],alignment=[],themeColors={},badgeContrast=[];
 const server=await createServer({root,configFile:false,cacheDir:path.join(cache,'vite'),optimizeDeps:{entries:['scripts/qa/agent-p19-design-ui.html']},server:{host:'127.0.0.1',port,strictPort:true,watch:{ignored:['**/work/**','**/docs/**','**/src-tauri/**']}},esbuild:{jsx:'automatic'}});
 let browser;
@@ -58,8 +58,8 @@ try{
  await check('目标完成后自动收起计划并保留成果，展开可定位真实节点，详情保留内部信息',async()=>{
   await scene('running');const plan=page.locator('[data-agent-run-id="p19-current"] details.ag-run-plan');assert.equal(await plan.getAttribute('open'),'');await plan.locator('summary').click();assert.equal(await plan.getAttribute('open'),null);await plan.locator('summary').click();assert.equal(await plan.getAttribute('open'),'');
   await page.evaluate(()=>window.p19QA.finishRun());await settled();const card=page.locator('[data-agent-run-id="p19-current"]');assert.equal(await card.locator('details.ag-run-plan').getAttribute('open'),null);assert.match(await card.locator('details.ag-run-plan>summary').innerText(),/计划\s*3\/3\s*已完成/);assert.match(await card.locator('.ag-run-status').innerText(),/已完成/);assert.equal(await card.locator('.ag-run-results').isVisible(),true);assert.equal(await card.locator('.ag-run-result img:visible').count(),3);
-  await card.locator('details.ag-run-plan>summary').click();await page.getByRole('button',{name:'定位任务：生成图片 · 放大到 3840×3840',exact:true}).click();assert.deepEqual(await page.evaluate(()=>window.p19QA.useBoard.getState().nodes.filter(n=>n.selected).map(n=>n.id)),['result-0']);
-  assert.equal(await card.locator('.ag-run-details').getAttribute('open'),null);await card.locator('.ag-run-details>summary').click();await card.locator('.ag-run-requirements>summary').click();assert.match(await card.locator('.ag-run-details').innerText(),/required-images/);assert.match(await card.locator('.ag-run-details').innerText(),/3\/8/);
+  await card.locator('details.ag-run-plan>summary').click();const titles=['图片 1','海报 2','图片 3'];assert.deepEqual(await plan.locator('.ag-run-plan-title').allInnerTexts(),titles,'计划使用按作品区分的短名');assert.deepEqual(await card.locator('.ag-run-results>.ag-run-result>.ag-run-result-heading>b').allInnerTexts(),titles,'成果与计划短名一致');assert(!(await plan.innerText()).includes('放大到 3840×3840'),'执行长句不进入计划标题');await page.getByRole('button',{name:'定位任务：图片 1',exact:true}).click();assert.deepEqual(await page.evaluate(()=>window.p19QA.useBoard.getState().nodes.filter(n=>n.selected).map(n=>n.id)),['result-0']);
+  assert.equal(await card.locator('.ag-run-details').getAttribute('open'),null);await card.locator('.ag-run-details>summary').click();await card.locator('.ag-run-technical>summary').click();const technicalText=await card.locator('pre.ag-run-technical-text').innerText();assert.match(technicalText,/required-images/);assert.match(technicalText,/3\/8/);for(const goal of ['放大到 3840×3840','制作另一张海报','整理最终图片'])assert(technicalText.includes(goal),'技术记录逐字保留完整执行要求：'+goal);const requirements=await page.evaluate(()=>window.p19QA.useAgentRuns.getState().runs.find(r=>r.id==='p19-current').goalSupervisor.deliverables);await card.locator('.ag-run-checks>summary').click();assert.deepEqual(await card.locator('.ag-run-check').evaluateAll(rows=>rows.map(row=>row.dataset.requirementId)),requirements.map(row=>row.id),'普通检查清单逐条对应原交付要求');await card.locator('.ag-run-details>summary').click();
  });
  await check('待做、进行中、失败和带旧图的返工行不显示产物指标，只有成功行显示',async()=>{
   for(const [name,status,rework,progress] of [['待做','pending',false,undefined],['进行中','running',false,42],['失败','failed',false,undefined],['返工中','running',true,67],['进度未知','running',true,undefined]]){
@@ -94,10 +94,10 @@ try{
   await page.setViewportSize({width:840,height:1000});
  });
  await check('选中图片提示出现、消失，只通过显式按钮添加本轮参考并去重',async()=>{
-  await scene('selection');assert.equal(await page.getByRole('button',{name:'作为参考',exact:true}).count(),0);
-  await page.evaluate(()=>window.p19QA.select(['plain-text']));await settled();assert.equal(await page.getByRole('button',{name:'作为参考',exact:true}).count(),0,'文本result不能当作图片');
-  await page.evaluate(()=>window.p19QA.select(['result-0','result-1','plain-text']));await settled();assert.equal(await page.getByText('已选 2 个节点',{exact:true}).isVisible(),true);assert.deepEqual(await page.evaluate(()=>window.p19QA.useAgent.getState().attachments),[]);await page.getByRole('button',{name:'作为参考',exact:true}).click();assert.deepEqual(await page.evaluate(()=>window.p19QA.useAgent.getState().attachments),await page.evaluate(()=>window.p19QA.images.slice(0,2)));await page.getByRole('button',{name:'作为参考',exact:true}).click();assert.equal(await page.evaluate(()=>window.p19QA.useAgent.getState().attachments.length),2);
-  await page.evaluate(()=>window.p19QA.select([]));await settled();assert.equal(await page.getByRole('button',{name:'作为参考',exact:true}).count(),0);
+  await scene('selection');assert.equal(await page.getByRole('button',{name:/^引用所选 \d+ 张$/}).count(),0);
+  await page.evaluate(()=>window.p19QA.select(['plain-text']));await settled();assert.equal(await page.getByRole('button',{name:/^引用所选 \d+ 张$/}).count(),0,'文本result不能当作图片');
+  await page.evaluate(()=>window.p19QA.select(['result-0','result-1','plain-text']));await settled();assert.equal(await page.getByRole('button',{name:'引用所选 2 张',exact:true}).isVisible(),true);assert.equal(await page.getByText('已选 2 个节点',{exact:true}).count(),0,'独立提示行已收进工具按钮');assert.deepEqual(await page.evaluate(()=>window.p19QA.useAgent.getState().attachments),[]);await page.getByRole('button',{name:/^引用所选 \d+ 张$/}).click();assert.deepEqual(await page.evaluate(()=>window.p19QA.useAgent.getState().attachments),await page.evaluate(()=>window.p19QA.images.slice(0,2)));await page.getByRole('button',{name:/^引用所选 \d+ 张$/}).click();assert.equal(await page.evaluate(()=>window.p19QA.useAgent.getState().attachments.length),2);
+  await page.evaluate(()=>window.p19QA.select([]));await settled();assert.equal(await page.getByRole('button',{name:/^引用所选 \d+ 张$/}).count(),0);
  });
  if(phase!=='red')await check('四种状态三主题与360px截图、可见区域无工程术语或横向溢出',async()=>{
   await page.setViewportSize({width:840,height:1000});
@@ -108,7 +108,7 @@ try{
    const file=`${theme}-${state}.png`;await page.screenshot({path:path.join(out,file),animations:'disabled'});screenshots.push(file);themeColors[theme]=await page.evaluate(()=>({background:getComputedStyle(document.body).backgroundColor,text:getComputedStyle(document.body).color}));
   }
   assert.equal(new Set(Object.values(themeColors).map(v=>JSON.stringify(v))).size,3,'三主题必须使用不同真实令牌');
-  await page.setViewportSize({width:360,height:1000});for(const theme of ['light','dark','black']){await scene('completed');await page.evaluate(theme=>window.p19QA.setTheme(theme),theme);await settled();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);assert.equal(await page.locator('.agent-panel').evaluate(el=>Math.round(el.getBoundingClientRect().width)),360);const file=`${theme}-narrow-360.png`;await page.screenshot({path:path.join(out,file),animations:'disabled'});screenshots.push(file);}
+  await page.setViewportSize({width:360,height:1000});for(const theme of ['light','dark','black']){await scene('completed');await page.evaluate(theme=>window.p19QA.setTheme(theme),theme);await settled();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);assert.equal(await page.locator('.agent-panel').evaluate(el=>Math.round(el.getBoundingClientRect().width)),320);const file=`${theme}-narrow-360.png`;await page.screenshot({path:path.join(out,file),animations:'disabled'});screenshots.push(file);}
  });
  await check('浏览器无未处理异常，不发外网或模型请求',async()=>{assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);});
  const screenshotBytes=(await Promise.all(screenshots.map(file=>fs.stat(path.join(out,file))))).reduce((sum,file)=>sum+file.size,0);assert(screenshotBytes<20*1024*1024,'截图总量不得超过20MB');

@@ -1,12 +1,20 @@
 // 真实 MCP 任务/工具链，隔离画布、节点执行与 SeedVR2 可用性检查。
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 const require = createRequire(import.meta.url);
 const { build } = createRequire(require.resolve('vite/package.json'))('esbuild');
+const ts = require('typescript');
+// 只读选模接真实函数，继续隔离真实本地模型状态与所有执行边界。
+const settingsSource = ts.createSourceFile('settingsStore.ts', await readFile(resolve('src/core/stores/settingsStore.ts'), 'utf8'), ts.ScriptTarget.Latest, true);
+const settingsHelpers = ['injectLocalGgufProviders', 'flattenCard', 'providersOfRole'].map(name => {
+  const node = settingsSource.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === name);
+  assert(node, `缺少真实设置只读函数 ${name}`); return node.getText(settingsSource);
+}).join('\n');
+const settingsReadOnly = `import {isMockProvider} from ${JSON.stringify(resolve('src/core/mockProviderPolicy.ts').replaceAll('\\', '/'))};import {flattenModelCard} from ${JSON.stringify(resolve('src/core/modelCards.ts').replaceAll('\\', '/'))};const useLocalGguf={getState:()=>({models:[]})},useLocalAsr={getState:()=>({status:undefined})},LOCAL_GGUF_PROVIDER_ID="local-gguf";${ts.transpile(settingsHelpers, {target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext})}`;
 const mark = label => { if (process.env.MOMO_QA_VERBOSE) console.log(`MCP 测试阶段：${label}`); };
 const listeners = new Set();
 const q = { seq: 0, runs: 0, checks: 0, available: true, settings: { comfy: { host: 'http://127.0.0.1:1909' }, mcp: { localServer: { enabled: true }, servers: [] }, models: { providers: [], defaults: {} } } };
@@ -38,10 +46,11 @@ const mocks = {
   '../services/assetFiles': 'export const localAssetPath=s=>/^[A-Z]:[\\\\/]/i.test(s)?s:null;',
 };
 q.listeners = listeners;
+mocks['../stores/settingsStore'] += settingsReadOnly;
 const dir = await mkdtemp(join(tmpdir(), 'momo-mcp-processing-'));
 try {
   mark('打包真实工具模块');
-  const built = await build({ entryPoints: [resolve('src/core/localMcp/tools.ts')], bundle: true, platform: 'node', format: 'cjs', write: false, logLevel: 'silent', plugins: [{ name: '隔离', setup(b) { b.onResolve({ filter: /.*/ }, a => /[\\/]localMcp[\\/]/.test(a.importer) && Object.hasOwn(mocks, a.path) ? { path: a.path, namespace: 'mock' } : undefined); b.onLoad({ filter: /.*/, namespace: 'mock' }, a => ({ contents: mocks[a.path], loader: 'js' })); } }] });
+  const built = await build({ entryPoints: [resolve('src/core/localMcp/tools.ts')], bundle: true, platform: 'node', format: 'cjs', write: false, logLevel: 'silent', plugins: [{ name: '隔离', setup(b) { b.onResolve({ filter: /.*/ }, a => /[\\/]localMcp[\\/]/.test(a.importer) && Object.hasOwn(mocks, a.path) ? { path: a.path, namespace: 'mock' } : undefined); b.onLoad({ filter: /.*/, namespace: 'mock' }, a => ({ contents: mocks[a.path], loader: 'js', resolveDir: resolve('.') })); } }] });
   mark('工作流提交和字段校验');
   const file = join(dir, 'tools.cjs'); await writeFile(file, built.outputFiles[0].contents); const m = require(file);
   const call = (name, args = {}) => m.handleLocalMcpTool(name, args);

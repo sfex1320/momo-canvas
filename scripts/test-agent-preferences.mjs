@@ -66,6 +66,37 @@ await test('偏好快照串行持久化并在重载后保留旧三个模型选�
   const disk = JSON.parse(memory.get('momo:agent-prefs.json:v1')); assert.equal(disk.autonomousPrefs.limits.maxCost, 10); assert.equal(disk.autonomousPrefs.textRouting.allowlist.length, 2); assert.equal(disk.imageModelId, 'chosen::image');
   const reloaded = (await loadStore()).useAgent; await reloaded.getState().initPrefs(); assert.deepEqual(reloaded.getState().autonomousPrefs, disk.autonomousPrefs); assert.equal(reloaded.getState().videoModelId, 'chosen::video');
 });
+await test('载入前改一个角色也先合并旧偏好，图片和视频选择不丢', async () => {
+  memory.set('momo:agent-prefs.json:v1', JSON.stringify({ modelId: 'saved::chat', imageModelId: 'saved::image', videoModelId: 'saved::video', webSearch: false, thinkingOn: false }));
+  const { useAgent } = await loadStore();
+  useAgent.getState().setModelId('chosen-before-load::chat');
+  await useAgent.getState().initPrefs(); await flush();
+  const s = useAgent.getState(), disk = JSON.parse(memory.get('momo:agent-prefs.json:v1'));
+  assert.equal(s.modelId, 'chosen-before-load::chat'); assert.equal(s.imageModelId, 'saved::image'); assert.equal(s.videoModelId, 'saved::video');
+  assert.equal(disk.modelId, s.modelId); assert.equal(disk.imageModelId, s.imageModelId); assert.equal(disk.videoModelId, s.videoModelId);
+  assert.equal(s.webSearch, false); assert.equal(s.thinkingOn, false);
+});
+await test('异步载入期间的新选择优先，旧模块保存不能覆盖当前三个角色', async () => {
+  const older = (await loadStore()).useAgent; await older.getState().initPrefs();
+  const current = (await loadStore()).useAgent, loading = current.getState().initPrefs();
+  current.getState().setImageModelId('during-load::image'); current.getState().setVideoModelId('during-load::video');
+  await loading; await flush();
+  assert.equal(current.getState().imageModelId, 'during-load::image'); assert.equal(current.getState().videoModelId, 'during-load::video');
+  older.getState().setModelId('retired::chat'); older.getState().setImageModelId(undefined); older.getState().setVideoModelId(undefined); await flush();
+  const disk = JSON.parse(memory.get('momo:agent-prefs.json:v1'));
+  assert.equal(disk.modelId, current.getState().modelId); assert.equal(disk.imageModelId, 'during-load::image'); assert.equal(disk.videoModelId, 'during-load::video');
+});
+await test('热更新后保存模型偏好不重载或中断正在进行的对话', async () => {
+  const { useAgent } = await loadStore();
+  const messages = [{ id: 'active-message', role: 'assistant', text: '正在继续的正文', time: 1 }];
+  useAgent.setState({ running: true, messages });
+  useAgent.getState().setImageModelId('active::image'); await flush();
+  assert.equal(useAgent.getState().running, true); assert.equal(useAgent.getState().messages, messages);
+  assert.equal(useAgent.getState().videoModelId, 'during-load::video');
+  assert.equal(JSON.parse(memory.get('momo:agent-prefs.json:v1')).imageModelId, 'active::image');
+  // journal跨HMR保留有效内存，这条用例的活动会话须正常清空后再让后续冷恢复用例开始。
+  useAgent.getState().clear(); await useAgent.getState().flushConversation(); await flush();
+});
 expected.limits.maxCost = 10;
 await test('对话身份随原偏好恢复，正文只存独立检查点，清空才更换', async () => {
   const {useAgent}=await loadStore();await useAgent.getState().initPrefs();const id=useAgent.getState().conversationId;

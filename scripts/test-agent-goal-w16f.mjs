@@ -7,7 +7,7 @@ let network=0;globalThis.fetch=()=>{network++;throw Error('W16f 禁止网络和�
 const deny="()=>{throw Error('隔离测试不允许访问用户状态或模型')}",root=process.cwd().replaceAll('\\','/');
 const mocks={
  store:'export const getAgentRun=()=>globalThis.__w16fRun;export const loadAgentRuns='+deny+';export const changeAgentRun='+deny+';export const useAgentRuns={getState:()=>({runs:[]})};',
- models:"export {agentFingerprint} from '"+root+"/src/core/agentRuntime/fingerprint.ts';export const exactAgentModel="+deny+';export const agentModelsSignature='+deny+';export const agentModelRegistry=()=>[{key:"chat::local",role:"chat"}];export const agentPlanningModelContext=models=>({models});export const safeAgentText=(s,n)=>s.slice(0,n);',
+ models:"export {agentFingerprint} from '"+root+"/src/core/agentRuntime/fingerprint.ts';export const inspectAgentModel=()=>{throw Error('本宿主未提供模型估价')};export const exactAgentModel="+deny+';export const agentModelsSignature='+deny+';export const agentModelRegistry=()=>[{key:"chat::local",role:"chat"}];export const agentPlanningModelContext=models=>({models});export const safeAgentText=(s,n)=>s.slice(0,n);',
  modelsSignature:'export const agentModelsSignature='+deny+';',
  agentStore:'export const useAgent={getState:()=>({conversationId:"conversation"})};',
  skillStore:'export const useSkills={getState:()=>({skills:[]})};',

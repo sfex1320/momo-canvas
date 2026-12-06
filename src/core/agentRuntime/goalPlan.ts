@@ -19,6 +19,7 @@ import {agentTextSourceFromLedger,assertAgentTextPatchAccepted} from './textRepa
 import {agentFingerprint as fp} from './fingerprint';
 import {agentContentReviewHasPendingResult} from './knownInvalidContentReview';
 import { assertAgentGoalUserSource } from './goalSource';
+import { agentTextDeliverableRequirements, agentTextDeliverableTaskIds } from './textDeliverables';
 
 const text = (value: unknown, max = 1200) => typeof value === "string" && !!value.trim() && value.length <= max && !/data:[^;]+;base64,/i.test(value);
 const clone = <T,>(value: T): T => structuredClone(value);
@@ -53,6 +54,9 @@ export function inferAgentGoalDeliverables(goal: string): AgentGoalDeliverable[]
   add("full-goal", "逐项复核完整原始目标", "goal", goal);
   const script = positive.find(c => /(?:写|创作|编写|制作|提供|交付|输出|生成)[^，,。；;\n]{0,12}(?:剧本|脚本|故事|分镜)/.test(c));
   if (script) add("script", "完整剧本/分镜正文", "text", script);
+  for (const requirement of agentTextDeliverableRequirements(goal)) {
+    if (!script || !script.includes(requirement.sourceText)) add(requirement.id, `${requirement.label}成品`, "text", requirement.sourceText);
+  }
   const assets = positive.find(c => /资产|(?:角色|人物|场景|道具)(?:定义|设定|参考图|资产)/.test(c));
   if (assets) add("assets", "角色、场景、道具等资产定义或产物", "assets", assets);
   const cn: Record<string, number> = { 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 };
@@ -157,6 +161,11 @@ export function verifyAgentGoalCompletion(run: AgentRuntimeRun, coverage: AgentG
   if (!goal.manifestFrozen) return { ok: false, reason: "原始目标需求清单尚未完成语义拆解与冻结" };
   if (run.tasks.some(t => !isAgentTaskDisposed(run,t.id) && (t.kind === 'videoDub' || t.kind === 'sceneComposite' || t.kind === 'imageEdit' && t.data.operation === 'mark') && (t.manualMedia?.status !== 'completed' || t.status !== 'succeeded'))) return { ok: false, reason: '仍有人工操作未完成或未核对实际结果，不能完成目标' };
   if (!Array.isArray(coverage) || !coverage.length) return { ok: false, reason: "交付清单没有覆盖证据，不能完成" };
+  const textRequirements = mode === 'historical' ? [] : agentTextDeliverableRequirements(goal.originalUserGoal ?? goal.originalGoal, run.questions.filter(q => q.answer).map(q => q.answer!));
+  for (const requirement of textRequirements) {
+    const matches = agentTextDeliverableTaskIds(requirement, run.tasks, run.goal);
+    if (!run.tasks.some(t => !isAgentTaskDisposed(run, t.id) && matches.includes(t.id) && taskEvidence(t))) return { ok: false, reason: `文字交付不完整：用户要求的${requirement.label}文字成品尚未产出，画面描述与原话不能代替正文。` };
+  }
   const required = goal.deliverables.filter(d => d.required);
   const ids = new Set(coverage.map(c => c.deliverableId));
   if (ids.size !== coverage.length || required.some(d => !ids.has(d.id)) || coverage.some(c => !required.some(d => d.id === c.deliverableId))) return { ok: false, reason: "交付覆盖必须逐项对应原目标清单，不能遗漏或冒认" };
@@ -186,6 +195,12 @@ export function verifyAgentGoalCompletion(run: AgentRuntimeRun, coverage: AgentG
       const assets = new Set(tasks.filter(t => requirement.kind === "image" ? t!.kind === "imageGen" || t!.kind === "comfy" || ["image", "vector"].includes(agentDerivedOutputKind(t!.kind) ?? "") : requirement.kind === "audio" ? agentDerivedOutputKind(t!.kind) === "audio" : t!.kind === "videoGen" || t!.kind === "comfy" || agentDerivedOutputKind(t!.kind) === "video").flatMap(t => t!.outputAssetIds.filter(id => t!.attempts.some(a => a.status === "done" && a.assetIds?.includes(id)))));
       if (requirement.kind === 'image' && exactReuse) reused.filter(r => r.kind === 'image').forEach(r => assets.add(r.assetId));
       if (assets.size < (requirement.minCount ?? 1)) return { ok: false, reason: `交付项 ${requirement.id} 缺少至少${requirement.minCount ?? 1}份真实${requirement.kind}产物` };
+    }
+    if (requirement.kind === 'text' && mode !== 'historical') {
+      for (const writing of agentTextDeliverableRequirements(requirement.sourceText)) {
+        const matches = agentTextDeliverableTaskIds(writing, run.tasks, run.goal);
+        if (!tasks.some(t => t && matches.includes(t.id))) return { ok: false, reason: `交付项 ${requirement.id} 缺少${writing.label}成品，不能引用画面描述充当正文。` };
+      }
     }
     if (requirement.kind === "text" && !tasks.some(t => t!.kind === "llmText" && taskEvidence(t!))) return { ok: false, reason: `交付项 ${requirement.id} 缺少实际正文` };
     if (requirement.kind === "layout" && !goal.toolReceipts?.some(r=>layoutApplyEvidence(run,r,requirement.scope))) return { ok: false, reason: "原目标要求的画布排版没有真实apply回执" };

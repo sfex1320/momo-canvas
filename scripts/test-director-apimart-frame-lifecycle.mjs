@@ -15,7 +15,7 @@ function fixture(options={}){
   if(init.method==='POST'){state.generations++;state.events.push('generate');state.body=JSON.parse(init.body);return new Response(JSON.stringify({code:200,data:[{status:'submitted',task_id:'original-job'}]}));}
   state.polls++;return new Response(JSON.stringify({code:200,data:{id:'original-job',status:'completed',result:{videos:options.badVideo?[]:[{url:'https://cdn.apimart.ai/original.mp4'}]}}}));
  };
- const actual=new Set(['src/core/services/apimartVideoInputs.ts','src/core/services/remoteSubmitGuard.ts','src/core/services/videoGen.ts','src/core/services/customProto.ts','src/core/services/videoProtocolParameters.ts','src/core/protoPresets.ts','src/core/videoMeta.ts','src/core/videoReferenceInputs.ts','src/core/retry.ts']);let settings;
+ const actual=new Set(['src/core/agentRuntime/mediaPromptExecution.ts','src/core/agentRuntime/mediaText.ts','src/core/services/apimartVideoInputs.ts','src/core/services/remoteSubmitGuard.ts','src/core/services/videoGen.ts','src/core/services/customProto.ts','src/core/services/videoProtocolParameters.ts','src/core/protoPresets.ts','src/core/videoMeta.ts','src/core/videoReferenceInputs.ts','src/core/retry.ts']);let settings;
  const load=rel=>{rel=rel.replaceAll('\\','/');if(cache.has(rel))return cache.get(rel).exports;
   if(rel==='src/core/services/http.ts')return{xfetch:transport,trimBase:s=>s.replace(/\/+$/,''),readErrorBody:async r=>r.text(),bodyTooLargeHint:()=>''};
   if(rel==='src/core/canvasTask/runnerPolicy.ts')return{CanvasRunnerPolicy:class{},hasCanvasNodeFlight:()=>false};
@@ -27,7 +27,8 @@ function fixture(options={}){
   if(rel==='src/core/utils.ts')return{isTauri:false,errMsg:e=>String(e)};
   if(rel==='src/core/services/assetFiles.ts')return{assetToDataUrl:async x=>x};
   if(!actual.has(rel))return unavailable(rel);
-  const file=[candidate,phase2,root].map(p=>path.join(p,rel)).find(p=>fs.existsSync(p)),module={exports:{}};cache.set(rel,module);const compiled=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText;
+  // 此专项验证生产API；DEV模型由独立浏览器测试覆盖，VM中显式绑定为false。
+  const file=[candidate,phase2,root].map(p=>path.join(p,rel)).find(p=>fs.existsSync(p)),module={exports:{}};cache.set(rel,module);const compiled=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText.replace(/import\.meta\.env(?:\?\.|\.)DEV/gu,'false');
   vm.runInNewContext(compiled,{module,exports:module.exports,require:id=>{if(!id.startsWith('.'))return unavailable(id);let p=path.posix.normalize(path.posix.join(path.posix.dirname(rel),id));if(!p.endsWith('.ts'))p+='.ts';return load(p);},crypto:webcrypto,TextEncoder,TextDecoder,AbortController,AbortSignal,FormData,Headers,Blob,File,Response,URL,Uint8Array,atob,btoa,structuredClone,Date:Clock,console:{warn(){},log(){}},setTimeout:(fn,ms)=>{if(ms>=10000)return setTimeout(fn,ms);queueMicrotask(fn);return 1;},clearTimeout:id=>{if(id!==1)clearTimeout(id);}}, {filename:file});return module.exports;
  };
  const presets=load('src/core/protoPresets.ts');settings={customProtocols:[{id:'preset-apimart-video',...presets.PROTO_PRESETS.find(p=>p.key==='apimart-video').proto}],retry:{submitMax:0,idempotentMax:0,backoffBaseMs:1,backoffMaxMs:1}};

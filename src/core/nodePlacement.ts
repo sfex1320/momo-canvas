@@ -72,12 +72,12 @@ export function hasAnyInput(inputs: Partial<Record<PortType, boolean>> | undefin
 }
 
 /** 屏幕坐标下的可见中心；调用方负责用当前 React Flow 视图换算画布坐标。 */
-export function visibleCanvasCenter({ width, height, panelWidth = 0, bounds }: {
-  width: number; height: number; panelWidth?: number;
+export function visibleCanvasCenter({ width, height, bounds }: {
+  width: number; height: number;
   bounds?: { left: number; top: number; right: number; bottom: number };
 }): Point {
-  const left = Math.max(0, bounds?.left ?? 0), top = Math.max(46, bounds?.top ?? 46);
-  const right = Math.max(left, Math.min(width - panelWidth, bounds?.right ?? width));
+  const left = Math.max(0, bounds?.left ?? 0), top = Math.max(0, bounds?.top ?? 46);
+  const right = Math.max(left, Math.min(width, bounds?.right ?? width));
   const bottom = Math.max(top, Math.min(height, bounds?.bottom ?? height));
   return { x: (left + right) / 2, y: (top + bottom) / 2 };
 }

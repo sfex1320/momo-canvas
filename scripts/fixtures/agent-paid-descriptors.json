@@ -34,6 +34,15 @@
       "cols",
       "xs",
       "ys",
+      "text",
+      "position",
+      "size",
+      "color",
+      "strokeColor",
+      "strokeWidth",
+      "font",
+      "bold",
+      "captionStyle",
       "keyword",
       "modelId",
       "target",
@@ -132,7 +141,24 @@
       "presetId",
       "scene",
       "modelId",
-      "aspect"
+      "aspect",
+      "expressions",
+      "background",
+      "captions",
+      "captionPosition",
+      "captionStyle",
+      "subject"
+    ],
+    "svgDraw": [
+      "brief",
+      "size",
+      "aspect",
+      "style",
+      "palette",
+      "modelId"
+    ],
+    "psdExport": [
+      "title"
     ]
   },
   "context": {
@@ -206,6 +232,15 @@
         "cols",
         "xs",
         "ys",
+        "text",
+        "position",
+        "size",
+        "color",
+        "strokeColor",
+        "strokeWidth",
+        "font",
+        "bold",
+        "captionStyle",
         "keyword",
         "modelId",
         "target",
@@ -219,7 +254,7 @@
         "oldText",
         "newText"
       ],
-      "purpose": "新建图片编辑结果：crop裁剪(rect或aspect+anchor)、resize改尺寸(width+height或longEdge)、gridSplit切图(rows×cols≤6×6或xs/ys)。前三项免费本地；cutout关键词抠图按chat调用识图模型并需本机SAM/Python；hybrid分区放大仅用户原话明确要求且userQuote可核对时开放；mark标记含人工步骤，准备编辑入口，由用户绘制并合并后核对，不推断画迹。outpaint扩图(direction+pixels或aspect+anchor)、inpaint局部重绘(rect或keyword)、textEdit改字(oldText→newText及rect或keyword)均为付费图片编辑，沿用已选模型、预算授权与一次提交；关键词定位另需一次识图授权。",
+      "purpose": "新建图片编辑结果：crop裁剪(rect或aspect+anchor)、resize改尺寸(width+height或longEdge)、gridSplit切图(rows×cols≤6×6或xs/ys)。前三项免费本地；caption：在图上本地排字，不调用模型，适合表情包/贴纸配字；文字须是用户给出或计划里确定的原文。cutout关键词抠图按chat调用识图模型并需本机SAM/Python；hybrid分区放大仅用户原话明确要求且userQuote可核对时开放；mark标记含人工步骤，准备编辑入口，由用户绘制并合并后核对，不推断画迹。outpaint扩图(direction+pixels或aspect+anchor)、inpaint局部重绘(rect或keyword)、textEdit改字(oldText→newText及rect或keyword)均为付费图片编辑，沿用已选模型、预算授权与一次提交；关键词定位另需一次识图授权。",
       "operations": {
         "crop": {
           "purpose": "裁剪",
@@ -247,6 +282,21 @@
             "cols",
             "xs",
             "ys"
+          ]
+        },
+        "caption": {
+          "purpose": "配字",
+          "costClass": "free-local",
+          "fields": [
+            "text",
+            "position",
+            "size",
+            "color",
+            "strokeColor",
+            "strokeWidth",
+            "font",
+            "bold",
+            "captionStyle"
           ]
         },
         "cutout": {
@@ -418,7 +468,7 @@
         "resolution",
         "quality"
       ],
-      "purpose": "将已完成llmText分镜正文逐镜出图。先规划llmText输出{\"shots\":[{\"time\":\"0-5秒\",\"prompt\":\"完整画面描述\",\"line\":\"可选对白\"}]}或已有分镜正文，再连接storyboard；count必须与正文一致，每镜一图，沿节点原绘画模型，不再调用聊天改写。"
+      "purpose": "仅用于用户明确要求的视频分镜，每镜必须带时段；不用于N张插图、海报或普通图片，这些直接用imageGen（同风格可count>1或多个任务，角色一致时后图以前图参考）。先规划llmText输出原生分镜合同或JSON {\"shots\":[{\"time\":\"0-5秒\",\"prompt\":\"完整画面描述\",\"line\":\"可选对白\"}]}，再连接storyboard；每镜time必填，count与正文一致，每镜一图，沿节点原绘画模型，不再调用聊天改写。"
     },
     "ecomImage": {
       "costClass": "paid",
@@ -455,10 +505,30 @@
         "presetId",
         "scene",
         "modelId",
-        "aspect"
+        "aspect",
+        "expressions",
+        "background",
+        "captions",
+        "captionPosition",
+        "captionStyle",
+        "subject"
       ],
-      "purpose": "选择现有创意模板presetId，用scene补充场景；在源图下游建立imageGen并填原模板提示词。单图交付一张，宫格按gridPresetId免费切出4/9/25张；绘画沿原模型、预算与逐笔请求记录，不重投未知结果。",
+      "purpose": "选择现有创意模板presetId，用scene补充场景；在源图下游建立imageGen并填原模板提示词。单图交付一张，宫格按gridPresetId免费切出4/9/25张；照片/角色图的静态表情包用ai-sticker9/ai-sticker16和照片inputs，expressions用用户点名表情否则默认；captions填用户给定的文字，或按用户要求的风格（如拟声词）为每格写不超过6字的短词，在本机配字，模型不写字。GIF用逐表情imageGen；请求超限由任务卡请用户放宽。绘画沿原模型、预算与逐笔请求记录，不重投未知结果。",
       "presets": [
+        {
+          "id": "ai-sticker9",
+          "label": "表情包 · 9 个",
+          "kind": "grid",
+          "gridPresetId": "sticker9",
+          "count": 9
+        },
+        {
+          "id": "ai-sticker16",
+          "label": "表情包 · 16 个",
+          "kind": "grid",
+          "gridPresetId": "sticker16",
+          "count": 16
+        },
         {
           "id": "ai-time9",
           "label": "时间演进九宫格",
@@ -547,7 +617,29 @@
           "kind": "single",
           "count": 1
         }
-      ]
+      ],
+      "stickers": "照片/角色图做静态表情包：选ai-sticker9/ai-sticker16，inputs填照片节点；expressions用点名表情否则默认，每格40字内；scene画风60字内。captions填用户给定的文字，或按用户要求的风格（如拟声词）为每格写不超过6字的短词；空串不配字，captionPosition默认bottom；captionStyle可选cartoon，subject写角色外观与改动要求（建议160字内，如去掉配饰、不拟人化）；本地排字，模型不写字。GIF每个表情另建imageGen并引用同图，只选imageFeatures.gif模型、不能透明。按实际请求数估算，超上限由任务卡请用户放宽，不少做表情。"
+    },
+    "svgDraw": {
+      "costClass": "chat",
+      "fields": [
+        "brief",
+        "size",
+        "aspect",
+        "style",
+        "palette",
+        "modelId"
+      ],
+      "purpose": "用当前对话模型直接编写可编辑SVG，适合图标、Logo、扁平插画、信息图和简单图表；brief写短要求，改图接唯一SVG图片来源，照片级或复杂光影应改用生图。"
+    },
+    "psdExport": {
+      "costClass": "free-local",
+      "fields": [
+        "title"
+      ],
+      "purpose": "本地免费导出画布已完成成果为分层 PSD，无模型、无拆件确认。依赖设计布局时先完成图层交付，再按当前位置导出；背景、主体、装饰、Logo、标题和正文保留独立层，文字仅用真实本机字体写原生文字，缺字体现位图并说明。单张平面图片只会成为一层，不能冒称已拆层；创作分层海报时先分别生成背景、透明主体和装饰、用文字节点排字，再交付PSD。用户明确要PSD、分层文件或PS改字时必须最后安排本步骤；没要求只提供导出按钮。",
+      "delivery": "依赖最终设计布局正文或当前图层组/图片/文字节点；不能依赖仍在生成的节点。title只填用户可读作品名。不得把提示词和执行说明当作正文文字层。",
+      "confirmation": "免费本地导出，不询问技术参数、不请求拆件框选确认、不使用付费模型。"
     }
   },
   "schemas": [
@@ -1547,6 +1639,152 @@
                 "exclusiveMinimum": 0,
                 "exclusiveMaximum": 1
               }
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "goal",
+        "kind",
+        "data",
+        "dependsOn",
+        "inputs",
+        "agent",
+        "skills"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+        },
+        "goal": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "kind": {
+          "const": "imageEdit"
+        },
+        "dependsOn": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "agent": {
+          "enum": [
+            "supervisor",
+            "planner",
+            "creative",
+            "script",
+            "storyboard",
+            "production",
+            "quality",
+            "repair"
+          ]
+        },
+        "skills": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 6
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "operation",
+            "text"
+          ],
+          "properties": {
+            "operation": {
+              "const": "caption"
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 41,
+              "pattern": "^[^\\u0000-\\u0009\\u000b-\\u001f\\u007f]*[^\\s\\u0000-\\u0009\\u000b-\\u001f\\u007f][^\\u0000-\\u0009\\u000b-\\u001f\\u007f]*$",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 40,
+                  "pattern": "^[^\\n\\r]*$"
+                },
+                {
+                  "type": "string",
+                  "maxLength": 41,
+                  "pattern": "^[^\\n\\r]*\\n[^\\n\\r]*$"
+                }
+              ]
+            },
+            "position": {
+              "type": "string",
+              "enum": [
+                "bottom",
+                "top",
+                "center"
+              ]
+            },
+            "size": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "auto"
+                },
+                {
+                  "type": "number",
+                  "minimum": 0.06,
+                  "maximum": 0.3
+                }
+              ]
+            },
+            "color": {
+              "type": "string",
+              "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
+            },
+            "strokeColor": {
+              "type": "string",
+              "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
+            },
+            "strokeWidth": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 0.5
+            },
+            "font": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\"\\\\\\u0000-\\u001f\\u007f,;{}]*[^\\s\"\\\\\\u0000-\\u001f\\u007f,;{}][^\"\\\\\\u0000-\\u001f\\u007f,;{}]*$"
+            },
+            "bold": {
+              "type": "boolean"
+            },
+            "captionStyle": {
+              "type": "string",
+              "enum": [
+                "default",
+                "cartoon"
+              ]
             }
           }
         }
@@ -3891,6 +4129,8 @@
             "presetId": {
               "type": "string",
               "enum": [
+                "ai-sticker9",
+                "ai-sticker16",
                 "ai-time9",
                 "ai-story4",
                 "ai-board25",
@@ -3921,6 +4161,251 @@
                 "9:16",
                 "1:1"
               ]
+            },
+            "expressions": {
+              "type": "array",
+              "maxItems": 16,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              }
+            },
+            "background": {
+              "type": "string",
+              "enum": [
+                "transparent",
+                "key"
+              ]
+            },
+            "captions": {
+              "type": "array",
+              "maxItems": 16,
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": ""
+                  },
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 41,
+                    "pattern": "^[^\\u0000-\\u0009\\u000b-\\u001f\\u007f]*[^\\s\\u0000-\\u0009\\u000b-\\u001f\\u007f][^\\u0000-\\u0009\\u000b-\\u001f\\u007f]*$",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 40,
+                        "pattern": "^[^\\n\\r]*$"
+                      },
+                      {
+                        "type": "string",
+                        "maxLength": 41,
+                        "pattern": "^[^\\n\\r]*\\n[^\\n\\r]*$"
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            "captionPosition": {
+              "type": "string",
+              "enum": [
+                "bottom",
+                "top"
+              ]
+            },
+            "captionStyle": {
+              "type": "string",
+              "enum": [
+                "default",
+                "cartoon"
+              ]
+            },
+            "subject": {
+              "type": "string",
+              "maxLength": 160,
+              "description": "角色外观与改动要求，如保留脸型、去除配饰、不拟人化"
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "goal",
+        "kind",
+        "data",
+        "dependsOn",
+        "inputs",
+        "agent",
+        "skills"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+        },
+        "goal": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "kind": {
+          "const": "svgDraw"
+        },
+        "dependsOn": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "agent": {
+          "enum": [
+            "supervisor",
+            "planner",
+            "creative",
+            "script",
+            "storyboard",
+            "production",
+            "quality",
+            "repair"
+          ]
+        },
+        "skills": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 6
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "brief"
+          ],
+          "properties": {
+            "brief": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 400,
+              "description": "要绘制或修改的矢量图，建议400字以内，超长按原序自动整理"
+            },
+            "size": {
+              "type": "string",
+              "pattern": "^[1-9]\\d{0,3}x[1-9]\\d{0,3}$",
+              "maxLength": 9,
+              "description": "可选宽x高，每边1至8192，例如512x512"
+            },
+            "aspect": {
+              "type": "string",
+              "pattern": "^[1-9]\\d?:[1-9]\\d?$",
+              "maxLength": 5
+            },
+            "style": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "palette": {
+              "type": "string",
+              "maxLength": 160
+            },
+            "modelId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "goal",
+        "kind",
+        "data",
+        "dependsOn",
+        "inputs",
+        "agent",
+        "skills"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+        },
+        "goal": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "kind": {
+          "const": "psdExport"
+        },
+        "dependsOn": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "agent": {
+          "enum": [
+            "supervisor",
+            "planner",
+            "creative",
+            "script",
+            "storyboard",
+            "production",
+            "quality",
+            "repair"
+          ]
+        },
+        "skills": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 6
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [],
+          "properties": {
+            "title": {
+              "type": "string",
+              "maxLength": 200
             }
           }
         }
@@ -4089,6 +4574,21 @@
               "ys"
             ]
           },
+          "caption": {
+            "purpose": "配字",
+            "costClass": "free-local",
+            "fields": [
+              "text",
+              "position",
+              "size",
+              "color",
+              "strokeColor",
+              "strokeWidth",
+              "font",
+              "bold",
+              "captionStyle"
+            ]
+          },
           "cutout": {
             "purpose": "抠图",
             "costClass": "chat",
@@ -4170,6 +4670,15 @@
         "cols",
         "xs",
         "ys",
+        "text",
+        "position",
+        "size",
+        "color",
+        "strokeColor",
+        "strokeWidth",
+        "font",
+        "bold",
+        "captionStyle",
         "keyword",
         "modelId",
         "target",
@@ -4187,6 +4696,7 @@
         "裁剪": "crop",
         "尺寸": "resize",
         "切图": "gridSplit",
+        "配字": "caption",
         "抠图": "cutout",
         "标记": "mark",
         "扩图": "outpaint",
@@ -4218,6 +4728,7 @@
         "crop",
         "resize",
         "gridSplit",
+        "caption",
         "cutout",
         "hybrid",
         "mark",
@@ -4229,8 +4740,8 @@
       "maxEvidenceAssets": 36,
       "outputKind": "image",
       "assetName": "Agent 图片编辑结果",
-      "sectionPattern": "/裁剪|裁图|尺寸|缩放|切图|切片|抠图|透明|分区放大/u",
-      "purpose": "新建图片编辑结果：crop裁剪(rect或aspect+anchor)、resize改尺寸(width+height或longEdge)、gridSplit切图(rows×cols≤6×6或xs/ys)。前三项免费本地；cutout关键词抠图按chat调用识图模型并需本机SAM/Python；hybrid分区放大仅用户原话明确要求且userQuote可核对时开放；mark标记含人工步骤，准备编辑入口，由用户绘制并合并后核对，不推断画迹。outpaint扩图(direction+pixels或aspect+anchor)、inpaint局部重绘(rect或keyword)、textEdit改字(oldText→newText及rect或keyword)均为付费图片编辑，沿用已选模型、预算授权与一次提交；关键词定位另需一次识图授权。"
+      "sectionPattern": "/裁剪|裁图|尺寸|缩放|切图|切片|抠图|透明|分区放大|配字|加字|文字/u",
+      "purpose": "新建图片编辑结果：crop裁剪(rect或aspect+anchor)、resize改尺寸(width+height或longEdge)、gridSplit切图(rows×cols≤6×6或xs/ys)。前三项免费本地；caption：在图上本地排字，不调用模型，适合表情包/贴纸配字；文字须是用户给出或计划里确定的原文。cutout关键词抠图按chat调用识图模型并需本机SAM/Python；hybrid分区放大仅用户原话明确要求且userQuote可核对时开放；mark标记含人工步骤，准备编辑入口，由用户绘制并合并后核对，不推断画迹。outpaint扩图(direction+pixels或aspect+anchor)、inpaint局部重绘(rect或keyword)、textEdit改字(oldText→newText及rect或keyword)均为付费图片编辑，沿用已选模型、预算授权与一次提交；关键词定位另需一次识图授权。"
     },
     "videoEnhance": {
       "editActions": {
@@ -4621,7 +5132,7 @@
       "maxOutputs": 16,
       "maxEvidenceAssets": 16,
       "outputKind": "image",
-      "purpose": "将已完成llmText分镜正文逐镜出图。先规划llmText输出{\"shots\":[{\"time\":\"0-5秒\",\"prompt\":\"完整画面描述\",\"line\":\"可选对白\"}]}或已有分镜正文，再连接storyboard；count必须与正文一致，每镜一图，沿节点原绘画模型，不再调用聊天改写。",
+      "purpose": "仅用于用户明确要求的视频分镜，每镜必须带时段；不用于N张插图、海报或普通图片，这些直接用imageGen（同风格可count>1或多个任务，角色一致时后图以前图参考）。先规划llmText输出原生分镜合同或JSON {\"shots\":[{\"time\":\"0-5秒\",\"prompt\":\"完整画面描述\",\"line\":\"可选对白\"}]}，再连接storyboard；每镜time必填，count与正文一致，每镜一图，沿节点原绘画模型，不再调用聊天改写。",
       "assetName": "Agent 分镜图",
       "sectionPattern": "/分镜|镜头|故事板/u"
     },
@@ -4735,7 +5246,13 @@
         "presetId",
         "scene",
         "modelId",
-        "aspect"
+        "aspect",
+        "expressions",
+        "background",
+        "captions",
+        "captionPosition",
+        "captionStyle",
+        "subject"
       ],
       "requiredFields": [
         "presetId"
@@ -4772,13 +5289,27 @@
       "maxChecks": 160,
       "outputKind": "image",
       "assetName": "Agent 创意模板结果",
-      "sectionPattern": "/模板|宫格|设定图|机位|时间演进/u",
+      "sectionPattern": "/模板|宫格|设定图|机位|时间演进|表情包/u",
       "editActions": {
         "创意模板": true
       },
       "retainRejectedOutputs": true,
       "plannerContext": {
         "presets": [
+          {
+            "id": "ai-sticker9",
+            "label": "表情包 · 9 个",
+            "kind": "grid",
+            "gridPresetId": "sticker9",
+            "count": 9
+          },
+          {
+            "id": "ai-sticker16",
+            "label": "表情包 · 16 个",
+            "kind": "grid",
+            "gridPresetId": "sticker16",
+            "count": 16
+          },
           {
             "id": "ai-time9",
             "label": "时间演进九宫格",
@@ -4867,9 +5398,107 @@
             "kind": "single",
             "count": 1
           }
+        ],
+        "stickers": "照片/角色图做静态表情包：选ai-sticker9/ai-sticker16，inputs填照片节点；expressions用点名表情否则默认，每格40字内；scene画风60字内。captions填用户给定的文字，或按用户要求的风格（如拟声词）为每格写不超过6字的短词；空串不配字，captionPosition默认bottom；captionStyle可选cartoon，subject写角色外观与改动要求（建议160字内，如去掉配饰、不拟人化）；本地排字，模型不写字。GIF每个表情另建imageGen并引用同图，只选imageFeatures.gif模型、不能透明。按实际请求数估算，超上限由任务卡请用户放宽，不少做表情。"
+      },
+      "purpose": "选择现有创意模板presetId，用scene补充场景；在源图下游建立imageGen并填原模板提示词。单图交付一张，宫格按gridPresetId免费切出4/9/25张；照片/角色图的静态表情包用ai-sticker9/ai-sticker16和照片inputs，expressions用用户点名表情否则默认；captions填用户给定的文字，或按用户要求的风格（如拟声词）为每格写不超过6字的短词，在本机配字，模型不写字。GIF用逐表情imageGen；请求超限由任务卡请用户放宽。绘画沿原模型、预算与逐笔请求记录，不重投未知结果。"
+    },
+    "svgDraw": {
+      "kind": "svgDraw",
+      "nodeKind": "image",
+      "fields": [
+        "brief",
+        "size",
+        "aspect",
+        "style",
+        "palette",
+        "modelId"
+      ],
+      "requiredFields": [
+        "brief"
+      ],
+      "costClass": "chat",
+      "source": {
+        "media": "image",
+        "min": 0,
+        "max": 1,
+        "dependencyKinds": [
+          "svgDraw",
+          "imageGen",
+          "comfy",
+          "imageEdit",
+          "vectorize"
         ]
       },
-      "purpose": "选择现有创意模板presetId，用scene补充场景；在源图下游建立imageGen并填原模板提示词。单图交付一张，宫格按gridPresetId免费切出4/9/25张；绘画沿原模型、预算与逐笔请求记录，不重投未知结果。"
+      "requiredChecks": [
+        "derived-output",
+        "derived-svg",
+        "derived-dimensions",
+        "derived-svg-structure",
+        "derived-svg-visible",
+        "derived-inspection-bytes",
+        "derived-inspection-source"
+      ],
+      "engines": [
+        "svgDraw"
+      ],
+      "maxOutputs": 1,
+      "outputKind": "vector",
+      "assetName": "直接绘制矢量",
+      "sectionPattern": "/矢量|svg|图标|logo|徽章|信息图|图表/iu",
+      "purpose": "用当前对话模型直接编写可编辑SVG，适合图标、Logo、扁平插画、信息图和简单图表；brief写短要求，改图接唯一SVG图片来源，照片级或复杂光影应改用生图。"
+    },
+    "psdExport": {
+      "kind": "psdExport",
+      "nodeKind": "imageEdit",
+      "multiStage": true,
+      "fields": [
+        "title"
+      ],
+      "source": {
+        "media": "mixed",
+        "min": 1,
+        "max": 128,
+        "dependencyKinds": [
+          "prompt",
+          "note",
+          "llmText",
+          "imageGen",
+          "comfy",
+          "imageEdit",
+          "enhanceLocal",
+          "vectorize",
+          "relight",
+          "multiAngle",
+          "parts",
+          "sceneComposite"
+        ]
+      },
+      "costClass": "free-local",
+      "requiredChecks": [
+        "derived-output",
+        "psd-readback",
+        "psd-layer-order",
+        "psd-layer-geometry",
+        "psd-editable-text",
+        "psd-layer-composite",
+        "psd-composite",
+        "psd-saved"
+      ],
+      "engines": [
+        "psdExport"
+      ],
+      "maxOutputs": 32,
+      "maxEvidenceAssets": 32,
+      "maxChecks": 512,
+      "outputKind": "other",
+      "purpose": "本地免费导出画布已完成成果为分层 PSD，无模型、无拆件确认。依赖设计布局时先完成图层交付，再按当前位置导出；背景、主体、装饰、Logo、标题和正文保留独立层，文字仅用真实本机字体写原生文字，缺字体现位图并说明。单张平面图片只会成为一层，不能冒称已拆层；创作分层海报时先分别生成背景、透明主体和装饰、用文字节点排字，再交付PSD。用户明确要PSD、分层文件或PS改字时必须最后安排本步骤；没要求只提供导出按钮。",
+      "plannerContext": {
+        "delivery": "依赖最终设计布局正文或当前图层组/图片/文字节点；不能依赖仍在生成的节点。title只填用户可读作品名。不得把提示词和执行说明当作正文文字层。",
+        "confirmation": "免费本地导出，不询问技术参数、不请求拆件框选确认、不使用付费模型。"
+      },
+      "assetName": "分层 PSD",
+      "sectionPattern": "/PSD|分层文件|PS.*改字/iu"
     }
   }
 }

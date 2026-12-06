@@ -2,9 +2,29 @@ import type { AgentRuntimeRun } from '../types';
 type Row = { key: string; role: 'chat' | 'image' | 'video' | 'audio' };
 type Preferences = { modelId?: string | null; imageModelId?: string | null; videoModelId?: string | null };
 /** 本地范围以本轮冻结策略为准；普通目标沿用助手显式偏好。 */
-export function agentGoalModelPreferences(run: Pick<AgentRuntimeRun, 'localExecutionScope'>, assistant: Preferences): Preferences {
+export function agentGoalModelPreferences(run: Pick<AgentRuntimeRun, 'localExecutionScope'> & Partial<Pick<AgentRuntimeRun, 'planningReceipts'>>, assistant: Preferences): Preferences {
   if (run.localExecutionScope) return { modelId: run.localExecutionScope.policy.chatModelKey, imageModelId: null, videoModelId: null };
-  return { modelId: assistant.modelId, imageModelId: assistant.imageModelId, videoModelId: assistant.videoModelId };
+  // 已接受的原规划记录保存本轮的角色选择；页面重载短暂缺值不能把目录扩大到所有服务。
+  let locked: Record<string, unknown> = {};
+  for (const receipt of [...(run.planningReceipts ?? [])].reverse()) {
+    if (receipt.status !== 'accepted') continue;
+    for (const message of receipt.request.messages) {
+      if (message.role !== 'user' || typeof message.text !== 'string') continue;
+      try {
+        const value: unknown = JSON.parse(message.text);
+        if (value && typeof value === 'object' && !Array.isArray(value)) {
+          const models = (value as { lockedModels?: unknown }).lockedModels;
+          if (models && typeof models === 'object' && !Array.isArray(models)) locked = models as Record<string, unknown>;
+        }
+      } catch { /* 纠正提示与用户原话不一定是JSON，不作为模型偏好来源。 */ }
+      if (Object.keys(locked).length) break;
+    }
+    if (Object.keys(locked).length) break;
+  }
+  const saved = (role: string) => typeof locked[role] === 'string' && locked[role] ? locked[role] as string : undefined;
+  return { modelId: assistant.modelId === undefined ? saved('chat') : assistant.modelId,
+    imageModelId: assistant.imageModelId === undefined ? saved('image') : assistant.imageModelId,
+    videoModelId: assistant.videoModelId === undefined ? saved('video') : assistant.videoModelId };
 }
 /** 只投影本轮观测目录；不更改注册表、默认值、选模结果或调用/费用权限。 */
 export function scopeAgentGoalModelRegistry<T extends Row>(registry: ReadonlyArray<T>, run: Pick<AgentRuntimeRun, 'tasks' | 'goalSupervisor'>, preferences: Preferences, prohibited: ReadonlySet<string>) {

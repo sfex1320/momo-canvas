@@ -19,7 +19,7 @@ const last='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAA
 const card={id:'fixture-video',role:'video',name:'原选模型',baseUrl:'https://api.apimart.ai',apiKey:'fixture-not-real-key',model:'doubao-seedance-2.0-fast-face',protocol:'custom:preset-apimart-video'};
 const initial={prompt:'两帧 "动作"',image:first,lastFrame:last,duration:'5',aspect:'16:9',resolution:'720p',audio:false};
 const cases=[],test=(name,run)=>cases.push({name,run});
-const actual=new Set(['src/core/modelKeys.ts','src/core/runner.ts','src/core/canvasTask/runnerPolicy.ts','src/core/retry.ts','src/core/videoMeta.ts','src/core/videoInputPreflight.ts','src/core/videoReferenceInputs.ts','src/core/protoPresets.ts','src/core/services/videoGen.ts','src/core/services/customProto.ts','src/core/services/videoProtocolParameters.ts','src/core/services/remoteSubmitGuard.ts','src/core/services/apimartVideoInputs.ts']);
+const actual=new Set(['src/core/agentRuntime/mediaPromptExecution.ts','src/core/agentRuntime/mediaText.ts','src/core/mockProviderPolicy.ts','src/core/modelKeys.ts','src/core/runner.ts','src/core/canvasTask/runnerPolicy.ts','src/core/retry.ts','src/core/videoMeta.ts','src/core/videoInputPreflight.ts','src/core/videoReferenceInputs.ts','src/core/protoPresets.ts','src/core/services/videoGen.ts','src/core/services/customProto.ts','src/core/services/videoProtocolParameters.ts','src/core/services/remoteSubmitGuard.ts','src/core/services/apimartVideoInputs.ts']);
 
 function context(options={}){
  const cache=new Map(),events=[],calls=[],controllers=new Map(),boardListeners=new Set();
@@ -85,8 +85,8 @@ function context(options={}){
   assert.equal((compiled.diagnostics??[]).filter(d=>d.category===ts.DiagnosticCategory.Error).length,0,'源码转译 '+rel);
   const requireLocal=id=>{if(!id.startsWith('.'))return unavailable(id);let n=path.posix.normalize(path.posix.join(path.posix.dirname(rel),id));if(!n.endsWith('.ts'))n+='.ts';return load(n);};
   const sandbox={exports:module.exports,module,require:requireLocal,console:{warn(){},info(){},log(){}},window:{confirm:()=>!options.cancelConfirm},crypto:webcrypto,TextEncoder,TextDecoder,AbortController,AbortSignal,FormData,Headers,Blob,File,Response,URL,Uint8Array,atob,btoa,structuredClone,Date,setTimeout:(fn,ms)=>{if(ms>=10000)return setTimeout(fn,ms);queueMicrotask(fn);return 1;},clearTimeout:id=>{if(id!==1)clearTimeout(id);}};
-  // CommonJS VM 不支持 import.meta；保留源模块 URL，未执行的 Worker 工厂仍不能被调用。
-  vm.runInNewContext(compiled.outputText.replaceAll('import.meta.url',JSON.stringify(new URL('file:///'+file.replaceAll('\\','/')).href)),sandbox,{filename:file});return module.exports;
+  // 此专项验证生产API：DEV绑定false；CommonJS VM保留源模块URL，未执行的Worker工厂仍不能被调用。
+  vm.runInNewContext(compiled.outputText.replace(/import\.meta\.env(?:\?\.|\.)DEV/gu,'false').replaceAll('import.meta.url',JSON.stringify(new URL('file:///'+file.replaceAll('\\','/')).href)),sandbox,{filename:file});return module.exports;
  };
  const presets=load('src/core/protoPresets.ts'),preset={id:'preset-apimart-video',...presets.PROTO_PRESETS.find(p=>p.key==='apimart-video').proto};
  settings={customProtocols:[preset],retry:{submitMax:2,idempotentMax:0,backoffBaseMs:1,backoffMaxMs:1,fallbackVideo:'fallback'}};

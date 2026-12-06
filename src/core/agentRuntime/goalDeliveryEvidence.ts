@@ -1,8 +1,10 @@
+import { agentImageOutputChecksPassed } from './imageOutputChecks';
 import { agentEnhanceDeliverableRequirements, agentEnhanceTaskSatisfies } from './enhanceRequirementEvidence';
 import { isAgentMultiStage } from './multiStepPolicy';
 import { agentDerivedEvidenceCurrent } from "./derivedQuality";
 import { isAgentDerivedKind } from "./derivedTask";
 import {agentGoalCurrentPassedTexts} from './goalPlan';
+import {agentTextDeliverableRequirements,agentTextDeliverableTaskIds} from './textDeliverables';
 import type {GoalQualityReport,GoalQualityFinding} from './goalQuality';
 import {agentTextContract,agentTextExplanationContract} from './content';
 import type {AgentRuntimeRun,AgentGoalCoverage,AppNode,AssetItem} from '../types';
@@ -20,10 +22,10 @@ const same=(a:unknown,b:unknown)=>fp(a)===fp(b);
 const core=agentGoalDeliveryPacketCore;
 /** 仅投影审核结论；超限或媒体编码整条省略，不截断成残句。 */
 function mediaReviewSummary(report:GoalQualityReport){
- const findings:Array<Pick<GoalQualityFinding,'criterion'|'status'|'evidence'>>=[];
+ const findings:Array<Pick<GoalQualityFinding,'criterion'|'status'|'evidence'|'advisory'>>=[];
  let length=2,omittedFindings=0;
- for(const {criterion,status,evidence} of report.findings){
-  const item={criterion,status,evidence},size=JSON.stringify(item).length+(findings.length?1:0);
+ for(const {criterion,status,evidence,advisory} of report.findings){
+  const item={criterion,status,evidence,...(advisory?{advisory}:{})},size=JSON.stringify(item).length+(findings.length?1:0);
   if(criterion.length>128||evidence.length>400||/data:[^,\s]*[,;]/i.test(criterion+evidence)||findings.length>=24||length+size>4000){omittedFindings++;continue;}
   findings.push(item);length+=size;
  }
@@ -44,7 +46,7 @@ function eligible(r:AgentRuntimeRun,row:EvidenceRow,c:Candidate):boolean{
  if(enhancements.length && row.kind !== 'goal' && row.kind !== 'delivery' && !enhancements.every(requirement => c.taskIds.some(id => { const task = r.tasks.find(t => t.id === id); return !!task && agentEnhanceTaskSatisfies(r, task, requirement); }))) return false;
  if(row.kind==='goal'||row.kind==='delivery')return c.kind==='creative'||c.kind==='media'||c.kind==='reuse'||c.kind==='derived';
  // 结构角色也可采用纯正文合同产物；说明仍专用，内容是否相符由总控逐行判断。
- if(row.kind==='text'){const roles=textRoles(row.title,row.sourceText);return c.kind==='creative'&&(roles.length?roles.some(role=>c.facts.textRole===role)||!roles.includes('explanation')&&c.facts.textRole==='text':c.facts.textRole==='text');}
+ if(row.kind==='text'){const writing=agentTextDeliverableRequirements(row.sourceText);if(writing.length&&!writing.every(requirement=>c.taskIds.some(id=>agentTextDeliverableTaskIds(requirement,r.tasks,r.goal).includes(id))))return false;const roles=textRoles(row.title,row.sourceText);return c.kind==='creative'&&(roles.length?roles.some(role=>c.facts.textRole===role)||!roles.includes('explanation')&&c.facts.textRole==='text':c.facts.textRole==='text');}
  if(row.kind==='layout')return c.kind==='layout'&&(row.scope==='board'?c.scope==='board':c.scope==='board'||c.scope==='task');
  if(['image','video','audio','assets'].includes(row.kind??'')){
   if(c.kind==='reuse'){const expected=row.kind==='image'?'image':row.kind==='video'?'video':row.kind==='audio'?'audio':expectedReusedAssetKind(row.sourceText);return c.mediaKind===expected&&(isExactReuseRequirement(row.sourceText)||isReconciledNegativeImageReuse(r,row.id,row.sourceText,c.toolReceiptIds));}
@@ -67,6 +69,7 @@ export function buildAgentGoalDeliveryEvidence(r:AgentRuntimeRun,ctx?:GoalDelive
  for(const t of r.tasks){
   if(isAgentTaskDisposed(r,t.id)||t.status!=='succeeded'||!t.outputFingerprint||t.contentReviewPending||['prompt','note'].includes(t.kind))continue;
   const a=t.attempts[t.attempts.length-1];if(!a||a.status!=='done'||a.outputFingerprint!==t.outputFingerprint||a.signature!==t.inputSignature)continue;
+  if(t.kind==='imageGen'&&!agentImageOutputChecksPassed(t.data,t.quality,t.outputAssetIds.length))continue;
   const actual=ctx?.taskSources[t.id],current=!!scope&&actual?.input===a.signature&&actual.output===a.outputFingerprint;
   if(t.kind==='llmText'){
    const review=a.contentReviews?.[a.contentReviews.length-1],body=a.textOutput??'',checks=[...(a.contentChecks??[]),...t.quality];
@@ -82,7 +85,7 @@ export function buildAgentGoalDeliveryEvidence(r:AgentRuntimeRun,ctx?:GoalDelive
    if(!derived||t.quality.some(q=>!q.passed&&q.severity!=='warning'))continue;
    for(const proof of derived.assets){const asset=ctx?.assets.find(v=>v.id===proof.assetId);
     if(!asset||asset.deletedAt||asset.path!==proof.path||asset.kind!==proof.kind||asset.boardId!==r.boardId||asset.nodeId!==t.nodeId||asset.agentRun?.runId!==r.id||asset.agentRun.taskId!==t.id||asset.agentRun.attemptId!==a.id)continue;
-    candidates.push({id:`derived:${asset.id}:${a.id}`,kind:'derived',runId:r.id,taskIds:[t.id],toolReceiptIds:[],assetIds:[asset.id],mediaKind:proof.kind==='video'?'video':proof.kind==='audio'?'audio':'image',sourceFingerprint:fp({t,a,derived,asset}),currentSourceVerified:current&&ctx?.assetByteHashes[asset.id]===proof.sha256,facts:{taskId:t.id,attemptId:a.id,nodeId:t.nodeId,sourceTaskIds:derived.sourceTaskIds,inputNodeIds:derived.inputNodeIds,executionReceipt:'DAG attempt',kind:t.kind,costClass:derived.costClass,engine:derived.engine,width:proof.width,height:proof.height,...(derived.facts?.audioFacts ? { audio: derived.facts.audioFacts } : {}),...(derived.facts?.dubFacts ? { audioTrack: derived.facts.dubFacts } : {}),objects:derived.objects,qualityScore:derived.qualityScore,checks:agentGoalDerivedChecksView(derived.checks),checksFingerprint:fp(derived.checks),outputFingerprint:derived.outputFingerprint,inspection:derived.costClass==='chat'?'对话模型仅定位目标；交付经本地确定性校验，S3仍核对真实文件与来源':derived.costClass==='paid'?proof.kind==='audio'?'已选音频模型生成；确定性检查核对格式、完整解码、时长与来源，声音内容和听感仍需实际验收':isAgentMultiStage(t.kind)?'沿原绘画模型逐笔生成，交付经确定性文件与数量检查；S3仍核对真实文件与来源':'已选绘画模型处理；确定性检查核对尺寸、编辑范围与来源，画面内容仍需实际验收':'本地确定性校验，无视觉模型调用；S3仍核对真实文件与来源'}});
+    candidates.push({id:`derived:${asset.id}:${a.id}`,kind:'derived',runId:r.id,taskIds:[t.id],toolReceiptIds:[],assetIds:[asset.id],...(proof.kind==='other'?{}:{mediaKind:proof.kind==='video'?'video':proof.kind==='audio'?'audio':'image'}),sourceFingerprint:fp({t,a,derived,asset}),currentSourceVerified:current&&ctx?.assetByteHashes[asset.id]===proof.sha256,facts:{taskId:t.id,attemptId:a.id,nodeId:t.nodeId,sourceTaskIds:derived.sourceTaskIds,inputNodeIds:derived.inputNodeIds,...(t.kind==='psdExport'&&Array.isArray(derived.facts?.files)?{psdFiles:derived.facts.files}:{}),executionReceipt:'DAG attempt',kind:t.kind,costClass:derived.costClass,engine:derived.engine,width:proof.width,height:proof.height,...(derived.facts?.audioFacts ? { audio: derived.facts.audioFacts } : {}),...(derived.facts?.dubFacts ? { audioTrack: derived.facts.dubFacts } : {}),objects:derived.objects,qualityScore:derived.qualityScore,checks:agentGoalDerivedChecksView(derived.checks),checksFingerprint:fp(derived.checks),outputFingerprint:derived.outputFingerprint,inspection:derived.costClass==='chat'?t.kind==='svgDraw'?'当前对话模型直接绘制SVG；安全、结构与可见像素检查通过，S3仍核对真实文件与来源':'对话模型仅定位目标；交付经本地确定性校验，S3仍核对真实文件与来源':derived.costClass==='paid'?proof.kind==='audio'?'已选音频模型生成；确定性检查核对格式、完整解码、时长与来源，声音内容和听感仍需实际验收':isAgentMultiStage(t.kind)?'沿原绘画模型逐笔生成，交付经确定性文件与数量检查；S3仍核对真实文件与来源':'已选绘画模型处理；确定性检查核对尺寸、编辑范围与来源，画面内容仍需实际验收':'本地确定性校验，无视觉模型调用；S3仍核对真实文件与来源'}});
    }
   }else if(['imageGen','videoGen','comfy'].includes(t.kind))for(const asset of ctx?.assets??[]){
    if(asset.deletedAt||!t.outputAssetIds.includes(asset.id)||!a.assetIds?.includes(asset.id)||asset.boardId!==r.boardId||asset.agentRun?.runId!==r.id||asset.agentRun.taskId!==t.id||asset.agentRun.attemptId!==a.id)continue;

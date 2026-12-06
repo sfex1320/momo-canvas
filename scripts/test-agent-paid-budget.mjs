@@ -5,7 +5,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
 const out=path.resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/p19/paid/budget');await fs.mkdir(out,{recursive:true});
-const compiled=await build({stdin:{contents:"export * from './src/core/agentRuntime/imageRequestLedger';export {scheduleAgentRun} from './src/core/agentRuntime/scheduler';export {assertAgentGoalTaskScope} from './src/core/agentRuntime/goalPlan';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',write:false,loader:{'.md':'text'},logLevel:'silent'});
+const compiled=await build({stdin:{contents:"export * from './src/core/agentRuntime/imageRequestLedger';export {createImageRequestError} from './src/core/imageRequestOutcome';export {scheduleAgentRun} from './src/core/agentRuntime/scheduler';export {assertAgentGoalTaskScope} from './src/core/agentRuntime/goalPlan';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',write:false,loader:{'.md':'text'},logLevel:'silent'});
 const module={exports:{}};new Function('module','exports','require',compiled.outputFiles[0].text)(module,module.exports,require);const api=module.exports;
 const cases=[];let requests=0;
 async function test(name,fn){try{await fn();cases.push({name,passed:true});console.log('PASS '+name);}catch(e){cases.push({name,passed:false,error:String(e.stack??e)});console.log('FAIL '+name+': '+e.message);}}
@@ -18,7 +18,7 @@ const ports={get:()=>run,change:async update=>{run=update(run);api.validateAgent
 calls++;const hooks=await submit();assert(hooks,'每项付费图片步骤必须取得原请求端口');hooksSeen=true;
 const id=await hooks.beforeRequest({protocol:'openai',requestSha256:'a'.repeat(64),requestedImages:1});requests++;
 if(scenario==='submitted-unknown'){await hooks.failed(id,'request-error');return{status:'unknown',outputs:[],error:'network timeout'};}
-if(scenario==='rejected'){await hooks.failed(id,'provider-rejected');return{status:'failed',outputs:[],error:'content_policy rejected'};}
+if(scenario==='rejected'){try{const error=api.createImageRequestError(400,JSON.stringify({error:{type:'invalid_request_error',code:'content_policy_violation',message:'content policy rejected'}}),'content_policy rejected');await hooks.failed(id,'provider-rejected',error);throw error;}catch(error){return{status:'failed',outputs:[],error:error.message,imageRequestError:error};}}
 await hooks.received(id,1);await hooks.assets(id,['original-raw']);
 return{status:'done',contentRejected:scenario==='bad-output',outputs:['derived-output.png'],assetIds:['edited-output'],outputFingerprint:'new-output',quality:[{rule:'paid-output',passed:scenario!=='bad-output',evidence:'独立输出检查桩'}]};
 }};

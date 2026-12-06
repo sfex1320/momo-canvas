@@ -97,7 +97,7 @@ export function agentDesignFailedCandidateSource(run: AgentRuntimeRun, task: Age
   check(plain(input) && plain(input.scope), "失败源缺原scope"); const scope = input.scope;
   check(scope.runId === run.id && scope.boardId === run.boardId && scope.taskId === task.id && scope.nodeId === task.nodeId && Number.isInteger(scope.revision) && Number(scope.revision) >= 1 && Number(scope.revision) <= run.revision, "失败源原请求scope/revision不符");
   const ownInstruction = request.contractSnapshot.instruction;
-  check(input.outputType === "text" && input.currentContract === ownInstruction && typeof ownInstruction === "string" && (ownInstruction === binding.instruction || ownInstruction.startsWith(binding.instruction + "\n本轮局部修改（优先于原要求中的冲突部分）：")), "失败源原合同指令不符");
+  check(input.outputType === "text" && input.currentContract === ownInstruction && typeof ownInstruction === "string" && (ownInstruction === binding.instruction || ["\n修改：", "\n本轮局部修改（优先于原要求中的冲突部分）："].some(marker => ownInstruction.startsWith(binding.instruction + marker))), "失败源原合同指令不符");
   check(run.contentPolicy && input.originalRequirements === run.contentPolicy.source && plain(input.hardConstraints), "失败源原始硬约束不符");
   const { source: _source, ...hard } = run.contentPolicy;
   check(same(input.hardConstraints, hard), "失败源原始硬约束被扩大");

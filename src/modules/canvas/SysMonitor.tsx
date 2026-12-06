@@ -40,7 +40,7 @@ function Gauge({ pct, label, title }: { pct: number | null; label: string; title
   );
 }
 
-export function SysMonitor({ shift }: { shift: number }) {
+export function SysMonitor() {
   const [open, setOpen] = useState(false);
   const [stats, setStats] = useState<SystemStats | null>(null);
   const ref = useRef<HTMLDivElement>(null);
@@ -96,8 +96,8 @@ export function SysMonitor({ shift }: { shift: number }) {
       : `${stats.gpuName ?? "GPU"} · 专用显存 ${gb(stats.vramUsed)} / ${gb(stats.vramTotal)} GB`;
 
   return (
-    <div className="sysmon-wrap" style={{ right: 16 + shift }} ref={ref}>
-      <RunChips monitorOpen={open} shift={shift}/>
+    <div className="sysmon-wrap" ref={ref}>
+      <RunChips monitorOpen={open}/>
       {open ? (
         <div className="sysmon glass">
           <Gauge pct={stats ? stats.cpu : null} label="CPU" title={cpuTitle} />

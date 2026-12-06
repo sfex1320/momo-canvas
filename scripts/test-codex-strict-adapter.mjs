@@ -63,6 +63,7 @@ try{
   const review=await parse('src/core/agentRuntime/content.ts');
   // 抽取真实声明避免加载Store、文件服务和运行器；夹具无localExecutionScope，不触发其它本地权限路径。
   const api=await bundle(`import {AGENT_IMAGE_MAX_COUNT} from './src/core/imageCount.ts';
+ import {AGENT_IMAGE_OUTPUT_FIELDS,agentImageOutputFieldSchema,validateAgentImageOutputData} from './src/core/agentRuntime/imageOutputOptions.ts';
  import {AGENT_DERIVED_FIELDS,agentDerivedFieldSchema,isAgentDerivedKind,validateAgentDerivedData,validateAgentDerivedSources,assertAgentSeedvrAvailable,resolveAgentEnhanceTarget} from './src/core/agentRuntime/derivedTask.ts';
  import {getAgentDerivedCapability,agentDerivedOutputKind,isAgentPaidImageTask} from './src/core/agentRuntime/derivedCapabilities/index.ts';
    ${declarations(plan,['AGENT_ROLES','AGENT_FIELDS','agentPlanJsonSchema','object','keys','str','list','validateAgentPlan'])}

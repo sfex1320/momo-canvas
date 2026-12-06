@@ -75,7 +75,10 @@ export const VideoGenNode = memo(function VideoGenNode({ id, data, selected }: N
           </div>
         ) : d.resultUrl ? (
           <div className="media-main">
-            <VideoThumb className="img-main" previewOnClick={false} src={d.resultUrl} />
+            <div className="image-result-preview" title={d.resultTestModel ? "测试服务商生成，未调用任何模型" : undefined}>
+              <VideoThumb className="img-main" previewOnClick={false} src={d.resultUrl} />
+              {d.resultTestModel ? <span className="res-badge" style={{ top: "var(--sp-2)", bottom: "auto", left: "var(--sp-2)", right: "auto", pointerEvents: "auto" }} title="测试服务商生成，未调用任何模型">测试</span> : null}
+            </div>
             <ResultThumbStrip results={d.resultUrls ?? []} picked={d.picked} nodeWidth={nodeWidth} kind="video"
               onPick={(picked, resultUrl) => upd(id, { picked, resultUrl })} />
           </div>

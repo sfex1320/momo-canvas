@@ -22,7 +22,7 @@ try{
  const setTheme=theme=>page.evaluate(theme=>{window.g2QA.setTheme(theme);return new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));},theme);
  for(const theme of ['light','dark','black']){await setTheme(theme);const file=theme+'-collapsed.png';await page.screenshot({path:path.join(out,file),fullPage:true,animations:'disabled'});screenshots.push(file);assert.equal(await page.evaluate(()=>document.documentElement.dataset.theme),theme);themeColors[theme]=await page.evaluate(()=>({background:getComputedStyle(document.body).backgroundColor,text:getComputedStyle(document.body).color}));}
  assert.equal(new Set(Object.values(themeColors).map(c=>JSON.stringify([c.background,c.text]))).size,3,'三主题须实际应用不同令牌');
- await page.locator('.ag-run-details > summary').click();assert.equal(await page.locator('.ag-run-details').getAttribute('open'),'','详细记录展开后才能访问旧版本');await old.locator('summary').first().click();
+ await page.locator('.ag-run-details > summary').click();assert.equal(await page.locator('.ag-run-details').getAttribute('open'),'','详细记录展开后才能访问旧版本');const technical=page.locator('.ag-run-technical');await technical.locator('summary').first().click();assert.equal(await technical.getAttribute('open'),'','旧版本归入技术记录，展开后保留原查看与定位能力');await old.locator('summary').first().click();
  const oldVersionTitle='文本创作 · 人物小传原稿 · 第 1 版';
  const oldVersion=old.getByRole('button',{name:'定位成果：'+oldVersionTitle,exact:true});
  assert.equal(await oldVersion.count(),1,'旧版本定位入口必须保留完整短标题与第 1 版');

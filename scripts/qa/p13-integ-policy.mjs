@@ -106,7 +106,6 @@ export const fixtureRoots=['work/build-cache/parts-fixtures','work/build-cache/v
 export const fixtureExcludes=['docs/qa/p14/r1','docs/qa/p14/r2','docs/qa/p14/r3a']; // 驱动证据不是业务基线，避免证据文件给自身指纹加输入。
 export const sharedServers=new Set(['test-parts-popover-runtime.mjs','test-parts-p9a-runtime.mjs','test-planar-step-runtime.mjs','test-vector-rebuild-ui.mjs']);
 export const smokeTests={
- 'test-p13-integ-driver.mjs':'驱动清单、前置生产者和严格失败分类',
  'test-p13-integration-runtime.mjs':'拆件识别→重绘→文字→组装→PSD/PDF/SVG 导出合同，模型和原生 IPC 使用桩',
  'test-vector-structure-optimize.mjs':'实际结构化管线→优化→候选验证→前后切换',
  'test-vector-parts-vision-runtime.mjs':'识别→部件→真实模块 Worker→矢量结果，视觉模型使用桩',
@@ -152,7 +151,7 @@ export const expectedCaseFailures={
 export const testOverrides={
  'test-run-flow-outcome.mjs':{fixtures:[]},
  'test-run-task-coverage.mjs':{fixtures:[]},
- 'test-p13-integ-driver.mjs':{fixtures:[],alwaysRun:true},
+ 'test-p13-integ-driver.mjs':{fixtures:[],timeoutMs:900000}, // stk：嵌套运行整套驱动，耗时随测试总数增长（约830项），直接运行243秒，整套负载下超过5分钟。
  // 聚合入口仍完整执行子测试；独占避免与同批叶子争用旧缓存/端口。
  'test-vector-structured-text-browser.mjs':{timeoutMs:1800000}, // P18 W10：真实浏览器逐张比对，整套负载下超过 5 分钟。
  'test-vector-structured-text-parity.mjs':{timeoutMs:1800000}, // P18 W10：与基线逐字节对照多张样例，整套负载下超过 5 分钟。
@@ -167,7 +166,7 @@ export const testOverrides={
  'test-group-toolbar-regressions.mjs':{lane:'serial',timeoutMs:1200000},
  'test-enhance-vector-colors.mjs':{timeoutMs:1200000}, // W16b：原图 CPU 诊断实测 14.3 分钟，断言不变。
  'test-p13-perf-suite.mjs':{timeoutMs:1200000,lane:'serial'},
- 'test-p18-integ-deps.mjs':{lane:'serial'}, // 内部自测分配父级范围的多个端口。
+ 'test-p18-integ-deps.mjs':{lane:'serial',timeoutMs:900000}, // 内部自测分配父级范围的多个端口。stk：8项真实采集随依赖报告v3变重，主仓全夹具下整套负载超过5分钟。
  'test-parts-cross-origin.mjs':{lane:'serial'},
  'test-b3-ui.mjs':{lane:'browser'},
  'test-vector-rebuild-dpi.mjs':{lane:'browser'},

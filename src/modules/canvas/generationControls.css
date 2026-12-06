@@ -1,3 +1,10 @@
+/* 不支持的生成参数保留值并灰显，切换回支持的模型可继续编辑。 */
+.image-params-pop :is(.gp-seed input, textarea):disabled {
+  color: var(--text-3);
+  opacity: .6;
+  cursor: not-allowed;
+}
+
 .gd-tier-notice { color: var(--text-2); font-size: 11px; line-height: 1.5; max-width: 220px; }
 .gd-single-image { cursor: default; white-space: nowrap; }
 .gd-grid-progress { display: flex; gap: 8px; align-items: center; color: var(--text-2); font-size: 12px; margin: 4px 0 10px; }

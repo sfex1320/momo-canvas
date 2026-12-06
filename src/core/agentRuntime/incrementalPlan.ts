@@ -15,6 +15,7 @@ import {isAgentComfyMappedInputPolicy} from './inputRebindPolicy';
 import {agentComfyMappedChange,agentComfyMappedReverse,agentComfyMappedPrior} from './inputReferenceScope';
 import {AGENT_VIDEO_FRAME_PAIR_POLICY,AGENT_COMFY_ORDERED_INPUT_POLICY} from './inputReferenceScope';
 import {isAgentInitialManualMediaCandidate} from './manualVideoCompletion';
+import { AGENT_IMAGE_OUTPUT_FIELDS, validateAgentImageOutputData } from './imageOutputOptions';
 
 /** 仅接收宿主已读取的事实，不读文件/store、不写节点或账本。SHA证据由宿主真实重读产生，格式检查不冒充重新摘要。 */
 export type AgentIncrementalSnapshot = {
@@ -38,6 +39,8 @@ export type AgentIncrementalPorts = {
   sourceUrl: (asset: AssetItem) => string;
   /** 注入原agentReworkPatch，包含真实Comfy分支/唯一正向入口解析；仅算patch，不更新原节点。 */
   previewRework: (run: AgentRuntimeRun, task: AgentRuntimeTask, instruction: string) => Record<string, unknown>;
+  /** 与首次规划同源的最终模型能力校验；仅设置了新增输出选项的旧任务需要它。 */
+  validateImageOutput?: (task: AgentRuntimeTask, hasImageInput: boolean) => void;
   /** 注入现有inputRebind.targetPolicy同源快照，不读取/修改全局配置。 */
   rebindPolicy?: (task: AgentRuntimeTask, node: AppNode) => import('../types').AgentInputRebindPolicy;
   rebindImageSourceOrder?: (task: AgentRuntimeTask, node: AppNode, edges: import('../types').AgentInputRebindEdge[]) => string[];
@@ -98,10 +101,23 @@ export function planAgentIncrementalChange(snapshot: AgentIncrementalSnapshot, v
   unique(run.tasks.map(t => t.id), '任务'); unique(board.nodes.map(n => n.id), '节点'); unique(board.edges.map(e => e.id), '连线'); unique(assets.map(a => a.id), '资产'); unique(files.map(f => f.assetId), '文件证据'); unique(snapshot.inFlightNodeIds, '在途节点');
   check(!snapshot.inFlightNodeIds.length && !run.tasks.some(t => t.status === 'running' || board.nodes.find(n => n.id === t.nodeId)?.data.status === 'running'), '有原生/手动/排队任务在途');
   const tasks = new Map(run.tasks.map(t => [t.id, t])), nodes = new Map(board.nodes.map(n => [n.id, n])), byAsset = new Map(assets.map(a => [a.id, a]));
+  const validateImage = (task: AgentRuntimeTask) => {
+    if (task.kind !== 'imageGen') return;
+    // 已落图任务可能保留imageOperation等运行字段；增量只重验输出选项，新patch仍按规划白名单检查。
+    validateAgentImageOutputData(task.data);
+    if (!AGENT_IMAGE_OUTPUT_FIELDS.some(field => task.data[field] !== undefined)) return;
+    check(ports.validateImageOutput, '生图输出选项缺少当前模型能力校验，请重新查看影响');
+    const hasImageInput = [...task.inputs, ...task.dependsOn.map(id => tasks.get(id)?.nodeId ?? '')].some(id => {
+      const node = nodes.get(id);
+      return node && !node.data.ignored && (Array.isArray(node.data.results) && node.data.results.length > 0 || ['image', 'imageGen', 'comfy', 'enhanceLocal', 'vectorize'].includes(node.type ?? ''));
+    });
+    ports.validateImageOutput(task, hasImageInput);
+  };
   if(run.groupInputAdoption||run.tasks.some(t=>t.groupInputs))validateAgentGroupInputRun(run);
   for (const t of run.tasks) {
     const n = nodes.get(t.nodeId); check(Object.prototype.hasOwnProperty.call(AGENT_FIELDS, t.kind), '节点类型不在原Agent注册范围'); check(t.nodeId === `${run.id}_${t.id}` && n?.type === t.kind, 'task/node/run所有权或类型变化');
     unique(t.dependsOn, '依赖'); unique(t.inputs, '上下文'); check(t.dependsOn.every(d => tasks.has(d) && d !== t.id) && t.inputs.every(i => nodes.has(i) && !run.tasks.some(t => t.nodeId === i)), '依赖或上下文缺失/错归属');
+    validateImage(t);
     const actual = board.edges.filter(e => e.target === t.nodeId).map(e => e.source), expected = t.groupInputs?agentTaskPhysicalSources(run,t,board):[...t.dependsOn.map(d => tasks.get(d)!.nodeId), ...t.inputs];
     check(actual.length === expected.length && new Set(actual).size === actual.length && expected.every(i => actual.includes(i)), '现有画布连线与原DAG不符，不能自动修剪拓扑');
   }
@@ -115,7 +131,7 @@ export function planAgentIncrementalChange(snapshot: AgentIncrementalSnapshot, v
   if (intent.kind === 'task-rework') {
     const target = tasks.get(intent.taskId); check(target, '返工任务不存在'); roots = [target.id];
     if (target.kind === 'llmText' && target.data.op !== 'custom') add('unsupported', 'non-custom-text', '原非custom文字操作不保证使用追加指令，请在原节点核对', target.id);
-    else { try { const patch = intent.instruction ? ports.previewRework(run, target, intent.instruction) : {}; abort(); check(plain(patch) && (!intent.instruction || Object.keys(patch).length > 0), '原返工解析没有有效patch'); route = { kind: 'runtime-rework', taskId: target.id, instruction: intent.instruction, previewFingerprint: ports.fingerprint(patch), changedFields: Object.keys(patch).sort() }; } catch (error) { abort(); add('unsupported', 'rework-not-supported', String(error).slice(0, 400), target.id); } }
+    else { try { const patch = intent.instruction ? ports.previewRework(run, target, intent.instruction) : {}; abort(); check(plain(patch) && (!intent.instruction || Object.keys(patch).length > 0), '原返工解析没有有效patch'); if (target.kind === 'imageGen') check(Object.keys(patch).every(field => AGENT_FIELDS.imageGen.includes(field)), '生图任务包含未开放的参数'); validateImage({ ...target, data: { ...target.data, ...patch } }); route = { kind: 'runtime-rework', taskId: target.id, instruction: intent.instruction, previewFingerprint: ports.fingerprint(patch), changedFields: Object.keys(patch).sort() }; } catch (error) { abort(); add('unsupported', 'rework-not-supported', String(error).slice(0, 400), target.id); } }
   } else if (intent.kind === 'output-replacement') {
     const old = byAsset.get(intent.oldAssetId), next = byAsset.get(intent.newAssetId); check(old && next, '原/新资产缺失');
     if(intent.operation==='adopt-current'&&(old.id!==next.id||old.path!==next.path))add('conflict','current-output-different','同步当前产物不能夹带媒体替换');

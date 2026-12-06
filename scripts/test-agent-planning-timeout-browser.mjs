@@ -102,7 +102,7 @@ try {
     assert(await card.getByRole('button', { name: '重新规划', exact: true }).isVisible());
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.screenshot({ path: join(out, 'timeout-narrow.png'), animations: 'disabled' }); shots.push('timeout-narrow.png');
-    await card.locator('.ag-run-details > summary').click(); await card.getByText('这次请求可能仍计入会员额度', { exact: false }).waitFor();
+    await card.locator('.ag-run-details > summary').click(); await card.locator('.ag-run-technical > summary').click(); await card.getByText('这次请求可能仍计入会员额度', { exact: false }).waitFor();
     const oldReceipt = structuredClone(s.run.planningReceipts[0]);
     await page.evaluate(plan => window.plantimeModel.responses.push(plan), plan());
     await card.getByRole('button', { name: '重新规划', exact: true }).click();

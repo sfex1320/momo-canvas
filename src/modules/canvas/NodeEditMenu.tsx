@@ -5,7 +5,7 @@
  *   高清增强：弹卡调参后新建下游放大节点，由用户点击增强；扩图 / 尺寸调整仍就地写回；
  *   视频节点：视频配音（产物是新音轨视频，仍派生下游节点）。
  */
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { outPortType, useBoard } from "../../core/stores/boardStore";
 import { evenSplit, toast, useUi } from "../../core/stores/uiStore";
 import { applyCropToNewNode, applyGridSplitFractional, applyInpaint, applyMark, applyOutpaint, applyResize, createStoryboardGroup, nodeMainImage, redrawElementImage, retouchElementText, spawnAiPresetNode } from "../../core/nodeEdit";
@@ -20,12 +20,18 @@ import { gptMarkupSupport, imageFamily, nearestAspect } from "../../core/modelMe
 import { brushLimit, outpaintGeometry, gptOutpaintSize, editComposePlan } from "../../core/maskCanvas";
 import { PopLayer, PopSelect } from "../../ui/PopSelect";
 import { NumInput } from "../../ui/kit";
+import { IcCaption } from "../../ui/icons";
 import {SemanticCutoutCard} from './SemanticCutoutCard';
 import {
   IcScissors, IcPoster, IcToolbox, IcRefresh, IcArrowL, IcBox, IcBrush, IcCheck, IcChevronD, IcClose, IcCrop, IcDub, IcEnhance, IcExpand, IcGrid, IcIdCard, IcImage, IcLayers, IcLoading, IcMarkup, IcOrbit, IcPerson, IcPose, IcResize, IcScan, IcTag, IcText, IcTimer, IcTrash, IcUndo, IcUpscale, IcVector, IcWand,
 } from "../../ui/icons";
 import type { EditChannel, ImageData, NodeKind, OutpaintPads, ResizeParams } from "../../core/types";
 import "./nodeEditMarkup.css";
+import { isStickerPreset } from "../../core/stickerPresets";
+
+const CaptionBar = lazy(() => import('./CaptionBar').then(module => ({ default: module.CaptionBar })));
+const StickerPresetCard = lazy(() => import('./StickerPresetCard').then(module => ({ default: module.StickerPresetCard })));
+const StickerSplitButton = lazy(() => import('./StickerSplitButton').then(module => ({ default: module.StickerSplitButton })));
 
 /* ================= 主入口：按会话/输出类型决定渲染什么 ================= */
 
@@ -48,6 +54,7 @@ export function NodeEditMenu({ id }: { id: string }) {
 
   // 合成输出由可编辑几何决定；通用原位重绘会破坏图层与结果的一致性。
   if (isComposite) return null;
+  if (me?.mode === "caption") return <Suspense fallback={<span className="gp-hint" role="status">正在加载配字…</span>}><CaptionBar id={id} /></Suspense>;
   if (me?.mode === "crop") return <CropBar id={id} />;
   if (me?.mode === "gridsplit") return <GridSplitBar id={id} />;
   if (me?.mode === "inpaint") return <InpaintBar id={id} />;
@@ -139,6 +146,7 @@ function EditMenuButton({ id, imageValid }: { id: string; imageValid: boolean })
                 <EditTool label="切图" desc="宫格拆分，创建分镜组" icon={<IcGrid />} onClick={() => { close(); openMediaEdit(id, "gridsplit"); }} />
                 <EditTool label="扩图" desc="向四周延展画面" icon={<IcExpand />} onClick={() => { openMediaEdit(id, "outpaint"); setView("outpaint"); }} />
                 <EditTool label="标记" desc="画笔、点位与框选" icon={<IcTag />} onClick={() => { close(); openMediaEdit(id, "mark"); }} />
+                <EditTool label="配字" desc="本机字体排字，免费生成新图片" icon={<IcCaption />} onClick={() => { close(); openMediaEdit(id, "caption"); }} />
               </div>
               <details className="ne-more">
                 <summary><IcToolbox size={14} /> 更多工具 <IcChevronD size={12} /></summary>
@@ -396,6 +404,7 @@ function ElemTextCard({ id, orig, onBack, onDone }: { id: string; orig: string; 
 
 function GridSplitBar({ id }: { id: string }) {
   const me = useUi((s) => s.mediaEdit);
+  const sticker = useBoard(state => isStickerPreset(state.nodes.find(node => node.id === id)?.data.gridPresetId as string | undefined));
   const patch = useUi((s) => s.patchMediaEdit);
   const close = useUi((s) => s.closeMediaEdit);
   const [specOpen, setSpecOpen] = useState(false);
@@ -470,6 +479,7 @@ function GridSplitBar({ id }: { id: string }) {
       <button className="nt-btn" title="按原图行列顺序全选，建立无缝整体；不裁掉任何内容" onClick={() => { close(); void createStoryboardGroup(id, Array.from({ length: total }, (_, i) => `${Math.floor(i / cols)}-${i % cols}`), me.gridXs, me.gridYs); }}>
         <IcGrid size={14} /> 整图无缝拆组
       </button>
+      {sticker && <Suspense fallback={<button className="nt-btn" disabled title="正在加载拆分工具"><IcLoading size={14} /> 拆出表情</button>}><StickerSplitButton id={id} /></Suspense>}
       <span className="nt-label" title="在图上点击格子按点击顺序勾选（再点取消）">
         已选 {pickedCount}/{total}
       </span>
@@ -531,7 +541,9 @@ function aiPresetIcon(p: AiPreset) {
 }
 
 function AiPresetMenu({ id, onDone }: { id: string; onDone: () => void }) {
+  const [sticker, setSticker] = useState<AiPreset | null>(null);
   const pick = (p: AiPreset) => {
+    if (isStickerPreset(p.gridPresetId)) { setSticker(p); return; }
     const upstreamText = collectUpstreamParts(id)
       .filter((x) => x.kind === "text")
       .map((x) => x.value)
@@ -548,7 +560,7 @@ function AiPresetMenu({ id, onDone }: { id: string; onDone: () => void }) {
       );
   };
   return (
-    <div className="ai-menu" role="group" aria-label="AI 模板分类">
+    sticker ? <Suspense fallback={<div className="gp-hint" role="status">正在加载表情包设置…</div>}><StickerPresetCard key={sticker.id} id={id} preset={sticker} onBack={() => setSticker(null)} onDone={onDone} /></Suspense> : <div className="ai-menu" role="group" aria-label="AI 模板分类">
       {AI_PRESET_GROUPS.map((group) => (
         <div key={group} className="ai-col">
           <div className="ai-col-t">{group}</div>

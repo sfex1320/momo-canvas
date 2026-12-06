@@ -1,3 +1,4 @@
+import { isMockCard } from '../mockProviderPolicy';
 import type { AppNode, CanvasAttempt, CanvasExecution, CanvasPlanRecord } from "../types";
 import { useBoard } from "../stores/boardStore";
 import { useAssets } from "../stores/assetStore";
@@ -68,13 +69,13 @@ function inspect(record: CanvasPlanRecord, nodeId: string) {
   if (card.protocol.startsWith("custom:") && !protocol) throw new Error("节点的生成协议已不存在，请重新选择模型");
   if (role === "video" && (card.protocol === "siliconflow" || (protocol && ![protocol.submit.url, protocol.submit.body].some(t => t?.includes("{{duration}}"))))) throw new Error("当前视频协议不能传递指定时长，请选择支持时长的视频模型");
   if (role === "video") checkDuration(card, Number(d.duration));
-  const { results: _results, picked: _picked, resultUrl: _resultUrl, resultUrls: _resultUrls, resultDiagnostics: _diagnostics, fallbackModel: _fallback, ...params } = d;
+  const { resultTestModel: _testModel, results: _results, picked: _picked, resultUrl: _resultUrl, resultUrls: _resultUrls, resultDiagnostics: _diagnostics, fallbackModel: _fallback, ...params } = d;
   const signature = semanticSignature({ ...node, data: { ...params, actualInput: input, actualPrompt: role === "image" && d.imageOperation !== "edit" ? imagePromptInput(nodeId) : prompt,
     resolvedModel: { key: modelKey(card.id, card.model), protocol: card.protocol, baseUrl: card.baseUrl, size: card.size, template: protocol } } } as AppNode, board.edges);
   const price = unitPriceFor(card.model), subscription = card.protocol === "codex" || card.model === "codex-image";
   const known = role === "image" ? price.perImage !== undefined : price.perVideoSec !== undefined;
-  const cost = known ? estimateCost(card.model, role === "image" ? { images: 1 } : { videoSec: Number(d.duration) }) : undefined;
-  const gate = budgetGate(cost ?? 0, "画布方案生成", subscription ? { billing: "subscription" } : undefined);
+  const cost = isMockCard(card) ? 0 : known ? estimateCost(card.model, role === "image" ? { images: 1 } : { videoSec: Number(d.duration) }, card) : undefined;
+  const gate = budgetGate(cost ?? 0, "画布方案生成", isMockCard(card) ? { billing: "test" } : subscription ? { billing: "subscription" } : undefined);
   if (gate.block) throw new Error(gate.block);
   return { nodeId, signature, label: String(d.name || (role === "image" ? "广告图" : "视频")), model: `${card.name} · ${card.model}`, cost, subscription };
 }

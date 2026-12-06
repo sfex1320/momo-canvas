@@ -7,6 +7,7 @@ import { uid } from "../utils";
 import { humanizeError } from "../errorHelp";
 import { notifyError } from "../sound";
 import type { EditChannel, GalleryItem } from "../types";
+import type { CaptionSpec, CaptionResult } from "../imageCaption";
 
 export type Toast = { id: string; msg: string; type: "info" | "ok" | "err"; action?: {label:string; run:()=>void}; runId?:string };
 
@@ -19,7 +20,13 @@ export type ErrLogItem = { id: string; time: number; source: string; message: st
 /** 节点图片直接编辑会话（悬浮工具条「编辑」进入）：crop=裁剪；inpaint=局部重绘；mark=标记并合成；gridsplit=宫格切分 */
 export type MediaEditState = {
   nodeId: string;
-  mode: "crop" | "inpaint" | "mark" | "gridsplit" | "outpaint";
+  mode: "crop" | "inpaint" | "mark" | "gridsplit" | "outpaint" | "caption";
+  /** caption：只在当前编辑会话保留本地预览，不写入全局设置。 */
+  caption?: CaptionSpec;
+  captionPreview?: CaptionResult;
+  captionPreviewSource?: string;
+  captionError?: string;
+  captionPreviewBusy?: boolean;
   /** inpaint：当前蒙版 dataURL（与原图同尺寸 PNG，白=重绘区），笔触松手时写回 */
   mask?: string;
   /** inpaint：涂抹工具（画笔/框选/橡皮） */
@@ -192,7 +199,7 @@ type UiState = {
   toggleTool: () => void;
   setGroupDraw: (v: boolean) => void;
   /** 进入节点图片直接编辑（同一时刻仅一个会话；重复进入同节点同模式 = 无操作） */
-  openMediaEdit: (nodeId: string, mode: "crop" | "inpaint" | "mark" | "gridsplit" | "outpaint") => void;
+  openMediaEdit: (nodeId: string, mode: "crop" | "inpaint" | "mark" | "gridsplit" | "outpaint" | "caption") => void;
   patchMediaEdit: (p: Partial<MediaEditState>) => void;
   closeMediaEdit: () => void;
   setLayerEditorNodeId: (id: string | null) => void;
@@ -213,7 +220,7 @@ export const useUi = create<UiState>((set) => ({
     if(task.nodeId&&task.boardId)set({runNavigation:{...task,nodeId:task.nodeId,boardId:task.boardId,nonce:Date.now()},genPanelSuppressed:false});
     else if(task.scope==='global'){
       if(task.reopen)task.reopen();
-      else if(task.editView==='assistant')set({agentOpen:true});
+      else if(task.editView==='assistant')set({agentOpen:true,galleryOpen:false});
       else if(task.editView==='skills')set({skillMgrOpen:true});
       else if(task.editView==='errors')set({errlogOpen:true,errlogUnread:0});
       else if(task.editView)set({settingsOpen:true,settingsTab:task.editView});
@@ -275,10 +282,10 @@ export const useUi = create<UiState>((set) => ({
   closeUpPop: (id) => set((s) => (s.upPop.includes(id) ? { upPop: s.upPop.filter((x) => x !== id) } : s)),
   togglePopLock: () => set((s) => ({ popLock: !s.popLock })),
   toggleZen: () => set((s) => ({ zen: !s.zen })),
-  setAgentOpen: (v) => set({ agentOpen: v }),
+  setAgentOpen: (v) => set({ agentOpen: v, ...(v ? { galleryOpen: false } : {}) }),
   setGenPanelSuppressed: (v) =>
     set((s) => (s.genPanelSuppressed === v ? s : { genPanelSuppressed: v })),
-  setGalleryOpen: (v) => set({ galleryOpen: v }),
+  setGalleryOpen: (v) => set({ galleryOpen: v, ...(v ? { agentOpen: false } : {}) }),
   openSettings: (tab) => set({ settingsOpen: true, ...(tab ? { settingsTab: tab } : {}) }),
   closeSettings: () => set({ settingsOpen: false, sideEditorOpen: false, settingsProviderCreate: false }),
   openOnboarding: () => set({ onboardingOpen: true, settingsOpen: false, sideEditorOpen: false, errlogOpen: false }),
@@ -322,6 +329,7 @@ export const useUi = create<UiState>((set) => ({
         mediaEdit: {
           nodeId,
           mode,
+          ...(mode === "caption" ? { caption: { text: "", position: "bottom" as const, size: "auto" as const, color: "#ffffff", strokeColor: "#000000", strokeWidth: .14, font: "auto", bold: true } } : {}),
           tool: previous.tool === "rect" || previous.tool === "ellipse" || previous.tool === "eraser" ? previous.tool : "brush",
           brush: previous.brush ?? 64,
           modelId: previous.modelId,

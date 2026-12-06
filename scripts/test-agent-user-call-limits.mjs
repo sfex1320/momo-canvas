@@ -69,7 +69,7 @@ try {
   await check('T22 原话冻结 10 次请求、0 重试，并将实际额度传给规划模型', async () => {
     const result = await propose('制作四比例品牌设计，沿现有会员模型与本轮设置执行，最多本分项10次请求、0重试，不提高金额或更换账户。');
     assert.equal(result.error, undefined); assert.deepEqual(result.run.limits, { ...settings, maxCalls: 10, maxRetries: 0 });
-    assert.match(limitNote(result), /按你的要求：最多 10 次请求、不重试/u);
+    assert.match(limitNote(result), /按你的原话：最多 10 次请求、不重试/u);
     const sent = JSON.parse(result.requests[0].messages.find(message => message.role === 'user').content);
     assert.deepEqual(sent.limits, result.run.limits);
   });
@@ -81,13 +81,19 @@ try {
     const result = await propose('请保存本轮要求，' + text + '。', { settings: { maxRetries: 2 } });
     assert.equal(result.error, undefined); assert.deepEqual(result.run.limits, { ...settings, maxRetries: 2, ...patch });
   });
-  await check('原话比设置宽松时逐字段保留设置并说明', async () => {
+  await check('原话比设置宽松时直接采用本轮原话，不改费用和其他限制', async () => {
     const result = await propose('最多30次请求，最多重试2次。');
-    assert.deepEqual(result.run.limits, settings); assert.match(limitNote(result), /按设置的更严上限执行/u);
+    assert.deepEqual(result.run.limits, { ...settings, maxCalls: 30, maxRetries: 2 }); assert.match(limitNote(result), /按你的原话：最多 30 次请求、最多重试 2 次/u);
+    assert.deepEqual(result.run.limitGrants.map(({ from, to, reason }) => ({ from, to, reason })), [{ from: 24, to: 30, reason: 'user-words' }]);
   });
-  await check('T22 上限与更严设置取小值，多条明确上限也取小值', async () => {
+  await check('多条原话上限取小值，仍可放宽设置', async () => {
     const result = await propose('最多10次请求、请求上限6次、0重试。', { settings: { maxCalls: 4 } });
-    assert.deepEqual(result.run.limits, { ...settings, maxCalls: 4, maxRetries: 0 }); assert.match(limitNote(result), /按设置的更严上限执行/u);
+    assert.deepEqual(result.run.limits, { ...settings, maxCalls: 6, maxRetries: 0 }); assert.match(limitNote(result), /按你的原话：最多 6 次请求、不重试/u);
+  });
+  await check('原话超过产品上限时最多100次请求和3次重试，费用授权不变', async () => {
+    const result = await propose('最多999次请求、最多重试9次。', { settings: { maxCost: 7, allowUnknownCost: false } });
+    assert.deepEqual(result.run.limits, { ...settings, maxCalls: 100, maxRetries: 3, maxCost: 7, allowUnknownCost: false });
+    assert.match(limitNote(result), /最多 100 次（已按上限）/u); assert.match(limitNote(result), /最多重试 3 次（已按上限）/u);
   });
   await check('明确 0 次请求时建任务前停止，不发起规划', async () => {
     const result = await propose('最多0次请求。'); assert.match(result.error, /0 次请求/u); assert.equal(result.run, undefined); assert.equal(result.requests.length, 0);
@@ -133,8 +139,8 @@ try {
       q.useAgent.setState({ messages: [{ id: 'limits-message', role: 'assistant', kind: 'agent', text: '任务已按本轮要求准备。', time: Date.now(), agentRunId: run.id }], running: false });
     });
     const card = page.locator('[data-agent-run-id]').first();
-    await card.locator('.ag-run-details>summary').click();
-    await assert.doesNotReject(() => card.getByText('按你的要求：最多 10 次请求、不重试。', { exact: true }).waitFor({ state: 'visible' }));
+    await card.locator('.ag-run-details>summary').click(); await card.locator('.ag-run-detail-section>summary').filter({hasText:/^用量$/u}).click();
+    await assert.doesNotReject(() => card.getByText('按你的原话：最多 10 次请求、不重试。', { exact: true }).waitFor({ state: 'visible' }));
     assert.match(await card.locator('.ag-run-detail-body').innerText(), /建任务前理解需求、读取设计来源的对话不计入/u);
     for (const width of [1280, 360]) for (const theme of ['light', 'dark', 'black']) {
       await page.setViewportSize({ width, height: 1000 });
@@ -172,6 +178,7 @@ try {
     await page.locator('.react-flow__node-group').waitFor();
     await page.waitForFunction(() => document.querySelector('.react-flow__node-group')?.getBoundingClientRect().width > 200);
     const mainTitle = await page.getByText('主图', { exact: true }).first().boundingBox(), panel = await page.locator('.agent-panel').boundingBox();
+    assert(panel && panel.width >= 320 && panel.width <= 720, '助手使用可调宽度，且在允许范围内');
     assert(mainTitle && mainTitle.x + 60 < panel.x, '截图中的主图名称应完整露出');
     const file = 'design-layer-names.png'; await page.screenshot({ path: join(evidence, file), animations: 'disabled' }); screenshots.push(file);
     snapshots.push({ layerTitles: layers });

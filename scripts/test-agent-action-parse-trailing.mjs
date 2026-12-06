@@ -148,14 +148,14 @@ try {
     const page = await fixture([raw]); await send(page); const s = await state(page);
     await writeFile(join(out, 'workflow.json'), JSON.stringify(s, null, 2));
     assert.equal(s.calls.length, 1); assert.equal(s.plans, 1); assert.equal(s.runs.length, 1); assert.equal(s.message.agentRunId, s.runs[0].id);
-    assert(s.runs[0].goal.includes(expected.goal)); assert(!s.message.text.includes('"action"')); assert.equal(s.running, false);
+    assert.equal(s.runs[0].goal, goal, '补充含 runId/工具 ID，整段不进目标，只留用户原话'); assert(!s.runs[0].goal.includes('Agent补充执行要点')); assert(!s.runs[0].goal.includes(expected.goal.slice(0, 40))); assert(!s.message.text.includes('"action"')); assert.equal(s.running, false);
     await page.close();
   });
   await check('agentLoop 对象后跟普通说明文字一次请求直接执行，不触发纠错', async () => {
     const page = await fixture([valid + '\n这是本次操作的说明。']); await send(page); const s = await state(page);
     assert.equal(s.calls.length, 1); assert.equal(s.plans, 1); assert.equal(s.runs.length, 1);
     assert.equal(s.message.agentRunId, s.runs[0].id); assert.equal(s.message.details, undefined);
-    assert(s.runs[0].goal.includes(expected.goal)); assert.equal(s.running, false);
+    assert.equal(s.runs[0].goal, goal, '补充含 runId/工具 ID，整段不进目标，只留用户原话'); assert(!s.runs[0].goal.includes('Agent补充执行要点')); assert(!s.runs[0].goal.includes(expected.goal.slice(0, 40))); assert.equal(s.running, false);
     await page.close();
   });
   await check('非法动作仅纠错一次，第二次合法动作沿真实 workflow 执行', async () => {

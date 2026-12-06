@@ -1,12 +1,15 @@
 /**
  * 设置面板 · 关于与更新页
  */
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { errMsg, isTauri } from "../../../core/utils";
 import { toast, useUi } from "../../../core/stores/uiStore";
 import { checkUpdate, currentVersion, isPortable, GH_REPO, type UpdateInfo } from "../../../core/services/updater";
 import { IcFolder, IcLoading, IcLogo, IcRefresh } from "../../../ui/icons";
 import { SetCard, SetPage, SetRow } from "../SetUI";
+
+let DeveloperMockCard: ReturnType<typeof lazy> | undefined;
+if (import.meta.env?.DEV) DeveloperMockCard = lazy(() => import('../DeveloperMockCard'));
 
 const MODE_LABEL = { web: "浏览器预览", portable: "便携版", installed: "安装版" } as const;
 const MODE_HINT = { web: "预览模式不能检查更新", portable: "更新时下载 zip 自动替换", installed: "更新时自动下载安装" } as const;
@@ -88,6 +91,8 @@ export function AboutTab() {
           </button>
         </section>
       ) : null}
+
+      {DeveloperMockCard ? <Suspense fallback={null}><DeveloperMockCard /></Suspense> : null}
 
       <SetCard title="新手引导">
         <SetRow label="生成服务" desc="检测连接并选择默认对话、绘画服务">

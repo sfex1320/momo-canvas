@@ -2,10 +2,16 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-const require = createRequire(import.meta.url);
+const require = createRequire(import.meta.url), ts = require('typescript');
 const { build } = createRequire(require.resolve('vite/package.json'))('esbuild');
+// 只抽取真实纯尺寸守卫；不导入其像素解码和资源读取执行模块。
+const pixelsFile = 'src/core/imagePixels.ts', pixelsAst = ts.createSourceFile(pixelsFile, readFileSync(pixelsFile, 'utf8'), ts.ScriptTarget.Latest, true);
+const sizeGuard = pixelsAst.statements.find(n => ts.isFunctionDeclaration(n) && n.name?.text === 'checkImageSize');
+assert.ok(sizeGuard, '使用真实纯尺寸校验声明');
+const sizeGuardCode = ts.transpileModule(sizeGuard.getText(pixelsAst), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText;
 const raw = { summary: '产品的三个广告方向', nodes: [], edges: [], branches: [] };
 for (let i=1;i<=3;i++) {
   raw.nodes.push({ref:'p'+i,kind:'prompt',note:'提示词'+i,data:{text:'产品广告方向'+i}}, {ref:'g'+i,kind:'imageGen',note:'广告'+i,data:{prompt:'',count:1}});
@@ -25,13 +31,17 @@ const mocks={
   settingsStore:`export const resolveModelCard=()=>globalThis.__canvasQA.card;export const modelKey=(id,model)=>id+'::'+model;`,
   agentStore:`export const useAgent={getState:()=>({modelId:'chat',imageModelId:'image'})};`,
   utils:`export const isTauri=false;export const uid=()=>String(++globalThis.__canvasQA.seq);export const parseJsonLoose=JSON.parse;`,
-  modelMeta:`export const chatCaps=()=>({vision:globalThis.__canvasQA.vision});export const imageFamily=()=>"gpt";`,
+  // 尺寸归一化是纯计算，接真实模块；型号/识图能力仍由原宿主控制。
+  modelMeta:`export {normalizeGptImageSize} from ${JSON.stringify(resolve('src/core/modelMeta.ts').replaceAll('\\','/'))};export const chatCaps=()=>({vision:globalThis.__canvasQA.vision});export const imageFamily=()=>"gpt";`,
   imageInfo:`export async function imageDims(){const q=globalThis.__canvasQA;if(q.dimHook)await q.dimHook();return q.missing?null:{w:1024,h:1024}}`,
+  // 标题只读配字元数据；图片字节与像素执行超出本组范围，调用即拒绝。
+  assetFiles:`export const fetchBytes=()=>{throw Error('画布规划宿主不得读取图片文件或访问网络')};`,
+  imagePixels:`${sizeGuardCode}const stop=()=>{throw Error('画布规划宿主不得解码、栅格化或编码像素')};export const rasterizeImageBytes=stop,imageCanvas=stop,canvasPng=stop,loadImage=stop;`,
   llm:`export async function chatStream(card,msgs,opts){const q=globalThis.__canvasQA;q.chats.push({msgs,opts});if(q.chatHook)await q.chatHook();return {text:JSON.stringify(q.raw)}}export const chatOnce=()=>{throw Error('不应调用旧规划器')};`,
 };
 const dir=await mkdtemp(join(tmpdir(),'momo-canvas-runtime-'));
 try {
-  const built=await build({stdin:{contents:`export * from './src/core/canvasTask/runtime';export * from './src/core/canvasTask/store';export * from './src/core/canvasTask/context';`,resolveDir:resolve('.')},bundle:true,platform:'node',format:'cjs',write:false,plugins:[{name:'宿主边界',setup(b){b.onResolve({filter:/.*/},a=>{const key=a.path.split('/').at(-1);return Object.hasOwn(mocks,key)?{path:key,namespace:'mock'}:undefined});b.onLoad({filter:/.*/,namespace:'mock'},a=>({contents:mocks[a.path],loader:'js'}));}}]});
+  const built=await build({stdin:{contents:`export * from './src/core/canvasTask/runtime';export * from './src/core/canvasTask/store';export * from './src/core/canvasTask/context';`,resolveDir:resolve('.')},bundle:true,platform:'node',format:'cjs',write:false,plugins:[{name:'宿主边界',setup(b){b.onResolve({filter:/.*/},a=>{const key=a.path.split('/').at(-1);return Object.hasOwn(mocks,key)?{path:key,namespace:'mock'}:undefined});b.onLoad({filter:/.*/,namespace:'mock'},a=>({contents:mocks[a.path],loader:'js',resolveDir:a.path==='modelMeta'?resolve('.'):undefined}));}}]});
   const file=join(dir,'runtime.cjs');await writeFile(file,built.outputFiles[0].contents);
   let api=require(file);
   const preview=await api.proposeCanvasPlan('三个广告方案，16:9，2K','a',['source-node']);

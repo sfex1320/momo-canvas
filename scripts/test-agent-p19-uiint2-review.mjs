@@ -46,8 +46,8 @@ try {
   await details.locator('summary').first().click();
   assert.equal(await hint.isVisible(), true, '展开详细记录后可查看说明');
   assert.equal(await details.getByText('排版完成后会自动对准分区', { exact: false }).count(), 1);
-  const style = await hint.evaluate(el => { const probe = document.createElement('span'); probe.style.color = 'var(--text-3)'; document.body.append(probe); const expectedColor = getComputedStyle(probe).color; probe.remove(); return { width: el.getBoundingClientRect().width, parentWidth: el.parentElement.getBoundingClientRect().width, fontSize: getComputedStyle(el).fontSize, color: getComputedStyle(el).color, expectedColor }; });
-  assert(style.width >= style.parentWidth - 2 && parseFloat(style.fontSize) <= 12 && style.color === style.expectedColor, '说明保留完整宽度、灰色小字');
+  const style = await hint.evaluate(el => { const probe = document.createElement('span'); probe.style.color = 'var(--text-3)'; document.body.append(probe); const expectedColor = getComputedStyle(probe).color; probe.remove(); return { width: el.getBoundingClientRect().width, parentWidth: el.parentElement.clientWidth - parseFloat(getComputedStyle(el.parentElement).paddingLeft) - parseFloat(getComputedStyle(el.parentElement).paddingRight), fontSize: getComputedStyle(el).fontSize, color: getComputedStyle(el).color, expectedColor }; });
+  assert(style.width >= style.parentWidth - 2 && parseFloat(style.fontSize) <= 12 && style.color === style.expectedColor, '说明保留完整内容宽度、灰色小字：' + JSON.stringify(style));
   await details.locator('summary').first().click(); assert.equal(await hint.isVisible(), false);
   checks.hint = { defaultHidden: true, detailsVisible: true, hiddenAgain: true, style };
   const before = await page.evaluate(() => window.p19Uiint.state());

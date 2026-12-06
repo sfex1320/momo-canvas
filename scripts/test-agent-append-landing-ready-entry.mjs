@@ -1,4 +1,4 @@
-const { withAgentSignatureMock } = await import('file:///' + process.cwd().replaceAll('\\','/') + '/scripts/qa/agent-test-support.mjs');
+const { withAgentSignatureMock, loadAgentTestModule } = await import('file:///' + process.cwd().replaceAll('\\','/') + '/scripts/qa/agent-test-support.mjs');
 const { agentEvidenceDir, readAgentFixture, readAgentFixtureSync } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 // 真实ready命令、Runtime、撤回与Store；仅隔离模型/运输及总控后续决策。
 import assert from 'node:assert/strict';
@@ -43,7 +43,8 @@ const boardPort={getState:()=>q.board,subscribe:()=>()=>{}},assetPort={getState:
 const bridge=await functions('src/core/agentRuntime/bridge.ts',['agentTaskNode'],{...api,useBoard:boardPort,assertAgentTextModelSelection:()=>{},agentModelsSignature:()=>q.signature});q.node=bridge.agentTaskNode;
 const locks=new Set(),running=new Map(),boardLocks=new Map(),controllers=new Map();
 const owned=()=>{assert.equal(boardLocks.get(q.run.boardId),q.run.id);assert(controllers.has(q.run.id),'沿用原执行controller');};
-const env={...api,...bridge,locks,running,boardLocks,controllers,useBoard:boardPort,useAssets:assetPort,
+const callLimitDeps={...await loadAgentTestModule('src/core/agentRuntime/callLimits.ts'),...await loadAgentTestModule('src/core/agentRuntime/callLimitEstimate.ts')};
+const env={...api,...callLimitDeps,...bridge,locks,running,boardLocks,controllers,useBoard:boardPort,useAssets:assetPort,
  assertAgentBoardInputReady:boardId=>{if(boardLocks.has(boardId))throw Error('本画布任务正在更新，请等待结束');},
  changeAgentRun:async(id,fn)=>{owned();q.beforeChange?.();q.beforeChange=undefined;await api.changeAgentRun(id,r=>{assert(running.has(id),'原run执行所有权');return fn(r);});q.run=api.getAgentRun(id);q.writes++;},
  verifyAgentTaskInputBinding:async()=>{q.inputChecks++;},

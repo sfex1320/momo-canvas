@@ -10,10 +10,10 @@ const { build } = createRequire(require.resolve('vite/package.json'))('esbuild')
 const dir = agentEvidenceDir('goal-integration');
 let checks = 0;
 try {
-  const [runtime, conversation, engine, feed, scheduler] = await Promise.all(['src/core/agentRuntime/runtime.ts', 'src/core/agentRuntime/conversation.ts', 'src/core/agentEngine.ts', 'src/modules/agent/AgentRunFeed.tsx', 'src/core/agentRuntime/scheduler.ts'].map(path => readFile(path, 'utf8')));
+  const [runtime, conversation, engine, feed, scheduler, details, detailModel] = await Promise.all(['src/core/agentRuntime/runtime.ts', 'src/core/agentRuntime/conversation.ts', 'src/core/agentEngine.ts', 'src/modules/agent/AgentRunFeed.tsx', 'src/core/agentRuntime/scheduler.ts', 'src/modules/agent/AgentRunDetails.tsx', 'src/modules/agent/agentRunDetailModel.ts'].map(path => readFile(path, 'utf8')));
   assert.match(runtime, /goalSupervisor/); assert.match(runtime, /continueAgentGoalSupervision/); checks += 2;
   assert.match(conversation, /answerAgentPersistentGoal/); assert.match(conversation, /goalSupervisor/); checks += 2;
-  assert.match(engine, /目标交付|总控|goalSupervisor/); assert.match(feed, /目标交付|交付清单/); checks += 2;
+  assert.match(engine, /目标交付|总控|goalSupervisor/); assert.match(feed, /<AgentRunDetails\s+run=\{run\}\s+view=\{presentation\}/u); assert.match(details, /agentRunCheckRows\(run, view\)/u); assert.match(detailModel, /view\.requirements\.map\(row\s*=>/u); assert.match(details, /checks\.map\(row\s*=>/u); assert.match(details, /data-requirement-id=\{row\.id\}/u); checks += 6;
   assert.doesNotMatch(scheduler, /goalSupervisor/, '调度器仍只负责DAG批次，目标完成由原Runtime总控判定'); checks++;
 
   const built = await build({logLimit:0,loader:{'.md':'text'}, stdin: { contents: "export * from './src/core/agentRuntime/goalPlan';export * from './src/core/agentRuntime/goalSupervisor';", resolveDir: resolve('.') }, bundle: true, platform: 'node', format: 'cjs', write: false });

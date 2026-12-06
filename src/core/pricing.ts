@@ -3,7 +3,8 @@
  * 价格是粗略估算（CNY），只为让用户对"今天烧了多少"有个量级概念，不作为计费依据。
  */
 import { useSettings } from "./stores/settingsStore";
-import type { UnitPrice } from "./types";
+import type { ModelCard, UnitPrice } from "./types";
+import { isMockCard } from "./mockProviderPolicy";
 
 /** 内置单价（CNY）：key 是模型名前缀（小写），最长前缀优先匹配 */
 export const DEFAULT_PRICING: Record<string, UnitPrice> = {
@@ -59,7 +60,9 @@ export function unitPriceFor(model: string): UnitPrice {
 export function estimateCost(
   model: string,
   opts: { images?: number; videoSec?: number; audioSec?: number; inTok?: number; outTok?: number },
+  card?: Pick<ModelCard, "id" | "protocol">,
 ): number {
+  if (card && isMockCard(card)) return 0;
   if (model === "codex-image") return 0; // 共享会员额度，不换算成 API 人民币余额
   const p = unitPriceFor(model);
   const c =

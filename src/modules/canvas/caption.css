@@ -1,0 +1,33 @@
+.ne-edit-session.ne-caption-session {
+  width: min(410px, calc(100vw - 48px));
+  max-width: calc(100vw - 48px);
+  gap: var(--sp-2);
+}
+.caption-heading { display: flex; align-items: center; gap: var(--sp-2); width: 100%; }
+.caption-heading > button { margin-left: auto; }
+.caption-text { display: grid; gap: var(--sp-1); width: 100%; min-width: 0; }
+.caption-text textarea { resize: vertical; min-height: 54px; max-height: 120px; width: 100%; }
+.caption-options { display: grid; grid-template-columns: minmax(72px, 1fr) minmax(72px, 1fr) minmax(110px, 1.6fr); gap: var(--sp-2); width: 100%; }
+.caption-options > label { display: grid; gap: var(--sp-1); min-width: 0; }
+.caption-options :is(.pop-wrap, .pop-trigger, .pt-label) { min-width: 0; max-width: 100%; }
+.caption-options .pop-trigger { width: 100%; }
+.caption-options .pt-label { overflow: hidden; text-overflow: ellipsis; }
+.caption-colors { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); width: 100%; }
+.caption-colors > label { display: flex; align-items: center; gap: var(--sp-1); }
+.caption-colors input[type="color"] { width: 28px; height: 26px; padding: 2px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--panel); cursor: pointer; }
+.caption-stroke .input { width: 48px; text-align: center; }
+.caption-bold { margin-left: auto; font-size: var(--fs-sm); color: var(--text-2); }
+.caption-bold input { accent-color: var(--accent); }
+.caption-size { display: flex; align-items: center; gap: var(--sp-2); width: 100%; }
+.caption-size .range { flex: 1; min-width: 0; accent-color: var(--accent); }
+.caption-hint { width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.caption-footer { display: flex; align-items: center; gap: var(--sp-2); width: 100%; }
+.caption-footer > span { flex: 1; white-space: normal; }
+.es-ov.es-caption-preview { cursor: default; pointer-events: none; border-radius: inherit; }
+.es-caption-image { width: 100%; height: 100%; display: block; object-fit: fill; }
+.es-caption-image img { width: 100%; height: 100%; object-fit: fill; }
+@media (max-width: 600px) {
+  .ne-edit-session.ne-caption-session { width: min(350px, calc(100vw - 48px)); }
+  .caption-colors { gap: var(--sp-1); }
+  .caption-options { gap: var(--sp-1); }
+}

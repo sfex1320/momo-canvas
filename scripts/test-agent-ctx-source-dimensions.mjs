@@ -5,7 +5,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 const root = process.cwd(), require = createRequire(import.meta.url);
 const { build } = createRequire(require.resolve('vite/package.json'))('esbuild');
-const cache = resolve('work/build-cache/p19-ctx/dimensions');
+const cache = resolve(process.env.MOMO_QA_CACHE ?? 'work/build-cache/stk4-svg/ctx-dimensions');
 mkdirSync(cache, { recursive: true });
 Object.assign(process.env, { TEMP: cache, TMP: cache, TMPDIR: cache });
 const built = await build({ stdin: { contents: "export * from './src/core/agentRuntime/derivedPlanContext';", resolveDir: root }, bundle: true, platform: 'browser', format: 'iife', globalName: '__ctxDimensions', write: false, logLevel: 'silent', plugins: [{ name: 'offline-asset-byte-boundary', setup(b) { b.onLoad({ filter: /[/\\]services[/\\]assetFiles\.ts$/ }, () => ({ contents: 'export const fetchBytes = (...args) => globalThis.__ctxReadBytes(...args);', loader: 'js' })); } }] });

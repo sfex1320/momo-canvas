@@ -9,9 +9,10 @@
  */
 import { create } from "zustand";
 import {compactError} from './errorText';
+import { bindAgentMediaPromptSignal } from './agentRuntime/mediaPromptExecution';
 
 export type RunEditor = "vector" | "quick" | "poster" | "planar" | "scene" | "director" | "media" | "edit";
-export type RunTask = { kind: string; startedAt: number; nodeId?: string; boardId?: string; projectId?:string; segmentId?:string; title?: string; cancellable?: boolean; editView?: string; reopen?:()=>void; sessionId?:number; boardName?: string; progress?: string; percent?: number; editor?: RunEditor; mediaMode?: "crop" | "inpaint" | "mark" | "gridsplit" | "outpaint"; scope?: "global"; error?: string; runId?: string; batchId?: string; batchNodes?: string[]; batchProgress?: { completed: number; total: number } };
+export type RunTask = { kind: string; startedAt: number; nodeId?: string; boardId?: string; projectId?:string; segmentId?:string; title?: string; cancellable?: boolean; editView?: string; reopen?:()=>void; sessionId?:number; boardName?: string; progress?: string; percent?: number; editor?: RunEditor; mediaMode?: "crop" | "inpaint" | "mark" | "gridsplit" | "outpaint" | "caption"; scope?: "global"; error?: string; runId?: string; batchId?: string; batchNodes?: string[]; batchProgress?: { completed: number; total: number } };
 export type RunTaskDetails = Partial<Omit<RunTask, "startedAt" | "kind">>;
 export type RunOutcome = { error?: string; cancelled?: boolean };
 export type RunCompletion = RunTask & { id: string; finishedAt: number; status: "succeeded" | "failed"; viewed: boolean };
@@ -82,6 +83,7 @@ export function beginTask(id: string, kind: string, details: RunTaskDetails = {}
   ctrls.get(id)?.abort();
   const ctrl = new AbortController();
   ctrls.set(id, ctrl);
+  bindAgentMediaPromptSignal(id, ctrl.signal);
   // undefined 的可选字段不能抹掉桥接器解析出的归属与编辑器。
   const defined = Object.fromEntries(Object.entries(details).filter(([, value]) => value !== undefined));
   const context = {...resolveContext(id, kind, details), ...defined};

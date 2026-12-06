@@ -2,8 +2,13 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {mkdir,writeFile} from 'node:fs/promises';
+import {readFileSync} from 'node:fs';
 import {resolve,join} from 'node:path';
-const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
+const require=createRequire(import.meta.url),ts=require('typescript'),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
+// 只接入真实纯尺寸校验，配字编码和像素读取继续在本测试中拒绝。
+const pixelsFile='src/core/imagePixels.ts',pixelsAst=ts.createSourceFile(pixelsFile,readFileSync(pixelsFile,'utf8'),ts.ScriptTarget.Latest,true);
+const sizeGuard=pixelsAst.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text==='checkImageSize');assert.ok(sizeGuard,'使用真实纯尺寸校验声明');
+const sizeGuardCode=ts.transpileModule(sizeGuard.getText(pixelsAst),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
 const evidence=resolve(process.env.MOMO_QA_EVIDENCE??'docs/qa/p19/multi/human');await mkdir(evidence,{recursive:true});
 const fixture=globalThis.__agentMultiHuman={run:null,board:null,upstream:{texts:[],images:[]},detects:0,creates:0,paid:0,decisions:0,appends:0,batches:0,changes:[],edits:0};
 const mocks={
@@ -16,7 +21,7 @@ const mocks={
  export const editQuickElements=(j,patch)=>{f().edits++;return save({...j,...patch,revision:j.revision+1});};export const latestQuickElements=j=>node(j.sourceNodeId).data.quickElementJob;
  export const runQuickElements=()=>{f().paid++;throw Error('人工步骤不得生成')};export const quoteQuickElements=runQuickElements;`,
  '../partsAssembly':`export const preparePartsAssembly=()=>{throw Error('人工步骤不得组装')};export const assembleParts=preparePartsAssembly;export const exportPartsBytes=preparePartsAssembly;`,
- '../imagePixels':`export const readImagePixels=()=>{throw Error('人工步骤不检查生成像素')};export const rasterizeImageBytes=()=>{throw Error('人工步骤不得上传或转换图片')};`,
+ '../imagePixels':`${sizeGuardCode}export const canvasPng=()=>{throw Error('人工步骤不得编码配字像素')};export const readImagePixels=()=>{throw Error('人工步骤不检查生成像素')};export const rasterizeImageBytes=()=>{throw Error('人工步骤不得上传或转换图片')};`,
  '../stitchCanvas':`export const stitchVertical=()=>{throw Error('人工步骤不拼接图片')};`,
 };
 const root=resolve('src/core/agentRuntime'),byPath=new Map(Object.entries(mocks).map(([key,value])=>[resolve(root,key).replace(/\.tsx?$/,''),value]));

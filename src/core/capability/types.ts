@@ -23,6 +23,8 @@ export type CallerCtx = {
   /** 本轮开始时冻结的画布与选区；不得在等待期间改用新活动画布。 */
   boardId?: string;
   selectedNodeIds?: string[];
+  /** 助手私有的本轮附件快照；模型不能通过参数伪造来源。 */
+  assistantTurn?: { conversationId: string; messageId: string; userMessageId: string; images: string[] };
   /** 取消信号（复用 runControl 的停止通道） */
   signal?: AbortSignal;
 };
@@ -69,6 +71,8 @@ export type CapabilityDef<A = Record<string, unknown>, R = CapabilityResult> = {
   title: string;
   /** 一句话说明（进 Agent 的 tool 目录与系统提示） */
   description: string;
+  /** 普通对话的工具索引用途，最多 16 字。 */
+  brief?: string;
   risk: CapabilityRisk;
   /** 可选发现元数据，不改变既有执行策略或历史记录。 */
   meta?: CapabilityMeta;
@@ -95,7 +99,7 @@ export type CapabilityDef<A = Record<string, unknown>, R = CapabilityResult> = {
   /** 确认策略（read → none；write → proposal；spend → inline/immediate 由通道决定） */
   confirm: (channel: CapabilityChannel, args: A, ctx?: CallerCtx) => ConfirmPolicy;
   /** 扣费预估（risk=spend 必填；进统一预算闸） */
-  estimate?: (args: A, ctx?: CallerCtx) => { cost: number; label: string } | null;
+  estimate?: (args: A, ctx?: CallerCtx) => { cost: number; label: string; billing?: "subscription" | "test" } | null;
   /** 幂等键（写/扣费类必填）：同键重复调用直接返回上次结果，防重放 */
   idemKey?: (args: A, ctx?: CallerCtx) => string;
   /** 实际执行（已过闸门与确认） */

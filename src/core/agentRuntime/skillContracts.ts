@@ -157,7 +157,7 @@ export function validateAgentSkillContract(snapshot: AgentSkillScopeSnapshot, co
   requireValue(snapshot.artifact === contract.kind, "快照artifact与当前合同不一致");
   requireValue(snapshot.skills.length === selectedIds.length && snapshot.skills.every((entry, index) => entry.skillId === selectedIds[index]), "快照与任务选中ID集合/顺序不一致");
   if (contract.kind === "text" && contract.instruction !== snapshot.selectionInstruction) {
-    const ordinaryRework = contract.instruction.startsWith(snapshot.selectionInstruction + "\n本轮局部修改（优先于原要求中的冲突部分）：");
+    const ordinaryRework = ["\n修改：", "\n本轮局部修改（优先于原要求中的冲突部分）："].some(marker => contract.instruction.startsWith(snapshot.selectionInstruction + marker));
     const repair = contract.repair;
     const fieldRework = !!repair && typeof repair.sourceAttemptId === "string" && repair.sourceAttemptId.length > 0 && repair.sourceAttemptId.length <= 160 &&
       Array.isArray(repair.editableFields) && repair.editableFields.length > 0 && repair.editableFields.every(field => typeof field === "string" && field.length > 0) &&

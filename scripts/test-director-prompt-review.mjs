@@ -44,6 +44,7 @@ for(const [path,names] of Object.entries({
 mocks['./designSkillContracts']+='export const AGENT_DESIGN_SKILL_PRIORITY=[];';
 mocks['../canvasTask/textContract']+='export const AGENT_TEXT_LABELS={};';
 mocks['../utils']+='export const isTauri=false;';
+mocks['../utils']+='export {dataUrlToBytes} from '+JSON.stringify(resolve(sourceRoot,'src/core/utils.ts').replaceAll('\\','/'))+';';
 mocks['../services/comfy']+='export const effectiveParams=()=>{throw Error("不应调用Comfy参数")};';
 mocks['../canvasTask/runnerPolicy']+='export class CanvasRunnerPolicy {constructor(){throw Error("不应创建生成执行器")}};';
 mocks['./rework']='export const agentComfyPromptState=()=>{throw Error("不应返工生成")};';
@@ -67,7 +68,7 @@ function bind(){segment().agentSource={runId:'run',taskId:'task',pending:false};
 async function test(name,run){try{reset();await run();passed++;console.log('PASS '+name);}catch(error){failures.push({name,error:error.stack});console.log('FAIL '+name+': '+error.message);}}
 try{
  const entries=['src/core/studio/assistantPromptReview.ts','src/core/studio/agentGateway.ts','src/core/agentRuntime/directorBridge.ts','src/core/agentRuntime/content.ts'];
- const bundled=await build({stdin:{contents:entries.map(p=>`export * from ${JSON.stringify(resolve(sourceRoot,p))};`).join('\n'),resolveDir:sourceRoot,loader:'js'},bundle:true,platform:'node',format:'cjs',write:false,nodePaths:[resolve(dependencyRoot,'node_modules')],plugins:[{name:'仅隔离IO边界',setup(b){b.onResolve({filter:/.*/},a=>{if(Object.hasOwn(mocks,a.path))return{path:a.path,namespace:'test-host'};});b.onLoad({filter:/.*/,namespace:'test-host'},a=>({contents:mocks[a.path],loader:'js'}));}}]});
+ const bundled=await build({stdin:{contents:entries.map(p=>`export * from ${JSON.stringify(resolve(sourceRoot,p))};`).join('\n'),resolveDir:sourceRoot,loader:'js'},bundle:true,platform:'node',format:'cjs',write:false,nodePaths:[resolve(dependencyRoot,'node_modules')],plugins:[{name:'仅隔离IO边界',setup(b){b.onResolve({filter:/.*/},a=>{if(Object.hasOwn(mocks,a.path))return{path:a.path,namespace:'test-host'};});b.onLoad({filter:/.*/,namespace:'test-host'},a=>({contents:mocks[a.path],loader:'js',resolveDir:sourceRoot}));}}]});
  const file=join(directory,'review.cjs');await writeFile(file,bundled.outputFiles[0].contents);api=require(file);
  await test('完整差异一次确认，原字段写入并确认落盘',async()=>{const data=submit(),oldTakes=stable(segment().takes);const r=await api.reviewAssistantPromptProposal(data,context());assert.equal(r.status,'applied');assert.equal(q.asks.length,1);assert.ok(q.asks[0].text.includes(source)&&q.asks[0].text.includes(after));assert.equal(q.patchCount,1);assert.equal(q.flushes,1);assert.equal(proposal(data).status,'applied');assert.equal(q.saved.scenes[0].segments[1].promptOverride,after);assert.equal(q.project.scenes[0].segments[0].promptOverride,'第一段不改');assert.equal(stable(segment().takes),oldTakes);});
  await test('原保存意图落盘前不patch，等待期间改提案立即拒绝',async()=>{const data=submit();q.onProposalSave=v=>{if(v.proposals.some(p=>p.promptSaveState==='saving'))api.useAgentProposals.setState(s=>({proposals:s.proposals.map(p=>({...p,after:p.after+'用户后改'}))}));};await assert.rejects(api.reviewAssistantPromptProposal(data,context()),/变化/);assert.equal(q.patchCount,0);});

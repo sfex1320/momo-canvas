@@ -1,3 +1,4 @@
+import { normalizeAgentComfyTextInputs } from '../agentRuntime/mediaPromptExecution';
 import { isComfyDisplayOnlyNode } from "../comfyFrontendKinds";
 import { prepareQwenImageInputs, syncQwenImageMode } from "../comfyQwenInputs";
 import { randomComfySeed, comfySubmitError } from "./comfyValidation";
@@ -1273,6 +1274,7 @@ export async function runComfyTemplate(
     resolution?: { aspect?: string; mp?: number; width?: number; height?: number };
   } = {},
 ): Promise<ComfyRunResult> {
+  opts = normalizeAgentComfyTextInputs(opts);
   opts.signal?.throwIfAborted();
   const base = normalizeHost(host);
   if (!base) throw new Error("请先在「设置 → ComfyUI」中填写服务地址");

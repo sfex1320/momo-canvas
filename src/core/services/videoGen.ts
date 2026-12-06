@@ -1,3 +1,4 @@
+import { normalizeAgentMediaRequest } from '../agentRuntime/mediaPromptExecution';
 /**
  * 视频模型服务 — 三种主流 API 风格适配（提交任务 → 轮询结果）
  *  - zhipu       智谱 CogVideoX：POST /videos/generations → GET /async-result/{id}
@@ -283,6 +284,11 @@ export function buildOpenAiVideoBody(req: VideoGenReq, model: string, family: st
 }
 
 export async function generateVideo(card: ModelCard, req: VideoGenReq): Promise<string> {
+  if (card.protocol === 'mock' || card.id === 'momo-test') {
+    if (import.meta.env?.DEV) return (await import('../dev/mockMedia')).generateMockVideo(card, normalizeAgentMediaRequest(req));
+    throw Error('测试服务商只在开发版可用，请换一个模型');
+  }
+  req = normalizeAgentMediaRequest(req);
   if(req.submitGuard){assertRemoteProtocol(card,'video');req={...req,refImages:req.refImages?.slice(),[REMOTE_SOURCE]:req[REMOTE_SOURCE]??remoteInputs(req,'video')};}
   const assignmentIssue=modelAssignmentIssue("video",card.model);if(assignmentIssue)throw new Error(assignmentIssue);
   if (!card.baseUrl || !card.model) throw new Error(`模型「${card.name}」缺少 Base URL 或模型名称`);
@@ -422,6 +428,7 @@ export async function generateVideo(card: ModelCard, req: VideoGenReq): Promise<
 }
 async function videoSubmit(card:ModelCard,req:VideoGenReq,url:string,init:RequestInit){const dispatchGuard=req.submitGuard?await remoteRequestGuard(card,'video',req,url,init):undefined;return xfetch(url,init,{ providerId: card.id, ...(dispatchGuard?{dispatchGuard}:undefined) });}
 export async function prepareRemoteVideoSubmission(card:ModelCard,req:VideoGenReq,assertCurrent:()=>void):Promise<RemotePreparedSubmission<string>>{
+ req = normalizeAgentMediaRequest(req);
  card=structuredClone(card);assertRemoteProtocol(card,'video');assertCurrent();req.signal?.throwIfAborted();
  let frozen:VideoGenReq={...req,refImages:req.refImages?.slice()};
  if(card.protocol==='custom:preset-apimart-video'&&req.lastFrame){

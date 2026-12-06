@@ -1,4 +1,4 @@
-const { completeAgentMockExports } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
+const { completeAgentMockExports, withAgentReactMock } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 // 实际boot8记录、真实Feed组件和真实待决/typed proof谓词；React宿主及原生执行端口受控。
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
@@ -28,12 +28,15 @@ const ports = {
   '../../core/codexBridge': 'export const codexOriginalTasks=async()=>{throw Error("禁止读取回执")};',
   '../../core/agentRuntime/runtime': 'export const recoverAgentCodexTask=async()=>{throw Error("禁止恢复")};const q=globalThis.__feedKnownPreflight;export const allowAgentUnknownCost=async()=>{q.calls.push("cost");};export const answerAgentGoal=async()=>{throw Error("不得代答")};export const retryAgentGoalPlanning=()=>{throw Error("本用例不允许重新规划")};export const stopAgentRun=async()=>{throw Error("不得停止")};',
   '../../core/agentRuntime/canvasBridge': 'const q=globalThis.__feedKnownPreflight;export const materializeAgentCanvasRun=async()=>q.calls.push("materialize");export const executeAgentCanvasRun=async()=>q.calls.push("generic-execute");',
-  '../../core/agentRuntime/goalSupervisorHost': 'const q=globalThis.__feedKnownPreflight;export const resumeAgentPersistentGoal=async id=>q.calls.push({action:"resume",id});export const continueAgentGoalSupervision=async()=>q.calls.push("continue");export const answerAgentPersistentGoal=async()=>{throw Error("不得代答")};',
+  '../../core/agentRuntime/goalSupervisorHost': 'const q=globalThis.__feedKnownPreflight;export const isAgentGoalSupervisionRunning=()=>false;export const resumeAgentPersistentGoal=async id=>q.calls.push({action:"resume",id});export const continueAgentGoalSupervision=async()=>q.calls.push("continue");export const answerAgentPersistentGoal=async()=>{throw Error("不得代答")};',
   '../../core/agentRuntime/models': 'export const safeAgentText=(v,n=60000)=>String(v).slice(0,n);',
   '../../core/agentRuntime/designVariantRework': 'export const agentDesignDeliveryPending=()=>false;',
   '../../core/agentRuntime/designDelivery': 'export const renderAgentDesignDeliveries=async()=>{throw Error("本检查不执行设计交付")};',
   '../../ui/icons': 'export const IcLoading=()=>null;',
 };
+// 原继续/恢复用例未授权提额；新写入端口只允许链接，调用依然拒绝。
+ports.react = withAgentReactMock(ports.react);
+ports['../../core/agentRuntime/runtime'] += 'export const decideAgentRunCallLimit=async()=>{throw Error("本继续专项禁止变更请求次数")};';
 const transactions = [
   ['assetReplacement', 'hasPendingAgentAssetReplacement'], ['inputRebind', 'hasPendingAgentInputRebind'],
   ['seedUpdate', 'hasPendingAgentSeedUpdate'], ['imageSizeUpdate', 'hasPendingAgentImageSizeUpdate'],

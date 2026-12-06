@@ -115,15 +115,17 @@ const mediaScopes=new Map<string,MediaScope>();
 function mediaBoard(id:string){const s=useBoard.getState(),bid=mediaScopes.get(id)?.boardId;return bid&&bid!==s.activeId?{...s,...s.boards[bid]}:s;}
 function assertMediaCurrent(id:string){const scope=mediaScopes.get(id);if(!scope)return;scope.signal.throwIfAborted();const board=mediaBoard(id),node=board.nodes?.find(n=>n.id===id);if(!node||nodeMainImage(node,board.nodes,board.edges)!==scope.src)throw new DOMException('原图已变化，旧结果未写回','AbortError');}
 function mediaRequest(id:string){assertMediaCurrent(id);return {signal:mediaScopes.get(id)?.signal};}
-async function mediaCommand(id:string,label:string,view:string|undefined,fn:()=>Promise<void>,fallbackMode?:"crop"|"gridsplit"){
+async function mediaCommand(id:string,label:string,view:string|undefined,fn:()=>Promise<void>,fallbackMode?:"crop"|"gridsplit",externalSignal?:AbortSignal){
+ externalSignal?.throwIfAborted();
  if(mediaScopes.has(id)||taskSignal(id))return;
  const s=useBoard.getState(),node=s.nodes.find(n=>n.id===id),src=nodeMainImage(node);if(!src)return;const previousStatus=node?.data.status??"idle";
  const mode=useUi.getState().mediaEdit?.nodeId===id?useUi.getState().mediaEdit?.mode:fallbackMode;
  const signal=beginTask('media:'+id,label,{nodeId:id,boardId:s.activeId,editor:mode?'media':view?'edit':undefined,mediaMode:mode,editView:view});
+ const cancel=()=>abortNode('media:'+id);externalSignal?.addEventListener('abort',cancel,{once:true});
  mediaScopes.set(id,{boardId:s.activeId,src,signal});
  const unsubscribe=useBoard.subscribe(()=>{if(mediaScopes.get(id)?.written)return;try{assertMediaCurrent(id);}catch{const c=taskSignal('media:'+id);if(c===signal)abortNode('media:'+id);}});
  let failure:string|undefined;
- try{await fn();}catch(error){failure=errMsg(error);throw error;}finally{unsubscribe();const board=mediaBoard(id),current=board.nodes?.find(n=>n.id===id);if(signal.aborted){if(current&&nodeMainImage(current,board.nodes,board.edges)===src&&current.data.status==='running')useBoard.getState().updateData(id,{status:previousStatus,error:undefined},{boardId:s.activeId,result:true});}mediaScopes.delete(id);endTask('media:'+id,signal,{error:failure||(current?.data.status==='error'?String(current.data.error||'编辑失败'):undefined)});}
+ try{await fn();}catch(error){failure=errMsg(error);throw error;}finally{externalSignal?.removeEventListener('abort',cancel);unsubscribe();const board=mediaBoard(id),current=board.nodes?.find(n=>n.id===id);if(signal.aborted){if(current&&nodeMainImage(current,board.nodes,board.edges)===src&&current.data.status==='running')useBoard.getState().updateData(id,{status:previousStatus,error:undefined},{boardId:s.activeId,result:true});}mediaScopes.delete(id);endTask('media:'+id,signal,{error:failure||(current?.data.status==='error'?String(current.data.error||'编辑失败'):undefined)});}
 }
 
 /* ---------- 标记：透明标记层与原图合成 → 就地写回，不产生新节点 ---------- */
@@ -379,7 +381,7 @@ export function storyboardToNormalGroup(gid: string) {
 /* ---------- AI 模板（LibTV「九宫格 ▾」式玩法菜单）：选中即在下游铺生成节点，不自动跑 ---------- */
 
 /** 按模板铺一个下游生成节点：参考图经 spawnEdit 连线自动带入；场景描述与画幅画质都在节点上自己调 */
-export function spawnAiPresetNode(srcId: string, preset: AiPreset, scene: string): string | undefined {
+export function spawnAiPresetNode(srcId: string, preset: AiPreset, scene: string, modelId?: string): string | undefined {
   const s = useBoard.getState();
   const before = new Set(s.nodes.map((n) => n.id));
   s.spawnEdit(srcId, "imageGen");
@@ -388,11 +390,11 @@ export function spawnAiPresetNode(srcId: string, preset: AiPreset, scene: string
   if (!nid) return;
   let family = "generic";
   try {
-    family = imageFamily(resolveModelCard("image", undefined));
+    family = imageFamily(resolveModelCard("image", modelId));
   } catch {
     /* 未配模型：按通用家族写尺寸，生成时自会给中文报错 */
   }
-  const patch: Record<string, unknown> = { count: 1, parallel: 1, status: "idle", error: undefined };
+  const patch: Record<string, unknown> = { modelId, count: 1, parallel: 1, lang: "zh", outputFormat: undefined, gifFrameCount: undefined, gifFrameMs: undefined, background: undefined, status: "idle", error: undefined };
   if (preset.kind === "grid" && preset.gridPresetId) {
     const gp = presetById(preset.gridPresetId);
     if (gp) {
@@ -656,4 +658,4 @@ export async function applyCropToNewNode(srcId:string,rect:{x:number;y:number;w:
 
 export async function applyGridSplitFractional(srcId:string,xs:number[],ys:number[]){await mediaCommand(srcId,"宫格切分",undefined,()=>applyGridSplitFractionalInner(srcId,xs,ys),"gridsplit");}
 
-export async function createStoryboardGroup(srcId:string,picked:string[],xs:number[],ys:number[]){await mediaCommand(srcId,"宫格拆组",undefined,()=>createStoryboardGroupInner(srcId,picked,xs,ys),"gridsplit");}
+export async function createStoryboardGroup(srcId:string,picked:string[],xs:number[],ys:number[],signal?:AbortSignal){await mediaCommand(srcId,"宫格拆组",undefined,()=>createStoryboardGroupInner(srcId,picked,xs,ys),"gridsplit",signal);}

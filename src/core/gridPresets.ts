@@ -8,6 +8,8 @@
  * 与 LibTV 一致；竖屏短视频选 9:16）。预设里存 16:9 基准宽高，其他画幅由 gridDims 换算。
  */
 import type { GridAspect, ImageGenData } from "./types";
+import { normalizeGptImageSize } from "./modelMeta";
+import { buildStickerPrompt, isStickerPreset, STICKER_EXPRESSIONS } from "./stickerPresets";
 
 export type GridPreset = {
   id: string;
@@ -88,6 +90,14 @@ export const GRID_PRESETS: GridPreset[] = [
     cells: [],
     coherence: `The 25 cells read row by row as consecutive storyboard frames of one continuous scene, from beginning through middle to end. Same characters, location and art style in every cell; the action flows naturally from one cell to the next, and camera framing may vary shot to shot like a real storyboard.`,
   },
+  ...([3, 4] as const).map((n): GridPreset => ({
+    id: `sticker${n * n}`,
+    label: `表情包 · ${n * n} 个`,
+    desc: `以参考照片为同一角色，生成${n * n}个不同表情，之后可拆成透明图片`,
+    n, w: 2048, h: 2048, resolution: "2K",
+    cells: STICKER_EXPRESSIONS.slice(0, n * n).map(item => item.description),
+    coherence: "Same character, outfit palette and cartoon art style in every cell; no text, grid lines or borders.",
+  })),
 ];
 
 export function presetById(id: string | undefined): GridPreset | undefined {
@@ -96,6 +106,7 @@ export function presetById(id: string | undefined): GridPreset | undefined {
 
 /** 预设基准（16:9）按目标画幅换算整图尺寸：竖屏翻转、方形面积守恒取 64 倍数 */
 export function gridDims(preset: GridPreset, aspect: GridAspect): { w: number; h: number } {
+  if (isStickerPreset(preset.id)) return { w: 2048, h: 2048 };
   if (aspect === "9:16") return { w: preset.h, h: preset.w };
   if (aspect === "1:1") {
     const side = Math.max(64, Math.round(Math.sqrt(preset.w * preset.h) / 64) * 64);
@@ -106,6 +117,7 @@ export function gridDims(preset: GridPreset, aspect: GridAspect): { w: number; h
 
 /** 组装抽卡提示词：整图网格约束 + 画幅构图 + 用户场景 + 逐格分工 + 连贯性要求；n 可覆盖模板默认（宫格节点自定义行列时用，逐格分工仅在 n 与模板一致时下发） */
 export function buildGridPrompt(preset: GridPreset, userDesc: string, aspect: GridAspect, n = preset.n): string {
+  if (isStickerPreset(preset.id)) return buildStickerPrompt(preset.n, userDesc, undefined, 'key');
   const total = n * n;
   const aspectLine =
     aspect === "9:16"
@@ -133,6 +145,11 @@ export function gridSizePatch(
   family: string,
   aspect: GridAspect,
 ): Pick<ImageGenData, "width" | "height" | "size" | "aspect" | "resolution"> {
+  if (isStickerPreset(preset.id)) {
+    if (family === "banana") return { width: undefined, height: undefined, size: "default", aspect: "1:1", resolution: "2K" };
+    const d = family === "gpt" ? normalizeGptImageSize(2048, 2048) : gridDims(preset, "1:1");
+    return { width: d.w, height: d.h, size: "default", aspect: undefined, resolution: undefined };
+  }
   if (family === "banana") {
     return { width: undefined, height: undefined, size: "default", aspect, resolution: preset.resolution };
   }

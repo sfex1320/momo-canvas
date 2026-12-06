@@ -1,3 +1,4 @@
+import { normalizeAgentMediaRequest } from '../agentRuntime/mediaPromptExecution';
 import { requireImageCount } from "../imageCount";
 import { agentImageDispatch, type AgentImageDispatch } from './imageRequestDispatch';
 import { prepareImageUpload } from '../imageUpload';
@@ -12,8 +13,9 @@ import type { CustomProtocol, ImageResultDiagnostic, ImageRequestTiming, ModelCa
 import { xfetch, trimBase, readErrorBody, bodyTooLargeHint } from "./http";
 import { extractResultStrings, resolveCustomProto, runCustomFlow, render } from "./customProto";
 import { dataUrlToBlob, toDataUrl } from "../utils";
-import { gptSize, grsaiGptRoute, imageFamily, normalizeGptImageSize, isGptImageModel, transparentBackgroundSupport } from "../modelMeta";
+import { gptSize, grsaiGptRoute, imageFamily, normalizeGptImageSize, isGptImageModel, transparentBackgroundSupport, imageNegativeSupport, imageSeedSupport } from "../modelMeta";
 import { compactError } from "../errorText";
+import { createImageRequestError, getImageRequestRejection } from "../imageRequestOutcome";
 import { imageDims } from '../imageInfo';
 import { resolveImageSize } from '../imageAutoSize';
 import {remoteRequestGuard,remoteInputs,REMOTE_SOURCE,REMOTE_PREPARATION,captureRemote,assertRemotePreset,assertRemoteProtocol,reportRemoteJob,reportRemoteTerminal,type RemoteSubmitHooks,type RemotePreparedSubmission,type RemoteInput} from './remoteSubmitGuard';
@@ -44,6 +46,8 @@ export type ImageGenReq = {
   upload?: ImageUploadCfg;
   operation?: "generate" | "edit";
   prompt: string;
+  /** 宫格模板标识，开发样图按同一规格绘制。 */
+  gridPresetId?: string;
   size?: string;
   n?: number;
   refImages?: string[]; // dataURL
@@ -68,7 +72,7 @@ export type ImageGenReq = {
   onResultNotice?: (notice: string) => void;
   /** GPT Image：背景（transparent = 输出透明 PNG） */
   background?: string;
-  /** 随机种子：锁定后可复现（仅支持的家族/中转站生效，不支持的会被忽略） */
+  /** 随机种子：仅支持的模型/中转站发送，不支持时在结果说明。 */
   seed?: number;
   /** 负向提示词：不想出现的内容 */
   negative?: string;
@@ -259,7 +263,7 @@ function openAIImageError(label: string, status: number, body: string, req: Imag
       ? `动图的 ${req.gifFrameCount ?? 9} 帧要拼成一张总图，当前单帧 ${size.replace(/x/i, '×')} 放不下（长边不能超过 3840）。请改用『自动』单帧尺寸、把单帧调到 512×512 左右，或减少帧数。`
       : '';
   const details = [param && `param=${param}`, code && `code=${code}`].filter(Boolean).join(' · ');
-  return Error(compactError(`${label}（${status}${reason}）：${details ? `[${details}] ` : ''}${help}${permission}${message}`));
+  return createImageRequestError(status, body, compactError(`${label}（${status}${reason}）：${details ? `[${details}] ` : ''}${help}${permission}${message}`));
 }
 
 async function genOpenAI(card: ModelCard, req: ImageGenReq): Promise<string[]> {
@@ -294,8 +298,8 @@ async function genOpenAI(card: ModelCard, req: ImageGenReq): Promise<string[]> {
     if (req.background) fd.append("background", req.background);
     if (req.background === "transparent") fd.append("output_format", "png");
     for (const [key, value] of Object.entries(outputOptions)) fd.set(key, String(value));
-    if (req.seed !== undefined && Number.isFinite(req.seed)) fd.append("seed", String(Math.round(req.seed)));
-    if (req.negative) fd.append("negative_prompt", req.negative);
+    if (imageSeedSupport(card).supported && req.seed !== undefined && Number.isFinite(req.seed)) fd.append("seed", String(Math.round(req.seed)));
+    if (imageNegativeSupport(card).supported && req.negative) fd.append("negative_prompt", req.negative);
     if (req.mask) fd.append("mask", dataUrlToBlob(req.mask), "mask.png");
     if (req.markup) fd.append("markup", dataUrlToBlob(req.markup), "markup.png");
     refs.forEach((img, i) => {
@@ -311,7 +315,8 @@ async function genOpenAI(card: ModelCard, req: ImageGenReq): Promise<string[]> {
       // 413 = 参考图（multipart）超过网关体积上限（nginx 默认 1MB）：直说原因，别让用户对着裸 HTML 猜
       if (resp.status === 413) {
         const bytes = refs.reduce((n, d) => n + Math.floor((d.length - d.indexOf(",") - 1) * 0.75), 0);
-        throw new Error(bodyTooLargeHint(`参考图共 ${refs.length} 张、约 ${(bytes / 1024 / 1024).toFixed(1)} MB`));
+        const body = await timedBody(req, resp, () => resp.text().catch(() => ''));
+        throw createImageRequestError(resp.status, body, bodyTooLargeHint(`参考图共 ${refs.length} 张、约 ${(bytes / 1024 / 1024).toFixed(1)} MB`));
       }
       throw openAIImageError('图生图请求失败', resp.status, await timedBody(req, resp, () => resp.text().catch(() => '')), req, size);
     }
@@ -324,10 +329,9 @@ async function genOpenAI(card: ModelCard, req: ImageGenReq): Promise<string[]> {
   if (req.background) body.background = req.background;
   if (req.background === "transparent") body.output_format = "png";
   Object.assign(body, outputOptions);
-  // 随机种子 / 负向提示词：seedream/flux/qwen/万相 等家族与多数中转站支持；
-  // 不支持的会忽略未知字段，发了也无害
-  if (req.seed !== undefined && Number.isFinite(req.seed)) body.seed = Math.round(req.seed);
-  if (req.negative) body.negative_prompt = req.negative;
+  // 严格接口会拒绝未知字段；发送范围与面板使用同一模型能力判断。
+  if (imageSeedSupport(card).supported && req.seed !== undefined && Number.isFinite(req.seed)) body.seed = Math.round(req.seed);
+  if (imageNegativeSupport(card).supported && req.negative) body.negative_prompt = req.negative;
   const formatKey = JSON.stringify([base, card.model]);
   const withResponseFormat = !isGptImageModel(card.model) && !rejectedResponseFormats.has(formatKey);
   let resp = await imageSubmit(card,req,`${base}/images/generations`, {
@@ -353,7 +357,7 @@ async function genOpenAI(card: ModelCard, req: ImageGenReq): Promise<string[]> {
     errorBody = undefined;
   }
   if (!resp.ok) {
-    if (resp.status === 413) throw new Error(bodyTooLargeHint());
+    if (resp.status === 413) throw createImageRequestError(resp.status, errorBody ?? await timedBody(req, resp, () => resp.text().catch(() => '')), bodyTooLargeHint());
     throw openAIImageError('生图请求失败', resp.status, errorBody ?? await timedBody(req, resp, () => resp.text().catch(() => '')), req, size);
   }
   return parseImageResponse(resp, { base, headers, signal: req.signal,card,req });
@@ -498,6 +502,17 @@ async function genCustom(card: ModelCard, req: ImageGenReq): Promise<string[]> {
 }
 
 async function prepareImageRequest(card:ModelCard,req:ImageGenReq,assertCurrent:()=>void){
+  req = normalizeAgentMediaRequest(req);
+  // 只改本次发送副本，保留节点参数；初始计划与总控追加任务均经过这里。
+  if (!imageNegativeSupport(card).supported) {
+    const negative = req.negative?.trim();
+    req = { ...req, negative: undefined, ...(negative ? { prompt: req.prompt.trimEnd() + "\n" + (/[\u3400-\u9fff]/.test(req.prompt) ? "画面中不要出现：" : "Avoid: ") + negative.replace(/\s*\r?\n\s*/g, "；") } : {}) };
+    if (negative) req.onResultNotice?.("该模型不支持反向提示词，已并入提示词");
+  }
+  if (!imageSeedSupport(card).supported) {
+    if (req.seed !== undefined) req.onResultNotice?.("该模型不支持种子，未发送");
+    req = { ...req, seed: undefined };
+  }
   const effective = filterGptImageOptions(card, req);
   req = effective.request;
   gptImageOutputOptions(card, req);
@@ -569,9 +584,14 @@ async function imageSubmit(card:ModelCard,req:ImageGenReq,url:string,init:Reques
   try { return await xfetch(url,init,{timeoutMs:req.timeoutMs??600_000,providerId:card.id,...(countedGuard?{dispatchGuard:countedGuard}:{})}); }
   finally { if (timing) timing.requestMs += performance.now() - start; }
 }
-export async function generateImage(card:ModelCard,req:ImageGenReq):Promise<string[]>{card=grsaiGptRoute(card);const prepared=await prepareImageRequest(card,req,()=>{req.signal?.throwIfAborted();req.submitGuard?.assertCurrent(req.submitGuard.expected!);});try { return await generatePreparedImage(card, prepared); } catch (error) {
+export async function generateImage(card:ModelCard,req:ImageGenReq):Promise<string[]>{
+  if (card.protocol === 'mock' || card.id === 'momo-test') {
+    if (import.meta.env?.DEV) return (await import('../dev/mockMedia')).generateMockImage(card, normalizeAgentMediaRequest(req));
+    throw Error('测试服务商只在开发版可用，请换一个模型');
+  }
+  card=grsaiGptRoute(card);const prepared=await prepareImageRequest(card,req,()=>{req.signal?.throwIfAborted();req.submitGuard?.assertCurrent(req.submitGuard.expected!);});try { return await generatePreparedImage(card, prepared); } catch (error) {
   // 回执保存失败保守保留原submitted；不能清空它或重投生成。
-  try { await prepared[AGENT_IMAGE_DISPATCH]?.fail(req.signal?.aborted ? 'canceled' : 'request-error'); } catch { /* 原账本留待冷恢复/核对。 */ }
+  try { await prepared[AGENT_IMAGE_DISPATCH]?.fail(getImageRequestRejection(error) ? 'provider-rejected' : req.signal?.aborted ? 'canceled' : 'request-error', error); } catch { /* 原账本留待冷恢复/核对。 */ }
   throw error;
 }}
 export async function prepareRemoteImageSubmission(card:ModelCard,req:ImageGenReq,assertCurrent:()=>void):Promise<RemotePreparedSubmission<string[]>>{

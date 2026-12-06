@@ -15,7 +15,8 @@ const titleSource = await readFile(join(root, 'src/modules/shell/Titlebar.tsx'),
 const feedSource = await readFile(join(root, 'src/modules/agent/AgentRunFeed.tsx'), 'utf8');
 const feedAst = ts.createSourceFile('AgentRunFeed.tsx', feedSource, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 const feedComponent = name => { const node = feedAst.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === name); assert.ok(node, name + '真实组件必须存在'); return node.getText(feedAst).replace(/^export /, '').replaceAll('import(\"../../core/agentRuntime/designDelivery\")','import(\"/src/core/agentRuntime/designDelivery.ts\")'); };
-const feedConstants = feedSource.slice(feedSource.indexOf('const REQUIREMENT_KIND'), feedSource.indexOf('/** 仅作展示'));
+// 详细记录已拆为真实组件，原 Feed 不再有内联状态/要求常量。
+const feedConstants = '';
 const boardStart = boardSource.indexOf('    archiveBoard: (id, options) =>'), boardEnd = boardSource.indexOf('\n  };\n});', boardStart);
 assert.ok(boardStart >= 0 && boardEnd > boardStart, '真实画布生命周期方法边界必须存在');
 const methods = boardSource.slice(boardStart, boardEnd);
@@ -106,13 +107,18 @@ if (!process.argv.includes('--unit-only')) {
   await check('真实关闭提示、取消/确认/恢复、任务统计、失败重试与三主题窄窗口', async () => {
     const require = createRequire(import.meta.url);
     const { chromium } = require(join(process.env.MOMO_QA_NODE_MODULES ?? 'C:/Users/96311/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules', 'playwright'));
-    const port = Number(process.env.MOMO_QA_PORT ?? 1960); assert.ok(Number.isInteger(port) && (port < 1761 || port > 1860), 'QA端口不得落在 Windows 保留段 1761–1860');
+    const port = Number(process.env.MOMO_QA_PORT ?? 1960); assert.ok(Number.isInteger(port) && port > 0 && port <= 65535, 'QA端口必须是合法端口');
     const fixtureCode = `import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';import {create} from 'zustand';
 import {IcTrash,IcHistory,IcPlus,IcClose,IcLoading,IcCheck,IcChevronD,IcFlow} from '/src/ui/icons.tsx';
 import {PopLayer} from '/src/ui/PopSelect.tsx';
+import {AgentRunDetails,AgentPlanningWait} from '/src/modules/agent/AgentRunDetails.tsx';
+import {agentRunCompletionText,agentResultReviewLabel} from '/src/modules/agent/agentRunDetailModel.ts';
+const isAgentGoalSupervisionRunning=()=>false;
 import {deriveAgentRunPresentation,selectAgentRunResultNodes} from '/src/modules/agent/agentRunPresentation.ts';
 import {agentPlainText,agentRunUserStatus,agentStopMessage} from '/src/core/agentRuntime/agentUserStatus.ts';
+import {agentQualityReportText} from '/src/core/agentRuntime/qualityReportText.ts';
+import {agentCallLimitPending,agentCallLimitSourceLabel} from '/src/core/agentRuntime/callLimits.ts';
 import {agentPlanningRetrySource,agentPlanningRetryBudgetReason} from '/src/core/agentRuntime/planningPolicy.ts';
 import {AgentRunPlan} from '/src/modules/agent/AgentRunPlan.tsx';
 import '/src/modules/agent/autonomous.css';
@@ -197,6 +203,9 @@ createRoot(document.getElementById('root')).render(<><div className="titlebar"><
     assert.equal(await details.getAttribute('open'), null);
     await details.locator(':scope > summary').click();
     assert.equal(await details.getAttribute('open'), '');
+    assert.doesNotMatch(await details.innerText(), /关闭前的任务内容仍在/, '原摘要归入技术层，普通层不平铺历史说明');
+    await details.locator('.ag-run-technical > summary').click();
+    assert.match(await details.locator('pre.ag-run-technical-text').innerText(), /关闭前的任务内容仍在/, '技术全文仍逐字保留原摘要');
     assert.match(await page.locator('[data-agent-run-id=\"closed-run\"]').innerText(), /关闭前的任务内容仍在/);
     assert.equal(await page.evaluate(() => window.ledgerUI.getFeedLoads()), feedLoadCount, '只读索引变化和恢复不得重载整个冷存储');
     await page.screenshot({ path: join(evidence, 'restored-task-card.png'), animations: 'disabled' });

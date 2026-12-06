@@ -75,7 +75,10 @@ export const EnhanceLocalNode = memo(function EnhanceLocalNode({ id, data, selec
           </div>
         ) : main ? (
           <div className="media-main">
-            <Thumb className="img-main" src={main} alt="" res />
+            <div className="image-result-preview" title={d.resultTestModel ? "测试服务商生成，未调用任何模型" : undefined}>
+              <Thumb className="img-main" src={main} alt="" res />
+              {d.resultTestModel ? <span className="res-badge" style={{ top: "var(--sp-2)", bottom: "auto", left: "var(--sp-2)", right: "auto", pointerEvents: "auto" }} title="测试服务商生成，未调用任何模型">测试</span> : null}
+            </div>
             {modelResult ? <div className="enh-fidelity" title={modelFidelityHint}>{modelBadge}</div> : typeof d.fidelityScore === "number" ? (
               <div
                 className={`enh-fidelity ${d.qualityGate ?? "passed"}`}

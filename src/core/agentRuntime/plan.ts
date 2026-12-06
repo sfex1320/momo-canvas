@@ -7,24 +7,52 @@ import type { AgentValidationMode } from './validationMode';
 import { recoverAgentGoalRuns } from "./goalPlan";
 import { agentEnhanceRequirements, assertAgentEnhanceRequirement } from './enhanceRequirement';
 import { assertAgentEnhancePlanCoverage } from './enhanceRequirementEvidence';
+import { AGENT_IMAGE_OUTPUT_FIELDS, agentImageOutputFieldSchema, validateAgentImageOutputData } from './imageOutputOptions';
+import { agentGoalUserText } from './goalSource';
+import { validateMediaPrompt } from '../mediaPromptRules';
+import { cleanAgentMediaText } from './mediaText';
+import { assertAgentStoryboardPlan } from './storyboardPlanning';
 
 export const AGENT_ROLES: Record<AgentRole, string> = { supervisor: "总协调", planner: "规划", creative: "创意", script: "编剧", storyboard: "分镜", production: "素材生产", quality: "质检", repair: "修复" };
 export const AGENT_FIELDS: Record<AgentTaskKind, string[]> = {
   ...AGENT_DERIVED_FIELDS,
   prompt: ["text"], note: ["text"], llmText: ["op", "custom", "modelId", "customMode"],
-  imageGen: ["prompt", "modelId", "count", "size", "aspect", "resolution", "quality", "width", "height", "negative", "seed"],
+  imageGen: ["prompt", "modelId", "count", "size", "aspect", "resolution", "quality", "width", "height", "negative", "seed", ...AGENT_IMAGE_OUTPUT_FIELDS],
   videoGen: ["prompt", "modelId", "aspect", "resolution", "duration", "negative", "seed", "audio", "useTail", "refMode"],
   comfy: ["templateId", "variantId", "params"],
 };
-export const DEFAULT_AGENT_LIMITS = { maxCalls: 12, maxCost: 10, maxRetries: 1, maxParallel: 2, perModelParallel: 1, timeoutMs: 600_000, allowUnknownCost: false };
+export { DEFAULT_AGENT_LIMITS } from './defaults';
 
-/** 原目标是约束真源；首个prompt也可能承载模型已经完成的分镜，不能覆盖丢弃。 */
-export function composeAgentGoalPrompt(goal: string, planned: unknown): string {
-  const text = typeof planned === "string" ? planned : "";
-  const result = text.trim() && text !== goal
-    ? `${goal}\n\n本节点模型规划内容（须遵守上面的原始需求和硬性约束）：\n${text}` : goal;
-  if (result.length > 12000) throw Error("完整目标与本节点规划正文超过12000字，未截断或覆盖模型产物");
-  return result;
+/** 画布上的要求只呈现用户原话；规划原文保存在任务详细记录。 */
+export function composeAgentGoalPrompt(goal: string, _planned?: unknown): string {
+  const text = agentGoalUserText(goal);
+  if (text.length > 12000) throw Error('完整目标与已答要求超过12000字，未截断明确要求');
+  return text;
+}
+
+/** 首个静态文本可能已是成品；仅复述要求或描述执行过程的正文不上画布。 */
+export function agentGoalCanvasTasks(tasks: AgentTaskDraft[], goal: string, questions: readonly { text: string; answer?: string }[], originalUserGoal?: string): Array<AgentTaskDraft & { planningText?: string }> {
+  const source = tasks.find(t => t.kind === 'prompt');
+  if (!source) return tasks.map(t => ({ ...t, data: { ...t.data } }));
+  const userText = agentGoalUserText(goal, originalUserGoal), answered = questions.filter(q => q.answer);
+  const text = `${userText}${answered.length ? `\n\n已确认：\n${answered.map(q => `${q.text}：${q.answer}`).join('\n')}` : ''}`;
+  if (text.length > 12000) throw Error('完整目标与已答要求超过12000字，未截断明确要求');
+  const planned = String(source.data.text ?? ''), clean = planned.trim(), user = userText.trim();
+  const process = /Agent补充执行要点|本节点模型规划内容|预算|请求次数|超时|毫秒|节点\s*ID|runId|assetId|modelId|待读取核验|不得声称|本轮执行/iu.test(clean);
+  const structured = /(?:^|\n)\s*(?:#{1,6}\s*[^\n]*(?:剧本|分镜|角色设定|场景定义|故事)|(?:镜头|场景|第[一二三四五六七八九十\d]+[幕场镜])\s*\d*\s*[:：]|subject_definitions:)/u.test(clean)
+    && (clean.match(/\n/g)?.length ?? 0) >= 2;
+  const mediaBody = tasks.some(t => ['imageGen', 'videoGen'].includes(t.kind) && !String(t.data.prompt ?? '').trim() && t.dependsOn.includes(source.id))
+    && !validateMediaPrompt(clean).length && clean.length >= 20;
+  const artifact = clean !== user && !process && (structured || mediaBody);
+  let artifactId = `${source.id.slice(0, 40)}_text`, suffix = 1;
+  while (tasks.some(t => t.id === artifactId)) artifactId = `${source.id.slice(0, 36)}_text${suffix++}`;
+  if (artifact && tasks.length >= 32) throw Error('完整正文需单独保留，请将其他任务合并至31项以内后重新规划');
+  return tasks.flatMap(t => {
+    const own = { ...t, data: { ...t.data }, dependsOn: artifact ? t.dependsOn.map(id => id === source.id ? artifactId : id) : [...t.dependsOn] };
+    if (t.id !== source.id) return [own];
+    const requirement = { ...own, goal: '创作要求', data: { text }, planningText: planned };
+    return artifact ? [requirement, { ...t, id: artifactId, goal: /镜头|分镜/u.test(clean) ? '分镜稿' : /剧本|第[一二三四五六七八九十\d]+幕/u.test(clean) ? '剧本' : '画面描述', data: { text: planned }, dependsOn: [], inputs: [] }] : [requirement];
+  });
 }
 
 /** 对支持原生结构化输出的适配器约束解码；返回后仍执行完整本地校验。 */
@@ -35,7 +63,7 @@ export function agentPlanJsonSchema(skillIds?: string[], contextIds?: string[]):
     required: ["id", "goal", "kind", "data", "dependsOn", "inputs", "agent", "skills"],
     properties: { id: { type: "string", pattern: "^[A-Za-z][A-Za-z0-9_-]*$" }, goal: text, kind: { const: kind }, dependsOn: kind === "prompt" || kind === "note" ? { ...ids, maxItems: 0 } : ids, inputs: kind === "prompt" || kind === "note" ? { ...ids, maxItems: 0 } : inputs, agent: { enum: Object.keys(AGENT_ROLES) }, skills: { ...ids, maxItems: 6 }, priority: { type: "integer", minimum: 0, maximum: 100 },
       data: { type: "object", additionalProperties: false, required: getAgentDerivedCapability(kind)?.requiredFields ?? (kind === "prompt" || kind === "note" ? ["text"] : kind === "llmText" ? ["op"] : kind === "videoGen" ? ["duration"] : kind === "comfy" ? ["templateId"] : []),
-        properties: Object.fromEntries(fields.map(field => [field, agentDerivedFieldSchema(kind, field) ?? (field === "params" ? { type: "object", additionalProperties: { type: ["string", "number", "boolean"] } } : field === "audio" ? { type: "boolean", description: "本任务显式选择模型是否生成音频；不推断对白、配乐或环境音合同。" } : field === "useTail" ? { type: "boolean", description: "本任务显式选择第二路上游图是否作为尾帧；适配能力仍由原执行器核验。" } : field === "refMode" ? { enum: ["frame"], description: "仅原首尾帧模式，来源顺序与模型适配保护保持。" } : field === "count" ? { type: "integer", minimum: 1, maximum: AGENT_IMAGE_MAX_COUNT, description: "图片总张数，缺省1；必须符合所选通道本地数量边界，费用按总张数，逐实际请求占用原调用上限。" } : ["width", "height", "seed"].includes(field) ? { type: "integer", minimum: field === "seed" ? 0 : 64, maximum: field === "seed" ? Number.MAX_SAFE_INTEGER : 16384 } : field === "customMode" ? { enum: ["edit", "create"] } : field === "op" ? { enum: ["optimize", "en2zh", "zh2en", "expand", "shorten", "custom", "capPrompt", "capDetail", "capTags"] } : text)])),
+        properties: Object.fromEntries(fields.map(field => [field, agentDerivedFieldSchema(kind, field) ?? (kind === "imageGen" ? agentImageOutputFieldSchema(field) : undefined) ?? (field === "params" ? { type: "object", additionalProperties: { type: ["string", "number", "boolean"] } } : field === "audio" ? { type: "boolean", description: "本任务显式选择模型是否生成音频；不推断对白、配乐或环境音合同。" } : field === "useTail" ? { type: "boolean", description: "本任务显式选择第二路上游图是否作为尾帧；适配能力仍由原执行器核验。" } : field === "refMode" ? { enum: ["frame"], description: "仅原首尾帧模式，来源顺序与模型适配保护保持。" } : field === "count" ? { type: "integer", minimum: 1, maximum: AGENT_IMAGE_MAX_COUNT, description: "图片总张数，缺省1；必须符合所选通道本地数量边界，费用按总张数，逐实际请求占用原调用上限。" } : ["width", "height", "seed"].includes(field) ? { type: "integer", minimum: field === "seed" ? 0 : 64, maximum: field === "seed" ? Number.MAX_SAFE_INTEGER : 16384 } : field === "customMode" ? { enum: ["edit", "create"] } : field === "op" ? { enum: ["optimize", "en2zh", "zh2en", "expand", "shorten", "custom", "capPrompt", "capDetail", "capTags"] } : text)])),
       },
     },
   }));
@@ -50,15 +78,44 @@ export function agentPlanJsonSchema(skillIds?: string[], contextIds?: string[]):
       { ...variant, properties: { ...variant.properties, data: { ...data, properties: { ...data.properties, op: { enum: ["optimize", "en2zh", "zh2en", "expand", "shorten", "capPrompt", "capDetail", "capTags"] } } } } },
     ];
   });
-  return { type: "object", additionalProperties: false, required: ["summary", "assumptions", "questions", "tasks"], properties: { summary: text, assumptions: { type: "array", items: text, maxItems: 12 }, questions: { type: "array", maxItems: 3, items: { type: "object", additionalProperties: false, required: ["id", "text", "options"], properties: { id: text, text, options: { type: "array", items: text, maxItems: 4 } } } }, tasks: { type: "array", minItems: 1, maxItems: 32, items: { anyOf: taskVariants } } } };
+  return { type: "object", additionalProperties: false, required: ["summary", "assumptions", "questions", "tasks"], properties: { summary: text, assumptions: { type: "array", items: text, maxItems: 12 }, questions: { type: "array", maxItems: 3, items: { type: "object", additionalProperties: false, required: ["id", "text", "options"], properties: { id: text, text, options: { type: "array", items: text, maxItems: 4 } } } }, tasks: { type: "array", minItems: 0, maxItems: 32, items: { anyOf: taskVariants } } } };
 }
 
 /** 结构合法仍须引用本轮真实资源；错误进入有上限的规划校正，不在落图时才暴露。 */
-export function validateAgentPlanResources<T extends Pick<AgentPlanDraft, "tasks">>(draft: T, resources: { skills: string[]; comfyTemplates: Array<{ id: string; params?: Array<{ key: string }>; variants?: Array<{ id: string; params?: Array<{ key: string }> }> }>; videoNodeIds?: string[]; audioNodeIds?: string[]; textNodeIds?: string[]; sam?: AgentSeedvrAvailability; userText?: string; requirementTexts?: readonly string[]; requirementImageNodeIds?: readonly string[]; mode?: AgentValidationMode; historicalTaskIds?: readonly string[]; existingRun?: AgentRuntimeRun; imageNodeIds?: string[]; imageSizes?: Record<string, { w: number; h: number }>; seedvr?: AgentSeedvrAvailability }): T {
+export function validateAgentPlanResources<T extends Pick<AgentPlanDraft, "tasks">>(draft: T, resources: { skills: string[]; comfyTemplates: Array<{ id: string; params?: Array<{ key: string }>; variants?: Array<{ id: string; params?: Array<{ key: string }> }> }>; videoNodeIds?: string[]; audioNodeIds?: string[]; textNodeIds?: string[]; sam?: AgentSeedvrAvailability; userText?: string; requirementTexts?: readonly string[]; requirementImageNodeIds?: readonly string[]; mode?: AgentValidationMode; historicalTaskIds?: readonly string[]; existingRun?: AgentRuntimeRun; imageNodeIds?: string[]; imageSizes?: Record<string, { w: number; h: number }>; seedvr?: AgentSeedvrAvailability; imageOutputValidator?: (task: AgentTaskDraft, hasImageInput: boolean) => void }): T {
   validateAgentDerivedSources(draft.tasks, resources.imageNodeIds, resources.videoNodeIds, resources.audioNodeIds, resources.textNodeIds, resources.historicalTaskIds);
+  assertAgentStoryboardPlan(draft.tasks, resources);
   const enhanceRequirements = agentEnhanceRequirements(resources.userText, resources.requirementTexts, resources.requirementImageNodeIds ?? resources.imageNodeIds);
+  const dependsOn = (task: AgentTaskDraft, id: string, visited = new Set<string>()): boolean => task.dependsOn.some(dep => {
+    if (dep === id) return true;
+    if (visited.has(dep)) return false;
+    visited.add(dep); const source = draft.tasks.find(t => t.id === dep);
+    return !!source && dependsOn(source, id, visited);
+  });
   for (const task of draft.tasks) {
     if (resources.historicalTaskIds?.includes(task.id)) continue;
+    if ((task.kind === 'imageGen' || task.kind === 'videoGen') && resources.mode !== 'historical') {
+      const localCaption = draft.tasks.some(t => t.kind === 'imageEdit' && t.data.operation === 'caption' && dependsOn(t, task.id));
+      const issues = validateMediaPrompt(task.data.prompt, { kind: task.kind === 'imageGen' ? 'image' : 'video', localCaption });
+      const sourceTasks = task.dependsOn.map(id => draft.tasks.find(t => t.id === id));
+      if (!String(task.data.prompt ?? '').trim()) for (const source of sourceTasks.filter(t => t?.kind === 'prompt')) {
+        issues.push(...validateMediaPrompt(cleanAgentMediaText(String(source!.data.text ?? '')).body, { kind: task.kind === 'imageGen' ? 'image' : 'video', localCaption }).map(issue => `上游画面描述：${issue}`));
+      }
+      if (String(task.data.prompt ?? '').trim() && (sourceTasks.some(t => t && ['prompt', 'llmText'].includes(t.kind)) || task.inputs.some(id => resources.textNodeIds?.includes(id)))) issues.push('已填写完整画面描述，请移除文字上游连线；或将提示词留空以读取上游正文');
+      if (issues.length) throw Error(`任务 ${task.id} 的画面描述需要精简：${issues.join('；')}`);
+    }
+    if (task.kind === 'creativePreset' && resources.mode !== 'historical') {
+      const issues = validateMediaPrompt(task.data.scene, { kind: 'template', localCaption: Array.isArray(task.data.captions) && task.data.captions.some(text => typeof text === 'string' && !!text.trim()) });
+      if (issues.length) throw Error(`任务 ${task.id} 的模板画面描述需要精简：${issues.join('；')}`);
+    }
+    if (task.kind === 'imageGen') {
+      const hasImageInput = task.inputs.some(id => (resources.imageNodeIds ?? resources.requirementImageNodeIds ?? []).includes(id)) || task.dependsOn.some(id => {
+        const source = draft.tasks.find(t => t.id === id), output = source && getAgentDerivedCapability(source.kind)?.outputKind;
+        return source?.kind === 'imageGen' || source?.kind === 'comfy' || output === 'image';
+      });
+      try { validateAgentImageOutputData(task.data, hasImageInput); } catch (error) { throw Error(`任务 ${task.id}（模型 ${task.data.modelId ?? '默认绘画模型'}）：${error instanceof Error ? error.message : String(error)}`); }
+      resources.imageOutputValidator?.(task, hasImageInput);
+    }
     if (getAgentDerivedCapability(task.kind)?.validateSource && (task.kind !== 'enhanceLocal' || resources.mode !== 'historical' && !resources.historicalTaskIds?.includes(task.id))) {
       const dep = draft.tasks.find(t => t.id === task.dependsOn[0]), d = dep?.data;
       const source = resources.imageSizes?.[task.inputs[0] ?? task.dependsOn[0]] ?? (d && typeof d.width === 'number' && typeof d.height === 'number' ? { w: d.width, h: d.height } : undefined);
@@ -91,10 +148,10 @@ function str(v: unknown, label: string, max = 12000) { if (typeof v !== "string"
 function list(v: unknown, label: string, max = 32): string[] { if (!Array.isArray(v) || v.length > max) throw Error(`${label}数量无效`); const a = v.map(x => str(x, label, 100)); if (new Set(a).size !== a.length) throw Error(`${label}重复`); return a; }
 
 /** 不修剪坏边、不接受模型命令或结果地址；坏计划整体拒绝。 */
-export type AgentPlanValidationOptions = { mode?: AgentValidationMode; historicalTaskIds?: readonly string[] };
+export type AgentPlanValidationOptions = { questionOnly?: boolean; mode?: AgentValidationMode; historicalTaskIds?: readonly string[] };
 export function validateAgentPlan(value: unknown, contextIds: string[], options: AgentPlanValidationOptions = {}): AgentPlanDraft {
   const raw = object(value); keys(raw, ["summary", "assumptions", "questions", "tasks"]);
-  if (!Array.isArray(raw.tasks) || !raw.tasks.length || raw.tasks.length > 32) throw Error("任务计划需要 1–32 个真实节点");
+  if (!Array.isArray(raw.tasks) || raw.tasks.length > 32 || !raw.tasks.length && (!options.questionOnly || !Array.isArray(raw.questions) || !raw.questions.length)) throw Error("任务计划需要 1–32 个真实节点");
   const ids = new Set<string>();
   const tasks = raw.tasks.map((item): AgentTaskDraft => {
     const t = object(item); keys(t, ["id", "goal", "kind", "data", "dependsOn", "inputs", "agent", "skills", "priority"]);
@@ -104,7 +161,9 @@ export function validateAgentPlan(value: unknown, contextIds: string[], options:
     if (typeof t.agent !== "string" || !Object.prototype.hasOwnProperty.call(AGENT_ROLES, t.agent)) throw Error("任务角色未注册");
     const kind = t.kind as AgentTaskKind, data = object(t.data); keys(data, AGENT_FIELDS[kind]);
     validateAgentDerivedData(kind, data, options.mode === 'historical' || options.historicalTaskIds?.includes(id) ? 'historical' : 'current');
+    if (kind === 'imageGen') try { validateAgentImageOutputData(data); } catch (error) { throw Error(`任务 ${id}（模型 ${data.modelId ?? '默认绘画模型'}）：${error instanceof Error ? error.message : String(error)}`); }
     for (const [field, v] of Object.entries(isAgentDerivedKind(kind) ? {} : data)) {
+      if (kind === 'imageGen' && AGENT_IMAGE_OUTPUT_FIELDS.includes(field as typeof AGENT_IMAGE_OUTPUT_FIELDS[number])) continue;
       if (field === "audio" || field === "useTail") {
         if (typeof v !== "boolean") throw Error(`${field} 须为本任务显式布尔选择`);
       } else if (field === "refMode") {

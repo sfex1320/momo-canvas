@@ -17,7 +17,7 @@ const ports = new Map([
   ['services/customProto', `export const extractResultStrings=()=>[globalThis.__imageCompat.customResult??'data:image/png;base64,YWJj'];export const resolveCustomProto=async()=>({name:'隔离模板',submit:{url:'https://fixture.invalid',body:'{}'}});export const runCustomFlow=async(proto,vars,onProgress,signal,options)=>{globalThis.__imageCompat.customCalls.push({signal,options});await new Promise(r=>setTimeout(r,10));return {};};export const render=s=>s;`],
   ['codexBridge', `export const codexGenerate=async()=>{globalThis.__imageCompat.codex++;await new Promise(r=>setTimeout(r,10));return ['data:image/png;base64,YWJj'];};`],
 ]);
-const bundle = await build({ stdin: { resolveDir: root, contents: "export {generateImage,prepareRemoteImageSubmission} from './src/core/services/imageGen';export {imageAlpha} from './src/core/imageAlpha';export * from './src/core/modelMeta';" }, bundle: true, write: false, platform: 'node', format: 'cjs', plugins: [{ name: '隔离请求', setup(b) {
+const bundle = await build({ stdin: { resolveDir: root, contents: "export {generateImage,prepareRemoteImageSubmission} from './src/core/services/imageGen';export {imageAlpha} from './src/core/imageAlpha';export * from './src/core/modelMeta';" }, bundle: true, write: false, platform: 'node', format: 'cjs', define: { 'import.meta.env.DEV': 'false' }, plugins: [{ name: '隔离请求', setup(b) {
   b.onResolve({ filter: /^\./ }, a => { const key = path.relative(core, path.resolve(a.resolveDir, a.path)).replaceAll('\\', '/').replace(/\.tsx?$/, '');return ports.has(key) ? { path: key, namespace: 'port' } : undefined; });
   b.onLoad({ filter: /.*/, namespace: 'port' }, a => ({ contents: ports.get(a.path), loader: 'js', resolveDir: core }));
 } }] });

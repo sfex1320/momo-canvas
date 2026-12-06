@@ -90,7 +90,8 @@ export const ImageGenNode = memo(function ImageGenNode({ id, data, selected }: N
           <div className="media-main">
             <EditSurface id={id} src={main}>
               <div className="image-result-preview">
-                <Thumb className="img-main" src={main} alt="" res title={timingTitle} />
+                <Thumb className="img-main" src={main} alt="" res title={[d.resultTestModel ? "测试服务商生成，未调用任何模型" : undefined, timingTitle].filter(Boolean).join("；") || undefined} />
+                {d.resultTestModel ? <span className="res-badge" style={{ top: "var(--sp-2)", bottom: "auto", left: "var(--sp-2)", right: "auto", pointerEvents: "auto" }} title="测试服务商生成，未调用任何模型">测试</span> : null}
                 {alphaFailed ? <span className="res-badge image-alpha-warning" title="请求了透明背景，但返回图片的采样中没有透明像素；可能是中转站未转发该参数">透明未生效</span> : null}
               </div>
             </EditSurface>

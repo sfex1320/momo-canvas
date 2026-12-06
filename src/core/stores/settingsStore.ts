@@ -1,3 +1,4 @@
+import { cleanMockSelections, isMockModelKey, isMockProvider, MOCK_PROVIDER_ID } from "../mockProviderPolicy";
 import { normalizeImageRequest } from '../imageRequest';
 import { normalizeOnboarding, type OnboardingUsage } from '../onboarding';
 import { applyCursorStyle, normalizeCursorStyle } from "../cursorTheme";
@@ -104,7 +105,12 @@ async function decryptKeysFromDisk(s: Settings): Promise<Settings> {
  */
 const LOCAL_GGUF_PROVIDER_ID = "local-gguf";
 
+let developerProvider: ProviderCard | undefined;
+let developerEnabled = false;
+
 function injectLocalGgufProviders(providers: ProviderCard[]): ProviderCard[] {
+  providers = providers.filter(p => !isMockProvider(p));
+  if (import.meta.env?.DEV && developerEnabled && developerProvider) providers = [...providers, developerProvider];
   const asr = useLocalAsr.getState().status;
   providers = providers.filter(p => p.id !== "local-asr");
   if (asr?.models.length) providers.push({ id: "local-asr", name: "本地语音识别 · 离线", baseUrl: "", apiKey: "", models: { asr: { protocol: "local-asr", models: asr.models.map(m => m.id) } } });
@@ -149,7 +155,7 @@ function normalizeSlot(raw: LegacyRoleSlotV3 | RoleSlot, role: ModelRole): RoleS
 }
 
 function normalizeProviders(providers: ProviderCard[]): ProviderCard[] {
-  return providers.map((p) => {
+  return providers.filter(p => !isMockProvider(p)).map((p) => {
     const models: ProviderCard["models"] = {};
     for (const role of ROLES) {
       const slot = p.models?.[role];
@@ -248,6 +254,7 @@ type SettingsState = {
 
 /** 任意来源的部分配置 → 规整为完整 Settings（缺项补默认，槽位/默认键规整为新结构） */
 function normalize(v: Partial<Settings>, usage: OnboardingUsage = {}): Settings {
+  if (!import.meta.env?.DEV) v = cleanMockSelections(v);
   const providers = normalizeProviders(v.models?.providers ?? []);
   const protos = syncPresetProtocols(providers, v.customProtocols ?? []);
   return {
@@ -329,6 +336,10 @@ function fixDefaults(cfg: ModelsCfg): ModelsCfg {
   const defaults = { ...cfg.defaults };
   for (const role of ROLES) {
     const { pid, model } = splitModelKey(defaults[role]);
+    if (isMockModelKey(defaults[role])) {
+      if (import.meta.env?.DEV && (role === "image" || role === "video")) continue;
+      delete defaults[role];
+    }
     if (role === "asr" && pid === "local-asr") continue;
     if (role === "chat" && pid === "codex-membership") { defaults[role] = "codex-membership::codex-chat"; continue; }
     if (role === "image" && pid === "codex-membership") { defaults[role] = "codex-membership::codex-image"; continue; }
@@ -337,7 +348,7 @@ function fixDefaults(cfg: ModelsCfg): ModelsCfg {
       const slot = p.models[role]!;
       defaults[role] = modelKey(p.id, model && slot.models.includes(model) ? model : slot.models[0]);
     } else {
-      const first = cfg.providers.find((x) => x.models[role]?.models.length);
+      const first = cfg.providers.find((x) => !isMockProvider(x) && x.models[role]?.models.length);
       defaults[role] = first ? modelKey(first.id, first.models[role]!.models[0]) : undefined;
     }
   }
@@ -517,7 +528,7 @@ export const useSettings = create<SettingsState>((set, get) => {
         const all = injectLocalGgufProviders(s.models.providers).filter(p => p.id !== "codex-membership");
         const saved = splitModelKey(restoreDefaults[role]);
         const previous = all.find(p => p.id === saved.pid && saved.model && p.models[role]?.models.includes(saved.model));
-        const first = all.find(p => p.models[role]?.models.length);
+        const first = all.find(p => !isMockProvider(p) && p.models[role]?.models.length);
         next = previous ? modelKey(previous.id, saved.model!) : first ? modelKey(first.id, first.models[role]!.models[0]) : undefined;
         result = previous ? { restored: next } : { restored: next, fallback: true };
         delete restoreDefaults[role];
@@ -535,6 +546,20 @@ export const useSettings = create<SettingsState>((set, get) => {
     },
   };
 });
+
+// 仅开发分支加载本机偏好和虚拟服务商；发行版不会打包对应模块。
+if (import.meta.env?.DEV) {
+  void import("../dev/mockPreferences").then(({ getMockPreferences, getMockProviderCard, subscribeMockPreferences }) => {
+    const refresh = () => {
+      developerEnabled = getMockPreferences().enabled;
+      developerProvider = getMockProviderCard();
+      useSettings.setState(s => ({ settings: { ...s.settings, models: { ...s.settings.models } } }));
+    };
+    refresh();
+    const unsubscribe = subscribeMockPreferences(refresh);
+    import.meta.hot?.dispose(unsubscribe);
+  });
+}
 
 /** 服务商卡片兼容入口；只有本地能力快照留在 store 边界。 */
 export function flattenCard(p: ProviderCard, role: ModelRole, model?: string): ModelCard | null {
@@ -559,6 +584,13 @@ function selectModel(role: ModelRole, key?: string): { card: ModelCard | null; s
   const sel = splitModelKey(key);
   const def = splitModelKey(defaults[role]);
   const wanted = sel.pid ? sel : def;
+  if (wanted.pid === MOCK_PROVIDER_ID) {
+    const error = !import.meta.env?.DEV ? "测试服务商只在开发版可用，请换一个模型"
+      : !developerProvider ? "测试服务商正在准备，请稍候再试"
+      : !developerEnabled ? "测试服务商尚未开启，请到设置的开发者卡片打开开关，或换一个模型"
+      : !developerProvider.models[role]?.models.length || wanted.model && !developerProvider.models[role]!.models.includes(wanted.model) ? "所选测试模型不可用，请重新选择模型" : undefined;
+    if (error) return { card: null, selection: { source: "none", missing: sel.pid ? key : defaults[role], error }, error };
+  }
   // 本地 ASR 未就绪时保持拒绝调用，界面也不能误报为回退网络模型。
   if (role === "asr" && wanted.pid === "local-asr") {
     const local = useLocalAsr.getState();
@@ -584,7 +616,7 @@ function selectModel(role: ModelRole, key?: string): { card: ModelCard | null; s
     if (!p || (model !== undefined && !p.models[role]!.models.includes(model))) missing ??= defaults[role];
   }
   if (!p) {
-    p = all.find(hasRole);
+    p = all.find(x => !isMockProvider(x) && hasRole(x));
     model = undefined;
     source = "fallback";
   }

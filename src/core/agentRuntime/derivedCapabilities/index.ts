@@ -1,3 +1,4 @@
+import { psdExportCapability } from './psdExport';
 import { sceneCompositeCapability } from './sceneComposite';
 import { audioGenCapability } from './audioGen';
 import { videoDubCapability } from './videoDub';
@@ -9,10 +10,11 @@ import { relightCapability, multiAngleCapability } from './paidImageNodes';
 import { imageEditCapability } from './imageEdit';
 import { videoEnhanceCapability } from './videoEnhance';
 import { vectorizeCapability } from './vectorize';
+import { svgDrawCapability } from './svgDraw';
 import type { DerivedCapability } from './types';
 export type { DerivedCapability, DerivedResources, DerivedExecutionContext, DerivedCostClass, AgentDerivedOutputFacts } from './types';
 /** 新能力只在此登记一行；不读取Store、不加载执行模块。 */
-export const AGENT_DERIVED_CAPABILITIES = { enhanceLocal: enhanceLocalCapability, vectorize: vectorizeCapability, imageEdit: imageEditCapability, videoEnhance: videoEnhanceCapability, audioGen: audioGenCapability, videoDub: videoDubCapability, sceneComposite: sceneCompositeCapability, relight: relightCapability, multiAngle: multiAngleCapability, parts: partsCapability, storyboard: storyboardCapability, ecomImage: ecomImageCapability, charCard: charCardCapability, creativePreset: creativePresetCapability } satisfies Record<string, DerivedCapability>;
+export const AGENT_DERIVED_CAPABILITIES = { enhanceLocal: enhanceLocalCapability, vectorize: vectorizeCapability, imageEdit: imageEditCapability, videoEnhance: videoEnhanceCapability, audioGen: audioGenCapability, videoDub: videoDubCapability, sceneComposite: sceneCompositeCapability, relight: relightCapability, multiAngle: multiAngleCapability, parts: partsCapability, storyboard: storyboardCapability, ecomImage: ecomImageCapability, charCard: charCardCapability, creativePreset: creativePresetCapability, svgDraw: svgDrawCapability, psdExport: psdExportCapability } satisfies Record<string, DerivedCapability>;
 export type AgentDerivedKind = keyof typeof AGENT_DERIVED_CAPABILITIES;
 export const getAgentDerivedCapability = (kind: string): DerivedCapability | undefined => Object.prototype.hasOwnProperty.call(AGENT_DERIVED_CAPABILITIES, kind) ? AGENT_DERIVED_CAPABILITIES[kind as AgentDerivedKind] : undefined;
 export const agentDerivedCostClass = (kind: string, data: Record<string, unknown>) => { const c = getAgentDerivedCapability(kind); try { return c?.costClassFor?.(data) ?? c?.costClass; } catch { return undefined; } };

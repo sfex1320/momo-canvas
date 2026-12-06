@@ -17,5 +17,10 @@ export const useDesign = create<{ brands: Record<string, BrandKit>; init: () => 
 export function brandPrompt(boardId: string, prompt: string) {
   const b=useDesign.getState().brands[boardId];
   if(!b?.enabled) return prompt;
-  return `${prompt}\n\n【品牌规范：${b.name || "当前画布"}】\n标准色：${b.colors.join("、") || "沿用参考"}\n字体要求：${b.fonts || "沿用原设计"}\n${b.rules}\n禁止：${b.forbidden || "不添加无关标志或文字"}`;
+  const colors=b.colors.map(value=>value.trim()).filter(Boolean);
+  const lines=[colors.length ? `标准色：${colors.join("、")}` : "",b.fonts.trim() ? `字体要求：${b.fonts.trim()}` : "",b.rules.trim(),b.forbidden.trim() ? `禁止：${b.forbidden.trim()}` : ""].flatMap(value=>value.split(/\r?\n/).map(line=>line.trim()).filter(Boolean));
+  const name=b.name.trim();
+  if(!name&&!lines.length) return prompt;
+  const block=[name ? `【品牌规范：${name}】` : "【品牌规范】",...lines].join("\n");
+  return prompt ? `${prompt}\n${block}` : block;
 }

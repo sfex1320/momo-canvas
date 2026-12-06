@@ -714,12 +714,18 @@ export async function flushBoards(): Promise<void> {
 }
 
 export const useBoard = create<BoardState>((set, get) => {
-  const persist = () => {
+  const persist = (finished = false) => {
+    const state = get();
+    const running = state.nodes.some(n => n.data.status === 'running') || Object.entries(state.boards).some(([id, board]) => id !== state.activeId && board.nodes.some(n => n.data.status === 'running'));
+    // 在途进度共用一个两秒定时器，不能每次推迟；最后一项结束立即保存。
+    if (running && saveTimer) return;
     if (saveTimer) clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => {
+    const save = () => {
       saveTimer = null;
       void saveBoardSnapshot(false).catch(e => console.warn("[boards] save failed", e));
-    }, 700);
+    };
+    if (finished && !running) save();
+    else saveTimer = setTimeout(save, running ? 2000 : 700);
   };
 
   const switchHistory = (nextId: string) => {
@@ -1674,6 +1680,7 @@ export const useBoard = create<BoardState>((set, get) => {
     },
 
     updateData: (id, patch, opts) => {
+      const finished = opts?.result === true && ['done', 'error', 'canceled'].includes(String(patch.status));
       // 显式范围不猜全库同ID；先核目标，再做任何历史/配置或持久写入。
       if(opts?.boardId!==undefined){
         const s=get(),bid=opts.boardId,b=s.boards[bid],nodes=s.activeId===bid?s.nodes:b?.nodes;
@@ -1703,7 +1710,7 @@ export const useBoard = create<BoardState>((set, get) => {
         if(opts.result!==true){const kind=nodes.find(n=>n.id===id)?.type as NodeKind|undefined;if(kind)useGenPref.getState().remember(kind,patch,defaultData(kind));}
         if(s.activeId===bid)set({nodes:nodes.map(n=>n.id===id?{...n,data:merge(n.data as Record<string,unknown>)}:n)});
         else set({boards:{...s.boards,[bid]:{...b,meta:{...b.meta,updatedAt:Date.now()},nodes:nodes.map(n=>n.id===id?{...n,data:merge(n.data as Record<string,unknown>)}:n)}}});
-        persist();return;
+        persist(finished);return;
       }
       // 配置记忆：用户主动修改（非 runner 结果写回）时按节点类型记「上次设置」，
       // 新建同类节点由 addNode 的 genPrefFor(kind) 落地；内容/运行态字段在 remember 内过滤
@@ -1713,7 +1720,7 @@ export const useBoard = create<BoardState>((set, get) => {
       }
       if (s.nodes.some((n) => n.id === id)) {
         set({ nodes: s.nodes.map((n) => (n.id === id ? { ...n, data: merge(n.data as Record<string, unknown>) } : n)) });
-        persist();
+        persist(finished);
         return;
       }
       // 节点不在当前画布：用户在任务运行期间切走了画布。写回它所属的那张画布，
@@ -1721,7 +1728,7 @@ export const useBoard = create<BoardState>((set, get) => {
       const bid = Object.keys(s.boards).find((k) => k !== s.activeId && s.boards[k].nodes.some((n) => n.id === id));
       if (!bid) {
         const archivedId=Object.keys(s.archived).find(k=>s.archived[k].nodes.some(n=>n.id===id));
-        if(archivedId&&patch.posterDraft){const board=s.archived[archivedId];set({archived:{...s.archived,[archivedId]:{...board,nodes:board.nodes.map(n=>n.id===id?{...n,data:merge(n.data as Record<string,unknown>)}:n)}}});persist();}
+        if(archivedId&&patch.posterDraft){const board=s.archived[archivedId];set({archived:{...s.archived,[archivedId]:{...board,nodes:board.nodes.map(n=>n.id===id?{...n,data:merge(n.data as Record<string,unknown>)}:n)}}});persist(finished);}
         return;
       }
       const b = s.boards[bid];
@@ -1735,7 +1742,7 @@ export const useBoard = create<BoardState>((set, get) => {
           },
         },
       });
-      persist();
+      persist(finished);
     },
 
     removeNode: (id) => get().removeElements([id]),

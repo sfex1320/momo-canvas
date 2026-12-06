@@ -1,5 +1,6 @@
 /** 默认全收录；旧家族仅用于 --outside-only，逐项登记不得用通配符。 */
-import {readdir,readFile} from 'node:fs/promises';
+import {readFile} from 'node:fs/promises';
+import {readDirectoryNames as readdir} from './deps-hook.mjs';
 import {join} from 'node:path';
 export const registryPath='scripts/qa/p18-integ-outside.json';
 const formerSuites=new Set(['test-parts-p5b-suite.mjs','test-parts-p6b-suite.mjs','test-parts-p6c-suite.mjs','test-parts-p11-regression.mjs','test-parts-w5-regression.mjs','test-parts-selection-regressions.mjs','test-p13-perf-suite.mjs','test-vector-vspeed-suite.mjs']);

@@ -31,6 +31,11 @@ const scene = (s: string, fallback: string) => {
 };
 
 export const AI_PRESETS: AiPreset[] = [
+  ...([9, 16] as const).map((count): AiPreset => ({
+    id: `ai-sticker${count}`, label: `表情包 · ${count} 个`,
+    desc: `照片里的同一角色，${count}种不同表情；生成后可拆出透明图片并打包导出`,
+    group: "设定图", kind: "grid", gridPresetId: `sticker${count}`, aspect: "1:1",
+  })),
   /* ---------- 分镜叙事 ---------- */
   {
     id: "ai-time9",

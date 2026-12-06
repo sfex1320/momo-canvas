@@ -36,10 +36,10 @@ const rawSkill=await readFile(source('skills/script-writing/SKILL.md'),'utf8');
 let passed=0,failed=0;
 const test=(name,fn)=>{try{fn();passed++;console.log('通过：'+name);}catch(error){failed++;console.error('失败：'+name+'\n'+(error.stack||error));}};
 const merge=(installed,deleted=[],builtins=[next])=>mergeSkillCatalog(builtins,installed,deleted);
-test('真实script-writing种子单独升级1.1.0，正文读取实际SKILL文件',()=>{
+test('真实script-writing种子保持1.1.0，正文读取实际SKILL文件；规划种子版本同步核对',()=>{
  assert.equal(actual.version,'1.1.0');assert.notEqual(actual.instructions.replace(/\r\n/g,'\n'),legacy);
  assert.equal(actual.instructions,rawSkill);
- for(const seed of seeds.filter(s=>s.id!==id))assert.equal(seed.version,'1.0.0');
+ for(const seed of seeds.filter(s=>s.id!==id))assert.equal(seed.version,seed.id==='builtin-agent-autonomous-task-planning'?'1.1.0':'1.0.0');
 });
 test('未修改的旧原文升级，只替换指令与版本并保留改名启停收藏及全部字段',()=>{
  assert.deepEqual(merge([old])[0],{...old,version:'1.1.0',instructions:next.instructions});

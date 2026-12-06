@@ -13,13 +13,14 @@ import { NODE_INPUTS, useBoard } from "../../core/stores/boardStore";
 import { useUi } from "../../core/stores/uiStore";
 import { useSettings } from "../../core/stores/settingsStore";
 import { collectUpstream, collectUpstreamParts, isNodeDirty } from "../../core/runner";
-import { NodeEditMenu } from "./NodeEditMenu";
 import { IcScan, IcClose, IcCopy, IcEyeOff, IcLink, IcStop, IcTrash } from "../../ui/icons";
 import { abortNode, abortNodeTasks, runTaskLabel, useRunTasks, type RunTask } from "../../core/runControl";
 import { Thumb } from "../../ui/Thumb";
 import type { NodeKind, RunStatus } from "../../core/types";
 import { nodePreviewMedia } from "../../core/nodePreview";
 import {ErrorNotice} from '../../ui/ErrorNotice';
+
+import { NodeEditMenu } from "./NodeEditMenu";
 
 /** 上游脏标记角标：上游内容已变更（改了提示词/换了参考图/重排了组成员）时显示「待更新」，
  *  提示用户运行本节点会重新计算。订阅整个 board：任何上游编辑都会让 isNodeDirty 重算 */
@@ -200,6 +201,7 @@ export function NodeShell({  id,
     (s) => !!((s.nodes.find((n) => n.id === id)?.data as Record<string, unknown> | undefined)?.ignored),
   );
   const kind = useBoard((s) => s.nodes.find((n) => n.id === id)?.type as NodeKind | undefined);
+  const nodeName = useBoard((s) => s.nodes.find((n) => n.id === id)?.data.name);
   // 只订阅父组类型的布尔值；拖动、组选择不会使所有成员标题刷新。
   const layerMember = useBoard(s => {
     const parentId = s.nodes.find(n => n.id === id)?.parentId;
@@ -219,7 +221,7 @@ export function NodeShell({  id,
     >
       <div className="mnode-head">
         <span className="kind-ic">{icon}</span>
-        <span className="title">{title}</span>
+        <span className="title">{typeof nodeName === 'string' && nodeName.trim() ? nodeName : title}</span>
       </div>
       {/* 脏标记角标必须作 .mnode 直接子元素：.mnode-head 悬停/选中时整体 opacity:0，放里面会跟着消失 */}
       <DirtyBadge id={id} />

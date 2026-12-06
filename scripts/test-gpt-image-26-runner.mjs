@@ -9,6 +9,7 @@ const ast=ts.createSourceFile('runner.ts',await fs.readFile('src/core/runner.ts'
 const fn=ast.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text==='runImageGen');
 assert(fn);
 const pre=`
+import { isMockCard } from "./mockProviderPolicy";
 const q=globalThis.__g26Runner;
 const useBoard={getState:()=>({nodes:[{id:'node',data:q.data}],activeId:'board'})};
 const collectUpstream=()=>({texts:[],images:q.refs??[]}),isSizeDirective=()=>false,rawImagePrompt=()=> '测试',brandPrompt=(_,p)=>p,localizePrompt=async p=>p,resolveAtRefs=p=>p,creativityPhrase=()=>null;

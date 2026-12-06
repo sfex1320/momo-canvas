@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
+import { execFileSync } from 'node:child_process';
 import { resolve, join } from 'node:path';
 
 const root=process.cwd(),require=createRequire(import.meta.url),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
@@ -29,11 +30,16 @@ const api=await bundle([
  "import './src/core/capability/builtin';",
  "export * from './src/core/capability/index';",
 ].join('\n'));
-// 同一分级压缩器的对照：仅关闭本次新增的需求投影，完整schema/目录仍来自生产登记。
-// 不依赖Git历史、work下旧夹具或一份复制后会过期的压缩算法。
-const baseline=await bundle("export * from './src/core/agentRuntime/goalContext';",[{name:'关闭需求投影以复现改动前请求',setup(b){
- b.onResolve({filter:/capabilityDemand(?:\.ts)?$/},()=>({path:'demand',namespace:'ctx-replay-before'}));
- b.onLoad({filter:/.*/,namespace:'ctx-replay-before'},()=>({loader:'js',contents:'export const projectAgentCapabilityContext=input=>input;'}));
+// 本轮同时修改压缩器，旧对照必须固定到任务起点，不能让新版兜底压缩掩盖历史超限。
+// 直接读取本工作区固定提交的真实源码，不复制算法、不补正文；完整schema/目录仍来自生产登记。
+const baselineRevision='4752c0ab';
+const baselineContextSource=execFileSync('git',['show',baselineRevision+':src/core/agentRuntime/goalContext.ts'],{cwd:root,encoding:'utf8',maxBuffer:1024*1024});
+const baseline=await bundle("export * from './src/core/agentRuntime/goalContext';",[{name:'固定已交付压缩器并关闭需求投影复现历史请求',setup(b){
+ b.onResolve({filter:/goalContext(?:\.ts)?$/},()=>({path:'goal-context',namespace:'ctx-replay-baseline'}));
+ b.onLoad({filter:/.*/,namespace:'ctx-replay-baseline'},()=>({loader:'ts',contents:baselineContextSource,resolveDir:join(root,'src/core/agentRuntime')}));
+ b.onResolve({filter:/capabilityDemand(?:\.ts)?$/},a=>a.namespace==='ctx-replay-before'?{path:join(root,'src/core/agentRuntime/capabilityDemand.ts')}:{path:'demand',namespace:'ctx-replay-before'});
+ // 只关闭需求投影；新增只读工具仍走生产实现，不能用空桩改变分级压缩器的判断。
+ b.onLoad({filter:/.*/,namespace:'ctx-replay-before'},()=>({loader:'js',contents:'export const projectAgentCapabilityContext=input=>input;export {selectAgentCapabilityKinds,agentTaskSchemaVariants} from '+JSON.stringify(join(root,'src/core/agentRuntime/capabilityDemand.ts'))+';'}));
 }}]);
 const tools=api.agentGoalToolCatalog().map(c=>({id:c.id,risk:c.risk,description:c.description,inputSchema:c.inputSchema,category:c.meta?.category,costClass:c.meta?.costClass}));
 const oldTools=baseline.compactAgentGoalCatalog([fixture.textReader,...tools]);
@@ -47,7 +53,7 @@ function packetFor(r){const assets=r.tasks.flatMap(t=>t.attempts.at(-1).derived.
 }
 function observation(r){return {...goalDirectory,...api.agentGoalObservation(r),taskSchema:schema,derivedTaskKinds:api.AGENT_DERIVED_TASK_CONTEXT,sourceImageSizes};}
 function harness(r,view){let live=r;const requests=[];return{get:()=>live,requests,ports:{get:()=>live,change:async fn=>{live=fn(live);},model:()=>({key:live.goalSupervisor.modelKey,signature:live.goalSupervisor.modelsSignature,estimatedCost:0}),observation:()=>view,toolCatalog:()=>currentTools,deliveryEvidence:packetFor,callModel:async request=>{requests.push(request);return JSON.stringify({action:'wait',summary:'离线回放结束；不宣称历史866像素产物达到4K',question:{id:'offline',text:'是否继续？',options:['继续','暂停'],requirementChange:false}});},appendTasks:async()=>{throw Error('禁止追加')},reworkTask:async()=>{throw Error('禁止返工')},executeBatch:async()=>{throw Error('禁止执行')}}};}
-const tests=[],metrics={source:localRecord?'full-local-record':'sanitized-portable-fixture',provenance:fixture.provenance,fixtureBytes:Buffer.byteLength(fixtureText),counting:'JSON.stringify后的JavaScript字符数；60000上限与生产fit一致。独立传输的完整输出grammar单列，不算入user视图。'};
+const tests=[],metrics={source:localRecord?'full-local-record':'sanitized-portable-fixture',baselineRevision,baselineContract:'固定任务基线的真实goalContext源码，关闭需求投影；与当前新版压缩器比较，原超限与有界断言均不变。',provenance:fixture.provenance,fixtureBytes:Buffer.byteLength(fixtureText),counting:'JSON.stringify后的JavaScript字符数；60000上限与生产fit一致。独立传输的完整输出grammar单列，不算入user视图。'};
 async function check(name,fn){try{await fn();tests.push({name,status:'PASS'});}catch(error){tests.push({name,status:'FAIL',error:error.stack??String(error)});}}
 function assertRequirementView(sent,view){
  assert.deepEqual(sent.deliverables.map(d=>d.id),view.deliverables.map(d=>d.id));const rows=api.expandAgentGoalEvidenceView(sent.deliveryEvidence).rows;
@@ -67,7 +73,8 @@ await check('真实规划请求：完整能力对照与按需视图；user≤450
  const before=baseline.fitAgentGoalContext(full);
  const caps=api.compactAgentGoalContext(api.projectAgentCapabilityContext({originalGoal:record.goal,tasks:[],deliverables:[],answeredQuestions:[],taskSchema:schema,derivedTasks:api.AGENT_DERIVED_TASK_CONTEXT}));
  const planning={...base,derivedTasks:caps.derivedTasks,taskSchema:caps.taskSchema,_momoCapabilityView:caps._momoCapabilityView,sourceImageSizes};
- const text=JSON.stringify(planning);metrics.planning={before:before.characters,after:text.length,baselineLevel:before.level,strictSchemaCharacters:schemaBefore.length,recordedUser:fixture.provenance.recordedCharacters.planningUser,recordedStrictGrammar:fixture.provenance.recordedCharacters.planningJsonSchema,recordedUserAndGrammar:fixture.provenance.recordedCharacters.planningUser+fixture.provenance.recordedCharacters.planningJsonSchema};
+ const text=JSON.stringify(planning);metrics.planning={before:before.characters,after:text.length,sections:Object.fromEntries(Object.entries(planning).map(([key,value])=>[key,JSON.stringify(value).length])),baselineLevel:before.level,strictSchemaCharacters:schemaBefore.length,recordedUser:fixture.provenance.recordedCharacters.planningUser,recordedStrictGrammar:fixture.provenance.recordedCharacters.planningJsonSchema,recordedUserAndGrammar:fixture.provenance.recordedCharacters.planningUser+fixture.provenance.recordedCharacters.planningJsonSchema};
+ const schemaIndexes=planning.taskSchema._momoCapabilityIndex??[];for(const [kind,description]of Object.entries(planning.derivedTasks)){if(description.detail!=='index')continue;assert(!schemaIndexes.some(row=>row.kind===kind),kind+':已由派生目录提供的索引不重复发送');assert.deepEqual(description.fields,api.AGENT_DERIVED_TASK_CONTEXT[kind].fields,kind+':完整字段仍保留');for(const key of ['purpose','costClass'])assert(key in description,kind+':'+key);}
  assert(text.length<=45000,`规划请求${text.length}>45000`);assert(planning._momoCapabilityView.fullKinds.includes('enhanceLocal'));assert(planning._momoCapabilityView.fullKinds.includes('vectorize'));assert.equal(JSON.stringify(schema),schemaBefore);assert.deepEqual(planning.sourceImageSizes,sourceImageSizes);
 });
 

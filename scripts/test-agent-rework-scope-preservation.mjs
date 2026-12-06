@@ -14,7 +14,7 @@ const sha=b=>createHash('sha256').update(b).digest('hex'),proof=[],parts=[];
 async function declarations(file,names){const bytes=await fs.readFile(file),text=bytes.toString('utf8'),ast=ts.createSourceFile(file,text,ts.ScriptTarget.Latest,true);proof.push({file,sha256:sha(bytes)});return names.map(name=>{const n=ast.statements.find(n=>ts.isFunctionDeclaration(n)?n.name?.text===name:ts.isVariableStatement(n)&&n.declarationList.declarations.some(d=>d.name.getText(ast)===name));assert(n,'缺少原声明 '+name);return n.getText(ast);}).join('\n');}
 parts.push(await declarations(runtimePath,['reworkAgentTask']));
 parts.push(await declarations(path.join(sourceRoot,'src/core/agentRuntime/bridge.ts'),['outputKeys','agentTaskNode','agentTaskSignature','agentTaskOutputFingerprint','agentOutputDataFingerprint','executeAgentTask','reviewAgentOutputs']));
-parts.push(await declarations(path.join(sourceRoot,'src/core/agentRuntime/rework.ts'),['agentReworkPatch']));
+parts.push(await declarations(path.join(sourceRoot,'src/core/agentRuntime/rework.ts'),['isCompleteAgentH3Prompt','originalReworkText','withLatestRework','agentReworkPatch']));
 parts.push(await declarations(path.join(sourceRoot,'src/core/agentRuntime/plan.ts'),['affectedAgentTasks','recoverAgentRuns']));
 parts.push(await declarations(path.join(sourceRoot,'src/core/agentRuntime/models.ts'),['safeAgentText']));
 const parse=await declarations(path.join(sourceRoot,'src/core/utils.ts'),['parseJsonLoose']),fingerprintPath=path.join(sourceRoot,'src/core/agentRuntime/fingerprint.ts');
@@ -34,7 +34,8 @@ const agentTextRequest=(...args)=>{q.validations++;return originalAgentTextReque
 const flushBoards=async()=>{q.effects.flush++;q.savedBoard=JSON.parse(JSON.stringify(q.board));},changeAgentRun=async(id,update)=>{if(id!==q.run.id||!q.savedBoard)throw Error('原账本必须在画布保存后发布');const next=update(q.run);q.effects.ledger++;q.run=next;},publishAgentQuality=()=>{q.effects.publish++;};
 export const setHost=value=>q=value;export const lockCount=()=>locks.size;
 `;
-const contents=`import {AGENT_DERIVED_OUTPUT_KEYS as derivedOutputKeys,isAgentDerivedKind,assertAgentDerivedFactorTarget,AGENT_DERIVED_FIELDS,validateAgentDerivedData,resolveAgentEnhanceTarget,assertAgentSeedvrAvailable} from ${from('src/core/agentRuntime/derivedTask.ts')};import {agentTextRequest as originalAgentTextRequest,assertAgentContentTaskScope} from ${from('src/core/agentRuntime/content.ts')};
+const contents=`import {cleanAgentMediaText} from ${from('src/core/agentRuntime/mediaText.ts')};
+import {AGENT_DERIVED_OUTPUT_KEYS as derivedOutputKeys,isAgentDerivedKind,assertAgentDerivedFactorTarget,AGENT_DERIVED_FIELDS,validateAgentDerivedData,resolveAgentEnhanceTarget,assertAgentSeedvrAvailable} from ${from('src/core/agentRuntime/derivedTask.ts')};import {agentTextRequest as originalAgentTextRequest,assertAgentContentTaskScope} from ${from('src/core/agentRuntime/content.ts')};
 import {assertAgentTextRepairSource,createAgentTextCurrentSourceProtection,assertAgentTextCurrentSourceProtection} from ${from('src/core/agentRuntime/textRepairSources.ts')};
 import {agentTextRepairSchema,renderAgentTextCandidate,materializeAgentTextCandidate,agentTextMatchesCurrentRepairSource} from ${from('src/core/canvasTask/textContract.ts')};
 import {agentFingerprint} from ${JSON.stringify(fingerprintPath)};import {agentDesignContractForTask} from ${from('src/core/agentRuntime/designContract.ts')};

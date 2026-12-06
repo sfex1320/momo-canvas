@@ -1,4 +1,4 @@
-import { projectAgentCapabilityContext } from './capabilityDemand';
+import { projectAgentCapabilityContext, selectAgentCapabilityKinds, agentTaskSchemaVariants } from './capabilityDemand';
 
 type ObjectValue = Record<string, unknown>;
 const object = (value: unknown): value is ObjectValue => !!value && typeof value === "object" && !Array.isArray(value);
@@ -245,6 +245,58 @@ function expandCandidateDefaults(packet: unknown): unknown {
 
 type Omission = { category: string; items: number; characters: number };
 export type AgentGoalContextFit = { context: Record<string, unknown>; characters: number; level: number; largest: Array<{ name: string; size: number }> };
+
+/** 仅压缩观测目录。已冻结型号保留完整参数，可能用到的其它型号保留能力、数量与原价依据。 */
+function compactGoalModelCandidates(view: Record<string, unknown>): Record<string, unknown> {
+  if (!Array.isArray(view.models)) return view;
+  const scope = object(view.modelSelectionScope) ? view.modelSelectionScope : {}, future = object(scope.futureCandidates) ? scope.futureCandidates : {};
+  const pinned = Array.isArray(scope.frozenModels) ? scope.frozenModels.filter(object) : [];
+  const pair = (row: ObjectValue) => `${row.role}\0${row.key}`, fixed = new Set(pinned.map(pair));
+  const kinds = new Set(selectAgentCapabilityKinds(view)), goal = String(view.originalGoal ?? view.goal ?? '');
+  const roles = new Set<string>();
+  if (['imageGen','creativePreset','imageEdit','relight','multiAngle','parts','ecomImage','charCard','sceneComposite'].some(kind => kinds.has(kind))) roles.add('image');
+  if (['videoGen','videoEnhance','videoDub','storyboard'].some(kind => kinds.has(kind))) roles.add('video');
+  if (['audioGen','videoDub'].some(kind => kinds.has(kind))) roles.add('audio');
+  if (/剧本|故事|文案|文章|小说|写作|文字|提示词|script|story|text/iu.test(goal) || Array.isArray(view.tasks) && view.tasks.some(t => object(t) && t.kind === 'llmText')) roles.add('chat');
+  const models = view.models.filter(row => {
+    if (!object(row) || typeof row.role !== 'string' || typeof row.key !== 'string') return true;
+    if (fixed.has(pair(row))) return true;
+    if (!['chat','image','video','audio'].includes(row.role)) return true;
+    // 没有角色范围说明时保守保留候选；有说明才按真实未来交集投影。
+    if (!roles.has(row.role) && Object.keys(future).length) return false;
+    const candidates = future[row.role];
+    return !Array.isArray(candidates) || candidates.includes(row.key);
+  }).map(row => {
+    if (!object(row) || typeof row.role !== 'string' || typeof row.key !== 'string' || fixed.has(pair(row))) return row;
+    const fields = ['key','role','name','protocol','vision','builtinSearch','imageFeatures','imageCount','costEstimate'];
+    const summary = { ...Object.fromEntries(fields.filter(field => Object.prototype.hasOwnProperty.call(row, field)).map(field => [field, row[field]])), detail: 'candidate-summary' };
+    return characters(summary) < characters(row) ? summary : row;
+  });
+  const selected = { ...future };
+  for (const role of Object.keys(future)) if (Array.isArray(future[role])) selected[role] = (future[role] as unknown[]).filter(key => models.some(row => object(row) && row.role === role && row.key === key));
+  const result = { ...view, models, ...(object(view.modelSelectionScope) ? { modelSelectionScope: { ...scope, futureCandidates: selected } } : {}),
+    _momoModelView: { version: 1, protocol: '已冻结型号保持完整；其它相关候选保留实际模型键、协议、能力、数量边界和价格依据。candidate-summary省略重复说明与未选型号的请求档位，不代表已验证或新增授权；正式任务仍按完整原配置校验。' } };
+  // 小目录可能已无可压缩内容；不能为解释压缩而增加请求体积。
+  return characters(result) < characters(view) ? result : view;
+}
+
+/** 完整参数仍由当前Host的goal.read_capability读取；此索引不参与任何执行校验。 */
+function goalTaskSchemaIndex(view: Record<string, unknown>): unknown {
+  if (!object(view.taskSchema)) return view.taskSchema;
+  const schema = view.taskSchema, kinds = new Map<string, Set<string>>();
+  const add = (kind: string, fields: string[] = []) => kinds.set(kind, new Set([...(kinds.get(kind) ?? []), ...fields]));
+  for (const variant of agentTaskSchemaVariants(schema)) {
+    const properties = object(variant.properties) ? variant.properties : {}, kind = object(properties.kind) ? properties.kind.const : undefined, data = object(properties.data) ? properties.data : {};
+    if (typeof kind === 'string') add(kind, object(data.properties) ? Object.keys(data.properties) : []);
+  }
+  if (Array.isArray(schema._momoCapabilityIndex)) for (const row of schema._momoCapabilityIndex) if (object(row) && typeof row.kind === 'string') add(row.kind, Array.isArray(row.fields) ? row.fields.filter((v): v is string => typeof v === 'string') : []);
+  if (object(view._momoCapabilityView) && Array.isArray(view._momoCapabilityView.fullKinds)) for (const kind of view._momoCapabilityView.fullKinds) if (typeof kind === 'string') add(kind);
+  if (!kinds.size) return schema;
+  const taskLimit = object(schema.properties) && object(schema.properties.tasks) ? schema.properties.tasks.maxItems : undefined;
+  return { detail: 'index', properties: { tasks: { type: 'array', maxItems: typeof taskLimit === 'number' ? taskLimit : 32 } },
+    kinds: [...kinds].map(([kind, fields]) => ({ kind, fields: [...fields], read: { tool: 'goal.read_capability', args: { kind } } })),
+    description: '这里只列任务种类与字段索引，追加前按需读取完整参数说明；原完整规则、任务数上限和费用授权不变。' };
+}
 /** 固定四级、仅在超限时进入下一级。同样输入/字段顺序得到同样视图，不读时钟或外部状态。 */
 export function fitAgentGoalContext(input: Record<string, unknown>): AgentGoalContextFit {
   const initial = compactAgentGoalContext(projectAgentCapabilityContext(input));
@@ -318,8 +370,12 @@ export function fitAgentGoalContext(input: Record<string, unknown>): AgentGoalCo
   };
   if (characters(view) > AGENT_GOAL_CONTEXT_LIMIT) { level = 1; history(160, 12); annotate(); }
   if (characters(view) > AGENT_GOAL_CONTEXT_LIMIT) { level = 2; texts(160); annotate(); }
-  if (characters(view) > AGENT_GOAL_CONTEXT_LIMIT && Array.isArray(view.capabilityCatalog)) {
+  if (characters(view) > AGENT_GOAL_CONTEXT_LIMIT) {
     level = 3;
+    const before = { models: view.models, modelSelectionScope: view.modelSelectionScope }, next = compactGoalModelCandidates(view);
+    record('相关模型候选说明', before, { models: next.models, modelSelectionScope: next.modelSelectionScope }, Array.isArray(view.models) ? view.models.length : 0);
+    view = next;
+    if (Array.isArray(view.capabilityCatalog)) {
     const goal = String(view.originalGoal ?? '') + JSON.stringify(view.deliverables ?? []), catalog = view.capabilityCatalog;
     const keep = (entry: unknown) => {
       if (!object(entry) || typeof entry.id !== 'string') return true;
@@ -331,6 +387,8 @@ export function fitAgentGoalContext(input: Record<string, unknown>): AgentGoalCo
     };
     const selected = catalog.filter(keep);
     view = { ...view, capabilityCatalog: record('无关能力目录', catalog, selected, catalog.length - selected.length) }; annotate();
+    }
+    annotate();
   }
   if (characters(view) > AGENT_GOAL_CONTEXT_LIMIT) {
     const activeRead = Array.isArray(view.tools) && view.tools.some(t => object(t) && t.tool === 'goal.read_output' && t.status === 'done' && object(t.result) && t.result.kind === 'done');
@@ -347,6 +405,9 @@ export function fitAgentGoalContext(input: Record<string, unknown>): AgentGoalCo
     const editing = /修改|替换|调整|编辑|采用|接回|参数|模型|模板|种子|时长|分辨率|比例/.test(goal);
     const layout = /排版|布局|整理|分区|画布|位置|摆放|放置|放到|摆到|"kind":"layout"/.test(goal);
     const director = hasKind('videoGen') || /导演|剧集|视频|镜头|分镜|影片|短片/.test(goal);
+    if (tasks.length < 32 && characters(view) > AGENT_GOAL_CONTEXT_LIMIT) {
+      view = { ...view, taskSchema: record('追加任务参数索引', view.taskSchema, goalTaskSchemaIndex(view), 1) };
+    }
     if (Array.isArray(view.capabilityCatalog)) {
       const catalog = view.capabilityCatalog;
       const selected = catalog.filter(c => {

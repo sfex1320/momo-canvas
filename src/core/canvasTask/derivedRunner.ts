@@ -13,8 +13,9 @@ export async function runCanvasDerivedTask(id: string, policy: CanvasRunnerPolic
   if (!policy?.strict) throw Error('派生适配仅用于持久任务单步执行');
   policy.assertCurrent?.();
   const before = useBoard.getState().nodes.find(n => n.id === id);
-  if (!before || !isAgentDerivedKind(before.type ?? '') || !isTauri && !['imageEdit','sceneComposite','relight','multiAngle'].includes(before.type ?? '')) throw Error('派生任务须在桌面版连接唯一实际图片');
-  const kind = before.type as import('../agentRuntime/derivedCapabilities/index').AgentDerivedKind, capability = getAgentDerivedCapability(kind)!, data = before.data as Record<string, unknown>;
+  const nodeKind = before?.data.agentCapability === 'svgDraw' ? 'svgDraw' : before?.type ?? '';
+  if (!before || !isAgentDerivedKind(nodeKind) || !isTauri && !['imageEdit','sceneComposite','relight','multiAngle','svgDraw'].includes(nodeKind)) throw Error('派生任务须在桌面版连接唯一实际图片');
+  const kind = nodeKind, capability = getAgentDerivedCapability(kind)!, data = before.data as Record<string, unknown>;
   if (images.length < capability.source.min || images.length > capability.source.max) throw Error('处理节点的实际图片或视频数量不符，请检查连线');
   assertAgentDerivedFactorTarget(data);
   const input = Object.fromEntries(Object.entries(data).filter(([key]) => AGENT_DERIVED_FIELDS[kind].includes(key) && !(data.factor !== undefined && key === 'target')));
@@ -55,7 +56,7 @@ export async function runCanvasDerivedTask(id: string, policy: CanvasRunnerPolic
   const registered: string[] = [];
   for (const [index, path] of outputs.entries()) {
     let asset: AssetItem | null | undefined = orderedIds ? fresh.find(a => a.id === orderedIds[index]) : fresh.find(a => a.path === path || assetUrl(a.path) === path) ?? (outputs.length === 1 ? fresh[0] : undefined);
-    if (!asset) asset = await useAssets.getState().collect({ src: await assetToDataUrl(path, kind === 'vectorize' ? 'image/svg+xml' : undefined), kind: assetKind, nodeId: id, boardId: policy.boardId, model: `Agent · ${String(data.engine ?? kind)}`, name: capability.assetName }, { assertCurrent: () => policy.assertCurrent?.() });
+    if (!asset) asset = await useAssets.getState().collect({ src: await assetToDataUrl(path, assetKind === 'vector' ? 'image/svg+xml' : undefined), kind: assetKind, nodeId: id, boardId: policy.boardId, model: `Agent · ${String(data.engine ?? kind)}`, name: capability.assetName }, { assertCurrent: () => policy.assertCurrent?.() });
     policy.assertCurrent?.();
     if (!asset) throw Error('派生产物登记失败，保留原结果待核对');
     registered.push(asset.id);

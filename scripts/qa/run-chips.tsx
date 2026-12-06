@@ -3,6 +3,7 @@ import {createRoot} from 'react-dom/client';
 import {ReactFlowProvider} from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import {SmartCanvas} from '../../src/modules/canvas/SmartCanvas';
+import {Workspace} from '../../src/ui/Workspace';
 import {RunningNodes} from '../../src/modules/shell/Titlebar';
 import {Toasts} from '../../src/ui/Toasts';
 import {useBoard} from '../../src/core/stores/boardStore';
@@ -29,7 +30,7 @@ useSettings.setState({settings:{...DEFAULT_SETTINGS,theme:'light',save:{...DEFAU
 useBoard.setState({loaded:true,activeId:boardId,nodes,edges:[],archived:{},order:[boardId,other],boards:{[boardId]:{meta:{id:boardId,name:'小窗验收',createdAt:0,updatedAt:0},nodes,edges:[]},[other]:{meta:{id:other,name:'其他画布',createdAt:0,updatedAt:0},nodes:[remote],edges:[]}}});
 function Surfaces(){const agent=useUi(s=>s.agentOpen),gallery=useUi(s=>s.galleryOpen);return <>{agent&&<aside className="agent-panel" aria-label="助手占位面板"/>}{gallery&&<aside className="gallery-dock glass" aria-label="记录占位面板"/>}</>;}
 const root=createRoot(document.getElementById('root')!);
-root.render(<ReactFlowProvider><div className="titlebar"><RunningNodes/></div><SmartCanvas/><Surfaces/><Toasts/></ReactFlowProvider>);
+root.render(<ReactFlowProvider><div className="titlebar"><RunningNodes/></div><Workspace><SmartCanvas/><Surfaces/></Workspace><Toasts/></ReactFlowProvider>);
 function reset(){for(const [id] of Object.entries(run.useRunTasks.getState().tasks)){run.abortNode(id);run.endTask(id);}run.flushRunNotifications();run.useRunTasks.setState({recent:[]});useUi.setState({toasts:[],vectorRebuildNodeId:null,layerEditorNodeId:null,runNavigation:null,zen:false,agentOpen:false,galleryOpen:false});useBoard.getState().switchBoard(boardId);}
 function seed(count:number,percent=true){reset();for(let i=0;i<count;i++)run.beginTask(`chips:${i}`,'vectorRebuild',{nodeId:`n${i+1}`,boardId,editor:'vector',percent:percent?20+i:undefined,progress:`处理阶段 ${i+1}`});}
 Object.assign(window,{chipsQA:{run,quick,useBoard,useUi,source,boardId,other,seed,reset,quickElementFingerprint}});

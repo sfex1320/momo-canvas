@@ -7,6 +7,7 @@ import { ReactFlowProvider } from "@xyflow/react";
 const LayerEditor = lazy(()=>import("./modules/canvas/LayerEditor").then(m=>({default:m.LayerEditor})));
 import { Titlebar } from "./modules/shell/Titlebar";
 import { ComfyLauncherPicker } from "./ui/ComfyLaunchButton";
+import { Workspace } from "./ui/Workspace";
 import { SmartCanvas } from "./modules/canvas/SmartCanvas";
 const AgentPanel = lazy(()=>import("./modules/agent/AgentPanel").then(m=>({default:m.AgentPanel})));
 import { GalleryDock } from "./modules/shell/GalleryDock";
@@ -422,9 +423,11 @@ export default function App() {
   return (
     <ReactFlowProvider>
       <Titlebar />
-      <SmartCanvas />
-      {agentOpen ? <Suspense fallback={<div role="status" className="gp-hint">加载中…</div>}><AgentPanel /></Suspense> : null}
-      <GalleryDock />
+      <Workspace>
+        <SmartCanvas />
+        {agentOpen ? <Suspense fallback={<div role="status" className="agent-panel workspace-panel-loading"><span className="gp-hint">加载中…</span></div>}><AgentPanel /></Suspense> : null}
+        <GalleryDock />
+      </Workspace>
       {panels.settingsOpen && <Suspense fallback={<div role="status">加载中…</div>}><SettingsDialog /></Suspense>}
       {panels.templateMgrOpen && <Suspense fallback={<div role="status">加载中…</div>}><TemplateManager /></Suspense>}
       {panels.comfySyncOpen && <Suspense fallback={<div role="status">加载中…</div>}><SyncCenter /></Suspense>}

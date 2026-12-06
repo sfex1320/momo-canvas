@@ -1,11 +1,19 @@
 // 真实 MCP 任务/工具模块，隔离画布、IPC 和模型，不提交收费请求。
 import { createRequire } from 'node:module';
-import { mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { mkdtemp, writeFile, rm, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import assert from 'node:assert/strict';
 const require = createRequire(import.meta.url);
 const { build } = createRequire(require.resolve('vite/package.json'))('esbuild');
+const ts = require('typescript');
+// 只读选模沿用真实函数与纯模型卡规则；IPC、执行和用户设置仍保持隔离。
+const settingsSource = ts.createSourceFile('settingsStore.ts', await readFile(resolve('src/core/stores/settingsStore.ts'), 'utf8'), ts.ScriptTarget.Latest, true);
+const settingsHelpers = ['injectLocalGgufProviders', 'flattenCard', 'providersOfRole'].map(name => {
+ const node = settingsSource.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === name);
+ assert(node, `缺少真实设置只读函数 ${name}`); return node.getText(settingsSource);
+}).join('\n');
+const settingsReadOnly = `import {isMockProvider} from ${JSON.stringify(resolve('src/core/mockProviderPolicy.ts').replaceAll('\\', '/'))};import {flattenModelCard} from ${JSON.stringify(resolve('src/core/modelCards.ts').replaceAll('\\', '/'))};const useLocalGguf={getState:()=>({models:[]})},useLocalAsr={getState:()=>({status:undefined})},LOCAL_GGUF_PROVIDER_ID="local-gguf";${ts.transpile(settingsHelpers, {target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext})}`;
 const listeners = new Set();
 const q = { seq: 0, runs: 0, inserts: 0, tips: [], caps: {}, settings: { mcp: { localServer: { enabled: true, port: 39881 } }, models: { providers: [{ id: 'p', name: '测试', apiKey: 'never-export-secret', models: { image: { models: ['test-image'] }, video: { models: ['test-video'] } } }], defaults: {} } } };
 const board = { activeId: 'b', boards: { b: { meta: { name: '测试画布' } }, other: { meta: { name: '其他画布' } } }, nodes: [{ id: 'n', type: 'imageGen', data: { prompt: '猫', status: 'idle', modelId: 'p::test-image', results: [] } }], edges: [],
@@ -30,10 +38,11 @@ const mocks = {
  '../services/assetFiles': 'export const localAssetPath=s=>/^[A-Z]:[\\\\/]/i.test(s)?s:null;',
 };
 globalThis.__mcpQa = q;
+mocks['../stores/settingsStore'] += settingsReadOnly;
 q.listeners = listeners;
 const dir = await mkdtemp(join(tmpdir(), 'momo-local-mcp-'));
 try {
- const result = await build({entryPoints:[resolve('src/core/localMcp/tools.ts')],bundle:true,platform:'node',format:'cjs',write:false,plugins:[{name:'隔离服务',setup(b){b.onResolve({filter:/.*/},a=>a.importer.includes('/localMcp/')||a.importer.includes('\\localMcp\\')?Object.hasOwn(mocks,a.path)?{path:a.path,namespace:'mock'}:undefined:undefined);b.onLoad({filter:/.*/,namespace:'mock'},a=>({contents:mocks[a.path],loader:'js'}));}}]});
+ const result = await build({entryPoints:[resolve('src/core/localMcp/tools.ts')],bundle:true,platform:'node',format:'cjs',write:false,plugins:[{name:'隔离服务',setup(b){b.onResolve({filter:/.*/},a=>a.importer.includes('/localMcp/')||a.importer.includes('\\localMcp\\')?Object.hasOwn(mocks,a.path)?{path:a.path,namespace:'mock'}:undefined:undefined);b.onLoad({filter:/.*/,namespace:'mock'},a=>({contents:mocks[a.path],loader:'js',resolveDir:resolve('.')}));}}]});
  const file=join(dir,'tools.cjs');await writeFile(file,result.outputFiles[0].contents);const m=require(file);
  const call=(name,args={})=>m.handleLocalMcpTool(name,args);
  const data=async(name,args)=>(await call(name,args)).structuredContent;

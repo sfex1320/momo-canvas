@@ -1,4 +1,4 @@
-const { agentEvidenceDir, readAgentFixture, readAgentFixtureSync } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
+const { agentEvidenceDir, readAgentFixture, readAgentFixtureSync, withAgentReactMock } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {readFile,writeFile,mkdir} from 'node:fs/promises';
@@ -23,8 +23,10 @@ const ports = {
  '../../core/agentRuntime/designDelivery':`export async function renderAgentDesignDeliveries(id,options){const q=globalThis.__designLifecycleQA;q.signal=options.signal;q.started();await q.hold;try{options.signal.throwIfAborted();}finally{q.finished();}}`,
 };
 for(const [file,name] of [['assetReplacement','hasPendingAgentAssetReplacement'],['inputRebind','hasPendingAgentInputRebind'],['seedUpdate','hasPendingAgentSeedUpdate'],['imageSizeUpdate','hasPendingAgentImageSizeUpdate'],['videoDurationUpdate','hasPendingAgentVideoDurationUpdate'],['groupInputs','hasPendingAgentGroupInput']])ports['../../core/agentRuntime/'+file]=`export const ${name}=()=>false;`;
+ports.react = withAgentReactMock(ports.react);
+ports['../../core/agentRuntime/runtime'] += 'export const decideAgentRunCallLimit=async()=>{throw Error("本交付专项禁止变更请求次数")};';
 ports['../../core/codexBridge']='export const codexOriginalTasks=async()=>{throw Error("禁止读取用户回执")};';
-ports['../../core/agentRuntime/goalSupervisorHost']='export const answerAgentPersistentGoal=async()=>{throw Error("本专项不补答总控")};export const continueAgentGoalSupervision=answerAgentPersistentGoal,resumeAgentPersistentGoal=answerAgentPersistentGoal;';
+ports['../../core/agentRuntime/goalSupervisorHost']='export const isAgentGoalSupervisionRunning=()=>false;export const answerAgentPersistentGoal=async()=>{throw Error("本专项不补答总控")};export const continueAgentGoalSupervision=answerAgentPersistentGoal,resumeAgentPersistentGoal=answerAgentPersistentGoal;';
 const source=await readFile('src/modules/agent/AgentRunFeed.tsx','utf8');const bundle=await build({logLimit:0,loader:{'.md':'text'},stdin:{contents:source+'\nexport {RunMessage};',sourcefile:'AgentRunFeed.tsx',resolveDir:resolve('src/modules/agent'),loader:'tsx'},jsx:'automatic',bundle:true,platform:'node',format:'cjs',write:false,plugins:[{name:'实际任务卡，隔离React宿主及原生IO端口',setup(b){b.onResolve({filter:/.*/},a=>Object.hasOwn(ports,a.path)?{path:a.path,namespace:'qa'}:a.path.endsWith('.css')?{path:a.path,namespace:'empty'}:undefined);b.onLoad({filter:/.*/,namespace:'qa'},a=>({contents:ports[a.path],loader:'js'}));b.onLoad({filter:/.*/,namespace:'empty'},()=>({contents:'',loader:'js'}));}}]});const file=join(out,'actual-feed.cjs');await writeFile(file,bundle.outputFiles[0].contents);const m=require(file);
 function buttons(tree){if(!tree||typeof tree!=='object')return[];if(Array.isArray(tree))return tree.flatMap(buttons);return [...(tree.type==='button'?[tree]:[]),...buttons(tree.props?.children)];}
 function reset(){for(const k of Object.keys(q))delete q[k];q.run=structuredClone(fixture.runs[0]);q.board={loaded:true,activeId:q.run.boardId,nodes:structuredClone(fixture.nodes),edges:structuredClone(fixture.edges)};q.agent={running:false,conversationId:'same'};q.cleanups=[];q.boardListeners=new Set();q.agentListeners=new Set();q.hold=new Promise(r=>q.release=r);q.startedPromise=new Promise(r=>q.started=r);q.finishedPromise=new Promise(r=>q.finished=r);}

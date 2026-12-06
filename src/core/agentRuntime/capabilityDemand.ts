@@ -5,6 +5,7 @@ const object = (v: unknown): v is Value => !!v && typeof v === 'object' && !Arra
 export const AGENT_CAPABILITY_KEYWORDS: ReadonlyArray<{ kinds: readonly string[]; tools?: readonly string[]; pattern: RegExp }> = [
   { kinds: ['enhanceLocal'], pattern: /放大|超分|高清增强|upscal|super.?resolution|(?:4|8|16)\s*k/iu },
   { kinds: ['vectorize'], pattern: /矢量|向量图|vectoriz|vectoris|svg/iu },
+  { kinds: ['svgDraw'], tools: ['canvas.draw_svg'], pattern: /矢量|向量图|svg|vector|logo|图标|徽章|信息图|简单图表|扁平插画|badge|infographic/iu },
   { kinds: ['imageEdit'], pattern: /裁剪|裁切|切图|切片|切分|九宫格|抠图|去背景|移除背景|改尺寸|缩放|扩图|局部重绘|蒙版|分区放大|crop|resize|cutout|outpaint|inpaint|grid.?split/iu },
   { kinds: ['videoGen', 'videoEnhance'], pattern: /视频|短片|电影|video|footage/iu },
   { kinds: ['audioGen'], pattern: /音频|朗读|配乐|音乐|语音|旁白|音效|audio|tts|music/iu },
@@ -13,11 +14,12 @@ export const AGENT_CAPABILITY_KEYWORDS: ReadonlyArray<{ kinds: readonly string[]
   { kinds: ['relight'], pattern: /打光|布光|光照|relight/iu },
   { kinds: ['multiAngle'], pattern: /多角度|多视角|multi.?angle/iu },
   { kinds: ['parts'], pattern: /拆件|拆分元素|parts|decompos/iu },
+  { kinds: ['psdExport'], tools: ['canvas.export_psd'], pattern: /psd|分层文件|(?:PS|Photoshop)\s*(?:里|中)?\s*改字/iu },
   { kinds: ['storyboard'], tools: ['director.'], pattern: /分镜|导演台|storyboard/iu },
   { kinds: ['ecomImage'], pattern: /商品主图|电商|商品图|e.?commerce/iu },
   { kinds: ['charCard'], pattern: /角色卡|人物卡|角色设定|character.?card/iu },
-  { kinds: ['creativePreset'], pattern: /创意预设|创意模板|creative.?preset/iu },
-  { kinds: ['imageGen'], pattern: /生图|生成图片|绘制|插画|image.?generat/iu },
+  { kinds: ['creativePreset'], pattern: /创意预设|创意模板|表情包|贴纸|一套表情|stickers?|creative.?preset/iu },
+  { kinds: ['imageGen'], pattern: /生图|图片|绘制|插画|插图|海报|透明素材|贴纸|表情|图标|动图|gif|svg|image.?generat|illustrations?|posters?/iu },
   { kinds: ['comfy'], tools: ['comfy.'], pattern: /comfy|工作流模板/iu },
   { kinds: [], tools: ['canvas.arrange'], pattern: /排版|布局|分区|整理.*画布|arrange|layout/iu },
   { kinds: [], tools: ['assets.'], pattern: /图库|资产|素材库|复用|asset|reuse/iu },
@@ -71,7 +73,7 @@ function kindIndex(kind: string, fields: unknown, description?: unknown): Value 
   const d = object(description) ? description : {}, fallback = ['prompt', 'note'].includes(kind) ? 'none' : kind === 'llmText' ? 'chat' : ['imageGen', 'videoGen', 'comfy'].includes(kind) ? 'paid' : 'unknown';
   const variants = ['operations', 'engines'].flatMap(key => object(d[key]) ? Object.values(d[key]).filter(object) : []);
   const costs = [...new Set([d.costClass ?? fallback, ...variants.map(v => v.costClass)].filter(v => typeof v === 'string'))];
-  return { kind, detail: 'index', purpose: sentence(d.purpose ?? ({ prompt: '保留原目标或提示词。', note: '保存便签。', llmText: '创作或处理文字。', imageGen: '生成图片。', videoGen: '生成视频。', comfy: '运行已有工作流模板。' } as Record<string, string>)[kind] ?? '已登记任务能力。'), fields: Array.isArray(fields) ? fields : d.fields ?? [], costClass: costs.length > 1 ? costs : costs[0] };
+  return { kind, detail: 'index', purpose: sentence(d.purpose ?? ({ prompt: '保留原目标或提示词。', note: '保存便签。', llmText: '创作或处理文字。', imageGen: '按imageFeatures选模生成图片、透明素材、GIF动图或纯文字单张SVG；详见goal.read_capability。', videoGen: '生成视频。', comfy: '运行已有工作流模板。' } as Record<string, string>)[kind] ?? '已登记任务能力。'), fields: Array.isArray(fields) ? fields : d.fields ?? [], costClass: costs.length > 1 ? costs : costs[0] };
 }
 /** 原始任务schema仅用于投影视图；本地校验和结构化输出从未使用这个子集。 */
 export function agentTaskSchemaVariants(schema: unknown): Value[] {
@@ -93,7 +95,12 @@ export function projectAgentCapabilityContext(input: Value): Value {
       indexes.set(kind, kindIndex(kind, object(data.properties) ? Object.keys(data.properties) : [], descriptions[kind])); return false; });
     // 同一能力的互斥分支字段取并集，不能只留下target或factor的一半。
     for (const v of variants) { const kind = variantKind(v), data = object(v.properties) && object(v.properties.data) ? v.properties.data : {}; if (kind && indexes.has(kind) && object(data.properties)) indexes.get(kind)!.fields = [...new Set([...(indexes.get(kind)!.fields as string[]), ...Object.keys(data.properties)])]; }
-    next.taskSchema = { ...schema, properties: { ...properties, tasks: { ...tasks, items: { ...(tasks.items as Value), anyOf: full } } }, ...(indexes.size ? { _momoCapabilityIndex: [...indexes.values()] } : {}) };
+    // 派生目录已给出同一种类的完整字段索引，不在schema旁再传一份；不完整的说明仍保留schema并集。
+    const schemaIndexes = [...indexes.values()].filter(index => {
+      const description = descriptions[index.kind as string];
+      return !object(description) || !Array.isArray(description.fields) || (index.fields as string[]).some(field => !(description.fields as unknown[]).includes(field));
+    });
+    next.taskSchema = { ...schema, properties: { ...properties, tasks: { ...tasks, items: { ...(tasks.items as Value), anyOf: full } } }, ...(schemaIndexes.length ? { _momoCapabilityIndex: schemaIndexes } : {}) };
   }
   for (const key of ['derivedTaskKinds', 'derivedTasks']) if (object(input[key])) next[key] = Object.fromEntries(Object.entries(input[key]).map(([kind, d]) => {
     if (kind === 'dependency' || selected.has(kind)) { if (kind !== 'dependency' && !fullKinds.includes(kind)) fullKinds.push(kind); return [kind, d]; }
@@ -106,7 +113,7 @@ export function projectAgentCapabilityContext(input: Value): Value {
     const schema = object(c.inputSchema) ? c.inputSchema : {};
     return { id: c.id, detail: 'index', risk: c.risk, description: sentence(c.description), fields: object(schema.properties) ? Object.keys(schema.properties) : [], costClass: c.costClass ?? 'unknown' };
   });
-  if (variants.length || object(input.derivedTaskKinds) || object(input.derivedTasks) || Array.isArray(input.capabilityCatalog) && input.capabilityCatalog.some(c => object(c) && typeof c.id === 'string')) next._momoCapabilityView = { version: 1, fullKinds, fullTools, read: { tool: 'goal.read_capability', args: { kind: '任务种类或工具ID' } }, protocol: 'detail=index只是一句话用途、字段名及费用索引；需要完整参数说明时先调用只读goal.read_capability。返回的完整说明在本轮回执和下一轮视图中可见；索引不放宽原完整schema、费用与权限校验。' };
+  if (variants.length || object(input.derivedTaskKinds) || object(input.derivedTasks) || Array.isArray(input.capabilityCatalog) && input.capabilityCatalog.some(c => object(c) && typeof c.id === 'string')) next._momoCapabilityView = { version: 1, fullKinds, fullTools, read: { tool: 'goal.read_capability', args: { kind: '任务种类或工具ID' } }, protocol: 'detail=index只是一句话用途、字段名及费用索引；派生索引统一见derivedTasks/derivedTaskKinds；需要完整参数说明时先调用只读goal.read_capability。返回的完整说明在本轮回执和下一轮视图中可见；索引不放宽原完整schema、费用与权限校验。' };
   return next;
 }
 

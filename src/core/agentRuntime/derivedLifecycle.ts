@@ -10,6 +10,8 @@ export async function reviewAgentDerivedArtifacts(input: { run: AgentRuntimeRun;
   if (d) {
     checks.push(...d.checks);
     checks.push({ rule: 'derived-file-count', passed: artifacts.length === d.assets.length, evidence: '真实文件数量与派生回执一致' });
+    const psdReport = task.kind === 'psdExport' ? await (await import('./psdExportHost')).reviewAgentPsdExport(run, task, { status: 'done', outputs: d.assets.map(a => a.path), assetIds: d.assets.map(a => a.assetId) }, undefined, signal) : undefined;
+    if (psdReport?.quality) checks.push(...psdReport.quality);
     for (const asset of d.assets) {
       signal.throwIfAborted();
       const artifact = artifacts.find(v => v.assetId === asset.assetId);
@@ -33,6 +35,9 @@ export async function reviewAgentDerivedArtifacts(input: { run: AgentRuntimeRun;
         const original = d.facts?.videoFacts as { sourceSha256?: string } | undefined;
         checks.push({ rule: 'derived-video-file-proof', passed: actual?.productionReady === true && !!original?.sourceSha256 && actual.sourceSha256 === original.sourceSha256 && actual.outputSha256 === asset.sha256, evidence: '重新逐帧读取原片与结果，核对原音轨及两份文件SHA-256；不使用图片解码器或估算帧数' });
         if (actual?.width && actual.height) dims = { w: actual.width, h: actual.height };
+      } else if (task.kind === 'psdExport') {
+        const file = psdReport?.derived?.assets.find(a => a.assetId === asset.assetId);
+        if (file?.width && file.height) dims = { w: file.width, h: file.height };
       } else dims = artifact?.path ? await ports.dimensions(await ports.dataUrl(artifact.path, signal)) : null;
       signal.throwIfAborted();
       checks.push({ rule: 'derived-file-dimensions', passed: !!dims && dims.w === asset.width && dims.h === asset.height, evidence: `真实解码 ${dims ? `${dims.w}×${dims.h}` : '不可用'} / 派生回执 ${asset.width ?? '?'}×${asset.height ?? '?'}` });

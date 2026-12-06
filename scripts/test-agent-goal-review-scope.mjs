@@ -22,6 +22,8 @@ const mocks=withAgentSignatureMock({
  models:`export {agentFingerprint} from './src/core/agentRuntime/fingerprint.ts';export const agentModelsSignature=()=> 'unrelated-global';export const exactAgentModel=()=>globalThis.__reviewScope.card;`,
  settingsStore:`export const useSettings={getState:()=>({settings:globalThis.__reviewScope.settings})};export const resolveModelCard=()=>globalThis.__reviewScope.card;`,
  comfyStore:`export const useComfy={getState:()=>({loaded:true,templates:globalThis.__reviewScope.templates})};`,
+ // PSD写盘与文件复查不属于本专项；误入新分支必须失败。
+ psdExportHost: `export const inspectAgentPsdExport=()=>{throw Error("本专项未开放PSD导出、保存或文件复查")};export const executeAgentPsdExport=inspectAgentPsdExport;export const reviewAgentPsdExport=inspectAgentPsdExport;export const exportCanvasPsd=inspectAgentPsdExport;`,
  assetStore:`export const useAssets={getState:()=>({items:globalThis.__reviewScope.assets})};`,
  boardStore:`export const useBoard={getState:()=>globalThis.__reviewScope.board};`,
  agentStore:`export const useAgent={getState:()=>({conversationId:globalThis.__reviewScope.run.conversationId})};`,

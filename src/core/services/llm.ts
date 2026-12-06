@@ -121,7 +121,7 @@ async function streamOpenAI(card: ModelCard, msgs: ChatMsg[], opts: StreamOpts):
     }),
     signal: opts.signal,
   }, { providerId: card.id });
-  if (!resp.ok) throw new Error(`对话请求失败 ${resp.status}: ${await readErrorBody(resp)}`);
+  if (!resp.ok) throw Object.assign(new Error(`对话请求失败 ${resp.status}: ${await readErrorBody(resp)}`), { httpStatus: resp.status });
 
   let text = "";
   let reasoning = "";
@@ -184,7 +184,7 @@ async function streamAnthropic(card: ModelCard, msgs: ChatMsg[], opts: StreamOpt
     }),
     signal: opts.signal,
   }, { providerId: card.id });
-  if (!resp.ok) throw new Error(`对话请求失败 ${resp.status}: ${await readErrorBody(resp)}`);
+  if (!resp.ok) throw Object.assign(new Error(`对话请求失败 ${resp.status}: ${await readErrorBody(resp)}`), { httpStatus: resp.status });
 
   let text = "";
   let reasoning = "";
@@ -234,7 +234,7 @@ async function streamGemini(card: ModelCard, msgs: ChatMsg[], opts: StreamOpts):
     }),
     signal: opts.signal,
   }, { providerId: card.id });
-  if (!resp.ok) throw new Error(`对话请求失败 ${resp.status}: ${await readErrorBody(resp)}`);
+  if (!resp.ok) throw Object.assign(new Error(`对话请求失败 ${resp.status}: ${await readErrorBody(resp)}`), { httpStatus: resp.status });
 
   let text = "";
   let reasoning = "";

@@ -26,7 +26,9 @@ assert.throws(()=>c.validate({operation:'mark',strokes:[]}));checks++;
 const paidVariants=variants.filter(s=>['outpaint','inpaint','textEdit'].includes(s.properties.operation.const));
 assert.equal(paidVariants.length,6);checks++;
 for(const operation of ['outpaint','inpaint','textEdit']){assert.equal(paidVariants.filter(s=>s.properties.operation.const===operation).length,2);checks++;}
-assert.equal(variants.length,16);checks++;
+// 新增免费本地配字分支；旧16种仍由上面的逐类断言保护。
+const captionVariants=variants.filter(v=>v.properties.operation.const==='caption');assert.equal(captionVariants.length,1);assert.deepEqual(captionVariants[0].required,['operation','text']);checks+=2;
+assert.equal(variants.length,17);checks++;
 for(const schema of c.schemaVariants()){assert(schema.required.includes('operation'));assert.equal(typeof schema.properties.operation.const,'string');assert(!('width' in schema.properties&&'longEdge' in schema.properties));checks++;}
 const out=path.resolve(process.env.MOMO_QA_EVIDENCE??'work/build-cache/p19-derived/geometry-evidence'),cache=path.resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p19-derived/geometry');await fs.mkdir(out,{recursive:true});await fs.mkdir(cache,{recursive:true});Object.assign(process.env,{TEMP:cache,TMP:cache,TMPDIR:cache});
 const {chromium}=require(path.join(process.env.MOMO_QA_NODE_MODULES??'C:/Users/96311/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules','playwright'));

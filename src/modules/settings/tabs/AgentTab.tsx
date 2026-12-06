@@ -1,3 +1,4 @@
+import { AGENT_MAX_COST } from '../../../core/agentRuntime/callLimitPolicy';
 import { useState } from 'react';
 import type { AgentRunLimits, AgentTextRoutingPolicy } from '../../../core/types';
 import { useAgent } from '../../../core/stores/agentStore';
@@ -65,7 +66,8 @@ export function AgentTab() {
           <PopSelect aria-label="默认运行模式" triggerIcon value={prefs.mode} options={MODE_OPTIONS} onChange={v => patch({ mode: v as AgentAssistantPreferences['mode'] })} />
         </SetRow>
         <SetRow label="最多调用次数" desc="含规划与审核">{num('默认最多调用', prefs.limits.maxCalls, v => limits({ maxCalls: v }), { min: 1, max: 100, step: 1 })}</SetRow>
-        <SetRow label="已知估价上限"><span className="set-unit-input">¥{num('默认估价上限', prefs.limits.maxCost, v => limits({ maxCost: v }), { min: 0, max: 10000 })}</span></SetRow>
+        <p className="set-hint">任务需要更多次时会在任务卡上询问；对话里写「最多 N 次请求」可直接设为 N（最高 100）。</p>
+        <SetRow label="已知估价上限" desc="任务需要更多费用时会在任务卡上询问。"><span className="set-unit-input">¥{num('默认估价上限', prefs.limits.maxCost, v => limits({ maxCost: v }), { min: 0, max: AGENT_MAX_COST })}</span></SetRow>
         <SetRow label="总时限"><span className="set-unit-input">{num('默认总时限分钟', prefs.limits.timeoutMs / 60000, v => limits({ timeoutMs: v * 60000 }), { min: 1, max: 120 })}分钟</span></SetRow>
         <SetRow label="同时执行任务">{num('默认总并发', prefs.limits.maxParallel, v => limits({ maxParallel: v }), { min: 1, max: 4, step: 1 })}</SetRow>
         <SetRow label="每个模型同时执行">{num('默认每模型并发', prefs.limits.perModelParallel, v => limits({ perModelParallel: v }), { min: 1, max: 2, step: 1 })}</SetRow>

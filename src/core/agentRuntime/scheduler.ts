@@ -1,19 +1,25 @@
+import { appendSvgDrawRequest } from "./svgDrawBudget";
 import { isAgentPaidImageTask, isAgentImageRequestTask } from "./derivedCapabilities/index";
 import { appendAgentPaidRegionRequest, finishAgentPaidRegionRequest } from "./paidRegionLedger";
 import { isAgentMultiStage } from './multiStepPolicy';
 import { isAgentDerivedKind } from "./derivedTask";
 import { appendAgentImageRequest, recordAgentImageResponse, registerAgentImageRequestAssets, failAgentImageRequest, pendingAgentImageRequests, recordAgentImageProviderTasks, recordAgentImageProgress } from "./imageRequestLedger";
 import { isAgentTaskDisposed } from './taskDisposition';
+import { AGENT_CALL_LIMIT_ERROR, AGENT_COST_LIMIT_ERROR, agentCostLimitMessage, agentCallLimitMessage, agentCallLimitPending, agentStepCallCount, pauseAgentCallLimit, pauseAgentCostLimit, agentRemainingCostEstimate } from './callLimits';
 import type { createAgentModelAdmissionCoordinator } from "./modelAdmission";
 import type { AgentAdmissionIdentity, AgentAdmissionLease, AgentProviderJob, AgentQualityCheck, AgentRuntimeRun, AgentRuntimeTask, AgentTaskAttempt, AgentTextRequest } from "../types";
 import { agentCallCount, agentReservedCost, renderAgentTextCandidate, agentBibleWrapperReviewResumeCount, assertAgentBibleReviewSource, assertAgentBibleWrapperReviewIntent } from "./content";
 import { parseJsonLoose } from "../utils";
 import { agentScriptDefaultReviewPlan, assertAgentScriptDefaultReviewIntent, assertAgentScriptDefaultReviewSubmit, type AgentScriptDefaultReviewSelection } from './scriptReviewResume';
 import { agentScriptNarrativeReviewPlan, assertAgentScriptNarrativeReviewIntent, assertAgentScriptNarrativeReviewSubmit, type AgentScriptNarrativeSelection } from './scriptNarrativeReviewResume';
+import { getImageRequestRejection } from '../imageRequestOutcome';
+import { agentTaskDisplayTitle } from './taskDisplayTitle';
 
-export type AgentStepInspection = { signature: string; resource: string; estimatedCost: number | null; subscription: boolean; model?: string; previousOutputFingerprint?: string; admissionIdentity?: AgentAdmissionIdentity; imageRequestCount?: number; region?: { modelId: string; estimatedCost: number | null; subscription: boolean; admissionIdentity: AgentAdmissionIdentity } };
-export type AgentStepResult = { status: "done" | "failed" | "unknown" | "blocked"; outputs: string[]; assetIds?: string[]; error?: string; quality?: AgentQualityCheck[]; outputFingerprint?: string; contentRejected?: boolean; contentReviewResponse?: string; modelResponseText?: string; derived?: import("../types").AgentDerivedEvidence };
+export type AgentStepInspection = { signature: string; resource: string; estimatedCost: number | null; subscription: boolean; model?: string; previousOutputFingerprint?: string; admissionIdentity?: AgentAdmissionIdentity; requestCount?: number; imageRequestCount?: number; region?: { modelId: string; estimatedCost: number | null; subscription: boolean; admissionIdentity: AgentAdmissionIdentity } };
+export type AgentStepResult = { status: "done" | "failed" | "unknown" | "blocked"; outputs: string[]; assetIds?: string[]; error?: string; imageRequestError?: unknown; quality?: AgentQualityCheck[]; outputFingerprint?: string; contentRejected?: boolean; contentReviewResponse?: string; modelResponseText?: string; derived?: import("../types").AgentDerivedEvidence };
 export type AgentSchedulerPorts = {
+  estimateCost?: (run: AgentRuntimeRun) => import('../types').AgentCostLimitEstimate;
+  estimateCalls?: (run: AgentRuntimeRun) => import('../types').AgentCallLimitEstimate;
   admission?: Pick<ReturnType<typeof createAgentModelAdmissionCoordinator>, "tryAcquire" | "intent" | "finish" | "wait">;
   scope?: string[];
   /** 仅原单任务明确继续入口传入；不持久化、不增加自动重试次数。 */
@@ -30,7 +36,14 @@ export type AgentSchedulerPorts = {
   review?: (task: AgentRuntimeTask, result: AgentStepResult, beforeReview: (request?: AgentTextRequest) => Promise<void>, signal: AbortSignal) => Promise<AgentStepResult>;
 };
 const unknownCost = (inspection: AgentStepInspection) => inspection.estimatedCost === null && !inspection.subscription || inspection.region?.estimatedCost === null && !inspection.region.subscription;
-const event = (message: string, taskId?: string) => ({ id: crypto.randomUUID(), at: Date.now(), taskId, type: "scheduler", message });
+const event = (message: string, taskId?: string, taskName?: string) => {
+  // 仅转换普通进度事件；异常原文还可能是恢复检查的精确锚点。
+  const userMessage = message === '已持久化提交意图' ? `已开始处理${taskName ?? '任务'}`
+    : message === '已持久化本轮原始正文候选，尚未通过内容审核' ? '正文已完成，等待检查'
+    : message === '已持久化正文审核提交意图；占用同一总调用预算' ? '正在检查正文'
+    : message === '本轮调度结束，保留全部有效中间产物' ? '这一步已结束，已有成果已保留' : message;
+  return { id: crypto.randomUUID(), at: Date.now(), taskId, type: 'scheduler', message: userMessage, ...(userMessage !== message ? { technicalMessage: message } : {}) };
+};
 const terminal = new Set(["succeeded", "failed", "canceled", "needs_review", "blocked", "waiting_approval"]);
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e)).slice(0, 1200);
 
@@ -63,6 +76,7 @@ export function emptyReviewResumeCount(run: AgentRuntimeRun, task: AgentRuntimeT
 /** DAG 是唯一调度来源；执行端口只跑当前节点，绝不递归补跑上游。 */
 export async function scheduleAgentRun(ports: AgentSchedulerPorts, outerSignal: AbortSignal): Promise<void> {
   const initial = ports.get();
+  if (agentCallLimitPending(initial)) return;
   const revision = initial.revision, boardId = initial.boardId, runId = initial.id;
   if (!initial.applied || initial.questions.some(q => !q.answer) || initial.authorization?.revision !== initial.revision) throw Error("计划尚未落图、问题待答或授权已过期");
   if (initial.modelAdmission && !ports.admission) throw Error("本轮共享模型准入端口缺失，未提交");
@@ -71,8 +85,9 @@ export async function scheduleAgentRun(ports: AgentSchedulerPorts, outerSignal: 
   if (outerSignal.aborted) stop(); else outerSignal.addEventListener("abort", stop, { once: true });
   const started = Date.now(), remaining = Math.max(1, initial.limits.timeoutMs - (initial.elapsedMs ?? 0));
   const timer = setTimeout(() => controller.abort(Error("达到运行时间上限")), remaining);
-  let waitingForPreparation = false;
-  const signal = controller.signal, active = new Map<string, { promise: Promise<void>; resource: string }>();
+  let waitingForPreparation = false, callLimitBlocked = false, costLimitBlocked = false;
+  const costInspections = new Map<string, AgentStepInspection>();
+  const signal = controller.signal, active = new Map<string, { promise: Promise<void>; resource: string; calls: number; baseCalls: number; cost: number; baseCost: number }>();
   let fatal: unknown;
   const policy = initial.modelAdmission ? structuredClone(initial.modelAdmission) : undefined;
   const admission = policy ? ports.admission! : undefined, deadlineAt = started + remaining;
@@ -96,7 +111,9 @@ export async function scheduleAgentRun(ports: AgentSchedulerPorts, outerSignal: 
       const now = await ports.inspect(current);assertAdmissionDeadline();
       const latest = ports.get();assertAdmissionScope(latest, task.id);
       if (latest.id !== runId || latest.boardId !== boardId || latest.revision !== revision || latest.authorization?.revision !== revision || latest.status !== "running" || now.signature !== inspection.signature || now.resource !== inspection.resource || now.estimatedCost !== inspection.estimatedCost || now.subscription !== inspection.subscription || identityKey(now) !== identityKey(inspection)) throw Error("准入等待期间来源或模型配置变化，未创建意图");
-      if (agentCallCount(latest) >= latest.limits.maxCalls || now.estimatedCost !== null && agentReservedCost(latest) + now.estimatedCost > latest.limits.maxCost + 1e-8 || unknownCost(now) && !latest.limits.allowUnknownCost) throw Error("准入后调用预算已耗尽，未创建意图");
+      if (agentCallCount(latest) >= latest.limits.maxCalls) throw Error(AGENT_CALL_LIMIT_ERROR);
+      if (now.estimatedCost !== null && agentReservedCost(latest) + now.estimatedCost > latest.limits.maxCost + 1e-8) throw Error(AGENT_COST_LIMIT_ERROR);
+      if (unknownCost(now) && !latest.limits.allowUnknownCost) throw Error("费用未知，需明确允许后执行");
       return current;
     };
     const acquire = (task: AgentRuntimeTask, inspection: AgentStepInspection, stage: "generate" | "review") => {
@@ -136,7 +153,8 @@ export async function scheduleAgentRun(ports: AgentSchedulerPorts, outerSignal: 
         return current;
       };
       const assertBudget = (r: AgentRuntimeRun) => {
-        if (agentCallCount(r) >= r.limits.maxCalls || inspection.estimatedCost !== null && agentReservedCost(r) + inspection.estimatedCost > r.limits.maxCost + 1e-8) throw Error("达到调用次数或预算上限");
+        if (agentCallCount(r) >= r.limits.maxCalls) throw Error(AGENT_CALL_LIMIT_ERROR);
+        if (inspection.estimatedCost !== null && agentReservedCost(r) + inspection.estimatedCost > r.limits.maxCost + 1e-8) throw Error(AGENT_COST_LIMIT_ERROR);
         if (unknownCost(inspection) && !r.limits.allowUnknownCost) throw Error("费用未知，需明确允许后执行");
       };
       const assertCurrent = async () => {
@@ -181,11 +199,21 @@ export async function scheduleAgentRun(ports: AgentSchedulerPorts, outerSignal: 
             if (r.tasks.find(t => t.id === task.id)!.attempts.some(a => a.status === "submitted" || a.status === "unknown" || pendingAgentImageRequests(a))) throw Error("已有结果待核对的提交，禁止重复调用");
             const attempt: AgentTaskAttempt = { id, status: "submitted", startedAt: Date.now(), signature: inspection.signature, estimatedCost: inspection.estimatedCost, model: inspection.model, previousOutputFingerprint: inspection.previousOutputFingerprint, ...(isAgentMultiStage(kind) ? { imageRequestCount: inspection.imageRequestCount } : {}), ...(request ? { request } : {}) };
             if (admission) attemptedReceipt = structuredClone(attempt);
-            return { ...r, tasks: r.tasks.map(t => t.id === task.id ? { ...t, attempts: [...t.attempts, attempt] } : t), events: [...r.events, event("已持久化提交意图", task.id)].slice(-500) };
+            return { ...r, tasks: r.tasks.map(t => t.id === task.id ? { ...t, attempts: [...t.attempts, attempt] } : t), events: [...r.events, event("已持久化提交意图", task.id, agentTaskDisplayTitle(task, {}, { tasks: r.tasks, originalGoal: r.goal }))].slice(-500) };
           });
           attemptId = id;
           signal.throwIfAborted();
           if (admission) await assertCurrent();
+          if (task.kind === 'svgDraw') {
+            const deny = () => { throw Error('矢量绘制不能提交图片请求'); };
+            return { owner: { runId, boardId, taskId: task.id, nodeId, attemptId: id, revision }, assertCurrent: () => { assertOwnership(ports.get()); signal.throwIfAborted(); },
+              svgDrawBeforeRequest: async sequence => {
+                await assertCurrent();
+                await ports.change(r => { assertOwnership(r); return appendSvgDrawRequest(r, task.id, id, sequence + 1); });
+                await assertCurrent();
+              },
+              beforeRequest: deny, assertReceiptOwner: deny, received: deny, accepted: deny, progress: deny, assets: deny, failed: deny };
+          }
           if (isAgentImageRequestTask(task.kind, task.data) || isAgentMultiStage(task.kind)) {
             const owner = { runId, boardId, taskId: task.id, nodeId, attemptId: id, revision };
             // 已知回包即使晚于取消也保存到原attempt；绝不借旧回包创建新请求。
@@ -221,7 +249,7 @@ export async function scheduleAgentRun(ports: AgentSchedulerPorts, outerSignal: 
                 const next = registerAgentImageRequestAssets(r, task.id, id, requestId, assetIds);
                 return isAgentPaidImageTask(task.kind, task.data) ? next : { ...next, tasks: next.tasks.map(t => t.id !== task.id ? t : { ...t, attempts: t.attempts.map(a => a.id !== id ? a : { ...a, assetIds: a.imageRequests!.flatMap(q => q.assetIds ?? []) }) }) };
               }),
-              failed: (requestId, code) => record(r => failAgentImageRequest(r, task.id, id, requestId, code)),
+              failed: (requestId, code, error) => record(r => failAgentImageRequest(r, task.id, id, requestId, code, Date.now(), error)),
             };
           }
         }, signal, async job => {
@@ -232,6 +260,14 @@ export async function scheduleAgentRun(ports: AgentSchedulerPorts, outerSignal: 
             return { ...t, attempts: t.attempts.map(a => a.id === attemptId ? { ...a, providerJob: job } : a) };
           }, job.cancellation ? job.cancellation.message : "已持久化 ComfyUI 任务 ID；恢复仅查询原任务");
         });
+        if (result.status !== 'done' && result.status !== 'blocked' && (isAgentImageRequestTask(task.kind, task.data) || isAgentMultiStage(task.kind))) {
+          const rejection = getImageRequestRejection(result.imageRequestError), requests = ports.get().tasks.find(t => t.id === task.id)?.attempts.find(a => a.id === attemptId)?.imageRequests;
+          // 已有成功图片时不能重做整批；只有全部请求均明确未受理才沿原有限重试。
+          const rejected = !!rejection && !!requests?.length && requests.every(r => r.status === 'failed' && r.errorCode === 'provider-rejected' && r.providerTaskIds === undefined && r.providerAcceptedAt === undefined && r.respondedAt === undefined && r.outputCount === undefined && r.responseComplete === undefined && r.assetIds === undefined);
+          // 原图片已收齐后的确定性输出门禁不是传输未知；付费派生原本禁止自动重试。
+          const rejectedOutput = result.contentRejected === true && isAgentPaidImageTask(task.kind, task.data) && !!requests?.length && requests.every(r => r.status === 'done');
+          result = { ...result, status: rejected || rejectedOutput ? 'failed' : 'unknown', ...(rejected ? { error: rejection!.reason } : {}) };
+        }
         modelResponseText = result.modelResponseText;
         const currentInspection = await assertCurrent();
         if (result.status === "done" && result.outputFingerprint && currentInspection.previousOutputFingerprint && result.outputFingerprint !== currentInspection.previousOutputFingerprint) throw Error("输出在检查后变化；旧结果不能绑定新指纹");
@@ -297,14 +333,16 @@ export async function scheduleAgentRun(ports: AgentSchedulerPorts, outerSignal: 
         if (lease) await finishLease(unresolvedImages || result.status === "unknown" || result.status === "blocked" && intentWriteStarted ? "unknown" : intentWriteStarted ? "terminal" : "unsubmitted");
         // 只重试供应商明确失败；未知、取消、文件失败、人工变更都不会自动补跑。
         const updated = ports.get().tasks.find(t => t.id === task.id)!;
-        if (!isAgentMultiStage(task.kind) && !explicitResume && !isAgentPaidImageTask(task.kind, task.data) && !unresolvedImages && result.contentRejected && status === "needs_review" && updated.attempts.length <= ports.get().limits.maxRetries && !signal.aborted) {
+        if (task.kind !== "svgDraw" && !isAgentMultiStage(task.kind) && !explicitResume && !isAgentPaidImageTask(task.kind, task.data) && !unresolvedImages && result.contentRejected && status === "needs_review" && updated.attempts.length <= ports.get().limits.maxRetries && !signal.aborted) {
           await patch(task.id, t => ({ ...t, status: "pending", error: "内容硬约束未过，按已授权重试上限定点修正" }), "违规候选保留；仅重做当前正文，不运行下游");
         }
-        if (!isAgentMultiStage(task.kind) && !explicitResume && !isAgentPaidImageTask(task.kind, task.data) && status === "failed" && result.status === "failed" && updated.attempts.length <= ports.get().limits.maxRetries && !signal.aborted) {
+        if (task.kind !== "svgDraw" && !isAgentMultiStage(task.kind) && !explicitResume && !isAgentPaidImageTask(task.kind, task.data) && status === "failed" && result.status === "failed" && updated.attempts.length <= ports.get().limits.maxRetries && !signal.aborted) {
           await new Promise<void>(resolve => { const done = () => { clearTimeout(backoff); signal.removeEventListener("abort", done); resolve(); }; const backoff = setTimeout(done, Math.min(1000 * 2 ** (updated.attempts.length - 1), 8000)); signal.addEventListener("abort", done, { once: true }); });
           if (!signal.aborted) await patch(task.id, t => ({ ...t, status: "pending" }), "明确失败后的受限重试");
         }
       } catch (e) {
+        if (agentCallLimitMessage(message(e))) callLimitBlocked = true;
+        if (agentCostLimitMessage(message(e))) costLimitBlocked = true;
         if (lease) { try { await finishLease(intentWriteStarted || lease.phase !== "reserved" ? "unknown" : "unsubmitted"); } catch { /* 保存失败继续保守持有，不从另一账本推断可退款。 */ } }
         const error = message(e);
         if (admission) {
@@ -338,9 +376,26 @@ export async function scheduleAgentRun(ports: AgentSchedulerPorts, outerSignal: 
         if (active.has(task.id) || terminal.has(task.status) || !task.dependsOn.every(id => ports.get().tasks.find(t => t.id === id)?.status === "succeeded")) continue;
         let inspection: AgentStepInspection;
         try { if (ports.prepare && !await ports.prepare(task, signal)) { waitingForPreparation = true; break; } inspection = await ports.inspect(ports.get().tasks.find(t => t.id === task.id)!); } catch (e) { await patch(task.id, t => ({ ...t, status: "blocked", error: message(e) }), message(e)); continue; }
+        costInspections.set(task.id, inspection);
         run = ports.get();
         if ([...active.values()].filter(a => a.resource === inspection.resource).length >= run.limits.perModelParallel) continue;
         if (unknownCost(inspection) && !run.limits.allowUnknownCost) { await patch(task.id, t => ({ ...t, status: "waiting_approval", error: "费用未知，需明确允许并限制调用数" })); continue; }
+        // 在整步开始前为本步图片子请求/正文审核留足次数，避免生成后因没次数无法审核。
+        // 活动任务只预留尚未入账的部分；并发任务不能共同消费同一份剩余额度。
+        const stepCalls = agentStepCallCount(task, inspection), reservedCalls = [...active.entries()].reduce((n, [id, row]) => {
+          const live = run.tasks.find(t => t.id === id)!;
+          return n + Math.max(0, row.calls - (agentCallCount({ tasks: [live] } as AgentRuntimeRun) - row.baseCalls));
+        }, 0);
+        if (agentCallCount(run) + reservedCalls + stepCalls > run.limits.maxCalls) {
+          if (!active.size) { callLimitBlocked = true; break; }
+          continue;
+        }
+        const stepCost = (inspection.estimatedCost ?? 0) * (task.kind === 'llmText' && task.textContract && !task.contentReviewPending ? 2 : 1) + (inspection.region?.estimatedCost ?? 0);
+        const reservedCost = [...active.entries()].reduce((sum, [id, row]) => sum + Math.max(0, row.cost - (agentReservedCost({ tasks: [run.tasks.find(t => t.id === id)!] } as AgentRuntimeRun) - row.baseCost)), 0);
+        if (agentReservedCost(run) + reservedCost + stepCost > run.limits.maxCost + 1e-8) {
+          if (!active.size) { await patch(task.id, t => ({ ...t, status: "blocked", error: AGENT_COST_LIMIT_ERROR })); costLimitBlocked = true; break; }
+          continue;
+        }
         let acquired: AgentAdmissionLease | undefined;
         if (admission && task.kind !== "prompt" && task.kind !== "note" && (!isAgentDerivedKind(task.kind) || inspection.admissionIdentity)) {
           try {
@@ -360,15 +415,16 @@ export async function scheduleAgentRun(ports: AgentSchedulerPorts, outerSignal: 
             // deadline可能先于timer回调到达；等候到期仍按原暂停边界结束，不伪造失败任务。
             if (Date.now() >= deadlineAt) controller.abort(Error("达到运行时间上限"));
             if (acquired) try { await admission.finish(acquired, "unsubmitted"); } catch { /* 凭证不确定时不释放。 */ }
+            if (agentCostLimitMessage(message(e))) costLimitBlocked = true;
             if (!signal.aborted) await patch(task.id, t => ({ ...t, status: "blocked", error: message(e) }), message(e));
             continue;
           }
         }
         // launch 在第一个 await 前还未落盘，占位先进入 active 避免重复启动。
         const promise = launch(task, inspection, acquired).catch(e => { fatal = e; controller.abort(e); }).finally(() => active.delete(task.id));
-        active.set(task.id, { promise, resource: inspection.resource }); startedOne = true;
+        active.set(task.id, { promise, resource: inspection.resource, calls: stepCalls, baseCalls: agentCallCount({ tasks: [task] } as AgentRuntimeRun), cost: stepCost, baseCost: agentReservedCost({ tasks: [task] } as AgentRuntimeRun) }); startedOne = true;
       }
-      if (!active.size && !waiting) break;
+      if ((callLimitBlocked || costLimitBlocked) && !active.size || !active.size && !waiting) break;
       if (waiting || !startedOne || active.size >= ports.get().limits.maxParallel) {
         const wakes = [...active.values()].map(a => a.promise);
         if (waiting) wakes.push(admission!.wait(signal, deadlineAt, earliest).catch(e => { controller.abort(e); }));
@@ -377,11 +433,15 @@ export async function scheduleAgentRun(ports: AgentSchedulerPorts, outerSignal: 
     }
     await Promise.allSettled([...active.values()].map(a => a.promise));
     if (fatal) throw fatal;
-    await ports.change(r => { assertAdmissionScope(r);return { ...r, elapsedMs: (r.elapsedMs ?? 0) + Date.now() - started, activeSince: undefined,
+    if (costLimitBlocked && !ports.estimateCost) for (const task of ports.get().tasks.filter(t => !isAgentTaskDisposed(ports.get(), t.id) && !['succeeded', 'canceled'].includes(t.status))) {
+      try { costInspections.set(task.id, await ports.inspect(task)); } catch { /* 未知部分仍沿原预检，不猜费用。 */ }
+    }
+    await ports.change(r => { assertAdmissionScope(r);const settled: AgentRuntimeRun = { ...r, elapsedMs: (r.elapsedMs ?? 0) + Date.now() - started, activeSince: undefined,
       status: r.status === "canceled" ? "canceled" : signal.aborted || r.status === "paused" ? "paused" : r.tasks.every(t => t.status === "succeeded") ? "succeeded" : r.tasks.some(t => t.status === "waiting_approval") ? "waiting_approval" : r.tasks.some(t => t.status === "needs_review") ? "needs_review" : ports.scope ? "paused" : "failed",
       tasks: ports.scope || waitingForPreparation ? r.tasks : r.tasks.map(t => !isAgentTaskDisposed(r,t.id) && !terminal.has(t.status) && t.dependsOn.some(id => r.tasks.find(d => d.id === id)?.status !== "succeeded") ? { ...t, status: "blocked", error: "等待失败、待审或已取消的前置任务" } : t),
       events: [...r.events, event(signal.aborted ? "执行已停止；已提交结果须核对，未提交任务可恢复" : "本轮调度结束，保留全部有效中间产物")].slice(-500),
-    }; });
+    }; if (costLimitBlocked && settled.status !== 'canceled') return pauseAgentCostLimit(settled, 'budget-exhausted', ports.estimateCost?.(settled) ?? agentRemainingCostEstimate(settled, task => costInspections.get(task.id) ?? { estimatedCost: null }));
+    return callLimitBlocked && settled.status !== 'canceled' ? pauseAgentCallLimit(settled, 'budget-exhausted', ports.estimateCalls?.(settled)) : settled; });
   } finally {
     clearTimeout(timer); outerSignal.removeEventListener("abort", stop);
   }

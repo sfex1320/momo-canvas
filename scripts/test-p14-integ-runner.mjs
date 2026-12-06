@@ -185,7 +185,7 @@ async function runtimeDependencyCases(){
  const warm=await run();for(const name of Object.keys(scripts))assert.equal(row(warm,name).cached,name!=='test-failed.mjs',name+' 无改动复跑');
  await put('src/c.ts','export const value:number=2;');const cChanged=await run();
  assert.equal(row(cChanged,'test-node.mjs').cached,false,'A→B→C 的 C 变化必须重跑 A');assert.equal(row(cChanged,'test-unrelated.mjs').cached,true);assert.equal(row(cChanged,'test-child.mjs').cached,true);assert.equal(row(cChanged,'test-corrupt.mjs').cached,false,'保守集合必须包含全部源码');
- assert.equal(row(cChanged,'test-enumeration.mjs').cached,true,'只枚举文件名的测试不受文件内容变化影响');
+ assert.equal(row(cChanged,'test-enumeration.mjs').cached,false,'枚举到的文件按原始字节计算，内容变化必须重跑');
  await put('src/child-only.ts','export const child=2;');const childChanged=await run();assert.equal(row(childChanged,'test-child.mjs').cached,false);assert.equal(row(childChanged,'test-node.mjs').cached,true);
  await put('src/es-leaf.ts','export const leaf:number=2;');const esChanged=await run();for(const name of ['test-esbuild.mjs','test-esbuild-sync.mjs','test-esbuild-context.mjs'])assert.equal(row(esChanged,name).cached,false);assert.equal(row(esChanged,'test-unrelated.mjs').cached,true);
  await put('src/fake-worker.ts','postMessage(2);');const workerChanged=await run();assert.equal(row(workerChanged,'test-vite.mjs').cached,false);assert.equal(row(workerChanged,'test-esbuild.mjs').cached,true);
@@ -286,7 +286,7 @@ async function schedulingCases(){
  };
  assert.deepEqual(Object.fromEntries(Object.entries(policy.testOverrides).filter(([,value])=>value.shards).map(([name,value])=>[name,value.shards])),realShards,'真实测试分片的名单和两档数量必须与约定一致');
  for(const speed of ['normal','full']){
-  const actual=await createPlan({env,args:speed==='full'?['--full']:['--normal'],tests:Object.keys(realShards),fixtureRoots:[]});
+  const actual=await createPlan({env,args:speed==='full'?['--full']:['--normal'],tests:Object.keys(realShards),fixtureRoots:[],hashInputs:false});
   assert.equal(actual.speed,speed);
   assert.equal(actual.tests.length,Object.values(realShards).reduce((sum,counts)=>sum+counts[speed],0),speed+' 档不得出现额外或缺失的队列项');
   for(const [name,counts]of Object.entries(realShards)){

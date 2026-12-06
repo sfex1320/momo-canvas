@@ -13,7 +13,6 @@ import { renderAgentTextCandidate } from "../canvasTask/textContract";
 import { uid, isTauri, parseJsonLoose } from "../utils";
 import { agentFingerprint } from "./models";
 import { agentTaskSignature } from "./bridge";
-import { agentReworkPatch } from "./rework";
 import { getAgentRun, changeAgentRun } from "./store";
 import { agentDesignBindingCore as core, agentDesignContractForTask } from "./designContract";
 import { agentDesignReviewSource } from "./designReviewScope";
@@ -22,6 +21,12 @@ export { agentDesignContractForTask } from "./designContract";
 
 const MAX_BYTES = 32 * 1024 * 1024, MAX_PIXELS = 24_000_000;
 const locks = new Set<string>();
+// 只由原 PSD 派生步骤持有；不放开普通在途设计采用。
+const psdDesignOwners = new Map<string, { taskId: string; layoutTaskId: string; revision: number }>();
+function ownsPsdDesignDelivery(run: AgentRuntimeRun, layoutTaskId: string): boolean {
+  const owner = psdDesignOwners.get(run.id), task = run.tasks.find(t => t.id === owner?.taskId);
+  return !!owner && owner.layoutTaskId === layoutTaskId && owner.revision === run.revision && run.authorization?.revision === run.revision && task?.kind === "psdExport" && task.status === "running" && task.dependsOn.includes(layoutTaskId);
+}
 /** 只读在途事实，避免把current发布中间态当作本次交付已经结束。 */
 export function agentDesignDeliveryActive(runId: string): boolean { return locks.has(runId); }
 const LAYOUT_INSTRUCTION = "按本请求designContract中冻结的文案、真实资产、字体与四个尺寸合同，创作声明式原创排版。保持原text单项协议，content只填一个原生JSON对象OriginalPosterSpec，不能再次JSON.stringify为字符串，包含schemaVersion、fixture、可选fixtureLabel、requiredCopy、sourceAssets、variants。variants逐一保留尺寸合同并增加elements，首层background仅id/type/color；其后image仅id/type/assetId/fit=contain/x/y/width/height；最后text仅id/type/copyId/fontPostScriptName/fontSizePx/minFontSizePx/lineHeightPx/color/x/y/width/height。坐标为整数像素，安全区内，不裁切图片，所有真实资产和每条原文每尺寸各出现一次；字号不低于合同值，文字框不重叠。不要代码围栏或解释。此JSON只是模型排版候选，须经过本地像素检查、保存和人工视觉审阅。";
@@ -38,7 +43,7 @@ function pngSize(bytes: Uint8Array, minimum = 16) {
 }
 function scope(runId: string, taskId: string, allowRunning = false, readOnly = false) {
   const run = getAgentRun(runId), board = useBoard.getState(), assets = useAssets.getState(), task = run.tasks.find(t => t.id === taskId);
-  check(run.applied && run.status !== "planning" && (readOnly || run.status !== "canceled") && (allowRunning || run.status !== "running"), "请等待原任务停止，且不能采用已取消任务");
+  check(run.applied && run.status !== "planning" && (readOnly || run.status !== "canceled") && (allowRunning || run.status !== "running" || ownsPsdDesignDelivery(run, taskId)), "请等待原任务停止，且不能采用已取消任务");
   check(isTauri && board.loaded && assets.loaded && board.activeId === run.boardId && board.boards[run.boardId], "设计需要原生本地保存，画布或图库未就绪时不能写入");
   check(task && task.kind === "llmText" && task.data.op === "custom" && task.textContract?.kind === "text", "只允许已有通用文字创作节点绑定设计，不改变其他正文种类");
   const node = board.nodes.find(n => n.id === task.nodeId);
@@ -51,7 +56,7 @@ function assertDesignSourceSnapshot(runId: string, taskId: string, readOnly = fa
   const s = scope(runId, taskId, !readOnly, readOnly), b = s.run.designBinding;
   if (!b || b.taskId !== taskId) return;
   check((b.layoutProtocol === undefined || b.layoutProtocol === 2) && b.phase === "ready" && b.runId === s.run.id && b.boardId === s.run.boardId && b.nodeId === s.task.nodeId && b.modelId === s.task.data.modelId && b.configFingerprint === agentFingerprint(core(b)), "冻结设计合同未保存完成或已变化");
-  check(typeof s.node.data.custom === "string" && s.node.data.custom === s.task.data.custom && s.task.textContract?.instruction === s.node.data.custom && (s.node.data.custom === b.instruction || s.node.data.custom.startsWith(b.instruction + "\n本轮局部修改（优先于原要求中的冲突部分）：")), "设计节点指令已脱离冻结合同，请在原任务明确返工");
+  check(typeof s.node.data.custom === "string" && s.node.data.custom === s.task.data.custom && s.task.textContract?.instruction === s.node.data.custom && (s.node.data.custom === b.instruction || ["\n修改：", "\n本轮局部修改（优先于原要求中的冲突部分）："].some(marker => (s.node.data.custom as string).startsWith(b.instruction + marker))), "设计节点指令已脱离冻结合同，请在原任务明确返工");
   for (const ref of b.sources) check(s.assets.items.some(a => a.id === ref.id && !a.deletedAt && a.kind === "image" && a.path === ref.path), "冻结源资产已删除或换源");
   if (b.designSkillScope) validateAgentDesignSkillContract(b.designSkillScope, agentDesignSkillContextForTask(s.run, s.task), s.task.textContract!);
 }
@@ -113,9 +118,9 @@ export async function prepareAgentDesignBinding(runId: string, taskId: string, i
     guard(); const sources: AgentDesignBinding["sources"] = [];
     for (const ref of input.sourceAssetIds) { const a = start.assets.items.find(x => x.id === ref.id)!; const { bytes } = await fetchBytes(a.path); guard(); const size = pngSize(bytes), digest = await sha(bytes); guard(); sources.push({ ...ref, path: a.path, sha256: digest, ...size }); }
     const inventory = await posterFonts(true); guard(); const fonts = input.fontPostScriptNames.map(name => { const hits = inventory.filter(f => f.postScriptName === name); check(hits.length === 1, "所选字体未在真实本机字体清单中唯一登记"); return selectedFont(hits[0]); });
-    const originalInstruction = start.task.textContract!.instruction, instruction = String(agentReworkPatch("llmText", start.node.data, LAYOUT_INSTRUCTION).custom);
+    const originalInstruction = start.task.textContract!.instruction, instruction = originalInstruction;
     check(instruction.length <= 12000, "节点指令加入设计合同后过长");
-    const binding: AgentDesignBinding = { schemaVersion: 1, layoutProtocol: 2, id: uid(), runId, boardId: start.run.boardId, taskId, nodeId: start.task.nodeId, createdAt: Date.now(), phase: "preparing", originalInstruction, instruction, modelId: start.task.data.modelId as string, contract: { schemaVersion: 1, fixture: input.fixture, ...(input.fixture ? { fixtureLabel: input.fixtureLabel } : {}), requiredCopy: structuredClone(input.requiredCopy), sourceAssets: sources.map(({ id, role, sha256 }) => ({ id, role, sha256 })), variants: structuredClone(input.variants) }, sources, fonts, configFingerprint: "", deliveries: [], current: {} };
+    const binding: AgentDesignBinding = { schemaVersion: 1, layoutProtocol: 2, layoutInstruction: LAYOUT_INSTRUCTION, id: uid(), runId, boardId: start.run.boardId, taskId, nodeId: start.task.nodeId, createdAt: Date.now(), phase: "preparing", originalInstruction, instruction, modelId: start.task.data.modelId as string, contract: { schemaVersion: 1, fixture: input.fixture, ...(input.fixture ? { fixtureLabel: input.fixtureLabel } : {}), requiredCopy: structuredClone(input.requiredCopy), sourceAssets: sources.map(({ id, role, sha256 }) => ({ id, role, sha256 })), variants: structuredClone(input.variants) }, sources, fonts, configFingerprint: "", deliveries: [], current: {} };
     if (start.task.skills.includes("builtin-agent-commercial-poster-design")) {
       const library = useSkills.getState(); check(library.loaded, "技能库未就绪，不能冻结设计参考");
       const selected = start.task.skills.filter(id => id === "builtin-agent-commercial-poster-design").map(id => { const hits = library.skills.filter(s => s.id === id); check(hits.length === 1, "已选商业海报技能已删除或ID重复，需审阅"); return structuredClone(hits[0]); });
@@ -327,4 +332,30 @@ export async function renderAgentDesignDeliveries(runId: string, options: { vari
     }
     throw error;
   } finally { locks.delete(runId); }
+}
+
+/** PSD 后置步骤可在原运行所有权内交付设计；已有本次成品只复核，不重复渲染。 */
+export async function ensureAgentPsdDesignDeliveries(runId: string, signal: AbortSignal = new AbortController().signal): Promise<AgentDesignDelivery[]> {
+  signal.throwIfAborted();
+  const run = getAgentRun(runId), binding = run.designBinding;
+  if (!binding) return [];
+  const layout = run.tasks.find(task => task.id === binding.taskId), latest = layout?.attempts[layout.attempts.length - 1];
+  check(layout?.status === "succeeded" && !layout.contentReviewPending && latest?.status === "done", "设计布局尚未通过原校验，不能导出 PSD");
+  let owner: { taskId: string; layoutTaskId: string; revision: number } | undefined;
+  if (run.status === "running") {
+    const tasks = run.tasks.filter(task => task.kind === "psdExport" && task.status === "running" && task.dependsOn.includes(binding.taskId));
+    check(tasks.length === 1 && run.authorization?.revision === run.revision && !psdDesignOwners.has(runId), "只有本轮正在执行的唯一 PSD 后置步骤可以保存设计交付");
+    owner = { taskId: tasks[0].id, layoutTaskId: binding.taskId, revision: run.revision };
+    psdDesignOwners.set(runId, owner);
+  }
+  try {
+    const targets = binding.variantRework ? binding.contract.variants.filter(variant => variant.id === binding.variantRework!.variantId) : binding.contract.variants;
+    const current = targets.map(variant => binding.deliveries.find(delivery => delivery.id === binding.current[variant.id] && delivery.status === "current" && delivery.attemptId === latest.id));
+    if (current.every(Boolean)) {
+      const verified: AgentDesignDelivery[] = [];
+      for (const variant of targets) { signal.throwIfAborted(); verified.push(await verifyAgentDesignCurrentDelivery(runId, variant.id, signal)); }
+      return verified;
+    }
+    return await renderAgentDesignDeliveries(runId, { signal });
+  } finally { if (owner && psdDesignOwners.get(runId) === owner) psdDesignOwners.delete(runId); }
 }

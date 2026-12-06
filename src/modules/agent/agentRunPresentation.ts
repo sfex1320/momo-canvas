@@ -7,9 +7,11 @@ import { readReusedAssetReceipt } from '../../core/agentRuntime/reusedAssetEvide
 import { nodePreviewMedia } from '../../core/nodePreview';
 import { agentPlainText } from '../../core/agentRuntime/agentUserStatus';
 import { agentTaskDisplayTitle } from '../../core/agentRuntime/taskDisplayTitle';
+import { agentTextDisplayText } from '../../core/canvasTask/textContract';
+import { agentFingerprint } from '../../core/agentRuntime/fingerprint';
 
 type BoardView = { boardId: string; nodes: readonly AppNode[] };
-export type AgentRunResultView = { id: string; kind: 'text' | 'media' | 'reuse' | 'section' | 'derived'; previewSrc?: string; previewKind?: 'image' | 'video' | 'audio'; dimensions?: string; title: string; goal?: string; nodeId: string; taskId?: string; text?: string; review: string; available: boolean; overview?: boolean; locationNote: string; versionNote?: string };
+export type AgentRunResultView = { id: string; kind: 'text' | 'media' | 'reuse' | 'section' | 'derived'; previewSrc?: string; previewKind?: 'image' | 'video' | 'audio'; dimensions?: string; title: string; goal?: string; nodeId: string; taskId?: string; text?: string; rawText?: string; review: string; available: boolean; outputCurrent?: boolean; overview?: boolean; locationNote: string; versionNote?: string };
 export type AgentRunPlanView = { id: string; nodeId: string; goal: string; title: string; status: string; metric?: string; progress?: number; available: boolean; previewSrc?: string; previewKind?: 'image' | 'video' | 'audio' };
 type RequirementView = { id: string; title: string; kind: string; scope?: string; minCount?: number; delivered: boolean; candidateCount?: number; adopted: boolean };
 type SnapshotView = { state: 'missing' | 'invalid' | 'valid'; note: string; candidateCount?: number; receiptId?: string; rows?: Record<string, number> };
@@ -30,7 +32,7 @@ function planRows(run: AgentRuntimeRun, board: BoardView, disposed: Set<string>)
     const size = dimensions(data?.resultW, data?.resultH) ?? dimensions(proof?.width, proof?.height);
     const paths = attempt?.derived?.objects ?? data?.pathCount;
     const pathCount = t.kind === 'vectorize' && typeof paths === 'number' ? `${paths} 条路径` : undefined;
-    const title = agentTaskDisplayTitle(t, t.status === 'succeeded' && attempt?.status === 'done' ? { width: proof?.width ?? data?.resultW, height: proof?.height ?? data?.resultH, pathCount: paths } : undefined);
+    const title = agentTaskDisplayTitle(t, t.status === 'succeeded' && attempt?.status === 'done' ? { width: proof?.width ?? data?.resultW, height: proof?.height ?? data?.resultH, pathCount: paths } : undefined, { tasks: run.tasks.filter(item => !disposed.has(item.id)), originalGoal: run.goalSupervisor?.originalUserGoal ?? run.goal });
     const elapsed = typeof data?.elapsedMs === 'number' ? data.elapsedMs : attempt?.finishedAt !== undefined && attempt.startedAt !== undefined ? attempt.finishedAt - attempt.startedAt : undefined;
     const measured = t.status === 'succeeded' ? pathCount ?? size ?? (elapsed !== undefined && elapsed >= 0 ? `用时 ${(elapsed / 1000).toFixed(1)} 秒` : undefined) : undefined;
     const metric = measured && !title.endsWith(' · ' + measured) ? measured : undefined;
@@ -88,6 +90,7 @@ export function deriveAgentRunPresentation(run: AgentRuntimeRun, board: BoardVie
   try { for (const t of run.tasks) if (isAgentTaskDisposed(run, t.id)) disposed.add(t.id); }
   catch { dispositionIssue = '封存凭证待核对，成果入口暂不采用相关任务记录'; }
   const active = run.tasks.filter(t => !disposed.has(t.id));
+  const titleContext = { tasks: active, originalGoal: g?.originalUserGoal ?? run.goal };
   const validManifest = !!g?.manifestFrozen && Array.isArray(g.deliverables) && g.deliverables.length >= 1 && g.deliverables.length <= 24 && g.deliverables.every(d => d.required === true && typeof d.id === 'string' && d.id && typeof d.title === 'string') && unique(g.deliverables.map(d => d.id));
   const required = validManifest ? g!.deliverables : [], snapshot = previousSnapshot(run, required), nodes = new Map(board.nodes.map(n => [n.id, n])), sameBoard = board.boardId === run.boardId;
   const requirements = required.map(d => ({ id: d.id, title: d.title, kind: d.kind, scope: d.scope, minCount: d.minCount, delivered, candidateCount: snapshot.rows?.[d.id], adopted: !!g?.coverage.some(c => c.deliverableId === d.id) }));
@@ -101,12 +104,18 @@ export function deriveAgentRunPresentation(run: AgentRuntimeRun, board: BoardVie
       const superseded = t.status === 'succeeded' && latest!.attempt === t.attempts[t.attempts.length - 1] && index < latest!.index, retired = superseded || voided.has(t.id);
       if (!retired && (t.status !== 'succeeded' || attempt !== t.attempts[t.attempts.length - 1])) continue;
       const text = t.kind === 'llmText' ? attempt.textOutput : undefined, node = nodes.get(t.nodeId), review = attempt.contentReviews?.[attempt.contentReviews.length - 1];
+      const displayText = text === undefined ? undefined : agentTextDisplayText(text);
       const available = sameBoard && !!node && node.type === agentTaskNodeKind(t.kind) && (retired || text === undefined || node.data.result === text);
       const reviewLabel = text === undefined ? '原任务已保存媒体产出；内容审核沿用原记录' : !review ? '尚无内容审核记录' : review.status !== 'done' ? '原内容审核待核对' : review.checks?.some(c => c.rule === 'semantic-content' && c.passed) && !review.checks.some(c => !c.passed && c.severity !== 'warning') ? '原内容审核记录通过' : '原内容审核未通过或不完整';
       // 旧版封面不能读当前节点的新版输出；只为可定位的当前结果取统一预览。
       const media = available && !retired && text === undefined && node ? nodePreviewMedia(node) : null;
       const size = dimensions(node?.data.resultW, node?.data.resultH);
-      const result: AgentRunResultView = { id: (text === undefined ? 'media:' : 'text:') + t.id + (retired ? ':' + attempt.id : ''), kind: text === undefined ? 'media' : 'text', title: retired ? `${agentTaskDisplayTitle(t)} · 第 ${index + 1} 版` : agentTaskDisplayTitle(t), goal: t.goal, nodeId: t.nodeId, taskId: t.id, ...(text !== undefined ? { text } : {}), ...(media ? { previewSrc: media.src, previewKind: media.kind } : {}), ...(size ? { dimensions: size } : {}), review: reviewLabel, available, locationNote: available ? retired ? '定位原任务节点，节点可能已显示新版；旧版内容保留在账本中' : text === undefined ? '定位现有媒体节点' : '定位现有正文节点' : '节点缺失、来源已变或已切换画布，待核对', ...(retired ? { overview: false, versionNote: superseded ? `已被第 ${latest!.index + 1} 版替换` : '已标作废' } : {}) };
+      // 定位可用不等于当前作品仍是原输出；与执行端保持相同输出字段口径。
+      const sameAssets = text !== undefined || !!attempt.assetIds?.length && attempt.assetIds.length === t.outputAssetIds.length && attempt.assetIds.every(id => t.outputAssetIds.includes(id));
+      const outputCurrent = available && !retired && sameAssets && !!attempt.outputFingerprint && t.outputFingerprint === attempt.outputFingerprint && !!node && agentFingerprint(Object.fromEntries(Object.entries(node.data).filter(([key]) => ['text', 'result', 'results', 'resultUrl', 'resultUrls', 'videoResults', 'textOut', 'picked'].includes(key)))) === attempt.outputFingerprint;
+      // 旧版位于详细记录，保留原稿短标题与版号，避免作品短名合并后无法区分。
+      const result: AgentRunResultView = { id: (text === undefined ? 'media:' : 'text:') + t.id + (retired ? ':' + attempt.id : ''), kind: text === undefined ? 'media' : 'text', title: retired ? `${agentTaskDisplayTitle(t)} · 第 ${index + 1} 版` : agentTaskDisplayTitle(t, {}, titleContext), goal: t.goal, nodeId: t.nodeId, taskId: t.id, ...(text !== undefined ? { text: displayText, ...(displayText !== text ? { rawText: text } : {}) } : {}), ...(media ? { previewSrc: media.src, previewKind: media.kind } : {}), ...(size ? { dimensions: size } : {}), review: reviewLabel, available, locationNote: available ? retired ? '定位原任务节点，节点可能已显示新版；旧版内容保留在账本中' : text === undefined ? '定位现有媒体节点' : '定位现有正文节点' : '节点缺失、来源已变或已切换画布，待核对', ...(retired ? { overview: false, versionNote: superseded ? `已被第 ${latest!.index + 1} 版替换` : '已标作废' } : {}) };
+      result.outputCurrent = outputCurrent;
       (retired ? oldVersions : results).push(result);
     }
   }
@@ -118,6 +127,7 @@ export function deriveAgentRunPresentation(run: AgentRuntimeRun, board: BoardVie
     results.push({ id: 'derived:' + t.id, kind: 'derived', taskId: t.id, title: agentTaskDisplayTitle(t, { width: proof?.width, height: proof?.height, pathCount: d.objects ?? (available ? node.data.pathCount : undefined) }), goal: t.goal, nodeId: t.nodeId, available,
       ...(available && typeof (node.data.resultUrl ?? node.data.result) === 'string' ? { previewSrc: t.kind === 'vectorize' && typeof node.data.svg === 'string' ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(node.data.svg) : String(node.data.resultUrl ?? node.data.result), previewKind: proof?.kind === 'audio' ? 'audio' as const : proof?.kind === 'video' ? 'video' as const : 'image' as const } : {}), dimensions,
       review: `${d.costClass === 'paid' ? '按所选模型计费' : d.costClass === 'chat' ? '对话模型辅助处理' : '免费本地'} · ${isAgentMultiStage(t.kind) ? String(node?.data.agentSummary ?? '按已确认步骤生成') : t.kind === 'audioGen' ? '音频生成' : t.kind === 'videoDub' ? '视频配音' : t.kind === 'sceneComposite' ? '人工合成' : t.kind === 'imageEdit' ? String(node?.data.agentSummary ?? '图片处理') : t.kind === 'vectorize' ? '智能矢量 SVG' : '放大 · ' + d.engine}${dimensions ? ' · ' + dimensions : ''} · ${passed ? '确定性校验记录通过' : '待核对：' + d.checks.filter(q => !q.passed).map(q => q.evidence).join('；')}`,
+      outputCurrent: available,
       locationNote: available ? '定位现有派生节点；预览与定位不触发重跑' : '原节点缺失或已切换画布，待核对' });
   }
   for (const tool of g?.toolReceipts ?? []) {

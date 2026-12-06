@@ -38,7 +38,7 @@ export const VideoNode = memo(function VideoNode({ id, data, selected }: NodePro
     upd(id, { status: "running", error: undefined });
     try {
       const { src, dur } = await importVideoFile(f);
-      upd(id, { src, dur, name: f.name, status: "done" });
+      upd(id, { src, dur, name: f.name, status: "done", resultTestModel: undefined });
     } catch (e) {
       upd(id, { status: "error", error: errMsg(e) });
     }
@@ -80,7 +80,10 @@ export const VideoNode = memo(function VideoNode({ id, data, selected }: NodePro
     >
       <div className="mnode-body">
         {d.src ? (
-          <VideoThumb className="img-main" previewOnClick={false} src={d.src} />
+          <div className="image-result-preview" title={d.resultTestModel ? "测试服务商生成，未调用任何模型" : undefined}>
+            <VideoThumb className="img-main" previewOnClick={false} src={d.src} />
+            {d.resultTestModel ? <span className="res-badge" style={{ top: "var(--sp-2)", bottom: "auto", left: "var(--sp-2)", right: "auto", pointerEvents: "auto" }} title="测试服务商生成，未调用任何模型">测试</span> : null}
+          </div>
         ) : d.status === "running" ? (
           /* 导入中：status 已 running 但 src 未写入，不能继续显示「点击导入视频」空态 */
           <div className="skeleton">

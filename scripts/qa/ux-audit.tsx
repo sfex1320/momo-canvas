@@ -6,6 +6,8 @@ import {Titlebar, BoardHistoryPop} from '../../src/modules/shell/Titlebar';
 import {SmartCanvas} from '../../src/modules/canvas/SmartCanvas';
 import {SettingsDialog} from '../../src/modules/settings/SettingsDialog';
 import {AgentPanel} from '../../src/modules/agent/AgentPanel';
+import {GalleryDock} from '../../src/modules/shell/GalleryDock';
+import {Workspace} from '../../src/ui/Workspace';
 import {AssetLibrary} from '../../src/modules/assets/AssetLibrary';
 import {SyncCenter} from '../../src/modules/comfySync/SyncCenter';
 import {TemplateManager} from '../../src/modules/comfy/TemplateManager';
@@ -39,7 +41,8 @@ const ctx=canvas.getContext('2d')!;ctx.fillStyle='#7895ac';ctx.fillRect(0,0,640,
 const posterFixture=await fetch('/docs/qa/poster-rebuild/artifacts/fixture.json').then(r=>r.json());
 const node=(kind:NodeKind='image',status='idle')=>({id:'sample',type:kind,position:{x:110,y:100},selected:true,data:{...defaultData(kind),status,...(kind==='image'?{src:image}:{}),...(status==='done'?{results:[image]}:{}),...(status==='error'?{error:'隔离验收：网络连接失败，请检查网络后重试。'}:{})}});
 const record={meta:{id:'audit',name:'界面抽查 · 隔离画布',createdAt:1,updatedAt:1,viewport:{x:0,y:0,zoom:1}},nodes:[],edges:[]};
-useBoard.setState({loaded:true,activeId:'audit',boards:{audit:record},order:['audit'],archived:{},nodes:[],edges:[]});
+// 隔离画布已由本夹具装载；助手读取任务记录时不再重新从空存储初始化画布。
+useBoard.setState({loaded:true,init:async()=>{},activeId:'audit',boards:{audit:record},order:['audit'],archived:{},nodes:[],edges:[]});
 useAssets.setState({loaded:true,items:[],folders:[]});useComfy.setState({loaded:true,templates:[]});useComfySync.setState({loaded:true});
 useDirector.setState({loaded:true});
 const project=useDirector.getState().createProject('director','audit','隔离验收短片');
@@ -51,10 +54,10 @@ const settings=['providers','agent','request','search','budget','localModels','a
 const stations=['scripts','characters','director','image','h3','mv','post'];
 function AuditViewport(){const flow=useReactFlow();Object.assign(window,{uxAuditFlow:flow});return null;}
 function Audit(){
- const planarId=useUi(s=>s.layerEditorNodeId);
+ const planarId=useUi(s=>s.layerEditorNodeId),agentOpen=useUi(s=>s.agentOpen),zen=useUi(s=>s.zen);
  const [mode,setMode]=useState('canvas-empty'),[modalAsk,setModalAsk]=useState(false);
  const change=(next:string)=>{
-  useUi.setState({settingsOpen:false,agentOpen:false,comfySyncOpen:false,templateMgrOpen:false,directorOpen:false,layerEditorNodeId:null,layerEditorMode:null,vectorRebuildNodeId:null,sceneEditorNodeId:null,errlogOpen:false,runLogOpen:false,mediaEdit:null,addMenu:null,spotlightOpen:false,searchOpen:false,toasts:[]});
+  useUi.setState({settingsOpen:false,agentOpen:false,galleryOpen:false,comfySyncOpen:false,templateMgrOpen:false,directorOpen:false,layerEditorNodeId:null,layerEditorMode:null,vectorRebuildNodeId:null,sceneEditorNodeId:null,errlogOpen:false,runLogOpen:false,mediaEdit:null,addMenu:null,spotlightOpen:false,searchOpen:false,toasts:[]});
   useUi.setState({planarSheetNodeId:null});
   useAssets.setState({open:false,items:[]});useAgent.setState({running:false,messages:[]});
   useBoard.setState({nodes:[],edges:[]});
@@ -84,7 +87,7 @@ function Audit(){
    useBoard.setState({nodes:[node(),...(next==='planar-result'?[{...node(),id:'sheet',data:{src:image,planarSheet:{sourceNodeId:'sample',prompt:'隔离总稿',width:2048,height:1536}}}]:[])]});
    useUi.getState().setPlanarSheetNodeId(next==='planar-result'?'sheet':'sample');
   }else if(next.startsWith('assistant')){
-   useUi.setState({agentOpen:true});
+   useUi.getState().setAgentOpen(true);
    if(next==='assistant-messages')useAgent.setState({messages:[{id:'u',role:'user',text:'请帮我整理图片创意。',time:1},{id:'a',role:'assistant',kind:'chat',text:'可以从主体、构图和光线三个方面整理。',time:2}]});
    if(next==='assistant-running')useAgent.setState({running:true});
   }else if(next.startsWith('assets')){
@@ -99,9 +102,9 @@ function Audit(){
   setModalAsk(false);
  };
  Object.assign(window,{uxAudit:{change,settings,stations,board:useBoard,ui:useUi,assets:useAssets,agent:useAgent,settingsStore:useSettings,image}});
- return <ReactFlowProvider><AuditViewport/><Titlebar/><SmartCanvas/>
+ return <ReactFlowProvider><AuditViewport/><Titlebar/><Workspace><SmartCanvas/>{agentOpen&&!zen&&<AgentPanel/>}<GalleryDock/></Workspace>
   {mode.startsWith('settings-')&&<SettingsDialog/>}
-  {mode.startsWith('assistant')&&<AgentPanel/>}<AssetLibrary/>
+  <AssetLibrary/>
   {mode.startsWith('director-')&&<DirectorStudio/>}
   {mode==='sync'&&<SyncCenter/>}{mode==='templates'&&<TemplateManager/>}
   {mode==='elements'&&<LayerEditor/>}{mode==='vector'&&<VectorRebuildPanel/>}

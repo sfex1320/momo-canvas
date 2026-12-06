@@ -22,6 +22,7 @@ const mocks=withAgentSignatureMock({
  './derivedVideo':'export const inspectAgentDerivedVideo=async()=>{throw Error("本测试未开放视频本地检查")};',
  // 音频/人工编辑文件检查不属于本图片Host用例；若意外调用必须失败。
  './derivedNodeHost':'export const readAgentNewDerivedFacts=async()=>{throw Error("本测试未开放音频或人工编辑文件检查")};',
+ './psdExportHost':'export const reviewAgentPsdExport=async()=>{throw Error("本图片生命周期测试不执行PSD文件复查，专用宿主测试覆盖真实读回")};',
  './runtime':'export const reworkAgentTask=async()=>{throw Error("禁止真实运行")};export const recoverAgentComfyTask=async()=>{throw Error("禁止真实恢复")};',
  './goalSupervisorHost':'export const continueAgentGoalSupervision=async()=>{throw Error("禁止真实总控")};',
 });

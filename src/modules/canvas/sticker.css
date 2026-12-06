@@ -1,0 +1,23 @@
+.ne-ai-pop:has(.sticker-preset-card) { width: fit-content; }
+.sticker-preset-card {
+  box-sizing: border-box;
+  width: min(420px, calc(100vw - 40px));
+  max-height: calc(100vh - 64px);
+  overflow-y: auto;
+  padding: var(--sp-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  color: var(--text-1);
+}
+.sticker-card-head { display: flex; gap: var(--sp-2); align-items: center; }
+.sticker-field { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; font-size: var(--fs-sm); }
+.sticker-field textarea { box-sizing: border-box; width: 100%; resize: vertical; }
+.sticker-caption-toggle { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); }
+.sticker-caption-toggle > span:last-child { display: flex; align-items: center; gap: var(--sp-2); }
+.sticker-caption-list { display: flex; flex-direction: column; gap: var(--sp-1); }
+.sticker-caption-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); align-items: center; gap: var(--sp-2); min-width: 0; }
+.sticker-caption-row > span { color: var(--text-3); font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sticker-caption-row textarea { box-sizing: border-box; width: 100%; min-height: 30px; resize: vertical; }
+.sticker-preset-card .gp-foot { color: var(--text-3); font-size: var(--fs-sm); line-height: 1.5; margin: 0; }
+.sticker-split-note { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: var(--sp-1) var(--sp-2); color: var(--text-3); font-size: var(--fs-sm); line-height: 1.4; }

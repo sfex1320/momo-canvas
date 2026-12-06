@@ -9,7 +9,7 @@ const entry='src/core/agentRuntime/agentUserStatus.ts';
 assert(await fs.access(entry).then(()=>true,()=>false),'缺少普通话停止原因展示模块');
 const source=await fs.readFile(entry,'utf8');
 const imports=ts.preProcessFile(source,true,true).importedFiles.map(row=>row.fileName);
-assert.deepEqual([...new Set(imports)],['../types','./agentPlainText','./taskDisplayTitle'],'文案只依赖核心类型与纯展示模块');
+assert.deepEqual([...new Set(imports)],['../types','./planningPolicy','./agentPlainText','./taskDisplayTitle'],'文案只依赖核心类型与纯展示模块');
 // 允许复用中文能力名后，继续检查全部静态依赖，防止间接引入 Store 或界面。
 const pureModules=new Set();
 async function checkPure(file){

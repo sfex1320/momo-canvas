@@ -1,5 +1,6 @@
 import { semanticSignature } from "../canvasTask/plan";
 import { AGENT_GOAL_SUPPLEMENT_MARKER } from './goalSource';
+import { cleanAgentWorkflowSupplement } from '../agentWorkflowGoal';
 import { agentFingerprint } from "./fingerprint";
 import type { AgentAction } from "../agentProtocol";
 import { waitAgentTurn } from "../agentTurn";
@@ -16,6 +17,7 @@ import { executeAgentCanvasRun, materializeAgentCanvasRun, reworkAgentCanvasTask
 import { getAgentFilmPostPlan, loadAgentFilmPostPlans } from "./filmWorkflow";
 import { emptyReviewResumeCount } from "./scheduler";
 import { answerAgentPersistentGoal, continueAgentGoalSupervision, resumeAgentPersistentGoal } from "./goalSupervisorHost";
+import { agentCallLimitPending, agentNeedsCostLimitConsent, agentCostLimitQuestion } from './callLimits';
 import { isAgentTaskDisposed } from "./taskDisposition";
 import { agentTextSourceFromLedger, assertAgentTextRepairSource, agentTextPatchRepairDisposition } from "./textRepairSources";
 import { agentTextEditableContentPaths, agentTextMatchesCurrentRepairSource } from "../canvasTask/textContract";
@@ -191,7 +193,7 @@ export function captureAgentConversationDecisionScope(context: ReturnType<typeof
   const protectedFields = (run: AgentRuntimeRun) => agentFingerprint({ limits: run.limits, modelsSignature: run.modelsSignature, contentPolicy: run.contentPolicy, contextSignatures: run.contextSignatures, textRouting: run.textRouting,localExecutionScope:run.localExecutionScope, modelAdmission: run.modelAdmission, designRequest: run.designRequest });
   const freezeRun = (run: AgentRuntimeRun) => ({ revision: run.revision, applied: run.applied, definition: decisionDefinition(run), mapping: mapping(run), protected: protectedFields(run), taskIds: new Set(run.tasks.map(t => t.id)),
     fieldRepairs: new Map(run.tasks.map(t => [t.id, { projection: taskFieldRepairContext(run, t), signature: repairFingerprint(run, t), attempts: agentFingerprint(t.attempts) }])),
-    latest: new Map(run.tasks.map(t => [t.id, t.attempts[t.attempts.length - 1]?.id])), qualityPresent: useBoard.getState().nodes.some(n => n.id === `${run.id}_quality`),
+    latest: new Map(run.tasks.map(t => [t.id, t.attempts[t.attempts.length - 1]?.id])),
     nodes: stamps([...run.tasks.map(t => t.nodeId), ...run.tasks.flatMap(t => t.inputs ?? []), ...Object.keys(run.contextSignatures ?? {})]),
     designSource: run.designRequest && run.designBinding?.phase !== "ready" ? structuredClone(run) : undefined });
   const fieldTurn = fieldRepairTurnFingerprint(turn);
@@ -252,8 +254,7 @@ export function captureAgentConversationDecisionScope(context: ReturnType<typeof
       checkNodes(input.nodes);
     }
     const changed = new Set(kind === "materialized" ? run.tasks.map(t => t.nodeId) : [task!.nodeId]);
-    if (kind === "reworked") changed.add(`${runId}_quality`);
-    const expectedSelection = kind === "materialized" ? run.tasks.map(t => t.nodeId).sort() : kind === "reworked" && !original.qualityPresent ? [] : selectedIds;
+    const expectedSelection = kind === "materialized" ? run.tasks.map(t => t.nodeId).sort() : selectedIds;
     if (agentFingerprint(selection(current.nodes)) !== agentFingerprint(expectedSelection)) throw Error("原写入后的选区已变化，未认领自身后像");
     checkNodes(new Map([...original.nodes].filter(([id]) => !changed.has(id))));
     checkNodes(new Map([...selectedStamps].filter(([id]) => !changed.has(id))));
@@ -296,12 +297,7 @@ export function captureAgentConversationDecisionScope(context: ReturnType<typeof
       if (run.revision !== original.revision + 1 || !task || repair?.type !== "repair" || repair.taskId !== task.id) throw Error("原返工未核定新版本成果，未更新决策基线");
       if (repairIntent && agentFingerprint(task.attempts) !== original.fieldRepairs.get(task.id)?.attempts) throw Error("返工自身后像不能认领变化的字段来源账本");
       changedNodes.add(task.nodeId);
-      if (!original.qualityPresent) {
-        const reports = current.nodes.filter(n => n.id === `${runId}_quality`), report = reports[0];
-        if (reports.length !== 1 || report?.type !== "note" || report.data.name !== "Agent 质量与交付报告" || !String(report.data.text).startsWith(`报告快照：任务 ${runId}；修订 ${run.revision}。`)) throw Error("原返工质量便签来源不符，未认领当前选区");
-        expectedSelection = [];
-      }
-      changedNodes.add(`${runId}_quality`);
+      // 质量检查只更新任务记录，选区仍须保持；不把便签改动认作自身输出。
     }
     if (agentFingerprint(selection(current.nodes)) !== agentFingerprint(expectedSelection)) throw Error("原操作后的选区不符预期，额外换选未作为自身成果认领");
     checkNodes(new Map([...original.nodes].filter(([id]) => !changedNodes.has(id))));
@@ -416,14 +412,15 @@ export async function executeAgentConversationWorkflow(action: WorkflowAction, t
       // 仅多步骤首次委托落静态参考；普通单次编辑仍直接使用附件。
       const message = useAgent.getState().messages.find(m => m.id === turn.messageId);
       const lastUser = [...useAgent.getState().messages].reverse().find(m => m.role === "user");
-      const images = lastUser?.referenceMode === "none" ? [] : message?.images ?? lastUser?.images ?? [];
+      const images = message?.images ?? lastUser?.images ?? [];
+      const media = message?.media ?? lastUser?.media ?? [];
       const prefs = normalizeAgentAssistantPreferences(useAgent.getState().autonomousPrefs);
       if (useAgent.getState().autonomousPrefsError) throw Error(useAgent.getState().autonomousPrefsError);
       const design = action.design ? (await import("./conversationDesign")).claimAgentConversationDesign(action.design, turn) : undefined;
       const attachmentBoard = useBoard.getState(), selectedIds = attachmentBoard.nodes.filter(n => n.selected).map(n => n.id);
-      const attachmentIds = images.length ? await ensureAgentConversationAttachments({ boardId, conversationId, images: [...images], signal: turn.signal, expectedNodes: attachmentBoard.nodes, expectedEdges: attachmentBoard.edges }) : [];
+      const attachmentIds = images.length || media.length ? await ensureAgentConversationAttachments({ boardId, conversationId, images: [...images], ...(media.length ? {media: media.map(item => ({ ...item }))} : {}), signal: turn.signal, expectedNodes: attachmentBoard.nodes, expectedEdges: attachmentBoard.edges }) : [];
       current(); decisionGuard?.(action);
-      const extra = action.goal?.trim();
+      const extra = cleanAgentWorkflowSupplement(turn.goal, action.goal);
       const goal = extra && extra !== turn.goal.trim() ? `${turn.goal.trim()}${AGENT_GOAL_SUPPLEMENT_MARKER}${extra}` : turn.goal.trim();
       current();
       const id = await proposeAgentGoal(goal, prefs.mode, structuredClone(prefs.limits), undefined, {
@@ -477,6 +474,12 @@ export async function executeAgentConversationWorkflow(action: WorkflowAction, t
         filmPostReceipts.set(turn.signal, { runId: run.id, messageId: turn.messageId, goal: turn.goal, signature: JSON.stringify(saved), check });
         return run.id;
       } finally { owned = false; cancelPost = undefined; for (const unsubscribe of off) unsubscribe(); }
+    }
+    if (action.operation === 'continue' && (agentCallLimitPending(run) && run.callLimitState?.kind === 'cost' || agentNeedsCostLimitConsent(run))) {
+      decisionGuard?.(action); link(run.id);
+      const question = run.questions.find(q => !q.answer && agentCostLimitQuestion(q.text));
+      if (!agentCallLimitPending(run) && question) await answerAgentGoal(run.id, { [question.id]: turn.goal }, { partial: true, expectedBoardId: boardId, signal: turn.signal, ...(decision ? { beforeMutation: () => decisionGuard!(action) } : {}) });
+      current(); return run.id;
     }
     if (action.operation === "answer") {
       const ownConversation = run.conversationId ? run.conversationId === conversationId : useAgent.getState().messages.some(m => m.agentRunId === run.id);

@@ -1,5 +1,6 @@
-import type { AgentRunLimits } from '../types';
+import type { AgentCallLimitGrant, AgentRunLimits } from '../types';
 import { agentRequirementPrefixNegated } from './capabilityDemand';
+import { AGENT_MAX_CALLS, AGENT_MAX_RETRIES } from './callLimits';
 
 type UserLimits = Partial<Pick<AgentRunLimits, 'maxCalls' | 'maxRetries'>>;
 
@@ -46,17 +47,18 @@ export function agentUserCallLimits(originalUserGoal: string): UserLimits {
   return limits;
 }
 
-const describe = (limits: UserLimits) => [
-  ...(limits.maxCalls !== undefined ? [`最多 ${limits.maxCalls} 次请求`] : []),
-  ...(limits.maxRetries !== undefined ? [limits.maxRetries === 0 ? '不重试' : `最多重试 ${limits.maxRetries} 次`] : []),
+const describe = (limits: UserLimits, requested: UserLimits) => [
+  ...(limits.maxCalls !== undefined ? [requested.maxCalls! > AGENT_MAX_CALLS ? `最多 ${limits.maxCalls} 次（已按上限）` : `最多 ${limits.maxCalls} 次请求`] : []),
+  ...(limits.maxRetries !== undefined ? [limits.maxRetries === 0 ? '不重试' : `最多重试 ${limits.maxRetries} 次${requested.maxRetries! > AGENT_MAX_RETRIES ? '（已按上限）' : ''}`] : []),
 ].join('、');
 
-/** 仅首次建任务调用；设置与用户原话逐项取更严值，不回填历史记录。 */
-export function freezeAgentUserCallLimits(settings: AgentRunLimits, originalUserGoal: string): { limits: AgentRunLimits; note?: string } {
-  const requested = agentUserCallLimits(originalUserGoal), limits = { ...settings }, applied: UserLimits = {}, stricter: UserLimits = {};
+/** 仅首次建任务调用；本轮明确原话可以收紧或放宽设置，不影响费用授权。 */
+export function freezeAgentUserCallLimits(settings: AgentRunLimits, originalUserGoal: string): { limits: AgentRunLimits; note?: string; callLimitSource?: 'user-words'; limitGrants?: AgentCallLimitGrant[] } {
+  const requested = agentUserCallLimits(originalUserGoal), limits = { ...settings }, applied: UserLimits = {};
   for (const key of ['maxCalls', 'maxRetries'] as const) if (requested[key] !== undefined) {
-    limits[key] = Math.min(settings[key], requested[key]); applied[key] = limits[key];
-    if (settings[key] < requested[key]) stricter[key] = requested[key];
+    limits[key] = Math.min(key === 'maxCalls' ? AGENT_MAX_CALLS : AGENT_MAX_RETRIES, requested[key]); applied[key] = limits[key];
   }
-  return { limits, ...(Object.keys(applied).length ? { note: `按你的要求：${describe(applied)}。${Object.keys(stricter).length ? `你写的上限为${describe(stricter)}；按设置的更严上限执行。` : ''}` } : {}) };
+  return { limits, ...(requested.maxCalls !== undefined ? { callLimitSource: 'user-words' as const } : {}),
+    ...(limits.maxCalls > settings.maxCalls ? { limitGrants: [{ approvedAt: Date.now(), from: settings.maxCalls, to: limits.maxCalls, reason: 'user-words' as const }] } : {}),
+    ...(Object.keys(applied).length ? { note: `按你的原话：${describe(applied, requested)}。` } : {}) };
 }

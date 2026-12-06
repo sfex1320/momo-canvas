@@ -9,6 +9,10 @@ const mocks = {
   '../stores/assetStore': `const q=globalThis.__derivedRunner;export const useAssets={getState:()=>({items:q.assets,collect:async input=>{q.calls.push('collect');const a={id:'owned',...input,path:'G:/owned',boardId:'board'};q.assets.push(a);return a;}})};`,
   '../imageInfo': `export const imageDims=async()=>globalThis.__derivedRunner.dims;`,
   '../services/assetFiles': `export const assetUrl=p=>p;export const assetToDataUrl=async p=>p;`,
+  // caption 的只读字段合同使用真实实现；新渲染分支的字节读取仍为拒绝执行边界。
+  './services/assetFiles': `export const fetchBytes=()=>{throw Error('本测试禁止图片字节读取');};`,
+  // 配字字段与校验仍读真实模块；本专项不读取原生字体清单。
+  './services/posterLocal': `export const posterFonts=()=>{throw Error('本派生运行测试禁止读取本机字体');};`,
   '../utils': `export const isTauri=true;`,
   '../enhanceEstimate': `export const estimateEnhanceResources=()=>({ramMb:100});`,
 };

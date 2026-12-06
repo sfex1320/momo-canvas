@@ -1,3 +1,4 @@
+import { isMockCard } from '../mockProviderPolicy';
 import type { ModelCard, CodexOriginalScope } from '../types';
 import type { ImageGenReq } from '../services/imageGen';
 import type { CanvasRunnerPolicy } from './runnerPolicy';
@@ -17,7 +18,7 @@ export async function paidImageRequestOptions(id: string, policy: CanvasRunnerPo
   const hooks = policy.imageRequests, owner = hooks.owner;
   const originalIds: string[] = [];
   const saveOriginalId = (assetId: string) => { originalIds.push(assetId); try { policy.assertCurrent?.(); } catch { return; } useBoard.getState().updateData(id, { paidOriginalAssetIds: [...originalIds] }, { boardId: owner.boardId, result: true }); };
-  const meta = { kind: 'image' as const, nodeId: id, boardId: owner.boardId, prompt, model: card.model, name: '模型原始输出 · ' + prompt.slice(0, 60),
+  const meta = { ...(isMockCard(card) ? { testModel: true as const } : {}), kind: 'image' as const, nodeId: id, boardId: owner.boardId, prompt, model: card.model, name: '模型原始输出 · ' + prompt.slice(0, 60),
     agentRun: { runId: owner.runId, taskId: owner.taskId, attemptId: owner.attemptId, inputAssetIds: [...(hooks.inputAssetIds ?? [])], version: owner.revision } };
   const excluded = new Set<string>([...DERIVED_OUTPUT_FIELDS, 'results', 'picked', 'inputSig', 'history', 'rev']);
     const capture = async (): Promise<CodexOriginalScope> => {

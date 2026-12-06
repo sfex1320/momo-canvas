@@ -18,17 +18,30 @@ export function filterGptImageOptions<T extends GptImageOptions>(card: Pick<Mode
   return { request: rest as T, notice };
 }
 
-/** 能力判断与提交前校验同源；缺省字段不新增请求参数。 */
-export function gptImageOutputOptions(card: Pick<ModelCard, 'protocol' | 'model'>, req: GptImageOptions): Record<string, string | number | { model: string; reasoning?: { effort: ImageGenData["svgReasoning"] } }> {
-  const features = gptImage26Features(card), format = req.outputFormat;
+/** 规划入口与实际提交共用取值和组合规则；不推断或改变模型能力。 */
+export function validateGptImageOutputRequest(req: GptImageOptions): void {
+  const format = req.outputFormat;
   if (format !== undefined && !['png', 'gif', 'svg'].includes(format)) throw Error('输出格式无效，请选择 PNG、GIF 或 SVG');
-  if ((format === 'gif' && !features.gif) || (format === 'svg' && !features.svg))
-    throw Error(`无法生成 ${format.toUpperCase()}：${features.reason}`);
   if ((format === 'gif' || format === 'svg') && req.background === 'transparent')
     throw Error(`${format.toUpperCase()} 不能同时请求透明背景，请选择 PNG 或关闭透明背景`);
   if (format === 'gif' && req.mask) throw Error('GIF 不支持蒙版编辑，请移除蒙版或选择 PNG');
   if (format === 'svg' && req.refImages?.length) throw Error(SVG_REFERENCE_ERROR);
   if (format === 'svg' && (req.n ?? 1) !== 1) throw Error('SVG 每次只支持 1 张，请把数量和并行都设为 1');
+  if (format === 'svg' && req.svgModel?.trim() && req.svgReasoning !== undefined && !['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'].includes(req.svgReasoning)) throw Error('SVG 推理强度无效，请重新选择');
+  if (format === 'gif') {
+    if (req.gifSize !== undefined && !['auto', 'inherit'].includes(req.gifSize)) throw Error('GIF 单帧尺寸无效，请选择自动或沿用上方尺寸');
+    if (req.gifFrameCount !== undefined && (!Number.isInteger(req.gifFrameCount) || req.gifFrameCount < 2 || req.gifFrameCount > 16)) throw Error('GIF 帧数必须为 2–16 的整数');
+    if (req.gifFrameMs !== undefined && (!Number.isFinite(req.gifFrameMs) || req.gifFrameMs < 20 || req.gifFrameMs > 2000)) throw Error('GIF 每帧时长必须为 20–2000 毫秒');
+  }
+  if (req.complexity !== undefined && !['low', 'medium', 'high'].includes(req.complexity)) throw Error('画面复杂度无效，请选择低、中或高');
+}
+
+/** 能力判断与提交前校验同源；缺省字段不新增请求参数。 */
+export function gptImageOutputOptions(card: Pick<ModelCard, 'protocol' | 'model'>, req: GptImageOptions): Record<string, string | number | { model: string; reasoning?: { effort: ImageGenData["svgReasoning"] } }> {
+  const features = gptImage26Features(card), format = req.outputFormat;
+  if ((format === 'gif' && !features.gif) || (format === 'svg' && !features.svg))
+    throw Error(`无法生成 ${format.toUpperCase()}：${features.reason}`);
+  validateGptImageOutputRequest(req);
   if (req.markup) {
     if (req.mask) throw Error('标注引导和蒙版不能同时使用，请只选择一种编辑方式');
     const support = gptMarkupSupport(card);
@@ -39,22 +52,17 @@ export function gptImageOutputOptions(card: Pick<ModelCard, 'protocol' | 'model'
   const out: Record<string, string | number | { model: string; reasoning?: { effort: ImageGenData["svgReasoning"] } }> = {};
   if (features.gif && format) out.output_format = format;
   if (format === 'svg' && req.svgModel?.trim()) {
-    if (req.svgReasoning !== undefined && !['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'].includes(req.svgReasoning)) throw Error('SVG 推理强度无效，请重新选择');
     out.svg = { model: req.svgModel.trim(), ...(req.svgReasoning !== undefined ? { reasoning: { effort: req.svgReasoning } } : {}) };
   }
   if (format === 'gif') {
-    if (req.gifSize !== undefined && !['auto', 'inherit'].includes(req.gifSize)) throw Error('GIF 单帧尺寸无效，请选择自动或沿用上方尺寸');
     if (req.gifFrameCount !== undefined) {
-      if (!Number.isInteger(req.gifFrameCount) || req.gifFrameCount < 2 || req.gifFrameCount > 16) throw Error('GIF 帧数必须为 2–16 的整数');
       out.frame_count = req.gifFrameCount;
     }
     if (req.gifFrameMs !== undefined) {
-      if (!Number.isFinite(req.gifFrameMs) || req.gifFrameMs < 20 || req.gifFrameMs > 2000) throw Error('GIF 每帧时长必须为 20–2000 毫秒');
       out.frame_duration_ms = Math.round(req.gifFrameMs / 10) * 10;
     }
   }
   if (features.complexity && req.complexity !== undefined) {
-    if (!['low', 'medium', 'high'].includes(req.complexity)) throw Error('画面复杂度无效，请选择低、中或高');
     out.complexity = req.complexity;
   }
   return out;

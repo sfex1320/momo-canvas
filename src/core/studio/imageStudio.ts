@@ -24,7 +24,9 @@ import { jobCenter, useJobCenter } from "./jobCenter";
 import { mirrorProjectAsset } from "./projectAssetRouter";
 import { useUi } from "../stores/uiStore";
 import { routeSkillBindings } from "./skillRoute";
-import type { ImageStudioRecord } from "../types";
+import type { DirectorProject, ImageStudioRecord } from "../types";
+import type { SkillRunSnapshot } from "../skillTypes";
+import { useSkills } from "../stores/skillStore";
 
 export type ImageStudioParams = {
   mode: "t2i" | "i2i" | "edit";
@@ -62,8 +64,14 @@ function aspectToSize(aspect: string): string {
 export function imageStudioPrompt(projectId: string, p: ImageStudioParams): string {
   const project = useDirector.getState().getById(projectId);
   if (!project) throw new Error("项目不存在");
-  const skills = routeSkillBindings(project, { engine:p.engine==="comfy"?"local":"remote", model:p.providerModelKey?.split("::").pop(), templateName:project.recipes.find(r=>r.id===p.recipeId)?.name }, ["studio.image","prompt.image"]);
-  return brandPrompt(project.boardId, [p.prompt,...skills.map(s=>s.system)].join("\n\n"));
+  return brandPrompt(project.boardId, p.prompt);
+}
+/** Skill只记录本次生效快照；写作规范不发给绘画模型。 */
+function imageStudioSkillSnapshots(project: DirectorProject, p: ImageStudioParams): SkillRunSnapshot[] {
+  return routeSkillBindings(project, { engine: p.engine === "comfy" ? "local" : "remote", model: p.providerModelKey?.split("::").pop(), templateName: project.recipes.find(r => r.id === p.recipeId)?.name }, ["studio.image", "prompt.image"], { excludePlanning: true }).map(({ binding, skillName }) => {
+    const skill = useSkills.getState().getById(binding.skillId);
+    return { skillId: binding.skillId, name: skillName, version: skill?.version ?? "", instructionFingerprint: skill?.instructionFingerprint ?? "", values: structuredClone(binding.values) };
+  });
 }
 const runningProjects = new Set<string>();
 
@@ -76,6 +84,7 @@ export async function runImageStudio(projectId: string, p: ImageStudioParams): P
 
   if(runningProjects.has(projectId)) throw new Error("本项目已有制图任务，请等待或停止后重试");
   p = {...p,inputAssetIds:[...p.inputAssetIds],params:{...p.params},finalPrompt:p.finalPrompt ?? imageStudioPrompt(projectId,p)};
+  const skillSnapshots = imageStudioSkillSnapshots(project, p);
   const controller=new AbortController();
   const signal=p.signal ? AbortSignal.any([p.signal,controller.signal]) : controller.signal;
   signal.throwIfAborted();
@@ -177,6 +186,7 @@ export async function runImageStudio(projectId: string, p: ImageStudioParams): P
       id: uid(10),
       mode: p.mode,
       prompt: p.prompt,
+      skillSnapshots: skillSnapshots.length ? skillSnapshots : undefined,
       inputAssetIds: p.inputAssetIds,
       engine: p.engine,
       recipeId: p.recipeId,

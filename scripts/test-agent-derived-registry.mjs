@@ -20,3 +20,9 @@ for(const operation of ['outpaint','inpaint','textEdit'])assert.equal(a.agentDer
 for(const kind of ['relight','multiAngle'])assert.equal(a.agentDerivedCostClass(kind,{}),'paid');
 for(const [kind,c] of Object.entries(a.AGENT_DERIVED_CAPABILITIES)){assert.equal(kind,c.kind);assert(c.fields.length);for(const p of ['validate','execute','outputChecks','assertAvailable'])assert.equal(typeof c[p],'function');assert(c.source.media);assert(c.requiredChecks.length);for(const f of c.fields)assert(c.fieldSchema(f));assert(c.purpose.length>10);assert(c.outputKind);}
 assert.equal(a.getAgentDerivedCapability('unregistered'),undefined);console.log('PASS registry, unchanged legacy vectorize snapshot and full paid capability snapshot');
+// 直接绘制SVG只追加新种类；旧vectorize的逐字节合同仍由上面的断言完整锁定。
+assert.equal(a.AGENT_DERIVED_CAPABILITIES.svgDraw.costClass,'chat');
+assert.equal(a.AGENT_DERIVED_CAPABILITIES.svgDraw.nodeKind,'image');
+assert.equal(a.AGENT_DERIVED_CAPABILITIES.svgDraw.outputKind,'vector');
+assert.equal(a.AGENT_DERIVED_CAPABILITIES.svgDraw.source.min,0);
+assert.equal(a.agentDerivedFieldSchema('svgDraw','brief').maxLength,400);

@@ -61,6 +61,31 @@ for(const kind of ['imageGen','videoGen','llmText','comfy','prompt','note']){
  assert(Array.from(excerpt).length<=18);
  assert(!internal.test(generated(kind,fixture[0].goal)));
 }
+// 生图的输出条件应同时进入计划行与成果短标题，不把计划当作像素证明。
+const imageTask = data => ({ kind: 'imageGen', data, goal: '让照片中的人物露出开心表情' });
+assert.equal(agentTaskKindName(imageTask({ outputFormat: 'gif' })), '生成动图');
+assert.equal(agentTaskKindName(imageTask({ outputFormat: 'svg' })), '生成矢量图（SVG）');
+assert.equal(agentTaskDisplayTitle(imageTask({ background: 'transparent' })), '生成图片 · 透明背景');
+assert.equal(agentTaskDisplayTitle(imageTask({ outputFormat: 'png', background: 'transparent' })), '生成图片 · 透明背景');
+assert.equal(agentTaskDisplayTitle(imageTask({ outputFormat: 'gif', gifFrameCount: 8 })), '生成动图 · 8 帧');
+assert.equal(agentTaskDisplayTitle(imageTask({ outputFormat: 'gif' })), '生成动图 · 9 帧');
+assert.equal(agentTaskDisplayTitle(imageTask({ outputFormat: 'svg' })), '生成矢量图（SVG）');
+assert.equal(agentTaskDisplayTitle(imageTask({ outputFormat: 'png' })), '生成图片 · 让照片中的人物露出开心表情');
+assert.equal(agentTaskDisplayTitle(imageTask({ outputFormat: 'gif', gifFrameCount: -1 })), '生成动图', '旧稿无效帧数不冒充实际参数');
+const imageOriginal = imageTask({ background: 'transparent', complexity: 'high' });
+const imageSnapshot = JSON.stringify(imageOriginal);
+agentTaskDisplayTitle(imageOriginal);
+assert.equal(JSON.stringify(imageOriginal), imageSnapshot, '生图标题只能读取参数');
+const {AGENT_IMAGE_GENERATION_RULES} = await loadAgentTestModule('src/core/agentRuntime/imageGenerationRules.ts');
+const {readAgentCapability} = await loadAgentTestModule('src/core/agentRuntime/goalReadCapability.ts');
+const {selectAgentCapabilityKinds} = await loadAgentTestModule('src/core/agentRuntime/capabilityDemand.ts');
+const capabilitySchema = {type:'object',properties:{tasks:{type:'array',items:{anyOf:[{type:'object',properties:{kind:{const:'imageGen'},data:{type:'object',properties:{}}}}]}}}};
+const capabilityRules = readAgentCapability({kind:'imageGen'}, capabilitySchema, [], {});
+assert.equal(capabilityRules.kind, 'done');
+assert.equal(capabilityRules.data.imageGenerationRules, AGENT_IMAGE_GENERATION_RULES);
+assert(AGENT_IMAGE_GENERATION_RULES.split('\n').length <= 5, '生图规划说明保持精简');
+for (const expected of ['imageFeatures.transparent', '优先直接生成透明图', '2–16', '20–2000', 'gifSize 缺省 auto', '不能透明', '纯文字生成、单张', '每个任务的 inputs/dependsOn']) assert(AGENT_IMAGE_GENERATION_RULES.includes(expected), expected);
+for (const goal of ['用照片做卡通表情', '制作透明素材', '生成GIF动图', '纯文字SVG图标']) assert(selectAgentCapabilityKinds({goal}).includes('imageGen'), goal + '必须读取生图参数说明');
 const tasks=fixture.map((t,i)=>({...t,id:'task'+i,status:'succeeded'}));
 const results=fixture.map((t,i)=>({taskId:tasks[i].id,kind:'derived',title:titles[i],dimensions:`${t.output.width}×${t.output.height}`}));
 const run={status:'succeeded',goalSupervisor:{phase:'completed'},tasks};

@@ -1,4 +1,3 @@
-import { CANVAS_PANEL_LAYOUT_EVENT } from "../../ui/panelLayout";
 import { prepareNodeDrag } from "../../core/nodeDrag";
 import {trackRunCommand} from '../../core/runControl';
 import {pushError} from '../../core/stores/uiStore';
@@ -56,6 +55,7 @@ import { FlowEdge } from "./FlowEdge";
 import { AddNodeMenu } from "./AddNodeMenu";
 import { CanvasSearch, Spotlight } from "./CanvasPalette";
 import { AiWirePanel } from "./AiWirePanel";
+import { PopLayer } from "../../ui/PopSelect";
 import { SysMonitor } from "./SysMonitor";
 import { RUNNABLE_KINDS, runAllFlows, runFlow, runTailSequence } from "../../core/runner";
 import { nodeMainImage, canvasReferenceImages } from "../../core/nodeImages";
@@ -397,8 +397,6 @@ export function SmartCanvas() {
   const canRedo = useBoard((s) => s.canRedo);
 
   const zen = useUi((s) => s.zen);
-  const agentOpen = useUi((s) => s.agentOpen);
-  const galleryOpen = useUi((s) => s.galleryOpen);
   const toggleZen = useUi((s) => s.toggleZen);
   const setAddMenu = useUi((s) => s.setAddMenu);
   const tool = useUi((s) => s.tool);
@@ -409,7 +407,6 @@ export function SmartCanvas() {
   const aiWireOpen = useUi((s) => s.aiWireOpen);
   const togglePopLock = useUi((s) => s.togglePopLock);
   const hotkeys = useSettings((s) => s.settings.hotkeys);
-  const dockShift = galleryOpen && !zen ? 304 : 0;
 
   const { screenToFlowPosition, getIntersectingNodes, getViewport, zoomIn, zoomOut, fitView, setViewport: applyViewport } = useReactFlow();
   const markViewChange = useAgentArrangeAutoFit();
@@ -442,6 +439,9 @@ export function SmartCanvas() {
   const activeId = useBoard((s) => s.activeId);
   const [zoomPct, setZoomPct] = useState(100);
   const [largeMinimap,setLargeMinimap]=useState(false);
+  const showMinimap = nodes.length > 3 && (nodes.length <= 2000 || largeMinimap);
+  const [zoomMenu, setZoomMenu] = useState(false);
+  const zoomAnchorRef = useRef<HTMLDivElement>(null);
   const initialFitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   /* ---- 视图位置记忆：进入画布时恢复上次的位置/缩放，没有记录才自适应 ---- */
@@ -462,77 +462,49 @@ export function SmartCanvas() {
   const wrapRef = useRef<HTMLDivElement>(null);
   const dockRef = useRef<HTMLDivElement>(null);
   const viewCtrlRef = useRef<HTMLDivElement>(null);
-  // 按可见画布居中，碰到左下视图条时上抬；尺寸仍交给既有紧凑规则。
+  // 按可见画布居中；空间不足时逐级紧凑，始终保持原来的一行。
   useLayoutEffect(() => {
     const wrap = wrapRef.current, dock = dockRef.current, controls = viewCtrlRef.current;
     if (zen || !wrap || !dock || !controls) return;
-    let panels: Element[] = [];
-    let retryFrame = 0, attempts = 0;
     const measure = () => {
-      const canvas = wrap.getBoundingClientRect();
-      const visibleRight = panels.reduce((right, panel) => {
-        const rect = panel.getBoundingClientRect(), css = getComputedStyle(panel);
-        if (!rect.width || !rect.height || css.visibility === 'hidden' || css.display === 'none' ||
-            rect.right <= canvas.left || rect.left >= canvas.right || rect.bottom <= canvas.top || rect.top >= canvas.bottom) return right;
-        return Math.min(right, Math.max(canvas.left, rect.left));
-      }, canvas.right);
-      const visibleWidth = visibleRight - canvas.left;
-      dock.style.setProperty('--dock-visible-width', `${visibleWidth}px`);
-      // 暂置左缘量宽，避免两行网格的 auto 宽度受上一次 left 限制。
-      dock.style.setProperty('--dock-width', `${visibleWidth}px`);
-      const size = dock.getBoundingClientRect();
-      dock.style.setProperty('--dock-width', `${size.width}px`);
-      const ctrl = controls.getBoundingClientRect(), css = getComputedStyle(dock);
-      const left = canvas.left + (visibleWidth - size.width) / 2;
+      const canvas = wrap.getBoundingClientRect(), width = wrap.clientWidth;
+      const css = getComputedStyle(dock), edge = parseFloat(css.getPropertyValue('--sp-4'));
       const gap = parseFloat(css.getPropertyValue('--sp-3'));
-      const overlaps = left < ctrl.right + gap && left + size.width > ctrl.left - gap;
-      const bottom = overlaps
-        ? canvas.bottom - ctrl.top + parseFloat(css.getPropertyValue('--sp-2'))
-        : parseFloat(css.getPropertyValue('--dock-rest-bottom'));
-      dock.style.setProperty('--dock-bottom', `${bottom}px`);
-      // 生成栏在 wrap 内继承目标顶距，与坞同步过渡，不采样动画中的位置。
-      wrap.style.setProperty('--dock-top', `${bottom + size.height}px`);
+      const bottom = parseFloat(css.getPropertyValue('--dock-rest-bottom'));
+      const origin = canvas.left + wrap.clientLeft;
+      dock.style.setProperty('--dock-max-width', 'none');
+      controls.dataset.density = 'full';
+      dock.dataset.density = 'full';
+      let size = dock.getBoundingClientRect();
+      let left = (width - size.width) / 2;
+      const fits = () => left >= controls.getBoundingClientRect().right - origin + gap && left + size.width <= width - edge;
+      if (!fits()) {
+        dock.dataset.density = 'icons';
+        size = dock.getBoundingClientRect();
+        left = (width - size.width) / 2;
+      }
+      if (!fits()) {
+        controls.dataset.density = 'compact';
+        left = controls.getBoundingClientRect().right - origin + gap;
+        const available = Math.max(0, width - left - edge);
+        dock.dataset.density = size.width <= available ? 'compact' : 'scroll';
+        dock.style.setProperty('--dock-max-width', available + 'px');
+      } else setZoomMenu(false);
+      dock.style.setProperty('--dock-left', left + 'px');
+      size = dock.getBoundingClientRect();
+      wrap.style.setProperty('--dock-top', bottom + size.height + 'px');
+      const minimap = wrap.querySelector('.react-flow__minimap');
+      const map = minimap?.getBoundingClientRect();
+      const overlapsMap = !!map && map.left < size.right + gap && map.right > size.left - gap;
+      wrap.style.setProperty('--minimap-bottom', (overlapsMap ? bottom + size.height + parseFloat(css.getPropertyValue('--sp-2')) : edge) + 'px');
     };
     const resize = new ResizeObserver(measure);
-    [wrap, dock, controls].forEach(element => resize.observe(element, {box:'border-box'}));
-    const syncPanels = () => {
-      const next = [...document.querySelectorAll('.agent-panel,.gallery-dock')];
-      if (next.length !== panels.length || next.some((panel, i) => panel !== panels[i])) {
-        panels.forEach(panel => resize.unobserve(panel));
-        panels = next;
-        panels.forEach(panel => resize.observe(panel, {box:'border-box'}));
-      }
-      measure();
-    };
-    // 已挂载的面板也可能短暂移出 DOM；最多重查 30 帧，较慢的懒加载仍由挂载通知接续。
-    const findPanels = () => {
-      syncPanels();
-      if (++attempts < 30 && ((agentOpen && !panels.some(panel => panel.matches('.agent-panel'))) ||
-          (galleryOpen && !panels.some(panel => panel.matches('.gallery-dock'))))) {
-        retryFrame = requestAnimationFrame(findPanels);
-      }
-    };
-    // 由面板的真实挂载/卸载通知重新收集，不受首次懒加载耗时影响。
-    const onPanelMotionEnd = (event: Event) => {
-      if (event.target instanceof Element && event.target.matches('.agent-panel,.gallery-dock')) {
-        syncPanels();
-      }
-    };
-    document.addEventListener('animationend', onPanelMotionEnd, true);
-    document.addEventListener('transitionend', onPanelMotionEnd, true);
-    window.addEventListener('resize', syncPanels);
-    window.addEventListener(CANVAS_PANEL_LAYOUT_EVENT, syncPanels);
-    findPanels();
-    return () => {
-      resize.disconnect();
-      cancelAnimationFrame(retryFrame);
-      wrap.style.removeProperty('--dock-top');
-      document.removeEventListener('animationend', onPanelMotionEnd, true);
-      document.removeEventListener('transitionend', onPanelMotionEnd, true);
-      window.removeEventListener('resize', syncPanels);
-      window.removeEventListener(CANVAS_PANEL_LAYOUT_EVENT, syncPanels);
-    };
-  }, [zen, agentOpen, galleryOpen]);
+    [wrap, dock, controls, wrap.querySelector('.react-flow__minimap')].forEach(element => {
+      if (element) resize.observe(element, { box: 'border-box' });
+    });
+    measure();
+    return () => { resize.disconnect(); wrap.style.removeProperty('--dock-top'); wrap.style.removeProperty('--minimap-bottom'); };
+  }, [zen, showMinimap]);
   // 点击节点内的交互控件（按钮/输入/选择/富文本编辑器）时置 true：阻止这次点击选中节点 / 弹出底部面板
   const clickOnControl = useRef(false);
 
@@ -889,12 +861,12 @@ export function SmartCanvas() {
             if (it.kind === "video") {
               // 视频资产 → 视频节点（直接用磁盘文件的 asset: URL，重启依然有效）
               const src = assetUrl(it.path);
-              autoLink(addNode("video", p, { src, name: it.name, status: "done", dur: await videoDuration(src) }));
+              autoLink(addNode("video", p, { src, name: it.name, status: "done", dur: await videoDuration(src), resultTestModel: it.testModel === true }));
             } else if (it.kind === "audio") {
               autoLink(addNode("audio", p, { src: assetUrl(it.path), name: it.name, status: "done" }));
             } else {
               const src = await assetToDataUrl(it.path, it.mime);
-              autoLink(addNode("image", p, { src, name: it.name, status: "done" }));
+              autoLink(addNode("image", p, { src, name: it.name, status: "done", resultTestModel: it.testModel === true }));
             }
             placed++;
           }
@@ -980,7 +952,7 @@ export function SmartCanvas() {
       if (isTextEditingElement(el) || isTextEditingElement(e.target as Element | null) || e.defaultPrevented) return;
       // 资产库/角色库等弹层打开时不劫持粘贴
       if (hasBlockingPanel(useUi.getState()) || hasCanvasHotkeyOverlay()) return;
-      const center = screenToFlowPosition({ x: window.innerWidth / 2, y: window.innerHeight / 2 });
+      const center = screenToFlowPosition(visibleCanvasCenter({ width: window.innerWidth, height: window.innerHeight, bounds: wrapRef.current?.getBoundingClientRect() }));
       const items = Array.from(e.clipboardData?.items ?? []);
       for (const it of items) {
         if (it.type.startsWith("image/")) {
@@ -1100,10 +1072,8 @@ export function SmartCanvas() {
       const source = selected.length === 1 ? selected[0] : undefined;
       const sourceRect = source ? nodePlacementRects(board.nodes).find(n => n.id === source.id) : undefined;
       const size = estimateNodeSize({ type: kind });
-      const panelWidth = useUi.getState().agentOpen
-        ? document.querySelector(".agent-panel")?.getBoundingClientRect().width ?? Math.min(400, window.innerWidth * 0.92) : 0;
       const center = screenToFlowPosition(visibleCanvasCenter({
-        width: window.innerWidth, height: window.innerHeight, panelWidth,
+        width: window.innerWidth, height: window.innerHeight,
         bounds: wrapRef.current?.getBoundingClientRect(),
       }));
       const anchor = sourceRect ? { x: sourceRect.x + sourceRect.width + NODE_PLACEMENT_GAP, y: sourceRect.y }
@@ -1712,12 +1682,12 @@ export function SmartCanvas() {
         <Background variant={BackgroundVariant.Dots} gap={30} size={1.2} color="var(--dot)" />
         <EdgeBoxSelect />
         <AlignGuides />
-      {!zen && nodes.length > 3 && (nodes.length <= 2000 || largeMinimap) ? (
-          // 小地图收在右下，给右侧资产库展开留出平移量
-          <MiniMap pannable zoomable position="bottom-right" style={{ marginBottom: 16, marginRight: 16 + dockShift }} />
+      {!zen && showMinimap ? (
+          // 小地图跟随画布边界，与添加坞相交时向上让位
+          <MiniMap pannable zoomable position="bottom-right" style={{ marginBottom: "var(--minimap-bottom, var(--sp-4))", marginRight: "var(--sp-4)" }} />
         ) : null}
       </ReactFlow>
-      {!zen && nodes.length>2000&&<button className="btn sm" style={{position:"absolute",right:16+dockShift,bottom:largeMinimap?175:16,zIndex:8}} onClick={()=>setLargeMinimap(v=>!v)}>{largeMinimap?"收起小地图":"展开小地图"} · {nodes.length} 节点</button>}
+      {!zen && nodes.length>2000&&<button className="btn sm minimap-toggle" style={{bottom:largeMinimap?"calc(var(--minimap-bottom, var(--sp-4)) + 159px)":"var(--minimap-bottom, var(--sp-4))"}} onClick={()=>setLargeMinimap(v=>!v)}>{largeMinimap?"收起小地图":"展开小地图"} · {nodes.length} 节点</button>}
 
       {ctxMenu ? <ContextMenu x={ctxMenu.x} y={ctxMenu.y} items={ctxMenu.items} onClose={() => setCtxMenu(null)} /> : null}
       {batchEnhance && <Suspense fallback={<div role="status" className="gp-hint">加载中…</div>}><BatchEnhancePopover request={batchEnhance} onClose={() => setBatchEnhance(null)} /></Suspense>}
@@ -1738,8 +1708,8 @@ export function SmartCanvas() {
         </div>
       ) : null}
 
-      {/* 系统资源仪表盘：CPU/内存/GPU/显存，右上；右侧生成记录坞打开时随 dockShift 左移 */}
-      {!zen ? <SysMonitor shift={dockShift} /> : null}
+      {/* 系统资源与运行状态跟随画布卡片的右上角。 */}
+      {!zen ? <SysMonitor /> : null}
 
       {!zen ? (
         <div className="tool-bar glass">
@@ -1806,7 +1776,8 @@ export function SmartCanvas() {
                 <button
                   type="button"
                   className="dock-item"
-                  title={`${i.desc}（快捷键 ${(hotkeys[i.hotkey] || "未绑定").toUpperCase()}）\n点击添加：选中一个节点时放在它右侧并自动连接兼容类型，否则放在视图中心的空位；也可拖到画布任意位置`}
+                  aria-label={i.label}
+                  title={`${i.label}：${i.desc}（快捷键 ${(hotkeys[i.hotkey] || "未绑定").toUpperCase()}）\n点击添加：选中一个节点时放在它右侧并自动连接兼容类型，否则放在视图中心的空位；也可拖到画布任意位置`}
                   draggable
                   onDragStart={(e) => {
                     e.dataTransfer.setData("momo/node-kind", i.kind);
@@ -1815,7 +1786,7 @@ export function SmartCanvas() {
                   onClick={() => addAtCenter(i.kind)}
                 >
                   <span className="di-ic">{i.icon}</span>
-                  {i.label}
+                  <span className="di-label">{i.label}</span>
                 </button>
               </div>
             );
@@ -1830,7 +1801,7 @@ export function SmartCanvas() {
             title="一键运行：画布内所有工作流都从头按顺序运行"
             onClick={() => void runAllFlows()}
           >
-            <IcPlay size={15} /> 运行全部
+            <IcPlay size={15} /><span className="vc-run-label">运行全部</span>
           </button>
           <div className="vc-sep" />
           <button className="icon-btn" title={`撤销 (${hotkeys.undo.toUpperCase() || '未绑定'})`} disabled={!canUndo} style={{ opacity: canUndo ? 1 : 0.35 }} onClick={undo}>
@@ -1840,6 +1811,7 @@ export function SmartCanvas() {
             <IcRedo size={17} />
           </button>
           <div className="vc-sep" />
+          <div className="vc-zoom-controls">
           <button className="icon-btn" title="放大" onClick={() => { markViewChange(); void zoomIn({ duration: 150 }); }}>
             <IcPlus size={17} />
           </button>
@@ -1854,6 +1826,16 @@ export function SmartCanvas() {
           >
             <IcFit size={17} />
           </button>
+          </div>
+          <div className="vc-zoom-compact" ref={zoomAnchorRef}>
+            <button className="icon-btn vc-zoom-trigger" title="缩放与适应画布" aria-label="缩放与适应画布" aria-expanded={zoomMenu} onClick={() => setZoomMenu(value => !value)}><IcFit size={17} /></button>
+            {zoomMenu && <PopLayer anchorRef={zoomAnchorRef} up onClose={() => setZoomMenu(false)} className="vc-zoom-pop">
+              <button className="btn sm" onClick={() => { markViewChange(); void zoomOut({ duration: 150 }); }} title="缩小"><IcMin size={17} /></button>
+              <span className="zoom-pct">{zoomPct}%</span>
+              <button className="btn sm" onClick={() => { markViewChange(); void zoomIn({ duration: 150 }); }} title="放大"><IcPlus size={17} /></button>
+              <button className="btn sm" onClick={() => { markViewChange(); void fitView({ duration: 300, padding: 0.15, maxZoom: 1 }); setZoomMenu(false); }} title="适应全部"><IcFit size={17} /></button>
+            </PopLayer>}
+          </div>
         </div>
       ) : null}
 

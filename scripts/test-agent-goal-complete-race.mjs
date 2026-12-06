@@ -28,6 +28,8 @@ const mocks={
  './store':'export const getAgentRun=()=>{throw Error("禁止真实Store")};export const changeAgentRun=async()=>{throw Error("禁止真实写入")};export const loadAgentRuns=async()=>{};export const useAgentRuns={getState:()=>({runs:[]})};',
  './bridge':'export const agentTaskSignature=(_r,t)=>t.inputSignature;export const agentTaskOutputFingerprint=(_r,t)=>t.outputFingerprint;',
  './models':'export {agentFingerprint} from "./fingerprint";export const exactAgentModel=()=>({});',
+ // PSD写盘与文件复查不属于本专项；误入新分支必须失败。
+ './psdExportHost': `export const inspectAgentPsdExport=()=>{throw Error("本专项未开放PSD导出、保存或文件复查")};export const executeAgentPsdExport=inspectAgentPsdExport;export const reviewAgentPsdExport=inspectAgentPsdExport;export const exportCanvasPsd=inspectAgentPsdExport;`,
  '../stores/assetStore':'export const useAssets={getState:()=>({items:[]})};',
  '../stores/boardStore':'export const useBoard={getState:()=>({activeId:"",nodes:[]})};',
  '../stores/agentStore':'export const useAgent={getState:()=>({conversationId:""})};',

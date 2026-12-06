@@ -16,6 +16,7 @@ import { modelKey, providersOfRole, resolveModelCard, useSettings } from "../../
 import { toast, useUi } from "../../core/stores/uiStore";
 import { collectUpstream, collectUpstreamParts, runBatchImages, runBatchPrompts, runFlow, runModelCompare, scenePromptInputs } from "../../core/runner";
 import { GRID_ASPECTS, GRID_PRESETS, buildGridPrompt, gridDims, gridSizePatch, presetById } from "../../core/gridPresets";
+import { isStickerPreset } from "../../core/stickerPresets";
 import type { GridAspect } from "../../core/types";
 import { applyGridSplit } from "../../core/nodeEdit";
 import {
@@ -35,6 +36,8 @@ import {
   imageFamily,
   grsaiGptRoute,
   transparentBackgroundSupport,
+  imageNegativeSupport,
+  imageSeedSupport,
   type ImageFamily,
 } from "../../core/modelMeta";
 import { ModelPicker } from "../../ui/ModelPicker";
@@ -388,7 +391,7 @@ function BatchView({ nodeId, refCount, onBack, onDone }: { nodeId: string; refCo
 function GridView({ nodeId, onBack, onDone }: { nodeId: string; onBack: () => void; onDone: () => void }) {
   const d = useBoard((s) => s.nodes.find((n) => n.id === nodeId)?.data as ImageGenData | undefined);
   const upd = useBoard((s) => s.updateData);
-  const [presetId, setPresetId] = useState(() => d?.gridPresetId ?? GRID_PRESETS[0].id);
+  const [presetId, setPresetId] = useState(() => isStickerPreset(d?.gridPresetId) ? GRID_PRESETS[0].id : d?.gridPresetId ?? GRID_PRESETS[0].id);
   const preset = presetById(presetId) ?? GRID_PRESETS[0];
   // 画幅跟随下游视频画幅（N×N 等分网格每格比例 = 整图比例），默认 16:9 横屏（LibTV 同款）
   const [aspect, setAspect] = useState<GridAspect>(() => d?.gridAspect ?? "16:9");
@@ -435,7 +438,7 @@ function GridView({ nodeId, onBack, onDone }: { nodeId: string; onBack: () => vo
       <div className="gd-grid-progress"><strong>1 生成整图</strong><span>→</span><strong>2 预览检查</strong><span>→</span><strong>3 切分图片</strong></div>
       <div className="gd-more-note">先生成一张多格关键帧图，检查人物与构图是否连贯，再切成独立图片。切分后可框选图片，右键「首尾帧连拍」。</div>
       <div className="pop-list">
-        {GRID_PRESETS.map((p) => (
+        {GRID_PRESETS.filter(p => !isStickerPreset(p.id)).map((p) => (
           <button key={p.id} disabled={running} className={`pop-item ${presetId === p.id ? "on" : ""}`} onClick={() => setPresetId(p.id)}>
             <span className="pi-icon">
               <IcGrid size={15} />
@@ -642,6 +645,8 @@ export function GenConfigPanel() {
   const isCodex = imageCard?.protocol === "codex";
   // 与执行层一致：Grsai 的 GPT 线路先转换成 OpenAI 协议再判断 2.6 能力。
   const image26Card = imageCard ? grsaiGptRoute(imageCard) : undefined;
+  const negativeSupport = image26Card ? imageNegativeSupport(image26Card) : { supported: false, reason: "请先选择模型" };
+  const seedSupport = image26Card ? imageSeedSupport(image26Card) : { supported: false, reason: "请先选择模型" };
   const image26 = image26Card ? gptImage26Features(image26Card) : undefined;
   const isSvg = d?.outputFormat === "svg" && image26?.svg === true;
   const outputBlocksTransparency = (d?.outputFormat === "gif" && image26?.gif) || isSvg;
@@ -921,22 +926,26 @@ export function GenConfigPanel() {
                   className="input nodrag"
                   type="number"
                   placeholder="随机"
+                  disabled={!seedSupport.supported}
+                  title={seedSupport.reason}
                   value={d.seed ?? ""}
                   onChange={(e) => patch({ seed: e.target.value ? Number(e.target.value) : undefined })}
                 />
                 <button
                   className="btn sm nodrag"
-                  title="掷一个随机种子锁定"
+                  title={seedSupport.reason ?? "掷一个随机种子锁定"}
+                  disabled={!seedSupport.supported}
                   onClick={() => patch({ seed: Math.floor(Math.random() * 1_000_000_000) })}
                 >
                   随机
                 </button>
                 {d.seed !== undefined ? (
-                  <button className="btn sm nodrag" title="解除锁定，每次随机" onClick={() => patch({ seed: undefined })}>
+                  <button className="btn sm nodrag" title={seedSupport.reason ?? "解除锁定，每次随机"} disabled={!seedSupport.supported} onClick={() => patch({ seed: undefined })}>
                     清除
                   </button>
                 ) : null}
               </div>
+              {!seedSupport.supported ? <div className="gp-foot">{seedSupport.reason}</div> : null}
               <div className="gp-sec-title" style={{ marginTop: 8 }}>
                 负向提示词
                 <span className="gp-hint">排除不想出现的内容，仅部分模型支持</span>
@@ -944,10 +953,13 @@ export function GenConfigPanel() {
               <textarea
                 className="textarea nodrag"
                 placeholder="如：多余手指、文字水印、低质量、变形、模糊"
+                disabled={!negativeSupport.supported}
+                title={negativeSupport.reason}
                 value={d.negative ?? ""}
                 onChange={(e) => patch({ negative: e.target.value })}
                 style={{ width: "100%", minHeight: 46, fontSize: 12.5, resize: "vertical" }}
               />
+              {!negativeSupport.supported ? <div className="gp-foot">{negativeSupport.reason}</div> : null}
               <div className="gp-foot">
                 参考图 {refCount} 张 / 上限 {familyMaxRef(family)} 张 · {FAMILY_LABEL[family]}
               </div>

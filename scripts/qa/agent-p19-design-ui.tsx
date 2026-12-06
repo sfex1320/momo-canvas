@@ -43,6 +43,7 @@ const makeRun = (scene: Scene, history = false): AgentRuntimeRun => {
 const node = (index: number, selected = false): AppNode => ({ id: 'result-' + index, type: 'imageGen', selected, position: { x: index * 500, y: 0 },
   data: { status: 'done', results: [images[index]], picked: 0, width: 3840, height: 3840, resultW: 3840, resultH: 3840, elapsedMs: 3000, name: goals[index] } });
 let remount: (() => void) | undefined;
+let setPanelOpen: ((open: boolean) => void) | undefined;
 const setScene = (scene: Scene) => {
   const chat = scene === 'thinking', stepScene = scene.startsWith('steps-'), selection = scene === 'selection';
   const messages: AgentMsg[] = chat ? [{ id: 'chat', role: 'assistant', kind: 'chat', text: '', reasoning: '正在梳理构图与颜色。\n'.repeat(40), time: Date.now() }]
@@ -52,21 +53,23 @@ const setScene = (scene: Scene) => {
   const nodes = [node(0), node(1), node(2), { id: 'plain-text', type: 'prompt', position: { x: 0, y: 600 }, data: { text: '不是图片', result: images[0], status: 'done' } } as AppNode];
   useBoard.setState({ loaded: true, activeId: boardId, nodes, edges: [], boards: {} });
   useAgentRuns.setState({ loaded: true, runs: chat || stepScene || selection ? [] : [makeRun(scene), makeRun('completed', true)], error: undefined });
-  useAgent.setState({ conversationId, messages, running: chat || scene === 'steps-running', attachments: [], referenceMode: 'auto', draft: '', resolver: null });
+  useAgent.setState({ conversationId, messages, running: chat || scene === 'steps-running', attachments: [], mediaAttachments: [], referenceMode: 'auto', draft: '', resolver: null });
   remount?.();
 };
 await loadAgentRuns();
+await useAgent.getState().initPrefs();
 const patchMessage = (patch: Partial<AgentMsg>, running?: boolean) => useAgent.setState(s => ({ messages: s.messages.map(m => ({ ...m, ...patch })), ...(running === undefined ? {} : { running }) }));
 Object.assign(window, { p19QA: {
   setScene, patchMessage, images, useBoard, useAgent, useAgentRuns,
   remountPanel: () => remount?.(),
+  panelOpen: (open: boolean) => setPanelOpen?.(open),
   select: (ids: string[]) => useBoard.setState(s => ({ nodes: s.nodes.map(n => ({ ...n, selected: ids.includes(n.id) })) })),
   finishRun: () => useAgentRuns.setState(s => ({ runs: s.runs.map(r => r.id === 'p19-current' ? makeRun('completed') : r) })),
   setTheme: (theme: string) => { document.documentElement.dataset.theme = theme; },
 } });
 const style = document.createElement('style');
-style.textContent = 'html,body,#root{height:100%;min-height:100%;overflow:hidden}body{margin:0;background:var(--bg-app);color:var(--text-1)}.p19-qa{height:100%;display:flex;justify-content:center}.p19-qa>.agent-panel{position:relative;inset:auto;width:min(400px,100%);max-width:100%;height:100%;flex:none;box-shadow:none}';
+style.textContent = 'html,body,#root{height:100%;min-height:100%;overflow:hidden}body{margin:0;background:var(--bg-app);color:var(--text-1)}.p19-qa{height:100%;display:flex;justify-content:center}.p19-qa>.agent-panel{position:relative;inset:auto;width:min(var(--agent-w,400px),100%);max-width:100%;height:100%;flex:none;box-shadow:none}';
 document.head.append(style);
-function Host() { const [version, setVersion] = useState(0); remount = () => setVersion(v => v + 1); return <ReactFlowProvider><main className="p19-qa"><AgentPanel key={version} /></main></ReactFlowProvider>; }
+function Host() { const [version, setVersion] = useState(0), [open, setOpen] = useState(true); remount = () => setVersion(v => v + 1); setPanelOpen = setOpen; return <ReactFlowProvider><main className="p19-qa">{open && <AgentPanel key={version} />}</main></ReactFlowProvider>; }
 setScene('running');
 createRoot(document.getElementById('root')!).render(<Host />);

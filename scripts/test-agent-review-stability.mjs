@@ -45,7 +45,7 @@ const built=await build({loader:{'.md':'text'},stdin:{contents:`export * from ${
 const m={exports:{}};new Function('module','exports','require',built.outputFiles[0].text)(m,m.exports,require);const api=m.exports;
 function reset(){
  q.onReview=undefined;q.onRun=undefined;q.modelResponseText=undefined;q.actualSubmissions=0;q.skills=[];
- q.task={id:'shot',nodeId:'node',kind:'imageGen',data:{prompt:'原输入'},inputs:[],dependsOn:[],status:'running',attempts:[{id:'attempt',status:'submitted'}],outputAssetIds:[],quality:[]};
+ q.task={id:'shot',nodeId:'node',kind:'imageGen',goal:'目标',data:{prompt:'原输入'},inputs:[],dependsOn:[],status:'running',attempts:[{id:'attempt',status:'submitted'}],outputAssetIds:[],quality:[]};
  q.run={id:'run',boardId:'board',revision:1,status:'running',tasks:[q.task]};
  q.board={activeId:'board',boards:{board:{}},nodes:[{id:'node',type:'imageGen',data:{status:'done',prompt:'原输入',results:['old-output']}}],edges:[]};
  q.items=[{id:'asset',kind:'image',path:'old-output',nodeId:'node',boardId:'board'}];
